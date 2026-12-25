@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { go, href, isListRoute, parseRoute, registerRouteGuard, subscribeRoute, type Route } from './router'
+import { followRoute, go, href, isListRoute, parseRoute, registerRouteGuard, subscribeRoute, type Route } from './router'
 
 // 주소는 피드백 기록(route)과 북마크에 남는다. 바꾸면 옛 주소가 엉뚱한 화면을 연다.
 const ROUTES: Route[] = [
@@ -299,4 +299,17 @@ describe('edit review routes (10/14: one project per screen)', () => {
     expect(parseRoute('#/review?key=note%3Aalpha%3Aa.md')).toEqual({ page: 'edits', rid: 'alpha', key: 'note:alpha:a.md' })
     expect(parseRoute('#/review?scope=library&key=concept%3Ax')).toEqual({ page: 'review', scope: 'library', key: 'concept:x' })
   })
+})
+
+it('첫 화면을 그리는 사이에 바뀐 주소도 듣기 시작할 때 따라간다 (12/26: 시작하자마자 옮긴 주소가 홈에 머물렀다)', () => {
+  vi.stubGlobal('location', { hash: '#/feedback' })
+  vi.stubGlobal('history', { state: null })
+  vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn() })
+  try {
+    const onRoute = vi.fn()
+    followRoute('#/feedback', onRoute)()
+    expect(onRoute).not.toHaveBeenCalled()
+    followRoute('', onRoute)()
+    expect(onRoute).toHaveBeenCalledExactlyOnceWith({ page: 'feedback' })
+  } finally { vi.unstubAllGlobals() }
 })

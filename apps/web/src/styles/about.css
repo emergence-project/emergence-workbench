@@ -43,6 +43,8 @@
 .about-card-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 .about-card-table th, .about-card-table td { text-align: left; padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--line); vertical-align: top; }
 .about-card-table th { color: var(--text-3); font-weight: var(--fw-normal); }
+/* 상태 · 단계는 낱말 하나: 목표 글에 밀려 한 글자씩 꺾이지 않게 한다 */
+.about-card-table :is(th, td):nth-child(n + 3) { white-space: nowrap; }
 .about-card-ext { margin-top: var(--sp-4); }
 .about-more { margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); }
 .about-more summary { cursor: pointer; }

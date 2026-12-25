@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 import { accountApi, backupApi, type BackupStatus } from './api'
 import { locale, t } from './i18n'
 import { qk } from './queries'
-import { Button } from './parts/Button'
+import { href } from './router'
+import { Button, TextButton } from './parts/Button'
 
 /**
  * 설정 화면의 "백업" 묶음 (10/4 사용자 결정): 연구 저장소에 올라가지 않는 workbench/와 앱 설정을
@@ -18,8 +19,8 @@ export function BackupSettings() {
   // 설치판은 계정 동기화가 계정 저장소를 정한다 (계정의 GitHub 로그인)
   const bundled = !!useQuery({ queryKey: qk.account, queryFn: accountApi.get }).data?.sync
   if (!st) return <p className="muted">{err ?? t('백업 상태를 읽는 중…', 'Reading backup status…')}</p>
-  if (!st.enabled && bundled) return <p className="set-desc" style={{ maxWidth: 'none' }}>{t('아직 백업하지 않습니다. 계정에서 GitHub로 로그인하면 시작합니다.', 'Not backing up yet. It starts when you sign in with GitHub on the Account page.')}</p>
-  if (!st.enabled) return <p className="set-desc" style={{ maxWidth: 'none' }}>{t('개인 저장소를 정하지 않아 백업하지 않습니다. 계정 › 시작 준비에서 정합니다.', 'No personal repository is set, so nothing is backed up. Set one under Account › Getting started.')}</p>
+  if (!st.enabled && bundled) return <p className="set-desc" style={{ maxWidth: 'none' }}>{t('아직 백업하지 않습니다. ', 'Not backing up yet. It starts when you sign in with GitHub on the ')}<TextButton href={href({ page: 'account' })}>{t('계정', 'Account')}</TextButton>{t('에서 GitHub로 로그인하면 시작합니다.', ' page.')}</p>
+  if (!st.enabled) return <p className="set-desc" style={{ maxWidth: 'none' }}>{t('개인 저장소를 정하지 않아 백업하지 않습니다. ', 'No personal repository is set, so nothing is backed up. Set one under ')}<TextButton href={href({ page: 'account' })}>{t('계정 › 시작 준비', 'Account › Getting started')}</TextButton>{t('에서 정합니다.', '.')}</p>
   const last = st.last
   const every = st.minutes && st.minutes < 60 ? { ko: `${st.minutes}분마다`, en: `every ${st.minutes} minutes` } : { ko: '한 시간마다', en: 'every hour' }
   return (

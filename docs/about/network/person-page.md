@@ -25,6 +25,7 @@ code:
 - 주 연구 분야는 개념노트 분류에서 고르고, 첫째가 사람 카드에 보입니다.
 - 공저자 가운데 네트워킹에 있는 사람이 함께 쓴 논문 수와 함께 보입니다.
 - 사진은 작게 줄여 앱 설정 폴더에 둡니다.
+- 이름은 사람마다 하나입니다. 이미 있는 이름으로 더하면 그 사람의 페이지를 열고, 이미 있는 이름으로 고치면 저장하지 않고 알립니다. 이름을 고치면 사진도 따라갑니다.
 - 「나오는 곳」은 프로젝트마다 그 참고 문헌에 있는 이 사람의 논문 수와, 이름이 들어간 기록을 보입니다.
 ### 목적
 - 한 사람에 대해 아는 것(소속 · 논문 · 함께한 일)이 여러 곳에 흩어져 있습니다.
@@ -54,6 +55,7 @@ code:
 - The main research field is picked from concept note subjects, and the first one shows on the person card.
 - Co-authors who are in Networking show with the number of papers written together.
 - A photo is shrunk and kept in the app settings folder.
+- Each name belongs to one person. Adding a name that exists opens that person's page, and renaming someone to a name that exists is not saved and shows why. The photo follows a renamed person.
 - "Appears in" shows, for each project, the number of this person's papers in its references and the records that mention their name.
 ### Purpose
 - What the user knows about one person (affiliation, papers, work together) is spread across many places.

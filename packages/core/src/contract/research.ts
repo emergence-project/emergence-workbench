@@ -318,8 +318,8 @@ export const ManuscriptInfo = ManuscriptPdfStatus.partial().extend({
 /** GET /manuscript: 메인 노트 하나와 PDF 상태 */
 export const ManuscriptView = ManuscriptInfo.extend(ManuscriptPdfStatus.shape).strict()
 export const ManuscriptList = z.array(ManuscriptInfo)
-/** POST /manuscript/compile */
-export const ManuscriptCompileResult = CompileResult.extend(ManuscriptPdfStatus.shape).strict()
+/** POST /manuscript/compile. template: 노트를 감싼 LaTeX 서식의 id (자기 머리가 있는 원고면 없음) */
+export const ManuscriptCompileResult = CompileResult.extend(ManuscriptPdfStatus.shape).extend({ template: z.string().optional() }).strict()
 export const PartDoc = z.object({ content: z.string(), hash: z.string() }).strict()
 /** 메인 노트로 고를 수 있는 .tex와 지금 research.yaml의 해시 */
 export const MainNoteCandidate = z.object({ path: z.string(), title: z.string() }).strict()

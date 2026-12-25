@@ -7,7 +7,7 @@ import { repeat } from '../scheduler.js'
 import { fixPrompt } from '../recordFix.js'
 import { archivePlan, tidyHint } from '../recordArchive.js'
 import * as C from '@rw/core/contract/comments'
-import { calledAgent, hasNoteSwitch, LIBRARY_RID } from '@rw/core'
+import { calledAgent, LIBRARY_RID } from '@rw/core'
 import { parseBody, replies } from '../contract.js'
 import { forgetRecordsOutside } from '../commentsRead.js'
 import { addComment, classifyComments, isAgentKind, isUserTurnRecord, lastAnsweringAgent, commentSourceFile, checkTextEditable, deleteComment, listComments, listRecords, pendingQuestions, readComments, updateComment } from '../comments.js'
@@ -165,8 +165,6 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
     if (!q || !chat?.needsEdit) throw new WorkbenchError(409, t('이 기록에는 고치게 할 답이 없습니다', 'This record has no answer to act on'))
     const chats = ctx.agentChats!
     chats.settings(chat.id, { write: 'notes' })
-    // 누른 것이 그 대화의 「노트 쓰기 허용」이다 (명세 112). 스위치가 없는 라이브러리 대화는 그대로
-    if (hasNoteSwitch(chat)) chats.noteTools(chat.id, true)
     const shown = t('고치게 하기', 'Have it changed')
     // count는 기록의 글 수와 겹치지 않는 값: 이 차례의 답도 기록에 적힌다
     chats.forRecord(rid, { target, id }, { kind: '지시', title: chat.title, shown, first: fixPrompt(target.startsWith('concept-')), reply: { shown, prompt: fixPrompt(target.startsWith('concept-')) }, count: -(q.answers.length + 1) })

@@ -3,12 +3,16 @@ import { matchesSubject } from '../subjects.js'
 import { figureBrief } from '../figures.js'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import * as C from '@rw/core/contract/figures'
+import { OutputDrawing } from '@rw/core/contract/outputs'
 import { parseBody, replies } from '../contract.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as H from '@rw/core/contract/history'
 import { lastChangeOf, yamlEntryLines } from '../fileHistory.js'
 import { addFigure, deleteFigure, editFigureSource, FIGURES_META, figureFile, readFigureSource, setFigureMeta, tikzSetupOf, tikzSvg, writeTikzCopy } from '../figures.js'
+import { t } from '../i18n.js'
+import { outputDrawing } from '../outputDrawing.js'
+import { WorkbenchError } from '../workbench.js'
 import { importOutputFigure, listFigureOutputs } from '../figureImports.js'
 import { openWithSystem, revealInFinder } from '../materials.js'
 import type { RouteContext } from './context.js'
@@ -51,8 +55,11 @@ export function registerFigures(app: FastifyInstance, ctx: RouteContext): void {
     return reply.type(TYPES[kind]).send(fs.createReadStream(abs))
   })
   /** 끌어다 놓은 그림 (application/octet-stream, ?name=파일 이름, ?scope=library 또는 프로젝트 id) */
-  app.put<{ Querystring: { name?: string; scope?: string }; Body: Buffer }>('/api/figures/upload', { bodyLimit: 50 * 1024 * 1024, ...replies(C.FigureAdded) }, async (req): Promise<C.FigureAdded> =>
-    addFigure(registry, req.query.scope, req.query.name, req.body))
+  app.put<{ Querystring: { name?: string; scope?: string }; Body: Buffer }>('/api/figures/upload', { bodyLimit: 50 * 1024 * 1024, ...replies(C.FigureAdded) }, async (req): Promise<C.FigureAdded> => {
+    // 에이전트는 그림을 add_output으로 건넨다. 라이브러리에 두는 것은 사용자가 한다 (명세 92 C7)
+    if (byAgent(req)) throw new WorkbenchError(403, t('라이브러리에 그림을 더하는 것은 사용자만 합니다. 그림은 add_output으로 건네세요', 'Only the user adds figures to the library. Hand in a figure with add_output'))
+    return addFigure(registry, req.query.scope, req.query.name, req.body)
+  })
   /** 그림 원본 글과 hash (tikz · svg, 명세 92) */
   app.get<{ Querystring: { id?: string } }>('/api/figures/source', replies(C.FigureSourceText), async (req): Promise<C.FigureSourceText> =>
     readFigureSource(registry, req.query.id))
@@ -61,6 +68,11 @@ export function registerFigures(app: FastifyInstance, ctx: RouteContext): void {
     const b = parseBody(C.FigureSourceBody, req.body)
     try { return editFigureSource(registry, b.id, b.baseHash, b.text, !byAgent(req)) }
     finally { ctx.libraryReads.invalidateFigures() }
+  })
+  /** 저장하기 전의 tikz 글 그리기 (사용자만, 명세 92 PR 4): { text }. 작업물 탭과 같은 길(outputDrawing: PDF 한 쪽)이고 파일은 바뀌지 않는다 */
+  app.post('/api/figures/preview', replies(OutputDrawing), async (req): Promise<OutputDrawing> => {
+    if (byAgent(req)) throw new WorkbenchError(403, t('저장하기 전의 글은 사용자의 화면에서만 그립니다', 'Only the user\'s screen draws unsaved text'))
+    return outputDrawing(parseBody(C.FigurePreviewBody, req.body).text, tikzSetupOf(registry))
   })
   /** 이름과 설명: { id, name?, description? } (figures.yaml) */
   app.patch('/api/figures/meta', replies(C.FigureOk), async (req): Promise<C.FigureOk> => {

@@ -18,8 +18,8 @@ import { writeAtomic } from '../../fsutil.js'
 import { t } from '../../i18n.js'
 import { WorkbenchError } from '../../workbench.js'
 import { newJob, runBoxed, tail, type Job } from './boxedRun.js'
-import { boxBlocked, macBox, type Box } from './checkBox.js'
-import { CHECK_CONFIG, commandPath, copyForRun, leanHash, readCheck, type CheckSetup } from './checkConfig.js'
+import { boxBlocked, elanHome, macBox, type Box } from './checkBox.js'
+import { CHECK_CONFIG, commandPath, copyForRun, leanHash, NO_LINKS, readCheck, type CheckSetup } from './checkConfig.js'
 import { dropLibrary, getLibrary, giveLibrary, libraryGot, libraryOf } from './library.js'
 
 export const LEAN_RESULT = 'workbench/verification/lean.json'
@@ -143,6 +143,20 @@ export function settle(report: LeanReport): LeanReport {
 }
 
 
+/** 도구가 적은 결과. 앱은 격리 밖에서 읽으므로, 링크로 바깥 파일을 가리켜 놓은 것은 읽지 않는다 */
+function readResult(out: string, said: string): string {
+  if (!fs.lstatSync(out, { throwIfNoEntry: false })?.isFile()) throw new Error(tail(`${t('검사 도구가 결과를 적지 않음', 'The check tool wrote no result')}\n${said}`))
+  const linked = () => new Error(t('결과가 링크라 읽지 않음', 'Not read: the result is a link'))
+  let fd: number
+  try { fd = fs.openSync(out, fs.constants.O_RDONLY | NO_LINKS) } catch (e) { throw e instanceof Error && 'code' in e && e.code === 'ELOOP' ? linked() : e }
+  try {
+    const st = fs.fstatSync(fd)
+    if (!st.isFile() || st.nlink !== 1 || fs.realpathSync(out) !== out) throw linked()
+    if (st.size > OUT_MAX) throw new Error(t('결과가 너무 큼', 'The result is too large'))
+    return fs.readFileSync(fd, 'utf8')
+  } finally { fs.closeSync(fd) }
+}
+
 /** 허락한 명령을 한 번 돌린다. 도는 동안 켜져 있는지(on)를 보고, 확장을 끄면 멈춘다 */
 interface RunOptions { on?: () => boolean; box?: Box; blocked?: string | undefined; limit?: number; now?: () => Date }
 /** 돌리기 전에 볼 것: 격리 · 하나만 · 허락 · 남은 공간. 허락한 설정을 돌려준다 */
@@ -192,8 +206,8 @@ export async function runCheck(at: CheckAt, o: RunOptions = {}): Promise<void> {
   try {
     // 검사마다 새 이름의 폴더에서 돌린다: 앞 검사가 남긴 프로세스의 격리는 옛 이름만 연다. 앱이 도중에 꺼져 남은 것도 치운다
     for (const old of fs.readdirSync(base)) if (old.startsWith('run-')) await fs.promises.rm(path.join(base, old), { recursive: true, force: true }).catch(() => {})
-    const run = fs.mkdtempSync(path.join(base, 'run-')), tree = path.join(run, 'tree'), tmp = path.join(run, 'tmp')
-    fs.mkdirSync(tmp)
+    const run = fs.mkdtempSync(path.join(base, 'run-')), tree = path.join(run, 'tree'), tmp = path.join(run, 'tmp'), home = path.join(tmp, 'home'), elan = elanHome()
+    fs.mkdirSync(home, { recursive: true })
     copyForRun(at.repo, tree, setup)
     const copy = readCheck(tree)
     if (copy.config !== 'ready' || copy.setup.print !== setup.print) throw new Error(t('옮기는 동안 검사 명령이나 도구가 바뀜', 'The check command or its tools changed while being copied'))
@@ -205,15 +219,13 @@ export async function runCheck(at: CheckAt, o: RunOptions = {}): Promise<void> {
     else { fs.rmSync(kept, { force: true }); fs.mkdirSync(lake) }
     putBack = () => { if (fs.lstatSync(lake, { throwIfNoEntry: false })?.isDirectory()) fs.renameSync(lake, kept); fs.rmSync(run, { recursive: true, force: true }) }
     if (lib && got) await giveLibrary(base, lake, lib, got.packages)
-    const { file, args } = (o.box ?? macBox)({ tree, writable: [lake, tmp], configDir: at.configDir })
+    const { file, args } = (o.box ?? macBox)({ tree, writable: [lake, tmp], configDir: at.configDir, read: [elan] })
     const said = await runBoxed(job, {
       file, args: [...args, path.resolve(tree, setup.program), ...setup.command.slice(1)], cwd: tree, limit: o.limit ?? TIME_LIMIT, on: o.on,
-      env: { HOME: os.homedir(), TMPDIR: tmp, RW_CHECK_OUT: out, RW_CHECK_LEAN: setup.lean, PYTHONPYCACHEPREFIX: path.join(tmp, 'pycache'), PYTHONNOUSERSITE: '1' },
+      // 홈을 읽지 못하므로 빈 폴더를 준다: 그대로 두면 git이 사용자의 설정을 열다 멈춘다
+      env: { HOME: home, ELAN_HOME: elan, GIT_CONFIG_NOSYSTEM: '1', TMPDIR: tmp, RW_CHECK_OUT: out, RW_CHECK_LEAN: setup.lean, PYTHONPYCACHEPREFIX: path.join(tmp, 'pycache'), PYTHONNOUSERSITE: '1' },
     })
-    const st = fs.lstatSync(out, { throwIfNoEntry: false })
-    if (!st?.isFile()) throw new Error(tail(`${t('검사 도구가 결과를 적지 않음', 'The check tool wrote no result')}\n${said}`))
-    if (st.size > OUT_MAX) throw new Error(t('결과가 너무 큼', 'The result is too large'))
-    const report = LeanReport.parse(JSON.parse(fs.readFileSync(out, 'utf8')))
+    const report = LeanReport.parse(JSON.parse(readResult(out, said)))
     // 도는 동안 저장소의 코드가 바뀌었으면 결과는 사본의 것이고, 지문이 달라 「다시 확인」이 붙는다
     const text = `${JSON.stringify({ format: 1, at: now().toISOString(), print: setup.print, code, report: settle(report) } satisfies Saved, null, 1)}\n`
     const dir = path.join(fs.realpathSync(at.repo), path.dirname(LEAN_RESULT))

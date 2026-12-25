@@ -2,6 +2,7 @@ import { stripDue, type JournalEntry } from '@rw/core'
 import type { ResearchListItem, ResearchSummary } from './api'
 import { monthDay } from './format'
 import { t } from './i18n'
+import { todoKey } from './workRecords'
 
 /** 홈이 연구마다 읽어 두는 것: 개괄 요약과 최근 1년 일지 */
 export interface Loaded { summary: ResearchSummary; entries: JournalEntry[] }
@@ -55,12 +56,12 @@ export function doneByDay(researches: ResearchListItem[], loaded: Record<string,
 }
 
 /** 마감: 끝내지 않은 할 일(기록)의 글 앞 날짜 */
-export interface Deadline { key: string; due: string; text: string; rid: string; title: string; color: number }
+export interface Deadline { key: string; /** 기록 화면에서 찾을 할 일 (workRecords.ts todoKey) */ todo: string; due: string; text: string; rid: string; title: string; color: number }
 export function deadlines(researches: ResearchListItem[], loaded: Record<string, Loaded | Error>): Deadline[] {
   return researches.flatMap((r) => {
     const l = loaded[r.id]
     if (!l || l instanceof Error) return []
-    return l.summary.todos.flatMap((todo) => todo.due ? [{ key: `${r.id}-${todo.target}/${todo.id}`, due: todo.due, text: stripDue(todo.text), rid: r.id, title: r.title, color: colorOf(researches, r.id) }] : [])
+    return l.summary.todos.flatMap((todo) => todo.due ? [{ key: `${r.id}-${todoKey(todo)}`, todo: todoKey(todo), due: todo.due, text: stripDue(todo.text), rid: r.id, title: r.title, color: colorOf(researches, r.id) }] : [])
   })
 }
 

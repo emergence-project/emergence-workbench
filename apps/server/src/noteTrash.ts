@@ -18,6 +18,14 @@ const INFO = 'trash.yaml'
 
 const trashRoot = (wb: Workbench) => path.join(wb.root, '.trash')
 
+/** 휴지통 폴더 이름 <이름>-<때>. 같은 초에 같은 이름을 또 지우면 뒤에 -2, -3 … (앞에 지운 것을 덮지 않게) */
+function trashId(root: string, stem: string, now: Date): string {
+  const base = `${stem}-${now.toISOString().replace(/[-:]/g, '').slice(0, 15)}`
+  let id = base
+  for (let n = 2; fs.existsSync(path.join(root, id)); n++) id = `${base}-${n}`
+  return id
+}
+
 export function trashNote(wb: Workbench, key: string, now = new Date()): TrashedNote {
   const info = manuscriptInfo(wb, key)
   if (info.kind === 'paper') throw new WorkbenchError(400, t('원고는 앱에서 지우지 않습니다', 'Manuscripts are not deleted in the app'))
@@ -29,7 +37,7 @@ export function trashNote(wb: Workbench, key: string, now = new Date()): Trashed
   // 주제 폴더 안 연구노트(workbench/topics/<주제>/<노트>/)도 지운다
   const inTopic = info.kind === 'note' && path.dirname(path.dirname(dir)) === wb.topicsDir
   if (path.dirname(dir) !== parent && !inTopic) throw new WorkbenchError(400, t(`노트 폴더가 ${NOTE_DIRS[info.kind]}/ 바로 아래가 아닙니다`, `The note folder is not directly under ${NOTE_DIRS[info.kind]}/`))
-  const id = `${path.basename(dir)}-${now.toISOString().replace(/[-:]/g, '').slice(0, 15)}`
+  const id = trashId(trashRoot(wb), path.basename(dir), now)
   const dest = path.join(trashRoot(wb), id)
   fs.mkdirSync(trashRoot(wb), { recursive: true })
   fs.renameSync(dir, dest)
@@ -69,7 +77,7 @@ export function restoreNote(wb: Workbench, id: string): { path: string } {
   if (!fs.existsSync(dir)) throw new WorkbenchError(404, t('지운 노트 목록에 없습니다', 'Not in the list of deleted notes'))
   const item = listTrash(wb).find((t) => t.id === id)
   const repo = wb.repo
-  const fallback = path.join(wb.root, NOTE_DIRS.note, id.replace(/-\d{8}T\d{6}$/, ''))
+  const fallback = path.join(wb.root, NOTE_DIRS.note, id.replace(/-\d{8}T\d{6}(-\d+)?$/, ''))
   let target = item?.from ? path.join(repo, item.from) : fallback
   const kindDirs = Object.values(NOTE_DIRS).map((d) => path.join(wb.root, d))
   // 주제 폴더에서 지운 노트는 그 주제 폴더가 아직 있으면 거기로, 없으면 notes/로
@@ -81,8 +89,9 @@ export function restoreNote(wb: Workbench, id: string): { path: string } {
   const taken = (p: string) => fs.existsSync(p) || (isNote && wb.noteFolderTaken(path.basename(p)))
   for (let n = 2; taken(target); n++) target = `${target.replace(/-\d+$/, '')}-${n}`
   fs.mkdirSync(path.dirname(target), { recursive: true })
-  fs.rmSync(path.join(dir, INFO), { force: true })
+  // 옮긴 뒤에 지운다: 옮기지 못했을 때 원래 자리를 잃지 않게
   fs.renameSync(dir, target)
+  fs.rmSync(path.join(target, INFO), { force: true })
   return { path: path.relative(repo, target) }
 }
 
@@ -93,9 +102,7 @@ export function trashFiles(repo: string, records: string, files: string[], name:
   const main = files[0]!
   // 옮길 본문이 없으면 지웠다고 답하지 않는다
   if (!fs.existsSync(path.join(repo, main))) throw new WorkbenchError(404, t(`지울 파일이 없습니다: ${main}`, `No file to delete: ${main}`))
-  const stamped = `${path.basename(main, path.extname(main))}-${now.toISOString().replace(/[-:]/g, '').slice(0, 15)}`
-  let id = stamped
-  for (let n = 2; fs.existsSync(path.join(records, '.trash', id)); n++) id = `${stamped}-${n}`
+  const id = trashId(path.join(records, '.trash'), path.basename(main, path.extname(main)), now)
   const dest = path.join(records, '.trash', id)
   fs.mkdirSync(dest, { recursive: true })
   for (const f of files) {

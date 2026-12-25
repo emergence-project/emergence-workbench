@@ -52,6 +52,8 @@ export interface FeedbackInput {
 }
 
 const IMAGE = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/
+/** 피드백 글 · 코멘트 하나의 가장 긴 길이. 넘으면 입구(routes/feedback.ts)가 거절한다: 4,000자에서 말없이 잘라, 소개에서 여러 곳을 모아 보낸 글의 끝이 사라졌다 (12/26) */
+export const FEEDBACK_TEXT_MAX = 20_000
 const MAX_PICTURE = 4 * 1024 * 1024
 
 // 머리 줄 · 정보 줄을 읽는 규칙은 feedbackDay.ts 한 곳 (읽기 · 고치기 · 피드백 파일 묶기가 같은 규칙을 쓴다)
@@ -76,7 +78,7 @@ export function appendFeedback(dir: string, input: FeedbackInput, now = new Date
   const entry: FeedbackEntry = {
     kind: input.kind,
     target: oneLine(input.target, 200) || '(부위 없음)',
-    text: input.text.replace(/\r\n/g, '\n').trim().slice(0, 4000),
+    text: input.text.replace(/\r\n/g, '\n').trim().slice(0, FEEDBACK_TEXT_MAX),
     route: input.route ? oneLine(input.route, 300) : undefined,
     snippet: input.snippet ? oneLine(input.snippet, 120) : undefined,
     note: typeof input.note === 'string' && input.note.trim() ? oneLine(input.note, 300) : undefined,
@@ -530,7 +532,7 @@ export function editFeedback(dir: string, at: { date: string; time: string; targ
   } else {
     // 등록 때 쓴 정보 줄(appendFeedback의 meta)은 모두 건너뛴다. 하나라도 빠지면 그 아래 줄이 본문으로 읽혀 지워진다 (읽기와 같은 규칙, feedbackDay.ts)
     const body = block.metaEnd
-    const clean = text.replace(/\r\n/g, '\n').trim().slice(0, 4000)
+    const clean = text.replace(/\r\n/g, '\n').trim().slice(0, FEEDBACK_TEXT_MAX)
     if (!clean) return false
     lines.splice(body, end - body, '', ...escapeFeedbackText(clean).split('\n'), '')
     if (kind) lines[start] = `## ${at.time} · ${kind} · ${at.target}`

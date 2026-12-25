@@ -80,6 +80,25 @@ describe('Markdown 그림 원본 모으기', () => {
     expect(placeholders.preamble).toBe('')
   })
 
+  it('노트 폴더의 svg도 PDF로 바꿔 넣고, 읽지 못하는 svg는 이름 상자로 둔다 (LaTeX의 BoundingBox 오류)', () => {
+    const { shared, notes, resolve } = setup('local-svg')
+    const svg = (w: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="20"><rect width="${w}" height="20"/></svg>`
+    fs.mkdirSync(path.join(notes, 'img'))
+    fs.writeFileSync(path.join(notes, 'img/a b.svg'), svg(40))
+    fs.writeFileSync(path.join(notes, 'bad.svg'), '<svg><g></svg>')
+    fs.writeFileSync(path.join(shared, 'bad.svg'), svg(60)) // 같은 이름의 라이브러리 그림이 있어도 노트 폴더의 것이 먼저다
+    const embeds = resolve('![그림](<img/a b.svg>)\n\n![[img/a b.svg]]\n\n![[bad.svg]]', [notes], true, true)
+    const [file, ...rest] = embeds.files
+    expect(rest).toEqual([])
+    expect(file!.name).toMatch(/^figure-library-svg\/note\/[0-9a-f]{16}\.pdf$/)
+    expect(file!.data.subarray(0, 5).toString()).toBe('%PDF-')
+    expect(embeds.figure('img/a b.svg')).toBe(`\\begin{center}\n\\includegraphics[width=0.8\\linewidth]{${file!.name}}\n\\end{center}`)
+    expect(embeds.figure('bad.svg')).toBe('\\fbox{\\texttt{bad.svg}}')
+    expect(embeds.svg).toEqual(['bad.svg'])
+    // TeX가 svg를 직접 읽지 않으므로 컴파일 재료로 적어야, svg를 고쳤을 때 PDF가 낡은 것으로 보인다
+    expect(embeds.inputs).toContain(path.join(notes, 'img/a b.svg'))
+  })
+
   it.each(['png', 'jpg', 'jpeg', 'pdf'])('%s 원본도 같은 경로·바이트로 복사한다', (ext) => {
     const { shared, notes, resolve } = setup(`copy-${ext}`)
     const bytes = Buffer.from([0, 13, 10, 128, 255])

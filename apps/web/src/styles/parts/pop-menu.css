@@ -9,6 +9,9 @@
 .pop-menu-title { padding: var(--sp-1) 10px 6px; font-size: var(--fs-2xs); color: var(--text-3); }
 .pop-menu-desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-3); }
 .pop-menu button:has(.pop-menu-desc) .more-menu-label { flex: none; min-width: 2.6em; font-weight: var(--fw-medium); }
+/* 못 누르는 항목의 desc는 까닭이다: 줄이지 않고 이름 아래 줄에 다 보인다 (12/26, 「근거로 쓰이는 동안…」에서 잘려 까닭을 읽을 길이 없었다). tip이 있으면 까닭은 그쪽 */
+.more-menu-pop button:disabled:not([title]):has(.pop-menu-desc) { flex-wrap: wrap; row-gap: 2px; }
+.more-menu-pop button:disabled:not([title]) .pop-menu-desc { flex: 1 0 100%; white-space: normal; text-wrap: balance; }
 .pop-menu-box { flex: none; display: inline-grid; place-items: center; width: 15px; height: 15px; box-sizing: border-box; border: 1.5px solid var(--line-strong); border-radius: var(--r-xs); color: var(--on-primary); }
 .pop-menu-box.on { background: var(--primary); border-color: var(--primary); }
 .pop-menu-box svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }

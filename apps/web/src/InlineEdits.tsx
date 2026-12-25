@@ -49,8 +49,8 @@ export function InlineEdits({ rid, files, cards = true, archived = false }: { ri
   if (held.length) return <div className="ie" data-ui="기록 안 수정 검토">{rows.map((r) => <InlineReview key={r.key} row={r} rid={rid} />)}{cards && !archived
     ? held.map((s) => <SuggestionCard key={s.id} s={s} rid={rid} options={options} />)
     : cards
-      ? <p className="muted ie-held" data-ui="대화 안 제안 안내">{t(`내 문단에 대한 제안 ${held.length}개가 기다립니다.`, `Waiting: ${plural(held.length, 'suggestion')} on your paragraphs.`)} <TextButton type="button" data-ui="대화 안 제안 열기" onClick={openHeld}>{t('수정 검토에서 보기', 'Open in edit review')} ›</TextButton></p>
-      : <p className="muted ie-held" data-ui="기록 안 제안 안내">{t(`내 문단에 대한 제안 ${held.length}개가 기다립니다.`, `Waiting: ${plural(held.length, 'suggestion')} on your paragraphs.`)} <TextButton type="button" onClick={() => go({ page: 'edits', rid })}>{t('수정 검토에서 보기', 'Open in edit review')} ›</TextButton></p>}</div>
+      ? <p className="muted ie-held" data-ui="대화 안 제안 안내">{t(`제안 ${held.length}개가 기다립니다.`, `Waiting: ${plural(held.length, 'suggestion')}.`)} <TextButton type="button" data-ui="대화 안 제안 열기" onClick={openHeld}>{t('수정 검토에서 보기', 'Open in edit review')} ›</TextButton></p>
+      : <p className="muted ie-held" data-ui="기록 안 제안 안내">{t(`제안 ${held.length}개가 기다립니다.`, `Waiting: ${plural(held.length, 'suggestion')}.`)} <TextButton type="button" onClick={() => go({ page: 'edits', rid })}>{t('수정 검토에서 보기', 'Open in edit review')} ›</TextButton></p>}</div>
   if (!rows.length) return <p className="muted ie-empty">{t('검토할 고친 곳이 없습니다 (모두 승인했거나 되돌림).', 'No changes left to review (all approved or reverted).')}</p>
   return <div className="ie" data-ui="기록 안 수정 검토">{rows.map((r) => <InlineReview key={r.key} row={r} rid={rid} />)}</div>
 }

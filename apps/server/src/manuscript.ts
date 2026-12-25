@@ -310,6 +310,9 @@ export const NO_TITLE_BLOCK = '\\let\\maketitle\\relax\\DeclareDocumentEnvironme
 /** 연구노트 맨 위에 두는 작은 제목 (저자·날짜 없이). title은 latexTitle을 거친 글 */
 const noteHeading = (title: string, date = '') => `{\\centering\\large\\bfseries ${title}\\par}${date ? `{\\centering\\small ${date}\\par}` : ''}\\bigskip`
 
+/** template: 노트를 감싼 서식의 id. 화면이 그 서식의 빠진 패키지를 한 번에 묻는다 */
+type ManuscriptCompiled = CompileResult & PdfState & { template?: string }
+
 /** 원고 전체 컴파일. 같은 원고는 한 번에 하나씩. template: 본문만 있는 노트에 붙일 서식, authors: 그 앞머리의 저자 */
 // pick: 컴파일 설정에서 고른 저자(차례대로)와 날짜 (10/4 20:56 "기본값을 정해두고, 원할 때 변경"). 빼면 원고는 authors 모두·\\today, 노트는 저자·날짜 없이
 export interface ManuscriptCompileOptions {
@@ -357,7 +360,7 @@ function compileInputs(wb: Workbench, key: string, o: ManuscriptCompileOptions) 
       ...(o.pick.date !== undefined && { date: o.pick.date }),
     }),
   }) }))
-  return { files, hash, figures, marks }
+  return { files, hash, figures, marks, wrapped }
 }
 
 export function manuscriptPdfState(wb: Workbench, key = '', options?: ManuscriptCompileOptions): PdfState {
@@ -379,7 +382,7 @@ export function manuscriptPdfState(wb: Workbench, key = '', options?: Manuscript
 const shownPdfOf = (last: LastCompile | null): ShownPdf | undefined =>
   last?.lastPdf ?? (last?.lastSuccess && { ...last.lastSuccess, ok: true })
 
-export function compileManuscript(wb: Workbench, engine: Engine, key = '', template?: LatexTemplate, authors: Author[] = [], shared: string | null = null, pick: { authors?: Author[]; date?: string } = {}, current?: () => ManuscriptCompileOptions): Promise<CompileResult & PdfState> {
+export function compileManuscript(wb: Workbench, engine: Engine, key = '', template?: LatexTemplate, authors: Author[] = [], shared: string | null = null, pick: { authors?: Author[]; date?: string } = {}, current?: () => ManuscriptCompileOptions): Promise<ManuscriptCompiled> {
   msOf(wb, key)
   const q = `${wb.root}\n${key}`
   const readOptions = current ?? (() => ({ engine, template, authors, shared, pick }))
@@ -397,7 +400,7 @@ export function compileManuscript(wb: Workbench, engine: Engine, key = '', templ
   return next
 }
 
-async function doCompile(wb: Workbench, key: string, readOptions: () => ManuscriptCompileOptions): Promise<CompileResult & PdfState> {
+async function doCompile(wb: Workbench, key: string, readOptions: () => ManuscriptCompileOptions): Promise<ManuscriptCompiled> {
   const started = Date.now()
   const options = readOptions()
   const { engine: fallback, template, authors, shared, pick } = options
@@ -529,7 +532,7 @@ async function doCompile(wb: Workbench, key: string, readOptions: () => Manuscri
     if (restoreError) throw restoreError
     heldPdfs.delete(pdfFile)
   }
-  return { ...result, ...manuscriptPdfState(wb, key, readOptions()) }
+  return { ...result, ...manuscriptPdfState(wb, key, readOptions()), ...(explicit.wrapped && template && { template: template.id }) }
 }
 
 export interface LastCompile { at: string; ok: boolean; durationMs: number; problems: { file: string; line: number; message: string }[]; lastSuccess?: SuccessfulInputs; lastPdf?: ShownPdf }

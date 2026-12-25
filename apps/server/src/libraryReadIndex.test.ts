@@ -179,6 +179,14 @@ describe('library L4 incremental reads', () => {
     expect((await get('/api/concepts/brief')).check.unchecked.ids).toEqual(['beta'])
   })
 
+  it('waits for a running index build before checking a new concept name against other notes (stability review #22)', async () => {
+    for (let i = 0; i < 150; i++) note(`n-${i}`, `Note ${i}`)
+    const building = get('/api/concepts/list?limit=50')
+    const made = await app.inject({ method: 'POST', url: '/api/agent-edits/new-concept', payload: { title: 'Alias n-99', agent: 'claude' } })
+    await building
+    expect([made.statusCode, fs.existsSync(path.join(lib, 'concepts/Alias n-99.md'))]).toEqual([409, false])
+  })
+
   it('shares cold indexing across concurrent requests and lets unrelated requests finish meanwhile', async () => {
     for (let i = 0; i < 150; i++) note(`n-${i}`, `Note ${i}`)
     let done = false
