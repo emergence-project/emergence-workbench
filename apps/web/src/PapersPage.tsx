@@ -285,7 +285,7 @@ export function PaperCard({ paper: p, projectTitle, on, onClick, compact = false
         ? who && <span className="kcard-fill">{who}</span>
         : <>
           {p.projects.length > 0 && <span className="kcard-fill">{p.projects.map(projectTitle).join(', ')}</span>}
-          <span className={`where-${p.pdf.where}`}>{CARD_WHERE[p.pdf.where]}</span>
+          {CARD_WHERE[p.pdf.where] && <span className={`where-${p.pdf.where}`}>{CARD_WHERE[p.pdf.where]}</span>}
           {p.comments > 0 && <span className="pl-card-cm"><span className="ico">{Icon.comment}</span>{p.comments}</span>}
         </>}>
       {!compact && <span className="pl-card-sub" title={p.authors.join(', ')}>{who || '\u00a0'}</span>}
