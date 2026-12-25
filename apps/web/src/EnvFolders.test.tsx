@@ -46,13 +46,14 @@ describe('환경의 폴더 화면', () => {
     const many = (n: number) => one(env('project', Array.from({ length: n }, (_, i) => f(`n${i}`))))
     expect(many(8)).not.toContain('data-ui="폴더 찾기"'); expect(many(9)).toContain('data-ui="폴더 찾기"')
   })
-  it('사이트 입력란: 여러 개를 나누고 주소는 호스트만 남기며, 목록에서 찾는 글은 저장할 것으로 보지 않는다', () => {
+  it('사이트 입력란: 여러 개를 나누고 주소는 호스트만 남기며, 목록에서 찾던 글은 「추가」 없이 저장하지 않는다', () => {
     const at = ['oeis.org', 'arxiv.org', '*.wikipedia.org']
-    expect(siteBox(at, ' https://Example.org:8080/a?b=1, a.net\noeis.org ').fresh).toEqual(['example.org', 'a.net'])
-    expect(siteBox(at, '')).toEqual({ rows: ['*.wikipedia.org', 'arxiv.org', 'oeis.org'], fresh: [], finding: false })
-    expect(siteBox(at, 'wiki')).toMatchObject({ rows: ['*.wikipedia.org'], finding: true })
-    // 걸리는 줄이 있어도 사이트 이름을 다 적었으면 넣을 것이다. 아무것도 걸리지 않는 글은 서버가 까닭과 함께 거절하게 둔다
-    expect(siteBox(at, 'xiv.org')).toMatchObject({ fresh: ['xiv.org'], finding: false }); expect(siteBox(at, 'zzz')).toMatchObject({ rows: [], fresh: ['zzz'], finding: false })
+    expect(siteBox(at, ' https://Example.org:8080/a?b=1, a.net\noeis.org ')).toMatchObject({ fresh: ['example.org', 'a.net'], left: ['example.org', 'a.net'] })
+    expect(siteBox(at, '')).toEqual({ rows: ['*.wikipedia.org', 'arxiv.org', 'oeis.org'], fresh: [], left: [] })
+    // 걸리는 줄이 있는 글은 「추가」로만 넣는다. 그 줄을 제거한 뒤에도 같다. 사이트 이름 꼴이 아니면 버린다
+    for (const x of ['wiki', 'wikipedia.org', 'xiv.org']) expect(siteBox(at, x), x).toMatchObject({ fresh: [x], left: [] })
+    expect(siteBox(['arxiv.org'], 'oeis.org', at)).toEqual({ rows: [], fresh: ['oeis.org'], left: [] })
+    for (const x of ['zzz', 'a..b', '*.', '10.0.0.3']) expect(siteBox(at, x).left, x).toEqual([])
   })
   it('이 컴퓨터의 홈만 ~로 줄인다', () => {
     expect(['/Users/me', '/Users/me/a', '/Users/me2/a', '/Users/other/a'].map((p) => homeShort('/Users/me', p))).toEqual(['~', '~/a', '/Users/me2/a', '/Users/other/a'])

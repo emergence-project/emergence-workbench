@@ -98,25 +98,27 @@ export function EnvList({ envs }: { envs: Env[] }) {
 export function EnvOne({ e, others, home, onSaved }: { e: Env; others: Env[]; home: string; onSaved(message: string): void }) {
   const client = useQueryClient()
   const { name, who, fixed } = ENVS[e.env]
-  const [adding, setAdding] = useState(false), [find, setFind] = useState(''), [ask, setAsk] = useState<{ path: string; access: Access; names: string[] }>()
+  // adding = 추가 창의 처음 값. ask = 수정할 수 있게 되는 「읽기」 폴더의 확인: access가 없으면 제거, draft면 추가 창에서 왔다 (취소하면 적은 것이 남는다)
+  const [adding, setAdding] = useState<{ path: string; access: Access }>(), [find, setFind] = useState(''), [ask, setAsk] = useState<{ path: string; access?: Access; draft?: boolean; names: string[] }>()
   const done = ({ said: _said, ...v }: EnvFoldersView) => client.setQueryData(qk.envFolders, v)
   /** quiet = 접근만 바꿈: 줄에 바로 보이니 겹친 폴더가 있을 때만 알린다 */
   const add = useMutation({
-    mutationFn: ({ quiet: _quiet, ...b }: { path: string; access: Access; merge?: string[]; quiet?: boolean }) => api.addEnvFolder({ env: e.env, ...b }),
+    mutationFn: ({ quiet: _quiet, draft: _draft, ...b }: { path: string; access: Access; merge?: string[]; quiet?: boolean; draft?: boolean }) => api.addEnvFolder({ env: e.env, ...b }),
     onSuccess: (v, b) => {
-      done(v); setAdding(false); setAsk(undefined)
-      if (v.said?.confirm) { setAsk({ path: b.path, access: b.access, names: v.said.confirm }); return }
-      if (v.said?.covered) onSaved(t(`이미 포함됨: ${nameOf(v.said.covered)}`, `Already included in ${nameOf(v.said.covered)}`))
+      done(v); setAdding(undefined); setAsk(undefined)
+      if (v.said?.confirm) { setAsk({ path: b.path, access: b.access, ...(b.draft && { draft: true }), names: v.said.confirm }); return }
+      if (v.said?.covered) onSaved(v.said.editable ? t(`이미 포함됨: ${nameOf(v.said.covered)} (수정할 수 있음)`, `Already included in ${nameOf(v.said.covered)} (can be edited)`) : t(`이미 포함됨: ${nameOf(v.said.covered)}`, `Already included in ${nameOf(v.said.covered)}`))
       else if (v.said?.merged) onSaved(t(`${nameOf(b.path)} 안의 폴더 ${v.said.merged.length}개를 합쳤습니다`, `Merged ${v.said.merged.length} folder${v.said.merged.length > 1 ? 's' : ''} inside ${nameOf(b.path)}`))
       else if (!b.quiet) onSaved(t('폴더를 추가했습니다', 'Added the folder'))
     },
   })
-  const remove = useMutation({ mutationFn: (path: string) => api.removeEnvFolder({ env: e.env, path }), onSuccess: (v, path) => { done(v); onSaved(t(`「${nameOf(path)}」을 목록에서 제거했습니다. 폴더는 그대로 있습니다`, `Removed "${nameOf(path)}" from the list. The folder itself is unchanged`)) } })
+  const remove = useMutation({ mutationFn: (b: { path: string; merge?: string[] }) => api.removeEnvFolder({ env: e.env, ...b }), onSuccess: (v, { path }) => { done(v); setAsk(v.said?.confirm && { path, names: v.said.confirm }); if (!v.said?.confirm) onSaved(t(`「${nameOf(path)}」을 목록에서 제거했습니다. 폴더는 그대로 있습니다`, `Removed "${nameOf(path)}" from the list. The folder itself is unchanged`)) } })
   const busy = add.isPending || remove.isPending, error = add.error ?? remove.error
   // 다른 환경에 추가한 폴더는 메뉴에서 바로 고른다
   const known = [...new Set(others.flatMap((x) => x.folders.filter((f) => !f.problem).map((f) => f.path)))].filter((p) => !e.folders.some((f) => f.path === p))
   const shown = inOrder(e.folders).filter((f) => homeShort(home, f.path).toLowerCase().includes(find.trim().toLowerCase()))
-  const start = () => { add.reset(); remove.reset(); setAdding(true) }
+  const start = () => { add.reset(); remove.reset(); setAdding({ path: '', access: 'read' }) }
+  const dropAsk = () => { if (ask?.draft && ask.access) setAdding({ path: ask.path, access: ask.access }); setAsk(undefined); add.reset(); remove.reset() }
   return <section data-ui="환경 하나">
     <SecHead>
       <IconButton sm data-ui="환경 목록으로" aria-label={t('환경 목록으로', 'Back to environments')} data-tip={t('환경 목록', 'Environments')} onClick={() => go({ page: 'settings', part: 'agents', sub: 'environments' })}>{Icon.back}</IconButton>
@@ -132,14 +134,14 @@ export function EnvOne({ e, others, home, onSaved }: { e: Env; others: Env[]; ho
       ]} />
     </div>
     <div className="set-rows low env-list" data-ui="폴더 목록">
-      {e.folders.length > FIND_FROM && <div className="set-find"><FindBox slash={false} className="set-find-box" value={find} placeholder={t('폴더 찾기', 'Find a folder')} aria-label={t('폴더 찾기', 'Find a folder')} data-ui="폴더 찾기" onChange={(x) => setFind(x.target.value)} /></div>}
+      {(e.folders.length > FIND_FROM || !!find) && <div className="set-find"><FindBox slash={false} className="set-find-box" value={find} placeholder={t('폴더 찾기', 'Find a folder')} aria-label={t('폴더 찾기', 'Find a folder')} data-ui="폴더 찾기" onChange={(x) => setFind(x.target.value)} /></div>}
       <div className="set-scroll">
         {shown.map((f) => { const name = nameOf(f.path), why = f.problem ? `${t('쓰이지 않음', 'Not used')}: ${f.problem}` : f.lowered, at = homeShort(home, f.path); return <LowSetRow key={f.path} ui="추가한 폴더" item={name} icon={<FolderIcon open={false} />} name={name} desc={why ? `${why} · ${at}` : at} bad={!!why}
           value={e.env === 'central' ? ACCESS.read
             : <Select mini className="set-low-pick" data-ui="폴더 접근" aria-label={t(`${name}의 접근`, `Access to ${name}`)} value={f.access} disabled={busy} onChange={(x) => { remove.reset(); add.mutate({ path: f.path, access: x.target.value === 'write' ? 'write' : 'read', quiet: true }) }}>
               <option value="read">{ACCESS.read}</option><option value="write">{ACCESS.write}</option>
             </Select>}>
-          <IconButton data-ui="폴더 제거" aria-label={t(`${name} 제거`, `Remove ${name}`)} data-tip={t('제거', 'Remove')} disabled={busy} onClick={() => { add.reset(); remove.mutate(f.path) }}>{Icon.x}</IconButton>
+          <IconButton data-ui="폴더 제거" aria-label={t(`${name} 제거`, `Remove ${name}`)} data-tip={t('제거', 'Remove')} disabled={busy} onClick={() => { add.reset(); remove.mutate({ path: f.path }) }}>{Icon.x}</IconButton>
         </LowSetRow> })}
         {!shown.length && <p className="muted set-low-none">{e.folders.length ? t('맞는 폴더가 없습니다', 'No matching folders') : e.env === 'central' ? t('추가한 폴더가 없습니다. 중앙에는 읽는 폴더만 추가합니다', 'No folders added. Central conversations only read the folders you add') : t('추가한 폴더가 없습니다', 'No folders added')}</p>}
       </div>
@@ -153,22 +155,23 @@ export function EnvOne({ e, others, home, onSaved }: { e: Env; others: Env[]; ho
     {e.env === 'project' && <p className="set-desc">{t('「읽기와 수정」 폴더는 이 환경의 대화가 셸 명령으로만 수정합니다.', 'Conversations in this environment edit a "Read and edit" folder with shell commands only.')}</p>}
     <EnvNetwork env={e.env} net={e.net} onSaved={onSaved} />
     <EnvBlockedList blocked={e.blocked} home={home} />
-    {adding && <AddFolder central={e.env === 'central'} busy={add.isPending} error={add.error?.message} onClose={() => { setAdding(false); add.reset() }}
-      onAdd={(path, access) => add.mutate({ path, access })} />}
-    {ask && <Dialog title={t('안의 폴더도 수정하게 할까요?', 'Let the folders inside be edited too?')} ui="폴더 합치기" onClose={() => setAsk(undefined)} footer={<>
-      <Button onClick={() => setAsk(undefined)}>{t('취소', 'Cancel')}</Button>
-      <Button primary data-ui="폴더 합치기" disabled={busy} onClick={() => add.mutate({ path: ask.path, access: ask.access, merge: ask.names })}>{t('합치기', 'Merge')}</Button>
+    {adding && <AddFolder first={adding} central={e.env === 'central'} busy={add.isPending} error={add.error?.message} onClose={() => { setAdding(undefined); add.reset() }}
+      onAdd={(path, access) => add.mutate({ path, access, draft: true })} />}
+    {ask && <Dialog title={t('안의 폴더도 수정하게 할까요?', 'Let the folders inside be edited too?')} ui="폴더 합치기" onClose={dropAsk} footer={<>
+      <Button onClick={dropAsk}>{t('취소', 'Cancel')}</Button>
+      <Button primary data-ui="폴더 합치기" disabled={busy} onClick={() => { if (ask.access) add.mutate({ path: ask.path, access: ask.access, merge: ask.names }); else remove.mutate({ path: ask.path, merge: ask.names }) }}>{ask.access ? t('합치기', 'Merge') : t('제거', 'Remove')}</Button>
     </>}>
-      <p>{t('아래 「읽기」 폴더는 「읽기와 수정」 폴더 안에 있습니다. 합치면 이 폴더도 수정할 수 있게 됩니다.', 'These Read folders are inside a Read and edit folder. After merging, they can be edited too.')}</p>
+      <p>{ask.access ? t('아래 「읽기」 폴더는 「읽기와 수정」 폴더 안에 있습니다. 합치면 이 폴더도 수정할 수 있게 됩니다.', 'These Read folders are inside a Read and edit folder. After merging, they can be edited too.')
+        : t('아래 「읽기」 폴더는 「읽기와 수정」 폴더 안에 있습니다. 목록에서 제거하면 수정할 수 있게 됩니다.', 'This Read folder is inside a Read and edit folder. After it is removed from the list, it can be edited.')}</p>
       <ul>{ask.names.map((p) => <li key={p} className="mono env-path">{homeShort(home, p)}</li>)}</ul>
-      {add.error && <p className="error-text" role="alert">{add.error.message}</p>}
+      {error && <p className="error-text" role="alert">{error.message}</p>}
     </Dialog>}
   </section>
 }
 
-function AddFolder({ central, busy, error, onAdd, onClose }: { central: boolean; busy: boolean; error?: string; onAdd(path: string, access: Access): void; onClose(): void }) {
-  const [path, setPath] = useState('')
-  const [access, setAccess] = useState<Access>('read')
+function AddFolder({ first, central, busy, error, onAdd, onClose }: { first: { path: string; access: Access }; central: boolean; busy: boolean; error?: string; onAdd(path: string, access: Access): void; onClose(): void }) {
+  const [path, setPath] = useState(first.path)
+  const [access, setAccess] = useState<Access>(first.access)
   const pick = useMutation({ mutationFn: () => pickFolder(path.trim() || undefined), onSuccess: (r) => { if (r.path) setPath(r.path) } })
   const ok = !!path.trim() && !busy
   const submit = (ev: FormEvent) => { ev.preventDefault(); if (ok) onAdd(path.trim(), access) }

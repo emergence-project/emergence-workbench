@@ -319,6 +319,13 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
       expect(['.git/objects/ab/c', '.git/refs/heads/wt', 'src/a', '.git/hooks/x'].map(blocked)).toEqual([false, false, true, true])
       expect(f.allowWrite).not.toContain(main)
     })
+    it('경로의 차례는 프로젝트의 차례와 상관없이 같고, 작업 폴더의 곁이 너무 많은 폴더는 열지 않는다', () => {
+      const ds = ['b', 'a', 'c'].map((n) => mk(home, `nest12/${n}`)), f = (base: string[], more: string[]) => chatFoldersOf({ base, more, added: [], bans: bans() })
+      const [x, y] = [f(ds.slice(0, 2), [ds[2]!, lib]), f(ds.slice(0, 2).reverse(), [lib, ds[2]!])]
+      expect(sameAccess(x, y)).toBe(true); expect(boxed({ folders: x }).wall.dirs).toEqual(boxed({ folders: y }).wall.dirs)
+      const wide = mk(home, 'nest12/wide'), cwd = mk(wide, 'me'), at = () => foldersAt({ read: [], write: [], files: [], more: [wide] }, cwd).more
+      expect(at()).toEqual([wide]); for (let i = 0; i < 301; i++) fs.mkdirSync(path.join(wide, `s${i}`)); expect(at()).toEqual([])
+    })
     it('git의 훅 폴더(core.hooksPath)는 셸처럼 파일 도구도 고치지 못한다', async () => {
       const w = mk(home, 'nest6/w'), hooks = mk(w, '.husky/_'); execFileSync('git', ['init', '-q'], { cwd: w }); execFileSync('git', ['config', 'core.hooksPath', '.husky/_'], { cwd: w })
       const denyWrite = await hooksOf([w]); expect(denyWrite).toEqual([hooks, path.dirname(hooks)])

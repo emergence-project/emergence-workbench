@@ -19,13 +19,13 @@ code: [apps/web/src/EnvFolders.tsx, apps/web/src/envNames.ts, apps/server/src/en
 - **앱이 정한 폴더**는 접힌 한 줄입니다. 누르면 펴지고, 제거할 수 없습니다. 격리된 모든 대화가 등록한 프로젝트 · 라이브러리 · 앱 코드를 읽습니다. 실제 폴더는 대화마다 다릅니다. 도구 폴더(언어 · 꾸러미 · TeX)는 한 줄로만 보입니다.
 - **내가 추가한 폴더**는 「추가」로 넣습니다. 다른 환경에 추가한 폴더는 메뉴에서 바로 고르고(「읽기」로 들어감), 새 폴더는 「폴더 고르기…」의 창에서 경로를 적거나 Finder에서 고릅니다.
   - 폴더 하나가 한 줄입니다. 쓰이지 않는 것, 읽기와 수정, 읽기의 차례이고 그 안에서 이름 차례입니다. 여덟 줄쯤에서 멈추고 안에서 스크롤합니다. 여덟을 넘으면 찾기 입력란이 생깁니다.
-  - 상위 폴더가 같거나 더 넓은 접근으로 있으면 하위 폴더는 넣지 않고 「이미 포함됨: 상위 이름」을 알립니다. 상위 폴더를 추가하거나 접근을 넓히면 그 안의 폴더를 목록에서 합치고 몇 개인지 알립니다. 합쳐서 「읽기」 폴더를 수정할 수 있게 되면 이름을 보이고 먼저 확인받습니다. 상위가 「읽기」이고 하위가 「읽기와 수정」이면 둘 다 둡니다. 쓰이지 않는 폴더는 합치지 않습니다. 이미 있던 목록은 폴더를 추가하거나 바꿀 때만 정리합니다.
+  - 상위 폴더가 같거나 더 넓은 접근으로 있으면 하위 폴더는 넣지 않고 「이미 포함됨: 상위 이름」을 알립니다. 상위 폴더를 추가하거나 접근을 넓히면 그 안의 폴더를 목록에서 합치고 몇 개인지 알립니다. 합쳐서 「읽기」 폴더를 수정할 수 있게 되면 이름을 보이고 먼저 확인받습니다. 상위가 「읽기」이고 하위가 「읽기와 수정」이면 둘 다 둡니다. 상위가 여럿이면 가장 가까운 것을 봅니다. 「읽기」를 골랐는데 그 상위가 「읽기와 수정」이면 「수정할 수 있음」도 알립니다. 상위의 「읽기와 수정」을 막던 「읽기」 폴더를 목록에서 제거할 때도 먼저 확인받습니다. 쓰이지 않는 폴더는 합치지 않습니다. 이미 있던 목록은 폴더를 추가하거나 바꿀 때만 정리합니다.
   - 접근은 「읽기」와 「읽기와 수정」입니다. 줄의 고르기로 바꿉니다. 중앙은 「읽기」만 됩니다.
   - 추가할 수 없는 폴더는 창에 이유가 보입니다. 무엇을 거절하는지는 [명령의 OS 격리](#/about/promises/command-sandbox)에 있습니다.
   - 추가한 뒤 없어지거나 쓸 수 없게 된 폴더는 「쓰이지 않음」과 이유가 줄에 보입니다. 안에 폴더가 너무 많아져 「읽기」로 낮춘 폴더도 이유가 보이고, 수를 셀 때 읽기 폴더로 셉니다.
   - 제거하면 목록에서만 빠지고 폴더는 그대로 있습니다.
 - **네트워크**는 「모든 사이트」(처음 값)나 「적은 사이트만」입니다. 줄을 누르면 창이 열립니다.
-  - 사이트 목록은 찾기와 추가가 한 입력란입니다. 쉼표 · 띄어쓰기 · 줄바꿈으로 여러 개를 붙여 넣을 수 있고, 주소를 붙이면 호스트만 남습니다. 여섯 줄쯤에서 스크롤합니다. 적어 두고 「추가」를 누르지 않은 사이트도 저장할 때 들어갑니다. 목록에서 찾는 중인 글은 들어가지 않습니다.
+  - 사이트 목록은 찾기와 추가가 한 입력란입니다. 쉼표 · 띄어쓰기 · 줄바꿈으로 여러 개를 붙여 넣을 수 있고, 주소를 붙이면 호스트만 남습니다. 여섯 줄쯤에서 스크롤합니다. 적어 두고 「추가」를 누르지 않은 사이트 이름은 목록의 어느 줄에도 걸리지 않을 때만 저장할 때 들어가고, 「저장」 옆에 그렇다고 보입니다. 찾던 글과 사이트 이름이 아닌 글은 들어가지 않습니다.
   - 「모든 사이트」면 전과 같습니다. 공개 사이트에는 묻지 않고 접속하고, 내부 네트워크는 한 번씩 묻습니다. 대화의 「웹 보기」를 끄면 사이트마다 묻습니다.
   - 「적은 사이트만」이면 목록에 없는 사이트는 묻지 않고 막고, 에이전트가 카드로 청합니다. `*.example.org`는 그 아래의 모든 이름입니다. 「패키지 관리자」를 켜면 언어와 TeX의 꾸러미를 받는 곳에도 접속합니다. 이 컴퓨터와 내부 네트워크는 목록에 넣지 못합니다.
   - 목록은 격리된 명령의 접속과 에이전트의 페이지 읽기에 듣습니다. 웹 검색과, 격리가 없는 대화의 셸 명령에는 듣지 않습니다.
@@ -73,13 +73,13 @@ code: [apps/web/src/EnvFolders.tsx, apps/web/src/envNames.ts, apps/server/src/en
 - **Folders set by the app** are one folded row. Pressing it opens the list, and they cannot be removed. Every isolated conversation reads the registered projects, the library and the app code. The actual folder differs per conversation. Tool folders (languages, packages, TeX) are one row.
 - **Folders added by you** go in with "Add". A folder already added to another environment can be picked from the menu (it goes in as Read), and "Choose a folder…" opens a dialog where you type a path or choose it in Finder.
   - Each folder is one row. The order is not used, Read and edit, then Read, by name inside each. The list stops at about eight rows and scrolls inside. With more than eight folders a find box appears.
-  - If a parent folder is already listed with the same or wider access, the folder inside is not added and the page says "Already included in" and the parent's name. When you add a parent folder or widen its access, the folders inside it are merged and the page says how many. If merging would let a Read folder be edited, the page shows its name and asks first. If the parent is Read and the folder inside is Read and edit, both stay. Folders that are not used are not merged. A list that already exists is tidied only when you add or change a folder.
+  - If a parent folder is already listed with the same or wider access, the folder inside is not added and the page says "Already included in" and the parent's name. When you add a parent folder or widen its access, the folders inside it are merged and the page says how many. If merging would let a Read folder be edited, the page shows its name and asks first. If the parent is Read and the folder inside is Read and edit, both stay. With several parents, the nearest one counts. If you chose Read and that parent is Read and edit, the page also says "can be edited". Removing a Read folder that kept part of a Read and edit folder read-only asks first too. Folders that are not used are not merged. A list that already exists is tidied only when you add or change a folder.
   - Access is Read, or Read and edit. The selector in the row changes it. Central takes Read only.
   - A folder that cannot be added shows the reason in the dialog. What is refused is listed in [OS isolation for commands](#/about/promises/command-sandbox).
   - A folder that later disappears or becomes unusable shows "Not used" and the reason in its row. A folder lowered to Read because it now has too many folders inside also shows the reason and counts as a folder that is read.
   - Removing takes it off the list only; the folder itself is unchanged.
 - **Network** is All sites (the first value) or Listed sites only. Pressing the row opens a dialog.
-  - One box both finds and adds sites. You can paste several separated by commas, spaces or line breaks, and an address keeps only its host. The list scrolls after about six rows. A site you typed without pressing Add is also saved. Text that is only finding a row is not.
+  - One box both finds and adds sites. You can paste several separated by commas, spaces or line breaks, and an address keeps only its host. The list scrolls after about six rows. A site name you typed without pressing Add is saved only if it matches no row, and a note beside Save says so. Text used to find a row, or that is not a site name, is not saved.
   - With All sites nothing changes: conversations connect to public sites without asking, and the local network asks each time. With Web off in a conversation, each site asks.
   - With Listed sites only, a site not on the list is blocked without asking, and the agent asks for it with a card. `*.example.org` means every name under it. "Package managers" also connects to the sites that serve language and TeX packages. This computer and the local network cannot be listed.
   - The list applies to connections of isolated commands and to the agent's page reading. It does not apply to web search or to shell commands of conversations without isolation.

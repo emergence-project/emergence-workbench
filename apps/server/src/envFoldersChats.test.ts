@@ -171,7 +171,15 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 API', () => {
       v = await add(up, 'write', { merge: [at('x')] })
       expect(v.said).toEqual({ merged: [at('x'), at('y')] }); expect(of(v, 'project')).toEqual([{ path: up, access: 'write' }])
       v = await add(at('x'), 'read')
-      expect(v.said).toEqual({ covered: up }); expect(of(v, 'project')).toHaveLength(1)
+      expect(v.said).toEqual({ covered: up, editable: true }); expect(of(v, 'project')).toHaveLength(1)
+      // 제거해서 수정할 수 있게 되는 「읽기」 폴더도 확인받는다
+      await call(app, 'POST', '/remove', { env: 'project', path: up }); await add(at('x'), 'read'); await add(up, 'read')
+      const cfg = (await call(app, 'GET', '')).body; expect(of(cfg, 'project')).toEqual([{ path: up, access: 'read' }])
+      const reg = app.registry; reg.setEnvFolders({ project: [{ path: up, access: 'write' }, { path: at('x'), access: 'read' }] })
+      v = (await call(app, 'POST', '/remove', { env: 'project', path: at('x') })).body
+      expect(v.said).toEqual({ confirm: [at('x')] }); expect(of(v, 'project')).toHaveLength(2)
+      v = (await call(app, 'POST', '/remove', { env: 'project', path: at('x'), merge: [at('x')] })).body
+      expect(v.said).toBeUndefined(); expect(of(v, 'project')).toEqual([{ path: up, access: 'write' }])
       // 다른 환경에는 듣지 않는다
       expect(of((await call(app, 'POST', '', { env: 'app', path: at('x'), access: 'read' })).body, 'app')).toHaveLength(1)
       expect((await call(app, 'GET', '')).body.said).toBeUndefined()

@@ -139,21 +139,26 @@ function viaLinkIn(p: string, writes: string[]): boolean {
 
 /**
  * 대화 하나의 폴더: 앱이 정한 읽는 폴더(base)와 사용자가 더한 것 가운데 지금 쓸 수 있는 것. 둘 다에 있으면 사용자가 고른 「읽기와 수정」을 따른다.
+ * 경로의 차례는 늘 같다 (프로젝트의 차례를 바꿔도 프롬프트가 그대로이게).
  * more는 다른 것이 이미 여는 자리와, 이 대화가 고치는 폴더 안의 자리(고치는 범위가 줄지 않게), 로그인 · 앱 설정 폴더를 품거나 그 안인 자리를 빼고 연다.
  * base 가운데 벽의 뿌리와 같거나 그것을 품은 폴더, 「읽기와 수정」 폴더(writes: 모든 환경의 것) 안의 링크를 거치는 폴더는 뺀다
  */
 export function chatFoldersOf(o: { base: string[]; more?: string[]; files?: string[]; added: AddedFolder[]; bans: Bans; writes?: string[]; roots?: string[] }): ChatFolders {
   const ok = o.added.filter((f) => !folderProblem(f, o.bans)), of = (a: AddedFolder['access']) => ok.filter((f) => (tooMany(f) ? 'read' : f.access) === a).map((f) => f.path)
-  const write = [...new Set(of('write'))], lowered = ok.flatMap((f) => { const why = loweredWhy(f); return why ? [{ path: f.path, why }] : [] })
+  const write = [...new Set(of('write'))].sort(), lowered = ok.flatMap((f) => { const why = loweredWhy(f); return why ? [{ path: f.path, why }] : [] })
   const open = (ds: string[]) => ds.filter((d) => !viaLinkIn(d, o.writes ?? [])).map(real).filter((d) => !o.bans.roots.some((b) => within(b, d)))
-  const read = [...new Set([...open(o.base), ...of('read')])].filter((d) => !write.includes(d)), secret = [...o.bans.login, ...o.bans.config]
+  const read = [...new Set([...open(o.base), ...of('read')])].filter((d) => !write.includes(d)).sort(), secret = [...o.bans.login, ...o.bans.config]
   const more = [...new Set(open(o.more ?? []))].filter((d) => ![...read, ...write].some((x) => within(d, x)) && !secret.some((x) => within(d, x) || within(x, d))).sort()
   return { read, write, files: [...new Set((o.files ?? []).map(real))], ...(more.length && { more }), ...(o.roots?.length && { roots: [...new Set(o.roots.map(real))].sort() }), ...(lowered.length && { lowered }) }
 }
 
-/** 이 대화의 작업 폴더에 맞춘다: 「읽기와 수정」 폴더 안의 「읽기」 폴더가 작업 폴더를 품으면, 바깥 폴더는 이 대화에서 「읽기」다 (그 사이를 하나씩 막으면 새로 생기는 것을 놓친다) */
+/** more의 한 폴더가 작업 폴더를 품을 때 하나씩 막는 곁 폴더의 한도: 격리 설정은 명령 줄로 넘어가 길이에 한도(1MB)가 있다 */
+const SIDE_MAX = 300
+/** 이 대화의 작업 폴더에 맞춘다: 곁 폴더가 너무 많은 more는 열지 않는다. 「읽기와 수정」 폴더 안의 「읽기」 폴더가 작업 폴더를 품으면, 바깥 폴더는 이 대화에서 「읽기」다 (그 사이를 하나씩 막으면 새로 생기는 것을 놓친다) */
 export function foldersAt(f: ChatFolders, at: string): ChatFolders {
-  const cwd = real(at), out = f.write.filter((w) => f.read.some((r) => below(r, w) && below(cwd, r)))
+  const cwd = real(at), more = f.more?.filter((d) => around(d, [cwd, ...f.write]).length <= SIDE_MAX)
+  if (more && more.length < f.more!.length) return foldersAt({ ...f, more }, at)
+  const out = f.write.filter((w) => f.read.some((r) => below(r, w) && below(cwd, r)))
   if (!out.length) return f
   const why = t('안의 「읽기」 폴더에 이 대화의 작업 폴더가 있어, 이 대화에서는 「읽기」로만 씁니다', "A Read folder inside it holds this conversation's work folder, so it is read only in this conversation")
   return { ...f, read: [...f.read, ...out], write: f.write.filter((w) => !out.includes(w)), lowered: [...(f.lowered ?? []), ...out.map((p) => ({ path: p, why }))] }
@@ -256,7 +261,8 @@ export function wallFor(o: { cwd: string; configDir: string; folders: ChatFolder
     closed: [...wallRoots(home), `${shared}/-*`],
     opened: [...new Set([...shell, ...cache, ...gits, ...gits.map(real).filter(kept), ...(o.gits ?? []).filter(kept), ...temps, XCRUN])],
     allowWrite: [...write, ...(o.temp ? [o.temp] : [])], denyWrite: [...seen.filter((d) => !isInside(cwd, d)), ...pins],
-    dirs: [...seen.filter(isDir), ...write, ...cache, ...temps], rules: [`Read(/${shared}/-*)`, `Read(/${shared}/-*/**)`], open: [...shell, ...cache, ...folders.files, ...temps], write, ...(o.temp && { temp: o.temp }),
+    // 차례를 늘 같게: Claude Code가 이 경로들을 자기 프롬프트에 적어, 차례가 바뀌면 캐시가 깨진다
+    dirs: [...[...new Set([...seen.filter(isDir), ...write])].sort(), ...cache, ...temps], rules: [`Read(/${shared}/-*)`, `Read(/${shared}/-*/**)`], open: [...shell, ...cache, ...folders.files, ...temps], write, ...(o.temp && { temp: o.temp }),
   }
 }
 
@@ -278,7 +284,7 @@ export const walls = (cwd: string, app: boolean) => wallsHere() && (!app || boxe
 /** 이 컴퓨터가 벽을 세울 수 있는가 */
 export const wallsHere = () => process.platform === 'darwin' && process.env.RW_AGENT_SANDBOX !== '0' && sandboxReady().ready
 
-/** 이 대화와 상관없는 프로젝트 · 앱 코드도 읽을 수 있음을 알리는 한 문장. 경로는 적지 않는다: 쓰지 않을 곳을 훑어 토큰을 쓰지 않게 */
+/** 이 대화와 상관없는 프로젝트 · 앱 코드도 읽을 수 있음을 알리는 한 문장. 경로는 여기에 적지 않는다 (Claude Code는 additionalDirectories로 받은 경로를 자기 프롬프트에 따로 적는다): 쓰지 않을 곳을 훑어 토큰을 쓰지 않게 */
 export const MORE = "Other projects, the library and the app's code are readable too, but only when the work needs it: never search them whole, and use the workbench search tools first."
 /** 에이전트에게 미리 알리는 읽는 폴더 (막힐 읽기를 헛되이 되풀이하지 않게). 벽이 서는 대화에만 준다. tools = 파일 도구로만 읽는 폴더 가운데 알릴 것 */
 export function wallBrief(app: boolean, readOnly: boolean, f: ChatFolders, tools: string[] = []): string {

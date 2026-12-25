@@ -40,18 +40,23 @@ export function EnvNetwork({ env, net, onSaved }: { env: ChatEnv; net: EnvNet; o
 export const byName = (a: string, b: string): number => a.localeCompare(b, 'en', { numeric: true })
 /** 적은 글에서 사이트 이름들: 쉼표 · 빈칸으로 나누고, 주소면 호스트만. 받을 수 있는 이름인지는 서버가 본다 (envNet.ts siteOf) */
 const hostsOf = (text: string): string[] => [...new Set(text.toLowerCase().split(/[\s,]+/).map((x) => x.replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/[/?#].*$/, '').replace(/:\d+$/, '')).filter(Boolean))]
-/** 찾기와 추가를 함께 하는 입력란: 보일 줄, 추가할 이름, 목록에서 찾는 중인가(걸리는 줄이 있고 아직 사이트 이름 꼴이 아닌 글: 저장할 때 넣지 않는다) */
-export function siteBox(sites: string[], text: string): { rows: string[]; fresh: string[]; finding: boolean } {
-  const hosts = hostsOf(text), rows = sites.filter((s) => !hosts.length || hosts.some((h) => s.includes(h))).sort(byName)
-  return { rows, fresh: hosts.filter((h) => !sites.includes(h)), finding: rows.length > 0 && hosts.length === 1 && !/\.[a-z]{2,}$/.test(hosts[0]!) }
+/** 끝까지 적은 사이트 이름 꼴 (example.org · *.example.org) */
+const SITE = /^(\*\.)?([\p{L}\p{N}-]+\.)+\p{L}[\p{L}\p{N}-]*$/u
+/**
+ * 찾기와 추가를 함께 하는 입력란: 보일 줄, 「추가」가 넣을 이름, 「추가」 없이 「저장」해도 넣을 이름(left).
+ * left는 목록의 어느 줄에도 걸리지 않은 사이트 이름뿐이다: 찾던 글이 허락한 사이트가 되지 않게. known = 이 창에서 목록에 있었던 사이트 (찾은 줄을 제거해도 찾던 글이다)
+ */
+export function siteBox(sites: string[], text: string, known: string[] = sites): { rows: string[]; fresh: string[]; left: string[] } {
+  const hosts = hostsOf(text), fresh = hosts.filter((h) => !sites.includes(h))
+  return { rows: sites.filter((s) => !hosts.length || hosts.some((h) => s.includes(h))).sort(byName), fresh, left: fresh.filter((h) => SITE.test(h) && !known.some((s) => s.includes(h))) }
 }
 
 export function NetDialog({ env, net, onClose, onSaved }: { env: ChatEnv; net: EnvNet; onClose(): void; onSaved(): void }) {
   const client = useQueryClient()
-  const [all, setAll] = useState(net.all), [packages, setPackages] = useState(net.packages), [sites, setSites] = useState(net.sites), [site, setSite] = useState('')
+  const [all, setAll] = useState(net.all), [packages, setPackages] = useState(net.packages), [sites, setSites] = useState(net.sites), [site, setSite] = useState(''), [known, setKnown] = useState(net.sites)
   const save = useMutation({ mutationFn: (sitesNow: string[]) => api.saveEnvNet({ env, all, packages, sites: sitesNow }), onSuccess: (v: EnvFoldersView) => { client.setQueryData(qk.envFolders, v); onSaved() } })
-  const { rows, fresh, finding } = siteBox(sites, site), withTyped = [...sites, ...fresh]
-  const add = (e: FormEvent) => { e.preventDefault(); if (fresh.length) { save.reset(); setSites(withTyped); setSite('') } }
+  const { rows, fresh, left } = siteBox(sites, site, known), extra = all ? [] : left
+  const add = (e: FormEvent) => { e.preventDefault(); if (fresh.length) { save.reset(); setSites([...sites, ...fresh]); setKnown([...known, ...fresh]); setSite('') } }
   /** 한 줄 입력란은 붙여 넣은 줄바꿈을 버려 이름들이 붙는다: 빈칸으로 바꿔 넣는다 */
   const paste = (e: ClipboardEvent<HTMLInputElement>) => {
     const text = e.clipboardData.getData('text'), at = e.currentTarget
@@ -60,9 +65,10 @@ export function NetDialog({ env, net, onClose, onSaved }: { env: ChatEnv; net: E
     setSite(`${site.slice(0, at.selectionStart ?? site.length)}${text.trim().replace(/\s+/g, ' ')}${site.slice(at.selectionEnd ?? site.length)}`)
   }
   return <Dialog title={t('네트워크', 'Network')} ui="네트워크" onClose={onClose} footer={<>
+    {/* 적어 두고 「추가」를 누르지 않은 사이트도 함께 저장하고, 그렇다고 미리 보인다 (siteBox의 left) */}
+    {extra.length > 0 && <span className="muted env-extra" role="status" data-ui="함께 추가될 사이트">{t(`${extra.join(' · ')}도 추가됩니다`, `Also adds ${extra.join(', ')}`)}</span>}
     <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
-    {/* 적어 두고 「추가」를 누르지 않은 사이트도 함께 저장한다. 목록에서 찾는 중인 글은 빼고 (siteBox) */}
-    <Button primary data-ui="네트워크 저장" disabled={save.isPending} onClick={() => save.mutate(all || finding ? sites : withTyped)}>{t('저장', 'Save')}</Button>
+    <Button primary data-ui="네트워크 저장" disabled={save.isPending} onClick={() => save.mutate([...sites, ...extra])}>{t('저장', 'Save')}</Button>
   </>}>
     <div className="env-net">
       <div className="field"><span>{t('묻지 않고 접속하는 곳', 'Sites used without asking')}</span>

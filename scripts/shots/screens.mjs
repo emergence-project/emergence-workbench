@@ -499,12 +499,10 @@ export const DEFAULT_SCREENS = [
   ['settings-env-menu', '#/settings/agents/environments/app', '폴더 추가 항목', ['폴더 추가']],
   ['settings-env-add', '#/settings/agents/environments/app', '폴더 추가 창', ['폴더 추가', '폴더 고르기']],
   ['settings-env-network', '#/settings/agents/environments/project', '네트워크 창', ['네트워크 줄']],
-  // 길어진 목록 (12/25 승인 시안): 폴더 24개 · 사이트 24개가 상자 안에서 스크롤한다. 접은 「앱이 정한 폴더」를 편 것과 어두운 모드도
+  // 길어진 목록 (12/25 승인 시안): 폴더 24개 · 사이트 24개가 상자 안에서 스크롤한다. 접은 「앱이 정한 폴더」를 편 것도. 어두운 그림은 SHOTS_ONLY와 --theme dark로 찍는다 (CI의 어두운 장면 수는 정해져 있다)
   ['settings-env-long', '#/settings/agents/environments/project', '폴더 찾기'],
   ['settings-env-long-fixed', '#/settings/agents/environments/project', '앱이 정한 폴더', ['[data-ui="앱이 정한 폴더 목록"] > summary']],
   ['settings-env-long-sites', '#/settings/agents/environments/project', '사이트 이름', ['네트워크 줄']],
-  ['dark-settings-env-long', '#/settings/agents/environments/project', '폴더 찾기'],
-  ['dark-settings-env-long-sites', '#/settings/agents/environments/project', '사이트 이름', ['네트워크 줄']],
   ['settings-env-nowalls', '#/settings/agents/environments/app', '격리 없는 환경'],
   // 대화의 계정 (12/1): 모델 단추에 지금 도는 계정, 메뉴의 계정에 「설정을 따름」과 직접 고른 계정
   ['agent-account', '#/agent/{done}', '계정 직접 고르기', ['모델 고르기']],
