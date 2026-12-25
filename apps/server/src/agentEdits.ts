@@ -15,7 +15,7 @@ import { hashOf, localDate, localTime, writeAtomic } from './fsutil.js'
 import { t } from './i18n.js'
 import { listNotes, type NoteRow } from './noteList.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
-import { canonicalNoteFile, claimLinks, noteRecordTarget, refKey, sameNoteFile } from '@rw/core'
+import { canonicalNoteFile, claimLinks, CONCEPT_TEMPLATE, noteRecordTarget, refKey, sameNoteFile } from '@rw/core'
 import { holdHumanEdits, type Suggestion } from './agentSuggest.js'
 import { assertUnlocked } from './docs.js'
 export { splitBlocks, type Hunk, sectionAt, withSections, similarity, pairBlocks, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
@@ -251,6 +251,19 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
   store.update((d) => { d.attempts = d.attempts.filter((a) => a.key !== key) })
   const changes = keepForReview(store, { key, target: req.target, title: st.title, before: st.text, after: next, now, agent: req.agent, summary: req.summary, reasons, source: { chat: req.chat, turn: req.turn } })
   return { ok: true, hash, changes, ...suggested }
+}
+
+/**
+ * 에이전트가 만든 새 개념노트 (new_concept, 12/25 피드백 「MCP edit_concept」): 틀의 절을 뺀 글(정보와 제목 줄)을 기준판으로 두어,
+ * 수정 검토에 에이전트가 더한 틀의 절과 그 까닭(「새 개념노트를 만들었습니다」)이 보인다. 되돌리면 제목 줄만 남고 파일은 그대로다.
+ * 그 뒤 edit_concept로 채운 본문은 같은 검토에 이어 붙는다. 남은 바뀐 곳의 수를 돌려준다
+ */
+export function keepCreatedConcept(io: TargetIo, store: AgentEditStore, id: string, w: { agent?: string | undefined; chat?: string | undefined; turn?: string | undefined }): number {
+  const target: EditTarget = { kind: 'concept', id }
+  const st = readTarget(io, target)
+  const before = st.text.endsWith(CONCEPT_TEMPLATE) ? st.text.slice(0, st.text.length - CONCEPT_TEMPLATE.length).trimEnd() : st.text
+  const summary = t('에이전트가 새 개념노트를 빈 틀로 만들었습니다', 'The agent created this concept note from the empty template')
+  return keepForReview(store, { key: targetKey(target), target, title: st.title, before, after: st.text, now: new Date().toISOString(), agent: w.agent, summary, source: { chat: w.chat, turn: w.turn } })
 }
 
 /** 쓴 글을 수정 검토에 올린다: 처음이면 쓰기 전 글이 기준판이 된다. 남은 바뀐 곳의 수를 돌려준다 (0이면 검토를 닫는다) */

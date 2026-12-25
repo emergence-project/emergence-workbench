@@ -23,7 +23,7 @@ vi.mock('./agentMcpHttp.js', async (orig) => {
   return { ...real, registerChatMcp: (app: Parameters<typeof real.registerChatMcp>[0], make: Make) => { got.make = make; return real.registerChatMcp(app, make) } }
 })
 
-const NOTE_WRITES = ['edit_note', 'new_note', 'edit_concept']
+const NOTE_WRITES = ['edit_note', 'new_note', 'edit_concept', 'new_concept']
 const RID = 'sample-research'
 const FILE = 'workbench/notes/talk/note.md'
 

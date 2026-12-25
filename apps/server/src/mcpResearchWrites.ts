@@ -5,7 +5,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 
 /** 노트를 쓰는 도구: 「노트 쓰기 허용」을 켠 프로젝트 대화만 받는다 (명세 112, agentNoteTools.ts) */
-const NOTE_WRITES = ['edit_note', 'new_note', 'edit_concept']
+const NOTE_WRITES = ['edit_note', 'new_note', 'edit_concept', 'new_concept']
 function hideNoteWrites(server: McpServer): void {
   for (const x of registeredTools(server)) if (NOTE_WRITES.includes(x.name)) x.disable()
 }

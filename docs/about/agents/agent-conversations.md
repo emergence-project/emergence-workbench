@@ -61,7 +61,7 @@ code:
   - 피드백: 앱의 수정 · 질문 · 제안. 사용자가 카드의 「올리기」를 누르면 항목으로 남고, 사용자는 피드백 화면에서 처리와 답을 봅니다.
   - 같은 일은 둘 가운데 한 곳에만 남깁니다.
 - 노트는 앱을 거쳐서만 고치고(수정 검토에 오름), 파일을 바로 쓰지 못합니다. 고치는 동안 그 노트를 잡아 다른 대화가 같은 노트를 고치지 못합니다. 도는 대화와 사용 중인 파일은 `GET /api/agent-work`에도 보입니다.
-- **노트 쓰기 허용**(12/23 사용자 승인, 명세 112): 프로젝트의 주 대화와 하위 대화는 노트를 쓰는 도구(`edit_note` · `new_note` · `edit_concept`) 없이 시작합니다. 사용자가 입력란의 권한 메뉴에서 「노트 쓰기 허용」을 켜면 그 대화만 다음 차례부터 이 도구를 받습니다.
+- **노트 쓰기 허용**(12/23 사용자 승인, 명세 112): 프로젝트의 주 대화와 하위 대화는 노트를 쓰는 도구(`edit_note` · `new_note` · `edit_concept` · `new_concept`) 없이 시작합니다. 사용자가 입력란의 권한 메뉴에서 「노트 쓰기 허용」을 켜면 그 대화만 다음 차례부터 이 도구를 받습니다.
   - 켜지 않은 대화의 결과는 작업의 주장으로 보고되고, 사용자가 승인한 뒤 「노트에 반영」으로 노트에 넣습니다. 노트를 고쳐 달라고 하면 에이전트는 스위치를 켜 달라고 답합니다.
   - 새 대화와 하위 대화는 꺼진 채 시작합니다. 에이전트는 이 스위치를 켜지 못합니다. 기록의 「고치게 하기」를 누르면 그 대화는 켜집니다.
   - 켠 대화가 고친 문단도 권한 단계와 수정 검토를 그대로 거칩니다. 읽기 전용에서는 켜지 못합니다.
@@ -71,7 +71,7 @@ code:
 - **되돌리기**: 사용자의 지시를 되돌리면 그 지시와 그 뒤 대화를 지우고 지시를 입력란에 다시 넣어, 고쳐 보내면 그 앞 컨텍스트에서 이어 갑니다(Claude Code의 rewind). 앱 수정 대화는 작업 폴더의 파일(git이 무시하는 `mockups/`의 시안도, 12/25)과 커밋도 그때로 되돌리고(되돌리기 전의 모습은 작업 폴더의 git `refs/rewound`에 남김), 연구 대화의 노트 고침은 수정 검토에 남습니다.
 - 오류나 멈춤(앱 재시작 포함)으로 끝난 대화는 「이어 하기」로 같은 대화에서 이어 가고, 도는 동안 보냈지만 읽지 못한 지시는 「다음에 보냄」에 남았다가 함께 읽힙니다.
 - **답할 카드의 명령 전문**(12/23): 답을 기다리는 [허락 카드](#/about/agents/permission-cards)의 「전문 보기」는 명령을 끝까지 보입니다. 저장된 카드에는 300자까지만 남고, 답한 뒤에는 그 짧은 글이 보입니다. 「실행」 카드 가운데 프로그램 이름으로 묻는 것은 아직 300자까지입니다.
-- **맥 알림**: 앱 창을 보고 있지 않을 때 에이전트가 답을 마치거나, 허락 · 계획 승인을 기다리거나, 오류로 멈추면 맥 알림이 뜨고 누르면 그 대화가 열립니다. 설정 › 에이전트 › 권한과 자동화 범위의 「대화 알림」에서 끕니다.
+- **맥 알림**: 앱 창을 보고 있지 않을 때 에이전트가 답을 마치거나, 허락 · 계획 승인을 기다리거나, 오류로 멈추면 맥 알림이 뜨고 누르면 그 대화가 열립니다. 설정 › 알림의 「대화 알림」에서 끕니다. 브라우저에서 연 화면에서만 뜨고, 맥 앱 창은 알림 플러그인이 없어 아직 뜨지 않습니다(12/25): 그 창에서는 설정 › 알림이 그렇다고 알리고, 상단바의 알림 종 · 레일의 수 · 켠 소리로 알립니다.
 - **앱 수정 대화**: 새 대화에서 프로젝트 대신 「워크벤치 전체: 앱 수정」을 고르면 앱 자체를 고치는 대화가 열립니다(앱 저장소가 있는 맥에서만). 앱 저장소의 따로 둔 폴더에서 파일을 고치고, 그 폴더에서 명령(형식 검사 · 시험 · 화면 그림)을 돌려 스스로 확인합니다. 자세한 길은 [에이전트가 앱을 고치는 길](#/about/agents/app-fix)에 있습니다.
   - 수정 도구가 아니라 명령으로 바꾼 파일도 차례가 끝날 때 git diff에서 찾아 「명령으로 고침」 줄로 보입니다. CI 결과는 되풀이해 묻지 않고 끝날 때까지 기다려 받습니다.
   - 다 고치면 앱이 커밋해 올리고 PR을 엽니다. 대화마다 자기 브랜치와 PR이라 다른 PR이 열려 있어도 올리고, main과 부딪히면 앱이 그 대화에 main을 받아 풀라고 알립니다. 앱 고치기 대화는 다른 앱 고치기 대화가 고쳤고 PR이 아직 합쳐지지 않은 파일을 고치지 않습니다(합칠 때 부딪혀서).
@@ -135,7 +135,7 @@ code:
   - Feedback: a fix, question or suggestion about the app. It becomes an item when the user presses "File it" on the card, and the user sees the handling and the answer on the Feedback screen.
   - Put the same matter in only one of the two.
 - Notes are edited only through the app (they go to edit review), never written directly. While editing, the conversation claims the note so no other conversation edits it. Running conversations and claimed files also show in `GET /api/agent-work`.
-- **Allow note writing** (approved by the user 12/23, spec 112): a project's main conversation and sub-conversations start without the tools that write notes (`edit_note`, `new_note`, `edit_concept`). When the user turns on "Allow note writing" in the permission menu of the input box, that conversation alone gets them from its next turn.
+- **Allow note writing** (approved by the user 12/23, spec 112): a project's main conversation and sub-conversations start without the tools that write notes (`edit_note`, `new_note`, `edit_concept`, `new_concept`). When the user turns on "Allow note writing" in the permission menu of the input box, that conversation alone gets them from its next turn.
   - Without it, results are reported as claims of the task, and the user approves them and puts them into the note with "Put in a note". Asked to change a note, the agent asks the user to turn the switch on.
   - New conversations and sub-conversations start with it off. An agent cannot turn it on. Pressing "Have it changed" on a record turns it on for that conversation.
   - Paragraphs changed with the switch on still go through the permission level and edit review. It cannot be turned on in Read only.
@@ -145,7 +145,7 @@ code:
 - **Rewind**: rewinding one of the user's messages deletes it and everything after it and puts it back in the input box; send it again, edited, and the conversation continues from the context before it (Claude Code's rewind). An app fix also rewinds the files (including mockups in `mockups/`, which git ignores, 12/25) and commits in its work folder (what was there before stays in the work folder's git under `refs/rewound`); note edits in a research conversation stay in edit review.
 - A conversation that ended on an error or a stop (an app restart included) continues in the same conversation with Continue, and messages sent while it ran but not read wait under "Sends next" and are read with it.
 - **The whole command on a waiting card** (12/23): "Show all" on a [permission card](#/about/agents/permission-cards) that waits for an answer shows the command to its end. The stored card keeps only 300 characters, and that short text shows after the answer. "Run" cards that ask by program name still show up to 300 characters.
-- **Mac notifications**: when the app window is not in view and an agent finishes, waits for a permission or plan approval, or stops on an error, a Mac notification shows; clicking it opens that conversation. Turn it off with "Conversation notifications" in Settings › Agents › Permissions and automation.
+- **Mac notifications**: when the app window is not in view and an agent finishes, waits for a permission or plan approval, or stops on an error, a Mac notification shows; clicking it opens that conversation. Turn it off with "Conversation alerts" in Settings › Notifications. It shows only in a browser tab; the Mac app window has no notification plugin, so it does not show there yet (12/25): in that window Settings › Notifications says so, and alerts come through the bell on the top bar, the counts on the rail and the sound if turned on.
 - **App fixes**: choosing "Whole workbench: app fix" instead of a project in a new conversation opens a conversation that fixes the app itself (only on a Mac with the app repository). It edits files in a separate folder of the app repository and checks its own work there with commands (type check, tests, screen pictures). The full path is in [How agents fix the app](#/about/agents/app-fix).
   - Files changed by commands rather than the edit tool are also found in git diff when the turn ends and shown as "Changed by a command". The agent does not poll CI; it waits for the result.
   - When done, the app commits, pushes and opens a pull request. Each conversation has its own branch and pull request, so it pushes even while other pull requests are open; on a conflict with main the app tells that conversation to pull main and resolve it. An app fix does not edit a file that another app fix changed and whose pull request is not merged yet (they would collide).

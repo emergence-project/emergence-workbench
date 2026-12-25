@@ -54,7 +54,7 @@ interface Judge { row: RowState; n: number; stale: boolean; onNew(): void }
  * 12/18부터 에이전트 대화와 같은 그림 + 대화(PictureTalk): 막대의 「댓글」로 그림 위 점 · 영역을 고르면 이 피드백의 대화로 바로 보내거나 답 칸에 모은다.
  * 댓글은 승인 · 진행이 아니다: 시안이면 「논의」, 전후 그림이면 「질문」(질문을 못 받는 때는 「논의」)으로 간다 (명세 122)
  */
-function Viewer({ e, shown, start, live, judge, onClose }: { e: FeedbackItem; shown: Shown[]; start: number; live: boolean; judge?: Judge; onClose(): void }) {
+export function Viewer({ e, shown, start, live, judge, onClose }: { e: FeedbackItem; shown: Shown[]; start: number; live: boolean; judge?: Judge; onClose(): void }) {
   const auto = useFeedbackAuto(e)
   const talks = live && auto.on
   // 옆에 둘 대화는 창을 열 때 정한다: 보는 동안 대화가 생겨 창을 새로 그리면 보던 그림 · 모으던 댓글 · 쓰던 글이 사라진다 (12/23 독립 검토).

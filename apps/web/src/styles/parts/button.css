@@ -1,5 +1,5 @@
 /* 버튼 · 아이콘 버튼 (공용 부품, parts/Button.tsx). main.tsx에서 base.css 바로 다음에 읽는다 */
-.btn { display: inline-flex; align-items: center; gap: 6px; height: var(--input-h); padding: 0 var(--sp-3); border-radius: var(--r-sm); border: 1px solid var(--line-strong); font-size: var(--fs-sm); color: var(--text); background: var(--bg); white-space: nowrap; }
+.btn { display: inline-flex; align-items: center; gap: 6px; height: var(--input-h); padding: 0 var(--sp-3); border-radius: var(--r-sm); border: 1px solid var(--line-strong); font-size: var(--fs-sm); color: var(--text); background: var(--bg); white-space: nowrap; text-decoration: none; }
 .btn:hover:not(:disabled) { background: var(--bg-hover); }
 .btn.primary { background: var(--primary); color: var(--on-primary); border-color: var(--primary); font-weight: var(--fw-strong); }
 .btn.primary:hover:not(:disabled) { background: var(--primary); opacity: .88; }

@@ -101,20 +101,26 @@ describe.skipIf(process.platform === 'win32')('막힌 답의 한 줄 (명세 138
     const { o, text } = await run()
     expect(o.additionalDirectories).toEqual(wall.dirs)
     expect(o.settings).toEqual({ permissions: { blockReadsOutsideWorkingDirectories: true } })
-    expect(Object.keys(o.hooks ?? {}).sort()).toEqual(['PostToolUseFailure', 'PreToolUse'])
+    // 벽 훅은 그대로(앞 · 실패 뒤만), 끝난 뒤(PostToolUse)에는 카드 없이 지나간 계획의 알림만 더해진다 (12/25)
+    expect(Object.keys(o.hooks ?? {}).sort()).toEqual(['PostToolUse', 'PostToolUseFailure', 'PreToolUse'])
+    expect(o.hooks?.PreToolUse).toHaveLength(1); expect(o.hooks?.PostToolUseFailure).toHaveLength(1)
+    expect(o.hooks?.PostToolUse?.map((m) => m.matcher)).toEqual(['ExitPlanMode'])
     expect(seen.cache).toBeDefined(); expect(seen.cache).toBe(o.env!.RW_LEAN_DIR)
     expect(text).toMatch(/Operation not permitted\n.*(환경|Environments)/)
     seen.failed = false; expect((await run()).text).toBe(seen.text)
     seen.text = 'ok'; expect((await run()).text).toBe('ok')
   })
-  it('격리를 띄우지 못하거나 벽이 없는 대화는 전과 같다: 읽기 벽도 훅도 없고, 결과를 바꾸지 않는다 (C8)', async () => {
+  it('격리를 띄우지 못하거나 벽이 없는 대화는 전과 같다: 읽기 벽도 벽 훅도 없고, 결과를 바꾸지 않는다 (C8)', async () => {
     for (const [w, up] of [[undefined, true], [wall, false]] as const) {
       Object.assign(seen, { wall: w, up })
       const { o, text } = await run()
-      expect(o.additionalDirectories).toEqual([lib]); expect(o.settings).toBeUndefined(); expect(o.hooks).toBeUndefined()
+      expect(o.additionalDirectories).toEqual([lib]); expect(o.settings).toBeUndefined(); expect(o.hooks?.PreToolUse).toBeUndefined(); expect(o.hooks?.PostToolUseFailure).toBeUndefined()
+      expect(o.hooks?.PostToolUse?.map((m) => m.matcher)).toEqual(['ExitPlanMode']) // 카드 없이 지나간 계획의 알림만 (12/25)
       expect(o.disallowedTools).not.toContain('Read(//x)'); expect(o.env!.CLAUDE_CODE_TMPDIR).toBeUndefined()
       expect(text).toBe(seen.text)
     }
-    expect(Object.keys((await run({ appChat: 'c' })).o.hooks ?? {})).toEqual(['PostToolUse'])
+    const app = (await run({ appChat: 'c' })).o.hooks
+    expect(Object.keys(app ?? {})).toEqual(['PostToolUse'])
+    expect(app?.PostToolUse?.map((m) => m.matcher)).toEqual(['Read|Edit|Write|MultiEdit', 'Write|Edit|MultiEdit|NotebookEdit|ExitPlanMode'])
   })
 })

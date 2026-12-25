@@ -136,6 +136,9 @@
 .ac-folder .fv-ic { flex: none; width: 18px; height: 18px; }
 .ac-folder-name { flex: none; font-weight: var(--fw-medium); color: var(--text); }
 .ac-folder-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
+.ac-folder.whole { flex-wrap: wrap; }
+.ac-folder.whole > .ac-folder-name { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ac-folder.whole > .ac-folder-path { white-space: normal; overflow-wrap: anywhere; }
 .ac-folder-tag { flex: none; margin-left: auto; }
 
 /* 노트 고침: 대화 안 한 줄 */
@@ -547,6 +550,10 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-ask-sum.one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kcard-top > .ac-ask-sum.one { padding: 0; background: none; } /* 접힌 한 줄의 명령: 덧붙임 자리라 상자 없이 */
 .ac-ask-more { align-self: flex-start; }
+/* 에이전트의 설명 상자 (12/23 시안 permit-one-press): 설명 한 문장 · 묻는 까닭 · 접힌 명령을 한 상자에 */
+.ac-told { font-size: var(--fs-sm); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.ac-well .ac-told ~ * { margin-top: var(--sp-1); }
+.ac-well .ac-told ~ .ac-ask-more { display: block; }
 /* 흐름 속 그 자리: 한 줄 */
 .ac-ask-spot { list-style: none; font-size: var(--fs-xs); color: var(--text-2); }
 
@@ -568,8 +575,9 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
   .ac-bubble { padding: var(--sp-2) var(--sp-3); }
 }
 .ac-me.relayed > .ac-copy { right: auto; left: calc(100% + var(--sp-1)); }
-/* 시안 카드 (11/30 「시안 승인은 사용자만」): 계획 카드와 같은 카드. 시안 그림은 작은 그림으로 한 줄에 나란히(넘치면 옆으로), 물음과 답이 카드 안에 보이게 */
-.ac-mockup-card .ac-mockups { margin-top: 0; flex-wrap: nowrap; overflow-x: auto; }
+/* 시안 카드 (11/30 「시안 승인은 사용자만」): 계획 카드와 같은 카드. 시안 그림은 작은 그림으로 나란히, 물음과 답이 카드 안에 보이게.
+   카드 폭을 넘으면 다음 줄로 내린다 (12/25: 옆으로 넘기면 셋째 시안이 잘려 더 있는 줄 몰랐다) */
+.ac-mockup-card .ac-mockups { margin-top: 0; }
 .ac-mockup-card .ac-mockup { flex: none; max-width: 240px; }
 .ac-mockup-card .ac-mockup-pic img { max-height: 120px; }
 

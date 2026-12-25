@@ -20,12 +20,15 @@ describe('피드백 항목이 지금 앱에 들어 있는가', () => {
     g('commit', '--quiet', '--allow-empty', '-m', '둘째 (#2)')
     const dir = path.join(tmp, 'feedback')
     fs.mkdirSync(dir)
-    fs.writeFileSync(path.join(dir, '2026-12-13.md'), '# 피드백 2026-12-13\n\n## 10:00 · 수정 · 가\n\n가\n\n## 10:01 · 수정 · 나\n\n나\n\n## 10:02 · 수정 · 다\n\n다\n\n## 10:03 · 수정 · 라\n\n라\n')
+    fs.writeFileSync(path.join(dir, '2026-12-13.md'), '# 피드백 2026-12-13\n\n## 10:00 · 수정 · 가\n\n가\n\n## 10:01 · 수정 · 나\n\n나\n\n## 10:02 · 수정 · 다\n\n다\n\n## 10:03 · 수정 · 라\n\n라\n\n## 10:04 · 수정 · 마\n\n마\n\n## 10:05 · 수정 · 바\n\n바\n')
     fs.writeFileSync(path.join(dir, 'status.yaml'), [
       `2026-12-13 10:00 가:\n  state: 반영\n  commit: "${first.slice(0, 7)}"`,
       '2026-12-13 10:01 나:\n  state: 반영\n  commit: "#1"',
       '2026-12-13 10:02 다:\n  state: 반영\n  commit: "#2"',
       '2026-12-13 10:03 라:\n  state: 반영\n  commit: "#1, #2"',
+      // commit 없이 처리 첫 줄에만 PR (12/25 피드백 13:44 「일부 반영 9/10인데 체크가 하나도 없어」): 화면이 그 PR을 읽는 자리와 같게
+      '2026-12-13 10:04 마:\n  state: 반영\n  note: "수정 완료 (#1)\\n자세한 말"',
+      '2026-12-13 10:05 바:\n  state: 반영\n  note: "수정 완료 (#2)"',
     ].join('\n') + '\n')
     const steps = { install: async () => {}, build: async () => {}, restart: () => false, canRestart: () => false }
     const app = buildApp({ configDir: path.join(tmp, 'config'), feedbackDir: dir, appRepo: { root, running: first, steps } })
@@ -35,6 +38,8 @@ describe('피드백 항목이 지금 앱에 들어 있는가', () => {
     expect(of('10:01 나')).toBe(true)
     expect(of('10:02 다')).toBe(false) // 저장소에는 있지만 도는 앱은 첫 커밋
     expect(of('10:03 라')).toBe(false)
+    expect(of('10:04 마')).toBe(true)
+    expect(of('10:05 바')).toBe(false)
     await app.close()
   })
 })

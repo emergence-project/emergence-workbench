@@ -1,3 +1,4 @@
+import { UNLINKED_HEADER } from '@rw/core/contract/phone'
 import { lang, onWindows, t } from '../i18n'
 import { store } from '../store'
 /** 서버 호출의 공통 도우미 (api/*.ts가 함께 쓴다) */
@@ -32,15 +33,59 @@ export function serverDownMessage({ standalone = false, windows = false, host = 
 }
 
 /** 이 화면의 앱 열쇠. 포트마다 따로인 저장소에 있어 같은 컴퓨터의 다른 포트로는 가지 않는다 (서버 appKey.ts) */
-const KEY_ITEM = 'rw-key'
+export const KEY_ITEM = 'rw-key'
 const pageKey = (): string => store.get(KEY_ITEM, '')
 
-/** 화면을 열 때 열쇠를 받아 둔다. false = 서버가 열쇠를 요구하는데 이 브라우저에는 없다 */
+let lost = false
+const lostWatchers = new Set<() => void>()
+function setLost(v: boolean) {
+  if (lost === v) return
+  lost = v
+  for (const f of lostWatchers) f()
+}
+/** 서버가 이 창의 앱 열쇠를 받지 않는가. 여러 요청이 함께 거절돼도 한 번만 바뀐다. 화면은 UnlinkedDialog.tsx가 한 곳에서 보인다 */
+export const appLink = {
+  lost: (): boolean => lost,
+  watch: (f: () => void): (() => void) => { lostWatchers.add(f); return () => { lostWatchers.delete(f) } },
+}
+
+/** 이 창을 다시 잇는 법. commands는 앱 폴더에서 돌리는 명령이고, 이 컴퓨터에서 저장소의 앱을 연 창에만 있다 */
+export interface RelinkHow { text: string; commands: string[] }
+/** standalone: 데스크톱 창이 넣는 __rwStandalone (true = 설치한 앱, false = 맥 서비스를 여는 앱 창, 없음 = 브라우저) */
+export function relinkHow({ standalone, windows = false, chrome = false, host = 'localhost' }: { standalone?: boolean; windows?: boolean; chrome?: boolean; host?: string }): RelinkHow {
+  const here = isLocalHost(host)
+  if (standalone || (here ? windows : standalone !== undefined)) return { text: t('앱을 종료했다가 다시 여세요. 종료하기 전에 적던 글을 복사해 두세요.', 'Quit the app and open it again. Copy what you were writing before you quit.'), commands: [] }
+  if (!here) return { text: t('앱이 도는 컴퓨터의 설정 › 폰에서 보기에서 QR을 찍으세요. 그 뒤 이 화면으로 돌아오면 연결됩니다.', 'Scan the QR code in Settings › On your phone on the computer the app runs on. Then come back to this screen and it reconnects.'), commands: [] }
+  if (standalone === false) return {
+    text: t('적던 글을 복사해 두고, 앱을 종료한(⌘Q) 뒤 다시 여세요. 다시 열어도 연결되지 않으면 옛 앱입니다. 터미널을 열고 앱 폴더에서 첫째 명령으로 앱을 새로 만들거나, 둘째 명령으로 크롬에서 여세요.', 'Copy what you were writing, quit the app (⌘Q) and open it again. If it still does not connect, the app is an old one. Open a terminal in the app folder and rebuild the app with the first command, or open it in Chrome with the second.'),
+    commands: ['pnpm desktop:build', 'pnpm app:open:chrome'],
+  }
+  return {
+    text: chrome ? t('터미널을 열고 앱 폴더에서 이 명령을 실행하세요. 크롬에 새 창이 열리고 이 창도 연결됩니다.', 'Open a terminal and run this command in the app folder. A new window opens in Chrome, and this window reconnects too.')
+      : t('터미널을 열고 앱 폴더에서 이 명령을 실행하세요. 기본 브라우저에 새 창이 열립니다. 지금 브라우저가 기본 브라우저이면 이 창도 연결됩니다.', 'Open a terminal and run this command in the app folder. A new window opens in the default browser. If this is the default browser, this window reconnects too.'),
+    commands: [chrome ? 'pnpm app:open:chrome' : 'pnpm app:open'],
+  }
+}
+
+/** 크롬인가 (같은 엔진을 쓰는 엣지 · 오페라는 아니다) */
+export const isChrome = (): boolean => /\bChrome\//.test(navigator.userAgent) && !/\b(Edg|OPR)\//.test(navigator.userAgent)
+export const relinkHere = (): RelinkHow => relinkHow({ standalone: window.__rwStandalone, windows: onWindows, chrome: isChrome(), host: window.location.hostname })
+
+/**
+ * 맥 앱 창이 다시 열어도 이어지지 않을 수 있는가. 열쇠를 건네지 못하는 옛 창(12/22 전)은 스스로 알리지 않는다.
+ * 새 창은 열쇠를 건네며 열리고 그때 서버가 표시를 남긴다(appKey.ts linkPage). 표시가 있으면 false, 없으면 옛 창이거나 아직 모르는 창이라 true. 맥 앱 창이 아니면 null
+ */
+export function windowMayStayOut(standalone: boolean | undefined): boolean | null {
+  return standalone === false ? !store.get('rw-window-key', false) : null
+}
+
+/** 화면을 열 때, 그리고 다시 이을 때 열쇠를 받아 둔다. false = 서버가 열쇠를 요구하는데 이 브라우저에는 없다 */
 export async function linkPage(): Promise<boolean> {
   const r = await req('/api/app-key/page', { method: 'POST' })
   if (r.status === 401) return false
   const body: unknown = r.ok ? await r.json().catch(() => null) : null
   if (body && typeof body === 'object' && 'key' in body && typeof body.key === 'string') store.set(KEY_ITEM, body.key)
+  if (r.ok) setLost(false)
   return true
 }
 
@@ -61,7 +106,10 @@ export async function req(input: string, init?: RequestInit): Promise<Response> 
     headers.set('x-rw-lang', lang)
     const key = input.startsWith('/') ? pageKey() : ''
     if (key) headers.set('x-rw-key', key)
-    return await fetch(input, { ...init, headers })
+    const res = await fetch(input, { ...init, headers })
+    // 보낸 뒤에 새 열쇠를 받았으면 늦게 온 옛 거절이다: 다시 끊긴 것으로 보지 않는다
+    if (res.status === 401 && res.headers.has(UNLINKED_HEADER) && key === (input.startsWith('/') ? pageKey() : '')) setLost(true)
+    return res
   } catch {
     throw new Error(serverDownMessage(typeof window === 'undefined' ? {} : { standalone: window.__rwStandalone, windows: onWindows, host: window.location.hostname }))
   }

@@ -56,9 +56,12 @@ describe.skipIf(process.platform === 'win32')('찾은 저장소로 만든 벽', 
     vi.spyOn(process, 'getuid').mockReturnValue(7)
     const home = mk(tmp, 'd/home'), proj = repo(home, 'work/proj'), side = mk(home, 'side'), temp = mk(home, 'temp'), inner = repo(proj, 'x/inner')
     g(proj, 'update-index', '--add', '--cacheinfo', `160000,${g(proj, 'rev-parse', 'HEAD').trim()},later`)
-    const of = (app: boolean, found?: InnerGits, readOnly = false) => {
+    // 격리는 맥에서만 선다. 옮기는 것만 보므로 다른 컴퓨터(CI)에서도 맥처럼 돌린다
+    const real = Object.getOwnPropertyDescriptor(process, 'platform')!
+    const of = (...a: Parameters<typeof made>) => { Object.defineProperty(process, 'platform', { ...real, value: 'darwin' }); try { return made(...a) } finally { Object.defineProperty(process, 'platform', real) } }
+    const made = (app: boolean, found?: InnerGits, readOnly = false) => {
       const wall = wallFor({ cwd: proj, configDir: mk(home, 'cfg'), folders: { read: [], write: [side], files: [], roots: [proj] }, tools: [], readOnly, gits: [], temp, home })!
-      const plan = sandboxFor({ cwd: proj, configDir: path.join(home, 'cfg'), readOnly, readable: [], app: false, central: false, home, env: {}, wall })!
+      const plan = sandboxFor({ cwd: proj, configDir: path.join(home, 'cfg'), readOnly, readable: [], app: false, central: false, home, env: {}, ready: true, wall })!
       return codexProfile(plan, wall, { cwd: proj, readOnly, app, sites: [], kept: ['AGENTS.md', 'f'], ...(found && { inner: found }) })!
     }
     const found = (await innerGits([proj, side]))!, was = of(false).filesystem, now = of(false, found).filesystem

@@ -103,6 +103,39 @@
 @container (max-width: 560px) {
   .ag-steps td[data-label]::before { content: attr(data-label); display: block; color: var(--text-3); font-size: var(--fs-xs); }
 }
+/* 환경의 카드와 이름표 (EnvFolders.tsx, 12/25 승인 시안 「위아래 카드 + 색」). 색(--env-*)은 이름표 바탕과 기호에만 */
+.env-lead { max-width: none; }
+.env-cards { display: grid; gap: var(--sp-4); margin-top: var(--sp-4); container-type: inline-size; }
+[data-env="central"] { --env: var(--env-central); --env-bg: var(--env-central-bg); }
+[data-env="project"] { --env: var(--env-project); --env-bg: var(--env-project-bg); }
+[data-env="app"] { --env: var(--env-app); --env-bg: var(--env-app-bg); }
+.env-card { width: 100%; padding: 0; gap: 0; border-color: var(--line-strong); color: inherit; font: inherit; text-align: left; }
+.env-card.is-link:hover { border-color: var(--text-3); }
+.env-tag { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; padding: var(--sp-3) var(--sp-4); background: var(--env-bg); border-bottom: 1px solid var(--line); border-radius: var(--card-r) var(--card-r) 0 0; color: var(--text-2); }
+.env-tile { flex: none; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); color: var(--env); }
+.env-tile svg { width: 20px; height: 20px; }
+.env-tag-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.env-tag-text h2 { margin: 0; font: inherit; }
+.env-tag-text .set-name { color: var(--text); }
+.env-who { font-size: var(--fs-xs); }
+.env-off { flex: none; }
+.env-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.env-cell { min-width: 0; padding: var(--sp-3) var(--sp-4); }
+.env-cell + .env-cell { border-left: 1px solid var(--line); }
+.env-key { display: flex; align-items: center; gap: var(--sp-1); margin-bottom: var(--sp-1); font-size: var(--fs-xs); color: var(--text-3); }
+.env-val { display: block; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.env-val small { display: block; font-size: var(--fs-xs); color: var(--text-3); }
+/* 고르기와 틀을 한 묶음으로: 설정 쪽의 절 사이 간격(--sp-6)이 끼지 않게 */
+.env-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
+.env-switch { display: flex; align-items: center; gap: var(--sp-2); }
+.env-switch .segmented { flex-wrap: wrap; min-width: 0; }
+.env-in { min-width: 0; padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+@container (max-width: 560px) {
+  .env-cells { grid-template-columns: minmax(0, 1fr); }
+  .env-cell { display: grid; grid-template-columns: 92px minmax(0, 1fr); padding-block: var(--sp-2); }
+  .env-cell + .env-cell { border-left: 0; border-top: 1px solid var(--line); }
+  .env-key { align-self: start; margin: 0; padding-top: 2px; }
+}
 /* 환경 (EnvFolders.tsx, 명세 138): 설명 아래의 줄 카드 · 긴 폴더 경로는 줄을 바꾼다 */
 .env-list { margin-top: var(--sp-3); }
 .env-list + .set-desc { margin-top: var(--sp-3); }
@@ -113,6 +146,8 @@
 .env-net { display: flex; flex-direction: column; gap: var(--sp-4); }
 .env-net .segmented { align-self: flex-start; }
 .env-net .set-desc { margin: 0; }
+.env-sites { --set-n: 6; }
+.env-extra { margin-right: auto; min-width: 0; align-self: center; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 #env-add { display: flex; flex-direction: column; gap: var(--sp-4); }
 #env-add .segmented { align-self: flex-start; }
 /* 앱이 정하는 값 › 자동 압축 기준 (AgentLimits.tsx, 12/2 시안 i-pct): 오른쪽에 무채색 막대(.ac-meter)와 % 고르기, 두 줄 아래 설명 한 줄 */
