@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 바탕화면의 Emergence Workbench 아이콘으로 엽니다. 맥에 Rust가 있으면 크롬 대신 자기 창(Tauri)으로 열고, 창만 닫히고 서버는 계속 돕니다. 창 크기 · 자리와 마지막에 보던 화면을 기억합니다. Rust가 없으면 크롬의 전용 창으로 엽니다.
   en: Open it from the Emergence Workbench icon on the desktop. If the Mac has Rust, it opens in its own window (Tauri) instead of Chrome; closing the window leaves the server running. It remembers the window size and place and the last screen the user saw. Without Rust it opens in a dedicated Chrome window.
-code: [apps/server/src/appKey.ts]
+code: [apps/server/src/appKey.ts, apps/server/src/appKeyPage.ts, apps/web/src/UnlinkedDialog.tsx]
 ---
 <!-- ko -->
 - 바탕화면의 「Emergence Workbench」 아이콘으로 엽니다.
@@ -21,6 +21,9 @@ code: [apps/server/src/appKey.ts]
 - Rust가 없으면 크롬의 전용 창으로 엽니다.
 - **앱 열쇠**: 서버는 설정 폴더에 열쇠 하나를 만들어 두고, 화면을 연 브라우저 · 창 · 폰에 줍니다. 보통은 나눠 주기만 하고, 열쇠가 없는 요청도 받습니다. 앱 고치기 대화의 OS 격리를 켜면([대화 기본 설정](#/about/settings/conversation-defaults)의 「격리 켜기」) 열쇠를 새로 만들고, 그때부터 열쇠가 있는 요청만 받습니다.
   - 이어지지 않은 브라우저는 앱 아이콘이나 `pnpm app:open`으로, 폰은 [폰에서 보기](#/about/settings/phone)의 QR로 잇습니다. QR과 `pnpm app:open`의 주소에는 열쇠 대신 한 번만 쓰는 번호가 들어갑니다. 크롬에 앱으로 설치한 창이 끊기면 `pnpm app:open:chrome`으로 잇습니다.
+  - 쓰던 창의 열쇠가 듣지 않게 되면 「앱과 연결이 끊겼습니다」 창이 한 번 뜨고, 그 창에 맞는 다시 잇는 법을 알립니다. 적던 글은 뒤에 그대로 남습니다. 열쇠를 다시 받으면 저절로 닫힙니다.
+  - 열쇠 없이 새로 열면 다시 잇는 법만 적은 쪽이 보입니다. 설치한 앱에서는 명령 대신 앱을 다시 열라고 알립니다.
+  - 2026-12-22 전에 만든 맥 앱 창은 열쇠를 건네지 못합니다. 다시 열어도 이어지지 않으니 `pnpm desktop:build`로 새로 만들거나 `pnpm app:open:chrome`으로 크롬에서 엽니다.
   - 이 컴퓨터의 브라우저는 열쇠를 이 앱의 포트에만 묶인 저장소에 둡니다. 쿠키에는 화면과 그림 · PDF · 받기만 읽는 값을 둡니다. 받기에는 연결된 저장소의 파일과 원고 묶음도 듭니다. 쿠키는 같은 컴퓨터의 다른 포트에도 가기 때문입니다. 폰의 쿠키는 인증서가 있는 폰 주소에만 갑니다.
 ### 목적
 - 브라우저 탭으로 쓰면 앱이 다른 탭 사이에 묻히고, 탭을 닫으면 일하던 화면을 잃습니다.
@@ -57,6 +60,9 @@ code: [apps/server/src/appKey.ts]
 - Without Rust it opens in a dedicated Chrome window.
 - **App key**: the server makes one key in its settings folder and gives it to each browser, window and phone that opens a screen. Normally it only hands the key out and still accepts requests without it. When the isolation of app-fixing conversations is turned on (Turn on isolation in [Conversation defaults](#/about/settings/conversation-defaults)), it makes a new key and from then on accepts only requests that carry it.
   - A browser that is not linked yet is linked with the app icon or `pnpm app:open`, and a phone with the QR code in [On your phone](#/about/settings/phone). The QR code and the `pnpm app:open` address carry a one-time code instead of the key. If a window installed from Chrome loses the link, `pnpm app:open:chrome` restores it.
+  - When the key of a window in use stops working, the dialog "Disconnected from the app" appears once and says how to reconnect that window. What the user was writing stays behind it. It closes by itself when the window gets the key again.
+  - A window opened without the key shows a page that only says how to reconnect. In the downloaded app it says to open the app again instead of showing commands.
+  - A Mac app window built before 2026-12-22 cannot hand over the key. Opening it again does not reconnect it, so rebuild it with `pnpm desktop:build` or open the app in Chrome with `pnpm app:open:chrome`.
   - A browser on this computer keeps the key in storage tied to this app's port. The cookie holds only a value that reads the screen, pictures, PDFs and downloads (downloads include files and manuscript bundles of connected repositories), because a cookie also goes to other ports on the same computer. The phone's cookie goes only to the phone address, which has a certificate.
 ### Purpose
 - As a browser tab the app gets lost among other tabs, and closing the tab loses the screen the user was working on.

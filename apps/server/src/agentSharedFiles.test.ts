@@ -1,4 +1,5 @@
 // 앱 고치기 대화끼리의 파일 잠금과 공용 파일 예외 (12/23 피드백: 열린 PR 하나가 uiNames.en.json을 잡아 다른 화면 PR을 모두 막았다)
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -56,5 +57,35 @@ describe('앱 고치기 대화의 파일 잠금', () => {
     chats.put('p2', { rid: 'demo', state: 'running', scope: { kind: 'project' }, claims: [NAMES] })
     expect(chats.by('p1', NAMES)).toBe('p2')
     expect(chats.by('me', NAMES, 'demo')).toBe('p2')
+  })
+
+  // 12/25 피드백 「파일 잠금」: git이 무시하는 시안 폴더(mockups/)의 파일도 다른 대화와 이름이 같으면 잠겼다
+  it('제 작업 폴더에서 git이 무시하는 파일은 잡지 않고, 올린 파일은 무시 규칙에 맞아도 잡는다', () => {
+    const chats = make()
+    const wt = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-shared-wt-'))
+    dirs.push(wt)
+    const g = (...a: string[]) => execFileSync('git', a, { cwd: wt, stdio: 'ignore', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } })
+    g('init', '-q')
+    fs.writeFileSync(path.join(wt, '.gitignore'), '/mockups/\n*.log\n')
+    fs.writeFileSync(path.join(wt, 'kept.log'), 'x')
+    g('add', '-f', '.gitignore', 'kept.log')
+    chats.put('me', { state: 'running', worktree: wt })
+    chats.put('open', { pr: { number: 7, url: 'u' }, changed: ['mockups/shoot.mjs', 'kept.log', 'apps/web/src/App.tsx'] })
+    chats.put('live', { state: 'running', claims: ['mockups/a.png'] })
+    expect(chats.by('me', 'mockups/shoot.mjs')).toBeUndefined()
+    expect(chats.by('me', 'mockups/a.png')).toBeUndefined()
+    expect(chats.by('me', 'kept.log')).toBe('open')
+    expect(chats.by('me', 'apps/web/src/App.tsx')).toBe('open')
+    // 작업 폴더가 없으면(모르면) 전처럼 잡는다
+    chats.put('me', { state: 'running', worktree: path.join(wt, 'gone') })
+    expect(chats.by('me', 'mockups/shoot.mjs')).toBe('open')
+  })
+
+  // 12/25 피드백 「파일 잠금」: 합친 PR의 파일은 풀린다 (merged는 일하는 중인 대화도 1분마다 적는다, agentFeedbackTick.test 참고)
+  it('합친 PR의 대화가 일하는 중이어도 그 PR이 고친 파일은 잡지 않는다 (지금 잡은 것은 잡는다)', () => {
+    const chats = make()
+    chats.put('done', { state: 'running', pr: { number: 7, url: 'u' }, merged: 'abc', changed: ['apps/web/src/App.tsx'], claims: ['apps/web/src/Other.tsx'] })
+    expect(chats.by('me', 'apps/web/src/App.tsx')).toBeUndefined()
+    expect(chats.by('me', 'apps/web/src/Other.tsx')).toBe('done')
   })
 })

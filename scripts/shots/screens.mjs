@@ -491,7 +491,13 @@ export const DEFAULT_SCREENS = [
   ['settings-app-box', '#/settings/agents/conversation', '격리 켜기'],
   ['settings-app-box-busy', '#/settings/agents/conversation', '격리 켜기'],
   ['settings-app-box-confirm', '#/settings/agents/conversation', '확인 창', ['격리 켜기']],
+  ['settings-app-box-confirm-mac', '#/settings/agents/conversation', '확인 창', ['격리 켜기']],
   ['settings-app-box-on', '#/settings/agents/conversation', '앱 개발 격리'],
+  // 앱 열쇠가 없는 창: 쓰던 브라우저와 맥 앱 창이 끊김 · 열쇠 없이 연 쪽 (저장소의 앱, 설치한 앱). 거절은 app-link.mjs가 지어낸다
+  ['app-link-lost', '#/', '앱 연결 끊김 창'],
+  ['app-link-lost-mac', '#/', '앱 연결 끊김 창'],
+  ['app-link-page', '#/', '앱 연결 안내 쪽'],
+  ['app-link-page-installed', '#/', '앱 연결 안내 쪽'],
   // 환경의 폴더 (명세 138): 목록 · 환경 하나 · 추가 메뉴 · 추가 창 · 격리가 없을 때. 폴더와 격리는 shots.mjs가 지어낸 답으로 바꾼다
   ['settings-env-list', '#/settings/agents/environments', '환경 줄'],
   ['settings-env-project', '#/settings/agents/environments/project', '추가한 폴더'],
@@ -716,6 +722,8 @@ export const PHONE_SCREENS = [
   ['phone-agent-permissions', '#/settings/agents/permissions', '권한 단계'],
   // 폰에서는 격리를 켜지 못하고 이유를 본다 (명세 134)
   ['phone-app-box', '#/settings/agents/conversation', '앱 개발 격리'],
+  ['phone-app-link-lost', '#/', '앱 연결 끊김 창'],
+  ['phone-app-link-page', '#/', '앱 연결 안내 쪽'],
   // 환경의 폴더 (명세 138): 폰 폭에서 긴 경로와 범위 고르기
   ['phone-env-project', '#/settings/agents/environments/project', '추가한 폴더'],
   ['phone-next-accounts', '#/settings/agents/accounts', '이어서 할 계정'],
