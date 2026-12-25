@@ -551,7 +551,7 @@
     {
       "id": "mcp-first",
       "rule": "연구 저장소는 파일을 바로 고치기보다 앱 MCP · API로 읽고 고친다",
-      "where": "연구 공통 규칙 1 · 9, docs/agent-mcp.md",
+      "where": "연구 공통 규칙 1 · 9, docs/guides/agent-mcp.md",
       "kind": "process",
       "audience": "uses",
       "enforce": "prompt",
@@ -565,7 +565,7 @@
       "en": {
         "rule": "Read and change the research repository through the app's MCP or API rather than editing files directly",
         "why": "The app handles format, conflicts, and records, so agents have less to remember",
-        "where": "Research common rules 1 and 9, docs/agent-mcp.md",
+        "where": "Research common rules 1 and 9, docs/guides/agent-mcp.md",
         "note": "Agents outside the app follow it only in text. The share of commits that edit files directly could be measured",
         "toCode": "Block file-writing tools in in-app conversations and open only MCP (partly done already)"
       }

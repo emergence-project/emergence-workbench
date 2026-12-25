@@ -31,8 +31,8 @@ describe('GET /api', () => {
   })
 
   it('한·영 MCP 문서의 절·표가 같은 도구를 같은 순서로 안내한다', () => {
-    const en = fs.readFileSync(new URL('../../../docs/agent-mcp.md', import.meta.url), 'utf8')
-    const ko = fs.readFileSync(new URL('../../../docs/agent-mcp.ko.md', import.meta.url), 'utf8')
+    const en = fs.readFileSync(new URL('../../../docs/guides/agent-mcp.md', import.meta.url), 'utf8')
+    const ko = fs.readFileSync(new URL('../../../docs/guides/agent-mcp.ko.md', import.meta.url), 'utf8')
     const tools = (s: string) => s.split('\n').filter((l) => l.startsWith('| `')).map((l) => l.split('|')[1])
     expect(tools(ko)).toEqual(tools(en))
     expect(en.match(/^## /gm)).toHaveLength(ko.match(/^## /gm)!.length)

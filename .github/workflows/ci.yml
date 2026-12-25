@@ -8,9 +8,9 @@
 #   소개 절(docs/about/, 원칙 쪽은 apps/web/src/about/)은 앱 화면 글이라, 지침 파일(AGENTS.md · CLAUDE.md · .agents/rules/ · .agents/skills/ · .agents/README.md)은
 #   테스트가 그 글을 읽어서(보호 목록과 묻기 규칙 · 폴더 표 · 받는 지침) 돌린다.
 #   결정 기록(.agents/decisions.md)은 줄의 꼴을 check-decisions.mjs가 봐야 해서 돌린다 (명세 116).
-#   이름 사전(docs/names.yaml) · 규칙 등록부(docs/rules/) · 이식 안내서(docs/ports/) · docs/agent-mcp(.ko).md · docs/repo-format.md는 검사와 시험이 읽어서 돌린다 (명세 131).
-#   명세 · 목표 · 할 일 · 양식(.agents/specs/ · goals/ · todo.md · forms/)만 바뀐 PR은 check만 돌리고 shots는 건너뛴다:
-#   시험이 그 글의 머리말과 꼴을 읽지만 화면 그림에는 나오지 않는다 (명세 133).
+#   이름 사전(docs/names.yaml) · 규칙 등록부(docs/rules/) · 이식 안내서(docs/ports/) · docs/guides/agent-mcp(.ko).md · docs/repo-format.md는 검사와 시험이 읽어서 돌린다 (명세 131).
+#   명세 · 목표 · 할 일 · 양식(.agents/specs/ · goals/ · todo.md · forms/)과 사용 안내(docs/guides/와 옛 자리의 한 줄 글)만 바뀐 PR은
+#   check만 돌리고 shots는 건너뛴다: 시험이 그 글의 머리말 · 꼴 · 링크를 읽지만 화면 그림에는 나오지 않는다 (명세 133).
 #   워크플로를 경로로 건너뛰지 않고 작업(job) 단위로 건너뛴다: check · shots는 main의 필수 검사라, 워크플로가 안 뜨면 결과가 영영 오지 않아
 #   자동 합치기가 멈춘다. 작업 단위로 건너뛴 작업은 GitHub이 통과로 센다 (GitHub 문서 「Handling skipped but required checks」, 12/4 할 일 23).
 # - 바깥 액션은 커밋 SHA로 고정하고 옆에 버전을 적는다 (태그는 옮겨질 수 있다). 올릴 때는 git ls-remote로 새 태그의 SHA를 찾는다.
@@ -51,8 +51,8 @@ jobs:
           # 이 API는 파일을 3000개까지만 준다. 넘으면 문서만 바뀐 PR로 보지 않는다
           n=$(gh api "repos/$REPO/pulls/$PR" --jq .changed_files)
           [ "$n" -lt 3000 ] || { printf 'code=true\ncheck=true\n' >> "$GITHUB_OUTPUT"; exit 0; }
-          code=$( { printf '%s\n' "$files" | grep -Ev '^docs/|\.md$'; printf '%s\n' "$files" | grep -E '^(fixtures|templates|docs/about|docs/rules|docs/ports|apps/web/src/about|\.claude/skills|\.agents/skills|\.agents/rules)/|^(AGENTS|CLAUDE)\.md$|^\.agents/(decisions|README)\.md$|^docs/(names\.yaml|agent-mcp\.md|agent-mcp\.ko\.md|repo-format\.md)$'; } || true)
-          texts=$(printf '%s\n' "$files" | grep -E '^\.agents/((specs|goals|forms)/|todo\.md$)' || true)
+          code=$( { printf '%s\n' "$files" | grep -Ev '^docs/|\.md$'; printf '%s\n' "$files" | grep -E '^(fixtures|templates|docs/about|docs/rules|docs/ports|apps/web/src/about|\.claude/skills|\.agents/skills|\.agents/rules)/|^(AGENTS|CLAUDE)\.md$|^\.agents/(decisions|README)\.md$|^docs/(names\.yaml|guides/agent-mcp\.md|guides/agent-mcp\.ko\.md|repo-format\.md)$'; } || true)
+          texts=$(printf '%s\n' "$files" | grep -E '^\.agents/((specs|goals|forms)/|todo\.md$)|^docs/(guides/|(agent-mcp|install-mac|install-windows|mac-setup)(\.ko)?\.md$)' || true)
           if [ -n "$code" ]; then echo code=true; else echo code=false; fi >> "$GITHUB_OUTPUT"
           if [ -n "$code$texts" ]; then echo check=true; else echo check=false; fi >> "$GITHUB_OUTPUT"
 

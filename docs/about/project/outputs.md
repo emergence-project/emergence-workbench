@@ -92,7 +92,7 @@ mcp: [list_outputs, add_output]
   - 여럿 선택 줄과 삭제 확인 창은 막는 까닭(근거 · 작업)을 가려 적습니다. 끝난 작업이 가리키는 것은 삭제하지 않는 수에만 듭니다.
 - 목록을 다시 받다가 실패해도 받아 둔 카드는 그대로 보입니다. 작업물 화면과 받은편지함은 목록 위의 띠에 까닭과 「다시 읽기」를 보입니다. 받아 둔 목록이 없으면 그 자리에 까닭과 「다시 읽기」가 보입니다.
 - 목록과 받은편지함은 쓰임을 셀 때 노트 목록이 읽어 둔 본문과 작업 폴더의 도장(이름 · 고친 때 · 크기)을 씁니다. 바뀐 것이 없으면 노트 · 작업 · 실행 기록을 다시 읽지 않습니다. 보관 · 삭제를 막는 판정은 늘 새로 읽습니다.
-- 파일 형식은 `docs/repo-format.md` §17, 에이전트 도구는 `docs/agent-mcp.md`입니다.
+- 파일 형식은 `docs/repo-format.md` §17, 에이전트 도구는 `docs/guides/agent-mcp.md`입니다.
 ### 목적
 - 대화가 만든 결과 파일이 대화 글의 경로로만 남으면, 나중에 찾고 판을 구별하고 정리하기 어렵습니다.
 ### 의도
@@ -184,7 +184,7 @@ mcp: [list_outputs, add_output]
   - The selection bar and the delete dialog name the reason that blocks an output (evidence or a task). An output that a finished task points to counts only among those not deleted.
 - If reloading the list fails, the cards already loaded stay. The Outputs screen and the inbox show the reason and "Reload" in a banner above the list. With no list loaded yet, the reason and "Reload" appear in its place.
 - To count uses, the list and the inbox use the note bodies that the note list already read and a stamp of the task folder (names, modified times, sizes). When nothing changed they do not read notes, tasks or run records again. The check that blocks archiving and deleting always reads fresh.
-- File format: `docs/repo-format.md` §17. Agent tools: `docs/agent-mcp.md`.
+- File format: `docs/repo-format.md` §17. Agent tools: `docs/guides/agent-mcp.md`.
 ### Purpose
 - When result files a conversation made stay only as paths in the conversation, it is hard later to find them, tell versions apart and tidy them.
 ### Intent
