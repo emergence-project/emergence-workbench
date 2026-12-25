@@ -95,6 +95,8 @@ export function blockEmbedPreviews(text: string, options: RenderOptions): { from
 }
 
 const hide = Decoration.replace({})
+/** 줄을 다 차지하는 숨은 글: 빈 줄을 남기지 않고 줄째 접는다 */
+const hideLine = Decoration.replace({ block: true })
 const listIndent = Decoration.mark({ class: 'cm-list-indent' })
 const quoteLine = Decoration.line({ class: 'cm-quote' })
 const bullets = ['•', '◦', '▪'].map((label) => Decoration.replace({ widget: new LabelWidget(label, 'cm-bullet') }))
@@ -127,7 +129,7 @@ function build(state: EditorState): DecorationSet {
   const replace = (span: { from: number; to: number }, html: string) => {
     if (touches(span.from, span.to)) return
     const block = lineOf(span.from).from === span.from && lineOf(span.to).to === span.to
-    out.push((html ? Decoration.replace({ widget: new HtmlWidget(html, block), block }) : hide).range(span.from, span.to))
+    out.push((html ? Decoration.replace({ widget: new HtmlWidget(html, block), block }) : block ? hideLine : hide).range(span.from, span.to))
   }
   for (const b of cards) if (covered.includes(b)) replace(b, b.html)
   if (preview && options) {

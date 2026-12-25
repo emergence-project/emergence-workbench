@@ -116,6 +116,17 @@ End`
     expect(d.filter((x) => x.widget?.tex)).toHaveLength(0)
   })
 
+  it('folds the whole line of a comment that stands alone, and only the comment within a line', () => {
+    const doc = 'Text\n<!-- rw-claim: x3f9a -->\n\na <!-- memo --> b\n\nEnd'
+    const state = EditorState.create({ doc, selection: { anchor: doc.length }, extensions: [markdown(), notePreviewFacet.of({ options: {} }), livePreview()] })
+    const hidden: [string, boolean][] = []
+    for (const decorations of state.facet(EditorView.decorations)) {
+      if (typeof decorations === 'function') continue
+      decorations.between(0, doc.length, (from, to, d) => { if (doc.startsWith('<!--', from)) hidden.push([doc.slice(from, to), d.spec.block === true]) })
+    }
+    expect(hidden).toEqual([['<!-- rw-claim: x3f9a -->', true], ['<!-- memo -->', false]])
+  })
+
   it('draws a picture whose path has a space or parentheses when it is wrapped in <…>', () => {
     const html = previewDecorations('![진폭](<감쇠 진폭 (2).svg>)\n\nEnd', true).flatMap((x) => x.widget?.html ? [x.widget.html] : []).join('\n')
     expect(html).toContain('src="/assets/감쇠 진폭 (2).svg"')
