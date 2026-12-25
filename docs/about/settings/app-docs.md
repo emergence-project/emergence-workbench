@@ -44,7 +44,8 @@ code:
 ---
 <!-- ko -->
 - 앱 문서는 레일 아래의 「앱 문서」와 설정 › 앱 기본정보의 「앱 문서」 줄에서 엽니다. 폰에서는 설정으로 들어갑니다.
-- **왼쪽 목록**은 문서 홈 · 개발 현황과 두 묶음입니다: 「잠긴 글」(목표 · 결정 기록 · 에이전트 지침)과 「에이전트가 고치는 글」(명세 · 기준 · 앱 소개 · 작업 기록). 글이 늘어도 줄은 늘지 않습니다. 머리줄의 단추로 「모든 파일」을 고르면 main의 파일 전체가 나무로 보입니다.
+- **왼쪽 목록**은 문서 홈 · 개발 현황과 두 묶음입니다: 「잠긴 글」(목표 · 결정 기록 · 에이전트 지침)과 「에이전트가 고치는 글」(명세 · 기준 · 앱 소개 · 작업 기록). 글이 늘어도 줄은 늘지 않습니다. 머리줄의 단추로 「모든 파일」을 고르면 main의 파일 전체가 나무로 보입니다. 아직 합치지 않은 변경이 있는 글과 폴더에는 점이 붙고, 그동안 글 머리에는 파일의 경로가 보입니다.
+  - 소개 글의 「확인 전」 수는 사용자의 차례가 아니어서 왼쪽 목록에 적지 않고, 「앱 소개」 화면의 머리줄과 상자에만 보입니다.
 - **문서 홈**은 사용자의 차례를 「승인할 글」 · 「막힌 PR」 · 「정할 것」 · 「확인 항목」 · 「내가 할 일」로 나눠 모읍니다. 레일 · 왼쪽 목록 · 알림 종 · 폰의 「차례」는 같은 목록(`docTurns`)에서 셉니다.
   - 「정할 것」은 물음마다 한 줄이고, 누르면 배경과 선택지를 한 장으로 보입니다. 선택지를 고르거나 다르게 적으면 물음 아래에 답이 적히고, 그 일을 맡은 대화에 한 번 전해집니다. 맡은 대화가 없으면 새 대화를 엽니다. 앱 밖 에이전트가 맡았으면 새 대화를 열지 않습니다.
   - 「확인 항목」은 명세마다 한 줄이고 수는 항목을 셉니다.
@@ -74,10 +75,11 @@ code:
   - 열린 PR을 받지 못하면 승인한 명세와 이어받을 명세를 시작할 수 있는 일로 보이지 않고 「모름」과 까닭을 적습니다. 누가 맡았는지 모르기 때문입니다.
   - 앱이 꺼져 있으면 에이전트가 받는 글에서 대화에 관한 줄만 빠지고, 맨 위에 그렇게 적힙니다.
 - **할 일**은 개발 현황에서 엽니다. 명세가 없는 일만 `.agents/todo.md`에 손으로 적습니다. 앞의 일이나 답을 기다리는 할 일은 시작할 수 있는 일에 나오지 않습니다. 같은 번호의 명세가 생기면 그 할 일은 보이지 않습니다. 화면에서 할 일을 더하고, 에이전트에게 맡길 수 있습니다. 정한 갈래 밖에 적어 읽지 못한 줄은 개발 현황과 할 일 화면의 맨 위에 알립니다.
-- **명세와 목표**는 글마다 상자 하나이고, 상태 · 영역으로 거르고 차례를 바꿉니다. 영역은 글마다 하나에서 셋이고, 하나라도 맞으면 나옵니다. 영역의 이름과 뜻은 `docs/about/index.yaml`에 적습니다.
+- **명세와 목표**는 글마다 상자 하나이고, 상태 · 영역으로 거르고 차례를 바꿉니다. 영역은 글마다 하나에서 셋이고, 하나라도 맞으면 나옵니다. 영역의 이름과 뜻은 `docs/about/index.yaml`에 적습니다. 명세 상자에는 맡은 에이전트와 최근 PR의 링크도 있습니다.
+  - 정렬에서 「맡은 에이전트」를 고르면 에이전트마다 한 묶음으로 보이고, 맡은 이가 없는 명세는 끝에 모입니다.
   - 상태는 글에 적힌 승인과 완료 조건에서 셉니다. 근거와 확인이 적힌 조건만 끝난 것으로 셉니다. `pnpm agent:dev-status`와 같은 함수(`readSpecDoc`)를 씁니다.
   - 합치지 않은 초안은 열린 PR과 이 컴퓨터의 작업 폴더에서 찾습니다. 다른 계정이 연 PR은 제목만 보입니다.
-- **글 한 장**은 「내가 읽을 것」과 「에이전트가 읽을 것」으로 나눠 접고 폅니다. 정보 패널은 상태 · 영역 · 상위 목표 · 맡은 에이전트와 파일 · 고친 때를 보입니다.
+- **글 한 장**은 「내가 읽을 것」과 「에이전트가 읽을 것」으로 나눠 접고 폅니다. 비전 글에서는 사용자의 말 원문을 접어 두고 「내 말 원문 보기」로 폅니다. 정보 패널은 상태 · 영역 · 상위 목표 · 맡은 에이전트와 파일 · 고친 때를 보입니다.
   - 글 머리줄은 왼쪽에 위치와 제목, 오른쪽에 행동(연필 · 「승인」 등)을 둡니다. 「승인」의 툴팁은 「승인 = 이대로 만들어도 됨」입니다. 따로 「묻기」 단추를 두지 않고, 글에 묻는 일은 오른쪽 레일의 에이전트 칸이 합니다(연 글이 붙습니다).
   - 상태가 있는 글(명세 · 목표)은 머리줄 바로 아래 한 줄 띠에 왼쪽에 지금 상태, 오른쪽에 완료 조건이 있으면 「완료 조건 n/m」을 보입니다. 단위(PR)의 진행 수와 설명 글은 띠에 두지 않고, 닫지 않습니다. 상태가 없는 글에는 띠가 없습니다.
 - **승인한 명세**는 제목 아래, 「내가 읽을 것」 위에 구현의 진행을 보입니다.
@@ -88,10 +90,10 @@ code:
   - 구현 중인 단위의 것이 아닌 물음에 답하지 않았으면 「내 답을 기다림」을 「진행」 제목 옆에 한 번만 보입니다.
   - 명세가 다른 글과 부딪히면 에이전트가 앱 문서를 근거로 정하고 그 명세의 「판단」 칸에 적습니다. 화면은 「에이전트가 정한 것」으로 부딪힌 것 · 판단 · 근거 글의 링크를 보입니다. 링크가 없으면 없다고 적습니다.
   - 「다르게 정하기」로 바꾸면 사용자의 말이 그 판단 아래에 적히고, 맡은 대화가 한 번 받습니다. 맡은 앱 안 대화가 없으면 알림은 가지 않습니다. 아직 합치지 않은 판단은 그 대화에서 말합니다. 화면에서 정한 기록이 없는 「바꿈」 줄은 사용자의 말로 보이지 않고 기록이 없다고 적습니다. 기록은 사용자가 화면에서 저장하거나 되돌린 때만 만듭니다. 사용자가 거둔 말을 에이전트가 똑같이 다시 적어도 사용자의 말로 보이지 않습니다. 에이전트가 낸 글이 「바꿈」 줄을 더하거나 옮기거나 지우면 승인되지 않습니다. 앱에서 정한 말이 나중에 글에서 빠지면 어느 판단인지 알립니다.
-  - 에이전트가 정하지 못한 것은 「정할 것」으로 제목 바로 아래에 보입니다. 맡은 대화가 아직 합치지 않은 물음도 문서 홈과 개발 현황에 한 번 보입니다.
+  - 에이전트가 정하지 못한 것은 「정할 것」으로 제목 바로 아래에 보이고, 그 자리에서 선택지를 골라 답합니다. 맡은 대화가 아직 합치지 않은 물음도 문서 홈과 개발 현황에 한 번 보입니다.
 - **고치기**는 글 머리의 연필로 합니다. 글마다 길이 셋 가운데 하나이고, 정보의 「내가 고칠 때」에 보입니다.
   - 직접: 목표와 결정 기록입니다. 노트와 같은 편집기가 읽던 자리에서 열립니다.
-  - 말로 먼저: 명세 · 기준 · 에이전트 지침과 만 자가 넘는 글입니다. 바꿀 것을 말로 적으면 에이전트가 파일을 바꾸지 않고 고친 글과 여파를 보이고, 사용자가 「승인」을 눌러야 들어갑니다. 직접 고칠 수도 있습니다.
+  - 말로 먼저: 명세 · 기준 · 에이전트 지침과 만 자가 넘는 글입니다. 바꿀 것을 말로 적으면 에이전트가 파일을 바꾸지 않고 고친 글과 여파를 보이고, 사용자가 「승인」을 눌러야 들어갑니다. 직접 고칠 수도 있습니다. 지침에 관한 소개 글 넷도 이 길입니다. 바꿀 것을 적는 화면에는 그 글을 받는 에이전트의 환경이 이름으로 보입니다.
   - 읽기만: 완료한 명세 · 앱 소개 · 작업 기록과 앱이 모아 만드는 글입니다. 연필이 없습니다.
   - 잠긴 글을 직접 고치면 저장하기 전에 「여파 물어보기」를 권합니다. 묻지 않고도 저장됩니다.
   - 폰에서는 원문을 고치지 않고 모두 말로 맡깁니다.
@@ -189,7 +191,8 @@ code:
 
 <!-- en -->
 - App docs opens from App docs low on the rail and from the App docs row in Settings › About the app. On the phone it opens through Settings.
-- **The left list** holds Docs home, Development status and two groups: Locked (Goals, Decisions, Agent guides) and Agents edit (Specs, Standards, About this app, Work notes). More documents do not add rows. The header button All files shows every file of main as a tree.
+- **The left list** holds Docs home, Development status and two groups: Locked (Goals, Decisions, Agent guides) and Agents edit (Specs, Standards, About this app, Work notes). More documents do not add rows. The header button All files shows every file of main as a tree. Files and folders with a change that is not merged yet have a dot, and meanwhile the document header shows the file path.
+  - The number of About texts not reviewed is not the user's turn, so the left list does not show it. It shows only in the header and the boxes of About this app.
 - **Docs home** gathers what waits for the user in five groups: To approve, Stuck pull requests, To decide, To check and My to-dos. The rail, the left list, the notice bell and Your turn on the phone count from the same list (`docTurns`).
   - To decide has one row per question. A click shows its background and options on one page. The user picks an option or writes another answer. The answer is written under the question and goes once to the conversation that holds the work. With none, a new conversation opens. When an agent outside the app holds the work, no new conversation opens.
   - To check has one row per spec, and the number counts the items.
@@ -219,10 +222,11 @@ code:
   - When open pull requests could not be received, approved specs and specs to take over are not listed as ready to start. The group says "not known" and why, because the app does not know who holds them.
   - When the app is off, only the lines about conversations are missing from the text agents receive, and the top of the text says so.
 - **To-dos** opens from Development status. Only work without a spec is written by hand, in `.agents/todo.md`. A to-do that waits for other work or for an answer is not listed as ready to start. When a spec with the same number appears, the to-do no longer shows. The user adds a to-do on the screen and can give one to an agent. Lines outside the known sections could not be read, and the top of Development status and To-dos says so.
-- **Specs and goals** have one box per document. The user filters them by status and area and changes the order. A document has one to three areas and shows when any of them matches. The names and meanings of the areas are written in `docs/about/index.yaml`.
+- **Specs and goals** have one box per document. The user filters them by status and area and changes the order. A document has one to three areas and shows when any of them matches. The names and meanings of the areas are written in `docs/about/index.yaml`. A spec box also links the agent in charge and the latest pull request.
+  - Sorting by agent shows one group per agent, with the specs nobody holds at the end.
   - The status is counted from the approval and the done conditions written in the document. Only a condition with evidence and a check counts as done. The same function (`readSpecDoc`) serves `pnpm agent:dev-status`.
   - Unmerged drafts come from open PRs and the work folders on this computer. A PR opened by another account shows its title only.
-- **One document** splits into "For me to read" and "For agents to read", each of which folds. The info panel shows status, areas, goal, agent, file and last change.
+- **One document** splits into "For me to read" and "For agents to read", each of which folds. In the vision document the user's own words are folded, and Show my words opens them. The info panel shows status, areas, goal, agent, file and last change.
   - The document header holds the place and title on the left and the actions (the pencil, Approve and so on) on the right. Approve's tooltip reads "Approve = OK to build as written". There is no separate Ask button: asking about the document is done in the agent pane on the right rail, which attaches the open document.
   - A document with a status (specs and goals) shows a one-line band right under the header: the current status on the left and, when it has conditions, "Conditions n/m" on the right. The band holds no progress count of the parts (pull requests) and no explanation, and it cannot be closed. A document without a status has no band.
 - **An approved spec** shows how its work is going under the title, above "For me to read".
@@ -233,10 +237,10 @@ code:
   - When a question that belongs to no unit in progress has no answer yet, Waiting for your answer shows once, beside the Progress heading.
   - When a spec conflicts with another document, an agent decides from the app documents and writes it in the 판단 section of that spec. The screen shows what conflicted, the decision and links to the documents it rests on under Decided by agents. A missing link is shown as missing.
   - Decide differently writes the user's words under that decision, and the conversation in charge gets them once. With no conversation in the app in charge, no one is told. A decision that is not merged yet is changed in its conversation. A 바꿈 line with no record from this screen is not shown as the user's words; the screen says there is no record. A record is made only when the user saves or undoes on the screen. Words the user took back are not shown as the user's when an agent writes them again. Text from an agent that adds, moves or removes a 바꿈 line cannot be approved. When words decided in the app later go missing from the document, the screen names the decision.
-  - What agents could not decide shows as To decide right under the title. A question a conversation has not merged yet also shows once on Docs home and in Development status.
+  - What agents could not decide shows as To decide right under the title, and the user answers there by picking an option. A question a conversation has not merged yet also shows once on Docs home and in Development status.
 - **Editing** starts from the pencil in the document header. Each document has one of three ways, shown in the info panel.
   - Direct: goals and decisions. The same editor as notes opens where the user was reading.
-  - Words first: specs, standards, agent guides and documents over ten thousand characters. The user writes what to change, and an agent shows the rewritten text and its impact without changing files. It goes in only when the user presses Approve. Direct editing is also possible.
+  - Words first: specs, standards, agent guides and documents over ten thousand characters. The user writes what to change, and an agent shows the rewritten text and its impact without changing files. It goes in only when the user presses Approve. Direct editing is also possible. The four About documents on the guides use this way too. The screen for writing the change names the agent environments that receive the document.
   - Read only: finished specs, the About, work notes and texts the app gathers. They have no pencil.
   - When the user edits a locked document directly, the app suggests Ask about impact before saving. Saving without asking also works.
   - On the phone the raw text is not edited. Every change is given in words.

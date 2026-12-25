@@ -1,8 +1,7 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useAgentEnvironments } from '../AgentEnvironments'
 import { guidePageOf, guideRoute, guideSubs } from '../agentGuideNames'
-import { AboutHeadCount, ReviewFlag, useUnchecked } from '../AboutPage'
 import { aboutRoute, partOf } from '../aboutContent'
 import { sectionAnchor } from '../about/places'
 import { appDocsApi } from '../api'
@@ -14,13 +13,14 @@ import { qk } from '../queries'
 import { useRuleAsks } from '../ResearchTables'
 import { go, type Route } from '../router'
 import { SideTabs } from '../SectionToc'
-import { LockMark } from './docParts'
+import { filesShown, LockMark } from './docParts'
+import { useDrafts } from './drafts'
 import { ABOUT_TAB, aboutPath, GUIDES_TAB, HOME_TAB, STATUS_TAB, type AboutEntry, type AboutGroup, type DocsModel, type Place } from './model'
 import { turnCount } from './turns'
 import { useDocs } from './useDocs'
 
 /** 탭의 아이콘. 새 탭은 글 아이콘으로 보인다 */
-const TAB_ICON: Record<string, ReactNode> = { home: Icon.card, status: Icon.list, goals: Icon.flag, decisions: Icon.pin, guides: Icon.bot, specs: Icon.task, standards: Icon.verify, about: Icon.info, notes: Icon.history }
+const TAB_ICON: Record<string, ReactNode> = { home: Icon.card, status: Icon.todo, goals: Icon.flag, decisions: Icon.pin, guides: Icon.bot, specs: Icon.task, standards: Icon.verify, about: Icon.info, notes: Icon.history }
 
 /** 지금 연 화면이 왼쪽의 어느 줄인가 */
 export function placeOfRoute(model: DocsModel, route: Route): Place | undefined {
@@ -52,12 +52,11 @@ export function DocsSide({ route }: { route: Route }) {
     const id = requestAnimationFrame(() => nav.current?.querySelector('.nav.on')?.scrollIntoView({ block: 'nearest' }))
     return () => cancelAnimationFrame(id)
   }, [at?.tab, at?.row])
-  const part = route.page === 'about' ? partOf(aboutRoute(route.part, route.anchor).part) : undefined
   const file = route.page === 'docs' && route.view === 'doc' ? route.id ?? null : null
   const tabs = model.tabs.filter((x) => x.id !== HOME_TAB && x.id !== STATUS_TAB), locked = tabs.filter((x) => x.locked), open = tabs.filter((x) => !x.locked)
   const row = (id: string) => <TabRow key={id} id={id} model={model} at={at} />
   return (
-    <SideTabs label={t('앱 문서', 'App docs')} tabKey="rw-docs-side-tab" actions={<AboutHeadCount current={part} />}
+    <SideTabs label={t('앱 문서', 'App docs')} tabKey="rw-docs-side-tab" toc={at?.tab === ABOUT_TAB}
       {...(model.admin && { filesView: t('모든 파일', 'All files'), files: <AllFiles model={model} current={file} /> })}>
       <nav ref={nav} className="project-nav ad-side" data-ui="앱 문서 목록" aria-label={t('앱 문서 목록', 'App docs list')}>
         {query.isPending ? <p className="muted fv-pad">{t('읽는 중…', 'Reading…')}</p> : <>
@@ -118,32 +117,40 @@ function GuideRows({ model, at }: { model: DocsModel; at?: string }) {
 }
 
 function AboutRows({ groups, at }: { groups: AboutGroup[]; at?: string }) {
-  // 갈래는 지금 연 쪽이 든 것만 펼친다. 누르면 그 갈래만 여닫는다
-  const [folds, setFolds] = useState<Record<string, boolean>>({})
-  const unchecked = useUnchecked()
-  const flag = (p: AboutEntry) => { const n = unchecked(p.id); return n > 0 && <ReviewFlag className="about-nav-flag" ui="확인 필요 표시" part={p.id} tip={t(`확인 전인 절 ${n}: 눌러 버전 기록에서 보기`, `Sections not reviewed: ${n}. Click to see them in version history`)}><span className="turn-dot pale" aria-hidden /></ReviewFlag> }
-  const page = (p: AboutEntry, n?: number) => <Row key={p.id} on={at === p.id} name={p.name} n={n} to={p.to} flag={flag(p)} />
-  return <div className="tree-notes side-sub">{groups.map((g) => {
-    if (g.more) return <div key={g.id}><div className="side-label">{g.name}</div>{g.pages.map((p) => page(p, p.docs.length))}</div>
-    if (g.pages.length === 1) return page(g.pages[0]!)
-    const open = folds[g.id] ?? g.pages.some((p) => p.id === at)
-    return <div key={g.id}>
-      <button className="nav tree-note" aria-expanded={open} data-ui="앱 소개 갈래" data-ui-item={g.name} title={g.name} onClick={() => setFolds((f) => ({ ...f, [g.id]: !open }))}>
-        <span className="label">{g.name}</span>{!open && g.pages.some((p) => unchecked(p.id) > 0) && <span className="about-nav-flag" title={t('확인 전인 절이 있습니다', 'Has sections not reviewed')}><span className="turn-dot pale" aria-hidden /></span>}<span className="n">{g.pages.length}</span>
-      </button>
-      {open && <div className="tree-notes side-sub">{g.pages.map((p) => page(p))}</div>}
-    </div>
-  })}</div>
+  // 갈래는 접지 않는다. 확인 전인 글의 표시는 앱 소개의 첫 화면과 글 목록에만 있다: 내 차례가 아니다
+  const page = (p: AboutEntry, n?: number) => <Row key={p.id} on={at === p.id} name={p.name} n={n} to={p.to} />
+  return <div className="tree-notes side-sub">{groups.map((g) => (g.more || g.pages.length > 1
+    ? <div key={g.id} data-ui="앱 소개 갈래" data-ui-item={g.name}><div className="side-label">{g.name}</div>{g.pages.map((p) => page(p, g.more ? p.docs.length : undefined))}</div>
+    : page(g.pages[0]!)))}</div>
+}
+
+/** 다른 것이 바꾼 파일: 아직 합치지 않은 고침과 초안, 이 컴퓨터의 고치다 만 글. 위 폴더도 함께 */
+export function changedPaths(model: Pick<DocsModel, 'writes' | 'draftPaths'>, mine: readonly string[]): Set<string> {
+  const files = [...model.writes.filter((w) => w.state !== 'merged').flatMap((w) => w.files), ...model.draftPaths, ...mine]
+  return new Set(files.flatMap((p) => p.split('/').map((_, i, seg) => seg.slice(0, i + 1).join('/'))))
+}
+/** 폴더 옆의 이름: 그 폴더를 맡은 탭이나 묶음 */
+function folderNames(model: DocsModel): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const x of model.tabs) {
+    const raw = model.raw(x.id)
+    if (raw?.folder) out.set(raw.folder, x.name)
+    for (const g of raw?.groups ?? []) for (const it of g.items) if (typeof it !== 'string') out.set(it.folder, it.name[model.lang])
+  }
+  return out
 }
 
 /** 저장소의 모든 파일 (git ls-tree와 같다). 글이면 문서로, 아니면 미리 보기로 열린다 */
 function AllFiles({ model, current }: { model: DocsModel; current: string | null }) {
+  useEffect(() => { filesShown.set(true); return () => filesShown.set(false) }, [])
   const tree = useQuery({ queryKey: qk.appDocsTree, queryFn: appDocsApi.tree, staleTime: 30_000 })
   const files = useMemo(() => tree.data?.files.map((path) => ({ path, size: 0 })), [tree.data])
+  const drafts = useDrafts(), changed = useMemo(() => changedPaths(model, drafts.map((d) => d.path)), [model, drafts]), names = useMemo(() => folderNames(model), [model])
   return <FileTreeView openKey="rw-docs-open" openAtFirst={FIRST_OPEN} files={files} error={tree.error} current={current} // 지침 글로 옮겨 보이는 소개 파일은 여기서만 그 파일 그대로 열린다
     onOpen={(path) => go(model.movedTo(path) ? { page: 'docs', view: 'doc', id: path } : model.routeOf(path))}
     // 자물쇠는 목록에 적힌 폴더와 글에 단다. 잠긴 폴더 안의 줄마다 되풀이하지 않는다
     mark={(path, dir) => { const p = dir ? `${path}/` : path; const up = path.slice(0, path.lastIndexOf('/') + 1); return model.locked(p) && !(up && model.locked(up)) && <LockMark /> }}
+    mean={(path, dir) => (dir ? names.get(path) : undefined)} changed={changed} changedTip={t('아직 합치지 않은 변경', 'Change not merged yet')}
     menu={(path, p) => <FileMenu {...p} path={path} />}
     foot={files && t(`main의 파일 ${files.length}개`, `${plural(files.length, 'file')} on main`)} />
 }

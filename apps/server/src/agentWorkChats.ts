@@ -24,12 +24,12 @@ export abstract class WorkChats extends CentralOpenChats {
   /** 작업 설명을 두는 대화의 work 칸의 사본 (없으면 지금부터 쓰기 시작한다: 그 전의 말은 세지 않는다). 고친 뒤 c.work에 넣는다: 도중에 거절되면 반쯤 고친 것이 남지 않게 */
   private noteFor(c: Stored): WorkNote {
     if (c.machine) throw new WorkbenchError(409, t('다른 컴퓨터의 대화는 여기서 고치지 않습니다', 'This conversation belongs to another computer'))
-    if (!tracksWork(c)) throw new WorkbenchError(409, t('이 대화는 작업 설명을 두지 않습니다', 'This conversation keeps no work description'))
+    if (!tracksWork(c)) throw new WorkbenchError(409, t('이 대화는 작업 목록을 두지 않습니다', 'This conversation keeps no work list'))
     return this.noteOr(c) ?? this.unread()
   }
   /** work 칸의 사본. 칸이 없으면 새 목록, 칸이 있는데 읽지 못하면 없음 (덮어쓰면 작업 목록과 사용자가 정한 차례가 사라진다) */
   private noteOr(c: Stored): WorkNote | undefined { return noteOf(c) ?? (c.work === undefined ? newNote(now()) : undefined) }
-  private unread(): never { throw new WorkbenchError(409, t('이 대화의 작업 설명을 읽지 못했습니다 (다른 버전의 앱이 적은 모양입니다). 덮어쓰지 않았습니다', 'The work description of this conversation could not be read (another version of the app wrote it). It was not overwritten')) }
+  private unread(): never { throw new WorkbenchError(409, t('이 대화의 작업 목록을 읽지 못했습니다 (다른 버전의 앱이 적은 모양입니다). 덮어쓰지 않았습니다', 'The work list of this conversation could not be read (another version of the app wrote it). It was not overwritten')) }
 
   /** work_note (MCP). 대화의 마지막 움직임 시각(updated)은 그대로 둔다: 에이전트의 다른 움직임이 이미 그 시각을 고친다 */
   workNote(id: string, b: WorkNoteBody): WorkNoted {

@@ -50,7 +50,8 @@ export function shareItems(items: ChatItem[]): ChatItem[] {
   for (const it of items) {
     // 중앙이 전한 말은 새 칸 없이 글 머리 「[중앙이 전함] 」으로 올린다: 옛 버전의 ChatItem은 strict라 relayed 칸이 있으면 그 줄을 버린다.
     // 새 버전은 읽을 때 그 머리를 relayed로 되돌린다 (relayedFromShare)
-    if (it.kind === 'user' && !it.auto) out.push({ kind: 'user', at: it.at, text: sharedText(it), ...(it.attach?.length && { attach: it.attach }) })
+    // 첨부의 onScreen(12/25)도 같은 까닭으로 뺀다
+    if (it.kind === 'user' && !it.auto) out.push({ kind: 'user', at: it.at, text: sharedText(it), ...(it.attach?.length && { attach: it.attach.map(({ onScreen: _, ...a }) => a) }) })
     else if (it.kind === 'text' && !it.sub) out.push({ kind: 'text', at: it.at, text: it.text })
     else if (it.kind === 'edit') out.push({ kind: 'edit', at: it.at, file: it.file, parts: [], added: it.added, removed: it.removed, ...(it.via && { via: it.via }) })
     else if (it.kind === 'error') out.push({ kind: 'error', at: it.at, text: it.text })

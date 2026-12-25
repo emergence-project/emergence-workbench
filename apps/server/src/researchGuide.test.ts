@@ -122,6 +122,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
   // first: 명세 133 PR 7이 중앙의 첫 안내에 「판단」 한 줄을, 고위험 목록에 파일을 더함 (12/25)
   // first: #1622가 고위험 목록(관문)에 appLocalChecks.ts를 더함 (12/25)
   // debate · first: 명세 138 PR 2가 격리 안내의 막혔을 때 한 문장을 바꿈 (12/25)
+  // central · app · first: 「작업 설명」을 「작업 목록」으로 부르며 안내의 work description을 work list로 바꿈 (12/25 사용자 결정)
   it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
     const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
     const each = [true, false].flatMap((boxed) => (['read', 'notes'] as const).map((write) => ({ boxed, write, guide: 'G' })))
@@ -133,7 +134,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       first: hash([centralBrief(true, true), centralBrief(false, false)]),
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
-      central: '0dc9a30aed23110a', debate: '40406fbde8d1df5a', app: 'c2447ca71ffe8176', first: 'ab11b9d3256d4f09',
+      central: 'f035c09fcda41dd6', debate: '40406fbde8d1df5a', app: 'dc20c494ff35a712', first: '2dc80a0df01a15df',
       mcpCentral: 'f8f8a6afc8c19398', mcpApp: '072c6d9e1b9272b2', mcpDebate: '9a5ca12ac089d90b', safety: '9dad36a0b88a06cc',
     })
   })

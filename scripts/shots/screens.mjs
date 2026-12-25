@@ -164,7 +164,7 @@ export const DEFAULT_SCREENS = [
   ['agent', '#/agent/{chat}', '계획 카드'],
   // 오른쪽 사이드바 세 칸 (11/30 「구조 통일」): 보통 대화의 작업 현황 (할 일 단계 · 답할 카드)
   ['agent-work', '#/agent/{chat}', '작업 현황 할 일', '작업 현황 칸 버튼'],
-  // 작업 현황 「작업 설명」 (12/24 명세 127 PR 2): 에이전트가 적은 작업 둘, 첫 줄을 펼쳐 내 말 · 완료 조건 · 건드릴 영역
+  // 작업 현황 「작업 목록」 (12/24 명세 127 PR 2, 12/25 이름을 바꿈): 에이전트가 적은 작업 셋(시작 전 하나는 「나머지 1개 ›」에 접힘), 첫 줄을 펼쳐 내 말 · 완료 조건 · 건드릴 영역
   ['agent-work-note', '#/agent/{chat}', '작업 설명 자세히', ['작업 현황 칸 버튼', '작업 설명 줄 펼치기']],
   // 같은 화면을 창 폭 1100px에서 (오른쪽 칸이 300px쯤으로 좁아진다, 명세 127 C8)
   ['agent-work-note-narrow', '#/agent/{chat}', '작업 설명 자세히', ['작업 현황 칸 버튼', '작업 설명 줄 펼치기']],
@@ -335,6 +335,7 @@ export const DEFAULT_SCREENS = [
   ['docs-todo', '#/docs/todo/21', '할 일 글'],
   ['docs-ask', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '선택지'],
   ['docs-specs', '#/docs/specs', '명세 상자'],
+  ['docs-specs-agent', '#/docs/specs', '맡은 에이전트 묶음', '[data-ui="정렬"]=agent'],
   ['docs-goals', '#/docs/goals', '목표 상자', '[data-ui="딸린 명세"]'],
   ['docs-decisions', '#/docs/decisions', '기능마다 정한 것'],
   // 에이전트 지침 (명세 133 PR 3): 첫 화면 · 환경 · 원문 전체 · 묶음 · 결정을 이은 글 · 잠긴 글 목록 · 옛 설정 주소와 옛 소개 주소
@@ -358,7 +359,7 @@ export const DEFAULT_SCREENS = [
   ['docs-spec-reopen', '#/docs/doc/.agents%2Fspecs%2Farchive%2F9-first-list.md', '다시 열 조건', '[data-ui="다시 열기"]'],
   ['docs-path-menu', '#/docs/doc/AGENTS.md', '파일 줄 메뉴 항목', '[data-ui="파일"] [data-ui="파일 줄 메뉴"]'],
   // 승인한 명세의 진행과 판단 (명세 133 PR 7): 정할 것 · 진행 · 에이전트가 정한 것, 다르게 정하기
-  ['docs-spec-course', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '다르게 정할 말', '[data-ui="다르게 정하기"]'],
+  ['docs-spec-course', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '다르게 정할 말', ['[data-ui="에이전트의 판단"] summary', '[data-ui="다르게 정하기"]']],
   // 글 옆의 「에이전트 대화」 (명세 133 PR 4): 맡은 앱 안 대화, 맡은 이가 없으면 이 글을 붙인 새 대화, 앱 밖이 맡은 멈춘 명세
   ['docs-spec-chat', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트 패널', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   ['docs-spec-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '새 대화', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
@@ -629,6 +630,8 @@ export const DEFAULT_SCREENS = [
   ['project-records-more', '#/r/{rid}', '더 보기 항목', '[data-ui="적기 목록"] [data-ui="더 보기 메뉴"]'],
   // 끝난 기록은 한 줄 카드로 (11/28 틀 ③): 접힌 「완료」를 편 모습. 여럿 선택 그림보다 앞에 둔다(선택 중에는 카드로 보인다)
   ['project-records-done', '#/r/{rid}', '한 줄 기록', ['완료한 기록']],
+  // 오른쪽 기록 칸의 할 일 카드를 누르면 기록 화면의 할 일 목록에서 그 할 일이 골라진다 (12/25 피드백 13:39). 여럿 선택 중에는 누를 수 없어 그 그림보다 앞에 둔다
+  ['project-records-todo', '#/r/{rid}', '[data-ui="작업 기록 목록"] [data-ui="기록 줄"].is-on', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="records"]', '[data-ui="적기 목록"] .record-row.is-link .kcard-text']],
   ['project-records-pick', '#/r/{rid}', '기록 여럿 선택', ['기록 선택 켜기', '기록 선택']],
   // 프로젝트 정보 › 변경사항 (10/27): 예제를 이때 git 저장소로 만들고 커밋 · 커밋 안 된 고침 · 에이전트가 받은 때를 넣는다(changes.mjs). 다른 화면이 git 없이 찍히게 맨 끝
   // 홈 카드의 "변경사항 N"(내가 변경사항 쪽을 열기 전)과 그 쪽. 카드 보기는 home-cards가 기억해 두었다
@@ -700,7 +703,7 @@ export const DEFAULT_SCREENS = [
 ]
 
 // 폰 폭(390)에서 찍는 화면 (10/30, styles/phone.css): 아래 탭 넷 · 패널 하나 · 접힌 표. 옆으로 넘치면 실패
-/** @type {[string, string, string, string?][]} */
+/** @type {[string, string, string, (string | string[])?][]} */
 export const PHONE_SCREENS = [
   // 폰으로 #/를 처음 열면 내 차례로 간다 (10/31). 그래서 폰 화면의 맨 앞에 둔다. 넷째 칸이 있으면 그것을 눌러 연 뒤 찍는다
   ['phone-turns', '#/', '내 차례'],
@@ -756,7 +759,7 @@ export const PHONE_SCREENS = [
   ['phone-chat-work', '#/agent/{done}', '작업 현황 시트', '[data-ui="작업 현황 시트 버튼"]'],
   ['phone-docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트가 읽을 것'],
   ['phone-docs-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '아님 이유', '[data-ui="아님"]'],
-  ['phone-docs-spec-course', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '다르게 정할 말', '[data-ui="다르게 정하기"]'],
+  ['phone-docs-spec-course', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '다르게 정할 말', ['[data-ui="에이전트의 판단"] summary', '[data-ui="다르게 정하기"]']],
   // 폰에서는 승인과 말로 맡기기까지 한다 (명세 133 PR 5)
   ['phone-docs-approve', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '승인'],
   ['phone-docs-words', '#/docs/doc/AGENTS.md', '무엇을 바꿀까요', '[data-ui="고치기"]'],

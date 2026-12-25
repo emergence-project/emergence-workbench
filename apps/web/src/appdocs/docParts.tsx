@@ -1,6 +1,7 @@
-import type { MouseEvent, ReactNode } from 'react'
+import { useSyncExternalStore, type MouseEvent, type ReactNode } from 'react'
 import type { SpecDoc, SpecState } from '@rw/core'
-import type { AppDocSource, ChatRow } from '../api'
+import type { AppDocSource, ChatRow, SpecClaim } from '../api'
+import { repoOfPr } from '../appLinks'
 import { useChatList } from '../AgentChatParts'
 import { Icon } from '../icons'
 import { monthDay } from '../format'
@@ -8,11 +9,14 @@ import { t } from '../i18n'
 import { Banner } from '../parts/Banner'
 import { TextButton } from '../parts/Button'
 import { Card } from '../parts/Card'
+import { SecHead } from '../parts/PageHead'
 import { Tag, TagButton } from '../parts/Tag'
+import { usePhone } from '../phoneLayout'
 import { go, href, type Route } from '../router'
+import { tiny } from '../noteScreen'
 import { AgentLine, claimsOn, useSpecClaims } from './claims'
 import { useDrafts } from './drafts'
-import type { BundleCard, DocCard, DocsModel, SpecRow } from './model'
+import { ABOUT_TAB, type BundleCard, type DocCard, type DocsModel, type SpecRow } from './model'
 
 /** 앱 문서의 상자와 태그 (명세 133). 상자는 앱의 카드 틀(parts/Card)이고, 글 한 장이나 묶음 하나만 상자로 보인다 */
 
@@ -34,10 +38,10 @@ const STATE: Record<SpecState, { name: string; dot: ReactNode }> = {
 export const stateName = (s: SpecState) => STATE[s].name
 const END: Record<string, string> = { 이룸: t('이룸', 'Achieved'), 바뀜: t('바뀜', 'Changed'), 그만둠: t('그만둠', 'Stopped') }
 
-export function StateTags({ row, brief }: { row: SpecRow; /** 상태와 끝만 (바뀐 절은 따로 알린다) */ brief?: boolean }) {
+export function StateTags({ row, done = true, brief }: { row: SpecRow; /** false면 「완료」는 적지 않는다: 이름이 「완료」인 묶음 안의 줄 */ done?: boolean; /** 상태와 끝만 (바뀐 절은 따로 알린다) */ brief?: boolean }) {
   const s = row.spec, end = s?.end?.word
   return <>
-    {row.state && <Tag line data-ui="상태">{STATE[row.state].dot}{STATE[row.state].name}</Tag>}
+    {row.state && (done || row.state !== '완료') && <Tag line data-ui="상태">{STATE[row.state].dot}{STATE[row.state].name}</Tag>}
     {end && <Tag line data-ui="끝">{END[end] ?? end}</Tag>}
     {!brief && !!s?.changedSections.length && <Tag caution data-ui="승인한 뒤 바뀜" title={s.changedSections.join(' · ')}>{t('승인한 뒤 바뀜', 'Changed after approval')}: {s.changedSections.join(' · ')}</Tag>}
   </>
@@ -68,6 +72,15 @@ export function SourceLink({ source }: { source: AppDocSource }) {
     : <span data-ui="출처">{sourceName(source)}</span>
 }
 
+/** PR 링크를 만들 저장소의 주소: 이 화면이 아는 PR 가운데 하나에서 읽는다. 아는 PR이 없으면 번호만 보인다 */
+export const repoFor = (model: DocsModel, held: SpecClaim[], chats: ChatRow[] | undefined) =>
+  [chats?.find((x) => x.pr)?.pr?.url, held[0]?.url, model.sources.find((x) => x.url)?.url, model.writes.find((w) => w.pr)?.pr?.url].map((url) => repoOfPr(url ?? undefined)).find(Boolean)
+/** 상자에 보일 PR: 맡은 이의 PR이 먼저고, 없으면 가장 새 PR. 나머지는 수로 */
+export const prsShown = (spec: Pick<SpecDoc, 'prs'>, held: readonly SpecClaim[]): number[] => [...new Set([...held.map((c) => c.pr), ...[...spec.prs].sort((a, b) => b - a)])]
+function PrLink({ prs: [first, ...rest], repo }: { prs: number[]; repo: string | undefined }) {
+  return <span className="ad-bar" data-ui="명세의 PR">{repo ? <TextButton sm href={`${repo}/pull/${first}`} target="_blank" rel="noreferrer" onClick={inside()}>PR #{first} ›</TextButton> : `PR #${first}`}{rest.length > 0 && <span className="muted">{t(`외 ${rest.length}`, `+${rest.length} more`)}</span>}</span>
+}
+
 /** 완료 조건의 막대: 근거까지 있는 [x]만 센다. 번호가 없는 옛 명세는 셀 수 없다고 적는다 */
 export function ConditionBar({ spec }: { spec: SpecDoc }) {
   const c = spec.conditions
@@ -89,11 +102,14 @@ const Untranslated = () => <Tag line dim>{t('번역 전', 'Not translated')}</Ta
 /** 고치다 만 글의 표시: 이 컴퓨터에만 있다 */
 function DraftTag({ path }: { path: string }) { return useDrafts().some((d) => d.path === path) ? <Tag line dim data-ui="고치다 만 글 표시">{t('고치다 만 글', 'Unfinished edit')}</Tag> : null }
 
+/** 상자에는 한 줄 요지만: 요약의 첫 문장. 요약 전체는 가리키면 보인다 */
+export const gist = (s: string) => (/^.+?[.!?](?=\s+["'「A-Z가-힣`])/.exec(s)?.[0] ?? s).replaceAll('`', '')
+
 export function DocBox({ card, line, title, date, end, flag }: { card: DocCard; /** 접힌 한 줄 (기록) */ line?: boolean; title?: string; date?: string | null; /** 제목 줄 끝의 글 */ end?: ReactNode; flag?: ReactNode }) {
   return <li><Card link line={line} data-ui="글 상자" data-ui-item={card.title} onClick={() => go(card.to)}
     top={<>{ico(Icon.manuscript)}<TitleLink to={card.to}>{title ?? card.title}</TitleLink>{card.untranslated && <Untranslated />}<DraftTag path={card.path} />{flag}{end}{when(date ?? null)}</>}
     bottom={!line && card.fileName && <code className="ad-file">{card.fileName}</code>}>
-    {!line && card.summary && <div className="ad-sum">{card.summary}</div>}
+    {!line && card.summary && <div className="ad-sum" title={card.summary}>{gist(card.summary)}</div>}
   </Card></li>
 }
 
@@ -107,12 +123,13 @@ export function BundleBox({ name, summary, n, to, flag }: { name: string; summar
 export const bundleBox = (b: BundleCard) => <BundleBox key={b.id} name={b.name} summary={b.summary} n={b.docs.length} to={b.to} />
 
 /** 명세 · 목표의 상자. children은 하단줄 끝에 더할 것(목표의 딸린 명세) */
-export function SpecBox({ model, row, tab, chats, areas = true, foot, below }: { model: DocsModel; row: SpecRow; tab: string; chats: ChatRow[] | undefined; areas?: boolean; foot?: ReactNode; /** 상자 바로 아래에 펼친 것 */ below?: ReactNode }) {
+export function SpecBox({ model, row, tab, chats, areas = true, agent = true, foot, below }: { model: DocsModel; row: SpecRow; tab: string; chats: ChatRow[] | undefined; areas?: boolean; /** false면 맡은 이를 적지 않는다: 묶음의 이름이 이미 그 에이전트다 */ agent?: boolean; foot?: ReactNode; /** 상자 바로 아래에 펼친 것 */ below?: ReactNode }) {
   const goal = row.spec?.kind === 'spec' ? model.goalOf(row.goal) : undefined, s = row.spec
-  const source = row.sources[0], held = claimsOn(useSpecClaims(), row.path)
+  const source = row.sources[0], held = claimsOn(useSpecClaims(), row.path), prs = s?.kind === 'spec' && !source?.pr ? prsShown(s, held) : []
   const bottom = [
-    s && held.length > 0 && <AgentLine key="agent" claims={held} chats={chats} />,
+    s && agent && held.length > 0 && <AgentLine key="agent" claims={held} chats={chats} />,
     source && <SourceLink key="src" source={source} />,
+    prs.length > 0 && <PrLink key="pr" prs={prs} repo={repoFor(model, held, chats)} />,
     !row.trusted && <span key="other">{t('다른 계정의 PR이라 제목만 보입니다', 'From another account: title only')}</span>,
     s && s.checks.length > 0 && <span key="check" className="ad-bar" data-ui="확인 항목"><span className="turn-dot" aria-hidden />{t(`확인 항목 ${s.checks.length}`, `To check: ${s.checks.length}`)}</span>,
     s?.kind === 'spec' && (row.state === '진행 중' || (row.state === '승인함' && !s.conditions.countable)) && <ConditionBar key="bar" spec={s} />,
@@ -129,10 +146,10 @@ export function SpecBox({ model, row, tab, chats, areas = true, foot, below }: {
 /** 믿지 않는 PR의 글은 열지 않고 GitHub의 그 PR로 간다 */
 const open = (row: SpecRow) => { const url = row.sources[0]?.url; if (row.trusted) go(row.to); else if (url) window.open(url, '_blank', 'noreferrer') }
 
-/** 한 줄 상자 (완료한 명세 · 설계 참고) */
-export function SpecLine({ row }: { row: SpecRow }) {
+/** 한 줄 상자 (완료한 명세 · 설계 참고). done이면 「완료」도 적는다: 여러 상태가 섞인 목록(목표에 딸린 명세) */
+export function SpecLine({ row, done = false }: { row: SpecRow; done?: boolean }) {
   return <li><Card link line data-ui="명세 상자" data-ui-item={row.title} onClick={() => go(row.to)}
-    top={<>{ico(Icon.manuscript)}<TitleLink to={row.to}>{row.title}</TitleLink><StateTags row={row} />{when(row.updated)}</>} /></li>
+    top={<>{ico(Icon.manuscript)}<TitleLink to={row.to}>{row.title}</TitleLink><StateTags row={row} done={done} />{when(row.updated)}</>} /></li>
 }
 
 export const Boxes = ({ children, two, tight }: { children: ReactNode; two?: boolean; tight?: boolean }) => <ul className={`ad-list${two ? ' is-two' : ''}${tight ? ' is-tight' : ''}`}>{children}</ul>
@@ -140,5 +157,21 @@ export const Boxes = ({ children, two, tight }: { children: ReactNode; two?: boo
 /** 이름 붙은 구역: 이름 옆 수, 접으면 오른쪽에 펼치기 */
 export function Sec({ name, n, act, children, ui }: { name: ReactNode; n?: number; act?: ReactNode; children?: ReactNode; ui: string }) {
   return <section className="info-sec" data-ui={ui}><h2>{name}{n !== undefined && <span className="muted">{n}</span>}{act}</h2>{children}</section>
+}
+/** 문서 홈의 구역: 프로젝트 첫 화면의 위젯과 같은 상자(.now). 수는 내 차례일 때만 주황 배지 */
+export function HomeBox({ name, turn = 0, children, ui }: { name: string; turn?: number; children: ReactNode; ui: string }) {
+  return <section className="now" data-ui={ui}><SecHead><h2>{name}{turn > 0 && <> <span className="rail-count">{turn}</span></>}</h2></SecHead>{children}</section>
+}
+
+/** 왼쪽에 「모든 파일」이 보이는가 (DocsSide의 AllFiles가 알린다) */
+export const filesShown = tiny(false)
+/** 글을 연 화면의 머리: 「탭 / 묶음 / 글」. 모든 파일 보기에서 열었으면 파일의 경로. 폰에는 자리가 없어 글의 이름만 */
+export function DocCrumb({ model, path, title, known = true }: { model: DocsModel; path: string; title: string; /** 앱 문서의 탭에 드는 글인가 */ known?: boolean }) {
+  const phone = usePhone(), place = model.placeOf(path), tab = place && model.tab(place.tab), cut = path.lastIndexOf('/'), files = useSyncExternalStore(filesShown.subscribe, filesShown.get, filesShown.get)
+  if (!phone && (!known || files)) return <span className="crumb ad-crumb-path" data-ui="글의 경로">{cut > 0 && `${path.slice(0, cut).replaceAll('/', ' / ')} / `}<b title={title}>{path.slice(cut + 1)}</b></span>
+  return <span className="crumb">{known && !phone && <>
+    {tab && tab.name !== title && <><TextButton href={href(tab.id === ABOUT_TAB ? { page: 'about' } : { page: 'docs', view: tab.id })}>{tab.name}</TextButton> / </>}
+    {place?.name && place.to && <><TextButton href={href(place.to)}>{place.name}</TextButton> / </>}
+  </>}<b title={path}>{known ? title : path}</b></span>
 }
 export const Fold = ({ on, set }: { on: boolean; set(v: boolean): void }) => <TextButton sm className="muted info-more" aria-expanded={on} onClick={() => set(!on)}>{on ? t('접기 ▴', 'Collapse ▴') : t('펼치기 ▾', 'Expand ▾')}</TextButton>

@@ -47,7 +47,7 @@ export abstract class TakeChats extends WorkChats {
 
   /** 출처를 붙여 연다. 화면에는 사용자의 말만 보이고, 출처는 작업 설명의 링크로 보인다 */
   private createFrom(b: NewChatBody, link: CreateLink, links: WorkLinks, title: string, notes: string[], prompt?: string): Chat {
-    const text = [prompt ?? promptOf(b.text, b.attach, { files: b.rid === APP_RID }), '', SOURCE_HEAD, ...notes, 'The app already put this in your work description as item w1, with this message: update w1, do not add another item for it.'].join('\n')
+    const text = [prompt ?? promptOf(b.text, b.attach, { files: b.rid === APP_RID }), '', SOURCE_HEAD, ...notes, 'The app already put this in your work list as item w1, with this message: update w1, do not add another item for it.'].join('\n')
     const made = super.create(b, link, text), c = this.must(made.id)
     const w = seededNote(c, title, links, { dir: this.cwdOf(c) }, now())
     if (!w) return made

@@ -60,6 +60,8 @@ export function splitDecisions(body: string): { how: string; decisions: string }
 }
 
 const QUOTE = /^\s*[-*]\s+사용자의 말/
+/** 사용자의 말만 적힌 줄을 뺀 글 */
+export const cutQuotes = (body: string) => mapLines(body, (l) => (QUOTE.test(l) ? null : l))
 export interface Vision { text: string; quotes: string[]; ideas: { title: string; text: string; quotes: string[]; /** 그 줄의 원문: 승인할 때 화면에 보인 줄로 보낸다 */ line: string; /** 앱에서 승인한 날 */ approved: string | null }[]; aims: { title: string; text: string }[] }
 /** 비전 글: 비전의 글과 사용자의 말, 승인 전의 새 생각, 공통 목적. 없는 칸은 비운다 */
 export function readVision(body: string): Vision {

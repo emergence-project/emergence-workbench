@@ -98,7 +98,7 @@ const PROJECT_OPEN = ['workbench']
 const NONE: ReadonlySet<string> = new Set()
 
 /** 파일 나무의 모양과 움직임. 무엇을 보일지(프로젝트의 저장소 · 앱의 저장소)는 쓰는 쪽이 준다 */
-export function FileTreeView({ files, error, current, onOpen, openKey, openAtFirst, mean, mark, changed = NONE, menu, foot }: {
+export function FileTreeView({ files, error, current, onOpen, openKey, openAtFirst, mean, mark, changed = NONE, menu, foot, changedTip }: {
   /** 아직 읽는 중이면 undefined */
   files: RepoTree['files'] | undefined
   error?: Error | null
@@ -112,6 +112,8 @@ export function FileTreeView({ files, error, current, onOpen, openKey, openAtFir
   /** 줄 끝의 표시 (앱 문서의 자물쇠) */
   mark?(path: string, dir: boolean): ReactNode
   changed?: ReadonlySet<string>
+  /** 그 점의 뜻. 없으면 「커밋 안 한 변경」 */
+  changedTip?: string
   menu(path: string, p: Pick<ComponentProps<typeof PathMenu>, 'anchor' | 'align' | 'onClose' | 'onSaid'>): ReactNode
   foot?: ReactNode
 }) {
@@ -147,7 +149,7 @@ export function FileTreeView({ files, error, current, onOpen, openKey, openAtFir
           aria-current={current === f.path ? 'true' : undefined} onClick={() => onOpen(f.path)}>
           <FileIcon name={f.name} />
           <span className="fv-name">{showPath ? f.path : f.name}</span>
-          {changed.has(f.path) && <span className="fv-mod" role="img" aria-label={t('커밋 안 한 변경', 'Uncommitted change')} />}
+          {changed.has(f.path) && <span className="fv-mod" role="img" aria-label={changedTip ?? t('커밋 안 한 변경', 'Uncommitted change')} title={changedTip} />}
           {said ? <span className="fv-mean">{said}</span> : m && <span className="fv-mean">{m}</span>}
           {!said && mark?.(f.path, false)}
         </button>
@@ -166,7 +168,7 @@ export function FileTreeView({ files, error, current, onOpen, openKey, openAtFir
         return [
           <button key={x.path} className={`fv-row dir${opened ? ' open' : ''}`} style={{ '--fv-depth': depth } as CSSProperties} aria-expanded={opened} title={x.path} onClick={() => toggle(x.path)}>
             <span className="fv-chev" aria-hidden>›</span><FolderIcon open={opened} /><span className="fv-name">{x.name}</span>
-            {changed.has(x.path) && <span className="fv-mod" role="img" aria-label={t('커밋 안 한 변경이 있음', 'Has uncommitted changes')} />}
+            {changed.has(x.path) && <span className="fv-mod" role="img" aria-label={changedTip ?? t('커밋 안 한 변경이 있음', 'Has uncommitted changes')} title={changedTip} />}
             {m && <span className="fv-mean">{m}</span>}
             {mark?.(x.path, true)}
           </button>,

@@ -157,15 +157,15 @@ names:
       en: [job, work item (for a task file), instruction (for a task file)]
     code: task
     source: 명세 114 (12/23 사용자 승인). 작업 원칙 · 작업 영역 · 작업 폴더는 다른 말이라 그대로 쓴다. 12/24 work item의 뜻을 한정함(명세 127 PR 2, 사용자 확인 전)
-  - name: 작업 설명
-    en: work description
+  - name: 작업 목록
+    en: work list
     meaning:
       ko: 한 대화가 직접 하는 일의 목록. 에이전트가 적고 작업 현황에 보인다. 줄 하나는 그 대화의 일 하나이고, 작업 파일(workbench/tasks/)과는 다른 것이다.
       en: The list of what one conversation does itself. The agent writes it and it shows in the work status. One row is a work item, one piece of that conversation's work; it is not a task file (workbench/tasks/).
     avoid:
       ko: []
       en: []
-    source: 명세 127 PR 2 (12/24). 줄의 영어 이름 work item은 사용자 확인 전
+    source: 명세 127 PR 2 (12/24). 12/25 사용자 결정으로 옛 이름 「작업 설명」에서 바꿈 (data-ui 이름은 옛 말 그대로). 줄의 영어 이름 work item은 사용자 확인 전
   - name: 이 컴퓨터
     en: this computer
     meaning:

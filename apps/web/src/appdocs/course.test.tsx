@@ -13,7 +13,7 @@ import { DocsPage } from './DocsPage'
 import { DocView } from './DocView'
 import { docsModel } from './model'
 import { CALM, PLAIN } from './sample.fixture'
-import { answerPlace } from './StatusPages'
+import { answerPlace } from './Ask'
 import { docTurns } from './turns'
 
 vi.mock('react', async (load) => ({ ...await load<typeof import('react')>(), useSyncExternalStore: (_: unknown, now: () => unknown) => now() }))

@@ -49,7 +49,7 @@ describe('문서 홈 (C4)', () => {
   it('내 차례의 수는 갈래의 수를 더한 것이고, 네 갈래가 정한 차례로 선다', () => {
     const turns = docTurns(list)
     expect(turnCount(turns)).toBe(1 + 1 + 12 + 5)
-    expect(home).toMatch(/내 차례<span class="muted">19<\/span>/)
+    expect(home).toMatch(/내 차례 <span class="rail-count">19<\/span>/)
     expect([...home.matchAll(/class="side-label">([^<]+)/g)].map((m) => m[1])).toEqual(['승인할 글 1', '정할 것 1', '확인 항목 12', '내가 할 일 5'])
   })
   it('확인 항목은 명세마다 한 줄, 세 줄까지 보이고, 내가 할 일은 모두 보인다', () => {

@@ -16,7 +16,7 @@ import { kindLabel, recordTitleLabel, stateLabel } from './recordLabels'
 import { SayCard } from './parts/Conversation'
 import { t } from './i18n'
 import { uiShown } from './uiNames'
-import { chooseRecordFilter } from './workRecords'
+import { focusTodo, todoKey } from './workRecords'
 import { recordOpenKey, useRecordOpen } from './recordFold'
 import { useQuery } from '@tanstack/react-query'
 import { qk } from './queries'
@@ -215,6 +215,11 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     ...(memoOpen ? [{ label: done ? t('다시 열기', 'Reopen') : t('완료로 넘기기', 'Move to done'), ui: '메모 완료', divider: true, onClick: () => void onState(done ? '대기' : '끝냄') }] : []),
     ...(locks.remove ? [{ label: t('삭제', 'Delete'), ui: '기록 삭제', divider: !memoOpen, danger: true, onClick: () => void onDelete() }] : []),
   ]
+  // 오른쪽 기록 칸의 할 일 (12/25 피드백 13:39): 카드를 누르면 기록 화면의 할 일 목록에서 그 할 일을 연다. 붙은 곳으로 가기는 상단줄의 곳 이름이 한다.
+  // 지식 라이브러리에는 기록 화면이 없고, 여럿 선택 · 고치는 중에는 화면을 옮기지 않는다
+  const inTodoList = kind === '할 일' && !work && rid !== LIBRARY_RID
+  const openTodo = () => { focusTodo(todoKey({ target: file.target, id: c.id })); go({ page: 'records', rid }) }
+  const opensTodo = inTodoList && !onPick && !edit
   const closeLabel = done ? t('다시 열기', 'Reopen') : t('완료', 'Close')
   const goTip = place ? `${t('그 자리로 가기', 'Go to the spot')} · ${place.tip}` : t('그 자리로 가기', 'Go to the spot')
   const top = <>
@@ -248,7 +253,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {c.lost && <span>{t('자리를 잃음', 'Position lost')}</span>}
     {journal && <span>{t('일지', 'Journal')}</span>}{c.split && <Tag>{t('나눔', 'Split')}</Tag>}
     {talk && !turn && (work || c.state) && <span>{work ? stateLabel(c.state ?? (c.answers.length ? '답함' : '대기')) : c.state === '대기' ? t('에이전트 대기', 'Waiting for agent') : stateLabel(c.state!)}</span>}
-    {kind === '할 일' && !work && rid !== LIBRARY_RID && <TextButton onClick={() => { chooseRecordFilter('할 일'); go({ page: 'records', rid }) }}>{t('할 일 목록', 'To-do list')} ›</TextButton>}
+    {inTodoList && <TextButton onClick={openTodo}>{t('할 일 목록', 'To-do list')} ›</TextButton>}
     {!!todoTalk?.lifted && <span data-ui="위로 올린 질문">{t(`내 차례 ${todoTalk.lifted} · 위에서 답하기`, `${todoTalk.lifted} for you · answer above`)}</span>}
     {todoTalk && (todoTalk.records.length > 0 ? <span>{talkSummary(todoTalk.records)}</span>
       : <TextButton data-ui="에이전트에게" aria-expanded={talkOpen} onClick={() => setTalkOpen((v) => !v)}>{t('에이전트에게', 'Ask the agent')} ›</TextButton>)}
@@ -257,9 +262,15 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {/* 대화 보기 (10/28 시안): 기록에는 결과만, 풀어 쓴 대화는 오른쪽 사이드바 에이전트 칸에서 연다 */}
     {chat && <TextButton data-ui="대화 보기" onClick={() => openChatInSidebar(rid, chat.id)}>{t('대화 보기', 'View conversation')} ›</TextButton>}
   </>
-  return <RepoPathContext.Provider value={paths}><Card ref={row} kind={CARD_KIND[kind] ?? 'memo'} on={active} wide={work} data-ui="기록 줄" data-ui-item={c.id}
+  return <RepoPathContext.Provider value={paths}><Card ref={row} kind={CARD_KIND[kind] ?? 'memo'} on={active} link={opensTodo} wide={work} data-ui="기록 줄" data-ui-item={c.id}
     className={`record-row${turn ? ' turn' : ''}${done ? ' done' : ''}${c.split ? ' split' : ''}`} top={top} bottom={bottom}
-    onClick={(e) => { if (!(e.target as Element).closest('button, input, textarea, a, summary')) onGo() }}>
+    onClick={(e) => {
+      const at = e.target as Element
+      if (at.closest('button, input, textarea, a, summary')) return
+      if (!opensTodo) onGo()
+      // 할 일 아래 대화를 읽거나 글을 끌어 고르는 동안에는 화면을 옮기지 않는다
+      else if (!at.closest('.todo-talk') && !window.getSelection()?.toString()) openTodo()
+    }}>
     {todoText && <div className="record-part" title={todoText}>{Icon.todo}<span>{t('할 일', 'To-do')} “{todoText.split('\n')[0]}”</span></div>}
     {c.part && <div className="record-part" title={c.part}>{Icon.point}<span>{uiShown(c.part)}{c.partText && ` “${c.partText}”`}</span></div>}
     {/* 가리킨 곳(인용)은 글 위에. 고치는 중에도 입력란 위에 그대로 둔다 */}
