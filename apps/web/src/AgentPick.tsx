@@ -143,7 +143,7 @@ export function useStartKinds(): Pick<AgentSettings, 'per' | 'kinds' | 'free' | 
  */
 export function startIsolated(s: Pick<AgentSettings, 'isolation' | 'place'> | undefined, kind: ConvKind, agent: string, here: boolean): true | undefined {
   if (!s?.isolation || !isClaude(agent) || (here && !!s.place)) return undefined
-  return s.isolation.ready && s.isolation.kinds[kind] === 'on' ? true : undefined
+  return s.isolation.ready && !s.isolation.unproven && s.isolation.kinds[kind] === 'on' ? true : undefined
 }
 /**
  * 열린 대화가 OS 격리 안에서 도는 것을 아는가: 세션을 연 적이 있으면 그때 적힌 값(chat.isolated)이고,

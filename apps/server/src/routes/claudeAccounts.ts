@@ -121,6 +121,6 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
     }
     return fit(accounts.setRole(b.role, b.id))
   })
-  app.delete<{ Params: { id: string } }>(`${base}/:id`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => { userOnly(req); return fit(removeHere(accounts, req.params.id)) })
+  app.delete<{ Params: { id: string } }>(`${base}/:id`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => { userOnly(req); return fit(relay?.remote() ? accounts.remove(req.params.id) : removeHere(accounts, req.params.id)) })
   app.addHook('onClose', async () => accounts.stopAll())
 }

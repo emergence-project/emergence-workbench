@@ -1,5 +1,5 @@
 // 화면에서 이 컴퓨터의 계정을 뺄 때 (12/26): 빼면 어떤 대화가 돈이 들 수 있는 계정으로 넘어갈 때는 빼지 않고, 쓸 계정을 먼저 고르게 한다.
-// 기기 로그아웃 · 다른 기기에서 건 빼기는 이 물음 없이 ClaudeAccounts.remove를 바로 부른다 (잃어버린 컴퓨터에서도 로그인이 빠져야 한다)
+// 서버를 쓰는 컴퓨터(화면에서 고르는 기본 계정이 서버의 것이라 먼저 고를 길이 없다) · 기기 로그아웃 · 다른 기기에서 건 빼기는 이 물음 없이 ClaudeAccounts.remove를 바로 부른다 (잃어버린 컴퓨터에서도 로그인이 빠져야 한다)
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
 import type { ClaudeAccounts } from './claudeAccounts.js'
 import { t } from './i18n.js'
