@@ -335,6 +335,7 @@ export const DEFAULT_SCREENS = [
   ['docs-todo', '#/docs/todo/21', '할 일 글'],
   ['docs-ask', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '선택지'],
   ['docs-specs', '#/docs/specs', '명세 상자'],
+  ['docs-specs-agent', '#/docs/specs', '맡은 에이전트 묶음', '[data-ui="정렬"]=agent'],
   ['docs-goals', '#/docs/goals', '목표 상자', '[data-ui="딸린 명세"]'],
   ['docs-decisions', '#/docs/decisions', '기능마다 정한 것'],
   // 에이전트 지침 (명세 133 PR 3): 첫 화면 · 환경 · 원문 전체 · 묶음 · 결정을 이은 글 · 잠긴 글 목록 · 옛 설정 주소와 옛 소개 주소
@@ -358,7 +359,7 @@ export const DEFAULT_SCREENS = [
   ['docs-spec-reopen', '#/docs/doc/.agents%2Fspecs%2Farchive%2F9-first-list.md', '다시 열 조건', '[data-ui="다시 열기"]'],
   ['docs-path-menu', '#/docs/doc/AGENTS.md', '파일 줄 메뉴 항목', '[data-ui="파일"] [data-ui="파일 줄 메뉴"]'],
   // 승인한 명세의 진행과 판단 (명세 133 PR 7): 정할 것 · 진행 · 에이전트가 정한 것, 다르게 정하기
-  ['docs-spec-course', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '다르게 정할 말', '[data-ui="다르게 정하기"]'],
+  ['docs-spec-course', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '다르게 정할 말', ['[data-ui="에이전트의 판단"] summary', '[data-ui="다르게 정하기"]']],
   // 글 옆의 「에이전트 대화」 (명세 133 PR 4): 맡은 앱 안 대화, 맡은 이가 없으면 이 글을 붙인 새 대화, 앱 밖이 맡은 멈춘 명세
   ['docs-spec-chat', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트 패널', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   ['docs-spec-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '새 대화', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
@@ -700,7 +701,7 @@ export const DEFAULT_SCREENS = [
 ]
 
 // 폰 폭(390)에서 찍는 화면 (10/30, styles/phone.css): 아래 탭 넷 · 패널 하나 · 접힌 표. 옆으로 넘치면 실패
-/** @type {[string, string, string, string?][]} */
+/** @type {[string, string, string, (string | string[])?][]} */
 export const PHONE_SCREENS = [
   // 폰으로 #/를 처음 열면 내 차례로 간다 (10/31). 그래서 폰 화면의 맨 앞에 둔다. 넷째 칸이 있으면 그것을 눌러 연 뒤 찍는다
   ['phone-turns', '#/', '내 차례'],
@@ -756,7 +757,7 @@ export const PHONE_SCREENS = [
   ['phone-chat-work', '#/agent/{done}', '작업 현황 시트', '[data-ui="작업 현황 시트 버튼"]'],
   ['phone-docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트가 읽을 것'],
   ['phone-docs-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '아님 이유', '[data-ui="아님"]'],
-  ['phone-docs-spec-course', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '다르게 정할 말', '[data-ui="다르게 정하기"]'],
+  ['phone-docs-spec-course', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '다르게 정할 말', ['[data-ui="에이전트의 판단"] summary', '[data-ui="다르게 정하기"]']],
   // 폰에서는 승인과 말로 맡기기까지 한다 (명세 133 PR 5)
   ['phone-docs-approve', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '승인'],
   ['phone-docs-words', '#/docs/doc/AGENTS.md', '무엇을 바꿀까요', '[data-ui="고치기"]'],

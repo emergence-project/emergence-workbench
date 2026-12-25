@@ -77,7 +77,7 @@ export function EntrustSec({ model }: { model: DocsModel }) {
           </Select>
           {end !== null && <input type="datetime-local" className="set-select" data-ui="끝나는 시각" aria-label={t('끝나는 시각', 'End time')} value={end} onChange={(e) => setEnd(e.target.value)} />}
         </SetRow></div>}
-        {v.list.length ? <ul className="info-list ad-lines">{v.list.map((r, i) => <li key={r.path} className="info-row" data-ui="맡긴 명세 줄" data-ui-item={r.path}>
+        {v.list.length ? <ul className="info-list ag-plain ad-lines">{v.list.map((r, i) => <li key={r.path} className="info-row" data-ui="맡긴 명세 줄" data-ui-item={r.path}>
           <span className="now-text"><TextButton inherit className="ad-line-title" href={href(model.routeOf(r.path))}>{i + 1}. {r.title}</TextButton><span className="ad-line-sub">{rowNote(r)}</span>{r.open.length > 0 && <span className="ad-line-sub" data-ui="이번에 열릴 조각">{t('이번에 열릴 조각', 'Parts to be opened')}: {r.open.map(nameOf).join(', ')}</span>}</span>
           <span className="muted info-row-meta">{r.turn === 'answer' ? STATE.stop : STATE[r.state]}</span>
           <IconButton sm disabled={busy || i === 0} data-tip={t('위로', 'Move up')} aria-label={t(`${r.title} 위로`, `Move ${r.title} up`)} onClick={() => move(r.path, -1)}>{Icon.up}</IconButton>
@@ -103,7 +103,7 @@ const SOME = ['merged', 'left', 'checked', 'judged', 'pauses'] as const
 function Report({ model, r, busy = false, onRead }: { model: DocsModel; r: EntrustRun & Partial<EntrustReport>; busy?: boolean; onRead?(): void }) {
   const spec = (path: string) => model.row(path)?.title ?? path, chat = (id: string | null) => (id ? { onOpen: () => go({ page: 'agent', id }) } : {})
   const pr = (n: number | null) => (n === null ? '' : `#${n}`)
-  const part = (name: string, rows: ReactNode[]) => rows.length > 0 && <div className="ad-group"><h3 className="side-label">{name} {rows.length}</h3><ul className="info-list ad-lines">{rows}</ul></div>
+  const part = (name: string, rows: ReactNode[]) => rows.length > 0 && <div className="ad-group"><h3 className="side-label">{name} {rows.length}</h3><ul className="info-list ag-plain ad-lines">{rows}</ul></div>
   return <Sec ui="맡긴 명세의 보고" name={t('맡긴 명세의 보고', 'Report on entrusted specs')} act={r.to && !r.read && <Button sm data-ui="보고를 읽음" disabled={busy} onClick={onRead}>{t('읽음', 'Mark as read')}</Button>}>
     <p className="h-sub">{r.to ? `${atTime(r.from)} – ${atTime(r.to)} · ${r.why}` : t(`${atTime(r.from)}부터 지금까지`, `From ${atTime(r.from)} until now`)}</p>
     {part(t('합친 조각', 'Merged parts'), r.merged.map((x) => <Line key={`${x.spec}${x.unit}`} title={`${spec(x.spec)} · ${nameOf(x)}`} end={pr(x.pr)} {...chat(x.chat)} sub={x.sha && t(`커밋 ${x.sha.slice(0, 8)}`, `Commit ${x.sha.slice(0, 8)}`)} />))}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { AboutFixTab } from './AboutFix'
 import { AboutInfo } from './AboutInfo'
 import { AboutSide, markChanges, useAboutChanges, type Picked, type SideTab } from './AboutHistorySide'
@@ -14,12 +14,15 @@ import { queryClient, qk } from './queries'
 import { countBadge } from './format'
 import { t } from './i18n'
 import { oneOf, store } from './store'
+import { aboutInline } from '@rw/core'
 import { go, href, type Route } from './router'
 import { Intro, SymbolTable, Reference, PartTitle, type SectionCheckView, Section } from './AboutParts'
-import { TextButton } from './parts/Button'
+import { IconButton, TextButton } from './parts/Button'
+import { Icon } from './icons'
+import { askEdit } from './appdocs/drafts'
 import { PaneHead } from './parts/PageHead'
-import { GUIDE_OF } from './about/md'
-import { LockMark } from './appdocs/docParts'
+import { GUIDE_OF, inline } from './about/md'
+import { DocCrumb, filesShown, LockMark } from './appdocs/docParts'
 import { ABOUT_TAB, aboutPath } from './appdocs/model'
 import { useDocAgent } from './appdocs/claims'
 import { LockSwitch } from './appdocs/LockSwitch'
@@ -56,7 +59,7 @@ export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }
   useEffect(() => { scroll.current?.scrollTo({ top: 0 }) }, [p.id, at])
   // 절은 왼쪽 쪽 목록에 펼치고, 목차 보기는 연 절 문서의 항목 이름 · 지킬 것 · 결정 (12/2 사용자 결정). 절이 없는 쪽은 본문 제목.
   // 둘 다 본문을 pageToc.tsx가 읽는다: 절 제목(h2)은 빼고(data-toc-off), 요약 · 항목 이름(data-toc-lead) · 지킬 것 · 결정에 표시를 단다
-  const { model } = useDocs(), pathOf = (x: AboutSection | undefined) => (x?.key ? aboutPath(x.key) : '')
+  const { model } = useDocs(), pathOf = (x: AboutSection | undefined) => (x?.key ? aboutPath(x.key) : ''), files = useSyncExternalStore(filesShown.subscribe, filesShown.get, filesShown.get)
   const sec = at >= 0 ? p.sections![at] : undefined
   // 에이전트 지침 탭의 글로 옮긴 절은 그 글을 연다 (명세 133). 앞뒤 넘기기에서도 뺀다
   const gone = model.movedTo(pathOf(sec)), place = sec?.key ? model.placeOf(pathOf(sec)) : undefined
@@ -132,8 +135,12 @@ export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }
       <section className="pane">
         <PaneHead className="about-tools" ui="머리줄">
           {/* 쪽 이름은 그 쪽의 글 목록(앱 문서 › 앱 소개)으로 돌아가는 길 (명세 133) */}
-          <span className="crumb">{sec && other && <><TextButton href={href({ page: 'docs', view: other.id })}>{other.name}</TextButton> / </>}{sec && place?.name && place.to && <><TextButton href={href(place.to)}>{place.name}</TextButton> / </>}<b>{sec ? sec.title : p.title}</b></span>
+          {files && sec?.key ? <DocCrumb model={model} path={pathOf(sec)} title={sec.title} />
+            : <span className="crumb">{sec && other && <><TextButton href={href({ page: 'docs', view: other.id })}>{other.name}</TextButton> / </>}{sec && place?.name && place.to && <><TextButton href={href(place.to)}>{place.name}</TextButton> / </>}<b>{sec ? sec.title : p.title}</b></span>}
           {sec?.key && model.locked(pathOf(sec)) && <LockMark />}
+          <span className="ad-acts" data-ui="글에 하는 일">{!other && <AboutHeadCount current={p} />}
+            {/* 말로 고치는 글(에이전트 지침 · 기준의 소개 글): 다른 글과 같은 칸을 앱 문서에서 열고, 닫으면 돌아온다 */}
+            {sec?.key && model.way(pathOf(sec))?.way === 'words' && <IconButton data-ui="고치기" data-tip={t('수정', 'Edit')} aria-label={t('수정', 'Edit')} onClick={() => { askEdit({ path: pathOf(sec), how: 'words', back: true }); go({ page: 'docs', view: 'doc', id: pathOf(sec) }) }}>{Icon.pencil}</IconButton>}</span>
         </PaneHead>
         <div className="scroll" ref={scroll}>
           <PartTitle.Provider value={p.ui ?? p.title}>
@@ -294,7 +301,7 @@ function Sections({ part, at, history }: { part: AboutPart; at: number; history:
         return (
         <Section key={sec.title} name={sec.title} ui={sec.ui ?? sec.title} id={sectionAnchor(sec, i)} check={check} onReview={() => openReview(part.id, i)} untranslated={sec.untranslated} noToc>
           {/* 목차 (12/2): 요약 · 글 맨 앞이 굵은 항목의 이름(정의 · 하위 요소와 그 안 항목 · 저장 위치 · 자세히) · 지킬 것 · 결정. 절 제목은 목록에 있어 뺀다 */}
-          {sec.summary && <p className="about-summary" data-ui="요약" data-toc="2" data-toc-title={t('요약', 'Summary')}>{sec.summary}</p>}
+          {sec.summary && <p className="about-summary" data-ui="요약" data-toc="2" data-toc-title={t('요약', 'Summary')}>{inline(aboutInline(sec.summary))}</p>}
           {part.id !== 'symbols' && sec.figure && <div className="about-figs">{sec.figure}</div>}
           {sec.card && <CardBody card={sec.card} />}
           {!sec.card && CARD_PARTS.has(part.id) && <p className="about-card-line" data-ui="바꾸기 전">{t('옛 절 · 새 양식으로 바꾸기 전', 'Old section · not converted to the new format yet')}</p>}

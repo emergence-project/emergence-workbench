@@ -40,7 +40,7 @@ export function CheckList({ model, path, spec, from }: { model: DocsModel; path:
   if (!left.length && !picked.length) return null
   const can = model.editable && !from
   return <Sec ui="확인 항목" name={<>{left.length > 0 && <span className="turn-dot" aria-hidden />} {t('확인 항목', 'To check')}</>} n={left.length} act={<Fold on={on} set={set} />}>
-    {on && <ul className="info-list">{[...left, ...picked].map((c) => <Line key={`${c.id}:${c.sum}`} model={model} path={path} c={c} can={can} />)}</ul>}
+    {on && <ul className="info-list ag-plain">{[...left, ...picked].map((c) => <Line key={`${c.id}:${c.sum}`} model={model} path={path} c={c} can={can} />)}</ul>}
   </Sec>
 }
 

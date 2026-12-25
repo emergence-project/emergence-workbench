@@ -11,7 +11,7 @@ import { Button, TextButton } from '../parts/Button'
 import { PaneHead } from '../parts/PageHead'
 import { qk } from '../queries'
 import { go } from '../router'
-import { Sec } from './docParts'
+import { DocCrumb, LockMark, Sec } from './docParts'
 import { discardDraft, docDraft, dropDraft, keepDraft, type DocDraft } from './drafts'
 import type { DocsModel, SpecRow } from './model'
 import { posOf } from './text'
@@ -69,7 +69,7 @@ export function DocEdit({ model, path, title, file, row, line, opts, onClose }: 
   return <main className="stage full" data-ui="앱 문서 글">
     <section className="pane file-tab">
       <PaneHead className="about-tools ad-edit-head" ui="편집 머리줄">
-        <span className="crumb"><b title={path}>{title}</b></span>
+        <DocCrumb model={model} path={path} title={title} />{file.locked && <LockMark />}
         {!diff && <EditViewPick view={view} onView={setView} />}
         <span className="ad-acts" data-ui="글에 하는 일">
           {changed && <span className="muted ad-kept" data-ui="남겨 둠" role="status">{kept ? t('고치는 중 · 이 컴퓨터에 남겨 둠', 'Editing · kept on this computer') : t('이 컴퓨터에 남기지 못함', 'Could not be kept on this computer')}</span>}
