@@ -19,6 +19,7 @@ import type { Draft } from './autosaveDraft'
 import { DraftOffer } from './DraftOffer'
 import { useNoteEdit } from './noteEdit'
 import { noteGone } from './noteGone'
+import { topicAddress } from './topicOf'
 import { NoteScreen } from './NoteScreenFrame'
 import { RightSidebar } from './RightSidebar'
 import { AgentPanel } from './AgentChats'
@@ -147,11 +148,12 @@ export function ConceptSide({ info, route }: { info: LibraryInfo | null; route: 
   const tree = useMemo(() => subjectTree(!idModel && current && !subjects?.some((s) => s.subject === current.subject)
     ? [...(subjects ?? []), { subject: current.subject, count: 0 }] : subjects ?? []), [subjects, current, idModel])
   const total = idModel ? classifiedTotal : (subjects ?? []).reduce((s, x) => s + x.count, 0)
-  const to = (topic: string): Route => (onMap ? { page: 'kmap', topic } : { page: 'library', topic })
+  const to = (t: KnowledgeTopic): Route => (onMap ? { page: 'kmap', topic: t.key } : { page: 'library', topic: topicAddress(t) })
+  const here = (t: KnowledgeTopic) => sel === t.key || sel === topicAddress(t)
   const studyOnly = (data?.topics ?? []).filter((t) => !t.concept && t.study)
   const legacy = (data?.topics ?? []).filter((t) => t.concept && t.concept.format !== 'md')
   const studyRow = (t: KnowledgeTopic) => (
-    <button key={t.key} className={`nav cn-row cn-study${sel === t.key ? ' on' : ''}`} data-ui="개념노트 줄" data-ui-item={t.title} onClick={() => go(to(t.key))}>
+    <button key={t.key} className={`nav cn-row cn-study${here(t) ? ' on' : ''}`} data-ui="개념노트 줄" data-ui-item={t.title} onClick={() => go(to(t))}>
       <span className="label">{t.title}</span>
     </button>
   )
@@ -181,13 +183,13 @@ export function ConceptSide({ info, route }: { info: LibraryInfo | null; route: 
       {subjects && total > 0 && <div className="side-label">{t('분류', 'Subjects')}<span className="side-label-n">{total}</span></div>}
       <SubjectGroups nodes={tree} reveal={(idModel ? current?.subjects?.[0] : current?.subject) ?? (route.page === 'library' && route.list ? route.subjectPrefix : undefined)} />
       {legacy.length > 0 && (
-        <details className="side-grp" open={!!sel && legacy.some((t) => t.key === sel)}>
+        <details className="side-grp" open={!!sel && legacy.some(here)}>
           <summary title={t('옛 형식(.tex) 개념노트 — Markdown으로 옮기기 전', 'Old format (.tex) concept notes, not yet moved to Markdown')}><span className="chev">›</span><span className="label">{t('LaTeX 개념노트 (옛 형식)', 'LaTeX concept notes (old format)')}</span><span className="n">{legacy.length}</span></summary>
           <div className="side-grp-body">{legacy.map(studyRow)}</div>
         </details>
       )}
       {studyOnly.length > 0 && (
-        <details className="side-grp" open={!!sel && studyOnly.some((t) => t.key === sel)}>
+        <details className="side-grp" open={!!sel && studyOnly.some(here)}>
           <summary title={t('Study(Obsidian)에만 있고 아직 개념노트로 옮기지 않은 노트 — 읽기만', 'Notes only in Study (Obsidian), not yet moved to concept notes. Read only')}><span className="chev">›</span><span className="label">{t('아직 옮기지 않은 Study 노트', 'Study notes not yet moved')}</span><span className="n">{studyOnly.length}</span></summary>
           <div className="side-grp-body">{studyOnly.map(studyRow)}</div>
         </details>
@@ -402,7 +404,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
       if (r) return go(rid ? { page: 'concept', rid, id: r.id, ...(section && { section }) } : { page: 'library', topic: r.id, ...(section && { section }) })
       const k = topicKey(target)
       const hit = data?.topics.find((t) => t.names.includes(k))
-      if (hit) go({ page: 'library', topic: hit.key })
+      if (hit) go({ page: 'library', topic: topicAddress(hit) })
       // 아직 없는 노트: 그 이름의 화면으로 (11/30 결정 2 B)
       else go(rid ? { page: 'concept', rid, id: target } : { page: 'library', topic: target })
     }).catch(() => {})

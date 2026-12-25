@@ -14,6 +14,9 @@ export function topicOf(topic: string, topics: KnowledgeTopic[], notes: Notes): 
   return note && named?.concept ? { ...named, concept: { ...named.concept, id: note.id, format: note.format } } : named
 }
 
+/** 주제를 여는 주소: 노트가 있으면 그 id. 주제 key로 열면, 이름이 바뀌어 id만 그 key와 같은 다른 노트가 열린다 */
+export const topicAddress = (t: KnowledgeTopic): string => t.concept?.id ?? t.key
+
 /** 옛 LaTeX 개념노트인지. 목록에 아직 없는 노트(방금 만든 것)는 Markdown이다 */
 export function isTexConcept(library: LibraryInfo | null, id: string): boolean {
   const note = library?.notes.find((n) => n.kind === 'concept' && n.id === id)

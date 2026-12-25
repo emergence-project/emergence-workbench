@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { topicKey, type KnowledgeTopic, type LibraryInfo } from './api'
-import { isTexConcept, topicOf } from './topicOf'
+import { isTexConcept, topicAddress, topicOf } from './topicOf'
 
 const topic = (title: string, id: string | null, names = [title]): KnowledgeTopic => ({
   key: topicKey(title), title, subject: '', status: 'draft', papers: [], uses: [], links: [], linkedBy: [], names: names.map(topicKey), ...(id && { concept: { id, status: 'draft', empty: false, format: 'md' as const } }),
@@ -21,6 +21,11 @@ describe('the note that a knowledge address opens', () => {
     const notes = [note('concepts/Graph coloring', 'md'), note('graph-coloring')]
     expect(topicOf('graph-coloring', topics, notes)?.concept).toMatchObject({ id: 'graph-coloring', format: undefined })
     expect(topicOf('concepts/Graph coloring', topics, notes)?.concept?.id).toBe('concepts/Graph coloring')
+  })
+  it('opens the note of a topic by its id, since another note can have the topic key as its id', () => {
+    const euler = topic('Euler', 'concepts/Euler 2'), renamed = topic('Euler characteristic', 'euler')
+    expect(topicOf(topicAddress(euler), [euler, renamed], [])).toBe(euler)
+    expect(topicAddress(topic('euler', null))).toBe('euler')
   })
   it('finds a topic by its key, then by a name', () => {
     expect(topicOf('euler', topics, [])?.key).toBe('euler')

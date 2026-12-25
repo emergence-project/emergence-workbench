@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { qk } from './queries'
 import { ConceptNoteView, useKnowledge } from './ConceptNotes'
 import { MissingConcept } from './MissingConcept'
-import { topicOf } from './topicOf'
+import { topicAddress, topicOf } from './topicOf'
 import { KnowledgeHome } from './KnowledgeHome'
 import { Editor, type EditorHandle } from './Editor'
 import { KnowledgeMap, STATUS_NAME } from './KnowledgeMap'
@@ -261,7 +261,7 @@ function followLink(e: React.MouseEvent, topics: KnowledgeTopic[]) {
   if (!target) return
   const k = topicKey(target)
   const hit = topics.find((x) => x.names.includes(k))
-  go({ page: 'library', topic: hit ? hit.key : target })
+  go({ page: 'library', topic: hit ? topicAddress(hit) : target })
 }
 
 /** Study·Topic Review 원문 (읽기만, Obsidian처럼 그린다) */
