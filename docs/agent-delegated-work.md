@@ -119,7 +119,7 @@ pnpm agent:check-tasks <연구 저장소 폴더>
 
 ## 5. 형식 2 작업 (`format: 2`, 2026-12-18~)
 
-저장소의 `workbench/research.yaml`에 `task-format: 2`가 있으면 새 작업은 형식 2로 만들어진다. 켜는 것은 사용자가 한다. 형식 2 작업은 이 절을 따르고, 1–4절의 칸(`state` · `conclusion` · `ask` · `proposal` 등)과 `kind`가 있는 보고는 쓰지 않는다. 파일 모양의 정본은 `docs/repo-format.md` §7.1이다.
+저장소의 `workbench/research.yaml`에 `task-format: 2`가 있으면 새 작업은 형식 2로 만들어진다. 앱이 새로 만드는 프로젝트에는 처음부터 있고, 있는 프로젝트에서 켜는 것은 사용자가 한다. 형식 2 작업은 이 절을 따르고, 1–4절의 칸(`state` · `conclusion` · `ask` · `proposal` 등)과 `kind`가 있는 보고는 쓰지 않는다. 파일 모양의 정본은 `docs/repo-format.md` §7.1이다.
 
 ### 5.1 작업 하나가 보고서 하나다
 

@@ -39,7 +39,7 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
 
   it('명세 133 C11: 모든 대화가 AGENTS.md와 .agents/의 글을 받는다', () => {
     for (const kind of GUIDE_KINDS) {
-      expect(g(kind), kind).toContain('(.agents/rules/working.md)')
+      expect(g(kind), kind).toContain(kind === 'project' ? '(.agents/rules/research-use.md)' : '(.agents/rules/working.md)') // 연구 대화는 명세 136
       expect(g(kind), kind).toContain('앱 지침(.agents/)')
       expect(g(kind), kind).not.toContain('app-guide')
     }
@@ -47,7 +47,7 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
     const layer = (t: string) => t.slice(t.indexOf('## 앱 지침'), t.indexOf('## 사용자 원칙'))
     expect(layer(g('app'))).toBe(layer(g('outside')))
   })
-  it('앱 개발에만 걸리는 말은 연구 대화가 받는 기본 원칙에 없다 (명세 133)', () => {
+  it('앱 개발에만 걸리는 말은 연구 대화가 받는 지침에 없다 (명세 133)', () => {
     for (const x of ['.agents/specs/', '.agents/notes/', '.agents/decisions.md', 'rw-pr', 'claude/*', 'high-risk']) {
       expect(g('project'), x).not.toContain(x)
       expect(g('app'), x).toContain(x)
@@ -65,7 +65,7 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
     expect(c('central')).toBe(agentGuide({ kind: 'central', configDir, repo, devReport: true }))
     expect(c('project')).not.toContain('REPO')
     expect(c('project')).toContain('스스로 읽는 글이라 여기에 넣지 않았다: `AGENTS.md`')
-    expect(c('project')).toContain('### Core principles')
+    expect(c('project')).toContain('### Rules for research')
     // 따로 쓴 CLAUDE.md는 Codex가 읽지 않으므로 넣는다. 스스로 다 읽지 못하는 AGENTS.md도 넣는다
     fs.writeFileSync(path.join(repo, 'CLAUDE.md'), '# C\n\n- ONLY-CLAUDE\n')
     expect(c('project')).toContain('ONLY-CLAUDE')
@@ -90,9 +90,10 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
     expect(devReportOn(true, { devReport: 'off' })).toBe(false)
   })
 
-  it('프로젝트: 기본 원칙만(개발 원칙 없음), 「모든 에이전트」 · 「연구」, 그 저장소의 AGENTS.md', () => {
+  it('프로젝트: 연구 규칙만(기본 원칙 · 개발 원칙 없음, 명세 136), 「모든 에이전트」 · 「연구」, 그 저장소의 AGENTS.md', () => {
     const t = g('project')
-    for (const x of ['### Core principles', 'ALL', 'RESEARCH', '## 저장소 규칙', '### 이 저장소 (AGENTS.md)', 'REPO']) expect(t, x).toContain(x)
+    expect(t).not.toContain('### Core principles')
+    for (const x of ['### Rules for research','ALL', 'RESEARCH', '## 저장소 규칙', '### 이 저장소 (AGENTS.md)', 'REPO']) expect(t, x).toContain(x)
     expect(t).not.toContain('### Development principles')
     expect(t).not.toContain('APPDEV')
   })
@@ -138,7 +139,8 @@ describe('안내 끝에 받는 지침을 붙인다', () => {
     const guide = g('project')
     const o = { rid: 'p1', title: 'P', scope: { kind: 'project' as const }, write: 'notes' as const, others: [] }
     const b = briefFor({ ...o, guide })
-    expect(b).toContain(GUIDE_AT_END)
+    expect(briefFor({ ...o, rid: '_central', guide: g('central') })).toContain(GUIDE_AT_END)
+    expect(b).toContain('Your standing guidance is at the end of these instructions; follow it')
     expect(b).not.toContain('Start with the workbench MCP tools: rules')
     expect(b.endsWith(guide.trim())).toBe(true)
     expect(b).toContain('Write to the user in Korean')

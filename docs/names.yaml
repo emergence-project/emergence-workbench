@@ -207,8 +207,8 @@ names:
   - name: 기본 원칙
     en: core principles
     meaning:
-      ko: .agents/rules/working.md. 모든 에이전트가 받는 앱 지침이다.
-      en: .agents/rules/working.md, the app guidance every agent receives.
+      ko: .agents/rules/working.md. 앱을 개발하는 에이전트와 중앙 대화가 받는 앱 지침이다.
+      en: .agents/rules/working.md, the app guidance that agents developing the app and the central conversation receive.
     avoid:
       ko: [작업 원칙(이 뜻으로)]
       en: [working principles (in this sense)]

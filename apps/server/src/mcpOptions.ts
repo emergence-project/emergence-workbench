@@ -12,6 +12,8 @@ export interface McpOptions {
   central?: boolean | undefined
   /** 중앙이 아닌 앱 안 대화의 id (central_help를 더한다, 11/19) */
   chat?: string | undefined
+  /** 토론 대화: 안전 규칙은 중앙과 같은 글을 받는다 (명세 136) */
+  debate?: boolean
   /** 앱이 일 하나만 시켜 연 대화의 그 일 (명세 110) */
   asked?: ChatAsked['kind'] | undefined
   /** 옛 형식 작업을 옮기라고 연 대화 (convert_task를 더한다, 명세 113) */

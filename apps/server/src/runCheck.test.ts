@@ -33,7 +33,9 @@ async function* turn(input: RunInput, prompt: string) {
   yield { type: 'text' as const, text: '네.' }
   yield { type: 'result' as const, ok: true }
 }
+const briefs = new Map<string, string>()
 const runner: AgentRunner = async function* (input) {
+  briefs.set(input.chat!, input.brief)
   const it = input.inbox![Symbol.asyncIterator]()
   for (let prompt: string | undefined = input.prompt; prompt !== undefined;) { yield* turn(input, prompt); const x = await it.next(); prompt = x.done ? undefined : x.value.prompt }
 }
@@ -130,6 +132,7 @@ describe('독립 검산 (명세 110)', () => {
     const row = await chatOf(chat)
     expect(row.asked).toEqual({ kind: 'run-check', task: taskId, run: first })
     expect(hasNoteSwitch(row)).toBe(false)
+    expect(briefs.get(chat)).not.toContain('노트 쓰기 허용') // 켤 수 없는 스위치를 켜 달라고 하지 않는다 (명세 136)
     expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${chat}/note-tools`, payload: { on: true } })).statusCode).toBeGreaterThanOrEqual(400)
   })
 

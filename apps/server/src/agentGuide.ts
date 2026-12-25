@@ -3,7 +3,7 @@
 // 계산은 core guide.ts(inAppGuide · GUIDE_FILES). 여기서는 파일 읽기만: 앱 지침(AGENTS.md · .agents/), 사용자 원칙(개인 저장소 rules/), 그 저장소의 AGENTS.md
 import fs from 'node:fs'
 import path from 'node:path'
-import { frontMatter, GUIDE_FILES, inAppGuide, skillPath, stripFrontMatter, type GuideBranch, type GuideFile, type GuideSkill } from '@rw/core'
+import { frontMatter, GUIDE_FILES, inAppGuide, RESEARCH_FILES, skillPath, stripFrontMatter, type GuideBranch, type GuideFile, type GuideSkill } from '@rw/core'
 import { AGENT_GUIDE_KINDS } from '@rw/core/contract/about'
 import type { ChatRow } from '@rw/core/contract/agentChats'
 import { chatForms } from './agentForms.js'
@@ -99,7 +99,7 @@ export function guideParts(o: GuideOpts): Parameters<typeof inAppGuide>[0] {
   const user = userRules(o.configDir, branch)
   // 앱을 고치는 Codex: 앱 밖과 같이 작업 폴더의 AGENTS.md와 그것이 가리키는 규칙 · 스킬을 스스로 읽는다. 앱이 넣는 글(사용자 원칙 · 피드백 규칙 · 개발 기간 규칙)만 준다
   const reads = o.agent === 'codex' && branch === 'inside'
-  const app = appFiles(root, [...(reads ? [] : GUIDE_FILES[branch]), ...(KIND_FILES[o.kind] ?? []), ...(o.devReport && branch !== 'outside' ? ADMIN_FILES : [])])
+  const app = appFiles(root, [...(reads ? [] : o.kind === 'project' ? RESEARCH_FILES : GUIDE_FILES[branch]), ...(KIND_FILES[o.kind] ?? []), ...(o.devReport && branch !== 'outside' ? ADMIN_FILES : [])])
   const ownRules = o.agent === 'codex' && o.kind === 'project' && !!o.repo && codexReadsRules(o.repo)
   const repo = o.kind === 'project' ? (o.repo ? projectRules(o.repo).filter((r) => !ownRules || r.file !== 'AGENTS.md').map((r) => ({ file: r.file, text: r.truncated ? `${r.text}\n\n(잘림)` : r.text })) : []) : undefined
   const own = { ...(reads && { app: GUIDE_FILES[branch] }), ...(ownRules && { repo: ['AGENTS.md'] }) }
