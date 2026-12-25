@@ -13,3 +13,9 @@ export function topicOf(topic: string, topics: KnowledgeTopic[], notes: Notes): 
   const note = named?.concept && notes.find((n) => n.kind === 'concept' && n.id === topic)
   return note && named?.concept ? { ...named, concept: { ...named.concept, id: note.id, format: note.format } } : named
 }
+
+/** 옛 LaTeX 개념노트인지. 목록에 아직 없는 노트(방금 만든 것)는 Markdown이다 */
+export function isTexConcept(library: LibraryInfo | null, id: string): boolean {
+  const note = library?.notes.find((n) => n.kind === 'concept' && n.id === id)
+  return !!note && note.format !== 'md'
+}

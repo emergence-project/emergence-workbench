@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { topicKey, type KnowledgeTopic, type LibraryInfo } from './api'
-import { topicOf } from './topicOf'
+import { isTexConcept, topicOf } from './topicOf'
 
 const topic = (title: string, id: string | null, names = [title]): KnowledgeTopic => ({
   key: topicKey(title), title, subject: '', status: 'draft', papers: [], uses: [], links: [], linkedBy: [], names: names.map(topicKey), ...(id && { concept: { id, status: 'draft', empty: false, format: 'md' as const } }),
 })
 const note = (id: string, format?: 'md'): LibraryInfo['notes'][number] => ({ kind: 'concept', id, title: id, status: 'draft', empty: false, mtime: 0, hash: 'h', ...(format && { format }) })
+
+describe('the editor of a concept note', () => {
+  it('is the LaTeX one for a listed old note only', () => {
+    const library: LibraryInfo = { path: '/l', study: null, preambles: [], usedBy: {}, notes: [note('planar-graph', 'md'), note('kempe-chain')] }
+    expect(['kempe-chain', 'planar-graph', 'just made'].map((id) => isTexConcept(library, id))).toEqual([true, false, false])
+    expect(isTexConcept(null, 'kempe-chain')).toBe(false)
+  })
+})
 
 describe('the note that a knowledge address opens', () => {
   const topics = [topic('graph coloring', 'concepts/Graph coloring', ['graph coloring', 'proper coloring']), topic('euler', null)]
