@@ -1,11 +1,13 @@
 // 일하는 중인 대화를 「끝나면 보관」으로 고르기 (할 일 101)
 import { DEFAULT_AGENT_SETTINGS } from '@rw/core'
+import type { ChatItem } from '@rw/core/contract/agentChats'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CentralChats } from './agentCentral.js'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
+import type { Stored } from './agentChatsStored.js'
 
 describe('끝나면 보관', () => {
   const dirs: string[] = [], made: CentralChats[] = [], seen: RunInput[] = []
@@ -79,5 +81,28 @@ describe('끝나면 보관', () => {
     chats.stop(id, 'user')
     await vi.waitFor(() => expect(chats.get(id).state).toBe('stopped'))
     expect(chats.get(id).archiveLater).toBeUndefined()
+  })
+
+  it('답하지 않은 카드 · 도는 확정 · 저절로 이어 갈 일이 남았으면 보관하지 않고, 풀리면 보관한다', async () => {
+    const { chats } = make(), at = new Date().toISOString()
+    const stored = (id: string) => (chats as unknown as { chats: Map<string, Stored> }).chats.get(id)!
+    const left: Record<string, [(c: Stored) => void, (c: Stored) => void]> = {}
+    left['답하지 않은 카드'] = [(c) => c.items.push({ kind: 'confirm', at, id: 'c', repo: { name: 'r' }, branch: 'b' } as unknown as ChatItem), (c) => { Object.assign(c.items.at(-1)!, { answer: 'drop' }) }]
+    left['도는 확정'] = [(c) => c.items.push({ kind: 'confirm', at, id: 'r', answer: 'confirm', state: 'checks' } as unknown as ChatItem), (c) => { Object.assign(c.items.at(-1)!, { state: 'merged', told: true }) }]
+    left['전하지 않은 확정 결과'] = [(c) => c.items.push({ kind: 'confirm', at, id: 'u', answer: 'confirm', state: 'stopped' } as unknown as ChatItem), (c) => { Object.assign(c.items.at(-1)!, { told: true }) }]
+    left['한도 뒤 이어 가기'] = [(c) => { c.jobs = [{ id: 'l', kind: 'other', state: 'running', started: at, title: '이어 감', limit: { at: new Date(Date.now() + 3_600_000).toISOString() } }] as Stored['jobs'] }, (c) => { c.jobs = [] }]
+    left['계정 옮기기'] = [(c) => { c.wrap = at }, (c) => { delete c.wrap }]
+    for (const [name, [put, clear]] of Object.entries(left)) {
+      release = undefined
+      const id = await open(chats, '[hold] 계산')
+      await vi.waitFor(() => expect(release).toBeDefined())
+      chats.archiveWhenDone(id, true)
+      release!(); await idle(chats, id)
+      put(stored(id)); chats.tickArchiveLater()
+      expect(stored(id).archived, name).toBeFalsy()
+      expect(stored(id).archiveLater, name).toBe(true)
+      clear(stored(id)); chats.tickArchiveLater()
+      expect(stored(id).archived, name).toBe(true)
+    }
   })
 })
