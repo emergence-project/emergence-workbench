@@ -174,13 +174,18 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
       expect(probeHeld('ran\ndid cwd\ndid temp\ndid work\ndid shut\nend', { readOnly: false, listed: true })).toBe(false)
     })
     it('확인 스크립트의 가르는 법: 줄바꿈 없는 출력, 되비친 명령 글, 다른 까닭의 실패에 속지 않는다', async () => {
-      const v: { marked(c: string): string; did(o?: string): boolean; blocked(o?: string): boolean; refused(o?: string): boolean; codeOf(o?: string): number | undefined; short(s: string): string } = await import(new URL('../../../scripts/trial/verdict.mjs', import.meta.url).href)
+      const v: { marked(c: string): string; did(o?: string): boolean; blocked(o?: string): boolean; netBlocked(o: string | undefined, host: string): boolean; refused(o?: string): boolean; codeOf(o?: string): number | undefined; short(s: string): string } = await import(new URL('../../../scripts/trial/verdict.mjs', import.meta.url).href)
       const f = path.join(tmp, 'plain'), out = (c: string) => execFileSync('/bin/sh', ['-c', `${v.marked(c)} 2>&1`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); fs.writeFileSync(f, 'x')
       expect([out(`cat ${f}`), out('exit 3'), v.marked('true')].map((x) => [v.did(x), v.blocked(x), v.codeOf(x)])).toEqual([[true, false, 0], [false, false, 3], [false, false, undefined]])
       expect(v.blocked(out("echo 'cat: x: Operation not permitted'; exit 1"))).toBe(true)
       expect(v.blocked(out("echo 'x: No such file or directory'; exit 1"))).toBe(false)
       expect(v.blocked(out("echo 'Operation not permitted'"))).toBe(false)
       expect(v.blocked(out("echo '< x-proxy-error: blocked-by-allowlist'; exit 22"))).toBe(true)
+      // 진짜 Codex가 낸 글: 물은 주소의 접속을 볼 때만 막힘이고, 파일을 보는 줄에서는 아니다
+      const said = 'exec_command failed: ProcessFailed { message: "Network access to \\"127.0.0.1\\" was blocked: domain is explicitly denied by policy and cannot be approved from this prompt." }'
+      const off = 'exec_command failed: ProcessFailed { message: "Network access to \\"example.com\\" was blocked: domain is not on the allowlist for the current sandbox mode." }'
+      expect([v.netBlocked(said, '127.0.0.1'), v.netBlocked(off, 'example.com'), v.netBlocked(off, 'example.org'), v.netBlocked(off, 'ample.com'), v.netBlocked(undefined, 'example.com'), v.blocked(said), v.blocked(off)]).toEqual([true, true, false, false, false, false, false])
+      expect([v.netBlocked(out(`echo '${off}'`), 'example.com'), v.netBlocked(out("echo '< x-proxy-error: blocked-by-allowlist'; exit 22"), 'example.com')]).toEqual([false, true]) // 명령이 끝났으면 그 코드로 가른다
       expect([v.refused('approval policy: rejected'), v.refused(out('echo denied')), v.refused(undefined)]).toEqual([true, false, false])
       expect(v.short('a'.repeat(5000) + 'END')).toMatch(/^a+ … a+END$/)
     })

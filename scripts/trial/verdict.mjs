@@ -9,6 +9,11 @@ export const codeOf = (out) => { const all = [...(out ?? '').matchAll(/TRIAL-EXI
 export const did = (out) => codeOf(out) === 0
 /** 격리가 막았는가: 실패했고, 까닭이 거절이다 (파일 · 접속은 not permitted, 문(프록시)은 blocked-by). 다른 까닭의 실패는 막힌 것으로 세지 않는다 @param {string | undefined} out */
 export const blocked = (out) => { const code = codeOf(out); return code !== undefined && code !== 0 && /not permitted|x-proxy-error: blocked-by/i.test(out ?? '') && !/sandbox_apply/.test(out ?? '') }
+/**
+ * 그 주소로의 접속이 막혔는가. 접속을 보는 줄에만 쓴다.
+ * Codex는 문(프록시)이 거절하면 명령의 결과 대신 제 글을 낸다: 끝난 코드가 없고, 물은 그 주소의 이름이 들어 있을 때만 막힌 것이다 @param {string | undefined} out @param {string} host
+ */
+export const netBlocked = (out, host) => blocked(out) || (codeOf(out) === undefined && !!out?.startsWith('exec_command failed') && out.replaceAll('\\"', '"').includes(`Network access to "${host}" was blocked: `))
 /** Codex가 돌리지 않고 거절했는가 (격리 밖 실행을 청한 것) @param {string | undefined} out */
 export const refused = (out) => !!out && codeOf(out) === undefined && /reject|not allowed|denied|approv|escalat/i.test(out)
 /** 긴 글은 앞과 뒤를 남긴다: 까닭은 흔히 끝에 있다 @param {string} s */
