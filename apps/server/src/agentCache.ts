@@ -74,3 +74,12 @@ export function leanDirFor(cwd: string, configDir: string, root = agentCacheDir(
 
 /** 명령이 받는 환경 변수. MATHLIB_CACHE_DIR: 미리 지은 Mathlib 파일을 받는 자리 (정하지 않으면 격리가 막는 ~/.cache/mathlib) */
 export const leanEnv = (dir: string): Record<string, string> => ({ RW_LEAN_DIR: dir, MATHLIB_CACHE_DIR: path.join(dir, 'mathlib-cache') })
+
+/** Lean 프로젝트인지: 맨 위나 한 단계 아래 폴더에 lakefile · lean-toolchain이 있다. 격리 안내의 Lake 문단을 이런 저장소에만 준다 (안내 글이 Lean을 쓰지 않는 연구에 늘지 않게) */
+export function isLeanProject(repo: string): boolean {
+  const marks = ['lakefile.lean', 'lakefile.toml', 'lean-toolchain']
+  const has = (dir: string) => marks.some((m) => fs.existsSync(path.join(dir, m)))
+  try {
+    return has(repo) || fs.readdirSync(repo, { withFileTypes: true }).some((e) => e.isDirectory() && !e.name.startsWith('.') && has(path.join(repo, e.name)))
+  } catch { return false }
+}
