@@ -72,6 +72,15 @@ const envFoldersShot = (en, walls) => ({ home: '/Users/me', envs: [
   ] },
   { env: 'app', walls, folders: [], net: ALL_SITES, blocked: [] },
 ] })
+/** 길어진 목록 (명세 138, 12/25 승인 시안): 폴더 24개와 사이트 24개 */
+const envLongShot = (en) => {
+  const view = envFoldersShot(en, true)
+  const names = ['adjacency-tables', 'bibliography', 'chromatic-runs', 'coloring-cache', 'degree-sequences', 'discharging-rules', 'edge-lists', 'figures-2024', 'figures-2025', 'graph-catalogue', 'kempe-chains', 'lecture-notes', 'measurements', 'minor-search', 'planar-samples', 'random-graphs', 'reading-group', 'scanned-papers', 'solver-output', 'triangulations', 'unavoidable-sets']
+  const sites = ['api.crossref.org', 'archive.org', 'combinatorics.org', 'dblp.org', 'doi.org', 'export.arxiv.org', 'github.com', 'gitlab.com', 'houseofgraphs.org', 'huggingface.co', 'jstor.org', 'leanprover.github.io', 'mathoverflow.net', 'networkx.org', 'numdam.org', 'openalex.org', 'pypi.org', 'sagemath.org', 'semanticscholar.org', 'zbmath.org', 'zenodo.org']
+  view.envs[1]?.folders.push(...names.map((n, i) => ({ path: `/Users/me/data/${n}`, access: i % 5 === 0 ? 'write' : 'read' })))
+  view.envs[1]?.net.sites.push(...sites)
+  return view
+}
 
 /** 작업 현황의 「작업 설명」 예제 (명세 127 PR 2): 진행 중 하나(지금까지 한 말을 모두 이음)와 시작 전 하나. central = 중앙이 직접 하는 일 */
 const sampleWork = (en, central) => ({ items: central ? [
@@ -775,9 +784,9 @@ try {
       await page.route(/\/api\/app-box$/, (route) => route.fulfill({ json: { state: name === 'settings-app-box-on' ? 'on' : 'off', chats: name === 'settings-app-box-busy' ? 2 : 0 } }))
     }
     // 환경의 폴더 (명세 138): 추가한 폴더와 격리 상태를 지어낸 답으로 (찍는 컴퓨터의 격리와 상관없이 같은 그림)
-    if (name.startsWith('settings-env-')) {
+    if (name.includes('settings-env-')) {
       await page.goto('about:blank')
-      await page.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: envFoldersShot(options.lang === 'en', name !== 'settings-env-nowalls') }))
+      await page.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: name.includes('-env-long') ? envLongShot(options.lang === 'en') : envFoldersShot(options.lang === 'en', name !== 'settings-env-nowalls') }))
     }
     // 그림 화면의 TeX 묻는 줄 (12/14 시안): TeX 상태와 그림 목록의 못 그린 tikz 표시를 지어낸 답으로 (예제 컴퓨터의 TeX와 상관없이 같은 그림)
     if (name === 'figures-tex-ask' || name === 'figure-tex-ask') {
@@ -1175,7 +1184,7 @@ try {
     if (name === 'repos' || name === 'agent-repo') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
-    if (name.startsWith('latex-tex-') || name.startsWith('settings-app-box') || name.startsWith('settings-env-') || name === 'settings-account-tex') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name.startsWith('latex-tex-') || name.startsWith('settings-app-box') || name.includes('settings-env-') || name === 'settings-account-tex') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 대화 안 작업물 카드를 찍으려고 건넨 작업물을 지운다 (뒤 화면의 작업물 수가 그대로이게)
     if (name.startsWith('agent-output-')) {
       for (const o of shotOutputs) await fetch(`${base}api/researches/${encodeURIComponent(rid)}/outputs/${encodeURIComponent(o.id)}`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ baseHash: o.hash }) }).then((r) => { if (!r.ok) problems.push(`${name}: 건넨 작업물 ${o.id}를 지우지 못함 (${r.status})`) })
@@ -1211,7 +1220,7 @@ try {
       // 맡긴 명세의 답은 장면마다 다르다: 주소가 같으면 앞 장면에서 받은 것이 남는다 (뒤 장면에도)
       if (hash === '#/' || name.startsWith('phone-docs-entrust-') || name === 'phone-docs-todo') await phone.goto('about:blank')
       if (name === 'phone-app-box') await phone.route(/\/api\/app-box$/, (route) => route.fulfill({ json: { state: 'cannot', chats: 0, why: options.lang === 'en' ? 'Turn it on at the computer the app runs on. This device then disconnects, and only the QR code on that computer links it again' : '앱이 도는 컴퓨터 앞에서 켜 주세요. 켜면 이 기기는 끊기고, 그 컴퓨터의 QR로만 다시 이을 수 있습니다' } }))
-      if (name === 'phone-env-project') await phone.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: envFoldersShot(options.lang === 'en', true) }))
+      if (name.startsWith('phone-env-')) { await phone.unroute(/\/api\/settings\/env-folders$/); await phone.goto('about:blank'); await phone.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: name.startsWith('phone-env-long') ? envLongShot(options.lang === 'en') : envFoldersShot(options.lang === 'en', true) })) }
       if (name === 'phone-agent-handed' && done) await showHanded(phone, done)
       await phone.goto(base + hash.replace('{rid}', encodeURIComponent(rid)).replace('{done}', encodeURIComponent(done)))
       await phone.waitForLoadState('networkidle')

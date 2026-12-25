@@ -11,6 +11,33 @@
 .set-group { display: flex; flex-direction: column; }
 .set-group-h { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4) 0; font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-2); }
 .set-group-h .ag-logo { width: 14px; height: 14px; flex: none; }
+/* 낮은 줄 (SetRow.tsx LowSetRow, 12/25 승인 시안 「폴더와 사이트 목록」): 목록이 길어져도 --set-n줄쯤에서 멈추고 안에서 스크롤한다. 다음 줄이 반쯤 보여 더 있음을 안다 */
+.set-rows.low { overflow: hidden; container-type: inline-size; }
+.set-find { display: flex; gap: var(--sp-2); padding: var(--sp-2); border-bottom: 1px solid var(--line); }
+/* 부품 예외: 낮은 줄 위의 찾기는 옆 「추가」와 높이를 맞춘다 (승인 시안) */
+.set-find-box { flex: 1; min-width: 0; height: var(--input-h); }
+.set-scroll { max-height: calc(34px * var(--set-n, 8) + 17px); overflow-y: auto; overscroll-behavior: contain; }
+.set-low { display: grid; grid-template-columns: 18px minmax(0, 3fr) minmax(0, 5fr) 96px 28px; align-items: center; gap: var(--sp-2); min-height: 34px; padding: 0 var(--sp-2) 0 var(--sp-3); }
+.set-low.bare { grid-template-columns: minmax(0, 1fr) 28px; }
+.set-low + .set-low, .set-fold > .set-low { border-top: 1px solid var(--line); }
+.set-low:hover { background: var(--bg-hover); }
+.set-low-name, .set-low-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-low-name { font-size: var(--fs-md); font-weight: var(--fw-medium); }
+.set-low.bare .set-low-name { font-weight: var(--fw-normal); }
+.set-low-desc { font-size: var(--fs-xs); }
+.set-low-desc:not(.error-text) { color: var(--text-3); }
+.set-low-value { font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
+.set-low-pick { width: 96px; }
+.set-low-none { margin: 0; padding: var(--sp-3); font-size: var(--fs-sm); }
+.set-fold > summary { display: flex; align-items: center; min-height: 34px; padding: 0 var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); cursor: pointer; }
+@container (max-width: 560px) {
+  .set-low:not(.bare) { grid-template: "icon name value act" "icon desc desc act" / 18px minmax(0, 1fr) auto 28px; gap: 0 var(--sp-2); padding-block: var(--sp-1); min-height: 46px; }
+  .set-low:not(.bare) > .fv-ic { grid-area: icon; }
+  .set-low:not(.bare) > .set-low-name { grid-area: name; }
+  .set-low-desc { grid-area: desc; }
+  .set-low-value { grid-area: value; }
+  .set-low:not(.bare) > .set-low-act { grid-area: act; }
+}
 .set-rows > * + .set-group-h, .set-rows > .set-group + * { border-top: 1px solid var(--line); }
 .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 2px; }
 .editor-sample { margin: var(--sp-3) 0 0; padding: var(--sp-3) var(--sp-4); background: var(--code-bg); border: 1px solid var(--line); border-radius: var(--r-md); color: var(--text);

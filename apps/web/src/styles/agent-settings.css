@@ -113,6 +113,7 @@
 .env-net { display: flex; flex-direction: column; gap: var(--sp-4); }
 .env-net .segmented { align-self: flex-start; }
 .env-net .set-desc { margin: 0; }
+.env-sites { --set-n: 6; }
 #env-add { display: flex; flex-direction: column; gap: var(--sp-4); }
 #env-add .segmented { align-self: flex-start; }
 /* 앱이 정하는 값 › 자동 압축 기준 (AgentLimits.tsx, 12/2 시안 i-pct): 오른쪽에 무채색 막대(.ac-meter)와 % 고르기, 두 줄 아래 설명 한 줄 */

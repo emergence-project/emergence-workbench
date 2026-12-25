@@ -136,6 +136,9 @@
 .ac-folder .fv-ic { flex: none; width: 18px; height: 18px; }
 .ac-folder-name { flex: none; font-weight: var(--fw-medium); color: var(--text); }
 .ac-folder-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
+.ac-folder.whole { flex-wrap: wrap; }
+.ac-folder.whole > .ac-folder-name { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ac-folder.whole > .ac-folder-path { white-space: normal; overflow-wrap: anywhere; }
 .ac-folder-tag { flex: none; margin-left: auto; }
 
 /* 노트 고침: 대화 안 한 줄 */

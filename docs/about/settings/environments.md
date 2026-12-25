@@ -12,23 +12,26 @@ goal:
 summary:
   ko: 설정 › 에이전트 › 환경은 중앙 · 프로젝트와 라이브러리 · 앱 개발의 폴더와 네트워크를 정하는 쪽입니다. 환경을 누르면 앱이 정한 폴더와 내가 추가한 폴더가 보입니다. 폴더는 「읽기」나 「읽기와 수정」으로 추가하고, 추가할 수 없는 폴더는 이유를 보입니다. 네트워크는 「모든 사이트」나 「적은 사이트만」입니다. 에이전트는 필요한 폴더나 사이트를 카드로 청하고, 사용자가 답합니다.
   en: Settings › Agents › Environments sets the folders and the network of Central, Projects and library, and App development. Pressing an environment shows the folders set by the app and the folders you added. A folder is added as Read or as Read and edit, and a folder that cannot be added shows the reason. The network is All sites or Listed sites only. An agent asks for a folder or site it needs with a card, and the user answers.
-code: [apps/web/src/EnvFolders.tsx, apps/web/src/EnvNetwork.tsx, apps/web/src/AgentEnvCard.tsx, apps/server/src/agentEnvAsk.ts, apps/server/src/envNet.ts, apps/server/src/envBlocked.ts, apps/server/src/mcpEnvAsk.ts, packages/core/src/contract/envAsk.ts, apps/server/src/routes/envFolders.ts, apps/server/src/envFolders.ts, apps/server/src/agentWallNotice.ts, packages/core/src/contract/envFolders.ts]
+code: [apps/web/src/EnvFolders.tsx, apps/web/src/envNames.ts, apps/server/src/envFolderMerge.ts, apps/web/src/EnvNetwork.tsx, apps/web/src/AgentEnvCard.tsx, apps/server/src/agentEnvAsk.ts, apps/server/src/envNet.ts, apps/server/src/envBlocked.ts, apps/server/src/mcpEnvAsk.ts, packages/core/src/contract/envAsk.ts, apps/server/src/routes/envFolders.ts, apps/server/src/envFolders.ts, apps/server/src/agentWallNotice.ts, packages/core/src/contract/envFolders.ts]
 ---
 <!-- ko -->
 - 환경은 셋입니다: 중앙, 프로젝트와 라이브러리, 앱 개발. 목록의 줄마다 수정 폴더와 읽기 폴더의 수가 보이고, 누르면 그 환경이 열립니다. 주소는 `#/settings/agents/environments/<central · project · app>`입니다.
-- **앱이 정한 폴더**는 제거할 수 없습니다. 실제 폴더는 대화마다 다릅니다. 도구 폴더(언어 · 꾸러미 · TeX)는 한 줄로만 보입니다.
+- **앱이 정한 폴더**는 접힌 한 줄입니다. 누르면 펴지고, 제거할 수 없습니다. 격리된 모든 대화가 등록한 프로젝트 · 라이브러리 · 앱 코드를 읽습니다. 실제 폴더는 대화마다 다릅니다. 도구 폴더(언어 · 꾸러미 · TeX)는 한 줄로만 보입니다.
 - **내가 추가한 폴더**는 「추가」로 넣습니다. 다른 환경에 추가한 폴더는 메뉴에서 바로 고르고(「읽기」로 들어감), 새 폴더는 「폴더 고르기…」의 창에서 경로를 적거나 Finder에서 고릅니다.
+  - 폴더 하나가 한 줄입니다. 쓰이지 않는 것, 읽기와 수정, 읽기의 차례이고 그 안에서 이름 차례입니다. 여덟 줄쯤에서 멈추고 안에서 스크롤합니다. 여덟을 넘으면 찾기 입력란이 생깁니다.
+  - 상위 폴더가 같거나 더 넓은 접근으로 있으면 하위 폴더는 넣지 않고 「이미 포함됨: 상위 이름」을 알립니다. 상위 폴더를 추가하거나 접근을 넓히면 그 안의 폴더를 목록에서 합치고 몇 개인지 알립니다. 합쳐서 「읽기」 폴더를 수정할 수 있게 되면 이름을 보이고 먼저 확인받습니다. 상위가 「읽기」이고 하위가 「읽기와 수정」이면 둘 다 둡니다. 쓰이지 않는 폴더는 합치지 않습니다. 이미 있던 목록은 폴더를 추가하거나 바꿀 때만 정리합니다.
   - 접근은 「읽기」와 「읽기와 수정」입니다. 줄의 고르기로 바꿉니다. 중앙은 「읽기」만 됩니다.
   - 추가할 수 없는 폴더는 창에 이유가 보입니다. 무엇을 거절하는지는 [명령의 OS 격리](#/about/promises/command-sandbox)에 있습니다.
   - 추가한 뒤 없어지거나 쓸 수 없게 된 폴더는 「쓰이지 않음」과 이유가 줄에 보입니다. 안에 폴더가 너무 많아져 「읽기」로 낮춘 폴더도 이유가 보이고, 수를 셀 때 읽기 폴더로 셉니다.
   - 제거하면 목록에서만 빠지고 폴더는 그대로 있습니다.
 - **네트워크**는 「모든 사이트」(처음 값)나 「적은 사이트만」입니다. 줄을 누르면 창이 열립니다.
+  - 사이트 목록은 찾기와 추가가 한 입력란입니다. 쉼표 · 띄어쓰기 · 줄바꿈으로 여러 개를 붙여 넣을 수 있고, 주소를 붙이면 호스트만 남습니다. 여섯 줄쯤에서 스크롤합니다. 적어 두고 「추가」를 누르지 않은 사이트도 저장할 때 들어갑니다. 목록에서 찾는 중인 글은 들어가지 않습니다.
   - 「모든 사이트」면 전과 같습니다. 공개 사이트에는 묻지 않고 접속하고, 내부 네트워크는 한 번씩 묻습니다. 대화의 「웹 보기」를 끄면 사이트마다 묻습니다.
   - 「적은 사이트만」이면 목록에 없는 사이트는 묻지 않고 막고, 에이전트가 카드로 청합니다. `*.example.org`는 그 아래의 모든 이름입니다. 「패키지 관리자」를 켜면 언어와 TeX의 꾸러미를 받는 곳에도 접속합니다. 이 컴퓨터와 내부 네트워크는 목록에 넣지 못합니다.
   - 목록은 격리된 명령의 접속과 에이전트의 페이지 읽기에 듣습니다. 웹 검색과, 격리가 없는 대화의 셸 명령에는 듣지 않습니다.
   - 좁히면 쉬는 대화는 바로 닫고, 일하는 대화는 하던 차례와 뒤에서 도는 명령이 끝난 뒤 닫습니다.
 - **폴더 · 사이트 카드**: 에이전트가 폴더(읽기, 읽기와 수정)나 사이트를 이유와 함께 청하면 대화에 카드가 뜹니다. 에이전트는 기다리지 않고 다른 일을 이어 갑니다.
-  - 「이 대화만」은 그 대화의 「늘 허락한 것」에 들어가고, 거기서 빼면 다음 차례부터 막힙니다. 「이 환경에 늘」은 이 쪽의 목록에 들어갑니다. 「거절」하면 같은 것을 그 대화에서 다시 청하지 못합니다. 폴더는 그 안과 그것을 품은 폴더도 같습니다.
+  - 「이 대화만」은 그 대화의 「늘 허락한 것」에 들어가고, 거기서 빼면 다음 차례부터 막힙니다. 「환경에 추가」는 이 쪽의 목록에 들어가고, 카드에 어느 환경인지 적혀 있습니다. 겹치는 폴더는 위와 같이 합치되, 수정할 수 있게 되는 「읽기」 폴더는 합치지 않고 둡니다. 「거절」하면 같은 것을 그 대화에서 다시 청하지 못합니다. 폴더는 그 안과 그것을 품은 폴더도 같습니다.
   - 답하면 대화가 다시 열리며 새 폴더와 사이트를 씁니다. 뒤에서 도는 명령이 있으면 끊지 않고 끝나기를 기다립니다. 그 뒤 앱이 「이제 열렸습니다」를 보내 대화를 다시 엽니다. 사용자가 멈추거나 보관한 대화는 열지 않습니다.
   - 답은 화면의 사용자만 합니다. 추가할 수 없는 폴더는 카드 없이 에이전트에게 이유를 돌려줍니다.
   - 에이전트는 넓은 개인 폴더를 청할 수 없습니다: 홈 바로 아래의 폴더(문서 · 데스크탑 · 다운로드 등), iCloud Drive와 다른 클라우드 폴더의 뿌리, 바깥 디스크의 뿌리. 더 안쪽 폴더를 청하라고 답합니다. 사용자는 이 쪽에서 직접 추가할 수 있습니다.
@@ -67,19 +70,22 @@ code: [apps/web/src/EnvFolders.tsx, apps/web/src/EnvNetwork.tsx, apps/web/src/Ag
 
 <!-- en -->
 - There are three environments: Central, Projects and library, and App development. Each row of the list shows how many folders are edited and read, and pressing it opens that environment. The address is `#/settings/agents/environments/<central · project · app>`.
-- **Folders set by the app** cannot be removed. The actual folder differs per conversation. Tool folders (languages, packages, TeX) are one row.
+- **Folders set by the app** are one folded row. Pressing it opens the list, and they cannot be removed. Every isolated conversation reads the registered projects, the library and the app code. The actual folder differs per conversation. Tool folders (languages, packages, TeX) are one row.
 - **Folders added by you** go in with "Add". A folder already added to another environment can be picked from the menu (it goes in as Read), and "Choose a folder…" opens a dialog where you type a path or choose it in Finder.
+  - Each folder is one row. The order is not used, Read and edit, then Read, by name inside each. The list stops at about eight rows and scrolls inside. With more than eight folders a find box appears.
+  - If a parent folder is already listed with the same or wider access, the folder inside is not added and the page says "Already included in" and the parent's name. When you add a parent folder or widen its access, the folders inside it are merged and the page says how many. If merging would let a Read folder be edited, the page shows its name and asks first. If the parent is Read and the folder inside is Read and edit, both stay. Folders that are not used are not merged. A list that already exists is tidied only when you add or change a folder.
   - Access is Read, or Read and edit. The selector in the row changes it. Central takes Read only.
   - A folder that cannot be added shows the reason in the dialog. What is refused is listed in [OS isolation for commands](#/about/promises/command-sandbox).
   - A folder that later disappears or becomes unusable shows "Not used" and the reason in its row. A folder lowered to Read because it now has too many folders inside also shows the reason and counts as a folder that is read.
   - Removing takes it off the list only; the folder itself is unchanged.
 - **Network** is All sites (the first value) or Listed sites only. Pressing the row opens a dialog.
+  - One box both finds and adds sites. You can paste several separated by commas, spaces or line breaks, and an address keeps only its host. The list scrolls after about six rows. A site you typed without pressing Add is also saved. Text that is only finding a row is not.
   - With All sites nothing changes: conversations connect to public sites without asking, and the local network asks each time. With Web off in a conversation, each site asks.
   - With Listed sites only, a site not on the list is blocked without asking, and the agent asks for it with a card. `*.example.org` means every name under it. "Package managers" also connects to the sites that serve language and TeX packages. This computer and the local network cannot be listed.
   - The list applies to connections of isolated commands and to the agent's page reading. It does not apply to web search or to shell commands of conversations without isolation.
   - When you narrow it, a resting conversation closes at once, and a working one closes after its current turn and its background commands end.
 - **Folder or site card**: when an agent asks for a folder (Read, or Read and edit) or a site with a reason, a card appears in the conversation. The agent does not wait and goes on with other work.
-  - "This conversation only" goes into that conversation's always-allowed list; taking it out blocks it from the next turn. "Always in this environment" goes into the list on this page. After "Refuse", that conversation cannot ask for the same thing again; for a folder this includes folders inside it and folders that contain it.
+  - "This conversation only" goes into that conversation's always-allowed list; taking it out blocks it from the next turn. "Add to environment" goes into the list on this page, and the card says which environment. Overlapping folders are merged as above, except that a Read folder that would become editable stays as it is. After "Refuse", that conversation cannot ask for the same thing again; for a folder this includes folders inside it and folders that contain it.
   - After an answer the conversation reopens with the new folder or site. Background commands are not cut off: the app waits for them to end, then sends "Open now" to reopen the conversation. A conversation the user stopped or archived is not reopened.
   - Only the user answers, on the screen. A folder that cannot be added returns the reason to the agent without a card.
   - An agent cannot ask for a wide personal folder: a folder directly in your home (Documents, Desktop, Downloads and so on), the root of iCloud Drive or another cloud folder, or the root of an external disk. It is told to ask for a folder further inside. You can still add such a folder yourself on this page.

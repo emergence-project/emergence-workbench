@@ -81,7 +81,7 @@ describe.skipIf(process.platform === 'win32')('폴더 · 사이트를 청하는 
     expect((await post(`/api/agent-chats/${id}/messages`, { text: '셋째' })).code).toBe(200); await idle(id, 5)
     expect([...seen[4]!.folders!.read, ...seen[4]!.folders!.write]).not.toContain(lib)
   })
-  it('「이 환경에 늘」: 그 환경의 설정에만 더한다', async () => {
+  it('「환경에 추가」: 그 환경의 설정에만 더한다', async () => {
     const id = await chat(await project('a'))
     expect((await answer(id, (await ask(id, 'read', lib)).card!, 'always')).code).toBe(200); await idle(id, 2)
     expect((await envs()).map((e) => [e.env, e.folders.map((f) => [f.path, f.access])])).toEqual([['central', []], ['project', [[lib, 'read']]], ['app', []]])

@@ -2,14 +2,15 @@
 import type { ChatEnv } from '@rw/core'
 import type { EnvBlocked, EnvFoldersView, EnvNet } from '@rw/core/contract/envFolders'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useState, type ClipboardEvent, type FormEvent } from 'react'
 import { api } from './api'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { Button, IconButton } from './parts/Button'
 import { Dialog } from './parts/Dialog'
+import { FindBox } from './parts/FindBox'
 import { Segmented } from './parts/Segmented'
-import { SetRow } from './parts/SetRow'
+import { LowSetRow, SetRow } from './parts/SetRow'
 import { qk } from './queries'
 
 /** 앱이 도는 컴퓨터의 홈만 ~로 줄인다. 다른 사용자의 홈을 내 홈처럼 보이지 않게 */
@@ -35,16 +36,33 @@ export function EnvNetwork({ env, net, onSaved }: { env: ChatEnv; net: EnvNet; o
   </>
 }
 
+/** 이름 차례 (숫자는 수로) */
+export const byName = (a: string, b: string): number => a.localeCompare(b, 'en', { numeric: true })
+/** 적은 글에서 사이트 이름들: 쉼표 · 빈칸으로 나누고, 주소면 호스트만. 받을 수 있는 이름인지는 서버가 본다 (envNet.ts siteOf) */
+const hostsOf = (text: string): string[] => [...new Set(text.toLowerCase().split(/[\s,]+/).map((x) => x.replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/[/?#].*$/, '').replace(/:\d+$/, '')).filter(Boolean))]
+/** 찾기와 추가를 함께 하는 입력란: 보일 줄, 추가할 이름, 목록에서 찾는 중인가(걸리는 줄이 있고 아직 사이트 이름 꼴이 아닌 글: 저장할 때 넣지 않는다) */
+export function siteBox(sites: string[], text: string): { rows: string[]; fresh: string[]; finding: boolean } {
+  const hosts = hostsOf(text), rows = sites.filter((s) => !hosts.length || hosts.some((h) => s.includes(h))).sort(byName)
+  return { rows, fresh: hosts.filter((h) => !sites.includes(h)), finding: rows.length > 0 && hosts.length === 1 && !/\.[a-z]{2,}$/.test(hosts[0]!) }
+}
+
 export function NetDialog({ env, net, onClose, onSaved }: { env: ChatEnv; net: EnvNet; onClose(): void; onSaved(): void }) {
   const client = useQueryClient()
   const [all, setAll] = useState(net.all), [packages, setPackages] = useState(net.packages), [sites, setSites] = useState(net.sites), [site, setSite] = useState('')
   const save = useMutation({ mutationFn: (sitesNow: string[]) => api.saveEnvNet({ env, all, packages, sites: sitesNow }), onSuccess: (v: EnvFoldersView) => { client.setQueryData(qk.envFolders, v); onSaved() } })
-  const typed = site.trim(), withTyped = typed && !sites.includes(typed) ? [...sites, typed] : sites
-  const add = (e: FormEvent) => { e.preventDefault(); if (typed) { save.reset(); setSites(withTyped); setSite('') } }
+  const { rows, fresh, finding } = siteBox(sites, site), withTyped = [...sites, ...fresh]
+  const add = (e: FormEvent) => { e.preventDefault(); if (fresh.length) { save.reset(); setSites(withTyped); setSite('') } }
+  /** 한 줄 입력란은 붙여 넣은 줄바꿈을 버려 이름들이 붙는다: 빈칸으로 바꿔 넣는다 */
+  const paste = (e: ClipboardEvent<HTMLInputElement>) => {
+    const text = e.clipboardData.getData('text'), at = e.currentTarget
+    if (!/[\r\n]/.test(text)) return
+    e.preventDefault()
+    setSite(`${site.slice(0, at.selectionStart ?? site.length)}${text.trim().replace(/\s+/g, ' ')}${site.slice(at.selectionEnd ?? site.length)}`)
+  }
   return <Dialog title={t('네트워크', 'Network')} ui="네트워크" onClose={onClose} footer={<>
     <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
-    {/* 적어 두고 「추가」를 누르지 않은 사이트도 함께 저장한다 */}
-    <Button primary data-ui="네트워크 저장" disabled={save.isPending} onClick={() => save.mutate(all ? sites : withTyped)}>{t('저장', 'Save')}</Button>
+    {/* 적어 두고 「추가」를 누르지 않은 사이트도 함께 저장한다. 목록에서 찾는 중인 글은 빼고 (siteBox) */}
+    <Button primary data-ui="네트워크 저장" disabled={save.isPending} onClick={() => save.mutate(all || finding ? sites : withTyped)}>{t('저장', 'Save')}</Button>
   </>}>
     <div className="env-net">
       <div className="field"><span>{t('묻지 않고 접속하는 곳', 'Sites used without asking')}</span>
@@ -56,13 +74,18 @@ export function NetDialog({ env, net, onClose, onSaved }: { env: ChatEnv; net: E
       </div>
       {!all && <>
         <div className="field"><span>{t(`사이트 ${sites.length}`, `Sites ${sites.length}`)}</span>
-          {sites.length > 0 && <div className="set-rows"><div className="set-group">{sites.map((s) => <SetRow key={s} ui="허락한 사이트" item={s} name={<span className="env-path">{s}</span>}>
-            <IconButton data-ui="사이트 제거" aria-label={t(`${s} 제거`, `Remove ${s}`)} data-tip={t('제거', 'Remove')} onClick={() => { save.reset(); setSites(sites.filter((x) => x !== s)) }}>{Icon.x}</IconButton>
-          </SetRow>)}</div></div>}
-          <form className="setup-create env-add-path" onSubmit={add}>
-            <input value={site} placeholder="example.org" aria-label={t('사이트 이름', 'Site name')} data-ui="사이트 이름" onChange={(e) => setSite(e.target.value)} />
-            <Button type="submit" data-ui="사이트 추가" disabled={!typed}>{t('추가', 'Add')}</Button>
-          </form>
+          <div className="set-rows low env-sites">
+            <form className="set-find" onSubmit={add}>
+              <FindBox slash={false} className="set-find-box" value={site} placeholder={t('사이트 찾기 또는 추가', 'Find or add a site')} aria-label={t('사이트 찾기 또는 추가', 'Find or add a site')} data-ui="사이트 이름" onChange={(e) => setSite(e.target.value)} onPaste={paste} />
+              <Button type="submit" data-ui="사이트 추가" disabled={!fresh.length}>{t('추가', 'Add')}</Button>
+            </form>
+            <div className="set-scroll">
+              {rows.map((s) => <LowSetRow key={s} ui="허락한 사이트" item={s} name={s}>
+                <IconButton data-ui="사이트 제거" aria-label={t(`${s} 제거`, `Remove ${s}`)} data-tip={t('제거', 'Remove')} onClick={() => { save.reset(); setSites(sites.filter((x) => x !== s)) }}>{Icon.x}</IconButton>
+              </LowSetRow>)}
+              {!rows.length && <p className="muted set-low-none">{fresh.length ? t('목록에 없습니다. 「추가」를 누르면 들어갑니다', 'Not on the list. Press Add to put it there') : t('추가한 사이트가 없습니다', 'No sites added')}</p>}
+            </div>
+          </div>
         </div>
         <div>
           <label className="ex-check"><input type="checkbox" data-ui="패키지 관리자" checked={packages} onChange={(e) => setPackages(e.target.checked)} />{t('패키지 관리자', 'Package managers')}</label>

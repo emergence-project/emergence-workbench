@@ -4,7 +4,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { envOf } from '@rw/core'
-import { bansOf, chatFoldersOf, checkFolder, foldersLost, gitFiles, hooksOf, foldersAt, holdsWall, refusal, sameAccess, scanCopies, tooWide, toolFolders, wallBrief, wallFor, wallForRun, walls, type ChatFolders } from './envFolders.js'
+import { bansOf, MORE, chatFoldersOf, checkFolder, foldersLost, gitFiles, hooksOf, foldersAt, holdsWall, refusal, sameAccess, scanCopies, tooWide, toolFolders, wallBrief, wallFor, wallForRun, walls, type ChatFolders } from './envFolders.js'
 import type { AddedFolder } from './envFolderParts.js'
 import { KEEP } from './agentCache.js'
 import { homeDenied, readRules, sandboxFor, type SandboxInput } from './agentSandbox.js'
@@ -295,6 +295,29 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
       const w = mk(home, 'nest5/w'), l = path.join(w, 'lib'); fs.symlinkSync(other, l)
       expect(chatFoldersOf({ base: [l, home, lib], added: [], bans: bans(), writes: [w] }).read).toEqual([lib])
       expect(chatFoldersOf({ base: [l], added: [], bans: bans() }).read).toEqual([other])
+    })
+    it('다른 프로젝트 · 앱 코드(more)는 읽기만 열리고, 고치는 폴더 안이거나 열쇠 · 앱 설정을 품으면 뺀다. 지침에는 한 문장만 있다', () => {
+      const w = mk(home, 'nest10/w'), inW = mk(w, 'p2'), p3 = mk(home, 'nest10/p3')
+      const f = chatFoldersOf({ base: [lib], more: [lib, inW, p3, path.join(home, '.config'), home, path.join(home, '.ssh'), cfg], added: [{ path: other, access: 'read' }], bans: bans() })
+      expect([f.read, f.more]).toEqual([[lib, other], [inW, p3].sort()])
+      const { plan, wall } = boxed({ folders: { ...f, more: [p3] } }), was = boxed({ folders: { read: f.read, write: [], files: [] } })
+      expect(reads(`${p3}/a`, plan.filesystem)).toBe(true); expect(reads(`${p3}/a`, was.plan.filesystem)).toBe(false)
+      expect(plan.filesystem.allowWrite).toEqual(was.plan.filesystem.allowWrite); expect(plan.filesystem.denyWrite).toContain(p3); expect(wall.write).toEqual(was.wall.write)
+      for (const x of [`${home}/.ssh/id`, `${cfg}/app-key`, `${home}/Documents/x`]) expect(reads(x, plan.filesystem), x).toBe(false)
+      const c = ctx({ scope: { kind: 'app' }, rid: '_app', wall: () => wall })
+      expect([judge(c, 'Read', { file_path: `${p3}/a` }).kind, judge(c, 'Edit', { file_path: `${p3}/a` }).kind]).toEqual(['allow', 'deny'])
+      const say = wallBrief(false, false, f); expect(say).toContain(MORE); expect(say).not.toContain(p3); expect(wallBrief(false, false, { ...f, more: undefined } as ChatFolders)).not.toContain(MORE)
+      expect(foldersLost({ read: [lib], write: [], files: [], more: [p3] }, { read: [lib], write: [], files: [] })).toBe(true)
+      expect(foldersLost({ read: [inW], write: [], files: [] }, { read: [w], write: [], files: [] })).toBe(false)
+      const lost = (now: Partial<ChatFolders>) => foldersLost({ read: [], write: [inW], files: [] }, { read: [], write: [w], files: [], ...now })
+      expect([lost({}), lost({ read: [inW] })]).toEqual([false, true])
+    })
+    it('작업 폴더가 읽는 저장소의 worktree여도 커밋이 쓰는 본체의 자리는 막지 않는다', () => {
+      const main = mk(home, 'nest11/main'), cwd = path.join(home, 'nest11/wt'), g = (...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.test', ...a], { cwd: main, stdio: 'pipe' })
+      g('init', '-q'); fs.mkdirSync(path.join(main, 'src')); g('commit', '-q', '--allow-empty', '-m', 'x'); g('worktree', 'add', '-q', cwd)
+      const f = boxed({ cwd, folders: { read: [], write: [], files: [], more: [main] } }).plan.filesystem, deny = f.denyWrite.map(globbed), blocked = (p: string) => deny.some((d) => d.test(path.join(main, p)))
+      expect(['.git/objects/ab/c', '.git/refs/heads/wt', 'src/a', '.git/hooks/x'].map(blocked)).toEqual([false, false, true, true])
+      expect(f.allowWrite).not.toContain(main)
     })
     it('git의 훅 폴더(core.hooksPath)는 셸처럼 파일 도구도 고치지 못한다', async () => {
       const w = mk(home, 'nest6/w'), hooks = mk(w, '.husky/_'); execFileSync('git', ['init', '-q'], { cwd: w }); execFileSync('git', ['config', 'core.hooksPath', '.husky/_'], { cwd: w })

@@ -44,7 +44,7 @@ export function envNote(it: EnvCard): string {
 }
 const shown = (it: EnvCard) => {
   const what = it.want === 'site' ? t('사이트', 'Site') : it.want === 'read' ? t('폴더 읽기', 'Read folder') : t('폴더 읽기와 수정', 'Read and edit folder')
-  return `${it.answer === 'denied' ? t('거절함', 'Refused') : it.answer === 'chat' ? t('이 대화만 허락함', 'Allowed in this conversation') : t('이 환경에 늘 허락함', 'Allowed in this environment')} · ${what} · ${it.place}`
+  return `${it.answer === 'denied' ? t('거절함', 'Refused') : it.answer === 'chat' ? t('이 대화만 허락함', 'Allowed in this conversation') : t('환경에 추가함', 'Added to the environment')} · ${what} · ${it.place}`
 }
 
 export abstract class EnvAskChats extends InfoChats {
@@ -91,7 +91,7 @@ export abstract class EnvAskChats extends InfoChats {
     }
     if (refusedOf(c, want, f.path)) return { say: AGAIN }
     const has = this.foldersOf(c), cwd = realAt(c.worktree ?? this.deps.project(c.rid).repo)
-    if ([cwd, ...(has?.write ?? []), ...(want === 'read' ? has?.read ?? [] : [])].some((x) => within(f.path, x))) return { say: `${f.path} is already open for ${want === 'read' ? 'reading' : 'editing'}. If it was just added, it opens from your next turn.` }
+    if ([cwd, ...(has?.write ?? []), ...(want === 'read' ? [...(has?.read ?? []), ...(has?.more ?? [])] : [])].some((x) => within(f.path, x))) return { say: `${f.path} is already open for ${want === 'read' ? 'reading' : 'editing'}. If it was just added, it opens from your next turn.` }
     return { place: f.path }
   }
 
