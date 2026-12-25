@@ -172,6 +172,8 @@ export const DEFAULT_SCREENS = [
   ['agent-jobs', '#/agent/{done}', '작업 현황 백그라운드', '작업 현황 칸 버튼'],
   // 앱이 다시 켜지며 끊긴 명령 (11/30 「앱 다시 시작 · 반영 대기」): 끝난 대화의 끝에 결과 없이 끊긴 명령 둘과 멈춤 줄을 넣는다 (shots.mjs)
   ['agent-restarted', '#/agent/{done}', '끊긴 명령'],
+  // 한도에 걸려 다른 에이전트에 넘긴 대화 (명세 137): 넘김 상태 · 이어서 하는 대화 링크 · 묻지 않고 남겨 둔 카드 (shots.mjs)
+  ['agent-handed', '#/agent/{done}', '넘겨받은 대화로', '이 대화 칸 버튼'],
   // 노트를 고치고 끝난 대화와 바뀐 곳 패널 (#232). 오른쪽 사이드바 머리줄의 변경사항 단추를 눌러 연다 (11/23, 11/29 머리줄)
   ['agent-changes', '#/agent/{done}', '바뀐 곳', '변경사항 칸 버튼'],
   // 앱 고치기 대화 (2단계 10/21): 작업 폴더에서 파일 하나를 고치고 PR을 연 대화 (shots.mjs, {appchat})
@@ -667,6 +669,7 @@ export const PHONE_SCREENS = [
   ['phone-chats', '#/agent', '폰 대화 목록'],
   ['phone-chat', '#/agent/{done}', '지시 보내기'],
   ['phone-answer', '#/agent/{done}', '에이전트 답'],
+  ['phone-agent-handed', '#/agent/{done}', '대화에 보낸 말'],
   ['phone-project', '#/r/{rid}', '작업 화면'],
   ['phone-note', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '노트 본문'],
   ['phone-feedback', '#/feedback', '피드백 표'],

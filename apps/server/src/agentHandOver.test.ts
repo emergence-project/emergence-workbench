@@ -1,0 +1,251 @@
+// 다른 에이전트로 넘기기 (명세 137 PR 1, C13). 진짜 계정은 쓰지 않는다
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { autoOf, DEFAULT_AGENT_SETTINGS, normalizeAgentSettings, type AgentSettings } from '@rw/core'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CentralChats } from './agentCentral.js'
+import type { AgentRunner, RunEvent, RunInput, ToolDecision } from './agentChats.js'
+import type { SendBody, Stored } from './agentChatsBase.js'
+import { setLimitsFile } from './agentLimits.js'
+import { setAppBox } from './appBox.js'
+import { sampleAppWork, type AppWork } from './appWorktree.js'
+import { ClaudeAccounts } from './claudeAccounts.js'
+import { inGitBox, useGitBox } from './gitBox.js'
+import { NextAccounts } from './nextAccounts.js'
+
+const HOUR = 3_600_000
+const LIMIT = "You've hit your 5-hour limit · resets in 2h"
+const jwt = (claims: object) => `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.x`
+
+describe('다른 에이전트로 넘기기 (C13)', () => {
+  let dir: string, claude: RunInput[], codex: RunInput[], onClaude: (i: RunInput) => string | undefined, onCodex: (i: RunInput) => Promise<string | void>, disposed: string[]
+  const made: CentralChats[] = []
+  const runner = (seen: RunInput[], on: (i: RunInput) => Promise<string | void>): AgentRunner => async function* (input): AsyncIterable<RunEvent> {
+    seen.push(input)
+    yield { type: 'session', id: `${seen === claude ? 'c' : 'x'}${seen.length}` }
+    const error = await on(input)
+    if (error) { yield { type: 'result', ok: false, error }; return }
+    yield { type: 'text', text: '한 것: 판정 함수\n남은 것: 시험' }
+    yield { type: 'result', ok: true }
+    // 진짜 실행기처럼 닫을 때까지 열려 있다
+    for await (const m of input.inbox!) { seen.push({ ...input, prompt: m.prompt }); yield { type: 'text', text: '이어서 함' }; yield { type: 'result', ok: true } }
+  }
+  const make = (o: { app?: Partial<AppWork>; settings?: AgentSettings } = {}) => {
+    const home = path.join(dir, 'home'), config = path.join(dir, 'config'), opts = { cli: () => '/usr/bin/true', home }
+    const accounts = { claude: new ClaudeAccounts(config, opts), codex: new ClaudeAccounts(config, { ...opts, kind: 'codex' as const }) }
+    const next = new NextAccounts(path.join(dir, 'next.json'), accounts)
+    const app: AppWork = { ...sampleAppWork(path.join(config, 'agent-worktrees')), dispose: async (d) => { disposed.push(d) }, ...o.app }
+    const chats = new CentralChats({ dir: path.join(dir, 'chats'), runner: runner(claude, async (i) => onClaude(i)), others: { codex: runner(codex, (i) => onCodex(i)) }, limit: 8, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, settings: () => o.settings ?? DEFAULT_AGENT_SETTINGS, accounts, next, app })
+    made.push(chats)
+    return { chats, next }
+  }
+  const stored = (chats: CentralChats, id: string): Stored => Reflect.get(chats, 'chats').get(id)
+  const all = (chats: CentralChats): Stored[] => [...Reflect.get(chats, 'chats').values()]
+  const wait = (c: Stored) => c.jobs?.find((j) => j.limit && j.state === 'running')
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-hand-')); claude = []; codex = []; disposed = []; onClaude = () => undefined; onCodex = async () => {}
+    const home = path.join(dir, 'home'); fs.mkdirSync(path.join(home, '.codex'), { recursive: true })
+    fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'a@example.com', organizationType: 'claude_max', billingType: 'stripe_subscription' } }))
+    fs.writeFileSync(path.join(home, '.codex', 'auth.json'), JSON.stringify({ auth_mode: 'chatgpt', tokens: { id_token: jwt({ email: 'b@example.com', 'https://api.openai.com/auth': { chatgpt_plan_type: 'plus' } }) } }))
+    setLimitsFile(path.join(dir, 'limits.json'))
+    for (const k of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CONFIG_DIR', 'OPENAI_API_KEY', 'CODEX_API_KEY', 'CODEX_HOME']) vi.stubEnv(k, undefined)
+  })
+  afterEach(() => { vi.unstubAllEnvs(); setAppBox(false); useGitBox(undefined); for (const c of made.splice(0)) c.stopAll(); setLimitsFile(undefined); fs.rmSync(dir, { recursive: true, force: true }) })
+
+  const CODEX = [{ kind: 'codex' as const, id: 'default', upTo: 80 }]
+  /** 맡긴 일 하나가 파일을 고치다 한도에 걸린다 */
+  const limited = async (chats: CentralChats, more: { taken?: boolean; more?: Partial<Stored> } = {}) => {
+    onClaude = (i) => { fs.writeFileSync(path.join(i.cwd, 'half.txt'), '반쯤'); return LIMIT }
+    const id = chats.create({ rid: '_app', text: '판정 함수를 고치고 시험을 붙여 줘', title: '판정 고치기' }).id, c = stored(chats, id)
+    if (more.taken !== false) c.taken = true
+    Object.assign(c, { pr: { number: 7, url: 'https://github.com/o/r/pull/7' }, changed: ['src/judge.ts'], todos: [{ text: '시험 붙이기', state: 'pending' }], ...more.more })
+    await vi.waitFor(() => expect(c.state === 'error' || !!c.handedTo).toBe(true))
+    onClaude = () => undefined
+    return c
+  }
+  const heir = async (chats: CentralChats, c: Stored) => {
+    await vi.waitFor(() => expect(c.handedTo).toBeTruthy())
+    const r = stored(chats, c.handedTo!.id)
+    await vi.waitFor(() => expect(['idle', 'error']).toContain(r.state))
+    return r
+  }
+
+  it('같은 작업 폴더 · 브랜치 · PR에서 잇고, 마지막 지시 · 한 것 · 남은 것 · 바뀐 파일을 넘긴다', async () => {
+    const { chats, next } = make(); next.set(CODEX)
+    const c = await limited(chats), cwd = claude[0]!.cwd, branch = stored(chats, c.id).branch ?? undefined
+    const r = await heir(chats, c)
+    expect(codex).toHaveLength(1)
+    expect(codex[0]!.cwd).toBe(cwd)
+    expect(fs.readFileSync(path.join(codex[0]!.cwd, 'half.txt'), 'utf8')).toBe('반쯤')
+    expect(r).toMatchObject({ agent: 'codex', title: '판정 고치기', taken: true, pr: { number: 7 }, worktree: cwd, handedFrom: c.id })
+    expect(branch).toBeUndefined() // 앞 대화는 폴더 · 브랜치 · PR을 놓는다
+    expect([c.worktree, c.pr, c.taken]).toEqual([undefined, undefined, undefined])
+    for (const s of ['판정 함수를 고치고 시험을 붙여 줘', 'src/judge.ts', '시험 붙이기', 'git status', '#7']) expect(codex[0]!.prompt).toContain(s)
+    expect(chats.get(c.id)).toMatchObject({ state: 'idle', handedTo: r.id })
+    expect(chats.get(c.id).items.at(-1)).toMatchObject({ kind: 'talk', what: 'open', to: { id: r.id } })
+    expect(r.items.find((x) => x.kind === 'user')).toMatchObject({ auto: true })
+  })
+
+  it('앞 대화는 한도가 풀려도, 앱이 다시 켜져도 같은 일을 다시 하지 않는다', async () => {
+    const { chats, next } = make(); next.set(CODEX)
+    const c = await limited(chats), r = await heir(chats, c)
+    expect(wait(c)).toBeUndefined()
+    chats.tickLimits(Date.now() + 3 * HOUR)
+    expect(() => chats.send(c.id, { text: '보고해 줘' })).toThrow(/판정 고치기/)
+    chats.stopAll()
+    const again = make().chats
+    again.resumeRestarted(); again.tickLimits(Date.now() + 9 * HOUR)
+    expect(claude).toHaveLength(1)
+    expect(codex).toHaveLength(1)
+    expect(stored(again, r.id).worktree).toBe(r.worktree)
+    expect(all(again)).toHaveLength(2)
+  })
+
+  it('넘기는 도중에 꺼지면 다시 켠 뒤 한 번만 넘긴다. 두 대화가 같은 폴더를 갖지 않는다', async () => {
+    const { chats, next } = make(); next.set(CODEX)
+    const c = await limited(chats), r = await heir(chats, c)
+    chats.stopAll()
+    // 넘길 준비를 적은 뒤, 첫 말을 보내기 전에 꺼진 모습
+    const file = path.join(dir, 'chats', `${r.id}.json`), x = JSON.parse(fs.readFileSync(file, 'utf8'))
+    fs.writeFileSync(file, JSON.stringify({ ...x, items: [], state: 'idle', handing: true, sessionId: undefined }))
+    const again = make().chats
+    again.resumeRestarted()
+    await vi.waitFor(() => expect(codex).toHaveLength(2))
+    const holders = all(again).filter((o) => o.worktree)
+    expect(holders).toHaveLength(1)
+    expect(codex[1]!.cwd).toBe(codex[0]!.cwd)
+    expect(claude).toHaveLength(1)
+    expect(disposed).toEqual([])
+  })
+
+  it('권한이 넓어지지 않는다: 앞 대화와 Codex 설정 가운데 좁은 쪽. 늘 허락은 옮기지 않는다', async () => {
+    const wide = normalizeAgentSettings({ per: { codex: { trust: 'auto' } } }), { chats, next } = make({ settings: wide }); next.set(CODEX)
+    const c = await limited(chats, { more: { mode: 'ask', modeBy: 'pick', auto: { read: true, run: false, web: false }, alwaysKeys: [{ key: 'run:curl', label: 'curl' }], riskOk: 'abc' } })
+    const r = await heir(chats, c)
+    expect(r.mode).toBe('ask')
+    expect(autoOf(r)).toMatchObject({ run: false, web: false })
+    expect([r.alwaysKeys, r.riskOk, c.riskOk]).toEqual([undefined, undefined, undefined])
+    const strict = make(); strict.next.set(CODEX) // Codex의 처음 설정은 묻기
+    const d = await limited(strict.chats), s = await heir(strict.chats, d)
+    expect(d.mode).toBe('auto')
+    expect(s.mode).toBe('ask')
+  })
+
+  it('사용자가 직접 연 대화 · 읽기만 대화는 다른 에이전트로 넘기지 않고 기다린다', async () => {
+    const { chats, next } = make(); next.set(CODEX)
+    for (const c of [await limited(chats, { taken: false }), await limited(chats, { more: { write: 'read' } })]) {
+      expect(wait(c)).toBeTruthy()
+      expect(c.handedTo).toBeUndefined()
+    }
+    expect(codex).toHaveLength(0)
+  })
+
+  it.runIf(process.platform === 'darwin' && process.env.SANDBOX_RUNTIME !== '1')('격리에 든 작업 폴더는 격리가 없는 Codex에 넘기지 않는다', async () => {
+    vi.stubEnv('RW_AGENT_SANDBOX', undefined)
+    const base = sampleAppWork(path.join(dir, 'config', 'agent-worktrees'))
+    const { chats, next } = make({ app: { prepare: async (id) => { const w = await base.prepare(id); fs.mkdirSync(path.join(w.dir, '.git'), { recursive: true }); return w } } }); next.set(CODEX)
+    setAppBox(true); useGitBox(path.join(dir, 'config'))
+    const c = await limited(chats)
+    expect(inGitBox(c.worktree!)).toBe(true)
+    expect(wait(c)).toBeTruthy()
+    expect(codex).toHaveLength(0)
+    // 까닭은 격리뿐이다: 격리를 끄면 같은 일이 넘어간다
+    setAppBox(false)
+    c.jobs = c.jobs!.map((j) => (j.limit ? { ...j, limit: { at: new Date(0).toISOString() } } : j))
+    chats.tickLimits()
+    await heir(chats, c)
+    expect(codex).toHaveLength(1)
+  })
+
+  it('사용자가 앞 대화에 다시 말하면 일을 되찾는다. 이은 대화가 일하는 중이면 거절한다', async () => {
+    let free = () => {}
+    const { chats, next } = make(); next.set(CODEX)
+    onCodex = () => new Promise<void>((r) => { free = r })
+    const c = await limited(chats)
+    await vi.waitFor(() => expect(codex).toHaveLength(1))
+    const r = stored(chats, c.handedTo!.id), say = () => chats.send(c.id, { text: '내가 이어서 말할게', typed: true } as SendBody)
+    expect(say).toThrow(/판정 고치기/)
+    free()
+    await vi.waitFor(() => expect(r.state).toBe('idle'))
+    say()
+    await vi.waitFor(() => expect(claude).toHaveLength(2))
+    expect(claude[1]!.cwd).toBe(codex[0]!.cwd)
+    expect(claude[1]!.prompt).toContain('내가 이어서 말할게')
+    expect(claude[1]!.prompt).toContain('git status')
+    expect(c).toMatchObject({ pr: { number: 7 }, taken: true })
+    expect([c.handedTo, r.worktree, r.pr, r.handedTo?.id]).toEqual([undefined, undefined, undefined, c.id])
+  })
+
+  it('이은 대화를 지우면 작업 폴더를 버리지 않고 앞 대화에 돌려준다', async () => {
+    const { chats, next } = make(); next.set(CODEX)
+    const c = await limited(chats), r = await heir(chats, c), at = r.worktree
+    chats.remove(r.id)
+    expect(disposed).toEqual([])
+    expect(c).toMatchObject({ worktree: at, pr: { number: 7 } })
+    expect(c.handedTo).toBeUndefined()
+  })
+
+  it('허락 카드가 뜰 일은 기다리지 않고 남기고, Claude의 한도가 풀리면 Claude가 그 일을 잇는다', async () => {
+    const { chats, next } = make(); next.set(CODEX)
+    let got: ToolDecision | undefined
+    onCodex = async (i) => { got = await i.canUseTool('Bash', { command: 'curl -X POST https://example.com/hook' }) }
+    const c = await limited(chats), r = await heir(chats, c)
+    expect(got).toMatchObject({ allow: false, message: expect.stringContaining('left') })
+    expect(got).toMatchObject({ message: expect.not.stringContaining('The user declined') })
+    expect(r.items.find((x) => x.kind === 'ask')).toMatchObject({ answer: 'deny', left: true })
+    expect(chats.get(r.id).wait).toBeUndefined()
+    expect(wait(r)).toBeTruthy()
+    chats.tickLimits(Date.now() + HOUR)
+    expect(claude).toHaveLength(1)
+    // Claude의 한도가 풀렸다
+    chats.tickLimits(Date.now() + 2 * HOUR + 60_000); await vi.waitFor(() => { chats.tickLimits(Date.now() + 2 * HOUR + 60_000); expect(claude).toHaveLength(2) })
+    expect(claude[1]!.prompt).toContain('curl -X POST https://example.com/hook')
+    expect(claude[1]!.sessionId).toBe('c1')
+    expect(claude[1]!.cwd).toBe(codex[0]!.cwd)
+    expect(all(chats)).toHaveLength(2)
+    expect(codex).toHaveLength(1)
+    expect(r.left).toBeUndefined()
+  })
+
+  it('정한 만큼 써서 정리한 대화는 에이전트를 닫은 뒤에 넘긴다', async () => {
+    const { chats, next } = make(); next.set(CODEX)
+    let free = () => {}
+    const id = chats.create({ rid: '_app', text: '판정 함수를 고쳐 줘' }).id, c = stored(chats, id)
+    c.taken = true
+    await vi.waitFor(() => expect(c.state).toBe('idle')) // 차례는 끝났지만 에이전트는 열려 있다
+    expect(Reflect.get(chats, 'sessions').has(id)).toBe(true)
+    c.jobs = [{ id: 'limit-1', kind: 'command', title: '이어 감', state: 'running', started: new Date().toISOString(), limit: { at: new Date(0).toISOString() } } as never]
+    next.markFull({ kind: 'claude', id: 'default' }, Date.now() + HOUR)
+    onCodex = () => new Promise<void>((r) => { free = r })
+    chats.tickLimits()
+    await vi.waitFor(() => expect(codex).toHaveLength(1))
+    expect(Reflect.get(chats, 'sessions').has(id)).toBe(false)
+    expect(claude).toHaveLength(1)
+    free()
+  })
+
+  it('사용자가 이은 대화에 직접 말하면 그때부터 카드를 띄운다', async () => {
+    const { chats, next } = make(); next.set(CODEX)
+    const c = await limited(chats), r = await heir(chats, c)
+    expect(r.leaveCards).toBe(true)
+    chats.send(r.id, { text: '이것도 해 줘', typed: true } as SendBody)
+    expect(r.leaveCards).toBeUndefined()
+  })
+
+  it('넘기지 못하면 일이 앞 대화에 그대로 남고 다시 해 본다', async () => {
+    const { chats, next } = make()
+    const c = await limited(chats), at = c.worktree
+    next.set(CODEX)
+    const begin = vi.spyOn(chats as unknown as { begin(): void }, 'begin').mockImplementation(() => { throw new Error('열지 못함') })
+    c.jobs = c.jobs!.map((j) => (j.limit ? { ...j, limit: { at: new Date(0).toISOString() } } : j))
+    chats.tickLimits()
+    expect(c).toMatchObject({ worktree: at, pr: { number: 7 }, taken: true })
+    expect(c.handedTo).toBeUndefined()
+    expect(wait(c)!.limit!.fails).toBe(1)
+    expect(all(chats)).toHaveLength(1)
+    begin.mockRestore()
+    chats.tickLimits()
+    expect((await heir(chats, c)).worktree).toBe(at)
+  })
+})

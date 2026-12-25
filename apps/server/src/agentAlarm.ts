@@ -10,7 +10,7 @@
 import type { Chat } from '@rw/core/contract/agentChats'
 import type { AlarmBody, AlarmSet } from '@rw/core/contract/agentAlarm'
 import { LIVE, now, waitCard, wireOf, type SendBody, type Stored } from './agentChatsBase.js'
-import { NextChats } from './agentNextChats.js'
+import { HandChats } from './agentHandOver.js'
 import { clockOf } from './agentLimitTime.js'
 import { lineOf, pendingWait, putAlarm, type StoredJob } from './agentJobs.js'
 import { t } from './i18n.js'
@@ -31,7 +31,7 @@ export { clockOf }
 
 const alarmPrompt = (j: AlarmJob) => `[Automatic message from the app, not from the user: the time you set with wake_later at ${j.started} has passed.] Check now: ${j.alarm.check}\nIf it is still running, estimate the time left from its progress, call wake_later again and end your turn in one line. If it finished or failed, continue the work with the result.`
 
-export abstract class AlarmChats extends NextChats {
+export abstract class AlarmChats extends HandChats {
   private alarmTimer?: ReturnType<typeof setTimeout>
 
   setAlarm(id: string, b: AlarmBody): AlarmSet {

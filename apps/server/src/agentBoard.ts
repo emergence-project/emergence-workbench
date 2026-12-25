@@ -10,6 +10,7 @@ import { LIVE, type Stored } from './agentChatsStored.js'
 import { kidReport, oneLine } from './agentCentralDigest.js'
 import { pendingWait } from './agentJobs.js'
 import { kidOf } from './agentKid.js'
+import { AGENT_NAME } from './agentKinds.js'
 import { t } from './i18n.js'
 import { scanTasks } from './tasks.js'
 import type { Workbench } from './workbench.js'
@@ -61,6 +62,7 @@ function lastText(items: readonly ChatItem[]): string | undefined {
 /** 「지금」: 앞에 있는 것이 이긴다 */
 function nowOf(c: Stored, row: ReturnType<typeof rowOf>, error: string | undefined, limit: { until?: string } | undefined): string | undefined {
   if (row.waiting) return firstLine(row.waiting.text, NOW_CHARS)
+  if (c.handedTo) return t(`${AGENT_NAME[c.handedTo.agent]}에 넘김`, `Handed over to ${AGENT_NAME[c.handedTo.agent]}`)
   const wait = limit && pendingWait(c)
   if (wait) return t(`사용량 한도로 멈춤. ${wait.title}`, `Stopped by the usage limit. ${wait.title}`)
   if (limit) return limit.until ? t(`사용량 한도로 멈춤. ${limit.until}에 풀립니다`, `Stopped by the usage limit. It resets at ${limit.until}`) : t('사용량 한도로 멈춤', 'Stopped by the usage limit')

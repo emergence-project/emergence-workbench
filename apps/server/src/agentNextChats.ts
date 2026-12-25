@@ -53,15 +53,15 @@ export abstract class NextChats extends TakeChats {
     const list = this.next_.list()
     return this.entrusted(c) && list.length ? list.find((x) => keyOfAccount(x) === keyOfAccount(a))?.upTo ?? NEXT_UP_TO : NEXT_MAX
   }
-  /** 이 대화를 이을 수 있는 계정의 차례: 지금 계정, 그다음 목록. 다른 에이전트의 계정은 뺀다 */
+  /** 이 대화를 이을 수 있는 계정의 차례: 지금 계정, 그다음 목록. 다른 에이전트의 계정은 agentHandOver.ts가 더한다 */
   protected candidates(c: Stored): (AccountKey & { upTo: number })[] {
     const cur = this.accountKey(c)
     if (!cur) return []
     return [{ ...cur, upTo: this.upToOf(c, cur) }, ...this.next_.list().filter((a) => keyOfAccount(a) !== keyOfAccount(cur) && a.kind === cur.kind && !this.next_.why(a))]
   }
-  private choose(c: Stored, at: number): AccountKey | undefined { return this.candidates(c).find((a) => this.next_.room(a, a.upTo, at)) }
+  protected choose(c: Stored, at: number): AccountKey | undefined { return this.candidates(c).find((a) => this.next_.room(a, a.upTo, at)) }
   /** 이을 수 있는 계정이 처음 생기는 때 */
-  private freeAt(c: Stored, at: number): number {
+  protected freeAt(c: Stored, at: number): number {
     const all = this.candidates(c).map((a) => this.next_.freeAt(a, a.upTo) ?? at + UNKNOWN_MS).filter((x) => x > at)
     return all.length ? Math.min(...all) : at + UNKNOWN_MS
   }
@@ -137,10 +137,10 @@ export abstract class NextChats extends TakeChats {
     if (Date.parse(j.limit.at) > at || waitCard(c)) return
     const to = this.choose(c, at)
     if (!to) { this.setWait(c, this.freeAt(c, at)); this.touch(c); return }
-    if (!this.clear(to, at)) return
+    if (!this.clear(to, at) || !this.ready(c, to)) return
     const was = this.woke.get(keyOfAccount(to))
     this.woke.set(keyOfAccount(to), { chat: c.id, at })
-    try { this.goOn(c, to) } catch (e) {
+    try { this.woke.set(keyOfAccount(to), { chat: this.goOn(c, to), at }) } catch (e) {
       // 보내지 못한 것은 계정을 써 본 것이 아니다
       if (was) this.woke.set(keyOfAccount(to), was); else this.woke.delete(keyOfAccount(to))
       const fails = (j.limit.fails ?? 0) + 1, why = lineOf(e instanceof Error ? e.message : String(e), 160) ?? ''
@@ -150,12 +150,18 @@ export abstract class NextChats extends TakeChats {
     }
   }
 
-  /** 같은 대화를 그 계정으로 잇는다 (다른 계정이면 세션을 옮겨서) */
-  protected goOn(c: Stored, to: AccountKey): void {
-    const moved = to.id !== (c.account ?? DEFAULT_ACCOUNT), stopped = c.state === 'error'
+  /** 한도로 멈추며 끊긴 명령이 있으면: 먼저 상태를 보라는 안내 */
+  protected cutOf(c: Stored): string {
+    if (c.state !== 'error') return ''
     let end = c.items.length
     while (end > 0 && (c.items[end - 1]!.kind === 'error' || c.items[end - 1]!.kind === 'result')) end--
-    const cut = stopped ? interruptedPrompt(interruptedCommands(c.items.slice(0, end)), 'limit') : ''
+    return interruptedPrompt(interruptedCommands(c.items.slice(0, end)), 'limit')
+  }
+  /** 지금 이 계정으로 이어도 되나 (아니면 이어 가기는 그대로 남아 다음에 다시 본다) */
+  protected ready(_c: Stored, _to: AccountKey): boolean { return true }
+  /** 같은 대화를 그 계정으로 잇는다 (다른 계정이면 세션을 옮겨서). 돌려주는 것 = 일을 잇는 대화 */
+  protected goOn(c: Stored, to: AccountKey): string {
+    const moved = to.id !== (c.account ?? DEFAULT_ACCOUNT), cut = this.cutOf(c)
     if (moved) switchAccount(c, to.id, this.deps.accounts)
     const text = moved
       ? t('사용량 한도 때문에 다른 계정으로 바꿨습니다. 멈춘 데서 이어서 해 주세요.', 'Switched to another account because of the usage limit. Please continue where you stopped.')
@@ -163,6 +169,7 @@ export abstract class NextChats extends TakeChats {
     super.send(c.id, { text, app: true }, this.againPrompt(c, text, cut))
     this.closeWait(c, 'done')
     this.markApp(c)
+    return c.id
   }
 
   /** 방금 보낸 줄은 앱의 말이다: 마지막 지시로 세지 않고, 되돌릴 자리도 두지 않는다 */
