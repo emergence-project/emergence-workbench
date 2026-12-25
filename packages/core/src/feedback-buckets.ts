@@ -1,4 +1,4 @@
-import type { FeedbackItem, FeedbackState, FeedbackStatus, FeedbackVerdict, FeedbackVerdictEntry } from './contract/feedback.js'
+import type { FeedbackDoneWhen, FeedbackItem, FeedbackState, FeedbackStatus, FeedbackVerdict, FeedbackVerdictEntry } from './contract/feedback.js'
 
 /**
  * 피드백 항목이 누구 차례인지 (피드백 화면 · 왼쪽 띠 · pnpm agent:feedback이 같은 규칙을 쓴다).
@@ -93,13 +93,37 @@ export const stateOf = (item: FeedbackItem): FeedbackState | '대기' => {
 const CONFIRM_DAYS = 7
 const recent = (e: FeedbackItem, now: number) => now - new Date(`${e.date}T00:00`).getTime() < CONFIRM_DAYS * 86_400_000
 /**
+ * 완료 조건 한 줄의 표시 (12/25 피드백 13:44 「일부 반영 9/10인데 체크가 하나도 없어」): 일부 반영의 수 · 줄의 ✓ · 단계 줄 「앱에 반영」이 이 한 규칙을 쓴다.
+ * - app: 앱에서 확인함 · approved: 사용자가 승인함 · shipped: PR에서 통과했고 고침이 지금 앱에 들어 있음 (inApp === true)
+ * - pr: PR에서 통과했지만 고침이 아직 앱에 없거나 모름 · none: 아직
+ * ✓는 앞의 셋(doneLineChecked)이다. 일부 반영의 수(partlyDone)는 none이 아닌 줄이라 「PR 통과」로 부른다: PR에서 통과한 줄은 업데이트를 기다릴 뿐 남은 일이 아니다 (12/23)
+ */
+export type DoneLineMark = 'app' | 'approved' | 'shipped' | 'pr' | 'none'
+export function doneLineMark(d: FeedbackDoneWhen, at: { approved?: boolean; inApp?: boolean } = {}): DoneLineMark {
+  if (d.app) return 'app'
+  if (at.approved) return 'approved'
+  if (d.pr) return at.inApp === true ? 'shipped' : 'pr'
+  return 'none'
+}
+export const doneLineChecked = (m: DoneLineMark): boolean => m === 'app' || m === 'approved' || m === 'shipped'
+/**
+ * 처리 기록이 가리키는 고침: commit, 없으면 처리 첫 줄의 「(#n)」을 "#n"으로 (화면의 결론 칸이 PR 번호를 읽는 자리와 같다).
+ * 서버가 「지금 앱에 들어 있나」(inApp)를 이것으로 본다: commit 없이 처리 첫 줄에만 PR을 적은 처리도 ✓가 붙게 (12/25)
+ */
+export function handledRef(st: Pick<FeedbackStatus, 'commit' | 'note'> | undefined): string | undefined {
+  if (!st) return undefined
+  if (st.commit?.trim()) return st.commit
+  const pr = /\(#(\d+)\)/.exec((st.note ?? '').split('\n')[0]!)?.[1]
+  return pr ? `#${pr}` : undefined
+}
+/**
  * 일부만 된 반영 (12/23 사용자 결정 「완료 조건이 다 체크되지 않았다면 피드백은 완료된 것이 아니다」): 반영으로 적었는데 통과 표시(pr · app)가 없는 완료 조건이 남았다.
  * 통과한 수와 전체 수를 돌려준다. 다 통과했거나 완료 조건이 없는 처리(옛 양식)는 undefined.
  * PR에서 통과했지만 아직 앱에 들어가지 않은 줄은 남은 것으로 세지 않는다: 업데이트를 기다릴 뿐 에이전트가 더 할 일이 없다
  */
 export function partlyDone(e: Pick<FeedbackItem, 'status'>): { met: number; total: number } | undefined {
   const done = e.status?.state === '반영' ? e.status.done_when ?? [] : []
-  const met = done.filter((d) => d.pr || d.app).length
+  const met = done.filter((d) => doneLineMark(d) !== 'none').length
   return met < done.length ? { met, total: done.length } : undefined
 }
 /**

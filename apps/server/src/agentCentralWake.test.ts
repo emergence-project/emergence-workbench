@@ -512,6 +512,30 @@ describe('중앙을 저절로 깨우기', () => {
     chats.stopAll()
   })
 
+  // 12/25 피드백 「파일 잠금」: 일하는 중인 하위 대화는 합침을 보지 않아, 합친 뒤에도 그 PR이 고친 파일을 계속 잡았다
+  it('일하는 중인 하위 대화의 PR이 합쳐져도 merged를 적고, 중앙에 알리는 것은 차례가 끝난 뒤에', async () => {
+    let merged = false
+    const base = sampleAppWork(path.join(os.tmpdir(), 'rw-wake-wt2'))
+    const app: AppWork = { ...base, async prMerged(_d, _b, number) { return merged ? { number: number ?? 234, sha: 'abd' } : undefined } }
+    const { chats, c } = await make(60_000, app)
+    const kid = await chats.openKid({ role: 'app', title: '버튼', task: '고쳐' })
+    await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('idle'))
+    await chats.appSubmit(kid.id, { title: '버튼 고침', body: 'b' })
+    chats.talk('알겠어')
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    const stored = (chats as unknown as { chats: Map<string, { state: string; merged?: string }> }).chats.get(kid.id)!
+    stored.state = 'running'
+    merged = true
+    await chats.tickCentral()
+    expect(stored.merged).toBe('abd')
+    expect(chats.flushWakes()).toBe(false)
+    stored.state = 'idle'
+    await chats.tickCentral()
+    expect(chats.flushWakes()).toBe(true)
+    expect(centralPrompts().at(-1)).toContain('its pull request was merged')
+    chats.stopAll()
+  })
+
   it('크리티컬 목록: 지우기 · 내보내기 · 연구 노트 고치기 · 합치기 · 다시 시작 · 계정은 크리티컬, 일반 명령 · 앱 계획은 아님', () => {
     const ask = (tool: string, summary: string, does?: 'edit' | 'delete' | 'outside') => ({ kind: 'ask' as const, at: '', id: 'a', tool, summary, ...(does && { does }) })
     expect(criticalOf(ask('Bash', 'pnpm test'), { rid: '_app' })).toBeUndefined()

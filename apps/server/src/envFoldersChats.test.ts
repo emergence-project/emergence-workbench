@@ -237,6 +237,30 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 API', () => {
       expect(of((await call(app, 'GET', '')).body, 'app')[0]!.problem).toBeTruthy()
     } finally { await app.close() }
   })
+  it('상위 폴더가 있으면 하위는 넣지 않고 알리며, 수정할 수 있게 되는 하위는 확인한 뒤에만 합친다', async () => {
+    const app = start(), up = path.join(tmp, 'up'), at = (n: string) => path.join(up, n), add = async (p: string, access: string, more = {}) => (await call(app, 'POST', '', { env: 'project', path: p, access, ...more })).body
+    for (const d of [up, at('x'), at('y')]) fs.mkdirSync(d)
+    try {
+      await add(at('x'), 'read'); await add(at('y'), 'write')
+      let v = await add(up, 'write')
+      expect(v.said).toEqual({ confirm: [at('x')] }); expect(of(v, 'project')).toHaveLength(2)
+      v = await add(up, 'write', { merge: [at('x')] })
+      expect(v.said).toEqual({ merged: [at('x'), at('y')] }); expect(of(v, 'project')).toEqual([{ path: up, access: 'write' }])
+      v = await add(at('x'), 'read')
+      expect(v.said).toEqual({ covered: up, editable: true }); expect(of(v, 'project')).toHaveLength(1)
+      // 제거해서 수정할 수 있게 되는 「읽기」 폴더도 확인받는다
+      await call(app, 'POST', '/remove', { env: 'project', path: up }); await add(at('x'), 'read'); await add(up, 'read')
+      const cfg = (await call(app, 'GET', '')).body; expect(of(cfg, 'project')).toEqual([{ path: up, access: 'read' }])
+      const reg = app.registry; reg.setEnvFolders({ project: [{ path: up, access: 'write' }, { path: at('x'), access: 'read' }] })
+      v = (await call(app, 'POST', '/remove', { env: 'project', path: at('x') })).body
+      expect(v.said).toEqual({ confirm: [at('x')] }); expect(of(v, 'project')).toHaveLength(2)
+      v = (await call(app, 'POST', '/remove', { env: 'project', path: at('x'), merge: [at('x')] })).body
+      expect(v.said).toBeUndefined(); expect(of(v, 'project')).toEqual([{ path: up, access: 'write' }])
+      // 다른 환경에는 듣지 않는다
+      expect(of((await call(app, 'POST', '', { env: 'app', path: at('x'), access: 'read' })).body, 'app')).toHaveLength(1)
+      expect((await call(app, 'GET', '')).body.said).toBeUndefined()
+    } finally { await app.close() }
+  })
   it('더할 수 없는 폴더는 400과 까닭으로 거절하고, 에이전트가 부르면 403이다. 아무것도 적지 않는다 (C3)', async () => {
     const app = start()
     try {

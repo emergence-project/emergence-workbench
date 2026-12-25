@@ -69,3 +69,70 @@ describe('허락 카드의 이유 줄', () => {
     expect(draw({ ...unread, answer: 'allow' })).not.toContain('묻는 까닭')
   })
 })
+
+describe('에이전트의 설명 (12/23 시안 permit-one-press)', () => {
+  const long = 'L=/tmp/x; mkdir -p $L\nr(){ "$@" > $L/out 2>&1; }\nr pnpm test\nr pnpm lint\nsort $L/out | head'
+  const unread: Ask = { kind: 'ask', at, id: 'd', tool: 'Bash', summary: long, does: 'run', once: true, critical: 'outside', told: '시험과 검사를 한꺼번에 돌린다' }
+  it('설명이 있으면 설명 · 묻는 까닭 순서로 보이고, 명령은 「명령 전문 보기 · n줄」로 접혀 있다', () => {
+    const html = draw(unread)
+    expect(html).toContain('에이전트의 설명')
+    expect(html.indexOf('시험과 검사를 한꺼번에 돌린다')).toBeLessThan(html.indexOf('묻는 까닭'))
+    expect(html).toContain('실행 명령 전문 보기 · 5줄') // 하는 일 이름은 단추 말에 남는다
+    expect(html).not.toContain('mkdir -p')
+    expect(html).toContain('data-ui="허락 버튼"')
+  })
+  it('설명이 없으면 지금처럼 명령이 바로 보인다', () => {
+    const html = draw({ ...unread, told: undefined })
+    expect(html).not.toContain('에이전트의 설명')
+    expect(html).toContain('mkdir -p')
+    expect(html).not.toContain('명령 전문 보기 ·')
+  })
+  it('가벼운 카드에도 설명이 보이고, 「늘」이 있으면 접어도 명령 첫 줄이 보인다 (12/25 검토 1)', () => {
+    const html = draw({ kind: 'ask', at, id: 'l', tool: 'Bash', summary: 'ls notes', does: 'run', told: '노트 목록 보기' })
+    expect(html).toContain('노트 목록 보기')
+    expect(html).toContain('명령 전문 보기 · 1줄')
+    expect(html).toContain('data-ui="늘 허락 버튼"')
+    expect(html).toMatch(/data-ui="명령 첫 줄"[^>]*>ls notes<\/code>/)
+  })
+  it('여러 줄 명령에 「늘」이 있으면 첫 줄만 보이고 나머지는 접혀 있다', () => {
+    const html = draw({ kind: 'ask', at, id: 'm', tool: 'Bash', summary: 'deploy.sh --prod\necho done', does: 'run', told: '배포' })
+    expect(html).toContain('data-ui="늘 허락 버튼"')
+    expect(html).toMatch(/data-ui="명령 첫 줄"[^>]*>deploy.sh --prod<\/code>/)
+    expect(html).not.toContain('echo done')
+    expect(html).toContain('명령 전문 보기 · 2줄')
+  })
+  it('「늘」이 없는 카드는 명령을 첫 줄까지 접는다', () => {
+    expect(draw(unread)).not.toContain('data-ui="명령 첫 줄"')
+  })
+  it('삭제 상자는 접지 않는다: 지울 것이 늘 보이고, 명령만 접힌다', () => {
+    const html = draw({ ...heavy, targets: [{ path: 'notes/a.md', title: '옛 초안' }], told: '옛 초안 지우기' })
+    expect(html).toContain('data-ui="지울 것"')
+    expect(html).toContain('notes/a.md')
+    expect(html.indexOf('옛 초안 지우기')).toBeLessThan(html.indexOf('data-ui="지울 것"'))
+    expect(html).toContain('명령 전문 보기 · 1줄')
+    expect(html).not.toContain('>rm notes/a.md<')
+    expect(html).toContain('data-ui="삭제 허락 버튼"')
+  })
+  it('답한 카드에는 설명 상자가 없다', () => {
+    expect(draw({ ...unread, answer: 'allow' })).not.toContain('에이전트의 설명')
+  })
+})
+
+// 12/25 검토 2: 중앙의 우회 카드는 요약이 앱이 적은 사실 세 줄(명령 · 까닭 · 폴더)이라 설명이 있어도 접지 않는다
+describe('중앙의 우회 카드', () => {
+  const central = (items: ChatItem[]) => ({ ...chatOf(items), rid: '_central' }) as unknown as Chat
+  const drawIn = (c: Chat, a: Ask) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><AskCard chat={c} it={a} onError={() => undefined} dock /></QueryClientProvider>)
+  const bypass: Ask = { kind: 'ask', at, id: 'b', tool: 'Bash', summary: 'pnpm service:restart\n까닭: 앱을 다시 켠다\n폴더: /repo', told: '앱을 다시 켠다' }
+  it('명령 · 까닭 · 폴더가 다 보이고, 에이전트의 설명 상자로 접지 않는다', () => {
+    const html = drawIn(central([bypass]), bypass)
+    expect(html).toContain('pnpm service:restart')
+    expect(html).toContain('폴더: /repo')
+    expect(html).not.toContain('에이전트의 설명')
+    expect(html).not.toContain('명령 전문 보기 ·')
+  })
+  it('중앙이 아닌 대화나 하는 일이 있는 카드는 그대로 접는다', () => {
+    expect(draw(bypass)).toContain('에이전트의 설명')
+    const read = { ...bypass, does: 'read' as const }
+    expect(drawIn(central([read]), read)).toContain('에이전트의 설명')
+  })
+})

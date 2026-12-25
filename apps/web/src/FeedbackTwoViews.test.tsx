@@ -1,0 +1,63 @@
+// 피드백 화면의 대화와 크게 보기의 대화가 같은 글을 보이는가 (12/23 10:50 피드백 「여기 대화와 크게보기 대화와 싱크가 안맞아서」, 사용자가 자동 검사를 승인).
+// 같은 자료(맡은 대화 하나)로 두 화면을 그려 보이는 글의 차례를 견준다. 피드백 화면은 마지막 두 글만 보이고 앞은 「이전 n개 ›」로 접으므로(#1620) 접힌 수를 더해 견준다.
+// 「보고서에 남은 처리와 답」(피드백 화면에서 주고받은 옛 기록)은 대화가 아니라 보고서 쪽 기록이라 견주지 않는다
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Chat, ChatItem, FeedbackItem } from './api'
+import { OwnTalk } from './FeedbackChat'
+import { Viewer } from './FeedbackViewer'
+import { qk } from './queries'
+
+// 정적 그리기에는 서버 스냅숏이 따로 없다: 화면의 값을 그대로 쓴다
+vi.mock('react', async (orig) => {
+  const R = await orig<typeof import('react')>()
+  const useSyncExternalStore: typeof R.useSyncExternalStore = (s, g, gs) => R.useSyncExternalStore(s, g, gs ?? g)
+  return { ...R, default: { ...R, useSyncExternalStore }, useSyncExternalStore }
+})
+
+const KEY = '2026-12-23 10:50 피드백 › 피드백 표'
+const at = (m: number) => `2026-12-23T11:${String(m).padStart(2, '0')}:00`
+const say = (n: number): ChatItem[] => Array.from({ length: n }, (_, i) => (i % 3 === 2
+  ? { kind: 'error', at: at(i), text: `오류 ${i}` }
+  : i % 3 ? { kind: 'text', at: at(i), text: `에이전트 글 ${i}` } : { kind: 'user', at: at(i), text: `내 말 ${i}` })) as ChatItem[]
+const chatOf = (items: ChatItem[]) => ({
+  id: 'c1', rid: '_app', title: '피드백 대화', state: 'idle', scope: { kind: 'app' }, write: 'notes', mode: 'default', model: 'opus', effort: 'high', agent: 'claude',
+  feedback: KEY, updated: at(59), items, always: [], todos: [],
+}) as unknown as Chat
+const e = { key: KEY, date: '2026-12-23', time: '10:50', kind: '수정', target: '피드백', text: '두 화면', n: 1 } as FeedbackItem
+const after = { kind: 'after' as const, src: '/after.png', path: 'after.png', label: '후', tab: '후', alt: '고친 뒤 화면' }
+
+/** 자동 처리를 켠 앱의 자료: 맡은 대화 하나 */
+function wrap(chat: Chat, node: React.ReactNode) {
+  const client = new QueryClient()
+  client.setQueryData(qk.agentChat(chat.id), chat)
+  client.setQueryData(qk.agentChatList(), { app: true, chats: [chat] })
+  client.setQueryData(qk.agentSettings, { feedback: 'instant' })
+  return renderToStaticMarkup(<QueryClientProvider client={client}>{node}</QueryClientProvider>)
+}
+
+/** 대화 줄들(ol.ac-items) 안의 글: [종류, 글] */
+function lines(html: string): string[] {
+  const list = /<ol class="ac-items"[^>]*>([\s\S]*?)<\/ol><div class="ac-compose"/.exec(html)?.[1]
+  if (list === undefined) return ['(대화 줄 없음)']
+  return [...list.matchAll(/<li class="ac-[^"]*"[^>]*data-ui="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)]
+    .map(([, ui, body]) => `${ui}: ${body!.replace(/<button[\s\S]*?<\/button>/g, '').replace(/<[^>]+>/g, '').trim()}`)
+}
+const folded = (html: string) => Number(/이전 (\d+)개 ›/.exec(html)?.[1] ?? 0)
+
+describe('피드백 화면의 대화와 크게 보기의 대화', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+  for (const n of [1, 2, 7]) {
+    it(`글 ${n}개: 크게 보기는 피드백 화면이 보이는 글과 접은 글을 같은 차례로 모두 보인다`, () => {
+      vi.stubGlobal('document', { activeElement: null })
+      const chat = chatOf(say(n))
+      const report = wrap(chat, <OwnTalk e={e} chat={chat as never} />)
+      const big = wrap(chat, <Viewer e={e} shown={[after]} start={0} live onClose={() => undefined} />)
+      const shown = lines(report), all = lines(big)
+      expect(all).toHaveLength(n)
+      expect(shown.length + folded(report)).toBe(all.length)
+      expect(all.slice(all.length - shown.length)).toEqual(shown)
+    })
+  }
+})

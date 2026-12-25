@@ -10,7 +10,6 @@
 .tex-file { border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
 .tex-file-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); }
 .tex-file-head .sp { flex: 1; }
-.tex-file-head a.btn { text-decoration: none; }
 .tex-extra { margin-top: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-lg); }
 .tex-extra .tex-note { padding: var(--sp-2) var(--sp-3) 0; }
 .tex-extra .tex-file-head:last-child { border-bottom: 0; }

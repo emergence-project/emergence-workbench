@@ -11,6 +11,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, webkit } from 'playwright-core'
+import { asMacWindow, expectedRefusal, macWindow, seedAppLink } from './app-link.mjs'
 import { boxedServerEnv, chromiumLaunch, isBoxed, serverArgs } from './boxed.mjs'
 import { parseShotOptions, screenScheme, SHOTS_HELP } from './options.mjs'
 import { PHONE_SCREENS, selectScreens } from './screens.mjs'
@@ -72,6 +73,15 @@ const envFoldersShot = (en, walls) => ({ home: '/Users/me', envs: [
   ] },
   { env: 'app', walls, folders: [], net: ALL_SITES, blocked: [] },
 ] })
+/** 길어진 목록 (명세 138, 12/25 승인 시안): 폴더 24개와 사이트 24개 */
+const envLongShot = (en) => {
+  const view = envFoldersShot(en, true)
+  const names = ['adjacency-tables', 'bibliography', 'chromatic-runs', 'coloring-cache', 'degree-sequences', 'discharging-rules', 'edge-lists', 'figures-2024', 'figures-2025', 'graph-catalogue', 'kempe-chains', 'lecture-notes', 'measurements', 'minor-search', 'planar-samples', 'random-graphs', 'reading-group', 'scanned-papers', 'solver-output', 'triangulations', 'unavoidable-sets']
+  const sites = ['api.crossref.org', 'archive.org', 'combinatorics.org', 'dblp.org', 'doi.org', 'export.arxiv.org', 'github.com', 'gitlab.com', 'houseofgraphs.org', 'huggingface.co', 'jstor.org', 'leanprover.github.io', 'mathoverflow.net', 'networkx.org', 'numdam.org', 'openalex.org', 'pypi.org', 'sagemath.org', 'semanticscholar.org', 'zbmath.org', 'zenodo.org']
+  view.envs[1]?.folders.push(...names.map((n, i) => ({ path: `/Users/me/data/${n}`, access: i % 5 === 0 ? 'write' : 'read' })))
+  view.envs[1]?.net.sites.push(...sites)
+  return view
+}
 
 /** 작업 현황의 「작업 설명」 예제 (명세 127 PR 2): 진행 중 하나(지금까지 한 말을 모두 이음)와 시작 전 하나. central = 중앙이 직접 하는 일 */
 const sampleWork = (en, central) => ({ items: central ? [
@@ -137,6 +147,7 @@ try {
     await page.addInitScript((language) => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language })) } catch { /* ignore */ } }, options.lang)
     // Sample conversations finished before the page opened: count them as not checked yet, so the agent screens show the unread dot and badge (agentSeen.ts)
     await page.addInitScript(() => { try { if (!localStorage.getItem('rw-agent-seen')) localStorage.setItem('rw-agent-seen', JSON.stringify({ since: '2000-01-01T00:00:00.000Z', ids: {} })) } catch { /* ignore */ } })
+    await asMacWindow(page)
     await appDocsOn(page)
     return page
   }
@@ -154,6 +165,7 @@ try {
   // 아직 컴파일하지 않은 노트의 PDF는 404가 정상이다 (TeX가 없는 곳에서는 늘 그렇다)
   // 못 그린 tikz는 그림 주소가 422로 답한다 (그림 화면의 TeX 묻는 줄 그림, 12/14)
   const expected = (m) => (/\/pdf(\?|$)/.test(m.location().url ?? '') && m.text().includes('404'))
+    || expectedRefusal(m)
     || (/\/api\/figures\/file\?id=[^&]*\.tikz/.test(m.location().url ?? '') && m.text().includes('422'))
   const watchErrors = (p) => {
     p.on('pageerror', (e) => problems.push(`${current}: ${e.message}`))
@@ -420,8 +432,8 @@ try {
         if (!r.ok) problems.push(`${name}: 하위 대화를 열지 못함 (${r.status})`)
         else { const id = (await r.json()).kid.id; await wait(id); if (kid.role === 'app') kidapp = id; else kidplan = id }
       }
-      // 시안 카드 (11/30 「시안 승인은 사용자만」): 앱 고치기 하위 대화가 mockup_ask처럼 시안 둘로 카드를 연다 (예제 실행기가 만든 export-menu · export-menu-b)
-      const mock = await fetch(`${base}api/agent-chats/${kidapp}/mockup`, { method: 'POST', headers: json, body: JSON.stringify({ mockups: ['export-menu', 'export-menu-b'] }) })
+      // 시안 카드 (11/30 「시안 승인은 사용자만」): 앱 고치기 하위 대화가 mockup_ask처럼 시안 셋으로 카드를 연다 (예제 실행기가 만든 export-menu · -b · -c, 12/25: 셋째가 잘리지 않고 다음 줄로 내려가는지)
+      const mock = await fetch(`${base}api/agent-chats/${kidapp}/mockup`, { method: 'POST', headers: json, body: JSON.stringify({ mockups: ['export-menu', 'export-menu-b', 'export-menu-c'] }) })
       if (!mock.ok) problems.push(`${name}: 시안 카드를 열지 못함 (${mock.status})`)
       // 계획 카드 (11/30 「계획 승인은 사용자만」): 프로젝트 작성 하위 대화를 계획 먼저로 두고, 중앙이 전한 말로 계산을 맡긴다
       await fetch(`${base}api/agent-chats/${kidplan}/settings`, { method: 'POST', headers: json, body: JSON.stringify({ mode: 'plan' }) })
@@ -564,7 +576,8 @@ try {
       const at = new Date().toISOString()
       const heredoc = ["python3 -I - <<'EOF'", 'import json, urllib.request', 'text = open("notes/kempe.md").read()', 'rows = [l for l in text.splitlines() if l.startswith("|")]', 'print(json.dumps(rows[:5], ensure_ascii=False))', 'EOF'].join('\n')
       const asks = [
-        { kind: 'ask', at, id: 'shot-ask-1', tool: 'Bash', summary: heredoc, does: 'outside', once: true },
+        // 에이전트의 설명(told)이 있는 카드: 설명 · 묻는 까닭 아래 명령이 접힌다 (12/23 시안 permit-one-press)
+        { kind: 'ask', at, id: 'shot-ask-1', tool: 'Bash', summary: heredoc, does: 'outside', once: true, told: options.lang === 'en' ? 'Print the first five table rows of the Kempe note' : '켐페 노트의 표 앞 다섯 줄을 뽑아 봅니다' },
         { kind: 'ask', at, id: 'shot-ask-2', tool: 'Bash', summary: 'python3 code/check_kempe.py --max-degree 5', does: 'run' },
         { kind: 'ask', at, id: 'shot-ask-3', tool: 'Edit', summary: 'notes/kempe-recoloring/note.md', does: 'edit' },
       ]
@@ -775,9 +788,9 @@ try {
       await page.route(/\/api\/app-box$/, (route) => route.fulfill({ json: { state: name === 'settings-app-box-on' ? 'on' : 'off', chats: name === 'settings-app-box-busy' ? 2 : 0 } }))
     }
     // 환경의 폴더 (명세 138): 추가한 폴더와 격리 상태를 지어낸 답으로 (찍는 컴퓨터의 격리와 상관없이 같은 그림)
-    if (name.startsWith('settings-env-')) {
+    if (name.includes('settings-env-')) {
       await page.goto('about:blank')
-      await page.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: envFoldersShot(options.lang === 'en', name !== 'settings-env-nowalls') }))
+      await page.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: name.includes('-env-long') ? envLongShot(options.lang === 'en') : envFoldersShot(options.lang === 'en', name !== 'settings-env-nowalls') }))
     }
     // 그림 화면의 TeX 묻는 줄 (12/14 시안): TeX 상태와 그림 목록의 못 그린 tikz 표시를 지어낸 답으로 (예제 컴퓨터의 TeX와 상관없이 같은 그림)
     if (name === 'figures-tex-ask' || name === 'figure-tex-ask') {
@@ -849,7 +862,8 @@ try {
     if (name === 'agent-unseen') { await page.goto(base); await page.evaluate(() => localStorage.removeItem('rw-agent-seen')); await page.goto('about:blank') }
     if (name === 'agent-recent') { await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-side-agent', 'false')); await page.goto('about:blank') }
     if (name.startsWith('agent-archive') && done) { await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) }); await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"')); await page.goto('about:blank') }
-    await page.goto(base + hash.replace(/\{doc:(\w+)\}/, (_, k) => encodeURIComponent(taskDocs?.[k] ?? '')).replace('{rid}', encodeURIComponent(rid)).replace('{chat}', encodeURIComponent(chat)).replace('{done}', encodeURIComponent(done)).replace('{appchat}', encodeURIComponent(appchat)).replace('{central}', encodeURIComponent(central)).replace('{debate}', encodeURIComponent(debate)).replace('{kidapp}', encodeURIComponent(kidapp)).replace('{kidplan}', encodeURIComponent(kidplan)))
+    const at = name.startsWith('app-link-') ? await seedAppLink(page, name, { base, lang: options.lang, root }) : name === 'settings-app-box-confirm-mac' ? macWindow(base) : base
+    await page.goto(at + hash.replace(/\{doc:(\w+)\}/, (_, k) => encodeURIComponent(taskDocs?.[k] ?? '')).replace('{rid}', encodeURIComponent(rid)).replace('{chat}', encodeURIComponent(chat)).replace('{done}', encodeURIComponent(done)).replace('{appchat}', encodeURIComponent(appchat)).replace('{central}', encodeURIComponent(central)).replace('{debate}', encodeURIComponent(debate)).replace('{kidapp}', encodeURIComponent(kidapp)).replace('{kidplan}', encodeURIComponent(kidplan)))
     await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' })
     await page.waitForLoadState('networkidle')
     if (name === 'paper-open' || name === 'paper-open-paint') {
@@ -1013,7 +1027,7 @@ try {
       await page.locator('[data-ui="대화 종류별 설정"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
         .catch(() => problems.push(`${name}: 대화 종류별 설정까지 내리지 못함`))
     }
-    if (name.startsWith('settings-app-box') && name !== 'settings-app-box-confirm') {
+    if (name.startsWith('settings-app-box') && !name.startsWith('settings-app-box-confirm')) {
       await page.locator('[data-ui="앱 개발 격리"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
         .catch(() => problems.push(`${name}: 앱 개발 격리 줄까지 내리지 못함`))
     }
@@ -1054,7 +1068,9 @@ try {
     }
     if (name === 'home-layout-drag') await tryHomeLayoutEdit(page, base, problems)
     if (name === 'knowledge-layout-drag') await tryLibraryLayoutEdit(page, base, problems)
-    if (!(await page.locator('#root *').count())) problems.push(`${name}: 빈 화면`)
+    // 열쇠 없이 연 쪽은 앱의 뿌리(#root)가 없는 글이다: 그 쪽의 글이 있는지 본다
+    const drawn = name.startsWith('app-link-page') ? '[data-ui="앱 연결 안내 쪽"] h1 + p' : '#root *'
+    if (!(await page.locator(drawn).count())) problems.push(`${name}: 빈 화면`)
     await page.mouse.move(0, 0)
     await page.screenshot({ path: path.join(out, `${name}.png`) })
     // 칸보다 긴 내용 (12/6 사용자 결정 「더 보기로 통일」): 접힌 위젯은 내리지 않고, 잘린 것이 있으면 머리줄에 「더 보기」가 있다.
@@ -1175,7 +1191,7 @@ try {
     if (name === 'repos' || name === 'agent-repo') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
-    if (name.startsWith('latex-tex-') || name.startsWith('settings-app-box') || name.startsWith('settings-env-') || name === 'settings-account-tex') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name.startsWith('latex-tex-') || name.startsWith('settings-app-box') || name.startsWith('app-link-') || name.includes('settings-env-') || name === 'settings-account-tex') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 대화 안 작업물 카드를 찍으려고 건넨 작업물을 지운다 (뒤 화면의 작업물 수가 그대로이게)
     if (name.startsWith('agent-output-')) {
       for (const o of shotOutputs) await fetch(`${base}api/researches/${encodeURIComponent(rid)}/outputs/${encodeURIComponent(o.id)}`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ baseHash: o.hash }) }).then((r) => { if (!r.ok) problems.push(`${name}: 건넨 작업물 ${o.id}를 지우지 못함 (${r.status})`) })
@@ -1211,9 +1227,10 @@ try {
       // 맡긴 명세의 답은 장면마다 다르다: 주소가 같으면 앞 장면에서 받은 것이 남는다 (뒤 장면에도)
       if (hash === '#/' || name.startsWith('phone-docs-entrust-') || name === 'phone-docs-todo') await phone.goto('about:blank')
       if (name === 'phone-app-box') await phone.route(/\/api\/app-box$/, (route) => route.fulfill({ json: { state: 'cannot', chats: 0, why: options.lang === 'en' ? 'Turn it on at the computer the app runs on. This device then disconnects, and only the QR code on that computer links it again' : '앱이 도는 컴퓨터 앞에서 켜 주세요. 켜면 이 기기는 끊기고, 그 컴퓨터의 QR로만 다시 이을 수 있습니다' } }))
-      if (name === 'phone-env-project') await phone.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: envFoldersShot(options.lang === 'en', true) }))
+      if (name.startsWith('phone-env-')) { await phone.unroute(/\/api\/settings\/env-folders$/); await phone.goto('about:blank'); await phone.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: name.startsWith('phone-env-long') ? envLongShot(options.lang === 'en') : envFoldersShot(options.lang === 'en', true) })) }
       if (name === 'phone-agent-handed' && done) await showHanded(phone, done)
-      await phone.goto(base + hash.replace('{rid}', encodeURIComponent(rid)).replace('{done}', encodeURIComponent(done)))
+      const at = name.startsWith('phone-app-link-') ? await seedAppLink(phone, name, { base, lang: options.lang, root }) : base
+      await phone.goto(at + hash.replace('{rid}', encodeURIComponent(rid)).replace('{done}', encodeURIComponent(done)))
       await phone.waitForLoadState('networkidle')
       if (click) await phone.locator(click).filter({ visible: true }).first().click({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${click} 없음`))
       await phone.locator(`[data-ui="${ui}"]`).filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${ui} 없음`))
@@ -1222,9 +1239,10 @@ try {
       if (name === 'phone-answer') await phone.locator('[data-ui="에이전트 답"]').filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 답 말풍선까지 올리지 못함`))
       if (name === 'phone-app-box') await phone.locator('[data-ui="앱 개발 격리"]').filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 앱 개발 격리 줄까지 내리지 못함`))
       if (await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) problems.push(`${name}: 화면이 옆으로 넘친다`)
-      if (await phone.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)) problems.push(`${name}: 화면이 아래로 넘친다`)
+      // 열쇠 없이 연 쪽은 앱의 틀이 아니라 긴 글이라 아래로 내려도 된다
+      if (name !== 'phone-app-link-page' && await phone.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)) problems.push(`${name}: 화면이 아래로 넘친다`)
       await phone.screenshot({ path: path.join(out, `${name}.png`) })
-      if (name === 'phone-agent-handed') { await phone.unrouteAll({ behavior: 'ignoreErrors' }); await phone.goto('about:blank') }
+      if (name === 'phone-agent-handed' || name.startsWith('phone-app-link-')) { await phone.unrouteAll({ behavior: 'ignoreErrors' }); await phone.goto('about:blank') }
       console.log(`찍음 ${name}`)
     }
   }

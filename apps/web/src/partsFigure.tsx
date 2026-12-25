@@ -12,7 +12,8 @@ import { Segmented } from './parts/Segmented'
 import { PillBar } from './parts/PillBar'
 import { Select } from './parts/Select'
 import { Tag, TagButton } from './parts/Tag'
-import { Switch } from './parts/SetRow'
+import { LowSetRow, Switch } from './parts/SetRow'
+import { FolderIcon } from './fileIcons'
 import { StatusDot } from './parts/StatusDot'
 import { PartsStates } from './partsStates'
 import { AddRow } from './parts/AddRow'
@@ -77,6 +78,10 @@ export function PartsFigure() {
             <span><Select aria-label={t('기본', 'Normal')}><option>{t('기본', 'Normal')}</option></Select></span><Select mini aria-label={t('작게', 'Small')}><option>{t('작게', 'Small')}</option></Select><Select quiet aria-label={t('조용히', 'Quiet')}><option>{t('＋ 조용히…', '+ Quiet…')}</option></Select><span><Select lg aria-label={t('크게', 'Large')}><option>{t('크게', 'Large')}</option></Select></span>
           </>, t('고를 것이 많을 때. 머리줄과 작은 줄은 mini, 글 버튼 사이는 quiet, 큰 입력란 옆은 lg', 'When there are many choices. mini in header and small rows, quiet between text buttons, lg next to large inputs'))}
           {row(t('스위치', 'Switch'), 'Switch', <><Switch on={on} onChange={setOn} label={t('켬', 'On')} /><Switch on={false} disabled onChange={() => {}} label={t('못 누름', 'Disabled')} /></>, t('누르면 바로 적용되는 켬 · 끔', 'On/off that applies at once'))}
+          {row(t('낮은 줄', 'Low row'), 'LowSetRow', <div className="set-rows low parts-wide"><div className="set-scroll">
+            {([['graph-measurements', '~/data/graph-measurements', false], ['archive-2025', t('쓰이지 않음: 폴더가 없습니다 · /Volumes/lab/archive-2025', 'Not used: this folder does not exist · /Volumes/lab/archive-2025'), true]] as const).map(([name, desc, bad]) => <LowSetRow key={name} icon={<FolderIcon open={false} />} name={name} desc={desc} bad={bad} value={t('읽기', 'Read')}><IconButton aria-label={t('제거', 'Remove')}>{Icon.x}</IconButton></LowSetRow>)}
+            <LowSetRow name="arxiv.org"><IconButton aria-label={t('제거', 'Remove')}>{Icon.x}</IconButton></LowSetRow>
+          </div></div>, t('폴더 · 사이트처럼 길어지는 설정 목록. 틀이 여덟 줄쯤에서 멈추고 안에서 스크롤', 'Settings lists that grow long, such as folders and sites. The frame stops at about eight rows and scrolls inside'))}
           {row(t('태그', 'Tag'), 'Tag · TagButton', <>
             <Tag>{t('상태', 'Status')}</Tag><Tag caution>{t('주의', 'Caution')}</Tag><Tag line>{t('종류', 'Kind')}</Tag><Tag strong>{t('정리', 'Theorem')}</Tag><Tag strong mid>{t('명제', 'Proposition')}</Tag><Tag label>{t('분야', 'Field')}</Tag><Tag label line dim>{t('아직 없음', 'Not yet')}</Tag><TagButton type="button" label>{t('누르는 태그', 'Clickable')}</TagButton><Tag plain>{t('흰 바탕', 'Plain')}</Tag><Tag danger>{t('오류', 'Error')}</Tag>
           </>, t('네모는 앱이 정한 말, 알약(label)은 사용자가 지은 말', 'Square for words the app sets, pill (label) for words you make up'))}

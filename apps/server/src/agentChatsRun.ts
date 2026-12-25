@@ -1,6 +1,6 @@
 /** 에이전트 대화: 차례 하나를 돌리는 run (agentChats.ts 머리 설명 참고) */
 import { restorableDelete } from './restorableDelete.js'
-import { heavyChanged, heavyShown } from './heavyFacts.js'
+import { heavyChanged, heavyShown, toldOf } from './heavyFacts.js'
 import crypto from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
@@ -260,7 +260,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         c.state = 'waiting'
         // 하위 에이전트가 물은 허락: 작업 현황의 그 백그라운드 줄이 「허락 기다림」과 「답하기」를 보인다
         if (from?.job) c.jobs = askOnJob(c.jobs, from.job, id)
-        this.push(c, { kind: 'ask', at: now(), id, tool: tool.replace(MCP, ''), summary: v.summary, ...(v.plan !== undefined && { plan: v.plan }), ...(v.does && { does: v.does }), ...(v.once && { once: true }), ...(v.critical && { critical: v.critical }), ...unreadShape(v, weight), ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }), ...(heavy && { heavy, ...heavyShown(tool, input, ctx.repo) }) })
+        this.push(c, { kind: 'ask', at: now(), id, tool: tool.replace(MCP, ''), summary: v.summary, ...(v.plan !== undefined && { plan: v.plan }), ...(v.does && { does: v.does }), ...(v.once && { once: true }), ...(v.critical && { critical: v.critical }), ...unreadShape(v, weight), ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }), ...toldOf(tool, input), ...(heavy && { heavy, ...heavyShown(tool, input, ctx.repo) }) })
         if (v.plan !== undefined) this.replacePlans(c) // 다시 켠 뒤 남은 옛 계획 카드는 이 카드가 대신한다
         const got = await answer
         this.asks.delete(id)

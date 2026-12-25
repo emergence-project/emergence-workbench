@@ -9,6 +9,7 @@ import type { AgentRunner, RunInput } from './agentChats.js'
 import type { Stored } from './agentChatsBase.js'
 import { CentralChats } from './agentCentral.js'
 import { buildApp } from './app.js'
+import { scanAdded } from './envFolders.js'
 
 describe.skipIf(process.platform === 'win32')('폴더 · 사이트를 청하는 카드', () => {
   let tmp = '', cfg = '', lib = '', seen: RunInput[] = [], ended = 0, walled = true, heard: string[] = [], mid: (() => void) | undefined, jobEnd: (() => void) | undefined, cut = false, app: ReturnType<typeof buildApp>
@@ -81,11 +82,23 @@ describe.skipIf(process.platform === 'win32')('폴더 · 사이트를 청하는 
     expect((await post(`/api/agent-chats/${id}/messages`, { text: '셋째' })).code).toBe(200); await idle(id, 5)
     expect([...seen[4]!.folders!.read, ...seen[4]!.folders!.write]).not.toContain(lib)
   })
-  it('「이 환경에 늘」: 그 환경의 설정에만 더한다', async () => {
+  it('「환경에 추가」: 그 환경의 설정에만 더한다', async () => {
     const id = await chat(await project('a'))
     expect((await answer(id, (await ask(id, 'read', lib)).card!, 'always')).code).toBe(200); await idle(id, 2)
     expect((await envs()).map((e) => [e.env, e.folders.map((f) => [f.path, f.access])])).toEqual([['central', []], ['project', [[lib, 'read']]], ['app', []]])
     expect(seen[1]!.folders!.read).toContain(lib); expect((await chatOf(id)).always).toEqual([])
+  })
+  it('「읽기와 수정」 안의 「읽기」 폴더에 수정을 청하면 읽기로 막혀 있고 설정에서 바꿔야 한다고 답한다', async () => {
+    const up = path.join(lib, 'in')
+    app.registry.setEnvFolders({ project: [{ path: lib, access: 'write' }, { path: up, access: 'read' }] })
+    await scanAdded(app.registry.envFolders)
+    const id = await chat(await project('a')), r = await ask(id, 'write', up)
+    expect(r.card).toBeUndefined(); expect(r.say).toContain('read only'); expect(r.say).toContain('Settings'); expect((await ask(id, 'write', lib)).say).toContain('already open for editing')
+  })
+  it('등록을 해제한 프로젝트를 읽던 쉬는 대화는 바로 닫는다', async () => {
+    const other = await project('b'), id = await chat(await project('a')); expect(seen.at(-1)!.folders!.more?.some((d) => d.includes('b'))).toBe(true)
+    await app.inject({ method: 'DELETE', url: `/api/researches/${encodeURIComponent(other)}` })
+    await vi.waitFor(() => expect(ended).toBe(1)); expect((await chatOf(id)).state).toBe('idle')
   })
   it('거절한 폴더와 그 안 · 그것을 품은 폴더는 이 대화에서 다시 청하지 못하고, 다른 대화는 청할 수 있다', async () => {
     const rid = await project('a'), id = await chat(rid), up = path.join(lib, 'in')

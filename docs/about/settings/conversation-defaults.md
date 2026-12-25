@@ -29,6 +29,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentKindTable.t
   - **격리**는 그 종류의 Claude 대화가 OS 격리(파일 · 네트워크를 운영체제가 막음) 안에서 도는지를, 대화가 도는 컴퓨터가 계산해 보입니다(보기만). 프로젝트 · 기록 · 중앙(12/2)은 켜짐, 피드백 처리 · 앱 고치기는 꺼짐(밖에서 돎)이고 아래의 「격리 켜기」로 켜면 켜짐, 하위는 맡은 일을 따릅니다. 그 컴퓨터에서 격리를 띄울 수 없으면 무채색 「못 띄움」과 까닭(맥은 sandbox-exec, 리눅스는 bwrap · socat, `RW_AGENT_SANDBOX=0`이면 꺼 둠)이 보입니다.
   - 표 아래 **앱 개발 대화의 격리**(12/25)의 「격리 켜기」는 앱 고치기 · 피드백 대화의 격리를 처음 한 번 켭니다. 앱이 다시 시작하고, 이 컴퓨터의 브라우저는 앱이 열어 잇고, 폰과 다른 기기는 QR로 한 번씩 다시 잇습니다. 누른 브라우저와 다른 브라우저가 열릴 수 있습니다. 앱이 켜지지 않으면 격리를 끄고 다시 켠 뒤 이유를 알립니다. 이때도 기기를 다시 이어야 할 수 있습니다.
     - 일하는 대화나 뒤에서 도는 명령이 있으면 켤 수 없습니다. 다시 시작이 2분을 넘기면 푸는 명령을 보입니다.
+    - 맥 앱 창에서 누르면, 켠 뒤 창을 다시 열어야 함을 켜기 전에 알립니다. 열쇠를 건네지 못하는 옛 창일 수 있으면 새로 만들거나 크롬에서 켜는 명령도 보입니다.
     - 켜기 전에는 앱이 그 요청이 화면에서 왔는지 완전히 가리지 못합니다. 그래서 요청한 쪽에 새 열쇠를 주지 않습니다.
     - 켠 뒤에는 「격리됨」만 보입니다. 문제가 생기면 앱이 도는 컴퓨터에서 `pnpm app:box off`로 끕니다.
     - 폰 · 맥이 아닌 컴퓨터 · 설치 파일로 깐 앱 · 서비스로 등록하지 않은 앱에서는 단추 대신 이유가 보입니다. 에이전트는 켜지 못합니다.
@@ -93,6 +94,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentKindTable.t
   - **Isolation** shows, as computed by the computer the conversation runs on, whether Claude conversations of that kind run inside the OS sandbox (files and network blocked by the operating system; read only). It is on for Project, Records and Central (12/2), off for Feedback and App fixes (they run outside) until Turn on isolation below is used, and Sub-conversations follow their task. When that computer cannot start the sandbox, the cell shows a neutral "Unavailable" and why (sandbox-exec on a Mac, bwrap and socat on Linux, or turned off with `RW_AGENT_SANDBOX=0`).
   - **Isolation for app development** under the table (12/25) has Turn on isolation, which turns it on once for app-fixing and feedback conversations. The app restarts and opens this computer's browser to link it; phones and other devices are linked once more with the QR code. The browser that opens may differ from the one the user pressed in. If the app does not start, isolation is turned off, the app restarts and the row says why. Devices may need to be linked again then too.
     - It cannot be turned on while a conversation is working or a command runs in the background. If the restart takes over 2 minutes, the row shows the commands that fix it.
+    - When it is pressed in a Mac app window, the confirmation says that the window must be opened again afterwards. If the window may be an old one that cannot hand over the key, it also shows the commands to rebuild it or to turn isolation on in Chrome.
     - Before isolation is on, the app cannot fully tell whether the request came from its screen. So it never gives the new key to whoever asked.
     - Afterwards the row shows only Isolated. If something goes wrong, `pnpm app:box off` on the computer the app runs on turns it off.
     - On a phone, on a computer that is not a Mac, in the downloaded app and in an app that is not a registered service, the row shows why instead of the button. Agents cannot turn it on.

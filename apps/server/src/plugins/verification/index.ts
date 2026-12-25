@@ -90,7 +90,7 @@ export const verificationPlugin: ServerPlugin = {
     app.get<{ Params: { rid: string } }>('/api/researches/:rid/verification', replies(VerificationList), async (req) => listOf(req.params.rid))
     app.get('/api/verification/all', replies(VerificationAll), async (): Promise<VerificationAll> => {
       const out: VerificationAll = { tagNames: {}, blocks: [], failed: [] }
-      const shared = registry.libraryPath ? [{ id: LIBRARY_RID, title: t('지식 라이브러리', 'Knowledge library'), available: true }] : []
+      const shared = registry.libraryPath ? [{ id: LIBRARY_RID, title: t('지식 · 문헌 라이브러리', 'Knowledge · literature library'), available: true }] : []
       for (const { id: rid, title: project, available } of [...shared, ...registry.list()]) {
         // 프로젝트 하나를 읽지 못해도 나머지는 보인다
         try {

@@ -140,17 +140,18 @@ export type FilesCommitted = z.infer<typeof FilesCommitted>
 
 /** 바뀐 것을 커밋해 올리고 PR을 연다 (이미 있으면 그 PR에 더한다). title = 한국어 한 줄 */
 export const AppSubmitBody = z.object({ title: z.string().trim().min(1).max(120), body: z.string().max(20000) }).strict()
-/** notes = 올리기 전 검사가 막지 않고 알린 것 (예: 소개 검사가 짚은 소개 절, 11/27) */
-export const AppSubmitted = z.object({ number: z.number(), url: z.string(), created: z.boolean(), notes: z.array(z.string()).optional() }).strict()
+/** notes = 올리기 전 검사가 막지 않고 알린 것 (예: 소개 검사가 짚은 소개 절, 11/27), kept = 이미 있던 PR에 올렸지만 제목과 설명은 바꾸지 못한 까닭 (12/25) */
+export const AppSubmitted = z.object({ number: z.number(), url: z.string(), created: z.boolean(), notes: z.array(z.string()).optional(), kept: z.string().optional() }).strict()
 /** app_sync: 브랜치가 갈라져 나온 main의 커밋, 꾸러미를 새로 깔았는지, 꾸러미 목록이 main과 다른 파일 */
 export const AppSynced = z.object({ base: z.string(), installed: z.boolean(), changed: z.array(z.string()) }).strict()
-/** 그 PR의 CI: done = 모두 끝남, ok = 모두 통과, log = 실패한 기록 끝부분 */
+/** 그 PR의 CI: done = 모두 끝남, ok = 모두 통과, log = 실패한 줄과 기록 끝부분, conflict = main과 부딪혀 시험 CI가 시작하지 않음 (12/25) */
 export const AppChecks = z.object({
   pr: z.number().optional(),
   checks: z.array(z.object({ name: z.string(), state: z.string(), link: z.string().optional() }).strict()),
   done: z.boolean(),
   ok: z.boolean(),
   log: z.string().optional(),
+  conflict: z.literal(true).optional(),
 }).strict()
 /** 자기 PR을 squash로 합친 결과 (app_merge): sha = main에 생긴 커밋 */
 /** inApp = 합친 커밋이 지금 도는 앱에 들어 있나 (11/29: 대개 false. 도는 앱은 다시 시작한 뒤에야 바뀐다), running = 도는 앱의 한 줄 (appVersion.ts) */

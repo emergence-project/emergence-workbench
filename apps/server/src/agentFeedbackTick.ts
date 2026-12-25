@@ -28,6 +28,12 @@ const now = () => new Date().toISOString()
 /** 바뀐 파일 목록을 읽지 못했을 때 알리기 전에 조용히 다시 읽는 횟수 (1분마다 한 번) */
 const UNREAD_RETRIES = 2
 
+/** 처리 기록이 결과로 적는 PR (12/25): 지금 연 PR(합쳤으면 그 커밋과), 없으면 다시 맡기 전에 합친 PR. merged = 합친 커밋 ('merged' = 커밋을 모름) */
+export function resultPr(c: Pick<Stored, 'pr' | 'merged' | 'lastMerged'>): { number: number; merged?: string } | undefined {
+  if (c.pr) return { number: c.pr.number, ...(c.merged && { merged: c.merged }) }
+  return c.lastMerged && { number: c.lastMerged.pr.number, merged: c.lastMerged.sha || 'merged' }
+}
+
 const mark = (e: FeedbackListItem): string => `${lastTouched(e)}|${e.comments?.length ?? 0}|${e.review?.at ?? ''}`
 
 export class FeedbackChats extends SharedChats {
@@ -93,9 +99,12 @@ export class FeedbackChats extends SharedChats {
     const s = this.deps.settings?.()
     if (!app || !fb || !s) return
     const items = new Map(listAllFeedback(fb.dir).map((e) => [e.key, e]))
-    const watched = (x: Stored) => !LIVE.has(x.state) && (!!x.feedback || x.scope.kind === 'app' && !!x.pr && !x.archived && !x.closed)
+    // 일하는 중인 대화도 합쳤는지는 본다 (12/25 피드백 「파일 잠금」): 전에는 빼서, PR을 합친 뒤 그 대화가 일하는 동안 merged가 적히지 않아
+    // 고친 파일을 계속 잡았다(claimedBy). 합침을 적는 것 말고는(반영됨 · 보관 · CI · 합치기) 차례가 끝난 뒤에 한다
+    const watched = (x: Stored) => (LIVE.has(x.state) ? !!x.pr && !x.merged : true) && (!!x.feedback || x.scope.kind === 'app' && !!x.pr && !x.archived && !x.closed)
     for (const c of [...this.chats.values()].filter(watched)) {
       try {
+        const live = LIVE.has(c.state)
         // 옛 묶음 대화(11/19 ~ 12/2)는 모든 항목을 승인해야 승인으로 본다
         const es = keysOf(c).map((k) => items.get(k))
         const approved = es.length > 0 && es.every((e) => !!e?.review && e.review.verdict === '승인' && (!e.status?.handled_at || e.review.at > e.status.handled_at))
@@ -109,6 +118,7 @@ export class FeedbackChats extends SharedChats {
           const m = await w.prMerged(c.worktree, c.branch, c.pr?.number)
           if (m) { c.merged = m.sha || 'merged'; save() }
         }
+        if (live) continue
         if (c.merged) {
           // 다른 앱(11/20)은 이 앱이 다시 켜지는 것과 상관없다: 합치면 끝
           if (!c.shipped && c.scope.app) { c.shipped = true; save() }
@@ -120,6 +130,8 @@ export class FeedbackChats extends SharedChats {
         if (!c.feedback || !c.pr || !c.worktree || !c.branch) continue
         const ck = await app.checks(c.worktree, c.branch)
         if (!ck.done) continue
+        // main과 부딪혀 시험 CI가 시작하지 않았다 (12/25, app_checks의 conflict): CI 실패로 세지 않고 main을 받아 풀라고 한 번 보낸다
+        if (ck.conflict) { this.conflictNote(c, ck.checks); continue }
         if (!ck.ok) {
           const sig = ck.checks.map((x) => `${x.name}:${x.state}:${x.link ?? ''}`).join('|')
           if (sig === c.ciSeen || (c.ciRetries ?? 0) >= 2) continue
@@ -134,14 +146,7 @@ export class FeedbackChats extends SharedChats {
         const risk = await app.risk?.(c.worktree, c.branch)
         if (risk) { this.riskWaits(c, risk); continue }
         this.riskMiss.delete(c.id)
-        if (app.conflicted && (await app.conflicted(c.worktree, c.branch))) {
-          const sig = `conflict:${ck.checks.map((x) => x.link ?? x.name).join('|')}`
-          if (sig !== c.ciSeen) {
-            c.ciSeen = sig
-            this.send(c.id, { text: t('PR이 main과 부딪혀 합치지 못했습니다. `git fetch origin main && git merge origin/main`으로 받아 풀고, 확인한 뒤 다시 올려 주세요.', 'The PR conflicts with main, so it was not merged. Run `git fetch origin main && git merge origin/main`, resolve, check and submit again.'), app: true })
-          }
-          continue
-        }
+        if (app.conflicted && (await app.conflicted(c.worktree, c.branch))) { this.conflictNote(c, ck.checks); continue }
         const m = await app.merge(c.worktree, c.branch)
         c.merged = m.sha || 'merged'
         // 보관하며 압축한 대화면 먼저 푼다 (must): 빈 줄 목록에 적으면 다음에 풀 때 이 줄이 덮여 사라진다
@@ -150,6 +155,14 @@ export class FeedbackChats extends SharedChats {
       } catch { /* gh · git 오류는 다음 차례에 다시 본다 */ }
     }
     await this.pickFeedback()
+  }
+
+  /** PR이 main과 부딪혔다: 같은 검사 줄에는 한 번만, main을 받아 풀라고 그 대화에 보낸다 */
+  private conflictNote(c: Stored, checks: { name: string; link?: string }[]): void {
+    const sig = `conflict:${checks.map((x) => x.link ?? x.name).join('|')}`
+    if (sig === c.ciSeen) return
+    c.ciSeen = sig
+    this.send(c.id, { text: t('PR이 main과 부딪혀 합치지 못했습니다. `git fetch origin main && git merge origin/main`으로 받아 풀고, 확인한 뒤 다시 올려 주세요.', 'The PR conflicts with main, so it was not merged. Run `git fetch origin main && git merge origin/main`, resolve, check and submit again.'), app: true })
   }
 
   /** 저절로 맡긴 항목 → 그때의 글 표시 (마지막 손댄 분 · 코멘트 수: 같은 분에 단 새 코멘트는 다르게) */
@@ -263,8 +276,11 @@ export class FeedbackChats extends SharedChats {
       const reasons = agentTurnReasons(e, undefined, talks)
       if (!reasons.length) throw new WorkbenchError(400, t('에이전트 차례가 아닌 피드백입니다', 'This feedback is not the agent\'s turn'))
       const merged = earlier.merged ? { ...(earlier.pr && { pr: earlier.pr.number }), ...(earlier.branch && { branch: earlier.branch }) } : undefined
-      // 합친 PR은 끝난 일: 새 PR · CI를 처음부터 본다
-      if (merged) { delete earlier.merged; delete earlier.shipped; delete earlier.pr; delete earlier.ciSeen; delete earlier.ciRetries }
+      // 합친 PR은 끝난 일: 새 PR · CI를 처음부터 본다. 합친 PR은 lastMerged로 남긴다: 새 PR 없이 처리 기록을 적으면 그 PR이 결과다 (12/25)
+      if (merged) {
+        if (earlier.pr) earlier.lastMerged = { pr: { ...earlier.pr }, sha: earlier.merged === 'merged' ? '' : earlier.merged! }
+        delete earlier.merged; delete earlier.shipped; delete earlier.pr; delete earlier.ciSeen; delete earlier.ciRetries
+      }
       earlier.archived = false
       delete earlier.closed
       earlier.handed = now()
@@ -307,8 +323,10 @@ export class FeedbackChats extends SharedChats {
     // 명세만 보내며 새 app(✓)을 달면: 이 대화의 PR이 지금 처리의 결과이고, 합쳐져 지금 도는 앱에 들어 있음을 앱이 확인한 때만 받는다 (12/2 검토)
     const appChecked = !b.state && freshAppMarks(e.status?.done_when, b.done_when) ? await this.appHasPr(c, e.status?.commit) : false
     let pictures: string[] | undefined
+    // 이 처리의 PR: 새로 연 PR, 없으면 다시 맡기 전에 합친 PR (12/25)
+    const done = resultPr(c)
     if (b.after) {
-      if (!this.deps.app || !c.worktree || !c.branch || !c.pr) throw new WorkbenchError(409, t('PR을 연 뒤에 고친 뒤 그림을 받을 수 있습니다', 'Open the PR before asking for the after picture'))
+      if (!this.deps.app || !c.worktree || !c.branch || !done) throw new WorkbenchError(409, t('PR을 연 뒤에 고친 뒤 그림을 받을 수 있습니다', 'Open the PR before asking for the after picture'))
       const png = await this.deps.app.shot(c.worktree, c.branch, b.after)
       // 그림을 기다리는 동안 사용자가 화면에서 확인(진행)을 되돌렸을 수 있다 (12/1 검토): 다시 읽어 본 뒤에 적는다. 이 뒤로는 기다림이 없다
       check()
@@ -333,7 +351,7 @@ export class FeedbackChats extends SharedChats {
       ...(b.ask && { ask: b.ask }),
       ...(b.miss && { miss: b.miss }),
       ...(b.lesson && { lesson: b.lesson }),
-      ...(b.state === '반영' && c.pr && { commit: `#${c.pr.number}` }),
+      ...(b.state === '반영' && done && { commit: `#${done.number}` }),
       ...(pictures && { pictures }),
       ...mockups,
       ...pickSpec(b),
@@ -346,10 +364,10 @@ export class FeedbackChats extends SharedChats {
 
   /** 완료 조건의 app(✓) 앞에: 이 대화의 PR이 지금 처리의 결과(commit "#n")이고 합친 커밋이 지금 도는 앱에 들어 있는가. 아니면 까닭과 함께 던진다 */
   private async appHasPr(c: Stored, commit: string | undefined): Promise<true> {
-    const pr = c.pr?.number
+    const r = resultPr(c), pr = r?.number
     if (!pr || commit !== `#${pr}`) throw new WorkbenchError(409, t(`지금 처리의 결과(${commit ?? '없음'})가 이 대화의 PR이 아니라 app(✓)을 받지 않습니다`, `The result of this handling (${commit ?? 'none'}) is not this conversation's PR, so app (✓) is not taken`))
-    if (!c.merged) throw new WorkbenchError(409, t(`PR #${pr}이 아직 합쳐지지 않아 app(✓)을 받지 않습니다`, `PR #${pr} is not merged yet, so app (✓) is not taken`))
-    const v = this.deps.inApp ? await this.deps.inApp(c.merged) : undefined
+    if (!r.merged) throw new WorkbenchError(409, t(`PR #${pr}이 아직 합쳐지지 않아 app(✓)을 받지 않습니다`, `PR #${pr} is not merged yet, so app (✓) is not taken`))
+    const v = this.deps.inApp ? await this.deps.inApp(r.merged) : undefined
     if (v === true) return true
     throw new WorkbenchError(409, v === false
       ? t(`지금 도는 앱에 PR #${pr}이 아직 없습니다. 앱이 업데이트된 뒤 앱에서 확인하고 다시 보내세요`, `The running app does not contain PR #${pr} yet. After the app updates, check it in the app and send again`)

@@ -114,6 +114,21 @@ describe('MCP 입구 (읽기)', () => {
     expect(claudeAccount({}, '/nowhere')).toBeUndefined()
   })
 
+  // 12/25 피드백 「app_submit」: 이미 있는 PR에 올리면 「Updated PR」이라고만 해 제목과 설명도 바뀐 것으로 읽혔다
+  it('app_submit은 이미 있는 PR에 올리면 제목과 설명을 바꿨는지, 못 바꿨으면 그 까닭을 답한다', async () => {
+    let body: Record<string, unknown> = { number: 5, url: 'u', created: false }
+    const f = (async () => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    await createMcpServer({ baseUrl: 'http://127.0.0.1:1', fetch: f, appChat: 'c-1' }).connect(a)
+    const c = new Client({ name: 'test', version: '0' })
+    await c.connect(b)
+    expect(textOf(await c.callTool({ name: 'app_submit', arguments: { title: '고침', body: 'b' } }))).toContain('Pushed to PR #5 and replaced its title and body')
+    body = { number: 5, url: 'u', created: false, kept: 'The title and body could not be updated: HTTP 502' }
+    const out = textOf(await c.callTool({ name: 'app_submit', arguments: { title: '고침', body: 'b' } }))
+    expect(out).toContain('NOT changed')
+    expect(out).toContain('HTTP 502')
+  })
+
   it('앱 고치기 대화 안에서만 app_submit · app_checks · app_merge · feedback_answer가 붙고, 그 대화의 앱 API를 부른다', async () => {
     const urls: string[] = []
     const f = (async (input: string | URL, init?: RequestInit) => {

@@ -2,9 +2,11 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import type { FastifyInstance } from 'fastify'
-import { AppPageKey, AppTicket } from '@rw/core/contract/phone'
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import { AppPageKey, AppTicket, UNLINKED_HEADER } from '@rw/core/contract/phone'
+import { browserLang, PAGE_CSP, unlinkedPage, type PageWhy } from './appKeyPage.js'
 import { replies } from './contract.js'
+import { asLang, currentLang } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
 /**
@@ -116,14 +118,17 @@ export function openTarget(to: unknown): string {
 /** 폰 · 다른 기기가 Tailscale로 연 주소인가. 쿠키를 고르고 격리 켜기를 거절하는 데만 쓴다(routes/appBox.ts): 머리는 꾸밀 수 있어 믿을 근거가 아니다 */
 export const viaTailnet = (host: string | undefined): boolean => /\.ts\.net(:\d+)?$/i.test(host ?? '')
 
-/** 열쇠를 이 포트의 브라우저 저장소에 넣고(꼴은 화면의 store.ts와 같게 JSON) 화면으로 넘기는 쪽. 한 번 쓰는 번호나 열쇠를 가진 요청에만 준다 */
-const linkPage = (key: string, to: string): string => `<!doctype html><meta charset="utf-8"><title>Emergence Workbench</title><script>try{localStorage.setItem('rw-key',JSON.stringify(${JSON.stringify(key)}))}catch{}location.replace(${JSON.stringify(to).replace(/</g, '\\u003c')})</script>`
+/**
+ * 열쇠를 이 포트의 브라우저 저장소에 넣고(꼴은 화면의 store.ts와 같게 JSON) 화면으로 넘기는 쪽. 한 번 쓰는 번호나 열쇠를 가진 요청에만 준다.
+ * byWindow: 데스크톱 창이 열쇠를 건네며 열었다(k). 다시 열면 이어지는 창이라는 표시를 남긴다 (화면의 api/http.ts windowMayStayOut). 비밀이 아니다
+ */
+const linkPage = (key: string, to: string, byWindow: boolean): string => `<!doctype html><meta charset="utf-8"><title>Emergence Workbench</title><script>try{localStorage.setItem('rw-key',JSON.stringify(${JSON.stringify(key)}))${byWindow ? ";localStorage.setItem('rw-window-key','true')" : ''}}catch{}location.replace(${JSON.stringify(to).replace(/</g, '\\u003c')})</script>`
 
 /** required: 열쇠 없는 요청을 막는가. keep: 다시 켜도 같은 열쇠라 쿠키를 오래 두는가 (저장소에서 돌리는 서버) */
 export interface KeyMode { required: boolean; keep: boolean }
 
 /**
- * 열쇠 검사와 `/__open`. 다른 훅보다 먼저 건다. 화면 글은 고르지 않고 두 말로 적는다(열쇠 없는 요청은 언어 설정도 모른다)
+ * 열쇠 검사와 `/__open`. 다른 훅보다 먼저 건다. 열쇠 없는 요청에는 다시 잇는 법만 답한다: 화면은 화면의 말(x-rw-lang)로, 새로 연 쪽은 브라우저의 말로 한 가지만 적는다
  * 쿠키는 SameSite=Lax: 창의 여는 중 쪽(tauri://)에서 넘어오는 첫 이동에도 실려야 한다. 다른 사이트의 요청은 hostGuard가 막는다
  */
 export function registerKeyGate(app: FastifyInstance, key: string, port: number, deviceOk: (headers: Record<string, string | string[] | undefined>) => boolean = () => false, mode: KeyMode = { required: true, keep: false }): void {
@@ -134,6 +139,10 @@ export function registerKeyGate(app: FastifyInstance, key: string, port: number,
   const cookieFor = (host: string | undefined, full: boolean) => (!mode.keep ? `${keyCookie(port)}=${key}; ${base}`
     : full && viaTailnet(host) ? `${keyCookie(port)}=${key}; ${base}; Secure; Max-Age=${KEEP_SECONDS}`
     : `${keyCookie(port)}=${view}; ${base}; Max-Age=${KEEP_SECONDS}`)
+  const langOf = (req: FastifyRequest) => asLang(req.headers['x-rw-lang']) ?? browserLang(req.headers['accept-language']) ?? currentLang()
+  /** 다시 잇는 법만 적은 쪽 (appKeyPage.ts). 이어진 뒤에 옛 쪽이 다시 보이지 않게 담아 두지 않는다 */
+  const page = (req: FastifyRequest, reply: FastifyReply, why: PageWhy) => reply.status(401).header('cache-control', 'no-store').header('content-security-policy', PAGE_CSP)
+    .type('text/html; charset=utf-8').send(unlinkedPage(langOf(req), mode.keep, why))
   const hasView = (headers: Record<string, string | string[] | undefined>) => mode.keep && hasKey({ cookie: headers.cookie }, view, port)
   app.addHook('onRequest', async (req, reply) => {
     const pathOnly = req.url.split('?')[0] ?? ''
@@ -144,10 +153,14 @@ export function registerKeyGate(app: FastifyInstance, key: string, port: number,
     if (pathOnly.startsWith('/api/') && deviceOk(req.headers)) return
     if ((req.method === 'GET' || req.method === 'HEAD') && viewable(pathOnly) && hasView(req.headers)) return
     if (!mode.required) return
-    const msg = mode.keep
-      ? '이 브라우저는 아직 앱과 이어지지 않았습니다. 이 컴퓨터에서는 앱 아이콘으로 열거나 앱 폴더에서 pnpm app:open을 돌리세요. 폰에서는 컴퓨터의 설정 › 폰에서 보기의 QR을 찍으세요.\nThis browser is not linked to the app yet. On this computer, open the app icon or run pnpm app:open in the app folder. On a phone, scan the QR code in Settings › On your phone.'
-      : '앱 창에서만 열 수 있습니다 · Open this from the app window'
-    return pathOnly === '/api' || pathOnly.startsWith('/api/') ? reply.status(401).send({ error: msg }) : reply.status(401).type('text/plain; charset=utf-8').send(msg)
+    if (pathOnly !== '/api' && !pathOnly.startsWith('/api/')) return page(req, reply, 'none')
+    const en = langOf(req) === 'en'
+    const error = mode.keep
+      ? (en ? 'This window is not connected to the app. On this computer, reconnect with the app icon or pnpm app:open. On a phone, scan the QR code in Settings › On your phone on the computer the app runs on.'
+        : '이 창은 앱과 연결되지 않았습니다. 이 컴퓨터에서는 앱 아이콘이나 pnpm app:open으로, 폰에서는 앱이 도는 컴퓨터의 설정 › 폰에서 보기의 QR로 다시 연결하세요.')
+      : (en ? 'This window is not connected to the app. Quit the app and open it again.' : '이 창은 앱과 연결되지 않았습니다. 앱을 종료했다가 다시 여세요.')
+    // 화면은 이 머리로 다른 401(바깥 서비스의 로그인 등)과 가른다 (화면의 api/http.ts)
+    return reply.status(401).header(UNLINKED_HEADER, '1').send({ error })
   })
   // 화면을 연 브라우저에 쿠키를 준다: 요구하지 않는 동안은 누구에게나, 요구할 때는 이미 가진 브라우저의 기한만 늘린다.
   // 다 보낸 화면(200 html)에만 붙인다: hostGuard가 막은 이름(DNS를 이 맥으로 돌린 사이트)에는 쿠키가 가지 않아야 한다
@@ -175,12 +188,12 @@ export function registerKeyGate(app: FastifyInstance, key: string, port: number,
     const ok = typeof q.k === 'string' ? hasKey({ [KEY_HEADER]: q.k }, key, port) : typeof q.t === 'string' && tickets.use(q.t)
     // 이미 이어진 브라우저가 쓴 번호를 다시 열면(뒤로 가기 · 새로 고침) 그대로 화면으로 보낸다
     const linked = typeof q.t === 'string' && (hasKey(req.headers, key, port) || hasView(req.headers))
-    if (!ok && !linked) return reply.status(401).type('text/plain; charset=utf-8').send(typeof q.t === 'string' ? '이미 썼거나 10분이 지난 주소입니다. 새로 여세요 · This address was already used or is older than 10 minutes. Open a new one' : '열쇠가 맞지 않습니다 · Wrong key')
+    if (!ok && !linked) return page(req, reply, typeof q.t === 'string' ? 'used' : 'wrong')
     reply.header('cache-control', 'no-store')
     if (!ok) return reply.redirect(openTarget(q.to), 303)
     reply.header('set-cookie', cookieFor(req.headers.host, true))
     if (!mode.keep || viaTailnet(req.headers.host)) return reply.redirect(openTarget(q.to), 303)
-    return reply.header('content-security-policy', "default-src 'none'; script-src 'unsafe-inline'; frame-ancestors 'none'").type('text/html; charset=utf-8').send(linkPage(key, openTarget(q.to)))
+    return reply.header('content-security-policy', "default-src 'none'; script-src 'unsafe-inline'; frame-ancestors 'none'").type('text/html; charset=utf-8').send(linkPage(key, openTarget(q.to), typeof q.k === 'string'))
   })
 }
 

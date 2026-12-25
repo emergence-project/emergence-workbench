@@ -18,7 +18,7 @@ import { CLAIM_TTL_MS, isLiveClaim, lastTouched, readClaims, releaseClaims } fro
 import { exportFeedback, importFeedback, senderId } from '../feedbackBundle.js'
 import { MOCKUP_FILE, mockupType } from '../feedbackMockups.js'
 import { reportEditNote } from '../feedbackSpec.js'
-import { feedbackBucket } from '@rw/core'
+import { feedbackBucket, handledRef } from '@rw/core'
 import { revealInFinder } from '../materials.js'
 import { repoInfo } from '../gitsync.js'
 import os from 'node:os'
@@ -141,8 +141,9 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     const entries = opts.feedbackDir ? listAllFeedback(opts.feedbackDir) : []
     if (inApp) {
       await Promise.all(entries.map(async (e) => {
-        if (!e.status?.commit) return
-        const c = e.status.commit
+        // commit이 없으면 처리 첫 줄의 「(#n)」 (12/25 피드백 13:44: 화면은 그 PR을 보이는데 ✓는 붙지 않았다)
+        const c = handledRef(e.status)
+        if (!c) return
         const prs = [...c.matchAll(/#(\d+)/g)].map((m) => Number(m[1]))
         const v = (await inApp(c)) ?? (prs.length && prInApp ? await allIn(prs, prInApp) : undefined)
         if (v !== undefined) e.inApp = v

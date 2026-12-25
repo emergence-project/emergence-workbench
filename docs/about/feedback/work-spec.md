@@ -24,7 +24,7 @@ code:
   - 완료 조건은 확인할 수 있는 문장 한 줄씩입니다. 줄은 앱에서 확인했거나, 사용자가 승인했거나, PR의 시험을 통과한 고침이 지금 앱에 들어 있으면 ✓가 됩니다(12/13). PR의 시험을 통과한 줄에는 「PR에서 통과」가 붙고, 앱에서 확인한 줄에는 그 시각이 붙습니다.
   - 건드릴 영역은 「바꾼다 | 바꾸지 않는다」 두 열이고, 정한 것은 사용자가 보낸 진행 · 논의 · 중단과 그 말입니다. 작업 정보(위치 · 검증)는 접혀 있어도 에이전트는 늘 받습니다.
   - 판 번호는 이전 판 수 + 1입니다. 다시 처리하기 전의 처리는 이전 판으로 접힙니다.
-- 단계는 「보고서 › 진행 승인 › 만드는 중 › 앱에 반영 › 반영 확인」입니다. 사실을 묻고 답한 항목에는 단계가 없습니다. 수정 유형은 사용자가 남긴 수정처럼 진행 승인 없이 고칩니다(12/2).
+- 단계는 「보고서 › 진행 승인 › 만드는 중 › 앱에 반영 › 반영 확인」입니다. 사실을 묻고 답한 항목에는 단계가 없습니다. 「앱에 반영」의 ✓는 완료 조건 줄의 ✓와 같은 규칙입니다(12/25): 그 처리의 고침이 지금 도는 앱에 들어 있거나 사용자가 승인했을 때만 붙고, 업데이트 전이거나 알 수 없으면 ✓ 없이 남습니다. 처리 기록에 커밋이 없으면 처리 첫 줄의 「(#n)」 PR로 봅니다. 수정 유형은 사용자가 남긴 수정처럼 진행 승인 없이 고칩니다(12/2).
 - 두 승인은 다릅니다. 진행 승인은 보고서 · 시안만 있고 코드를 바꾸기 전에 「이대로 만들까요?」입니다. 반영 확인은 PR이 합쳐져 지금 앱에 들어간 뒤 「맞나요?」입니다.
 - 사용자의 원문은 보고서에서 고치고 지웁니다. 고치는 입력란은 글 높이에 맞게 늘어, 번호 · 글머리 목록과 들여쓰기가 다 보입니다(12/2).
 - 완료 조건 · 건드릴 영역이 없는 옛 기록은 있는 칸만 보입니다. 결과 단계나 끝남이 아니면, 진행할 때 대화가 먼저 빈 칸을 채워 다음 판을 만든 뒤 일한다고 알립니다.
@@ -71,7 +71,7 @@ code:
   - Done condition is one checkable sentence per line. A line gets ✓ when it was checked in the app, when the user approved the item, or when a fix that passed the pull request's tests is in the running app (12/13). A line that passed the pull request's tests gets "Passed in PR", and a line checked in the app gets its time.
   - Areas has two columns, "Changes | Keeps", and Decided shows the Proceed, Discuss and Stop the user sent and their words. Work info (location, verification) is folded, but the agent always gets it.
   - The version number is the number of earlier versions + 1. Handling from before a rework folds into the earlier versions.
-- The stages are "Report › Approve to build › Building › In the app › Check result". Items that asked and answered a fact have no stages. A fix item is fixed without approval to build, like a fix the user left themselves (12/2).
+- The stages are "Report › Approve to build › Building › In the app › Check result". Items that asked and answered a fact have no stages. The ✓ on "In the app" follows the same rule as the ✓ on done-condition lines (12/25): it shows only when the handling's fix is in the running app or the user approved, and stays without ✓ before the update or when it is not known. When the record has no commit, the PR "(#n)" on the handling's first line is used. A fix item is fixed without approval to build, like a fix the user left themselves (12/2).
 - The two approvals differ. Approve to build asks "Build it like this?" while there is only the report and mockups and no code changed. Check result asks "Is it right?" after the pull request is merged and in the app the user runs.
 - The user edits and deletes their own original text in the report. The edit box grows with the text, so numbered and bulleted lists and their indentation stay fully visible (12/2).
 - An old record without Done condition or Areas shows only the rows it has. Unless it is at the result stage or done, it says the conversation first fills in the empty rows as the next version and then works.

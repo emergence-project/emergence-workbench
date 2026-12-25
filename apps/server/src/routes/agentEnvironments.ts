@@ -22,7 +22,7 @@ export function registerAgentEnvironments(app: FastifyInstance, ctx: RouteContex
     const r = id ? all.find((x) => x.id === id) : all[0]
     if (r) return { id: r.id, title: r.title, repo: repoPath(r.id) }
     if (id && id !== LIBRARY_RID) throw new WorkbenchError(404, t(`등록하지 않은 프로젝트: ${id}`, `Not a registered project: ${id}`))
-    return registry.libraryPath ? { id: LIBRARY_RID, title: t('지식 라이브러리', 'Knowledge library'), repo: repoPath(LIBRARY_RID) } : undefined
+    return registry.libraryPath ? { id: LIBRARY_RID, title: t('지식 · 문헌 라이브러리', 'Knowledge · literature library'), repo: repoPath(LIBRARY_RID) } : undefined
   }
   // 대화를 여는 곳(routes/agentChats.ts의 deps)과 같은 값
   const envOpts = (project?: string): EnvOpts => ({

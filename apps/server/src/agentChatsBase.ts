@@ -1,6 +1,7 @@
 /** 에이전트 대화의 바탕: 저장 모양 · 상수 · 상태와 줄 (agentChats.ts 머리 설명 참고) */
 import { wireItem } from './agentAskFull.js'
 import { sinceOf } from './agentAskRestore.js'
+import { execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -35,6 +36,17 @@ export { lastTouched }
 
 /** 앱 고치기 대화끼리 잡지 않는 이 앱의 공용 파일 (12/23): 화면 PR마다 고치고 대부분 git이 합친다. 겹치면 합치기 앞에서 main과 부딪힘으로 멈춘다 */
 const SHARED_FILES = ['apps/web/src/uiNames.en.json', 'scripts/shots/screens.mjs']
+
+/**
+ * 그 작업 폴더에서 git이 무시하는 파일인가 (12/25 피드백 「파일 잠금」: mockups/shoot.mjs가 다른 대화와 이름이 같아 잠겼다).
+ * 무시하는 파일은 PR에 들어가지 않아 합칠 때 부딪히지 않는다. 올린 파일(추적 중)은 무시 규칙에 맞아도 아니다(git check-ignore가 그렇게 답한다). 모르면 아니다
+ */
+export function gitIgnored(dir: string, file: string): boolean {
+  try {
+    execFileSync('git', ['check-ignore', '-q', '--', file], { cwd: dir, stdio: 'ignore', timeout: 5000 })
+    return true
+  } catch { return false }
+}
 
 /** 대화 상태와 줄 · 차례 돌리기 (agentChats.ts에서 나눔). 차례 하나를 돌리는 run은 AgentChatsRun에 있다. */
 export abstract class AgentChatsBase {
@@ -376,8 +388,10 @@ export abstract class AgentChatsBase {
     // 다른 앱을 고치는 앱 고치기 대화끼리는 같은 경로라도 다른 저장소다 (11/20)
     const me = this.chats.get(self), mine = me?.scope.app
     if (me?.rid === APP_RID && rid === APP_RID && !mine && hasPath(SHARED_FILES, file)) return undefined
-    for (const o of this.chats.values()) if (o.id !== self && (o.rid !== APP_RID || o.scope.app === mine) && (LIVE.has(o.state) && hasPath(o.claims, o.rid === rid ? file : `${rid}:${file}`) || o.rid === rid && o.rid === APP_RID && (LIVE.has(o.state) || !!o.pr) && !o.merged && !o.archived && hasPath(o.changed, file))) return o.title
-    return undefined
+    const by = [...this.chats.values()].find((o) => o.id !== self && (o.rid !== APP_RID || o.scope.app === mine) && (LIVE.has(o.state) && hasPath(o.claims, o.rid === rid ? file : `${rid}:${file}`) || o.rid === rid && o.rid === APP_RID && (LIVE.has(o.state) || !!o.pr) && !o.merged && !o.archived && hasPath(o.changed, file)))
+    // 앱 고치기 대화는 저마다 제 작업 폴더에서 고친다: 그 폴더에서 git이 무시하는 파일(mockups/ · shots/ …)은 PR에 들지 않아 잡지 않는다 (12/25). 잡힌 때만 git에 묻는다
+    if (by && me?.rid === APP_RID && rid === APP_RID && me.worktree && fs.existsSync(me.worktree) && gitIgnored(me.worktree, file)) return undefined
+    return by?.title
   }
 
   protected abstract run(c: Stored, prompt: string, images?: ImageIn[]): Promise<void>

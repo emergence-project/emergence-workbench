@@ -18,6 +18,7 @@ import { registerCentralTidyTools } from './mcpCentralTidy.js'
 import { AppSynced, CentralHelped } from '@rw/core/contract/agentChats'
 import { HELP_FAILED, helpReply, REQUEST } from './centralHelp.js'
 import { cleanTitle, TITLE_RULE, TITLE_TOOL } from './agentChatTitle.js'
+import { submittedText } from './appSubmitText.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
@@ -47,9 +48,7 @@ export function registerChatTools(server: McpServer, o: {
     }, async (a) => {
       const r = await post(`/api/agent-chats/${chat}/app/submit`, a)
       if (!r.ok) return r.error
-      const b = z.object({ number: z.number(), url: z.string(), created: z.boolean(), notes: z.array(z.string()).optional() }).parse(r.body)
-      const notes = b.notes?.length ? `\n\nThe checks did not block, but ask you to look:\n${b.notes.map((n) => `- ${n}`).join('\n')}\nIf one applies, fix it and call app_submit again; otherwise carry on.` : ''
-      return text(`${b.created ? 'Opened' : 'Updated'} PR #${b.number}: ${b.url}. CI runs now (about 3 minutes); call app_checks to read the result.${notes}`)
+      return text(submittedText(r.body))
     })
     server.registerTool('app_merge', {
       title: 'Merge own PR',

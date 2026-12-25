@@ -209,6 +209,11 @@ export const notifyOn = () => store.get<boolean>(NOTIFY_KEY, true)
 export const setNotifyOn = (v: boolean) => store.set(NOTIFY_KEY, v)
 /** 맥(브라우저)이 알림을 허락했는가: granted · denied · default(아직 묻지 않음) · none(알림이 없는 곳) */
 export const notifyPermission = (): NotificationPermission | 'none' => (typeof Notification === 'undefined' ? 'none' : Notification.permission)
+/**
+ * 맥 앱 창(Tauri) 안인가: 창이 모든 쪽에 넣는 값(window.__rwStandalone, desktop/src-tauri/src/main.rs)이 있으면.
+ * 창에는 알림 플러그인이 없어 Notification이 늘 막힘으로 보이고 맥 알림이 뜨지 않는다 (12/25 피드백 13:45): 설정 › 알림이 브라우저 안내 대신 이 사실을 알린다
+ */
+export const inDesktopWindow = (): boolean => typeof window !== 'undefined' && typeof window.__rwStandalone === 'boolean'
 /** 알림 허락을 묻는다 (누르는 때에만 물을 수 있다: 보내기 · 설정의 버튼) */
 export function askNotify(): void {
   if (notifyOn() && notifyPermission() === 'default') void Notification.requestPermission()

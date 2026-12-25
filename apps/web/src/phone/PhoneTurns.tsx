@@ -11,6 +11,7 @@ import { Icon } from '../icons'
 import { RECORD_KIND_ICON, RecordList } from '../RecordList'
 import { recordKind, recordRoute } from '../recordsPanelHelpers'
 import { feedbackKindName, REPLY } from '../feedbackTags'
+import { passedLabel } from '../feedbackRowState'
 import { go, type Route } from '../router'
 import { agentName, TASK_STATE_LABEL, taskLine } from '../taskView'
 import { AgentTag } from '../parts/NameTag'
@@ -112,7 +113,7 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: Exclude<TurnItem, { ki
   if (x.kind === 'feedback') {
     const e = x.item
     const part = partlyDone(e)
-    const text = askText(e) ?? (part ? `${t('일부 반영', 'Partly done')} ${part.met}/${part.total} · ${feedbackHead(e)}` : feedbackHead(e))
+    const text = askText(e) ?? (part ? `${t('일부 반영', 'Partly done')} · ${passedLabel(part)} · ${feedbackHead(e)}` : feedbackHead(e))
     label = <CardLabel icon={Icon.feedback}>{t('피드백', 'Feedback')}</CardLabel>
     state = e.kind && <Tag line>{feedbackKindName(e.kind)}</Tag>
     body = <><div className="kcard-title">{feedbackTitle(e)}</div>{text && <div className="ph-body">{text}</div>}</>
