@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import Fastify from 'fastify'
+import { removeHere } from './accountRemove.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { saveClaudeLimits, setLimitsFile } from './agentLimits.js'
 import { accountEnv, accountOf, ClaudeAccounts, loginUrl, moveCodexSession, moveSession, startAccount, switchAccount, syncAccount } from './claudeAccounts.js'
@@ -317,6 +318,44 @@ describe('Claude 계정', () => {
       expect(a.state().old?.held).toBe(true)
       a.setRole('base', bill)
       expect(accountOf(book, project)).toEqual({ id: bill, by: 'kind' })
+    })
+
+    it('합친 뒤 기본 계정에 돈이 들게 되면 전에 고른 계정으로 돌아가고, 답이 오래된 것만으로는 바꾸지 않는다', () => {
+      const { a, book, pro } = setup('off')
+      const home = path.join(tmp, 'home', '.claude')
+      oldRoles({ project: pro })
+      a.settleKinds()
+      expect(accountOf(book, project)).toEqual({ by: 'kind' })
+      saveClaudeLimits(home, { at: '2026-01-01T00:00:00.000Z', extra: 'off' })
+      expect(accountOf(book, project)).toEqual({ by: 'kind' })
+      saveClaudeLimits(home, { at: new Date().toISOString(), extra: 'on' })
+      expect(accountOf(book, project)).toEqual({ id: pro, by: 'kind' })
+      expect(a.state().old).toEqual({ held: true, roles: { project: pro } })
+    })
+
+    it('계정을 빼서 대화가 돈이 들 수 있는 계정으로 넘어가게 되면 빼지 않는다. 사용자가 쓸 계정을 고르면 뺀다', () => {
+      const { a, pro } = setup(undefined)
+      const two = a.add('Two').accounts.at(-1)!.id
+      // 저절로 합친 것도, 사용자가 기본을 고른 것도 같다
+      fs.writeFileSync(bookFile(), JSON.stringify({ ...saved(), base: two, roles: { project: pro }, kinds: 'moved' }))
+      expect(() => removeHere(a, two)).toThrow(/돈이 들 수 있/)
+      a.setRole('base', two)
+      expect(() => removeHere(a, two)).toThrow(/돈이 들 수 있/)
+      expect(a.state().base).toBe(two); expect(fs.existsSync(a.dirOf(two)!)).toBe(true)
+      a.setRole('base', 'default')
+      expect(removeHere(a, two).base).toBe('default')
+    })
+
+    it('다른 기기에서 뺀 기본 계정: 돈이 들 수 있는 이 컴퓨터로 가지 않고 전에 고른 계정으로 돌아간다', () => {
+      const { a, book, pro } = setup(undefined)
+      const two = a.add('Two').accounts.at(-1)!.id
+      fs.writeFileSync(path.join(a.dirOf(two)!, '.claude.json'), JSON.stringify(SUB))
+      saveClaudeLimits(a.dirOf(two)!, { at: new Date().toISOString(), extra: 'off' })
+      oldRoles({ project: pro }, two)
+      a.settleKinds()
+      expect(accountOf(book, project)).toEqual({ id: two, by: 'kind' })
+      a.remove(two)
+      expect(accountOf(book, project)).toEqual({ id: pro, by: 'kind' })
     })
 
     it('고른 옛 계정이 없거나 기본과 같으면 아무것도 적지 않고 알리지 않는다', () => {

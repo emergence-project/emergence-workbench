@@ -316,9 +316,9 @@ export function outsideCap(per: AgentSettings['per']): StartPerm {
   return narrowest(ownPerm(per.codex ?? { trust: 'ask' }), ownPerm(per.gemini ?? { trust: 'ask' }))
 }
 
-/** 이 종류의 Claude 대화가 격리되어 도나 (설정 응답의 isolation으로). 띄울 수 없거나 모르면 아니다 */
-export function kindIsolated(iso: { ready: boolean; kinds: Partial<Record<ConvKind, 'on' | 'off' | 'follow'>> } | undefined, kind: ConvKind, rid?: string): boolean {
-  if (!iso?.ready) return false
+/** 이 종류의 Claude 대화가 격리되어 도나 (설정 응답의 isolation으로). 띄울 수 없거나 모르거나 시험하지 않았으면(unproven) 아니다 */
+export function kindIsolated(iso: { ready: boolean; unproven?: true | undefined; kinds: Partial<Record<ConvKind, 'on' | 'off' | 'follow'>> } | undefined, kind: ConvKind, rid?: string): boolean {
+  if (!iso?.ready || iso.unproven) return false
   const v = iso.kinds[kind]
   return v === 'on' || (v === 'follow' && rid !== undefined && envOf(rid) === 'project')
 }

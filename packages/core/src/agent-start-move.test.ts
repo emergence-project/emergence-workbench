@@ -139,6 +139,7 @@ describe('새 설치의 처음 권한 (12/26 사용자 결정): 격리되면 맡
     const kinds = { project: 'on', sub: 'follow', app: 'off' } as const
     expect(kindIsolated({ ready: true, kinds }, 'project', 'p')).toBe(true)
     expect(kindIsolated({ ready: false, kinds }, 'project', 'p')).toBe(false)
+    expect(kindIsolated({ ready: true, unproven: true, kinds }, 'project', 'p')).toBe(false)
     expect(kindIsolated(undefined, 'project', 'p')).toBe(false)
     expect(kindIsolated({ ready: true, kinds }, 'sub', 'p')).toBe(true)
     expect(kindIsolated({ ready: true, kinds }, 'sub', app)).toBe(false)

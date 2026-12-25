@@ -28,7 +28,7 @@ export function sandboxReady(env: NodeJS.ProcessEnv = process.env, platform: Nod
 }
 
 /** 이 컴퓨터의 격리 칸 값 */
-export const isolationHere = (): Isolation => ({ ...sandboxReady(), kinds: { ...KIND_ISOLATION, ...(appBoxOn() && { sub: 'on', feedback: 'on', screen: 'on', app: 'on' }) } })
+export const isolationHere = (): Isolation => ({ ...sandboxReady(), ...(process.platform === 'linux' && { unproven: true as const }), kinds: { ...KIND_ISOLATION, ...(appBoxOn() && { sub: 'on', feedback: 'on', screen: 'on', app: 'on' }) } })
 
 /** 이 컴퓨터에서 여는 그 종류의 Claude 대화가 격리되어 도나 (새 설치의 시작 권한, agentStartTrust.ts) */
 export const startsIsolated = (kind: ConvKind, rid: string): boolean => kindIsolated(isolationHere(), kind, rid)

@@ -71,7 +71,7 @@ const KindPrefs = z.object({ base: KindPref.extend({ trust: z.enum(AGENT_TRUSTS)
  * 대화 종류마다 OS 격리 (보기만, 12/1): on = 격리 안에서 돎, off = 밖에서 돎(앱 고치기 · 중앙 · 피드백), follow = 맡은 일을 따름(하위 대화).
  * ready = 이 컴퓨터가 격리를 띄울 수 있나, why = 못 띄우는 까닭. Claude 대화만이다 (Codex · Gemini는 판정만)
  */
-export const Isolation = z.object({ ready: z.boolean(), why: z.string().optional(), kinds: z.record(z.enum(CONV_KINDS), z.enum(['on', 'off', 'follow'])) }).strict()
+export const Isolation = z.object({ ready: z.boolean(), /** 격리를 띄우는 프로그램은 있으나 실제로 막는지 시험하지 않은 운영체제(리눅스): 시작 권한은 격리가 없는 것으로 본다 */ unproven: z.literal(true).optional(), why: z.string().optional(), kinds: z.record(z.enum(CONV_KINDS), z.enum(['on', 'off', 'follow'])) }).strict()
 const CompactPct = z.custom<number>((v) => COMPACT_PCTS.some((p) => p === v), { message: 'Expected a compact percent' })
 /** 자동 압축 기준 (12/2): 모델 창 전체의 %, 중앙 대화 · 그 밖의 대화. 옛 토큰 창 한 값 compact는 읽을 때 두 칸으로 옮겨져 응답에는 없다 */
 const Limits = z.object({ chats: z.number().int().min(1).max(CHAT_PICK_MAX).optional(), compactCentralPct: CompactPct.optional(), compactOtherPct: CompactPct.optional() }).strict()

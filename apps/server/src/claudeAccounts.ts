@@ -218,12 +218,18 @@ export class ClaudeAccounts {
 
   /**
    * 그 대화 종류가 쓸 계정 id (이 컴퓨터면 undefined): 기본 계정. 중앙은 고른 계정이 있으면 그것.
+   * 저절로 합친 것(moved)은 기본 계정이 바뀌어(계정을 뺌 · 추가 사용량을 켬) 돈이 들 수 있게 되면 전에 고른 계정으로 돌아간다. 답이 오래된 것만으로는 바꾸지 않는다.
    * 아직 합치지 않았으면(held, 표시 없음) 12/1의 규칙: 종류의 계정 → via(하위는 맡은 일, 기록은 프로젝트 대화)의 계정 → 기본 계정. 지워진 계정이면 이 컴퓨터
    */
   forRole(role: AccountRole, via?: AccountRole): string | undefined {
-    const v = this.read(), merged = role !== 'central' && (v.kinds === 'moved' || v.kinds === 'chosen')
+    const v = this.read(), merged = role !== 'central' && this.merged(v)
     const id = merged ? v.base : v.roles[role] ?? (via && v.roles[via]) ?? v.base
     return this.dirOf(id) ? id : undefined
+  }
+
+  /** 모든 종류가 기본 계정을 쓰나 */
+  private merged(v: Saved): boolean {
+    return v.kinds === 'chosen' || (v.kinds === 'moved' && !this.paid(this.dirOf(v.base) && v.base || DEFAULT_ACCOUNT, Infinity))
   }
 
   /** 종류마다 고른 옛 계정 가운데 기본 계정과 다른 것 (중앙은 빼고) */
@@ -249,7 +255,7 @@ export class ClaudeAccounts {
   }
 
   state(): State {
-    const v = this.read(), merged = v.kinds === 'moved' || v.kinds === 'chosen', picks = v.kinds === 'held' || v.kinds === 'moved' ? this.oldPicks(v) : {}
+    const v = this.read(), merged = this.merged(v), picks = v.kinds === 'held' || v.kinds === 'moved' ? this.oldPicks(v) : {}
     const row = (id: string, name: string, dir: string | undefined, saved?: SavedAccount): ClaudeAccountRow => {
       const a = this.spec.read(this.home, dir)
       const s = this.signing.get(id)
@@ -268,7 +274,7 @@ export class ClaudeAccounts {
       base: this.base() ?? DEFAULT_ACCOUNT,
       roles: Object.fromEntries(ACCOUNT_ROLES.map((r) => [r, this.forRole(r, r === 'record' ? 'project' : undefined) ?? DEFAULT_ACCOUNT])),
       unset: ACCOUNT_ROLES.filter((r) => v.roles[r] === undefined || (merged && r !== 'central')),
-      ...(Object.keys(picks).length && { old: { held: v.kinds === 'held', roles: picks } }),
+      ...(Object.keys(picks).length && { old: { held: !merged, roles: picks } }),
       cli: !!this.cli(),
     }
   }
@@ -439,7 +445,7 @@ export class ClaudeAccounts {
     return this.state()
   }
 
-  /** 계정을 뺀다: 로그아웃하고 그 폴더를 지운다. 그 계정을 쓰던 대화 종류는 기본 계정으로, 기본 계정이었으면 이 컴퓨터로 */
+  /** 계정을 뺀다(화면에서는 accountRemove.ts를 거친다): 로그아웃하고 그 폴더를 지운다. 그 계정을 쓰던 대화 종류는 기본 계정으로, 기본 계정이었으면 이 컴퓨터로 */
   remove(id: string): State {
     const dir = this.dirOf(id)
     if (!dir) throw new WorkbenchError(400, t('기본 계정은 빼지 않습니다', 'The default account cannot be removed'))

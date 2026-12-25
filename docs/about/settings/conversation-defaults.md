@@ -66,7 +66,8 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
 - 사용자가 대화마다 값을 고르는 편이 낫다고 판단할 때.
 ### 지킬 것
 - 정하는 차례는 그 대화에서 직접 고름 › 기본입니다.
-- 돈이 들 수 있는 계정으로는 앱이 대화나 기본값을 옮기지 않습니다. 확인하지 못한 계정도 그렇게 봅니다. 사용자가 고른 것만 따릅니다.
+- 돈이 들 수 있는 계정으로는 앱이 대화나 기본값을 옮기지 않습니다. 확인하지 못한 계정도 그렇게 봅니다. 사용자가 고른 것만 따릅니다. 앱이 합친 뒤 기본 계정에 돈이 들게 되면 전에 고른 계정으로 돌아갑니다.
+- 리눅스는 격리가 실제로 막는지 시험하기 전이라, 새 설치의 새 대화가 「묻기」로 시작합니다.
 - 옛 설정을 읽은 뒤 어느 대화도 전보다 넓게 시작하지 않습니다. 넓어지는 것은 사용자가 「묻지 않게 바꾸기」를 누른 환경뿐입니다.
 - 옛 시작 권한과 종류마다 고른 모델 · 노력은 설정 파일에서 지우지 않습니다.
 - 새 대화 입력란은 바꾼 칸만 직접 고른 것으로 보냅니다.
@@ -153,7 +154,8 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
 - The user decides it is better to pick values in each conversation.
 ### Keep
 - Which value wins: picked in that conversation › default.
-- The app never moves a conversation or a default to an account that may cost money. An account that could not be confirmed counts as one. Only what the user picked is followed.
+- The app never moves a conversation or a default to an account that may cost money. An account that could not be confirmed counts as one. Only what the user picked is followed. If the default starts to cost money after the app merged the accounts, each kind goes back to the account chosen before.
+- On Linux the isolation has not been tested yet, so new conversations on a new install start at Ask.
 - After earlier settings are read, no conversation starts wider than before. Only an environment where the user pressed "Stop asking" gets wider.
 - Earlier starting permissions, and models and efforts chosen per kind, are never erased from the settings file.
 - The new-conversation input box sends only the fields the user changed as picks.

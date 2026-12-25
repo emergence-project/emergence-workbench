@@ -85,7 +85,7 @@ code:
 - 설정을 바꿨는데 열린 대화가 다른 계정으로 도는 일이 다시 보이면 멈추고 `accountOf`부터 봅니다.
 ### 지킬 것
 - 대화의 계정을 정하는 곳은 `accountOf` 하나입니다. 대화를 만들 때 종류의 계정을 복사해 굳히지 않습니다(12/1 전에는 그래서 설정을 바꿔도 열린 대화가 옛 계정으로 돌았고, 화면은 적용된 것처럼 보였습니다).
-- 돈이 들 수 있거나 확인하지 못한 계정으로는 앱이 대화도 기본 계정도 옮기지 않습니다.
+- 돈이 들 수 있거나 확인하지 못한 계정으로는 앱이 대화도 기본 계정도 옮기지 않습니다. 화면에서 계정을 뺄 때 대화가 그런 계정으로 넘어가게 되면 빼지 않고, 쓸 계정을 먼저 고르게 합니다.
 - 에이전트를 여는 때에만 계정을 정합니다. 도는 차례의 환경은 바꾸지 않습니다.
 - 「이 컴퓨터」로 돌 때는 설정 폴더를 못 박지 않습니다(`CLAUDE_CONFIG_DIR`을 기본 폴더로 적으면 Claude Code가 로그인을 다른 곳에서 찾습니다).
 - 앱은 비밀번호 · 토큰을 읽거나 저장하지 않습니다. 계정 목록 응답에는 이름 · 요금제 · 한도 · 수만 싣습니다.
@@ -166,7 +166,7 @@ code:
 - If an open conversation again runs on a different account after the setting changed, stop and look at `accountOf` first.
 ### Keep
 - `accountOf` is the one place that decides a conversation's account. The kind's account is not copied into a conversation when it is made (before 12/1 it was, so open conversations kept the old account after the setting changed while the screen looked as if it applied).
-- The app never moves a conversation or the default to an account that may cost money or could not be confirmed.
+- The app never moves a conversation or the default to an account that may cost money or could not be confirmed. When removing an account on the screen would move conversations to such an account, it is not removed until you pick the account to use.
 - The account is decided only when the agent opens. The environment of a running turn is never changed.
 - Running on This computer never pins the settings folder (writing the default folder into `CLAUDE_CONFIG_DIR` makes Claude Code look for the sign-in elsewhere).
 - The app never reads or stores passwords or tokens. The account list reply carries only names, plans, limits and counts.
