@@ -181,10 +181,10 @@ function ChatsPane({ rid }: { rid?: string }) {
             {t(`정리해도 될 것 ${stale.length}개 — 마지막 활동이 30일 넘음`, `${stale.length} could be cleaned up: idle for over 30 days`)}
             <TextButton sm data-ui="오래된 대화 고르기" onClick={() => setPicked(stale)}>{t('고르기', 'Select them')}</TextButton>
           </div>}
-          {listQuery.error && !listed ? <EmptyBox>{t(`대화 목록을 불러오지 못했습니다: ${listQuery.error.message}`, `Could not load conversations: ${listQuery.error.message}`)}</EmptyBox>
+          {listQuery.error && !listed ? <div className="acp-list"><EmptyBox>{t(`대화 목록을 불러오지 못했습니다: ${listQuery.error.message}`, `Could not load conversations: ${listQuery.error.message}`)}</EmptyBox></div>
             : !listed ? null
               : groups.length ? <div className="acp-list">{groups.map((g) => <Fragment key={g[0]}>{group(g)}</Fragment>)}</div>
-                : <EmptyBox>{archive ? t('보관한 대화가 없습니다', 'Nothing archived') : at === ALL ? t('아직 대화가 없습니다', 'No conversations yet') : t(`${targetName(at, projects)}의 대화가 없습니다`, `No conversations in ${targetName(at, projects)}`)}</EmptyBox>}
+                : <div className="acp-list"><EmptyBox>{archive ? t('보관한 대화가 없습니다', 'Nothing archived') : at === ALL ? t('아직 대화가 없습니다', 'No conversations yet') : t(`${targetName(at, projects)}의 대화가 없습니다`, `No conversations in ${targetName(at, projects)}`)}</EmptyBox></div>}
         </div>
       </section>
   )
