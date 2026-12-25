@@ -1,4 +1,5 @@
 // 앱 문서의 저장 · 승인 · 답 · 되돌리기 (명세 133 PR 5). GitHub는 가짜이고 origin은 임시 폴더다 (appDocsWrite.fixture.ts)
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { docHunks, specApproval } from '@rw/core'
@@ -181,6 +182,20 @@ describe('승인', () => {
     // 대화의 말로 한 승인도 같은 칸에서 읽는다
     expect(specApproval(specText('2026-12-25 사용자: 「승인」')).approved).toBe(true)
   })
+  it('대화에서 말로 한 승인이 main에 들어오면 기다리던 맡은 대화에 한 번만 알린다. 단추의 승인은 두 번 알리지 않는다 (C13)', async () => {
+    f.claims.push(f.claim({ id: 'holder', pr: 7 }))
+    await a.writer.spoken(); expect(f.sent).toEqual([]) // 처음 볼 때는 적어 두기만 한다
+    f.mainChanged(SPEC, specText('2026-12-25 사용자: 「승인」', { compare: COMPARED })); f.g(f.root, 'fetch', '-q', 'origin')
+    f.say.deaf = true; await expect(a.writer.spoken()).rejects.toThrow('busy')
+    f.say.deaf = false; await a.writer.spoken(); await a.writer.spoken()
+    expect(f.sent).toEqual([{ id: 'holder', text: expect.stringContaining('대화에서 한 승인이 main에 들어왔습니다') }])
+    // 서버를 다시 켜도 다시 알리지 않는다
+    await f.start().writer.spoken(); expect(f.sent).toHaveLength(1)
+    // 단추로 한 승인은 그 일의 말로 한 번만 간다
+    f.mainChanged(SPEC, specText('승인 전.', { compare: COMPARED })); f.g(f.root, 'fetch', '-q', 'origin'); await a.writer.spoken()
+    await a.writer.do({ op: 'approve', path: SPEC, hash: await f.hash(a.docs, SPEC) }); await settle(); await a.writer.spoken()
+    expect(f.sent.map((x) => x.text)).toEqual([expect.stringContaining('대화에서 한 승인'), expect.stringContaining('「승인」을 눌렀습니다')])
+  })
   it('화면을 연 뒤 글이 바뀌었으면(자세한 글만이라도) 승인하지 않는다', async () => {
     const hash = await f.hash(a.docs, SPEC)
     f.mainChanged(SPEC, f.onMain(SPEC).replace('차례대로', '거꾸로')); f.g(f.root, 'fetch', '-q', 'origin')
@@ -274,6 +289,25 @@ describe('답과 할 일', () => {
     expect(f.made).toHaveLength(1)
     expect(f.made[0]).toMatchObject({ rid: '_app', source: { spec: SPEC }, text: expect.stringContaining('가로 합니다') })
     expect(f.onMain(SPEC)).not.toContain('made-1')
+  })
+  it('답한 물음은 앱 밖에서 부른 개발 현황에서도 빠진다 (C39)', async () => {
+    // 앱 없이 도는 스크립트를 그대로 부른다. gh는 실패하는 가짜다: GitHub에 닿지 않는다
+    const bin = path.join(f.tmp, 'bin'), script = path.join(import.meta.dirname, '../../../scripts/agent-dev-status.mjs')
+    fs.mkdirSync(bin); fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+    const outside = () => execFileSync(process.execPath, [script, '정할 것'], { cwd: f.root, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, RW_CONFIG_DIR: f.config, INIT_CWD: f.root } })
+    const q = (await a.docs.now(SPEC))!.doc!.spec!.questions[0]!.text
+    expect(outside()).toContain(q)
+    await a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가로 합니다' }); await settle(); await settle()
+    expect(f.onMain(SPEC).match(/- 답: /g)).toHaveLength(1)
+    expect(outside()).not.toContain(q)
+  })
+  it('목표의 물음에 답해 연 대화에도 그 목표 글이 출처로 붙는다 (명세 133 「대화와 잇기」)', async () => {
+    const goal = '.agents/goals/2026-12-20-sample.md'
+    f.mainChanged(goal, '---\narea: []\ngoal: 없음\nshort: "보기"\nsummary: "보기 목표"\nstatus: 작성 중\n---\n# 보기 목표\n\n**목표.** 하나.\n\n**정할 것.**\n- Q1. 언제 할까요?\n'); f.g(f.root, 'fetch', '-q', 'origin')
+    await a.writer.do({ op: 'answer', path: goal, id: 'Q1', words: '내일' }); await settle(); await settle()
+    expect(f.onMain(goal)).toContain('답: 2026-12-25 · 내일')
+    expect(f.made).toHaveLength(1)
+    expect(f.made[0]).toMatchObject({ rid: '_app', source: { spec: goal }, text: expect.stringContaining('내일') })
   })
   it('앱 밖 에이전트가 맡은 명세면 새 대화를 열지 않고, 맡은 대화가 있으면 그 대화에 전한다', async () => {
     f.claims.push(f.claim({ pr: 7 }))
@@ -418,6 +452,19 @@ describe('연결이 없을 때와 다시 켰을 때', () => {
     f.st.down = false; await settle(); await settle()
     expect(opened()).toBe(1)
     expect(f.onMain(SPEC).match(/단추를 누름/g)).toHaveLength(1)
+  })
+  it('둔 저장도 연결된 뒤 한 번만 보낸다. 앱을 다시 켜도 같다 (C42)', async () => {
+    f.st.down = true
+    await save(GOAL, (t) => t.replace('첫 글', '둔 글')); await settle()
+    expect((await a.docs.list()).writes).toMatchObject([{ state: 'queued' }])
+    a = f.start(); await settle()
+    expect(opened()).toBe(0); expect(await f.text(a.docs, GOAL)).toContain('둔 글')
+    f.st.down = false
+    for (let i = 0; i < 3; i++) await settle()
+    a = f.start(); await settle()
+    expect(opened()).toBe(1)
+    expect(f.onMain(GOAL)).toContain('둔 글')
+    expect(f.g(f.origin, 'log', '--format=%s', 'main', '--', GOAL).trim().split('\n')).toHaveLength(2)
   })
   it('합치고 앱이 멈췄어도 새 PR을 열지 않는다', async () => {
     f.st.checks = 'PENDING'

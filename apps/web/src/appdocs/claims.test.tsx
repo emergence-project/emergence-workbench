@@ -13,7 +13,7 @@ import { needCount, noticesOf } from '../NoticeBell'
 import { useNoticeCounts } from '../noticeCounts'
 import { noticeTurns, turnSum } from '../phone/turns'
 import { qk, queryClient } from '../queries'
-import { AgentLine, claimsOn, claimsOutside, DocAgentPanel, takeOf } from './claims'
+import { AgentLine, claimsOn, claimsOutside, DocAgentPanel, freeUnits, TakeButton, takeOf } from './claims'
 import { docsRailRoute, DocsRailCount } from './DocsRail'
 import { DocsSide } from './DocsSide'
 import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
@@ -60,8 +60,48 @@ describe('앱 문서의 내 차례 (C7)', () => {
     draw(<Read />)
     expect(needCount(notices)).toBe(n)
     expect(turnSum(noticeTurns(notices))).toBe(n)
-    expect(docTurns(list).map((x) => x.to)).toEqual([{ view: 'doc', id: S(1) }, { view: 'ask', id: `${S(3)}#Q1` }, { view: 'ask', id: '72#Q1' }, { view: 'doc', id: S(2) }, { view: 'todo', id: '손으로 할 일' }].map((x) => ({ page: 'docs', ...x })))
+    expect(docTurns(list).map((x) => x.to)).toEqual([{ view: 'doc', id: S(1) }, { view: 'ask', id: `${S(3)}#Q1` }, { view: 'ask', id: '72#Q1' }, { view: 'doc', id: S(2), at: 'C2' }, { view: 'todo', id: '손으로 할 일' }].map((x) => ({ page: 'docs', ...x })))
     queryClient.removeQueries({ queryKey: qk.appDocs })
+  })
+  it('앱 고치기 대화가 남긴 물음은 「정할 것」의 맨 위에 오고 누르면 그 대화가 열린다. 알림 종과 폰의 「차례」는 그 대화를 한 번만 센다', () => {
+    const asking = chat({ id: 'c9', title: '묻는 대화', asks: true, waiting: { kind: 'question', text: '어느 쪽으로 할까요?' } })
+    const others = [chat({ id: 'c8', waiting: { kind: 'plan', text: '계획' } }), chat({ id: 'c7', rid: 'alpha', waiting: { kind: 'question', text: '연구의 물음' } }), chat({ id: 'c6', archived: true, waiting: { kind: 'question', text: '보관한 대화' } })]
+    const turns = docTurns(list, [...others, asking]), base = turnCount(docTurns(list))
+    expect(turns.filter((x) => x.kind === 'ask').map((x) => [x.title, x.to])).toEqual([['어느 쪽으로 할까요?', { page: 'agent', id: 'c9' }], ['무엇으로 할까?', { page: 'docs', view: 'ask', id: `${S(3)}#Q1` }], ['언제 옮길까?', { page: 'docs', view: 'ask', id: '72#Q1' }]])
+    expect(turnCount(turns)).toBe(base + 1)
+    expect(docTurns({ ...list, admin: false }, [asking])).toEqual([])
+    // 화면: 레일 · 왼쪽 문서 홈 · 문서 홈은 같은 수, 알림 종의 앱 문서 몫에는 없고 대화의 알림 하나로 있다
+    client.setQueryData(qk.appDocs, list); client.setQueryData(qk.agentChatList(), { chats: [asking], app: true })
+    expect(draw(<DocsRailCount />)).toMatch(new RegExp(`class="rail-count"[^>]*>${base + 1}<`))
+    expect(draw(<DocsSide route={{ page: 'docs' }} />)).toMatch(new RegExp(`title="내 차례 ${base + 1}">${base + 1}<`))
+    let counts: ReturnType<typeof useNoticeCounts> = []
+    function Read() { counts = useNoticeCounts(); return null }
+    draw(<Read />)
+    const bell = noticesOf({ counts, chats: [asking] })
+    expect(needCount(bell.filter((x) => x.kind === 'doc'))).toBe(base)
+    expect(bell.filter((x) => x.kind === 'chat')).toHaveLength(1)
+    expect(turnSum(noticeTurns(bell))).toBe(base + 1)
+  })
+  it('결정을 기다리는 규칙 · 실험이 있어도 레일 · 왼쪽 문서 홈 · 문서 홈의 수가 같다 (C34)', () => {
+    client.setQueryData(qk.appDocs, list)
+    client.setQueryData(qk.rules, { answerable: true, days: 30, commits: 0, rows: [{ entry: { id: 'r1', kind: 'rule', rule: '정할 규칙', verdict: 'ask' }, flags: [] }] })
+    const n = turnCount(docsModel({ list, index: ABOUT_INDEX, about: [], lang: 'ko' }).turns)
+    expect(n).toBe(6)
+    const rail = draw(<DocsRailCount />)
+    expect(rail).toMatch(new RegExp(`class="rail-count"[^>]*>${n}<`))
+    // 규칙 · 실험은 수에 더하지 않고 풍선말과 왼쪽 「앱 소개」 줄, 알림 종에 따로 보인다
+    expect(rail).toContain('결정을 기다리는 규칙 · 실험 1')
+    const side = draw(<DocsSide route={{ page: 'docs' }} />)
+    expect(side).toMatch(new RegExp(`title="내 차례 ${n}">${n}<`))
+    expect(side).toContain('title="결정을 기다리는 규칙 · 실험 1">1<')
+    let counts: ReturnType<typeof useNoticeCounts> = []
+    function Read() { counts = useNoticeCounts(); return null }
+    draw(<Read />)
+    expect(needCount(noticesOf({ counts }).filter((x) => x.kind === 'doc'))).toBe(n)
+    expect(counts.filter((x) => x.kind === 'about')).toHaveLength(1)
+    // 내 차례가 없으면 레일은 전처럼 소개의 수(규칙 · 실험)를 보인다
+    client.setQueryData(qk.appDocs, { ...list, admin: false })
+    expect(draw(<DocsRailCount />)).toMatch(/data-ui="확인할 곳 수"[^>]*>1<|>1<\/span>/)
   })
 })
 
@@ -76,13 +116,28 @@ describe('맡은 에이전트 (C38)', () => {
   })
   it('「맡기기」는 맡은 이도 열린 PR도 없는 승인한 명세에만, 「이어받기」는 멈춘 PR에만', () => {
     const ok = row(text(1, { ok: true }))
-    expect(takeOf(ok, claims())).toEqual({ kind: 'take' })
+    expect(takeOf(ok, claims())).toEqual({ kind: 'take', units: [] })
     expect(takeOf(ok, claims(claim()))).toBeNull()
     expect(takeOf(ok, claims(claim({ stalled: true })))).toMatchObject({ kind: 'over', claim: { branch: 'codex/fix' } })
     expect(takeOf(row(text(1)), claims()), '승인 전').toBeNull()
     expect(takeOf(row(text(1, { ok: true, conds: CHECK })), claims()), '확인 기다림').toBeNull()
     // 모르면 단추를 두지 않는다: 아직 못 받음 · 앱 저장소 없음 · GitHub을 읽지 못함
     for (const c of [undefined, { ...claims(), at: null }, { ...claims(), error: 'x' }]) expect(takeOf(ok, c)).toBeNull()
+  })
+  it('조각이 남았으면 다른 조각에 열린 PR이 있어도 맡기고, 둘 이상이면 고른다. 조각을 적지 않은 PR은 명세 전체를 맡은 것이다', () => {
+    const ok = row(text(1, { ok: true })), course = { units: [{ units: ['PR 1'], name: '앞', title: null, pr: 7, state: 'open' as const }, { units: ['PR 2'], name: '가운데', title: null, pr: null, state: 'wait' as const }, { units: ['PR 3'], name: null, title: null, pr: null, state: 'wait' as const }] }
+    const free = freeUnits(course)
+    expect(free.map((u) => u.id)).toEqual(['PR 2', 'PR 3'])
+    expect(takeOf(ok, claims(claim({ unit: 'PR 1' })), free)).toEqual({ kind: 'take', units: free })
+    // 방금 맡아 진행에는 아직 없는 조각은 뺀다
+    expect(takeOf(ok, claims(claim({ unit: 'PR 2' })), free)).toMatchObject({ units: [{ id: 'PR 3' }] })
+    expect(takeOf(ok, claims(claim({ unit: 'PR 2' }), claim({ pr: 8, unit: 'PR 3' })), free)).toBeNull()
+    expect(takeOf(ok, claims(claim()), free), '조각 없는 PR').toBeNull()
+    const two = draw(<TakeButton row={ok} claims={claims(claim({ unit: 'PR 1' }))} units={free} onTaken={() => undefined} />)
+    expect(two).toMatch(/<select[^>]*data-ui="맡길 조각"[^>]*>.*<option value="PR 2" selected="">PR 2 · 가운데<\/option><option value="PR 3">PR 3<\/option>/)
+    expect(two).toContain('「PR 2」의 초안 PR')
+    const one = draw(<TakeButton row={ok} claims={claims()} units={free.slice(1)} onTaken={() => undefined} />)
+    expect(one).not.toContain('<select'); expect(one).toContain('「PR 3」의 초안 PR')
   })
   it('에이전트 화면은 앱 밖 PR을 한 묶음으로, 대화의 줄에는 맡은 명세를, 없으면 PR을 보인다', () => {
     expect(claimsOutside(claims(claim(), claim({ spec: S(2) }), claim({ pr: 8 }), held)).map((c) => c.pr)).toEqual([7, 8])

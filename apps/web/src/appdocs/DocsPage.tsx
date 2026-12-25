@@ -46,7 +46,7 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
   useEffect(() => { const at = elsewhere && aboutPlaceOf(GUIDES_ABOUT); if (at) location.replace(href({ page: 'about', part: at.part, anchor: at.anchor })) }, [elsewhere])
   if (view === 'ask' && route.id) return <AskPage model={model} id={route.id} />
   if (view === 'todo') return <TodoPage model={model} id={route.id} />
-  if (view === 'doc' && route.id) return <DocView key={`${route.id}\0${route.from ?? ''}`} model={model} path={route.id} from={route.from} rightOpen={rightOpen} onSaved={onSaved} />
+  if (view === 'doc' && route.id) return <DocView key={`${route.id}\0${route.from ?? ''}`} model={model} path={route.id} from={route.from} at={route.at} rightOpen={rightOpen} onSaved={onSaved} />
   // 글 하나인 탭(결정 기록)은 그 글을 바로 연다: 연필과 정보가 다른 글과 같은 자리에 있다
   const only = route.id ? undefined : model.raw(view)?.file
   if (only) return <DocView key={only} model={model} path={only} rightOpen={rightOpen} onSaved={onSaved} />

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { specLinkOf } from './contract/agentWork.js'
 import { branchAgent, changedAfterApproval, linkSpecPrs, readSpecDoc, specApproval, type SpecPr } from './spec-doc.mjs'
+import { realFrom } from './spec-evidence.mjs'
 
 const file = '.agents/specs/200-sample.md'
 const doc = (o: { front?: string; conditions?: string; approval?: string; extra?: string } = {}) => `---
@@ -124,6 +125,14 @@ describe('칸', () => {
     expect(count('- C1. 하나 (시험)\n  - 근거: #8')).toBe(0)
     expect(count('- [x] C1. 하나 (시험)\n  - 근거: `a/b.test.ts`')).toBe(1)
     expect(count('- [x] C1. 하나 (시험 · 사용자 확인)\n  - 근거: #8')).toBe(0)
+  })
+  it('main의 글에서는 근거가 진짜여야 센다: 합친 PR이고 저장소에 있는 파일이다', () => {
+    const real = realFrom([8], ['a/b.test.ts', 'docs/shots/x.png', '.agents/specs/1-x.md'])
+    const count = (e: string) => readSpecDoc(doc({ conditions: `- [x] C1. 하나 (시험)\n  - 근거: ${e}` }), { file, real }).conditions.done
+    for (const e of ['#8', '`a/b.test.ts`', '`b.test.ts` 「이름」', '`a/b.test.ts:12`', '#8 · `pnpm test`', '[그림](../../docs/shots/x.png)', '`docs/shots/`', 'https://github.com/a/b/pull/8']) expect(count(e), e).toBe(1)
+    for (const e of ['#99999', '`아무 말`', '`docs/shots/none.png`', '#8 · #99999', '#8 · [그림](../../docs/shots/none.png)', 'https://example.com/x', 'https://github.com/a/b/pull/9']) expect(count(e), e).toBe(0)
+    // 아직 main에 없는 초안은 꼴만 본다
+    expect(readSpecDoc(doc({ conditions: '- [x] C1. 하나 (시험)\n  - 근거: #99999' }), { file }).conditions.done).toBe(1)
   })
   it('번호 없는 조건은 셀 수 없다고 하고, 번호 줄이 있으면 나머지 줄은 설명이다', () => {
     expect(readSpecDoc(doc({ conditions: '- 하나\n- 둘' }), { file }).conditions).toMatchObject({ total: 0, unnumbered: 2, countable: false })

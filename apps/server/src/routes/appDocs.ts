@@ -6,7 +6,7 @@ import { DevStatusQuery, DevStatusReply, DocSearch, DocSearchQuery } from '@rw/c
 import { outsideApp } from '../adminApp.js'
 import { appDocsReader, type PendingDocs } from '../appDocs.js'
 import { appDocsChecker } from '../appDocsCheck.js'
-import { guardDocs } from '../appDocsJob.js'
+import { guardDocs, prCommenter } from '../appDocsJob.js'
 import { appDocsWriter } from '../appDocsWrite.js'
 import type { AppWork } from '../appWorktree.js'
 import { appFile } from '../agentPaths.js'
@@ -38,10 +38,11 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
     docs, work, configDir: opts.configDir, chats: () => ctx.agentChats,
     online: () => git(root, ['ls-remote', '--exit-code', 'origin', 'refs/heads/main'], { timeout: 20_000 }).then(() => true, () => false),
     refresh: () => withRepoLock(root, () => git(root, ['fetch', 'origin', 'main'])),
+    ...(gh && { commentPr: prCommenter((args) => gh(root, args)) }),
     ...(gh && { stopPr: async (n: number) => { await gh(root, ['pr', 'merge', String(n), '--disable-auto']).catch(() => undefined); await gh(root, ['pr', 'ready', String(n), '--undo']) } }),
   }) : undefined
   const checker = writer && appDocsChecker({ docs, writer, configDir: opts.configDir, chats: () => ctx.agentChats, accounts: () => ctx.agentChats?.doneCheck })
-  if (writer && checker) repeat(app, { first: 20_000, every: 60_000, run: async () => { await writer.pump(); await checker.tick() }, onError: (e) => console.warn(`앱 문서: ${e instanceof Error ? e.message : String(e)}`) })
+  if (writer && checker) repeat(app, { first: 20_000, every: 60_000, run: async () => { await writer.pump(); await writer.spoken(); await checker.tick() }, onError: (e) => console.warn(`앱 문서: ${e instanceof Error ? e.message : String(e)}`) })
   /** 쓰는 길은 화면의 사용자만: 에이전트의 요청은 거절한다 */
   const user = (req: FastifyRequest) => {
     if (!fromScreen(req)) throw new WorkbenchError(403, t('앱 문서는 사용자가 화면에서만 고치고 승인합니다', 'Only you can edit and approve the app documents, on the screen'))

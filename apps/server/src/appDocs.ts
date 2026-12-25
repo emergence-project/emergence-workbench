@@ -11,7 +11,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
 import { z } from 'zod'
-import { ABOUT_MD_DIRS, branchAgent, branchOnly, changedAfterApproval, ciOf, docTabOf, firstHeading, frontMatter, historyRow, isProtected, joinJudged, JUDGED_GREP, linkSpecPrs, lostJudgments, nameStatus, openTodos, PRESSED_GREP, PROTECTED_LIST_FILE, protectedPaths, readJudged, readPressed, readSpecDoc, readTodo, repoWeb, sameSpec, specApproval, specHistory, specJudgments, specLines, specLinkOf, specProgress, TODO_FILE, todoAsks, touchesSecret, type HistoryRow, type JudgedOn, type PressedOn, type SpecDoc, type SpecPr, type StatusPr } from '@rw/core'
+import { ABOUT_MD_DIRS, branchAgent, branchOnly, changedAfterApproval, ciOf, docTabOf, firstHeading, frontMatter, historyRow, isProtected, joinJudged, JUDGED_GREP, linkSpecPrs, lostJudgments, nameStatus, openTodos, PRESSED_GREP, PROTECTED_LIST_FILE, protectedPaths, readJudged, readPressed, readSpecDoc, readTodo, realFrom, repoWeb, sameSpec, specApproval, specHistory, specJudgments, specLines, specLinkOf, specProgress, TODO_FILE, todoAsks, touchesSecret, type HistoryRow, type JudgedOn, type PressedOn, type RealEvidence, type SpecDoc, type SpecPr, type StatusPr } from '@rw/core'
 import type { AppDoc, AppDocCheck, AppDocCourse, AppDocFile, AppDocs, AppDocSource, AppDocsTree, AppDocWrite, AppDraft } from '@rw/core/contract/appDocs'
 import { seenTexts, sha256 } from './appDocsApproval.js'
 import { isInside } from './fsutil.js'
@@ -41,7 +41,7 @@ const read = (root: string, args: string[]) => git(root, args, { timeout: GIT_TI
 const iso = (ms: number) => new Date(ms).toISOString()
 
 interface Blob { sha: string; size: number; file: boolean }
-interface Main { commit: string; blobs: Map<string, Blob>; texts: Map<string, string>; updated: Map<string, string>; merged: SpecPr[]; locks: string[] | null; tabs: Tabs; seen: Map<string, Seen>; /** 사용자가 앱에서 누른 「확인함」: 앱이 연 PR의 커밋에 남은 것 */ pressed: (file: string) => PressedOn | null; /** 사용자가 앱에서 다르게 정한 판단 */ judged: (file: string) => JudgedOn; /** 확인의 기록을 읽지 못했다 */ unread: boolean }
+interface Main { commit: string; blobs: Map<string, Blob>; texts: Map<string, string>; updated: Map<string, string>; merged: SpecPr[]; locks: string[] | null; tabs: Tabs; seen: Map<string, Seen>; /** 사용자가 앱에서 누른 「확인함」: 앱이 연 PR의 커밋에 남은 것 */ pressed: (file: string) => PressedOn | null; /** 사용자가 앱에서 다르게 정한 판단 */ judged: (file: string) => JudgedOn; /** 확인의 기록을 읽지 못했다 */ unread: boolean; /** 근거가 가리키는 PR과 파일이 main에 있는가 (명세 133 「완료의 뜻」) */ real: RealEvidence }
 /** docs/about/index.yaml의 tabs에서 글의 자리를 정하는 칸만 (core docTabOf) */
 export const Tabs = z.object({ tabs: z.array(z.object({ id: z.string(), folder: z.string().optional(), file: z.string().optional(), groups: z.array(z.object({ items: z.array(z.union([z.string(), z.object({ folder: z.string() })])) })).optional() })) })
 type Tabs = Parameters<typeof docTabOf>[0]
@@ -92,8 +92,8 @@ const riskOf = (spec: SpecDoc | null, locks: string[] | null): string[] => (spec
 /** 승인한 명세의 진행과 판단. 다 만든 명세에는 PR이 없는 단위를 「기다림」으로 보이지 않는다 */
 const courseOf = (spec: SpecDoc | null, text: string, prs: SpecPr[], branches: AppDocCourse['branches'], judged?: JudgedOn): AppDocCourse | null => (spec?.kind === 'spec' && spec.approved && !spec.design
   ? { units: specProgress(text, { file: spec.file, prs, approvedOn: spec.approvedOn, left: !spec.archived && spec.state !== '완료' && spec.state !== '확인 기다림' }), judgments: specJudgments(text, judged), lost: lostJudgments(text, judged ?? {}), branches } : null)
-const docOf = (file: string, text: string, o: { updated: string | null; locked: boolean; prs?: SpecPr[]; seen?: Seen; locks?: string[] | null; branches?: AppDocCourse['branches']; pressed?: PressedOn | null; opened?: string | null; judged?: JudgedOn }): AppDoc => {
-  const spec: SpecDoc | null = isSpecOrGoal(file) ? readSpecDoc(text, { file: o.opened ?? file, prs: o.prs ?? [], updated: o.updated, pressed: o.pressed, ...o.seen }) : null
+const docOf = (file: string, text: string, o: { updated: string | null; locked: boolean; prs?: SpecPr[]; seen?: Seen; locks?: string[] | null; branches?: AppDocCourse['branches']; pressed?: PressedOn | null; opened?: string | null; judged?: JudgedOn; /** main의 글: 근거가 진짜인지 본다 */ real?: RealEvidence }): AppDoc => {
+  const spec: SpecDoc | null = isSpecOrGoal(file) ? readSpecDoc(text, { file: o.opened ?? file, prs: o.prs ?? [], updated: o.updated, pressed: o.pressed, real: o.real, ...o.seen }) : null
   return { path: file, ...(spec ? { title: { ko: spec.title }, summary: spec.summary ? { ko: spec.summary } : null } : headOf(file, text)), updated: o.updated, locked: o.locked, highRisk: highRiskFiles([file]).length > 0, spec, course: courseOf(spec, text, o.prs ?? [], o.branches ?? [], o.judged), risk: riskOf(spec, o.locks ?? null), chars: text.length }
 }
 
@@ -169,7 +169,7 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
     // 읽지 못한 것(null)은 빈 기록이 아니다: 확인을 세지 않고 완료로도 보지 않으며, 다음에 다시 읽는다 (mainNow)
     const said = await read(root, ['log', '--first-parent', '--reverse', ...PRESSED_GREP, JUDGED_GREP, '--format=%x01%B%n%x02%H', commit]).then((o) => o.split('\x01').slice(1), () => null)
     if (!said) console.warn('앱 문서: 앱이 적은 확인의 기록을 읽지 못했습니다. 다시 읽을 때까지 확인을 세지 않습니다')
-    return { commit, blobs, texts, updated, merged, locks, tabs, seen, pressed: readPressed(said, specHistory(blobs.keys(), commits)), judged: readJudged(said ?? []), unread: !said }
+    return { commit, blobs, texts, updated, merged, locks, tabs, seen, pressed: readPressed(said, specHistory(blobs.keys(), commits)), judged: readJudged(said ?? []), unread: !said, real: realFrom(merged.map((p) => p.number), blobs.keys()) }
   }
 
   const blobAt = (commit: string, file: string): Promise<string | null> => gitBuffer(root, ['cat-file', 'blob', `${commit}:${file}`], { timeout: GIT_TIMEOUT.read }).then((b) => b.toString('utf8'), () => null)
@@ -409,7 +409,7 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
       const docs = await Promise.all([...m.texts].filter(([p]) => open(p)).map(async ([p, main]) => {
         const text = shown(p, main), seen = text === main || !isSpecOrGoal(p) ? m.seen.get(p) : await seenNow(p, text, m.updated.get(p) ?? null), marks = admin ? pending?.marks(p) : undefined, pressed = m.pressed(p)
         const locked = lockedIn(m, p), lockLater = !!applied && admin && lockedBy(applied.locks, p) !== locked
-        return { ...docOf(p, text, { updated: m.updated.get(p) ?? null, locked, prs: linked, locks: m.locks, branches: branchesOf(held.get(p) ?? [], text), pressed: pressed && { ...pressed, ...marks?.pressed }, opened: marks?.opened ?? null, judged: judgedOf(m, p), ...(seen && { seen }) }), ...(lockLater && { lockLater }) }
+        return { ...docOf(p, text, { updated: m.updated.get(p) ?? null, locked, prs: linked, locks: m.locks, branches: branchesOf(held.get(p) ?? [], text), pressed: pressed && { ...pressed, ...marks?.pressed }, opened: marks?.opened ?? null, judged: judgedOf(m, p), real: m.real, ...(seen && { seen }) }), ...(lockLater && { lockLater }) }
       }))
       // 같은 초안이 여러 곳에 있으면 한 줄로 모은다: 믿는 PR의 글(다른 컴퓨터에서도 같다)이 먼저다. 남의 PR은 모으지 않는다
       const rows = new Map<string, AppDraft>()

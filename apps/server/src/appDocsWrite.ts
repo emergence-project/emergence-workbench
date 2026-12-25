@@ -15,7 +15,7 @@ import { addTodo, approvalWords, approveDoc, approveIdea, cancelDoc, changedAfte
 import { APP_RID } from '@rw/core/contract/agentChats'
 import type { AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { z } from 'zod'
-import { alreadyMerged, answerStep, approvedFile, approvedText, approveTell, bodyOf, byApp, cancelText, canUndo, chatOnBranch, closePr, digest, directStep, dropText, editable, front, handText, hasDir, isDue, Job, judgedBy, judgedOn, keepIn, keepOf, lockAgain, lockFiles, lockHead, lockJob, LOOK_GAP, mainText, messageOf, mineOf, missing, newJob, notFitting, notPublic, notPutYet, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, readStore, sameHead, SETTINGS_FILE, sinceOf, specOf, stale, STOP, stoppedWhy, strayFiles, taken, tellText, titleOf, todosIn, wasPushed, wireOf, words, writeOut, type Did, type DocChat, type DocChats, type Note } from './appDocsJob.js'
+import { alreadyMerged, answerStep, approvedFile, approvedText, approveTell, bodyOf, byApp, byComment, cancelText, canUndo, chatOnBranch, closePr, commentDone, commentNote, digest, directStep, dropText, editable, front, handText, hasDir, holderIn, isDue, Job, judgedBy, judgedOn, keepIn, keepOf, lockAgain, lockFiles, lockHead, lockJob, LOOK_GAP, mainText, messageOf, mineOf, missing, newJob, notFitting, notPublic, notPutYet, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, readStore, sameHead, SETTINGS_FILE, sinceOf, specOf, stale, STOP, stoppedWhy, strayFiles, taken, tellSpoken, tellText, titleOf, todosIn, wasPushed, wireOf, words, writeOut, type Did, type DocChat, type DocChats, type Note } from './appDocsJob.js'
 import { isMark, marksOn, markStep, reviewStep } from './appDocsMarks.js'
 import { chatId, LIVE } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow, PendingDocs } from './appDocs.js'
@@ -38,6 +38,7 @@ export interface WriteDeps {
   refresh?: () => Promise<unknown>
   /** 승인을 취소한 명세의 PR을 GitHub에서도 멈춘다 */
   stopPr?: (number: number) => Promise<unknown>
+  /** 앱 밖 에이전트의 초안에 한 답을 그 PR의 댓글로 단다 (appDocsJob.ts prCommenter) */ commentPr?: (number: number, body: string, mark: string) => Promise<void>
   /** 바뀔 때마다 (화면에 알린다) */
   changed?: () => void
   now?: () => Date
@@ -70,23 +71,15 @@ export function appDocsWriter(d: WriteDeps) {
     writes: () => store.jobs.map((j) => wireOf(j, store.jobs)),
   }
   // ---------- 대화에 알리기 ----------
-  const holderOf = async (p: string): Promise<{ kind: 'chat'; id: string; pr: number } | { kind: 'outside' } | null> => {
-    const chats = d.chats?.()
-    if (!chats) return null
-    const { claims, error } = await chats.specClaims()
-    // 누가 맡았는지 모르는 채로 새 대화를 열지 않는다
-    if (error) throw new Error(error)
-    const own = new Set(store.jobs.flatMap((j) => (j.pr ? [j.pr.number] : [])))
-    const held = claims.filter((c) => sameSpec(c.spec, p) && !own.has(c.pr))
-    const mine = held.flatMap((c) => (c.holder.kind === 'chat' && !c.holder.machine ? [{ id: c.holder.id, pr: c.pr }] : []))[0]
-    return mine ? { kind: 'chat', ...mine } : held.length ? { kind: 'outside' } : null
-  }
+  const holderOf = (p: string) => holderIn(d.chats?.(), store.jobs, p)
   /** 지금 보낼 말: 승인은 main에 합친 뒤에만 알린다 */
   const ready = (j: Job) => j.notes.find((n) => !n.merged || j.state === 'merged')
   /** 전할 말을 한 번만 보낸다: 보내기 전에 지우고 적는다. 보내지 못한 것이 분명하면 되돌린다 */
   async function deliver(j: Job): Promise<void> {
     const chats = d.chats?.()
     for (let note = ready(j); note && chats; note = ready(j)) {
+      // 앱 밖 에이전트의 PR에 남기는 답: 연결이 없으면 둔다. 댓글의 표시로 두 번 달지 않으므로 단 뒤에 지운다
+      if (note.pr) { if (!d.commentPr || !await online()) return; await d.commentPr(note.pr.number, note.text, note.pr.mark); j.notes = j.notes.filter((x) => x !== note); save(); continue }
       const key = j.path === TODO_FILE ? null : j.path
       // 전하기로 한 대화가 정해져 있으면 그 대화에만 보낸다: 그사이 맡은 이가 바뀌어도 말이 사라지지 않는다
       const to = j.state === 'told' ? j.chat : j.from?.startsWith('chat:') ? j.from.slice(5) : null
@@ -95,7 +88,7 @@ export function appDocsWriter(d: WriteDeps) {
       try {
         if (h?.kind === 'chat') chats.send(h.id, { text: note.text })
         else if (!h && note.open) {
-          const at = note.todo?.id ?? j.path, had = store.takes[at], source = note.todo ? { todo: note.todo.title.slice(0, 200) } : key?.startsWith('.agents/specs/') ? { spec: key } : undefined
+          const at = note.todo?.id ?? j.path, had = store.takes[at], source = note.todo ? { todo: note.todo.title.slice(0, 200) } : key && /^\.agents\/(?:specs|goals)\//.test(key) ? { spec: key } : undefined
           if (had && alive(had)) chats.send(had, { text: note.text })
           else store.takes[at] = chats.create({ rid: APP_RID, text: note.text, title: (note.todo?.title ?? j.title).slice(0, 120), ...(source && { source }) }, { typed: true }).id
         }
@@ -107,7 +100,7 @@ export function appDocsWriter(d: WriteDeps) {
   const alive = (id: string): boolean => { try { return !d.chats?.()?.get(id).merged } catch { return false } }
 
   // ---------- 사용자가 한 일 ----------
-  interface Step { did: Did; line: string; permit?: string; notes?: z.infer<typeof Note>[]; also?: { path: string; before: string; after: string; locked: boolean }[]; /** 사용자가 다섯 칸을 고쳐 저장한 글들 */ saved?: string[]; /** 맡은 대화에 줄을 전할 때 붙이는 조건 */ tell?: string; /** 완료의 확인 (appDocsMarks.ts): 맡은 대화의 브랜치에 더하지 않는다. 에이전트가 올린 커밋으로는 사용자가 눌렀는지 알 수 없다 */ pressed?: Job['pressed']; /** 다르게 정한 판단. 역시 앱의 PR로만 간다 */ judged?: Job['judged'] | false; opened?: string | null }
+  interface Step { did: Did; line: string; permit?: string; notes?: z.infer<typeof Note>[]; also?: { path: string; before: string; after: string; locked: boolean }[]; /** 사용자가 다섯 칸을 고쳐 저장한 글들 */ saved?: string[]; /** 맡은 대화에 줄을 전할 때 붙이는 조건 */ tell?: string; /** 완료의 확인 (appDocsMarks.ts): 맡은 대화의 브랜치에 더하지 않는다. 에이전트가 올린 커밋으로는 사용자가 눌렀는지 알 수 없다 */ pressed?: Job['pressed']; /** 다르게 정한 판단. 역시 앱의 PR로만 간다 */ judged?: Job['judged'] | false; opened?: string | null; /** 물음에 한 답: 앱 밖 에이전트의 초안이면 그 PR의 댓글로 남긴다 */ comment?: { q: string; said: string } }
   const need = async (p: string, from?: string): Promise<DocNow> => {
     const cur = await d.docs.now(p, from)
     if (!cur) throw new WorkbenchError(404, t('앱 문서에 없는 글입니다', 'Not in the app documents'))
@@ -139,7 +132,8 @@ export function appDocsWriter(d: WriteDeps) {
     let told: string | null = null
     if (cur.source) {
       told = cur.source.kind === 'chat' ? cur.source.name : await chatOnBranch(d.chats?.(), cur)
-      if (!told) throw outsideDraft()
+      // 앱 밖 에이전트의 초안: 답만 그 PR의 댓글로 남긴다 (명세 133 「잇는 규칙」). 여기까지 오는 PR은 이 저장소의 브랜치에서 이 컴퓨터의 계정이 연 것뿐이다 (appDocs.ts now)
+      if (!told && !(s.comment && cur.source.pr && d.commentPr)) throw outsideDraft()
     } else if (s.pressed || s.judged) {
       if (j?.state === 'told') throw notPutYet()
     } else if (!j || j.state === 'told') told = await holdingChat(cur.path, j?.chat ?? null)
@@ -172,6 +166,7 @@ export function appDocsWriter(d: WriteDeps) {
       if (moved) j.notes = []
       j.state = 'told'; j.chat = told
       j.notes.push({ open: false, text: tellText(s.line, all.map((f) => ({ ...f, before: moved ? j.files[f.path]!.before : f.before })), s.tell) })
+    } else if (cur.source?.pr && s.comment) { j.state = 'told'; j.chat = null; j.notes.push(commentNote(j.id, cur.path, cur.source.pr, s.line, s.comment))
     } else {
       // 전하기로 한 대화가 더는 이 글을 맡지 않는다: 앱이 PR을 연다. 대화를 남기면 보낼 이가 없는 일이 된다
       if (was.state === 'told') { j.notes = []; j.looked = '' }
@@ -378,6 +373,7 @@ export function appDocsWriter(d: WriteDeps) {
       const raw = (await d.docs.now(p, j.from ?? undefined) ?? (j.from ? await d.docs.now(p) : null))?.raw ?? null
       return { put: raw !== null && hasChange(f.before, f.after, raw), moved: raw !== f.before }
     }))
+    if (byComment(j)) { if (await commentDone(j, d.docs)) { store.jobs = store.jobs.filter((x) => x !== j); save() } return }
     let seen = await read(), chat: DocChat | null = null
     try { chat = d.chats?.()?.get(j.chat ?? '') ?? null } catch { /* 지운 대화 */ }
     // 합친 대화의 글은 main을 받아야 보인다. 받지 못하면 다음에 본다
@@ -563,6 +559,8 @@ export function appDocsWriter(d: WriteDeps) {
       const pr = (await d.work.openPrs()).find((x) => x.branch === branch)
       return cancelled.find((p) => pr?.link && sameSpec(pr.link.spec, p)) ?? null
     },
+    /** 대화에서 말로 한 승인을 맡은 대화에 한 번 알린다 (appDocsJob.ts tellSpoken). main을 볼 때마다 부른다 */
+    spoken: () => tellSpoken(store, save, d.chats?.(), d.docs, holderOf),
     /** 시험: 보내는 일이 끝날 때까지 */
     idle: async () => { await turn; while (running) await running },
   }

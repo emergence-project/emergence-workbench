@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { changeJudgment, splitFront } from '@rw/core'
 import type { SpecClaim } from '@rw/core/contract/appSpecs'
 import { appDocsReader, type AppDocsReader, type PendingDocs } from './appDocs.js'
-import { guardDocs } from './appDocsJob.js'
+import { guardDocs, prCommenter } from './appDocsJob.js'
 import { DAY, fixture, SPEC, TODO, type Fixture } from './appDocsWrite.fixture.js'
 import { appDocsWriter, type AppDocsWriter } from './appDocsWrite.js'
 import { devStatus } from './devStatus.js'
@@ -139,6 +139,64 @@ describe('맡은 브랜치에만 있는 물음과 판단', () => {
     const calls: string[][] = [], docs = appDocsReader({ root: f.root, admin: true, chats: f.base, now: () => 0, gh: ghOf(() => [{ n: 31, branch: 'codex/a', oid: mine, files: [SPEC], body: `명세: ${SPEC} · PR 1` }, { n: 32, branch: 'codex/b', oid: theirs, files: [SPEC], body: `명세: ${SPEC} · PR 2`, login: 'them' }], calls) })
     expect((await course(docs)).branches).toMatchObject([{ pr: 31, source: { id: 'pr:31', kind: 'pr' }, questions: [{ id: 'Q2' }] }])
     expect((await questions(docs)).text).not.toContain('남의 물음')
+  })
+})
+
+describe('앱 밖 에이전트의 초안에 한 답 (명세 133 「잇는 규칙」)', () => {
+  /** 앱 밖 에이전트가 PR #31의 글에 물음 Q2를 적었다 */
+  function outside(o: { comment?: boolean } = {}) {
+    f = fixture({ [SPEC]: text(), [TODO]: '# 할 일\n' })
+    f.g(other(), 'checkout', '-q', '-B', 'codex/a', 'origin/main'); f.put(other(), SPEC, text({ ask: Q2 })); f.g(other(), 'commit', '-qam', 'a'); f.g(other(), 'push', '-q', 'origin', 'codex/a'); f.g(f.root, 'fetch', '-q', 'origin')
+    const oid = f.g(other(), 'rev-parse', 'HEAD').trim(), st = { up: true, open: true, at: 0 }, said: { n: number; body: string }[] = []
+    let writer: AppDocsWriter | undefined
+    const pending: PendingDocs = { text: (p, x, from) => writer?.pending.text(p, x, from) ?? x, saved: (p, from) => writer?.pending.saved(p, from) ?? null, marks: (p) => writer?.pending.marks(p) ?? { pressed: {}, opened: null }, writes: () => writer?.pending.writes() ?? [], checks: () => [] }
+    const docs = appDocsReader({ root: f.root, admin: true, chats: f.base, pending, now: () => st.at, gh: ghOf(() => (st.open ? [{ n: 31, branch: 'codex/a', oid, files: [SPEC], body: `명세: ${SPEC} · PR 1` }] : []), []) })
+    const make = () => appDocsWriter({
+      docs, work: f.work, configDir: f.config, now: () => new Date(Date.parse(`${DAY}T12:00:00`) + st.at), online: async () => st.up, refresh: async () => undefined,
+      chats: () => ({ get: () => { throw new Error('대화 없음') }, send: () => { throw new Error('대화에 보내지 않는다') }, create: () => { throw new Error('새 대화를 열지 않는다') }, specClaims: async () => ({ claims: [f.claim({ pr: 31 })], at: null, error: null }) }),
+      ...(o.comment !== false && { commentPr: prCommenter(async (args) => { if (args[0] === 'api') return said.map((x) => x.body).join('\n'); said.push({ n: Number(args[2]), body: args[4]! }); return '' }) }),
+    })
+    writer = make()
+    const asks = async () => (await questions(docs)).status.questions.map((q) => q.id)
+    return { docs, st, said, asks, get writer() { return writer! }, restart: () => (writer = make()) }
+  }
+  const answer = (h: ReturnType<typeof outside>, words = '가로 합니다') => h.writer.do({ op: 'answer', path: SPEC, from: 'pr:31', id: 'Q2', words })
+
+  it('답은 그 PR의 댓글로 한 번만 남고, 답한 물음은 내 차례에서 빠진다. 연결이 없으면 두었다가 한 번 보낸다', async () => {
+    const h = outside()
+    expect(await h.asks()).toEqual([`${SPEC}@pr:31#Q2`])
+    h.st.up = false
+    expect((await answer(h)).write).toMatchObject({ state: 'told', chat: null, pr: null, from: 'pr:31' })
+    await settle(h.writer)
+    expect(h.said).toEqual([]); expect(await h.asks()).toEqual([])
+    expect((await questions(h.docs)).text).not.toContain('어느 모양으로')
+    // 서버가 다시 켜지고 연결이 돌아오면 한 번 보낸다. 더 돌아도 다시 보내지 않는다
+    h.st.up = true; h.restart()
+    for (let i = 0; i < 3; i++) await settle(h.writer)
+    expect(h.said).toHaveLength(1)
+    expect(h.said[0]).toMatchObject({ n: 31, body: expect.stringContaining('- 답: 가로 합니다') })
+    expect(h.said[0]!.body).toContain('어느 모양으로 할까요?'); expect(h.said[0]!.body).toContain(`\`${SPEC}\``)
+    // 댓글에는 이 컴퓨터의 경로와 대화의 링크가 없다
+    for (const bad of [f.tmp, '/Users/', 'localhost', 'claude.ai', '#/agent']) expect(h.said[0]!.body, bad).not.toContain(bad)
+    expect(f.st.prs).toHaveLength(0)
+    // PR이 닫히거나 합쳐져 초안이 없어지면 그 일도 치운다
+    h.st.open = false; h.st.at = 3_600_000
+    await h.docs.list(); await settle(h.writer); await settle(h.writer)
+    expect((await h.docs.list()).writes).toEqual([])
+  })
+  it('보낸 뒤 끊겨 다시 보내도 같은 댓글을 두 번 달지 않는다', async () => {
+    const calls: string[][] = [], send = prCommenter(async (args) => { calls.push(args); return args[0] === 'api' && calls.length > 2 ? '앞의 댓글 <!-- m1 -->' : '' })
+    await send(7, '답 <!-- m1 -->', 'm1'); await send(7, '답 <!-- m1 -->', 'm1')
+    expect(calls.map((x) => x[0])).toEqual(['api', 'pr', 'api'])
+  })
+  it('이 컴퓨터의 경로나 대화의 링크가 든 답과, 답이 아닌 고침은 받지 않는다. 댓글을 달 길이 없으면 앞처럼 거절한다', async () => {
+    const h = outside()
+    await expect(answer(h, '/Users/someone/x를 보세요')).rejects.toThrow('공개 저장소')
+    const { changed } = await h.writer.do({ op: 'approve', path: SPEC, from: 'pr:31', hash: 'x' })
+    await expect(h.writer.do({ op: 'save', path: SPEC, from: 'pr:31', hash: changed!.hash, body: '다른 글' })).rejects.toThrow('초안')
+    expect(h.said).toEqual([])
+    f.clean()
+    await expect(answer(outside({ comment: false }))).rejects.toThrow('앱 밖의 에이전트')
   })
 })
 
