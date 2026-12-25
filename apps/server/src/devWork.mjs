@@ -207,14 +207,16 @@ async function collect({ root, work, chats, prs, since, memo, kept, git }) {
         else kept.push({ f, mode: st.mode & 0o111 ? '100755' : '100644' })
       } catch { gone.push(f) }
     }
+    // 색인은 이번에만 쓴다: 임시 폴더를 하루까지 이어 쓰므로, 두면 물을 때마다 고친 폴더 수만큼 쌓인다
+    const at = path.join(tmp, `index-${run}-${n++}`)
     try {
-      const index = { env: { GIT_INDEX_FILE: path.join(tmp, `index-${run}-${n++}`) } }
+      const index = { env: { GIT_INDEX_FILE: at } }
       const blobs = kept.length ? (await line(['hash-object', '-w', '--no-filters', '--stdin-paths'], { input: `${kept.map((k) => path.join(dir, k.f)).join('\n')}\n` })).split('\n') : []
       if (blobs.length !== kept.length) throw new Error('hash-object')
       await line(['read-tree', head], index)
       await line(['update-index', '-z', '--index-info'], { ...index, input: [...gone.map((f) => `0 ${'0'.repeat(head.length)}\t${f}\0`), ...kept.map((k, i) => `${k.mode} ${blobs[i]}\t${k.f}\0`)].join('') })
       return { id: await commit(await line(['write-tree'], index), head), partial, times }
-    } catch { return { id: null, partial: true, times } }
+    } catch { return { id: null, partial: true, times } } finally { await fs.promises.rm(at, { force: true }).catch(() => {}) }
   }
   const dirs = [...listed, ...clones].slice(0, MAX_FOLDERS)
   const folders = (await Promise.all(dirs.map(async (dir) => {

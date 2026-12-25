@@ -196,6 +196,8 @@ describe('읽기만 한다', () => {
     expect((await ask()).pairs).toEqual([])
     // main이 옮겨 가면 임시 폴더를 새로 만든다
     const dir = kept.open(g(root, 'rev-parse', 'main'))
+    // 물을 때마다 만든 색인은 남지 않는다
+    expect(fs.readdirSync(dir)).toEqual(['objects'])
     squash('claude/a', 1)
     expect(branches(await ask())).toEqual(['claude/b'])
     const next = kept.open(g(root, 'rev-parse', 'main'))
