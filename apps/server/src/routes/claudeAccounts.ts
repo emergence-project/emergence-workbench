@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import * as C from '@rw/core/contract/claudeAccounts'
 import type { ClaudeAccounts } from '../claudeAccounts.js'
 import type { AgentRunner } from '../agentRun.js'
+import { removeHere } from '../accountRemove.js'
 import { knownOnly, parseBody, replies } from '../contract.js'
 import { setDeviceAccounts, setDeviceJobs, setDeviceLogout, setDeviceRemove } from '../devices.js'
 import { DEVICE_KEY_HEADER, type ServerConfig } from '../deviceServer.js'
@@ -120,6 +121,6 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
     }
     return fit(accounts.setRole(b.role, b.id))
   })
-  app.delete<{ Params: { id: string } }>(`${base}/:id`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => { userOnly(req); return fit(accounts.remove(req.params.id)) })
+  app.delete<{ Params: { id: string } }>(`${base}/:id`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => { userOnly(req); return fit(relay?.remote() ? accounts.remove(req.params.id) : removeHere(accounts, req.params.id)) })
   app.addHook('onClose', async () => accounts.stopAll())
 }

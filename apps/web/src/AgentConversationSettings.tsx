@@ -1,5 +1,5 @@
-// 설정 › 에이전트 › 대화 기본 설정 (12/1 시안 「에이전트 설정 탭 넷」 2절): 새 대화의 기본 에이전트(12/12, 명세 85) · 새 대화의 권한(명세 138, AgentStartPerm.tsx) · 정하는 차례 · 대화 종류별 설정(서버 띠 + 표 하나, AgentKindTable.tsx) · 중앙.
-// 표의 값은 「서버와 맞춤」을 켠 맥이면 서버의 값(고치면 서버에 적힘), 끄면 이 맥의 값
+// 설정 › 에이전트 › 대화 기본 설정 (12/1 시안 「에이전트 설정 탭 넷」 2절): 새 대화의 기본 에이전트(12/12, 명세 85) · 새 대화의 권한(명세 138, AgentStartPerm.tsx) · 정하는 차례 · 계정 · 모델 · 노력(서버 띠 + 기본값 하나, AgentDefaults.tsx) · 중앙.
+// 값은 「서버와 맞춤」을 켠 맥이면 서버의 값(고치면 서버에 적힘), 끄면 이 맥의 값
 import type { AgentSettings, AgentSettingsBody } from '@rw/core/contract/settings'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -8,13 +8,15 @@ import { agentName, rememberAgent, useAgentKinds, useAgentPrefs } from './AgentP
 import { agentOf } from './agentKind'
 import { AgentLogo } from './agentLogos'
 import type { AgentKind } from './api'
-import { AgentKindTable } from './AgentKindTable'
+import { AgentDefaults } from './AgentDefaults'
 import { AgentStartPerm } from './AgentStartPerm'
 import { AppBoxRow } from './AppBoxRow'
 import { locked, noteNarrowed } from './AgentPrefs'
 import { ServerBand } from './AgentServerSync'
 import { CentralMemoSettings } from './CentralMemoSettings'
 import { t } from './i18n'
+import { href } from './router'
+import { TextButton } from './parts/Button'
 import { Select } from './parts/Select'
 import { SetRow } from './parts/SetRow'
 import { qk } from './queries'
@@ -33,14 +35,14 @@ export function AgentConversationPage({ onSaved }: { onSaved(message: string): v
     {prefs && <AgentStartPerm s={prefs} save={save} locked={locked(prefs)} />}
     <h3 className="set-h3">{t('정하는 차례', 'Which value wins')}</h3>
     <p className="set-desc ag-order" data-ui="정하는 차례">
-      <b>{t('그 대화에서 직접 고름', 'Picked in that conversation')}</b> &gt; <b>{t('대화 종류', 'Conversation kind')}</b> &gt; <b>{t('기본', 'Default')}</b>.{' '}
+      <b>{t('그 대화에서 직접 고름', 'Picked in that conversation')}</b> &gt; <b>{t('기본', 'Default')}</b>.{' '}
       {t('계정은 열린 대화도 다음 차례부터 따라갑니다. 모델 · 노력은 새 대화부터 듣습니다.', 'Accounts apply to open conversations from their next turn. Model and effort apply to new conversations.')}
     </p>
-    <h3 className="set-h3">{t('대화 종류별 설정', 'Settings per conversation kind')}</h3>
+    <h3 className="set-h3">{t('계정 · 모델 · 노력', 'Account, model and effort')}</h3>
     {err && <p className="error-text">{err}</p>}
     {prefs && <ServerBand s={prefs} save={save} />}
-    {prefs && <AgentKindTable s={prefs} save={save} locked={locked(prefs)} />}
-    <p className="set-desc ag-kind-note">{t('격리는 그 종류의 Claude 대화가 OS 격리(파일 · 네트워크를 운영체제가 막음) 안에서 도는지입니다(보기만). 밖(격리를 켜지 않은 앱 고치기 · Codex · Gemini)에서는 판정만 지킵니다. Codex · Gemini는 모델 · 노력을 그 에이전트의 기본으로 씁니다.', 'Isolation shows whether Claude conversations of that kind run inside the OS sandbox (read only). Outside it (app fixes without isolation, Codex, Gemini) only the checks apply. Codex and Gemini use their own default model and effort.')}</p>
+    {prefs && <AgentDefaults s={prefs} save={save} locked={locked(prefs)} />}
+    <p className="set-desc ag-defaults-note">{t('중앙이 쓸 계정은 계정과 기기관리에서 따로 고릅니다. ', 'The account for Central is picked separately in Agent accounts and devices. ')}<TextButton href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('중앙이 쓸 계정 ›', 'Account for Central ›')}</TextButton></p>
     {prefs && <AppBoxRow s={prefs} />}
     <CentralMemoSettings onSaved={onSaved} />
   </>)

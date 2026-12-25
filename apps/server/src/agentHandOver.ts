@@ -103,7 +103,7 @@ export abstract class HandChats extends NextChats {
   /** 권한이 좁아 Codex로 넘기지 않는 이유 */
   private narrow(c: Stored): string | undefined {
     if (AUTO_MODES.has(this.permsFor(c, 'codex').mode)) return undefined
-    return AUTO_MODES.has(c.mode) ? t('설정의 Codex 상한이 「편집 자동」보다 좁아 Codex로 넘기지 않음', 'not handed to Codex: the Codex limit in Settings is narrower than "Auto edit"')
+    return AUTO_MODES.has(c.mode) ? t('설정의 「격리가 없는 대화의 권한」이 「편집 자동」보다 좁아 Codex로 넘기지 않음', 'not handed to Codex: "Permission without isolation" in Settings is narrower than "Auto edit"')
       : t('이 대화의 권한이 「편집 자동」보다 좁아 Codex로 넘기지 않음', 'not handed to Codex: this conversation\'s permission is narrower than "Auto edit"')
   }
   /** 남긴 일의 수, 또는 목록에 있는 다른 에이전트로 넘기지 못하는 이유 */

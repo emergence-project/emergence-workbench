@@ -60,7 +60,7 @@ export class AgentChats extends AgentChatsResume {
     if ((scope.kind === 'topic' || scope.kind === 'note') && !scope.target) throw new WorkbenchError(400, t('주제 · 노트 범위에는 대상이 필요합니다', 'A topic or note scope needs a target'))
     if (scope.target && (scope.target.includes('..') || path.isAbsolute(scope.target))) throw new WorkbenchError(400, t('범위 대상이 맞지 않음', 'Invalid scope target'))
     const at = now()
-    // 시작 권한 · 모델 · 노력: 직접 고른 것 > 설정 › 대화 종류별 설정 > 코드 기본 (12/1, agentStartTrust.ts)
+    // 시작 권한 · 모델 · 노력: 직접 고른 것 > 설정 › 대화 기본 설정 > 코드 기본 (12/1, agentStartTrust.ts)
     const st = startOf(b, convKindOf({ rid: b.rid, ...link }), this.deps.settings?.(), this.claudeModels && this.effortsFor)
     const c: Stored = {
       id: link.opened?.id ?? this.newChatId(new Date(at)),
@@ -108,7 +108,7 @@ export class AgentChats extends AgentChatsResume {
     const c = this.must(id), s = this.sessions.get(id)
     // 보관한 대화에 보내면 보관에서 꺼낸다: 꺼내지 않으면 답을 기다려도 「내 차례」 · 알림에 보이지 않는다 (12/22)
     if (c.archived) c.archived = false
-    // 쉬던 대화의 새 차례: 계정 규칙을 다시 맞춘다 (대화 종류별 계정이 그사이 바뀌었으면 아래 keyOf가 달라져 에이전트를 다시 연다, 12/1)
+    // 쉬던 대화의 새 차례: 계정 규칙을 다시 맞춘다 (설정의 계정이 그사이 바뀌었으면 아래 keyOf가 달라져 에이전트를 다시 연다, 12/1)
     if (this.settled(c)) { this.fitAccount(c); this.fitTrust(c) } // 시작 권한도 같은 때 (좁아졌으면 낮춤: write · mode가 바뀌면 keyOf가 달라져 다시 연다)
     // 가지 않은 시안 카드의 답(멈춤으로 거둔 것 등)은 이 지시와 함께 꼭 한 번 (열어 둔 에이전트로 가는 길도, agentMockupAsk.ts). 명령은 앞에 붙이지 않고 따로 새 말로
     const base = promptFor(c, m, prompt), command = CC_COMMAND.test(base.trim()), left = command ? [] : takeMockupAnswers(c)

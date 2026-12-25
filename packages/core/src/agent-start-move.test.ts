@@ -2,7 +2,7 @@
 // 「전」은 이 PR 전의 kindStart를 그대로 옮겨 둔 oldStart다 (고치지 않는다). 「뒤」는 같은 설정 파일을 지금 코드로 읽은 값이다.
 import { describe, expect, it } from 'vitest'
 import { CONV_KINDS, KIND_RIDS, type ConvKind } from './agent-kinds.js'
-import { AGENT_TRUSTS, agentSettingsAtInstall, cardFree, kindEnv, kindStart, narrowest, narrowStarts, normalizeAgentSettings, permOf, trustChoices, trustOfPerm, type AgentSettings, type AgentTrust, type StartPerm } from './agent-settings.js'
+import { AGENT_TRUSTS, agentSettingsAtInstall, cardFree, DEFAULT_AGENT_SETTINGS, droppedPicks, kindEnv, kindIsolated, kindStart, narrowest, narrowStarts, normalizeAgentSettings, outsideCap, permOf, trustChoices, trustOfPerm, type AgentSettings, type AgentTrust, type StartPerm } from './agent-settings.js'
 import { presetAuto, type ChatAutoValues } from './chat-auto.js'
 
 /** 이 PR 전의 시작 권한 (main 5b6e9dd9의 kindStart에서 권한만) */
@@ -34,8 +34,9 @@ const AUTOS: (ChatAutoValues | undefined)[] = [undefined, { read: false, run: fa
 const ridOf = (kind: ConvKind, app: boolean) => (kind === 'central' ? KIND_RIDS.central : app ? KIND_RIDS.app : 'some-project')
 
 describe('옛 시작 권한을 옮긴다 (명세 138 C7)', () => {
-  it('옛 값의 조합마다, 옮긴 뒤의 시작 권한이 전과 같다 (넓어지지도 좁아지지도 않는다)', () => {
-    let n = 0
+  it('옛 값의 조합마다, 옮긴 뒤 넓어지지 않는다. 자동 허용을 기본값보다 넓게 고치지 않았으면 전과 같다', () => {
+    let n = 0, narrower = 0
+    const wide = (t: AgentTrust, a?: ChatAutoValues) => !!a && (['read', 'run', 'web'] as const).some((k) => a[k] && !permOf(t).auto[k])
     for (const base of AGENT_TRUSTS) for (const kind of CONV_KINDS) for (const row of ROW) for (const own of AGENT_TRUSTS) for (const ownAuto of AUTOS) for (const cap of AGENT_TRUSTS) for (const capAuto of AUTOS) {
       // 저장된 옛 설정 파일의 꼴 그대로 읽는다 (free 칸이 없다)
       const saved = { per: { 'claude-code': { trust: own, ...(ownAuto && { auto: ownAuto }) }, codex: { trust: cap, ...(capAuto && { auto: capAuto }) }, gemini: { trust: cap, ...(capAuto && { auto: capAuto }) } }, kinds: { base: { trust: base }, ...(row && { [kind]: { trust: row } }) } }
@@ -43,11 +44,28 @@ describe('옛 시작 권한을 옮긴다 (명세 138 C7)', () => {
       expect(s.free).toBeUndefined()
       for (const agent of AGENTS) for (const app of [false, true]) {
         const was = oldStart(s, kind, agent), is = now(s, kind, agent, ridOf(kind, app))
-        if (!notWider(is, was) || !notWider(was, is)) throw new Error(`달라짐: ${JSON.stringify({ base, kind, row, own, ownAuto, cap, capAuto, agent, app, was, is })}`)
+        const custom = wide(own, ownAuto) || wide(s.per.codex.trust, capAuto)
+        if (!notWider(was, is)) narrower++
+        if (!notWider(is, was) || (!custom && !notWider(was, is))) throw new Error(`달라짐: ${JSON.stringify({ base, kind, row, own, ownAuto, cap, capAuto, agent, app, was, is })}`)
         n++
       }
     }
     expect(n).toBeGreaterThan(100_000)
+    // 넓게 고친 자동 허용은 좁아진다 (줄을 없앤 것이 실제로 먹는다)
+    expect(narrower).toBeGreaterThan(0)
+  }, 30_000) // 조합이 10만이 넘어 느린 컴퓨터에서는 5초를 넘는다
+  it('Codex와 Gemini의 옛 상한이 다르면 두 에이전트 모두 좁은 쪽이다', () => {
+    for (const base of AGENT_TRUSTS) for (const codex of ['read', 'ask', 'edit', 'auto']) for (const gemini of ['read', 'ask', 'edit', 'auto']) for (const auto of AUTOS) {
+      const s = normalizeAgentSettings({ per: { codex: { trust: codex, ...(auto && { auto }) }, gemini: { trust: gemini } }, kinds: { base: { trust: base } } })
+      for (const agent of ['codex', 'gemini']) {
+        const is = now(s, 'project', agent, 'p')
+        expect(notWider(is, oldStart(s, 'project', 'codex'))).toBe(true)
+        expect(notWider(is, oldStart(s, 'project', 'gemini'))).toBe(true)
+      }
+      expect(now(s, 'project', 'codex', 'p')).toEqual(now(s, 'project', 'gemini', 'p'))
+    }
+    const s = normalizeAgentSettings({ per: { codex: { trust: 'auto' }, gemini: { trust: 'read' } } })
+    expect(trustOfPerm(outsideCap(s.per))).toBe('read')
   })
   it('kinds 칸이 아예 없는 더 옛 설정(에이전트마다의 시작 권한만)도 전과 같다', () => {
     for (const own of AGENT_TRUSTS) for (const cap of AGENT_TRUSTS) {
@@ -67,6 +85,88 @@ describe('옛 시작 권한을 옮긴다 (명세 138 C7)', () => {
     expect(oldStart(freed, 'project', 'claude-code')).toEqual(oldStart(s, 'project', 'claude-code'))
     // 설정 파일에 적힌 목록을 다시 읽어도 같다
     expect(normalizeAgentSettings(JSON.parse(JSON.stringify(freed))).free).toEqual(['project', 'app'])
+  })
+})
+
+describe('새 설치의 처음 권한 (12/26 사용자 결정): 격리되면 맡기기, 아니면 묻기', () => {
+  const fresh = agentSettingsAtInstall({ start: 'isolation' }, true), app = KIND_RIDS.app
+  it('격리되어 도는 대화만 맡기기. 아니거나 모르면 묻기', () => {
+    for (const kind of ['project', 'sub', 'record', 'app', 'feedback'] as const) {
+      const rid = ridOf(kind, kind === 'app' || kind === 'feedback')
+      expect(kindStart(fresh, kind, 'claude-code', rid, true).trust, kind).toBe('auto')
+      expect(kindStart(fresh, kind, 'claude-code', rid, false).trust, kind).toBe('ask')
+      expect(kindStart(fresh, kind, 'claude-code', rid).trust, kind).toBe('ask')
+    }
+  })
+  it('중앙 · 검수는 읽기만, Codex · Gemini · 더한 에이전트는 묻기 그대로다', () => {
+    expect(kindStart(fresh, 'central', 'claude-code', KIND_RIDS.central, true).trust).toBe('read')
+    expect(kindStart(fresh, 'screen', 'claude-code', app, true).trust).toBe('read')
+    for (const a of ['codex', 'gemini', 'x-other']) expect(kindStart(fresh, 'project', a, 'p', true).trust).toBe('ask')
+  })
+  it('사용자가 시작 권한을 저장하면 표식이 사라지고 저장한 값대로다. 다른 칸을 저장하면 남는다', () => {
+    const asked = normalizeAgentSettings({ kinds: { base: { trust: 'ask' } } }, fresh)
+    expect(asked.start).toBeUndefined()
+    expect(kindStart(asked, 'project', 'claude-code', 'p', true).trust).toBe('ask')
+    expect(normalizeAgentSettings({ per: { 'claude-code': { trust: 'read' } } }, fresh).start).toBeUndefined()
+    expect(normalizeAgentSettings({ start: null }, fresh).start).toBeUndefined()
+    const other = normalizeAgentSettings({ kinds: { base: { model: 'sonnet' } }, review: 'edits' }, fresh)
+    expect(other.start).toBe('isolation')
+    // 저장한 파일을 다시 읽어도 같다. 앞 버전은 표식을 모르고 좁은 값을 읽는다
+    const again = agentSettingsAtInstall(JSON.parse(JSON.stringify(other)), true)
+    expect(kindStart(again, 'project', 'claude-code', 'p', true).trust).toBe('auto')
+    expect(oldStart(again, 'project', 'claude-code').mode).toBe('ask')
+    expect(oldStart(again, 'app', 'claude-code').mode).toBe('ask')
+  })
+  it('표식이 없는 설치는 격리와 상관없이 그대로다', () => {
+    const was = agentSettingsAtInstall({}, true)
+    for (const iso of [true, false, undefined]) {
+      expect(kindStart(was, 'project', 'claude-code', 'p', iso).trust).toBe('ask')
+      expect(kindStart(was, 'app', 'claude-code', app, iso).trust).toBe('auto')
+      expect(kindStart(DEFAULT_AGENT_SETTINGS, 'project', 'claude-code', 'p', iso).trust).toBe('auto')
+    }
+  })
+  it('격리가 없는 환경에서는 「묻지 않게 바꾸기」가 보이고, 누르면 맡기기다', () => {
+    const iso = { ready: true, kinds: { project: 'on', sub: 'follow', record: 'on', app: 'off', feedback: 'off' } } as const
+    expect(narrowStarts(fresh, iso).project).toEqual([])
+    expect(narrowStarts(fresh, iso).app.map((x) => x.trust)).toEqual(['ask', 'ask', 'ask'])
+    expect(cardFree(fresh, 'project', 'p', iso)).toBeUndefined()
+    expect(cardFree(fresh, 'app', app, iso)).toBe('free')
+    expect(narrowStarts(fresh, { ...iso, ready: false }).project).toHaveLength(3)
+    const freed = normalizeAgentSettings({ free: { app: true } }, fresh)
+    expect(kindStart(freed, 'app', 'claude-code', app, false).trust).toBe('auto')
+  })
+  it('격리 여부: 띄울 수 없거나 모르면 아니다. 하위 대화는 맡은 일을 따른다', () => {
+    const kinds = { project: 'on', sub: 'follow', app: 'off' } as const
+    expect(kindIsolated({ ready: true, kinds }, 'project', 'p')).toBe(true)
+    expect(kindIsolated({ ready: false, kinds }, 'project', 'p')).toBe(false)
+    expect(kindIsolated({ ready: true, unproven: true, kinds }, 'project', 'p')).toBe(false)
+    expect(kindIsolated(undefined, 'project', 'p')).toBe(false)
+    expect(kindIsolated({ ready: true, kinds }, 'sub', 'p')).toBe(true)
+    expect(kindIsolated({ ready: true, kinds }, 'sub', app)).toBe(false)
+    expect(kindIsolated({ ready: true, kinds }, 'sub')).toBe(false)
+    expect(kindIsolated({ ready: true, kinds }, 'record', 'p')).toBe(false)
+  })
+})
+
+describe('모델 · 노력은 기본 하나 (명세 138)', () => {
+  const s = normalizeAgentSettings({ per: { codex: { trust: 'auto', auto: { read: true, run: true, web: true } } }, kinds: { base: { trust: 'auto', model: 'sonnet', effort: 'low' }, central: { model: 'opus' }, project: { model: 'haiku', effort: 'high' }, app: { model: 'sonnet' } } })
+  it('종류마다 고른 옛 값은 쓰지 않고 파일에는 남긴다', () => {
+    for (const kind of CONV_KINDS) expect(kindStart(s, kind, 'claude-code', 'p')).toMatchObject({ model: 'sonnet', effort: 'low' })
+    expect(kindStart(s, 'project', 'codex', 'p').model).toBeUndefined()
+    expect(s.kinds.project).toEqual({ model: 'haiku', effort: 'high' })
+  })
+  it('기본과 다르던 종류와 옛 값만 알린다', () => {
+    expect(droppedPicks(s, 'opus').kinds).toEqual([{ kind: 'central', model: 'opus', effort: 'low' }, { kind: 'project', model: 'haiku', effort: 'high' }])
+    expect(droppedPicks(s, 'opus')).toMatchObject({ cap: true, auto: false })
+    expect(droppedPicks(DEFAULT_AGENT_SETTINGS, 'opus')).toEqual({ kinds: [], cap: false, auto: false })
+    // 12/1 ~ 12/25의 처음 값(중앙 · 피드백 Opus)은 기본이 Opus면 같은 값이다
+    expect(droppedPicks(normalizeAgentSettings({ kinds: { central: { model: 'opus' }, feedback: { model: 'opus' } } }), 'opus').kinds).toEqual([])
+    expect(droppedPicks(normalizeAgentSettings({ per: { 'claude-code': { trust: 'ask', auto: { read: true, run: true, web: true } } } }), 'opus').auto).toBe(true)
+  })
+  it('안내를 본 것은 남고, 다시 끌 수 있다', () => {
+    const seen = normalizeAgentSettings({ mergeSeen: true }, s)
+    expect(normalizeAgentSettings({ review: 'edits' }, seen).mergeSeen).toBe(true)
+    expect(normalizeAgentSettings({ mergeSeen: false }, seen).mergeSeen).toBeUndefined()
   })
 })
 
@@ -96,7 +196,8 @@ describe('「묻지 않게 바꾸기」 (명세 138 「옛 설정을 옮긴다�
     expect(kindStart(f, 'central', 'claude-code', KIND_RIDS.central).trust).toBe('read')
     expect(kindStart(f, 'screen', 'claude-code', KIND_RIDS.app).trust).toBe('read')
     expect(kindStart(f, 'project', 'codex', 'p').trust).toBe('read')
-    expect(kindStart(f, 'app', 'gemini', KIND_RIDS.app).trust).toBe('ask')
+    // 격리가 없는 대화의 권한은 하나: Gemini도 더 좁은 읽기만을 따른다
+    expect(kindStart(f, 'app', 'gemini', KIND_RIDS.app).trust).toBe('read')
     expect(kindStart(f, 'project', 'x-other', 'p').trust).toBe('ask')
   })
   it('다시 끄면 옛 값으로 돌아간다', () => {

@@ -103,13 +103,13 @@ if (process.env.RW_SANDBOX === '1') {
     registry.setUi({ language: sampleEn ? 'en' : 'ko' })
     // 저자 예: 실사용은 처음에 저자가 없다(이름을 넣기 전에 예시 이름이 원고에 들어가지 않게, 10/21 맥미니)
     registry.setAuthors(DEFAULT_AUTHORS)
-    // Claude 계정 예 (11/16): 기본 계정에 더한 Pro 계정 하나, 중앙 · 피드백은 Pro로. 이 컴퓨터의 claude는 띄우지 않는다 (routes/claudeAccounts.ts가 예제 계정으로 보인다)
+    // Claude 계정 예 (11/16): 기본 계정에 더한 Pro 계정 하나, 중앙은 Pro로. 이 컴퓨터의 claude는 띄우지 않는다 (routes/claudeAccounts.ts가 예제 계정으로 보인다)
     // 중앙 메모 예 (11/16): 사용자가 정한 오래 갈 사실 (실사용은 개인 저장소 agent/central-memo.md)
     fs.writeFileSync(path.join(configDir, 'central-memo.md'), sampleEn ? '- Captions under before/after pictures are "Before" and "After".\n- Feedback is always handled by feedback sub-conversations.\n' : '- 전후 그림의 설명은 「전」 「후」로 쓴다.\n- 피드백은 늘 피드백 하위 대화가 처리한다.\n')
-    // 콘솔 계정 예 (11/30 API 키 1단계): 월 한도 500달러, 앱 고치기 대화는 그 계정으로
-    fs.writeFileSync(path.join(configDir, 'claude-accounts.json'), `${JSON.stringify({ accounts: [{ id: 'a5a3b1e', name: 'Pro' }, { id: 'a3c0e5f', name: sampleEn ? 'Console' : '콘솔', type: 'console', limit: 500 }], roles: { central: 'a5a3b1e', feedback: 'a5a3b1e', app: 'a3c0e5f' } }, null, 2)}\n`)
-    // Codex 계정 예 (11/20 시안 4절): 더한 Plus 계정 하나, 프로젝트 대화는 그 계정으로
-    fs.writeFileSync(path.join(configDir, 'codex-accounts.json'), `${JSON.stringify({ accounts: [{ id: 'a7c0d3e', name: 'Plus' }], roles: { project: 'a7c0d3e' } }, null, 2)}\n`)
+    // 콘솔 계정 예 (11/30 API 키 1단계): 월 한도 500달러
+    fs.writeFileSync(path.join(configDir, 'claude-accounts.json'), `${JSON.stringify({ accounts: [{ id: 'a5a3b1e', name: 'Pro' }, { id: 'a3c0e5f', name: sampleEn ? 'Console' : '콘솔', type: 'console', limit: 500 }], roles: { central: 'a5a3b1e' } }, null, 2)}\n`)
+    // Codex 계정 예 (11/20 시안 4절): 더한 Plus 계정 하나, 그것이 기본
+    fs.writeFileSync(path.join(configDir, 'codex-accounts.json'), `${JSON.stringify({ accounts: [{ id: 'a7c0d3e', name: 'Plus' }], base: 'a7c0d3e', roles: {} }, null, 2)}\n`)
     // 이어서 할 계정 예 (명세 137): Pro는 90%까지, 그다음 이 컴퓨터의 Codex
     fs.writeFileSync(path.join(configDir, 'next-accounts.json'), `${JSON.stringify({ list: [{ kind: 'claude', id: 'a5a3b1e', upTo: 90 }, { kind: 'codex', id: 'default', upTo: 80 }] }, null, 2)}\n`)
   }

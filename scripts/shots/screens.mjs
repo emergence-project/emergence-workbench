@@ -492,9 +492,8 @@ export const DEFAULT_SCREENS = [
   // 계정과 기기관리 › API 키 (옛 질문 답변용 키, 부위 이름은 그대로): 맨 위 「질문에 답할 AI」, 키 넣기는 창
   ['settings-ai-keys', '#/settings/agents/accounts', 'AI API 키'],
   ['settings-ai-key-dialog', '#/settings/agents/accounts', 'AI 키 넣기 창', ['[data-ui="Gemini API 키 줄"] [data-ui="키 넣기"]']],
-  // 대화 기본 설정: 정하는 차례 · 대화 종류별 설정 표 하나 (12/1: 줄 = 기본 · 중앙 · 프로젝트 · 하위 · 피드백 · 앱 고치기 · 기록, 칸 = 계정 · 시작 권한 · 모델 · 노력 · 격리 · 직접 고른 대화.
-  // 프로젝트 줄에 「1개 ›」, shots.mjs가 찍기 전에 끝난 대화의 계정을 고른다) · 중앙
-  ['settings-agent-account-roles', '#/settings/agents/conversation', '대화 종류별 설정'],
+  // 대화 기본 설정: 계정 · 모델 · 노력의 기본값 하나 (12/26, 명세 138). 「다른 계정을 직접 고른 대화」에 「1개 ›」, shots.mjs가 찍기 전에 끝난 대화의 계정을 고른다
+  ['settings-agent-account-roles', '#/settings/agents/conversation', '대화 기본값'],
   // 앱 개발 대화의 격리 (명세 134): 표 아래 한 줄의 「격리 켜기」 · 일하는 대화가 있어 누를 수 없음 · 누르면 묻는 창 · 켠 뒤 「격리됨」. 상태는 shots.mjs가 지어낸 답으로 바꾼다
   ['settings-app-box', '#/settings/agents/conversation', '격리 켜기'],
   ['settings-app-box-busy', '#/settings/agents/conversation', '격리 켜기'],

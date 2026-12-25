@@ -404,7 +404,7 @@ try {
       // 앞 화면이 받아 둔 작업물 목록이 남지 않게 새로 연다 (주소만 바뀌면 다시 받지 않는다)
       await page.goto('about:blank')
     }
-    // 직접 고른 계정으로 도는 대화 하나 (12/1): 끝난 프로젝트 대화를 예제의 Pro 계정으로 고르면 설정 › 대화 종류별 설정의 프로젝트 줄에 「1개 ›」가 붙는다
+    // 직접 고른 계정으로 도는 대화 하나 (12/1): 끝난 프로젝트 대화를 예제의 Pro 계정으로 고르면 설정 › 대화 기본 설정에 「1개 ›」가 보인다
     if (name === 'settings-agent-account-roles' && done) await fetch(`${base}api/agent-chats/${done}/settings`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ account: 'a5a3b1e' }) })
     if ((hash.includes('{appchat}') || name.startsWith('docs-spec-chat')) && !appchat) {
       // 앱 고치기 대화 하나 (2단계): 예제 실행기가 파일 하나를 고치고, 앱 MCP가 하듯 PR 올리기를 부른다 (예제 작업 폴더는 정해 둔 PR #234)
@@ -421,6 +421,8 @@ try {
       const word = options.lang === 'en'
       if (appchat) await fetch(`${base}api/agent-chats/${appchat}/work`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-lang': options.lang }, body: JSON.stringify({ items: [{ title: word ? 'Read long lists in parts' : '긴 목록을 나눠 읽기', stage: 'doing', brief: word ? 'Unit PR 2 of the spec' : '명세의 PR 2 단위', from: ['new'], links: { spec: '.agents/specs/12-split-list.md' } }] }) }).then(async (r) => { if (!r.ok) problems.push(`${name}: 맡은 명세를 적지 못함 (${r.status} ${await r.text()})`) })
     }
+    // 기본 계정이 하나라(12/26), 콘솔 지출을 보일 대화는 예제의 콘솔 계정을 직접 고른다
+    if (name === 'agent-app-console' && appchat) await fetch(`${base}api/agent-chats/${appchat}/settings`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-screen': '1' }, body: JSON.stringify({ account: 'a3c0e5f' }) })
     if ((hash.includes('{central}') || hash.includes('{debate}') || hash.includes('{kidapp}') || hash.includes('{kidplan}')) && !central) {
       // 중앙 대화 (11/16): 중앙에게 말하고, 중앙 에이전트가 앱 MCP로 하듯 하위 대화 둘(앱 고치기 · 프로젝트 작성)을 연다
       const json = { 'content-type': 'application/json', 'x-rw-lang': options.lang }
@@ -1049,10 +1051,10 @@ try {
       await page.locator('[data-ui="기기별 계정"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' }))
         .catch(() => problems.push(`${name}: 기기별 계정까지 내리지 못함`))
     }
-    // 대화 종류별 설정 (11/20 계정, 12/1 표 하나): 설정 › 에이전트 › 대화 기본 설정
+    // 계정 · 모델 · 노력의 기본값: 설정 › 에이전트 › 대화 기본 설정
     if (name === 'settings-agent-account-roles') {
-      await page.locator('[data-ui="대화 종류별 설정"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
-        .catch(() => problems.push(`${name}: 대화 종류별 설정까지 내리지 못함`))
+      await page.locator('[data-ui="대화 기본값"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
+        .catch(() => problems.push(`${name}: 대화 기본값까지 내리지 못함`))
     }
     if (name.startsWith('settings-app-box') && !name.startsWith('settings-app-box-confirm')) {
       await page.locator('[data-ui="앱 개발 격리"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
