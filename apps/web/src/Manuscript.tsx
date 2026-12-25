@@ -291,7 +291,7 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
 
   const load = useCallback((msg?: string, discard = false) => reread(saver, () => rapi.readPart(file), (d) => {
     saver.load(d.content, d.hash)
-    if (loaded !== null) editor.current?.replaceContent(d.content)
+    if (loaded !== null) editor.current?.replaceContent(d.content, !discard)
     else setLoaded(d.content)
     if (msg) setNotice(msg)
   }, { discard }).catch((e: Error) => setNotice(e.message)), [rapi, file, loaded, saver, setNotice])

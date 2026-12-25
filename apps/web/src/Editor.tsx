@@ -1,19 +1,19 @@
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
+import { defaultKeymap, history, historyKeymap, isolateHistory } from '@codemirror/commands'
 import { codeFolding, foldedRanges, foldEffect, HighlightStyle, StreamLanguage, syntaxHighlighting } from '@codemirror/language'
 import { stex } from '@codemirror/legacy-modes/mode/stex'
-import { Compartment, EditorState, StateEffect, StateField, type Range } from '@codemirror/state'
+import { Compartment, EditorState, StateEffect, StateField, Transaction, type Range, type TransactionSpec } from '@codemirror/state'
 import { Decoration, EditorView, highlightActiveLine, keymap, lineNumbers, type DecorationSet } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { parseBlock } from '@rw/core'
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
-import { keepLineBreaks } from './lineBreaks'
+import { changedPart, keepLineBreaks } from './lineBreaks'
 import { t, plural } from './i18n'
 
 export interface EditorHandle {
   /** 줄들을 노랗게 표시하고 그 줄로 스크롤한다 (PDF → 원고 이동) */
   revealLines(from: number, to: number): void
-  /** 내용을 바꾼다. 달라진 부분만 바꿔 커서와 스크롤을 지킨다 */
-  replaceContent(content: string): void
+  /** 내용을 바꾼다. 달라진 부분만 바꿔 커서와 스크롤을 지킨다. outside면 바깥에서 바뀐 것이라 되돌리기에 넣지 않는다 */
+  replaceContent(content: string, outside?: boolean): void
   /** 끌어 고른 글과 그 줄 (고른 것이 없으면 null) */
   selection(): { from: number; to: number; start: number; end: number; text: string } | null
 }
@@ -122,6 +122,15 @@ const theme = EditorView.theme({
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': { backgroundColor: 'color-mix(in srgb, var(--link) 22%, transparent) !important' },
 })
 
+/**
+ * 편집기의 글을 raw로 바꾸는 고침 (같으면 null). 편집기 안은 \n 하나 (꺼낼 때 keepLineBreaks가 원래 줄바꿈으로 되돌린다).
+ * outside(에이전트나 다른 편집기가 바꾼 것)는 되돌리기에 넣지 않는다: ⌘Z가 남의 고침을 지우고 그대로 저장하지 않게
+ */
+export function replaceSpec(state: EditorState, raw: string, outside = false): TransactionSpec | null {
+  const changes = changedPart(state.doc.toString(), raw.replace(/\r\n?/g, '\n'))
+  return changes && { changes, annotations: outside ? Transaction.addToHistory.of(false) : isolateHistory.of('full') }
+}
+
 const locking = (on?: boolean) => [EditorState.readOnly.of(!!on), EditorView.editable.of(!on)]
 
 export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref) {
@@ -201,19 +210,12 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
       programmatic.current = false
       v.focus()
     },
-    replaceContent(raw) {
+    replaceContent(raw, outside) {
       const v = view.current
-      if (!v) return
-      // 편집기 안은 \n 하나 (꺼낼 때 keepLineBreaks가 원래 줄바꿈으로 되돌린다)
-      const content = raw.replace(/\r\n?/g, '\n')
-      const old = v.state.doc.toString()
-      if (old === content) return
-      let start = 0
-      while (start < old.length && start < content.length && old[start] === content[start]) start++
-      let endOld = old.length, endNew = content.length
-      while (endOld > start && endNew > start && old[endOld - 1] === content[endNew - 1]) { endOld--; endNew-- }
+      const change = v && replaceSpec(v.state, raw, outside)
+      if (!v || !change) return
       programmatic.current = true
-      v.dispatch({ changes: { from: start, to: endOld, insert: content.slice(start, endNew) } })
+      v.dispatch(change)
       programmatic.current = false
       foldHeader(v)
     },
