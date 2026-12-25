@@ -69,7 +69,7 @@ describe('C1 · C2 다섯 절과 주장 카드', () => {
 describe('담당 대화 넘기기 (명세 108 C6)', () => {
   it('맡은 대화가 없으면 「새 대화에 맡기기」만 있고, 닫았거나 읽기만이면 없다', () => {
     const h = html(task({ chat: undefined }))
-    expect(h).toContain('맡은 대화 없음. 차례는 같은 규칙으로 계산합니다.')
+    expect(h).toContain('맡은 대화가 없습니다. 확인과 판정은 그대로 할 수 있습니다.')
     expect(h).toContain('data-ui="새 대화에 맡기기"')
     expect(h).not.toContain('data-ui="대화 복원"')
     expect(html(task({ chat: undefined }), { canWrite: false })).not.toContain('data-ui="새 대화에 맡기기"')
@@ -173,6 +173,9 @@ describe('C7 · C8 의견과 닫기', () => {
     const no = html(task({ claims: [sent], chat: undefined }), { marks: { delivery: 'no-chat' } })
     expect(no).toContain('새 대화를 자동으로 열지 않습니다')
     expect(no).not.toContain('다시 보내기')
+    // 같은 말을 하는 카드 둘이 겹치지 않고, 맡기기는 그 카드에 하나다
+    expect(no).not.toContain('data-ui="맡은 대화 없음"')
+    expect(no.split('data-ui="새 대화에 맡기기"')).toHaveLength(2)
     const unsent = html(task({ claims: [sent] }), { marks: { delivery: 'unsent' } })
     expect(unsent).toContain('의견 전달 못 함')
     expect(unsent).toContain('아직 맡은 대화에 보내지 못했습니다')
