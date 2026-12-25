@@ -12,7 +12,12 @@ const VIEW_KEY = 'rw-note-edit-view'
  * 저장 상태 옆 행동(충돌이면 "파일 다시 읽기", 실패면 "다시 저장"), "편집 완료".
  * 저장 자체는 저장기(autosave.ts)가 맡고, 노트 종류는 불러오기·바깥 변경·편집 완료 뒤 할 일만 채운다.
  */
-export function useNoteEdit(key: string, { write, onState, onSaved, mtime, blocked }: Pick<AutosaveOptions, 'write' | 'onState' | 'onSaved'> & {
+export function useNoteEdit(key: string, { write, onState, onSaved, onLeft, mtime, blocked }: Pick<AutosaveOptions, 'write' | 'onState' | 'onSaved'> & {
+  /**
+   * 고치던 채로 화면을 떠났다 (다른 노트로 가거나 탭을 닫음). 본문의 마지막 저장이 끝난 뒤 부른다.
+   * finish의 after와 같은 일(고친 이름 저장 · 다시 잠그기)을 한다
+   */
+  onLeft?(title: string | null): unknown
   /** 파일의 마지막 고친 때 (저장 시각을 이보다 앞으로 보이지 않는다) */
   mtime?: number
   /** 지금은 저장하지 않는다 (지우는 중 등) */
@@ -33,6 +38,11 @@ export function useNoteEdit(key: string, { write, onState, onSaved, mtime, block
   const blockedRef = useRef(blocked)
   blockedRef.current = blocked
   const saveNow = useCallback(async () => (blockedRef.current?.() ? false : saver.flush()), [saver])
+
+  // 떠날 때의 값과 함수: 마지막으로 그린 화면의 것
+  const left = useRef<() => unknown>(() => undefined)
+  useEffect(() => { left.current = () => ((editing || titleDraft !== null) && onLeft ? saver.settled().then(() => onLeft(titleDraft)) : undefined) })
+  useEffect(() => () => { left.current() }, [saver])
 
   /** 연필: 이름을 글 칸으로 열고, 본문 편집기를 여는 노트면 편집기도 연다 */
   const start = (title: string, openEditor = true) => { setTitleDraft(title); if (openEditor) setEditing(true) }

@@ -113,6 +113,17 @@ describe('concept and project notes have the same tools (spec 70 ④)', () => {
     expect(minus(uiNames(part), [...MENU_ONLY_PROJECT, ...MENU_TEX_FALLBACK])).toEqual([])
   })
 
+  it('saves the new name and locks again when the user finishes, presses Enter in the name field, or leaves while editing', () => {
+    for (const view of [fn(CONCEPT, 'ConceptNoteView'), fn(MANUSCRIPT, 'MarkdownPartTab')]) {
+      expect(view).toMatch(/onLeft: \(draft\) => afterEdit\(draft\)/)
+      expect(view).toMatch(/const finish = \(\) => edit\.finish\(.*afterEdit/)
+      expect(view).toMatch(/<NoteTitleInput [^\n]*onDone=\{\(\) => void finish\(\)\}/)
+      expect(view).toMatch(/afterEdit = async [^]*?(rename|renameTo)\(draft\)[^]*?tools\.endEdit\(\)/)
+    }
+    // 이름과 본문이 한 파일인 개념노트: 방금 저장한 본문의 hash로 이름을 바꾼다
+    expect(fn(read('docTools.tsx'), 'useDocTools')).toMatch(/const rename = async [^]*?await reload\(\)[^]*?head\(\{ title: name \}, now/)
+  })
+
   it('gives the toolbar the file time on opening, so both show the saved time', () => {
     expect(CONCEPT).toMatch(/useNoteEdit\(`concept\/\$\{id\}`, \{\s*mtime: note\?\.mtime,/)
     expect(MANUSCRIPT).toMatch(/mtime: row\?\.mtime/)

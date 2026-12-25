@@ -32,8 +32,9 @@ figure: NoteToolbarFigure
 <!-- ko -->
 - 모든 노트는 같은 화면을 씁니다. 읽기 화면에서 본문은 제목으로 시작하고 인용한 논문으로 끝납니다. 노트 이름의 `$…$`는 제목, 카드, 사이드바에서 수식으로 보입니다(11/21).
 - 사용자가 연필을 누르면 앱이 노트를 수정 상태로 바꿉니다. 사용자는 「원문」, 「원문 | 미리보기」, 「바로 보기」를 고릅니다.
-  - Markdown 본문은 편집기가 되고, 앱이 자동으로 저장합니다. 눈(Esc)으로 수정을 마칩니다.
-  - LaTeX 본문은 늘 편집기입니다. LaTeX 노트에서 연필은 이름을 고칩니다.
+  - Markdown 본문은 편집기가 되고, 앱이 자동으로 저장합니다. 눈(Esc)으로 수정을 마칩니다. 이름 칸에서는 Enter도 수정을 마칩니다.
+  - 수정하던 채로 다른 노트로 가거나 탭을 닫아도 앱은 본문과 이름을 저장하고, 수정하는 동안 푼 잠금을 다시 겁니다.
+  - LaTeX 본문은 늘 편집기입니다. LaTeX 노트에서 연필은 이름을 고칩니다. ⌘Z는 사용자가 적은 것만 되돌리고, 에이전트나 다른 편집기가 바꾼 것은 되돌리지 않습니다.
   - Markdown 편집기는 닫히지 않은 `$$`, `\[`, `\(`에 빨강 물결 밑줄을 긋습니다. 바로 보기에서는 커서가 든 수식에만 긋습니다.
   - 바로 보기는 커서가 있는 줄과 커서가 든 수식만 원문으로 보이고, 나머지는 읽기 화면처럼 보입니다. 예를 들어 `>` 인용은 왼쪽 선으로 보입니다(11/4).
 - Markdown 노트의 글에 적힌 작업물 경로는 읽기 화면과 바로 보기에서 작업물 이름 칩으로 보입니다. 칩을 누르거나 Enter를 누르면 그 작업물이 탭으로 열립니다. 화면을 나눴으면 옆 패널에, 아니면 같은 패널의 새 탭에 엽니다. 파일의 글은 그대로이고, 없는 작업물의 경로는 적은 그대로 보입니다. 그림으로 넣은 작업물은 그림으로 남습니다. 컴파일한 PDF에는 칩이 없습니다.
@@ -85,8 +86,9 @@ figure: NoteToolbarFigure
 <!-- en -->
 - All notes use the same screen. In the reading view, the body starts with the title and ends with the cited papers. `$…$` in a note name shows as math in the title, on cards and in the sidebar (11/21).
 - When the user clicks the pencil, the app puts the note in edit mode. The user selects "Source", "Source | Preview" or "Live".
-  - A Markdown body becomes an editor, and the app saves it automatically. Click the eye (Esc) to stop editing.
-  - A LaTeX body is always an editor. In a LaTeX note, the pencil edits the name.
+  - A Markdown body becomes an editor, and the app saves it automatically. Click the eye (Esc) to stop editing. In the name field, Enter also stops editing.
+  - When the user goes to another note or closes the tab while editing, the app still saves the body and the name, and locks the note again if it was unlocked for the edit.
+  - A LaTeX body is always an editor. In a LaTeX note, the pencil edits the name. ⌘Z undoes only what the user typed, not what an agent or another editor changed.
   - The Markdown editor puts a red wavy underline under an unclosed `$$`, `\[` or `\(`. In Live, it underlines only the math that holds the cursor.
   - Live shows the source only for the line with the cursor and the math that holds the cursor; the rest looks like the reading view. For example, a `>` quote shows with a line on the left (11/4).
 - An output path written in a Markdown note shows as a chip with the output's name, in the reading view and in Live. Click the chip or press Enter on it to open that output as a tab: in the other pane when the window is split, or as a new tab in the same pane when it is not. The text in the file stays as it is, and the path of an output that does not exist shows exactly as written. An output embedded as a picture stays a picture. A compiled PDF has no chips.

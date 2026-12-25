@@ -112,7 +112,10 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, onGone }: {
   const rename = async (draft: string | null): Promise<NoteDoc | null> => {
     const name = draft?.replace(/\s+/g, ' ').trim()
     if (!d || !name || name === d.title) return null
-    const next = await head({ title: name })
+    // 개념노트는 이름과 본문이 한 파일이라, 방금 저장한 본문 때문에 화면이 가진 hash가 옛것일 수 있다: 다시 읽고 바꾼다.
+    // 그사이 다른 곳에서 이름을 바꿨으면 화면이 가진 것으로 보내 충돌로 알린다
+    const now = await reload()
+    const next = await head({ title: name }, now?.title === d.title ? now : d)
     if (next) onSaved(t(`이름을 "${name}"${josa(name, '로')} 바꿨습니다`, `Renamed to "${name}"`))
     return next
   }

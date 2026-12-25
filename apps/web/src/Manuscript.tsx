@@ -175,6 +175,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
   const edit = useNoteEdit(`${rid}/${file}`, {
     write: async (text, hash) => { const next = await rapi.savePart(file, text, hash); markStale(); return next },
     onState: markPending,
+    onLeft: (draft) => afterEdit(draft),
     mtime: row?.mtime,
   })
   const { saver, state: save, editing, view, titleDraft, setTitleDraft, notice, setNotice } = edit
@@ -208,11 +209,12 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
   // 잠금 · 이름 · Finder · 지우기는 개념노트와 같은 문서 도구 (명세 70)
   const tools = useDocTools({ rid, doc: row?.file === file ? file : null, stamp: row?.hash, onSaved, onChanged })
   const startEdit = async () => { if (await tools.beginEdit()) edit.start(row?.title ?? info?.name ?? '') }
-  const finish = () => edit.finish(async (draft) => {
-    setText(saver.text)
+  /** 고치기를 마친 뒤 (편집 완료, 고치던 채로 떠남): 고친 이름을 저장하고, 잠시 푼 잠금을 다시 건다 */
+  const afterEdit = async (draft: string | null) => {
     await tools.rename(draft)
     await tools.endEdit()
-  })
+  }
+  const finish = () => edit.finish((draft) => { setText(saver.text); return afterEdit(draft) })
   const reload = () => void load(t('파일을 다시 읽었습니다. 이 화면에서 저장하지 않은 고침은 버렸습니다.', 'Reloaded the file. Unsaved edits on this screen were discarded.'), true)
   const restoreDraft = async (d: Draft) => {
     if (!(await tools.beginEdit())) return
@@ -236,7 +238,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
     <NoteScreen ui="원고 장" className="md-note" notice={notice} onCloseNotice={() => setNotice(null)} tocOwner={tocOwner}
       banner={<DraftOffer saver={saver} hidden={editing} onRestore={restoreDraft} />}
       toolbar={{
-        title: editing && row ? <NoteTitleInput title={title} draft={titleDraft ?? title} onDraft={setTitleDraft} /> : undefined,
+        title: editing && row ? <NoteTitleInput title={title} draft={titleDraft ?? title} onDraft={setTitleDraft} onDone={() => void finish()} /> : undefined,
         // 진행 상태(프로젝트 노트 고유) 뒤에 개념노트와 같은 확인 표시 · 잠김 (명세 70 ④)
         status: <><ResearchNoteStatus row={row} rapi={rapi} onSaved={onSaved} onChanged={onChanged} />{tools.doc && <ReviewMark review={tools.doc.review} />}{tools.lockTag}</>, save, savedAt: edit.savedAt, pdfNote: pdfShortNote(ms.manuscriptPdf), editing,
         saveAction: edit.saveAction(reload),
@@ -283,6 +285,7 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
   const edit = useNoteEdit(`${rid}/${file}`, {
     write: async (text, hash) => { const next = await rapi.savePart(file, text, hash); markStale(); return next },
     onState: markPending,
+    onLeft: (draft) => saveTitle(draft),
     mtime: row?.mtime,
   })
   const { saver, state, titleDraft, setTitleDraft, notice, setNotice } = edit
@@ -348,12 +351,13 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
   const [stripped, setStripped] = useState<string | null>(null)
   const problems = (ms.result?.problems ?? []).filter((p) => p.file === file)
   const title = row?.title ?? (part ? `${part.appendix ? t('부록 · ', 'Appendix · ') : ''}${part.title}` : info?.name ?? file)
-  const finishTitle = () => edit.finish(async (draft) => { if (await commitTitle(rid, row, draft, onSaved)) onChanged?.() })
+  const saveTitle = async (draft: string | null) => { if (await commitTitle(rid, row, draft, onSaved)) onChanged?.() }
+  const finishTitle = () => edit.finish(saveTitle)
   const toolbarSave: ToolbarSave = state
   return (
     <NoteScreen ui="원고 장" notice={notice} onCloseNotice={() => setNotice(null)} tocOwner={tocOwner} toc={{ sections, current: sectionAtLine(sections, cursorLine), jump }}
       toolbar={{
-        title: titleDraft !== null ? <NoteTitleInput title={title} draft={titleDraft} onDraft={setTitleDraft} /> : undefined,
+        title: titleDraft !== null ? <NoteTitleInput title={title} draft={titleDraft} onDraft={setTitleDraft} onDone={() => void finishTitle()} /> : undefined,
         status: <ResearchNoteStatus row={row} rapi={rapi} onSaved={onSaved} onChanged={onChanged} />, save: toolbarSave, savedAt: edit.savedAt, pdfNote: pdfShortNote(ms.manuscriptPdf), editing: titleDraft !== null, onDone: () => void finishTitle(),
         saveAction: edit.saveAction(reload),
         onEdit: row ? () => edit.start(row.title, false) : undefined,

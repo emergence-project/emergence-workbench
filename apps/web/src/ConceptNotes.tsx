@@ -234,6 +234,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
       setNote(next)
       return next.hash
     },
+    onLeft: (draft) => afterEdit(draft),
   })
   const { saver, state: save, editing, notice, setNotice } = edit
   useNoteSections(scroller, editing ? null : tocOwner, note?.body ?? '', '.cn-body .ob-md h2, .cn-body .ob-md h3')
@@ -331,11 +332,13 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     if (old) void afterConceptRename(id, old, { aliases, onRenamed: (n) => { onChanged(); adopt(n) } })
     return true
   }
-  const finish = () => edit.finish(async (draft) => {
+  /** 고치기를 마친 뒤 (편집 완료, 고치던 채로 떠남): 고친 이름을 저장하고, 잠시 푼 잠금을 다시 건다 */
+  const afterEdit = async (draft: string | null) => {
     onChanged()
     await renameTo(draft)
     await tools.endEdit()
-  })
+  }
+  const finish = () => edit.finish(afterEdit)
   /** 읽기 화면의 블록 ⋯ 메뉴 (명세 123): 지금 글을 고쳐 바로 저장한다. 바깥에서 바뀌었으면 저장기가 멈춘다 */
   const onBlock = (change: (src: string) => string | null) => {
     const next = change(saver.text)
@@ -399,7 +402,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
       // 프로젝트 탭: 문서 정보는 앱 오른쪽 사이드바 "정보" 맨 위에 (ConceptSidePanel의 slot)
       tocOwner={side === 'external' ? tocOwner : null} side={side === 'external' && <ConceptDocInfo id={id} doc={doc} />}
       toolbar={{
-        title: editing ? <NoteTitleInput title={m.title} draft={edit.titleDraft ?? m.title} onDraft={edit.setTitleDraft} /> : <span className="cn-toolbar-title" title={m.title}>{m.title}</span>,
+        title: editing ? <NoteTitleInput title={m.title} draft={edit.titleDraft ?? m.title} onDraft={edit.setTitleDraft} onDone={() => void finish()} /> : <span className="cn-toolbar-title" title={m.title}>{m.title}</span>,
         status, save, savedAt: edit.savedAt, editing,
         saveAction: edit.saveAction(discardAndReload),
         view: edit.view, onView: edit.setView,
