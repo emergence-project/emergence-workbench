@@ -59,7 +59,6 @@
 /* 작업 로그 (WorkLog.tsx): 대화에는 「과정 n」 한 줄, 생각 · 도구는 세부 패널의 로그에 시간순으로 */
 .ac-proc { display: flex; flex-direction: column; gap: 2px; min-width: 0; border-radius: var(--r-sm); }
 .ac-proc-toggle { align-self: flex-start; }
-.ac-proc-now { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; font-size: var(--fs-xs); color: var(--text-3); }
 .ac-proc.hit { animation: ac-proc-flash 1.6s ease-out; }
 @keyframes ac-proc-flash { from { background: var(--hl-bg); } to { background: transparent; } }
 .ac-log-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); max-height: 38vh; overflow-y: auto; overscroll-behavior: contain; }
@@ -151,6 +150,14 @@
 /* 입력란 위 줄: 할 일 · 다음에 보냄 */
 .ac-bar { display: flex; flex-direction: column; gap: 2px; margin-bottom: var(--sp-1); font-size: var(--fs-xs); color: var(--text-2); }
 .ac-bar-line { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; min-height: 26px; padding: 0 var(--sp-2); border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; text-align: left; }
+/* 입력란 바로 위의 「작업 중」 줄 (12/26 시안 A): 하는 일은 남는 폭에서 줄고, 마지막 변화와 걸린 시간은 줄지 않는다. 점은 천천히 깜박인다 */
+.ac-working { flex: none; display: flex; align-items: center; gap: var(--sp-1); min-width: 0; min-height: 26px; margin-bottom: var(--sp-1); padding: 0 var(--sp-2); font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; }
+.ac-working b { flex: none; font-weight: var(--fw-strong); color: var(--text); }
+.ac-working-what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ac-working-quiet, .ac-working-took { flex: none; margin-left: var(--sp-1); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.ac-working .g { animation: ac-working-pulse 1.6s ease-in-out infinite; }
+@keyframes ac-working-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .ac-working .g { animation: none; } }
 button.ac-bar-line { cursor: pointer; }
 button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-bar-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
