@@ -22,12 +22,14 @@ const TAB_KEY = 'rw-side-tab'
  * 단추는 「주 행동 하나 · 목록 · 목차」까지 늘 보이고, 그 밖의 행동과 「파일」 보기는 맨 끝 ⋯ 메뉴(아이콘 + 이름) 안에 둔다
  * (11/30 피드백 08:51 「버튼이 늘어나면 가운데 점 세 개 버튼으로 줄이기」, 시안 2절 안 B. 그 전에는 에이전트 머리줄에 단추 다섯).
  */
-export function SideTabs({ label, turn = 0, turnTip, show = true, files, filesView, tabKey = TAB_KEY, home, tocMin = 2, list = true, actions, more = [], moreOn = false, swap, children }: {
+export function SideTabs({ label, turn = 0, turnTip, show = true, toc: tocView = true, files, filesView, tabKey = TAB_KEY, home, tocMin = 2, list = true, actions, more = [], moreOn = false, swap, children }: {
   label: string; turn?: number; turnTip?: string
   /** 머리줄 왼쪽의 아이콘 단추: 이 장소의 홈으로 (이름이 상단바에 이미 있을 때, 11/28). 없으면 label을 이름으로 적는다 */
   home?: { icon: ReactNode; tip: string; onClick(): void }
   /** false면 알린 목차를 쓰지 않는다 (프로젝트: 노트 · 보고서 · 개념노트를 열었을 때만) */
   show?: boolean
+  /** false면 이 화면에 목차 단추를 두지 않는다 (앱 문서의 앱 소개 밖 탭, 12/25) */
+  toc?: boolean
   /** 목차를 보일 최소 줄 수 (절이 둘부터) */
   tocMin?: number
   /** false면 이 화면에 목록이 없다: 목록 단추를 흐리게 두고 목차만 보인다 (계정, 12/1) */
@@ -49,7 +51,7 @@ export function SideTabs({ label, turn = 0, turnTip, show = true, files, filesVi
   children?: ReactNode
 }) {
   const toc = useNoteToc()
-  const hasToc = show && !!toc && toc.sections.length >= tocMin
+  const hasToc = tocView && show && !!toc && toc.sections.length >= tocMin
   const [want, setWant] = useState<SideTab>(() => store.get<SideTab>(tabKey, 'nav'))
   useEffect(() => store.set(tabKey, want), [tabKey, want])
   useEffect(() => sideMounted(), [])
@@ -84,8 +86,8 @@ export function SideTabs({ label, turn = 0, turnTip, show = true, files, filesVi
           <IconButton role="tab" aria-selected={tab === 'nav'} sm on={tab === 'nav'} disabled={!list}
             data-tip={list ? label : t('이 화면에는 목록이 없습니다', 'This screen has no list')} aria-label={list ? label : t('목록', 'List')} onClick={() => pick('nav')}>{Icon.list}</IconButton>
           {files && filesView && <IconButton role="tab" aria-selected={tab === 'files'} sm on={tab === 'files'} data-ui="모든 파일 보기" data-tip={filesView} aria-label={filesView} onClick={() => pick('files')}>{Icon.repo}</IconButton>}
-          <IconButton role="tab" aria-selected={tab === 'toc'} sm on={tab === 'toc' && hasToc} disabled={!hasToc}
-            data-tip={hasToc ? t('목차', 'Contents') : t('이 화면에는 목차가 없습니다', 'This screen has no contents')} aria-label={t('목차', 'Contents')} onClick={() => pick('toc')}>{Icon.menu}</IconButton>
+          {tocView && <IconButton role="tab" aria-selected={tab === 'toc'} sm on={tab === 'toc' && hasToc} disabled={!hasToc}
+            data-tip={hasToc ? t('목차', 'Contents') : t('이 화면에는 목차가 없습니다', 'This screen has no contents')} aria-label={t('목차', 'Contents')} onClick={() => pick('toc')}>{Icon.menu}</IconButton>}
         </div>
         {menu.length > 0 && <MoreMenu small items={menu} on={moreOn || (tab === 'files' && !filesView)} ui="머리줄 더 보기" />}
       </div>}

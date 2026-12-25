@@ -14,7 +14,7 @@ export function FrontForm({ model, path, file, spec, onClose }: { model: DocsMod
   const [was] = useState((): Partial<Record<string, string>> => { const f = specFrontMatter(file.text ?? '').fields; return { ...f, area: (f.area ?? '').replace(/^\[|\]$/g, '') } }), [v, setV] = useState<Partial<Record<FrontField, string>>>({})
   const { busy, write } = useSend()
   const all: [FrontField, string][] = [['short', t('짧은 이름', 'Short name')], ['area', t('영역', 'Areas')], ['goal', t('상위 목표', 'Goal')], ['summary', t('요약', 'Summary')]]
-  const names = all.filter(([k]) => k !== 'goal' || spec.kind === 'spec')
+  const names = all.filter(([k]) => (k === 'goal' ? spec.kind === 'spec' : k !== 'short' || spec.kind === 'goal'))
   const changed = names.some(([k]) => v[k] !== undefined && v[k] !== (was[k] ?? ''))
   const save = async () => {
     const r = file.hash && await write({ op: 'front', path, hash: file.hash, fields: { ...v, ...(v.area !== undefined && { area: v.area.trim() && `[${v.area.trim()}]` }) } })

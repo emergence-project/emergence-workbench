@@ -67,7 +67,7 @@ export function useDrafts(): DocDraft[] {
 }
 
 // ---------- 다른 화면에서 편집기를 연다 ----------
-export interface EditAsk { path: string; how: 'edit' | 'words'; /** 이 글이 있는 줄에서 연다 */ line?: string }
+export interface EditAsk { path: string; how: 'edit' | 'words'; /** 이 글이 있는 줄에서 연다 */ line?: string; /** 닫으면 온 화면(소개의 글)으로 돌아간다 */ back?: boolean }
 let asked: EditAsk | null = null
 /** 글로 가기 바로 앞에 부른다: 그 글이 열리며 한 번 읽는다 */
 export const askEdit = (a: EditAsk) => { asked = a }

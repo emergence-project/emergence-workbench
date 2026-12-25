@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { SPEC_STATES, type SpecState } from '@rw/core'
+import { SPEC_STATES, TODO_FILE, type SpecState } from '@rw/core'
 import { aboutPlaceOf } from '../about/places'
 import { INTRO_SUB } from '../AboutParts'
-import { useUnchecked } from '../AboutPage'
+import { AboutHeadCount, ReviewFlag, useUnchecked } from '../AboutPage'
 import { AgentGuideTab } from '../AgentEnvironments'
 import { guidePageName, guidePageOf, guideRoute } from '../agentGuideNames'
 import { appDocsApi, type ChatRow } from '../api'
@@ -18,13 +18,14 @@ import { usePhone } from '../phoneLayout'
 import { qk } from '../queries'
 import { go, href, type Route } from '../router'
 import { BundleBox, Boxes, bundleBox, DocBox, Fold, LockMark, Meter, Sec, sourceName, SpecBox, SpecLine, StateTags, stateName, UnreadBar, useChats } from './docParts'
-import { claimKey, useSpecClaims } from './claims'
-import { DocView, docLinks, Reading } from './DocView'
+import { AgentGroups, agentGroups } from './AgentGroups'
+import { claimKey, DocTalkButton, useAppChats, useSpecClaims } from './claims'
+import { DocView, docLinks, QuoteFold, Reading } from './DocView'
 import { DocsHome } from './DocsHome'
 import { atTime } from './docTime'
 import { AskPage, StatusPage, TodoPage } from './StatusPages'
 import { ABOUT_TAB, attachments, GUIDES_TAB, HOME_TAB, matches, notesByMonth, sortSpecs, splitSpecs, STATUS_TAB, type AboutEntry, type DocCard, type DocsModel, type SpecRow, type SpecSort } from './model'
-import { docText, readVision, splitDecisions, type Vision } from './text'
+import { docText, readVision, type Vision } from './text'
 import { askEdit } from './drafts'
 import { useDocs } from './useDocs'
 import { useSend } from './write'
@@ -38,6 +39,7 @@ const GUIDES_ABOUT = 'agents/agent-guides'
 /** 앱 문서 (명세 133): 앱 개발의 글을 한자리에서 읽고, 글을 열어 고치고 승인한다 */
 export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; rightOpen: boolean; onSaved(m: string): void }) {
   const { query, list, model } = useDocs()
+  const phone = usePhone(), talks = useAppChats(model.admin), claims = useSpecClaims(), chats = useChats(model.admin)
   const view = route.view ?? (model.admin ? HOME_TAB : ABOUT_TAB)
   // 관리자 앱이 아니면 에이전트 지침 탭이 없다: 같은 내용을 설명하는 소개의 글로 간다
   const elsewhere = view === GUIDES_TAB && !!query.data && !model.admin
@@ -45,6 +47,9 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
   if (view === 'ask' && route.id) return <AskPage model={model} id={route.id} />
   if (view === 'todo') return <TodoPage model={model} id={route.id} />
   if (view === 'doc' && route.id) return <DocView key={`${route.id}\0${route.from ?? ''}`} model={model} path={route.id} from={route.from} rightOpen={rightOpen} onSaved={onSaved} />
+  // 글 하나인 탭(결정 기록)은 그 글을 바로 연다: 연필과 정보가 다른 글과 같은 자리에 있다
+  const only = route.id ? undefined : model.raw(view)?.file
+  if (only) return <DocView key={only} model={model} path={only} rightOpen={rightOpen} onSaved={onSaved} />
   const tab = model.tab(view), bundle = route.id ? model.bundle(view, route.id) : undefined, page = view === ABOUT_TAB && route.id ? model.aboutPage(route.id) : undefined
   const area = view === 'area' && route.id ? route.id : undefined
   // 에이전트 지침은 제목까지 스스로 그린다
@@ -59,7 +64,9 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
       <section className="pane file-tab">
         <PaneHead className="about-tools" ui="머리줄">
           <span className="crumb">{area ? route.tab && up(route.tab) : (guide || bundle || page) && up(view)}<b>{title}</b></span>
-          {(bundle?.locked || (!route.id && tab?.locked)) && <LockMark />}
+          {(bundle?.locked || guide?.kind === 'locks' || (!route.id && tab?.locked)) && <LockMark />}
+          {(view === ABOUT_TAB || (phone && talks && view === STATUS_TAB)) && <span className="ad-acts" data-ui="글에 하는 일">{view === ABOUT_TAB ? <AboutHeadCount current={undefined} />
+            : <DocTalkButton doc={{ file: TODO_FILE, title: t('할 일', 'To-dos'), kind: 'file' }} claims={claims} chats={chats} />}</span>}
         </PaneHead>
         {list?.prs.error && <div className="file-notice" data-ui="받지 못함"><span title={list.prs.error}>{list.fetchedAt ? t(`GitHub에 닿지 못해 ${atTime(list.fetchedAt)}에 받은 글을 보입니다.`, `GitHub cannot be reached; showing the docs received ${atTime(list.fetchedAt)}.`) : t('GitHub에 닿지 못해 마지막으로 받은 글을 보입니다.', 'GitHub cannot be reached; showing the docs received last.')}{model.editable && ` ${t('승인과 저장은 이 컴퓨터에 두었다가 연결되면 보냅니다.', 'Approvals and saves are kept on this computer and sent when the connection is back.')}`}</span><TextButton data-ui="다시 받기" onClick={() => void query.refetch()}>{t('다시 받기', 'Fetch again')}</TextButton></div>}
         {list?.docs.some((x) => x.spec?.unread) && <UnreadBar />}
@@ -91,10 +98,9 @@ function TabBody({ id, model }: { id: string; model: DocsModel }) {
   if (id === GOALS) return <Goals model={model} />
   if (id === SPECS) return <Specs model={model} />
   if (raw.groups) return <>{model.groups(id).map((g, i) => {
-    const boxes = <Boxes>{g.items.map((it) => (it.kind === 'doc' ? <DocBox key={it.path} card={it} /> : bundleBox(it)))}</Boxes>
+    const boxes = <Boxes two>{g.items.map((it) => (it.kind === 'doc' ? <DocBox key={it.path} card={it} /> : bundleBox(it)))}</Boxes>
     return g.name ? <Sec key={g.name} ui="글 묶음" name={g.name} n={g.items.length}>{boxes}</Sec> : <section key={i} className="info-sec">{boxes}</section>
   })}</>
-  if (raw.file) return <OneFile model={model} tab={id} path={raw.file} />
   return <Notes model={model} folder={raw.folder!} />
 }
 
@@ -141,7 +147,8 @@ function Specs({ model }: { model: DocsModel }) {
     <div className="ad-find"><FindBox value={pick.query} placeholder={t('명세 이름 · 번호', 'Spec name or number')} aria-label={t('명세 찾기', 'Find a spec')} data-ui="명세 찾기" onChange={(e) => set({ query: e.target.value })} /></div>
     <SpecPicks model={model} rows={all} pick={pick} set={set} sorts={['turn', 'date', 'number', 'agent']} />
     {front.length + end.length === 0 && <NoMatch onClear={() => set({ state: '', area: '', query: '' })} />}
-    {front.length > 0 && <section className="info-sec" data-ui="명세 목록">
+    {pick.sort === 'agent' ? <AgentGroups model={model} tab={SPECS} groups={agentGroups(front, claims)} chats={chats} first={pick.more ? Infinity : FIRST} onMore={() => set({ more: true })} />
+      : front.length > 0 && <section className="info-sec" data-ui="명세 목록">
       <Boxes>{shown.map((r) => <SpecBox key={r.key} model={model} row={r} tab={SPECS} chats={chats} />)}</Boxes>
       {front.length > shown.length && <TextButton className="muted" data-ui="더 보기" onClick={() => set({ more: true })}>{t(`더 보기 ${front.length - shown.length}`, `Show ${front.length - shown.length} more`)}</TextButton>}
     </section>}
@@ -170,7 +177,7 @@ function GoalBox({ model, row, tab, chats, areas }: { model: DocsModel; row: Spe
   return <SpecBox model={model} row={row} tab={tab} chats={chats} areas={areas}
     foot={kids.length > 0 && <TextButton key="kids" sm aria-expanded={open} data-ui="딸린 명세" onClick={(e) => { e.stopPropagation(); setOpen(!open) }}>
       <span className="ad-bar">{t('명세', 'Specs')} {done > 0 && <Meter done={done} total={kids.length} />} {done}/{kids.length}</span> {open ? '▴' : '▾'}</TextButton>}
-    below={open && <div className="ad-kids"><Boxes tight>{sortSpecs(kids, 'turn').map((k) => <SpecLine key={k.key} row={k} />)}</Boxes></div>} />
+    below={open && <div className="ad-kids"><Boxes tight>{sortSpecs(kids, 'turn').map((k) => <SpecLine key={k.key} row={k} done />)}</Boxes></div>} />
 }
 
 /** 목표 탭의 맨 위: 비전의 글, 승인 전의 새 생각, 공통 목적. main에 없으면 초안의 글을 읽고, 어디에도 없으면 그리지 않는다 */
@@ -183,23 +190,28 @@ function VisionTop({ model, row }: { model: DocsModel; row: SpecRow }) {
   if (file.isPending) return <Reading />
   if (!v) return <Empty>{t('비전의 글을 읽지 못했습니다', 'Could not read the vision')}</Empty>
   const said = [...v.quotes, ...v.ideas.flatMap((i) => i.quotes)]
-  const lines = (xs: { title: string; text: string }[]) => <ul className="info-list">{xs.map((x) => <li key={x.title}><div className="info-row"><span className="now-text"><span>{x.title}</span><span className="ad-sum"><ObsidianMarkdown text={x.text} options={opts} /></span></span></div></li>)}</ul>
+  const lines = (xs: { title: string; text: string }[]) => <ul className="info-list ag-plain ad-lines">{xs.map((x) => <li key={x.title}><div className="info-row"><TitleText title={x.title} text={x.text} opts={opts} /></div></li>)}</ul>
   return <>
     <Sec ui="비전" name={<>{t('비전', 'Vision')} <StateTags row={row} /></>} act={<TextButton sm className="muted info-more" href={href(row.to)}>{t('글 열기 ›', 'Open the doc ›')}</TextButton>}>
       <ObsidianMarkdown text={v.text} options={opts} />
-      {said.length > 0 && <TextButton sm className="muted" aria-expanded={quotes} data-ui="내 말 원문" onClick={() => setQuotes(!quotes)}>{quotes ? t('내 말 원문 접기 ▴', 'Hide my words ▴') : t('내 말 원문 보기 ▾', 'Show my words ▾')}</TextButton>}
+      {said.length > 0 && <QuoteFold on={quotes} set={setQuotes} />}
       {quotes && <ul className="ad-quotes">{said.map((q) => <li key={q}>{q}</li>)}</ul>}
-      {v.ideas.length > 0 && <ul className="info-list ad-lines">{v.ideas.map((x) => <IdeaLine key={x.title} x={x} path={row.path} can={model.editable && !from} opts={opts} />)}</ul>}
+      {v.ideas.length > 0 && <ul className="info-list ag-plain ad-lines">{v.ideas.map((x) => <IdeaLine key={x.title} x={x} path={row.path} can={model.editable && !from} opts={opts} />)}</ul>}
     </Sec>
-    {v.aims.length > 0 && <Sec ui="공통 목적" name={t('공통 목적', 'Shared purposes')} n={v.aims.length} act={<Fold on={aims} set={setAims} />}>{aims && lines(v.aims)}</Sec>}
+    {v.aims.length > 0 && <Sec ui="공통 목적" name={t('공통 목적', 'Shared purposes')} n={v.aims.length} act={<Fold on={aims} set={setAims} />}>
+      <p className="h-sub" data-ui="공통 목적의 안내">{t('초안입니다. 목표 글을 정리한 뒤에 다시 정합니다.', 'A draft. It is settled again after the goal docs are put in order.')}</p>
+      {aims && lines(v.aims)}</Sec>}
   </>
 }
+
+/** 굵은 제목과 그 아래 작은 설명 */
+const TitleText = ({ title, text, opts }: { title: string; text: string; opts: RenderOptions }) => <span className="now-text"><span className="ad-line-title">{title}</span><span className="ad-line-sub ad-sum"><ObsidianMarkdown text={text} options={opts} /></span></span>
 
 /** 비전에 더할 것 한 줄: 승인하면 그 줄에 날짜를 적는다. 「고치기」는 비전 글의 편집기를 그 줄에서 연다 (폰은 말로) */
 function IdeaLine({ x, path, can, opts }: { x: Vision['ideas'][number]; path: string; can: boolean; opts: RenderOptions }) {
   const { busy, write } = useSend(), phone = usePhone()
   const edit = () => { askEdit({ path, how: phone ? 'words' : 'edit', line: x.title }); go({ page: 'docs', view: 'doc', id: path }) }
-  return <li><div className="info-row" data-ui="비전에 더할 것" data-ui-item={x.title}><span className="now-text"><span>{x.title}</span><span className="ad-sum"><ObsidianMarkdown text={x.text} options={opts} /></span></span>
+  return <li><div className="info-row" data-ui="비전에 더할 것" data-ui-item={x.title}><TitleText title={x.title} text={x.text} opts={opts} />
     {x.approved ? <span className="muted info-row-meta">{t('승인함', 'Approved')} · {monthDay(x.approved)}</span>
       : can && <span className="ad-acts"><Button sm data-ui="줄 고치기" onClick={edit}>{t('수정', 'Edit')}</Button><Button sm data-ui="줄 승인" disabled={busy} onClick={() => void write({ op: 'idea', path, title: x.title, line: x.line })}>{t('승인', 'Approve')}</Button></span>}</div></li>
 }
@@ -220,14 +232,15 @@ function AreaView({ model, area, tab }: { model: DocsModel; area: string; tab: s
 }
 
 // ---------- 앱 소개 ----------
-const PageBox = ({ page }: { page: AboutEntry }) => <BundleBox name={page.name} summary={page.summary} n={page.docs.length > 1 ? page.docs.length : undefined} to={page.to} />
+/** 확인 전인 글이 든 쪽에는 옅은 고리. 누르면 그 쪽의 버전 기록이 열린다 */
+const PageBox = ({ page, left }: { page: AboutEntry; left: number }) => <BundleBox flag={left > 0 && <ReviewFlag className="about-nav-flag" ui="확인 필요 표시" part={page.id} tip={t(`확인 전인 절 ${left}: 눌러 버전 기록에서 보기`, `Sections not reviewed: ${left}. Click to see them in version history`)}><span className="turn-dot pale" aria-hidden /></ReviewFlag>} name={page.name} summary={page.summary} n={page.docs.length > 1 ? page.docs.length : undefined} to={page.to} />
 
 function About({ model }: { model: DocsModel }) {
-  const lead = model.tabPages(ABOUT_TAB)
+  const lead = model.tabPages(ABOUT_TAB), unchecked = useUnchecked()
   return <>
     <div className="ob-md"><p>{INTRO_SUB} {lead.map((x) => <TextButton key={x.part.id} href={href({ page: 'about', part: x.part.id })}>{t('소개 글 열기 ›', 'Open the introduction ›')}</TextButton>)}</p></div>
     {model.aboutGroups.map((g) => {
-      const boxes = <Boxes two>{g.pages.map((p) => <PageBox key={p.id} page={p} />)}</Boxes>
+      const boxes = <Boxes two>{g.pages.map((p) => <PageBox key={p.id} page={p} left={unchecked(p.id)} />)}</Boxes>
       return g.pages.length > 1 || g.more ? <Sec key={g.id} ui="앱 소개 묶음" name={g.name} n={g.pages.length}>{boxes}</Sec> : <section key={g.id} className="info-sec">{boxes}</section>
     })}
   </>
@@ -249,26 +262,6 @@ function PageDocs({ page }: { page: AboutEntry }) {
   return <>{runs.map((r) => (r.group && runs.length > 1
     ? <Sec key={r.group} ui="구성요소" name={r.group} n={r.cards.length}><Boxes>{r.cards.map(box)}</Boxes></Sec>
     : <section key={r.group ?? ''} className="info-sec"><Boxes>{r.cards.map(box)}</Boxes></section>))}</>
-}
-
-// ---------- 결정 기록 (글 하나인 탭) ----------
-function OneFile({ model, tab, path }: { model: DocsModel; tab: string; path: string }) {
-  const file = useQuery({ queryKey: qk.appDocFile(path), queryFn: () => appDocsApi.file(path), staleTime: 30_000 })
-  const { how, decisions } = useMemo(() => splitDecisions(docText(file.data?.text ?? '').body), [file.data])
-  const opts = useMemo(() => ({ href: docLinks(model, path) }), [model, path])
-  const [open, setOpen] = useState(false)
-  const pages = model.tabPages(tab)
-  return <>
-    {file.isPending ? <Reading /> : file.isError ? <EmptyBox><p>{file.error.message}</p><TextButton onClick={() => void file.refetch()}>{t('다시 시도', 'Try again')}</TextButton></EmptyBox>
-      : <section className="info-sec" data-ui="결정">{decisions ? <ObsidianMarkdown text={decisions} options={opts} /> : <Empty>{t('적은 결정이 없습니다', 'No decisions yet')}</Empty>}
-        <TextButton sm className="muted" href={href(model.routeOf(path))}>{t('글 열기 ›', 'Open the doc ›')}</TextButton></section>}
-    {pages.length > 0 && <Sec ui="기능마다 정한 것" name={t('기능마다 정한 것', 'Decided per feature')}>
-      <p className="h-sub">{t('앱 소개의 글에 적힌 결정을 앱이 달마다 모읍니다.', 'The app gathers the decisions written in the About docs by month.')}</p>
-      <Boxes tight>{pages.map(({ part, name }) => <DocBox key={part.id} line title={name} end={<span className="ad-when">{t('결정', 'Decisions')} {(part.sections ?? []).reduce((n, s) => n + s.items.length, 0)}</span>}
-        card={{ kind: 'doc', path: part.id, title: name, untranslated: false, updated: null, locked: false, to: { page: 'about', part: part.id } }} />)}</Boxes>
-    </Sec>}
-    {how && <Sec ui="적는 법" name={t('적는 법', 'How to write one')} act={<Fold on={open} set={setOpen} />}>{open && <ObsidianMarkdown text={how} options={opts} />}</Sec>}
-  </>
 }
 
 // ---------- 작업 기록 ----------
