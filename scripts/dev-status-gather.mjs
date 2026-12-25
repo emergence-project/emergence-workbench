@@ -4,7 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
-import { linkSpecPrs, readSpecDoc } from '../packages/core/src/spec-doc.mjs'
+import { linkSpecPrs, PRESSED_GREP, readPressed, readSpecDoc } from '../packages/core/src/spec-doc.mjs'
 import { buildDevStatus, ciOf, readTodo, repoWeb, STALLED_DAYS, TODO_FILE } from '../packages/core/src/dev-status.mjs'
 import { gatherWork } from '../apps/server/src/devWork.mjs'
 import { seenTexts } from '../apps/server/src/approvedText.mjs'
@@ -58,7 +58,9 @@ async function readMain(run, commit) {
     for (const f of changed) if (!updated.has(f)) updated.set(f, date)
     if (n) merged.push({ number: Number(n), title, branch: '', state: 'merged', date, files: changed })
   }
-  return { files, texts, updated, merged }
+  // 사용자가 앱에서 누른 「확인함」. 읽지 못하면 하나도 세지 않는다
+  const said = await run('git', ['log', '--first-parent', '--reverse', ...PRESSED_GREP, '--format=%x01%B', commit])
+  return { files, texts, updated, merged, pressed: readPressed(said.ok ? said.out.split('\x01').slice(1) : []) }
 }
 
 // ---------- 열린 PR ----------
@@ -134,7 +136,7 @@ const link = (prs, m) => linkSpecPrs([...prs, ...m.merged], [...m.files].filter(
 /** 명세에 이은 PR만 모은다: 앱이 글을 줬을 때 이 폴더의 초안도 같은 PR로 상태를 읽는다 */
 export async function specLinks(run) {
   const [m, open] = await Promise.all([readMain(run, MAIN), openPrs(run)])
-  return { linked: link(open.ok ? open.prs : [], m), why: open.why ?? null }
+  return { linked: link(open.ok ? open.prs : [], m), pressed: m.pressed, why: open.why ?? null }
 }
 
 /** gatherWork가 부르는 git. 던지지 않는다. 늦어도 until까지는 끝낸다
@@ -176,10 +178,10 @@ export async function gather({ run, root, chats, feedback, until, at = new Date(
   const seenOf = seenTexts({ main: commit, read: async (a) => { const r = await run('git', a); if (!r.ok) throw new Error(r.why); return r.out }, blobAt: async (c, f) => { const r = await run('git', ['cat-file', 'blob', `${c}:${f}`]); return r.ok ? r.out : null } })
   const seen = new Map()
   await Promise.all([...m.texts].filter(([p]) => p !== TODO_FILE && !p.includes('/archive/')).map(async ([p, t]) => { seen.set(p, await seenOf(p, t, m.updated.get(p) ?? null)) }))
-  const specs = [...[...m.texts].filter(([p]) => p !== TODO_FILE).map(([p, t]) => ({ spec: readSpecDoc(t, { file: p, prs: linked, updated: m.updated.get(p) ?? null, ...seen.get(p) }), text: t, commit })), ...drafts.values()]
+  const specs = [...[...m.texts].filter(([p]) => p !== TODO_FILE).map(([p, t]) => ({ spec: readSpecDoc(t, { file: p, prs: linked, updated: m.updated.get(p) ?? null, pressed: m.pressed(p), ...seen.get(p) }), text: t, commit })), ...drafts.values()]
   const status = buildDevStatus({
     specs, prs, work, merged: m.merged, todo: readTodo(m.texts.get(TODO_FILE) ?? ''), feedback, chats: null, version: tags.split('\n')[0] || null, repo: repoWeb(remote), at,
     mainAt: main && last ? new Date(last).toISOString() : null, prsAt: open.ok ? at : null, prsError: open.why ?? null,
   })
-  return { status, specs, prs, work, at, linked, why: open.why ?? null, main: !!main }
+  return { status, specs, prs, work, at, linked, pressed: m.pressed, why: open.why ?? null, main: !!main }
 }

@@ -13,6 +13,7 @@ import type { AgentRunner, RunInput } from './agentChats.js'
 import { noteToolsOn, setNoteTools } from './agentNoteTools.js'
 import { opinionChat } from './agentSuggestChat.js'
 import { buildApp } from './app.js'
+import { SAFETY_APP } from './mcpInstructions.js'
 import { fixture } from './testkit.js'
 
 type Make = (appChat?: string, central?: boolean, chat?: string) => McpServer
@@ -64,7 +65,9 @@ describe('노트 쓰기 허용 (명세 112)', () => {
     fs.mkdirSync(path.join(repo, '.git'), { recursive: true })
     fs.mkdirSync(path.join(repo, path.dirname(FILE)), { recursive: true })
     fs.writeFileSync(path.join(repo, FILE), '# Talk\n\nAlpha.\n')
-    fs.mkdirSync(path.join(tmp, 'config'), { recursive: true })
+    fs.mkdirSync(path.join(tmp, 'config', 'agent-chats'), { recursive: true })
+    const at = '2026-12-25T00:00:00.000Z'
+    fs.writeFileSync(path.join(tmp, 'config', 'agent-chats', '2026-12-25-debate.json'), JSON.stringify({ id: '2026-12-25-debate', rid: DEBATE_RID, title: '토론', agent: 'claude-code', scope: { kind: 'all' }, write: 'read', state: 'idle', claims: [], items: [], created: at, updated: at }))
     app = buildApp({ configDir: path.join(tmp, 'config'), agentRunner: runner, agentCommits: false })
     expect((await app.inject({ method: 'POST', url: '/api/researches', payload: { path: repo } })).statusCode).toBe(200)
   })
@@ -88,6 +91,14 @@ describe('노트 쓰기 허용 (명세 112)', () => {
   it('C1 모르는 대화에도 주지 않는다. 앱 밖 입구의 목록은 그대로다', async () => {
     expect(await writes(undefined, undefined, '2026-01-01-none')).toEqual([])
     expect(await writes()).toEqual([...NOTE_WRITES].sort())
+  })
+
+  it('rules의 안전 규칙: 토론 대화는 전의 글을, 연구 대화는 켜진 도구만 말하는 글을 받는다 (명세 136)', async () => {
+    const rules = async (id: string) => ((await (await client(undefined, undefined, id)).callTool({ name: 'rules', arguments: {} })).content as { text: string }[])[0]!.text
+    expect(await rules('2026-12-25-debate')).toContain(SAFETY_APP)
+    const research = await rules(await open())
+    expect(research).toContain('Only the user approves research results')
+    expect(research).not.toMatch(/edit_note|edit_concept|add_task/)
   })
 
   it('C2 켜면 그 대화만 다음 차례부터 받고, 끄면 다시 빠진다', async () => {

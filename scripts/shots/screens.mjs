@@ -213,6 +213,8 @@ export const DEFAULT_SCREENS = [
   // 백그라운드 명령이 도는 대화 (11/20 피드백 23:34): 끝난 대화에 명령 2개를 붙여(shots.mjs가 응답을 바꾼다) 머리 「작업 중 · 백그라운드 명령 2개」 · 목록 작업 중 묶음 · 끝 줄
   ['agent-background', '#/agent/{done}', '[data-ui="에이전트 대화"]'],
   ['agent-ask-dock', '#/agent/{done}', '답할 카드'],
+  // 질문 카드 (피드백 12/23 17:00): 첫 질문을 고르고 둘째 질문에 직접 쓴 모습. 머리줄의 닫기 ×, 아래의 건너뛰기 · 켜진 보내기. 위에는 하나를 건너뛴 답한 카드 (shots.mjs)
+  ['agent-ask-question', '#/agent/{done}', '답할 카드', ['질문 선택지', '질문 직접 쓰기']],
   // 무거운 허락 카드 (12/9 할 일 31): 되돌릴 수 없는 일(노트 지우기)은 「사용자는 <대상>을 허용합니다」를 쳐서 허락한다. 위에는 친 문장이 남은 답한 카드(강제 올리기) (shots.mjs)
   ['agent-ask-heavy', '#/agent/{done}', '답할 카드'],
   // 확정 카드 (12/23 명세 95): 비공개 저장소(설명 없는 커밋 하나) · 공개 저장소(문장을 쳐야 켜짐) · 답한 뒤의 줄 (shots.mjs)
@@ -341,6 +343,9 @@ export const DEFAULT_SCREENS = [
   ['docs-notes', '#/docs/notes', '달'],
   ['docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트가 읽을 것'],
   ['docs-spec-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 항목'],
+  // 완료의 확인 (명세 133 PR 2c): 「아님」의 이유를 적는 칸, 완료한 명세를 다시 여는 조건
+  ['docs-spec-no', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '아님 이유', '[data-ui="아님"]'],
+  ['docs-spec-reopen', '#/docs/doc/.agents%2Fspecs%2Farchive%2F9-first-list.md', '다시 열 조건', '[data-ui="다시 열기"]'],
   ['docs-path-menu', '#/docs/doc/AGENTS.md', '파일 줄 메뉴 항목', '[data-ui="파일"] [data-ui="파일 줄 메뉴"]'],
   // 글 옆의 「에이전트 대화」 (명세 133 PR 4): 맡은 앱 안 대화, 맡은 이가 없으면 이 글을 붙인 새 대화, 앱 밖이 맡은 멈춘 명세
   ['docs-spec-chat', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트 패널', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
@@ -702,6 +707,7 @@ export const PHONE_SCREENS = [
   ['phone-docs-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '글의 새 대화', '[data-ui="글의 대화"]'],
   ['phone-chat-work', '#/agent/{done}', '작업 현황 시트', '[data-ui="작업 현황 시트 버튼"]'],
   ['phone-docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트가 읽을 것'],
+  ['phone-docs-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '아님 이유', '[data-ui="아님"]'],
   // 폰에서는 승인과 말로 맡기기까지 한다 (명세 133 PR 5)
   ['phone-docs-approve', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '승인'],
   ['phone-docs-words', '#/docs/doc/AGENTS.md', '무엇을 바꿀까요', '[data-ui="고치기"]'],

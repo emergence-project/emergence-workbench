@@ -93,6 +93,12 @@
 .ad-public { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); }
 .ad-own { margin: var(--sp-3) 0 0; }
 .ad-own .ad-line-title, .ad-own .ad-line-sub { display: block; }
+/* 완료의 확인 (PR 2c): 확인 항목 한 줄과 다시 열 조건 한 줄 */
+.ad-check { padding: var(--sp-3) var(--sp-4); overflow-wrap: anywhere; }
+.ad-check .ad-line-sub { margin: var(--sp-1) 0 0; }
+.ad-check .cr-edit { margin-top: var(--sp-2); }
+.ad-check a.btn { text-decoration: none; }
+.ad-reopen { margin: 0 0 var(--sp-4); }
 .ad-hunk { margin: 0 0 var(--sp-3); }
 .ad-raw { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ad-hunk-at { font-size: var(--fs-xs); }

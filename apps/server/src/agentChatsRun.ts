@@ -5,7 +5,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { CENTRAL_RID, DEBATE_RID, type Reviewer } from '@rw/core/contract/agentChats'
 import type { AskQuestion, Chat, ChatItem, ImageIn } from '@rw/core/contract/agentChats'
-import { ASK_TOOL, questionsOf } from './agentQuestions.js'
+import { ASK_TOOL, closedMessage, questionsOf, toolAnswers } from './agentQuestions.js'
+import { isLeanProject } from './agentCache.js'
 export { answerQuestions } from './agentQuestions.js'
 import { boxedClone } from './appBox.js'
 import { inGitBox } from './gitBox.js'
@@ -307,8 +308,8 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         if (it && it.kind === 'ask' && !it.answer) { it.answer = got.answer; if (abort.signal.aborted) it.expired = true }
         if (c.state === 'waiting') c.state = 'running'
         this.touch(c)
-        if (got.answer === 'deny' || !got.answers) return { allow: false, message: got.note ? `The user closed the questions without picking and said: ${got.note}` : 'The user closed the questions without answering. Continue without these answers or ask in words.' }
-        return { allow: true, input: { ...input, answers: got.answers } }
+        if (got.answer === 'deny' || !got.answers) return { allow: false, message: closedMessage(got.note) }
+        return { allow: true, input: { ...input, answers: toolAnswers(questions, got.answers) } }
       }
       const env = { ...(app && appEnv(c.id, (c.agent ?? 'claude-code') === 'claude-code' ? c.worktree : undefined)), ...accountEnv(this.deps.accounts, c) }
       // 받는 지침 (12/4 D1, agentGuide.ts): 다른 앱(profile)을 고치는 대화는 그 앱의 규칙을 따르므로 넣지 않는다. 언어는 설정 › 대화 언어
@@ -329,7 +330,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         extraDirs: app ? [] : this.deps.extraDirs(),
         brief: (app
           ? appBriefFor({ branch: c.branch ?? '', boxed: !!c.worktree && boxedClone(c.worktree) && (c.agent ?? 'claude-code') === 'claude-code', write: c.write, mode, ...(app.profile?.id && { other: app.profile }), feedback: !!c.feedback, agent: c.agent, parent: !!c.parent, place, ...(c.screen && { screen: true }), ...guideOf(c.feedback ? 'feedback' : 'app') })
-          : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place, boxed: sandboxReady().ready, ...guideOf(c.rid === CENTRAL_RID || c.rid === DEBATE_RID ? 'central' : 'project', p.repo) }))
+          : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place, boxed: sandboxReady().ready, asked: !!c.asked, lean: isLeanProject(p.repo), ...guideOf(c.rid === CENTRAL_RID || c.rid === DEBATE_RID ? 'central' : 'project', p.repo) }))
           + (needsTitle(c) ? `\n${TITLE_BRIEF}` : ''), // 첫 줄 제목이면 첫 답 끝에 한 번 짓기 (12/2, agentChatTitle.ts)
         write: c.write,
         ...(app ? { appChat: c.id } : c.rid === CENTRAL_RID && { central: true }), ...(c.rid !== CENTRAL_RID && { chat: c.id }), env,

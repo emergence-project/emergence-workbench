@@ -21,14 +21,15 @@ export const AppDocSpec: z.ZodType<SpecDoc> = z.object({
   conditions: z.object({
     list: z.array(z.object({
       id: z.string(), text: z.string(), methods: z.array(z.enum(['시험', '그림', '사용자 확인'])), checked: z.boolean(), evidence: nullable,
-      review: z.object({ ok: z.boolean(), text: z.string() }).strict().nullable(), confirmed: nullable, rejected: nullable,
+      review: z.object({ ok: z.boolean(), text: z.string() }).strict().nullable(), confirmed: nullable, claimed: nullable, rejected: nullable,
+      how: z.object({ text: z.string(), to: nullable, draft: z.boolean() }).strict().nullable(), sum: z.string(),
       user: z.boolean(), built: z.boolean(), reviewed: z.boolean(), done: z.boolean(),
     }).strict()),
     total: z.number().int(), done: z.number().int(), unnumbered: z.number().int(), countable: z.boolean(),
   }).strict(),
   brief: z.object({ change: nullable, decide: nullable, risk: nullable, check: nullable }).strict().nullable(),
   questions: z.array(z.object({ id: nullable, text: z.string(), answer: nullable, background: nullable, options: z.array(z.object({ name: z.string(), text: nullable }).strict()) }).strict()),
-  checks: z.array(z.object({ id: z.string(), text: z.string(), rejected: nullable }).strict()),
+  checks: z.array(z.object({ id: z.string(), text: z.string() }).strict()),
   paths: z.array(z.string()), prs: z.array(z.number().int()),
   agents: z.array(z.object({ pr: z.number().int(), branch: z.string(), where: z.enum(['app', 'outside']), chat: nullable, name: nullable }).strict()),
 }).strict()
@@ -44,7 +45,7 @@ export const AppDocWrite = z.object({
    * blocked = 검사가 떨어졌거나 부딪힘, changed = 그새 main의 글이 바뀜, told = 그 글을 맡은 대화에 적어 달라고 전함, merged = 합침
    */
   state: z.enum(['queued', 'opening', 'waiting', 'briefing', 'blocked', 'changed', 'told', 'merged']),
-  did: z.array(z.enum(['save', 'approve', 'cancel', 'answer', 'done', 'add', 'idea', 'front', 'words', 'undo', 'compare'])),
+  did: z.array(z.enum(['save', 'approve', 'cancel', 'answer', 'done', 'add', 'idea', 'front', 'words', 'undo', 'compare', 'confirm', 'reject', 'repick', 'reopen', 'review'])),
   locked: z.boolean(),
   /** 고위험 영역의 글이 있다: 검사가 통과해도 합치기 전 브리핑을 기다린다. 잠긴 글이 모두 고위험은 아니다 */
   highRisk: z.boolean(),
@@ -63,6 +64,8 @@ export type AppDocWrite = z.infer<typeof AppDocWrite>
 const Sha = z.string().regex(/^[0-9a-f]{64}$/)
 const At = { path: z.string().min(1).max(500), from: z.string().min(1).max(200).optional() }
 const Said = z.string().trim().min(1).max(4000)
+/** 완료 조건 하나. sum = 화면에 보인 조건의 글의 해시 (SpecCondition.sum): 그새 글이 바뀌었으면 듣지 않는다 */
+const Condition = { id: z.string().regex(/^C\d+[a-z]?$/), sum: z.string().regex(/^[0-9a-f]{14}$/) }
 /** 화면의 사용자가 글에 하는 일. hash = 화면에 보인 글(온 글)의 sha256: 파일과 다르면 듣지 않는다 */
 export const AppDocWriteBody = z.discriminatedUnion('op', [
   z.object({ op: z.literal('save'), ...At, hash: Sha, body: z.string().max(1024 * 1024) }).strict(),
@@ -79,6 +82,12 @@ export const AppDocWriteBody = z.discriminatedUnion('op', [
   z.object({ op: z.literal('words'), id: z.string().min(1).max(100) }).strict(),
   /** 합친 글을 앞의 글로. id = AppDocWrite.id */
   z.object({ op: z.literal('undo'), id: z.string().min(1).max(100) }).strict(),
+  /** 완료의 확인 (PR 2c): 사용자가 써 보고 고른다. 「아님」에는 무엇이 다른지가 꼭 있다. repick = 다시 고르기 */
+  z.object({ op: z.literal('confirm'), path: At.path, ...Condition }).strict(),
+  z.object({ op: z.literal('reject'), path: At.path, ...Condition, words: Said }).strict(),
+  z.object({ op: z.literal('repick'), path: At.path, ...Condition }).strict(),
+  /** 완료한 명세를 다시 연다. picks = 모자란 조건들 */
+  z.object({ op: z.literal('reopen'), path: At.path, picks: z.array(z.object(Condition).strict()).min(1).max(200) }).strict(),
 ])
 export type AppDocWriteBody = z.infer<typeof AppDocWriteBody>
 /** changed = 그새 글이 바뀌어 듣지 않았다: 지금의 글과 그 해시 */
@@ -92,9 +101,9 @@ export type AppDocWriteAct = z.infer<typeof AppDocWriteAct>
 export const AppDocActed = AppDocWritten.extend({ chat: nullable })
 export type AppDocActed = z.infer<typeof AppDocActed>
 
-/** 에이전트가 글로만 답하는 일 (서버 appDocsCheck.ts): words = 말로 맡긴 고침, impact = 직접 고친 잠긴 글의 여파, compare = 승인하기 전의 견줌 */
+/** 에이전트가 글로만 답하는 일 (서버 appDocsCheck.ts): words = 말로 맡긴 고침, impact = 직접 고친 잠긴 글의 여파, compare = 승인하기 전의 견줌, done = 완료의 확인 */
 export const AppDocCheck = z.object({
-  id: z.string(), kind: z.enum(['words', 'impact', 'compare']), path: z.string(), state: z.enum(['running', 'done', 'failed']),
+  id: z.string(), kind: z.enum(['words', 'impact', 'compare', 'done']), path: z.string(), state: z.enum(['running', 'done', 'failed']),
   chat: nullable, at: z.string(),
   /** 사용자의 말 (words) */
   words: nullable,
@@ -109,6 +118,8 @@ export type AppDocCheck = z.infer<typeof AppDocCheck>
 export const AppDocCheckBody = z.discriminatedUnion('kind', [
   /** 승인하기 전의 견줌을 다시 */
   z.object({ kind: z.literal('compare'), ...At }).strict(),
+  /** 실패한 완료의 확인을 다시, 또는 확인할 것을 해 보는 방법의 초안을 받기 */
+  z.object({ kind: z.literal('done'), path: At.path }).strict(),
   z.object({ kind: z.literal('words'), path: At.path, words: Said }).strict(),
   z.object({ kind: z.literal('impact'), path: At.path, hash: Sha, body: z.string().max(1024 * 1024) }).strict(),
 ])

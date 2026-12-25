@@ -6,10 +6,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Attach, Chat, ChatItem, ChatMode, ChatScope, ChatWrite, ImageIn } from '@rw/core/contract/agentChats'
 import { APP_RID, CENTRAL_RID, DEBATE_RID } from '@rw/core/contract/agentChats'
-import { alwaysAskBrief, hasNoteSwitch, LIBRARY_RID } from '@rw/core'
+import { alwaysAskBrief, LIBRARY_RID } from '@rw/core'
 import { APP_CHECKS, APP_MERGE, APP_SUBMIT, APP_SYNC, clip, EXPLORE_AGENT, FEEDBACK_ANSWER, HELP_TOOL, PLAN_TOOL, scopeDir } from './agentPolicy.js'
 import type { FeedbackListItem } from './feedback.js'
-import { NOTE_TOOLS_BRIEF } from './agentNoteTools.js'
+import { researchLines } from './researchBrief.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { kidRules, MOCKUP_WAIT, RISK_MERGE } from './centralRules.js'
@@ -193,46 +193,56 @@ function contextLines(o: { rid: string; scope: ChatScope }): string[] {
 }
 
 /** boxed = 이 컴퓨터가 OS 격리를 띄울 수 있다(agentIsolation sandboxReady): Claude 연구 · 지식 대화의 명령은 격리 안에서 묻지 않고 돈다 (12/2, agentSandbox boxedBash) */
-type Brief = { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean} & Guided
+export type Brief = { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean; /** 앱이 한 가지만 시켜 연 대화: 노트 쓰기를 켤 수 없다 */ asked?: boolean; /** 작업 폴더가 Lean 프로젝트 (agentCache.ts isLeanProject) */ lean?: boolean } & Guided
 export const briefFor = (o: Brief): string => withGuide(briefLines(o), o.guide)
 
-/** 중앙 · 프로젝트 · 라이브러리 대화의 안내 줄 (받는 지침은 withGuide가 뒤에 붙인다) */
-export function briefLines(o: Brief): BriefLine[] {
-  const claude = !o.agent || o.agent === 'claude-code'
-  const boxed = claude && o.rid !== CENTRAL_RID && !!o.boxed
+/** 중앙 · 토론 · 프로젝트 · 라이브러리 대화의 안내 줄 (받는 지침은 withGuide가 뒤에 붙인다) */
+export const briefLines = (o: Brief): BriefLine[] => (o.rid === CENTRAL_RID || o.rid === DEBATE_RID ? hubLines(o) : researchLines(o, {
+  claude: claudeOf(o), scope: scopeOf(o), helpTool: HELP_TOOL, writeIn: writeIn(o.lang), ownOutput: OWN_OUTPUT_BRIEF, noSandbox: SANDBOX_BRIEF,
+  proposals: proposalsOn(), context: contextLines(o), plan: planLines(o), parent: parentLines(o), busy: busyLines(o),
+}))
+
+const claudeOf = (o: Brief) => !o.agent || o.agent === 'claude-code'
+function scopeOf(o: Brief): string {
   const also = o.scope.kind === 'project' ? o.scope.also ?? [] : []
-  const scope = o.scope.kind === 'project' ? (also.length ? `the whole project, and also the projects ${also.join(', ')} (pass project to the workbench tools)` : 'the whole project') : o.scope.kind === 'all' ? 'every registered project and the knowledge library (this conversation belongs to this project)' : `${o.scope.kind} ${o.scope.target} (folder ${scopeDir(o.scope)})`
-  // 고른 프로젝트만 고치고, 그 밖의 프로젝트 · 개념노트 · 앱 버그는 중앙 대화에 넘긴다 (11/19 사용자 결정)
+  return o.scope.kind === 'project' ? (also.length ? `the whole project, and also the projects ${also.join(', ')} (pass project to the workbench tools)` : 'the whole project') : o.scope.kind === 'all' ? 'every registered project and the knowledge library (this conversation belongs to this project)' : `${o.scope.kind} ${o.scope.target} (folder ${scopeDir(o.scope)})`
+}
+/** 어떤 때만 붙는 줄 (모든 대화가 같다) */
+const planLines = (o: Brief) => (claudeOf(o) && o.mode === 'plan' && o.write !== 'read' ? linesWhen('plan', 'work', `Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`) : [])
+const parentLines = (o: Brief) => (o.parent ? linesWhen('parent', 'parent', 'The central conversation opened this one and is woken by the app when your turn ends. Finish the work in this turn.', reportBrief(), RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : [])) : [])
+function busyLines(o: Brief): BriefLine[] {
+  const busy = o.others.filter((c) => c.claims.length)
+  return busy.length ? linesWhen('others', 'scope', `Other conversations are changing these files now; do not change them: ${busy.map((c) => `${c.title}: ${c.claims.join(', ')}`).join('; ')}.`) : []
+}
+
+/** 중앙 · 토론 대화의 줄 (명세 136 C9: 줄이기 전의 글 그대로) */
+function hubLines(o: Brief): BriefLine[] {
+  const claude = claudeOf(o)
+  const boxed = claude && o.rid !== CENTRAL_RID && !!o.boxed
   const outside = `You cannot change anything outside the scope (other projects and concept notes are read-only). When the work needs a change there, or you find a bug in the app itself, call the workbench MCP tool ${HELP_TOOL} with what should change, where and why: the central conversation mediates (the app opens one if there is none). Call it once: its reply says where your request stands, so do not send it again; if it is refused, tell the user instead. Then go on with your own work.`
   const lines = [
     ...L('scope', `You are working inside Emergence Workbench on the project "${o.title}" (project id ${o.rid}). The current folder is its repository.`,
-      `Scope: ${scope}. ${o.scope.kind === 'all' ? 'Read any project when the work needs it. Changing another project or a concept note asks the user each time; change only what the work needs there.' : `Read outside the scope only when the work needs it. ${outside}`}`),
+      `Scope: ${scopeOf(o)}. ${o.scope.kind === 'all' ? 'Read any project when the work needs it. Changing another project or a concept note asks the user each time; change only what the work needs there.' : `Read outside the scope only when the work needs it. ${outside}`}`),
     ...L('scope', o.write === 'read'
       ? `This conversation is read-only: do not change notes, records or files.${boxed ? '' : ' Commands that change files are blocked; reading and running commands follow the user\'s permission switches (the app may ask).'}`
       : `Change notes only with the workbench MCP tool edit_note (read_note first, pass its hash as baseHash); the user reviews each changed paragraph. Records: add_record / answer_record. Editing files directly is blocked; prefer edit_note over shell edits so the user can review them.${boxed ? '' : ' Commands follow the user\'s permission switches: deleting and anything outside the project folders (git push, installs, downloads) always asks.'}`),
     ...L('work', o.guide
       ? `${GUIDE_AT_END}. Start with the workbench MCP tool project_status; rules gives the safety rules, the longer rules (part) and another project's rules (project). Keep reads short and read more only when needed.`
       : `Start with the workbench MCP tools: rules (project ${o.rid}) and project_status; keep reads short and read more only when needed.`),
-    // 그 프로젝트의 노트 · 논문 · 개념노트 이름 (명세 87 PR 1, projectContext.ts): 묻지 않아도 무엇이 있는지 안다
-    ...L('notes', ...contextLines(o)),
-    ...(o.write !== 'read' && hasNoteSwitch(o) ? L('scope', NOTE_TOOLS_BRIEF) : []),
-    // 늘 묻는 것 (12/1, 설정 › 권한과 자동화 범위와 같은 자료): 막힐 시도로 토큰을 쓰지 않게 미리 알린다
     ...(o.write === 'read' || boxed ? [] : L('scope', alwaysAskBrief())),
   ]
-  // 격리가 걸린 Claude 연구 · 지식 대화 (12/2, agentSandbox.ts): 묻지 않고 돈다 · 막히면 다시 하지 말 것 · 절대 금지를 한 줄로. 중앙은 제 안내(centralBrief.ts)가 알린다
+  // 토론만: 중앙은 제 안내(centralBrief.ts)가 격리를 알린다
   if (boxed) lines.push(...L('scope', sandboxBrief({ readOnly: o.write === 'read' })))
   else if (claude && o.rid !== CENTRAL_RID && process.env.RW_AGENT_SANDBOX !== '0') lines.push(...L('scope', SANDBOX_BRIEF))
-  if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(...linesWhen('plan', 'work', `Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`))
+  lines.push(...planLines(o))
   lines.push(...L('work', `${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps: the user sees the list live. `))
   if (claude) lines.push(...L('work', OWN_OUTPUT_BRIEF, `To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`))
-  if (o.rid !== CENTRAL_RID && o.rid !== DEBATE_RID) lines.push(...L('work', WAKE_BRIEF))
   if (o.rid !== DEBATE_RID) lines.push(...L('work', WORK_BRIEF)) // 작업 설명 (명세 127 PR 2, agentWork.ts)
-  if (o.parent) lines.push(...linesWhen('parent', 'parent', 'The central conversation opened this one and is woken by the app when your turn ends. Finish the work in this turn.', reportBrief(), RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : [])))
+  lines.push(...parentLines(o))
   // 대화끼리 말하기 (명세 111 C7, agentTalk.ts)
   lines.push(...L('answer', claude ? `${TALK_BRIEF} Collect the claims of your own subagents yourself before you report them.` : TALK_BRIEF))
   if (proposalsOn()) lines.push(...L('answer', PROPOSAL_BRIEF))
-  const busy = o.others.filter((c) => c.claims.length)
-  if (busy.length) lines.push(...linesWhen('others', 'scope', `Other conversations are changing these files now; do not change them: ${busy.map((c) => `${c.title}: ${c.claims.join(', ')}`).join('; ')}.`))
+  lines.push(...busyLines(o))
   // 화면을 글로 안내하지 말고 링크로 (12/14 피드백 14:44): 등록 창은 칸을 채운 채 열린다. 누르는 것은 사용자
   lines.push(...L('answer', `To send the user to an app screen, write a Markdown link to its in-app address instead of describing the way there, e.g. [기록](#/r/${o.rid}/records). [새 프로젝트 등록](#/register?title=…&parent=…&goal=…) opens the registration form filled in (URL-encode the values; the user checks it and presses the button).`))
   lines.push(...L('answer', `${writeIn(o.lang)}, briefly: result first. Write math as $…$ inside a sentence and $$…$$ on its own lines; the conversation renders them.`))

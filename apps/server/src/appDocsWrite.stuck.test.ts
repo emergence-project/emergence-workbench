@@ -126,6 +126,16 @@ describe('앱이 견준 결과를 적는 일은 사용자의 차례로 남지 �
     expect(f.onMain(SPEC)).toContain('내 방법이다'); expect((await writes()).map((w) => w.state)).toEqual(['merged'])
     expect(f.g(f.origin, 'branch', '--list', first.branch).trim()).toBe('')
   })
+  it('확인한 결과를 적는 일도 그새 그 조건이 바뀌면 스스로 치운다', async () => {
+    f.st.checks = 'PENDING'
+    const { id, sum } = (await a.docs.now(SPEC))!.doc!.spec!.conditions.list[0]!
+    await a.writer.reviewed(SPEC, () => true, [{ id, sum, ok: true, text: '' }], []); await settle()
+    expect(f.st.prs).toHaveLength(1)
+    f.mainChanged(SPEC, f.onMain(SPEC).replace('C1. 하나', 'C1. 다른 하나')); fetch()
+    await save(SPEC, '차례대로 한다', '내 방법이다'); f.st.checks = 'SUCCESS'; await settle(); await settle()
+    expect(f.onMain(SPEC)).toContain('내 방법이다'); expect(f.onMain(SPEC)).not.toContain('앱이 연 확인 대화')
+    expect((await writes()).map((w) => w.did)).toEqual([['save']])
+  })
   it('닫지 못한 PR은 사이를 벌려 다시 닫으려 하고, GitHub에서 닫으면 치운다', async () => {
     f.st.checks = 'PENDING'
     await a.writer.compared(SPEC, undefined, 'c'.repeat(40), await f.text(a.docs, SPEC), '맞음'); await settle()

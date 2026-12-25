@@ -128,6 +128,7 @@ export const privateIn = (s: string): string | null => PRIVATE.exec(s)?.[0] ?? n
 export const newPrivate = (before: string, after: string): string | null => docHunks(before, after).flatMap((h) => h.add).map(privateIn).find((x) => x !== null) ?? null
 
 /** 줄을 고르는 일은 울타리 밖만 보고, 바꾸는 일은 원문의 줄에 한다 */
+export { edit as editLines, rangeOf as sectionRange }
 function edit(text: string, f: (seen: string[], raw: string[]) => boolean): string | null {
   const { front, body } = splitFront(text), eol = eolOf(text), raw = body.split(/\r?\n/)
   return f(unfenced(body), raw) ? front + raw.join(eol) : null
@@ -266,13 +267,22 @@ export const approveIdea = (text: string, title: string, line: string, day: stri
 export const ideaApproved = (line: string): string | null => /\(승인: (\d{4}-\d{2}-\d{2})\)\s*$/.exec(line)?.[1] ?? null
 
 // ---------- 사용자가 직접 고친 승인한 글 ----------
-const condition = (l: string) => /^[-*][ \t]+(?:\[([ xX])\][ \t]*)?(?:\*\*)?(C\d+[a-z]?)\.(.*)$/.exec(l)
-/** 문구가 바뀐 완료 조건의 [x]를 지운다 */
+export const conditionLine = (l: string) => /^[-*][ \t]+(?:\[([ xX])\][ \t]*)?(?:\*\*)?(C\d+[a-z]?)\.(.*)$/.exec(l)
+/** 문구가 바뀐 완료 조건의 [x]와, 앞의 문구를 다른 에이전트가 확인한 줄을 지운다 */
 export function uncheckChanged(before: string, after: string): string {
-  const words = (t: string) => new Map(unfenced(splitFront(t).body).flatMap((l) => { const m = condition(l); return m ? [[m[2]!, m[3]!.trim()] as const] : [] }))
+  const words = (t: string) => new Map(unfenced(splitFront(t).body).flatMap((l) => { const m = conditionLine(l); return m ? [[m[2]!, m[3]!.trim()] as const] : [] }))
   const old = words(before)
   return edit(after, (seen, raw) => {
-    seen.forEach((l, i) => { const m = condition(l); if (m && /x/i.test(m[1] ?? '') && old.has(m[2]!) && old.get(m[2]!) !== m[3]!.trim()) raw[i] = raw[i]!.replace(/\[[xX]\]/, '[ ]') })
+    let other = false
+    const gone = new Set<number>()
+    seen.forEach((l, i) => {
+      const m = conditionLine(l)
+      if (m) other = old.has(m[2]!) && old.get(m[2]!) !== m[3]!.trim()
+      else if (/^\S/.test(l)) other = false
+      if (other && m && /x/i.test(m[1] ?? '')) raw[i] = raw[i]!.replace(/\[[xX]\]/, '[ ]')
+      else if (other && /^\s+(?:[-*][ \t]+)?확인:/.test(l)) gone.add(i)
+    })
+    raw.splice(0, raw.length, ...raw.filter((_, i) => !gone.has(i)))
     return true
   })!
 }

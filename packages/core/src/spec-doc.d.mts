@@ -30,10 +30,16 @@ export interface SpecCondition {
   evidence: string | null
   /** 만들지 않은 다른 에이전트의 확인 */
   review: { ok: boolean; text: string } | null
-  /** 사용자가 확인한 날 */
+  /** 사용자가 앱에서 확인한 날 */
   confirmed: string | null
+  /** 글에 `확인함:`이 적혀 있지만 앱에서 누른 기록이 없거나, 누른 뒤 조건의 글이 바뀌었다: 세지 않는다 */
+  claimed: string | null
   /** 사용자가 「아님」으로 답한 말 */
   rejected: string | null
+  /** 해 볼 것과 맞는 모습. to = 해 볼 화면의 주소, draft = 승인한 뒤 에이전트가 적은 초안 */
+  how: { text: string; to: string | null; draft: boolean } | null
+  /** 조건의 글의 해시: 화면에 보인 조건과 같은 조건인지 본다 */
+  sum: string
   user: boolean
   built: boolean
   reviewed: boolean
@@ -72,7 +78,8 @@ export interface SpecDoc {
   conditions: { list: SpecCondition[]; total: number; done: number; unnumbered: number; countable: boolean }
   brief: { change: string | null; decide: string | null; risk: string | null; check: string | null } | null
   questions: SpecQuestion[]
-  checks: { id: string; text: string; rejected: string | null }[]
+  /** 지금 사용자가 확인할 것 */
+  checks: { id: string; text: string }[]
   paths: string[]
   prs: number[]
   agents: SpecAgent[]
@@ -106,7 +113,15 @@ export function specLinkOf(body: string): SpecLink | undefined
 export function sameSpec(a: string, b: string): boolean
 export function linkSpecPrs<T extends SpecPr>(prs: readonly T[], files: readonly string[]): T[]
 export function specPrs<T extends SpecPr>(file: string, prs: readonly T[], approvedOn?: string | null): T[]
+/** 사용자가 앱에서 누른 확인 하나. null = 거둠 */
+export interface Pressed { sum: string; date: string }
+export type PressedOn = Readonly<Record<string, Pressed | null>>
+export const DOC_PR: string
+export const PRESSED_GREP: readonly string[]
+export function isRecord(line: string): boolean
+export function pressedLine(file: string, id: string, p: Pressed | null): string
+export function readPressed(messages: readonly string[]): (file: string) => PressedOn
 export function changedAfterApproval(approvedText: string, text: string): string[]
-export function readSpecDoc(text: string, o: { file: string; prs?: readonly SpecPr[]; approvedText?: string | null; comparedText?: string | null; updated?: string | null }): SpecDoc
+export function readSpecDoc(text: string, o: { file: string; prs?: readonly SpecPr[]; approvedText?: string | null; comparedText?: string | null; updated?: string | null; pressed?: PressedOn }): SpecDoc
 /** 「내가 읽을 것」의 네 칸 이름 */
 export declare const BRIEF_PARTS: readonly string[]

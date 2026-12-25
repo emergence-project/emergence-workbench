@@ -1,15 +1,15 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { specAsks, TODO_FILE, type SpecDoc } from '@rw/core'
+import { specAsks, TODO_FILE, toReview, type SpecDoc } from '@rw/core'
 import { t } from '../i18n'
 import { appDocsApi, type AppDocs } from '../api'
 import { qk } from '../queries'
 import type { Route } from '../router'
-import { lockedMerged } from './writes'
+import { checkOn, lockedMerged } from './writes'
 
 /**
  * 앱 문서에서 내가 할 것 (명세 133 C7): 레일 · 왼쪽 목록 · 문서 홈 · 알림 종 · 폰의 「차례」가 모두 이 목록 하나를 센다.
- * approve = 승인할 글(합치기 전 브리핑과 에이전트가 고친 글도), stuck = 막힌 PR, ask = 답하지 않은 「정할 것」(명세 · 목표 · 할 일), check = 사용자 확인만 남은 조건, mine = 할 일 파일의 「내가 할 일」. 다른 계정의 PR은 세지 않는다.
+ * approve = 승인할 글(합치기 전 브리핑과 에이전트가 고친 글도), stuck = 막힌 PR과 실패한 완료의 확인, ask = 답하지 않은 「정할 것」(명세 · 목표 · 할 일), check = 사용자 확인이 남은 조건, mine = 할 일 파일의 「내가 할 일」. 다른 계정의 PR은 세지 않는다.
  */
 export interface DocTurn {
   kind: 'approve' | 'stuck' | 'ask' | 'check' | 'mine'
@@ -52,9 +52,11 @@ export function docTurns(list: AppDocs | undefined): DocTurn[] {
     ...writes(['briefing'], 'approve', () => t('합치기 전 브리핑', 'Briefing before merging')),
     ...list.checks.filter((c) => c.kind === 'words' && c.state === 'done').map((c) => pr('approve', c.id, c.path, t('에이전트가 고친 글', 'Drafted by an agent'), c.at)),
     ...writes(['blocked', 'changed'], 'stuck', (s) => (s === 'changed' ? t('그새 글이 바뀜', 'The doc changed meanwhile') : t('합치지 못함', 'Not merged'))),
+    // 완료의 확인이 실패하면 다시 열지 않고 한 번 알린다. 이제 확인할 것이 없는 명세면 지난 일이다
+    ...list.checks.filter((c) => c.state === 'failed' && checkOn(list.checks, c.path, 'done') === c && toReview(list.docs.find((d) => d.path === c.path)?.spec).length > 0).map((c) => pr('stuck', c.id, c.path, t('완료 조건을 확인하지 못함', 'The conditions were not checked'), c.at)),
     ...asked.flatMap(({ spec, path, title, from, updated }) => specAsks(spec).map(({ id, q }) => ask(id, q.text, { path, doc: spec.kind, of: spec.short ?? title, updated, ...(from && { from }) }))),
     ...list.todo.asks.map((x) => ask(x.id, x.title, { path: TODO_FILE, doc: 'todo', of: x.todo, updated: null })),
-    ...of('check', (s) => (s.state === '확인 기다림' ? s.checks.length : 0)),
+    ...of('check', (s) => s.checks.length),
     ...list.todo.mine.map((x): DocTurn => ({ kind: 'mine', key: `mine:${x.id}`, path: TODO_FILE, title: x.title, doc: 'todo', n: 1, updated: null, to: todoRoute(x.id) })),
   ]
 }
