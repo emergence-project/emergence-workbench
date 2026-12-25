@@ -70,7 +70,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/agent-dev-status.mjs\"",
+            "command": "D=$(mktemp -d \"${TMPDIR:-/tmp}/rw-start.XXXXXX\") && git -C \"$CLAUDE_PROJECT_DIR\" archive origin/main scripts packages/core/src apps/server/src | tar -x -C \"$D\" && INIT_CWD=\"$CLAUDE_PROJECT_DIR\" node \"$D/scripts/agent-dev-status.mjs\" || echo '개발 현황을 저절로 읽지 못했습니다. pnpm agent:dev-status로 봅니다.'; rm -rf \"$D\"",
             "timeout": 15
           }
         ]
