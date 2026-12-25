@@ -60,8 +60,6 @@ code:
 - 대화 중에 바꾼 모델 · 노력 · 권한은 도는 차례를 바꾸지 않고 다음 차례부터 먹습니다.
 - 기본 모델을 두지 않습니다.
 ### 결정
-- **입력란 하나에서 / 명령 · @ 붙이기 · 그림을 다룬다.** (2026-10-21)
-  - 출처: #230
 - **/ 메뉴에 맥의 스킬과 그 대화가 받는 저장소 스킬(사용자 결정 12/5)을, @ 메뉴에 커넥터를 보인다.** (2026-12-08)
   - 출처: #286
 - **입력란에서 화면 요소를 골라 붙이고, 피드백 · 가리키기와 같은 고르기를 쓴다.** (2026-11-19)
@@ -81,6 +79,7 @@ code:
 - **글 첨부도 그림 카드와 같은 높이의 타일로 한 줄에 놓는다.** (2026-12-25)
   - 까닭: 사용자가 고른 시안 attach A. 그 전에는 글은 한 줄 칩, 그림은 카드라 높이가 달라 줄이 들쭉날쭉했다.
   - 다시 볼 때: 첨부가 많아 타일 줄이 입력란을 덮을 때.
+  - 출처: #1630
 - **에이전트 · 모델 · 노력을 알약 하나와 세 단 메뉴에서 한 번에 고르고, 설정이 덜 됐으면 거기서 설정으로 간다(사용자 결정, 시안 B-5).** (2026-12-23)
   - 까닭: 단추가 둘이고 고를 때마다 메뉴가 닫혀, 셋을 고르려면 여러 번 열어야 했다. 에이전트는 더 늘어난다.
   - 다시 볼 때: 에이전트나 모델이 많아져 메뉴가 창 높이를 넘을 때.
@@ -125,8 +124,6 @@ code:
 - Model, effort or permission changed during a conversation never changes the running turn; it applies from the next turn.
 - There is no default model.
 ### Decisions
-- **One input box handles / commands, @ attachments and images.** (2026-10-21)
-  - Source: #230
 - **The / menu shows the Mac's skills and the repository skills the conversation receives (user decision 12/5), and the @ menu shows connectors.** (2026-12-08)
   - Source: #286
 - **The user picks screen elements from the input box, with the same picker as feedback and pointing.** (2026-11-19)
@@ -146,6 +143,7 @@ code:
 - **Text attachments are also tiles as tall as image cards, in one row.** (2026-12-25)
   - Why: the user picked mockup attach A. Before, text was a one-line chip and images were cards, so the row heights did not match.
   - Revisit when: so many attachments that the tile rows cover the input.
+  - Source: #1630
 - **One pill and a three-column menu pick the agent, model and effort at once, and lead to settings when something is not set up (user decision, mockup B-5).** (2026-12-23)
   - Why: there were two buttons and the menu closed after each pick, so choosing all three took several openings. More agents are coming.
   - Revisit when: there are so many agents or models that the menu is taller than the window.

@@ -56,6 +56,7 @@ code:
 - **찾는 곳은 찾기 입력란 안 왼쪽의 작은 고르기로 옮기고, 입력란 아래 칩 줄을 없앤다.** (2026-12-25)
   - 까닭: 사용자가 고른 시안 papers-find A. 선택지가 넷이라 고르기 상자 규칙을 따른다.
   - 다시 볼 때: 찾는 곳을 자주 바꾸는데 고르기가 번거롭다는 피드백이 올 때.
+  - 출처: #1630
 
 <!-- en -->
 - The search box searches the library, the PDF folders and the internet for papers. The / key moves the cursor to the search box.
@@ -93,3 +94,4 @@ code:
 - **Where to search moves into a small picker at the left inside the search box, and the chip row below the box goes away.** (2026-12-25)
   - Why: the user picked mockup papers-find A. With four options it follows the picker rule.
   - Revisit when: feedback says switching where to search with a picker is a bother.
+  - Source: #1630
