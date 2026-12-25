@@ -760,7 +760,7 @@
     },
     {
       "id": "agent-proposals",
-      "rule": "에이전트 제안: 앱의 에이전트가 일하다 겪은 버그 · 토큰 낭비 · 작업 환경 · 디자인 문제와 필요했던 도구 · 기능을 정해진 양식으로 보고하고(대화당 2건, 중앙은 하루 5건), 검수 대화가 모아 걸러(올림 5건까지) 사용자에게 올린다. 보고한 쪽은 검수 결과를 읽는다(12/2)",
+      "rule": "에이전트 제안: 앱의 에이전트가 일하다 겪은 버그 · 토큰 낭비 · 작업 환경 · 디자인 문제와 필요했던 도구 · 기능을 정해진 양식으로 보고하고(제안 기준 다섯에 맞으면 수 한도 없이, 12/25), 검수 대화가 모아 걸러(올림 5건까지) 사용자에게 올린다. 보고한 쪽은 검수 결과를 읽는다(12/2)",
       "where": "설정 › 기능 › 에이전트 제안 (플러그인 proposals), MCP feedback_report · feedback_report_results · feedback_reports · feedback_screen, docs/feedback/README.md 9절",
       "kind": "experiment",
       "since": "2026-12-02",
@@ -786,7 +786,7 @@
       "verdict": "watch",
       "note": "12/2 새로 둠. 12/2 화면: 피드백 › 「에이전트 제안」 갈래",
       "en": {
-        "rule": "Agent proposals: app agents report, in a set form, bugs, token waste, work environment and design problems they hit while working, and tools or features they needed (2 per conversation, 5 per day for Central); a screening conversation collects and filters them (up to 5 forwarded) and sends them to the user. The reporting side reads the screening results (12/2)",
+        "rule": "Agent proposals: app agents report, in a set form, bugs, token waste, work environment and design problems they hit while working, and tools or features they needed (any number that meets the five proposal criteria, 12/25); a screening conversation collects and filters them (up to 5 forwarded) and sends them to the user. The reporting side reads the screening results (12/2)",
         "why": "User feedback alone doesn't reveal app problems agents hit while working (bugs, token waste, work environment). But treating them the same as user feedback would let slop add to your turn (12/2 user decision)",
         "where": "Settings › Features › Agent proposals (plugin proposals), MCP feedback_report, feedback_report_results, feedback_reports, feedback_screen, docs/feedback/README.md section 9",
         "gauge": "Share forwarded and accepted out of reports, number of accepted proposals that ended in a PR, number the user revived (over-filtered by screening), cost of one screening conversation",

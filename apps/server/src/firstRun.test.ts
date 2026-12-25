@@ -119,7 +119,7 @@ describe('새 설치에서 꺼진 실험은 흔적이 없다', () => {
     const tools = toolsOf({ central: true })
     expect(tools).toContain('chat_open')
     expect(tools.filter((x) => /^room_|^debate_|^problem|^feedback_report/.test(x))).toEqual([])
-    // 12/2 (#976): 중앙의 feedback_report(하루 5) · feedback_report_results와 중앙 안내의 「되풀이되는 불편」 절도 제안이 꺼지면 없다
+    // 12/2 (#976): 중앙의 feedback_report · feedback_report_results와 중앙 안내의 「되풀이되는 불편」 절도 제안이 꺼지면 없다
     expect(toolsOf({ appChat: 'c1', chat: 'c1' }).filter((x) => /^feedback_report/.test(x))).toEqual([])
     const add = Reflect.get(Reflect.get(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', central: true }), '_registeredTools') as object, 'feedback_add') as { description?: string }
     expect(add.description).not.toMatch(/feedback_report/)
