@@ -102,6 +102,14 @@ describe.skipIf(process.platform === 'win32')('프로젝트 대화의 파일 쓰
     expect(['code-space/workbench/a', 'workbench2/a', 'docs/sources/x', ''].map(closedTop)).toEqual([undefined, undefined, undefined, undefined])
   })
 
+  // 다시 한 검토 (12/25): Claude Code의 셸 격리는 앱의 목록 밖에서도 이 이름들의 쓰기를 스스로 막는다. 쓰기 도구가 셸보다 넓게 열리지 않게 같은 이름을 막는다
+  it('다음 대화나 사용자의 편집기가 읽어 실행하는 설정은 깊이와 대소문자를 가리지 않고 막는다', () => {
+    for (const f of ['.claude/settings.json', '.claude/skills/x/SKILL.md', '.claude/commands/x.md', '.agents/skills/x/SKILL.md', '.mcp.json', '.gitmodules', '.gitconfig', '.vscode/tasks.json', '.idea/x.xml', '.bashrc', '.zshrc', 'code-space/.claude/settings.json', 'code-space/pkg/.vscode/tasks.json', 'code-space/.mcp.json', '.Claude/settings.json', '.MCP.json']) {
+      for (const tool of FILE_WRITE_TOOLS) expect(write(f, {}, tool).kind, `${tool} ${f}`).toBe('deny')
+    }
+    for (const f of ['.gitignore', '.agents/notes/a.md', 'claude/x.md', 'code-space/vscode/tasks.json', 'mcp.json', 'code-space/skills/a.md']) expect(kind(f), f).toBe('allow')
+  })
+
   it('안내: 쓰기 도구가 열린 대화에만 그 줄을 준다', () => {
     const o = { rid: 'p', title: 'P', scope: { kind: 'project' as const }, write: 'notes' as const, others: [] }
     expect(briefFor({ ...o, boxed: true })).toContain(FILE_WRITES_BRIEF)

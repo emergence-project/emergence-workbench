@@ -28,6 +28,17 @@ export function closedTop(rel: string): string | undefined {
   return CLOSED_TOP.find((d) => d === top)
 }
 
+/**
+ * 다음 대화나 사용자의 편집기 · 셸이 읽어 실행하는 설정: Claude Code의 셸 격리는 앱이 준 목록(shut)과 따로 이 이름들의 쓰기를 스스로 막는다 (SDK 0.3.291의 목록에서 옮김, SDK가 내보내지 않는다).
+ * .claude는 통째로, .agents/skills는 스킬이라 더했다. 깊이를 가리지 않는다. SDK를 올릴 때 목록이 달라졌는지 본다
+ */
+const CONFIG_FILES = ['.gitconfig', '.gitmodules', '.bashrc', '.bash_profile', '.zshrc', '.zprofile', '.profile', '.ripgreprc', '.mcp.json']
+const CONFIG_DIRS = ['.claude', '.vscode', '.idea', '.agents/skills']
+export function configPlace(rel: string): boolean {
+  const at = `/${fold(rel)}/`
+  return CONFIG_DIRS.some((d) => at.includes(`/${d}/`)) || CONFIG_FILES.some((f) => at.endsWith(`/${f}/`))
+}
+
 /** 다른 이름으로도 열리는 파일인가 (하드 링크) */
 const shared = (file: string): boolean => { const st = fs.lstatSync(file, { throwIfNoEntry: false }); return !!st && !st.isDirectory() && st.nlink > 1 }
 
@@ -79,6 +90,9 @@ export function judgeResearchWrite(ctx: PolicyCtx, paths: string[], planTool: st
   const top = at.all.map(closedTop).find(Boolean)
   if (top) {
     return { kind: 'deny', reason: t(`노트 · 앱이 맡는 곳 · 원자료는 바로 고치지 않습니다: ${rel}`, `Notes, app-kept places and raw data are not edited directly: ${rel}`), message: `Not written: ${rel} is under ${top}/. ${top === 'sources' || top === 'archive' ? 'Raw data and archived copies are never changed; write a new file elsewhere in the project folder.' : APP_TOOLS} Do not write it with a shell command or through a link instead.` }
+  }
+  if (at.all.some(configPlace)) {
+    return { kind: 'deny', reason: t(`다음 대화나 편집기가 실행하는 설정이라 고치지 않습니다: ${rel}`, `Not edited: a setting that later conversations or an editor run: ${rel}`), message: `Not written: ${rel} is a setting that later conversations, an editor or a shell run, and the sandbox keeps it read-only for the shell too. Tell the user what should change there and continue without it.` }
   }
   if (shared(file)) {
     return { kind: 'deny', reason: t(`다른 이름으로도 열리는 파일이라 고치지 않습니다: ${rel}`, `Not edited: the file also opens under another name: ${rel}`), message: `Not written: ${rel} is a hard link, so the same file may also be a note or raw data. Tell the user, or write a new file.` }
