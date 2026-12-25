@@ -16,6 +16,8 @@ import { sayDraft } from './taskStartText'
 import { TaskReport } from './TaskReport'
 import { TaskAgentPanel } from './taskSide'
 
+// 에이전트 칸의 목록과 입력란은 서버 그리기 값이 없는 구독을 쓴다: 지금 값을 그대로 준다
+vi.mock('react', async (load) => ({ ...await load<typeof import('react')>(), useSyncExternalStore: (_: unknown, now: () => unknown) => now() }))
 // 본 기록(localStorage 구독)은 서버 그리기를 받지 않는다: 대화 목록만 빈 것으로 둔다
 vi.mock('./agentSeen', async (orig) => ({ ...(await orig<typeof import('./agentSeen')>()), useSeen: () => ({ since: '', ids: {} }) }))
 vi.mock('./Comments', async (orig) => ({ ...(await orig<typeof import('./Comments')>()), NoteAsk: ({ children }: { children: ReactNode }) => children }))
@@ -249,7 +251,20 @@ describe('C11 맡은 대화', () => {
     expect(plan(`> 원문\n\n${line}`)).toMatch(/data-ui="1절 출처"[\s\S]{0,300}원래 기록 ›/)
     expect(plan(`> ${line}`)).not.toContain('원래 기록 ›')
   })
-  const panel = (t: ReturnType<typeof task>, canWrite = true) => wrap(<TaskAgentPanel rid="r" task={t} canWrite={canWrite} onSaved={() => {}} />, (q) => q.setQueryData(qk.agentChatList('r'), { chats: [] }))
+  const panel = (t: ReturnType<typeof task>, canWrite = true) => wrap(<TaskAgentPanel rid="r" task={t} canWrite={canWrite} onSaved={() => {}} />, (q) => { q.setQueryData(qk.agentChatList('r'), { chats: [] }); q.setQueryData(qk.agentChatList('r', true), { chats: [] }) })
+  it('맡은 대화가 없으면 프로젝트의 대화 목록과 새 대화 입력란이 보이고, 입력란에 작업 문서가 붙는다. 목록에는 뒤로가 없다 (12/26)', () => {
+    for (const h of [panel(task({ chat: undefined })), panel(task({ chat: 'gone' })), panel(task({ chat: undefined, closed: { kind: 'done', at: '2026-12-20 10:00' } }))]) {
+      expect(h).toContain('ac-new-dock')
+      expect(h.slice(h.indexOf('ac-new-dock'))).toContain('작업 이름')
+      expect(h).not.toContain('data-ui="대화 목록으로"')
+    }
+  })
+  it('맡은 대화가 있으면 그 대화가 먼저 열리고, 머리줄 맨 왼쪽에 목록으로 가는 뒤로가 있다 (12/26)', () => {
+    const h = wrap(<TaskAgentPanel rid="r" task={task()} canWrite onSaved={() => {}} />)
+    expect(h).toMatch(/data-ui="오른쪽 사이드바 머리줄"><button[^>]*data-ui="대화 목록으로"/)
+    expect(h).not.toContain('ac-new-dock')
+    expect(h).not.toContain('data-ui="새 대화에 맡기기"')
+  })
   it('맡은 대화가 없는 작업의 에이전트 칸은 그렇다고 적고 「새 대화에 맡기기」를 둔다. 저절로 카드를 열지 않는다 (12/23)', () => {
     const h = panel(task({ chat: undefined }))
     expect(h).toContain('이 작업을 맡은 대화가 없습니다')

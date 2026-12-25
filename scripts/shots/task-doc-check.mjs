@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
+import { chromiumLaunch } from './boxed.mjs'
 import { seedTaskDocs } from './task-docs.mjs'
 
 // 작업 문서(명세 107)에서 누르고 적는 차례를 진짜 서버(예제 모드)에 대고 본다: 1절 확인 · 고치기 · 부딪힘, 판정 넷과 이유, 완료 조건 확인, 닫기 · 다시 열기.
@@ -37,7 +38,7 @@ const seen = (await (await fetch(`${R}/tasks/${mail.task}/marks`)).json()).claim
 await post(`${R}/tasks/${mail.task}/claims/C-01/verdict`, { verdict: 'send-back', reason: '표도 붙여 주세요', seen })
 const gathered = Date.now() + 10_500
 
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+const browser = await chromium.launch(chromiumLaunch([]))
 const checks = []
 async function eventually(fn, message) {
   for (let i = 0; i < 100; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 50)) }
@@ -67,7 +68,21 @@ const card = (page, id) => page.locator(`[data-claim="${id}"]`)
 /** 「이유 한 줄」 창에 적고 누른다 */
 const reason = async (page, text, ok) => { const d = page.getByRole('dialog'); await d.locator('input, textarea').first().fill(text); await d.getByRole('button', { name: ok, exact: true }).click() }
 
-await caseOf('plan-edit', ids.plan, async (page, ui) => {
+// 맡은 대화가 없는 작업: 옆 칸은 프로젝트의 대화 목록이고, 「새 대화에 맡기기」는 그 위 한 줄. 붙은 작업 문서는 뺄 수 있다 (12/26)
+await caseOf('no-chat', ids.end, async (page, ui) => {
+  const panel = ui('에이전트 패널')
+  if (!await panel.isVisible()) await ui('오른쪽 레일').locator('button[data-mode="agent"]').click()
+  await panel.getByText('이 작업을 맡은 대화가 없습니다.').waitFor()
+  assert.equal(await panel.locator('[data-ui="대화 목록으로"]').count(), 0)
+  await page.screenshot({ path: path.join(out, 'no-chat.png') })
+  const chip = panel.locator('[data-ui="새 대화"] [data-ui="첨부 칩"]')
+  await chip.getByRole('button').last().click()
+  await chip.waitFor({ state: 'detached' })
+  await panel.locator('[data-ui="새 대화에 맡기기"]').click()
+  await page.locator('.ho-card').waitFor()
+})
+
+await caseOf('plan-edit',ids.plan, async (page, ui) => {
   const before = (await read(ids.plan)).v2
   assert.equal(before.planBy, 'agent')
   const n = await chats()
@@ -217,6 +232,31 @@ await caseOf('resend', mail.task, async (page, ui) => {
   assert((await claimOf(mail.task, 'C-01')).sentAt, '보낸 시각이 적히지 않았다')
   const { items } = (await (await fetch(`${base.href}api/agent-chats/${mail.chat}`)).json()).chat
   assert.equal(items.filter((x) => x.kind === 'user' && x.text.includes('표도 붙여 주세요')).length, 1)
+})
+
+// 작업 문서 옆에서 프로젝트의 새 대화로 묻는다: 맡은 대화와 주장은 그대로다 (12/26)
+await caseOf('ask-project', mail.task, async (page, ui) => {
+  const before = await read(mail.task), panel = ui('에이전트 패널'), back = panel.locator('[data-ui="대화 목록으로"]')
+  if (!await panel.isVisible()) await ui('오른쪽 레일').locator('button[data-mode="agent"]').click()
+  // 맡은 대화가 먼저 열리고, 머리줄의 첫 단추가 뒤로다
+  await panel.getByText('의견을 받을 대화').first().waitFor()
+  assert.equal(await panel.locator('[data-ui="오른쪽 사이드바 머리줄"] button').first().getAttribute('data-ui'), '대화 목록으로')
+  await back.click()
+  const box = panel.locator('[data-ui="새 대화"]')
+  await box.locator('[data-ui="첨부 칩"]', { hasText: '의견을 다시 보낼 작업' }).waitFor()
+  assert.equal(await back.count(), 0, '목록인데 뒤로가 있다')
+  await page.screenshot({ path: path.join(out, 'ask-project-list.png') })
+  const n = await chats()
+  await box.locator('textarea').fill('C-01의 근거를 설명해 줘')
+  await box.locator('[data-ui="지시 보내기"]').click()
+  await back.waitFor()
+  assert.equal(await chats(), n + 1)
+  await panel.locator('[data-ui="내 지시"]', { hasText: 'C-01의 근거를 설명해 줘' }).waitFor()
+  await page.screenshot({ path: path.join(out, 'ask-project-chat.png') })
+  const after = await read(mail.task)
+  assert.equal(after.v2.chat, before.v2.chat, '묻기만 했는데 맡은 대화가 바뀌었다')
+  assert.deepEqual(after.v2.claims, before.v2.claims)
+  assert.equal(after.hash, before.hash)
 })
 
 // 보관한 대화의 작업을 새 대화에 맡기고, 있던 대화의 보고는 거절된다 (명세 108 C6)
