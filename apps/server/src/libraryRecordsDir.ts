@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { ANSWER_RE } from './commentFormat.js'
+import { ANSWER_RE, isCommentState } from './commentFormat.js'
 import { HEAD_RE, STATE_RE } from './commentsRead.js'
 import { writeAtomic } from './fsutil.js'
 
@@ -55,7 +55,9 @@ function repliesOf(card: string): { at: string; text: string; same: string }[] {
     if (m) out.push({ at: m[2]!.trim(), lines: [line] })
     else out.at(-1)?.lines.push(line)
   }
-  const stateless = (lines: string[]) => lines.filter((l) => !STATE_RE.test(l.replace(/\r$/, ''))).join('\n').trim()
+  // 상태 줄은 읽을 때와 아는 상태(대기 · 답함 · 끝냄)만: 「- 상태: 확인필요」 같은 줄은 사용자가 쓴 글일 수 있어 파일에서 지우지 않는다
+  const isState = (l: string) => isCommentState(STATE_RE.exec(l.replace(/\r$/, ''))?.[1])
+  const stateless = (lines: string[]) => lines.filter((l) => !isState(l)).join('\n').trim()
   return out.map((r) => ({ at: r.at, text: r.lines.join('\n').trim(), same: stateless(r.lines) }))
 }
 

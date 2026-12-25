@@ -99,7 +99,7 @@ async function uncommitted(repo: string, since: string, me: string, prefix: stri
   return touches
 }
 
-const TRASHED = /^(.+)-\d{8}T\d{6}$/
+const TRASHED = /^(.+)-\d{8}T\d{6}(?:-\d+)?$/
 
 /** 파일 하나가 화면의 무엇인지. wbRel = 저장소 안 workbench 폴더 (보통 workbench) */
 export function classify(file: string, wbRel: string): { kind: ChangeKind; id: string } {
