@@ -19,7 +19,7 @@ macOS remembers this, so later openings go straight in. On macOS 14 or earlier y
 xattr -dr com.apple.quarantine "/Applications/Emergence Workbench.app"
 ```
 
-**Why the extra step.** Removing it needs an Apple Developer account to sign and notarize the app, which the project does not have yet. The dmg is built and checked on GitHub's machines ([release contract](../.agents/reference/release-contract.md)); the app is sealed, so macOS reports an unverified developer rather than a damaged app. If you prefer not to open an app Apple has not checked, install from source instead (README, [mac-setup.md](mac-setup.md)).
+**Why the extra step.** Removing it needs an Apple Developer account to sign and notarize the app, which the project does not have yet. The dmg is built and checked on GitHub's machines ([release contract](../../.agents/reference/release-contract.md)); the app is sealed, so macOS reports an unverified developer rather than a damaged app. If you prefer not to open an app Apple has not checked, install from source instead (README, [mac-setup.md](mac-setup.md)).
 
 **If something inside the app is blocked.** If macOS later says a file inside the app (for example a `.node` file) cannot be opened, click **Done**, then use **Open Anyway** for it in Privacy & Security the same way. If that keeps happening, use the `xattr` line above. Please report it as an issue too, so the next release can fix it.
 
@@ -27,7 +27,7 @@ xattr -dr com.apple.quarantine "/Applications/Emergence Workbench.app"
 
 ## Good to know
 
-- **What runs:** opening the app starts its own server on `127.0.0.1` with a new port and a one-time key; quitting the app (⌘Q) stops it. Nothing outside this Mac can reach it, and other user accounts on the same Mac cannot use it without the key. If this Mac also runs the app from source as a service, the app uses that server instead, and the source run's limit applies ([SECURITY.md](../SECURITY.md)). What the app sends out is listed in [PRIVACY.md](../PRIVACY.md).
+- **What runs:** opening the app starts its own server on `127.0.0.1` with a new port and a one-time key; quitting the app (⌘Q) stops it. Nothing outside this Mac can reach it, and other user accounts on the same Mac cannot use it without the key. If this Mac also runs the app from source as a service, the app uses that server instead, and the source run's limit applies ([SECURITY.md](../../SECURITY.md)). What the app sends out is listed in [PRIVACY.md](../../PRIVACY.md).
 - **Settings and logs:** `~/.config/research-workspace/`. Server log: `~/Library/Logs/io.github.emergence-project.workbench/server.log`.
 - **git:** the app carries its own git, so you do not need the Xcode Command Line Tools. If the Mac already has git from the Command Line Tools, Xcode or Homebrew, the app uses that one.
 - **Agents:** connect one AI account in Settings › Agents › Agent accounts and devices (ChatGPT, a Gemini API key or a Claude account; see the README). Without one only the agent features are off.

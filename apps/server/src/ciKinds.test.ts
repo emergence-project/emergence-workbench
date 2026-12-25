@@ -30,13 +30,14 @@ describe('CI가 도는 PR (ci.yml changes)', () => {
     }
   })
   it('다른 글만 고친 PR은 전처럼 둘 다 건너뛴다', () => {
-    for (const f of ['README.md', 'docs/install-mac.md', '.agents/notes/a.md', '.agents/x/todo.md']) {
+    // docs/agent-mcp.md는 새 자리를 가리키는 한 줄 글이다
+    for (const f of ['README.md', 'docs/guides/install-mac.md', 'docs/guides/mac-setup.ko.md', 'docs/agent-mcp.md', '.agents/notes/a.md', '.agents/x/todo.md']) {
       expect(kinds([f]), f).toEqual({ code: 'false', check: 'false' })
       expect(ciCovers(f, THIS_APP.ciPaths!), f).toBe(false)
     }
   })
   it('에이전트가 받는 지침만 고친 PR은 둘 다 돌고, app_checks도 CI가 도는 PR로 본다 (명세 133 PR 6a)', () => {
-    for (const f of ['AGENTS.md', 'CLAUDE.md', '.agents/README.md', '.agents/rules/working.md', '.agents/skills/rw-pr/SKILL.md', '.claude/skills/a/SKILL.md', 'docs/rules/registry.json', 'docs/ports/app-fix.md', 'docs/names.yaml', 'docs/agent-mcp.md', 'docs/agent-mcp.ko.md', 'docs/repo-format.md']) {
+    for (const f of ['AGENTS.md', 'CLAUDE.md', '.agents/README.md', '.agents/rules/working.md', '.agents/skills/rw-pr/SKILL.md', '.claude/skills/a/SKILL.md', 'docs/rules/registry.json', 'docs/ports/app-fix.md', 'docs/names.yaml', 'docs/guides/agent-mcp.md', 'docs/guides/agent-mcp.ko.md', 'docs/repo-format.md']) {
       expect(kinds([f]), f).toEqual({ code: 'true', check: 'true' })
       expect(ciCovers(f, THIS_APP.ciPaths!), f).toBe(true)
     }

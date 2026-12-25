@@ -355,14 +355,14 @@ groups:
           - procedures/register-and-remove
           - procedures/several-devices
         files:
-          - docs/install-mac.ko.md
-          - docs/install-mac.md
-          - docs/install-windows.ko.md
-          - docs/install-windows.md
-          - docs/mac-setup.ko.md
-          - docs/mac-setup.md
-          - docs/agent-mcp.ko.md
-          - docs/agent-mcp.md
+          - docs/guides/install-mac.ko.md
+          - docs/guides/install-mac.md
+          - docs/guides/install-windows.ko.md
+          - docs/guides/install-windows.md
+          - docs/guides/mac-setup.ko.md
+          - docs/guides/mac-setup.md
+          - docs/guides/agent-mcp.ko.md
+          - docs/guides/agent-mcp.md
           - docs/note-proofread.ko.md
           - docs/note-proofread.md
       - id: ports

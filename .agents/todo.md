@@ -9,7 +9,7 @@
 - **맥 앱에서 확인만: ⋯ 메뉴의 「Finder에서 보기」.**
 - **맥미니에서 한 번에 설치 돌리기.**
 - **새 맥 계정의 dmg에서 단추 하나로 첫 라이브러리가 생기는지 보기.** (#1240, 명세 85에서 남음)
-- **소스로 깐 맥마다 `pnpm desktop:build`를 한 번 다시 돌리기.** 그래야 새 앱 식별자가 된다. 안내는 [mac-setup.ko.md](../docs/mac-setup.ko.md)에 있다.
+- **소스로 깐 맥마다 `pnpm desktop:build`를 한 번 다시 돌리기.** 그래야 새 앱 식별자가 된다. 안내는 [mac-setup.ko.md](../docs/guides/mac-setup.ko.md)에 있다.
 - **두 맥에 새 판을 깐 뒤 `task-format: 2` 스위치 켜기.** [작업 기반 흐름](goals/2026-12-16-flow-reports.md)의 작업 형식이다.
 - **v0.4.0 공개 점검표의 남은 칸 보기.** 허락 카드 아래 「자동」 단추, 인텔 맥 · Windows · 바깥 사람의 설치, v0.3.3에서 새 버전 알림, README 첫 줄의 약속을 둘지, Discussions 공지. [점검표](notes/2026-12-12-v0.4.0-release.md#공개-당일-점검표)에 있다.
 

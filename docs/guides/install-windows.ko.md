@@ -12,7 +12,7 @@
 
 ## 알아 둘 것
 
-- **앱이 하는 일:** 창을 열면 앱 안의 서버가 `http://127.0.0.1:5174`에서 켜지고, 창을 닫으면 함께 꺼집니다. 이 컴퓨터 밖에서는 이 주소에 들어올 수 없습니다. 무엇을 바깥에 보내는지는 [PRIVACY.md](../PRIVACY.md)에 있습니다.
+- **앱이 하는 일:** 창을 열면 앱 안의 서버가 `http://127.0.0.1:5174`에서 켜지고, 창을 닫으면 함께 꺼집니다. 이 컴퓨터 밖에서는 이 주소에 들어올 수 없습니다. 무엇을 바깥에 보내는지는 [PRIVACY.md](../../PRIVACY.md)에 있습니다.
 - **설정과 기록:** `C:\Users\<이름>\.config\research-workspace\`. 서버 기록은 `%LOCALAPPDATA%\io.github.emergence-project.workbench\logs\server.log`.
 - **여러 컴퓨터에서 같은 상태로:** 계정 화면에서 GitHub로 로그인하면 **계정 동기화**가 이 컴퓨터의 프로젝트 · 공용 라이브러리 · 논문 PDF를 내 계정의 비공개 저장소에 2분마다 올립니다(프로젝트마다 하나, `emergence-workbench-library` · `-papers` · 설정과 프로젝트 목록을 두는 `-home`). 다른 컴퓨터에서 같은 계정으로 로그인하면 그 프로젝트를 모두 받아 등록하고, 그 뒤 고친 것은 서로 저절로 받습니다. 95MB가 넘는 파일은 GitHub가 받지 않아 그 컴퓨터에만 남습니다. 여럿이 함께 쓰는 컴퓨터에서는 쓰고 난 뒤 로그아웃하세요(열쇠가 지워집니다).
 - **git:** 앱에 작은 git(MinGit)이 들어 있습니다. Git for Windows를 따로 깔았으면 그것을 씁니다.
@@ -26,5 +26,5 @@
 설치 파일은 GitHub Actions의 윈도우 기계가 만듭니다(`.github/workflows/desktop.yml`).
 
 - 시험: Actions › Desktop › Run workflow. 산출물 `windows-installer`(설치 파일과 릴리스 관문 결과)와 `windows-shots`(윈도우에서 찍은 화면). 같은 실행이 맥 dmg(`mac-arm64` · `mac-x64`)도 만듭니다.
-- 내놓기: Actions 화면 › **Desktop › Run workflow**에서 「릴리스로 내기」를 켜고 돌립니다(버전을 비우면 다음 번호). 그 실행이 설치 파일을 만들어 실행 기계에 깔고 깐 것으로 릴리스 관문([release-contract.md](../.agents/reference/release-contract.md))을 돌린 뒤, 그 커밋에 태그와 릴리스를 만들어 통과한 파일을 붙입니다. 태그를 올리지 못하는 클라우드 에이전트도 이 실행은 돌릴 수 있습니다. `v`로 시작하는 태그를 직접 올려도 같습니다.
+- 내놓기: Actions 화면 › **Desktop › Run workflow**에서 「릴리스로 내기」를 켜고 돌립니다(버전을 비우면 다음 번호). 그 실행이 설치 파일을 만들어 실행 기계에 깔고 깐 것으로 릴리스 관문([release-contract.md](../../.agents/reference/release-contract.md))을 돌린 뒤, 그 커밋에 태그와 릴리스를 만들어 통과한 파일을 붙입니다. 태그를 올리지 못하는 클라우드 에이전트도 이 실행은 돌릴 수 있습니다. `v`로 시작하는 태그를 직접 올려도 같습니다.
 - 서명: 지금은 서명하지 않습니다. "PC 보호" 창을 없애려면 코드 서명 인증서가 필요합니다(예: Microsoft Trusted Signing, 한 달 약 10달러). 서명을 붙이면 이 절을 고칩니다.

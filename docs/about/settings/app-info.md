@@ -23,7 +23,7 @@ code: [apps/web/src/SettingsPage.tsx, apps/server/src/workFolder.ts, apps/server
   - 작업 폴더는 절대 경로로 적고(이 컴퓨터의 `config.yaml` `workFolder`), 비우고 저장하면 지웁니다. 앱 폴더와 따로 받아 둔 git 저장소만 적을 수 있고, 앱은 그 폴더를 만들거나 옮기거나 지우지 않습니다.
   - 작업 폴더를 적어 두면 중앙 대화와 앱 터미널이 거기서 시작합니다(앱을 다시 켠 뒤). 적지 않았으면 「없음」이고 앱 폴더에서 시작합니다.
   - 적어 둔 폴더가 없어졌거나 git 저장소가 아니면 그 줄에 주황 점과 까닭(「폴더가 없습니다 · 앱 폴더에서 시작합니다」)이 보이고 앱 폴더로 물러섭니다.
-  - 설치 파일로 깐 앱에는 앱 폴더 · 작업 폴더 줄이 없고, 예제 모드는 지어낸 앱 폴더를 보입니다. 맥 한 대를 옮기는 차례는 `docs/mac-setup.ko.md` 「앱 폴더와 작업 폴더」에 있습니다.
+  - 설치 파일로 깐 앱에는 앱 폴더 · 작업 폴더 줄이 없고, 예제 모드는 지어낸 앱 폴더를 보입니다. 맥 한 대를 옮기는 차례는 `docs/guides/mac-setup.ko.md` 「앱 폴더와 작업 폴더」에 있습니다.
 - **업데이트 이력**은 업데이트 · 내용 · 소개 · 일시를 보입니다. 업데이트 칸은 PR 번호이고, PR 없이 올린 커밋만 커밋 글자입니다. 줄을 누르면 내용과 소개 전문이 펼쳐지고, 다시 누르면 접힙니다. PR 번호와 소개 링크는 그곳으로 갑니다.
 - 업데이트 받기와 다시 시작은 [앱 업데이트](#/about/settings/updates)에 있습니다.
 ### 목적
@@ -62,7 +62,7 @@ code: [apps/web/src/SettingsPage.tsx, apps/server/src/workFolder.ts, apps/server
   - Write the work folder as an absolute path (`workFolder` in this computer's `config.yaml`); clearing it and saving removes it. Only a git repository cloned separately from the app folder is accepted, and the app never creates, moves or deletes that folder.
   - With a work folder set, the central conversation and the app terminal start there (after the app restarts). When none is set, it shows "None" and they start in the app folder.
   - If the folder is gone or is not a git repository, its row shows an orange dot and the reason ("Folder not found · starting in the app folder"), and the app falls back to the app folder.
-  - An app installed from an installer has no app folder or work folder rows, and example mode shows a made-up app folder. The steps to move one computer are in `docs/mac-setup.ko.md`, "App folder and work folder".
+  - An app installed from an installer has no app folder or work folder rows, and example mode shows a made-up app folder. The steps to move one computer are in `docs/guides/mac-setup.ko.md`, "App folder and work folder".
 - The **update history** shows update, content, About and time. The update column is the PR number; only a commit pushed without a PR shows commit letters. Click a row to unfold its content and the full About text, and click again to fold it. PR numbers and About links go there.
 - Getting updates and restarting are in [App updates](#/about/settings/updates). The App docs row opens [App docs](#/about/settings/app-docs); on the phone this row is the way in.
 ### Purpose

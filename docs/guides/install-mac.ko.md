@@ -19,7 +19,7 @@ macOS가 이 선택을 기억해 다음부터는 바로 열립니다. macOS 14 �
 xattr -dr com.apple.quarantine "/Applications/Emergence Workbench.app"
 ```
 
-**이 단계가 있는 까닭.** 없애려면 Apple 개발자 계정으로 서명 · 공증해야 하는데, 이 프로젝트에는 아직 그 계정이 없습니다. dmg는 GitHub의 기계에서 만들고 검사합니다([릴리스 계약](../.agents/reference/release-contract.md#한국어)). 앱은 봉인(임시 서명)되어 있어 "손상됨"이 아니라 "확인되지 않은 개발자"로 보입니다. Apple이 확인하지 않은 앱을 열고 싶지 않으면 소스에서 설치합니다(README, [mac-setup.ko.md](mac-setup.ko.md)).
+**이 단계가 있는 까닭.** 없애려면 Apple 개발자 계정으로 서명 · 공증해야 하는데, 이 프로젝트에는 아직 그 계정이 없습니다. dmg는 GitHub의 기계에서 만들고 검사합니다([릴리스 계약](../../.agents/reference/release-contract.md#한국어)). 앱은 봉인(임시 서명)되어 있어 "손상됨"이 아니라 "확인되지 않은 개발자"로 보입니다. Apple이 확인하지 않은 앱을 열고 싶지 않으면 소스에서 설치합니다(README, [mac-setup.ko.md](mac-setup.ko.md)).
 
 **앱 안의 파일이 막히면.** 나중에 macOS가 앱 안의 파일(예: `.node` 파일)을 열 수 없다고 하면 **완료**를 누르고, 개인정보 보호 및 보안에서 같은 방법으로 **그래도 열기**를 누릅니다. 계속 그러면 위의 `xattr` 한 줄을 씁니다. 다음 릴리스에서 고칠 수 있게 이슈로도 알려 주세요.
 
@@ -27,7 +27,7 @@ xattr -dr com.apple.quarantine "/Applications/Emergence Workbench.app"
 
 ## 알아 둘 것
 
-- **도는 것:** 앱을 열면 앱의 서버가 `127.0.0.1`에서 매번 새 포트와 일회용 열쇠로 켜지고, 앱을 끝내면(⌘Q) 꺼집니다. 이 맥 밖에서는 닿지 않고, 같은 맥의 다른 사용자 계정도 열쇠 없이는 쓰지 못합니다. 이 맥에서 소스로 깐 앱이 서비스로 돌고 있으면 그 서버를 쓰고, 그때는 소스 실행의 한계를 따릅니다([SECURITY.md](../SECURITY.md#한국어)). 앱이 밖으로 보내는 것은 [PRIVACY.md](../PRIVACY.md#한국어)에 있습니다.
+- **도는 것:** 앱을 열면 앱의 서버가 `127.0.0.1`에서 매번 새 포트와 일회용 열쇠로 켜지고, 앱을 끝내면(⌘Q) 꺼집니다. 이 맥 밖에서는 닿지 않고, 같은 맥의 다른 사용자 계정도 열쇠 없이는 쓰지 못합니다. 이 맥에서 소스로 깐 앱이 서비스로 돌고 있으면 그 서버를 쓰고, 그때는 소스 실행의 한계를 따릅니다([SECURITY.md](../../SECURITY.md#한국어)). 앱이 밖으로 보내는 것은 [PRIVACY.md](../../PRIVACY.md#한국어)에 있습니다.
 - **설정과 기록:** `~/.config/research-workspace/`. 서버 기록: `~/Library/Logs/io.github.emergence-project.workbench/server.log`.
 - **git:** 앱에 git이 들어 있어 Xcode 명령줄 도구를 깔지 않아도 됩니다. 맥에 명령줄 도구 · Xcode · Homebrew의 git이 있으면 그것을 씁니다.
 - **에이전트:** 설정 › 에이전트 › 에이전트 계정과 기기관리에서 AI 계정 하나를 연결합니다(ChatGPT · Gemini API 키 · Claude 계정, README). 없으면 에이전트 기능만 꺼집니다.
