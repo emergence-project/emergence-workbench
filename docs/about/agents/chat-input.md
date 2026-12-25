@@ -41,7 +41,7 @@ code:
 - **기본 모델은 없습니다**(11/20): Claude 대화는 Opus로, Codex · Gemini 대화는 그 에이전트가 지금 쓰는 모델로 시작하고 대화 안에서 바꿉니다.
 - 고른 설정은 바로 보이고, 대화 중에 바꾼 설정은 다음 차례부터 적용됩니다. 도는 중에 글이 비어 있으면 보내기 자리가 멈추기(`Esc`)가 됩니다.
 - 차례 끝 줄에는 걸린 시간과 토큰이, 「이 대화」 패널에는 첫 차례가 끝난 뒤부터 지금 컨텍스트와 API 가격으로 친 비용이 보입니다. 구독 로그인이면 그 비용은 청구되지 않습니다.
-- 보내지 않은 글은 다른 화면을 보고 와도 그 입력란에 남습니다(대화마다, 새 대화는 프로젝트마다. 창을 새로 열면 없어집니다).
+- 보내지 않은 글과 붙인 것은 다른 화면을 보고 와도 그 입력란에 남습니다(대화마다, 새 대화는 프로젝트마다. 창을 새로 열면 없어집니다). ＋ 메뉴의 「명령 고르기」로 명령을 골라도 적던 글은 그 뒤에 남습니다(12/26).
 ### 목적
 - 맡길 말과 함께 붙일 것과 설정을 한 곳에서 정하고 보냅니다.
 ### 의도
@@ -107,7 +107,7 @@ code:
 - **There is no default model** (11/20): Claude conversations start on Opus, Codex and Gemini conversations on the model that agent uses now, and the user changes it inside the conversation.
 - Chosen settings show at once, and settings changed during a conversation apply from the next turn. While a turn runs with an empty box, the send button becomes Stop (`Esc`).
 - The turn-end line shows the time taken and tokens; the This conversation panel shows the current context and the cost at API prices from the end of the first turn. With a subscription sign-in that cost is not billed.
-- Unsent text stays in its input box while the user looks at other pages (per conversation; per project for a new conversation; it is gone when the window is opened anew).
+- Unsent text and attachments stay in their input box while the user looks at other pages (per conversation; per project for a new conversation; they are gone when the window is opened anew). Picking a command from "Pick a command" in the ＋ menu keeps the text already written after it (12/26).
 ### Purpose
 - Set what to say, what to attach and the settings in one place, and send it.
 ### Intent
