@@ -51,7 +51,7 @@ export function rowState(e: FeedbackItem, chat?: ChatNow, now = Date.now()): Row
  * 수는 PR(또는 앱)에서 통과한 완료 조건이고(core partlyDone), 줄의 ✓는 고침이 지금 앱에 들어 있어야 붙는다(core doneLineMark)
  */
 export const passedLabel = (part: { met: number; total: number }): string => `${t('PR 통과', 'Passed in PR')} ${part.met}/${part.total}`
-export const PASSED_TIP = t('PR에서 통과한 완료 조건 수입니다. 줄의 ✓는 고친 것이 지금 앱에 들어 있어야 붙습니다', 'Done conditions that passed in the pull request. A line gets ✓ only once the fix is in the running app')
+export const PASSED_TIP = t('PR에서 통과한 완료 조건 수입니다. 줄의 ✓는 변경사항이 지금 앱에 들어 있어야 붙습니다', 'Done conditions that passed in the pull request. A line gets ✓ only once the fix is in the running app')
 
 /**
  * 단계 줄에서 지난 단계에 ✓를 붙이나. 「앱에 반영」(3)은 고침이 지금 앱에 들어 있을 때(inApp === true)나 사용자가 승인했을 때만:
