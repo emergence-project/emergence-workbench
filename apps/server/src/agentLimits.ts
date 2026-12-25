@@ -16,8 +16,10 @@ export type ExtraUsage = 'on' | 'off' | 'none'
 /** extra는 물어본 답에만 있다 (usageLimits). 읽을 때는 빼고 claudeExtra로 준다 */
 export interface Limits { five?: LimitWindow; week?: LimitWindow; at: string; extra?: ExtraUsage }
 interface Saved extends Limits { extraAt?: string }
-/** 추가 사용량의 답을 믿는 시간. 사용자가 웹에서 켤 수 있어 오래된 답은 모름으로 본다 */
+/** 추가 사용량 · 크레딧이 없다는 답을 믿는 시간. 사용자가 웹에서 켜거나 살 수 있어 오래된 답은 모름으로 본다 */
 export const EXTRA_FRESH_MS = 60 * 60_000
+/** 저절로 잇기 바로 앞에 믿는 시간 (nextAccounts.ts). 더 오래됐으면 새로 읽고 잇는다 */
+export const GO_FRESH_MS = 10 * 60_000
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v)) : {})
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
@@ -73,10 +75,10 @@ export function noteClaudeLimit(dir: string | undefined, info: unknown): void {
 export const claudeLimits = (dir: string | undefined): Limits | undefined => fresh(load()[keyOf(dir)])
 /** 추가 사용량을 물어본 때 (ms). 묻지 않았으면 undefined */
 export const claudeExtraAt = (dir: string | undefined): number | undefined => { const at = load()[keyOf(dir)]?.extraAt; return at === undefined ? undefined : Date.parse(at) }
-/** 추가 사용량이 켜져 있나. 묻지 않았거나 답이 오래됐으면 undefined. 켜짐은 오래돼도 켜짐이다 */
-export function claudeExtra(dir: string | undefined, now = Date.now()): ExtraUsage | undefined {
+/** 추가 사용량이 켜져 있나. 묻지 않았거나 답이 within보다 오래됐으면 undefined. 켜짐은 오래돼도 켜짐이다 */
+export function claudeExtra(dir: string | undefined, within = EXTRA_FRESH_MS): ExtraUsage | undefined {
   const extra = load()[keyOf(dir)]?.extra, at = claudeExtraAt(dir)
-  return extra === 'on' || at !== undefined && now - at <= EXTRA_FRESH_MS ? extra : undefined
+  return extra === 'on' || at !== undefined && Date.now() - at <= within ? extra : undefined
 }
 
 /**
@@ -105,27 +107,34 @@ export function saveClaudeLimits(dir: string | undefined, l: Limits): void {
   try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${JSON.stringify(store, null, 2)}\n`) } catch { /* 다음에 다시 적는다 */ }
 }
 
-/** 가장 최근 rollout 파일 몇 개의 끝에서 rate_limits를 찾는다 */
+/** 가장 최근 rollout 파일 몇 개의 끝에 적힌 rate_limits와 앱이 Codex에 물은 답(codexUsage.ts) 가운데 새것 */
 export function codexLimits(dir: string): Limits | undefined {
+  const asked = load()[keyOf(dir)]
   for (const f of recentRollouts(dir)) {
     const got = lastRateLimits(tail(f))
-    if (got) return fresh(got)
+    if (got) return fresh(asked && Date.parse(asked.at) > Date.parse(got.at) ? asked : got)
   }
-  return undefined
+  return fresh(asked)
 }
 
 /**
- * 한도를 넘으면 쓸 크레딧이 있는 Codex 계정인가. rate_limits.credits의 has_credits · unlimited (openai/codex codex-rs/protocol/src/protocol.rs CreditsSnapshot).
- * 둘 다 꺼짐으로 적혀 있을 때만 false, 적힌 것이 없거나 모자라면 undefined(모름)
+ * 한도를 넘으면 쓸 크레딧이 있는 Codex 계정인가. 기록과 앱이 물은 답(codexUsage.ts) 가운데 새것으로 본다.
+ * 없음(false)은 within 안의 답이 없다고 할 때만, 적힌 것이 없거나 모자라거나 오래됐으면 undefined(모름). 있음은 오래돼도 있음이다
  */
-export function codexCredits(dir: string): boolean | undefined {
+export function codexCredits(dir: string, within = EXTRA_FRESH_MS): boolean | undefined {
+  const s = load()[keyOf(dir)], asked = s?.extraAt ? { has: s.extra === 'on' ? true : s.extra === 'off' ? false : undefined, at: Date.parse(s.extraAt) } : undefined
+  const wrote = rolloutCredits(dir), last = asked && !(wrote && wrote.at > asked.at) ? asked : wrote
+  return last?.has === true || last && Date.now() - last.at <= within ? last.has : undefined
+}
+/** 기록의 rate_limits.credits: has_credits · unlimited (openai/codex codex-rs/protocol/src/protocol.rs CreditsSnapshot). 때를 모르면 아주 오래된 것으로 */
+function rolloutCredits(dir: string): { has: boolean | undefined; at: number } | undefined {
   for (const f of recentRollouts(dir)) {
     const line = tail(f).split('\n').reverse().find((l) => l.includes('"rate_limits"') && l.includes('"credits"'))
     if (!line) continue
     try {
       const o = obj(JSON.parse(line)), p = obj(o.payload), c = obj(obj(p.rate_limits ?? obj(p.info).rate_limits ?? o.rate_limits).credits)
-      if (c.has_credits === true || c.unlimited === true) return true
-      return c.has_credits === false && c.unlimited === false ? false : undefined
+      const at = typeof o.timestamp === 'string' ? Date.parse(o.timestamp) || 0 : 0
+      return { has: c.has_credits === true || c.unlimited === true ? true : c.has_credits === false && c.unlimited === false ? false : undefined, at }
     } catch { /* 잘린 줄 */ }
   }
   return undefined

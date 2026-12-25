@@ -17,9 +17,11 @@ import { NextAccounts } from './nextAccounts.js'
 const HOUR = 3_600_000
 const LIMIT = "You've hit your 5-hour limit · resets in 2h"
 const jwt = (claims: object) => `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.x`
+/** Codex의 상한 (처음 값은 묻기). 「편집 자동」보다 좁으면 넘기지 않는다 */
+const codexLimit = (trust: string): AgentSettings => normalizeAgentSettings({ per: { codex: { trust } } })
 
 describe('다른 에이전트로 넘기기 (C13)', () => {
-  let dir: string, claude: RunInput[], codex: RunInput[], onClaude: (i: RunInput) => string | undefined, onCodex: (i: RunInput) => Promise<string | void>, disposed: string[]
+  let dir: string, claude: RunInput[], codex: RunInput[], onClaude: (i: RunInput) => string | undefined, onCodex: (i: RunInput) => Promise<string | void>, disposed: string[], notified: { id: string; here: boolean }[]
   const made: CentralChats[] = []
   const runner = (seen: RunInput[], on: (i: RunInput) => Promise<string | void>): AgentRunner => async function* (input): AsyncIterable<RunEvent> {
     seen.push(input)
@@ -36,7 +38,7 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
     const accounts = { claude: new ClaudeAccounts(config, opts), codex: new ClaudeAccounts(config, { ...opts, kind: 'codex' as const }) }
     const next = new NextAccounts(path.join(dir, 'next.json'), accounts)
     const app: AppWork = { ...sampleAppWork(path.join(config, 'agent-worktrees')), dispose: async (d) => { disposed.push(d) }, ...o.app }
-    const chats = new CentralChats({ dir: path.join(dir, 'chats'), runner: runner(claude, async (i) => onClaude(i)), others: { codex: runner(codex, (i) => onCodex(i)) }, limit: 8, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, settings: () => o.settings ?? DEFAULT_AGENT_SETTINGS, accounts, next, app })
+    const chats = new CentralChats({ dir: path.join(dir, 'chats'), runner: runner(claude, async (i) => onClaude(i)), others: { codex: runner(codex, (i) => onCodex(i)) }, limit: 8, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: (c) => { notified.push({ id: c.id, here: !!stored(chats, c.id) }) }, settings: () => o.settings ?? codexLimit('auto'), accounts, next, app })
     made.push(chats)
     return { chats, next }
   }
@@ -44,12 +46,12 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
   const all = (chats: CentralChats): Stored[] => [...Reflect.get(chats, 'chats').values()]
   const wait = (c: Stored) => c.jobs?.find((j) => j.limit && j.state === 'running')
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-hand-')); claude = []; codex = []; disposed = []; onClaude = () => undefined; onCodex = async () => {}
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-hand-')); claude = []; codex = []; disposed = []; notified = []; onClaude = () => undefined; onCodex = async () => {}
     const home = path.join(dir, 'home'); fs.mkdirSync(path.join(home, '.codex'), { recursive: true })
     fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'a@example.com', organizationType: 'claude_max', billingType: 'stripe_subscription' } }))
     fs.writeFileSync(path.join(home, '.codex', 'auth.json'), JSON.stringify({ auth_mode: 'chatgpt', tokens: { id_token: jwt({ email: 'b@example.com', 'https://api.openai.com/auth': { chatgpt_plan_type: 'plus' } }) } }))
     const day = path.join(home, '.codex', 'sessions', '2026', '12', '25'); fs.mkdirSync(day, { recursive: true })
-    fs.writeFileSync(path.join(day, 'rollout-1.jsonl'), `${JSON.stringify({ timestamp: '2026-12-25T00:00:00Z', payload: { type: 'token_count', rate_limits: { primary: null, credits: { has_credits: false, unlimited: false, balance: null } } } })}\n`)
+    fs.writeFileSync(path.join(day, 'rollout-1.jsonl'), `${JSON.stringify({ timestamp: new Date().toISOString(), payload: { type: 'token_count', rate_limits: { primary: null, credits: { has_credits: false, unlimited: false, balance: null } } } })}\n`)
     setLimitsFile(path.join(dir, 'limits.json'))
     saveClaudeLimits(path.join(home, '.claude'), { at: new Date().toISOString(), extra: 'off' })
     for (const k of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CONFIG_DIR', 'OPENAI_API_KEY', 'CODEX_API_KEY', 'CODEX_HOME']) vi.stubEnv(k, undefined)
@@ -124,16 +126,84 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
 
   // Codex가 작업 폴더 안에서 하는 일은 자기 샌드박스가 정하고 앱의 판정을 거치지 않는다: 여기서는 앱이 적는 칸만 잰다
   it('이은 대화의 권한 칸(mode · auto)은 앞 대화와 Codex 설정 가운데 좁은 쪽이고, 늘 허락은 옮기지 않는다', async () => {
-    const wide = normalizeAgentSettings({ per: { codex: { trust: 'auto' } } }), { chats, next } = make({ settings: wide }); next.set(CODEX)
-    const c = await limited(chats, { more: { mode: 'ask', modeBy: 'pick', auto: { read: true, run: false, web: false }, alwaysKeys: [{ key: 'run:curl', label: 'curl' }], riskOk: 'abc' } })
+    const { chats, next } = make(); next.set(CODEX)
+    const c = await limited(chats, { more: { mode: 'edit', modeBy: 'pick', auto: { read: true, run: false, web: false }, alwaysKeys: [{ key: 'run:curl', label: 'curl' }], riskOk: 'abc' } })
     const r = await heir(chats, c)
-    expect(r.mode).toBe('ask')
+    expect(r.mode).toBe('edit')
     expect(autoOf(r)).toMatchObject({ run: false, web: false })
     expect([r.alwaysKeys, r.riskOk, c.riskOk]).toEqual([undefined, undefined, undefined])
-    const strict = make(); strict.next.set(CODEX) // Codex의 처음 설정은 묻기
+    const strict = make({ settings: codexLimit('edit') }); strict.next.set(CODEX)
     const d = await limited(strict.chats), s = await heir(strict.chats, d)
     expect(d.mode).toBe('auto')
-    expect(s.mode).toBe('ask')
+    expect(s.mode).toBe('edit')
+  })
+
+  it('앞 대화나 Codex의 상한이 「편집 자동」보다 좁으면 Codex로 넘기지 않고 이유를 보인다', async () => {
+    for (const [settings, mode, why] of [[DEFAULT_AGENT_SETTINGS, 'auto', '상한'], [codexLimit('auto'), 'ask', '이 대화의 권한'], [codexLimit('auto'), 'plan', '이 대화의 권한']] as const) {
+      const { chats, next } = make({ settings }); next.set(CODEX)
+      const c = await limited(chats, { more: { mode, modeBy: 'pick' } })
+      expect(c.handedTo).toBeUndefined()
+      expect(wait(c)!.summary).toContain(why)
+      expect(chats.get(c.id).jobs!.find((j) => j.id.startsWith('limit-'))!.summary).toContain('Codex로 넘기지 않음')
+      chats.tickLimits(Date.now() + 5 * 60_000)
+      expect(codex).toHaveLength(0)
+    }
+  })
+
+  it('크레딧을 확인하지 못해 Codex로 넘기지 않을 때도 이유를 보인다', async () => {
+    const { chats, next } = make(); next.set(CODEX)
+    fs.rmSync(path.join(dir, 'home', '.codex', 'sessions'), { recursive: true })
+    const c = await limited(chats)
+    chats.tickLimits(Date.now() + 3 * 60_000)
+    expect(wait(c)!.summary).toContain('크레딧이 없는지 확인하지 못')
+    expect(codex).toHaveLength(0)
+  })
+
+  it('이은 대화의 계정은 직접 고른 것으로 굳지 않는다', async () => {
+    const { chats, next } = make(); next.set(CODEX)
+    expect((await heir(chats, await limited(chats))).accountBy).toBe('kind')
+  })
+
+  it('이은 대화가 다른 오류로 멈추면 앞 에이전트의 한도가 풀릴 때 돌려주고, 되풀이 수에 센다', async () => {
+    const { chats, next } = make(); next.set(CODEX)
+    onCodex = async () => 'stream disconnected before completion'
+    const c = await limited(chats), r = await heir(chats, c)
+    expect(wait(r)).toBeTruthy()
+    expect(r.stuck?.n).toBe(1)
+    chats.tickLimits(Date.now() + HOUR)
+    expect([claude.length, codex.length]).toEqual([1, 1])
+    await vi.waitFor(() => { chats.tickLimits(Date.now() + 2 * HOUR + 60_000); expect(claude).toHaveLength(2) })
+    expect(claude[1]!.cwd).toBe(codex[0]!.cwd)
+    expect(claude[1]!.prompt).toContain('stopped with an error')
+    expect(c.worktree).toBe(codex[0]!.cwd)
+    // 사용자가 이은 대화에 직접 친 말이 오류로 멈춘 것은 사용자 차례다
+    const two = make(); two.next.set(CODEX)
+    const d = await limited(two.chats); onCodex = async () => {}
+    const s = await heir(two.chats, d); await vi.waitFor(() => expect(s.state).not.toBe('running'))
+    if (wait(s)) s.jobs = s.jobs!.map((j) => ({ ...j, state: 'stopped' as const }))
+    onCodex = async () => 'stream disconnected before completion'
+    two.chats.send(s.id, { text: '이건?', typed: true } as SendBody)
+    await vi.waitFor(() => expect(s.state).toBe('error'))
+    expect(wait(s)).toBeUndefined()
+  })
+
+  // 세션이 없는 대화는 저절로 이어 가지 않는다 (agentChatsBase.ts): 「이어 하기」나 다음 말에 붙는다
+  it.each([['세션이 없어 「이어 하기」를 누르면', false], ['세션이 있어 저절로 이어 가면', true]])('넘긴 첫 차례가 끝나기 전에 앱이 꺼진 뒤 %s 넘겨받은 내용을 다시 붙인다', async (_, session) => {
+    const { chats, next } = make(); next.set(CODEX)
+    onCodex = () => new Promise<void>(() => {})
+    const c = await limited(chats)
+    await vi.waitFor(() => expect(codex).toHaveLength(1))
+    const id = c.handedTo!.id, file = path.join(dir, 'chats', `${id}.json`)
+    chats.stopAll()
+    if (!session) fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), sessionId: undefined }))
+    onCodex = async () => {}
+    const again = make().chats
+    again.resumeRestarted()
+    if (!session) again.resume(id, true)
+    await vi.waitFor(() => expect(codex).toHaveLength(2))
+    for (const s of ['판정 함수를 고치고 시험을 붙여 줘', 'git status', '#7', `on branch ${stored(again, id).branch}`]) expect(codex[1]!.prompt).toContain(s)
+    await vi.waitFor(() => expect(stored(again, id).state).toBe('idle'))
+    expect(stored(again, id).handedStory).toBeUndefined()
   })
 
   it('사용자가 직접 연 대화 · 읽기만 대화는 다른 에이전트로 넘기지 않고 기다린다', async () => {
@@ -347,6 +417,8 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
     expect(c.handedTo).toBeUndefined()
     expect(wait(c)!.limit!.fails).toBe(1)
     expect(all(chats)).toHaveLength(1)
+    // 지운 새 대화도 화면에 알린다 (목록에 남지 않게): 마지막 알림 때는 이미 없다
+    expect(notified.filter((x) => x.id !== c.id).at(-1)).toMatchObject({ here: false })
     begin.mockRestore()
     chats.tickLimits()
     expect((await heir(chats, c)).worktree).toBe(at)

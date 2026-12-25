@@ -33,5 +33,8 @@ export function loginNotice(error: string, dir: string | undefined, chat = false
   return t(full, `${full}\n(${error.trim().split('\n')[0]!.slice(0, 200)})`)
 }
 
+/** 위 안내로 바꾼 글인가 (대화의 오류 줄에는 원문이 아니라 안내가 남는다) */
+export const isLoginNotice = (error: string): boolean => /Claude 로그인이 만료되어 Claude가 답하지 못했습니다|^Claude could not answer: the Claude sign-in of /.test(error)
+
 /** 그 폴더로 Claude가 답했다 */
 export const loginWorks = (dir: string | undefined): void => book?.works(dir)

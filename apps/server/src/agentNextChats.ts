@@ -3,9 +3,9 @@
  * - 대화가 구독 한도로 멈추면 그 대화의 백그라운드 일 한 줄(agentJobs.ts limit 칸)로 이어 갈 때를 적는다. 파일에 남아 앱이 다시 켜져도 한 번만 잇는다.
  *   쓸 수 있는 다음 계정(nextAccounts.ts의 차례)이 있으면 그 때는 지금이다: 잇는 길은 tickLimits 하나다.
  * - 같은 계정에는 하나를 먼저 보내 본다(Circuit Breaker). 잘 돌면 NEXT_GAP_MS마다 하나씩, 다시 걸리면 나머지는 새로 풀리는 때로 미룬다.
- * - 맡긴 일(앱이 맡긴 명세 · 피드백)은 계정에 정한 값(「여기까지 쓰기」)을 넘으면 하던 차례에서 정리하게 한 뒤 옮긴다. 사용자가 직접 연 대화는 한도에 걸렸을 때만.
+ * - 맡긴 일(앱이 맡긴 명세 · 피드백)은 계정에 정한 값(「여기까지 쓰기」)을 넘으면 하던 차례에서 정리하게 한 뒤 옮긴다. 사용자가 직접 연 대화와 직접 친 말로 연 차례는 한도에 걸렸을 때만.
  * - 진척(새 커밋 · 고친 파일) 없이 잇달아 STUCK_MAX번 다시 걸리면 닫고 사용자 차례로 남긴다. 풀리는 때를 모르면 말을 보내지 않고 남은 한도만 다시 본다.
- * - 저절로 이은 차례가 로그인 오류로 멈추면 그 계정을 막아 두고 다른 계정을 찾는다.
+ * - 저절로 이은 차례가 로그인 오류로 멈추면 그 계정을 막아 두고 다른 계정을 찾는다. 다른 에이전트가 넘겨받은 일이 그 밖의 오류로 멈추면 앞 에이전트에게 돌려준다.
  * - 잇지 않는 대화: 사용자가 멈춘 것 · 보관한 것 · 합친 것 · 카드의 답을 기다리는 것 · 그사이 새 말을 받은 것.
  *   콘솔 지출 한도 · 크레딧처럼 돈의 한도도 잇지 않는다 (agentLimitTime.ts waitsForReset). 돈이 들 수 있는 계정 · 종류를 모르는 계정으로는 지금 계정이라도 잇지 않는다. 추가 사용량을 모르면 한 번 새로 읽어 보고, 그래도 모르면 닫는다. 사용자가 보내는 말은 막지 않는다.
  * - 시계는 routes/agentChats.ts가 돌린다 (이 파일에는 타이머가 없다)
@@ -20,8 +20,9 @@ import { interruptedCommands, interruptedPrompt } from './agentInterrupted.js'
 import { lineOf, pendingWait, putWait, type StoredJob, type WaitJob } from './agentJobs.js'
 import { clockOf, resetTime, waitsForReset } from './agentLimitTime.js'
 import { TakeChats } from './agentTake.js'
-import { switchAccount } from './claudeAccounts.js'
-import { isLoginExpired } from './claudeLogin.js'
+import { GO_FRESH_MS } from './agentLimits.js'
+import { moveAccount } from './claudeAccounts.js'
+import { isLoginExpired, isLoginNotice } from './claudeLogin.js'
 import { t } from './i18n.js'
 import { keyOfAccount, NextAccounts, type AccountKey } from './nextAccounts.js'
 
@@ -43,8 +44,8 @@ const LOGIN_MS = 6 * 60 * MIN
 /** 진척 없이 잇달아 다시 걸리면 닫는 수 */
 export const STUCK_MAX = 3
 
-/** 로그인이 풀려 멈춘 오류인가 (Claude의 안내 글은 claudeLogin.ts loginNotice) */
-const loginError = (error: string): boolean => isLoginExpired(error) || /로그인이 만료|sign-in of .{1,80} expired|\b401\b|unauthorized|log ?in again|sign in again/i.test(error)
+/** 로그인이 풀려 멈춘 오류인가: Claude Code의 로그인 오류와 앱이 바꾼 안내 글만. 도구나 다른 서비스의 401은 아니다 */
+const loginError = (error: string): boolean => isLoginExpired(error) || isLoginNotice(error)
 const LEFT_NONE = /남은 것\s*[*_]*\s*[:：]\s*[*_]*\s*없음|Left\s*[*_]*\s*[:：]\s*[*_]*\s*none/i
 const isAgentDone = (items: readonly ChatItem[]): boolean => { const x = [...items].reverse().find((it) => it.kind === 'text' && !it.sub); return x?.kind === 'text' && LEFT_NONE.test(x.text) }
 
@@ -76,8 +77,10 @@ export abstract class NextChats extends TakeChats {
     const cur = this.accountKey(c), list = this.next_.list()
     if (!cur) return []
     const more = [...list, ...this.home(c).filter((h) => !list.some((a) => keyOfAccount(a) === keyOfAccount(h))).map((h) => ({ ...h, upTo: this.upToOf(c, h) }))]
-    return [...(this.next_.whyOwn(cur) ? [] : [{ ...cur, upTo: this.upToOf(c, cur) }]), ...more.filter((a) => keyOfAccount(a) !== keyOfAccount(cur) && a.kind === cur.kind && !this.next_.why(a))]
+    return [...(this.next_.whyOwn(cur) ? [] : [{ ...cur, upTo: this.upToOf(c, cur) }]), ...more.filter((a) => keyOfAccount(a) !== keyOfAccount(cur) && a.kind === cur.kind && !this.next_.why(a, GO_FRESH_MS))]
   }
+  /** 이어 가기 줄에 함께 보일 까닭 (agentHandOver.ts: 남긴 일, 다른 에이전트로 넘기지 못하는 이유) */
+  protected waitNote(_c: Stored): string | undefined { return undefined }
   protected choose(c: Stored, at: number): AccountKey | undefined { return this.candidates(c).find((a) => this.next_.room(a, a.upTo, at)) }
   /** 이을 수 있는 계정이 처음 생기는 때 */
   protected freeAt(c: Stored, at: number): number {
@@ -85,16 +88,26 @@ export abstract class NextChats extends TakeChats {
     return all.length ? Math.min(...all) : at + UNKNOWN_MS
   }
 
-  /** 저절로 이을 오류로 멈췄나: 구독 한도(limit)이거나, 앱이 이어 준 차례가 로그인이 풀려 멈춤(login) */
-  private stopError(c: Stored): { kind: 'limit' | 'login'; error: string } | undefined {
+  /** 저절로 이을 오류로 멈췄나: 구독 한도(limit)이거나, 앱이 이어 준 차례가 로그인이 풀려 멈춤(login), 넘겨받은 대화의 앱이 이어 준 차례가 그 밖의 오류로 멈춤(other) */
+  private stopError(c: Stored): { kind: 'limit' | 'login' | 'other'; error: string } | undefined {
     const error = lastError(c.items)
     if (!this.accountKey(c) || !error || c.archived || c.merged || c.machine || c.rid === DEBATE_RID) return undefined
-    return waitsForReset(error) ? { kind: 'limit', error } : loginError(error) && this.byApp(c) ? { kind: 'login', error } : undefined
+    if (waitsForReset(error)) return { kind: 'limit', error }
+    if (!this.byApp(c)) return undefined
+    return loginError(error) ? { kind: 'login', error } : c.handedFrom ? { kind: 'other', error } : undefined
   }
 
-  /** 막힌 계정과 풀리는 때를 적고, 이어 갈 때를 정한다 */
-  private planWait(c: Stored, { kind, error }: { kind: 'limit' | 'login'; error: string }): void {
+  /** 막힌 계정과 풀리는 때를 적고, 이어 갈 때를 정한다. 그 밖의 오류(other)는 계정 탓이 아니니 막지 않고, 앞 에이전트에게 돌려준다 (giveBack) */
+  private planWait(c: Stored, { kind, error }: { kind: 'limit' | 'login' | 'other'; error: string }): void {
     const a = this.accountKey(c)!, at = Date.now()
+    if (kind === 'other') {
+      delete c.wrap
+      if (this.stuckNow(c)) return
+      c.giveBack = true
+      if (this.candidates(c).length || this.next_.stale(this.around(c))) this.waitFor(c, at); else delete c.giveBack
+      return
+    }
+    delete c.giveBack
     const known = kind === 'login' ? at + LOGIN_MS : Math.max(this.next_.refill(a, NEXT_MAX) ?? 0, resetTime(error, at) ?? 0)
     if (known) this.next_.markFull(a, known > at ? known : at + PASSED_MS); else this.next_.markBlind(a, at)
     delete c.wrap
@@ -106,16 +119,17 @@ export abstract class NextChats extends TakeChats {
     const a = this.accountKey(c), why = a && !this.candidates(c).length ? this.next_.whyOwn(a) : undefined
     if (!why) return false
     if (!pendingWait(c)) this.setWait(c, at)
-    this.closeWait(c, 'failed', t(`저절로 이어 가지 않음: ${why}`, `Not continued by itself: ${why}`))
+    const all = [why, this.waitNote(c)].filter(Boolean).join(' · ')
+    this.closeWait(c, 'failed', t(`저절로 이어 가지 않음: ${all}`, `Not continued by itself: ${all}`))
     return true
   }
 
   /** 이어 갈 수 있는 계정이 있으면 지금, 없으면 생길 때로. 추가 사용량을 모르는 계정이 있으면 먼저 한 번 새로 읽는다 (asked = 이미 읽어 봤다) */
-  protected waitFor(c: Stored, at: number, more: Partial<StoredJob> = {}, asked = false): void {
-    if (this.choose(c, at)) { this.setWait(c, at, more); return }
-    const free = this.freeAt(c, at), ask = !asked && at + ASK_MS < free && this.next_.stale(this.around(c))
+  protected waitFor(c: Stored, at: number, asked = false): void {
+    if (this.choose(c, at)) { this.setWait(c, at); return }
+    const free = this.freeAt(c, at), ask = !asked && at + ASK_MS < free && this.next_.stale(this.around(c)), summary = this.waitNote(c)
     if (ask) this.next_.askSoon(this.around(c))
-    this.setWait(c, ask ? at + ASK_MS : free, { ...more, asked: ask, look: ask || !this.candidates(c).some((a) => this.next_.freeAt(a, a.upTo)) })
+    this.setWait(c, ask ? at + ASK_MS : free, { ...(summary && { summary }), asked: ask, look: ask || !this.candidates(c).some((a) => this.next_.freeAt(a, a.upTo)) })
   }
 
   /** 마지막 말이 앱이 이어 준 말인가 */
@@ -174,7 +188,10 @@ export abstract class NextChats extends TakeChats {
     for (const { c, j } of waits) this.ring(c, j, at)
     const mine = this.next_.list().length ? [...this.chats.values()].filter((c) => this.entrusted(c) && !c.archived && !c.merged && (LIVE.has(c.state) || !!c.wrap)) : []
     for (const c of mine) this.watch(c, at)
-    if (mine.length || waits.some(({ j }) => Date.parse(j.limit.at) - at < REFRESH_MS)) this.deps.accounts?.claude?.refreshLimits(this.deps.runner.usage, filled, REFRESH_MS)
+    const soon = waits.filter(({ j }) => Date.parse(j.limit.at) - at < REFRESH_MS).map(({ c }) => c)
+    if (!mine.length && !soon.length) return
+    this.deps.accounts?.claude?.refreshLimits(this.deps.runner.usage, filled, REFRESH_MS)
+    if (this.next_.list().some((a) => a.kind === 'codex') || [...mine, ...soon].some((c) => c.agent === 'codex')) this.deps.accounts?.codex?.refreshLimits(this.deps.others?.codex?.usage, filled, REFRESH_MS)
   }
 
   /** 계정마다 마지막에 이은 대화 (나머지는 이것이 도는지 본 뒤에) */
@@ -194,7 +211,7 @@ export abstract class NextChats extends TakeChats {
     const to = this.choose(c, at)
     if (!to) {
       const asked = !!j.limit.asked || !this.next_.stale(this.around(c))
-      if (!asked || !this.refuse(c, at)) this.waitFor(c, at, j.summary ? { summary: j.summary } : {}, asked)
+      if (!asked || !this.refuse(c, at)) this.waitFor(c, at, asked)
       this.touch(c)
       return
     }
@@ -223,7 +240,7 @@ export abstract class NextChats extends TakeChats {
   /** 같은 대화를 그 계정으로 잇는다 (다른 계정이면 세션을 옮겨서). 돌려주는 것 = 일을 잇는 대화 */
   protected goOn(c: Stored, to: AccountKey): string {
     const moved = to.id !== (c.account ?? DEFAULT_ACCOUNT), cut = this.cutOf(c)
-    if (moved) { const from = c.account ?? DEFAULT_ACCOUNT; switchAccount(c, to.id, this.deps.accounts); c.movedFrom = { id: from, to: to.id } }
+    if (moved) moveAccount(c, to.id, this.deps.accounts)
     const text = moved
       ? t('사용량 한도 때문에 다른 계정으로 바꿨습니다. 멈춘 데서 이어서 해 주세요.', 'Switched to another account because of the usage limit. Please continue where you stopped.')
       : t('사용량 한도가 풀렸습니다. 멈춘 데서 이어서 해 주세요.', 'The usage limit has reset. Please continue where you stopped.')
@@ -237,6 +254,7 @@ export abstract class NextChats extends TakeChats {
   protected markApp(c: Stored): void {
     const it = [...c.items].reverse().find((x) => x.kind === 'user')
     if (it?.kind === 'user') { it.auto = true; it.resumed = true; delete it.point }
+    delete c.typedTurn
     this.touch(c)
   }
 
@@ -251,7 +269,7 @@ export abstract class NextChats extends TakeChats {
       return
     }
     const used = this.next_.used(a), upTo = this.upToOf(c, a)
-    if (c.state !== 'running' || used === undefined || used < upTo) return
+    if (c.state !== 'running' || c.typedTurn || used === undefined || used < upTo) return
     try { super.send(c.id, { text: t(`이 계정을 ${upTo}%까지 써서 다른 계정으로 옮깁니다. 지금까지 한 것을 올리고 정리해 주세요.`, `This account reached ${upTo}%, so the work moves to another account. Please submit and wrap up what you have.`), app: true }, wrapPrompt()) } catch { return }
     c.wrap = now()
     this.markApp(c)
@@ -259,7 +277,9 @@ export abstract class NextChats extends TakeChats {
 
   /** 새 말을 받은 대화는 저절로 잇지 않는다: 그 말이 이미 이었다 */
   override send(id: string, m: SendBody, prompt?: string): Chat {
-    const out = super.send(id, m, prompt), c = this.must(id)
+    const fresh = !LIVE.has(this.must(id).state), out = super.send(id, m, prompt), c = this.must(id)
+    // 도는 차례에 앱의 말이 끼어들어도 사용자가 연 차례는 그대로 사용자의 것이다
+    if (m.typed && !m.app) c.typedTurn = true; else if (fresh) delete c.typedTurn
     if (!pendingWait(c) || !LIVE.has(c.state)) return out
     this.closeWait(c, 'stopped')
     this.touch(c)

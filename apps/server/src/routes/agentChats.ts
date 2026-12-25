@@ -35,6 +35,7 @@ import { readCustomAcp } from '../acpCustom.js'
 import { registerAcpAgents } from './acpAgents.js'
 import { ensureCodexAcp } from '../codexAcp.js'
 import { codexAsk } from '../codexCli.js'
+import { codexUsageOf } from '../codexUsage.js'
 import { gitBoxEnv } from '../gitBox.js'
 import { registerChatMcp } from '../agentMcpHttp.js'
 import { parseBody, replies } from '../contract.js'
@@ -161,7 +162,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const chats = new DebateChats({
     dir: path.join(registry.configDir, 'agent-chats'),
     runner: withMcp(headed(runner ?? claudeAgentRunner(mcpFor))),
-    ...(!runner && { others: { codex: headed(acpAgentRunner(ACP_AGENTS.codex, chatMcp, registry.configDir)), gemini: headed(acpAgentRunner(ACP_AGENTS.gemini, chatMcp, registry.configDir)) } }),
+    ...(!runner && { others: { codex: headed(Object.assign(acpAgentRunner(ACP_AGENTS.codex, chatMcp, registry.configDir), { usage: codexUsageOf(registry.configDir) })), gemini: headed(acpAgentRunner(ACP_AGENTS.gemini, chatMcp, registry.configDir)) } }),
     // 사용자가 더한 ACP 에이전트 (12/14): 그 명령 · 인자마다 실행기 하나
     ...(!runner && { customIds: () => readCustomAcp(registry.configDir).map((x) => x.id), otherFor: (agent: string) => {
       const spec = acpSpecOf(agent, registry.configDir)
@@ -447,7 +448,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   // 서버를 쓰는 맥은 계정 목록 · 대화 종류별 계정을 서버의 것으로 (12/1)
   const relay = { remote: () => remoteServer(ctx.opts), fetch: ctx.opts.chatPlace?.fetch ?? fetch }
   registerClaudeAccounts(app, accounts, !!runner, runner ? undefined : chats.usageReader(), () => broadcast({ type: 'agent-accounts', research: null }), fitted('claude'), relay)
-  registerClaudeAccounts(app, codexAccounts, !!runner, undefined, undefined, fitted('codex'), relay)
+  registerClaudeAccounts(app, codexAccounts, !!runner, runner ? undefined : codexUsageOf(registry.configDir), () => broadcast({ type: 'agent-accounts', research: null }), fitted('codex'), relay)
   registerNextAccounts(app, next, relay)
   registerAgentMcp(app, mcpStore, relay)
   // 켤 때 한 번: 12/1 전에 만든 대화와 꺼진 사이 바뀐 설정을 계정 규칙에 맞춘다 (시작 권한은 설정을 저장할 때만 좁힌다, agentTrustNarrow.ts)

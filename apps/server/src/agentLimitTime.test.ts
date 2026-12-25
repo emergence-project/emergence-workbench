@@ -34,6 +34,10 @@ describe('한도가 풀리는 때', () => {
     expect(iso('usage limit reached', '2026-12-25T00:00:00Z')).toBeUndefined()
     expect(iso("You've hit your 5-hour limit · resets 1:20pm (Mars/Base)", '2026-12-25T00:00:00Z')).toBeUndefined()
   })
+  it('요일 이름이나 tomorrow가 있으면 시각만 보고 오늘로 읽지 않는다', () => {
+    for (const when of ['Mon 9am (Asia/Seoul)', 'Thursday at 3:05 PM', 'tomorrow at 9am (Asia/Seoul)', '9am tomorrow']) expect(iso(`You've hit your weekly limit · resets ${when}`, '2026-12-25T00:00:00Z'), when).toBeUndefined()
+    expect(iso("You've hit your weekly limit · resets Dec 29, 3pm (Asia/Seoul)", '2026-12-25T00:00:00Z')).toBe('2026-12-29T06:00:00.000Z')
+  })
   it('돈의 한도는 기다려서 풀리는 한도가 아니다', () => {
     expect(waitsForReset("You've hit your 5-hour limit · resets 1:20pm (Asia/Seoul)")).toBe(true)
     expect(waitsForReset("You've hit your usage limit. Try again at 3:05 PM.")).toBe(true)

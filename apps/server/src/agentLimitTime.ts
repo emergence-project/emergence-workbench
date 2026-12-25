@@ -37,6 +37,8 @@ export function resetTime(error: string, now = Date.now()): number | undefined {
   if (!text) return undefined
   const left = /^(?:in|after)\s+(?:(\d+)\s*d(?:ays?)?\s*)?(?:(\d+)\s*h(?:ours?|rs?)?\s*)?(?:(\d+)\s*m(?:in(?:ute)?s?)?)?/i.exec(text)
   if (left && (left[1] || left[2] || left[3])) return now + Number(left[1] ?? 0) * DAY + Number(left[2] ?? 0) * 60 * MIN + Number(left[3] ?? 0) * MIN
+  // 요일 이름 · tomorrow가 붙은 시각은 날을 정하지 않는다: 시각만 읽으면 며칠 이르게 깨운다
+  if (/\b(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow)\b/i.test(text)) return undefined
   const clock = /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i.exec(text) ?? /\b(\d{1,2}):(\d{2})\b/.exec(text)
   if (!clock) return undefined
   const half = clock[3]?.toLowerCase(), raw = Number(clock[1])

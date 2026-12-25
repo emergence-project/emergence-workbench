@@ -6,6 +6,8 @@
  *   낡은 것이 남아도 작업 폴더의 주인을 찾아 판단한다 (workOwner).
  * - 맡긴 일(entrusted)만 넘긴다. 권한은 앞 대화와 그 에이전트의 설정 가운데 좁은 쪽이고(앞 대화로 돌아갈 때는 그 대화의 권한까지 셋 가운데), 「늘 허락」과 고위험 PR의 허락은 옮기지 않는다.
  *   Codex는 자기 샌드박스(작업 폴더 쓰기)로 돌아, 폴더 안의 고치기와 명령은 앱의 판정을 거치지 않는다. 앱에 오는 것은 Codex가 스스로 묻는 것뿐이다 (agentKinds.ts).
+ *   그래서 앞 대화와 Codex의 상한이 둘 다 「편집 자동」 이상일 때만 Codex로 넘긴다: 「묻기」를 넘기면 실제 권한이 넓어진다. 넘기지 못하는 이유는 이어 가기 줄에 보인다 (waitNote).
+ * - 이은 대화의 앱이 연 차례가 한도 · 로그인이 아닌 오류로 멈추면 앞 에이전트에게 돌려준다 (giveBack). 진척 없이 되풀이한 수에 센다.
  * - 격리 안에서 쓴 적이 있는 작업 폴더(boxed)는 격리가 없는 Codex에 넘기지 않는다: 격리 안에서 쓴 파일이 밖에서 돌게 된다 (agentChatsRun.ts review의 Gemini와 같은 까닭). 격리를 끈 뒤에도 같다. 그때는 한도가 풀리기를 기다린다.
  * - Codex로 이은 대화는 카드에 답할 사람을 기다리지 않는다: 허락이 필요한 일은 거절로 닫고 적어 두었다가(left) Claude의 한도가 풀리면 Claude가 잇는다. 판정은 그대로다.
  * - Gemini는 넣지 않는다: 앱의 Gemini는 API 키로 돌고, 쓴 양을 읽는 길이 없다 (명세 137의 고침 줄).
@@ -17,7 +19,7 @@ import { APP_RID, type Chat, type ChatItem, type ChatMode } from '@rw/core/contr
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
 import { codexFolderPaid } from './agentAccounts.js'
 import { wordsOf } from './agentAnchor.js'
-import { LIVE, now, wireOf, type SendBody, type Session, type Stored } from './agentChatsBase.js'
+import { LIVE, now, rowOf, wireOf, type SendBody, type Session, type Stored } from './agentChatsBase.js'
 import { lineOf, pendingWait, putAlarm } from './agentJobs.js'
 import { AGENT_NAME } from './agentKinds.js'
 import { NextChats } from './agentNextChats.js'
@@ -28,7 +30,8 @@ import { lowerMode } from './agentTrustNarrow.js'
 import { specHeld } from './agentWork.js'
 import { boxedClone } from './appBox.js'
 import type { AppWork } from './appWorktree.js'
-import { switchAccount } from './claudeAccounts.js'
+import { GO_FRESH_MS } from './agentLimits.js'
+import { moveAccount } from './claudeAccounts.js'
 import { t } from './i18n.js'
 import { keyOfAccount, type AccountKey, type NextKind } from './nextAccounts.js'
 import { WorkbenchError } from './workbench.js'
@@ -52,10 +55,16 @@ export interface HandFields {
   leaveCards?: true
   /** 남긴 일 (카드의 한 줄) */
   left?: string[]
+  /** 이은 차례가 한도가 아닌 오류로 멈췄다: 앞 에이전트에게만 돌려준다 (agentNextChats.ts planWait) */
+  giveBack?: true
+  /** 넘겨받은 내용 (story). 첫 차례가 끝나기 전에 꺼지거나 멈추면 이어 가는 말에 다시 붙인다: 세션이 없을 수 있다 */
+  handedStory?: string
   /** 앞 대화에서 사용자가 한 말의 원문: 맥락을 요약한 뒤와 다시 넘길 때 쓴다 */
   brought?: string
 }
 
+/** 작업 폴더 안의 고치기를 묻지 않는 권한 */
+const AUTO_MODES: ReadonlySet<ChatMode> = new Set(['edit', 'auto'])
 /** 일과 함께 옮기는 칸 */
 const WORK = ['worktree', 'branch', 'pr', 'ci', 'ciSince', 'ciFailed', 'ciSeen', 'ciRetries', 'merged', 'shipped', 'feedback', 'bundle', 'handed', 'taken', 'diffSeen', 'snap', 'work', 'stuck', 'boxed'] as const
 const LEFT_MAX = 20
@@ -88,21 +97,36 @@ export abstract class HandChats extends NextChats {
     if (!this.entrusted(c) || c.rid !== APP_RID || c.scope.app || !c.worktree || !c.branch || c.merged || c.mode === 'plan') return false
     if (kind === 'codex' && (!this.deps.others?.codex || c.boxed || boxedClone(c.worktree) || codexFolderPaid(c.worktree))) return false
     const p = this.permsFor(c, AGENT[kind])
-    return p.write !== 'read' && p.mode !== 'plan'
+    return p.write !== 'read' && p.mode !== 'plan' && !(kind === 'codex' && this.narrow(c))
+  }
+  /** 권한이 좁아 Codex로 넘기지 않는 이유 */
+  private narrow(c: Stored): string | undefined {
+    if (AUTO_MODES.has(this.permsFor(c, 'codex').mode)) return undefined
+    return AUTO_MODES.has(c.mode) ? t('설정의 Codex 상한이 「편집 자동」보다 좁아 Codex로 넘기지 않음', 'not handed to Codex: the Codex limit in Settings is narrower than "Auto edit"')
+      : t('이 대화의 권한이 「편집 자동」보다 좁아 Codex로 넘기지 않음', 'not handed to Codex: this conversation\'s permission is narrower than "Auto edit"')
+  }
+  /** 남긴 일의 수, 또는 목록에 있는 다른 에이전트로 넘기지 못하는 이유 */
+  protected override waitNote(c: Stored): string | undefined {
+    if (c.leaveCards && c.left?.length) return t(`허락이 필요한 일 ${c.left.length}개를 남김`, `Left ${c.left.length} step${c.left.length > 1 ? 's' : ''} that need approval`)
+    const cur = this.accountKey(c), others = this.next_.list().filter((a) => a.kind !== cur?.kind)
+    if (!cur || !others.length || !this.entrusted(c)) return undefined
+    if (cur.kind === 'claude' && this.narrow(c)) return this.narrow(c)
+    const whys = others.map((a) => this.next_.why(a, GO_FRESH_MS)), name = AGENT_NAME[AGENT[others[0]!.kind]]
+    return whys.every(Boolean) ? t(`${name}로 넘기지 않음: ${whys[0]}`, `not handed to ${name}: ${whys[0]}`) : undefined
   }
 
   protected override around(c: Stored): AccountKey[] {
     const before = c.handedFrom ? this.chats.get(c.handedFrom) : undefined, home = before && this.accountKey(before)
     return [...super.around(c), ...(home ? [home] : [])]
   }
-  /** 같은 에이전트의 계정에 다른 에이전트의 계정을 사용자가 정한 차례대로 더한다. 앞 대화의 계정은 목록에 없어도 맨 뒤에 (돌아갈 곳). 남긴 일이 있으면 돌아갈 계정만 */
+  /** 같은 에이전트의 계정에 다른 에이전트의 계정을 사용자가 정한 차례대로 더한다. 앞 대화의 계정은 목록에 없어도 맨 뒤에 (돌아갈 곳). 남긴 일이 있거나 이은 차례가 오류로 멈췄으면 돌아갈 계정만 */
   protected override candidates(c: Stored): (AccountKey & { upTo: number })[] {
     const own = super.candidates(c), cur = this.accountKey(c)
     if (!cur) return own
-    const kind: NextKind = cur.kind === 'claude' ? 'codex' : 'claude', leaving = !!c.leaveCards && !!c.left?.length
+    const kind: NextKind = cur.kind === 'claude' ? 'codex' : 'claude', leaving = !!c.giveBack || !!c.leaveCards && !!c.left?.length
     const listed = this.next_.list(), at = (a: AccountKey) => { const i = listed.findIndex((x) => keyOfAccount(x) === keyOfAccount(a)); return i < 0 ? listed.length : i }
     const before = c.handedFrom ? this.chats.get(c.handedFrom) : undefined, home = before && this.accountKey(before)
-    const more = !this.canHand(c, kind) ? [] : [...listed.filter((a) => a.kind === kind), ...(home?.kind === kind && at(home) === listed.length ? [{ ...home, upTo: this.upToOf(c, home) }] : [])].filter((a) => !this.next_.why(a))
+    const more = !this.canHand(c, kind) ? [] : [...listed.filter((a) => a.kind === kind), ...(home?.kind === kind && at(home) === listed.length ? [{ ...home, upTo: this.upToOf(c, home) }] : [])].filter((a) => !this.next_.why(a, GO_FRESH_MS))
     const now = own.filter((a) => keyOfAccount(a) === keyOfAccount(cur))
     return leaving ? more : [...now, ...[...own.filter((a) => !now.includes(a)), ...more].sort((a, b) => at(a) - at(b))]
   }
@@ -155,18 +179,19 @@ export abstract class HandChats extends NextChats {
     to.handedFrom = from.id; delete to.handedTo
     this.repoint(from.id, to)
     from.handedTo = { id: to.id, agent: agentOf(to), at: now(), ...(folder && { folder }) }; delete from.handedFrom
-    for (const c of [from, to]) { delete c.leaveCards; delete c.left; delete c.wrap }
+    for (const c of [from, to]) { delete c.leaveCards; delete c.left; delete c.wrap; delete c.giveBack; delete c.handedStory }
     from.items.push({ kind: 'talk', at: now(), id: `hand-${Date.now().toString(36)}-${from.items.length}`, to: { id: to.id, title: to.title }, what: 'open', text: to.title })
   }
 
   /** 일을 이을 새 대화. 말은 아직 보내지 않는다 */
   private heir(c: Stored, agent: HandAgent, account: string): Stored {
     const p = this.permsFor(c, agent)
-    const made = super.create({ rid: c.rid, text: c.title, title: c.title, agent, account, write: p.write, mode: p.mode, auto: p.auto, scope: { ...c.scope } },
+    const made = super.create({ rid: c.rid, text: c.title, title: c.title, agent, write: p.write, mode: p.mode, auto: p.auto, scope: { ...c.scope } },
       { hold: true, ...(c.parent && { parent: c.parent }), ...(c.urgent && { urgent: true }), ...(c.feedback && { feedback: c.feedback }), ...(c.bundle && { bundle: c.bundle }) })
     const r = this.must(made.id)
     if (c.titleBy) r.titleBy = c.titleBy; else delete r.titleBy
     if (c.modeBy) r.modeBy = c.modeBy // 설정이 좁아지면 앞 대화처럼 따라 좁아진다
+    if ((r.account ?? DEFAULT_ACCOUNT) !== account) moveAccount(r, account, this.deps.accounts, account) // 사용자가 고른 것이 아니다: 종류의 계정을 바꾸면 따라간다
     return r
   }
 
@@ -176,7 +201,7 @@ export abstract class HandChats extends NextChats {
     const back = before?.agent === agent && before.handedTo?.id === c.id && !before.archived && this.settled(before) ? this.must(before.id) : undefined
     const olds = this.gaveTo(c.id).filter((x) => x !== back), undo = [c, ...(back ? [back] : []), ...olds].map((x) => this.undoOf(x)), r = back ?? this.heir(c, agent, to.id)
     try {
-      if (back && (back.account ?? DEFAULT_ACCOUNT) !== to.id) switchAccount(back, to.id, this.deps.accounts)
+      if (back && (back.account ?? DEFAULT_ACCOUNT) !== to.id) moveAccount(back, to.id, this.deps.accounts)
       if (back) {
         // 이은 대화에서 사용자가 권한을 낮췄을 수 있다: 돌아갈 때도 좁은 쪽. 「늘 허락」은 이은 대화에 없으므로 함께 지운다
         const p = this.permsFor(c, agent), auto = andAuto(autoOf(back), p.auto)
@@ -184,10 +209,11 @@ export abstract class HandChats extends NextChats {
         back.mode = lowerMode(back.mode, p.mode); back.auto = auto; delete back.alwaysKeys
       }
       const own = wordsOf(c.items), words = back ? own : [c.brought, own].filter(Boolean).join('\n\n')
-      const prompt = this.story(c, agent, words, !!back), images = c.pending?.flatMap((p) => p.images ?? []) ?? [], left = !!c.left?.length, name = AGENT_NAME[AGENT[this.accountKey(c)!.kind]]
+      const prompt = this.story(c, agent, words, !!back), images = c.pending?.flatMap((p) => p.images ?? []) ?? [], left = !!c.left?.length, broke = !!c.giveBack, name = AGENT_NAME[AGENT[this.accountKey(c)!.kind]]
       const from = c.handedFrom
       this.pass(c, r)
       if (words) r.brought = words; else delete r.brought
+      r.handedStory = prompt
       if (agent === 'codex') r.leaveCards = true
       // 적는 차례: 받는 대화 → 넘긴 대화 → 첫 말. 사이에 꺼지면 handing을 보고 되돌린다 (resumeRestarted)
       r.handing = { ...(from && { from }) }
@@ -198,7 +224,8 @@ export abstract class HandChats extends NextChats {
       this.closeWait(c, 'done')
       this.touch(c)
       delete r.handing
-      const text = left ? t(`${name}가 허락이 필요한 일을 남겼습니다. 같은 작업 폴더에서 이어서 해 주세요.`, `${name} left steps that need approval. Please continue in the same work folder.`)
+      const text = broke ? t(`${name}가 오류로 멈춰 이 일을 돌려줬습니다. 같은 작업 폴더에서 이어서 해 주세요.`, `${name} stopped with an error and handed this back. Please continue in the same work folder.`)
+        : left ? t(`${name}가 허락이 필요한 일을 남겼습니다. 같은 작업 폴더에서 이어서 해 주세요.`, `${name} left steps that need approval. Please continue in the same work folder.`)
         : t(`${name}가 사용량 한도에 닿아 이 일을 넘겼습니다. 같은 작업 폴더에서 이어서 해 주세요.`, `${name} reached its usage limit and handed this over. Please continue in the same work folder.`)
       super.send(r.id, { text, app: true, ...(images.length && { images }) }, prompt)
       this.markApp(r)
@@ -207,7 +234,7 @@ export abstract class HandChats extends NextChats {
       for (const f of undo) f()
       for (const x of olds) this.write(x)
       if (back) this.write(back)
-      else { this.chats.delete(r.id); fs.rmSync(this.fileOf(r.id), { force: true }) }
+      else { this.chats.delete(r.id); fs.rmSync(this.fileOf(r.id), { force: true }); this.deps.notify(rowOf(r)) } // 화면의 목록에서도 사라지게
       this.touch(c)
       throw e
     }
@@ -218,7 +245,7 @@ export abstract class HandChats extends NextChats {
     const from = AGENT_NAME[AGENT[this.accountKey(c)!.kind]], spec = specHeld(c), pr = c.pr && `pull request #${c.pr.number}`
     const last = [...c.items].reverse().find((it) => it.kind === 'text' && !it.sub), unread = c.pending?.map((p) => clip(p.prompt, LAST_MAX)) ?? []
     return [
-      `[Automatic message from the app, not from the user.] ${from} worked on this and stopped${c.left?.length ? ' because some steps need approval' : ' at its usage limit'}. You continue the same work in the same folder, on branch ${c.branch}${pr ? ` and its ${pr}` : ''}. The other conversation has let go of it and will not touch it.${back ? ' You worked on this earlier in this conversation; the files have changed since.' : ''}`,
+      `[Automatic message from the app, not from the user.] ${from} worked on this and${c.giveBack ? ' stopped with an error' : c.left?.length ? ' stopped because some steps need approval' : ' stopped at its usage limit'}. You continue the same work in the same folder, on branch ${c.branch}${pr ? ` and its ${pr}` : ''}. The other conversation has let go of it and will not touch it.${back ? ' You worked on this earlier in this conversation; the files have changed since.' : ''}`,
       `Before you change anything, run \`git status\`, \`git diff\` and \`git log origin/main..HEAD\`${pr ? `, and read ${pr}` : ''}. Uncommitted edits are half-finished work of ${from}: keep them and finish them. Do not start over and do not open another pull request.${this.cutOf(c)}`,
       ...(spec ? [`The spec is ${spec}. Read it first.`] : []), ...(c.feedback ? [`The feedback item is ${[c.feedback, ...(c.bundle ?? [])].filter((x, i, all) => all.indexOf(x) === i).join(', ')}.`] : []),
       ...part('What was asked (original words)', words),
@@ -236,9 +263,10 @@ export abstract class HandChats extends NextChats {
   override send(id: string, m: SendBody, prompt?: string): Chat {
     const c = this.must(id)
     if (!c.handedTo || (prompt === undefined && m.text.trim() === '/usage')) {
-      const out = super.send(id, m, prompt)
-      if (!m.typed || !c.leaveCards) return out
-      delete c.leaveCards; delete c.left // 사용자가 곁에 있다: 이제 카드로 묻는다
+      const again = prompt === undefined && c.handedStory && !LIVE.has(c.state) && !m.text.startsWith('/') ? `${promptOf(m.text, m.attach, { files: true })}\n\n${c.handedStory}` : prompt
+      const out = super.send(id, m, again)
+      if (!m.typed || !c.leaveCards && !c.giveBack) return out
+      delete c.giveBack; delete c.leaveCards; delete c.left // 사용자가 곁에 있다: 이제 카드로 묻는다
       this.touch(c)
       return wireOf(c)
     }
@@ -258,6 +286,9 @@ export abstract class HandChats extends NextChats {
       return super.send(id, m, `${note}\n\n[The user writes:]\n${prompt ?? promptOf(m.text, m.attach, { files: true })}`)
     } catch (e) { for (const f of undo) f(); for (const x of [c, ...olds]) this.write(x); this.touch(o); throw e }
   }
+
+  /** 넘겨받은 첫 차례가 끝나기 전에 멈췄으면 넘겨받은 내용(브랜치 · PR · 지시)을 다시 붙인다 */
+  protected override againPrompt(c: Stored, text: string, cut: string): string { return [super.againPrompt(c, text, cut), c.handedStory].filter(Boolean).join('\n\n') }
 
   /** 이은 대화를 지우면 일은 앞 대화로 돌아간다: 작업 폴더를 함께 버리지 않게 */
   override remove(id: string): void {
@@ -299,10 +330,10 @@ export abstract class HandChats extends NextChats {
   /** 남긴 일이 있는 차례가 끝나면 앞 에이전트의 한도가 풀릴 때 돌려준다 */
   protected override turnEnd(c: Stored, s: Session, state: 'idle' | 'stopped' = 'idle'): void {
     super.turnEnd(c, s, state)
+    if (state === 'idle' && c.handedStory) { delete c.handedStory; this.touch(c) }
     if (c.state !== 'idle' || !c.leaveCards || !c.left?.length || c.tasks || c.wrap || c.pending?.length || s.inbox.size || pendingWait(c) || !this.candidates(c).length && !this.next_.stale(this.around(c))) return
     if (this.stuckNow(c)) { this.touch(c); return } // Claude와 Codex가 주고받기만 하는 것도 같은 수에 센다
-    const n = c.left.length
-    this.waitFor(c, Date.now(), { summary: t(`허락이 필요한 일 ${n}개를 남김`, `Left ${n} step${n > 1 ? 's' : ''} that need approval`) })
+    this.waitFor(c, Date.now())
     this.touch(c)
     queueMicrotask(() => this.tickLimits())
   }

@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import * as C from '@rw/core/contract/nextAccounts'
 import type { ClaudeAccountRow } from '@rw/core/contract/claudeAccounts'
+import { GO_FRESH_MS } from './agentLimits.js'
 import type { AccountBook } from './claudeAccounts.js'
 import { writeAtomic } from './fsutil.js'
 import { t } from './i18n.js'
@@ -43,24 +44,24 @@ export class NextAccounts {
   }
   private row(a: AccountKey) { return this.rows(a.kind).find((x) => x.id === a.id) }
 
-  /** 이 계정으로 일을 넘기지 않는 이유 (돈 · 로그인). 없으면 넘길 수 있다 */
-  why(a: AccountKey): string | undefined {
+  /** 이 계정으로 일을 넘기지 않는 이유 (돈 · 로그인). 없으면 넘길 수 있다. 넘기기 바로 앞에는 within = GO_FRESH_MS */
+  why(a: AccountKey, within?: number): string | undefined {
     const r = this.row(a)
     if (!r) return t('이 컴퓨터에 없는 계정입니다', 'This account is not on this computer')
     if (!r.login) return t('로그인하지 않았습니다', 'Not signed in')
     if (this.o.sample) return this.metered(a) ? t('쓴 만큼 돈을 내는 콘솔 계정입니다', 'This is a Console account billed by usage') : undefined
-    return this.book?.[a.kind]?.paid(a.id)
+    return this.book?.[a.kind]?.paid(a.id, within)
   }
   /** 이 계정에서 한도로 멈춘 대화를 같은 계정으로 저절로 잇지 않는 이유 (종류나 추가 사용량을 모름 · 켜짐). 로그인은 보지 않는다 */
   whyOwn(a: AccountKey): string | undefined {
     if (this.o.sample || !this.row(a)) return this.why(a)
-    return this.book?.[a.kind]?.paid(a.id)
+    return this.book?.[a.kind]?.paid(a.id, GO_FRESH_MS)
   }
-  /** 목록과 more 가운데 추가 사용량을 다시 물어야 하는 계정 */
-  private stales(more: readonly AccountKey[]): AccountKey[] { return this.o.sample ? [] : [...this.list_, ...more].filter((a) => a.kind === 'claude' && !!this.book?.claude?.extraStale(a.id)) }
+  /** 목록과 more 가운데 추가 사용량 · 크레딧을 다시 물어야 하는 계정 */
+  private stales(more: readonly AccountKey[]): AccountKey[] { return this.o.sample ? [] : [...this.list_, ...more].filter((a) => !!this.book?.[a.kind]?.extraStale(a.id, GO_FRESH_MS)) }
   stale(more: readonly AccountKey[]): boolean { return this.stales(more).length > 0 }
   /** 그 계정들을 다음 refreshLimits에서 바로 읽게 한다 */
-  askSoon(more: readonly AccountKey[]): void { for (const a of this.stales(more)) this.book?.claude?.askSoon(a.id) }
+  askSoon(more: readonly AccountKey[]): void { for (const a of this.stales(more)) this.book?.[a.kind]?.askSoon(a.id) }
   /** 콘솔처럼 쓴 만큼 돈을 내는 계정으로 확인됨 */
   private metered(a: AccountKey): boolean { const r = this.row(a); return !!r && (r.billing === 'console' || r.type === 'console' && r.billing !== 'subscription') }
 
@@ -81,10 +82,10 @@ export class NextAccounts {
   /** 한도 오류로 막혔는데 풀리는 때를 모른다 */
   markBlind(a: AccountKey, at: number): void { this.blind[keyOfAccount(a)] = new Date(at).toISOString(); delete this.full[keyOfAccount(a)]; this.save() }
   private fullUntil(a: AccountKey): number { return Date.parse(this.full[keyOfAccount(a)] ?? '') || 0 }
-  /** 막힌 뒤에 사용량을 새로 읽지 못했나 */
+  /** 막힌 뒤에 사용량을 새로 읽지 못했나. 한 창만 적은 사용량은 막힌 창을 말해 주지 않아 새로 읽은 것으로 보지 않는다 */
   private unread(a: AccountKey): boolean {
     const since = this.blind[keyOfAccount(a)]
-    return since !== undefined && (this.used(a) === undefined || !(Date.parse(this.row(a)?.limits?.at ?? '') > Date.parse(since)))
+    return since !== undefined && (this.used(a) === undefined || !((this.book?.[a.kind]?.readAt(a.id) ?? 0) > Date.parse(since)))
   }
 
   /** 지금 upTo%까지 쓸 자리가 있나 */

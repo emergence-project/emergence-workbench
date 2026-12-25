@@ -8,7 +8,7 @@ import Fastify from 'fastify'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CentralChats } from './agentCentral.js'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
-import { EXTRA_FRESH_MS, saveClaudeLimits, setLimitsFile, type ExtraUsage } from './agentLimits.js'
+import { EXTRA_FRESH_MS, noteClaudeLimit, saveClaudeLimits, setLimitsFile, type ExtraUsage } from './agentLimits.js'
 import { NEXT_GAP_MS, UNKNOWN_MS } from './agentNextChats.js'
 import type { SendBody } from './agentChatsBase.js'
 import type { StoredJob } from './agentJobs.js'
@@ -168,13 +168,36 @@ describe('한도 뒤에 이어 가기', () => {
     chats.stopAll()
     const two = make({ book, next: next() }); two.resumeRestarted(); two.tickLimits(Date.now() + 31 * HOUR)
     expect(again()).toHaveLength(0)
-    saveClaudeLimits(home, { five: { used: 100 }, at: new Date(Date.now() + 1000).toISOString() })
+    saveClaudeLimits(home, { five: { used: 100 }, at: new Date(Date.now() + 1000).toISOString(), extra: 'off' })
     two.tickLimits(Date.now() + 32 * HOUR)
     expect(again()).toHaveLength(0)
-    saveClaudeLimits(home, { five: { used: 10 }, at: new Date(Date.now() + 2000).toISOString() })
+    saveClaudeLimits(home, { five: { used: 10 }, at: new Date(Date.now() + 2000).toISOString(), extra: 'off' })
     two.tickLimits(Date.now() + 33 * HOUR)
     await state(two, id, 'idle')
     expect(again()).toHaveLength(1)
+  })
+
+  it('때를 모르고 막힌 계정은 다른 대화가 받은 한 창짜리 사용량으로 풀리지 않는다', async () => {
+    const chats = make(), home = path.join(dir, 'home/.claude')
+    answer = () => "You've hit your usage limit"
+    const id = open(chats); await state(chats, id, 'error')
+    answer = () => undefined
+    await new Promise((r) => setTimeout(r, 5))
+    noteClaudeLimit(home, { rateLimitType: 'seven_day', utilization: 0.41 })
+    chats.tickLimits(Date.now() + HOUR)
+    expect(again()).toHaveLength(0)
+    expect(wait(chats, id)!.state).toBe('running')
+  })
+
+  it('저절로 이은 차례가 로그인과 상관없는 401 글로 멈추면 다른 계정으로 옮기지 않는다', async () => {
+    const book = accounts(), two = add(book, '둘'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }), chats = make({ book, next })
+    book.setRole('project', 'default')
+    const id = await limitedChat(chats)
+    next.set([{ kind: 'claude', id: two, upTo: 80 }]); next.markFull({ kind: 'claude', id: two }, Date.now() + 3 * HOUR)
+    answer = () => 'tool failed: HTTP 401 unauthorized from https://example.com'
+    chats.tickLimits(Date.now() + 2 * HOUR + MIN)
+    await vi.waitFor(() => expect(seen).toHaveLength(2)); await state(chats, id, 'error')
+    expect(wait(chats, id)!.state).toBe('done')
   })
 
   describe('진척 없이 다시 걸리기', () => {
@@ -280,6 +303,16 @@ describe('한도 뒤에 이어 가기', () => {
       expect(wait(chats, id)!.state).toBe('failed')
       expect(again()).toHaveLength(0)
     })
+    it('10분보다 오래된 답이면 잇기 앞에 새로 읽는다', async () => {
+      const chats = make(), id = await limitedChat(chats), home = path.join(dir, 'home/.claude'), t = Date.now() + 2 * HOUR + MIN
+      extra(home, 'off', Date.now() - 11 * MIN)
+      chats.tickLimits(t)
+      expect(again()).toHaveLength(0)
+      extra(home, 'off')
+      chats.tickLimits(t + 3 * MIN)
+      await state(chats, id, 'idle')
+      expect(again()).toHaveLength(1)
+    })
     it('앞에 읽지 못해 미뤄 둔 계정도 곧바로 한 번 읽는다', async () => {
       const book = accounts(), home = path.join(dir, 'home/.claude'), read = vi.fn(async () => undefined)
       extra(home, 'off', OLD())
@@ -327,7 +360,9 @@ describe('한도 뒤에 이어 가기', () => {
     answer = (i) => (i.env?.CLAUDE_CONFIG_DIR ? undefined : LIMIT)
     const id = open(chats)
     await state(chats, id, 'idle')
-    expect(chats.get(id)).toMatchObject({ account: ok, accountBy: 'pick' })
+    // 앱이 옮긴 것은 직접 고른 것이 아니다. 앞 계정에 자리가 생겨도 그대로 있는다
+    expect(chats.get(id)).toMatchObject({ account: ok, accountBy: 'kind' })
+    chats.syncAccounts(); expect(chats.get(id).account).toBe(ok)
     expect(seen.map((s) => s.env?.CLAUDE_CONFIG_DIR)).toEqual([undefined, book.dirOf(ok)])
     // 그 계정까지 막히면 기다린다
     answer = () => LIMIT
@@ -335,6 +370,21 @@ describe('한도 뒤에 이어 가기', () => {
     await state(chats, id, 'error')
     expect(wait(chats, id)).toMatchObject({ state: 'running', title: expect.stringMatching(/에 저절로 이어 감$/) })
     expect(seen).toHaveLength(3)
+  })
+
+  it('앱이 옮긴 대화도 종류별 계정을 바꾸면 따라간다. 직접 고른 대화는 옮긴 뒤에도 직접 고른 것이다', async () => {
+    const book = accounts(), two = add(book, '둘'), three = add(book, '셋'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }), chats = make({ book, next })
+    book.setRole('project', 'default')
+    next.set([{ kind: 'claude', id: two, upTo: 80 }])
+    answer = (i) => (i.env?.CLAUDE_CONFIG_DIR === book.dirOf(two) ? undefined : LIMIT)
+    const id = open(chats), picked = chats.create({ rid: 'p', text: '골라서', account: 'default' }).id
+    for (const x of [id, picked]) await vi.waitFor(() => { chats.tickLimits(Date.now() + 5 * MIN); expect(chats.get(x)).toMatchObject({ state: 'idle', account: two }) })
+    book.setRole('project', three); chats.syncAccounts()
+    expect(chats.get(id)).toMatchObject({ account: three, accountBy: 'kind' })
+    expect(chats.get(picked)).toMatchObject({ account: two, accountBy: 'pick' })
+    // 옮긴 계정으로 바꿨다가 되돌려도 따른다
+    book.setRole('project', two); chats.syncAccounts(); book.setRole('project', 'default'); chats.syncAccounts()
+    expect(chats.get(id).account).toBeUndefined()
   })
 
   it('쓴 만큼 돈을 내는 계정과 종류를 모르는 계정은 목록에 넣지 못한다 (C12)', () => {
@@ -377,6 +427,16 @@ describe('한도 뒤에 이어 가기', () => {
       expect(seen[1]!.prompt).toContain('app_submit')
       expect(seen.at(-1)!.prompt).toContain('다른 계정으로 바꿨습니다')
       expect(seen.at(-1)!.cwd).toBe(seen[0]!.cwd)
+    })
+    it('맡긴 일이라도 사용자가 직접 친 말로 연 차례에는 정리를 부탁하지 않는다. 앱의 말로 연 다음 차례에는 부탁한다', async () => {
+      const { chats } = setup(), id = await task(chats, true), said = () => chats.get(id).items.filter((x) => x.kind === 'user').length
+      const next = async (m: object) => { hold.get(id)!(); await state(chats, id, 'idle'); hold.delete(id); chats.send(id, m as SendBody); await vi.waitFor(() => expect(hold.has(id)).toBe(true)) }
+      await next({ text: '이건 왜 그래? [hold]', typed: true })
+      use(95); chats.tickLimits()
+      expect(said()).toBe(2)
+      await next({ text: 'CI가 실패했습니다 [hold]' })
+      chats.tickLimits()
+      expect(said()).toBe(4)
     })
     it('사용자가 직접 연 대화는 정한 값으로 옮기지 않는다', async () => {
       const { chats } = setup(), id = await task(chats, false)
