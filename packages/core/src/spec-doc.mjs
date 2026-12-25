@@ -222,13 +222,12 @@ export function specHistory(files, commits) {
     return { id: c.id, approves: /^앱 문서: 「.*」 승인함/.test(c.title), files: new Set(c.files.filter(spec).map(plainPath)), moves: new Map(moves), drops: new Set(drops.filter((f) => !adds.includes(f))), adds: new Set([...adds.filter((f) => !drops.includes(f)), ...moves.map(([, b]) => b)]) }
   })
   const born = new Map([...now].map((f) => [f, rows.findIndex((r) => r.adds.has(f))])), approved = (f) => rows.slice(0, born.get(f)).some((r) => r.approves && r.files.has(f))
-  const after = (id) => { const at = rows.findIndex((r) => r.id === id); return at < 0 ? rows : rows.slice(0, at) }
+  const indexOf = (id) => rows.findIndex((r) => r.id === id), after = (id) => rows.slice(0, indexOf(id) < 0 ? rows.length : indexOf(id))
   return {
     renamed: (file, id) => after(id).some((r) => r.moves.has(file) || r.drops.has(file)), // 그 커밋 뒤로 옮기거나 지웠나
     next(file, id) {
       if (now.has(file)) return null
-      const at = rows.findIndex((r) => r.id === id)
-      let end = file, i = at < 0 ? rows.length : at, gone = -1
+      let at = indexOf(id), end = file, i = after(id).length, gone = -1
       // 기록한 뒤 이름을 바꾼 길을 따라간다. gone = 마지막 이름이 없어진 커밋
       while (i-- > 0) { const to = rows[i].moves.get(end); if (to) { end = to; if (now.has(to)) break } else if (rows[i].drops.has(end)) { gone = i; break } }
       const n = numberOf(file), later = now.has(end) || gone < 0 ? [] : [...now].filter((f) => born.get(f) >= 0 && born.get(f) <= gone), same = later.filter((f) => numberOf(f) === n), only = n && same.length === 1 ? same[0] : null
