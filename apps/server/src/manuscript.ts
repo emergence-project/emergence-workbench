@@ -64,12 +64,12 @@ export function manuscriptKind(wb: Workbench, key = ''): NoteKind {
   return list.find((m, n) => msKeyOf(m, n) === key)?.kind ?? 'paper'
 }
 
-interface MsPlace { repo: string; main: string; dir: string; name: string; kind: NoteKind; key: string }
-const placeOf = (repo: string, m: { path: string; name: string; kind: NoteKind }, key: string): MsPlace => {
+const placeOf = (repo: string, m: { path: string; name: string; kind: NoteKind }, key: string) => {
   const main = path.join(repo, m.path)
   return { repo, main, dir: path.dirname(main), name: m.name, kind: m.kind, key }
 }
 
+type MsPlace = ReturnType<typeof placeOf>
 function msOf(wb: Workbench, key = ''): MsPlace {
   const m = wb.readResearch().sources.manuscripts.find((x, n) => msKeyOf(x, n) === key)
   if (!m) throw new WorkbenchError(404, key ? t(`이 프로젝트에 그런 메인 노트가 없음: ${key}`, `This project has no such main note: ${key}`) : t('이 프로젝트에는 원고(research.yaml sources.manuscript)가 없음', 'This project has no manuscript (research.yaml sources.manuscript)'))
@@ -177,19 +177,11 @@ function infoOf(wb: Workbench, { repo, main, dir, name, kind, key }: MsPlace): M
   return { key, main: path.relative(repo, main), name, kind, parts, hasPdf: hasManuscriptPdf(wb, key, main), ...(kind !== 'paper' && readNoteMeta(main, text, () => { const f = parts[0]?.file; return f && path.join(repo, f) !== main ? fs.readFileSync(path.join(repo, f), 'utf8') : undefined })), ...(kind !== 'paper' && needsBodyOnly(text) && { needsBodyOnly: true }), ...(kind === 'paper' && isBodyOnly(text) && !hasFrontMatter(text) && { addsAuthors: true }), ...(!isBodyOnly(text) && { ownHeader: true }) }
 }
 
-/**
- * 메인 노트 전부. 읽지 못한 것(main .tex가 없어진 것 등)은 뺀다.
- * 목록 읽기는 모든 노트 폴더를 훑으므로 한 번만 읽는다: 노트마다 다시 읽으면 노트 수의 제곱으로 느려져, 노트 300개에서 서버가 3초씩 멈췄다 (12/26)
- */
+/** 메인 노트 전부. 읽지 못한 것(main .tex가 없어진 것 등)은 뺀다. 목록은 한 번만 읽는다: 노트마다 다시 읽으면 노트 300개에서 서버가 3초씩 멈췄다 (12/26) */
 export function allManuscripts(wb: Workbench): ManuscriptInfo[] {
-  const byKey = new Map<string, MsPlace>()
-  return wb.readResearch().sources.manuscripts.flatMap((m, i) => {
-    const key = msKeyOf(m, i)
-    // 경로에서 만든 key가 겹치면 msOf처럼 앞의 것이다
-    const place = byKey.get(key) ?? placeOf(wb.repo, m, key)
-    byKey.set(key, place)
-    try { return [infoOf(wb, place)] } catch { return [] }
-  })
+  const places = wb.readResearch().sources.manuscripts.map((m, i) => placeOf(wb.repo, m, msKeyOf(m, i)))
+  // 경로에서 만든 key가 겹치면 msOf처럼 앞의 것이다
+  return places.flatMap((p) => { try { return [infoOf(wb, places.find((x) => x.key === p.key) ?? p)] } catch { return [] } })
 }
 
 /**

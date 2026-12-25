@@ -205,12 +205,13 @@ const commentEntry = (v: unknown): FeedbackComment | null => {
   return { at: String(r.at), note: r.note, ...(r.edited != null && { edited: String(r.edited) }), ...(edit && { edit }) }
 }
 
+const firstLine = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0]!
 /**
  * 읽은 YAML 값. 화면마다 부르는 목록이 바뀌지 않은 파일을 다시 풀지 않게 기억한다 (12/26: 항목 700개에서 목록 한 번에 0.15초, 그동안 서버가 멈췄다).
  * 값은 여럿이 함께 쓰니 고치지 않는다: 아래의 read…가 항목마다 새 객체를 만든다. 막 바뀐 파일은 기억하지 않는다(settle)
  */
 const yamlFile = fileCache((text): { raw?: unknown; error?: string } => {
-  try { return { raw: YAML.parse(text) } } catch (e) { return { error: (e as Error).message.split('\n')[0]! } }
+  try { return { raw: YAML.parse(text) } } catch (e) { return { error: firstLine(e) } }
 }, { settle: true })
 const dayFile = fileCache((text, file) => parseFeedback(text, path.basename(file, '.md')), { settle: true })
 
@@ -329,7 +330,7 @@ export const PREVIEW_DIR = 'preview'
 export function feedbackStatusError(dir: string): string | null {
   const file = path.join(dir, STATUS_FILE)
   if (!fs.existsSync(file)) return null
-  try { return yamlFile(file).error ?? null } catch (e) { return (e as Error).message.split('\n')[0]! }
+  try { return yamlFile(file).error ?? null } catch (e) { return firstLine(e) }
 }
 
 export function readFeedbackStatus(dir: string): Map<string, FeedbackStatus> {
