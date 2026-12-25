@@ -10,9 +10,9 @@ goal:
   ko: 사용자는 질문 · 지시 · 앱 피드백을 에이전트가 언제 맡을지 정하고, 앱 창을 보지 않을 때도 에이전트가 사용자를 기다리면 알림을 받는다.
   en: The user sets when agents take on questions, instructions and app feedback, and gets a notification when an agent waits for them while they are not looking at the app window.
 summary:
-  ko: 권한과 자동화 범위 쪽의 카드 하나입니다. 기록의 질문과 지시에 이 컴퓨터의 Claude가 언제 답할지(직접 부탁 · 바로 · 하루 한 번)를 따로 고르고, 앱 저장소가 있는 맥에서는 앱 피드백을 언제 맡기고 합칠지와 한 차례 한도, 클라우드에서 처리를 고릅니다. 알림은 이 브라우저에만 저장됩니다.
-  en: One card on the Permissions and automation page. The user picks separately when Claude on this computer answers questions and instructions from records (when asked, right away, once a day), and on a Mac with the app repository when feedback is handed off and merged, the time limit per turn and Handle in the cloud. Notifications are saved only in this browser.
-code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/FeedbackAgentLine.tsx, apps/web/src/feedbackNotify.ts, apps/web/src/chatSound.ts, apps/web/src/AgentChats.tsx, apps/server/src/instructions.ts, apps/server/src/feedbackCloud.ts, apps/server/src/routes/settings.ts]
+  ko: 권한과 자동화 범위 쪽의 카드 하나입니다. 기록의 질문과 지시에 이 컴퓨터의 Claude가 언제 답할지(직접 부탁 · 바로 · 하루 한 번)를 따로 고르고, 앱 저장소가 있는 맥에서는 앱 피드백을 언제 맡기고 합칠지와 한 차례 한도, 클라우드에서 처리를 고릅니다. 알림은 설정 › 알림 쪽에 따로 있고(12/25), 이 브라우저에만 저장됩니다.
+  en: One card on the Permissions and automation page. The user picks separately when Claude on this computer answers questions and instructions from records (when asked, right away, once a day), and on a Mac with the app repository when feedback is handed off and merged, the time limit per turn and Handle in the cloud. Notifications have their own Settings › Notifications page (12/25) and are saved only in this browser.
+code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/web/src/FeedbackAgentLine.tsx, apps/web/src/feedbackNotify.ts, apps/web/src/chatSound.ts, apps/web/src/AgentChats.tsx, apps/server/src/instructions.ts, apps/server/src/feedbackCloud.ts, apps/server/src/routes/settings.ts]
 ---
 <!-- ko -->
 - **자동으로 하는 일**은 카드 하나에 질문 처리 · 지시 처리 · 자동 검토와, 앱 저장소가 있는 맥이면 앱 피드백 묶음입니다(12/1 전에는 따로 된 쪽). 줄마다 설명은 한 줄이고(11/29), 자세한 동작은 이 절에 둡니다. 자동 검토는 [권한과 자동화 범위](#/about/settings/agent-permissions)에 있습니다.
@@ -29,7 +29,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/FeedbackAgentLine.tsx, a
   - 서버로 정한 컴퓨터가 있으면 맡기기는 서버에서 합니다. 그때 맡기기 · 합치기 · 한도는 서버의 값이라, 여기서 바꾸면 서버가 바뀝니다.
   - **클라우드에서 처리**(스위치)를 켜면 claude.ai의 정기 작업이 밤마다 한 번 에이전트 차례인 피드백을 답하고 고쳐 PR을 합칩니다(맥이 꺼져 있어도). 이 컴퓨터의 자동 처리는 클라우드가 먼저 맡은 항목만 건너뜁니다. 두 컴퓨터가 같은 값을 씁니다.
   - 잘못 고쳤으면 피드백 화면의 「수정」이 다음 차례가 됩니다. 합친 새 버전으로 다시 시작하는 때는 [앱 업데이트](#/about/settings/updates)가 정합니다.
-- **알림**(스위치)은 이 브라우저에만 저장됩니다. 앱 창을 보고 있지 않을 때 에이전트가 답을 마치거나, 허락 · 계획 승인을 기다리거나, 오류로 멈추면 맥 알림을 띄우고, 누르면 그 대화가 열립니다.
+- **알림**(스위치)은 설정 › 알림 쪽에 있고(12/25 사용자 결정 「알림과 소리는 에이전트가 아니라 설정 다른 페이지에」, 전에는 이 카드 아래), 이 브라우저에만 저장됩니다. 앱 창을 보고 있지 않을 때 에이전트가 답을 마치거나, 허락 · 계획 승인을 기다리거나, 오류로 멈추면 맥 알림을 띄우고, 누르면 그 대화가 열립니다.
   - 관리자 앱의 피드백 알림은 새로 「확인 필요」가 된 항목마다 한 번이고, 누르면 피드백 화면이 열립니다.
   - **소리**(처음에는 끔)를 켜면 대화가 새로 사용자를 기다릴 때(허락 · 계획 승인, 에이전트가 묻고 끝냄) 소리가 납니다. 답을 마친 것 · 오류 · 피드백의 알림은 소리 없이 뜨고, 소리를 끄면 모든 알림이 소리 없이 뜹니다.
     - 앱 창을 보고 있지 않으면 맥 알림(윈도우 · 리눅스는 그 OS의 알림)의 기본 알림음입니다. 실제로 나는지와 어떤 소리인지는 그 컴퓨터의 알림 설정을 따릅니다.
@@ -76,7 +76,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/FeedbackAgentLine.tsx, a
   - When a server computer is set, hand-off happens on the server. Hand off, Merge and the limit are then the server's values, so changing them here changes the server.
   - Turning on **Handle in the cloud** (switch) lets a scheduled task on claude.ai answer and fix agent's-turn feedback once a night and merge the PR, even with the Macs off. Automatic handling on this computer skips only items the cloud claimed first. Both Macs share this value.
   - If a fix is wrong, Revise on the Feedback screen makes it the next turn. When the app restarts with a merged version is set by [App updates](#/about/settings/updates).
-- **Notifications** (switches) are saved only in this browser. When the user is not looking at the app window, a Mac notification appears when an agent finishes its reply, waits for approval or a plan, or stops with an error; clicking it opens the conversation.
+- **Notifications** (switches) are on the Settings › Notifications page (user decision 12/25: notifications and sound belong on their own settings page, not under Agents; before, they were below this card) and are saved only in this browser. When the user is not looking at the app window, a Mac notification appears when an agent finishes its reply, waits for approval or a plan, or stops with an error; clicking it opens the conversation.
   - In the maintainer's app, Feedback alerts come once for each item that newly needs the user's review, and open the Feedback page.
   - **Sound** (off at first) makes a sound when a conversation newly waits for the user (approval, a plan, or the agent asked and stopped). Notifications for finished replies, errors and feedback appear silently, and with Sound off every notification is silent.
     - When the user is not looking at the app window, it is the default sound of the Mac notification (on Windows and Linux, of that OS's notification). Whether it plays and which sound it is follow that computer's notification settings.

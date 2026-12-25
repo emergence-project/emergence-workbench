@@ -2,6 +2,7 @@
 // 앱이 켜져 있으면 앱에 묻고(앱 문서의 「개발 현황」과 같은 글), 아니면 스스로 모은다(dev-status-gather.mjs). 아무것도 쓰지 않는다.
 // 명세 번호를 주면 그 명세의 「건드릴 영역」이 하는 일과 겹치는지 알린다 (명세 135). 알리기만 하고 막지 않는다: 종료 값은 0이다.
 // 로컬 Claude Code의 대화 시작 훅(.claude/settings.json SessionStart)이 이 출력을 대화에 넣는다. 그래서 바깥 호출을 모두 UNTIL 안에 끝낸다.
+// 훅은 격리 밖에서 돌아, 작업 폴더의 이 파일이 아니라 origin/main의 것을 임시 폴더에 풀어 돌린다(12/25). 불러오는 파일의 폴더를 늘리면 훅의 폴더 목록도 늘린다.
 // 연구 저장소의 STATUS를 보이는 agent:status와는 다른 명령이다.
 import fs from 'node:fs'
 import os from 'node:os'

@@ -14,6 +14,7 @@ import { t as tl } from './i18n'
 import { Segmented } from './parts/Segmented'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { PaneHead } from './parts/PageHead'
+import { LibraryAgent } from './LibraryAgent'
 
 /**
  * 지식 지도 (2026-11-28 "지식 지도 방식 개선", 설계 결정 6개). 보기는 둘뿐:
@@ -149,7 +150,7 @@ export function KnowledgeMap({ topics, focus, rightOpen, onSaved }: { topics: Kn
         <div className="kg-area">{body}</div>
         <Legend fields={fields} hex={hex} states={stateCount} isolated={isolated} folded={folded} onFold={(v) => { setFolded(v); if (v) legendBtn.current?.focus() }} />
       </div>
-      {rightOpen && <InfoOrAgent ui="지식 지도 미리 보기" onSaved={onSaved}>
+      {rightOpen && <InfoOrAgent ui="지식 지도 미리 보기" onSaved={onSaved} agent={<LibraryAgent onSaved={onSaved} />}>
         <Preview t={picked ? byKey.get(picked) : undefined} nb={nb} byKey={byKey}
           focused={!!f && picked === f.key} onPick={pick} onFocus={toFocus} />
       </InfoOrAgent>}

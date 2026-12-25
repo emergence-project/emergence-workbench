@@ -2362,7 +2362,6 @@
   "다시 열 조건": "Conditions to open again",
   "다시 열기 취소": "Cancel open again",
   "고른 조건으로 다시 열기": "Open again with chosen conditions",
-  "근거 설명": "Evidence explanation",
   "환경 목록": "Environment list",
   "환경 줄": "Environment row",
   "환경 하나": "One environment",
@@ -2378,6 +2377,10 @@
   "폴더 접근": "Folder access",
   "폴더 제거": "Remove folder",
   "폴더 경로": "Folder path",
+  "파일 줄": "File line",
+  "지울 것": "To delete",
+  "에이전트 설명": "Agent says",
+  "삭제 허락 버튼": "Delete allow button",
   "명세의 정할 것": "Spec questions",
   "명세의 물음": "Spec question",
   "진행": "Progress",
@@ -2396,5 +2399,7 @@
   "다르게 정하기": "Decide differently",
   "다르게 정할 말": "Different decision text",
   "다르게 정하기 취소": "Cancel deciding differently",
-  "다르게 정하기 저장": "Save different decision"
+  "다르게 정하기 저장": "Save different decision",
+  "근거 설명": "Evidence explanation",
+  "알림 묶음": "Notifications"
 }

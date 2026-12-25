@@ -10,12 +10,12 @@ goal:
   ko: 사용자는 권한 단계 하나를 고르고, 어떤 단계에서도 늘 묻는 것과 하지 않는 것을 한 쪽에서 확인한다.
   en: The user picks one permission level and checks on one page what is always asked and never done at any level.
 summary:
-  ko: 권한 단계 · 늘 묻는 것 · 에이전트 · 자동으로 하는 일 · 알림 · 앱이 정하는 값이 차례로 있는 쪽입니다. 권한은 기존 에이전트 앱처럼 다섯 단계 가운데 하나를 고르고, 표는 판정이 쓰는 값에서 그립니다. 늘 묻는 것과 허락해도 하지 않는 것은 고정 목록입니다.
-  en: A page with, in order, Permission levels, Always asks, Agents, Automatic work, Notifications and Values the app sets. As in existing agent apps, the user picks one of five levels, and the table is drawn from the values the checks use. Always asks and Never, even when allowed are fixed lists.
+  ko: 권한 단계 · 늘 묻는 것 · 에이전트 · 자동으로 하는 일 · 앱이 정하는 값이 차례로 있는 쪽입니다. 권한은 기존 에이전트 앱처럼 다섯 단계 가운데 하나를 고르고, 표는 판정이 쓰는 값에서 그립니다. 늘 묻는 것과 허락해도 하지 않는 것은 고정 목록입니다.
+  en: A page with, in order, Permission levels, Always asks, Agents, Automatic work and Values the app sets. As in existing agent apps, the user picks one of five levels, and the table is drawn from the values the checks use. Always asks and Never, even when allowed are fixed lists.
 code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps/web/src/AgentPermTable.tsx, apps/web/src/AgentPrefs.tsx, apps/web/src/AgentAskAutoDefault.tsx, apps/web/src/AgentLimits.tsx, packages/core/src/agent-always-ask.ts, apps/server/src/agentStartTrust.ts, apps/server/src/agentTrustNarrow.ts, apps/server/src/agentReviewers.ts, apps/server/src/agentTrustSteps.test.ts]
 ---
 <!-- ko -->
-- 이 쪽은 위에서부터 권한 단계 · 늘 묻는 것 · 에이전트 · [자동으로 하는 일 · 알림](#/about/settings/automatic-work) · 앱이 정하는 값([앱에서 맡기는 대화](#/about/agents/agent-conversations))입니다.
+- 이 쪽은 위에서부터 권한 단계 · 늘 묻는 것 · 에이전트 · [자동으로 하는 일](#/about/settings/automatic-work) · 앱이 정하는 값([앱에서 맡기는 대화](#/about/agents/agent-conversations))입니다.
 - **권한 단계**는 읽기만 하는 표입니다. 다섯 단계(읽기 전용 · 묻기 · 계획(Claude만) · 편집 자동 · 자동)마다 묻지 않고 하는 것과 묻는 것을 한 줄씩 적습니다.
   - 표는 글로 박지 않고 판정이 쓰는 값(자동 허용의 처음 값 `presetAuto`와 모드, `@rw/core` `trustSteps`)에서 그립니다. 서버 시험(`agentTrustSteps.test.ts`)이 그 표를 실제 판정과 견줍니다.
   - 읽기 전용은 파일 읽기와 읽기 명령을 묻지 않고, 그 밖의 명령 · 웹은 묻고, 고치지 않습니다. 묻기는 등록한 폴더 안 파일 읽기만 묻지 않습니다. 계획은 읽기만 하다가 계획 승인 뒤 고른 단계로 갑니다. 편집 자동은 범위 안 노트 고치기와 읽기 명령까지 묻지 않습니다. 자동은 어디서든 읽기(비밀이 든 곳 빼고) · 작업 폴더 안 고치기와 명령 · 웹을 묻지 않습니다. 맥에서 격리가 걸린 대화는 어느 단계에서도 [환경의 폴더](#/about/promises/command-sandbox) 밖을 읽지 않습니다(12/25).
@@ -80,7 +80,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
   - 출처: 12/23 사용자 「권한 메뉴 안 스위치로 승인, 진행」 (명세 112)
 
 <!-- en -->
-- From the top, this page has Permission levels, Always asks, Agents, [Automatic work and Notifications](#/about/settings/automatic-work), and Values the app sets ([Conversations started from the app](#/about/agents/agent-conversations)).
+- From the top, this page has Permission levels, Always asks, Agents, [Automatic work](#/about/settings/automatic-work), and Values the app sets ([Conversations started from the app](#/about/agents/agent-conversations)).
 - **Permission levels** is a read-only table. For each of the five levels (Read only, Ask, Plan (Claude only), Auto edit, Auto) one row says what runs without asking and what asks.
   - The table is not written out by hand: it is drawn from the values the checks use (the first values of Allow without asking, `presetAuto`, and the mode; `trustSteps` in `@rw/core`). A server test (`agentTrustSteps.test.ts`) compares it with the real checks.
   - Read only runs file reads and read commands without asking, asks for other commands and the web, and never edits. Ask runs only file reads in registered folders without asking. Plan only reads until the plan is approved, then follows the level picked when approving. Auto edit also runs editing notes in scope and read commands without asking. Auto reads anywhere (except places with secrets) and runs changes and commands inside the work folder and the web without asking. On a Mac, a conversation inside the isolation never reads outside [its environment's folders](#/about/promises/command-sandbox), whatever the level (12/25).

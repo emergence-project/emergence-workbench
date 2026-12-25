@@ -13,13 +13,23 @@ const asking = new Set<string>()
  * 프로젝트를 열면 그 프로젝트의 주 대화가 없을 때 만들어 둔다 (12/15 사용자 결정, 서버 ensureMain). 돌리지는 않는다: 기본 점검은 사용자가 처음 열 때(useOpenMain).
  * 열 때마다 묻는다(서버가 열린 주 대화가 있으면 아무것도 하지 않는다): 주 대화를 지우거나 보관한 뒤 다시 열면 창을 새로 고치지 않아도 새로 생긴다
  */
-export function useProjectMain(rid: string | null) {
+export function useProjectMain(rid: string | null, library = false) {
   const client = useQueryClient()
   useEffect(() => {
-    if (!rid || rid === APP_RID || rid === CENTRAL_RID || rid === LIBRARY_RID || asking.has(rid)) return
+    if (!rid || rid === APP_RID || rid === CENTRAL_RID || (rid === LIBRARY_RID && !library) || asking.has(rid)) return
     asking.add(rid)
     void agentChatsApi.ensureMain(rid).then((r) => { if (r.chat) void client.invalidateQueries({ queryKey: qk.agentChats }) }, () => undefined).finally(() => asking.delete(rid))
-  }, [rid, client])
+  }, [rid, library, client])
+}
+
+/** 지식 · 논문 · 그림 화면 (지식 라이브러리에 속한 화면) */
+const LIBRARY_PAGES = new Set(['library', 'kmap', 'study', 'shelf', 'figures'])
+/**
+ * 지식이나 논문 화면을 열면 지식 라이브러리의 주 대화가 없을 때 만들어 둔다 (12/25 사용자 결정 「지식 주 대화 하나가 문헌도 맡는다」).
+ * 라이브러리 폴더를 정한 앱에서만 (없으면 대화가 일할 곳이 없다)
+ */
+export function useLibraryMain(page: string, ready: boolean) {
+  useProjectMain(ready && LIBRARY_PAGES.has(page) ? LIBRARY_RID : null, true)
 }
 
 /** 아직 열어 보지 않은 주 대화를 처음 열면 기본 점검을 시작한다 (12/15 사용자 결정 「주 대화를 처음 열 때」, 서버 openMain). 한 번만 부른다 */

@@ -75,11 +75,29 @@ export function leanDirFor(cwd: string, configDir: string, root = agentCacheDir(
 /** 명령이 받는 환경 변수. MATHLIB_CACHE_DIR: 미리 지은 Mathlib 파일을 받는 자리 (정하지 않으면 격리가 막는 ~/.cache/mathlib) */
 export const leanEnv = (dir: string): Record<string, string> => ({ RW_LEAN_DIR: dir, MATHLIB_CACHE_DIR: path.join(dir, 'mathlib-cache') })
 
-/** Lean 프로젝트인지: 맨 위나 한 단계 아래 폴더에 lakefile · lean-toolchain이 있다. 격리 안내의 Lake 문단을 이런 저장소에만 준다 (안내 글이 Lean을 쓰지 않는 연구에 늘지 않게) */
+/** Lean 프로젝트인지: 맨 위부터 세 단계 아래까지 lakefile · lean-toolchain이 있다 (예: code/lean/lakefile.lean).
+ *  격리 안내의 Lake 문단을 이런 저장소에만 준다 (안내 글이 Lean을 쓰지 않는 연구에 늘지 않게). 숨은 폴더 · 꾸러미 폴더와 링크는 따라가지 않고,
+ *  대화를 열 때마다 부르므로 폴더를 LEAN_SCAN개까지만 본다 */
+const LEAN_MARKS = ['lakefile.lean', 'lakefile.toml', 'lean-toolchain']
+const LEAN_SKIP = new Set(['node_modules', 'build', 'dist', 'venv', '__pycache__'])
+const LEAN_DEPTH = 3, LEAN_SCAN = 400
 export function isLeanProject(repo: string): boolean {
-  const marks = ['lakefile.lean', 'lakefile.toml', 'lean-toolchain']
-  const has = (dir: string) => marks.some((m) => fs.existsSync(path.join(dir, m)))
-  try {
-    return has(repo) || fs.readdirSync(repo, { withFileTypes: true }).some((e) => e.isDirectory() && !e.name.startsWith('.') && has(path.join(repo, e.name)))
-  } catch { return false }
+  // 너비 우선: 넓은 폴더 하나가 셀 몫을 다 써서 얕은 Lean 폴더를 가리지 않게
+  let level = [repo], left = LEAN_SCAN
+  for (let depth = 0; depth <= LEAN_DEPTH && level.length; depth++) {
+    const next: string[] = []
+    for (const dir of level) {
+      if (left-- <= 0) return false
+      let entries: fs.Dirent[]
+      try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { continue }
+      if (entries.some((e) => (e.isFile() || e.isSymbolicLink()) && LEAN_MARKS.includes(e.name))) return true
+      for (const e of entries) if (e.isDirectory() && !e.name.startsWith('.') && !LEAN_SKIP.has(e.name)) next.push(path.join(dir, e.name))
+    }
+    level = next
+  }
+  return false
 }
+
+/** 사용자의 말에 Lean이 나오는지: 아직 Lean이 없는 저장소에서 처음 Lean을 놓는 차례 (lake init · Mathlib 받기)에도 Lake 문단을 준다.
+ *  대화를 여는 말에만 듣는다 (안내는 대화를 열 때 한 번 만든다) */
+export const mentionsLean = (text: string): boolean => /\b(lean4?|lake(file)?|mathlib4?)\b/i.test(text)
