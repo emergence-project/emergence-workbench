@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { CENTRAL_ASK, centralConfirmation } from '@rw/core'
+import { CENTRAL_ASK, centralConfirmation, doneLineChecked, doneLineMark, partlyDone } from '@rw/core'
 import type { FeedbackItem } from './api'
-import { confirmOnly, primaryOf, rowState, stageOf } from './feedbackRowState'
+import { APP_STAGE, confirmOnly, passedLabel, primaryOf, rowState, stageDone, stageOf } from './feedbackRowState'
 
 const NOW = new Date('2026-10-31T12:00').getTime()
 const entry = (key: string, overrides: Partial<FeedbackItem> = {}): FeedbackItem => ({
@@ -24,11 +24,32 @@ describe('피드백 상태 이름 (12/2 시안 2절: 내가 할 일)', () => {
   it('완료 조건이 남은 반영은 일부 반영이고 주 버튼은 진행, 다 되면 반영 확인 (12/23 피드백)', () => {
     const fixed = (...pr: boolean[]) => entry('반영', { status: { state: '반영', note: '수정 완료 (#940)', handled_at: AT, done_when: pr.map((ok, i) => ({ text: `조건 ${i}`, ...(ok ? { pr: true } : {}) })) } })
     const part = rowState(fixed(true, true, false), undefined, NOW)
-    expect(part).toEqual({ state: '일부 반영', mine: true, extra: '2/3' })
+    expect(part).toEqual({ state: '일부 반영', mine: true, extra: 'PR 2/3' })
     expect(primaryOf(part)).toBe('진행')
     expect(confirmOnly(part)).toBe(false)
     expect(stageOf(fixed(true, false), part)).toEqual({ now: 4, mine: true })
     expect(rowState(fixed(true, true), undefined, NOW)).toEqual({ state: '반영 확인', mine: true, extra: '#940' })
+  })
+  it('수 · ✓ · 단계 줄 「앱에 반영」이 한 규칙 (12/25 피드백 13:44 「일부 반영 9/10인데 체크가 하나도 없어」)', () => {
+    const done = [...Array.from({ length: 9 }, (_, i) => ({ text: `조건 ${i}`, pr: true as const })), { text: '남은 조건' }]
+    const fixed = (inApp?: boolean) => entry('반영', { inApp, status: { state: '반영', note: '수정 완료 (#940)', handled_at: AT, done_when: done } })
+    // 수는 PR에서 통과한 줄이라고 이름을 붙인다: ✓ 수가 아니다 (표는 좁아 「PR 9/10」, 단계 줄 · 폰은 「PR 통과 9/10」)
+    expect(passedLabel(partlyDone(fixed())!)).toBe('PR 통과 9/10')
+    expect(rowState(fixed(), undefined, NOW).extra).toBe('PR 9/10')
+    expect(partlyDone(fixed())).toEqual({ met: 9, total: 10 })
+    const checks = (e: FeedbackItem) => e.status!.done_when!.filter((d) => doneLineChecked(doneLineMark(d, { inApp: e.inApp }))).length
+    for (const inApp of [undefined, false]) {
+      const e = fixed(inApp)
+      expect(checks(e)).toBe(0)
+      const st = stageOf(e, rowState(e, undefined, NOW))!
+      expect(stageDone(e, st, APP_STAGE)).toBe(false)
+      expect(stageDone(e, st, 2)).toBe(true)
+    }
+    const shipped = fixed(true)
+    expect(checks(shipped)).toBe(9)
+    expect(stageDone(shipped, stageOf(shipped, rowState(shipped, undefined, NOW))!, APP_STAGE)).toBe(true)
+    // 수는 앱에 들어 있든 아니든 같다 (PR에서 통과한 줄은 업데이트를 기다릴 뿐 남은 일이 아니다, 12/23)
+    expect(rowState(shipped, undefined, NOW).extra).toBe('PR 9/10')
   })
   it('에이전트 차례: 맡은 대화가 일하면 만드는 중(PR #n), 아니면 에이전트 차례. 끝나면 끝남', () => {
     const fresh = entry('새것')

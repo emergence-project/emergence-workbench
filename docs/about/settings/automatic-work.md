@@ -31,6 +31,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/
   - 잘못 고쳤으면 피드백 화면의 「수정」이 다음 차례가 됩니다. 합친 새 버전으로 다시 시작하는 때는 [앱 업데이트](#/about/settings/updates)가 정합니다.
 - **알림**(스위치)은 설정 › 알림 쪽에 있고(12/25 사용자 결정 「알림과 소리는 에이전트가 아니라 설정 다른 페이지에」, 전에는 이 카드 아래), 이 브라우저에만 저장됩니다. 앱 창을 보고 있지 않을 때 에이전트가 답을 마치거나, 허락 · 계획 승인을 기다리거나, 오류로 멈추면 맥 알림을 띄우고, 누르면 그 대화가 열립니다.
   - 관리자 앱의 피드백 알림은 새로 「확인 필요」가 된 항목마다 한 번이고, 누르면 피드백 화면이 열립니다.
+  - 맥 앱 창(데스크톱 앱)에는 알림 플러그인이 없어 맥 알림이 아직 뜨지 않습니다(12/25 피드백). 그 창의 설정 › 알림은 브라우저 사이트 설정 안내 대신 이 사실과, 상단바의 알림 종 · 레일의 수 · 소리로 알린다는 것을 보입니다.
   - **소리**(처음에는 끔)를 켜면 대화가 새로 사용자를 기다릴 때(허락 · 계획 승인, 에이전트가 묻고 끝냄) 소리가 납니다. 답을 마친 것 · 오류 · 피드백의 알림은 소리 없이 뜨고, 소리를 끄면 모든 알림이 소리 없이 뜹니다.
     - 앱 창을 보고 있지 않으면 맥 알림(윈도우 · 리눅스는 그 OS의 알림)의 기본 알림음입니다. 실제로 나는지와 어떤 소리인지는 그 컴퓨터의 알림 설정을 따릅니다.
     - 앱 창을 보고 있거나 대화 알림을 껐거나 알림이 막혀 OS 알림이 뜨지 않으면 앱이 짧은 두 음을 냅니다.
@@ -78,6 +79,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/
   - If a fix is wrong, Revise on the Feedback screen makes it the next turn. When the app restarts with a merged version is set by [App updates](#/about/settings/updates).
 - **Notifications** (switches) are on the Settings › Notifications page (user decision 12/25: notifications and sound belong on their own settings page, not under Agents; before, they were below this card) and are saved only in this browser. When the user is not looking at the app window, a Mac notification appears when an agent finishes its reply, waits for approval or a plan, or stops with an error; clicking it opens the conversation.
   - In the maintainer's app, Feedback alerts come once for each item that newly needs the user's review, and open the Feedback page.
+  - The Mac app window (desktop app) has no notification plugin, so Mac notifications do not show there yet (12/25 feedback). In that window Settings › Notifications says so instead of pointing to the browser's site settings, and says alerts come through the bell on the top bar, the counts on the rail and the sound.
   - **Sound** (off at first) makes a sound when a conversation newly waits for the user (approval, a plan, or the agent asked and stopped). Notifications for finished replies, errors and feedback appear silently, and with Sound off every notification is silent.
     - When the user is not looking at the app window, it is the default sound of the Mac notification (on Windows and Linux, of that OS's notification). Whether it plays and which sound it is follow that computer's notification settings.
     - When no OS notification appears (the user is looking at the app window, Conversation alerts is off, or notifications are blocked), the app plays two short tones.
