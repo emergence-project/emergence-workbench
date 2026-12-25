@@ -14,6 +14,7 @@ summary:
   en: Add several Claude and Codex accounts; one rule decides which account a conversation runs on. The account picked in that conversation, else the default account in Settings (Central has its own), else this computer. The account in use always shows on the model button of the input box.
 code:
   - apps/server/src/claudeAccounts.ts
+  - apps/server/src/accountRemove.ts
   - apps/server/src/routes/claudeAccounts.ts
   - apps/web/src/ClaudeAccountsSettings.tsx
   - apps/web/src/AgentAccountTable.tsx
