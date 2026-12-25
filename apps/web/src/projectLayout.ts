@@ -15,7 +15,7 @@ export const PROJECT_WIDGETS: readonly ProjectWidget[] = [
   { id: 'intro', title: t('프로젝트 소개', 'Project intro'), desc: t('제목 · 설명 · 성격 · 분야', 'Title, description, kind, fields'), ui: '프로젝트 소개 위젯', size: { w: 2, h: 2 }, min: { w: 2, h: 2 }, at: { x: 0, y: 0 }, wide: { size: { w: 3, h: 2 }, at: { x: 0, y: 0 } } },
   // 배치를 저장한 사용자에게는 소개를 밀지 않고 그 아래에 끼운다 (under)
   { id: 'judge', title: t('결과 판정', 'Results to judge'), desc: t('내 차례 작업', 'Tasks that are your turn'), ui: '결과 판정 위젯', size: { w: 2, h: 2 }, min: { w: 1, h: 2 }, at: { x: 2, y: 0 }, wide: { size: { w: 2, h: 2 }, at: { x: 3, y: 0 } }, under: 'intro' },
-  { id: 'work', title: t('확인할 것', 'To check'), desc: t('검토 대기 · 에이전트 고침 · 멈춤', 'Awaiting review, agent edits, blocked'), ui: '확인할 것 위젯', size: { w: 2, h: 2 }, min: { w: 1, h: 2 }, at: { x: 2, y: 2 }, wide: { size: { w: 2, h: 2 }, at: { x: 3, y: 4 } } },
+  { id: 'work', title: t('확인할 것', 'To check'), desc: t('검토 대기 · 에이전트 고침 · 멈춤', 'Awaiting review, agent edits, blocked'), ui: '확인 항목 위젯', size: { w: 2, h: 2 }, min: { w: 1, h: 2 }, at: { x: 2, y: 2 }, wide: { size: { w: 2, h: 2 }, at: { x: 3, y: 4 } } },
   { id: 'todo', title: t('할 일', 'To-do'), desc: t('남은 할 일', 'Open to-dos'), ui: '할 일 위젯', size: { w: 2, h: 2 }, min: { w: 1, h: 2 }, at: { x: 0, y: 2 }, wide: { size: { w: 2, h: 2 }, at: { x: 3, y: 2 } } },
   {
     id: 'topics', title: t('주제', 'Topics'), desc: t('주제 카드 · 목록', 'Topic cards or list'), ui: '주제 위젯', size: { w: 4, h: 3 }, min: { w: 2, h: 3 }, at: { x: 0, y: 4 }, wide: { size: { w: 3, h: 4 }, at: { x: 0, y: 2 } },

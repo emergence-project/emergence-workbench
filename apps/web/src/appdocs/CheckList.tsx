@@ -39,7 +39,7 @@ export function CheckList({ model, path, spec, from, at }: { model: DocsModel; p
   const { left, picked } = userChecks(spec), [on, set] = useState(left.length === 1 || left.some((c) => c.id === at))
   if (!left.length && !picked.length) return null
   const can = model.editable && !from
-  return <Sec ui="확인할 것" name={<>{left.length > 0 && <span className="turn-dot" aria-hidden />} {t('확인할 것', 'To check')}</>} n={left.length} act={<Fold on={on} set={set} />}>
+  return <Sec ui="확인 항목" name={<>{left.length > 0 && <span className="turn-dot" aria-hidden />} {t('확인할 것', 'To check')}</>} n={left.length} act={<Fold on={on} set={set} />}>
     {on && <ul className="info-list ag-plain">{[...left, ...picked].map((c) => <Line key={`${c.id}:${c.sum}`} model={model} path={path} c={c} can={can} here={c.id === at} />)}</ul>}
   </Sec>
 }
@@ -52,7 +52,7 @@ function Line({ model, path, c, can, here }: { model: DocsModel; path: string; c
   const pick = { path, id: c.id, sum: c.sum }, picked = c.confirmed || c.rejected, unsure = unsureOf(c)
   const stuck = model.writes.some((w) => w.state === 'blocked' && w.path === path && w.did.includes('confirm'))
   const reject = async () => { if (words.trim() && !busy && await mark({ op: 'reject', ...pick, words }, t('「아님」으로 적었습니다', 'Written as not right'))) { setNo(false); setWords('') } }
-  return <li ref={line} className="ad-check" data-ui="확인할 것 줄" data-ui-item={c.id} aria-current={here || undefined}>
+  return <li ref={line} className="ad-check" data-ui="확인 항목 줄" data-ui-item={c.id} aria-current={here || undefined}>
     <div><b>{c.id}</b> {c.text}</div>
     {unsure && <div className="ad-line-sub" data-ui="확인 못 함">{t('다른 에이전트가 확인 못 함', 'Another agent could not check it')}: {unsure}</div>}
     {c.how && <div className="ad-line-sub" data-ui="해 보는 방법">{c.how.draft && <><Tag line dim>{t('초안', 'Draft')}</Tag> </>}{t('해 보기', 'Try')}: {c.how.text}</div>}

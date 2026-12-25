@@ -150,7 +150,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
     },
   ].filter((g) => g.count > 0)
   // 확인할 것이 하나도 없으면 빈 글 한 줄
-  const checkShown: NowGroupSpec[] = checkGroups.length ? checkGroups : [{ key: 'none', title: t('확인할 것', 'To check'), count: 0, ui: '확인할 것 없음', rows: [], empty: t('확인할 것이 없습니다.', 'Nothing to check.') }]
+  const checkShown: NowGroupSpec[] = checkGroups.length ? checkGroups : [{ key: 'none', title: t('확인할 것', 'To check'), count: 0, ui: '확인 항목 없음', rows: [], empty: t('확인할 것이 없습니다.', 'Nothing to check.') }]
   const checkTotal = checkGroups.reduce((n, g) => n + g.count, 0)
   // 「모두 보기 ›」: 묶음이 하나면 그 묶음의 화면(멈춤만이면 기록), 섞여 있으면 지금까지처럼 기록
   const openCheck = (checkGroups.length === 1 ? checkGroups[0]!.onMore : undefined) ?? (() => go({ page: 'records', rid }))

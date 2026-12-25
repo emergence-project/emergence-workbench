@@ -26,6 +26,8 @@ afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 const read = (file: string) => fs.readFileSync(appFile(file), 'utf8')
 const IN_APP = GUIDE_KINDS.filter((k) => k !== 'outside')
 const heads = (md: string) => readForms(md).map((f) => f.name)
+/** 「확인할 것」은 화면 위젯의 이름이면서 칸 이름이다 (12/25 사용자 결정). 사전은 같은 이름을 두 번 두지 않아 화면 항목 하나가 둘을 맡는다 */
+const isField = (n: { name: string; kind?: string | undefined }) => n.kind === 'field' || n.name === '확인할 것'
 /** 칸 이름 열여섯 밖의 칸: 뜻이 같은 이름이 없는 것만 */
 const EXTRA = ['과정', '사용자 의견', '불편했던 점']
 
@@ -55,7 +57,7 @@ describe('양식의 정본', () => {
     expect(names).toHaveLength(16)
     const known = [...names, ...EXTRA]
     for (const f of readForms(formsText())) expect(f.fields.map((x) => x.name).filter((n) => !known.includes(n)), f.name).toEqual([])
-    expect(readNames(appFile(''))!.names.filter((n) => n.kind === 'field').map((n) => n.name)).toEqual(names)
+    expect(readNames(appFile(''))!.names.filter(isField).map((n) => n.name)).toEqual(names)
   })
 
   it('GitHub PR 양식의 칸은 「PR 설명」의 칸과 같다', () => {
@@ -146,7 +148,7 @@ describe('피할 칸 이름을 쓰지 않는다 (명세 133 C37)', () => {
     'apps/web/src/aboutFigures.tsx 처리': '흐름 그림의 단계다',
     'apps/web/src/plugins/verification/VerificationPage.tsx 범위': '보일 프로젝트를 고르는 거르개다',
   }
-  const avoided = readNames(appFile(''))!.names.filter((n) => n.kind === 'field').flatMap((n) => (n.avoid?.ko ?? []).map((a) => a.replace('(칸 이름으로)', '')))
+  const avoided = readNames(appFile(''))!.names.filter(isField).flatMap((n) => (n.avoid?.ko ?? []).filter((a) => n.kind === 'field' || a.endsWith('(칸 이름으로)')).map((a) => a.replace('(칸 이름으로)', '')))
   const files = (dir: string, end: RegExp): string[] => fs.readdirSync(appFile(dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(`${dir}/${e.name}`, end) : end.test(e.name) && !/\.test\./.test(e.name) ? [`${dir}/${e.name}`] : []))
 
   it('양식 · 명세 규칙 · 스킬 · PR 양식 · 지시문', () => {

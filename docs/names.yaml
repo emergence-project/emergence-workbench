@@ -383,6 +383,16 @@ names:
       ko: [열린 물음(칸 이름으로)]
       en: ["open question (as a field name)"]
     source: 명세 133 PR 6c
+  - name: "확인할 것"
+    en: "To check"
+    kind: screen
+    meaning:
+      ko: "사용자가 직접 볼 것. 프로젝트 첫 화면의 위젯(검토를 기다리는 노트 · 에이전트 고침 · 멈춘 것), 앱 문서에서 사용자가 확인할 조건, 명세와 결과 보고의 칸 이름이 같습니다"
+      en: "What the user looks at in person: the widget on the project home screen (notes awaiting review, agent edits and blocked items), the conditions the user checks in App docs, and the field of a spec and of a result report"
+    avoid:
+      ko: ["작업 패널", "작업 칸", "볼 것(칸 이름으로)"]
+      en: ["work panel", "to review (as a field name)"]
+    source: 12/6 사용자 결정으로 「작업」 위젯을 둘로 나눔. 명세 114. 명세 133 PR 6c. 12/25 사용자 결정으로 한 이름
   - name: 남은 일
     en: remaining work
     kind: field
@@ -541,16 +551,6 @@ names:
       ko: ["칸", "지금 칸", "다른 칸", "옆 칸", "왼쪽 칸", "오른쪽 칸"]
       en: []
     source: 디자인 시스템 5절 용어표 (10/7)
-  - name: "확인할 것"
-    en: "To check"
-    kind: screen
-    meaning:
-      ko: "사용자가 직접 볼 것. 프로젝트 첫 화면의 위젯(검토를 기다리는 노트 · 에이전트 고침 · 멈춘 것), 앱 문서에서 사용자가 확인할 조건, 명세와 결과 보고의 칸 이름이 같습니다"
-      en: "What the user looks at in person: the widget on the project home screen (notes awaiting review, agent edits and blocked items), the conditions the user checks in App docs, and the field of a spec and of a result report"
-    avoid:
-      ko: ["작업 패널", "작업 칸", "볼 것(칸 이름으로)"]
-      en: ["work panel", "to review (as a field name)"]
-    source: 12/6 사용자 결정으로 「작업」 위젯을 둘로 나눔. 명세 114. 명세 133 PR 6c. 12/25 사용자 결정으로 한 이름
   - name: "할 일"
     en: "To-do"
     kind: screen

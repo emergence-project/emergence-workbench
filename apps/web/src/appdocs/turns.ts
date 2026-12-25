@@ -84,7 +84,7 @@ export const TURN: { kind: DocTurn['kind']; ui: string; name: string; note?: str
   { kind: 'approve', ui: '승인할 글', name: t('승인할 글', 'To approve') },
   { kind: 'stuck', ui: '막힌 PR', name: t('막힌 PR', 'Blocked pull requests'), note: t('저장한 글이 합쳐지지 않았습니다', 'Saved text that was not merged') },
   { kind: 'ask', ui: '정할 것', name: t('정할 것', 'To decide'), note: t('답해야 일이 이어집니다', 'Work waits for your answer') },
-  { kind: 'check', ui: '확인할 것', name: t('확인할 것', 'To check'), note: t('다 만든 것을 써 봅니다', 'Try what has been built') },
+  { kind: 'check', ui: '확인 항목', name: t('확인할 것', 'To check'), note: t('다 만든 것을 써 봅니다', 'Try what has been built') },
   { kind: 'mine', ui: '내가 할 일', name: t('내가 할 일', 'My to-dos'), note: t('에이전트가 대신할 수 없습니다', 'Agents cannot do these for you') },
 ]
 export const turnCount = (turns: readonly DocTurn[]) => turns.reduce((sum, x) => sum + x.n, 0)
