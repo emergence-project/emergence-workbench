@@ -4,6 +4,7 @@ import { AppInfo } from './AppInfo'
 import { AppUpdate, useBundledApp } from './AppUpdate'
 import { AGENT_SUB_NAME, AgentSettings } from './AgentSettings'
 import { FeatureSettings } from './FeatureSettings'
+import { AlertSettings } from './AlertSettings'
 import { SyncSettings } from './SyncSettings'
 import { RepoSettings } from './ReposPage'
 import { BackupSettings } from './BackupSettings'
@@ -67,6 +68,8 @@ export const SETTINGS_PARTS = [
   { key: 'features', label: t('기능', 'Features') },
   { key: 'library', label: t('라이브러리 관리', 'Library') },
   { key: 'screen', label: t('화면', 'Display') },
+  // 알림 (12/25): 에이전트 쪽에서 옮긴 대화 알림 · 피드백 알림 · 소리
+  { key: 'alerts', label: t('알림', 'Notifications') },
   { key: 'latex', label: 'LaTeX' },
   // 고급 (12/2 공개 배포 준비 「기본은 맥 한 대 혼자 쓰기」): 하위 줄 「여러 기기로 쓰기」 · 「폰에서 보기」(켰을 때만)
   { key: 'advanced', label: t('고급', 'Advanced') },
@@ -252,6 +255,11 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
             {show('agents') && agentSub !== 'rules' && <section data-ui="에이전트 묶음" data-sub={agentSub}>
               <SecHead><h2>{AGENT_SUB_NAME[agentSub](multi)}</h2></SecHead>
               <AgentSettings sub={agentSub} onSaved={onSaved} />
+            </section>}
+
+            {show('alerts') && <section data-ui="알림 묶음">
+              <SecHead><h2>{t('알림', 'Notifications')}</h2></SecHead>
+              <AlertSettings />
             </section>}
 
             {show('features') && <section data-ui="기능 묶음">
