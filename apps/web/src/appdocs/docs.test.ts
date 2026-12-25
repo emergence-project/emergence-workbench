@@ -1,0 +1,279 @@
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { firstHeading, isProtected, protectedPaths, readSpecDoc, specFrontMatter, SPEC_STATES } from '@rw/core'
+import type { AboutIndex } from '@rw/core/contract/aboutIndex'
+import { aboutAreas } from '@rw/core/contract/aboutIndex'
+import type { AppDocs, AppDraft } from '../api'
+import { ABOUT_INDEX } from '../about/pages'
+import { ABOUT_PARTS } from '../aboutContent'
+import { ABOUT_MD, GUIDE_OF } from '../about/md'
+import { aboutPlaceOf } from '../about/places'
+import { guidePageOf, guideRoute, guideSubs } from '../agentGuideNames'
+import { href, parseRoute } from '../router'
+import { renderObsidian } from '../ObsidianMarkdown'
+import { conditionItem } from './DocView'
+import { placeOfRoute } from './DocsSide'
+import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
+import { aboutPath, attachments, dateless, docsModel, matches, notesByMonth, sortSpecs, splitSpecs, type DocsModel, type ItemCard, type SpecRow } from './model'
+import { charCount, docText, linkedPath, readVision, splitDecisions, splitOwn, withoutRepeats } from './text'
+
+// 이 저장소의 실제 글로 본다 (서버 appDocs.ts와 같은 규칙으로 읽는다). 영역의 이름과 글의 수는 적지 않는다: 글을 더해도 이 시험은 그대로다
+const ROOT = path.resolve(import.meta.dirname, '../../../..')
+const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((f) => f && fs.existsSync(path.join(ROOT, f)))
+const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8')
+const locks = protectedPaths(read('.agents/rules/development.md'))
+const isSpec = (p: string) => /^\.agents\/(goals|specs)\//.test(p) && !p.endsWith('/README.md')
+const list: AppDocs = {
+  source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks, drafts: [], prs: { at: null, error: null }, todo: { mine: [], asks: [] }, ...CALM,
+  docs: files.filter((f) => f.endsWith('.md') && (f === 'AGENTS.md' || /^(\.agents|docs|apps\/web\/src\/about)\//.test(f))).map((p) => {
+    const text = read(p), spec = isSpec(p) ? readSpecDoc(text, { file: p, comparedText: text }) : null, { fields, body } = specFrontMatter(text)
+    return { path: p, title: { ko: spec?.title ?? fields.title ?? firstHeading(body) ?? p }, summary: null, updated: null, locked: isProtected(p, locks), spec, highRisk: false, risk: [], chars: text.length }
+  }),
+}
+const model = docsModel({ list, index: ABOUT_INDEX, about: ABOUT_PARTS, lang: 'ko', moved: GUIDE_OF })
+const withDocs = (o: Partial<AppDocs>) => docsModel({ list: { ...list, ...o }, index: ABOUT_INDEX, about: ABOUT_PARTS, lang: 'ko' })
+const under = (dir: string) => files.filter((f) => f.startsWith(`${dir}/`) && f.endsWith('.md'))
+const name = (it: ItemCard) => (it.kind === 'doc' ? it.title : it.name)
+/** 탭마다 첫 화면과 그 묶음에서 열 수 있는 글 */
+const opens = (m: DocsModel) => m.tabs.flatMap(({ id }) => {
+  const raw = m.raw(id)!
+  return [
+    ...m.groups(id).flatMap((g) => g.items).flatMap((it) => (it.kind === 'doc' ? [it.path] : it.docs.map((d) => d.path))),
+    ...(raw.file ? [raw.file] : []), ...(raw.head && m.head(id) ? [raw.head] : []),
+    ...(raw.folder ? (m.rows(id).length ? m.rows(id).map((r) => r.path) : m.inFolder(raw.folder).map((d) => d.path)) : []),
+    ...(id === 'about' ? m.aboutGroups.flatMap((g) => g.pages).flatMap((p) => p.docs.map((d) => d.card.path)) : []),
+  ]
+})
+
+describe('앱 문서의 탭과 상자 (명세 133 PR 2a)', () => {
+  it('목차에 적은 글과 폴더가 저장소에 있다 (비전은 초안일 수 있다)', () => {
+    const at = ABOUT_INDEX.tabs.flatMap((x) => [x.folder, x.file, ...(x.groups ?? []).flatMap((g) => g.items.map((it) => (typeof it === 'string' ? it : it.folder)))])
+      .concat(ABOUT_INDEX.groups.flatMap((g) => g.pages.flatMap((p) => p.files ?? [])))
+    for (const p of at) if (p) expect(files.some((f) => f === p || f.startsWith(`${p}/`)), p).toBe(true)
+  })
+  it('C3 · C14 모든 탭의 글이 열리고, 한 글은 한 번만 보인다', () => {
+    const all = opens(model)
+    expect(all.filter((p, i) => all.indexOf(p) !== i)).toEqual([])
+    for (const p of all) expect(model.placeOf(p), p).toBeDefined()
+    // 명세 · 목표 · 작업 기록 · 지침의 글은 하나도 빠지지 않는다
+    for (const p of [...under('.agents/specs'), ...under('.agents/goals'), ...under('.agents/notes'), ...under('.agents/rules'), ...under('.agents/skills')].filter((p) => !p.endsWith('README.md'))) expect(all, p).toContain(p)
+  })
+  it('C14 규칙 · 스킬과 짝인 소개 절은 지침 글 하나로만 보이고, 옛 소개 주소와 설정 주소는 그 자리로 간다', () => {
+    const all = opens(model), guides = [...under('.agents/rules'), ...under('.agents/skills')].filter((p) => !p.endsWith('README.md'))
+    // 머리말 source: · skill:이 기준이다. 규칙과 스킬마다 짝이 하나 있다
+    expect([...ABOUT_MD].filter(([, m]) => m.source || m.skill).map(([key]) => key).sort()).toEqual([...GUIDE_OF.keys()].sort())
+    // 개발 기간 규칙은 짝이 없다: 앱 소개에 보이지 않고, 한 줄 설명을 제 머리말에 가진다
+    expect([...GUIDE_OF.values()].sort()).toEqual(guides.filter((p) => !p.endsWith('/dev-period.md')).sort())
+    for (const [key, to] of GUIDE_OF) {
+      const old = aboutPath(key), at = aboutPlaceOf(key)!
+      expect(all, key).not.toContain(old)
+      expect(all.filter((p) => p === to), key).toHaveLength(1)
+      expect(model.routeOf(old), key).toEqual({ page: 'docs', view: 'doc', id: to })
+      expect(placeOfRoute(model, { page: 'about', part: at.part, anchor: at.anchor }), key).toMatchObject({ tab: 'guides' })
+      expect(model.pairedAbout(to)).toBe(key)
+    }
+    expect(parseRoute('#/settings/agents/guides')).toEqual({ page: 'docs', view: 'guides' })
+    // 지침을 다루는 법은 이 탭에만 있다
+    const about = model.groups('guides').flatMap((g) => g.items).flatMap((it) => (it.kind === 'doc' && it.path.startsWith('docs/about/') ? [it.path] : []))
+    expect(about).toHaveLength(4)
+    for (const p of about) expect(all.filter((x) => x === p), p).toHaveLength(1)
+  })
+  it('에이전트 지침의 화면마다 주소가 하나다', () => {
+    for (const id of ['central', 'project', 'app', 'outside', 'forms', 'rules', 'skills', 'manage', 'locks']) {
+      const to = guidePageOf(id)!, route = guideRoute(to)
+      expect(parseRoute(href(route)), id).toEqual({ page: 'docs', view: 'guides', id })
+      expect(placeOfRoute(model, route), id).toEqual({ tab: 'guides', ...((to.kind === 'env' || id === 'forms') && { row: id }) })
+      if (to.kind === 'bundle') expect(model.bundle('guides', id)?.docs.length, id).toBeGreaterThan(0)
+    }
+    expect(guidePageOf('nowhere')).toBeUndefined()
+    // 왼쪽 하위 줄을 누르면 그 줄이 켜진다
+    const agents = { path: 'AGENTS.md', title: { ko: 'a', en: 'a' }, summary: null, envs: [], about: null }
+    for (const s of guideSubs({ envs: [], docs: { agents, forms: [{ ...agents, path: '.agents/forms/README.md' }], rules: [], skills: [], design: null, manage: [], about: [] } })) expect(placeOfRoute(model, s.to.kind === 'doc' ? model.routeOf(s.to.path) : guideRoute(s.to))?.row).toBe(s.key)
+  })
+  it('양식 하나였던 옛 글과 폴더의 주소는 「양식」 화면을 열고, 양식 하나는 그 글을 연다', () => {
+    for (const old of ['.agents%2Fforms.md', '.agents/forms.md', '.agents%2Fforms', '.agents%2Fforms%2F']) expect(parseRoute(`#/docs/doc/${old}`), old).toEqual({ page: 'docs', view: 'guides', id: 'forms' })
+    for (const p of under('.agents/forms')) {
+      expect(parseRoute(href(model.routeOf(p)!)), p).toEqual({ page: 'docs', view: 'doc', id: p })
+      expect(placeOfRoute(model, model.routeOf(p)!), p).toMatchObject({ tab: 'guides', row: 'forms' })
+    }
+  })
+  it('C3 관리자 앱이 아니면 앱 소개만 보인다', () => {
+    const m = docsModel({ list: { ...list, source: 'bundle', admin: false, locks: null, docs: [] }, index: ABOUT_INDEX, about: ABOUT_PARTS, lang: 'ko', moved: GUIDE_OF })
+    expect(m.tabs.map((x) => x.id)).toEqual(['about'])
+    // 그때는 다른 탭이 맡던 소개의 글도 앱 소개에 남는다
+    const shown = m.aboutGroups.flatMap((g) => g.pages).flatMap((p) => p.docs.map((d) => d.card.path))
+    const lead = new Set(m.tabPages('about').map((x) => x.part.id))
+    for (const part of ABOUT_PARTS) if (!lead.has(part.id)) for (const s of part.sections ?? []) if (s.key) expect(shown).toContain(aboutPath(s.key))
+  })
+  it('C28 왼쪽의 하위 줄은 첫 화면의 상자이고 이름과 차례가 같다', () => {
+    for (const { id } of model.tabs) {
+      const groups = model.groups(id), rows = groups.filter((g) => g.rows).flatMap((g) => g.items)
+      expect(groups.flatMap((g) => g.items).filter((it) => rows.includes(it)).map(name)).toEqual(rows.map(name))
+    }
+    expect(model.groups('guides').filter((g) => g.rows).flatMap((g) => g.items).length).toBeGreaterThan(0)
+    // 앱 소개는 왼쪽과 첫 화면이 같은 aboutGroups를 그린다: 이름이 빈 것과 겹친 것이 없다
+    const pages = model.aboutGroups.flatMap((g) => g.pages.map((p) => p.name))
+    expect(new Set(pages).size).toBe(pages.length)
+  })
+  it('C20 상자의 제목은 글의 제목이고, 파일 이름은 지침과 기준에만 보인다', () => {
+    const cards = model.tabs.flatMap(({ id }) => model.groups(id).flatMap((g) => g.items).flatMap((it) => (it.kind === 'doc' ? [it] : it.docs)))
+    for (const c of cards) {
+      expect(c.title.trim(), c.path).not.toBe('')
+      expect(c.fileName, c.path).not.toBe(c.title)
+    }
+    for (const c of [...model.inFolder('.agents/specs'), ...model.inFolder('.agents/notes'), ...model.aboutGroups.flatMap((g) => g.pages.flatMap((p) => p.docs.map((d) => d.card)))]) expect(c.fileName, c.path).toBeUndefined()
+    const doc = list.docs.find((d) => d.path.startsWith('.agents/notes/'))!
+    expect(withDocs({ docs: list.docs.map((d) => (d === doc ? { ...d, title: { ko: '바꾼 제목' } } : d)) }).card(doc.path)?.title).toBe('바꾼 제목')
+  })
+  it('C21 묶음의 수는 그 폴더의 글 수다', () => {
+    let n = 0
+    for (const tab of ABOUT_INDEX.tabs) for (const g of tab.groups ?? []) for (const it of g.items) {
+      if (typeof it === 'string') continue
+      expect(model.bundle(tab.id, it.id)?.docs.length, it.id).toBe(under(it.folder).length)
+      n++
+    }
+    expect(n).toBeGreaterThan(0)
+  })
+  it('C21 영역마다 모인 글이 필터로 고른 글과 같고, 글마다 셋까지다', () => {
+    const rows = [...model.rows('goals'), ...model.rows('specs')], keys = (x: SpecRow[]) => x.map((r) => r.key).sort()
+    for (const a of aboutAreas(ABOUT_INDEX)) expect(keys(model.inArea(a.name.ko))).toEqual(keys(rows.filter((r) => matches(r, { state: '', area: a.name.ko }))))
+    for (const r of model.rows('specs')) expect(r.area.length >= 1 && r.area.length <= 3, r.path).toBe(true)
+  })
+  it('C17 자물쇠는 잠긴 글 목록과 같고, 목록이 바뀌면 묶음도 바뀐다', () => {
+    for (const f of files) expect(model.locked(f), f).toBe(isProtected(f, locks))
+    // 지침에 관한 글 넷도 목록에 있다 (PR 5)
+    for (const f of ['agents/agent-guides', 'agents/central-rules', 'rules/registry', 'rules/review']) expect(model.locked(`docs/about/${f}.md`), f).toBe(true)
+    expect(model.tabs.filter((x) => x.locked).map((x) => x.id)).toEqual(['goals', 'decisions', 'guides'])
+    expect(withDocs({ locks: [] }).tabs.some((x) => x.locked)).toBe(false)
+    // 목록을 읽지 못하면 모두 잠긴 것으로 보인다
+    expect(withDocs({ locks: null }).tabs.filter((x) => !x.locked).map((x) => x.id)).toEqual(['home', 'status', 'about'])
+  })
+  it('C19 작업 기록의 글과 딸린 파일을 더하면 폴더의 파일과 같다', () => {
+    const notes = notesByMonth(model.inFolder('.agents/notes')).flatMap((m) => m.notes.map((l) => l.card.path)), rest = attachments(files, '.agents/notes')
+    expect([...notes, ...rest].sort()).toEqual(files.filter((f) => f.startsWith('.agents/notes/') && f !== '.agents/notes/README.md').sort())
+  })
+  it('C46 승인한 명세는 모두 상태가 있고, 끝나지 않은 것은 완료 조건을 셀 수 있다', () => {
+    for (const r of model.rows('specs')) {
+      if (r.design) continue
+      expect(SPEC_STATES, r.path).toContain(r.state)
+      if (r.spec?.approved && r.state !== '완료') expect(r.spec.conditions.countable, r.path).toBe(true)
+      expect(r.summary ?? '', r.path).not.toMatch(/`|\*\*/)
+    }
+  })
+  it('예전 소개 주소와 새 주소가 왼쪽의 줄을 켠다', () => {
+    for (const g of model.aboutGroups) for (const p of g.pages) for (const d of p.docs) expect(placeOfRoute(model, d.card.to)).toMatchObject({ tab: 'about', row: p.id })
+    expect(placeOfRoute(model, { page: 'about', part: 'decisions' })).toEqual({ tab: 'decisions' })
+    expect(placeOfRoute(model, { page: 'about', part: 'intro' })?.tab).toBe('about')
+    expect(placeOfRoute(model, { page: 'docs' })).toEqual({ tab: 'home' })
+    for (const [view, tab] of [['status', 'status'], ['todo', 'status'], ['ask', 'home']] as const) expect(placeOfRoute(model, { page: 'docs', view, id: 'x' })?.tab).toBe(tab)
+  })
+})
+
+// ---------- 지어낸 글로 ----------
+const doc = (o: { n: number; area?: string; status?: string; ok?: boolean; conds?: string; goal?: string }) => `---\narea: [${o.area ?? '가'}]\n${o.status ? `status: ${o.status}\n` : ''}${o.goal ? `goal: ${o.goal}\n` : ''}---\n# ${o.n} 예제 ${o.n}\n\n${o.status ? OWN : ''}**완료 조건.**\n${o.conds ?? '- [ ] C1. 하나 (시험)'}\n\n**승인.** ${o.ok ? '2026-12-01, 사용자' : ''}\n${o.status ? COMPARED : ''}`
+const INDEX: AboutIndex = { ...ABOUT_INDEX, areas: [{ name: { ko: '갈래', en: 'G' }, areas: ['가', '나', '다'].map((ko) => ({ name: { ko, en: `${ko}-en` }, summary: { ko, en: ko } })) }] }
+const made = (texts: Record<string, string>, drafts: AppDraft[] = []) => docsModel({
+  index: INDEX, about: ABOUT_PARTS, lang: 'ko',
+  list: { ...list, drafts, docs: Object.entries(texts).map(([p, t]) => ({ path: p, title: { ko: firstHeading(specFrontMatter(t).body) ?? p }, summary: null, updated: '2026-12-01', locked: false, spec: isSpec(p) ? readSpecDoc(t, { file: p, comparedText: t }) : null, ...PLAIN })) },
+})
+const S = (n: number) => `.agents/specs/${n}-x.md`
+
+describe('명세와 목표의 목록', () => {
+  it('C14 명세를 더해도 왼쪽 줄은 그대로고, 필터와 정렬은 글을 잃거나 겹치지 않는다', () => {
+    const one = made({ [S(1)]: doc({ n: 1 }) }), many = made(Object.fromEntries(Array.from({ length: 30 }, (_, i) => [S(i + 1), doc({ n: i + 1, area: i % 2 ? '가, 나' : '다', ok: i % 3 === 0, status: i % 5 ? undefined : '승인 기다림' })])))
+    expect(many.tabs).toEqual(one.tabs)
+    const rows = many.rows('specs')
+    expect(rows).toHaveLength(30)
+    for (const sort of ['turn', 'date', 'number', 'agent'] as const) expect(sortSpecs(rows, sort).map((r) => r.key).sort()).toEqual(rows.map((r) => r.key).sort())
+    const { open, done, design } = splitSpecs(rows)
+    expect(open.length + done.length + design.length).toBe(30)
+    expect(SPEC_STATES.reduce((n, state) => n + rows.filter((r) => matches(r, { state, area: '' })).length, 0)).toBe(30)
+    expect(sortSpecs(rows, 'turn')[0]?.state).toBe('승인 기다림')
+    // 영역 하나라도 맞으면 나오고, 영역마다의 수는 겹쳐 셀 수 있다
+    expect(matches(many.rows('specs').find((r) => r.area.length === 2)!, { state: '', area: '나' })).toBe(true)
+  })
+  it('C4 초안도 목록과 「승인할 글」에 나오고, C41 다른 계정의 PR은 제목만 보이고 세지 않는다', () => {
+    const draft = (n: number, trusted: boolean): AppDraft => ({ path: S(n), title: trusted ? `${n} 초안` : 'PR 제목', trusted, updated: null, spec: trusted ? readSpecDoc(doc({ n, status: '승인 기다림' }), { file: S(n), comparedText: doc({ n, status: '승인 기다림' }) }) : null, risk: [], sources: [{ id: `pr:${n}`, kind: 'pr', name: 'b', pr: n, url: null }] })
+    const m = made({ [S(1)]: doc({ n: 1, ok: true }) }, [draft(2, true), draft(3, false)])
+    expect(m.rows('specs').map((r) => r.path).sort()).toEqual([S(1), S(2), S(3)])
+    expect(m.turns.map((x) => [x.kind, x.path])).toEqual([['approve', S(2)]])
+    expect(m.rows('specs').find((r) => !r.trusted)).toMatchObject({ title: 'PR 제목', spec: null, state: null, area: [] })
+    expect(m.rows('specs').find((r) => r.path === S(2))?.to).toEqual({ page: 'docs', view: 'doc', id: S(2), from: 'pr:2' })
+  })
+  it('목표의 딸린 명세는 상위 목표에 적은 것이다', () => {
+    const m = made({ '.agents/goals/2026-12-01-g.md': doc({ n: 0 }), [S(1)]: doc({ n: 1, goal: '2026-12-01-g' }), [S(2)]: doc({ n: 2 }) })
+    expect(m.specsOf(m.rows('goals')[0]!).map((r) => r.path)).toEqual([S(1)])
+    expect(m.goalOf('2026-12-01-g')?.path).toBe('.agents/goals/2026-12-01-g.md')
+  })
+  it('C22 막대는 근거와 확인이 있는 조건만 세고, 확인이 남으면 완료가 아니다', () => {
+    const conds = '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 맞음\n- [x] C2. 둘 (시험)\n- [x] C3. 셋 (사용자 확인)\n  - 근거: #8'
+    const r = made({ [S(1)]: doc({ n: 1, ok: true, conds }) }).rows('specs')[0]!
+    expect(r.spec?.conditions).toMatchObject({ done: 1, total: 3 })
+    expect(r.state).not.toBe('완료')
+  })
+})
+
+describe('글 한 장', () => {
+  it('제목을 한 번만 보이고, 정보와 겹치는 줄만 뺀다', () => {
+    const { body, heading } = docText('---\narea: [가]\n---\n<!-- 숨은 말 -->\n# 제목\n\n상위 목표: [가](../goals/a.md)\n상태: 초안. 승인 전.\n상태: 아직 쓰는 중이고 넷째 절이 비었다.\n\n```md\n# 코드 속\n상태: 초안.\n```')
+    expect(heading).toBe('제목')
+    const text = withoutRepeats(body)
+    expect(text).not.toContain('상위 목표')
+    expect(text).toContain('상태: 아직 쓰는 중')
+    expect(text).toContain('# 코드 속\n상태: 초안.')
+    expect(body).not.toContain('숨은 말')
+  })
+  it('「내가 읽을 것」과 나머지로 나누고 글을 잃지 않는다. 그 칸이 없으면 글 전체', () => {
+    const { own, rest } = splitOwn('앞 글\n\n**내가 읽을 것.**\n- **변경.** 하나\n- **위험.** 둘\n\n**목표.** 셋\n\n끝')
+    expect(own).toContain('**변경.** 하나')
+    expect(rest).toBe('앞 글\n\n**목표.** 셋\n\n끝')
+    expect(splitOwn('## 내가 읽을 것\n- 하나\n\n## 에이전트가 읽을 것\n둘')).toEqual({ own: '- 하나', rest: '둘' })
+    expect(splitOwn('**목표.** 셋')).toEqual({ own: null, rest: '**목표.** 셋' })
+    // 실제 명세: 두 쪽을 더하면 모든 줄이 있다
+    for (const p of under('.agents/specs')) {
+      const { body } = docText(read(p)), cut = splitOwn(body)
+      const words = (s: string) => s.split('\n').map((l) => l.trim()).filter(Boolean)
+      const kept = new Set([...words(cut.own ?? ''), ...words(cut.rest)])
+      expect(words(body).filter((l) => !kept.has(l) && !/^(\*\*|#+ )(내가|에이전트가) 읽을 것/.test(l)), p).toEqual([])
+    }
+  })
+  it('결정 기록은 결정이 먼저이고 적는 법은 따로다', () => {
+    const { how, decisions } = splitDecisions(docText(read('.agents/decisions.md')).body)
+    expect(decisions).toContain('**D1.**')
+    expect(how).not.toContain('**D1.**')
+  })
+  it('비전의 글 · 승인 전의 생각 · 공통 목적 · 사용자의 말', () => {
+    const v = readVision('**비전.** 한 줄.\n- 사용자의 말(1/2): 「가」\n\n**비전에 더할 것 (승인 전).**\n1. **나.** 다\n   - 사용자의 말: 「라」\n\n**공통 목적.**\n1. **마.** 바\n')
+    expect(v).toMatchObject({ text: '한 줄.', ideas: [{ title: '나', text: '다' }], aims: [{ title: '마', text: '바' }] })
+    expect(v.quotes).toHaveLength(1)
+    expect(v.ideas[0]?.quotes).toHaveLength(1)
+    expect(v.ideas[0]?.line).toMatch(/^1\. \*\*나\.?\*\* 다/)
+  })
+  it('글 사이의 링크는 저장소 경로로, 바깥 주소는 그대로', () => {
+    expect(linkedPath('.agents/specs/1-x.md', '../goals/a.md#b')).toBe('.agents/goals/a.md')
+    expect(linkedPath('AGENTS.md', '.agents/rules/working.md')).toBe('.agents/rules/working.md')
+    for (const x of ['https://a.b/c', '#c', 'mailto:a@b.c', '../../../x']) expect(linkedPath('.agents/a.md', x)).toBeNull()
+    expect(renderObsidian('[가](b.md)', { href: () => '#/docs/doc/b' })).toContain('href="#/docs/doc/b"')
+  })
+  it('C19 AGENTS.md는 링크가 아니고 https://와 메일 주소는 링크다', () => {
+    expect(renderObsidian('AGENTS.md를 읽는다')).not.toContain('<a')
+    expect(renderObsidian('https://example.com 을 본다')).toContain('href="https://example.com"')
+    expect(renderObsidian('someone@example.com')).toContain('href="mailto:someone@example.com"')
+  })
+  it('조건 줄에 점을 달고, 근거가 없으면 그렇다고 적는다', () => {
+    const text = '**완료 조건.**\n- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 맞음\n- [ ] C2. <b>둘</b> (시험)\n\n**승인.** 2026-12-01, 사용자'
+    const html = renderObsidian(text, { item: conditionItem(readSpecDoc(text, { file: S(1) })) })
+    expect(html).toContain('g solved')
+    expect(html.match(/아직 근거 없음/g)).toHaveLength(1)
+    expect(html).not.toContain('[x]')
+    expect(html).not.toContain('<b>둘')
+  })
+  it('기록의 제목에서 끝의 날짜만 뺀다', () => {
+    expect(dateless('가나 (2026-12-12)')).toBe('가나')
+    expect(dateless('가나 (명세 43, 2026-12-10)')).toBe('가나 (명세 43)')
+    expect(dateless('가나 (다)')).toBe('가나 (다)')
+  })
+  it('글자 수는 짧게', () => { expect([830, 9480, 12000].map((n) => charCount(n, 'ko'))).toEqual(['830자', '9.5천 자', '1.2만 자']) })
+})

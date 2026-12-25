@@ -3,7 +3,7 @@ import type { ManuscriptInfo, ResearchApi } from './api'
 import type { FlashAction } from './App'
 import { eulReul, t as tr } from './i18n'
 
-export const TRASH_DAYS = 15
+export { TRASH_DAYS } from '@rw/core/contract/research'
 
 /** 연구노트·계산 노트를 바로 지우고 되돌리기를 알린다. 휴지통에 15일 보관하며 원고는 지우지 않는다. */
 export function trashNoteWithUndo(rapi: ResearchApi, ms: ManuscriptInfo, onChanged: () => void, onSaved: (m: string, action?: FlashAction) => void) {

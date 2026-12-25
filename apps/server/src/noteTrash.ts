@@ -4,7 +4,7 @@ import { readYaml, writeYaml } from './yamlFile.js'
 import { manuscriptInfo } from './manuscript.js'
 import { NOTE_DIRS, WorkbenchError, type Workbench } from './workbench.js'
 import { t } from './i18n.js'
-import type { TrashedNote } from '@rw/core/contract/research'
+import { TRASH_DAYS, type TrashedNote } from '@rw/core/contract/research'
 export type { TrashedNote }
 
 /**
@@ -12,7 +12,7 @@ export type { TrashedNote }
  * 노트 폴더를 workbench/.trash/로 옮겨 두고, 15일이 지나면 정말 지운다. 그 안에는 언제든 되살린다.
  * 원고(논문)는 지우지 않는다.
  */
-export const TRASH_DAYS = 15
+export { TRASH_DAYS }
 const DAY = 24 * 60 * 60_000
 const INFO = 'trash.yaml'
 

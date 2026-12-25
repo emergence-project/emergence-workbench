@@ -14,7 +14,7 @@ code:
 ---
 <!-- ko -->
 - 흐름은 첫 내장 플러그인입니다(11/27). 코드는 `plugins/flow/`(core · 서버 · 화면)에 모이고, 본체는 등록부 둘(서버 · 화면)만 부릅니다(예외: CSS 차례 때문에 `main.tsx`가 흐름의 CSS를 직접 가져옵니다).
-- 흐름은 읽기만 합니다(12/23). 쓰던 때의 규칙은 [흐름](#/about/project/flow)에 있습니다.
+- 흐름은 읽기만 합니다(12/23). 쓰던 때의 규칙은 [흐름](#/about/ext-features/flow)에 있습니다.
 - 흐름 하나는 연구 저장소의 `workbench/problems/<흐름>/` 폴더 하나입니다. 형식은 `docs/repo-format.md` 16절에 있습니다.
 ### 목적
 - 질문 하나에 대한 답을, 판단할 수 있는 주장과 그 근거인 시도로 나누어 쌓습니다.
@@ -44,7 +44,7 @@ code:
 
 <!-- en -->
 - Flow is the first built-in plugin (11/27). Its code is in `plugins/flow/` (core, server and web), and the core calls only the two registries (server and web). Exception: `main.tsx` imports Flow's CSS directly because of CSS order.
-- Flows are read-only (12/23). The rules from when they were written are in [Flow](#/about/project/flow).
+- Flows are read-only (12/23). The rules from when they were written are in [Flow](#/about/ext-features/flow).
 - One flow is one folder `workbench/problems/<flow>/` in the research repository. The format is in `docs/repo-format.md` section 16.
 ### Purpose
 - Build the answer to one question from claims the user can judge and from attempts that ground them.

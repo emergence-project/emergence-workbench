@@ -70,9 +70,9 @@ export function draftFormat2(wb: Workbench, o: { title?: string | undefined; slu
 export const nextClaimId = (claims: readonly unknown[]): string =>
   `C-${String(Math.max(0, ...claims.map((c) => Number(/^C-(\d+)$/.exec(isRec(c) ? String(c.id) : '')?.[1] ?? 0))) + 1).padStart(2, '0')}`
 
-/** 1절에 사용자가 적은 목표가 있는가 (앱이 만들 때 붙인 소제목). 있으면 에이전트의 제안은 끝낼 조건과 계획만 그 아래에 더한다 (명세 102의 25) */
+/** 1절에 사용자가 적은 목표가 있는가 (앱이 만들 때 붙인 소제목). 있으면 에이전트의 제안은 완료 조건과 계획만 그 아래에 더한다 (명세 102의 25) */
 const HAS_GOAL = /^### (?:목표|Goal)[ \t]*$/m
-const planText = (p: NonNullable<Report['plan']>, goal: boolean) => [...(goal ? [`### ${tl('목표', 'Goal')}`, '', p.goal.trim(), ''] : []), `### ${tl('끝낼 조건', 'End condition')}`, '', ...p.endCondition.map((c) => `- ${one(c)}`), '', `### ${tl('계획', 'Plan')}`, '', p.plan.trim()].join('\n')
+const planText = (p: NonNullable<Report['plan']>, goal: boolean) => [...(goal ? [`### ${tl('목표', 'Goal')}`, '', p.goal.trim(), ''] : []), `### ${tl('완료 조건', 'Done condition')}`, '', ...p.endCondition.map((c) => `- ${one(c)}`), '', `### ${tl('계획', 'Plan')}`, '', p.plan.trim()].join('\n')
 
 /** 판정을 이력으로 내린다 (덧붙이기만): 재보고 · 새 주장으로 바뀜 · 사용자가 다시 판정함(taskVerdict.ts). 판정 칸과 지문은 비운다. 판정을 새로 만들지 않는다 */
 export function lowerVerdict(claim: Rec, by: (typeof C.HISTORY_BY)[number], at: string): void {

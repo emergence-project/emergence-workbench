@@ -20,6 +20,7 @@ import { Choices, useAnswer, type Ask, type CardProps, AskFrame, askScope } from
 
 const answeredName = (it: Ask): string => {
   if (it.replaced) return t('새 계획으로 바뀜', 'Replaced by a newer plan')
+  if (it.left) return t('묻지 않고 남겨 둠', 'Left without asking')
   if (it.expired) return t('답하기 전에 멈춤', 'Stopped before an answer')
   if (it.plan !== undefined) {
     if (it.answer === 'deny') return t('계획을 고쳐 달라고 함', 'Asked to revise the plan')

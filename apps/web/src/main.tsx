@@ -106,12 +106,14 @@ import './styles/agent-usage.css'
 import './styles/server-link.css'
 import './styles/day-memos.css'
 import './styles/agent-settings.css'
+import './styles/agent-guide.css'
 import './styles/feedback-proposals.css'
 import './styles/tutorial.css'
 import './styles/outputs.css'
 import './styles/output-tab.css'
 import './styles/agent-question.css'
 import './styles/agent-chats-page.css'
+import './styles/app-docs.css'
 
 applyUi(cachedUi())
 phoneStart()

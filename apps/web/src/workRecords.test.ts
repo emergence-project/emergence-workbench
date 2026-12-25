@@ -1,27 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { CommentEntry, RecordFile } from './api/comments'
-import { filterKinds, placeKind, placesOf, recordLine, userTurnRecords } from './workRecords'
+import { placeKind, placesOf, recordLine, userTurnRecords } from './workRecords'
 
 const record = (id: string, kind: CommentEntry['kind'] = '메모', rest: Partial<CommentEntry> = {}): CommentEntry => ({ id, kind, body: id, where: '전체', rects: [], state: null, answers: [], ...rest })
 const file = (target: string, comments: CommentEntry[]): RecordFile => ({ target, title: `${target} 제목`, hash: `${target}-hash`, comments })
-
-describe('filterKinds (기록 화면을 종류 하나로 열기)', () => {
-  const side = ['메모', '할 일', '질문'] as const
-  // 넓은 기록 화면 (11/30 안 A): 맡긴 일이 기록 종류 지시로 합쳐 지시가 따로 있다
-  const all = [...side, '지시'] as const
-  it('one kind opens with only that kind; all, empty or unknown values open every kind', () => {
-    expect(filterKinds('할 일', all)).toEqual(['할 일'])
-    expect(filterKinds('지시', all)).toEqual(['지시'])
-    for (const value of [null, '', '전체', '판단', '맡긴 일', ' 메모']) expect(filterKinds(value, all)).toEqual([...all])
-  })
-  it('지시 종류가 없는 목록(오른쪽 기록 칸)에서는 지시가 질문으로 열린다', () => {
-    expect(filterKinds('지시', side)).toEqual(['질문'])
-  })
-  it('넓은 화면에서 질문만 고르면 지시도 함께 (오른쪽 칸의 질문은 지시를 담는다)', () => {
-    expect(filterKinds('질문', all)).toEqual(['질문', '지시'])
-    expect(filterKinds('질문', side)).toEqual(['질문'])
-  })
-})
 
 describe('records across targets', () => {
   const files = [

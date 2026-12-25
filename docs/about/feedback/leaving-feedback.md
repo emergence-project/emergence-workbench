@@ -3,7 +3,7 @@ id: leaving-feedback
 card: feature
 tier: default
 status: done
-definition: layout/feedback
+definition: ext/feedback
 port: feedback
 figure: FeedbackFlowFigure
 title: { ko: 남기기, en: Leaving feedback }

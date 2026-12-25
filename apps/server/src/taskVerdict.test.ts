@@ -202,7 +202,7 @@ describe('C4 · 판정 때 적는 지문', () => {
     expect(item(id, 'record')).toEqual({ kind: 'record', ref: 'c-20261218-0900', hash: sha('사용자가 한 말') })
     expect(item(id, 'note')).toEqual({ kind: 'note', ref: '2', hash: sha('2단계') })
   })
-  it('못 적은 항목은 hash 없이 skip으로 남는다: 300개를 넘는 폴더 · 읽기 권한 없음 · 저장소 밖', async () => {
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('못 적은 항목은 hash 없이 skip으로 남는다: 300개를 넘는 폴더 · 읽기 권한 없음 · 저장소 밖', async () => {
     for (let i = 0; i < 301; i++) put(`data-space/many/${i}.txt`, 'x')
     put('data-space/locked.txt', 'x'); fs.chmodSync(at('data-space/locked.txt'), 0)
     const id = await withRun({ in: ['data-space/many', 'data-space/locked.txt', '../outside.txt#abcdef0'] })
@@ -253,7 +253,7 @@ describe('C5 · 열 때의 비교', () => {
     put('data-space/many/300.txt', 'x')
     expect(notes(await mark1(id)).map((n) => n.slice(0, 2))).toEqual([['unable', 'too-many']])
   })
-  it('읽기 권한이 없으면 비교 못 함이다', async () => {
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('읽기 권한이 없으면 비교 못 함이다', async () => {
     put('data-space/raw.bin', 'raw')
     const id = await approved({ out: ['data-space/raw.bin'] })
     fs.chmodSync(at('data-space/raw.bin'), 0)
@@ -557,7 +557,7 @@ describe('C7 · 의견 전달', () => {
 })
 
 describe('C8 · 확인과 닫기', () => {
-  it('주장이 없는 작업의 끝낼 조건을 확인하면 끝남이 되고, 주장이 있거나 보고가 바뀌었으면 거절한다', async () => {
+  it('주장이 없는 작업의 완료 조건을 확인하면 끝남이 되고, 주장이 있거나 보고가 바뀌었으면 거절한다', async () => {
     const id = await report({ title: 'No claims', summary: 's' })
     await send('PUT', `/tasks/${id}/plan`, { text: '목표', baseHash: (await read(id)).v2!.reportHash })
     const base = (await read(id)).v2!.reportHash

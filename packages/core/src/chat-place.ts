@@ -52,3 +52,13 @@ export function pathWords(args: string[], slashes?: boolean): string[] {
     return pathWord(v, slashes && !pattern) ? [v] : []
   })
 }
+
+/** /a/b/../c → /a/c (따로 path 모듈 없이, core는 브라우저에서도 돈다) */
+export function normalize(abs: string): string {
+  const out: string[] = []
+  for (const part of abs.split('/')) {
+    if (!part || part === '.') continue
+    if (part === '..') out.pop(); else out.push(part)
+  }
+  return `/${out.join('/')}`
+}

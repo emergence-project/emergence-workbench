@@ -3,7 +3,7 @@ id: overview
 card: feature
 tier: default
 status: done
-definition: layout/feedback
+definition: ext/feedback
 port: feedback
 title: { ko: 모아 보기, en: Overview }
 goal:
@@ -36,6 +36,7 @@ code:
   - 차례 계산은 레일의 수 · 기록 패널 · `pnpm agent:feedback`과 같습니다. 화면은 저장한 기록을 바꾸지 않습니다.
 - 목록의 줄에서는 승인 · 재처리를 하지 않습니다. 줄을 펼쳐 보고서와 대화를 읽고 답합니다(한 번에 한 항목).
 - 대화는 주고받은 글(처리 · 답 · 사용자의 답 · 질문)과 그 항목을 맡은 에이전트 대화의 글을 시각순 한 줄기로 보입니다. 처리에서 바뀐 칸 · 반영 커밋 · 도구 단계는 접혀 있습니다. 사용자의 글은 관리자가 답하기 전까지 고치고, 마지막 답은 되돌립니다.
+  - 처음에는 마지막 두 글만 보이고(12/23), 위의 글은 「이전 n개 ›」로 펼치고 「이전 n개 접기」로 다시 접습니다. 글이 둘 이하면 접지 않습니다. 자동 처리를 켠 항목의 맡은 대화는 접지 않고 그대로 보입니다.
 - 자동 처리를 켰는지에 따라 대화와 의견 보내기로 갈립니다(12/23).
   - 켜면 보고서 아래가 그 항목을 맡은 에이전트 대화 그대로입니다(여느 대화와 같은 모양 · 입력란). 종류를 고르지 않고 말하고, 대화가 아직 없으면 첫 글이 대화를 엽니다. 만들 내용이 바뀌면 에이전트가 보고서를 새 판으로 고칩니다. 「의견 보내기」는 쓸 수 없고, 「이대로 진행」은 결정을 묻는 답 모두에 있습니다. 피드백 화면에서 주고받은 옛 기록은 대화 위에 접혀 있습니다.
   - 끄면 「의견」 칸에서 종류를 골라 보내고, 에이전트는 맡긴 뒤에 읽습니다. 사용자가 아직 확인하지 않은 중앙 대화의 글은 켜져 있어도 이 칸입니다.
@@ -95,6 +96,7 @@ code:
   - The turn rules are the same as the rail count, the records panel and `pnpm agent:feedback`. The screen does not change the saved records.
 - The user does not approve or redo from a list row. Open the row, read the report and the conversation, and answer there (one item at a time).
 - The conversation shows the replies (handling, answers, the user's answers, questions) and the messages of the agent conversation that took the item as one thread in time order. Fields changed by a handling, the applied commit and tool steps are folded. The user can edit their own message until the maintainer answers, and undo their last answer.
+  - At first only the last two messages show (12/23). "n earlier messages ›" opens the ones above and "Collapse n earlier messages" folds them again. Two messages or fewer are not folded. The handling conversation of an item with auto handling on is not folded and shows as it is.
 - Whether auto handling is on decides between a conversation and sending a reply (12/23).
   - On: below the report is the agent conversation that handles the item, as it is (same look and input as any conversation). The user talks without picking a kind, and when there is no conversation yet, the first message opens one. When what is to be built changes, the agent writes a new version of the report. "Send a reply" cannot be used, and "Go ahead" is on every answer that asks for a decision. Earlier replies from the feedback screen are folded above the conversation.
   - Off: the user picks a kind and sends it under "Reply", and the agent reads it after it is handed off. Text a central conversation left that the user has not confirmed uses this box even when auto handling is on.

@@ -26,11 +26,13 @@ code:
 - 알림은 두 가지입니다. **답할 것**(주황)은 답하거나 정해야 끝나고, 읽어도 며칠이 지나도 남습니다. **소식**(파랑)은 열어 보거나 「모두 읽음」을 누르거나 7일이 지나면 목록에서 빠집니다. 파랑은 새로 온 것의 색입니다.
 - 답할 것은 다음입니다. 화면마다 세는 수를 그대로 한 줄씩 둡니다.
   - 에이전트가 기록에 남긴 질문 · 지시, 판단을 기다리는 작업 · 수정 검토, 허락 · 계획을 기다리는 대화, 사용자 차례인 피드백.
+  - 앱 문서에서 승인하거나 확인하거나 정할 글([앱 문서](#/about/settings/app-docs), 12/24).
   - 지식 · 작업물 라이브러리의 점검, GitHub와 다른 저장소, 결정을 기다리는 규칙 · 실험, 검토할 문서.
   - 확인 전인 소개 절은 답할 것이 아닙니다. 앱을 익히는 확인이라, 연구의 차례와 섞지 않고 레일 소개 단추의 옅은 수로만 보입니다.
   - 받을 새 버전이 있는데 3시간 넘게 막힌 자동 업데이트. 이 줄은 시각이 오래돼도 답할 것 맨 위에 고정되고, 막힘이 풀리면 저절로 사라집니다([앱 업데이트](#/about/f-app/updates)).
 - 소식은 다음입니다.
   - 앱 업데이트, 끝났는데 열어 보지 않았거나 오류로 멈춘 대화, 오류, 새로 추천된 사람, 답이 온 논문 질문.
+  - 앱 문서에서 고쳐 합친 잠긴 글(누르면 그 글, [앱 문서](#/about/settings/app-docs), 12/24).
   - 다른 컴퓨터에 새로 생겨 이 컴퓨터로 받을 수 있는 프로젝트(누르면 계정 › 다른 컴퓨터의 프로젝트, [시작 카드](#/about/home/start-cards)).
   - 완료 기록이 200개 넘게 쌓여 보관으로 옮길 것이 있는 프로젝트, 다시 볼 날이 된 실험 · 규칙(누르면 소개 › 실험 · 에이전트 규칙의 그 줄).
   - 반영을 기다리는 새 버전. 합친 PR이 서버를 바꿔 새 버전을 받아 빌드해 두었지만 앱이 아직 다시 켜지지 않은 동안 한 줄로 있습니다. 일하는 에이전트 대화를 기다리는 중이면 그 수와 늦어도 다시 켜는 시각을 함께 보입니다. 이 줄은 읽어도 · 7일이 지나도 남고, 다시 켜지면 사라집니다. 화면만 바뀐 새 버전은 다시 켜지 않고 바꿔 끼우므로 이 줄이 없습니다.
@@ -106,11 +108,13 @@ code:
 - There are two kinds of notice. **To answer** (orange) ends only when the user answers or decides, and stays even when read or days old. **News** (blue) leaves the list when the user opens it, presses "Mark all read", or after 7 days. Blue is the color of what is new.
 - These are to answer. Each is one line with the count that its screen already shows.
   - Questions and instructions that agents left in records, tasks and edit reviews that wait for the user's decision, conversations that wait for permission or a plan, and feedback on the user's turn.
+  - Documents to approve, check or decide in App docs ([App docs](#/about/settings/app-docs), 12/24).
   - Checks in the Knowledge and Figure libraries, repositories that differ from GitHub, rules and experiments that wait for a decision, and documents to review.
   - About sections not reviewed are not things to answer. They are a check for learning the app, so they stay apart from research turns and show only as the pale count on the About button of the rail.
   - An automatic update that has a new version to pull but has been blocked for over 3 hours. This line stays pinned at the top of To answer however old it is, and goes away by itself when the block clears ([App updates](#/about/f-app/updates)).
 - These are news.
   - App updates, conversations that finished unopened or stopped on an error, errors, newly suggested people, and answered paper questions.
+  - A locked document edited and merged in App docs (a click opens it, [App docs](#/about/settings/app-docs), 12/24).
   - A new project on another computer that can be downloaded here (a click opens Account › Projects on your other computers, [Start card](#/about/home/start-cards)).
   - A project with more than 200 done records and some ready for the archive, and experiments or rules whose review date has come (a click goes to that row in About › Experiments or Agent rules).
   - A new version that waits to be applied. While a merged PR that changes the server has been pulled and built but the app has not restarted yet, it is one line. While it waits for working agent conversations, the line also shows how many and the latest restart time. This line stays even when read or older than 7 days, and goes away when the app restarts. A new version that changes only screens is swapped in without a restart, so it has no such line.

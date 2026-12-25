@@ -5,6 +5,7 @@
  */
 import { z } from 'zod'
 import { CentralKid } from './agentChats.js'
+import { WorkBoard } from './agentWork.js'
 
 export const BoardKid = CentralKid.omit({ bundle: true, summary: true, report: true, reported: true }).extend({
   /** 요청 요약: 있는 글에서 (피드백 본문, 없으면 맡긴 글의 첫 줄) */
@@ -24,9 +25,10 @@ export const BoardKid = CentralKid.omit({ bundle: true, summary: true, report: t
 }).strict()
 export type BoardKid = z.infer<typeof BoardKid>
 
-/** GET /api/agent-chats/:id/board. held = 중앙에서 자리를 기다리는 앱 고치기 (at = 맡긴 때) */
+/** GET /api/agent-chats/:id/board. held = 중앙에서 자리를 기다리는 앱 고치기 (at = 맡긴 때), work = 그 대화의 작업 설명 (명세 127 PR 2, agentWork.ts. 쓰기 전인 대화는 없음) */
 export const ChatBoard = z.object({
   kids: z.array(BoardKid),
   held: z.array(z.object({ title: z.string(), brief: z.string().optional(), at: z.string().optional() }).strict()).optional(),
+  work: WorkBoard.optional(),
 }).strict()
 export type ChatBoard = z.infer<typeof ChatBoard>

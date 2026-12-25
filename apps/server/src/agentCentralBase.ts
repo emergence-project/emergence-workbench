@@ -6,11 +6,9 @@
  * 옮겨지지 않아, 끝나거나 기다려도 새 중앙이 깨지 않았다. 대화창 정리 · 컨텍스트 관리는 「새로 시작」(요약을 넘기고 하위 대화를 새 중앙으로 옮김) 하나로 한다.
  * 그 전에 보관한 옛 중앙은 지우지 않고 읽기만 하며, 거기 남은 하위 대화는 지금 중앙으로 옮긴다(앱을 켤 때, 중앙을 새로 열 때).
  */
-import { CENTRAL_RID, type CentralKid, type CentralState, type Chat } from '@rw/core/contract/agentChats'
+import { CENTRAL_RID, type CentralKid, type Chat } from '@rw/core/contract/agentChats'
 import { rowOf, type AgentChatsDeps, type Stored } from './agentChats.js'
-import { oneLine } from './agentCentralDigest.js'
 import { ReviewChats, type LedgerDeps } from './agentCentralReview.js'
-import { crashesOf, lastCrash } from './agentCrash.js'
 import { kidOf } from './agentKid.js'
 import { adoptKids, orphanCentrals } from './centralFresh.js'
 import { t } from './i18n.js'
@@ -51,14 +49,6 @@ export abstract class CentralBaseChats extends ReviewChats {
 
   protected kidsOf(parent: string): CentralKid[] {
     return [...this.chats.values()].filter((k) => k.parent === parent).sort((a, b) => b.updated.localeCompare(a.updated)).map(kidOf)
-  }
-
-  /** 중앙의 하위 대화가 아닌 대화 가운데 비정상 종료로 멈춘 것 (작업 현황의 「내 차례」, 11/20) */
-  protected crashedOthers(central: string): NonNullable<CentralState['crashed']> {
-    return [...this.chats.values()].filter((k) => k.id !== central && k.parent !== central && !k.archived && k.state === 'error').flatMap((k) => {
-      const x = lastCrash(k.items)
-      return x ? [{ id: k.id, rid: k.rid, title: k.title, at: x.at, text: oneLine(x.text, 160), count: crashesOf(k.items).length }] : []
-    })
   }
 
   protected kidOfCentral(id: string): Stored {

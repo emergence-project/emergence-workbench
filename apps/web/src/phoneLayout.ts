@@ -13,17 +13,24 @@ export function phoneStart(): void {
   if (matches() && (!location.hash || location.hash === '#' || location.hash === '#/')) history.replaceState(history.state, '', '#/turns')
 }
 
-const matches = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches
+/** 에이전트 화면의 오른쪽 칸을 숨기는 폭 (styles/agent-chats.css의 .ac-work와 같은 값) */
+const NARROW_QUERY = '(max-width: 900px)'
 
-export function usePhone(): boolean {
-  const [phone, setPhone] = useState(matches)
+const matches = (query = PHONE_QUERY) => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches
+
+export const usePhone = (): boolean => useMedia(PHONE_QUERY)
+/** 대화 옆에 세부 패널을 둘 자리가 없다: 작업 현황은 시트로 연다 (명세 133) */
+export const useNarrow = (): boolean => useMedia(NARROW_QUERY)
+
+function useMedia(query: string): boolean {
+  const [phone, setPhone] = useState(() => matches(query))
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return
-    const q = window.matchMedia(PHONE_QUERY)
+    const q = window.matchMedia(query)
     const on = () => setPhone(q.matches)
     q.addEventListener('change', on)
     return () => q.removeEventListener('change', on)
-  }, [])
+  }, [query])
   return phone
 }
 

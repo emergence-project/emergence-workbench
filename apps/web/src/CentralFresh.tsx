@@ -89,7 +89,7 @@ export function FreshDialog({ chat, onClose }: { chat: Chat; onClose(): void }) 
     onClose()
   }
   return (
-    <Dialog wide ui={chat.main ? '주 대화 새로 시작 창' : '중앙 새로 시작'} title={chat.main ? t('주 대화 새로 시작', 'Start the main conversation fresh') : t('중앙 대화 새로 시작', 'Start central fresh')} onClose={() => void close()} footer={<>
+    <Dialog wide ui={chat.main ? '주 대화 새로 시작' : '중앙 새로 시작'} title={chat.main ? t('주 대화 새로 시작', 'Start the main conversation fresh') : t('중앙 대화 새로 시작', 'Start central fresh')} onClose={() => void close()} footer={<>
       <Button onClick={() => void close()}>{t('취소', 'Cancel')}</Button>
       <Button primary data-tip={t('새로 시작 (⌘↵)', 'Start fresh (⌘↵)')} disabled={!draft || !text.trim() || sending} onClick={() => void start()}>{t('새로 시작', 'Start fresh')}</Button>
     </>}>

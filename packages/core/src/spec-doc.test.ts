@@ -1,0 +1,165 @@
+// 명세 · 목표 글을 읽는 함수 (명세 133). 꼴은 .agents/specs/README.md
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { specLinkOf } from './contract/agentWork.js'
+import { branchAgent, changedAfterApproval, linkSpecPrs, readSpecDoc, specApproval, type SpecPr } from './spec-doc.mjs'
+
+const file = '.agents/specs/200-sample.md'
+const doc = (o: { front?: string; conditions?: string; approval?: string; extra?: string } = {}) => `---
+area: 가 영역
+goal: 없음
+${o.front ?? ''}
+---
+# 200 보기
+
+**목표.** 첫 문장이다. 둘째 문장이다.
+
+**완료 조건.**
+${o.conditions ?? '- C1. 하나 (시험)\n- C2. 둘 (사용자 확인)'}
+
+**건드릴 영역.** 고위험 \`apps/server/src/app.ts\`, \`app.ts\`, \`../secret.txt\`, \`apps/web/\`, \`AGENTS.md\`, \`pnpm test\`, \`https://a.b/c.md\`
+
+${o.extra ?? ''}
+**승인.** ${o.approval ?? '2026-12-20 사용자: 「승인」'}
+`
+const pr = (p: Partial<SpecPr> = {}): SpecPr => ({ number: 7, branch: 'claude/app-1a2b3c4d', state: 'open', files: [file, 'apps/server/src/app.ts'], ...p })
+const state = (text: string, prs: SpecPr[] = [], f = file) => readSpecDoc(text, { file: f, prs, comparedText: text }).state
+const built = '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 맞음\n'
+
+describe('상태 여섯', () => {
+  it('작성 중 · 승인 기다림은 머리말에서, 승인함은 「승인」 칸에서 읽는다', () => {
+    expect(state(doc({ approval: '승인 전.' }))).toBe('작성 중')
+    // 네 칸과 다른 에이전트가 견준 결과가 있어야 승인 기다림이다 (자세한 것은 doc-edit.test.ts)
+    const own = '**내가 읽을 것.**\n- **변경.** 가.\n- **정할 것.** 없음.\n- **위험.** 없음.\n- **확인할 것.** 없음.\n\n'
+    expect(state(doc({ approval: '승인 전.', front: 'status: 승인 기다림' }))).toBe('작성 중')
+    expect(state(doc({ approval: '승인 전.\n\n견줌: 2026-12-19 · abcdef1 · 맞음', front: 'status: 승인 기다림', extra: own }))).toBe('승인 기다림')
+    expect(state(doc())).toBe('승인함')
+    // 승인하기 전에는 PR이 열려도 진행 중이 아니다
+    expect(state(doc({ approval: '승인 전.' }), [pr()])).toBe('작성 중')
+  })
+  it('진행 중은 승인한 뒤 일을 한 PR이 있을 때다', () => {
+    expect(state(doc(), [pr()])).toBe('진행 중')
+    expect(state(doc(), [pr({ state: 'merged', date: '2026-12-20' })])).toBe('진행 중')
+    expect(state(doc(), [pr({ state: 'merged', date: '2026-12-19' })]), '승인하기 전에 합친 PR').toBe('승인함')
+    expect(state(doc(), [pr({ files: [file, '.agents/notes/a.md', 'STATUS.md'] })]), '글만 고친 PR').toBe('승인함')
+    expect(state(doc(), [pr({ files: ['apps/a.ts', file, ...[1, 2, 3, 4, 5].map((n) => `.agents/specs/${n}-x.md`)] })]), '명세 여럿을 손본 PR').toBe('승인함')
+    expect(state(doc(), [pr({ trusted: false })]), '다른 계정 · fork의 PR').toBe('승인함')
+  })
+  it('사용자 확인만 남으면 확인 기다림, 모두 지나고 열린 PR이 없으면 완료다', () => {
+    const left = doc({ conditions: `${built}- C2. 둘 (사용자 확인)` }), done = doc({ conditions: `${built}- [x] C2. 둘 (사용자 확인)\n  - 확인함: 2026-12-22` })
+    expect(readSpecDoc(left, { file })).toMatchObject({ state: '확인 기다림', checks: [{ id: 'C2', text: '둘 (사용자 확인)' }], conditions: { total: 2, done: 1 } })
+    expect(state(done)).toBe('완료')
+    expect(state(done, [pr()])).toBe('진행 중')
+    expect(state(done.replace('[x] C2', 'C2')), '다시 연 조건').toBe('진행 중')
+    expect(state(done.replace('확인함: 2026-12-22', '아님: 2026-12-22 · 색이 다르다'))).toBe('진행 중')
+  })
+  it('다른 에이전트의 확인이 없거나 어긋나면 완료가 아니다', () => {
+    for (const c of ['- [x] C1. 하나 (시험)\n  - 근거: #8', '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 어긋남', '- [x] C1. 하나 (시험)']) expect(state(doc({ conditions: c }))).toBe('진행 중')
+  })
+  it('archive의 글은 완료이고 「끝:」의 말을 함께 준다', () => {
+    const r = readSpecDoc(`${doc()}\n끝: 2026-12-22 · 그만둠 · #9\n`, { file: '.agents/specs/archive/200-sample.md' })
+    expect(r).toMatchObject({ state: '완료', archived: true, end: { date: '2026-12-22', word: '그만둠' }, checks: [] })
+  })
+  it('「설계 참고」는 상태가 없다', () => expect(readSpecDoc(doc({ extra: '> **설계 참고다.** 승인할 작업이 아니다.\n' }), { file })).toMatchObject({ state: null, design: true }))
+  it('승인한 뒤 다섯 칸이 바뀌면 승인 기다림으로 돌아간다. 근거를 적는 것은 바꾼 것이 아니다', () => {
+    const before = doc(), checked = doc({ conditions: `${built}- C2. 둘 (사용자 확인)` })
+    expect(changedAfterApproval(before, checked)).toEqual([])
+    expect(readSpecDoc(before.replace('C1. 하나', 'C1. 하나 더'), { file, approvedText: before })).toMatchObject({ state: '승인 기다림', changedSections: ['완료 조건'] })
+    expect(readSpecDoc(doc({ extra: '**바꿀 것.** 방법을 바꿨다.\n' }), { file, approvedText: before }).state).toBe('승인함')
+  })
+  it('옮긴 옛 명세는 적힌 조건만 남은 것으로 본다', () => {
+    const moved = doc({ conditions: '- C1. 하나 (시험)\n- C2. 둘\n\n옮김: 2026-12-24 · 사용자 확인만 남음 · C2' })
+    expect(readSpecDoc(moved, { file, prs: [pr()] })).toMatchObject({ state: '확인 기다림', checks: [{ id: 'C2' }], conditions: { done: 0 } })
+    expect(state(moved.replace('- C2. 둘', '- [x] C2. 둘\n  - 확인함: 2026-12-25'))).toBe('완료')
+  })
+})
+
+describe('승인', () => {
+  it('「견줌:」 줄은 승인으로 읽지 않는다', () => {
+    expect(specApproval(doc({ approval: '승인 전.\n견줌: 2026-12-24 · abc1234 · 맞음' })).approved).toBe(false)
+    expect(specApproval(doc({ approval: '\n견줌: 2026-12-24 · abc1234 · 맞음' })).approved).toBe(false)
+    expect(specApproval(doc({ approval: '\n- 견줌: 2026-12-24 · abc1234 · 맞음\n승인 전.' })).approved).toBe(false)
+    expect(specApproval(doc({ approval: '\n견줌: 2026-12-24 · abc1234 · 맞음\n2026-12-25 「승인」' }))).toEqual({ approved: true, date: '2026-12-25' })
+  })
+  it('승인 전이라는 말, 날짜 없는 말, 코드 울타리 안의 보기는 승인이 아니다', () => {
+    for (const a of ['승인 전 (12/24)', '(승인 전)', '아직. 12/24에 묻는다', '미승인 2026-12-24', '사용자가 좋다고 했다', '(설명이다)']) expect(specApproval(doc({ approval: a })).approved, a).toBe(false)
+    expect(specApproval('# a\n```\n**승인.** 2026-12-24\n```\n').approved).toBe(false)
+  })
+  it('괄호로만 된 설명 줄은 건너뛰고, 해가 없는 날짜는 고친 날에 가까운 해로 읽는다', () => {
+    expect(specApproval(doc({ approval: '(이력이다.)\n- 2026-12-16 「가자」' })).date).toBe('2026-12-16')
+    expect(specApproval(doc({ approval: '12/30 「승인」' }), '2027-01-02').date).toBe('2026-12-30')
+    expect(specApproval(doc({ approval: '12/30 「승인」' }))).toEqual({ approved: true, date: null })
+  })
+})
+
+describe('칸', () => {
+  it('제목 · 한 줄 설명 · 상위 목표 · 영역', () => {
+    expect(readSpecDoc(doc(), { file })).toMatchObject({ number: 200, title: '200 보기', summary: '첫 문장이다.', area: ['가 영역'], goal: null })
+    expect(readSpecDoc(doc({ front: 'title: "다른: 제목"\nsummary: 한 줄' }), { file })).toMatchObject({ title: '다른: 제목', summary: '한 줄' })
+    expect(readSpecDoc(doc().replace('area: 가 영역', 'area: [나, "다 라", 나, 가 영역]'), { file }).area).toEqual(['나', '다 라', '가 영역'])
+    expect(readSpecDoc('본문뿐', { file })).toMatchObject({ title: '200-sample', area: [], state: '작성 중' })
+    // 머리말이 없는 옛 글은 본문의 줄에서 읽는다
+    expect(readSpecDoc('# a\n\n상위 목표: [이름](../goals/2026-12-16-x.md)\n', { file }).goal).toBe('2026-12-16-x')
+  })
+  it('근거가 없는 [x]는 세지 않고, 근거는 가리키는 것이 있어야 한다', () => {
+    const count = (c: string) => readSpecDoc(doc({ conditions: c }), { file }).conditions.done
+    expect(count('- [x] C1. 하나 (시험)')).toBe(0)
+    expect(count('- [x] C1. 하나 (시험)\n  - 근거: 돌려 봤다')).toBe(0)
+    expect(count('- C1. 하나 (시험)\n  - 근거: #8')).toBe(0)
+    expect(count('- [x] C1. 하나 (시험)\n  - 근거: `a/b.test.ts`')).toBe(1)
+    expect(count('- [x] C1. 하나 (시험 · 사용자 확인)\n  - 근거: #8')).toBe(0)
+  })
+  it('번호 없는 조건은 셀 수 없다고 하고, 번호 줄이 있으면 나머지 줄은 설명이다', () => {
+    expect(readSpecDoc(doc({ conditions: '- 하나\n- 둘' }), { file }).conditions).toMatchObject({ total: 0, unnumbered: 2, countable: false })
+    expect(readSpecDoc(doc({ conditions: '- 확인하는 조각: 1\n- C1. 하나' }), { file }).conditions).toMatchObject({ total: 1, unnumbered: 0, countable: true })
+  })
+  it('누가 정했는지 적은 괄호는 사용자 확인이 아니다', () => {
+    const user = (s: string) => readSpecDoc(doc({ conditions: `- C1. ${s}` }), { file }).conditions.list[0]!.user
+    for (const s of ['본다 (사용자)', '실제 확인(사용자): 본다', '본다 (시험 · 사용자 확인)', '본다(TeX가 있는 컴퓨터, 사용자 Mac 확인)']) expect(user(s), s).toBe(true)
+    for (const s of ['본다(12/24 사용자)', '사용자가 고른다 (시험)', '본다 (12/23 사용자 「추천대로」)']) expect(user(s), s).toBe(false)
+  })
+  it('「내가 읽을 것」 네 칸과 「정할 것」의 물음', () => {
+    const brief = (decide: string) => `## 내가 읽을 것\n\n- **변경.** 바뀐다.\n- **정할 것.** ${decide}\n- **위험.** 없음\n- **확인할 것.** 화면\n\n## 에이전트가 읽을 것\n\n`
+    const r = readSpecDoc(doc({ extra: brief('색을 고른다.') }), { file })
+    expect(r.brief).toEqual({ change: '바뀐다.', decide: '색을 고른다.', risk: '없음', check: '화면' })
+    expect(r.questions).toEqual([{ id: null, text: '색을 고른다.', answer: null, background: null, options: [] }])
+    expect(readSpecDoc(doc({ extra: brief('없음. 다 정했다.') }), { file }).questions).toEqual([])
+    expect(readSpecDoc(doc({ extra: '**정할 것.** 설명\n- Q1. 하나?\n  - 배경: 까닭\n  - 선택: 가 — 추천하는 까닭\n  - 선택: 나\n  - 답: 그렇다\n- Q2. 둘?\n- 정한 것\n' }), { file }).questions).toEqual([{ id: 'Q1', text: '하나?', answer: '그렇다', background: '까닭', options: [{ name: '가', text: '추천하는 까닭' }, { name: '나', text: null }] }, { id: 'Q2', text: '둘?', answer: null, background: null, options: [] }])
+  })
+  it('「건드릴 영역」은 저장소 기준 전체 경로만 읽는다', () => expect(readSpecDoc(doc(), { file }).paths).toEqual(['apps/server/src/app.ts', 'apps/web/', 'AGENTS.md']))
+  it('맡은 에이전트는 열린 PR의 브랜치에서 읽는다', () => {
+    expect(readSpecDoc(doc(), { file, prs: [pr()] }).agents).toEqual([{ pr: 7, branch: 'claude/app-1a2b3c4d', where: 'app', chat: '1a2b3c4d', name: null }])
+    expect(branchAgent('codex/fix')).toEqual({ where: 'outside', chat: null, name: 'Codex' })
+    expect(branchAgent('fix')).toEqual({ where: 'outside', chat: null, name: null })
+  })
+  it('제목의 「(명세 200 PR 1)」로도 잇고, 번호가 같은 명세가 둘이면 잇지 않는다', () => {
+    const p = pr({ files: ['apps/a.ts'], title: '고침 (명세 200 PR 1) (#7)' })
+    expect(state(doc(), linkSpecPrs([p], [file]))).toBe('진행 중')
+    expect(state(doc(), linkSpecPrs([p], [file, '.agents/specs/archive/200-other.md']))).toBe('승인함')
+    expect(state(doc(), linkSpecPrs([{ ...p, title: '명세 2001을 고침 (명세 2001)' }], [file]))).toBe('승인함')
+  })
+  it('설명의 `명세:` 줄로 잇는다: 바뀐 파일이 없는 초안 PR도 진행 중이다 (명세 133 PR 4)', () => {
+    const claim = (o: Partial<SpecPr> = {}) => linkSpecPrs([pr({ files: [], branch: 'codex/fix', body: `명세: \`${file}\` · PR 2\n\nNot done: 모두`, ...o })], [file])
+    expect(readSpecDoc(doc(), { file, prs: claim() })).toMatchObject({ state: '진행 중', prs: [7], agents: [{ where: 'outside', name: 'Codex' }] })
+    expect(state(doc(), claim({ files: [file] })), '글만 고친 PR').toBe('진행 중')
+    expect(readSpecDoc(doc(), { file: '.agents/specs/archive/200-sample.md', prs: claim() }).prs, '옮긴 명세').toEqual([7])
+    expect(state(doc(), claim({ trusted: false })), '다른 계정 · fork의 PR').toBe('승인함')
+    expect(state(doc(), claim({ body: `<!-- 명세: ${file} -->` })), '주석').toBe('승인함')
+    // 줄이 다른 명세를 가리키면, 이 명세 파일을 함께 고쳤어도 이 명세를 맡은 PR이 아니다
+    expect(state(doc(), claim({ files: [file, 'apps/a.ts'], body: '명세: .agents/specs/9-other.md' }))).toBe('승인함')
+    expect(specLinkOf(claim()[0]!.body!)).toEqual({ spec: file, unit: 'PR 2' })
+  })
+})
+
+it('설치 없이 node만으로 돈다 (agent-dev-status.mjs가 쓴다)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-doc-'))
+  try {
+    fs.copyFileSync(fileURLToPath(new URL('./spec-doc.mjs', import.meta.url)), path.join(dir, 'spec-doc.mjs'))
+    fs.writeFileSync(path.join(dir, 'a.mjs'), `import { specApproval } from './spec-doc.mjs'\nconsole.log(specApproval('**승인.** 2026-12-24').approved)\n`)
+    expect(execFileSync(process.execPath, [path.join(dir, 'a.mjs')], { encoding: 'utf8' }).trim()).toBe('true')
+  } finally { fs.rmSync(dir, { recursive: true }) }
+})

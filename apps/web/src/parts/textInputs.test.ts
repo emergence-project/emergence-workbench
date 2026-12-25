@@ -41,4 +41,9 @@ describe('글을 적는 여러 줄 입력란은 ListArea', () => {
     const allowed = Object.fromEntries(Object.entries(EXEMPT).map(([k, v]) => [k, v.n]))
     expect(found, '새 입력란은 parts/ListArea.tsx의 ListArea로 만든다. 꼭 빼야 하면 EXEMPT에 이유를 적는다').toEqual(allowed)
   })
+  // ListArea opens its own @ · [[ menu (RefMenu) and takes ↑ ↓ Enter Tab first. A wrapper that draws a menu of its own shows two menus, and the keys move only ListArea's
+  it('ListArea를 쓰는 곳은 제 @ 메뉴(CaretMenu)를 그리지 않는다', () => {
+    const both = files(SRC).filter((f) => { const s = fs.readFileSync(f, 'utf8'); return /<ListArea[\s>/]/.test(s) && /CaretMenu/.test(s) })
+    expect(both.map((f) => path.relative(SRC, f))).toEqual([])
+  })
 })

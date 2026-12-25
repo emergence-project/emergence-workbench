@@ -1,6 +1,9 @@
 /** 상단바의 위치 표시 (App.tsx에서 나눔) */
 import { t } from './i18n'
+import { ABOUT_INDEX } from './about/pages'
+import { sectionAnchor } from './about/places'
 import { aboutRoute, partOf } from './aboutContent'
+import { aboutPath } from './appdocs/model'
 import { GLOBAL_PAGES } from './globalPages'
 import { LOOSE_NOTES_LABEL, LOOSE_NOTES_UI, LOOSE_TOPIC_ID } from './noteKinds'
 import { chatTitles } from './AgentChats'
@@ -54,8 +57,15 @@ return current && rid
       : route.page === 'statement' ? [{ label: t('진술', 'Statement') }, { label: (() => { const x = summary?.statements.find((y) => y.id === route.sid); return x ? shortLabel(x) : route.sid })() }]
         : [{ label: PAGE_LABEL[route.page] ?? t('첫 화면', 'Start') }])]
   : route.page === 'kmap' ? [{ label: PAGE_LABEL.library!, to: { page: 'library' as const } }, { label: PAGE_LABEL.kmap! }]
-  : route.page === 'about' && route.part ? [{ label: PAGE_LABEL.about!, to: { page: 'about' as const } }, { label: partOf(aboutRoute(route.part, route.anchor).part).title }]
+  : route.page === 'about' && route.part ? [{ label: PAGE_LABEL.docs!, to: { page: 'docs' as const } }, ...aboutCrumb(route.part, route.anchor)]
+  : route.page === 'about' ? [{ label: PAGE_LABEL.docs! }]
   : [{ label: PAGE_LABEL[route.page] ?? 'Emergence Workbench' }]
+}
+
+/** 소개의 쪽 이름. 앱 문서의 다른 탭(에이전트 지침 · 기준)이 맡은 글이면 쪽 이름이 그 자리와 달라 적지 않는다 (명세 133) */
+function aboutCrumb(partIn: string, anchorIn: string | undefined): Crumb[] {
+  const { part, anchor } = aboutRoute(partIn, anchorIn), p = partOf(part), key = (p.sections?.find((s, i) => sectionAnchor(s, i) === anchor) ?? p.sections?.[0])?.key
+  return key && ABOUT_INDEX.tabs.some((x) => x.groups?.some((g) => g.items.includes(aboutPath(key)))) ? [] : [{ label: p.title }]
 }
 
 /** 원고 PDF 탭의 key. 예전에 연 탭은 key ''(이름순 첫 연구노트)일 수 있다: 적은 원고가 없으면 그 노트(목록 첫째)로 읽는다 (10/5 경로 key) */

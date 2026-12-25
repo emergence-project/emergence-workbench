@@ -17,11 +17,23 @@ async function withIndex<T>(dir: string, f: (env: Record<string, string>) => Pro
   try { return await f({ GIT_INDEX_FILE: idx }) } finally { fs.rmSync(idx, { force: true }) }
 }
 
-export async function worktreeSnapshot(dir: string): Promise<Snap> {
+/**
+ * git이 무시하지만 다시 만들 수 없는 것: 에이전트가 그린 시안 (12/25 명세 134 C5). 나머지 무시 파일(node_modules · dist · shots · .sandbox)은 명령으로 다시 만든다.
+ * mockups/를 무시하지 않는 저장소면 비어 있다 (보통 파일처럼 찍힌다)
+ */
+const keptIgnored = async (dir: string): Promise<string[]> =>
+  (await git(dir, ['ls-files', '-o', '-i', '--exclude-standard', '-z', '--', 'mockups'], { timeout: GIT_TIMEOUT.read })).split('\0').filter(Boolean)
+
+/** 시안이 이보다 많으면 차례마다 찍지 않는다 (꾸러미나 산출물이 든 폴더로 저장소가 커지지 않게). 되돌리기 직전에는 늘 모두 찍는다 */
+const KEPT_MAX = 500
+
+export async function worktreeSnapshot(dir: string, max = KEPT_MAX): Promise<Snap> {
   const head = await git(dir, ['rev-parse', 'HEAD'], { timeout: GIT_TIMEOUT.read })
   const tree = await withIndex(dir, async (env) => {
     await git(dir, ['read-tree', 'HEAD'], { env })
     await git(dir, ['add', '-A'], { env })
+    const n = (await keptIgnored(dir)).length
+    if (n && n <= max) await git(dir, ['add', '-f', '--', 'mockups'], { env })
     return git(dir, ['write-tree'], { env })
   })
   return { tree, head }
@@ -36,10 +48,12 @@ export async function worktreeRestore(dir: string, snap: Snap): Promise<number> 
   const has = (rev: string) => git(dir, ['cat-file', '-e', rev], { timeout: GIT_TIMEOUT.read }).then(() => true, () => false)
   if (!(await has(`${snap.head}^{commit}`)) || !(await has(`${snap.tree}^{tree}`))) throw new WorkbenchError(409, t('작업 폴더를 새로 만들어 그때의 파일이 남아 있지 않습니다', 'The work folder was recreated, so the files from that point are gone'))
   if (!(await git(dir, ['symbolic-ref', '-q', 'HEAD'], { timeout: GIT_TIMEOUT.read }).catch(() => ''))) throw new WorkbenchError(409, t('작업 폴더가 브랜치 밖에 있어 파일을 되돌릴 수 없습니다', 'Files cannot be restored: the work folder is not on a branch'))
-  const now = await worktreeSnapshot(dir)
+  const now = await worktreeSnapshot(dir, Infinity)
   const names = async (...o: string[]) => (await git(dir, ['diff-tree', '-r', '-z', '--name-only', '--no-renames', ...o, snap.tree, now.tree])).split('\0').filter(Boolean)
   if (now.tree === snap.tree && now.head === snap.head) return 0
-  const changed = await names(), added = await names('--diff-filter=A')
+  // 그 뒤에 그린 시안은 지우지 않는다: 지운 것 · 바뀐 것만 되돌린다. 시안을 찍기 전에 찍어 둔 자리로 되돌릴 때 시안이 모두 지워지는 것도 막는다
+  const later = new Set(await names('--diff-filter=A')), drawn = new Set((await keptIgnored(dir)).filter((f) => later.has(f)))
+  const changed = (await names()).filter((f) => !drawn.has(f)), added = [...later].filter((f) => !drawn.has(f))
   // 폴더 속 git 저장소는 내용을 남겨 둘 수 없다: 반쯤 지우다 멈추지 않게 먼저 거절한다
   if (added.some((f) => fs.lstatSync(path.join(dir, f), { throwIfNoEntry: false })?.isDirectory())) throw new WorkbenchError(409, t('작업 폴더 안에 새로 생긴 다른 git 저장소가 있어 파일을 되돌릴 수 없습니다', 'Files cannot be restored: another git repository was created inside the work folder'))
   const who = { GIT_AUTHOR_NAME: 'Emergence Workbench', GIT_AUTHOR_EMAIL: 'workbench@localhost', GIT_COMMITTER_NAME: 'Emergence Workbench', GIT_COMMITTER_EMAIL: 'workbench@localhost' }

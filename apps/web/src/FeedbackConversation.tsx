@@ -36,7 +36,10 @@ export const whenOf = (at: string) => {
   const p = (n: number) => String(n).padStart(2, '0')
   return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
-export const FIELD_NAME = { understood: t('이해한 요구', 'Understood request'), cause: t('원인', 'Cause'), note: t('처리', 'Handling') }
+/** 처리 기록의 칸 이름 (이름의 정본은 .agents/forms/feedback-answer.md). 저장 칸은 그대로다 */
+export const FIELD_NAME = { understood: t('목표', 'Goal'), cause: t('이유', 'Reason'), note: t('변경', 'Changes') }
+/** 질문에 답한 처리는 바꾼 것이 없으니 「결론」 */
+export const handlingName = (state: string | undefined): string => (state === '답변' ? t('결론', 'Conclusion') : FIELD_NAME.note)
 
 /** 말풍선 밖 아래 「ㄴ 변경사항」 줄의 한 칸 (기록 카드와 같은 부품 .kcard-thread) */
 interface Change { name: string; text: ReactNode }
@@ -101,7 +104,7 @@ function bubblesOf(e: FeedbackItem, steps: ThreadStep[], lines: ChatLine[], user
   return merged
 }
 
-const EDIT_NAME = { title: t('제목', 'Title'), done_when: t('완료 조건', 'Done when'), scope: t('범위', 'Scope'), decided: t('정한 것', 'Decided') }
+const EDIT_NAME = { title: t('제목', 'Title'), done_when: t('완료 조건', 'Done condition'), scope: t('건드릴 영역', 'Areas'), decided: t('정한 것', 'Decided') }
 /** 보고서 고침 한 칸: 「완료 조건 3 — 전(취소선) → 후」, 더한 줄은 「추가: 후」, 뺀 줄은 「뺌: 전」 */
 function changeOf(c: EditChange): Change {
   const name = c.n ? `${EDIT_NAME[c.field]} ${c.n}` : EDIT_NAME[c.field]

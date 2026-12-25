@@ -21,10 +21,13 @@ export function isClone(dir: string): boolean {
 /** 앱 저장소의 설정 가운데 커밋 · 주고받기에 쓰는 것만 옮긴다 (worktree일 때는 저절로 함께 썼다) */
 const CARRIED = /^(user|credential|http|url|gpg|commit)\.|^core\.(sshcommand|autocrlf)$|^remote\.origin\.(pushurl|gh-resolved)$/i
 
-/** root의 origin/main에서 branch를 연 clone을 dir에 만든다. 다 만든 뒤에 제 이름으로 옮겨, 멈춰도 반쯤 된 폴더가 남지 않는다 */
-export async function makeClone(root: string, dir: string, branch: string): Promise<void> {
-  const from = (await git(root, ['remote', 'get-url', 'origin'], { timeout: GIT_TIMEOUT.read })).trim()
-  const url = /^\.\.?\//.test(from) ? path.resolve(root, from) : from // 상대 경로는 앱 저장소에서 본 것이다
+/**
+ * root의 origin/main에서 branch를 연 clone을 dir에 만든다. 다 만든 뒤에 제 이름으로 옮겨, 멈춰도 반쯤 된 폴더가 남지 않는다.
+ * from = GitHub에 이미 있는 브랜치에서 시작한다 (이어받기, 명세 133 PR 4): 앱 저장소가 받아 둔 옛 것이 아니라 지금 것을 받는다
+ */
+export async function makeClone(root: string, dir: string, branch: string, from?: string): Promise<void> {
+  const own = (await git(root, ['remote', 'get-url', 'origin'], { timeout: GIT_TIMEOUT.read })).trim()
+  const url = /^\.\.?\//.test(own) ? path.resolve(root, own) : own // 상대 경로는 앱 저장소에서 본 것이다
   const tmp = path.join(path.dirname(dir), `.clone-${path.basename(dir)}-${randomBytes(4).toString('hex')}`)
   try {
     fs.mkdirSync(tmp, { recursive: true })
@@ -39,7 +42,8 @@ export async function makeClone(root: string, dir: string, branch: string): Prom
     await git(tmp, ['config', '--local', 'branch.autoSetupMerge', 'false'])
     // main만 받는다: 앱 저장소의 다른 브랜치 · 다른 대화의 커밋은 딸려 오지 않는다
     await git(tmp, ['fetch', '--quiet', '--no-tags', '--update-shallow', root, '+refs/remotes/origin/main:refs/remotes/origin/main'], { timeout: GIT_TIMEOUT.clone })
-    await git(tmp, ['checkout', '--quiet', '-B', branch, 'origin/main'])
+    if (from) await git(tmp, ['fetch', '--quiet', '--no-tags', 'origin', `+refs/heads/${from}:refs/remotes/origin/${from}`], { timeout: GIT_TIMEOUT.clone })
+    await git(tmp, ['checkout', '--quiet', '-B', branch, `refs/remotes/origin/${from ?? 'main'}`])
     // 지우다 멈춰 .git 없이 남은 것은 지우지 않고 비켜 둔다
     if (fs.existsSync(dir)) fs.renameSync(dir, path.join(path.dirname(dir), `.left-${path.basename(dir)}-${randomBytes(4).toString('hex')}`))
     fs.renameSync(tmp, dir)

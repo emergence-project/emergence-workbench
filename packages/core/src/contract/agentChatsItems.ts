@@ -169,9 +169,10 @@ export const ChatItem = z.discriminatedUnion('kind', [
   /**
    * 에이전트가 쓴 도구 한 번. outside = 범위 밖을 읽음, sub = 서브에이전트가 씀.
    * done = 결과가 돌아왔나 (실행기가 호출 id를 줄 때만 적는다: false로 시작해 결과가 오면 true. 없으면 모름, 옛 대화 · 11/30 agentInterrupted.ts),
-   * call = 그 호출의 id (카드 · 막은 일의 call과 짝)
+   * call = 그 호출의 id (카드 · 막은 일의 call과 짝),
+   * command · output · failed = 격리 안에서 묻지 않고 돈 셸 명령의 전체 글(요약이 줄였을 때)과 결과 끝부분 · 실패 (명세 134, agentBoxedLog.ts)
    */
-  z.object({ kind: z.literal('step'), at: z.string(), tool: z.string(), summary: z.string(), outside: z.boolean().optional(), sub: z.boolean().optional(), done: z.boolean().optional(), call: z.string().optional() }).strict(),
+  z.object({ kind: z.literal('step'), at: z.string(), tool: z.string(), summary: z.string(), outside: z.boolean().optional(), sub: z.boolean().optional(), done: z.boolean().optional(), call: z.string().optional(), command: z.string().optional(), output: z.string().optional(), failed: z.boolean().optional() }).strict(),
   /**
    * 허락 카드. answer가 없으면 기다리는 중. plan이 있으면 계획 승인 카드(허락 = 이대로 하기).
    * note = 거절하며 에이전트에게 한 말(아니요, 이렇게 바꿔서…), mode = 계획을 승인하며 고른 맡기는 정도,
@@ -180,9 +181,10 @@ export const ChatItem = z.discriminatedUnion('kind', [
   // does = 명령이 하는 일, once = 「늘」 없이 한 번씩 (삭제 · 외부)
   // restored = 앱이 다시 켜진 뒤에도 남은 카드(at = 다시 켜진 때), since = 물은 뒤 바뀐 것 (11/28, agentAskRestore.ts), sub = 하위 에이전트가 물음, call = 물은 호출의 id (단계 줄의 call, 11/30)
   // replaced = 더 뒤의 계획 카드가 대신해 답 없이 닫힌 계획 카드(expired와 함께, 계획 카드는 하나만 답할 수 있다, 11/30)
+  // left = 사용자를 기다리지 않고 남겨 둔 카드(expired와 함께): 한도 때문에 다른 에이전트가 잇는 동안 물은 것이고, 앞 에이전트가 돌아와 잇는다 (명세 137, agentHandOver.ts)
   // heavy = 되돌릴 수 없는 일이라 문장을 쳐서 허락하는 카드의 대상(12/9, 할 일 31, ask-heavy.ts · 서버 critical.ts heavyOf), typed = 사용자가 친 그 문장(허락 줄에 남는다)
   // mockup이 있으면 시안 카드 (mockup_ask, 11/30 사용자 결정): 사용자만 답하고(중앙의 chat_answer는 거절), choice = 고른 안의 번호(0부터, 허락일 때), answeredAt = 답한 때, delivered = 그 답이 에이전트에게 갔음(도구의 답이나 새 말로, 꼭 한 번)
-  z.object({ kind: z.literal('ask'), at: z.string(), id: z.string(), tool: z.string(), summary: z.string(), plan: z.string().optional(), mockup: MockupCard.optional(), questions: z.array(AskQuestion).optional(), picked: z.record(z.string(), z.string()).optional(), choice: z.number().int().optional(), answeredAt: z.string().optional(), delivered: z.boolean().optional(), answer: z.enum(ASK_ANSWERS).optional(), note: z.string().optional(), mode: z.enum(CHAT_MODES).optional(), expired: z.boolean().optional(), replaced: z.literal(true).optional(), does: z.enum(CHAT_KINDS).optional(), once: z.boolean().optional(), critical: z.enum(ASK_CRITICAL).optional(), by: z.literal('central').optional(), restored: z.object({ at: z.string() }).strict().optional(), since: AskSince.optional(), sub: z.boolean().optional(), call: z.string().optional(), heavy: z.object({ ko: z.string(), en: z.string() }).strict().optional(), typed: z.string().optional() }).strict(),
+  z.object({ kind: z.literal('ask'), at: z.string(), id: z.string(), tool: z.string(), summary: z.string(), plan: z.string().optional(), mockup: MockupCard.optional(), questions: z.array(AskQuestion).optional(), picked: z.record(z.string(), z.string()).optional(), choice: z.number().int().optional(), answeredAt: z.string().optional(), delivered: z.boolean().optional(), answer: z.enum(ASK_ANSWERS).optional(), note: z.string().optional(), mode: z.enum(CHAT_MODES).optional(), expired: z.boolean().optional(), replaced: z.literal(true).optional(), does: z.enum(CHAT_KINDS).optional(), once: z.boolean().optional(), critical: z.enum(ASK_CRITICAL).optional(), by: z.literal('central').optional(), restored: z.object({ at: z.string() }).strict().optional(), since: AskSince.optional(), sub: z.boolean().optional(), call: z.string().optional(), heavy: z.object({ ko: z.string(), en: z.string() }).strict().optional(), typed: z.string().optional(), left: z.literal(true).optional() }).strict(),
   /**
    * 피드백 카드 (12/1 사용자 결정 「중앙이 피드백을 올리기 전에 그 대화에서 카드로 묻기」, 서버 agentFeedbackCard.ts): 중앙 대화가 feedback_add로 남기려는 글.
    * 허락 카드(ask)가 아니다: 차례가 끝나도 · 멈춰도 · 앱이 다시 켜져도 닫히지 않고, 사용자가 화면에서 답할 때만 닫힌다(중앙의 도구는 답하지 못한다).
@@ -343,11 +345,15 @@ export const ChatRow = z.object({
   /** 앱 고치기 대화: 작업 폴더의 브랜치와 연 PR */
   branch: z.string().optional(),
   pr: z.object({ number: z.number(), url: z.string() }).strict().optional(),
+  /** 지금 맡은 명세의 경로 (작업 설명의 끝나지 않은 작업이 가리키는 명세가 하나일 때, 명세 133 PR 4): 목록의 줄 · 제목 옆 */
+  spec: z.string().optional(),
   /** 앱 고치기 대화가 맡은 피드백 (status.yaml · reviews.yaml의 키). 피드백 하나에 대화 하나 (12/2). bundle은 옛 묶음 대화(11/19 ~ 12/2)의 모든 키 */
   feedback: z.string().optional(),
   bundle: z.array(z.string()).optional(),
   /** 피드백 대화를 같은 항목에 다시 맡긴 시각 (코멘트마다 새 대화를 열지 않고 이어 쓴다, 11/20) */
   handed: z.string().optional(),
+  /** 하던 일을 넘겨받은 다른 에이전트의 대화 id (명세 137, 서버 agentHandOver.ts): 작업 폴더와 PR도 그 대화에 있다. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
+  handedTo: z.string().optional(),
   /** 기록의 질문 · 지시가 연 대화 (10/28 시안 QHNCb6oYYUN4FtFLkqh2bJ: 기록에는 결과만, 대화는 에이전트 탭에) */
   record: z.object({ target: z.string(), id: z.string() }).strict().optional(),
   /** 에이전트 제안을 검수하는 대화 (12/2, 앱이 하루 한 번 · 대기 8건이면 연다. 읽기만, 대화 종류 「피드백 검수」) */

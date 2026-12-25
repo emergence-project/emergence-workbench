@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { PROJECT_DESCRIPTION_MAX } from '../char-count.js'
 import { FEEDBACK_MISSES } from '../feedback-lessons.js'
 import { FEEDBACK_VERDICTS } from './feedback.js'
+import { WorkLinks } from './agentWork.js'
 export * from './agentChatsItems.js'
 import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, AgentId, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, ROOM_VERDICTS, DebateSeat, Chat, OtherApp, FeedbackCardText, ProjectCardText, SendCardText } from './agentChatsItems.js'
 // ---------- 요청 ----------
@@ -26,6 +27,7 @@ const message = {
 }
 /** auto: 토글 값(권한 이름을 바꾸면 빠지고 그 이름의 기본값으로, 같이 보내면 그대로 둔다) */
 export const ChatSettings = z.object({ write: z.enum(CHAT_WRITE).optional(), mode: z.enum(CHAT_MODES).optional(), model: ChatModel.optional(), effort: z.enum(CHAT_EFFORTS).optional(), auto: ChatAuto.optional(), account: z.string().min(1).max(40).optional() }).strict()
+export const ChatSource = WorkLinks.pick({ spec: true, feedback: true, todo: true }).refine((x) => Object.values(x).some((v) => v !== undefined), 'empty source')
 export const NewChatBody = z.object({
   rid: z.string().min(1),
   agent: AgentId.optional(),
@@ -34,6 +36,8 @@ export const NewChatBody = z.object({
   scope: ChatScope.optional(),
   /** 서버가 있어도 이 컴퓨터에서 돌린다 (새 대화의 「이 맥」, 11/20) */
   here: z.boolean().optional(),
+  /** 시작한 곳 (명세 133 PR 4): 명세 · 할 일 · 피드백 · 답한 물음의 글. 앱이 첫 말에 출처를 붙이고 첫 작업의 링크를 채운다. 명세를 맡는 것(초안 PR)은 POST /api/agent-work/specs/take */
+  source: ChatSource.optional(),
   ...ChatSettings.shape,
 }).strict()
 /** 이어서 지시. 일하는 중이면 다음 차례에 읽는다 */
@@ -287,6 +291,8 @@ export const CentralKid = z.object({
 
 /** 방의 권한: read 읽기만(부르면 접힌 요약) · talk 발언(부르면 답함) · edit 수정(하위 대화 · 파일 · PR, 한 명 = 방장) */
 export const ROOM_PERMS = ['read', 'talk', 'edit'] as const
+/** 사용자 말고 방에 둘 수 있는 수 (§7-3). 서버가 초대를 막고, 화면이 초대 버튼과 「나 빼고 n명까지」 글에 쓴다 */
+export const ROOM_MAX = 4
 export const RoomMember = z.object({ agent: AgentId, perm: z.enum(ROOM_PERMS), by: z.enum(['user', 'host']), reason: z.string().optional(), at: z.string() }).strict()
 /** 방 규칙: hostInvite = 방장이 초대해도 됨(읽기만 · 발언까지), defaultPerm = 새로 들어올 때 권한, callMax = 방장이 한 번에 부르는 수.
  *  @모두는 늘 서로의 답을 가린 채 동시에 답한다(독립). 서로 비판하는 일은 토론 대화가 맡는다 (11/20 「토론 + 정해진 4단계」가 「독립 | 토론」 고르기를 바꿈) */
@@ -333,16 +339,13 @@ export type RoomAnswer = z.infer<typeof RoomAnswer>
 
 /**
  * GET /agent-central: 중앙 대화 id (아직 없으면 없음)와 하위 대화.
- * held = 자리를 기다리는 앱 고치기 (at = 맡긴 때), feedback = 사용자가 답할 피드백 가운데 하위 대화가 맡지 않은 것 (작업 현황의 「내 차례」, 11/19)
+ * held = 자리를 기다리는 앱 고치기 (at = 맡긴 때)
  */
 export const CentralState = z.object({
   id: z.string().optional(), kids: z.array(CentralKid), app: z.boolean(),
   /** 이 컴퓨터에서 고칠 수 있는 다른 앱 (chat_open app, 11/20) */
   apps: z.array(OtherApp).optional(),
   held: z.array(z.object({ title: z.string(), at: z.string().optional() }).strict()).optional(),
-  feedback: z.array(z.object({ key: z.string(), target: z.string(), text: z.string(), at: z.string() }).strict()).optional(),
-  /** 중앙의 하위 대화가 아닌 대화 가운데 비정상 종료로 멈춘 것 (작업 현황의 「내 차례」, 11/20). count = 그 대화의 비정상 종료 횟수 */
-  crashed: z.array(z.object({ id: z.string(), rid: z.string(), title: z.string(), at: z.string(), text: z.string(), count: z.number() }).strict()).optional(),
   /** 중앙 방 (11/20) */
   room: RoomState.optional(),
 }).strict()

@@ -28,7 +28,7 @@ import { draftMap } from './unsent'
 /**
  * 「새 대화에 맡기기」 카드 (12/23 피드백 11:37, 시안 task-handover-card-refs): 맡길 내용을 초안으로 채워 보이고, 사용자가 고쳐서 맡긴다.
  * 작업 문서 옆의 에이전트 칸에 뜨고, 본문의 「새 대화에 맡기기」도 이 카드를 연다. 저절로 맡기지 않는다.
- * 할 말은 새 대화에만 남고, 고친 목표 · 끝낼 조건 · 계획 · 참고 자료는 작업 문서에도 저장된다(서버 taskStart.ts handOver).
+ * 할 말은 새 대화에만 남고, 고친 목표 · 완료 조건 · 계획 · 참고 자료는 작업 문서에도 저장된다(서버 taskStart.ts handOver).
  */
 
 export type Task2 = Task & { v2: TaskV2 }
@@ -44,7 +44,7 @@ export function openHandOver(rid: string, id: string) { handing.set(keyOf(rid, i
 interface Draft { say?: string; plan?: PlanPart[]; refs?: RefsValue; base?: string }
 const drafts = draftMap<Draft>()
 
-const PLAN_NAME: Record<PlanKind, () => string> = { goal: () => t('목표', 'Goal'), end: () => t('끝낼 조건', 'End condition'), plan: () => t('계획', 'Plan') }
+const PLAN_NAME: Record<PlanKind, () => string> = { goal: () => t('목표', 'Goal'), end: () => t('완료 조건', 'Done condition'), plan: () => t('계획', 'Plan') }
 const partName = (p: PlanPart) => (p.kind ? PLAN_NAME[p.kind]() : p.head || PLAN_NAME.goal())
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
@@ -100,7 +100,7 @@ export function HandOverCard({ rid, task }: { rid: string; task: Task2 }) {
         <Row label={t('참고 자료', 'References')}><RefsField rid={rid} label={t('참고 자료', 'References')} value={refs} onChange={(v) => setDraft({ ...draft, refs: v })} /></Row>
         {opinions.length > 0 && <Row label={t('못 보낸 의견', 'Unsent comments')}><div className="ho-said" data-ui="전달 못 한 의견">{opinions.map((c) => <div key={c.id}><span className="mono">{c.id}</span> · {c.reason}</div>)}</div></Row>}
       </div>
-      <p className="muted ac-hint ho-note">{t('목표 · 끝낼 조건 · 계획 · 참고 자료를 고치면 작업 문서에도 저장합니다.', 'Changes to the goal, end condition, plan and references are saved to the task document too.')}</p>
+      <p className="muted ac-hint ho-note">{t('목표 · 완료 조건 · 계획 · 참고 자료를 고치면 작업 문서에도 저장합니다.', 'Changes to the goal, done condition, plan and references are saved to the task document too.')}</p>
       {fail && <Banner danger>{t('맡기지 않았습니다. 적은 글은 그대로 있습니다.', 'Not handed over. Your text is still here.')} {fail.text}{fail.conflict && draft.plan && <> <TextButton type="button" onClick={refill}>{t('1절을 지금 문서의 글로 다시 채우기', 'Fill section 1 in again from the document')}</TextButton></>}</Banner>}
       <div className="ac-card-row ac-answers">
         {pick}

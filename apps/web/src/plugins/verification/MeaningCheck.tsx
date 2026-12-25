@@ -58,7 +58,7 @@ function MeaningDialog({ rid, label, onClose }: { rid: string; label: string; on
       flash(t('새 대화에 맡겼습니다', 'Handed to a new conversation'))
     } catch (e) { setError(failText(e)); setBusy(false) }
   }
-  return <Dialog title={t('뜻 점검 맡기기', 'Have the meaning checked')} ui="뜻 점검 창" onClose={onClose} footer={<>
+  return <Dialog title={t('뜻 점검 맡기기', 'Have the meaning checked')} ui="뜻 점검" onClose={onClose} footer={<>
     {pick}<span className="sp" />
     <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
     <Button primary disabled={busy} data-ui="뜻 점검 보내기" onClick={() => void go()}>{t('맡기기', 'Hand over')}</Button>

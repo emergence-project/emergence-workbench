@@ -21,6 +21,14 @@ describe('대화의 논문 링크 (12/23)', () => {
     expect(html).toContain('href="#/papers/read/10.0000%2Fexample.2026.022"')
     expect(html).not.toContain('_blank')
   })
+  it('괄호가 든 DOI는 [이름](주소)로 적어도, 괄호 안에 적어도 닫는 괄호가 번호에 붙지 않는다', () => {
+    const id = encodeURIComponent('10.1016/S0021-9800(69)80083-X')
+    for (const text of ['[Heawood](https://doi.org/10.1016/S0021-9800(69)80083-X)', '(https://doi.org/10.1016/S0021-9800(69)80083-X)']) {
+      const html = render(text)
+      expect(html, text).toContain(`href="#/papers/read/${id}"`)
+      expect(html.match(/<a /g), text).toHaveLength(1)
+    }
+  })
   it('라이브러리에 있으면 그 논문으로 (판 번호 · DOI 대소문자가 달라도)', () => {
     for (const url of ['https://arxiv.org/pdf/math/0000001v3', 'https://doi.org/10.0000/example.2004.001']) expect(render(url), url).toContain('href="#/papers/open/sample2004"')
   })

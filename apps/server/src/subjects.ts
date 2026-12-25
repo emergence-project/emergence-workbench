@@ -39,7 +39,7 @@ export function validateSubjects(lib: string | undefined, value: unknown): strin
   if (!Array.isArray(value) || value.length > 3 || acceptedSubjects(tree, value).length !== value.length) throw new WorkbenchError(400, t('나무에 있는 분류를 1–3개 골라 주세요 (빈 목록은 분류 빼기)', 'Choose 1–3 subjects from the tree (an empty list removes subjects)'))
   return value as string[]
 }
-export const matchesSubject = (ids: readonly string[] | undefined, prefix: string) => prefix === '' ? !ids?.length : !!ids?.some((id) => id === prefix || id.startsWith(`${prefix}/`))
+export { matchesSubject } from '@rw/core/contract/subjects'
 export function subjectLabel(tree: SubjectTree, id: string): string {
   return id.split('/').map((_, i, parts) => tree.items.find((s) => s.id === parts.slice(0, i + 1).join('/'))?.name ?? '').join(' › ')
 }

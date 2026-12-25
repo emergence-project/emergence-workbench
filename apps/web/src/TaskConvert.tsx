@@ -57,7 +57,7 @@ export function ConvertDialog({ rid, tasks, picks, onClose }: { rid: string; tas
           </label>
         </li>)}</ul>}
         <Facts>
-          <dt>{t('그대로 남는 것', 'What stays')}</dt><dd>{t('제목 · 작업 · 끝낼 조건 · 결론 · 본문 · 지난 판정', 'Title · task · end condition · conclusion · body · earlier verdicts')}</dd>
+          <dt>{t('그대로 남는 것', 'What stays')}</dt><dd>{t('제목 · 작업 · 완료 조건 · 결론 · 본문 · 지난 판정', 'Title · task · done condition · conclusion · body · earlier verdicts')}</dd>
           <dt>{t('원문', 'Original')}</dt><dd>{t('보관하는 곳: ', 'Kept in ')}<span className="mono">workbench/tasks/archive/</span></dd>
         </Facts>
       </div>

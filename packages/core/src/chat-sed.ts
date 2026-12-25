@@ -81,3 +81,19 @@ export function sedWrites(s: string): boolean {
   }
   return false
 }
+
+/**
+ * sed의 스크립트일 수 있는 낱말들: -e 값(-ne'…' 처럼 붙여 쓴 것도) · --expression=값, 없으면 첫 낱말.
+ * 첫 낱말이 빈 것일 수 있으면($u · 치환) 그다음도, 빈칸이 든 낱말(파일 이름일 리가 적다)도 스크립트로 읽어 본다
+ */
+export function sedScripts(args: string[], strict = false): string[] {
+  const out: string[] = []
+  for (let n = 0; n < args.length; n++) {
+    const m = /^(?:-[a-zA-Z]*?e|--expression=?)(.*)$/s.exec(args[n]!)
+    if (m) out.push(m[1] || (args[++n] ?? ''))
+  }
+  const named = args.filter((a) => !a.startsWith('-'))
+  const first = named.findIndex((a) => !/^(\$\{?\w+\}?|SUBST|\$\(\)|``)+$/.test(a))
+  // strict: 스크립트 자리의 낱말만 (빈칸이 든 파일 이름 "new file.txt" 를 스크립트로 읽지 않는다)
+  return [...out, ...(out.length ? [] : named.slice(0, first + 1)), ...(strict ? [] : named.filter((a) => /\s/.test(a)))]
+}

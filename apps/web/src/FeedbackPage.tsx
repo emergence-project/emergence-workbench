@@ -152,7 +152,7 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
 }
 
 const STATE_NAME: Record<RowState['state'], string> = {
-  '진행 승인': t('진행 승인', 'Approve to build'), '반영 확인': t('반영 확인', 'Check result'), '답 확인': t('답 확인', 'Check answer'), '답 필요': t('답 필요', 'Needs your answer'),
+  '진행 승인': t('진행 승인', 'Approve to build'), '일부 반영': t('일부 반영', 'Partly done'), '반영 확인': t('반영 확인', 'Check result'), '답 확인': t('답 확인', 'Check answer'), '답 필요': t('답 필요', 'Needs your answer'),
   '만드는 중': t('만드는 중', 'Building'), '에이전트 차례': t('에이전트 차례', 'Agent\'s turn'), 끝남: t('끝남', 'Done'),
 }
 const COLS: { col: SortCol | null; name: string }[] = [

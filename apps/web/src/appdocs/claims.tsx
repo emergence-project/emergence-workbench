@@ -1,0 +1,145 @@
+import { useMemo, useState, type ReactNode } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { branchAgent, sameSpec } from '@rw/core'
+import { AgentPanel, NewChat } from '../AgentChats'
+import { ChatLineDot, useChatList } from '../AgentChatParts'
+import { APP_RID, appDocsApi, appSpecsApi, type AppDocWrite, type ChatRow, type SpecClaim, type SpecClaims } from '../api'
+import type { AutoDoc } from '../ChatChips'
+import { relativeTime } from '../format'
+import { t } from '../i18n'
+import { Icon } from '../icons'
+import { Button, TextButton } from '../parts/Button'
+import { Sheet } from '../phone/Sheet'
+import { qk } from '../queries'
+import { go } from '../router'
+import { SpecLink, specRoute } from '../specLink'
+import type { SpecRow } from './model'
+
+/**
+ * 명세를 맡은 에이전트 (명세 133 C38). 누가 맡았는지의 정본은 서버의 맡은 목록(SpecClaims) 하나다: 열린 PR에서 읽어, 앱 안 대화와 앱 밖 에이전트가 같은 목록에 있다.
+ */
+export function useSpecClaims(): SpecClaims | undefined {
+  const claims = useQuery({ queryKey: qk.specClaims, queryFn: appSpecsApi.claims, staleTime: 30_000, refetchInterval: 60_000, retry: false }).data
+  // 앱이 사용자의 고침으로 연 PR은 맡은 에이전트가 아니다
+  const writes = useQuery({ queryKey: qk.appDocs, queryFn: appDocsApi.list, enabled: false }).data?.writes
+  return useMemo(() => withoutOwn(claims, writes), [claims, writes])
+}
+export const withoutOwn = (claims: SpecClaims | undefined, writes: readonly AppDocWrite[] | undefined): SpecClaims | undefined => {
+  const own = new Set((writes ?? []).flatMap((w) => (w.pr && !w.chat ? [w.pr.number] : [])))
+  return claims && own.size ? { ...claims, claims: claims.claims.filter((c) => !own.has(c.pr)) } : claims
+}
+export const claimsOn = (claims: SpecClaims | undefined, path: string): SpecClaim[] => (claims?.claims ?? []).filter((c) => sameSpec(c.spec, path))
+/** 앱 밖 에이전트의 이름: 브랜치 이름에서 아는 만큼 (codex/… → Codex) */
+export const outsideName = (branch: string) => branchAgent(branch).name
+/** 정렬에 쓰는 이름: 같은 에이전트의 글끼리 모이고, 맡은 이가 없으면 끝 */
+export const claimKey = (claims: SpecClaims | undefined) => (r: SpecRow) => {
+  const c = claimsOn(claims, r.path)[0]
+  return !c ? '2' : c.holder.kind === 'chat' ? `0${c.holder.title}` : `1${outsideName(c.branch) ?? c.branch}`
+}
+
+const stop = (f: () => void) => (e: { stopPropagation(): void }) => { e.stopPropagation(); f() }
+
+/** 맡은 이 하나: 앱 안 대화면 이름과 상태 점이 있고 누르면 그 대화로 간다. 앱 밖은 이름만 */
+function Holder({ claim, chats }: { claim: SpecClaim; chats: ChatRow[] | undefined }) {
+  const h = claim.holder
+  if (h.kind === 'outside') { const name = outsideName(claim.branch); return <span data-ui="맡은 에이전트">{t('앱 밖', 'Outside the app')}{name ? ` · ${name}` : ''}</span> }
+  const chat = chats?.find((c) => c.id === h.id), where = h.machine ? ` · ${h.machine}` : ''
+  if (!chat) return <span data-ui="맡은 에이전트">{h.title}{where}</span>
+  return <TextButton sm className="ad-agent" data-ui="맡은 에이전트" title={t('맡은 대화로 가기', 'Go to its conversation')} onClick={stop(() => go({ page: 'agent', id: chat.id }))}><ChatLineDot c={chat} /><span>{h.title}{where} ›</span></TextButton>
+}
+
+/** 상자와 속성 줄: 첫째 하나와 나머지 수 */
+export function AgentLine({ claims, chats }: { claims: SpecClaim[]; chats: ChatRow[] | undefined }) {
+  const [first, ...rest] = claims
+  if (!first) return null
+  return <span className="ad-holder"><Holder claim={first} chats={chats} />{rest.length > 0 && <span className="muted">{t(`외 ${rest.length}`, `+${rest.length} more`)}</span>}</span>
+}
+/** 「정보」: 맡은 이 모두. 둘 이상이면 단위도 */
+export function AgentLines({ claims, chats }: { claims: SpecClaim[]; chats: ChatRow[] | undefined }) {
+  return <span className="ad-holders">{claims.map((c) => <span key={c.pr} className="ad-holder"><Holder claim={c} chats={chats} />{claims.length > 1 && <span className="muted">{c.unit ?? `#${c.pr}`}</span>}</span>)}</span>
+}
+
+/** 이 명세에 할 수 있는 맡기기. take = 맡은 이도 열린 PR도 없음, over = 멈춘 PR을 이어받음. 목록을 아직 모르거나 GitHub을 읽지 못했으면 없다 */
+export function takeOf(row: SpecRow | undefined, claims: SpecClaims | undefined): { kind: 'take' } | { kind: 'over'; claim: SpecClaim } | null {
+  const s = row?.spec
+  if (!row || !claims?.at || s?.kind !== 'spec' || !row.trusted || row.sources.length > 0 || !s.approved || s.design || s.archived || row.state === '확인 기다림' || row.state === '완료') return null
+  const mine = claimsOn(claims, row.path), stalled = mine.find((c) => c.stalled)
+  if (stalled) return { kind: 'over', claim: stalled }
+  return mine.length || claims.error ? null : { kind: 'take' }
+}
+
+export function TakeButton({ row, claims, onTaken }: { row: SpecRow | undefined; claims: SpecClaims | undefined; onTaken(chat: string): void }) {
+  const client = useQueryClient(), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null)
+  const act = takeOf(row, claims)
+  if (!act || !row) return null
+  const take = async () => {
+    setBusy(true); setError(null)
+    try {
+      const { chat } = await appSpecsApi.take({ spec: row.path, ...(act.kind === 'over' && { branch: act.claim.branch, ...(act.claim.unit && { unit: act.claim.unit }) }) })
+      await Promise.all([qk.agentChatLists, qk.specClaims].map((queryKey) => client.invalidateQueries({ queryKey })))
+      void client.invalidateQueries({ queryKey: qk.appDocs })
+      onTaken(chat.id)
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+  }
+  return <>
+    {error && <span className="ad-take-error" role="alert" title={error}>{error}</span>}
+    <Button sm data-ui={act.kind === 'over' ? '이어받기' : '에이전트에게 맡기기'} disabled={busy} onClick={() => void take()}
+      title={act.kind === 'over' ? t(`사흘 넘게 멈춘 PR #${act.claim.pr}을 앱 수정 대화가 이어받습니다`, `An app repair chat takes over PR #${act.claim.pr}, which has not moved for three days`) : t('앱 수정 대화를 열고 초안 PR을 먼저 만듭니다', 'Opens an app repair chat and a draft PR first')}>
+      {busy ? t('여는 중…', 'Opening…') : act.kind === 'over' ? t('이어받기', 'Take over') : t('에이전트에게 맡기기', 'Give to an agent')}
+    </Button>
+  </>
+}
+
+/** 맡은 앱 안 대화 (이 화면의 목록에 있는 것만 열 수 있다) */
+const heldChat = (mine: SpecClaim[], chats: ChatRow[] | undefined) => mine.flatMap((c) => (c.holder.kind === 'chat' ? [c.holder.id] : [])).find((id) => chats?.some((c) => c.id === id))
+/** 앱 밖이 맡았으면 목록 위에 그렇다고 적는다 */
+function outsideNote(mine: SpecClaim[]): ReactNode {
+  const c = mine.find((x) => x.holder.kind === 'outside')
+  return c && <p className="muted ac-place" data-ui="앱 밖이 맡음">{t('이 글은 앱 밖의 에이전트가 맡고 있습니다. 그 대화는 여기서 볼 수 없습니다', 'An agent outside the app holds this doc. Its conversation cannot be shown here')}: <TextButton sm href={c.url} target="_blank" rel="noreferrer">PR #{c.pr} ›</TextButton></p>
+}
+
+/** 앱 고치기 대화를 열 수 있는 앱인가 (관리자 앱 + 대화가 도는 곳에 앱 저장소가 있음) */
+export const useAppChats = (admin: boolean) => { const list = useChatList().data; return admin && !!list?.app }
+
+/** 글 옆의 「에이전트 대화」 (명세 133 C30): 맡은 앱 안 대화가 있으면 그 대화, 없으면 대화 목록과 이 글을 붙인 새 대화의 입력란 */
+export function DocAgentPanel({ doc, claims, chats, opened, onSaved }: { doc: AutoDoc; claims: SpecClaims | undefined; chats: ChatRow[] | undefined; /** 방금 맡긴 대화 */ opened?: string; onSaved(m: string): void }) {
+  // 누가 맡았는지 알기 전에 목록을 보였다가 대화로 바뀌지 않게 기다린다
+  if (!claims || !chats) return <div className="rs ac-panel" data-ui="에이전트 패널"><p className="muted ac-place">{t('읽는 중…', 'Reading…')}</p></div>
+  const mine = claimsOn(claims, doc.file)
+  return <AgentPanel rid={APP_RID} note={doc} start={{ chat: opened ?? heldChat(mine, chats) ?? null, note: outsideNote(mine) }} onSaved={onSaved} />
+}
+
+/** 글이 열린 화면의 에이전트 칸 (InfoOrAgent의 agent). 앱 고치기 대화를 열 수 없는 앱이면 undefined라 모든 곳의 대화가 보인다 */
+export function useDocAgent(admin: boolean, doc: AutoDoc | undefined, onSaved: (m: string) => void, opened?: string): ReactNode {
+  const on = useAppChats(admin), claims = useSpecClaims(), chats = useChatList().data?.chats
+  return on && doc ? <DocAgentPanel key={doc.file} doc={doc} claims={claims} chats={chats} opened={opened} onSaved={onSaved} /> : undefined
+}
+
+/** 폰의 「대화」: 오른쪽 레일이 없어 글의 머리에 둔다. 맡은 대화가 있으면 그 대화로, 없으면 이 글을 붙인 새 대화의 입력란을 시트로 연다 */
+export function DocTalkButton({ doc, claims, chats }: { doc: AutoDoc; claims: SpecClaims | undefined; chats: ChatRow[] | undefined }) {
+  const [on, set] = useState(false), mine = claimsOn(claims, doc.file), held = heldChat(mine, chats)
+  return <>
+    <Button sm data-ui="글의 대화" onClick={() => (held ? go({ page: 'agent', id: held }) : set(true))}>{t('대화', 'Chat')}</Button>
+    {on && <Sheet head={t('이 글로 새 대화', 'New conversation about this doc')} ui="글의 새 대화" onClose={() => set(false)}>
+      {outsideNote(mine)}
+      <NewChat rid={APP_RID} note={doc} onCreated={(c) => go({ page: 'agent', id: c.id })} />
+    </Sheet>}
+  </>
+}
+
+// ---------- 에이전트 화면의 「앱 밖」 ----------
+/** 앱 밖 에이전트의 줄: PR 하나가 한 줄 (고친 명세 여럿으로 이은 PR은 첫 명세로) */
+export function claimsOutside(claims: SpecClaims | undefined): SpecClaim[] {
+  const seen = new Set<number>()
+  return (claims?.claims ?? []).filter((c) => c.holder.kind === 'outside' && !seen.has(c.pr) && seen.add(c.pr)).sort((a, b) => b.updated.localeCompare(a.updated))
+}
+export function OutsideLine({ claim }: { claim: SpecClaim }) {
+  const name = outsideName(claim.branch)
+  return <div className="ac-line-wrap has-link">
+    <button className="nav ac-line" data-ui="앱 밖 줄" data-ui-item={claim.title} title={`${claim.title}\n${claim.branch}`} onClick={() => go(specRoute(claim.spec))}>
+      <span className="ac-line-top"><span className="ac-line-mark ac-outputs-mark" aria-hidden>{Icon.terminal}</span><span className="label">{claim.title}</span></span>
+      <span className="ac-line-meta">{[name, claim.stalled ? t('멈춤', 'Stalled') : null, relativeTime(Date.parse(claim.updated))].filter(Boolean).join(' · ')}</span>
+    </button>
+    <SpecLink path={claim.spec} className="ac-line-link" />
+  </div>
+}

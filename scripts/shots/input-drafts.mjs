@@ -1148,7 +1148,7 @@ try {
   // 소개 › 수정 탭: 담은 곳 · 바라는 점은 절 · 쪽 · 탭을 바꿔도 남는다 (전에는 절을 넘기면 탭이 새로 만들어져 사라졌다)
   await caseOf('about-fix-basket-survives-section-change', async (page) => {
     await catchWrites(page)
-    await page.goto(new URL('#/about', base).href)
+    await page.goto(new URL('#/about/intro', base).href)
     const tabs = page.locator('[data-ui="소개 사이드바 갈래"]')
     if (!await tabs.isVisible().catch(() => false)) await page.locator('[data-ui="오른쪽 레일"] button[data-mode="info"]').click()
     await openAboutFix(tabs)
@@ -1160,7 +1160,7 @@ try {
     await page.locator('[data-ui="바라는 점"]').fill('표에 줄 하나 추가')
     // 다음 쪽으로: 수정 탭이 새로 만들어진다
     await page.locator('[data-ui="소개 앞뒤"] .about-step.next').click()
-    await eventually(async () => new URL(page.url()).hash !== '#/about', 'The next page did not open')
+    await eventually(async () => new URL(page.url()).hash !== '#/about/intro', 'The next page did not open')
     assert.equal(await basket.locator('b').first().innerText(), '담은 곳 1', 'The collected spot was lost when the page changed')
     assert.equal(await page.locator('[data-ui="바라는 점"]').inputValue(), '표에 줄 하나 추가', 'The wish was lost when the page changed')
     // 다른 보기(이력)에 다녀와도
@@ -1173,14 +1173,14 @@ try {
   // 소개 › 수정 탭: 담기 전에 적던 고친 글도 절을 넘기고 돌아와도 남는다 (11/27: 다른 절을 보면 말없이 사라졌다)
   await caseOf('about-fix-typed-edit-survives-section-change', async (page) => {
     await catchWrites(page)
-    await page.goto(new URL('#/about', base).href)
+    await page.goto(new URL('#/about/intro', base).href)
     const tabs = page.locator('[data-ui="소개 사이드바 갈래"]')
     if (!await tabs.isVisible().catch(() => false)) await page.locator('[data-ui="오른쪽 레일"] button[data-mode="info"]').click()
     await openAboutFix(tabs)
     await page.locator('[data-ui="정의"] .about-lead').click()
     await page.locator('[data-ui="고친 글"]').fill('담기 전에 적던 글')
     await page.locator('[data-ui="소개 앞뒤"] .about-step.next').click()
-    await eventually(async () => new URL(page.url()).hash !== '#/about', 'The next page did not open')
+    await eventually(async () => new URL(page.url()).hash !== '#/about/intro', 'The next page did not open')
     assert.equal(await page.locator('[data-ui="고친 글"]').inputValue(), '담기 전에 적던 글', 'The typed edit was lost when the page changed')
     // 담으면 처음 고른 쪽의 이름으로 담긴다
     await page.locator('[data-ui="담기"]').click()

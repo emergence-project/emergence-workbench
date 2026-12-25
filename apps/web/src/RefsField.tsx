@@ -1,13 +1,15 @@
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { conceptsApi, notesApi } from './api'
+import { WebLink } from './AppLinkText'
+import { filePicture, useOpenFromChat, type OpenFromChat } from './chatOpen'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { TextButton } from './parts/Button'
 import { Tag } from './parts/Tag'
 import { qk } from './queries'
 import { paperName, useRefMenu } from './RefMenu'
-import { addRefs, readRef, refKindName, refString, type RefsValue } from './refText'
+import { addRefs, readRef, refKindName, refString, webRef, type RefsValue } from './refText'
 import { go } from './router'
 
 /** 참고 자료 한 줄의 보일 이름: 노트는 제목, 문헌은 「저자 해」. 아는 꼴이 아니면 적은 글 그대로 */
@@ -22,11 +24,15 @@ function useRefName(text: string, rid: string): string {
   return `${refKindName(r.kind)} · ${name}`
 }
 
-/** 그 자료를 연다. 개념노트의 이름은 서버가 찾는다(없는 이름이면 「아직 없는 노트」 화면) */
-function openRef(text: string, rid: string): void {
+/**
+ * 그 자료를 연다. 개념노트의 이름은 서버가 찾는다(없는 이름이면 「아직 없는 노트」 화면).
+ * beside: inside a conversation (the handed-task card), a note or file opens with the conversation beside it, the same way a path in the card's text does (chatOpen.tsx, spec 124)
+ */
+export function openRef(text: string, rid: string, beside?: { open: OpenFromChat; el: HTMLElement }): void {
   const r = readRef(text)
   if (r?.kind === 'concept') void conceptsApi.resolve(r.key).then((n) => go({ page: 'concept', rid, id: n?.id ?? r.key })).catch(() => {})
   else if (r?.kind === 'paper') go({ page: 'shelf', open: r.key })
+  else if (r && beside) beside.open(filePicture(rid, r.key), beside.el)
   else if (r) go({ page: 'file', rid, path: r.key })
 }
 
@@ -41,9 +47,16 @@ function RefChip({ text, rid, on, onOpen, onRemove }: { text: string; rid: strin
   )
 }
 
-/** 누른 칩의 전문과 여는 단추 */
-function RefPeek({ text, rid }: { text: string; rid: string }) {
-  return <div className="rf-peek" data-ui="첨부 펼침"><span className="ac-chip-pop-path">{text}</span>{readRef(text) && <TextButton type="button" onClick={() => openRef(text, rid)}>{t('열기 ›', 'Open ›')}</TextButton>}</div>
+/**
+ * 누른 칩의 전문과 여는 단추.
+ * A reference that is one http(s) address gets the app's web link (WebLink: inside a conversation a paper address opens in the app, anything else in a new window). No other scheme becomes a link (webRef)
+ */
+export function RefPeek({ text, rid }: { text: string; rid: string }) {
+  const open = useOpenFromChat()
+  const web = readRef(text) ? null : webRef(text)
+  return <div className="rf-peek" data-ui="첨부 펼침"><span className="ac-chip-pop-path">{text}</span>
+    {readRef(text) && <TextButton type="button" onClick={(e) => openRef(text, rid, open ? { open, el: e.currentTarget } : undefined)}>{t('열기 ›', 'Open ›')}</TextButton>}
+    {web && <WebLink to={web} name={web}>{t('열기', 'Open')}</WebLink>}</div>
 }
 
 /** 읽기만 하는 참고 자료 칩들 */

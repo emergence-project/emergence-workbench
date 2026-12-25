@@ -63,7 +63,7 @@ export const SERVER_SYNCS = ['on', 'off'] as const
 export type ServerSync = (typeof SERVER_SYNCS)[number]
 /**
  * 개발 기간 보고 규칙 (12/12 사용자 결정 「관리자같은 경우에 해당 기능을 끄거나 켤 수 있게 설정에 관리자/개발자 권한 탭을 두자」):
- * 관리자 앱의 앱 안 에이전트가 app-guide/rules/dev-period.md를 받나. 처음은 켬이라 끈 때만 'off'가 적힌다. 'on'을 보내면 지운다
+ * 관리자 앱의 앱 안 에이전트가 .agents/rules/dev-period.md를 받나. 처음은 켬이라 끈 때만 'off'가 적힌다. 'on'을 보내면 지운다
  */
 export const DEV_REPORTS = ['on', 'off'] as const
 export type DevReport = (typeof DEV_REPORTS)[number]

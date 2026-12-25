@@ -38,7 +38,7 @@ code: [apps/web/src/LatexSetupPage.tsx, apps/web/src/TexSection.tsx, apps/web/sr
 - 사용자가 명령어를 고치면 노트와 개념노트가 같은 명령어로 컴파일된다.
 - 사용자는 내보낼 때 고른 서식이 기본으로 쓰인다.
 ### 범위 밖
-- 노트의 컴파일과 내보내기 자체는 [컴파일](#/about/notes/compile)과 [내보내기](#/about/notes/export)가 다룹니다.
+- 노트의 컴파일과 내보내기 자체는 [컴파일](#/about/notes/compile)과 [내보내기](#/about/common/export)가 다룹니다.
 ### 중단 조건
 - 사용자가 LaTeX 설정을 각 연구 저장소에만 두는 편이 낫다고 판단할 때.
 ### 지킬 것
@@ -72,7 +72,7 @@ code: [apps/web/src/LatexSetupPage.tsx, apps/web/src/TexSection.tsx, apps/web/sr
 - When the user edits the macros, notes and concept notes compile with the same macros.
 - The template the user picked is used by default when exporting.
 ### Out of scope
-- Compiling and exporting notes belong to [Compile](#/about/notes/compile) and [Export](#/about/notes/export).
+- Compiling and exporting notes belong to [Compile](#/about/notes/compile) and [Export](#/about/common/export).
 ### Stop when
 - The user decides it is better to keep LaTeX settings only in each research repository.
 ### Keep

@@ -54,6 +54,8 @@
 .ac-tool { flex: none; font-size: var(--fs-2xs); color: var(--text-2); white-space: nowrap; }
 .ac-sum { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-step .tag { flex: none; white-space: nowrap; }
+.ac-step-more { flex: none; }
+.ac-step-log { margin: 0; padding: var(--sp-2); max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-2xs); color: var(--text-2); background: var(--bg-sunken); border-radius: var(--r-sm); }
 /* 작업 로그 (WorkLog.tsx): 대화에는 「과정 n」 한 줄, 생각 · 도구는 세부 패널의 로그에 시간순으로 */
 .ac-proc { display: flex; flex-direction: column; gap: 2px; min-width: 0; border-radius: var(--r-sm); }
 .ac-proc-toggle { align-self: flex-start; }
@@ -334,6 +336,8 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 @media (max-width: 1100px) { .ac-work { width: var(--right-w, 300px); } }
 .ac-work[hidden], .ac-work-resize[hidden] { display: none; }
 @media (max-width: 900px) { .ac-work, .ac-work-resize { display: none; } }
+/* 자리가 없는 폭에서는 작업 현황을 시트로 (명세 133): 칸의 틀 없이 몸만 */
+.ph-sheet .ac-work { display: flex; width: auto; max-width: none; padding: 0; border: 0; background: none; overflow: visible; }
 
 /* 사이드바 목록: 이름과 상태 점, 아래 줄에 상태 · 바뀐 파일 · 시각 */
 /* 절 머리(워크벤치 전체 · 프로젝트 · 지식)는 위에 선을 긋고 진하고 굵게: 줄 아래 상태 글(옅고 작음)과 갈린다 (11/19 피드백) */
@@ -433,6 +437,10 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-line-wrap:is(:hover, :focus-within) .ac-line .label { padding-right: 48px; }
 @media (hover: none) { .ac-line-wrap .ac-line .label { padding-right: 48px; } }
 .ac-line .label.hide { visibility: hidden; }
+/* 줄이 맡은 명세나 PR (명세 133): 상태 · 시각 줄의 오른쪽 끝. 위 줄 오른쪽은 연필 자리다 */
+.ac-line-link { position: absolute; right: var(--sp-2); top: calc(var(--sp-1) + 22px); font-size: var(--fs-2xs); }
+.has-link .ac-line-meta { padding-right: 72px; }
+.ac-title-link { flex: none; }
 .ac-line-edit { position: absolute; top: 2px; left: calc(var(--sp-2) + 10px + var(--sp-2)); right: var(--sp-1); width: auto; font-size: var(--fs-sm); font-weight: var(--fw-normal); }
 
 /* 「이 대화」 칸 (10/28 20:10, 시안 1절): 맥락 창 막대와 기본 정보 */

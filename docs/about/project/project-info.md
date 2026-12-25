@@ -24,8 +24,6 @@ code:
   - apps/server/src/profileSync.ts
   - apps/web/src/projectEdit.ts
   - apps/web/src/ProjectIntro.tsx
-  - apps/web/src/NoteLinkArea.tsx
-  - apps/web/src/noteLink.ts
   - apps/web/src/CardEditDialog.tsx
   - apps/web/src/api/research.ts
   - apps/web/src/AgentInfoCard.tsx
@@ -39,7 +37,7 @@ code:
 - 개요는 이 프로젝트가 무엇이고 무엇이 들어 있는지입니다. 진행 상태 · 시작일 · 성격 · 분야 · 카드 그림과, 주제 · 원고 · 노트 · 진술의 수를 보입니다.
   - 「저장소 문서」는 `workbench/` 폴더 밖의 Markdown · TeX · PDF 파일 수입니다. 「저장소 보기」는 저장소 화면을 엽니다. GitHub 원격이 있으면 그 주소를 브라우저로 여는 줄도 있습니다(12/23).
 - 프로젝트 수정 창은 현황판과 개요에서 같은 창입니다. 이름(80자) · 설명(600자) · 성격(연구 · 업무) · 분야 · 진행 상태 · 카드 그림 · 색 · 시작일을 고칩니다.
-  - 설명은 이 프로젝트의 기본 소개입니다(12/23). 줄 앞의 `- `로 목록을, `$…$`로 수식을, `@`로 노트 · 파일 링크를 넣습니다. `@` 메뉴에서 고르면 `[노트 이름](저장소 경로)`가 들어갑니다. 글자 수는 수식의 보이는 글자와 링크의 이름만 셉니다. 칸은 글에 맞춰 열두 줄까지 늘어납니다.
+  - 설명은 이 프로젝트의 기본 소개입니다(12/23). 줄 앞의 `- `로 목록을, `$…$`로 수식을, `@`나 `[[`로 링크를 넣습니다. 메뉴는 다른 글 입력란과 같은 하나이고(`ListArea`), 노트 · 개념노트 · 문헌 · 파일을 찾습니다. 노트 · 파일을 고르면 `[이름](저장소 경로)`가 들어갑니다. 글자 수는 수식의 보이는 글자와 링크의 이름만 셉니다. 칸은 글에 맞춰 열두 줄까지 늘어납니다.
   - 현황판과 개요는 목록 · 수식 · 링크를 그립니다. 링크를 누르면 그 파일이 작업 화면 탭으로 열립니다. 홈 카드와 홈 목록은 목록 표시와 링크 주소를 뺀 한 줄입니다.
   - 이름 · 설명 · 시작일 · 카드 그림은 `workbench/research.yaml`에, 성격 · 분야 · 진행 상태와 색은 이 컴퓨터의 설정에 씁니다.
   - 색은 레일 버튼과 홈 카드에 쓰입니다. 「자동」이면 다른 프로젝트와 겹치지 않는 색을 고릅니다.
@@ -89,7 +87,7 @@ code:
 - Overview is what this project is and what it holds. It shows the progress status, start date, kind, fields and card image, and the counts of topics, manuscripts, notes and statements.
   - "Repository documents" is the number of Markdown, TeX and PDF files outside the `workbench/` folder. "Open repository" opens the Repository page. If the project has a GitHub remote, another row opens its address in the browser (12/23).
 - The Edit project dialog is the same on the dashboard and on Overview. The user edits the name (80 characters), description (600 characters), kind (Research · Work), fields, progress status, card image, color and start date.
-  - The description is the basic intro of the project (12/23). Start a line with `- ` for a list, use `$…$` for math and `@` for a note or file link. Picking from the `@` menu puts in `[note name](repository path)`. The count takes only the visible characters of math and the names of links. The box grows with the text up to twelve lines.
+  - The description is the basic intro of the project (12/23). Start a line with `- ` for a list, use `$…$` for math and `@` or `[[` for a link. The menu is the one every text input has (`ListArea`), and it finds notes, concept notes, papers and files. Picking a note or file puts in `[name](repository path)`. The count takes only the visible characters of math and the names of links. The box grows with the text up to twelve lines.
   - The dashboard and Overview draw the list, math and links. A link opens the file in a workspace tab. The Home card and the Home list show one line without list marks and link addresses.
   - The name, description, start date and card image are written to `workbench/research.yaml`; the kind, fields, progress status and color to this computer's settings.
   - The color is used for the rail button and the Home card. "Auto" picks a color no other project uses.

@@ -91,7 +91,7 @@ export function boardRows(b: ChatBoard, now = Date.now()): BoardRow[] {
   return rows.sort((x, y) => GROUPS.indexOf(x.group) - GROUPS.indexOf(y.group) || x.rank - y.rank || (x.group === 'done' ? (y.at ?? '').localeCompare(x.at ?? '') : (x.at ?? '').localeCompare(y.at ?? '')))
 }
 
-/** 「중앙」 줄과 작업 현황 버튼의 수: 결정 = 내 차례의 줄 수(배지와 같다), 멈춤 = 관리하는 대화 중 멈춘 것, 남음 = 끝나지 않은 것 */
+/** 「중앙」 줄과 작업 현황 버튼의 수: 결정 = 관리하는 대화 중 내 차례인 줄 수(작업 현황 「내 차례」 배지는 여기에 이 대화 자신의 답할 카드 한 줄을 더한다: WorkBoard.tsx TurnSection), 멈춤 = 관리하는 대화 중 멈춘 것, 남음 = 끝나지 않은 것 */
 export function boardCounts(rows: readonly BoardRow[]) {
   const turn = rows.filter((r) => r.group === 'turn').length
   return { turn, stopped: rows.filter((r) => r.group === 'kids' && r.rank === 0).length, left: rows.filter((r) => r.group !== 'done').length }

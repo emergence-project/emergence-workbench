@@ -28,21 +28,21 @@ describe('맡긴 일 화면 말', () => {
     expect(judgeFace(task({ state: 'result', resultAt: '2026-11-22 09:00', endCheck: 'pass' }), now)).toMatchObject({ ask: null, check: { tone: 'ok' }, act: { kind: 'res' } })
   })
 
-  it('끝낼 조건 제안은 결론과 확인 요청을 제안으로 채운다', () => {
+  it('완료 조건 제안은 결론과 확인 요청을 제안으로 채운다', () => {
     const tk = task({ state: 'proposed', proposal: { endCondition: ['a', 'b'] } })
-    expect(cardConclusion(tk)).toBe(t('끝낼 조건 2개를 제안했습니다: a, b.', 'Proposed 2 end conditions: a, b.'))
-    expect(cardAsks(tk).map((a) => a.q)).toEqual([t('이 끝낼 조건으로 시작할까요?', 'Start with this end condition?')])
+    expect(cardConclusion(tk)).toBe(t('완료 조건 2개를 제안했습니다: a, b.', 'Proposed 2 done conditions: a, b.'))
+    expect(cardAsks(tk).map((a) => a.q)).toEqual([t('이 완료 조건으로 시작할까요?', 'Start with this done condition?')])
     expect(cardAsks(task({ asks: [{ q: '반영할까요?', options: [] }] })).map((a) => a.q)).toEqual(['반영할까요?'])
   })
 
   it('목록 줄은 지금 무엇을 기다리는지 쓴다', () => {
-    expect(taskLine(task({ endCondition: '1e-8 이내' }))).toBe('끝낼 조건: 1e-8 이내')
+    expect(taskLine(task({ endCondition: '1e-8 이내' }))).toBe('완료 조건: 1e-8 이내')
     expect(taskLine(task({ judged: [{ at: '', verdict: 'send-back', note: 'L=48도' }] }))).toBe('보낸 의견: L=48도')
-    // 지금 상태 한 줄 (10/30): 끝낼 조건 대신 보이고, 그 뒤에 온 수정 요청이 먼저다
+    // 지금 상태 한 줄 (10/30): 완료 조건 대신 보이고, 그 뒤에 온 수정 요청이 먼저다
     expect(taskLine(task({ endCondition: '1e-8 이내', checkpoint: 'L=24 끝남' }))).toBe('지금: L=24 끝남')
     expect(taskLine(task({ checkpoint: 'L=24 끝남', checkpointAt: '2026-10-06 10:00', judged: [{ at: '2026-10-06 11:00', verdict: 'send-back', note: 'L=48도' }] }))).toBe('보낸 의견: L=48도')
     expect(taskLine(task({ checkpoint: 'L=48 시작', checkpointAt: '2026-10-06 12:00', judged: [{ at: '2026-10-06 11:00', verdict: 'send-back', note: 'L=48도' }] }))).toBe('지금: L=48 시작')
-    expect(taskLine(task({ state: 'result', endCheck: 'pass' }))).toBe(t('끝낼 조건 통과', 'End condition met'))
+    expect(taskLine(task({ state: 'result', endCheck: 'pass' }))).toBe(t('완료 조건 통과', 'Done condition met'))
     expect(taskLine(task({ state: 'done', judged: [{ at: '', verdict: 'approve', seconds: 240 }] }))).toBe(t('해결 · 판단 4분', 'Solved · decided in 4 min'))
   })
 

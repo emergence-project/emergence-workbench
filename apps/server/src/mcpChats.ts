@@ -135,7 +135,7 @@ export function registerChatTools(server: McpServer, o: {
       // 프로젝트 제안 카드 (12/14 피드백 14:38, agentProjectCard.ts): 아무것도 만들지 않고 카드를 연다. 사용자가 「만들기」를 눌러야 만든다
     server.registerTool('project_propose', {
       title: 'Propose a new project',
-      description: 'Propose a new project to the user on a card in this conversation, instead of telling them where to click and what to type. The card shows the title, the folder it will be made in and the goal; the user answers it (make it · edit and make · do not make). Only the user\'s press makes it, the same way as Register project › Start new on Home (a folder named after the title, a git repository and workbench/). After it is made the app opens a conversation in that project with your proposal, and your next turn tells you what the user chose. No end condition: research projects are not given one (user 12/15).',
+      description: 'Propose a new project to the user on a card in this conversation, instead of telling them where to click and what to type. The card shows the title, the folder it will be made in and the goal; the user answers it (make it · edit and make · do not make). Only the user\'s press makes it, the same way as Register project › Start new on Home (a folder named after the title, a git repository and workbench/). After it is made the app opens a conversation in that project with your proposal, and your next turn tells you what the user chose. No done condition: research projects are not given one (user 12/15).',
       inputSchema: {
         title: z.string().trim().min(1).max(120).describe('Project title the user sees'),
         parent: z.string().optional().describe('Absolute folder to make it in (~ allowed). Leave out for the usual folder of this computer\'s projects'),

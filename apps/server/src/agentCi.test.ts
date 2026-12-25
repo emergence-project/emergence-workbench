@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CentralChats } from './agentCentral.js'
 import type { AgentRunner } from './agentChats.js'
 import type { Stored } from './agentChatsBase.js'
-import { checksOf, NO_PR_MS } from './agentCi.js'
+import { checksOf, NO_CHECKS_MS, NO_PR_MS, RECHECK_MS } from './agentCi.js'
 import { sampleAppWork, type AppChecks } from './appWorktree.js'
 
 const RUNNING: AppChecks = { pr: 234, checks: [{ name: 'test', state: 'IN_PROGRESS' }], done: false, ok: false }
@@ -34,7 +34,7 @@ describe('대화의 CI 값', () => {
     return { chats, id, stored, answers, notified, submit: () => chats.appSubmit(id, { title: '고침', body: 'b' }) }
   }
 
-  it('PR이 없으면 없고, 올리면 도는 중, 끝나면 통과로 바뀐다. 끝난 CI는 다시 묻지 않는다', async () => {
+  it('PR이 없으면 없고, 올리면 도는 중, 끝나면 통과로 바뀐다. 끝난 CI는 곧바로 다시 묻지 않는다', async () => {
     const { chats, stored, answers, notified, submit } = await open()
     expect(checksOf(stored)).toBeUndefined()
     await chats.tickCi()
@@ -80,6 +80,75 @@ describe('대화의 CI 값', () => {
     stored.ciSince = '2026-12-23T00:00:00.000Z'
     answers.now = PASSED
     answers.during = async () => { answers.during = undefined; await submit() }
+    await chats.tickCi()
+    expect(checksOf(stored)?.state).toBe('pending')
+  })
+
+  it('끝난 CI도 PR이 열려 있는 동안은 긴 간격으로 다시 묻는다: 실패한 검사를 GitHub에서 다시 돌려 통과하면 줄이 통과로 바뀐다', async () => {
+    const { chats, id, stored, answers, submit } = await open()
+    const asked = (chats as unknown as { ciAsked: Map<string, number> }).ciAsked
+    await submit()
+    answers.now = FAILED
+    await chats.tickCi()
+    expect(checksOf(stored)?.state).toBe('failed')
+    answers.now = PASSED
+    const n = answers.asked
+    // 간격 안에서는 묻지 않는다
+    await chats.tickCi()
+    expect(answers.asked).toBe(n)
+    expect(checksOf(stored)?.state).toBe('failed')
+    asked.set(id, Date.now() - RECHECK_MS - 1000)
+    await chats.tickCi()
+    expect(answers.asked).toBe(n + 1)
+    expect(checksOf(stored)).toEqual({ state: 'passed', since: expect.any(String) })
+    // 앱을 다시 켠 뒤(물은 때를 모름)에는 그때부터 간격을 센다
+    asked.clear()
+    await chats.tickCi()
+    expect(answers.asked).toBe(n + 1)
+    // 끝난 뒤 PR이 닫혔으면 줄을 거두고 더 묻지 않는다
+    stored.ciSince = new Date(Date.now() - NO_PR_MS - 1000).toISOString()
+    answers.now = { checks: [], done: false, ok: false }
+    asked.set(id, Date.now() - RECHECK_MS - 1000)
+    await chats.tickCi()
+    expect(checksOf(stored)).toBeUndefined()
+    asked.set(id, Date.now() - RECHECK_MS - 1000)
+    await chats.tickCi()
+    expect(answers.asked).toBe(n + 2)
+  })
+
+  it('PR은 열려 있는데 검사가 오래 하나도 걸리지 않으면 줄을 거두고 묻기를 그친다', async () => {
+    const { chats, stored, answers, submit } = await open()
+    await submit()
+    answers.now = { pr: 234, checks: [], done: false, ok: false }
+    await chats.tickCi()
+    expect(checksOf(stored)?.state).toBe('pending')
+    stored.ciSince = new Date(Date.now() - NO_CHECKS_MS - 1000).toISOString()
+    await chats.tickCi()
+    expect(checksOf(stored)).toBeUndefined()
+    const n = answers.asked
+    await chats.tickCi()
+    expect(answers.asked).toBe(n)
+    // 걸린 검사가 아직 기다리는 중이면(줄이 있음) 오래 걸려도 그대로 묻는다
+    await submit()
+    stored.ciSince = new Date(Date.now() - NO_CHECKS_MS - 1000).toISOString()
+    answers.now = { pr: 234, checks: [{ name: 'test', state: 'QUEUED' }], done: false, ok: false }
+    await chats.tickCi()
+    expect(checksOf(stored)?.state).toBe('pending')
+  })
+
+  it('끝난 줄이 빈 검사를 한 번 읽으면 「도는 중」으로만 바뀌고, 곧 걸린 검사를 다시 따라간다', async () => {
+    const { chats, stored, answers, submit } = await open()
+    await submit()
+    answers.now = { pr: 234, checks: [{ name: 'test', state: 'SUCCESS' }], done: true, ok: true }
+    await chats.tickCi()
+    expect(checksOf(stored)?.state).toBe('passed')
+    // A new head commit: no check is queued yet, long after the PR was opened
+    stored.ciSince = new Date(Date.now() - NO_CHECKS_MS - 1000).toISOString()
+    answers.now = { pr: 234, checks: [], done: false, ok: false }
+    ;(chats as unknown as { ciAsked: Map<string, number> }).ciAsked.set(stored.id, Date.now() - RECHECK_MS - 1000)
+    await chats.tickCi()
+    expect(checksOf(stored)?.state).toBe('pending')
+    answers.now = { pr: 234, checks: [{ name: 'test', state: 'QUEUED' }], done: false, ok: false }
     await chats.tickCi()
     expect(checksOf(stored)?.state).toBe('pending')
   })

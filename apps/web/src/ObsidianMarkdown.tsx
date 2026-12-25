@@ -18,6 +18,8 @@ import { findOutputMentions, outputChipHtml } from './outputMention'
  * 마크다운 해석 전에 수식·링크를 자리표시로 떼어 두었다가, 해석한 HTML에 되돌려 넣는다 (마크다운이 \ · _ · * 를 망가뜨리지 않게).
  */
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true, typographer: false })
+// 앞에 https://가 없는 말은 링크로 만들지 않는다: 글 속의 파일 이름(`AGENTS.md`)이 웹 주소로 이어졌다 (명세 133). https:// 주소와 메일 주소는 그대로 이어진다
+md.linkify.set({ fuzzyLink: false })
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 const IMAGE = /\.(png|jpe?g|gif|svg|webp)$/i
@@ -42,6 +44,10 @@ export interface RenderOptions {
   output?(id: string): string | undefined
   /** `…` 하나 전체가 저장소의 파일 경로나 커밋 번호면 그 링크의 HTML (연구노트 읽기 화면, noteRefs.ts). 없으면 코드 글씨 그대로 */
   code?(text: string): string | undefined
+  /** [글](주소)의 주소를 바꾼다 (앱 문서의 글 사이 링크). 없거나 undefined면 적힌 그대로 */
+  href?(href: string): string | undefined
+  /** 목록 항목 하나 (앱 문서의 완료 조건): 항목의 글을 받아 앞뒤에 붙일 HTML과, 앞에서 뺄 글자 수를 준다 */
+  item?(text: string): { before?: string; after?: string; cut?: number } | undefined
   /** 출처 링크 (명세 109)를 누르면 갈 주소. 없으면 링크의 글만 보인다 */
   claimHref?(ref: ClaimRef): string
   /** 출처 링크 뒤에 붙일 주의 태그의 글. 없으면 붙이지 않는다 */
@@ -125,6 +131,8 @@ export function renderObsidian(src: string, opts: RenderOptions = {}): string {
   drawBlocks(tokens)
   drawCode(tokens, opts.code)
   drawClaims(tokens, opts)
+  drawLinks(tokens, opts.href)
+  drawItems(tokens, opts.item)
   let html = md.renderer.render(tokens, md.options, {})
   // 콜아웃: <blockquote><p>[!type] 제목<br> …  또는  <blockquote><p>[!type] 제목</p>
   html = html.replace(/<blockquote>\s*<p>\[!(\w+)\]([+-]?)[ \t]*([^<\n]*)(<br>\n?|<\/p>)/g, (_, type: string, _fold: string, title: string, end: string) =>
@@ -212,6 +220,27 @@ function drawClaims(tokens: Token[], { claimHref, claimCaution }: Pick<RenderOpt
         ref = undefined
       }
     }
+  }
+}
+
+function drawLinks(tokens: Token[], href: RenderOptions['href']): void {
+  if (href) for (const { children } of tokens) for (const kid of children ?? []) {
+    const to = kid.type === 'link_open' ? href(String(kid.attrGet('href') ?? '')) : undefined
+    if (to !== undefined) kid.attrSet('href', to)
+  }
+}
+
+function drawItems(tokens: Token[], item: RenderOptions['item']): void {
+  if (!item) return
+  for (let i = 0; i < tokens.length; i++) {
+    const inline = tokens[i + 2]
+    if (tokens[i]!.type !== 'list_item_open' || inline?.type !== 'inline') continue
+    const got = item(inline.content), kids = inline.children ?? [], first = kids[0]
+    if (!got) continue
+    const Tok = inline.constructor as new (type: string, tag: string, nesting: number) => Token
+    const html = (content = '') => (content ? [Object.assign(new Tok('html_inline', '', 0), { content })] : [])
+    if (got.cut && first?.type === 'text') first.content = first.content.slice(got.cut)
+    inline.children = [...html(got.before), ...kids, ...html(got.after)]
   }
 }
 

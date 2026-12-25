@@ -3,6 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { frontMatter } from '@rw/core'
 import { homeShort } from './agentPaths.js'
 
 /** 규칙 파일 하나가 이보다 크면 자른다 (에이전트가 읽는 양) */
@@ -10,20 +11,23 @@ const MAX = 64 * 1024
 
 export interface RuleFile { file: string; text: string; truncated?: true }
 
-function readRule(root: string, file: string): RuleFile | null {
+/** body = 머리말(`---` 사이)을 떼고 본문만 */
+function readRule(root: string, file: string, body = false): RuleFile | null {
   let text: string
   try { text = fs.readFileSync(path.join(root, file), 'utf8') } catch { return null }
+  if (body) text = frontMatter(text)?.body ?? text
   return text.length > MAX ? { file, text: text.slice(0, MAX), truncated: true } : { file, text }
 }
 
 /**
  * 연구 저장소 맨 위의 AGENTS.md · CLAUDE.md. CLAUDE.md가 `@AGENTS.md` 한 줄처럼 다른 파일만 가리키면 뺀다
- * (같은 글을 두 번 돌려주지 않게).
+ * (같은 글을 두 번 돌려주지 않게). 머리말은 떼고 본문만 준다: 규칙 화면에서 잠근 파일(guideFiles.ts withLock)은
+ * 앞에 `locked: true` 머리말이 붙어, 떼지 않으면 가리키기만 하는 파일을 알아보지 못하고 머리말 글자가 지침에 들어간다.
  */
 export function projectRules(repo: string): RuleFile[] {
   const out: RuleFile[] = []
   for (const file of ['AGENTS.md', 'CLAUDE.md']) {
-    const r = readRule(repo, file)
+    const r = readRule(repo, file, true)
     if (!r || !r.text.trim()) continue
     if (/^(\s*@\S+\s*)+$/.test(r.text)) continue
     out.push(r)

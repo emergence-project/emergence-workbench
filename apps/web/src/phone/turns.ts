@@ -26,7 +26,7 @@ export type TurnItem =
   /** 위에 카드가 없는 답할 것: 알림 종의 줄 그대로. 누르면 그 화면으로 간다 */
   | { kind: 'notice'; key: string; at: string; notice: Notice }
 
-/** 확인만 (11/23 결정 필요 · 확인만): 반영이 끝난 피드백과 끝낼 조건을 통과한 맡긴 일. 탭 수 · 알림에 넣지 않는다 */
+/** 확인만 (11/23 결정 필요 · 확인만): 반영이 끝난 피드백과 완료 조건을 통과한 맡긴 일. 탭 수 · 알림에 넣지 않는다 */
 export const isConfirm = (x: TurnItem) => (x.kind === 'feedback' && x.turn === 'confirm') || (x.kind === 'task' && taskTurn(x.task) === 'confirm')
 
 export const TURN_GROUPS = ['feedback', 'record', 'task', 'flow', 'edits', 'library', 'notice'] as const satisfies TurnItem['kind'][]
@@ -75,8 +75,8 @@ export function useTurns(): { items: TurnItem[]; /** 답할 것의 수: 알림 �
     list.isError && t('프로젝트 목록', 'the project list'),
     feedback.isError && t('피드백', 'feedback'),
     records.some((q) => q.isError) && t('기록', 'records'),
-    tasks.some((q) => q.isError) && t('지시', 'instructions'),
-    issues.isError && t('수정 검토 · 흐름', 'edit reviews and flows'),
+    tasks.some((q) => q.isError) && t('작업', 'tasks'),
+    issues.isError && t('수정 검토', 'edit reviews'),
     library.isError && t('지식 라이브러리 기록', 'knowledge library records'),
   ].filter((x): x is string => !!x)
   return { items, count: needCount(notices), loading, projects, failed }
