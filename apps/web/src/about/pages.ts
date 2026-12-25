@@ -1,6 +1,6 @@
-import { aboutIndexPages, aboutPageSections, parseAboutIndex } from '@rw/core/contract/aboutIndex'
+import { aboutIndexPages, aboutPageSections } from '@rw/core/contract/aboutIndex'
 import { aboutInline, type AboutMd } from '@rw/core'
-import indexData from '../../../../docs/about/index.yaml'
+import { ABOUT_INDEX } from './aboutIndex'
 import * as decisions from './decisions'
 import { ABOUT_MD, inline, mdSection } from './md'
 import { PAGE_EXTRAS } from './pageExtras'
@@ -9,8 +9,7 @@ import type { AboutPart, AboutSection } from './types'
 // 소개의 쪽을 docs/about/index.yaml(이름 · 차례 · 설명 · 절의 차례)과 절 파일에서 만든다 (명세 133).
 // 새 절 파일은 폴더에 넣기만 하면 그 폴더의 쪽 끝에 나타난다.
 
-/** 여러 글에 걸친 값. .yaml은 vite.config.ts의 yamlData가 읽어 준다 */
-export const ABOUT_INDEX = parseAboutIndex(indexData)
+export { ABOUT_INDEX }
 
 /** 절을 파일이 아니라 앱이 만드는 쪽 */
 const GENERATED: Record<string, { ko: AboutSection[]; en: AboutSection[] }> = { decisions }
