@@ -54,14 +54,20 @@ const strip = (file: string, prefix: string) => (prefix && file.startsWith(prefi
 
 interface Touch { file: string; status: string; from?: string; author: string; at: string; uncommitted: boolean }
 
-/** 기준 뒤 커밋의 파일들 (HEAD와 upstream). 저장소가 아니거나 git이 실패하면 빈 목록 */
+/** 커밋이 하나도 없는 새 저장소인가 (그 밖의 실패는 그대로 던진다) */
+async function noCommits(repo: string): Promise<boolean> {
+  try { await git(repo, ['rev-parse', '--verify', '-q', 'HEAD'], { timeout: GIT_TIMEOUT.read }); return false } catch (e) {
+    if (e instanceof Error && 'code' in e && e.code === 1) return true
+    throw e
+  }
+}
+
+/** 기준 뒤 커밋의 파일들 (HEAD와 upstream). git이 실패하거나 시간이 넘으면 던진다: 빈 목록으로 보이지 않게 */
 async function committed(repo: string, since: string, prefix: string): Promise<Touch[]> {
+  if (await noCommits(repo)) return []
   const refs = ['HEAD']
   try { refs.push(await git(repo, ['rev-parse', '--abbrev-ref', '@{u}'], { timeout: GIT_TIMEOUT.read })) } catch { /* upstream 없음 */ }
-  let out: string
-  try {
-    out = await git(repo, ['log', ...refs, `--since=${since}`, `-n${MAX_COMMITS}`, '--name-status', '-M', '--no-merges', '--format=%x1e%an%x1f%aI', '--', '.'], { timeout: GIT_TIMEOUT.read })
-  } catch { return [] }
+  const out = await git(repo, ['log', ...refs, `--since=${since}`, `-n${MAX_COMMITS}`, '--name-status', '-M', '--no-merges', '--format=%x1e%an%x1f%aI', '--', '.'], { timeout: GIT_TIMEOUT.read })
   const touches: Touch[] = []
   for (const chunk of out.split('\x1e').slice(1)) {
     const [head = '', ...lines] = chunk.split('\n')
@@ -77,10 +83,9 @@ async function committed(repo: string, since: string, prefix: string): Promise<T
   return touches
 }
 
-/** 이 맥에서 커밋하지 않은 것 가운데 파일 시각이 기준 뒤인 것 */
+/** 이 맥에서 커밋하지 않은 것 가운데 파일 시각이 기준 뒤인 것. git이 실패하면 던진다 */
 async function uncommitted(repo: string, since: string, me: string, prefix: string): Promise<Touch[]> {
-  let out: string
-  try { out = await git(repo, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--', '.'], { timeout: GIT_TIMEOUT.read }) } catch { return [] }
+  const out = await git(repo, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--', '.'], { timeout: GIT_TIMEOUT.read })
   const parts = out.split('\0')
   const touches: Touch[] = []
   for (let i = 0; i < parts.length; i++) {
@@ -191,10 +196,12 @@ export interface ChangesResult { machine: string; since: string; items: ChangeIt
 export async function changesSince(wb: Workbench, since: string, me = machineName()): Promise<ChangesResult> {
   const repo = wb.repo
   const wbRel = path.relative(repo, wb.root).split(path.sep).join('/')
-  let prefix: string
-  // 저장소가 아니면 바뀐 것을 알 수 없다: 「변경사항이 없습니다」로 보이지 않게 따로 알린다
-  try { prefix = await git(repo, ['rev-parse', '--show-prefix'], { timeout: GIT_TIMEOUT.read }) } catch { return { machine: me, since, items: [], noGit: true } }
-  const touches = followRenames(await uncommitted(repo, since, me, prefix), await committed(repo, since, prefix))
+  let touches: Touch[]
+  // 저장소가 아니거나 git이 실패하면(시간이 넘어도) 바뀐 것을 알 수 없다: 「변경사항이 없습니다」로 보이지 않게 따로 알린다
+  try {
+    const prefix = await git(repo, ['rev-parse', '--show-prefix'], { timeout: GIT_TIMEOUT.read })
+    touches = followRenames(await uncommitted(repo, since, me, prefix), await committed(repo, since, prefix))
+  } catch { return { machine: me, since, items: [], noGit: true } }
   const groups = new Map<string, { kind: ChangeKind; id: string; ts: Touch[] }>()
   for (const x of touches) {
     const c = classify(x.file, wbRel)

@@ -166,4 +166,22 @@ describe('변경사항', () => {
     fs.rmSync(old); fs.rmSync(moved)
     commit('초안 지움', 'Kim', at(20 * DAY))
   })
+
+  it('git은 있는데 git status나 git log가 실패해도 셀 수 없다고 알리고 기준을 두며, 커밋이 없는 새 저장소는 그대로 센다', async () => {
+    const read = async () => (await app.inject({ method: 'POST', url: `${R}/changes/read`, headers: { 'x-rw-agent': 'gemini' }, payload: {} })).json()
+    const before = (await read()).agents
+    const index = path.join(repo, '.git/index'), kept = fs.readFileSync(index)
+    fs.writeFileSync(index, 'broken')
+    try { expect(await read()).toMatchObject({ noGit: true, items: [] }) } finally { fs.writeFileSync(index, kept) }
+    const head = path.join(repo, '.git/HEAD'), ref = fs.readFileSync(head)
+    fs.writeFileSync(head, `${'1'.repeat(40)}\n`)
+    try { expect(await read()).toMatchObject({ noGit: true, items: [] }) } finally { fs.writeFileSync(head, ref) }
+    expect((await app.inject({ method: 'GET', url: `${R}/changes` })).json().agents).toEqual(before)
+    fs.writeFileSync(head, 'ref: refs/heads/no-commit-yet\n')
+    try {
+      const body = (await app.inject({ method: 'GET', url: `${R}/changes?since=${encodeURIComponent(at(DAY))}` })).json()
+      expect(body.noGit).toBeUndefined()
+      expect(body.items.length).toBeGreaterThan(0)
+    } finally { fs.writeFileSync(head, ref) }
+  })
 })
