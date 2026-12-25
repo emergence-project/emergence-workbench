@@ -45,6 +45,7 @@ code:
   - 「내가 할 일」은 「했음」을 누르면 할 일 파일에서 빠집니다.
   - 저장하지 않고 나간 글은 「고치다 만 글」에 보이고, 차례의 수에는 넣지 않습니다.
   - 옆에는 최근 바뀐 글이, 위에는 찾기 칸이 있습니다. 찾기는 제목 · 파일 이름 · 본문을 봅니다.
+  - 제목 아래 설명 줄에 글을 GitHub에서 받은 때를 적습니다. 왼쪽 목록에는 적지 않습니다.
 - **개발 현황**은 에이전트가 앱 개발을 시작할 때 읽는 글입니다. 앱이 명세 · PR · 대화 · 할 일에서 모아 채웁니다. 손으로 고치지 않습니다.
   - 차례는 하는 중 · 사용자 차례 · 시작할 수 있는 일 · 기다리는 일 · 최근 합친 것입니다. 갈래마다 다섯 줄과 전체 수를 보이고, 나머지는 펼칩니다.
   - 화면의 줄과 에이전트가 받는 글(`pnpm agent:dev-status`, 앱 고치기 대화의 도구 `dev_status`)의 줄은 같습니다. 만드는 함수가 하나입니다(`buildDevStatus`). 맨 아래에서 그 글을 그대로 볼 수 있습니다.
@@ -155,6 +156,7 @@ code:
   - Done on My to-dos removes the row from the to-do file.
   - A document left without saving shows under Unfinished edits and is not counted in the user's turn.
   - Recently changed documents are beside it, and the search box is above. The search looks at titles, file names and text.
+  - The line under the title tells when the documents were received from GitHub. The left list does not show it.
 - **Development status** is the text agents read before they start app work. The app gathers it from specs, pull requests, conversations and to-dos. Nobody edits it by hand.
   - The order is in progress, the user's turn, ready to start, waiting and recently merged. Each group shows five rows and the total, and the rest unfolds.
   - The rows on the screen and in the text agents receive (`pnpm agent:dev-status`, and the tool `dev_status` in app repair conversations) are the same. One function makes them (`buildDevStatus`). The bottom of the screen shows that text as it is.

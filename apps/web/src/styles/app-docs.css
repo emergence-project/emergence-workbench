@@ -6,7 +6,6 @@
 .ad-side .nav.tree-note > .label { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .ad-side .nav.tree-note .n { margin-left: auto; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .ad-side .rail-count { position: static; margin-left: auto; box-shadow: none; }
-.ad-received { margin: var(--sp-3) 0 0; padding: 0 var(--sp-2); font-size: var(--fs-xs); }
 .ad-lock { display: inline-flex; flex: none; vertical-align: -2px; color: var(--text-3); }
 .ad-lock svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
