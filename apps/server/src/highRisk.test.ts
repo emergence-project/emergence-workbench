@@ -61,7 +61,7 @@ describe('고위험 영역 목록', () => {
   })
 
   it('다르게 정한 판단이 사용자의 말인지 가리는 코드도 관문의 파일이다 (명세 133 PR 7)', () => {
-    for (const f of ['packages/core/src/spec-progress.mjs', 'packages/core/src/spec-progress.d.mts']) expect(riskAreaOf(f)?.key, f).toBe('gate')
+    for (const f of ['packages/core/src/spec-progress.mjs', 'packages/core/src/spec-progress.d.mts', 'apps/server/src/appDocsCourse.test.ts']) expect(riskAreaOf(f)?.key, f).toBe('gate')
   })
 
   it('소개의 목록과 코드의 목록이 같다: 줄 수 · 경로가 어느 쪽에도 빠지지 않는다 (앱이 더 막는 줄은 따로)', () => {
