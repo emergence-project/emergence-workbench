@@ -1,10 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { LIBRARY_RID, topicKey } from '@rw/core'
+import { conceptIdOfFile, LIBRARY_RID, topicKey } from '@rw/core'
 import type { DocReviewChoice, DocSearchHit, DocTrashed, NoteDoc } from '@rw/core/contract/docs'
 import { bodyHits } from './bodyHits.js'
 import type { ConceptIndex } from './conceptIndex.js'
-import { CONCEPTS_DIR, MEMO_SUFFIX, conceptTitleOf, isRecord, noteFile, patchFrontmatter, readConceptMd, retitleConcept, reviewOf, setReview, splitFrontmatter, writeConceptBody } from './conceptNotes.js'
+import { libraryRel } from './conceptFiles.js'
+import { MEMO_SUFFIX, conceptTitleOf, isRecord, noteFile, patchFrontmatter, readConceptMd, retitleConcept, reviewOf, setReview, splitFrontmatter, writeConceptBody } from './conceptNotes.js'
 import { hashOf, writeAtomic } from './fsutil.js'
 import { listNotes, noteBodies, noteBody, noteLinks, notesLinkingName, writeNoteHead } from './noteList.js'
 import { listTrash, listTrashIn, restoreFiles, restoreNote, trashFiles, trashNote } from './noteTrash.js'
@@ -53,7 +54,7 @@ export function readDoc(place: DocPlace, rid: string, doc: string): NoteDoc {
     const { fm } = splitFrontmatter(raw)
     const summary = typeof fm.summary === 'string' && fm.summary.trim() ? fm.summary.trim() : undefined
     return {
-      rid, doc, kind: 'concept', file: `${CONCEPTS_DIR}/${doc}.md`, title: c.meta.title, body: c.body, bodyLine: c.bodyLine,
+      rid, doc, kind: 'concept', file: libraryRel(place.lib!, noteFile(place.lib, doc)), title: c.meta.title, body: c.body, bodyLine: c.bodyLine,
       hash: c.hash, headHash: c.hash, locked: c.meta.locked, review: reviewOf(fm, c.body), ...(summary && { summary }),
     }
   }
@@ -148,8 +149,9 @@ export function docBacklinks(place: DocPlace, registry: Registry, index: Concept
 export function trashDoc(place: DocPlace, rid: string, doc: string, now = new Date()): DocTrashed {
   if (isLibrary(rid)) {
     const c = readConceptMd(place.lib, doc)
-    const main = `${CONCEPTS_DIR}/${doc}.md`
-    return trashFiles(place.lib!, place.recordsRoot(rid), [main, `${CONCEPTS_DIR}/${doc}${MEMO_SUFFIX}`], c.meta.title, now)
+    // id가 곧 파일은 아니다: 앱에서 만든 노트의 id는 `concepts/<제목>`이고, 라이브러리의 다른 폴더에도 노트가 있다 (conceptFiles.ts)
+    const main = libraryRel(place.lib!, noteFile(place.lib, doc))
+    return trashFiles(place.lib!, place.recordsRoot(rid), [main, main.replace(/\.md$/, MEMO_SUFFIX)], c.meta.title, now)
   }
   const wb = place.wbOf(rid)
   const { row } = mdNote(wb, doc)
@@ -167,7 +169,7 @@ export function restoreDoc(place: DocPlace, rid: string, id: string): { doc: str
   if (isLibrary(rid)) {
     if (!place.lib) throw new WorkbenchError(404, t('공유 라이브러리가 설정되지 않았음', 'No shared library is set'))
     const { path: file } = restoreFiles(place.lib, place.recordsRoot(rid), id)
-    return { doc: path.basename(file, '.md'), file }
+    return { doc: conceptIdOfFile(file) ?? path.basename(file, '.md'), file }
   }
   const wb = place.wbOf(rid)
   const { path: dir } = restoreNote(wb, id)
