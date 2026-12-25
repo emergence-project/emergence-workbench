@@ -1,0 +1,37 @@
+// How much text of the app a project conversation and a library conversation receive when they open (spec 136, background and C2).
+// Run: pnpm --filter @rw/server exec node --import tsx ../../scripts/trial/brief.ts [project folder]
+//   The text comes from the functions that open a real conversation (agentEnvironments.ts received, mcp.ts createMcpServer), so later changes are counted as they are.
+//   Left out, as in the spec: the user's principles, the repository rules, the name list of notes and papers, the development-period rule.
+//   `text` includes the forms (files: the layer 「양식」). The spec's background (9,119 and 8,535) left them out.
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { LIBRARY_RID, stripFrontMatter } from '../../packages/core/src/index.js'
+import { received } from '../../apps/server/src/agentEnvironments.js'
+import { createMcpServer } from '../../apps/server/src/mcp.js'
+import { registeredTools } from '../../apps/server/src/mcpResearchWrites.js'
+
+const of = (o: unknown, key: string): unknown => (o && typeof o === 'object' ? Reflect.get(o, key) : undefined)
+const len = (s: unknown): number => (typeof s === 'string' ? [...s].length : 0)
+
+// No settings folder of this computer is read: an empty one stands in for a new install
+const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-trial-brief-'))
+const repo = path.resolve(process.argv[2] ?? empty)
+
+function measure(id: string, title: string) {
+  const got = received('project', { configDir: empty, boxed: true, appBoxed: false, devReport: false, project: { id, title, repo } })
+  const others = got.files.filter((f) => f.layer === 'user' || f.layer === 'repo').reduce((n, f) => n + len(stripFrontMatter(f.file.text).trim()), 0)
+  const server = createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', chat: 'trial', notesOff: true })
+  const tools = registeredTools(server).filter((t) => t.on).map((t) => of(of(server, '_registeredTools'), t.name))
+  return {
+    text: len(got.system) - others,
+    lines: got.lines.reduce((n, l) => n + len(l.text), 0),
+    files: Object.fromEntries(got.files.filter((f) => f.layer === 'app' || f.layer === 'forms').map((f) => [f.file.file, len(f.file.text)])),
+    instructions: len(of(of(server, 'server'), '_instructions')),
+    tools: tools.length,
+    toolDescriptions: tools.reduce<number>((n, t) => n + len(of(t, 'description')), 0),
+  }
+}
+
+console.log(JSON.stringify({ project: measure('trial', 'Trial project'), library: measure(LIBRARY_RID, 'Knowledge library') }, null, 2))
+fs.rmdirSync(empty)

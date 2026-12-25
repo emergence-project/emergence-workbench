@@ -16,6 +16,7 @@ const steps = [
   ['규모', 'node', ['--test', ...tests('scripts/scale')]],
   ['요약 명령', 'node', ['--test', ...tests('scripts/ci')]],
   ['화면 검사 옵션', 'node', ['--test', ...tests('scripts/shots')]],
+  ['시험 작업 세기', 'node', ['--test', ...tests('scripts/trial')]],
   ['TeX 검사 대상', 'node', ['scripts/ci/check-tex-coverage.mjs']],
   ['화면 기준', 'node', ['scripts/ci/check-design.mjs']],
   ['화면 문구', 'node', ['scripts/ci/check-wording.mjs']],
