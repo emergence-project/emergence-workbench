@@ -60,7 +60,7 @@ export function KnowledgeHome({ info, rightOpen = true, layout, onLayout, onChan
   const defs = libraryDefs('knowledge', {
     find: () => <div className="kh-find"><KnowledgeFind /></div>,
     recent: (p) => <RecentNotes brief={brief} opened={opened} period={p.period} amount={p.amount} view={p.view} onChanged={onChanged} onSaved={onSaved} onDrafted={load} />,
-    check: () => <StatWidget ui="점검" rowUi="점검 줄" turn rows={check} title={t('점검', 'Check')} empty={t('지금 확인 항목이 없습니다.', 'Nothing to review right now.')}
+    check: () => <StatWidget ui="점검" rowUi="점검 줄" turn rows={check} title={t('점검', 'Check')} empty={t('지금 확인할 것이 없습니다.', 'Nothing to review right now.')}
       tip={t('연구가 쓰는 노트(프로젝트 노트 · 원고가 링크한 개념노트와 그 노트가 링크한 전제 한 단계)와 에이전트가 쓴 초안 가운데 사용자가 볼 것', 'What you need to look at among notes used by research (concept notes linked from project notes or manuscripts, plus the prerequisites they link one step further) and agent drafts')}
       note={brief ? t(`연구가 쓰는 노트 ${brief.check.used}`, `Notes used by research ${brief.check.used}`) : undefined} />,
     stats: () => <StatWidget ui="통계" rowUi="통계 줄" rows={stats} title={t('통계', 'Stats')} note={brief ? t(`노트 ${brief.total}`, `Notes ${brief.total}`) : undefined} />,
