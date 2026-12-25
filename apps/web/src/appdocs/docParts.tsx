@@ -6,6 +6,7 @@ import { useChatList } from '../AgentChatParts'
 import { Icon } from '../icons'
 import { monthDay } from '../format'
 import { t } from '../i18n'
+import { Banner } from '../parts/Banner'
 import { TextButton } from '../parts/Button'
 import { Card } from '../parts/Card'
 import { SecHead } from '../parts/PageHead'
@@ -37,13 +38,21 @@ const STATE: Record<SpecState, { name: string; dot: ReactNode }> = {
 export const stateName = (s: SpecState) => STATE[s].name
 const END: Record<string, string> = { 이룸: t('이룸', 'Achieved'), 바뀜: t('바뀜', 'Changed'), 그만둠: t('그만둠', 'Stopped') }
 
-export function StateTags({ row, done = true }: { row: SpecRow; /** false면 「완료」는 적지 않는다: 이름이 「완료」인 묶음 안의 줄 */ done?: boolean }) {
+export function StateTags({ row, done = true, brief }: { row: SpecRow; /** false면 「완료」는 적지 않는다: 이름이 「완료」인 묶음 안의 줄 */ done?: boolean; /** 상태와 끝만 (바뀐 절은 따로 알린다) */ brief?: boolean }) {
   const s = row.spec, end = s?.end?.word
   return <>
     {row.state && (done || row.state !== '완료') && <Tag line data-ui="상태">{STATE[row.state].dot}{STATE[row.state].name}</Tag>}
     {end && <Tag line data-ui="끝">{END[end] ?? end}</Tag>}
-    {!!s?.changedSections.length && <Tag caution data-ui="승인한 뒤 바뀜" title={s.changedSections.join(' · ')}>{t('승인한 뒤 바뀜', 'Changed after approval')}: {s.changedSections.join(' · ')}</Tag>}
+    {!brief && !!s?.changedSections.length && <Tag caution data-ui="승인한 뒤 바뀜" title={s.changedSections.join(' · ')}>{t('승인한 뒤 바뀜', 'Changed after approval')}: {s.changedSections.join(' · ')}</Tag>}
   </>
+}
+
+/** 글 머리줄 아래의 띠: 상태가 있는 글(명세 · 목표)만, 지금 값만 (상태와 완료 조건 n/m). 설명 글과 닫기는 두지 않는다 */
+export function StatusBand({ row }: { row: SpecRow | undefined }) {
+  if (!row?.state) return null
+  const c = row.spec?.kind === 'spec' ? row.spec.conditions : undefined
+  return <Banner className="ad-band" data-ui="상태 띠"><StateTags row={row} brief />
+    {c?.countable && <><span className="sp" /><span data-ui="완료 조건">{t('완료 조건', 'Conditions')} {c.done}/{c.total}</span></>}</Banner>
 }
 
 /** 상자 안의 단추: 상자를 누른 것으로 넘어가지 않게 한다 */
