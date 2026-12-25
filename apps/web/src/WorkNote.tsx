@@ -60,14 +60,14 @@ export function Detail({ r, pick, onPick, move }: { r: WorkRow; pick(to: () => v
 }
 
 /** 작업 한 줄: 점 · 제목 · 단계 · 물어보기, 아래에 요청 요약과 지금 */
-function WorkLine({ r, chat, onPick, move, readonly, step }: { r: WorkRow; chat: string; onPick?(): void; move?: Move; readonly?: boolean; /** 할 차례의 줄: 점을 선으로 잇는다 */ step?: boolean }) {
+function WorkLine({ r, chat, onPick, move, readonly, step }: { r: WorkRow; chat: string; onPick?(): void; move?: Move; readonly?: boolean; /** 이 줄의 점에서 내려가는 선: next = 다음 시작 전 작업까지, rest = 접힌 나머지까지 */ step?: 'next' | 'rest' }) {
   const [open, setOpen] = useState(false)
   const pick = (to: () => void) => () => { to(); onPick?.() }
   const stage = WORK_STAGE[r.stage], stale = r.stale?.map((s) => s.why).join(' · ')
   // 접힌 줄만 끈다: 펼친 줄의 글은 골라 복사할 수 있어야 한다
   const drag = move && !open
   return (
-    <div className={['cb-item', step && 'step', move?.from === r.id && 'lifted'].filter(Boolean).join(' ')} data-ui="작업 설명 줄" data-ui-item={r.title}
+    <div className={['cb-item', step && `to-${step}`, move?.from === r.id && 'lifted'].filter(Boolean).join(' ')} data-ui="작업 설명 줄" data-ui-item={r.title}
       {...(drag && {
         draggable: true,
         onDragStart: (e: React.DragEvent) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r.id); move.drag(r.id) },
@@ -144,8 +144,8 @@ export function WorkSection({ chat, work, onPick }: { chat: string; work: WorkBo
           : <span className="cb-fresh" data-ui="작업 설명 최신">{fresh.text}</span>)}
       </h3>
       {why && work.stale > 0 && <StaleWhy work={work} />}
-      {fold.shown.map((r) => <WorkLine key={r.id} step r={r} chat={chat} onPick={onPick} move={move} readonly={ro} />)}
-      {fold.rest.length > 0 && <TextButton sm muted className="cb-more" data-ui="작업 목록 나머지" aria-expanded={rest} onClick={() => setRest(!rest)}>{t(`나머지 ${fold.rest.length}개`, `${fold.rest.length} more`)} {rest ? '⌄' : '›'}</TextButton>}
+      {fold.shown.map((r, i) => <WorkLine key={r.id} step={fold.shown[i + 1]?.stage === 'todo' ? 'next' : r.stage === 'todo' && i === fold.shown.length - 1 && !rest && fold.rest.length > 0 ? 'rest' : undefined} r={r} chat={chat} onPick={onPick} move={move} readonly={ro} />)}
+      {fold.rest.length > 0 && <TextButton sm muted className={rest ? 'cb-more' : 'cb-more to-here'} data-ui="작업 목록 나머지" aria-expanded={rest} onClick={() => setRest(!rest)}>{t(`나머지 ${fold.rest.length}개`, `${fold.rest.length} more`)} {rest ? '⌄' : '›'}</TextButton>}
       {work.loose.slice(hidden).map((s) => <LooseLine key={s.at} s={s} chat={chat} onPick={onPick} readonly={ro} />)}
       {work.loose.length > LOOSE_SHOWN && <TextButton sm muted className="cb-more" data-ui="작업 설명 정리 전 더 보기" aria-expanded={older} onClick={() => setOlder(!older)}>{t(`정리 전 ${work.loose.length - LOOSE_SHOWN}개 더`, `${work.loose.length - LOOSE_SHOWN} more not sorted`)} {older ? '⌄' : '›'}</TextButton>}
       {done.length > 0 && <TextButton sm muted className="cb-more" data-ui="작업 설명 완료한 요청" aria-expanded={more} onClick={() => setMore(!more)}>{t(`완료한 요청 ${done.length}`, `Finished requests ${done.length}`)} {more ? '⌄' : '›'}</TextButton>}

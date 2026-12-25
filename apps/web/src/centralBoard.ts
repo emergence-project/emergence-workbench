@@ -102,3 +102,10 @@ export function rowAttach(r: BoardRow): Attach {
   const lines = [r.brief && t(`요청: ${r.brief}`, `Request: ${r.brief}`), t(`단계: ${r.stage.replace(/ ›$/, '')}`, `Stage: ${r.stage.replace(/ ›$/, '')}`), r.now && t(`지금: ${r.now}`, `Now: ${r.now}`), r.pr && `PR #${r.pr.number}`]
   return { kind: 'selection', ref: t('작업 현황', 'Work status'), label: t(`작업 · ${r.title}`, `Task · ${r.title}`).slice(0, 200), text: [r.title, ...lines.filter(Boolean)].join('\n').slice(0, 4000) }
 }
+
+/** 접힌 「관리하는 대화」에 보이는 줄 (12/25 사용자 「대화가 많을 테니, 접거나 간략히」): 멈춘 것은 모두, 셋이 안 되면 하는 중 → 차례 끝남 → 시작 전으로 채운다. 차례는 바꾸지 않는다 */
+export function kidsShown(kids: BoardRow[], n = 3): BoardRow[] {
+  const order: BoardMark[] = ['error', 'run', 'ci', 'idle', 'held'], at = (r: BoardRow) => order.indexOf(r.mark), stopped = kids.filter((r) => r.mark === 'error').length
+  const few = new Set([...kids].sort((a, b) => at(a) - at(b)).slice(0, Math.max(n, stopped)))
+  return kids.filter((r) => few.has(r))
+}

@@ -47,9 +47,11 @@ button.cb-title::after { content: ''; position: absolute; inset: 0; }
 .cb-mark.held { border: 2px solid var(--s-stopped); }
 .cb-mark.idle { background: var(--s-stopped); }
 .cb-more { align-self: flex-start; margin-left: calc(10px + var(--sp-2)); }
-/* 작업 목록의 차례 (12/25 사용자 「상태 점을 얇은 선으로 이어 이후 진행할 예정임을 보여줘」): 할 차례의 점을 가는 선으로 잇고, 접힌 나머지가 있으면 끝 줄에서 점선이 이어진다 */
-.cb-item.step:has(+ .cb-item.step) > .cb-row::before, .cb-item.step:has(+ .cb-more) > .cb-row::before { content: ''; position: absolute; left: 4.5px; top: calc(var(--fs-sm) * 0.75 + 6px); bottom: calc(-1 * var(--sp-4) - var(--fs-sm) * 0.75 + 6px); border-left: 1px solid var(--line-strong); }
-.cb-item.step:has(+ .cb-more) > .cb-row::before { bottom: calc(-1 * var(--sp-4) + 2px); border-left-style: dashed; }
+/* 작업 목록의 차례 (12/25 사용자 「상태 점을 얇은 선으로 이어 이후 진행할 예정임을 보여줘」): 다음에 할 작업으로 내려가는 선만 긋는다. 함께 도는 진행 중끼리는 잇지 않는다. 접힌 나머지는 점선이 작은 점에서 끝난다 */
+.cb-item.to-next > .cb-row::before, .cb-item.to-rest > .cb-row::before { content: ''; position: absolute; left: 4px; top: calc(var(--fs-sm) * .75 + 7px); bottom: calc(-1 * var(--sp-4) - var(--fs-sm) * .75 + 7px); border-left: 2px solid var(--card-thread-line); }
+.cb-item.to-rest > .cb-row::before { border-left-style: dotted; }
+.cb-more.to-here { position: relative; }
+.cb-more.to-here::before { content: ''; position: absolute; left: calc(-5px - var(--sp-2) - 3px); top: calc(50% - 3px); width: 6px; height: 6px; border-radius: 50%; background: var(--card-thread-line); }
 /* 「작업 목록」 절 (12/24 명세 127 PR 2, 12/25 이름을 바꿈, WorkNote.tsx): 줄은 위와 같은 틀. 머리줄 오른쪽에 「반영 전 n ›」 또는 「최신 · n분 전 확인」, 펼친 줄은 이름 · 글 두 열 */
 .cb-fresh { margin-left: auto; font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-3); white-space: nowrap; }
 .cb-fresh.stale, .cb-stage.stale { color: var(--text); }
