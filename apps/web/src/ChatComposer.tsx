@@ -315,7 +315,8 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const submit = async (value = text) => {
     // 화면에서만 「• 」로 보인 글머리는 마크다운 「- 」로 보낸다
     const v = bulletsToMarkdown(value.trim())
-    if (!v || busy) return
+    // 글이 없어도 첨부가 있으면 보낸다 (12/24 피드백 「첨부만으로는 보내지지 않음」)
+    if ((!v && !attach.length && !images.length) || busy) return
     if (v.length > CHAT_TEXT_MAX) return setFail(t(`글이 너무 깁니다: ${v.length.toLocaleString()}자. 한 번에 ${CHAT_TEXT_MAX.toLocaleString()}자까지 보냅니다`, `The message is too long: ${v.length.toLocaleString()} characters. Up to ${CHAT_TEXT_MAX.toLocaleString()} at a time`))
     setBusy(true); setFail(null)
     try {
@@ -344,7 +345,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     setCaret(at + insert.length)
     focusAt(at + insert.length)
   }
-  const stopping = !!onStop && !text.trim()
+  const stopping = !!onStop && !text.trim() && !attach.length && !images.length
   const shownFail = fail ?? outerFail
 
   const trustName = settings.custom ? CUSTOM_NAME : TRUST_NAME[settings.trust]
@@ -352,7 +353,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
 
   /** 첨부 칩 하나: 누르면 위에 펼쳐 보기(그림 · 경로 · 전문), × 는 글이 길어도 늘 보인다 (11/30 피드백 09:23 「첨부」, 시안 1절 안 B) */
   const chip = (id: string, kind: string, label: string, title: string, im: { type: string; data: string } | undefined, remove: () => void) => (
-    <Tag key={id} className={`ac-chip ${openChip === id ? 'on' : ''}`} data-ui="첨부 칩">
+    <Tag key={id} tall className={`ac-chip ${openChip === id ? 'on' : ''}`} data-ui="첨부 칩">
       <button type="button" className="ac-chip-open" title={title} aria-expanded={openChip === id} onClick={() => setOpenChip(openChip === id ? null : id)}>
         {im && <img className="ac-chip-thumb" src={`data:${im.type};base64,${im.data}`} alt="" />}<span className="ac-chip-t">{kind} · {label}</span>
       </button>
@@ -438,7 +439,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         <span className="sp" />
         {stopping
           ? <button className="ac-send stop" data-ui="대화 멈추기" data-tip={t('멈추기 (Esc)', 'Stop (Esc)')} aria-label={t('멈추기', 'Stop')} onClick={onStop}><span className="ac-stop-sq" aria-hidden /></button>
-          : <button className="ac-send" data-ui="지시 보내기" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} disabled={busy || !text.trim()} onClick={() => void submit()}>{Icon.up}</button>}
+          : <button className="ac-send" data-ui="지시 보내기" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} disabled={busy || (!text.trim() && !attach.length && !images.length)} onClick={() => void submit()}>{Icon.up}</button>}
       </div>
     </div>
   )
