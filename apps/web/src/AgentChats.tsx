@@ -1,5 +1,5 @@
 import { useOpenMain } from './projectMain'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { autoCustom, hasNoteSwitch, LIBRARY_RID } from '@rw/core'
 import { agentChatsApi, APP_RID, CENTRAL_RID, type Attach, type Chat, type ChatMessageBody, type ChatRow, type ChatScope } from './api'
@@ -17,8 +17,7 @@ import { useUpdateHolding } from './AppUpdate'
 import { openRight } from './noteScreen'
 import { useTerminalAvailable } from './TerminalPane'
 import { ChatBasic, ChatSideTabs, ChatUsage, usePaneTab } from './AgentChatInfo'
-import { ChatWorkPane, DebateWorkPane, KidChanges } from './AgentSidePanes'
-import { JobsSection } from './AgentJobs'
+import { KidChanges, WorkSheetButton, WorkTab } from './AgentSidePanes'
 import { chatLog, isAgentStep, ProcLine, type Step } from './WorkLog'
 import { useMarkSeen } from './agentSeen'
 import { Changes } from './AgentChanges'
@@ -32,7 +31,7 @@ import { ChatPlaceChip, useChatHere } from './ChatHere'
 import { accountRoleOf, useChatSettings, useNewChatAccount } from './AgentPick'
 import { isClaude } from './agentKind'
 import { isReviewCommand, ReviewPane, useReviewers } from './AgentReview'
-import { CENTRAL_PAGE, CentralBoard, CentralLine, CentralStart, ChatListError } from './CentralChat'
+import { CENTRAL_PAGE, CentralLine, CentralStart, ChatListError } from './CentralChat'
 import { hostWhoAt, RoomManage, RoomStrip, useComposerRoom, VerdictLog } from './CentralRoom'
 import { DebatePanel, DebateStrip, debateComposer } from './Debate'
 import { APP_HINT, ChatQuoteMenu, Composer, CUSTOM_NAME, sideQuestion, TRUST_NAME, type Fill, type Settings } from './ChatComposer'
@@ -49,10 +48,12 @@ import { BesideContext } from './chatOpen'
 import { ChatOpenHost } from './ChatOpenHost'
 import { LongBand, OldCentralBar } from './CentralFresh'
 import { AskDock } from './AgentAskDock'
+import { HandedCard } from './TaskHandOver'
 import { PlaceMark } from './PlaceMark'
 import { EmptyBox } from './parts/Empty'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { useNarrow } from './phoneLayout'
 
 /**
  * 에이전트 대화 (10/21 "프로젝트 관리 먼저", 같은 날 "에이전트 창 구조 다시" · "코덱스와 Claude 앱 더 참고"):
@@ -131,7 +132,10 @@ export function ChatView({ id, auto, head = true, pane, onPane, onChanges, tools
     const { blocks, log } = chatLog(chat.items), running = isLive(chat.state)
     const onChanges = onPane ? () => act.current.changes?.() : undefined
     return blocks.map((b, i) => b.kind === 'proc' ? <ProcLine key={i} from={b.from} to={b.to} log={log} live={running && i === blocks.length - 1} />
-      : b.kind === 'answer' ? <AnswerView key={i} chat={chat} b={b} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} /> : <ItemView key={i} chat={chat} it={b.item} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} docked={!chat.machine} onError={setFail} onChanges={onChanges} onRewind={(p) => act.current.rewind(p)} onPass={(text) => setFill({ text, n: Date.now() })} />)
+      : b.kind === 'answer' ? <AnswerView key={i} chat={chat} b={b} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} /> : <Fragment key={i}>
+        <ItemView chat={chat} it={b.item} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} docked={!chat.machine} onError={setFail} onChanges={onChanges} onRewind={(p) => act.current.rewind(p)} onPass={(text) => setFill({ text, n: Date.now() })} />
+        {b.item.kind === 'user' && b.item.task && <HandedCard rid={chat.rid} task={b.item.task} />}
+      </Fragment>)
   }, [id, chat?.items, chat?.state, chat?.updated, chat?.rid, chat?.machine, !!onPane]) // eslint-disable-line react-hooks/exhaustive-deps -- 쓰는 중인 글(draft)만 바뀐 chat은 줄을 다시 그리지 않는다
   if (!chat) return <EmptyBox center>{error ? (error as Error).message : t('불러오는 중…', 'Loading…')}</EmptyBox>
   const live = isLive(chat.state)
@@ -295,7 +299,7 @@ export function WorkColumn({ id, onSaved, tab = 'info', tabs }: { id: string; on
     <WorkAside>
       {tabs}
       {tab === 'log' ? <VerdictLog />
-        : tab === 'work' ? (central ? <><CentralBoard titled={false} /><JobsSection chat={chat} onError={onSaved} /></> : debate ? <DebateWorkPane chat={chat} /> : <ChatWorkPane chat={chat} onError={onSaved} />)
+        : tab === 'work' ? <WorkTab chat={chat} onSaved={onSaved} />
           : tab === 'changes' ? (central ? <KidChanges chat={chat} /> : <>
             {hasEdits && !chat.machine ? <Changes chat={chat} onSaved={onSaved} /> : <span className="muted ac-hint">{t('아직 변경사항이 없습니다', 'Nothing has changed yet')}</span>}
             {/* 검토는 고친 것을 읽는 일이라 변경사항 칸 안 (11/30, 예전 「검토」 칸) */}
@@ -346,13 +350,14 @@ export function WorkColumn({ id, onSaved, tab = 'info', tabs }: { id: string; on
 
 export function AgentPage({ id, onSaved, side }: { id?: string; onSaved(m: string): void; side?: { open: boolean; onOpen(): void } }) {
   const chatPage = !!id && id !== CENTRAL_PAGE, chat = useChat(id ?? '', chatPage).data, col = useSideColumn(chatPage, chat?.rid) // 오른쪽 칸: 세부 패널 · 터미널
+  const narrow = useNarrow() // 세부 패널을 둘 자리가 없는 폭: 오른쪽 위 버튼이 작업 현황을 시트로 연다 (명세 133 C5)
   const paneTab = usePaneTab(chat, col.tab).tab // 머리줄과 같은 칸 (기억한 칸이 이 대화에 없으면 「이 대화」)
   return (
     <main className="stage full" data-ui="에이전트">
       <section className="pane">
         {id === CENTRAL_PAGE ? <CentralStart /> : id
           ? <div className="ac-page">
-            <ChatView key={id} id={id} pane={col.work} onPane={col.togglePane} onChanges={() => col.show('changes')} tools={col.tools} onDeleted={() => go({ page: 'agent' })} onSaved={onSaved} />
+            <ChatView key={id} id={id} pane={col.work} onPane={col.togglePane} onChanges={() => col.show('changes')} tools={narrow ? chat && <WorkSheetButton chat={chat} onSaved={onSaved} /> : col.tools} onDeleted={() => go({ page: 'agent' })} onSaved={onSaved} />
             {col.work && /* 칸도 대화마다 새로(쓰던 코멘트 초안이 다른 대화로 넘어가지 않게). 키가 위 대화 칸과 같으면 앞 대화가 화면에 남는다 */ <WorkColumn key={`work:${id}`} id={id} onSaved={onSaved} tab={paneTab ?? 'info'} tabs={<ChatSideTabs id={id} col={col} />} />}{col.terminal(chat ? <ChatSideTabs id={id} col={col} /> : undefined) /* 대화를 받는 동안은 머리줄이 없어 터미널 줄이 「터미널」을 적는다 */}
           </div>
           : <div className="scroll"><div className="page-body ac-start">
@@ -376,10 +381,12 @@ export function newChatIn(rid: string): void {
 // ---------- 오른쪽 사이드바의 에이전트 탭 패널 ----------
 
 /** 지금 프로젝트의 대화. 머리줄(11/28): 대화가 열린 곳의 표시(12/1) · 「에이전트 대화」와 대화 목록 · 나란히 · 넓게 보기. 연 대화는 그 아래 둘째 줄(제목, 묶음과 상태 · 시각)에 보이고 프로젝트마다 기억한다 */
-export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarget, only }: {
+export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarget, only, start }: {
   rid: string
   /** 이 대화 하나만 보인다: 대화 목록 · 새 대화 · 기억한 대화를 쓰지 않는다 (작업 문서의 맡은 대화, 명세 107 C11) */
   only?: string
+  /** 처음 보일 것 (앱 문서의 글, 명세 133): 기억한 대화 대신 이 대화를, null이면 목록과 새 대화를 연다. 여기서 옮겨도 기억하지 않는다. note는 목록 위의 한 줄 */
+  start?: { chat: string | null; note?: ReactNode }
   note?: AutoDoc
   onSaved(m: string): void
   /** 연 대화를 노트 옆 패널의 탭으로 */
@@ -390,9 +397,9 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
   recordTarget?: { target: string; title: string; source?: string }
 }) {
   const key = agentPanelKey(rid)
-  const [picked, setOpenState] = useState<string | null>(() => store.get<string | null>(key, null, str))
+  const [picked, setOpenState] = useState<string | null>(() => (start ? start.chat : store.get<string | null>(key, null, str)))
   const open = only ?? picked
-  const setOpen = (v: string | null) => { setOpenState(v); store.set(key, v) }
+  const setOpen = (v: string | null) => { setOpenState(v); if (!start) store.set(key, v) }
   // 기록 · 수정 검토의 「대화 보기」가 이 패널에서 대화를 연다 (agentPanelOpen.ts)
   useEffect(() => {
     const take = (e: Event) => { const d = (e as CustomEvent<{ rid: string; id: string }>).detail; if (d.rid === rid) setOpenState(d.id) }
@@ -423,7 +430,7 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
       {/* 제목을 누르면 넓게 보기 (12/8 사용자 결정): 단추를 늘리지 않고 위젯 제목처럼 크게 연다. ⋯ 안의 항목도 그대로 */}
       <span className="rs-name-t"><TextButton inherit data-ui="패널 제목 넓게 보기" data-tip={t('넓게 보기', 'Open wide')} onClick={widen}>{t('에이전트 대화', 'Agent conversation')}</TextButton></span>
       <IconButton sm on={!current} data-ui="대화 목록으로" aria-pressed={!current} disabled={!current || !!only}
-        data-tip={rid === LIBRARY_RID ? t('지식의 대화 목록', 'Knowledge conversations') : t('이 프로젝트의 대화 목록', 'Conversations in this project')} aria-label={t('대화 목록', 'Conversations')} onClick={() => setOpen(null)}>{Icon.list}</IconButton>
+        data-tip={rid === LIBRARY_RID ? t('지식의 대화 목록', 'Knowledge conversations') : rid === APP_RID ? t('앱 수정 대화 목록', 'App repair chats') : t('이 프로젝트의 대화 목록', 'Conversations in this project')} aria-label={t('대화 목록', 'Conversations')} onClick={() => setOpen(null)}>{Icon.list}</IconButton>
       <IconButton sm className="ac-panel-changes" data-ui="패널 변경사항" disabled={!current || !opened?.changed.length}
         data-tip={!current ? t('변경사항 (대화를 먼저 여세요)', 'Changes (open a conversation first)') : opened?.changed.length ? t(`변경사항 +${added} −${removed} · 에이전트 화면에서 보기`, `Changes +${added} −${removed}, view in the agent page`) : t('변경사항 (아직 없음)', 'Changes (none yet)')}
         aria-label={t('변경사항', 'Changes')} onClick={() => { if (current) { showChangesNext(); go({ page: 'agent', id: current }) } }}>{Icon.diff}{!!opened?.changed.length && <i className="ac-side-dot" />}</IconButton>
@@ -444,6 +451,7 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
       {head}
       {/* 새 대화의 범위 · 입력란은 연 대화의 입력란처럼 패널 아래에 고정하고, 대화 목록은 그 위에서 스크롤 (10/27 17:06 피드백) */}
       <div className="rs-scroll ac-panel-list"><div className="ac-panel-chats">
+        {start?.note}
         <div className="set-side"><ChatListError rid={rid} /><CentralLine row={centralRow} on={false} onOpen={centralRow ? setOpen : undefined} />{sorted.map((c) => <ChatLine key={c.id} c={c} on={false} withRid={rid} onOpen={() => setOpen(c.id)} />)}</div>
         <ArchivedChats list={archived} rid={rid} onOpen={setOpen} />
       </div></div>

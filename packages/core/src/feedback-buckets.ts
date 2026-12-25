@@ -92,11 +92,24 @@ export const stateOf = (item: FeedbackItem): FeedbackState | '대기' => {
 
 const CONFIRM_DAYS = 7
 const recent = (e: FeedbackItem, now: number) => now - new Date(`${e.date}T00:00`).getTime() < CONFIRM_DAYS * 86_400_000
-/** 답할 것: 에이전트가 결정을 물은 항목 (확인 필요 · 동의 · 물음이 붙은 보류 · 답변) */
+/**
+ * 일부만 된 반영 (12/23 사용자 결정 「완료 조건이 다 체크되지 않았다면 피드백은 완료된 것이 아니다」): 반영으로 적었는데 통과 표시(pr · app)가 없는 완료 조건이 남았다.
+ * 통과한 수와 전체 수를 돌려준다. 다 통과했거나 완료 조건이 없는 처리(옛 양식)는 undefined.
+ * PR에서 통과했지만 아직 앱에 들어가지 않은 줄은 남은 것으로 세지 않는다: 업데이트를 기다릴 뿐 에이전트가 더 할 일이 없다
+ */
+export function partlyDone(e: Pick<FeedbackItem, 'status'>): { met: number; total: number } | undefined {
+  const done = e.status?.state === '반영' ? e.status.done_when ?? [] : []
+  const met = done.filter((d) => d.pr || d.app).length
+  return met < done.length ? { met, total: done.length } : undefined
+}
+/**
+ * 답할 것: 에이전트가 결정을 물은 항목 (확인 필요 · 동의 · 물음이 붙은 보류 · 답변)과 일부만 된 반영 (남은 조건을 이어서 할지, partlyDone).
+ * 일부만 된 반영은 날짜가 지나도 완료가 되지 않는다. 사용자가 이미 승인한 것은 끝난 것 그대로다
+ */
 export const needsAnswer = (item: FeedbackItem) => {
   const e = view(item)
   const st = stateOf(e)
-  return st !== '대기' && st !== '승인' && asksUser(e)
+  return st !== '대기' && st !== '승인' && (asksUser(e) || !!partlyDone(e))
 }
 /** 확인할 것: 최근 반영·거절·답변·나중에 중 미확인 항목, 또는 반려 뒤 다시 처리한 항목. */
 const CONFIRMED_BY_USER = ['반영', '거절', '답변', '나중에']
@@ -114,7 +127,7 @@ export const needsConfirm = (item: FeedbackItem, now = Date.now()) => {
 export const confirmedInChat = (item: Pick<FeedbackItem, 'by' | 'source' | 'status' | 'review'>): boolean => {
   const e = view(item)
   const st = e.status
-  if (!st?.confirmed || !CONFIRMED_BY_USER.includes(st.state) || asksUser(e) || centralUnconfirmed(e)) return false
+  if (!st?.confirmed || !CONFIRMED_BY_USER.includes(st.state) || asksUser(e) || partlyDone(e) || centralUnconfirmed(e)) return false
   if (st.handled_at && st.confirmed < st.handled_at) return false
   return !e.review || (reworked(e) && st.confirmed >= e.review.at)
 }
@@ -165,13 +178,19 @@ export function userTurn(e: FeedbackItem, now = Date.now()): 'answer' | 'confirm
   return needsAnswer(e) ? 'answer' : 'confirm'
 }
 
-/** pnpm agent:feedback이 보이는 까닭 글. 할 일은 docs/feedback/agent.md 절 번호로 가리킨다 */
-export function agentTurnReasons(e: FeedbackItem, now = Date.now()): string[] {
+/**
+ * pnpm agent:feedback이 보이는 까닭 글. 할 일은 docs/feedback/agent.md 절 번호로 가리킨다.
+ * talks: 자동 처리를 켠 앱이 맡길 때 (12/23). 코멘트는 종류를 고르지 않은 말이라 답만 하지 않고 말뜻을 읽는다
+ */
+export function agentTurnReasons(e: FeedbackItem, now = Date.now(), talks = false): string[] {
   return agentTurns(e, now).map((c) => {
     switch (c) {
-      case 'comment': return `답 없는 코멘트 ${unansweredComments(e).length}개 (에이전트 규칙 5: 답만 한다)`
+      case 'comment': return talks ? `종류를 고르지 않은 말 ${unansweredComments(e).length}개 (에이전트 규칙 5 「종류 없는 말」: 말뜻을 읽고, 애매하면 되묻는다)` : `답 없는 코멘트 ${unansweredComments(e).length}개 (에이전트 규칙 5: 답만 한다)`
       case 'edited': return `처리 뒤에 고친 ${e.review!.verdict} 글 (${e.review!.edited}) — 다시 읽고 처리`
-      case 'proceed': return `진행 (${e.review!.at}) — 물은 대로, 적은 글이 있으면 그대로 처리 (에이전트 규칙 4)`
+      case 'proceed': {
+        const part = partlyDone(e)
+        return `진행 (${e.review!.at}) — ${part ? `일부 반영(완료 조건 ${part.met}/${part.total}): 통과 표시가 없는 조건을 마저 하고, ` : '물은 대로, '}적은 글이 있으면 그대로 처리 (에이전트 규칙 4)`
+      }
       case 'discuss': return `논의 (${e.review!.at}) — 고치지 말고 시안 · 물음으로 답 (에이전트 규칙 4)`
       case 'rework': return `수정 요청 (${e.review!.at}) — 다시 처리 (에이전트 규칙 4) · revised에 miss와 lesson`
       case 'new': return `새 항목${e.kind ? ` · ${e.kind}` : ''}${fromCentral(e) ? ` · 중앙 대화가 남긴 글을 사용자가 진행으로 확인${e.review?.note ? ` (덧붙인 말: ${e.review.note})` : ''}` : ''}`

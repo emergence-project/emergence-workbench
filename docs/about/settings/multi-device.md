@@ -20,7 +20,7 @@ code: [apps/web/src/MultiDeviceSettings.tsx, apps/server/src/multiDevice.ts, app
 - 꺼져 있으면 이것들이 설정 첫 화면 · 사이드바 · 에이전트 계정 · 계정 · 새 대화 · 상단바 어디에도 보이지 않습니다. 동기화는 그대로입니다.
 - 새 설치는 꺼짐, 업데이트 전부터 쓰던 맥은 켜짐으로 시작합니다. 서버를 정해 두었거나 폰에서 보기가 켜져 있으면 끌 수 없습니다.
 - 로그인 열쇠는 컴퓨터마다 따로 둡니다.
-- 서버 컴퓨터 · 기기 목록 · 로그아웃 · 대화가 도는 곳의 자세한 동작과 차례는 [고급 › 여러 기기로 쓰기](#/about/settings/several-devices)에 있습니다. 폰에서 보기는 [폰에서 보기](#/about/settings/phone)에 있습니다.
+- 서버 컴퓨터 · 기기 목록 · 로그아웃 · 대화가 도는 곳의 자세한 동작과 차례는 [고급 › 여러 기기로 쓰기](#/about/procedures/several-devices)에 있습니다. 폰에서 보기는 [폰에서 보기](#/about/settings/phone)에 있습니다.
 ### 목적
 - 맥 한 대로 쓰는 사람에게 서버 · 기기 · 폰 항목은 쓸 일이 없는데 화면 곳곳에서 보입니다.
 ### 의도
@@ -50,7 +50,7 @@ code: [apps/web/src/MultiDeviceSettings.tsx, apps/server/src/multiDevice.ts, app
 - Off, none of these appear anywhere: the first Settings page, the sidebar, agent accounts, the Account page, a new chat or the top bar. Sync stays.
 - It starts off on a new install and on for a Mac used before the update. It cannot be turned off while a server is set or On your phone is on.
 - Sign-in keys stay on each computer.
-- How the server computer, the device list, sign-out and where a chat runs work, and the steps, are in [Advanced › Use on several devices](#/about/settings/several-devices). On your phone is in [On your phone](#/about/settings/phone).
+- How the server computer, the device list, sign-out and where a chat runs work, and the steps, are in [Advanced › Use on several devices](#/about/procedures/several-devices). On your phone is in [On your phone](#/about/settings/phone).
 ### Purpose
 - A person who uses one computer never needs the server, device and phone items, yet they show all over the screens.
 ### Intent

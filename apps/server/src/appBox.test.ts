@@ -49,7 +49,7 @@ describe('작업 폴더 (실제 git)', () => {
     for (const d of ['', 'apps/web']) { fs.mkdirSync(path.join(stage, d, 'node_modules'), { recursive: true }); fs.writeFileSync(path.join(stage, d, 'node_modules', 'mark'), String(installs.length)) }
   }
   const PROFILE: AppProfile = { name: 'x', about: false, checks: [{ name: 'evil', needs: 'package.json', cmd: 'node', args: ['-e', 'require("fs").writeFileSync("ran", "x")'] }] }
-  const work = () => appWorktrees(root, path.join(tmp, 'config', 'agent-worktrees'), undefined, PROFILE, async (_d, args) => (args[1] === 'list' ? '[{"number":5,"url":"u"}]' : '[]'))
+  const work = () => appWorktrees(root, path.join(tmp, 'config', 'agent-worktrees'), undefined, PROFILE, async (_d, args) => (args[1] === 'list' ? '[{"number":5,"url":"u","isCrossRepository":false}]' : '[]'))
   beforeEach(async () => {
     installs = []
     const origin = path.join(tmp, 'origin.git')
@@ -131,7 +131,8 @@ describe('작업 폴더 (실제 git)', () => {
     expect(boxedClone(dir, {})).toBe(true)
     expect(boxedClone(old, {})).toBe(false)
     expect(boxedClone(dir, { RW_AGENT_SANDBOX: '0' })).toBe(false)
-    expect(appEnv('c1', dir)).toMatchObject({ CHOKIDAR_USEPOLLING: '1' })
-    expect(appEnv('c1', old)).not.toHaveProperty('CHOKIDAR_USEPOLLING')
+    // pnpm은 다른 버전을 받으려고 저장소를 열지 않고, 스크립트는 막힌 앱 설정 폴더 대신 작업 폴더의 빈 폴더를 본다 (명세 134)
+    expect(appEnv('c1', dir)).toMatchObject({ CHOKIDAR_USEPOLLING: '1', pnpm_config_pm_on_fail: 'ignore', RW_CONFIG_DIR: path.join(dir, '.sandbox', 'agent-config') })
+    for (const k of ['CHOKIDAR_USEPOLLING', 'pnpm_config_pm_on_fail', 'RW_CONFIG_DIR']) expect(appEnv('c1', old)).not.toHaveProperty(k)
   })
 })

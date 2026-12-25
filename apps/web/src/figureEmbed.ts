@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { figuresApi, LIBRARY_SCOPE, type FigureList, type FigureRow } from './api'
+import { tikzSvgName } from '@rw/core/contract/figures'
 
 /**
  * 노트의 ![[이름]] → 그림 라이브러리의 그림.
@@ -7,8 +8,6 @@ import { figuresApi, LIBRARY_SCOPE, type FigureList, type FigureRow } from './ap
  * 그림 목록은 한 번 읽어 노트 화면들이 함께 쓴다. 그림 화면에서 바꾸면 forgetFigures로, 파일이 바뀌면 figuresMaybeChanged로 다시 읽는다.
  */
 const stem = (f: string) => f.replace(/\.[^.]+$/, '')
-/** tikz 원본 옆의 SVG 사본 이름 (서버 figures.ts tikzSvgName과 같게) */
-const tikzSvgName = (file: string) => `${stem(file)}.tikz.svg`
 const answers = (f: Pick<FigureRow, 'name' | 'file' | 'kind'>, x: string) =>
   x === f.name || x === f.file || x === stem(f.file) || (f.kind === 'tikz' && x === tikzSvgName(f.file))
 

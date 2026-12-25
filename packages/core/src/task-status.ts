@@ -53,7 +53,7 @@ export function taskStatus(t: TaskStatusInput, marks: Readonly<Record<string, Ma
   const judge = ids((c) => !c.verdict && !given(c))
   // 4 의견 전달 못 함: 「의견 보내기」인데 전달 시각이 없음
   const undelivered = ids((c) => c.verdict === 'send-back' && !c.sentAt)
-  // 5 끝낼 조건 확인 대기의 두 사유
+  // 5 완료 조건 확인 대기의 두 사유
   const reported = t.claims.some((c) => !given(c)) || !!t.resultAt
   const planConfirm = t.planBy === 'agent' || (t.planBy === 'none' && reported)
   const endConfirm = t.planBy === 'user' && t.claims.length === 0 && !!t.resultAt && (!t.endConfirmedAt || t.endConfirmedAt < t.resultAt)

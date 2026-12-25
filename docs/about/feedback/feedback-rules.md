@@ -9,7 +9,7 @@ code:
   - packages/core/src/feedback-buckets.ts
 mcp: [feedback_turns, feedback_read, feedback_answer, feedback_release]
 skill: rw-feedback
-source: app-guide/skills/rw-feedback/SKILL.md
+source: .agents/skills/rw-feedback/SKILL.md
 ---
 <!-- ko -->
 ### 결정
@@ -70,6 +70,9 @@ source: app-guide/skills/rw-feedback/SKILL.md
   - If the user edited the comment after your reply, read it again and reply.
   - A comment saying "I don't see it · it's the same · it doesn't work" is not a question; it means the fix did not land. Reproduce and fix as for a revise request, and attach a picture to the reply.
   - If a comment brings a new idea (another feature or screen), do not just reply; ask with `ask` whether to handle it separately ("Take this as a new suggestion?").
+  - **Text without a kind (12/23).** With auto handling on, the user talks right in the handling conversation without picking a kind. A comment whose reason line says "종류를 고르지 않은 말" (text without a kind) is the same. Do not only reply; read what the user means.
+    - When what is to be built changes in the talk, write a new version of the report (section 9).
+    - Read only clear words such as "go ahead" or "with option A" as approval and write them as `verdict` (section 4). When unclear, do not build; ask back.
 - **6. Fields in the handling record.**
   - For each item write `state`, `theme` (the group the agent put it in), `clean` (the original text with its grammar corrected), `understood` (the request as read), `cause`, `note` (the handling), `commit`, `handled_at`, `by`. When the user must answer, write `ask` (one sentence). When the app has versions, write `version`; for handling closed together with the user, write `confirmed` (section 8).
   - Write `handled_at`, `revised.at` and `replies.at` in the time zone of the computer running the app, without a zone mark. Writing another zone puts the turns out of order.
@@ -90,10 +93,10 @@ source: app-guide/skills/rw-feedback/SKILL.md
   - Never write an approval into the user's answer file (`reviews.yaml`). Never write `state: 승인` either (a value from old records; it hides the handling on screen and stops the user from sending a revise request).
   - If the user sends a revise request, proceed, discuss or comment on a closed item, it returns to the agent's turn like any item (sections 4 and 5). When handling again, remove the old `confirmed`, and write it again with a new time only if all the conditions above hold (a `confirmed` earlier than `handled_at` is not counted even if left). The agent tool warns about a `confirmed` that is not counted.
 - **9. Write the report as a work spec (12/2).** One entry of the handling record is that feedback's report and the work spec the user approves with proceed (protocol section 4). Write it so the agent that takes it can work from the report alone, without ambiguity.
-  - When writing a new handling, fill five fields: title (`understood`, one sentence on what to do), done when (`done_when`, one checkable sentence per line), scope (`scope`, one line each for what changes and what does not), target (`target`, screen address, data-ui or file) and how to check (`verify`, test, picture or browser check). The workbench MCP sends them as the same-named arguments of `feedback_answer`.
+  - When writing a new handling, the fields follow the form "피드백의 답" (`.agents/forms/feedback-answer.md`). The stored field names stay the same. Fill five: goal (`understood`), done condition (`done_when`), areas (`scope`, one line each for what changes and what does not), location (`target`, screen address, data-ui or file) and verification (`verify`). The workbench MCP sends them as the same-named arguments of `feedback_answer`.
   - Write short plain sentences: one fact per sentence, in the screen's words.
-  - Do not start while an open question (`ask`) remains. Build after the user answers.
-  - When an item in the old form (no done-when or scope) arrives with proceed, first fill the empty fields and write the next version, then do the work.
+  - Do not start while something is left to decide (`ask`). Build after the user answers.
+  - When an item in the old form (no done condition or areas) arrives with proceed, first fill the empty fields and write the next version, then do the work.
   - When you receive a comment in which the user edited the report (`edit`), put those values into the next version as a new handling and reply to the comment. If you do not accept a field, give the reason in one line in the reply. Sending the reply first and the handling later still makes a new version.
   - A new handling (`state`) is always a new version when there is an earlier one: the app moves the current version to `revised`, and done-when lines carried over without being sent keep only their text, without `pr` or `app` marks.
   - Pass marks on done-when lines: while building, put only `pr: true` on lines that pass in the PR's tests. Never send `app` (✓) with `state`. After the PR is merged and in the running app, check the line in the app and then send only done-when, without `state` (the workbench MCP uses `app: true`, and the app writes the time). The app accepts it only when it can confirm that the handling's PR (`commit` `#n`) is in the running app version, and otherwise refuses with the reason. After 반영 (the user's turn), the MCP outside the app takes nothing but ✓: send the whole done-when list with text, order, `pr` marks and existing `app` unchanged, adding only the new `app`. Never put it on by guess.

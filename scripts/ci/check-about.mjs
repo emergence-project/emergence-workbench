@@ -151,7 +151,7 @@ async function codeOfSections(root) {
   const { tsxApi } = await import('./tsx-api.mjs')
   const { tsImport } = await tsxApi()
   const { parseAboutMd, aboutWithSource, aboutGlobMatch, aboutLineText } = await tsImport('../../packages/core/src/about-md.ts', import.meta.url)
-  // 머리말 source:의 정본 파일(app-guide/…)은 저장소 기준 경로
+  // 머리말 source:의 정본 파일(.agents/…)은 저장소 기준 경로
   const read = (f) => { try { return fs.readFileSync(path.join(root, f), 'utf8') } catch { return undefined } }
   /** @type {Record<string, string[]>} */
   const code = {}

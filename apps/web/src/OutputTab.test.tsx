@@ -10,8 +10,8 @@ import { OutputDetail } from './OutputInfo'
 import { canLook } from './OutputBody'
 import { OutputSheet, OutputTab } from './OutputTab'
 import { handedBy, openedBy } from './outputComments'
-import { outputBarMenu, outputMenu, type useOutputActions } from './outputActions'
-import { keepOutputOrder, onSecondPress, outputName, outputOrder } from './outputsView'
+import { outputBarMenu, outputMenu, outputPress, type useOutputActions } from './outputActions'
+import { dropSecondPress, keepOutputOrder, keptState, outputName, outputOrder } from './outputsView'
 import { numberCols, parseTable, setCell, TABLE_ROWS } from './outputTable'
 import { qk } from './queries'
 import { href, parseRoute } from './router'
@@ -195,26 +195,45 @@ describe('작업물 표', () => {
 
 describe('작업물 탭을 여는 길', () => {
   afterEach(() => vi.unstubAllGlobals())
-  it('카드 ⋯의 맨 앞이 「탭으로 열기」, 탭 자신의 메뉴에는 없다', () => {
-    // 메뉴는 할 일 함수를 부르지 않고 만들기만 한다
-    const open = vi.fn(), a = {} as ReturnType<typeof useOutputActions>
-    const items = outputMenu(row(), a, open)
-    expect(items[0]!.label).toBe('탭으로 열기')
-    items[0]!.onClick!()
-    expect(open).toHaveBeenCalledOnce()
-    expect(outputMenu(row(), a).map((x) => x.label)).not.toContain('탭으로 열기')
+  it('카드를 한 번 누르면 가운데 탭, ⋯의 맨 앞은 「정보 보기」. 폰은 거꾸로다', () => {
+    const place = { hash: '' }
+    vi.stubGlobal('location', place)
+    vi.stubGlobal('window', Object.assign(new EventTarget(), { location: place }))
+    const a = {} as ReturnType<typeof useOutputActions>
+    const desk = outputPress('p', 'x', false)
+    expect(outputMenu(row(), a, desk.other).map((x) => x.label)).toEqual(['정보 보기', '확인함으로 표시', '보관', '폴더에서 보기', '다른 앱으로 열기', '삭제'])
+    desk.other.onClick()
+    expect(place.hash).toBe('')
+    desk.press()
+    expect(place.hash).toBe('#/r/p/outputs/x')
+    place.hash = ''
+    const phone = outputPress('p', 'x', true)
+    phone.press()
+    expect(place.hash).toBe('')
+    expect(phone.other.label).toBe('탭으로 열기')
+    phone.other.onClick()
+    expect(place.hash).toBe('#/r/p/outputs/x')
   })
-  it('같은 자리를 곧바로 한 번 더 누르면 연다. 늦거나 다른 자리면 아니다', () => {
-    const press = (dx: number, dt: number) => {
-      const doc = new EventTarget(), run = vi.fn()
+  it('같은 자리를 곧바로 한 번 더 누른 것은 거둔다. 늦거나 다른 자리면 그대로 둔다', () => {
+    const dropped = (dx: number, dt: number) => {
+      const doc = new EventTarget()
       vi.stubGlobal('document', doc)
-      onSecondPress({ clientX: 10, clientY: 10, timeStamp: 0 }, run)
+      dropSecondPress({ clientX: 10, clientY: 10, timeStamp: 0 })
       const e = Object.defineProperties(new Event('click', { cancelable: true }), { clientX: { value: 10 + dx }, clientY: { value: 10 }, timeStamp: { value: dt } })
       doc.dispatchEvent(e)
-      return [run.mock.calls.length, e.defaultPrevented]
+      return e.defaultPrevented
     }
-    expect(press(1, 200)).toEqual([1, true])
-    expect(press(40, 200)).toEqual([0, false])
-    expect(press(0, 900)).toEqual([0, false])
+    expect(dropped(1, 200)).toBe(true)
+    expect(dropped(40, 200)).toBe(false)
+    expect(dropped(0, 900)).toBe(false)
+  })
+  it('목록에서 고른 보기는 화면을 떠났다 돌아와도 남고, 열쇠마다 따로다', () => {
+    const useOpen = keptState<boolean>(false)
+    let set: (next: (x: boolean) => boolean) => void = () => undefined
+    const Probe = ({ k }: { k: string }) => { const [v, s] = useOpen(k); set = s; return <i>{String(v)}</i> }
+    expect(renderToStaticMarkup(<Probe k="p" />)).toBe('<i>false</i>')
+    set((x) => !x)
+    expect(renderToStaticMarkup(<Probe k="p" />)).toBe('<i>true</i>')
+    expect(renderToStaticMarkup(<Probe k="q" />)).toBe('<i>false</i>')
   })
 })

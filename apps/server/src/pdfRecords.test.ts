@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { addComment, setCommentState, readComments } from './comments.js'
+import { addComment, updateComment, readComments } from './comments.js'
 import { addHighlightQuads, noteRecordMarks } from './pdfRecords.js'
 
 const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-pdfrec-'))
@@ -29,7 +29,7 @@ describe('noteRecordMarks', () => {
   it('leaves out done records when only open ones are asked', () => {
     const file = readComments(root, 'note-spin')
     const done = file.comments.find((c) => c.body === '끝낸 일')!
-    setCommentState(root, 'note-spin', done.id, '끝냄', file.hash)
+    updateComment(root, 'note-spin', done.id, { state: '끝냄' }, file.hash)
     expect(noteRecordMarks(root, note, 'open').map((m) => m.text)).toEqual(['근거 그림은?', '노트 전체 메모'])
     expect(noteRecordMarks(root, note, 'all')).toHaveLength(3)
   })

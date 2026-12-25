@@ -27,7 +27,7 @@ import { t } from './i18n'
  */
 type Mode = 'live' | 'split' | 'source'
 
-export function ConceptEditor({ initial, options, onSave, onCancel, commands, label = t('개념노트 본문', 'Concept note body'), hint = t('정의부터 적어 보세요. "/"로 틀과 수식을 넣을 수 있습니다.', 'Start with the definition. Type "/" to insert outlines and math.'), editView: mode, onChange, notePreview = false, asset, rid, doc, noteTitle }: {
+export function ConceptEditor({ initial, options, onSave, onCancel, commands, label = t('개념노트 본문', 'Concept note body'), hint = t('정의부터 적어 보세요. "/"로 틀과 수식을 넣을 수 있습니다.', 'Start with the definition. Type "/" to insert outlines and math.'), editView: mode, onChange, notePreview = false, asset, rid, doc, noteTitle, at }: {
   initial: string; options: RenderOptions; onSave(body: string): void; onCancel(dirty: boolean): void
   /**
    * 보기는 노트 머리줄이 가진다 (10/10 노트 화면 틀): 원문(source) · 원문과 미리보기(split) · 미리보기(live, 커서가 있는 줄만 원문).
@@ -48,6 +48,8 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
   asset?(name: string): string
   /** 프로젝트 노트의 파일: ![[로 다른 노트의 블록을 찾고(명세 123), 작업물의 「노트에 넣기」가 이 편집기의 커서 자리에 넣는다 (noteInsert.ts) */
   doc?: string
+  /** 처음 열 때 커서를 둘 자리 (앱 문서: 읽던 자리에서 연다, 명세 133) */
+  at?: number
   /** 프로젝트 노트: [@ 인용 찾기가 이 프로젝트 bib의 키도 함께 보인다 */
   rid?: string
 }) {
@@ -127,6 +129,7 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
     })
     view.current = v
     v.focus()
+    if (at) { const to = Math.min(at, v.state.doc.length); v.dispatch({ selection: { anchor: to }, effects: EditorView.scrollIntoView(to, { y: 'start', yMargin: 40 }) }) }
     const note = rid && doc ? openNote({
       rid, file: doc, visible: () => v.dom.getClientRects().length > 0,
       insert: (item) => {

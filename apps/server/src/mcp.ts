@@ -13,6 +13,7 @@ import { recordRows } from './recordRows.js'
 import { registerTaskTools } from './mcpTasks.js'
 import { AppVersionReply } from '@rw/core/contract/app'
 import { registerChatTools } from './mcpChats.js'
+import { registerWorkFor } from './mcpWork.js'
 import { registerTextReads, unsummarizedLine } from './mcpTextReads.js'
 import { registerConceptEdit, type EditArgs } from './mcpConceptEdit.js'
 import { UnsummarizedCites } from '@rw/core/contract/papers'
@@ -28,7 +29,7 @@ import type { Changes } from '@rw/core/contract/changes'
 import type { PaperText as PaperTextShape } from '@rw/core/contract/papers'
 import { changesText } from './mcpChanges.js'
 import { registerTopicTools } from './mcpTopics.js'
-import { moreRules, PART_HELP, proofreadDoc, RULE_PARTS, tasksDoc } from './mcpRuleDocs.js'
+import { formsDoc, moreRules, PART_HELP, proofreadDoc, RULE_PARTS, tasksDoc } from './mcpRuleDocs.js'
 
 
 export { SAFETY, instructionsFor, INSTRUCTIONS } from './mcpInstructions.js'
@@ -130,7 +131,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     return r.ok ? json(shape(r.body as never)) : r.error
   }
   const server = new McpServer({ name: 'emergence-workbench', version: '0.1.0' }, {
-    instructions: instructionsFor(plugins, !!opts.outside, !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp, opts.notesOff, !!opts.asked, !!opts.chat && !opts.appChat && !opts.central && !opts.asked),
+    instructions: instructionsFor(plugins, !!opts.outside, !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp, opts.notesOff, !!opts.asked, !!opts.chat && !opts.appChat && !opts.central && !opts.asked, !!opts.chat),
   })
   const ro = { readOnlyHint: true, openWorldHint: false } as const
   const project = z.string().describe('Project id (from list_projects)')
@@ -155,6 +156,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     if (part === 'tasks') return text(tasksDoc())
     if (part === 'concepts') return text(await conceptsDoc())
     if (part === 'proofread') return text(proofreadDoc())
+    if (part === 'forms') return text(formsDoc())
     const parts = [`# Safety rules\n\n${SAFETY}`]
     // 연구 공통 규칙 (R1): 개인 저장소 사본에 있을 때만. 모든 일에 통하므로 늘 싣는다. 앱 안 대화는 프롬프트에 이미 있어 싣지 않는다 (12/4 D1)
     if (inApp) parts.push('# Your principles\n\nThe user\'s principles (including the common research rules) and, in a project conversation, its repository rules are already at the end of your instructions; they are not repeated here.')
@@ -177,9 +179,9 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   // 앱 소개 (11/27 사용자 결정 "소개를 읽고 일을 시작하게"): 앱의 기능이 어떻게 되어 있는지의 정본
   server.registerTool('about', {
     title: 'About the app',
-    description: 'The app\'s About pages: the source of truth for what each feature of Emergence Workbench does, the decisions behind it and which files implement it. Without arguments: one line per section (key · title — summary). With section (a key like project/edits, or a part like project), file (a repository path such as apps/web/src/AgentEditsPage.tsx) or tool (an MCP tool name such as edit_note): the full text of the matching sections. Read the section before changing or relying on a feature. Only sections already moved to the new format are listed.',
+    description: 'The app\'s About pages: the source of truth for what each feature of Emergence Workbench does, the decisions behind it and which files implement it. Without arguments: one line per section (key · title — summary). With section (a key like common/edits, or a part like project), file (a repository path such as apps/web/src/AgentEditsPage.tsx) or tool (an MCP tool name such as edit_note): the full text of the matching sections. Read the section before changing or relying on a feature. Only sections already moved to the new format are listed.',
     inputSchema: {
-      section: z.string().optional().describe('Section key (project/edits), section id or part (project)'),
+      section: z.string().optional().describe('Section key (common/edits), section id or part (project)'),
       file: z.string().optional().describe('App repository path; returns the sections whose implementation covers it'),
       tool: z.string().optional().describe('MCP tool name; returns the sections about the feature it serves'),
     },
@@ -204,6 +206,17 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     const server = up.ok ? serverLine(up.body, base) : undefined // 12/1: 서버가 켜진 때 · pid · 포트 (옛 서버면 없음)
     if (!b.data.enabled) return text((b.data.bundled ? `This is an installed build (commit ${b.data.bundled.commit.slice(0, 7)}${b.data.bundled.version ? `, version ${b.data.bundled.version}` : ''}, built ${b.data.bundled.builtAt}). It has no app repository and updates by release, not by itself.` : 'This app runs without an app repository (example or development mode), so it has no running version to compare with main.') + (server ? `\n${server}` : ''))
     return text(server ? `${b.data.version.line}\n${server}` : b.data.version.line)
+  })
+
+  // 앱 고치기 대화만 (명세 133): 격리 안에서는 gh와 설정 폴더를 쓰지 못해 `pnpm agent:dev-status` 대신 이 도구로 같은 글을 받는다
+  if (opts.appChat) server.registerTool('dev_status', {
+    title: 'App development status',
+    description: 'Where the development of this app stands, the same text as `pnpm agent:dev-status`: work in progress with its files, what waits for the user, work ready to start, work that waits, and recent merges. Read it before you start app work. Each group shows five lines; pass section (a group name as shown, e.g. "정할 것") for all lines of one group.',
+    inputSchema: { section: z.string().max(40).optional().describe('Name of one group, for all its lines') },
+    annotations: ro,
+  }, async ({ section }) => {
+    const r = await get(base, f, `/api/app-docs/status${section ? `?name=${enc(section)}` : ''}`)
+    return r.ok ? text((r.body as { text: string }).text) : r.error
   })
 
   server.registerTool('list_projects', {
@@ -311,7 +324,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
 
   server.registerTool('answer_record', {
     title: 'Answer a question or instruction record',
-    description: 'Write your answer under a question (질문) or instruction (지시) record (from list_records or read_records). The answer is appended with your agent name and the record becomes answered (답함); the user reads it in the app. Lead with the result in the first line and keep it to a few lines; cite files as path:line. On a question you asked yourself (by set) that the user answered (list_records replied: true), act on the answer, then answer_record saying what you did: that closes the record (끝냄). For a question, answer only what was asked. For an instruction, do the small job first (change notes with edit_note so the user reviews them), then answer saying what you did and where; if it needs an end condition and a report, do not start it and answer suggesting a delegated task instead. For a question with edit: 수정 (the user asked to revise a changed paragraph), revise the paragraph with edit_note first, then answer saying what you changed.',
+    description: 'Write your answer under a question (질문) or instruction (지시) record (from list_records or read_records). The answer is appended with your agent name and the record becomes answered (답함); the user reads it in the app. Lead with the result in the first line and keep it to a few lines; cite files as path:line. On a question you asked yourself (by set) that the user answered (list_records replied: true), act on the answer, then answer_record saying what you did: that closes the record (끝냄). For a question, answer only what was asked. For an instruction, do the small job first (change notes with edit_note so the user reviews them), then answer saying what you did and where; if it needs a done condition and a report, do not start it and answer suggesting a delegated task instead. For a question with edit: 수정 (the user asked to revise a changed paragraph), revise the paragraph with edit_note first, then answer saying what you changed.',
     inputSchema: {
       project: recordsProject,
       target: z.string().describe('The record\'s target (project, note-<folder>, topic-<id> …)'),
@@ -479,6 +492,8 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   registerConceptEdit(server, { post: (url, payload) => post(base, f, url, payload), write, edits, approved, summary, w })
 
   registerChatTools(server, { opts: { ...opts, plugins }, post: (url, payload) => post(base, f, url, payload), get: (url) => get(base, f, url), call, ro })
+  // 작업 설명 work_note (12/24 명세 127 PR 2): 중앙과 앱 안 대화에. wake_later처럼 대화 기록만 고친다
+  registerWorkFor(server, (url, payload) => post(base, f, url, payload), opts)
   // 대화 종류마다 필요한 도구만 (12/5): 판정이 늘 막는 연구 쓰기 도구는 목록에도 없다
   hideWrites(server, { research: !!(opts.appChat || opts.central), notes: !!opts.notesOff })
   if (opts.asked) hideForAsked(server, opts.asked)

@@ -12,4 +12,4 @@ export const subjectsApi = {
   figure: (id: string, subjects: string[], baseHash: string) => req('/api/figures/subjects', send('PUT', { id, subjects, baseHash })).then((r) => json<EntrySubjects>(r)),
   paper: (key: string, subjects: string[], baseHash: string) => req(`/api/papers/${enc(key)}/subjects`, send('PUT', { subjects, baseHash })).then((r) => json<EntrySubjects>(r)),
 }
-export const matchesSubject = (ids: readonly string[] | undefined, prefix: string) => prefix === '' ? !ids?.length : !!ids?.some((id) => id === prefix || id.startsWith(`${prefix}/`))
+export { matchesSubject } from '@rw/core/contract/subjects'

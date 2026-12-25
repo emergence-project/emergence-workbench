@@ -215,15 +215,26 @@ export function accessibleCodexModel(not?: string): string | undefined {
   } catch { return undefined }
 }
 
-/** `codex exec`로 답 하나: 읽기 전용 샌드박스, 마지막 답만 파일로 받는다. pick = 토론 자리의 모델 · 생각 수준 */
+/** 앱 저장소(또는 그 작업 폴더)인가 */
+const isAppRepo = (cwd: string): boolean => ['AGENTS.md', '.agents/rules', 'packages/core/src/guide.ts'].every((f) => fs.existsSync(path.join(cwd, f)))
+
+/** Codex가 AGENTS.md에서 읽는 길이의 기본값 (project_doc_max_bytes) */
+const CODEX_DOC_MAX = 32 * 1024
 /**
- * 앱 저장소(그 작업 폴더)에서 도는 Codex가 로컬 개발 지침을 읽지 않게 하는 설정 (12/9 「떼어 두기」, core guide.ts APP_GUIDE_DIR).
- * Codex는 작업 폴더의 AGENTS.md와 .agents/skills를 스스로 읽는다(12/9 codex-cli 0.171로 확인). 앱 안 대화는 고정 사본 app-guide/를 프롬프트로 받으므로 둘을 끈다.
+ * Codex가 그 저장소의 AGENTS.md를 스스로 다 읽나 (명세 133 C6): 그러면 서버는 그 글을 넣지 않는다.
+ * 너무 길어 잘리거나, AGENTS.override.md가 대신 읽히거나, 아래 설정으로 끈 앱 저장소면 아니다: 규칙이 빠지지 않게 서버가 넣는다
+ */
+export function codexReadsRules(repo: string): boolean {
+  try { return fs.statSync(path.join(repo, 'AGENTS.md')).size <= CODEX_DOC_MAX && !fs.existsSync(path.join(repo, 'AGENTS.override.md')) && !isAppRepo(repo) } catch { return false }
+}
+
+/**
+ * 앱 저장소에서 도는, 앱을 고치지 않는 Codex(중앙 · 토론 · 묻기)가 개발 지침을 읽지 않게 하는 설정 (명세 133 C11).
+ * Codex는 작업 폴더의 AGENTS.md와 .agents/skills를 스스로 읽는다(12/25 codex-cli 0.170으로 확인). 앱 고치기 · 피드백 대화는 그대로 읽게 두므로 부르지 않는다(agentAcp.ts launch).
  * 앱 저장소가 아니면 undefined: 연구 저장소의 AGENTS.md · 스킬은 그대로 읽는다
  */
 export function codexAppGuideConfig(cwd: string): { project_doc_max_bytes: number; skills: { config: { path: string; enabled: boolean }[] } } | undefined {
-  const isApp = ['app-guide/AGENTS.md', '.agents/rules', 'packages/core/src/guide.ts'].every((f) => fs.existsSync(path.join(cwd, f)))
-  if (!isApp) return undefined
+  if (!isAppRepo(cwd)) return undefined
   const dir = path.join(cwd, '.agents', 'skills')
   let names: string[] = []
   try { names = fs.readdirSync(dir).filter((n) => fs.existsSync(path.join(dir, n, 'SKILL.md'))).sort() } catch { names = [] }
@@ -238,6 +249,7 @@ export function codexAppGuideArgs(cwd: string): string[] {
   return ['-c', 'project_doc_max_bytes=0', '-c', `skills.config=[${skills}]`]
 }
 
+/** `codex exec`로 답 하나: 읽기 전용 샌드박스, 마지막 답만 파일로 받는다. pick = 토론 자리의 모델 · 생각 수준 */
 export async function codexAsk(configDir: string, cwd: string, prompt: string, file?: string, pick: { model?: string; effort?: string; env?: Record<string, string> } = {}): Promise<string> {
   const bin = codexBin(configDir)
   if (!bin) throw new WorkbenchError(503, t('Codex가 없습니다. 설정 › 에이전트 › 계정의 Codex 「이 컴퓨터」 줄에서 ChatGPT로 다시 연결해 주세요', 'Codex is missing. Connect ChatGPT again in the Codex "This computer" row in Settings › Agents › Accounts'))

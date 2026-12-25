@@ -32,6 +32,12 @@ function decisionOf(it: ChatItem): string | undefined {
 
 /** 다시 붙일 글. 지시가 하나도 없으면 undefined */
 export function anchorOf(items: readonly ChatItem[]): string | undefined {
+  const words = wordsOf(items)
+  return words && `The conversation was just summarized. These are the original words of this conversation, kept by the app so the task and the agreed details survive the summary. They take precedence over the summary where the two differ.\n\n${words}`
+}
+
+/** 과제 · 결정의 원문. 다른 에이전트에게 일을 넘길 때도 이 글을 준다 (agentHandOver.ts) */
+export function wordsOf(items: readonly ChatItem[]): string | undefined {
   const lines = items.flatMap((it) => { const d = decisionOf(it); return d ? [d] : [] })
   if (!lines.length) return undefined
   const [task, ...rest] = lines
@@ -46,7 +52,6 @@ export function anchorOf(items: readonly ChatItem[]): string | undefined {
   }
   const dropped = rest.length - kept.length
   return [
-    'The conversation was just summarized. These are the original words of this conversation, kept by the app so the task and the agreed details survive the summary. They take precedence over the summary where the two differ.',
     '## Task (first instruction)',
     cut(task!, TASK_MAX),
     ...(rest.length ? ['## Later instructions and decisions (oldest first)', ...(dropped ? [`(${dropped} older lines left out)`] : []), ...kept.map((l) => `- ${l}`)] : []),

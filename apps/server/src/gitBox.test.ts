@@ -132,7 +132,7 @@ describe.runIf(canBox)('격리에 든 작업 폴더의 git (gitBox)', () => {
     fs.writeFileSync(path.join(dir, '.agents/skills/good/SKILL.md'), '---\nname: good\n---\nhello')
     fs.symlinkSync(path.join(config, 'app-key'), path.join(dir, '.agents/skills/bad/SKILL.md'))
     fs.symlinkSync(config, path.join(dir, '.agents/skills/out')); fs.writeFileSync(path.join(config, 'SKILL.md'), 'DECOY')
-    expect(repoSkills(dir, false).map((s) => s.id)).toEqual(['good'])
+    expect(repoSkills(dir).map((s) => s.id)).toEqual(['good'])
   })
 
   it('지우기 전에 커밋을 앱 저장소로 옮길 때도 보내는 쪽은 격리 안이다', async () => {

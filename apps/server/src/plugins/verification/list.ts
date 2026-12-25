@@ -7,7 +7,8 @@ import { git, GIT_TIMEOUT } from '../../git.js'
 import { leanByLabel, type CheckAt } from './check.js'
 import { meaningStale, readMeaning, seenNow } from './meaning.js'
 import { archivedLabels } from './archive.js'
-import { blockUses, placedBlocks, sharedUses } from '../../noteBlocks.js'
+import { blockUses, placedBlocks, readNotes, sharedUses } from '../../noteBlocks.js'
+import type { Prints } from '../../taskMarks.js'
 import { listTasks } from '../../tasks.js'
 import { readMarks } from '../../taskVerdict.js'
 import type { Workbench } from '../../workbench.js'
@@ -49,15 +50,18 @@ type ConceptNames = { resolve(name: string): { title: string; aliases: string[] 
 export type Others = readonly { rid: string; project: string; wb: Workbench }[]
 
 export async function verificationList(wb: Workbench, library: string | undefined, concepts: ConceptNames | null = null, check?: CheckAt, others: Others = []): Promise<VerificationList> {
-  const uses = blockUses(wb), archived = archivedLabels(wb.root)
-  const placed = placedBlocks(wb), tasks = listTasks(wb), claims = claimsByBlock(tasks)
+  // One request reads and parses the notes once, and hashes each evidence file once
+  const read = readNotes(wb), prints: Prints = new Map()
+  const uses = blockUses(wb, read), archived = archivedLabels(wb.root)
+  const placed = placedBlocks(wb, false, read), tasks = listTasks(wb), claims = claimsByBlock(tasks)
   const found = placed.map((p) => ({ ...p, linked: p.block.label ? claims.get(p.block.label) : undefined }))
   // 승인한 뒤 근거가 바뀌었는지는 그런 주장이 있는 작업만 견준다
   const judged = [...new Set(found.flatMap((f) => (f.linked?.claim.verdict === 'approve' ? [f.linked.task] : [])))]
-  const changed = new Set((await Promise.all(judged.map(async (id) => (await readMarks(wb, library, id)).claims.flatMap((c) => (c.result === 'changed' ? [`${id}/${c.id}`] : []))))).flat())
+  const changed = new Set((await Promise.all(judged.map(async (id) => (await readMarks(wb, library, id, prints)).claims.flatMap((c) => (c.result === 'changed' ? [`${id}/${c.id}`] : []))))).flat())
   const lean = check ? leanByLabel(check) : new Map<string, NonNullable<VerificationList['blocks'][number]['lean']>>()
   const usedIn = new Map<string, NonNullable<VerificationList['blocks'][number]['usedIn']>>()
-  for (const o of others) for (const [key, at] of sharedUses(wb, o.wb)) usedIn.set(key, [...(usedIn.get(key) ?? []), ...at.map((x) => ({ rid: o.rid, project: o.project, ...x }))])
+  const all = read.blocks.flat()
+  for (const o of others) for (const [key, at] of sharedUses(wb, o.wb, () => all)) usedIn.set(key, [...(usedIn.get(key) ?? []), ...at.map((x) => ({ rid: o.rid, project: o.project, ...x }))])
   const files = new Map([...new Set(placed.map((p) => p.file))].map((f) => [f, lineTimes(wb.repo, f)]))
   const taskOf = new Map(tasks.map((t) => [t.id, t]))
   const tagNames = Object.fromEntries([...new Set(placed.flatMap((p) => p.block.tags))].flatMap((tag) => { const c = concepts?.resolve(tag); return c ? [[tag, [c.title, ...c.aliases]]] : [] }))
@@ -67,7 +71,7 @@ export async function verificationList(wb: Workbench, library: string | undefine
     const closed = task?.v2?.closed?.kind
     const proof = block.label ? lean.get(block.label) : undefined
     const read = linked && block.label ? readMeaning(wb.root, block.label) : undefined
-    const stale = read && linked ? meaningStale(read.seen, await seenNow(wb, library, linked, proof)) : []
+    const stale = read && linked ? meaningStale(read.seen, await seenNow(wb, library, linked, proof, prints)) : []
     // 승인한 뒤에 뜻이 다르다는 점검이 오면 다시 본다. 판정의 때는 분까지만 적힌다
     const differs = claim?.verdict === 'approve' && read?.result === 'different' && !stale.length && Date.parse(read.at) >= msOf(claim.judgedAt) + 60_000
     const state = blockState(claim, { changed: differs || (!!linked && changed.has(`${linked.task}/${linked.claim.id}`)), ...(closed && { closed }) })

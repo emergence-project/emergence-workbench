@@ -49,7 +49,7 @@ describe('작업 목록의 상태 글 · 내 차례', () => {
     expect(row('judge-new').cautions).toBe(2)
     expect(taskListRow(v2Task('x', { top: 'agent', cautions: [{ kind: 'mark-unable', claims: ['C-01'] }] }, 1)).turn).toBeNull()
   })
-  it('옛 형식은 지금 taskTurn 그대로: 제안 · 결과는 내 차례, 끝낼 조건을 통과해 승인만 남으면 확인만', () => {
+  it('옛 형식은 지금 taskTurn 그대로: 제안 · 결과는 내 차례, 완료 조건을 통과해 승인만 남으면 확인만', () => {
     const old = [oldTask('p', 'proposed', 1), oldTask('r', 'result', 2), oldTask('c', 'result', 3, { endCheck: 'pass' }), oldTask('w', 'working', 4), oldTask('z', 'paused', 5), oldTask('d', 'done', 6), oldTask('s', 'stopped', 7)].map(taskListRow)
     expect(old.map((r) => r.turn)).toEqual(['mine', 'mine', 'confirm', null, null, null, null])
     expect(taskTurnCount(old)).toBe(2)

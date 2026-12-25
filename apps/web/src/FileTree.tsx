@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { Popover } from './parts/Popover'
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { PathMenu } from './parts/PathMenu'
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
 import { api, type ProjectInfo, type RepoTree } from './api'
 import { FileIcon, FolderIcon } from './fileIcons'
 import { Icon } from './icons'
@@ -78,9 +78,46 @@ const OPEN_KEY = (rid: string) => `rw-repo-open-${rid}`
 export function FileTree({ rid, current, onOpen }: { rid: string; current: string | null; onOpen(path: string): void }) {
   const tree = useQuery({ queryKey: qk.repoTree(rid), queryFn: () => api.research(rid).repoTree() })
   const sources = useProjectInfo(rid).data?.sources
-  const [open, setOpen] = useState<Set<string>>(() => new Set(store.get<string[]>(OPEN_KEY(rid), ['workbench'], strings)))
+  const data = tree.data
+  // 바뀐 파일과 그 위 폴더 모두에 점
+  const changed = useMemo(() => {
+    const s = new Set<string>()
+    for (const p of data?.changed ?? []) { const seg = p.split('/'); for (let i = 1; i <= seg.length; i++) s.add(seg.slice(0, i).join('/')) }
+    return s
+  }, [data])
+  // 파일 줄의 ⋯ · 오른쪽 클릭 메뉴: 경로 복사 · 맥 앱으로 열기 (10/29 08:08)
+  const repoRoot = useQuery({ queryKey: qk.summary(rid), queryFn: () => api.research(rid).summary() }).data?.root
+  return <FileTreeView openKey={OPEN_KEY(rid)} openAtFirst={PROJECT_OPEN} files={data?.files} error={tree.error} current={current} onOpen={onOpen}
+    mean={(path, dir) => meaningOf(rid, path, dir, sources)?.label} changed={changed}
+    menu={(path, p) => <PathMenu {...p} path={path} fullPath={repoRoot && `${repoRoot.replace(/\/$/, '')}/${path}`} onOpenApp={() => api.research(rid).openRepoFile(path)} />}
+    foot={data && (data.source === 'git'
+      ? t(`git이 추적하는 파일과 새 파일 ${data.files.length}개`, `${plural(data.files.length, 'file')} tracked by git or new`)
+      : t(`폴더의 파일 ${data.files.length}개`, `${plural(data.files.length, 'file')} in the folder`)) + (data.truncated ? t(' (앞부분만)', ' (first part only)') : '')} />
+}
+const PROJECT_OPEN = ['workbench']
+const NONE: ReadonlySet<string> = new Set()
+
+/** 파일 나무의 모양과 움직임. 무엇을 보일지(프로젝트의 저장소 · 앱의 저장소)는 쓰는 쪽이 준다 */
+export function FileTreeView({ files, error, current, onOpen, openKey, openAtFirst, mean, mark, changed = NONE, menu, foot }: {
+  /** 아직 읽는 중이면 undefined */
+  files: RepoTree['files'] | undefined
+  error?: Error | null
+  current: string | null
+  onOpen(path: string): void
+  /** 펼친 폴더를 기억하는 열쇠와, 처음에 펼칠 폴더 */
+  openKey: string
+  openAtFirst: readonly string[]
+  /** 줄 끝의 회색 말. 폴더면 dir을 준다 */
+  mean?(path: string, dir: Dir | null): string | undefined
+  /** 줄 끝의 표시 (앱 문서의 자물쇠) */
+  mark?(path: string, dir: boolean): ReactNode
+  changed?: ReadonlySet<string>
+  menu(path: string, p: Pick<ComponentProps<typeof PathMenu>, 'anchor' | 'align' | 'onClose' | 'onSaid'>): ReactNode
+  foot?: ReactNode
+}) {
+  const [open, setOpen] = useState<Set<string>>(() => new Set(store.get<string[]>(openKey, [...openAtFirst], strings)))
   const [query, setQuery] = useState('')
-  useEffect(() => store.set(OPEN_KEY(rid), [...open]), [rid, open])
+  useEffect(() => store.set(openKey, [...open]), [openKey, open])
   // 지금 연 파일의 위 폴더를 펼친다
   useEffect(() => {
     if (!current) return
@@ -90,41 +127,29 @@ export function FileTree({ rid, current, onOpen }: { rid: string; current: strin
   }, [current])
   useEffect(() => {
     document.querySelector<HTMLElement>('.fv-tree .fv-row.on')?.scrollIntoView({ block: 'nearest' })
-  }, [current, tree.data])
+  }, [current, files])
 
-  const data = tree.data
-  const root = useMemo(() => (data ? buildTree(data.files) : null), [data])
-  // 바뀐 파일과 그 위 폴더 모두에 점
-  const changed = useMemo(() => {
-    const s = new Set<string>()
-    for (const p of data?.changed ?? []) { const seg = p.split('/'); for (let i = 1; i <= seg.length; i++) s.add(seg.slice(0, i).join('/')) }
-    return s
-  }, [data])
+  const root = useMemo(() => (files ? buildTree(files) : null), [files])
   const q = query.trim().toLowerCase()
-  const found = q && data ? data.files.filter((f) => f.path.toLowerCase().includes(q)).slice(0, 300) : null
+  const found = q && files ? files.filter((f) => f.path.toLowerCase().includes(q)).slice(0, 300) : null
   const toggle = (p: string) => setOpen((s) => { const n = new Set(s); if (n.has(p)) n.delete(p); else n.add(p); return n })
-  // 파일 줄의 ⋯ · 오른쪽 클릭 메뉴: 경로 복사 · 맥 앱으로 열기 (10/29 08:08)
-  const repoRoot = useQuery({ queryKey: qk.summary(rid), queryFn: () => api.research(rid).summary() }).data?.root
-  const [menu, setMenu] = useState<{ path: string; x: number; y: number } | null>(null)
+  const [menuAt, setMenu] = useState<{ path: string; x: number; y: number } | null>(null)
   const [note, setNote] = useState<{ path: string; text: string } | null>(null)
   useEffect(() => { if (!note) return; const id = setTimeout(() => setNote(null), 1800); return () => clearTimeout(id) }, [note])
   const openMenu = (path: string, x: number, y: number) => setMenu({ path, x, y })
-  const copy = (path: string, text: string) => {
-    setMenu(null)
-    navigator.clipboard.writeText(text).then(() => setNote({ path, text: t('복사했습니다', 'Copied') }), () => setNote({ path, text: t('복사하지 못했습니다', 'Could not copy') }))
-  }
 
   const fileRow = (f: { name: string; path: string }, depth: number, showPath = false) => {
-    const m = meaningOf(rid, f.path, null, sources)
+    const m = mean?.(f.path, null)
     const said = note?.path === f.path ? note.text : null
     return (
-      <div key={f.path} className={`fv-line${menu?.path === f.path ? ' menu-on' : ''}`} onContextMenu={(e) => { e.preventDefault(); openMenu(f.path, e.clientX, e.clientY) }}>
+      <div key={f.path} className={`fv-line${menuAt?.path === f.path ? ' menu-on' : ''}`} onContextMenu={(e) => { e.preventDefault(); openMenu(f.path, e.clientX, e.clientY) }}>
         <button className={`fv-row file${current === f.path ? ' on' : ''}`} style={{ '--fv-depth': depth } as CSSProperties} title={f.path}
           aria-current={current === f.path ? 'true' : undefined} onClick={() => onOpen(f.path)}>
           <FileIcon name={f.name} />
           <span className="fv-name">{showPath ? f.path : f.name}</span>
           {changed.has(f.path) && <span className="fv-mod" role="img" aria-label={t('커밋 안 한 변경', 'Uncommitted change')} />}
-          {said ? <span className="fv-mean">{said}</span> : m && <span className="fv-mean">{m.label}</span>}
+          {said ? <span className="fv-mean">{said}</span> : m && <span className="fv-mean">{m}</span>}
+          {!said && mark?.(f.path, false)}
         </button>
         <IconButton sm className="fv-more" data-ui="파일 줄 메뉴" aria-label={t('더 보기', 'More')} aria-haspopup="menu" title={`${t('경로 복사', 'Copy path')} · ${openAppLabel()}`}
           onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(f.path, r.right - 180, r.bottom + 2) }}>{Icon.more}</IconButton>
@@ -133,21 +158,22 @@ export function FileTree({ rid, current, onOpen }: { rid: string; current: strin
   }
   const dirRows = (d: Dir, depth: number): ReactNode[] => {
     const dirs = [...d.dirs.values()].sort((a, b) => a.name.localeCompare(b.name))
-    const files = [...d.files].sort((a, b) => a.name.localeCompare(b.name))
+    const inside = [...d.files].sort((a, b) => a.name.localeCompare(b.name))
     return [
       ...dirs.flatMap((x) => {
         const opened = open.has(x.path)
-        const m = meaningOf(rid, x.path, x, sources)
+        const m = mean?.(x.path, x)
         return [
           <button key={x.path} className={`fv-row dir${opened ? ' open' : ''}`} style={{ '--fv-depth': depth } as CSSProperties} aria-expanded={opened} title={x.path} onClick={() => toggle(x.path)}>
             <span className="fv-chev" aria-hidden>›</span><FolderIcon open={opened} /><span className="fv-name">{x.name}</span>
             {changed.has(x.path) && <span className="fv-mod" role="img" aria-label={t('커밋 안 한 변경이 있음', 'Has uncommitted changes')} />}
-            {m && <span className="fv-mean">{m.label}</span>}
+            {m && <span className="fv-mean">{m}</span>}
+            {mark?.(x.path, true)}
           </button>,
           ...(opened ? dirRows(x, depth + 1) : []),
         ]
       }),
-      ...files.map((f) => fileRow(f, depth)),
+      ...inside.map((f) => fileRow(f, depth)),
     ]
   }
 
@@ -155,20 +181,13 @@ export function FileTree({ rid, current, onOpen }: { rid: string; current: strin
     <div className="fv-side" data-ui="파일 나무">
       <input className="fv-find" type="search" data-ui="파일 찾기" value={query} placeholder={t('파일 이름 찾기', 'Find a file name')} aria-label={t('파일 이름 찾기', 'Find a file name')} onChange={(e) => setQuery(e.target.value)} />
       <nav className="fv-tree" aria-label={t('파일 나무', 'File tree')}>
-        {tree.error ? <Empty>{(tree.error as Error).message}</Empty>
+        {error ? <Empty>{error.message}</Empty>
           : !root ? <p className="muted fv-pad">{t('읽는 중…', 'Reading…')}</p>
             : found ? (found.length ? found.map((f) => fileRow({ name: f.path, path: f.path }, 0, true)) : <p className="muted fv-pad">{t('맞는 파일이 없습니다', 'No matching files')}</p>)
               : dirRows(root, 0)}
       </nav>
-      {menu && <Popover anchor={{ left: menu.x, right: menu.x, top: menu.y, bottom: menu.y }} onClose={() => setMenu(null)} align="start" className="fv-menu" role="menu" data-ui="파일 줄 메뉴 항목">
-        {repoRoot && <button role="menuitem" onClick={() => copy(menu.path, `${repoRoot.replace(/\/$/, '')}/${menu.path}`)}>{t('경로 복사', 'Copy path')}</button>}
-        <button role="menuitem" onClick={() => copy(menu.path, menu.path)}>{t('저장소 안 경로 복사', 'Copy path in repository')}</button>
-        <button role="menuitem" onClick={() => copy(menu.path, menu.path.split('/').pop() ?? menu.path)}>{t('이름 복사', 'Copy name')}</button>
-        <button role="menuitem" onClick={() => { const p = menu.path; setMenu(null); api.research(rid).openRepoFile(p).catch((e: Error) => setNote({ path: p, text: e.message })) }}>{openAppLabel()}</button>
-      </Popover>}
-      {data && <p className="fv-count muted">{data.source === 'git'
-        ? t(`git이 추적하는 파일과 새 파일 ${data.files.length}개`, `${plural(data.files.length, 'file')} tracked by git or new`)
-        : t(`폴더의 파일 ${data.files.length}개`, `${plural(data.files.length, 'file')} in the folder`)}{data.truncated ? t(' (앞부분만)', ' (first part only)') : ''}</p>}
+      {menuAt && menu(menuAt.path, { anchor: { left: menuAt.x, right: menuAt.x, top: menuAt.y, bottom: menuAt.y }, align: 'start', onClose: () => setMenu(null), onSaid: (text) => setNote({ path: menuAt.path, text }) })}
+      {foot && <p className="fv-count muted">{foot}</p>}
     </div>
   )
 }

@@ -5,6 +5,7 @@ import path from 'node:path'
 import YAML from 'yaml'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { appBriefFor, feedbackPrompt, pictureImage, type AgentRunner, type RunEvent, type RunInput } from './agentChats.js'
+import { CentralChats } from './agentCentral.js'
 import { buildApp } from './app.js'
 import { FeedbackChats } from './agentFeedbackTick.js'
 import { DeviceHub } from './deviceServer.js'
@@ -193,7 +194,7 @@ describe('피드백 맡기기 API', () => {
 describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")', () => {
   let tmp: string
   let fb: string
-  let chats: FeedbackChats
+  let chats: CentralChats
   const prompts: string[] = []
   let ci: { done: boolean; ok: boolean; log?: string; link: string } = { done: false, ok: false, link: 'r1' }
   const merged: string[] = []
@@ -206,6 +207,8 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     yield { type: 'result', ok: true } as RunEvent
   }
   const idle = (id: string) => vi.waitFor(() => expect(chats.get(id).state).not.toBe('running'))
+  /** 작업 현황이 「내 말」로 세는 글 (작업 현황은 CentralChats가 센다) */
+  const mineOf = (id: string) => chats.board(id).work!.loose.map((x) => x.text)
 
   beforeAll(() => {
     tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-fbtick-'))
@@ -222,7 +225,7 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
       async conflicted() { return conflicted },
       async prMerged() { return userMerged ? { number: 77, sha: userMerged } : undefined },
     }
-    chats = new FeedbackChats({
+    chats = new CentralChats({
       dir: path.join(tmp, 'chats'), runner, limit: 2,
       project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {},
       app: work, feedback: { dir: fb }, settings: () => settings, inApp: async () => inApp,
@@ -247,10 +250,12 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     await chats.appSubmit(id, { title: '목차', body: '' })
     await chats.tickFeedback()
     expect(merged).toEqual([])
+    const mine = mineOf(id)
     ci = { done: true, ok: false, log: 'test failed: a.test.ts', link: 'r1' }
     await chats.tickFeedback()
     await idle(id)
     expect(prompts.at(-1)).toContain('test failed: a.test.ts')
+    expect(mineOf(id)).toEqual(mine) // 앱이 보낸 글은 작업 현황의 「내 말」이 아니다 (명세 132 C7)
     const n = prompts.length
     await chats.tickFeedback()
     await idle(id)
@@ -269,6 +274,7 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     await idle(id)
     expect(merged).toEqual([])
     expect(prompts.at(-1)).toContain('git merge origin/main')
+    expect(mineOf(id)).toEqual(mine)
     const m = prompts.length
     await chats.tickFeedback()
     await idle(id)
@@ -374,15 +380,70 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     const made = chats.list().find((c) => c.feedback && c.feedback !== REWORK)!
     const stored = (chats as unknown as { chats: Map<string, { merged?: string; pr?: unknown }> }).chats.get(made.id)!
     stored.merged = 'abc'; stored.pr = { number: 91, url: 'u' }
-    const before = chats.list().length
+    const before = chats.list().length, mine = mineOf(made.id)
     addFeedbackComment(fb, made.feedback!, '하나 더') // 맡은 분과 같은 분의 코멘트
     await chats.pickFeedback()
     expect(chats.list().length).toBe(before)
     await idle(made.id)
     expect(prompts.at(-1)).toContain('하나 더')
+    expect(mineOf(made.id)).toEqual(mine) // 피드백 다시 처리 글도 「내 말」이 아니다 (명세 132 C7)
+    // 자동 처리에는 종류 고르기가 없다 (12/23): 답만 하라고 하지 않고 말뜻을 읽게 한다
+    // 수는 고정하지 않는다: 두 대화가 거의 함께 만들어져 어느 항목이 잡히는지 다르고, 15:00 항목에는 답 없는 코멘트가 이미 하나 있다
+    expect(prompts.at(-1)).toMatch(/종류를 고르지 않은 말 [12]개/)
+    expect(prompts.at(-1)).not.toContain('답만 한다')
     expect(prompts.at(-1)).toContain('origin/main')
     expect(stored.merged).toBeUndefined()
     settings = { ...settings, feedback: 'manual' }
+  })
+
+  it('서버가 이 맥에 맡긴 피드백의 말은 이 맥의 맡기기 설정과 상관없이 종류 없는 말로 알린다 (12/23 독립 검토)', async () => {
+    const key = chats.list().find((c) => c.feedback && c.feedback !== REWORK)!.feedback!
+    const id = chats.list().find((c) => c.feedback === key)!.id
+    addFeedbackComment(fb, key, '이건 넓게 해 줘')
+    for (const mode of ['off', 'manual'] as const) {
+      settings = { ...settings, feedback: mode }
+      // 앞서 맡은 대화에 이어 맡길 때
+      chats.handOff(key, undefined, true)
+      await idle(id)
+      expect(prompts.at(-1)).toContain('종류를 고르지 않은 말')
+      expect(prompts.at(-1)).not.toContain('답만 한다')
+      // 처음 맡아 새 대화를 열 때
+      const fresh = new FeedbackChats({
+        dir: path.join(tmp, `chats-assigned-${mode}`), runner, limit: 1,
+        project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {},
+        app: sampleAppWork(path.join(tmp, `wt-assigned-${mode}`)), feedback: { dir: fb }, settings: () => ({ ...DEFAULT_AGENT_SETTINGS, feedback: mode }),
+      })
+      const said = JSON.stringify(fresh.get(fresh.handOff(key, undefined, true).id))
+      expect(said).toContain('종류를 고르지 않은 말')
+      expect(said).not.toContain('답만 한다')
+    }
+    // 이 맥에서 손으로 맡기면 이 맥의 설정을 따른다: 종류를 골라 보낸 코멘트다
+    chats.handOff(key)
+    await idle(id)
+    expect(prompts.at(-1)).toContain('답만 한다')
+  })
+
+  it('피드백 그림 창에서 붙인 그림은 에이전트가 읽을 수 있는 경로로 간다 (12/23)', async () => {
+    const id = chats.list().find((c) => c.feedback && c.feedback !== REWORK)!.id
+    chats.send(id, { text: '제목이 작다', attach: [{ kind: 'file', ref: 'pictures/2026-10-04-1440-mockup-card-keep.png', label: 'card-keep' }] })
+    await idle(id)
+    expect(prompts.at(-1)).toContain(path.join(fb, 'pictures/2026-10-04-1440-mockup-card-keep.png'))
+    chats.send(id, { text: '이 파일도', attach: [{ kind: 'file', ref: 'apps/web/src/pictures/a.png', label: 'a' }] })
+    await idle(id)
+    expect(prompts.at(-1)).toContain('file (Read): apps/web/src/pictures/a.png')
+  })
+
+  // 전에는 대화가 피드백을 맡았는지 보지 않아, 맨 위에 pictures/ 폴더가 있는 프로젝트의 그림을 붙이면 피드백 폴더의 경로로 바뀌었다 (12/23 검토 FB-3)
+  it('피드백을 맡지 않은 대화에서 붙인 pictures/ 파일의 경로는 바꾸지 않는다 (명세 131)', async () => {
+    const attach = [{ kind: 'file' as const, ref: 'pictures/fig1.png', label: 'fig1' }]
+    for (const rid of ['p1', '_app']) {
+      const id = chats.create({ rid, text: '시작' }).id
+      await idle(id)
+      chats.send(id, { text: '이 그림을 봐 줘', attach })
+      await idle(id)
+      expect(prompts.at(-1)).toContain('file (Read): pictures/fig1.png')
+      expect(prompts.at(-1)).not.toContain(path.join(fb, 'pictures'))
+    }
   })
 
   // 전에는 피드백 대화의 PR은 앱이 합친 것만 알았다: 설정이 「합치지 않음」 · 「승인 뒤」여서 사용자가 손으로 합치면

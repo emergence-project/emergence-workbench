@@ -8,11 +8,11 @@ const app = [
 
 describe('갈래마다 받는 정본 파일 (GUIDE_FILES, 12/7)', () => {
   it('앱을 개발하는 갈래는 AGENTS.md와 세 규칙, 앱을 쓰는 갈래는 기본 원칙만', () => {
-    // 12/9 「떼어 두기」: 앱 안은 고정 사본 app-guide/, 앱 밖 개발은 로컬 AGENTS.md · .agents/
-    expect(GUIDE_FILES.inside).toEqual(['app-guide/AGENTS.md', 'app-guide/rules/working.md', 'app-guide/rules/development.md', 'app-guide/rules/management.md'])
+    // 명세 133: 앱 안과 앱 밖이 같은 글을 받는다
+    expect(GUIDE_FILES.inside).toEqual(GUIDE_FILES.outside)
     expect(GUIDE_FILES.outside).toEqual(['AGENTS.md', '.agents/rules/working.md', '.agents/rules/development.md', '.agents/rules/management.md'])
-    expect(GUIDE_FILES.use).toEqual(['app-guide/rules/working.md'])
-    expect(skillPath('rw-pr')).toBe('app-guide/skills/rw-pr/SKILL.md')
+    expect(GUIDE_FILES.use).toEqual(['.agents/rules/working.md'])
+    expect(skillPath('rw-pr')).toBe('.agents/skills/rw-pr/SKILL.md')
   })
 })
 
@@ -31,6 +31,12 @@ describe('앱 안 대화의 지침 (inAppGuide)', () => {
     expect(inAppGuide({ branch: 'use', app, user, repo: [] })).toContain('(이 저장소에는 AGENTS.md가 없다)')
     expect(inAppGuide({ branch: 'use', app, user: [] })).toContain('(아직 없다: 설정 › 공통 규칙)')
     expect(inAppGuide({ branch: 'use', app: [], user })).toContain('(이 앱에는 지침 파일이 없다)')
+  })
+  it('에이전트가 스스로 읽는 글은 이름만 적고, 지침 파일이 없다고 하지 않는다 (명세 133 C6)', () => {
+    const t = inAppGuide({ branch: 'use', app: [], user, repo: [], own: { app: ['AGENTS.md'], repo: ['AGENTS.md'] } })
+    expect(t.match(/스스로 읽는 글이라 여기에 넣지 않았다: `AGENTS\.md`/g)).toHaveLength(2)
+    expect(t).not.toContain('지침 파일이 없다')
+    expect(t).not.toContain('AGENTS.md가 없다')
   })
   it('스킬은 이름과 설명을 더 읽을 것에 적는다', () => {
     const t = inAppGuide({ branch: 'inside', app, user, skills: [{ name: 'rw-pr', description: 'PR을 열 때' }] })

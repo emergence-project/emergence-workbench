@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addComment, deleteComment, listComments, listRecords, parseComments, pendingQuestions, readComments, setCommentState, updateComment, type CommentFile } from './comments.js'
+import { addComment, deleteComment, listComments, listRecords, parseComments, pendingQuestions, readComments, updateComment, type CommentFile } from './comments.js'
 import { RESEARCH_TARGET } from '@rw/core'
 import { buildApp } from './app.js'
 import { appendAnswer, type AskRunner } from './ask.js'
@@ -69,7 +69,7 @@ describe('PDF 코멘트 파일', () => {
     addComment(root, 'block-v-clock', { kind: '코멘트', title: '작업노트 결과 v-clock', page: 1, text: '메모' }, at)
     expect(pendingQuestions(root)).toEqual([expect.objectContaining({ target: 'block-v-clock', file: 'workbench/comments/block-v-clock.md', id: 'c-20261001-1612', body: '왜?' })])
     const f = readComments(root, 'block-v-clock')
-    const next = setCommentState(root, 'block-v-clock', 'c-20261001-1612', '끝냄', f.hash)
+    const next = updateComment(root, 'block-v-clock', 'c-20261001-1612', { state: '끝냄' }, f.hash)
     expect(next.comments[0]!.state).toBe('끝냄')
     expect(pendingQuestions(root)).toEqual([])
     expect(listComments(root).map((x) => x.comments.length)).toEqual([2])
@@ -93,7 +93,7 @@ describe('PDF 코멘트 파일', () => {
     const old = readComments(root, 'paper-x').hash
     fs.appendFileSync(path.join(root, 'comments/paper-x.md'), '\n### 답 · claude · 2026-10-01 17:00\n답\n- 상태: 답함\n')
     const before = file('paper-x')
-    expect(() => setCommentState(root, 'paper-x', 'c-20261001-1612', '끝냄', old)).toThrow(/바뀌었음/)
+    expect(() => updateComment(root, 'paper-x', 'c-20261001-1612', { state: '끝냄' }, old)).toThrow(/바뀌었음/)
     expect(() => deleteComment(root, 'paper-x', 'c-20261001-1612', readComments(root, 'paper-x').hash)).toThrow(/지우지 않습니다/)
     expect(file('paper-x')).toBe(before)
   })

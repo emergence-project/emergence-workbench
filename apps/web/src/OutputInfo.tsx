@@ -6,7 +6,7 @@ import { Icon } from './icons'
 import { josa, t } from './i18n'
 import { go } from './router'
 import { OutputPreview, VersionWho } from './OutputPreview'
-import { askDelete, lockText, openElsewhereLabel, useOutputActions } from './outputActions'
+import { askDelete, infoHint, lockText, openElsewhereLabel, useOutputActions } from './outputActions'
 import { bytes, changedNotes, GROUP_LABEL, STATE_LABEL, STATE_TIP, useOutputs, usePickedOutput, whenLong } from './outputsView'
 import { EmptyBox } from './parts/Empty'
 import { TagButton } from './parts/Tag'
@@ -16,14 +16,16 @@ import { canEditText, openOutputEdit } from './outputEdit'
 import { canLook, OutputBody, viewOf } from './OutputBody'
 import { PictureGallery } from './PictureGallery'
 import { outputPicture } from './chatOpen'
+import { usePhone } from './phoneLayout'
 
 /** id: 지금 앞에 있는 작업물 탭의 작업물(없으면 카드로 고른 것). 탭에 이미 전부 보이므로 작은 미리보기는 뺀다. 「수정」도 뺀다: 탭의 막대에 같은 단추가 있다 (12/23 사용자). place: 받은편지함(에이전트 › 작업물)에서 연 것이면 그 프로젝트 이름 — 「곳」 줄과 그 작업물 화면으로 가는 단추 */
 export function OutputInfo({ rid, id: fixed, place }: { rid: string; id?: string; place?: string }) {
   const list = useOutputs(rid).data?.outputs
   const picked = usePickedOutput(rid)
+  const phone = usePhone()
   const id = fixed ?? picked
   const o = list?.find((x) => x.id === id)
-  if (!o) return <EmptyBox className="out-info" data-ui="작업물 정보"><p className="muted">{t('작업물을 고르면 판과 사용처가 여기 보입니다.', 'Pick an output to see its versions and where it is used.')}</p></EmptyBox>
+  if (!o) return <EmptyBox className="out-info" data-ui="작업물 정보"><p className="muted">{infoHint(phone)}</p></EmptyBox>
   return <OutputDetail key={o.id} rid={rid} o={o} place={place} inTab={!!fixed} />
 }
 

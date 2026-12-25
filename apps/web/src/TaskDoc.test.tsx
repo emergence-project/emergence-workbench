@@ -10,7 +10,9 @@ import { qk } from './queries'
 import { TaskDoc } from './TaskDoc'
 import { TaskDocInfo } from './TaskDocInfo'
 import { ConvertBanner } from './TaskConvert'
+import { HandOverCard } from './TaskHandOver'
 import { TaskOldDoc } from './TaskOldDoc'
+import { sayDraft } from './taskStartText'
 import { TaskReport } from './TaskReport'
 import { TaskAgentPanel } from './taskSide'
 
@@ -182,11 +184,11 @@ describe('C7 · C8 의견과 닫기', () => {
     expect(h).toContain('의견 전달 못 함')
     expect(h).not.toContain('의견 다시 보내기')
   })
-  it('주장이 없는 작업은 2절에 「끝낼 조건 확인」이 있고, 보고 전에는 없다', () => {
-    expect(html(task({ claims: [] }))).toMatch(/<button[^>]*>끝낼 조건 확인/)
+  it('주장이 없는 작업은 2절에 「완료 조건 확인」이 있고, 보고 전에는 없다', () => {
+    expect(html(task({ claims: [] }))).toMatch(/<button[^>]*>완료 조건 확인/)
     const h = html(task({ claims: [] }, { resultAt: undefined }))
     expect(h).toContain('첫 보고를 기다립니다')
-    expect(h).not.toMatch(/<button[^>]*>끝낼 조건 확인/)
+    expect(h).not.toMatch(/<button[^>]*>완료 조건 확인/)
   })
   it('닫은 작업에는 다시 열기만 있고 판정 · 수정 · 닫기 단추가 없다. 끝난 작업에는 「이대로 끝냄」이 없다', () => {
     const c = html(task({ closed: { kind: 'drop', at: '2026-12-20 11:00', note: '까닭' }, status: { top: 'closed', note: 'drop', reasons: [] } as never }))
@@ -247,10 +249,33 @@ describe('C11 맡은 대화', () => {
     expect(plan(`> 원문\n\n${line}`)).toMatch(/data-ui="1절 출처"[\s\S]{0,300}원래 기록 ›/)
     expect(plan(`> ${line}`)).not.toContain('원래 기록 ›')
   })
-  it('맡은 대화가 없는 작업의 에이전트 칸은 그렇다고 적고 새 대화를 열지 않는다', () => {
-    const h = wrap(<TaskAgentPanel rid="r" chat={undefined} onSaved={() => {}} />)
+  const panel = (t: ReturnType<typeof task>, canWrite = true) => wrap(<TaskAgentPanel rid="r" task={t} canWrite={canWrite} onSaved={() => {}} />, (q) => q.setQueryData(qk.agentChatList('r'), { chats: [] }))
+  it('맡은 대화가 없는 작업의 에이전트 칸은 그렇다고 적고 「새 대화에 맡기기」를 둔다. 저절로 카드를 열지 않는다 (12/23)', () => {
+    const h = panel(task({ chat: undefined }))
     expect(h).toContain('이 작업을 맡은 대화가 없습니다')
-    expect(h).not.toContain('<button')
+    expect(h).toContain('data-ui="새 대화에 맡기기"')
+    expect(h).not.toContain('ho-card')
+    expect(panel(task({ chat: 'gone' }))).toContain('이 컴퓨터에 없습니다')
+    expect(panel(task({ chat: 'gone' }))).toContain('data-ui="새 대화에 맡기기"')
+  })
+  it('닫은 작업과 읽기만 하는 저장소의 에이전트 칸에는 「새 대화에 맡기기」가 없다', () => {
+    expect(panel(task({ chat: undefined, closed: { kind: 'done', at: '2026-12-20 10:00' } }))).not.toContain('data-ui="새 대화에 맡기기"')
+    expect(panel(task({ chat: undefined }), false)).not.toContain('data-ui="새 대화에 맡기기"')
+  })
+  it('맡길 내용 카드는 칸마다 채워져 있고, 고치지 않는 칸은 그려 보인다', () => {
+    const plan = '### 목표\n\n- `n = 12`까지 확인\n\n### 완료 조건\n\n표를 채운다'
+    const t = { ...task({ chat: undefined, sections: { plan, summary: '', process: '', issues: '', opinion: '' }, claims: [claim({ id: 'C-02', verdict: 'send-back', reason: '표도 붙여 주세요' }), claim()] }), references: ['scripts/five_color.py', '어제 회의'] }
+    const h = wrap(<HandOverCard rid="r" task={t} />)
+    expect(h).toContain('C-02에 남긴 의견부터 고쳐 줘.')
+    expect(h).toContain('판정을 기다리는 C-01은 그대로 둬.')
+    expect(h).toMatch(/<li[^>]*><code class="memo-code">n = 12<\/code>|<li[^>]*>.*n = 12/)
+    for (const x of ['>파일 · five_color.py<', '>어제 회의<', '@ 또는 [[ 로 추가', '표도 붙여 주세요', 'aria-label="계획"']) expect(h).toContain(x)
+  })
+  it('할 말 초안은 작업의 상태를 따른다', () => {
+    const say = (plan: string, x: Partial<TaskV2> = {}) => sayDraft({ claims: [], sections: undefined, ...x } as Pick<TaskV2, 'claims' | 'sections'>, plan)
+    expect(say('### 목표\n\n목표')).toBe('완료 조건과 계획을 먼저 제안해 줘.')
+    expect(say('### 완료 조건\n\n조건')).toContain('1절의 목표와 완료 조건대로 시작해 줘.')
+    expect(say('', { claims: [claim({ verdict: 'approve' })] })).toBe('지금까지의 결론과 미확인 · 남은 일을 읽고 이어서 해 줘.')
   })
 })
 
@@ -272,6 +297,25 @@ describe('C17 스위치', () => {
     for (const s of ['result', 'proposed']) expect(doc(s)).toContain('>새 형식으로 옮기기<')
     for (const s of ['working', 'paused']) expect(doc(s)).toContain('>옮기고 이어서 하기<')
     for (const s of ['done', 'stopped']) expect(doc(s)).not.toContain('data-ui="새 형식으로 옮기기"')
+  })
+  it('T4 옛 작업 문서는 파일에 있는 칸만 읽기 줄로 더 보인다', () => {
+    const doc = (more: Partial<Task>) => wrap(<TaskOldDoc rid="r" task={{ ...old, state: 'done', ...more } as Task} />)
+    const rows = ['하지 말 것', '참고 자료', '확인 요청', '남은 문제', '다음 지시', '산출물', '검증'].map((x) => `data-ui="옛 작업 ${x}"`)
+    const empty = doc({})
+    for (const r of rows) expect(empty).not.toContain(r)
+    const full = doc({
+      avoid: '원문을 고치지 말 것', references: ['scripts/five_color.py', 'https://a.b/c.pdf'],
+      asks: [{ q: '어느 쪽으로 할까요', options: ['가', '나'] }, { q: '둘째 물음', options: [] }], answers: [{ n: 1, answer: '가', note: '빠른 쪽', at: '2026-12-02' }, { n: 5, answer: '물음이 없는 답', at: '2026-12-02' }],
+      issues: [{ text: '경계 사례가 남음', impact: '결론에 영향 없음', next: 1 }],
+      next: [{ task: '경계 사례 확인', endCondition: '표를 채움' }, { task: '맡긴 다음 일', started: 'other' }, { task: '뺀 다음 일', dropped: true }],
+      outputs: ['workbench/out/table.csv'], check: { machine: 'pytest 통과', human: '12/02 확인' },
+    })
+    for (const r of rows) expect(count(full, r)).toBe(1)
+    for (const x of ['원문을 고치지 말 것', '1. 어느 쪽으로 할까요', '가 / 나', '답: 가 · 빠른 쪽', '2. 둘째 물음', '답하지 않음', '5. 답: 물음이 없는 답', '경계 사례가 남음', '결론에 영향 없음 · 남은 일 1', '1. 경계 사례 확인', '완료 조건 · 표를 채움', '맡김', '제거함', 'workbench/out/table.csv', 'pytest 통과', '12/02 확인']) expect(full).toContain(x)
+    expect(count(full, 'data-ui="첨부 칩"')).toBe(2)
+    expect(full).not.toContain('재현')
+    // read-only: nothing to type in, no answer or delegate control
+    expect(full).not.toMatch(/<textarea|<input|ac-chip-x|tk-next-act/)
   })
   it('C4 목록의 띠는 판정 대기인 옛 작업이 있을 때만 보인다 (명세 113)', () => {
     const band = (...tasks: Task[]) => wrap(<ConvertBanner rid="r" tasks={tasks} />)

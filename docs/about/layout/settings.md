@@ -25,7 +25,7 @@ summary:
 - **여러 기기와 폰** — 서버 컴퓨터, 기기 목록, 폰에서 보기. 설정 › 고급에서 봅니다.
 - **앱 창** — 바탕화면 아이콘으로 여는 앱의 창. 바탕화면과 Dock에서 봅니다.
 - **시작하기** — 처음 켠 사람을 첫 질문까지 안내하는 단계. 처음 켤 때와 설정 › 앱 기본정보에서 봅니다.
-- **소개** — 이 앱의 목적 · 동작 · 지킬 것 · 결정의 정본. 레일의 소개에서 봅니다.
+- **앱 문서** — 앱의 목표 · 명세 · 지침 · 기준 · 작업 기록과, 이 앱의 목적 · 동작 · 지킬 것 · 결정의 정본인 앱 소개. 레일의 앱 문서에서 봅니다.
 - **앱이 고쳐지는 길** — 피드백 · 중앙 · 직접 대화가 앱을 고치고, 앱이 올리고 합치는 차례. 피드백 화면과 에이전트 화면에서 봅니다.
 ### 지킬 것
 - 설정 화면의 켬 · 끔은 누르면 바로 적용되면 스위치이고, 「저장」을 눌러야 적용되는 창 안의 켬 · 끔만 체크 상자입니다.
@@ -61,7 +61,7 @@ summary:
 - **Several devices and phone** — the server computer, the device list and On your phone. Seen in Settings › Advanced.
 - **App window** — the window of the app the user opens from the desktop icon. Seen on the desktop and in the Dock.
 - **Getting started** — the steps that guide a first user to a first question. Seen at first launch and in Settings › About the app.
-- **About** — the source of truth for the app's purpose, behavior, what to keep and decisions. Seen in About on the rail.
+- **App docs** — the app's goals, specs, guides, standards and work notes, and the About, the source of truth for its purpose, behavior, what to keep and decisions. Seen in App docs on the rail.
 - **How the app gets fixed** — how feedback, Central and direct conversations fix the app, and how the app pushes and merges. Seen on the Feedback and Agents screens.
 ### Keep
 - An on/off in Settings that applies when the user presses it is a switch. Only an on/off inside a dialog the user confirms with Save is a check box.

@@ -17,13 +17,15 @@ import { Select } from './parts/Select'
 import { SendBox } from './parts/SendArea'
 import { useTopicList, useTaskScan } from './projectQueries'
 import { qk } from './queries'
+import { RefsField } from './RefsField'
+import { refsOf, type RefsValue } from './refText'
 import { go } from './router'
 import { nextGoal, taskTitleOf } from './taskStartText'
 import { draftMap } from './unsent'
 
 /**
  * 사용자가 작업을 만들어 새 대화에 맡기는 창과 단추 (명세 108 PR 2, 형식 2를 켠 저장소만).
- * 「작업 추가」 · 4절 「새 작업으로 ›」 · 기록의 「작업으로 전환 ›」이 같은 창(TaskStartDialog)이고, 있는 작업은 「새 대화에 맡기기」(HandOverDialog)다.
+ * 「작업 추가」 · 4절 「새 작업으로 ›」 · 기록의 「작업으로 전환 ›」이 같은 창(TaskStartDialog)이고, 있는 작업은 「새 대화에 맡기기」 카드(TaskHandOver.tsx)다.
  */
 
 /** 맡기는 창들이 함께 쓰는 고르기 (블록 맡기기 plugins/verification/HandOver.tsx도). first = 작업 머리말의 agent. 대화는 작업 파일이 있는 이 컴퓨터에서 열리니 이 컴퓨터의 설정을 보인다 */
@@ -41,15 +43,16 @@ export const failText = (e: unknown) => e instanceof ConflictError ? `${e.messag
 
 export type StartFrom = { task: Task; index: number; next: TaskNext } | { record: { target: string; id: string }; text: string }
 /** 창을 Esc · 바깥 누르기로 닫아도 적던 것이 남게: 만드는 곳마다 하나, 만들면 지운다 */
-const kept = draftMap<Required<Pick<NewTask, 'title' | 'task'>> & { topic: string; end: string; refs: string }>()
+const kept = draftMap<Required<Pick<NewTask, 'title' | 'task'>> & { topic: string; end: string; refs: RefsValue }>()
+const NO_REFS: RefsValue = { list: [], typed: '' }
 
 export function TaskStartDialog({ rid, from, onClose }: { rid: string; from?: StartFrom; onClose(): void }) {
   const client = useQueryClient()
   const topics: Topic[] = useTopicList(rid).data ?? []
   const key = !from ? rid : 'record' in from ? `${rid}/${from.record.target}/${from.record.id}` : `${rid}/${from.task.id}/${from.index}`
-  const [f, setF] = useState(() => kept.get(key) ?? (!from ? { title: '', topic: '', task: '', end: '', refs: '' }
-    : 'record' in from ? { title: taskTitleOf(from.text), topic: '', task: from.text, end: '', refs: '' }
-      : { title: taskTitleOf(from.next.task), topic: from.task.topic ?? '', task: nextGoal(from.next), end: from.next.endCondition ?? '', refs: '' }))
+  const [f, setF] = useState(() => kept.get(key) ?? (!from ? { title: '', topic: '', task: '', end: '', refs: NO_REFS }
+    : 'record' in from ? { title: taskTitleOf(from.text), topic: '', task: from.text, end: '', refs: NO_REFS }
+      : { title: taskTitleOf(from.next.task), topic: from.task.topic ?? '', task: nextGoal(from.next), end: from.next.endCondition ?? '', refs: NO_REFS }))
   const [first] = useState(f)
   const set = (x: Partial<typeof f>) => setF((now) => ({ ...now, ...x }))
   useEffect(() => { if (f !== first) kept.set(key, f) }, [f, first, key])
@@ -62,7 +65,7 @@ export function TaskStartDialog({ rid, from, onClose }: { rid: string; from?: St
     setBusy(true); setError(null)
     const input: NewTask = {
       title: f.title.trim(), task: f.task.trim(), start, ...(f.topic && { topic: f.topic }), ...(f.end.trim() && { endCondition: f.end.trim() }),
-      references: f.refs.split('\n').map((x) => x.trim()).filter(Boolean), ...(from && 'record' in from && { record: from.record }),
+      references: refsOf(f.refs), ...(from && 'record' in from && { record: from.record }),
     }
     try {
       const api = tasksApi(rid)
@@ -90,40 +93,9 @@ export function TaskStartDialog({ rid, from, onClose }: { rid: string; from?: St
         <label className="field"><span>{t('주제', 'Topic')} <em>{t('선택', 'Optional')}</em></span>
           <Select value={f.topic} onChange={(e) => set({ topic: e.target.value })}><option value="">{t('없음', 'None')}</option>{topics.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</Select></label>
         <label className="field"><span>{t('목표', 'Goal')}</span><ListArea rows={3} value={f.task} onText={(task) => set({ task })} /></label>
-        <label className="field"><span>{t('끝낼 조건', 'End condition')} <em>{t('선택', 'Optional')}</em></span><ListArea rows={2} value={f.end} placeholder={t('비우면 에이전트가 제안하고 내가 확인합니다', 'Leave empty: the agent proposes one and you confirm it')} onText={(end) => set({ end })} /></label>
-        <label className="field"><span>{t('참고 자료', 'References')} <em>{t('선택 · 에이전트가 먼저 읽을 노트 · 논문 · 폴더, 한 줄에 하나', 'Optional · notes, papers, or folders the agent reads first, one per line')}</em></span><textarea rows={2} value={f.refs} onChange={(e) => set({ refs: e.target.value })} /></label>
+        <label className="field"><span>{t('완료 조건', 'Done condition')} <em>{t('선택', 'Optional')}</em></span><ListArea rows={2} value={f.end} placeholder={t('비우면 에이전트가 제안하고 내가 확인합니다', 'Leave empty: the agent proposes one and you confirm it')} onText={(end) => set({ end })} /></label>
+        <div className="field"><span>{t('참고 자료', 'References')} <em>{t('선택 · 에이전트가 먼저 읽을 노트 · 논문 · 폴더', 'Optional · notes, papers, or folders the agent reads first')}</em></span><RefsField rid={rid} label={t('참고 자료', 'References')} value={f.refs} onChange={(refs) => set({ refs })} /></div>
       </SendBox>
-    </Dialog>
-  )
-}
-
-/** 「새 대화에 맡기기」: 무엇을 보내는지 보이고 에이전트를 고른다. opinions = 전달하지 못한 의견 수 */
-export function HandOverDialog({ rid, task, opinions, onClose }: { rid: string; task: Task; opinions: number; onClose(): void }) {
-  const client = useQueryClient()
-  const { pick, start } = useStart(rid, task.agent)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const submit = async () => {
-    if (busy) return
-    setBusy(true); setError(null)
-    try {
-      await tasksApi(rid).handOver(task.id, { start })
-      void client.invalidateQueries({ queryKey: qk.agentChats })
-      await client.invalidateQueries({ queryKey: qk.tasks(rid) })
-      onClose()
-      flash(t('새 대화에 맡겼습니다', 'Handed to a new conversation'))
-    } catch (e) { setError(failText(e)); setBusy(false) }
-  }
-  return (
-    <Dialog title={t('새 대화에 맡기기', 'Hand to a new conversation')} onClose={onClose} footer={<>
-      {pick}
-      <span className="sp" />
-      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
-      <Button primary disabled={busy} onClick={() => void submit()}>{t('맡기기', 'Hand over')}</Button>
-    </>}>
-      {error && <Banner danger>{error}</Banner>}
-      <div><b>{task.title}</b></div>
-      <div className="muted">{opinions ? t(`1절과 전달하지 못한 의견 ${opinions}건을 새 대화에 보냅니다.`, `Sends section 1 and ${opinions} undelivered ${opinions === 1 ? 'comment' : 'comments'} to a new conversation.`) : t('1절을 새 대화에 보냅니다.', 'Sends section 1 to a new conversation.')}</div>
     </Dialog>
   )
 }

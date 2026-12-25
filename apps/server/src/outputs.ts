@@ -222,7 +222,8 @@ function folders(wb: Workbench): string[] {
 
 /** 프로젝트의 작업물 (최근 판부터). 읽는 김에 사용자가 폴더에서 고친 것을 판으로 받는다 */
 /** lib: 공용 그림으로 가져와 쓰는 노트도 쓰임으로 센다 (outputUses) */
-export function listOutputs(wb: Workbench, now = new Date(), lib?: OutputLibrary): OutputList {
+/** fresh가 아니면 쓰임을 노트 · 작업의 캐시로 센다 (화면의 목록 · 받은편지함: 알림마다 다시 받는다) */
+export function listOutputs(wb: Workbench, now = new Date(), lib?: OutputLibrary, fresh = true): OutputList {
   const loaded: { id: string; dir: string; raw: RawOutput; text: string }[] = []
   const diagnostics: { id: string; error: string }[] = []
   for (const id of folders(wb)) {
@@ -233,7 +234,7 @@ export function listOutputs(wb: Workbench, now = new Date(), lib?: OutputLibrary
       loaded.push({ id, dir, ...l })
     } catch (e) { diagnostics.push({ id, error: e instanceof Error ? e.message : String(e) }) }
   }
-  const uses = outputUses(wb, new Set(loaded.map((l) => l.id)), lib)
+  const uses = outputUses(wb, new Set(loaded.map((l) => l.id)), lib, fresh)
   const outputs = loaded.map((l) => rowOf(wb, l.id, l.dir, l.raw, l.text, uses.get(l.id) ?? [])).sort((a, b) => b.updated.localeCompare(a.updated) || a.id.localeCompare(b.id))
   const tidy = outputs.filter((o) => o.state === 'archived' && daysSince(o.archived, now) > TIDY_DAYS && !deleteLock(o.uses))
   return {
@@ -252,7 +253,7 @@ export function outputInbox(projects: readonly { rid: string; title: string; wb:
   const places: OutputInbox['places'] = []
   for (const p of projects) {
     let list: OutputList
-    try { list = listOutputs(p.wb(), undefined, registry && { registry, rid: p.rid }) } catch { continue }
+    try { list = listOutputs(p.wb(), undefined, registry && { registry, rid: p.rid }, false) } catch { continue }
     if (!list.outputs.length) continue
     const mine = list.outputs.filter((o) => o.state === 'waiting')
     waiting.push(...mine.map((output) => ({ rid: p.rid, output })))
@@ -286,9 +287,11 @@ export function patchOutput(wb: Workbench, id: string, body: OutputPatchBody, by
   const dir = folderOf(wb, id)
   const { raw, text } = load(dir)
   if (hashOf(text) !== body.baseHash) throw new ConflictError(t('읽은 뒤 작업물이 바뀌었습니다. 다시 읽고 고르세요', 'The output changed after you read it. Read it again'), hashOf(text))
+  // 쓰임은 한 번만 센다 (새로 읽어서): 보관의 잠금과 돌려주는 줄이 함께 쓴다. 상태 · 설명을 바꿔도 쓰임은 그대로다
+  const uses = outputUses(wb, new Set([id]), lib).get(id) ?? []
   if (body.state !== undefined && body.state !== raw.state) {
     if (!byUser) throw new WorkbenchError(403, t('작업물의 상태(확인함 · 보관)는 사용자가 화면에서 바꿉니다', 'The user changes the state of an output (checked, archived) on the screen'))
-    const lock = body.state === 'archived' ? archiveLock(outputUses(wb, new Set([id]), lib).get(id) ?? []) : null
+    const lock = body.state === 'archived' ? archiveLock(uses) : null
     if (lock === 'used') throw new WorkbenchError(400, t('근거로 쓰이는 작업물은 보관하지 않습니다. 근거에서 빼면 보관할 수 있습니다', 'An output used as evidence is not archived. Remove it from the evidence first'))
     if (lock) throw new WorkbenchError(400, t('진행 중인 작업이 가리키는 작업물은 보관하지 않습니다. 작업이 끝나거나 작업을 닫으면 보관할 수 있습니다', 'An output that an open task points to is not archived. Finish or close the task first'))
     raw.state = body.state
@@ -301,7 +304,7 @@ export function patchOutput(wb: Workbench, id: string, body: OutputPatchBody, by
     else delete raw.description
   }
   const next = save(dir, raw)
-  return rowOf(wb, id, dir, raw, next, outputUses(wb, new Set([id]), lib).get(id) ?? [])
+  return rowOf(wb, id, dir, raw, next, uses)
 }
 
 /**
@@ -402,7 +405,7 @@ export async function addOutput(wb: Workbench, body: OutputAddBody, actor: strin
   const bytes = st.size
 
   // 같은 대화 · 같은 이름이면 그 작업물의 새 판
-  let id: string | undefined, dir: string, raw: RawOutput
+  let id: string | undefined, dir: string, raw: RawOutput, uses: OutputUse[] | undefined
   for (const f of folders(wb).reverse()) {
     const d = path.join(outputsRoot(wb), f)
     try { const l = load(d); if (l.raw.name === name && (l.raw.chat ?? l.raw.versions[0]?.by) === by) { id = f; break } } catch { /* 못 읽는 폴더는 건너뛴다 */ }
@@ -414,7 +417,9 @@ export async function addOutput(wb: Workbench, body: OutputAddBody, actor: strin
     takeUserEdit(dir, raw)
     const last = raw.versions.at(-1)
     // 노트는 판 번호 없이 지금 파일을 가리킨다: 이 판으로 함께 바뀌는 노트를 적어 둔다. 앞 판도 아직 보지 않았으면 그때 적은 것에 더한다
-    const notes = (outputUses(wb, new Set([id])).get(id) ?? []).filter(inPlace).map((u) => u.ref)
+    // 쓰임은 한 번만 센다: 새 판을 받아도 가리키는 곳은 그대로라, 돌려주는 줄도 이것을 쓴다. 공용 그림을 거친 것(via)은 inPlace가 거른다
+    uses = outputUses(wb, new Set([id]), deps.lib).get(id) ?? []
+    const notes = uses.filter(inPlace).map((u) => u.ref)
     raw.changed = [...new Set([...(raw.state === 'waiting' ? raw.changed ?? [] : []), ...notes])]
     const cur = path.join(dir, name)
     // 지금 판의 사본이 없으면(10MB가 넘는 파일) 덮기 전에 사본 자리로 옮겨 둔다
@@ -448,5 +453,5 @@ export async function addOutput(wb: Workbench, body: OutputAddBody, actor: strin
   raw.state = 'waiting'
   delete raw.archived
   const text = save(dir, raw)
-  return rowOf(wb, id, dir, raw, text, outputUses(wb, new Set([id]), deps.lib).get(id) ?? [])
+  return rowOf(wb, id, dir, raw, text, uses ?? outputUses(wb, new Set([id]), deps.lib).get(id) ?? [])
 }

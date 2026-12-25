@@ -179,8 +179,8 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
     // 누르면 기록 화면 맨 위가 아니라 그 기록으로 (명세 59)
     ...my.asks.map((r) => ({ key: `r:${r.file.target}:${r.entry.id}`, dot: <span className="turn-dot" aria-hidden />, title: recordLine(r.entry), meta: r.entry.by ? t('에이전트의 질문', 'Agent question') : t('에이전트의 답', 'Agent answer'), open: () => openRecordEntry(rid, r.file, r.entry.id) })),
     ...my.reviews.map((d) => ({ key: `d:${d.file}`, dot: <span className="turn-dot" aria-hidden />, title: d.title, meta: t(`검토할 문서 · ${reviewStatusLabel(d.status)}`, `Document to review · ${reviewStatusLabel(d.status)}`), open: () => go({ page: 'file', rid, path: d.file }) })),
-    // 확인만 (11/23 turn-split ③): 끝낼 조건을 통과한 결과는 옅은 줄 끝에서 바로 승인한다
-    ...my.confirm.map((x) => ({ key: `c:${x.id}`, dot: <span className="turn-dot pale" aria-hidden />, title: x.title, meta: t('확인만 · 끝낼 조건 통과', 'Confirm only · end condition passed'), open: () => go({ page: 'task', rid, task: x.id }),
+    // 확인만 (11/23 turn-split ③): 완료 조건을 통과한 결과는 옅은 줄 끝에서 바로 승인한다
+    ...my.confirm.map((x) => ({ key: `c:${x.id}`, dot: <span className="turn-dot pale" aria-hidden />, title: x.title, meta: t('확인만 · 완료 조건 통과', 'Confirm only · done condition passed'), open: () => go({ page: 'task', rid, task: x.id }),
       approve: () => void sendJudgment(rid, x, 'approve', {}, (m) => flash(m), () => scan.refetch()) })),
   ]
   const flowRows: Row[] = flows.map((p) => ({ key: `f:${p.id}`, dot: <span className="turn-dot" aria-hidden />, title: p.title, meta: t('흐름 · 방향 보고 결정 대기', 'Flow · direction report awaits your decision'), open: () => go({ page: 'problems', rid, id: p.id }) }))
@@ -307,7 +307,7 @@ export function AgentsPage({ rid, rapi, version }: { rid: string; rapi: Research
 
 /**
  * 저장소의 지금 상태와 「동기화하기」 · 「main 브랜치로 돌리기」. 화면 캐시(qk.repo)에 두어 현황의 동기화 줄,
- * 저장소 쪽, 레일 「저장소」 화면이 같은 값을 본다. .git 안의 변화는 파일 알림이 없어 1분마다, 그리고 version이 오를 때 다시 읽는다
+ * 저장소 쪽, 저장소 표(에이전트 › 저장소, 설정 › 저장소)가 같은 값을 본다. .git 안의 변화는 파일 알림이 없어 1분마다, 그리고 version이 오를 때 다시 읽는다
  */
 export interface RepoState { repo: RepoInfo | null | undefined; checking: boolean; updateError: string | null; sync(): void; merge(): void; toMain(): void }
 export function useRepoState(rapi: ResearchApi, version: number): RepoState {
@@ -359,7 +359,7 @@ export function WorkbenchUpload({ rapi }: { rapi: ResearchApi }) {
   )
 }
 
-/** 동기화하기 아이콘 버튼 (10/29 10:00 진행: 레일 「저장소」 한 곳에만, 예전 10/28 안 C는 현황). 도는 화살표 둘, 도는 동안 돈다 */
+/** 동기화하기 아이콘 버튼 (저장소 표의 줄에만: 에이전트 › 저장소, 설정 › 저장소 (12/23)). 도는 화살표 둘, 도는 동안 돈다 */
 const SYNC_TIP = () => t('동기화하기: GitHub를 확인하고, 새 커밋은 받고 이 컴퓨터에만 있는 커밋은 올립니다. 커밋 안 한 변경은 그대로 두고, 합쳐야 하면 멈춥니다', 'Sync: check GitHub, pull new commits and push commits only on this computer. Uncommitted changes stay as they are; stops if a merge is needed')
 const MERGE_TIP = () => t('합치기: 이 컴퓨터와 GitHub가 서로 다른 파일만 고쳤으면 이 컴퓨터의 커밋을 GitHub 커밋 뒤로 옮겨 올립니다. 같은 파일을 고쳤으면 아무것도 바꾸지 않고 그 파일을 알립니다', 'Merge: if this computer and GitHub changed different files, move this computer\'s commits after the GitHub commits and push. If they changed the same files, nothing changes and those files are listed')
 export function SyncButton({ state }: { state: RepoState }) {
@@ -369,12 +369,12 @@ export function SyncButton({ state }: { state: RepoState }) {
   return <IconButton className={cx('repo-sync', state.checking && 'busy')} disabled={state.checking} aria-label={state.checking ? t('동기화하는 중', 'Syncing') : t('동기화하기', 'Sync')} title={SYNC_TIP()} data-ui="동기화하기" onClick={state.sync}>{Icon.sync}</IconButton>
 }
 
-/** 받을 · 올릴 커밋 수 (레일 「저장소」 화면과 현황 동기화 줄) */
+/** 받을 · 올릴 커밋 수 (저장소 표와 현황 동기화 줄) */
 export const repoBehindAhead = (repo: RepoInfo | null | undefined) =>
   repo?.state === 'ok' && repo.remote && repo.ahead != null && repo.behind != null ? { behind: repo.behind, ahead: repo.ahead } : null
 
 /**
- * 현황 맨 위의 동기화 줄 (10/28 시안 2절 안 C; 10/29 10:00 진행으로 동기화하기 아이콘은 레일 「저장소」로 옮기고 여기는 링크만):
+ * 현황 맨 위의 동기화 줄 (10/28 시안 2절 안 C; 동기화하기 아이콘은 저장소 표에만 두고 여기는 설정 › 저장소로 가는 링크만):
  * GitHub와 같은지 · 커밋 안 한 변경 · 마지막 확인과 동기화 아이콘. 프로젝트를 열면 먼저 보이는 곳이라 일을 시작하고 끝낼 때 받고 올린다
  */
 function SyncLine({ rapi }: { rid: string; rapi: ResearchApi }) {
@@ -396,8 +396,8 @@ function SyncLine({ rapi }: { rid: string; rapi: ResearchApi }) {
       {changes > 0 && <span className="muted">{t(`커밋 안 한 변경 ${changes}`, plural(changes, 'uncommitted change'))}</span>}
       {repo.fetchedAt && <span className="muted">{t(`${relativeTime(repo.fetchedAt)} 확인`, `checked ${relativeTime(repo.fetchedAt)}`)}</span>}
       <span className="sp" />
-      {/* 동기화하기는 레일 「저장소」 한 곳에 (10/29 10:00 제안 진행, 시안 3절 안 B) */}
-      <TextButton data-ui="저장소에서 동기화" title={t('레일의 저장소: 모든 프로젝트의 GitHub 상태와 동기화하기', 'Repositories on the rail: every project\'s GitHub state and sync')} onClick={() => go({ page: 'repos' })}>{t('저장소에서 동기화 ›', 'Sync in Repositories ›')}</TextButton>
+      {/* 동기화하기는 저장소 표에만 (10/29 10:00 제안 진행, 시안 3절 안 B; 표는 12/23에 설정 › 저장소로) */}
+      <TextButton data-ui="저장소에서 동기화" title={t('설정 › 저장소: 모든 프로젝트의 GitHub 상태와 동기화하기', 'Settings › Repositories: every project\'s GitHub state and sync')} onClick={() => go({ page: 'repos' })}>{t('저장소에서 동기화 ›', 'Sync in Repositories ›')}</TextButton>
       {updateError && <span className="repo-err info-sync-err">! {updateError}</span>}
       {repo.fetchError && <span className="repo-err info-sync-err" title={repo.fetchDetail}>! {repo.fetchError}</span>}
     </section>
@@ -411,7 +411,7 @@ const repoFolder = (root: string) => root.replace(/\/workbench\/?$/, '')
  * 저장소 쪽 맨 위 한 줄 (10/28 시안 1-2절): 폴더 · 브랜치 · GitHub와 같은지 · 커밋 안 한 변경. 동기화하기는 현황에만(10/28 안 C).
  * 원격 · 마지막 커밋 같은 자세한 것은 RepoDetails (「자세히」로 펼침)
  */
-/** 저장소 쪽 맨 위 줄. GitHub와 다르면 「저장소에서 동기화 ›」: 동기화 버튼은 레일 「저장소」 한 곳에만 둔다 (10/29 10:00 진행) */
+/** 저장소 쪽 맨 위 줄. GitHub와 다르면 「저장소에서 동기화 ›」: 동기화 버튼은 저장소 표에만 둔다 (10/29 10:00 진행; 표는 12/23에 설정 › 저장소로) */
 export function RepoBrief({ state, root, rid }: { state: RepoState; root: string; rid?: string }) {
   const { repo, checking, toMain, updateError } = state
   const folder = repoFolder(root)
@@ -429,7 +429,7 @@ export function RepoBrief({ state, root, rid }: { state: RepoState; root: string
       {repo.branch ? <span><span className="muted">{t('브랜치', 'Branch')}</span> <code>{repo.branch}</code>{repo.defaultBranch && <ToMain repo={repo} main={repo.defaultBranch} busy={checking} onRun={toMain} />}</span>
         : <span className="muted">{t('브랜치가 아님', 'Not on a branch')}</span>}
       {compare}
-      {rid && (!!repo.ahead || !!repo.behind) && <TextButton data-ui="저장소에서 동기화" title={t('동기화하기는 레일의 저장소에 있습니다', 'Sync is in Repositories on the rail')} onClick={() => go({ page: 'repos' })}>{t('저장소에서 동기화 ›', 'Sync in Repositories ›')}</TextButton>}
+      {rid && (!!repo.ahead || !!repo.behind) && <TextButton data-ui="저장소에서 동기화" title={t('동기화하기는 설정 › 저장소에 있습니다', 'Sync is in Settings › Repositories')} onClick={() => go({ page: 'repos' })}>{t('저장소에서 동기화 ›', 'Sync in Repositories ›')}</TextButton>}
       {changes > 0 && <span className="muted"><span className="fv-mod" aria-hidden /> {t(`커밋 안 한 변경 ${changes}`, plural(changes, 'uncommitted change'))}</span>}
       {updateError && <span className="repo-err">! {updateError}</span>}
       {repo.fetchError && <span className="repo-err" title={repo.fetchDetail}>! {repo.fetchError}</span>}

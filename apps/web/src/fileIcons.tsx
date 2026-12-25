@@ -58,9 +58,13 @@ export function FileMark({ path }: { path: string }) {
 /** 같은 기호를 HTML 글로 그리는 곳(노트 본문)에 */
 export const fileMarkHtml = (path: string): string => `<span class="ico link-mark" aria-hidden="true">${svgHtml(MARK[fileKind(path)])}</span>\u2060`
 
-/** 줄 번호(:12 · :12-20)를 뗀 경로와 그 줄 번호 */
+/** The line number after a path, as regex source: `:12`, `:12-20` (a range), `:12:5` (line and column). The one copy: appFiles.tsx finds bare paths with the same text */
+export const LINE_TAIL = ':\\d+(?:[-:]\\d+)?'
+const LINE_END = new RegExp(`${LINE_TAIL}$`)
+
+/** 줄 번호(:12 · :12-20 · :12:5)를 뗀 경로와 그 줄 번호 */
 export function splitLine(s: string): { path: string; line: string } {
-  const line = /:\d+(?:[-:]\d+)?$/.exec(s)?.[0] ?? ''
+  const line = LINE_END.exec(s)?.[0] ?? ''
   return { path: line ? s.slice(0, -line.length) : s, line }
 }
 

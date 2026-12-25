@@ -1,4 +1,3 @@
-import type { FeedbackState } from './api'
 import { shown, t } from './i18n'
 
 /**
@@ -45,5 +44,4 @@ export const feedbackLabel = (v: string) => LABEL[v] ?? shown(v)
 const TAG: Record<string, string> = {
   '확인 필요': t('질의', 'Asked'), '나중에': t('추후', 'Later'), '디자인': t('모양', 'Design'), '미분류': t('미정', 'None'),
 }
-export const feedbackStateName = (s: FeedbackState | '대기') => TAG[s] ?? feedbackLabel(s)
 export const feedbackKindName = (k: string) => TAG[k] ?? shown(k)

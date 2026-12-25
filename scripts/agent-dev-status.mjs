@@ -1,164 +1,114 @@
-// pnpm agent:dev-status — 이 저장소의 지금 개발 상태(열린 PR · CI · 최근 합친 PR · 진행 중인 명세 · 피드백 차례 · 이 폴더)를 찍는다 (명세 7).
-// 앱 서버 없이 돌고 아무것도 쓰지 않는다. 로컬 Claude Code의 대화 시작 훅(.claude/settings.json SessionStart)이 이 출력을 대화에 넣는다.
-// 바깥 호출(gh 둘 · 피드백 계산)은 함께 돌리고 각각 5초에서 끊는다. 하나가 실패하면 그 절에 「받지 못함: 까닭」을 적고 나머지를 찍는다.
-// gh pr list는 GraphQL을 쓴다. GraphQL을 막은 곳(클라우드 Claude Code 세션)에서는 같은 것을 REST(gh api)로 다시 받는다.
+// pnpm agent:dev-status [갈래 이름 | 명세 번호] — 앱 개발의 지금 상태(하는 중 · 사용자 차례 · 시작할 수 있는 일 · 기다리는 일 · 최근 합친 것)를 찍는다 (명세 7 · 133).
+// 앱이 켜져 있으면 앱에 묻고(앱 문서의 「개발 현황」과 같은 글), 아니면 스스로 모은다(dev-status-gather.mjs). 아무것도 쓰지 않는다.
+// 명세 번호를 주면 그 명세의 「건드릴 영역」이 하는 일과 겹치는지 알린다 (명세 135). 알리기만 하고 막지 않는다: 종료 값은 0이다.
+// 로컬 Claude Code의 대화 시작 훅(.claude/settings.json SessionStart)이 이 출력을 대화에 넣는다. 그래서 바깥 호출을 모두 UNTIL 안에 끝낸다.
 // 연구 저장소의 STATUS를 보이는 agent:status와는 다른 명령이다.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { execFile, execFileSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { readSpecDoc } from '../packages/core/src/spec-doc.mjs'
+import { devStatusText, specOverlaps, specOverlapText, STATUS_ROWS, statusLine, statusNames } from '../packages/core/src/dev-status.mjs'
+import { sectionsSum } from '../apps/server/src/approvedText.mjs'
+import { gather, MAIN, MAX_TEXT, runner, specLinks } from './dev-status-gather.mjs'
 
-const LIMIT_MS = 5000
-const MAX_LINES = 60
-const MAX_PRS = 20
-const TITLE = 80
+const UNTIL = Date.now() + 13_000
+const APP_MS = 4000
+/** 하는 일을 합쳐 보기는 이때까지: 나머지를 찍을 때를 남긴다 */
+const WORK_UNTIL = UNTIL - 2500
+// 도중에 끝내도 임시 폴더를 지운다 (devWork.mjs가 exit에서 지운다)
+for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.once(s, () => process.exit(1))
+const name = process.argv.slice(2).filter((a) => a !== '--').join(' ').replace(/[「」]/g, '').trim()
+const specNumber = /^(?:명세\s*)?#?(\d+)$/.exec(name)?.[1]
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url))
-const gitSync = (cwd, ...a) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+const gitSync = (cwd, ...a) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } }).trimEnd()
 // 이 폴더: 부른 곳의 git 저장소 맨 위(worktree면 그 worktree), 저장소 밖이면 이 스크립트의 저장소
 const root = (() => { try { return gitSync(process.env.INIT_CWD ?? process.cwd(), 'rev-parse', '--show-toplevel') } catch { return path.resolve(scriptDir, '..') } })()
+const configDir = process.env.RW_CONFIG_DIR ?? path.join(os.homedir(), '.config/research-workspace')
+const run = runner(root, UNTIL)
 
-const run = (cmd, args, opts = {}) => new Promise((resolve) => {
-  execFile(cmd, args, { cwd: root, encoding: 'utf8', timeout: LIMIT_MS, maxBuffer: 8 << 20, ...opts }, (err, stdout, stderr) => {
-    if (!err) return resolve({ ok: true, out: stdout })
-    // 까닭은 오류를 말하는 줄을 고른다 (node가 죽으면 마지막 줄은 「Node.js v22…」라 까닭이 보이지 않는다)
-    const lines = String(stderr).split('\n').map((l) => l.trim()).filter((l) => l && !/^Node\.js v\d/.test(l))
-    const why = err.killed ? `${LIMIT_MS / 1000}초 안에 끝나지 않음` : err.code === 'ENOENT' ? `${cmd} 없음` : ([...lines].reverse().find((l) => /error/i.test(l)) ?? lines.at(-1) ?? err.message).slice(0, 120)
-    resolve({ ok: false, why, timedOut: Boolean(err.killed) })
-  })
-})
-
-const clip = (s, n = TITLE) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
-
-// CI: 하나라도 실패면 실패, 도는 것이 있으면 도는 중, 취소만 남았으면 취소됨, 검사가 없으면 검사 없음, 나머지는 통과(건너뜀 포함)
-const FAIL = new Set(['FAILURE', 'ERROR', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'])
-// 같은 이름의 검사가 여럿이면 마지막에 시작한 것만 본다 (끝나지 않은 것은 시작한 때가 비어 있어도 가장 새것): 새 실행이 앞 실행을 취소하면(concurrency) 취소된 것이 목록에 남는다
-const latest = (checks) => {
-  const byName = new Map()
-  const at = (c) => (c.status && c.status !== 'COMPLETED' ? '9' : String(c.startedAt ?? ''))
-  for (const c of checks) {
-    const name = c.__typename === 'StatusContext' ? `s:${c.context}` : c.name ? `c:${c.workflowName ?? ''}/${c.name}` : Symbol('이름 없음')
-    const was = byName.get(name)
-    if (!was || at(c) >= at(was)) byName.set(name, c)
-  }
-  return [...byName.values()]
-}
-const ciOf = (all) => {
-  if (!all?.length) return '검사 없음'
-  const checks = latest(all)
-  const states = checks.map((c) => (c.__typename === 'StatusContext' ? (c.state === 'PENDING' || c.state === 'EXPECTED' ? 'run' : FAIL.has(c.state) ? 'fail' : 'ok')
-    : c.status !== 'COMPLETED' ? 'run' : FAIL.has(c.conclusion) ? 'fail' : c.conclusion === 'CANCELLED' ? 'cancel' : 'ok'))
-  return states.includes('fail') ? '실패' : states.includes('run') ? '도는 중' : states.includes('cancel') ? '취소됨' : '통과'
+/** 켜진 앱의 답. 앱이 없거나, 이 화면이 없는 옛 앱이거나, 늦으면 undefined. 이 컴퓨터의 주소로만 묻는다 */
+async function askApp() {
+  try {
+    const info = JSON.parse(fs.readFileSync(path.join(configDir, 'server.json'), 'utf8')), url = new URL('/api/app-docs/status', info.url)
+    if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) return undefined
+    if (name) url.searchParams.set('name', name)
+    const r = await fetch(url, { headers: { ...(info.key && { 'x-rw-key': info.key }) }, signal: AbortSignal.timeout(APP_MS), redirect: 'error' })
+    const got = r.ok ? await r.json() : undefined
+    return typeof got?.text === 'string' ? got : undefined
+  } catch { return undefined }
 }
 
-// REST로 받기: gh가 이 폴더의 원격에서 {owner}/{repo}를 채운다
-const rest = async (url) => {
-  const r = await run('gh', ['api', url])
-  if (!r.ok) return r
-  try { return { ok: true, data: JSON.parse(r.out) } } catch { return { ok: false, why: 'gh api 출력을 읽지 못함' } }
-}
-const REPO = 'repos/{owner}/{repo}'
-// REST check-runs를 ciOf가 읽는 꼴(GraphQL의 CheckRun)로 바꾼다. 받지 못하면 null
-const restChecks = (r) => (r.ok ? (r.data.check_runs ?? []).map((c) => ({ __typename: 'CheckRun', name: c.name, startedAt: c.started_at, status: String(c.status).toUpperCase(), conclusion: String(c.conclusion ?? '').toUpperCase() })) : null)
+/** 승인 줄에 적을 것 (.agents/specs/README.md): 지금 글의 커밋과 다섯 칸의 해시. 아직 커밋하지 않은 초안이면 해시만 */
+const approvalText = ({ spec, text, commit }) => ['## 승인', ...(spec.changedSections.length ? [`승인한 뒤 바뀐 칸: ${spec.changedSections.join(' · ')}`] : []),
+  `대화의 말로 이 글을 승인받으면 승인 줄 끝에 적습니다: ${commit ? `글 \`${commit.slice(0, 12)}\` · ` : ''}칸 \`${sectionsSum(text).slice(0, 12)}\``].join('\n')
 
-const openPrsRest = async () => {
-  const r = await rest(`${REPO}/pulls?state=open&per_page=100`)
-  if (!r.ok) return r
-  const prs = r.data.sort((a, b) => b.number - a.number)
-  const shown = await Promise.all(prs.slice(0, MAX_PRS).map(async (p) => ({
-    number: p.number, title: p.title, headRefName: p.head?.ref ?? '?', autoMergeRequest: p.auto_merge,
-    statusCheckRollup: restChecks(await rest(`${REPO}/commits/${p.head?.sha}/check-runs?per_page=100`)),
-  })))
-  return { ok: true, prs: [...shown, ...prs.slice(MAX_PRS)] }
-}
-
-const openPrs = async () => {
-  const r = await run('gh', ['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,title,headRefName,statusCheckRollup,autoMergeRequest'])
-  let prs
-  if (r.ok) prs = JSON.parse(r.out)
-  else {
-    const alt = r.timedOut ? r : await openPrsRest()
-    if (!alt.ok) return [`받지 못함: ${r.why}`]
-    prs = alt.prs
-  }
-  prs.sort((a, b) => b.number - a.number)
-  if (!prs.length) return ['없음']
-  const lines = prs.slice(0, MAX_PRS).map((p) => `- #${p.number} ${clip(p.title)} · \`${p.headRefName}\` · CI ${p.statusCheckRollup === null ? '받지 못함' : ciOf(p.statusCheckRollup)}${p.autoMergeRequest ? ' · 자동 합치기' : ''}`)
-  if (prs.length > MAX_PRS) lines.push(`- 그 밖에 ${prs.length - MAX_PRS}개`)
-  return lines
-}
-
-const mergedPrs = async () => {
-  const r = await run('gh', ['pr', 'list', '--state', 'merged', '--limit', '20', '--json', 'number,title,mergedAt'])
-  if (r.ok) {
-    const prs = JSON.parse(r.out).sort((a, b) => Date.parse(b.mergedAt) - Date.parse(a.mergedAt)).slice(0, 5)
-    return prs.length ? prs.map((p) => `- #${p.number} ${clip(p.title)} · ${p.mergedAt.slice(0, 10)}`) : ['없음']
-  }
-  if (!r.timedOut) {
-    const alt = await rest(`${REPO}/pulls?state=closed&sort=updated&direction=desc&per_page=50`)
-    if (alt.ok) {
-      const prs = alt.data.filter((p) => p.merged_at).sort((a, b) => Date.parse(b.merged_at) - Date.parse(a.merged_at)).slice(0, 5)
-      return prs.length ? prs.map((p) => `- #${p.number} ${clip(p.title)} · ${p.merged_at.slice(0, 10)}`) : ['없음']
-    }
-  }
-  // gh가 안 되면 로컬에 받아 둔 origin/main 기록으로 대신한다 (받은 때까지만 맞다)
-  const local = await run('git', ['log', '--first-parent', '-5', '--format=%h%x09%cs%x09%s', 'origin/main'])
-  if (!local.ok) return [`받지 못함: ${r.why}`]
-  return [`받지 못함: ${r.why} — 로컬 기록(origin/main)`, ...local.out.trim().split('\n').filter(Boolean).map((l) => { const [h, d, s] = l.split('\t'); return `- ${h} ${clip(s)} · ${d}` })]
-}
-
-// 승인한 명세: 「**승인.**」이나 「## 승인」 뒤 첫 글에 승인한 날짜가 있고 「승인 전」 · 「아직」으로 시작하지 않는다.
-// 날짜가 없으면 승인 전으로 본다: 모르는 말을 승인으로 보이지 않게 (양식은 .agents/specs/README.md)
-const isApproved = (text) => {
-  const after = /^(?:\*\*승인\.\*\*|## 승인[ \t]*$)([\s\S]*)/m.exec(text)?.[1] ?? ''
-  const first = after.split('\n').map((l) => l.trim()).find(Boolean) ?? ''
-  return /\d{4}-\d{2}-\d{2}|\b\d{1,2}\/\d{1,2}\b/.test(first) && !/^(?:#|\*\*(?!\d)|[-*_(\s]*(?:승인 전|미승인|아직))/.test(first)
-}
-// 진행 중인 명세: .agents/specs/에서 README.md와 archive/를 뺀 파일
-const specLines = (dir) => {
-  let files
-  try { files = fs.readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md').sort() } catch { return ['없음'] }
-  if (!files.length) return ['없음']
-  return files.map((f) => {
-    const text = fs.readFileSync(path.join(dir, f), 'utf8')
-    const title = /^# (.+)$/m.exec(text)?.[1] ?? f
-    const approved = isApproved(text)
-    return `- \`${f}\` ${clip(title)} · ${approved ? '승인함' : '승인 전'}`
-  })
-}
-
-// 에이전트 차례인 피드백 수: agent:feedback --peek과 같은 계산. 폴더가 없으면 이 절을 뺀다
-const feedback = async () => {
-  const configDir = process.env.RW_CONFIG_DIR ?? path.join(os.homedir(), '.config/research-workspace')
+/** 에이전트 차례인 피드백 수: agent:feedback --peek과 같은 계산. 폴더가 없으면 null */
+async function feedbackTurns() {
   const dir = path.join(configDir, 'personal', 'feedback')
-  if (!fs.existsSync(dir)) return null
+  if (!fs.existsSync(dir)) return { n: null }
   const r = await run(process.execPath, [path.join(scriptDir, 'agent-feedback.mjs'), dir, '--peek'], { env: { ...process.env, INIT_CWD: root } })
-  if (!r.ok) return [`받지 못함: ${r.why}`]
-  const m = /^# 에이전트 차례 (\d+) · 사용자 차례 (\d+) · 전체 (\d+)/m.exec(r.out)
-  if (!m) return ['받지 못함: agent:feedback 출력을 읽지 못함']
-  return [`- 에이전트 차례 ${m[1]} · 사용자 차례 ${m[2]} · 전체 ${m[3]} (처리하려면 \`pnpm agent:feedback ${dir.replace(os.homedir(), '~')}\`)`]
+  const m = r.ok && /^# 에이전트 차례 (\d+) · /m.exec(r.out)
+  return m ? { n: Number(m[1]) } : { n: null, why: r.ok ? 'agent:feedback 출력을 읽지 못함' : r.why }
 }
 
-const here = () => {
+/** 이 폴더: 브랜치와, main과 다르게 고친 명세 · 목표. 상태는 main에서 읽으므로 이 폴더의 고침은 여기에만 보인다 */
+async function here(links, status) {
   try {
     const branch = gitSync(root, 'branch', '--show-current') || '(브랜치 없음)'
     const changed = gitSync(root, 'status', '--porcelain').split('\n').filter(Boolean).length
-    const trees = gitSync(root, 'worktree', 'list').split('\n').filter(Boolean).map((l) => `  - ${l.replace(/\s+/g, ' ')}`)
-    return [`- 브랜치 \`${branch}\` · 고친 파일 ${changed}개`, `- worktree ${trees.length}개`, ...trees]
+    const trees = gitSync(root, 'worktree', 'list').split('\n').filter(Boolean).length
+    const out = [`- 브랜치 \`${branch}\` · 고친 파일 ${changed}개 · worktree ${trees}개`]
+    let drafts = []
+    try {
+      const from = gitSync(root, 'merge-base', 'HEAD', MAIN), dirs = ['--', '.agents/specs', '.agents/goals']
+      drafts = [...new Set([...gitSync(root, '-c', 'core.quotepath=false', 'diff', '--name-only', '--diff-filter=d', from, ...dirs).split('\n'), ...gitSync(root, '-c', 'core.quotepath=false', 'ls-files', '--others', '--exclude-standard', ...dirs).split('\n')])].filter((f) => f.endsWith('.md') && !f.endsWith('/README.md')).sort()
+    } catch { /* origin/main이 없는 저장소 */ }
+    // 나중에 시작한 쪽이 맞춘다: PR을 올리기 전에 이 폴더의 일부터 본다
+    const clash = (status?.sections ?? []).flatMap((x) => x.groups).find((g) => g.id === 'clash')?.rows.filter((r) => r.sub.ko.split(/ · |, |: /).includes(`브랜치 ${branch}`)) ?? []
+    if (clash.length) out.push('', `### 이 폴더가 부딪히는 파일 (${clash.length})`, ...clash.slice(0, STATUS_ROWS).map((r) => statusLine(r)), ...(clash.length > STATUS_ROWS ? [`외 ${clash.length - STATUS_ROWS}개`] : []))
+    if (!drafts.length) return out
+    const { linked, why } = links ?? await specLinks(run)
+    out.push('', `### 이 폴더의 초안 (${drafts.length})`, ...(why ? [`열린 PR을 받지 못해 상태가 다를 수 있음: ${why}`] : []), ...drafts.slice(0, STATUS_ROWS).map((f) => {
+      const file = path.join(root, f)
+      const st = fs.lstatSync(file)
+      if (!st.isFile() || st.size > MAX_TEXT) return `- ${f}`
+      const s = readSpecDoc(fs.readFileSync(file, 'utf8'), { file: f, prs: linked })
+      return `- ${s.title} (${s.state ?? '설계 참고'} · \`${f}\`)`
+    }), ...(drafts.length > STATUS_ROWS ? [`외 ${drafts.length - STATUS_ROWS}개`] : []))
+    return out
   } catch (e) { return [`받지 못함: ${String(e.message).split('\n')[0]}`] }
 }
 
-const [open, merged, fb] = await Promise.all([openPrs().catch((e) => [`받지 못함: ${e.message}`]), mergedPrs().catch((e) => [`받지 못함: ${e.message}`]), feedback().catch((e) => [`받지 못함: ${e.message}`])])
-const sections = [
-  ['열린 PR', open],
-  ['최근 합친 PR', merged],
-  ['진행 중인 명세 (.agents/specs/)', specLines(path.join(root, '.agents/specs'))],
-  ...(fb ? [['피드백', fb]] : []),
-  ['이 폴더', here()],
-]
-const stamp = new Date().toLocaleString('sv-SE', { hour12: false }).slice(0, 16)
-const lines = [`# 개발 상태 (${stamp}에 뽑음 · 다시 보기: \`pnpm agent:dev-status\`)`]
-for (const [name, body] of sections) lines.push('', `## ${name}`, ...body)
-if (lines.length > MAX_LINES) lines.splice(MAX_LINES - 1, Infinity, `… ${lines.length - MAX_LINES + 1}줄 줄임 (\`pnpm agent:dev-status\`로 다시 보기)`)
-console.log(lines.join('\n'))
+const given = specNumber ? undefined : await askApp()
+let text = given?.text, status = given?.status, links
+const notes = []
+if (text === undefined) {
+  try {
+    const fb = await feedbackTurns(), r = await gather({ run, root, chats: path.join(configDir, 'agent-worktrees'), feedback: fb.n, until: WORK_UNTIL })
+    links = r
+    status = r.status
+    if (!r.main) notes.push('- origin/main이 없어 이 폴더의 커밋에서 읽음')
+    if (fb.why) notes.push(`- 피드백 수를 받지 못함: ${fb.why}`)
+    if (specNumber) {
+      const found = r.specs.filter((s) => s.spec.kind === 'spec' && s.spec.number === Number(specNumber))
+      if (!found.length) {
+        console.error(`명세 ${specNumber}: 찾지 못했습니다. main과 이 컴퓨터의 작업 폴더, 열린 PR에서 찾습니다.`)
+        process.exit(1)
+      }
+      const live = found.filter((s) => !s.spec.archived), missing = [r.why && `GitHub의 열린 PR을 받지 못함: ${r.why}. 열린 PR과는 견주지 못했습니다.`, !r.work && '작업 폴더와 브랜치를 읽지 못해 PR 없는 일과는 견주지 못했습니다.'].filter(Boolean)
+      console.log([...(live.length ? live : found).map((s) => `${specOverlapText(s.spec, specOverlaps(s.spec, r))}\n\n${approvalText(s)}`), ...missing].join('\n\n'))
+      process.exit(0)
+    }
+    const own = devStatusText(r.status, name || null)
+    if (own === null) {
+      console.error(`「${name}」 갈래가 없습니다. 있는 갈래: ${statusNames(r.status).join(' · ')}`)
+      process.exit(1)
+    }
+    text = own
+  } catch (e) { text = `# 개발 현황\n\n받지 못함: ${String(e.message).split('\n')[0]}` }
+}
+console.log(text)
+if (!name) console.log(['', '## 이 폴더', ...notes, ...await here(links, status)].join('\n'))

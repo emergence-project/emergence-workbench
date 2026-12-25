@@ -40,7 +40,7 @@ import type { ContextBreakdown } from '@rw/core/contract/agentChats'
 /** 묶은 앱이면 이 컴퓨터의 claude를 쓴다 (ask.ts의 claudeExecutable) */
 const executable = (): { pathToClaudeCodeExecutable?: string } => { const p = claudeExecutable(); return p ? { pathToClaudeCodeExecutable: p } : {} }
 
-type Block = { type: string; text?: string; thinking?: string; name?: string; input?: unknown; id?: string; tool_use_id?: string }
+type Block = { type: string; text?: string; thinking?: string; name?: string; input?: unknown; id?: string; tool_use_id?: string; content?: unknown; is_error?: boolean }
 type Usage = { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null }
 
 /** 넣은 토큰 (캐시에서 읽은 것 · 캐시에 쓴 것 포함) */
@@ -61,6 +61,12 @@ type Sdk = {
   total_cost_usd?: number; duration_ms?: number; errors?: string[]; result?: string; usage?: Usage; modelUsage?: Record<string, { contextWindow?: number }>
   event?: { type?: string; delta?: { type?: string; text?: string } }
   rate_limit_info?: unknown; status?: string | null; compact_metadata?: { trigger?: string; pre_tokens?: number; post_tokens?: number }; tasks?: { ambient?: boolean }[]
+}
+
+/** 도구 결과의 글(글 조각만 잇는다)과 실패 */
+function resultOf(b: Block): { text?: string; failed?: boolean } {
+  const text = typeof b.content === 'string' ? b.content : Array.isArray(b.content) ? b.content.flatMap((x: unknown) => (x && typeof x === 'object' && 'text' in x && typeof x.text === 'string' ? [x.text] : [])).join('\n') : ''
+  return { ...(text && { text }), ...(b.is_error === true && { failed: true }) }
 }
 
 /** SDK 메시지 하나를 대화 사건으로 (모르는 것은 버린다) */
@@ -87,7 +93,7 @@ export function eventsOf(m: Sdk, context?: number, compactWindow = AUTO_COMPACT_
   }
   // 도구 결과 (주 에이전트 · 하위 에이전트): 그 호출이 끝났다. 앱이 다시 켜질 때 끊긴 명령을 가리는 데만 쓴다 (agentInterrupted.ts)
   if (m.type === 'user' && Array.isArray(m.message?.content)) {
-    return (m.message!.content as Block[]).flatMap((b): RunEvent[] => (b.type === 'tool_result' && b.tool_use_id ? [{ type: 'toolDone', id: b.tool_use_id }] : []))
+    return (m.message!.content as Block[]).flatMap((b): RunEvent[] => (b.type === 'tool_result' && b.tool_use_id ? [{ type: 'toolDone', id: b.tool_use_id, ...resultOf(b) }] : []))
   }
   // 쓰는 중인 글 (주 에이전트만)
   if (m.type === 'stream_event' && !m.parent_tool_use_id && m.event?.type === 'content_block_delta' && m.event.delta?.type === 'text_delta' && m.event.delta.text) return [{ type: 'delta', text: m.event.delta.text }]

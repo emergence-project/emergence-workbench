@@ -3,7 +3,7 @@ import { Fragment, useState, type ReactNode } from 'react'
 import { accountApi, githubRepos, googleApi, req, setupApi, type AccountSyncView, type AccountView, type AgentKind, type GitHubRepoItem, type GitHubRepoList, type PersonView, type SetupView } from './api'
 import { Card, CardLabel, CardTurn } from './parts/Card'
 import { Dialog } from './parts/Dialog'
-import { ElsewhereHomeCard, ElsewhereSection } from './ElsewhereProjects'
+import { ElsewhereSection } from './ElsewhereProjects'
 import { GoogleSettings } from './GoogleSettings'
 import { Icon } from './icons'
 import { lang, plural, t } from './i18n'
@@ -406,17 +406,15 @@ export const lowerFirst = (s: string) => (/^[A-Z]{2}/.test(s) ? s : s.charAt(0).
 
 /** 홈의 시작 준비 카드: 꼭 할 것이 남았을 때만 (10/21 시안 "후 · 홈 첫 화면") */
 export function SetupHomeCard() {
-  const { must, done, loaded, setup } = useSetup()
+  const { must, done, loaded } = useSetup()
   const left = must.filter((m) => !m.ok)
-  if (!loaded) return null
-  if (!left.length) return <ElsewhereHomeCard setup={setup.data} />
-  return (<>
-    {/* 카드 틀 (12/1 「카드 통일」 라 알림 카드): 상단줄 이름과 남은 수, 본문줄 남은 것, 하단줄 링크. 열지 않으니 가리켜도 그림자 없음 */}
+  if (!loaded || !left.length) return null
+  // 카드 틀 (12/1 「카드 통일」 라 알림 카드): 상단줄 이름과 남은 수, 본문줄 남은 것, 하단줄 링크. 열지 않으니 가리켜도 그림자 없음
+  return (
     <Card className="setup-home" data-ui="시작 준비 카드"
       top={<><CardTurn /><CardLabel>{t('시작 준비', 'Getting started')}</CardLabel><span className="kcard-m">{done} / {must.length}</span></>}
       bottom={<TextButton onClick={() => go({ page: 'account' })}>{t('계정 열기', 'Open Account')}</TextButton>}>
       <p className="setup-desc">{t(`${left.map((m) => m.label).join(', ')}${subjectParticle(left[left.length - 1]!.label)} 남았습니다.`, `Left: ${left.map((m) => lowerFirst(m.label)).join(', ')}.`)}</p>
     </Card>
-    <ElsewhereHomeCard setup={setup.data} />
-  </>)
+  )
 }

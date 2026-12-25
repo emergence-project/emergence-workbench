@@ -1,6 +1,7 @@
 /** 허락 · 계획 · 시안 카드 (AgentChatItems.tsx에서 나눔: 작업 현황 CentralBoardAsk.tsx도 써서 대화 줄을 거꾸로 부르지 않게) */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CENTRAL_RID } from './api'
+import { forgetKept, useKept } from './keptEdit'
 import { t } from './i18n'
 import { MemoText } from './memo'
 import { Mockups } from './Mockups'
@@ -19,6 +20,7 @@ import { Choices, useAnswer, type Ask, type CardProps, AskFrame, askScope } from
 
 const answeredName = (it: Ask): string => {
   if (it.replaced) return t('새 계획으로 바뀜', 'Replaced by a newer plan')
+  if (it.left) return t('묻지 않고 남겨 둠', 'Left without asking')
   if (it.expired) return t('답하기 전에 멈춤', 'Stopped before an answer')
   if (it.plan !== undefined) {
     if (it.answer === 'deny') return t('계획을 고쳐 달라고 함', 'Asked to revise the plan')
@@ -43,7 +45,10 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
   const done = !!it.answer
   const reason = done ? undefined : askReason(it)
   // 무거운 허락: 칠 문장 칸의 글. 맞을 때만 단추 줄의 「허락」이 눌린다
-  const [typed, setTyped] = useState('')
+  // 치던 글은 다른 카드 · 대화를 보고 와도 남고, 답했거나 닫힌 카드의 것은 지운다 (12/23)
+  const scope = askScope(chat.id, it.id)
+  const [typed, setTyped] = useKept(scope, 'typed', '')
+  useEffect(() => { if (done) forgetKept(scope) }, [done, scope])
   const heavyOk = !!it.heavy && heavyReady(it.heavy, typed, busy)
   return (
     <AskFrame dock={dock} kind="permit" done={done} ui="허락 카드" className="ac-ask"

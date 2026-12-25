@@ -11,7 +11,15 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 
 export interface LimitWindow { used: number; resetsAt?: string }
-export interface Limits { five?: LimitWindow; week?: LimitWindow; at: string }
+/** 추가 사용량(한도를 넘으면 쓴 만큼 돈을 냄)이 켜져 있나. none = 물어본 답에 그 칸이 없음 */
+export type ExtraUsage = 'on' | 'off' | 'none'
+/** extra는 물어본 답에만 있다 (usageLimits). 읽을 때는 빼고 claudeExtra로 준다 */
+export interface Limits { five?: LimitWindow; week?: LimitWindow; at: string; extra?: ExtraUsage }
+interface Saved extends Limits { extraAt?: string }
+/** 추가 사용량 · 크레딧이 없다는 답을 믿는 시간. 사용자가 웹에서 켜거나 살 수 있어 오래된 답은 모름으로 본다 */
+export const EXTRA_FRESH_MS = 60 * 60_000
+/** 저절로 잇기 바로 앞에 믿는 시간 (nextAccounts.ts). 더 오래됐으면 새로 읽고 잇는다 */
+export const GO_FRESH_MS = 10 * 60_000
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v)) : {})
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
@@ -19,12 +27,13 @@ const iso = (sec: number | undefined) => (sec === undefined ? undefined : new Da
 const pct = (v: number) => Math.max(0, Math.min(100, Math.round(v * 10) / 10))
 
 let file: string | undefined
-let saved: Record<string, Limits> | undefined
+let saved: Record<string, Saved> | undefined
 
 /** 적어 둘 파일 (앱 서버가 시작할 때). 없으면 앱이 도는 동안만 기억한다 */
 export function setLimitsFile(f: string | undefined): void { file = f; saved = undefined }
 
-function load(): Record<string, Limits> {
+const EXTRAS: readonly ExtraUsage[] = ['on', 'off', 'none']
+function load(): Record<string, Saved> {
   if (saved) return saved
   let v: unknown
   try { v = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : {} } catch { v = {} }
@@ -33,7 +42,8 @@ function load(): Record<string, Limits> {
     const o = obj(x)
     const win = (w: unknown): LimitWindow | undefined => { const y = obj(w); const used = num(y.used); return used === undefined ? undefined : { used, ...(typeof y.resetsAt === 'string' && { resetsAt: y.resetsAt }) } }
     const five = win(o.five), week = win(o.week)
-    if (typeof o.at === 'string') saved[k] = { ...(five && { five }), ...(week && { week }), at: o.at }
+    const extra = EXTRAS.find((e) => e === o.extra)
+    if (typeof o.at === 'string') saved[k] = { ...(five && { five }), ...(week && { week }), at: o.at, ...(extra && typeof o.extraAt === 'string' && { extra, extraAt: o.extraAt }) }
   }
   return saved
 }
@@ -63,6 +73,13 @@ export function noteClaudeLimit(dir: string | undefined, info: unknown): void {
 }
 
 export const claudeLimits = (dir: string | undefined): Limits | undefined => fresh(load()[keyOf(dir)])
+/** 추가 사용량을 물어본 때 (ms). 묻지 않았으면 undefined */
+export const claudeExtraAt = (dir: string | undefined): number | undefined => { const at = load()[keyOf(dir)]?.extraAt; return at === undefined ? undefined : Date.parse(at) }
+/** 추가 사용량이 켜져 있나. 묻지 않았거나 답이 within보다 오래됐으면 undefined. 켜짐은 오래돼도 켜짐이다 */
+export function claudeExtra(dir: string | undefined, within = EXTRA_FRESH_MS): ExtraUsage | undefined {
+  const extra = load()[keyOf(dir)]?.extra, at = claudeExtraAt(dir)
+  return extra === 'on' || at !== undefined && Date.now() - at <= within ? extra : undefined
+}
 
 /**
  * Claude Code의 /usage 자료(SDK의 get_usage 답, 11/30)에서 5시간 · 주간 한도. 계획 한도가 없는 계정(API 키 등)이면 없음.
@@ -77,19 +94,53 @@ export function usageLimits(answer: unknown, now = new Date()): Limits | undefin
     return { used: pct(u), ...(at && { resetsAt: at }) }
   }
   const five = win(rl.five_hour), week = win(rl.seven_day)
-  return five || week ? { ...(five && { five }), ...(week && { week }), at: now.toISOString() } : undefined
+  // 추가 사용량: SDK 타입(sdk.d.ts)의 extra_usage.is_enabled. 요금제에 없으면 칸이 없다
+  const on = obj(rl.extra_usage).is_enabled, extra: ExtraUsage = on === true ? 'on' : on === false ? 'off' : 'none'
+  return five || week ? { ...(five && { five }), ...(week && { week }), at: now.toISOString(), extra } : undefined
 }
 
 /** 새로 읽은 한도를 그 계정 폴더(dir, 없으면 이 컴퓨터)의 값으로 바꿔 적는다 */
 export function saveClaudeLimits(dir: string | undefined, l: Limits): void {
-  const store = load()
-  store[keyOf(dir)] = l
+  const store = load(), was = store[keyOf(dir)]
+  store[keyOf(dir)] = l.extra ? { ...l, extraAt: l.at } : { ...l, ...(was?.extra && { extra: was.extra, extraAt: was.extraAt }) }
   if (!file) return
   try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${JSON.stringify(store, null, 2)}\n`) } catch { /* 다음에 다시 적는다 */ }
 }
 
-/** 가장 최근 rollout 파일 몇 개의 끝에서 rate_limits를 찾는다 */
+/** 가장 최근 rollout 파일 몇 개의 끝에 적힌 rate_limits와 앱이 Codex에 물은 답(codexUsage.ts) 가운데 새것 */
 export function codexLimits(dir: string): Limits | undefined {
+  const asked = load()[keyOf(dir)]
+  for (const f of recentRollouts(dir)) {
+    const got = lastRateLimits(tail(f))
+    if (got) return fresh(asked && Date.parse(asked.at) > Date.parse(got.at) ? asked : got)
+  }
+  return fresh(asked)
+}
+
+/**
+ * 한도를 넘으면 쓸 크레딧이 있는 Codex 계정인가. 기록과 앱이 물은 답(codexUsage.ts) 가운데 새것으로 본다.
+ * 없음(false)은 within 안의 답이 없다고 할 때만, 적힌 것이 없거나 모자라거나 오래됐으면 undefined(모름). 있음은 오래돼도 있음이다
+ */
+export function codexCredits(dir: string, within = EXTRA_FRESH_MS): boolean | undefined {
+  const s = load()[keyOf(dir)], asked = s?.extraAt ? { has: s.extra === 'on' ? true : s.extra === 'off' ? false : undefined, at: Date.parse(s.extraAt) } : undefined
+  const wrote = rolloutCredits(dir), last = asked && !(wrote && wrote.at > asked.at) ? asked : wrote
+  return last?.has === true || last && Date.now() - last.at <= within ? last.has : undefined
+}
+/** 기록의 rate_limits.credits: has_credits · unlimited (openai/codex codex-rs/protocol/src/protocol.rs CreditsSnapshot). 때를 모르면 아주 오래된 것으로 */
+function rolloutCredits(dir: string): { has: boolean | undefined; at: number } | undefined {
+  for (const f of recentRollouts(dir)) {
+    const line = tail(f).split('\n').reverse().find((l) => l.includes('"rate_limits"') && l.includes('"credits"'))
+    if (!line) continue
+    try {
+      const o = obj(JSON.parse(line)), p = obj(o.payload), c = obj(obj(p.rate_limits ?? obj(p.info).rate_limits ?? o.rate_limits).credits)
+      const at = typeof o.timestamp === 'string' ? Date.parse(o.timestamp) || 0 : 0
+      return { has: c.has_credits === true || c.unlimited === true ? true : c.has_credits === false && c.unlimited === false ? false : undefined, at }
+    } catch { /* 잘린 줄 */ }
+  }
+  return undefined
+}
+
+function recentRollouts(dir: string): string[] {
   const root = path.join(dir, 'sessions')
   const desc = (d: string) => { try { return fs.readdirSync(d).sort().reverse() } catch { return [] } }
   const files: string[] = []
@@ -97,12 +148,7 @@ export function codexLimits(dir: string): Limits | undefined {
     for (const f of desc(path.join(root, y, m, d))) if (ROLLOUT.test(f)) files.push(path.join(root, y, m, d, f))
     if (files.length >= 5) break
   }
-  const recent = files.map((f) => { try { return { f, t: fs.statSync(f).mtimeMs } } catch { return { f, t: 0 } } }).sort((a, b) => b.t - a.t).slice(0, 5)
-  for (const { f } of recent) {
-    const got = lastRateLimits(tail(f))
-    if (got) return fresh(got)
-  }
-  return undefined
+  return files.map((f) => { try { return { f, t: fs.statSync(f).mtimeMs } } catch { return { f, t: 0 } } }).sort((a, b) => b.t - a.t).slice(0, 5).map((x) => x.f)
 }
 
 /** rollout 파일: 그대로(.jsonl) 또는 zstd로 줄인 것(.jsonl.zst) */

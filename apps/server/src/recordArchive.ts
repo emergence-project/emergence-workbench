@@ -1,9 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { COMMENTS_DIR, commentsFile, isAgentKind, parseComments, type CommentEntry, type CommentFile } from './comments.js'
+import { COMMENTS_DIR, commentsFile, parseComments, type CommentEntry, type CommentFile } from './comments.js'
 import { isBackupCopy, writeAtomic } from './fsutil.js'
 import { WorkbenchError } from './workbench.js'
 import { t } from './i18n.js'
+import { isDoneRecord } from '@rw/core'
 
 /**
  * 완료한 기록 보관 (2026-11-23 사용자 결정 "보관으로 옮기고"):
@@ -22,8 +23,8 @@ const HEAD_RE = /^## (c-[\w-]+) · /
 const TARGET_RE = /^[a-z]+(?:-[A-Za-z0-9._-]{1,160})?$/
 const DAY = 24 * 3600_000
 
-/** 완료: 끝냄, 그리고 에이전트가 물은 것에 사용자가 답한 것 (화면 recordsPanelHelpers.isDoneRecord와 같은 규칙) */
-export const isDoneRecord = (c: Pick<CommentEntry, 'state' | 'kind' | 'by'>) => c.state === '끝냄' || (isAgentKind(c.kind) && Boolean(c.by) && c.state === '답함')
+/** 완료: 끝냄, 그리고 에이전트가 물은 것에 사용자가 답한 것. 규칙은 core record-turn.ts 한 곳에 있고 화면과 함께 쓴다 */
+export { isDoneRecord }
 
 /** 기록의 마지막 글 시각 (ms). 읽지 못하면 null: 그 기록은 옮기지 않는다 */
 export function lastWritten(c: Pick<CommentEntry, 'id' | 'answers'>): number | null {

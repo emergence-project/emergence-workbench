@@ -1,8 +1,8 @@
 // 피드백 항목의 「에이전트에게 맡기기」와 맡은 대화 찾기. FeedbackPage.tsx가 길어 나눴다
-import { agentTurns } from '@rw/core'
+import { agentTurns, centralUnconfirmed } from '@rw/core'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import type { FeedbackItem } from './api'
+import { api, type FeedbackItem } from './api'
 import { agentChatsApi, type ChatRow } from './api/agentChats'
 import { isLive } from './AgentChats'
 import { Icon } from './icons'
@@ -17,6 +17,26 @@ export function useFeedbackChat(e: FeedbackItem) {
   const live = !!chat && isLive(chat.state)
   const answeredAfter = !!chat && !!e.review && new Date(e.review.at).getTime() > new Date(chat.updated).getTime()
   return { list: list.data, chat, live, show: !!list.data?.app && !!chat && (live || !answeredAfter) }
+}
+
+/**
+ * 자동 처리를 켠 항목은 의견을 보내는 대신 맡은 대화와 이야기한다 (12/23 피드백 「자동 처리면 대화, 아니면 의견 보내기」): 종류 고르기가 없다.
+ * 확인 전인 중앙 대화의 글은 빼고: 그 확인(진행 · 논의 · 중단)은 사용자가 화면에서만 한다 (규약 6절 0)
+ */
+export const talksNow = (e: FeedbackItem, app: boolean, mode: string | undefined): boolean => app && mode === 'instant' && !centralUnconfirmed(e)
+
+/** 화면에 그대로 띄울 수 있는 맡은 대화: 이 컴퓨터(서버)의 것이고 여러 항목을 묶은 옛 대화가 아니다 */
+export const ownTalk = (c: Pick<ChatRow, 'machine' | 'bundle'>): boolean => !c.machine && (c.bundle?.length ?? 0) < 2
+
+/**
+ * 자동 처리를 켠 항목인지(on)와 그대로 띄울 대화(chat). chat이 없으면 첫 글이 대화를 연다 (저장하는 순간 서버가 맡긴다).
+ * off: 켤 수 있는데 꺼 둔 것 (스위치가 없는 앱 · 확인 전인 중앙 대화의 글은 아님)
+ */
+export function useFeedbackAuto(e: FeedbackItem): { on: boolean; off: boolean; chat?: ChatRow } {
+  const { list, chat } = useFeedbackChat(e)
+  const settings = useQuery({ queryKey: qk.agentSettings, queryFn: api.agentSettings, staleTime: 5 * 60_000 })
+  const on = talksNow(e, !!list?.app, settings.data?.feedback)
+  return { on, off: !!list?.app && !!settings.data && settings.data.feedback !== 'instant' && !centralUnconfirmed(e), ...(on && chat && ownTalk(chat) && { chat }) }
 }
 
 /**

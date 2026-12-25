@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { TREE_GH, TREE_GIT, treeGits } from '@rw/core'
 import { CENTRAL_BRIEF } from './agentCentral.js'
 import { judge, MCP, type PolicyCtx } from './agentPolicy.js'
-import { CENTRAL_FOLDER, CENTRAL_GIT, centralDenied, centralGitGuide, centralGitRefused, GH_TOOL, PULL_TOOL, treeExample } from './centralGuide.js'
+import { CENTRAL_FOLDER, CENTRAL_GIT, centralDenied, centralGitGuide, GH_TOOL, PULL_TOOL, treeExample } from './centralGuide.js'
 
 const base = { rid: '_central', write: 'read', mode: 'edit', planOk: false, scope: { kind: 'all' }, readable: [], claimedBy: () => undefined } satisfies Partial<PolicyCtx>
 const one: PolicyCtx = { ...base, repo: '/w/app', appRoot: '/w/app' }
@@ -39,7 +39,7 @@ describe('중앙의 git 안내 표', () => {
     }
   })
   it('안내문 두 곳(첫 안내 · 막힌 도구에 돌려주는 말)이 표의 글을 그대로 쓴다', () => {
-    expect(CENTRAL_BRIEF).toContain(centralGitRefused())
+    for (const row of CENTRAL_GIT.filter((r) => r.verdict === 'deny')) expect(CENTRAL_BRIEF).toContain(row.en)
     expect(CENTRAL_BRIEF).toContain(CENTRAL_FOLDER)
     const v = judge(one, 'Write', { file_path: '/w/app/a.ts', content: 'x' })
     expect(v.kind === 'deny' && v.message).toBe(centralDenied(MCP))

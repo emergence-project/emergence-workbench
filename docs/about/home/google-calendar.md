@@ -39,7 +39,7 @@ code: [apps/server/src/calendarFeeds.ts, apps/server/src/ical.ts, apps/web/src/C
 - 주소는 이 컴퓨터의 보안 저장소에만 두고, 화면에는 이름과 호스트만 보입니다.
 - 앱은 구글 캘린더를 읽기만 합니다.
 - 구글 연결 상태를 읽지 못해도 구글 캘린더 줄은 보입니다.
-- 구글 달력 일정은 선택 확장 후보로 적혀 있습니다([본체와 확장](#/about/building/core-and-extensions)). 아직 끌 수 없습니다.
+- 구글 달력 일정은 선택 확장 후보로 적혀 있습니다([본체와 확장](#/about/ext/core-and-extensions)). 아직 끌 수 없습니다.
 ### 결정
 - **여러 날 일정이 되풀이되던 것을 고친다.** (2026-10-27)
   - 출처: #269
@@ -74,7 +74,7 @@ code: [apps/server/src/calendarFeeds.ts, apps/server/src/ical.ts, apps/web/src/C
 - The address stays only in this computer's secure storage, and the screen shows only the name and host.
 - The app only reads Google Calendar.
 - The Google Calendar row shows even when the Google connection state cannot be read.
-- Google Calendar events are listed as a candidate optional extension ([Core and extensions](#/about/building/core-and-extensions)). The user cannot turn them off yet.
+- Google Calendar events are listed as a candidate optional extension ([Core and extensions](#/about/ext/core-and-extensions)). The user cannot turn them off yet.
 ### Decisions
 - **Fix events spanning several days that repeated.** (2026-10-27)
   - Source: #269

@@ -298,7 +298,7 @@ describe('flows: question, claims and attempts (workbench/problems/)', () => {
     fs.rmSync(top, { recursive: true, force: true })
   })
 
-  it('옛 흐름의 지문: 300개를 넘은 폴더 · 읽기 권한 없음은 바뀜으로 세지 않고, 없음과 섞지 않는다 (명세 107)', () => {
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('옛 흐름의 지문: 300개를 넘은 폴더 · 읽기 권한 없음은 바뀜으로 세지 않고, 없음과 섞지 않는다 (명세 107)', () => {
     const top = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-print-'))
     fs.mkdirSync(path.join(top, 'many'))
     for (let i = 0; i < 300; i++) fs.writeFileSync(path.join(top, 'many', `${i}.txt`), 'x')

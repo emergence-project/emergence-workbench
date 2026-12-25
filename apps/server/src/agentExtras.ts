@@ -64,14 +64,11 @@ export function safeSkill(text: string, id: string): string {
 }
 
 /** 저장소 스킬 폴더들 (작업 폴더의 .claude/skills, 12/4 D1): 앱 고치기 대화가 rw-pr · rw-contained를, 연구 대화가 그 저장소의 스킬을 받게 */
-export function repoSkills(cwd: string, frozen = path.resolve(cwd) === path.resolve(appFile(''))): { id: string; dir: string; name: string; description: string }[] {
-  // 앱 안 대화가 받는 앱 저장소의 스킬은 로컬 지침(.claude/skills → .agents/skills) 대신 고정 사본이다 (12/9 「떼어 두기」, core guide.ts APP_GUIDE_DIR).
-  // 앱 저장소일 때만 고른다: 다른 저장소에 우연히 같은 이름의 폴더가 있어도 그 저장소의 .claude/skills를 준다
-  if (frozen) { const dir = path.join(cwd, 'app-guide', 'skills'); if (fs.existsSync(dir)) return skillsIn(dir) }
+export function repoSkills(cwd: string): { id: string; dir: string; name: string; description: string }[] {
   return skillsIn(path.join(cwd, '.claude', 'skills'), cwd)
 }
 
-function skillsIn(root: string, cwd?: string): { id: string; dir: string; name: string; description: string }[] {
+export function skillsIn(root: string, cwd?: string): { id: string; dir: string; name: string; description: string }[] {
   let names: string[]
   try { names = fs.readdirSync(root) } catch { return [] }
   return names.filter((n) => !n.startsWith('.')).sort().flatMap((id) => {

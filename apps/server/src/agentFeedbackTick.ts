@@ -8,11 +8,11 @@ import path from 'node:path'
 import { agentTurnReasons, agentTurns, feedbackRests, localDate, localTime } from '@rw/core'
 import { APP_RID, type AgentFeedbackAnswerBody, type AgentFeedbackTaken, type Chat, type FeedbackAnswerBody, type FeedbackAnswered } from '@rw/core/contract/agentChats'
 import { LIVE, handedAt, lastTouched, type Stored } from './agentChats.js'
-import type { AgentChatsDeps } from './agentChatsBase.js'
+import type { AgentChatsDeps, SendBody } from './agentChatsBase.js'
 import { SharedChats } from './agentShare.js'
 import { feedbackAgainPrompt } from './agentPrompts.js'
 import { answerMockups, listAllFeedback, setFeedbackReview, writeFeedbackAnswer, type FeedbackListItem } from './feedback.js'
-import { dropMockups } from './feedbackMockups.js'
+import { MOCKUP_FILE, dropMockups } from './feedbackMockups.js'
 import { handOffPlan, keysOf } from './feedbackGroups.js'
 import { unconfirmedAnswerError, withVerdict } from './feedbackGate.js'
 import { feedbackVerdictError } from './feedbackVerdict.js'
@@ -22,6 +22,8 @@ import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { appWithStateError, freshAppMarks, pickSpec } from './feedbackSpec.js'
 
+/** 화면이 아는 피드백 그림 경로 (feedback/ 기준) */
+const FEEDBACK_PICTURE = new RegExp(`^pictures/${MOCKUP_FILE}$`, 'u')
 const now = () => new Date().toISOString()
 /** 바뀐 파일 목록을 읽지 못했을 때 알리기 전에 조용히 다시 읽는 횟수 (1분마다 한 번) */
 const UNREAD_RETRIES = 2
@@ -29,6 +31,14 @@ const UNREAD_RETRIES = 2
 const mark = (e: FeedbackListItem): string => `${lastTouched(e)}|${e.comments?.length ?? 0}|${e.review?.at ?? ''}`
 
 export class FeedbackChats extends SharedChats {
+  /** 피드백 그림 창에서 붙인 그림 (12/23): 화면은 피드백 폴더 기준 경로만 알므로, 에이전트가 읽을 수 있게 그 폴더째로 바꾼다 */
+  override send(id: string, m: SendBody, prompt?: string): Chat {
+    const dir = this.deps.feedback?.dir
+    // 피드백을 맡은 대화에서만 (명세 131): 다른 대화의 pictures/는 그 저장소의 폴더다
+    if (!dir || !m.attach?.some((a) => FEEDBACK_PICTURE.test(a.ref)) || !keysOf(this.must(id)).length) return super.send(id, m, prompt)
+    return super.send(id, { ...m, attach: m.attach.map((a) => (a.kind === 'file' && FEEDBACK_PICTURE.test(a.ref) ? { ...a, ref: path.join(dir, a.ref) } : a)) }, prompt)
+  }
+
   /** 중앙이 깊은 검토 동안 보류한 PR이면 그 까닭 (agentCentralReview.ts): 저절로 합치지 않는다 */
   protected held(_id: string): string | undefined { return undefined }
 
@@ -115,7 +125,7 @@ export class FeedbackChats extends SharedChats {
           if (sig === c.ciSeen || (c.ciRetries ?? 0) >= 2) continue
           c.ciSeen = sig
           c.ciRetries = (c.ciRetries ?? 0) + 1
-          this.send(c.id, { text: t(`CI가 실패했습니다 (${c.ciRetries}/2). 아래 기록을 읽고 고친 뒤 다시 올려 주세요.\n\n${ck.log ?? ''}`.trim(), `CI failed (${c.ciRetries}/2). Read the log below, fix it and submit again.\n\n${ck.log ?? ''}`.trim()) })
+          this.send(c.id, { text: t(`CI가 실패했습니다 (${c.ciRetries}/2). 아래 기록을 읽고 고친 뒤 다시 올려 주세요.\n\n${ck.log ?? ''}`.trim(), `CI failed (${c.ciRetries}/2). Read the log below, fix it and submit again.\n\n${ck.log ?? ''}`.trim()), app: true })
           continue
         }
         if (s.merge === 'never' || (s.merge === 'approved' && !approved) || this.held(c.id)) continue
@@ -128,7 +138,7 @@ export class FeedbackChats extends SharedChats {
           const sig = `conflict:${ck.checks.map((x) => x.link ?? x.name).join('|')}`
           if (sig !== c.ciSeen) {
             c.ciSeen = sig
-            this.send(c.id, { text: t('PR이 main과 부딪혀 합치지 못했습니다. `git fetch origin main && git merge origin/main`으로 받아 풀고, 확인한 뒤 다시 올려 주세요.', 'The PR conflicts with main, so it was not merged. Run `git fetch origin main && git merge origin/main`, resolve, check and submit again.') })
+            this.send(c.id, { text: t('PR이 main과 부딪혀 합치지 못했습니다. `git fetch origin main && git merge origin/main`으로 받아 풀고, 확인한 뒤 다시 올려 주세요.', 'The PR conflicts with main, so it was not merged. Run `git fetch origin main && git merge origin/main`, resolve, check and submit again.'), app: true })
           }
           continue
         }
@@ -239,6 +249,9 @@ export class FeedbackChats extends SharedChats {
     if (!this.deps.app || !fb) throw new WorkbenchError(404, t(`${HERE.ko}에서는 피드백을 에이전트에게 맡길 수 없습니다 (앱 저장소 · 피드백 폴더가 필요)`, `Feedback cannot be handed to an agent on ${HERE.en} (needs the app repository and a feedback folder)`))
     // assigned = 서버가 피드백 돕기로 이 맥에 맡긴 것: 이 맥의 맡기기 설정(서버로 보냄)과 상관없다
     if (!assigned && this.deps.settings?.().feedback === 'off') throw new WorkbenchError(409, t('설정 › 에이전트에서 피드백 맡기기를 껐습니다', 'Handing feedback to the agent is off in Settings › Agents'))
+    // 자동 처리를 켜면 화면에 종류 고르기가 없다 (12/23): 코멘트를 종류 없는 말로 알린다.
+    // 서버가 돕는 맥에 맡기는 것은 자동 처리(pickOne)뿐이라, assigned면 이 맥의 설정과 상관없이 종류 없는 말이다
+    const talks = assigned || this.deps.settings?.().feedback === 'instant'
     const busyOf = (k: string) => [...this.chats.values()].find((c) => keysOf(c).includes(k) && LIVE.has(c.state) && !feedbackRests(c))?.title
     // 앞서 이 항목을 맡은 대화가 있으면 그 대화에 이어 맡긴다: 맥락을 그대로 두고, 대화 목록에 항목마다 한 줄 (11/20)
     const earlier = [...this.chats.values()].filter((c) => keysOf(c).includes(key)).sort((a, b) => b.updated.localeCompare(a.updated))[0]
@@ -247,7 +260,7 @@ export class FeedbackChats extends SharedChats {
       if (busy) throw new WorkbenchError(409, t(`이 피드백을 맡은 대화(「${busy}」)가 일하는 중입니다`, `A conversation ("${busy}") is already working on this feedback`))
       const e = listAllFeedback(fb.dir).find((x) => x.key === key)
       if (!e) throw new WorkbenchError(404, t('그 피드백을 찾지 못했습니다', 'That feedback was not found'))
-      const reasons = agentTurnReasons(e)
+      const reasons = agentTurnReasons(e, undefined, talks)
       if (!reasons.length) throw new WorkbenchError(400, t('에이전트 차례가 아닌 피드백입니다', 'This feedback is not the agent\'s turn'))
       const merged = earlier.merged ? { ...(earlier.pr && { pr: earlier.pr.number }), ...(earlier.branch && { branch: earlier.branch }) } : undefined
       // 합친 PR은 끝난 일: 새 PR · CI를 처음부터 본다
@@ -256,9 +269,9 @@ export class FeedbackChats extends SharedChats {
       delete earlier.closed
       earlier.handed = now()
       if (parent) earlier.parent = parent
-      return this.send(earlier.id, { text: feedbackAgainPrompt(e, reasons, merged) })
+      return this.send(earlier.id, { text: feedbackAgainPrompt(e, reasons, merged), app: true })
     }
-    const p = handOffPlan(listAllFeedback(fb.dir), fb.dir, key, busyOf)
+    const p = handOffPlan(listAllFeedback(fb.dir), fb.dir, key, busyOf, talks)
     // 모델 · 노력 · 시작 권한은 설정 › 대화 종류별 설정의 「피드백 처리」 줄 (12/1, 처음 값 Opus. 그 전에는 여기에 Opus로 박혀 있었다)
     return this.create({ rid: APP_RID, text: p.text, title: p.title, ...(p.images.length && { images: p.images }) }, { feedback: key, ...(parent && { parent }) })
   }

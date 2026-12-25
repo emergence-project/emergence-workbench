@@ -65,7 +65,7 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/hand-over', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
     userOnly(req)
     const { rid, id } = req.params
-    return { task: handOver(wbOf(rid), rid, id, parseBody(C.HandOverBody, req.body).start, ctx.agentChats) }
+    return { task: handOver(wbOf(rid), rid, id, parseBody(C.HandOverBody, req.body), ctx.agentChats) }
   })
   /** 주장으로 남기기 (명세 108 C7): 대화의 답에서 고른 문장을 그 대화의 작업에 */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/claims-from-chat', replies(C.ClaimKept), async (req): Promise<C.ClaimKept> => {
@@ -88,7 +88,7 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     const other = await otherBranch(wbOf(rid).repo)
     return other ? { ...done, otherBranch: other } : done
   }
-  /** 에이전트의 보고: 종결 조건 제안(proposed) 또는 결과(result). MCP report_task가 부른다 (10/21) */
+  /** 에이전트의 보고: 완료 조건 제안(proposed) 또는 결과(result). MCP report_task가 부른다 (10/21) */
   app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/report', replies(C.TaskOne), async (req): Promise<C.TaskOne> =>
     withBranch(req.params.rid, { task: reportTask(wbOf(req.params.rid), req.params.id, parseBody(C.ReportBody, req.body)) }))
   /** 지금 상태 한 줄 (10/30): MCP checkpoint_task가 부른다 */
@@ -211,7 +211,7 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     userOnly(req)
     return { task: saveOpinion(wbOf(req.params.rid), req.params.id, parseBody(C.OpinionBody, req.body)) }
   })
-  /** 끝낼 조건 확인 (주장 없는 작업) */
+  /** 완료 조건 확인 (주장 없는 작업) */
   app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/end-confirm', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
     userOnly(req)
     return { task: confirmEnd(wbOf(req.params.rid), req.params.id, parseBody(C.EndConfirmBody, req.body)) }

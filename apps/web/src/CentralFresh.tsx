@@ -9,6 +9,7 @@ import { agentChatsApi, CENTRAL_RID, type Chat } from './api'
 import { askConfirm } from './askText'
 import { useCmdEnter } from './cmdEnter'
 import { Dialog } from './parts/Dialog'
+import { ListArea } from './parts/ListArea'
 import { errorOf, useChatList } from './AgentChatParts'
 import { compactsOf, showLongBand } from './centralLong'
 import { t } from './i18n'
@@ -88,14 +89,14 @@ export function FreshDialog({ chat, onClose }: { chat: Chat; onClose(): void }) 
     onClose()
   }
   return (
-    <Dialog wide ui={chat.main ? '주 대화 새로 시작 창' : '중앙 새로 시작'} title={chat.main ? t('주 대화 새로 시작', 'Start the main conversation fresh') : t('중앙 대화 새로 시작', 'Start central fresh')} onClose={() => void close()} footer={<>
+    <Dialog wide ui={chat.main ? '주 대화 새로 시작' : '중앙 새로 시작'} title={chat.main ? t('주 대화 새로 시작', 'Start the main conversation fresh') : t('중앙 대화 새로 시작', 'Start central fresh')} onClose={() => void close()} footer={<>
       <Button onClick={() => void close()}>{t('취소', 'Cancel')}</Button>
       <Button primary data-tip={t('새로 시작 (⌘↵)', 'Start fresh (⌘↵)')} disabled={!draft || !text.trim() || sending} onClick={() => void start()}>{t('새로 시작', 'Start fresh')}</Button>
     </>}>
       <p className="muted ask-hint">{chat.main ? t('아래 요약이 새 주 대화의 첫 말이 됩니다. 이 대화는 지우지 않고 보관함에 두고 읽기만 합니다. 남길 것은 프로젝트 기록 · 할 일에 있는지 먼저 보세요.', 'The summary below becomes the first message of the new main conversation. This conversation is archived, not deleted, and becomes read-only. Make sure what should last is in the project records and to-dos.') : t('아래 요약이 새 중앙 대화의 첫 말이 됩니다. 하위 대화와 작업 현황은 새 중앙으로 옮기고, 이 대화는 지우지 않고 보관함에 둡니다.', 'The summary below becomes the first message of the new central conversation. Sub-conversations and work status move to it; this conversation is archived, not deleted.')}</p>
       <label className="field"><span>{t('넘길 요약', 'Summary to carry over')}</span>
-        <textarea className="ac-fresh-text" data-ui="넘길 요약" rows={16} value={draft ? text : t('요약을 모으는 중…', 'Gathering the summary…')} disabled={!draft || sending}
-          onChange={(e) => { const v = e.target.value; setText(v); if (draft) { if (v === draft.text) edits.delete(draft.id); else edits.set(draft.id, v) } }} onKeyDown={sendKey.onKeyDown} onCompositionEnd={sendKey.onCompositionEnd} /></label>
+        <ListArea className="ac-fresh-text" data-ui="넘길 요약" rows={16} value={draft ? text : t('요약을 모으는 중…', 'Gathering the summary…')} disabled={!draft || sending}
+          onText={(v) => { setText(v); if (draft) { if (v === draft.text) edits.delete(draft.id); else edits.set(draft.id, v) } }} onKeyDown={sendKey.onKeyDown} onCompositionEnd={sendKey.onCompositionEnd} /></label>
       {fail && <p className="ac-fresh-fail" role="alert">{fail}</p>}
     </Dialog>
   )

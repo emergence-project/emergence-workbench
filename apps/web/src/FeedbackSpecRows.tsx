@@ -10,6 +10,7 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import { LinkText, MemoText } from './memo'
 import { IconButton, TextButton } from './parts/Button'
+import { ListArea } from './parts/ListArea'
 
 /** 보고서 표의 한 줄: 왼쪽 회색 이름 칸. locked = 고치는 동안 흐린 칸 */
 export const Row = ({ name, ui, locked, children }: { name: string; ui?: string; locked?: boolean; children: ReactNode }) =>
@@ -41,7 +42,7 @@ export function EdField({ value, onChange, single, onEnter, label, className = '
 
 /** 고친 칸의 이름 (충돌 · 빈 값 알림) */
 export const editFieldName = (f: EditField): string =>
-  ({ title: t('제목', 'Title'), done_when: t('완료 조건', 'Done when'), scope: t('범위', 'Scope'), decided: t('정한 것', 'Decided') })[f]
+  ({ title: t('제목', 'Title'), done_when: t('완료 조건', 'Done condition'), scope: t('건드릴 영역', 'Areas'), decided: t('정한 것', 'Decided') })[f]
 
 /** 저장하지 못한 칸 표시: 새 판에서도 바뀌었거나 빈 값 */
 export const Clash = () => <span className="error-text fbp-clash" data-ui="고친 칸 충돌">{t('저장하지 못한 칸', 'Not saved')}</span>
@@ -71,15 +72,15 @@ export function SpecRows({ e, view, draft, setDraft, conflicts }: { e: FeedbackI
   return <>
     {!ed && <SinceReport e={e} />}
     {(view.done.length > 0 || ed) && (
-      <Row name={t('완료 조건', 'Done when')} ui="완료 조건">
+      <Row name={t('완료 조건', 'Done condition')} ui="완료 조건">
         <ol ref={list} className={`fbp-done${ed ? ' editing' : ''}`}>
           {ed
             ? ed.done.map((text, i) => (
               <li key={i} className="fbp-done-line">
                 <span className="fbp-done-box" aria-hidden>☐</span>
-                <EdField single value={text} label={t(`완료 조건 ${i + 1}`, `Done when ${i + 1}`)}
+                <EdField single value={text} label={t(`완료 조건 ${i + 1}`, `Done condition ${i + 1}`)}
                   onChange={(v) => setDone(ed.done.map((x, j) => (j === i ? v : x)))} onEnter={() => setDone([...ed.done.slice(0, i + 1), '', ...ed.done.slice(i + 1)], i + 1)} />
-                <IconButton type="button" sm className="fbp-done-x" data-ui="조건 제거" aria-label={t(`완료 조건 ${i + 1} 제거`, `Remove done when ${i + 1}`)} data-tip={t('제거', 'Remove')} onClick={() => setDone(ed.done.filter((_, j) => j !== i))}>{Icon.x}</IconButton>
+                <IconButton type="button" sm className="fbp-done-x" data-ui="조건 제거" aria-label={t(`완료 조건 ${i + 1} 제거`, `Remove done condition ${i + 1}`)} data-tip={t('제거', 'Remove')} onClick={() => setDone(ed.done.filter((_, j) => j !== i))}>{Icon.x}</IconButton>
               </li>
             ))
             : view.done.map((d, i) => {
@@ -100,7 +101,7 @@ export function SpecRows({ e, view, draft, setDraft, conflicts }: { e: FeedbackI
       </Row>
     )}
     {(view.scope || ed) && (
-      <Row name={t('범위', 'Scope')} ui="범위">
+      <Row name={t('건드릴 영역', 'Areas')} ui="범위">
         <table className="fbp-scope">
           <thead><tr><th>{t('바꾼다', 'Changes')}</th><th>{t('바꾸지 않는다', 'Keeps')}</th></tr></thead>
           <tbody><tr>
@@ -123,7 +124,7 @@ export function SpecRows({ e, view, draft, setDraft, conflicts }: { e: FeedbackI
       <Row name={t('정한 것', 'Decided')} ui="정한 것">
         {said.map((s) => <div key={s.at} className="fbp-said"><span className="muted">{whenOf(s.at)}</span> {t('나', 'Me')} {s.text}</div>)}
         {ed
-          ? <EdField value={ed.decided} label={t('정한 것', 'Decided')} onChange={(v) => setDraft({ ...ed, decided: v })} />
+          ? <ListArea grow className="fbp-ed" rows={1} data-ui="보고서 수정 칸" value={ed.decided} aria-label={t('정한 것', 'Decided')} onText={(v) => setDraft({ ...ed, decided: v })} />
           : view.decided && <div className="fbp-said"><span className="muted">{whenOf(view.decided.at)}</span> <MemoText text={view.decided.text} /></div>}
         {!ed && view.mine.has('decided') && <MineMark />}
         {ed && conflicts?.has('decided') && <Clash />}
@@ -132,17 +133,17 @@ export function SpecRows({ e, view, draft, setDraft, conflicts }: { e: FeedbackI
   </>
 }
 
-/** 작업 정보 (접힘): 대상 · 확인 방법. 에이전트는 접힘과 상관없이 이 칸을 늘 받는다 */
+/** 작업 정보 (접힘): 위치 · 검증. 에이전트는 접힘과 상관없이 이 칸을 늘 받는다 */
 export function WorkInfo({ st, locked }: { st: NonNullable<FeedbackItem['status']>; locked?: boolean }) {
   const [open, setOpen] = useState(false)
   if (!st.target && !st.verify) return null
   return (
     <Row name={t('작업 정보', 'Work info')} ui="작업 정보" locked={locked}>
-      <TextButton type="button" className="fbp-more-btn" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{t('대상 · 확인 방법', 'Target · how to check')} {open ? '⌄' : '›'}</TextButton>
+      <TextButton type="button" className="fbp-more-btn" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{t('위치 · 검증', 'Location · verification')} {open ? '⌄' : '›'}</TextButton>
       {open && (
         <div className="fbp-more">
-          {st.target && <div><b>{t('대상', 'Target')}</b><MemoText text={st.target} /></div>}
-          {st.verify && <div><b>{t('확인 방법', 'How to check')}</b><MemoText text={st.verify} /></div>}
+          {st.target && <div><b>{t('위치', 'Location')}</b><MemoText text={st.target} /></div>}
+          {st.verify && <div><b>{t('검증', 'Verification')}</b><MemoText text={st.verify} /></div>}
           <div className="muted">{t('에이전트는 접힘과 상관없이 이 칸을 늘 받습니다.', 'The agent always gets these, folded or not.')}</div>
         </div>
       )}
@@ -152,7 +153,7 @@ export function WorkInfo({ st, locked }: { st: NonNullable<FeedbackItem['status'
 
 /** 옛 양식: 완료 조건 · 범위 · 작업 정보가 없는 처리 기록 (결과 단계 · 끝남이면 그리지 않는다) */
 export const LegacyNote = () => (
-  <div className="fbp-legacy" data-ui="옛 양식">{t('옛 양식이라 완료 조건 · 범위 · 작업 정보가 없습니다. 진행하면 대화가 먼저 빈 칸을 채워 다음 판을 만든 뒤 일합니다.', 'This report is in the old format, without done-when, scope or work info. If you go ahead, the conversation first fills them in as the next version, then works.')}</div>
+  <div className="fbp-legacy" data-ui="옛 양식">{t('옛 양식이라 완료 조건 · 건드릴 영역 · 작업 정보가 없습니다. 진행하면 대화가 먼저 빈 칸을 채워 다음 판을 만든 뒤 일합니다.', 'This report is in the old format, without a done condition, areas or work info. If you go ahead, the conversation first fills them in as the next version, then works.')}</div>
 )
 
 /** 새 판 알림: 펼쳐 둔 동안 판이 바뀌면 한 줄. 누를 때 바꾼다(그 전엔 보던 판) */

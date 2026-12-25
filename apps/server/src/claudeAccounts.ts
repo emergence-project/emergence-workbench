@@ -9,7 +9,7 @@
  * - 대화 종류(중앙 · 피드백 · 앱 고치기 · 프로젝트)마다 계정을 고른다(claude-accounts.json). 대화마다 바꿀 수도 있다(agentChats settings).
  *   대화가 돌 계정은 한 규칙(accountOf, 12/1): 그 대화에서 직접 고른 계정 → 대화 종류의 계정 → 이 컴퓨터. 고르지 않은 열린 대화는 종류의 계정을 바꾸면
  *   다음 차례부터 따라간다(만들 때 복사해 굳히지 않는다). 계정이 바뀌면 그 대화의 세션 파일을 새 계정 폴더로 옮겨 적어 앞 내용을 이어 간다(moveSession).
- * - 한도가 차도 다른 계정으로 저절로 넘어가지 않는다: 그 차례가 오류로 멈추고 이유가 보인다.
+ * - 한도가 차면 「이어서 할 계정」(nextAccounts.ts, 사용자가 정한 차례)의 다음 계정이 잇고, 없으면 풀릴 때 이어 간다 (명세 137, agentNextChats.ts).
  * - Codex도 같은 방식 (11/20 시안 4절): codex-accounts/<id>/를 CODEX_HOME으로, 로그인은 `codex login`(브라우저에서 끝남, 코드 없음).
  *   대화를 다른 계정으로 옮기면 그 세션의 rollout 파일을 새 폴더로 복사한다. 처음 더할 때 이 컴퓨터의 config.toml(모델 등 설정)을 복사해 둔다.
  * - 계정 줄마다 5시간 · 이번 주 한도 (agentLimits.ts): 그 에이전트가 남긴 마지막 사용 정보. 못 읽으면 없음.
@@ -25,9 +25,9 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 import { accountKindOf, convKindOf, kindVia, type KindChat } from '@rw/core'
 import { ACCOUNT_ROLES, DEFAULT_ACCOUNT, KIND_ACCOUNT, type AccountRole, type ClaudeAccountRow, type ClaudeAccounts as State } from '@rw/core/contract/claudeAccounts'
-import { claudeAccount, codexAccount, type Account } from './agentAccounts.js'
+import { claudeAccount, claudePaid, codexAccount, codexPaid, type Account } from './agentAccounts.js'
 import type { UsageRow } from '@rw/core/contract/agentChats'
-import { claudeLimits, codexLimits, saveClaudeLimits, type Limits } from './agentLimits.js'
+import { claudeExtra, claudeExtraAt, claudeLimits, codexCredits, codexLimits, saveClaudeLimits, type Limits } from './agentLimits.js'
 import { claudeSpend } from './agentSpend.js'
 import { claudeEnv, claudeExecutable, setClaudeBaseDir } from './ask.js'
 import { stopChild } from './childStop.js'
@@ -166,6 +166,22 @@ export class ClaudeAccounts {
     return path.join(this.configDir, this.spec.folder, id)
   }
 
+  /** 쓴 만큼 돈을 낼 수 있어 일을 저절로 넘기지 않는 계정이면 그 이유 (명세 137). 모르는 계정이면 확인하지 못한 것으로. within = 추가 사용량 · 크레딧의 답을 믿는 시간 (agentAccounts.ts claudePaid · codexPaid) */
+  paid(id: string, within?: number): string | undefined {
+    const dir = this.dirOf(id)
+    if (id !== DEFAULT_ACCOUNT && !dir) return t('없는 계정입니다', 'No such account')
+    const home = dir ?? this.spec.defaultDir(this.opts.home)
+    if (this.kind === 'claude') return this.read().accounts.find((a) => a.id === id)?.type === 'console' ? t('쓴 만큼 돈을 내는 콘솔 계정입니다', 'This is a Console account billed by usage') : claudePaid({ home: this.home, ...(dir && { dir }), extra: claudeExtra(home, within) })
+    return codexPaid(home, { credits: codexCredits(home, within) })
+  }
+  private homeOf(id: string): string { return this.dirOf(id) ?? this.spec.defaultDir(this.opts.home) }
+  /** 앞에 읽지 못해 미뤄 두었어도 다음 refreshLimits에서 바로 읽는다 */
+  askSoon(id: string): void { this.nextTry.delete(id) }
+  /** 추가 사용량(Codex는 크레딧)의 답이 within보다 오래됐거나 묻지 않았나 */
+  extraStale(id: string, within?: number): boolean { const home = this.homeOf(id); return (this.kind === 'claude' ? claudeExtra(home, within) : codexCredits(home, within)) === undefined }
+  /** 두 창을 다 본 사용량을 마지막으로 읽은 때 (ms). 대화 중의 rate_limit_event는 한 창씩만 오므로 Claude는 물어본 때로 본다 */
+  readAt(id: string): number { const home = this.homeOf(id); return (this.kind === 'claude' ? claudeExtraAt(home) : Date.parse(codexLimits(home)?.at ?? '')) || 0 }
+
   /** 더한 계정의 만료 표시를 적거나 지운다. 바뀔 때만 파일을 쓴다. 기기 기본 로그인 · 모르는 폴더면 undefined */
   private mark(dir: string | undefined, expired: boolean): string | undefined {
     if (!dir) return undefined
@@ -267,19 +283,21 @@ export class ClaudeAccounts {
   /** 계정마다 다음에 물어도 되는 때와 그때의 기다림 (못 받으면 기다림을 두 배로, 6시간까지) */
   private nextTry = new Map<string, { at: number; wait: number }>()
   /**
-   * 한도가 비었거나 every보다 오래된 로그인한 Claude 계정만 뒤에서 /usage 자료로 채운다 (11/30 피드백 「계정」: 계정 목록이 비어 있었다).
+   * 한도가 비었거나 every보다 오래된 로그인한 계정만 뒤에서 채운다: Claude는 /usage 자료로, Codex는 app-server에 물어(codexUsage.ts, 명세 137) (11/30 피드백 「계정」: 계정 목록이 비어 있었다).
    * 대화 중의 rate_limit_event는 값이 바뀔 때 한 창씩, 비율(utilization)은 한도 가까이에서만 실어 와서, 한도에서 먼 계정은 /usage를 치기 전까지 늘 비었다.
    * 기다리지 않는다. 묻기마다 Claude Code를 잠깐 띄우므로(토큰은 쓰지 않음) 한 차례 안에서도 계정을 하나씩 차례로 묻고, 두 차례가 겹치지 않는다(검토 「한 번에 하나」).
    * read가 던지거나(SDK의 실험판 물음이 없어지거나 이름이 바뀜) 아무것도 돌려주지 않으면 한도는 그대로 두고, 그 계정은 every부터 두 배씩 6시간까지 쉬었다 다시 묻는다.
    * 하나라도 채우면 filled를 부른다 (화면에 알림). true = 물음을 시작함
    */
   refreshLimits(read: ((env: Record<string, string>) => Promise<Limits | undefined>) | undefined, filled?: () => void, every = 30 * 60_000, now = () => Date.now()): boolean {
-    if (!read || this.kind !== 'claude' || this.refreshing || this.closing) return false
+    if (!read || this.refreshing || this.closing) return false
     const t0 = now()
-    const due = this.state().accounts.filter((a) => a.login && !a.spend && (!a.limits || t0 - Date.parse(a.limits.at) > every) && (this.nextTry.get(a.id)?.at ?? -Infinity) <= t0)
+    // 대화 중의 rate_limit_event는 사용량만 새로 적는다: 추가 사용량의 답도 every보다 오래됐으면 묻는다 (명세 137)
+    const old = (at: number | undefined) => at === undefined || t0 - at > every
+    const due = this.state().accounts.filter((a) => a.login && !a.spend && (!a.limits || old(Date.parse(a.limits.at)) || old(claudeExtraAt(this.homeOf(a.id)))) && (this.nextTry.get(a.id)?.at ?? -Infinity) <= t0)
     if (!due.length) return false
     const one = async (id: string): Promise<boolean> => {
-      const dir = this.dirOf(id) ?? this.spec.defaultDir(this.opts.home)
+      const dir = this.homeOf(id)
       let got: Limits | undefined
       try { got = await read(this.usageEnv(id)) } catch { got = undefined }
       if (this.closing) return false
@@ -448,13 +466,19 @@ export const roleOf = (c: KindChat): AccountRole => accountKindOf(convKindOf(c))
 const kindAccount = (accounts: ClaudeAccounts, c: KindChat): string | undefined => { const role = roleOf(c); return accounts.forRole(role, kindVia(role, c)) }
 
 /** 계정 규칙이 보는 대화의 칸. account = 지금 도는(세션 파일이 있는) 계정, accountBy = 직접 골랐나 · 종류를 따르나 */
-interface Runs extends KindChat { agent: string; account?: string; accountBy?: 'pick' | 'kind'; sessionId?: string }
+interface Runs extends KindChat { agent: string; account?: string; accountBy?: 'pick' | 'kind'; sessionId?: string; movedFrom?: MovedFrom }
+/** 앱이 저절로 옮긴 것 (명세 137, moveAccount): id = 옮기기 전의 계정, to = 옮긴 계정, kind = 옮길 때 그 종류의 계정 */
+export interface MovedFrom { id: string; to: string; kind: string }
+/** 앱이 옮긴 계정에 그대로 있나: 옮긴 뒤로 종류의 계정도 이 대화의 계정도 바뀌지 않았고, 옮긴 계정이 남아 있다 */
+const staysMoved = (accounts: ClaudeAccounts, c: Runs, kind: string | undefined): boolean =>
+  !!c.movedFrom && c.movedFrom.to === (c.account ?? DEFAULT_ACCOUNT) && c.movedFrom.kind === (kind ?? DEFAULT_ACCOUNT) && (c.movedFrom.to === DEFAULT_ACCOUNT || !!accounts.dirOf(c.movedFrom.to))
 
 /**
  * 대화가 돌 계정 — 한 규칙 (12/1 피드백 「대화 종류별 계정이 열린 대화에 적용되지 않음」):
  * 그 대화에서 직접 고른 계정 → 대화 종류별 계정(고르지 않은 종류는 기본 계정) → 이 컴퓨터. 직접 고른 계정이 지워졌으면 다음 단계로 내려간다.
  * 12/1 전에 만든 대화(accountBy 없음)는 계정이 비었거나 지금 그 종류의 계정과 같으면 종류를 따르는 것으로, 다르면 직접 고른 것으로 본다
- * (그때는 만들 때 종류의 계정을 복사해 굳혔다: 다른 계정을 저절로 바꾸지 않는다). Claude · Codex 대화가 아니면 undefined. id 없음 = 이 컴퓨터
+ * (그때는 만들 때 종류의 계정을 복사해 굳혔다: 다른 계정을 저절로 바꾸지 않는다).
+ * 종류를 따르는 대화를 앱이 한도 때문에 옮겼으면(movedFrom), 종류의 계정을 바꾸기 전까지 옮긴 계정에 둔다. Claude · Codex 대화가 아니면 undefined. id 없음 = 이 컴퓨터
  */
 export function accountOf(book: AccountBook | undefined, c: Runs): { id?: string; by: 'pick' | 'kind' } | undefined {
   const accounts = bookFor(book, c.agent)
@@ -463,7 +487,8 @@ export function accountOf(book: AccountBook | undefined, c: Runs): { id?: string
   const now = c.account === DEFAULT_ACCOUNT ? undefined : c.account
   const by = c.accountBy ?? (now && now !== kind ? 'pick' : 'kind')
   if (by === 'pick' && (!now || accounts.dirOf(now))) return { ...(now && { id: now }), by }
-  return { ...(kind && { id: kind }), by: 'kind' }
+  const id = by === 'kind' && staysMoved(accounts, c, kind) ? now : kind
+  return { ...(id && { id }), by: 'kind' }
 }
 
 /**
@@ -475,6 +500,8 @@ export function syncAccount(c: Runs, book: AccountBook | undefined): boolean {
   if (!accounts || !want) return false
   const from = c.account === DEFAULT_ACCOUNT ? undefined : c.account
   let changed = c.accountBy !== want.by || from !== c.account
+  // 종류의 계정이 바뀌어 옮긴 것이 끝났다: 되돌려도 옛 표시로 옮긴 계정에 머물지 않게
+  if (want.by === 'kind' && c.movedFrom && !staysMoved(accounts, c, kindAccount(accounts, c))) { delete c.movedFrom; changed = true }
   c.accountBy = want.by
   if (want.id !== from) {
     if (c.sessionId && !((!from || accounts.dirOf(from)) && accounts.carry(from, want.id, c.sessionId))) delete c.sessionId
@@ -507,6 +534,16 @@ export function switchAccount(c: Runs & { state: string }, id: string, book: Acc
   if (to !== from && (c.state === 'running' || c.state === 'queued')) throw new WorkbenchError(409, t('일하는 중에는 계정을 바꾸지 않습니다. 이 차례가 끝난 뒤 바꾸세요', 'Not while working; switch after this turn ends'))
   if (to !== from && c.sessionId && !accounts.carry(from, to, c.sessionId)) delete c.sessionId
   c.accountBy = by
+  delete c.movedFrom
   if (to) c.account = to
   else delete c.account
+}
+
+/** 앱이 한도 때문에 저절로 옮긴다 (명세 137): 직접 고른 것인지 종류를 따르는 것인지는 앞의 것을 남긴다. from = 돌아갈 수 있는 계정 (새 대화면 to) */
+export function moveAccount(c: Runs & { state: string }, to: string, book: AccountBook | undefined, from = c.account ?? DEFAULT_ACCOUNT): void {
+  const accounts = bookFor(book, c.agent), by = accountOf(book, c)?.by
+  switchAccount(c, to, book)
+  if (!accounts || !by) return
+  c.accountBy = by
+  c.movedFrom = { id: from, to, kind: kindAccount(accounts, c) ?? DEFAULT_ACCOUNT }
 }

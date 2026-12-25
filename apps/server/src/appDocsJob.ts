@@ -1,0 +1,178 @@
+/**
+ * 앱 문서에서 사용자가 고친 것 하나(일)의 기록과, 그 일로 여는 PR의 글 (명세 133 PR 5, appDocsWrite.ts에서 나눔). 고위험: 저절로 합치는 길의 한쪽이다.
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import { docHunks, mergeDoc, oneLineWords, setFront } from '@rw/core'
+import type { Chat, NewChatBody } from '@rw/core/contract/agentChats'
+import type { AppDocWrite } from '@rw/core/contract/appDocs'
+import type { SpecClaims } from '@rw/core/contract/appSpecs'
+import { z } from 'zod'
+import { writePlace } from './agentPlaces.js'
+import { DOC_PR, savedLine, sha256 } from './appDocsApproval.js'
+import type { AppWork } from './appWorktree.js'
+import { gitBuffer, git, GIT_TIMEOUT } from './git.js'
+import { highRiskFiles } from './highRisk.js'
+import { t } from './i18n.js'
+import { WorkbenchError } from './workbench.js'
+
+export const Note = z.object({ text: z.string(), /** 맡은 대화가 없으면 새 대화를 연다 (답) */ open: z.boolean(), /** 답한 할 일: 그 할 일을 맡은 대화에 보낸다 */ todo: z.object({ id: z.string(), title: z.string() }).optional(), /** main에 합친 뒤에만 전한다 (승인): 합치지 못하면 전하지 않는다 */ merged: z.boolean().optional() })
+export const Job = z.object({
+  id: z.string(), path: z.string(), from: z.string().nullable(), title: z.string(), locked: z.boolean(),
+  files: z.record(z.string(), z.object({ before: z.string(), after: z.string() })),
+  state: z.enum(['queued', 'opening', 'waiting', 'briefing', 'blocked', 'changed', 'told', 'merged']),
+  did: z.array(z.enum(['save', 'approve', 'cancel', 'answer', 'done', 'add', 'idea', 'front', 'words', 'undo', 'compare'])),
+  /** PR 설명의 줄들과 허락 줄에 적을 말 */
+  lines: z.array(z.string()), permits: z.array(z.string()), notes: z.array(Note),
+  dir: z.string(), branch: z.string(),
+  /** 마지막에 올린 글들의 해시. 지금 글과 다르면 다시 올린다 */
+  pushed: z.string().nullable(), pr: z.object({ number: z.number(), url: z.string() }).nullable(),
+  error: z.string().nullable(), chat: z.string().nullable(), at: z.string(),
+  /** 합친 글을 이 컴퓨터가 받았다: 이제 main의 글을 그대로 보인다 */
+  landed: z.boolean().default(false),
+  /** 다섯 칸이 승인한 글에서 사용자의 저장만큼만 달라진 글들: PR에 그 칸의 해시를 적는다 (appDocsApproval.ts savedLine). 다른 것이 섞이면 뺀다 */
+  saved: z.array(z.string()).default([]),
+  /** PR을 보는 사이를 벌리는 데 쓴다: 이 상태가 된 때 · 마지막으로 본 때 · 이레가 지나 그만 봄 */
+  since: z.string().default(''), looked: z.string().default(''), stopped: z.boolean().default(false),
+})
+export type Job = z.infer<typeof Job>
+export const Store = z.object({ jobs: z.array(Job), /** 할 일 · 답을 맡은 대화: 할 일 id나 글의 경로 → 대화 id */ takes: z.record(z.string(), z.string()) })
+export type Did = Job['did'][number]
+/** 앱 문서가 보는 대화의 칸 */
+export type DocChat = Pick<Chat, 'id' | 'state' | 'items' | 'merged'>
+/** 앱 문서가 쓰는 대화의 일 */
+export interface DocChats {
+  get(id: string): DocChat
+  send(id: string, m: { text: string }): unknown
+  create(b: NewChatBody, link?: { typed?: boolean; opened?: { id: string; dir: string; branch: string; pr?: { number: number; url: string }; diffSeen: Record<string, string> } }): DocChat
+  specClaims(): Promise<SpecClaims>
+}
+
+/** 앱이 견준 결과를 적는 일: 사용자가 한 것이 아니라 잃을 말이 없다 */
+export const byApp = (j: Job) => j.did.every((x) => x === 'compare')
+/** PR 없이 맡긴 대화만 적힌 일은 보낼 이도 볼 PR도 없어 멈춘다 (12/25 전에 적힌 것에 있다): 앱이 PR을 연다 */
+export const unstick = (j: Job): Job => (j.chat && !j.pr && !['told', 'changed', 'merged'].includes(j.state) ? { ...j, chat: null, state: 'opening', looked: '', stopped: false } : j)
+
+/** 견준 결과를 적는 PR의 제목 끝 */
+export const COMPARED_TITLE = '견준 결과를 적음'
+const REGULAR = 0o170000
+/** 고칠 수 있는 자리: 저장소 안의 보통 파일. 링크나 폴더 밖이면 던진다 */
+export function safeFile(dir: string, rel: string): string {
+  const file = path.join(dir, rel), bad = () => new WorkbenchError(400, t(`고칠 수 없는 자리입니다: ${rel}`, `This place cannot be edited: ${rel}`))
+  if (path.isAbsolute(rel) || rel.split(/[/\\]/).some((s) => s === '..' || s === '.' || s === '' || s === '.git') || !writePlace(dir, [file])) throw bad()
+  let st: fs.Stats
+  try { st = fs.lstatSync(file) } catch { throw bad() }
+  if (!st.isFile() || (st.mode & REGULAR) !== 0o100000 || fs.realpathSync(file) !== path.join(fs.realpathSync(dir), rel)) throw bad()
+  return file
+}
+export const digest = (j: Job) => sha256(Object.entries(j.files).sort(([a], [b]) => (a < b ? -1 : 1)).map(([p, f]) => `${p}\0${f.after}`).join('\0'))
+export const messageOf = (e: unknown) => {
+  const err: unknown = e && typeof e === 'object' ? Reflect.get(e, 'stderr') : undefined
+  return (typeof err === 'string' && err.trim() ? err.trim() : e instanceof Error ? e.message : String(e)).slice(0, 1000)
+}
+/** 받은 글 위에 고침을 얹는다. but = 얹지 않을 일 (그 일이 얹힐 글을 볼 때) */
+export const overlay = (jobs: Job[], p: string, text: string, from: string | null, but?: Job): string => {
+  let out = text
+  // 합친 글은 이 컴퓨터가 새 main을 받을 때까지 얹어 둔다
+  for (const j of jobs) {
+    const f = j.files[p]
+    if (!f || j === but || j.landed || j.state === 'changed' || j.from !== from) continue
+    if (out === f.before) out = f.after
+    else if (j.state !== 'merged' && j.state !== 'told' && out !== f.after) { const m = mergeDoc(f.before, f.after, out); if (!m.missed.length) out = m.text }
+  }
+  return out
+}
+/** 화면에 주는 꼴 */
+export const wireOf = (j: Job, jobs: Job[]): AppDocWrite => ({
+  id: j.id, path: j.path, files: Object.keys(j.files), state: j.state, did: j.did, locked: j.locked, highRisk: highRiskFiles(Object.keys(j.files)).length > 0, pr: j.pr, error: j.error, chat: j.chat, at: j.at, ...(j.from && { from: j.from }),
+  undo: j.state === 'merged' && !jobs.some((x) => x !== j && x.at > j.at && x.path in j.files),
+})
+export const diffOf = (a: string, b: string) => docHunks(a, b).map((h) => [...h.del.map((l) => `- ${l}`), ...h.add.map((l) => `+ ${l}`)].join('\n')).join('\n…\n')
+const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR
+/** PR을 다시 보기까지: 처음 30분은 부를 때마다, 하루까지는 10분, 그 뒤는 한 시간에 한 번. 이레가 지나면 그만 본다 */
+const gapOf = (age: number) => (age < 30 * MIN ? 0 : age < DAY ? 10 * MIN : HOUR)
+export const STOP = 7 * DAY
+export const sinceOf = (j: Job) => Date.parse(j.since || j.at)
+/** 지금 PR을 볼 때인가 */
+export const isDue = (j: Job, now: number) => !j.stopped && (!j.looked || now - Date.parse(j.looked) >= gapOf(now - sinceOf(j)))
+
+/** 그 폴더가 받은 main의 글. 바로 가기는 글이 아니다 */
+export const mainText = async (dir: string, p: string): Promise<string | null> => {
+  const m = /^(\d+) blob ([0-9a-f]+)\t/.exec(await git(dir, ['ls-tree', 'refs/remotes/origin/main', '--', p], { timeout: GIT_TIMEOUT.read }))
+  return m && m[1] !== '120000' ? (await blob(dir, m[2]!)) : null
+}
+const blob = (dir: string, sha: string) => gitBuffer(dir, ['cat-file', 'blob', sha], { timeout: GIT_TIMEOUT.read }).then((b) => b.toString('utf8'))
+export const nul = (s: string) => s.split('\0').filter(Boolean)
+
+/** 브랜치를 지우면 GitHub가 그 PR을 닫는다. 앱이 올린 커밋일 때만 지운다. 아니면 사용자가 GitHub에서 닫는 길을 알린다 */
+export async function closePr(j: Job): Promise<void> {
+  const mine = () => new WorkbenchError(409, t(`앱이 PR${j.pr ? ` #${j.pr.number}` : ''}을 닫지 못했습니다. 앱이 올리지 않은 커밋이 있거나 작업 폴더가 없습니다. GitHub에서 PR을 닫은 뒤 다시 누르세요`, `The app could not close pull request${j.pr ? ` #${j.pr.number}` : ''}: it has a commit the app did not push, or its work folder is gone. Close the pull request on GitHub, then press again`))
+  if (!hasDir(j)) throw mine()
+  const head = await git(j.dir, ['rev-parse', 'HEAD'], { timeout: GIT_TIMEOUT.read })
+  try { await git(j.dir, ['push', `--force-with-lease=refs/heads/${j.branch}:${head}`, 'origin', `:refs/heads/${j.branch}`]) } catch (e) { throw /stale info|rejected/.test(messageOf(e)) ? mine() : e }
+}
+export const hasDir = (j: Job) => fs.existsSync(path.join(j.dir, '.git'))
+/** 올린 적이 있는가: 올린 뒤 PR의 번호를 적기 전에 앱이 멈췄을 수 있다 */
+export const wasPushed = async (j: Job) => !!j.pr || (hasDir(j) && !!await git(j.dir, ['rev-parse', '--verify', '-q', `refs/remotes/origin/${j.branch}`], { timeout: GIT_TIMEOUT.read }).catch(() => ''))
+
+/** 맡은 대화에 줄을 전하는 말. more = 그 줄에 붙는 조건 */
+export const tellText = (line: string, files: { path: string; before: string; after: string }[], more?: string) => {
+  const names = files.map((f) => f.path).join(', '), diff = files.map((f) => `${files.length > 1 ? `${f.path}\n` : ''}${diffOf(f.before, f.after)}`).join('\n\n')
+  return `${t(`사용자가 앱 문서에서 이 글에 한 일입니다: ${line}`, `The user did this to the doc in App docs: ${line}`)}\n${t(`이 대화가 고치고 있는 ${names}에 아래 줄을 그대로 넣어 주세요. 다른 줄은 바꾸지 않습니다.`, `Please put the lines below into ${names}, which this conversation is editing. Change no other line.`)}${more ? `\n${more}` : ''}\n\n\`\`\`diff\n${diff}\n\`\`\``
+}
+/** 승인 줄에 붙는 조건: 그 대화의 PR이 합쳐져야 승인이고, 다섯 칸은 승인한 글과 같아야 한다 */
+export const approveTell = (commit: string) => t(`이 줄은 이 대화의 PR이 합쳐지기 전에는 승인이 아닙니다. 「내가 읽을 것」 · 목표 · 완료 조건 · 하지 않을 것 · 건드릴 영역이 커밋 \`${commit.slice(0, 12)}\`의 글과 다르면 이 줄을 넣지 말고 사용자에게 알려 주세요.`, `This line is not an approval until your pull request is merged. If "For me to read", the goal, conditions, exclusions or areas differ from the text at commit \`${commit.slice(0, 12)}\`, do not put it in; tell the user.`)
+/** 전한 줄을 사용자가 버렸다 */
+export const dropText = (j: Job) => t(`사용자가 앞서 앱 문서에서 전한 줄을 버렸습니다: ${j.lines.at(-1)}. 아직 ${Object.keys(j.files).join(', ')}에 넣지 않았으면 넣지 마세요.`, `The user discarded the lines sent from App docs: ${j.lines.at(-1)}. If you have not put them into ${Object.keys(j.files).join(', ')} yet, do not.`)
+/** 맡은 대화에 알리는 말: 직접 고침 · 답 · 승인 · 승인 취소 */
+export const editedText = (p: string, diff: string) => `${t(`사용자가 맡고 있는 명세를 직접 고쳤습니다: ${p}. 합친 뒤 새 글을 읽고 이어 가세요.`, `The user edited the spec you have: ${p}. Read the new text after it is merged, then go on.`)}\n\n\`\`\`diff\n${diff}\n\`\`\``
+export const answerText = (p: string, todo: string | undefined, q: string, said: string) => `${t('사용자가 물음에 답했습니다.', 'The user answered a question.')}\n${t('글', 'Doc')}: ${p}${todo ? ` · ${todo}` : ''}\n${t('물음', 'Question')}: ${q}\n${t('답', 'Answer')}: ${said}\n${t('답은 앱이 그 글에 적었습니다. 이 답으로 이어서 해 주세요.', 'The app wrote the answer in that doc. Please go on with it.')}`
+export const approvedText = (p: string) => t(`사용자가 앱에서 「승인」을 눌렀습니다: ${p}. 승인은 앱이 그 글에 적었습니다. 이어서 해 주세요.`, `The user pressed "Approve" in the app: ${p}. The app wrote the approval in that doc. Please go on.`)
+export const cancelText = (p: string) => t(`사용자가 승인을 취소했습니다: ${p}. 다시 승인할 때까지 이 명세의 일을 멈추세요. 이 명세의 PR은 합쳐지지 않습니다.`, `The user withdrew the approval: ${p}. Stop work on this spec until it is approved again. Its pull requests will not be merged.`)
+/** 앞에 한 일 때문에 지금 적지 못하는 까닭 */
+export const notPutYet = () => new WorkbenchError(409, t('대화에 전한 앞의 고침이 아직 이 글에 없습니다. 그 대화가 넣은 뒤 다시 누르거나, 글 위의 알림에서 버리세요', 'The earlier change you sent to the conversation is not in this doc yet. Press again after the conversation puts it in, or discard it from the notice above the doc'))
+export const notFitting = () => new WorkbenchError(409, t('앞에 저장한 것이 바뀐 글에 맞지 않아 이번 것은 아직 적지 않았습니다. 앞의 글은 글 위의 알림에 남겼습니다. 이 저장은 다시 누르면 됩니다', 'This was not written yet, because your earlier change does not fit the changed doc. The earlier text is kept in the notice above the doc. Press again to save this one'))
+export const taken = (merging: boolean) => new WorkbenchError(409, merging ? t('앞의 고침을 합치는 중입니다. 잠시 뒤 다시 누르세요', 'The earlier change is being merged. Try again in a moment') : t('이 글의 PR을 에이전트에게 맡겼습니다. 끝난 뒤 다시 고치거나, 글 위의 알림에서 버리세요', 'An agent has the pull request of this doc. Edit again when it is done, or discard it from the notice above the doc'))
+export const notPublic = (secret: string) => new WorkbenchError(400, t(`공개 저장소에 올리지 않는 글이 있습니다: ${secret}. 이 컴퓨터의 경로와 대화의 링크를 빼세요`, `Some text must not go to the public repository: ${secret}. Remove paths of this computer and links to conversations`))
+export const alreadyMerged = () => new WorkbenchError(409, t('그 PR은 이미 합쳤습니다. 되돌리려면 「되돌리기」를 누르세요', 'That pull request is already merged. Press Undo to go back'))
+export const stoppedWhy = () => t('이레 동안 끝나지 않아 더 보지 않습니다. 「다시 시도」를 누르면 다시 봅니다', 'It did not finish in seven days, so the app stopped looking. Press "Try again" to look again')
+export const otherPr = (p: string) => new WorkbenchError(409, t(`함께 고친 다른 PR이 아직 끝나지 않았습니다: ${p}`, `Another pull request that changes it is not finished yet: ${p}`))
+export const outsideDraft = () => new WorkbenchError(409, t('앱 밖의 에이전트가 쓰고 있는 초안입니다. 그 에이전트에게 말하거나, 합친 뒤에 누르세요', 'An agent outside the app is writing this draft. Tell that agent, or press after it is merged'))
+/** 속성을 바꾼 글 */
+export const front = (text: string, fields: Parameters<typeof setFront>[1]): string => {
+  try { return setFront(text, fields) } catch { throw new WorkbenchError(409, t('속성의 값이 여러 줄이라 여기서 고칠 수 없습니다. 에이전트에게 말해 고칩니다', 'A property has a value of several lines, so it cannot be edited here. Ask an agent to change it')) }
+}
+/** 막힌 PR이나 브리핑할 PR을 맡기는 말 */
+export const handText = (j: Job, n: number) => (j.state === 'briefing'
+  ? t(`앱 문서에서 고친 고위험 글의 PR #${n}입니다. 독립 검토를 받고, 바꾼 것 · 검토가 찾은 것 · 남은 위험을 브리핑해 주세요. 합치기는 제가 허락한 뒤에 합니다.`, `This is pull request #${n}, a high-risk doc changed in App docs. Get an independent review and brief me on what changed, what the review found and the remaining risk. Merge only after I allow it.`)
+  : t(`앱 문서에서 고친 글의 PR #${n}이 막혔습니다: ${j.error ?? ''}\n쓴 글의 뜻은 바꾸지 말고 막힌 것만 고쳐 다시 올려 주세요. 글: ${Object.keys(j.files).join(', ')}`, `Pull request #${n} of a doc changed in App docs is blocked: ${j.error ?? ''}\nFix only what blocks it, without changing what the text says, and submit again. Doc: ${Object.keys(j.files).join(', ')}`))
+
+/** PR 설명의 한 줄에 넣을 사용자의 말: 주석이나 사람을 부르는 말이 되지 않게 */
+export const quoted = (s: string) => oneLineWords(s).replace(/[<>`]/g, '').replace(/@/g, '(at)').slice(0, 1000)
+
+/** PR의 설명. 저장한 칸의 해시는 합친 커밋에 남아 그 저장이 사용자의 것임을 보인다 */
+export const bodyOf = (j: Job): string => {
+  const files = Object.keys(j.files), risky = highRiskFiles(files), about = files.some((f) => f.startsWith('docs/about/'))
+  return [
+    j.did.every((x) => x === 'compare') ? '승인하기 전에 다른 에이전트가 견준 결과를 앱이 적은 PR입니다.' : '사용자가 앱 문서 화면에서 한 일로 앱이 연 PR입니다.', '',
+    ...j.lines.map((l) => `- ${l}`), ...files.map((f) => `- 바꾼 글: \`${f}\``), '',
+    ...j.saved.flatMap((p) => { const f = j.files[p]; return f ? [savedLine(p, f.after)] : [] }),
+    ...(j.permits.length ? [`허락: ${j.permits.join(' · ')}`] : []),
+    ...(about ? [] : ['소개: 그대로 — 앱 문서의 글만 고쳐 앱의 동작은 바뀌지 않음']),
+    ...(risky.length ? [`High-risk area: ${risky.join(', ')}`] : []),
+    'Not done: 독립 검토를 받지 않음',
+  ].join('\n')
+}
+export const titleOf = (j: Job): string => {
+  const last = j.did.at(-1)!, what: Record<Did, string> = { save: '고침', front: '속성을 고침', words: '고침', approve: '승인함', idea: '승인함', cancel: '승인을 취소함', answer: '물음에 답함', done: '끝낸 일을 지움', add: '할 일을 더함', undo: '앞의 글로 되돌림', compare: COMPARED_TITLE }
+  return `${DOC_PR}${quoted(j.title).slice(0, 80)}」 ${what[last]}`
+}
+
+/** 합치기 앞에 승인 취소를 본다. 판정과 합치는 길은 그대로다 */
+export function holdCancelled(work: AppWork, held: (branch: string) => Promise<string | null>): AppWork {
+  return { ...work, async merge(dir, branch, o) {
+    const p = await held(branch)
+    if (p) throw new WorkbenchError(409, t(`사용자가 승인을 취소한 명세의 PR이라 합치지 않습니다: ${p}. 다시 승인한 뒤 합치세요`, `The user withdrew the approval of this spec, so its pull request is not merged: ${p}. Merge after it is approved again`))
+    return work.merge(dir, branch, o)
+  } }
+}

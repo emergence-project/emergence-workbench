@@ -25,6 +25,7 @@ export interface MainHost {
   hold(b: NewChatBody): Chat
   /** 만들고 바로 돌린다 (prompt = 에이전트가 받는 첫 지시) */
   make(b: NewChatBody, prompt: string): Chat
+  /** 앱이 쓴 글을 보낸다 (작업 설명이 내 말로 세지 않는다: SendBody app) */
   send(id: string, text: string, prompt: string): Chat
   remove(id: string): void
   /** 보관함에 넣기 · 꺼내기 (사용자가 누른 것과 같은 길: 세션 닫기 · 요약) */

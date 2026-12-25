@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { agentChatsApi, api } from './api'
 import { notifyOn, notifyPermission, setNotifyOn } from './AgentChats'
 import { feedbackNotifyOn, setFeedbackNotifyOn } from './feedbackNotify'
+import { playChime, setSoundOn, soundOn } from './chatSound'
 import { AgentPrefs, locked } from './AgentPrefs'
 import { PermSteps } from './AgentPermSteps'
 import { AgentLimits } from './AgentLimits'
@@ -134,9 +135,12 @@ function AgentNotify() {
   const ask = (v: boolean) => { if (v && perm === 'default') void Notification.requestPermission().then(setPerm) }
   const pick = (v: boolean) => { setOn(v); setNotifyOn(v); ask(v) }
   const pickFb = (v: boolean) => { setFb(v); setFeedbackNotifyOn(v); ask(v) }
+  const [sound, setSound] = useState(soundOn)
+  const [muted, setMuted] = useState(false)
+  const pickSound = (v: boolean) => { setSound(v); setSoundOn(v); if (v) void playChime().then((ok) => setMuted(!ok)) }
   return (<>
     <h3 className="set-h3">{t('알림', 'Notifications')}</h3>
-    <div className="set-rows">
+    <div className="set-rows" data-ui="알림">
       <SetRow ui="대화 알림" name={t('대화 알림', 'Conversation alerts')} desc={t('에이전트가 답을 마치거나 나를 기다리면 맥 알림을 띄웁니다.', 'A Mac notification when an agent finishes or waits for you.')}
         note={<>
           {(on || admin && fb) && perm === 'denied' && <div className="error-text">{t('브라우저가 이 앱의 알림을 막았습니다. 주소 입력란 왼쪽의 사이트 설정에서 알림을 허락하세요.', 'The browser blocks notifications for this app. Allow them in the site settings left of the address bar.')}</div>}
@@ -150,6 +154,12 @@ function AgentNotify() {
       {admin && <SetRow ui="피드백 알림" name={t('피드백 알림', 'Feedback alerts')} desc={t('피드백이 새로 「확인 필요」가 되면 맥 알림을 띄웁니다.', 'A Mac notification when feedback newly needs your review.')}>
         <Switch on={fb} label={t('피드백 알림', 'Feedback alerts')} onChange={pickFb} />
       </SetRow>}
+      {/* 12/18 피드백 23:22: 처음에는 끔. 켜면 그 자리에서 앱의 두 음을 한 번 들려준다 */}
+      <SetRow name={t('소리', 'Sound')} desc={t('대화가 나를 기다리면 짧은 소리를 냅니다.', 'A short sound when a conversation waits for you.')}
+        note={sound && muted && <div className="error-text">{t('브라우저가 소리를 막았습니다. 이 앱의 사이트 설정에서 소리를 허락하세요.', 'The browser blocked the sound. Allow sound for this app in the site settings.')}</div>}
+      >
+        <Switch on={sound} label={t('소리', 'Sound')} onChange={pickSound} />
+      </SetRow>
     </div>
   </>)
 }

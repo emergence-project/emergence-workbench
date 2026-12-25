@@ -1,4 +1,4 @@
-import { LIBRARY_RID, setCoreLang } from '@rw/core'
+import { agentTurns, LIBRARY_RID, setCoreLang } from '@rw/core'
 import path from 'node:path'
 import chokidar, { type FSWatcher } from 'chokidar'
 import websocket from '@fastify/websocket'
@@ -24,6 +24,7 @@ import { registerApiIndex } from './routes/apiIndex.js'
 import { registerResearches } from './routes/researches.js'
 import { registerSettings } from './routes/settings.js'
 import { registerAppFolders } from './routes/appFolders.js'
+import { registerAppBox } from './routes/appBox.js'
 import { registerAppVersion } from './routes/appVersion.js'
 import { registerCentralRepos } from './routes/centralRepos.js'
 import { registerCentralTidy } from './routes/centralTidy.js'
@@ -34,6 +35,9 @@ import { appendFeedback, feedbackKey, listAllFeedback } from './feedback.js'
 import { outsideApp } from './adminApp.js'
 import type { AppPush } from './appPush.js'
 import { registerAbout } from './routes/about.js'
+import { registerAgentEnvironments } from './routes/agentEnvironments.js'
+import { registerAppDocs } from './routes/appDocs.js'
+import { setWorkPlaces } from './devStatus.js'
 import { registerProtectedEdit } from './routes/protectedEdit.js'
 import { registerRules } from './routes/rules.js'
 import { registerNames } from './routes/names.js'
@@ -196,6 +200,8 @@ export interface AppOptions {
   key?: string
   /** 열쇠를 요구하는가, 오래 두는가 (기본: 설치판처럼 요구하고, 켤 때마다 바뀐다) */
   keyMode?: KeyMode
+  /** 앱 개발 대화의 격리 켜기 (routes/appBox.ts): 운영체제 · 이 서버가 등록된 서비스인가 · 격리를 띄울 수 있나 · 앱을 다시 시작하는 일 (시험에서 바꾼다) */
+  appBox?: { platform?: NodeJS.Platform; service?: () => boolean; ready?: () => { ready: boolean; why?: string }; start?: (root: string, configDir: string, chrome: boolean, failed: () => void) => void }
   /** 앱 안의 GitHub 로그인 (기본: 이 OS의 보안 저장소와 진짜 GitHub. 예제 모드는 가짜 GitHub, 테스트에서 바꿈) */
   account?: GithubAccount
 }
@@ -207,6 +213,7 @@ export interface AppOptions {
 export const READ_ONLY_REQUESTS = new Set([
   'POST /api/researches/inspect',
   'POST /api/figures/open',
+  'POST /api/app-docs/open',
   'POST /api/researches/:rid/materials/:name/open',
   'POST /api/researches/:rid/notes/reveal',
   'POST /api/researches/:rid/agent-status',
@@ -479,12 +486,15 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerSettings(app, ctx)
   registerAppFolders(app, ctx)
   registerAppVersion(app, ctx)
+  registerAppBox(app, ctx)
   registerCentralRepos(app, ctx)
   registerCentralTidy(app, ctx)
   registerSetup(app, ctx)
   registerCommonRules(app, ctx)
   registerFeedback(app, ctx)
   registerAbout(app, ctx)
+  registerAgentEnvironments(app, ctx)
+  setWorkPlaces(() => ({ work: registry.workFolder, chats: path.join(opts.configDir, 'agent-worktrees') }))
   registerRules(app, ctx)
   registerNames(app)
   registerPlugins(app, ctx)
@@ -538,7 +548,9 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
     : undefined)
   // 화면 요소 첨부에 소스 파일:줄을 붙일 앱 저장소 (agentUiFiles.ts, 11/30)
   setUiSource(opts.appRepo?.root)
-  const appWork = opts.agentApp ?? (opts.appRepo && !outsideApp(opts) ? appWorktrees(opts.appRepo.root, path.join(opts.configDir, 'agent-worktrees'), opts.personalDir) : undefined)
+  const mainWork = opts.agentApp ?? (opts.appRepo && !outsideApp(opts) ? appWorktrees(opts.appRepo.root, path.join(opts.configDir, 'agent-worktrees'), opts.personalDir) : undefined)
+  // 앱 문서의 고치기 · 승인. 승인을 취소한 명세의 PR을 막는 합치기를 돌려준다: 아래의 대화들은 그것을 쓴다
+  const appWork = registerAppDocs(app, ctx, feedbackDir ? () => listAllFeedback(feedbackDir).filter((e) => agentTurns(e).length).length : undefined, mainWork)
   registerProtectedEdit(app, opts.configDir, appWork)
   registerAgentChats(app, ctx, opts.agentRunner, appWork, otherWork)
   registerAgentHooks(app, ctx)

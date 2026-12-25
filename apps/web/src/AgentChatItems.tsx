@@ -27,11 +27,13 @@ import { FreshDialog, freshBlocked, freshTip } from './CentralFresh'
 import { errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions, useProjects } from './AgentChatParts'
 import { ChatMark } from './PlaceMark'
 import { ConfirmCard, ConfirmCardSpot, confirmCardPending } from './AgentConfirmCard'
-import { FeedbackCard, FeedbackCardSpot, feedbackCardPending } from './AgentFeedbackCard'
+import { InfoCard, InfoCardSpot, infoCardPending } from './AgentInfoCard'
+import { FeedbackCard,FeedbackCardSpot, feedbackCardPending } from './AgentFeedbackCard'
 import { ProjectCard, ProjectCardSpot, projectCardPending } from './AgentProjectCard'
 import { SendCard, SendCardSpot, sendCardPending } from './AgentSendCard'
 import { TalkHead, TalkNote, TurnsCard, TurnsCardSpot, turnsCardPending } from './AgentTalk'
 import { Tag } from './parts/Tag'
+import { WorkLink } from './specLink'
 import { QuestionCard } from './AgentQuestionCard'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { type Ask, askPending, ASK_FOCUS } from './AgentAskFrame'
@@ -151,6 +153,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'talk': return <TalkNote it={it} />
     case 'turns': return docked && turnsCardPending(it) ? <TurnsCardSpot it={it} /> : <TurnsCard chat={chat} it={it} onError={onError} />
     case 'confirm': return docked && confirmCardPending(it) ? <ConfirmCardSpot it={it} /> : <ConfirmCard chat={chat} it={it} onError={onError} />
+    case 'info': return docked && infoCardPending(it) ? <InfoCardSpot it={it} /> : <InfoCard chat={chat} it={it} onError={onError} />
     case 'todos': return null
     case 'edit': return <EditLine chat={chat} it={it} onChanges={onChanges} />
     case 'blocked': return <li className="ac-note" data-ui="막은 일"><span className="ac-tool mono">{it.tool}</span><span>{t('막음', 'Blocked')} · {it.reason}</span></li>
@@ -240,6 +243,8 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
           {!compact && <ChatMark rid={chat.rid} projects={projects} />}
           {renaming ? <TitleInput value={chat.title} onDone={(v) => { setRenaming(false); if (v !== null) void actions.rename(v) }} />
             : <div className="ac-title" title={chat.title}>{chat.title}</div>}
+          {/* 맡은 명세, 없으면 PR (명세 133). 좁은 패널에서는 ⓘ의 기본정보에 */}
+          {!compact && !renaming && <WorkLink c={chat} className="ac-title-link" />}
         </div>
       </div>
       {/* 차례가 끝난 것은 해결이 아니다: 사용자가 해결로 보면 동그라미 체크로 보관함에 넣는다 (11/23 피드백 시안 chat-resolve-circle 1, 토론의 「토론 끝내기」와 같은 자리) */}

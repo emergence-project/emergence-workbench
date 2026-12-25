@@ -7,7 +7,7 @@ title:
 summary:
   en: Read before changing agent conversations, the input, permission cards, delegated tasks or the central conversation.
 skill: rw-guide-agents
-source: app-guide/skills/rw-guide-agents/SKILL.md
+source: .agents/skills/rw-guide-agents/SKILL.md
 ---
 <!-- ko -->
 <!-- en -->

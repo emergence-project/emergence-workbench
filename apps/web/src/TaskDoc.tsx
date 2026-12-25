@@ -8,7 +8,7 @@ import { agentChatsApi, ConflictError, tasksApi, type Task, type TaskNext, type 
 import { askText } from './askText'
 import { t as tr } from './i18n'
 import { useNoteSections } from './MarkdownNote'
-import { followLink } from './noteReading'
+import { followLink, followPath } from './noteReading'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { openRecord } from './openRecord'
 import { Button, TextButton } from './parts/Button'
@@ -26,7 +26,8 @@ import { useClaimToNote } from './ClaimToNote'
 import { ClaimCard, ClaimStateTag } from './TaskClaim'
 import { ReviewDialog } from './ProofReview'
 import { OngoingChecks, RunCheckButton, RunCheckDialog, RunCheckMenu } from './RunCheck'
-import { HandOverDialog, NextStart } from './TaskStart'
+import { openHandOver } from './TaskHandOver'
+import { NextStart } from './TaskStart'
 import { useApplyTask, useTaskMarks, useTaskRuns, useZone, type Zone } from './taskDocData'
 import { CLOSED_NAME, claimState, statusFace, turnReasons } from './taskFacts'
 import { TaskRunTable } from './TaskRunTable'
@@ -35,7 +36,7 @@ import { useVerdict } from './useVerdict'
 
 /**
  * 형식 2 작업의 문서 (명세 107, 설계는 명세 102 절 2): 파일 하나가 보고서다.
- * 1 목표 · 끝낼 조건 · 계획과 5 사용자 의견은 사용자 구역이라 여기서 고친다. 2–4절은 에이전트가 쓰고, 2절의 주장마다 사용자가 판정한다.
+ * 1 목표 · 완료 조건 · 계획과 5 사용자 의견은 사용자 구역이라 여기서 고친다. 2–4절은 에이전트가 쓰고, 2절의 주장마다 사용자가 판정한다.
  * 상태와 내 차례는 서버가 계산한 것(지문까지 본 marks.status)을 보인다. 담당 대화가 도는지는 작은 표시로만 보이고 차례에 넣지 않는다 (C11).
  * 쓰기는 저장소가 형식 2를 켰을 때만(canWrite) 보인다: 켜지 않은 저장소의 서버는 쓰기를 모두 거절한다.
  */
@@ -49,7 +50,6 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
   const apply = useApplyTask(rid)
   const [run, setRun] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [handing, setHanding] = useState(false)
   const [checkId, setCheckId] = useState<string | null>(null), [reviewing, setReviewing] = useState(false)
   const client = useQueryClient()
   const api = tasksApi(rid)
@@ -118,19 +118,18 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
     else onSaved(tr('맡은 대화를 복원했습니다', 'Conversation restored'))
   }
   const revive = canWrite && row?.archived && !row.machine && <Button sm disabled={busy} data-ui="대화 복원" onClick={() => void reviveChat()}>{tr('대화 복원', 'Restore conversation')}</Button>
-  const handOver = canWrite && <Button sm disabled={busy} data-ui="새 대화에 맡기기" onClick={() => setHanding(true)}>{tr('새 대화에 맡기기', 'Hand to a new conversation')}</Button>
+  const handOver = canWrite && <Button sm disabled={busy} data-ui="새 대화에 맡기기" onClick={() => openHandOver(rid, t.id)}>{tr('새 대화에 맡기기', 'Hand to a new conversation')}</Button>
   const gone = !!v2.chat && list.isSuccess && (!row || (!!row.archived && !row.machine))
   // 독립 검산 (명세 110): 닫은 작업에서는 열지 않는다
   const onCheck = canWrite && !closed && rid !== LIBRARY_RID ? setCheckId : undefined
   const checked = checkId ? runs.data?.runs.find((r) => r.id === checkId) : undefined
   return (
     <div className="ws-doc" data-ui="작업 문서">
-      {handing && <HandOverDialog rid={rid} task={t} opinions={waiting.length} onClose={() => setHanding(false)} />}
       {checked && <RunCheckDialog rid={rid} task={t} claims={v2.claims} r={checked} onClose={() => setCheckId(null)} />}
       {reviewing && s && <ReviewDialog rid={rid} task={t} claims={v2.claims} sections={s} onClose={() => setReviewing(false)} />}
       <section className="pane">
         {/* 본문 틀은 노트 화면과 같다 (명세 107 H7) */}
-        <div className="scroll" ref={scroller} onClick={(e) => followLink(rid, e)}>
+        <div className="scroll" ref={scroller} onClick={(e) => { if (!followPath(rid, e)) followLink(rid, e) }}>
           <div className="page-body cn-body td-body">
             <header className="td-top" data-ui="작업 머리">
               <TextButton muted type="button" data-ui="작업 목록으로" onClick={() => go({ page: 'records', rid })}>← {tr('작업', 'Tasks')}</TextButton>
@@ -173,8 +172,8 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
               {toNote.all}
               {!v2.claims.length && (t.resultAt
                 ? <Card data-ui="끝낼 조건 확인"><Line end={canWrite && !closed && (endConfirmed(t, v2) ? <Tag><span className="g solved" aria-hidden />{tr('확인함', 'Confirmed')}</Tag>
-                  : <Button sm disabled={busy} onClick={() => void act(() => api.endConfirm(t.id, v2.reportHash), tr('끝낼 조건을 확인했습니다', 'End condition confirmed'))}>{tr('끝낼 조건 확인', 'Confirm the end condition')}</Button>)}>
-                  {tr('판단할 주장이 없는 작업입니다. 끝낼 조건을 확인하면 끝납니다.', 'This task has no claims to judge. It ends when you confirm the end condition.')}</Line></Card>
+                  : <Button sm disabled={busy} onClick={() => void act(() => api.endConfirm(t.id, v2.reportHash), tr('완료 조건을 확인했습니다', 'Done condition confirmed'))}>{tr('완료 조건 확인', 'Confirm the done condition')}</Button>)}>
+                  {tr('판단할 주장이 없는 작업입니다. 완료 조건을 확인하면 끝납니다.', 'This task has no claims to judge. It ends when you confirm the done condition.')}</Line></Card>
                 : <Empty>{tr('아직 보고가 없습니다. 첫 보고를 기다립니다.', 'No report yet. Waiting for the first one.')}</Empty>)}
             </section>
 
@@ -184,7 +183,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
             </section>}
 
             {s && <section className="td-sec" data-ui="남은 문제 · 다음 일">
-              <Head n={4} title={tr('남은 문제 · 다음 일', 'Open issues · next')} who={tr('에이전트', 'Agent')} />
+              <Head n={4} title={tr('미확인 · 남은 일', 'Not checked · remaining work')} who={tr('에이전트', 'Agent')} />
               {s.issues && <ObsidianMarkdown text={s.issues} />}
               <NextList next={t.next} start={(n) => <NextStart rid={rid} task={t} index={t.next.indexOf(n) + 1} next={n} canStart={canWrite} />} onClaim={showClaim} stateTag={(id) => { const c = v2.claims.find((x) => x.id === id); return c && <ClaimTag c={c} resultAt={t.resultAt} mark={marks?.claims.find((m) => m.id === id)} delivery={delivery} /> }} />
               {!s.issues && !t.next.length && <Empty>{tr('적은 것이 없습니다.', 'Nothing written.')}</Empty>}
@@ -223,7 +222,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
   )
 }
 
-/** 끝낼 조건을 마지막 보고 뒤에 확인했나 (규칙은 core task-status와 같다: 시각은 글 차례로 견준다) */
+/** 완료 조건을 마지막 보고 뒤에 확인했나 (규칙은 core task-status와 같다: 시각은 글 차례로 견준다) */
 const endConfirmed = (t: Task, v2: TaskV2) => !!v2.endConfirmedAt && !!t.resultAt && v2.endConfirmedAt >= t.resultAt
 
 const Head = ({ n, title, who, children }: { n?: number; title: string; who: ReactNode; children?: ReactNode }) =>
@@ -262,7 +261,7 @@ function PlanSection({ rid, plan, v2, zone, canWrite, busy, onConfirm, onSaved }
   const editing = canWrite && zone.open
   return (
     <section className="td-sec" data-ui="목표 · 끝낼 조건 · 계획">
-      <Head n={1} title={tr('목표 · 끝낼 조건 · 계획', 'Goal · end condition · plan')} who={tr('사용자 구역 · 에이전트는 덮어쓰지 않음', 'Your section · the agent does not overwrite it')}>
+      <Head n={1} title={tr('목표 · 완료 조건 · 계획', 'Goal · done condition · plan')} who={tr('사용자 구역 · 에이전트는 덮어쓰지 않음', 'Your section · the agent does not overwrite it')}>
         <span className="td-acts">
           {v2.planBy === 'agent' ? <Tag caution data-ui="1절 미확인">{tr('에이전트 제안 · 미확인', 'Proposed by the agent · not confirmed')}</Tag> : v2.planBy === 'none' ? <Tag line>{tr('1절 확인 전', 'Section 1 not confirmed')}</Tag> : <span className="muted">{tr(`사용자 확인 ${shortStamp(v2.planConfirmedAt)}`, `Confirmed by you ${shortStamp(v2.planConfirmedAt)}`)}</span>}
           {canWrite && !editing && <>
@@ -271,10 +270,10 @@ function PlanSection({ rid, plan, v2, zone, canWrite, busy, onConfirm, onSaved }
           </>}
         </span>
       </Head>
-      {editing ? <ZoneArea zone={zone} rows={8} now={plan} label={tr('목표 · 끝낼 조건 · 계획 (Markdown)', 'Goal · end condition · plan (Markdown)')} onSaved={() => onSaved(tr('1절을 저장했습니다', 'Section 1 saved'))}
+      {editing ? <ZoneArea zone={zone} rows={8} now={plan} label={tr('목표 · 완료 조건 · 계획 (Markdown)', 'Goal · done condition · plan (Markdown)')} onSaved={() => onSaved(tr('1절을 저장했습니다', 'Section 1 saved'))}
         hint={tr('저장하면 1절은 사용자 확인으로 잠깁니다. 에이전트는 다음에 작업을 읽거나 보고할 때 변경사항을 받습니다(따로 깨우지 않음).', 'Saving locks section 1 as confirmed by you. The agent gets the change the next time it reads the task or reports (it is not woken).')} />
         : plan.trim() ? <ObsidianMarkdown text={plan} />
-          : <Empty>{tr('목표 · 끝낼 조건 · 계획이 아직 비어 있습니다. 에이전트가 한 번 제안으로 채울 수 있고, 사용자가 바로 적어도 됩니다.', 'Goal, end condition and plan are still empty. The agent may fill them in once as a proposal, or you can write them now.')}</Empty>}
+          : <Empty>{tr('목표 · 완료 조건 · 계획이 아직 비어 있습니다. 에이전트가 한 번 제안으로 채울 수 있고, 사용자가 바로 적어도 됩니다.', 'Goal, done condition and plan are still empty. The agent may fill them in once as a proposal, or you can write them now.')}</Empty>}
       {!editing && <PlanSource rid={rid} chat={v2.chat} plan={plan} />}
     </section>
   )
@@ -301,7 +300,7 @@ function NextList({ next, start, onClaim, stateTag }: { next: TaskNext[]; start(
   const isTopic = (n: TaskNext) => !!(n.near || n.gap || n.rests || n.first)
   const topics = next.filter(isTopic)
   return <>
-    {next.filter((n) => !isTopic(n)).map((n, i) => <div key={i} className="td-line"><p className="td-next">→ {n.task}{n.endCondition && <span className="muted"> · {tr('끝낼 조건', 'End condition')}: {n.endCondition}</span>}</p>{start(n)}</div>)}
+    {next.filter((n) => !isTopic(n)).map((n, i) => <div key={i} className="td-line"><p className="td-next">→ {n.task}{n.endCondition && <span className="muted"> · {tr('완료 조건', 'Done condition')}: {n.endCondition}</span>}</p>{start(n)}</div>)}
     {topics.length > 0 && <h3>{tr('주제 후보', 'Topic candidates')}</h3>}
     {topics.map((n, i) => <Card key={i} data-ui="주제 후보">
       <div className="td-line"><b>{n.task}</b><span className="sp" />{start(n)}</div>
