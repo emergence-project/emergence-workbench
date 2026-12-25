@@ -52,22 +52,23 @@ export function specProgress(text, { file, prs, approvedOn = null, left = true }
 const asksUnit = (q) => [...q.matchAll(/\bPR\s+(\d+[a-z]?)(?![A-Za-z\d])/g)].map((m) => m[1])
 /** 그 물음이 말한, 「진행」의 줄에 있는 단위 */
 const knownUnits = (rows, q) => asksUnit(q.text).filter((x) => rows.some((r) => r.units.includes(x)))
-/** 어느 줄의 것도 아닌 물음이 있는가: main에 적혔고 단위를 말하지 않았다. 줄마다 되풀이하지 않고 「진행」의 머리에 한 번 보인다 */
-export const asksWhole = (rows, asks) => asks.some((q) => q.pr === null && !knownUnits(rows, q).length)
+/** 그 물음이 가리키는 줄인가: 말한 단위의 줄. 말한 단위가 어느 줄에도 없으면 물음이 적힌 PR의 줄 */
+const asksRow = (rows, q, r) => { const u = knownUnits(rows, q); return u.length ? u.some((x) => r.units.includes(x)) : q.pr !== null && q.pr === r.pr }
+/** 하는 중인 줄을 가리키지 않는 물음이 있는가 (단위를 말하지 않았거나, 그 줄이 기다림 · 합침이다). 줄마다 되풀이하지 않고 「진행」의 머리에 한 번 보인다 */
+export const asksWhole = (rows, asks) => asks.some((q) => !rows.some((r) => r.state === 'open' && asksRow(rows, q, r)))
 /**
  * 하는 중인 줄 가운데 사용자의 답을 기다리는 것을 turn으로. waiting = 맡은 대화가 사용자를 기다리는 PR들,
  * asks = 답하지 않은 물음 (pr = 그 물음이 적힌 브랜치의 PR. main의 물음은 null)
  */
 export function progressNow(rows, { waiting, asks }) {
-  // 말한 단위가 어느 줄에도 없으면 물음이 적힌 PR의 것이다
-  const blocks = (r) => asks.some((q) => { const u = knownUnits(rows, q); return u.length ? u.some((x) => r.units.includes(x)) : q.pr !== null && q.pr === r.pr })
+  const blocks = (r) => asks.some((q) => asksRow(rows, q, r))
   return rows.map((r) => (r.state === 'open' && (waiting.has(r.pr) || blocks(r)) ? { ...r, state: 'turn' } : r))
 }
 
 // ---------- 판단 ----------
 const JUDGE = /^[-*][ \t]+(?:\*\*)?(J\d+)\.(?:\*\*)?[ \t]*(.*)$/
 /** 「판단」 칸: 번호 줄(`- J1. 무엇이 부딪혔나`)과 그 아래의 `판단:` · `근거:` · `바꿈:`. 바꿈은 사용자가 다르게 정한 말이고 마지막 것이 지금의 판단이다.
- * judged = 이 글에서 사용자가 앱으로 적은 바꿈의 기록 모두 (readJudged · joinJudged). mine = 마지막 바꿈이 그 가운데 하나와 맞다: 에이전트도 그 줄을 적을 수 있어, 맞지 않으면 사용자의 말로 보이지 않는다 */
+ * judged = 이 글에서 사용자가 앱으로 적은 바꿈의 기록 모두 (readJudged · joinJudged). mine = 마지막 바꿈이 마지막 기록과 맞다: 에이전트도 그 줄을 적을 수 있어, 맞지 않거나 사용자가 거뒀으면(null) 사용자의 말로 보이지 않는다 */
 export function specJudgments(text, judged = {}) {
   const out = []
   for (const l of (specSection(specFrontMatter(text).body, '판단') ?? '').split('\n')) {
@@ -79,20 +80,33 @@ export function specJudgments(text, judged = {}) {
     else if (sub[1] === '근거') j.grounds.push(...[...v.matchAll(/\[([^\]]+)\]\(([^)\s]+)\)/g)].map((m) => ({ name: plain(m[1]), to: m[2] })))
     else { const c = /^(\d{4}-\d{2}-\d{2})[ \t]*·[ \t]*(.+)$/.exec(v); if (c) j.changed.push({ on: c[1], words: c[2] }) }
   }
-  for (const j of out) { const now = judgedOf(j); j.mine = !!now && !!judged[j.id]?.some((p) => same(p, now)) }
+  for (const j of out) { const now = judgedOf(j); j.mine = !!now && same(judged[j.id]?.at(-1), now) }
   return out
 }
 const same = (a, b) => a?.sum === b?.sum && a?.date === b?.date
 /** 바꿈 한 줄(없으면 마지막 것)의 날짜와, 판단과 그 말의 해시 */
 const judgedOf = (j, line = j.changed.at(-1)) => (line ? { sum: sumOf([j.id, j.text, j.decided ?? '', line.words].join('\n')), date: line.on } : null)
-/** before → after로 사용자가 새로 적은 바꿈 (판단의 번호 → 해시와 날짜). 지웠거나 앞의 말로 되돌렸으면 null(거둠)이다. 앱이 사용자의 저장에서만 부른다. 이미 있던 바꿈은 누가 적었는지 모르므로 넣지 않는다 */
-export function judgedIn(before, after) {
+/**
+ * before → after에서 적을 기록 (판단의 번호 → 해시와 날짜, null = 거둠). 앱이 사용자의 저장(undone = 되돌리기)에서만 부른다. judged = 그때까지의 기록.
+ * - 새로 적은 바꿈은 적는다. 되돌리기에는 새로 적은 것이 없다.
+ * - 바꿈은 그대로이고 판단의 글만 고쳤으면, 앞의 것이 사용자의 기록일 때만 새 해시로 다시 적는다. 이미 있던 바꿈은 누가 적었는지 모르므로 사용자의 것으로 만들지 않는다.
+ * - 그 밖(지움 · 앞의 말로 돌아감 · 되돌리기)은 거둠이고, 되살아난 말이 바로 앞의 기록일 때만 그 기록을 다시 적는다
+ */
+export function judgedIn(before, after, judged = {}, undone = false) {
   const had = specJudgments(before), now = specJudgments(after)
   return Object.fromEntries([...new Set([...had, ...now].map((j) => j.id))].flatMap((id) => {
-    const a = had.filter((j) => j.id === id).at(-1), b = now.filter((j) => j.id === id).at(-1), was = a ? judgedOf(a) : null, is = b ? judgedOf(b) : null, last = b?.changed.at(-1)
+    const a = had.filter((j) => j.id === id).at(-1), b = now.filter((j) => j.id === id).at(-1), was = a ? judgedOf(a) : null, is = b ? judgedOf(b) : null, list = judged[id] ?? [], last = b?.changed.at(-1)
     if (same(was, is)) return []
-    return last && !a?.changed.some((c) => c.on === last.on && c.words === last.words) ? [[id, is]] : was ? [[id, null]] : []
+    const line = (c) => c?.on === last.on && c.words === last.words, times = (j) => j?.changed.filter(line).length ?? 0
+    if (last && !undone && times(b) > times(a)) return [[id, is]]
+    if (last && !undone && line(a.changed.at(-1))) return same(list.at(-1), was) ? [[id, is]] : []
+    return [[id, is && beforeThat(list, was, is) ? is : null]]
   }))
+}
+/** 그 기록들에서 was 바로 앞이 is인가. was가 있으면 마지막 거둠 뒤의 것만 보고, 없으면(지운 것을 되돌림) 마지막 거둠의 바로 앞을 본다 */
+function beforeThat(list, was, is) {
+  const live = list.slice(list.lastIndexOf(null) + 1)
+  return was ? live.some((p, i) => i > 0 && same(p, was) && same(live[i - 1], is)) : list.at(-1) === null && same(list.at(-2), is)
 }
 /** 두 글의 판단마다의 바꿈이 같은가: 에이전트가 낸 글은 줄을 더하거나 지우거나 다른 판단 아래로 옮길 수 없다 */
 export const sameChanges = (a, b) => { const of = (t) => JSON.stringify(specJudgments(t).flatMap((j) => (j.changed.length ? [[j.id, j.changed]] : []))); return of(a) === of(b) }

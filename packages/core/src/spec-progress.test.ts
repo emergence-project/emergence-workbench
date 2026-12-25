@@ -98,8 +98,16 @@ describe('진행 (C16)', () => {
     expect(of({ state: 'merged', adds: [file] })).toBe(1)
     expect(of({ state: 'merged', adds: ['.agents/specs/archive/12-x.md'] })).toBe(1)
     expect(of({ state: 'merged', adds: [other], title: '하나 (명세 200 PR 1) (#7)' })).toBe(1)
-    expect(of({})).toBe(0)
+    // 열린 PR은 빼지 않는다: 이 명세의 글과 코드를 고치는 중인데 완료로 보이면 안 된다
+    expect(of({})).toBe(1)
     expect(of({ body: `명세: ${file} · PR 1` })).toBe(1)
+  })
+  it('합친 PR은 제목이 말하는 명세와 단위가 본문의 `명세:` 줄보다 먼저다: 뭉친 커밋의 본문에는 앞 PR의 줄이 실려 온다', () => {
+    const of = (state: SpecPr['state'], body: string) => { const p = linkSpecPrs([pr({ state, title: '하나 (명세 200 PR 2a) (#7)', files: [file, other, 'apps/a.ts'], body })], [file, other])[0]!; return [specPrs(file, [p]).length, specPrs(other, [p]).length, prUnits(p, file)] }
+    expect(of('merged', `명세: ${other} · PR 1`)).toEqual([1, 0, ['2a']])
+    expect(of('merged', `명세: ${file} · PR 1`)).toEqual([1, 0, ['2a']])
+    expect(of('open', `명세: ${file} · PR 1`)).toEqual([1, 0, ['1']])
+    expect(of('open', `명세: ${other} · PR 1`).slice(0, 2)).toEqual([0, 1])
   })
   it('단위 뒤에 「:」이나 「(이름)」이 오는 줄만 단위다', () => {
     expect(writtenUnits('- PR 1: 하나\n- PR 2 (둘): 글\n- PR 3(셋): #9\n- **PR 4: 넷.** 글\n- PR 5 뒤에 고친다\n- PR 6. 글\n- PR 7이 끝나면: 글').map((u) => [u.id, u.name])).toEqual([['1', '하나'], ['2', '둘'], ['3', '셋'], ['4', '넷']])
@@ -120,6 +128,11 @@ describe('진행 (C16)', () => {
     const whole = [{ text: '무엇으로 할까?', pr: null }]
     expect(now({ waiting: new Set(), asks: whole })).toEqual(['open', 'open', 'wait', 'wait'])
     expect([whole, [{ text: 'PR 8에서 무엇으로 할까?', pr: null }], [{ text: 'PR 1에서 무엇으로 할까?', pr: null }], [{ text: '무엇으로 할까?', pr: 2 }]].map((a) => asksWhole(rows, a))).toEqual([true, true, false, false])
+    // 가리킨 줄이 하는 중이 아니면(기다림 · 합침) 어느 줄도 바뀌지 않으니 머리에 보인다
+    for (const q of [{ text: 'PR 3에서 무엇으로 할까?', pr: null }, { text: 'PR 3에서 무엇으로 할까?', pr: 2 }, { text: '무엇으로 할까?', pr: 77 }]) {
+      expect(now({ waiting: new Set(), asks: [q] })).toEqual(['open', 'open', 'wait', 'wait'])
+      expect(asksWhole(rows, [q])).toBe(true)
+    }
     // 없는 단위를 말하는 물음은 그 물음이 적힌 PR의 것이다
     expect(now({ waiting: new Set(), asks: [{ text: 'PR 8에서 무엇으로 할까?', pr: 2 }] })).toEqual(['open', 'turn', 'wait', 'wait'])
   })
@@ -165,7 +178,7 @@ describe('판단 (C50)', () => {
     expect(both).toEqual(joinJudged(judgedIn(zero, one), judgedIn(one, two)))
     expect(of(two)).toEqual([true, []])
     // 에이전트가 마지막 말을 지웠거나, 바꿨거나, 판단을 통째로 지웠다
-    expect(of(one)).toEqual([true, ['J1']])
+    expect(of(one)).toEqual([false, ['J1']])
     expect(of(zero)).toEqual([false, ['J1']])
     expect(of(two.replace('둘 다', '하나만'))).toEqual([false, ['J1']])
     expect(of(doc())).toEqual([undefined, ['J1']])
@@ -173,9 +186,52 @@ describe('판단 (C50)', () => {
     expect(of(changeJudgment(two, 'J1', '2026-12-27', '지어낸 말')!)).toEqual([false, []])
     // 사용자가 앞의 글로 되돌렸다
     expect(judgedIn(two, one)).toEqual({ J1: null })
-    expect(of(one, said(judgedIn(zero, one), judgedIn(one, two), judgedIn(two, one)))).toEqual([true, []])
+    expect(of(one, said(judgedIn(zero, one), judgedIn(one, two), judgedIn(two, one, both)))).toEqual([true, []])
     expect(of(zero, said(judgedIn(zero, one), judgedIn(one, zero)))).toEqual([false, []])
     expect(judgedIn(one, doc())).toEqual({ J1: null })
+  })
+  it('사용자가 거둔 말을 에이전트가 같은 날짜 · 같은 말로 다시 적어도 사용자의 말이 아니다', () => {
+    const zero = doc({ judge: JUDGE }), one = changeJudgment(zero, 'J1', '2026-12-25', '새 모양')!, two = changeJudgment(one, 'J1', '2026-12-26', '둘 다')!
+    const a = judgedIn(zero, one), took = joinJudged(a, judgedIn(one, zero, a && joinJudged(a)))
+    expect(specJudgments(one, took)[0]!.mine).toBe(false)
+    // 그 위에 다르게 정했다가 되돌려도, 다시 살아난 에이전트의 줄은 사용자의 말이 되지 않는다
+    const again = joinJudged(took, judgedIn(one, two, took))
+    expect(specJudgments(two, again)[0]!.mine).toBe(true)
+    for (const undone of [false, true]) expect(judgedIn(two, one, again, undone)).toEqual({ J1: null })
+    // 사용자가 다시 적으면 사용자의 말이다
+    expect(specJudgments(one, joinJudged(took, judgedIn(zero, one, took)))[0]!.mine).toBe(true)
+  })
+  it('되돌리기: 되살아난 말이 바로 앞의 기록과 같을 때만 다시 적고, 앞의 해시가 달라진 판단은 모두 거둔 것으로 적는다', () => {
+    const zero = doc({ judge: JUDGE }), one = changeJudgment(zero, 'J1', '2026-12-25', '새 모양')!, two = changeJudgment(one, 'J1', '2026-12-26', '둘 다')!, three = changeJudgment(one, 'J1', '2026-12-27', '셋째')!
+    const a = judgedIn(zero, one).J1!, b = judgedIn(one, two).J1!, c = judgedIn(one, three).J1!
+    const back = (before: string, after: string, ...l: (typeof a | null)[]) => judgedIn(before, after, { J1: l }, true)
+    expect(back(two, one, a, b)).toEqual({ J1: a })
+    expect(back(two, one, b)).toEqual({ J1: null })
+    // 둘째 말의 줄은 사라졌고 셋째를 되돌렸다: 첫째는 이미 다르게 정한 말이다
+    expect(back(three, one, a, b, c)).toEqual({ J1: null })
+    // 지운 것을 되돌리면 지우기 전의 기록이 돌아온다. 기록이 없던 말은 아니다
+    expect(back(zero, one, a, null)).toEqual({ J1: a })
+    expect(back(zero, one, null)).toEqual({ J1: null })
+    expect(back(zero, one, a, null, null)).toEqual({ J1: null })
+    expect(back(one, one, a)).toEqual({})
+  })
+  it('사용자가 자기 바꿈이 있는 판단의 글을 고쳐 저장하면 새 글의 해시로 다시 적는다. 기록이 없거나 맞지 않던 바꿈에는 아무 줄도 적지 않는다', () => {
+    const zero = doc({ judge: JUDGE }), one = changeJudgment(zero, 'J1', '2026-12-25', '새 모양')!, had = joinJudged(judgedIn(zero, one))
+    for (const next of [one.replace('옛 모양을', '큰 모양을'), one.replace('결정 D1과', '결정 D2와')]) {
+      const now = judgedIn(one, next, had)
+      expect(specJudgments(next, joinJudged(had, now))[0]!.mine).toBe(true)
+      expect(judgedIn(one, next)).toEqual({})
+      expect(judgedIn(one, next, { J1: [...had.J1!, null] })).toEqual({})
+      expect(judgedIn(next, one, joinJudged(had, now), true)).toEqual(judgedIn(zero, one))
+      // 에이전트가 먼저 그 글을 바꿔 기록과 맞지 않으면, 사용자가 이어 고쳐도 사용자의 말이 되지 않는다
+      expect(judgedIn(next, next.replace('모양을 쓴다.', '모양만 쓴다.'), had)).toEqual({})
+    }
+  })
+  it('에이전트가 적은 말과 같은 말을 같은 날 사용자가 다시 적으면 새로 적은 것이다', () => {
+    const line = '\n  - 바꿈: 2026-12-25 · 새 모양', agent = changeJudgment(doc({ judge: JUDGE }), 'J1', '2026-12-25', '새 모양')!
+    expect(judgedIn(agent, agent.replace(line, line + line), {})).toEqual({})
+    const two = changeJudgment(agent, 'J1', '2026-12-25', '둘 다')!
+    expect(judgedIn(two, changeJudgment(two, 'J1', '2026-12-25', '새 모양')!, {})).toEqual({ J1: { sum: expect.any(String), date: '2026-12-25' } })
   })
   it('바꿈을 다른 판단 아래로 옮기거나 지우면 판단의 바꿈이 달라진 것이다', () => {
     const one = changeJudgment(doc({ judge: JUDGE }), 'J1', '2026-12-25', '새 모양')!, line = '\n  - 바꿈: 2026-12-25 · 새 모양'

@@ -9,7 +9,7 @@ export interface SpecPr {
   state: 'open' | 'merged'
   /** 고친 파일 (저장소 기준) */
   files: string[]
-  /** 새로 더한 파일. 합친 PR은 git 기록에서 (nameStatus), 열린 PR은 main에 없는 명세 파일만 (linkSpecPrs가 채운다) */
+  /** 합친 PR이 새로 더한 파일. git 기록에서 읽는다 (nameStatus) */
   adds?: string[]
   title?: string
   /** 열린 PR은 설명(`명세:` 줄을 읽는다), 합친 PR은 커밋의 글에서 명세를 말하는 줄 (specLines) */

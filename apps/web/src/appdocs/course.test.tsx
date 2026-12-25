@@ -69,12 +69,16 @@ describe('진행 (C16)', () => {
     const of = (state: SpecPr['state'], units: string[] = []) => { const list = listOf(), doc = list.docs[0]!; return view({ ...list, docs: [{ ...doc, course: { ...doc.course!, units: [{ units, name: null, title: '일', pr: 9, state }, { units: ['3'], name: '셋째', title: null, pr: null, state: 'wait' }] } }] }) }
     for (const s of ['open', 'merged'] as const) expect(of(s), s).toContain('data-ui="단위를 모르는 PR"')
     expect(of('open', ['1'])).not.toContain('단위를 모르는 PR')
+    // 글에 없는 단위를 적었으면 어느 단위인지 모르는 것과 같다
+    for (const s of ['open', 'merged'] as const) expect(of(s, ['9']), s).toContain('data-ui="단위를 모르는 PR"')
   })
   it('단위를 말하지 않은 물음은 줄마다가 아니라 「진행」의 머리에 한 번만 보인다', () => {
     const html = view(listOf(text({ ask: '- Q1. 무엇으로 할까?' })))
     expect(html.match(/data-ui="진행의 내 답을 기다림"/g)).toHaveLength(1)
     expect(states(html)).toEqual(['merged', 'open', 'wait'])
     expect(view(listOf(text({ ask: '- Q1. PR 2에서 무엇으로 할까?' })))).not.toContain('진행의 내 답을 기다림')
+    // 가리킨 단위가 아직 기다림이거나 합침이면 그 줄은 그대로이고 머리에 보인다
+    for (const n of [1, 3]) expect(view(listOf(text({ ask: `- Q1. PR ${n}에서 무엇으로 할까?` }))), `PR ${n}`).toContain('data-ui="진행의 내 답을 기다림"')
   })
   it('문서 홈과 명세 목록에는 이 수가 없다', () => {
     const list = listOf(text(), [BRANCH]), model = docsModel({ list, index: ABOUT_INDEX, about: [], lang: 'ko' })

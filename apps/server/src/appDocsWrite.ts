@@ -213,7 +213,7 @@ export function appDocsWriter(d: WriteDeps) {
     const diff = diffOf(cur.text, r.text).slice(0, 6000), own = r.sections.length > 0 && approvedAsIs(spec)
     return put(cur, r.text, {
       did, line: `${today()} ${did === 'front' ? '속성을 고침' : '글을 직접 고침'}${r.sections.length ? ` (${own ? '승인한 칸' : '바뀐 칸, 승인은 따로 받음'}: ${r.sections.join(' · ')})` : ''}`, permit: `${today()} 사용자가 앱에서 직접 고쳐 저장함`, ...(own && { saved: [cur.path] }),
-      judged: judgedBy(cur.text, r.text), ...(spec?.kind === 'spec' && { notes: [{ open: false, text: editedText(cur.path, diff) }] }),
+      judged: judgedBy(cur, r.text), ...(spec?.kind === 'spec' && { notes: [{ open: false, text: editedText(cur.path, diff) }] }),
     })
   }
 
@@ -292,7 +292,7 @@ export function appDocsWriter(d: WriteDeps) {
     const main = list.find((x) => x.cur.path === j.path)!
     return put(main.cur, main.before, { did: 'undo', line: `${today()} 앞의 글로 되돌림${j.pr ? ` (#${j.pr.number})` : ''}`, permit: `${today()} 사용자가 앱에서 「되돌리기」를 누름`,
       // 함께 한 승인도 되돌리면 앞의 글은 승인한 글이 아닐 수 있다
-      saved: j.did.includes('approve') || j.did.includes('cancel') ? [] : j.saved, judged: judgedBy(main.cur.text, main.before, true), also: list.filter((x) => x !== main).map((x) => ({ path: x.cur.path, before: x.after, after: x.before, locked: x.cur.locked })) })
+      saved: j.did.includes('approve') || j.did.includes('cancel') ? [] : j.saved, judged: judgedBy(main.cur, main.before, true), also: list.filter((x) => x !== main).map((x) => ({ path: x.cur.path, before: x.after, after: x.before, locked: x.cur.locked })) })
   }
 
   // ---------- GitHub로 보내기 ----------

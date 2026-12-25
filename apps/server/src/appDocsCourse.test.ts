@@ -113,6 +113,20 @@ describe('맡은 브랜치에만 있는 물음과 판단', () => {
     f.g(h.dir, 'checkout', '-q', '--orphan', 'alone'); f.g(h.dir, 'commit', '-qam', '갈라진 곳이 없음')
     expect((await course(h.docs)).branches).toMatchObject([{ pr: 21, changed: null, questions: [], judgments: [] }])
   })
+  it('견주지 못한 것은 담아 두지 않고 10초 뒤에 다시 읽는다. 그 사이에는 되풀이해 읽지 않는다', async () => {
+    f = fixture({ [SPEC]: text({ ask: Q1 }) })
+    f.g(other(), 'checkout', '-q', '-B', 'codex/a', 'origin/main'); f.put(other(), SPEC, text({ ask: '- Q1. 바꾼 물음' })); f.g(other(), 'commit', '-qam', 'a'); f.g(other(), 'push', '-q', 'origin', 'codex/a')
+    const oid = f.g(other(), 'rev-parse', 'HEAD').trim(), clock = { at: 0 }, files = [SPEC]
+    const gh: RepoGh = async (d, args) => (args[0] === 'api' && args[1] !== 'user' ? text({ ask: '- Q1. 바꾼 물음' }) : ghOf(() => [{ n: 31, branch: 'codex/a', oid, files, body: `명세: ${SPEC} · PR 1` }], [])(d, args))
+    const docs = appDocsReader({ root: f.root, admin: true, chats: f.base, now: () => clock.at, gh }), changed = async () => (await course(docs)).branches.map((b) => b.changed)
+    // 그 커밋을 아직 받지 못해 갈라진 때를 모른다
+    expect(await changed()).toEqual([null])
+    f.g(f.root, 'fetch', '-q', 'origin', 'codex/a')
+    clock.at = 9_000
+    expect(await changed()).toEqual([null])
+    clock.at = 10_000
+    expect(await changed()).toEqual([['정할 것']])
+  })
   it('할 일이 없을 때 GitHub를 되풀이해 읽지 않는다', async () => {
     const h = held(text({ ask: `${Q1}\n${Q2}` }))
     for (let i = 0; i < 5; i++) await course(h.docs)
@@ -196,6 +210,44 @@ describe('「다르게 정하기」 (C50)', () => {
     await merged()
     expect(f.st.prs.at(-1)!.body).toContain(`사용자가 바꾼 판단: \`${SPEC}\` · J1 · 거둠`)
     expect((await course(f.start().docs)).lost).toEqual([])
+  })
+  it('되돌려 거둔 말을 에이전트가 똑같이 다시 적어 합쳐도 사용자의 말이 아니다. 되돌리기로 되살아난 앞의 말은 사용자의 기록일 때만 다시 적는다', async () => {
+    f = fixture({ [SPEC]: text({ judge: JUDGE }) })
+    const a = f.start(), merged = async () => { for (let i = 0; i < 4; i++) await settle(a.writer) }, undo = async () => { await a.writer.do({ op: 'undo', id: (await a.docs.list()).writes.at(-1)!.id }); await merged() }
+    const first = async () => (await course(f.start().docs)).judgments[0]!
+    await press(a.docs, a.writer, '새 모양'); await merged()
+    const said = f.onMain(SPEC)
+    await press(a.docs, a.writer, '둘 다'); await merged()
+    await undo()
+    expect(await first()).toMatchObject({ changed: [{ words: '새 모양' }], mine: true })
+    // 편집기에서 지우고, 에이전트가 같은 줄을 다시 적는다
+    const now = (await a.docs.file(SPEC))!
+    await a.writer.do({ op: 'save', path: SPEC, hash: now.hash!, body: splitFront(text({ judge: JUDGE })).body }); await merged()
+    f.mainChanged(SPEC, said); f.g(f.root, 'fetch', '-q', 'origin')
+    expect(await first()).toMatchObject({ changed: [{ words: '새 모양' }], mine: false })
+    await press(a.docs, a.writer, '둘 다'); await merged()
+    await undo()
+    expect(await first()).toMatchObject({ changed: [{ words: '새 모양' }], mine: false })
+  })
+  it('사용자가 자기가 정한 판단의 글을 편집기에서 고쳐도 사용자의 말이고, 되돌려도 그렇다. 에이전트의 「바꿈」이 있는 판단은 고쳐도 기록하지 않는다', async () => {
+    const LINE = `\n  - 바꿈: ${DAY} · 에이전트가 지어낸 말`
+    f = fixture({ [SPEC]: text({ judge: `${JUDGE}\n- J2. 둘째\n  - 판단: 그대로${LINE}` }) })
+    const a = f.start(), merged = async () => { for (let i = 0; i < 4; i++) await settle(a.writer) }, mine = async () => (await course(f.start().docs)).judgments.map((j) => j.mine)
+    await press(a.docs, a.writer, '새 모양'); await merged()
+    const now = (await a.docs.file(SPEC))!
+    await a.writer.do({ op: 'save', path: SPEC, hash: now.hash!, body: splitFront(now.text!.replace('옛 모양을 쓴다', '큰 모양을 쓴다').replace('판단: 그대로', '판단: 바꿈')).body })
+    expect((await course(a.docs)).judgments.map((j) => j.mine)).toEqual([true, false])
+    await merged()
+    expect(await mine()).toEqual([true, false])
+    expect(f.st.prs.at(-1)!.body).not.toContain('J2')
+    await a.writer.do({ op: 'undo', id: (await a.docs.list()).writes.at(-1)!.id }); await merged()
+    expect(await mine()).toEqual([true, false])
+    expect((await course(f.start().docs)).lost).toEqual([])
+    // 에이전트가 말로 맡긴 글에서 그 판단의 글을 바꾸면 기록과 맞지 않고, 새 기록도 없다
+    const before = await f.text(a.docs, SPEC)
+    await a.writer.approveWords('정리해 줘', [{ path: SPEC, before, after: before.replace('옛 모양을 쓴다', '작은 모양을 쓴다') }]); await merged()
+    expect(await mine()).toEqual([false, false])
+    expect(f.st.prs.at(-1)!.body).not.toContain('사용자가 바꾼 판단')
   })
   it('화면을 연 뒤 글이 바뀌었으면 적지 않는다: 같은 단추를 두 번 눌러도 한 줄이다', async () => {
     f = fixture({ [SPEC]: text({ judge: JUDGE }) })

@@ -23,17 +23,17 @@ export interface SpecJudgment {
   grounds: { name: string; to: string }[]
   /** 다르게 정한 말. 마지막 것이 지금의 판단이다 */
   changed: { on: string; words: string }[]
-  /** 마지막 말이 앱에서 사용자가 적은 기록과 맞다. 아니면 누가 적었는지 모른다 */
+  /** 마지막 말이 앱에서 사용자가 적은 마지막 기록과 맞다. 아니면 누가 적었는지 모른다 */
   mine: boolean
 }
 export function writtenUnits(text: string): { id: string; name: string | null; /** 그 줄에 적힌 PR */ prs: number[] }[]
 export function specProgress(text: string, o: { file: string; prs: readonly SpecPr[]; approvedOn?: string | null; left?: boolean }): ProgressRow[]
 export function progressNow(rows: readonly ProgressRow[], o: { waiting: ReadonlySet<number | null>; asks: readonly { text: string; pr: number | null }[] }): ProgressNow[]
-export function asksWhole(rows: readonly { units: string[] }[], asks: readonly { text: string; pr: number | null }[]): boolean
+export function asksWhole(rows: readonly Pick<ProgressRow, 'units' | 'pr' | 'state'>[], asks: readonly { text: string; pr: number | null }[]): boolean
 /** 사용자가 앱에서 적은 바꿈의 기록 모두: 판단의 번호 → 해시와 날짜, 옛것부터. null = 거둠 */
 export type JudgedOn = Readonly<Record<string, readonly (Pressed | null)[]>>
 export function specJudgments(text: string, judged?: JudgedOn): SpecJudgment[]
-export function judgedIn(before: string, after: string): Record<string, Pressed | null>
+export function judgedIn(before: string, after: string, judged?: JudgedOn, undone?: boolean): Record<string, Pressed | null>
 export function joinJudged(...all: readonly (PressedOn | JudgedOn)[]): JudgedOn
 export function lostJudgments(text: string, judged: JudgedOn): string[]
 export function sameChanges(a: string, b: string): boolean

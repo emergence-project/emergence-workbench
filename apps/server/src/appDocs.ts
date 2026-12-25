@@ -57,7 +57,7 @@ export interface PendingDocs {
   checks(): AppDocCheck[]
 }
 /** 글 한 장의 지금: raw = 읽은 그대로, text = 고침을 얹은 글 */
-export interface DocNow { path: string; raw: string; text: string; commit: string; locked: boolean; tab: string | undefined; doc: AppDoc | AppDraft | undefined; source: AppDocSource | undefined }
+export interface DocNow { path: string; raw: string; text: string; commit: string; locked: boolean; tab: string | undefined; doc: AppDoc | AppDraft | undefined; source: AppDocSource | undefined; /** 사용자가 앱에서 다르게 정한 판단의 기록: 저장과 되돌리기가 앞의 기록과 견준다 (core judgedIn) */ judged: JudgedOn }
 interface OpenPr extends SpecPr, Pick<StatusPr, 'draft' | 'ci' | 'auto'> { state: 'open'; trusted: boolean; title: string; url: string; oid: string; updatedAt: string }
 /** 작업 폴더에서 찾은 글. text와 source는 초안과 같다 */
 interface Draft { path: string; text: string | null; title: string; trusted: boolean; updated: string | null; source: AppDocSource; file: string | null }
@@ -300,7 +300,8 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
 
   /** 맡은 브랜치에 있는, main에도 있는 명세의 사본. base = 그 브랜치가 갈라진 때의 글 (모르면 null) */
   interface Copy { draft: Draft; pr: number; base: string | null }
-  const bases = new WeakMap<Draft, Promise<string | null>>(), prCopies = new Map<string, Draft>()
+  /** 갈라진 때의 글. 읽지 못한 것(null)은 담아 두지 않고 FOLDERS_MS가 지나면 다시 읽는다: 그 커밋을 나중에 받을 수 있고, 볼 때마다 git을 돌리지는 않는다 */
+  const bases = new WeakMap<Draft, { at: number; text: Promise<string | null> }>(), prCopies = new Map<string, Draft>()
   /** 승인한 명세를 맡은 열린 PR마다 하나: 앱 대화면 그 작업 폴더의 글(올리기 전에도 보인다), 아니면 PR의 글. 새로 GitHub에 묻는 것은 PR의 새 커밋마다 한 번뿐이다 */
   async function copies(m: Main): Promise<Map<string, Copy[]>> {
     const out = new Map<string, Copy[]>()
@@ -319,8 +320,8 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
         }
         if (!draft || draft.text === null || draft.text === m.texts.get(spec)) continue
         let base = bases.get(draft)
-        if (!base) { base = baseText(draft, p.oid); bases.set(draft, base) }
-        const copy = { draft, pr: p.number, base: await base }
+        if (!base || (now() - base.at >= FOLDERS_MS && await base.text === null)) { base = { at: now(), text: baseText(draft, p.oid) }; bases.set(draft, base) }
+        const copy = { draft, pr: p.number, base: await base.text }
         out.set(spec, [...(out.get(spec) ?? []), copy].sort((a, b) => a.pr - b.pr))
       }
     }))
@@ -354,6 +355,8 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
     return out
   }
 
+  /** 다르게 정한 판단의 기록: 합친 것 뒤에 아직 받지 못한 것 */
+  const judgedOf = (m: Main, p: string): JudgedOn => joinJudged(m.judged(p), (admin && pending?.marks(p).judged) || {})
   /** main의 글에 아직 합치지 않은 고침을 얹은 글 */
   const shown = (p: string, text: string, from?: string) => (admin && pending ? pending.text(p, text, from) : text)
   /** 고침을 얹은 글의 승인한 때 · 견준 때. 아직 합치지 않은 사용자의 저장은 저장한 그 글이 승인이다: 그 밑의 글이 그새 바뀌었으면 다르다 */
@@ -399,7 +402,7 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
       const found = await drafts(m), held = await copies(m)
       const docs = await Promise.all([...m.texts].filter(([p]) => open(p)).map(async ([p, main]) => {
         const text = shown(p, main), seen = text === main || !isSpecOrGoal(p) ? m.seen.get(p) : await seenNow(p, text, m.updated.get(p) ?? null), marks = admin ? pending?.marks(p) : undefined
-        return docOf(p, text, { updated: m.updated.get(p) ?? null, locked: lockedIn(m, p), prs: linked, locks: m.locks, branches: branchesOf(held.get(p) ?? [], text), pressed: { ...m.pressed(p), ...marks?.pressed }, opened: marks?.opened ?? null, judged: joinJudged(m.judged(p), marks?.judged ?? {}), ...(seen && { seen }) })
+        return docOf(p, text, { updated: m.updated.get(p) ?? null, locked: lockedIn(m, p), prs: linked, locks: m.locks, branches: branchesOf(held.get(p) ?? [], text), pressed: { ...m.pressed(p), ...marks?.pressed }, opened: marks?.opened ?? null, judged: judgedOf(m, p), ...(seen && { seen }) })
       }))
       // 같은 초안이 여러 곳에 있으면 한 줄로 모은다: 믿는 PR의 글(다른 컴퓨터에서도 같다)이 먼저다. 남의 PR은 모으지 않는다
       const rows = new Map<string, AppDraft>()
@@ -452,10 +455,10 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
         const d = copy ?? (await drafts(m)).find((x) => x.source.id === from && x.path === rel && x.trusted)
         if (!d || d.text === null) return null
         const text = shown(rel, d.text, from), doc = copy && row ? { ...row, spec: readSpecDoc(text, { file: rel, updated: row.updated, pressed: m.pressed(rel) }) } : list.drafts.find((x) => x.path === rel && x.trusted)
-        return { path: rel, raw: d.text, text, commit: await draftCommit(d), locked: lockedIn(m, rel), tab: docTabOf(m.tabs, rel), doc, source: d.source }
+        return { path: rel, raw: d.text, text, commit: await draftCommit(d), locked: lockedIn(m, rel), tab: docTabOf(m.tabs, rel), doc, source: d.source, judged: judgedOf(m, rel) }
       }
       const raw = m.texts.get(rel), doc = list.docs.find((x) => x.path === rel)
-      return raw === undefined || !doc ? null : { path: rel, raw, text: shown(rel, raw), commit: m.commit, locked: lockedIn(m, rel), tab: docTabOf(m.tabs, rel), doc, source: undefined }
+      return raw === undefined || !doc ? null : { path: rel, raw, text: shown(rel, raw), commit: m.commit, locked: lockedIn(m, rel), tab: docTabOf(m.tabs, rel), doc, source: undefined, judged: judgedOf(m, rel) }
     },
     async stamp() {
       const out: unknown[] = [admin ? await commitOf() : null, pending?.writes() ?? []]

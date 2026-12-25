@@ -214,10 +214,10 @@ export const recordsOf = (j: Job): string[] => [
   ...j.saved.flatMap((p) => { const f = j.files[p]; return f ? [savedLine(p, f.after)] : [] }),
   ...judgedLines(j.path, j.judged),
 ]
-/** 사용자의 저장에서 다르게 정한 판단. 없으면 false. undone = 되돌리기: 거둔 것만 적는다. 되살아난 말은 앞의 기록과 견주고, 기록이 없던 말을 사용자의 말로 만들지 않는다 */
-export const judgedBy = (before: string, after: string, undone = false): Job['judged'] | false => {
-  const all = Object.entries(judgedIn(before, after)).filter(([, p]) => !undone || !p)
-  return all.length > 0 && Object.fromEntries(all)
+/** 사용자의 저장(undone = 되돌리기)에서 적을 기록. 없으면 false. 기록이 없던 말을 사용자의 말로 만들지 않는다 (core judgedIn) */
+export const judgedBy = (cur: Pick<DocNow, 'text' | 'judged'>, after: string, undone = false): Job['judged'] | false => {
+  const all = judgedIn(cur.text, after, cur.judged, undone)
+  return Object.keys(all).length > 0 && all
 }
 /** 아직 받지 못한 글에서 사용자가 다르게 정한 판단: 합치기 전에도 화면이 사용자의 말로 보인다 */
 export const judgedOn = (jobs: readonly Job[], p: string): JudgedOn => joinJudged(...jobs.filter((j) => j.path === p && !j.landed && j.state !== 'changed' && j.from === null).map((j) => j.judged))
