@@ -107,6 +107,14 @@ function claudeVersion(bin: string): string | undefined {
   return v
 }
 
+/** 격리의 벽(명세 138)이 필요한 Claude Code: 이보다 옛것은 대화마다 따로 둔 임시 폴더(CLAUDE_CODE_TMPDIR)에서 명령을 제대로 돌리지 못한다 (CHANGELOG 2.1.281) */
+export const WALL_CLAUDE = '2.1.281'
+/** 이 컴퓨터에 깐 claude를 쓰는데 그것이 벽에 필요한 것보다 옛것이면 그 버전. SDK에 든 것이거나 버전을 모르면 없음 */
+export function claudeTooOld(bin = claudeExecutable(), versionOf: (bin: string) => string | undefined = claudeVersion): string | undefined {
+  const v = bin && versionOf(bin)
+  return v && isNewer(WALL_CLAUDE, v) ? v.split(' ')[0] : undefined
+}
+
 /** Claude Code를 쓸 수 있나: 저장소에서 돌면 Agent SDK에 든 것, 묶은 앱이면 이 컴퓨터에 깐 claude */
 export function claudeInstalled(resolve: (id: string) => string = createRequire(import.meta.url).resolve): boolean {
   if (process.env.RW_CLAUDE_BIN) return true

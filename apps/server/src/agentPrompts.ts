@@ -83,7 +83,7 @@ export const TALK_BRIEF = 'Other conversations of this project: chat_list shows 
  */
 export const WAKE_BRIEF = 'For a calculation you expect to run longer than about 20 minutes, do not keep a command waiting for it: background commands have a time limit. Start it in its own session (perl -MPOSIX -e \'POSIX::setsid(); exec @ARGV\' <command> > <log> 2>&1 &, not nohup, which can end when the app restarts) and note its process id, call the workbench MCP tool wake_later with the minutes you expect it to need and what to check, and end your turn. The app wakes this conversation at that time.'
 
-type AppBrief = { branch: string; write: ChatWrite; mode?: ChatMode; feedback?: boolean; agent?: string; parent?: boolean; other?: { name: string; brief?: string[] }; place?: ChatPlace; screen?: boolean; boxed?: boolean} & Guided
+type AppBrief = { branch: string; write: ChatWrite; mode?: ChatMode; feedback?: boolean; agent?: string; parent?: boolean; other?: { name: string; brief?: string[] }; place?: ChatPlace; screen?: boolean; boxed?: boolean; /** 읽는 폴더의 안내 (envFolders.ts wallBrief). 벽이 서지 않으면 빈 글 */ folders?: string } & Guided
 export function appBriefFor(o: AppBrief): string {
   return o.other ? otherAppBrief(o, o.other, !o.agent || o.agent === 'claude-code') : withGuide(appBriefLines(o), o.guide)
 }
@@ -135,6 +135,7 @@ export function appBriefLines(o: Omit<AppBrief, 'other'>): BriefLine[] {
   // 중앙이 연 앱 고치기 · 피드백 대화는 중앙의 표(centralRules.ts)에서 하위 대화 몫도 읽는다 (11/30: 고위험 PR은 사용자가 합침 · 화면은 시안을 보이고 진행을 기다림, 그때는 이 차례에 끝내지 않아도 된다)
   if (o.parent) lines.push(...linesWhen('parent', 'parent', `The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn, ${MOCKUP_WAIT}. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, reportBrief(), RELAY_BRIEF, ...kidRules(), ...(o.place ? [placeBrief(o.place)] : [])))
   if (o.boxed) lines.push(...L('scope', appBoxBrief()))
+  if (o.folders) lines.push(...L('scope', o.folders))
   if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(...linesWhen('plan', 'work', `Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`))
   lines.push(...L('work', `${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps. ${writeIn(o.lang)}, briefly: result first.`))
   return lines
@@ -147,7 +148,7 @@ const appBoxBrief = (other?: boolean): string => `Your commands run inside an OS
  * 다른 앱을 고치는 대화의 안내 (11/20, 퀀텀캐드): 올리기 · CI · 합치기 도구와 막는 명령은 같고,
  * 그 앱의 규칙 파일 · 검사 명령을 따른다. 이 앱의 소개 · 디자인 문서 · 공개 저장소 규칙은 쓰지 않는다
  */
-function otherAppBrief(o: { boxed?: boolean; branch: string; write: ChatWrite; mode?: ChatMode; parent?: boolean; place?: ChatPlace; lang?: 'ko' | 'en' }, app: { name: string; brief?: string[] }, claude: boolean): string {
+function otherAppBrief(o: { boxed?: boolean; folders?: string; branch: string; write: ChatWrite; mode?: ChatMode; parent?: boolean; place?: ChatPlace; lang?: 'ko' | 'en' }, app: { name: string; brief?: string[] }, claude: boolean): string {
   const lines = [
     `You are fixing the ${app.name} app, from inside the Emergence Workbench app. The current folder is a separate clone of the ${app.name} repository on branch ${o.branch}, made from origin/main. The running app and the user's own checkout are elsewhere.`,
     ...(app.brief ?? []),
@@ -165,6 +166,7 @@ function otherAppBrief(o: { boxed?: boolean; branch: string; write: ChatWrite; m
   ]
   if (o.parent) lines.push(`The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, reportBrief(), RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : []))
   if (o.boxed) lines.push(appBoxBrief(true))
+  if (o.folders) lines.push(o.folders)
   if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(`Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`)
   lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps. ${writeIn(o.lang)}, briefly: result first.`)
   return lines.join('\n')
@@ -193,11 +195,12 @@ function contextLines(o: { rid: string; scope: ChatScope }): string[] {
 }
 
 /** boxed = 이 컴퓨터가 OS 격리를 띄울 수 있다(agentIsolation sandboxReady): Claude 연구 · 지식 대화의 명령은 격리 안에서 묻지 않고 돈다 (12/2, agentSandbox boxedBash) */
-export type Brief = { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean; /** 앱이 한 가지만 시켜 연 대화: 노트 쓰기를 켤 수 없다 */ asked?: boolean; /** 작업 폴더가 Lean 프로젝트 (agentCache.ts isLeanProject) */ lean?: boolean } & Guided
+export type Brief = { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean; /** 읽는 폴더의 안내 (envFolders.ts wallBrief). 벽이 서지 않으면 빈 글 */ folders?: string; /** 앱이 한 가지만 시켜 연 대화: 노트 쓰기를 켤 수 없다 */ asked?: boolean; /** 작업 폴더가 Lean 프로젝트 (agentCache.ts isLeanProject) */ lean?: boolean } & Guided
 export const briefFor = (o: Brief): string => withGuide(briefLines(o), o.guide)
 
 /** 중앙 · 토론 · 프로젝트 · 라이브러리 대화의 안내 줄 (받는 지침은 withGuide가 뒤에 붙인다) */
-export const briefLines = (o: Brief): BriefLine[] => (o.rid === CENTRAL_RID || o.rid === DEBATE_RID ? hubLines(o) : researchLines(o, {
+export const briefLines = (o: Brief): BriefLine[] => [...kindLines(o), ...(o.folders ? L('scope', o.folders) : [])]
+const kindLines = (o: Brief): BriefLine[] => (o.rid === CENTRAL_RID || o.rid === DEBATE_RID ? hubLines(o) : researchLines(o, {
   claude: claudeOf(o), scope: scopeOf(o), helpTool: HELP_TOOL, writeIn: writeIn(o.lang), ownOutput: OWN_OUTPUT_BRIEF, noSandbox: SANDBOX_BRIEF,
   proposals: proposalsOn(), context: contextLines(o), plan: planLines(o), parent: parentLines(o), busy: busyLines(o),
 }))

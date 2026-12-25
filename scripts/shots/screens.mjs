@@ -487,6 +487,13 @@ export const DEFAULT_SCREENS = [
   ['settings-app-box-busy', '#/settings/agents/conversation', '격리 켜기'],
   ['settings-app-box-confirm', '#/settings/agents/conversation', '확인 창', ['격리 켜기']],
   ['settings-app-box-on', '#/settings/agents/conversation', '앱 개발 격리'],
+  // 환경의 폴더 (명세 138): 목록 · 환경 하나 · 추가 메뉴 · 추가 창 · 격리가 없을 때. 폴더와 격리는 shots.mjs가 지어낸 답으로 바꾼다
+  ['settings-env-list', '#/settings/agents/environments', '환경 줄'],
+  ['settings-env-project', '#/settings/agents/environments/project', '추가한 폴더'],
+  ['settings-env-central', '#/settings/agents/environments/central', '앱이 정한 폴더'],
+  ['settings-env-menu', '#/settings/agents/environments/app', '폴더 추가 항목', ['폴더 추가']],
+  ['settings-env-add', '#/settings/agents/environments/app', '폴더 추가 창', ['폴더 추가', '폴더 고르기']],
+  ['settings-env-nowalls', '#/settings/agents/environments/app', '격리 없는 환경'],
   // 대화의 계정 (12/1): 모델 단추에 지금 도는 계정, 메뉴의 계정에 「설정을 따름」과 직접 고른 계정
   ['agent-account', '#/agent/{done}', '계정 직접 고르기', ['모델 고르기']],
   // 중앙 메모 (11/16): 사용자가 정한 오래 갈 사실, 중앙이 새 대화를 열 때 읽는다 (예제는 설정 폴더의 메모). 아래 줄은 소개 「중앙이 하는 것과 남기는 것」 링크
@@ -703,6 +710,8 @@ export const PHONE_SCREENS = [
   ['phone-agent-permissions', '#/settings/agents/permissions', '권한 단계'],
   // 폰에서는 격리를 켜지 못하고 이유를 본다 (명세 134)
   ['phone-app-box', '#/settings/agents/conversation', '앱 개발 격리'],
+  // 환경의 폴더 (명세 138): 폰 폭에서 긴 경로와 범위 고르기
+  ['phone-env-project', '#/settings/agents/environments/project', '추가한 폴더'],
   ['phone-next-accounts', '#/settings/agents/accounts', '이어서 할 계정'],
   // 폰에서 앱 문서로 들어가는 길: 설정 › 앱 기본정보의 줄 (명세 133)
   ['phone-docs-entry', '#/settings/update', '앱 문서 열기'],

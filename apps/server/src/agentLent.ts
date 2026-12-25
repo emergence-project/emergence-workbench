@@ -4,10 +4,11 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { placer, realPlace, writePlace } from './agentPlaces.js'
+import { fixedRoots, placer, realPlace, within, writePlace } from './agentPlaces.js'
 import type { PolicyCtx, Verdict } from './agentPolicy.js'
 import { isInside } from './fsutil.js'
 import { t } from './i18n.js'
+import { inAppCopy } from './workFolder.js'
 
 /** dirs = 그 아래를 고칠 폴더, files = 고칠 파일. 모두 저장소 기준 */
 export interface LentPlace { rid: string; repo: string; dirs: string[]; files: string[]; /** 다른 등록 프로젝트와 라이브러리: 빌려준 폴더 안에 있어도 열지 않는다 */ others?: string[] }
@@ -44,6 +45,25 @@ export function judgeLent(ctx: PolicyCtx, paths: string[]): Verdict | undefined 
   const { rid, file } = place, by = place.all.map((f) => ctx.claimedBy(f, rid)).find(Boolean), claim = `${rid}:${file}`, at = `${rid} · ${file}`
   if (by) return { kind: 'deny', reason: t(`다른 대화(「${by}」)가 고치는 중인 파일입니다: ${at}`, `Another conversation ("${by}") is changing ${at}`), message: `Another conversation ("${by}") is changing ${file} in ${rid} right now. Do not change it; finish what you can and tell the user.` }
   return ctx.mode === 'ask' ? { kind: 'ask', summary: t(`파일 고치기: ${at}`, `Edit file: ${at}`), key: `edit:${claim}`, label: t(`파일 고치기 · ${at}`, `Edit file · ${at}`), claim } : { kind: 'allow', claim }
+}
+
+/**
+ * 사용자가 앱 개발 환경에 「읽기와 수정」으로 추가한 폴더 (명세 138) 고치기. git 내부와 연구 저장소의 workbench/는 빼고 막는다: 노트와 기록은 앱을 거쳐 고친다.
+ * 셸이 쓰지 못하는 자리(wall.denyWrite: 그 안의 읽는 폴더 · git의 훅 폴더)는 여기서도 고치지 못한다. 격리의 벽이 선 대화에만 있다
+ */
+export function judgeAdded(ctx: PolicyCtx, paths: string[]): Verdict | undefined {
+  const given = paths.filter(Boolean)
+  if (!given.length || !given.every((p) => path.isAbsolute(p))) return undefined
+  const wall = ctx.wall?.()
+  for (const dir of fixedRoots(wall?.write ?? [])) {
+    const at = writePlace(dir, given)
+    if (!at || at.all.some((f) => f.split('/').some((s) => s.toLowerCase() === 'workbench')) || shared(path.join(dir, at.file))) continue
+    const file = path.join(dir, at.file)
+    if ([...at.all.map((f) => path.join(dir, f)), realPlace(file) ?? file].some((f) => wall?.denyWrite.some((d) => within(f, d)))) continue
+    if (inAppCopy(realPlace(file) ?? file)) continue // 앱 저장소의 복사본: 보호 파일의 확인을 거치지 않게 된다
+    return ctx.mode === 'ask' ? { kind: 'ask', summary: t(`파일 고치기: ${file}`, `Edit file: ${file}`), key: `edit:${file}`, label: t(`파일 고치기 · ${file}`, `Edit file · ${file}`) } : { kind: 'allow' }
+  }
+  return undefined
 }
 
 /** 파일 쓰기 도구의 경로 칸 셋 */

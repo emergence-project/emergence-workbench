@@ -115,6 +115,8 @@ export const qk = {
   agentHooks: ['agent-hooks'] as const,
   agentMcp: ['mcp-servers'] as const,
   agentEnvironments: ['agent-environments'] as const,
+  /** 설정 › 에이전트 › 환경의 폴더 (EnvFolders.tsx) */
+  envFolders: ['env-folders'] as const,
   /** 고를 수 있는 모델 (맥의 Claude Code에게 묻는다. 대화 알림으로 다시 받지 않게 agent-chats 밖에 둔다) */
   agentModels: (agent = 'claude-code') => ['agent-models', agent] as const,
   /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini, 10/30) */

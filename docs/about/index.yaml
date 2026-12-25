@@ -203,6 +203,7 @@ groups:
           - settings/agent-settings
           - settings/agent-accounts
           - settings/conversation-defaults
+          - settings/environments
           - settings/agent-permissions
           - settings/automatic-work
           - settings/agent-tools

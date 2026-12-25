@@ -400,7 +400,7 @@ const cdIntoTokenDir = (words: string[], text: string) =>
  */
 export const HOME_SECRETS: readonly string[] = [
   '.ssh', '.gnupg', '.aws', '.config/gh', '.netrc', '.git-credentials', '.docker/config.json', '.kube', '.claude/.credentials.json', '.claude.json', '.claude.json.backup', 'Library/Keychains',
-  '.npmrc', '.pypirc', '.cargo/credentials', '.cargo/credentials.toml', '.config/gcloud', '.azure', '.vault-token', '.config/op',
+  '.npmrc', '.pypirc', '.cargo/credentials', '.cargo/credentials.toml', '.gem/credentials', '.local/share/gem/credentials', '.config/gcloud', '.azure', '.vault-token', '.config/op',
   '.zsh_history', '.bash_history', '.zsh_sessions', '.python_history', '.local/share/fish/fish_history',
   'Library/Application Support/Google/Chrome', 'Library/Application Support/Google/Chrome Canary', 'Library/Application Support/BraveSoftware',
   'Library/Application Support/Microsoft Edge', 'Library/Application Support/Arc', 'Library/Application Support/Firefox',

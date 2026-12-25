@@ -148,14 +148,14 @@ export abstract class AgentChatsBase {
   }
 
   /** 쉬는 에이전트를 IDLE_MS 뒤에 닫는다. 뒤에서 명령이 돌면 끝날 때까지(최대 TASKS_MS) 열어 둔다 */
-  protected idleLater(c: Stored, s: Session): void {
+  protected idleLater(c: Stored, s: Session, wait = IDLE_MS): void {
     if (s.idle) clearTimeout(s.idle)
     s.idle = setTimeout(() => {
       s.idle = undefined
       if (LIVE.has(c.state)) return
       if ((c.tasks ?? 0) > 0 && Date.now() - s.last < TASKS_MS) return this.idleLater(c, s)
       this.close(s)
-    }, IDLE_MS)
+    }, wait)
     s.idle.unref?.()
   }
 

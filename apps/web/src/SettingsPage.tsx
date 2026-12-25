@@ -14,6 +14,7 @@ import { useMultiDevice } from './multiDevice'
 import { CommonRulesSettings } from './CommonRulesSettings'
 import { LibrarySettings, LIBRARY_SECTIONS } from './LibrarySettings'
 import { AGENT_SUBS, go, type AgentSub } from './router'
+import { EnvironmentsPage } from './EnvFolders'
 import { publishToc } from './noteScreen'
 import { SideTabs } from './SectionToc'
 import { LatexSetupPage } from './LatexSetupPage'
@@ -252,7 +253,8 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
 
             {/* 쪽 제목은 하위 쪽 이름 (12/1): 어느 설정인지는 왼쪽 목록의 「에이전트」가 보인다 */}
             {show('agents') && agentSub === 'rules' && <CommonRulesSettings onSaved={onSaved} />}
-            {show('agents') && agentSub !== 'rules' && <section data-ui="에이전트 묶음" data-sub={agentSub}>
+            {show('agents') && agentSub === 'environments' && <EnvironmentsPage env={item} onSaved={onSaved} />}
+            {show('agents') && agentSub !== 'rules' && agentSub !== 'environments' && <section data-ui="에이전트 묶음" data-sub={agentSub}>
               <SecHead><h2>{AGENT_SUB_NAME[agentSub](multi)}</h2></SecHead>
               <AgentSettings sub={agentSub} onSaved={onSaved} />
             </section>}
