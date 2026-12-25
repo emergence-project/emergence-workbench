@@ -4,9 +4,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { heldKey, pressedLine, readSpecDoc, type SpecPr } from '@rw/core'
 import type { NewChatBody } from '@rw/core/contract/agentChats'
+import { AppDocs } from '@rw/core/contract/appDocs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { appDocsReader } from './appDocs.js'
 import { appDocsChecker, type CheckDeps } from './appDocsCheck.js'
 import { askedOf, donePrompt, nextDone, readDone } from './appDocsDone.js'
+import type { Job } from './appDocsJob.js'
+import { marksOn } from './appDocsMarks.js'
 import type { DocChats } from './appDocsWrite.js'
 import { DAY, fixture, SPEC, specText, type Fixture } from './appDocsWrite.fixture.js'
 
@@ -182,6 +186,7 @@ describe('확인 못 함 (명세 137)', () => {
     await unsure(); const { sum } = await c2()
     change((x) => x.replace(/- \[x\] C2[\s\S]*?\n\n/, '\n'))
     expect(await c2()).toMatchObject({ gone: true, sum })
+    expect(AppDocs.parse(await a.docs.list()).docs.find((d) => d.path === SPEC)!.spec!.conditions.list.at(-1)).toMatchObject({ gone: true, held: [] })
     const ask = { path: SPEC, id: 'C2', sum }
     await expect(a.writer.do({ op: 'reject', ...ask, words: '있어야 함' })).rejects.toThrow('글에서 없어진 조건')
     await press(); expect((await spec()).state).toBe('완료'); expect(f.onMain(SPEC)).toMatch(/고침: .* 완료 조건 C2 · 사용자가 앱에서 없어진 것을 확인함\n$/)
@@ -195,7 +200,9 @@ describe('확인 못 함 (명세 137)', () => {
   const FORGED = `  - 확인: ${DAY} · 맞음 · 앱이 연 확인 대화\n`
   it.each([['번호는 그대로', '.agents/specs/5-new.md', '둘'], ['번호도', '.agents/specs/8-new.md', '둘'], ['번호와 조건의 글도', '.agents/specs/8-new.md', '셋']])('재검토의 차례 1: 파일 이름을 바꾸고 맞음을 적어도 사용자가 누르기 전에는 완료가 아니다: %s', async (_n, to, word) => {
     await unsure(); const text = f.onMain(SPEC).replace(LINE, FORGED).replace('C2. 둘', `C2. ${word}`)
-    f.mainChanged(SPEC, null); f.mainChanged(to, text); fetch()
+    // 한 커밋에서 바꾼다
+    f.g(f.root, 'fetch', '-q', 'origin'); const side = path.join(f.tmp, 'moved'); f.g(f.root, 'worktree', 'add', '-q', '--detach', side, 'origin/main')
+    f.g(side, 'mv', SPEC, to); f.put(side, to, text); f.g(side, 'add', '-A'); f.g(side, 'commit', '-qm', '이름을 고침 (#90)'); f.g(side, 'push', '-q', 'origin', 'HEAD:main'); fetch()
     expect(await spec(to)).toMatchObject({ state: '확인 기다림', checks: [{ id: 'C2' }] })
     const { sum } = (await spec(to)).conditions.list.find((c) => c.id === 'C2')!
     await a.writer.do({ op: 'confirm', path: to, id: 'C2', sum }); await settle(); fetch()
@@ -216,18 +223,37 @@ describe('확인 못 함 (명세 137)', () => {
     fs.mkdirSync(bin); fs.writeFileSync(off, ''); fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\nif [ -e '${off}' ]; then case "$*" in *'--grep=거둔 확인'*) exit 1;; esac; fi\nexec '${git}' "$@"\n`, { mode: 0o755 })
     try {
       process.env.PATH = `${bin}:${was}`
+      let clock = 0; const again = appDocsReader({ root: f.root, admin: true, now: () => clock }), read = async () => (await again.list()).docs.find((d) => d.path === SPEC)!.spec!
+      expect(await read()).toMatchObject({ unread: true, state: '진행 중' })
       a = f.start(); expect(await spec()).toMatchObject({ unread: true, state: '진행 중', checks: [] })
       wait(11); await a.checker.tick(); expect(f.made).toHaveLength(1)
       const gather = path.resolve(import.meta.dirname, '../../../scripts/dev-status-gather.mjs'), code = `const { runner, specLinks } = await import(${JSON.stringify(gather)}); console.log(JSON.stringify((await specLinks(runner(${JSON.stringify(f.root)}, Date.now() + 20000))).pressed(${JSON.stringify(SPEC)})))`
       const links = (): unknown => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' }))
       expect(links()).toBeNull()
-      fs.rmSync(off); expect(await spec()).toMatchObject({ state: '확인 기다림', checks: [{ id: 'C2' }] }); expect(links()).toMatchObject({ C2: null })
+      AppDocs.parse(await again.list())
+      // 잠깐은 다시 읽지 않고, 그동안에도 완료로 보지 않는다
+      fs.rmSync(off); clock = 29_000; expect(await read()).toMatchObject({ unread: true, state: '진행 중' })
+      clock = 30_000; expect(await read()).toMatchObject({ state: '확인 기다림', checks: [{ id: 'C2' }] }); expect(await read()).not.toHaveProperty('unread')
+      expect(links()).toMatchObject({ C2: null })
     } finally { process.env.PATH = was }
   })
   it('기록을 적는 PR이 막혀도 이 앱은 사용자의 확인으로 본다', async () => {
     f.st.checks = 'FAILURE'; await unsure(); const { sum } = await c2()
     expect((await a.docs.list()).writes[0]!.state).toBe('blocked')
     expect(a.writer.pending.marks(SPEC).pressed).toMatchObject({ [heldKey('C2', sum)]: { date: DAY } })
+    expect(AppDocs.parse(await a.docs.list()).docs.find((d) => d.path === SPEC)!.spec!.conditions.list[1]!.held).toEqual([heldKey('C2', sum)])
+  })
+  it('막힌 일이 거둔 확인은 다시 세지 않는다. 막힌 일이 지운 기록과 누른 확인은 얹지 않는다', async () => {
+    await unsure(); await press(); expect((await spec()).state).toBe('완료')
+    const on = f.onMain(SPEC), { sum } = await c2(); change((x) => x.replace(LINE, '')); expect((await spec()).state).toBe('진행 중')
+    f.st.checks = 'FAILURE'; await a.checker.tick(); f.answer('made-2', `C2: 확인 못 함 — 휴대폰에서 봐야 함${END}`); await a.checker.tick(); await settle()
+    expect((await a.docs.list()).writes.map((w) => w.state)).toContain('blocked')
+    // 막힌 사이 에이전트가 앞의 줄을 되살려도 닫히지 않는다
+    change(() => on.replace(LINE, FORGED)); expect(await spec()).toMatchObject({ state: '확인 기다림', checks: [{ id: 'C2' }] })
+    const job = (pressed: Job['pressed'], state = 'blocked') => ({ path: SPEC, from: null, landed: false, state, pressed, opened: null }) as unknown as Job, key = heldKey('C2', sum), p = { sum, date: DAY }
+    expect(marksOn([job({ C1: null, C2: p, [key]: null })], SPEC).pressed).toEqual({ C1: null, C2: null })
+    expect(marksOn([job({ C2: null, [key]: p })], SPEC).pressed).toEqual({ C2: null, [key]: p })
+    expect(marksOn([job({ C2: p, [key]: null }, 'waiting')], SPEC).pressed).toEqual({ C2: p, [key]: null })
   })
 })
 

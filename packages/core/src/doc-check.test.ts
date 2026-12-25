@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { confirmCondition, conditionIn, rejectCondition, reopenedPath, reopenSpec, repickCondition, replayMarks, reviewKey, reviewSpec, toReview, unsureOf, withdrawn, withoutMarks, withoutTry, goneCondition } from './doc-check.js'
 import { uncheckChanged } from './doc-edit.js'
-import { bornOn, changedAfterApproval, DOC_PR, nameStatus, goneSum, heldKey, isRecord, pressedLine, PRESSED_GREP, readPressed, readSpecDoc, sumOf, type PressedOn, type SpecPr } from './spec-doc.mjs'
+import { changedAfterApproval, DOC_PR, goneSum, heldKey, historyRow, isRecord, pressedLine, PRESSED_GREP, readPressed, readSpecDoc, specHistory, sumOf, type PressedOn, type SpecPr } from './spec-doc.mjs'
 
 const FILE = '.agents/specs/5-a.md', DAY = '2026-12-25'
 const BUILT = '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 맞음\n'
@@ -248,36 +248,59 @@ describe('확인 못 함: 실제 기기 · 실제 계정 · 사람의 눈이 필
     })
   })
   describe('파일 이름을 바꿈 (독립 재검토)', () => {
-    const OK = `확인: ${DAY} · 맞음 · 앱이 연 확인 대화`, forged = text.replace(/확인: .*확인 못 함.*$/m, OK), { sum } = pick(text, 'C2'), key = heldKey('C2', sum), OTHER = '.agents/specs/7-other.md'
-    const app = (...l: string[]) => `${DOC_PR}5 보기」 확인한 결과를 적음 (#9)\n\n${l.join('\n')}`, log = [app(pressedLine(FILE, key, { sum, date: DAY }))]
-    const at = (file: string, t = forged, files: Record<string, string | null> = { [file]: DAY }, m = log) => { const s = readSpecDoc(t, { file, pressed: readPressed(m, new Map(Object.entries(files)))(file) }); return { state: s.state, checks: s.checks.map((c) => c.id) } }
-    const WAIT = { state: '확인 기다림', checks: ['C2'] }
-    it('번호가 같은 새 이름, 번호까지 바꾼 이름, 두 번 바꾼 이름이 기록을 이어받는다. 누르면 닫힌다', () => {
-      for (const f of ['.agents/specs/5-b.md', '.agents/specs/6-b.md', '.agents/specs/b.md']) {
-        expect(at(f), f).toEqual(WAIT); expect(at(f, forged, { [f]: '2026-12-01' }), f).toEqual(WAIT)
-        const on = press(forged, 'C2'), own = pressedLine(f, 'C2', on.pressed.C2!)
-        expect(at(f, on.text, undefined, [...log, app(own)]), f).toMatchObject({ state: '완료' })
-        // 새 이름에서 앱이 지웠으면 그 뒤에 또 바꾸어도 되살아나지 않는다
-        expect(at('.agents/specs/5-c.md', forged, undefined, [...log, app(pressedLine(f, key, null))]), f).toMatchObject({ state: '완료' })
+    const OK = `확인: ${DAY} · 맞음 · 앱이 연 확인 대화`, forged = text.replace(/확인: .*확인 못 함.*$/m, OK), { sum } = pick(text, 'C2'), key = heldKey('C2', sum), OTHER = '.agents/specs/7-other.md', NEW = '.agents/specs/5-b.md', SIX = '.agents/specs/6-b.md'
+    const WAIT = { state: '확인 기다림', checks: ['C2'] }, DONE = { state: '완료', checks: [] }, reworded = forged.replace('C2. 둘', 'C3. 셋'), A = `A\t${FILE}`, D = `D\t${FILE}`, R = (to: string, from = FILE) => `R090\t${from}\t${to}`
+    /** 커밋을 옛것부터: [파일 줄들, 앱의 기록, 제목]. 둘째 커밋이 FILE의 C2를 「확인 못 함」으로 적는다 */
+    type Step = [rows: string, lines?: string[], title?: string]
+    const REC: Step = [`M\t${FILE}`, [pressedLine(FILE, key, { sum, date: DAY })]]
+    const at = (files: string[], steps: Step[], file: string, t = forged) => {
+      const all = steps.map(([rows, lines, title = lines ? `${DOC_PR}5 보기」 확인한 결과를 적음 (#9)` : '고침 (#8)'], i) => ({ row: historyRow(`c${i}`, title, rows), said: `${title}\n\n${(lines ?? []).join('\n')}\n\x02c${i}\n` }))
+      const s = readSpecDoc(t, { file, pressed: readPressed(all.map((x) => x.said), specHistory(files, all.map((x) => x.row).reverse()))(file) })
+      return { state: s.state, checks: s.checks.map((c) => c.id) }
+    }
+    it('이름만, 번호까지, 이름과 번호와 글까지 한꺼번에 바꿔도 기록을 이어받는다. 누르면 닫힌다', () => {
+      for (const to of [NEW, SIX, '.agents/specs/b.md']) for (const t of [forged, reworded]) for (const rows of [R(to), `${D}\nA\t${to}`]) {
+        expect(at([to], [[A], REC, [rows]], to, t), `${to} ${rows}`).toEqual(WAIT)
+        // 두 번 바꿔도, 지운 뒤 따로 더해도 같다
+        expect(at(['.agents/specs/9-c.md'], [[A], REC, [rows], [R('.agents/specs/9-c.md', to)]], '.agents/specs/9-c.md', t)).toEqual(WAIT)
+        expect(at([to], [[A], REC, [D], [`A\t${to}`]], to, t)).toEqual(WAIT)
       }
-      expect(at('.agents/specs/archive/5-a.md').state).toBe('완료'); expect(at(FILE)).toEqual(WAIT)
+      const on = press(forged, 'C2')
+      expect(at([NEW], [[A], REC, [R(NEW)], [`M\t${NEW}`, [pressedLine(NEW, 'C2', on.pressed.C2!)]]], NEW, on.text)).toEqual(DONE)
     })
-    it('이름과 번호와 글을 한꺼번에 바꾸면 없어진 조건으로 남는다. 기록보다 뒤에 승인한 명세와 앞서 있던 명세는 막지 않는다', () => {
-      const t = forged.replace('C2. 둘', 'C3. 셋')
-      for (const born of [DAY, '2026-12-26', null]) expect(at(OTHER, t, { [OTHER]: born })).toEqual(WAIT)
-      expect(at(OTHER, t, { [OTHER]: '2026-12-01' }).state).toBe('완료')
-      expect(at(OTHER, t.replace('2026-12-20 「승인」', '2026-12-26 「승인」'), { [OTHER]: '2026-12-26' }).state).toBe('완료')
-      expect(at(OTHER, t, { [OTHER]: DAY, '.agents/specs/5-b.md': DAY }).state).toBe('완료') // 번호가 같은 명세가 이어받는다
+    it('새 이름에서 앱이 지운 기록은 또 바꾸어도 되살아나지 않는다', () => {
+      expect(at([SIX], [[A], REC, [R(NEW)], [`M\t${NEW}`, [pressedLine(NEW, key, null)]], [R(SIX, NEW)]], SIX)).toEqual(DONE)
     })
-    it('기록의 명세가 그대로 있으면 같은 문장을 쓴 다른 명세를 막지 않는다', () => {
-      for (const f of [FILE, '.agents/specs/archive/5-a.md']) for (const o of [OTHER, '.agents/specs/5-b.md']) expect(at(o, forged, { [f]: DAY, [o]: DAY }), `${f} ${o}`).toMatchObject({ state: '완료' })
+    it('archive로 옮긴 것은 이름이 그대로다', () => {
+      const old = '.agents/specs/archive/5-a.md'
+      expect(at([old, OTHER], [[A], REC, [`${R(old)}\nA\t${OTHER}`]], OTHER)).toEqual(DONE)
+      expect(at([FILE], [[A], REC, [R(old)], [R(FILE, old)]], FILE)).toEqual(WAIT)
     })
-    it('들어온 날은 마지막에 더하거나 옮긴 날이고, archive로 옮긴 것은 세지 않는다', () => {
-      const rows = (l: string) => { const { adds, moves } = nameStatus(l); return { adds, moves } }
-      expect(nameStatus('R100\ta.md\tb.md\nA\tc.md\nM\td.md')).toEqual({ files: ['b.md', 'c.md', 'd.md'], adds: ['c.md'], moves: [['a.md', 'b.md']] })
-      const born = bornOn([OTHER, '.agents/specs/archive/5-a.md', 'x.md'], [
-        { date: '2026-12-25', ...rows(`R100\t.agents/specs/5-z.md\t${OTHER}\nR090\t${FILE}\t.agents/specs/archive/5-a.md`) }, { date: '2026-12-02', ...rows(`A\t${FILE}\nA\t${OTHER}`) }])
-      expect([...born]).toEqual([[OTHER, '2026-12-25'], ['.agents/specs/archive/5-a.md', '2026-12-02']])
+    it('앞서 있던 명세는 번호가 같거나 조건의 번호가 같아도 다시 열리지 않는다. 기록의 명세를 지우거나 번호를 고쳐도 같다', () => {
+      for (const o of [NEW, OTHER]) for (const last of [D, R(SIX), `${D}\nA\t${SIX}`]) {
+        const files = last === D ? [o] : [o, SIX], before = `A\t${o}`
+        for (const steps of [[[before], [A], REC, [last]], [[A], REC, [before], [last]], [[A], REC, [last]]] as Step[][]) for (const t of [reworded, forged.replace(/- \[x\] C2[\s\S]*?\n\n/, '\n')]) expect(at(files, steps, o, t), `${o} ${last}`).toEqual(DONE)
+        // 같은 문장을 쓴 명세도 기록한 뒤로 고치지 않았으면 그대로다. 기록한 뒤에 고쳤으면 옮겨 받은 것일 수 있다
+        expect(at(files, [[before], [A], REC, [last]], o)).toEqual(DONE)
+        expect(at(files, [[before], [A], REC, [`${last}\nM\t${o}`]], o)).toEqual(WAIT)
+      }
+      // 기록의 명세가 그대로 있으면 막지 않는다
+      expect(at([FILE, OTHER], [[A], REC, [`A\t${OTHER}`]], OTHER)).toEqual(DONE)
+    })
+    it('지운 뒤에 들어온 새 명세는 기록보다 뒤에 승인했거나 사용자가 앱에서 승인했으면 막지 않는다', () => {
+      const steps: Step[] = [[A], REC, [`${D}\nA\t${OTHER}`]]
+      expect(at([OTHER], steps, OTHER, reworded)).toEqual(WAIT)
+      expect(at([OTHER], steps, OTHER, reworded.replace('2026-12-20 「승인」', '2026-12-26 「승인」'))).toEqual(DONE)
+      expect(at([OTHER], [...steps, [`M\t${OTHER}`, undefined, `${DOC_PR}7 다른 것」 승인함 (#9)`]], OTHER, reworded)).toEqual(DONE)
+      // 번호가 같은 새 명세가 하나면 그것만 받는다
+      expect(at([OTHER, NEW], [[A], REC, [`${D}\nA\t${OTHER}\nA\t${NEW}`]], OTHER, reworded)).toEqual(DONE)
+      expect(at([OTHER, NEW], [[A], REC, [`${D}\nA\t${OTHER}\nA\t${NEW}`]], NEW, reworded)).toEqual(WAIT)
+    })
+    it('없어진 조건에는 기록한 파일을 적는다. 기록한 커밋을 모르면 글이 같은 조건만 받는다', () => {
+      const history = specHistory([NEW], [historyRow('c1', '고침', R(NEW))]), gone = readSpecDoc(reworded, { file: NEW, pressed: readPressed([`${DOC_PR}5」 (#9)\n\n${pressedLine(FILE, key, { sum, date: DAY })}`], history)(NEW) })
+      expect(gone.conditions.list.at(-1)).toMatchObject({ gone: true, text: '「확인 못 함」으로 남은 조건이 글에서 없어짐 · 기록한 파일 5-a.md' })
+      expect(at([OTHER], [REC], OTHER, reworded)).toEqual(DONE); expect(at([OTHER], [[`A\t${OTHER}`]], OTHER)).toEqual(DONE)
+      expect(readPressed([`${DOC_PR}5」 (#9)\n\n${pressedLine(FILE, key, { sum, date: DAY })}`], specHistory([OTHER], []))(OTHER)).toMatchObject({ [key]: { via: 'text', was: FILE } })
     })
   })
   it('번호에 다른 조건을 앉혀 맞음을 받아도 앞의 기록은 남는다. 사용자가 누르면 닫힌다', () => {

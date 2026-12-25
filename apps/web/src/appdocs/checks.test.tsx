@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { confirmCondition, readSpecDoc, rejectCondition, reopenSpec, type SpecPr } from '@rw/core'
+import { confirmCondition, readSpecDoc, rejectCondition, reopenSpec, type SpecPr, type PressedOn } from '@rw/core'
 import type { AppDocCheck, AppDocFile, AppDocs, AppDocWrite } from '../api'
 import { ABOUT_INDEX } from '../about/pages'
 import { qk } from '../queries'
@@ -22,7 +22,7 @@ const text = (user: string, o: { end?: string; c1?: string } = {}) => `---\narea
 const ASK = '- [ ] C2. 글이 읽기 쉽다 (사용자 확인)\n'
 const prs: SpecPr[] = [{ number: 7, branch: 'claude/x', state: 'merged', files: [SPEC], date: '2026-12-10', trusted: true }]
 const pressed = (t: string, id: string) => ({ [id]: { sum: readSpecDoc(t, { file: SPEC }).conditions.list.find((c) => c.id === id)!.sum, date: DAY } })
-const listOf = (body: string, o: Partial<AppDocs> = {}, at = SPEC, by = {}): AppDocs => ({
+const listOf = (body: string, o: Partial<AppDocs> = {}, at = SPEC, by: PressedOn | null = {}): AppDocs => ({
   source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks: [], prs: { at: null, error: null }, drafts: [], todo: { mine: [], asks: [] }, ...CALM,
   docs: [{ path: at, title: { ko: '글' }, summary: null, updated: '2026-12-01', locked: false, spec: readSpecDoc(body, { file: at, prs, pressed: by }), ...PLAIN }], ...o,
 })
@@ -57,6 +57,10 @@ describe('확인 항목 (C25 · C34)', () => {
     expect([turnCount(docTurns(done)), done.docs[0]!.spec!.state]).toEqual([0, '완료'])
     const no = rejectCondition(body, readSpecDoc(body, { file: SPEC }).conditions.list[0]!, DAY, '글자가 겹침')!
     expect(userChecks(readSpecDoc(no, { file: SPEC })).picked.map((c) => c.id)).toEqual(['C1'])
+  })
+  it('앱의 기록을 읽지 못하는 동안에는 까닭이 보이고 완료로 보이지 않는다', () => {
+    const before = text(ASK), body = confirmCondition(before, readSpecDoc(before, { file: SPEC }).conditions.list[1]!, DAY)!, list = listOf(body, {}, SPEC, null)
+    expect(list.docs[0]!.spec).toMatchObject({ unread: true, state: '진행 중' }); expect([has(view(body, list), '읽지 못함'), has(view(body), '읽지 못함')]).toEqual([true, false])
   })
   it('방법이 없으면 초안을 받는 단추가 있다', () => expect(has(view(text(ASK)), '방법 초안 받기')).toBe(true))
   it('고칠 수 없는 앱에는 고르는 단추가 없다', () => {

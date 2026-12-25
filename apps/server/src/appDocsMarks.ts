@@ -16,10 +16,10 @@ export type MarkBody = Extract<AppDocWriteBody, { op: 'confirm' | 'reject' | 're
 export const isMark = (b: { op: string }): b is MarkBody => ['confirm', 'reject', 'repick', 'reopen'].includes(b.op)
 export interface MarkStep { did: Did; line: string; permit: string; notes: z.infer<typeof Note>[]; pressed: Record<string, Pressed | null>; opened: string | null }
 
-/** 아직 받지 못한 글에서 누른 것과 옮길 자리: 합쳐지기 전에도 화면의 수가 바로 맞게. 막힌 일에서 누른 것은 얹지 않는다: 합쳐지지 않을 수 있는 확인으로 완료를 보이지 않게. 「확인 못 함」의 기록은 막혔어도 얹는다 */
+/** 아직 받지 못한 글에서 누른 것과 옮길 자리: 합쳐지기 전에도 화면의 수가 바로 맞게. 막힌 일은 완료를 막는 쪽만 얹는다: 누른 것은 거둔 것으로(합쳐지지 않을 수 있는 확인으로 완료를 보이지 않게), 거둔 것과 「확인 못 함」의 기록은 그대로 얹고, 기록을 지운 것은 얹지 않는다 */
 export function marksOn(jobs: readonly Job[], p: string): { pressed: Job['pressed']; opened: string | null } {
   const on = jobs.filter((j) => j.path === p && !j.landed && j.state !== 'changed' && j.from === null)
-  return { pressed: Object.fromEntries(on.flatMap((j) => Object.entries(j.pressed).filter(([k, p]) => j.state !== 'blocked' || (p && isHeld(k))))), opened: on.flatMap((j) => j.opened ?? []).at(-1) ?? null }
+  return { pressed: Object.fromEntries(on.flatMap((j) => Object.entries(j.pressed).flatMap(([k, p]): [string, Pressed | null][] => (j.state !== 'blocked' ? [[k, p]] : isHeld(k) ? (p ? [[k, p]] : []) : [[k, null]])))), opened: on.flatMap((j) => j.opened ?? []).at(-1) ?? null }
 }
 /** 새 결과로 지울 「확인 못 함」의 기록: 결과를 낸 조건의 글과 해시가 같은 것만. 번호만 같고 글이 다른 기록은 남아 사용자가 확인한다 */
 const freed = (list: readonly SpecCondition[], r: { id: string; sum: string }): string[] => list.find((c) => c.id === r.id && c.sum === r.sum)?.held ?? []

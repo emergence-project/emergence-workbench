@@ -122,14 +122,14 @@ export function specLinkOf(body: string): SpecLink | undefined
 export function sameSpec(a: string, b: string): boolean
 export function specLines(body: string): string
 export function prUnits(p: Pick<SpecPr, 'title' | 'body' | 'state' | 'files'>, file: string): string[]
-export function nameStatus(text: string): { files: string[]; adds: string[]; moves: [string, string][] }
+export function nameStatus(text: string): { files: string[]; adds: string[] }
 export function unitLine(line: string): { id: string; rest: string; pr: number | null } | null
 export function linkSpecPrs<T extends SpecPr>(prs: readonly T[], files: readonly string[], texts?: ReadonlyMap<string, string>): T[]
 export function specPrs<T extends SpecPr>(file: string, prs: readonly T[], approvedOn?: string | null): T[]
 /** 사용자가 앱에서 누른 확인 하나. null = 거둠 */
 export interface Pressed { sum: string; date: string }
-/** 조건의 번호 → 누른 확인, heldKey(번호, 해시) → 「확인 못 함」으로 남은 기록. via = 이제 없는 경로에서 이어받은 기록 (readPressed) */
-export type PressedOn = Readonly<Record<string, (Pressed & { via?: 'number' | 'new' | 'text' }) | null>>
+/** 조건의 번호 → 누른 확인, heldKey(번호, 해시) → 「확인 못 함」으로 남은 기록. via = 이제 없는 경로에서 이어받은 기록이고 was는 그 경로다 (specHistory) */
+export type PressedOn = Readonly<Record<string, (Pressed & { via?: 'number' | 'new' | 'text'; was?: string }) | null>>
 export function heldKey(id: string, sum: string): string
 export function isHeld(key: string): boolean
 export function goneSum(sum: string): string
@@ -137,10 +137,13 @@ export const DOC_PR: string
 export const PRESSED_GREP: readonly string[]
 export function isRecord(line: string): boolean
 export function pressedLine(file: string, key: string, p: Pressed | null): string
-/** 읽지 못했으면(null) null을 준다. files = 지금 있는 명세 → main에 들어온 날 (bornOn) */
-export function readPressed(messages: readonly string[], files?: ReadonlyMap<string, string | null>): (file: string) => PressedOn
-export function readPressed(messages: readonly string[] | null, files?: ReadonlyMap<string, string | null>): (file: string) => PressedOn | null
-export function bornOn(files: Iterable<string>, commits: readonly { date: string; adds: readonly string[]; moves: readonly (readonly [string, string])[] }[]): Map<string, string | null>
+/** 읽지 못했으면(null) null을 준다. 글 뒤의 `\x02커밋`은 그 커밋이다. history가 있으면 이제 없는 경로의 기록을 이어받는다 */
+export function readPressed(messages: readonly string[], history?: SpecHistory): (file: string) => PressedOn
+export function readPressed(messages: readonly string[] | null, history?: SpecHistory): (file: string) => PressedOn | null
+export interface HistoryRow { id: string; title: string; files: string[]; adds: string[]; drops: string[]; moves: [string, string][] }
+export function historyRow(id: string, title: string, rest: string): HistoryRow
+export interface SpecHistory { next(file: string, id?: string): { end: string; via(file: string): 'number' | 'new' | 'text' | null } | null }
+export function specHistory(files: Iterable<string>, commits: readonly HistoryRow[]): SpecHistory
 export function changedAfterApproval(approvedText: string, text: string): string[]
 export function readSpecDoc(text: string, o: { file: string; prs?: readonly SpecPr[]; approvedText?: string | null; comparedText?: string | null; updated?: string | null; pressed?: PressedOn | null }): SpecDoc
 /** 「내가 읽을 것」의 네 칸 이름 */

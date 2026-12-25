@@ -11,7 +11,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
 import { z } from 'zod'
-import { ABOUT_MD_DIRS, branchAgent, branchOnly, changedAfterApproval, ciOf, docTabOf, firstHeading, frontMatter, isProtected, joinJudged, JUDGED_GREP, linkSpecPrs, lostJudgments, nameStatus, openTodos, bornOn, PRESSED_GREP, PROTECTED_LIST_FILE, protectedPaths, readJudged, readPressed, readSpecDoc, readTodo, repoWeb, sameSpec, specApproval, specJudgments, specLines, specLinkOf, specProgress, TODO_FILE, todoAsks, touchesSecret, type JudgedOn, type PressedOn, type SpecDoc, type SpecPr, type StatusPr } from '@rw/core'
+import { ABOUT_MD_DIRS, branchAgent, branchOnly, changedAfterApproval, ciOf, docTabOf, firstHeading, frontMatter, historyRow, isProtected, joinJudged, JUDGED_GREP, linkSpecPrs, lostJudgments, nameStatus, openTodos, PRESSED_GREP, PROTECTED_LIST_FILE, protectedPaths, readJudged, readPressed, readSpecDoc, readTodo, repoWeb, sameSpec, specApproval, specHistory, specJudgments, specLines, specLinkOf, specProgress, TODO_FILE, todoAsks, touchesSecret, type HistoryRow, type JudgedOn, type PressedOn, type SpecDoc, type SpecPr, type StatusPr } from '@rw/core'
 import type { AppDoc, AppDocCheck, AppDocCourse, AppDocFile, AppDocs, AppDocSource, AppDocsTree, AppDocWrite, AppDraft } from '@rw/core/contract/appDocs'
 import { seenTexts, sha256 } from './appDocsApproval.js'
 import { isInside } from './fsutil.js'
@@ -22,6 +22,8 @@ import { parseWorktrees, type RepoGh } from './repoStatus.js'
 
 const MAIN = 'refs/remotes/origin/main'
 const MAX_TEXT = 1024 * 1024
+/** 확인의 기록을 읽지 못한 main을 다시 읽기까지 (ms) */
+const REREAD = 30_000
 /** 열린 PR을 다시 묻기까지: 화면을 자주 열어도 GitHub에는 1분에 한 번만 묻는다. 실패도 그만큼 쉰다 */
 const PRS_MS = 60_000
 /** 작업 폴더의 초안을 다시 훑기까지 */
@@ -129,7 +131,7 @@ export interface AppDocsReader {
 
 /** root = 앱 저장소(내려받은 앱은 앱 폴더), work = 앱이 도는 폴더와 따로 둔 작업 폴더(registry.workFolder), chats = 앱 고치기 대화의 작업 폴더들이 있는 곳, gh = 열린 PR을 읽는 길 (없으면 PR을 읽지 않는다) */
 export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pending }: { root: string; admin: boolean; work?: () => string | undefined; chats?: string; gh?: RepoGh; now?: () => number; pending?: PendingDocs }): AppDocsReader {
-  let main: Promise<Main> | undefined, mainAt = ''
+  let main: Promise<Main> | undefined, mainAt = '', rereadAt = Infinity
 
   /** 이 폴더가 앱 저장소의 맨 위일 때만 git을 쓴다: 앱을 푼 곳이 우연히 남의 저장소 안이면 그 저장소를 읽지 않는다 */
   async function commitOf(): Promise<string | null> {
@@ -148,14 +150,14 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
     }
     const wanted = [...blobs].filter(([p, b]) => b.file && b.size <= MAX_TEXT && isDoc(p) && !touchesSecret(p))
     const texts = await readBlobs(wanted)
-    const updated = new Map<string, string>(), merged: SpecPr[] = [], commits: Parameters<typeof bornOn>[1][number][] = []
+    const updated = new Map<string, string>(), merged: SpecPr[] = [], commits: HistoryRow[] = []
     // 날짜는 이 컴퓨터의 날짜다: GitHub가 합친 커밋은 UTC라, 그대로 읽으면 승인한 날 아침에 합친 것이 승인보다 앞선 것이 된다
-    for (const block of (await read(root, ['log', '--first-parent', '--name-status', '--date=short-local', '--format=%x01%cd%x09%s%x02%b%x02', commit])).split('\x01').slice(1)) {
-      const [head = '', body = '', rest = ''] = block.split('\x02'), { files, adds, moves } = nameStatus(rest)
-      const [date = '', title = ''] = head.split('\t'), n = /\(#(\d+)\)$/.exec(title)?.[1]
+    for (const block of (await read(root, ['log', '--first-parent', '-M', '--name-status', '--date=short-local', '--format=%x01%cd%x09%H%x09%s%x02%b%x02', commit])).split('\x01').slice(1)) {
+      const [head = '', body = '', rest = ''] = block.split('\x02'), { files, adds } = nameStatus(rest)
+      const [date = '', id = '', title = ''] = head.split('\t'), n = /\(#(\d+)\)$/.exec(title)?.[1]
       for (const f of files) if (!updated.has(f)) updated.set(f, date)
       if (n) merged.push({ number: Number(n), title, body: specLines(body), branch: '', state: 'merged', date, files, adds })
-      commits.push({ date, adds, moves })
+      commits.push(historyRow(id, title, rest))
     }
     let locks: string[] | null = null
     try { locks = protectedPaths(texts.get(PROTECTED_LIST_FILE) ?? '') } catch (e) { console.warn(`앱 문서: 잠긴 글 목록을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`) }
@@ -165,9 +167,9 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
     } catch { /* 이름 목록이 없거나 읽지 못하는 저장소: 모두 읽기만 한다 */ }
     const seen = new Map((await Promise.all([...texts].filter(([p]) => isSpecOrGoal(p) && !p.includes('/archive/')).map(async ([p, text]) => [p, await seenOf(p, text, updated.get(p) ?? null)] as const))).filter(([, v]) => v.approvedText !== null || v.comparedText !== null))
     // 읽지 못한 것(null)은 빈 기록이 아니다: 확인을 세지 않고 완료로도 보지 않으며, 다음에 다시 읽는다 (mainNow)
-    const said = await read(root, ['log', '--first-parent', '--reverse', ...PRESSED_GREP, JUDGED_GREP, '--format=%x01%B', commit]).then((o) => o.split('\x01').slice(1), () => null)
+    const said = await read(root, ['log', '--first-parent', '--reverse', ...PRESSED_GREP, JUDGED_GREP, '--format=%x01%B%n%x02%H', commit]).then((o) => o.split('\x01').slice(1), () => null)
     if (!said) console.warn('앱 문서: 앱이 적은 확인의 기록을 읽지 못했습니다. 다시 읽을 때까지 확인을 세지 않습니다')
-    return { commit, blobs, texts, updated, merged, locks, tabs, seen, pressed: readPressed(said, bornOn(blobs.keys(), commits)), judged: readJudged(said ?? []), unread: !said }
+    return { commit, blobs, texts, updated, merged, locks, tabs, seen, pressed: readPressed(said, specHistory(blobs.keys(), commits)), judged: readJudged(said ?? []), unread: !said }
   }
 
   const blobAt = (commit: string, file: string): Promise<string | null> => gitBuffer(root, ['cat-file', 'blob', `${commit}:${file}`], { timeout: GIT_TIMEOUT.read }).then((b) => b.toString('utf8'), () => null)
@@ -190,12 +192,12 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
   const mainNow = async (): Promise<Main | null> => {
     const commit = await commitOf()
     if (!commit) return null
-    if (!main || mainAt !== commit) {
-      mainAt = commit
+    if (!main || mainAt !== commit || now() >= rereadAt) {
+      mainAt = commit; rereadAt = Infinity
       const p = readMain(commit)
       main = p
-      const again = () => { if (main === p) main = undefined }
-      p.then((m) => { if (m.unread) again() }, again)
+      // 확인의 기록만 읽지 못했으면 잠깐 그대로 쓰고(완료로 보지 않는다) 다시 읽는다: 부를 때마다 온 main을 읽지 않게
+      p.then((m) => { if (m.unread && main === p) rereadAt = now() + REREAD }, () => { if (main === p) main = undefined })
     }
     return main
   }

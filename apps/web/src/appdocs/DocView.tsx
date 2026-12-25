@@ -22,7 +22,7 @@ import { Tag } from '../parts/Tag'
 import { usePhone } from '../phoneLayout'
 import { qk } from '../queries'
 import { go, href } from '../router'
-import { AreaTags, ConditionBar, Fold, LockMark, Sec, sourceName, SourceLink, StateTags, useChats } from './docParts'
+import { AreaTags, ConditionBar, Fold, LockMark, Sec, sourceName, SourceLink, StateTags, UnreadBar, useChats } from './docParts'
 import { AgentLine, AgentLines, claimsOn, DocTalkButton, TakeButton, useAppChats, useDocAgent, useSpecClaims } from './claims'
 import { CheckList, DoneCheck, evidenceLinks } from './CheckList'
 import { Course } from './Course'
@@ -101,6 +101,7 @@ export function DocView({ model, path, from, rightOpen, onSaved }: { model: Docs
             {approvable && <ApproveButton path={path} from={from} hash={hash} text={text0 ?? ''} onCompare={show} />}</span>}
         </PaneHead>
         {from && row && <div className="file-notice" data-ui="초안 알림"><span>{t('아직 합치지 않은 초안입니다', 'This is a draft that is not merged yet')}</span>{row.sources.map((s) => <SourceLink key={s.id} source={s} />)}{model.editable && row.state === '승인 기다림' && !approvable && <span>{t('승인은 그 에이전트에게 말합니다', 'Tell that agent that you approve')}</span>}</div>}
+        {!from && row?.spec?.unread && <UnreadBar />}
         {saved && <WriteBar w={saved} onCompare={show} onResume={(text, base) => { const c = takeBack(path, title, { base, text }, phone); if (c) show(c); else setMode('edit') }} />}
         {said && <WordsBar c={said} onOpen={() => setMode('words')} />}
         {draft && !phone && canEdit && !from && <DraftBar d={draft} onResume={() => setMode('edit')} />}

@@ -180,39 +180,62 @@ export const PRESSED_GREP = ['--fixed-strings', '--grep=사용자가 확인한 �
 const plainPath = (file) => file.replace('/archive/', '/')
 /**
  * 커밋의 글들(옛것부터)에서 읽은 확인. 조건마다 마지막 것이 남는다. 앱이 연 PR의 커밋만 본다. messages가 null이면 읽지 못한 것이다: 빈 기록과 다르다 (readSpecDoc이 완료로 보지 않는다).
- * files = 지금 있는 명세의 경로 → main에 들어온 날(bornOn). 있으면 이제 없는 경로에 남은 「확인 못 함」의 기록을 다른 명세가 이어받는다(via): 파일 이름을 바꾸어 기록을 벗어나지 못하게.
- * number = 번호가 같은 명세, new = 번호가 같은 명세가 없을 때 그 뒤에 들어온 명세(승인이 기록보다 앞설 때만 본다), text = 나머지 (조건의 글이 같을 때만 본다)
+ * 글 뒤의 `\x02커밋`은 그 커밋이다. history(specHistory)가 있으면 이제 없는 경로의 「확인 못 함」의 기록을 다른 명세가 이어받는다 (was = 기록한 파일)
  */
-export function readPressed(messages, files) {
+export function readPressed(messages, history) {
   if (!messages) return () => null
-  const out = new Map(), gone = new Map(), now = files && [...files].map(([f, born]) => [plainPath(f), born])
-  for (const m of messages) {
-    if (!m.trimStart().startsWith(DOC_PR)) continue
+  const out = new Map(), left = new Map()
+  for (const said of messages.filter((x) => x.trimStart().startsWith(DOC_PR))) {
+    const [m, id] = said.split('\x02')
     for (const l of m.split(/\r?\n/)) {
       const x = /^(?:(사용자가 확인한 조건|확인 못 함으로 남은 조건): `([^`]+)` · (C\d+[a-z]?) · `([0-9a-f]{14})` · (\d{4}-\d{2}-\d{2})|거둔 확인: `([^`]+)` · (C\d+[a-z]?)|거둔 확인 못 함: `([^`]+)` · (C\d+[a-z]?) · `([0-9a-f]{14})`)$/.exec(l.trim())
       if (!x) continue
       const file = plainPath(x[2] ?? x[6] ?? x[8]), key = x[8] ? heldKey(x[9], x[10]) : x[7] ?? (x[1].startsWith('확인 못 함') ? heldKey(x[3], x[4]) : x[3]), p = x[1] ? { sum: x[4], date: x[5] } : null
       out.set(file, { ...out.get(file), [key]: p })
-      // 이름을 여러 번 바꾼 명세: 뒤의 이름에서 지운 기록은 앞의 이름의 것도 지워진 것이다
-      if (now && isHeld(key) && !now.some(([f]) => f === file)) { gone.delete(key); gone.set(key, { file, p }) }
+      // 이름을 여러 번 바꾼 명세: 마지막 이름으로 모은다. 뒤의 이름에서 지운 기록은 앞의 이름의 것도 지워진 것이다
+      const next = isHeld(key) && history?.next(file, id?.trim())
+      if (next) left.set(`${next.end} ${key}`, { key, next, p: p && { ...p, was: file } })
     }
   }
   return (path) => {
-    const file = plainPath(path), born = now?.find(([f]) => f === file)?.[1], from = {}
-    for (const [key, { file: was, p }] of gone) {
-      const n = numberOf(was), same = n !== undefined && now.some(([f]) => numberOf(f) === n)
-      if (p && file !== was) from[key] = { ...p, via: same ? (numberOf(file) === n ? 'number' : 'text') : born === undefined || (born && born < p.date) ? 'text' : 'new' }
-    }
-    return { ...from, ...out.get(file) }
+    const file = plainPath(path), from = [...left.values()].flatMap(({ key, next, p }) => { const via = p && next.via(file); return via ? [[key, { ...p, via }]] : [] })
+    return { ...Object.fromEntries(from), ...out.get(file) }
   }
 }
-/** main의 커밋들(새것부터, date = 그 날짜, rows = nameStatus)에서 명세마다 그 경로로 들어온 날. `archive/`로 옮기거나 꺼낸 것은 들어온 것이 아니다. 모르면 null */
-export function bornOn(files, commits) {
-  const out = new Map([...files].filter((f) => SPEC_PATH.test(f)).map((f) => [f, null]))
-  for (const { date, adds, moves } of commits) for (const f of [...adds, ...moves.filter(([a, b]) => plainPath(a) !== plainPath(b)).map(([, b]) => b)]) {
-    for (const g of out.keys()) if (out.get(g) === null && plainPath(g) === plainPath(f)) out.set(g, date)
+/** `git log -M --name-status`의 파일 줄에서 명세가 들어오고 나가고 이름을 바꾼 것 */
+export function historyRow(id, title, rest) {
+  const rows = rest.split('\n').filter(Boolean).map((l) => l.split('\t')), of = (k) => rows.filter((r) => k.includes(r[0][0])).map((r) => r.slice(1))
+  return { id, title, files: rows.flatMap((r) => r.slice(1)), adds: of('AC').map((r) => r.at(-1)), drops: of('D').flat(), moves: of('R') }
+}
+/**
+ * main의 커밋들(새것부터, historyRow)에서 없어진 명세의 기록을 누가 이어받는지, 커밋의 차례로 본다. `archive/`로 옮기거나 꺼낸 것은 이름이 그대로인 것으로 본다.
+ * - git이 이름을 바꾼 것으로 본 명세가 이어받는다 (번호가 같으면 number, 다르면 new)
+ * - 그런 명세가 없으면 없어진 커밋이나 그 뒤에 들어온 명세가 받는다: 번호가 같은 것이 하나면 그것(number), 아니면 모두(new). 들어온 뒤 사용자가 앱에서 승인한 것은 새 명세라 받지 않는다
+ * - 나머지는 조건의 글이 같을 때만 본다 (text). 기록한 뒤로 고친 적이 없는 명세는 그 조건을 옮겨 받았을 리 없어 보지 않는다
+ */
+export function specHistory(files, commits) {
+  const spec = (f) => SPEC_PATH.test(f), now = new Set([...files].filter(spec).map(plainPath))
+  const rows = commits.map((c) => {
+    const moves = c.moves.filter(([a, b]) => spec(a) && spec(b)).map((m) => m.map(plainPath)).filter(([a, b]) => a !== b)
+    const adds = [...c.adds, ...c.moves.filter(([a]) => !spec(a)).map(([, b]) => b)].filter(spec).map(plainPath), drops = [...c.drops, ...c.moves.filter(([, b]) => !spec(b)).map(([a]) => a)].filter(spec).map(plainPath)
+    return { id: c.id, approves: /^앱 문서: 「.*」 승인함/.test(c.title), files: new Set(c.files.filter(spec).map(plainPath)), moves: new Map(moves), drops: new Set(drops.filter((f) => !adds.includes(f))), adds: new Set([...adds.filter((f) => !drops.includes(f)), ...moves.map(([, b]) => b)]) }
+  })
+  // 작을수록 새 커밋이다. 모르면 -1
+  const born = new Map([...now].map((f) => [f, rows.findIndex((r) => r.adds.has(f))])), approved = (f) => rows.slice(0, born.get(f)).some((r) => r.approves && r.files.has(f))
+  return {
+    next(file, id) {
+      if (now.has(file)) return null
+      const at = rows.findIndex((r) => r.id === id)
+      let end = file, i = at < 0 ? rows.length : at, gone = -1
+      // 기록한 뒤 이름을 바꾼 길을 따라간다. gone = 마지막 이름이 없어진 커밋
+      while (i-- > 0) { const to = rows[i].moves.get(end); if (to) { end = to; if (now.has(to)) break } else if (rows[i].drops.has(end)) { gone = i; break } }
+      const n = numberOf(file), later = now.has(end) || gone < 0 ? [] : [...now].filter((f) => born.get(f) >= 0 && born.get(f) <= gone), same = later.filter((f) => numberOf(f) === n), only = n && same.length === 1 ? same[0] : null
+      return { end, via: (f) => {
+        if (f === end || f === only || (!only && later.includes(f) && !approved(f))) return f === only || (f === end && numberOf(f) === n) ? 'number' : 'new'
+        return at < 0 || rows.slice(0, at).some((r) => r.files.has(f)) ? 'text' : null
+      } }
+    },
   }
-  return out
 }
 
 /** 「해 보기: 무엇을 하면 어떻게 되는지 · 화면 `#/settings`」: 화면은 이 앱의 주소만 읽는다 */
@@ -231,7 +254,7 @@ const isUnsure = ({ review, rejected }) => { const m = /^\d{4}-\d{2}-\d{2} · �
 const saysOk = (v) => ISO.test(v) && !!/(?:^|·)\s*(?:(맞음)(?:\s|·|$)|(?:어긋남|확인 못 함)(?![가-힣]))/.exec(v)?.[1]
 
 /** 완료 조건 줄. 번호(C1.)가 있는 맨 앞 수준의 줄만 조건이다. pressed = 앱에서 누른 확인 (없으면 `확인함:`을 하나도 세지 않는다) */
-function readConditions(section, left, pressed, approvedOn) {
+function readConditions(section, left, pressed, approvedOn, file) {
   // 번호가 다른 새 명세는 승인이 기록보다 뒤면 정말 새 명세로 본다
   const out = [], holds = Object.entries(pressed).flatMap(([key, p]) => (p && isHeld(key) ? [{ ...p, ...heldOf(key), key, loose: p.via === 'text' || (p.via === 'new' && !!approvedOn && approvedOn > p.date) }] : []))
   let unnumbered = 0
@@ -283,8 +306,8 @@ function readConditions(section, left, pressed, approvedOn) {
   const none = items.length ? lost.filter((h) => !items.some((c) => c.id === h.id)) : []
   for (const id of new Set(none.map((h) => h.id))) {
     // 같은 번호의 기록이 여럿이면 한 줄로 모은다: 누른 것은 번호마다 하나다
-    const sums = none.filter((h) => h.id === id).map((h) => h.sum), sum = sums.length > 1 ? sumOf(sums.sort().join('\n')) : sums[0], p = pressed[id], confirmed = p?.sum === goneSum(sum) ? p.date : null
-    list.push({ id, text: '「확인 못 함」으로 남은 조건이 글에서 없어짐', how: { text: '이 조건을 없앤 까닭을 보고, 없애도 되면 「확인함」을 누릅니다', to: null, draft: false }, methods: ['사용자 확인'], checked: true, evidence: null, review: null, confirmed, rejected: null, sum, claimed: null, user: true, built: true, done: !!confirmed, reviewed: true, held: [], gone: true })
+    const had = none.filter((h) => h.id === id), sums = had.map((h) => h.sum), was = [...new Set(had.map((h) => h.was ?? plainPath(file)))].map((f) => f.replace(/^.*\//, '')).join(' · '), sum = sums.length > 1 ? sumOf(sums.sort().join('\n')) : sums[0], p = pressed[id], confirmed = p?.sum === goneSum(sum) ? p.date : null
+    list.push({ id, text: `「확인 못 함」으로 남은 조건이 글에서 없어짐 · 기록한 파일 ${was}`, how: { text: '이 조건을 없앤 까닭을 보고, 없애도 되면 「확인함」을 누릅니다', to: null, draft: false }, methods: ['사용자 확인'], checked: true, evidence: null, review: null, confirmed, rejected: null, sum, claimed: null, user: true, built: true, done: !!confirmed, reviewed: true, held: [], gone: true })
   }
   // 번호 줄이 하나라도 있으면 나머지 줄은 설명이다 (「확인하는 조각:」 등)
   return { list, unnumbered: list.length ? 0 : unnumbered }
@@ -434,10 +457,10 @@ export function linkSpecPrs(prs, files, texts = new Map()) {
     return found.length ? { ...p, specs: [...(p.specs ?? []), ...found] } : p
   })
 }
-/** `git log --name-status`의 파일 줄: 바뀐 파일(옮긴 것은 새 자리)과 새로 더한 파일, 옮기거나 베낀 파일의 [옛 자리, 새 자리] */
+/** `git log --name-status`의 파일 줄: 바뀐 파일(옮긴 것은 새 자리)과 새로 더한 파일 */
 export function nameStatus(text) {
   const rows = text.split('\n').filter(Boolean).map((l) => l.split('\t'))
-  return { files: rows.map((r) => r.at(-1)), adds: rows.filter((r) => r[0] === 'A').map((r) => r.at(-1)), moves: rows.filter((r) => r.length === 3).map((r) => [r[1], r[2]]) }
+  return { files: rows.map((r) => r.at(-1)), adds: rows.filter((r) => r[0] === 'A').map((r) => r.at(-1)) }
 }
 
 /**
@@ -489,7 +512,7 @@ export function readSpecDoc(text, { file, prs = [], approvedText = null, compare
   // 옛 명세를 한 번 옮긴 줄: 「옮김: 날짜 · 사용자 확인만 남음 · C9 · C14」
   const movedLine = all.map((l) => /^옮김:[ \t]*(2026-12-24)[ \t]*·[ \t]*사용자 확인만 남음[ \t]*·[ \t]*(.+)$/.exec(l)).find(Boolean)
   const moved = movedLine && kind === 'spec' && Object.hasOwn(MOVED, name) && MOVED[name] === (movedLine[2].match(/C\d+[a-z]?/g) ?? []).join(' ') ? { date: movedLine[1], left: movedLine[2].match(/C\d+[a-z]?/g) ?? [] } : null
-  const { list: conditions, unnumbered } = readConditions(specSection(body, '완료 조건'), moved?.left ?? [], pressed ?? {}, date)
+  const { list: conditions, unnumbered } = readConditions(specSection(body, '완료 조건'), moved?.left ?? [], pressed ?? {}, date, file)
   const design = kind === 'spec' && /^>?[ \t]*\*\*설계 참고(?:다)?\./m.test(all.join('\n'))
 
   const mine = kind === 'spec' ? specPrs(file, prs, date) : []
