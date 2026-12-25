@@ -215,6 +215,14 @@ function sortFigures(rows: FigureRow[], sort: FigSort, where: (f: FigureRow) => 
   })
 }
 
+/** 카드의 차례: 그림 뒤에 작업물. 「최근 더한 순」이면 둘을 시각으로 섞는다 (12/26: 방금 만든 작업물이 옛 그림 뒤 맨 끝에 놓였다) */
+export function cardOrder(figs: FigureRow[], outs: FigureOutput[], sort: FigSort): ({ fig: FigureRow } | { out: FigureOutput })[] {
+  const list = [...figs.map((fig) => ({ fig })), ...outs.map((out) => ({ out }))]
+  if (sort.col !== 'added') return list
+  const at = (x: (typeof list)[number]) => ('fig' in x ? x.fig.mtime : Date.parse(x.out.updated) || 0)
+  return list.sort((a, b) => (at(a) - at(b)) * sort.dir)
+}
+
 export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSaved }: { filter?: string; open?: string; rightOpen?: boolean; onSaved(m: string): void }) {
   const { tree } = useSubjects()
   const { data, error } = useFigureListState()
@@ -285,8 +293,8 @@ export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSav
               <CardGrid min="190px" className="fg-cards">
                 <AddFigure look="card" scope={addScope} scopeLabel={scopeTitle(data, addScope)} onSaved={onSaved} onAdded={pick} />
                 <NewTikzFigure look="card" scope={addScope} scopeLabel={scopeTitle(data, addScope)} onSaved={onSaved} onAdded={pick} />
-                {rows.map((f) => <FigureCard key={f.id} fig={f} scope={scopeTitle(data, f.scope)} onClick={() => pick(f.id)} />)}
-                {outRows.map((o) => <FigureOutputCard key={`${o.rid}/${o.id}`} o={o} />)}
+                {cardOrder(rows, outRows, sort).map((x) => ('fig' in x ? <FigureCard key={x.fig.id} fig={x.fig} scope={scopeTitle(data, x.fig.scope)} onClick={() => pick(x.fig.id)} />
+                  : <FigureOutputCard key={`${x.out.rid}/${x.out.id}`} o={x.out} />))}
               </CardGrid>
             )
             : <ListTable rows={rows} cols={columns} rowKey={(f) => f.id} label={t('그림 목록', 'Figure list')} className="fg-table"

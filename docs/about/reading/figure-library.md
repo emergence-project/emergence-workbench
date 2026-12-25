@@ -32,7 +32,7 @@ code:
 - 사이드바의 「프로젝트별」에서 프로젝트를 고르면, 그 프로젝트 전용 그림과 그림 형식(tikz · svg · png · jpg · pdf)인 작업물을 함께 보입니다. 줄의 수도 둘을 더한 것입니다. 데이터 · 다른 파일, 보관한 것, 파일이 없는 작업물은 보이지 않습니다.
   - 작업물 카드에는 상태(기다림 · 확인함)가 없습니다. 상태는 프로젝트의 자료 › 작업물에서 봅니다.
   - 작업물 카드를 누르거나 ⋯ › 「프로젝트에서 열기」를 고르면 그 프로젝트의 자료 › 작업물에서 그 작업물을 엽니다. 「공용으로 가져오기」는 「작업물을 공용 그림으로 가져오기」 절에 있습니다.
-- 사이드바의 「목록」은 그림 뒤에 모든 프로젝트의 그림 형식 작업물 카드를 잇습니다. 표 보기에서는 작업물 카드가 표 아래에 놓입니다. 찾기는 작업물도 파일 이름과 설명으로 거르고, 「목록」 줄과 머리줄의 수는 그림과 작업물을 더한 것입니다. 「공용」과 「쓰는 노트 없음」은 그림만 보입니다.
+- 사이드바의 「목록」은 그림 뒤에 모든 프로젝트의 그림 형식 작업물 카드를 잇습니다. 「최근 더한 순」으로 정렬하면 그림과 작업물을 시각 순으로 섞습니다. 표 보기에서는 작업물 카드가 표 아래에 놓입니다. 찾기는 작업물도 파일 이름과 설명으로 거르고, 「목록」 줄과 머리줄의 수는 그림과 작업물을 더한 것입니다. 「공용」과 「쓰는 노트 없음」은 그림만 보입니다.
 - 노트는 그림을 `![[이름]]`이나 그림 문단 `![캡션](이름)`으로 넣습니다.
 - 앱은 그림의 이름과 설명을 `figures.yaml`에 저장합니다.
 - 찾기 입력란은 그림의 이름, 설명, 파일 이름으로 찾습니다. 첫 화면에서 찾으면 앱이 거른 목록을 엽니다. 앱은 찾던 글을 기억합니다.
@@ -79,7 +79,7 @@ code:
 - Pick a project under "By project" in the sidebar to see that project's figures together with its outputs in a figure format (tikz, svg, png, jpg, pdf). The count on the row adds both. Data and other files, archived outputs and outputs whose file is missing do not show.
   - Output cards show no state (Waiting, Checked). The state is seen in the project's Materials › Outputs.
   - Click an output card, or choose ⋯ › "Open in project", to open it in that project's Materials › Outputs. "Import to shared" is in the section "Importing outputs as shared figures".
-- "List" in the sidebar follows the figures with the figure-format output cards of every project. In table view the output cards sit below the table. Search filters outputs by file name and description too, and the counts on the "List" row and in the header add figures and outputs. "Shared" and "Not used in notes" show figures only.
+- "List" in the sidebar follows the figures with the figure-format output cards of every project. Sorting by "Recently added" mixes figures and outputs by time. In table view the output cards sit below the table. Search filters outputs by file name and description too, and the counts on the "List" row and in the header add figures and outputs. "Shared" and "Not used in notes" show figures only.
 - Notes put a figure in with `![[name]]` or a figure paragraph `![caption](name)`.
 - The app saves the names and descriptions of figures in `figures.yaml`.
 - The search box searches the name, the description and the file name. A search on the home screen opens the filtered list. The app remembers the search text.

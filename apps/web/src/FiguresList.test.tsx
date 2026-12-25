@@ -22,7 +22,7 @@ vi.mock('react', async (orig) => {
 })
 // 그림 목록은 effect로 읽으므로 정적 그리기에서는 미리 받은 것으로 둔다
 vi.mock('./figureEmbed', async (orig) => ({ ...(await orig<typeof import('./figureEmbed')>()), useFigureListState: () => ({ data: list, error: null }), useFigureList: () => list }))
-const { FiguresPage, FiguresSide } = await import('./FiguresPage')
+const { cardOrder, FiguresPage, FiguresSide } = await import('./FiguresPage')
 
 const render = (x: ReactNode) => {
   const client = new QueryClient()
@@ -84,5 +84,11 @@ describe('설치 뒤 tikz 다시 그리기', () => {
     expect(figurePreviewUrl({ id: 'library/a.tikz', kind: 'tikz', mtime: 5 }, 0)).toBe('/api/figures/file?id=library%2Fa.tikz&v=5')
     expect(figurePreviewUrl({ id: 'library/a.tikz', kind: 'tikz', mtime: 5 }, 2)).toBe('/api/figures/file?id=library%2Fa.tikz&v=5&redraw=2')
     expect(figurePreviewUrl({ id: 'library/b.svg', kind: 'svg', mtime: 5 }, 2)).toBe('/api/figures/file?id=library%2Fb.svg&v=5')
+  })
+  it('「최근 더한 순」은 그림과 작업물을 시각으로 섞고, 이름은 그림 뒤에 작업물을 둔다', () => {
+    const figs = [{ ...fig('library', '새 그림.svg'), mtime: Date.parse('2026-12-02T09:00') }, { ...fig('library', '옛 그림.svg'), mtime: Date.parse('2026-11-01T09:00') }]
+    const names = (col: 'added' | 'name') => cardOrder(figs, outputs, { col, dir: col === 'added' ? -1 : 1 }).map((x) => ('fig' in x ? x.fig.file : x.out.file))
+    expect(names('added')).toEqual(['새 그림.svg', '작업물 하나.svg', '작업물 둘.svg', '옛 그림.svg'])
+    expect(names('name')).toEqual(['새 그림.svg', '옛 그림.svg', '작업물 하나.svg', '작업물 둘.svg'])
   })
 })
