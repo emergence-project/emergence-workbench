@@ -4,8 +4,8 @@ import * as C from '@rw/core/contract/agentEdits'
 import type { ErrorReply } from '@rw/core/contract/error'
 import { parseBody, replies } from '../contract.js'
 import path from 'node:path'
-import { conceptFileOf, conceptRecordTarget, LIBRARY_RID, parseNoteFixes } from '@rw/core'
-import { agentWrite, AgentEditStore, decide, decideBundle, listEdits, readTarget, recordOf, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type TargetIo } from '../agentEdits.js'
+import { conceptFileNameOf, conceptFileOf, conceptIdOfFile, conceptRecordTarget, LIBRARY_RID, parseNoteFixes } from '@rw/core'
+import { agentWrite, AgentEditStore, decide, decideBundle, keepCreatedConcept, listEdits, readTarget, recordOf, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type TargetIo } from '../agentEdits.js'
 import { commitAgentWrite, commitTakenSuggestion, repoTopOf } from '../agentCommit.js'
 import { collectWrites } from '../writeLog.js'
 import { CLAIM_MIN, decideSuggestion, humanBlocks, listSuggestions, reviseSuggestion, revisedAfter, type Suggestion } from '../agentSuggest.js'
@@ -14,7 +14,9 @@ import { ReviseState, type Revising } from '../agentSuggestRevise.js'
 import { lineKeyOf } from '../agentChatsWithdraw.js'
 import { answeredBy, appendAnswer, askPrompt, claudeRunner, questionRunner } from '../ask.js'
 import { addComment, commentSourceFile, readComments } from '../comments.js'
-import { assertConceptTitleFree, readConceptMd } from '../conceptNotes.js'
+import { assertConceptTitleFree, createConceptMd, noteFile, readConceptMd } from '../conceptNotes.js'
+import { newConceptMdId, slugOf } from '../libraryNotes.js'
+import { nameOwner } from '../conceptNames.js'
 import { projectRules } from '../agentRules.js'
 import { writeStatusFor } from '../agentStatus.js'
 import { t } from '../i18n.js'
@@ -294,6 +296,38 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     await notify(target)
     if (!r.ok) return reply.status(r.status).send({ error: r.error, key: targetKey(target) } satisfies ErrorReply)
     return { ...r, key: targetKey(target) }
+  })
+
+  /**
+   * 에이전트가 만드는 새 개념노트 (MCP new_concept, 12/25 피드백 「MCP edit_concept」): 제목을 파일 이름으로 쓰는 빈 틀(createConceptMd)을 만들고,
+   * 틀을 수정 검토에 올린다(keepCreatedConcept). 같은 제목이나 다른 이름의 노트가 있으면 만들지 않고 그 노트를 알린다(409): 개념 하나에 노트 하나 (라이브러리 규칙 3)
+   */
+  app.post('/api/agent-edits/new-concept', replies(C.AgentConceptCreated), async (req): Promise<C.AgentConceptCreated> => {
+    const b = parseBody(C.NewConceptAgentBody, req.body)
+    const lib = registry.libraryPath
+    const title = b.title.replace(/\s+/g, ' ').trim()
+    if (!title) throw new WorkbenchError(400, t('제목이 필요함', 'A title is required'))
+    // 노트가 아닌 파일 이름: `<x>.memo.md`는 다른 노트의 메모, `concepts/README.md`는 노트 목록이 건너뛴다 (conceptFiles.ts)
+    const base = conceptFileNameOf(title) || slugOf(title), name = base.normalize('NFKC').toLowerCase()
+    if (name.endsWith('.memo') || name === 'readme') throw new WorkbenchError(400, t(`「${title}」은 개념노트 파일 이름으로 쓸 수 없습니다(.memo로 끝나는 이름은 메모 파일, README는 안내 파일). 다른 제목을 쓰세요`,
+      `"${title}" cannot be a concept note file name (a name ending in .memo is a memo file, README is a readme). Use another title`))
+    const index = ctx.conceptIndex(), hit = index && nameOwner(index, title)
+    if (hit) throw new WorkbenchError(409, t(`「${title}」은 이미 개념노트 「${hit.title}」(id ${hit.id})의 이름이라 만들지 않았습니다. 그 노트를 read_concept로 읽고 edit_concept로 고치세요`,
+      `Not created: "${title}" is already the name of the concept note "${hit.title}" (id ${hit.id}). Read it with read_concept and change it with edit_concept`))
+    // 색인에 없는 파일(대소문자만 다른 이름 · 옛 .tex)과 겹치면 newConceptMdId가 「<제목> 2」를 준다: 에이전트에게는 만들지 않고 알린다
+    const want = conceptIdOfFile(`concepts/${base}.md`)
+    const id = newConceptMdId(lib ?? undefined, title)
+    if (id !== want) throw new WorkbenchError(409, t(`파일 「concepts/${base}」(.md · 옛 .tex, 대소문자만 다른 이름 포함)이 이미 있어 만들지 않았습니다. search_library로 찾아 그 노트를 고치세요`,
+      `Not created: the file "concepts/${base}" (.md or old .tex, or a name differing only in case) already exists. Find it with search_library and change that note`))
+    const { writes } = collectWrites(() => createConceptMd(lib ?? undefined, id, { title }))
+    ctx.conceptIndex()?.invalidate()
+    const changes = keepCreatedConcept(io(), store(), id, { agent: b.agent, chat: b.chat, turn: b.chat ? turnStart(b.chat) : undefined })
+    const file = noteFile(lib ?? undefined, id)
+    const top = opts.agentCommits === false ? null : await repoTopOf(file)
+    if (top) void commitAgentWrite(top, writes, b.agent, `new concept ${title}`).catch((e: unknown) => app.log.warn(e, '에이전트 저장 커밋 실패'))
+    const target: EditTarget = { kind: 'concept', id }
+    await notify(target)
+    return { ok: true, id, hash: readConceptMd(lib ?? undefined, id).hash, changes, key: targetKey(target) }
   })
 
   /** 제안 목록 (11/16 시안 2절 ②). scope = 프로젝트 id · library(개념노트) · 노트 key */

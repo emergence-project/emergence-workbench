@@ -490,7 +490,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     return put.ok ? text(`Created: ${JSON.stringify(made)} in topics ${ids.join(', ')}`) : text(`Created: ${JSON.stringify(made)}, but the topics were not set: ${put.error.content[0]?.text ?? ""}`)
   })
 
-  registerConceptEdit(server, { post: (url, payload) => post(base, f, url, payload), write, edits, approved, summary, w })
+  registerConceptEdit(server, { post: (u, p) => post(base, f, u, p), write, edits, approved, summary, w, agentOf, chat: opts.chat ?? opts.appChat })
 
   registerChatTools(server, { opts: { ...opts, plugins }, post: (url, payload) => post(base, f, url, payload), get: (url) => get(base, f, url), call, ro })
   // 작업 설명 work_note (12/24 명세 127 PR 2) · 폴더 청하기 env_request (명세 138): 중앙과 앱 안 대화에. wake_later처럼 대화 기록만 고친다

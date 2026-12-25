@@ -23,6 +23,7 @@ import { exists, isInside } from './fsutil.js'
 import { mergeAsk, riskAsk, type MergeRisk } from './highRisk.js'
 import { t } from './i18n.js'
 import { isResearchWrite } from './mcpToolKinds.js'
+import { PLAN_NOT_SHOWN, PLAN_TOOL } from './planNotice.js'
 
 // ---------- 허락 규칙 (순수 함수) ----------
 
@@ -36,8 +37,7 @@ export const MCP = `mcp__${MCP_NAME}__`
 export const READ_TOOLS = new Set(['Read', 'Glob', 'Grep', 'LS', 'NotebookRead'])
 /** 묻지 않고 두는 것: 스킬 읽기(스킬이 시키는 명령 · 고치기는 같은 규칙을 거친다) · 할 일 목록 · 서브에이전트(그 도구 호출도 같은 규칙을 거친다) · 도구 찾기 · 셸 결과 보기 */
 export const FREE_TOOLS = new Set(['Skill', 'TodoWrite', 'Task', 'Agent', 'ToolSearch', 'BashOutput', 'KillBash', 'KillShell', 'EnterPlanMode'])
-/** 「계획」 권한에서 계획을 보이는 도구: 계획 승인 카드가 된다 */
-export const PLAN_TOOL = 'ExitPlanMode'
+export { PLAN_TOOL } // 「계획」 권한에서 계획을 보이는 도구: 계획 승인 카드가 된다 (planNotice.ts로 옮김, 카드 없이 지나간 계획의 알림과 함께)
 /** 파일을 바로 쓰는 도구: 1단계에서는 막는다 (노트는 edit_note로) */
 export const FILE_WRITE_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'] as const
 /** 앱 고치기 대화만 쓰는 앱 MCP 도구: 커밋해 PR 열기 · CI 결과 · 최신 main과 꾸러미 받기 (appInstall.ts) */
@@ -315,7 +315,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
   if (FREE_TOOLS.has(tool)) return { kind: 'allow' }
   if (tool === SANDBOX_NET_TOOL) return judgeNet(ctx, str(input.host))
   if (tool === PLAN_TOOL) {
-    if (ctx.mode !== 'plan' || ctx.planOk) return { kind: 'allow' }
+    if (ctx.mode !== 'plan' || ctx.planOk) return { kind: 'allow', ...(ctx.mode !== 'plan' && { note: PLAN_NOT_SHOWN }) }
     return { kind: 'ask', summary: t('계획', 'Plan'), plan: clip(str(input.plan), 6000), key: `${PLAN_TOOL}:${crypto.randomBytes(4).toString('hex')}`, label: t('계획', 'Plan') }
   }
   if (READ_TOOLS.has(tool)) {
@@ -365,11 +365,11 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
     }
     const project = str(input.project)
     const other = !!project && project !== ctx.rid
-    // 지식 라이브러리의 대화(개념노트 기록에서 연 대화)는 개념노트가 제 범위다
-    if ((name === 'edit_concept' && ctx.rid !== LIBRARY_RID) || (other && !canChange(ctx, project))) {
+    // 지식 라이브러리의 대화(개념노트 기록에서 연 대화)는 개념노트가 제 범위다. 새로 만들기 new_concept(12/25)도 edit_concept와 같다
+    if ((/^(edit|new)_concept$/.test(name) && ctx.rid !== LIBRARY_RID) || (other && !canChange(ctx, project))) {
       // 전체 범위(중앙 대화 · 옛 대화): 이 대화의 프로젝트 밖을 고칠 때마다 묻는다 (고친 것은 여전히 수정 검토를 거친다)
       if (ctx.scope.kind === 'all') {
-        const where = name === 'edit_concept' ? t('개념노트', 'Concept note') : project
+        const where = /^(edit|new)_concept$/.test(name) ? t('개념노트', 'Concept note') : project
         const what = describeStep(ctx, tool, input).summary
         return { kind: 'ask', summary: t(`다른 곳 고치기 · ${where} · ${what}`, `Change elsewhere · ${where} · ${what}`), key: `${name}:${project}:${what}`, label: t(`${where} 고치기`, `Change ${where}`), once: true }
       }

@@ -18,7 +18,7 @@ export const CRITICAL = [
   { key: 'outside', ko: '외부로 내보내기', en: 'sending something outside', re: /\b(curl|wget|scp|rsync|ssh)\b|(?:^|[|;&\n('"`]|\b(?:sudo|env|command|exec|nohup|time|xargs|then|do)\s)\s*(?:sftp|ftp|telnet|nc|ncat|netcat|socat)\b(?![./-])|\/dev\/(tcp|udp)\/|\bnpm\s+publish\b|\bgh\s+(issue|release|gist|api|pr\s+(comment|review|close|edit))\b/i },
   // git 내부(.git의 훅 · 설정)는 git이 실행하는 곳이라 크리티컬 (11/30 사용자 결정 「네트워크만 크리티컬」에서 git 내부는 남김. 그 전에는 「외부로 내보내기」로 묶였다)
   { key: 'git', ko: 'git 내부(훅 · 설정) 고치기', en: 'changing git internals (hooks or settings)', re: /\.git\/(hooks|config|info)\b|\bcore\.hooksPath\b/i },
-  { key: 'notes', ko: '연구 노트 · 개념 노트 변경 확정', en: 'changing research or concept notes', re: /edit_note|new_note|edit_concept|edit_review/i },
+  { key: 'notes', ko: '연구 노트 · 개념 노트 변경 확정', en: 'changing research or concept notes', re: /edit_note|new_note|edit_concept|new_concept|edit_review/i },
   // 낱말 token · 토큰만으로는 잡지 않는다: 「이미지 토큰 비용」 웹 검색이 돈 · 계정으로 잡혔다 (11/23)
   { key: 'money', ko: '돈 · 계정', en: 'money or accounts', re: /billing|payment|subscri|password|credential|secret|api[ _-]?key|(access|auth|api|bearer|refresh|oauth)[ _-]?token|\b(GH|GITHUB|NPM)_TOKEN\b|\blogin\b|keychain|결제|구독|계정|비밀번호|(접근|인증) ?토큰/i },
 ] as const
