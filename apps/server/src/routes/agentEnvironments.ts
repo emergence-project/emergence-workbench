@@ -8,11 +8,14 @@ import { devReportOn } from '../agentGuide.js'
 import { sandboxReady } from '../agentIsolation.js'
 import { appBoxOn } from '../appBox.js'
 import { parseBody, replies } from '../contract.js'
+import { wallsHere } from '../envFolders.js'
 import { agentLang, t } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
+import { envFoldersOf } from './envFolders.js'
 
-export function registerAgentEnvironments(app: FastifyInstance, { opts, registry, repoPath }: RouteContext): void {
+export function registerAgentEnvironments(app: FastifyInstance, ctx: RouteContext): void {
+  const { opts, registry, repoPath } = ctx
   /** 고른 프로젝트, 없으면 첫 프로젝트, 프로젝트가 없으면 라이브러리 */
   const projectOf = (id?: string): EnvOpts['project'] => {
     const all = registry.list().filter((r) => r.available)
@@ -25,6 +28,7 @@ export function registerAgentEnvironments(app: FastifyInstance, { opts, registry
   const envOpts = (project?: string): EnvOpts => ({
     configDir: registry.configDir, work: registry.workFolder, devReport: devReportOn(outsideApp(opts), registry.agents), lang: agentLang(registry.ui?.language),
     room: groupRoomOn(registry.plugins), settings: registry.agents, boxed: sandboxReady().ready, appBoxed: appBoxOn() && process.env.RW_AGENT_SANDBOX !== '0', project: projectOf(project),
+    ...(wallsHere() && { folders: (c) => envFoldersOf(ctx, c, []) }),
   })
   app.get('/api/agent-environments', replies(C.AgentEnvironments), async (): Promise<C.AgentEnvironments> => {
     const o = envOpts()

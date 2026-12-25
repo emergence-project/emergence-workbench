@@ -8,11 +8,11 @@ import path from 'node:path'
 import { CENTRAL_RID, type ChatMode, type ChatScope, type ChatWrite } from '@rw/core/contract/agentChats'
 import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, writesFiles, runProgram, runPrograms, stateOnlyCommand, touchesSecret, unreadLabel, unreadWhy, varOnlyOutside, type ChatAutoValues, type ChatKind } from '@rw/core'
 import { appTreeGit } from './agentAppTree.js'
-import { judgeLent, lentRead, writePaths, type LentCtx } from './agentLent.js'
+import { judgeAdded, judgeLent, lentRead, writePaths, type LentCtx } from './agentLent.js'
 import { protectedAsk, type ProtectedCtx } from './protectedList.js'
 import { sharedDeny, withSharedNote } from './appSharedFile.js'
 import { appCallAsk, appCallMark, appCallOf, centralBoxed, loopbackFirst } from './agentLoopback.js'
-import { outsideRead, placer, writePlace } from './agentPlaces.js'
+import { outsideRead, placer, wallDenied, wallGlob, writePlace } from './agentPlaces.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
 import { commandCritical, lineCritical } from './critical.js'
 import { boxedBash, neverVerdict, ownComputer, ownComputerDenied, SANDBOX_NET_TOOL } from './agentSandbox.js'
@@ -64,6 +64,8 @@ export interface PolicyCtx extends ProtectedCtx, LentCtx {
   /** 되살릴 지우기인가 (restorableDelete, 보호 경로는 거짓). 자동 모드에서만 본다(12/20). 없으면 묻는다 */ restorable?: (cmd: string) => boolean
   /** 묻지 않고 읽는 다른 폴더 (공용 라이브러리 · 등록한 다른 프로젝트) */
   readable: string[]
+  /** 환경의 벽 (명세 138): open 밖은 파일 도구로 읽지 못하고, write는 사용자가 「읽고 고치기」로 더한 폴더다. 벽이 없으면(격리 밖) undefined이고 판정이 전과 같다 */
+  wall?: () => { open: string[]; write: string[] } | undefined
   /** 다른 대화가 잡은 파일이면 그 대화 이름 */
   claimedBy: (file: string, project?: string) => string | undefined
   /** 「자동 허용」 토글 (읽기 · 실행 · 웹 보기, 지금 값: 차례 중에 「늘」로 켜면 바로) */
@@ -232,7 +234,7 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
     // 적힌 글자가 아니라 실제로 써질 자리로 본다 (할 일 103): 링크 · 대소문자 · 하위 .git
     const at = writePlace(ctx.repo, writePaths(input))
     if (!at) {
-      const p = pathOf(input), lent = judgeLent(ctx, writePaths(input)); if (lent) return lent
+      const p = pathOf(input), lent = judgeLent(ctx, writePaths(input)) ?? judgeAdded(ctx, writePaths(input)); if (lent) return lent
       return { kind: 'deny', reason: t(`작업 폴더 밖이거나 git 내부라 고치지 않습니다: ${p}`, `Outside the work folder or inside git's own folder: ${p}`), message: `${p} is outside this conversation's work folder (${ctx.repo}) once links are followed, or inside a .git folder. Change files only inside the work folder, and never git's own files.` }
     }
     const rel = at.file, other = at.all.map((f) => ctx.claimedBy(f)).find(Boolean)
@@ -321,7 +323,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
     const p = pathOf(input).replace(/^~(?=\/|$)/, os.homedir())
     const base = p ? path.resolve(ctx.repo, p) : ctx.repo
     // 링크를 따라간 실제 자리로 본다 (11/27 보안 검토: 프로젝트 안의 링크가 ~/.ssh 를 가리키면 묻지 않고 읽혔다)
-    const inRoots = placer([ctx.repo, ...ctx.readable]), lent = lentRead(ctx)
+    const wall = ctx.wall?.(), inRoots = placer([ctx.repo, ...ctx.readable, ...(wall?.open ?? [])]), lent = lentRead(ctx)
     const rawBase = p ? (path.isAbsolute(p) ? p : `${ctx.repo}/${p}`) : ctx.repo
     const ok = (at: string) => [inRoots, lent].some((f) => f(at, at === base ? rawBase : undefined))
     // Glob의 무늬가 폴더를 벗어나면(/etc/** · ../../**) 그 자리를 본다: 별표 앞까지가 찾는 폴더다
@@ -329,6 +331,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
     const wild = pat.split('/').findIndex((seg) => /[*?[{]/.test(seg))
     const fixed = wild < 0 ? pat : pat.split('/').slice(0, wild).join('/') || (path.isAbsolute(pat) ? '/' : '')
     const abs = ok(base) && fixed && !ok(path.resolve(base, fixed)) ? path.resolve(base, fixed) : base
+    if (wall && !(ok(abs) && wallGlob(pat)) && !(abs === base && ctx.own?.path(rawBase, pat))) return wallDenied(abs)
     // 자동 모드 (11/23): 어디든 읽되, 비밀이 든 곳(열쇠 · 앱 개인 설정 · 대화 기록)은 한 번 묻는다. 이 대화 자신의 도구 출력은 빼고 (12/2, agentOwnOutput.ts)
     if (ctx.mode === 'auto' && ctx.write !== 'read') {
       if ((touchesSecret(abs) && !(abs === base && ctx.own?.path(rawBase, pat))) || touchesSecret(pat)) return { kind: 'ask', summary: t(`비밀이 든 곳 읽기: ${abs}`, `Read a place that holds secrets: ${abs}`), key: `${tool}:${abs}`, label: t(`읽기 · ${abs}`, `Read · ${abs}`), once: true }

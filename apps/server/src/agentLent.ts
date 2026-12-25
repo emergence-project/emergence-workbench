@@ -46,5 +46,21 @@ export function judgeLent(ctx: PolicyCtx, paths: string[]): Verdict | undefined 
   return ctx.mode === 'ask' ? { kind: 'ask', summary: t(`파일 고치기: ${at}`, `Edit file: ${at}`), key: `edit:${claim}`, label: t(`파일 고치기 · ${at}`, `Edit file · ${at}`), claim } : { kind: 'allow', claim }
 }
 
+/**
+ * 사용자가 앱 개발 환경에 「읽고 고치기」로 더한 폴더 (명세 138) 고치기. git 내부와 연구 저장소의 workbench/는 빼고 막는다: 노트와 기록은 앱을 거쳐 고친다.
+ * 격리의 벽이 선 대화에만 있다
+ */
+export function judgeAdded(ctx: PolicyCtx, paths: string[]): Verdict | undefined {
+  const given = paths.filter(Boolean)
+  if (!given.length || !given.every((p) => path.isAbsolute(p))) return undefined
+  for (const dir of ctx.wall?.()?.write ?? []) {
+    const at = writePlace(dir, given)
+    if (!at || at.all.some((f) => f.split('/').some((s) => s.toLowerCase() === 'workbench')) || shared(path.join(dir, at.file))) continue
+    const file = path.join(dir, at.file)
+    return ctx.mode === 'ask' ? { kind: 'ask', summary: t(`파일 고치기: ${file}`, `Edit file: ${file}`), key: `edit:${file}`, label: t(`파일 고치기 · ${file}`, `Edit file · ${file}`) } : { kind: 'allow' }
+  }
+  return undefined
+}
+
 /** 파일 쓰기 도구의 경로 칸 셋 */
 export const writePaths = (input: Record<string, unknown>): string[] => [input.file_path, input.notebook_path, input.path].map((v) => (typeof v === 'string' ? v : ''))

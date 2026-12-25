@@ -169,6 +169,14 @@ export function writePlace(repo: string, paths: string[]): WritePlace | null {
   return { file: first.file, all: [...new Set([first.file, ...found.flatMap((f) => f.all)])] }
 }
 
+/** 환경의 벽 (명세 138) 밖을 파일 도구로 읽으려 할 때의 거절: 묻지 않는다. 폴더는 사용자가 설정에서 더한다 */
+export const wallDenied = (abs: string): { kind: 'deny'; reason: string; message: string } => ({
+  kind: 'deny', reason: t(`이 대화의 환경에 없는 폴더라 읽지 않습니다: ${abs}`, `Not a folder of this conversation's environment, so it is not read: ${abs}`),
+  message: `${abs} is outside the folders this conversation may read (its work folder, the folders of its environment and tool folders). Shell commands cannot read it either. Do not try another way: tell the user which folder you need and why, so they can add it to the environment.`,
+})
+/** 벽 안에서 찾는 Glob 무늬가 별표 뒤에서 위 폴더로 나가거나 중괄호 안에 다른 뿌리를 적지 않았는가 */
+export const wallGlob = (pattern: string): boolean => { const wild = pattern.search(/[*?[{]/); return wild < 0 || !/(^|\/|[{,])(\.\.|~)(\/|[},]|$)|[{,]\//.test(pattern.slice(wild)) }
+
 /** 폴더 밖 읽기 카드의 까닭. 앱 고치기 대화는 등록한 프로젝트도 묻고 읽는다: 막은 까닭은 작업 폴더 밖이라서다 (명세 125) */
 export const outsideRead = (app: boolean, abs: string) => app
   ? t(`이 대화의 작업 폴더 밖 읽기: ${abs}`, `Read outside this conversation's work folder: ${abs}`)

@@ -26,6 +26,14 @@ export function convKindOf(c: KindChat): ConvKind {
 }
 
 /**
+ * 대화의 환경 (명세 138): 폴더를 정하는 자리. 하위 대화와 기록 대화는 맡은 일의 환경을 따르므로 rid만 본다.
+ * 토론방(contract의 DEBATE_RID)은 중앙과 같은 폴더에서 읽기만 하므로 중앙이다
+ */
+export const CHAT_ENVS = ['central', 'project', 'app'] as const
+export type ChatEnv = (typeof CHAT_ENVS)[number]
+export const envOf = (rid: string): ChatEnv => (rid === KIND_RIDS.app ? 'app' : rid === KIND_RIDS.central || rid === '_debate' ? 'central' : 'project')
+
+/**
  * 고르지 않은 종류가 먼저 따르는 종류 (계정만): 하위 대화는 맡은 일(앱 고치기 · 프로젝트), 기록은 프로젝트 대화.
  * 이 PR 전에는 하위 · 기록 대화가 그 종류의 계정을 썼다: 고르지 않으면 그대로 그 계정으로 돈다
  */

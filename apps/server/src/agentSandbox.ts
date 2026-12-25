@@ -4,7 +4,7 @@
  * - 쓰기: 대화의 작업 폴더(cwd)와 임시 폴더, 그 작업 폴더의 Lean 꾸러미 폴더(agentCache.ts, 12/23)만 (읽기 전용 대화 · 중앙 대화는 작업 폴더와 그 git 폴더도 막는다). git 의 훅 · 설정과 git 이 따라가는 자리 파일(commondir · gitdir · .git 파일),
  *   함께 읽는 폴더(additionalDirectories로 주면 쓰기가 열린다)는 막는다. 작업 폴더가 git worktree면 커밋이 쓰는 본체의 objects · refs · logs 만 연다
  * - 읽기: 앱 설정 폴더(대화 기록 · 계정 · 열쇠), 열쇠 · 로그인 파일, Claude Code 계정 폴더의 로그인 파일과 대화 기록(projects/, 이 대화의 세션 폴더만 다시 엶, 12/2)은 막는다.
- *   나머지는 열려 있다 (TeX · 파이썬 · 글꼴이 읽는 곳)
+ *   나머지는 열려 있다 (TeX · 파이썬 · 글꼴이 읽는 곳). 맥에서 격리가 걸리면 홈 · 다른 디스크 · 임시 폴더도 닫고 환경의 폴더만 연다 (명세 138, envFolders.ts wallFor)
  * - 네트워크: 새 호스트마다 앱에 묻는다(canUseTool 'SandboxNetworkAccess' {host}, 판정이 「웹 보기」와 같이 본다).
  *   이 컴퓨터(루프백 · 「폰에서 보기」 이름)는 묻지 않고 막는다 (12/1, network.deniedDomains · ownComputer): 물음에는 포트가 없고, 한 번 허락하면
  *   라이브러리가 그 대화 내내 그 호스트의 모든 포트(앱 서버 · 터미널 길 포함)를 열어 두기 때문이다
@@ -34,6 +34,7 @@ import { isClone } from './appClone.js'
 import { isInside } from './fsutil.js'
 import { t } from './i18n.js'
 import { git } from './git.js'
+import { wallRoots, type Wall } from './envFolders.js'
 
 export const SANDBOX_NET_TOOL = 'SandboxNetworkAccess'
 
@@ -176,6 +177,8 @@ export interface SandboxInput {
   leanDir?: string
   /** 이 컴퓨터가 격리를 띄울 수 있나 (없으면 sandboxReady). 참이면 못 띄울 때 명령이 실패하고(failIfUnavailable), 앱은 그 명령을 묻지 않는다(boxedBash) */
   ready?: boolean
+  /** 환경의 폴더로 세우는 벽 (명세 138). 못 띄우면 명령이 실패하는 격리에만 더한다 */
+  wall?: Wall
 }
 
 /**
@@ -218,14 +221,23 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
   const denyRead = [...new Set([...config, ...homeDenied(home, env, o.accountDir)])]
   const own = o.session && SESSION_ID.test(o.session) ? [...sessionDirs(claudeDir, o.cwd, o.session), path.join(claudeDir, 'session-env', o.session)] : []
   const allowRead = [...(o.app ? [cwd] : []), ...CLAUDE_OPEN.map((d) => path.join(claudeDir, d)), ...own]
+  const up = o.ready ?? sandboxReady(env).ready, wall = up ? o.wall : undefined
+  // 더한 「읽고 고치기」 폴더: 작업 폴더처럼 git의 훅 · 설정은 쓰지 못한다. worktree면 본체의 git 폴더는 통째로, 하위 저장소의 .git도 막는다
+  const kept = (wall?.write ?? []).flatMap((d) => {
+    const g = gitDirsOf(d)
+    return [`${d}/*/**/${foldCase('.git')}`, ...(!g.commonDir ? [path.join(d, foldCase('.git'))] : g.gitDir !== g.commonDir ? [path.join(d, '.git'), g.gitDir!, g.commonDir] : GIT_KEPT.flatMap((k) => [path.join(g.commonDir!, k), path.join(g.commonDir!, foldCase(k))]))]
+  })
   return {
     enabled: true,
     // 격리를 띄울 수 있다고 보면 못 띄울 때 명령을 격리 없이 돌리지 않고 실패하게 한다(12/2 검토): 앱이 그 대화의 명령을 묻지 않으므로(boxedBash).
     // 이 값이 실행기의 알림(onSandbox 의 둘째 값)이 되어 boxedBash 를 쓸지 정한다. 띄울 수 없는 컴퓨터는 전처럼 격리 없이 보통 판정으로
-    failIfUnavailable: o.ready ?? sandboxReady(env).ready,
+    failIfUnavailable: up,
     autoAllowBashIfSandboxed: false,
     allowUnsandboxedCommands: false,
-    filesystem: { allowWrite, denyWrite, denyRead, allowRead },
+    filesystem: !wall ? { allowWrite, denyWrite, denyRead, allowRead } : {
+      allowWrite: [...allowWrite, ...wall.allowWrite], denyWrite: [...new Set([...denyWrite, ...wall.denyWrite, ...kept])],
+      denyRead: [...new Set([...denyRead, ...wall.closed])], allowRead: [...new Set([...allowRead, ...wall.opened])],
+    },
     credentials: { envVars: SECRET_VARS.map((name) => ({ name, mode: 'deny' as const })), files: [{ path: path.join(claudeDir, '.credentials.json'), mode: 'deny' as const }] },
     // 이 컴퓨터로 가는 연결은 묻지 않고 막는다: 루프백, 이 컴퓨터의 네트워크 주소(그 주소로 풀리는 이름도 막힌다), 「폰에서 보기」 이름.
     // 대화를 띄울 때의 주소 · 이름으로 정해진다. 그 뒤에 바뀐 주소 · 켠 이름은 물음에서 판정이 거절한다 (ownComputer)
@@ -242,10 +254,10 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
 const isUnder = (a: string, b: string) => isInside(path.resolve(b), path.resolve(a))
 
 /** 실행기가 부르는 것: git 에게 실제 훅 폴더를 묻고(include · 홈 설정의 hooksPath 까지 git 이 푼다), 대화의 계정 폴더 · 읽기 전용을 넘긴다 */
-export async function sandboxForRun(input: Pick<RunInput, 'cwd' | 'extraDirs' | 'appChat' | 'central' | 'write' | 'env'>, configDir: string, session?: string, leanDir?: string): Promise<SandboxPlan | undefined> {
+export async function sandboxForRun(input: Pick<RunInput, 'cwd' | 'extraDirs' | 'appChat' | 'central' | 'write' | 'env'>, configDir: string, session?: string, leanDir?: string, wall?: Wall): Promise<SandboxPlan | undefined> {
   if (input.appChat && !appBoxOn()) return undefined
   const hooksDir = await git(input.cwd, ['rev-parse', '--path-format=absolute', '--git-path', 'hooks']).catch(() => '')
-  return sandboxFor({ cwd: input.cwd, readable: input.extraDirs, app: !!input.appChat, appBox: appBoxOn(), central: !!input.central, readOnly: input.write === 'read', configDir, ...(hooksDir && { hooksDir }), ...(input.env?.CLAUDE_CONFIG_DIR && { accountDir: input.env.CLAUDE_CONFIG_DIR }), ...(session && { session }), ...(leanDir && { leanDir }) })
+  return sandboxFor({ cwd: input.cwd, readable: input.extraDirs, app: !!input.appChat, appBox: appBoxOn(), central: !!input.central, readOnly: input.write === 'read', configDir, ...(hooksDir && { hooksDir }), ...(input.env?.CLAUDE_CONFIG_DIR && { accountDir: input.env.CLAUDE_CONFIG_DIR }), ...(session && { session }), ...(leanDir && { leanDir }), ...(wall && { wall }) })
 }
 
 /**
@@ -253,10 +265,12 @@ export async function sandboxForRun(input: Pick<RunInput, 'cwd' | 'extraDirs' | 
  * (12/22 시험): 에이전트가 쓴 글이 스킬이나 다른 차례의 지시로 들어가면 앱의 읽기 판정(canUseTool)을 거치지 않는다. 링크로 가리켜도 이 규칙이 막는다.
  * 앱 열쇠는 모든 대화에서, 격리에 든 앱 고치기 대화는 격리가 막는 곳 모두를. 거절 안에 다시 연 곳(작업 폴더 · 이 대화의 세션 폴더)이 있으면 그 곁의 것을 하나씩 적는다
  */
-export function readRules(configDir: string, plan?: SandboxPlan): string[] {
+export function readRules(configDir: string, plan?: SandboxPlan, home = os.homedir()): string[] {
+  // 환경의 벽(명세 138)이 통째로 닫은 곳은 넣지 않는다: 연 폴더의 곁을 하나씩 적으면 규칙이 끝없이 는다. 그쪽은 Claude Code의 읽기 벽이 맡는다 (agentRunner.ts)
+  const roots = wallRoots(home)
   const open = (plan?.filesystem.allowRead ?? []).map(real)
   const closed = (d: string): string[] => open.some((o) => isUnder(d, o)) ? [] : open.some((o) => isUnder(o, d)) ? ls(d).flatMap((n) => closed(path.join(d, n))) : [d]
-  const all = [path.join(real(configDir), 'app-key'), ...(plan?.filesystem.denyRead ?? []).map(real).flatMap(closed)]
+  const all = [path.join(real(configDir), 'app-key'), ...(plan?.filesystem.denyRead ?? []).filter((d) => !roots.includes(d) && !d.includes('*')).map(real).flatMap(closed)]
   return [...new Set(all)].flatMap((p) => [`Read(/${p})`, `Read(/${p}/**)`])
 }
 

@@ -113,12 +113,14 @@ export function chatExtras(reserved: string, repo?: string): ChatExtras {
   }
 }
 
+/** 대화에 붙이는 스킬 폴더들이 있는 곳 */
+export const SKILLS_DIR = path.join(os.tmpdir(), `rw-agent-skills-${process.getuid?.() ?? 'u'}`)
 /**
  * 사용자 스킬과 작업 폴더(cwd)의 저장소 스킬을 담은 플러그인 폴더: <base>/<지문>/.claude-plugin/plugin.json과 skills/<이름> → 원래 스킬 폴더(링크).
  * 이름이 같으면 사용자 스킬을 넣는다 (Claude Code: 사용자 범위가 저장소 범위보다 앞선다, code.claude.com/docs/en/skills).
  * 폴더 이름이 스킬 목록의 지문이라, 목록이 같으면 있는 폴더를 그대로 쓴다(도는 대화가 읽는 폴더를 지우지 않는다). 스킬이 없으면 null
  */
-export function skillsPluginDir(base = path.join(os.tmpdir(), `rw-agent-skills-${process.getuid?.() ?? 'u'}`), cwd?: string): string | null {
+export function skillsPluginDir(base = SKILLS_DIR, cwd?: string): string | null {
   const mine = userSkills()
   const repo = cwd ? repoSkills(cwd).filter((r) => !mine.some((u) => u.id.toLowerCase() === r.id.toLowerCase())).map((r) => ({ ...r, text: readSkill(r.dir, cwd) ?? '' })) : []
   const skills: { id: string; dir: string; text?: string }[] = [...mine, ...repo]

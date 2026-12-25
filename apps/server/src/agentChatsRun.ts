@@ -21,6 +21,7 @@ import type { RunInput, ToolDecision, Turn } from './agentRun.js'
 import { Inbox } from './agentInbox.js'
 import { askBase, matchOf } from './agentAskRestore.js'
 import { ownOutputs } from './agentOwnOutput.js'
+import { foldersLost, wallBrief, walls, type ChatFolders, type Wall } from './envFolders.js'
 import { APP_MERGE, describeStep, FILE_WRITE_TOOLS, judge, MCP, pathOf, PLAN_TOOL, posix, str, type PolicyCtx } from './agentPolicy.js'
 import { RISK_KEY, type MergeRisk } from './highRisk.js'
 import { unreadShape, weighCard } from './critical.js'
@@ -169,11 +170,13 @@ export abstract class AgentChatsRun extends AgentChatsBase {
       const readable = app ? (c.feedback ? [...(this.deps.feedback ? [this.deps.feedback.dir] : []), ...personalReadable(app.personal)] : []) : this.deps.readable().filter((d) => d !== p.repo)
       const mode = c.mode
       // 실행기가 OS 격리를 걸었다고 알릴 때까지는 격리 밖으로 본다 (Codex · Gemini 실행기는 알리지 않는다)
-      let sandboxed = false, sandboxUp = false
+      let sandboxed = false, sandboxUp = false, wall: Wall | undefined
+      const folders = this.foldersOf(c)
+      const reads = folders && (c.agent ?? 'claude-code') === 'claude-code' && walls(p.repo, !!app) ? { folders: wallBrief(!!app, c.write === 'read', folders) } : {}
       // write · mode는 연 때의 값과 대화의 지금 값 가운데 좁은 쪽 (12/1 재검토: 차례 사이에 설정을 좁혀 대화 값을 낮췄는데 SDK가 가져간 지시로 같은 세션이 이어 가도
       // 옛 값으로 돌지 않게. 넓히는 것은 다음 세션부터). auto도 대화의 한 벌(write · mode · auto)과 연 때 mode의 한 벌 가운데 좁은 쪽 (agentTrustNarrow.ts)
       let opened = { write: c.write, mode }
-      const ctx: PolicyCtx = { rid: c.rid, get write() { return opened.write === 'read' || c.write === 'read' ? 'read' : 'notes' }, get mode() { return lowerMode(opened.mode, c.mode) }, set mode(v) { opened = { ...opened, mode: v } }, planOk: false, scope: c.scope, repo: p.repo, ...(p.appRoot && { appRoot: p.appRoot }), readable, restorable: (cmd) => restorableDelete(cmd, p.repo, app && !app.profile?.id ? readProtectedList() : undefined), sandboxed: () => sandboxed, sandboxUp: () => sandboxUp, claimedBy: (f, r) => this.claimedBy(c.id, f, r ?? c.rid), auto: () => andAuto(autoOf(c), autoOf({ write: c.write, mode: opened.mode, ...(c.auto && { auto: c.auto }) })), always: (k) => !!c.alwaysKeys?.some((a) => a.key === k), ...(app && !app.profile?.id && { protectedPaths: () => readProtectedList(), /* 격리가 걸린 대화에만: 아니면 셸이 이 권한을 스스로 켤 수 있다 */ lent: () => (sandboxed && sandboxUp ? this.deps.lent?.() ?? [] : []) }) }
+      const ctx: PolicyCtx = { rid: c.rid, get write() { return opened.write === 'read' || c.write === 'read' ? 'read' : 'notes' }, get mode() { return lowerMode(opened.mode, c.mode) }, set mode(v) { opened = { ...opened, mode: v } }, planOk: false, scope: c.scope, repo: p.repo, ...(p.appRoot && { appRoot: p.appRoot }), /* 벽이 서면 환경의 폴더만 (명세 138) */ get readable() { return wall && folders ? [...folders.read, ...folders.write] : readable }, wall: () => wall, restorable: (cmd) => restorableDelete(cmd, p.repo, app && !app.profile?.id ? readProtectedList() : undefined), sandboxed: () => sandboxed, sandboxUp: () => sandboxUp, claimedBy: (f, r) => this.claimedBy(c.id, f, r ?? c.rid), auto: () => andAuto(autoOf(c), autoOf({ write: c.write, mode: opened.mode, ...(c.auto && { auto: c.auto }) })), always: (k) => !!c.alwaysKeys?.some((a) => a.key === k), ...(app && !app.profile?.id && { protectedPaths: () => readProtectedList(), /* 격리가 걸린 대화에만: 아니면 셸이 이 권한을 스스로 켤 수 있다 */ lent: () => (sandboxed && sandboxUp ? this.deps.lent?.() ?? [] : []) }) }
       // 제 도구 출력(계정 폴더의 projects/…/<세션>/tool-results)은 비밀로 보지 않는다 (12/2, agentOwnOutput.ts). Claude 대화만, 세션을 안 뒤
       ctx.own = ownOutputs(() => (c.agent === 'claude-code' && c.sessionId ? { configDir: accountEnv(this.deps.accounts, c).CLAUDE_CONFIG_DIR || defaultClaudeDir(), session: c.sessionId } : undefined))
       const claim = (file?: string) => {
@@ -327,17 +330,17 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         sessionId: c.sessionId,
         cwd: p.repo,
         ...(c.rid !== CENTRAL_RID && c.rid !== DEBATE_RID && { skillsRepo: p.repo }),
-        extraDirs: app ? [] : this.deps.extraDirs(),
+        extraDirs: app ? [] : this.deps.extraDirs(), ...(folders && { folders, lent: folders.lent }),
         brief: (app
-          ? appBriefFor({ branch: c.branch ?? '', boxed: !!c.worktree && boxedClone(c.worktree) && (c.agent ?? 'claude-code') === 'claude-code', write: c.write, mode, ...(app.profile?.id && { other: app.profile }), feedback: !!c.feedback, agent: c.agent, parent: !!c.parent, place, ...(c.screen && { screen: true }), ...guideOf(c.feedback ? 'feedback' : 'app') })
-          : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place, boxed: sandboxReady().ready, asked: !!c.asked, lean: isLeanProject(p.repo), ...guideOf(c.rid === CENTRAL_RID || c.rid === DEBATE_RID ? 'central' : 'project', p.repo) }))
+          ? appBriefFor({ branch: c.branch ?? '', boxed: !!c.worktree && boxedClone(c.worktree) && (c.agent ?? 'claude-code') === 'claude-code', write: c.write, mode, ...(app.profile?.id && { other: app.profile }), feedback: !!c.feedback, agent: c.agent, parent: !!c.parent, place, ...(c.screen && { screen: true }), ...reads, ...guideOf(c.feedback ? 'feedback' : 'app') })
+          : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place, boxed: sandboxReady().ready, asked: !!c.asked, lean: isLeanProject(p.repo), ...reads, ...guideOf(c.rid === CENTRAL_RID || c.rid === DEBATE_RID ? 'central' : 'project', p.repo) }))
           + (needsTitle(c) ? `\n${TITLE_BRIEF}` : ''), // 첫 줄 제목이면 첫 답 끝에 한 번 짓기 (12/2, agentChatTitle.ts)
         write: c.write,
         ...(app ? { appChat: c.id } : c.rid === CENTRAL_RID && { central: true }), ...(c.rid !== CENTRAL_RID && { chat: c.id }), env,
         // 자동 요약 뒤 과제 · 결정을 다시 붙인다 (12/1 피드백 「하위 대화」). 중앙은 오래 이어 가는 대화라 첫 지시가 과제가 아니어서 뺀다
         ...(c.rid !== CENTRAL_RID && { anchor: () => anchorOf(c.items) }),
         canUseTool,
-        onSandbox: (on, up) => { sandboxed = on; sandboxUp = !!up },
+        onSandbox: (on, up, w) => { sandboxed = on; sandboxUp = !!up; wall = w; if (w && folders) session.folders = folders },
         signal: abort.signal,
         inbox,
         ...(c.sessionId && c.resumeAt && { resumeAt: c.resumeAt }),
@@ -463,6 +466,24 @@ export abstract class AgentChatsRun extends AgentChatsBase {
     if (s) this.close(s)
     return true
   }
+  /** 이 대화의 환경이 정한 폴더 (명세 138). 앱 개발 대화가 피드백을 맡았으면 그 그림과 개인 저장소의 공개용 자리도 읽는다. 바깥 자리를 고칠 수 있는지(lent)도 함께 */
+  protected foldersOf(c: Stored): (ChatFolders & { lent: boolean }) | undefined {
+    const f = this.deps.folders?.(c), app = this.workOf(c)
+    if (!f) return undefined
+    const more = app && c.feedback ? [...(this.deps.feedback ? [this.deps.feedback.dir] : []), ...personalReadable(app.personal)] : []
+    return { ...f, read: [...new Set([...f.read, ...more])], lent: !!app && !app.profile?.id && !!this.deps.lent?.().length }
+  }
+  /** 열어 둔 에이전트의 벽이 지금 환경의 폴더와 같은가. 벽을 세우지 않은 에이전트는 늘 같다고 본다 */
+  protected sameFolders(c: Stored, s: Session): boolean { return !s.folders || JSON.stringify(s.folders) === JSON.stringify(this.foldersOf(c)) }
+  /** 환경의 폴더가 바뀐 뒤 (명세 138): 폴더를 잃은 쉬는 에이전트는 바로 닫고, 일하는 에이전트는 하던 차례가 끝날 때 닫는다. 더하기만 했으면 다음 지시 때 다시 연다 (sameFolders) */
+  foldersChanged(): void {
+    for (const [id, s] of this.sessions) {
+      const c = this.chats.get(id), now = c && s.folders && this.foldersOf(c)
+      if (!c || !s.folders || !now || !foldersLost(s.folders, now)) continue
+      if (LIVE.has(c.state)) s.stale = true
+      else this.close(s)
+    }
+  }
   /** 에이전트에게 가는 말 앞에 붙일 권한 안내 (한 번만). 에이전트에게 넘기는 자리(run · pushNoted)에서만 꺼낸다: 보내다 실패해도 사라지지 않게 */
   protected takeTrustNote(c: Stored, prompt: string): string {
     const note = c.trustNote
@@ -512,7 +533,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
     // 읽지 않은 지시(inbox에 남음 · SDK가 가져갔지만 아직 읽지 않음)가 있으면 같은 세션에서 이어 돌므로 낮추지 않고 대기로 둔다
     if (state === 'idle' && this.settled(c) && !s.inbox.size && !s.unread?.().length) this.fitTrust(c)
     this.touch(c)
-    if ((c.pending ?? []).length) { this.close(s); return }
+    if ((c.pending ?? []).length || s.stale) { this.close(s); return }
     this.idleLater(c, s)
     this.next()
   }

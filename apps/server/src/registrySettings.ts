@@ -7,6 +7,7 @@ import { readYaml, writeYaml } from './yamlFile.js'
 import type { Engine } from './latex.js'
 import { WorkbenchError } from './workbench.js'
 import { t as tl } from './i18n.js'
+import { normalizeEnvFolders, type EnvFolders } from './envFolders.js'
 import { PROJECT_COLORS, type ProjectColor, type ProjectState } from '@rw/core/contract/research'
 import { CONFIG_HEADER, CONFIG_KEYS, type AppConfig, normalizeTags, PROJECT_STATES, MAX_FIELD_LENGTH, type RegisteredResearch, type RemovedResearch, REMOVED_KEEP, tutorialOf, withLanguage } from './registryConfig.js'
 
@@ -184,6 +185,13 @@ export abstract class RegistrySettings {
     this.save()
   }
 
+  /** 환경마다 사용자가 더한 폴더 (명세 138): 적힌 그대로. 지금 쓸 수 있는지는 envFolders.ts가 볼 때마다 판정한다 */
+  get envFolders(): EnvFolders { return this.config.envFolders ?? {} }
+  setEnvFolders(v: EnvFolders): void {
+    this.config.envFolders = normalizeEnvFolders(v)
+    this.save()
+  }
+
   get personalRepo(): string | undefined { return this.config.personalRepo }
   /** 개인 저장소 주소 (계정 › 시작 준비). 빈 글이면 지운다. 앱을 다시 시작할 때 받는다(server.ts) */
   setPersonalRepo(remote: string): void {
@@ -279,7 +287,7 @@ export abstract class RegistrySettings {
     // 예전 설정의 latex:(서식 하나)는 PRL 서식으로 옮긴다
     const latexTemplates = normalizeTemplates(raw.latexTemplates, raw.latex, raw.latexBuiltins)
     const latexBuiltins = BUILTIN_TEMPLATES.map((t) => t.id)
-    return { engine, library, ...(raw.librarySync === 'folder' && { librarySync: 'folder' }), ...(typeof raw.libraryCode === 'string' && { libraryCode: raw.libraryCode }), ...(study && { study }), ...(reviews && { reviews }), ...(pdfFolders.length && { pdfFolders }), ...(personalRepo && { personalRepo }), ...(gitIdentity && { gitIdentity }), ...(removedResearches.length && { removedResearches }), ...(meAt && { meAt }), ...(peopleAt && { peopleAt }), researches, ui: normalizeUi(withLanguage(raw.ui, researches.length > 0, !!firstRun)), agents: agentSettingsAtInstall(raw.agents, !!firstRun), sync: normalizeSyncSettings(raw.sync), ...pluginsOf(raw.plugins), ...(raw.openServer === true && { openServer: true }), ...(typeof raw.multiDevice === 'boolean' && { multiDevice: raw.multiDevice }), ...(typeof raw.workFolder === 'string' && path.isAbsolute(raw.workFolder) && { workFolder: raw.workFolder }), ...(firstRun && { firstRun }), ...tutorialOf(raw.tutorial), latexTemplates, latexDefault: defaultOf(latexTemplates, raw.latexDefault), latexBuiltins, authors: normalizeAuthors(raw.authors, []), people: normalizePeople(raw.people) }
+    return { engine, library, ...(raw.librarySync === 'folder' && { librarySync: 'folder' }), ...(typeof raw.libraryCode === 'string' && { libraryCode: raw.libraryCode }), ...(study && { study }), ...(reviews && { reviews }), ...(pdfFolders.length && { pdfFolders }), ...(personalRepo && { personalRepo }), ...(gitIdentity && { gitIdentity }), ...(removedResearches.length && { removedResearches }), ...(meAt && { meAt }), ...(peopleAt && { peopleAt }), researches, ui: normalizeUi(withLanguage(raw.ui, researches.length > 0, !!firstRun)), agents: agentSettingsAtInstall(raw.agents, !!firstRun), sync: normalizeSyncSettings(raw.sync), ...pluginsOf(raw.plugins), ...(raw.openServer === true && { openServer: true }), ...(typeof raw.multiDevice === 'boolean' && { multiDevice: raw.multiDevice }), ...(typeof raw.workFolder === 'string' && path.isAbsolute(raw.workFolder) && { workFolder: raw.workFolder }), ...(raw.envFolders !== undefined && { envFolders: normalizeEnvFolders(raw.envFolders) }), ...(firstRun && { firstRun }), ...tutorialOf(raw.tutorial), latexTemplates, latexDefault: defaultOf(latexTemplates, raw.latexDefault), latexBuiltins, authors: normalizeAuthors(raw.authors, []), people: normalizePeople(raw.people) }
   }
 
   protected save(): void {

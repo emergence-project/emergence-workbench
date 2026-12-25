@@ -1,0 +1,23 @@
+/**
+ * 환경마다 사용자가 더한 폴더 (명세 138 PR 1, 서버 routes/envFolders.ts). 앱이 도는 컴퓨터의 폴더이고 다른 컴퓨터와 맞추지 않는다.
+ */
+import { z } from 'zod'
+import { CHAT_ENVS } from '../agent-kinds.js'
+
+const Env = z.enum(CHAT_ENVS)
+/** read = 읽기, write = 읽고 고치기 */
+export const FolderAccess = z.enum(['read', 'write'])
+
+/** GET /settings/env-folders, 그리고 더하기 · 빼기의 답. problem = 지금 쓰이지 않는 까닭 (없어짐 · 링크로 바뀜 · 더할 수 없는 폴더가 됨) */
+export const EnvFoldersView = z.object({
+  envs: z.array(z.object({ env: Env, folders: z.array(z.object({ path: z.string(), access: FolderAccess, problem: z.string().optional() }).strict()) }).strict()),
+}).strict()
+export type EnvFoldersView = z.infer<typeof EnvFoldersView>
+
+/** POST /settings/env-folders. 이미 있는 폴더면 access를 바꾼다. 더할 수 없으면 400과 까닭 */
+export const AddFolderBody = z.object({ env: Env, path: z.string().min(1).max(4096), access: FolderAccess }).strict()
+export type AddFolderBody = z.infer<typeof AddFolderBody>
+
+/** POST /settings/env-folders/remove. path는 목록에 적힌 그대로 */
+export const RemoveFolderBody = z.object({ env: Env, path: z.string().min(1).max(4096) }).strict()
+export type RemoveFolderBody = z.infer<typeof RemoveFolderBody>

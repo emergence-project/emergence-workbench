@@ -10,7 +10,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import YAML from 'yaml'
 import { convKindOf, estimateTokens, FORMS_DIR, FORMS_INDEX, frontMatter, inAppGuide, stripFrontMatter, type AgentSettings, type GuideFile } from '@rw/core'
-import { APP_RID, CENTRAL_RID, type NewChatBody } from '@rw/core/contract/agentChats'
+import { APP_RID, CENTRAL_RID, type ChatScope, type NewChatBody } from '@rw/core/contract/agentChats'
 import { AGENT_ENVS, type AgentEnv, type AgentEnvironment, type AgentHook, type BriefWhen, type EnvFile, type GuideDoc, type GuideDocs } from '@rw/core/contract/agentEnvironments'
 import { readAboutEntries } from './aboutFiles.js'
 import { repoSkills, skillsIn, userSkills } from './agentExtras.js'
@@ -21,6 +21,7 @@ import { appBriefLines, briefLines, withGuide } from './agentPrompts.js'
 import { startOf } from './agentStartTrust.js'
 import { briefText, type BriefLine } from './briefLines.js'
 import { centralBriefLines } from './centralBrief.js'
+import { wallBrief, type ChatFolders } from './envFolders.js'
 import { t } from './i18n.js'
 import { createMcpServer } from './mcp.js'
 import { registeredTools } from './mcpResearchWrites.js'
@@ -47,6 +48,8 @@ export interface EnvOpts {
   /** 앱 고치기 대화의 브랜치. 대화마다 다르다 */
   branch?: string
   agent?: NewChatBody['agent']
+  /** 그 환경의 새 대화가 읽는 폴더 (명세 138, routes/envFolders.ts envFoldersOf). 벽이 서지 않으면 없다 */
+  folders?: (c: { rid: string; scope: ChatScope }) => ChatFolders | undefined
 }
 
 /** 브랜치 이름은 대화를 열 때 정해진다 */
@@ -68,12 +71,14 @@ export function received(env: InApp, o: EnvOpts): Received {
   const start = startOf({ rid, text: '', ...(o.agent && { agent: o.agent }) }, convKindOf({ rid }), o.settings)
   const mode = start.mode === 'plan' && o.agent && o.agent !== 'claude-code' ? 'ask' : start.mode ?? 'edit'
   const files = [...parts.app.map((file) => ({ layer: 'app' as const, file })), ...parts.user.map((file) => ({ layer: 'user' as const, file })), ...(parts.repo ?? []).map((file) => ({ layer: 'repo' as const, file })), ...(parts.forms ? [{ layer: 'forms' as const, file: parts.forms }] : [])]
+  const claude = !o.agent || o.agent === 'claude-code', scope: ChatScope = { kind: env === 'app' ? 'app' : env === 'central' ? 'all' : 'project' }
+  const f = claude && (env === 'app' ? o.appBoxed : o.boxed) ? o.folders?.({ rid, scope }) : undefined, reads = f && { folders: wallBrief(env === 'app', start.write === 'read', f) }
   if (env === 'app') {
-    const base = { branch: o.branch ?? SOME_BRANCH, boxed: o.appBoxed && (!o.agent || o.agent === 'claude-code'), write: start.write ?? 'notes', mode, agent: o.agent, ...guided }
+    const base = { ...reads, branch: o.branch ?? SOME_BRANCH, boxed: o.appBoxed && claude, write: start.write ?? 'notes', mode, agent: o.agent, ...guided }
     const all = appBriefLines(base)
     return { system: withGuide(all, guided.guide), lines: all, files, situations: [...whens(appBriefLines({ ...base, feedback: true, parent: true, mode: 'plan' })), 'title'] }
   }
-  const base = { rid, title: env === 'central' ? t('중앙', 'Central') : o.project?.title ?? NONE, scope: { kind: env === 'central' ? 'all' as const : 'project' as const }, write: start.write ?? 'notes', mode, others: [], agent: o.agent, boxed: o.boxed, ...guided }
+  const base = { ...reads, rid, title: env === 'central' ? t('중앙', 'Central') : o.project?.title ?? NONE, scope, write: start.write ?? 'notes', mode, others: [], agent: o.agent, boxed: o.boxed, ...guided }
   const all = briefLines(base)
   const system = withGuide(all, guided.guide)
   if (env === 'project') return { system, lines: all, files, situations: [...whens(briefLines({ ...base, parent: true, mode: 'plan', others: [{ title: '-', claims: ['-'] }] })), 'title'] }
