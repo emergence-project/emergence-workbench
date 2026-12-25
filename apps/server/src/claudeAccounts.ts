@@ -218,7 +218,6 @@ export class ClaudeAccounts {
 
   /**
    * 그 대화 종류가 쓸 계정 id (이 컴퓨터면 undefined): 기본 계정. 중앙은 고른 계정이 있으면 그것.
-   * 저절로 합친 것(moved)은 기본 계정이 바뀌어(계정을 뺌 · 추가 사용량을 켬) 돈이 들 수 있게 되면 전에 고른 계정으로 돌아간다. 답이 오래된 것만으로는 바꾸지 않는다.
    * 아직 합치지 않았으면(held, 표시 없음) 12/1의 규칙: 종류의 계정 → via(하위는 맡은 일, 기록은 프로젝트 대화)의 계정 → 기본 계정. 지워진 계정이면 이 컴퓨터
    */
   forRole(role: AccountRole, via?: AccountRole): string | undefined {
@@ -227,20 +226,14 @@ export class ClaudeAccounts {
     return this.dirOf(id) ? id : undefined
   }
 
-  /** 모든 종류가 기본 계정을 쓰나 */
-  private merged(v: Saved): boolean {
-    return v.kinds === 'chosen' || (v.kinds === 'moved' && !this.paid(this.dirOf(v.base) && v.base || DEFAULT_ACCOUNT, Infinity))
-  }
-
+  /** 모든 종류가 기본 계정을 쓰나. 저절로 합친 것(moved)은 기본 계정에 돈이 들 수 있게 되면 전에 고른 계정으로 돌아간다 (답이 오래된 것만으로는 아니다) */
+  private merged(v: Saved): boolean { return v.kinds === 'chosen' || (v.kinds === 'moved' && !this.paid(this.base() ?? DEFAULT_ACCOUNT, Infinity)) }
   /** 종류마다 고른 옛 계정 가운데 기본 계정과 다른 것 (중앙은 빼고) */
   private oldPicks(v: Saved): Partial<Record<AccountRole, string>> {
     const at = (id: string | undefined) => (this.dirOf(id) ? id : undefined) ?? DEFAULT_ACCOUNT, base = at(v.base)
     return Object.fromEntries(ACCOUNT_ROLES.flatMap((r) => r !== 'central' && v.roles[r] !== undefined && at(v.roles[r]) !== base ? [[r, at(v.roles[r])]] : []))
   }
-  /**
-   * 종류마다 고른 옛 계정을 기본 하나로 합친다 (12/26 사용자 결정). 서버를 켤 때 한 번 부르고, 정한 뒤에는 다시 바꾸지 않는다.
-   * 기본 계정이 쓴 만큼 돈을 낼 수 있거나 확인하지 못했으면 옮기지 않는다: 종류마다 쓰던 계정을 사용자가 고를 때까지 그대로 쓴다. 옛 값은 파일에 남긴다
-   */
+  /** 종류마다 고른 옛 계정을 기본 하나로 합친다 (12/26 사용자 결정). 서버를 켤 때 한 번. 기본 계정에 돈이 들 수 있거나 확인하지 못했으면 사용자가 고를 때까지 그대로 둔다. 옛 값은 파일에 남긴다 */
   settleKinds(): void {
     const v = this.read()
     if (v.kinds || !Object.keys(this.oldPicks(v)).length) return
