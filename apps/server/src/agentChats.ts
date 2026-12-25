@@ -259,7 +259,7 @@ export class AgentChats extends AgentChatsResume {
     if (answer !== 'deny' && plan) {
       if (more.mode) { c.mode = more.mode; c.modeBy = 'pick' } // 승인 때 고른 단계는 직접 고른 것
       else if (c.mode === 'plan') c.mode = 'ask'
-    } else if (answer !== 'deny' && meta) c.preAllowed = { match: meta.match, key: meta.key, ...(it.heavy && (more.typed || it.targets?.length) && { typed: true as const }) } // 무거운 카드는 친 문장이나 삭제 상자가 있어야 (12/9, 12/25)
+    } else if (answer !== 'deny' && meta) c.preAllowed = { match: meta.match, key: meta.key, ...(it.heavy && more.typed && { typed: true as const }) } // 무거운 카드는 친 문장이 있어야 (12/9). 버튼으로 허락한 삭제 카드는 다시 켠 뒤 새 카드로 다시 묻는다(그사이 지울 것이 바뀌었을 수 있다, 12/25 검토 6)
     reopen = expirePermissionCards(c) // 이어 간 뒤 다른 옛 허락 카드에 답하면 끝난 일을 다시 시킨다 (12/22)
     const prompt = restoredPrompt(it, answer, more.note)
     const text = answer === 'deny' ? t('앱이 다시 켜지기 전에 물은 것을 거절했습니다', 'Declined what it asked before the app restarted') : t('앱이 다시 켜지기 전에 물은 것에 답했습니다. 이어 갑니다', 'Answered what it asked before the app restarted. Continuing')

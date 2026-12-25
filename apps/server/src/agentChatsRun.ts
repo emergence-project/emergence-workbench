@@ -1,6 +1,6 @@
 /** 에이전트 대화: 차례 하나를 돌리는 run (agentChats.ts 머리 설명 참고) */
 import { restorableDelete } from './restorableDelete.js'
-import { heavyShown } from './heavyFacts.js'
+import { heavyChanged, heavyShown } from './heavyFacts.js'
 import crypto from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
@@ -254,16 +254,19 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         c.state = 'waiting'
         // 하위 에이전트가 물은 허락: 작업 현황의 그 백그라운드 줄이 「허락 기다림」과 「답하기」를 보인다
         if (from?.job) c.jobs = askOnJob(c.jobs, from.job, id)
-        this.push(c, { kind: 'ask', at: now(), id, tool: tool.replace(MCP, ''), summary: v.summary, ...(v.plan !== undefined && { plan: v.plan }), ...(v.does && { does: v.does }), ...(v.once && { once: true }), ...(v.critical && { critical: v.critical }), ...unreadShape(v, weight), ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }), ...(heavy && { heavy, ...heavyShown(input, ctx.repo) }) })
+        this.push(c, { kind: 'ask', at: now(), id, tool: tool.replace(MCP, ''), summary: v.summary, ...(v.plan !== undefined && { plan: v.plan }), ...(v.does && { does: v.does }), ...(v.once && { once: true }), ...(v.critical && { critical: v.critical }), ...unreadShape(v, weight), ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }), ...(heavy && { heavy, ...heavyShown(tool, input, ctx.repo) }) })
         if (v.plan !== undefined) this.replacePlans(c) // 다시 켠 뒤 남은 옛 계획 카드는 이 카드가 대신한다
         const got = await answer
         this.asks.delete(id)
         // 앱이 닫히는 중: 카드를 거절로 닫지 않고 남긴다. 다시 켜진 뒤 같은 카드를 띄우고, 답하면 같은 세션으로 이어 간다
         if (this.closing) return { allow: false, message: 'The app is restarting. Wait for the user.' }
         if (c.askMeta?.[id]) { const { [id]: _, ...rest } = c.askMeta; c.askMeta = Object.keys(rest).length ? rest : undefined }
-        const a = got.answer
         const it = c.items.find((x) => x.kind === 'ask' && x.id === id)
+        // 버튼 한 번으로 허락한 삭제 카드: 그사이 지울 것이 달라졌으면 하지 않고, 다시 돌려 새 카드로 묻게 한다 (12/25 검토 6)
+        const stale = got.answer === 'allow' && it?.kind === 'ask' && !!it.targets?.length && !it.typed && heavyChanged(it.targets, input, ctx.repo)
+        const a = stale ? 'deny' : got.answer
         if (it && it.kind === 'ask' && !it.answer) { it.answer = a; if (abort.signal.aborted) it.expired = true }
+        if (stale && it?.kind === 'ask') { it.answer = 'deny'; it.note = t('지울 것이 카드를 띄운 뒤 바뀌어 하지 않았습니다', 'What to delete changed after the card was shown, so it did not run') }
         // 계획 카드의 「늘」은 이 차례만 (계획마다 다시 본다)
         // 「늘」: 토글이 있는 일은 그 토글을 켜고(편집은 편집 자동 수락으로), 실행은 프로그램마다 기억한다. 삭제 · 외부는 「늘」이 없다
         if (a === 'always' && v.plan === undefined && !v.once && !weight.unread) {
@@ -288,6 +291,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         // 중앙이 대신 답했으면(by = central, 답하기 전에 붙는다) 사용자의 말로 넘기지 않는다 (11/30)
         const who = it?.kind === 'ask' && it.by === 'central' ? 'The central conversation' : 'The user'
         const said = got.note ? ` ${who} said: ${got.note}` : ''
+        if (stale) return { allow: false, message: 'The files to delete changed after the user saw the card, so nothing was deleted. Run the same command again so the user sees the new list.' }
         if (a === 'deny' && v.plan !== undefined) return { allow: false, message: `${who} did not approve this plan.${said || ' Ask what to change.'} Revise the plan and call ExitPlanMode again. Change nothing yet.` }
         return a === 'deny' ? { allow: false, message: got.note ? `${who} declined this and said what to do instead: ${got.note}` : `${who} declined this. Do not try it again in another way; continue without it or ask the user.` } : { allow: true, ...(note && { note }) }
       }

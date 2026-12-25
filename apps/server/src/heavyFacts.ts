@@ -1,50 +1,33 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
-import { frontMatter, shellSegments, shellWords } from '@rw/core'
+import { frontMatter } from '@rw/core'
+import { deletePaths } from './restorableDelete'
 import type { AskTarget } from '@rw/core/contract/agentChatsItems'
 
 /**
  * 무거운 카드가 지울 것을 사실로 (12/25 할 일 99, 12/15 사용자 「긴 명령 대신 파일 이름과 역할」): 파일 이름 · 경로 · 폴더 안 파일 수 · 노트 제목.
- * 카드에 보이기만 한다. 칠 문장 · 판정은 critical.ts가 정하고, 여기서 무엇을 찾지 못해도 카드는 그대로다(명령은 상자에 그대로 있다).
- * 확실한 줄만 읽는다: 조각마다 rm · rmdir · git rm 이고, 낱말이 글자 그대로의 경로이며(변수 · 치환 · 글로브 · 따옴표 없음), cd 로 옮기지 않은 줄.
- * 저장소 밖 · .git 안 · 없는 경로는 뺀다. 무엇을 확실히 읽지 못하면 빈 목록이다
+ * 이 목록이 있으면 카드는 문장 대신 「n개 삭제」 버튼 한 번으로 허락한다(12/25 사용자 결정). 그래서 지우는 것을 빠짐없이 보일 수 있을 때만 만든다:
+ * 줄 읽기는 묻지 않고 지우기(restorableDelete.ts deletePaths)와 같다(rm · git rm 만, 글자 그대로의 경로, 상대 경로는 `cd /절대 &&`로 시작할 때만,
+ * 링크를 거치지 않음, .git 밖, 20개까지). 거기에 더해 낱말마다 디스크에 있어야 하고, 대상이 링크가 아니어야 한다. 하나라도 아니면 빈 목록(= 문장을 받음)이다
  */
-const MAX_TARGETS = 20
 const MAX_COUNT = 1000
 export function heavyFacts(cmd: string, repo: string): AskTarget[] {
-  if (/[|<>`$(){}*?[\]~\\!#\n"']/.test(cmd)) return []
-  let root: string
-  try { root = fs.realpathSync(repo) } catch { return [] }
+  const found = deletePaths(cmd, repo)
+  if (!found) return []
   const out: AskTarget[] = []
-  for (const seg of shellSegments(cmd).map((s) => s.trim()).filter(Boolean)) {
-    const w = shellWords(seg)
-    const args = w[0] === 'rm' || w[0] === 'rmdir' ? w.slice(1) : w[0] === 'git' && w[1] === 'rm' ? w.slice(2) : undefined
-    if (!args) return []
-    let ended = false
-    for (const a of args) {
-      if (!ended && a === '--') { ended = true; continue }
-      if (!ended && a.startsWith('-')) continue
-      const abs = path.resolve(root, a)
-      const rel = path.relative(root, abs)
-      if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || rel.split(path.sep).includes('.git')) return []
-      // 이 목록만 보고 버튼 한 번으로 허락하므로(12/25), 저장소 밖으로 이어진 링크와 다 못 보이는 긴 목록은 읽지 않은 것으로 둔다
-      if (!insideReal(root, abs)) return []
-      const fact = factOf(abs, rel.split(path.sep).join('/'))
-      if (fact === 'link') return []
-      if (fact) out.push(fact)
-      if (out.length > MAX_TARGETS) return []
-    }
+  for (const { abs, rel } of found) {
+    const fact = factOf(abs, rel)
+    if (!fact || fact === 'link') return [] // 없는 낱말은 셸 · git이 다르게 읽는 것(git rm :/ 등)이거나 그사이 생길 수 있다 (12/25 검토 2)
+    out.push(fact)
   }
   return out
 }
 
-/** 경로의 위 폴더가 링크를 따라가도 저장소 안인지 */
-function insideReal(root: string, abs: string): boolean {
-  let dir: string
-  try { dir = fs.realpathSync(path.dirname(abs)) } catch { return true } // 없는 폴더: 지울 것도 없다
-  const rel = path.relative(root, dir)
-  return !rel.startsWith('..') && !path.isAbsolute(rel)
+/** 버튼으로 허락한 뒤 실행 직전: 지울 것이 카드를 띄운 때와 달라졌는가 (그사이 폴더에 파일이 생기는 등, 12/25 검토 6) */
+export function heavyChanged(shown: readonly AskTarget[], input: Record<string, unknown>, repo: string): boolean {
+  const now = typeof input.command === 'string' ? heavyFacts(input.command, repo) : []
+  return JSON.stringify(now) !== JSON.stringify(shown)
 }
 
 /** 지울 것 하나. 링크는 'link'(「rm -rf 링크/」는 링크 너머를 지운다) */
@@ -89,8 +72,9 @@ function noteTitle(file: string): string | undefined {
 }
 
 /** 무거운 카드에 덧붙여 보일 것: 지울 것의 사실과 에이전트가 적은 명령 설명 (Claude Bash 의 description). 없으면 빈 객체 */
-export function heavyShown(input: Record<string, unknown>, repo: string): { targets?: AskTarget[]; told?: string } {
-  const targets = typeof input.command === 'string' ? heavyFacts(input.command, repo) : []
+export function heavyShown(tool: string, input: Record<string, unknown>, repo: string): { targets?: AskTarget[]; told?: string } {
+  // Bash 만: 다른 도구(보내는 MCP 등)의 command 칸은 셸 명령이 아니다 (12/25 검토 5)
+  const targets = tool === 'Bash' && typeof input.command === 'string' ? heavyFacts(input.command, repo) : []
   const told = typeof input.description === 'string' ? input.description.trim().slice(0, 400) : ''
   return { ...(targets.length && { targets }), ...(told && { told }) }
 }

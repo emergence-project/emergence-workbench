@@ -19,34 +19,42 @@ const MAX_BYTES = 64 * 1024 * 1024
  */
 export function restorableDelete(cmd: string, repo: string, protectedList?: readonly string[] | null): boolean {
   if (protectedList === null) return false
+  const found = deletePaths(cmd, repo)
+  if (!found || (protectedList && found.some((x) => touchesProtected(x.rel, protectedList)))) return false
+  try { return sameAsCommit(fs.realpathSync(repo), found.map((x) => x.rel)) } catch { return false }
+}
+
+/**
+ * 한 줄의 rm · git rm 이 지우는 것을 셸과 똑같이 읽을 수 있으면 저장소 안의 경로들(abs · rel), 아니면 undefined.
+ * restorableDelete(묻지 않고 지우기)와 heavyFacts(무거운 카드의 「삭제」 상자 · 버튼 한 번 허락, 12/25)가 함께 쓴다
+ */
+export function deletePaths(cmd: string, repo: string): { abs: string; rel: string }[] | undefined {
   // 셸이 글자 그대로 읽는 글자만 받는다. 나머지(따옴표 · 글로브 · zsh의 =이름 과 ^무늬 · 보통 빈칸과 탭이 아닌 빈칸)는 셸과 이 검사가 다르게 읽을 수 있다 (12/14 · 12/23 검토)
-  if (!/^[\p{L}\p{M}\p{N}_@%+:,./ \t;&-]+$/u.test(cmd) || /(^|[^&])&($|[^&])/.test(cmd) || /&&(&|\s*$)/.test(cmd)) return false
+  if (!/^[\p{L}\p{M}\p{N}_@%+:,./ \t;&-]+$/u.test(cmd) || /(^|[^&])&($|[^&])/.test(cmd) || /&&(&|\s*$)/.test(cmd)) return undefined
   // 앞에서 cd 로 옮겼을 수 있어(대화의 셸은 차례 사이에 자리를 기억한다) 상대 경로는 줄이 저장소로 cd 하고 시작할 때만 받는다 (검토 3)
   let base = ''
   const lead = /^cd\s+(\/[^\s;&]+)\s*&&\s*/.exec(cmd)
   if (lead) { base = lead[1]!; cmd = cmd.slice(lead[0].length) }
-  if (hasDots(base)) return false
+  if (hasDots(base)) return undefined
   const targets = deleteTargets(cmd)
-  if (!targets || targets.length > MAX_TARGETS) return false
+  if (!targets || targets.length > MAX_TARGETS) return undefined
   try {
     const root = fs.realpathSync(repo)
     const cwd = base ? fs.realpathSync(base) : ''
-    const rels = new Set<string>()
+    const out = new Map<string, string>()
     for (const target of targets) {
       // . · .. 조각과 끝의 / 는 받지 않는다: 링크 뒤의 .. 는 링크 너머로 가고, 폴더 링크 끝의 / 는 링크가 가리키는 곳을 지운다 (검토 1 · 2). : 로 시작하는 git 경로 마법도
-      if (target.endsWith('/') || hasDots(target) || target.startsWith(':')) return false
-      if (!path.isAbsolute(target) && !cwd) return false
+      if (target.endsWith('/') || hasDots(target) || target.startsWith(':')) return undefined
+      if (!path.isAbsolute(target) && !cwd) return undefined
       const abs = path.resolve(cwd || root, target)
       const rel = path.relative(root, abs)
-      if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || rel.split(path.sep).some(isGitDir)) return false
-      const slashed = rel.split(path.sep).join('/')
-      if (protectedList && touchesProtected(slashed, protectedList)) return false
+      if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || rel.split(path.sep).some(isGitDir)) return undefined
       // 지우는 대상까지 가는 길에 링크가 하나도 없어야 한다 (대상 자체가 링크면 링크만 지워지고 git이 되살린다)
-      if (fs.realpathSync(path.dirname(abs)) !== path.dirname(abs)) return false
-      rels.add(slashed)
+      if (fs.realpathSync(path.dirname(abs)) !== path.dirname(abs)) return undefined
+      out.set(rel.split(path.sep).join('/'), abs)
     }
-    return sameAsCommit(root, [...rels])
-  } catch { return false }
+    return [...out].map(([rel, abs]) => ({ abs, rel }))
+  } catch { return undefined }
 }
 
 /** 줄의 rm · git rm 이 지우는 것들. 다른 명령이나 모르는 옵션이 있으면 undefined */

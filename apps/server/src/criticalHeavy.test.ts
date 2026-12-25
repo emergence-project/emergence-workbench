@@ -508,6 +508,16 @@ describe('다시 켠 뒤 남은 무거운 카드 (answerRestored · keepAsks)', 
     chats.answer(c.id, a.id, 'allow')
     await vi.waitFor(() => expect(texts(chats, c.id)).toEqual(['ran']))
     expect(chats.get(c.id).items.find((i): i is Ask => i.kind === 'ask')).toMatchObject({ answer: 'allow' })
+    // 버튼을 누르기 전에 지울 것이 바뀌면 하지 않는다 (12/25 검토 6)
+    fs.writeFileSync(path.join(r, 'b.txt'), 'two\n')
+    const c2 = chats.create({ rid: 'p', text: `go:rm ${r}/b.txt` })
+    await vi.waitFor(() => expect(chats.get(c2.id).state).toBe('waiting'))
+    const a2 = chats.get(c2.id).items.find((i): i is Ask => i.kind === 'ask')!
+    expect(a2.targets).toEqual([{ path: 'b.txt' }])
+    fs.rmSync(path.join(r, 'b.txt'))
+    chats.answer(c2.id, a2.id, 'allow')
+    await vi.waitFor(() => expect(texts(chats, c2.id)).toEqual(['declined']))
+    expect(chats.get(c2.id).items.find((i): i is Ask => i.kind === 'ask')).toMatchObject({ answer: 'deny', note: expect.stringContaining('바뀌어') })
     await shut()
   })
 
