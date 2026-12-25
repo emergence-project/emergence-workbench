@@ -4,15 +4,17 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import readline from 'node:readline'
+import { PassThrough } from 'node:stream'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { sandboxFor } from './agentSandbox.js'
 import { CODEX_PROFILE, codexBoxArgs, codexBoxBrief, codexBoxed, codexBoxFor, ownConfig, UNBOXED } from './codexBox.js'
 import { accessAt, codexProfile, toml, type CodexProfile } from './codexProfile.js'
 import { commitable, commitInBox } from './codexCommit.js'
 import { wallFor } from './envFolders.js'
+import { eachLine } from '../codexbox/lines.mjs'
 import { gitProfile } from './gitBox.js'
 
-const shim: { UNBOXED: string; splitter(onLine: (l: string) => void): (chunk: Buffer) => void; APPROVAL: unknown; toCodex(m: object, name: string): { send?: { params?: Record<string, unknown> }; refuse?: boolean; opens?: boolean }; refusalOf(method: string): unknown; profiled(m: object, name: string): boolean } = await import(new URL('../codexbox/shim.mjs', import.meta.url).href)
+const shim: { UNBOXED: string; APPROVAL: unknown; toCodex(m: object, name: string): { send?: { params?: Record<string, unknown> }; refuse?: boolean; opens?: boolean }; refusalOf(method: string): unknown; profiled(m: object, name: string): boolean } = await import(new URL('../codexbox/shim.mjs', import.meta.url).href)
 
 describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 138 PR 4)', () => {
   let tmp = '', home = '', cfg = '', proj = '', side = '', read = ''
@@ -136,12 +138,13 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
       expect(shim.refusalOf('item/permissions/requestApproval')).toEqual({ permissions: {}, scope: 'turn' })
       expect(shim.refusalOf('mcpServer/elicitation/request')).toBeUndefined()
     })
-    it('「\\n」으로만 나누고, 조각난 글자를 바르게 읽는다', () => {
-      const got: string[] = [], text = 'a\u2028b\u2029c\u0085가나🙂\r', take = shim.splitter((l) => got.push(l))
+    it('「\\n」으로만 나누고, 조각난 글자를 바르게 읽는다', async () => {
+      const got: string[] = [], text = 'a\u2028b\u2029c\u0085가나🙂\r', from = new PassThrough(), take = (b: Buffer) => void from.write(b)
+      eachLine(from, (l) => got.push(l))
       for (const b of Buffer.from(`${text}\n\n끝\n남음`)) take(Buffer.from([b]))
-      expect(got).toEqual([text, '끝'])
-      take(Buffer.from('\nx\ny\n'))
-      expect(got.slice(2)).toEqual(['남음', 'x', 'y'])
+      await vi.waitFor(() => expect(got).toEqual([text, '끝']))
+      take(Buffer.from('\nx\n\u00ed줄바꿈 없는 끝')); from.end()
+      await vi.waitFor(() => expect(got.slice(2)).toEqual(['남음', 'x', 'í줄바꿈 없는 끝']))
       expect(shim.UNBOXED).toBe(UNBOXED)
     })
     it('줄 나눔 글자가 든 메시지를 두 방향으로 그대로 넘기고, 읽지 못한 줄이 오면 끝낸다', async () => {
@@ -153,7 +156,7 @@ process.stdin.setEncoding('utf8').on('data', (d) => { held += d; let i; while ((
       const start = () => {
         const p = spawn(new URL('../codexbox/codex', import.meta.url).pathname, ['app-server'], { env: { ...process.env, RW_CODEX_NODE: process.execPath, RW_CODEX_BOX: JSON.stringify({ bin: codex, name: 'n', args: [] }) }, stdio: ['pipe', 'pipe', 'ignore'] })
         const lines: string[] = [], end = new Promise<number | null>((ok) => p.on('close', ok))
-        p.stdout.on('data', shim.splitter((l) => lines.push(l)))
+        eachLine(p.stdout, (l) => lines.push(l))
         return { p, lines, end }
       }
       const params = { text: 'a\u2028b\u2029{"method":"command/exec"}\u2028가🙂', n: 1 }, a = start()

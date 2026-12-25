@@ -7,6 +7,7 @@
 import { spawn } from 'node:child_process'
 import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { eachLine } from './lines.mjs'
 
 /** @typedef {Record<string, unknown>} Json */
 /** @param {unknown} v @returns {v is Json} */
@@ -26,21 +27,6 @@ const PASSES = new Set(['initialize', 'initialized', 'turn/interrupt', 'turn/ste
   'mcpServerStatus/list', 'config/mcpServer/reload', 'mcpServer/oauth/login', 'account/login/start', 'account/login/cancel', 'account/logout', 'account/read', 'account/rateLimits/read', 'config/read', 'hooks/list', 'model/list', 'skills/extraRoots/set', 'skills/list'])
 /** 대화마다 실어도 되는 설정. 나머지(권한 · 기능 · 셸 환경 …)는 앱이 명령 줄로 준 값만 듣는다 */
 const CONFIG = new Set(['mcp_servers', 'model_provider', 'model_providers', 'skills', 'project_doc_max_bytes'])
-
-/** 바이트를 「\n」으로만 나눈다. node:readline은 글 안의 U+2028 · U+2029에서도 나눠 메시지를 쪼갠다. 글자가 조각 사이에 걸려도 줄이 다 온 뒤에 읽는다 @param {(line: string) => void} onLine */
-export function splitter(onLine) {
-  /** @type {Buffer[]} */
-  let held = []
-  return (/** @type {Buffer} */ chunk) => {
-    let from = 0
-    for (let at = chunk.indexOf(10); at >= 0; at = chunk.indexOf(10, from)) {
-      const line = Buffer.concat([...held, chunk.subarray(from, at)]).toString('utf8')
-      held = []; from = at + 1
-      if (line.trim()) onLine(line)
-    }
-    if (from < chunk.length) held.push(chunk.subarray(from))
-  }
-}
 
 /** 연결부 → codex. send = 바꿔서 보낼 것(없으면 그대로), refuse면 넘기지 않고 오류로 답한다, opens면 답에서 묶음을 확인한다 @param {Json} m @param {string} name @returns {{ send?: Json, refuse?: boolean, opens?: boolean }} */
 export function toCodex(m, name) {
@@ -84,18 +70,19 @@ function main() {
     process.exit(1)
   }
   const toClient = (/** @type {Json} */ m) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`), toServer = (/** @type {string} */ line) => codex.stdin.write(`${line}\n`)
-  process.stdin.on('data', splitter((line) => {
+  eachLine(process.stdin, (line) => {
     const m = read(line, 'the connector'), { send, refuse, opens } = toCodex(m, name)
     if (refuse) { if (m.id !== undefined) toClient({ id: m.id, error: { code: -32601, message: 'Not available in an isolated conversation' } }); return }
     if (opens) opening.add(m.id)
     toServer(send ? JSON.stringify(send) : line)
-  })).on('end', () => codex.stdin.end())
-  codex.stdout.on('data', splitter((line) => {
+  })
+  process.stdin.on('end', () => codex.stdin.end())
+  eachLine(codex.stdout, (line) => {
     const m = read(line, 'Codex'), no = typeof m.method === 'string' && m.id !== undefined ? refusalOf(m.method) : undefined
     if (no) { toServer(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: no })); return }
     if (m.method === undefined && opening.delete(m.id) && !profiled(m, name)) { toClient({ id: m.id, error: { code: -32603, message: UNBOXED } }); return }
     process.stdout.write(`${line}\n`)
-  }))
+  })
   codex.stdin.on('error', () => undefined)
   codex.on('error', (e) => { console.error(e.message); process.exit(1) }).on('close', (code) => { process.exitCode = code ?? 1; process.stdin.destroy() })
   for (const s of /** @type {const} */ (['SIGTERM', 'SIGINT', 'SIGHUP'])) process.on(s, () => codex.kill(s))

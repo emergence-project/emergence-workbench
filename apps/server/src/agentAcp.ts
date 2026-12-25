@@ -11,13 +11,13 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import os from 'node:os'
-import readline from 'node:readline'
 import type { ModelChoice } from '@rw/core/contract/agentChats'
 import { Inbox, MCP_NAME, type AgentRunner, type RunEvent, type RunInput, type ToolDecision, type Turn } from './agentChats.js'
 import { acpCommand, acpEnv, type AcpSpec } from './agentKinds.js'
 import { gitIdentityEnv } from './git.js'
 import { ensureCodexAcp } from './codexAcp.js'
 import { stopChild } from './childStop.js'
+import { eachLine } from '../codexbox/lines.mjs'
 import { codexAppGuideConfig, codexBin } from './codexCli.js'
 import { codexBoxFor, UNBOXED, type CodexBox } from './codexBox.js'
 import { HERE, t } from './i18n.js'
@@ -42,7 +42,7 @@ export class AcpConnection {
     private readonly onNotify: (method: string, params: Json) => void,
     private readonly onRequest: (method: string, params: Json) => Promise<unknown>,
   ) {
-    readline.createInterface({ input: proc.stdout! }).on('line', (line) => this.line(line))
+    eachLine(proc.stdout!, (line) => this.line(line))
     proc.stderr?.on('data', (d: Buffer) => { this.err = (this.err + d.toString()).slice(-2000) })
     proc.on('error', (e) => this.end(e))
     // 비정상 종료 알림(agentCrash.ts)에 코드와 stderr 마지막 줄을 함께 싣는다

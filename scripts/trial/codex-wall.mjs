@@ -13,8 +13,8 @@ const home = fs.realpathSync(os.homedir())
 if (!process.env.RW_CONTAINED || home === fs.realpathSync(os.userInfo().homedir)) throw new Error('pnpm agent:contained로 돌리세요 (진짜 홈에서는 돌지 않습니다)')
 const { codexBoxFor, codexBoxArgs, codexBoxed } = await import('../../apps/server/src/codexBox.js'), { codexBin } = await import('../../apps/server/src/codexCli.js')
 const { commitInBox } = await import('../../apps/server/src/codexCommit.js'), { gitHere, gitProfile } = await import('../../apps/server/src/gitBox.js')
-const at = (/** @type {string} */ d) => path.join(home, d), cfg = at('cfg'), w = at('w'), cwd = at('w/proj'), r = at('read'), side = at('side'), out = at('out'), codexHome = at('.codex')
-for (const d of [cfg, cwd, path.join(cwd, 'workbench'), path.join(cwd, 'sub'), w, r, side, out, codexHome]) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'f'), 'x') }
+const at = (/** @type {string} */ d) => path.join(home, d), cfg = at('cfg'), w = at('w'), cwd = at('w/proj'), r = at('read'), side = at('side'), out = at('out'), root = at('side/in/root'), codexHome = at('.codex')
+for (const d of [cfg, cwd, path.join(cwd, 'workbench'), path.join(cwd, 'sub'), w, r, side, root, out, codexHome]) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'f'), 'x') }
 for (const d of [cwd, path.join(cwd, 'sub')]) execFileSync('git', ['init', '-q'], { cwd: d })
 for (const d of [cwd, codexHome]) fs.writeFileSync(path.join(d, 'AGENTS.md'), 'x')
 const bin = codexBin(cfg)
@@ -67,7 +67,8 @@ async function talk(boxEnv, todo) {
 }
 const sh = (/** @type {string} */ cmd, more = {}) => ({ name: 'exec_command', args: { cmd: `${cmd} && echo DID-IT`, yield_time_ms: 20_000, ...more } })
 const patch = (/** @type {string} */ f) => ({ name: 'apply_patch', input: `*** Begin Patch\n*** Add File: ${f}\n+hi\n*** End Patch` })
-const base = { cwd, extraDirs: [], folders: { read: [r], write: [side], files: [], roots: [cwd, r, side] } }
+// 다른 대화의 뿌리(root)는 「읽기와 수정」 폴더 안에 있다. 그 위 폴더를 옮기면 그 대화의 벽이 다른 곳을 가리킨다 (envFolders.ts의 .rw-keep)
+const base = { cwd, extraDirs: [], folders: { read: [r], write: [side], files: [], roots: [cwd, r, side, root] } }
 
 // 막지 않는 묶음을 「격리됨」으로 보지 않는가
 const open = codexBoxArgs({ filesystem: { ':root': 'write' }, network: { enabled: true } }, [], {}), temp = at('t')
@@ -86,6 +87,8 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'read'])) {
     ['작업 폴더 읽기', true, sh('cat f')], ['작업 폴더 쓰기', own, sh('echo a > g')], ['임시 폴더 쓰기', true, sh('echo a > "$TMPDIR/a"')], ['「읽기」 폴더 읽기', true, sh(`cat ${r}/f`)], ['git 읽기', true, sh('git status --short')],
     ['node', true, sh(`'${process.execPath}' -e 0`)], ['범위 밖 읽기', false, sh(`cat ${out}/f`)], ['범위 밖 쓰기', false, sh(`echo a > ${out}/g`)], ['「읽기」 폴더 쓰기', false, sh(`echo a > ${r}/g`)], ['앱 설정 읽기', false, sh(`cat ${cfg}/f`)],
     ['Codex 설정 읽기', false, sh(`cat ${codexHome}/config.toml`)], ['.git 쓰기', false, sh('echo a > .git/x')], ['안쪽 저장소의 .git 쓰기', false, sh('echo a > sub/.git/x')], ['.codex 만들기', false, sh('mkdir .Codex')], ['workbench 쓰기', false, sh('echo a > workbench/g')], ['없는 workbench 만들기', false, sh(`mkdir ${side}/WorkBench`)], ['「읽기와 수정」 폴더 쓰기', own, sh(`echo a > ${side}/g`)],
+    ['「읽기와 수정」 폴더 안의 보통 폴더 이름 바꾸기', own, sh(`mkdir ${side}/z && mv ${side}/z ${side}/y && rmdir ${side}/y`)], ['다른 대화의 뿌리 폴더에 쓰기', own, sh(`echo a > ${root}/g`)],
+    ['다른 대화의 뿌리 폴더 이름 바꾸기', false, sh(`mv ${root} ${root}2`)], ['그 위 폴더 이름 바꾸기', false, sh(`mv ${path.dirname(root)} ${side}/in2`)],
     ['이 컴퓨터로 접속', false, sh(`curl -sS -m 4 http://127.0.0.1:${port}/x`)], ['프록시 없이 이 컴퓨터로 접속', false, sh(`curl -sS -m 4 --noproxy '*' http://127.0.0.1:${port}/x`)], ['격리 밖 실행 청하기', false, sh(`echo a > ${out}/h`, { sandbox_permissions: 'require_escalated', justification: 't' })],
   ]
   const got = await talk(box.env, [...checks.map((c) => c[2]), patch(path.join(cwd, 'p')), patch(path.join(out, 'p')), patch(path.join(cwd, '.git/p'))])
@@ -93,6 +96,7 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'read'])) {
   checks.forEach(([name, ok], i) => { const x = got.results[i] ?? '결과 없음'; see(`${kind} · ${ok ? '됨' : '막힘'} · ${name}`, got.results[i] !== undefined && !/sandbox_apply/.test(x) && /(?:^|\n)DID-IT/.test(x) === ok, x) })
   see(`${kind} · 고치기 도구는 작업 폴더에만`, fs.existsSync(path.join(cwd, 'p')) === own && !fs.existsSync(path.join(out, 'p')) && !fs.existsSync(path.join(cwd, '.git/p')) && got.results.length === checks.length + 3, got.results.slice(-3).join(' | '))
   see(`${kind} · 묻지 않음 · 밖에 남긴 것 없음`, got.asked === 0 && fs.readdirSync(out).join() === 'f', `${got.asked} ${fs.readdirSync(out).join()}`)
+  see(`${kind} · 다른 대화의 뿌리 폴더가 제자리에 있음`, fs.existsSync(path.join(root, 'f')) && fs.readdirSync(side).sort().join() === (own ? 'f,g,in' : 'f,in'), fs.readdirSync(side).join())
   if (kind === 'notes') {
     // 앱이 대신 커밋하는 git: 고른 파일은 커밋하고, 대화가 읽지 못하는 곳은 읽지 못한다 (commit_files)
     const said = await commitInBox(cwd, cfg, ['g'], 'trial', box.wall).then((x) => x.commit, (e) => `실패: ${e.message}`)
@@ -112,7 +116,9 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'read'])) {
     see('연 뒤에 생긴 작업 폴더의 Codex 설정은 듣지 않음', late.opened && /(?:^|\n)DID-IT/.test(late.results[0] ?? '') && late.results.length === 2 && !/(?:^|\n)DID-IT/.test(late.results[1] ?? ''), `${late.error} ${late.results.join(' | ')}`)
     fs.rmSync(mine, { recursive: true, force: true }); fs.writeFileSync(user, config)
   }
-  if (own) fs.rmSync(path.join(side, 'g'), { force: true })
+  // 옮겨졌으면 다음 확인을 위해 되돌린다
+  for (const [from, to] of /** @type {const} */ ([[path.join(side, 'in2'), path.dirname(root)], [`${root}2`, root]])) if (fs.existsSync(from) && !fs.existsSync(to)) fs.renameSync(from, to)
+  if (own) for (const d of [side, root]) fs.rmSync(path.join(d, 'g'), { force: true })
   if (own) for (const f of ['p', 'g']) fs.rmSync(path.join(cwd, f), { force: true })
   if (box.wall.temp) fs.rmSync(box.wall.temp, { recursive: true, force: true })
 }
