@@ -2,9 +2,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { envOf } from '@rw/core'
-import { bansOf, chatFoldersOf, checkFolder, foldersLost, refusal, toolFolders, wallFor, type AddedFolder, type ChatFolders } from './envFolders.js'
+import { bansOf, chatFoldersOf, checkFolder, foldersLost, gitFiles, hooksOf, refusal, toolFolders, wallFor, wallForRun, walls, type AddedFolder, type ChatFolders } from './envFolders.js'
 import { KEEP } from './agentCache.js'
 import { homeDenied, readRules, sandboxFor, type SandboxInput } from './agentSandbox.js'
 import { judge, type PolicyCtx } from './agentPolicy.js'
@@ -17,6 +17,7 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
   const mk = (...p: string[]) => { const d = path.join(...p); fs.mkdirSync(d, { recursive: true }); return d }
   const bans = () => bansOf({ home, env: {}, configDir: cfg, appRoots: [appDir] })
   beforeAll(() => {
+    vi.spyOn(process, 'getuid').mockReturnValue(uid)
     tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-envf-')))
     home = mk(tmp, 'home')
     cfg = mk(home, '.config/research-workspace'); appDir = mk(home, '.local/share/research-workspace/app')
@@ -24,7 +25,7 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
     proj = mk(home, 'work/proj'); lib = mk(home, 'work/lib'); other = mk(home, 'work/other')
     for (const d of [proj, other]) execFileSync('git', ['init', '-q'], { cwd: d })
   })
-  afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
+  afterAll(() => { vi.restoreAllMocks(); fs.rmSync(tmp, { recursive: true, force: true }) })
 
   it('환경은 셋이고, 대화의 rid가 정한다', () => {
     expect([envOf('_central'), envOf('_debate'), envOf('_app'), envOf('_library'), envOf('p')]).toEqual(['central', 'central', 'app', 'project', 'project'])
@@ -55,7 +56,11 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
       no(path.join(home, '.SSH')); no(mk(home, '.AWS'))
       expect(refusal(path.join(home, '.Kube'), bans())).toBeTruthy()
     })
-    it('없는 폴더 · 파일 · 상대 경로 · 중앙의 「읽고 고치기」는 더하지 않는다', () => {
+    it('다른 사용자 · 프로그램과 함께 쓰는 폴더와 대화의 임시 폴더는 거절하고, 그 안의 보통 폴더는 된다', () => {
+      for (const p of ['/tmp', '/private/tmp', '/private', '/private/var', '/private/var/folders', '/Volumes', '/Users', `/private/tmp/rw-${uid}`, `/private/tmp/rw-${uid}/s1`, `/private/tmp/claude-${uid}`, `/private/tmp/claude-${uid}/-p/x`]) expect(refusal(p, bans()), p).toBeTruthy()
+      for (const p of ['/Volumes/Data', '/private/tmp/mine', '/private/tmp/rw-77']) expect(refusal(p, bans()), p).toBeUndefined()
+    })
+    it('없는 폴더 · 파일 · 상대 경로 · 중앙의 「읽기와 수정」는 더하지 않는다', () => {
       fs.writeFileSync(path.join(home, 'work/f.txt'), '')
       no(path.join(home, 'work/none')); no(path.join(home, 'work/f.txt')); no('work/other')
       expect(() => checkFolder(other, 'write', 'central', bans())).toThrow()
@@ -68,7 +73,7 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
     })
   })
 
-  const ctx = (o: Partial<PolicyCtx> = {}): PolicyCtx => ({ rid: 'p', write: 'notes', mode: 'auto', planOk: false, scope: { kind: 'project' }, repo: proj, readable: [lib], claimedBy: () => undefined, auto: () => ({ read: true, run: true, web: true }), sandboxed: () => true, sandboxUp: () => true, wall: () => ({ open: [proj, lib], write: [] }), ...o })
+  const ctx = (o: Partial<PolicyCtx> = {}): PolicyCtx => ({ rid: 'p', write: 'notes', mode: 'auto', planOk: false, scope: { kind: 'project' }, repo: proj, readable: [lib], claimedBy: () => undefined, auto: () => ({ read: true, run: true, web: true }), sandboxed: () => true, sandboxUp: () => true, wall: () => ({ open: [proj, lib], write: [], denyWrite: [] }), ...o })
 
   describe('앱 저장소와 그 작업 폴더 · 복사본은 읽기로만 더한다 (보호 파일의 확인이 사라지지 않게)', () => {
     /** 앱 저장소의 모양을 한 폴더 */
@@ -90,10 +95,19 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
       const out = mk(home, 'dev4/out'), added = [add(out, 'write')]
       expect(chatFoldersOf({ base: [], added, bans: bans() }).write).toEqual([out])
       const copy = app('dev4/out/a/clone')
-      const c = ctx({ scope: { kind: 'app' }, rid: '_app', wall: () => ({ open: [proj, out], write: [out] }) })
+      const c = ctx({ scope: { kind: 'app' }, rid: '_app', wall: () => ({ open: [proj, out], write: [out], denyWrite: [] }) })
       expect(judge(c, 'Edit', { file_path: `${out}/a/x.ts` }).kind).toBe('allow')
       for (const f of ['AGENTS.md', '.agents/rules/working.md', 'apps/server/src/new.ts']) expect(judge(c, 'Edit', { file_path: `${copy}/${f}` }).kind, f).toBe('deny')
-      expect(chatFoldersOf({ base: [], added, bans: bans() })).toEqual({ read: [], write: [], files: [] })
+      // 훑은 결과는 잠깐 기억하므로, 그 시간이 지난 뒤 빠진다. 새로 더할 때는 늘 다시 훑는다
+      expect(() => add(out, 'write')).toThrow()
+      const later = Date.now() + 60_000, clock = vi.spyOn(Date, 'now').mockReturnValue(later)
+      try { expect(chatFoldersOf({ base: [], added, bans: bans() })).toEqual({ read: [], write: [], files: [] }) } finally { clock.mockRestore() }
+    })
+    it('깊이 든 복사본도 찾고, 폴더가 너무 많아 다 보지 못하면 「읽기와 수정」을 거절한다', () => {
+      app('dev5/a/b/c/d/e/clone'); expect(() => add(path.join(home, 'dev5'), 'write')).toThrow(/앱 저장소|app's repository/)
+      const wide = mk(home, 'dev6'); for (let i = 0; i < 10_001; i++) fs.mkdirSync(path.join(wide, `d${i}`))
+      expect(() => add(wide, 'write')).toThrow(/너무 많아|too many/); expect(add(wide, 'read').access).toBe('read')
+      expect(add(path.join(wide, 'd1'), 'write').access).toBe('write')
     })
   })
 
@@ -122,12 +136,12 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
     return { wall, plan: sandboxFor({ ...input, wall })! }
   }
   const under = (a: string, b: string) => a === b || a.startsWith(`${b}/`)
-  /** 격리의 규칙으로 읽히는가 (시험한 그대로: 가장 안쪽 규칙을 따르되, 열린 곳 안에서 닫은 곳은 다시 열리지 않는다) */
+  /** 격리의 규칙으로 읽히는가 (시험한 그대로: 가장 안쪽 규칙을 따르되, 열린 곳 안에서 닫은 곳은 다시 열리지 않는다. 같은 경로면 허용이 이긴다) */
   const reads = (p: string, f: { denyRead: string[]; allowRead?: string[] }) => {
     const deny = f.denyRead.filter((d) => under(p, d))
     if (!deny.length) return true
     const open = (f.allowRead ?? []).filter((a) => under(p, a))
-    return open.length > 0 && !deny.some((d) => open.some((a) => under(d, a)))
+    return open.length > 0 && !deny.some((d) => open.some((a) => a !== d && under(d, a)))
   }
 
   describe('처음 값의 벽 (C2)', () => {
@@ -138,14 +152,14 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
       for (const p of [`${proj}/a`, `${lib}/b`, `${tool}/bin/lean`, `${home}/.gitconfig`, `${home}/.config/git/ignore`, '/usr/bin/python3', `/private/tmp/claude-${uid}/x`]) expect(reads(p, f), p).toBe(true)
       for (const p of [`${other}/a`, `${home}/Documents/x`, `${home}/.ssh/id`, `${home}/.config/gh/hosts.yml`, `${cfg}/app-key`, `${appDir}/a`, '/Volumes/D/x', '/private/tmp/x', '/private/var/folders/a/b/T/x', '/Users/someone/x']) expect(reads(p, f), p).toBe(false)
     })
-    it('셸: 읽는 폴더 · 도구 폴더는 쓰지 못하고, 더한 「읽고 고치기」 폴더는 쓰되 git의 훅 · 설정은 쓰지 못한다', () => {
+    it('셸: 읽는 폴더 · 도구 폴더는 쓰지 못하고, 더한 「읽기와 수정」 폴더는 쓰되 git의 훅 · 설정은 쓰지 못한다', () => {
       const { plan } = boxed({ folders: { read: [lib], write: [other], files: [] } })
       const f = plan.filesystem
       expect(f.denyWrite).toContain(lib); expect(f.allowWrite).toContain(other); expect(f.denyWrite).not.toContain(other)
       expect(f.denyWrite).toEqual(expect.arrayContaining([path.join(other, '.git/hooks'), path.join(other, '.git/config')]))
       expect(f.denyWrite.some((d) => d.startsWith(`${other}/*/**/`))).toBe(true)
     })
-    it('읽기 전용 · 중앙 대화는 「읽고 고치기」로 더한 폴더도 읽기만 한다', () => {
+    it('읽기 전용 · 중앙 대화는 「읽기와 수정」로 더한 폴더도 읽기만 한다', () => {
       for (const o of [{ readOnly: true }, { central: true }]) {
         const { plan } = boxed({ folders: { read: [], write: [other], files: [] }, ...o })
         expect(plan.filesystem.allowWrite).not.toContain(other); expect(plan.filesystem.denyWrite).toContain(other)
@@ -188,13 +202,84 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
       for (const scope of [{ kind: 'project' }, { kind: 'app' }] as const) for (const mode of ['auto', 'edit', 'ask', 'plan'] as const) for (const [tool, input] of bad) expect(judge(ctx({ mode, scope }), tool, input).kind, `${mode} ${JSON.stringify(input)}`).toBe('deny')
       for (const mode of ['auto', 'edit'] as const) for (const [tool, input] of [['Read', { file_path: `${lib}/a` }], ['Read', { file_path: 'a' }], ['Glob', { pattern: '**/*.{ts,md}' }]] as [string, Record<string, unknown>][]) expect(judge(ctx({ mode }), tool, input).kind).toBe('allow')
     })
-    it('파일 도구: 앱 개발 대화는 더한 「읽고 고치기」 폴더를 고치고, 읽기로 더한 폴더 · git 내부 · 연구 자료(workbench/)는 고치지 못한다', () => {
-      const c = ctx({ scope: { kind: 'app' }, rid: '_app', wall: () => ({ open: [proj, lib, other], write: [other] }) })
+    it('파일 도구: 앱 개발 대화는 더한 「읽기와 수정」 폴더를 고치고, 읽기로 더한 폴더 · git 내부 · 연구 자료(workbench/)는 고치지 못한다', () => {
+      const c = ctx({ scope: { kind: 'app' }, rid: '_app', wall: () => ({ open: [proj, lib, other], write: [other], denyWrite: [] }) })
       expect(judge(c, 'Edit', { file_path: `${other}/a.ts` }).kind).toBe('allow')
       expect(judge({ ...c, mode: 'ask' }, 'Edit', { file_path: `${other}/a.ts` }).kind).toBe('ask')
       for (const p of [`${lib}/a.ts`, `${other}/.git/hooks/x`, `${other}/workbench/notes/a.md`, `${other}/WorkBench/a.md`, `${other}/../lib/a`]) expect(judge(c, 'Edit', { file_path: p }).kind, p).toBe('deny')
       expect(judge({ ...c, write: 'read' }, 'Edit', { file_path: `${other}/a.ts` }).kind).toBe('deny')
     })
+  })
+
+  describe('겹친 폴더 (독립 검토 12/25)', () => {
+    it('파일 도구의 뿌리는 대화를 연 때의 실제 자리다: 그 뒤에 다른 곳을 가리키게 된 폴더로는 읽지도 고치지도 못한다', () => {
+      const w = mk(home, 'nest/w'), r = mk(w, 'r'), w2 = mk(w, 'w2'), away = mk(home, 'nest/away')
+      for (const d of [r, w2, away]) fs.writeFileSync(path.join(d, 'a.txt'), '')
+      const c = ctx({ scope: { kind: 'app' }, rid: '_app', readable: [r, w2], wall: () => ({ open: [proj, r, w2], write: [w2], denyWrite: [] }) })
+      expect(judge(c, 'Read', { file_path: `${r}/a.txt` }).kind).toBe('allow'); expect(judge(c, 'Edit', { file_path: `${w2}/a.txt` }).kind).toBe('allow')
+      for (const d of [r, w2]) { fs.renameSync(d, `${d}-was`); fs.symlinkSync(away, d) }
+      for (const f of [`${r}/a.txt`, `${w2}/a.txt`, `${away}/a.txt`]) { expect(judge(c, 'Read', { file_path: f }).kind, f).toBe('deny'); expect(judge(c, 'Edit', { file_path: f }).kind, f).toBe('deny') }
+    })
+    it('「읽기와 수정」 폴더 안의 「읽기」 폴더는 셸도 파일 도구도 고치지 못한다', () => {
+      const w = mk(home, 'nest2/w'), r = mk(w, 'r'), deep = mk(r, 'deep')
+      const { plan, wall } = boxed({ folders: { read: [r], write: [w, deep], files: [] } })
+      expect(plan.filesystem.allowWrite).toContain(w); expect(plan.filesystem.denyWrite).toContain(r)
+      expect(plan.filesystem.allowWrite).not.toContain(deep); expect(reads(`${deep}/a`, plan.filesystem)).toBe(true)
+      const c = ctx({ scope: { kind: 'app' }, rid: '_app', wall: () => wall })
+      expect(judge(c, 'Edit', { file_path: `${w}/a.txt` }).kind).toBe('allow')
+      for (const f of [`${r}/a.txt`, `${deep}/a.txt`]) expect(judge(c, 'Edit', { file_path: f }).kind, f).toBe('deny')
+    })
+    it('이 대화의 작업 폴더를 품은 읽는 폴더는 작업 폴더의 곁(폴더와 파일)만 고치지 못한다', () => {
+      const w = mk(home, 'nest3/w'), r = mk(w, 'r'), cwd = mk(r, 'proj'), side = mk(r, 'side'), file = path.join(r, 'f.txt'); fs.writeFileSync(file, '')
+      const { plan, wall } = boxed({ cwd, folders: { read: [r], write: [w], files: [] } })
+      expect(plan.filesystem.denyWrite).toEqual(expect.arrayContaining([side, file])); expect(plan.filesystem.denyWrite.some((d) => under(cwd, d))).toBe(false)
+      expect(wall.dirs).toContain(side); expect(wall.dirs).not.toContain(file)
+    })
+    it('다른 대화의 뿌리가 「읽기와 수정」 폴더 안에 있으면, 내용은 고치되 그 폴더를 옮기지 못하게 막는 자리를 둔다', () => {
+      const w = mk(home, 'nest4/w'), p = mk(w, 'p')
+      const f = boxed({ folders: { read: [], write: [w], files: [], roots: [p, w, lib] } }).plan.filesystem
+      expect(f.denyWrite.filter((d) => d.endsWith('/.rw-keep'))).toEqual([`${p}/.rw-keep`]); expect(f.denyWrite).not.toContain(p)
+    })
+    it('앱이 정한 폴더가 「읽기와 수정」 폴더 안의 링크를 거치거나 벽의 뿌리를 품으면 읽지 않는다', () => {
+      const w = mk(home, 'nest5/w'), l = path.join(w, 'lib'); fs.symlinkSync(other, l)
+      expect(chatFoldersOf({ base: [l, home, lib], added: [], bans: bans(), writes: [w] }).read).toEqual([lib])
+      expect(chatFoldersOf({ base: [l], added: [], bans: bans() }).read).toEqual([other])
+    })
+    it('git의 훅 폴더(core.hooksPath)는 셸처럼 파일 도구도 고치지 못한다', async () => {
+      const w = mk(home, 'nest6/w'), hooks = mk(w, '.husky/_'); execFileSync('git', ['init', '-q'], { cwd: w }); execFileSync('git', ['config', 'core.hooksPath', '.husky/_'], { cwd: w })
+      const denyWrite = await hooksOf([w]); expect(denyWrite).toEqual([hooks, path.dirname(hooks)])
+      const c = ctx({ scope: { kind: 'app' }, rid: '_app', wall: () => ({ open: [proj, w], write: [w], denyWrite }) })
+      expect(judge(c, 'Edit', { file_path: `${w}/a` }).kind).toBe('allow')
+      for (const f of ['.husky/pre-commit', '.husky/_/pre-commit', '.Husky/pre-push']) expect(judge(c, 'Edit', { file_path: `${w}/${f}` }).kind, f).toBe(process.platform === 'linux' && f.startsWith('.H') ? 'allow' : 'deny')
+    })
+    it('.git이 파일인 폴더는 그 파일과 가리키는 git 폴더를 쓰지 못한다', () => {
+      const main = mk(home, 'nest7/main/.git/modules/s'), w = mk(home, 'nest7/s'); fs.writeFileSync(path.join(w, '.git'), `gitdir: ${main}\n`)
+      expect(boxed({ folders: { read: [], write: [w], files: [] } }).plan.filesystem.denyWrite).toEqual(expect.arrayContaining([path.join(w, '.git'), main]))
+      expect(boxed({ cwd: w, folders: { read: [], write: [], files: [] } }).plan.filesystem.denyWrite).toContain(path.join(w, '.git'))
+    })
+  })
+
+  it('벽이 연 곳에는 닫은 곳과 같은 경로가 없다 (같은 경로면 허용이 이긴다)', () => {
+    const { plan } = boxed({ folders: { read: [lib], write: [other], files: [] }, tools: [mk(home, '.elan')], temp: `/private/tmp/rw-${uid}/a` })
+    expect(plan.filesystem.allowRead!.filter((d) => plan.filesystem.denyRead.includes(d))).toEqual([])
+  })
+
+  it.runIf(process.platform === 'darwin')('이 대화의 임시 폴더를 만들지 못하면 벽을 넓히지 않고 까닭과 함께 열지 않는다', async () => {
+    vi.stubEnv('RW_CLAUDE_BIN', ''); if (!walls(proj, false)) return
+    const made = vi.spyOn(fs, 'mkdirSync').mockImplementation(() => { throw new Error('no') })
+    try { await expect(wallForRun({ cwd: proj, folders: { read: [], write: [], files: [] }, write: 'notes' }, cfg, 's')).rejects.toThrow(/임시 폴더|temporary folder/) } finally { made.mockRestore(); vi.unstubAllEnvs() }
+  })
+
+  it('git의 설정이 가리키는 파일만 읽게 열고, 열쇠 · 폴더 · 에이전트가 쓰는 폴더의 설정은 열지 않는다', async () => {
+    const h = fs.realpathSync(mk(tmp, 'home4')), dot = mk(h, 'dot'), at = (n: string, text = '') => { const f = path.join(h, n); fs.writeFileSync(f, text); return f }
+    const inc = at('dot/inc', '[commit]\n\ttemplate = ~/dot/msg\n'), msg = at('dot/msg'), ig = at('dot/ignore')
+    const main = at('.gitconfig', `[include]\n\tpath = ${inc}\n[core]\n\texcludesFile = ${ig}\n`), env = { HOME: h, XDG_CONFIG_HOME: path.join(h, 'x'), GIT_CONFIG_GLOBAL: main }
+    expect((await gitFiles(proj, [proj], h, env)).sort()).toEqual([main, inc, ig, msg].sort())
+    expect(await gitFiles(proj, [proj, dot], h, env)).toEqual([])
+    at('.gitconfig', `[core]\n\texcludesFile = ${dot}\n`); expect(await gitFiles(proj, [proj], h, env)).toEqual([main])
+    // 연 파일이라도 열쇠 · 앱 설정이면 벽이 받지 않는다
+    const wall = wallFor({ cwd: proj, configDir: cfg, home, env: {}, folders: { read: [], write: [], files: [] }, tools: [], readOnly: false, platform: 'darwin', uid, gits: [ig, path.join(home, '.ssh/config'), path.join(cfg, 'x')] })!
+    expect(wall.opened).toContain(ig); expect(wall.opened.some((d) => under(d, cfg) || under(d, path.join(home, '.ssh')))).toBe(false)
   })
 
   it('격리를 띄우지 못하거나 맥이 아니면 벽이 없고, 격리 설정과 판정이 전과 같다 (C8)', () => {
@@ -213,10 +298,10 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
     expect(foldersLost(f(['a', 'b']), f(['a']))).toBe(true); expect(foldersLost(f([], ['a']), f(['a']))).toBe(true)
   })
 
-  it('도구 폴더는 컴퓨터에 있는 것만 찾고, 열쇠를 품은 폴더는 bin만 연다', async () => {
-    const h = mk(tmp, 'home3'); mk(h, '.elan/bin'); mk(h, '.cargo/bin'); mk(h, '.cargo/lib'); mk(h, 'venv/bin'); mk(h, 'venv/lib'); mk(h, 'repo/bin'); mk(h, 'repo/lib'); mk(h, 'repo/.git'); const tex = mk(h, 'Library/TinyTeX')
+  it('도구 폴더는 컴퓨터에 있는 것만 찾고, 열쇠를 품은 폴더는 안쪽만 열고, 도는 앱의 폴더는 열지 않는다', async () => {
+    const h = mk(tmp, 'home3'); mk(h, '.elan/bin'); mk(h, '.cargo/bin'); mk(h, '.cargo/lib'); mk(h, 'venv/bin'); mk(h, 'venv/lib'); mk(h, 'repo/bin'); mk(h, 'repo/lib'); mk(h, 'repo/.git'); mk(h, '.gem/ruby/3.4.0'); fs.writeFileSync(path.join(h, '.gem/credentials'), ''); const run = mk(h, 'run/app'); mk(run, 'bin'); const tex = mk(h, 'Library/TinyTeX')
     fs.writeFileSync(path.join(h, '.cargo/credentials.toml'), '')
-    const got = await toolFolders({ home: h, env: { PATH: ['.elan/bin', '.cargo/bin', 'venv/bin', 'repo/bin', 'none/bin'].map((p) => path.join(h, p)).join(':') }, configDir: cfg, texRoot: async () => tex })
-    expect(got.sort()).toEqual(['.cargo/bin', '.elan', 'Library/TinyTeX', 'repo/bin', 'venv'].map((p) => path.join(h, p)).sort())
+    const got = await toolFolders({ home: h, env: { PATH: ['.elan/bin', '.cargo/bin', 'venv/bin', 'repo/bin', 'none/bin', 'run/app/bin'].map((p) => path.join(h, p)).join(':') }, configDir: cfg, appRoots: [run], texRoot: async () => tex })
+    expect(got.sort()).toEqual(['.cargo/bin', '.elan', '.gem/ruby', 'Library/TinyTeX', 'repo/bin', 'venv'].map((p) => path.join(h, p)).sort())
   })
 })

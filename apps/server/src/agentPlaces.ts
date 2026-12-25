@@ -112,6 +112,20 @@ export function placer(roots: string[], o: { noGit?: boolean } = {}): (abs: stri
   }
 }
 
+/** 견주는 꼴: 맥 · 윈도우의 디스크는 대소문자를 가리지 않는다 (아직 없는 열쇠 폴더의 이름도 견준다) */
+const fold = (p: string) => { const s = p.normalize('NFC'); return process.platform === 'linux' ? s : s.toLowerCase() }
+/** a가 b 안이거나 같은가. 뿌리(/)는 모두를 품는다 (isInside는 뿌리를 품지 않는 것으로 본다) */
+export const within = (a: string, b: string): boolean => b === path.parse(b).root || isInside(fold(b), fold(a))
+
+/** 대화를 연 때의 실제 자리(roots) 가운데 지금도 그 자리인 것 (명세 138): 그사이 다른 곳을 가리키게 된 폴더는 판정의 뿌리로 쓰지 않는다 */
+export const fixedRoots = (roots: string[]): string[] => roots.filter((r) => realPlace(r) === r)
+/** 읽는 도구의 판정이 쓸 뿌리. 벽(open)이 선 대화는 연 때의 자리에 그대로 있는 폴더만: 작업 폴더(repo)도 벽이 연 자리일 때만 */
+export function readRoots(repo: string, readable: string[], open?: string[]): string[] {
+  if (!open) return [repo, ...readable]
+  const roots = fixedRoots([...open, ...readable]), at = realPlace(path.resolve(repo))
+  return at && roots.includes(at) ? [repo, ...roots] : roots
+}
+
 /** 있는 마디까지는 디스크에 적힌 이름(대소문자)으로, 없는 마디부터는 글자 그대로 */
 function onDisk(place: string): string {
   const rest: string[] = []

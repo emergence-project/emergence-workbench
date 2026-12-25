@@ -12,7 +12,7 @@ import { judgeAdded, judgeLent, lentRead, writePaths, type LentCtx } from './age
 import { protectedAsk, type ProtectedCtx } from './protectedList.js'
 import { sharedDeny, withSharedNote } from './appSharedFile.js'
 import { appCallAsk, appCallMark, appCallOf, centralBoxed, loopbackFirst } from './agentLoopback.js'
-import { outsideRead, placer, wallDenied, wallGlob, writePlace } from './agentPlaces.js'
+import { outsideRead, placer, readRoots, wallDenied, wallGlob, writePlace } from './agentPlaces.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
 import { commandCritical, lineCritical } from './critical.js'
 import { boxedBash, neverVerdict, ownComputer, ownComputerDenied, SANDBOX_NET_TOOL } from './agentSandbox.js'
@@ -64,8 +64,8 @@ export interface PolicyCtx extends ProtectedCtx, LentCtx {
   /** 되살릴 지우기인가 (restorableDelete, 보호 경로는 거짓). 자동 모드에서만 본다(12/20). 없으면 묻는다 */ restorable?: (cmd: string) => boolean
   /** 묻지 않고 읽는 다른 폴더 (공용 라이브러리 · 등록한 다른 프로젝트) */
   readable: string[]
-  /** 환경의 벽 (명세 138): open 밖은 파일 도구로 읽지 못하고, write는 사용자가 「읽고 고치기」로 더한 폴더다. 벽이 없으면(격리 밖) undefined이고 판정이 전과 같다 */
-  wall?: () => { open: string[]; write: string[] } | undefined
+  /** 환경의 벽 (명세 138): open 밖은 파일 도구로 읽지 못하고, write는 사용자가 「읽기와 수정」으로 추가한 폴더, denyWrite는 그 안이라도 쓰지 못하는 곳이다. 폴더는 모두 대화를 연 때의 실제 자리다. 벽이 없으면(격리 밖) undefined이고 판정이 전과 같다 */
+  wall?: () => { open: string[]; write: string[]; denyWrite: string[] } | undefined
   /** 다른 대화가 잡은 파일이면 그 대화 이름 */
   claimedBy: (file: string, project?: string) => string | undefined
   /** 「자동 허용」 토글 (읽기 · 실행 · 웹 보기, 지금 값: 차례 중에 「늘」로 켜면 바로) */
@@ -323,7 +323,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
     const p = pathOf(input).replace(/^~(?=\/|$)/, os.homedir())
     const base = p ? path.resolve(ctx.repo, p) : ctx.repo
     // 링크를 따라간 실제 자리로 본다 (11/27 보안 검토: 프로젝트 안의 링크가 ~/.ssh 를 가리키면 묻지 않고 읽혔다)
-    const wall = ctx.wall?.(), inRoots = placer([ctx.repo, ...ctx.readable, ...(wall?.open ?? [])]), lent = lentRead(ctx)
+    const wall = ctx.wall?.(), inRoots = placer(readRoots(ctx.repo, ctx.readable, wall?.open)), lent = lentRead(ctx)
     const rawBase = p ? (path.isAbsolute(p) ? p : `${ctx.repo}/${p}`) : ctx.repo
     const ok = (at: string) => [inRoots, lent].some((f) => f(at, at === base ? rawBase : undefined))
     // Glob의 무늬가 폴더를 벗어나면(/etc/** · ../../**) 그 자리를 본다: 별표 앞까지가 찾는 폴더다

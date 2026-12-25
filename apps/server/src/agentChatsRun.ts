@@ -21,7 +21,7 @@ import type { RunInput, ToolDecision, Turn } from './agentRun.js'
 import { Inbox } from './agentInbox.js'
 import { askBase, matchOf } from './agentAskRestore.js'
 import { ownOutputs } from './agentOwnOutput.js'
-import { foldersLost, wallBrief, walls, type ChatFolders, type Wall } from './envFolders.js'
+import { foldersLost, realAt, wallBrief, walls, type ChatFolders, type Wall } from './envFolders.js'
 import { APP_MERGE, describeStep, FILE_WRITE_TOOLS, judge, MCP, pathOf, PLAN_TOOL, posix, str, type PolicyCtx } from './agentPolicy.js'
 import { RISK_KEY, type MergeRisk } from './highRisk.js'
 import { unreadShape, weighCard } from './critical.js'
@@ -32,7 +32,7 @@ import { boxedCommand, boxedResult, trimBoxed } from './agentBoxedLog.js'
 import { commandEdits, editOf, fileEditOf, todosOf } from './agentItems.js'
 import { splitFixMark } from './recordFix.js'
 import { applyJob, askOnJob, endJobs } from './agentJobs.js'
-import { AgentChatsBase, type Answer, keptPlan, LIVE, MAX_TEXT, type Session, type Stored, keyOf, now, rowOf, wireOf } from './agentChatsBase.js'
+import { AgentChatsBase, type Answer, keptPlan, LIVE, MAX_TEXT, type Session, type Stored, keyOf, now, rowOf, STALE_MS, wireOf } from './agentChatsBase.js'
 import { type MessageState, messageStateOf, withdrawFrom } from './agentChatsWithdraw.js'
 import { limitLeft } from './agentMockupAsk.js'
 import { apiLimitNotice } from './agentApiLimit.js'
@@ -353,7 +353,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         // 도구 결과: 차례를 새로 열지 않는다 (차례가 끝난 뒤 오는 뒤의 결과도). 끊긴 뒤 다시 켜지면 done이 없는 명령만 「결과 모름」이다
         if (e.type === 'toolDone') { const s = running.get(e.id); if (s) { running.delete(e.id); s.done = true; if (logged.delete(e.id)) { Object.assign(s, boxedResult(e)); trimBoxed(c.items) } this.write(c) } continue }
         if (e.type === 'delta') { this.drafting(c, e.text); continue }
-        if (e.type === 'tasks') { if ((c.tasks ?? 0) !== e.count) { c.tasks = e.count || undefined; this.touch(c) } continue }
+        if (e.type === 'tasks') { if ((c.tasks ?? 0) !== e.count) { c.tasks = e.count || undefined; this.touch(c); if (session.stale && this.settled(c)) this.idleLater(c, session, STALE_MS) } continue }
         if (e.type === 'job') { const jobs = applyJob(c.jobs, e.id, e.patch, now()); if (jobs !== c.jobs) { c.jobs = jobs; this.touch(c) } continue }
         if (e.type === 'status') { if (!!c.compacting !== e.compacting) { c.compacting = e.compacting || undefined; this.touch(c) } continue }
         // 쉬던 에이전트가 스스로 이어 감 (뒤에서 돌던 명령이 끝남 등) 또는 쉬는 동안 받은 지시
@@ -471,16 +471,16 @@ export abstract class AgentChatsRun extends AgentChatsBase {
     const f = this.deps.folders?.(c), app = this.workOf(c)
     if (!f) return undefined
     const more = app && c.feedback ? [...(this.deps.feedback ? [this.deps.feedback.dir] : []), ...personalReadable(app.personal)] : []
-    return { ...f, read: [...new Set([...f.read, ...more])], lent: !!app && !app.profile?.id && !!this.deps.lent?.().length }
+    return { ...f, read: [...new Set([...f.read, ...more.map(realAt)])], lent: !!app && !app.profile?.id && !!this.deps.lent?.().length }
   }
   /** 열어 둔 에이전트의 벽이 지금 환경의 폴더와 같은가. 벽을 세우지 않은 에이전트는 늘 같다고 본다 */
   protected sameFolders(c: Stored, s: Session): boolean { return !s.folders || JSON.stringify(s.folders) === JSON.stringify(this.foldersOf(c)) }
-  /** 환경의 폴더가 바뀐 뒤 (명세 138): 폴더를 잃은 쉬는 에이전트는 바로 닫고, 일하는 에이전트는 하던 차례가 끝날 때 닫는다. 더하기만 했으면 다음 지시 때 다시 연다 (sameFolders) */
+  /** 환경의 폴더가 바뀐 뒤 (명세 138): 폴더를 잃은 쉬는 에이전트는 바로 닫고, 일하거나 뒤에서 명령이 도는 에이전트는 그것이 끝난 뒤 닫는다. 더하기만 했으면 다음 지시 때 다시 연다 (sameFolders) */
   foldersChanged(): void {
     for (const [id, s] of this.sessions) {
       const c = this.chats.get(id), now = c && s.folders && this.foldersOf(c)
       if (!c || !s.folders || !now || !foldersLost(s.folders, now)) continue
-      if (LIVE.has(c.state)) s.stale = true
+      if (!this.settled(c)) s.stale = true
       else this.close(s)
     }
   }
@@ -533,7 +533,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
     // 읽지 않은 지시(inbox에 남음 · SDK가 가져갔지만 아직 읽지 않음)가 있으면 같은 세션에서 이어 돌므로 낮추지 않고 대기로 둔다
     if (state === 'idle' && this.settled(c) && !s.inbox.size && !s.unread?.().length) this.fitTrust(c)
     this.touch(c)
-    if ((c.pending ?? []).length || s.stale) { this.close(s); return }
+    if ((c.pending ?? []).length || (s.stale && this.settled(c))) { this.close(s); return }
     this.idleLater(c, s)
     this.next()
   }

@@ -25,7 +25,8 @@ export function envFoldersOf(ctx: RouteContext, c: Pick<Chat, 'rid' | 'scope'>, 
   const base = env === 'central' ? [...library, ...all.map((r) => r.path), ...(app ? [app] : [])]
     : env === 'project' ? [...library, ...all.filter((r) => also.includes(r.id) && r.id !== c.rid).map((r) => r.path)]
       : app && !(c.scope.kind === 'app' && c.scope.app) ? [app] : []
-  return chatFoldersOf({ base, files, added: registry.envFolders[env] ?? [], bans: bansHere(ctx) })
+  const added = CHAT_ENVS.flatMap((e) => registry.envFolders[e] ?? [])
+  return chatFoldersOf({ base, files, added: registry.envFolders[env] ?? [], bans: bansHere(ctx), writes: added.filter((f) => f.access === 'write').map((f) => f.path), roots: [...library, ...all.map((r) => r.path), ...added.map((f) => f.path)] })
 }
 
 export function registerEnvFolders(app: FastifyInstance, ctx: RouteContext): void {

@@ -25,12 +25,16 @@ was: [agents/command-sandbox]
   - 명령이 돌 때 필요한 도구 폴더(언어 · 꾸러미 · TeX · 글꼴)와 시스템 폴더는 앱이 이 컴퓨터에서 찾아 엽니다. 시스템 폴더는 셸에서만 읽힙니다.
   - 까닭은 이렇습니다(사용자 「환경은 늘 격리되어 있다」). 격리한 대화도 비밀이 든 곳을 뺀 대부분의 파일을 읽었습니다. 읽는 폴더만 열어도 시험 · 화면 그림 · TeX · 파이썬이 도는 것을 실제 격리로 확인했습니다(`.agents/notes/2026-12-25-spec-138-read-walls.md`). 도구가 필요한 폴더를 읽지 못해 멈추는 일이 되풀이되면 다시 봅니다.
   - 사용자는 [환경](#/about/settings/environments)에서 환경마다 폴더를 「읽기」나 「읽기와 수정」으로 추가합니다. 중앙에는 「읽기」만 됩니다. 에이전트의 도구로는 추가하지 못합니다.
-  - 추가할 수 없는 폴더는 이유와 함께 거절합니다: 로그인 · 열쇠 폴더, 앱 설정 폴더, 도는 앱의 폴더, 홈 폴더 전체, 그리고 이것을 품은 위 폴더. 링크는 실제 자리로 봅니다.
-  - 앱 저장소와 그 작업 폴더 · 복사본은 「읽기」로만 추가됩니다. 「읽기와 수정」이면 보호하는 글을 고칠 때의 확인 카드가 사라지기 때문입니다.
+  - 추가할 수 없는 폴더는 이유와 함께 거절합니다: 로그인 · 열쇠 폴더, 앱 설정 폴더, 도는 앱의 폴더, 홈 폴더 전체, 다른 사용자나 프로그램과 함께 쓰는 폴더(`/tmp` · `/Volumes` 등), 대화의 임시 폴더, 그리고 이것을 품은 위 폴더. 링크는 실제 자리로 봅니다.
+  - 앱 저장소와 그 작업 폴더 · 복사본은 「읽기」로만 추가됩니다. 「읽기와 수정」이면 보호하는 글을 고칠 때의 확인 카드가 사라지기 때문입니다. 안에 폴더가 너무 많아(1만 개) 복사본이 있는지 다 보지 못하면 「읽기와 수정」을 거절합니다.
   - 폴더 밖이라 막히면 에이전트에게 설정 › 에이전트 › 환경에서 사용자가 폴더를 추가할 수 있다고 한 줄로 알립니다. 셸의 결과에도 같은 줄이 붙습니다.
   - 앱의 도구 캐시는 아래 「Lean 꾸러미 폴더」 하나만 엽니다.
-  - 폴더를 제거하면 쉬는 대화는 바로 닫고, 일하는 대화는 하던 차례까지만 읽습니다. 추가한 폴더는 다음 지시부터 듣습니다.
-  - 추가한 「읽기와 수정」 폴더에서도 git의 훅 · 설정은 고치지 못합니다. 앱 고치기 대화의 파일 도구는 그 안의 `workbench/`도 고치지 않습니다.
+  - 폴더를 제거하면 쉬는 대화는 바로 닫고, 일하는 대화는 하던 차례와 뒤에서 도는 명령이 끝날 때까지만 읽습니다. 추가한 폴더는 다음 지시부터 듣습니다.
+  - 추가한 「읽기와 수정」 폴더에서도 git의 훅 · 설정은 고치지 못합니다. 앱 고치기 대화의 파일 도구는 그 안의 `workbench/`도 고치지 않습니다. 그 폴더 안에 든 다른 저장소와 하위 저장소의 `.git`은 셸도 쓰지 못해, 거기서는 커밋이 되지 않습니다.
+  - 「읽기와 수정」 폴더 안에 있는 「읽기」 폴더(앱이 정한 것과 도구 폴더도)는 그 안까지 모두 읽기만 합니다. 다른 대화가 쓰는 프로젝트나 폴더가 그 안에 있으면, 내용은 고쳐도 그 폴더를 옮기거나 지우지는 못합니다.
+  - 읽는 폴더가 이 대화의 작업 폴더를 품으면, 그 폴더 바로 아래의 파일은 셸로만 읽힙니다. 파일 도구는 그 아래의 폴더들을 읽습니다.
+  - git의 사용자 설정과 그것이 가리키는 파일(이어 읽는 설정 · 제외 목록 · 커밋 글 서식)은 읽습니다. 에이전트가 쓸 수 있는 폴더에 든 설정이 끼어 있으면 기본 자리의 설정만 읽습니다.
+  - 도구 출력은 대화마다 다른 임시 폴더에 둡니다. 그 폴더를 만들지 못하거나 Claude Code가 2.1.281보다 옛것이면 대화를 열지 않고 까닭을 알립니다. `$TMPDIR`은 이 컴퓨터의 Claude Code가 모두 함께 쓰는 폴더입니다. 거기에 둔 파일은 다른 대화도 읽고 고칠 수 있습니다.
   - 격리가 걸리지 않은 대화(Codex · Gemini, 리눅스 · 윈도우, 스위치를 끈 앱 고치기)의 읽기는 전과 같습니다.
 - **에이전트 계정 폴더**(12/2): Claude Code는 로그인 정보와 모든 대화의 기록(도구 출력 포함)을 한 계정 폴더(`~/.claude` · 더한 계정)에 두고 나누는 설정이 없습니다. 그래서 격리가 그 폴더를 통째로 읽지 못하게 막고(로그인 파일 `.credentials.json` · 대화 기록 `projects/` · 입력 기록 `history.jsonl` · 고친 파일 사본 `file-history/` …), 명령마다 읽는 셸 스냅숏(`shell-snapshots`), 이 대화의 세션 폴더(긴 도구 출력이 저장되는 `tool-results`)와 이 세션의 `session-env`만 다시 엽니다. 기본 계정의 설정 파일 `~/.claude.json`(MCP 서버의 토큰을 품을 수 있음)도 막습니다. 허락 판정이 실수해도 토큰과 다른 대화의 기록은 명령으로 읽히지 않습니다. 세션 id는 앱이 대화를 시작할 때 정해 넘깁니다(이어 열면 그 세션 그대로). 작업 폴더 경로가 200자를 넘는 대화는 세션 폴더를 열지 못해 제 도구 출력도 명령으로는 읽지 못합니다(읽기 도구는 됩니다).
 - **인터넷**: 명령이 새 인터넷 주소로 나가면 「웹 보기」가 켜져 있을 때만 그냥 지나가고, 꺼져 있으면 「인터넷 · 주소」로 묻습니다(「늘」은 그 주소만). 내부 네트워크의 다른 기기는 언제나 한 번씩 묻습니다.
@@ -91,12 +95,16 @@ was: [agents/command-sandbox]
   - The app finds the tool folders that commands need (languages, packages, TeX, fonts) on this computer and opens them, along with the system folders. Only the shell can read the system folders.
   - Why (the user: "environments are always isolated"): isolated conversations could still read most files except those holding secrets. With only these folders open, tests, screenshots, TeX and Python were checked to run in the real isolation (`.agents/notes/2026-12-25-spec-138-read-walls.md`). Look at this again if tools keep stopping because they cannot read a folder they need.
   - The user adds folders to each environment in [Environments](#/about/settings/environments), as Read or as Read and edit. Central takes Read only. An agent's tools cannot add them.
-  - The app repository, its work folders and copies of it can be added only as Read. With Read and edit, the confirmation card for locked texts would no longer appear.
+  - The app repository, its work folders and copies of it can be added only as Read. With Read and edit, the confirmation card for locked texts would no longer appear. If there are too many folders inside (10,000) to check for a copy, Read and edit is refused.
   - When something is blocked because it is outside the folders, one line tells the agent that the user can add the folder in Settings › Agents › Environments. The shell result carries the same line.
   - Of the app's tool caches, only the Lean packages folder below is open.
-  - A folder that cannot be added is refused with the reason: sign-in and key folders, the app's settings folder, the running app's folder, the whole home folder, and any folder that contains one of them. A link counts as the place it points to.
-  - When a folder is removed, a resting conversation closes at once and a working one can read it only until its current turn ends. An added folder counts from the next message.
-  - Even in an added Read and edit folder, git's hooks and settings cannot be changed. The file tools of an app-fixing conversation do not change a `workbench/` inside it either.
+  - A folder that cannot be added is refused with the reason: sign-in and key folders, the app's settings folder, the running app's folder, the whole home folder, folders shared with other users or programs (such as `/tmp` and `/Volumes`), the conversations' temporary folders, and any folder that contains one of them. A link counts as the place it points to.
+  - When a folder is removed, a resting conversation closes at once and a working one can read it only until its current turn and its background commands end. An added folder counts from the next message.
+  - Even in an added Read and edit folder, git's hooks and settings cannot be changed. The file tools of an app-fixing conversation do not change a `workbench/` inside it either. The shell cannot write the `.git` of other repositories or submodules inside that folder, so commits do not work there.
+  - A Read folder inside a Read and edit folder (folders set by the app and tool folders too) is read-only all the way down. If a project or folder that other conversations use is inside, its contents can be edited, but the folder itself cannot be moved or deleted.
+  - If a folder it reads contains this conversation's work folder, files directly under that folder are read with the shell only. The file tools read the folders under it.
+  - It reads the user's git settings and the files they point to (included settings, the ignore list, the commit message template). If any of those settings sits in a folder that agents can write, it reads only the settings in the default places.
+  - Tool output goes to a separate temporary folder per conversation. If that folder cannot be made, or Claude Code is older than 2.1.281, the conversation does not open and says why. `$TMPDIR` is one folder shared by all of Claude Code on this computer, so other conversations can read and change files left there.
   - Reading is as before in conversations outside the isolation (Codex, Gemini, Linux and Windows, app fixing with the switch off).
 - **The agent's account folder** (12/2): Claude Code keeps the sign-in and the records of every conversation (tool outputs included) in one account folder (`~/.claude` or an added account), with no setting to split them. So the isolation blocks reading the whole folder (the sign-in file `.credentials.json`, the conversation records `projects/`, the prompt history `history.jsonl`, the edited-file copies `file-history/` and so on) and reopens only the shell snapshots read by every command (`shell-snapshots`), this conversation's session folder (`tool-results`, where long tool outputs are saved) and this session's `session-env`. It also blocks the default account's settings file `~/.claude.json` (which can hold MCP server tokens). Even if a permission verdict slips, a command cannot read the token or another conversation's records. The app picks the session id when it starts the conversation (resuming keeps that session). A conversation whose work folder path is longer than 200 characters cannot get its session folder reopened, so its commands cannot read its own tool outputs either (the reading tools still can).
 - **Internet**: when a command connects to a new internet host it goes through only if Web is on; otherwise it asks "Internet · host" ("Always" allows that host only). Other devices on the local network are always asked once.

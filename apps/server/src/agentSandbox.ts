@@ -146,6 +146,8 @@ export function gitDirsOf(cwd: string): { gitDir?: string; commonDir?: string } 
 const real = (p: string) => { try { return fs.realpathSync.native(p) } catch { return path.resolve(p) } }
 const ls = (d: string) => { try { return fs.readdirSync(d) } catch { return [] } }
 
+/** .git이 폴더가 아닌가 (worktree · 하위 저장소의 자리 파일, 링크): 바꿔 놓으면 git이 다른 저장소의 설정을 읽는다 */
+const gitNotDir = (d: string, only?: 'file'): boolean => { const st = fs.lstatSync(path.join(d, '.git'), { throwIfNoEntry: false }); return !!st && (only ? st.isFile() : !st.isDirectory()) }
 /** git이 프로그램 이름 · 다른 폴더를 읽는 자리: 고치면 격리 밖에서 도는 git이 그것을 돌린다 */
 const GIT_KEPT = ['hooks', 'config', 'config.worktree', 'commondir', 'modules', 'info']
 /** 대소문자를 가리지 않는 무늬 (hooks → [hH][oO][oO][kK][sS]) */
@@ -204,6 +206,7 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
     ...(worktree ? ['commondir', 'gitdir', 'config.worktree'].map((f) => path.join(gitDir!, f)).concat(path.join(cwd, '.git'), path.join(commonDir, 'HEAD'), path.join(commonDir, 'index')) : []),
     // 읽기 전용 · 중앙: 그렇게 열린 제 git 폴더와 본체도 통째로 막는다 (12/2 시험: 작업 폴더는 막혔는데 두 곳에는 써졌다)
     ...(worktree && o.readOnly ? [gitDir!, commonDir] : []),
+    ...(gitNotDir(cwd, 'file') ? [path.join(cwd, '.git'), ...(process.platform === 'darwin' ? [path.join(cwd, foldCase('.git'))] : [])] : []),
   ] : []
   // 맥의 파일 시스템은 대소문자를 가리지 않는데 격리 규칙은 가린다 (12/22 시험): .git/COMMONDIR 로 쓰면 git은 commondir 로 읽는다. 대소문자를 모두 막는 꼴도 넣는다
   const anyCase = commonDir && process.platform === 'darwin' ? GIT_KEPT.map((d) => path.join(commonDir, foldCase(d))) : []
@@ -222,10 +225,10 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
   const own = o.session && SESSION_ID.test(o.session) ? [...sessionDirs(claudeDir, o.cwd, o.session), path.join(claudeDir, 'session-env', o.session)] : []
   const allowRead = [...(o.app ? [cwd] : []), ...CLAUDE_OPEN.map((d) => path.join(claudeDir, d)), ...own]
   const up = o.ready ?? sandboxReady(env).ready, wall = up ? o.wall : undefined
-  // 더한 「읽고 고치기」 폴더: 작업 폴더처럼 git의 훅 · 설정은 쓰지 못한다. worktree면 본체의 git 폴더는 통째로, 하위 저장소의 .git도 막는다
+  // 추가한 「읽기와 수정」 폴더: 작업 폴더처럼 git의 훅 · 설정은 쓰지 못한다. .git이 폴더가 아니면 그것과 가리키는 git 폴더를 통째로, 하위 저장소의 .git도 막는다
   const kept = (wall?.write ?? []).flatMap((d) => {
     const g = gitDirsOf(d)
-    return [`${d}/*/**/${foldCase('.git')}`, ...(!g.commonDir ? [path.join(d, foldCase('.git'))] : g.gitDir !== g.commonDir ? [path.join(d, '.git'), g.gitDir!, g.commonDir] : GIT_KEPT.flatMap((k) => [path.join(g.commonDir!, k), path.join(g.commonDir!, foldCase(k))]))]
+    return [`${d}/*/**/${foldCase('.git')}`, ...(!g.commonDir ? [path.join(d, foldCase('.git'))] : gitNotDir(d) ? [path.join(d, '.git'), path.join(d, foldCase('.git')), g.gitDir!, g.commonDir] : GIT_KEPT.flatMap((k) => [path.join(g.commonDir!, k), path.join(g.commonDir!, foldCase(k))]))]
   })
   return {
     enabled: true,

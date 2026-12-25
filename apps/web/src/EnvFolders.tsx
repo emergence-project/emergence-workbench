@@ -27,7 +27,7 @@ const ENVS: Record<ChatEnv, { name: string; who: string; fixed: readonly Fixed[]
   central: {
     name: t('중앙', 'Central'), who: t('중앙 대화가 씁니다.', 'Used by central conversations.'),
     fixed: [[t('등록한 프로젝트와 라이브러리', 'Registered projects and the library'), t('프로젝트를 등록하면 자동으로 들어갑니다', 'A project is included when you register it'), 'read'],
-      [t('앱 작업 폴더', 'App work folder'), t('앱 개발 대화가 일하는 폴더', 'Where app development happens'), 'read'], TOOLS],
+      [t('앱 작업 폴더', 'App work folder'), t('설정한 작업 폴더. 없으면 앱 폴더', 'The work folder you set, or the app folder if none is set'), 'read'], TOOLS],
   },
   project: {
     name: t('프로젝트와 라이브러리', 'Projects and library'), who: t('프로젝트 · 라이브러리 대화와 기록의 답이 씁니다.', 'Used by project and library conversations and by answers to records.'),
@@ -48,7 +48,7 @@ const nameOf = (p: string) => p.split('/').filter(Boolean).pop() ?? p
 export function folderCounts(e: Env): string {
   const all: Access[] = [...ENVS[e.env].fixed.map((f) => f[2]), ...e.folders.filter((f) => !f.problem).map((f) => f.access)]
   const n = (a: Access) => all.filter((x) => x === a).length
-  return [...(n('write') ? [t(`수정하는 폴더 ${n('write')}`, `Folders to edit ${n('write')}`)] : []), t(`읽는 폴더 ${n('read')}`, `Folders to read ${n('read')}`)].join(' · ')
+  return [...(n('write') ? [t(`수정 폴더 ${n('write')}`, `Folders to edit ${n('write')}`)] : []), t(`읽기 폴더 ${n('read')}`, `Folders to read ${n('read')}`)].join(' · ')
 }
 
 export function EnvironmentsPage({ env, onSaved }: { env?: string; onSaved(message: string): void }) {
@@ -72,7 +72,7 @@ function NoWalls({ env }: { env: ChatEnv }) {
 export function EnvList({ envs }: { envs: Env[] }) {
   return <section data-ui="환경 목록">
     <SecHead><h2>{t('환경', 'Environments')}</h2></SecHead>
-    <p className="set-desc">{t('격리된 Claude 대화가 묻지 않고 쓰는 폴더입니다. 이 밖은 읽지 못합니다.', 'Folders that isolated Claude conversations use without asking. They cannot read anything else.')}</p>
+    <p className="set-desc">{t('격리된 Claude 대화가 묻지 않고 쓰는 폴더입니다. 홈의 다른 폴더와 다른 디스크는 읽지 못합니다.', 'Folders that isolated Claude conversations use without asking. They cannot read other folders in your home or other disks.')}</p>
     <div className="set-rows ap-list env-list">
       {envs.map((e) => <button key={e.env} type="button" className="ap-row" data-ui="환경 줄" data-ui-item={ENVS[e.env].name} onClick={() => go({ page: 'settings', part: 'agents', sub: 'environments', item: e.env })}>
         <span className="ap-main">
@@ -101,7 +101,7 @@ export function EnvOne({ e, others, onSaved }: { e: Env; others: Env[]; onSaved(
       <IconButton sm data-ui="환경 목록으로" aria-label={t('환경 목록으로', 'Back to environments')} data-tip={t('환경 목록', 'Environments')} onClick={() => go({ page: 'settings', part: 'agents', sub: 'environments' })}>{Icon.back}</IconButton>
       <h2>{name}</h2>
     </SecHead>
-    <p className="set-desc">{who} {t('바꾸면 열린 대화도 다음 차례부터 따릅니다.', 'Open conversations follow a change from their next turn.')}</p>
+    <p className="set-desc">{who} {t('추가하면 열린 대화도 다음 지시부터 씁니다. 제거하면 하던 차례와 뒤에서 도는 명령이 끝난 뒤 막습니다.', 'Open conversations use an added folder from your next message. A removed folder is blocked after the current turn and background commands end.')}</p>
     {!e.walls && <NoWalls env={e.env} />}
     <div className="ag-head">
       <h3 className="set-h3">{t('묻지 않고 쓰는 폴더', 'Folders used without asking')}</h3>

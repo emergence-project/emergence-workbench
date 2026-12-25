@@ -12,11 +12,13 @@ import type { ChatFolders, Wall } from './envFolders.js'
 const wallOf = (f: ChatFolders): Wall => ({ closed: [], opened: [], allowWrite: [], denyWrite: [], dirs: [], rules: [], open: [...f.read, ...f.write], write: f.write })
 
 describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의 대화 (C4)', () => {
-  let dir = '', sets: Record<string, ChatFolders> = {}, seen: RunInput[] = [], ended = 0, go: (() => void) | undefined, walled = true
+  let dir = '', sets: Record<string, ChatFolders> = {}, seen: RunInput[] = [], ended = 0, go: (() => void) | undefined, walled = true, tasks = 0
   const runner: AgentRunner = async function* (input) {
     seen.push(input)
     if (walled) input.onSandbox?.(true, true, wallOf(input.folders!))
     yield { type: 'session', id: `s${seen.length}` }
+    const held = tasks
+    if (held) yield { type: 'tasks', count: held }
     const turn = async (text: string) => {
       if (text.includes('hold')) await new Promise<void>((r) => { go = r })
       const d = await input.canUseTool('Read', { file_path: '/x/b/file' })
@@ -24,12 +26,13 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의
     }
     yield { type: 'text', text: await turn(input.prompt) }
     yield { type: 'result', ok: true }
+    if (held) { await new Promise<void>((r) => { go = r }); yield { type: 'tasks', count: 0 } }
     for await (const x of input.inbox!) { yield { type: 'text', text: await turn(x.prompt) }; yield { type: 'result', ok: true } }
     ended++
   }
   let chats: AgentChats
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-envc-')); seen = []; ended = 0; go = undefined; walled = true
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-envc-')); seen = []; ended = 0; go = undefined; walled = true; tasks = 0
     sets = { p: { read: ['/x/a', '/x/b'], write: [], files: [] }, _central: { read: ['/x/a', '/x/b'], write: [], files: [] } }
     chats = new AgentChats({ dir, runner, limit: 4, project: () => ({ repo: dir, title: 'p' }), readable: () => ['/x/b'], extraDirs: () => [], notify: () => {}, folders: (c) => sets[c.rid]! })
   })
@@ -62,6 +65,18 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의
     chats.send(p, { text: '둘째' })
     await vi.waitFor(() => expect(texts(p)).toEqual(['read', 'refused']))
   })
+  it('쉬지만 뒤에서 명령이 도는 대화: 바로 닫지 않고, 명령이 끝나면 닫아 다음 지시부터 막는다', async () => {
+    tasks = 1
+    const p = await open('p'); await idle(p)
+    sets.p = { read: ['/x/a'], write: [], files: [] }
+    chats.foldersChanged()
+    await new Promise((r) => setTimeout(r, 20)); expect(ended).toBe(0)
+    tasks = 0; go!()
+    await vi.waitFor(() => expect(ended).toBe(1), { timeout: 8_000 })
+    chats.send(p, { text: '둘째' })
+    await vi.waitFor(() => expect(texts(p)).toEqual(['read', 'refused']))
+    expect([seen.length, ended]).toEqual([2, 1])
+  }, 15_000)
   it('더한 폴더는 다음 지시부터 듣고, 바뀐 것이 없으면 같은 실행을 이어 쓴다', async () => {
     sets.p = { read: ['/x/a'], write: [], files: [] }
     const p = await open('p'); await idle(p)
@@ -88,11 +103,12 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의
 describe.skipIf(process.platform === 'win32')('환경의 폴더 API', () => {
   let tmp = '', cfg = '', a = '', b = ''
   beforeEach(() => {
+    vi.spyOn(process, 'getuid').mockReturnValue(7) // 격리 안에서 돌리면 임시 폴더가 진짜 번호의 대화 임시 폴더 안이다
     tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-enva-'))); cfg = path.join(tmp, 'cfg'); a = path.join(tmp, 'a'); b = path.join(tmp, 'b')
     for (const d of [cfg, a, b, path.join(tmp, 'app')]) fs.mkdirSync(d)
     execFileSync('git', ['init', '-q'], { cwd: b })
   })
-  afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }))
+  afterEach(() => { vi.restoreAllMocks(); fs.rmSync(tmp, { recursive: true, force: true }) })
   const start = () => buildApp({ configDir: cfg, appRepo: { root: path.join(tmp, 'app'), running: 'x' } } as Parameters<typeof buildApp>[0])
   const call = async (app: ReturnType<typeof buildApp>, method: 'GET' | 'POST', url: string, payload?: object, headers: Record<string, string> = {}) => {
     const r = await app.inject({ method, url: `/api/settings/env-folders${url}`, headers, ...(payload && { payload }) })
