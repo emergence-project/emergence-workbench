@@ -321,19 +321,28 @@ export function specLinkOf(body) {
 
 /** 합친 커밋의 글에서 명세를 말하는 줄만: 기록 전체를 들고 있지 않는다 */
 export const specLines = (body) => body.split(/\r?\n/).filter((l) => /명세|\bspecs?\b/i.test(l)).join('\n')
-/** 합친 커밋의 글이 말하는 명세와 단위: 「(spec 133, PR 2b)」 · 「명세 127 PR 2」 · 「Spec: <경로>, PR 4」. 합친 커밋에는 PR 설명의 `명세:` 줄이 남지 않는다 */
+/**
+ * 제목과 합친 커밋의 글이 제 명세와 단위라고 적은 줄: 줄 끝의 「… (spec 133, PR 2b)」, 줄 머리의 「Spec 127, PR 2: …」 · 「Spec: <경로>, PR 4」. 문장 속의 말(「명세 26 PR 4 뒤에 고친다」)은 다른 일을 가리킬 수 있어 읽지 않는다.
+ * 합친 커밋에는 PR 설명의 `명세:` 줄이 남지 않는다
+ */
 function saidUnits(text) {
-  return [
-    ...[...text.matchAll(/(?:명세|\bspec)\s+(\d+)\s*[,·]?\s+PR\s+(\d+[a-z]?)(?![A-Za-z\d])/gi)].map((m) => ({ number: m[1], file: null, unit: m[2] })),
-    ...[...text.matchAll(/\bSpec:\s*`?(\.agents\/specs\/[^\s`,]+\.md)`?\s*,\s*PR\s+(\d+[a-z]?)(?![A-Za-z\d])/g)].map((m) => ({ number: null, file: m[1], unit: m[2] })),
-  ]
+  return text.split(/\r?\n/).flatMap((l) => {
+    const m = /(?:^|\s)\((?:명세|spec)\s+(\d+)\s*[,·]?\s+PR\s+(\d+[a-z]?)\)\.?(?:\s*\(#\d+\))?\s*$/i.exec(l) ?? /^\s*(?:[-*]\s+)?(?:명세|Spec)\s+(\d+)\s*[,·]?\s+PR\s+(\d+[a-z]?)(?=[.:]|\s*\(|\s*$)/.exec(l)
+    if (m) return [{ number: m[1], file: null, unit: m[2] }]
+    const f = /^\s*(?:[-*]\s+)?Spec:\s*`?(\.agents\/specs\/[^\s`,]+\.md)`?\s*,\s*PR\s+(\d+[a-z]?)(?![\p{L}\d])/u.exec(l)
+    return f ? [{ number: null, file: f[1], unit: f[2] }] : []
+  })
 }
 const numberOf = (f) => /\/(\d+)-[^/]*$/.exec(f)?.[1]
-/** 이 PR이 맡은 이 명세의 단위들 (「2b」). 적지 않았으면 빈 목록이다. 열린 PR은 설명의 `명세:` 줄과 제목만 본다: 설명은 다른 명세도 말한다 */
+/**
+ * 이 PR이 맡은 이 명세의 단위 (「2b」). PR 하나는 단위 하나라 하나이거나, 적지 않았으면 빈 목록이다. `명세:` 줄의 첫 단위, 제목, 합친 커밋 글의 마지막 단위 차례로 본다: 쌓아 올린 브랜치의 글에는 앞 단위도 있다.
+ * 열린 PR은 설명의 `명세:` 줄과 제목만 본다: 설명은 다른 명세도 말한다
+ */
 export function prUnits(p, file) {
-  const line = specLinkOf(p.body ?? ''), said = saidUnits(`${p.title ?? ''}\n${p.state === 'merged' ? p.body ?? '' : ''}`)
-  const own = line && sameSpec(line.spec, file) ? [...(line.unit ?? '').matchAll(/\bPR\s+(\d+[a-z]?)(?![A-Za-z\d])/g)].map((m) => m[1]) : []
-  return [...new Set(own.length ? own : said.filter((x) => (x.file ? sameSpec(x.file, file) : x.number === numberOf(file))).map((x) => x.unit))]
+  const line = specLinkOf(p.body ?? ''), own = line && sameSpec(line.spec, file) ? /\bPR\s+(\d+[a-z]?)(?![A-Za-z\d])/.exec(line.unit ?? '')?.[1] : undefined
+  const last = (text) => saidUnits(text).filter((x) => (x.file ? sameSpec(x.file, file) : x.number === numberOf(file))).at(-1)?.unit
+  const unit = own ?? last(p.title ?? '') ?? (p.state === 'merged' ? last(p.body ?? '') : undefined)
+  return unit ? [unit] : []
 }
 
 /**
@@ -346,24 +355,24 @@ export function linkSpecPrs(prs, files) {
   return prs.map((p) => {
     const line = specLinkOf(p.body ?? '')
     if (line) return { ...p, claim: line.spec }
-    const said = p.state === 'merged' ? saidUnits(p.body ?? '').map((x) => x.file ?? by.get(x.number)) : []
+    const said = p.state === 'merged' ? saidUnits(`${p.title ?? ''}\n${p.body ?? ''}`).map((x) => x.file ?? by.get(x.number)) : []
     const found = [...new Set([by.get(/\(명세 (\d+)(?=[ )·])/.exec(p.title ?? '')?.[1]), ...said])].filter(Boolean)
     return found.length ? { ...p, specs: [...(p.specs ?? []), ...found] } : p
   })
 }
 
 /**
- * 이 명세의 일을 한 PR. 설명의 `명세:` 줄이 이 명세를 가리키면(claim) 바뀐 파일이 아직 없어도 센다: 맡으면 초안 PR을 먼저 연다. 다른 명세를 가리키면 이 명세의 것이 아니다.
+ * 이 명세의 일을 한 PR. 열린 PR의 설명의 `명세:` 줄이 이 명세를 가리키면(claim) 바뀐 파일이 아직 없어도 센다: 맡으면 초안 PR을 먼저 연다. 다른 명세를 가리키면 이 명세의 것이 아니다. 합친 PR은 그 줄이 있어도 아래의 날짜와 파일을 본다.
  * 그 줄이 없으면 그 명세 파일을 고쳤거나 제목이 그 명세를 가리키고(linkSpecPrs), .agents/ · STATUS.md 밖의 파일도 고친 것. 명세를 더하거나 다듬기만 한 PR, 여러 명세를 한 번에 손본 PR은 빼고,
  * 승인한 날보다 먼저 합친 것과 믿지 않는 PR(다른 계정 · fork)도 뺀다
  */
 export function specPrs(file, prs, approvedOn = null) {
   return prs.filter((p) => {
-    if (p.trusted === false) return false
-    if (p.claim) return sameSpec(p.claim, file)
+    if (p.trusted === false || (p.claim && !sameSpec(p.claim, file))) return false
+    if (p.claim && p.state === 'open') return true
     const specs = p.files.filter(isSpecFile)
     const mine = (f) => sameSpec(f, file)
-    return ((specs.length <= MANY_SPECS && specs.some(mine)) || !!p.specs?.some(mine)) && p.files.some((f) => !f.startsWith('.agents/') && f !== 'STATUS.md')
+    return (!!p.claim || (specs.length <= MANY_SPECS && specs.some(mine)) || !!p.specs?.some(mine)) && p.files.some((f) => !f.startsWith('.agents/') && f !== 'STATUS.md')
       && !(p.state === 'merged' && approvedOn && p.date && p.date.slice(0, 10) < approvedOn)
   })
 }

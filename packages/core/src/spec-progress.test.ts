@@ -51,12 +51,32 @@ describe('진행 (C16)', () => {
       pr({ number: 11, trusted: false, body: `명세: ${file} · PR 1` }),
     ], [file, other])
     const rows = specProgress(doc(), { file, prs, approvedOn: '2026-12-20' })
-    expect(rows.map((r) => [r.pr, r.state, r.units])).toEqual([[5, 'merged', ['1']], [6, 'merged', ['2a', '2b']], [9, 'open', ['3']], [8, 'merged', []]])
+    // #6은 PR 2a 위에 쌓은 브랜치다: 커밋 글의 마지막 단위만 그 PR의 것이다
+    expect(rows.map((r) => [r.pr, r.state, r.units])).toEqual([[5, 'merged', ['1']], [null, 'wait', ['2a']], [6, 'merged', ['2b']], [9, 'open', ['3']], [8, 'merged', []]])
     expect(rows.filter((r) => r.state === 'merged')).toHaveLength(specPrs(file, prs, '2026-12-20').filter((p) => p.state === 'merged').length)
     expect(rows[0]).toMatchObject({ name: '첫 조각', title: '하나' })
     const none = specProgress(doc(), { file, prs: [] })
     expect(none.map((r) => r.state)).toEqual(['wait', 'wait', 'wait', 'wait'])
     expect(specProgress(doc(), { file, prs: [], left: false })).toEqual([])
+  })
+  it('합친 커밋의 글에서는 제목이나 줄 끝의 괄호와 줄 머리의 꼴만 읽고, 문장 속의 말은 잇지 않는다', () => {
+    const units = (body: string, title = '일 (#7)') => { const p = linkSpecPrs([pr({ state: 'merged', title, body })], [file])[0]!; return [p.specs ?? [], prUnits(p, file)] }
+    for (const said of ['* 하나 (spec 200, PR 3)', '하나 (명세 200 PR 3).', 'Spec 200, PR 3. 글', '* Spec 200 PR 3 (C1), 글', `Spec: ${file}, PR 3 (서버만).`]) expect(units(said), said).toEqual([[file], ['3']])
+    expect(units('', '하나 (명세 200, PR 3) (#7)')).toEqual([[file], ['3']])
+    expect(units('', '명세 200 PR 3: 하나 (#7)')[1]).toEqual(['3'])
+    for (const said of ['소개: 나중에 — 명세 200 PR 3 뒤에 고친다', '절은 #1(명세 200 PR 3) 뒤에 고친다', '절은 #1(명세 200 PR 3)', 'still resolve by file name (spec 200 PR 3), so skip', 'Since spec 200 PR 3 (#1) a new id', 'spec 200 PR 3 (#1) changed the id', '명세 200 PR 3의 빈칸']) expect(units(said), said).toEqual([[], []])
+  })
+  it('PR 하나는 단위 하나다: `명세:` 줄은 첫 단위, 제목이 말하면 제목, 아니면 커밋 글의 마지막 단위', () => {
+    expect(prUnits(pr({ body: `명세: ${file} · PR 2b (PR 2a 위에 쌓음)` }), file)).toEqual(['2b'])
+    expect(prUnits(pr({ state: 'merged', title: '하나', body: '* a (spec 200, PR 1)\n* b (spec 200, PR 2a)\n* c (spec 12, PR 9)' }), file)).toEqual(['2a'])
+    expect(prUnits(pr({ state: 'merged', title: '하나 (명세 200 PR 1) (#7)', body: '* b (spec 200, PR 2a)' }), file)).toEqual(['1'])
+  })
+  it('합친 PR은 `명세:` 줄이 있어도 승인한 날보다 먼저 합쳤거나 코드를 고치지 않았으면 세지 않는다', () => {
+    const line = `명세: ${file} · PR 1`, numbers = (...prs: SpecPr[]) => specPrs(file, linkSpecPrs(prs, [file]), '2026-12-20').map((p) => p.number)
+    expect(numbers(pr({ number: 1, state: 'merged', date: '2026-12-19', body: line }), pr({ number: 2, state: 'merged', date: '2026-12-21', body: line, files: [file] }), pr({ number: 3, state: 'merged', date: '2026-12-21', body: line }), pr({ number: 4, body: line, files: [] }))).toEqual([3, 4])
+  })
+  it('단위 뒤에 「:」이나 「(이름)」이 오는 줄만 단위다', () => {
+    expect(writtenUnits('- PR 1: 하나\n- PR 2 (둘): 글\n- PR 3(셋): #9\n- **PR 4: 넷.** 글\n- PR 5 뒤에 고친다\n- PR 6. 글\n- PR 7이 끝나면: 글').map((u) => [u.id, u.name])).toEqual([['1', '하나'], ['2', '둘'], ['3', '셋'], ['4', '넷']])
   })
   it('열린 PR의 설명이 말하는 다른 명세의 단위는 이 PR의 것이 아니다', () => {
     expect(prUnits(pr({ body: '명세 200 PR 2a 위에 쌓음' }), file)).toEqual([])
@@ -71,6 +91,8 @@ describe('진행 (C16)', () => {
     expect(now({ waiting: new Set(), asks: [{ text: 'PR 1에서 무엇으로 할까?', pr: null }] })).toEqual(['turn', 'open', 'wait', 'wait'])
     expect(now({ waiting: new Set(), asks: [{ text: '무엇으로 할까?', pr: 2 }] })).toEqual(['open', 'turn', 'wait', 'wait'])
     expect(now({ waiting: new Set(), asks: [{ text: '무엇으로 할까?', pr: null }] })).toEqual(['turn', 'turn', 'wait', 'wait'])
+    // 없는 단위를 말하는 물음은 그 물음이 적힌 PR의 것이다
+    expect(now({ waiting: new Set(), asks: [{ text: 'PR 8에서 무엇으로 할까?', pr: 2 }] })).toEqual(['open', 'turn', 'wait', 'wait'])
   })
 })
 

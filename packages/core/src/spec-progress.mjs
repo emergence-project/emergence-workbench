@@ -15,14 +15,14 @@ function unitName(rest) {
   return first.trim() ? cut(first.trim()) : null
 }
 
-/** 글에 적힌 단위: 맨 앞 수준의 「- PR 2a: …」 줄. 같은 단위를 여러 번 적었으면 첫 줄이고, 「건드릴 영역」의 줄은 파일 목록이라 이름으로 쓰지 않는다. 「하지 않을 것」은 읽지 않는다 */
+/** 글에 적힌 단위: 맨 앞 수준의 「- PR 2a: …」 · 「- PR 2a(이름) …」 줄. 같은 단위를 여러 번 적었으면 첫 줄이고, 「건드릴 영역」의 줄은 파일 목록이라 이름으로 쓰지 않는다. 「하지 않을 것」은 읽지 않는다 */
 export function writtenUnits(text) {
   const out = new Map()
   let part = ''
   for (const l of unfenced(specFrontMatter(text).body)) {
     part = (/^\*\*([^*]+?)(?:\s*\([^)]*\))?\.\*\*/.exec(l) ?? /^#{2,6}[ \t]+(?:\d+\.[ \t]*)?(.+?)\.?[ \t]*$/.exec(l))?.[1] ?? part
-    // 「PR 2 · 3에 적은 글」처럼 여럿을 묶어 말하는 줄은 단위가 아니다
-    const m = /^(?:[-*]|\d+\.)[ \t]+(?:\*\*)?PR[ \t]+(\d+[a-z]?)(?![\p{L}\d])(?![ \t]*[·,~–-][ \t]*\d)(.*)$/u.exec(l)
+    // 「PR 2 · 3에 적은 글」 · 「PR 5 뒤에 고친다」처럼 단위를 말하기만 하는 줄은 단위가 아니다
+    const m = /^(?:[-*]|\d+\.)[ \t]+(?:\*\*)?PR[ \t]+(\d+[a-z]?)(?=[ \t]*(?::|\([^()]+\)))(.*)$/.exec(l)
     if (!m || part === '하지 않을 것') continue
     const had = out.get(m[1]) ?? { id: m[1], name: null, prs: [] }
     had.name ??= part === '건드릴 영역' ? null : unitName(m[2])
@@ -58,7 +58,9 @@ const asksUnit = (q) => [...q.matchAll(/\bPR\s+(\d+[a-z]?)(?![A-Za-z\d])/g)].map
  * asks = 답하지 않은 물음 (pr = 그 물음이 적힌 브랜치의 PR. main의 물음은 null)
  */
 export function progressNow(rows, { waiting, asks }) {
-  const blocks = (r) => asks.some((q) => { const u = asksUnit(q.text); return u.length ? u.some((x) => r.units.includes(x)) : q.pr === null || q.pr === r.pr })
+  const known = new Set(rows.flatMap((r) => r.units))
+  // 말한 단위가 어느 줄에도 없으면 물음이 적힌 PR의 것이다
+  const blocks = (r) => asks.some((q) => { const u = asksUnit(q.text).filter((x) => known.has(x)); return u.length ? u.some((x) => r.units.includes(x)) : q.pr === null || q.pr === r.pr })
   return rows.map((r) => (r.state === 'open' && (waiting.has(r.pr) || blocks(r)) ? { ...r, state: 'turn' } : r))
 }
 
