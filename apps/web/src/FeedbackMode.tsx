@@ -86,7 +86,7 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
   listsOpen.current = showList || showDrafts
   // 앱 자체의 동작(버튼 누르기, 편집기 커서 이동 등)은 막고 코멘트 창만 연다. 창을 연 동안 다른 부위를 누르면 그 부위로 다시 연다
   const { hover, clear, mark } = usePickElement({
-    skip: '[data-feedback-ui]', bodyClass: 'feedback-on', ownEscape: '.fbp-input', hold: () => !!pendingRef.current || !!sendAtRef.current,
+    skip: '[data-feedback-ui]', bodyClass: 'feedback-on', ownEscape: '[data-feedback-ui] .fbp-input', hold: () => !!pendingRef.current || !!sendAtRef.current,
     onPick: (p) => { if (pendingRef.current) openAt(p); else setSendAt(p) },
     onEscape: () => { if (sendAtRef.current) setSendAt(null); else if (pendingRef.current) setPending(null); else if (listsOpen.current) { setShowList(false); setShowDrafts(false) } else onClose() },
   })

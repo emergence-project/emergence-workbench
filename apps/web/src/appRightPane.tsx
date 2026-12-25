@@ -15,7 +15,8 @@ import { tabTitle } from './appCrumbs'
 import type { FlashAction } from './flash'
 import type { useProjectData } from './projectData'
 import type { Route } from './router'
-import { homeShown, tabKey, type Tab, type useLayout } from './Workspace'
+import { homeShown, tabKey, type Tab } from './Workspace'
+import type { useLayout } from './workspaceLayout'
 
 /** 오른쪽 사이드바가 쓰는 App의 자료와 동작 */
 export interface AppRightDeps extends Pick<ReturnType<typeof useProjectData>, 'library' | 'libraryChanged' | 'manuscripts' | 'topics' | 'notes' | 'notesChanged'> {
