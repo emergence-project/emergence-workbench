@@ -95,7 +95,7 @@ function rangeBetween(a: { x: number; y: number }, b: { x: number; y: number }):
  * skip: 고르지 않는 자기 창(막대, 입력 창)의 선택자. 그 위의 누르기는 앱 동작 그대로 둔다.
  * hold: 참인 동안 이름표를 옮기지 않는다 (피드백 창을 연 동안). 누르면 다시 고른다
  */
-export function usePickElement(o: { skip: string; bodyClass: string; onPick(p: Picked): void; onEscape(): void; hold?(): boolean }) {
+export function usePickElement(o: { skip: string; bodyClass: string; onPick(p: Picked): void; onEscape(): void; hold?(): boolean; /** Esc를 스스로 쓰는 입력란(고치기 칸): 거기서 누른 Esc는 넘긴다 */ ownEscape?: string }) {
   const [hover, setHover] = useState<PickHover | null>(null)
   const hoverEl = useRef<Element | null>(null)
   const latest = useRef(o)
@@ -164,6 +164,7 @@ export function usePickElement(o: { skip: string; bodyClass: string; onPick(p: P
     const refresh = () => { const el = hoverEl.current; if (el) setHover((h) => (h ? { ...h, rect: rectOf(el) } : h)) }
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
+      if (latest.current.ownEscape && e.target instanceof Element && e.target.closest(latest.current.ownEscape)) return
       // 뒤에 열린 대화상자까지 닫히지 않게 여기서 멈춘다
       e.preventDefault()
       e.stopPropagation()

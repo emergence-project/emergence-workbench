@@ -320,7 +320,7 @@ export function FeedbackText({ e, locked, bubble, onChanged }: { e: Pick<Feedbac
   return (
     <div className="fbp-text">
       <ListArea className="fbp-input" grow autoFocus value={draft} onText={setDraft} onSend={() => { if (draft.trim()) save(draft) }}
-        onKeyDown={(ev) => { if (ev.key === 'Escape') cancel() }} />
+        onKeyDown={(ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); cancel() } }} />
       <span className="fbp-edit on">
         <SegmentedInline small className="fbp-kind" role="radiogroup" aria-label={t('유형', 'Type')} data-ui="피드백 유형 고르기">
           {PICKABLE.map((k) => <button key={k} type="button" role="radio" className={kind === k ? 'on' : ''} aria-checked={kind === k} onClick={() => setKind(k)}>{kindName(k)}</button>)}
