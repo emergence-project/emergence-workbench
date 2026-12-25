@@ -22,7 +22,7 @@ import { usePhone } from '../phoneLayout'
 import { qk } from '../queries'
 import { go, href } from '../router'
 import { AreaTags, ConditionBar, DocCrumb, Fold, LockMark, repoFor, Sec, sourceName, SourceLink, StateTags, StatusBand, UnreadBar, useChats } from './docParts'
-import { AgentLine, AgentLines, claimsOn, DocTalkButton, TakeButton, useAppChats, useDocAgent, useSpecClaims } from './claims'
+import { AgentLine, AgentLines, claimsOn, DocTalkButton, freeUnits, TakeButton, useAppChats, useDocAgent, useSpecClaims } from './claims'
 import { CheckList, DoneCheck, evidenceLinks } from './CheckList'
 import { Course } from './Course'
 import { LockSteps, LockSwitch } from './LockSwitch'
@@ -53,7 +53,7 @@ function lineAt(scroll: HTMLElement | null): string {
 export const pencilOpens = (way: ReturnType<DocsModel['way']>, phone: boolean): 'edit' | 'words' | 'read' => (!way || way.way === 'read' ? 'read' : phone || way.way === 'words' ? 'words' : 'edit')
 
 /** 글 한 장, 또는 파일 하나의 미리 보기 (명세 133). 연필은 그 글을 고치는 방식(core docWay)대로 움직인다 */
-export function DocView({ model, path, from, rightOpen, onSaved }: { model: DocsModel; path: string; from?: string; rightOpen: boolean; onSaved(m: string): void }) {
+export function DocView({ model, path, from, at, rightOpen, onSaved }: { model: DocsModel; path: string; from?: string; /** 내 차례에서 온 확인 항목의 번호 */ at?: string; rightOpen: boolean; onSaved(m: string): void }) {
   const file = useQuery({ queryKey: qk.appDocFile(path, from), queryFn: () => appDocsApi.file(path, from), staleTime: 30_000 })
   const chats = useChats(model.admin), phone = usePhone()
   const row = model.row(path, from), card = model.card(path), place = model.placeOf(path), tab = place && model.tab(place.tab)
@@ -95,7 +95,7 @@ export function DocView({ model, path, from, rightOpen, onSaved }: { model: Docs
         <PaneHead className="about-tools" ui="머리줄">
           <DocCrumb model={model} path={path} title={title} known={!!known} />
           {locked && <LockMark />}
-          {talks && <span className="ad-acts" data-ui="글에 하는 일"><TakeButton row={row} claims={claims} onTaken={onTaken} />{!phone && <EntrustButton model={model} row={row} />}{phone && <DocTalkButton doc={attached} claims={claims} chats={chats} />}</span>}
+          {talks && <span className="ad-acts" data-ui="글에 하는 일"><TakeButton row={row} claims={claims} units={freeUnits(row && model.course(row.path))} onTaken={onTaken} />{!phone && <EntrustButton model={model} row={row} />}{phone && <DocTalkButton doc={attached} claims={claims} chats={chats} />}</span>}
           {(approvable || (model.editable && (canEdit || (from && isDoc)))) && <span className={`ad-acts${talks ? ' is-next' : ''}`} data-ui="고치기와 승인">
             {approvable && <ApproveButton path={path} from={from} hash={hash} text={text0 ?? ''} onCompare={show} />}
             {canEdit && row?.trusted !== false && <IconButton data-ui="고치기" data-tip={t('수정', 'Edit')} aria-label={t('수정', 'Edit')} disabled={text0 === null} onClick={edit}>{Icon.pencil}</IconButton>}</span>}
@@ -113,7 +113,7 @@ export function DocView({ model, path, from, rightOpen, onSaved }: { model: Docs
             : file.isPending ? <article className="page-body"><Reading /></article>
             : file.isError ? <article className="page-body"><EmptyBox data-ui="읽지 못함"><p>{t('글을 읽지 못했습니다', 'Could not read the doc')}: {file.error.message}</p><TextButton onClick={() => void file.refetch()}>{t('다시 시도', 'Try again')}</TextButton></EmptyBox></article>
             : text && tab && model.raw(tab.id)?.file === path ? <OneFile model={model} tab={tab} title={title} body={text.body} opts={opts} />
-            : text ? <Body model={model} path={path} title={title} body={text.body} from={from} row={row} risk={model.risk(path, from)} held={held} chats={chats} act={/* 폰의 머리줄에는 자리가 없어 속성 줄 끝에 둔다 */ phone && !from && talks && <EntrustButton model={model} row={row} />} course={course && row?.spec && <Course opts={opts} model={model} path={path} spec={row.spec} course={course} held={held} repo={repoFor(model, held, chats)} file={{ text: text0, hash }} onCompare={show} />} />
+            : text ? <Body model={model} path={path} title={title} body={text.body} from={from} at={at} row={row} risk={model.risk(path, from)} held={held} chats={chats} act={/* 폰의 머리줄에는 자리가 없어 속성 줄 끝에 둔다 */ phone && !from && talks && <EntrustButton model={model} row={row} />} course={course && row?.spec && <Course opts={opts} model={model} path={path} spec={row.spec} course={course} held={held} repo={repoFor(model, held, chats)} file={{ text: text0, hash }} onCompare={show} />} />
             : file.data.text === null ? <article className="page-body"><Empty>{t('글이 아니거나 너무 큰 파일이라 미리 보지 않습니다', 'Not text, or too large to preview')}</Empty></article>
             : <CodeView path={path} text={file.data.text} />}
         </div>
@@ -146,7 +146,7 @@ export function conditionItem(spec: SpecDoc | null | undefined): RenderOptions['
   }
 }
 
-function Body({ model, path, from, title, body, row, risk, held, chats, act, course }: { act: ReactNode; course: ReactNode; from: string | undefined; risk: string[]; held: SpecClaim[]; model: DocsModel; path: string; title: string; body: string; row: SpecRow | undefined; chats: ChatRow[] | undefined }) {
+function Body({ model, path, from, at, title, body, row, risk, held, chats, act, course }: { act: ReactNode; course: ReactNode; from: string | undefined; at: string | undefined; risk: string[]; held: SpecClaim[]; model: DocsModel; path: string; title: string; body: string; row: SpecRow | undefined; chats: ChatRow[] | undefined }) {
   const spec = row?.spec, opts = useMemo<RenderOptions>(() => ({ href: docLinks(model, path), image: () => undefined, item: conditionItem(spec) }), [model, path, spec])
   const repo = repoFor(model, held, chats)
   const { own, rest } = useMemo(() => (spec ? splitOwn(withoutRepeats(body)) : { own: null, rest: body }), [spec, body])
@@ -159,7 +159,7 @@ function Body({ model, path, from, title, body, row, risk, held, chats, act, cou
       <header><h1 className="h-title">{title}{card?.untranslated && <> <Tag line dim>{t('번역 전', 'Not translated')}</Tag></>}</h1></header>
       {/* 상태와 완료 조건은 머리줄 아래 띠(StatusBand)에 있다 */ row && <div className="ad-prop" data-ui="속성 줄"><AreaTags model={model} area={row.area} tab={row.spec?.kind === 'goal' ? 'goals' : 'specs'} /><GoalLink model={model} row={row} />
         {spec && <AgentLine claims={held} chats={chats} />}{act}</div>}
-      {spec && <CheckList model={model} path={path} spec={spec} from={from} />}
+      {spec && <CheckList model={model} path={path} spec={spec} from={from} at={at} />}
       <DoneCheck model={model} path={path} row={row} from={from} />
       {row && canReopen(model, row, from) && <Reopen path={path} row={row} />}
       {course}

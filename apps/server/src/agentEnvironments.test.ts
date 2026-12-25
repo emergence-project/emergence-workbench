@@ -39,7 +39,6 @@ beforeAll(async () => {
   skill(repo, 'theirs'); skill(repo, 'mine')
   put(path.join(repo, 'AGENTS.md'), '# This repository\n\n- REPO-RULE\n')
   put(path.join(library, 'concepts', 'a.md'), '---\nid: a\ntitle: A\n---\nx\n')
-  put(path.join(configDir, 'personal/rules/all.md'), '# Rules for every agent\n\n- ALL-RULE\n')
   put(path.join(configDir, 'personal/rules/research.md'), '# Rules for research\n\n- RESEARCH-RULE\n')
   put(path.join(configDir, 'config.yaml'), `library: ${JSON.stringify(library)}\n`)
   const runner: AgentRunner = async function* (input): AsyncIterable<RunEvent> { seen.push(input); yield { type: 'session', id: `s-${seen.length}` }; yield { type: 'result', ok: true } }
@@ -239,7 +238,8 @@ describe('첫 화면의 상자 (C14 · C20)', () => {
   })
   it('누가 받는지는 받는 파일에서 센다', () => {
     const d = guideDocs()
-    expect(d.agents!.envs).toEqual(['app', 'outside'])
+    // 중앙은 AGENTS.md에서 「Working principles」 절만 받는다 (명세 133 PR 6b)
+    expect(d.agents!.envs).toEqual(['central', 'app', 'outside'])
     expect(d.rules.map((r) => [path.basename(r.path), r.envs])).toEqual([['dev-period.md', ['central', 'project', 'app']], ['development.md', ['app', 'outside']], ['management.md', ['app', 'outside']], ['research-use.md', ['project']], ['working.md', ['central', 'app', 'outside']]])
   })
   it('개발 기간 규칙을 끄면 그 글은 아무도 받지 않는다고 보인다', () => {

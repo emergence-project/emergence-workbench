@@ -72,7 +72,9 @@ export function fixture(files: Record<string, string> = {}) {
     'docs/about/index.yaml': TABS, 'docs/about/home/a.md': '# 소개\n', 'src/a.ts': '1\n', ...files,
   }
   for (const [f, text] of Object.entries(all)) put(root, f, text)
-  g(root, 'add', '-A'); g(root, 'commit', '-qm', '처음'); g(root, 'push', '-q', 'origin', 'main'); g(root, 'fetch', '-q', 'origin')
+  // 시험의 조건이 근거로 적는 것: 합친 PR #8 · #9와 그림 a.png · b.png (근거는 main에 있는 것만 센다)
+  for (const n of ['a', 'b']) put(root, `shots/${n}.png`, 'png')
+  g(root, 'add', '-A'); g(root, 'commit', '-qm', '처음'); for (const n of [8, 9]) g(root, 'commit', '--allow-empty', '-qm', `근거로 적는 일 (#${n})`); g(root, 'push', '-q', 'origin', 'main'); g(root, 'fetch', '-q', 'origin')
   g(tmp, 'clone', '-q', origin, other)
   /** GitHub의 main을 다른 사람이 바꾼다 */
   const mainChanged = (f: string, text: string | null, message = '남의 고침 (#90)') => {

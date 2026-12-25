@@ -52,7 +52,7 @@ function TurnGroup({ model, kind: { kind, ui, name, note }, rows }: { model: Doc
   if (!rows.length) return null
   const long = (kind === 'ask' || kind === 'check') && rows.length > SHORT + 1, shown = long && !all ? rows.slice(0, SHORT) : rows
   const sub = (x: DocTurn) => {
-    const at = x.kind === 'approve' ? model.row(x.path, x.from)?.sources[0] : undefined, doc = x.doc === 'goal' ? t('목표', 'Goal') : x.doc === 'spec' ? t('명세', 'Spec') : t('할 일', 'To-do')
+    const at = x.kind === 'approve' ? model.row(x.path, x.from)?.sources[0] : undefined, doc = x.doc === 'goal' ? t('목표', 'Goal') : x.doc === 'spec' ? t('명세', 'Spec') : x.doc === 'chat' ? t('대화', 'Chat') : t('할 일', 'To-do')
     return x.kind === 'mine' || x.kind === 'report' || x.kind === 'merge' ? undefined : x.why ? [kindOf(model, x.path), x.why].filter(Boolean).join(' · ') : [doc, x.of, at && sourceName(at), x.n > 1 && `${name} ${x.n}`].filter(Boolean).join(' · ')
   }
   // 줄 끝: 내가 할 일은 「했음」, 쓴 대화가 있는 승인할 글은 그 대화, 나머지는 여는 표시

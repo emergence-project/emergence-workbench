@@ -75,7 +75,7 @@ export function DocsSide({ route }: { route: Route }) {
 
 function TabRow({ id, model, at }: { id: string; model: DocsModel; at: Place | undefined }) {
   const tab = model.tab(id), here = at?.tab === id
-  // 문서 홈은 내 차례 모두, 목표와 명세는 승인할 글, 앱 소개는 결정을 기다리는 규칙 · 실험. 문서 홈과 앱 소개를 더하면 레일의 수다
+  // 문서 홈은 내 차례 모두(레일의 수와 같다), 목표와 명세는 승인할 글, 앱 소개는 결정을 기다리는 규칙 · 실험
   const asks = useRuleAsks().length
   const waiting = id === ABOUT_TAB ? asks : turnCount(id === HOME_TAB ? model.turns : model.turns.filter((x) => x.kind === 'approve' && model.placeOf(x.path)?.tab === id))
   if (!tab) return null

@@ -59,7 +59,8 @@ export function DocWords({ model, path, title, locked, check, phone, onDirect, o
           {reach && <Sec ui="이 글이 닿는 곳" name={t('이 글이 닿는 곳', 'What this doc reaches')}><ul className="info-list ag-plain ad-lines">
             <li><div className="info-row" data-ui="받는 에이전트"><span className="now-text"><span className="ad-line-title">{envs.length ? t('받는 에이전트', 'Agents that receive it') : t(`받는 에이전트의 환경 ${reach.agents}곳`, `Received in ${reach.agents} agent environments`)}</span>
               {envs.length > 0 && <span className="ad-line-sub">{envs.map((e, i) => <Fragment key={e}>{i > 0 && ' · '}<TextButton href={href(guideRoute({ kind: 'env', id: e }))}>{envName(e)} ›</TextButton></Fragment>)}</span>}</span></div></li>
-            <li><div className="info-row"><span className="ad-line-title">{t(`이 글을 가리키는 파일 ${reach.files}개`, `Mentioned in ${reach.files} files`)}</span></div></li>
+            <li><div className="info-row" data-ui="가리키는 파일"><span className="now-text"><span className="ad-line-title">{t(`이 글을 가리키는 파일 ${reach.files}개`, `Mentioned in ${reach.files} files`)}</span>
+              {reach.names.length > 0 && <span className="ad-line-sub">{reach.names.map((f, i) => <Fragment key={f}>{i > 0 && ' · '}<TextButton href={href(model.routeOf(f))} title={f}>{f.slice(f.lastIndexOf('/') + 1)} ›</TextButton></Fragment>)}{reach.files > reach.names.length && ` · ${t(`외 ${reach.files - reach.names.length}개`, `and ${reach.files - reach.names.length} more`)}`}</span>}</span></div></li>
             <li><div className="info-row"><span className="ad-line-title">{t('종류', 'Kind')}: {kindOf(model, path)}</span></div></li></ul></Sec>}
         </>}
       </article></div>
