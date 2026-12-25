@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { TexStatus } from './api'
 import { qk } from './queries'
-import { TexMissingAsk, wholeUseOf } from './texStatus'
+import { TexMissingAsk, templateUse, wholeUseOf } from './texStatus'
 
 const status = (over: Partial<TexStatus> = {}): TexStatus => ({ found: true, dist: 'tinytex', year: 2025, root: '/tex', install: 'app', uses: [], packages: [], job: null, ...over })
 const NOTE_PKGS = ['caption', 'enumitem', 'fancyhdr', 'kotex-utf', 'lastpage', 'microtype', 'multirow', 'titlesec', 'titling', 'upquote', 'xurl']
@@ -31,6 +31,14 @@ describe('노트 PDF의 빠진 패키지를 한 번에 묻기 (12/14 시안 3)',
     expect(direct).toContain('physics 패키지를 설치하고 다시 컴파일할까요?')
     expect(direct).not.toContain('모두 설치')
     expect(renderUse("! LaTeX Error: File `multirow.sty' not found.", status({ uses: [noteUse] }))).toContain('data-ui-item="files"')
+  })
+
+  it('원고 화면은 컴파일한 서식의 빠진 패키지를 묻는다 (노트 PDF 것이 아니라)', () => {
+    const prb = { ...noteUse, key: 'template:prb', label: 'PRB', missing: ['soul.sty', 'multirow.sty'], packages: ['soul', 'multirow'] }
+    const html = renderUse("! LaTeX Error: File `multirow.sty' not found.", status({ uses: [noteUse, prb] }), templateUse({ template: 'prb' }))
+    expect(html).toContain('PRB에 필요한 패키지 2개가 없습니다')
+    expect(templateUse({})).toBeUndefined()
+    expect(templateUse(null)).toBeUndefined()
   })
 
   it('한 번에 물을 쓰는 곳: 오류 파일이 그 누락에 들고 빠진 패키지가 있을 때만', () => {
