@@ -32,11 +32,13 @@ export function hiddenParts(files, keep = KEEP) {
   const screens = Object.keys(files).filter((f) => !f.split(/[\\/]/).includes('parts'))
   const shared = []
   for (const f of screens) {
-    for (const m of (files[f] ?? '').matchAll(/export function ([A-Z]\w+)\s*[(<]/g)) {
-      const name = m[1] ?? ''
+    // export function X( · export const X = (12/25 검토: const 꼴도 센다)
+    for (const m of (files[f] ?? '').matchAll(/export (?:function ([A-Z]\w*)\s*[(<]|const ([A-Z]\w*)\s*[=:])/g)) {
+      const name = m[1] ?? m[2] ?? ''
       if (Object.hasOwn(keep, name)) continue
-      const use = new RegExp(`<${name}[\\s/>]`)
-      const users = Object.keys(files).filter((g) => g !== f && use.test(files[g] ?? ''))
+      // 쓰는 파일 = <이름>을 쓰고 그 이름을 가져오는 파일 (12/25 검토: 제 것을 같은 이름으로 정의한 파일을 세지 않음)
+      const use = new RegExp(`<${name}[\\s/>]`), imported = new RegExp(`^import[^;]*\\b${name}\\b[^;]*from`, 'm')
+      const users = Object.keys(files).filter((g) => g !== f && use.test(files[g] ?? '') && imported.test(files[g] ?? ''))
       if (users.length >= 3) shared.push({ name, file: f, users: users.length })
     }
   }
@@ -47,10 +49,12 @@ export function hiddenParts(files, keep = KEEP) {
   return { shared: shared.sort((a, b) => b.users - a.users), same }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   // 알림만 하는 검사라 읽기 오류로도 pnpm test를 멈추지 않는다
   try {
-    const files = Object.fromEntries(walk(SRC).filter((f) => /\.tsx$/.test(f) && !/\.test\./.test(f)).map((f) => [path.relative(SRC, f), fs.readFileSync(f, 'utf8')]))
+    // 읽지 못한 파일은 빼고 센다
+    const read = (f) => { try { return fs.readFileSync(f, 'utf8') } catch { console.log(`경고: 읽지 못함 ${f}`); return '' } }
+    const files = Object.fromEntries(walk(SRC).filter((f) => /\.tsx$/.test(f) && !/\.test\./.test(f)).map((f) => [path.relative(SRC, f), read(f)]))
     const { shared, same } = hiddenParts(files)
     const all = process.env.HIDDEN_PARTS_ALL === '1'
     if (!shared.length && !same.length) console.log('숨은 공용 부품 없음')
