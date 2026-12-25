@@ -8,6 +8,7 @@ import { openRuleEntry } from './ResearchTables'
 import { go } from './router'
 import { openRecord } from './openRecord'
 import { uiShown } from './uiNames'
+import { journalRoute } from './workRecords'
 import { Empty } from './parts/Empty'
 import { Tag } from './parts/Tag'
 
@@ -35,9 +36,9 @@ const LABEL: Record<DayItem['type'], () => string> = {
 }
 
 /** 한 줄의 글 · 어디 · 여는 곳 */
-function rowOf(i: DayItem): { text: ReactNode; where: string; open(): void } {
+function rowOf(i: DayItem, date: string): { text: ReactNode; where: string; open(): void } {
   switch (i.type) {
-    case 'work': return { text: <><MarkIcon k={i.kind} />{journalTextLabel(i.text)}</>, where: i.project, open: () => go({ page: 'log', rid: i.rid }) }
+    case 'work': return { text: <><MarkIcon k={i.kind} />{journalTextLabel(i.text)}</>, where: i.project, open: () => go(journalRoute(i.rid, date)) }
     case 'update': return { text: i.title, where: i.pr ? t(`업데이트 #${i.pr}`, `Update #${i.pr}`) : t('업데이트', 'Update'), open: () => go({ page: 'settings', part: 'update', ...(i.pr && { pr: i.pr }) }) }
     case 'feedback': return { text: i.text, where: `${shown(i.kind)} · ${uiShown(i.target)}`, open: () => go({ page: 'feedback', key: i.key }) }
     case 'record': {
@@ -69,7 +70,7 @@ export function DayList({ day, weekday }: { day: DayDigest; weekday: string }) {
         ? <Empty>{t('이날 한 일 · 피드백 · 기록 · 메모가 없습니다.', 'Nothing done, no feedback, records or memos on this day.')}</Empty>
         : <ul className="day-rows">
           {day.items.map((i, n) => {
-            const r = rowOf(i)
+            const r = rowOf(i, day.date)
             return (
               <li key={n}>
                 <button className="day-row" onClick={r.open} title={typeof r.text === 'string' ? r.text : undefined}>
