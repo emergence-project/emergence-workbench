@@ -98,9 +98,10 @@ describe('맡긴 명세', () => {
     expect(draw({ ...off, run: { ...rest, now: null, hold: null } }, <EntrustSec model={model} />)).not.toContain('까지 새 조각을')
   })
   it('완료 조건마다의 결과를 보인다. 못 미친 것은 이유를, 확인하지 못한 것은 그렇다고 적는다', () => {
-    const x = { spec: P(1), state: 'left' as const, ok: 3, short: [{ id: 'C2', why: '시험이 없음' }], unread: [], user: 1, why: '2번 고친 뒤에도 못 미침: C2 시험이 없음' }
+    const x = { spec: P(1), state: 'left' as const, ok: 3, short: [{ id: 'C2', why: '시험이 없음' }], unread: [], unsure: [], user: 1, why: '2번 고친 뒤에도 못 미침: C2 시험이 없음' }
     expect(checkNote(x)).toBe('맞음 3개 · 못 미침 C2: 시험이 없음 · 사용자 확인 1개')
-    expect(checkNote({ ...x, short: [], unread: ['C4', 'C5'], user: 0, why: '확인이 2시간 안에 끝나지 않음' })).toBe('맞음 3개 · 확인 못 함 C4, C5 · 확인이 2시간 안에 끝나지 않음')
+    expect(checkNote({ ...x, short: [], unread: ['C4', 'C5'], user: 0, why: '확인이 2시간 안에 끝나지 않음' })).toBe('맞음 3개 · 확인 전 C4, C5 · 확인이 2시간 안에 끝나지 않음')
+    expect(checkNote({ ...x, state: 'user', short: [], unsure: [{ id: 'C6', why: '실제 휴대폰이 필요함' }], why: null })).toBe('맞음 3개 · 확인 못 함 C6: 실제 휴대폰이 필요함 · 사용자 확인 1개')
     expect(draw({ ...off, report: { ...span, checked: [x], to: span.until, why: '끝', read: false } }, <EntrustSec model={model} />)).toMatch(/완료 조건의 확인 1.*1 명세.*못 미침 C2.*남김/s)
   })
   it('끝나면 한 장으로 보고하고, 읽기 전에는 내 차례다 (C7)', () => {

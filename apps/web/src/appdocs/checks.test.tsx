@@ -2,11 +2,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { confirmCondition, readSpecDoc, reopenSpec, type SpecPr } from '@rw/core'
+import { confirmCondition, readSpecDoc, rejectCondition, reopenSpec, type SpecPr } from '@rw/core'
 import type { AppDocCheck, AppDocFile, AppDocs, AppDocWrite } from '../api'
 import { ABOUT_INDEX } from '../about/pages'
 import { qk } from '../queries'
-import { evidenceLinks } from './CheckList'
+import { evidenceLinks, userChecks } from './CheckList'
 import { DocView } from './DocView'
 import { docsModel } from './model'
 import { canReopen } from './Reopen'
@@ -47,6 +47,16 @@ describe('확인 항목 (C25 · C34)', () => {
     expect(['확인함', '아님', '해 볼 화면', '해 보는 방법'].map((x) => has(html, x))).toEqual([true, true, true, true])
     expect(html).toContain('href="#/library"'); expect(html).toContain('초안')
     expect(has(html, '다시 고르기')).toBe(false)
+  })
+  it('다른 에이전트가 「확인 못 함」으로 답한 조건도 같은 자리에 이유와 함께 오고, 「확인함」을 눌러야 채워진다 (명세 137)', () => {
+    const body = text('', { c1: `  - 근거: #7\n  - 확인: ${DAY} · 확인 못 함 · 실제 휴대폰이 필요함 · 앱이 연 확인 대화\n` }), html = view(body)
+    expect(['확인 못 함', '확인함', '아님', '방법 초안 받기'].map((x) => has(html, x))).toEqual([true, true, true, true])
+    expect(html).toContain('실제 휴대폰이 필요함')
+    expect(docTurns(listOf(body)).map((x) => [x.kind, x.n])).toEqual([['check', 1]])
+    const after = confirmCondition(body, readSpecDoc(body, { file: SPEC }).conditions.list[0]!, DAY)!, done = listOf(after, {}, SPEC, pressed(after, 'C1'))
+    expect([turnCount(docTurns(done)), done.docs[0]!.spec!.state]).toEqual([0, '완료'])
+    const no = rejectCondition(body, readSpecDoc(body, { file: SPEC }).conditions.list[0]!, DAY, '글자가 겹침')!
+    expect(userChecks(readSpecDoc(no, { file: SPEC })).picked.map((c) => c.id)).toEqual(['C1'])
   })
   it('방법이 없으면 초안을 받는 단추가 있다', () => expect(has(view(text(ASK)), '방법 초안 받기')).toBe(true))
   it('고칠 수 없는 앱에는 고르는 단추가 없다', () => {

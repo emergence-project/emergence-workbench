@@ -39,7 +39,7 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
     refresh: () => withRepoLock(root, () => git(root, ['fetch', 'origin', 'main'])),
     ...(gh && { stopPr: async (n: number) => { await gh(root, ['pr', 'merge', String(n), '--disable-auto']).catch(() => undefined); await gh(root, ['pr', 'ready', String(n), '--undo']) } }),
   }) : undefined
-  const checker = writer && appDocsChecker({ docs, writer, configDir: opts.configDir, chats: () => ctx.agentChats })
+  const checker = writer && appDocsChecker({ docs, writer, configDir: opts.configDir, chats: () => ctx.agentChats, accounts: () => ctx.agentChats?.doneCheck })
   if (writer && checker) repeat(app, { first: 20_000, every: 60_000, run: async () => { await writer.pump(); await checker.tick() }, onError: (e) => console.warn(`앱 문서: ${e instanceof Error ? e.message : String(e)}`) })
   /** 쓰는 길은 화면의 사용자만: 에이전트의 요청은 거절한다 */
   const user = (req: FastifyRequest) => {

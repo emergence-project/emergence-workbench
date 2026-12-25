@@ -267,7 +267,7 @@ export class Entrust {
     if (!run || !chats) return
     const at = this.now(), spent = Math.min(Math.max(0, at - (run.seen ?? at)), 5 * MIN)
     run.seen = at
-    for (const path of this.s.list) run.age[path] = (run.age[path] ?? 0) + spent
+    if (!this.resting) for (const path of this.s.list) run.age[path] = (run.age[path] ?? 0) + spent
     try {
       for (const u of chats.usage()) { const had = run.usage.find((x) => x.id === u.id); if (had) had.to = u.used; else run.usage.push({ id: u.id, name: u.name, from: u.used, to: u.used }) }
       await this.watch(run, chats)
@@ -280,12 +280,15 @@ export class Entrust {
   private settle(chats: EntrustChats): void { if (this.lost) { this.lost = false; chats.quietAll() } }
   /** 맡긴 명세를 확인하는 대화가 돌고 있나 (마지막으로 본 때) */
   private checking = false
+  /** 확인하는 대화가 한도가 풀리기를 기다리나: 그동안은 확인을 기다린 시간으로 세지 않는다. 확인은 한 번에 하나라 맡기지 않은 명세의 것도 본다 */
+  private resting = false
   /** 완료를 확인하는 대화는 앱 문서가 연다 (appDocsCheck.ts). 그 대화의 계정이 돈을 낼 수 있으면 도는 차례를 멈춘다. 사용자가 직접 말한 차례는 두고, 끝난 뒤의 멈추기(all)는 모두 멈춘다 */
   private async watch(run: Run, chats: EntrustChats, all = false): Promise<void> {
     // 앱 문서를 읽으면 GitHub에도 묻는다: 확인이 열릴 만한 때와 도는 동안에만 읽는다
     if (!all && !this.checking && !this.s.list.some((p) => (run.age[p] ?? 0) < LIMITS.check)) return
     const f = await this.io.docs().catch(() => undefined)
     if (f) this.checking = f.checks.some((r) => r.kind === 'done' && r.state === 'running' && this.s.list.includes(r.path))
+    if (f) this.resting = (await Promise.all(f.checks.map(async (r) => r.kind === 'done' && r.state === 'running' && !!r.chat && (await chats.look(r.chat)).state === 'limit'))).some(Boolean)
     for (const r of f?.checks ?? []) {
       if (r.kind !== 'done' || r.state !== 'running' || !r.chat || !this.s.list.includes(r.path)) continue
       const l = await chats.look(r.chat)

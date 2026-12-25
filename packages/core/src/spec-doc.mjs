@@ -185,6 +185,12 @@ function readTry(words, draft) {
   return { text: plain(to ? words.replace(to[0], '').replace(/(?:^|[ \t]*·)[ \t]*화면:?[ \t]*(?=·|$)/, '').trim() : words), to: to?.[1] ?? null, draft }
 }
 
+/**
+ * 앱이 연 확인 대화가 이유와 함께 「확인 못 함」으로 답한 줄: `확인: 날짜 · 확인 못 함 · 이유 · 앱이 연 확인 대화`. 이유가 없으면 확인하지 않은 줄로 읽는다.
+ * 이 답은 조건을 채우지 않는다: 사용자가 앱에서 「확인함」을 눌러야 한다. 사용자가 「아님」이라 하면 앱이 끝에 「아님」을 붙인다(doc-check.ts rejectCondition): 고치고 `아님:` 줄을 지우면 다시 확인받는다
+ */
+const isUnsure = ({ review, rejected }) => { const m = /^\d{4}-\d{2}-\d{2} · 확인 못 함 · [^·]*[\p{L}\p{N}][^·]* · 앱이 연 확인 대화( · 「아님」)?$/u.exec(review?.text ?? ''); return !!m && (!m[1] || !!rejected) }
+
 /** 완료 조건 줄. 번호(C1.)가 있는 맨 앞 수준의 줄만 조건이다. pressed = 앱에서 누른 확인 (없으면 `확인함:`을 하나도 세지 않는다) */
 function readConditions(section, left, pressed) {
   const out = []
@@ -207,7 +213,7 @@ function readConditions(section, left, pressed) {
     const v = sub[2].trim()
     // 근거는 가리키는 것이 있어야 한다: PR 번호, 주소, 파일
     if (sub[1] === '근거') { if (/#\d+|https?:\/\/|`[^`]+`|\]\([^)]+\)/.test(v)) cur.evidence = v }
-    else if (sub[1] === '확인') cur.review = { ok: ISO.test(v) && /(?:^|·)\s*맞음(?:\s|·|$)/.test(v), text: v }
+    else if (sub[1] === '확인') cur.review = { ok: ISO.test(v) && !/^\S+ · 확인 못 함(?: ·|$)/.test(v) && /(?:^|·)\s*맞음(?:\s|·|$)/.test(v), text: v } // 「확인 못 함」의 이유에 든 「맞음」은 답이 아니다
     else if (sub[1] === '확인함') { cur.confirmed = ISO.exec(v)?.[0] ?? null; if (cur.confirmed) cur.rejected = null }
     else { cur.rejected = v || null; cur.confirmed = null }
   }
@@ -217,10 +223,13 @@ function readConditions(section, left, pressed) {
     const claimed = c.confirmed && !(p && p.sum === sum && p.date === c.confirmed) ? c.confirmed : null
     if (claimed) c.confirmed = null
     // left = 옛 명세를 옮길 때 사용자 확인으로 남긴 조건: 나머지 방법은 옮길 때 끝난 것으로 보았다
-    const user = left.includes(c.id) || c.methods.includes('사용자 확인'), other = !left.includes(c.id) && (!user || c.methods.length > 1)
+    const asks = left.includes(c.id) || c.methods.includes('사용자 확인'), other = !left.includes(c.id) && (!asks || c.methods.length > 1)
+    // 다른 에이전트가 「확인 못 함」으로 답한 조건은 사용자 확인이 된다: 다시 확인시키지 않고, 누르기 전에는 채워지지 않는다. 그 답보다 먼저 누른 것은 세지 않는다
+    const unsure = other && isUnsure(c), user = asks || unsure
+    if (unsure && c.confirmed && c.confirmed < ISO.exec(c.review.text)[0]) c.confirmed = null
     // built = 사용자 확인 말고 할 것이 끝남(근거), done = 막대에 세는 줄: [x]이고 근거나 사용자 확인이 있다
     const built = !other || (c.checked && !!c.evidence)
-    return { ...c, sum, claimed, user, built, done: c.checked && built && (!user || !!c.confirmed), reviewed: !other || !!c.review?.ok }
+    return { ...c, sum, claimed, user, built, done: c.checked && built && (!user || !!c.confirmed), reviewed: !other || !!c.review?.ok || unsure }
   })
   // 번호 줄이 하나라도 있으면 나머지 줄은 설명이다 (「확인하는 조각:」 등)
   return { list, unnumbered: list.length ? 0 : unnumbered }

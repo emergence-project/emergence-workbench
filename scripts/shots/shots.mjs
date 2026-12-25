@@ -268,7 +268,7 @@ try {
       try { await seedVerification(base, researches[0].path) } catch (e) { problems.push(`${name}: 예제 블록과 작업을 넣지 못함 (${e.message})`) }
     }
     // 받아 둔 글의 목록이 앞 화면의 것(관리자 앱)으로 남지 않게 새로 연다
-    if (name.startsWith('docs-reader') || name.startsWith('docs-offline') || /^docs-(.*-(done|stuck|merged)|entrust-.*|status-text)$/.test(name) || name === 'docs-home' || name === 'about') await page.goto('about:blank')
+    if (name.startsWith('docs-reader') || name.startsWith('docs-offline') || /^docs-(.*-(done|stuck|merged|unsure)|entrust-.*|status-text)$/.test(name) || name === 'docs-home' || name === 'about') await page.goto('about:blank')
     // 앞 화면(노트 고치기)과 주소가 같아 편집기가 남지 않게 새로 연다
     if (name === 'figure-zoom') await page.goto('about:blank')
     // 앞 화면(project-edit)의 프로젝트 고치기 창이 「배치 고치기」를 가리지 않게
@@ -1225,7 +1225,7 @@ try {
       current = name
       // 처음 여는 화면은 앱을 새로 읽을 때만 정해진다: 앞 화면에서 주소만 바꾸면 홈이 열린다
       // 맡긴 명세의 답은 장면마다 다르다: 주소가 같으면 앞 장면에서 받은 것이 남는다 (뒤 장면에도)
-      if (hash === '#/' || name.startsWith('phone-docs-entrust-') || name === 'phone-docs-todo') await phone.goto('about:blank')
+      if (hash === '#/' || name.startsWith('phone-docs-entrust-') || name === 'phone-docs-check-unsure' || name === 'phone-docs-todo') await phone.goto('about:blank')
       if (name === 'phone-app-box') await phone.route(/\/api\/app-box$/, (route) => route.fulfill({ json: { state: 'cannot', chats: 0, why: options.lang === 'en' ? 'Turn it on at the computer the app runs on. This device then disconnects, and only the QR code on that computer links it again' : '앱이 도는 컴퓨터 앞에서 켜 주세요. 켜면 이 기기는 끊기고, 그 컴퓨터의 QR로만 다시 이을 수 있습니다' } }))
       if (name.startsWith('phone-env-')) { await phone.unroute(/\/api\/settings\/env-folders$/); await phone.goto('about:blank'); await phone.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: name.startsWith('phone-env-long') ? envLongShot(options.lang === 'en') : envFoldersShot(options.lang === 'en', true) })) }
       if (name === 'phone-agent-handed' && done) await showHanded(phone, done)

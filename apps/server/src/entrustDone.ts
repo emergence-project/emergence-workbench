@@ -4,7 +4,7 @@
  * - 조건의 글도, 「확인함」도, 「완료」도 여기서 적지 않는다.
  * 순수 함수다: 대화를 열고 멈추는 것은 entrust.ts가 한다
  */
-import type { SpecCondition } from '@rw/core'
+import { unsureOf, type SpecCondition } from '@rw/core'
 import type { AppDoc, AppDocs } from '@rw/core/contract/appDocs'
 import type { EntrustCheck, EntrustUnit } from '@rw/core/contract/entrust'
 import { t } from './i18n.js'
@@ -69,10 +69,11 @@ export function doneOf(doc: AppDoc, run: Ran, f: CheckFacts): Done {
 export const checkedOf = (list: readonly string[], docs: readonly AppDoc[], run: Ran, f: CheckFacts): EntrustCheck[] => list.flatMap((path) => {
   const doc = docs.find((x) => x.path === path), units = doc?.course?.units ?? []
   if (!doc?.spec || doc.spec.archived || !units.some((u) => u.units.length) || units.some((u) => u.units.length && u.state !== 'merged')) return []
-  const d = doneOf(doc, run, f), all = doc.spec.conditions.list, user = all.filter((c) => c.user && !c.confirmed && !c.rejected).length
+  const d = doneOf(doc, run, f), all = doc.spec.conditions.list, asks = all.filter((c) => c.user && !c.confirmed && !c.rejected), user = asks.length
   return [{
     spec: path, state: d.state === 'ok' ? (user ? 'user' as const : 'done' as const) : d.state === 'left' ? 'left' as const : 'wait' as const,
     ok: all.filter((c) => c.review?.ok && c.built && !c.rejected).length, short: short(doc).map((c) => ({ id: c.id, why: shortWhy(c) })), unread: unread(doc).map((c) => c.id), user,
+    unsure: asks.flatMap((c) => { const why = unsureOf(c); return why ? [{ id: c.id, why }] : [] }),
     why: d.state === 'wait' || d.state === 'left' ? d.why : null,
   }]
 })

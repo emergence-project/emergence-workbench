@@ -1,6 +1,6 @@
 // 완료의 확인에서 글을 바꾸는 함수와, 앱에서 누른 확인만 세는 규칙 (명세 133 PR 2c)
 import { describe, expect, it } from 'vitest'
-import { confirmCondition, conditionIn, rejectCondition, reopenedPath, reopenSpec, repickCondition, replayMarks, reviewKey, reviewSpec, toReview, withdrawn, withoutMarks, withoutTry } from './doc-check.js'
+import { confirmCondition, conditionIn, rejectCondition, reopenedPath, reopenSpec, repickCondition, replayMarks, reviewKey, reviewSpec, toReview, unsureOf, withdrawn, withoutMarks, withoutTry } from './doc-check.js'
 import { uncheckChanged } from './doc-edit.js'
 import { changedAfterApproval, DOC_PR, pressedLine, readPressed, readSpecDoc, type PressedOn, type SpecPr } from './spec-doc.mjs'
 
@@ -136,6 +136,73 @@ describe('확인 대화의 결과 (C22 · C23)', () => {
   it('사용자가 고쳐 문구가 바뀐 조건은 다른 에이전트의 확인도 지운다', () => {
     const now = user.replace('C1. 하나', 'C1. 하나 더')
     expect(uncheckChanged(user, now)).toBe(now.replace('[x] C1', '[ ] C1').replace('  - 확인: 2026-12-21 · 맞음\n', ''))
+  })
+})
+
+describe('확인 못 함: 실제 기기 · 실제 계정 · 사람의 눈이 필요한 조건 (명세 137)', () => {
+  const ready = doc('- [x] C1. 하나 (시험)\n  - 근거: #8\n- [x] C2. 둘 (그림)\n  - 근거: `a.png`'), both = doc('- [x] C1. 하나 (시험)\n  - 근거: #8\n- [x] C2. 둘 (그림 · 사용자 확인)\n  - 근거: `a.png`')
+  const said = (text: string, id: string, v: 'ok' | 'no' | string) => (v === 'ok' || v === 'no' ? reviewSpec(text, [{ ...pick(text, id), ok: v === 'ok', text: '다름' }], [], DAY)! : reviewSpec(text, [], [{ ...pick(text, id), text: '', unsure: v }], DAY)!)
+  const of = (text: string, p: PressedOn = {}) => { const s = read(text, p); return { state: s.state, checks: s.checks.map((c) => c.id), done: s.conditions.done } }
+  const text = said(said(ready, 'C1', 'ok'), 'C2', '휴대폰 · 실제 기기가 없음')
+  it('이유와 함께 적고, 그 조건은 사용자의 확인 항목이 된다. 다시 확인시키지 않는다', () => {
+    expect(text).toContain(`- [x] C2. 둘 (그림)\n  - 근거: \`a.png\`\n  - 확인: ${DAY} · 확인 못 함 · 휴대폰 , 실제 기기가 없음 · 앱이 연 확인 대화`)
+    expect(of(text)).toEqual({ state: '확인 기다림', checks: ['C2'], done: 1 })
+    expect(read(text).conditions.list.map(unsureOf)).toEqual([null, '휴대폰 , 실제 기기가 없음'])
+    expect(toReview(read(text))).toEqual([]); expect(withoutTry(read(text)).map((c) => c.id)).toEqual(['C2'])
+  })
+  it('사용자가 누른 기록이 있어야 채워진다. 글에만 적은 「확인함」, 다른 조건에 누른 것, 이 답보다 먼저 누른 것은 세지 않는다', () => {
+    const { text: on, pressed } = press(text, 'C2')
+    expect(of(on, pressed)).toEqual({ state: '완료', checks: [], done: 2 })
+    for (const p of [{}, { C2: null }, { C2: { ...pressed.C2!, sum: 'x' } }, { C1: pressed.C2! }] as PressedOn[]) expect(of(on, p), JSON.stringify(p)).toMatchObject({ state: '확인 기다림', checks: ['C2'] })
+    const early = on.replace(`확인함: ${DAY}`, '확인함: 2026-12-24')
+    expect(of(early, { C2: { ...pressed.C2!, date: '2026-12-24' } })).toMatchObject({ state: '확인 기다림', checks: ['C2'] })
+  })
+  it('두 조건의 답을 모두 짝지어 본다: 하나라도 못 미쳤거나, 확인 못 한 것을 누르지 않았으면 완료가 아니다', () => {
+    const all = ['ok', 'no', '기기가 없음', null] as const, closes: string[] = []
+    for (const base of [ready, both]) for (const a of all) for (const b of all) for (const p of ['', 'C1', 'C2', 'C1 C2']) {
+      let t = base
+      if (a) t = said(t, 'C1', a)
+      if (b) t = said(t, 'C2', b)
+      const on = press(t, ...p.split(' ').filter(Boolean)), s = of(on.text, on.pressed)
+      if (s.state === '완료') closes.push(`${base === both ? '둘째는 사용자 확인도' : '시험만'}: ${a} · ${b} · 누름 ${p || '없음'}`)
+    }
+    // 어긋난 조건은 [x]가 지워진다. 「확인함」을 누르면 [x]가 다시 붙지만 확인이 맞음이 아니라 닫히지 않는다
+    expect(closes).toEqual([
+      '시험만: ok · ok · 누름 없음', '시험만: ok · ok · 누름 C1', '시험만: ok · ok · 누름 C2', '시험만: ok · ok · 누름 C1 C2',
+      '시험만: ok · 기기가 없음 · 누름 C2', '시험만: ok · 기기가 없음 · 누름 C1 C2',
+      '시험만: 기기가 없음 · ok · 누름 C1', '시험만: 기기가 없음 · ok · 누름 C1 C2', '시험만: 기기가 없음 · 기기가 없음 · 누름 C1 C2',
+      '둘째는 사용자 확인도: ok · ok · 누름 C2', '둘째는 사용자 확인도: ok · ok · 누름 C1 C2',
+      '둘째는 사용자 확인도: ok · 기기가 없음 · 누름 C2', '둘째는 사용자 확인도: ok · 기기가 없음 · 누름 C1 C2',
+      '둘째는 사용자 확인도: 기기가 없음 · ok · 누름 C1 C2', '둘째는 사용자 확인도: 기기가 없음 · 기기가 없음 · 누름 C1 C2',
+    ])
+  })
+  it('이유가 비었거나 앱이 적는 꼴이 아니면 확인하지 않은 줄이다. 근거나 [x]가 없으면 사용자에게 가지 않는다', () => {
+    for (const bad of ['확인 못 함 · 앱이 연 확인 대화', '확인 못 함 ·  · 앱이 연 확인 대화', '확인 못 함 · - · 앱이 연 확인 대화', '확인 못 함 · 기기가 없음', '확인 못 함']) {
+      const t = text.replace(/확인 못 함 · .*$/m, bad)
+      expect(of(t), bad).toMatchObject({ state: '진행 중', checks: [] }); expect(toReview(read(t)).map((c) => c.id), bad).toEqual(['C2'])
+    }
+    for (const t of [text.replace('[x] C2', '[ ] C2'), text.replace('  - 근거: `a.png`\n', '')]) expect(of(t)).toMatchObject({ state: '진행 중', checks: [] })
+  })
+  it('앞선 「확인함」은 지워 다시 누르게 하고, 해 볼 방법을 함께 적는다', () => {
+    const t = reviewSpec(press(both, 'C2').text, [], [{ ...pick(both, 'C2'), text: '휴대폰에서 연다', unsure: '기기가 없음' }], DAY)!
+    expect(t).not.toContain('확인함:'); expect(t).toContain('해 보기 (초안): 휴대폰에서 연다')
+  })
+  it('「아님」이면 고친 뒤 다시 확인받고, 다시 고르면 앞의 답으로 돌아온다', () => {
+    const no = rejectCondition(text, pick(text, 'C2'), DAY, '글자가 겹침')!
+    expect(read(no)).toMatchObject({ state: '진행 중', checks: [] }); expect(read(no).conditions.list[1]).toMatchObject({ user: true, reviewed: true })
+    expect(repickCondition(no, pick(no, 'C2'))).toBe(text)
+    const fixed = no.replace(/\n  - 아님: .*/, '').replace('`a.png`', '`b.png`')
+    expect(of(fixed)).toMatchObject({ checks: [] }); expect(toReview(read(fixed)).map((c) => c.id)).toEqual(['C2'])
+  })
+  it('이유가 「맞음」으로 시작해도 맞음으로 읽지 않는다. 「아님」을 받은 뒤 고쳐도 같다', () => {
+    const t = said(said(ready, 'C1', 'ok'), 'C2', '맞음 여부를 휴대폰에서 봐야 함')
+    expect(read(t).conditions.list[1]).toMatchObject({ review: { ok: false }, user: true, done: false }); expect(of(t).state).toBe('확인 기다림')
+    const fixed = rejectCondition(t, pick(t, 'C2'), DAY, '다름')!.replace(/\n  - 아님: .*/, '')
+    expect(of(fixed)).toMatchObject({ state: '진행 중' }); expect(toReview(read(fixed)).map((c) => c.id)).toEqual(['C2'])
+  })
+  it('옛 답은 전과 같이 읽는다', () => {
+    const one = (l: string) => { const c = read(doc(`- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: ${l}`)).conditions.list[0]!; return [c.review!.ok, c.reviewed, c.user, c.done] }
+    for (const [l, ok] of [['2026-12-21 · 맞음', true], ['2026-12-21 · 맞음 · 앱이 연 확인 대화', true], ['맞음', false], ['2026-12-21 · 어긋남 · 옛것 · 앱이 연 확인 대화', false], ['2026-12-21 · 기기에서 확인 못 함', false]] as const) expect(one(l), l).toEqual([ok, ok, false, true])
   })
 })
 

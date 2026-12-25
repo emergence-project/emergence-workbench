@@ -1,7 +1,10 @@
 // 완료를 확인하는 대화 (명세 133 PR 2c): 언제 열고, 답을 어떻게 읽고, 실패하면 어떻게 되는가 (C22 · C23 · C48)
 import { readSpecDoc, type SpecPr } from '@rw/core'
+import type { NewChatBody } from '@rw/core/contract/agentChats'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { appDocsChecker, type CheckDeps } from './appDocsCheck.js'
 import { askedOf, donePrompt, nextDone, readDone } from './appDocsDone.js'
+import type { DocChats } from './appDocsWrite.js'
 import { DAY, fixture, SPEC, specText, type Fixture } from './appDocsWrite.fixture.js'
 
 vi.setConfig({ testTimeout: 30_000 })
@@ -118,12 +121,88 @@ it('이 컴퓨터의 경로가 든 결과는 저장소에 적지 않고 실패�
   expect((await a.docs.list()).writes).toEqual([])
 })
 
+describe('확인 못 함 (명세 137)', () => {
+  beforeEach(() => begin())
+  it('이유를 글에 적고 사용자의 확인 항목으로 보낸다. 맡은 대화에는 어긋났다고 알리지 않고, 다시 확인하지도 않는다', async () => {
+    f.claims.push(f.claim({ id: 'c1', pr: 50 }))
+    await a.checker.tick()
+    expect(f.made[0]!.text).toContain('"C1: 확인 못 함 — ')
+    f.answer('made-1', `C1: 맞음\nC2: 확인 못 함 — 휴대폰에서 봐야 함\nTRY C2: 휴대폰에서 목록을 연다${END}`); await a.checker.tick(); await settle()
+    expect(f.onMain(SPEC)).toContain(`- [x] C2. 둘 (그림)\n  - 근거: \`a.png\`\n  - 확인: ${DAY} · 확인 못 함 · 휴대폰에서 봐야 함 · 앱이 연 확인 대화\n  - 해 보기 (초안): 휴대폰에서 목록을 연다`)
+    expect(await spec()).toMatchObject({ state: '확인 기다림', checks: [{ id: 'C2' }], conditions: { done: 1 } })
+    wait(24 * 60); await a.checker.tick()
+    expect(f.sent).toEqual([]); expect(f.made).toHaveLength(1); expect(row()).toMatchObject({ state: 'done' })
+  })
+  it('사용자가 화면에서 「확인함」을 눌러야 완료다. 에이전트가 글에 적은 「확인함」으로는 닫히지 않는다', async () => {
+    await a.checker.tick(); f.answer('made-1', `C1: 맞음\nC2: 확인 못 함 — 휴대폰에서 봐야 함${END}`); await a.checker.tick(); await settle()
+    const sum = (await spec()).conditions.list[1]!.sum, was = f.onMain(SPEC)
+    f.mainChanged(SPEC, was.replace('앱이 연 확인 대화\n\n', `앱이 연 확인 대화\n  - 확인함: ${DAY} · 사용자가 누름\n\n`)); fetch()
+    expect((await spec()).conditions.list[1]).toMatchObject({ claimed: DAY, confirmed: null })
+    expect((await spec()).state).toBe('확인 기다림')
+    await a.writer.do({ op: 'confirm', path: SPEC, id: 'C2', sum }); await settle(); fetch()
+    expect((await spec()).state).toBe('완료')
+  })
+})
+
+describe('돈과 한도 (명세 137)', () => {
+  type Port = NonNullable<ReturnType<NonNullable<CheckDeps['accounts']>>>
+  let paid: ReturnType<Port['paid']>, rest: ReturnType<Port['rest']>, opened: { b: NewChatBody; link: unknown }[]
+  const make = () => appDocsChecker({ docs: a.docs, writer: a.writer, configDir: f.config, now: () => new Date(Date.parse(`${DAY}T12:00:00`) + f.st.later), accounts: () => ({ paid: () => paid, rest: () => rest }), chats: (): DocChats => ({
+    get: (id) => f.rows.get(id)!, send: () => {}, specClaims: async () => ({ claims: [], at: null, error: null }),
+    create: (b, link) => { opened.push({ b, link }); const c = { id: `k${opened.length}`, state: 'running' as const, items: [] }; f.rows.set(c.id, c); return c },
+  }) })
+  const only = (c: ReturnType<typeof make>) => c.rows().filter((r) => r.kind === 'done')
+  beforeEach(() => { begin({ [SPEC]: ready(), [SECOND]: ready() }); paid = undefined; rest = undefined; opened = [] })
+  it('돈이 들 수 있는 계정이면 대화를 열지 않고 명세마다 이유를 남긴다. 저절로 다시 열지 않고, 사용자가 누르면 연다', async () => {
+    paid = { why: '추가 사용량이 켜져 있음' }
+    let c = make(); await c.tick(); wait(24 * 60); await c.tick(); c = make(); await c.tick()
+    expect(opened).toEqual([])
+    expect(only(c).map((r) => [r.path, r.state, r.chat, r.error])).toEqual([SPEC, SECOND].map((p) => [p, 'failed', null, '돈이 들 수 있어 확인하는 대화를 열지 않음: 추가 사용량이 켜져 있음']))
+    await c.start({ kind: 'done', path: SPEC })
+    expect(opened).toMatchObject([{ b: { write: 'read' }, link: { typed: true } }])
+    expect(only(c).filter((r) => r.path === SPEC)).toMatchObject([{ state: 'running', chat: 'k1' }])
+  })
+  it('새로 읽는 동안은 기다리고, 돈이 들지 않으면 연다. 10분이 지나도 모르면 돈이 드는 쪽으로 본다', async () => {
+    paid = { why: '확인하지 못함', asking: true }
+    const c = make(); await c.tick(); wait(5); await c.tick()
+    expect([opened.length, only(c).length]).toEqual([0, 0])
+    paid = undefined; wait(1); await c.tick()
+    expect(opened).toMatchObject([{ link: undefined }])
+    f.rows.set('k1', { id: 'k1', state: 'idle', items: [{ kind: 'text', at: DAY, text: OK }] }); paid = { why: '확인하지 못함', asking: true }
+    await c.tick(); wait(9); await c.tick(); expect(only(c)).toHaveLength(1)
+    wait(1); await c.tick()
+    expect(only(c)).toMatchObject([{ state: 'done' }, { path: SECOND, state: 'failed', error: expect.stringContaining('확인하지 못함') }]); expect(opened).toHaveLength(1)
+  })
+  it('한도에 걸려 끊긴 확인은 실패도 어긋남도 아니다. 앱이 다시 켜져도 기다리고, 이은 뒤의 답을 읽는다', async () => {
+    let c = make(); await c.tick()
+    f.rows.set('k1', { id: 'k1', state: 'error', items: [{ kind: 'text', at: DAY, text: 'C1: 맞음\nC2: 어긋남 — 아직 보는 중' }] }); rest = 'wait'
+    await c.tick(); wait(5 * 60); c = make(); await c.tick()
+    expect(only(c)).toMatchObject([{ state: 'running', error: null }]); expect(opened).toHaveLength(1)
+    expect((await spec()).conditions.list.map((x) => x.review)).toEqual([null, null])
+    rest = undefined; f.rows.set('k1', { id: 'k1', state: 'idle', items: [...f.rows.get('k1')!.items, { kind: 'text', at: DAY, text: OK }] })
+    await c.tick(); expect((await spec()).state).toBe('완료')
+  })
+  it('되풀이 한도에 걸리거나 돈 때문에 잇지 못하면 그 이유로 한 번 실패한다', async () => {
+    const c = make(); await c.tick()
+    f.rows.set('k1', { id: 'k1', state: 'error', items: [] }); rest = { why: '고친 것 없이 3번 되풀이함' }
+    await c.tick(); expect(only(c)[0]).toMatchObject({ path: SPEC, state: 'failed', error: '고친 것 없이 3번 되풀이함' })
+    expect((await spec()).conditions.list.every((x) => x.checked && !x.review)).toBe(true)
+  })
+})
+
 describe('답과 차례', () => {
   const read = (text: string, prs: SpecPr[] = []) => readSpecDoc(text, { file: SPEC, prs })
   const asked = askedOf(read(ready()))
   it('마지막으로 말한 결과를 읽고, 모르는 말과 빠진 조건은 받지 않는다', () => {
     expect(readDone('- **C1**: 어긋남 — 아직\nC1: 맞음\n`C2`: 어긋남', asked)!.results).toMatchObject([{ id: 'C1', ok: true }, { id: 'C2', ok: false, text: '이유를 적지 않음' }])
     for (const bad of ['', 'C1: 맞음', 'C1: 맞음\nC2: 맞음직함', 'C1: 맞음\nC2: 모름', 'C1: 맞음\nC20: 맞음']) expect(readDone(bad, asked), bad).toBeNull()
+  })
+  it('「확인 못 함」은 이유가 있을 때만 받고, 맞음이나 어긋남으로 세지 않는다', () => {
+    const got = readDone('C1: 맞음\nC2: 확인 못 함 — 실제 기기가 필요함\nTRY C2: 폰에서 연다', asked)!
+    expect(got.results.map((r) => r.id)).toEqual(['C1']); expect(got.tries).toMatchObject([{ id: 'C2', unsure: '실제 기기가 필요함', text: '폰에서 연다' }])
+    for (const bad of ['C2: 확인 못 함', 'C2: 확인 못 함 —', 'C2: 확인 못 함 — .', 'C2: 맞음\nC2: 확인 못 함', 'C2: 확인 못 함직 — 가']) expect(readDone(`C1: 맞음\n${bad}`, asked), bad).toBeNull()
+    // 마지막 말을 읽는다
+    expect(readDone('C1: 맞음\nC2: 확인 못 함 — 폰\nC2: 어긋남 — 없음', asked)).toMatchObject({ results: [{ ok: true }, { ok: false, text: '없음' }], tries: [] })
   })
   it('조건과 PR만 주고 명세의 방법은 주지 않는다', () => {
     const text = donePrompt(read(ready(), [{ number: 8, branch: 'x', state: 'merged', files: ['a.ts', SPEC], date: '2026-12-24' }]), asked, 'abc1234', () => 'RULES')

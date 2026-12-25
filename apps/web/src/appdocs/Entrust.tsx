@@ -117,11 +117,12 @@ function Report({ model, r, busy = false, onRead }: { model: DocsModel; r: Entru
   </Sec>
 }
 const CHECKED = { done: t('모두 맞음', 'All met'), user: t('사용자 확인만 남음', 'Only your check is left'), wait: t('확인하는 중', 'Being checked'), left: t('남김', 'Left') }
-/** 명세 하나의 완료 조건: 맞음의 수, 못 미친 것과 이유, 확인하지 못한 것, 사용자가 확인할 것 */
+/** 명세 하나의 완료 조건: 맞음의 수, 못 미친 것과 이유, 확인이 끝나지 않은 것, 사용자가 확인할 것(다른 에이전트가 「확인 못 함」으로 답한 것은 이유도) */
 export const checkNote = (x: EntrustCheck): string => [
   t(`맞음 ${x.ok}개`, `${x.ok} met`),
   ...x.short.map((c) => t(`못 미침 ${c.id}: ${c.why}`, `Short ${c.id}: ${c.why}`)),
-  x.unread.length > 0 && t(`확인 못 함 ${x.unread.join(', ')}`, `Not checked ${x.unread.join(', ')}`),
+  x.unread.length > 0 && t(`확인 전 ${x.unread.join(', ')}`, `Not checked yet ${x.unread.join(', ')}`),
+  ...x.unsure.map((c) => t(`확인 못 함 ${c.id}: ${c.why}`, `Could not check ${c.id}: ${c.why}`)),
   x.user > 0 && t(`사용자 확인 ${x.user}개`, `${x.user} for you to check`),
   // 못 미친 이유는 조건마다 이미 적었다
   x.unread.length > 0 || !x.short.length ? x.why : null,

@@ -64,6 +64,11 @@ export interface CheckDeps {
   writer: Pick<AppDocsWriter, 'compared' | 'reviewed' | 'approveWords'>
   configDir: string
   chats: () => DocChats | undefined
+  /**
+   * 완료를 확인하는 대화의 계정과 한도 (agentEntrust.ts doneCheck). 판정은 이어서 할 계정의 것이다 (nextAccounts.ts whyOwn): 모르는 계정은 돈이 드는 쪽이다.
+   * paid = 돈이 들 수 있는 이유 (asking = 새로 읽는 중이라 풀릴 수 있다), rest = 한도에 걸려 멈췄나: wait = 풀리면 앱이 이어 간다, why = 더 잇지 않는 이유
+   */
+  accounts?: () => { paid(): { why: string; asking?: true } | undefined; rest(chat: string): 'wait' | { why: string } | undefined } | undefined
   changed?: () => void
   now?: () => Date
 }
@@ -82,11 +87,13 @@ export function appDocsChecker(d: CheckDeps) {
     d.changed?.()
   }
   const wire = ({ from: _f, commit: _c, text: _t, tries: _n, key: _k, asked: _a, ...r }: Row): AppDocCheck => r
-  const ask = (o: Pick<Row, 'kind' | 'path'> & Partial<Row>, prompt: string, title: string): Row => {
+  const rowOf = (o: Pick<Row, 'kind' | 'path'> & Partial<Row>): Row => ({ id: crypto.randomUUID(), state: 'running', chat: null, at: now().toISOString(), words: null, hash: null, files: [], impact: null, error: null, from: null, commit: '', text: '', tries: 0, key: '', asked: { review: [], tries: [] }, ...o })
+  /** typed = 사용자가 화면에서 직접 시켰다 */
+  const ask = (o: Pick<Row, 'kind' | 'path'> & Partial<Row>, prompt: string, title: string, typed = false): Row => {
     const chats = d.chats()
     if (!chats) throw new WorkbenchError(404, t('에이전트 대화를 쓸 수 없습니다', 'Agent conversations are not available'))
-    const r: Row = { id: crypto.randomUUID(), state: 'running', chat: null, at: now().toISOString(), words: null, hash: null, files: [], impact: null, error: null, from: null, commit: '', text: '', tries: 0, key: '', asked: { review: [], tries: [] }, ...o }
-    r.chat = chats.create({ rid: APP_RID, text: prompt, title: title.slice(0, 120), write: 'read' }).id
+    const r = rowOf(o)
+    r.chat = chats.create({ rid: APP_RID, text: prompt, title: title.slice(0, 120), write: 'read' }, ...(typed ? [{ typed }] : [])).id
     store.rows.push(r)
     save()
     return r
@@ -133,12 +140,18 @@ export function appDocsChecker(d: CheckDeps) {
 
   // ---------- 완료의 확인 ----------
   const doneRows = () => store.rows.filter((r) => r.kind === 'done')
-  const doneAsk = (p: string, spec: SpecDoc, commit: string): Row => {
+  /** 앞의 글을 확인하다 실패한 줄은 이제 쓰이지 않는다 */
+  const onlyDone = (r: Row) => { store.rows = store.rows.filter((x) => x === r || x.kind !== 'done' || x.path !== r.path || x.state === 'running'); save() }
+  const doneAsk = (p: string, spec: SpecDoc, commit: string, typed: boolean): Row => {
     const asked = askedOf(spec), name = path.posix.basename(p, '.md')
-    const r = ask({ kind: 'done', path: p, commit, asked, key: doneKey(spec, asked) }, donePrompt(spec, asked, commit, RULES), asked.review.length ? t(`완료 확인: ${name}`, `Completion check: ${name}`) : t(`해 볼 방법: ${name}`, `How to try: ${name}`))
-    // 앞의 글을 확인하다 실패한 줄은 이제 쓰이지 않는다
-    store.rows = store.rows.filter((x) => x === r || x.kind !== 'done' || x.path !== p || x.state === 'running'); save()
+    const r = ask({ kind: 'done', path: p, commit, asked, key: doneKey(spec, asked) }, donePrompt(spec, asked, commit, RULES), asked.review.length ? t(`완료 확인: ${name}`, `Completion check: ${name}`) : t(`해 볼 방법: ${name}`, `How to try: ${name}`), typed)
+    onlyDone(r)
     return r
+  }
+  /** 돈이 들 수 있어 열지 않은 확인: 대화 없이 이유만 남긴다. 실패한 확인처럼 저절로 다시 열지 않고, 사용자가 「다시 확인」을 누르면 연다 */
+  const doneRefuse = (p: string, spec: SpecDoc, why: string) => {
+    const asked = askedOf(spec), r = rowOf({ kind: 'done', path: p, state: 'failed', asked, key: doneKey(spec, asked), error: t(`돈이 들 수 있어 확인하는 대화를 열지 않음: ${why}`, `The check was not opened, because it could cost money: ${why}`).slice(0, 1000) })
+    store.rows.push(r); onlyDone(r)
   }
   /** 확인한 결과를 글에 적는다. 그사이 조건이나 근거가 바뀌었으면 적지 않는다: 새 글로 다시 확인한다 */
   async function recordDone(r: Row): Promise<void> {
@@ -149,7 +162,7 @@ export function appDocsChecker(d: CheckDeps) {
     r.state = 'done'; r.error = null
     save()
   }
-  /** 사용자가 다시 시켰거나, 해 볼 방법의 초안을 청했다 */
+  /** 사용자가 다시 시켰거나, 해 볼 방법의 초안을 청했다. 사용자가 직접 시킨 일은 돈으로 막지 않는다: 앱 고치기 대화의 계정은 사용자가 골랐다 */
   async function doneNow(p: string): Promise<AppDocCheck> {
     const cur = await d.docs.now(p), spec = cur?.doc?.spec
     if (!cur || !spec) throw new WorkbenchError(404, t('앱 문서에 없는 글입니다', 'Not in the app documents'))
@@ -158,9 +171,11 @@ export function appDocsChecker(d: CheckDeps) {
     if (!asked.review.length && !asked.tries.length) throw new WorkbenchError(409, t('지금 확인할 조건이 없습니다', 'No condition needs a check now'))
     // 답은 받았는데 적지 못한 것이면 적기만 다시 한다
     if (had?.state === 'failed' && had.impact !== null && had.key === doneKey(spec, asked)) { await recordDone(had); return wire(had) }
-    return wire(doneAsk(p, spec, cur.commit))
+    return wire(doneAsk(p, spec, cur.commit, true))
   }
-  /** 근거가 다 붙은 명세 하나의 확인을 연다 */
+  /** 확인을 열 계정의 추가 사용량을 새로 읽기 시작한 때 */
+  let reading: number | undefined
+  /** 근거가 다 붙은 명세 하나의 확인을 연다. 돈이 들 수 있는 계정이면 열지 않고 이유를 남긴다. 모르면 PAUSE까지 새로 읽고, 그래도 모르면 돈이 드는 쪽으로 본다 */
   async function doneNext(list: AppDocs): Promise<number> {
     const { open, wait, lost } = nextDone(list, doneRows()), later = now().getTime() + OTHERS
     for (const r of doneRows().filter((x) => lost.includes(x.id))) fail(r, t('확인한 결과가 글에 남지 않았습니다', 'The result of the check did not stay in the doc'))
@@ -169,9 +184,13 @@ export function appDocsChecker(d: CheckDeps) {
     for (const x of open) {
       // 다른 컴퓨터의 앱이 확인한 결과를 이미 올렸다
       if ((await d.docs.prsOn(x.path)).some((p) => p.title.endsWith(REVIEWED_TITLE))) { wake = later; continue }
-      doneAsk(x.path, x.spec, list.commit ?? '')
+      const no = d.accounts?.()?.paid(), at = now().getTime()
+      if (no?.asking && at - (reading ??= at) < PAUSE) return at
+      if (no) { doneRefuse(x.path, x.spec, no.why); continue }
+      doneAsk(x.path, x.spec, list.commit ?? '', false)
       break
     }
+    reading = undefined
     return wake
   }
 
@@ -201,6 +220,10 @@ export function appDocsChecker(d: CheckDeps) {
   const fail = (r: Row, why: string) => { r.state = 'failed'; r.error = why.slice(0, 1000); if (r.kind === 'compare' || r.kind === 'done') r.at = now().toISOString(); save() }
 
   async function read(r: Row): Promise<void> {
+    // 한도에 걸려 끊긴 확인은 실패가 아니다: 풀리면 앱이 이어 가고(agentNextChats.ts, 되풀이 한도도 거기 있다), 이은 뒤의 답을 읽는다
+    const rest = r.kind === 'done' && r.chat ? d.accounts?.()?.rest(r.chat) : undefined
+    if (rest === 'wait') return
+    if (rest) return fail(r, rest.why)
     const said = answerOf(r)
     if (said === undefined) return
     if (said === null) return fail(r, t('에이전트가 답을 마치지 못했습니다', 'The agent did not finish its answer'))
