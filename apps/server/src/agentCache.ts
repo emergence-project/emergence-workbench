@@ -82,13 +82,22 @@ const LEAN_MARKS = ['lakefile.lean', 'lakefile.toml', 'lean-toolchain']
 const LEAN_SKIP = new Set(['node_modules', 'build', 'dist', 'venv', '__pycache__'])
 const LEAN_DEPTH = 3, LEAN_SCAN = 400
 export function isLeanProject(repo: string): boolean {
-  let left = LEAN_SCAN
-  const look = (dir: string, depth: number): boolean => {
-    if (left-- <= 0) return false
-    let entries: fs.Dirent[]
-    try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { return false }
-    if (entries.some((e) => (e.isFile() || e.isSymbolicLink()) && LEAN_MARKS.includes(e.name))) return true
-    return depth < LEAN_DEPTH && entries.some((e) => e.isDirectory() && !e.name.startsWith('.') && !LEAN_SKIP.has(e.name) && look(path.join(dir, e.name), depth + 1))
+  // 너비 우선: 넓은 폴더 하나가 셀 몫을 다 써서 얕은 Lean 폴더를 가리지 않게
+  let level = [repo], left = LEAN_SCAN
+  for (let depth = 0; depth <= LEAN_DEPTH && level.length; depth++) {
+    const next: string[] = []
+    for (const dir of level) {
+      if (left-- <= 0) return false
+      let entries: fs.Dirent[]
+      try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { continue }
+      if (entries.some((e) => (e.isFile() || e.isSymbolicLink()) && LEAN_MARKS.includes(e.name))) return true
+      for (const e of entries) if (e.isDirectory() && !e.name.startsWith('.') && !LEAN_SKIP.has(e.name)) next.push(path.join(dir, e.name))
+    }
+    level = next
   }
-  return look(repo, 0)
+  return false
 }
+
+/** 사용자의 말에 Lean이 나오는지: 아직 Lean이 없는 저장소에서 처음 Lean을 놓는 차례 (lake init · Mathlib 받기)에도 Lake 문단을 준다.
+ *  대화를 여는 말에만 듣는다 (안내는 대화를 열 때 한 번 만든다) */
+export const mentionsLean = (text: string): boolean => /\b(lean4?|lake(file)?|mathlib4?)\b/i.test(text)

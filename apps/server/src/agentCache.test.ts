@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { agentCacheDir, isLeanProject, KEEP, leanDirFor, leanEnv } from './agentCache.js'
+import { agentCacheDir, isLeanProject, KEEP, leanDirFor, leanEnv, mentionsLean } from './agentCache.js'
 import { sandboxBrief, sandboxFor, type SandboxInput } from './agentSandbox.js'
 
 // 명세 125 PR 2: 격리된 연구 대화의 Lean 꾸러미 폴더. 저장소가 바뀐 경우는 agentRunnerLean.test.ts 가 실행기를 거쳐 본다
@@ -121,5 +121,14 @@ describe.skipIf(process.platform === 'win32')('Lean 꾸러미 폴더', () => {
     const tooDeep = mk('lp-far', 'a', 'b', 'c', 'd'); fs.writeFileSync(path.join(tooDeep, 'lakefile.lean'), '')
     const hidden = mk('lp-hidden', 'node_modules', 'x'); fs.writeFileSync(path.join(hidden, 'lakefile.lean'), '')
     expect([isLeanProject(path.join(tmp, 'lp-deep')), isLeanProject(path.join(tmp, 'lp-far')), isLeanProject(path.join(tmp, 'lp-hidden'))]).toEqual([true, false, false])
+    // 넓은 폴더가 앞에 있어도 얕은 Lean 폴더를 찾는다
+    for (let i = 0; i < 450; i++) mk('lp-wide', 'archive', `d${i}`)
+    fs.writeFileSync(path.join(mk('lp-wide', 'lean'), 'lakefile.lean'), '')
+    expect(isLeanProject(path.join(tmp, 'lp-wide'))).toBe(true)
+  })
+
+  it('사용자의 말에 Lean이 나오면 안다', () => {
+    expect(['Lean 프로젝트를 만들어 줘', 'mathlib4 받아', 'lakefile 만들어', 'set up Lean4'].map(mentionsLean)).toEqual([true, true, true, true])
+    expect(['노트를 고쳐 줘', 'cleanup the plot'].map(mentionsLean)).toEqual([false, false])
   })
 })

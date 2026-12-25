@@ -6,9 +6,7 @@ import path from 'node:path'
 import { CENTRAL_RID, DEBATE_RID, type Reviewer } from '@rw/core/contract/agentChats'
 import type { AskQuestion, Chat, ChatItem, ImageIn } from '@rw/core/contract/agentChats'
 import { ASK_TOOL, closedMessage, questionsOf, toolAnswers } from './agentQuestions.js'
-import { isLeanProject } from './agentCache.js'
-/** 아직 Lean이 없는 저장소에서 처음 Lean을 놓는 차례 (lake init · Mathlib 받기)에도 격리 안내의 Lake 문단을 준다 */
-const LEAN_WORDS = /\b(lean4?|lake|mathlib)\b/i
+import { isLeanProject, mentionsLean } from './agentCache.js'
 export { answerQuestions } from './agentQuestions.js'
 import { boxedClone } from './appBox.js'
 import { inGitBox } from './gitBox.js'
@@ -332,7 +330,7 @@ export abstract class AgentChatsRun extends AgentChatsBase {
         extraDirs: app ? [] : this.deps.extraDirs(),
         brief: (app
           ? appBriefFor({ branch: c.branch ?? '', boxed: !!c.worktree && boxedClone(c.worktree) && (c.agent ?? 'claude-code') === 'claude-code', write: c.write, mode, ...(app.profile?.id && { other: app.profile }), feedback: !!c.feedback, agent: c.agent, parent: !!c.parent, place, ...(c.screen && { screen: true }), ...guideOf(c.feedback ? 'feedback' : 'app') })
-          : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place, boxed: sandboxReady().ready, asked: !!c.asked, lean: isLeanProject(p.repo) || LEAN_WORDS.test(prompt), ...guideOf(c.rid === CENTRAL_RID || c.rid === DEBATE_RID ? 'central' : 'project', p.repo) }))
+          : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place, boxed: sandboxReady().ready, asked: !!c.asked, lean: isLeanProject(p.repo) || mentionsLean(prompt), ...guideOf(c.rid === CENTRAL_RID || c.rid === DEBATE_RID ? 'central' : 'project', p.repo) }))
           + (needsTitle(c) ? `\n${TITLE_BRIEF}` : ''), // 첫 줄 제목이면 첫 답 끝에 한 번 짓기 (12/2, agentChatTitle.ts)
         write: c.write,
         ...(app ? { appChat: c.id } : c.rid === CENTRAL_RID && { central: true }), ...(c.rid !== CENTRAL_RID && { chat: c.id }), env,
