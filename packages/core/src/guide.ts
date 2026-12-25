@@ -75,9 +75,10 @@ export function inAppGuide(o: { branch: GuideBranch; app: readonly GuideFile[]; 
   if (o.repo) parts.push('## 저장소 규칙', ...ownRepo, ...(o.repo.length || ownRepo.length ? layer(o.repo) : ['(이 저장소에는 AGENTS.md가 없다)']))
   if (o.forms) parts.push(`## 양식\n\n${layerFile(o.forms)}`)
   const more = [
-    o.branch === 'use' ? '- 앱 소개의 다른 절: MCP `about`' : '- 고칠 파일의 소개 절: `pnpm agent:about <파일>`',
+    // 앱을 쓰는 대화는 도구 안내(MCP)에서 `about`을 이미 받는다
+    ...(o.branch === 'use' ? [] : ['- 고칠 파일의 소개 절: `pnpm agent:about <파일>`']),
     ...(o.skills ?? []).map((s) => `- 스킬 \`${s.name}\`: ${s.description}`),
   ]
-  parts.push(`## 더 읽을 것\n\n${more.join('\n')}`)
+  if (more.length) parts.push(`## 더 읽을 것\n\n${more.join('\n')}`)
   return `${parts.join('\n\n')}\n`
 }
