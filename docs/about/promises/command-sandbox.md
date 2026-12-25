@@ -63,6 +63,7 @@ was: [agents/command-sandbox]
   - 앱 고치기 대화에서 [보호 경로](#/about/agents/agent-guides)는 읽기만 합니다. 고치기를 묻지 않아 확인 카드가 뜨지 않기 때문입니다. 보호 경로를 고칠 일은 Claude 대화에 맡깁니다.
   - 원격 저장소의 로그인에는 닿지 않게 합니다. 강제 푸시와 원격 main 지우기를 명령 글로 거절하는 판정이 Codex에는 없기 때문입니다. 로그인 파일(SSH 열쇠 · `gh` · git · 키체인)은 읽지 못하고, 로그인에 쓰는 환경 변수는 명령에 넘기지 않습니다.
   - Claude 대화와 다른 것: `.git`은 읽기만 하고 커밋은 앱의 도구 `commit_files`가 합니다(저장소의 훅은 돌지 않고 올리지 않습니다). 이 도구는 대화가 읽는 폴더만 읽고, 파일만 받고, 다른 대화가 고치는 중인 파일은 거절하고, 이 대화가 고친 기록이 없는 파일은 이름을 알립니다. 안쪽 저장소의 `.git`은 읽지 못합니다. 작업 폴더를 품은 「읽기와 수정」 폴더는 읽기만 합니다.
+  - 작업 폴더와 「읽기와 수정」 폴더 안에서 폴더의 이름을 바꾸거나 폴더를 지우지 못합니다. 파일은 됩니다. 안쪽 저장소의 `.git`을 막으면 Codex가 폴더 옮기기까지 함께 막기 때문입니다. 에이전트에게는 빌드 결과처럼 지울 폴더를 임시 폴더에 두라고 미리 알립니다.
   - 접속은 환경의 네트워크를 따릅니다. 사이트마다 묻지 못해, 같은 환경의 Claude 대화가 묻지 않고 접속하는 곳만 대화를 열 때 엽니다. 폴더와 사이트는 Claude 대화처럼 `env_request` 카드로 청하고, 허락하면 다시 열 때 들어갑니다. Claude 대화보다 좁은 곳은 이렇습니다.
     - 「웹 보기」가 꺼졌으면 사이트를 모두 막습니다. Claude 대화는 사이트마다 묻습니다. 이때는 사이트 카드도 뜨지 않습니다.
     - 내부 네트워크의 다른 기기는 늘 막습니다. Claude 대화는 한 번씩 묻습니다.
@@ -150,6 +151,7 @@ was: [agents/command-sandbox]
   - In app-fixing conversations the [protected paths](#/about/agents/agent-guides) are read only, because edits do not ask and so no confirmation card would open. Give a change to a protected path to a Claude conversation.
   - Sign-ins for remote repositories are kept out of reach, because Codex does not have the verdict that refuses a force push or deleting the remote main by reading the command. Sign-in files (SSH keys, `gh`, git, the keychain) cannot be read, and environment variables used for signing in are not passed to commands.
   - Differences from Claude conversations: `.git` is read only, and the app's `commit_files` tool commits (the repository's hooks do not run and nothing is pushed). The tool reads only the folders the conversation reads, takes files only, refuses files another conversation is editing, and names the files this conversation has no record of editing. The `.git` of an inner repository cannot be read. A "Read and edit" folder that contains the work folder is read only.
+  - Folders inside the work folder and "Read and edit" folders cannot be renamed or deleted; files can. When the `.git` of inner repositories is closed, Codex also blocks moving folders. The agent is told in advance to keep folders it will delete, such as build output, in its temporary folder.
   - Connections follow the environment's network. Codex cannot ask per site, so when the conversation opens the app opens only what a Claude conversation of the same environment reaches without asking. Folders and sites are asked for with an `env_request` card as in Claude conversations, and what you allow is in place when the conversation reopens. It is narrower than a Claude conversation here:
     - With Web off, every site is blocked, and no site card opens. A Claude conversation asks per site.
     - Other devices on the local network are always blocked. A Claude conversation asks each time.

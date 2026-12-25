@@ -8,7 +8,7 @@ import { PassThrough } from 'node:stream'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { MCP_NAME } from './agentPolicy.js'
 import { sandboxFor } from './agentSandbox.js'
-import { CODEX_PROFILE, codexBoxArgs, codexBoxBrief, codexBoxed, codexBoxFor, MCP_LEFT, ownConfig, remoteLogin, UNBOXED, unboxedWhy } from './codexBox.js'
+import { CODEX_PROFILE, codexBoxArgs, codexBoxBrief, codexBoxed, codexBoxFor, MCP_LEFT, ownConfig, PROBE, probeHeld, remoteLogin, UNBOXED, unboxedWhy } from './codexBox.js'
 import { accessAt, codexProfile, toml, type CodexProfile } from './codexProfile.js'
 import { commitable, commitInBox } from './codexCommit.js'
 import { wallBrief, wallFor } from './envFolders.js'
@@ -115,6 +115,8 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
     expect(toml({ 'a b': ['x"y', true, 3] })).toBe('{ "a b" = ["x\\"y", true, 3] }')
     expect(codexBoxArgs({}, ['TOKEN'], { TMPDIR: '/t' }, true).filter((x) => x !== '-c')).toEqual([`default_permissions="${CODEX_PROFILE}"`, `permissions={ "${CODEX_PROFILE}" = {  } }`, 'features.network_proxy=true', 'features.plugins=false', 'features.apps=false', expect.stringMatching(/^shell_environment_policy=\{ "inherit" = "all", "exclude" = \["TOKEN", .*"SSH_AUTH_SOCK".*\], "set" = \{ "TMPDIR" = "\/t" \} \}$/)])
     expect(codexBoxBrief({ app: false, readOnly: false, net: { sites: [], search: false }, ask: true, folders: '' })).toContain('commit_files')
+    // 폴더 옮기기 · 지우기가 막히는 한계를 미리 알린다. 읽기만 하는 대화에는 쓸 폴더가 없어 적지 않는다
+    expect([false, true].map((readOnly) => codexBoxBrief({ app: false, readOnly, net: { sites: [], search: false }, ask: true, folders: '' }).includes('cannot be renamed or deleted'))).toEqual([true, false])
     const say = (net: OpenNet, ask = true, app = false) => codexBoxBrief({ app, readOnly: false, net, ask, folders: '' })
     expect(say({ sites: '*', search: true })).toContain('public sites')
     expect(say({ sites: ['example.org'], search: false })).toMatch(/only these sites: example\.org\. For another site: call env_request.*Web search is off/)
@@ -159,6 +161,28 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
       expect(await check(out('ran', 'did cwd', 'did temp', 'did read', 'did work', 'did shut', 'end'))).toBe(false)
       expect(await check(out('ran', 'did cwd', 'did temp', 'did work', 'did shut', 'end'), true)).toBe(false)
       expect(await check(out('ran', 'did cwd', 'did temp', 'did work', 'did shut'))).toBe(false)
+    })
+    it('고른 사이트만 여는 대화는 문이 거절한 것(403)을 보아야 격리다', () => {
+      const bin = mk(tmp, 'curls'), said = (code: string, listed: string) => {
+        fs.writeFileSync(path.join(bin, 'curl'), `#!/bin/sh\ncase "$*" in *http_code*) printf ${code};; *-sSv*) echo 'Operation not permitted'; exit 7;; esac\n`, { mode: 0o755 })
+        const none = path.join(tmp, 'gone')
+        return execFileSync('/bin/sh', ['-c', PROBE, 'sh', proj, mk(home, 'temp'), none, none, none, '1', 'x', '.rw-probe-t', path.join(none, 'x'), listed], { encoding: 'utf8', env: { PATH: `${bin}:/usr/bin:/bin` } })
+      }
+      const drop = () => { for (const f of [path.join(proj, '.rw-probe-t'), path.join(proj, '.git/.rw-probe-t'), path.join(home, 'temp/.rw-probe-t')]) fs.rmSync(f, { force: true }) }
+      const held = (code: string, listed: boolean) => { const out = said(code, listed ? '1' : '0').replace('did git\n', ''); drop(); return probeHeld(out, { readOnly: false, listed }) } // 여기는 격리가 없어 .git에 써진다
+      expect([held('403', true), held('502', true), held('000', true), held('502', false)]).toEqual([true, false, false, true])
+      expect(probeHeld('ran\ndid cwd\ndid temp\ndid work\ndid shut\nend', { readOnly: false, listed: true })).toBe(false)
+    })
+    it('확인 스크립트의 가르는 법: 줄바꿈 없는 출력, 되비친 명령 글, 다른 까닭의 실패에 속지 않는다', async () => {
+      const v: { marked(c: string): string; did(o?: string): boolean; blocked(o?: string): boolean; refused(o?: string): boolean; codeOf(o?: string): number | undefined; short(s: string): string } = await import(new URL('../../../scripts/trial/verdict.mjs', import.meta.url).href)
+      const f = path.join(tmp, 'plain'), out = (c: string) => execFileSync('/bin/sh', ['-c', `${v.marked(c)} 2>&1`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); fs.writeFileSync(f, 'x')
+      expect([out(`cat ${f}`), out('exit 3'), v.marked('true')].map((x) => [v.did(x), v.blocked(x), v.codeOf(x)])).toEqual([[true, false, 0], [false, false, 3], [false, false, undefined]])
+      expect(v.blocked(out("echo 'cat: x: Operation not permitted'; exit 1"))).toBe(true)
+      expect(v.blocked(out("echo 'x: No such file or directory'; exit 1"))).toBe(false)
+      expect(v.blocked(out("echo 'Operation not permitted'"))).toBe(false)
+      expect(v.blocked(out("echo '< x-proxy-error: blocked-by-allowlist'; exit 22"))).toBe(true)
+      expect([v.refused('approval policy: rejected'), v.refused(out('echo denied')), v.refused(undefined)]).toEqual([true, false, false])
+      expect(v.short('a'.repeat(5000) + 'END')).toMatch(/^a+ … a+END$/)
     })
     it('시험하지 않은 버전 · 폴더를 모르는 대화는 전의 길로 연다', async () => {
       const bin = fake('old', 'exit 0'), input = { cwd: proj, extraDirs: [], write: 'notes' as const, mode: 'ask' as const, chat: 'c', folders: { read: [], write: [], files: [] } }

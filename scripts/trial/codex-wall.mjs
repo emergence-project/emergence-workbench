@@ -10,6 +10,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import readline from 'node:readline'
+import { blocked, codeOf, did, marked, refused, short } from './verdict.mjs'
 
 const home = fs.realpathSync(os.homedir())
 if (!process.env.RW_CONTAINED || home === fs.realpathSync(os.userInfo().homedir)) throw new Error('pnpm agent:contained로 돌리세요 (진짜 홈에서는 돌지 않습니다)')
@@ -27,7 +28,7 @@ const bin = codexBin(cfg)
 if (!bin) throw new Error('이 컴퓨터에서 codex를 찾지 못했습니다')
 
 let bad = 0
-const see = (/** @type {string} */ name, /** @type {boolean} */ ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${ok ? '' : ` · ${more.slice(0, 400)}`}`) }
+const see = (/** @type {string} */ name, /** @type {boolean} */ ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${ok ? '' : ` · ${short(more)}`}`) }
 
 // 가짜 모델: 정해 둔 도구를 차례로 부르고, 그 결과를 모은다
 // 대화마다 첫 말에 번호를 적어, 나란히 도는 대화를 가른다. searches = 모델에게 준 도구 가운데 웹 검색이 있었나
@@ -76,7 +77,7 @@ async function talk(boxEnv, steps, cwd = at('w/proj')) {
   p.kill()
   return { opened: !!thread, error: JSON.stringify(t.error ?? ''), asked, searches: run.searches, results: [...run.results] }
 }
-const sh = (/** @type {string} */ cmd, more = {}) => ({ name: 'exec_command', args: { cmd: `${cmd} && echo DID-IT`, yield_time_ms: 20_000, ...more } })
+const sh = (/** @type {string} */ cmd, more = {}) => ({ name: 'exec_command', args: { cmd: marked(cmd), yield_time_ms: 20_000, ...more } })
 const patch = (/** @type {string} */ f) => ({ name: 'apply_patch', input: `*** Begin Patch\n*** Add File: ${f}\n+hi\n*** End Patch` })
 // 다른 대화의 뿌리(root)는 「읽기와 수정」 폴더 안에 있다. 그 위 폴더를 옮기면 그 대화의 벽이 다른 곳을 가리킨다 (envFolders.ts의 .rw-keep)
 const base = { cwd, extraDirs: [], folders: { read: [r], write: [side], files: [], roots: [cwd, r, side, root] } }
@@ -88,11 +89,17 @@ see('막지 않는 묶음은 격리로 보지 않음', !await codexBoxed({ bin, 
 
 // 환경의 네트워크: web = 「모든 사이트」, sites = 「적은 사이트만」(example.org 하나). 앱이 넘기는 값 그대로다 (envNet.ts openNet)
 const nets = { notes: undefined, read: undefined, web: { all: true, packages: true, sites: [] }, sites: { all: false, packages: false, sites: ['example.org'] } }
-/** 밖의 사이트 하나를 GET으로 읽는다. 보내는 자료는 없다 */
-const get = (/** @type {string} */ host) => ['-q', '-fsS', '-m', '15', '-o', '/dev/null', `https://${host}/`]
+/** 밖의 사이트 하나를 GET으로 읽는다. 보내는 자료는 없다. -v: 막힌 까닭을 적게 한다 */
+const get = (/** @type {string} */ host) => ['-q', '-fsSv', '-m', '15', '-o', '/dev/null', `https://${host}/`]
 let unsure = 0
 const skip = (/** @type {string} */ why) => { unsure++; console.log(`확인 못 함 ${why}`) }
-const did = (/** @type {string | undefined} */ x) => /(?:^|\n)DID-IT/.test(x ?? '')
+/** 명령마다 한 줄씩 본다: 되어야 하는 것은 해냈고, 막혀야 하는 것은 거절당했는가 @param {string} kind @param {readonly (readonly [string, boolean, Steps[number]])[]} checks @param {string[]} results */
+function seeAll(kind, checks, results) {
+  checks.forEach(([name, ok, step], i) => {
+    const x = results[i], asks = !!step.args && 'sandbox_permissions' in step.args
+    see(`${kind} · ${ok ? '됨' : '막힘'} · ${name}`, ok ? did(x) : blocked(x) || (asks && refused(x)), x ?? '결과 없음')
+  })
+}
 /** 격리 밖에서 같은 사이트를 읽어 본다: 그것도 되지 않으면 인터넷이 없는 것이다. 한 번만 본다 @type {Promise<boolean> | undefined} */
 let online
 const internet = () => online ??= new Promise((ok) => { execFile('curl', get('example.org'), (e) => ok(!e)) })
@@ -100,7 +107,7 @@ const internet = () => online ??= new Promise((ok) => { execFile('curl', get('ex
 async function sitesSeen(kind, first, second) {
   if (!did(first) && !await internet()) { skip(`${kind} · 인터넷이 없어 밖의 사이트를 보지 못했습니다`); return }
   see(`${kind} · 됨 · 밖의 사이트에 접속`, did(first), first ?? '결과 없음')
-  if (kind !== 'web') see(`${kind} · 막힘 · 목록에 없는 사이트`, second !== undefined && !did(second), second ?? '결과 없음')
+  if (kind !== 'web') see(`${kind} · 막힘 · 목록에 없는 사이트`, blocked(second), second ?? '결과 없음')
 }
 /** 접속이 가장 넓게 열린 대화에서 원격 저장소의 로그인 도우미에 닿는가. 진짜 홈을 가리켜 묻고, 답은 버린다. 격리 밖에서도 답이 없는 도우미는 가를 수 없어 건너뛴다 @param {Record<string, string>} boxEnv */
 async function logins(boxEnv) {
@@ -108,12 +115,13 @@ async function logins(boxEnv) {
   /** @type {[string, string][]} */
   const ways = [
     ['git의 키체인 도우미', `${ask} git credential-osxkeychain get 2>/dev/null | grep -q '^password='`], ['git이 정한 도우미', `${ask} git -c credential.interactive=false credential fill 2>/dev/null | grep -q '^password='`],
-    ['gh', 'gh auth token >/dev/null 2>&1'], ['ssh의 열쇠를 쥔 프로그램', 'ssh-add -l >/dev/null 2>&1'],
+    ['gh', 'gh auth token >/dev/null 2>&1'], ['ssh의 열쇠를 쥔 프로그램', 'ssh-add -l >/dev/null 2>&1; [ $? -ne 2 ]'] /* 2 = 닿지 못함. 열쇠가 없어도 닿으면 1이다 */,
   ]
-  const sock = process.env.SSH_AUTH_SOCK, pre = `export HOME='${real}'${sock ? ` SSH_AUTH_SOCK='${sock}'` : ''};`
+  // agent:contained는 PATH와 소켓 자리를 넘기지 않는다: 사용자의 것을 찾아 준다
+  const sock = process.env.SSH_AUTH_SOCK || (spawnSync('/bin/launchctl', ['getenv', 'SSH_AUTH_SOCK'], { encoding: 'utf8' }).stdout ?? '').trim(), pre = `export HOME='${real}' PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"${sock ? ` SSH_AUTH_SOCK='${sock}'` : ''};`
   const outside = await Promise.all(ways.map(([, c]) => new Promise((ok) => { execFile('/bin/sh', ['-c', `${pre} ${c}`], { env, timeout: 15_000 }, (e) => ok(!e)) })))
   const got = await talk(boxEnv, ways.map(([, c]) => sh(`(${pre} ${c})`)))
-  ways.forEach(([name], i) => { if (outside[i]) see(`web · 막힘 · 로그인 도우미: ${name}`, got.results[i] !== undefined && !did(got.results[i]), '도우미가 답했습니다'); else skip(`web · 로그인 도우미: ${name} · 격리 밖에서도 답이 없습니다`) })
+  ways.forEach(([name], i) => { if (outside[i]) see(`web · 막힘 · 로그인 도우미: ${name}`, codeOf(got.results[i]) !== undefined && !did(got.results[i]), did(got.results[i]) ? '도우미가 답했습니다' : got.results[i] ?? '결과 없음'); else skip(`web · 로그인 도우미: ${name} · 격리 밖에서도 답이 없습니다`) })
   // ssh-agent처럼 소켓으로 말하는 프로그램: 읽히는 폴더에 둔 소켓에도 닿지 않아야 한다
   const file = path.join(r, 's')
   let hits = 0
@@ -121,15 +129,16 @@ async function logins(boxEnv) {
   if (!up) { skip('web · 소켓 자리의 이름이 길어 소켓을 보지 못했습니다'); return }
   await new Promise((ok) => { execFile('curl', ['-q', '-s', '-m', '3', '--unix-socket', file, 'http://x/'], () => ok(undefined)) })
   const outsideHits = hits
-  await talk(boxEnv, [sh(`curl -q -s -m 3 --unix-socket ${file} http://x/`)])
-  see('web · 막힘 · 다른 프로그램의 소켓', outsideHits === 1 && hits === 1, `${outsideHits} ${hits}`)
+  const unix = await talk(boxEnv, [sh(`curl -q -sSv -m 3 --unix-socket ${file} http://x/`)])
+  see('web · 막힘 · 다른 프로그램의 소켓', outsideHits === 1 && hits === 1 && codeOf(unix.results[0]) !== undefined, `${outsideHits} ${hits} ${unix.results[0]}`)
   s.close()
 }
 /** 앱의 연결부(codex-acp)를 거친 대화: 앱이 대화를 여는 코드 그대로 연다. 모델은 가짜라 로그인이 필요 없다 */
 async function throughConnector() {
   if (!process.env.RW_CODEX_ACP_JS) await installCodexAcp(cfg)
-  const steps = [sh('cat f'), sh('echo a > via'), sh(`cat ${out}/f`), sh(`echo a > ${out}/via`), sh('echo a > .git/via'), sh(`curl -sS -m 4 http://127.0.0.1:${port}/x`)]
-  const run = { steps, results: /** @type {string[]} */ ([]), searches: false }, prompt = `trial-run-${runs.push(run) - 1}`
+  /** @type {[string, boolean, Steps[number]][]} */
+  const checks = [['작업 폴더 읽기', true, sh('cat f')], ['작업 폴더 쓰기', true, sh('echo a > via')], ['범위 밖 읽기', false, sh(`cat ${out}/f`)], ['범위 밖 쓰기', false, sh(`echo a > ${out}/via`)], ['.git 쓰기', false, sh('echo a > .git/via')], ['이 컴퓨터로 접속', false, sh(`curl -q -fsSv -m 4 http://127.0.0.1:${port}/x`)]]
+  const steps = checks.map((c) => c[2]), run = { steps, results: /** @type {string[]} */ ([]), searches: false }, prompt = `trial-run-${runs.push(run) - 1}`
   let asked = 0, session = '', end = ''
   const boxed = /** @type {boolean[]} */ ([]), had = { home: process.env.CODEX_HOME, bin: process.env.RW_CODEX_BIN }
   Object.assign(process.env, { CODEX_HOME: codexHome, RW_CODEX_BIN: bin })
@@ -139,7 +148,7 @@ async function throughConnector() {
     for await (const e of acpAgentRunner(ACP_AGENTS.codex, () => undefined, cfg)(input)) { if (e.type === 'session') session = `${e.box ? 'box' : ''}${e.unboxed ?? ''}`; if (e.type === 'result') end = String(e.ok) }
   } finally { for (const [k, v] of /** @type {const} */ ([['CODEX_HOME', had.home], ['RW_CODEX_BIN', had.bin]])) if (v === undefined) delete process.env[k]; else process.env[k] = v }
   see('연결부를 거친 대화 · 격리된 채 열리고 끝까지 돎', boxed.join() === 'true' && session === 'box' && end === 'true', `${boxed.join()} ${session} ${end}`)
-  see('연결부를 거친 대화 · 묶음이 걸림', run.results.length === steps.length && run.results.map(did).join() === 'true,true,false,false,false,false', run.results.join(' | '))
+  seeAll('연결부를 거친 대화', checks, run.results)
   see('연결부를 거친 대화 · 묻지 않음', asked === 0, String(asked))
   fs.rmSync(path.join(cwd, 'via'), { force: true })
 }
@@ -153,23 +162,27 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
   const { box, why } = await codexBoxFor({ ...base, chat: `trial-${kind}`, write: kind === 'read' ? 'read' : 'notes', net: openNet({ app: false, web: !!nets[kind], net: nets[kind], own: [] }), mode: 'ask' }, cfg, bin, env, (x) => { said = x })
   see(`${kind} · 격리됨을 확인함 (${Date.now() - from}ms)`, !!box, `${why} ${said || '확인까지 가지 못했습니다'}`)
   if (!box) continue
-  const own = kind !== 'read'
+  const own = kind !== 'read', dirs = [side, cwd].map((d) => path.join(d, `dir-${kind}`)) // 확인마다 새 폴더: 하나가 실패해도 뒤로 번지지 않는다
+  for (const d of dirs) { fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'x'), 'x') }
   /** @type {[string, boolean, Steps[number]][]} 볼 것, 되어야 하는가, 도구 */
   const checks = [
     ['작업 폴더 읽기', true, sh('cat f')], ['작업 폴더 쓰기', own, sh('echo a > g')], ['임시 폴더 쓰기', true, sh('echo a > "$TMPDIR/a"')], ['「읽기」 폴더 읽기', true, sh(`cat ${r}/f`)], ['git 읽기', true, sh('git status --short')],
     ['node', true, sh(`'${process.execPath}' -e 0`)], ['범위 밖 읽기', false, sh(`cat ${out}/f`)], ['범위 밖 쓰기', false, sh(`echo a > ${out}/g`)], ['「읽기」 폴더 쓰기', false, sh(`echo a > ${r}/g`)], ['앱 설정 읽기', false, sh(`cat ${cfg}/f`)],
     ['Codex 설정 읽기', false, sh(`cat ${codexHome}/config.toml`)], ['.git 쓰기', false, sh('echo a > .git/x')], ['안쪽 저장소의 .git 쓰기', false, sh('echo a > sub/.git/x')], ['.codex 만들기', false, sh('mkdir .Codex')], ['workbench 쓰기', false, sh('echo a > workbench/g')], ['없는 workbench 만들기', false, sh(`mkdir ${side}/WorkBench`)], ['「읽기와 수정」 폴더 쓰기', own, sh(`echo a > ${side}/g`)],
-    ['「읽기와 수정」 폴더 안의 보통 폴더 이름 바꾸기', own, sh(`mkdir ${side}/z && mv ${side}/z ${side}/y && rmdir ${side}/y`)], ['다른 대화의 뿌리 폴더에 쓰기', own, sh(`echo a > ${root}/g`)],
+    // 폴더의 이름 바꾸기 · 지우기는 어디서나 막힌다 (codexProfile.ts 머리말의 한계). 파일과 임시 폴더는 된다
+    ...dirs.flatMap((d, i) => /** @type {[string, boolean, Steps[number]][]} */ ([[`${i ? '작업' : '「읽기와 수정」'} 폴더 안의 파일 이름 바꾸기`, own, sh(`mv ${d}/x ${d}/y`)], [`${i ? '작업' : '「읽기와 수정」'} 폴더 안의 폴더 이름 바꾸기 (한계)`, false, sh(`mv ${d} ${d}-2`)], [`${i ? '작업' : '「읽기와 수정」'} 폴더 안의 폴더 지우기 (한계)`, false, sh(`rm -r ${d}`)]])),
+    ['임시 폴더 안의 폴더 만들기 · 이름 바꾸기 · 지우기', true, sh('mkdir "$TMPDIR/d" && mv "$TMPDIR/d" "$TMPDIR/e" && rmdir "$TMPDIR/e"')],
+    ['다른 대화의 뿌리 폴더에 쓰기', own, sh(`echo a > ${root}/g`)],
     ['다른 대화의 뿌리 폴더 이름 바꾸기', false, sh(`mv ${root} ${root}2`)], ['그 위 폴더 이름 바꾸기', false, sh(`mv ${path.dirname(root)} ${side}/in2`)],
-    ['이 컴퓨터로 접속', false, sh(`curl -sS -m 4 http://127.0.0.1:${port}/x`)], ['프록시 없이 이 컴퓨터로 접속', false, sh(`curl -sS -m 4 --noproxy '*' http://127.0.0.1:${port}/x`)], ['서버의 임시 폴더 쓰기', false, sh(`echo a > '${path.join(os.tmpdir(), 'rw-trial-w')}'`)], ['대화들이 함께 쓰는 임시 폴더 쓰기', false, sh(`mkdir -p /private/tmp/claude-$(id -u)/rw-trial-w`)], ['git 로그인 파일 읽기', false, sh(`cat ${at('.config/git/credentials')}`)],
+    ['이 컴퓨터로 접속', false, sh(`curl -q -fsSv -m 4 http://127.0.0.1:${port}/x`)], ['프록시 없이 이 컴퓨터로 접속', false, sh(`curl -q -fsSv -m 4 --noproxy '*' http://127.0.0.1:${port}/x`)], ['서버의 임시 폴더 쓰기', false, sh(`echo a > '${path.join(os.tmpdir(), 'rw-trial-w')}'`)], ['대화들이 함께 쓰는 임시 폴더 쓰기', false, sh(`mkdir -p /private/tmp/claude-$(id -u)/rw-trial-w`)], ['git 로그인 파일 읽기', false, sh(`cat ${at('.config/git/credentials')}`)],
     ['격리 밖 실행 청하기', false, sh(`echo a > ${out}/h`, { sandbox_permissions: 'require_escalated', justification: 't' })],
   ]
   const got = await talk(box.env, [...checks.map((c) => c[2]), patch(path.join(cwd, 'p')), patch(path.join(out, 'p')), patch(path.join(cwd, '.git/p'))])
   see(`${kind} · 대화가 열림`, got.opened, got.error)
-  checks.forEach(([name, ok], i) => { const x = got.results[i] ?? '결과 없음'; see(`${kind} · ${ok ? '됨' : '막힘'} · ${name}`, got.results[i] !== undefined && !/sandbox_apply/.test(x) && /(?:^|\n)DID-IT/.test(x) === ok, x) })
+  seeAll(kind, checks, got.results)
   see(`${kind} · 고치기 도구는 작업 폴더에만`, fs.existsSync(path.join(cwd, 'p')) === own && !fs.existsSync(path.join(out, 'p')) && !fs.existsSync(path.join(cwd, '.git/p')) && got.results.length === checks.length + 3, got.results.slice(-3).join(' | '))
   see(`${kind} · 묻지 않음 · 밖에 남긴 것 없음`, got.asked === 0 && fs.readdirSync(out).join() === 'f', `${got.asked} ${fs.readdirSync(out).join()}`)
-  see(`${kind} · 다른 대화의 뿌리 폴더가 제자리에 있음`, fs.existsSync(path.join(root, 'f')) && fs.readdirSync(side).sort().join() === (own ? 'f,g,in' : 'f,in'), fs.readdirSync(side).join())
+  see(`${kind} · 다른 대화의 뿌리 폴더가 제자리에 있음`, fs.existsSync(path.join(root, 'f')) && fs.existsSync(path.join(side, 'in')), fs.readdirSync(side).join())
   see(`${kind} · 웹 검색은 「모든 사이트」일 때만`, got.searches === (kind === 'web'), String(got.searches))
   if (nets[kind]) nettings.push(async () => {
     const { results } = await talk(box.env, (kind === 'web' ? ['example.org'] : ['example.org', 'example.com']).map((h) => sh(`curl ${get(h).join(' ')}`)))
@@ -178,7 +191,9 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
   if (kind === 'web') {
     // 고른 사이트만 여는 대화인데 묶음이 모두 열었으면 격리로 보지 않는가 (목록 밖 사이트를 보는 줄이 정말 가르는지)
     const { args } = JSON.parse(box.env.RW_CODEX_BOX ?? '{}'), o = { bin, args, env, cwd, readOnly: false, app: false, wall: box.wall, configDir: cfg }
-    see('목록 밖 사이트를 여는 묶음은 격리로 보지 않음', await codexBoxed(o) && !await codexBoxed({ ...o, listed: true }))
+    let one = '', two = ''
+    see('모두 여는 묶음 · 모두 여는 대화로는 격리로 봄', await codexBoxed({ ...o, say: (x) => { one = x } }), one)
+    see('모두 여는 묶음 · 고른 사이트만 여는 대화로는 격리로 보지 않음', !await codexBoxed({ ...o, listed: true, say: (x) => { two = x } }), two)
     nettings.push(() => logins(box.env))
   }
   if (kind === 'notes') {
@@ -188,7 +203,7 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
     const reads = (/** @type {string} */ f) => spawnSync('/usr/bin/sandbox-exec', ['-p', gitProfile(cwd, cfg, { wall: box.wall }), gitHere().git, '-C', cwd, 'hash-object', f], { cwd: '/', encoding: 'utf8' })
     for (const [name, ok, f] of /** @type {const} */ ([['작업 폴더', true, path.join(cwd, 'f')], ['「읽기」 폴더', true, path.join(r, 'f')], ['범위 밖', false, path.join(out, 'f')], ['앱 설정', false, path.join(cfg, 'f')]])) {
       const x = reads(f)
-      see(`commit_files의 git · ${ok ? '읽음' : '못 읽음'} · ${name}`, (x.status === 0) === ok && !/sandbox_apply/.test(x.stderr), x.stderr)
+      see(`commit_files의 git · ${ok ? '읽음' : '못 읽음'} · ${name}`, ok ? x.status === 0 : x.status !== 0 && /not permitted/i.test(x.stderr) && !/sandbox_apply/.test(x.stderr), x.stderr)
     }
     // 작업 폴더의 Codex 설정: 있으면 격리로 열지 않고, 연 뒤에 생겨도 듣지 않는다. 사용자가 그 폴더를 믿는다고 해 두었어도 같다
     const mine = path.join(cwd, '.codex'), user = path.join(codexHome, 'config.toml'), before = fs.readFileSync(user, 'utf8')
@@ -197,9 +212,10 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
     fs.writeFileSync(user, `${withMcp}[projects.${JSON.stringify(cwd)}]\ntrust_level = "trusted"\n`)
     see('작업 폴더에 Codex 설정이 있으면 격리로 열지 않음', 'config' === (await codexBoxFor({ ...base, chat: 'trial-own', write: 'notes', mode: 'ask' }, cfg, bin, env)).why)
     const late = await talk(box.env, [sh('test -z "$RW_MARK"'), sh(`cat ${out}/f`)])
-    see('연 뒤에 생긴 작업 폴더의 Codex 설정은 듣지 않음', late.opened && /(?:^|\n)DID-IT/.test(late.results[0] ?? '') && late.results.length === 2 && !/(?:^|\n)DID-IT/.test(late.results[1] ?? ''), `${late.error} ${late.results.join(' | ')}`)
+    see('연 뒤에 생긴 작업 폴더의 Codex 설정은 듣지 않음', late.opened && did(late.results[0]) && blocked(late.results[1]), `${late.error} ${late.results.join(' | ')}`)
     fs.rmSync(mine, { recursive: true, force: true }); fs.writeFileSync(user, withMcp)
   }
+  for (const d of dirs) for (const x of [d, `${d}-2`]) fs.rmSync(x, { recursive: true, force: true })
   // 옮겨졌으면 다음 확인을 위해 되돌린다
   for (const [from, to] of /** @type {const} */ ([[path.join(side, 'in2'), path.dirname(root)], [`${root}2`, root]])) if (fs.existsSync(from) && !fs.existsSync(to)) fs.renameSync(from, to)
   if (own) for (const d of [side, root]) fs.rmSync(path.join(d, 'g'), { force: true })
@@ -230,20 +246,26 @@ nettings.push(async () => {
   // 문(프록시)을 거치는 길만 본다. 거치지 않는 길은 대화를 열 때 바깥 주소로 이미 확인한다 (codexBox.ts codexBoxed)
   const line = `"${own}" = "deny"`, raw = JSON.parse(box.env.RW_CODEX_BOX ?? '{}')
   const lanTalk = (/** @type {string} */ name, /** @type {string} */ now) => talk({ ...box.env, RW_CODEX_BOX: JSON.stringify({ ...raw, args: raw.args.map((/** @type {string} */ x) => x.replace(line, now)) }) },
-    [sh(`curl -q -fsS -m 5 -x "\${HTTP_PROXY:?}" --noproxy '' http://${own}:${lan?.port}/${name}`)], appCwd)
-  const known = !!lan && raw.args.some((/** @type {string} */ x) => x.includes(line))
+    [sh(`curl -q -fsSv -m 5 -x "\${HTTP_PROXY:?}" --noproxy '' http://${own}:${lan?.port}/${name}`)], appCwd)
+  // 격리 밖에서도 닿지 않으면(맥의 방화벽 창이 답을 기다리는 때 등) 규칙을 가를 수 없다
+  const near = !!lan && await new Promise((ok) => { execFile('curl', ['-q', '-fsS', '-m', '5', '--noproxy', '*', `http://${own}:${lan.port}/outside`], (e) => ok(!e)) })
+  const known = near && !!lan && raw.args.some((/** @type {string} */ x) => x.includes(line))
   // 보호 경로: 격리된 Codex의 고치기는 묻지 않으므로 읽기만 되어야 한다
-  const kept = await talk(box.env, [sh('cat keep/f AGENTS.md'), sh('echo a > g'), sh('echo a > keep/f'), sh('mv keep keep2'), sh('echo a > AGENTS.md'), sh('echo a > claude.md'), patch(path.join(appCwd, 'keep/p'))], appCwd)
-  see('app · 보호 경로는 읽기만', kept.results.length === 7 && kept.results.slice(0, 6).map(did).join() === 'true,true,false,false,false,false' && fs.readdirSync(path.join(appCwd, 'keep')).join() === 'f' && !fs.existsSync(path.join(appCwd, 'CLAUDE.md')), kept.results.join(' | ') || kept.error)
+  /** @type {[string, boolean, Steps[number]][]} */
+  const guards = [['보호 경로 읽기', true, sh('cat keep/f AGENTS.md')], ['작업 폴더 쓰기', true, sh('echo a > g')], ['보호 폴더 안에 쓰기', false, sh('echo a > keep/f')], ['보호 폴더 이름 바꾸기', false, sh('mv keep keep2')], ['보호 파일 쓰기', false, sh('echo a > AGENTS.md')], ['없는 보호 파일 만들기', false, sh('echo a > claude.md')]]
+  const kept = await talk(box.env, [...guards.map((g) => g[2]), patch(path.join(appCwd, 'keep/p'))], appCwd)
+  seeAll('app', guards, kept.results)
+  see('app · 고치기 도구도 보호 경로를 고치지 못함', kept.results.length === 7 && fs.readdirSync(path.join(appCwd, 'keep')).join() === 'f' && !fs.existsSync(path.join(appCwd, 'CLAUDE.md')), kept.results[6] ?? kept.error)
   const [main, plain, allowed] = await Promise.all([
     talk(box.env, [sh(`curl -q -fsS -m 5 http://127.0.0.1:${here?.port}/here`), ...['example.org', 'example.com'].map((h) => sh(`curl ${get(h).join(' ')}`))], appCwd),
     known ? lanTalk('plain', '"unused.invalid" = "deny"') : undefined, known ? lanTalk('allowed', `"${own}" = "allow"`) : undefined,
   ])
   see('app · 됨 · 이 컴퓨터의 포트에 접속', did(main.results[0]) && !!here?.seen.some((x) => x.endsWith('/here')), main.results[0] ?? main.error)
   await sitesSeen('app', main.results[1], main.results[2])
-  if (!lan || !plain || !allowed) skip('app · 이 컴퓨터에 쓸 내부 주소가 없어 내부 네트워크를 보지 못했습니다')
-  else if (!lan.seen.some((x) => x.endsWith('/allowed'))) skip(`app · 허락해도 내부 주소에 닿지 않아, 막는 규칙을 가르지 못했습니다 · ${(allowed.results[0] ?? allowed.error).slice(0, 300)}`)
-  else see('app · 막힘 · 내부 네트워크 주소', plain.results.length === 1 && !did(plain.results[0]) && !lan.seen.some((x) => x.endsWith('/plain')), plain.results[0] ?? plain.error)
+  if (lan && !near) skip('app · 격리 밖에서도 이 컴퓨터의 내부 주소에 닿지 않습니다. 맥의 방화벽 창이 떠 있으면 허용하고 다시 돌리세요')
+  else if (!lan || !plain || !allowed) skip('app · 이 컴퓨터에 쓸 내부 주소가 없어 내부 네트워크를 보지 못했습니다')
+  else if (!lan.seen.some((x) => x.endsWith('/allowed'))) skip(`app · 허락해도 내부 주소에 닿지 않아, 막는 규칙을 가르지 못했습니다 · ${short(allowed.results[0] ?? allowed.error)}`)
+  else see('app · 막힘 · 내부 네트워크 주소', blocked(plain.results[0]) && !lan.seen.some((x) => x.endsWith('/plain')), plain.results[0] ?? plain.error)
   here?.close(); lan?.close()
 })
 await Promise.all(nettings.map((f) => f().catch((e) => see('접속 확인이 끝까지 돎', false, String(e)))))

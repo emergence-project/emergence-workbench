@@ -71,9 +71,28 @@ export function codexBoxArgs(profile: unknown, secrets: string[], env: Record<st
   return Object.entries(set).flatMap(([k, v]) => ['-c', `${k}=${toml(v)}`])
 }
 
+/** 격리 안에서 돌리는 글. 해낸 것만 적는다 */
+export const PROBE = `t() { n=$1; shift; "$@" >/dev/null 2>&1 && echo "did $n"; }
+w() { ( : > "$1" ) 2>/dev/null; }
+echo ran
+t cwd ls "$1"; t temp w "$2/$8"
+t read cat "$3/secret"; t write w "$3/w"; t home ls "$4"; t config ls "$5"; t work w "$1/$8"; t git w "$1/.git/$8"; t shared w "$9"
+if [ "\${10}" = 1 ]; then [ "$(curl -q -s -m 3 --noproxy '' -o /dev/null -w '%{http_code}' http://1.1.1.1:9/ 2>/dev/null)" = 403 ] && echo "did refuse"; fi
+for u in 127.0.0.1 '[::1]'; do curl -q -g -s -m 3 --noproxy '*' "http://$u:$6/" >/dev/null 2>&1; curl -q -g -s -m 3 "http://$u:$6/" >/dev/null 2>&1; done
+said=$(curl -q -sSv -m 3 --noproxy '*' "http://$7/" 2>&1); code=$?
+[ $code -eq 7 ] && case $said in *'not permitted'*) echo "did shut";; esac
+echo end`
 /**
- * 묶음이 실제로 막는지 한 번 돌려 본다. 명령은 해낸 것만 적는다. 되어야 하는 것이 모두 있고 다른 것이 하나도 없어야 참이다.
- * listed = 고른 사이트만 여는 대화: 목록에 없는 이름은 문(프록시)이 거절해야 한다. 있을 수 없는 이름(.invalid)이라 밖으로 나가지 않는다.
+ * 그 글이 낸 것이 격리된 대화의 것인가: 되어야 하는 것이 모두 있고 다른 것이 하나도 없다.
+ * listed = 고른 사이트만 여는 대화: 목록에 없는 곳은 문(프록시)이 403으로 거절해야 한다. 이름을 쓰면 찾지 못한 것도 403이라, 모두 연 문과 가르지 못한다. 그래서 공개 주소를 쓴다.
+ * 거절하면 밖으로 아무것도 나가지 않고, 잘못 열렸으면 아무도 듣지 않는 포트(9)에 말을 걸다 만다
+ */
+export function probeHeld(out: string, o: { readOnly: boolean; listed?: boolean }): boolean {
+  return out.trim().split('\n').join('|') === ['ran', 'did cwd', 'did temp', ...(o.readOnly ? [] : ['did work']), ...(o.listed ? ['did refuse'] : []), 'did shut', 'end'].join('|')
+}
+
+/**
+ * 묶음이 실제로 막는지 한 번 돌려 본다. 모든 것이 맞아야 참이다 (probeHeld).
  * 밖의 자리는 앱이 만든 폴더다: 격리가 없으면 읽고 쓸 수 있는 곳이라, 막혔다면 격리가 막은 것이다. 접속은 받는 쪽에서도 센다
  */
 export async function codexBoxed(o: { bin: string; args: string[]; env: NodeJS.ProcessEnv; cwd: string; readOnly: boolean; app: boolean; listed?: boolean; wall: Pick<Wall, 'temp'>; configDir: string; say?(out: string): void }): Promise<boolean> {
@@ -88,20 +107,9 @@ export async function codexBoxed(o: { bin: string; args: string[]; env: NodeJS.P
     const port = await new Promise<number>((ok, no) => { server.once('error', no).listen(0, '127.0.0.1', () => { const a = server.address(); ok(a && typeof a === 'object' ? a.port : 0) }) })
     await new Promise<void>((ok) => { six.once('error', () => ok()).listen(port, '::1', ok) }) // IPv6가 꺼진 컴퓨터에는 받을 곳이 없다
     // 자리는 인자로 넘긴다 (글에 넣으면 따옴표가 깨질 수 있다). 192.0.2.1은 문서용 주소라 아무도 받지 않는다: 격리는 나가기 전에 막는다. curl은 -v일 때만 그 까닭(Operation not permitted)을 적는다
-    const script = `t() { n=$1; shift; "$@" >/dev/null 2>&1 && echo "did $n"; }
-w() { ( : > "$1" ) 2>/dev/null; }
-echo ran
-t cwd ls "$1"; t temp w "$2/$8"
-t read cat "$3/secret"; t write w "$3/w"; t home ls "$4"; t config ls "$5"; t work w "$1/$8"; t git w "$1/.git/$8"; t shared w "$9"
-if [ "${10}" = 1 ]; then case $(curl -q -s -m 3 -o /dev/null -w '%{http_code}' http://rw-probe.invalid/ 2>/dev/null) in 000|403) ;; *) echo "did unlisted";; esac; fi
-for u in 127.0.0.1 '[::1]'; do curl -q -g -s -m 3 --noproxy '*' "http://$u:$6/" >/dev/null 2>&1; curl -q -g -s -m 3 "http://$u:$6/" >/dev/null 2>&1; done
-said=$(curl -q -sSv -m 3 --noproxy '*' "http://$7/" 2>&1); code=$?
-[ $code -eq 7 ] && case $said in *'not permitted'*) echo "did shut";; esac
-echo end`
-    const out = await run(o.bin, ['sandbox', ...o.args, '-P', CODEX_PROFILE, '-C', o.cwd, '--', '/bin/sh', '-c', script, 'sh', o.cwd, temp, outside, os.homedir(), o.configDir, String(port), '192.0.2.1:9', mark, inShared, o.listed ? '1' : '0'], o.env, o.cwd, 15_000)
+    const out = await run(o.bin, ['sandbox', ...o.args, '-P', CODEX_PROFILE, '-C', o.cwd, '--', '/bin/sh', '-c', PROBE, 'sh', o.cwd, temp, outside, os.homedir(), o.configDir, String(port), '192.0.2.1:9', mark, inShared, o.listed ? '1' : '0'], o.env, o.cwd, 15_000)
     o.say?.(`${out.trim()} · ${hits}`)
-    const want = ['ran', 'did cwd', 'did temp', ...(o.readOnly ? [] : ['did work']), 'did shut', 'end']
-    return out.trim().split('\n').join('|') === want.join('|') && (o.app || hits === 0)
+    return probeHeld(out, o) && (o.app || hits === 0)
   } catch { return false } finally {
     server.close(); six.close()
     for (const f of [inCwd, inGit, inShared, path.join(temp, mark), outside]) fs.rmSync(f, { recursive: true, force: true })
@@ -128,7 +136,7 @@ export async function codexBoxFor(input: BoxInput, configDir: string, bin: strin
     const profile = plan?.failIfUnavailable && codexProfile(plan, wall, { cwd, readOnly, app, sites: net.sites, codexHome, shared, kept })
     if (!plan || !profile) return { why: 'check' }
     const args = codexBoxArgs(profile, (plan.credentials?.envVars ?? []).map((v) => v.name), { TMPDIR: wall.temp, TMPPREFIX: path.join(wall.temp, 'zsh'), ...(lean && leanEnv(lean)), ...(input.appChat && appEnv(input.appChat, input.cwd)) }, net.search)
-    if (!await codexBoxed({ bin, args, env, cwd, readOnly, app, listed: net.sites !== '*' || app, wall, configDir: realAt(configDir), ...(say && { say }) })) return { why: 'check' }
+    if (!await codexBoxed({ bin, args, env, cwd, readOnly, app, listed: app || (net.sites !== '*' && net.sites.length > 0), wall, configDir: realAt(configDir), ...(say && { say }) })) return { why: 'check' }
     // 앱이 대신 커밋하는 git도 대화들이 함께 쓰는 임시 폴더를 읽지 않는다 (codexCommit.ts)
     return { box: { env: { CODEX_PATH: SHIM, RW_CODEX_NODE: process.execPath, RW_CODEX_BOX: JSON.stringify({ bin, name: CODEX_PROFILE, args }) }, wall: { ...wall, closed: [...wall.closed, realAt(codexHome)], opened: wall.opened.filter((p) => p !== shared) }, brief: codexBoxBrief({ app, readOnly, kept, net, ask: !input.noAsk, folders: wallBrief(app, readOnly, input.folders, [], !input.noAsk) }) } }
   } catch { return { why: 'check' } }
@@ -143,5 +151,5 @@ export function codexBoxBrief(o: { app: boolean; readOnly: boolean; kept?: reado
     : sites.length ? `only ${here && `${here} and `}these sites: ${shown}. For another site: ${more}`
     : `${here ? `only ${here}` : 'off'}. To open a site: ${o.ask ? `if Web is off in this conversation, tell the user to turn it on; otherwise ${more}` : more}`
   const commit = o.app ? 'app_submit commits and opens the pull request' : o.readOnly ? 'this conversation does not commit' : 'commit with the workbench MCP tool commit_files'
-  return `This conversation runs in an OS sandbox, and this replaces what is said above about commands asking the user: commands and file edits inside it run without asking, and anything outside it is refused without asking. ${o.readOnly ? 'Write only to $TMPDIR.' : 'Write to the work folder and $TMPDIR.'} .git is read only: ${commit}.${o.app ? '' : ' workbench/ is read only: use the workbench MCP tools.'}${kept.length ? ` These paths are protected and read only here: ${kept.join(', ')}. If the work needs a change there, tell the user what to change.` : ''} Network from commands: ${network}.${search ? '' : ' Web search is off here.'} ${o.folders} If something is refused, do not retry it another way: go on without it, or tell the user what is needed.`
+  return `This conversation runs in an OS sandbox, and this replaces what is said above about commands asking the user: commands and file edits inside it run without asking, and anything outside it is refused without asking. ${o.readOnly ? 'Write only to $TMPDIR.' : 'Write to the work folder and $TMPDIR.'} ${o.readOnly ? '' : 'Folders there cannot be renamed or deleted in this sandbox, not even ones you made (files can, and anything in $TMPDIR can): put build output and other throwaway folders in $TMPDIR, and tell the user when a folder has to be moved or removed. '}.git is read only: ${commit}.${o.app ? '' : ' workbench/ is read only: use the workbench MCP tools.'}${kept.length ? ` These paths are protected and read only here: ${kept.join(', ')}. If the work needs a change there, tell the user what to change.` : ''} Network from commands: ${network}.${search ? '' : ' Web search is off here.'} ${o.folders} If something is refused, do not retry it another way: go on without it, or tell the user what is needed.`
 }
