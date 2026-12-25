@@ -53,7 +53,7 @@ describe('옛 시작 권한을 옮긴다 (명세 138 C7)', () => {
     expect(n).toBeGreaterThan(100_000)
     // 넓게 고친 자동 허용은 좁아진다 (줄을 없앤 것이 실제로 먹는다)
     expect(narrower).toBeGreaterThan(0)
-  })
+  }, 30_000) // 조합이 10만이 넘어 느린 컴퓨터에서는 5초를 넘는다
   it('Codex와 Gemini의 옛 상한이 다르면 두 에이전트 모두 좁은 쪽이다', () => {
     for (const base of AGENT_TRUSTS) for (const codex of ['read', 'ask', 'edit', 'auto']) for (const gemini of ['read', 'ask', 'edit', 'auto']) for (const auto of AUTOS) {
       const s = normalizeAgentSettings({ per: { codex: { trust: codex, ...(auto && { auto }) }, gemini: { trust: gemini } }, kinds: { base: { trust: base } } })
