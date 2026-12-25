@@ -377,7 +377,8 @@ export class CentralChats extends TalkChats {
       try {
         const app = this.workOf(k); if (!app) continue
         const live = LIVE.has(k.state)
-        if (!live && !k.merged && k.pr && k.worktree && k.branch && app.prMerged) {
+        // 일하는 중에도 합쳤는지는 본다 (12/25 피드백 「파일 잠금」: 합친 뒤 고친 파일을 계속 잡았다). 중앙에 알리는 것은 차례가 끝난 뒤에
+        if (!k.merged && k.pr && k.worktree && k.branch && app.prMerged) {
           const m = await app.prMerged(k.worktree, k.branch, k.pr.number)
           if (m) { k.merged = m.sha || 'merged'; this.touch(k) }
         }

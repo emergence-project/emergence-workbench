@@ -2,6 +2,7 @@
 import type { ChatChecks } from '@rw/core/contract/agentCi'
 import type { Stored } from './agentChatsStored.js'
 import type { AppChecks } from './appWorktree.js'
+import { t } from './i18n.js'
 
 const PASSED = new Set(['SUCCESS', 'SKIPPED', 'NEUTRAL'])
 /** 올린 뒤 이만큼 지나도 열린 PR이 없으면 닫힌 PR로 본다 (막 올린 PR은 목록에 늦게 나올 수 있다) */
@@ -20,7 +21,8 @@ export function startCi(c: Stored, at: string): void {
 /** 받은 결과를 적는다. 화면에 보이는 것이 바뀌었으면 true */
 export function setCi(c: Stored, r: AppChecks): boolean {
   const ci = !r.done ? 'pending' : r.ok ? 'passed' : 'failed'
-  const failed = ci === 'failed' ? r.checks.filter((x) => !PASSED.has(x.state)).map((x) => ({ name: x.name, ...(x.link && { link: x.link }) })) : undefined
+  // main과 부딪혀 시험 CI가 시작하지 않은 PR (12/25): 나온 검사는 모두 통과라, 실패 줄에 그 까닭을 한 줄로 적는다
+  const failed = ci !== 'failed' ? undefined : r.conflict ? [{ name: t('main과 부딪힘: 시험 CI가 시작하지 않음', 'Conflicts with main: the test CI did not start') }] : r.checks.filter((x) => !PASSED.has(x.state)).map((x) => ({ name: x.name, ...(x.link && { link: x.link }) }))
   if (ci === c.ci && JSON.stringify(failed) === JSON.stringify(c.ciFailed)) return false
   c.ci = ci
   if (failed) c.ciFailed = failed
