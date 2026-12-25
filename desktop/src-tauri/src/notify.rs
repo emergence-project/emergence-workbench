@@ -2,7 +2,9 @@
 // 화면(apps/web/src/osNotify.ts)은 알림 플러그인의 명령을 직접 부르지 않고 앱의 명령 둘만 부른다: notify_permission · notify_waiting.
 // 전에는 플러그인 명령을 127.0.0.1의 그 포트 화면 전체에 열었다. 그러면 /api/ 아래 sandbox HTML(에이전트 시안, 피드백 그림)을
 // 새 창으로 열었을 때 그 창도 IPC를 받아 가짜 맥 알림을 띄울 수 있었다(검토 Medium).
-// 그래서 명령마다 부른 창의 주소를 Rust에서 다시 본다: 이 컴퓨터 앱 서버(http://127.0.0.1:그 포트)의 앱 화면(/)만 받는다.
+// 그래서 두 명령은 이 컴퓨터 앱 서버(http://127.0.0.1:그 포트)의 앱 화면(/ 또는 /index.html)에만 연다(capability).
+// 새 창의 메시지도 main 창의 것으로 처리되어 명령 안에서는 main의 주소만 보이므로, 부른 문서의 주소를 가르는 것은 이 규칙이다(12/25 재검토).
+// page_allowed는 main 창이 /api/ 파일로 직접 이동한 경우를 막는 겹 방어다.
 // 글은 제목 80자 · 본문 200자로 자르고, 알림은 1초에 하나까지만 띄운다(그 사이에 온 것은 버린다).
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -20,12 +22,12 @@ pub const NOTIFY_EVERY: Duration = Duration::from_secs(1);
 static LAST_NOTICE: Mutex<Option<Instant>> = Mutex::new(None);
 
 /// 앱의 명령 둘(permissions/notify.toml)을 이번 앱 서버의 화면에만 연다. 포트가 켤 때마다 바뀌어 설정 파일이 아니라 켤 때 더한다.
-/// 같은 포트의 다른 쪽(/api/ 파일 등)도 이 규칙에는 맞으므로, 명령이 부른 창의 주소를 다시 본다(page_allowed)
+/// 경로를 `/{index.html}?`로 좁힌다: `/`만 쓰면 tauri-utils가 `*`로 바꿔 /api/ 아래도 맞는다
 pub fn capability(port: u16) -> CapabilityBuilder {
     CapabilityBuilder::new("server-notify")
         .local(false)
         .window("main")
-        .remote(format!("http://127.0.0.1:{port}/*"))
+        .remote(format!("http://127.0.0.1:{port}/{{index.html}}?"))
         .permission("allow-notify-permission")
         .permission("allow-notify-waiting")
 }
@@ -37,6 +39,7 @@ pub fn page_allowed(url: &Url, port: u16) -> bool {
         && url.host_str() == Some("127.0.0.1")
         && url.port() == Some(port)
         && url.username().is_empty()
+        && url.password().is_none()
         && matches!(url.path(), "/" | "/index.html")
 }
 
@@ -150,8 +153,25 @@ mod tests {
     fn capability_opens_only_this_server() {
         let tauri::utils::acl::capability::CapabilityFile::Capability(c) = tauri::ipc::RuntimeCapability::build(capability(PORT)) else { panic!() };
         let json = format!("{c:?}");
-        assert!(json.contains("http://127.0.0.1:51234/*") && !json.contains("localhost"));
-        assert!(json.contains("allow-notify-waiting") && !json.contains("notification:"));
+        assert!(!json.contains("localhost") && json.contains("allow-notify-waiting") && !json.contains("notification:"));
+        let pat: tauri::utils::acl::RemoteUrlPattern = format!("http://127.0.0.1:{PORT}/{{index.html}}?").parse().unwrap();
+        assert!(json.contains("index.html"));
+        let t = |u: &str| pat.test(&Url::parse(u).unwrap());
+        for u in ["http://127.0.0.1:51234/", "http://127.0.0.1:51234/?k=1#/r/x", "http://127.0.0.1:51234/index.html"] {
+            assert!(t(u), "{u}");
+        }
+        for u in [
+            "http://127.0.0.1:51234/api/agent-mockups/a/x.html",
+            "http://127.0.0.1:51234/api/feedback/picture?f=x.html",
+            "http://127.0.0.1:51234//",
+            "http://127.0.0.1:51234/index.html/x",
+            "http://127.0.0.1:51234/x.html",
+            "http://localhost:51234/",
+            "http://127.0.0.1:5174/",
+            "https://127.0.0.1:51234/",
+        ] {
+            assert!(!t(u), "{u}");
+        }
     }
 
     #[test]
