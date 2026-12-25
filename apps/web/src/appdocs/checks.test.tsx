@@ -1,4 +1,4 @@
-// 완료의 확인 화면 (명세 133 PR 2c): 확인 항목 · 다시 열기 · 실패한 확인. 파일에 적는 쪽은 서버 appDocsMarks.test.ts · appDocsDone.test.ts
+// 완료의 확인 화면 (명세 133 PR 2c): 확인할 것 · 다시 열기 · 실패한 확인. 파일에 적는 쪽은 서버 appDocsMarks.test.ts · appDocsDone.test.ts
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -41,7 +41,7 @@ const view = (body: string, list = listOf(body), path = SPEC) => {
 }
 const has = (html: string, ui: string) => html.includes(`data-ui="${ui}"`)
 
-describe('확인 항목 (C25 · C34)', () => {
+describe('확인할 것 (C25 · C34)', () => {
   it('내 차례의 줄은 남은 첫 조건으로 가고, 여럿이어도 그 줄이 펴져 보인다', () => {
     const two = text(`${ASK}- [ ] C3. 단추가 보인다 (사용자 확인)\n`), list = listOf(two)
     const to = docTurns(list).find((x) => x.kind === 'check')!.to

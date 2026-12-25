@@ -53,7 +53,7 @@ function lineAt(scroll: HTMLElement | null): string {
 export const pencilOpens = (way: ReturnType<DocsModel['way']>, phone: boolean): 'edit' | 'words' | 'read' => (!way || way.way === 'read' ? 'read' : phone || way.way === 'words' ? 'words' : 'edit')
 
 /** 글 한 장, 또는 파일 하나의 미리 보기 (명세 133). 연필은 그 글을 고치는 방식(core docWay)대로 움직인다 */
-export function DocView({ model, path, from, at, rightOpen, onSaved }: { model: DocsModel; path: string; from?: string; /** 내 차례에서 온 확인 항목의 번호 */ at?: string; rightOpen: boolean; onSaved(m: string): void }) {
+export function DocView({ model, path, from, at, rightOpen, onSaved }: { model: DocsModel; path: string; from?: string; /** 내 차례에서 온 확인할 것의 번호 */ at?: string; rightOpen: boolean; onSaved(m: string): void }) {
   const file = useQuery({ queryKey: qk.appDocFile(path, from), queryFn: () => appDocsApi.file(path, from), staleTime: 30_000 })
   const chats = useChats(model.admin), phone = usePhone()
   const row = model.row(path, from), card = model.card(path), place = model.placeOf(path), tab = place && model.tab(place.tab)

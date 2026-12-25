@@ -8,6 +8,7 @@ summary:
 was: [design/screen-names]
 ---
 <!-- ko -->
+- **확인할 것**: 사용자가 직접 볼 것. 프로젝트 첫 화면의 위젯(검토를 기다리는 노트 · 에이전트 고침 · 멈춘 것), 앱 문서에서 사용자가 확인할 조건, 명세와 결과 보고의 칸 이름이 같습니다
 - **버전 기록**: 노트나 블록 하나를 고친 커밋의 목록. 커밋을 고르면 바뀐 글을 본문에 겹쳐 보입니다. git에서 읽습니다
 - **작업 문서**: 형식 2 작업을 여는 화면. 다섯 절(목표 · 완료 조건 · 계획, 결론, 과정, 미확인 · 남은 일, 사용자 의견)과 부록 「실행 · 검증 기록」이 한 쪽에 있습니다
 - **주장 카드**: 작업 문서 2절에서 주장 하나를 보이고 판정하는 카드. 상단줄에 주장 번호와 상태, 본문에 조건 · 근거 · 판정할 것이 있습니다
@@ -16,7 +17,6 @@ was: [design/screen-names]
 - **상단바**: 창 맨 위 한 줄(홈 · 왼쪽 사이드바 여닫기 · 뒤로 · 앞으로 · 위치 | 서버 연결 표시 · 검색 · 알림 종 · 피드백 · 오른쪽 사이드바 여닫기). 두 패널 버튼은 탭 바 오른쪽 끝에 있습니다
 - **왼쪽 사이드바 · 오른쪽 사이드바**: 레일 옆 목록 · 오른쪽의 정보와 기록
 - **패널 (주 패널 · 옆 패널)**: 가운데 작업 영역. 두 패널로 나누면 고른 화면이 주 패널, 함께 볼 PDF가 옆 패널
-- **확인 항목**: 프로젝트 첫 화면의 위젯. 검토를 기다리는 노트 · 에이전트 고침 · 멈춘 것을 보입니다
 - **할 일**: 프로젝트 첫 화면의 위젯. 이 프로젝트의 기록 가운데 할 일을 보입니다
 - **탭 바**: 패널 위 탭 줄. 빈 곳을 끌어 두 패널을 맞바꿉니다
 - **머리줄**: 사이드바 · 패널 · 가운데 화면의 맨 위 한 줄. 사이드바는 왼쪽 이름과 오른쪽 버튼, 가운데 화면은 세 구역(왼쪽 무엇 · 가운데 보기 · 오른쪽 행동)
@@ -51,6 +51,7 @@ was: [design/screen-names]
 - **분류 · 분야**: 분류는 라이브러리 나무(subjects.yaml), 분야는 프로젝트 · 사람에 붙이는 태그(분류에서 고른다)
 - **성격 · 종류**: 성격은 노트(증명 · 계산 …) · 프로젝트(연구 · 업무), 종류는 피드백(디자인 · 버그 · 기능 · 질문)
 <!-- en -->
+- **To check**: What the user looks at in person: the widget on the project home screen (notes awaiting review, agent edits and blocked items), the conditions the user checks in App docs, and the field of a spec and of a result report
 - **Version history**: The list of commits that changed a note or one block. Selecting a commit shows the changed text over the body. The app reads it from git
 - **Task document**: The screen of a format 2 task. The five sections (goal, done condition and plan; conclusion; process; not checked and remaining work; your comments) and the appendix "Runs and checks" are on one page
 - **Claim card**: The card in section 2 of a task document that shows one claim and takes your verdict. The top line has the claim number and status; the body has the condition, evidence and what to judge
@@ -59,7 +60,6 @@ was: [design/screen-names]
 - **Top bar**: The single line at the top of the window (Home · left sidebar toggle · back · forward · location | server connection · search · notice bell · feedback · right sidebar toggle). The two-pane button is at the right end of the tab bar
 - **Left sidebar · right sidebar**: The list next to the rail · Info and Records on the right
 - **Pane (main pane · side pane)**: The central work area. Split in two, the chosen screen is the main pane and a PDF to read alongside is the side pane
-- **To check**: A widget on the project home screen. It shows notes awaiting review, agent edits and blocked items
 - **To-do**: A widget on the project home screen. It shows the to-dos in this project's records
 - **Tab bar**: The row of tabs above a pane. Drag its empty space to swap the two panes
 - **Header row**: The single line at the top of a sidebar, pane or screen. In a sidebar: the name on the left and buttons on the right; in the middle screen: three zones (left what · middle view · right actions)

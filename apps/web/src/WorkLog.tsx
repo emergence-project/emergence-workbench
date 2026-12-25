@@ -90,7 +90,7 @@ export function chatLog(items: ChatItem[]): { blocks: Block[]; log: LogEntry[] }
 export const answerText = (b: Extract<Block, { kind: 'answer' }>) => b.texts.map((x) => x.text.trim()).join('\n\n')
 
 export const isAgentStep = (s: Step) => s.tool === 'Task' || s.tool === 'Agent'
-const isReadStep = (s: Step) => /^(Read|Grep|Glob|LS|NotebookRead)$|^(read|list|search|get)_/.test(s.tool)
+export const isReadStep = (s: Step) => /^(Read|Grep|Glob|LS|NotebookRead)$|^(read|list|search|get)_/.test(s.tool)
 
 export const secondsName = (s: number) => (s < 60 ? t(`${s}초`, `${s}s`) : t(`${Math.round(s / 60)}분`, `${Math.round(s / 60)} min`))
 
@@ -180,20 +180,17 @@ export function LogLine({ e, open, onToggle, hit, onBack }: { e: LogEntry; open:
 
 /**
  * 대화 본문의 「과정 n–m · 요약 ›」 한 줄. 누르면 그 자리에서 로그 줄을 펼친다 (11/20 16:05 진행: 세부 패널의 작업 로그를 없애고
- * 보통 에이전트처럼 대화 안에 접어 둔다). 도는 중인 마지막 과정은 지금 쓰는 도구를 옅게 붙인다
+ * 보통 에이전트처럼 대화 안에 접어 둔다). 지금 쓰는 도구는 입력란 위의 「작업 중」 줄이 보인다 (ChatWorking.tsx)
  */
-export function ProcLine({ from, to, log, live }: { from: number; to: number; log: LogEntry[]; live?: boolean }) {
+export function ProcLine({ from, to, log }: { from: number; to: number; log: LogEntry[] }) {
   const [inline, setInline] = useState(false)
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set())
   const entries = log.slice(from - 1, to)
-  const last = entries[entries.length - 1]
-  const now = live && last?.kind === 'steps' ? last.items[last.items.length - 1] : undefined
   return (
     <li className="ac-proc" data-from={from} data-to={to}>
       <TextButton sm muted className="ac-proc-toggle" data-ui="과정 표시" aria-expanded={inline} onClick={() => setInline(!inline)}>
         {procName(from, to)} · {procSummary(entries)} {inline ? '▾' : '›'}
       </TextButton>
-      {now && !inline && <span className="ac-proc-now"><span className="ac-tool mono">{isAgentStep(now) ? t('하위 에이전트', 'Subagent') : now.tool}</span><span className="ac-sum" title={now.summary}>{now.summary}</span></span>}
       {inline && <ol className="ac-log-list inline">{entries.map((e) => <LogLine key={e.n} e={e} open={open.has(e.n)} onToggle={() => setOpen((o) => { const s = new Set(o); if (s.has(e.n)) s.delete(e.n); else s.add(e.n); return s })} />)}</ol>}
     </li>
   )
