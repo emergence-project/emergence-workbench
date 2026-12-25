@@ -94,7 +94,9 @@ was: [project/instructions]
   - 검산이 불일치하면 승인한 주장은 「재확인 필요」가 되고, 사용자가 다시 판정하거나 그 검산을 정정할 때까지 「노트에 반영」이 막힙니다. 뒤에 온 일치는 불일치를 지우지 않습니다. 커밋이 없는 실행, 커밋하지 않은 코드로 돌린 실행, 이 컴퓨터에 커밋이 없는 실행은 검산할 수 없고 단추가 까닭을 보입니다. 앱은 임시 폴더의 사본을 지우지 않습니다. 검산 대화가 작업 파일을 스스로 열어 보는 것은 막지 못합니다.
 - 형식 2 작업의 판정: 주장의 판정, 1절 · 5절 고치기, 완료 조건 확인, 닫기와 다시 열기는 사용자만 합니다. 서버는 에이전트의 같은 요청을 거절합니다. 서버는 판정할 때마다 주장과 근거의 글 · 문헌의 확인 수준, 그리고 근거가 가리키는 것(실행 기록 · 파일 · 문헌 · 기록)의 지문(SHA-256)을 적습니다. 사용자가 작업을 열면 서버가 승인한 주장을 그 지문과 견줍니다. 근거가 바뀌었으면 「재확인 필요」가 되고, 이 기기에서 견줄 수 없으면(git 밖 파일이 없음 · 읽을 수 없음 · 파일이 300개를 넘는 폴더 · 판정 때 그 항목의 지문을 적지 않음) 주의로만 알립니다. 사용자가 읽은 뒤 주장이나 근거가 바뀌었으면 판정을 거절합니다. 「의견 보내기」의 의견은 10초 동안 모아, 담당 대화의 차례가 끝난 뒤 한 번에 넣습니다. 그 대화가 보관됐거나 없거나 사용자가 멈춰 두었으면 깨우지 않고 새 대화도 열지 않으며, 작업은 「의견 전달 못 함」이 됩니다. 대화를 되살리거나 이어 간 뒤, 또는 앱이 다시 켜진 뒤에는 사용자가 「다시 보내기」로 보냅니다. 1절 · 5절 저장은 대화를 깨우지 않습니다.
 - 작업 문서(형식 2 작업의 화면): 한 쪽에 다섯 절과 부록 「실행 · 검증 기록」을 보입니다. 1절과 5절은 사용자가 거기서 고칩니다. 에이전트가 제안한 1절에는 사용자가 「이대로 확인」을 누르거나 저장할 때까지 주의 태그 「에이전트 제안 · 미확인」이 붙습니다. 2절에는 주장마다 카드가 하나 있어 조건 · 종류별 근거 · 판정할 것을 보이고, 사용자는 승인 · 의견 보내기 · 멈춤 · 폐기를 한 줄 이유와 함께 고릅니다. 근거의 사실(다시 돌렸는지 · 커밋하지 않은 코드 · 허용 공리 밖 · 초록만)은 실행 기록과 근거 칸에서 계산하고, 앱이 등급을 매기지 않습니다. 실행이 적어 둔 파일이 그 뒤에 바뀌었으면 그 실행의 줄에 「실행 뒤 …이 바뀜」이 주의로 보입니다. 그대로 승인할지는 사용자가 정합니다. 승인한 주장에서 달라진 항목은 그 이름이 재확인 사유로 보입니다. 견주지 못한 것과 닫은 작업의 근거 변경은 주의 태그로만 보이고 내 차례가 아닙니다. 주장이 없는 작업은 「완료 조건 확인」으로 끝납니다. 5절 아래에서 작업을 이대로 끝내거나 멈추거나 버리고, 닫은 작업은 다시 엽니다. 적는 사이 글이 바뀌었으면 적은 글을 남기고 지금 글을 옆에 보입니다.
-  - 문서 옆의 에이전트 칸은 그 작업을 맡은 대화 하나만 보이고, 기록은 프로젝트에 남깁니다. 작업에 말하는 길은 5절과 「의견 보내기」입니다. 맡은 대화가 이 컴퓨터에 없으면 그 자리에 「새 대화에 맡기기」가 보입니다. 닫은 작업과 읽기만 하는 저장소에서는 보이지 않습니다.
+  - 문서 옆의 에이전트 칸은 그 작업을 맡은 대화를 먼저 엽니다. 머리줄 맨 왼쪽의 뒤로를 누르면 프로젝트의 대화 목록과 새 대화 입력란이 보입니다. 거기서 묻는 말에는 이 작업 문서가 붙고, 뺄 수 있습니다. 다른 대화에 물어도 작업을 맡은 대화는 바뀌지 않습니다.
+  - 맡은 대화가 이 컴퓨터에 없으면 대화 목록이 먼저 보이고, 그 위 한 줄에 「새 대화에 맡기기」가 있습니다. 닫은 작업과 읽기만 하는 저장소에는 이 단추가 없습니다.
+  - 기록은 프로젝트에 남깁니다. 작업에 의견을 말하는 길은 5절과 「의견 보내기」입니다.
   - `task-format: 2`를 켠 저장소에서 옛 형식 작업은 읽기 화면(작업 · 완료 조건 · 결론 · 판정 이력 · 본문)으로 열립니다. 파일에 적혀 있으면 하지 않을 것 · 참고 자료 · 확인 요청과 답 · 미확인 · 남은 일 · 산출물 · 검증도 읽기만 하는 줄로 보입니다. 켜지 않은 저장소의 옛 형식 작업은 답과 판단이 되는 옛 화면 그대로이고, 형식 2 작업은 읽기만 합니다.
   - 작업 목록은 형식 2 작업을 계산한 상태로 보이고, 누르면 이 문서를 엽니다.
 - 옛 형식 작업을 새 형식으로 옮기기: `task-format: 2`를 켠 저장소에서 사용자가 누를 때만 합니다. 옛 작업의 읽기 화면에는 판정 대기 · 제안이면 「새 형식으로 옮기기」, 진행 · 멈춤이면 「옮기고 이어서 하기」가 있습니다. 판정을 기다리는 옛 작업이 있으면 작업 목록 위의 띠가 그 수를 알리고, 「옮기기 ›」에서 여러 작업을 골라 새 대화 하나에 맡깁니다.
@@ -129,6 +131,10 @@ was: [project/instructions]
 - 「지금」 줄은 결과를 보고하면 지워집니다.
 - 앱은 모르는 형식이거나 머리말에 오류가 있는 작업 파일에 쓰지 않습니다.
 ### 결정
+- **작업 문서 옆에서도 프로젝트의 대화를 쓴다. 전에는 작업을 맡은 대화 하나만 보였다.** (2026-12-26)
+  - 까닭: 사용자가 결론과 근거를 읽다가 내용을 바로 물을 수 있어야 합니다.
+  - 다시 볼 때: 작업에 줄 의견을 다른 대화에 적어 맡은 대화에 닿지 않는 일이 잦을 때.
+  - 출처: 피드백 2026-12-25 18:56
 - **새 대화에 맡기기 전에 맡길 내용을 카드로 보이고 사용자가 고친다. 맡기기는 저절로 일어나지 않는다.** (2026-12-23)
   - 까닭: 사용자가 무엇을 어떻게 맡기는지 보고 판단해야 합니다.
   - 다시 볼 때: 사용자가 초안을 고치지 않고 바로 맡기는 일이 대부분일 때.
@@ -143,8 +149,6 @@ was: [project/instructions]
   - 출처: #868, 사용자 결정 「안 A」
 - **보고서 본문 맨 위에는 판단에 쓰는 세 줄만 두고, 나머지는 정보 패널에 둔다.** (2026-11-30)
   - 출처: #830
-- **지시 판단의 「반려」를 「의견 보내기」로 바꾼다.** (2026-12-01)
-  - 출처: #911
 - **한국어 제목의 지시 파일 이름이 겹치지 않게 하고, `add_task`가 영어 이름 `slug`를 받는다.** (2026-12-02)
   - 출처: #976
 - **모르는 형식이거나 머리말에 오류가 있는 작업 파일은 사라지지 않고 읽기 전용으로 남으며, 앱은 그 파일에 쓰지 않는다. 그 전에는 오류가 하나라도 있으면 목록에서 사라졌다.** (2026-12-18)
@@ -186,7 +190,9 @@ was: [project/instructions]
   - A mismatch turns an approved claim into "Recheck" and blocks "Put in note" until the user judges again or the check is corrected. A later match does not clear it. A run without a commit, with uncommitted code, or whose commit is not on this computer cannot be checked, and the button says why. The app does not delete the temporary copy, and it cannot keep the conversation from opening the task file by itself.
 - Judging a format 2 task: only the user judges claims, edits sections 1 and 5, confirms the done condition, and closes or reopens a task. The server refuses the same requests from an agent. With each verdict the server stores a fingerprint (SHA-256) of the claim, of the note on each piece of evidence and how far each reference was read, and of what the evidence points to (run records, files, references, records). When the user opens the task, the server compares an approved claim with that fingerprint: changed evidence makes it "needs re-check", and evidence that cannot be compared on this device (a file outside git that is not here, a file that cannot be read, a folder with more than 300 files, an item whose fingerprint was not stored at the verdict) is only a caution. A verdict is refused when the claim or its evidence changed after the user read it. Comments sent back are collected for 10 seconds and put into the conversation in charge at once, after its turn ends. If that conversation is archived, gone, or stopped by the user, the server does not wake it or open a new one, and the task shows "comment not delivered". After the user restores or continues the conversation, or after the app restarts, the user sends the comments with "Send again". Saving sections 1 and 5 wakes no conversation.
 - The task document (the screen of a format 2 task): one page shows the five sections and the appendix "Runs and checks". You edit sections 1 and 5 there; section 1 that the agent proposed carries the caution tag "Proposed by the agent · not confirmed" until you press "Confirm as is" or save it. Section 2 has one card per claim with its condition, evidence by kind and what to judge, and you approve it, send a comment, pause it or drop it, with a one-line reason. The facts of the evidence (rerun or not, uncommitted code, axioms outside the allowed ones, abstract only) come from the run log and the evidence fields; the app gives no grade. When a file a run recorded has changed since that run, the run's line shows the caution "… changed after the run", and you decide whether to approve anyway. A changed item of an approved claim shows by name as the reason to recheck. What could not be compared, and changed evidence of a closed task, is a caution tag and not your turn. A task without claims ends when you press "Confirm the done condition". You can finish as is, pause, drop and reopen a task below section 5. If the text changed while you were writing, your draft stays and the current text is shown next to it.
-  - Beside the document, the Agent pane shows only the conversation that holds the task, and records go to the project: to speak to a task, use section 5 or "Send comment". When no conversation on this computer holds the task, the pane shows "Hand to a new conversation" instead. It does not show for a closed task or in a read-only repository.
+  - Beside the document, the Agent pane first opens the conversation that holds the task. The back button at the far left of its header shows the project's conversations and the new conversation box. A message there has this task document attached, and you can remove it. Asking another conversation does not change which conversation holds the task.
+  - When no conversation on this computer holds the task, the conversation list shows first, with "Hand to a new conversation" on one line above it. A closed task or a read-only repository does not have this button.
+  - Records go to the project. To give a comment on a task, use section 5 or "Send comment".
   - In a repository with `task-format: 2`, an old-format task opens as a read-only page (task, done condition, conclusion, verdict history, body). When the file has them, it also shows what the task won't do, references, questions and answers, what is not checked, remaining work, outputs and verification as read-only rows. In a repository without it, old-format tasks keep the old screen with its answers and decisions, and a format 2 task is read-only.
   - The task list shows a format 2 task with its computed status, and clicking it opens this document.
 - Converting old-format tasks: in a repository with `task-format: 2`, and only when the user asks for it. The read-only page of an old task has "Convert to the new format" when it awaits judgment or is proposed, and "Convert and go on" when it is active or paused. When old tasks await judgment, a strip above the task list shows how many, and "Convert ›" lets the user pick several and hand them to one new conversation.
@@ -221,6 +227,10 @@ was: [project/instructions]
 - The "Now" line is removed when the result is reported.
 - The app does not write a task file with an unknown format or front matter errors.
 ### Decisions
+- **The project's conversations are available beside a task document too. Before, only the conversation that holds the task showed.** (2026-12-26)
+  - Why: the user has to be able to ask about the content while reading the conclusion and its evidence.
+  - Revisit when: comments meant for the task often go to another conversation and do not reach the one that holds it.
+  - Source: feedback 2026-12-25 18:56
 - **Before a task goes to a new conversation, a card shows what will be handed over and the user edits it. Nothing is handed over by itself.** (2026-12-23)
   - Why: the user has to see and judge what is handed over and how.
   - Revisit when: the user mostly hands over without editing the draft.
@@ -235,8 +245,6 @@ was: [project/instructions]
   - Source: #868, the user's decision "option A"
 - **The top of the report body keeps only the three rows the user decides with, and the rest goes to the Info panel.** (2026-11-30)
   - Source: #830
-- **Change "Revise" in instruction decisions to "Send comment".** (2026-12-01)
-  - Source: #911
 - **Instruction file names from Korean titles do not collide, and `add_task` takes an English name, `slug`.** (2026-12-02)
   - Source: #976
 - **A task file with an unknown format or front matter errors no longer disappears: it stays read-only, and the app does not write it. Before, one error removed the task from the list.** (2026-12-18)

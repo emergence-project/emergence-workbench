@@ -161,7 +161,7 @@ describe('글 옆의 「에이전트 대화」 (C30)', () => {
   it('맡은 앱 안 대화가 있으면 그 대화가 열린다', () => {
     const html = panel(claims(held), [chat()])
     expect(html).not.toContain('data-ui="새 대화"')
-    expect(html).toContain('data-ui="대화 목록으로" aria-pressed="false"')
+    expect(html).toContain('data-ui="대화 목록으로"')
   })
   it('없으면 이 글을 붙인 새 대화의 입력란이고, 앱 밖이 맡았으면 그렇다고 적는다', () => {
     const html = panel(claims(claim()), [chat()])
