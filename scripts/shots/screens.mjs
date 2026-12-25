@@ -522,8 +522,10 @@ export const DEFAULT_SCREENS = [
   ['agent-account', '#/agent/{done}', '계정 직접 고르기', ['모델 고르기']],
   // 중앙 메모 (11/16): 사용자가 정한 오래 갈 사실, 중앙이 새 대화를 열 때 읽는다 (예제는 설정 폴더의 메모). 아래 줄은 소개 「중앙이 하는 것과 남기는 것」 링크
   ['settings-central-memo', '#/settings/agents/conversation', '중앙 메모'],
-  // 권한과 자동화 범위 (12/1 「단계 하나를 고르게」): 권한 단계 표(읽기만) · 늘 묻는 것 · 에이전트 목록 · 자동으로 하는 일(질문 · 지시 처리, 자동 검토와 검토자, 앱 피드백) · 알림 · 앱이 정하는 값
-  ['settings-agent-permissions', '#/settings/agents/permissions', '권한 단계'],
+  // 권한과 자동화 범위: 대화의 권한(글, 명세 138 PR 3에서 권한 단계 표를 없앰) · 늘 묻는 것 · 에이전트 목록 · 자동으로 하는 일(질문 · 지시 처리, 자동 검토와 검토자, 앱 피드백) · 알림 · 앱이 정하는 값
+  ['settings-agent-permissions', '#/settings/agents/permissions', '대화의 권한'],
+  // 새 대화의 권한 (명세 138 PR 3): 새 대화는 맡기기로 시작하고, 옛 값이 좁은 환경에는 「묻지 않게 바꾸기」가 보인다
+  ['settings-start-perm', '#/settings/agents/conversation', '새 대화의 권한'],
   ['settings-agent-always-ask', '#/settings/agents/permissions', '늘 묻는 것'],
   ['settings-agent-list', '#/settings/agents/permissions', '대화 에이전트 묶음'],
   // 자동 검토 줄: 검토자 ▾ + 스위치. 예제 맥에는 Codex · Gemini가 없어 「검토할 다른 에이전트가 없어 나에게 묻습니다」
@@ -533,8 +535,8 @@ export const DEFAULT_SCREENS = [
   ['settings-alerts', '#/settings/alerts', '알림 묶음'],
   // 에이전트 자세히 (11/9): Codex 줄을 눌러 들어간 모양 (계정 · 상한. 12/1부터 자동 허용 스위치 · 하는 일 없음)
   ['settings-agent-detail', '#/settings/agents/permissions', '에이전트 자세히', ['[data-ui="대화 에이전트"]:nth-of-type(2)']],
-  // Claude 자세히 (12/1): 시작 권한은 대화 기본 설정의 표로 가는 링크 (Codex · Gemini는 상한). 앞 그림이 연 Codex 자세히에서 목록으로 돌아가 Claude를 연다
-  ['settings-agent-detail-claude', '#/settings/agents/permissions', '새 대화의 시작 권한', ['[data-ui="에이전트 목록으로"]', '[data-ui="대화 에이전트"]:has-text("Claude")']],
+  // Claude 자세히: 계정만 (시작 권한 줄은 명세 138 PR 3에서 없앰, Codex · Gemini는 상한). 앞 그림이 연 Codex 자세히에서 목록으로 돌아가 Claude를 연다
+  ['settings-agent-detail-claude', '#/settings/agents/permissions', '에이전트 계정', ['[data-ui="에이전트 목록으로"]', '[data-ui="대화 에이전트"]:has-text("Claude")']],
   // 에이전트 도구와 연결: 이 앱을 부르는 에이전트(MCP) · 터미널 세션(상태 알리기 스위치 하나 + 최근 세션)
   ['settings-agent-tools', '#/settings/agents/tools', '상태 알리기'],
   // 이 프로젝트의 대화가 받는 지침: 프로젝트 정보 › 규칙의 접은 줄
@@ -732,8 +734,8 @@ export const PHONE_SCREENS = [
   ['phone-task-report', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '다음 지시'],
   // 노트의 정보 칸 (11/30 문서 정보 칸 한 양식): 기본정보와 노트만의 절이 폰 폭에서도 한 줄씩
   ['phone-note-info', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 정보', '[data-ui="맥락 칸 켜고 끄기"]'],
-  // 권한과 자동화 범위의 권한 단계 표 (12/1): 폰 폭에서는 줄마다 카드로 접히고 칸 이름을 앞에 붙인다
-  ['phone-agent-permissions', '#/settings/agents/permissions', '권한 단계'],
+  // 권한과 자동화 범위 (폰): 대화의 권한 글과 늘 묻는 것
+  ['phone-agent-permissions', '#/settings/agents/permissions', '늘 묻는 것'],
   // 폰에서는 격리를 켜지 못하고 이유를 본다 (명세 134)
   ['phone-app-box', '#/settings/agents/conversation', '앱 개발 격리'],
   ['phone-app-link-lost', '#/', '앱 연결 끊김 창'],

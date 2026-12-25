@@ -4,6 +4,7 @@ import { effortsOf, notifyWhy, fitEffort, modelName } from './AgentChats'
 import { answerCount } from './AgentChatParts'
 import { tokensName } from './agentTokens'
 import { answerText, chatLog, procName, procSummary, stepsSummary } from './WorkLog'
+import { trustChoices } from '@rw/core'
 import { nextTrust, sideQuestion } from './ChatComposer'
 import { menuAt } from './parts/CaretMenu'
 import { trustOf } from './chatTrust'
@@ -29,13 +30,16 @@ describe('에이전트 입력란', () => {
     expect(trustOf({ write: 'read', mode: 'edit' })).toBe('read')
     expect(trustOf({ write: 'notes', mode: 'plan' })).toBe('plan')
   })
-  it('⇧⇥는 권한을 메뉴 차례(자동 → 묻기 → 편집 자동 → 계획 → 읽기 전용)로 돌린다', () => {
-    expect(nextTrust('auto')).toBe('ask')
-    expect(nextTrust('ask')).toBe('edit')
-    expect(nextTrust('edit')).toBe('plan')
-    expect(nextTrust('edit', false)).toBe('read')
-    expect(nextTrust('plan')).toBe('read')
-    expect(nextTrust('read')).toBe('auto')
+  it('⇧⇥는 권한을 메뉴 차례로 돌린다: 격리된 대화는 맡기기 → 계획 먼저 → 읽기만, 격리가 없으면 묻기도 (명세 138)', () => {
+    const boxed = trustChoices({ isolated: true, claude: true }), open = trustChoices({ claude: true }), codex = trustChoices({ isolated: true, claude: false })
+    expect(nextTrust('auto', boxed)).toBe('plan')
+    expect(nextTrust('plan', boxed)).toBe('read')
+    expect(nextTrust('read', boxed)).toBe('auto')
+    expect(nextTrust('auto', open)).toBe('ask')
+    expect(nextTrust('ask', open)).toBe('plan')
+    expect(nextTrust('auto', codex)).toBe('read')
+    // 옛 값(편집 자동)으로 도는 대화: 메뉴 끝에 붙어 있고, 다음은 맡기기
+    expect(nextTrust('edit', trustChoices({ isolated: true, claude: true, now: 'edit' }))).toBe('auto')
   })
   it('모델 이름: 기본은 실제 모델을 붙이고, 버전마다 따로, 생각 깊이는 그 모델이 받는 것만', () => {
     const list = [

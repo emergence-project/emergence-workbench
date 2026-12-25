@@ -7,7 +7,7 @@
  *   daily   = 하루 한 번 at 시각에 대기 중인 지시를 모아 한다
  * 맥의 Claude는 한 번에 하나씩 차례로 돈다 (여러 개가 함께 떠 메모리를 다 쓰지 않게).
  */
-import { CONV_KINDS, type ConvKind } from './agent-kinds.js'
+import { CHAT_ENVS, CONV_KINDS, envOf, KIND_RIDS, type ChatEnv, type ConvKind } from './agent-kinds.js'
 import { presetAuto, type ChatAutoValues } from './chat-auto.js'
 
 export const INSTRUCTION_MODES = ['manual', 'instant', 'daily'] as const
@@ -81,6 +81,11 @@ export interface AgentSettings {
   review: ReviewMode
   /** 대화 종류마다 새 대화의 시작 권한 · 모델 · 노력 (12/1, agent-kinds.ts). 서버 값 (서버와 맞춘 맥은 서버에 적힘) */
   kinds: KindPrefs
+  /**
+   * 「묻지 않게 바꾸기」를 누른 환경 (명세 138 PR 3). 그 환경의 새 대화는 옛 시작 권한(kinds의 trust)을 따르지 않고 「맡기기」로 시작한다.
+   * 옛 값은 지우지 않는다: 앞 버전은 이 칸을 모르고 kinds를 그대로 읽는다. 서버 값 (서버와 맞춘 맥은 서버에 적힘)
+   */
+  free?: ChatEnv[]
   /** 앱이 정하는 값 (12/2, 결정 8 C): 동시 실행 수 · 자동 압축 기준. 없으면 앱이 정함. 서버 값 (서버와 맞춘 맥은 서버에 적힘) */
   limits?: AgentLimits
   /** 이 맥의 값 (서버로 보내지 않는다) */
@@ -195,6 +200,7 @@ export function normalizeAgentSettings(raw: unknown, current?: AgentSettings): A
     // 대화 종류별 (12/1): 옛 설정(칸 없음)을 읽을 때는 모든 종류가 옛 Claude 시작 권한을 따른다 (넓어지는 대화가 없게)
     // 저장된 kinds가 있으면 빈 바탕에서 읽는다(지운 칸을 처음 값으로 되살리지 않게, 12/1 검토). 옮기기 처음 값은 kinds 키가 아예 없을 때만
     kinds: normalizeKinds(src.kinds, current?.kinds ?? (src.kinds && typeof src.kinds === 'object' ? emptyKinds : defaultKinds)(normalizePrefs(src.per, DEFAULT_AGENT_PREFS)['claude-code'].trust)),
+    ...((v) => v.length > 0 && { free: v })(normalizeFree(src.free, current?.free)),
     ...((v) => v && { limits: v })(normalizeLimits(src.limits, base.limits)),
     ...((v) => v && { sync: v })(has(SERVER_SYNCS, src.sync) ? src.sync : base.sync),
     ...((v) => v && { agent: v })(has(AGENT_PREF_KINDS, src.agent) ? src.agent : base.agent),
@@ -205,6 +211,17 @@ export function normalizeAgentSettings(raw: unknown, current?: AgentSettings): A
 
 export const has = <T extends string>(list: readonly T[], v: unknown): v is T => (list as readonly unknown[]).includes(v)
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v)) : {})
+
+/**
+ * 「묻지 않게 바꾸기」를 누른 환경. 저장된 값은 목록이고, 바꾸기 몸은 환경마다 켬 · 끔이다 (예: { project: true }). 중앙은 늘 읽기만이라 받지 않는다
+ */
+function normalizeFree(raw: unknown, base: readonly ChatEnv[] | undefined): ChatEnv[] {
+  const on = new Set<ChatEnv>(base)
+  if (Array.isArray(raw)) for (const e of CHAT_ENVS) { if (raw.includes(e)) on.add(e) }
+  else for (const [k, v] of Object.entries(rec(raw))) { const e = CHAT_ENVS.find((x) => x === k); if (e && v === true) on.add(e); else if (e && v === false) on.delete(e) }
+  on.delete('central')
+  return CHAT_ENVS.filter((e) => on.has(e))
+}
 
 /**
  * 대화 종류마다 새 대화의 시작 권한 · 모델 · 노력 (12/1 사용자 결정 「설정 값이 모든 종류 대화의 기본, 그 대화에서 직접 고른 것만 예외」,
@@ -270,14 +287,29 @@ export const andAuto = (a: ChatAutoValues, b: ChatAutoValues): ChatAutoValues =>
 export const trustOfPerm = (p: Pick<StartPerm, 'write' | 'mode'>): AgentTrust => (p.write === 'read' ? 'read' : p.mode)
 
 /**
+ * 그 종류의 대화가 도는 환경 (명세 138). 하위 대화는 맡은 일의 환경이라 rid로 가른다. rid를 모르면 undefined
+ */
+export function kindEnv(kind: ConvKind, rid?: string): ChatEnv | undefined {
+  if (kind === 'central') return 'central'
+  if (kind === 'app' || kind === 'feedback' || kind === 'screen') return 'app'
+  if (kind === 'project' || kind === 'record') return 'project'
+  return rid === undefined ? undefined : envOf(rid)
+}
+
+/**
  * 그 종류의 새 대화가 시작할 값 (설정만 보고. 직접 고른 것은 만드는 쪽이 앞세운다, apps/server/src/agentStartTrust.ts).
- * 권한: 그 줄 → 기본 줄의 이름. Claude는 그 이름이 Claude 에이전트 권한과 같으면 거기서 고친 자동 허용을 쓴다(그 권한에 맞춰 고친 값이라).
- * Codex · Gemini는 그 에이전트의 상한(per[agent]: 권한 + 자동 허용)과 축마다 좁은 쪽(narrowest), 사용자가 더한 에이전트는 「묻기」와, 계획은 묻기로. 중앙은 고정 「읽기만」.
+ * 권한 (명세 138 PR 3): 종류마다 고르던 시작 권한은 설정에서 없앴다. 새 대화는 「맡기기」(auto)로 시작한다.
+ * 다만 옛 설정에 더 좁은 값이 있으면 그 값을 그대로 따른다(옮긴 뒤 넓어지는 대화가 없게): 그 줄 → 기본 줄의 이름.
+ * 사용자가 그 환경에서 「묻지 않게 바꾸기」를 눌렀으면(free) 옛 값을 따르지 않고 「맡기기」다. rid = 하위 대화의 환경을 가를 때 (없으면 옛 값을 따른다).
+ * Claude는 그 이름이 Claude 에이전트 권한과 같으면 거기서 고친 자동 허용을 쓴다(그 권한에 맞춰 고친 값이라).
+ * Codex · Gemini는 그 에이전트의 상한(per[agent]: 권한 + 자동 허용)과 축마다 좁은 쪽(narrowest), 사용자가 더한 에이전트는 「묻기」와, 계획은 묻기로. 중앙 · 피드백 검수는 고정 「읽기만」.
  * auto는 권한 이름의 기본값과 다를 때만 싣는다. model · effort: Claude만 (그 줄의 모델을 골랐으면 그 줄, 아니면 기본 줄)
  */
-export function kindStart(s: Pick<AgentSettings, 'kinds' | 'per'>, kind: ConvKind, agent: string): { trust: AgentTrust; write: 'read' | 'notes'; mode: StartMode; auto?: ChatAutoValues; model?: string; effort?: KindEffort } {
+export function kindStart(s: Pick<AgentSettings, 'kinds' | 'per' | 'free'>, kind: ConvKind, agent: string, rid?: string): { trust: AgentTrust; write: 'read' | 'notes'; mode: StartMode; auto?: ChatAutoValues; model?: string; effort?: KindEffort } {
   const row = s.kinds[kind] ?? {}, base = s.kinds.base
-  const name: AgentTrust = kind === 'central' ? 'read' : row.trust ?? base.trust
+  const env = kindEnv(kind, rid)
+  const freed = kind !== 'screen' && env !== undefined && env !== 'central' && !!s.free?.includes(env)
+  const name: AgentTrust = kind === 'central' ? 'read' : freed ? 'auto' : row.trust ?? base.trust
   const claude = agent === 'claude-code'
   const own = s.per['claude-code']
   let p = permOf(name, claude && own?.trust === name ? own.auto : undefined)
@@ -294,6 +326,28 @@ export function kindStart(s: Pick<AgentSettings, 'kinds' | 'per'>, kind: ConvKin
   const model = row.model ?? base.model
   const effort = row.model ? row.effort ?? base.effort : base.effort
   return { ...out, ...(model && { model }), ...(effort && { effort }) }
+}
+
+/**
+ * 대화의 입력란에서 고르는 권한 (명세 138 Q2 「셋만 남기기」): 맡기기(auto) · 계획 먼저(plan) · 읽기만(read).
+ * 격리가 없는 대화에는 「묻기」(ask)가 함께 보인다. 격리되었는지 모르면(isolated가 true가 아님) 없는 것으로 본다. 계획은 Claude만.
+ * 옛 값(편집 자동, 격리된 대화의 묻기)은 저장된 그대로 읽힌다: 지금 값(now)이 목록에 없으면 끝에 붙여 보인다. 고르지 않으면 그 값으로 돈다
+ */
+export const PICK_TRUSTS = ['auto', 'plan', 'read'] as const
+export function trustChoices(o: { isolated?: boolean; claude: boolean; now?: AgentTrust }): AgentTrust[] {
+  const list: AgentTrust[] = ['auto', ...(o.isolated === true ? [] : ['ask' as const]), ...(o.claude ? ['plan' as const] : []), 'read']
+  return o.now && !list.includes(o.now) ? [...list, o.now] : list
+}
+
+/**
+ * 옛 설정 때문에 「맡기기」보다 좁게 시작하는 종류 (명세 138 「옛 설정을 옮긴다」): 환경마다 Claude 대화의 종류와 그 시작 권한.
+ * 화면이 「묻지 않게 바꾸기」를 보일 환경을 정한다. 「묻지 않게 바꾸기」를 누른 환경과 중앙(늘 읽기만)은 비어 있다
+ */
+export function narrowStarts(s: Pick<AgentSettings, 'kinds' | 'per' | 'free'>): Record<Exclude<ChatEnv, 'central'>, { kind: ConvKind; trust: AgentTrust }[]> {
+  const of = (kinds: ConvKind[], rid: string) => kinds
+    .map((kind) => ({ kind, trust: kindStart(s, kind, 'claude-code', rid).trust }))
+    .filter((x) => x.trust !== 'auto')
+  return { project: of(['project', 'sub', 'record'], ''), app: of(['app', 'sub', 'feedback'], KIND_RIDS.app) }
 }
 
 /** 바꾼 칸만 와도 된다 (예: { codex: { role: 'review' } }). 계획은 Claude만, 검토는 Codex만, Claude는 쓰기만. auto: null이면 권한 이름의 기본값으로 */
