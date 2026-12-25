@@ -3,7 +3,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { agentCacheDir, KEEP, leanDirFor, leanEnv } from './agentCache.js'
+import { agentCacheDir, KEEP, leanDirFor, leanEnv, usesLean } from './agentCache.js'
+import { briefFor } from './agentPrompts.js'
 import { sandboxBrief, sandboxFor, type SandboxInput } from './agentSandbox.js'
 
 // 명세 125 PR 2: 격리된 연구 대화의 Lean 꾸러미 폴더. 저장소가 바뀐 경우는 agentRunnerLean.test.ts 가 실행기를 거쳐 본다
@@ -107,8 +108,17 @@ describe.skipIf(process.platform === 'win32')('Lean 꾸러미 폴더', () => {
     expect(appS.filesystem.allowWrite).not.toContain(leanDir)
   })
 
-  it('안내: 쓰는 대화에만 링크하는 방법을 알린다', () => {
-    expect(sandboxBrief()).toContain('$RW_LEAN_DIR')
-    for (const o of [{ readOnly: true }, { central: true }]) expect(sandboxBrief(o)).not.toContain('$RW_LEAN_DIR')
+  it('안내: Lean을 쓰는 저장소의 쓰는 대화에만 링크하는 방법을 알린다', () => {
+    expect(sandboxBrief({ lean: true })).toContain('$RW_LEAN_DIR')
+    for (const o of [{}, { lean: true, readOnly: true }, { lean: true, central: true }]) expect(sandboxBrief(o)).not.toContain('$RW_LEAN_DIR')
+  })
+
+  it('Lean을 쓰는 저장소: 맨 위나 바로 아래 폴더의 Lake · Lean 버전 파일로 안다. 그 대화에만 안내가 붙는다', () => {
+    const plain = mk('u', 'plain'), top = mk('u', 'top'), sub = mk('u', 'sub'), hidden = mk('u', 'hidden')
+    mk('u', 'plain', 'code'); fs.writeFileSync(path.join(top, 'lean-toolchain'), 'x'); fs.writeFileSync(path.join(mk('u', 'sub', 'lean'), 'lakefile.toml'), 'x'); fs.writeFileSync(path.join(mk('u', 'hidden', '.lake'), 'lakefile.lean'), 'x')
+    expect([plain, top, sub, hidden, path.join(tmp, 'u', 'none')].map(usesLean)).toEqual([false, true, true, false, false])
+    const o = { rid: 'p', title: 'P', scope: { kind: 'project' as const }, write: 'notes' as const, others: [], boxed: true }
+    expect(briefFor({ ...o, lean: true })).toContain('$RW_LEAN_DIR')
+    expect(briefFor(o)).not.toContain('$RW_LEAN_DIR')
   })
 })

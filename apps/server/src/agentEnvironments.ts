@@ -12,6 +12,7 @@ import YAML from 'yaml'
 import { convKindOf, estimateTokens, FORMS_DIR, FORMS_INDEX, frontMatter, inAppGuide, stripFrontMatter, type AgentSettings, type GuideFile } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type NewChatBody } from '@rw/core/contract/agentChats'
 import { AGENT_ENVS, type AgentEnv, type AgentEnvironment, type AgentHook, type BriefWhen, type EnvFile, type GuideDoc, type GuideDocs } from '@rw/core/contract/agentEnvironments'
+import { usesLean } from './agentCache.js'
 import { readAboutEntries } from './aboutFiles.js'
 import { repoSkills, skillsIn, userSkills } from './agentExtras.js'
 import { formDocs, formsText } from './agentForms.js'
@@ -73,7 +74,7 @@ export function received(env: InApp, o: EnvOpts): Received {
     const all = appBriefLines(base)
     return { system: withGuide(all, guided.guide), lines: all, files, situations: [...whens(appBriefLines({ ...base, feedback: true, parent: true, mode: 'plan' })), 'title'] }
   }
-  const base = { rid, title: env === 'central' ? t('중앙', 'Central') : o.project?.title ?? NONE, scope: { kind: env === 'central' ? 'all' as const : 'project' as const }, write: start.write ?? 'notes', mode, others: [], agent: o.agent, boxed: o.boxed, ...guided }
+  const base = { rid, title: env === 'central' ? t('중앙', 'Central') : o.project?.title ?? NONE, scope: { kind: env === 'central' ? 'all' as const : 'project' as const }, write: start.write ?? 'notes', mode, others: [], agent: o.agent, boxed: o.boxed, lean: env === 'project' && !!o.project && usesLean(o.project.repo), ...guided }
   const all = briefLines(base)
   const system = withGuide(all, guided.guide)
   if (env === 'project') return { system, lines: all, files, situations: [...whens(briefLines({ ...base, parent: true, mode: 'plan', others: [{ title: '-', claims: ['-'] }] })), 'title'] }

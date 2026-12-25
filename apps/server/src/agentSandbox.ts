@@ -309,11 +309,11 @@ export function boxedBash(ctx: PolicyCtx, cmd: string): Verdict | undefined {
  * 격리가 걸린 대화의 첫 안내 한 줄 (12/2): 묻지 않고 돈다 · 쓸 수 있는 곳 · 못 하는 것 · 막히면 다시 하지 말 것 · 절대 금지.
  * 격리가 막는 것을 늘어놓지 않는다 (막히면 operation not permitted 로 안다)
  */
-export function sandboxBrief(o: { readOnly?: boolean; central?: boolean } = {}): string {
+export function sandboxBrief(o: { readOnly?: boolean; central?: boolean; lean?: boolean } = {}): string {
   const reads = o.central || o.readOnly
   const where = reads ? 'temp folders only' : 'the work folder and temp folders'
-  // 중첩 .git은 작업 폴더에서 막힌다: Lake가 꾸러미를 받는 길을 알린다 (12/23 명세 125, 시험한 차례 그대로)
-  const lean = reads ? '' : ' A nested .git cannot be written in the work folder, so before `lake update` link the Lean packages out: if .lake/packages is missing or is a link to a folder outside $RW_LEAN_DIR, `mkdir -p .lake "${RW_LEAN_DIR:?}/<name>" && ln -sfn "$RW_LEAN_DIR/<name>" .lake/packages` (one <name> per Lean project; prebuilt Mathlib comes from cache.mathlib.org). If RW_LEAN_DIR is unset, tell the user. If a Lean version is missing, add ELAN_HOME="$RW_LEAN_DIR/elan" to the lake commands.'
+  // 중첩 .git은 작업 폴더에서 막힌다: Lean을 쓰는 저장소의 대화에만 Lake가 꾸러미를 받는 길을 알린다 (12/23 명세 125, 시험한 차례 그대로. agentCache.ts usesLean)
+  const lean = reads || !o.lean ? '' : ' A nested .git cannot be written in the work folder, so before `lake update` link the Lean packages out: if .lake/packages is missing or is a link to a folder outside $RW_LEAN_DIR, `mkdir -p .lake "${RW_LEAN_DIR:?}/<name>" && ln -sfn "$RW_LEAN_DIR/<name>" .lake/packages` (one <name> per Lean project; prebuilt Mathlib comes from cache.mathlib.org). If RW_LEAN_DIR is unset, tell the user. If a Lean version is missing, add ELAN_HOME="$RW_LEAN_DIR/elan" to the lake commands.'
   // 절대 금지는 NEVER 표 가운데 격리 안에서 듣는 넷을 짧게 (임시 폴더 밖 rm -rf 는 격리가 막는다)
   return `Shell commands run without asking in an OS sandbox: writes only to ${where}; no keys, app settings or connections to this computer (app data: workbench MCP tools); a new internet host asks the user when Web is off.${lean} If blocked ("operation not permitted"), tell the user; do not retry another way. Never, even if allowed: force push, git reset --hard, deleting main, writing workbench/.`
 }

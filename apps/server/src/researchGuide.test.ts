@@ -13,6 +13,7 @@ import { agentGuide } from './agentGuide.js'
 import { noteToolsOn } from './agentNoteTools.js'
 import { appBriefFor, briefFor } from './agentPrompts.js'
 import { centralBrief } from './centralBrief.js'
+import { HIGH_RISK } from './highRisk.js'
 import { createMcpServer } from './mcp.js'
 import { SAFETY, SAFETY_APP } from './mcpInstructions.js'
 import type { McpOptions } from './mcpOptions.js'
@@ -109,6 +110,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
     for (const o of [{ central: true }, { appChat: 'c', chat: 'c' }]) expect(instructions(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', ...o }))).toContain('edit_note with baseHash')
   })
 
+  // 고위험 파일의 목록(highRisk.ts)은 다른 일로 늘어나므로 빼고 견준다.
   // 줄이기 전(d730074f)의 코드에서 뽑은 해시. 중앙 · 토론 · 앱 개발의 글을 뜻하고 바꿨으면 새 값으로 고친다
   it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
     const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
@@ -118,10 +120,10 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
     expect({
       central: hub(CENTRAL_RID), debate: hub(DEBATE_RID),
       app: hash(each.flatMap((o) => [false, true].map((feedback) => appBriefFor({ ...o, feedback, branch: 'claude/app-x' })))),
-      first: hash([centralBrief(true, true), centralBrief(false, false)]),
+      first: hash([centralBrief(true, true), centralBrief(false, false)].map((x) => x.replaceAll(HIGH_RISK, ''))),
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
-      central: '0dc9a30aed23110a', debate: 'a5ed627e2ff05984', app: 'c2447ca71ffe8176', first: '4bef4049eabce627',
+      central: '0dc9a30aed23110a', debate: 'a5ed627e2ff05984', app: 'c2447ca71ffe8176', first: '369537466e209b82',
       mcpCentral: 'f8f8a6afc8c19398', mcpApp: '072c6d9e1b9272b2', mcpDebate: '9a5ca12ac089d90b', safety: '9dad36a0b88a06cc',
     })
   })

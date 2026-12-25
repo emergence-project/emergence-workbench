@@ -47,7 +47,7 @@ export function researchLines(o: Brief, p: SharedParts): BriefLine[] {
     // 늘 묻는 것 (12/1, 설정 › 권한과 자동화 범위와 같은 자료): 막힐 시도로 토큰을 쓰지 않게 미리 알린다
     ...(o.write === 'read' || boxed ? [] : L('scope', alwaysAskBrief())),
     // 격리가 걸린 Claude 대화 (12/2, agentSandbox.ts): 묻지 않고 돈다 · 막히면 다시 하지 말 것 · 절대 금지를 한 줄로
-    ...(boxed ? L('scope', sandboxBrief({ readOnly: o.write === 'read' })) : p.claude && process.env.RW_AGENT_SANDBOX !== '0' ? L('scope', p.noSandbox) : []),
+    ...(boxed ? L('scope', sandboxBrief({ readOnly: o.write === 'read', lean: !!o.lean })) : p.claude && process.env.RW_AGENT_SANDBOX !== '0' ? L('scope', p.noSandbox) : []),
     ...p.plan,
     ...L('work', `${p.claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps.`,
       ...(p.claude ? [p.ownOutput] : []),
