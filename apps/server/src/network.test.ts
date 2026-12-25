@@ -52,6 +52,17 @@ describe('네트워킹 (사람과 노트 참고 문헌의 논문)', () => {
     expect((await app.inject({ method: 'GET', url: '/api/network/people/cy-advisor/photo' })).statusCode).toBe(404)
   })
 
+  it('뺀 사람의 사진이 남은 이름으로 고쳐도 제 사진이 따라간다', async () => {
+    const put = (people: object[], renamed?: object) => app.inject({ method: 'PUT', url: '/api/network/people', payload: { people, renamed } })
+    const photo = (id: string, bytes: string) => app.inject({ method: 'PUT', url: `/api/network/people/${id}/photo`, payload: { data: `data:image/jpeg;base64,${Buffer.from(bytes).toString('base64')}` } })
+    await put([{ name: 'Gone Person' }, { name: 'Dee Kept' }])
+    await photo('gone-person', 'gone')
+    await photo('dee-kept', 'dee')
+    await put([{ name: 'Dee Kept' }])
+    await put([{ name: 'Gone Person' }], { from: 'dee-kept', to: 'gone-person' })
+    expect((await app.inject({ method: 'GET', url: '/api/network/people/gone-person/photo' })).body).toBe('dee')
+  })
+
   it('등록 추천은 bib에서 아는 것(편 수, 다른 이름, 최근 논문, 있는 곳)만 주고, 사람 페이지는 함께 쓴 사람을 준다', async () => {
     fs.writeFileSync(path.join(repo, 'refs.bib'), [
       '@article{a, title = {First}, author = {Tester, Theo and Collaborator, Ben}, year = {2019}}',

@@ -76,9 +76,10 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
       }
       // 저자이면서 네트워킹에 따로 적을 것이 없으면 사람 목록은 그대로 둔다
       const needsEntry = person.added || !!change.homepage || !!change.note || !!change.aliases?.length || !!change.s2 || !!d.tags.length
-      if (d.dropPhoto && person.photo) await networkApi.removePhoto(person.id)
       const renamed = person.id && id !== person.id ? { from: person.id, to: id } : undefined
       if (needsEntry || renamed) await networkApi.savePeople(addedOf(needsEntry ? withChange(people, person, change) : people), renamed)
+      // 이름을 고친 뒤에는 앞 id의 사람이 없다: 사진도 새 id로 옮겨졌으므로 새 id에서 뺀다
+      if (d.dropPhoto && person.photo) await networkApi.removePhoto(id)
       announce()
       forgetKept(scope)
       onSaved(t('프로필을 저장했습니다', 'Profile saved'))
