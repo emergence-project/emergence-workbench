@@ -3,8 +3,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
-import { listTrash } from './noteTrash.js'
+import { listTrash, listTrashIn, restoreFiles, restoreNote, trashFiles } from './noteTrash.js'
 import { makeRepo, tmp, useSampleApp } from './testkit.js'
+import { Workbench } from './workbench.js'
 
 useSampleApp()
 
@@ -42,5 +43,38 @@ describe('연구노트 지우기', () => {
     expect(listTrash(wb, new Date(Date.parse(again.at) + 14 * 86400_000))).toHaveLength(1)
     expect(listTrash(wb, new Date(Date.parse(again.at) + 15 * 86400_000))).toHaveLength(0)
     expect(fs.readdirSync(path.join(wbRoot, '.trash'))).toEqual([])
+  })
+})
+
+describe('안정성 검토 #7', () => {
+  const at = new Date('2026-12-26T01:02:03.000Z')
+  const conceptAt = (lib: string, text: string) => {
+    fs.mkdirSync(path.join(lib, 'concepts'), { recursive: true })
+    fs.writeFileSync(path.join(lib, 'concepts/A.md'), text)
+    return trashFiles(lib, path.join(lib, '.workbench'), ['concepts/A.md'], 'A', at)
+  }
+  it('같은 초에 같은 이름의 노트를 두 번 지워도 둘 다 남고, 되살린 이름은 원래 이름이다', () => {
+    const lib = fs.mkdtempSync(path.join(tmp, 'trash-twice-'))
+    const one = conceptAt(lib, '첫째'), two = conceptAt(lib, '둘째')
+    expect(one.id).not.toBe(two.id)
+    const root = path.join(lib, '.workbench')
+    expect(listTrashIn(path.join(root, '.trash'), at)).toHaveLength(2)
+    expect(restoreFiles(lib, root, one.id).path).toBe('concepts/A.md')
+    expect(fs.readFileSync(path.join(lib, 'concepts/A.md'), 'utf8')).toBe('첫째')
+    expect(restoreFiles(lib, root, two.id).path).toBe('concepts/A-2.md')
+  })
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('되살리다 옮기지 못하면 원래 자리 기록(trash.yaml)이 남는다', () => {
+    const proj = makeRepo('note-trash-fail')
+    const wb = new Workbench(path.join(proj, 'workbench'))
+    const dir = path.join(proj, 'workbench/.trash/gone-20261226T010203')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'note.md'), '# gone\n')
+    fs.writeFileSync(path.join(dir, 'trash.yaml'), `name: Gone\nfrom: workbench/notes/gone\nat: ${new Date().toISOString()}\n`)
+    const notes = path.join(proj, 'workbench/notes')
+    fs.mkdirSync(notes, { recursive: true })
+    fs.chmodSync(notes, 0o555)
+    try { expect(() => restoreNote(wb, path.basename(dir))).toThrow() } finally { fs.chmodSync(notes, 0o755) }
+    expect(fs.existsSync(path.join(dir, 'trash.yaml'))).toBe(true)
   })
 })
