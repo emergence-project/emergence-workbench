@@ -50,7 +50,7 @@ async function readMain(run, commit) {
     let at = 0
     for (const { path: p, size } of wanted) { texts.set(p, r.out.subarray(at, at + size).toString('utf8')); at += size }
   }
-  const log = await run('git', ['-c', 'core.quotepath=false', 'log', '--first-parent', '--name-only', '--format=%x01%cs%x09%s%x02%b%x02', commit])
+  const log = await run('git', ['-c', 'core.quotepath=false', 'log', '--first-parent', '--name-only', '--date=short-local', '--format=%x01%cd%x09%s%x02%b%x02', commit])
   if (!log.ok) throw new Error(log.why)
   for (const block of log.out.split('\x01').slice(1)) {
     const [head = '', body = '', rest = ''] = block.trimEnd().split('\x02'), names = rest.split('\n'), [date = '', title = ''] = head.split('\t')
@@ -132,7 +132,7 @@ async function folderDrafts(run, root, chats) {
   return out
 }
 
-const link = (prs, m) => linkSpecPrs([...prs, ...m.merged], [...m.files].filter((p) => p.startsWith('.agents/specs/') && DOC.test(p)))
+const link = (prs, m) => linkSpecPrs([...prs, ...m.merged], [...m.files].filter((p) => p.startsWith('.agents/specs/') && DOC.test(p)), m.texts)
 /** 명세에 이은 PR만 모은다: 앱이 글을 줬을 때 이 폴더의 초안도 같은 PR로 상태를 읽는다 */
 export async function specLinks(run) {
   const [m, open] = await Promise.all([readMain(run, MAIN), openPrs(run)])

@@ -1,6 +1,6 @@
 // 승인한 명세의 진행과 판단 (명세 133 PR 7, C16 · C50): 임시 저장소와 가짜 GitHub로 본다. 글을 읽는 규칙은 core spec-progress.test.ts
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { changeJudgment, splitFront } from '@rw/core'
 import type { SpecClaim } from '@rw/core/contract/appSpecs'
 import { appDocsReader, type AppDocsReader, type PendingDocs } from './appDocs.js'
@@ -14,7 +14,7 @@ const text = (o: { ask?: string; judge?: string } = {}) => `---\narea: [가 영�
 const Q1 = '- Q1. 옛 물음', Q2 = '- Q2. 어느 모양으로 할까요?\n  - 선택: 가 — 하나'
 
 let f: Fixture
-afterEach(() => f.clean())
+afterEach(() => { vi.unstubAllEnvs(); f.clean() })
 const other = () => path.join(f.tmp, 'other')
 const settle = async (w: AppDocsWriter) => { await w.pump(); await w.idle() }
 
@@ -40,6 +40,15 @@ describe('진행 (C16)', () => {
     expect(units.map((u) => [u.units[0], u.pr, u.state])).toEqual([['1', 11, 'merged'], ['2', 13, 'open'], ['3', null, 'wait']])
     expect(units.filter((u) => u.state === 'merged').map((u) => u.pr)).toEqual(spec.prs.filter((n) => n !== 13))
     expect(calls.filter((a) => a[0] === 'pr')).toHaveLength(1)
+  })
+  it('합친 날은 이 컴퓨터의 날짜로 읽는다: GitHub는 합친 커밋에 UTC를 적어, 승인한 날 아침에 합친 것이 전날로 보인다', async () => {
+    vi.stubEnv('TZ', 'Asia/Seoul')
+    f = fixture({ [SPEC]: text() })
+    vi.stubEnv('GIT_COMMITTER_DATE', '2026-12-19T23:12:00+0000')
+    f.mainChanged('src/a.ts', '2\n', '첫 조각을 만듦 (명세 5 PR 1) (#11)')
+    vi.stubEnv('GIT_COMMITTER_DATE', undefined)
+    f.g(f.root, 'fetch', '-q', 'origin')
+    expect((await course(f.start().docs)).units[0]).toMatchObject({ pr: 11, state: 'merged' })
   })
 })
 

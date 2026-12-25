@@ -41,6 +41,13 @@ describe('진행 (C16)', () => {
     const prs = [pr({ number: 5, state: 'merged', title: '하나 (#5)', files: [file, 'apps/a.ts'] })]
     expect(specProgress('- PR 1 (첫째): 글\n- PR 2 (둘째): 글\n\n**결과.**\n- PR 2(둘째): #5. 끝', { file, prs }).map((r) => [r.units[0], r.state])).toEqual([['1', 'wait'], ['2', 'merged']])
   })
+  it('명세의 단위 줄에 적힌 합친 PR은 커밋이 그 명세를 말하지 않아도 잇는다. 날짜와 코드 파일은 그대로 본다', () => {
+    const text = `- PR 1(하나): #5\n- PR 1(하나): #6\n- PR 2(둘): #7`, files = ['apps/a.ts']
+    const prs = linkSpecPrs([5, 6, 7, 8].map((number) => pr({ number, state: 'merged', title: `일 (#${number})`, date: number === 6 ? '2026-12-19' : '2026-12-21', files: number === 7 ? [file] : files })), [file, other], new Map([[file, text]]))
+    expect(specPrs(file, prs, '2026-12-20').map((p) => p.number)).toEqual([5])
+    expect(specPrs(other, prs)).toEqual([])
+    expect(linkSpecPrs([pr({ number: 5 })], [file], new Map([[file, text]]))[0]!.specs).toBeUndefined()
+  })
   it('합침의 수는 그 명세의 합친 PR 수와 같고, PR이 없는 단위는 기다림이다', () => {
     const prs = linkSpecPrs([
       pr({ number: 5, state: 'merged', title: '하나 (명세 200 PR 1) (#5)', date: '2026-12-21' }),

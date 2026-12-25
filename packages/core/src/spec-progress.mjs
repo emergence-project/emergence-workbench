@@ -2,7 +2,7 @@
  * 승인한 명세가 구현까지 가는 동안의 것을 읽는 함수 (명세 133 PR 7): 「진행」의 줄, 「판단」 칸, 맡은 브랜치에만 있는 물음과 판단.
  * spec-doc.mjs와 같이 글과 PR 목록만 받는다. 수는 여기서 세고 글에 적지 않는다. 글의 꼴은 .agents/specs/README.md에 있다. 타입은 spec-progress.d.mts.
  */
-import { prUnits, questionLines, specFrontMatter, specPrs, specSection, unfenced } from './spec-doc.mjs'
+import { prUnits, questionLines, specFrontMatter, specPrs, specSection, unfenced, unitLine } from './spec-doc.mjs'
 
 const NAME_MAX = 80
 const plain = (s) => s.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*/g, '').replace(/`([^`]*)`/g, '$1').replace(/\s+/g, ' ').trim()
@@ -21,15 +21,12 @@ export function writtenUnits(text) {
   let part = ''
   for (const l of unfenced(specFrontMatter(text).body)) {
     part = (/^\*\*([^*]+?)(?:\s*\([^)]*\))?\.\*\*/.exec(l) ?? /^#{2,6}[ \t]+(?:\d+\.[ \t]*)?(.+?)\.?[ \t]*$/.exec(l))?.[1] ?? part
-    // 「PR 2 · 3에 적은 글」 · 「PR 5 뒤에 고친다」처럼 단위를 말하기만 하는 줄은 단위가 아니다
-    const m = /^(?:[-*]|\d+\.)[ \t]+(?:\*\*)?PR[ \t]+(\d+[a-z]?)(?=[ \t]*(?::|\([^()]+\)))(.*)$/.exec(l)
-    if (!m || part === '하지 않을 것') continue
-    const had = out.get(m[1]) ?? { id: m[1], name: null, prs: [] }
-    had.name ??= part === '건드릴 영역' ? null : unitName(m[2])
-    // 「- PR 3(이름): #1509」: 끝낸 단위의 PR을 적어 둔 옛 명세
-    const done = /^(?:\s*\([^()]*\))?:\s*#(\d+)/.exec(m[2])?.[1]
-    if (done) had.prs.push(Number(done))
-    out.set(m[1], had)
+    const u = unitLine(l)
+    if (!u || part === '하지 않을 것') continue
+    const had = out.get(u.id) ?? { id: u.id, name: null, prs: [] }
+    had.name ??= part === '건드릴 영역' ? null : unitName(u.rest)
+    if (u.pr) had.prs.push(u.pr)
+    out.set(u.id, had)
   }
   return [...out.values()]
 }

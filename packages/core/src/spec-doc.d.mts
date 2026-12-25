@@ -113,7 +113,8 @@ export function specLinkOf(body: string): SpecLink | undefined
 export function sameSpec(a: string, b: string): boolean
 export function specLines(body: string): string
 export function prUnits(p: Pick<SpecPr, 'title' | 'body' | 'state'>, file: string): string[]
-export function linkSpecPrs<T extends SpecPr>(prs: readonly T[], files: readonly string[]): T[]
+export function unitLine(line: string): { id: string; rest: string; pr: number | null } | null
+export function linkSpecPrs<T extends SpecPr>(prs: readonly T[], files: readonly string[], texts?: ReadonlyMap<string, string>): T[]
 export function specPrs<T extends SpecPr>(file: string, prs: readonly T[], approvedOn?: string | null): T[]
 /** 사용자가 앱에서 누른 확인 하나. null = 거둠 */
 export interface Pressed { sum: string; date: string }

@@ -333,6 +333,11 @@ function saidUnits(text) {
     return f ? [{ number: null, file: f[1], unit: f[2] }] : []
   })
 }
+/** 글에 단위를 적은 줄: 「- PR 2a: 이름. 글」 · 「- PR 2a(이름): #1509」. pr = 끝낸 단위에 적어 둔 PR. 「PR 5 뒤에 고친다」처럼 단위를 말하기만 하는 줄이면 null */
+export function unitLine(l) {
+  const m = /^(?:[-*]|\d+\.)[ \t]+(?:\*\*)?PR[ \t]+(\d+[a-z]?)(?=[ \t]*(?::|\([^()]+\)))(.*)$/.exec(l), pr = m && /^(?:\s*\([^()]*\))?:\s*#(\d+)/.exec(m[2])?.[1]
+  return m && { id: m[1], rest: m[2], pr: pr ? Number(pr) : null }
+}
 const numberOf = (f) => /\/(\d+)-[^/]*$/.exec(f)?.[1]
 /**
  * 이 PR이 맡은 이 명세의 단위 (「2b」). PR 하나는 단위 하나라 하나이거나, 적지 않았으면 빈 목록이다. `명세:` 줄의 첫 단위, 제목, 합친 커밋 글의 마지막 단위 차례로 본다: 쌓아 올린 브랜치의 글에는 앞 단위도 있다.
@@ -347,15 +352,16 @@ export function prUnits(p, file) {
 
 /**
  * PR을 명세 파일에 잇는다. 설명의 `명세:` 줄이 있으면 그 명세 하나를 맡은 PR이고(claim), 없으면 제목 끝의 「(명세 92 PR 1)」과, 합친 PR은 커밋의 글이 말하는 명세와 단위를 본다.
- * files = 있는 명세 파일들: 번호가 같은 명세가 둘이면 어느 것인지 몰라 잇지 않는다
+ * files = 있는 명세 파일들: 번호가 같은 명세가 둘이면 어느 것인지 몰라 잇지 않는다. texts = main의 글들: 명세가 단위 줄에 적어 둔 합친 PR도 잇는다
  */
-export function linkSpecPrs(prs, files) {
-  const by = new Map()
+export function linkSpecPrs(prs, files, texts = new Map()) {
+  const by = new Map(), listed = new Map()
+  for (const f of files) for (const l of unfenced(texts.get(f) ?? '')) { const n = unitLine(l)?.pr; if (n) listed.set(n, [...(listed.get(n) ?? []), f]) }
   for (const f of files) { const n = numberOf(f); if (n) by.set(n, by.has(n) ? null : f) }
   return prs.map((p) => {
     const line = specLinkOf(p.body ?? '')
     if (line) return { ...p, claim: line.spec }
-    const said = p.state === 'merged' ? saidUnits(`${p.title ?? ''}\n${p.body ?? ''}`).map((x) => x.file ?? by.get(x.number)) : []
+    const said = p.state === 'merged' ? saidUnits(`${p.title ?? ''}\n${p.body ?? ''}`).map((x) => x.file ?? by.get(x.number)).concat(listed.get(p.number) ?? []) : []
     const found = [...new Set([by.get(/\(명세 (\d+)(?=[ )·])/.exec(p.title ?? '')?.[1]), ...said])].filter(Boolean)
     return found.length ? { ...p, specs: [...(p.specs ?? []), ...found] } : p
   })

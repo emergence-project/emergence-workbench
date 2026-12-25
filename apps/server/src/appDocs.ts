@@ -149,7 +149,8 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
     const wanted = [...blobs].filter(([p, b]) => b.file && b.size <= MAX_TEXT && isDoc(p) && !touchesSecret(p))
     const texts = await readBlobs(wanted)
     const updated = new Map<string, string>(), merged: SpecPr[] = []
-    for (const block of (await read(root, ['log', '--first-parent', '--name-only', '--format=%x01%cs%x09%s%x02%b%x02', commit])).split('\x01').slice(1)) {
+    // 날짜는 이 컴퓨터의 날짜다: GitHub가 합친 커밋은 UTC라, 그대로 읽으면 승인한 날 아침에 합친 것이 승인보다 앞선 것이 된다
+    for (const block of (await read(root, ['log', '--first-parent', '--name-only', '--date=short-local', '--format=%x01%cd%x09%s%x02%b%x02', commit])).split('\x01').slice(1)) {
       const [head = '', body = '', rest = ''] = block.split('\x02'), names = rest.split('\n')
       const [date = '', title = ''] = head.split('\t')
       const files = names.filter(Boolean), n = /\(#(\d+)\)$/.exec(title)?.[1]
@@ -395,7 +396,7 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
         return { source: 'bundle', admin: false, commit: null, fetchedAt: null, locks: [], docs, drafts: [], todo: { mine: [], asks: [] }, prs: { at: null, error: null }, editable: false, writes: [], checks: [] }
       }
       await freshPrs()
-      const linked = admin ? linkSpecPrs<SpecPr>([...openPrs(m), ...m.merged], [...m.blobs.keys()].filter((p) => p.startsWith('.agents/specs/') && isSpecOrGoal(p))) : []
+      const linked = admin ? linkSpecPrs<SpecPr>([...openPrs(m), ...m.merged], [...m.blobs.keys()].filter((p) => p.startsWith('.agents/specs/') && isSpecOrGoal(p)), m.texts) : []
       const found = await drafts(m), held = await copies(m)
       const docs = await Promise.all([...m.texts].filter(([p]) => open(p)).map(async ([p, main]) => {
         const text = shown(p, main), seen = text === main || !isSpecOrGoal(p) ? m.seen.get(p) : await seenNow(p, text, m.updated.get(p) ?? null), marks = admin ? pending?.marks(p) : undefined
