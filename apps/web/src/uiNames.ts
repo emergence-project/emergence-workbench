@@ -20,6 +20,20 @@ export function addUiNames(names: Record<string, string>): void {
   for (const [ko, en] of Object.entries(names)) if (!(ko in EN) && ko !== en) EN[ko] = en
 }
 
+/** The About names come with the About text, which is loaded on demand (aboutLazy.ts): the first Korean name missing from the tables asks for it, once */
+let unknownSeen = false
+let askNames: (() => void) | undefined
+export function onUnknownName(ask: () => void): () => void {
+  askNames = ask
+  if (unknownSeen) ask()
+  return () => { askNames = undefined }
+}
+function enName(name: string): string {
+  const en = EN[name]
+  if (en === undefined && !unknownSeen && /[가-힣]/.test(name)) { unknownSeen = true; askNames?.() }
+  return en ?? name
+}
+
 /**
  * Korean names that changed after the part was named (the screen names in docs/names.yaml, formerly the design-system §5 term table, the same old names
  * check-design.mjs blocks in screen text). The stored data-ui keeps the old name; the screen shows the new one,
@@ -46,7 +60,7 @@ const KO_RENAMED: [RegExp, string][] = [
 export const koName = (name: string): string => KO_RENAMED.reduce((s, [re, to]) => s.replace(re, to), name)
 
 /** One part name in the screen language */
-export const uiName = (name: string): string => (lang === 'ko' ? koName(name) : EN[name] ?? name)
+export const uiName = (name: string): string => (lang === 'ko' ? koName(name) : enName(name))
 
 /** A part path ("홈 › 할 일 “Read paper”") in the screen language. Item names (in “ ”) are user text and stay */
 export function uiShown(path: string): string {

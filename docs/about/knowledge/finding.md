@@ -14,6 +14,8 @@ summary:
   en: The search box on the Knowledge home, the filters on the list screen and the top bar search find concept notes. The app loads the list 50 at a time from an index that it can rebuild from the .md files.
 code:
   - apps/web/src/KnowledgeFind.tsx
+  - apps/web/src/openTextHit.ts
+  - apps/server/src/bodyHits.ts
   - apps/web/src/KnowledgeList.tsx
   - apps/web/src/knowledgeListState.ts
   - apps/server/src/conceptIndex.ts
@@ -24,6 +26,7 @@ code:
 ---
 <!-- ko -->
 - 찾기는 지식 첫 화면의 찾기 입력란, 목록 화면의 필터, 상단바 검색이 맡습니다.
+- 이름이 아니라 본문에서 맞은 노트는 맞은 줄을 함께 보이고, 누르면 그 줄에서 열립니다(12/26).
 - 노트가 수만 개가 되어도 빠르도록, 앱은 .md를 읽어 다시 만들 수 있는 색인(SQLite)을 따로 두고 목록을 50개씩 받습니다.
 ### 목적
 - 개념노트가 많아지면 필요한 노트를 다시 찾기 어렵고 목록이 느려집니다.
@@ -44,6 +47,7 @@ code:
 
 <!-- en -->
 - Finding is done by the search box on the Knowledge home, the filters on the list screen and the top bar search.
+- When a note matches in its text and not in its name, the result shows the line. Clicking it opens the note at that line (12/26).
 - So it stays fast even with tens of thousands of notes, the app keeps a separate index (SQLite) that it can rebuild from the .md files, and loads the list 50 at a time.
 ### Purpose
 - With many concept notes, it is hard to find a note again and the list becomes slow.

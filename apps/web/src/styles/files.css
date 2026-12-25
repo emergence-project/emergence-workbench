@@ -29,6 +29,8 @@
 .fv-chev { width: 12px; flex: none; color: var(--text-3); transition: transform .12s; display: inline-block; text-align: center; }
 .fv-row.open .fv-chev { transform: rotate(90deg); }
 .fv-name { font-family: var(--editor-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fv-name:has(+ .fv-folder) { flex: 0 0 auto; max-width: 75%; }
+.fv-folder { flex: 1 1 0; min-width: 0; padding-left: var(--sp-1); overflow: hidden; direction: rtl; text-align: left; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: var(--fs-xs); }
 .fv-mean { margin-left: auto; padding-left: var(--sp-2); flex: none; color: var(--text-3); font-size: var(--fs-xs); white-space: nowrap; }
 /* 종류 기호 (10/29 08:08): 무채색 선 그림, 글자 높이에 맞춘 16px */
 .fv-ic { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }

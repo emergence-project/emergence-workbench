@@ -240,7 +240,7 @@ try {
       const input = await searchPage(page, async (route) => {
         const q = new URL(route.request().url()).searchParams.get('q')
         if (q === 'zz-no-hit') { await gate.promise; return route.fulfill({ json: { items: [] } }) }
-        return route.fulfill({ json: { items: [{ id: 'planar-graph', title: 'Planar Graph', subject: 'Mathematics' }] } })
+        return route.fulfill({ json: { items: [{ id: 'planar-graph', title: 'Planar Graph', subject: 'Mathematics', aliases: [] }] } })
       })
       await input.fill('Planar')
       await page.getByRole('option', { name: /Planar Graph/ }).waitFor()
@@ -264,11 +264,11 @@ try {
         if (q === 'old-query') {
           started.resolve()
           await gate.promise
-          await route.fulfill({ json: { items: [{ id: 'old-note', title: 'Old query note', subject: 'Mathematics' }] } })
+          await route.fulfill({ json: { items: [{ id: 'old-note', title: 'Old query note', subject: 'Mathematics', aliases: [] }] } })
           returned.resolve()
           return
         }
-        return route.fulfill({ json: { items: [{ id: 'new-note', title: 'New query note', subject: 'Mathematics' }] } })
+        return route.fulfill({ json: { items: [{ id: 'new-note', title: 'New query note', subject: 'Mathematics', aliases: [] }] } })
       })
       await input.fill('old-query')
       await started.promise
@@ -1480,6 +1480,50 @@ try {
     await card.locator('[data-ui="제안 받기"]').click()
     await eventually(() => decided.length === 1, 'Approve was not sent')
     assert.deepEqual(decided[0], { id: 'sample-2', take: true })
+  })
+
+  // 새 대화 입력란: 「명령 고르기」가 적던 글을 지우지 않고, 붙인 것도 글처럼 다른 화면을 보고 와도 남는다 (12/26)
+  await caseOf('chat-composer-keeps-text-and-attachments', async (page) => {
+    await page.goto(`${base.href}#/agent`)
+    const composer = page.locator('[data-ui="에이전트 입력란"]'), box = composer.locator('textarea')
+    await box.fill('적던 지시')
+    await composer.locator('[data-ui="붙이기 버튼"]').click()
+    await page.getByRole('menuitem', { name: '명령 고르기' }).click()
+    await page.locator('[data-ui="명령 메뉴"] [role="option"]').first().click()
+    const text = await box.inputValue()
+    assert(text.endsWith('\n\n적던 지시') && !text.startsWith('/'), `Picking a command dropped the text: ${text}`)
+    await composer.locator('[data-ui="붙이기 버튼"]').click()
+    await page.getByRole('menuitem', { name: '지금 화면 추가' }).click()
+    assert.equal(await composer.locator('.ac-tiles > *').count(), 1)
+    await page.goto(`${base.href}#/agent/chats`)
+    await composer.waitFor({ state: 'detached' })
+    await page.goto(`${base.href}#/agent`)
+    await composer.waitFor()
+    assert.equal(await box.inputValue(), text, 'The draft was lost')
+    assert.equal(await composer.locator('.ac-tiles > *').count(), 1, 'The attachment was lost while its text stayed')
+  })
+
+  // 바로 보내는 명령(/compact)은 첨부를 읽지 않는다: 첨부는 보내지 않고 적던 글과 함께 남긴다 (12/26)
+  await caseOf('chat-command-keeps-attachments', async (page) => {
+    const id = (await (await api.post('/api/agent-chats', { data: { rid, text: '명령과 첨부', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
+    const sent = []
+    await page.route(`${base.origin}/api/agent-chats/${encodeURIComponent(id)}/messages`, async (route) => {
+      sent.push(route.request().postDataJSON())
+      await route.fulfill({ json: await (await api.get(`/api/agent-chats/${encodeURIComponent(id)}`)).json() })
+    })
+    await page.goto(`${base.href}#/agent/${encodeURIComponent(id)}`)
+    const composer = page.locator('[data-ui="에이전트 입력란"]'), box = composer.locator('textarea')
+    await box.fill('이 화면을 봐 줘')
+    await composer.locator('[data-ui="붙이기 버튼"]').click()
+    await page.getByRole('menuitem', { name: '지금 화면 추가' }).click()
+    await composer.locator('[data-ui="붙이기 버튼"]').click()
+    await page.getByRole('menuitem', { name: '명령 고르기' }).click()
+    await page.locator('[data-ui="명령 메뉴"] [role="option"]', { hasText: '/compact' }).click()
+    await eventually(async () => await box.inputValue() === '이 화면을 봐 줘', 'The text after the command was lost')
+    assert.equal(sent.length, 1)
+    assert.equal(sent[0].text, '/compact')
+    assert.equal(sent[0].attach, undefined, 'The attachment went with the command')
+    assert.equal(await composer.locator('.ac-tiles > *').count(), 1, 'The attachment was lost while its text stayed')
   })
 } finally { await browser.close(); await api.dispose() }
 await fs.writeFile(`${out}/results.json`, JSON.stringify({ base: base.href, checks }, null, 2))

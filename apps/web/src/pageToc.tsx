@@ -30,7 +30,8 @@ const levelOf = (h: HTMLElement) => isLead(h) ? (h.parentElement?.parentElement?
 /** 이름은 data-toc-title이 있으면 그것. 항목 이름 끝의 마침표 · 쌍점(「나누는 까닭.」)은 뺀다 */
 const titleOf = (h: HTMLElement) => h.dataset.tocTitle ?? (isLead(h) ? headingTitle(h, EXTRA).replace(/\s*[.:：]$/, '') : headingTitle(h, EXTRA))
 
-function scrollParent(el: HTMLElement, root: Element): HTMLElement | null {
+/** el을 실제로 스크롤하는 칸 (root까지). 배치에 따라 스크롤하는 칸이 바뀌므로(개념노트의 정보 칸 등) 잴 때마다 찾는다. 넘치지 않으면 null */
+export function scrollParent(el: HTMLElement, root: Element): HTMLElement | null {
   for (let p = el.parentElement; p && p !== root.parentElement; p = p.parentElement) {
     const o = getComputedStyle(p).overflowY
     if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p

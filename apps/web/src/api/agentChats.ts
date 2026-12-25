@@ -88,7 +88,7 @@ export const agentChatsApi = {
   envCard: (id: string, card: string, answer: 'chat' | 'always' | 'denied') => req(`${base}/${enc(id)}/env-card`, send('POST', { card, answer })).then(one),
   infoCard: (id: string, card: string, answer: 'changed' | 'drop', edited = false) => req(`${base}/${enc(id)}/info-card`, send('POST', { card, answer, ...(edited && { edited }) })).then(one),
   /** 도는 동안 보내 기다리는 지시 하나 빼기 */
-  unqueue: (id: string, index: number) => req(`${base}/${enc(id)}/unqueue`, send('POST', { index })).then((r) => json<Unqueued>(r)),
+  unqueue: (id: string, index: number, at: string) => req(`${base}/${enc(id)}/unqueue`, send('POST', { index, at })).then((r) => json<Unqueued>(r)),
   /** 되돌리기: 내 지시(point) 하나와 그 뒤를 지운다. 지운 지시의 글이 돌아온다 */
   rewind: (id: string, point: string) => req(`${base}/${enc(id)}/rewind`, send('POST', { point })).then((r) => json<Rewound>(r)),
   /** 오류 · 멈춤 · 앱 재시작 뒤 이어 하기 */
@@ -107,6 +107,8 @@ export const agentChatsApi = {
   freshMain: (id: string, text: string) => req(`${base}/${enc(id)}/main-fresh`, send('POST', { text })).then(one),
   /** 프로젝트의 주 대화로 정하거나 푼다 */
   archive: (id: string, archived: boolean) => req(`${base}/${enc(id)}/archive`, send('POST', { archived })).then(one),
+  /** 끝나면 보관 (일하는 중이 아니면 바로 보관) · 그 표시 지우기 */
+  archiveWhenDone: (id: string, on: boolean) => req(`${base}/${enc(id)}/archive`, send('POST', { archived: on, whenDone: true })).then(one),
   stop: (id: string) => req(`${base}/${enc(id)}/stop`, send('POST', {})).then(one),
   /** 백그라운드 일 하나만 멈추기 (작업 현황 「백그라운드」 줄의 ×) */
   stopJob: (id: string, job: string) => req(`${base}/${enc(id)}/jobs/${enc(job)}/stop`, send('POST', {})).then(one),

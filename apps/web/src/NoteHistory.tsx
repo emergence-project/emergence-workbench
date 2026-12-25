@@ -210,8 +210,8 @@ export function NoteHistoryBody({ rid, file, options, asset, head, ownTitle }: {
     afterRef.current.innerHTML = afterHtml
     // 칠하다 실패해도 화면을 비우지 않는다: 칠하지 않은 후 글을 그대로 보인다
     try { paintHistory(beforeRef.current, afterRef.current, `nh-ins ${agentOnly ? 'ag' : 'me'}`, 'nh-del') } catch (e) { console.warn('이력 칠하기', e); afterRef.current.innerHTML = afterHtml }
-    // 블록 하나의 버전 기록이면 그 블록이 보이게 내린다
-    if (block) afterRef.current.querySelector(`.nb[data-n="${blockAt(v.data.after, block)}"]`)?.scrollIntoView({ block: 'center' })
+    // 블록 하나의 버전 기록이면 그 블록이, 아니면 처음 바뀐 곳이 보이게 내린다: 긴 노트의 맨 위에서는 무엇이 바뀌었는지 보이지 않는다
+    afterRef.current.querySelector(block ? `.nb[data-n="${blockAt(v.data.after, block)}"]` : '.nh-ins, .nh-del')?.scrollIntoView({ block: 'center' })
   }, [afterHtml, beforeHtml, agentOnly, v.data, block])
   if (!newer) return null
   const step = (d: number) => { const i = (idx[0] ?? 0) + d; const c = commits[i]; if (c) pick(key, [c.hash]) }

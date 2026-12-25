@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { placeKey, shownHas } from './suggestionText'
+import { linesOf, placeKey, shownHas } from './suggestionText'
 
 describe('제안이 고치자는 문단 찾기', () => {
   it('Markdown 기호와 빈칸을 빼고 앞 24자로 견준다', () => {
@@ -25,3 +25,12 @@ describe('제안이 고치자는 문단 찾기', () => {
   })
 })
 
+describe('원문에서 그 문단의 줄', () => {
+  const tex = '\\section{가}\n\n첫 문단.\n둘째 줄.\n\n끝 문단.\n'
+  it('여러 줄이면 첫 줄부터 끝 줄까지, 없거나 빈 글이면 null', () => {
+    expect(linesOf(tex, '첫 문단.\n둘째 줄.')).toEqual({ from: 3, to: 4 })
+    expect(linesOf(tex, '\n끝 문단.\n')).toEqual({ from: 6, to: 6 })
+    expect(linesOf(tex, '다른 글')).toBeNull()
+    expect(linesOf(tex, '')).toBeNull()
+  })
+})

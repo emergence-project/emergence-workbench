@@ -30,6 +30,7 @@ const firstPick = (files: RepoTree['files']) =>
   files.find((f) => /^readme\.md$/i.test(f.path))?.path ?? files.find((f) => f.path === 'workbench/research.yaml')?.path ?? null
 
 const TABS_KEY = (rid: string) => `rw-repo-tabs-${rid}`
+const PICKED_KEY = (rid: string) => `rw-repo-tab-${rid}`
 
 export function FilesPage({ rid, rapi, root, version }: { rid: string; rapi: ResearchApi; root: string; version: number }) {
   const tree = useQuery({ queryKey: qk.repoTree(rid), queryFn: () => api.research(rid).repoTree(), refetchOnMount: 'always' })
@@ -37,9 +38,9 @@ export function FilesPage({ rid, rapi, root, version }: { rid: string; rapi: Res
   const repo = useRepoState(rapi, version)
   const [more, setMore] = useState(false)
   const side = useSideShown()
-  // 연 파일 탭 (VS Code처럼). 프로젝트마다 기억한다
+  // 연 파일 탭과 보던 탭 (VS Code처럼). 프로젝트마다 기억한다
   const [tabs, setTabs] = useState<string[]>(() => store.get<string[]>(TABS_KEY(rid), [], strings))
-  const [picked, setPicked] = useState<string | null>(() => tabs[0] ?? null)
+  const [picked, setPicked] = useState<string | null>(() => store.get<string | null>(PICKED_KEY(rid), null, (v) => (typeof v === 'string' ? v : undefined)))
 
   const data = tree.data
   // 저장소에 없는 파일의 탭은 지우고, 처음이면 README(없으면 research.yaml)를 연다
@@ -54,6 +55,7 @@ export function FilesPage({ rid, rapi, root, version }: { rid: string; rapi: Res
   }, [data])
   useEffect(() => store.set(TABS_KEY(rid), tabs), [rid, tabs])
   const current = picked && tabs.includes(picked) ? picked : tabs[0] ?? null
+  useEffect(() => { if (current) store.set(PICKED_KEY(rid), current) }, [rid, current])
   useRepoPage(rid, current)
   const openFile = (path: string) => { setTabs((prev) => (prev.includes(path) ? prev : [...prev, path])); setPicked(path) }
   // 왼쪽 파일 나무에서 누른 파일

@@ -73,6 +73,14 @@ export function meaningOf(rid: string, path: string, dir: Dir | null, sources: P
   return null
 }
 
+/** 이름으로 찾기: 파일 이름이 맞는 것이 먼저, 폴더만 맞는 것이 뒤. 같으면 저장소의 차례대로 */
+export function findFiles<T extends { path: string }>(files: T[], query: string, limit = 300): T[] {
+  const q = query.trim().toLowerCase()
+  const hit = files.filter((f) => f.path.toLowerCase().includes(q))
+  const named = (f: T) => f.path.slice(f.path.lastIndexOf('/') + 1).toLowerCase().includes(q)
+  return [...hit.filter(named), ...hit.filter((f) => !named(f))].slice(0, limit)
+}
+
 const OPEN_KEY = (rid: string) => `rw-repo-open-${rid}`
 
 export function FileTree({ rid, current, onOpen }: { rid: string; current: string | null; onOpen(path: string): void }) {
@@ -132,8 +140,7 @@ export function FileTreeView({ files, error, current, onOpen, openKey, openAtFir
   }, [current, files])
 
   const root = useMemo(() => (files ? buildTree(files) : null), [files])
-  const q = query.trim().toLowerCase()
-  const found = q && files ? files.filter((f) => f.path.toLowerCase().includes(q)).slice(0, 300) : null
+  const found = query.trim() && files ? findFiles(files, query) : null
   const toggle = (p: string) => setOpen((s) => { const n = new Set(s); if (n.has(p)) n.delete(p); else n.add(p); return n })
   const [menuAt, setMenu] = useState<{ path: string; x: number; y: number } | null>(null)
   const [note, setNote] = useState<{ path: string; text: string } | null>(null)
@@ -148,9 +155,11 @@ export function FileTreeView({ files, error, current, onOpen, openKey, openAtFir
         <button className={`fv-row file${current === f.path ? ' on' : ''}`} style={{ '--fv-depth': depth } as CSSProperties} title={f.path}
           aria-current={current === f.path ? 'true' : undefined} onClick={() => onOpen(f.path)}>
           <FileIcon name={f.name} />
-          <span className="fv-name">{showPath ? f.path : f.name}</span>
+          <span className="fv-name">{f.name}</span>
+          {/* 찾은 줄은 이름 뒤에 폴더를 보인다. 좁으면 앞쪽(먼 폴더)이 잘린다 */}
+          {showPath && f.path !== f.name && <span className="fv-folder"><bdi>{f.path.slice(0, -f.name.length - 1)}</bdi></span>}
           {changed.has(f.path) && <span className="fv-mod" role="img" aria-label={changedTip ?? t('커밋 안 한 변경', 'Uncommitted change')} title={changedTip} />}
-          {said ? <span className="fv-mean">{said}</span> : m && <span className="fv-mean">{m}</span>}
+          {said ? <span className="fv-mean">{said}</span> : m && !showPath && <span className="fv-mean">{m}</span>}
           {!said && mark?.(f.path, false)}
         </button>
         <IconButton sm className="fv-more" data-ui="파일 줄 메뉴" aria-label={t('더 보기', 'More')} aria-haspopup="menu" title={`${t('경로 복사', 'Copy path')} · ${openAppLabel()}`}
@@ -185,7 +194,7 @@ export function FileTreeView({ files, error, current, onOpen, openKey, openAtFir
       <nav className="fv-tree" aria-label={t('파일 나무', 'File tree')}>
         {error ? <Empty>{error.message}</Empty>
           : !root ? <p className="muted fv-pad">{t('읽는 중…', 'Reading…')}</p>
-            : found ? (found.length ? found.map((f) => fileRow({ name: f.path, path: f.path }, 0, true)) : <p className="muted fv-pad">{t('맞는 파일이 없습니다', 'No matching files')}</p>)
+            : found ? (found.length ? found.map((f) => fileRow({ name: f.path.slice(f.path.lastIndexOf('/') + 1), path: f.path }, 0, true)) : <p className="muted fv-pad">{t('맞는 파일이 없습니다', 'No matching files')}</p>)
               : dirRows(root, 0)}
       </nav>
       {menuAt && menu(menuAt.path, { anchor: { left: menuAt.x, right: menuAt.x, top: menuAt.y, bottom: menuAt.y }, align: 'start', onClose: () => setMenu(null), onSaid: (text) => setNote({ path: menuAt.path, text }) })}

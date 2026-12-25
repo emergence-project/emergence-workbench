@@ -5,13 +5,10 @@ import { AgentSide } from './AgentChatList'
 import { OUTPUTS_PAGE, OutputsInbox } from './OutputsInbox'
 import { AgentChatsPage, CHATS_PAGE } from './AgentChatsPage'
 import { AccountPage, AccountRailIcon, AccountSide } from './AccountPage'
-import { AboutPage } from './AboutPage'
-import { ABOUT_INDEX } from './about/pages'
+import { ABOUT_INDEX } from './about/aboutIndex'
 import { DocsRailCount, docsRailRoute } from './appdocs/DocsRail'
-import { DocsPage } from './appdocs/DocsPage'
-import { DocsSide } from './appdocs/DocsSide'
 import type { LibraryInfo } from './api'
-import { AgentEditsPage, Lazy } from './lazyPages'
+import { AboutPage, AgentEditsPage, DocsPage, DocsSide, Lazy } from './lazyPages'
 import { KnowledgeList } from './KnowledgeList'
 import { ConceptSide } from './ConceptNotes'
 import { StudyPage } from './Study'
@@ -158,15 +155,15 @@ export const GLOBAL_PAGES: {
     render: () => <TutorialPage /> },
   // 앱 문서 (명세 133): 앱 개발의 글을 한자리에서 읽는다. 앱 소개는 그 탭 하나이고, 소개의 글 한 장은 예전 주소(#/about/…) 그대로 연다. 왼쪽 목록은 둘이 같다
   { page: 'docs', label: '앱 문서', name: t('앱 문서', 'App docs'), aria: t('앱 문서', 'App docs'), tip: t('앱 문서 — 소개 · 할 일 · 명세 · 지침', 'App docs: about, to-dos, specs and guides'), icon: Icon.manuscript, rail: 'bottom',
-    render: (p) => (p.route.page === 'docs' ? <DocsPage route={p.route} rightOpen={p.rightOpen} onSaved={p.onSaved} /> : null),
+    render: (p) => (p.route.page === 'docs' ? <Lazy><DocsPage route={p.route} rightOpen={p.rightOpen} onSaved={p.onSaved} /></Lazy> : null),
     right: (r) => r.page === 'docs' && (r.view === 'doc' || ABOUT_INDEX.tabs.some((x) => x.id === r.view && !!x.file)),
-    side: (p) => <DocsSide route={p.route} />,
+    side: (p) => <Lazy><DocsSide route={p.route} /></Lazy>,
     badge: () => <DocsRailCount />, railTo: docsRailRoute },
   { page: 'about', label: '소개', name: t('앱 소개', 'About'), aria: t('이 앱 소개', 'About'), tip: t('이 앱 소개', 'About'), icon: Icon.info, rail: 'none', under: 'docs',
-    render: (p) => (p.route.page === 'about' && p.route.part ? <AboutPage part={p.route.part} anchor={p.route.anchor} rightOpen={p.rightOpen} onSaved={p.onSaved} /> : <DocsPage route={ABOUT_FIRST} rightOpen={p.rightOpen} onSaved={p.onSaved} />),
+    render: (p) => <Lazy>{p.route.page === 'about' && p.route.part ? <AboutPage part={p.route.part} anchor={p.route.anchor} rightOpen={p.rightOpen} onSaved={p.onSaved} /> : <DocsPage route={ABOUT_FIRST} rightOpen={p.rightOpen} onSaved={p.onSaved} />}</Lazy>,
     // 이력 · 수정은 앱의 오른쪽 사이드바 한 칸 (11/24 피드백: 에이전트 사이드바와 둘이 함께 열리던 것을 하나로)
     right: (r) => r.page === 'about' && !!r.part,
-    side: (p) => <DocsSide route={p.route} /> },
+    side: (p) => <Lazy><DocsSide route={p.route} /></Lazy> },
   // 계정 (11/19 사용자 "설정 톱니 위에 두고, 계정 페이지는 유일한 페이지로"): GitHub · 동기화 · 구글처럼 내 작업 정보를 한 페이지에서.
   // 에이전트 계정(Claude · Codex · 질문 답변용 키)은 설정 › 에이전트 › 계정 (12/1 사용자 결정), 여기에는 그리로 가는 줄 하나. 사이드바는 머리줄과 목차만 (목록 없음)
   { page: 'account', label: '계정', name: t('계정', 'Account'), aria: t('계정', 'Account'), tip: t('계정 — GitHub · 구글 연결', 'Account: GitHub and Google'), icon: <AccountRailIcon />, rail: 'bottom',

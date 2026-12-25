@@ -14,6 +14,8 @@ import { MAX_DEPTH, SKIP_ROOT_FILES } from './conceptFiles.js'
  * 옛 자리 workbench/comments/도 본다: 다른 컴퓨터의 옛 앱이 쓴 기록이 오면 다시 읽으며 .workbench/로 옮긴다.
  */
 export type LibraryPart = 'concepts' | 'figures' | 'papers' | 'records' | 'tasks'
+/** 논문의 기록 파일(comments/paper-<키>.md, 지금 자리와 옛 자리)인가 */
+export const isPaperRecord = (file: string): boolean => /^\.?workbench\/comments\/paper-/.test(file)
 
 /** 라이브러리 안의 어떤 자료인지. 알림 대상이 아니면 null (숨김 파일, .git, 서식 등) */
 export function libraryPart(lib: string, file: string): LibraryPart | null {

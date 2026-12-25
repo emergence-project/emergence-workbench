@@ -1,6 +1,6 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import type { AppStatus } from './api'
-import { holdsNewTurns, pendingRestart, pendingText, waitingLine } from './AppUpdate'
+import { checkAppUpdate, holdsNewTurns, pendingRestart, pendingText, waitingLine } from './AppUpdate'
 
 test('the waiting line says how many conversations and by when at the latest', () => {
   const until = new Date(2026, 10, 29, 9, 5).toISOString()
@@ -48,4 +48,15 @@ test('the pending line says which PRs and, while waiting, why and by when', () =
   expect(pendingRestart(status({ waitingAgents: 0 }), 'idle', before)?.waiting).toBe('곧 다시 켭니다')
   // 기다리지 않을 때(쉬는 동안 저절로 다시 켬)는 아랫줄이 없다
   expect(pendingRestart(status(), 'idle', before)?.waiting).toBeUndefined()
+})
+
+test('an error answer does not turn update checks off: the next check asks again (stability review #25)', async () => {
+  const answers = [new Response(JSON.stringify({ error: 'busy' }), { status: 500 }), new Response(JSON.stringify({ enabled: true, status: status() }), { status: 200 })]
+  const asked = vi.fn(async () => answers.shift()!)
+  vi.stubGlobal('fetch', asked)
+  try {
+    await checkAppUpdate()
+    await checkAppUpdate()
+    expect(asked).toHaveBeenCalledTimes(2)
+  } finally { vi.unstubAllGlobals() }
 })

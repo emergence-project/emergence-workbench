@@ -32,7 +32,7 @@ was: [project/edits]
 ---
 <!-- ko -->
 - 「수정 검토」는 에이전트가 이 프로젝트의 노트를 고친 것을 노트마다 모읍니다. 노트를 고르면 변경사항이 묶음으로 보입니다. 묶음을 펼치면 변경사항(문단)마다 전 · 후가 보입니다. 바뀐 낱말에는 칠이 되고, 앞뒤 문단을 펼쳐 볼 수 있습니다.
-- 한 묶음은 대화의 한 차례가 이 노트에서 고친 곳 모두입니다. 묶음 머리는 대화 제목 · 차례 시각 · 변경사항 수 · 「에이전트가 적은 고친 까닭」을 보입니다. 「승인」은 묶음 전체를 받아들입니다. 묶음을 펼쳤을 때만 「승인」이 보입니다. ⋯ 메뉴의 「되돌리기」는 그 묶음만 수정 전 글로 돌립니다. 사용자가 다시 고친 문단은 되돌리지 않고 남기며, 남은 수를 알립니다.
+- 한 묶음은 대화의 한 차례가 이 노트에서 고친 곳 모두입니다. 묶음 머리는 대화 제목 · 차례 시각 · 변경사항 수 · 「에이전트가 적은 고친 까닭」을 보입니다. 「승인」은 묶음 전체를 받아들입니다. 묶음을 펼쳤을 때만 「승인」이 보입니다. ⋯ 메뉴의 「묶음 되돌리기」는 그 묶음의 변경사항을 모두 수정 전 글로 돌리고, 그 수를 옆에 보입니다. 사용자가 다시 고친 문단은 되돌리지 않고 남기며, 남은 수를 알립니다.
 - 여러 차례가 고친 문단은 마지막으로 고친 차례의 묶음에만 나옵니다. 사용자가 다시 고친 문단은 그 문단을 쓴 차례의 묶음에 그대로 남습니다. 앱 안 대화가 아닌 곳에서 온 수정은 「대화 밖의 수정」, 차례를 적기 전의 수정은 「이전 수정」 한 묶음입니다.
 - 오른쪽 사이드바의 「수정 검토」 · 기록 · 에이전트 대화도 같은 묶음을 보입니다. 한 곳에서 승인하면 다른 곳에서도 사라집니다.
 - 노트 이름은 그 노트를 엽니다. 변경사항에서 노트를 열면 그 문단으로 갑니다.
@@ -83,7 +83,7 @@ was: [project/edits]
 
 <!-- en -->
 - "Edit review" collects, note by note, the changes agents made to the notes of this project. Select a note to see its changes in groups. Unfold a group to see the before and after of each change (paragraph). Changed words are painted, and the user can unfold the paragraphs before and after.
-- One group is everything that one turn of a conversation changed in this note. The group header shows the conversation title, the time of the turn, the number of changes and "Why the agent changed it". "Approve" accepts the whole group and appears only while the group is unfolded. "Revert" in the ⋯ menu returns only that group to the text before the change. Paragraphs the user edited again are not reverted; the app says how many it left.
+- One group is everything that one turn of a conversation changed in this note. The group header shows the conversation title, the time of the turn, the number of changes and "Why the agent changed it". "Approve" accepts the whole group and appears only while the group is unfolded. "Revert group" in the ⋯ menu puts back the text from before for every change in that group, and shows their number beside it. Paragraphs the user edited again are not reverted; the app says how many it left.
 - A paragraph that several turns changed appears only in the group of the last turn that changed it. A paragraph the user edited again stays in the group of the turn that wrote it. Changes that did not come from a conversation in the app are one group, "Edits from outside conversations". Changes from before the app recorded turns are one group, "Earlier edits".
 - "Edit review" in the right sidebar, the records and the agent conversations show the same groups. Approving a group in one place removes it from the others.
 - A note name opens that note. Opening the note from a change goes to that paragraph.

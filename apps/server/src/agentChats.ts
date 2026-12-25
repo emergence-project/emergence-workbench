@@ -262,15 +262,17 @@ export class AgentChats extends AgentChatsResume {
   }
 
   /** 도는 동안 보내 기다리는 지시 하나 빼기 (고쳐 쓰려면 빼고 다시 보낸다) */
-  unqueue(id: string, index: number): { chat: Chat; images?: ImageIn[] } {
+  unqueue(id: string, seen: number, at?: string): { chat: Chat; images?: ImageIn[] } {
     const c = this.must(id)
     const pending = c.pending ?? []
-    if (index >= pending.length) throw new WorkbenchError(409, t('이미 읽었거나 없는 지시입니다', 'This message was already read or does not exist'))
+    const waits = c.items.filter((it) => it.kind === 'user' && it.queued)
+    // 같은 때 보낸 지시가 둘이면 본 순번의 것
+    const index = at === undefined || waits[seen]?.at === at ? seen : waits.findIndex((it) => it.at === at)
+    if (index < 0 || index >= pending.length) throw new WorkbenchError(409, t('이미 읽었거나 없는 지시입니다', 'This message was already read or does not exist'))
     const [gone] = pending.splice(index, 1)
     undeliverDropped(c, gone?.prompt) // 뺀 지시에 실려 있던 시안 카드의 답은 다시 가지 않은 것으로
-    let n = -1
-    const at = c.items.findIndex((it) => it.kind === 'user' && it.queued && ++n === index)
-    if (at >= 0) c.items.splice(at, 1)
+    const row = c.items.indexOf(waits[index]!)
+    if (row >= 0) c.items.splice(row, 1)
     this.touch(c)
     return { chat: wireOf(c), ...(gone?.images?.length && { images: gone.images }) }
   }
