@@ -38,6 +38,11 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 압축해 둔 원문에 도는 확정 카드가 있는가 (packed일 때만 뜻이 있다, 명세 131). 칸이 없으면 모르는 옛 줄: 켤 때 압축 파일을 한 번 읽어 적는다 (agentConfirmCard.ts) */ packedConfirm?: boolean
   /** 마지막으로 지시에 붙인 사용자 화면 한 줄 (promptFor: 바뀔 때만 다시 붙인다) */ view?: string
   /** 앱 고치기 대화의 작업 폴더 */ worktree?: string
+  /**
+   * 피드백 대화: 다시 맡으며 지운 앞 PR (합친 것, 12/25 피드백 「처리 기록」). 새 PR이 없으면 처리 기록의 after · commit · app(✓)이 이 PR을 쓴다
+   * (전에는 합친 PR을 지워, 처리 기록을 적기 전에 합쳐지면 고친 뒤 그림 · PR 번호 · 앱 확인을 적을 수 없었다)
+   */
+  lastMerged?: { pr: { number: number; url: string }; sha: string }
   /** 피드백 대화: CI가 빨개 실패 기록을 다시 보낸 횟수와 마지막으로 본 실패 (같은 실패를 두 번 보내지 않게) */
   ciRetries?: number
   ciSeen?: string

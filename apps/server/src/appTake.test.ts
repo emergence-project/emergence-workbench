@@ -260,8 +260,28 @@ describe('맡기 · 이어받기 (실제 git)', () => {
     const r = await w.open!(B, { branch: OUT, claim }, at)
     expect(r.pr?.number).toBe(12)
     put(r.dir, 'table.md', 'whole\n')
-    await w.submit(r.dir, OUT, { title: '새 제목', body: '새 글' })
+    expect(await w.submit(r.dir, OUT, { title: '새 제목', body: '새 글' })).toMatchObject({ created: false, kept: expect.stringContaining('다른 이가 연') })
     expect(prs).toEqual([expect.objectContaining(others)])
+  })
+
+  // 12/25 피드백 「app_submit」: 보통 PR은 다시 올려도 제목과 설명이 처음 그대로였는데 답은 「Updated PR」이었다
+  it('보통 대화가 다시 올리면 제 PR의 제목과 설명을 새 글로 바꾸고, 바꾸지 못하면 올린 뒤 그 까닭을 답에 적는다', async () => {
+    const c = await w.prepare('2026-12-24-dddddddd')
+    put(c.dir, 'a.md', 'a\n')
+    expect(await w.submit(c.dir, c.branch, { title: '처음 제목', body: '처음 글' })).toMatchObject({ number: 11, created: true })
+    expect(used('api', '-X', 'PATCH')).toEqual([])
+    put(c.dir, 'a.md', 'b\n')
+    const again = await w.submit(c.dir, c.branch, { title: '새 제목', body: '새 글' })
+    expect(again).toMatchObject({ number: 11, created: false })
+    expect(again.kept).toBeUndefined()
+    expect(prs).toEqual([expect.objectContaining({ number: 11, title: '새 제목', body: '새 글' })])
+    put(c.dir, 'a.md', 'c\n')
+    odd.patchFails = true
+    const kept = await w.submit(c.dir, c.branch, { title: '셋째 제목', body: '셋째 글' })
+    expect(kept).toMatchObject({ number: 11, created: false, kept: expect.stringContaining('HTTP 502') })
+    expect(prs[0]).toMatchObject({ title: '새 제목' })
+    // 올리기는 했다
+    expect(g(origin, 'show', `${tip(c.branch)}:a.md`)).toBe('c')
   })
 
   it('fork의 같은 이름 브랜치에서 연 PR은 이어받거나 올리거나 합치는 PR로 보지 않는다', async () => {
