@@ -30,7 +30,7 @@ const SHOWN = 10
 /** 점검하지 않은 까닭 */
 const NOT_CHECKED: Partial<Record<ListName, string>> = {
   unknown_subjects: 'the library has no subjects.yaml',
-  non_english_titles: 'the library README sets another language for titles',
+  non_english_titles: 'the library README does not set English for titles',
 }
 /** 한 줄에 늘어놓는 이름 수 (끊긴 링크 이름 · 분류마다 노트). list로 받을 때는 전부 */
 const PER_LINE = 5

@@ -13,6 +13,7 @@ import { agentLang, t } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 import { envFoldersOf } from './envFolders.js'
+import { fieldTools } from '../agentFieldTools.js'
 
 export function registerAgentEnvironments(app: FastifyInstance, ctx: RouteContext): void {
   const { opts, registry, repoPath } = ctx
@@ -25,11 +26,12 @@ export function registerAgentEnvironments(app: FastifyInstance, ctx: RouteContex
     return registry.libraryPath ? { id: LIBRARY_RID, title: t('지식 · 문헌 라이브러리', 'Knowledge · literature library'), repo: repoPath(LIBRARY_RID) } : undefined
   }
   // 대화를 여는 곳(routes/agentChats.ts의 deps)과 같은 값
-  const envOpts = (project?: string): EnvOpts => ({
+  const envOpts = (id?: string): EnvOpts => { const project = projectOf(id); return {
     configDir: registry.configDir, work: registry.workFolder, devReport: devReportOn(outsideApp(opts), registry.agents), lang: agentLang(registry.ui?.language),
-    room: groupRoomOn(registry.plugins), settings: registry.agents, boxed: sandboxReady().ready, appBoxed: appBoxOn() && process.env.RW_AGENT_SANDBOX !== '0', project: projectOf(project),
+    room: groupRoomOn(registry.plugins), settings: registry.agents, boxed: sandboxReady().ready, appBoxed: appBoxOn() && process.env.RW_AGENT_SANDBOX !== '0', project,
+    ...(project && { fieldTools: fieldTools([ctx.taskWbOf(project.id)], registry.libraryPath) }),
     ...(wallsHere() && { folders: (c) => envFoldersOf(ctx, c, []) }),
-  })
+  } }
   app.get('/api/agent-environments', replies(C.AgentEnvironments), async (): Promise<C.AgentEnvironments> => {
     await scanAdded(registry.envFolders)
     const o = envOpts()

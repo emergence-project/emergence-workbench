@@ -21,7 +21,7 @@ import { startOf } from './agentStartTrust.js'
 import { AUTO_CELLS, keepOn } from './agentTrustNarrow.js'
 import { expirePermissionCards } from './agentChatCards.js'
 import { nothingChanged, restoredPrompt } from './agentAskRestore.js'
-import { noteToolsOn, setNoteTools } from './agentNoteTools.js'
+import { noteToolsOff } from './agentNoteTools.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { startAccount, switchAccount } from './claudeAccounts.js'
@@ -177,18 +177,10 @@ export class AgentChats extends AgentChatsResume {
     return wireOf(c)
   }
 
-  /** 「노트 쓰기 허용」 (명세 112, agentNoteTools.ts): 다음 차례부터 */
-  noteTools(id: string, on: boolean): Chat {
-    const c = this.must(id)
-    setNoteTools(c, on)
-    this.touch(c)
-    return wireOf(c)
-  }
-
-  /** 이 대화에 노트 쓰기 도구를 빼고 주는가. 모르는 대화도 빼는 쪽 (routes/agentChats.ts mcpFor) */
-  notesOff(id: string): boolean {
+  /** 이 대화에서 뺄 노트 쓰기 도구. 모르는 대화는 모두 뺀다 (routes/agentChats.ts mcpFor) */
+  noteToolsOff(id: string): { notesOff: boolean; conceptsOff: boolean } {
     const c = this.chats.get(id)
-    return !c || !noteToolsOn(c)
+    return c ? noteToolsOff(c) : { notesOff: true, conceptsOff: true }
   }
 
   /** 늘 허락한 것 하나 빼기 */

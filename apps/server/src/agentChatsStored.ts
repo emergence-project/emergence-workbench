@@ -132,7 +132,7 @@ export const CHECK_EVERY_MS = 20_000
 export const TASKS_MS = 60 * 60_000
 /** 폴더를 잃은 에이전트를 뒤의 명령이 끝난 뒤 닫기까지: 결과를 알리는 차례가 바로 이어지면 그 차례 뒤에 닫는다 */
 export const STALE_MS = 5_000
-export const keyOf = (c: Pick<Stored, 'mode' | 'model' | 'effort' | 'write' | 'account' | 'noteTools'>) => `${c.mode}|${c.model}|${c.effort}|${c.write}|${c.account ?? ''}|${c.noteTools ? 'notes' : ''}`
+export const keyOf = (c: Pick<Stored, 'mode' | 'model' | 'effort' | 'write' | 'account'>) => `${c.mode}|${c.model}|${c.effort}|${c.write}|${c.account ?? ''}`
 
 /** 카드에 받은 답 (거절의 할 말, 계획 승인 뒤 맡기는 정도) */
 export type Answer = { answer: AskAnswer; note?: string; mode?: ChatMode; answers?: Record<string, string> }

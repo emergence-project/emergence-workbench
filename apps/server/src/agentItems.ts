@@ -6,15 +6,15 @@ import type { AppWork, FileDiff } from './appWorktree.js'
 import { clip, str } from './agentPolicy.js'
 
 /** 노트 고침 입력에서 보일 것 (앞뒤 글은 줄여서) */
-export function editOf(input: Record<string, unknown>): { parts: { old: string; new: string }[]; added: number; removed: number; reason?: string } {
-  const edits = Array.isArray(input.edits) ? (input.edits as { old?: unknown; new?: unknown; reason?: unknown }[]) : []
+export function editOf(input: Record<string, unknown>): { parts: { old: string; new: string }[]; added: number; removed: number; reason?: string; small?: true } {
+  const edits = Array.isArray(input.edits) ? (input.edits as { old?: unknown; new?: unknown; reason?: unknown; small?: unknown }[]) : []
   const lines = (s: string) => (s ? s.split('\n').length : 0)
   let added = 0
   let removed = 0
   const parts = edits.slice(0, 6).map((e) => ({ old: clip(str(e.old), 400), new: clip(str(e.new), 400) }))
   for (const e of edits) { added += lines(str(e.new)); removed += lines(str(e.old)) }
   const reason = str(input.summary) || str(edits[0]?.reason)
-  return { parts, added, removed, ...(reason && { reason: clip(reason, 300) }) }
+  return { parts, added, removed, ...(reason && { reason: clip(reason, 300) }), ...(edits.length > 0 && edits.every((e) => e.small === true) && { small: true as const }) }
 }
 
 /** 파일 고침(Edit · MultiEdit · Write) 입력에서 보일 것 (앱 고치기 대화) */

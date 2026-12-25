@@ -20,17 +20,20 @@ code:
   - apps/web/src/ReviewPane.tsx
   - apps/web/src/InlineEdits.tsx
   - apps/server/src/agentSuggest.ts
+  - apps/server/src/agentSmallFix.ts
   - apps/server/src/agentSuggestChat.ts
   - apps/server/src/agentSuggestRevise.ts
 was: [project/suggestions]
 ---
 <!-- ko -->
 - 에이전트가 앱(MCP · 수정 요청)을 거쳐 노트를 고칠 때, 사용자가 쓴 문단은 바로 바꾸지 않고 제안으로 남깁니다. 사용자가 쓴 문단은 git 기록에서 마지막으로 고친 이가 사용자인 문단이고, 아직 올리지 않은 글도 듭니다. 에이전트가 쓴 문단은 바로 고치고 수정 검토 표에 오릅니다.
+- 작은 실수(오타 · 띄어쓰기 · 깨진 링크와 번호, 같은 노트의 다른 식이나 정의로 확인되는 부호 · 첨자 · 단위)는 사용자의 문단이어도 바로 고치고 [버전 기록](#/about/notes/note-history)에 이유를 남깁니다(12/26, 명세 136). 고친 뒤에도 사용자의 문단입니다. 작다고 한 고침이 한 문단을 넘으면 제안으로 남습니다.
+- 사용자가 확인한 노트와 잠긴 노트에서는 새 문단과 작은 실수까지 모두 제안으로 남습니다. 잠긴 노트의 제안은 잠금을 푼 뒤 승인합니다. 새 문단의 제안은 앞 문단과 함께 보입니다.
 - 제안은 노트 본문에서 고칠 문단의 하이라이트와 「제안 n」 태그로만 보입니다. 누르면 오른쪽 레일의 「수정 검토」 패널이 그 노트의 제안을 판단 카드로 차례대로 보이고, 누른 제안의 카드로 갑니다.
 - 레일의 수정 검토에는 지금 문서에서 정할 것의 수가 주황으로 붙습니다. 이 패널에는 그 문서의 제안과, 에이전트가 이미 고쳐 승인을 기다리는 곳이 함께 보입니다.
-- 카드는 바꿀 글 줄과 새 글 줄을 따로 보이고, 에이전트 · 이유 · 시각을 적습니다. 같은 카드가 수정 검토 화면의 「내 문단에 대한 제안」에도 모입니다.
+- 카드는 바꿀 글 줄과 새 글 줄을 따로 보이고, 에이전트 · 이유 · 시각을 적습니다. 같은 카드가 수정 검토 화면의 「제안」에도 모입니다.
 - 기록 패널에는 제안 카드를 두지 않습니다. 그 고침을 한 대화의 기록에서 「고친 곳 검토」를 펼치면 기다리는 제안의 수와 수정 검토로 가는 링크가 보입니다.
-- 에이전트 패널의 대화에서 노트 고침 줄의 「고친 곳 검토」를 펼치면, 그 대화가 진행 중(보관하지 않은 대화. 쉬는 대화도 포함)일 때 판단 카드가 보여 대화에서 바로 답합니다. 보관한 대화(다른 컴퓨터의 대화 포함)에서는 카드 대신 「내 문단에 대한 제안 n개가 기다립니다. 수정 검토에서 보기 ›」 한 줄이 보이고, 누르면 그 노트를 열고 오른쪽 「수정 검토」 칸의 그 제안으로 갑니다.
+- 에이전트 패널의 대화에서 노트 고침 줄의 「고친 곳 검토」를 펼치면, 그 대화가 진행 중(보관하지 않은 대화. 쉬는 대화도 포함)일 때 판단 카드가 보여 대화에서 바로 답합니다. 보관한 대화(다른 컴퓨터의 대화 포함)에서는 카드 대신 「제안 n개가 기다립니다. 수정 검토에서 보기 ›」 한 줄이 보이고, 누르면 그 노트를 열고 오른쪽 「수정 검토」 칸의 그 제안으로 갑니다.
 - 「승인」을 누르면 그때 파일에 들어갑니다(사용자의 커밋, 에이전트는 공동 작성자). 「거절」은 제안만 없애고, 파일은 그대로이며 이력에 남지 않습니다.
 - 「의견 보내기」로 적어 보낸 의견은 그 제안을 만든 에이전트 대화로 갑니다. 입력란으로 보낸 말과 같은 길이라, 그 대화가 일하는 중이면 다음 차례에 읽고, 허락을 묻는 대화면 평소처럼 묻습니다.
 - 그 대화는 30분 안에 의견을 맡아야 합니다. 맡는다는 것은 그 대화의 에이전트가 의견을 읽은 것입니다. 다음 차례를 기다리거나, 자리를 기다리는 차례에 실렸거나, 에이전트에게 넘겼지만 아직 읽지 않았으면 맡지 않은 것입니다. 맡았던 의견이 읽히지 않은 채 다음 차례로 돌아오면 맡음을 거두고 시간을 다시 봅니다. 맡기 전에는 카드에 「HH:MM까지 그 대화가 맡지 않으면 이 컴퓨터의 에이전트가 고칩니다」가 보입니다.
@@ -38,6 +41,7 @@ was: [project/suggestions]
 - 맡기 전에 사용자가 그 대화에서 의견을 빼면(「다음에 보냄」에서 빼기 · 되돌리기) 다시 쓰기를 거두고 카드에 「의견을 대화에서 뺐습니다. 다시 보내 주세요」를 남깁니다. 한 번짜리 실행은 그 대화 자체가 없어졌을 때만 맡습니다.
 - 같은 에이전트가 제 맥락에서 그 문단을 같은 도구(`edit_note` · `edit_concept`)로 다시 쓰면 같은 문단의 새 제안으로 바뀝니다. 카드의 글 · 이유 · 시각이 바뀌고, 쓴 에이전트는 그대로입니다.
 - 다시 쓰는 동안 카드에 「다시 제안 중…」과 「대화 보기」가 보이고, 승인은 막히고 거절은 됩니다. 의견과 에이전트의 말은 그 대화에 있습니다.
+- 작은 실수만 고친 것은 대화에 줄을 두지 않습니다. 제안으로 남았을 때만 노트 고침 줄이 보입니다.
 - 대화로 보낸 의견은 그 노트(개념노트)의 기록에도 메모로 남습니다. 메모는 그 문단을 인용하고, 어느 제안에 대한 의견인지와 제안했던 글을 적습니다. 메모는 답을 기다리지 않아 다른 에이전트가 답하지 않습니다. 메모를 남기지 못해도 의견은 대화로 갑니다.
 - 그 대화가 제안을 바꾸지 않고 차례를 끝내면 그렇다는 말과 「대화 보기」가 카드에 남고, 제안은 예전 글 그대로 기다립니다.
 - 「다시 제안 중…」과 실패 까닭은 이 컴퓨터의 앱 설정 폴더에 남아, 앱을 다시 켜도 그대로 보입니다. 다시 켤 때 한 번짜리 실행이 고치던 제안에는 「앱을 다시 켜서 다시 제안이 멈췄습니다」가 남고, 대화에 맡긴 제안은 그 대화가 이미 끝났으면 「바꾸지 않고 끝남」이 남습니다.
@@ -105,11 +109,13 @@ was: [project/suggestions]
 
 <!-- en -->
 - When an agent changes a note through the app (MCP or a change request), a paragraph the user wrote does not change at once. The change stays as a suggestion. A paragraph the user wrote is one whose last editor in git history is the user, and text not yet pushed counts too. A paragraph an agent wrote changes at once and goes to the edit review table.
+- A small mistake (a typo, spacing, a broken link or number, or a sign, index or unit that another equation or definition in the same note confirms) is fixed at once, also in a paragraph the user wrote, and the reason stays in the [version history](#/about/notes/note-history) (12/26, spec 136). The paragraph still counts as the user's. A "small" fix that goes beyond one paragraph stays as a suggestion.
+- In a note the user has reviewed or locked, every change stays as a suggestion, new paragraphs and small mistakes included. Unlock a locked note before approving. A suggestion for a new paragraph shows together with the paragraph before it.
 - A suggestion shows in the note body only as a highlight on the paragraph to change and a "Suggestion n" tag. Click it and the "Edit review" panel of the right rail shows the suggestions of that note as decision cards in order, and goes to the card the user clicked.
 - Edit review on the rail has an orange count of what to decide in the open document. The panel shows the suggestions of that document together with the places an agent already changed that wait for approval.
-- A card shows the line to replace and the new line apart, and names the agent, the reason and the time. The same cards also collect in "Suggestions on your paragraphs" on the edit review screen.
+- A card shows the line to replace and the new line apart, and names the agent, the reason and the time. The same cards also collect in "Suggestions" on the edit review screen.
 - The Records panel has no suggestion cards. In the record of the conversation that made the change, "Review changes" shows how many suggestions wait and a link to edit review.
-- In a conversation in the agent panel, "Review changes" on a note-edit row shows the decision cards while that conversation is in progress (not archived, idle included), so the user answers right in the conversation. In an archived conversation (a conversation on another computer included) one line "Waiting: n suggestions on your paragraphs. Open in edit review ›" replaces the cards, and it opens that note with the "Edit review" panel on the right at that suggestion.
+- In a conversation in the agent panel, "Review changes" on a note-edit row shows the decision cards while that conversation is in progress (not archived, idle included), so the user answers right in the conversation. In an archived conversation (a conversation on another computer included) one line "Waiting: n suggestions. Open in edit review ›" replaces the cards, and it opens that note with the "Edit review" panel on the right at that suggestion.
 - "Approve" puts the change into the file at that moment (the user's commit, with the agent as co-author). "Reject" removes only the suggestion. The file stays as it is, and nothing goes into the history.
 - A comment the user writes with "Send comment" goes to the agent conversation that made the suggestion. It takes the same path as text sent from the input, so a conversation at work reads it on its next turn, and a conversation that asks permission asks as usual.
 - That conversation must take the comment within 30 minutes. Taking means the agent of that conversation has read the comment. A comment that waits for the next turn, rides on a turn waiting for a slot, or was handed to the agent but not read yet is not taken. When a taken comment comes back to the next turn unread, the claim is undone and the time is checked again. Until it is taken, the card says "If it does not take the comment by HH:MM, an agent on this computer revises it".
@@ -117,6 +123,7 @@ was: [project/suggestions]
 - When the user removes the comment from that conversation before it is taken (removing it from the queue or rewinding), the app stops the revision and the card says "The comment was removed from the conversation. Send it again". A one-time run takes the comment only when the conversation itself is gone.
 - When the same agent rewrites that paragraph in its own context with the same tool (`edit_note` · `edit_concept`), the suggestion becomes a new suggestion for the same paragraph. The text, reason and time on the card change, and the agent stays the same.
 - While it rewrites, the card shows "Suggesting again…" and "View conversation". Approve is blocked and Reject works. The comment and the agent's words are in that conversation.
+- A conversation shows no row for an edit that only fixed small mistakes. The note-edit row shows only when the edit stayed as a suggestion.
 - A comment sent to the conversation is also kept as a memo in the records of that note (or concept note). The memo quotes the paragraph and says which suggestion the comment is about and what text was suggested. A memo does not wait for an answer, so no other agent answers it. If the memo cannot be written, the comment still goes to the conversation.
 - When that conversation ends its turn without changing the suggestion, the card says so with "View conversation", and the suggestion waits with its old text.
 - "Suggesting again…" and the reasons for failures stay in the app settings folder of this computer, so they still show after the user restarts the app. A suggestion that a one-time run was rewriting when the app restarted says "The app restarted, so the new suggestion stopped". A suggestion given to a conversation that has already ended says "Ended without a change".
