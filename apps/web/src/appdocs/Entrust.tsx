@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
-import { entrustApi, type EntrustReport, type EntrustRow, type EntrustRun, type EntrustState } from '../api'
+import { entrustApi, type EntrustCheck, type EntrustReport, type EntrustRow, type EntrustRun, type EntrustState } from '../api'
 import { flash } from '../flash'
 import { t } from '../i18n'
 import { Icon } from '../icons'
@@ -45,16 +45,17 @@ const Line = ({ title, sub, end, onOpen }: { title: ReactNode; sub?: ReactNode; 
   const body = <span className="now-text"><span className="ad-line-title">{title}</span>{sub && <span className="ad-line-sub">{sub}</span>}</span>
   return onOpen ? <li><button className="info-row" onClick={onOpen}>{body}<span className="muted info-row-meta">{end} ›</span></button></li> : <li className="info-row">{body}{end && <span className="info-row-meta">{end}</span>}</li>
 }
-const nameOf = (u: { unit: string; name: string | null }) => [u.unit, u.name].filter(Boolean).join(' · ')
+/** 못 미친 완료 조건을 고치는 조각은 서버가 「조건 수정 1」로 적는다 (entrustDone.ts). PR에도 적히는 이름이라 화면에서만 바꿔 보인다 */
+const nameOf = (u: { unit: string; name: string | null }) => [u.unit.replace(/^조건 수정/, t('조건 수정', 'Condition fix')), u.name].filter(Boolean).join(' · ')
 const STATE = { ready: t('맡길 수 있음', 'Ready'), wait: t('기다림', 'Waiting'), stop: t('사용자 차례', 'Your turn'), done: t('남은 조각 없음', 'No parts left') }
 
-/** 명세 한 줄의 둘째 줄: 남은 조각의 수, 다음 조각이나 맡기지 못하는 이유, 겹치는 파일, 고위험 파일 */
+/** 명세 한 줄의 둘째 줄: 남은 조각의 수, 다음 조각이나 맡기지 못하는 이유, 겹치는 파일(이유가 이미 말한 명세는 빼고), 고위험 파일 */
 export const rowNote = (r: EntrustRow): string => [
-  r.state === 'done' ? STATE.done : t(`남은 조각 ${r.left}개`, `${r.left} parts left`),
+  r.state === 'done' ? STATE.done : r.left > 0 && t(`남은 조각 ${r.left}개`, `${r.left} parts left`),
   r.next ? t(`다음 ${nameOf(r.next)}`, `next ${nameOf(r.next)}`) : r.why,
   r.risk.length > 0 && t(`고위험 파일 ${r.risk.length}개: 고치는 조각은 직접 합침`, `${r.risk.length} high-risk files: you merge the parts that change them`),
-  ...r.overlaps.map((o) => t(`「${o.title}」와 겹침: ${o.files.join(', ')}`, `Overlaps with "${o.title}": ${o.files.join(', ')}`)),
-  r.loose.length > 0 && t(`조각을 적지 않은 PR ${r.loose.map((n) => `#${n}`).join(' · ')}: 남은 수가 틀릴 수 있음`, `Pull requests with no part named ${r.loose.map((n) => `#${n}`).join(' · ')}: the count may be wrong`),
+  ...r.overlaps.filter((o) => !r.why?.includes(t(`「${o.title}」`, `"${o.title}"`))).map((o) => t(`「${o.title}」와 겹침: ${o.files.join(', ')}`, `Overlaps with "${o.title}": ${o.files.join(', ')}`)),
+  r.left > 0 && r.loose.length > 0 && t(`조각을 적지 않은 PR ${r.loose.map((n) => `#${n}`).join(' · ')}: 남은 수가 틀릴 수 있음`, `Pull requests with no part named ${r.loose.map((n) => `#${n}`).join(' · ')}: the count may be wrong`),
 ].filter(Boolean).join(' · ')
 
 export function EntrustSec({ model }: { model: DocsModel }) {
@@ -67,25 +68,23 @@ export function EntrustSec({ model }: { model: DocsModel }) {
     <Sec ui="맡긴 명세" name={t('맡긴 명세', 'Entrusted specs')} n={v.list.length} act={v.run
       ? <Button sm danger data-ui="모두 멈추기" disabled={busy} onClick={() => act('stop')}>{t('모두 멈추기', 'Stop everything')}</Button>
       : v.list.length > 0 && <Button sm primary data-ui="맡긴 명세 시작" disabled={busy || end === '' || !v.list.some((r) => r.state === 'ready' || r.state === 'wait')} onClick={() => act('start', end ? new Date(end).toISOString() : undefined)}>{t('시작', 'Start')}</Button>}>
-      <p className="h-sub">{v.run ? <Now run={v.run} /> : [
-        t('한 번에 조각 하나를 맡아 합칠 때까지 합니다. 다음은 위에서부터 보아 「맡길 수 있음」인 첫 명세의 조각입니다: 앞 명세가 기다리거나 사용자 차례면 그다음 명세로 갑니다. 시작한 뒤에 더해진 조각은 열지 않습니다.', 'One part is done at a time until it is merged. Next comes a part of the first spec from the top that is "Ready": when a spec above waits or needs you, the one after it is used. Parts added after the start are not opened.'),
-        end === null ? t('고른 것을 모두 마치면 끝납니다. 막힌 조각은 남기고 나머지를 합니다. 직접 합치거나 답할 것만 남으면 멈춰 기다렸다가 이어 갑니다.', 'It ends when everything chosen is finished. A stuck part is left and the rest is done. When only your merge or answer is missing, it waits and then goes on.')
-          : t('적은 시각이 지나면 새 조각을 열지 않고, 하던 조각은 마칩니다. 그 전에 모두 마치면 먼저 끝납니다.', 'After the time you enter, no new part is opened and the current one is finished. It ends earlier when everything is finished.'),
-        t('고위험 조각은 검토까지 하고 합치기는 직접 합니다.', 'High-risk parts are reviewed, and you merge them.')].filter(Boolean).join(' ')}</p>
-      {!v.run && v.list.length > 0 && <div className="set-rows"><SetRow ui="끝나는 때" name={t('끝나는 때', 'When to end')}>
-        <Select className="set-select" aria-label={t('끝나는 때', 'When to end')} value={end === null ? 'all' : 'time'} onChange={(e) => setEnd(e.target.value === 'time' ? '' : null)}>
-          <option value="all">{t('모두 마치면 끝', 'End when all is done')}</option>
-          <option value="time">{t('시각까지', 'Until a time')}</option>
-        </Select>
-        {end !== null && <input type="datetime-local" className="set-select" data-ui="끝나는 시각" aria-label={t('끝나는 시각', 'End time')} value={end} onChange={(e) => setEnd(e.target.value)} />}
-      </SetRow></div>}
-      {v.list.length ? <ul className="info-list ad-lines">{v.list.map((r, i) => <li key={r.path} className="info-row" data-ui="맡긴 명세 줄" data-ui-item={r.path}>
-        <span className="now-text"><TextButton inherit className="ad-line-title" href={href(model.routeOf(r.path))}>{i + 1}. {r.title}</TextButton><span className="ad-line-sub">{rowNote(r)}</span>{r.open.length > 0 && <span className="ad-line-sub" data-ui="이번에 열릴 조각">{t('이번에 열릴 조각', 'Parts to be opened')}: {r.open.map(nameOf).join(', ')}</span>}</span>
-        <span className="muted info-row-meta">{r.turn === 'answer' ? STATE.stop : STATE[r.state]}</span>
-        <IconButton sm disabled={busy || i === 0} data-tip={t('위로', 'Move up')} aria-label={t(`${r.title} 위로`, `Move ${r.title} up`)} onClick={() => move(r.path, -1)}>{Icon.up}</IconButton>
-        <IconButton sm disabled={busy || i === ids.length - 1} data-tip={t('아래로', 'Move down')} aria-label={t(`${r.title} 아래로`, `Move ${r.title} down`)} onClick={() => move(r.path, 1)}>{Icon.down}</IconButton>
-        <IconButton sm disabled={busy} data-tip={t('제거', 'Remove')} aria-label={t(`${r.title} 제거`, `Remove ${r.title}`)} onClick={() => save(ids.filter((x) => x !== r.path))}>{Icon.x}</IconButton>
-      </li>)}</ul> : <Empty>{t('승인한 명세의 「끝까지 맡기기」로 넣습니다', 'Add an approved spec with "Entrust to the end"')}</Empty>}
+      <div className="ad-group">
+        <p className="h-sub">{v.run ? <Now run={v.run} /> : t('한 번에 조각 하나를 맡아 합치고, 모두 합치면 다른 에이전트가 완료 조건을 확인합니다. 고위험 조각의 합치기와 「사용자 확인」은 직접 합니다.', 'One part is done at a time until it is merged. When all are merged, another agent checks the conditions. You merge high-risk parts and do the checks marked for you.')}</p>
+        {!v.run && v.list.length > 0 && <div className="set-rows"><SetRow ui="끝나는 때" name={t('끝나는 때', 'When to end')}>
+          <Select className="set-select" aria-label={t('끝나는 때', 'When to end')} value={end === null ? 'all' : 'time'} onChange={(e) => setEnd(e.target.value === 'time' ? '' : null)}>
+            <option value="all">{t('모두 마치면 끝', 'End when all is done')}</option>
+            <option value="time">{t('시각까지', 'Until a time')}</option>
+          </Select>
+          {end !== null && <input type="datetime-local" className="set-select" data-ui="끝나는 시각" aria-label={t('끝나는 시각', 'End time')} value={end} onChange={(e) => setEnd(e.target.value)} />}
+        </SetRow></div>}
+        {v.list.length ? <ul className="info-list ad-lines">{v.list.map((r, i) => <li key={r.path} className="info-row" data-ui="맡긴 명세 줄" data-ui-item={r.path}>
+          <span className="now-text"><TextButton inherit className="ad-line-title" href={href(model.routeOf(r.path))}>{i + 1}. {r.title}</TextButton><span className="ad-line-sub">{rowNote(r)}</span>{r.open.length > 0 && <span className="ad-line-sub" data-ui="이번에 열릴 조각">{t('이번에 열릴 조각', 'Parts to be opened')}: {r.open.map(nameOf).join(', ')}</span>}</span>
+          <span className="muted info-row-meta">{r.turn === 'answer' ? STATE.stop : STATE[r.state]}</span>
+          <IconButton sm disabled={busy || i === 0} data-tip={t('위로', 'Move up')} aria-label={t(`${r.title} 위로`, `Move ${r.title} up`)} onClick={() => move(r.path, -1)}>{Icon.up}</IconButton>
+          <IconButton sm disabled={busy || i === ids.length - 1} data-tip={t('아래로', 'Move down')} aria-label={t(`${r.title} 아래로`, `Move ${r.title} down`)} onClick={() => move(r.path, 1)}>{Icon.down}</IconButton>
+          <IconButton sm disabled={busy} data-tip={t('제거', 'Remove')} aria-label={t(`${r.title} 제거`, `Remove ${r.title}`)} onClick={() => save(ids.filter((x) => x !== r.path))}>{Icon.x}</IconButton>
+        </li>)}</ul> : <Empty>{t('승인한 명세의 「끝까지 맡기기」로 넣습니다', 'Add an approved spec with "Entrust to the end"')}</Empty>}
+      </div>
     </Sec>
     {v.run && SOME.some((k) => v.run![k].length > 0) && <Report model={model} r={v.run} />}
     {v.report && (!v.run || !v.report.read) && <Report model={model} r={v.report} busy={busy} onRead={() => act('read')} />}
@@ -99,7 +98,7 @@ const Now = ({ run }: { run: NonNullable<EntrustState['run']> }) => <span data-u
   {` · ${run.until ? t(`${atTime(run.until)}까지 새 조각을 엶`, `opens new parts until ${atTime(run.until)}`) : t('모두 마치면 끝', 'ends when all is done')}`}
 </span>
 
-const SOME = ['merged', 'left', 'judged', 'pauses'] as const
+const SOME = ['merged', 'left', 'checked', 'judged', 'pauses'] as const
 /** 보고 한 장. 도는 중이면(to가 없음) 지금까지의 것 */
 function Report({ model, r, busy = false, onRead }: { model: DocsModel; r: EntrustRun & Partial<EntrustReport>; busy?: boolean; onRead?(): void }) {
   const spec = (path: string) => model.row(path)?.title ?? path, chat = (id: string | null) => (id ? { onOpen: () => go({ page: 'agent', id }) } : {})
@@ -110,11 +109,22 @@ function Report({ model, r, busy = false, onRead }: { model: DocsModel; r: Entru
     {part(t('합친 조각', 'Merged parts'), r.merged.map((x) => <Line key={`${x.spec}${x.unit}`} title={`${spec(x.spec)} · ${nameOf(x)}`} end={pr(x.pr)} {...chat(x.chat)} sub={x.sha && t(`커밋 ${x.sha.slice(0, 8)}`, `Commit ${x.sha.slice(0, 8)}`)} />))}
     {r.merged.length > 0 && <p className="h-sub">{t('되돌리려면 GitHub에서 그 PR의 「Revert」를 눌러 되돌리는 PR을 만들고 합칩니다.', 'To undo one, press "Revert" on its pull request on GitHub and merge the new pull request.')}</p>}
     {part(t('남긴 조각', 'Parts left'), r.left.map((x) => <Line key={`${x.spec}${x.unit}`} title={`${spec(x.spec)} · ${nameOf(x)}`} end={pr(x.pr)} {...chat(x.chat)} sub={`${LEFT[x.kind]} · ${x.why}`} />))}
+    {part(t('완료 조건의 확인', 'Check of the conditions'), r.checked.map((x) => <Line key={x.spec} title={spec(x.spec)} sub={checkNote(x)} end={CHECKED[x.state]} onOpen={() => go(model.routeOf(x.spec))} />))}
     {part(t('에이전트가 정한 것', 'Decided by agents'), r.judged.map((x) => <Line key={`${x.spec}${x.id}`} title={x.text} sub={`${spec(x.spec)} · ${x.decided ?? t('적히지 않음', 'Not written')}`} onOpen={() => go(model.routeOf(x.spec))} />))}
     {part(t('멈춘 때', 'Pauses'), pauses(r).map((x) => <Line key={x.key} title={x.when} sub={x.why} />))}
     {part(t('쓴 한도', 'Usage'), r.usage.map((x) => <Line key={x.id} title={x.name} end={`${x.from}% → ${x.to}%`} />))}
     {!r.merged.length && !r.left.length && <Empty>{t('맡은 조각이 없습니다', 'No part was taken')}</Empty>}
   </Sec>
 }
+const CHECKED = { done: t('모두 맞음', 'All met'), user: t('사용자 확인만 남음', 'Only your check is left'), wait: t('확인하는 중', 'Being checked'), left: t('남김', 'Left') }
+/** 명세 하나의 완료 조건: 맞음의 수, 못 미친 것과 이유, 확인하지 못한 것, 사용자가 확인할 것 */
+export const checkNote = (x: EntrustCheck): string => [
+  t(`맞음 ${x.ok}개`, `${x.ok} met`),
+  ...x.short.map((c) => t(`못 미침 ${c.id}: ${c.why}`, `Short ${c.id}: ${c.why}`)),
+  x.unread.length > 0 && t(`확인 못 함 ${x.unread.join(', ')}`, `Not checked ${x.unread.join(', ')}`),
+  x.user > 0 && t(`사용자 확인 ${x.user}개`, `${x.user} for you to check`),
+  // 못 미친 이유는 조건마다 이미 적었다
+  x.unread.length > 0 || !x.short.length ? x.why : null,
+].filter(Boolean).join(' · ')
 const LEFT = { merge: t('합치기만 남음', 'Only merging is left'), stuck: t('막힘', 'Stuck'), user: t('멈춤', 'Stopped') }
 const pauses = (r: Pick<EntrustRun, 'pauses'>) => r.pauses.map((p) => ({ key: p.from, when: `${atTime(p.from)} – ${p.to ? atTime(p.to) : ''}`, why: p.why }))

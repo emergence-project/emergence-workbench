@@ -2,6 +2,7 @@
  * 맡긴 명세 (명세 137 PR 2): 사용자가 차례대로 고른 명세의 조각을 하나씩 맡겨 합칠 때까지 지키고, 끝나면 한 장으로 보고한다.
  * - 1분마다 tick 하나가 돈다. 하고 있는 조각이 있으면 그것을 보고(follow), 없으면 다음 조각을 연다(next). 나란히 돌리지 않는다.
  * - 상태는 설정 폴더의 entrusted-specs.json 하나다. 앱이 다시 켜져도 run이 있으면 이어 가고, 「모두 멈추기」나 끝난 뒤에는 run이 없어 아무것도 하지 않는다.
+ * - 명세의 조각이 모두 합쳐지면 다른 에이전트의 완료 확인을 기다리고, 못 미친 조건을 고치는 조각을 두 번까지 연다 (PR 2b, entrustDone.ts).
  * - 합치기 · 허락의 규칙은 그대로다: 여기서는 허락 카드에 답하지 않고, 고위험 조각은 독립 검토까지 하고 합치기를 남긴다.
  * - 대화를 여닫고 말하는 것은 agentEntrust.ts, 다음 조각 고르기는 entrustPick.ts, GitHub · 시계 · 주소는 routes/entrust.ts
  */
@@ -12,8 +13,10 @@ import * as C from '@rw/core/contract/entrust'
 import type { EntrustLeft, EntrustRow, EntrustState } from '@rw/core/contract/entrust'
 import type { AppDoc } from '@rw/core/contract/appDocs'
 import type { SpecDoc, SpecOverlaps } from '@rw/core'
+import { CHECK_LIMITS, checkedOf, doneOf, isFix, shortWhy, type CheckFacts } from './entrustDone.js'
 import { entrustRows, unfit, unitKey } from './entrustPick.js'
-import { firstText, fixPrompt, goPrompt, leavePrompt, mergePrompt } from './entrustText.js'
+import { endWhy, judgedSince } from './entrustReport.js'
+import { firstText, fixPrompt, goPrompt, leavePrompt, mergePrompt, shortText } from './entrustText.js'
 import { writeAtomic } from './fsutil.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -23,6 +26,7 @@ const MIN = 60_000, HOUR = 60 * MIN
 const BRIEF = 5 * MIN
 /** 끝없이 돌지 않게 하는 값은 여기 한 곳에 둔다. 한도에 다시 걸리는 수는 agentNextChats.ts STUCK_MAX */
 export const LIMITS = {
+  ...CHECK_LIMITS,
   /** 새 커밋이나 CI 결과 없이 잇달아 말해 주는 수 */
   nudges: 3,
   /** 조각 하나에 앱이 말해 주는 총 수. 커밋이나 CI가 바뀌어도 되돌리지 않는다 */
@@ -98,13 +102,15 @@ export interface EntrustChats {
   account(): { id: string } | { why: string; asking?: true }
   usage(): { id: string; name: string; used: number }[]
 }
+/** 앱 문서에서 읽는 것 */
+export interface Facts extends CheckFacts { docs: AppDoc[]; overlaps: (spec: SpecDoc) => SpecOverlaps }
 export interface EntrustIO {
   file: string
   chats: () => EntrustChats | undefined
   /** main을 받고 앱 문서를 읽는다. GitHub를 읽지 못하면 던진다 */
-  fresh(): Promise<{ docs: AppDoc[]; overlaps: (spec: SpecDoc) => SpecOverlaps }>
+  fresh(): Promise<Facts>
   /** 화면에 보일 것: 받아 둔 것으로 */
-  docs(): Promise<{ docs: AppDoc[]; overlaps: (spec: SpecDoc) => SpecOverlaps }>
+  docs(): Promise<Facts>
   /** main의 마지막 검사 */
   mainCi(): Promise<'ok' | 'fail' | 'unknown'>
   now?: () => number
@@ -135,6 +141,10 @@ const Run = C.EntrustRun.extend({
   held: z.object({ kind: z.enum(['github', 'main', 'account', 'open', 'turn', 'merge', 'answer']), n: num, next: num, since: num }).optional(),
   /** 잇달아 막힌 조각 */
   fails: num,
+  /** 돈이 들 수 있어 완료의 확인을 멈춘 명세와 그 이유. 그 명세에 새로 합치면 지운다 */
+  stopped: z.record(text, text).default({}),
+  /** 명세마다 마지막으로 합친 뒤(없으면 시작한 뒤)의 시간과, 그것을 마지막으로 센 때. 앱이 꺼져 있던 시간은 세지 않는다 */
+  age: z.record(text, num).default({}), seen: num.optional(),
   /** 명세마다 처음에 있던 판단의 번호 */
   before: z.record(text, z.array(text)),
   /** 명세마다 시작할 때(도는 중에 넣었으면 넣을 때) 적혀 있던 조각: 뒤에 더해지거나 이름이 바뀐 조각은 열지 않는다 */
@@ -164,7 +174,7 @@ export class Entrust {
     try { fs.copyFileSync(this.io.file, kept) } catch { /* 보고는 남긴다 */ }
     const list = Kept.pick({ list: true }).safeParse(v)
     this.lost = true
-    return { list: list.success ? list.data.list : [], report: { from: at, to: at, merged: [], left: [], judged: [], pauses: [], usage: [], why: t(`상태 파일을 읽지 못함. 새 조각을 열지 않고, 맡긴 대화의 이어 가기와 확인 예약을 끔. 이미 도는 차례는 멈추지 않음. 파일은 ${path.basename(kept)}로 남김`, `The state file could not be read. No new part is opened, and the entrusted conversations no longer continue or check by themselves. A turn that is already running is not stopped. The file is kept as ${path.basename(kept)}`), read: false } }
+    return { list: list.success ? list.data.list : [], report: { from: at, to: at, merged: [], left: [], checked: [], judged: [], pauses: [], usage: [], why: t(`상태 파일을 읽지 못함. 새 조각을 열지 않고, 맡긴 대화의 이어 가기와 확인 예약을 끔. 이미 도는 차례는 멈추지 않음. 파일은 ${path.basename(kept)}로 남김`, `The state file could not be read. No new part is opened, and the entrusted conversations no longer continue or check by themselves. A turn that is already running is not stopped. The file is kept as ${path.basename(kept)}`), read: false } }
   }
   private save(): void {
     const next = JSON.stringify(this.s)
@@ -175,11 +185,11 @@ export class Entrust {
   }
   private now(): number { return (this.io.now ?? Date.now)() }
 
-  private rows(f: { docs: AppDoc[]; overlaps: (spec: SpecDoc) => SpecOverlaps }): EntrustRow[] {
+  private rows(f: Facts): EntrustRow[] {
     const run = this.s.run, past = new Map<string, 'merged' | 'left' | 'merge'>(), kept = (x: EntrustLeft) => (x.kind === 'merge' ? 'merge' as const : 'left' as const)
     for (const x of run?.merged ?? []) past.set(unitKey(x.spec, x.unit), 'merged')
     for (const x of run?.left ?? []) past.set(unitKey(x.spec, x.unit), kept(x))
-    return entrustRows(this.s.list, { ...f, past, ...(run && { known: this.known(run) }), leftPrs: new Map((run?.left ?? []).flatMap((x) => (x.pr === null ? [] : [[x.pr, kept(x)] as const]))) })
+    return entrustRows(this.s.list, { ...f, past, ...(run && { known: this.known(run), done: (doc) => doneOf(doc, run, f) }), leftPrs: new Map((run?.left ?? []).flatMap((x) => (x.pr === null ? [] : [[x.pr, kept(x)] as const]))) })
   }
 
   private known(run: Run): Map<string, Set<string>> { return new Map(Object.entries(run.units).map(([spec, us]) => [spec, new Set(us.map((u) => unitKey(u.unit, u.name ?? '')))])) }
@@ -191,7 +201,7 @@ export class Entrust {
     const { from, until, merged, left, pauses, usage, doing } = run
     return {
       list, report: this.s.report ?? null,
-      run: { from, ...(until && { until }), merged, left, judged: judgedSince(run.before, f?.docs ?? []), pauses, usage, now: doing ? { spec: doing.spec, unit: doing.unit, name: doing.name, chat: doing.chat, pr: doing.pr } : null, hold: pauses.find((p) => !p.to)?.why ?? null },
+      run: { from, ...(until && { until }), merged, left, checked: f ? checkedOf(this.s.list, f.docs, run, f) : [], judged: judgedSince(run.before, f?.docs ?? []), pauses, usage, now: doing ? { spec: doing.spec, unit: doing.unit, name: doing.name, chat: doing.chat, pr: doing.pr } : null, hold: pauses.find((p) => !p.to)?.why ?? null },
     }
   }
   /** 아직 읽지 않은 보고가 끝난 때 (내 차례) */
@@ -231,7 +241,7 @@ export class Entrust {
     this.settle(chats)
     chats.refresh('open')
     const at = this.now()
-    this.s.run = { from: iso(at), ...(until && { until: iso(Date.parse(until)) }), units: unitsOf(docs, this.s.list), merged: [], left: [], judged: [], pauses: [], usage: chats.usage().map((u) => ({ id: u.id, name: u.name, from: u.used, to: u.used })), fails: 0, before: {} }
+    this.s.run = { from: iso(at), ...(until && { until: iso(Date.parse(until)) }), units: unitsOf(docs, this.s.list), merged: [], left: [], checked: [], stopped: {}, age: {}, judged: [], pauses: [], usage: chats.usage().map((u) => ({ id: u.id, name: u.name, from: u.used, to: u.used })), fails: 0, before: {} }
     this.save()
     return this.state()
   }
@@ -255,15 +265,37 @@ export class Entrust {
     const run = this.s.run, chats = this.io.chats()
     if (chats) this.settle(chats)
     if (!run || !chats) return
+    const at = this.now(), spent = Math.min(Math.max(0, at - (run.seen ?? at)), 5 * MIN)
+    run.seen = at
+    for (const path of this.s.list) run.age[path] = (run.age[path] ?? 0) + spent
     try {
       for (const u of chats.usage()) { const had = run.usage.find((x) => x.id === u.id); if (had) had.to = u.used; else run.usage.push({ id: u.id, name: u.name, from: u.used, to: u.used }) }
-      if (run.doing) await this.follow(run, run.doing, chats)
+      await this.watch(run, chats)
+      if (this.s.run === run && run.doing) await this.follow(run, run.doing, chats)
       // 기다리는 사이에 사용자가 멈췄으면 새로 열지 않는다
       if (this.s.run === run && !run.doing) await this.next(run, chats)
     } finally { if (this.s.run === run || !this.s.run) this.save() }
   }
 
   private settle(chats: EntrustChats): void { if (this.lost) { this.lost = false; chats.quietAll() } }
+  /** 맡긴 명세를 확인하는 대화가 돌고 있나 (마지막으로 본 때) */
+  private checking = false
+  /** 완료를 확인하는 대화는 앱 문서가 연다 (appDocsCheck.ts). 그 대화의 계정이 돈을 낼 수 있으면 도는 차례를 멈춘다. 사용자가 직접 말한 차례는 두고, 끝난 뒤의 멈추기(all)는 모두 멈춘다 */
+  private async watch(run: Run, chats: EntrustChats, all = false): Promise<void> {
+    // 앱 문서를 읽으면 GitHub에도 묻는다: 확인이 열릴 만한 때와 도는 동안에만 읽는다
+    if (!all && !this.checking && !this.s.list.some((p) => (run.age[p] ?? 0) < LIMITS.check)) return
+    const f = await this.io.docs().catch(() => undefined)
+    if (f) this.checking = f.checks.some((r) => r.kind === 'done' && r.state === 'running' && this.s.list.includes(r.path))
+    for (const r of f?.checks ?? []) {
+      if (r.kind !== 'done' || r.state !== 'running' || !r.chat || !this.s.list.includes(r.path)) continue
+      const l = await chats.look(r.chat)
+      if (all) { if (l.state !== 'gone') chats.quiet(r.chat, 'user'); continue }
+      if (this.s.run !== run) return
+      if (l.state !== 'live' || l.byUser) continue
+      const no = chats.paid(r.chat)
+      if (no && !no.asking) { chats.quiet(r.chat, 'turn'); run.stopped[r.path] = no.why } else chats.refresh({ chat: r.chat })
+    }
+  }
   /** 새 조각을 열지 못했다: 이유를 적고, 볼수록 뜸하게 다시 본다. 오래 풀리지 않으면 끝낸다. 사용자를 기다리는 시간은 세지 않는다 */
   private hold(run: Run, kind: NonNullable<Run['held']>['kind'], why: string): void | Promise<void> {
     const at = this.now(), was = run.held, n = was?.kind === kind ? was.n + 1 : 1, user = (k?: string) => k === 'merge' || k === 'answer', since = !was || user(kind) || user(was.kind) ? at : was.since
@@ -299,7 +331,7 @@ export class Entrust {
     if (l.merged) {
       chats.quiet(d.chat)
       run.merged.push({ spec: d.spec, unit: d.unit, name: d.name, chat: d.chat, pr: l.merged.number, sha: l.merged.sha, at: iso(at) })
-      run.fails = 0; delete run.doing
+      run.fails = 0; delete run.doing; run.age[d.spec] = 0; delete run.stopped[d.spec]
       return
     }
     const last = l.last ? ` · ${l.last}` : ''
@@ -459,7 +491,9 @@ export class Entrust {
     run.before[spec] ??= f.docs.find((x) => x.path === spec)?.course?.judgments.map((j) => j.id) ?? []
     this.save()
     try {
-      const loose = rows.find((r) => r.path === spec)?.loose ?? [], got = await chats.open({ spec, unit }, firstText(spec, unit, loose), account.id, run.from)
+      const loose = rows.find((r) => r.path === spec)?.loose ?? [], doc = f.docs.find((x) => x.path === spec), d = doc && isFix(unit) ? doneOf(doc, run, f) : undefined
+      const text = d?.state === 'fix' ? shortText(spec, unit, d.short.map((c) => ({ id: c.id, text: c.text, why: shortWhy(c) }))) : firstText(spec, unit, loose)
+      const got = await chats.open({ spec, unit }, text, account.id, run.from)
       if (this.s.run !== run) { if (got.opened) chats.quiet(got.chat, 'user'); return }
       if (!got.opened) { delete run.opening; return this.hold(run, 'turn', t('이미 다른 대화가 이 조각을 맡고 있음', 'Another conversation already has this part')) }
       this.take(run, { spec, unit, name }, got.chat)
@@ -479,31 +513,20 @@ export class Entrust {
   }
 
   /** 남긴 조각을 그 뒤에 사용자가 합쳤으면 합친 것으로 옮긴다 */
-  private landed(r: Pick<Run, 'merged' | 'left'>, docs: readonly AppDoc[]): void {
+  private landed(r: Pick<Run, 'merged' | 'left'> & Partial<Pick<Run, 'age' | 'stopped'>>, docs: readonly AppDoc[]): void {
     const at = iso(this.now())
     r.left = r.left.filter(({ spec, unit, name, chat, pr }) => {
-      const mine = (docs.find((x) => x.path === spec)?.course?.units ?? []).filter((u) => u.units.some((x) => `PR ${x}` === unit)), done = mine.find((u) => u.state === 'merged')
+      const mine = (docs.find((x) => x.path === spec)?.course?.units ?? []).filter((u) => (isFix(unit) ? pr !== null && u.pr === pr : u.units.some((x) => `PR ${x}` === unit))), done = mine.find((u) => u.state === 'merged')
       const number = done?.pr ?? pr
       if (!done || number === null || mine.some((u) => u.state === 'open')) return true
       r.merged.push({ spec, unit, name, chat, pr: number, sha: '', at })
+      if (r.age) r.age[spec] = 0
+      if (r.stopped) delete r.stopped[spec]
       return false
     })
   }
 
-  /** 고른 것 가운데 아직 합치지 않은 조각의 수. 이번에 남긴 것은 명세의 상태가 바뀌었거나 목록에서 뺐어도 센다 */
-  private remain(run: Pick<Run, 'merged' | 'left'>, docs: readonly AppDoc[]): number {
-    const had = new Set(run.merged.map((x) => unitKey(x.spec, x.unit)))
-    const open = new Set(run.left.map((x) => unitKey(x.spec, x.unit)))
-    for (const path of this.s.list) {
-      const doc = docs.find((x) => x.path === path), units = (doc?.course?.units ?? []).filter((u) => u.units.length)
-      if (doc?.spec?.archived || doc?.spec?.state === '완료' || doc?.spec?.state === '확인 기다림') continue
-      if (!units.length) open.add(path)
-      for (const u of units) { const key = unitKey(path, `PR ${u.units[0]}`); if (u.state !== 'merged' && !had.has(key)) open.add(key) }
-    }
-    return open.size
-  }
-
-  /** 끝내고 보고를 남긴다. 보고의 첫마디는 「모두 마침」이나 「n개를 남기고 끝남」이고, 남겼으면 why가 뒤에 붙는다. 막혀 남긴 대화는 저절로 다시 돌지 않는다. all = 한도가 풀리기를 기다리던 대화까지 (모두 멈추기) */
+  /** 끝내고 보고를 남긴다. 보고의 첫마디는 「모두 마침」, 「사용자 확인 n개만 남음」, 「n개를 남기고 끝남」이나 「완료 조건이 남음」이고, 남겼으면 why가 뒤에 붙는다. 「모두 마침」은 완료 조건의 확인까지 끝났을 때만이다. 막혀 남긴 대화는 저절로 다시 돌지 않는다. all = 한도가 풀리기를 기다리던 대화까지 (모두 멈추기) */
   private async end(why: string, all = false): Promise<void> {
     const run = this.s.run, chats = this.io.chats()
     if (!run) return
@@ -516,20 +539,16 @@ export class Entrust {
     for (const x of run.left) if (x.chat && (all || x.kind !== 'user')) chats?.quiet(x.chat)
     this.pause(run, null)
     const { from, until, merged, left, pauses, usage } = run
-    this.s.report = { from, ...(until && { until }), merged, left, judged: [], pauses, usage, to: iso(this.now()), why, read: false }
+    this.s.report = { from, ...(until && { until }), merged, left, checked: [], judged: [], pauses, usage, to: iso(this.now()), why, read: false }
     this.save()
-    const docs = await this.io.docs().then((f) => f.docs, () => undefined)
-    if (!docs) return
+    if (chats && all) await this.watch(run, chats, true)
+    const f = await this.io.docs().catch(() => undefined)
+    if (!f) return
+    const { docs } = f
     this.landed(this.s.report, docs)
-    const n = this.remain(this.s.report, docs)
-    this.s.report.judged = judgedSince(run.before, docs)
-    this.s.report.why = n ? t(`${n}개를 남기고 끝남 · ${why}`, `Ended with ${n} left · ${why}`) : t('모두 마침', 'All finished')
+    const checked = checkedOf(this.s.list, docs, { merged, left: this.s.report.left, age: run.age, stopped: run.stopped }, f)
+    Object.assign(this.s.report, { checked, judged: judgedSince(run.before, docs), why: endWhy(this.s.list, { ...this.s.report, checked }, docs, why) })
   }
 }
-/** 맡은 명세마다 처음에 없던 판단: main과 열린 PR의 것 */
-const judgedSince = (before: Run['before'], docs: readonly AppDoc[]): C.EntrustRun['judged'] => Object.entries(before).flatMap(([spec, had]) => {
-  const course = docs.find((x) => x.path === spec)?.course
-  return [...(course?.judgments ?? []), ...(course?.branches ?? []).flatMap((b) => b.judgments)].filter((j, i, all) => !had.includes(j.id) && all.findIndex((y) => y.id === j.id) === i).map((j) => ({ spec, id: j.id, text: j.text, decided: j.decided }))
-})
 const unitsOf = (docs: readonly AppDoc[], specs: readonly string[]): Run['units'] => Object.fromEntries(specs.map((spec) => [spec, (docs.find((x) => x.path === spec)?.course?.units ?? []).flatMap((r) => r.units.map((x) => ({ unit: `PR ${x}`, name: r.name })))]))
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200)

@@ -77,6 +77,7 @@
 .ad-group > .side-label { padding-inline: 0; }
 .ad-lines .now-text { flex: 1 1 auto; }
 .ad-group > .h-sub { margin: 0 0 var(--sp-2); }
+.ad-group > .set-rows { margin-bottom: var(--sp-2); }
 .ad-line-title { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
 .ad-line-sub { font-size: var(--fs-xs); color: var(--text-3); overflow-wrap: anywhere; }
 .ad-todo { padding: 0 var(--sp-4) var(--sp-3); }
