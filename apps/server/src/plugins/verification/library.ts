@@ -13,7 +13,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { z } from 'zod'
 import { t } from '../../i18n.js'
-import type { Box } from './checkBox.js'
+import { elanHome, type Box } from './checkBox.js'
 import type { CheckSetup } from './checkConfig.js'
 import { runBoxed, type Job } from './boxedRun.js'
 
@@ -103,7 +103,7 @@ export async function getLibrary(at: { configDir: string }, lib: Library, job: J
   if (!TOOLCHAIN.test(lib.toolchain)) throw new Error(t(`lean-toolchain을 읽지 못함: ${lib.toolchain}`, `Could not read lean-toolchain: ${lib.toolchain}`))
   if (lib.bad) throw new Error(lib.bad)
   fs.mkdirSync(root(at.configDir), { recursive: true, mode: 0o700 })
-  const base = fs.realpathSync(root(at.configDir)), home0 = o.elan ?? path.join(os.homedir(), '.elan'), elan = fs.existsSync(home0) ? fs.realpathSync(home0) : home0
+  const base = fs.realpathSync(root(at.configDir)), elan = elanHome(o.elan)
   for (const old of fs.readdirSync(base)) if (old.startsWith('get-')) await wipe(path.join(base, old)).catch(() => {})
   const dir = fs.mkdtempSync(path.join(base, 'get-')), tree = path.join(dir, 'tree'), tmp = path.join(dir, 'tmp'), home = path.join(dir, 'home')
   try {
@@ -111,7 +111,7 @@ export async function getLibrary(at: { configDir: string }, lib: Library, job: J
     for (const d of [tree, tmp, home, lake]) fs.mkdirSync(d)
     bareProject(tree, lib)
     const step = (writable: string[], command: string[]) => {
-      const { file, args } = o.box({ tree, writable, configDir: at.configDir, net: { read: [elan] } })
+      const { file, args } = o.box({ tree, writable, configDir: at.configDir, read: [elan], net: true })
       // 홈을 비운 폴더로 바꿔, git과 cache가 사용자의 설정과 캐시를 읽거나 쓰지 않게 한다
       return runBoxed(job, { file, args: [...args, '/usr/bin/env', ...command], cwd: tree, limit: o.limit ?? GET_LIMIT, on: o.on, env: { HOME: home, ELAN_HOME: elan, TMPDIR: tmp, MATHLIB_CACHE_DIR: path.join(home, 'mathlib'), GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0' } })
     }

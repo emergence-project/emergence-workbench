@@ -7,7 +7,7 @@ import { AGENT_OPEN, CENTRAL_PAGE, useAgentNotify } from './AgentChats'
 import { AppUpdateRail, appUpdateEvent } from './AppUpdate'
 import { AgentSideBody, useTerminalAvailable } from './AgentSide'
 import { FeedbackMode } from './FeedbackMode'
-import { AskTextHost } from './askText'
+import { AskTextHost, useCloseOnNavigate } from './askText'
 import { TutorialHost } from './tutorialGuide'
 import { GLOBAL_PAGES, globalPageOf, PhoneTabs } from './globalPages'
 import { RegisterDialog } from './RegisterDialog'
@@ -85,6 +85,7 @@ export function App() {
   // 다른 화면으로 가면(뒤로 가기 포함) 검색 창을 닫는다
   useEffect(() => setSearch(false), [route])
   const [dialog, setDialog] = useState<'register' | null>(null)
+  useCloseOnNavigate(dialog !== null, () => setDialog(null))
   const [ui, setUi] = useState<UiSettings>(cachedUi)
   const pageH1 = usePageH1(route)
   const [error, setError] = useState<string | null>(null)

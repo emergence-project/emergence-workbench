@@ -80,7 +80,7 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
   }
   const send = async () => { if (opinion?.trim() && await judge('send-back', opinion)) { opinions.delete(key); setOpinion(null) } }
   const withReason = async (verdict: Verdict, title: string, ok: string) => {
-    const reason = await askText({ title, label: t('이유 한 줄 (비워도 됩니다)', 'Reason in one line (optional)'), ok })
+    const reason = await askText({ optional: true, title, label: t('이유 한 줄 (비워도 됩니다)', 'Reason in one line (optional)'), ok })
     if (reason !== null) void judge(verdict, reason)
   }
   const wait = !seen
