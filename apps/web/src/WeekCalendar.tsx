@@ -8,6 +8,7 @@ import { MarkIcon } from './marks'
 import { briefing, WEEK_DAYS, weekStartOf, type DayGroup, type Deadline } from './homeData'
 import { qk } from './queries'
 import { go } from './router'
+import { focusTodo } from './workRecords'
 import { t } from './i18n'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { MoreToggle, useClip } from './parts/WidgetGrid'
@@ -101,7 +102,7 @@ export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopie
                     : <span key={e.id} className={`week-gcal${cont ? ' cont' : ''}`} data-ui="구글 일정" title={tip}>{body}</span>
                 })}
                 {dues.map((d) => (
-                  <button key={d.key} className={`week-chip is-due c${d.color}`} onClick={() => go({ page: 'log', rid: d.rid })} title={`${d.title} · ${t('마감', 'Due')} ${d.due}`}>
+                  <button key={d.key} className={`week-chip is-due c${d.color}`} onClick={() => { focusTodo(d.todo); go({ page: 'records', rid: d.rid }) }} title={`${d.title} · ${t('마감', 'Due')} ${d.due}`}>
                     <span className="week-rt">{d.title}</span>
                     <span className="week-ev ev-due"><MarkIcon k="due" />{d.text}</span>
                   </button>

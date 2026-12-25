@@ -411,9 +411,17 @@ export function linkAgain(e: MouseEvent): void {
   window.dispatchEvent(new CustomEvent(ROUTE_AGAIN))
 }
 
+/** seen(화면을 그릴 때 읽은 주소)에서 벌써 바뀌었으면 바로 알리고, 그 뒤 바뀔 때마다 알린다 */
+export function followRoute(seen: string, onRoute: (route: Route) => void): () => void {
+  if (location.hash !== seen) onRoute(parseRoute(location.hash))
+  return subscribeRoute(onRoute)
+}
+
 export function useRoute(): Route {
-  const [route, setRoute] = useState(() => parseRoute(location.hash))
-  useEffect(() => subscribeRoute(setRoute), [])
+  // 첫 화면을 그리는 사이에 바뀐 주소(시작하자마자 누른 알림 · 뒤로 가기)는 아직 듣는 곳이 없어 놓친다: 듣기 시작할 때 처음 읽은 주소와 견준다
+  const [[first, start]] = useState(() => [location.hash, parseRoute(location.hash)] as const)
+  const [route, setRoute] = useState<Route>(start)
+  useEffect(() => followRoute(first, setRoute), [first])
   useEffect(() => { document.addEventListener('click', linkAgain); return () => document.removeEventListener('click', linkAgain) }, [])
   return route
 }

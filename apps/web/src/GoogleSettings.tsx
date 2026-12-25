@@ -5,7 +5,7 @@ import { CalendarFeedSettings } from './CalendarFeedSettings'
 import { flash } from './flash'
 import { parseGoogleClient } from './googleClient'
 import { t, plural, locale, HERE } from './i18n'
-import { Button } from './parts/Button'
+import { Button, TextButton } from './parts/Button'
 import { SetRow } from './parts/SetRow'
 
 /**
@@ -168,10 +168,10 @@ function ClientHelp({ open }: { open: boolean }) {
     <details className="g-help" data-ui="클라이언트 만드는 법" open={open}>
       <summary>{t('구글 클라이언트 ID 만드는 법 (처음 한 번, 5분)', 'How to create a Google client ID (once, 5 minutes)')}</summary>
       <ol>
-        <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">{t('새 프로젝트 만들기', 'Create a new project')}</a>{t(' (이름 예: research-workspace).', ' (for example research-workspace).')}</li>
-        <li><a href="https://console.cloud.google.com/flows/enableapi?apiid=drive.googleapis.com" target="_blank" rel="noreferrer">{t('드라이브 API 켜기', 'Enable the Drive API')}</a>{t(' (캘린더 API는 쓰지 않습니다).', ' (the Calendar API is not used).')}</li>
-        <li><a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noreferrer">{t('동의 화면 정하기', 'Set up the consent screen')}</a>{t(': 사용자 유형 ', ': user type ')}<b>{t('외부', 'External')}</b>{t(', 앱 이름, 그리고 대상 › 테스트 사용자에 내 구글 주소.', ', an app name, and your Google address under Audience › Test users.')}</li>
-        <li><a href="https://console.cloud.google.com/auth/clients/create" target="_blank" rel="noreferrer">{t('클라이언트 만들기', 'Create a client')}</a>{t(': 애플리케이션 유형 ', ': application type ')}<b>{t('데스크톱 앱', 'Desktop app')}</b>{t(' → 만든 뒤 ', ' → after creating, ')}<b>{t('JSON 다운로드', 'Download JSON')}</b>.</li>
+        <li><TextButton href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">{t('새 프로젝트 만들기', 'Create a new project')}</TextButton>{t(' (이름 예: research-workspace).', ' (for example research-workspace).')}</li>
+        <li><TextButton href="https://console.cloud.google.com/flows/enableapi?apiid=drive.googleapis.com" target="_blank" rel="noreferrer">{t('드라이브 API 켜기', 'Enable the Drive API')}</TextButton>{t(' (캘린더 API는 쓰지 않습니다).', ' (the Calendar API is not used).')}</li>
+        <li><TextButton href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noreferrer">{t('동의 화면 정하기', 'Set up the consent screen')}</TextButton>{t(': 사용자 유형 ', ': user type ')}<b>{t('외부', 'External')}</b>{t(', 앱 이름, 그리고 대상 › 테스트 사용자에 내 구글 주소.', ', an app name, and your Google address under Audience › Test users.')}</li>
+        <li><TextButton href="https://console.cloud.google.com/auth/clients/create" target="_blank" rel="noreferrer">{t('클라이언트 만들기', 'Create a client')}</TextButton>{t(': 애플리케이션 유형 ', ': application type ')}<b>{t('데스크톱 앱', 'Desktop app')}</b>{t(' → 만든 뒤 ', ' → after creating, ')}<b>{t('JSON 다운로드', 'Download JSON')}</b>.</li>
         <li>{t(`받은 파일을 위의 "받은 JSON 파일 고르기"로 고르면 끝입니다. ${HERE.ko}의 ~/.config/research-workspace/google.yaml에만 저장됩니다.`, `Choose that file with "Choose the downloaded JSON file" above and you are done. It is saved only in ~/.config/research-workspace/google.yaml on ${HERE.en}.`)}</li>
       </ol>
     </details>

@@ -6,7 +6,7 @@ import { Icon } from './icons'
 import { t } from './i18n'
 import { href } from './router'
 import { SetRow } from './parts/SetRow'
-import { Button, IconButton } from './parts/Button'
+import { Button, IconButton, TextButton } from './parts/Button'
 
 /** 한 일 달력의 「구글 캘린더 연결」이 여는 주소 (계정 › 구글의 이 줄로 내려와 넣기 창을 연다) */
 export const CALENDAR_HASH = '#/account/calendar'
@@ -121,7 +121,7 @@ function AddFeedDialog({ onClose, onDone }: { onClose(): void; onDone(list: Cale
       <label className="field"><span>{t('이름 (비우면 달력의 이름)', 'Name (empty: the calendar\'s own name)')}</span>
         <input value={label} autoComplete="off" onChange={(e) => setLabel(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && url.trim() && !busy) void save() }} /></label>
       <ol className="g-steps" data-ui="달력 주소 찾는 법">
-        <li><a href="https://calendar.google.com/calendar/r/settings" target="_blank" rel="noreferrer">{t('구글 캘린더 설정', 'Google Calendar settings')}</a>{t('을 열고 왼쪽 「내 캘린더의 설정」에서 달력을 고릅니다.', ', then pick the calendar under "Settings for my calendars" on the left.')}</li>
+        <li><TextButton href="https://calendar.google.com/calendar/r/settings" target="_blank" rel="noreferrer">{t('구글 캘린더 설정', 'Google Calendar settings')}</TextButton>{t('을 열고 왼쪽 「내 캘린더의 설정」에서 달력을 고릅니다.', ', then pick the calendar under "Settings for my calendars" on the left.')}</li>
         <li>{t('「캘린더 통합」의 「iCal 형식의 비공개 주소」를 복사해 위에 붙여 넣습니다. 달력마다 하나씩 추가합니다.', 'Under "Integrate calendar", copy "Secret address in iCal format" and paste it above. Add one per calendar.')}</li>
         <li>{t('학교 · 회사(Google Workspace) 계정은 관리자가 이 주소를 막았을 수 있습니다. 그때는 그 주소가 보이지 않습니다.', 'For a school or work (Google Workspace) account, an administrator may have turned this address off; then the address is missing.')}</li>
       </ol>

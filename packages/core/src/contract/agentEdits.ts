@@ -16,7 +16,7 @@ export const EditReviewRow = z.object({ key: z.string(), target: EditTarget, tit
   bundles: z.number(),
   /** 이번 검토에 걸린 문단의 출처 링크들 (명세 109): 저장하지 않고 글에서 계산한다. 없으면 칸도 없다 */
   sources: z.array(z.object({ task: z.string(), claim: z.string(), mark: z.string() }).strict()).optional() }).strict()
-/** 확인된 노트에 대한 에이전트 쓰기 시도 (사용자 차례) */
+/** 확인된 노트에 대한 에이전트 쓰기 시도 (사용자 차례). 명세 136 뒤로는 제안이 되어 새로 생기지 않고, 그 전의 것만 읽는다 */
 export const EditAttempt = z.object({ key: z.string(), target: EditTarget, title: z.string(), at: z.string(), agent: z.string().optional(), summary: z.string().optional() }).strict()
 /**
  * 바뀐 곳 하나 (문단 하나): 기준판 조각 [b0, b1)과 지금 조각 [c0, c1). section = 든 절 (「Setup › Symbols」, 절 밖이면 없음).
@@ -62,9 +62,8 @@ export const SuggestionOpinionSent = z.object({ ok: z.literal(true), suggestion:
 export const EditReviewOne = z.object({ review: EditReview.nullable() }).strict()
 /** POST /agent-edits/bundle: 정한 뒤의 검토. kept = 사용자가 다시 고친 글이라 되돌리지 않고 남긴 곳의 수 */
 export const EditBundleDecided = z.object({ review: EditReview.nullable(), kept: z.number() }).strict()
-/** POST /agent-edits/write (확인된 노트를 허락 없이 쓰면 428) */
-/** suggested = 내 문단이라 쓰지 않고 제안으로 둔 곳의 수 (11/16) */
-export const AgentWritten = z.object({ ok: z.literal(true), hash: z.string(), changes: z.number(), suggested: z.number().optional(), key: z.string() }).strict()
+/** POST /agent-edits/write. suggested = 쓰지 않고 제안으로 둔 곳의 수 (내 문단 11/16, 확인한 노트 · 잠긴 노트 명세 136), fixed = 바로 고친 작은 실수의 수 */
+export const AgentWritten = z.object({ ok: z.literal(true), hash: z.string(), changes: z.number(), suggested: z.number().optional(), fixed: z.number().optional(), key: z.string() }).strict()
 /** POST /agent-edits/new-concept: 에이전트가 만든 새 개념노트 (new_concept, 12/25). changes = 수정 검토에 올린 틀의 바뀐 곳 수 */
 export const AgentConceptCreated = z.object({ ok: z.literal(true), id: z.string(), hash: z.string(), changes: z.number(), key: z.string() }).strict()
 /** POST /agent-edits/discuss: 묻기를 남긴 뒤의 검토와 그 노트의 기록 파일 (답은 나중에 덧붙는다) */
@@ -91,11 +90,10 @@ export const SuggestionOpinionBody = z.object({ id: z.string(), text: z.string()
 export const WriteBody = z.object({
   target: z.unknown(),
   baseHash: z.string(),
-  edits: z.array(z.object({ old: z.string(), new: z.string(), reason: z.string().optional() })),
+  edits: z.array(z.object({ old: z.string(), new: z.string(), reason: z.string().optional(), /** 바로 고칠 작은 실수 (명세 136 5) */ small: z.boolean().optional() })),
   /** 개념노트의 정보 (12/23): 보낸 칸만 그 목록으로 바꾼다. infoReason은 「정보」 변경사항 아래의 이유 한 줄 */
   info: z.object({ subjects: z.array(z.string()), aliases: z.array(z.string()), related: z.array(z.string()), sources: z.array(z.string()) }).partial().strict().optional(),
   infoReason: z.string().optional(),
-  approved: z.boolean().optional(),
   agent: z.string().optional(),
   summary: z.string().optional(),
   /** 앱 안 에이전트 대화에서 온 쓰기면 그 대화 id (앱 MCP가 붙인다). 제안이 생기면 함께 적어 의견을 그 대화로 보낸다 */

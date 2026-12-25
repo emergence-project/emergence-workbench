@@ -32,7 +32,7 @@ code:
 - 사이드바의 「프로젝트별」에서 프로젝트를 고르면, 그 프로젝트 전용 그림과 그림 형식(tikz · svg · png · jpg · pdf)인 작업물을 함께 보입니다. 줄의 수도 둘을 더한 것입니다. 데이터 · 다른 파일, 보관한 것, 파일이 없는 작업물은 보이지 않습니다.
   - 작업물 카드에는 상태(기다림 · 확인함)가 없습니다. 상태는 프로젝트의 자료 › 작업물에서 봅니다.
   - 작업물 카드를 누르거나 ⋯ › 「프로젝트에서 열기」를 고르면 그 프로젝트의 자료 › 작업물에서 그 작업물을 엽니다. 「공용으로 가져오기」는 「작업물을 공용 그림으로 가져오기」 절에 있습니다.
-- 사이드바의 「목록」은 그림 뒤에 모든 프로젝트의 그림 형식 작업물 카드를 잇습니다. 표 보기에서는 작업물 카드가 표 아래에 놓입니다. 찾기는 작업물도 파일 이름과 설명으로 거르고, 「목록」 줄과 머리줄의 수는 그림과 작업물을 더한 것입니다. 「공용」과 「쓰는 노트 없음」은 그림만 보입니다.
+- 사이드바의 「목록」은 그림 뒤에 모든 프로젝트의 그림 형식 작업물 카드를 잇습니다. 「최근 더한 순」으로 정렬하면 그림과 작업물을 시각 순으로 섞습니다. 표 보기에서는 작업물 카드가 표 아래에 놓입니다. 찾기는 작업물도 파일 이름과 설명으로 거르고, 「목록」 줄과 머리줄의 수는 그림과 작업물을 더한 것입니다. 「공용」과 「쓰는 노트 없음」은 그림만 보입니다.
 - 노트는 그림을 `![[이름]]`이나 그림 문단 `![캡션](이름)`으로 넣습니다.
 - 앱은 그림의 이름과 설명을 `figures.yaml`에 저장합니다.
 - 찾기 입력란은 그림의 이름, 설명, 파일 이름으로 찾습니다. 첫 화면에서 찾으면 앱이 거른 목록을 엽니다. 앱은 찾던 글을 기억합니다.
@@ -40,7 +40,8 @@ code:
 - 정보 패널은 기본정보, 그림, 쓰는 노트를 보입니다. 앱은 값이 없는 줄을 숨깁니다.
   - 기본정보는 이름, 종류, 상태, 파일, 「고친 때」입니다. 종류는 tikz, svg, png, jpg, pdf입니다. 앱은 그림으로 바꾸지 못한 tikz에만 상태를 보입니다.
   - 「고친 때」는 그림 파일이나 `figures.yaml`의 그림 항목을 마지막으로 수정한 커밋의 날짜와 작성자입니다. 커밋하지 않은 변경사항이 있으면 앱이 「올리기 전 고침 있음」을 보입니다.
-  - 파일 줄의 「복사」는 노트에 넣는 글 `![[이름]]`을 복사합니다. 「원본 수정」과 「Finder에서 보기」는 그림 파일을 엽니다.
+  - 파일 줄의 「복사」는 노트에 넣는 글 `![[이름]]`을 복사합니다. 「Finder에서 보기」는 그림 파일을 엽니다.
+  - 「원본 수정」은 tikz와 svg의 원본을 앱 안 창에서 엽니다. 고치면 저장하기 전에도 옆 그림이 바뀝니다. tikz가 그려지지 않으면 까닭과 원본의 줄 번호를 보이고, 앞 그림을 남겨 둡니다. 저장하면 이 그림을 넣은 노트도 새 그림을 보입니다.
   - 그림 절은 설명, 저장 위치, 분류입니다.
 - 공용 그림의 정보 머리줄에는 연필 뒤에 휴지통 버튼이 있습니다. 앱은 확인 창(「그림 파일과 figures.yaml의 항목이 지워집니다. 휴지통이 없어 되돌릴 수 없습니다.」)을 거쳐 그림 파일과 `figures.yaml`의 항목을 지우고, 왔던 목록으로 돌아갑니다. 노트나 개념노트가 쓰는 동안에는 버튼이 꺼져 있고 까닭을 보입니다. 프로젝트 그림은 여기서 지우지 않습니다. 공용 그림으로 가져온 작업물은 프로젝트에 그대로 남습니다.
 - 사용자는 연필을 켜고 이름, 설명, 분류를 고칩니다. 앱은 「저장」을 누르거나 연필을 끌 때 이름과 설명을 저장하고, 분류는 고르는 즉시 저장합니다. 사이드바를 닫아도 앱은 적던 글을 기억합니다.
@@ -78,7 +79,7 @@ code:
 - Pick a project under "By project" in the sidebar to see that project's figures together with its outputs in a figure format (tikz, svg, png, jpg, pdf). The count on the row adds both. Data and other files, archived outputs and outputs whose file is missing do not show.
   - Output cards show no state (Waiting, Checked). The state is seen in the project's Materials › Outputs.
   - Click an output card, or choose ⋯ › "Open in project", to open it in that project's Materials › Outputs. "Import to shared" is in the section "Importing outputs as shared figures".
-- "List" in the sidebar follows the figures with the figure-format output cards of every project. In table view the output cards sit below the table. Search filters outputs by file name and description too, and the counts on the "List" row and in the header add figures and outputs. "Shared" and "Not used in notes" show figures only.
+- "List" in the sidebar follows the figures with the figure-format output cards of every project. Sorting by "Recently added" mixes figures and outputs by time. In table view the output cards sit below the table. Search filters outputs by file name and description too, and the counts on the "List" row and in the header add figures and outputs. "Shared" and "Not used in notes" show figures only.
 - Notes put a figure in with `![[name]]` or a figure paragraph `![caption](name)`.
 - The app saves the names and descriptions of figures in `figures.yaml`.
 - The search box searches the name, the description and the file name. A search on the home screen opens the filtered list. The app remembers the search text.
@@ -86,7 +87,8 @@ code:
 - The Info panel shows Basic info, Figure and Used in. The app hides lines that have no value.
   - Basic info is the name, kind, status, file and last change. The kind is tikz, svg, png, jpg or pdf. The app shows the status only for a tikz file that it cannot render.
   - The last change is the date and author of the last commit that edited the figure file or its entry in `figures.yaml`. If there are changes that are not committed, the app shows "Changes not yet committed".
-  - "Copy" in the file line copies the text `![[name]]`, which puts the figure in a note. "Edit source" and "Show in Finder" open the figure file.
+  - "Copy" in the file line copies the text `![[name]]`, which puts the figure in a note. "Show in Finder" opens the figure file.
+  - "Edit source" opens the tikz or svg source in a window inside the app. The picture beside it changes as you edit, before you save. When tikz cannot be drawn, it shows why with the source line number and keeps the last picture. After you save, the notes that embed the figure show the new one.
   - The Figure section is the description, the storage location and the subject.
 - The Info header of a shared figure has a trash button after the pencil. After a confirmation ("The figure file and its figures.yaml entry are deleted. There is no trash, so this cannot be undone.") the app deletes the figure file and its entry in `figures.yaml`, and returns to the list the user came from. While a note or concept note uses the figure, the button is off and shows why. Project figures are not deleted here. An output imported as a shared figure stays in its project.
 - Turn on the pencil to change the name, the description and the subject. The app saves the name and the description when the user clicks "Save" or turns off the pencil, and saves a subject immediately. If the user closes the sidebar, the app remembers the text that they typed.

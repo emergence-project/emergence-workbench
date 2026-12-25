@@ -73,6 +73,9 @@ export function personId(name: string): string {
     .replace(/[^a-z0-9가-힣]+/g, '-').replace(/^-|-$/g, '') || 'person'
 }
 
+/** 12/26 전에 쓰던 id. 그 이름으로 저장한 사진을 찾는 데만 쓴다 (서버 moveOldIds) */
+export const oldPersonId = (name: string): string => plain(name).replace(/[^a-z0-9가-힣]+/g, '-').replace(/^-|-$/g, '') || 'person'
+
 /** 이름 하나를 성과 이름 첫 글자로: "Example, Ada E." · "Ada E. Example" → { family: "example", initial: "a" } */
 export function nameKey(name: string): { family: string; initial: string } {
   const n = plain(name)

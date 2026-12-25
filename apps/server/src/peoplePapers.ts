@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { isAuthorOf, nameKey, type Person } from '@rw/core'
+import { isAuthorOf, nameKey, oldPersonId, type Person } from '@rw/core'
 import type { NewPaper, S2Author } from '@rw/core/contract/network'
 import { paperFetch } from './paperAdd.js'
 import { writeAtomic } from './fsutil.js'
@@ -136,6 +136,35 @@ export async function searchS2Authors(query: string): Promise<S2Author[]> {
 
 /** 사람 사진: 앱 설정 폴더 people/<id>.jpg (화면이 작게 줄여 보낸다) */
 export const photoFile = (configDir: string, id: string) => path.join(configDir, 'people', `${id.replace(/[^a-z0-9가-힣-]/g, '')}.jpg`)
+/**
+ * 이름을 고쳐 id가 바뀐 사람의 사진 · 새 논문 기록을 옮긴다.
+ * 새 id에 남아 있던 것은 네트워킹에서 뺀 사람의 것이다(같은 이름의 사람이 있으면 저장을 거절한다): 옛 id와 맞바꿔, 남의 사진이 보이지도 지워지지도 않게 한다
+ */
+export function movePerson(configDir: string, from: string, to: string): void {
+  const [a, b] = [photoFile(configDir, from), photoFile(configDir, to)]
+  if (a === b) return
+  if (fs.existsSync(a)) {
+    const aside = `${b}.old`, had = fs.existsSync(b)
+    if (had) fs.renameSync(b, aside)
+    fs.renameSync(a, b)
+    if (had) fs.renameSync(aside, a)
+  }
+  const cache = readPeoplePapers(configDir), mine = cache[from], old = cache[to]
+  if (!mine) return
+  cache[to] = mine
+  if (old) cache[from] = old
+  else delete cache[from]
+  writePeoplePapers(configDir, cache)
+}
+/** 12/26 전의 id로 저장한 사진 · 새 논문을 지금 id로 옮긴다. 옛 id를 쓰는 사람이 하나일 때만 옮긴다: 둘이면 누구의 것인지 모른다 */
+export function moveOldIds(configDir: string, people: { id: string; name: string }[]): void {
+  const ids = new Set(people.map((p) => p.id)), cache = readPeoplePapers(configDir)
+  for (const p of people) {
+    const old = oldPersonId(p.name)
+    if (old === p.id || ids.has(old) || people.some((x) => x !== p && oldPersonId(x.name) === old)) continue
+    if (photoStamp(configDir, p.id) === undefined && !cache[p.id] && (photoStamp(configDir, old) !== undefined || cache[old])) movePerson(configDir, old, p.id)
+  }
+}
 export function photoStamp(configDir: string, id: string): number | undefined {
   try { return Math.round(fs.statSync(photoFile(configDir, id)).mtimeMs) } catch { return undefined }
 }

@@ -224,9 +224,10 @@ export const ChatItem = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('todos'), at: z.string(), todos: z.array(Todo) }).strict(),
   /**
    * 노트 고침 (edit_note를 허락한 때). 되돌리기는 수정 검토에서.
-   * via = command: 앱 고치기 대화가 고치기 도구 대신 명령(sed · 스크립트 등)으로 바꾼 파일. 차례가 끝날 때 작업 폴더의 git diff에서 찾는다
+   * via = command: 앱 고치기 대화가 고치기 도구 대신 명령(sed · 스크립트 등)으로 바꾼 파일. 차례가 끝날 때 작업 폴더의 git diff에서 찾는다.
+   * small = 작은 실수만 고침 (명세 136 5): 대화에 줄을 두지 않는다. 제안으로 남았을 때만 보인다
    */
-  z.object({ kind: z.literal('edit'), at: z.string(), file: z.string(), parts: z.array(EditPart), added: z.number(), removed: z.number(), reason: z.string().optional(), via: z.literal('command').optional() }).strict(),
+  z.object({ kind: z.literal('edit'), at: z.string(), file: z.string(), parts: z.array(EditPart), added: z.number(), removed: z.number(), reason: z.string().optional(), via: z.literal('command').optional(), small: z.literal(true).optional() }).strict(),
   /** 앱이 막은 일 (범위 밖 고치기, 다른 대화가 잡은 파일 등). sub = 하위 에이전트의 호출, call = 막은 호출의 id (11/30) */
   z.object({ kind: z.literal('blocked'), at: z.string(), tool: z.string(), reason: z.string(), sub: z.boolean().optional(), call: z.string().optional() }).strict(),
   /** 중앙 대화가 사용자 허락으로 우회해 돌린 명령 (11/20): how = 한 번 · 이 대화에서 늘 */
@@ -332,8 +333,6 @@ export const ChatRow = z.object({
   claims: z.array(z.string()),
   /** 기록에서 부른 대화: 마지막 답이 고치는 일이라고 판단함. 기록의 답 아래에 「고치게 하기」를 보인다 (11/21) */
   needsEdit: z.boolean().optional(),
-  /** 「노트 쓰기 허용」을 켬 (명세 112): 프로젝트 대화는 켰을 때만 노트 쓰기 도구를 받는다. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
-  noteTools: z.boolean().optional(),
   /** 마지막으로 연 에이전트가 OS 격리 안에서 도는가 (명세 138). false면 화면에 「격리 없음」을 보인다. 없으면 아직 열지 않았다. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
   isolated: z.boolean().optional(),
   /** Codex 대화를 격리하지 못한 까닭. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
@@ -354,6 +353,8 @@ export const ChatRow = z.object({
   waiting: z.object({ kind: z.enum(['ask', 'plan', 'mockup', 'question']), text: z.string() }).strict().optional(),
   /** 보관함에 넣은 대화 (목록에서 숨김, 지우지 않음) */
   archived: z.boolean(),
+  /** 일하는 중에 「끝나면 보관」으로 고른 대화 (할 일 101). 다른 컴퓨터에 올리는 줄에서는 뺀다 */
+  archiveLater: z.boolean().optional(),
   /** 프로젝트의 주 대화 (12/15 사용자): 프로젝트마다 하나, 이름은 프로젝트 이름. 목록 맨 위에 고정하고 저절로 보관하지 않으며, 보내기 카드가 기본으로 받는다 */
   main: z.boolean().optional(),
   /** 아직 열어 보지 않은 주 대화 (12/15 사용자 「주 대화를 처음 열 때」): 앱이 만들어만 두고, 사용자가 처음 열면 기본 점검을 시작한다 */
@@ -392,6 +393,8 @@ export const ChatRow = z.object({
   tasks: z.number().optional(),
   /** 끝난 차례의 마지막 글이 사용자에게 묻는 말: 답할 때까지 내 차례(답 기다림)이고 저절로 보관하지 않는다 (11/24, chat-asks.ts) */
   asks: z.boolean().optional(),
+  /** 오류로 멈춘 대화를 사용자가 직접 풀어야 하면 무엇을: login = 로그인 (할 일 104). 이것만 내 차례로 센다. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
+  fix: z.enum(['login']).optional(),
   compacting: z.boolean().optional(),
   /** 에이전트가 지금 쓰는 중인 글 (다 쓰면 대화 줄이 되고 지워진다. 기록에는 남기지 않는다) */
   draft: z.string().optional(),

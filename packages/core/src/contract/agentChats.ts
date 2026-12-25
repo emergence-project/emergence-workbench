@@ -106,15 +106,14 @@ export const MockupAskBody = z.object({
 export const MockupAsked = z.object({ ask: z.string() }).strict()
 /** GET /agent-chats/:id/mockup/:ask?wait=초: 답을 기다린다. wait = 아직, answered = 답함(꼭 한 번. go = 진행 · 아니면 바꿔서 다시, choice · option = 고른 안, note = 사용자의 말), sent = 답이 이미 새 말로 감, gone = 답하기 전에 멈추거나 없어짐, closing = 앱이 닫히는 중(다시 묻지 말 것, 답은 다시 켠 뒤 새 말로) */
 export const MockupState = z.object({ state: z.enum(['wait', 'answered', 'sent', 'gone', 'closing']), go: z.boolean().optional(), choice: z.number().optional(), option: z.string().optional(), note: z.string().optional() }).strict()
-/** 도는 동안 보내 기다리는 지시 하나 빼기 (기다리는 것 가운데 몇째) */
-export const UnqueueBody = z.object({ index: z.number().int().min(0) }).strict()
+/** 도는 동안 보내 기다리는 지시 하나 빼기 (기다리는 것 가운데 몇째). at = 사용자가 본 그 지시의 시각: 누르는 사이 앞의 지시가 읽혀 순번이 밀려도 다른 지시를 빼지 않는다 (12/26) */
+export const UnqueueBody = z.object({ index: z.number().int().min(0), at: z.string().optional() }).strict()
 /** POST /agent-chats/:id/unqueue: 뺀 지시의 그림도 돌려준다 (입력란에서 고쳐 다시 보내게) */
 export const Unqueued = z.object({ chat: Chat, images: z.array(ImageIn).optional() }).strict()
-export const ArchiveBody = z.object({ archived: z.boolean() }).strict()
+/** whenDone: 일하는 중이면 멈추지 않고, 일이 끝나면 보관하게 표시한다(archived: true) · 그 표시를 지운다(false) */
+export const ArchiveBody = z.object({ archived: z.boolean(), whenDone: z.boolean().optional() }).strict()
 /** POST /agent-chats/:id/main: 프로젝트의 주 대화로 정하거나 푼다 */
 export const MainBody = z.object({ main: z.boolean() }).strict()
-/** POST /agent-chats/:id/note-tools: 「노트 쓰기 허용」을 켜고 끈다 (사용자만, 다음 차례부터, 명세 112) */
-export const NoteToolsBody = z.object({ on: z.boolean() }).strict()
 /** POST /agent-chats/main: 프로젝트를 처음 열 때 주 대화가 없으면 만든다. 만들었으면 chat */
 export const MainEnsureBody = z.object({ rid: z.string().min(1) }).strict()
 export const MainEnsured = z.object({ chat: Chat.optional() }).strict()

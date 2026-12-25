@@ -3,7 +3,8 @@ import fs from 'node:fs'
 import { AutosaveGroup } from './autosave'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Workspace, closeWorkspaceTab, fileTabDirs, homeShown, leaveHome, moveTab, applyWorkspaceOpenRequest, hasVisibleManuscriptEditor, manuscriptPdfTab, openRoute, pairRoutePdf, restoreLayout, retargetNoteTabs, routePdf, showBeside, tabKey, toggleSplit, workspaceVisibility, type Layout, type Tab } from './Workspace'
+import { Workspace, closeWorkspaceTab, fileTabDirs, homeShown, leaveHome, moveTab, applyWorkspaceOpenRequest, hasVisibleManuscriptEditor, manuscriptPdfTab, openRoute, pairRoutePdf, retargetNoteTabs, routePdf, showBeside, tabKey, toggleSplit, workspaceVisibility, type Layout, type Tab } from './Workspace'
+import { changeLayout, restoreLayout } from './workspaceLayout'
 import type { ManuscriptInfo } from './api'
 
 const layout = (): Layout => ({
@@ -13,6 +14,23 @@ const layout = (): Layout => ({
   ], focus: 0, split: true, ctx: false, frac: 0.5, ctxWidth: 300,
 })
 const msOfFile = (file: string) => ({ 'a.tex': '', 'b.tex': 'b' })[file]
+
+describe('the right sidebar of a project when the window was narrow', () => {
+  const close = (l: Layout) => (l.ctx ? { ...l, ctx: false } : l)
+  it('stays open for the wide window when the phone width closes its own', () => {
+    let s = { layout: { ...layout(), ctx: true }, phoneCtx: false }
+    s = changeLayout(s, close, true)
+    expect(s).toMatchObject({ layout: { ctx: true }, phoneCtx: false })
+    s = changeLayout(s, (l) => ({ ...l, ctx: !l.ctx, focus: 1 }), true)
+    expect(s).toMatchObject({ layout: { ctx: true, focus: 1 }, phoneCtx: true })
+    expect(changeLayout(s, close, true)).toMatchObject({ layout: { ctx: true }, phoneCtx: false })
+  })
+  it('is the remembered one in the wide window', () => {
+    const s = { layout: { ...layout(), ctx: true }, phoneCtx: false }
+    expect(changeLayout(s, close, false).layout.ctx).toBe(false)
+    expect(changeLayout(s, (l) => l, false)).toBe(s)
+  })
+})
 
 describe('folder names on file tabs with the same name', () => {
   const dirs = (...tabs: (string | Tab)[]) => Object.fromEntries(fileTabDirs(tabs.map((x) => (typeof x === 'string' ? { k: 'file', path: x } : x))))

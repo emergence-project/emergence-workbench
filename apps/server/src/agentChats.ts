@@ -21,7 +21,7 @@ import { startOf } from './agentStartTrust.js'
 import { AUTO_CELLS, keepOn } from './agentTrustNarrow.js'
 import { expirePermissionCards } from './agentChatCards.js'
 import { nothingChanged, restoredPrompt } from './agentAskRestore.js'
-import { noteToolsOn, setNoteTools } from './agentNoteTools.js'
+import { noteToolsOff } from './agentNoteTools.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { startAccount, switchAccount } from './claudeAccounts.js'
@@ -177,18 +177,10 @@ export class AgentChats extends AgentChatsResume {
     return wireOf(c)
   }
 
-  /** 「노트 쓰기 허용」 (명세 112, agentNoteTools.ts): 다음 차례부터 */
-  noteTools(id: string, on: boolean): Chat {
-    const c = this.must(id)
-    setNoteTools(c, on)
-    this.touch(c)
-    return wireOf(c)
-  }
-
-  /** 이 대화에 노트 쓰기 도구를 빼고 주는가. 모르는 대화도 빼는 쪽 (routes/agentChats.ts mcpFor) */
-  notesOff(id: string): boolean {
+  /** 이 대화에서 뺄 노트 쓰기 도구. 모르는 대화는 모두 뺀다 (routes/agentChats.ts mcpFor) */
+  noteToolsOff(id: string): { notesOff: boolean; conceptsOff: boolean } {
     const c = this.chats.get(id)
-    return !c || !noteToolsOn(c)
+    return c ? noteToolsOff(c) : { notesOff: true, conceptsOff: true }
   }
 
   /** 늘 허락한 것 하나 빼기 */
@@ -270,15 +262,17 @@ export class AgentChats extends AgentChatsResume {
   }
 
   /** 도는 동안 보내 기다리는 지시 하나 빼기 (고쳐 쓰려면 빼고 다시 보낸다) */
-  unqueue(id: string, index: number): { chat: Chat; images?: ImageIn[] } {
+  unqueue(id: string, seen: number, at?: string): { chat: Chat; images?: ImageIn[] } {
     const c = this.must(id)
     const pending = c.pending ?? []
-    if (index >= pending.length) throw new WorkbenchError(409, t('이미 읽었거나 없는 지시입니다', 'This message was already read or does not exist'))
+    const waits = c.items.filter((it) => it.kind === 'user' && it.queued)
+    // 같은 때 보낸 지시가 둘이면 본 순번의 것
+    const index = at === undefined || waits[seen]?.at === at ? seen : waits.findIndex((it) => it.at === at)
+    if (index < 0 || index >= pending.length) throw new WorkbenchError(409, t('이미 읽었거나 없는 지시입니다', 'This message was already read or does not exist'))
     const [gone] = pending.splice(index, 1)
     undeliverDropped(c, gone?.prompt) // 뺀 지시에 실려 있던 시안 카드의 답은 다시 가지 않은 것으로
-    let n = -1
-    const at = c.items.findIndex((it) => it.kind === 'user' && it.queued && ++n === index)
-    if (at >= 0) c.items.splice(at, 1)
+    const row = c.items.indexOf(waits[index]!)
+    if (row >= 0) c.items.splice(row, 1)
     this.touch(c)
     return { chat: wireOf(c), ...(gone?.images?.length && { images: gone.images }) }
   }

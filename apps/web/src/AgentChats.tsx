@@ -1,7 +1,7 @@
 import { useOpenMain } from './projectMain'
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { autoCustom, hasNoteSwitch, LIBRARY_RID } from '@rw/core'
+import { autoCustom, LIBRARY_RID } from '@rw/core'
 import { agentChatsApi, APP_RID, CENTRAL_RID, type Attach, type Chat, type ChatMessageBody, type ChatRow, type ChatScope } from './api'
 import { askConfirm } from './askText'
 import { t } from './i18n'
@@ -22,7 +22,7 @@ import { chatLog, isAgentStep, ProcLine, type Step } from './WorkLog'
 import { ChatWorking } from './ChatWorking'
 import { chatFold } from './talkFold'
 import { OlderToggle } from './OlderToggle'
-import { useMarkSeen } from './agentSeen'
+import { todosNow, useMarkSeen } from './agentSeen'
 import { Changes } from './AgentChanges'
 import { openRecordComposer } from './RecordContext'
 import { useRecords } from './projectQueries'
@@ -146,7 +146,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   }, [id, chat?.items, chat?.state, chat?.updated, chat?.rid, chat?.machine, !!onPane]) // eslint-disable-line react-hooks/exhaustive-deps -- 쓰는 중인 글(draft)만 바뀐 chat은 줄을 다시 그리지 않는다
   if (!chat) return <EmptyBox center>{error ? (error as Error).message : t('불러오는 중…', 'Loading…')}</EmptyBox>
   const live = isLive(chat.state)
-  const settings: Settings = { ...(chatIsolated(chat, prefs) && { isolated: true }), trust: trustOf(chat), model: chat.model, effort: chat.effort, agent: chat.agent, account: chat.account ?? 'default', accountBy: chat.accountBy ?? (chat.account ? 'pick' : 'kind'), accountRole: accountRoleOf(chat), ...(hasNoteSwitch(chat) && { noteTools: !!chat.noteTools }), ...(chat.rid !== APP_RID && autoCustom(chat) && !over.trust && { custom: true }), ...over }
+  const settings: Settings = { ...(chatIsolated(chat, prefs) && { isolated: true }), trust: trustOf(chat), model: chat.model, effort: chat.effort, agent: chat.agent, account: chat.account ?? 'default', accountBy: chat.accountBy ?? (chat.account ? 'pick' : 'kind'), accountRole: accountRoleOf(chat), ...(chat.rid !== APP_RID && autoCustom(chat) && !over.trust && { custom: true }), ...over }
   const change = (s: Partial<Settings>) => {
     // 계정은 서버가 정한 값이 온 뒤에 보인다 (「설정을 따름」이 어느 계정인지는 서버가 안다)
     const { account: _a, ...now } = s
@@ -156,7 +156,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
     q.n++
     q.chain = q.chain.then(async () => {
       try {
-        client.setQueryData(qk.agentChat(id), s.noteTools !== undefined ? await agentChatsApi.noteTools(id, s.noteTools) : await agentChatsApi.settings(id, { ...(s.trust && settingsOf(s.trust)), ...(s.model && { model: s.model }), ...(s.effort && { effort: s.effort }), ...(s.account && { account: s.account }) }))
+        client.setQueryData(qk.agentChat(id), await agentChatsApi.settings(id, { ...(s.trust && settingsOf(s.trust)), ...(s.model && { model: s.model }), ...(s.effort && { effort: s.effort }), ...(s.account && { account: s.account }) }))
         // 설정 › 대화 기본 설정의 「다른 계정을 직접 고른 대화」 수가 달라진다
         if (s.account) { void client.invalidateQueries({ queryKey: qk.claudeAccounts }); void client.invalidateQueries({ queryKey: qk.codexAccounts }) }
       } catch (e) { setFail((e as Error).message) }
@@ -220,7 +220,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
       </ol><ChatQuoteMenu list={listRef} onQuote={(a) => setFill({ attach: [a], n: Date.now() })} onClaim={keepClaim} />
       {chat.machine ? <>{working}<ForeignBar chat={chat} /></> : chat.rid === CENTRAL_RID && chat.archived ? <OldCentralBar /> : chat.oldMain ? <OldCentralBar main={chat} /> : <div className="ac-compose">
         {behind && <Button sm className="ac-latest" data-ui="최신으로" onClick={toEnd}>{Icon.down}{t('최신으로', 'Latest')}</Button>}
-        {showTodos && <TodoBar todos={chat.todos} />}
+        {showTodos && <TodoBar todos={todosNow(chat)} />}
         <AskDock chat={chat} onError={setFail} />
         <QueuedBar chat={chat} onEdit={(f) => setFill({ ...f, n: Date.now() })} onError={setFail} />
         {(chat.rid === CENTRAL_RID || chat.main) && <LongBand chat={chat} />}
@@ -310,7 +310,7 @@ export function WorkColumn({ id, onSaved, tab = 'info', tabs }: { id: string; on
       {tab === 'log' ? <VerdictLog />
         : tab === 'work' ? <WorkTab chat={chat} onSaved={onSaved} />
           : tab === 'changes' ? (central ? <KidChanges chat={chat} /> : <>
-            {hasEdits && !chat.machine ? <Changes chat={chat} onSaved={onSaved} /> : <span className="muted ac-hint">{t('아직 변경사항이 없습니다', 'Nothing has changed yet')}</span>}
+            {hasEdits && !chat.machine ? <Changes key={chat.id} chat={chat} onSaved={onSaved} /> : <span className="muted ac-hint">{t('아직 변경사항이 없습니다', 'Nothing has changed yet')}</span>}
             {/* 검토는 고친 것을 읽는 일이라 변경사항 칸 안 (11/30, 예전 「검토」 칸) */}
             {canReview && <section data-ui="변경사항 검토"><h3>{t('검토', 'Review')}</h3><ReviewPane chat={chat} onError={onSaved} /></section>}
           </>)
@@ -470,7 +470,7 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
 /** 에이전트 칸 목록 아래의 「보관한 대화」 (명세 59): 처음은 접고, 펼치면 줄을 눌러 열고 「복원」으로 목록에 돌려놓는다 (보관함 화면과 같은 말) */
 function ArchivedChats({ list, rid, onOpen }: { list: ChatRow[]; rid: string; onOpen(id: string): void }) {
   const [open, setOpen] = useState(false)
-  const { busy, archive } = useBulkChats()
+  const { busy, restore } = useBulkChats()
   if (!list.length) return null
   return (
     <div className="ac-archived" data-ui="보관한 대화">
@@ -479,7 +479,7 @@ function ArchivedChats({ list, rid, onOpen }: { list: ChatRow[]; rid: string; on
         <div key={c.id} className="ac-line-wrap">
           <ChatLine c={c} on={false} withRid={rid} onOpen={() => onOpen(c.id)} />
           <span className="ac-line-actions hover-actions" data-ui="보관한 대화 복원">
-            <Button sm disabled={busy} onClick={() => void archive([c.id], false)}>{t('복원', 'Restore')}</Button>
+            <Button sm disabled={busy} onClick={() => void restore([c.id])}>{t('복원', 'Restore')}</Button>
           </span>
         </div>
       ))}</div>}

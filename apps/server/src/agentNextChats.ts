@@ -16,7 +16,7 @@ import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
 import { CENTRAL_RID, DEBATE_RID } from '@rw/core/contract/agentChats'
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
 import { NEXT_MAX, NEXT_UP_TO } from '@rw/core/contract/nextAccounts'
-import { lastError } from './agentBoard.js'
+import { lastError, loginError } from './agentLastError.js'
 import { LIVE, now, waitCard, wireOf, type SendBody, type Session, type Stored } from './agentChatsBase.js'
 import { interruptedCommands, interruptedPrompt } from './agentInterrupted.js'
 import { lineOf, pendingWait, putWait, type StoredJob, type WaitJob } from './agentJobs.js'
@@ -24,7 +24,6 @@ import { clockOf, resetTime, waitsForReset } from './agentLimitTime.js'
 import { TakeChats } from './agentTake.js'
 import { GO_FRESH_MS } from './agentLimits.js'
 import { moveAccount } from './claudeAccounts.js'
-import { isLoginExpired, isLoginNotice } from './claudeLogin.js'
 import { t } from './i18n.js'
 import { keyOfAccount, NextAccounts, type AccountKey } from './nextAccounts.js'
 import { WorkbenchError } from './workbench.js'
@@ -50,7 +49,6 @@ export const STUCK_MAX = 3
 export const MOVE_ASKS = 3
 
 /** 로그인이 풀려 멈춘 오류인가: Claude Code의 로그인 오류와 앱이 바꾼 안내 글만. 도구나 다른 서비스의 401은 아니다 */
-const loginError = (error: string): boolean => isLoginExpired(error) || isLoginNotice(error)
 const LEFT_NONE = /남은 것\s*[*_]*\s*[:：]\s*[*_]*\s*없음|Left\s*[*_]*\s*[:：]\s*[*_]*\s*none/i
 const isAgentDone = (items: readonly ChatItem[]): boolean => { const x = [...items].reverse().find((it) => it.kind === 'text' && !it.sub); return x?.kind === 'text' && LEFT_NONE.test(x.text) }
 

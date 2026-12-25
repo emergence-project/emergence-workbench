@@ -219,26 +219,19 @@ describe('에이전트 고침 API', () => {
     expect((await decideOn({ key, hash: r.hash, hunk: r.hunks[0].id, action: 'accept' })).json().review).toBeNull()
   })
 
-  it('확인된 노트는 첫 시도를 거절하고 사용자 차례로 남긴다. approved면 쓴다', async () => {
+  it('확인된 노트는 파일을 바꾸지 않고 제안으로 남긴다. 요청이 approved를 보내도 같다', async () => {
     const target = { kind: 'concept', id: 'done' }
-    const hash = await conceptHash('done')
-    const res = await write({ target, baseHash: hash, edits: [{ old: 'Checked text.', new: 'Changed text.' }], summary: 'fix typo' })
-    expect(res.statusCode).toBe(428)
-    expect(res.json().error).toContain('approved')
+    const res = await write({ target, baseHash: await conceptHash('done'), edits: [{ old: 'Checked text.', new: 'Changed text.' }], summary: 'fix typo', approved: true })
+    expect(res.json()).toMatchObject({ ok: true, changes: 0, suggested: 1 })
     expect(fs.readFileSync(path.join(lib, 'concepts/done.md'), 'utf8')).toContain('Checked text.')
-    expect((await app.inject({ method: 'GET', url: '/api/agent-edits' })).json().attempts).toMatchObject([{ key: 'concept:done', summary: 'fix typo' }])
-    // 사용자가 본 시도는 지운다. 다시 시도하면 또 남는다
-    expect((await app.inject({ method: 'DELETE', url: '/api/agent-edits/attempts?key=concept:done' })).json()).toEqual({ ok: true })
-    expect((await app.inject({ method: 'GET', url: '/api/agent-edits' })).json().attempts).toEqual([])
-    expect((await write({ target, baseHash: hash, edits: [{ old: 'Checked text.', new: 'Changed text.' }] })).statusCode).toBe(428)
-    const ok = await write({ target, baseHash: hash, edits: [{ old: 'Checked text.', new: 'Changed text.' }], approved: true })
-    expect(ok.statusCode).toBe(200)
-    expect((await app.inject({ method: 'GET', url: '/api/agent-edits' })).json().attempts).toEqual([])
-    expect((await review('concept:done')).hunks).toHaveLength(1)
-    // 노트 상태 해결도 확인된 노트. 프로젝트 이슈 수에 든다
+    // 노트 상태 해결도 확인된 노트. 프로젝트의 정할 수에 든다
     const solved = await write({ target: { kind: 'note', rid: RID, file: 'workbench/notes/solved/note.md' }, baseHash: hashOf('# Solved\n\nKept.\n'), edits: [{ old: 'Kept.', new: 'X' }] })
-    expect(solved.statusCode).toBe(428)
+    expect(solved.json()).toMatchObject({ suggested: 1 })
+    const list = (await app.inject({ method: 'GET', url: '/api/agent-edits' })).json()
+    expect(list.attempts).toEqual([])
+    expect(list.suggestions).toMatchObject([{ key: 'concept:done', before: 'Checked text.', after: 'Changed text.' }, { before: 'Kept.', after: 'X' }])
     expect((await app.inject({ method: 'GET', url: '/api/research-issues' })).json().edits[RID]).toBe(1)
+    for (const s of list.suggestions) await app.inject({ method: 'POST', url: '/api/agent-edits/suggestions', payload: { id: s.id, take: false } })
   })
 
   it.each(['accept', 'revert', 'edit'] as const)('에이전트 쓰기와 %s 결정 직후 STATUS가 바뀐다 (파일 감시 없이)', async (action) => {
@@ -267,20 +260,16 @@ describe('에이전트 고침 API', () => {
     } finally { fs.writeFileSync(research, original) }
   })
 
-  it('허락 거절·시도 지우기도 STATUS에 즉시 반영하고 꺼진 프로젝트는 쓰지 않는다', async () => {
+  it('예전에 남은 쓰기 시도는 그대로 보이고, 지우면 STATUS에서도 바로 빠진다', async () => {
     const research = path.join(repo, 'workbench/research.yaml')
     const original = fs.readFileSync(research, 'utf8')
     const statusFile = path.join(repo, 'workbench/STATUS.md')
-    const target = { kind: 'note', rid: RID, file: 'workbench/notes/solved/note.md' }
-    fs.rmSync(statusFile, { force: true })
-    const payload = { target, baseHash: hashOfFile(target.file), edits: [{ old: 'Kept.', new: 'Changed.' }], agent: 'codex' }
-    expect((await write(payload)).statusCode).toBe(428)
-    expect(fs.existsSync(statusFile)).toBe(false)
+    const target = { kind: 'note' as const, rid: RID, file: 'workbench/notes/solved/note.md' }, key = `note:${RID}:${target.file}`
+    new AgentEditStore(AgentEditStore.fileFor(path.join(tmp, 'config'), lib)).update((d) => { d.attempts.push({ key, target, title: 'solved', at: '2026-12-01T00:00:00Z', agent: 'codex' }) })
     fs.writeFileSync(research, `${original}\nagent-status: true\n`)
     try {
-      expect((await write(payload)).statusCode).toBe(428)
-      expect(fs.readFileSync(statusFile, 'utf8')).toContain('- 허락 대기: **solved**')
-      expect((await app.inject({ method: 'DELETE', url: `/api/agent-edits/attempts?key=${encodeURIComponent(`note:${RID}:${target.file}`)}` })).statusCode).toBe(200)
+      expect((await app.inject({ method: 'GET', url: `/api/researches/${RID}/agent-status` })).json().markdown).toContain('- 허락 대기: **solved**')
+      expect((await app.inject({ method: 'DELETE', url: `/api/agent-edits/attempts?key=${encodeURIComponent(key)}` })).statusCode).toBe(200)
       expect(fs.readFileSync(statusFile, 'utf8')).not.toContain('- 허락 대기: **solved**')
     } finally { fs.writeFileSync(research, original) }
   })
@@ -327,8 +316,7 @@ describe('에이전트 고침 API', () => {
     } finally { append.mockRestore(); log.mockRestore() }
   })
 
-  it('잠긴 노트 · 원고 · 맞지 않는 old는 거절한다', async () => {
-    expect((await write({ target: { kind: 'concept', id: 'locked' }, baseHash: 'x', edits: [{ old: 'Text.', new: 'Y' }] })).statusCode).toBe(423)
+  it('원고 · 맞지 않는 old는 거절한다', async () => {
     expect((await write({ target: { kind: 'note', rid: RID, file: 'src/main.tex' }, baseHash: 'x', edits: [{ old: 'a', new: 'b' }] })).statusCode).toBe(404)
     const h = await conceptHash('draft')
     expect((await write({ target: { kind: 'concept', id: 'draft' }, baseHash: h, edits: [{ old: 'paragraph', new: 'b' }] })).statusCode).toBe(400)

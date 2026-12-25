@@ -28,6 +28,7 @@ code:
 <!-- ko -->
 - 사용자의 문단은 라이브러리 git 기록에서 마지막으로 고친 이가 사용자인 문단입니다. 아직 올리지 않은 글도 사용자의 문단입니다.
 - 에이전트가 사용자의 문단을 고치려 하면 파일은 그대로입니다. 읽기 화면은 그 문단을 하이라이트하고 뒤에 「제안 n」 태그를 붙입니다. 고치는 중에는 제안 표시가 보이지 않습니다.
+- 작은 실수는 바로 고치고 버전 기록에 남깁니다. 확인한 노트와 잠긴 노트는 모두 제안으로 남습니다(12/26, 명세 136). 노트의 제안과 같습니다.
 - 하이라이트나 태그를 누르면 오른쪽 레일의 「수정 검토」 패널이 열립니다. 이 노트의 제안이 판단 카드(− 바꿀 글 · + 새 글, 에이전트 · 이유 · 시각)로 차례대로 보입니다. 연구노트의 제안과 같은 부품입니다.
 - 「승인」한 문단만 파일에 들어갑니다(사용자의 커밋, 에이전트는 공동 작성자). 「거절」은 파일을 그대로 둡니다. 그사이 그 문단을 고쳤으면 승인되지 않고 제안은 남습니다.
 - 「의견 보내기」는 적은 글을 그 제안을 만든 에이전트 대화로 보내고, 이 개념노트의 기록에도 메모로 남깁니다(답을 기다리지 않음). 그 에이전트가 같은 문단의 새 제안으로 바꿉니다. 바꾸지 못하면 까닭이 카드에 남고 제안은 그대로입니다.
@@ -80,6 +81,7 @@ code:
 <!-- en -->
 - The user's paragraph is a paragraph that, in the library's git history, the user changed last. Text that is not committed yet is also the user's.
 - When an agent tries to change the user's paragraph, the file stays as it is. The reading view highlights the paragraph and puts a "Suggestion n" tag after it. Suggestion marks are hidden while the user edits.
+- Small mistakes are fixed at once and stay in the version history. In a reviewed or locked note every change stays as a suggestion (12/26, spec 136). This works as for note suggestions.
 - Click the highlight or the tag to open the "Edit review" pane of the right rail. This note's suggestions show in order as decision cards (− old text · + new text, agent · reason · time). It is the same part that research notes use.
 - Only a paragraph that the user approves with "Approve" goes into the file (the user's commit, with the agent as co-author). "Reject" leaves the file as it is. If the user changed the paragraph in the meantime, it is not approved and the suggestion stays.
 - "Send comment" sends what the user writes to the agent conversation that made the suggestion, and also keeps it as a memo in this concept note's records (it waits for no answer). That agent replaces the suggestion with a new one for the same paragraph. If it cannot, the reason stays on the card and the suggestion stays.

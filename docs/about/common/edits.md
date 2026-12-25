@@ -42,8 +42,9 @@ was: [project/edits]
 - 에이전트가 개념노트의 정보(분류 · 다른 이름 · 관련 개념 · 출처)를 고치면 「정보」 변경사항 하나로 나옵니다. 바뀐 칸마다 전 · 후를 보이고, 「되돌리기」는 정보만 되돌립니다. 분류 나무에 없는 분류는 앱이 받지 않습니다. 이미 있던 값을 지우거나 바꾸는 칸은 파일에 쓰지 않고 제안으로 남깁니다.
 - 에이전트가 새 개념노트를 만들면(`new_concept`, 12/25) 제목을 파일 이름으로 쓰는 빈 틀이 생기고, 틀의 절(Definition · Properties · Examples)이 「에이전트가 새 개념노트를 빈 틀로 만들었습니다」라는 까닭과 함께 변경사항으로 나옵니다. 「되돌리기」는 틀의 절만 빼고 제목 줄은 남깁니다(파일은 지우지 않음). 내용은 에이전트가 본문 수정으로 채워 같은 검토를 거칩니다. 같은 제목이나 다른 이름의 개념노트가 있으면(전각 같은 호환 글자도 같게 봄) 만들지 않고 그 노트를 알려 줍니다. 파일 이름이 메모(`.memo`로 끝남)나 `README`가 되는 제목은 받지 않습니다. 개념노트를 고칠 수 없는 대화에서는 만들기도 막힙니다.
 - 사용자가 작업의 승인한 주장을 「노트에 반영」으로 넣은 문단도 여기서 검토합니다. 표의 「출처」 칸과 변경사항의 절 줄이 그 문단의 출처 링크(작업 · 주장)를 보입니다. 앱은 이 칸을 노트 본문의 링크에서 셉니다.
-- 사용자가 확인한 노트는 에이전트가 쓰지 않고 「확인된 노트 수정 요청」으로 남깁니다. 그 대화에서 허락하면 에이전트가 다시 씁니다.
-- 사용자가 쓴 문단을 에이전트가 고친 것은 바로 바뀌지 않고 제안으로 남습니다(「내 문단에 대한 제안」).
+- 사용자가 확인한 노트와 잠긴 노트는 에이전트가 고쳐도 파일이 그대로이고 모두 제안으로 남습니다(12/26, 명세 136). 잠긴 노트의 제안은 잠금을 푼 뒤 승인합니다. 그 전에 남은 「확인된 노트 수정 요청」은 지울 때까지 보입니다.
+- 에이전트가 작은 실수를 바로 고친 것은 여기에 오르지 않고 [버전 기록](#/about/notes/note-history)에 이유와 함께 보입니다. 커밋할 수 없는 폴더나 올리지 않은 고침이 섞인 노트에서는 여기에 오릅니다.
+- 사용자가 쓴 문단을 에이전트가 고친 것은 바로 바뀌지 않고 제안으로 남습니다([내 문단에 대한 제안](#/about/common/suggestions)).
 ### 목적
 - 에이전트가 노트를 고치면, 무엇을 왜 바꿨는지 사람이 확인해야 그 글을 믿고 쓸 수 있습니다.
 ### 의도
@@ -60,7 +61,7 @@ was: [project/edits]
 - 「승인」은 파일을 바꾸지 않습니다. 「되돌리기」는 그 부분이나 그 묶음만 수정 전 글로 돌립니다.
 - 묶음을 되돌려도 사용자가 다시 고친 문단은 지우지 않습니다.
 - 접힌 묶음에는 「승인」을 두지 않습니다. 네 곳(이 화면 · 오른쪽 사이드바 · 기록 · 에이전트 대화)이 같습니다.
-- 사용자가 확인한 노트는 에이전트가 바로 쓰지 않습니다.
+- 사용자가 확인한 노트와 잠긴 노트는 에이전트가 바로 쓰지 않습니다. 작은 실수도 같습니다.
 ### 결정
 - **요약 줄에 「에이전트가 적은 고친 까닭」 이름표를 달고, 변경사항의 이유와 겹치는 줄은 뺀다.** (2026-10-21)
   - 출처: #215
@@ -91,8 +92,9 @@ was: [project/edits]
 - When an agent changes the info of a concept note (subjects, other names, related concepts, sources), it appears as one "Info" change. Each changed field shows its before and after, and "Revert" returns only the info. The app refuses a subject that is not in the subject tree. A field that removes or replaces values already there is not written to the file and stays as a suggestion.
 - When an agent creates a new concept note (`new_concept`, 12/25), an empty template whose file name is the title appears, and the template's sections (Definition, Properties, Examples) show as changes with the reason "The agent created this concept note from the empty template". "Revert" removes only the template's sections and keeps the title line (the file is not deleted). The agent fills the content with body edits, which go through the same review. If a concept note with the same title or another name already exists, nothing is created and the app names that note (compatibility characters such as fullwidth letters count as the same). Titles whose file name would be a memo (ending in `.memo`) or `README` are refused. Conversations that cannot change concept notes cannot create them either.
 - Paragraphs the user added with "Put in a note" from an approved claim of a task are reviewed here too. The "Source" column of the table and the section row of the change show the source link (task · claim) of that paragraph. The app reads it from the link in the note's text.
-- An agent does not write to a note the user has confirmed. It leaves a "Change request for a confirmed note" instead, and writes again when the user allows it in that conversation.
-- When an agent changes a paragraph the user wrote, the paragraph does not change at once. The change stays as a suggestion ("Suggestions on your paragraphs").
+- In a note the user has reviewed or locked, an agent's change leaves the file as it is and stays as a suggestion (12/26, spec 136). Unlock a locked note before approving. "Requests to edit reviewed notes" left from before show until the user dismisses them.
+- A small mistake an agent fixed at once does not come here. It shows in the [version history](#/about/notes/note-history) with its reason. It comes here when the folder cannot be committed or the note has edits not yet pushed.
+- When an agent changes a paragraph the user wrote, the paragraph does not change at once. The change stays as a suggestion ([Suggestions on your paragraphs](#/about/common/suggestions)).
 ### Purpose
 - When an agent changes a note, a person must check what changed and why before trusting that text.
 ### Intent
@@ -109,7 +111,7 @@ was: [project/edits]
 - "Approve" does not change the file. "Revert" returns only that part or that group to the text before the change.
 - Reverting a group does not remove a paragraph the user edited again.
 - A folded group has no "Approve". This is the same in all four places (this screen, the right sidebar, the records and the agent conversations).
-- An agent does not write directly to a note the user has confirmed.
+- An agent does not write directly to a note the user has reviewed or locked. This includes small mistakes.
 ### Decisions
 - **Label the summary row "Why the agent changed it", and drop rows that repeat the reasons of the changes.** (2026-10-21)
   - Source: #215

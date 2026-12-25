@@ -63,7 +63,7 @@
 .ob-table.editing :is(th, td) { cursor: text; }
 .ob-table.editing :is(th, td):hover { background: var(--bg-hover); }
 .ob-cell-input { position: absolute; z-index: 4; box-sizing: border-box; min-width: 80px; padding: 0 var(--sp-3); border: 2px solid var(--focus-line); border-radius: 0; background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; outline: none; }
-@media (max-width: 600px) { .text-edit.in-tab.split { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }
+@media (max-width: 600px) { .text-edit.split { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } .text-edit.split > .text-edit-pv { border-left: 0; border-top: 1px solid var(--line); } }
 
 /* tikz 편집의 그림 쪽 (TikzCanvas.tsx): 이름 붙인 자리의 손잡이. 폰에서는 끌지 않고 원본만 고친다 */
 .tikz-pv { flex-direction: column; gap: var(--sp-3); }

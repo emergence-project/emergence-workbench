@@ -113,7 +113,7 @@ export function SuggestionCard({ s, rid, options, n, where, wide, on, noSpot, ca
         <CardLabel>{label}</CardLabel>
         {where
           ? <span className="kcard-m" title={s.target.kind === 'note' ? s.target.file : undefined}>{s.title}{s.section ? ` › ${s.section}` : ''}</span>
-          : <span className="kcard-m">{info ? t('내가 적은 정보', 'Your info') : t('내 문단', 'Your paragraph')}</span>}
+          : <span className="kcard-m">{info ? t('내가 적은 정보', 'Your info') : t('문단', 'Paragraph')}</span>}
         <CardActions>
           {/* 정보의 제안은 본문에 자리가 없다 */}
           {!info && !noSpot && <CardAct icon={Icon.gotoSpot} label={t('노트에서 이 자리로', 'Go to this spot in the note')} data-ui="노트에서 이 자리로" onClick={() => showSuggestionSpot(s.id, s.target)} />}

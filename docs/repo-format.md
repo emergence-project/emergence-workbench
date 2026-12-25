@@ -526,7 +526,7 @@ euler-check.svg:
 - tikz 미리 보기(2026-12-12~, 명세 73): 앱이 설정의 컴파일 엔진(`engine`)으로 DVI · XDV를 만들고 `dvisvgm`으로 SVG를 만든다. 감싼 문서는 라이브러리의 공용 서식(`preamble/*.tex`)을 맨 앞 → 뒤쪽 차례로 `\input` 한다. 캐시 이름은 `<원본 해시>-<엔진 · 서식 해시>.svg`라 서식이나 엔진을 바꾸면 다시 만든다.
 - LaTeX 컴파일 · 내보내기의 svg(2026-12-12~, 명세 73): 앱이 PDF로 바꿔 `figure-library-svg/<범위>/<확장자 뺀 이름>.pdf`로 넣는다. 원본 svg는 zip 내보내기에만 담는다. 바꾸지 못한 svg만 이름 상자로 두고 README에 적는다. svg의 `<text>`는 PDF 기본 글꼴로 그려 한글 글자는 깨질 수 있다.
 - 공용 그림 삭제(2026-12-10~): 정보 칸의 휴지통(`DELETE /api/figures`, `{ id, baseHash }`)이 그림 파일과 `figures.yaml`의 그 항목을 지운다. 휴지통이 없어 되돌릴 수 없고, `from`의 원본 작업물은 그대로 남는다. 화면의 사용자만(에이전트 403), 공용 그림만(프로젝트 그림 400), 노트 · 개념노트가 쓰지 않을 때만(400), 읽을 때의 `figures.yaml` hash(목록 행의 `subjectsHash`)가 같을 때만(다르면 409) 지운다.
-- 원본 수정 · 새 그림(명세 92): 정보 칸의 「원본 수정」이 tikz · svg 원본을 앱 안 편집 창으로 연다(`GET /api/figures/source?id=` → `{ text, hash }`, `PUT /api/figures/source` `{ id, baseHash, text }`). 화면의 사용자만(에이전트 403), tikz · svg만(400), 읽을 때의 원본 hash가 같을 때만(다르면 409) 덮어쓴다. 판 기록은 두지 않고 git에 맡긴다. 「새 tikz 그림」은 맨 위에 이름 붙인 값(`\tikzset` 모양 · `\colorlet` 색 · `\def` 간격)과 `tikzpicture` 하나인 틀로 `<이름>.tikz`를 지금 고른 칸에 만들고(`PUT /api/figures/upload`) 편집 창을 연다.
+- 원본 수정 · 새 그림(명세 92): 정보 칸의 「원본 수정」이 tikz · svg 원본을 앱 안 편집 창으로 연다(`GET /api/figures/source?id=` → `{ text, hash }`, `PUT /api/figures/source` `{ id, baseHash, text }`). 화면의 사용자만(에이전트 403), tikz · svg만(400), 읽을 때의 원본 hash가 같을 때만(다르면 409) 덮어쓴다. 판 기록은 두지 않고 git에 맡긴다. tikz는 고치는 동안 저장하지 않은 글을 옆에 그려 보인다(`POST /api/figures/preview` `{ text }` → PDF 한 쪽, 화면의 사용자만, 파일은 바뀌지 않음). 「새 tikz 그림」은 맨 위에 이름 붙인 값(`\tikzset` 모양 · `\colorlet` 색 · `\def` 간격)과 `tikzpicture` 하나인 틀로 `<이름>.tikz`를 지금 고른 칸에 만들고(`PUT /api/figures/upload`) 편집 창을 연다.
 
 ## 9. `STATUS.md`
 

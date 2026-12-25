@@ -10,7 +10,5 @@ export const ErrorReply = z.object({
   error: z.string(),
   /** 409(ConflictError): 지금 파일의 hash. 화면은 이것으로 다시 읽고 고른다 */
   currentHash: z.string().optional(),
-  /** 428(POST /api/agent-edits/write, 확인된 노트): 시도를 지울 때 쓰는 대상 키 */
-  key: z.string().optional(),
 }).strict()
 export type ErrorReply = z.infer<typeof ErrorReply>

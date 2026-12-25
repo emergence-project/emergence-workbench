@@ -25,7 +25,7 @@ import { SideTabs } from './SectionToc'
 import { loadPdfjs } from './pdfjs'
 import { CHANGED, announce, PaperListSlots, PaperSide, PaperInfoPane } from './PaperInfo'
 import { PaperOutLinks } from './PdfElsewhere'
-import { openRight, useRightMode } from './noteScreen'
+import { openRight, useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
 import { Empty } from './parts/Empty'
 import { Button, TextButton } from './parts/Button'
 import { Banner } from './parts/Banner'
@@ -285,7 +285,7 @@ export function PaperCard({ paper: p, projectTitle, on, onClick, compact = false
         ? who && <span className="kcard-fill">{who}</span>
         : <>
           {p.projects.length > 0 && <span className="kcard-fill">{p.projects.map(projectTitle).join(', ')}</span>}
-          <span className={`where-${p.pdf.where}`}>{CARD_WHERE[p.pdf.where]}</span>
+          {CARD_WHERE[p.pdf.where] && <span className={`where-${p.pdf.where}`}>{CARD_WHERE[p.pdf.where]}</span>}
           {p.comments > 0 && <span className="pl-card-cm"><span className="ico">{Icon.comment}</span>{p.comments}</span>}
         </>}>
       {!compact && <span className="pl-card-sub" title={p.authors.join(', ')}>{who || '\u00a0'}</span>}
@@ -388,6 +388,8 @@ export function AddPaper({ look, onSaved, onAdded, compact = false }: { look: 'r
  */
 function PaperOpen({ paper, data, ctx, rightOpen, onSaved }: { paper: PaperRow; data: PaperList; ctx: Ctx; rightOpen: boolean; onSaved(m: string): void }) {
   const target = libraryPaperTarget(paper.key, `논문 ${paper.title}`), to = useSideCommentTo(LIBRARY_RID, ANYWHERE)
+  // 사이드바를 접어 두어도 오른쪽 레일에 「기록」이 보인다 (개념노트와 같게). 펴 있으면 사이드바가 알린다
+  useRightSlotsOwner(rightOpen ? null : PAPER_SLOTS)
   return (
     <main className={`stage full pl pl-open${rightOpen ? ' with-side' : ''}`} data-ui="논문 열기">
       <section className="pane">
@@ -407,6 +409,7 @@ function PaperOpen({ paper, data, ctx, rightOpen, onSaved }: { paper: PaperRow; 
     </main>
   )
 }
+const PAPER_SLOTS: RightMode[] = ['info', 'records', 'agent']
 const noPart = () => undefined
 const noPdf = () => false
 const NO_BOXES: never[] = []
