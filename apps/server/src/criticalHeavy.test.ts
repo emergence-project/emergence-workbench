@@ -502,10 +502,22 @@ describe('다시 켠 뒤 남은 무거운 카드 (answerRestored · keepAsks)', 
     const c = chats.create({ rid: 'p', text: `go:rm ${r}/a.txt` })
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('waiting'))
     const a = chats.get(c.id).items.find((i): i is Ask => i.kind === 'ask')!
-    expect(a).toMatchObject({ does: 'delete', once: true, heavy: { ko: `${r}/a.txt 삭제` } })
-    expect(status(() => chats.answer(c.id, a.id, 'allow'))).toBe(400)
-    chats.answer(c.id, a.id, 'allow', { typed: `사용자는 ${r}/a.txt 삭제를 허용합니다` })
+    expect(a).toMatchObject({ does: 'delete', once: true, heavy: { ko: `${r}/a.txt 삭제` }, targets: [{ path: 'a.txt' }] })
+    // 앱이 지울 것을 다 읽어 「삭제」 상자로 보인 카드는 「n개 삭제」 버튼 한 번으로 허락한다 (12/25). 「늘」은 여전히 문장이 있어야
+    expect(status(() => chats.answer(c.id, a.id, 'always'))).toBe(400)
+    chats.answer(c.id, a.id, 'allow')
     await vi.waitFor(() => expect(texts(chats, c.id)).toEqual(['ran']))
+    expect(chats.get(c.id).items.find((i): i is Ask => i.kind === 'ask')).toMatchObject({ answer: 'allow' })
+    // 버튼을 누르기 전에 지울 것이 바뀌면 하지 않는다 (12/25 검토 6)
+    fs.writeFileSync(path.join(r, 'b.txt'), 'two\n')
+    const c2 = chats.create({ rid: 'p', text: `go:rm ${r}/b.txt` })
+    await vi.waitFor(() => expect(chats.get(c2.id).state).toBe('waiting'))
+    const a2 = chats.get(c2.id).items.find((i): i is Ask => i.kind === 'ask')!
+    expect(a2.targets).toEqual([{ path: 'b.txt' }])
+    fs.rmSync(path.join(r, 'b.txt'))
+    chats.answer(c2.id, a2.id, 'allow')
+    await vi.waitFor(() => expect(texts(chats, c2.id)).toEqual(['declined']))
+    expect(chats.get(c2.id).items.find((i): i is Ask => i.kind === 'ask')).toMatchObject({ answer: 'deny', note: expect.stringContaining('바뀌어') })
     await shut()
   })
 

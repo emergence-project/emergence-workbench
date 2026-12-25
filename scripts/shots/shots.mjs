@@ -590,7 +590,9 @@ try {
       const push = { ko: 'git push --force origin claude/old-draft 실행', en: 'running git push --force origin claude/old-draft' }
       const asks = [
         { kind: 'ask', at, id: 'shot-heavy-done', tool: 'Bash', summary: 'git push --force origin claude/old-draft', does: 'outside', once: true, critical: 'outside', heavy: push, answer: 'allow', typed: en ? `The user allows ${push.en}` : `사용자는 ${push.ko}을 허용합니다` },
-        { kind: 'ask', at, id: 'shot-heavy-1', tool: 'Bash', summary: 'rm notes/kempe-old.md', does: 'delete', once: true, heavy: { ko: 'notes/kempe-old.md 삭제', en: 'deleting notes/kempe-old.md' } },
+        // 지울 것(targets)과 에이전트 설명(told)은 12/25 할 일 99
+        { kind: 'ask', at, id: 'shot-heavy-1', tool: 'Bash', summary: 'rm -rf notes/old-drafts && git rm notes/kempe-old.md', does: 'delete', once: true, heavy: { ko: 'notes/old-drafts 삭제, notes/kempe-old.md 삭제', en: 'deleting notes/old-drafts, deleting notes/kempe-old.md' },
+          targets: [{ path: 'notes/old-drafts', dir: true, files: 12 }, { path: 'notes/kempe-old.md', title: en ? 'Kempe chains (old draft)' : 'Kempe 사슬 (옛 초안)' }], told: en ? 'Remove the superseded drafts' : '대신한 옛 초안 지우기' },
       ]
       const withAsks = (c) => (c.id === done ? { ...c, state: 'waiting', wait: 'ask', items: [...c.items, ...asks] } : c)
       await page.route(/\/api\/agent-chats\//, async (route) => {

@@ -11,7 +11,7 @@ import { ListArea } from './parts/ListArea'
 import { cardClass } from './parts/Card'
 import { Button } from './parts/Button'
 
-interface Choice { label: string; ui: string; run(): void; /** 왼쪽 자리: 고치는 쪽(수정 · 이유 쓰기) */ left?: boolean; /** 아직 못 누름 (무거운 허락의 문장이 맞기 전) */ disabled?: boolean }
+interface Choice { label: string; ui: string; run(): void; /** 왼쪽 자리: 고치는 쪽(수정 · 이유 쓰기) */ left?: boolean; /** 아직 못 누름 (무거운 허락의 문장이 맞기 전) */ disabled?: boolean; /** 지우기 모양(빨강), 번호 키로는 눌리지 않는다: 버튼 한 번으로 허락하는 무거운 카드 (12/25) */ danger?: boolean }
 
 /**
  * 답 단추 줄 (12/15 사용자 결정 「대화 카드 모음」 새 틀): 카드 맨 아래 한 줄, 앱 기본 단추(28px).
@@ -33,11 +33,11 @@ export function Choices({ choices, say, busy }: { choices: Choice[]; say?: { lab
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (saying || e.metaKey || e.ctrlKey || e.altKey) return
     const n = Number(e.key)
-    if (n >= 1 && n <= all.length && !all[n - 1]!.disabled) { e.preventDefault(); all[n - 1]!.run() }
+    if (n >= 1 && n <= all.length && !all[n - 1]!.disabled && !all[n - 1]!.danger) { e.preventDefault(); all[n - 1]!.run() }
   }
   const primary = all.findIndex((c) => !c.left)
   const btn = (c: Choice, i: number) => (
-    <Button key={`${c.ui}${i}`} primary={i === primary} on={saying && c.ui === '다르게 말하기'} data-ui={c.ui} data-tip={String(i + 1)} disabled={busy || c.disabled} onClick={c.run}>{c.label}</Button>
+    <Button key={`${c.ui}${i}`} primary={i === primary && !c.danger} danger={c.danger} on={saying && c.ui === '다르게 말하기'} data-ui={c.ui} {...(!c.danger && { 'data-tip': String(i + 1) })} disabled={busy || c.disabled} onClick={c.run}>{c.label}</Button>
   )
   return (
     <div ref={group} tabIndex={-1} className="ac-answers" role="group" onKeyDown={onKey}>

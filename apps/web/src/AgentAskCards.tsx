@@ -8,7 +8,7 @@ import { Mockups } from './Mockups'
 import { RestoredLine, unchanged } from './AgentAskRestored'
 import { HeavyType, heavyReady } from './AgentAskHeavy'
 import { AutoDefaultLine } from './AgentAskAutoDefault'
-import { AskBox, AskHead, AskWhy } from './AgentAskParts'
+import { AskBox, AskHead, AskWhy, FolderLine } from './AgentAskParts'
 import { unreadAsk } from '@rw/core'
 import { askReason } from './askReason'
 import { TRUST_NAME } from './ChatComposer'
@@ -50,6 +50,8 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
   const [typed, setTyped] = useKept(scope, 'typed', '')
   useEffect(() => { if (done) forgetKept(scope) }, [done, scope])
   const heavyOk = !!it.heavy && heavyReady(it.heavy, typed, busy)
+  // 앱이 지울 것을 다 읽어 「삭제」 상자로 보인 카드는 문장 대신 「n개 삭제」 버튼 한 번 (12/25 사용자 결정). 서버도 같은 조건(targets)으로 받는다
+  const shown = !!it.heavy && !!it.targets?.length
   return (
     <AskFrame dock={dock} kind="permit" done={done} ui="허락 카드" className="ac-ask"
       top={done ? <>
@@ -63,15 +65,21 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
       {/* 이유 줄 (12/23): 명령보다 먼저, 앱이 왜 묻는지 한 문장 */}
       {reason && <AskWhy>{t('묻는 까닭', 'Why it asks')}: {reason}</AskWhy>}
       {/* 내용 상자: 하는 일(읽기 · 편집 · 삭제 …)과 명령 */}
-      {!done && <AskBox label={it.does && DOES_NAME[it.does]}><AskSummary text={it.summary} /></AskBox>}
+      {/* 무거운 카드의 에이전트 설명 (12/25 할 일 99): 에이전트가 적은 말이라 참고로만. 묻는 까닭과 칠 문장은 앱이 정한다 */}
+      {!done && it.heavy && it.told && <AskWhy><span data-ui="에이전트 설명">{t('에이전트 설명', 'Agent says')}: {it.told}</span></AskWhy>}
+      {/* 지울 것을 사실로, 상자 이름은 하는 일(삭제) (파일 이름 · 경로 · 폴더의 파일 수 · 노트 제목). 명령은 그 아래 그대로 */}
+      {!done && it.heavy && !!it.targets?.length && <AskBox label={it.does && DOES_NAME[it.does]} ui="지울 것">{it.targets.map((x) => <FolderLine key={x.path} path={x.path} file={!x.dir} {...(x.title && { name: x.title })} {...(x.dir && x.files !== undefined && { tag: x.files >= 1000 ? t('파일 1000개 넘음', 'over 1000 files') : t(`파일 ${x.files}개`, `${x.files} files`) })} />)}</AskBox>}
+      {/* 지울 것 상자가 있으면 그 상자가 하는 일(삭제)을 이름으로 갖고, 명령 상자는 「명령」 (12/25 사용자 「이름이 겹친다」) */}
+      {!done && <AskBox label={it.heavy && it.targets?.length ? t('명령', 'Command') : it.does && DOES_NAME[it.does]}><AskSummary text={it.summary} /></AskBox>}
       {it.note && <div className="muted ac-hint">{t('한 말', 'Said')}: {it.note}</div>}
       {/* 문장을 쳐서 허락한 카드는 그 문장을 명령 아래에 남긴다 (12/9 할 일 31) */}
       {done && it.typed && <div className="muted ac-hint" data-ui="친 허락 문장">{t('친 문장', 'Typed')}: {it.typed}</div>}
       {!done && <RestoredLine it={it} />}
-      {!done && it.heavy && <HeavyType target={it.heavy} typed={typed} onTyped={setTyped} ok={heavyOk} onEnter={() => void answer('allow', { typed })} />}
+      {!done && it.heavy && !shown && <HeavyType target={it.heavy} typed={typed} onTyped={setTyped} ok={heavyOk} onEnter={() => void answer('allow', { typed })} />}
       {!done && (
         <Choices busy={busy}
-          choices={it.heavy ? [{ label: t('허락', 'Allow'), ui: '무거운 허락 버튼', disabled: !heavyOk, run: () => void answer('allow', { typed }) }] : [
+          choices={shown ? [{ label: t(`${it.targets!.length}개 삭제`, `Delete ${it.targets!.length}`), ui: '삭제 허락 버튼', danger: true, run: () => void answer('allow') }]
+          : it.heavy ? [{ label: t('허락', 'Allow'), ui: '무거운 허락 버튼', disabled: !heavyOk, run: () => void answer('allow', { typed }) }] : [
             { label: changed ? t('허락 · 변경사항을 보고 다시 판단', 'Allow, but re-check what changed first') : t('허락', 'Allow'), ui: '허락 버튼', run: () => void answer('allow') },
             // 삭제 · 외부는 「늘」 없이 한 번씩 (되돌리기 어려워서). 다시 켠 뒤에는 바뀐 것이 없을 때만
             ...(it.once || changed ? [] : [{ label: alwaysName(it), ui: '늘 허락 버튼', run: () => void answer('always') }]),

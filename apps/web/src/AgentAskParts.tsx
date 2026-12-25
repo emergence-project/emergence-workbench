@@ -2,7 +2,7 @@
 // 허락 · 계획 · 시안 · 질문 · 피드백 · 프로젝트 카드가 같은 머리줄 · 이유 줄 · 내용 상자를 쓴다. 단추 줄은 AgentAskFrame.tsx의 Choices
 import type { ReactNode } from 'react'
 import { t } from './i18n'
-import { FolderIcon } from './fileIcons'
+import { FileIcon, FolderIcon } from './fileIcons'
 import { CardActions, CardTurn } from './parts/Card'
 import { Tag } from './parts/Tag'
 
@@ -43,11 +43,12 @@ export function AskBox({ label, children, ui }: { label?: ReactNode; children: R
 }
 
 /** 폴더 한 줄 (파일 나무 FileTree의 폴더 기호를 쓴다): 폴더 기호 · 이름(굵게) · 경로(옅게) · (오른쪽) 태그. 나무로 펼치지 않는다 (12/15 사용자 「Neural Quantum State(~/Github/NQS)」) */
-export function FolderLine({ path, tag }: { path: string; tag?: string }) {
-  const name = path.replace(/\/+$/, '').split('/').pop() || path
+/** file = 파일 기호로 (무거운 카드의 지울 것), name = 굵게 보일 이름(노트 제목 등, 없으면 경로의 끝) */
+export function FolderLine({ path, tag, file, name: shown }: { path: string; tag?: string; file?: boolean; name?: string }) {
+  const name = shown || path.replace(/\/+$/, '').split('/').pop() || path
   return (
-    <div className="ac-folder" data-ui="폴더 줄">
-      <FolderIcon open={false} />
+    <div className="ac-folder" data-ui={file ? '파일 줄' : '폴더 줄'}>
+      {file ? <FileIcon name={path} /> : <FolderIcon open={false} />}
       <b className="ac-folder-name">{name}</b>
       <span className="muted mono ac-folder-path" title={path}>{path}</span>
       {tag && <Tag className="ac-folder-tag">{tag}</Tag>}
