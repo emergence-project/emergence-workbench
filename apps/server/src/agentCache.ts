@@ -72,10 +72,11 @@ export function leanDirFor(cwd: string, configDir: string, root = agentCacheDir(
   } catch { return undefined }
 }
 
-/** Lean을 쓰는 저장소인가: 맨 위나 바로 아래 폴더에 Lake나 Lean 버전 파일이 있다. 그 대화에만 꾸러미를 링크하는 법을 알린다 (명세 136: 한 유형의 연구에만 맞는 글은 쓰는 프로젝트의 대화만) */
-export function usesLean(repo: string): boolean {
-  const has = (d: string) => ['lakefile.toml', 'lakefile.lean', 'lean-toolchain'].some((f) => fs.existsSync(path.join(d, f)))
-  try { return has(repo) || fs.readdirSync(repo, { withFileTypes: true }).some((e) => e.isDirectory() && !e.name.startsWith('.') && e.name !== 'node_modules' && has(path.join(repo, e.name))) } catch { return false }
+/** Lean을 쓰는 저장소인가: 맨 위나 두 단계 아래까지의 폴더에 Lake나 Lean 버전 파일이 있다 (기계 검증의 자리 verification/lean까지. 링크인 폴더는 보지 않는다). 그 대화에만 꾸러미를 링크하는 법을 알린다 (명세 136: 한 유형의 연구에만 맞는 글은 쓰는 프로젝트의 대화만) */
+export function usesLean(repo: string, depth = 2): boolean {
+  if (['lakefile.toml', 'lakefile.lean', 'lean-toolchain'].some((f) => fs.existsSync(path.join(repo, f)))) return true
+  if (!depth) return false
+  try { return fs.readdirSync(repo, { withFileTypes: true }).some((e) => e.isDirectory() && !e.name.startsWith('.') && e.name !== 'node_modules' && usesLean(path.join(repo, e.name), depth - 1)) } catch { return false }
 }
 
 /** 명령이 받는 환경 변수. MATHLIB_CACHE_DIR: 미리 지은 Mathlib 파일을 받는 자리 (정하지 않으면 격리가 막는 ~/.cache/mathlib) */

@@ -113,10 +113,11 @@ describe.skipIf(process.platform === 'win32')('Lean 꾸러미 폴더', () => {
     for (const o of [{}, { lean: true, readOnly: true }, { lean: true, central: true }]) expect(sandboxBrief(o)).not.toContain('$RW_LEAN_DIR')
   })
 
-  it('Lean을 쓰는 저장소: 맨 위나 바로 아래 폴더의 Lake · Lean 버전 파일로 안다. 그 대화에만 안내가 붙는다', () => {
-    const plain = mk('u', 'plain'), top = mk('u', 'top'), sub = mk('u', 'sub'), hidden = mk('u', 'hidden')
+  it('Lean을 쓰는 저장소: 두 단계 아래까지의 Lake · Lean 버전 파일로 안다. 그 대화에만 안내가 붙는다', () => {
+    const plain = mk('u', 'plain'), top = mk('u', 'top'), sub = mk('u', 'sub'), hidden = mk('u', 'hidden'), checks = mk('u', 'checks'), deep = mk('u', 'deep')
     mk('u', 'plain', 'code'); fs.writeFileSync(path.join(top, 'lean-toolchain'), 'x'); fs.writeFileSync(path.join(mk('u', 'sub', 'lean'), 'lakefile.toml'), 'x'); fs.writeFileSync(path.join(mk('u', 'hidden', '.lake'), 'lakefile.lean'), 'x')
-    expect([plain, top, sub, hidden, path.join(tmp, 'u', 'none')].map(usesLean)).toEqual([false, true, true, false, false])
+    fs.writeFileSync(path.join(mk('u', 'checks', 'verification', 'lean'), 'lean-toolchain'), 'x'); fs.writeFileSync(path.join(mk('u', 'deep', 'a', 'b', 'c'), 'lean-toolchain'), 'x')
+    expect([plain, top, sub, checks, deep, hidden, path.join(tmp, 'u', 'none')].map((r) => usesLean(r))).toEqual([false, true, true, true, false, false, false])
     const o = { rid: 'p', title: 'P', scope: { kind: 'project' as const }, write: 'notes' as const, others: [], boxed: true }
     expect(briefFor({ ...o, lean: true })).toContain('$RW_LEAN_DIR')
     expect(briefFor(o)).not.toContain('$RW_LEAN_DIR')

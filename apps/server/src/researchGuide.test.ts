@@ -57,6 +57,12 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
     expect([...own].length).toBeLessThanOrEqual(5000)
   })
 
+  it('Lean 꾸러미 안내는 Lean을 쓰는 저장소의 글에만 있다', () => {
+    expect(got('trial')).not.toContain('$RW_LEAN_DIR')
+    fs.writeFileSync(path.join(repo, 'lean-toolchain'), 'x')
+    expect(got('trial')).toContain('$RW_LEAN_DIR')
+  })
+
   it.each(IDS)('C3 앱이 정하는 넷이 있고, 앱 개발의 PR 규칙은 없다: %s', (id) => {
     const text = got(id)
     expect(text).toContain(`(${RULES})`)
