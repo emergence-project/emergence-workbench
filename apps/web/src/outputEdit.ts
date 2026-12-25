@@ -9,7 +9,7 @@ import { outputsApi, type OutputRow } from './api'
 import { askConfirm } from './askText'
 import { AutosaveContext } from './autosave'
 import { flash } from './flash'
-import { t } from './i18n'
+import { josa, t } from './i18n'
 import { openOutputTab } from './outputsView'
 import { qk } from './queries'
 import { draftMap } from './unsent'
@@ -111,7 +111,7 @@ export function useOutputEdit(rid: string, o: OutputRow): OutputEdit {
       // 저장하는 동안 더 고친 글은 그대로 두고, 그만큼이 저장하지 않은 것으로 남는다
       set({ base: r.base, text: now.current?.text ?? cur.text })
       await Promise.all([client.invalidateQueries({ queryKey: qk.outputs(rid) }), client.invalidateQueries({ queryKey: qk.outputsInbox })])
-      flash(t(`판 ${r.n}으로 저장했습니다`, `Saved as v${r.n}`))
+      flash(t(`판 ${r.n}${josa(String(r.n), '로')} 저장했습니다`, `Saved as v${r.n}`))
     } catch (e) { fail(e) } finally { setBusy(false) }
   }
   const save = () => (saving.current ??= write().finally(() => { saving.current = null }))
