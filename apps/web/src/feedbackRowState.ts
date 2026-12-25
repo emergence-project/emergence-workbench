@@ -3,11 +3,12 @@ import type { FeedbackItem } from './api'
 import { resultOf } from './feedbackAnswerKind'
 import { stateOf, userTurn } from './feedbackBuckets'
 import { turnRank, typeKey } from './feedbackListFilter'
+import { t } from './i18n'
 
 /**
  * 피드백 표의 상태 칸과 펼친 보고서의 단계 줄 (12/2 사용자 결정 「이대로 만들기」, 시안 feedback-redesign 2 · 3절).
  * 상태는 「내가 할 일」을 말한다. 차례 계산(core feedback-buckets.ts)은 그대로 쓰고 이름만 붙인다.
- * - 사용자 차례(주황 점): 진행 승인(계획: 동의 · 확인 필요 · 보류) · 일부 반영(반영했지만 완료 조건이 남음, 뒤에 통과한 수, 12/23) · 반영 확인(반영, 뒤에 #PR) · 답 확인(답변 · 거절 · 나중에) · 답 필요(물음이 붙은 답변, 중앙 대화의 확인 물음)
+ * - 사용자 차례(주황 점): 진행 승인(계획: 동의 · 확인 필요 · 보류) · 일부 반영(반영했지만 완료 조건이 남음, 뒤에 「PR 통과 n/m」, 12/23 · 12/25) · 반영 확인(반영, 뒤에 #PR) · 답 확인(답변 · 거절 · 나중에) · 답 필요(물음이 붙은 답변, 중앙 대화의 확인 물음)
  * - 에이전트 차례(점 없이 흐림): 만드는 중(맡은 대화가 일하는 중) · 에이전트 차례
  * - 끝남
  */
@@ -16,7 +17,7 @@ export interface RowState {
   state: RowStateName
   /** 사용자 차례인가 (주황 점) */
   mine: boolean
-  /** 상태 뒤의 흐린 덧말: 일부 반영의 통과한 조건 수(7/9), 반영 확인의 #PR, 만드는 중의 PR #n */
+  /** 상태 뒤의 흐린 덧말: 일부 반영의 PR에서 통과한 조건 수(표의 좁은 칸이라 「PR 7/9」, 툴팁 PASSED_TIP. ✓ 수가 아니다, 12/25), 반영 확인의 #PR, 만드는 중의 PR #n */
   extra?: string
   /** 끝남이면 승인인지 중단인지 */
   stopped?: boolean
@@ -32,7 +33,7 @@ export function rowState(e: FeedbackItem, chat?: ChatNow, now = Date.now()): Row
   if (turn) {
     if (isCentralAsk(e.status) || (st === '답변' && !!e.status?.ask)) return { state: '답 필요', mine: true }
     const part = st === '반영' && partlyDone(e)
-    if (part) return { state: '일부 반영', mine: true, extra: `${part.met}/${part.total}` }
+    if (part) return { state: '일부 반영', mine: true, extra: `PR ${part.met}/${part.total}` }
     if (turn === 'answer') return { state: '진행 승인', mine: true }
     if (st === '반영') {
       const pr = resultOf('반영', e.status?.note, e.status?.commit)
@@ -44,6 +45,23 @@ export function rowState(e: FeedbackItem, chat?: ChatNow, now = Date.now()): Row
   if (chat?.running) return { state: '만드는 중', mine: false, ...(chat.pr && { extra: `PR #${chat.pr}` }) }
   return { state: '에이전트 차례', mine: false }
 }
+
+/**
+ * 일부 반영의 수가 무엇을 세는지 이름으로 (12/25 피드백 13:44 「일부 반영 9/10인데 체크가 하나도 없어」):
+ * 수는 PR(또는 앱)에서 통과한 완료 조건이고(core partlyDone), 줄의 ✓는 고침이 지금 앱에 들어 있어야 붙는다(core doneLineMark)
+ */
+export const passedLabel = (part: { met: number; total: number }): string => `${t('PR 통과', 'Passed in PR')} ${part.met}/${part.total}`
+export const PASSED_TIP = t('PR에서 통과한 완료 조건 수입니다. 줄의 ✓는 고친 것이 지금 앱에 들어 있어야 붙습니다', 'Done conditions that passed in the pull request. A line gets ✓ only once the fix is in the running app')
+
+/**
+ * 단계 줄에서 지난 단계에 ✓를 붙이나. 「앱에 반영」(3)은 고침이 지금 앱에 들어 있을 때(inApp === true)나 사용자가 승인했을 때만:
+ * 완료 조건 줄의 ✓와 같은 규칙 (core doneLineMark의 shipped · approved, 12/25). 업데이트 전이면 ✓ 없이 남는다
+ */
+export function stageDone(e: Pick<FeedbackItem, 'inApp' | 'review'>, stage: Stage, i: number): boolean {
+  if (i >= stage.now) return false
+  return i !== APP_STAGE || e.inApp === true || e.review?.verdict === '승인'
+}
+export const APP_STAGE = 3
 
 /** 보고서의 단계 줄 (시안 3절): 보고서 › 진행 승인 › 만드는 중 › 앱에 반영 › 반영 확인. 두 승인 자리(1 · 4)는 사용자가 정하는 곳 */
 export const STAGES = ['보고서', '진행 승인', '만드는 중', '앱에 반영', '반영 확인'] as const
