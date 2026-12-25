@@ -58,15 +58,19 @@ const sampleBreakdown = (at) => ({
   agents: [{ name: 'Explore', tokens: 300 }],
 })
 
-/** 환경의 폴더 예제 (명세 138): 프로젝트 환경에 읽는 폴더 · 수정하는 폴더 · 쓰이지 않는 폴더 하나씩. walls = 격리가 걸리는지 */
-const envFoldersShot = (en, walls) => ({ envs: [
-  { env: 'central', walls, folders: [] },
+/** 환경의 폴더 예제 (명세 138): 프로젝트 환경에 읽는 폴더 · 수정하는 폴더 · 쓰이지 않는 폴더 하나씩, 적은 사이트 셋과 되풀이해 막힌 일 둘. walls = 격리가 걸리는지 */
+const ALL_SITES = { all: true, packages: true, sites: [] }
+const envFoldersShot = (en, walls) => ({ home: '/Users/me', envs: [
+  { env: 'central', walls, folders: [], net: ALL_SITES, blocked: [] },
   { env: 'project', walls, folders: [
     { path: '/Users/me/data/graph-measurements', access: 'read' },
     { path: '/Users/me/Documents/drafts/list-coloring-figures', access: 'write' },
     { path: '/Volumes/lab/archive-2025', access: 'read', problem: en ? 'This folder does not exist' : '폴더가 없습니다' },
+  ], net: { all: false, packages: true, sites: ['arxiv.org', '*.wikipedia.org', 'oeis.org'] }, blocked: [
+    { program: 'python3', place: '/Users/me/data/raw-tables', count: 6, at: '2026-12-25T00:00:00.000Z' },
+    { program: 'curl', place: 'api.crossref.org', count: 3, at: '2026-12-25T00:00:00.000Z' },
   ] },
-  { env: 'app', walls, folders: [] },
+  { env: 'app', walls, folders: [], net: ALL_SITES, blocked: [] },
 ] })
 
 /** 작업 현황의 「작업 설명」 예제 (명세 127 PR 2): 진행 중 하나(지금까지 한 말을 모두 이음)와 시작 전 하나. central = 중앙이 직접 하는 일 */
@@ -665,6 +669,21 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
       })
     }
+    if (name.startsWith('agent-env-') && done) {
+      // 폴더 · 사이트를 청하는 카드 (명세 138): 끝난 대화에 카드가 있는 것처럼 대화 응답만 바꾼다 (done = 답한 뒤의 세 줄)
+      await page.goto('about:blank')
+      const at = new Date().toISOString(), en = options.lang === 'en'
+      const folder = { kind: 'env', at, id: 'shot-env-1', want: 'read', place: '/Users/me/data/graph-measurements', why: en ? 'The check in section 2 needs the measured degree tables.' : '2절의 확인 계산에 차수를 잰 표가 필요합니다.' }
+      const site = { ...folder, id: 'shot-env-2', want: 'site', place: 'oeis.org', why: en ? 'To compare the sequence with the published one.' : '구한 수열을 공개된 수열과 맞춰 봅니다.' }
+      const cards = name === 'agent-env-folder' ? [folder] : name === 'agent-env-site' ? [site] : [{ ...folder, answer: 'chat', answeredAt: at }, { ...site, answer: 'always', answeredAt: at }, { ...folder, id: 'shot-env-3', want: 'write', answer: 'denied', answeredAt: at }]
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
+      })
+    }
     if (name.includes('agent-feedback-card') && central) {
       // 피드백 카드 (12/1): 중앙이 feedback_add로 남기려는 글이 카드로 떠 있는 것처럼(done은 올린 것 하나 · 올리지 않은 것 하나) 중앙 대화 응답만 바꾼다
       await page.goto('about:blank') // 앞 화면과 같은 주소라 새 문서로 열어야 대화를 다시 받는다 (고치던 글도 비운다)
@@ -1149,7 +1168,7 @@ try {
       await page.goto('about:blank')
     }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock') await page.unrouteAll({ behavior: 'ignoreErrors' })
-    if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-env-')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }

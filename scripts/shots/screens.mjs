@@ -225,6 +225,10 @@ export const DEFAULT_SCREENS = [
   ['agent-info-card', '#/agent/{done}', '바꿀 프로젝트 정보'],
   ['agent-info-edit', '#/agent/{done}', '프로젝트 고치기 칸', ['프로젝트 정보 수정하기 버튼']],
   ['agent-info-done', '#/agent/{done}', '프로젝트 정보 카드'],
+  // 폴더 · 사이트를 청하는 카드 (명세 138): 폴더 · 사이트 · 답한 뒤의 줄 (shots.mjs)
+  ['agent-env-folder', '#/agent/{done}', '청한 폴더나 사이트'],
+  ['agent-env-site', '#/agent/{done}', '청한 폴더나 사이트'],
+  ['agent-env-done', '#/agent/{done}', '폴더 · 사이트 카드'],
   // 새 대화의 프로젝트 고르기 (11/8 14:16 제안): 입력란 아래 알약 버튼의 메뉴(찾기 · 여럿 고르는 프로젝트 목록 · 고칠 곳 안내, 11/19)
   ['agent-new', '#/agent', '대화 프로젝트 고르기 항목', ['대화 프로젝트 고르기']],
   // 권한 메뉴 (11/26): Claude의 모드 메뉴와 같은 순서 (자동 · 묻기 · 편집 자동 · 계획, 그다음 읽기 전용. 이름은 12/1 「단계 하나를 고르게」로 바꿈)
@@ -494,6 +498,7 @@ export const DEFAULT_SCREENS = [
   ['settings-env-central', '#/settings/agents/environments/central', '앱이 정한 폴더'],
   ['settings-env-menu', '#/settings/agents/environments/app', '폴더 추가 항목', ['폴더 추가']],
   ['settings-env-add', '#/settings/agents/environments/app', '폴더 추가 창', ['폴더 추가', '폴더 고르기']],
+  ['settings-env-network', '#/settings/agents/environments/project', '네트워크 창', ['네트워크 줄']],
   ['settings-env-nowalls', '#/settings/agents/environments/app', '격리 없는 환경'],
   // 대화의 계정 (12/1): 모델 단추에 지금 도는 계정, 메뉴의 계정에 「설정을 따름」과 직접 고른 계정
   ['agent-account', '#/agent/{done}', '계정 직접 고르기', ['모델 고르기']],
