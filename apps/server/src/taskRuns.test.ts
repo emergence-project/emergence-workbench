@@ -369,6 +369,11 @@ describe('C7 · C12 · git 저장소에서', () => {
       expect(recs.map((r) => r.dirty)).toEqual([false, true])
       expect(recs[0]!.env.locks).toHaveLength(1)
       expect(recs[0]!.env.locks[0]).toMatch(/^uv\.lock#[0-9a-f]{64}$/)
+      // 받아 둔 하위 저장소가 있으면 그 안의 고침을 보지 않으므로 깨끗하다고 적지 않는다
+      g(mac, 'checkout', '-q', '--', 'run.py'); await until(() => g(mac, 'status', '--porcelain') === ''); g(mac, 'init', '-q', 'in'); g(path.join(mac, 'in'), 'commit', '-q', '--allow-empty', '-m', 'in'); g(mac, 'add', 'in'); g(mac, 'commit', '-q', '-m', 'in')
+      expect((await own.inject({ method: 'POST', url: `/api/researches/${rid}/task-runs`, headers: AGENT, payload: { taskId: id, requestId: 'c', cmd: 'python run.py', result: '3' } })).statusCode).toBe(200)
+      expect(JSON.parse(fs.readFileSync(path.join(mac, 'workbench/tasks', `${id}.runs.jsonl`), 'utf8').trim().split('\n').at(-1)!)).not.toHaveProperty('dirty')
+      fs.writeFileSync(path.join(mac, 'run.py'), 'print(2)\n')
       // 사람이 고치던 파일은 에이전트 커밋에 섞이지 않는다
       await new Promise((r) => setTimeout(r, 1500))
       expect(g(mac, 'status', '--porcelain')).toContain('run.py')

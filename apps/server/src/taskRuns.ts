@@ -11,6 +11,7 @@ import { proofText } from '@rw/core'
 import * as C from '@rw/core/contract/tasks'
 import type { RunRecord } from '@rw/core/contract/tasks'
 import { isInside, writeAtomic } from './fsutil.js'
+import { gitlinksIn, stayOut } from './git.js'
 import { tracked } from './writeLog.js'
 import { t as tl } from './i18n.js'
 import { outputsRoot, OUTPUT_YAML, parseOutput } from './outputs.js'
@@ -40,7 +41,7 @@ export function fileSha(abs: string): { sha: string; bytes: number } | null {
 const textSha = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex')
 
 const gitOut = (repo: string, args: string[]): string | null => {
-  try { return execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000, maxBuffer: 16 * 1024 * 1024 }) } catch { return null }
+  try { return execFileSync('git', stayOut(args), { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000, maxBuffer: 16 * 1024 * 1024 }) } catch { return null }
 }
 
 /**
@@ -184,6 +185,8 @@ export function recordRun(wb: Workbench, body: Run, by: string | undefined, now 
   const commit = copy?.commit ?? gitOut(wb.codeRepo, ['rev-parse', 'HEAD'])?.trim()
   // 커밋 안 한 코드로 돌렸는가: 워크벤치 폴더(작업 · 기록 파일)는 빼고 본다. 앱이 쓰는 파일만으로 늘 dirty가 되지 않게
   const status = copy ? '' : commit ? gitOut(wb.codeRepo, ['status', '--porcelain', '--', '.', `:(exclude)${path.basename(wb.root)}`, ':(exclude)workbench']) : null
+  // 하위 저장소 안의 고침은 보지 않는다 (git.ts stayOut). 받아 둔 것이 있으면 깨끗하다고 적지 않고 비워 둔다
+  const inner = !copy && status?.trim() === '' && gitlinksIn(gitOut(wb.codeRepo, ['ls-files', '-s', '-z']) ?? '').some((p) => fs.existsSync(path.join(wb.codeRepo, p, '.git')))
   const record = {
     format: 1, id: runId, at: stamp(now), agent: by?.trim() || 'agent', ...(body.chat ? { chat: body.chat } : {}), requestId: body.requestId,
     // kind는 보낸 때만 적는다(없으면 calc로 읽는다). model은 앱이 아는 때만: 에이전트가 보낸 값은 계약이 받지 않는다
@@ -194,7 +197,7 @@ export function recordRun(wb: Workbench, body: Run, by: string | undefined, now 
     ...(body.checks ? { checks: body.checks } : {}), ...(body.compare !== undefined ? { compare: body.compare } : {}), ...(body.supersedes ? { supersedes: body.supersedes } : {}),
     ...(body.lean === undefined ? {} : bigLean ? { leanFile: overflow(wb, taskId, runId, 'lean', body.lean) } : { lean: body.lean }),
     ...(body.finding ? { finding: body.finding } : {}),
-    ...(commit ? { commit } : {}), ...(status !== null ? { dirty: status.trim() !== '' } : {}),
+    ...(commit ? { commit } : {}), ...(status !== null && !inner ? { dirty: status.trim() !== '' } : {}),
     env: environment(copy?.dir ?? wb.codeRepo),
   }
   // 쓰기 전에 읽는 쪽 계약으로 한 번 본다: 읽지 못할 줄을 덧붙이지 않는다

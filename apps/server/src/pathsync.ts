@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import { mergeJournalText } from '@rw/core'
 import os from 'node:os'
 import path from 'node:path'
-import { git as gitAt, gitBuffer, gitRun } from './git.js'
+import { git as gitAt, gitBuffer, gitRun, withoutInner } from './git.js'
 import { withRepoLock } from './repoLock.js'
 import { t } from './i18n.js'
 import { writeAtomic } from './fsutil.js'
@@ -215,16 +215,16 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
   // 바뀐 것이 있는 경로만 넘긴다: git add · commit은 파일을 하나도 가리키지 않는 경로(빈 폴더, 없는 폴더)를 거절한다 (11/2 점검: 빈 log/로 기록 올리기 실패)
   let commit: string | null = null
   const who: Record<string, string> = opts.author ? { GIT_AUTHOR_NAME: opts.author.name, GIT_AUTHOR_EMAIL: opts.author.email } : {}
-  const changed: string[] = []
+  const changed: string[] = [], out = opts.ownCommit ? [] : await withoutInner(root, paths)
   if (opts.ownCommit) {
     const own = await opts.ownCommit(who)
     if (!own) return { commit, pushed: false, files: [], message: t('커밋할 것이 없습니다', 'Nothing to commit') }
     commit = own.commit; paths = own.paths; opts = { ...opts, message: own.message }
     checkPaths(paths)
-  } else for (const p of paths) if (await git(root, ['status', '--porcelain', '--', p])) changed.push(p)
+  } else for (const p of paths) if (await git(root, ['status', '--porcelain', '--', p, ...out])) changed.push(p)
   if (changed.length) {
-    await git(root, ['add', '--', ...changed])
-    await git(root, ['commit', '--only', '-m', opts.message, '--', ...changed], who)
+    await git(root, ['add', '--', ...changed, ...out])
+    await git(root, ['commit', '--only', '-m', opts.message, '--', ...changed, ...out], who)
     commit = await git(root, ['rev-parse', '--short', 'HEAD'])
   }
 

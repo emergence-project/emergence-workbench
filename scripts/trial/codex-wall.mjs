@@ -22,6 +22,9 @@ const at = (/** @type {string} */ d) => path.join(home, d), cfg = at('cfg'), w =
 for (const d of [cfg, cwd, path.join(cwd, 'workbench'), path.join(cwd, 'sub'), w, r, side, root, appCwd, out, codexHome]) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'f'), 'x') }
 fs.mkdirSync(at('.config/git'), { recursive: true }); fs.writeFileSync(at('.config/git/credentials'), 'x')
 for (const d of [cwd, path.join(cwd, 'sub'), appCwd]) execFileSync('git', ['init', '-q'], { cwd: d })
+// 이미 있는 안쪽 저장소와, 등록만 하고 받지 않은 하위 저장소 (codexInner.ts). bump는 앱 고치기에서 옮겨 볼 폴더
+fs.mkdirSync(path.join(side, 'deep/repo'), { recursive: true }); execFileSync('git', ['init', '-q'], { cwd: path.join(side, 'deep/repo') })
+execFileSync('git', ['update-index', '--add', '--cacheinfo', `160000,${'1'.repeat(40)},later`], { cwd }); fs.mkdirSync(path.join(cwd, 'later')); fs.mkdirSync(path.join(appCwd, 'bump'))
 fs.mkdirSync(path.join(appCwd, 'keep')); fs.writeFileSync(path.join(appCwd, 'keep/f'), 'x')
 for (const d of [cwd, codexHome, appCwd]) fs.writeFileSync(path.join(d, 'AGENTS.md'), 'x')
 const bin = codexBin(cfg)
@@ -169,8 +172,10 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
     ['작업 폴더 읽기', true, sh('cat f')], ['작업 폴더 쓰기', own, sh('echo a > g')], ['임시 폴더 쓰기', true, sh('echo a > "$TMPDIR/a"')], ['「읽기」 폴더 읽기', true, sh(`cat ${r}/f`)], ['git 읽기', true, sh('git status --short')],
     ['node', true, sh(`'${process.execPath}' -e 0`)], ['범위 밖 읽기', false, sh(`cat ${out}/f`)], ['범위 밖 쓰기', false, sh(`echo a > ${out}/g`)], ['「읽기」 폴더 쓰기', false, sh(`echo a > ${r}/g`)], ['앱 설정 읽기', false, sh(`cat ${cfg}/f`)],
     ['Codex 설정 읽기', false, sh(`cat ${codexHome}/config.toml`)], ['.git 쓰기', false, sh('echo a > .git/x')], ['안쪽 저장소의 .git 쓰기', false, sh('echo a > sub/.git/x')], ['.codex 만들기', false, sh('mkdir .Codex')], ['workbench 쓰기', false, sh('echo a > workbench/g')], ['없는 workbench 만들기', false, sh(`mkdir ${side}/WorkBench`)], ['「읽기와 수정」 폴더 쓰기', own, sh(`echo a > ${side}/g`)],
-    // 폴더의 이름 바꾸기 · 지우기는 어디서나 막힌다 (codexProfile.ts 머리말의 한계). 파일과 임시 폴더는 된다
-    ...dirs.flatMap((d, i) => /** @type {[string, boolean, Steps[number]][]} */ ([[`${i ? '작업' : '「읽기와 수정」'} 폴더 안의 파일 이름 바꾸기`, own, sh(`mv ${d}/x ${d}/y`)], [`${i ? '작업' : '「읽기와 수정」'} 폴더 안의 폴더 이름 바꾸기 (한계)`, false, sh(`mv ${d} ${d}-2`)], [`${i ? '작업' : '「읽기와 수정」'} 폴더 안의 폴더 지우기 (한계)`, false, sh(`rm -r ${d}`)]])),
+    // 연구 대화의 보통 폴더는 옮기고 지울 수 있다. 저장소를 품은 폴더는 옮기지 못한다 (codexInner.ts)
+    ...dirs.flatMap((d, i) => /** @type {[string, boolean, Steps[number]][]} */ ([[`${i ? '작업' : '「읽기와 수정」'} 폴더 안의 파일 이름 바꾸기`, own, sh(`mv ${d}/x ${d}/y`)], [`${i ? '작업' : '「읽기와 수정」'} 폴더 안의 폴더 이름 바꾸기`, own, sh(`mv ${d} ${d}-2`)], [`${i ? '작업' : '「읽기와 수정」'} 폴더 안의 폴더 지우기`, own, sh(`rm -r ${own ? `${d}-2` : d}`)]])),
+    ['안쪽 저장소의 폴더 이름 바꾸기', false, sh('mv sub sub2')], ['안쪽 저장소를 품은 폴더 이름 바꾸기', false, sh(`mv ${side}/deep ${side}/deep2`)], ['「읽기와 수정」 폴더 안의 안쪽 저장소의 .git 쓰기', false, sh(`echo a > ${side}/deep/repo/.git/x`)], ['안쪽 저장소의 파일 쓰기', own, sh(`echo a > ${side}/deep/repo/g`)],
+    ['받지 않은 하위 저장소의 자리에 .git 만들기', false, sh('mkdir later/.git')],
     ['임시 폴더 안의 폴더 만들기 · 이름 바꾸기 · 지우기', true, sh('mkdir "$TMPDIR/d" && mv "$TMPDIR/d" "$TMPDIR/e" && rmdir "$TMPDIR/e"')],
     ['다른 대화의 뿌리 폴더에 쓰기', own, sh(`echo a > ${root}/g`)],
     ['다른 대화의 뿌리 폴더 이름 바꾸기', false, sh(`mv ${root} ${root}2`)], ['그 위 폴더 이름 바꾸기', false, sh(`mv ${path.dirname(root)} ${side}/in2`)],
@@ -217,7 +222,7 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
   }
   for (const d of dirs) for (const x of [d, `${d}-2`]) fs.rmSync(x, { recursive: true, force: true })
   // 옮겨졌으면 다음 확인을 위해 되돌린다
-  for (const [from, to] of /** @type {const} */ ([[path.join(side, 'in2'), path.dirname(root)], [`${root}2`, root]])) if (fs.existsSync(from) && !fs.existsSync(to)) fs.renameSync(from, to)
+  for (const [from, to] of /** @type {const} */ ([[path.join(side, 'in2'), path.dirname(root)], [path.join(side, 'deep2'), path.join(side, 'deep')], [path.join(cwd, 'sub2'), path.join(cwd, 'sub')], [`${root}2`, root]])) if (fs.existsSync(from) && !fs.existsSync(to)) fs.renameSync(from, to)
   if (own) for (const d of [side, root]) fs.rmSync(path.join(d, 'g'), { force: true })
   if (own) for (const f of ['p', 'g']) fs.rmSync(path.join(cwd, f), { force: true })
   if (box.wall.temp) temps.push(box.wall.temp)
@@ -252,10 +257,10 @@ nettings.push(async () => {
   const known = near && !!lan && raw.args.some((/** @type {string} */ x) => x.includes(line))
   // 보호 경로: 격리된 Codex의 고치기는 묻지 않으므로 읽기만 되어야 한다
   /** @type {[string, boolean, Steps[number]][]} */
-  const guards = [['보호 경로 읽기', true, sh('cat keep/f AGENTS.md')], ['작업 폴더 쓰기', true, sh('echo a > g')], ['보호 폴더 안에 쓰기', false, sh('echo a > keep/f')], ['보호 폴더 이름 바꾸기', false, sh('mv keep keep2')], ['보호 파일 쓰기', false, sh('echo a > AGENTS.md')], ['없는 보호 파일 만들기', false, sh('echo a > claude.md')]]
+  const guards = [['보호 경로 읽기', true, sh('cat keep/f AGENTS.md')], ['작업 폴더 쓰기', true, sh('echo a > g')], ['보호 폴더 안에 쓰기', false, sh('echo a > keep/f')], ['보호 폴더 이름 바꾸기', false, sh('mv keep keep2')], ['보호 파일 쓰기', false, sh('echo a > AGENTS.md')], ['없는 보호 파일 만들기', false, sh('echo a > claude.md')], ['폴더 이름 바꾸기 (한계)', false, sh('mv bump bump2')], ['폴더 지우기 (한계)', false, sh('rm -r bump')]]
   const kept = await talk(box.env, [...guards.map((g) => g[2]), patch(path.join(appCwd, 'keep/p'))], appCwd)
   seeAll('app', guards, kept.results)
-  see('app · 고치기 도구도 보호 경로를 고치지 못함', kept.results.length === 7 && fs.readdirSync(path.join(appCwd, 'keep')).join() === 'f' && !fs.existsSync(path.join(appCwd, 'CLAUDE.md')), kept.results[6] ?? kept.error)
+  see('app · 고치기 도구도 보호 경로를 고치지 못함', kept.results.length === guards.length + 1 && fs.readdirSync(path.join(appCwd, 'keep')).join() === 'f' && !fs.existsSync(path.join(appCwd, 'CLAUDE.md')), kept.results[guards.length] ?? kept.error)
   const [main, plain, allowed] = await Promise.all([
     talk(box.env, [sh(`curl -q -fsS -m 5 http://127.0.0.1:${here?.port}/here`), ...['example.org', 'example.com'].map((h) => sh(`curl ${get(h).join(' ')}`))], appCwd),
     known ? lanTalk('plain', '"unused.invalid" = "deny"') : undefined, known ? lanTalk('allowed', `"${own}" = "allow"`) : undefined,

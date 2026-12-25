@@ -21,7 +21,7 @@ import path from 'node:path'
 import { otherMachineProjects } from './backup.js'
 import { cloneInto, parseGitHubRepo } from './clone.js'
 import { writeAtomic } from './fsutil.js'
-import { git as gitAt, GIT_TIMEOUT } from './git.js'
+import { git as gitAt, GIT_TIMEOUT, withoutInner } from './git.js'
 import type { GithubAccount } from './githubAccount.js'
 import { autoPull } from './gitsync.js'
 import { assertPrivateRemote, assertPrivateUrl } from './personalRepo.js'
@@ -300,7 +300,7 @@ async function attach(root: string, url: string, paths: string[] | null): Promis
   const born = await git(root, ['rev-parse', '--verify', '--quiet', 'HEAD']).then(() => true, () => false)
   if (!born) await git(root, ['symbolic-ref', 'HEAD', 'refs/heads/main'])
   if (paths?.includes('workbench')) ensureWorkbenchIgnore(root)
-  await git(root, ['add', '--', ...(paths ?? ['.'])])
+  await git(root, ['add', '--', ...(paths ?? ['.']), ...await withoutInner(root, paths ?? ['.'])])
   const staged = !!await git(root, ['diff', '--cached', '--name-only'])
   if (staged || !born) await git(root, ['commit', '--quiet', ...(staged ? [] : ['--allow-empty']), '-m', 'Start from Emergence Workbench'])
   await git(root, ['remote', 'add', 'origin', url])
