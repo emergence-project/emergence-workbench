@@ -205,16 +205,40 @@ describe('쪽 목록을 파일에서 만들기 (명세 133)', () => {
     }
   })
 
+  const files = (dir: string): string[] => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => {
+    const f = `${dir}/${e.name}`
+    if (e.isDirectory()) return ['node_modules', 'dist', 'target', 'standalone'].includes(e.name) || f === 'scripts/ci' ? [] : files(f)
+    // 시험 자료와, 스킬 rw-pr의 예시를 그대로 보이는 절은 뺀다 (명세 133)
+    return /\.(md|tsx?|mjs|ya?ml|json|sh)$/.test(e.name) && !/\.test\./.test(e.name) && f !== 'docs/about/building/pull-requests.md' ? [f] : []
+  })
+
   it('옮긴 절의 옛 경로와 옛 주소를 가리키는 곳이 저장소에 없다 (C2)', () => {
-    const files = (dir: string): string[] => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => {
-      const f = `${dir}/${e.name}`
-      if (e.isDirectory()) return ['node_modules', 'dist', 'target', 'standalone'].includes(e.name) || f === 'scripts/ci' ? [] : files(f)
-      // 시험 자료와, 스킬 rw-pr의 예시를 그대로 보이는 절은 뺀다 (명세 133)
-      return /\.(md|tsx?|mjs|ya?ml)$/.test(e.name) && !/\.test\./.test(e.name) && f !== 'docs/about/building/pull-requests.md' ? [f] : []
-    })
     const old = new RegExp(`about/(${[...moved.keys()].join('|')})(?![\\w-])`)
     const bad = ['docs', 'apps/server/src', 'apps/web/src', 'packages/core/src', 'scripts'].flatMap(files)
       .flatMap((f) => { const m = old.exec(fs.readFileSync(path.join(root, f), 'utf8')); return m ? [`${f}: ${m[0]}`] : [] })
     expect(bad).toEqual([])
+  })
+
+  it('옮긴 사용 안내의 옛 경로를 가리키는 곳이 저장소에 없고, 옛 자리의 한 줄 글은 새 자리를 가리킨다 (C2)', () => {
+    const names = ['agent-mcp', 'install-mac', 'install-windows', 'mac-setup'].flatMap((n) => [`${n}.md`, `${n}.ko.md`])
+    const olds = names.map((n) => `docs/${n}`)
+    const text = new RegExp(`docs/(${names.join('|').replaceAll('.', '\\.')})`)
+    // 옛 명세 · 목표 · 작업 기록 · 스킬과 scripts/ci의 예시 · 시험 자료는 기록이라 뺀다. 릴리스 관문이 적는 안내는 본다
+    const all = [...['docs', 'apps/server/src', 'apps/web/src', 'packages/core/src', 'scripts', 'desktop', '.github', '.agents/reference'].flatMap(files),
+      ...fs.readdirSync(root).filter((f) => f.endsWith('.md')), '.agents/todo.md', 'scripts/ci/release-gate.mjs']
+    const bad = all.flatMap((f) => {
+      const s = fs.readFileSync(path.join(root, f), 'utf8'), m = text.exec(s)
+      // 글의 상대 링크: 그 글의 자리에서 풀어 본다
+      const links = f.endsWith('.md') ? [...s.matchAll(/\]\(([^)\s#]+)/g)].map((x) => path.posix.join(path.posix.dirname(f), x[1]!)).filter((to) => olds.includes(to)) : []
+      return [...(m ? [m[0]] : []), ...links].map((x) => `${f}: ${x}`)
+    })
+    expect(bad).toEqual([])
+    for (const n of names) {
+      const stub = fs.readFileSync(path.join(root, 'docs', n), 'utf8')
+      expect(stub.trim().split('\n'), n).toHaveLength(1)
+      expect(stub, n).toContain(`(guides/${n})`)
+      // 안내 글의 상대 링크는 있는 파일을 가리킨다
+      for (const [, to] of fs.readFileSync(path.join(root, 'docs/guides', n), 'utf8').matchAll(/\]\((?!https?:|#)([^)\s#]+)/g)) expect(fs.existsSync(path.join(root, 'docs/guides', to!)), `${n}: ${to}`).toBe(true)
+    }
   })
 })

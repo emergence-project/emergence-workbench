@@ -60,6 +60,11 @@ describe('앱 문서의 탭과 상자 (명세 133 PR 2a)', () => {
     // 명세 · 목표 · 작업 기록 · 지침의 글은 하나도 빠지지 않는다
     for (const p of [...under('.agents/specs'), ...under('.agents/goals'), ...under('.agents/notes'), ...under('.agents/rules'), ...under('.agents/skills')].filter((p) => !p.endsWith('README.md'))) expect(all, p).toContain(p)
   })
+  it('C2 옮긴 사용 안내는 새 자리의 글만 보이고, 옛 자리의 한 줄 글은 목록에 없다', () => {
+    const all = opens(model), guides = under('docs/guides')
+    expect(model.aboutPage('usage')!.docs.map((d) => d.card.path).filter((p) => p.startsWith('docs/guides/')).sort()).toEqual(guides.sort())
+    for (const p of guides) { const old = p.replace('guides/', ''); expect(files, old).toContain(old); expect(all, old).not.toContain(old) }
+  })
   it('C14 규칙 · 스킬과 짝인 소개 절은 지침 글 하나로만 보이고, 옛 소개 주소와 설정 주소는 그 자리로 간다', () => {
     const all = opens(model), guides = [...under('.agents/rules'), ...under('.agents/skills')].filter((p) => !p.endsWith('README.md'))
     // 머리말 source: · skill:이 기준이다. 규칙과 스킬마다 짝이 하나 있다
