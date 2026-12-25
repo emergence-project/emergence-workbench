@@ -112,6 +112,30 @@ describe('완료 조건의 확인', () => {
     expect(readSpecDoc(text, { file: SPEC, pressed }).state).toBe('완료')
   })
 
+  it('「확인 못 함」은 고치려고 대화를 열지 않고 이유와 함께 사용자의 확인으로 남긴다', async () => {
+    await begin(); await land()
+    const [one, second] = readSpecDoc(text, { file: SPEC }).conditions.list
+    text = reviewSpec(text, [{ ...one!, ok: true, text: '' }], [{ ...second!, text: '', unsure: '실제 휴대폰이 필요함' }], '2026-01-05')!; checks = [check({ state: 'done' })]; await minutes(30)
+    expect(opened()).toEqual(['PR 1'])
+    expect(await report()).toMatchObject({ why: '사용자 확인 1개만 남음', checked: [{ state: 'user', ok: 1, short: [], unread: [], unsure: [{ id: 'C2', why: '실제 휴대폰이 필요함' }], user: 1 }] })
+  })
+
+  it('확인이 한도가 풀리기를 기다리는 시간은 2시간에 세지 않는다. 풀리면 이어서 센다', async () => {
+    await begin(); await land(); checks = [check({})]
+    chats.set('k', { spec: SPEC, unit: 'k', first: '', state: 'limit' }); await minutes(300)
+    expect(await run()).toMatchObject({ checked: [{ state: 'wait' }] })
+    chats.get('k')!.state = 'live'; await minutes(125)
+    expect((await report()).checked).toMatchObject([{ state: 'left', why: '확인이 2시간 안에 끝나지 않음' }])
+  })
+
+  it('다른 명세의 확인이 한도를 기다려도 이 명세의 시간은 흐른다. 맡긴 명세끼리도, 맡기지 않은 명세도 같다', async () => {
+    await begin(); await land(); checks = [check({ id: 'z', path: '.agents/specs/9-s.md', chat: 'k' })]
+    chats.set('k', { spec: SPEC, unit: 'k', first: '', state: 'limit' }); await minutes(100)
+    expect(await run()).not.toBeNull()
+    await minutes(25)
+    expect((await report()).checked).toMatchObject([{ state: 'left', why: expect.stringContaining('다른 명세의 확인이 끝나지 않아') }])
+  })
+
   it('사용자가 「아님」으로 답한 조건은 사용자의 말로 남긴다', async () => {
     text = textOf([{ x: true, proof: GOOD }]).replace(/(근거: .*)/, '$1\n  - 아님: 2026-01-05 · 느림')
     await begin(); await land(); await minutes(20)

@@ -80,9 +80,26 @@ export abstract class EntrustedChats extends ConfirmChats {
     }
   }
 
+  /** 새로 여는 앱 고치기 대화의 계정 */
+  private appAccount(): AccountKey { return { kind: 'claude', id: this.deps.accounts?.claude?.forRole('app') ?? DEFAULT_ACCOUNT } }
+  /** 돈이 들 수 있거나 확인하지 못했으면 그 이유. asking = 새로 읽으면 풀릴 수 있다 */
+  private costly(a: AccountKey): { why: string; asking?: true } | undefined {
+    const why = this.next_.whyOwn(a)
+    return why === undefined ? undefined : { why, ...(this.next_.unread(a) && { asking: true as const }) }
+  }
+  private readLimits(ids: string[]): void { if (ids.length) this.deps.accounts?.claude?.refreshLimits(this.deps.runner.usage, undefined, READ_MS, undefined, ids) }
+  /** 완료를 확인하는 대화의 계정과 한도 (appDocsCheck.ts accounts) */
+  readonly doneCheck = {
+    paid: () => { const a = this.appAccount(), no = this.costly(a); if (no?.asking) this.readLimits([a.id]); return no },
+    rest: (id: string): 'wait' | { why: string } | undefined => {
+      const c = this.chats.get(id), j = c?.jobs?.filter((x) => x.limit).at(-1)
+      return !c || !j ? undefined : pendingWait(c) ? 'wait' : j.state === 'failed' && c.state === 'error' && j.summary ? { why: j.summary } : undefined
+    },
+  }
+
   /** 새 조각을 열 계정들: 앱 고치기 대화의 계정, 그다음 「이어서 할 계정」. Claude만. 여는 값과 옮기는 값은 같다 (upTo) */
   private unitAccounts(): (AccountKey & { upTo: number })[] {
-    const own: AccountKey = { kind: 'claude', id: this.deps.accounts?.claude?.forRole('app') ?? DEFAULT_ACCOUNT }
+    const own = this.appAccount()
     return [{ ...own, upTo: this.upToIn(own) }, ...this.next_.list().filter((a) => a.kind === 'claude' && a.id !== own.id)]
   }
   /** 독립 검토가 도는 계정: 대화의 계정이 아니라 기본 계정이다 (agentRunner.ts sideAnswer의 claudeEnv) */
@@ -97,16 +114,13 @@ export abstract class EntrustedChats extends ConfirmChats {
     mine: ({ spec, unit }, run) => [...this.chats.values()].find((c) => c.entrust?.run === run && c.entrust.spec === spec && c.entrust.unit === unit)?.id,
     paid: (id) => {
       const a = id === undefined ? this.reviewAccount() : this.accountKey(this.must(id))
-      if (!a) return { why: t('이 대화의 계정을 알 수 없음', 'the account of this conversation is not known') }
-      const why = this.next_.whyOwn(a)
-      return why === undefined ? undefined : { why, ...(this.next_.unread(a) && { asking: true as const }) }
+      return a ? this.costly(a) : { why: t('이 대화의 계정을 알 수 없음', 'the account of this conversation is not known') }
     },
     refresh: (who) => {
       const at = Date.now(), chat = typeof who === 'object' ? this.accountKey(this.must(who.chat)) : undefined
       // 다 쓴 계정은 다시 차는 때까지 읽지 않는다
       const all = who === 'open' ? this.unitAccounts().filter((a) => this.next_.room(a, a.upTo) || !((this.next_.freeAt(a, a.upTo) ?? 0) > at)) : who === 'review' ? [this.reviewAccount()] : chat ? [chat] : []
-      const ids = all.filter((a) => a.kind === 'claude').map((a) => a.id)
-      if (ids.length) this.deps.accounts?.claude?.refreshLimits(this.deps.runner.usage, undefined, READ_MS, undefined, ids)
+      this.readLimits(all.filter((a) => a.kind === 'claude').map((a) => a.id))
     },
     look: async (id) => this.unitLook(id),
     say: (id, line, prompt) => {

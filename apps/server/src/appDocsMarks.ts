@@ -4,7 +4,7 @@
  * - 「확인함」은 앱이 연 PR의 설명에 조건의 글의 해시와 함께 적어야 센다. 그래서 맡은 대화의 브랜치에 더하지 않고 늘 앱의 PR로 보낸다
  * - 조건은 번호와 해시로 고른다: 화면을 본 뒤 조건의 글이 바뀌었으면 적지 않는다
  */
-import { conditionIn, confirmCondition, reopenedPath, rejectCondition, reopenSpec, repickCondition, withdrawn, type ConditionPick, type Pressed, type Reviewed } from '@rw/core'
+import { conditionIn, confirmAgain, confirmCondition, goneCondition, goneSum, heldKey, isHeld, reopenedPath, rejectCondition, reopenSpec, repickCondition, withdrawn, type Pressed, type Reviewed, type SpecCondition, type Tried } from '@rw/core'
 import type { AppDocWriteBody } from '@rw/core/contract/appDocs'
 import type { z } from 'zod'
 import type { DocNow } from './appDocs.js'
@@ -16,17 +16,24 @@ export type MarkBody = Extract<AppDocWriteBody, { op: 'confirm' | 'reject' | 're
 export const isMark = (b: { op: string }): b is MarkBody => ['confirm', 'reject', 'repick', 'reopen'].includes(b.op)
 export interface MarkStep { did: Did; line: string; permit: string; notes: z.infer<typeof Note>[]; pressed: Record<string, Pressed | null>; opened: string | null }
 
-/** 아직 받지 못한 글에서 누른 것과 옮길 자리: 합쳐지기 전에도 화면의 수가 바로 맞게. 막힌 일에서 누른 것은 얹지 않는다: 합쳐지지 않을 수 있는 확인으로 완료를 보이지 않게 */
+/** 아직 받지 못한 글에서 누른 것과 옮길 자리: 합쳐지기 전에도 화면의 수가 바로 맞게. 막힌 일은 완료를 막는 쪽만 얹는다: 누른 것은 거둔 것으로(합쳐지지 않을 수 있는 확인으로 완료를 보이지 않게), 거둔 것과 「확인 못 함」의 기록은 그대로 얹고, 기록을 지운 것은 얹지 않는다 */
 export function marksOn(jobs: readonly Job[], p: string): { pressed: Job['pressed']; opened: string | null } {
   const on = jobs.filter((j) => j.path === p && !j.landed && j.state !== 'changed' && j.from === null)
-  return { pressed: Object.fromEntries(on.filter((j) => j.state !== 'blocked').flatMap((j) => Object.entries(j.pressed))), opened: on.flatMap((j) => j.opened ?? []).at(-1) ?? null }
+  return { pressed: Object.fromEntries(on.flatMap((j) => Object.entries(j.pressed).flatMap(([k, p]): [string, Pressed | null][] => (j.state !== 'blocked' ? [[k, p]] : isHeld(k) ? (p ? [[k, p]] : []) : [[k, null]])))), opened: on.flatMap((j) => j.opened ?? []).at(-1) ?? null }
 }
-/** 확인 대화의 결과를 적는 일: 어긋난 것이 있으면 맡은 대화에 알리고, 그 조건에 앞서 누른 「확인함」의 기록도 거둔다. text = 결과를 적기 전의 글 */
-export function reviewStep(p: string, text: string, results: readonly Reviewed[], tries: readonly ConditionPick[], day: string): MarkStep {
-  const bad = results.filter((r) => !r.ok)
+/** 새 결과로 지울 「확인 못 함」의 기록: 결과를 낸 조건의 글과 해시가 같은 것만. 번호만 같고 글이 다른 기록은 남아 사용자가 확인한다 */
+const freed = (list: readonly SpecCondition[], r: { id: string; sum: string }): string[] => list.find((c) => c.id === r.id && c.sum === r.sum)?.held ?? []
+/**
+ * 확인 대화의 결과를 적는 일: 어긋난 것이 있으면 맡은 대화에 알리고, 그 조건에 앞서 누른 「확인함」의 기록도 거둔다. cur = 결과를 적기 전의 글.
+ * 「확인 못 함」은 앱의 기록으로도 남기고 앞서 누른 것을 거둔다: 글의 줄은 에이전트가 고칠 수 있다. 맞음이나 어긋남이면 그 기록을 지운다
+ */
+export function reviewStep(cur: DocNow, results: readonly Reviewed[], tries: readonly Tried[], day: string): MarkStep {
+  const { path: p, text } = cur, list = cur.doc?.spec?.conditions.list ?? []
+  const bad = results.filter((r) => !r.ok), unsure = tries.filter((x) => x.unsure), off = [...withdrawn(text, results), ...unsure.map((x) => x.id), ...[...results, ...unsure].flatMap((x) => freed(list, x))]
+  const said = [...results.map((r) => `${r.id} ${r.ok ? '맞음' : `어긋남 — ${quoted(r.text).slice(0, 200)}`}`), ...unsure.map((x) => `${x.id} 확인 못 함 — ${quoted(x.unsure!).slice(0, 200)}`)]
   return {
-    did: 'review', pressed: Object.fromEntries(withdrawn(text, results).map((id) => [id, null])), opened: null, permit: `${day} 확인 대화의 결과만 앱이 적음`,
-    line: `${day} ${results.length ? `확인한 결과: ${results.map((r) => `${r.id} ${r.ok ? '맞음' : `어긋남 — ${quoted(r.text).slice(0, 200)}`}`).join(' · ')}` : `해 볼 방법의 초안을 적음: ${tries.map((x) => x.id).join(' · ')}`}`,
+    did: 'review', pressed: { ...Object.fromEntries(off.map((k) => [k, null])), ...Object.fromEntries(unsure.map((x) => [heldKey(x.id, x.sum), { sum: x.sum, date: day }])) }, opened: null, permit: `${day} 확인 대화의 결과만 앱이 적음`,
+    line: `${day} ${said.length ? `확인한 결과: ${said.join(' · ')}` : `해 볼 방법의 초안을 적음: ${tries.map((x) => x.id).join(' · ')}`}`,
     notes: bad.length ? [{ open: false, text: `${t(`다른 에이전트가 명세를 확인해 어긋난 조건을 찾았습니다: ${p}`, `Another agent checked the spec and found conditions that do not hold: ${p}`)}\n${bad.map((r) => `- ${r.id}: ${r.text}`).join('\n')}\n${t('앱이 그 조건의 [x]를 지웠습니다. 고친 뒤 새 근거와 [x]를 적어 주세요.', 'The app cleared the [x] of those conditions. Fix them, then write new evidence and the [x].')}` }] : [],
   }
 }
@@ -36,7 +43,7 @@ const no = (ko: string, en: string) => new WorkbenchError(409, t(ko, en))
 const DROPPED = ['바뀜', '그만둠']
 
 /** 누른 것을 적은 글. words = 「아님」의 이유 (공개해도 되는 말인지 이미 보았다) */
-export function markStep(b: MarkBody, cur: DocNow, day: string, words: string): { text: string; step: MarkStep } {
+export function markStep(b: MarkBody, cur: DocNow, day: string, words: string): { text: string; /** 에이전트가 똑같은 줄을 적어 두어 글이 그대로일 때 대신 적을 글: 누른 기록이 남게 */ again?: string; step: MarkStep } {
   const spec = cur.doc?.spec
   if (!spec || spec.kind !== 'spec' || cur.source) throw no('확인하는 명세가 아닙니다', 'This is not a spec to check')
   const gone = () => no('그새 이 조건이 바뀌어 적지 않았습니다. 새로 읽은 글에서 다시 누르세요', 'The condition changed, so nothing was written. Press again on the new text')
@@ -51,16 +58,21 @@ export function markStep(b: MarkBody, cur: DocNow, day: string, words: string): 
     } }
   }
   if (spec.archived) throw no('완료해 옮긴 명세입니다. 「다시 열기」를 누르세요', 'This spec is finished and archived. Press "Open again"')
-  const c = conditionIn(cur.text, b), step = { did: b.op, permit: `${day} 사용자가 앱에서 누름`, notes: [], opened: null }
+  const own = spec.conditions.list.find((x) => x.id === b.id), c = conditionIn(cur.text, b), step = { did: b.op, permit: `${day} 사용자가 앱에서 누름`, notes: [], opened: null }
+  if (own?.gone && own.sum === b.sum) {
+    if (b.op !== 'confirm' || own.confirmed) throw no('글에서 없어진 조건은 「확인함」만 누를 수 있습니다. 없애면 안 되는 조건이면 맡은 대화에 다시 적어 달라고 말해 주세요', 'Only "Checked" works for a condition that is gone from the text. If it must stay, ask the conversation to write it again')
+    return { text: goneCondition(cur.text, own.id, day), step: { ...step, line: `${day} 앱에서 「확인함」 단추를 누름: ${own.id} 글에서 없어진 조건`, pressed: { [own.id]: { sum: goneSum(own.sum), date: day } } } }
+  }
   if (!c) throw gone()
   const what = `${c.id} ${quoted(c.text).slice(0, 200)}`
   if (b.op === 'repick') {
-    const text = c.user ? repickCondition(cur.text, b) : null
+    const text = own?.user ? repickCondition(cur.text, b) : null
     if (text === null) throw no('고른 것이 없습니다', 'Nothing was chosen')
     return { text, step: { ...step, line: `${day} 앱에서 확인을 다시 고름: ${what}`, pressed: { [c.id]: null }, notes: c.rejected ? [{ open: false, text: t(`사용자가 「아님」을 거두고 다시 고릅니다: ${cur.path} ${c.id}`, `The user took back "Not right" and will choose again: ${cur.path} ${c.id}`) }] : [] } }
   }
   if (!spec.checks.some((x) => x.id === c.id)) throw no('지금 확인할 조건이 아닙니다. 이미 고른 것은 「다시 고르기」로 바꿉니다', 'This condition is not waiting for your check. Change an earlier choice with "Choose again"')
-  if (b.op === 'confirm') return { text: confirmCondition(cur.text, b, day)!, step: { ...step, line: `${day} 앱에서 「확인함」 단추를 누름: ${what}`, pressed: { [c.id]: { sum: c.sum, date: day } } } }
+  const on = b.op === 'confirm' ? confirmCondition(cur.text, b, day)! : null
+  if (on !== null) return { text: on, ...(on === cur.text && { again: confirmAgain(cur.text, b, day)! }), step: { ...step, line: `${day} 앱에서 「확인함」 단추를 누름: ${what}`, pressed: { [c.id]: { sum: c.sum, date: day } } } }
   return { text: rejectCondition(cur.text, b, day, words)!, step: {
     ...step, line: `${day} 앱에서 「아님」 단추를 누름: ${what} — ${quoted(words)}`, pressed: { [c.id]: null },
     notes: [{ open: true, text: `${t('사용자가 만든 것을 써 보고 「아님」이라고 답했습니다.', 'The user tried what was built and answered "Not right".')}\n${t('명세', 'Spec')}: ${cur.path}\n${t('조건', 'Condition')}: ${c.id}. ${c.text}\n${t('다른 것', 'What is different')}: ${words}\n${t('답은 앱이 그 조건의 「아님:」 줄에 적었습니다. 고친 뒤 그 줄을 지우고 근거를 새로 적으면 다시 사용자가 확인할 것이 됩니다. 「확인함:」은 적지 마세요: 사용자가 앱에서 누른 것만 셉니다.', 'The app wrote the answer in the "아님:" line of that condition. Fix it, then remove that line and write new evidence, and the user is asked to check again. Do not write "확인함:": only what the user presses in the app counts.')}` }],
