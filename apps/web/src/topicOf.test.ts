@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest'
+import { topicKey, type KnowledgeTopic, type LibraryInfo } from './api'
+import { topicOf } from './topicOf'
+
+const topic = (title: string, id: string | null, names = [title]): KnowledgeTopic => ({
+  key: topicKey(title), title, subject: '', status: 'draft', papers: [], uses: [], links: [], linkedBy: [], names: names.map(topicKey), ...(id && { concept: { id, status: 'draft', empty: false, format: 'md' as const } }),
+})
+const note = (id: string, format?: 'md'): LibraryInfo['notes'][number] => ({ kind: 'concept', id, title: id, status: 'draft', empty: false, ...(format && { format }) })
+
+describe('the note that a knowledge address opens', () => {
+  const topics = [topic('graph coloring', 'concepts/Graph coloring', ['graph coloring', 'proper coloring']), topic('euler', null)]
+  it('opens the note with that id even when another note has the same name', () => {
+    const notes = [note('concepts/Graph coloring', 'md'), note('graph-coloring')]
+    expect(topicOf('graph-coloring', topics, notes)?.concept).toMatchObject({ id: 'graph-coloring', format: undefined })
+    expect(topicOf('concepts/Graph coloring', topics, notes)?.concept?.id).toBe('concepts/Graph coloring')
+  })
+  it('finds a topic by its key, then by a name', () => {
+    expect(topicOf('euler', topics, [])?.key).toBe('euler')
+    expect(topicOf('Proper  coloring', topics, [])?.concept?.id).toBe('concepts/Graph coloring')
+    expect(topicOf('nothing', topics, [])).toBeUndefined()
+  })
+})
