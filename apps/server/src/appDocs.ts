@@ -125,6 +125,8 @@ export interface AppDocsReader {
   stamp(): Promise<string>
   /** 그 글을 고치는 열린 PR (이 컴퓨터의 계정이 연 것만) */
   prsOn(rel: string): Promise<{ number: number; branch: string; title: string }[]>
+  /** 그 번호의 PR이 열려 있나. 열린 PR 목록을 제대로 읽지 못했으면 null: 보이지 않는 것이 닫힌 것은 아니다 */
+  prOpen(n: number): Promise<boolean | null>
   /** 그 경로를 적은 main의 파일들 (그 글 자신은 빼고) */
   mentions(rel: string): Promise<string[]>
 }
@@ -169,7 +171,7 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
     // 읽지 못한 것(null)은 빈 기록이 아니다: 확인을 세지 않고 완료로도 보지 않으며, 다음에 다시 읽는다 (mainNow)
     const said = await read(root, ['log', '--first-parent', '--reverse', ...PRESSED_GREP, JUDGED_GREP, '--format=%x01%B%n%x02%H', commit]).then((o) => o.split('\x01').slice(1), () => null)
     if (!said) console.warn('앱 문서: 앱이 적은 확인의 기록을 읽지 못했습니다. 다시 읽을 때까지 확인을 세지 않습니다')
-    return { commit, blobs, texts, updated, merged, locks, tabs, seen, pressed: readPressed(said, specHistory(blobs.keys(), commits)), judged: readJudged(said ?? []), unread: !said, real: realFrom(merged.map((p) => p.number), blobs.keys()) }
+    return { commit, blobs, texts, updated, merged, locks, tabs, seen, pressed: readPressed(said, specHistory(blobs.keys(), commits)), judged: readJudged(said ?? []), unread: !said, real: realFrom(merged.map((p) => p.number), blobs.keys(), await read(root, ['remote', 'get-url', 'origin']).catch(() => null)) }
   }
 
   const blobAt = (commit: string, file: string): Promise<string | null> => gitBuffer(root, ['cat-file', 'blob', `${commit}:${file}`], { timeout: GIT_TIMEOUT.read }).then((b) => b.toString('utf8'), () => null)
@@ -486,6 +488,10 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
     async prsOn(rel) {
       await freshPrs()
       return prs.filter((p) => p.trusted && p.files.includes(rel)).map((p) => ({ number: p.number, branch: p.branch, title: p.title }))
+    },
+    async prOpen(n) {
+      await freshPrs()
+      return prsError || !prsAt ? null : prs.some((p) => p.number === n)
     },
     async mentions(rel) {
       const m = admin ? await mainNow() : null

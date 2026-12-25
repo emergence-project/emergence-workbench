@@ -199,7 +199,7 @@ export async function gather({ run, root, chats, feedback, until, at = new Date(
   const seen = new Map()
   await Promise.all([...m.texts].filter(([p]) => p !== TODO_FILE && !p.includes('/archive/')).map(async ([p, t]) => { seen.set(p, await seenOf(p, t, m.updated.get(p) ?? null)) }))
   // 근거가 진짜인지는 앱과 같이 main의 git 기록과 파일 목록으로 본다
-  const real = realFrom(m.merged.map((p) => p.number), m.files)
+  const real = realFrom(m.merged.map((p) => p.number), m.files, remote)
   const specs = [...[...m.texts].filter(([p]) => p !== TODO_FILE).map(([p, t]) => ({ spec: readSpecDoc(t, { file: p, prs: linked, updated: m.updated.get(p) ?? null, pressed: m.pressed(p), real, ...seen.get(p) }), text: t, commit, ...(branches.has(p) && { branches: branches.get(p) }) })), ...drafts.values()]
   const status = buildDevStatus({
     specs, prs, work, merged: m.merged, todo: readTodo(m.texts.get(TODO_FILE) ?? ''), feedback, chats: null, version: tags.split('\n')[0] || null, repo: repoWeb(remote), at,

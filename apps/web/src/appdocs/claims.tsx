@@ -61,8 +61,8 @@ export function AgentLines({ claims, chats }: { claims: SpecClaim[]; chats: Chat
 }
 
 type Unit = { id: string; name: string | null }
-/** 명세에 적힌 조각 가운데 PR이 없는 것 (서버 spec-progress.mjs의 「기다림」 줄) */
-export const freeUnits = (course: Pick<AppDocCourse, 'units'> | null | undefined): Unit[] => (course?.units ?? []).flatMap((u) => (u.state === 'wait' && u.units[0] ? [{ id: u.units[0], name: u.name }] : []))
+/** 명세에 적힌 조각 가운데 PR이 없는 것 (서버 spec-progress.mjs의 「기다림」 줄). 서버의 조각 id는 「2a」 꼴이고, PR의 `명세:` 줄과 맡은 일은 「PR 2a」 꼴이라 그 꼴로 만든다 (서버 entrustPick.ts와 같게) */
+export const freeUnits = (course: Pick<AppDocCourse, 'units'> | null | undefined): Unit[] => (course?.units ?? []).flatMap((u) => (u.state === 'wait' && u.units[0] ? [{ id: `PR ${u.units[0]}`, name: u.name }] : []))
 /**
  * 이 명세에 할 수 있는 맡기기 (명세 133 「잇는 규칙」). take = 맡길 조각이 남음 (units = 고를 조각들. 조각을 적지 않은 명세는 비어 있고, 맡은 이가 없을 때만 맡긴다),
  * over = 멈춘 PR을 이어받음. 다른 조각에 열린 PR이 있어도 남은 조각은 맡긴다. 조각을 적지 않은 PR은 명세 전체를 맡은 것으로 본다. 목록을 아직 모르거나 GitHub을 읽지 못했으면 없다

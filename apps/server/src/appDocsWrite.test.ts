@@ -5,7 +5,7 @@ import path from 'node:path'
 import { docHunks, specApproval } from '@rw/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
-import { guardDocs, safeFile } from './appDocsJob.js'
+import { docsRound, guardDocs, safeFile, tellSpoken } from './appDocsJob.js'
 import { sectionsSum } from './appDocsApproval.js'
 import { COMPARED, DAY, fixture, GOAL, RULES, SPEC, specText, TODO, type Fixture } from './appDocsWrite.fixture.js'
 
@@ -195,6 +195,29 @@ describe('승인', () => {
     f.mainChanged(SPEC, specText('승인 전.', { compare: COMPARED })); f.g(f.root, 'fetch', '-q', 'origin'); await a.writer.spoken()
     await a.writer.do({ op: 'approve', path: SPEC, hash: await f.hash(a.docs, SPEC) }); await settle(); await a.writer.spoken()
     expect(f.sent.map((x) => x.text)).toEqual([expect.stringContaining('대화에서 한 승인'), expect.stringContaining('「승인」을 눌렀습니다')])
+  })
+  it('말로 한 승인의 기준은 main을 제대로 읽은 뒤에만 만들고, 화면이 승인으로 보는 것이고 전에 승인이 없었을 때만 알린다', async () => {
+    const P = '.agents/specs/9-x.md', line = (on: string) => `# 9 x\n\n**승인.** ${on}\n`, sent: string[] = [], store: Parameters<typeof tellSpoken>[0] = { jobs: [], takes: {} }
+    const chats = { send: (id: string) => { sent.push(id) } } as unknown as Parameters<typeof tellSpoken>[2]
+    const run = (source: 'main' | 'bundle', text: string, spec: { approved: boolean; changedSections: string[] }) => tellSpoken(store, () => undefined, chats, { texts: async () => new Map([[P, text]]), list: async () => ({ source, docs: [{ path: P, spec }] }) }, async () => ({ kind: 'chat', id: 'holder' }))
+    // main을 읽지 못해 앱에 실린 글을 본 때는 기준을 만들지 않는다: 만들면 main을 읽은 첫 차례에 옛 승인을 모두 새 승인으로 알린다
+    await run('bundle', line('승인 전.'), { approved: false, changedSections: [] })
+    expect(store.approved).toBeUndefined()
+    await run('main', line('승인 전.'), { approved: false, changedSections: [] })
+    expect(store.approved).toEqual({})
+    // 승인 줄이 생겼어도 승인한 뒤 바뀐 칸이 있으면 화면은 승인으로 보지 않는다
+    await run('main', line('2026-12-25 사용자: 「승인」'), { approved: true, changedSections: ['목표'] })
+    expect(sent).toEqual([])
+    await run('main', line('2026-12-25 사용자: 「승인」'), { approved: true, changedSections: [] })
+    expect(sent).toEqual(['holder'])
+    // 이미 승인이던 글의 승인 줄만 바뀐 것은 새 승인이 아니다
+    await run('main', line('2026-12-26 사용자: 「다시 승인」'), { approved: true, changedSections: [] })
+    expect(sent).toEqual(['holder'])
+  })
+  it('말로 한 승인을 알리다 던져도 확인한 결과를 적는 차례는 돈다', async () => {
+    const ran: string[] = [], warned: string[] = []
+    await docsRound({ pump: async () => { ran.push('pump') }, spoken: async () => { throw new Error('대화가 바쁨') } }, { tick: async () => { ran.push('tick') } }, (m) => warned.push(m))
+    expect(ran).toEqual(['pump', 'tick']); expect(warned).toEqual([expect.stringContaining('대화가 바쁨')])
   })
   it('화면을 연 뒤 글이 바뀌었으면(자세한 글만이라도) 승인하지 않는다', async () => {
     const hash = await f.hash(a.docs, SPEC)
