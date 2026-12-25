@@ -55,7 +55,7 @@ async function workOf(docs: AppDocsReader, facts: Promise<AppDocsFacts | null>, 
 export function devStatusOf(f: AppDocsFacts, { chats, feedback, at, work }: { chats: StatusChat[] | null; feedback: number | null; at: string; work?: GatheredWork | null }): DevStatus {
   return buildDevStatus({
     specs: [
-      ...f.list.docs.flatMap((d) => (d.spec ? [{ spec: d.spec }] : [])),
+      ...f.list.docs.flatMap((d) => (d.spec ? [{ spec: d.spec, ...(d.course && { branches: d.course.branches }) }] : [])),
       ...f.list.drafts.flatMap((d) => (d.trusted && d.spec ? [{ spec: d.spec, from: d.sources[0]!.id, where: placeName(d.sources[0]!), prs: d.sources.flatMap((s) => (s.pr === null ? [] : [s.pr])) }] : [])),
     ],
     prs: f.prs, merged: f.merged, todo: readTodo(f.todo), feedback, chats, version: f.version, repo: f.repo, at, mainAt: f.list.fetchedAt, prsAt: f.list.prs.at, prsError: f.list.prs.error, ...(work !== undefined && { work }),

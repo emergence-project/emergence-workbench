@@ -166,9 +166,9 @@ export function nextAsk(all: StatusAsk[], id: string): StatusAsk | undefined {
   return all.length > 1 ? all[(i + 1) % all.length] : undefined
 }
 /** 물음의 번호와 그 물음이 든 글: 「<글>#Q1」이거나 「<할 일>#Q1」 */
-export function answerPlace(q: Pick<StatusAsk, 'id' | 'to'>): { path: string; from?: string; id: string; todo?: string } | null {
-  const at = q.id.lastIndexOf('#'), id = q.id.slice(at + 1)
-  if (q.to.kind === 'doc') return { path: q.to.path, ...(q.to.from && { from: q.to.from }), id }
+export function answerPlace(q: Pick<StatusAsk, 'id' | 'to' | 'from'>): { path: string; from?: string; id: string; todo?: string } | null {
+  const at = q.id.lastIndexOf('#'), id = q.id.slice(at + 1), from = q.from ?? (q.to.kind === 'doc' ? q.to.from : undefined)
+  if (q.to.kind === 'doc') return { path: q.to.path, ...(from && { from }), id }
   return q.to.kind === 'todo' ? { path: TODO_FILE, id, todo: q.to.id } : null
 }
 /** 고르거나 다르게 답한다. 답은 앱이 그 글에 적고 맡은 대화에 한 번 전한다 */

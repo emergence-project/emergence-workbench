@@ -9,8 +9,10 @@ export interface SpecPr {
   state: 'open' | 'merged'
   /** 고친 파일 (저장소 기준) */
   files: string[]
+  /** 합친 PR이 새로 더한 파일. git 기록에서 읽는다 (nameStatus) */
+  adds?: string[]
   title?: string
-  /** PR 설명 (열린 PR만): `명세:` 줄을 읽는다 */
+  /** 열린 PR은 설명(`명세:` 줄을 읽는다), 합친 PR은 커밋의 글에서 명세를 말하는 줄 (specLines) */
   body?: string
   /** 이 PR이 가리키는 명세 파일 (linkSpecPrs가 채운다) */
   specs?: string[]
@@ -99,6 +101,7 @@ export function approvalMarks(text: string): string
 export function approvedParts(text: string): string[]
 export function specCompare(text: string): { date: string; commit: string; /** 견준 글의 해시 (comparedSum). 옛 줄에는 없다 */ sum: string | null; ok: boolean; text: string } | null
 export function comparedSum(text: string): string
+export function sumOf(words: string): string
 export function sameCompared(a: string, b: string): boolean
 export function unfenced(body: string): string[]
 export function firstHeading(body: string): string | null
@@ -111,7 +114,11 @@ export const SPEC_PATH: RegExp
 export const SPEC_UNIT_MAX: 80
 export function specLinkOf(body: string): SpecLink | undefined
 export function sameSpec(a: string, b: string): boolean
-export function linkSpecPrs<T extends SpecPr>(prs: readonly T[], files: readonly string[]): T[]
+export function specLines(body: string): string
+export function prUnits(p: Pick<SpecPr, 'title' | 'body' | 'state' | 'files'>, file: string): string[]
+export function nameStatus(text: string): { files: string[]; adds: string[] }
+export function unitLine(line: string): { id: string; rest: string; pr: number | null } | null
+export function linkSpecPrs<T extends SpecPr>(prs: readonly T[], files: readonly string[], texts?: ReadonlyMap<string, string>): T[]
 export function specPrs<T extends SpecPr>(file: string, prs: readonly T[], approvedOn?: string | null): T[]
 /** 사용자가 앱에서 누른 확인 하나. null = 거둠 */
 export interface Pressed { sum: string; date: string }

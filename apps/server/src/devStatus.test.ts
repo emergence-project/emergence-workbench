@@ -144,6 +144,29 @@ describe('개발 현황', () => {
       expect(one).toContain('승인한 뒤 바뀐 칸: 완료 조건')
     } finally { g(root, 'update-ref', 'refs/remotes/origin/main', was) }
   })
+  it('맡은 브랜치에만 있는 물음은 앱을 끈 때도 센다: PR의 글과, 앱 대화의 작업 폴더에 있는 아직 올리지 않은 글', async () => {
+    const claimed = path.join(chats, '20260101-1a2b3c4d'), prsFile = path.join(tmp, 'prs.json')
+    const asks = (n: number, q: string) => write(claimed, S(n), spec(n, { ask: `- Q1. ${q}` }))
+    try {
+      g(root, 'worktree', 'add', '-q', claimed, '-b', 'claude/app-1a2b3c4d')
+      asks(1, 'PR에만 있는 물음?')
+      g(claimed, 'add', '-A'); g(claimed, 'commit', '-qm', '물음')
+      const oid = g(claimed, 'rev-parse', 'HEAD')
+      asks(5, '올리지 않은 물음?')
+      const prs = [pr(31, { body: `명세: ${S(1)} · PR 1`, headRefOid: oid, files: [{ path: S(1) }] }), pr(32, { body: `명세: ${S(5)} · PR 1`, headRefName: 'claude/app-1a2b3c4d' }),
+        pr(33, { body: `명세: ${S(1)} · PR 1`, headRefOid: oid, files: [{ path: S(1) }], author: { login: 'other' } })]
+      fs.writeFileSync(prsFile, JSON.stringify(prs))
+      const run: RepoGh = async (d, a) => (a[0] === 'pr' ? JSON.stringify(prs) : a[1]?.includes('/contents/') || a.some((x) => x.includes('/contents/')) ? fs.readFileSync(path.join(claimed, S(1)), 'utf8') : gh(d, a))
+      fs.writeFileSync(path.join(tmp, 'spec.md'), fs.readFileSync(path.join(claimed, S(1))))
+      const app = body((await devStatus(reader(run), { chats: null, feedback: null, at: now }))!.text)
+      expect(app).toContain('PR에만 있는 물음?'); expect(app).toContain('올리지 않은 물음?')
+      expect(app.split('PR에만 있는 물음?')).toHaveLength(2)
+      expect(body(await outside(root))).toBe(app)
+    } finally {
+      fs.writeFileSync(prsFile, JSON.stringify(PRS)); fs.writeFileSync(path.join(tmp, 'spec.md'), spec(20, { approval: '승인 전.' }))
+      g(root, 'worktree', 'remove', '--force', claimed)
+    }
+  })
   it('관리자 앱이 아니면 없고, 없는 갈래는 null이다', async () => {
     expect(await devStatus(appDocsReader({ root, admin: false }), { chats: null, feedback: null, at: now })).toBeUndefined()
     expect(await ask({}, '없는 갈래')).toBeNull()

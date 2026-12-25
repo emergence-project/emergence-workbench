@@ -1,5 +1,6 @@
 /** dev-status.mjs의 타입. 설명은 그 파일에 있다 */
 import type { SpecDoc, SpecQuestion } from './spec-doc.mjs'
+import type { SpecBranch } from './spec-progress.mjs'
 
 export interface Words { ko: string; en: string }
 /** 줄을 누르면 가는 곳 */
@@ -25,7 +26,7 @@ export interface StatusGroup {
 }
 export interface StatusSection { id: string; name: Words; note: Words | null; count: number; groups: StatusGroup[] }
 export interface StatusTodo { id: string; number: number | null; title: string; /** 마크다운 */ body: string; /** 비어 있으면 시작할 수 있다 */ waits: Words[] }
-export interface StatusAsk { id: string; title: string; background: string | null; options: { name: string; text: string | null }[]; source: Words; to: StatusTo }
+export interface StatusAsk { id: string; title: string; background: string | null; options: { name: string; text: string | null }[]; source: Words; to: StatusTo; /** 맡은 브랜치에만 있는 물음이면 그 자리: 답할 때 넣는다 */ from?: string }
 export interface DevStatus {
   at: string
   mainAt: string | null
@@ -95,7 +96,7 @@ export interface GatheredWork {
 export interface SpecOverlaps { mine: Words[]; rows: { name: Words; files: string[] }[] }
 export interface DevStatusInput {
   /** main의 명세 · 목표와 믿는 초안. from · where · prs는 초안이 있는 곳 */
-  specs: { spec: SpecDoc; from?: string; where?: Words; prs?: number[] }[]
+  specs: { spec: SpecDoc; from?: string; where?: Words; prs?: number[]; /** 맡은 브랜치에만 있는 것 */ branches?: readonly SpecBranch[] }[]
   prs: StatusPr[]
   /** 새것부터 */
   merged: { number: number; title: string; date: string }[]

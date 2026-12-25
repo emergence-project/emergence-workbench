@@ -193,7 +193,7 @@ function contextLines(o: { rid: string; scope: ChatScope }): string[] {
 }
 
 /** boxed = 이 컴퓨터가 OS 격리를 띄울 수 있다(agentIsolation sandboxReady): Claude 연구 · 지식 대화의 명령은 격리 안에서 묻지 않고 돈다 (12/2, agentSandbox boxedBash) */
-export type Brief = { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean; /** 앱이 한 가지만 시켜 연 대화: 노트 쓰기를 켤 수 없다 */ asked?: boolean } & Guided
+export type Brief = { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean; /** 앱이 한 가지만 시켜 연 대화: 노트 쓰기를 켤 수 없다 */ asked?: boolean; /** 작업 폴더가 Lean 프로젝트 (agentCache.ts isLeanProject) */ lean?: boolean } & Guided
 export const briefFor = (o: Brief): string => withGuide(briefLines(o), o.guide)
 
 /** 중앙 · 토론 · 프로젝트 · 라이브러리 대화의 안내 줄 (받는 지침은 withGuide가 뒤에 붙인다) */
@@ -272,6 +272,8 @@ export function refuseCommand(agent: string, text: string): void {
 export function promptOf(text: string, attach?: Attach[], o: { files?: boolean } = {}): string {
   // Claude Code 명령은 그대로 (붙인 것을 더하면 명령의 인자가 된다)
   if (CC_COMMAND.test(text.trim())) return text.trim()
+  // 글 없이 첨부만 보낸 말 (12/24 피드백): 빈 글 대신 그렇다고 알린다
+  if (!text.trim()) text = '(The user sent only the attachments, with no message.)'
   if (!attach?.length) return text
   const how: Record<Attach['kind'], string> = {
     note: 'note (read_note)', topic: 'topic (project_status / list_notes)', file: 'file (Read)', selection: 'selected text', paper: 'paper (library)', record: 'record (read_records)', connector: 'connector (MCP server; its tools are mcp__<name>__*, use them for this)',

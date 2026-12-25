@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { specAsks, TODO_FILE, toReview, type SpecDoc } from '@rw/core'
+import { branchAsks, specAsks, TODO_FILE, toReview, type SpecDoc } from '@rw/core'
 import { t } from '../i18n'
 import { appDocsApi, type AppDocs } from '../api'
 import { qk } from '../queries'
@@ -33,8 +33,8 @@ export interface DocTurn {
 export function docTurns(list: AppDocs | undefined): DocTurn[] {
   if (!list?.admin) return []
   const docs = [
-    ...list.docs.map((d) => ({ path: d.path, title: d.title.ko, spec: d.spec, from: undefined, updated: d.updated })),
-    ...list.drafts.filter((d) => d.trusted).map((d) => ({ path: d.path, title: d.title, spec: d.spec, from: d.sources[0]?.id, updated: d.updated })),
+    ...list.docs.map((d) => ({ path: d.path, title: d.title.ko, spec: d.spec, branches: d.course?.branches ?? [], from: undefined, updated: d.updated })),
+    ...list.drafts.filter((d) => d.trusted).map((d) => ({ path: d.path, title: d.title, spec: d.spec, branches: [], from: d.sources[0]?.id, updated: d.updated })),
   ].sort((a, b) => (b.updated ?? '').localeCompare(a.updated ?? '') || a.path.localeCompare(b.path))
   const of = (kind: 'approve' | 'check', count: (s: SpecDoc) => number): DocTurn[] => docs.flatMap(({ path, title, spec, from, updated }) => {
     const n = spec && !spec.archived && !spec.design && spec.state !== '완료' ? count(spec) : 0
@@ -54,6 +54,8 @@ export function docTurns(list: AppDocs | undefined): DocTurn[] {
     ...writes(['blocked', 'changed'], 'stuck', (s) => (s === 'changed' ? t('그새 글이 바뀜', 'The doc changed meanwhile') : t('합치지 못함', 'Not merged'))),
     // 완료의 확인이 실패하면 다시 열지 않고 한 번 알린다. 이제 확인할 것이 없는 명세면 지난 일이다
     ...list.checks.filter((c) => c.state === 'failed' && checkOn(list.checks, c.path, 'done') === c && toReview(list.docs.find((d) => d.path === c.path)?.spec).length > 0).map((c) => pr('stuck', c.id, c.path, t('완료 조건을 확인하지 못함', 'The conditions were not checked'), c.at)),
+    // 맡은 대화가 물었지만 아직 합치지 않은 물음도 한 번 센다 (같은 물음이 main이나 다른 브랜치에 있으면 빼고)
+    ...asked.flatMap(({ spec, path, title, branches, updated }) => branchAsks(spec, branches).map(({ id, q }) => ask(id, q.text, { path, doc: spec.kind, of: spec.short ?? title, updated }))),
     ...asked.flatMap(({ spec, path, title, from, updated }) => specAsks(spec).map(({ id, q }) => ask(id, q.text, { path, doc: spec.kind, of: spec.short ?? title, updated, ...(from && { from }) }))),
     ...list.todo.asks.map((x) => ask(x.id, x.title, { path: TODO_FILE, doc: 'todo', of: x.todo, updated: null })),
     ...of('check', (s) => s.checks.length),

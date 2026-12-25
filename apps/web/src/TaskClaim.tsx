@@ -158,16 +158,18 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
 
 const Row = ({ name, ui, children }: { name: string; ui?: string; children: ReactNode }) => <><dt>{name}</dt><dd data-ui={ui}>{children}</dd></>
 
-/** 근거 한 줄: 실행이면 부록의 그 줄로 가는 칩, 추론이면 3절로 */
+/** 근거 한 줄: 실행이면 부록의 그 줄로 가는 칩, 추론이면 3절로.
+ *  설명(note)을 맨 위 한 줄로 먼저 보이고, 실행 결과 · 커밋 · 상태 표시는 그 아래 줄에 둔다
+ *  (12/24 에이전트 제안 「근거가 한 덩어리로 이어져 무엇을 확인한 근거인지 읽지 못했다」) */
 function Evidence({ r, onRun, onProcess, act }: { r: EvidenceFact; onRun(id: string): void; onProcess(): void; act?: ReactNode }) {
   return (
     <EvidenceRow>
+      {r.note && <div className="ev-note" data-ui="근거 설명">{r.note}</div>}
       {r.run ? <TagButton line type="button" className="mono" data-ui="실행 칩" title={t('부록의 이 실행으로', 'Go to this run in the appendix')} onClick={() => onRun(r.run ?? '')}>{r.run}</TagButton>
         : r.kind === 'reason' ? <TextButton type="button" onClick={onProcess}>{t('3절 과정', 'Section 3, Process')}{r.ref ? ` · ${r.ref}` : ''}</TextButton>
           : r.ref && <span>{r.ref}</span>}
       {r.finding && <Tag line={!r.finding.against} caution={r.finding.against}>{r.finding.name}</Tag>}
-      {r.facts.length > 0 && <span>{r.facts.join(' · ')}</span>}
-      {r.note && <span className="muted">{r.note}</span>}
+      {r.facts.length > 0 && <span className="ev-facts">{r.facts.join(' · ')}</span>}
       {r.cautions.map((x) => <Tag key={x} caution>{x}</Tag>)}
       {r.tags.map((x) => <Tag key={x} line>{x}</Tag>)}
       {act}

@@ -65,7 +65,7 @@ export class AgentChats extends AgentChatsResume {
     const c: Stored = {
       id: link.opened?.id ?? this.newChatId(new Date(at)),
       rid: b.rid,
-      title: (b.title || b.text.split('\n')[0]!).trim().slice(0, 60), ...((!b.title || link.feedback) && { titleBy: 'line' as const }), // 첫 줄 · 피드백 원문 제목 (agentChatTitle.ts)
+      title: (b.title || b.text.split('\n')[0] || b.attach?.[0]?.label || t('첨부', 'Attachment')).trim().slice(0, 60), ...((!b.title || link.feedback) && { titleBy: 'line' as const }), // 첫 줄 · 피드백 원문 제목 (agentChatTitle.ts)
       agent: b.agent ?? 'claude-code',
       scope,
       write: st.write ?? 'notes',

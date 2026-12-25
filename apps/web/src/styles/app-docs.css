@@ -85,6 +85,12 @@
 .ad-next { margin: var(--sp-5) 0 0; }
 @media (max-width: 760px) { .ad-home { grid-template-columns: minmax(0, 1fr); } }
 
+/* 진행과 판단 (명세 133 PR 7) */
+.ad-judged { align-items: flex-start; }
+.ad-judged .btn { flex: none; }
+.ad-mine { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+@media (max-width: 760px) { .ad-judged { flex-wrap: wrap; } }
+
 /* 고치기와 승인 (명세 133 PR 5) */
 .ad-acts.is-next { margin-left: 0; }
 .ad-edit-head .crumb { flex: 0 1 auto; }
