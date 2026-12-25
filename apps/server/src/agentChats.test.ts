@@ -4,10 +4,11 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ChatScope } from '@rw/core/contract/agentChats'
 import { AgentChats, inList, briefFor, SANDBOX_BRIEF, describeStep, editOf, inScope, judge, promptFor, promptOf, scopeDir, sidePrompt, todosOf, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput, type Turn } from './agentChats.js'
+import { PLAN_NOT_SHOWN } from './planNotice.js'
 import { choicesOf, eventsOf, withoutDefault } from './agentRunner.js'
 import { buildApp } from './app.js'
 import { setUiSource } from './agentUiFiles.js'
-import { SharedChats } from './agentShare.js'
+import { shareItems, SharedChats } from './agentShare.js'
 import { ClaudeAccounts } from './claudeAccounts.js'
 import { fixture } from './testkit.js'
 
@@ -23,6 +24,12 @@ describe('모드', () => {
     expect(judge(ctx({ mode: 'plan' }), 'ExitPlanMode', { plan: '1. 읽기\n2. 고치기' })).toMatchObject({ kind: 'ask', plan: '1. 읽기\n2. 고치기' })
     expect(judge(ctx({ mode: 'plan', planOk: true }), `${W}edit_note`, edit)).toEqual({ kind: 'allow', claim: edit.file })
     expect(judge(ctx(), 'ExitPlanMode', { plan: 'x' }).kind).toBe('allow')
+    // 「계획」 권한이 아니면 카드 없이 지나가되, 사용자가 본 계획이 아니라고 에이전트에게 덧붙인다 (12/25 피드백: SDK는 「사용자가 승인했다」고 답한다)
+    for (const mode of ['edit', 'ask', 'auto'] as const) expect(judge(ctx({ mode }), 'ExitPlanMode', { plan: 'x' })).toEqual({ kind: 'allow', note: PLAN_NOT_SHOWN })
+    for (const scope of [{ kind: 'app' }, { kind: 'all' }] as const) expect(judge(ctx({ mode: 'auto', scope }), 'ExitPlanMode', { plan: 'x' })).toEqual({ kind: 'allow', note: PLAN_NOT_SHOWN })
+    expect(PLAN_NOT_SHOWN).toMatch(/did not show this plan to the user.*no one approved it/)
+    // 「계획」 권한에서 사용자가 카드로 승인한 뒤에는 덧붙이지 않는다
+    expect(judge(ctx({ mode: 'plan', planOk: true }), 'ExitPlanMode', { plan: 'x' })).toEqual({ kind: 'allow' })
     // 맥의 스킬은 묻지 않고 읽고, 커넥터 도구는 묻는다 (10/21 22:40)
     expect(judge(ctx(), 'Skill', { skill: 'my-skills:lean-check' }).kind).toBe('allow')
     expect(judge(ctx(), 'mcp__zotero__search', { q: 'x' })).toMatchObject({ kind: 'ask', key: 'mcp__zotero__search' })
@@ -45,6 +52,17 @@ describe('모드', () => {
     const p = promptOf('봐 줘', [{ kind: 'note', ref: 'workbench/notes/a/note.md', label: 'A' }, { kind: 'selection', ref: 'workbench/notes/a/note.md', label: '고른 글', text: '첫 줄\n둘째 줄' }])
     expect(p).toContain('note (read_note): workbench/notes/a/note.md (A)')
     expect(p).toContain('  > 둘째 줄')
+    // 앱이 붙인 지금 보는 문서 (12/25 피드백): 필요할 때만 읽기로 따로, 직접 붙인 것은 먼저 읽기로
+    const open = { kind: 'note' as const, ref: 'a.md', label: 'A', onScreen: true }
+    const seen = promptOf('봐 줘', [open])
+    expect(seen).toContain('read it only when the message needs it):\n- note (read_note): a.md (A)')
+    expect(seen).not.toContain('read these first')
+    expect(promptOf('봐 줘', [open, { kind: 'file', ref: 'b.py', label: 'b.py' }]))
+      .toMatch(/read these first[^\n]*\n- file \(Read\): b\.py\n\nOpen on the user's screen now[^\n]*\n- note \(read_note\): a\.md \(A\)$/)
+    // 같은 문서를 직접도 붙였으면 먼저 읽기 한 줄만
+    expect(promptOf('봐 줘', [open, { kind: 'note', ref: 'a.md', label: 'A' }])).toBe(promptOf('봐 줘', [{ kind: 'note', ref: 'a.md', label: 'A' }]))
+    // 다른 컴퓨터의 옛 버전은 모르는 칸이 있는 줄을 버린다: 올릴 때는 뺀다
+    expect(shareItems([{ kind: 'user', at: '2026-12-25T19:00', text: '봐 줘', attach: [open] }])).toEqual([{ kind: 'user', at: '2026-12-25T19:00', text: '봐 줘', attach: [{ kind: 'note', ref: 'a.md', label: 'A' }] }])
     // 그림 + 대화에서 찍은 위치 (12/18): 파일 줄 아래에 위치
     expect(promptOf('빼 줘', [{ kind: 'file', ref: 'out/a.png', label: 'a.png ①', text: 'box x 10-40%, y 20-30% from the top left' }]))
       .toContain('file (Read): out/a.png (a.png ①)\n  marked by the user: box x 10-40%, y 20-30% from the top left')
@@ -128,6 +146,20 @@ describe('허락 규칙', () => {
     expect(judge(ctx({ scope: all }), `${W}edit_note`, { project: 'proj', file: 'workbench/notes/x/note.md' }).kind).toBe('allow')
     expect(judge(ctx({ scope: all, write: 'read' }), `${W}edit_concept`, {}).kind).toBe('deny')
     expect(describeStep(ctx({ scope: all }), `${W}read_note`, { project: 'other', file: 'a.md' }).outside).toBeUndefined()
+  })
+  it('새 개념노트 new_concept (12/25): 개념노트 고치기(edit_concept)와 같게 판정한다', () => {
+    const all = { kind: 'all' as const }, also: ChatScope = { kind: 'project', also: ['two'] }
+    const cases: [Partial<PolicyCtx>, string][] = [
+      [{}, 'deny'], [{ scope: also }, 'deny'], [{ scope: { kind: 'app' } }, 'deny'], [{ write: 'read' }, 'deny'], [{ mode: 'plan' }, 'deny'],
+      [{ scope: all }, 'ask'], [{ scope: all, write: 'read' }, 'deny'],
+      [{ rid: '_library' }, 'allow'], [{ rid: '_library', mode: 'ask' }, 'ask'], [{ rid: '_library', write: 'read' }, 'deny'], [{ rid: '_library', mode: 'plan' }, 'deny'],
+    ]
+    for (const [o, kind] of cases) {
+      const made = judge(ctx(o), `${W}new_concept`, { title: 'Loss function' })
+      expect(made.kind, JSON.stringify(o)).toBe(kind)
+      expect(made.kind, JSON.stringify(o)).toBe(judge(ctx(o), `${W}edit_concept`, { id: 'Loss function' }).kind)
+    }
+    expect(judge(ctx({ scope: all }), `${W}new_concept`, { title: 'Loss function' })).toMatchObject({ kind: 'ask', once: true, summary: expect.stringContaining('Loss function') })
   })
   it('고른 프로젝트 여럿 (11/19): also 프로젝트는 고치고, 그 밖은 막고 central_help를 알려 준다', () => {
     const also: ChatScope = { kind: 'project', also: ['two'] }

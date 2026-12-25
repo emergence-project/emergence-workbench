@@ -15,15 +15,16 @@
  *   요약이 끝나면 대화의 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙인다(input.anchor, agentAnchor.ts, 중앙 대화는 빼고).
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { EXPLORE_AGENT, FILE_WRITE_TOOLS, MCP_NAME, type AgentRunner, type OneShot, type RunEvent, type RunInput, type Turn } from './agentChats.js'
+import { EXPLORE_AGENT, FILE_WRITE_TOOLS, MCP_NAME, PLAN_TOOL, type AgentRunner, type OneShot, type RunEvent, type RunInput, type Turn } from './agentChats.js'
 import { CHAT_EFFORTS, CLAUDE_START_MODEL, type ChatEffort, type ModelChoice } from '@rw/core/contract/agentChats'
 import { COMPACT_DEFAULTS, compactAtOf, compactWindowFor } from '@rw/core'
 import { defaultConfigDir } from './appKey.js'
 import { readRules, sandboxForRun } from './agentSandbox.js'
-import { leanDirFor, leanEnv } from './agentCache.js'
+import { cacheEnv, leanDirFor } from './agentCache.js'
 import { gitBoxEnv } from './gitBox.js'
 import { wallForRun } from './envFolders.js'
-import { shellRefused, wallHooks, wallLine } from './agentWallNotice.js'
+import { wallHooks, wallLine } from './agentWallNotice.js'
+import { shellRefused } from './envBlocked.js'
 import { claudeEnv, claudeExecutable, claudeRevision } from './ask.js'
 import { skillsPluginDir, userConnectors } from './agentExtras.js'
 import type { HookCallback, McpServerConfig } from '@anthropic-ai/claude-agent-sdk'
@@ -268,8 +269,9 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     const sandbox = await sandboxForRun(input, defaultConfigDir(), session, leanDir, planned)
     // 환경의 벽 (명세 138): 격리가 실제로 걸릴 때만. 셸은 sandbox가, 파일 도구는 아래의 읽기 벽과 앱의 판정이 같은 폴더로 막는다
     const wall = sandbox?.failIfUnavailable ? planned : undefined
-    input.onSandbox?.(!!sandbox, !!sandbox?.failIfUnavailable, wall)
-    const notice = wall && wallHooks(input.cwd, wall.open)
+    // 넷째 값: 이 격리가 쓰기를 막는 자리. 쓰기 도구의 판정이 같은 목록으로 막는다 (agentResearchWrite.ts)
+    input.onSandbox?.(!!sandbox, !!sandbox?.failIfUnavailable, wall, sandbox?.filesystem.denyWrite)
+    const notice = wall && wallHooks(input.cwd, wall.open, { kind: input.appChat ? 'app' : input.central ? 'central' : 'project', ...(input.onBlocked && { onBlocked: input.onBlocked }) })
     const q = query({
       prompt: prompt(),
       options: {
@@ -288,7 +290,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         // 맥의 Claude Code 커넥터(사용자 범위 MCP 서버)와 스킬 (10/21 22:40). 사용자 설정 파일은 여전히 읽지 않는다
         mcpServers: { ...Object.fromEntries(Object.entries(userConnectors(MCP_NAME)).filter(([n]) => input.connectors?.(n) ?? true)) as Record<string, McpServerConfig>, [MCP_NAME]: { type: 'sdk', name: MCP_NAME, instance: mcpFor(input.appChat, input.central, input.chat) } },
         ...(() => { const dir = skillsPluginDir(undefined, input.skillsRepo); return dir ? { plugins: [{ type: 'local' as const, path: dir }], skills: 'all' as const } : {} })(),
-        disallowedTools: [...(input.appChat ? [] : FILE_WRITE_TOOLS), ...readRules(defaultConfigDir(), input.appChat ? sandbox : undefined), ...(wall?.rules ?? [])],
+        // 파일 쓰기 도구: 앱 고치기 대화와, 격리가 실제로 걸린 쓰는 프로젝트 대화에만 준다 (명세 136). 고칠 자리는 앱의 판정이 정한다 (agentResearchWrite.ts)
+        disallowedTools: [...(input.appChat || (input.fileWrites && !input.central && input.write !== 'read' && sandbox?.failIfUnavailable) ? [] : FILE_WRITE_TOOLS), ...readRules(defaultConfigDir(), input.appChat ? sandbox : undefined), ...(wall?.rules ?? [])],
         allowedTools: SEARCH_TOOLS_ON,
         systemPrompt: { type: 'preset', preset: 'claude_code', append: input.brief },
         // 계획 먼저: SDK의 계획 모드로 시작하고, ExitPlanMode(계획 카드)를 허락하면 SDK가 보통 모드로 돌아온다. 고치기 허락은 늘 앱이 정한다
@@ -300,14 +303,15 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         // 앱 고치기 대화 (11/27 실험 about-hook): 읽거나 고친 파일을 구현으로 적은 소개 절의 요약 · 지킬 것을 한 번씩 건넨다
         // 요약 뒤 (12/1): 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙인다 (agentAnchor.ts)
         // 환경의 폴더 밖이라 막힌 답 (12/25 명세 138): 사용자가 어디에서 폴더를 더하는지 한 줄 덧붙인다 (agentWallNotice.ts)
-        ...((input.appChat || input.anchor || wall) && { hooks: {
-          ...((input.appChat || wall) && { PostToolUse: [
-            ...(input.appChat ? [{ matcher: 'Read|Edit|Write|MultiEdit', hooks: [aboutHook(input.cwd)] }, { matcher: FILE_WRITE_TOOLS.join('|'), hooks: [allowedHook(allowed)] }] : []),
-            ...(notice ? [notice.after] : []),
-          ] }),
+        // 카드 없이 지나간 계획 (12/25): 「계획」 권한이 아닌 대화의 ExitPlanMode 뒤에 사용자가 본 계획이 아니라고 덧붙인다 (planNotice.ts PLAN_NOT_SHOWN)
+        hooks: {
+          PostToolUse: [
+            ...(input.appChat ? [{ matcher: 'Read|Edit|Write|MultiEdit', hooks: [aboutHook(input.cwd)] }] : []),
+            { matcher: input.appChat ? [...FILE_WRITE_TOOLS, PLAN_TOOL].join('|') : PLAN_TOOL, hooks: [allowedHook(allowed)] },
+          ],
           ...(notice && { PreToolUse: [notice.before], PostToolUseFailure: [notice.after] }),
           ...(input.anchor && { SessionStart: [{ matcher: 'compact', hooks: [anchorHook(input.anchor)] }] }),
-        } }),
+        },
         // 하위 에이전트 안에서 물은 허락은 그 백그라운드 일에 잇는다 (agentJobs.ts)
         canUseTool: async (tool, toolInput, o) => {
           // 일 찾기는 보여 주기만을 위한 것: 여기서 오류가 나도 허락 판정은 그대로 간다
@@ -319,7 +323,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
           return d.allow ? { behavior: 'allow', updatedInput: d.input ?? toolInput } : { behavior: 'deny', message: d.message }
         },
         abortController,
-        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...gitIdentityEnv(), ...(sandbox && leanDir && leanEnv(leanDir)), ...input.env, ...gitBoxEnv(input.cwd, { ...claudeEnv(), ...input.env }), ...(wall?.temp && { CLAUDE_CODE_TMPDIR: wall.temp }) },
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...gitIdentityEnv(), ...(sandbox && leanDir && cacheEnv(leanDir)), ...input.env, ...gitBoxEnv(input.cwd, { ...claudeEnv(), ...input.env }), ...(wall?.temp && { CLAUDE_CODE_TMPDIR: wall.temp }) },
         ...executable(),
       },
     })
@@ -363,7 +367,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         for (const e of eventsOf(msg, context, input.compactWindow)) {
           // 로그인 만료를 Claude Code가 답 글로도 넘긴 것: 바로 뒤의 실패 결과가 안내로 보이므로 원문은 보이지 않는다
           if (e.type === 'text' && msg.error === 'authentication_failed' && isLoginExpired(e.text)) continue
-          if (wall && e.type === 'toolDone' && e.text && shellRefused(e.text)) { yield { ...e, text: `${e.text}\n${wallLine()}` }; continue }
+          if (wall && e.type === 'toolDone' && e.failed && e.text && shellRefused(e.text)) { yield { ...e, text: `${e.text}\n${wallLine()}` }; continue }
           if (e.type !== 'result') { yield e; continue }
           const expired = e.error && loginNotice(e.error, loginDir, true)
           if (expired) { told = true; e.error = expired }

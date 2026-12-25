@@ -6,7 +6,7 @@
 // 올리기는 기록 올리기와 같은 길(pathsync.ts: 그 파일만, GitHub 최신 위에, 이 컴퓨터의 브랜치를 옮겨 저절로 받기가 막히지 않게).
 import { commitExact } from './exactCommit.js'
 import { offDefaultBranch } from './gitsync.js'
-import { locate, publishPaths, type PathPublishResult } from './pathsync.js'
+import { locate, locateFile, publishPaths, type PathPublishResult } from './pathsync.js'
 import type { FileWrite } from './writeLog.js'
 import path from 'node:path'
 
@@ -20,9 +20,10 @@ export function agentAuthor(agent: string | undefined): { name: string; email: s
   return { name, email: `${slug}@agents.emergence-workbench` }
 }
 
-/** 이 파일이 든 git 저장소의 맨 위. 쓰기 전에 알아 둔다(쓴 차례 그대로 저장소 줄에 서게). git 밖이면 null */
-export async function repoTopOf(abs: string): Promise<string | null> {
+/** 이 파일이 든 git 저장소의 맨 위. 쓰기 전에 알아 둔다(쓴 차례 그대로 저장소 줄에 서게). git 밖이면 null. base = 그 파일을 담는 폴더: 그 안에 따로 있는 저장소의 파일이면 null */
+export async function repoTopOf(abs: string, base?: string): Promise<string | null> {
   if (!abs || !path.isAbsolute(abs)) return null
+  if (base) return (await locateFile(base, abs))?.top ?? null
   try { return (await locate(path.dirname(abs))).top } catch { return null }
 }
 

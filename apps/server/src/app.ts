@@ -38,6 +38,7 @@ import { registerAbout } from './routes/about.js'
 import { registerAgentEnvironments } from './routes/agentEnvironments.js'
 import { registerEnvFolders } from './routes/envFolders.js'
 import { registerAppDocs } from './routes/appDocs.js'
+import { registerAppEntrust } from './routes/entrust.js'
 import { setWorkPlaces } from './devStatus.js'
 import { registerProtectedEdit } from './routes/protectedEdit.js'
 import { registerRules } from './routes/rules.js'
@@ -74,6 +75,7 @@ import { registerTex } from './routes/tex.js'
 import { setUserLatexFilesDir } from './latexFiles.js'
 import { registerNetwork } from './routes/network.js'
 import { registerNoteTrash } from './routes/noteTrash.js'
+import { registerWriteCopies } from './routes/writeCopies.js'
 import { registerDocs } from './routes/docs.js'
 import { registerSearch } from './routes/search.js'
 import { registerLearn } from './routes/learn.js'
@@ -532,6 +534,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerTex(app, ctx)
   registerNetwork(app, ctx)
   registerNoteTrash(app, ctx)
+  registerWriteCopies(app, ctx)
   registerDocs(app, ctx)
   registerSearch(app, ctx)
   registerLearn(app, ctx)
@@ -554,6 +557,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   const mainWork = opts.agentApp ?? (opts.appRepo && !outsideApp(opts) ? appWorktrees(opts.appRepo.root, path.join(opts.configDir, 'agent-worktrees'), opts.personalDir) : undefined)
   // 앱 문서의 고치기 · 승인. 승인을 취소한 명세의 PR을 막는 합치기를 돌려준다: 아래의 대화들은 그것을 쓴다
   const appWork = registerAppDocs(app, ctx, feedbackDir ? () => listAllFeedback(feedbackDir).filter((e) => agentTurns(e).length).length : undefined, mainWork)
+  registerAppEntrust(app, ctx, mainWork)
   registerProtectedEdit(app, opts.configDir, appWork)
   registerAgentGuideCard(app, registerAgentChats(app, ctx, opts.agentRunner, appWork, otherWork), ctx)
   registerAgentHooks(app, ctx)

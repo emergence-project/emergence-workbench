@@ -216,7 +216,7 @@ function staleLines(c: WorkHost, w: WorkNote, env: WorkEnv): string[] {
   return [
     ...(loose.length ? [`In no work item yet: ${loose.slice(-8).map((it) => `${refOf(it.at)} "${clip(it.text, 60)}"`).join('; ')}${loose.length > 8 ? ` (and ${loose.length - 8} earlier)` : ''}`] : []),
     ...items,
-    ...(turns ? [`${turns} turn${turns > 1 ? 's' : ''} ended without confirming the work description`] : []),
+    ...(turns ? [`${turns} turn${turns > 1 ? 's' : ''} ended without confirming the work list`] : []),
   ]
 }
 
@@ -302,6 +302,6 @@ export function workReply(c: WorkHost, w: WorkNote, env: WorkEnv, notes: string[
     ...left0.map((x) => `- ${x.id} [${x.stage}] ${clip(x.title, 60)}`),
     ...(done ? [`(${done} done or handed over)`] : []),
     ...notes.map((n) => `Note: ${n}`),
-    ...(left.length ? ['Still behind:', ...left.map((l) => `- ${l}`)] : ['The work description is up to date.']),
+    ...(left.length ? ['Still behind:', ...left.map((l) => `- ${l}`)] : ['The work list is up to date.']),
   ].join('\n')
 }

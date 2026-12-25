@@ -16,6 +16,7 @@ import { asksMe, inBackground, isUnseen, myTurn, shownState, useSeen } from './a
 import { flash } from './flash'
 import { appInView } from './bannerQueue'
 import { armSound, claimSound, newlyAsks, soundForUser, soundPlan } from './chatSound'
+import { askNotifyPermission, notifyPermission, probeDesktopNotify, showOsNotice } from './osNotify'
 import { AgentChip } from './AgentPick'
 import { isClaude } from './agentKind'
 import { ChatMark } from './PlaceMark'
@@ -207,11 +208,11 @@ const NOTIFY_KEY = 'rw-agent-notify'
 /** 대화 알림을 켰는가 (설정 › 에이전트, 기본 켬) */
 export const notifyOn = () => store.get<boolean>(NOTIFY_KEY, true)
 export const setNotifyOn = (v: boolean) => store.set(NOTIFY_KEY, v)
-/** 맥(브라우저)이 알림을 허락했는가: granted · denied · default(아직 묻지 않음) · none(알림이 없는 곳) */
-export const notifyPermission = (): NotificationPermission | 'none' => (typeof Notification === 'undefined' ? 'none' : Notification.permission)
+/** 알림을 띄울 수 있는가 · 맥 앱 창인가 · 알림을 띄우는 길은 osNotify.ts 한 곳 (브라우저 Notification, 맥 앱 창은 Tauri 알림 플러그인, 12/25) */
+export { inDesktopWindow, notifyPermission } from './osNotify'
 /** 알림 허락을 묻는다 (누르는 때에만 물을 수 있다: 보내기 · 설정의 버튼) */
 export function askNotify(): void {
-  if (notifyOn() && notifyPermission() === 'default') void Notification.requestPermission()
+  if (notifyOn()) void askNotifyPermission()
 }
 
 /** 알릴 바뀜: 일하던(돌거나 기다리거나 줄 선) 대화가 내 차례(허락 · 계획) · 끝남 · 오류로. 알리지 않으면 null */
@@ -229,7 +230,8 @@ export function useAgentNotify(): void {
   const list = useChatList().data?.chats
   const last = useRef<Map<string, ChatState> | null>(null)
   const askedBefore = useRef<Map<string, boolean> | null>(null)
-  useEffect(armSound, [])
+  // 맥 앱 창이면 알림 플러그인이 있는지 먼저 확인한다 (확인 전에는 알리지 않는다)
+  useEffect(() => { armSound(); void probeDesktopNotify() }, [])
   useEffect(() => {
     if (!list) return
     const before = last.current
@@ -245,10 +247,7 @@ export function useAgentNotify(): void {
     if (sound.chime) void soundForUser()
     for (const { c, why } of news) {
       const silent = !(sound.loud.has(c.id) && claimSound())
-      const show = (body: string) => {
-        const n = new Notification(c.title, { body, tag: `agent-${c.id}`, silent })
-        n.onclick = () => { window.focus(); go({ page: 'agent', id: c.id }); n.close() }
-      }
+      const show = (body: string) => { showOsNotice({ title: c.title, body, tag: `agent-${c.id}`, silent, onClick: () => go({ page: 'agent', id: c.id }) }) }
       // 답을 마쳤으면 마지막 글 앞부분을 함께
       if (c.state !== 'idle') { show(why); continue }
       agentChatsApi.get(c.id).then((chat) => {

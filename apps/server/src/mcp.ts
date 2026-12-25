@@ -1,7 +1,7 @@
 // 에이전트용 입구 (MCP, 읽기 단계 A): Claude Code · Codex가 앱의 서버 API를 거쳐 프로젝트를 읽는다.
 // 파일을 직접 읽거나 쓰지 않고 맥에서 도는 앱 서버(127.0.0.1)만 부른다. 그래서 화면과 같은 규칙과 hash를 쓴다.
 // 강점 강화 계획(2026-10-08)의 A단계. 쓰기 도구는 노트 · 개념노트 고치기(edit_note · edit_concept, 10/8 에이전트 고침 검토), 질문에 답하기(answer_record, 10/15), 사용자에게 묻는 기록 남기기(add_record, 10/15),
-// 맡긴 일 만들기 · 보고(add_task · report_task)와 일지(add_journal, 10/21: 에이전트가 workbench 파일을 직접 고치지 않게). 등록은 docs/agent-mcp.md
+// 맡긴 일 만들기 · 보고(add_task · report_task)와 일지(add_journal, 10/21: 에이전트가 workbench 파일을 직접 고치지 않게). 등록은 docs/guides/agent-mcp.md
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -24,6 +24,7 @@ import { connOf, installedPlugins, SERVER_PLUGINS, type ServerPlugin } from './p
 import { researchSafety, SAFETY, SAFETY_APP, instructionsFor } from './mcpInstructions.js'
 import type { McpOptions } from './mcpOptions.js'
 import { hideWrites } from './mcpResearchWrites.js'
+import { registerEnvAsk } from './mcpEnvAsk.js'
 import { hideForAsked } from './agentAskedTools.js'
 import { KEY_HEADER, serverTarget } from './appKey.js'
 import type { Changes } from '@rw/core/contract/changes'
@@ -490,12 +491,12 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     return put.ok ? text(`Created: ${JSON.stringify(made)} in topics ${ids.join(', ')}`) : text(`Created: ${JSON.stringify(made)}, but the topics were not set: ${put.error.content[0]?.text ?? ""}`)
   })
 
-  registerConceptEdit(server, { post: (url, payload) => post(base, f, url, payload), write, edits, approved, summary, w })
+  registerConceptEdit(server, { post: (u, p) => post(base, f, u, p), write, edits, approved, summary, w, agentOf, chat: opts.chat ?? opts.appChat })
 
   registerChatTools(server, { opts: { ...opts, plugins }, post: (url, payload) => post(base, f, url, payload), get: (url) => get(base, f, url), call, ro })
   if (opts.central || (opts.chat && !opts.appChat)) registerGuideTool(server, (url, payload) => post(base, f, url, payload), opts.central ? undefined : opts.chat)
-  // 작업 설명 work_note (12/24 명세 127 PR 2): 중앙과 앱 안 대화에. wake_later처럼 대화 기록만 고친다
-  registerWorkFor(server, (url, payload) => post(base, f, url, payload), opts)
+  // 작업 설명 work_note (12/24 명세 127 PR 2) · 폴더 청하기 env_request (명세 138): 중앙과 앱 안 대화에. wake_later처럼 대화 기록만 고친다
+  for (const register of [registerWorkFor, registerEnvAsk]) register(server, (url, payload) => post(base, f, url, payload), opts)
   // 대화 종류마다 필요한 도구만 (12/5): 판정이 늘 막는 연구 쓰기 도구는 목록에도 없다
   hideWrites(server, { research: !!(opts.appChat || opts.central), notes: !!opts.notesOff })
   if (opts.asked) hideForAsked(server, opts.asked)

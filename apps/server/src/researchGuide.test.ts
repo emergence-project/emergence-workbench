@@ -13,6 +13,7 @@ import { agentGuide } from './agentGuide.js'
 import { noteToolsOn } from './agentNoteTools.js'
 import { appBriefFor, briefFor } from './agentPrompts.js'
 import { centralBrief } from './centralBrief.js'
+import { MORE } from './envFolders.js'
 import { createMcpServer } from './mcp.js'
 import { SAFETY, SAFETY_APP } from './mcpInstructions.js'
 import type { McpOptions } from './mcpOptions.js'
@@ -54,6 +55,13 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
     const own = received('project', { configDir, boxed: true, appBoxed: false, devReport: false, project: { id: id === LIBRARY_RID ? id : 'pqzid', title: 'QZTITLE', repo } }).system.replaceAll('QZTITLE', '').replaceAll('pqzid', '')
     expect(own).toContain('##### 물음') // 답 · 물음 양식도 넣어서 잰다
     expect([...own].length).toBeLessThanOrEqual(5000)
+  })
+
+  it.each(IDS)('격리된 대화에는 다른 프로젝트 · 앱 코드를 경로 목록 없이 한 문장으로만 알린다: %s', (id) => {
+    const folders = () => ({ read: [], write: [], files: [], more: ['/other'] })
+    const own = received('project', { configDir, boxed: true, appBoxed: false, devReport: false, folders, project: { id: id === LIBRARY_RID ? id : 'pqzid', title: 'QZTITLE', repo } }).system.replaceAll('QZTITLE', '').replaceAll('pqzid', '')
+    expect(own).toContain(MORE); expect(own).not.toContain('/other')
+    expect(MORE.length).toBeLessThan(170)
   })
 
   it.each(IDS)('C3 앱이 정하는 넷이 있고, 앱 개발의 PR 규칙은 없다: %s', (id) => {
@@ -112,6 +120,10 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
   // 줄이기 전(d730074f)의 코드에서 뽑은 해시. 중앙 · 토론 · 앱 개발의 글을 뜻하고 바꿨으면 새 값으로 고친다
   // first: #1598이 고위험 목록에 앱 문서 파일을 더해 중앙의 첫 안내가 바뀜 (12/25)
   // first: 명세 133 PR 7이 중앙의 첫 안내에 「판단」 한 줄을, 고위험 목록에 파일을 더함 (12/25)
+  // first: #1622가 고위험 목록(관문)에 appLocalChecks.ts를 더함 (12/25)
+  // debate · first: 명세 138 PR 2가 격리 안내의 막혔을 때 한 문장을 바꿈 (12/25)
+  // central · app · first: 「작업 설명」을 「작업 목록」으로 부르며 안내의 work description을 work list로 바꿈 (12/25 사용자 결정)
+  // central · debate · app · first: 에이전트 제안의 안내 한 줄에서 수 한도를 빼고 제안 기준을 가리킴 (12/25)
   it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
     const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
     const each = [true, false].flatMap((boxed) => (['read', 'notes'] as const).map((write) => ({ boxed, write, guide: 'G' })))
@@ -123,7 +135,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       first: hash([centralBrief(true, true), centralBrief(false, false)]),
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
-      central: '0dc9a30aed23110a', debate: 'a5ed627e2ff05984', app: 'c2447ca71ffe8176', first: 'cd9b8fc026ea547a',
+      central: '13772de59baca8f9', debate: '711b11530af7c336', app: '8a87eb392389442a', first: 'a348b6f8ad1ad281',
       mcpCentral: 'f8f8a6afc8c19398', mcpApp: '072c6d9e1b9272b2', mcpDebate: '9a5ca12ac089d90b', safety: '9dad36a0b88a06cc',
     })
   })

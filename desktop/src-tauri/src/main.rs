@@ -6,6 +6,7 @@
 //   그래서 같은 컴퓨터의 다른 사용자 계정이 켜 둔 앱이나 이 포트를 먼저 잡은 프로그램을 내 창이 열지 않는다(11/8 점검).
 // 창은 먼저 loading/index.html을 띄워 서버가 답할 때까지 기다린 뒤 서버 화면으로 넘어간다(묶은 서버면 /__open으로 열쇠를 건네고).
 // 서버 밖 주소(논문 링크, GitHub 등)는 창 안에서도, 새 창으로도 열지 않고 기본 브라우저로 보낸다. 다만 설정 › 기기 관리에서 서버로 정한 다른 컴퓨터의 화면은 창 안에서 연다(11/30 「서버에서 열기」).
+// 대화가 나를 기다리는데 창을 보고 있지 않으면 맥 알림을 띄운다(12/25): 앱의 명령 둘(notify.rs)을 이 컴퓨터 앱 서버의 앱 화면에서만 받고, 플러그인은 Rust에서 부른다.
 // 창 크기 · 자리는 window-state가, 마지막에 보던 화면은 last-url 파일이 기억한다. 메뉴는 맥 표준 메뉴에 설정 · 업데이트 · 새로 고침을 더한 것.
 // 윈도우: 서비스가 없어 늘 묶은 서버를 쓴다(node/node.exe, 콘솔 창 없이). 메뉴는 파일 · 보기 둘(편집 단축키는 창이 스스로 처리한다).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -21,7 +22,10 @@ use tauri::menu::AboutMetadata;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry};
+use tauri_plugin_notification::NotificationExt;
 use url::Url;
+
+mod notify;
 
 /// 맥 서비스의 서버 주소. scripts/open-app.sh · service.sh와 같다. 설치 파일로 깐 앱은 켤 때마다 빈 포트를 고른다
 const SERVICE_PORT: u16 = 5174;
@@ -216,6 +220,15 @@ fn allows_server_page(url: &Url, cached: Option<String>, fresh: impl FnOnce() ->
         return false;
     }
     is_server_page(url, cached.as_deref()) || is_server_page(url, fresh().as_deref())
+}
+
+/// 맥 알림을 누르면 창을 앞으로 (브라우저의 알림을 눌렀을 때 window.focus()와 같은 몫. 그 대화로 넘어가는 것은 아직 브라우저에서만)
+fn focus_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
 }
 
 fn remember_page(window: &WebviewWindow) {
@@ -498,6 +511,9 @@ fn wake_server() {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_window_state::Builder::default().build())
+        // 맥 알림 (12/25): 화면(apps/web/src/osNotify.ts)은 플러그인 명령이 아니라 앱의 명령 둘만 부른다. 여는 곳은 notify::capability
+        .plugin(tauri_plugin_notification::init())
+        .invoke_handler(tauri::generate_handler![notify::notify_permission, notify::notify_waiting])
         .menu(app_menu)
         .on_menu_event(|app, event| {
             if event.id().as_ref() == "quit" {
@@ -540,6 +556,11 @@ fn main() {
             let standalone = bundled.is_some();
             let script = resume_script(app.handle(), server.port, server.key.as_deref());
             watch_server_page(server.port, server.key.clone());
+            app.add_capability(notify::capability(server.port))?;
+            // 누르면 창을 앞으로. 처리기가 있으면 플러그인은 맥 · 윈도우에서 알림마다 답을 기다리는 스레드 하나를 쓴다:
+            // notify_waiting이 1초에 하나로 막으므로 늘어나는 수에 한도가 있다(12/25 검토 Low)
+            let handle = app.handle().clone();
+            let _ = app.notification().on_action(move |_| focus_main(&handle));
             let _ = SERVER.set(server);
             app.manage(BundledServer(Mutex::new(bundled)));
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))

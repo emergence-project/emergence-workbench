@@ -28,7 +28,7 @@ interface State {
 }
 
 const short = (c: string) => c.slice(0, 7)
-/** 내려받는 앱의 설치 파일이 있는 곳 (docs/install-windows.md) */
+/** 내려받는 앱의 설치 파일이 있는 곳 (docs/guides/install-windows.md) */
 export const RELEASES = 'https://github.com/emergence-project/emergence-workbench/releases/latest'
 
 /*

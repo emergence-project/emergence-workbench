@@ -24,6 +24,8 @@ export const ClaudeAccountRow = z.object({
   /** 로그인한 것이 무엇으로 청구되나 (계정 폴더의 .claude.json에서 읽음): console = 콘솔(선불 크레딧 · API 사용량), subscription = Claude 구독. 모르면 없음.
    *  콘솔로 더했는데 subscription이면 콘솔 로그인 화면이 구독 조직으로 이어진 것이다(11/30 맥 시험) */
   billing: z.enum(['console', 'subscription']).optional(),
+  /** 쓴 만큼 돈을 낼 수 있거나 확인하지 못했으면 그 이유 (콘솔 · API 키 · 추가 사용량). 사용자는 고를 수 있고, 앱과 에이전트는 고르지 않는다 */
+  cost: z.string().optional(),
   /** 콘솔 계정의 이번 달 추정 지출(달러, SDK total_cost_usd가 세션마다 늘어난 만큼의 합)과 사용자가 적은 월 한도(달러). 정확한 값은 콘솔 */
   spend: z.object({ month: z.string(), usd: z.number(), limit: z.number().optional() }).strict().optional(),
   /** 5시간 · 이번 주 한도를 얼마 썼나 (%, 다시 차는 시각). 그 에이전트가 남긴 마지막 사용 정보에서, 못 읽으면 없음 (11/20 시안 4절) */

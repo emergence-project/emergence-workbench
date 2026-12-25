@@ -14,7 +14,7 @@ import { ChatNow, Clash, EdField, editFieldName, LegacyNote, MineMark, NewVersio
 import { draftChanged, draftEdit, draftOf, editProblem, isLegacy, reportView, versionOf, type EditField, type ReportDraft } from './feedbackSpec'
 import { useCmdEnter } from './cmdEnter'
 import { draftMap } from './unsent'
-import { confirmOnly, GATE_STAGES, LEAD_ASK, primaryOf, STAGES, stageOf, type RowState } from './feedbackRowState'
+import { APP_STAGE, confirmOnly, GATE_STAGES, LEAD_ASK, PASSED_TIP, passedLabel, primaryOf, STAGES, stageDone, stageOf, type RowState } from './feedbackRowState'
 import { jumpToFeedbackTarget } from './feedbackJump'
 import { feedbackKindName as kindName } from './feedbackTags'
 import { plural, shown, t } from './i18n'
@@ -39,10 +39,12 @@ function StageLine({ e, row }: { e: FeedbackItem; row: RowState }) {
   const stage = stageOf(e, row)
   if (!stage) return null
   const pale = confirmOnly(row)
+  const part = partlyDone(e)
   return (
     <ol className="fbp-stages" data-ui="단계 줄" aria-label={t('단계', 'Stages')}>
       {STAGES.map((s, i) => (
-        <li key={s} className={`${i < stage.now ? 'st-done' : i === stage.now ? `st-now${stage.mine ? (pale ? ' st-mine st-pale' : ' st-mine') : ''}` : ''}${GATE_STAGES.includes(i) ? ' st-gate' : ''}`} aria-current={i === stage.now ? 'step' : undefined}>{i === stage.now && stage.mine && <span className={pale ? 'turn-dot pale' : 'turn-dot'} />}{i === stage.now && row.state === '일부 반영' ? `${t('일부 반영', 'Partly done')} ${row.extra}` : STAGE_NAME[s]}</li>
+        <li key={s} title={i === APP_STAGE && i < stage.now && !stageDone(e, stage, i) ? t('변경사항이 아직 이 앱에 들어 있지 않거나 알 수 없습니다', 'The fix is not in this app yet, or it is not known') : undefined}
+          className={`${stageDone(e, stage, i) ? 'st-done' : i === stage.now ? `st-now${stage.mine ? (pale ? ' st-mine st-pale' : ' st-mine') : ''}` : ''}${GATE_STAGES.includes(i) ? ' st-gate' : ''}`} aria-current={i === stage.now ? 'step' : undefined}>{i === stage.now && stage.mine && <span className={pale ? 'turn-dot pale' : 'turn-dot'} />}{i === stage.now && row.state === '일부 반영' && part ? <span title={PASSED_TIP}>{`${t('일부 반영', 'Partly done')} · ${passedLabel(part)}`}</span> : STAGE_NAME[s]}</li>
       ))}
     </ol>
   )
@@ -56,7 +58,9 @@ function Lead({ e, row }: { e: FeedbackItem; row: RowState }) {
   const part = row.state === '일부 반영' ? partlyDone(e) : undefined
   const say = part ? t(`완료 조건 ${part.total}개 가운데 ${part.total - part.met}개가 남아 아직 닫을 수 없습니다. 진행하면 에이전트가 남은 것을 마저 합니다.`, `${part.total - part.met} of ${part.total} done conditions are left, so it cannot be closed yet. Go ahead and the agent finishes the rest.`)
     : row.state === '진행 승인' ?t('아직 아무것도 만들지 않았습니다. 이대로 진행하면 만들기 시작합니다.', 'Nothing is built yet. Go ahead and the agent starts building.')
-    : row.state === '반영 확인' ? (e.inApp === false ? t('고친 코드가 아직 이 앱에 없습니다. 업데이트한 뒤 앱에서 확인하세요.', 'The fix is not in this app yet. Update, then check it in the app.') : t('고친 것이 앱에 들어갔습니다. 앱에서 보고 맞으면 닫습니다.', 'The fix is in the app. Check it there and close it if it is right.'))
+    : row.state === '반영 확인' ? (e.inApp === false ? t('고친 코드가 아직 이 앱에 없습니다. 업데이트한 뒤 앱에서 확인하세요.', 'The fix is not in this app yet. Update, then check it in the app.')
+      // 들어 있는지 모르면 들어갔다고 하지 않는다: 단계 줄 「앱에 반영」의 ✓와 같은 규칙 (12/25)
+      : e.inApp === true ? t('변경사항이 앱에 들어갔습니다. 앱에서 보고 맞으면 닫습니다.', 'The fix is in the app. Check it there and close it if it is right.') : t('앱에서 보고 맞으면 닫습니다.', 'Check it in the app and close it if it is right.'))
       : row.state === '답 확인' ? t('답을 읽고 맞으면 닫습니다.', 'Read the answer and close it if it is right.')
         : isCentralAsk(e.status) ? t('중앙 대화가 남긴 글이 말씀하신 뜻과 맞나요? 맞으면 진행, 아니면 중단으로 알려 주세요.', 'Does the text the central conversation left match what you meant? Proceed if so, or Stop.') : t('아래 「정할 것」에 답해 주세요.', 'Answer “To decide” below.')
   return <p className="fbp-lead" data-ui="첫 줄 물음"><b className={confirmOnly(row) ? 'pale' : undefined}>{q}</b> {say}</p>

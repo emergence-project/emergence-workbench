@@ -3,12 +3,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { branchAgent, sameSpec } from '@rw/core'
 import { AgentPanel, NewChat } from '../AgentChats'
 import { ChatLineDot, useChatList } from '../AgentChatParts'
-import { APP_RID, appDocsApi, appSpecsApi, type AppDocWrite, type ChatRow, type SpecClaim, type SpecClaims } from '../api'
+import { APP_RID, appDocsApi, appSpecsApi, type AppDocCourse, type AppDocWrite, type ChatRow, type SpecClaim, type SpecClaims } from '../api'
 import type { AutoDoc } from '../ChatChips'
 import { relativeTime } from '../format'
 import { t } from '../i18n'
 import { Icon } from '../icons'
 import { Button, TextButton } from '../parts/Button'
+import { Select } from '../parts/Select'
 import { Sheet } from '../phone/Sheet'
 import { qk } from '../queries'
 import { go } from '../router'
@@ -59,23 +60,33 @@ export function AgentLines({ claims, chats }: { claims: SpecClaim[]; chats: Chat
   return <span className="ad-holders">{claims.map((c) => <span key={c.pr} className="ad-holder"><Holder claim={c} chats={chats} />{claims.length > 1 && <span className="muted">{c.unit ?? `#${c.pr}`}</span>}</span>)}</span>
 }
 
-/** 이 명세에 할 수 있는 맡기기. take = 맡은 이도 열린 PR도 없음, over = 멈춘 PR을 이어받음. 목록을 아직 모르거나 GitHub을 읽지 못했으면 없다 */
-export function takeOf(row: SpecRow | undefined, claims: SpecClaims | undefined): { kind: 'take' } | { kind: 'over'; claim: SpecClaim } | null {
+type Unit = { id: string; name: string | null }
+/** 명세에 적힌 조각 가운데 PR이 없는 것 (서버 spec-progress.mjs의 「기다림」 줄). 서버의 조각 id는 「2a」 꼴이고, PR의 `명세:` 줄과 맡은 일은 「PR 2a」 꼴이라 그 꼴로 만든다 (서버 entrustPick.ts와 같게) */
+export const freeUnits = (course: Pick<AppDocCourse, 'units'> | null | undefined): Unit[] => (course?.units ?? []).flatMap((u) => (u.state === 'wait' && u.units[0] ? [{ id: `PR ${u.units[0]}`, name: u.name }] : []))
+/**
+ * 이 명세에 할 수 있는 맡기기 (명세 133 「잇는 규칙」). take = 맡길 조각이 남음 (units = 고를 조각들. 조각을 적지 않은 명세는 비어 있고, 맡은 이가 없을 때만 맡긴다),
+ * over = 멈춘 PR을 이어받음. 다른 조각에 열린 PR이 있어도 남은 조각은 맡긴다. 조각을 적지 않은 PR은 명세 전체를 맡은 것으로 본다. 목록을 아직 모르거나 GitHub을 읽지 못했으면 없다
+ */
+export function takeOf(row: SpecRow | undefined, claims: SpecClaims | undefined, units: Unit[] = []): { kind: 'take'; units: Unit[] } | { kind: 'over'; claim: SpecClaim } | null {
   const s = row?.spec
   if (!row || !claims?.at || s?.kind !== 'spec' || !row.trusted || row.sources.length > 0 || !s.approved || s.design || s.archived || row.state === '확인 기다림' || row.state === '완료') return null
   const mine = claimsOn(claims, row.path), stalled = mine.find((c) => c.stalled)
   if (stalled) return { kind: 'over', claim: stalled }
-  return mine.length || claims.error ? null : { kind: 'take' }
+  if (claims.error) return null
+  const free = units.filter((u) => !mine.some((c) => c.unit === u.id))
+  return mine.length && (!free.length || mine.some((c) => !c.unit)) ? null : { kind: 'take', units: free }
 }
 
-export function TakeButton({ row, claims, onTaken }: { row: SpecRow | undefined; claims: SpecClaims | undefined; onTaken(chat: string): void }) {
-  const client = useQueryClient(), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null)
-  const act = takeOf(row, claims)
+export function TakeButton({ row, claims, units, onTaken }: { row: SpecRow | undefined; claims: SpecClaims | undefined; /** PR이 없는 조각 (freeUnits) */ units?: Unit[]; onTaken(chat: string): void }) {
+  const client = useQueryClient(), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [picked, pick] = useState('')
+  const act = takeOf(row, claims, units)
   if (!act || !row) return null
+  // 조각이 둘 이상이면 고른다. 고르지 않으면 첫 조각
+  const free = act.kind === 'take' ? act.units : [], unit = act.kind === 'over' ? act.claim.unit : (free.find((u) => u.id === picked) ?? free[0])?.id
   const take = async () => {
     setBusy(true); setError(null)
     try {
-      const { chat } = await appSpecsApi.take({ spec: row.path, ...(act.kind === 'over' && { branch: act.claim.branch, ...(act.claim.unit && { unit: act.claim.unit }) }) })
+      const { chat } = await appSpecsApi.take({ spec: row.path, ...(act.kind === 'over' && { branch: act.claim.branch }), ...(unit && { unit }) })
       await Promise.all([qk.agentChatLists, qk.specClaims].map((queryKey) => client.invalidateQueries({ queryKey })))
       void client.invalidateQueries({ queryKey: qk.appDocs })
       onTaken(chat.id)
@@ -83,8 +94,9 @@ export function TakeButton({ row, claims, onTaken }: { row: SpecRow | undefined;
   }
   return <>
     {error && <span className="ad-take-error" role="alert" title={error}>{error}</span>}
+    {free.length > 1 && <Select mini data-ui="맡길 조각" aria-label={t('맡길 조각', 'Part to give')} value={unit} disabled={busy} onChange={(e) => pick(e.target.value)}>{free.map((u) => <option key={u.id} value={u.id}>{[u.id, u.name].filter(Boolean).join(' · ')}</option>)}</Select>}
     <Button sm data-ui={act.kind === 'over' ? '이어받기' : '에이전트에게 맡기기'} disabled={busy} onClick={() => void take()}
-      title={act.kind === 'over' ? t(`사흘 넘게 멈춘 PR #${act.claim.pr}을 앱 수정 대화가 이어받습니다`, `An app repair chat takes over PR #${act.claim.pr}, which has not moved for three days`) : t('앱 수정 대화를 열고 초안 PR을 먼저 만듭니다', 'Opens an app repair chat and a draft PR first')}>
+      title={act.kind === 'over' ? t(`사흘 넘게 멈춘 PR #${act.claim.pr}을 앱 수정 대화가 이어받습니다`, `An app repair chat takes over PR #${act.claim.pr}, which has not moved for three days`) : unit ? t(`앱 수정 대화를 열고 「${unit}」의 초안 PR을 먼저 만듭니다`, `Opens an app repair chat and a draft PR for "${unit}" first`) : t('앱 수정 대화를 열고 초안 PR을 먼저 만듭니다', 'Opens an app repair chat and a draft PR first')}>
       {busy ? t('여는 중…', 'Opening…') : act.kind === 'over' ? t('이어받기', 'Take over') : t('에이전트에게 맡기기', 'Give to an agent')}
     </Button>
   </>
@@ -116,10 +128,10 @@ export function useDocAgent(admin: boolean, doc: AutoDoc | undefined, onSaved: (
 }
 
 /** 폰의 「대화」: 오른쪽 레일이 없어 글의 머리에 둔다. 맡은 대화가 있으면 그 대화로, 없으면 이 글을 붙인 새 대화의 입력란을 시트로 연다 */
-export function DocTalkButton({ doc, claims, chats }: { doc: AutoDoc; claims: SpecClaims | undefined; chats: ChatRow[] | undefined }) {
+export function DocTalkButton({ doc, claims, chats, name }: { doc: AutoDoc; claims: SpecClaims | undefined; chats: ChatRow[] | undefined; /** 단추의 이름. 없으면 「대화」 (물음 화면에서는 「대화로 답하기」) */ name?: string }) {
   const [on, set] = useState(false), mine = claimsOn(claims, doc.file), held = heldChat(mine, chats)
   return <>
-    <Button sm data-ui="글의 대화" onClick={() => (held ? go({ page: 'agent', id: held }) : set(true))}>{t('대화', 'Chat')}</Button>
+    <Button sm data-ui="글의 대화" onClick={() => (held ? go({ page: 'agent', id: held }) : set(true))}>{name ?? t('대화', 'Chat')}</Button>
     {on && <Sheet head={t('이 글로 새 대화', 'New conversation about this doc')} ui="글의 새 대화" onClose={() => set(false)}>
       {outsideNote(mine)}
       <NewChat rid={APP_RID} note={doc} onCreated={(c) => go({ page: 'agent', id: c.id })} />

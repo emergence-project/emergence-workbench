@@ -12,7 +12,7 @@
 //   4. (--launch) 묶은 서버를 빈 집 폴더로 켜 보는 desktop-smoke.mjs를 그 묶음에 돌린다.
 //      맥에서 trusted면 내려받은 것처럼 격리 표시(com.apple.quarantine)를 붙인 사본으로 돌린다 (계약 1 · 7).
 //      trusted가 아니면 원본으로 돌리고, 격리 표시 사본으로 한 번 더 돌려 참고 줄(관문을 막지 않음)로 적는다:
-//      공증 전 묶음의 네이티브 부품을 받은 맥이 막는지 보는 자리다 (사람은 「그래도 열기」로 앱을 연다, docs/install-mac.md)
+//      공증 전 묶음의 네이티브 부품을 받은 맥이 막는지 보는 자리다 (사람은 「그래도 열기」로 앱을 연다, docs/guides/install-mac.md)
 //      이 기계가 그 칩을 돌릴 수 없을 때(arm64 기계에 Rosetta가 없는 x64)만 건너뛰고, 그 밖의 실패는 모두 관문 실패다
 // 결과를 표로 알리고(GitHub이면 작업 요약에도) --out에 JSON으로 남긴다. 릴리스 작업은 통과(ok)한 묶음을 붙이고, trusted가 아닌 맥 dmg에는 「그래도 열기」 안내를 단다.
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -162,7 +162,7 @@ async function main() {
       const assess = run('spctl', ['-a', '-t', 'exec', '-vv', app])
       const stapled = run('xcrun', ['stapler', 'validate', app]).status === 0
       trust = macTrust({ details, assess: assess.stderr + assess.stdout, assessOk: assess.status === 0, stapled })
-      const why = trust.trusted ? `${trust.signedBy}, 공증 · 스테이플 됨` : `${trust.signedBy}${trust.developerId ? '' : ' (Developer ID 아님)'}, 공증 ${trust.notarized ? '됨' : '안 됨'}, 스테이플 ${trust.stapled ? '됨' : '안 됨'}: 받은 사람은 처음 열 때 「그래도 열기」를 거친다 (docs/install-mac.md)`
+      const why = trust.trusted ? `${trust.signedBy}, 공증 · 스테이플 됨` : `${trust.signedBy}${trust.developerId ? '' : ' (Developer ID 아님)'}, 공증 ${trust.notarized ? '됨' : '안 됨'}, 스테이플 ${trust.stapled ? '됨' : '안 됨'}: 받은 사람은 처음 열 때 「그래도 열기」를 거친다 (docs/guides/install-mac.md)`
       check('맥이 믿는 앱 (Gatekeeper)', trust.trusted, why, requireTrusted)
       const binaries = machOFiles(app, standalone).map((file) => ({ file: path.relative(app, file), archs: run('lipo', ['-archs', file]).stdout.trim() }))
       if (arch) {
@@ -173,7 +173,7 @@ async function main() {
       const exe = mainExe(dir)
       const sig = exe ? powershell('[string](Get-AuthenticodeSignature -LiteralPath $env:RW_GATE_EXE).Status', exe) : '실행 파일 없음'
       trust = { signedBy: sig, trusted: sig === 'Valid' }
-      check('윈도우 서명 (Authenticode)', trust.trusted, sig === 'Valid' ? '서명됨' : `${sig}: 처음 열 때 "PC 보호" 창이 뜬다 (docs/install-windows.md)`, requireTrusted)
+      check('윈도우 서명 (Authenticode)', trust.trusted, sig === 'Valid' ? '서명됨' : `${sig}: 처음 열 때 "PC 보호" 창이 뜬다 (docs/guides/install-windows.md)`, requireTrusted)
     }
 
     // 4. 켜 보기
@@ -208,7 +208,7 @@ async function main() {
           // Gatekeeper가 꺼진 기계에서는 늘 통과하므로 그 상태(spctl --status)를 함께 적는다
           const gk = run('spctl', ['--status']).stdout.trim() || '알 수 없음'
           const q = run(process.execPath, [path.join(root, 'scripts/ci/desktop-smoke.mjs'), '--standalone', quarantined], { stdio: 'inherit', env: { ...process.env, SMOKE_CODEX: '0', SMOKE_PORT: '51875' } })
-          check('격리 표시로 켜 보기 (공증 전, 참고)', q.status === 0, q.status === 0 ? `desktop-smoke 통과: 이 기계에서는 격리 표시가 있어도 묶은 Node와 부품이 뜬다 (Gatekeeper: ${gk})` : `desktop-smoke 실패 (${q.status ?? q.signal}, Gatekeeper: ${gk}): 받은 맥이 공증 전 부품을 막을 수 있다 (docs/install-mac.md)`, false)
+          check('격리 표시로 켜 보기 (공증 전, 참고)', q.status === 0, q.status === 0 ? `desktop-smoke 통과: 이 기계에서는 격리 표시가 있어도 묶은 Node와 부품이 뜬다 (Gatekeeper: ${gk})` : `desktop-smoke 실패 (${q.status ?? q.signal}, Gatekeeper: ${gk}): 받은 맥이 공증 전 부품을 막을 수 있다 (docs/guides/install-mac.md)`, false)
         }
       }
     }

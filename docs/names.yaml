@@ -28,6 +28,15 @@ names:
       ko: [허락(이 뜻으로), 확정(승인을 뜻할 때)]
       en: [permission (in this sense), confirm (for an approval)]
     source: 12/5 사용자 승인
+  - name: 확인 못 함
+    en: Could not check
+    meaning:
+      ko: 완료 조건을 확인한 다른 에이전트의 답 셋(맞음 · 어긋남 · 확인 못 함) 가운데 하나. 실제 기기 · 실제 계정 · 사람의 눈이 필요해 확인하지 못했고, 사용자가 「확인함」을 눌러야 채워진다. 아직 확인이 끝나지 않은 것은 「확인 전」이다.
+      en: One of the three answers (holds, does not hold, could not check) of the other agent that checks a done condition. It needs a real device, a real account or a person's eyes, and only the user's "Checked" fulfills it. A condition whose check has not finished is "Not checked yet".
+    avoid:
+      ko: []
+      en: []
+    source: 명세 137 (12/25 사용자 승인)
   - name: 이어서 할 계정
     en: accounts to continue on
     meaning:
@@ -148,15 +157,15 @@ names:
       en: [job, work item (for a task file), instruction (for a task file)]
     code: task
     source: 명세 114 (12/23 사용자 승인). 작업 원칙 · 작업 영역 · 작업 폴더는 다른 말이라 그대로 쓴다. 12/24 work item의 뜻을 한정함(명세 127 PR 2, 사용자 확인 전)
-  - name: 작업 설명
-    en: work description
+  - name: 작업 목록
+    en: work list
     meaning:
       ko: 한 대화가 직접 하는 일의 목록. 에이전트가 적고 작업 현황에 보인다. 줄 하나는 그 대화의 일 하나이고, 작업 파일(workbench/tasks/)과는 다른 것이다.
       en: The list of what one conversation does itself. The agent writes it and it shows in the work status. One row is a work item, one piece of that conversation's work; it is not a task file (workbench/tasks/).
     avoid:
       ko: []
       en: []
-    source: 명세 127 PR 2 (12/24). 줄의 영어 이름 work item은 사용자 확인 전
+    source: 명세 127 PR 2 (12/24). 12/25 사용자 결정으로 옛 이름 「작업 설명」에서 바꿈 (data-ui 이름은 옛 말 그대로). 줄의 영어 이름 work item은 사용자 확인 전
   - name: 이 컴퓨터
     en: this computer
     meaning:

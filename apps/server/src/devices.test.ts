@@ -250,7 +250,7 @@ describe('서버 (2단계)', () => {
     expect((await beat(secret)).json()).toMatchObject({ logout: false })
     const list = (await app.inject({ method: 'GET', url: '/api/devices' })).json()
     expect(list.devices.find((d: { name: string }) => d.name === 'laptop')).toMatchObject({ online: true, live: true })
-    const asked = (await app.inject({ method: 'POST', url: '/api/devices/laptop/logout' })).json()
+    const asked = (await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'POST', url: '/api/devices/laptop/logout' })).json()
     expect(asked.devices.find((d: { name: string }) => d.name === 'laptop').logout).toBe(true)
     expect((await beat(secret)).json().logout).toBe(true)
     await app.close()
@@ -266,7 +266,7 @@ describe('서버 (2단계)', () => {
     const beat = () => app.inject({ method: 'POST', url: '/api/devices/beat', headers: { 'x-rw-device-key': secret }, payload: rec('laptop', '2026-11-20T10:00:00Z') })
     const laptop = (v: { devices: { name: string; logout?: boolean }[] }) => v.devices.find((d) => d.name === 'laptop')!
     await beat()
-    expect(laptop((await app.inject({ method: 'POST', url: '/api/devices/laptop/logout' })).json()).logout).toBe(true)
+    expect(laptop((await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'POST', url: '/api/devices/laptop/logout' })).json()).logout).toBe(true)
     const cancelled = await app.inject({ method: 'DELETE', url: '/api/devices/laptop/logout' })
     expect(cancelled.statusCode).toBe(200)
     expect(laptop(cancelled.json()).logout).toBeUndefined()
@@ -275,7 +275,7 @@ describe('서버 (2단계)', () => {
     expect((await app.inject({ method: 'DELETE', url: '/api/devices/laptop/logout' })).statusCode).toBe(200)
 
     // 다른 컴퓨터의 화면에서 취소하면 그 컴퓨터가 열쇠를 붙여 서버에 알린다
-    await app.inject({ method: 'POST', url: '/api/devices/laptop/logout' })
+    await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'POST', url: '/api/devices/laptop/logout' })
     const remote = (key: string) => app.inject({ method: 'POST', url: '/api/devices/remote-logout-cancel', headers: { 'x-rw-device-key': key }, payload: { name: 'laptop' } })
     expect((await remote('틀린 열쇠')).statusCode).toBe(401)
     expect((await beat()).json().logout).toBe(true)
@@ -314,7 +314,7 @@ describe('서버 (2단계)', () => {
     const first = start()
     await first.inject({ method: 'POST', url: '/api/devices/server' })
     writeDevice(backup, rec('laptop', new Date().toISOString()))
-    await first.inject({ method: 'POST', url: '/api/devices/laptop/logout' })
+    await first.inject({ headers: { 'x-rw-screen': '1' }, method: 'POST', url: '/api/devices/laptop/logout' })
     await first.close()
 
     const app = start()
@@ -393,7 +393,7 @@ describe('서버 (2단계)', () => {
     const sb = buildApp({ configDir: path.join(mk(), 'config'), sandbox: true })
     const s = (await sb.inject({ method: 'GET', url: '/api/devices' })).json()
     expect(s.server).toMatchObject({ machine: 'studio', label: 'Mac Studio', this: true })
-    const l = (await sb.inject({ method: 'POST', url: '/api/devices/mini/logout' })).json()
+    const l = (await sb.inject({ headers: { 'x-rw-screen': '1' }, method: 'POST', url: '/api/devices/mini/logout' })).json()
     expect(l.devices.find((d: { name: string }) => d.name === 'mini').logout).toBe(true)
     const c = (await sb.inject({ method: 'DELETE', url: '/api/devices/mini/logout' })).json()
     expect(c.devices.find((d: { name: string }) => d.name === 'mini').logout).toBeUndefined()

@@ -52,6 +52,13 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
   const heavyOk = !!it.heavy && heavyReady(it.heavy, typed, busy)
   // 앱이 지울 것을 다 읽어 「삭제」 상자로 보인 카드는 문장 대신 「n개 삭제」 버튼 한 번 (12/25 사용자 결정). 서버도 같은 조건(targets)으로 받는다
   const shown = !!it.heavy && !!it.targets?.length
+  // 중앙의 우회 카드 (agentPolicy.ts bypassAsk): 요약이 앱이 적은 사실 세 줄(명령 · 까닭 · 폴더)이고 까닭이 곧 에이전트의 설명이라 접지 않는다 (12/25 검토 2).
+  // 웹이 받는 것에 우회 표시가 따로 없어, 중앙 대화 · 하는 일 없음 · 끝의 「까닭」 「폴더」 줄 모양으로 가린다
+  const appFacts = chat.rid === CENTRAL_RID && !it.does && /\n(까닭|Why): [^\n]*\n(폴더|Folder): [^\n]*$/.test(it.summary)
+  // 에이전트의 설명이 있는 카드 (12/23 시안 permit-one-press): 설명 · 묻는 까닭을 먼저, 명령은 접어 둔다
+  const told = !!it.told && !appFacts
+  // 「늘」을 고를 수 있는 카드: 접어도 명령 첫 줄은 보인다. 무엇을 늘 허락하는지 보지 않고 누르지 않게 (12/25 검토 1)
+  const always = !it.heavy && !it.once && !changed
   return (
     <AskFrame dock={dock} kind="permit" done={done} ui="허락 카드" className="ac-ask"
       top={done ? <>
@@ -62,15 +69,20 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
         <code className="kcard-m ac-ask-sum one" title={it.summary}>{it.summary}</code>
       </> : <AskHead kind="permit" pager={pager} src={it.tool} mono
         q={it.heavy ? t('되돌릴 수 없는 일을 해도 될까요?', 'Allow something that cannot be undone?') : unreadAsk(it) ? t('앱이 다 읽지 못한 명령을 실행해도 될까요?', 'Run a command the app could not fully read?') : it.tool === 'Bash' ? t('명령을 실행해도 될까요?', 'Run this command?') : t('이 일을 해도 될까요?', 'Allow this?')} />}>
+      {/* 에이전트의 설명 (12/23 시안 permit-one-press): 에이전트가 명령에 적은 한 문장을 맨 위에, 묻는 까닭은 그 아래, 명령은 접어 둔다.
+          설명은 에이전트가 적은 말이라 참고로만. 묻는 까닭과 칠 문장은 앱이 정한다. 설명이 없으면 이유 줄 · 명령 상자를 그대로 보인다 */}
+      {!done && told && <AskBox label={t('에이전트의 설명', "Agent's description")} ui="에이전트 설명">
+        <div className="ac-told">{it.told}</div>
+        {reason && <AskWhy>{t('묻는 까닭', 'Why it asks')}: {reason}</AskWhy>}
+        {!shown && <AskSummary text={it.summary} folded head={always} {...(it.does && { kind: DOES_NAME[it.does] })} />}
+      </AskBox>}
       {/* 이유 줄 (12/23): 명령보다 먼저, 앱이 왜 묻는지 한 문장 */}
-      {reason && <AskWhy>{t('묻는 까닭', 'Why it asks')}: {reason}</AskWhy>}
+      {!told && reason && <AskWhy>{t('묻는 까닭', 'Why it asks')}: {reason}</AskWhy>}
       {/* 내용 상자: 하는 일(읽기 · 편집 · 삭제 …)과 명령 */}
-      {/* 무거운 카드의 에이전트 설명 (12/25 할 일 99): 에이전트가 적은 말이라 참고로만. 묻는 까닭과 칠 문장은 앱이 정한다 */}
-      {!done && it.heavy && it.told && <AskWhy><span data-ui="에이전트 설명">{t('에이전트 설명', 'Agent says')}: {it.told}</span></AskWhy>}
-      {/* 지울 것을 사실로, 상자 이름은 하는 일(삭제) (파일 이름 · 경로 · 폴더의 파일 수 · 노트 제목). 명령은 그 아래 그대로 */}
-      {!done && it.heavy && !!it.targets?.length && <AskBox label={it.does && DOES_NAME[it.does]} ui="지울 것">{it.targets.map((x) => <FolderLine key={x.path} path={x.path} file={!x.dir} {...(x.title && { name: x.title })} {...(x.dir && x.files !== undefined && { tag: x.files >= 1000 ? t('파일 1000개 넘음', 'over 1000 files') : t(`파일 ${x.files}개`, `${x.files} files`) })} />)}</AskBox>}
-      {/* 지울 것 상자가 있으면 그 상자가 하는 일(삭제)을 이름으로 갖고, 명령 상자는 「명령」 (12/25 사용자 「이름이 겹친다」) */}
-      {!done && <AskBox label={it.heavy && it.targets?.length ? t('명령', 'Command') : it.does && DOES_NAME[it.does]}><AskSummary text={it.summary} /></AskBox>}
+      {/* 지울 것을 사실로, 상자 이름은 하는 일(삭제) (파일 이름 · 경로 · 폴더의 파일 수 · 노트 제목). 접지 않는다. 명령은 그 아래 */}
+      {!done && shown && <AskBox label={it.does && DOES_NAME[it.does]} ui="지울 것">{it.targets!.map((x) => <FolderLine key={x.path} path={x.path} file={!x.dir} {...(x.title && { name: x.title })} {...(x.dir && x.files !== undefined && { tag: x.files >= 1000 ? t('파일 1000개 넘음', 'over 1000 files') : t(`파일 ${x.files}개`, `${x.files} files`) })} />)}</AskBox>}
+      {/* 지울 것 상자가 있으면 그 상자가 하는 일(삭제)을 이름으로 갖고, 명령 상자는 「명령」 (12/25 사용자 「이름이 겹친다」). 설명이 있으면 명령은 접혀 있다 */}
+      {!done && (!told || shown) && <AskBox label={shown ? t('명령', 'Command') : it.does && DOES_NAME[it.does]}><AskSummary text={it.summary} folded={!!told} /></AskBox>}
       {it.note && <div className="muted ac-hint">{t('한 말', 'Said')}: {it.note}</div>}
       {/* 문장을 쳐서 허락한 카드는 그 문장을 명령 아래에 남긴다 (12/9 할 일 31) */}
       {done && it.typed && <div className="muted ac-hint" data-ui="친 허락 문장">{t('친 문장', 'Typed')}: {it.typed}</div>}
@@ -82,20 +94,29 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
           : it.heavy ? [{ label: t('허락', 'Allow'), ui: '무거운 허락 버튼', disabled: !heavyOk, run: () => void answer('allow', { typed }) }] : [
             { label: changed ? t('허락 · 변경사항을 보고 다시 판단', 'Allow, but re-check what changed first') : t('허락', 'Allow'), ui: '허락 버튼', run: () => void answer('allow') },
             // 삭제 · 외부는 「늘」 없이 한 번씩 (되돌리기 어려워서). 다시 켠 뒤에는 바뀐 것이 없을 때만
-            ...(it.once || changed ? [] : [{ label: alwaysName(it), ui: '늘 허락 버튼', run: () => void answer('always') }]),
+            ...(!always ? [] : [{ label: alwaysName(it), ui: '늘 허락 버튼', run: () => void answer('always') }]),
           ]}
           say={{ keep: askScope(chat.id, it.id), label: t('거절 · 이유 쓰기', 'Decline with a reason'), placeholder: t('어떻게 하라고 할까요? (비워 두면 그냥 거절)', 'What should it do instead? (empty = just decline)'), send: (note) => void answer('deny', note ? { note } : undefined) }} />
       )}
-      {!done && !it.heavy && !it.once && chat.agent === 'claude-code' && chat.rid !== CENTRAL_RID && <AutoDefaultLine />}
+      {!done && !it.heavy && !it.once && chat.agent === 'claude-code' && chat.rid !== CENTRAL_RID && <AutoDefaultLine chat={chat} />}
     </AskFrame>
   )
 }
 
-/** 답할 카드의 명령: 회색 코드 상자에 세 줄까지, 길면 「전문 보기 · n줄」로 펼침 (11/30 시안 2절: 긴 히어독이 화면을 다 쓰지 않게) */
-function AskSummary({ text }: { text: string }) {
+/**
+ * 답할 카드의 명령: 회색 코드 상자에 세 줄까지, 길면 「전문 보기 · n줄」로 펼침 (11/30 시안 2절: 긴 히어독이 화면을 다 쓰지 않게).
+ * folded = 에이전트의 설명이 있는 카드 (12/23 시안 permit-one-press): 명령을 처음부터 접고 「명령 전문 보기 · n줄」만 보인다.
+ * head = 접어도 명령 첫 줄을 한 줄로 보인다 (「늘」을 고를 수 있는 카드, 12/25 검토 1).
+ * kind = 하는 일(외부 · 실행 …): 명령 상자 이름이 없어지므로 단추 말에 남긴다 (「외부 명령 전문 보기」)
+ */
+function AskSummary({ text, folded, head, kind }: { text: string; folded?: boolean; head?: boolean; kind?: string }) {
   const [open, setOpen] = useState(false)
   const lines = text.split('\n').length
   const long = lines > 3 || text.length > 240
+  if (folded) return <>
+    {open ? <code className="ac-ask-sum">{text}</code> : head && <code className="ac-ask-sum one" data-ui="명령 첫 줄" title={text.split('\n')[0]}>{text.split('\n')[0]}</code>}
+    <TextButton sm className="ac-ask-more" data-ui="명령 전문 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('접기', 'Collapse') : t(`${kind ? `${kind} ` : ''}명령 전문 보기 · ${lines}줄`, `Show the ${kind ? `${kind} ` : ''}command · ${lines} line${lines > 1 ? 's' : ''}`)}</TextButton>
+  </>
   return <>
     <code className={`ac-ask-sum${long && !open ? ' clamp' : ''}`}>{text}</code>
     {long && <TextButton sm className="ac-ask-more" data-ui="명령 전문 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('접기', 'Collapse') : t(`전문 보기 · ${lines}줄`, `Show all · ${lines} line${lines > 1 ? 's' : ''}`)}</TextButton>}

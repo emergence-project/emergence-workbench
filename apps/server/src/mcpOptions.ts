@@ -22,6 +22,8 @@ export interface McpOptions {
   guided?: boolean
   /** 그 대화가 아직 첫 줄 제목이다 (chat_title을 더한다, 12/2) */
   naming?: boolean
+  /** 앱이 대신 커밋하는 대화 (격리된 Codex, commit_files를 더한다, 명세 138) */
+  commits?: boolean
   /** 프로젝트의 주 대화 (chat_open을 더한다, 명세 111) */
   main?: boolean
   /** 노트 쓰기 도구를 뺀다 (명세 112) */

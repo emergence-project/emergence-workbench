@@ -16,7 +16,7 @@ import { registerAgentCentral } from './agentCentral.js'
 import { registerAgentBoard } from './agentBoard.js'
 import { registerAppSpecs } from './appSpecs.js'
 import { registerChatOutside } from './agentChatOutside.js'
-import { registerClaudeAccounts } from './claudeAccounts.js'
+import { pickOk, registerClaudeAccounts } from './claudeAccounts.js'
 import { registerNextAccounts } from './nextAccounts.js'
 import { NextAccounts } from '../nextAccounts.js'
 import { ClaudeAccounts, claudeCli } from '../claudeAccounts.js'
@@ -25,7 +25,7 @@ import { setLimitsFile } from '../agentLimits.js'
 import { setSpendFile } from '../agentSpend.js'
 import { chatExtras, SKILLS_DIR, userSkills } from '../agentExtras.js'
 import { scanAdded } from '../envFolders.js'
-import { envFoldersOf } from './envFolders.js'
+import { envDeps, envFoldersOf } from './envFolders.js'
 import type { AppWork } from '../appWorktree.js'
 import { claudeAgentRunner } from '../agentRunner.js'
 import type { RunInput } from '../agentRun.js'
@@ -48,7 +48,7 @@ import { chatCap, chatRoom, MemoryGauge } from '../appMemory.js'
 import { threadEnv, withThreadShare } from '../threadShare.js'
 import { machineName } from '../backup.js'
 import { listAllFeedback, publishFeedback } from '../feedback.js'
-import { remoteServer } from '../serverRelay.js'
+import { fromDevice, remoteServer } from '../serverRelay.js'
 import { claimedElsewhere, claimFeedback, lastTouched, readClaims, releaseClaims } from '../feedbackClaims.js'
 import { keysOf } from '../feedbackGroups.js'
 import { otherDevices } from '../devices.js'
@@ -126,7 +126,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const guidedChat = (id?: string, central?: boolean) => { try { return id ? !!ctx.agentChats?.guided(id) : !!central } catch { return false } }
   const debating = (id?: string) => { try { return !!id && ctx.agentChats?.get(id).rid === C.DEBATE_RID } catch { return false } }
   // notesOff (명세 112): 「노트 쓰기 허용」을 켜지 않은 프로젝트 대화에는 노트 쓰기 도구를 주지 않는다
-  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, central, chat, debate: debating(chat), naming: !!chat && !!ctx.agentChats?.naming(chat), main: !!chat && !!ctx.agentChats?.isMain(chat), asked: chat ? ctx.agentChats?.askedOf(chat)?.kind : undefined, converts: !!chat && !!ctx.agentChats?.convertsOf(chat), notesOff: !appChat && !central && !!chat && (ctx.agentChats?.notesOff(chat) ?? true), screen: screening(appChat), guided: guidedChat(appChat ?? chat, central) })
+  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, central, chat, debate: debating(chat), naming: !!chat && !!ctx.agentChats?.naming(chat), main: !!chat && !!ctx.agentChats?.isMain(chat), commits: !!chat && !!ctx.agentChats?.commits(chat), asked: chat ? ctx.agentChats?.askedOf(chat)?.kind : undefined, converts: !!chat && !!ctx.agentChats?.convertsOf(chat), notesOff: !appChat && !central && !!chat && (ctx.agentChats?.notesOff(chat) ?? true), screen: screening(appChat), guided: guidedChat(appChat ?? chat, central) })
   // Codex · Gemini (10/30, ACP): 대화마다 앱 MCP를 HTTP 입구로 연다 (agentMcpHttp.ts)
   const chatMcp = registerChatMcp(app, mcpFor)
   // 중앙 대화의 작업 폴더 (11/16): 앱 저장소가 있으면 그것을 읽기로, 없으면 설정 폴더 안 빈 폴더.
@@ -178,12 +178,13 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     // 설정 › 앱이 정하는 값의 동시 실행 수 (12/2): 앱이 정한 상한(cap)보다 낮추기만
     get limit() { return liveCap() },
     ...(gauge && { room: (live: number, fresh: number) => { const m = gauge.current; return m ? chatRoom(live, fresh, m, cap).ok : live < CHAT_LIMIT } }),
-    project: (rid) => rid === C.CENTRAL_RID || rid === C.DEBATE_RID ? { repo: centralDir(), title: t('중앙', 'Central'), ...(ctx.opts.appRepo && { appRoot: ctx.opts.appRepo.root }) } : ((r) => ({ repo: repoPath(rid), title: rid === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : r?.title ?? rid, ...(r && { state: r.state }) }))(registry.list().find((r) => r.id === rid)),
+    project: (rid) => rid === C.CENTRAL_RID || rid === C.DEBATE_RID ? { repo: centralDir(), title: t('중앙', 'Central'), ...(ctx.opts.appRepo && { appRoot: ctx.opts.appRepo.root }) } : ((r) => ({ repo: repoPath(rid), title: rid === LIBRARY_RID ? t('지식 · 문헌 라이브러리', 'Knowledge · literature library') : r?.title ?? rid, ...(r && { state: r.state }) }))(registry.list().find((r) => r.id === rid)),
     readable: () => [...(registry.libraryPath ? [registry.libraryPath] : []), ...registry.list().map((r) => r.path)],
     lent: () => { const at = registry.list().map((r) => ({ rid: r.id, repo: r.path })); const all = [...at.map((x) => x.repo), ...(registry.libraryPath ? [registry.libraryPath] : [])]; return installedPlugins().flatMap((p) => p.lends?.(registry.configDir, at) ?? []).map((l) => ({ ...l, others: all.filter((r) => r !== l.repo) })) },
     extraDirs: () => (registry.libraryPath ? [registry.libraryPath] : []),
-    scanFolders: () => scanAdded(registry.envFolders),
-    folders: (c) => envFoldersOf(ctx, c, [SKILLS_DIR, ...userSkills().map((s) => s.dir)]),
+    scanFolders: () => scanAdded(registry.envFolders, ctx.agentChats?.ownFolders()),
+    folders: (c, own) => envFoldersOf(ctx, c, [SKILLS_DIR, ...userSkills().map((s) => s.dir)], own),
+    env: envDeps(ctx),
     notify: (c) => { broadcast({ type: 'agent-chat', research: c.rid, id: c.id }); ctx.chatChanged?.(c) },
     draft: (c, text) => broadcast({ type: 'agent-draft', research: c.rid, id: c.id, text }),
     ...(appWork && { app: appWork }),
@@ -294,10 +295,12 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   })
 
 
+  const device = fromDevice(ctx.opts)
   app.post('/api/agent-chats', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
     const b = parseBody(C.NewChatBody, req.body)
     // 고른 계정이 이 컴퓨터(대화가 도는 곳)에 없으면 조용히 바꾸지 않고 알린다 (12/1)
     if (!chats.hasAccount(b.agent ?? 'claude-code', b.account)) throw new WorkbenchError(404, t(`고른 계정이 ${HERE.ko}에 없습니다. 계정 목록을 다시 열어 고르세요.`, `The picked account is not on ${HERE.en}. Reopen the account list and pick again.`))
+    pickOk(req, chats.costlyPick({ rid: b.rid, agent: b.agent }, b.account), device)
     return { chat: chats.create(b, { typed: true }) }
   })
 
@@ -318,7 +321,11 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   })
 
   /** 모드 · 모델 · 생각 깊이 (다음 차례부터) */
-  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/settings', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.settings(req.params.id, parseBody(C.ChatSettings, req.body)) }))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/settings', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    const b = parseBody(C.ChatSettings, req.body)
+    pickOk(req, chats.costlyPick(req.params.id, b.account), device)
+    return { chat: chats.settings(req.params.id, b) }
+  })
 
   /** 「노트 쓰기 허용」을 켜고 끈다 (사용자만, 명세 112) */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/note-tools', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
@@ -393,6 +400,9 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     return { ok: true }
   })
 
+  /** 격리된 Codex 대화의 커밋 (MCP commit_files, 명세 138) */
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/commit', replies(C.FilesCommitted), async (req): Promise<C.FilesCommitted> => chats.commitFiles(req.params.id, parseBody(C.CommitFilesBody, req.body)))
+
   /** 앱 고치기 대화: 커밋해 PR 열기 · CI 결과 (에이전트가 앱 MCP app_submit · app_checks로 부른다) */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/submit', replies(C.AppSubmitted), async (req): Promise<C.AppSubmitted> => chats.appSubmit(req.params.id, parseBody(C.AppSubmitBody, req.body)))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/sync', replies(C.AppSynced), async (req): Promise<C.AppSynced> => chats.appSync(req.params.id))
@@ -443,15 +453,15 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     return { released, shared: released > 0 && shared && await publishFeedback(fbDir).then(() => true, () => false) }
   })
 
-  registerAgentCentral(app, chats, ctx)
+  registerAgentCentral(app, chats, ctx, device)
   registerAgentBoard(app, chats, ctx)
-  registerAppSpecs(app, chats)
+  registerAppSpecs(app, chats, device)
   registerChatOutside(app, chats, { sandbox: ctx.opts.sandbox })
   registerAgentRoom(app, chats)
   // 계정 목록의 한도: 비었거나 오래된 계정만 뒤에서 채우고, 채우면 화면이 목록을 다시 받는다 (11/30)
   const fitted = (kind: 'claude' | 'codex') => ({ picked: () => chats.pickedAccounts(kind), sync: () => chats.syncAccounts() })
   // 서버를 쓰는 맥은 계정 목록 · 대화 종류별 계정을 서버의 것으로 (12/1)
-  const relay = { remote: () => remoteServer(ctx.opts), fetch: ctx.opts.chatPlace?.fetch ?? fetch }
+  const relay = { remote: () => remoteServer(ctx.opts), fetch: ctx.opts.chatPlace?.fetch ?? fetch, device }
   registerClaudeAccounts(app, accounts, !!runner, runner ? undefined : chats.usageReader(), () => broadcast({ type: 'agent-accounts', research: null }), fitted('claude'), relay)
   registerClaudeAccounts(app, codexAccounts, !!runner, runner ? undefined : codexUsageOf(registry.configDir), () => broadcast({ type: 'agent-accounts', research: null }), fitted('codex'), relay)
   registerNextAccounts(app, next, relay)

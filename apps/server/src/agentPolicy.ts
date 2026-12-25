@@ -10,11 +10,13 @@ import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, wr
 import { appTreeGit } from './agentAppTree.js'
 import { judgeAdded, judgeLent, lentRead, writePaths, type LentCtx } from './agentLent.js'
 import { protectedAsk, type ProtectedCtx } from './protectedList.js'
+import { judgeResearchWrite } from './agentResearchWrite.js'
 import { sharedDeny, withSharedNote } from './appSharedFile.js'
 import { appCallAsk, appCallMark, appCallOf, centralBoxed, loopbackFirst } from './agentLoopback.js'
 import { outsideRead, placer, readRoots, wallDenied, wallGlob, writePlace } from './agentPlaces.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
 import { commandCritical, lineCritical } from './critical.js'
+import { siteClosed, type NetCtx } from './envNet.js'
 import { boxedBash, neverVerdict, ownComputer, ownComputerDenied, SANDBOX_NET_TOOL } from './agentSandbox.js'
 import { withRealPlaces } from './agentTemp.js'
 import { appTreeDenied, centralDenied, centralNoWrites } from './centralGuide.js'
@@ -22,6 +24,7 @@ import { exists, isInside } from './fsutil.js'
 import { mergeAsk, riskAsk, type MergeRisk } from './highRisk.js'
 import { t } from './i18n.js'
 import { isResearchWrite } from './mcpToolKinds.js'
+import { PLAN_NOT_SHOWN, PLAN_TOOL } from './planNotice.js'
 
 // ---------- 허락 규칙 (순수 함수) ----------
 
@@ -35,9 +38,8 @@ export const MCP = `mcp__${MCP_NAME}__`
 export const READ_TOOLS = new Set(['Read', 'Glob', 'Grep', 'LS', 'NotebookRead'])
 /** 묻지 않고 두는 것: 스킬 읽기(스킬이 시키는 명령 · 고치기는 같은 규칙을 거친다) · 할 일 목록 · 서브에이전트(그 도구 호출도 같은 규칙을 거친다) · 도구 찾기 · 셸 결과 보기 */
 export const FREE_TOOLS = new Set(['Skill', 'TodoWrite', 'Task', 'Agent', 'ToolSearch', 'BashOutput', 'KillBash', 'KillShell', 'EnterPlanMode'])
-/** 「계획」 권한에서 계획을 보이는 도구: 계획 승인 카드가 된다 */
-export const PLAN_TOOL = 'ExitPlanMode'
-/** 파일을 바로 쓰는 도구: 1단계에서는 막는다 (노트는 edit_note로) */
+export { PLAN_TOOL } // 「계획」 권한에서 계획을 보이는 도구: 계획 승인 카드가 된다 (planNotice.ts로 옮김, 카드 없이 지나간 계획의 알림과 함께)
+/** 파일을 바로 쓰는 도구: 앱 고치기 대화와 격리가 걸린 프로젝트 대화만 쓴다 (agentResearchWrite.ts). 노트는 edit_note로 */
 export const FILE_WRITE_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'] as const
 /** 앱 고치기 대화만 쓰는 앱 MCP 도구: 커밋해 PR 열기 · CI 결과 · 최신 main과 꾸러미 받기 (appInstall.ts) */
 export const APP_SUBMIT = 'app_submit'
@@ -47,7 +49,7 @@ export const APP_MERGE = 'app_merge'
 /** 맡은 피드백의 처리 기록 (앱이 status.yaml에 적는다) */
 export const FEEDBACK_ANSWER = 'feedback_answer'
 
-export interface PolicyCtx extends ProtectedCtx, LentCtx {
+export interface PolicyCtx extends ProtectedCtx, LentCtx, NetCtx {
   rid: string
   write: ChatWrite
   mode: ChatMode
@@ -66,12 +68,12 @@ export interface PolicyCtx extends ProtectedCtx, LentCtx {
   readable: string[]
   /** 환경의 벽 (명세 138): open 밖은 파일 도구로 읽지 못하고, write는 사용자가 「읽기와 수정」으로 추가한 폴더, denyWrite는 그 안이라도 쓰지 못하는 곳이다. 폴더는 모두 대화를 연 때의 실제 자리다. 벽이 없으면(격리 밖) undefined이고 판정이 전과 같다 */
   wall?: () => { open: string[]; write: string[]; denyWrite: string[] } | undefined
+  /** 이 대화에 실제로 건 격리가 쓰기를 막는 자리 (agentSandbox.ts sandboxFor의 filesystem.denyWrite, 실행기가 알린다). 프로젝트 대화의 쓰기 도구가 같은 자리를 막는다 (agentResearchWrite.ts). 받지 못했으면 없음 */
+  shut?: () => readonly string[] | undefined
   /** 다른 대화가 잡은 파일이면 그 대화 이름 */
   claimedBy: (file: string, project?: string) => string | undefined
   /** 「자동 허용」 토글 (읽기 · 실행 · 웹 보기, 지금 값: 차례 중에 「늘」로 켜면 바로) */
   auto?: () => ChatAutoValues
-  /** 「늘」로 허락한 실행 프로그램 열쇠 (run:<프로그램>) */
-  always?: (key: string) => boolean
   /** 이 대화의 PR이 고위험이면 그 까닭 (실행기가 app_merge 판정 앞에 PR에서 읽는다) */ mergeRisk?: () => MergeRisk | undefined
   /** 읽기 도구에서 비밀로 보지 않을 이 대화 자신의 도구 출력 (12/2, agentOwnOutput.ts) */ own?: { path: (at: string, pattern: string) => boolean }
 }
@@ -280,7 +282,7 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
     if (!isResearchWrite(name)) return { kind: 'allow' }
     return { kind: 'deny', reason: t('앱 고치기 대화는 연구 프로젝트를 고치지 않습니다', 'App conversations do not change research projects'), message: 'This conversation fixes the app itself; it does not change research notes, records, tasks or flows. Tell the user what should change there instead.' }
   }
-  if (tool === 'WebFetch' || tool === 'WebSearch') return judgeWeb(ctx, tool, describeStep(ctx, tool, input).summary)
+  if (tool === 'WebFetch' || tool === 'WebSearch') return judgeWeb(ctx, tool, describeStep(ctx, tool, input).summary, str(input.url))
   return { kind: 'ask', summary: `${tool} · ${describeStep(ctx, tool, input).summary}`, key: tool, label: tool }
 }
 
@@ -288,7 +290,8 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
 const autoNow = (ctx: PolicyCtx) => ctx.auto?.() ?? autoOf({ write: ctx.write, mode: ctx.mode })
 
 /** 웹 검색 · 페이지 읽기: 「웹 보기」가 켜져 있으면 묻지 않는다 (자동 모드는 켜져 있다) */
-function judgeWeb(ctx: PolicyCtx, tool: string, summary: string): Verdict {
+function judgeWeb(ctx: PolicyCtx, tool: string, summary: string, url: string): Verdict {
+  const closed = tool === 'WebFetch' && siteClosed(ctx, url); if (closed) return closed
   if (autoNow(ctx).web) return { kind: 'allow' }
   return { kind: 'ask', summary: `${tool} · ${summary}`, key: tool, label: t('웹 보기', 'Web'), does: 'web', turnOn: 'web' }
 }
@@ -298,11 +301,11 @@ function judgeWeb(ctx: PolicyCtx, tool: string, summary: string): Verdict {
  * 명령은 판정이 이미 허락했다: 어디로 나가는지만 본다. 이 컴퓨터는 거절(12/1, 한 번 허락하면 모든 포트가 열림), 내부 네트워크의 다른 기기는 매번 묻는다
  */
 function judgeNet(ctx: PolicyCtx, raw: string): Verdict {
-  const host = raw.toLowerCase()
-  const key = `net:${host}`
+  const host = raw.toLowerCase(), key = `net:${host}`
   if (ownComputer(host)) return ownComputerDenied(host)
   if (LOCAL_HOST.test(host)) return { kind: 'ask', summary: t(`명령이 이 컴퓨터 · 내부 네트워크에 접속 · ${host}`, `A command connects to this computer or the local network · ${host}`), key, label: t(`내부 네트워크 · ${host}`, `Local network · ${host}`), does: 'outside', once: true }
-  if (autoNow(ctx).web || ctx.always?.(key)) return { kind: 'allow' }
+  const closed = siteClosed(ctx, host); if (closed) return closed
+  if (autoNow(ctx).web || ctx.always?.(key) || ctx.ownSite?.(host)) return { kind: 'allow' }
   return { kind: 'ask', summary: t(`명령이 인터넷에 접속 · ${host}`, `A command connects to the internet · ${host}`), key, label: t(`인터넷 · ${host}`, `Internet · ${host}`), does: 'web' }
 }
 const LOCAL_HOST = /^(localhost|.+\.localhost|.+\.local|127\.|0\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|\[?::1?\]?$|\[?::ffff:|\[?f[cd][0-9a-f]{0,2}:|\[?fe[89ab][0-9a-f]?:)|^[^.:]+$/
@@ -315,7 +318,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
   if (FREE_TOOLS.has(tool)) return { kind: 'allow' }
   if (tool === SANDBOX_NET_TOOL) return judgeNet(ctx, str(input.host))
   if (tool === PLAN_TOOL) {
-    if (ctx.mode !== 'plan' || ctx.planOk) return { kind: 'allow' }
+    if (ctx.mode !== 'plan' || ctx.planOk) return { kind: 'allow', ...(ctx.mode !== 'plan' && { note: PLAN_NOT_SHOWN }) }
     return { kind: 'ask', summary: t('계획', 'Plan'), plan: clip(str(input.plan), 6000), key: `${PLAN_TOOL}:${crypto.randomBytes(4).toString('hex')}`, label: t('계획', 'Plan') }
   }
   if (READ_TOOLS.has(tool)) {
@@ -343,13 +346,8 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
   if (ctx.scope.kind === 'app') return judgeApp(ctx, tool, input)
   const boxed = tool === 'Bash' ? boxedBash(ctx, str(input.command)) : undefined; if (boxed) return boxed // 격리가 걸린 대화의 명령 (12/2)
   if (ctx.rid === CENTRAL_RID) { const v = centralBoxed(ctx, tool, input) ?? judgeCentral(ctx, tool, input); if (v) return v }
-  if ((FILE_WRITE_TOOLS as readonly string[]).includes(tool)) {
-    return {
-      kind: 'deny',
-      reason: t('파일을 바로 고치는 것은 막혀 있습니다. 노트는 앱을 거쳐(수정 검토) 고칩니다', 'Editing files directly is blocked; notes are changed through the app (agent edit review)'),
-      message: 'Editing files directly is disabled in this conversation. Change notes with the workbench MCP tool edit_note (read_note first, pass its hash as baseHash). For anything else, tell the user what should change and where.',
-    }
-  }
+  // 격리가 걸린 프로젝트 대화는 폴더 안의 코드와 자료를 고친다. 그 밖은 전처럼 막는다 (명세 136, agentResearchWrite.ts)
+  if ((FILE_WRITE_TOOLS as readonly string[]).includes(tool)) return judgeResearchWrite(ctx, writePaths(input), PLAN_TOOL)
   if (tool.startsWith(MCP)) {
     const name = tool.slice(MCP.length)
     if (!isResearchWrite(name)) return { kind: 'allow' }
@@ -365,11 +363,11 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
     }
     const project = str(input.project)
     const other = !!project && project !== ctx.rid
-    // 지식 라이브러리의 대화(개념노트 기록에서 연 대화)는 개념노트가 제 범위다
-    if ((name === 'edit_concept' && ctx.rid !== LIBRARY_RID) || (other && !canChange(ctx, project))) {
+    // 지식 라이브러리의 대화(개념노트 기록에서 연 대화)는 개념노트가 제 범위다. 새로 만들기 new_concept(12/25)도 edit_concept와 같다
+    if ((/^(edit|new)_concept$/.test(name) && ctx.rid !== LIBRARY_RID) || (other && !canChange(ctx, project))) {
       // 전체 범위(중앙 대화 · 옛 대화): 이 대화의 프로젝트 밖을 고칠 때마다 묻는다 (고친 것은 여전히 수정 검토를 거친다)
       if (ctx.scope.kind === 'all') {
-        const where = name === 'edit_concept' ? t('개념노트', 'Concept note') : project
+        const where = /^(edit|new)_concept$/.test(name) ? t('개념노트', 'Concept note') : project
         const what = describeStep(ctx, tool, input).summary
         return { kind: 'ask', summary: t(`다른 곳 고치기 · ${where} · ${what}`, `Change elsewhere · ${where} · ${what}`), key: `${name}:${project}:${what}`, label: t(`${where} 고치기`, `Change ${where}`), once: true }
       }
@@ -406,7 +404,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
   }
   const step = describeStep(ctx, tool, input)
   if (tool === 'Bash') return judgeCommand(ctx, str(input.command), step.summary)
-  if (tool === 'WebFetch' || tool === 'WebSearch') return judgeWeb(ctx, tool, step.summary)
+  if (tool === 'WebFetch' || tool === 'WebSearch') return judgeWeb(ctx, tool, step.summary, str(input.url))
   return { kind: 'ask', summary: `${tool} · ${step.summary}`, key: tool, label: tool }
 }
 

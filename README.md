@@ -73,7 +73,7 @@ Agent rules live in [AGENTS.md](AGENTS.md) and [`.agents/`](.agents).
 
 ## Install and run
 
-**Download the app.** Releases carry a dmg for Apple silicon (`EmergenceWorkbench_aarch64.dmg`) and one for Intel (`EmergenceWorkbench_x64.dmg`) under Assets on the [latest release](https://github.com/emergence-project/emergence-workbench/releases/latest). Apple has not notarized it yet, so the first time you open it you confirm it once with **Open Anyway** in System Settings › Privacy & Security. The steps are in [docs/install-mac.md](docs/install-mac.md).
+**Download the app.** Releases carry a dmg for Apple silicon (`EmergenceWorkbench_aarch64.dmg`) and one for Intel (`EmergenceWorkbench_x64.dmg`) under Assets on the [latest release](https://github.com/emergence-project/emergence-workbench/releases/latest). Apple has not notarized it yet, so the first time you open it you confirm it once with **Open Anyway** in System Settings › Privacy & Security. The steps are in [docs/guides/install-mac.md](docs/guides/install-mac.md).
 
 **Or download it in the terminal.** The same dmg, picked for your chip, copied to Applications and opened. It replaces an older copy in Applications; your settings and projects stay.
 
@@ -103,7 +103,7 @@ pnpm start          # builds the screen, then serves the app at http://127.0.0.1
 
 Open <http://127.0.0.1:5174> in your browser. `Ctrl-C` in the terminal stops the app. If port 5174 is taken, `RW_PORT=5180 pnpm start` uses another one.
 
-**Keep it running (optional).** `zsh scripts/install.sh` turns the same folder into an everyday app: a background service that starts when you log in, an app icon (Applications, Spotlight, Dock), and the app's MCP entry registered with Claude Code and Codex. It lists these steps and asks before it starts (`--yes` skips the question; `--no-dock`, `--no-agents` and `--no-desktop` leave those steps out). It can run again any time and skips what is done. Details, updating and removing: [docs/mac-setup.md](docs/mac-setup.md).
+**Keep it running (optional).** `zsh scripts/install.sh` turns the same folder into an everyday app: a background service that starts when you log in, an app icon (Applications, Spotlight, Dock), and the app's MCP entry registered with Claude Code and Codex. It lists these steps and asks before it starts (`--yes` skips the question; `--no-dock`, `--no-agents` and `--no-desktop` leave those steps out). It can run again any time and skips what is done. Details, updating and removing: [docs/guides/mac-setup.md](docs/guides/mac-setup.md).
 
 A copy run from source can be opened by other macOS user accounts logged in to the same Mac; the downloaded app cannot ([SECURITY.md](SECURITY.md)). On a Mac shared with people you do not trust, use the downloaded app. Windows has an unsigned installer: see [Windows](#windows).
 
@@ -129,14 +129,14 @@ Sample mode copies a sample project and a sample library into `.sandbox/` (`.san
 
 ## Windows
 
-Download [`EmergenceWorkbench_x64-setup.exe`](https://github.com/emergence-project/emergence-workbench/releases/latest/download/EmergenceWorkbench_x64-setup.exe) from the [latest release](https://github.com/emergence-project/emergence-workbench/releases/latest) (the two Source code files are not needed). It carries everything it needs; the steps and the "Windows protected your PC" prompt are in [docs/install-windows.md](docs/install-windows.md).
+Download [`EmergenceWorkbench_x64-setup.exe`](https://github.com/emergence-project/emergence-workbench/releases/latest/download/EmergenceWorkbench_x64-setup.exe) from the [latest release](https://github.com/emergence-project/emergence-workbench/releases/latest) (the two Source code files are not needed). It carries everything it needs; the steps and the "Windows protected your PC" prompt are in [docs/guides/install-windows.md](docs/guides/install-windows.md).
 
 ## Documentation
 
 | Document | What it covers |
 | --- | --- |
-| [docs/mac-setup.md](docs/mac-setup.md) | Running it every day on a Mac: service, app icon, updates, app folder and work folder |
-| [docs/agent-mcp.md](docs/agent-mcp.md) | The MCP entry point Claude Code and Codex use, and its tools |
+| [docs/guides/mac-setup.md](docs/guides/mac-setup.md) | Running it every day on a Mac: service, app icon, updates, app folder and work folder |
+| [docs/guides/agent-mcp.md](docs/guides/agent-mcp.md) | The MCP entry point Claude Code and Codex use, and its tools |
 | [docs/repo-format.md](docs/repo-format.md) | The files the app reads and writes in research and library repositories |
 | [.agents/reference/release-contract.md](.agents/reference/release-contract.md) | What every downloadable build must satisfy |
 | [.agents/design/design-system.md](.agents/design/design-system.md) | Screen reference for contributors |
@@ -231,7 +231,7 @@ Emergence Workbench(연구 작업대)는 내 맥에서 돌고, Claude Code(원�
 
 ### 설치와 실행
 
-**앱 내려받기:** 릴리스의 Assets에는 Apple 실리콘용(`EmergenceWorkbench_aarch64.dmg`)과 인텔용(`EmergenceWorkbench_x64.dmg`) dmg가 붙습니다([최신 릴리스](https://github.com/emergence-project/emergence-workbench/releases/latest)). 아직 Apple 공증을 받지 않아, 처음 열 때 시스템 설정 › 개인정보 보호 및 보안에서 **그래도 열기**로 한 번 확인합니다. 순서는 [docs/install-mac.ko.md](docs/install-mac.ko.md)에 있습니다.
+**앱 내려받기:** 릴리스의 Assets에는 Apple 실리콘용(`EmergenceWorkbench_aarch64.dmg`)과 인텔용(`EmergenceWorkbench_x64.dmg`) dmg가 붙습니다([최신 릴리스](https://github.com/emergence-project/emergence-workbench/releases/latest)). 아직 Apple 공증을 받지 않아, 처음 열 때 시스템 설정 › 개인정보 보호 및 보안에서 **그래도 열기**로 한 번 확인합니다. 순서는 [docs/guides/install-mac.ko.md](docs/guides/install-mac.ko.md)에 있습니다.
 
 **터미널에서 내려받기:** 같은 dmg를 칩에 맞게 받아 응용 프로그램에 넣고 엽니다. 응용 프로그램에 예전 판이 있으면 바꾸고, 설정과 프로젝트는 그대로입니다.
 
@@ -261,7 +261,7 @@ pnpm start          # 화면을 빌드하고 http://127.0.0.1:5174 에서 앱을
 
 브라우저에서 <http://127.0.0.1:5174> 를 엽니다. 터미널에서 `Ctrl-C`로 끕니다. 5174 포트를 이미 쓰고 있으면 `RW_PORT=5180 pnpm start`처럼 다른 포트로 켭니다.
 
-**늘 켜 두기(선택):** `zsh scripts/install.sh`를 한 번 실행하면 같은 폴더가 늘 쓰는 앱이 됩니다. 로그인하면 켜지는 백그라운드 서비스, 앱 아이콘(응용 프로그램 · Spotlight · Dock), Claude Code · Codex에 앱의 MCP 입구 등록까지 합니다. 시작하기 전에 할 일을 보여 주고 묻습니다(`--yes`는 묻지 않고, `--no-dock` · `--no-agents` · `--no-desktop`은 그 단계를 뺍니다). 다시 실행해도 되고 된 것은 건너뜁니다. 자세한 것과 업데이트 · 지우기는 [docs/mac-setup.ko.md](docs/mac-setup.ko.md).
+**늘 켜 두기(선택):** `zsh scripts/install.sh`를 한 번 실행하면 같은 폴더가 늘 쓰는 앱이 됩니다. 로그인하면 켜지는 백그라운드 서비스, 앱 아이콘(응용 프로그램 · Spotlight · Dock), Claude Code · Codex에 앱의 MCP 입구 등록까지 합니다. 시작하기 전에 할 일을 보여 주고 묻습니다(`--yes`는 묻지 않고, `--no-dock` · `--no-agents` · `--no-desktop`은 그 단계를 뺍니다). 다시 실행해도 되고 된 것은 건너뜁니다. 자세한 것과 업데이트 · 지우기는 [docs/guides/mac-setup.ko.md](docs/guides/mac-setup.ko.md).
 
 소스에서 켠 앱은 같은 맥에 로그인한 다른 macOS 사용자 계정도 열 수 있고, 내려받은 앱은 그렇지 않습니다([SECURITY.md](SECURITY.md#한국어)). 믿지 못하는 사람과 같이 쓰는 맥에서는 내려받은 앱을 씁니다. 윈도우는 서명하지 않은 설치 파일이 있습니다(아래).
 
@@ -281,10 +281,10 @@ pnpm start          # 화면을 빌드하고 http://127.0.0.1:5174 에서 앱을
 
 ### 윈도우
 
-[최신 릴리스](https://github.com/emergence-project/emergence-workbench/releases/latest)의 [`EmergenceWorkbench_x64-setup.exe`](https://github.com/emergence-project/emergence-workbench/releases/latest/download/EmergenceWorkbench_x64-setup.exe)를 받아 설치합니다(Source code 두 개는 받지 않아도 됩니다). 필요한 것을 모두 품고 있습니다. 순서와 "PC 보호" 창은 [docs/install-windows.ko.md](docs/install-windows.ko.md)에 있습니다.
+[최신 릴리스](https://github.com/emergence-project/emergence-workbench/releases/latest)의 [`EmergenceWorkbench_x64-setup.exe`](https://github.com/emergence-project/emergence-workbench/releases/latest/download/EmergenceWorkbench_x64-setup.exe)를 받아 설치합니다(Source code 두 개는 받지 않아도 됩니다). 필요한 것을 모두 품고 있습니다. 순서와 "PC 보호" 창은 [docs/guides/install-windows.ko.md](docs/guides/install-windows.ko.md)에 있습니다.
 
 ### 문서
 
-[맥에서 늘 쓰기](docs/mac-setup.ko.md) · [에이전트 MCP 입구](docs/agent-mcp.ko.md) · [파일 형식](docs/repo-format.md) · [내려받는 앱의 계약](.agents/reference/release-contract.md#한국어) · [화면 기준](.agents/design/design-system.md) · [개인정보](PRIVACY.md#한국어) · [보안](SECURITY.md#한국어) · [기여](CONTRIBUTING.md#한국어). 앱의 소개 화면(레일의 ⓘ 단추)이 화면마다 무엇을 하고 왜 그렇게 정했고 어느 파일로 되어 있는지를 적습니다.
+[맥에서 늘 쓰기](docs/guides/mac-setup.ko.md) · [에이전트 MCP 입구](docs/guides/agent-mcp.ko.md) · [파일 형식](docs/repo-format.md) · [내려받는 앱의 계약](.agents/reference/release-contract.md#한국어) · [화면 기준](.agents/design/design-system.md) · [개인정보](PRIVACY.md#한국어) · [보안](SECURITY.md#한국어) · [기여](CONTRIBUTING.md#한국어). 앱의 소개 화면(레일의 ⓘ 단추)이 화면마다 무엇을 하고 왜 그렇게 정했고 어느 파일로 되어 있는지를 적습니다.
 
 라이선스: [MIT](LICENSE).

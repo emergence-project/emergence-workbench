@@ -2,9 +2,11 @@ import fs from 'node:fs'
 import net, { type AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
+import { UNLINKED_HEADER } from '@rw/core/contract/phone'
 import { describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
 import { ensureServerKey, hasKey, keyCookie, makeTickets, openTarget, PAGE_PATH, readServerInfo, serverTarget, TICKET_MS, TICKET_PATH, viewable, viewValue, writeServerInfo, WS_PREFIX } from './appKey.js'
+import { PAGE_CSP } from './appKeyPage.js'
 import { serveStatic } from './static.js'
 
 const KEY = 'a'.repeat(48)
@@ -140,6 +142,60 @@ describe('저장소에서 돌리는 서버의 열쇠 (명세 58)', () => {
       }
       expect((await app.inject({ method: 'POST', url: TICKET_PATH })).statusCode).toBe(401)
       expect((await app.inject({ method: 'POST', url: PAGE_PATH })).statusCode).toBe(401)
+    } finally { await stop() }
+  })
+
+  it('요구할 때: 열쇠 없는 답은 다른 401과 가를 머리를 달고, 부른 화면의 말 하나로만 적는다', async () => {
+    const { app, stop } = start(true)
+    try {
+      const get = (url: string, headers: Record<string, string>) => app.inject({ method: 'GET', url, headers })
+      const ko = await get('/api/settings', { 'x-rw-lang': 'ko' })
+      expect([ko.statusCode, ko.headers[UNLINKED_HEADER]]).toEqual([401, '1'])
+      expect(ko.json().error).toContain('이 창은 앱과 연결되지 않았습니다')
+      expect(ko.json().error).not.toContain('This window')
+      const en = await get('/api/settings', { 'x-rw-lang': 'en', 'accept-language': 'ko' })
+      expect(en.json().error).toContain('This window is not connected')
+      expect(en.json().error).not.toMatch(/[가-힣]/)
+      // 열쇠가 맞으면 머리가 없다
+      expect((await get('/api', { 'x-rw-key': KEY })).headers[UNLINKED_HEADER]).toBeUndefined()
+    } finally { await stop() }
+  })
+
+  it('열쇠 없이 연 쪽: 다시 잇는 법만 적고, 열쇠 · 보기 값 · 경로 · 버전 · 요청의 글 · 스크립트가 없다', async () => {
+    const { app, stop } = start(true)
+    try {
+      for (const url of ['/', '/r/<b>x</b>', '/__open?k=<b>', '/__open?t=<b>x</b>&to=/secret']) {
+        const r = await app.inject({ method: 'GET', url, headers: { 'accept-language': 'ko-KR,ko;q=0.9,en;q=0.8', 'x-rw-key': 'b'.repeat(48) } })
+        expect([r.statusCode, r.headers['content-type'], r.headers['set-cookie'], r.headers['cache-control']], url).toEqual([401, 'text/html; charset=utf-8', undefined, 'no-store'])
+        expect(r.headers['content-security-policy'], url).toBe(PAGE_CSP)
+        for (const x of ['pnpm app:open</code>', 'pnpm app:open:chrome', 'pnpm desktop:build', '맥 앱 창', 'QR']) expect(r.body, url).toContain(x)
+        expect(r.body, url).not.toMatch(/<script|<b>|secret|__open|127\.0\.0\.1|\/Users|\.config|\d+\.\d+\.\d+|[0-9a-f]{20}/)
+        for (const x of [KEY, viewValue(KEY), String(PORT), os.homedir()]) expect(r.body, url).not.toContain(x)
+      }
+      const en = await app.inject({ method: 'GET', url: '/', headers: { 'accept-language': 'en-US,en' } })
+      expect(en.body.replace(/data-ui="[^"]*"/, '')).not.toMatch(/[가-힣]/)
+    } finally { await stop() }
+  })
+
+  it('설치한 앱의 쪽과 답에는 명령을 적지 않는다', async () => {
+    const configDir = temp()
+    const app = buildApp({ configDir, key: KEY, port: PORT })
+    try {
+      for (const url of ['/', '/api/settings', '/__open?t=x']) for (const lang of ['ko', 'en']) {
+        const r = await app.inject({ method: 'GET', url, headers: { 'accept-language': lang } })
+        expect(r.statusCode).toBe(401)
+        expect(r.body).toContain(lang === 'ko' ? '다시 여세요' : 'open it again')
+        expect(r.body).not.toMatch(/pnpm|터미널|[Tt]erminal|QR/)
+      }
+    } finally { await app.close(); fs.rmSync(configDir, { recursive: true, force: true }) }
+  })
+
+  it('창이 열쇠를 건네며 열면(k) 다시 이어지는 창이라는 표시를 남긴다. 번호로 연 브라우저에는 남기지 않는다', async () => {
+    const { app, stop } = start(true)
+    try {
+      expect((await app.inject({ method: 'GET', url: `/__open?k=${KEY}` })).body).toContain("localStorage.setItem('rw-window-key','true')")
+      const { open } = (await app.inject({ method: 'POST', url: TICKET_PATH, headers: { 'x-rw-key': KEY } })).json()
+      expect((await app.inject({ method: 'GET', url: open })).body).not.toContain('rw-window-key')
     } finally { await stop() }
   })
 

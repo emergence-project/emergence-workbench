@@ -21,7 +21,7 @@ source "${${(%):-%x}:A:h}/common.sh"  # 이 파일 옆의 common.sh (source로 �
 base_path
 use_node22 || true
 
-# 등록된 서비스(plist)가 실행하는 앱 폴더. 앱 폴더를 작업 폴더와 따로 둔 맥에서는 이 폴더가 아닐 수 있다 (12/1, docs/mac-setup.ko.md 「앱 폴더와 작업 폴더」)
+# 등록된 서비스(plist)가 실행하는 앱 폴더. 앱 폴더를 작업 폴더와 따로 둔 맥에서는 이 폴더가 아닐 수 있다 (12/1, docs/guides/mac-setup.ko.md 「앱 폴더와 작업 폴더」)
 registered() { [ -f "$PLIST" ] && sed -n 's|.*<string>\(.*\)/scripts/serve\.sh</string>.*|\1|p' "$PLIST" | head -1; return 0; }
 # 등록된 폴더가 이 폴더가 아닌가 (링크를 푼 경로로 견준다). 등록 전이거나 등록된 폴더가 없어졌으면 아니라고 본다: 예전처럼 진행한다
 elsewhere() { local at="$(registered)"; [ -n "$at" ] && [ -d "$at" ] && [ "$(cd "$at" && pwd -P)" != "$(cd "$REPO" && pwd -P)" ]; }

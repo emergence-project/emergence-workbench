@@ -21,6 +21,8 @@ import { dropClone, handOver, isClone, makeClone, sweepHalves } from './appClone
 import { syncClone, type Synced } from './appInstall.js'
 import { markPushed, markTheirs, rewoundLease, worktreeRestore, worktreeSnapshot } from './appWorktreeRewind.js'
 import { clean, keepMockups, keptMockups, pushed, restoreMockups, type Gh } from './appWorktreeTidy.js'
+import { localChecks, LOCAL_CHECKS, type LocalCheck } from './appLocalChecks.js'
+import { failedFirst } from './ciLog.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { HIGH_RISK_AREAS, mergeGuard, prRisk, type MergeRisk, type RiskArea } from './highRisk.js'
 import { t } from './i18n.js'
@@ -29,11 +31,15 @@ import type { OtherAppEntry, Warn } from './otherAppsConfig.js'
 import { WorkbenchError } from './workbench.js'
 
 const exec = promisify(execFile)
+// 올리기 전 빠른 검사는 appLocalChecks.ts로 나눴다 (12/25, 파일 줄 한도): 부르던 곳을 위해 다시 내보낸다
+export { checkNotes, localChecks, LOCAL_CHECKS, type CheckRun, type LocalCheck } from './appLocalChecks.js'
 
 /** notes = 올리기 전 검사가 막지 않고 알린 것 (예: 살펴볼 소개 절) */
-export interface AppPr { number: number; url: string; created: boolean; notes?: string[] }
+/** kept = 이미 있던 PR에 올렸지만 제목과 설명은 그대로 둔 까닭 (바꾸지 못함 · 다른 이가 연 PR) */
+export interface AppPr { number: number; url: string; created: boolean; notes?: string[]; kept?: string }
 export interface AppCheck { name: string; state: string; link?: string }
-export interface AppChecks { pr?: number; checks: AppCheck[]; done: boolean; ok: boolean; log?: string }
+/** conflict = PR이 main과 부딪혀 시험 CI(pull_request)가 시작하지 않았다 (12/25) */
+export interface AppChecks { pr?: number; checks: AppCheck[]; done: boolean; ok: boolean; log?: string; conflict?: true }
 /** 작업 폴더에서 main 갈래 이후 바뀐 파일 하나 (올린 것 · 올리지 않은 것 · 새 파일 모두). patch = 그 파일의 git diff (줄임) */
 export interface FileDiff { file: string; added: number; removed: number; patch: string }
 /** 작업 폴더 한 때의 모습 (되돌리기): 그때 파일 전부의 git tree와 HEAD */
@@ -107,44 +113,10 @@ async function gh(dir: string, args: string[]): Promise<string> {
   return r.stdout
 }
 
-/** CI 기록에서 보일 끝부분 (에이전트가 읽기에 충분하게, 너무 길지 않게) */
-const tail = (s: string, n = 12000) => (s.length > n ? s.slice(-n) : s)
-
-/** 올리기 전에 작업 폴더에서 돌리는 빠른 검사 (CI에서 떨어져 한 번 더 오가는 일을 줄인다, 11/20). 파일이 없는 저장소에서는 건너뛴다 */
-export interface LocalCheck { name: string; needs: string; cmd: string; args: string[]; env?: Record<string, string> }
-export const LOCAL_CHECKS: LocalCheck[] = [
-  { name: 'type-check', needs: 'package.json', cmd: 'pnpm', args: ['type-check'] },
-  { name: 'check-ports', needs: 'scripts/ci/check-ports.mjs', cmd: 'node', args: ['scripts/ci/check-ports.mjs'] },
-  { name: 'check-about', needs: 'scripts/ci/check-about.mjs', cmd: 'node', args: ['scripts/ci/check-about.mjs'] },
-  { name: 'check-ratchet', needs: 'scripts/ci/check-ratchet.mjs', cmd: 'node', args: ['scripts/ci/check-ratchet.mjs'] },
-]
-export type CheckRun = (cmd: string, args: string[], cwd: string, env?: Record<string, string>) => Promise<unknown>
-const runCheck: CheckRun = (cmd, args, cwd, env) => exec(cmd, args, { cwd, timeout: 5 * 60_000, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0', ...env } })
-
-/** 통과한 검사가 남긴 알림 줄 ("※ "로 시작, 예: 소개 검사가 짚는 소개 절, 11/27) */
-export const checkNotes = (out: unknown): string[] => {
-  const stdout = out && typeof out === 'object' && 'stdout' in out ? out.stdout : undefined
-  return typeof stdout === 'string' ? stdout.split('\n').filter((l) => l.startsWith('※ ')).map((l) => l.slice(2).trim()) : []
-}
-
-/**
- * 빠른 검사들을 돌려 떨어진 것의 출력 끝부분을 모은다 (모두 통과면 undefined). 명령이 없으면(ENOENT) 그 검사는 건너뛴다.
- * notes를 주면 통과한 검사의 알림 줄을 거기에 모은다 (막지 않고 에이전트에게 돌려줄 것)
- */
-export async function localChecks(dir: string, run: CheckRun = runCheck, list: LocalCheck[] = LOCAL_CHECKS, notes?: string[]): Promise<string | undefined> {
-  const failed: string[] = []
-  for (const c of list) {
-    if (!fs.existsSync(path.join(dir, c.needs))) continue
-    try {
-      const out = await run(c.cmd, c.args, dir, c.env)
-      notes?.push(...checkNotes(out))
-    } catch (e) {
-      const { code, stdout, stderr, message } = Object.assign({ code: '', stdout: '', stderr: '', message: '' }, e)
-      if (code === 'ENOENT') continue
-      failed.push(`✗ ${[c.cmd, ...c.args].join(' ')}\n${tail(`${stdout ?? ''}\n${stderr ?? ''}`.trim() || (message ?? ''), 4000)}`)
-    }
-  }
-  return failed.length ? failed.join('\n\n') : undefined
+/** gh 오류의 첫 줄 (답에 싣는다) */
+const errLine = (e: unknown): string => {
+  const err: unknown = e && typeof e === 'object' ? Reflect.get(e, 'stderr') : undefined
+  return (typeof err === 'string' && err.trim() ? err : e instanceof Error ? e.message : String(e)).trim().split('\n')[0]!.slice(0, 200)
 }
 
 /**
@@ -168,6 +140,11 @@ export interface AppProfile {
   ciWaitMin?: number
   /** CI가 한 컴퓨터의 자체 러너에서 돈다 (오래 시작하지 않으면 러너가 꺼졌다고 알린다) */
   selfHosted?: boolean
+  /**
+   * 통과로 보려면 꼭 있어야 하는 시험 검사의 이름 (12/25 피드백 「app_checks」): main과 부딪힌 PR에는 pull_request CI가 시작하지 않아
+   * pull_request_target 검사(protected)만 통과로 남고, app_checks가 done · ok로 답했다. 없으면 보지 않는다
+   */
+  testCheck?: string
   /** 동시에 여는 그 앱의 대화 수 (일하는 중 · PR이 합쳐지지 않은 것). 러너가 하나인 앱은 적게 */
   maxChats?: number
   /** 고친 PR을 사용자 승인 없이 합치지 않는 고위험 영역 (highRisk.ts). 없으면 그 앱에는 관문이 없다 */
@@ -185,7 +162,7 @@ export function ciCovers(file: string, rules: string[]): boolean {
   return hit
 }
 // 소개 조각을 적는다: 12/9 고정을 12/12에 풀었다 (명세 26)
-export const THIS_APP: AppProfile = { name: 'Emergence Workbench', checks: LOCAL_CHECKS, about: true, shotsWorkflow: 'ci.yml', highRisk: HIGH_RISK_AREAS, ciPaths: ['**', '!*.md', '!docs/', 'fixtures/', 'templates/', 'docs/about/', 'docs/rules/', 'docs/ports/', 'docs/names.yaml', 'docs/agent-mcp.md', 'docs/agent-mcp.ko.md', 'docs/repo-format.md', 'apps/web/src/about/', 'AGENTS.md', 'CLAUDE.md', '.claude/skills/', '.agents/skills/', '.agents/rules/', '.agents/decisions.md', '.agents/README.md', '.agents/specs/', '.agents/goals/', '.agents/todo.md', '.agents/forms/'] }
+export const THIS_APP: AppProfile = { name: 'Emergence Workbench', checks: LOCAL_CHECKS, about: true, shotsWorkflow: 'ci.yml', testCheck: 'check', highRisk: HIGH_RISK_AREAS, ciPaths: ['**', '!*.md', '!docs/', 'fixtures/', 'templates/', 'docs/about/', 'docs/rules/', 'docs/ports/', 'docs/names.yaml', 'docs/guides/', ...['agent-mcp', 'install-mac', 'install-windows', 'mac-setup'].flatMap((n) => [`docs/${n}.md`, `docs/${n}.ko.md`]), 'docs/repo-format.md', 'apps/web/src/about/', 'AGENTS.md', 'CLAUDE.md', '.claude/skills/', '.agents/skills/', '.agents/rules/', '.agents/decisions.md', '.agents/README.md', '.agents/specs/', '.agents/goals/', '.agents/todo.md', '.agents/forms/'] }
 
 /** 저장소 주소를 견줄 꼴로: https · ssh · scp 꼴의 같은 저장소가 같은 글이 된다 (host/owner/repo, 소문자, 끝의 .git · / 없음) */
 export function originKey(url: string): string {
@@ -272,6 +249,8 @@ export function checkRowsOfError(e: unknown): CheckRow[] {
   if (/no checks reported/i.test(`${stderr ?? ''}\n${message ?? ''}`)) return []
   throw e
 }
+/** gh pr view --json mergeable (CONFLICTING · MERGEABLE · UNKNOWN) */
+const Mergeable = z.object({ mergeable: z.string().optional() })
 /** gh pr list --state merged --json number,mergeCommit */
 const MergedPrs = z.array(z.object({ number: z.number(), mergeCommit: z.object({ oid: z.string() }).nullish() }))
 
@@ -406,7 +385,19 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
         if (!made) throw new WorkbenchError(500, t('PR을 열었는지 확인하지 못했습니다', 'Could not confirm the PR was opened'))
         return made
       })()
-      if (had) await describePr(ghRun, at(dir), dir, had.number, o)
+      // 이미 있는 PR에 다시 올리면 제목과 설명도 새 글로 바꾼다 (12/25 피드백 「app_submit」: 전에는 pr create에만 넘겨, 다시 불러도 처음 글이 남았는데 답은 「Updated PR」이었다).
+      // 앱이 열었거나 이어받은 PR(명세)은 describePr가 명세 줄을 붙여 바꾸고, 초안을 여는 사이 다른 이가 연 PR(theirs)은 바꾸지 않는다. 바꾸지 못하면 답에 그렇다고 적는다
+      let kept: string | undefined
+      if (had) {
+        const r = takenRecord(dir)
+        if (r?.pr === had.number) {
+          if (r.theirs) kept = t('다른 이가 연 PR이라 제목과 설명은 바꾸지 않았습니다', 'Another author opened this pull request, so its title and body were not changed')
+          else await describePr(ghRun, at(dir), dir, had.number, o)
+        } else {
+          kept = await ghRun(at(dir), ['api', '-X', 'PATCH', `repos/{owner}/{repo}/pulls/${had.number}`, '-f', `title=${o.title}`, '-f', `body=${o.body}`])
+            .then(() => undefined, (e: unknown) => t(`제목과 설명을 바꾸지 못했습니다: ${errLine(e)}`, `The title and body could not be updated: ${errLine(e)}`))
+        }
+      }
       // 번호를 안 뒤: 고친 소개 절을 그 번호의 조각 파일에 적어 한 번 더 올린다 (CI는 앞 실행을 멈추고 새로 돈다)
       const files = (await git(dir, ['diff', '--name-only', 'origin/main...HEAD'])).split('\n').filter(Boolean)
       const frag = profile.about && aboutFragment(files, await git(dir, ['log', '--format=%B', 'origin/main..HEAD']), pr.number)
@@ -420,7 +411,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
         await git(dir, ['push', 'origin', `HEAD:refs/heads/${branch}`])
         await markPushed(dir, branch)
       }
-      return { ...pr, created: !had, ...(notes.length && { notes }) }
+      return { ...pr, created: !had, ...(notes.length && { notes }), ...(kept && { kept }) }
     },
     async sync(dir) {
       return atRoot(async () => { await git(root, ['fetch', 'origin', 'main']); return syncClone(root, dir) })
@@ -435,17 +426,29 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
         rows = checkRowsOfError(e)
       }
       // CI가 돌지 않는 PR (바뀐 파일이 모두 워크플로 경로 밖): 빠른 검사를 지났으니 건너뜀 한 줄로 끝난 것으로 본다
-      if (!rows.length && profile.ciPaths) {
+      const outside = async () => {
+        if (!profile.ciPaths) return false
         const files = (await git(dir, ['diff', '--name-only', 'origin/main...HEAD'])).split('\n').filter(Boolean)
-        if (files.length && !files.some((f) => ciCovers(f, profile.ciPaths!))) return { pr: pr.number, checks: [{ name: t('CI 없음: 바뀐 파일이 모두 CI 경로 밖', 'No CI: every changed file is outside the CI paths'), state: 'SKIPPED' }], done: true, ok: true }
+        return files.length > 0 && !files.some((f) => ciCovers(f, profile.ciPaths!))
       }
+      if (!rows.length && await outside()) return { pr: pr.number, checks: [{ name: t('CI 없음: 바뀐 파일이 모두 CI 경로 밖', 'No CI: every changed file is outside the CI paths'), state: 'SKIPPED' }], done: true, ok: true }
       const checks = rows.map((r) => ({ name: r.name, state: r.state.toUpperCase(), ...(r.link && { link: r.link }) }))
-      const done = checks.length > 0 && checks.every((c) => DONE.has(c.state))
-      const ok = done && checks.every((c) => OK.has(c.state))
+      let done = checks.length > 0 && checks.every((c) => DONE.has(c.state))
+      let ok = done && checks.every((c) => OK.has(c.state))
+      // 나온 검사가 모두 통과했어도(또는 아직 없어도) 시험 검사가 없으면 통과가 아니다 (12/25): main과 부딪혔으면 그렇다고 알리고(풀어야 CI가 시작한다), 아니면 CI가 아직 시작하지 않은 것으로 본다
+      if (profile.testCheck && (ok || !checks.length) && !checks.some((c) => c.name === profile.testCheck) && !(ok && await outside())) {
+        const v = await ghRun(at(dir), ['pr', 'view', String(pr.number), '--json', 'mergeable']).then((o) => Mergeable.parse(JSON.parse(o)).mergeable, () => undefined)
+        if (v === 'CONFLICTING') {
+          return { pr: pr.number, checks, done: true, ok: false, conflict: true,
+            log: `This pull request conflicts with main, so the test CI (${profile.testCheck}) did not start. Call app_sync, run git merge origin/main, resolve the conflicts, check, and call app_submit again.` }
+        }
+        done = false
+        ok = false
+      }
       let log: string | undefined
       const failed = checks.find((c) => done && !OK.has(c.state) && c.link)
       const run = failed?.link?.match(/\/actions\/runs\/(\d+)/)?.[1]
-      if (run) log = tail(await ghRun(at(dir), ['run', 'view', run, '--log-failed']).catch((e: Error) => e.message))
+      if (run) log = failedFirst(await ghRun(at(dir), ['run', 'view', run, '--log-failed']).catch((e: Error) => e.message))
       return { pr: pr.number, checks, done, ok, ...(log && { log }) }
     },
     async merge(dir, branch, o) {

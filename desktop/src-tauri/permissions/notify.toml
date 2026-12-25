@@ -1,0 +1,12 @@
+# 맥 알림의 앱 명령 (src/notify.rs). 어느 화면에 여는지는 켤 때 notify::capability가 정한다(이 컴퓨터 앱 서버 127.0.0.1의 그 포트만).
+# 명령은 다시 부른 창의 주소를 본다: 앱 화면(/)이 아니면 거절한다
+
+[[permission]]
+identifier = "allow-notify-permission"
+description = "Read (and ask for) the notification permission state from the app page of this computer's app server."
+commands.allow = ["notify_permission"]
+
+[[permission]]
+identifier = "allow-notify-waiting"
+description = "Show one Mac notification (clamped, at most one a second) from the app page of this computer's app server."
+commands.allow = ["notify_waiting"]

@@ -20,6 +20,7 @@ import { makeCheckFolder } from './checkSetup.js'
 import { verificationList } from './list.js'
 import { mathlibRoot, searchMathlib } from './mathlib.js'
 import { materialText } from './material.js'
+import { startOk } from '../../routes/claudeAccounts.js'
 import { saveMeaning, startMeaning } from './meaning.js'
 import { promotePlan } from './promotePlan.js'
 import { comparePair } from './versions.js'
@@ -75,9 +76,10 @@ export const verificationPlugin: ServerPlugin = {
     })
     app.post<{ Params: { rid: string } }>('/api/researches/:rid/verification/promote', replies(TaskOne), async (req) => {
       if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('라이브러리에 올리는 것은 사용자만 합니다', 'Only the user moves a block to the library'))
-      const { promote } = await import('./promote.js'), { rid } = req.params
+      const { promote } = await import('./promote.js'), { rid } = req.params, body = parseBody(PromoteBody, req.body)
+      startOk(req, ctx.agentChats, LIBRARY_RID, body.start)
       if (rid === LIBRARY_RID || !registry.libraryPath) throw new WorkbenchError(409, t('라이브러리를 연결한 프로젝트의 블록만 올립니다', 'Only blocks of a project with a connected library can be moved'))
-      return { task: await promote(place(), parseBody(PromoteBody, req.body), { from: rid, own: (await listOf(rid)).blocks, code: registry.libraryCode, check: codeAt(LIBRARY_RID), known: await known(rid) }, ctx.agentChats) }
+      return { task: await promote(place(), body, { from: rid, own: (await listOf(rid)).blocks, code: registry.libraryCode, check: codeAt(LIBRARY_RID), known: await known(rid) }, ctx.agentChats) }
     })
     app.get('/api/verification/pair', replies(Pair), async (): Promise<Pair> => ({ rid: registry.libraryCode ?? null }))
     app.put('/api/verification/pair', replies(Pair), async (req): Promise<Pair> => {
@@ -88,7 +90,7 @@ export const verificationPlugin: ServerPlugin = {
     app.get<{ Params: { rid: string } }>('/api/researches/:rid/verification', replies(VerificationList), async (req) => listOf(req.params.rid))
     app.get('/api/verification/all', replies(VerificationAll), async (): Promise<VerificationAll> => {
       const out: VerificationAll = { tagNames: {}, blocks: [], failed: [] }
-      const shared = registry.libraryPath ? [{ id: LIBRARY_RID, title: t('지식 라이브러리', 'Knowledge library'), available: true }] : []
+      const shared = registry.libraryPath ? [{ id: LIBRARY_RID, title: t('지식 · 문헌 라이브러리', 'Knowledge · literature library'), available: true }] : []
       for (const { id: rid, title: project, available } of [...shared, ...registry.list()]) {
         // 프로젝트 하나를 읽지 못해도 나머지는 보인다
         try {
@@ -111,6 +113,7 @@ export const verificationPlugin: ServerPlugin = {
     app.post<{ Params: { rid: string } }>('/api/researches/:rid/verification/meaning/start', replies(MeaningStarted), async (req) => {
       if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('뜻 점검은 사용자가 시작합니다', 'The user starts a meaning check'))
       const { rid } = req.params, { label, start } = parseBody(MeaningStart, req.body), wb = wbOf(rid)
+      startOk(req, ctx.agentChats, rid, start)
       const b = (await listOf(rid)).blocks.find((x) => x.label === label)
       if (!b) throw new WorkbenchError(404, t('블록을 찾을 수 없습니다', 'The block was not found'))
       const linked = claimsByBlock(listTasks(wb)).get(label)
@@ -140,8 +143,9 @@ export const verificationPlugin: ServerPlugin = {
       if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('블록을 맡기는 것은 사용자만 합니다', 'Only the user hands over a block'))
       // 대화를 여는 코드는 플러그인 등록부를 부른다: 등록할 때 부르면 서로 물리므로 맡길 때 불러온다
       const { handBlock } = await import('./handOver.js')
-      const { rid } = req.params
-      return { task: await handBlock(place(), rid, parseBody(HandBlockBody, req.body), ctx.agentChats, codeAt(rid), { shared: registry.libraryCode, known: await known(rid) }) }
+      const { rid } = req.params, body = parseBody(HandBlockBody, req.body)
+      startOk(req, ctx.agentChats, rid, body.start)
+      return { task: await handBlock(place(), rid, body, ctx.agentChats, codeAt(rid), { shared: registry.libraryCode, known: await known(rid) }) }
     })
   },
 }

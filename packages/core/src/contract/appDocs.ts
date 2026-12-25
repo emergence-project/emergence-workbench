@@ -17,7 +17,7 @@ const Judgment: z.ZodType<SpecJudgment> = z.object({
 
 /** 명세 · 목표 한 장에서 읽은 것 (core spec-doc.mjs의 SpecDoc) */
 export const AppDocSpec: z.ZodType<SpecDoc> = z.object({
-  file: z.string(), kind: z.enum(['spec', 'goal']), archived: z.boolean(), number: z.number().int().nullable(),
+  file: z.string(), unread: z.literal(true).optional(), kind: z.enum(['spec', 'goal']), archived: z.boolean(), number: z.number().int().nullable(),
   title: z.string(), short: nullable, area: z.array(z.string()), goal: nullable, summary: nullable,
   state: z.enum(SPEC_STATES).nullable(), design: z.boolean(),
   approved: z.boolean(), approvedOn: nullable, changedSections: z.array(z.string()), gaps: z.array(z.string()), asks: z.boolean(),
@@ -29,7 +29,7 @@ export const AppDocSpec: z.ZodType<SpecDoc> = z.object({
       id: z.string(), text: z.string(), methods: z.array(z.enum(['시험', '그림', '사용자 확인'])), checked: z.boolean(), evidence: nullable,
       review: z.object({ ok: z.boolean(), text: z.string() }).strict().nullable(), confirmed: nullable, claimed: nullable, rejected: nullable,
       how: z.object({ text: z.string(), to: nullable, draft: z.boolean() }).strict().nullable(), sum: z.string(),
-      user: z.boolean(), built: z.boolean(), reviewed: z.boolean(), done: z.boolean(),
+      user: z.boolean(), built: z.boolean(), reviewed: z.boolean(), done: z.boolean(), held: z.array(z.string()).optional(), gone: z.literal(true).optional(),
     }).strict()),
     total: z.number().int(), done: z.number().int(), unnumbered: z.number().int(), countable: z.boolean(),
   }).strict(),
@@ -51,7 +51,7 @@ export const AppDocWrite = z.object({
    * blocked = 검사가 떨어졌거나 부딪힘, changed = 그새 main의 글이 바뀜, told = 그 글을 맡은 대화에 적어 달라고 전함, merged = 합침
    */
   state: z.enum(['queued', 'opening', 'waiting', 'briefing', 'blocked', 'changed', 'told', 'merged']),
-  did: z.array(z.enum(['save', 'approve', 'cancel', 'answer', 'done', 'add', 'idea', 'front', 'words', 'undo', 'compare', 'confirm', 'reject', 'repick', 'reopen', 'review'])),
+  did: z.array(z.enum(['save', 'approve', 'cancel', 'answer', 'done', 'add', 'idea', 'front', 'words', 'undo', 'compare', 'confirm', 'reject', 'repick', 'reopen', 'review', 'lock', 'unlock'])),
   locked: z.boolean(),
   /** 고위험 영역의 글이 있다: 검사가 통과해도 합치기 전 브리핑을 기다린다. 잠긴 글이 모두 고위험은 아니다 */
   highRisk: z.boolean(),
@@ -64,6 +64,8 @@ export const AppDocWrite = z.object({
   from: z.string().optional(),
   /** 합친 뒤 되돌릴 수 있는가 */
   undo: z.boolean(),
+  /** 「잠금」 스위치로 연 일이면 어느 글들을 잠그는지(on) 푸는지. landed = 바뀐 목록을 이 컴퓨터가 받았다: 그 전까지 「바뀌는 중」이다 */
+  lock: z.object({ on: z.boolean(), paths: z.array(z.string()), landed: z.boolean() }).strict().optional(),
 }).strict()
 export type AppDocWrite = z.infer<typeof AppDocWrite>
 
@@ -94,6 +96,8 @@ export const AppDocWriteBody = z.discriminatedUnion('op', [
   z.object({ op: z.literal('repick'), path: At.path, ...Condition }).strict(),
   /** 완료한 명세를 다시 연다. picks = 모자란 조건들 */
   z.object({ op: z.literal('reopen'), path: At.path, picks: z.array(z.object(Condition).strict()).min(1).max(200) }).strict(),
+  /** 「잠금」 스위치: 그 글을 잠긴 글 목록에 넣거나(on) 뺀다 */
+  z.object({ op: z.literal('lock'), path: At.path, on: z.boolean() }).strict(),
 ])
 export type AppDocWriteBody = z.infer<typeof AppDocWriteBody>
 /** changed = 그새 글이 바뀌어 듣지 않았다: 지금의 글과 그 해시 */
@@ -131,8 +135,10 @@ export const AppDocCheckBody = z.discriminatedUnion('kind', [
 ])
 export type AppDocCheckBody = z.infer<typeof AppDocCheckBody>
 export const AppDocCheckId = z.object({ id: z.string().min(1).max(100) }).strict()
-/** 그 글을 받는 에이전트(없으면 빈 목록)와 그 글을 가리키는 파일의 수 */
-export const AppDocReach = z.object({ agents: z.number().int(), files: z.number().int() }).strict()
+/** 화면에 이름으로 보이는 파일의 수: 넘는 것은 수로만 알린다 */
+export const REACH_NAMES = 30
+/** 그 글을 받는 에이전트(없으면 빈 목록)와 그 글을 가리키는 파일의 수, 그 가운데 앞의 것들의 경로 */
+export const AppDocReach = z.object({ agents: z.number().int(), files: z.number().int(), names: z.array(z.string()).max(REACH_NAMES) }).strict()
 export type AppDocReach = z.infer<typeof AppDocReach>
 /** 할 일을 맡은 대화 */
 export const AppDocTodoTake = z.object({ todo: z.string().min(1).max(500) }).strict()
@@ -173,6 +179,8 @@ export const AppDoc = z.object({
   updated: nullable,
   /** 사용자가 승인해야 바뀌는 글인가 (.agents/rules/development.md의 목록) */
   locked: z.boolean(),
+  /** 잠금이 바뀌었지만 도는 앱의 목록은 아직 전과 같다: 앱 안 에이전트에게는 앱이 새 버전을 받은 뒤 적용된다 */
+  lockLater: z.boolean().optional(),
   /** 고위험 영역의 글인가: 고치면 합치기 전 브리핑을 본다 (서버 highRisk.ts) */
   highRisk: z.boolean(),
   /** 명세와 목표만 */

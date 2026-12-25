@@ -4,6 +4,7 @@ import path from 'node:path'
 import YAML from 'yaml'
 import { frontMatter } from '@rw/core'
 import type { WorkbenchDiagnostic } from './agentCheck.js'
+import { stayOut } from './git.js'
 import { t } from './i18n.js'
 import { folderMap, usesStandardLayout } from './projectFolders.js'
 import { userZoneChanges } from './taskChangeCheck.js'
@@ -61,7 +62,7 @@ export function checkLevels(rulesText: string | undefined): CheckLevels {
 
 const git = (cwd: string, args: string[]): string | null => {
   try {
-    return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 })
+    return execFileSync('git', stayOut(args), { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 })
   } catch { return null }
 }
 

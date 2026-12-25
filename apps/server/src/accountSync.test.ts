@@ -276,6 +276,23 @@ describe('adopt', () => {
     expect(show(empty, 'mine-c.md')).toBe('c\n')
   }, 60_000)
 
+  it('uploads the commit an inner repository points to once, and says that its files were not uploaded', async () => {
+    const a = await computer('computer-inner', 'inner'), inner = path.join(a.papers, 'set/own')
+    fs.mkdirSync(inner, { recursive: true }); fs.writeFileSync(path.join(a.papers, 'set/a.txt'), 'a')
+    const g = (...args: string[]) => execFileSync('git', args, { cwd: inner, encoding: 'utf8' }).trim()
+    g('init', '-q'); fs.writeFileSync(path.join(inner, 'f.txt'), '1'); g('add', '.'); g('commit', '-qm', '1')
+    const repo = bare('inner', PAPERS_REPO), at = () => execFileSync('git', ['--git-dir', repo, 'rev-parse', 'main'], { encoding: 'utf8' }).trim()
+    const pointed = () => execFileSync('git', ['--git-dir', repo, 'rev-parse', 'main:set/own'], { encoding: 'utf8' }).trim()
+    await a.sync.run()
+    expect([a.sync.view().error, a.sync.view().note?.includes('set/own'), pointed()]).toEqual([null, true, g('rev-parse', 'HEAD')])
+    fs.writeFileSync(path.join(inner, 'f.txt'), '2'); g('commit', '-qam', '2'); fs.writeFileSync(path.join(inner, 'f.txt'), '3')
+    await a.sync.run()
+    expect([a.sync.view().error, a.sync.view().note?.includes('set/own'), pointed()]).toEqual([null, true, g('rev-parse', 'HEAD')])
+    const was = at(), local = () => execFileSync('git', ['status', '--porcelain', '--ignore-submodules=dirty'], { cwd: a.papers, encoding: 'utf8' })
+    await a.sync.run()
+    expect([at(), local(), a.sync.view().note?.includes('set/own')]).toEqual([was, '', true])
+  })
+
   it('leaves the folder alone when the GitHub repository is empty', async () => {
     const dir = path.join(tmp, 'adopt-empty')
     fs.mkdirSync(dir)

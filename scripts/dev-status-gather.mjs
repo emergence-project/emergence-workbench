@@ -4,7 +4,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
-import { branchAgent, linkSpecPrs, nameStatus, PRESSED_GREP, readPressed, readSpecDoc, sameSpec, specApproval, specLines, specLinkOf } from '../packages/core/src/spec-doc.mjs'
+import { branchAgent, historyRow, linkSpecPrs, nameStatus, PRESSED_GREP, readPressed, readSpecDoc, sameSpec, specApproval, specHistory, specLines, specLinkOf } from '../packages/core/src/spec-doc.mjs'
+import { realFrom } from '../packages/core/src/spec-evidence.mjs'
 import { branchOnly } from '../packages/core/src/spec-progress.mjs'
 import { buildDevStatus, ciOf, readTodo, repoWeb, STALLED_DAYS, TODO_FILE } from '../packages/core/src/dev-status.mjs'
 import { gatherWork } from '../apps/server/src/devWork.mjs'
@@ -44,24 +45,25 @@ async function readMain(run, commit) {
     files.add(file)
     if (mode !== '120000' && Number(size) <= MAX_TEXT && (DOC.test(file) || file === TODO_FILE)) wanted.push({ path: file, id, size: Number(size) })
   }
-  const texts = new Map(), updated = new Map(), merged = []
+  const texts = new Map(), updated = new Map(), merged = [], commits = []
   if (wanted.length) {
     const r = await run('git', ['show', '--no-textconv', ...wanted.map((x) => x.id)], { encoding: 'buffer' })
     if (!r.ok) throw new Error(r.why)
     let at = 0
     for (const { path: p, size } of wanted) { texts.set(p, r.out.subarray(at, at + size).toString('utf8')); at += size }
   }
-  const log = await run('git', ['-c', 'core.quotepath=false', 'log', '--first-parent', '--name-status', '--date=short-local', '--format=%x01%cd%x09%s%x02%b%x02', commit])
+  const log = await run('git', ['-c', 'core.quotepath=false', 'log', '--first-parent', '-M', '--name-status', '--date=short-local', '--format=%x01%cd%x09%H%x09%s%x02%b%x02', commit])
   if (!log.ok) throw new Error(log.why)
   for (const block of log.out.split('\x01').slice(1)) {
-    const [head = '', body = '', rest = ''] = block.trimEnd().split('\x02'), { files: changed, adds } = nameStatus(rest), [date = '', title = ''] = head.split('\t')
+    const [head = '', body = '', rest = ''] = block.trimEnd().split('\x02'), { files: changed, adds } = nameStatus(rest), [date = '', id = '', title = ''] = head.split('\t')
     const n = /\(#(\d+)\)$/.exec(title)?.[1]
     for (const f of changed) if (!updated.has(f)) updated.set(f, date)
     if (n) merged.push({ number: Number(n), title, body: specLines(body), branch: '', state: 'merged', date, files: changed, adds })
+    commits.push(historyRow(id, title, rest))
   }
-  // 사용자가 앱에서 누른 「확인함」. 읽지 못하면 하나도 세지 않는다
-  const said = await run('git', ['log', '--first-parent', '--reverse', ...PRESSED_GREP, '--format=%x01%B', commit])
-  return { files, texts, updated, merged, pressed: readPressed(said.ok ? said.out.split('\x01').slice(1) : []) }
+  // 사용자가 앱에서 누른 「확인함」. 읽지 못하면(null) 하나도 세지 않고 완료로도 보지 않는다
+  const said = await run('git', ['log', '--first-parent', '--reverse', ...PRESSED_GREP, '--format=%x01%B%n%x02%H', commit])
+  return { files, texts, updated, merged, pressed: readPressed(said.ok ? said.out.split('\x01').slice(1) : null, specHistory(files, commits)) }
 }
 
 // ---------- 열린 PR ----------
@@ -196,7 +198,9 @@ export async function gather({ run, root, chats, feedback, until, at = new Date(
   const seenOf = seenTexts({ main: commit, read: async (a) => { const r = await run('git', a); if (!r.ok) throw new Error(r.why); return r.out }, blobAt: async (c, f) => { const r = await run('git', ['cat-file', 'blob', `${c}:${f}`]); return r.ok ? r.out : null } })
   const seen = new Map()
   await Promise.all([...m.texts].filter(([p]) => p !== TODO_FILE && !p.includes('/archive/')).map(async ([p, t]) => { seen.set(p, await seenOf(p, t, m.updated.get(p) ?? null)) }))
-  const specs = [...[...m.texts].filter(([p]) => p !== TODO_FILE).map(([p, t]) => ({ spec: readSpecDoc(t, { file: p, prs: linked, updated: m.updated.get(p) ?? null, pressed: m.pressed(p), ...seen.get(p) }), text: t, commit, ...(branches.has(p) && { branches: branches.get(p) }) })), ...drafts.values()]
+  // 근거가 진짜인지는 앱과 같이 main의 git 기록과 파일 목록으로 본다
+  const real = realFrom(m.merged.map((p) => p.number), m.files, remote)
+  const specs = [...[...m.texts].filter(([p]) => p !== TODO_FILE).map(([p, t]) => ({ spec: readSpecDoc(t, { file: p, prs: linked, updated: m.updated.get(p) ?? null, pressed: m.pressed(p), real, ...seen.get(p) }), text: t, commit, ...(branches.has(p) && { branches: branches.get(p) }) })), ...drafts.values()]
   const status = buildDevStatus({
     specs, prs, work, merged: m.merged, todo: readTodo(m.texts.get(TODO_FILE) ?? ''), feedback, chats: null, version: tags.split('\n')[0] || null, repo: repoWeb(remote), at,
     mainAt: main && last ? new Date(last).toISOString() : null, prsAt: open.ok ? at : null, prsError: open.why ?? null,

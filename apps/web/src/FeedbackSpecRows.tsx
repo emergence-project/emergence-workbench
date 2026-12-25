@@ -1,5 +1,5 @@
 // 보고서를 작업 명세로 (12/2 PR1b, 시안 feedback-redesign 3절): 완료 조건 · 범위 · 정한 것 · 작업 정보 줄, 고치기, 새 판 알림, 옛 양식. FeedbackReport.tsx가 길어 나눴다 (순수 계산은 feedbackSpec.ts)
-import { centralConfirmation, feedbackRests } from '@rw/core'
+import { centralConfirmation, doneLineChecked, doneLineMark, feedbackRests } from '@rw/core'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { FeedbackItem } from './api'
 import type { ChatRow } from './api/agentChats'
@@ -84,8 +84,10 @@ export function SpecRows({ e, view, draft, setDraft, conflicts }: { e: FeedbackI
               </li>
             ))
             : view.done.map((d, i) => {
-              // ✓ (12/13 피드백 14:03 「수행한 작업이면 체크가 되어 있어야」): 앱에서 확인함, 사용자가 승인함, PR 시험을 통과한 고침이 지금 앱에 들어 있음 셋 중 하나
-              const ok = d.app ? 'app' : approved ? 'approved' : d.pr && e.inApp === true ? 'shipped' : undefined
+              // ✓ (12/13 피드백 14:03 「수행한 작업이면 체크가 되어 있어야」): 앱에서 확인함, 사용자가 승인함, PR 시험을 통과한 고침이 지금 앱에 들어 있음 셋 중 하나.
+              // 일부 반영의 수 · 단계 줄과 같은 규칙 (core doneLineMark, 12/25)
+              const mark = doneLineMark(d, { approved, inApp: e.inApp })
+              const ok = doneLineChecked(mark) ? mark as 'app' | 'approved' | 'shipped' : undefined
               const why = { app: t('앱에서 확인함', 'Checked in the app'), approved: t('승인함', 'Approved'), shipped: t('PR 시험을 통과했고 지금 앱에 들어 있음', 'Passed in the pull request and is in the app now') }
               return <li key={i} className={`fbp-done-line${ok ? ' ok' : ''}`}>
                 <span className="fbp-done-box" aria-label={ok ? why[ok] : t('아직', 'Not yet')}>{ok ? '✓' : '☐'}</span>

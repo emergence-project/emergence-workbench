@@ -78,14 +78,38 @@ export function specClaimsReply({ en = false, chat = '' } = {}) {
   ] } }
 }
 
+/** GET /api/entrust의 답 (명세 137): 이름에 -entrust가 들면 시작하기 전의 목록, -run이 들면 도는 중, -report가 들면 끝난 뒤의 보고 */
+export function entrustReply({ en = false, screen = '' } = {}) {
+  const w = (ko, e) => (en ? e : ko), one = '.agents/specs/12-split-list.md', two = '.agents/specs/15-list-keys.md'
+  const row = (path, title, o) => ({ path, title, state: 'ready', next: null, why: null, left: 1, open: [{ unit: 'PR 1', name: null }], risk: [], loose: [], overlaps: [], ...o })
+  const files = ['apps/web/src/ListPage.tsx']
+  const list = [
+    row(one, w('목록을 나눠 읽게 함', 'Read lists in parts'), { next: { spec: one, unit: 'PR 3', name: w('빈 목록', 'Empty lists') }, open: [{ unit: 'PR 3', name: w('빈 목록', 'Empty lists') }, { unit: 'PR 4', name: w('줄 수', 'Row count') }], left: 2, risk: ['.github/workflows/ci.yml'], overlaps: [{ path: two, title: w('자판으로 목록을 오르내리게 함', 'Move through lists with the keyboard'), files }] }),
+    row(two, w('자판으로 목록을 오르내리게 함', 'Move through lists with the keyboard'), { state: 'wait', why: w('앞의 「목록을 나눠 읽게 함」와 같은 파일을 고칩니다: apps/web/src/ListPage.tsx', 'It changes the same files as "Read lists in parts" before it: apps/web/src/ListPage.tsx'), overlaps: [{ path: one, title: w('목록을 나눠 읽게 함', 'Read lists in parts'), files }] }),
+  ]
+  const from = '2026-12-24T14:10:00.000Z', until = '2026-12-24T23:00:00.000Z', part = (spec, unit, name) => ({ spec, unit, name })
+  const run = { from, until, merged: [{ ...part(one, 'PR 2', w('나눠 읽기', 'Read in parts')), chat: 'sample-chat', pr: 45, sha: '3f2a9c1d5e', at: '2026-12-24T16:20:00.000Z' }], left: [], judged: [], pauses: [], usage: [{ id: 'default', name: w('기본 계정', 'Default account'), from: 22, to: 61 }] }
+  const report = { ...run, to: until, why: w('2개를 남기고 끝남 · 정한 시각이 됨', 'Ended with 2 left · The end time was reached'), read: false,
+    left: [{ ...part(one, 'PR 3', w('빈 목록', 'Empty lists')), chat: 'sample-chat', pr: 46, why: w('고위험 파일을 고쳐 합치기는 사용자가 함 · 독립 검토에서 지적 없음', 'It changes high-risk files, so you merge it · the independent review found nothing'), kind: 'merge', at: until }],
+    checked: [{ spec: two, state: 'left', ok: 4, short: [{ id: 'C3', why: w('빈 목록에서 자판이 듣지 않음', 'The keyboard does nothing in an empty list') }], unread: [], unsure: [{ id: 'C5', why: w('실제 휴대폰의 자판이 필요함', 'It needs the keyboard of a real phone') }], user: 2, why: w('2번 고친 뒤에도 못 미침', 'Still short after 2 fixes') }],
+    judged: [{ spec: one, id: 'J1', text: w('줄 수를 보일 자리가 명세에 없음', 'The spec does not say where the row count goes'), decided: w('머리줄에 둔다', 'Keep it in the header') }],
+    pauses: [{ from: '2026-12-24T17:30:00.000Z', to: '2026-12-24T19:00:00.000Z', why: w('계정의 사용량 한도', 'The usage limit of an account') }] }
+  const hold = w('「목록을 나눠 읽게 함」 · PR 3의 PR #46을 직접 합치기를 기다립니다', '"Read lists in parts" · PR 3 waits for you to merge pull request #46')
+  if (screen.includes('-entrust-wait')) return { json: { list: [{ ...list[0], state: 'stop', turn: 'merge', next: null, why: w('PR 3의 PR #46을 직접 합치기를 기다립니다', 'PR 3 waits for you to merge pull request #46'), open: [list[0].open[1]], left: 1 }, { ...list[1], state: 'stop', turn: 'merge' }], run: { from, merged: run.merged, left: report.left, checked: [], judged: [], pauses: [{ from: until, why: hold }], usage: run.usage, now: null, hold }, report: null } }
+  // 조각을 모두 합친 뒤 완료 조건을 확인하는 중
+  if (screen.includes('-entrust-check')) { const why = w('다른 에이전트가 완료 조건을 확인하는 중입니다', 'Another agent is checking the conditions'), hold = w(`「목록을 나눠 읽게 함」 · ${why}`, `"Read lists in parts" · ${why}`); return { json: { list: [{ ...list[0], state: 'wait', next: null, why, open: [], left: 0, overlaps: [] }], run: { from, merged: run.merged, left: [], checked: [{ spec: one, state: 'wait', ok: 3, short: [], unread: ['C4', 'C5'], unsure: [], user: 1, why }], judged: [], pauses: [{ from: until, why: hold }], usage: run.usage, now: null, hold }, report: null } } }
+  return { json: screen.includes('-report') ? { list, run: null, report } : screen.includes('-run') ? { list, run: { ...run, checked: [], now: { ...part(one, 'PR 3', w('빈 목록', 'Empty lists')), chat: 'sample-chat', pr: 46 }, hold: null }, report: null } : { list: screen.includes('-entrust') ? list : [], run: null, report: null } }
+}
+
 const sha = (text) => createHash('sha256').update(text).digest('hex')
-/** 고치고 승인한 것 (PR 5): 화면의 이름에 든 말로 고른다. -words-done = 말로 맡긴 답이 옴, -stuck = 막힌 PR과 브리핑, -merged = 합쳐 되돌릴 수 있음 */
+/** 고치고 승인한 것 (PR 5): 화면의 이름에 든 말로 고른다. -words-done = 말로 맡긴 답이 옴, -stuck = 막힌 PR과 브리핑, -lock- = 잠금을 푸는 PR, -merged = 합쳐 되돌릴 수 있음 */
 function writesOf(screen, files, en) {
   const w = (ko, e) => (en ? e : ko), pr = (number) => ({ number, url: `https://github.com/example/example/pull/${number}` })
   const write = (id, path, o) => ({ id, path, files: [path], state: 'waiting', did: ['save'], locked: false, highRisk: false, pr: pr(46), error: null, chat: null, at: new Date().toISOString(), undo: false, ...o })
   const goal = '.agents/goals/2026-12-01-fast-lists.md', rules = 'AGENTS.md'
   return {
-    writes: screen.includes('-stuck') ? [write('w1', goal, { state: 'blocked', error: w('검사 「check」가 떨어졌습니다.', 'The check "check" failed.') }), write('w2', '.agents/rules/development.md', { state: 'briefing', locked: true, highRisk: true, pr: pr(47) })]
+    writes: screen.includes('-lock-') ? [write('w3', '.agents/rules/development.md', { did: ['unlock'], locked: true, highRisk: true, pr: pr(48), lock: { on: false, paths: ['.agents/forms/answer.md'], landed: false }, ...(screen.includes('-wait') ? { state: 'briefing' } : { state: 'blocked', error: w('다른 PR과 부딪혀 합치지 못합니다', 'It conflicts with another pull request') }) })]
+      : screen.includes('-stuck') ? [write('w1', goal, { state: 'blocked', error: w('검사 「check」가 떨어졌습니다.', 'The check "check" failed.') }), write('w2', '.agents/rules/development.md', { state: 'briefing', locked: true, highRisk: true, pr: pr(47) })]
       : screen.includes('-merged') ? [write('w1', goal, { state: 'merged', undo: true })] : [],
     checks: screen.includes('-words-done') ? [{ id: 'k1', kind: 'words', path: rules, state: 'done', chat: null, at: AT, words: w('답은 다섯 줄을 넘기지 않게 해 줘', 'Keep every answer within five lines'), hash: null, error: null,
       files: [{ path: rules, before: files[rules], after: files[rules].replace(/\n3\. .*/, (l) => `${l}\n4. ${w('답은 다섯 줄 안에 적는다.', 'Keep an answer within five lines.')}`) }], impact: w('함께 고칠 글은 없습니다. 부딪히는 결정도 없습니다.', 'No other doc needs a change. No decision conflicts with it.') }] : [],
@@ -95,9 +119,11 @@ function writesOf(screen, files, en) {
 /** /api/app-docs*의 답. admin이 거짓이면 관리자 앱이 아닌 앱처럼 소개만 준다 */
 export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}) {
   const { files, prs, branches } = sample(en), paths = Object.keys(files)
+  // 다른 에이전트가 「확인 못 함」으로 답해 확인 항목에 온 조건 (명세 137)
+  if (screen.includes('-check-unsure')) { const p = '.agents/specs/11-empty-states.md'; files[p] = files[p].replace(/- 확인: 2026-12-20 · 맞음/, () => `- 확인: 2026-12-24 · 확인 못 함 · ${en ? 'It needs a look at the screens on a real phone' : '실제 휴대폰에서 화면을 눈으로 봐야 함'} · 앱이 연 확인 대화\n  - 해 보기 (초안): ${en ? 'Open an empty list on the phone. The next step fits in the screen' : '휴대폰에서 빈 목록을 열면 다음에 할 일이 화면 안에 다 보인다'} · 화면 \`#/library\``) }
   const at = url.pathname.replace(/^\/api\/app-docs\/?/, '')
   if (at === 'tree') return admin ? { json: { commit: 'a'.repeat(40), files: [...paths, ...others].sort() } } : { status: 404, json: { error: 'none' } }
-  if (at === 'reach') return { json: { agents: 5, files: 7 } }
+  if (at === 'reach') return { json: { agents: 5, files: 7, names: ['.agents/rules/development.md', '.agents/rules/management.md', '.agents/specs/README.md', 'CLAUDE.md', 'docs/about/agents/agent-guides.md', 'docs/about/settings/app-docs.md', 'README.md'] } }
   if (at === 'file') {
     const p = url.searchParams.get('path'), text = files[p] ?? (others.includes(p) ? '{\n  "sample": true\n}\n' : null)
     if (text === null) return { status: 404, json: { error: en ? 'No such doc' : '글을 찾지 못했습니다' } }

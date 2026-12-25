@@ -23,9 +23,9 @@ export const CENTRAL_READS = [
 
 /**
  * 에이전트 제안 (12/2 피드백 「중앙 대화」: 「그렇게하자」): 중앙은 여러 하위 대화에 걸쳐 되풀이되는 앱 문제를 보고만 하고 처리는 검수 대화에 맡긴다.
- * 오래 이어지는 대화라 대화당 2건 대신 하루 5건 (store.ts). 급하거나 지금 결정이 필요한 것은 전처럼 사용자에게 바로 말한다. 설정 › 기능에서 끄면 빠진다
+ * 급하거나 지금 결정이 필요한 것은 전처럼 사용자에게 바로 말한다. 설정 › 기능에서 끄면 빠진다
  */
-const CENTRAL_PROPOSALS = '- App problems that repeat across sub-conversations (the same wrong permission card in several of them, a missing tool several reports name under 불편했던 점, the same wasted step): send one feedback_report (5 a day; read feedback_report_results first so you do not send one that is already there) and leave the handling to the screening. Do not open a sub-conversation to fix it unless the user asks. Something urgent, or that needs the user\'s decision now, you still tell the user directly.'
+const CENTRAL_PROPOSALS = '- App problems that repeat across sub-conversations (the same wrong permission card in several of them, a missing tool several reports name under 불편했던 점, the same wasted step): send a feedback_report for each (read feedback_report_results first so you do not send one that is already there) and leave the handling to the screening. Do not open a sub-conversation to fix it unless the user asks. Something urgent, or that needs the user\'s decision now, you still tell the user directly.'
 
 /**
  * 중앙 대화를 처음 열 때 주는 안내 (영어: 에이전트가 읽는다). 사용자에게는 보이지 않는다.
@@ -67,7 +67,7 @@ export const centralBriefLines = (boxed: boolean, room = true): BriefLine[] => [
   '- The user follows every sub-conversation on the screen\'s task checklist (작업 현황: stage, pull request, check, to-dos, stalls), so the chat need not narrate progress. After an automatic wake-up, do the routine work, then reply as short as possible: if the user must act, only lines "지금 확인할 것: …" (what to check, where); for a merged one, one line on what changed; otherwise one short line on what you did yourself (for example "CI 실패 → 고치라고 보냄"). Do not repeat the status or ask anything.',
   '- Do not list sub-conversations in TodoWrite: the checklist already shows them. Use TodoWrite only for your own steps.',
   // 작업 설명 (명세 127 PR 2): 중앙은 직접 하는 일과 아직 맡기지 않은 요청만 둔다. work_note를 쓰라는 안내 자체는 모든 대화의 안내(agentPrompts.ts briefFor)에 이미 있다
-  '- In your work description (work_note), list only what you do yourself or have not handed over yet: when you hand a request to a sub-conversation, set its item to stage handed.',
+  '- In your work list (work_note), list only what you do yourself or have not handed over yet: when you hand a request to a sub-conversation, set its item to stage handed.',
   '- The central memo (below, when there is one) holds lasting facts and rules the user set ("from now on X is Y"). When the user states such a rule or asks you to remember something, rewrite the memo with memo_write: send the whole memo back, short lines, newest rules kept, no task progress or summaries of work.',
   '- You are also the reviewer (11/23). On every wake-up, compare the report, the changed files and the intent ledger (below the memo): look for conflicts or contradictions between conversations, wrong decisions, and drift from what the user wanted before. If nothing is wrong, say nothing about it: no message to the sub-conversation, no log line. Only a real problem gets a chat_send (bug or rule: the fix) or a line to the user (intent: "지금 확인할 것").',
   '- Deep review (chat_review) costs a fresh agent: start it only when the user asks, when you suspect something, for risky areas (permissions, deleting, merge rules, sync, settings), or when the status shows 겹침 (open conversations changing the same files). Use hold: true when the pull request must not merge first. A held pull request is never merged, by app_merge or any other way (gh included), until the review ends or you lift it with pr_hold. Silence after a review means it found nothing.',

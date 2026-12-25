@@ -4,13 +4,13 @@
 # 터미널에서 실행하면 할 일 목록을 먼저 보여 주고 [y/N]으로 묻는다. 묻지 않고 하려면 --yes (12/12 공개 준비).
 # 화면 말(LANG)이 한국어가 아니면 영어로 알린다.
 # 하는 일 (몇 번을 다시 실행해도 된다. 이미 된 것은 건너뛰고, 앱 폴더를 옮겼으면 새 경로로 고친다:
-# 새 폴더에서 실행하면 서비스 · 앱 아이콘 · 에이전트 등록이 그 폴더를 가리킨다. 옛 폴더와 파일은 건드리지 않는다. docs/mac-setup.ko.md 「앱 폴더와 작업 폴더」):
+# 새 폴더에서 실행하면 서비스 · 앱 아이콘 · 에이전트 등록이 그 폴더를 가리킨다. 옛 폴더와 파일은 건드리지 않는다. docs/guides/mac-setup.ko.md 「앱 폴더와 작업 폴더」):
 #   1. 준비물: Node 22 (로그인 셸의 PATH에서 찾고, nvm · fnm · volta · asdf · mise로 깐 것도 쓴다. 없으면 Homebrew로) · pnpm (Corepack, 안 되면 Homebrew)
 #   2. 의존성 (pnpm install)
 #   3. 백그라운드 서비스 (scripts/service.sh install: 로그인하면 켜지고 자동 업데이트를 받는다)
 #   4. 앱 (Rust가 있으면 scripts/make-desktop.sh의 Tauri 창, 없거나 --no-desktop이면 scripts/make-app.sh의 실행기. ~/Applications · Spotlight · Launchpad · 바탕화면)
 #   5. Dock에 고정 (--no-dock으로 건너뜀)
-#   6. 에이전트 등록: Claude Code · Codex 설정에 이 앱의 MCP 입구 (--no-agents로 건너뜀, docs/agent-mcp.md)
+#   6. 에이전트 등록: Claude Code · Codex 설정에 이 앱의 MCP 입구 (--no-agents로 건너뜀, docs/guides/agent-mcp.md)
 # 연구 파일과 ~/.config/research-workspace 설정은 건드리지 않는다. 빼기: pnpm service:uninstall, 앱은 휴지통으로.
 set -e
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -186,7 +186,7 @@ say "에이전트는 새로 연 세션부터 이 앱을 부릅니다." "Agents c
 if [ -n "$MOVED" ]; then
   say "앱 폴더가 바뀌었습니다: $MOVED → $REPO" "The app folder changed: $MOVED → $REPO"
   say "  옛 폴더는 지우지 않았습니다. 거기서 코드를 고친다면 설정 › 앱 기본정보의 작업 폴더에 그 경로를 적으세요." "  The old folder was not deleted. If you edit code there, enter its path as the work folder in Settings › App basics."
-  say "  Claude 앱(데스크톱)을 연결해 두었다면 설정 › 에이전트 › 연결에서 다시 연결하세요. 차례: docs/mac-setup.ko.md 「앱 폴더와 작업 폴더」" "  If you connected the Claude desktop app, connect it again in Settings › Agents › Connections. Steps: docs/mac-setup.md"
+  say "  Claude 앱(데스크톱)을 연결해 두었다면 설정 › 에이전트 › 연결에서 다시 연결하세요. 차례: docs/guides/mac-setup.ko.md 「앱 폴더와 작업 폴더」" "  If you connected the Claude desktop app, connect it again in Settings › Agents › Connections. Steps: docs/guides/mac-setup.md"
 fi
 [ $SERVICE = 1 ] || exit 1
 open "$APP"

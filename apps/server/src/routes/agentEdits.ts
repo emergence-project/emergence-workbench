@@ -4,8 +4,8 @@ import * as C from '@rw/core/contract/agentEdits'
 import type { ErrorReply } from '@rw/core/contract/error'
 import { parseBody, replies } from '../contract.js'
 import path from 'node:path'
-import { conceptFileOf, conceptRecordTarget, LIBRARY_RID, parseNoteFixes } from '@rw/core'
-import { agentWrite, AgentEditStore, decide, decideBundle, listEdits, readTarget, recordOf, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type TargetIo } from '../agentEdits.js'
+import { conceptFileNameOf, conceptFileOf, conceptIdOfFile, conceptRecordTarget, LIBRARY_RID, parseNoteFixes } from '@rw/core'
+import { agentWrite, AgentEditStore, decide, decideBundle, keepCreatedConcept, listEdits, readTarget, recordOf, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type TargetIo } from '../agentEdits.js'
 import { commitAgentWrite, commitTakenSuggestion, repoTopOf } from '../agentCommit.js'
 import { collectWrites } from '../writeLog.js'
 import { CLAIM_MIN, decideSuggestion, humanBlocks, listSuggestions, reviseSuggestion, revisedAfter, type Suggestion } from '../agentSuggest.js'
@@ -14,7 +14,9 @@ import { ReviseState, type Revising } from '../agentSuggestRevise.js'
 import { lineKeyOf } from '../agentChatsWithdraw.js'
 import { answeredBy, appendAnswer, askPrompt, claudeRunner, questionRunner } from '../ask.js'
 import { addComment, commentSourceFile, readComments } from '../comments.js'
-import { assertConceptTitleFree, readConceptMd } from '../conceptNotes.js'
+import { assertConceptTitleFree, createConceptMd, noteFile, readConceptMd } from '../conceptNotes.js'
+import { newConceptMdId, slugOf } from '../libraryNotes.js'
+import { nameOwner } from '../conceptNames.js'
 import { projectRules } from '../agentRules.js'
 import { writeStatusFor } from '../agentStatus.js'
 import { t } from '../i18n.js'
@@ -47,17 +49,19 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   }
   const io = (): TargetIo => ({ lib: registry.libraryPath, wbOf })
   const targetFileOrNull = (tg: EditTarget): string => { try { return targetFile(io(), tg) } catch { return '' } }
+  /** 그 글을 담는 폴더: 그 안에 따로 있는 저장소에서는 git을 돌리지 않는다 (pathsync.ts locateFile) */
+  const baseOf = (tg: EditTarget): string | undefined => { try { return tg.kind === 'concept' ? registry.libraryPath : wbOf(tg.rid).root } catch { return undefined } }
   const conceptBody = (id: string): string | undefined => { try { return readConceptMd(registry.libraryPath, id).body } catch { return undefined } }
   /**
    * 에이전트 쓰기. 쓰기 전에 그 파일이 깨끗했으면(사람의 커밋 안 한 고침이 없었으면) 에이전트가 쓴 글만 에이전트 이름으로 커밋해 올린다
    * (11/8 15:16 진행 ①, agentCommit.ts). 올리지 못해도 쓰기는 그대로이고, 다음에 사람이 올릴 때 함께 올라간다
    */
   const writeAsAgent = async (w: Parameters<typeof agentWrite>[2]) => {
-    const top = opts.agentCommits === false ? null : await repoTopOf(targetFileOrNull(w.target))
+    const top = opts.agentCommits === false ? null : await repoTopOf(targetFileOrNull(w.target), baseOf(w.target))
     // 사람이 마지막에 쓴 문단은 제안으로 (11/16 시안 2절 ②). 개념노트도 같다 (12/1 「개념노트 초안 검토」 시안 ③): 본문만 본다(정보 네 칸은 칸마다 따로 가른다, agentEditsInfo.ts planInfo)
     // 주인을 모르면(null: git 밖 · 이력을 읽지 못함) 모든 문단을 사람 것으로 보아 제안으로 올린다 (12/1, agentEdits.ts unknownOwnerBlocks).
     // 예제 모드만 예전처럼 바로 쓴다: 예제 글은 사용자가 쓴 글이 아니고 예제 폴더에는 git이 없다
-    const owned = await humanBlocks(targetFileOrNull(w.target), w.target.kind === 'concept' ? conceptBody(w.target.id) : undefined)
+    const owned = await humanBlocks(targetFileOrNull(w.target), w.target.kind === 'concept' ? conceptBody(w.target.id) : undefined, baseOf(w.target))
     const mine = owned === null && opts.sandbox ? undefined : owned
     const { result: r, writes } = collectWrites(() => agentWrite(io(), store(), { ...w, mine }))
     if (r.ok && top && r.hash !== w.baseHash) {
@@ -296,6 +300,38 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     return { ...r, key: targetKey(target) }
   })
 
+  /**
+   * 에이전트가 만드는 새 개념노트 (MCP new_concept, 12/25 피드백 「MCP edit_concept」): 제목을 파일 이름으로 쓰는 빈 틀(createConceptMd)을 만들고,
+   * 틀을 수정 검토에 올린다(keepCreatedConcept). 같은 제목이나 다른 이름의 노트가 있으면 만들지 않고 그 노트를 알린다(409): 개념 하나에 노트 하나 (라이브러리 규칙 3)
+   */
+  app.post('/api/agent-edits/new-concept', replies(C.AgentConceptCreated), async (req): Promise<C.AgentConceptCreated> => {
+    const b = parseBody(C.NewConceptAgentBody, req.body)
+    const lib = registry.libraryPath
+    const title = b.title.replace(/\s+/g, ' ').trim()
+    if (!title) throw new WorkbenchError(400, t('제목이 필요함', 'A title is required'))
+    // 노트가 아닌 파일 이름: `<x>.memo.md`는 다른 노트의 메모, `concepts/README.md`는 노트 목록이 건너뛴다 (conceptFiles.ts)
+    const base = conceptFileNameOf(title) || slugOf(title), name = base.normalize('NFKC').toLowerCase()
+    if (name.endsWith('.memo') || name === 'readme') throw new WorkbenchError(400, t(`「${title}」은 개념노트 파일 이름으로 쓸 수 없습니다(.memo로 끝나는 이름은 메모 파일, README는 안내 파일). 다른 제목을 쓰세요`,
+      `"${title}" cannot be a concept note file name (a name ending in .memo is a memo file, README is a readme). Use another title`))
+    const index = ctx.conceptIndex(), hit = index && nameOwner(index, title)
+    if (hit) throw new WorkbenchError(409, t(`「${title}」은 이미 개념노트 「${hit.title}」(id ${hit.id})의 이름이라 만들지 않았습니다. 그 노트를 read_concept로 읽고 edit_concept로 고치세요`,
+      `Not created: "${title}" is already the name of the concept note "${hit.title}" (id ${hit.id}). Read it with read_concept and change it with edit_concept`))
+    // 색인에 없는 파일(대소문자만 다른 이름 · 옛 .tex)과 겹치면 newConceptMdId가 「<제목> 2」를 준다: 에이전트에게는 만들지 않고 알린다
+    const want = conceptIdOfFile(`concepts/${base}.md`)
+    const id = newConceptMdId(lib ?? undefined, title)
+    if (id !== want) throw new WorkbenchError(409, t(`파일 「concepts/${base}」(.md · 옛 .tex, 대소문자만 다른 이름 포함)이 이미 있어 만들지 않았습니다. search_library로 찾아 그 노트를 고치세요`,
+      `Not created: the file "concepts/${base}" (.md or old .tex, or a name differing only in case) already exists. Find it with search_library and change that note`))
+    const { writes } = collectWrites(() => createConceptMd(lib ?? undefined, id, { title }))
+    ctx.conceptIndex()?.invalidate()
+    const changes = keepCreatedConcept(io(), store(), id, { agent: b.agent, chat: b.chat, turn: b.chat ? turnStart(b.chat) : undefined })
+    const file = noteFile(lib ?? undefined, id)
+    const top = opts.agentCommits === false ? null : await repoTopOf(file, lib ?? undefined)
+    if (top) void commitAgentWrite(top, writes, b.agent, `new concept ${title}`).catch((e: unknown) => app.log.warn(e, '에이전트 저장 커밋 실패'))
+    const target: EditTarget = { kind: 'concept', id }
+    await notify(target)
+    return { ok: true, id, hash: readConceptMd(lib ?? undefined, id).hash, changes, key: targetKey(target) }
+  })
+
   /** 제안 목록 (11/16 시안 2절 ②). scope = 프로젝트 id · library(개념노트) · 노트 key */
   app.get<{ Querystring: { scope?: string } }>('/api/agent-edits/suggestions', replies(C.EditSuggestions), async (req): Promise<C.EditSuggestions> => ({ suggestions: listSuggestions(store(), req.query.scope || undefined).map(shown) }))
 
@@ -304,7 +340,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     const b = parseBody(C.SuggestionBody, req.body)
     const s = store()
     const found = (s.read(true).suggestions ?? []).find((x) => x.id === b.id)
-    const top = b.take && found && opts.agentCommits !== false ? await repoTopOf(targetFileOrNull(found.target)) : null
+    const top = b.take && found && opts.agentCommits !== false ? await repoTopOf(targetFileOrNull(found.target), baseOf(found.target)) : null
     const { result: r, writes } = collectWrites(() => decideSuggestion(io(), s, b.id, b.take))
     reviseFailed.delete(b.id)
     if (revising.get(b.id)?.chat) revising.delete(b.id) // 대화에 맡긴 것: 그 대화가 뒤에 다시 써도 없어진 제안은 되살아나지 않는다 (새 제안이 된다)

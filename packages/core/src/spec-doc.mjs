@@ -159,24 +159,83 @@ export const DOC_PR = '앱 문서: 「'
  * 사용자가 화면에서 누른 「확인함」과, 그것을 거둔 일(사용자가 다시 골랐거나, 확인 대화가 어긋남을 찾았다). 앱이 연 PR의 설명에 적어 합친 커밋에 남는다. 글의 `확인함:` 줄은 에이전트도 적을 수 있어, 이 줄이 있는 것만 센다.
  * sum = 확인한 조건의 글의 해시: 조건의 글이 바뀌었으면 그 확인이 아니다
  */
-export const pressedLine = (file, id, p) => (p ? `사용자가 확인한 조건: \`${file}\` · ${id} · \`${p.sum}\` · ${p.date}` : `거둔 확인: \`${file}\` · ${id}`)
-/** 앱만 적는 기록의 줄: 누른 확인 · 거둔 확인 · 사용자가 저장한 칸(서버 approvedText.mjs savedLine) · 사용자가 바꾼 판단(spec-progress.mjs judgedLines) */
-export const isRecord = (line) => /^(?:사용자가 확인한 조건|거둔 확인|사용자가 저장한 칸|사용자가 바꾼 판단): `/.test(line.trim())
+export const pressedLine = (file, key, p) => {
+  const h = heldOf(key)
+  if (h) return p ? `확인 못 함으로 남은 조건: \`${file}\` · ${h.id} · \`${h.sum}\` · ${p.date}` : `거둔 확인 못 함: \`${file}\` · ${h.id} · \`${h.sum}\``
+  return p ? `사용자가 확인한 조건: \`${file}\` · ${key} · \`${p.sum}\` · ${p.date}` : `거둔 확인: \`${file}\` · ${key}`
+}
+/**
+ * 앱이 연 확인 대화가 「확인 못 함」으로 답한 조건의 기록의 자리. 누른 확인과 같은 곳(pressed)에 다른 이름으로 둔다: 사용자가 눌러도 남아, 그 뒤 글이 바뀌어도 사용자의 확인을 거친다.
+ * 조건의 글의 해시까지가 이름이다: 같은 번호에 다른 조건을 앉혀 확인받아도 앞의 기록은 남는다. 앱이 연 확인이 바로 그 글에 낸 새 결과(맞음 · 어긋남)만 지운다
+ */
+export const heldKey = (id, sum) => `${id} 확인 못 함 ${sum}`
+const heldOf = (key) => { const m = /^(C\d+[a-z]?) 확인 못 함 (\S+)$/.exec(key); return m && { id: m[1], sum: m[2] } }
+export const isHeld = (key) => !!heldOf(key)
+/** 글에서 없어진 조건(sum = 기록의 해시)을 사용자가 없애도 된다고 누른 기록의 해시: 그 조건을 다시 적으면 맞지 않는다 */
+export const goneSum = (sum) => sumOf(`없어짐\n${sum}`)
+/** 앱만 적는 기록의 줄: 누른 확인 · 거둔 확인 · 확인 못 함으로 남은 조건 · 거둔 확인 못 함 · 사용자가 저장한 칸(서버 approvedText.mjs savedLine) · 사용자가 바꾼 판단(spec-progress.mjs judgedLines) */
+export const isRecord = (line) => /^(?:사용자가 확인한 조건|거둔 확인|확인 못 함으로 남은 조건|거둔 확인 못 함|사용자가 저장한 칸|사용자가 바꾼 판단): `/.test(line.trim())
 /** git log에서 그 줄이 있는 커밋을 찾는 말 */
-export const PRESSED_GREP = ['--fixed-strings', '--grep=사용자가 확인한 조건: `', '--grep=거둔 확인: `']
-/** 커밋의 글들(옛것부터)에서 읽은 확인. 조건마다 마지막 것이 남는다. 앱이 연 PR의 커밋만 본다 */
-export function readPressed(messages) {
-  const out = new Map()
-  for (const m of messages) {
-    if (!m.trimStart().startsWith(DOC_PR)) continue
+export const PRESSED_GREP = ['--fixed-strings', '--grep=사용자가 확인한 조건: `', '--grep=거둔 확인: `', '--grep=확인 못 함으로 남은 조건: `', '--grep=거둔 확인 못 함: `']
+const plainPath = (file) => file.replace('/archive/', '/')
+/**
+ * 커밋의 글들(옛것부터)에서 읽은 확인. 조건마다 마지막 것이 남는다. 앱이 연 PR의 커밋만 본다. messages가 null이면 읽지 못한 것이다: 빈 기록과 다르다 (readSpecDoc이 완료로 보지 않는다).
+ * 글 뒤의 `\x02커밋`은 그 커밋이다. history(specHistory)가 있으면 이제 없는 경로의 「확인 못 함」의 기록을 다른 명세가 이어받는다 (was = 기록한 파일)
+ */
+export function readPressed(messages, history) {
+  if (!messages) return () => null
+  const out = new Map(), left = new Map()
+  for (const said of messages.filter((x) => x.trimStart().startsWith(DOC_PR))) {
+    const [m, id] = said.split('\x02')
     for (const l of m.split(/\r?\n/)) {
-      const x = /^(?:사용자가 확인한 조건: `([^`]+)` · (C\d+[a-z]?) · `([0-9a-f]{14})` · (\d{4}-\d{2}-\d{2})|거둔 확인: `([^`]+)` · (C\d+[a-z]?))$/.exec(l.trim())
+      const x = /^(?:(사용자가 확인한 조건|확인 못 함으로 남은 조건): `([^`]+)` · (C\d+[a-z]?) · `([0-9a-f]{14})` · (\d{4}-\d{2}-\d{2})|거둔 확인: `([^`]+)` · (C\d+[a-z]?)|거둔 확인 못 함: `([^`]+)` · (C\d+[a-z]?) · `([0-9a-f]{14})`)$/.exec(l.trim())
       if (!x) continue
-      const file = (x[1] ?? x[5]).replace('/archive/', '/')
-      out.set(file, { ...out.get(file), [x[2] ?? x[6]]: x[1] ? { sum: x[3], date: x[4] } : null })
+      const file = plainPath(x[2] ?? x[6] ?? x[8]), key = x[8] ? heldKey(x[9], x[10]) : x[7] ?? (x[1].startsWith('확인 못 함') ? heldKey(x[3], x[4]) : x[3]), p = x[1] ? { sum: x[4], date: x[5] } : null
+      out.set(file, { ...out.get(file), [key]: p })
+      // 이름을 여러 번 바꾼 명세: 마지막 이름으로 모은다. 뒤의 이름에서 지운 기록은 앞의 이름의 것도 지워진 것이다
+      const next = isHeld(key) && history?.next(file, id?.trim())
+      if (next) left.set(`${next.end} ${key}`, { key, next, p: p && { ...p, was: file } })
     }
   }
-  return (file) => out.get(file.replace('/archive/', '/')) ?? {}
+  return (path) => {
+    const file = plainPath(path), from = [...left.values()].flatMap(({ key, next, p }) => { const via = p && next.via(file); return via ? [[key, { ...p, via }]] : [] })
+    return { ...Object.fromEntries(from), ...out.get(file) }
+  }
+}
+/** `git log -M --name-status`의 파일 줄에서 명세가 들어오고 나가고 이름을 바꾼 것 */
+export function historyRow(id, title, rest) {
+  const rows = rest.split('\n').filter(Boolean).map((l) => l.split('\t')), of = (k) => rows.filter((r) => k.includes(r[0][0])).map((r) => r.slice(1))
+  return { id, title, files: rows.flatMap((r) => r.slice(1)), adds: of('AC').map((r) => r.at(-1)), drops: of('D').flat(), moves: of('R') }
+}
+/**
+ * main의 커밋들(새것부터, historyRow)에서 없어진 명세의 기록을 누가 이어받는지, 커밋의 차례로 본다. `archive/`로 옮기거나 꺼낸 것은 이름이 그대로인 것으로 본다.
+ * - git이 이름을 바꾼 것으로 본 명세가 이어받는다 (번호가 같으면 number, 다르면 new)
+ * - 그런 명세가 없으면 없어진 커밋이나 그 뒤에 들어온 명세가 받는다: 번호가 같은 것이 하나면 그것(number), 아니면 모두(new). 들어온 뒤 사용자가 앱에서 승인한 것은 새 명세라 받지 않는다
+ * - 나머지는 조건의 글이 같을 때만 본다 (text). 기록한 뒤로 고친 적이 없는 명세는 그 조건을 옮겨 받았을 리 없어 보지 않는다
+ */
+export function specHistory(files, commits) {
+  const spec = (f) => SPEC_PATH.test(f), now = new Set([...files].filter(spec).map(plainPath))
+  const rows = commits.map((c) => {
+    const moves = c.moves.filter(([a, b]) => spec(a) && spec(b)).map((m) => m.map(plainPath)).filter(([a, b]) => a !== b)
+    const adds = [...c.adds, ...c.moves.filter(([a]) => !spec(a)).map(([, b]) => b)].filter(spec).map(plainPath), drops = [...c.drops, ...c.moves.filter(([, b]) => !spec(b)).map(([a]) => a)].filter(spec).map(plainPath)
+    return { id: c.id, approves: /^앱 문서: 「.*」 승인함/.test(c.title), files: new Set(c.files.filter(spec).map(plainPath)), moves: new Map(moves), drops: new Set(drops.filter((f) => !adds.includes(f))), adds: new Set([...adds.filter((f) => !drops.includes(f)), ...moves.map(([, b]) => b)]) }
+  })
+  // 작을수록 새 커밋이다. 모르면 -1
+  const born = new Map([...now].map((f) => [f, rows.findIndex((r) => r.adds.has(f))])), approved = (f) => rows.slice(0, born.get(f)).some((r) => r.approves && r.files.has(f))
+  return {
+    next(file, id) {
+      if (now.has(file)) return null
+      const at = rows.findIndex((r) => r.id === id)
+      let end = file, i = at < 0 ? rows.length : at, gone = -1
+      // 기록한 뒤 이름을 바꾼 길을 따라간다. gone = 마지막 이름이 없어진 커밋
+      while (i-- > 0) { const to = rows[i].moves.get(end); if (to) { end = to; if (now.has(to)) break } else if (rows[i].drops.has(end)) { gone = i; break } }
+      const n = numberOf(file), later = now.has(end) || gone < 0 ? [] : [...now].filter((f) => born.get(f) >= 0 && born.get(f) <= gone), same = later.filter((f) => numberOf(f) === n), only = n && same.length === 1 ? same[0] : null
+      return { end, via: (f) => {
+        if (f === end || f === only || (!only && later.includes(f) && !approved(f))) return f === only || (f === end && numberOf(f) === n) ? 'number' : 'new'
+        return at < 0 || rows.slice(0, at).some((r) => r.files.has(f)) ? 'text' : null
+      } }
+    },
+  }
 }
 
 /** 「해 보기: 무엇을 하면 어떻게 되는지 · 화면 `#/settings`」: 화면은 이 앱의 주소만 읽는다 */
@@ -185,9 +244,19 @@ function readTry(words, draft) {
   return { text: plain(to ? words.replace(to[0], '').replace(/(?:^|[ \t]*·)[ \t]*화면:?[ \t]*(?=·|$)/, '').trim() : words), to: to?.[1] ?? null, draft }
 }
 
-/** 완료 조건 줄. 번호(C1.)가 있는 맨 앞 수준의 줄만 조건이다. pressed = 앱에서 누른 확인 (없으면 `확인함:`을 하나도 세지 않는다) */
-function readConditions(section, left, pressed) {
-  const out = []
+/**
+ * 앱이 연 확인 대화가 이유와 함께 「확인 못 함」으로 답한 줄: `확인: 날짜 · 확인 못 함 · 이유 · 앱이 연 확인 대화`. 이유가 없으면 확인하지 않은 줄로 읽는다.
+ * 이 답은 조건을 채우지 않는다: 사용자가 앱에서 「확인함」을 눌러야 한다. 사용자가 「아님」이라 하면 앱이 끝에 「아님」을 붙인다(doc-check.ts rejectCondition): 고치고 `아님:` 줄을 지우면 다시 확인받는다
+ */
+const isUnsure = ({ review, rejected }) => { const m = /^\d{4}-\d{2}-\d{2} · 확인 못 함 · [^·]*[\p{L}\p{N}][^·]* · 앱이 연 확인 대화( · 「아님」)?$/u.exec(review?.text ?? ''); return !!m && (!m[1] || !!rejected) }
+
+/** 「맞음」 · 「어긋남」 · 「확인 못 함」 가운데 먼저 적은 것이 답이다: 어긋남의 이유에 든 「맞음」은 답이 아니다 */
+const saysOk = (v) => ISO.test(v) && !!/(?:^|·)\s*(?:(맞음)(?:\s|·|$)|(?:어긋남|확인 못 함)(?![가-힣]))/.exec(v)?.[1]
+
+/** 완료 조건 줄. 번호(C1.)가 있는 맨 앞 수준의 줄만 조건이다. pressed = 앱에서 누른 확인 (없으면 `확인함:`을 하나도 세지 않는다). real = 근거가 진짜인지 보는 것 (spec-evidence.mjs. 없으면 꼴만 본다) */
+function readConditions(section, left, pressed, approvedOn, file, real = null) {
+  // 번호가 다른 새 명세는 승인이 기록보다 뒤면 정말 새 명세로 본다
+  const out = [], holds = Object.entries(pressed).flatMap(([key, p]) => (p && isHeld(key) ? [{ ...p, ...heldOf(key), key, loose: p.via === 'text' || (p.via === 'new' && !!approvedOn && approvedOn > p.date) }] : []))
   let unnumbered = 0
   for (const l of (section ?? '').split('\n')) {
     const item = /^[-*][ \t]+(?:\[([ xX])\][ \t]*)?(.*)$/.exec(l)
@@ -205,23 +274,41 @@ function readConditions(section, left, pressed) {
     if (how && !(how[1] && cur.how)) cur.how = readTry(how[2], !!how[1])
     if (!sub) continue
     const v = sub[2].trim()
-    // 근거는 가리키는 것이 있어야 한다: PR 번호, 주소, 파일
-    if (sub[1] === '근거') { if (/#\d+|https?:\/\/|`[^`]+`|\]\([^)]+\)/.test(v)) cur.evidence = v }
-    else if (sub[1] === '확인') cur.review = { ok: ISO.test(v) && /(?:^|·)\s*맞음(?:\s|·|$)/.test(v), text: v }
+    // 근거는 가리키는 것이 있어야 한다: PR 번호, 주소, 파일. main의 글이면 그것이 진짜여야 한다 (spec-evidence.mjs)
+    if (sub[1] === '근거') { if (/#\d+|https?:\/\/|`[^`]+`|\]\([^)]+\)/.test(v) && (!real || real.points(v, file))) cur.evidence = v }
+    else if (sub[1] === '확인') cur.review = { ok: saysOk(v), text: v }
     else if (sub[1] === '확인함') { cur.confirmed = ISO.exec(v)?.[0] ?? null; if (cur.confirmed) cur.rejected = null }
     else { cur.rejected = v || null; cur.confirmed = null }
   }
-  const list = out.filter(Boolean).map(({ words, ...c }) => {
+  const items = out.filter(Boolean), isText = (h, words) => sumOf([h.id, ...words].join('\n')) === h.sum
+  // 기록은 글이 같은 조건의 것이다(번호는 달라도 된다). 그런 조건이 없을 때만 번호로 찾고, 둘 다 없으면 글에서 없어진 것이다
+  const lost = holds.filter((h) => !h.loose && !items.some((c) => isText(h, c.words)))
+  const list = items.map(({ words, ...c }) => {
     const sum = sumOf([c.id, ...words].join('\n')), p = pressed[c.id]
     // 적혀 있어도 사용자가 앱에서 이 글의 조건에 누른 것이 아니면 세지 않는다
     const claimed = c.confirmed && !(p && p.sum === sum && p.date === c.confirmed) ? c.confirmed : null
     if (claimed) c.confirmed = null
     // left = 옛 명세를 옮길 때 사용자 확인으로 남긴 조건: 나머지 방법은 옮길 때 끝난 것으로 보았다
-    const user = left.includes(c.id) || c.methods.includes('사용자 확인'), other = !left.includes(c.id) && (!user || c.methods.length > 1)
+    const asks = left.includes(c.id) || c.methods.includes('사용자 확인'), other = !left.includes(c.id) && (!asks || c.methods.length > 1)
+    // 다른 에이전트가 「확인 못 함」으로 답한 조건은 사용자 확인이 된다: 다시 확인시키지 않고, 누르기 전에는 채워지지 않는다. 그 답보다 먼저 누른 것은 세지 않는다
+    // 앱의 기록(held)이 있으면 글의 `확인:` 줄이 무엇이든 그렇다. 앞서 누른 것은 기록과 함께 거두므로 날짜로 견주지 않는다: 컴퓨터마다 날짜가 다를 수 있다. 이어받은 기록(via)만 날짜를 본다
+    const same = holds.filter((h) => isText(h, words)), mine = [...same, ...lost.filter((h) => h.id === c.id)], held = mine.length > 0
+    const since = held ? mine.filter((h) => h.via).map((h) => h.date).sort().at(-1) : null
+    const unsure = held || (other && isUnsure(c)), user = asks || unsure
+    if (unsure && c.confirmed && c.confirmed < (held ? since ?? '' : ISO.exec(c.review.text)[0])) c.confirmed = null
+    // 기록이 있는 조건은 `확인:` 줄이 없거나 「아님」 뒤에 고쳤을 때만 앱이 다시 확인한다
+    const again = held && !c.rejected && (!c.review || c.review.text.endsWith(' · 「아님」'))
     // built = 사용자 확인 말고 할 것이 끝남(근거), done = 막대에 세는 줄: [x]이고 근거나 사용자 확인이 있다
     const built = !other || (c.checked && !!c.evidence)
-    return { ...c, sum, claimed, user, built, done: c.checked && built && (!user || !!c.confirmed), reviewed: !other || !!c.review?.ok }
+    return { ...c, sum, claimed, user, built, done: c.checked && built && (!user || !!c.confirmed), reviewed: !other || (!again && (!!c.review?.ok || unsure)), ...(held && { held: same.map((h) => h.key) }) }
   })
+  // 「확인 못 함」으로 남은 채 글에서 없어진 조건: 지우거나 바꿔 적는 것으로 확인을 건너뛰지 못하게, 사용자가 없애도 된다고 누를 때까지 남긴다
+  const none = items.length ? lost.filter((h) => !items.some((c) => c.id === h.id)) : []
+  for (const id of new Set(none.map((h) => h.id))) {
+    // 같은 번호의 기록이 여럿이면 한 줄로 모은다: 누른 것은 번호마다 하나다
+    const had = none.filter((h) => h.id === id), sums = had.map((h) => h.sum), was = [...new Set(had.map((h) => h.was ?? plainPath(file)))].map((f) => f.replace(/^.*\//, '')).join(' · '), sum = sums.length > 1 ? sumOf(sums.sort().join('\n')) : sums[0], p = pressed[id], confirmed = p?.sum === goneSum(sum) ? p.date : null
+    list.push({ id, text: `「확인 못 함」으로 남은 조건이 글에서 없어짐 · 기록한 파일 ${was}`, how: { text: '이 조건을 없앤 까닭을 보고, 없애도 되면 「확인함」을 누릅니다', to: null, draft: false }, methods: ['사용자 확인'], checked: true, evidence: null, review: null, confirmed, rejected: null, sum, claimed: null, user: true, built: true, done: !!confirmed, reviewed: true, held: [], gone: true })
+  }
   // 번호 줄이 하나라도 있으면 나머지 줄은 설명이다 (「확인하는 조각:」 등)
   return { list, unnumbered: list.length ? 0 : unnumbered }
 }
@@ -407,9 +494,10 @@ export function approvedParts(text) {
  * 글 한 장을 읽는다. file은 저장소 기준 경로(.agents/specs/… · .agents/goals/…): 번호 · 종류 · archive를 여기서 안다.
  * prs = 열린 PR과 합친 PR (없으면 PR로 정하는 상태는 나오지 않는다), approvedText = 승인한 때의 글 (있으면 바뀐 칸을 본다),
  * comparedText = 해시를 적지 않은 옛 견줌 줄에서 견준 때의 글 (없으면 바뀐 것으로 본다: 읽지 못한 것을 통과로 보이지 않는다),
- * updated = 이 글을 마지막으로 고친 날 (「12/24」처럼 해가 없는 승인 날짜를 읽는 데 쓴다), pressed = 이 글에서 사용자가 앱에서 누른 확인 (readPressed. 없으면 확인을 세지 않는다)
+ * updated = 이 글을 마지막으로 고친 날 (「12/24」처럼 해가 없는 승인 날짜를 읽는 데 쓴다), pressed = 이 글에서 사용자가 앱에서 누른 확인 (readPressed. 없으면 확인을 세지 않는다).
+ * pressed가 null이면 기록을 읽지 못한 것이다: 확인을 세지 않고, 완료나 확인 기다림으로 보지 않는다 (unread)
  */
-export function readSpecDoc(text, { file, prs = [], approvedText = null, comparedText = null, updated = null, pressed = {} }) {
+export function readSpecDoc(text, { file, prs = [], approvedText = null, comparedText = null, updated = null, pressed = {}, real = null }) {
   const { fields, body } = specFrontMatter(text)
   const name = file.replace(/^.*\//, '').replace(/\.md$/, '')
   const kind = file.startsWith('.agents/goals/') ? 'goal' : 'spec'
@@ -424,7 +512,7 @@ export function readSpecDoc(text, { file, prs = [], approvedText = null, compare
   // 옛 명세를 한 번 옮긴 줄: 「옮김: 날짜 · 사용자 확인만 남음 · C9 · C14」
   const movedLine = all.map((l) => /^옮김:[ \t]*(2026-12-24)[ \t]*·[ \t]*사용자 확인만 남음[ \t]*·[ \t]*(.+)$/.exec(l)).find(Boolean)
   const moved = movedLine && kind === 'spec' && Object.hasOwn(MOVED, name) && MOVED[name] === (movedLine[2].match(/C\d+[a-z]?/g) ?? []).join(' ') ? { date: movedLine[1], left: movedLine[2].match(/C\d+[a-z]?/g) ?? [] } : null
-  const { list: conditions, unnumbered } = readConditions(specSection(body, '완료 조건'), moved?.left ?? [], pressed)
+  const { list: conditions, unnumbered } = readConditions(specSection(body, '완료 조건'), moved?.left ?? [], pressed ?? {}, date, file, real)
   const design = kind === 'spec' && /^>?[ \t]*\*\*설계 참고(?:다)?\./m.test(all.join('\n'))
 
   const mine = kind === 'spec' ? specPrs(file, prs, date) : []
@@ -455,8 +543,10 @@ export function readSpecDoc(text, { file, prs = [], approvedText = null, compare
   else if (allBuilt && !open.length) state = '완료'
   else state = mine.length || moved || conditions.some((c) => c.checked || c.rejected) ? '진행 중' : '승인함'
 
+  if (pressed === null && !archived && (state === '완료' || state === '확인 기다림')) state = '진행 중'
+
   return {
-    file, kind, archived,
+    file, kind, archived, ...(pressed === null && { unread: true }),
     number: /^(\d+)-/.exec(name)?.[1] && kind === 'spec' ? Number(/^(\d+)-/.exec(name)[1]) : null,
     title: fields.title || firstHeading(body) || name,
     short: fields.short || null,
@@ -470,7 +560,7 @@ export function readSpecDoc(text, { file, prs = [], approvedText = null, compare
     brief,
     questions: archived ? [] : readQuestions(specSection(body, '정할 것'), brief),
     // 지금 사용자가 확인할 것: 레일 · 문서 홈 · 개발 현황 · 명세 화면이 모두 이것을 센다
-    checks: archived || !approved || design || changed.length || !tryable ? [] : waits.filter((c) => !c.rejected).map((c) => ({ id: c.id, text: c.text })),
+    checks: pressed === null || archived || !approved || design || changed.length || !tryable ? [] : waits.filter((c) => !c.rejected).map((c) => ({ id: c.id, text: c.text })),
     paths: readPaths(specSection(body, '건드릴 영역')),
     prs: mine.map((p) => p.number),
     agents: open.map((p) => ({ pr: p.number, branch: p.branch, ...branchAgent(p.branch) })),

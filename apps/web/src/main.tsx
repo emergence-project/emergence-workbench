@@ -10,8 +10,8 @@ import { phoneStart } from './phoneLayout'
 import { watchPageSelection } from './RecordContext'
 import { watchTips } from './tipPlace'
 import { guardFileDrops } from './chatDrop'
-import { t } from './i18n'
 import { linkPage } from './api/http'
+import { UnlinkedDialog } from './UnlinkedDialog'
 import './tokens.css'
 // 화면별 스타일. 순서가 곧 우선순위다: 새 화면은 자기 파일을 만들어 맨 아래에 한 줄 더한다
 import './styles/base.css'
@@ -122,15 +122,14 @@ watchTips()
 // 받는 곳이 없는 자리에 놓은 파일로 창이 넘어가지 않게 (12/2)
 guardFileDrops()
 
-// 이 브라우저가 앱의 열쇠를 갖게 한다 (서버 appKey.ts). 서버가 열쇠를 요구하는데 없으면(저장소를 지움) 여는 법을 알린다
-void linkPage().then((ok) => {
-  if (!ok) document.body.textContent = t('이 브라우저는 아직 앱과 이어지지 않았습니다. 이 컴퓨터에서는 앱 아이콘으로 열거나 앱 폴더에서 pnpm app:open을 돌리세요.', 'This browser is not linked to the app yet. On this computer, open the app icon or run pnpm app:open in the app folder.')
-}, () => undefined)
+// 이 브라우저가 앱의 열쇠를 갖게 한다 (서버 appKey.ts). 서버가 열쇠를 요구하는데 없으면(저장소를 지움) UnlinkedDialog가 다시 잇는 법을 알린다
+void linkPage().catch(() => undefined)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <CrashScreen><App /></CrashScreen>
+      <UnlinkedDialog />
     </QueryClientProvider>
   </StrictMode>,
 )

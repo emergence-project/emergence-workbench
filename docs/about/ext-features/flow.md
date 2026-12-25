@@ -59,7 +59,7 @@ was: [project/flow]
   - 주장마다 승인 · 수정 · 기각을 고르고, 수정과 기각에는 사유를 적습니다. 모두 승인이어야 흐름이 그 답으로 닫히고, 승인한 주장에는 「승인」이 붙습니다.
   - 수정이면 그 주장의 성립한 시도가 「수정 요청」과 함께 진행으로 돌아가 다시 보고와 판정을 받고, 기각이면 그 주장이 폐기가 됩니다(시도의 판정은 그대로 남습니다). 기대는 주장이 없는 답으로는 닫지 못합니다.
 - **올리기**(11/13): 흐름 파일(질문 · 주장 · 시도 · 예외)은 기록처럼 쓰고 30초쯤 뒤 이 컴퓨터가 GitHub에 저절로 올립니다(그 폴더만 커밋 · 푸시, 설정 › 동기화의 올리기가 자동일 때). 그래서 클라우드와 다른 컴퓨터의 에이전트도 방금 쓴 질문 · 주장 · 판정을 읽고, 에이전트가 올린 시도는 저절로 받기로 돌아옵니다. 올리기가 수동이면 흐름 파일은 앱이 올리지 않습니다.
-- 에이전트는 흐름 하나를 이어받기 요약(질문 · 메시지 · 주장과 그 근거 · 폐기 사유 · 다음 후보 · 한도, 3KB 이하)으로 읽고 시작합니다. 그래서 새 대화도 지난 시도를 다시 읽지 않고 이어 갑니다. 형식은 `docs/repo-format.md` 16절, 에이전트 도구는 `docs/agent-mcp.ko.md`에 있습니다.
+- 에이전트는 흐름 하나를 이어받기 요약(질문 · 메시지 · 주장과 그 근거 · 폐기 사유 · 다음 후보 · 한도, 3KB 이하)으로 읽고 시작합니다. 그래서 새 대화도 지난 시도를 다시 읽지 않고 이어 갑니다. 형식은 `docs/repo-format.md` 16절, 에이전트 도구는 `docs/guides/agent-mcp.ko.md`에 있습니다.
 ### 목적
 - 질문 하나에 대한 답을 한 번에 쓰지 않고, 판단할 수 있는 주장과 그 근거인 시도로 나누어 쌓습니다.
 ### 의도
@@ -132,7 +132,7 @@ was: [project/flow]
   - For each claim the user picks Approve, Send back or Reject; send back and reject need a reason. The flow closes with that answer only when every claim is approved, and approved claims get "Accepted".
   - Send back returns the claim's held attempts to working with "Sent back" and the user's reason, to be reported and judged again; reject drops the claim (the attempts keep their verdicts). An answer with no claims to rest on cannot close a flow.
 - **Uploading** (11/13): flow files (question, claims, attempts, exceptions) are written like records and pushed to GitHub by this computer about 30 seconds later (only that folder is committed and pushed, when Settings › Sync has pushing on automatic). So agents in the cloud and on other computers read the question, claims and verdicts the user just wrote, and the attempts they push come back with the automatic pull. With pushing on manual, the app does not push flow files.
-- An agent picks up one flow from its brief (question, message, claims and their grounds, why attempts were dropped, next candidate and limit, under 3KB), so a new conversation continues without rereading past attempts. The format is in `docs/repo-format.md` §16 and the agent tools in `docs/agent-mcp.ko.md`.
+- An agent picks up one flow from its brief (question, message, claims and their grounds, why attempts were dropped, next candidate and limit, under 3KB), so a new conversation continues without rereading past attempts. The format is in `docs/repo-format.md` §16 and the agent tools in `docs/guides/agent-mcp.ko.md`.
 ### Purpose
 - Build the answer to one question not in one go, but from claims the user can judge and attempts that ground them.
 ### Intent

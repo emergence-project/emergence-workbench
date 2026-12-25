@@ -13,6 +13,7 @@ import { Icon } from './icons'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { Select } from './parts/Select'
 import { SecHead } from './parts/PageHead'
+import { ListArea } from './parts/ListArea'
 
 /** 빼지 못하는 경로 (core protected-edit.ts) */
 const FIXED = new Set<string>(FIXED_PROTECTED)
@@ -101,8 +102,8 @@ export function ProtectedPaths({ page }: { page?: boolean }) {
         {(groups ?? [{ ko: '', en: '', paths: q.data.paths }]).map((g, i) => {
           const d = draft?.[i]
           return <div className="pp-row" key={g.ko}>
-            {d ? <input className="input pp-name" data-ui="보호 경로 묶음 설명" aria-label={t('묶음 설명', 'Group description')} value={d.label} maxLength={120} onChange={(e) => setGroup(i, (x) => ({ ...x, label: e.target.value.replace(/[`:\n]/g, '') }))} />
-              : g.ko && <span className="pp-name" title={t(g.ko, g.en)}>{lockGroupName(g)}</span>}
+            {g.ko && !(d && lockGroupName(g) === t(g.ko, g.en)) && <span className="pp-name" title={t(g.ko, g.en)}>{lockGroupName(g)}</span>}
+            {d && <ListArea grow rows={1} className="input pp-name" data-ui="보호 경로 묶음 설명" aria-label={t(`${lockGroupName(g)}: 에이전트가 읽는 설명`, `${lockGroupName(g)}: description for agents`)} value={d.label} maxLength={120} onText={(v) => setGroup(i, (x) => ({ ...x, label: v.replace(/[`:\n]/g, '') }))} />}
             <span className="pp-paths">{(d?.paths ?? g.paths.map((p) => ({ p, fixed: true }))).map(({ p, fixed }, n) => <span className="pp-path" key={d ? n : p}>
               {d && !fixed
                 ? <>
@@ -115,7 +116,7 @@ export function ProtectedPaths({ page }: { page?: boolean }) {
           </div>
         })}
         {draft && groups && <form className="pp-row pp-add" data-ui="보호 경로 더하기" onSubmit={(e) => { e.preventDefault(); add(path) }}>
-          <Select className="set-pick" aria-label={t('묶음', 'Group')} value={to} onChange={(e) => setTo(Number(e.target.value))}>{draft.map((g, i) => <option key={i} value={i}>{g.label || groups[i]?.ko}</option>)}</Select>
+          <Select className="set-pick" aria-label={t('묶음', 'Group')} value={to} onChange={(e) => setTo(Number(e.target.value))}>{draft.map((g, i) => <option key={i} value={i}>{groups[i] ? lockGroupName(groups[i]) : g.label}</option>)}</Select>
           <input className="input" aria-label={t('경로', 'Path')} placeholder="docs/" value={path} onChange={(e) => setPath(e.target.value)} />
           {pickBtn((p) => add(p))}
           <Button disabled={!path.trim()}>{t('추가', 'Add')}</Button>

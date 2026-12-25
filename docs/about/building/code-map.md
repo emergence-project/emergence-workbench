@@ -18,7 +18,7 @@ code: [apps/server/src/app.ts, apps/server/src/routes/context.ts, apps/server/sr
   - 연구 저장소 · 라이브러리의 파일 형식은 `docs/repo-format.md`입니다. 형식을 읽거나 쓰는 코드를 바꾸면 그 문서도 고칩니다. 파일을 직접 쓰는 에이전트도 이 문서를 따릅니다.
   - 기록 파일이 정본이고, 서버는 `commentsRead.ts`의 `cachedRecordFile`(메모리 캐시, 바뀐 파일만 다시 읽음)로 읽습니다. 기록 검색은 `recordSearch.ts`와 `GET /api/search/records`(`archived=1`이면 보관 포함)입니다.
   - `GET /api`가 대표 경로를, `GET /api?all=1`이 모든 경로를 돌려줍니다(`routes/apiIndex.ts`). 에이전트는 화면 대신 이 API를 써도 됩니다.
-  - 에이전트용 MCP 입구는 `apps/server/src/mcp.ts` · `pnpm mcp`입니다. 도구는 앱 서버 API만 부르고 파일을 직접 읽거나 쓰지 않습니다. 도구 표는 `docs/agent-mcp.md`에 있습니다.
+  - 에이전트용 MCP 입구는 `apps/server/src/mcp.ts` · `pnpm mcp`입니다. 도구는 앱 서버 API만 부르고 파일을 직접 읽거나 쓰지 않습니다. 도구 표는 `docs/guides/agent-mcp.md`에 있습니다.
   - API 계약(`packages/core/src/contract/`)은 [기술 선택과 근거](#/about/building)에 있습니다. 요청은 `parseBody`로 검사하고, 라우트에 `replies(C.응답)`을 붙이면 테스트가 성공 응답과 오류 응답(`ErrorReply`)을 검사합니다. 버전이 다를 수 있는 컴퓨터끼리의 통로는 `knownOnly`로 모르는 칸을 버립니다.
 - **화면.**
   - 상단바 · 레일 · 패널은 `App.tsx`, 프로젝트 사이드바는 `Sidebar.tsx`, 둘이 함께 읽는 자료는 `projectData.ts`의 `useProjectData`입니다.
@@ -58,7 +58,7 @@ code: [apps/server/src/app.ts, apps/server/src/routes/context.ts, apps/server/sr
   - The file format of research repositories and libraries is `docs/repo-format.md`. Code that changes how the format is read or written updates that document too. Agents that write files directly follow it as well.
   - Record files are the source of truth; the server reads them with `cachedRecordFile` in `commentsRead.ts` (a memory cache that rereads only changed files). Record search is `recordSearch.ts` and `GET /api/search/records` (`archived=1` includes archived ones).
   - `GET /api` returns the main routes and `GET /api?all=1` every route (`routes/apiIndex.ts`). Agents may use this API instead of the screens.
-  - The MCP entry for agents is `apps/server/src/mcp.ts` and `pnpm mcp`. Its tools call only the app server's API and never read or write files directly. The tool table is in `docs/agent-mcp.md`.
+  - The MCP entry for agents is `apps/server/src/mcp.ts` and `pnpm mcp`. Its tools call only the app server's API and never read or write files directly. The tool table is in `docs/guides/agent-mcp.md`.
   - API contracts (`packages/core/src/contract/`) are described in [Technology and why](#/about/building). Request bodies are checked with `parseBody`; adding `replies(C.Reply)` to a route makes the tests check its success replies and error replies (`ErrorReply`). Channels between computers that may run different versions drop unknown fields with `knownOnly`.
 - **Screens.**
   - The top bar, rail and panels are in `App.tsx`, the project sidebar in `Sidebar.tsx`, and the data both read in `useProjectData` of `projectData.ts`.

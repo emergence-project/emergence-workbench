@@ -5,6 +5,7 @@ import { t } from './i18n.js'
 import { cut, kidReport, lastReport, nudgedLast, stateWord, tail } from './agentCentralDigest.js'
 import { crashesOf, crashLines, lastCrash } from './agentCrash.js'
 import { criticalOf, waitingCard } from './agentKid.js'
+import { pendingWait } from './agentJobs.js'
 
 /** 중앙을 저절로 깨울 때 넘기는 마지막 글 · CI 기록 길이 (11/18) */
 const REPORT_FULL = 4000
@@ -14,7 +15,7 @@ const LOG_TAIL = 3000
  * 깨울 까닭 하나. quiet = 그것만으로는 깨우지 않고 다음 깨우기 · 사용자의 말에 함께 실린다 (12/1 피드백 「중앙 대화」):
  * 차례 중간에 뜬 사용자만 답하는 카드(계획 승인 · 크리티컬 허락)는 중앙이 할 일이 없고, 사용자는 작업 현황의 내 차례에서 본다
  */
-export type Wake = { kind: 'end' | 'ask' | 'ci' | 'merged' | 'help' | 'crash' | 'review' | 'risk'; log?: string; text?: string; quiet?: boolean }
+export type Wake = { kind: 'end' | 'ask' | 'ci' | 'merged' | 'help' | 'crash' | 'review' | 'risk' | 'move'; log?: string; text?: string; quiet?: boolean }
 
 /** 혼자서 중앙을 깨울 까닭이 있는가 (quiet만 있으면 아니다) */
 export const loudWakes = (w: Pick<WakeState, 'events'>): boolean => [...w.events.values()].some((evs) => evs.some((e) => !e.quiet))
@@ -76,6 +77,10 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
         ko.push(`「${k.title}」 중재 요청`)
         lines.push(`asks you to mediate (outside the projects it may change, or an app bug)${k.parent === centralId ? '' : ' — not your sub-conversation, but chat_send reaches it to answer this request'}: ${cut(e.text ?? '', REPORT_FULL)}`)
         lines.push(`Answer it with chat_send when an answer is enough. Otherwise open a sub-conversation for it (role app for an app bug, role project for another project; check chat_list first) with request: "${k.id}", or tell the user when the user must decide. If you settle or decline it without either, call request_close with id "${k.id}".`)
+      } else if (e.kind === 'move') {
+        if (!pendingWait(k)) continue // 그새 이어 갔다
+        ko.push(`「${k.title}」 한도: 계정 옮기기`)
+        lines.push(`stopped at the usage limit of its account. The user's other accounts with room, in the user's order:\n${e.text ?? ''}`, `Move it now with chat_move (id "${k.id}"; account only to pick another than the first), unless the user said otherwise. The app checks billing and room again and continues the same work there. Do not chat_send it. If you do nothing, it continues on its own account when that limit resets.`)
       } else if (e.kind === 'end') {
         if (k.state === 'waiting' || crashed || waitingCard(k)) continue // 카드를 남기고 끝난 차례는 「기다림」으로 알린다
         ko.push(`「${k.title}」 ${k.state === 'error' ? '실패' : k.state === 'stopped' ? '멈춤' : '차례 끝남'}${missing ? ' · 보고 없음' : ''}`)

@@ -314,6 +314,13 @@ describe('gh_read (12/2): 중앙의 셸은 OS 격리 안이라 gh 읽기를 서�
     expect(log.text.endsWith('END')).toBe(true)
     expect(log).toMatchObject({ cut: 8_003 })
     expect((await centralGh(targets, { what: 'run-view', number: 9 }, long)).text.endsWith('END')).toBe(false)
+    // 12/25 피드백 「run-log」: 긴 로그의 실패한 줄은 끝에 없어도 앞에 싣는다
+    const buried: RepoGh = async () => ['test\tstep\t FAIL  src/a.test.ts > keeps the title', ...Array.from({ length: 2000 }, (_, i) => `test\tstep\tline ${i} ${'.'.repeat(20)}`), 'END'].join('\n')
+    const b = await centralGh(targets, { what: 'run-log', number: 9 }, buried)
+    expect(b.text.startsWith('Failing lines')).toBe(true)
+    expect(b.text).toContain('FAIL  src/a.test.ts > keeps the title')
+    expect(b.text.endsWith('END')).toBe(true)
+    expect(b.text.length).toBeLessThanOrEqual(12_000)
   })
 
   it('GET /api/agent-central/gh 는 계약을 지키고(모르는 칸 · 바꾸는 명령은 400), MCP gh_read 는 답에서 비밀을 가린다', async () => {

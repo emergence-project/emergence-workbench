@@ -6,6 +6,7 @@ import { OUTPUTS_PAGE, OutputsInbox } from './OutputsInbox'
 import { AgentChatsPage, CHATS_PAGE } from './AgentChatsPage'
 import { AccountPage, AccountRailIcon, AccountSide } from './AccountPage'
 import { AboutPage } from './AboutPage'
+import { ABOUT_INDEX } from './about/pages'
 import { DocsRailCount, docsRailRoute } from './appdocs/DocsRail'
 import { DocsPage } from './appdocs/DocsPage'
 import { DocsSide } from './appdocs/DocsSide'
@@ -158,7 +159,7 @@ export const GLOBAL_PAGES: {
   // 앱 문서 (명세 133): 앱 개발의 글을 한자리에서 읽는다. 앱 소개는 그 탭 하나이고, 소개의 글 한 장은 예전 주소(#/about/…) 그대로 연다. 왼쪽 목록은 둘이 같다
   { page: 'docs', label: '앱 문서', name: t('앱 문서', 'App docs'), aria: t('앱 문서', 'App docs'), tip: t('앱 문서 — 소개 · 할 일 · 명세 · 지침', 'App docs: about, to-dos, specs and guides'), icon: Icon.manuscript, rail: 'bottom',
     render: (p) => (p.route.page === 'docs' ? <DocsPage route={p.route} rightOpen={p.rightOpen} onSaved={p.onSaved} /> : null),
-    right: (r) => r.page === 'docs' && r.view === 'doc',
+    right: (r) => r.page === 'docs' && (r.view === 'doc' || ABOUT_INDEX.tabs.some((x) => x.id === r.view && !!x.file)),
     side: (p) => <DocsSide route={p.route} />,
     badge: () => <DocsRailCount />, railTo: docsRailRoute },
   { page: 'about', label: '소개', name: t('앱 소개', 'About'), aria: t('이 앱 소개', 'About'), tip: t('이 앱 소개', 'About'), icon: Icon.info, rail: 'none', under: 'docs',

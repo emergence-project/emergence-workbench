@@ -36,6 +36,7 @@ code:
 - 언제 맡기고 언제 합칠지는 설정 › 에이전트 › 앱 피드백에서 정합니다. 자동 처리는 피드백 화면의 「자동 처리」 스위치로도 켜고 끕니다(11/20).
   - 자동 처리를 켜 두면 피드백 · 코멘트 · 답을 저장하는 순간과 1분마다, 아무도 맡지 않은 대기 항목을 맡깁니다(가장 최근에 손댄 항목부터, 동시에 돌 수 있는 대화 수만큼). 스위치를 켜는 순간에도 쌓인 대기를 바로 맡깁니다.
   - 그 항목을 맡았던 대화가 있으면 새 대화를 열지 않고 그 대화에 이어 맡깁니다. 그 대화에서 진행 · 승인 · 반려 · 중단 · 논의를 말하면 에이전트가 화면에서 고른 것처럼 적습니다(11/20).
+  - 앞서 올린 PR이 이미 합쳐졌으면 새 PR · CI를 처음부터 보되, 합친 PR은 남겨 둡니다. 새 PR 없이 처리 기록을 적으면 고친 뒤 그림 · PR 번호 · 앱 확인(✓)이 그 PR을 씁니다(12/25: 전에는 처리 기록을 적기 전에 합쳐지면 그 칸들을 적을 수 없었습니다).
 - 설정 › 고급 › 여러 기기로 쓰기에서 서버로 정한 컴퓨터가 있으면 피드백을 맡는 것은 그 서버뿐입니다(11/21). 다른 컴퓨터에서 맡겨도 서버가 맡고, 다른 컴퓨터의 설정과 「자동 처리」 스위치는 서버의 값을 보이고 바꿉니다.
   - 서버에 닿지 않으면 그렇다고 보이고 값을 바꿀 수 없으며, 그 컴퓨터가 대신 맡지 않습니다.
   - 서버가 아닌 맥에서 「피드백 돕기」를 켜 두면, 서버의 자리가 찼을 때 서버가 넘치는 항목을 그 컴퓨터에 맡깁니다(한 번에 1–3개, 서버 한 곳이 정함, 11/23). 그 컴퓨터가 3분 넘게 꺼지면 서버가 맡음을 풀고 다시 맡깁니다.
@@ -92,6 +93,7 @@ code:
 - Settings › Agents › App feedback decides when to hand off and when to merge. Auto handling can also be turned on and off with the "Auto handling" switch on the Feedback screen (11/20).
   - With auto handling on, items nobody has claimed are handed off the moment the user saves feedback, a comment or an answer, and every minute (the most recently touched item first, as many as conversations can run at once). Waiting items are also handed off right away when the user turns the switch on.
   - If a conversation already took that item, it continues there instead of a new one. When the user says Proceed, Approve, Revise, Stop or Discuss in that conversation, the agent records it as if they had chosen it on the screen (11/20).
+  - If its earlier pull request is already merged, the new pull request and CI start fresh, but the merged one is kept: a handling record written without a new pull request uses it for the after picture, the PR number and the app check (✓) (12/25: before, if it merged before the record was written, those fields could not be filled).
 - When a server computer is set in Settings › Advanced › Use on several devices, only that server takes feedback (11/21). Handing off from another computer hands it to the server, and the settings and the "Auto handling" switch on other Macs show and change the server's value.
   - If the server cannot be reached, that shows, the value cannot be changed, and that computer does not take the feedback instead.
   - If a Mac that is not the server turns on "Help with feedback", the server hands it the items that overflow its own slots (1–3 at a time, decided by the server alone, 11/23). If that computer is off for more than 3 minutes, the server releases its claims and hands them out again.

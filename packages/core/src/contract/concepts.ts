@@ -53,7 +53,7 @@ export const ConceptMacros = z.object({ file: z.string(), exists: z.boolean(), m
 // ---------- 색인 (서버 conceptIndex.ts) ----------
 
 export const CONCEPT_ISSUES = ['empty', 'emptySection', 'todo', 'brokenLink', 'noSource', 'unknownCite'] as const
-export const CONCEPT_CHECKS = ['unchecked', 'changedAfterCheck', 'draftsToReview'] as const
+export const CONCEPT_CHECKS = ['unchecked', 'changedAfterCheck', 'draftsToReview', 'nonEnglishTitles'] as const
 export const CONCEPT_SORTS = ['title', 'subject', 'sources', 'links', 'issues', 'mtime', 'projects', 'aliases', 'checked'] as const
 
 export const ConceptRow = z.object({
@@ -169,6 +169,8 @@ export const ConceptBrief = z.object({
     unreadFiles: z.array(z.string()),
     /** 두 노트 이상이 같은 이름(제목 · 별칭 · 파일 이름의 key)을 가진 곳 (명세 58). to는 [[그 이름]]이 여는 노트 */
     sameNames: z.array(SameName),
+    /** 제목이 영어가 아닌 노트 (12/25, 알리기만). 라이브러리 README가 제목에 다른 언어를 정했으면 null */
+    nonEnglishTitles: IdCount.nullable(),
   }).strict(),
   /** 통계(이상, 에이전트 차례) */
   stats: z.object({ empty: IdCount, emptySection: IdCount, todo: IdCount, brokenLink: IdCount, noSource: IdCount, unknownCite: IdCount }).strict(),

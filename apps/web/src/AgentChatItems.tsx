@@ -27,6 +27,7 @@ import { FreshDialog, freshBlocked, freshTip } from './CentralFresh'
 import { errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions, useProjects } from './AgentChatParts'
 import { ChatMark } from './PlaceMark'
 import { ConfirmCard, ConfirmCardSpot, confirmCardPending } from './AgentConfirmCard'
+import { EnvCard, EnvCardSpot, envCardPending } from './AgentEnvCard'
 import { InfoCard, InfoCardSpot, infoCardPending } from './AgentInfoCard'
 import { FeedbackCard,FeedbackCardSpot, feedbackCardPending } from './AgentFeedbackCard'
 import { GuideCard, GuideCardSpot, guideCardPending } from './AgentGuideCard'
@@ -154,6 +155,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'talk': return <TalkNote it={it} />
     case 'turns': return docked && turnsCardPending(it) ? <TurnsCardSpot it={it} /> : <TurnsCard chat={chat} it={it} onError={onError} />
     case 'confirm': return docked && confirmCardPending(it) ? <ConfirmCardSpot it={it} /> : <ConfirmCard chat={chat} it={it} onError={onError} />
+    case 'env': return docked && envCardPending(it) ? <EnvCardSpot it={it} /> : <EnvCard chat={chat} it={it} />
     case 'info': return docked && infoCardPending(it) ? <InfoCardSpot it={it} /> : <InfoCard chat={chat} it={it} onError={onError} />
     case 'guide': return docked && guideCardPending(it) ? <GuideCardSpot it={it} /> : <GuideCard chat={chat} it={it} onError={onError} />
     case 'todos': return null

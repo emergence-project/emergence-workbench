@@ -551,7 +551,7 @@
     {
       "id": "mcp-first",
       "rule": "연구 저장소는 파일을 바로 고치기보다 앱 MCP · API로 읽고 고친다",
-      "where": "연구 공통 규칙 1 · 9, docs/agent-mcp.md",
+      "where": "연구 공통 규칙 1 · 9, docs/guides/agent-mcp.md",
       "kind": "process",
       "audience": "uses",
       "enforce": "prompt",
@@ -565,7 +565,7 @@
       "en": {
         "rule": "Read and change the research repository through the app's MCP or API rather than editing files directly",
         "why": "The app handles format, conflicts, and records, so agents have less to remember",
-        "where": "Research common rules 1 and 9, docs/agent-mcp.md",
+        "where": "Research common rules 1 and 9, docs/guides/agent-mcp.md",
         "note": "Agents outside the app follow it only in text. The share of commits that edit files directly could be measured",
         "toCode": "Block file-writing tools in in-app conversations and open only MCP (partly done already)"
       }
@@ -760,7 +760,7 @@
     },
     {
       "id": "agent-proposals",
-      "rule": "에이전트 제안: 앱의 에이전트가 일하다 겪은 버그 · 토큰 낭비 · 작업 환경 · 디자인 문제와 필요했던 도구 · 기능을 정해진 양식으로 보고하고(대화당 2건, 중앙은 하루 5건), 검수 대화가 모아 걸러(올림 5건까지) 사용자에게 올린다. 보고한 쪽은 검수 결과를 읽는다(12/2)",
+      "rule": "에이전트 제안: 앱의 에이전트가 일하다 겪은 버그 · 토큰 낭비 · 작업 환경 · 디자인 문제와 필요했던 도구 · 기능을 정해진 양식으로 보고하고(제안 기준 다섯에 맞으면 수 한도 없이, 12/25), 검수 대화가 모아 걸러(올림 5건까지) 사용자에게 올린다. 보고한 쪽은 검수 결과를 읽는다(12/2)",
       "where": "설정 › 기능 › 에이전트 제안 (플러그인 proposals), MCP feedback_report · feedback_report_results · feedback_reports · feedback_screen, docs/feedback/README.md 9절",
       "kind": "experiment",
       "since": "2026-12-02",
@@ -786,7 +786,7 @@
       "verdict": "watch",
       "note": "12/2 새로 둠. 12/2 화면: 피드백 › 「에이전트 제안」 갈래",
       "en": {
-        "rule": "Agent proposals: app agents report, in a set form, bugs, token waste, work environment and design problems they hit while working, and tools or features they needed (2 per conversation, 5 per day for Central); a screening conversation collects and filters them (up to 5 forwarded) and sends them to the user. The reporting side reads the screening results (12/2)",
+        "rule": "Agent proposals: app agents report, in a set form, bugs, token waste, work environment and design problems they hit while working, and tools or features they needed (any number that meets the five proposal criteria, 12/25); a screening conversation collects and filters them (up to 5 forwarded) and sends them to the user. The reporting side reads the screening results (12/2)",
         "why": "User feedback alone doesn't reveal app problems agents hit while working (bugs, token waste, work environment). But treating them the same as user feedback would let slop add to your turn (12/2 user decision)",
         "where": "Settings › Features › Agent proposals (plugin proposals), MCP feedback_report, feedback_report_results, feedback_reports, feedback_screen, docs/feedback/README.md section 9",
         "gauge": "Share forwarded and accepted out of reports, number of accepted proposals that ended in a PR, number the user revived (over-filtered by screening), cost of one screening conversation",
@@ -948,13 +948,13 @@
       "gauge": "새 목록 화면에 종류 버튼 줄을 둔 PR 수",
       "review": "2026-12-29",
       "verdict": "watch",
-      "note": "새로 생겨 자료 없음. 피드백 답의 종류 · 논문 찾는 곳은 쓸 때마다 고르는 값이라 세그먼트 예외로 남는다(11/29)",
+      "note": "새로 생겨 자료 없음. 피드백 답의 종류는 쓸 때마다 고르는 값이라 세그먼트 예외로 남는다(11/29). 논문 찾는 곳은 12/25 찾기 칸 안의 고르기로 옮김",
       "en": {
         "rule": "Filtering by kind is a checked item in the filter menu (funnel), not a button row",
         "why": "The 10/31 \"record kinds as a button row\" survived only on the wide records screen, so it looked different from the right panel (11/29 user decision, option B)",
         "where": "About › Design principles; .agents/design/design-system.md select box and record panel second row; About › Screen standards › Screen rules",
         "gauge": "Number of PRs that put a kind button row on a new list screen",
-        "note": "New, no data yet. Feedback reply kind and paper search source are values chosen on each use, so they stay as segmented exceptions (11/29)"
+        "note": "New, no data yet. Feedback reply kind is a value chosen on each use, so it stays a segmented exception (11/29). The paper search source moved into a picker inside the search box on 12/25"
       }
     },
     {

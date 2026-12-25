@@ -7,8 +7,8 @@ export const specRoute = (path: string): Route => ({ page: 'docs', view: 'doc', 
 const file = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/, '')
 /** 명세의 이름: 번호. 번호가 없는 글은 파일 이름 */
 export const specName = (path: string) => { const n = /^(\d+)-/.exec(file(path))?.[1]; return n ? t(`명세 ${n}`, `Spec ${n}`) : file(path) }
-/** 앱 문서에서 여는 글만 링크로 (작업 설명의 명세 칸은 다른 저장소의 글이나 옛 글일 수 있다) */
-export const isSpecPath = (path: string) => /^\.agents\/specs\/[^\s]+\.md$/.test(path)
+/** 앱 문서에서 여는 글만 링크로: 명세와, 물음에 답해 대화를 연 목표 글 (작업 설명의 명세 칸은 다른 저장소의 글이나 옛 글일 수 있다) */
+export const isSpecPath = (path: string) => /^\.agents\/(?:specs|goals)\/[^\s]+\.md$/.test(path)
 
 export function SpecLink({ path, onPick, className, sm = true }: { path: string; onPick?(): void; className?: string; sm?: boolean }) {
   return <TextButton sm={sm} muted className={className} data-ui="맡은 명세" title={t(`맡은 명세: ${path}`, `Its spec: ${path}`)} onClick={(e) => { e.stopPropagation(); go(specRoute(path)); onPick?.() }}>{specName(path)} ›</TextButton>

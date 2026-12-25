@@ -20,6 +20,11 @@ const jwt = (claims: object) => `x.${Buffer.from(JSON.stringify(claims)).toStrin
 /** Codex의 상한 (처음 값은 묻기). 「편집 자동」보다 좁으면 넘기지 않는다 */
 const codexLimit = (trust: string): AgentSettings => normalizeAgentSettings({ per: { codex: { trust } } })
 
+/** 앱이 계정 옮기기를 물으면 바로 옮기는 중앙 (PR 2: 옮기는 것은 중앙이 정한다. 묻는 길은 agentMove.test.ts) */
+class Agreeing extends CentralChats {
+  protected override askMove(c: { id: string }, _to: unknown, at: number): void { queueMicrotask(() => { try { this.moveChat(c.id, undefined, at) } catch { /* 옮길 수 없으면 기다린다 */ } }) }
+}
+
 describe('다른 에이전트로 넘기기 (C13)', () => {
   let dir: string, claude: RunInput[], codex: RunInput[], onClaude: (i: RunInput) => string | undefined, onCodex: (i: RunInput) => Promise<string | void>, disposed: string[], notified: { id: string; here: boolean }[]
   const made: CentralChats[] = []
@@ -36,9 +41,9 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
   const make = (o: { app?: Partial<AppWork>; settings?: AgentSettings } = {}) => {
     const home = path.join(dir, 'home'), config = path.join(dir, 'config'), opts = { cli: () => '/usr/bin/true', home }
     const accounts = { claude: new ClaudeAccounts(config, opts), codex: new ClaudeAccounts(config, { ...opts, kind: 'codex' as const }) }
-    const next = new NextAccounts(path.join(dir, 'next.json'), accounts)
+    const next = new NextAccounts(path.join(dir, 'next.json'), accounts, { codex: true })
     const app: AppWork = { ...sampleAppWork(path.join(config, 'agent-worktrees')), dispose: async (d) => { disposed.push(d) }, ...o.app }
-    const chats = new CentralChats({ dir: path.join(dir, 'chats'), runner: runner(claude, async (i) => onClaude(i)), others: { codex: runner(codex, (i) => onCodex(i)) }, limit: 8, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: (c) => { notified.push({ id: c.id, here: !!stored(chats, c.id) }) }, settings: () => o.settings ?? codexLimit('auto'), accounts, next, app })
+    const chats = new Agreeing({ dir: path.join(dir, 'chats'), runner: runner(claude, async (i) => onClaude(i)), others: { codex: runner(codex, (i) => onCodex(i)) }, limit: 8, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: (c) => { notified.push({ id: c.id, here: !!stored(chats, c.id) }) }, settings: () => o.settings ?? codexLimit('auto'), accounts, next, app })
     made.push(chats)
     return { chats, next }
   }
@@ -54,6 +59,9 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
     fs.writeFileSync(path.join(day, 'rollout-1.jsonl'), `${JSON.stringify({ timestamp: new Date().toISOString(), payload: { type: 'token_count', rate_limits: { primary: null, credits: { has_credits: false, unlimited: false, balance: null } } } })}\n`)
     setLimitsFile(path.join(dir, 'limits.json'))
     saveClaudeLimits(path.join(home, '.claude'), { at: new Date().toISOString(), extra: 'off' })
+    // 중앙은 일하는 계정과 다른 계정에 둔다 (사용자가 고른 것): 같으면 함께 한도에 걸려 옮기지 못한다
+    const book = new ClaudeAccounts(path.join(dir, 'config'), { cli: () => '/usr/bin/true', home }), ultra = book.add('중앙').accounts.at(-1)!.id, central = book.dirOf(ultra)!; book.setRole('central', ultra)
+    fs.copyFileSync(path.join(home, '.claude.json'), path.join(central, '.claude.json')); saveClaudeLimits(central, { at: new Date().toISOString(), extra: 'off' })
     for (const k of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CONFIG_DIR', 'OPENAI_API_KEY', 'CODEX_API_KEY', 'CODEX_HOME']) vi.stubEnv(k, undefined)
   })
   afterEach(() => { vi.unstubAllEnvs(); setAppBox(false); useGitBox(undefined); for (const c of made.splice(0)) c.stopAll(); setLimitsFile(undefined); fs.rmSync(dir, { recursive: true, force: true }) })
@@ -132,6 +140,11 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
     expect(r.mode).toBe('edit')
     expect(autoOf(r)).toMatchObject({ run: false, web: false })
     expect([r.alwaysKeys, r.riskOk, c.riskOk]).toEqual([undefined, undefined, undefined])
+    const own = { folders: [{ path: '/far', access: 'read' as const }], sites: ['example.org'] }
+    const m = make(); m.next.set(CODEX)
+    const w = await limited(m.chats, { more: { own, refused: [{ want: 'read', place: '/no' }], items: [{ kind: 'env', at: '', id: 'k', want: 'read', place: '/far/b', why: 'x' }] } }), to = await heir(m.chats, w)
+    // 「이 대화만」 허락한 것은 옮기지 않고 거절은 옮긴다. 답하지 않은 폴더 카드는 닫는다 (명세 138)
+    expect(to.own).toBeUndefined(); expect(to.refused).toEqual([{ want: 'read', place: '/no' }]); expect(w.items.find((x) => x.kind === 'env')).toMatchObject({ answer: 'withdrawn' })
     const strict = make({ settings: codexLimit('edit') }); strict.next.set(CODEX)
     const d = await limited(strict.chats), s = await heir(strict.chats, d)
     expect(d.mode).toBe('auto')
@@ -413,9 +426,9 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
     const begin = vi.spyOn(chats as unknown as { begin(): void }, 'begin').mockImplementation(() => { throw new Error('열지 못함') })
     c.jobs = c.jobs!.map((j) => (j.limit ? { ...j, limit: { at: new Date(0).toISOString() } } : j))
     chats.tickLimits()
+    await vi.waitFor(() => expect(wait(c)!.limit!.fails).toBe(1))
     expect(c).toMatchObject({ worktree: at, pr: { number: 7 }, taken: true })
     expect(c.handedTo).toBeUndefined()
-    expect(wait(c)!.limit!.fails).toBe(1)
     expect(all(chats)).toHaveLength(1)
     // 지운 새 대화도 화면에 알린다 (목록에 남지 않게): 마지막 알림 때는 이미 없다
     expect(notified.filter((x) => x.id !== c.id).at(-1)).toMatchObject({ here: false })

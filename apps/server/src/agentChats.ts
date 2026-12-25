@@ -172,6 +172,7 @@ export class AgentChats extends AgentChatsResume {
     if (s.model) c.model = startModel(c.agent, s.model)
     if (s.effort) c.effort = s.effort
     if (s.account) switchAccount(c, s.account, this.deps.accounts)
+    this.narrowedNote(c, s.write === 'read')
     this.touch(c)
     return wireOf(c)
   }
@@ -194,6 +195,7 @@ export class AgentChats extends AgentChatsResume {
   forget(id: string, label: string): Chat {
     const c = this.must(id)
     c.alwaysKeys = (c.alwaysKeys ?? []).filter((a) => a.label !== label)
+    this.dropOwn(c, label)
     this.touch(c)
     return wireOf(c)
   }

@@ -1,5 +1,5 @@
 // 에이전트 실행기의 입출력 (실제는 agentRunner.ts의 Claude Agent SDK, 테스트는 가짜). agentChats.ts에서 옮김 (11/20, 구조 래칫)
-import type { ChatEffort, ChatMode, ChatModel, ChatWrite, ContextBreakdown, ImageIn, ModelChoice } from '@rw/core/contract/agentChats'
+import type { ChatEffort, ChatMode, ChatModel, ChatWrite, ContextBreakdown, ImageIn, ModelChoice, Unboxed } from '@rw/core/contract/agentChats'
 import type { Inbox } from './agentInbox.js'
 import type { Limits } from './agentLimits.js'
 import type { JobPatch } from './agentJobs.js'
@@ -26,6 +26,14 @@ export interface RunInput {
   extraDirs: string[]
   /** 환경의 폴더 (명세 138). 맥의 격리가 걸리면 extraDirs 대신 이것만 읽고, 아니면 쓰지 않는다. lent = 파일 도구로 고칠 연구 프로젝트의 자리가 있다 (agentLent.ts) */
   folders?: ChatFolders; lent?: boolean
+  /** 격리된 Codex 대화가 열 접속 (envNet.ts openNet). Claude 대화는 접속마다 판정이 본다 */
+  net?: import('./envNet.js').OpenNet
+  /** 폴더 · 사이트를 청하는 도구(env_request)가 없는 대화 (agentAskedTools.ts) */
+  noAsk?: boolean
+  /** 이 세션에 마지막으로 준 격리 안내 (Codex): 다시 이을 때 달라졌으면 실행기가 다음 지시 앞에 알린다 */
+  lastBox?: string
+  /** 쓰는 프로젝트 대화: 격리가 실제로 걸리면 파일 쓰기 도구를 준다 (명세 136, 판정은 agentResearchWrite.ts) */
+  fileWrites?: boolean
   /** 대화를 열 때 주는 짧은 안내 (범위 · 단계 · 다른 대화가 잡은 파일) */
   brief: string
   write: ChatWrite
@@ -58,12 +66,16 @@ export interface RunInput {
   /** 실행기가 이 차례의 명령에 OS 격리를 걸었는지 알린다 (agentSandbox.ts). 부르지 않는 실행기(Codex · Gemini의 ACP)의 대화는 격리 밖으로 본다 (판정: agentLoopback appCallOf) */
   /** on = 격리 설정을 넣음, up = 못 띄우면 명령이 실패하게 넘김(failIfUnavailable): 둘 다 참이면 격리 안의 명령을 묻지 않는다 (agentSandbox boxedBash) */
   /** wall = 환경의 폴더로 세운 벽 (명세 138): 파일 도구도 그 안만 읽는다. 세우지 않았으면 없음 */
-  onSandbox?: (on: boolean, up?: boolean, wall?: Wall) => void
+  /** shut = 그 격리가 쓰기를 막는 자리 (sandboxFor의 filesystem.denyWrite): 프로젝트 대화의 쓰기 도구가 같은 자리를 막는다. 알리지 않으면 쓰기 도구를 열지 않는다 (agentResearchWrite.ts) */
+  onSandbox?: (on: boolean, up?: boolean, wall?: Wall, shut?: readonly string[]) => void
+  /** 격리가 막은 일 하나 (envBlocked.ts): 프로그램 이름과 자리만 */
+  onBlocked?: (program: string, place: string) => void
   signal: AbortSignal
 }
 
 export type RunEvent =
-  | { type: 'session'; id: string }
+  /** box = 격리된 Codex 대화에 준 격리 안내. unboxed = Codex 대화를 격리하지 못한 까닭 */
+  | { type: 'session'; id: string; box?: string; unboxed?: Unboxed }
   | { type: 'text'; text: string; sub?: boolean }
   /** id = 그 도구 호출의 id (실행기가 주면): 결과가 오면 toolDone이 같은 id로 온다 */
   | { type: 'tool'; tool: string; input: Record<string, unknown>; sub?: boolean; id?: string }

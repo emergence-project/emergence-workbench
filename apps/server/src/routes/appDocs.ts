@@ -6,7 +6,7 @@ import { DevStatusQuery, DevStatusReply, DocSearch, DocSearchQuery } from '@rw/c
 import { outsideApp } from '../adminApp.js'
 import { appDocsReader, type PendingDocs } from '../appDocs.js'
 import { appDocsChecker } from '../appDocsCheck.js'
-import { guardDocs } from '../appDocsJob.js'
+import { guardDocs, docsRound, prCommenter } from '../appDocsJob.js'
 import { appDocsWriter } from '../appDocsWrite.js'
 import type { AppWork } from '../appWorktree.js'
 import { appFile } from '../agentPaths.js'
@@ -20,6 +20,7 @@ import { openWithSystem } from '../materials.js'
 import { realGh, type RepoGh } from '../repoStatus.js'
 import { repeat } from '../scheduler.js'
 import { WorkbenchError } from '../workbench.js'
+import { readProtectedList } from '../protectedList.js'
 import { fromScreen } from './claudeAccounts.js'
 import type { RouteContext } from './context.js'
 
@@ -32,15 +33,16 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
   const repo = opts.appRepo ?? opts.aboutRepo
   const root = repo?.root ?? appFile(''), admin = !!repo && !outsideApp(opts), writes = admin && !opts.sandbox && !!work
   const pending: PendingDocs = { text: (p, text, from) => writer?.pending.text(p, text, from) ?? text, saved: (p, from) => writer?.pending.saved(p, from) ?? null, marks: (p) => writer?.pending.marks(p) ?? { pressed: {}, opened: null }, writes: () => writer?.pending.writes() ?? [], checks: () => checker?.rows() ?? [] }
-  const docs = appDocsReader({ root, admin, ...(writes && { pending }), work: () => registry.workFolder, chats: path.join(opts.configDir, 'agent-worktrees'), gh })
+  const docs = appDocsReader({ root, admin, ...(writes && { pending }), running: () => readProtectedList(), work: () => registry.workFolder, chats: path.join(opts.configDir, 'agent-worktrees'), gh })
   const writer = writes && work ? appDocsWriter({
     docs, work, configDir: opts.configDir, chats: () => ctx.agentChats,
     online: () => git(root, ['ls-remote', '--exit-code', 'origin', 'refs/heads/main'], { timeout: 20_000 }).then(() => true, () => false),
     refresh: () => withRepoLock(root, () => git(root, ['fetch', 'origin', 'main'])),
+    ...(gh && { commentPr: prCommenter((args) => gh(root, args)) }),
     ...(gh && { stopPr: async (n: number) => { await gh(root, ['pr', 'merge', String(n), '--disable-auto']).catch(() => undefined); await gh(root, ['pr', 'ready', String(n), '--undo']) } }),
   }) : undefined
-  const checker = writer && appDocsChecker({ docs, writer, configDir: opts.configDir, chats: () => ctx.agentChats })
-  if (writer && checker) repeat(app, { first: 20_000, every: 60_000, run: async () => { await writer.pump(); await checker.tick() }, onError: (e) => console.warn(`앱 문서: ${e instanceof Error ? e.message : String(e)}`) })
+  const checker = writer && appDocsChecker({ docs, writer, configDir: opts.configDir, chats: () => ctx.agentChats, accounts: () => ctx.agentChats?.doneCheck })
+  if (writer && checker) repeat(app, { first: 20_000, every: 60_000, run: () => docsRound(writer, checker, (m) => console.warn(m)), onError: (e) => console.warn(`앱 문서: ${e instanceof Error ? e.message : String(e)}`) })
   /** 쓰는 길은 화면의 사용자만: 에이전트의 요청은 거절한다 */
   const user = (req: FastifyRequest) => {
     if (!fromScreen(req)) throw new WorkbenchError(403, t('앱 문서는 사용자가 화면에서만 고치고 승인합니다', 'Only you can edit and approve the app documents, on the screen'))
@@ -106,12 +108,13 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
     const on = user(req)
     return on.writer.takeTodo(parseBody(C.AppDocTodoTake, req.body).todo)
   })
-  /** 잠긴 글을 고치기 전에: 그 글을 받는 에이전트의 환경과 그 글을 적은 파일의 수 */
+  /** 잠긴 글을 고치기 전에: 그 글을 받는 에이전트의 환경과 그 글을 적은 파일들 */
   app.get('/api/app-docs/reach', replies(C.AppDocReach), async (req): Promise<C.AppDocReach> => {
     const { path: p } = parseBody(C.AppDocFileQuery, req.query)
     if (!admin) throw missing()
     const g = guideDocs(root), all = [g.agents, ...g.rules, ...g.skills, g.design, ...g.manage, ...g.about].filter((x) => x !== null)
-    return { agents: all.find((x) => x.path === p)?.envs.length ?? 0, files: await docs.mentions(p) }
+    const files = await docs.mentions(p)
+    return { agents: all.find((x) => x.path === p)?.envs.length ?? 0, files: files.length, names: files.slice(0, C.REACH_NAMES) }
   })
   return writer && work ? guardDocs(work, writer.held, writer.keep) : work
 }

@@ -26,6 +26,7 @@ function setup() {
   }
   const accounts = new ClaudeAccounts(path.join(dir, 'config'), { cli: () => '/usr/bin/true', home: path.join(dir, 'home') })
   const pro = accounts.add('Pro').accounts[1]!.id, team = accounts.add('Team').accounts[2]!.id
+  accounts.setRole('central', pro); accounts.setRole('feedback', pro)
   const deps = { dir, runner, limit: 4, project: (rid: string) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, accounts: { claude: accounts } }
   const envOf = (id: string) => ({ CLAUDE_CONFIG_DIR: accounts.dirOf(id) })
   return { seen, accounts, pro, team, deps, envOf, release: () => release() }
@@ -111,7 +112,7 @@ describe('대화가 도는 계정', () => {
     const { seen, accounts, pro, team, deps, envOf } = setup()
     const chats = new CentralChats(deps)
     stop = () => chats.stopAll()
-    // 처음 더한 계정이 중앙의 계정
+    // 중앙의 계정은 Pro
     const first = chats.talk('안녕')
     await vi.waitFor(() => expect(chats.get(first.id).state).toBe('idle'))
     expect(chats.get(first.id)).toMatchObject({ account: pro, accountBy: 'kind' })

@@ -4,18 +4,18 @@
  */
 
 /** 다음에 보내는 말 뒤에 붙는 알림의 머리: 앱이 보낸 글이고 사용자의 말이 아니다 */
-export const WORK_TELL_HEAD = '[App note on the work description, not from the user]'
+export const WORK_TELL_HEAD = '[App note on the work list, not from the user]'
 
 /** 대화를 열 때의 안내 (도구가 없는 대화는 따르지 않아도 되게 「when you have it」) */
-export const WORK_BRIEF = 'Keep this conversation\'s work description current with the workbench MCP tool work_note, when you have it. In every turn that starts with a new message, call it once: add or update the work item the message belongs to with from ["new"], or pass skip ["new"] when the message is not work (like "yes"). When you answered or changed files and the list stays the same, call it with unchanged true. The user reads it in the work status to see how you understood the request.'
+export const WORK_BRIEF = 'Keep this conversation\'s work list current with the workbench MCP tool work_note, when you have it. In every turn that starts with a new message, call it once: add or update the work item the message belongs to with from ["new"], or pass skip ["new"] when the message is not work (like "yes"). When you answered or changed files and the list stays the same, call it with unchanged true. The user reads it in the work status to see how you understood the request.'
 
 /** 앱이 출처를 붙여 연 대화의 첫 말 뒤 (명세 133 PR 4, agentTake.ts) */
 export const SOURCE_HEAD = '[App note on where this work started, not from the user]'
 
 /** work_note 도구의 설명과 칸 설명 (mcpWork.ts) */
 export const WORK_TOOL = {
-  title: 'Keep the work description',
-  description: 'Keep the list of work this conversation does itself. The user reads it in the work status (작업 현황 › 작업 설명) next to their own words. items adds a work item (no id: title and stage) or updates one (id: only the fields you send change, an empty string clears one). from links the messages an item came from; skip marks messages that are not work; unchanged true confirms that the list is still right. When you hand an item to another conversation, set its stage to handed: it leaves this list and shows under the managed conversations. When an item has a spec file, task note, feedback item or pull request, pass it in links and keep only the summary here: the source holds the detail. The order of the items is the user\'s; you cannot change it. Write in the user\'s language.',
+  title: 'Keep the work list',
+  description: 'Keep the list of work this conversation does itself. The user reads it in the work status (작업 현황 › 작업 목록) next to their own words. items adds a work item (no id: title and stage) or updates one (id: only the fields you send change, an empty string clears one). from links the messages an item came from; skip marks messages that are not work; unchanged true confirms that the list is still right. When you hand an item to another conversation, set its stage to handed: it leaves this list and shows under the managed conversations. When an item has a spec file, task note, feedback item or pull request, pass it in links and keep only the summary here: the source holds the detail. The order of the items is the user\'s; you cannot change it. Write in the user\'s language.',
   items: 'Work items to add or update',
   itemTitle: 'Short title',
   id: 'Id of the item to update (w1, w2 …). Leave out to add one',

@@ -7,9 +7,10 @@
  */
 import path from 'node:path'
 import type { CentralGh, CentralGhQuery } from '@rw/core/contract/centralRepos'
+import { failedFirst } from './ciLog.js'
 import { onGithub, type RepoGh, type RepoTarget } from './repoStatus.js'
 
-/** 답의 길이 한도 (글자). run-log 는 끝을, 나머지는 처음을 남긴다 */
+/** 답의 길이 한도 (글자). run-log 는 실패한 줄과 끝을(ciLog.ts), 나머지는 처음을 남긴다 */
 const MAX = 12_000
 const REPO_FIELDS = 'nameWithOwner,description,visibility,isPrivate,defaultBranchRef,url,pushedAt'
 
@@ -47,5 +48,5 @@ export async function centralGh(targets: readonly RepoTarget[], b: CentralGhQuer
   const out = await gh(t.dir, args).then((s) => ({ ok: true, s }), (e: unknown) => (outOf(e, 'stdout').trim() ? { ok: true, s: outOf(e, 'stdout') } : { ok: false, s: outOf(e, 'stderr').trim() || 'gh is not available or not logged in on this computer.' }))
   const s = out.s.trim() || '(no output)'
   const cut = Math.max(0, s.length - MAX)
-  return { ok: out.ok, repo, text: cut ? (b.what === 'run-log' ? s.slice(-MAX) : s.slice(0, MAX)) : s, ...(cut && { cut }) }
+  return { ok: out.ok, repo, text: cut ? (b.what === 'run-log' ? failedFirst(s, MAX) : s.slice(0, MAX)) : s, ...(cut && { cut }) }
 }

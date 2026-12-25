@@ -174,9 +174,9 @@ function otherAppBrief(o: { boxed?: boolean; folders?: string; branch: string; w
 
 /**
  * 에이전트 제안 (12/2 사용자 결정 「앱의 에이전트도 동작하다가 개선점을 언제든 제시」, plugins/proposals): 앱이 여는 대화가 일하다 본 앱 문제를
- * 근거와 함께 한 번 보고하고 하던 일을 잇게. 설정 › 기능에서 끄면 빠진다. 검수 대화에는 넣지 않는다
+ * 제안 기준에 맞으면 보고하고 하던 일을 잇게. 설정 › 기능에서 끄면 빠진다. 검수 대화에는 넣지 않는다
  */
-export const PROPOSAL_BRIEF = 'Help the app improve itself: when something in the app gets in your way (a bug, token waste, a work-environment or design problem, or a tool or feature you needed) and you have evidence from your own work, send one feedback_report and continue your work; a feature proposal is welcome when it comes from a problem you met. When your report section names a 불편했던 점 in the app, send it with feedback_report too, unless feedback_report_results shows it is already there. When the user asks you to leave feedback, use feedback_add (a card the user files) instead.'
+export const PROPOSAL_BRIEF = 'Help the app improve itself: when something in the app gets in your way (a bug, token waste, a work-environment or design problem, or a tool or feature you needed), send a feedback_report if it meets the five criteria in the description of that tool, and continue your work. When your report section names a 불편했던 점 in the app, send it with feedback_report too, unless feedback_report_results shows it is already there. When the user asks you to leave feedback, use feedback_add (a card the user files) instead.'
 const proposalsOn = () => installedPlugins().some((p) => p.manifest.id === 'proposals')
 
 /** 제 도구 출력은 읽기 도구로 (12/2, agentOwnOutput.ts): 판정은 읽기 도구만 비밀에서 뺀다 */
@@ -195,7 +195,7 @@ function contextLines(o: { rid: string; scope: ChatScope }): string[] {
 }
 
 /** boxed = 이 컴퓨터가 OS 격리를 띄울 수 있다(agentIsolation sandboxReady): Claude 연구 · 지식 대화의 명령은 격리 안에서 묻지 않고 돈다 (12/2, agentSandbox boxedBash) */
-export type Brief = { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean; /** 읽는 폴더의 안내 (envFolders.ts wallBrief). 벽이 서지 않으면 빈 글 */ folders?: string; /** 앱이 한 가지만 시켜 연 대화: 노트 쓰기를 켤 수 없다 */ asked?: boolean; /** 작업 폴더가 Lean 프로젝트 (agentCache.ts isLeanProject) */ lean?: boolean } & Guided
+export type Brief = { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean; /** 읽는 폴더의 안내 (envFolders.ts wallBrief). 벽이 서지 않으면 빈 글 */ folders?: string; /** 앱이 한 가지만 시켜 연 대화: 노트 쓰기를 켤 수 없다 */ asked?: boolean; /** 작업 폴더가 Lean 프로젝트 (agentCache.ts isLeanProject) */ lean?: boolean; /** 파이썬을 쓰는 프로젝트 (agentCache.ts isPythonProject) */ python?: boolean } & Guided
 export const briefFor = (o: Brief): string => withGuide(briefLines(o), o.guide)
 
 /** 중앙 · 토론 · 프로젝트 · 라이브러리 대화의 안내 줄 (받는 지침은 withGuide가 뒤에 붙인다) */
@@ -284,11 +284,17 @@ export function promptOf(text: string, attach?: Attach[], o: { files?: boolean }
     screen: 'the screen the user is looking at (answer about it)',
   }
   const quote = (s?: string) => (s ?? '').split('\n').map((l) => `  > ${l}`).join('\n')
-  const lines = attach.map((a) => a.kind === 'selection' || a.kind === 'terminal' ? `- ${how[a.kind]} from ${a.ref}:\n${quote(a.text)}`
+  const lineOf = (a: Attach) => a.kind === 'selection' || a.kind === 'terminal' ? `- ${how[a.kind]} from ${a.ref}:\n${quote(a.text)}`
     : a.kind === 'element' ? elementLines(a, o.files)
     : a.kind === 'screen' ? `- ${how.screen}: ${a.text ?? a.label} (${a.ref})`
-    : `- ${how[a.kind]}: ${a.ref}${a.label && a.label !== a.ref ? ` (${a.label})` : ''}${a.kind === 'file' && a.text ? `\n  marked by the user: ${a.text}` : ''}`)
-  return `${text}\n\nAttached by the user (read these first, nothing else unless needed):\n${lines.join('\n')}`
+    : `- ${how[a.kind]}: ${a.ref}${a.label && a.label !== a.ref ? ` (${a.label})` : ''}${a.kind === 'file' && a.text ? `\n  marked by the user: ${a.text}` : ''}`
+  // 앱이 붙인 지금 보는 문서는 필요할 때만 읽게 따로 알린다 (12/25 피드백). 사용자가 같은 문서를 직접도 붙였으면 직접 붙인 쪽만
+  const picked = attach.filter((a) => !a.onScreen)
+  const open = attach.filter((a) => a.onScreen && !picked.some((p) => p.kind === a.kind && p.ref === a.ref))
+  return [text,
+    ...(picked.length ? [`Attached by the user (read these first, nothing else unless needed):\n${picked.map(lineOf).join('\n')}`] : []),
+    ...(open.length ? [`Open on the user's screen now (added by the app, not picked by the user; read it only when the message needs it):\n${open.map(lineOf).join('\n')}`] : []),
+  ].join('\n\n')
 }
 
 /**

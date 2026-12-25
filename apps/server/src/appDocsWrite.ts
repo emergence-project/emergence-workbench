@@ -3,18 +3,19 @@
  * - 화면의 사용자만 부른다 (routes/appDocs.ts fromScreen). 에이전트가 낸 글은 사용자가 「승인」을 눌러야 여기로 온다.
  * - 글마다 열린 PR 하나: 잇따라 한 일은 그 PR에 더한다. 일마다 바꿀 글 전체를 적어 두므로, 끊기거나 연결이 없어도 다시 보내면 같은 글이 된다.
  * - 새 작업 폴더(appWorktree.ts prepare)에서 그 글만 바꾼다. main의 글이 화면에서 본 글과 다르면 PR을 열지 않고, 다른 파일이 바뀌었으면 올리지 않는다.
- * - 합치기는 appWorktree.ts merge 하나다. 그 안의 관문이 고위험 영역을 막고, 여기서는 riskOk를 주지 않는다: 고위험 글은 맡긴 대화의 허락 카드에서만 합쳐진다.
+ * - 합치기는 appWorktree.ts merge 하나다. 그 안의 관문이 고위험 영역을 막는다: 고위험 글은 맡긴 대화의 허락 카드에서만 합쳐진다.
+ *   여기서 riskOk를 주는 것은 하나뿐이다(12/25 사용자 결정): 사용자가 「잠금」을 켠 PR이고, 바뀐 것이 앱이 만든 두 글과 글자까지 같을 때(lockHead). 푸는 PR은 합치지 않는다.
  * - 저장소에 적는 글에는 이 컴퓨터의 경로와 대화의 링크를 넣지 않는다. 대화에 전할 말은 저장소에 적지 않는다.
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { addTodo, answerSpec, answerTodo, approvalMarks, approvalWords, approveDoc, approveIdea, cancelDoc, changedAfterApproval, compareDoc,
-  comparedSum, doneTodo, hasChange, mergeDoc, newPrivate, oneLineWords, readTodo, reviewSpec, sameChanges, sameCompared, sameSpec, savedByUser, TODO_FILE, withBody, type ConditionPick, type Reviewed,
+import { addTodo, approvalWords, approveDoc, approveIdea, cancelDoc, changedAfterApproval, compareDoc, comparedSum, doneTodo, hasChange,
+  mergeDoc, newPrivate, oneLineWords, PROTECTED_LIST_FILE, readTodo, reviewSpec, sameCompared, sameSpec, TODO_FILE, withBody, type Reviewed, type Tried,
 } from '@rw/core'
 import { APP_RID } from '@rw/core/contract/agentChats'
 import type { AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { z } from 'zod'
-import { alreadyMerged, answerText, approvedAsIs, approvedText, approveTell, bodyOf, byApp, cancelText, canUndo, chatOnBranch, closePr, diffOf, digest, dropText, editable, editedText, front, handText, hasDir, isDue, Job, judgedBy, judgedOn, keepIn, keepOf, mainText, messageOf, mineOf, missing, notFitting, notPublic, notPutYet, nul, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, sinceOf, specOf, stale, STOP, stoppedWhy, Store, taken, tellText, titleOf, todosIn, unstick, wasPushed, wireOf, words, writeOut, type Did, type DocChat, type DocChats, type Note } from './appDocsJob.js'
+import { alreadyMerged, answerStep, approvedFile, approvedText, approveTell, bodyOf, byApp, byComment, cancelText, canUndo, chatOnBranch, closePr, commentNote, commentTold, commentWait, postComment, digest, directStep, dropText, editable, front, handText, hasDir, holderIn, isDue, Job, judgedBy, judgedOn, keepIn, keepOf, lockAgain, lockFiles, lockHead, lockJob, LOOK_GAP, mainText, messageOf, mineOf, missing, newJob, notFitting, notPublic, notPutYet, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, readStore, sameHead, SETTINGS_FILE, sinceOf, specOf, stale, STOP, stoppedWhy, strayFiles, taken, tellSpoken, tellText, titleOf, todosIn, wasPushed, wireOf, words, writeOut, type Did, type DocChat, type DocChats, type Note } from './appDocsJob.js'
 import { isMark, marksOn, markStep, reviewStep } from './appDocsMarks.js'
 import { chatId, LIVE } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow, PendingDocs } from './appDocs.js'
@@ -27,7 +28,7 @@ import { WorkbenchError } from './workbench.js'
 export type { DocChat, DocChats } from './appDocsJob.js'
 
 export interface WriteDeps {
-  docs: Pick<AppDocsReader, 'now' | 'prsOn' | 'list' | 'texts'>
+  docs: Pick<AppDocsReader, 'now' | 'prsOn' | 'prOpen' | 'list' | 'texts'>
   work: AppWork
   configDir: string
   chats?: () => DocChats | undefined
@@ -37,6 +38,7 @@ export interface WriteDeps {
   refresh?: () => Promise<unknown>
   /** 승인을 취소한 명세의 PR을 GitHub에서도 멈춘다 */
   stopPr?: (number: number) => Promise<unknown>
+  /** 앱 밖 에이전트의 초안에 한 답을 그 PR의 댓글로 단다 (appDocsJob.ts prCommenter) */ commentPr?: (number: number, body: string, mark: string) => Promise<void>
   /** 바뀔 때마다 (화면에 알린다) */
   changed?: () => void
   now?: () => Date
@@ -46,13 +48,9 @@ const KEEP_MERGED = 30
 export type AppDocsWriter = ReturnType<typeof appDocsWriter>
 export function appDocsWriter(d: WriteDeps) {
   const file = path.join(d.configDir, 'app-docs-writes.json'), now = d.now ?? (() => new Date())
+  const place = () => { const id = chatId(now()); return { id, dir: path.join(d.configDir, 'agent-worktrees', id), branch: appBranch(id), at: now().toISOString() } }
   const today = () => now().toLocaleDateString('sv-SE')
-  let store: z.infer<typeof Store>
-  try { store = Store.parse(JSON.parse(fs.readFileSync(file, 'utf8'))); store.jobs = store.jobs.map(unstick) } catch (e) {
-    // 읽지 못하는 기록은 옆에 남긴다: 아직 올리지 않은 글이 들어 있을 수 있다
-    if (fs.existsSync(file)) { console.warn(`앱 문서의 고침 기록을 읽지 못해 옆에 두었습니다: ${messageOf(e)}`); fs.renameSync(file, `${file}.unread-${Date.now()}`) }
-    store = { jobs: [], takes: {} }
-  }
+  const store = readStore(file)
   const save = (): void => {
     fs.mkdirSync(d.configDir, { recursive: true })
     fs.writeFileSync(`${file}.tmp`, JSON.stringify(store), { mode: 0o600 })
@@ -73,23 +71,15 @@ export function appDocsWriter(d: WriteDeps) {
     writes: () => store.jobs.map((j) => wireOf(j, store.jobs)),
   }
   // ---------- 대화에 알리기 ----------
-  const holderOf = async (p: string): Promise<{ kind: 'chat'; id: string; pr: number } | { kind: 'outside' } | null> => {
-    const chats = d.chats?.()
-    if (!chats) return null
-    const { claims, error } = await chats.specClaims()
-    // 누가 맡았는지 모르는 채로 새 대화를 열지 않는다
-    if (error) throw new Error(error)
-    const own = new Set(store.jobs.flatMap((j) => (j.pr ? [j.pr.number] : [])))
-    const held = claims.filter((c) => sameSpec(c.spec, p) && !own.has(c.pr))
-    const mine = held.flatMap((c) => (c.holder.kind === 'chat' && !c.holder.machine ? [{ id: c.holder.id, pr: c.pr }] : []))[0]
-    return mine ? { kind: 'chat', ...mine } : held.length ? { kind: 'outside' } : null
-  }
+  const holderOf = (p: string) => holderIn(d.chats?.(), store.jobs, p)
   /** 지금 보낼 말: 승인은 main에 합친 뒤에만 알린다 */
   const ready = (j: Job) => j.notes.find((n) => !n.merged || j.state === 'merged')
   /** 전할 말을 한 번만 보낸다: 보내기 전에 지우고 적는다. 보내지 못한 것이 분명하면 되돌린다 */
   async function deliver(j: Job): Promise<void> {
     const chats = d.chats?.()
     for (let note = ready(j); note && chats; note = ready(j)) {
+      // 앱 밖 에이전트의 PR에 남기는 답: 연결이 없으면 둔다. 댓글의 표시로 두 번 달지 않으므로 단 뒤에 지운다
+      if (note.pr) { if (!await postComment(j, note, d.commentPr, online, now(), save)) return; continue }
       const key = j.path === TODO_FILE ? null : j.path
       // 전하기로 한 대화가 정해져 있으면 그 대화에만 보낸다: 그사이 맡은 이가 바뀌어도 말이 사라지지 않는다
       const to = j.state === 'told' ? j.chat : j.from?.startsWith('chat:') ? j.from.slice(5) : null
@@ -98,7 +88,7 @@ export function appDocsWriter(d: WriteDeps) {
       try {
         if (h?.kind === 'chat') chats.send(h.id, { text: note.text })
         else if (!h && note.open) {
-          const at = note.todo?.id ?? j.path, had = store.takes[at], source = note.todo ? { todo: note.todo.title.slice(0, 200) } : key?.startsWith('.agents/specs/') ? { spec: key } : undefined
+          const at = note.todo?.id ?? j.path, had = store.takes[at], source = note.todo ? { todo: note.todo.title.slice(0, 200) } : key && /^\.agents\/(?:specs|goals)\//.test(key) ? { spec: key } : undefined
           if (had && alive(had)) chats.send(had, { text: note.text })
           else store.takes[at] = chats.create({ rid: APP_RID, text: note.text, title: (note.todo?.title ?? j.title).slice(0, 120), ...(source && { source }) }, { typed: true }).id
         }
@@ -110,11 +100,20 @@ export function appDocsWriter(d: WriteDeps) {
   const alive = (id: string): boolean => { try { return !d.chats?.()?.get(id).merged } catch { return false } }
 
   // ---------- 사용자가 한 일 ----------
-  interface Step { did: Did; line: string; permit?: string; notes?: z.infer<typeof Note>[]; also?: { path: string; before: string; after: string; locked: boolean }[]; /** 사용자가 다섯 칸을 고쳐 저장한 글들 */ saved?: string[]; /** 맡은 대화에 줄을 전할 때 붙이는 조건 */ tell?: string; /** 완료의 확인 (appDocsMarks.ts): 맡은 대화의 브랜치에 더하지 않는다. 에이전트가 올린 커밋으로는 사용자가 눌렀는지 알 수 없다 */ pressed?: Job['pressed']; /** 다르게 정한 판단. 역시 앱의 PR로만 간다 */ judged?: Job['judged'] | false; opened?: string | null }
+  interface Step { did: Did; line: string; permit?: string; notes?: z.infer<typeof Note>[]; also?: { path: string; before: string; after: string; locked: boolean }[]; /** 사용자가 다섯 칸을 고쳐 저장한 글들 */ saved?: string[]; /** 맡은 대화에 줄을 전할 때 붙이는 조건 */ tell?: string; /** 완료의 확인 (appDocsMarks.ts): 맡은 대화의 브랜치에 더하지 않는다. 에이전트가 올린 커밋으로는 사용자가 눌렀는지 알 수 없다 */ pressed?: Job['pressed']; /** 다르게 정한 판단. 역시 앱의 PR로만 간다 */ judged?: Job['judged'] | false; opened?: string | null; /** 물음에 한 답: 앱 밖 에이전트의 초안이면 그 PR의 댓글로 남긴다 */ comment?: { id: string; q: string; said: string } }
   const need = async (p: string, from?: string): Promise<DocNow> => {
     const cur = await d.docs.now(p, from)
     if (!cur) throw new WorkbenchError(404, t('앱 문서에 없는 글입니다', 'Not in the app documents'))
     return cur
+  }
+  /** 「잠금」 스위치: 그 글을 잠긴 글 목록에 넣거나 빼는 PR을 연다 (appDocsJob.ts lockJob) */
+  async function lock(p: string, on: boolean): Promise<AppDocWritten> {
+    const cur = await need(p), list = await need(PROTECTED_LIST_FILE), had = jobOn(PROTECTED_LIST_FILE)
+    if (had && merging.has(had.id)) throw taken(true)
+    const j = lockJob(had, { cur, list: list.text, on, at: place(), day: today() })
+    if (j !== had) store.jobs.push(j)
+    save(); void pump()
+    return { write: wireOf(j, store.jobs), changed: null }
   }
   /** 고친 글을 그 글의 열린 일에 더하거나 새 일로 둔다. 보내는 것은 pump가 한다 */
   async function put(cur: DocNow, next: string, s: Step): Promise<AppDocWritten> {
@@ -124,6 +123,7 @@ export function appDocsWriter(d: WriteDeps) {
     if (secret) throw notPublic(secret)
     const from = cur.source?.id ?? null
     let j = jobOn(cur.path, from)
+    if (j?.lock) throw otherPr(cur.path)
     if (j && (merging.has(j.id) || j.chat && j.state !== 'told')) throw taken(merging.has(j.id))
     const under = new Map<string, string>()
     if (j) j = await fits(j, all, cur, under)
@@ -132,13 +132,13 @@ export function appDocsWriter(d: WriteDeps) {
     let told: string | null = null
     if (cur.source) {
       told = cur.source.kind === 'chat' ? cur.source.name : await chatOnBranch(d.chats?.(), cur)
-      if (!told) throw outsideDraft()
+      // 앱 밖 에이전트의 초안: 답만 그 PR의 댓글로 남긴다 (명세 133 「잇는 규칙」). 여기까지 오는 PR은 이 저장소의 브랜치에서 이 컴퓨터의 계정이 연 것뿐이다 (appDocs.ts now)
+      if (!told && !(s.comment && cur.source.pr && d.commentPr)) throw outsideDraft()
     } else if (s.pressed || s.judged) {
       if (j?.state === 'told') throw notPutYet()
     } else if (!j || j.state === 'told') told = await holdingChat(cur.path, j?.chat ?? null)
     if (!j) {
-      const id = chatId(now())
-      j = { id, path: cur.path, from, title: cur.doc ? (typeof cur.doc.title === 'string' ? cur.doc.title : cur.doc.title.ko) : cur.path, locked, files: {}, state: 'queued', did: [], lines: [], permits: [], notes: [], dir: path.join(d.configDir, 'agent-worktrees', id), branch: appBranch(id), pushed: null, pr: null, error: null, chat: told, at: now().toISOString(), landed: false, saved: [], pressed: {}, judged: {}, opened: null, since: '', looked: '', stopped: false }
+      j = newJob(place(), cur.path, cur, { locked, chat: told })
       store.jobs.push(j)
     }
     // 앞에 한 일에 더할 때 그 밑의 글이 바뀌었으면 앞 글도 그 글로 옮긴다: 그대로 두면 남의 고침까지 내 고침으로 보고, 되돌릴 때 함께 지운다.
@@ -166,6 +166,7 @@ export function appDocsWriter(d: WriteDeps) {
       if (moved) j.notes = []
       j.state = 'told'; j.chat = told
       j.notes.push({ open: false, text: tellText(s.line, all.map((f) => ({ ...f, before: moved ? j.files[f.path]!.before : f.before })), s.tell) })
+    } else if (cur.source?.pr && s.comment) { j.state = 'told'; j.chat = null; j.error = commentWait(); j.notes.push(commentNote(cur.path, cur.source.pr, s.comment.id, s.comment))
     } else {
       // 전하기로 한 대화가 더는 이 글을 맡지 않는다: 앱이 PR을 연다. 대화를 남기면 보낼 이가 없는 일이 된다
       if (was.state === 'told') { j.notes = []; j.looked = '' }
@@ -177,7 +178,7 @@ export function appDocsWriter(d: WriteDeps) {
   }
   /**
    * 앞에 한 일(j)이 지금의 글에 얹혀 보이는가. 얹히지 않았으면 화면의 글에 앞의 고침이 없어, 그 글로 이어 적으면 앞의 고침이 말없이 사라진다:
-   * 새로 한 일을 거절하고 앞의 고침은 「그새 바뀜」으로 돌려준다. 대화에 전한 고침이 이미 글에 들어갔으면 끝난 일이라 새 일로 잇는다
+   * 새로 한 일을 거절하고 앞의 고침은 「그새 바뀜」으로 돌려준다. 대화에 전한 고침이 이미 글에 들어갔으면 끝난 일이라 새 일로 잇는다. 댓글로 답한 일은 PR의 글이 바뀌어도 새 글에 얹어 잇고, 얹히지 않으면 앞의 답은 댓글에만 남긴다
    */
   async function fits(j: Job, all: { path: string }[], cur: DocNow, under: Map<string, string>): Promise<Job | undefined> {
     let put = true
@@ -186,14 +187,14 @@ export function appDocsWriter(d: WriteDeps) {
       if (!f) continue
       const raw = overlay(store.jobs, p, p === cur.path ? cur.raw : (await need(p)).raw, j.from, j), has = raw === f.after || hasChange(f.before, f.after, raw)
       put &&= has
-      if (has || raw === f.before || (j.state !== 'told' && onto(j, f, raw) !== null)) { under.set(p, raw); continue }
-      if (j.state === 'told') throw notPutYet()
+      if (has || raw === f.before || ((j.state !== 'told' || byComment(j)) && onto(j, f, raw) !== null)) { under.set(p, raw); continue }
+      if (j.state === 'told') { if (!byComment(j)) throw notPutYet(); delete j.files[p]; continue }
       if (byApp(j)) { j.state = 'changed'; j.since = now().toISOString(); j.looked = ''; j.stopped = false; return undefined } // 앱이 적던 견줌과 확인한 결과는 pump가 치운다
       j.state = 'changed'; j.notes = []; j.error = t('앞에 저장한 것이 그새 바뀐 main의 글과 같은 줄을 고쳐 합칠 수 없습니다', 'The earlier change edits the same lines as the changed doc on main, so it cannot be merged')
       save()
       throw notFitting()
     }
-    if (j.state !== 'told' || !put || !all.every((x) => x.path in j.files)) return j
+    if (j.state !== 'told' || !put || j.notes.some((n) => n.pr) || !all.every((x) => x.path in j.files)) return j
     store.jobs = store.jobs.filter((x) => x !== j)
     return undefined
   }
@@ -209,17 +210,14 @@ export function appDocsWriter(d: WriteDeps) {
   }
   /** 사용자가 직접 고친 글 (편집기 · 속성) */
   function direct(cur: DocNow, next: string, did: 'save' | 'front'): Promise<AppDocWritten> {
-    const spec = specOf(cur), r = spec ? savedByUser(cur.text, next, today()) : { text: next, sections: [] }
-    const diff = diffOf(cur.text, r.text).slice(0, 6000), own = r.sections.length > 0 && approvedAsIs(spec)
-    return put(cur, r.text, {
-      did, line: `${today()} ${did === 'front' ? '속성을 고침' : '글을 직접 고침'}${r.sections.length ? ` (${own ? '승인한 칸' : '바뀐 칸, 승인은 따로 받음'}: ${r.sections.join(' · ')})` : ''}`, permit: `${today()} 사용자가 앱에서 직접 고쳐 저장함`, ...(own && { saved: [cur.path] }),
-      judged: judgedBy(cur, r.text), ...(spec?.kind === 'spec' && { notes: [{ open: false, text: editedText(cur.path, diff) }] }),
-    })
+    const { text, step } = directStep(cur, next, did, today())
+    return put(cur, text, step)
   }
 
   async function act(b: Exclude<AppDocWriteBody, { op: 'words' }>): Promise<AppDocWritten> {
     const day = today()
     if (b.op === 'undo') return undo(b.id)
+    if (b.op === 'lock') return lock(b.path, b.on)
     if (b.op === 'done' || b.op === 'add') {
       const cur = await need(TODO_FILE), text = b.op === 'done' ? doneTodo(cur.text, b.todo) : addTodo(cur.text, words(b.words))
       if (text === null) throw missing()
@@ -230,19 +228,14 @@ export function appDocsWriter(d: WriteDeps) {
       return put(cur, text, { did: b.op, line: `${day} ${b.op === 'done' ? '했음' : '할 일을 더함'}: ${quoted(title)}`, permit: `${day} 사용자가 앱에서 누름` })
     }
     if (isMark(b)) {
-      const cur = await need(b.path), { text, step } = markStep(b, cur, day, b.op === 'reject' ? words(b.words) : ''), j = jobOn(cur.path)
-      return text === cur.text && j?.state === 'blocked' ? choose({ id: j.id, act: 'retry' }) : put(cur, text, step) // 막힌 확인을 다시 누름
+      const cur = await need(b.path), { text, again, step } = markStep(b, cur, day, b.op === 'reject' ? words(b.words) : ''), j = jobOn(cur.path)
+      const retry = text === cur.text && j?.state === 'blocked' && (b.op !== 'confirm' || j.pressed[b.id]) // 막힌 확인을 다시 누름
+      return retry ? choose({ id: j.id, act: 'retry' }) : put(cur, again ?? text, step)
     }
     const cur = await need(b.path, b.from), spec = specOf(cur)
     if (b.op === 'answer') {
-      const said = words(b.words), text = b.path === TODO_FILE ? b.todo === undefined ? null : answerTodo(cur.text, b.todo, b.id, day, said) : spec && !spec.archived ? answerSpec(cur.text, b.id, day, said) : null
-      if (text === null) throw missing()
-      const todo = b.todo === undefined ? undefined : todosIn(cur.text).find((x) => x.id === b.todo)
-      const q = (b.path === TODO_FILE ? todo?.questions.find((x) => x.id === b.id) : spec?.questions.find((x) => (x.id ?? 'Q') === b.id))?.text ?? b.id
-      return put(cur, text, {
-        did: 'answer', line: `${day} 물음에 답함: ${quoted(q)}`, permit: `${day} 사용자가 앱에서 답함`,
-        notes: [{ open: true, ...(todo && { todo: { id: todo.id, title: todo.title } }), text: answerText(b.path, todo?.title, q, said) }],
-      })
+      const { text, step } = answerStep(cur, b, day)
+      return put(cur, text, step)
     }
     if (b.op === 'idea') {
       const text = cur.tab === 'goals' && !cur.source ? approveIdea(cur.text, b.title, b.line, day) : null
@@ -300,7 +293,12 @@ export function appDocsWriter(d: WriteDeps) {
   async function send(j: Job): Promise<void> {
     const { dir, branch } = await d.work.prepare(j.id), occupied = !j.pushed && !!j.opened && await mainText(dir, j.opened) !== null
     j.dir = dir; j.branch = branch; j.state = 'opening'; save()
-    if (!j.pushed) for (const p of Object.keys(j.files)) {
+    if (!j.pushed && j.lock) {
+      // 그새 바뀐 main의 목록에서 다시 만든다. 이미 그렇게 바뀌었으면 할 것이 없다
+      const [list, settings] = await Promise.all([mainText(dir, PROTECTED_LIST_FILE), mainText(dir, SETTINGS_FILE)]), files = lockFiles(j.lock, { list, settings })
+      if (!files) return letGo(j)
+      j.files = files; save()
+    } else if (!j.pushed) for (const p of Object.keys(j.files)) {
       // main을 읽는 사이 사용자가 또 눌렀을 수 있다: 읽은 뒤의 글로 견준다
       const main = await mainText(dir, p), f = j.files[p]!
       if (main === f.before && !occupied) continue
@@ -314,11 +312,7 @@ export function appDocsWriter(d: WriteDeps) {
     }
     const want = digest(j)
     await writeOut(dir, j)
-    const changed = [...nul(await git(dir, ['status', '--porcelain', '--no-renames', '-uall', '-z'])).map((l) => l.slice(3)), ...nul(await git(dir, ['diff', '--name-only', '--no-renames', '-z', 'refs/remotes/origin/main...HEAD']))]
-    // 소개 글을 고치면 앱이 그 PR의 소개 조각을 더한다 (appWorktree.ts submit)
-    // 올린 뒤 번호를 적기 전에 앱이 멈췄으면 조각이 있는데 번호를 모른다: 그 브랜치의 PR에 묻는다
-    const about = changed.some((f) => f.startsWith('apps/web/src/about/prs/')) ? j.pr?.number ?? (await d.work.checks(dir, branch)).pr : undefined
-    const other = changed.filter((f) => !(f in j.files) && f !== j.opened && !(about !== undefined && f === `apps/web/src/about/prs/${about}.json`))
+    const other = await strayFiles(d.work, dir, branch, j)
     if (other.length) throw new Error(t(`그 글과 관계없는 파일이 바뀌어 올리지 않았습니다: ${other.join(', ')}`, `Unrelated files changed, so nothing was pushed: ${other.join(', ')}`))
     const pr = await d.work.submit(dir, branch, { title: titleOf(j), body: bodyOf(j), unboxed: true })
     j.pr = { number: pr.number, url: pr.url }; j.pushed = want
@@ -359,12 +353,13 @@ export function appDocsWriter(d: WriteDeps) {
     if (await d.work.conflicted?.(j.dir, j.branch)) return block(j, t('다른 PR과 부딪혀 합치지 못합니다', 'It conflicts with another pull request'))
     if (!hasDir(j)) return block(j, t('작업 폴더가 없어 앱이 합치지 못합니다. GitHub에서 PR을 합치거나 닫으세요', 'Its work folder is gone, so the app cannot merge it. Merge or close the pull request on GitHub'))
     // 내가 올린 글이 아닌 것이 그 브랜치에 있으면 합치지 않는다
-    await git(j.dir, ['fetch', 'origin', `refs/heads/${j.branch}`])
-    if (await git(j.dir, ['rev-parse', 'FETCH_HEAD'], { timeout: GIT_TIMEOUT.read }) !== await git(j.dir, ['rev-parse', 'HEAD'], { timeout: GIT_TIMEOUT.read })) return block(j, t('앱이 올리지 않은 커밋이 그 PR에 있어 합치지 않았습니다', 'The pull request has a commit the app did not push, so it was not merged'))
-    if (await d.work.risk?.(j.dir, j.branch)) { if (j.state !== 'briefing') { j.state = 'briefing'; j.error = null; save() } return }
+    if (!await sameHead(j)) return block(j, t('앱이 올리지 않은 커밋이 그 PR에 있어 합치지 않았습니다', 'The pull request has a commit the app did not push, so it was not merged'))
+    // 잠그는 일은 고위험인지와 상관없이 늘 견준다
+    const riskOk = j.lock ? await lockHead(j) : null
+    if (j.lock ? !riskOk : await d.work.risk?.(j.dir, j.branch)) { if (j.state !== 'briefing') { j.state = 'briefing'; j.error = null; save() } return }
     if (digest(j) !== j.pushed) return
     merging.add(j.id)
-    try { await d.work.merge(j.dir, j.branch, { keep: keepOf(j) }) } catch (e) {
+    try { await d.work.merge(j.dir, j.branch, { keep: keepOf(j), ...(riskOk && { riskOk }) }) } catch (e) {
       if (!await online()) return
       if (await d.work.prMerged?.(j.dir, j.branch, j.pr?.number).catch(() => undefined)) return finish(j)
       return block(j, messageOf(e))
@@ -378,6 +373,7 @@ export function appDocsWriter(d: WriteDeps) {
       const raw = (await d.docs.now(p, j.from ?? undefined) ?? (j.from ? await d.docs.now(p) : null))?.raw ?? null
       return { put: raw !== null && hasChange(f.before, f.after, raw), moved: raw !== f.before }
     }))
+    if (byComment(j)) return commentTold(j, store, d.docs, save)
     let seen = await read(), chat: DocChat | null = null
     try { chat = d.chats?.()?.get(j.chat ?? '') ?? null } catch { /* 지운 대화 */ }
     // 합친 대화의 글은 main을 받아야 보인다. 받지 못하면 다음에 본다
@@ -468,24 +464,7 @@ export function appDocsWriter(d: WriteDeps) {
     save()
     if (!j.chat) await d.work.dispose(j.dir, j.branch).catch(() => undefined)
   }
-  async function choose(b: AppDocWriteAct): Promise<AppDocWritten & { chat?: string }> {
-    const j = store.jobs.find((x) => x.id === b.id && x.state !== 'merged')
-    if (!j) throw new WorkbenchError(404, t('그 고침을 찾지 못했습니다', 'That change was not found'))
-    if (merging.has(j.id)) throw new WorkbenchError(409, t('합치는 중입니다', 'It is being merged'))
-    if (b.act === 'retry') {
-      if (j.state === 'blocked' && (!j.chat || j.stopped)) { j.state = j.pushed ? 'waiting' : 'opening'; j.error = null; j.since = now().toISOString(); j.looked = ''; j.stopped = false; save() }
-      void pump()
-      return { write: wireOf(j, store.jobs), changed: null }
-    }
-    if (b.act === 'hand') {
-      if (j.chat) return { write: wireOf(j, store.jobs), changed: null, chat: j.chat }
-      const chats = d.chats?.()
-      if (!chats || !j.pr || (j.state !== 'blocked' && j.state !== 'briefing')) throw new WorkbenchError(409, t('맡길 PR이 없습니다', 'There is no pull request to hand over'))
-      j.chat = chats.create({ rid: APP_RID, text: handText(j, j.pr.number), title: `PR #${j.pr.number} · ${j.title}`.slice(0, 120) }, { typed: true, opened: { id: j.id, dir: j.dir, branch: j.branch, pr: j.pr, diffSeen: {} } }).id
-      j.since = now().toISOString(); j.stopped = false
-      save()
-      return { write: wireOf(j, store.jobs), changed: null, chat: j.chat }
-    }
+  async function drop(j: Job): Promise<void> {
     dropping.add(j.id)
     try {
       if (running) await running
@@ -494,8 +473,38 @@ export function appDocsWriter(d: WriteDeps) {
       if (j.state === 'told' && j.chat && !j.notes.length) try { d.chats?.()?.send(j.chat, { text: dropText(j) }) } catch (e) { console.warn(`앱 문서: 버린 것을 대화에 알리지 못했습니다: ${messageOf(e)}`) }
       await letGo(j)
     } finally { dropping.delete(j.id) }
+  }
+  async function choose(b: AppDocWriteAct): Promise<AppDocWritten & { chat?: string }> {
+    const j = store.jobs.find((x) => x.id === b.id && x.state !== 'merged')
+    if (!j) throw new WorkbenchError(404, t('그 고침을 찾지 못했습니다', 'That change was not found'))
+    if (merging.has(j.id)) throw new WorkbenchError(409, t('합치는 중입니다', 'It is being merged'))
+    if (b.act === 'retry') {
+      // 막힌 잠금은 앞의 PR을 닫고 지금 main의 목록에서 새로 연다. 바뀐 목록과 부딪힌 것도 이렇게 풀린다
+      if (j.lock && j.state === 'blocked' && !j.stopped) {
+        await drop(j)
+        const again = lockAgain(j, place())
+        store.jobs.push(again); save(); void pump()
+        return { write: wireOf(again, store.jobs), changed: null }
+      }
+      // GitHub에서 합치기를 기다리는 잠금: 글을 열면 화면이 부른다. 합쳤으면 바로 끝난다
+      if (j.lock && j.state === 'briefing') { if (now().getTime() - Date.parse(j.looked || j.since) >= LOOK_GAP) { j.looked = ''; await pump() } }
+      else {
+        if (j.state === 'blocked' && (!j.chat || j.stopped)) { j.state = j.pushed ? 'waiting' : 'opening'; j.error = null; j.since = now().toISOString(); j.looked = ''; j.stopped = false; save() } void pump()
+      }
+      return { write: wireOf(j, store.jobs), changed: null }
+    }
+    if (b.act === 'hand') {
+      if (j.chat) return { write: wireOf(j, store.jobs), changed: null, chat: j.chat }
+      const chats = d.chats?.()
+      if (!chats || !j.pr || j.lock || (j.state !== 'blocked' && j.state !== 'briefing')) throw new WorkbenchError(409, t('맡길 PR이 없습니다', 'There is no pull request to hand over'))
+      j.chat = chats.create({ rid: APP_RID, text: handText(j, j.pr.number), title: `PR #${j.pr.number} · ${j.title}`.slice(0, 120) }, { typed: true, opened: { id: j.id, dir: j.dir, branch: j.branch, pr: j.pr, diffSeen: {} } }).id
+      j.since = now().toISOString(); j.stopped = false
+      save()
+      return { write: wireOf(j, store.jobs), changed: null, chat: j.chat }
+    }
+    await drop(j)
     // 쓴 글을 돌려준다: 지금 글에 내가 바꾼 곳을 얹어 화면이 편집기에서 이어 쓴다. 확인은 편집기에서 이어 쓰지 않는다: 새 글에서 다시 누른다
-    const cur = byApp(j) || onlyMarks(j) ? null : await d.docs.now(j.path, j.from ?? undefined) ?? await d.docs.now(j.path), f = j.files[j.path]
+    const cur = byApp(j) || onlyMarks(j) || j.lock ? null : await d.docs.now(j.path, j.from ?? undefined) ?? await d.docs.now(j.path), f = j.files[j.path]
     if (!cur || !f) return { write: null, changed: null }
     const mine = mineOf(j, f), back = stale(cur, mergeDoc(f.before, mine, cur.text).text)
     return { ...back, changed: back.changed && { ...back.changed, mine: { base: f.before, text: mine } } }
@@ -523,13 +532,7 @@ export function appDocsWriter(d: WriteDeps) {
       if (!files.length) throw missing()
       const curs = await Promise.all(files.map((f) => need(f.path)))
       for (const [i, cur] of curs.entries()) { editable(cur); if (cur.text !== files[i]!.before) return stale(cur) }
-      const done = files.map((f, i) => {
-        const cur = curs[i]!
-        if (!specOf(cur)) return { path: f.path, before: f.before, after: f.after, locked: cur.locked, sections: [] }
-        if (approvalMarks(f.before) !== approvalMarks(f.after) || !sameChanges(f.before, f.after)) throw new WorkbenchError(409, t(`「승인」 칸은 「승인」 단추로만 바꿉니다. 견줌 · 고침 · 바꿈 줄은 앱만 적습니다: ${f.path}`, `Only the "Approve" button changes the approval section, and only the app writes the comparison, edit and "바꿈" lines: ${f.path}`))
-        const r = savedByUser(f.before, f.after, today(), '사용자가 말로 맡긴 글을 앱에서 승인함')
-        return { path: f.path, before: f.before, after: r.text, locked: cur.locked, sections: approvedAsIs(specOf(cur)) ? r.sections : [] }
-      })
+      const done = files.map((f, i) => approvedFile(f, curs[i]!, today()))
       // 허락한 말과 날짜를 PR에 적는다. 함께 고친 글이 잠긴 글일 수도 있어 늘 적는다
       return put(curs[0]!, done[0]!.after, { did: 'words', line: `${today()} 말로 맡겨 고친 글을 승인함`, permit: `사용자의 말 「${quoted(words(said))}」 · ${today()} 앱에서 「승인」 단추를 누름`, also: done.slice(1), saved: done.flatMap((x) => (x.sections.length ? [x.path] : [])) })
     }),
@@ -540,10 +543,10 @@ export function appDocsWriter(d: WriteDeps) {
       return put(cur, compareDoc(cur.text, `견줌: ${today()} · ${commit} · 글 \`${comparedSum(seen)}\` · ${oneLineWords(result).slice(0, 300)}`), { did: 'compare', line: `${today()} 견준 결과: ${quoted(result).slice(0, 300)}`, permit: `${today()} 승인하기 전에 견준 결과만 앱이 적음` })
     }),
     /** 확인 대화의 결과를 적는다 (appDocsDone.ts). same = 확인할 때 본 글과 지금 글이 같은가 */
-    reviewed: (p: string, same: (cur: DocNow) => boolean, results: readonly Reviewed[], tries: readonly (ConditionPick & { text: string })[]) => queue(async () => {
+    reviewed: (p: string, same: (cur: DocNow) => boolean, results: readonly Reviewed[], tries: readonly Tried[]) => queue(async () => {
       const cur = await need(p), text = same(cur) ? reviewSpec(cur.text, results, tries, today()) : null
       if (text === null) throw missing()
-      return text === cur.text ? { write: null, changed: null } : put(cur, text, reviewStep(cur.path, cur.text, results, tries, today()))
+      return text === cur.text ? { write: null, changed: null } : put(cur, text, reviewStep(cur, results, tries, today()))
     }),
     choose: (b: AppDocWriteAct) => queue(() => choose(b)),
     takeTodo: (id: string) => queue(() => takeTodo(id)),
@@ -556,6 +559,8 @@ export function appDocsWriter(d: WriteDeps) {
       const pr = (await d.work.openPrs()).find((x) => x.branch === branch)
       return cancelled.find((p) => pr?.link && sameSpec(pr.link.spec, p)) ?? null
     },
+    /** 대화에서 말로 한 승인을 맡은 대화에 한 번 알린다 (appDocsJob.ts tellSpoken). main을 볼 때마다 부른다 */
+    spoken: () => tellSpoken(store, save, d.chats?.(), d.docs, holderOf),
     /** 시험: 보내는 일이 끝날 때까지 */
     idle: async () => { await turn; while (running) await running },
   }

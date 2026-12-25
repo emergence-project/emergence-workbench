@@ -26,16 +26,16 @@ code:
   - apps/web/src/screenView.ts
 ---
 <!-- ko -->
-- 입력란 하나에서 다 합니다. 지금 연 노트는 저절로 붙고 빼도 됩니다. `@`는 노트 · 주제 · 파일을 붙입니다. `/`는 자주 하는 일(계산 · 검토 · 교정 · 기록 · 문헌 · 흐름 · 요약)과 Claude Code 명령(`/곁` 곁 질문 · `/compact` 앞 내용 압축 · `/context` 컨텍스트 보기 · `/usage` 계정별 사용량)입니다. `/usage`는 앱이 카드로 답하고, `/compact` · `/context` · `/usage`는 고르면 바로 보내지며 일하는 중이면 다음 차례로 줄 섭니다(11/20).
+- 입력란 하나에서 다 합니다. 지금 연 노트는 저절로 붙고 빼도 됩니다. 저절로 붙은 문서는 이름과 경로만 가고, 에이전트에게 지금 보는 문서이니 필요할 때만 읽으라고 알립니다. 직접 붙인 것은 먼저 읽으라고 알립니다(12/25). `@`는 노트 · 주제 · 파일을 붙입니다. `/`는 자주 하는 일(계산 · 검토 · 교정 · 기록 · 문헌 · 흐름 · 요약)과 Claude Code 명령(`/곁` 곁 질문 · `/compact` 앞 내용 압축 · `/context` 컨텍스트 보기 · `/usage` 계정별 사용량)입니다. `/usage`는 앱이 카드로 답하고, `/compact` · `/context` · `/usage`는 고르면 바로 보내지며 일하는 중이면 다음 차례로 줄 섭니다(11/20).
 - **스킬과 커넥터**: 맥의 Claude Code에 둔 스킬(`~/.claude/skills`)은 `/` 메뉴에, 커넥터(사용자 범위로 등록한 MCP 서버)는 `@` 메뉴에 함께 보입니다. 스킬을 고르면 그 스킬로 하라는 말로 시작하고, 커넥터를 붙이면 에이전트가 그 커넥터의 도구를 씁니다. 커넥터 도구는 쓸 때마다 허락 카드로 묻습니다. Claude Code의 훅과 허락 규칙은 가져오지 않습니다(허락은 앱이 정합니다). claude.ai에서 붙인 커넥터는 맥의 설정 파일에 없어 보이지 않습니다.
   - 그 대화가 받는 저장소 스킬(그 프로젝트 저장소의 `.claude/skills`)도 `/` 메뉴에 「저장소 스킬」로 보입니다. 이름이 같으면 에이전트가 받는 것과 같이 맥의 스킬만 보입니다. 중앙 · 토론 대화는 저장소 스킬을 받지 않아 보이지 않습니다.
-- **그림**: 그림은 고르거나 붙여넣거나 끌어 놓아 붙입니다(셋 다 같은 그림 카드, 12/2). 노트 · 파일 · 고른 글 · 화면 요소는 이름 칩으로 붙습니다. 끌어 놓을 곳은 입력란만이 아니라 그 대화 패널 전체(연 대화 · 패널 · 새 대화 · 중앙 시작)입니다. 그림이 아닌 파일은 붙지 않고 까닭이 뜨며, 대화 패널 밖에 놓은 파일은 아무 일도 하지 않습니다(창이 그 파일로 넘어가거나 밖에서 열리지 않음, 12/2). 데스크톱 앱에서도 Finder의 파일 · 스크린샷 썸네일을 끌어 놓을 수 있습니다(11/20). 보낸 지시에는 붙인 그림이 파일 이름으로 보입니다. 그림 카드는 그림 비율대로 보이고, 너무 좁거나 넓은 그림은 최소 · 최대 폭 안에 잘리지 않게 담깁니다. 글 없이 그림이나 칩만 붙여도 보낼 수 있습니다(12/24).
+- **그림**: 그림은 고르거나 붙여넣거나 끌어 놓아 붙입니다(셋 다 같은 그림 카드, 12/2). 노트 · 파일 · 고른 글 · 터미널 글 · 화면 요소는 그림 카드와 같은 높이의 타일로 붙습니다: 종류 기호와 이름, 그 아래 이름 두 줄이고 × 는 오른쪽 위입니다. 타일과 그림 카드는 한 줄에 놓이고 넘치면 다음 줄로 갑니다. 누르면 입력란 위에 내용을 펼쳐 봅니다(12/25). 끌어 놓을 곳은 입력란만이 아니라 그 대화 패널 전체(연 대화 · 패널 · 새 대화 · 중앙 시작)입니다. 그림이 아닌 파일은 붙지 않고 까닭이 뜨며, 대화 패널 밖에 놓은 파일은 아무 일도 하지 않습니다(창이 그 파일로 넘어가거나 밖에서 열리지 않음, 12/2). 데스크톱 앱에서도 Finder의 파일 · 스크린샷 썸네일을 끌어 놓을 수 있습니다(11/20). 보낸 지시에는 붙인 그림이 파일 이름으로 보입니다. 그림 카드는 그림 비율대로 보이고, 너무 좁거나 넓은 그림은 최소 · 최대 폭 안에 잘리지 않게 담깁니다. 글 없이 그림이나 칩만 붙여도 보낼 수 있습니다(12/24).
 - **링크 붙여넣기**(12/23): 대화에서 복사한 앱 안 링크를 붙이면 이름만이 아니라 `[이름](#/…)`로 들어가고, 보낸 말에서 다시 링크가 됩니다. 이 앱 화면의 주소를 붙여도 같습니다.
 - **화면 고르기**(11/18): 앱 화면의 한 곳을 골라 붙이면 부위 이름 · 글자 · 둘레 그림이 칩 하나로 붙습니다. 앱 고치기 · 중앙 대화에는 소스 파일:줄도 붙습니다(11/30). `Esc`로 그만둡니다.
 - **답글**(11/19): 대화 줄에서 앞 답 일부를 끌어 고르면 그 글을 「고른 글」로 붙여(여러 개) 보낼 때 인용으로 함께 보냅니다. 노트에서 고른 글은 「코멘트」로 기록 적기 입력란에 붙고, 질문 · 지시로 남기면 에이전트가 답합니다(10/31). 작업 형식 2를 켠 프로젝트에서는 에이전트의 답을 고르면 「주장으로 남기기」도 뜹니다(12/22).
 - **도는 동안 보낸 말**: Claude Code처럼 그 차례에 바로 넘어가, 에이전트가 하던 일 사이에 읽고 이어 갑니다. 모델 · 노력 · 권한을 바꾼 뒤 보낸 말과 멈춰서 읽지 못한 말만 「다음에 보냄」으로 기다렸다가 다음 차례에 읽힙니다. 기다리는 말은 다시 고치거나 뺄 수 있습니다.
 - **쓰기**: `Enter`는 줄바꿈, `⌘↵`는 보내기입니다. `- ` · `* ` · `1. `로 시작한 줄에서 줄을 바꾸면 다음 줄에 같은 표시가 붙고(번호는 하나 늘림), 빈 항목에서 줄을 바꾸면 목록이 끝납니다. 목록 줄에서 `⇥` · `⇧⇥`는 들여쓰기 · 내어쓰기입니다(11/19). 줄 맨 앞의 - · * 뒤에 빈칸을 치면 글머리 •로 보이고, 보낼 때는 - 로 갑니다(11/30). 중앙에게 말하는 입력란과 시안 지시 입력란도 같은 입력란입니다(11/29–11/30).
-- **권한 · 모델 · 노력**: 권한은 자동 · 묻기 · 편집 자동 · 계획 · 읽기 전용에서 고르고(Claude의 모드 메뉴와 같은 순서, 11/26), `⇧⇥`로 차례로 바꿉니다. 프로젝트 대화의 권한 메뉴 맨 아래에는 「노트 쓰기 허용」 스위치가 있습니다. 켜면 단추에 「노트 쓰기」가 붙습니다(12/23, [앱에서 맡기는 대화](#/about/agents/conversations)). 에이전트 · 모델 · 노력은 알약 하나(「Opus 5.6 · 보통」)의 메뉴에서 한 번에 고릅니다(12/23). 메뉴는 왼쪽에서 오른쪽으로 세 단이고(폰은 위아래), 에이전트를 고르면 모델 단이, 모델을 고르면 노력 단이 그것이 받는 목록으로 바뀝니다. 고른 뒤에도 열려 있고 바깥을 누르거나 `Esc`로 닫습니다. 계정이 둘 이상이면 알약에 지금 도는 계정 이름도 붙습니다(12/1, [대화가 도는 계정](#/about/agents/chat-accounts)).
+- **권한 · 모델 · 노력**: 권한은 맡기기 · 계획 먼저 · 읽기만에서 고르고(12/25, 명세 138), `⇧⇥`로 차례로 바꿉니다. 격리가 없는 대화에서는 묻기도 고릅니다. 옛 값(편집 자동, 격리된 대화의 묻기)으로 도는 대화에서는 그 값이 메뉴 끝에 보입니다. 프로젝트 대화의 권한 메뉴 맨 아래에는 「노트 쓰기 허용」 스위치가 있습니다. 켜면 단추에 「노트 쓰기」가 붙습니다(12/23, [앱에서 맡기는 대화](#/about/agents/conversations)). 에이전트 · 모델 · 노력은 알약 하나(「Opus 5.6 · 보통」)의 메뉴에서 한 번에 고릅니다(12/23). 메뉴는 왼쪽에서 오른쪽으로 세 단이고(폰은 위아래), 에이전트를 고르면 모델 단이, 모델을 고르면 노력 단이 그것이 받는 목록으로 바뀝니다. 고른 뒤에도 열려 있고 바깥을 누르거나 `Esc`로 닫습니다. 계정이 둘 이상이면 알약에 지금 도는 계정 이름도 붙습니다(12/1, [대화가 도는 계정](#/about/agents/chat-accounts)).
 - **설정이 덜 된 에이전트**(12/23): 메뉴의 에이전트 이름 옆에 「설치 안 됨」 · 「로그인 안 됨」 · 「키 없음」 · 「연결 실패」(더한 에이전트의 연결 확인)가 보입니다. 그런 에이전트를 누르면 고른 것은 그대로이고, 메뉴 아래 줄에 까닭과 그것을 고치는 설정 화면의 링크가 나옵니다. 지금 고른 에이전트나 계정이 그러면 알약에 주황 점이 붙습니다. 문제가 없어도 아래 줄 오른쪽 끝의 설정 아이콘으로 설정 › 에이전트를 엽니다.
 - **모델 목록**: 맥의 Claude Code가 고를 수 있게 하는 모델을 버전까지 보입니다. 갈래마다 최신 하나만 보이고(예: Opus 5.6 · Sonnet 5.6 · Haiku 5.5), 나머지는 「⋯ 이전 버전 10」을 눌러 펼칩니다(12/23). 이 대화가 쓰는 이전 버전은 접혀 있어도 보입니다. Claude의 최신을 고른 대화는 새 버전이 나오면 그것으로 돌고, 이전 버전을 고른 대화는 그 버전에 남습니다. Codex도 같은 모양이고, Codex가 모델마다 따로 보내는 노력은 노력 단에 모읍니다. 앱에 든 Claude Code보다 이 컴퓨터에 깐 claude가 새 버전이면 그것으로 대화를 돌려, Claude가 새 모델 · 스킬을 내면 앱을 업데이트하지 않아도 목록에 보입니다(11/20). 그 claude는 앱이 켜질 때와 6시간마다 앱이 `claude update`로 올립니다(12/22: 터미널에서 열지 않는 컴퓨터는 옛 버전에 멈춰 새 모델이 나오지 않았습니다). 공식 설치만 올리고, 설정 › 동기화의 앱 업데이트 확인이 수동이거나 Claude Code의 자동 업데이트를 꺼 두었으면 올리지 않습니다.
 - **기본 모델은 없습니다**(11/20): Claude 대화는 Opus로, Codex · Gemini 대화는 그 에이전트가 지금 쓰는 모델로 시작하고 대화 안에서 바꿉니다.
@@ -60,8 +60,6 @@ code:
 - 대화 중에 바꾼 모델 · 노력 · 권한은 도는 차례를 바꾸지 않고 다음 차례부터 먹습니다.
 - 기본 모델을 두지 않습니다.
 ### 결정
-- **입력란 하나에서 / 명령 · @ 붙이기 · 그림을 다룬다.** (2026-10-21)
-  - 출처: #230
 - **/ 메뉴에 맥의 스킬과 그 대화가 받는 저장소 스킬(사용자 결정 12/5)을, @ 메뉴에 커넥터를 보인다.** (2026-12-08)
   - 출처: #286
 - **입력란에서 화면 요소를 골라 붙이고, 피드백 · 가리키기와 같은 고르기를 쓴다.** (2026-11-19)
@@ -71,13 +69,19 @@ code:
 - **「기본 모델」을 없애고 대화는 정한 모델로 시작한다.** (2026-11-20)
   - 까닭: 계정마다 기본값이 달라 크레딧이 드는 모델로 풀려 대화가 멈춘 적이 있다.
   - 출처: #541
-- **보내지 않은 글은 다른 화면을 보고 와도 남는다.** (2026-11-21)
-  - 출처: #593
 - **권한 이름과 순서를 Claude의 모드 메뉴와 같게 한다.** (2026-11-26)
   - 출처: #694
 - **그림 파일은 대화 패널 어디에 끌어 놓아도 붙고(#983), 붙인 그림은 그림 카드로 보인다.** (2026-12-02)
   - 까닭: 피드백 「그림 첨부가 너무 작다」.
   - 출처: #987
+- **글 첨부도 그림 카드와 같은 높이의 타일로 한 줄에 놓는다.** (2026-12-25)
+  - 까닭: 사용자가 고른 시안 attach A. 그 전에는 글은 한 줄 칩, 그림은 카드라 높이가 달라 줄이 들쭉날쭉했다.
+  - 다시 볼 때: 첨부가 많아 타일 줄이 입력란을 덮을 때.
+  - 출처: #1630
+- **저절로 붙은 문서는 지금 보는 문서라고 알리고 필요할 때만 읽게 한다(사용자 결정).** (2026-12-25)
+  - 까닭: 직접 붙인 것과 같이 「먼저 읽어라」로 가서, 노트와 상관없는 말에도 에이전트가 노트를 다 읽을 수 있었다.
+  - 다시 볼 때: 에이전트가 「이 노트」를 묻는 말에도 노트를 읽지 않고 답할 때.
+  - 출처: 피드백 12/25 19:01
 - **에이전트 · 모델 · 노력을 알약 하나와 세 단 메뉴에서 한 번에 고르고, 설정이 덜 됐으면 거기서 설정으로 간다(사용자 결정, 시안 B-5).** (2026-12-23)
   - 까닭: 단추가 둘이고 고를 때마다 메뉴가 닫혀, 셋을 고르려면 여러 번 열어야 했다. 에이전트는 더 늘어난다.
   - 다시 볼 때: 에이전트나 모델이 많아져 메뉴가 창 높이를 넘을 때.
@@ -88,16 +92,16 @@ code:
   - 출처: 피드백 12/22 17:57
 
 <!-- en -->
-- One input box does everything. The open note is attached by itself, and the user can remove it. `@` attaches notes, topics and files. `/` offers common tasks (calculate, review, proofread, record, literature, flow, summary) and Claude Code commands (`/곁` side question, `/compact` compacts earlier turns, `/context` shows the context, `/usage` usage per account). The app answers `/usage` with a card, and `/compact`, `/context` and `/usage` are sent as soon as the user picks them; while the agent works they queue for the next turn (11/20).
+- One input box does everything. The open note is attached by itself, and the user can remove it. Only the name and path of a document attached this way are sent, and the agent is told that it is on the user's screen and to read it only when needed. The agent is told to read what the user attached first (12/25). `@` attaches notes, topics and files. `/` offers common tasks (calculate, review, proofread, record, literature, flow, summary) and Claude Code commands (`/곁` side question, `/compact` compacts earlier turns, `/context` shows the context, `/usage` usage per account). The app answers `/usage` with a card, and `/compact`, `/context` and `/usage` are sent as soon as the user picks them; while the agent works they queue for the next turn (11/20).
 - **Skills and connectors**: skills kept in Claude Code on the Mac (`~/.claude/skills`) show in the `/` menu, and connectors (MCP servers registered at user scope) in the `@` menu. Picking a skill starts with a request to use it; attaching a connector lets the agent use its tools. Each use of a connector tool asks with a permission card. Claude Code's hooks and permission rules are not imported (the app decides permissions). Connectors added in claude.ai are not in the Mac's settings file, so they do not show.
   - The repository skills the conversation receives (`.claude/skills` in that project's repository) also show in the `/` menu as "Repository skill". When names clash, only the Mac's skill shows, as the agent receives it. Central and debate conversations receive no repository skills, so none show.
-- **Images**: pick, paste or drop an image (all three make the same image card, 12/2). Notes, files, quoted text and screen elements attach as name chips. The user can drop anywhere in that conversation panel (an open conversation, a panel, a new conversation, the Central start), not only on the input box. A file that is not an image is not attached and the reason shows; a file dropped outside a conversation panel does nothing (the window does not switch to it or open it elsewhere, 12/2). The desktop app also takes files and screenshot thumbnails dragged from Finder (11/20). A sent message shows attached images by file name. An image card keeps the image's proportions; a very narrow or wide image fits inside a minimum and maximum width without cropping. A message can be sent with only images or chips and no text (12/24).
+- **Images**: pick, paste or drop an image (all three make the same image card, 12/2). Notes, files, quoted text, terminal text and screen elements attach as tiles as tall as image cards: the kind icon and name, then two lines of the name below, with × at the top right. Tiles and image cards sit in one row and wrap to the next. Clicking one opens its content above the input (12/25). The user can drop anywhere in that conversation panel (an open conversation, a panel, a new conversation, the Central start), not only on the input box. A file that is not an image is not attached and the reason shows; a file dropped outside a conversation panel does nothing (the window does not switch to it or open it elsewhere, 12/2). The desktop app also takes files and screenshot thumbnails dragged from Finder (11/20). A sent message shows attached images by file name. An image card keeps the image's proportions; a very narrow or wide image fits inside a minimum and maximum width without cropping. A message can be sent with only images or chips and no text (12/24).
 - **Pasting links** (12/23): an in-app link copied from a conversation is pasted as `[name](#/…)`, not just its name, and becomes a link again in the sent message. An address of a page of this app is pasted the same way.
 - **Pick on screen** (11/18): pick one place on the app screen and its name, text and a picture of its surroundings attach as one chip. App fixes and Central also get the source file and line (11/30). `Esc` cancels.
 - **Reply** (11/19): select part of an earlier answer and it attaches as quoted text (several allowed) and goes with the user's message as a quote. Text selected in a note goes to the record input box with "Comment", and the agent answers it when the user leaves it as a question or instruction (10/31). In a project with task format 2, selecting an agent's answer also offers "Keep as a claim" (12/22).
 - **Messages sent while it runs** reach that turn at once, as in Claude Code: the agent reads them between its steps and carries on. Only a message sent after changing model, effort or permission, and a message a stop kept from being read, wait under "Sends next" and are read in the next turn. The user can edit or remove a waiting message.
 - **Writing**: `Enter` adds a line, `⌘↵` sends. A new line after a line starting with `- `, `* ` or `1. ` gets the same mark (numbers count up), and a new line on an empty item ends the list. On a list line `⇥` and `⇧⇥` indent and outdent (11/19). A space after - or * at the start of a line shows as a bullet •, and it is sent as - (11/30). The box for talking to Central and the mockup instruction input box are the same input box (11/29–11/30).
-- **Permission, model, effort**: choose the permission from Auto, Ask, Auto edit, Plan and Read only (the same order as Claude's mode menu, 11/26); `⇧⇥` steps through them. In a project conversation the permission menu ends with the "Allow note writing" switch; while it is on, the button also says "note writing" (12/23, [Conversations started from the app](#/about/agents/conversations)). One pill ("Opus 5.6 · Medium") opens one menu for the agent, model and effort (12/23). The menu has three columns from left to right (stacked on a phone): picking an agent changes the model column, and picking a model changes the effort column to what it takes. The menu stays open after a pick; a click outside or `Esc` closes it. With two or more accounts the pill also names the account in use (12/1, [Which account a conversation runs on](#/about/agents/chat-accounts)).
+- **Permission, model, effort**: choose the permission from Delegate, Plan first and Read only (12/25, spec 138); `⇧⇥` steps through them. A conversation that is not isolated also offers Ask. A conversation that runs at an earlier value (Auto edit, or Ask in an isolated conversation) shows that value at the end of the menu. In a project conversation the permission menu ends with the "Allow note writing" switch; while it is on, the button also says "note writing" (12/23, [Conversations started from the app](#/about/agents/conversations)). One pill ("Opus 5.6 · Medium") opens one menu for the agent, model and effort (12/23). The menu has three columns from left to right (stacked on a phone): picking an agent changes the model column, and picking a model changes the effort column to what it takes. The menu stays open after a pick; a click outside or `Esc` closes it. With two or more accounts the pill also names the account in use (12/1, [Which account a conversation runs on](#/about/agents/chat-accounts)).
 - **An agent that is not set up** (12/23): the menu shows "Not installed", "Not signed in", "No key" or "Could not connect" (an added agent's connection check) next to the agent's name. Clicking such an agent keeps the current pick, and the bottom row shows the reason with a link to the settings page that fixes it. When the picked agent or account has the problem, the pill carries an orange dot. The settings icon at the right end of the bottom row always opens Settings › Agents.
 - **The model list** shows the models Claude Code on the Mac allows, with versions. It shows only the newest of each line (for example Opus 5.6, Sonnet 5.6, Haiku 5.5); "⋯ Older versions 10" unfolds the rest (12/23). The older version this conversation uses shows even when folded. A conversation on Claude's newest model moves to a new version when one comes out, and a conversation on an older version stays on it. Codex looks the same, and the efforts Codex sends separately for each model are gathered in the effort column. When the claude installed on this computer is newer than the Claude Code inside the app, conversations run on it, so new Claude models and skills show in the list without an app update (11/20). The app keeps that claude up to date with `claude update`, after it starts and every 6 hours (12/22: on a computer where nobody opens it in a terminal, it stayed on an old version and new models did not show). It updates only the official install, and not when the app update check in Settings › Sync is manual or automatic updates are off in Claude Code.
 - **There is no default model** (11/20): Claude conversations start on Opus, Codex and Gemini conversations on the model that agent uses now, and the user changes it inside the conversation.
@@ -122,8 +126,6 @@ code:
 - Model, effort or permission changed during a conversation never changes the running turn; it applies from the next turn.
 - There is no default model.
 ### Decisions
-- **One input box handles / commands, @ attachments and images.** (2026-10-21)
-  - Source: #230
 - **The / menu shows the Mac's skills and the repository skills the conversation receives (user decision 12/5), and the @ menu shows connectors.** (2026-12-08)
   - Source: #286
 - **The user picks screen elements from the input box, with the same picker as feedback and pointing.** (2026-11-19)
@@ -133,13 +135,19 @@ code:
 - **The "default model" is gone; conversations start on a set model.** (2026-11-20)
   - Why: defaults differ per account, and a conversation once stopped after falling back to a model that costs credits.
   - Source: #541
-- **Unsent text stays when the user looks at other pages.** (2026-11-21)
-  - Source: #593
 - **Permission names and order match Claude's mode menu.** (2026-11-26)
   - Source: #694
 - **An image file attaches wherever it is dropped in the conversation panel (#983), and attached images show as image cards.** (2026-12-02)
   - Why: feedback "image attachments are too small".
   - Source: #987
+- **Text attachments are also tiles as tall as image cards, in one row.** (2026-12-25)
+  - Why: the user picked mockup attach A. Before, text was a one-line chip and images were cards, so the row heights did not match.
+  - Revisit when: so many attachments that the tile rows cover the input.
+  - Source: #1630
+- **A document attached by itself is named as the one on screen, to be read only when needed (user decision).** (2026-12-25)
+  - Why: it went with the same "read these first" as what the user attached, so the agent could read the whole note even for a message that had nothing to do with it.
+  - Revisit when: the agent answers a question about "this note" without reading the note.
+  - Source: feedback 12/25 19:01
 - **One pill and a three-column menu pick the agent, model and effort at once, and lead to settings when something is not set up (user decision, mockup B-5).** (2026-12-23)
   - Why: there were two buttons and the menu closed after each pick, so choosing all three took several openings. More agents are coming.
   - Revisit when: there are so many agents or models that the menu is taller than the window.

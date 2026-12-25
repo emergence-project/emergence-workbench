@@ -76,16 +76,29 @@ function mark(text: string, pick: Pick, o: { x: boolean | null; drop: Mark[]; ad
 }
 
 /** 「확인함」: `[x]`와 날짜. 이 줄만으로는 세지 않는다: 누른 기록은 앱이 PR에 적는다 (spec-doc.mjs pressedLine) */
-export const confirmCondition = (text: string, pick: Pick, day: string): string | null => mark(text, pick, { x: true, drop: ['확인함', '아님'], add: [`확인함: ${day} · 앱에서 「확인함」 단추를 누름`] })
+export function confirmCondition(text: string, pick: Pick, day: string): string | null {
+  return mark(text, pick, { x: true, drop: ['확인함', '아님'], add: [`확인함: ${day} · 앱에서 「확인함」 단추를 누름`] })
+}
+/** 글에 똑같은 줄이 이미 있을 때(에이전트가 적어 둔 것) 누른 「확인함」: 바뀐 글이 없으면 PR도 기록도 남지 않아 말을 조금 달리 적는다 */
+export const confirmAgain = (text: string, pick: Pick, day: string): string | null => mark(text, pick, { x: true, drop: ['확인함', '아님'], add: [`확인함: ${day} · 앱에서 「확인함」 단추를 다시 누름`] })
+/** 「확인 못 함」으로 남은 채 글에서 없어진 조건을 사용자가 없애도 된다고 눌렀다: 글의 끝에 적는다 */
+export const goneCondition = (text: string, id: string, day: string): string => {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n'
+  return `${text.replace(/(?:\r?\n)*$/, '')}${eol}고침: ${day} · 완료 조건 ${id} · 사용자가 앱에서 없어진 것을 확인함${eol}`
+}
+/** 「확인 못 함」으로 사용자에게 온 조건이 「아님」을 받았다는 표시: 다시 고르면 떼고, 고친 뒤에는 이것이 남아 다시 확인받는다 (spec-doc.mjs isUnsure) */
+const NOT = ' · 「아님」'
 /** 「아님」: 무엇이 다른지. 앞선 다른 에이전트의 `확인:`도 지운다: 고친 뒤 다시 확인받게. `[x]`는 근거가 있는 조건이면 그대로 두고, 사용자 확인뿐인 조건이면 지운다 */
 export function rejectCondition(text: string, pick: Pick, day: string, words: string): string | null {
   const c = conditionIn(text, pick)
-  return c && mark(text, pick, { x: c.evidence ? null : false, drop: ['확인', '확인함', '아님'], add: [`아님: ${day} · ${oneLineWords(words)}`] })
+  return c && mark(text, pick, { x: c.evidence ? null : false, drop: ['확인', '확인함', '아님'], add: [...(unsureOf(c) ? [`확인: ${c.review!.text}${NOT}`] : []), `아님: ${day} · ${oneLineWords(words)}`] })
 }
 /** 「다시 고르기」: 고르기 전으로 */
 export function repickCondition(text: string, pick: Pick): string | null {
   const c = conditionIn(text, pick)
-  return c && (c.confirmed || c.claimed || c.rejected) ? mark(text, pick, { x: c.evidence ? null : false, drop: ['확인함', '아님'] }) : null
+  if (!c || !(c.confirmed || c.claimed || c.rejected)) return null
+  const back = c.review?.text.endsWith(NOT) ? [`확인: ${c.review.text.slice(0, -NOT.length)}`] : []
+  return mark(text, pick, { x: c.evidence ? null : false, drop: [...(back.length ? ['확인' as const] : []), '확인함', '아님'], add: back })
 }
 
 /** 「다시 열기」: 모자란 조건의 확인을 모두 지우고 까닭을 적는다. 끝났다는 줄(`끝:`)과 옛 명세를 옮긴 줄(`옮김:`)도 뺀다 */
@@ -105,21 +118,27 @@ export const reopenedPath = (path: string) => path.replace(/^(\.agents\/specs\/)
 export interface Reviewed extends Pick { ok: boolean; text: string }
 /** 어긋난 조건 가운데 앞서 「확인함」이 적힌 것: 그 기록도 거둔다 */
 export const withdrawn = (text: string, results: readonly Reviewed[]): string[] => results.filter((r) => { const c = !r.ok && conditionIn(text, r); return c && (c.confirmed || c.claimed) }).map((r) => r.id)
+/** 결과와 함께 적는 것: 해 볼 방법의 초안(text, 없으면 빈 글)과, 확인 대화가 「확인 못 함」으로 답한 이유(unsure) */
+export interface Tried extends Pick { text: string; unsure?: string }
 /** 결과를 적는다: 맞으면 `확인:` 줄, 어긋나면 `[x]`와 앞선 「확인함」도 지운다. 해 볼 방법의 초안은 방법이 없는 조건에만 적는다 */
-export function reviewSpec(text: string, results: readonly Reviewed[], tries: readonly (Pick & { text: string })[], day: string): string | null {
+export function reviewSpec(text: string, results: readonly Reviewed[], tries: readonly Tried[], day: string): string | null {
   let out: string | null = text
   for (const r of results) out = out && mark(out, r, { x: r.ok ? null : false, drop: r.ok ? ['확인'] : ['확인', '확인함'], add: [`확인: ${day} · ${r.ok ? '맞음' : `어긋남 · ${oneLineWords(r.text).replace(/·/g, ',')}`} · 앱이 연 확인 대화`] })
-  for (const x of tries) if (out && !conditionIn(out, x)?.how) out = mark(out, x, { x: null, drop: [], add: [`해 보기 (초안): ${oneLineWords(x.text)}`] })
+  // 확인 못 함: [x]와 근거는 두고, 앞선 「확인함」은 지운다. 사용자가 이 답을 보고 다시 눌러야 채워진다
+  for (const x of tries) if (out && x.unsure) out = mark(out, x, { x: null, drop: ['확인', '확인함'], add: [`확인: ${day} · 확인 못 함 · ${oneLineWords(x.unsure).replace(/·/g, ',')} · 앱이 연 확인 대화`] })
+  for (const x of tries) if (out && x.text && !conditionIn(out, x)?.how) out = mark(out, x, { x: null, drop: [], add: [`해 보기 (초안): ${oneLineWords(x.text)}`] })
   return out
 }
 
 /** 다른 에이전트가 확인할 조건: 근거가 다 붙고, 일하는 PR이 없고, 다시 만드는 중이 아닐 때만. 아니면 빈 목록 */
 export function toReview(s: SpecDoc | null | undefined): SpecCondition[] {
-  if (!s || s.kind !== 'spec' || s.archived || s.design || s.moved || !s.approved || s.changedSections.length || !s.conditions.countable || s.agents.length) return []
+  if (!s || s.unread || s.kind !== 'spec' || s.archived || s.design || s.moved || !s.approved || s.changedSections.length || !s.conditions.countable || s.agents.length) return []
   const all = s.conditions.list
   return all.every((c) => c.built && !c.rejected) ? all.filter((c) => !c.reviewed) : []
 }
+/** 다른 에이전트가 「확인 못 함」으로 답해 사용자의 확인 항목이 된 조건의 이유. 아니면 null (판정은 spec-doc.mjs readConditions). 앱의 기록만 남고 그 줄이 글에 없으면 그렇다고 적는다 */
+export const unsureOf = (c: SpecCondition): string | null => (c.user && c.reviewed && c.review && !c.review.ok && /· 확인 못 함 · ([^·]+) ·/.exec(c.review.text)?.[1] || (c.held ? '이유가 글에서 지워짐' : null))
 /** 사용자가 확인할 것 가운데 해 보는 방법이 없는 조건 */
-export const withoutTry = (s: SpecDoc | null | undefined): SpecCondition[] => (s && !s.archived ? s.conditions.list.filter((c) => c.user && !c.confirmed && !c.how) : [])
+export const withoutTry = (s: SpecDoc | null | undefined): SpecCondition[] => (s && !s.archived && !s.unread ? s.conditions.list.filter((c) => c.user && !c.confirmed && !c.how) : [])
 /** 확인하는 글이 같은가: 조건 · 근거 · 앞의 확인과 그 일을 한 PR */
 export const reviewKey = (s: SpecDoc): string => JSON.stringify([s.conditions.list.map((c) => [c.id, c.sum, c.checked, c.evidence, c.review?.text ?? null]), [...s.prs].sort((a, b) => a - b)])

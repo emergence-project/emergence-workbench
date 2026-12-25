@@ -50,7 +50,8 @@ export function shareItems(items: ChatItem[]): ChatItem[] {
   for (const it of items) {
     // 중앙이 전한 말은 새 칸 없이 글 머리 「[중앙이 전함] 」으로 올린다: 옛 버전의 ChatItem은 strict라 relayed 칸이 있으면 그 줄을 버린다.
     // 새 버전은 읽을 때 그 머리를 relayed로 되돌린다 (relayedFromShare)
-    if (it.kind === 'user' && !it.auto) out.push({ kind: 'user', at: it.at, text: sharedText(it), ...(it.attach?.length && { attach: it.attach }) })
+    // 첨부의 onScreen(12/25)도 같은 까닭으로 뺀다
+    if (it.kind === 'user' && !it.auto) out.push({ kind: 'user', at: it.at, text: sharedText(it), ...(it.attach?.length && { attach: it.attach.map(({ onScreen: _, ...a }) => a) }) })
     else if (it.kind === 'text' && !it.sub) out.push({ kind: 'text', at: it.at, text: it.text })
     else if (it.kind === 'edit') out.push({ kind: 'edit', at: it.at, file: it.file, parts: [], added: it.added, removed: it.removed, ...(it.via && { via: it.via }) })
     else if (it.kind === 'error') out.push({ kind: 'error', at: it.at, text: it.text })
@@ -161,7 +162,7 @@ export class SharedChats extends MockupChats {
     const out: Record<string, string> = {}
     for (const c of this.chats.values()) {
       // 기다리는 카드(wait · waiting)는 올리지 않는다: 읽는 쪽이 버리는 칸이고, 새 값(시안 mockup)이 옛 버전에서 줄 전체를 못 읽게 한다 (11/30)
-      const { wait: _w, waiting: _wt, noteTools: _n, asked: _a, handedTo: _h, ...row } = rowOf(c)
+      const { wait: _w, waiting: _wt, noteTools: _n, isolated: _i, unboxed: _u, asked: _a, handedTo: _h, ...row } = rowOf(c)
       // 작업 설명은 row · items 곁의 새 칸(workBoard)으로 올린다: 옛 버전은 row와 items만 읽어 이 칸을 그냥 지나친다 (명세 127 PR 2)
       const workBoard = this.sharedWork(c)
       out[c.id] = JSON.stringify({ row: { ...row, state: LIVE.has(row.state) ? 'idle' : row.state }, items: shareItems(itemsOf(this.deps.dir, c)), ...(workBoard && { workBoard }) })

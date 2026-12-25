@@ -12,7 +12,8 @@ import type { Inbox } from './agentInbox.js'
 import type { StoredJob } from './agentJobs.js'
 import type { GuideKind } from './agentGuide.js'
 import type { Wake } from './agentCentralWake.js'
-import type { ChatFolders } from './envFolders.js'
+import type { ChatFolders, Wall } from './envFolders.js'
+import type { AddedFolder } from './envFolderParts.js'
 
 export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs' | 'asked' | 'handedTo'> & import('./agentHandOver.js').HandFields & import('./highRisk.js').RiskMarks & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
   /** 백그라운드 일 (하위 에이전트 · 뒤에서 도는 명령, agentJobs.ts). 화면에는 jobsWire로 */
@@ -20,6 +21,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 작업 설명 (명세 127 PR 2, contract/agentWork.ts WorkNote · agentWork.ts): 대화 글 목록 밖이라 글이 잘려도 남는다. 읽을 때 모양을 확인한다 (noteOf) */ work?: unknown
   /** 다음에 보내는 말 뒤에 한 번 붙일 작업 설명 알림 (agentWorkChats.ts tellWork → promptFor) */ workTell?: string
   /** 앱이 명세를 맡긴 대화 (agentTake.ts). 피드백 대화와 함께 「맡긴 일」이다 */ taken?: true
+  /** 「맡긴 명세」가 이 조각을 맡기며 만든 대화 (agentEntrust.ts). run = 그 실행을 시작한 때 */ entrust?: { spec: string; unit: string; run: string }
   /** 정한 만큼 써서 정리를 부탁한 때 (agentNextChats.ts): 그 차례가 끝나면 다음 계정이 잇는다 */ wrap?: string
   /** 진척 없이 이어 가기만 되풀이한 수와 그때의 작업 폴더 (agentNextChats.ts stuckNow). 다른 에이전트로 넘기면 일과 함께 간다 */ stuck?: { n: number; at?: string }
   /** 저절로 다른 계정으로 옮기기 전의 계정 (agentNextChats.ts): 목록에 없어도 돌아갈 수 있다. 사용자가 그 뒤 계정을 바꿨으면 쓰지 않는다 */ movedFrom?: import('./claudeAccounts.js').MovedFrom
@@ -28,15 +30,26 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 옮기라고 고른 옛 형식 작업 (명세 113): 이 대화만, 이 작업만 convert_task로 옮긴다 */ converts?: string[]
   /** 늘 허락한 것: 판정 열쇠와 보일 이름 */
   alwaysKeys?: { key: string; label: string }[]
+  /** 폴더 · 사이트 카드에서 「이 대화만」 허락한 것 (agentEnvAsk.ts). 허락 카드의 열쇠(alwaysKeys)와 섞지 않는다 */
+  own?: { folders: AddedFolder[]; sites: string[] }
+  /** 사용자가 카드에서 거절한 폴더 · 사이트 (agentEnvAsk.ts): 이 대화에서 다시 청하지 못한다 */
+  refused?: { want: import('@rw/core/contract/envAsk').EnvWant; place: string }[]
   /** 일하는 중에 받은 지시 (다음 차례에 함께 읽는다) */
   pending?: { prompt: string; images?: ImageIn[]; typed?: true }[]
   /** 이번 차례의 계획을 승인했는지 */
   planOk?: boolean
+  /** 격리된 Codex 대화에 마지막으로 준 격리 안내 (codexBox.ts). 다시 이을 때 달라졌으면 알린다. 격리 없이 열면 지운다 */
+  box?: string
   archived?: boolean
   /** 보관하며 압축해 둔 원문 줄 수 (agentTidy.ts): 열면 다시 푼다 */ packed?: number
   /** 압축해 둔 원문에 도는 확정 카드가 있는가 (packed일 때만 뜻이 있다, 명세 131). 칸이 없으면 모르는 옛 줄: 켤 때 압축 파일을 한 번 읽어 적는다 (agentConfirmCard.ts) */ packedConfirm?: boolean
   /** 마지막으로 지시에 붙인 사용자 화면 한 줄 (promptFor: 바뀔 때만 다시 붙인다) */ view?: string
   /** 앱 고치기 대화의 작업 폴더 */ worktree?: string
+  /**
+   * 피드백 대화: 다시 맡으며 지운 앞 PR (합친 것, 12/25 피드백 「처리 기록」). 새 PR이 없으면 처리 기록의 after · commit · app(✓)이 이 PR을 쓴다
+   * (전에는 합친 PR을 지워, 처리 기록을 적기 전에 합쳐지면 고친 뒤 그림 · PR 번호 · 앱 확인을 적을 수 없었다)
+   */
+  lastMerged?: { pr: { number: number; url: string }; sha: string }
   /** 피드백 대화: CI가 빨개 실패 기록을 다시 보낸 횟수와 마지막으로 본 실패 (같은 실패를 두 번 보내지 않게) */
   ciRetries?: number
   ciSeen?: string
@@ -96,6 +109,12 @@ export interface Session {
   stopTask?: (id: string) => Promise<void>
   /** 환경의 벽(명세 138)을 세운 대화가 연 때의 폴더. 바뀌면 다음 지시 전에 닫고 다시 열고, 폴더를 뺐으면(stale) 하던 차례와 뒤에서 도는 명령이 끝난 뒤 닫는다 */
   folders?: ChatFolders & { lent: boolean }; stale?: true
+  /** 격리된 Codex 대화를 열 때의 네트워크 (envNet.ts openNet의 글). 바뀌면 다음 지시 전에 닫고 다시 연다 */
+  codexNet?: string
+  /** 그 대화의 벽: 앱이 대신 커밋하는 git도 이만큼만 읽는다 (codexCommit.ts) */
+  codexWall?: Wall
+  /** 이 에이전트가 도는 동안 카드로 허락한 폴더 · 사이트: 닫힌 뒤 이어 갈 말이 없으면 열렸다고 알린다 (agentEnvAsk.ts afterClose) */
+  granted?: { want: import('@rw/core/contract/envAsk').EnvWant; place: string }[]
   /** 멈춤을 눌러 차례를 끊는 중: 다음 result는 오류가 아니라 멈춤이다 */
   stopping?: boolean
 }
@@ -133,6 +152,9 @@ export const LIVE = new Set(['running', 'waiting', 'queued'])
 /** 앱이 다시 켜질 때 같은 대화를 저절로 이어 가는 횟수 (차례가 잘 끝나기 전까지) */
 export const RESTART_RESUMES = 2
 
+/** 「이 대화만」 허락한 폴더: mine = 이 대화의 것, all = 보관하지 않은 모든 대화의 것 (다른 대화가 옮기거나 바꿔 놓지 못하게) */
+export interface OwnFolders { mine: AddedFolder[]; all: AddedFolder[] }
+
 export interface AgentChatsDeps extends OtherRunners {
   dir: string
   /** Claude 대화의 실행기 (Codex · Gemini · 사용자가 더한 것은 OtherRunners) */
@@ -150,7 +172,9 @@ export interface AgentChatsDeps extends OtherRunners {
   /** 에이전트가 처음부터 함께 보는 폴더 (공용 라이브러리) */
   extraDirs: () => string[]
   /** 대화의 환경이 정한 폴더 (명세 138, routes/agentChats.ts). 없으면(시험) 벽을 세우지 않는다 */
-  folders?: (c: Pick<Chat, 'rid' | 'scope'>) => ChatFolders
+  folders?: (c: Pick<Chat, 'rid' | 'scope'>, own: OwnFolders) => ChatFolders
+  /** 환경의 네트워크 · 폴더 청하기 (명세 138 PR 2). 없으면(시험) 전과 같다 */
+  env?: import('./agentEnvAsk.js').EnvDeps
   /** 대화를 열기 전에 추가한 폴더를 훑어 둔다 (envFolders.ts scanAdded) */
   scanFolders?: () => Promise<void>
   /** 대화가 바뀌면 (화면 알림) */

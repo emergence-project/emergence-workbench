@@ -35,7 +35,7 @@ export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void 
   const listQuery = (qs: ListQs): ListQuery => ({
     subjectPrefix: qs.subjectPrefix,
     issue: Object.hasOwn(ISSUE_SQL, qs.issue ?? '') ? qs.issue as ListQuery['issue'] : undefined,
-    check: ['unchecked', 'changedAfterCheck', 'draftsToReview'].includes(qs.check ?? '') ? qs.check as ListQuery['check'] : undefined,
+    check: ['unchecked', 'changedAfterCheck', 'draftsToReview', 'nonEnglishTitles'].includes(qs.check ?? '') ? qs.check as ListQuery['check'] : undefined,
     ids: qs.ids === undefined ? undefined : qs.ids.split(',').filter(Boolean),
     sort: ['title', 'subject', 'sources', 'links', 'issues', 'mtime', 'projects', 'aliases', 'checked'].includes(qs.sort ?? '') ? qs.sort as ListQuery['sort'] : undefined,
     dir: qs.dir === 'desc' ? 'desc' : 'asc',
@@ -52,7 +52,7 @@ export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void 
     query.projects = directConceptProjects(registry, ix)
     if (query.check) {
       const checks = conceptChecks(registry, ix, registry.libraryPath!, query.projects)
-      const ids = query.check === 'draftsToReview' ? checks.draftsToReview.concepts : checks[query.check].ids
+      const ids = query.check === 'draftsToReview' ? checks.draftsToReview.concepts : checks[query.check]?.ids ?? []
       query.ids = query.ids === undefined ? ids : ids.filter((id) => query.ids!.includes(id))
     }
     // [[ 자동완성이 쓰는 링크 이름 (명세 86 PR 3)

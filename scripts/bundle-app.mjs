@@ -5,7 +5,7 @@
 //   app/apps/server/dist/server.mjs   서버 한 파일 (esbuild, 의존성 포함)
 //   app/scripts/mcp.mjs               에이전트용 MCP 입구 한 파일
 //   app/apps/web/dist                 화면 (pnpm --filter @rw/web build)
-//   app/templates · app/docs/*.md     서버가 읽는 서식과 에이전트에게 알려 주는 형식 문서
+//   app/templates · app/docs/*.md · app/docs/guides/*.md   서버가 읽는 서식, 에이전트에게 알려 주는 형식 문서, 사용 안내
 //   app/docs/about/                   앱 소개 절(.md)과 쪽 목록 index.yaml (bundle-about.mjs): 서버가 받는 지침을 조립하고 MCP about이 읽는다 (12/4 D1)
 //   app/apps/web/src/about/           원칙 쪽 절(principles/*.md)
 //   app/google-public.json            환경 변수 RW_GOOGLE_CLIENT_ID · RW_GOOGLE_CLIENT_SECRET(릴리스는 CI 비밀값)이 있을 때만: 공용 구글 클라이언트
@@ -100,9 +100,10 @@ fs.cpSync(path.join(root, 'apps/web/dist'), path.join(app, 'apps/web/dist'), { r
 // 3. 서식과 형식 문서
 step('서식 · 문서')
 fs.cpSync(path.join(root, 'templates'), path.join(app, 'templates'), { recursive: true })
-fs.mkdirSync(path.join(app, 'docs'), { recursive: true })
+fs.cpSync(path.join(root, 'apps/server/codexbox'), path.join(app, 'apps/server/codexbox'), { recursive: true }) // 격리된 Codex 대화의 이음쇠 (명세 138, codexBox.ts)
+fs.mkdirSync(path.join(app, 'docs/guides'), { recursive: true })
 // 이름 사전 docs/names.yaml (STATUS 할 일 16): 소개 › 참조 › 이름 사전과 MCP about이 앱 폴더(appFile)에서 읽는다
-for (const f of fs.readdirSync(path.join(root, 'docs'))) if (f.endsWith('.md') || f === 'names.yaml') fs.copyFileSync(path.join(root, 'docs', f), path.join(app, 'docs', f))
+for (const dir of ['docs', 'docs/guides']) for (const f of fs.readdirSync(path.join(root, dir))) if (f.endsWith('.md') || f === 'names.yaml') fs.copyFileSync(path.join(root, dir, f), path.join(app, dir, f))
 // 앱 소개 절과 그 쪽 목록 (12/4 D1), 지침 정본 AGENTS.md · .agents/ (12/7): 서버가 대화마다 받는 지침을 엮고(agentGuide.ts) MCP about이 절을 읽는다.
 // 저장소와 같은 자리에 둔다(appFile). .agents/는 링크를 따라가지 않고 파일만 복사한다
 {

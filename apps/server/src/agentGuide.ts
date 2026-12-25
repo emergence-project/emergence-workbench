@@ -26,24 +26,27 @@ export const KIND_FILES: Partial<Record<GuideKind, string[]>> = { feedback: [ski
  */
 export const ADMIN_FILES: readonly string[] = ['.agents/rules/dev-period.md']
 
-/** 갈래마다 받는 사용자 원칙 (소개 › 에이전트가 받는 지침): 앱을 개발하는 에이전트는 모든 에이전트, 앱을 쓰는 에이전트는 모든 에이전트 · 연구.
- * 「앱 개발」(app-dev.md)은 12/7에 지웠다: 앱 개발 지침의 정본은 앱 저장소의 .agents/다 */
-const USER_RULES: Record<GuideBranch, string[]> = { outside: ['all.md'], inside: ['all.md'], use: ['all.md', 'research.md'] }
-
-/** 사용자 원칙 파일들 (머리말을 뺀 본문). 연구 원칙은 MCP rules와 같은 자리(RW_COMMON_RULES가 앞선다). 없거나 빈 파일은 뺀다 */
+/** 사용자 원칙 (머리말을 뺀 본문): 앱을 쓰는 에이전트만 설정 › 공통 규칙의 글(개인 저장소의 rules/research.md)을 받는다. MCP rules와 같은 자리(RW_COMMON_RULES가 앞선다). 없거나 빈 파일은 뺀다.
+ * 「모든 에이전트」(all.md)는 읽지 않는다 (명세 133 PR 6b): 그 줄은 모두 AGENTS.md의 「Working principles」에 있다. 「앱 개발」(app-dev.md)은 12/7에 지웠다 */
 export function userRules(configDir: string | undefined, branch: GuideBranch): GuideFile[] {
-  return USER_RULES[branch].flatMap((name) => {
-    const abs = name === 'research.md' ? commonRulesPath(configDir) : configDir ? path.join(configDir, 'personal', 'rules', name) : ''
-    if (!abs) return []
-    let text: string
-    try { text = stripFrontMatter(fs.readFileSync(abs, 'utf8')) } catch { return [] }
-    return text.trim() ? [{ file: `rules/${name}`, text }] : []
-  })
+  const abs = branch === 'use' ? commonRulesPath(configDir) : ''
+  if (!abs) return []
+  let text: string
+  try { text = stripFrontMatter(fs.readFileSync(abs, 'utf8')) } catch { return [] }
+  return text.trim() ? [{ file: 'rules/research.md', text }] : []
+}
+
+/** AGENTS.md의 「Working principles」 절만 (명세 133 PR 6b). 중앙 대화가 받는다: 앱을 개발하는 대화는 AGENTS.md를 통째로 받고, 연구 대화는 연구 지침에 같은 원칙이 있다 (명세 136) */
+export function workingPrinciples(root: string): GuideFile[] {
+  let text: string
+  try { text = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8') } catch { return [] }
+  const m = /^## Working principles[ \t]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(text)
+  return m?.[1]?.trim() ? [{ file: 'AGENTS.md', text: `# Working principles\n\n${m[1].trim()}` }] : []
 }
 
 export interface GuideOpts {
   kind: GuideKind
-  /** 설정 폴더 (사용자 원칙: personal/rules/) */
+  /** 설정 폴더 (사용자 원칙: personal/rules/research.md) */
   configDir?: string
   /** 지침 정본을 읽을 앱 저장소 · 앱 폴더 (기본: 이 서버의 앱) */
   root?: string
@@ -97,9 +100,9 @@ export function guideParts(o: GuideOpts): Parameters<typeof inAppGuide>[0] {
   const root = o.root ?? appFile('')
   const branch = BRANCH_OF[o.kind]
   const user = userRules(o.configDir, branch)
-  // 앱을 고치는 Codex: 앱 밖과 같이 작업 폴더의 AGENTS.md와 그것이 가리키는 규칙 · 스킬을 스스로 읽는다. 앱이 넣는 글(사용자 원칙 · 피드백 규칙 · 개발 기간 규칙)만 준다
+  // 앱을 고치는 Codex: 앱 밖과 같이 작업 폴더의 AGENTS.md와 그것이 가리키는 규칙 · 스킬을 스스로 읽는다. 앱이 넣는 글(피드백 규칙 · 개발 기간 규칙)만 준다
   const reads = o.agent === 'codex' && branch === 'inside'
-  const app = appFiles(root, [...(reads ? [] : o.kind === 'project' ? RESEARCH_FILES : GUIDE_FILES[branch]), ...(KIND_FILES[o.kind] ?? []), ...(o.devReport && branch !== 'outside' ? ADMIN_FILES : [])])
+  const app = [...(o.kind === 'central' ? workingPrinciples(root) : []), ...appFiles(root, [...(reads ? [] : o.kind === 'project' ? RESEARCH_FILES : GUIDE_FILES[branch]), ...(KIND_FILES[o.kind] ?? []), ...(o.devReport && branch !== 'outside' ? ADMIN_FILES : [])])]
   const ownRules = o.agent === 'codex' && o.kind === 'project' && !!o.repo && codexReadsRules(o.repo)
   const repo = o.kind === 'project' ? (o.repo ? projectRules(o.repo).filter((r) => !ownRules || r.file !== 'AGENTS.md').map((r) => ({ file: r.file, text: r.truncated ? `${r.text}\n\n(잘림)` : r.text })) : []) : undefined
   const own = { ...(reads && { app: GUIDE_FILES[branch] }), ...(ownRules && { repo: ['AGENTS.md'] }) }

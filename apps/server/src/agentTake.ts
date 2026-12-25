@@ -47,7 +47,7 @@ export abstract class TakeChats extends WorkChats {
 
   /** 출처를 붙여 연다. 화면에는 사용자의 말만 보이고, 출처는 작업 설명의 링크로 보인다 */
   private createFrom(b: NewChatBody, link: CreateLink, links: WorkLinks, title: string, notes: string[], prompt?: string): Chat {
-    const text = [prompt ?? promptOf(b.text, b.attach, { files: b.rid === APP_RID }), '', SOURCE_HEAD, ...notes, 'The app already put this in your work description as item w1, with this message: update w1, do not add another item for it.'].join('\n')
+    const text = [prompt ?? promptOf(b.text, b.attach, { files: b.rid === APP_RID }), '', SOURCE_HEAD, ...notes, 'The app already put this in your work list as item w1, with this message: update w1, do not add another item for it.'].join('\n')
     const made = super.create(b, link, text), c = this.must(made.id)
     const w = seededNote(c, title, links, { dir: this.cwdOf(c) }, now())
     if (!w) return made
@@ -113,7 +113,9 @@ export abstract class TakeChats extends WorkChats {
     const app = this.deps.app
     if (!app?.open || !app.openPrs) throw new WorkbenchError(404, t(`${HERE.ko}에는 앱 저장소가 없어 명세를 맡을 수 없습니다`, `No app repository on ${HERE.en}, so a spec cannot be taken here`))
     if (!this.hasAccount(b.agent ?? 'claude-code', b.account)) throw new WorkbenchError(404, t(`고른 계정이 ${HERE.ko}에 없습니다. 계정 목록을 다시 열어 고르세요.`, `The picked account is not on ${HERE.en}. Reopen the account list and pick again.`))
-    const { spec, unit, branch, text, ...settings } = b
+    const { spec, branch, text, unit: named, ...settings } = b
+    // 명세의 조각 id(「2a」)만 온 것은 PR의 `명세:` 줄과 같은 꼴(「PR 2a」)로 맞춘다: 꼴이 다르면 같은 조각에 PR이 둘 생긴다 (entrustPick.ts PR)
+    const unit = named && /^\d/.test(named) ? `PR ${named}` : named
     const open = (id: string): SpecTaken => ({ chat: this.get(id), opened: false })
     let link: SpecLink = { spec, ...(unit && { unit }) }
     if (branch) { const mine = this.ownerOf(branch); if (mine) return open(mine.id) }

@@ -1,5 +1,5 @@
-// 대화 입력란의 첨부: 칩을 눌러 펼쳐 보는 칸과 다른 화면에서 첨부를 보내는 통로 (11/30). 칩을 눌러 펼쳐 보는 칸 (11/30 피드백 09:23 「첨부를 눌러도 볼 수 없다」, 시안 1절 안 B). 칩 자체는 ChatComposer의 chip
-import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
+// 대화 입력란의 첨부: 칩을 눌러 펼쳐 보는 칸과 다른 화면에서 첨부를 보내는 통로 (11/30). 칩을 눌러 펼쳐 보는 칸 (11/30 피드백 09:23 「첨부를 눌러도 볼 수 없다」, 시안 1절 안 B). 칩 자체는 아래 AttachTile · ImageCard
+import { useEffect, useRef, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import type { Attach, AttachKind, ImageIn } from './api'
 import { Icon } from './icons'
 import { t } from './i18n'
@@ -31,12 +31,32 @@ export function ChipPeek({ id, auto, attach, images, onDropImage, onRemove }: {
   )
 }
 
-/** 그림만 붙인 첨부는 작은 그림 카드 (12/2 피드백 18:59 「그림 첨부가 너무 작다」, Claude 데스크톱처럼): 정사각 그림, 이름은 툴팁, × 는 오른쪽 위. 누르면 칩처럼 위에 펼쳐 보기(ChipPeek) */
+/** 그림만 붙인 첨부는 작은 그림 카드 (12/2 피드백 18:59 「그림 첨부가 너무 작다」, Claude 데스크톱처럼): 그림 비율대로, 이름은 툴팁, × 는 오른쪽 위. 누르면 위에 펼쳐 보기(ChipPeek).
+ * 높이는 글 첨부 타일과 같은 --attach-thumb (12/25 시안 attach A) */
 export function ImageCard({ im, open, onOpen, onRemove }: { im: ImageIn & { name: string }; open: boolean; onOpen(): void; onRemove(): void }) {
   return (
     <span className={`ac-thumb${open ? ' on' : ''}`} data-ui="첨부 칩">
       <button type="button" className="ac-thumb-open tip-wrap" data-tip={im.name} aria-label={t(`그림 · ${im.name}`, `Image · ${im.name}`)} aria-expanded={open} onClick={onOpen}>
         <img src={`data:${im.type};base64,${im.data}`} alt="" />
+      </button>
+      <button type="button" className="ac-thumb-x" aria-label={t('제거', 'Remove')} onClick={onRemove}>{Icon.x}</button>
+    </span>
+  )
+}
+
+/** 글 첨부 타일 (12/25 사용자가 고른 시안 attach A): 그림 카드와 같은 높이(--attach-thumb)의 타일 하나에 종류 기호 · 종류 이름, 그 아래 이름 두 줄.
+ * 딸린 그림(화면 요소)이 있으면 종류 기호 자리에 작은 그림. × 는 그림 카드처럼 오른쪽 위. 누르면 위에 펼쳐 보기(ChipPeek) */
+export function AttachTile({ kind, label, title, im, open, onOpen, onRemove }: {
+  kind: AttachKind; label: string; title: string; im?: ImageIn; open: boolean; onOpen(): void; onRemove(): void
+}) {
+  return (
+    <span className={`ac-tile${open ? ' on' : ''}`} data-ui="첨부 칩">
+      <button type="button" className="ac-tile-open" title={title} aria-label={`${ATTACH_NAME[kind]} · ${label}`} aria-expanded={open} onClick={onOpen}>
+        <span className="ac-tile-head">
+          {im ? <img className="ac-tile-pic" src={`data:${im.type};base64,${im.data}`} alt="" /> : <span className="ac-tile-ico" aria-hidden>{ATTACH_ICON[kind]}</span>}
+          <span className="ac-tile-kind">{ATTACH_NAME[kind]}</span>
+        </span>
+        <span className="ac-tile-name">{label}</span>
       </button>
       <button type="button" className="ac-thumb-x" aria-label={t('제거', 'Remove')} onClick={onRemove}>{Icon.x}</button>
     </span>
@@ -77,8 +97,10 @@ export function useInbox(rid: string, take: (a: Inbound[]) => void, el?: RefObje
   }, [rid, tick])
 }
 
-/** 지금 보는 문서: 입력란에 저절로 붙는다. 노트, 또는 작업물의 파일(kind 'file', 12/22). 이름과 경로만 간다 */
+/** 지금 보는 문서: 입력란에 저절로 붙는다. 노트, 또는 작업물의 파일(kind 'file', 12/22). 이름과 경로만 가고, 에이전트는 필요할 때만 읽는다(onScreen, 12/25) */
 export interface AutoDoc { file: string; title: string; kind?: 'file' }
-export const docAttach = (d: AutoDoc): Attach => ({ kind: d.kind ?? 'note', ref: d.file, label: d.title })
+export const docAttach = (d: AutoDoc): Attach => ({ kind: d.kind ?? 'note', ref: d.file, label: d.title, onScreen: true })
 
+/** 첨부 종류의 기호 (첨부 타일의 머리) */
+export const ATTACH_ICON: Record<AttachKind, ReactNode> = { note: Icon.memo, topic: Icon.card, file: Icon.clip, selection: Icon.quote, paper: Icon.paper, record: Icon.comment, connector: Icon.link, element: Icon.inspect, terminal: Icon.terminal, screen: Icon.screen }
 export const ATTACH_NAME: Record<AttachKind, string> = { note: t('노트', 'Note'), topic: t('주제', 'Topic'), file: t('파일', 'File'), selection: t('고른 글', 'Selection'), paper: t('문헌', 'Paper'), record: t('기록', 'Record'), connector: t('커넥터', 'Connector'), element: t('화면 요소', 'Screen element'), terminal: t('터미널', 'Terminal'), screen: t('지금 화면', 'Current screen') }

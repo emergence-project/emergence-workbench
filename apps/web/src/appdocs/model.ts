@@ -1,10 +1,11 @@
-import { docTabOf, docWay, isProtected, type SpecDoc, type SpecState } from '@rw/core'
+import { docTabOf, docWay, isProtected, lockOf, type DocLock, type SpecDoc, type SpecState } from '@rw/core'
 import { aboutAreas, type AboutIndex, type DocTab } from '@rw/core/contract/aboutIndex'
-import type { AppDoc, AppDocCheck, AppDocs, AppDocSource, AppDocWrite } from '../api'
+import type { AppDoc, AppDocCheck, AppDocs, AppDocSource, AppDocWrite, ChatRow } from '../api'
 import type { AboutPart } from '../about/types'
 import { sectionAnchor } from '../about/places'
 import type { Route } from '../router'
 import { docTurns } from './turns'
+import { lockOn } from './writes'
 
 /**
  * 앱 문서 화면이 보일 것 (명세 133 PR 2a): 서버가 준 글(AppDocs) + docs/about/index.yaml + 앱에 든 소개 → 탭 · 묶음 · 상자 · 명세 목록.
@@ -88,10 +89,14 @@ export interface ModelInput {
   paired?: ReadonlyMap<string, Words>
   /** 규칙 · 스킬과 짝인 소개 절의 키 → 그 지침 글. 관리자 앱에서는 지침 글 하나로만 보이고, 소개 절의 결정은 그 끝에 잇는다 */
   moved?: ReadonlyMap<string, string>
+  /** 대화 목록: 앱 고치기 대화가 남긴 물음을 내 차례에 넣는다 (turns.ts) */
+  chats?: readonly ChatRow[] | undefined
 }
+/** 글 하나의 잠금과, 바뀌는 중이거나 막힌 잠금 PR */
+export type DocLockState = DocLock & { write?: AppDocWrite; /** 도는 앱에는 아직 적용되지 않음 (서버 lockLater) */ later?: boolean }
 export type DocsModel = ReturnType<typeof docsModel>
 
-export function docsModel({ list, index, about, lang, paired, moved }: ModelInput) {
+export function docsModel({ list, index, about, lang, paired, moved, chats }: ModelInput) {
   const admin = !!list?.admin
   const say = (w: Words) => w[lang] ?? w.ko
   const docs = new Map((list?.docs ?? []).map((d) => [d.path, d]))
@@ -220,7 +225,7 @@ export function docsModel({ list, index, about, lang, paired, moved }: ModelInpu
     groups, bundle: (tabId: string, id: string, rows?: boolean) => groups(tabId).filter((g) => !rows || g.rows).flatMap((g) => g.items).find((it): it is BundleCard => it.kind === 'bundle' && it.id === id),
     aboutGroups, aboutPage: (id: string) => aboutGroups.flatMap((g) => g.pages).find((p) => p.id === id),
     /** 초안들이 있는 곳 전부 */
-    sources: (list?.drafts ?? []).flatMap((d) => d.sources),
+    sources: (list?.drafts ?? []).flatMap((d) => d.sources), draftPaths: (list?.drafts ?? []).filter((d) => d.trusted).map((d) => d.path),
     /** 이 소개 쪽을 맡은 탭 (결정 목록 → 결정 기록). 없으면 undefined */
     pageTab: (id: string) => { const tab = index.groups.flatMap((g) => g.pages).find((p) => p.id === id)?.tab; return shownTabs.some((x) => x.id === tab) ? tab : undefined },
     /** 탭이 맡은 소개 쪽들 */
@@ -233,6 +238,8 @@ export function docsModel({ list, index, about, lang, paired, moved }: ModelInpu
     inArea: (area: string) => allRows.filter((r) => r.area.includes(area) && !heads.has(r.path)),
     /** 사용자가 그 글을 고치는 방식 (서버와 같은 core docWay). 고칠 수 없는 앱이면 undefined */
     way: (path: string, spec?: SpecDoc | null) => { const d = docs.get(path); return list?.editable ? docWay(path, { tab: docTabOf(index.tabs, path), chars: d?.chars ?? 0, spec: spec ?? d?.spec }) : undefined },
+    /** 「잠금」 스위치에 보일 것. 고칠 수 없는 앱이거나 main에 없는 글이면 undefined */
+    lock: (path: string): DocLockState | undefined => (list?.editable && docs.has(path) ? { ...lockOf(path, list.locks), write: lockOn(list.writes, path), later: docs.get(path)?.lockLater } : undefined),
     editable: !!list?.editable, writes: list?.writes ?? [], checks: list?.checks ?? [],
     /** 「건드릴 영역」 가운데 고위험 · 잠긴 파일 */
     risk: (path: string, from?: string) => (from ? list?.drafts.find((d) => d.path === path && d.sources.some((s) => s.id === from)) : docs.get(path))?.risk ?? [],
@@ -241,7 +248,7 @@ export function docsModel({ list, index, about, lang, paired, moved }: ModelInpu
     /** 고위험 영역의 글인가 (서버 highRisk.ts가 정한다): 고치면 합치기 전 브리핑을 본다. 잠긴 글과 다르다 */
     highRisk: (path: string) => docs.get(path)?.highRisk ?? false,
     /** 내 차례: 레일 · 알림 종 · 폰과 같은 목록 (turns.ts) */
-    turns: docTurns(list),
+    turns: docTurns(list, chats),
     areaName: (ko: string) => { const a = aboutAreas(index).find((x) => x.name.ko === ko); return a ? a.name[lang] : ko },
     area: (ko: string) => aboutAreas(index).find((x) => x.name.ko === ko),
     areaGroups: index.areas.map((g) => ({ name: say(g.name), areas: g.areas.map((a) => ({ id: a.name.ko, name: say(a.name) })) })),

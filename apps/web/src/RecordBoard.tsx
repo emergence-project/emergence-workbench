@@ -43,7 +43,8 @@ export function matchView({ file, c }: RecordAt, view: RecordView, working: (r: 
   const day = recordDay(c.id)
   return isTalkKind(c.kind) && !isDoneRecord(c) && day !== '' && day < isoDay(new Date(now.getTime() - OLD_DAYS * 86_400_000))
 }
-const pickKey = (target: string, id: string) => `${target}\n${id}`
+/** 목록 안에서 기록 하나를 가리키는 이름 (여럿 선택 · 펼친 완료 줄) */
+export const pickKey = (target: string, id: string) => `${target}\n${id}`
 
 /** 둘째 줄과 목록의 상태. 화면이 들고 있어 바깥에서 고른 종류 · 곳 · 고른 기록에 맞출 수 있다 */
 export function useBoardState(first?: () => RecordView) {
