@@ -284,11 +284,17 @@ export function promptOf(text: string, attach?: Attach[], o: { files?: boolean }
     screen: 'the screen the user is looking at (answer about it)',
   }
   const quote = (s?: string) => (s ?? '').split('\n').map((l) => `  > ${l}`).join('\n')
-  const lines = attach.map((a) => a.kind === 'selection' || a.kind === 'terminal' ? `- ${how[a.kind]} from ${a.ref}:\n${quote(a.text)}`
+  const lineOf = (a: Attach) => a.kind === 'selection' || a.kind === 'terminal' ? `- ${how[a.kind]} from ${a.ref}:\n${quote(a.text)}`
     : a.kind === 'element' ? elementLines(a, o.files)
     : a.kind === 'screen' ? `- ${how.screen}: ${a.text ?? a.label} (${a.ref})`
-    : `- ${how[a.kind]}: ${a.ref}${a.label && a.label !== a.ref ? ` (${a.label})` : ''}${a.kind === 'file' && a.text ? `\n  marked by the user: ${a.text}` : ''}`)
-  return `${text}\n\nAttached by the user (read these first, nothing else unless needed):\n${lines.join('\n')}`
+    : `- ${how[a.kind]}: ${a.ref}${a.label && a.label !== a.ref ? ` (${a.label})` : ''}${a.kind === 'file' && a.text ? `\n  marked by the user: ${a.text}` : ''}`
+  // 앱이 붙인 지금 보는 문서는 필요할 때만 읽게 따로 알린다 (12/25 피드백). 사용자가 같은 문서를 직접도 붙였으면 직접 붙인 쪽만
+  const picked = attach.filter((a) => !a.onScreen)
+  const open = attach.filter((a) => a.onScreen && !picked.some((p) => p.kind === a.kind && p.ref === a.ref))
+  return [text,
+    ...(picked.length ? [`Attached by the user (read these first, nothing else unless needed):\n${picked.map(lineOf).join('\n')}`] : []),
+    ...(open.length ? [`Open on the user's screen now (added by the app, not picked by the user; read it only when the message needs it):\n${open.map(lineOf).join('\n')}`] : []),
+  ].join('\n\n')
 }
 
 /**

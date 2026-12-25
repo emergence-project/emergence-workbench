@@ -26,7 +26,7 @@ code:
   - apps/web/src/screenView.ts
 ---
 <!-- ko -->
-- 입력란 하나에서 다 합니다. 지금 연 노트는 저절로 붙고 빼도 됩니다. `@`는 노트 · 주제 · 파일을 붙입니다. `/`는 자주 하는 일(계산 · 검토 · 교정 · 기록 · 문헌 · 흐름 · 요약)과 Claude Code 명령(`/곁` 곁 질문 · `/compact` 앞 내용 압축 · `/context` 컨텍스트 보기 · `/usage` 계정별 사용량)입니다. `/usage`는 앱이 카드로 답하고, `/compact` · `/context` · `/usage`는 고르면 바로 보내지며 일하는 중이면 다음 차례로 줄 섭니다(11/20).
+- 입력란 하나에서 다 합니다. 지금 연 노트는 저절로 붙고 빼도 됩니다. 저절로 붙은 문서는 이름과 경로만 가고, 에이전트에게 지금 보는 문서이니 필요할 때만 읽으라고 알립니다. 직접 붙인 것은 먼저 읽으라고 알립니다(12/25). `@`는 노트 · 주제 · 파일을 붙입니다. `/`는 자주 하는 일(계산 · 검토 · 교정 · 기록 · 문헌 · 흐름 · 요약)과 Claude Code 명령(`/곁` 곁 질문 · `/compact` 앞 내용 압축 · `/context` 컨텍스트 보기 · `/usage` 계정별 사용량)입니다. `/usage`는 앱이 카드로 답하고, `/compact` · `/context` · `/usage`는 고르면 바로 보내지며 일하는 중이면 다음 차례로 줄 섭니다(11/20).
 - **스킬과 커넥터**: 맥의 Claude Code에 둔 스킬(`~/.claude/skills`)은 `/` 메뉴에, 커넥터(사용자 범위로 등록한 MCP 서버)는 `@` 메뉴에 함께 보입니다. 스킬을 고르면 그 스킬로 하라는 말로 시작하고, 커넥터를 붙이면 에이전트가 그 커넥터의 도구를 씁니다. 커넥터 도구는 쓸 때마다 허락 카드로 묻습니다. Claude Code의 훅과 허락 규칙은 가져오지 않습니다(허락은 앱이 정합니다). claude.ai에서 붙인 커넥터는 맥의 설정 파일에 없어 보이지 않습니다.
   - 그 대화가 받는 저장소 스킬(그 프로젝트 저장소의 `.claude/skills`)도 `/` 메뉴에 「저장소 스킬」로 보입니다. 이름이 같으면 에이전트가 받는 것과 같이 맥의 스킬만 보입니다. 중앙 · 토론 대화는 저장소 스킬을 받지 않아 보이지 않습니다.
 - **그림**: 그림은 고르거나 붙여넣거나 끌어 놓아 붙입니다(셋 다 같은 그림 카드, 12/2). 노트 · 파일 · 고른 글 · 터미널 글 · 화면 요소는 그림 카드와 같은 높이의 타일로 붙습니다: 종류 기호와 이름, 그 아래 이름 두 줄이고 × 는 오른쪽 위입니다. 타일과 그림 카드는 한 줄에 놓이고 넘치면 다음 줄로 갑니다. 누르면 입력란 위에 내용을 펼쳐 봅니다(12/25). 끌어 놓을 곳은 입력란만이 아니라 그 대화 패널 전체(연 대화 · 패널 · 새 대화 · 중앙 시작)입니다. 그림이 아닌 파일은 붙지 않고 까닭이 뜨며, 대화 패널 밖에 놓은 파일은 아무 일도 하지 않습니다(창이 그 파일로 넘어가거나 밖에서 열리지 않음, 12/2). 데스크톱 앱에서도 Finder의 파일 · 스크린샷 썸네일을 끌어 놓을 수 있습니다(11/20). 보낸 지시에는 붙인 그림이 파일 이름으로 보입니다. 그림 카드는 그림 비율대로 보이고, 너무 좁거나 넓은 그림은 최소 · 최대 폭 안에 잘리지 않게 담깁니다. 글 없이 그림이나 칩만 붙여도 보낼 수 있습니다(12/24).
@@ -69,8 +69,6 @@ code:
 - **「기본 모델」을 없애고 대화는 정한 모델로 시작한다.** (2026-11-20)
   - 까닭: 계정마다 기본값이 달라 크레딧이 드는 모델로 풀려 대화가 멈춘 적이 있다.
   - 출처: #541
-- **보내지 않은 글은 다른 화면을 보고 와도 남는다.** (2026-11-21)
-  - 출처: #593
 - **권한 이름과 순서를 Claude의 모드 메뉴와 같게 한다.** (2026-11-26)
   - 출처: #694
 - **그림 파일은 대화 패널 어디에 끌어 놓아도 붙고(#983), 붙인 그림은 그림 카드로 보인다.** (2026-12-02)
@@ -80,6 +78,10 @@ code:
   - 까닭: 사용자가 고른 시안 attach A. 그 전에는 글은 한 줄 칩, 그림은 카드라 높이가 달라 줄이 들쭉날쭉했다.
   - 다시 볼 때: 첨부가 많아 타일 줄이 입력란을 덮을 때.
   - 출처: #1630
+- **저절로 붙은 문서는 지금 보는 문서라고 알리고 필요할 때만 읽게 한다(사용자 결정).** (2026-12-25)
+  - 까닭: 직접 붙인 것과 같이 「먼저 읽어라」로 가서, 노트와 상관없는 말에도 에이전트가 노트를 다 읽을 수 있었다.
+  - 다시 볼 때: 에이전트가 「이 노트」를 묻는 말에도 노트를 읽지 않고 답할 때.
+  - 출처: 피드백 12/25 19:01
 - **에이전트 · 모델 · 노력을 알약 하나와 세 단 메뉴에서 한 번에 고르고, 설정이 덜 됐으면 거기서 설정으로 간다(사용자 결정, 시안 B-5).** (2026-12-23)
   - 까닭: 단추가 둘이고 고를 때마다 메뉴가 닫혀, 셋을 고르려면 여러 번 열어야 했다. 에이전트는 더 늘어난다.
   - 다시 볼 때: 에이전트나 모델이 많아져 메뉴가 창 높이를 넘을 때.
@@ -90,7 +92,7 @@ code:
   - 출처: 피드백 12/22 17:57
 
 <!-- en -->
-- One input box does everything. The open note is attached by itself, and the user can remove it. `@` attaches notes, topics and files. `/` offers common tasks (calculate, review, proofread, record, literature, flow, summary) and Claude Code commands (`/곁` side question, `/compact` compacts earlier turns, `/context` shows the context, `/usage` usage per account). The app answers `/usage` with a card, and `/compact`, `/context` and `/usage` are sent as soon as the user picks them; while the agent works they queue for the next turn (11/20).
+- One input box does everything. The open note is attached by itself, and the user can remove it. Only the name and path of a document attached this way are sent, and the agent is told that it is on the user's screen and to read it only when needed. The agent is told to read what the user attached first (12/25). `@` attaches notes, topics and files. `/` offers common tasks (calculate, review, proofread, record, literature, flow, summary) and Claude Code commands (`/곁` side question, `/compact` compacts earlier turns, `/context` shows the context, `/usage` usage per account). The app answers `/usage` with a card, and `/compact`, `/context` and `/usage` are sent as soon as the user picks them; while the agent works they queue for the next turn (11/20).
 - **Skills and connectors**: skills kept in Claude Code on the Mac (`~/.claude/skills`) show in the `/` menu, and connectors (MCP servers registered at user scope) in the `@` menu. Picking a skill starts with a request to use it; attaching a connector lets the agent use its tools. Each use of a connector tool asks with a permission card. Claude Code's hooks and permission rules are not imported (the app decides permissions). Connectors added in claude.ai are not in the Mac's settings file, so they do not show.
   - The repository skills the conversation receives (`.claude/skills` in that project's repository) also show in the `/` menu as "Repository skill". When names clash, only the Mac's skill shows, as the agent receives it. Central and debate conversations receive no repository skills, so none show.
 - **Images**: pick, paste or drop an image (all three make the same image card, 12/2). Notes, files, quoted text, terminal text and screen elements attach as tiles as tall as image cards: the kind icon and name, then two lines of the name below, with × at the top right. Tiles and image cards sit in one row and wrap to the next. Clicking one opens its content above the input (12/25). The user can drop anywhere in that conversation panel (an open conversation, a panel, a new conversation, the Central start), not only on the input box. A file that is not an image is not attached and the reason shows; a file dropped outside a conversation panel does nothing (the window does not switch to it or open it elsewhere, 12/2). The desktop app also takes files and screenshot thumbnails dragged from Finder (11/20). A sent message shows attached images by file name. An image card keeps the image's proportions; a very narrow or wide image fits inside a minimum and maximum width without cropping. A message can be sent with only images or chips and no text (12/24).
@@ -133,8 +135,6 @@ code:
 - **The "default model" is gone; conversations start on a set model.** (2026-11-20)
   - Why: defaults differ per account, and a conversation once stopped after falling back to a model that costs credits.
   - Source: #541
-- **Unsent text stays when the user looks at other pages.** (2026-11-21)
-  - Source: #593
 - **Permission names and order match Claude's mode menu.** (2026-11-26)
   - Source: #694
 - **An image file attaches wherever it is dropped in the conversation panel (#983), and attached images show as image cards.** (2026-12-02)
@@ -144,6 +144,10 @@ code:
   - Why: the user picked mockup attach A. Before, text was a one-line chip and images were cards, so the row heights did not match.
   - Revisit when: so many attachments that the tile rows cover the input.
   - Source: #1630
+- **A document attached by itself is named as the one on screen, to be read only when needed (user decision).** (2026-12-25)
+  - Why: it went with the same "read these first" as what the user attached, so the agent could read the whole note even for a message that had nothing to do with it.
+  - Revisit when: the agent answers a question about "this note" without reading the note.
+  - Source: feedback 12/25 19:01
 - **One pill and a three-column menu pick the agent, model and effort at once, and lead to settings when something is not set up (user decision, mockup B-5).** (2026-12-23)
   - Why: there were two buttons and the menu closed after each pick, so choosing all three took several openings. More agents are coming.
   - Revisit when: there are so many agents or models that the menu is taller than the window.
