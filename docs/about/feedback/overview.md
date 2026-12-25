@@ -30,7 +30,7 @@ code:
   - apps/web/src/feedbackFormat.ts
 ---
 <!-- ko -->
-- 차례는 모두 · 내 차례 · 에이전트 차례 · 끝남 가운데 하나를 고릅니다. 모두는 끝남을 뺀 것입니다. 처음 열면 내 차례가 있을 때 내 차례, 없으면 모두가 골라져 있고, 화면을 떠나면 처음으로 돌아갑니다. 유형(수정 · 질문 · 제안)으로도 거릅니다.
+- 차례는 모두 · 내 차례 · 에이전트 차례 · 끝남 가운데 하나를 고릅니다. 모두는 끝남을 뺀 것입니다. 처음 열면 내 차례가 있을 때 내 차례, 없으면 모두가 골라져 있고, 화면을 떠나면 처음으로 돌아갑니다. 방금 남긴 피드백은 에이전트 차례라 「내 차례」에 없으므로, 표 위 한 줄이 에이전트 차례의 수와 가장 최근 시각을 알리고 그 차례로 갑니다(12/26). 유형(수정 · 질문 · 제안)으로도 거릅니다.
 - 정렬하지 않으면 차례 순서(내 차례 → 에이전트 차례 → 끝남, 그 안에서 최근 것부터)입니다. 열 머리를 누르면 그 열로 정렬하고, 다시 누르면 거꾸로, 세 번째는 차례 순서로 돌아갑니다.
 - 상태는 사용자가 할 일을 말합니다.
   - 사용자 차례: 진행 승인(만들지 묻는 답) · 반영 확인(고쳐서 반영함) · 답 확인(답변 · 거절 · 나중에) · 답 필요(물음이 붙은 답, 대화가 남긴 글의 확인 물음).
@@ -90,7 +90,7 @@ code:
   - 출처: 사용자 결정(12/23 「좋아 이대로 하자」)
 
 <!-- en -->
-- Pick one turn: All, Your turn, Agent's turn or Done. All leaves out Done. When the user opens the page, Your turn is picked if there is any, otherwise All, and leaving the page resets it. The user can also filter by kind (fix, question, suggestion).
+- Pick one turn: All, Your turn, Agent's turn or Done. All leaves out Done. When the user opens the page, Your turn is picked if there is any, otherwise All, and leaving the page resets it. Feedback just left is on the agent's turn and so not under Your turn: one line above the table says how many items are on the agent's turn and when the latest was left, and goes to that turn (12/26). The user can also filter by kind (fix, question, suggestion).
 - Unsorted, rows follow the turn order (the user's turn → agent's turn → done, newest first within each). Click a column head to sort by it, again to reverse, and a third time to go back to the turn order.
 - The status says what the user needs to do.
   - Your turn: Approve to build (an answer asking whether to build), Check result (fixed and applied), Check answer (answered, declined, later), Needs your answer (an answer with a question, or the check question on text a conversation left).

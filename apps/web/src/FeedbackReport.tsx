@@ -221,7 +221,7 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
             <summary>{t(`같은 지적 ${e.merged.length}건을 이 항목으로 합침`, `Merged ${plural(e.merged.length, 'duplicate')} into this item`)} · {e.merged.map((m) => `${m.date.slice(5)} ${m.time}`).join(', ')}</summary>
             {e.merged.map((m) => (
               <div key={`${m.source ?? ''} ${m.date} ${m.time} ${m.n}`} className="fbp-merged-one">
-                <span className="muted">{m.date.slice(5)} {m.time} · {m.source ? `${m.source} · ` : ''}{shown(m.kind)} · {uiShown(m.target)}</span>
+                <span className="muted">{m.date.slice(5)} {m.time} · {m.source ? `${m.source} · ` : ''}{kindName(m.kind)} · {uiShown(m.target)}</span>
                 <MemoText text={m.text} />
               </div>
             ))}

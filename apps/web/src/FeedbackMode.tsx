@@ -217,7 +217,7 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
           {entries.length === 0 ? <p className="muted">{t('아직 없습니다.', 'None yet.')}</p> : entries.map((e, i) => (
             <div key={i} className="fb-entry">
               <div className="fb-entry-head"><Tag>{shown(e.kind)}</Tag><span className="muted">{e.time}</span></div>
-              <div className="fb-target">{e.target}</div>
+              <div className="fb-target">{targetName(e.target)}</div>
               <FeedbackText e={e} onChanged={(text, kind) => setEntries((prev) => text === null ? prev.filter((x) => x !== e) : prev.map((x) => (x === e ? { ...x, text, ...(kind && { kind }) } : x)))} />
             </div>
           ))}

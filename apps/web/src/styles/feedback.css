@@ -61,6 +61,8 @@ body.feedback-on .toast { bottom: 76px; }
 /* 표 한 장: 시각 · 남긴 이 · 상태 · 유형 · 피드백 · 부위 · › */
 .page-body.fbp-wide { max-width: 1120px; }
 .fbp-table-box { container-type: inline-size; }
+/* 표 위 한 줄: 이 목록에 없는 에이전트 차례의 수 */
+.fbp-rest { margin: 0 0 var(--sp-4); font-size: var(--fs-sm); }
 .fbp-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-sm); }
 .fbp-table col.c-when { width: 104px; } .fbp-table col.c-who { width: 92px; } .fbp-table col.c-state { width: 132px; }
 .fbp-table col.c-kind { width: 56px; } .fbp-table col.c-spot { width: 160px; } .fbp-table col.c-open { width: 40px; }
