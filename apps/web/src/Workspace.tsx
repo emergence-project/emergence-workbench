@@ -9,6 +9,7 @@ import { dragSideWidth, resetSideWidth, useSideWidth } from './sideWidth'
 import { paneName } from './uiNames'
 export { type Tab, tabKey, type SectionPage, isSection, tabOfRoute, closeWorkspaceTab, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, hasVisibleManuscriptEditor, fileTabDirs } from './workspaceTabs'
 import { type Tab, tabKey, isSection, tabOfRoute, routeOfTab, closeWorkspaceTab, type PaneState, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, paneOf, withPane, addTab, removeTab, setNewTabIntent, takeNewTabIntent, fileTabDirs } from './workspaceTabs'
+import { useNoteGone } from './noteGone'
 import { EmptyBox } from './parts/Empty'
 import { IconButton } from './parts/Button'
 
@@ -391,6 +392,8 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
       if (next.route) go(next.route)
     } finally { closingTabs.current.delete(attempt) }
   }
+
+  useNoteGone(rid, current, groups, setLayout, ownPdfOf)
 
   /** 탭을 다른 칸으로 옮긴다 (끌어다 놓기) */
   const move = (key: string, to: 0 | 1) => setLayout((l) => moveTab(l, key, to))

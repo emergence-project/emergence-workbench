@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { useAutosave, type AutosaveOptions } from './autosave'
 import type { EditView } from './NoteToolbar'
 import { store } from './store'
@@ -61,10 +62,20 @@ export function useNoteEdit(key: string, { write, onState, onSaved, onLeft, mtim
     return true
   }
 
+  /**
+   * 노트를 지우기 전에: 고치던 글을 저장하고 고치기를 닫는다 (고친 이름은 버린다). 저장하지 못했으면 false.
+   * 떠날 때 할 일(onLeft)은 지운 노트에 남지 않는다
+   */
+  const finishForDelete = async (): Promise<boolean> => {
+    if (saver.state !== 'saved' && !(await saveNow())) return false
+    flushSync(() => { setTitleDraft(null); setEditing(false) })
+    return true
+  }
+
   /** 머리줄의 저장 상태 옆 행동 */
   const saveAction = (reload: () => void): ReactNode => state === 'conflict'
     ? <Button sm title={t('이 화면에서 저장하지 않은 고침을 버리고 파일을 다시 읽습니다', 'Discard unsaved edits on this screen and reload the file')} onClick={reload}>{t('파일 다시 읽기', 'Reload file')}</Button>
     : state === 'error' ? <Button sm onClick={() => void saveNow()}>{t('다시 저장', 'Save again')}</Button> : undefined
 
-  return { saver, state, editing, setEditing, view, setView, titleDraft, setTitleDraft, savedAt, notice, setNotice, saveNow, start, finish, saveAction }
+  return { saver, state, editing, setEditing, view, setView, titleDraft, setTitleDraft, savedAt, notice, setNotice, saveNow, start, finish, finishForDelete, saveAction }
 }

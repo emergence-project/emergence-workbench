@@ -18,7 +18,7 @@ import { NoteHead, NoteTitleInput, type ToolbarItem, type ToolbarSave } from './
 import { NoteScreen } from './NoteScreenFrame'
 import { latexSections, sectionAtLine } from './noteScreen'
 import { TRASH_DAYS, trashNoteWithUndo } from './noteTrash'
-import { reloadMenuItem, useDocTools } from './docTools'
+import { NOT_DELETED, reloadMenuItem, useDocTools } from './docTools'
 import { ReviewMark } from './noteInfoParts'
 import { CompileSettings, ExportLink, groupOf, savedLatexChoice } from './NoteExport'
 import { MarkdownNoteBody } from './MarkdownNote'
@@ -28,6 +28,7 @@ import { reread, useFileEvents } from './autosave'
 import type { Draft } from './autosaveDraft'
 import { DraftOffer } from './DraftOffer'
 import { useNoteEdit } from './noteEdit'
+import { noteGone } from './noteGone'
 import { josa, plural, revealLabel, t } from './i18n'
 import { flash } from './flash'
 import { Button } from './parts/Button'
@@ -115,11 +116,13 @@ function useMsPdf(key: string, info: ManuscriptInfo | null) {
 }
 
 /** ⋯ 메뉴의 공통 항목: PDF 보기 · 내보내기 · 파일 다시 읽기 · Finder에서 보기 · 지우기 */
-function partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, csOpen, exOpen, reload, docMenu }: {
+function partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, csOpen, exOpen, reload, docMenu, beforeRemove }: {
   rid: string; rapi: ResearchApi; info: ManuscriptInfo | null; file: string; row?: NoteRow | null; onShowPdf?(): void; onSaved(m: string, action?: FlashAction): void; onChanged?(): void
   csOpen(): void; exOpen(): void; reload(): void
   /** 마크다운 노트: 개념노트와 같은 문서 도구(잠그기 · Finder · 지우기, docTools.tsx)가 끝의 항목을 맡는다 (명세 70) */
   docMenu?: ToolbarItem[]
+  /** LaTeX 노트를 지우기 전에 고치던 글을 저장한다 (docTools.tsx의 beforeRemove와 같다) */
+  beforeRemove?(): Promise<boolean>
 }): ToolbarItem[] {
   const note = !!info && info.kind !== 'paper' && info.main === file
   return [
@@ -129,7 +132,10 @@ function partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, c
     reloadMenuItem(reload),
     ...(docMenu ?? []),
     ...(!docMenu && row ? [{ label: revealLabel(), ui: 'Finder에서 보기', onClick: () => { notesApi(rid).reveal(row.file).catch((e: Error) => onSaved(e.message)) } }] : []),
-    ...(!docMenu && note && info ? [{ label: t('삭제', 'Delete'), ui: '노트 지우기', danger: true, tip: t(`${TRASH_DAYS}일 보관 뒤 지웁니다`, `Kept for ${TRASH_DAYS} days, then deleted`), onClick: () => void trashNoteWithUndo(rapi, info, () => onChanged?.(), onSaved) }] : []),
+    ...(!docMenu && note && info ? [{ label: t('삭제', 'Delete'), ui: '노트 지우기', danger: true, tip: t(`${TRASH_DAYS}일 보관 뒤 지웁니다`, `Kept for ${TRASH_DAYS} days, then deleted`), onClick: () => void (async () => {
+      if (await beforeRemove?.() === false) return onSaved(NOT_DELETED())
+      await trashNoteWithUndo(rapi, info, () => onChanged?.(), onSaved, { gone: () => noteGone(rid, { k: 'part', file }), back: () => go({ page: 'part', rid, file }) })
+    })() }] : []),
   ]
 }
 
@@ -208,7 +214,8 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
   const saveNow = edit.saveNow
   const onDraft = useCallback((full: string) => saver.edit(full), [saver])
   // 잠금 · 이름 · Finder · 지우기는 개념노트와 같은 문서 도구 (명세 70)
-  const tools = useDocTools({ rid, doc: row?.file === file ? file : null, stamp: row?.hash, onSaved, onChanged })
+  const tools = useDocTools({ rid, doc: row?.file === file ? file : null, stamp: row?.hash, onSaved, onChanged,
+    beforeRemove: edit.finishForDelete, onGone: () => noteGone(rid, { k: 'part', file }), onBack: (doc) => go({ page: 'part', rid, file: doc }) })
   const reading = useRef(() => 0), [at, setAt] = useState(0)
   const startEdit = async () => {
     const place = reading.current()
@@ -370,7 +377,7 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
         saveAction: edit.saveAction(reload),
         onEdit: row ? () => edit.start(row.title, false) : undefined,
         onCompile: () => void compile(), compiling: ms.compiling, compileDisabled: !info || loaded === null, compileTip: t(`컴파일 — ${info?.name ?? file}`, `Compile: ${info?.name ?? file}`), compileKey: true, compileUi: '원고 컴파일',
-        menu: partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, csOpen: () => setCs(true), exOpen: () => setEx(true), reload }),
+        menu: partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, csOpen: () => setCs(true), exOpen: () => setEx(true), reload, beforeRemove: edit.finishForDelete }),
         anchors: info && <>
           {cs && <CompileSettings rid={rid} ms={info} control={{ open: cs, setOpen: setCs }} disabled={ms.compiling || loaded === null} onCompile={() => void compile()} />}
           {ex && <ExportLink rid={rid} ms={info} control={{ open: ex, setOpen: setEx }} />}

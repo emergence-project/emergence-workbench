@@ -18,6 +18,7 @@ import { onOutside, reread } from './autosave'
 import type { Draft } from './autosaveDraft'
 import { DraftOffer } from './DraftOffer'
 import { useNoteEdit } from './noteEdit'
+import { noteGone } from './noteGone'
 import { NoteScreen } from './NoteScreenFrame'
 import { RightSidebar } from './RightSidebar'
 import { AgentPanel } from './AgentChats'
@@ -323,7 +324,9 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   // 잠금 · 이름 바꾸기 · Finder · 지우기는 프로젝트 마크다운 노트와 같은 문서 도구 (명세 70, docTools.tsx)
   const tools = useDocTools({ rid: LIBRARY_RID, doc: note ? id : null, stamp: note?.hash, onSaved,
     onChanged: () => { onChanged(); void reload() },
-    onGone: rid ? undefined : () => go({ page: 'library' }) })
+    beforeRemove: edit.finishForDelete,
+    onGone: () => (rid ? noteGone(rid, { k: 'concept', id }) : go({ page: 'library' })),
+    onBack: (doc) => go(rid ? { page: 'concept', rid, id: doc } : { page: 'library', topic: doc }) })
   // 고치기를 마치면 읽던 스크롤 자리로 (정보 칸을 연 배치는 스크롤하던 본문 칸이 새로 그려진다)
   const readTop = useRef(0)
   useLayoutEffect(() => {
