@@ -22,7 +22,7 @@ import { PluginsView } from '@rw/core/contract/plugins'
 import { connOf, installedPlugins, SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
 import { researchSafety, SAFETY, SAFETY_APP, instructionsFor } from './mcpInstructions.js'
 import type { McpOptions } from './mcpOptions.js'
-import { hideWrites } from './mcpResearchWrites.js'
+import { hideForChat } from './mcpResearchWrites.js'
 import { registerEnvAsk } from './mcpEnvAsk.js'
 import { hideForAsked } from './agentAskedTools.js'
 import { KEY_HEADER, serverTarget } from './appKey.js'
@@ -132,7 +132,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     return r.ok ? json(shape(r.body as never)) : r.error
   }
   const server = new McpServer({ name: 'emergence-workbench', version: '0.1.0' }, {
-    instructions: instructionsFor(plugins, !!opts.outside, !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp, opts.notesOff, !!opts.asked, !!opts.chat && !opts.appChat && !opts.central && !opts.asked, !!opts.chat),
+    instructions: instructionsFor(plugins, { ...opts, asked: !!opts.asked, chat: !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp, confirms: !!opts.chat && !opts.appChat && !opts.central && !opts.asked, taskChat: !!opts.chat }),
   })
   const ro = { readOnlyHint: true, openWorldHint: false } as const
   const project = z.string().describe('Project id (from list_projects)')
@@ -158,7 +158,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     if (part === 'concepts') return text(await conceptsDoc())
     if (part === 'proofread') return text(proofreadDoc())
     if (part === 'forms') return text(formsDoc())
-    const parts = [`# Safety rules\n\n${opts.appChat || opts.central || opts.debate ? SAFETY_APP : opts.chat ? researchSafety({ notesOff: !!opts.notesOff, asked: !!opts.asked }) : SAFETY}`]
+    const parts = [`# Safety rules\n\n${opts.appChat || opts.central || opts.debate ? SAFETY_APP : opts.chat ? researchSafety({ ...opts, asked: !!opts.asked }) : SAFETY}`]
     // 연구 공통 규칙 (R1): 개인 저장소 사본에 있을 때만. 모든 일에 통하므로 늘 싣는다. 앱 안 대화는 프롬프트에 이미 있어 싣지 않는다 (12/4 D1)
     if (inApp) parts.push('# Your principles\n\nThe user\'s principles (including the common research rules) and, in a project conversation, its repository rules are already at the end of your instructions; they are not repeated here.')
     const common = inApp ? undefined : await get(base, f, '/api/rules/common')
@@ -496,7 +496,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   // 작업 설명 work_note (12/24 명세 127 PR 2) · 폴더 청하기 env_request (명세 138): 중앙과 앱 안 대화에. wake_later처럼 대화 기록만 고친다
   for (const register of [registerWorkFor, registerEnvAsk]) register(server, (url, payload) => post(base, f, url, payload), opts)
   // 대화 종류마다 필요한 도구만 (12/5): 판정이 늘 막는 연구 쓰기 도구는 목록에도 없다
-  hideWrites(server, { research: !!(opts.appChat || opts.central), notes: !!opts.notesOff })
+  hideForChat(server, { research: !!(opts.appChat || opts.central), notes: !!opts.notesOff, concepts: !!opts.conceptsOff, study: !!opts.studyOff })
   if (opts.asked) hideForAsked(server, opts.asked)
 
   return server

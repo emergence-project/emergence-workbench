@@ -1,5 +1,5 @@
 // MCP 연결 안내와 모든 도구가 지키는 것 (mcp.ts에서 나눔, 12/4 D1: 파일 줄 한도)
-import { NOTE_TOOLS_OFF } from './agentNoteTools.js'
+import { NOTES_READ_ONLY } from './agentNoteTools.js'
 import { ASKED_BRIEF } from './agentAskedTools.js'
 import { FEEDBACK_INSTRUCTION } from './mcpChats.js'
 import { installedPlugins, type ServerPlugin } from './plugins/index.js'
@@ -20,12 +20,12 @@ const shared = (manuscripts: string, results: string) => [
 ]
 /**
  * 연구 대화(프로젝트 · 라이브러리)가 받는 안전 규칙 (명세 136 C3): 그 대화에 켜진 도구만 말하고, 파일 고치기는 여는 줄(researchBrief.ts)과 같게 적는다.
- * notesOff = 노트 쓰기 도구가 꺼짐, asked = 앱이 한 가지만 시켜 연 대화(agentAskedTools.ts)
+ * notesOff · conceptsOff = 노트 · 개념노트를 쓰는 도구가 없음(agentNoteTools.ts), asked = 앱이 한 가지만 시켜 연 대화(agentAskedTools.ts)
  */
-export const researchSafety = (o: { notesOff?: boolean; asked?: boolean } = {}): string => {
+export const researchSafety = (o: { notesOff?: boolean; conceptsOff?: boolean; asked?: boolean } = {}): string => {
   const notes = !o.notesOff && !o.asked
   const writes = o.asked ? 'Only the tools for the job in the first message are here: you cannot write notes, records or tasks.'
-    : `${notes ? 'Use edit_note / edit_concept for notes and concept notes (the user reviews each changed paragraph in the app), ' : 'Use '}add_record / answer_record for records, report_task for tasks, add_journal for the journal.`
+    : `${!notes ? 'Use ' : `Use ${o.conceptsOff ? 'edit_note for notes' : 'edit_note / edit_concept for notes and concept notes'} (the user reviews each changed paragraph in the app), `}add_record / answer_record for records, report_task for tasks, add_journal for the journal.`
   return [
     `- Work on workbench files through these tools, not by reading or editing the files: project_status instead of workbench/STATUS.md (a fraction of its size). ${writes} Do not write what no tool covers under workbench/ in another way: tell the user. The file editing tools are blocked: change code and data outside workbench/ only with shell commands, as far as your opening instructions allow.`,
     `${REVIEWED}${notes ? ' The first attempt is refused and shown to the user; ask, and only after they agree send again with approved: true.' : ''}`,
@@ -45,10 +45,22 @@ export const CONFIRM_BRIEF = 'To push a branch of this project\'s repository, op
  * 도구를 더하거나 바꾸면 여기의 순서도 고친다 (mcp.test.ts가 여기 적은 이름이 모두 실제 도구인지 본다).
  * 설치된 플러그인(설정 › 기능)의 안내 줄이 가운데에 들어간다. INSTRUCTIONS는 설정을 읽기 전의 기본 설치일 때
  */
-/** chat = 대화가 정해진 연결 (앱 안 대화 id · 중앙 · 앱 밖 입구): 대화마다 세는 플러그인 도구(에이전트 제안의 보고)의 안내는 그때만 */
-/** inApp = 앱 안 대화 (12/4 D1): 받는 지침이 프롬프트 끝에 이미 있어 rules부터 시작하지 않는다 */
-/** taskChat = add_task가 꺼진 연결 (mcpTasks.ts: 대화 id가 정해진 연결): 꺼진 도구 대신 report_task의 next를 안내한다 */
-export const instructionsFor = (plugins: readonly ServerPlugin[], outside = false, chat = false, inApp = false, notesOff = false, asked = false, confirms = false, taskChat = false): string => (asked ? [ASKED_BRIEF] : [
+interface InstructionOpts {
+  outside?: boolean
+  /** 대화가 정해진 연결 (앱 안 대화 id · 중앙 · 앱 밖 입구): 대화마다 세는 플러그인 도구(에이전트 제안의 보고)의 안내는 그때만 */
+  chat?: boolean
+  /** 앱 안 대화 (12/4 D1): 받는 지침이 프롬프트 끝에 이미 있어 rules부터 시작하지 않는다 */
+  inApp?: boolean
+  /** 노트 · 개념노트를 쓰는 도구가 없다, 공부 계획이 없다 (명세 136: 받지 않은 도구를 말하지 않는다) */
+  notesOff?: boolean
+  conceptsOff?: boolean
+  studyOff?: boolean
+  asked?: boolean
+  confirms?: boolean
+  /** add_task가 꺼진 연결 (mcpTasks.ts: 대화 id가 정해진 연결): 꺼진 도구 대신 report_task의 next를 안내한다 */
+  taskChat?: boolean
+}
+export const instructionsFor = (plugins: readonly ServerPlugin[], { outside, chat, inApp, notesOff, conceptsOff, studyOff, asked, confirms, taskChat }: InstructionOpts = {}): string => (asked ? [ASKED_BRIEF] : [
   'Read projects, notes, records (and answer questions), delegated tasks and concept notes of Emergence Workbench through its app server.',
   inApp
     ? 'Start: your standing guidance is already in your instructions. overview (every active project: the user\'s turn and your turn) → project_status for the project you work on (a short summary; fetch one section by name when needed) → changes_since for what changed since you last looked (other sessions, the other computer, the user). rules gives the safety rules, a longer rule (part) or another project\'s rules (project).'
@@ -58,11 +70,9 @@ export const instructionsFor = (plugins: readonly ServerPlugin[], outside = fals
   'Outputs are short on purpose: read a longer rule (rules part) or STATUS section (project_status section) only when the work needs it.',
   'Answer the user\'s questions: list_records with unanswered: true → read_note for the context → answer_record (result first, a few lines).',
   'Ask the user to check something (for example a part of a note you wrote): add_record with kind 질문 and the quoted text; when the user has answered, list_records with replied: true shows it → act on it → answer_record closes it.',
-  // 노트 쓰기가 꺼진 대화(명세 112)에는 없는 도구의 순서를 적지 않는다 (명세 136 C3)
-  ...(notesOff ? [NOTE_TOOLS_OFF] : [
-    'Change a note: read_note (keep the hash) → edit_note with baseHash. Concept note: rules with part: "concepts" (once) → search_library → read_concept → edit_concept. The state of the whole library: library_check. A chapter of a study plan: study_chapter.',
-    PROOFREAD_INSTRUCTION,
-  ]),
+  // 없는 도구의 순서는 적지 않는다 (명세 136 C3)
+  `${notesOff ? NOTES_READ_ONLY : `Change a note: read_note (keep the hash) → edit_note with baseHash. ${conceptsOff ? 'Read a concept note (another conversation changes it): search_library → read_concept.' : 'Concept note: rules with part: "concepts" (once) → search_library → read_concept → edit_concept.'} The state of the whole library: library_check.`}${studyOff ? '' : ' A chapter of a study plan: study_chapter.'}`,
+  ...(notesOff ? [] : [conceptsOff ? PROOFREAD_INSTRUCTION.replace('edit_note / edit_concept', 'edit_note') : PROOFREAD_INSTRUCTION]),
   `Delegated tasks: rules with part: "tasks" (once) → list_tasks → read_task → report_task with kind proposal when end-condition is empty (then stop), or kind result when the work is done. While working, checkpoint_task at milestones (one line: what happened, where, next). ${taskChat ? 'Work that should follow goes in next of report_task: this conversation does not create separate task files.' : 'A to-do, handoff or proposal of new work: add_task.'}`,
   'Format 2 tasks (a repository with task-format: 2, or a task with format: 2): one task per conversation and it is the report. read_task (inside the app without id: this conversation\'s task, with the user\'s opinion in section 5 and the verdict on each claim) → record_run for each calculation, formal check or build → report_task without kind: summary, process, issues as Markdown sections, claims (one judgeable sentence each, with evidence), next, outputs; only the fields you send change. The user judges each claim, confirms the plan and closes the task; you never write those. If the title is Korean, pass slug.',
   'When you finish a piece of work: add_journal with one or two sentences on what you did and the files you touched.',

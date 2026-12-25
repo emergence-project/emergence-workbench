@@ -124,7 +124,7 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 앱이 맥의 Claude Code를 직접 띄울 수도 있다(Claude Agent SDK, `apps/server/src/agentChats.ts` · `agentRunner.ts`, API `/api/agent-chats`). 대화마다 프로젝트 하나에 속하고 범위(프로젝트 · 주제 하나 · 노트 하나)와 고치기 단계(읽기만 · 노트와 기록)가 있다. 같은 MCP 도구를 같은 프로세스에서 붙이고, 도구 호출마다 앱이 정한다.
 
 - 프로젝트 · 공용 라이브러리 · 등록한 다른 프로젝트는 읽는다. 범위 밖을 읽으면 대화에 「범위 밖」으로 보인다. 그 밖의 폴더는 사용자에게 묻는다.
-- 파일을 바로 쓰지 못한다(`Write` · `Edit` …). 노트는 `edit_note`로만 고쳐 수정 검토에 오른다. 프로젝트 대화는 `edit_note` · `new_note` · `edit_concept` · `new_concept` 없이 시작하고, 사용자가 권한 메뉴의 「노트 쓰기 허용」을 켠 대화만 받는다(12/23, `POST /api/agent-chats/:id/note-tools`, 에이전트의 연결은 403). 범위 밖 · 다른 프로젝트 · 개념노트 고치기는 막고, 무엇을 어디서 고쳐야 하는지 말하게 한다.
+- 파일을 바로 쓰지 못한다(`Write` · `Edit` …). 노트는 `edit_note`로만 고쳐 수정 검토에 오른다. 프로젝트 대화는 `edit_note` · `new_note`를 받고 `edit_concept` · `new_concept`는 받지 않는다. 「읽기만」 대화는 넷 다 받지 않는다(12/26). `verification_*` · `study_chapter`는 그 프로젝트나 라이브러리가 쓸 때만 있고, 옛 흐름을 읽는 도구 넷은 연구 대화에 없다. 범위 밖 · 다른 프로젝트 · 개념노트 고치기는 막고, 무엇을 어디서 고쳐야 하는지 말하게 한다.
 - 노트를 고치는 동안 그 파일을 잡아, 차례가 끝날 때까지 다른 대화가 고치지 못한다. `GET /api/agent-work`가 도는 대화와 잡은 파일을 돌려준다.
 - 명령 · 웹 · 모르는 도구는 사용자에게 묻는다(허락 카드). 「늘」은 그 대화의 같은 명령에만이고, 늘 허락한 것은 하나씩 지운다(`POST /api/agent-chats/<id>/forget`).
 - 권한은 대화마다 하나(`mode`와 `write`): 읽기 전용 · 수동(노트 고치기도 하나씩 묻는다) · 편집 자동 수락 · 계획(SDK plan 모드. `ExitPlanMode`의 계획 카드를 승인하기 전에는 노트 고치기를 막는다). 모델과 생각(`low` · `medium` · `high` · `xhigh` · `max`, 그 모델이 받는 것만)은 대화 중에 바꾸고(`POST /api/agent-chats/<id>/settings`) 다음 차례부터 적용된다. 고를 수 있는 모델은 맥의 Claude Code에게 물어 버전까지 보인다(`GET /api/agent-chats/models`: 별칭 `default` · `opus` · `sonnet` · `haiku`와 `claude-opus-5` 같은 id, 실제 모델 `resolved`, 받는 생각 깊이. 지시 없이 띄워 묻고 30분 기억, 못 띄우면 빈 목록). `default`는 그 계정의 Claude Code 기본값이다(사용자 설정은 읽지 않는다).
