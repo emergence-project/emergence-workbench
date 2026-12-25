@@ -184,13 +184,17 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 /* 부품 예외: 펼쳐 본 첨부 칩 표시 (입력란 위에 열린 것) */
 .ac-chip.on { background: var(--bg-hover); }
 .ac-chip-open { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+/* 태그 안 작은 단추 모양(.tag > button, 가운데 맞춘 grid)이 여는 단추를 이기면 긴 글이 칩 밖으로 나간다 (12/24 피드백 「터미널 글 첨부 칩이 입력란을 뚫고 나감」): 여는 단추는 줄어 …로 줄게 */
+.tag.ac-chip > .ac-chip-open { display: inline-flex; place-items: normal; height: auto; margin: 0; overflow: hidden; }
 .ac-chip-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ac-chip-x { flex: none; }
 .ac-chip-thumb { flex: none; width: 22px; height: 16px; object-fit: cover; border-radius: var(--r-xs); }
 /* 그림만 붙인 것은 작은 그림 카드 (12/2 피드백 18:59, Claude 데스크톱처럼): 정사각 --attach-thumb, 이름은 툴팁, × 는 오른쪽 위 모서리에 늘 보인다 */
-.ac-thumb { position: relative; flex: none; width: var(--attach-thumb); height: var(--attach-thumb); margin: var(--sp-1) var(--sp-1) 0 0; }
+.ac-thumb { position: relative; flex: none; height: var(--attach-thumb); margin: var(--sp-1) var(--sp-1) 0 0; }
 .ac-thumb-open { display: block; width: 100%; height: 100%; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg-sunken); cursor: pointer; }
-.ac-thumb-open img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ac-thumb-open { width: auto; }
+/* 그림 비율대로 (12/24 피드백 「비율이 강제로 길어짐」): 높이를 두고 폭은 그림대로, 너무 좁거나 넓으면 최소 · 최대 폭 안에 잘리지 않게 담는다 */
+.ac-thumb-open img { display: block; width: auto; height: 100%; min-width: var(--attach-thumb-min-w); max-width: var(--attach-thumb-max-w); object-fit: contain; }
 .ac-thumb.on .ac-thumb-open, .ac-thumb-open:hover { border-color: var(--line-strong); }
 .ac-thumb-x { position: absolute; top: calc(var(--attach-thumb-x) / -3); right: calc(var(--attach-thumb-x) / -3); display: grid; place-items: center; width: var(--attach-thumb-x); height: var(--attach-thumb-x); padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--bg); color: var(--text-2); cursor: pointer; }
 .ac-thumb-x:hover { background: var(--bg-hover); color: var(--text); }
