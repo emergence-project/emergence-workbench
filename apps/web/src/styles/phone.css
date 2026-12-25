@@ -217,6 +217,9 @@ select.ph-memo-project { font-size: var(--fs-md); }
 
   /* 머리줄: 고르기 상자는 가상 요소가 없어 높이를 아이콘 버튼과 맞춘다 */
   .mini-select { height: var(--input-h); }
+  /* 자리가 모자라면 수가 먼저, 다음에 상자가 준다: 상자의 오른쪽이 옆 칸 밑으로 잘려 눌리지 않았다 */
+  .task-list-head > .records-count { flex-shrink: 100; }
+  .task-list-head > .head-pick, .task-list-head > .head-pick > .mini-select { min-width: 0; }
   :is(.bar3, .records-second, .side-head, .ov-head) .icon-btn.sm, .fbp-row .fbp-open { --tap: -7px -4px; }
   /* 대화 줄의 ✎는 줄 위쪽에 붙어 있어 아래로만 넓힌다: 위로 넓히면 앞 묶음의 이름을 덮는다 */
   .ph-chats .ac-list .icon-btn.sm { --tap: -2px -4px -8px; }
