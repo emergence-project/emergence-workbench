@@ -102,13 +102,14 @@ export function entrustReply({ en = false, screen = '' } = {}) {
 }
 
 const sha = (text) => createHash('sha256').update(text).digest('hex')
-/** 고치고 승인한 것 (PR 5): 화면의 이름에 든 말로 고른다. -words-done = 말로 맡긴 답이 옴, -stuck = 막힌 PR과 브리핑, -merged = 합쳐 되돌릴 수 있음 */
+/** 고치고 승인한 것 (PR 5): 화면의 이름에 든 말로 고른다. -words-done = 말로 맡긴 답이 옴, -stuck = 막힌 PR과 브리핑, -lock- = 잠금을 푸는 PR, -merged = 합쳐 되돌릴 수 있음 */
 function writesOf(screen, files, en) {
   const w = (ko, e) => (en ? e : ko), pr = (number) => ({ number, url: `https://github.com/example/example/pull/${number}` })
   const write = (id, path, o) => ({ id, path, files: [path], state: 'waiting', did: ['save'], locked: false, highRisk: false, pr: pr(46), error: null, chat: null, at: new Date().toISOString(), undo: false, ...o })
   const goal = '.agents/goals/2026-12-01-fast-lists.md', rules = 'AGENTS.md'
   return {
-    writes: screen.includes('-stuck') ? [write('w1', goal, { state: 'blocked', error: w('검사 「check」가 떨어졌습니다.', 'The check "check" failed.') }), write('w2', '.agents/rules/development.md', { state: 'briefing', locked: true, highRisk: true, pr: pr(47) })]
+    writes: screen.includes('-lock-') ? [write('w3', '.agents/rules/development.md', { did: ['unlock'], locked: true, highRisk: true, pr: pr(48), lock: { on: false, paths: ['.agents/forms/answer.md'], landed: false }, ...(screen.includes('-wait') ? { state: 'briefing' } : { state: 'blocked', error: w('다른 PR과 부딪혀 합치지 못합니다', 'It conflicts with another pull request') }) })]
+      : screen.includes('-stuck') ? [write('w1', goal, { state: 'blocked', error: w('검사 「check」가 떨어졌습니다.', 'The check "check" failed.') }), write('w2', '.agents/rules/development.md', { state: 'briefing', locked: true, highRisk: true, pr: pr(47) })]
       : screen.includes('-merged') ? [write('w1', goal, { state: 'merged', undo: true })] : [],
     checks: screen.includes('-words-done') ? [{ id: 'k1', kind: 'words', path: rules, state: 'done', chat: null, at: AT, words: w('답은 다섯 줄을 넘기지 않게 해 줘', 'Keep every answer within five lines'), hash: null, error: null,
       files: [{ path: rules, before: files[rules], after: files[rules].replace(/\n3\. .*/, (l) => `${l}\n4. ${w('답은 다섯 줄 안에 적는다.', 'Keep an answer within five lines.')}`) }], impact: w('함께 고칠 글은 없습니다. 부딪히는 결정도 없습니다.', 'No other doc needs a change. No decision conflicts with it.') }] : [],

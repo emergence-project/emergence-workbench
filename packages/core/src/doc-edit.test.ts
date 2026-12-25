@@ -1,7 +1,10 @@
 // 앱 문서에서 고치고 승인하고 답할 때의 글 (명세 133 PR 5)
+import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { addTodo, answerSpec, answerTodo, applyPatches, approvalWords, approveDoc, approveIdea, cancelDoc, compareDoc, docHunks, docTabOf, docWay, doneTodo, hasChange, ideaApproved, mergeDoc, newPrivate, privateIn, readPatches, savedByUser, sectionAt, setFront, withBody } from './doc-edit.js'
+import { addTodo, answerSpec, answerTodo, applyPatches, approvalWords, approveDoc, approveIdea, cancelDoc, compareDoc, docHunks, docTabOf, docWay, doneTodo, hasChange, ideaApproved, lockOf, LOCKED_ONE_BY_ONE, lockSettings, mergeDoc, newPrivate, privateIn, readPatches, savedByUser, sectionAt, setFront, setLocked, withBody } from './doc-edit.js'
 import { approvalCommit, approvalMarks, comparedSum, changedAfterApproval, readSpecDoc, specApproval, type SpecPr } from './spec-doc.mjs'
+import { PROTECTED_LIST_FILE, protectedPaths } from './chat-protected.js'
+import { askRules, FIXED_PROTECTED } from './protected-edit.js'
 import { openTodos, readTodo, todoAsks } from './dev-status.mjs'
 
 const file = '.agents/specs/200-sample.md'
@@ -202,5 +205,52 @@ describe('비공개 글과 말로 맡긴 글', () => {
     expect(applyPatches('하나\r\n둘\r\n셋', got)).toBe('하나\r\n두 번째\r\n셋')
     expect(() => applyPatches('둘 둘', got)).toThrow('more than once')
     expect(() => applyPatches('셋', got)).toThrow('not found')
+  })
+})
+
+describe('글마다의 잠금', () => {
+  // 진짜 목록은 사용자가 글마다 바꾸므로 시험이 그 내용을 정하지 않는다: 꼴은 지어낸 목록으로, 진짜 목록에는 없는 글을 넣었다 뺀다
+  const read = (f: string) => fs.readFileSync(new URL(`../../../${f}`, import.meta.url), 'utf8')
+  const DOC = 'docs/test-only/a.md', TWO = 'docs/test-only/b.md', FORM = '.agents/forms/test-only.md'
+  const md = `# Rules\n\n- **Never changed without permission.** x\n  - guides: ${[...FIXED_PROTECTED, FORM].map((p) => `\`${p}\``).join(', ')}\n  - other words\n\nkeep\n`
+  const changed = (a: string, b: string) => docHunks(a, b).map((h) => [h.del.length, h.add.length])
+  it('누를 수 없는 까닭: 고정된 글 · 폴더째 잠긴 글 · 읽지 못한 목록', () => {
+    const locks = protectedPaths(md)
+    expect(lockOf(DOC, locks)).toEqual({ on: false })
+    expect(lockOf(FORM, locks)).toEqual({ on: true })
+    expect(lockOf('AGENTS.md', locks)).toEqual({ on: true, why: 'fixed' })
+    expect(lockOf('.agents/rules/working.md', locks)).toEqual({ on: true, why: 'folder', folder: '.agents/rules/' })
+    expect(lockOf('.Agents/Rules/working.md', locks).why).toBe('folder')
+    expect(lockOf(DOC, null)).toEqual({ on: true, why: 'unread' })
+  })
+  it('잠그기와 풀기는 한 줄만 바꾸고, 잠갔다 풀면 처음 글이다', () => {
+    const one = setLocked(md, DOC, true), two = setLocked(one, TWO, true)
+    expect(changed(md, one)).toEqual([[0, 1]]); expect(changed(one, two)).toEqual([[1, 1]])
+    expect(two).toContain(`  - ${LOCKED_ONE_BY_ONE}: \`${DOC}\`, \`${TWO}\`\n  - other words\n`)
+    expect(protectedPaths(two)).toEqual([...protectedPaths(md), DOC, TWO])
+    expect(setLocked(setLocked(two, TWO, false), DOC, false)).toBe(md)
+    const off = setLocked(md, FORM, false)
+    expect(changed(md, off)).toEqual([[1, 1]]); expect(protectedPaths(off)).toEqual(protectedPaths(md).filter((p) => p !== FORM))
+    expect(setLocked(md, FORM, true)).toBe(md)
+  })
+  it('고정된 글과 폴더째 잠긴 글, 꼴이 이상한 목록은 고치지 않는다', () => {
+    for (const p of [...FIXED_PROTECTED.filter((x) => !x.endsWith('/')), '.agents/goals/a.md']) for (const on of [true, false]) expect(() => setLocked(md, p, on), p).toThrow('바꿀 수 없는')
+    for (const p of ['docs/a `b`.md', 'docs/a*.md', 'docs/a?.md', 'docs/[a].md', 'docs/{a}.md', 'docs/a (1).md', 'docs/!a.md']) {
+      expect(lockOf(p, protectedPaths(md)), p).toEqual({ on: false, why: 'name' })
+      for (const on of [true, false]) expect(() => setLocked(md, p, on), p).toThrow('바꿀 수 없는')
+    }
+    for (const bad of ['# 글\n', md.replace('- **Never changed', '- **Changed'), md.replace('`AGENTS.md`, `CLAUDE.md`', '`AGENTS.md` and `CLAUDE.md`'), `${md}\n${md}`]) expect(() => setLocked(bad, DOC, true)).toThrow()
+  })
+  it('진짜 목록과 설정: 한 줄만 바뀌고, 설정은 묻기 규칙과 셸 쓰기 막기가 목록과 같다. 되돌리면 처음 글이다. 꼴이 다르면 던진다', () => {
+    const list = read(PROTECTED_LIST_FILE), json = read('.claude/settings.json'), next = setLocked(list, DOC, true), out = lockSettings(json, list, next), all = JSON.parse(out)
+    expect(docHunks(list, next).flatMap((h) => h.add)).toHaveLength(1)
+    expect(all.permissions.ask).toEqual(askRules(protectedPaths(next)))
+    expect(all.sandbox.filesystem.denyWrite).toEqual(protectedPaths(next).map((p) => p.replace(/\/$/, '')))
+    expect(docHunks(json, out)).toHaveLength(2)
+    expect(setLocked(next, DOC, false)).toBe(list); expect(lockSettings(out, next, list)).toBe(json)
+    for (const bad of [json.replace('"ask": [', '"ask": [1,'), json.replace('"denyWrite"', '"deny"'), '{}', 'x']) expect(() => lockSettings(bad, list, next)).toThrow()
+    // 이미 목록과 어긋난 설정은 맞추지 않는다
+    const drop = (key: 'ask' | 'denyWrite') => { const o = JSON.parse(json); const at = key === 'ask' ? o.permissions : o.sandbox.filesystem; at[key] = at[key].slice(1); return JSON.stringify(o, null, 2) }
+    for (const key of ['ask', 'denyWrite'] as const) expect(() => lockSettings(drop(key), list, next), key).toThrow('이미 달라')
   })
 })

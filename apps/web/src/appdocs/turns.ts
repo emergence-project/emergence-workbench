@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { branchAsks, specAsks, TODO_FILE, toReview, type SpecDoc } from '@rw/core'
 import { t } from '../i18n'
-import { appDocsApi, type AppDocs } from '../api'
+import { appDocsApi, type AppDocs, type AppDocWrite } from '../api'
 import { qk } from '../queries'
 import type { Route } from '../router'
 import { checkOn, lockedMerged } from './writes'
@@ -47,14 +47,14 @@ export function docTurns(list: AppDocs | undefined): DocTurn[] {
   // 앱이 연 PR 가운데 사용자가 정할 것. 맡긴 대화가 있으면 그 대화가 묻는다
   const name = (path: string) => list.docs.find((d) => d.path === path)?.title.ko ?? path
   const pr = (kind: 'approve' | 'stuck', id: string, path: string, why: string, updated: string): DocTurn => ({ kind, key: `${kind}:write:${id}`, path, title: name(path), doc: path === TODO_FILE ? 'todo' : 'spec', why, n: 1, updated, to: { page: 'docs', view: 'doc', id: path } })
-  const writes = (state: string[], kind: 'approve' | 'stuck', why: (s: string) => string) => list.writes.filter((w) => state.includes(w.state) && !(w.state === 'blocked' && w.chat)).map((w) => pr(kind, w.id, w.path, why(w.state), w.at))
+  const writes = (state: string[], kind: 'approve' | 'stuck', why: (w: AppDocWrite) => string) => list.writes.filter((w) => state.includes(w.state) && !(w.state === 'blocked' && w.chat)).map((w) => pr(kind, w.id, w.lock?.paths[0] ?? w.path, why(w), w.at))
   return [
     ...(list.report ? [{ kind: 'report' as const, key: `report:${list.report}`, path: '', title: t(`${atTime(list.report)} 보고`, `Report of ${atTime(list.report)}`), doc: 'spec' as const, n: 1, updated: list.report, to: { page: 'docs' as const, view: 'status' } }] : []),
     ...(list.wait ? [{ kind: 'merge' as const, key: `merge:${list.wait.at}`, path: '', title: list.wait.why, doc: 'spec' as const, n: 1, updated: list.wait.at, to: { page: 'docs' as const, view: 'status' } }] : []),
     ...of('approve', (s) => (s.state === '승인 기다림' ? 1 : 0)),
-    ...writes(['briefing'], 'approve', () => t('합치기 전 브리핑', 'Briefing before merging')),
+    ...writes(['briefing'], 'approve', (w) => (w.lock ? t('GitHub에서 합칠 잠금 PR', 'Lock change to merge on GitHub') : t('합치기 전 브리핑', 'Briefing before merging'))),
     ...list.checks.filter((c) => c.kind === 'words' && c.state === 'done').map((c) => pr('approve', c.id, c.path, t('에이전트가 고친 글', 'Drafted by an agent'), c.at)),
-    ...writes(['blocked', 'changed'], 'stuck', (s) => (s === 'changed' ? t('그새 글이 바뀜', 'The doc changed meanwhile') : t('합치지 못함', 'Not merged'))),
+    ...writes(['blocked', 'changed'], 'stuck', (w) => (w.lock ? t('잠금을 바꾸지 못함', 'Lock not changed') : w.state === 'changed' ? t('그새 글이 바뀜', 'The doc changed meanwhile') : t('합치지 못함', 'Not merged'))),
     // 완료의 확인이 실패하면 다시 열지 않고 한 번 알린다. 이제 확인할 것이 없는 명세면 지난 일이다
     ...list.checks.filter((c) => c.state === 'failed' && checkOn(list.checks, c.path, 'done') === c && toReview(list.docs.find((d) => d.path === c.path)?.spec).length > 0).map((c) => pr('stuck', c.id, c.path, t('완료 조건을 확인하지 못함', 'The conditions were not checked'), c.at)),
     // 맡은 대화가 물었지만 아직 합치지 않은 물음도 한 번 센다 (같은 물음이 main이나 다른 브랜치에 있으면 빼고)

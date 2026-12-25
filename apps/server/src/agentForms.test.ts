@@ -46,11 +46,8 @@ describe('양식의 정본', () => {
     expect([...formsText().matchAll(/^##? (.+)$/gm)].map((m) => m[1])).toEqual(['양식', '나에게 말할 때', '글로 남길 때', '칸 이름', '그림과 말투'])
   })
 
-  it('답 · 물음 · 결과 보고 · 명세 · 칸 이름만 잠그고, 이들을 가리키는 차례도 잠근다 (12/25 사용자 결정)', () => {
-    const locks = protectedPaths(read(PROTECTED_LIST_FILE)).filter((p) => p.startsWith(FORMS_DIR))
-    expect(formEntries(read(FORMS_INDEX)).filter((e) => locks.includes(e.path)).map((e) => e.name)).toEqual(['답', '물음', '결과 보고', '명세', '칸 이름'])
-    expect(locks).toContain(FORMS_INDEX)
-    expect(locks).toHaveLength(6)
+  it('잠긴 양식은 있는 글이다. 무엇을 잠글지는 사용자가 글마다 「잠금」 스위치로 정하므로 시험이 정하지 않는다 (12/25 사용자 결정)', () => {
+    for (const p of protectedPaths(read(PROTECTED_LIST_FILE)).filter((x) => x.startsWith(FORMS_DIR))) expect(fs.existsSync(appFile(p)), p).toBe(true)
   })
 
   it('칸은 모아 둔 이름 열여섯만 쓰고, 이름 사전의 칸 이름과 같다', () => {
