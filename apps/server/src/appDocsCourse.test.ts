@@ -51,7 +51,7 @@ describe('맡은 브랜치에만 있는 물음과 판단', () => {
     f.g(f.tmp, 'clone', '-q', f.origin, dir)
     f.put(dir, SPEC, branchText)
     let writer: AppDocsWriter | undefined
-    const pending: PendingDocs = { text: (p, x, from) => writer?.pending.text(p, x, from) ?? x, saved: (p, from) => writer?.pending.saved(p, from) ?? null, writes: () => writer?.pending.writes() ?? [], checks: () => [] }
+    const pending: PendingDocs = { text: (p, x, from) => writer?.pending.text(p, x, from) ?? x, saved: (p, from) => writer?.pending.saved(p, from) ?? null, marks: (p) => writer?.pending.marks(p) ?? { pressed: {}, opened: null }, writes: () => writer?.pending.writes() ?? [], checks: () => [] }
     const docs = appDocsReader({ root: f.root, admin: true, chats: f.base, pending, now: () => clock.at, gh: ghOf(() => [{ n: 21, branch: 'claude/app-1a2b3c4d', body: `명세: ${SPEC} · PR 1` }], calls) })
     const claim: SpecClaim = { ...f.claim({ id, pr: 21 }) }
     writer = appDocsWriter({
@@ -124,5 +124,6 @@ describe('「다르게 정하기」 (C50)', () => {
     await a.writer.do({ op: 'save', path: SPEC, hash: now.hash!, body })
     expect((await a.writer.do({ op: 'save', path: SPEC, hash: now.hash!, body })).changed).not.toBeNull()
     expect((await course(a.docs)).judgments[0]!.changed).toHaveLength(1)
+    await a.writer.idle()
   })
 })

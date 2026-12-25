@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { branchAsks, changeJudgment, progressNow, specAsks, splitFront, type ProgressNow, type SpecDoc, type SpecJudgment } from '@rw/core'
+import { branchAsks, changeJudgment, progressNow, specAsks, splitFront, type ProgressNow, type SpecDoc, type SpecJudgment, type SpecQuestion } from '@rw/core'
 import type { AppDocCourse, AppDocSource, SpecClaim } from '../api'
 import { flash } from '../flash'
 import { isoDay, monthDay } from '../format'
@@ -20,9 +20,9 @@ import { PublicNote, useSend, type Compare } from './write'
 export interface CourseFile { text: string | null; hash: string | null }
 
 /** 이 명세의 답하지 않은 물음: main의 것과, 맡은 브랜치에만 있는 것. 내 차례가 세는 것과 같다 (turns.ts) */
-export const courseAsks = (spec: SpecDoc, course: AppDocCourse) => [
-  ...branchAsks(spec, course.branches).map((x) => ({ ...x, pr: x.pr as number | null })),
-  ...specAsks(spec).map((x) => ({ ...x, pr: null as number | null })),
+export const courseAsks = (spec: SpecDoc, course: AppDocCourse): { id: string; q: SpecQuestion; pr: number | null }[] => [
+  ...branchAsks(spec, course.branches),
+  ...specAsks(spec).map((x) => ({ ...x, pr: null })),
 ]
 /** 「진행」의 줄. 맡은 대화가 사용자를 기다리거나 답하지 않은 물음이 있으면 그 PR은 「내 답을 기다림」 */
 export function courseRows(spec: SpecDoc, course: AppDocCourse, held: readonly SpecClaim[]): ProgressNow[] {
