@@ -1,6 +1,6 @@
 // 대화와 환경의 폴더 (명세 138): 대화가 읽고 쓰는 폴더를 정하고, 폴더가 바뀌면 열어 둔 에이전트를 다시 연다. 벽은 envFolders.ts가 세운다
 import { autoOf, hasPath } from '@rw/core'
-import { CENTRAL_RID, type CommitFilesBody, type FilesCommitted } from '@rw/core/contract/agentChats'
+import { CENTRAL_RID, type CommitFilesBody, type FilesCommitted, type Unboxed } from '@rw/core/contract/agentChats'
 import path from 'node:path'
 import { pathOf, posix } from './agentPolicy.js'
 import { t } from './i18n.js'
@@ -12,6 +12,7 @@ import { envOf, type ChatEnv } from '@rw/core'
 import { realAt, type AddedFolder } from './envFolderParts.js'
 import { commitInBox } from './codexCommit.js'
 import { openNet, type OpenNet } from './envNet.js'
+import { readProtectedList } from './protectedList.js'
 import { WorkbenchError } from './workbench.js'
 import { foldersLost, holdsWall, sameAccess, wallBrief, type ChatFolders, type Wall } from './envFolders.js'
 
@@ -32,7 +33,7 @@ export abstract class AgentChatsFolders extends AgentChatsBase {
   protected foldersOf(c: Stored): (ChatFolders & { lent: boolean }) | undefined {
     const f = this.deps.folders?.(c, { mine: this.ownFolders([c]), all: this.ownFolders() }), app = this.workOf(c)
     if (!f) return undefined
-    return { ...f, files: [...new Set([...f.files, ...this.feedbackPlaces(c).map(realAt)])], lent: !!app && !app.profile?.id && !!this.deps.lent?.().length }
+    return { ...f, files: [...new Set([...f.files, ...this.feedbackPlaces(c).map(realAt)])], lent: !!app && !app.profile?.id && !!this.deps.lent?.().length, ...(app && !app.profile?.id && { kept: readProtectedList() }) }
   }
   /** 「이 대화만」 허락한 폴더 (agentEnvAsk.ts) */
   ownFolders(of: Iterable<Stored> = this.chats.values()): AddedFolder[] { return [...of].flatMap((c) => c.archived ? [] : c.own?.folders ?? []) }
@@ -43,9 +44,9 @@ export abstract class AgentChatsFolders extends AgentChatsBase {
     const notes = [...(f.lowered ?? []).map((x) => `${x.path}: ${x.why}`), ...(holdsWall(cwd) ? [t('이 대화의 작업 폴더가 홈이나 디스크 전체라, 폴더 밖 읽기를 막는 벽이 없습니다. 더 안쪽 폴더를 프로젝트로 쓰세요', "This conversation's work folder is the whole home folder or disk, so nothing keeps it from reading other folders. Use a folder further inside as the project")] : [])]
     for (const text of notes) if (!c.items.some((x) => x.kind === 'error' && x.text === text)) this.push(c, { kind: 'error', at: now(), text })
   }
-  /** 세션이 열렸다: 격리되었는지와 마지막 격리 안내를 적는다 */
-  protected sessionOpened(c: Stored, e: { id: string; box?: string }, isolated: boolean): void {
-    if (c.isolated !== isolated) { c.isolated = isolated; this.touch(c) }
+  /** 세션이 열렸다: 격리되었는지와 격리하지 못한 까닭, 마지막 격리 안내를 적는다 */
+  protected sessionOpened(c: Stored, e: { id: string; box?: string; unboxed?: Unboxed }, isolated: boolean): void {
+    if (c.isolated !== isolated || c.unboxed !== e.unboxed) { c.isolated = isolated; if (e.unboxed) c.unboxed = e.unboxed; else delete c.unboxed; this.touch(c) }
     c.sessionId = e.id
     if (e.box) c.box = e.box; else delete c.box
     delete c.resumeAt
@@ -84,9 +85,17 @@ export abstract class AgentChatsFolders extends AgentChatsBase {
     return { ...got, ...(others.length && { others }) }
   }
   private shut(c: Stored, s: Session): void { if (!this.settled(c)) s.stale = true; else this.close(s) }
+  /** 도는 Codex 대화의 접속이나 권한을 좁혔다: Codex의 격리는 열 때 정해져 도는 차례에는 바로 듣지 않는다 (Claude는 접속마다 앱이 본다). 그 사실과 바로 막는 길을 대화에 알린다 */
+  protected narrowedNote(c: Stored, readOnly = false): void {
+    const s = this.sessions.get(c.id)
+    if (s?.codexNet === undefined || this.settled(c) || (!readOnly && s.codexNet === JSON.stringify(this.openNetOf(c)))) return
+    const text = t('바꾼 접속과 권한은 다음 지시부터 듣습니다. 지금 도는 Codex 명령까지 바로 막으려면 대화를 멈추세요', 'The changed connections and permissions apply from the next instruction. To block the Codex commands running now, stop the conversation')
+    const last = c.items.at(-1)
+    if (last?.kind !== 'error' || last.text !== text) this.push(c, { kind: 'error', at: now(), text })
+  }
   /** 환경의 네트워크를 좁힌 뒤: 격리는 한 번 연 사이트를 에이전트가 닫힐 때까지 열어 두므로, 그 환경의 에이전트를 닫는다 */
   netNarrowed(env: ChatEnv): void {
-    for (const [id, s] of this.sessions) { const c = this.chats.get(id); if (c && envOf(c.rid) === env) this.shut(c, s) }
+    for (const [id, s] of this.sessions) { const c = this.chats.get(id); if (c && envOf(c.rid) === env) { this.narrowedNote(c); this.shut(c, s) } }
   }
   /** 「늘 허락한 것」에서 「이 대화만」 허락한 폴더나 사이트를 뺀다 */
   protected dropOwn(c: Stored, label: string): void {

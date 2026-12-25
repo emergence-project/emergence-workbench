@@ -56,7 +56,15 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의
     chats.settings(id, { auto: { ...autoOf(chats.get(id)!), web: !web } })
     chats.send(id, { text: '둘째' }); await vi.waitFor(() => expect(texts(id)).toHaveLength(2)); await idle(id)
     expect(seen.map((x) => x.net)).toEqual([web, !web].map((on) => ({ sites: on ? '*' : [], search: on })))
-    const read = chats.create({ rid: 'p', text: '첫째', mode: 'auto', agent: 'codex', write: 'read' }).id, central = chats.create({ rid: '_central', text: '첫째', mode: 'auto', agent: 'codex' }).id
+    // 도는 차례의 접속을 좁히면 다음 지시부터 듣는다고 한 번 알린다. 쉬는 대화에는 알리지 않는다
+    const notes = (x: string) => chats.get(x)!.items.filter((i) => i.kind === 'error').length
+    expect(notes(id)).toBe(0)
+    chats.settings(id, { auto: { ...autoOf(chats.get(id)!), web: true } }); go = undefined
+    chats.send(id, { text: 'hold' }); await vi.waitFor(() => expect(go).toBeTruthy())
+    for (const web of [true, false, false]) chats.settings(id, { auto: { ...autoOf(chats.get(id)!), web } })
+    expect(notes(id)).toBe(1)
+    go!(); await idle(id)
+    seen.length = 0; const read = chats.create({ rid: 'p', text: '첫째', mode: 'auto', agent: 'codex', write: 'read' }).id, central = chats.create({ rid: '_central', text: '첫째', mode: 'auto', agent: 'codex' }).id
     await idle(read); await idle(central)
     expect([chats.commits(read), chats.commits(central)]).toEqual([false, false])
     walled = false
@@ -104,6 +112,7 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의
     const busy = chats.create({ rid: 'p', text: 'hold', title: '다른 일', mode: 'auto', agent: 'codex' }).id
     await vi.waitFor(() => expect(chats.get(busy)!.claims).toEqual(['theirs']))
     await expect(chats.commitFiles(id, { files: ['mine', 'theirs'], message: 'm' })).rejects.toThrow('theirs (다른 일)')
+    await expect(chats.commitFiles(id, { files: ['Theirs'], message: 'm' })).rejects.toThrow(/Theirs/) // 맥에서는 같은 파일이다
     await vi.waitFor(() => expect(go).toBeTruthy()); go!(); await idle(busy)
     if (process.platform === 'darwin' && process.env.SANDBOX_RUNTIME !== '1') return // 이 시험의 벽은 가짜라 진짜 격리에서는 git이 돌 곳을 모른다 (scripts/trial/codex-wall.mjs가 본다)
     expect(await chats.commitFiles(id, { files: ['mine', 'shell'], message: 'm' })).toMatchObject({ others: ['shell'] })

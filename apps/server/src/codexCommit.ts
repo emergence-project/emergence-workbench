@@ -43,12 +43,21 @@ export async function commitInBox(repo: string, configDir: string, files: string
   // 이 서버가 이미 격리 안이면(에이전트가 돌리는 시험) 겹쳐 띄울 수 없다. 자식도 그 안이다
   const wrap = process.platform === 'darwin' && process.env.SANDBOX_RUNTIME !== '1' ? { file: '/usr/bin/sandbox-exec', args: ['-p', gitProfile(repo, configDir, { wall, ...(also && { also }) }), gitHere().git] } : { file: gitHere().git, args: [] }
   const who = agentAuthor('codex')
-  const run = (args: string[]) => new Promise<void>((ok, no) => {
-    execFile(wrap.file, [...wrap.args, ...QUIET, '-C', repo, ...args], { cwd: '/', timeout: 120_000, env: { ...process.env, ...gitIdentityEnv(), GIT_LITERAL_PATHSPECS: '1' } }, (e, _out, err) => (e ? no(new WorkbenchError(409, `${t('커밋하지 못했습니다', 'Could not commit')}: ${(err || e.message).trim().slice(-500)}`)) : ok()))
+  const run = (args: string[], input = '') => new Promise<void>((ok, no) => {
+    execFile(wrap.file, [...wrap.args, ...QUIET, '-C', repo, ...args], { cwd: '/', timeout: 120_000, env: { ...process.env, ...gitIdentityEnv(), GIT_LITERAL_PATHSPECS: '1' } }, (e, _out, err) => (e ? no(new WorkbenchError(409, `${t('커밋하지 못했습니다', 'Could not commit')}: ${(err || e.message).trim().slice(-500)}`)) : ok())).stdin?.on('error', () => undefined).end(input)
   })
   return withRepoLock(top, async () => {
-    await run(['add', '--', ...paths])
-    await run(['commit', '--quiet', '--only', `--author=${who.name} <${who.email}>`, '-m', message, '--', ...paths])
+    // 이 경로들의 인덱스 칸(모드 · 글 · 단계 · 저장소 기준 이름). 맥에서는 대소문자가 다른 이름도 같은 파일이다
+    const listed = () => git(repo, ['ls-files', '-s', '-z', '--full-name', '--', ...paths.map((p) => `:(literal,icase)${p}`)]), before = await listed()
+    try {
+      await run(['add', '--', ...paths])
+      await run(['commit', '--quiet', '--only', `--author=${who.name} <${who.email}>`, '-m', message, '--', ...paths])
+    } catch (e) {
+      // 커밋하지 못했으면 앱이 올린 것만 되돌린다: 이 경로들의 칸을 비우고 전의 칸을 다시 적는다. 전부터 올라 있던 것과 다른 파일은 그대로다
+      const after = await listed().catch(() => before)
+      if (after !== before) await run(['update-index', '-z', '--index-info'], `${after.split('\0').filter(Boolean).map((l) => `0 ${l.split(' ')[1]}${l.slice(l.indexOf('\t'))}\0`).join('')}${before}`).catch(() => undefined)
+      throw e
+    }
     return { commit: await git(repo, ['rev-parse', '--short', 'HEAD']) }
   })
 }

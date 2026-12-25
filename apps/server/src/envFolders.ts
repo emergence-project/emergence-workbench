@@ -26,7 +26,7 @@ import { WorkbenchError } from './workbench.js'
 import { inAppCopy, isAppRepo } from './workFolder.js'
 
 /** 대화 하나의 폴더 (작업 폴더는 빼고). files = 파일 도구로만 읽는 곳 (셸은 전처럼 막힌다). lowered = 「읽기와 수정」으로 추가했지만 「읽기」로 낮춘 것과 그 까닭. roots = 다른 대화가 뿌리로 쓰는 폴더 모두 (등록한 프로젝트 · 라이브러리 · 환경마다 추가한 폴더): 이 대화가 읽지 않아도 옮기거나 바꿔 놓지 못하게 한다 */
-export interface ChatFolders { read: string[]; write: string[]; files: string[]; roots?: string[]; lowered?: { path: string; why: string }[] }
+export interface ChatFolders { read: string[]; write: string[]; files: string[]; roots?: string[]; lowered?: { path: string; why: string }[]; /** 앱 고치기의 보호 경로 (protectedList.ts): 격리된 Codex는 읽기만 한다. null = 목록을 읽지 못함 */ kept?: readonly string[] | null }
 
 
 const real = realAt

@@ -6,6 +6,7 @@
  * - 작업 폴더 안의 다른 `.git`은 읽지도 못한다. 막기 무늬가 읽기까지 막는다.
  * - 연구 저장소의 `workbench/`는 읽기만 한다. Claude 대화는 명령 글의 판정이 막던 것이다 (core NEVER workbench-write).
  * - 작업 폴더를 품은 「읽기와 수정」 폴더는 읽기만 한다. 무늬로는 이 대화의 저장소만 빼고 막을 수 없다.
+ * - 앱 고치기의 보호 경로는 읽기만 한다. 격리된 Codex의 고치기는 묻지 않아, 보호 경로의 카드도 뜨지 않는다.
  * - 접속을 물을 길이 없다: 열 곳은 대화를 열 때 정한다 (envNet.ts openNet).
  */
 import fs from 'node:fs'
@@ -34,8 +35,18 @@ export function accessAt(map: Record<string, Access>, p: string): Access {
   return got
 }
 
-/** 옮기지 못하면 undefined (격리하지 않은 것으로 본다). shared = 대화들이 함께 쓰는 Claude Code의 임시 폴더: Codex에는 필요 없어 열지 않는다. codexHome = Codex의 로그인과 기록이 있는 폴더: 홈 밖에 두었어도 닫는다 */
-export function codexProfile(plan: SandboxPlan, wall: Wall, o: { cwd: string; readOnly: boolean; app: boolean; sites: OpenNet['sites']; shared?: string; codexHome?: string }): CodexProfile | undefined {
+/** 저장소의 이 경로들을 고치지 못하게 한다: 있으면 읽기만, 없으면 만들지 못한다. `~`로 시작하는 것은 저장소 밖이라 본디 닫혀 있다 */
+function keep(map: Record<string, Access>, cwd: string, kept: readonly string[]): string[] {
+  return kept.filter((p) => !p.startsWith('~')).flatMap((p) => {
+    const at = path.join(cwd, p)
+    if (!fs.lstatSync(at, { throwIfNoEntry: false })) return [path.join(cwd, anyCase(path.normalize(p).toLowerCase())).replace(/\/$/, '')].flatMap((g) => [g, `${g}/**`])
+    for (const x of new Set([at.replace(/\/$/, ''), realAt(at)])) if (within(x, cwd) && accessAt(map, x) === 'write') map[x] = 'read'
+    return []
+  })
+}
+
+/** 옮기지 못하면 undefined (격리하지 않은 것으로 본다). shared = 대화들이 함께 쓰는 Claude Code의 임시 폴더: Codex에는 필요 없어 열지 않는다. codexHome = Codex의 로그인과 기록이 있는 폴더: 홈 밖에 두었어도 닫는다. kept = 고치지 못하게 할 저장소의 경로 (보호 목록) */
+export function codexProfile(plan: SandboxPlan, wall: Wall, o: { cwd: string; readOnly: boolean; app: boolean; sites: OpenNet['sites']; shared?: string; codexHome?: string; kept?: readonly string[] }): CodexProfile | undefined {
   const cwd = realAt(o.cwd), map: Record<string, Access> = { ':root': 'read' }
   const { gitDir, commonDir } = gitDirsOf(cwd), gits = [gitDir, commonDir].filter((d): d is string => !!d).map(realAt)
   const plain = (l: string[]) => l.filter((p) => !isGlob(p))
@@ -44,6 +55,8 @@ export function codexProfile(plan: SandboxPlan, wall: Wall, o: { cwd: string; re
   const opened = [...plain(wall.opened).filter((p) => p !== o.shared), path.join(realAt(os.tmpdir()), 'xcrun_db')]
   // 작업 폴더 안의 것은 작업 폴더를 따른다 (고치지 못할 자리는 아래에서 적는다)
   for (const p of opened) if (p === cwd || !within(p, cwd)) map[p] = 'read'
+  // git의 설정 폴더는 벽이 여는데, git이 로그인을 적어 두는 자리가 그 안에 있다
+  for (const p of opened) if (p.endsWith('/.config/git')) map[path.join(p, 'credentials')] = 'deny'
   // 쓰지 못할 칸은 그 안까지 막는다 (Codex는 더 안쪽의 쓰기를 따르므로 여기서 뺀다)
   const holds = (p: string) => p !== cwd && (within(cwd, p) || gits.some((g) => within(g, p)))
   const writes = [...(o.readOnly ? [] : [cwd]), ...plain(plan.filesystem.allowWrite).map(realAt)]
@@ -60,6 +73,7 @@ export function codexProfile(plan: SandboxPlan, wall: Wall, o: { cwd: string; re
     }
     globs.push(`${d}/*/**/${anyCase('.git')}`, `${d}/*/**/${anyCase('.git')}/**`)
   }
+  if (!o.readOnly) globs.push(...keep(map, cwd, o.kept ?? []))
   // 폴더 이름에 무늬 글자가 있으면 Codex가 다르게 읽는다. 무늬로 적은 줄과 가르려고 정말 있는 자리인지 본다
   const all = [...plan.filesystem.denyRead, ...plan.filesystem.denyWrite, ...plan.filesystem.allowWrite, ...wall.opened, ...wall.dirs]
   if ([cwd, ...gits, ...writes, ...(o.codexHome ? [realAt(o.codexHome)] : []), ...all.filter((p) => fs.lstatSync(p, { throwIfNoEntry: false }))].some(isGlob)) return undefined

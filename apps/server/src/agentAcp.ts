@@ -19,7 +19,8 @@ import { ensureCodexAcp } from './codexAcp.js'
 import { stopChild } from './childStop.js'
 import { eachLine } from '../codexbox/lines.mjs'
 import { codexAppGuideConfig, codexBin } from './codexCli.js'
-import { codexBoxFor, UNBOXED, type CodexBox } from './codexBox.js'
+import type { Unboxed } from '@rw/core/contract/agentChats'
+import { codexBoxFor, unboxedWhy, type CodexBox } from './codexBox.js'
 import { HERE, t } from './i18n.js'
 import { mcpToolKinds } from './mcpToolKinds.js'
 
@@ -166,6 +167,14 @@ export const endsTurn = (picked: Json): boolean => { const o = rec(picked.outcom
 /** 격리 안에서 이미 되는 도구: 격리된 대화가 이것을 물으면 격리 밖으로 나가겠다는 것이다 */
 const BOXED_IN = new Set(['Bash', 'Write', 'Edit', 'Read', 'Grep'])
 
+/** 격리된 대화에서 거절한 까닭. 다른 MCP 서버의 도구는 격리 밖에서 돌아 이음쇠가 꺼 두었다: 셸의 거절과 다른 말로 알린다 */
+const boxedNo = (tc: Json): string => {
+  const server = str(rec(tc.rawInput).server)
+  return server ? `The MCP server "${server.slice(0, 60)}" is not available: this conversation is isolated, and only the workbench MCP server is on. Do not retry; use the workbench tools, or tell the user what you need.` : 'This conversation is isolated: nothing runs or writes outside its sandbox.'
+}
+/** 오류의 글: 연결부는 codex의 오류를 자세히(cause)에만 싣는다 */
+const acpError = (e: unknown): string => (e instanceof Error ? JSON.stringify([e.message, e.cause]) : '')
+
 /** 격리되었던 대화를 격리 없이 이을 때의 안내 */
 const UNBOXED_NOW = '[From the app, not the user] This conversation is no longer isolated: what was said about the OS sandbox does not hold now. The app checks commands and edits again and may ask the user. commit_files is not available; commit with git.'
 
@@ -263,18 +272,20 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
     await ready(spec, configDir)
     // Codex: 환경의 범위로 격리한다 (명세 138, codexBox.ts). 앱이 고정한 연결부일 때만. 확인하지 못하면 전의 길로 열고 격리되었다고 알리지 않는다
     const cmd = spec.id === 'codex' && configDir ? acpCommand(spec, configDir) : undefined
-    const box = cmd?.bundled && cmd.env?.CODEX_PATH && configDir ? await codexBoxFor(input, configDir, cmd.env.CODEX_PATH, acpEnv({ ...gitIdentityEnv(), ...input.env })) : undefined
+    const got = cmd?.bundled && cmd.env?.CODEX_PATH && configDir ? await codexBoxFor(input, configDir, cmd.env.CODEX_PATH, acpEnv({ ...gitIdentityEnv(), ...input.env })) : undefined
+    const box = got?.box
+    let why = got?.why
     if (box) {
       input.onSandbox?.(true, true, box.wall)
       let opened = false
-      try { for await (const e of open(input, box)) { opened ||= e.type === 'session'; yield e } return } catch (e) { if (opened || input.signal.aborted) throw e }
+      try { for await (const e of open(input, box)) { opened ||= e.type === 'session'; yield e } return } catch (e) { if (opened || input.signal.aborted) throw e; why = unboxedWhy(acpError(e)) ?? 'check' }
       // 대화가 열리지 않았다(묶음이 걸리지 않음 등). 지시는 아직 보내지 않았다: 격리가 없다고 알리고 전의 길로 한 번 다시 연다. 묻는 정도는 격리 없는 대화와 같다
       input.onSandbox?.(false, false)
     }
-    yield* open(input)
+    yield* open(input, undefined, why)
   }, { models: modelLister(spec, configDir) })
 
-  async function* open(input: RunInput, box?: CodexBox): AsyncIterable<RunEvent> {
+  async function* open(input: RunInput, box?: CodexBox, why?: Unboxed): AsyncIterable<RunEvent> {
     const out = new Inbox<RunEvent>()
     const proc = launch(spec, input.cwd, input.env, configDir, !!input.appChat, box)
     const kill = () => stopChild(proc)
@@ -326,7 +337,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
       for (const c of calls) {
         if (c.mcp || c.free || (c.tool === 'Bash' && !c.input.command && appCalls.has(call))) continue
         // 격리된 Codex가 묻는 명령 · 고치기는 격리 밖에서 하겠다는 것이다: 판정에 넘기지 않고 거절한다 (이음쇠가 먼저 거절한다)
-        if (box && BOXED_IN.has(c.tool)) { ok = { allow: false, message: 'This conversation is isolated: nothing runs or writes outside its sandbox.' }; break }
+        if (box && (BOXED_IN.has(c.tool) || str(rec(rec(params.toolCall).rawInput).server))) { ok = { allow: false, message: boxedNo(rec(params.toolCall)) }; break }
         ok = await input.canUseTool(c.tool, c.input, call ? { call } : undefined)
         if (!ok.allow) break
       }
@@ -349,7 +360,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
       let opened: unknown
       if (input.sessionId && caps.loadSession === true) {
         loading = true
-        try { opened = await conn.request('session/load', { sessionId: input.sessionId, cwd: input.cwd, mcpServers }); sessionId = input.sessionId } catch (e) { if (box && e instanceof Error && JSON.stringify([e.message, e.cause]).includes(UNBOXED)) throw e /* 그 밖에는 새 세션으로 */ } finally { loading = false }
+        try { opened = await conn.request('session/load', { sessionId: input.sessionId, cwd: input.cwd, mcpServers }); sessionId = input.sessionId } catch (e) { if (box && unboxedWhy(acpError(e))) throw e /* 그 밖에는 새 세션으로 */ } finally { loading = false }
       }
       const fresh = !sessionId
       if (fresh) {
@@ -357,7 +368,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
         sessionId = str(rec(opened).sessionId)
         if (!sessionId) throw new Error(t('에이전트가 세션을 열지 못했습니다', 'The agent did not open a session'))
       }
-      out.push({ type: 'session', id: sessionId, ...(box && { box: box.brief }) })
+      out.push({ type: 'session', id: sessionId, ...(box && { box: box.brief }), ...(why && { unboxed: why }) })
       // 이은 대화의 격리가 앞과 달라졌으면 다음 지시 앞에 알린다. / 명령 앞에는 붙이지 않고 그다음 지시로 미룬다
       let changed = fresh || (box?.brief ?? '') === (input.lastBox ?? '') ? undefined : box ? `[From the app, not the user] ${box.brief}` : UNBOXED_NOW
       const modes = list(rec(rec(opened).modes).availableModes).map((m) => str(rec(m).id))

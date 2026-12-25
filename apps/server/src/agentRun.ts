@@ -1,5 +1,5 @@
 // 에이전트 실행기의 입출력 (실제는 agentRunner.ts의 Claude Agent SDK, 테스트는 가짜). agentChats.ts에서 옮김 (11/20, 구조 래칫)
-import type { ChatEffort, ChatMode, ChatModel, ChatWrite, ContextBreakdown, ImageIn, ModelChoice } from '@rw/core/contract/agentChats'
+import type { ChatEffort, ChatMode, ChatModel, ChatWrite, ContextBreakdown, ImageIn, ModelChoice, Unboxed } from '@rw/core/contract/agentChats'
 import type { Inbox } from './agentInbox.js'
 import type { Limits } from './agentLimits.js'
 import type { JobPatch } from './agentJobs.js'
@@ -71,8 +71,8 @@ export interface RunInput {
 }
 
 export type RunEvent =
-  /** box = 격리된 Codex 대화에 준 격리 안내 */
-  | { type: 'session'; id: string; box?: string }
+  /** box = 격리된 Codex 대화에 준 격리 안내. unboxed = Codex 대화를 격리하지 못한 까닭 */
+  | { type: 'session'; id: string; box?: string; unboxed?: Unboxed }
   | { type: 'text'; text: string; sub?: boolean }
   /** id = 그 도구 호출의 id (실행기가 주면): 결과가 오면 toolDone이 같은 id로 온다 */
   | { type: 'tool'; tool: string; input: Record<string, unknown>; sub?: boolean; id?: string }
