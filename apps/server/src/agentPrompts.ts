@@ -195,7 +195,7 @@ function contextLines(o: { rid: string; scope: ChatScope }): string[] {
 }
 
 /** boxed = 이 컴퓨터가 OS 격리를 띄울 수 있다(agentIsolation sandboxReady): Claude 연구 · 지식 대화의 명령은 격리 안에서 묻지 않고 돈다 (12/2, agentSandbox boxedBash) */
-export type Brief = { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean; /** 읽는 폴더의 안내 (envFolders.ts wallBrief). 벽이 서지 않으면 빈 글 */ folders?: string; /** 앱이 한 가지만 시켜 연 대화: 노트 쓰기를 켤 수 없다 */ asked?: boolean; /** 작업 폴더가 Lean 프로젝트 (agentCache.ts isLeanProject) */ lean?: boolean } & Guided
+export type Brief = { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean; /** 읽는 폴더의 안내 (envFolders.ts wallBrief). 벽이 서지 않으면 빈 글 */ folders?: string; /** 앱이 한 가지만 시켜 연 대화: 노트 쓰기를 켤 수 없다 */ asked?: boolean; /** 작업 폴더가 Lean 프로젝트 (agentCache.ts isLeanProject) */ lean?: boolean; /** 파이썬을 쓰는 프로젝트 (agentCache.ts isPythonProject) */ python?: boolean } & Guided
 export const briefFor = (o: Brief): string => withGuide(briefLines(o), o.guide)
 
 /** 중앙 · 토론 · 프로젝트 · 라이브러리 대화의 안내 줄 (받는 지침은 withGuide가 뒤에 붙인다) */
