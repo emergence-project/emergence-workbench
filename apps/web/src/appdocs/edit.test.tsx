@@ -327,6 +327,14 @@ describe('고친 글이 가는 길 (C8 · C42 · C49)', () => {
     expect(html).toMatch(/GitHub에 닿지 못해 .*에 받은 글을 보입니다/)
     expect(html).toContain('이 컴퓨터에 두었다가 연결되면 보냅니다')
   })
+  it('받은 때는 문서 홈의 설명 줄에만 있고, 닿지 못하면 알림이 대신한다', () => {
+    const page = (view?: string) => draw(<DocsPage route={{ page: 'docs', view }} rightOpen={false} onSaved={() => {}} />)
+    client.setQueryData(qk.appDocs, listOf({}))
+    expect(page()).toContain('data-ui="받은 때"')
+    expect(page('specs')).not.toContain('data-ui="받은 때"')
+    client.setQueryData(qk.appDocs, listOf({ prs: { at: null, error: '연결 없음' } }))
+    expect(page()).not.toContain('data-ui="받은 때"')
+  })
 })
 
 describe('답 · 할 일 (C15 · C43 · C49)', () => {

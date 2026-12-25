@@ -21,7 +21,7 @@ describe('앱 안 대화의 지침 (inAppGuide)', () => {
   it('세 층의 제목 아래 앱 지침(파일의 제목을 층 제목으로) · 사용자 원칙(제목을 내림) · 저장소 규칙을 차례로 둔다', () => {
     const t = inAppGuide({ branch: 'use', app, user, repo: [{ file: 'AGENTS.md', text: '# 이 저장소\n\n- 계획 먼저' }] })
     const at = (s: string) => t.indexOf(s)
-    for (const s of ['## 앱 지침', '### AGENTS.md', '### 기본 원칙 (.agents/rules/working.md)', '#### 지킬 것', '## 사용자 원칙', '### rules/all.md', '#### 모든 에이전트', '## 저장소 규칙', '### 이 저장소 (AGENTS.md)', '## 더 읽을 것']) expect(at(s), s).toBeGreaterThan(-1)
+    for (const s of ['## 앱 지침', '### AGENTS.md', '### 기본 원칙 (.agents/rules/working.md)', '#### 지킬 것', '## 사용자 원칙', '### rules/all.md', '#### 모든 에이전트', '## 저장소 규칙', '### 이 저장소 (AGENTS.md)']) expect(at(s), s).toBeGreaterThan(-1)
     expect(at('## 앱 지침')).toBeLessThan(at('## 사용자 원칙'))
     expect(at('## 사용자 원칙')).toBeLessThan(at('## 저장소 규칙'))
     expect(t).not.toContain('# 기본 원칙\n')
@@ -42,7 +42,8 @@ describe('앱 안 대화의 지침 (inAppGuide)', () => {
     const t = inAppGuide({ branch: 'inside', app, user, skills: [{ name: 'rw-pr', description: 'PR을 열 때' }] })
     expect(t).toContain('- 스킬 `rw-pr`: PR을 열 때')
     expect(t).toContain('`pnpm agent:about <파일>`')
-    expect(inAppGuide({ branch: 'use', app, user })).toContain('MCP `about`')
+    // 앱을 쓰는 대화는 `about`을 도구 안내로 받는다: 적을 것이 없으면 제목도 없다
+    expect(inAppGuide({ branch: 'use', app, user })).not.toContain('## 더 읽을 것')
   })
   it('파일의 첫 제목이 파일 이름과 같으면 뺀다 (앞의 주석은 둔다, 12/5)', () => {
     expect(dropFileHeading('# AGENTS.md\n\n- 규칙', 'AGENTS.md')).toBe('- 규칙')

@@ -22,6 +22,6 @@ export function setNoteTools(c: Where, on: boolean): void {
 }
 
 /** 프로젝트 대화의 지침 한 줄. 켜졌는지에 따라 글이 달라지지 않게 두 경우를 함께 적는다. 꺼져 있을 수 있는 도구의 이름은 적지 않는다 (명세 136 C3) */
-export const NOTE_TOOLS_BRIEF = 'You can write notes only while the user has "Allow note writing" (노트 쓰기 허용) on for this conversation. Without it, report a result as a claim (report_task), or say what you would change in the note and ask the user to turn it on. Do not work around it with file edits, shell commands, the app API or another conversation.'
+export const NOTE_TOOLS_BRIEF = 'You can write notes only while the user has "Allow note writing" (노트 쓰기 허용) on. Without it, report a result as a claim (report_task), or say what you would change and ask the user to turn it on. Do not work around it.'
 /** 도구를 뺀 입구의 안내에 더하는 줄. 노트를 쓰는 순서와 교정의 줄은 그 입구에서 뺀다 (mcpInstructions.ts) */
 export const NOTE_TOOLS_OFF = 'The note-writing tools are off in this conversation: only the user can turn them on, with "Allow note writing" in the permission menu. Read a concept note: search_library → read_concept. The state of the whole library: library_check. A chapter of a study plan: study_chapter. To proofread a note (rules with part: "proofread"), say what you would change.'

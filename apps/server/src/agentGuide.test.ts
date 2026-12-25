@@ -140,7 +140,7 @@ describe('안내 끝에 받는 지침을 붙인다', () => {
     const o = { rid: 'p1', title: 'P', scope: { kind: 'project' as const }, write: 'notes' as const, others: [] }
     const b = briefFor({ ...o, guide })
     expect(briefFor({ ...o, rid: '_central', guide: g('central') })).toContain(GUIDE_AT_END)
-    expect(b).toContain('Your standing guidance is at the end of these instructions; follow it')
+    expect(b).toContain('Follow the standing guidance at the end.')
     expect(b).not.toContain('Start with the workbench MCP tools: rules')
     expect(b.endsWith(guide.trim())).toBe(true)
     expect(b).toContain('Write to the user in Korean')

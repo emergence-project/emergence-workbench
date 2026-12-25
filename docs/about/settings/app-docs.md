@@ -51,6 +51,7 @@ code:
   - 「내가 할 일」은 「했음」을 누르면 할 일 파일에서 빠집니다.
   - 저장하지 않고 나간 글은 「고치다 만 글」에 보이고, 차례의 수에는 넣지 않습니다.
   - 옆에는 최근 바뀐 글이, 위에는 찾기 칸이 있습니다. 찾기는 제목 · 파일 이름 · 본문을 봅니다.
+  - 제목 아래 설명 줄에 글을 GitHub에서 받은 때를 적습니다. 왼쪽 목록에는 적지 않습니다.
 - **개발 현황**은 에이전트가 앱 개발을 시작할 때 읽는 글입니다. 앱이 명세 · PR · 대화 · 할 일에서 모아 채웁니다. 손으로 고치지 않습니다.
 - **맡긴 명세**(12/25, 명세 137)는 개발 현황의 맨 위에 있습니다. 승인한 명세의 머리에서 「끝까지 맡기기」를 누르면 여기에 들어가고, 차례를 바꾸거나 뺄 수 있습니다. 명세마다 남은 조각의 수, 다음 조각이나 맡기지 못하는 이유, 고위험 파일, 다른 명세와 겹치는 파일이 보입니다.
   - 시작하기 전에 이번에 열릴 조각이 모두 이름으로 보입니다. 끝나는 때도 여기서 고릅니다. 처음 값은 「모두 마치면 끝」입니다. 「시각까지」를 고르면 적은 시각이 지난 뒤에 새 조각을 열지 않고 하던 조각만 마칩니다. 그 전에 모두 마치면 먼저 끝납니다.
@@ -170,6 +171,7 @@ code:
   - Done on My to-dos removes the row from the to-do file.
   - A document left without saving shows under Unfinished edits and is not counted in the user's turn.
   - Recently changed documents are beside it, and the search box is above. The search looks at titles, file names and text.
+  - The line under the title tells when the documents were received from GitHub. The left list does not show it.
 - **Development status** is the text agents read before they start app work. The app gathers it from specs, pull requests, conversations and to-dos. Nobody edits it by hand.
 - **Entrusted specs** (12/25, spec 137) sits at the top of Development status. "Entrust to the end" at the head of an approved spec adds it here, and the user can reorder or remove it. Each spec shows how many parts are left, the next part or why none can be taken, its high-risk files, and the files it shares with other entrusted specs.
   - Before the start, every part that will be opened is listed by name. The user also chooses when to end. The default is "End when all is done". With "Until a time", no new part is opened after the time the user enters, and the current one is finished. It ends earlier when everything is finished.
