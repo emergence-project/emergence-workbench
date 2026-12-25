@@ -20,14 +20,14 @@ const doc = (n: number, units: unknown[], ok = true) => {
 const wait = (id: string) => ({ units: [id], name: null, title: null, pr: null, state: 'wait' })
 const list = { source: 'main', admin: true, commit: 'c', fetchedAt: null, locks: [], prs: { at: null, error: null }, drafts: [], ...CALM, editable: true, docs: [doc(1, [wait('1')]), doc(2, []), doc(3, [wait('1')], false)], todo: { mine: [], asks: [] } } as unknown as AppDocs
 const model = docsModel({ list, index: ABOUT_INDEX, about: [], lang: 'ko' })
-const row = (o: Partial<EntrustRow> = {}): EntrustRow => ({ path: P(1), title: '1 명세', state: 'ready', next: { spec: P(1), unit: 'PR 1', name: '첫 조각' }, why: null, left: 2, risk: [], loose: [], overlaps: [], ...o })
+const row = (o: Partial<EntrustRow> = {}): EntrustRow => ({ path: P(1), title: '1 명세', state: 'ready', next: { spec: P(1), unit: 'PR 1', name: '첫 조각' }, why: null, left: 2, open: [{ unit: 'PR 1', name: '첫 조각' }, { unit: 'PR 2', name: null }], risk: [], loose: [], overlaps: [], ...o })
 const span = { from: '2026-01-01T14:00:00Z', until: '2026-01-01T23:00:00Z', merged: [], left: [], judged: [], pauses: [], usage: [] }
 const draw = (v: EntrustState, node: ReactNode) => {
   const client = new QueryClient()
   client.setQueryData(qk.entrust, v)
   return renderToStaticMarkup(<QueryClientProvider client={client}>{node}</QueryClientProvider>)
 }
-const off: EntrustState = { list: [], run: null, report: null, stopHour: 8 }
+const off: EntrustState = { list: [], run: null, report: null }
 
 describe('끝까지 맡기기', () => {
   const button = (n: number, v = off) => draw(v, <EntrustButton model={model} row={model.row(P(n))} />)
@@ -60,11 +60,18 @@ describe('맡긴 명세', () => {
     expect(html).not.toContain('읽음')
     expect(draw({ ...off, run, report: { ...span, to: span.until, why: '앞의 것', read: false } }, <EntrustSec model={model} />)).toMatch(/지금까지.*읽음.*앞의 것/s)
   })
-  it('끝나는 때를 두지 않으면 아침 8시를 말하지 않는다', () => {
-    expect(draw(off, <EntrustSec model={model} />)).toContain('아침 8시가 지나면')
-    const { until: _, ...rest } = span
-    expect(draw({ ...off, stopHour: null }, <EntrustSec model={model} />)).not.toContain('8시')
-    expect(draw({ ...off, stopHour: null, run: { ...rest, now: null, hold: null } }, <EntrustSec model={model} />)).not.toContain('까지 새 조각을')
+  it('시작하기 전에 이번에 열릴 조각을 모두 이름으로 보인다. 에이전트가 더한 조각도 여기서 보인다', () => {
+    expect(draw({ ...off, list: [row()] }, <EntrustSec model={model} />)).toContain('이번에 열릴 조각: PR 1 · 첫 조각, PR 2')
+    expect(draw({ ...off, list: [row({ state: 'stop', next: null, why: '이유', open: [] })] }, <EntrustSec model={model} />)).not.toContain('이번에 열릴 조각')
+  })
+  it('시작할 때 끝나는 때를 고르고, 처음 값은 「모두 마치면」이다. 도는 중에는 정한 시각이 있을 때만 보인다', () => {
+    const html = draw({ ...off, list: [row()] }, <EntrustSec model={model} />), { until: _, ...rest } = span
+    expect(html).toMatch(/data-ui="끝나는 때".*<option value="all" selected="">모두 마치면 끝<\/option><option value="time">시각까지/)
+    expect(html).toContain('고른 것을 모두 마치면 끝납니다')
+    expect(html).not.toContain('8시')
+    expect(html).not.toContain('끝나는 시각')
+    expect(draw({ ...off, run: { ...span, now: null, hold: null } }, <EntrustSec model={model} />)).toContain('까지 새 조각을')
+    expect(draw({ ...off, run: { ...rest, now: null, hold: null } }, <EntrustSec model={model} />)).not.toContain('까지 새 조각을')
   })
   it('끝나면 한 장으로 보고하고, 읽기 전에는 내 차례다 (C7)', () => {
     const report = { ...span, to: '2026-01-01T22:00:00Z', why: '모두 마침', read: false,

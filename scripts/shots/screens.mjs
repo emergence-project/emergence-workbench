@@ -321,7 +321,8 @@ export const DEFAULT_SCREENS = [
   ['docs-home', '#/docs', '승인할 글'],
   // 개발 현황 · 할 일 · 물음 한 장 (PR 2b)
   ['docs-status', '#/docs/status', '개발 현황 갈래'],
-  // 맡긴 명세 (명세 137 PR 2): 도는 중과 끝난 뒤의 보고. 답은 app-docs.mjs entrustReply
+  // 맡긴 명세 (명세 137 PR 2): 시작하기 전, 도는 중과 끝난 뒤의 보고. 답은 app-docs.mjs entrustReply
+  ['docs-entrust-start', '#/docs/status', '끝나는 때'],
   ['docs-entrust-run', '#/docs/status', '맡긴 명세 지금'],
   ['docs-entrust-report', '#/docs/status', '맡긴 명세의 보고'],
   ['docs-status-text', '#/docs/status', '받는 글 원문', '[data-ui="에이전트가 받는 글"] button'],
@@ -706,6 +707,7 @@ export const PHONE_SCREENS = [
   ['phone-docs-entry', '#/settings/update', '앱 문서 열기'],
   ['phone-docs', '#/settings/update', '승인할 글', '[data-ui="앱 문서 열기"]'],
   ['phone-docs-status', '#/docs/status', '개발 현황 갈래'],
+  ['phone-docs-entrust-start', '#/docs/status', '끝나는 때'],
   ['phone-docs-entrust-report', '#/docs/status', '맡긴 명세의 보고'],
   ['phone-docs-todo', '#/docs/todo/21', '할 일 글'],
   ['phone-docs-ask', '#/docs/ask/23%23Q1', '선택지'],

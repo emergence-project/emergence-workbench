@@ -33,11 +33,11 @@ export async function mainCi(gh: RepoGh, root: string): Promise<'ok' | 'fail' | 
  * 앱 저장소에 PR을 여는 관리자 앱에서만 켠다 (routes/appDocs.ts의 고치기와 같은 조건). 앱 문서의 목록은 화면이 받는 답을 그대로 쓴다:
  * 사용자가 방금 승인을 취소했거나 고쳐 저장한, 아직 합치지 않은 것까지 얹혀 있다. 열린 PR과 하는 일은 여기서 따로 읽는다
  */
-export function registerAppEntrust(app: FastifyInstance, ctx: RouteContext, work: AppWork | undefined): Entrust | undefined {
+export function registerAppEntrust(app: FastifyInstance, ctx: RouteContext, work: AppWork | undefined, gh: RepoGh = realGh): Entrust | undefined {
   const { opts } = ctx, root = opts.appRepo?.root
   if (!root || !work || opts.sandbox || outsideApp(opts)) return undefined
   return registerEntrust(app, ctx, {
-    docs: appDocsReader({ root, admin: true, gh: realGh }), root, gh: realGh,
+    docs: appDocsReader({ root, admin: true, gh }), root, gh,
     list: async () => { const r = await innerCall(app, ctx, 'GET', '/api/app-docs'); if (r.statusCode !== 200) throw new Error(t('앱 문서를 읽지 못함', 'the app documents could not be read')); return AppDocs.parse(r.json()) },
     refresh: () => withRepoLock(root, () => git(root, ['fetch', 'origin', 'main'])),
   })
@@ -64,8 +64,8 @@ export function registerEntrust(app: FastifyInstance, ctx: RouteContext, o: { do
   app.put('/api/entrust', replies(C.EntrustState), async (req): Promise<C.EntrustState> => { user(req); return runner.set(parseBody(C.EntrustListBody, req.body).list) })
   app.post('/api/entrust/act', replies(C.EntrustState), async (req): Promise<C.EntrustState> => {
     user(req)
-    const { act } = parseBody(C.EntrustActBody, req.body)
-    return act === 'start' ? runner.start() : act === 'stop' ? runner.stop() : runner.readReport()
+    const { act, until } = parseBody(C.EntrustActBody, req.body)
+    return act === 'start' ? runner.start(until) : act === 'stop' ? runner.stop() : runner.readReport()
   })
   repeat(app, { first: 30_000, every: 60_000, run: () => runner.tick(), onError: (e) => console.warn(`맡긴 명세: ${e instanceof Error ? e.message : String(e)}`) })
   return runner

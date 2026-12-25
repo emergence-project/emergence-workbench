@@ -5,7 +5,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { accountKindOf, type KindRow } from '@rw/core'
-import { claudeAccountsApi, codexAccountsApi, type AccountKind, type ClaudeAccounts } from './api'
+import { claudeAccountsApi, codexAccountsApi, type AccountKind, type ClaudeAccountRow, type ClaudeAccounts } from './api'
 import { accountLabel, KIND_ACCOUNT, useAgentAccounts } from './ClaudeAccountsSettings'
 import { t } from './i18n'
 import { qk } from './queries'
@@ -15,6 +15,9 @@ const API = { claude: claudeAccountsApi, codex: codexAccountsApi }
 const KEY = { claude: qk.claudeAccounts, codex: qk.codexAccounts }
 export const ACCOUNT_KINDS: AccountKind[] = ['claude', 'codex']
 export const ACCOUNT_NAME: Record<AccountKind, string> = { claude: 'Claude', codex: 'Codex' }
+
+/** 고르기 상자의 계정 줄. 쓴 만큼 돈을 낼 수 있는 계정이면 그렇게 적는다 (고르는 것은 사용자만) */
+export const pickLabel = (a: ClaudeAccountRow) => `${accountLabel(a)}${a.cost ? t(' · 돈이 들 수 있음', ' · may cost money') : ''}`
 
 /** 고르지 않은 종류가 따르는 곳의 이름 */
 export const followName = (r: KindRow) => (r === 'sub' ? t('맡은 일을 따름', 'Its task') : r === 'record' ? t('프로젝트를 따름', 'Project') : t('기본을 따름', 'Default'))
@@ -49,7 +52,7 @@ export function RolePick({ s, role: row, name, pick }: { s: ClaudeAccounts; role
   return (
     <Select className="set-select" data-ui="계정 고르기" value={on} aria-label={name} onChange={(e) => pick(e.target.value)}>
       {role !== 'base' && <option value={KIND_ACCOUNT}>{followName(role)}</option>}
-      {s.accounts.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
+      {s.accounts.map((a) => <option key={a.id} value={a.id}>{pickLabel(a)}</option>)}
     </Select>
   )
 }

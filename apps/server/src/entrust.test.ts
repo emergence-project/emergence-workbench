@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { AppDoc } from '@rw/core/contract/appDocs'
-import { Entrust, LIMITS, nextHour, STOP_HOUR, type EntrustChats, type UnitLook } from './entrust.js'
+import { Entrust, LIMITS, type EntrustChats, type UnitLook } from './entrust.js'
 
 const MIN = 60_000, P = (n: number) => `.agents/specs/${n}-s.md`
 type State = 'wait' | 'open' | 'merged'
@@ -12,7 +12,7 @@ interface Spec { units: Record<string, State>; paths?: string[]; asks?: string[]
 interface Look extends Partial<Omit<UnitLook, 'chat'>> { spec: string; unit: string }
 
 let dir: string, at: number, specs: Record<number, Spec>, chats: Map<string, Look>, said: [string, string][], quiet: [string, string | undefined][], reviews: Map<string, { running: boolean; found: string[]; error?: string }>
-let bad: { approved?: boolean; changedSections?: string[] }, github: boolean, main: 'ok' | 'fail' | 'unknown', account: { id: string } | { why: string }, risk: 'yes' | 'no' | 'unread', openFails: number, runner: Entrust, used: number, marks: Map<string, string>, paid: Map<string | undefined, { why: string; asking?: true }>, sayFails: number, refreshed: number, stopHour: number | null | undefined
+let bad: { approved?: boolean; changedSections?: string[] }, github: boolean, main: 'ok' | 'fail' | 'unknown', account: ReturnType<EntrustChats['account']>, risk: 'yes' | 'no' | 'unread', openFails: number, runner: Entrust, used: number, marks: Map<string, string>, paid: Map<string | undefined, { why: string; asking?: true }>, sayFails: number, refreshed: unknown[], released: string[], all: number, reads: number
 const opened = () => [...chats.values()].map((c) => `${c.spec.match(/\d+/)![0]} ${c.unit}`)
 const port: EntrustChats = {
   open: async ({ spec, unit }, _text, _account, run) => {
@@ -25,7 +25,9 @@ const port: EntrustChats = {
   },
   mine: ({ spec, unit }, run) => [...chats].find(([id, c]) => c.spec === spec && c.unit === unit && marks.get(id) === run)?.[0],
   paid: (id) => paid.get(id),
-  refresh: () => { refreshed++ },
+  refresh: (who) => { refreshed.push(who) },
+  release: (id) => { released.push(id) },
+  quietAll: () => { all++ },
   look: async (id) => { const { spec: _s, unit: _u, ...l } = chats.get(id)!; return { chat: id, state: 'idle', ...l } },
   say: (id, _line, prompt) => { if (sayFails > 0) { sayFails--; throw new Error('보내지 못함') } said.push([id, prompt]) },
   risk: async () => risk,
@@ -41,15 +43,16 @@ const docs = () => Object.entries(specs).map(([n, s]) => ({
   course: { units: Object.entries(s.units).map(([u, state]) => ({ units: [u], name: null, title: null, pr: state === 'wait' ? null : 900, state })), judgments: (s.judged ?? []).map((id) => ({ id, text: `물음 ${id}`, decided: '이렇게', grounds: [] })), lost: [], branches: [] },
 } as unknown as AppDoc))
 const make = () => new Entrust({
-  file: path.join(dir, 'entrusted.json'), chats: () => port, now: () => at, ...(stopHour !== undefined && { stopHour }), mainCi: async () => main,
+  file: path.join(dir, 'entrusted.json'), chats: () => port, now: () => at, mainCi: async () => main,
   docs: async () => ({ docs: docs(), overlaps: () => ({ mine: [], rows: [] }) }),
-  fresh: async () => { if (!github) throw new Error('no network'); return { docs: docs(), overlaps: () => ({ mine: [], rows: [] }) } },
+  fresh: async () => { reads++; if (!github) throw new Error('no network'); return { docs: docs(), overlaps: () => ({ mine: [], rows: [] }) } },
 })
 const minutes = async (n: number) => { for (let i = 0; i < n; i++) { at += MIN; await runner.tick() } }
 /** 그 조각이 합쳐졌다: 대화와 main의 명세가 함께 바뀐다 */
 const merge = (id: string, number = 900) => { const c = chats.get(id)!; c.merged = { number, sha: `sha${number}` }; specs[Number(c.spec.match(/\d+/)![0])]!.units[c.unit.slice(3)] = 'merged' }
 const set = (id: string, l: Partial<UnitLook>) => Object.assign(chats.get(id)!, l)
 const begin = async (...n: number[]) => { await runner.set(n.map(P)); await runner.start(); await minutes(1) }
+const until = (hours: number) => new Date(at + hours * 60 * MIN).toISOString()
 const run = async () => (await runner.state()).run!
 const report = async () => (await runner.state()).report!
 
@@ -57,7 +60,7 @@ beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'entrust-'))
   at = new Date(2026, 0, 5, 23, 0).getTime()
   specs = { 1: { units: { 1: 'wait', 2: 'wait' } }, 2: { units: { 1: 'wait' } } }
-  chats = new Map(); said = []; quiet = []; reviews = new Map(); github = true; main = 'ok'; account = { id: 'default' }; risk = 'no'; openFails = 0; used = 10; marks = new Map(); paid = new Map(); sayFails = 0; refreshed = 0; stopHour = undefined; bad = {}
+  chats = new Map(); said = []; quiet = []; reviews = new Map(); github = true; main = 'ok'; account = { id: 'default' }; risk = 'no'; openFails = 0; used = 10; marks = new Map(); paid = new Map(); sayFails = 0; refreshed = []; released = []; all = 0; reads = 0; bad = {}
   runner = make()
 })
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
@@ -73,7 +76,7 @@ describe('차례대로 맡기기', () => {
     expect(opened()).toEqual(['1 PR 1', '1 PR 2', '2 PR 1'])
     // 남은 조각이 없으면 스스로 멈추고 보고한다 (C7)
     expect(await run()).toBeNull()
-    expect(await report()).toMatchObject({ why: '고른 명세를 모두 마침', read: false, left: [] })
+    expect(await report()).toMatchObject({ why: '모두 마침', read: false, left: [] })
     expect((await report()).merged.map((m) => [m.unit, m.pr, m.sha])).toEqual([['PR 1', 900, 'sha900'], ['PR 2', 900, 'sha900'], ['PR 1', 900, 'sha900']])
     await minutes(5)
     expect(chats.size).toBe(3)
@@ -102,9 +105,9 @@ describe('차례대로 맡기기', () => {
     await minutes(5)
     expect(chats.size).toBe(0)
     expect((await run()).hold).toContain('GitHub를 읽지 못함')
-    github = true; main = 'fail'; await minutes(5)
+    github = true; main = 'fail'; await minutes(11)
     expect((await run()).hold).toContain('main의 검사가 실패')
-    main = 'ok'; account = { why: '쓸 수 있는 계정이 없음' }; await minutes(5)
+    main = 'ok'; account = { why: '쓸 수 있는 계정이 없음' }; await minutes(20)
     expect(chats.size).toBe(0)
     account = { id: 'default' }; await minutes(1)
     expect(opened()).toEqual(['1 PR 1'])
@@ -226,11 +229,32 @@ describe('돈 (H1 · M3)', () => {
     expect(said).toEqual([])
     expect(quiet).toContainEqual(['c3', 'turn'])
   })
-  it('도는 동안 계정을 새로 읽는다. 돌지 않으면 읽지 않는다 (H2)', async () => {
+  it('필요한 계정만 새로 읽는다: 조각을 열기 앞, 도는 대화, 검토 앞. 돌지 않거나 한도를 기다리면 읽지 않는다 (H2)', async () => {
     await minutes(3)
-    expect(refreshed).toBe(0)
-    await begin(1); await minutes(2)
-    expect(refreshed).toBe(4)
+    expect(refreshed).toEqual([])
+    await begin(1)
+    expect(refreshed).toEqual(['open', 'open'])
+    await minutes(1)
+    expect(refreshed.splice(0)).toEqual(['open', 'open', { chat: 'c1' }])
+    set('c1', { state: 'limit' }); await minutes(5)
+    expect(refreshed).toEqual([])
+    risk = 'yes'; set('c1', { state: 'idle', ci: 'passed', head: 'a' }); await minutes(1)
+    expect(refreshed).toEqual([{ chat: 'c1' }, 'review'])
+  })
+  it('도는 차례 중에 계정이 과금될 수 있게 되면 멈추고 남긴다. 확인하지 못한 것과 사용자가 연 차례는 멈추지 않는다', async () => {
+    specs = { 1: { units: { 1: 'wait' } }, 2: { units: { 1: 'wait' } }, 3: { units: { 1: 'wait' } } }
+    await begin(1, 2, 3)
+    paid.set('c1', { why: '확인하지 못함', asking: true }); await minutes(20)
+    set('c1', { byUser: true }); paid.set('c1', { why: '추가 사용량이 켜져 있음' }); await minutes(5)
+    expect((await run()).left).toEqual([])
+    chats.get('c1')!.byUser = undefined; await minutes(1)
+    expect(quiet).toContainEqual(['c1', 'turn'])
+    expect((await run()).left).toMatchObject([{ kind: 'stuck', why: expect.stringContaining('추가 사용량') }])
+    // 확인 예약을 기다리는 대화는 예약을 지운다
+    merge('c2'); await minutes(1)
+    set('c3', { state: 'rest' }); paid.set('c3', { why: '콘솔' }); await minutes(1)
+    expect(quiet).toContainEqual(['c3', undefined])
+    expect(said).toEqual([])
   })
 })
 
@@ -247,6 +271,77 @@ describe('한도 (C6)', () => {
     expect((await run()).left).toMatchObject([{ unit: 'PR 1', kind: 'stuck', why: expect.stringContaining('도구가 없습니다') }])
     // 막힌 명세의 뒤 조각이 아니라 다음 명세로 간다 (C14)
     expect(opened()).toEqual(['1 PR 1', '2 PR 1'])
+  })
+
+  it('커밋이 자꾸 바뀌어도 한 조각에 스무 번까지만 이어서 하라고 한다', async () => {
+    await begin(1, 2)
+    set('c1', { state: 'idle' })
+    for (let i = 0; i < 30 && opened().length < 2; i++) { set('c1', { head: `h${i}` }); await minutes(1) }
+    expect(said).toHaveLength(LIMITS.says + 1) // 끝의 하나는 정리하라는 말
+    expect((await run()).left).toMatchObject([{ kind: 'stuck', why: expect.stringContaining('20번') }])
+  })
+
+  it('연 뒤 24시간이 지나면 정리하게 한다. 한도와 사용자를 기다린 시간은 뺀다', async () => {
+    await begin(1)
+    const hours = async (n: number, l: Partial<UnitLook>) => { for (let i = 0; i < n; i++) { set('c1', { ...l, head: `${at}` }); await minutes(60) } }
+    set('c1', { state: 'limit' }); await minutes(30 * 60)
+    set('c1', { state: 'live', byUser: true }); await minutes(30 * 60)
+    chats.get('c1')!.byUser = undefined
+    // CI를 한 시간씩 기다리고 잠깐 고치기를 되풀이한다
+    for (let i = 0; i < 23; i++) { await hours(1, { state: 'rest' }); set('c1', { state: 'live' }); await minutes(1) }
+    expect(said).toEqual([])
+    await hours(1, { state: 'rest' })
+    expect(said).toHaveLength(1)
+    set('c1', { state: 'idle' }); await minutes(1)
+    expect((await report()).left[0]!.why).toContain('24시간')
+  })
+
+  it('멈춘 동안은 GitHub를 5분에서 15분까지 뜸하게 읽고, 24시간이 지나면 보고를 내고 끝낸다', async () => {
+    main = 'fail'
+    await begin(1)
+    await minutes(60)
+    expect(reads).toBe(6) // 0 · 5 · 15 · 30 · 45 · 60분
+    await minutes(12 * 60)
+    github = false; await minutes(11 * 60 + 20) // 이유가 바뀌어도 이어서 센다
+    expect(await run()).toBeNull()
+    expect(await report()).toMatchObject({ why: expect.stringMatching(/24시간 동안.*GitHub/), merged: [], left: [] })
+  })
+
+  it('앞의 일이 합쳐지기를 기다리는 동안에도 뜸하게 보고, 차례를 바꾸면 바로 본다. 24시간이 지나면 끝낸다', async () => {
+    specs[1]!.units[1] = 'open'
+    await begin(1)
+    await minutes(20 * 60)
+    expect(reads).toBeLessThan(20 * 4 + 5)
+    expect((await run()).hold).toContain('합쳐지기를')
+    await runner.set([P(1), P(2)]); await minutes(1)
+    expect(opened()).toEqual(['2 PR 1'])
+    merge('c1'); await minutes(24 * 60 + 30)
+    expect(await run()).toBeNull()
+    expect((await report()).why).toMatch(/^2개를 남기고 끝남 · 24시간 동안.*합쳐지기를/)
+  })
+
+  it('쓸 계정이 없어 멈췄으면 GitHub를 다시 읽지 않고 계정만 보다가, 풀리면 바로 연다', async () => {
+    account = { why: '확인하지 못함', asking: true }
+    await begin(1); await minutes(2)
+    expect(reads).toBe(1)
+    expect(refreshed.length).toBeGreaterThan(3)
+    account = { id: 'default' }; await minutes(1)
+    expect(opened()).toEqual(['1 PR 1'])
+  })
+
+  it('사용자가 대화에서 말한 뒤 10분은 이어서 하라고 하지 않는다', async () => {
+    await begin(1)
+    set('c1', { state: 'idle', talked: at }); await minutes(9)
+    expect(said).toEqual([])
+    await minutes(1)
+    expect(said).toHaveLength(1)
+  })
+
+  it('하던 조각은 다음 조각의 물음이나 겹침 때문에 남기지 않는다', async () => {
+    await begin(1)
+    specs[1]!.asks = ['PR 2를 어느 쪽으로?', '어느 조각인지 말하지 않은 물음']; await minutes(3)
+    expect((await run()).now).toMatchObject({ chat: 'c1' })
+    expect((await run()).left).toEqual([])
   })
 
   it('일한 시간만 센다: 사용량 한도를 기다린 시간은 빼고 네 시간이면 정리하게 한다', async () => {
@@ -283,28 +378,37 @@ describe('한도 (C6)', () => {
     expect(await report()).toMatchObject({ why: expect.stringContaining('잇달아 막혀'), left: [{ why: expect.stringContaining('거듭 걸림') }, { why: expect.stringContaining('파일을 지울까요?') }, {}] })
   })
 
-  it('아침 8시가 지나면 새 조각을 열지 않고, 하던 조각은 마친다', async () => {
-    expect(STOP_HOUR).toBe(8)
-    expect(new Date(nextHour(at, 8)).getHours()).toBe(8)
-    await begin(1)
-    at = new Date(2026, 0, 6, 8, 5).getTime()
-    await minutes(10)
+  it('「시각까지」: 그 시각이 지나면 새 조각을 열지 않고, 하던 조각은 한도를 기다려서라도 마친다', async () => {
+    await runner.set([P(1)])
+    await expect(runner.start(until(-1))).rejects.toThrow('이미 지났')
+    await runner.start(until(2)); await minutes(1)
+    expect((await run()).until).toBe(new Date(at - MIN + 120 * MIN).toISOString())
+    set('c1', { state: 'limit' }); await minutes(180)
     expect((await run()).now).toMatchObject({ chat: 'c1' })
     merge('c1'); await minutes(1)
     expect(chats.size).toBe(1)
-    expect(await report()).toMatchObject({ why: expect.stringContaining('8시가 지나'), merged: [{ unit: 'PR 1' }] })
+    expect(await report()).toMatchObject({ why: '1개를 남기고 끝남 · 정한 시각이 됨', merged: [{ unit: 'PR 1' }], left: [] })
   })
 
-  it('끝나는 때를 두지 않으면 아침이 지나도 돌고, 한도도 계속 기다린다', async () => {
-    stopHour = null; runner = make()
-    await begin(1)
-    expect((await run()).until).toBeUndefined()
-    expect((await runner.state()).stopHour).toBeNull()
-    set('c1', { state: 'limit' })
-    at = new Date(2026, 0, 6, 9, 0).getTime(); await minutes(5)
-    expect((await run()).left).toEqual([])
+  it('「시각까지」여도 모두 마치면 먼저 끝난다. 마지막 조각을 마친 때가 그 시각 뒤여도 「모두 마침」이다', async () => {
+    await runner.set([P(2)]); await runner.start(until(9)); await minutes(1)
     merge('c1'); await minutes(1)
-    expect(opened()).toEqual(['1 PR 1', '1 PR 2'])
+    expect(await report()).toMatchObject({ why: '모두 마침' })
+    specs[1] = { units: { 1: 'wait' } }
+    await runner.set([P(1)]); await runner.start(until(1)); await minutes(90)
+    merge('c2'); await minutes(1)
+    expect(await report()).toMatchObject({ why: '모두 마침', merged: [{ spec: P(1) }] })
+  })
+
+  it('처음 값은 「모두 마치면」이다: 며칠이 지나도 돌고, 막힌 조각은 남기고 나머지를 마친 뒤 남긴 수와 함께 끝난다', async () => {
+    await begin(1, 2)
+    expect((await run()).until).toBeUndefined()
+    set('c1', { state: 'limit' }); await minutes(50 * 60)
+    expect((await run()).left).toEqual([])
+    set('c1', { state: 'stuck' }); await minutes(1)
+    merge('c2'); await minutes(1)
+    // 남긴 PR 1과 그 뒤의 PR 2
+    expect(await report()).toMatchObject({ why: '2개를 남기고 끝남 · 남은 것은 모두 사용자를 기다림', merged: [{ spec: P(2) }], left: [{ spec: P(1), unit: 'PR 1' }] })
   })
 
   it('말을 보내지 못한 것도 세 번에 센다 (L6)', async () => {
@@ -334,7 +438,7 @@ describe('한도 (C6)', () => {
   it('조각을 세 번 열지 못하면 남긴다', async () => {
     openFails = 3
     await begin(1, 2)
-    await minutes(3)
+    await minutes(16)
     expect((await run()).left).toMatchObject([{ spec: P(1), chat: null, why: expect.stringContaining('gh failed') }])
     expect(opened()).toEqual(['2 PR 1'])
   })
@@ -386,6 +490,16 @@ describe('합치기', () => {
     expect(quiet.filter(([, stop]) => stop)).toEqual([])
   })
 
+  it('검토가 두 시간 안에 끝나지 않으면 합치기를 막는 보류를 풀고 남긴다', async () => {
+    risk = 'yes'
+    await begin(1)
+    set('c1', { state: 'idle', ci: 'passed', head: 'a', pr: 7 }); await minutes(100)
+    expect(released).toEqual([])
+    await minutes(25)
+    expect(released).toEqual(['c1'])
+    expect((await report()).left).toMatchObject([{ kind: 'merge', why: expect.stringContaining('끝나지 않음') }])
+  })
+
   it('검토의 지적을 두 번 고쳤는데도 남으면 그것을 적고 남긴다. 실패한 검토도 적는다', async () => {
     risk = 'yes'
     await begin(1, 2)
@@ -408,7 +522,7 @@ describe('모두 멈추기와 보고', () => {
     await minutes(3)
     runner = make(); await minutes(3)
     expect(opened()).toEqual(['1 PR 1'])
-    expect(await runner.state()).toMatchObject({ run: null, report: { why: '사용자가 모두 멈춤', left: [{ kind: 'user' }] } })
+    expect(await runner.state()).toMatchObject({ run: null, report: { why: '3개를 남기고 끝남 · 사용자가 모두 멈춤', left: [{ kind: 'user' }] } })
     await expect(runner.stop()).rejects.toThrow('돌고 있지')
   })
 
@@ -425,6 +539,7 @@ describe('모두 멈추기와 보고', () => {
     const file = path.join(dir, 'entrusted.json')
     fs.writeFileSync(file, JSON.stringify({ list: [P(1)], run: { from: 1 } }))
     runner = make(); await minutes(2)
+    expect(all).toBe(1) // 맡긴 대화의 이어 가기와 확인 예약을 한 번 끈다
     expect(await runner.state()).toMatchObject({ run: null, list: [{ path: P(1) }], report: { why: expect.stringContaining('읽지 못함'), read: false } })
     expect(fs.readFileSync(`${file}.unread`, 'utf8')).toContain('"from":1')
     expect(chats.size).toBe(0)

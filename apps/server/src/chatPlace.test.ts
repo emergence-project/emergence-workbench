@@ -449,13 +449,13 @@ describe('대화를 서버에서', () => {
     expect(here.place).toBeUndefined()
     expect(calls.length).toBe(n)
     // 대화 종류별 계정은 서버에
-    await app.inject({ method: 'POST', url: '/api/claude-accounts/roles', payload: { role: 'feedback', id: 'a1b2c3' } })
+    await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'POST', url: '/api/claude-accounts/roles', payload: { role: 'feedback', id: 'a1b2c3' } })
     expect(calls.find((c) => c.method === 'POST')).toMatchObject({ url: 'https://studio.example.ts.net/api/claude-accounts/roles', body: { role: 'feedback', id: 'a1b2c3' } })
     // 서버에 닿지 않으면 이 맥 목록과 그 까닭
     up = false
     const away = (await app.inject({ method: 'GET', url: '/api/claude-accounts' })).json()
     expect(away.place.error).toContain('연결 거부')
-    expect((await app.inject({ method: 'POST', url: '/api/claude-accounts/roles', payload: { role: 'feedback', id: 'a1b2c3' } })).statusCode).toBe(503)
+    expect((await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'POST', url: '/api/claude-accounts/roles', payload: { role: 'feedback', id: 'a1b2c3' } })).statusCode).toBe(503)
     await app.close()
   })
 

@@ -17,7 +17,40 @@ import type { AccountKey } from './nextAccounts.js'
 /** 추가 사용량의 답은 GO_FRESH_MS 동안만 믿으므로, 도는 동안은 그 앞에 새로 읽는다 */
 const READ_MS = GO_FRESH_MS - 3 * 60_000
 
+/** 검토의 다음 물음 앞에서 그 계정을 새로 읽기를 기다리는 시간 */
+const SIDE_MS = 60_000
+
 export abstract class EntrustedChats extends ConfirmChats {
+  /** 독립 검토의 물음마다 앞에서 돈을 다시 본다: 찾기와 확인 사이에 몇 분이 지난다. 검토의 코드는 고위험 파일이라 물음의 길에서 막는다 */
+  constructor(...[deps, ledger]: ConstructorParameters<typeof ConfirmChats>) {
+    const runner = new Proxy(deps.runner, {
+      get: (r, k, self) => {
+        const side = r.side
+        if (k !== 'side' || !side) return Reflect.get(r, k, self)
+        return async (o: Parameters<typeof side>[0]) => { await this.sideOk(o.cwd); return side(o) }
+      },
+    })
+    // 펼쳐 복사하면 그때그때 읽는 칸(limit)이 굳는다
+    super(new Proxy(deps, { get: (d, k) => (k === 'runner' ? runner : Reflect.get(d, k)) }), ledger)
+  }
+  private async sideOk(cwd: string | undefined): Promise<void> {
+    if (![...this.unitReviews].some(([id, r]) => r.running && this.chats.get(id)?.worktree === cwd)) return
+    const from = Date.now()
+    let no = this.entrust.paid()
+    while (no?.asking && Date.now() - from < SIDE_MS) {
+      this.entrust.refresh('review')
+      await new Promise((r) => setTimeout(r, 500).unref())
+      no = this.entrust.paid()
+    }
+    if (no) throw new Error(no.why)
+  }
+  /** 맡긴 조각의 대화는 돈이 들 수 있는 계정으로 깨우지 않는다 */
+  protected override alarmBar(c: Stored): string | null | undefined {
+    const no = c.entrust && this.entrust.paid(c.id)
+    if (no?.asking) { this.entrust.refresh({ chat: c.id }); return null }
+    return no?.why
+  }
+
   private readonly unitReviews = new Map<string, { running: boolean; found: string[]; error?: string }>()
   /** 맡긴 조각의 독립 검토가 끝났나: 결과는 entrust.ts가 읽으므로 중앙을 깨우지 않는다 */
   protected takesReview(c: Stored, found: string[], error?: string): boolean {
@@ -39,9 +72,10 @@ export abstract class EntrustedChats extends ConfirmChats {
           : LIVE.has(c.state) || c.pending?.length || c.tasks || c.wrap ? 'live'
             : wait?.state === 'failed' && c.state === 'error' ? 'stuck'
               : pendingAlarm(c) || ci === 'pending' ? 'rest' : 'idle'
+    const talked = c.typedTurn && state === 'idle' ? Math.max(...c.items.map((x) => Date.parse(x.at)).filter(Number.isFinite)) : -Infinity
     const away = c.archived ? 'archived' as const : c.machine ? 'machine' as const : undefined
     return {
-      chat: id, state, ...(away && { away }), ...(c.typedTurn && (state === 'live' || state === 'card') && { byUser: true as const }), ...(c.merged && c.pr && { merged: { number: c.pr.number, sha: c.merged === 'merged' ? '' : c.merged } }), ...(c.pr && { pr: c.pr.number }), ...(ci && { ci }),
+      chat: id, state, ...(away && { away }), ...(c.typedTurn && (state === 'live' || state === 'card') && { byUser: true as const }), ...(talked > 0 && { talked }), ...(c.merged && c.pr && { merged: { number: c.pr.number, sha: c.merged === 'merged' ? '' : c.merged } }), ...(c.pr && { pr: c.pr.number }), ...(ci && { ci }),
       ...(c.snap && { head: c.snap.head }), ...(card?.tool === `${MCP}${APP_MERGE}` && { mergeCard: true }), ...(state === 'stuck' ? wait?.summary && { last: wait.summary } : last && { last }),
     }
   }
@@ -53,7 +87,6 @@ export abstract class EntrustedChats extends ConfirmChats {
   }
   /** 독립 검토가 도는 계정: 대화의 계정이 아니라 기본 계정이다 (agentRunner.ts sideAnswer의 claudeEnv) */
   private reviewAccount(): AccountKey { return { kind: 'claude', id: this.deps.accounts?.claude?.base() ?? DEFAULT_ACCOUNT } }
-  private askedAt = 0
 
   readonly entrust: EntrustChats = {
     open: async ({ spec, unit }, text, account, run) => {
@@ -68,11 +101,12 @@ export abstract class EntrustedChats extends ConfirmChats {
       const why = this.next_.whyOwn(a)
       return why === undefined ? undefined : { why, ...(this.next_.unread(a) && { asking: true as const }) }
     },
-    refresh: () => {
-      const all = [...this.unitAccounts(), this.reviewAccount()], at = Date.now()
-      // 읽지 못해 미뤄 둔 계정도 다시 읽게 하되, 읽기마다 Claude Code를 띄우므로 이따금만
-      if (at - this.askedAt >= GO_FRESH_MS / 4 && all.some((a) => this.next_.unread(a))) { this.askedAt = at; this.next_.askSoon(all) }
-      this.deps.accounts?.claude?.refreshLimits(this.deps.runner.usage, undefined, READ_MS)
+    refresh: (who) => {
+      const at = Date.now(), chat = typeof who === 'object' ? this.accountKey(this.must(who.chat)) : undefined
+      // 다 쓴 계정은 다시 차는 때까지 읽지 않는다
+      const all = who === 'open' ? this.unitAccounts().filter((a) => this.next_.room(a, a.upTo) || !((this.next_.freeAt(a, a.upTo) ?? 0) > at)) : who === 'review' ? [this.reviewAccount()] : chat ? [chat] : []
+      const ids = all.filter((a) => a.kind === 'claude').map((a) => a.id)
+      if (ids.length) this.deps.accounts?.claude?.refreshLimits(this.deps.runner.usage, undefined, READ_MS, undefined, ids)
     },
     look: async (id) => this.unitLook(id),
     say: (id, line, prompt) => {
@@ -92,6 +126,8 @@ export abstract class EntrustedChats extends ConfirmChats {
       try { await start } catch (e) { this.unitReviews.delete(id); throw e }
     },
     reviewed: (id) => this.unitReviews.get(id),
+    release: (id) => { if (this.unitReviews.get(id)?.running && this.held(id)) this.hold(id, false) },
+    quietAll: () => { for (const c of [...this.chats.values()]) if (c.entrust && !c.typedTurn) this.entrust.quiet(c.id) },
     quiet: (id, stop) => {
       const c = this.chats.get(id)
       if (!c) return
@@ -102,9 +138,9 @@ export abstract class EntrustedChats extends ConfirmChats {
     },
     account: () => {
       const all = this.unitAccounts()
-      const why = all.map((a) => this.next_.whyOwn(a) ?? this.next_.why(a) ?? (this.next_.room(a, a.upTo) ? undefined : t(`${a.upTo}%까지 썼거나 한도에 걸림`, `used up to ${a.upTo}% or at its limit`)))
+      const why = all.map((a) => (this.next_.room(a, a.upTo) ? this.next_.whyOwn(a) ?? this.next_.why(a) : t(`${a.upTo}%까지 썼거나 한도에 걸림`, `used up to ${a.upTo}% or at its limit`)))
       const i = why.indexOf(undefined)
-      return i < 0 ? { why: t(`쓸 수 있는 계정이 없음 (${all.map((a, n) => `${this.next_.name(a)}: ${why[n]}`).join(' · ')})`, `No account can be used (${all.map((a, n) => `${this.next_.name(a)}: ${why[n]}`).join(' · ')})`) } : { id: all[i]!.id }
+      return i < 0 ? { why: t(`쓸 수 있는 계정이 없음 (${all.map((a, n) => `${this.next_.name(a)}: ${why[n]}`).join(' · ')})`, `No account can be used (${all.map((a, n) => `${this.next_.name(a)}: ${why[n]}`).join(' · ')})`), ...(all.some((a) => this.next_.room(a, a.upTo) && this.next_.unread(a)) && { asking: true as const }) } : { id: all[i]!.id }
     },
     usage: () => this.unitAccounts().flatMap((a) => { const used = this.next_.used(a); return used === undefined ? [] : [{ id: a.id, name: this.next_.name(a), used }] }),
   }

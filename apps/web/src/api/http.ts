@@ -83,8 +83,10 @@ export async function json<T>(res: Response): Promise<T> {
 
 export const enc = encodeURIComponent
 
+/** x-rw-screen = 화면에서 사용자가 한 일 (서버 routes/claudeAccounts.ts byUser). 증거가 아니라, 앱의 에이전트 도구와 가르는 표시다 */
+export const BY_USER = { 'x-rw-screen': '1' }
 export const send = (method: string, body: unknown): RequestInit => ({
   method,
-  headers: { 'content-type': 'application/json' },
+  headers: { 'content-type': 'application/json', ...BY_USER },
   body: JSON.stringify(body),
 })

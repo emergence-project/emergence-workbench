@@ -66,8 +66,8 @@ export class NextAccounts {
   /** 목록과 more 가운데 추가 사용량 · 크레딧을 다시 물어야 하는 계정 */
   private stales(more: readonly AccountKey[]): AccountKey[] { return this.o.sample ? [] : [...this.list_, ...more].filter((a) => !!this.book?.[a.kind]?.extraStale(a.id, GO_FRESH_MS)) }
   stale(more: readonly AccountKey[]): boolean { return this.stales(more).length > 0 }
-  /** 이 계정의 추가 사용량 · 크레딧을 새로 읽어야 하나 (목록의 다른 계정은 보지 않는다) */
-  unread(a: AccountKey): boolean { return !this.o.sample && !!this.book?.[a.kind]?.extraStale(a.id, GO_FRESH_MS) }
+  /** 이 계정의 추가 사용량 · 크레딧만 새로 읽으면 쓸 수 있나. 콘솔 · API 키처럼 읽어도 풀리지 않으면 아니다 */
+  unread(a: AccountKey): boolean { const b = this.book?.[a.kind]; return !this.o.sample && !!b?.extraStale(a.id, GO_FRESH_MS) && b.paid(a.id, GO_FRESH_MS, 'off') === undefined }
   /** 그 계정들을 다음 refreshLimits에서 바로 읽게 한다 */
   askSoon(more: readonly AccountKey[]): void { for (const a of this.stales(more)) this.book?.[a.kind]?.askSoon(a.id) }
   /** 콘솔처럼 쓴 만큼 돈을 내는 계정으로 확인됨 */

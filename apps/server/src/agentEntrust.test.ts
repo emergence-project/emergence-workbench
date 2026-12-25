@@ -3,18 +3,14 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { DEFAULT_AGENT_SETTINGS } from '@rw/core'
-import Fastify from 'fastify'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CentralChats } from './agentCentral.js'
 import type { AgentRunner, RunEvent } from './agentChats.js'
-import type { SendBody } from './agentChatsBase.js'
-import type { AppDocsReader } from './appDocs.js'
+import type { SendBody, Stored } from './agentChatsBase.js'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
 import { saveClaudeLimits, setLimitsFile, type ExtraUsage, type Limits } from './agentLimits.js'
 import { ClaudeAccounts } from './claudeAccounts.js'
 import { NextAccounts } from './nextAccounts.js'
-import { mainCi, registerEntrust } from './routes/entrust.js'
-import type { RouteContext } from './routes/context.js'
 
 const SPEC = '.agents/specs/5-s.md'
 let dir: string, chats: CentralChats, turns: string[], answers: string[], risky: boolean | Error, hold: Promise<void> | undefined
@@ -37,6 +33,7 @@ beforeEach(() => {
     risk: async () => { if (risky instanceof Error) throw risky; return risky ? { number: 41, head: 'h', files: ['src/a.ts'] } : undefined },
   }
   chats = new CentralChats({ dir: path.join(dir, 'chats'), runner, limit: 8, app, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, settings: () => DEFAULT_AGENT_SETTINGS })
+  chats.entrust.paid = () => undefined // 계정은 아래의 「계정」에서 본다
 })
 afterEach(() => { chats.stopAll(); fs.rmSync(dir, { recursive: true, force: true }) })
 const open = async () => (await chats.entrust.open({ spec: SPEC, unit: 'PR 1' }, '맡아 주세요', 'default', 'r1')).chat
@@ -82,7 +79,10 @@ describe('조각의 대화', () => {
     hold = new Promise((r) => { free = r })
     chats.send(id, { text: '이것도 봐 줘', typed: true } as SendBody); await state(id, 'live')
     expect(await chats.entrust.look(id)).toMatchObject({ byUser: true })
-    free()
+    expect(await chats.entrust.look(id)).not.toHaveProperty('talked')
+    const from = Date.now()
+    free(); await state(id, 'idle')
+    expect((await chats.entrust.look(id)).talked).toBeGreaterThan(from - 60_000)
   })
 
   it('고위험인지 읽는다. 읽지 못하면 아니라고 하지 않는다', async () => {
@@ -105,6 +105,31 @@ describe('조각의 대화', () => {
       await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toMatchObject({ running: false, error: '모델 오류' }))
     } finally { runner.side = async () => answers.shift() ?? '[]' }
     expect(wakes).not.toHaveBeenCalled()
+  })
+
+  it('검토의 두 번째 물음 앞에서도 돈을 본다: 그사이 과금될 수 있게 됐으면 묻지 않고 실패로 남긴다', async () => {
+    const id = await open()
+    await state(id, 'idle')
+    let no: { why: string } | undefined, asked = 0
+    chats.entrust.paid = () => no
+    runner.side = async () => { asked++; no = { why: '추가 사용량이 켜져 있음' }; return '버그 · src/a.ts:1 · 틀림' }
+    try {
+      await chats.entrust.review(id)
+      await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toMatchObject({ running: false, error: '추가 사용량이 켜져 있음' }))
+      expect(asked).toBe(1)
+    } finally { runner.side = async () => answers.shift() ?? '[]' }
+  })
+
+  it('끝나지 않는 검토의 보류를 풀면 합치기를 막지 않는다', async () => {
+    const id = await open()
+    await state(id, 'idle')
+    runner.side = () => new Promise(() => {})
+    try {
+      await chats.entrust.review(id)
+      await expect(chats.appMerge(id)).rejects.toThrow('보류')
+      chats.entrust.release(id)
+      await expect(chats.appMerge(id)).resolves.toMatchObject({ sha: expect.any(String) })
+    } finally { runner.side = async () => answers.shift() ?? '[]' }
   })
 
   it('중앙이 검토 중에 보류를 풀어도 끝난 것으로 보지 않는다 (L3)', async () => {
@@ -146,14 +171,53 @@ describe('계정 (H1 · H2 · M2)', () => {
     expect(many.entrust.paid()).toMatchObject({ asking: true })
     expect(reads).toBe(0)
     answer = () => ({ at: new Date().toISOString(), week: { used: 10 }, extra: 'off' })
-    many.entrust.refresh()
+    many.entrust.refresh('open')
     await vi.waitFor(() => expect(many.entrust.account()).toEqual({ id: 'default' }))
     expect(many.entrust.paid()).toBeUndefined()
   })
 
-  it('읽지 못한 계정은 다시 읽되 부를 때마다 읽지는 않는다', async () => {
-    for (let i = 0; i < 5; i++) { many.entrust.refresh(); await new Promise((r) => setTimeout(r, 5)) }
-    expect(reads).toBe(2) // 계정 둘을 한 번씩
+  it('필요한 계정만 읽고, 잇달아 두 번 읽지 못하면 쉰다', async () => {
+    for (let i = 0; i < 5; i++) { many.entrust.refresh('review'); await new Promise((r) => setTimeout(r, 5)) }
+    expect(reads).toBe(2)
+    // 다 쓴 계정은 다시 차는 때까지 읽지 않는다
+    next.markFull({ kind: 'claude', id: 'default' }, Date.now() + 3_600_000)
+    many.entrust.refresh('open'); await new Promise((r) => setTimeout(r, 5))
+    expect(reads).toBe(2)
+  })
+
+  it('읽어도 풀리지 않는 이유(API 키)는 새로 읽기를 기다리지 않는다', () => {
+    extra(home(), 'off', 10, 11 * 60_000); vi.stubEnv('ANTHROPIC_API_KEY', 'x')
+    expect(many.entrust.paid()).not.toHaveProperty('asking')
+  })
+
+  /** 맡긴 조각의 대화 하나 (계정은 기본) */
+  const unit = async () => {
+    const id = many.create({ rid: 'p', text: '일' }).id, c = Reflect.get(many, 'chats').get(id) as Stored
+    await vi.waitFor(() => expect(many.get(id).state).toBe('idle'))
+    c.entrust = { spec: SPEC, unit: 'PR 1', run: 'r1' }
+    return { id, c }
+  }
+  it('확인 예약은 그 계정이 과금될 수 있으면 대화를 깨우지 않고 이유와 함께 닫는다. 모르면 읽을 때까지 기다린다', async () => {
+    extra(home(), 'off')
+    const { id, c } = await unit(), n = turns.length
+    many.setAlarm(id, { minutes: 1, check: '계산' })
+    extra(home(), 'off', 10, 11 * 60_000)
+    many.ringAlarms(Date.now() + 120_000)
+    expect(c.jobs!.at(-1)).toMatchObject({ state: 'running' })
+    extra(home(), 'on')
+    many.ringAlarms(Date.now() + 120_000)
+    expect(c.jobs!.at(-1)).toMatchObject({ state: 'failed', summary: expect.stringContaining('추가 사용량') })
+    expect(turns).toHaveLength(n)
+  })
+
+  it('상태 파일을 잃으면 맡긴 조각의 확인 예약만 끈다', async () => {
+    extra(home(), 'off')
+    const { id, c } = await unit(), other = await unit()
+    delete other.c.entrust
+    for (const x of [id, other.id]) many.setAlarm(x, { minutes: 1, check: '계산' })
+    many.entrust.quietAll()
+    await vi.waitFor(() => expect(c.jobs!.at(-1)).toMatchObject({ state: 'stopped' }))
+    expect(other.c.jobs!.at(-1)).toMatchObject({ state: 'running' })
   })
 
   it('정한 값까지 썼거나 돈이 들 수 있는 계정은 건너뛴다. 목록에 없는 계정의 값은 옮길 때와 같다', () => {
@@ -172,28 +236,5 @@ describe('계정 (H1 · H2 · M2)', () => {
     expect(many.entrust.paid()).toMatchObject({ why: expect.stringContaining('추가 사용량') })
     book.setRole('base', 'default'); vi.stubEnv('ANTHROPIC_API_KEY', 'x')
     expect(many.entrust.paid()).toMatchObject({ why: expect.stringContaining('API') })
-  })
-})
-
-describe('화면의 길', () => {
-  it('main의 검사는 취소된 것을 건너뛰고 마지막으로 끝난 것을 본다 (C6)', async () => {
-    const of = (...c: string[]) => mainCi(async () => JSON.stringify(c.map((conclusion) => ({ conclusion }))), dir)
-    expect(await of('cancelled', 'success', 'failure')).toBe('ok')
-    expect(await of('failure', 'success')).toBe('fail')
-    expect(await of()).toBe('unknown')
-  })
-
-  it('에이전트는 고르거나 시작하거나 멈추지 못한다', async () => {
-    const app = Fastify(), docs = { facts: async () => null, file: async () => null } as unknown as AppDocsReader
-    app.setErrorHandler((e: Error & { status?: number }, _q, r) => { void r.status(e.status ?? 500).send({ error: e.message }) })
-    registerEntrust(app, { opts: { configDir: dir }, agentChats: chats } as unknown as RouteContext, { docs, list: async () => { throw new Error('쓰지 않음') }, root: dir, gh: async () => '[]', refresh: async () => {} })
-    const call = (method: 'PUT' | 'POST', url: string, payload: object, headers: Record<string, string>) => app.inject({ method, url, payload, headers }).then((r) => r.statusCode)
-    for (const headers of [{}, { 'x-rw-screen': '1', 'x-rw-agent': 'a' }] as Record<string, string>[]) {
-      expect(await call('PUT', '/api/entrust', { list: [] }, headers)).toBe(403)
-      for (const act of ['start', 'stop', 'read']) expect(await call('POST', '/api/entrust/act', { act }, headers)).toBe(403)
-    }
-    expect((await app.inject('/api/entrust')).json()).toEqual({ list: [], run: null, report: null, stopHour: 8 })
-    expect((await app.inject('/api/entrust/unread')).json()).toEqual({ at: null })
-    await app.close()
   })
 })

@@ -37,7 +37,7 @@ describe('중앙이 계정을 옮긴다', () => {
     const home = path.join(dir, 'home'); fs.mkdirSync(home); fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify(SUB)); extra(path.join(home, '.claude'), 'off')
     book = new ClaudeAccounts(path.join(dir, 'config'), { cli: () => '/usr/bin/true', home })
     // 중앙은 일하는 계정(기본)과 다른 계정에 둔다
-    own = third('중앙용')
+    own = third('중앙용'); book.setRole('central', own)
     two = book.add('둘').accounts.at(-1)!.id; fs.writeFileSync(path.join(book.dirOf(two)!, '.claude.json'), JSON.stringify(SUB)); extra(book.dirOf(two)!, 'off')
     book.setRole('project', 'default')
     next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }); next.set([{ kind: 'claude', id: two, upTo: 80 }])
@@ -149,13 +149,16 @@ describe('중앙이 계정을 옮긴다', () => {
     expect(asked()).toHaveLength(0)
   })
 
-  it('쓴 만큼 돈을 낼 수 있는 계정은 중앙의 계정으로 고르지 못한다 (M6)', () => {
+  it('사용자는 돈이 들 수 있는 계정도 중앙에 고를 수 있고, 화면에 이유를 준다. 앱은 그 중앙에 옮기기를 부탁하지 않는다', async () => {
     extra(book.dirOf(two)!, 'on')
-    expect(() => book.setRole('central', two)).toThrow(/중앙이 쓸 계정으로 고를 수 없습니다: 추가 사용량/)
-    extra(book.dirOf(two)!, 'off')
-    expect(book.setRole('central', two).roles.central).toBe(two)
-    // 「기본을 따름」으로 되돌리는 것은 막지 않는다: 화면이 알린다
-    expect(book.setRole('central', 'kind').unset).toContain('central')
+    const s = book.setRole('central', two)
+    expect(s.roles.central).toBe(two)
+    expect(s.accounts.find((a) => a.id === two)!.cost).toContain('추가 사용량')
+    expect(s.accounts.find((a) => a.id === own)!.cost).toBeUndefined()
+    next.set([{ kind: 'claude', id: own, upTo: 80 }])
+    const id = await limited()
+    await vi.waitFor(() => expect(wait(id)!.summary).toContain('중앙에 알리지 못해 옮기지 않음'))
+    expect(asked()).toHaveLength(0)
   })
 
   it('Codex 계정은 격리를 확인하기 전이라 목록에 넣지 못한다', () => {

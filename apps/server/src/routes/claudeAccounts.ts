@@ -14,15 +14,27 @@ import { t, HERE } from '../i18n.js'
  * 서버를 쓰는 맥 (12/1, 시안 E8eUvtr1hE7hxxUf9vXzQz 4절): 대화가 서버에서 돌아 서버의 계정을 쓰므로, 화면이 읽는 계정 목록과 대화 종류별 계정은 서버의 것.
  * ?here=1은 이 맥의 목록(「이 맥」에서 도는 대화용, 더하기 · 로그인은 이 맥에서). 서버가 기기 열쇠로 물으면 늘 이 컴퓨터의 것
  */
-export interface AccountsRelay { remote(): ServerConfig | null; fetch: typeof fetch }
+export interface AccountsRelay { remote(): ServerConfig | null; fetch: typeof fetch; /** 다른 컴퓨터의 앱이 맞는 기기 열쇠를 붙여 넘긴 요청인가 (deviceServer.ts deviceKeyOk) */ device?(headers: FastifyRequest['headers']): boolean }
 
 /**
- * 앱 화면이 계정 목록을 읽을 때만 붙이는 머리 (apps/web/src/api/claudeAccounts.ts). 이 머리가 있는 GET만 한도를 뒤에서 채운다(바깥 호출).
+ * 앱 화면이 붙이는 머리: 계정 목록을 읽을 때(apps/web/src/api/claudeAccounts.ts)와 무엇을 바꿀 때(api/http.ts send). 이 머리가 있는 GET만 한도를 뒤에서 채운다(바깥 호출).
  * 대화가 묻지 않고 부르는 루프백 curl(agentLoopback.ts)은 이 머리를 붙일 수 없다: 묻지 않는 curl 머리는 accept · cache-control 같은 것뿐이다(core chat-loopback.ts HEADER).
  * MCP 입구(x-rw-agent)가 붙여 와도 채우지 않는다
  */
 export const SCREEN_HEADER = 'x-rw-screen'
 export const fromScreen = (req: Pick<FastifyRequest, 'headers'>): boolean => req.headers[SCREEN_HEADER] === '1' && req.headers['x-rw-agent'] === undefined
+
+/** 사용자가 한 일인가: 이 컴퓨터의 화면이거나, 다른 컴퓨터의 앱이 거기서 사용자인지 보고 넘긴 것 */
+export const byUser = (req: Pick<FastifyRequest, 'headers'>, relay?: Pick<AccountsRelay, 'device'>): boolean => fromScreen(req) || (req.headers['x-rw-agent'] === undefined && !!relay?.device?.(req.headers))
+/** 계정을 더하고 · 빼고 · 고르고 · 로그인하는 것은 사용자만 (12/25 사용자 「돈 드는 계정은 사용자만 바꾸게하자」) */
+export function userOnly(req: Pick<FastifyRequest, 'headers'>, relay?: Pick<AccountsRelay, 'device'>): void {
+  if (!byUser(req, relay)) throw new WorkbenchError(403, t('계정은 사용자가 화면에서만 바꿉니다', 'Only you can change accounts, on the screen'))
+}
+
+/** 대화의 계정을 지정하는 요청: 쓴 만큼 돈을 낼 수 있는 계정(why)은 사용자만 고른다. 에이전트 도구로는 어떤 대화도 그런 계정으로 열거나 바꾸지 못한다 */
+export function pickOk(req: Pick<FastifyRequest, 'headers'>, why: string | undefined, device?: AccountsRelay['device']): void {
+  if (why && !byUser(req, { ...(device && { device }) })) throw new WorkbenchError(403, t(`이 계정은 사용자가 화면에서만 고릅니다: ${why}`, `Only you can pick this account, on the screen: ${why}`))
+}
 
 /** sample: 예제 모드 · 시험이면 이 컴퓨터의 실제 계정을 보이지 않는다 (그림 · CI 산출물에 남지 않게) */
 /** Codex 계정 (11/20 시안 4절)은 같은 모양으로 /api/codex-accounts에 */
@@ -38,8 +50,8 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
   const limitsOf = (kind: string | undefined, i: number) => kind === 'claude' && !i ? WEEK_ONLY : LIMITS[i]
   // 콘솔 계정 예 (11/30): 이번 달 추정 12.40달러 / 적은 한도
   const shown = (s0: C.ClaudeAccounts): C.ClaudeAccounts => { const picked = chats?.picked(), s = picked && Object.keys(picked).length ? { ...s0, picked } : s0; return sample
-    ? { ...s, accounts: s.accounts.map(({ email: _e, plan: _p, limits: _l, billing: _b, spend, ...a }, i) => a.type === 'console'
-      ? { ...a, login: true, email: 'console@example.com', billing: 'console' as const, spend: { month: '2026-10', usd: 12.4, ...(spend?.limit !== undefined && { limit: spend.limit }) } }
+    ? { ...s, accounts: s.accounts.map(({ email: _e, plan: _p, limits: _l, billing: _b, cost: _c, spend, ...a }, i) => a.type === 'console'
+      ? { ...a, cost: t('쓴 만큼 돈을 내는 콘솔 계정입니다', 'This is a Console account billed by usage'), login: true, email: 'console@example.com', billing: 'console' as const, spend: { month: '2026-10', usd: 12.4, ...(spend?.limit !== undefined && { limit: spend.limit }) } }
       : { ...a, login: true, email: i ? `name${i + 1}@example.com` : 'name@example.com', plan: s.kind === 'codex' ? 'Plus' : i ? 'Pro' : 'Max', ...(limitsOf(s.kind, i) && { limits: limitsOf(s.kind, i) }) }) }
     : s }
   /** 계정 목록 · 대화 종류별 계정을 바꾼 뒤: 고르지 않은 쉬는 대화가 따라간다 (도는 차례는 다음 차례부터) */
@@ -82,15 +94,18 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
   })
   /** 계정을 더하고 로그인을 시작한다 (브라우저가 열린다) */
   app.post(base, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => {
+    userOnly(req)
     const b = parseBody(C.AddAccountBody, req.body)
     return fit(accounts.add(b.name, b.type, b.limit))
   })
   /** 콘솔 계정의 월 한도 (달러, null = 지움) */
-  app.post<{ Params: { id: string } }>(`${base}/:id/limit`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => shown(accounts.setLimit(req.params.id, parseBody(C.SpendLimitBody, req.body).limit)))
-  app.post<{ Params: { id: string } }>(`${base}/:id/login`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => shown(accounts.login(req.params.id)))
+  app.post<{ Params: { id: string } }>(`${base}/:id/limit`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => { userOnly(req); return shown(accounts.setLimit(req.params.id, parseBody(C.SpendLimitBody, req.body).limit)) })
+  app.post<{ Params: { id: string } }>(`${base}/:id/login`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => { userOnly(req); return shown(accounts.login(req.params.id)) })
   /** 브라우저가 코드를 보여 주면 그 코드를 넘긴다 */
-  app.post<{ Params: { id: string } }>(`${base}/:id/code`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => shown(accounts.code(req.params.id, parseBody(C.AccountCodeBody, req.body).code)))
+  app.post<{ Params: { id: string } }>(`${base}/:id/code`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => { userOnly(req); return shown(accounts.code(req.params.id, parseBody(C.AccountCodeBody, req.body).code)) })
   app.post(`${base}/roles`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => {
+    // 서버로 넘어온 것은 넘긴 컴퓨터가 여기서 이미 보았다
+    userOnly(req, relay)
     const b = parseBody(C.AccountRolesBody, req.body)
     // 서버를 쓰는 맥: 대화 종류별 계정은 서버에 적는다 (대화가 서버에서 돈다)
     const cfg = remoteFor(req)
@@ -100,6 +115,6 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
     }
     return fit(accounts.setRole(b.role, b.id))
   })
-  app.delete<{ Params: { id: string } }>(`${base}/:id`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => fit(accounts.remove(req.params.id)))
+  app.delete<{ Params: { id: string } }>(`${base}/:id`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => { userOnly(req); return fit(accounts.remove(req.params.id)) })
   app.addHook('onClose', async () => accounts.stopAll())
 }

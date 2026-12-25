@@ -1,6 +1,7 @@
 // 중앙 대화 (11/16 "중앙 에이전트"): 화면은 중앙 상태 · 말하기, 중앙 에이전트는 앱 MCP(chat_*)로 하위 대화를 열고 · 보내고 · 닫는다
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
+import { CENTRAL_RID } from '@rw/core/contract/agentChats'
 import * as T from '@rw/core/contract/agentTalk'
 import { AlarmBody, AlarmSet } from '@rw/core/contract/agentAlarm'
 import { ConfirmAnswerBody, ConfirmAskBody, ConfirmAsked } from '@rw/core/contract/agentConfirm'
@@ -12,9 +13,10 @@ import { parseBody, replies } from '../contract.js'
 import { defaultCloneDir } from '../clone.js'
 import { t } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
+import { pickOk, type AccountsRelay } from './claudeAccounts.js'
 import type { RouteContext } from './context.js'
 
-export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardChats, ctx: Pick<RouteContext, 'feedbackWritten' | 'feedbackSaved' | 'feedbackVersion'> & Partial<Pick<RouteContext, 'registry'>>): void {
+export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardChats, ctx: Pick<RouteContext, 'feedbackWritten' | 'feedbackSaved' | 'feedbackVersion'> & Partial<Pick<RouteContext, 'registry'>>, device?: AccountsRelay['device']): void {
   /** 중앙 대화 id와 하위 대화 (화면 · chat_list) */
   app.get('/api/agent-central', replies(C.CentralState), async (): Promise<C.CentralState> => chats.centralState())
 
@@ -105,7 +107,11 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
   })
 
   /** 사용자가 중앙에게 말하기 (중앙이 없으면 연다) */
-  app.post('/api/agent-central/messages', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.talk(parseBody(C.CentralMessageBody, req.body)) }))
+  app.post('/api/agent-central/messages', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    const b = parseBody(C.CentralMessageBody, req.body)
+    pickOk(req, chats.costlyPick({ rid: CENTRAL_RID }, b.start?.account), device)
+    return { chat: chats.talk(b) }
+  })
 
   /** 중앙 에이전트가 하위 대화를 연다 · 이어 보낸다 · 허락에 답한다 · 닫는다 (chat_open · chat_send · chat_answer · chat_close) */
   app.post('/api/agent-central/open', replies(C.CentralOpened), async (req): Promise<C.CentralOpened> => chats.openOrHold(parseBody(OpenForBody, req.body)))

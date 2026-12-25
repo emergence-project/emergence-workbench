@@ -46,12 +46,20 @@ function shared(a: readonly string[], b: readonly string[]): string[] {
 type Look = Pick<EntrustRow, 'state' | 'next' | 'why'>
 const no = (state: 'wait' | 'stop' | 'done', why: string | null = null): Look => ({ state, next: null, why })
 
+/** 이 명세의 일을 하면 안 되는 이유: 없음 · 승인하지 않음 · 승인한 뒤 바뀜 */
+export function unfit(doc: AppDoc | undefined): string | undefined {
+  const spec = doc?.spec
+  if (!spec) return t('명세를 찾지 못했습니다', 'The spec was not found')
+  if (!spec.approved || spec.kind !== 'spec' || spec.design) return t('승인하지 않은 명세입니다', 'This spec is not approved')
+  return spec.changedSections.length ? t('승인한 뒤 바뀌어 다시 승인을 기다립니다', 'It changed after approval and waits for approval again') : undefined
+}
+
 /** 다른 명세를 보지 않고 이 명세만으로 */
 function alone(doc: AppDoc, o: PickInput): Look {
   const spec = doc.spec!, units = doc.course?.units ?? []
   if (spec.archived || spec.state === '완료' || spec.state === '확인 기다림') return no('done')
-  if (!spec.approved || spec.kind !== 'spec' || spec.design) return no('stop', t('승인하지 않은 명세입니다', 'This spec is not approved'))
-  if (spec.changedSections.length) return no('stop', t('승인한 뒤 바뀌어 다시 승인을 기다립니다', 'It changed after approval and waits for approval again'))
+  const bad = unfit(doc)
+  if (bad) return no('stop', bad)
   if (!units.some((r) => r.units.length)) return no('stop', t('명세에 조각이 적혀 있지 않습니다 (「- PR 1: 이름」)', 'The spec lists no parts ("- PR 1: name")'))
   const left = units.find((r) => r.units.some((x) => o.past.get(unitKey(doc.path, PR(x))) === 'left') || (r.pr !== null && o.leftPrs?.has(r.pr)))
   if (left) return no('stop', t(`${left.units.map(PR).join(' · ')}을 남겼습니다`, `${left.units.map(PR).join(' · ')} was left`))
@@ -72,7 +80,7 @@ export function entrustRows(queue: readonly string[], o: PickInput): EntrustRow[
   const all = queue.map((path) => { const doc = o.docs.find((d) => d.path === path); return { path, doc: doc?.spec ? doc : undefined } })
   const out: EntrustRow[] = []
   for (const { path, doc } of all) {
-    if (!doc) { out.push({ path, title: path, ...no('stop', t('명세를 찾지 못했습니다', 'The spec was not found')), left: 0, risk: [], loose: [], overlaps: [] }); continue }
+    if (!doc) { out.push({ path, title: path, ...no('stop', unfit(undefined)), left: 0, open: [], risk: [], loose: [], overlaps: [] }); continue }
     const spec = doc.spec!, units = doc.course?.units ?? []
     const overlaps = all.flatMap((x) => { const files = x.doc && x.doc !== doc ? shared(spec.paths, x.doc.spec!.paths) : []; return files.length ? [{ path: x.path, title: x.doc!.title.ko, files }] : [] })
     let look = alone(doc, o)
@@ -85,7 +93,8 @@ export function entrustRows(queue: readonly string[], o: PickInput): EntrustRow[
       else if (blind) look = no(blind.state === 'stop' ? 'stop' : 'wait', t(`「건드릴 영역」에 파일이 적혀 있지 않아 앞의 「${blind.title}」와 겹치는지 모릅니다`, `The files to change are not listed, so an overlap with "${blind.title}" before it is unknown`))
       else if (work) look = no([...(o.leftPrs ?? [])].some((n) => work.name.ko.startsWith(`PR #${n} `)) ? 'stop' : 'wait', t(`하고 있는 일과 파일이 겹칩니다: ${work.name.ko} (${work.files.slice(0, 3).join(', ')})`, `Its files overlap with work in progress: ${work.name.en} (${work.files.slice(0, 3).join(', ')})`))
     }
-    out.push({ path, title: doc.title.ko, ...look, left: units.filter((r) => r.state === 'wait').length, risk: doc.risk, loose: units.flatMap((r) => (!r.units.length && r.pr !== null ? [r.pr] : [])), overlaps })
+    const open = look.state === 'stop' ? [] : units.flatMap((r) => (r.state === 'wait' && r.units.length ? [{ unit: PR(r.units[0]!), name: r.name }] : [])).filter((u) => !o.past.has(unitKey(path, u.unit)) && (!o.known || o.known.get(path)?.has(unitKey(u.unit, u.name ?? ''))))
+    out.push({ path, title: doc.title.ko, ...look, open, left: units.filter((r) => r.state === 'wait').length, risk: doc.risk, loose: units.flatMap((r) => (!r.units.length && r.pr !== null ? [r.pr] : [])), overlaps })
   }
   return out
 }

@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { entrustApi, type EntrustReport, type EntrustRow, type EntrustRun, type EntrustState } from '../api'
 import { flash } from '../flash'
 import { t } from '../i18n'
 import { Icon } from '../icons'
 import { Button, IconButton, TextButton } from '../parts/Button'
 import { Empty } from '../parts/Empty'
+import { Select } from '../parts/Select'
 import { moveId } from '../projectProfile'
 import { qk } from '../queries'
 import { go, href } from '../router'
@@ -18,7 +19,7 @@ function useEntrust(on: boolean) {
   const client = useQueryClient()
   const q = useQuery({ queryKey: qk.entrust, queryFn: entrustApi.get, enabled: on, staleTime: 30_000, refetchInterval: 60_000, retry: false })
   const run = useMutation({
-    mutationFn: (x: { list: string[] } | { act: 'start' | 'stop' | 'read' }) => ('list' in x ? entrustApi.set(x.list) : entrustApi.act(x.act)),
+    mutationFn: (x: { list: string[] } | { act: 'start' | 'stop' | 'read'; until?: string }) => ('list' in x ? entrustApi.set(x.list) : entrustApi.act(x.act, x.until)),
     onSuccess: (v: EntrustState, x) => { client.setQueryData(qk.entrust, v); if ('act' in x && x.act !== 'start') void client.invalidateQueries({ queryKey: qk.appDocs }) },
     onError: (e: Error) => flash(e.message, undefined, { error: true }),
   })
@@ -56,21 +57,29 @@ export const rowNote = (r: EntrustRow): string => [
 ].filter(Boolean).join(' · ')
 
 export function EntrustSec({ model }: { model: DocsModel }) {
-  const { v, error, busy, run } = useEntrust(model.editable)
+  const { v, error, busy, run } = useEntrust(model.editable), [end, setEnd] = useState<string | null>(null)
   if (!model.editable || (!v && !error)) return null
   if (!v) return <Sec ui="맡긴 명세" name={t('맡긴 명세', 'Entrusted specs')}><p className="h-sub">{t('맡긴 명세를 읽지 못했습니다', 'Could not read the entrusted specs')}: {error?.message}</p></Sec>
-  const ids = v.list.map((r) => r.path), save = (list: string[]) => void run({ list }).catch(() => undefined), act = (x: 'start' | 'stop' | 'read') => void run({ act: x }).catch(() => undefined)
+  const ids = v.list.map((r) => r.path), save = (list: string[]) => void run({ list }).catch(() => undefined), act = (x: 'start' | 'stop' | 'read', until?: string) => void run({ act: x, ...(until && { until }) }).catch(() => undefined)
   const move = (id: string, by: number) => { const to = ids[ids.indexOf(id) + by]; if (to) save(moveId(ids, id, to)) }
   return <>
     <Sec ui="맡긴 명세" name={t('맡긴 명세', 'Entrusted specs')} n={v.list.length} act={v.run
       ? <Button sm danger data-ui="모두 멈추기" disabled={busy} onClick={() => act('stop')}>{t('모두 멈추기', 'Stop everything')}</Button>
-      : v.list.length > 0 && <Button sm primary data-ui="맡긴 명세 시작" disabled={busy || !v.list.some((r) => r.state === 'ready' || r.state === 'wait')} onClick={() => act('start')}>{t('시작', 'Start')}</Button>}>
+      : v.list.length > 0 && <>
+        <Select mini data-ui="끝나는 때" aria-label={t('끝나는 때', 'When to end')} value={end === null ? 'all' : 'time'} onChange={(e) => setEnd(e.target.value === 'time' ? '' : null)}>
+          <option value="all">{t('모두 마치면 끝', 'End when all is done')}</option>
+          <option value="time">{t('시각까지', 'Until a time')}</option>
+        </Select>
+        {end !== null && <input type="datetime-local" className="td-in" data-ui="끝나는 시각" aria-label={t('끝나는 시각', 'End time')} value={end} onChange={(e) => setEnd(e.target.value)} />}
+        <Button sm primary data-ui="맡긴 명세 시작" disabled={busy || end === '' || !v.list.some((r) => r.state === 'ready' || r.state === 'wait')} onClick={() => act('start', end ? new Date(end).toISOString() : undefined)}>{t('시작', 'Start')}</Button>
+      </>}>
       <p className="h-sub">{v.run ? <Now run={v.run} /> : [
         t('한 번에 조각 하나를 맡아 합칠 때까지 합니다. 다음은 위에서부터 보아 「맡길 수 있음」인 첫 명세의 조각입니다: 앞 명세가 기다리거나 사용자 차례면 그다음 명세로 갑니다. 시작한 뒤에 더해진 조각은 열지 않습니다.', 'One part is done at a time until it is merged. Next comes a part of the first spec from the top that is "Ready": when a spec above waits or needs you, the one after it is used. Parts added after the start are not opened.'),
-        v.stopHour !== null && t(`아침 ${v.stopHour}시가 지나면 새 조각을 열지 않습니다.`, `No new part is opened after ${v.stopHour}:00 in the morning.`),
+        end === null ? t('고른 것을 모두 마치면 끝납니다. 막힌 조각은 남기고 나머지를 합니다. 남은 것이 사용자를 기다리는 것뿐이어도 끝납니다.', 'It ends when everything chosen is finished. A stuck part is left and the rest is done. It also ends when everything left waits for you.')
+          : t('적은 시각이 지나면 새 조각을 열지 않고, 하던 조각은 마칩니다. 그 전에 모두 마치면 먼저 끝납니다.', 'After the time you enter, no new part is opened and the current one is finished. It ends earlier when everything is finished.'),
         t('고위험 조각은 검토까지 하고 합치기는 직접 합니다.', 'High-risk parts are reviewed, and you merge them.')].filter(Boolean).join(' ')}</p>
       {v.list.length ? <ul className="info-list ad-lines">{v.list.map((r, i) => <li key={r.path} className="info-row" data-ui="맡긴 명세 줄" data-ui-item={r.path}>
-        <span className="now-text"><TextButton inherit className="ad-line-title" href={href(model.routeOf(r.path))}>{i + 1}. {r.title}</TextButton><span className="ad-line-sub">{rowNote(r)}</span></span>
+        <span className="now-text"><TextButton inherit className="ad-line-title" href={href(model.routeOf(r.path))}>{i + 1}. {r.title}</TextButton><span className="ad-line-sub">{rowNote(r)}</span>{r.open.length > 0 && <span className="ad-line-sub" data-ui="이번에 열릴 조각">{t('이번에 열릴 조각', 'Parts to be opened')}: {r.open.map(nameOf).join(', ')}</span>}</span>
         <span className="muted info-row-meta">{STATE[r.state]}</span>
         <IconButton sm disabled={busy || i === 0} data-tip={t('위로', 'Move up')} aria-label={t(`${r.title} 위로`, `Move ${r.title} up`)} onClick={() => move(r.path, -1)}>{Icon.up}</IconButton>
         <IconButton sm disabled={busy || i === ids.length - 1} data-tip={t('아래로', 'Move down')} aria-label={t(`${r.title} 아래로`, `Move ${r.title} down`)} onClick={() => move(r.path, 1)}>{Icon.down}</IconButton>

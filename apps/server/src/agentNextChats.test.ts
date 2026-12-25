@@ -242,6 +242,7 @@ describe('한도 뒤에 이어 가기', () => {
 
   it('넘기기 바로 앞에도 추가 사용량을 본다: 답이 오래됐으면 새로 읽은 뒤에, 켜졌으면 넘기지 않는다 (C12)', async () => {
     const book = accounts(), two = add(book, '둘'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }), chats = make({ book, next }), at = book.dirOf(two)!
+    book.setRole('central', two); book.setRole('feedback', two)
     book.setRole('project', 'default')
     next.set([{ kind: 'claude', id: two, upTo: 80 }])
     extra(at, 'off', Date.now() - EXTRA_FRESH_MS - MIN)
@@ -379,6 +380,7 @@ describe('한도 뒤에 이어 가기', () => {
 
   it('앱이 옮긴 대화도 종류별 계정을 바꾸면 따라간다. 직접 고른 대화는 옮긴 뒤에도 직접 고른 것이다', async () => {
     const book = accounts(), two = add(book, '둘'), three = add(book, '셋'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }), chats = make({ book, next })
+    book.setRole('central', two); book.setRole('feedback', two)
     book.setRole('project', 'default')
     next.set([{ kind: 'claude', id: two, upTo: 80 }])
     answer = (i) => (i.env?.CLAUDE_CONFIG_DIR === book.dirOf(two) ? undefined : LIMIT)

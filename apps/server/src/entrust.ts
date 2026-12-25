@@ -12,7 +12,7 @@ import * as C from '@rw/core/contract/entrust'
 import type { EntrustLeft, EntrustRow, EntrustState } from '@rw/core/contract/entrust'
 import type { AppDoc } from '@rw/core/contract/appDocs'
 import type { SpecDoc, SpecOverlaps } from '@rw/core'
-import { entrustRows, unitKey } from './entrustPick.js'
+import { entrustRows, unfit, unitKey } from './entrustPick.js'
 import { firstText, fixPrompt, goPrompt, leavePrompt, mergePrompt } from './entrustText.js'
 import { writeAtomic } from './fsutil.js'
 import { t } from './i18n.js'
@@ -25,6 +25,10 @@ const BRIEF = 5 * MIN
 export const LIMITS = {
   /** 새 커밋이나 CI 결과 없이 잇달아 말해 주는 수 */
   nudges: 3,
+  /** 조각 하나에 앱이 말해 주는 총 수. 커밋이나 CI가 바뀌어도 되돌리지 않는다 */
+  says: 20,
+  /** 조각 하나를 연 뒤의 시간. 한도 · 사용자를 기다린 시간과 앱이 꺼져 있던 시간은 세지 않는다 */
+  life: 24 * HOUR,
   /** 조각 하나의 일한 시간. 한도 · 카드 · CI를 기다린 시간은 세지 않는다 */
   work: 4 * HOUR,
   /** CI나 확인 예약을 기다리는 시간 */
@@ -41,10 +45,14 @@ export const LIMITS = {
   opens: 3,
   /** 돈이 들지 않는 계정인지 새로 읽는 동안 기다리는 시간 */
   ask: 10 * MIN,
+  /** 사용자가 조각의 대화에서 말한 뒤, 앱이 말하지 않고 기다리는 시간 */
+  talk: 10 * MIN,
+  /** 새 조각을 열지 못해 멈춘 동안 다시 보는 사이: retry씩 늘려 slow까지 */
+  retry: 5 * MIN,
+  slow: 15 * MIN,
+  /** 새 조각을 열지 못한 채 이만큼이면 보고를 내고 끝낸다 */
+  held: 24 * HOUR,
 } as const
-/** 이 시각이 지나면 새 조각을 열지 않는다 (이 컴퓨터의 시각). null이면 끝나는 때 없이 돈다: 켜고 끄는 곳은 여기 하나다 */
-export const STOP_HOUR: number | null = 8
-
 /** 조각을 맡은 대화의 지금. rest = CI나 확인 예약을 기다림, stuck = 한도에 거듭 걸려 저절로 잇지 않음, user = 사용자가 멈췄거나, 보관했거나, 다른 컴퓨터의 대화가 됨 (away) */
 export interface UnitLook {
   chat: string
@@ -52,6 +60,8 @@ export interface UnitLook {
   away?: 'archived' | 'machine'
   /** 도는 차례나 카드가 사용자가 직접 친 말로 연 것이다: 앱이 정리시키거나 멈추지 않는다 */
   byUser?: true
+  /** 쉬고 있고 마지막 차례에 사용자의 말이 있었으면, 그 차례의 마지막 글의 때 */
+  talked?: number
   merged?: { number: number; sha: string }
   pr?: number
   ci?: 'pending' | 'passed' | 'failed'
@@ -69,8 +79,8 @@ export interface EntrustChats {
   mine(u: { spec: string; unit: string }, run: string): string | undefined
   /** 돈이 들 수 있거나 확인하지 못했으면 그 이유. chat의 계정, chat이 없으면 독립 검토가 도는 계정. asking = 새로 읽으면 풀릴 수 있다 */
   paid(chat?: string): { why: string; asking?: true } | undefined
-  /** 도는 동안 계정의 사용량 · 추가 사용량을 새로 읽는다 (기다리지 않는다) */
-  refresh(): void
+  /** 필요한 계정의 사용량 · 추가 사용량만 새로 읽는다 (기다리지 않는다). open = 새 조각을 열 계정들, review = 독립 검토가 도는 계정, chat = 그 대화의 계정 */
+  refresh(who: 'open' | 'review' | { chat: string }): void
   look(chat: string): Promise<UnitLook>
   /** line = 화면의 한 줄, prompt = 에이전트가 받는 글 */
   say(chat: string, line: string, prompt: string): void
@@ -78,10 +88,14 @@ export interface EntrustChats {
   review(chat: string): Promise<void>
   /** 마지막 검토. 앱이 다시 켜지면 모른다 */
   reviewed(chat: string): { running: boolean; found: string[]; error?: string } | undefined
+  /** 도는 검토가 사용자의 합치기를 막지 않게 보류를 푼다. 없으면 아무것도 하지 않는다 */
+  release(chat: string): void
+  /** 상태 파일을 잃었다: 맡긴 조각의 대화마다 이어 가기와 확인 예약을 지운다 */
+  quietAll(): void
   /** 저절로 이어 가기와 확인 예약을 지운다. turn = 도는 차례도 멈춘다, user = 사용자가 멈춘 것으로 (앱이 다시 켜져도 잇지 않는다) */
   quiet(chat: string, stop?: 'turn' | 'user'): void
-  /** 새 조각을 열 계정. 쓸 수 있는 것이 없으면 이유 */
-  account(): { id: string } | { why: string }
+  /** 새 조각을 열 계정. 쓸 수 있는 것이 없으면 이유. asking = 새로 읽으면 풀릴 수 있다 */
+  account(): { id: string } | { why: string; asking?: true }
   usage(): { id: string; name: string; used: number }[]
 }
 export interface EntrustIO {
@@ -94,8 +108,6 @@ export interface EntrustIO {
   /** main의 마지막 검사 */
   mainCi(): Promise<'ok' | 'fail' | 'unknown'>
   now?: () => number
-  /** 시험: STOP_HOUR 대신 */
-  stopHour?: number | null
 }
 
 // ---------- 상태 파일 ----------
@@ -104,6 +116,8 @@ const Doing = C.EntrustUnit.extend({
   chat: text, pr: num.nullable(),
   /** 일한 시간과 마지막으로 본 때 */
   worked: num, seen: num,
+  /** 연 뒤의 시간과 앱이 말한 총 수 */
+  life: num.default(0), says: num.default(0),
   /** 말해 준 수와, 그때의 커밋 · CI */
   nudge: z.object({ n: num, key: text }),
   /** 기다리기 시작한 때 (카드 · CI · 검토) */
@@ -117,6 +131,8 @@ const Run = C.EntrustRun.extend({
   doing: Doing.optional(),
   /** 여는 중: 여는 사이에 앱이 꺼졌으면 그 대화를 찾아 잇는다 */
   opening: C.EntrustUnit.extend({ fails: num }).optional(),
+  /** 새 조각을 열지 못해 멈춘 갈래 · 잇달아 본 수 · 다음에 볼 때. since = 멈추기 시작한 때. turn = 앞의 일을 기다림 */
+  held: z.object({ kind: z.enum(['github', 'main', 'account', 'open', 'turn']), n: num, next: num, since: num }).optional(),
   /** 잇달아 막힌 조각 */
   fails: num,
   /** 명세마다 처음에 있던 판단의 번호 */
@@ -130,17 +146,11 @@ type Run = z.infer<typeof Run>
 type Kept = z.infer<typeof Kept>
 
 const iso = (at: number) => new Date(at).toISOString()
-/** 다음에 그 시각이 되는 때 (이 컴퓨터의 시각) */
-export function nextHour(at: number, hour: number): number {
-  const d = new Date(at)
-  d.setHours(hour, 0, 0, 0)
-  if (d.getTime() <= at) d.setDate(d.getDate() + 1)
-  return d.getTime()
-}
-
 export class Entrust {
   private s: Kept
   private was = ''
+  /** 상태 파일을 읽지 못했다: 대화가 준비되면 이어 가기와 확인 예약을 끈다 */
+  private lost = false
   constructor(private readonly io: EntrustIO) { this.s = this.read() }
 
   private read(): Kept {
@@ -153,7 +163,8 @@ export class Entrust {
     const kept = `${this.io.file}.unread`, at = iso(this.now())
     try { fs.copyFileSync(this.io.file, kept) } catch { /* 보고는 남긴다 */ }
     const list = Kept.pick({ list: true }).safeParse(v)
-    return { list: list.success ? list.data.list : [], report: { from: at, to: at, merged: [], left: [], judged: [], pauses: [], usage: [], why: t(`상태 파일을 읽지 못함. 도는 중이었다면 멈췄고, 파일은 ${path.basename(kept)}로 남김`, `The state file could not be read. If it was running, it stopped. The file is kept as ${path.basename(kept)}`), read: false } }
+    this.lost = true
+    return { list: list.success ? list.data.list : [], report: { from: at, to: at, merged: [], left: [], judged: [], pauses: [], usage: [], why: t(`상태 파일을 읽지 못함. 새 조각을 열지 않고, 맡긴 대화의 이어 가기와 확인 예약을 끔. 이미 도는 차례는 멈추지 않음. 파일은 ${path.basename(kept)}로 남김`, `The state file could not be read. No new part is opened, and the entrusted conversations no longer continue or check by themselves. A turn that is already running is not stopped. The file is kept as ${path.basename(kept)}`), read: false } }
   }
   private save(): void {
     const next = JSON.stringify(this.s)
@@ -172,15 +183,14 @@ export class Entrust {
   }
 
   private known(run: Run): Map<string, Set<string>> { return new Map(Object.entries(run.units).map(([spec, us]) => [spec, new Set(us.map((u) => unitKey(u.unit, u.name ?? '')))])) }
-  private get stopHour(): number | null { return this.io.stopHour === undefined ? STOP_HOUR : this.io.stopHour }
 
   // ---------- 화면 ----------
   async state(): Promise<EntrustState> {
-    const f = this.s.list.length || this.s.run ? await this.io.docs() : undefined, list = f && this.s.list.length ? this.rows(f) : [], run = this.s.run, stopHour = this.stopHour
-    if (!run) return { list, run: null, report: this.s.report ?? null, stopHour }
+    const f = this.s.list.length || this.s.run ? await this.io.docs() : undefined, list = f && this.s.list.length ? this.rows(f) : [], run = this.s.run
+    if (!run) return { list, run: null, report: this.s.report ?? null }
     const { from, until, merged, left, pauses, usage, doing } = run
     return {
-      list, report: this.s.report ?? null, stopHour,
+      list, report: this.s.report ?? null,
       run: { from, ...(until && { until }), merged, left, judged: judgedSince(run.before, f?.docs ?? []), pauses, usage, now: doing ? { spec: doing.spec, unit: doing.unit, name: doing.name, chat: doing.chat, pr: doing.pr } : null, hold: pauses.find((p) => !p.to)?.why ?? null },
     }
   }
@@ -201,20 +211,24 @@ export class Entrust {
       if (this.s.run) Object.assign(this.s.run.units, unitsOf(f.docs, added))
     }
     this.s.list = [...list]
+    delete this.s.run?.held // 바뀐 차례로 바로 다시 본다
     this.save()
     return this.state()
   }
 
-  async start(): Promise<EntrustState> {
+  /** until = 끝나는 때 「시각까지」. 없으면 모두 마칠 때까지 */
+  async start(until?: string): Promise<EntrustState> {
     if (this.s.run) throw new WorkbenchError(409, t('이미 돌고 있습니다', 'It is already running'))
     if (!this.s.list.length) throw new WorkbenchError(409, t('맡긴 명세가 없습니다', 'No specs are entrusted'))
+    if (until && Date.parse(until) <= this.now()) throw new WorkbenchError(400, t('끝나는 시각이 이미 지났습니다', 'The end time has already passed'))
     const chats = this.io.chats()
     if (!chats) throw new WorkbenchError(404, t('이 컴퓨터에서는 명세를 맡길 수 없습니다', 'Specs cannot be entrusted on this computer'))
     const { docs } = await this.io.docs()
     if (this.s.run) return this.state()
-    chats.refresh()
-    const at = this.now(), hour = this.stopHour
-    this.s.run = { from: iso(at), ...(hour !== null && { until: iso(nextHour(at, hour)) }), units: unitsOf(docs, this.s.list), merged: [], left: [], judged: [], pauses: [], usage: chats.usage().map((u) => ({ id: u.id, name: u.name, from: u.used, to: u.used })), fails: 0, before: {} }
+    this.settle(chats)
+    chats.refresh('open')
+    const at = this.now()
+    this.s.run = { from: iso(at), ...(until && { until: iso(Date.parse(until)) }), units: unitsOf(docs, this.s.list), merged: [], left: [], judged: [], pauses: [], usage: chats.usage().map((u) => ({ id: u.id, name: u.name, from: u.used, to: u.used })), fails: 0, before: {} }
     this.save()
     return this.state()
   }
@@ -236,14 +250,23 @@ export class Entrust {
   tick(): Promise<void> { return (this.busy ??= this.step().finally(() => { this.busy = undefined })) }
   private async step(): Promise<void> {
     const run = this.s.run, chats = this.io.chats()
+    if (chats) this.settle(chats)
     if (!run || !chats) return
     try {
-      chats.refresh()
       for (const u of chats.usage()) { const had = run.usage.find((x) => x.id === u.id); if (had) had.to = u.used; else run.usage.push({ id: u.id, name: u.name, from: u.used, to: u.used }) }
       if (run.doing) await this.follow(run, run.doing, chats)
       // 기다리는 사이에 사용자가 멈췄으면 새로 열지 않는다
       if (this.s.run === run && !run.doing) await this.next(run, chats)
     } finally { if (this.s.run === run || !this.s.run) this.save() }
+  }
+
+  private settle(chats: EntrustChats): void { if (this.lost) { this.lost = false; chats.quietAll() } }
+  /** 새 조각을 열지 못했다: 이유를 적고, 볼수록 뜸하게 다시 본다. 오래 풀리지 않으면 끝낸다 */
+  private hold(run: Run, kind: NonNullable<Run['held']>['kind'], why: string): void | Promise<void> {
+    const at = this.now(), was = run.held, n = was?.kind === kind ? was.n + 1 : 1, since = was?.since ?? at
+    this.pause(run, why)
+    if (at - since >= LIMITS.held) return this.end(t(`24시간 동안 새 조각을 열지 못함: ${why}`, `No new part could be opened for 24 hours: ${why}`))
+    run.held = { kind, n, next: at + Math.min(LIMITS.slow, n * LIMITS.retry), since }
   }
 
   /** 멈춘 때와 이은 때를 적는다. why가 없으면 이어 간다 */
@@ -262,7 +285,9 @@ export class Entrust {
     const at = this.now(), l = await chats.look(d.chat)
     if (this.s.run !== run) return
     d.chat = l.chat; d.pr = l.pr ?? d.pr
-    if (l.state === 'live' && !l.byUser) d.worked += Math.min(Math.max(0, at - d.seen), 5 * MIN)
+    const spent = Math.min(Math.max(0, at - d.seen), 5 * MIN), talk = l.state === 'idle' && l.talked !== undefined && at - l.talked < LIMITS.talk
+    if (l.state === 'live' && !l.byUser) d.worked += spent
+    if ((l.state === 'live' || l.state === 'rest' || l.state === 'idle') && !l.byUser && !talk) d.life += spent
     d.seen = at
     this.pause(run, l.state === 'limit' ? t('계정의 사용량 한도', 'The usage limit of an account') : null)
     const waited = (state: string) => at - (d.since?.state === state ? d.since : (d.since = { state, at })).at
@@ -277,20 +302,24 @@ export class Entrust {
     const last = l.last ? ` · ${l.last}` : ''
     if (l.state === 'gone') return this.leave(run, d, 'user', t('대화를 지움', 'The conversation was deleted'))
     if (l.state === 'user') return this.leave(run, d, 'user', l.away === 'archived' ? t('대화가 보관됨', 'The conversation was archived') : l.away === 'machine' ? t('다른 컴퓨터가 이 대화를 이어 함', 'Another computer continues this conversation') : t('사용자가 대화를 멈춤', 'You stopped the conversation'))
+    // 앱이 연 차례나 곧 울릴 확인 예약이 있는데 그 계정이 돈을 낼 수 있게 됐다
+    if ((l.state === 'live' || l.state === 'rest') && !l.byUser) {
+      const no = chats.paid(d.chat)
+      if (no && !no.asking) { this.halt(d, l, chats); return this.costly(run, d, no.why) }
+    }
+    if ((l.state === 'live' && !l.byUser) || l.state === 'idle') chats.refresh({ chat: d.chat })
     if (d.leaving) {
       if ((l.state === 'live' || l.state === 'rest') && at - d.leaving.at < LIMITS.wrap) return
       this.halt(d, l, chats)
       return this.leave(run, d, 'stuck', d.leaving.why)
     }
-    const barred = await this.barred(run, d)
+    if (talk) return // 사용자가 방금 말했다: 이어서 말할 수 있다
+    const barred = await this.barred(d)
     if (this.s.run !== run) return
     if (barred) return this.wrapUp(run, d, l, chats, barred)
-    if (l.state === 'limit') {
-      // 이어 가기는 그대로 두고 보고부터 낸다
-      if (run.until && at >= Date.parse(run.until)) this.leave(run, d, 'user', t(`사용량 한도를 기다리는 중에 ${hourOf(run.until)}시가 됨. 풀리면 이 대화만 이어 감`, `It was still waiting for a usage limit at ${hourOf(run.until)}:00. Only this conversation continues when the limit resets`))
-      return
-    }
+    if (l.state === 'limit') return // 풀리면 저절로 이어 간다 (agentNextChats.ts)
     if (l.state === 'stuck') return this.leave(run, d, 'stuck', t(`사용량 한도에 거듭 걸림${last}`, `It hit usage limits again and again${last}`))
+    if (d.life >= LIMITS.life && l.state !== 'card' && !l.byUser) return this.wrapUp(run, d, l, chats, t('연 뒤 24시간이 지남', 'It has been open for more than 24 hours'))
     if (l.state === 'live') { if (d.worked >= LIMITS.work && !l.byUser) this.wrapUp(run, d, l, chats, t('일한 시간이 4시간을 넘음', 'It worked for more than 4 hours')); return }
     if (l.mergeCard) return this.risky(run, d, l, chats, waited)
     if (l.state === 'card') { if (waited('card') >= LIMITS.card) this.leave(run, d, 'stuck', t(`사용자의 답이 필요한 카드에서 멈춤${last}`, `Stopped at a card that needs your answer${last}`)); return }
@@ -305,16 +334,17 @@ export class Entrust {
     this.nudge(run, d, l, chats, l.ci === 'passed' ? mergePrompt() : goPrompt(l.ci === 'failed'), last)
   }
 
-  /** 하던 조각의 명세를 더 하면 안 되나: 승인이 풀렸거나, 승인한 뒤 바뀌었거나, 없어졌다. 고른 차례와 다른 명세는 보지 않는다. 읽지 못하면 다음에 다시 본다 */
-  private async barred(run: Run, d: Doing): Promise<string | undefined> {
+  /** 하던 조각의 명세를 더 하면 안 되나: 승인이 풀렸거나, 승인한 뒤 바뀌었거나, 없어졌다. 다음 조각의 사정(정할 것 · 겹침)은 보지 않는다. 읽지 못하면 다음에 다시 본다 */
+  private async barred(d: Doing): Promise<string | undefined> {
     const f = await this.io.docs().catch(() => undefined)
-    const row = f && entrustRows([d.spec], { docs: f.docs, past: new Map(), overlaps: () => ({ mine: [], rows: [] }), known: this.known(run) })[0]
-    return row?.state === 'stop' ? t(`명세를 더 할 수 없음: ${row.why}`, `The spec cannot go on: ${row.why}`) : undefined
+    const why = f && unfit(f.docs.find((x) => x.path === d.spec))
+    return why && t(`명세를 더 할 수 없음: ${why}`, `The spec cannot go on: ${why}`)
   }
   /** 이어 가기와 확인 예약을 지우고 도는 차례를 멈춘다. 사용자가 연 차례와 답을 기다리는 카드는 그대로 둔다 */
   private halt(d: Doing, l: UnitLook, chats: EntrustChats): void {
     if (l.state !== 'card' && !l.byUser) chats.quiet(d.chat, l.state === 'live' ? 'turn' : undefined)
   }
+  private costly(run: Run, d: Doing, no: string): void { this.leave(run, d, 'stuck', t(`돈이 들 수 있어 더 시키지 않음: ${no}`, `Not continued, because it could cost money: ${no}`)) }
   /** 앱이 그 계정으로 일을 시켜도 되나. 글 = 안 되는 이유, null = 새로 읽는 동안 기다린다 */
   private money(d: Doing, no: ReturnType<EntrustChats['paid']>): string | null | undefined {
     if (no?.asking && this.now() - (d.asked ??= this.now()) < LIMITS.ask) return null
@@ -325,9 +355,10 @@ export class Entrust {
   private tell(run: Run, d: Doing, l: UnitLook, chats: EntrustChats, line: string, prompt: string): boolean {
     const no = this.money(d, chats.paid(d.chat))
     if (no === null) return false
-    if (no) { this.halt(d, l, chats); this.leave(run, d, 'stuck', t(`돈이 들 수 있어 더 시키지 않음: ${no}`, `Not continued, because it could cost money: ${no}`)); return false }
+    if (no) { this.halt(d, l, chats); this.costly(run, d, no); return false }
     const key = `${l.head ?? ''}:${l.ci ?? ''}`
     if (d.nudge.key !== key) d.nudge = { n: 0, key }
+    d.says++
     try { chats.say(d.chat, line, prompt); return true } catch (e) {
       if (++d.nudge.n >= LIMITS.nudges) this.leave(run, d, 'stuck', t(`대화에 말을 보내지 못함: ${message(e)}`, `A message could not be sent to the conversation: ${message(e)}`))
       return false
@@ -336,6 +367,7 @@ export class Entrust {
 
   /** 쉬고 있는 대화에 이어서 하라고 말한다. 새 커밋도 CI 결과도 없이 되풀이하면 남긴다 */
   private nudge(run: Run, d: Doing, l: UnitLook, chats: EntrustChats, prompt: string, last: string): void {
+    if (d.says >= LIMITS.says) { this.wrapUp(run, d, l, chats, t(`합치지 못한 채 ${LIMITS.says}번 이어 감${last}`, `Continued ${LIMITS.says} times without a merge${last}`)); return }
     if (d.nudge.key === `${l.head ?? ''}:${l.ci ?? ''}` && d.nudge.n >= LIMITS.nudges) { this.wrapUp(run, d, l, chats, t(`새 커밋이나 검사 결과 없이 ${LIMITS.nudges}번 이어 감${last}`, `Continued ${LIMITS.nudges} times without a new commit or check result${last}`)); return }
     if (this.tell(run, d, l, chats, t('맡긴 명세 · 이어서 해 주세요', 'Entrusted spec · please continue'), prompt)) d.nudge.n++
   }
@@ -358,6 +390,7 @@ export class Entrust {
     }
     // 같은 커밋인데 결과를 모르면 앱이 다시 켜진 것이다: 다시 검토하고, 그것도 센다
     if (r && r.n >= LIMITS.reviews) return same ? merge('앱이 다시 켜져 독립 검토의 결과를 모름', 'the app restarted and the result of the independent review is not known') : merge('지적을 고친 뒤의 마지막 커밋은 다시 검토하지 않음', 'the last commit after the fixes was not reviewed again')
+    chats.refresh('review')
     const no = this.money(d, chats.paid())
     if (no === null) return
     if (no) return merge(`독립 검토를 하지 못함: ${no}`, `the independent review could not run: ${no}`)
@@ -375,15 +408,23 @@ export class Entrust {
   }
   private leave(run: Run, d: Pick<Doing, 'spec' | 'unit' | 'name' | 'pr'> & { chat: string | null }, kind: EntrustLeft['kind'], why: string): void {
     run.left.push({ spec: d.spec, unit: d.unit, name: d.name, chat: d.chat, pr: d.pr, why, kind, at: iso(this.now()) })
+    // 끝나지 않은 검토의 보류가 사용자의 합치기를 막지 않게
+    if (d.chat) this.io.chats()?.release(d.chat)
     if (kind !== 'user') run.fails = kind === 'stuck' ? run.fails + 1 : 0
-    delete run.doing; delete run.opening
+    delete run.doing; delete run.opening; delete run.held
   }
 
   private async next(run: Run, chats: EntrustChats): Promise<void> {
     if (run.fails >= LIMITS.fails) return this.end(t(`조각 ${run.fails}개가 잇달아 막혀 모두 멈춤`, `${run.fails} parts in a row got stuck, so everything stopped`))
-    if (run.until && this.now() >= Date.parse(run.until)) return this.end(t(`${hourOf(run.until)}시가 지나 새 조각을 열지 않음`, `It is past ${hourOf(run.until)}:00, so no new part was opened`))
+    if (run.until && this.now() >= Date.parse(run.until)) return this.end(t('정한 시각이 됨', 'The end time was reached'))
+    // 멈춘 동안은 GitHub를 뜸하게 읽는다. 계정은 이 컴퓨터만 보면 되니 풀리면 바로 잇는다
+    if (run.held && this.now() < run.held.next) {
+      if (run.held.kind !== 'account') return
+      const a = chats.account()
+      if ('why' in a) { if (a.asking) chats.refresh('open'); return }
+    }
     let f: Awaited<ReturnType<EntrustIO['fresh']>>
-    try { f = await this.io.fresh() } catch (e) { this.pause(run, t(`GitHub를 읽지 못함: ${message(e)}`, `GitHub could not be read: ${message(e)}`)); return }
+    try { f = await this.io.fresh() } catch (e) { return this.s.run === run ? this.hold(run, 'github', t(`GitHub를 읽지 못함: ${message(e)}`, `GitHub could not be read: ${message(e)}`)) : undefined }
     if (this.s.run !== run) return
     const rows = this.rows(f), pick = rows.find((r) => r.next)?.next, again = run.opening
     if (again) {
@@ -398,14 +439,15 @@ export class Entrust {
     }
     if (!pick) {
       const wait = rows.find((r) => r.state === 'wait')
-      if (wait) { this.pause(run, `${wait.title} · ${wait.why}`); return }
-      return this.end(rows.every((r) => r.state === 'done') ? t('고른 명세를 모두 마침', 'All entrusted specs are finished') : t('남은 조각은 모두 사용자를 기다림', 'Every part that is left waits for you'))
+      if (wait) return this.hold(run, 'turn', `${wait.title} · ${wait.why}`)
+      return this.end(t('남은 것은 모두 사용자를 기다림', 'Everything left waits for you'))
     }
     const main = await this.io.mainCi().catch(() => 'unknown' as const)
     if (this.s.run !== run) return
-    if (main !== 'ok') { this.pause(run, main === 'fail' ? t('main의 검사가 실패해 새 조각을 열지 않음', 'The checks on main failed, so no new part is opened') : t('main의 검사 결과를 읽지 못함', 'The check result of main could not be read')); return }
+    if (main !== 'ok') return this.hold(run, 'main', main === 'fail' ? t('main의 검사가 실패해 새 조각을 열지 않음', 'The checks on main failed, so no new part is opened') : t('main의 검사 결과를 읽지 못함', 'The check result of main could not be read'))
+    chats.refresh('open')
     const account = chats.account()
-    if ('why' in account) { this.pause(run, account.why); return }
+    if ('why' in account) return this.hold(run, 'account', account.why)
     const { spec, unit, name } = pick, fails = run.opening?.fails ?? 0
     run.opening = { spec, unit, name, fails }
     run.before[spec] ??= f.docs.find((x) => x.path === spec)?.course?.judgments.map((j) => j.id) ?? []
@@ -413,24 +455,35 @@ export class Entrust {
     try {
       const loose = rows.find((r) => r.path === spec)?.loose ?? [], got = await chats.open({ spec, unit }, firstText(spec, unit, loose), account.id, run.from)
       if (this.s.run !== run) { if (got.opened) chats.quiet(got.chat, 'user'); return }
-      if (!got.opened) { this.pause(run, t('이미 다른 대화가 이 조각을 맡고 있음', 'Another conversation already has this part')); delete run.opening; return }
+      if (!got.opened) { delete run.opening; return this.hold(run, 'turn', t('이미 다른 대화가 이 조각을 맡고 있음', 'Another conversation already has this part')) }
       this.take(run, { spec, unit, name }, got.chat)
     } catch (e) {
       if (this.s.run !== run) return
       // GitHub를 잠깐 읽지 못한 것은 이 조각의 탓이 아니다 (takeSpec의 503)
-      if (e instanceof WorkbenchError && e.status === 503) this.pause(run, message(e))
+      if (e instanceof WorkbenchError && e.status === 503) return this.hold(run, 'github', message(e))
       else if (fails + 1 >= LIMITS.opens) this.leave(run, { spec, unit, name, chat: null, pr: null }, 'stuck', t(`조각을 열지 못함: ${message(e)}`, `The part could not be opened: ${message(e)}`))
-      else { run.opening = { spec, unit, name, fails: fails + 1 }; this.pause(run, t(`조각을 열지 못해 다시 해 봄: ${message(e)}`, `The part could not be opened, trying again: ${message(e)}`)) }
+      else { run.opening = { spec, unit, name, fails: fails + 1 }; return this.hold(run, 'open', t(`조각을 열지 못해 다시 해 봄: ${message(e)}`, `The part could not be opened, trying again: ${message(e)}`)) }
     }
   }
 
   private take(run: Run, { spec, unit, name }: C.EntrustUnit, chat: string): void {
     this.pause(run, null)
-    run.doing = { spec, unit, name, chat, pr: null, worked: 0, seen: this.now(), nudge: { n: 0, key: '' } }
-    delete run.opening
+    run.doing = { spec, unit, name, chat, pr: null, worked: 0, seen: this.now(), life: 0, says: 0, nudge: { n: 0, key: '' } }
+    delete run.opening; delete run.held
   }
 
-  /** 끝내고 보고를 남긴다. 막혀 남긴 대화는 저절로 다시 돌지 않는다. all = 한도가 풀리기를 기다리던 대화까지 (모두 멈추기) */
+  /** 고른 것 가운데 아직 합치지 않은 조각의 수. 목록에서 뺀 명세에서 남긴 것도 센다 */
+  private remain(run: Run, docs: readonly AppDoc[]): number {
+    const had = new Set(run.merged.map((x) => unitKey(x.spec, x.unit)))
+    const rows = this.s.list.map((path) => { 
+      const doc = docs.find((x) => x.path === path), units = (doc?.course?.units ?? []).filter((u) => u.units.length)
+      if (doc?.spec?.archived || doc?.spec?.state === '완료' || doc?.spec?.state === '확인 기다림') return 0
+      return units.length ? units.filter((u) => u.state !== 'merged' && !had.has(unitKey(path, `PR ${u.units[0]}`))).length : 1
+    })
+    return rows.reduce((n, x) => n + x, run.left.filter((x) => !this.s.list.includes(x.spec)).length)
+  }
+
+  /** 끝내고 보고를 남긴다. 보고의 첫마디는 「모두 마침」이나 「n개를 남기고 끝남」이고, 남겼으면 why가 뒤에 붙는다. 막혀 남긴 대화는 저절로 다시 돌지 않는다. all = 한도가 풀리기를 기다리던 대화까지 (모두 멈추기) */
   private async end(why: string, all = false): Promise<void> {
     const run = this.s.run, chats = this.io.chats()
     if (!run) return
@@ -445,8 +498,11 @@ export class Entrust {
     const { from, until, merged, left, pauses, usage } = run
     this.s.report = { from, ...(until && { until }), merged, left, judged: [], pauses, usage, to: iso(this.now()), why, read: false }
     this.save()
-    const docs = await this.io.docs().then((f) => f.docs, () => [])
+    const docs = await this.io.docs().then((f) => f.docs, () => undefined)
+    if (!docs) return
+    const n = this.remain(run, docs)
     this.s.report.judged = judgedSince(run.before, docs)
+    this.s.report.why = n ? t(`${n}개를 남기고 끝남 · ${why}`, `Ended with ${n} left · ${why}`) : t('모두 마침', 'All finished')
   }
 }
 /** 맡은 명세마다 처음에 없던 판단: main과 열린 PR의 것 */
@@ -455,5 +511,4 @@ const judgedSince = (before: Run['before'], docs: readonly AppDoc[]): C.EntrustR
   return [...(course?.judgments ?? []), ...(course?.branches ?? []).flatMap((b) => b.judgments)].filter((j, i, all) => !had.includes(j.id) && all.findIndex((y) => y.id === j.id) === i).map((j) => ({ spec, id: j.id, text: j.text, decided: j.decided }))
 })
 const unitsOf = (docs: readonly AppDoc[], specs: readonly string[]): Run['units'] => Object.fromEntries(specs.map((spec) => [spec, (docs.find((x) => x.path === spec)?.course?.units ?? []).flatMap((r) => r.units.map((x) => ({ unit: `PR ${x}`, name: r.name })))]))
-const hourOf = (at: string): number => new Date(at).getHours()
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200)

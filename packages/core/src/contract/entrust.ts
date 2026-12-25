@@ -16,6 +16,8 @@ export const EntrustRow = z.object({
   next: EntrustUnit.nullable(),
   /** ready가 아닌 이유 */
   why: z.string().nullable(),
+  /** 사용자가 멈추지 않으면 이번에 차례로 열릴 조각들. state가 stop이면 비어 있다 */
+  open: z.array(EntrustUnit.pick({ unit: true, name: true })),
   /** 아직 PR이 없는 조각의 수 */
   left: z.number().int(),
   /** 「건드릴 영역」 가운데 고위험 파일. 어느 조각이 고치는지는 명세에 적혀 있지 않다 */
@@ -30,7 +32,7 @@ export const EntrustRow = z.object({
 export const EntrustLeft = EntrustUnit.extend({ chat: z.string().nullable(), pr: z.number().int().nullable(), why: z.string(), kind: z.enum(['merge', 'stuck', 'user']), at }).strict()
 export const EntrustRun = z.object({
   from: at,
-  /** 새 조각을 열지 않는 때. 없으면 끝나는 때 없이 돈다 */
+  /** 시작할 때 고른 끝나는 때 「시각까지」: 지나면 새 조각을 열지 않는다. 없으면 「모두 마치면」 */
   until: at.optional(),
   merged: z.array(EntrustUnit.extend({ chat: z.string(), pr: z.number().int(), sha: z.string(), at }).strict()),
   left: z.array(EntrustLeft),
@@ -49,16 +51,14 @@ export const EntrustState = z.object({
   /** 도는 중이면 지금까지의 보고와 같은 칸. now = 하고 있는 조각, hold = 새 조각을 열지 않고 있는 이유 */
   run: EntrustRun.extend({ now: EntrustUnit.extend({ chat: z.string(), pr: z.number().int().nullable() }).strict().nullable(), hold: z.string().nullable() }).strict().nullable(),
   report: EntrustReport.nullable(),
-  /** 이 시각(0–23시)이 지나면 새 조각을 열지 않는다. null이면 끝나는 때 없이 돈다 */
-  stopHour: z.number().int().nullable(),
 }).strict()
 
 /** 아직 읽지 않은 보고가 끝난 때 (내 차례). 없으면 null */
 export const EntrustUnread = z.object({ at: at.nullable() }).strict()
 /** 고른 명세를 차례대로. 통째로 보낸다 */
 export const EntrustListBody = z.object({ list: z.array(z.string().max(300).regex(SPEC_PATH)).max(50) }).strict()
-/** start = 시작, stop = 모두 멈추기, read = 보고를 읽음 */
-export const EntrustActBody = z.object({ act: z.enum(['start', 'stop', 'read']) }).strict()
+/** start = 시작 (until = 끝나는 때 「시각까지」, 없으면 「모두 마치면」), stop = 모두 멈추기, read = 보고를 읽음 */
+export const EntrustActBody = z.object({ act: z.enum(['start', 'stop', 'read']), until: z.string().datetime().optional() }).strict()
 
 export type EntrustUnit = z.infer<typeof EntrustUnit>
 export type EntrustRow = z.infer<typeof EntrustRow>

@@ -59,8 +59,8 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
     fs.writeFileSync(path.join(day, 'rollout-1.jsonl'), `${JSON.stringify({ timestamp: new Date().toISOString(), payload: { type: 'token_count', rate_limits: { primary: null, credits: { has_credits: false, unlimited: false, balance: null } } } })}\n`)
     setLimitsFile(path.join(dir, 'limits.json'))
     saveClaudeLimits(path.join(home, '.claude'), { at: new Date().toISOString(), extra: 'off' })
-    // 중앙은 일하는 계정과 다른 계정에 둔다 (처음 더한 계정이 중앙의 것): 같으면 함께 한도에 걸려 옮기지 못한다
-    const book = new ClaudeAccounts(path.join(dir, 'config'), { cli: () => '/usr/bin/true', home }), central = book.dirOf(book.add('중앙').accounts.at(-1)!.id)!
+    // 중앙은 일하는 계정과 다른 계정에 둔다 (사용자가 고른 것): 같으면 함께 한도에 걸려 옮기지 못한다
+    const book = new ClaudeAccounts(path.join(dir, 'config'), { cli: () => '/usr/bin/true', home }), ultra = book.add('중앙').accounts.at(-1)!.id, central = book.dirOf(ultra)!; book.setRole('central', ultra)
     fs.copyFileSync(path.join(home, '.claude.json'), path.join(central, '.claude.json')); saveClaudeLimits(central, { at: new Date().toISOString(), extra: 'off' })
     for (const k of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CONFIG_DIR', 'OPENAI_API_KEY', 'CODEX_API_KEY', 'CODEX_HOME']) vi.stubEnv(k, undefined)
   })

@@ -1,5 +1,5 @@
 import type { AccountKind, AccountRole, ClaudeAccounts } from '@rw/core/contract/claudeAccounts'
-import { enc, json, req, send } from './http'
+import { BY_USER, enc, json, req, send } from './http'
 
 /** Claude 계정 여럿 (11/16) · Codex 계정 여럿 (11/20 시안 4절): 설정 › 에이전트 › 계정. 타입은 서버와 같은 계약에서 (packages/core/src/contract/claudeAccounts.ts) */
 export type { AccountKind, AccountRole, ClaudeAccounts, ClaudeAccountRow, LimitWindow } from '@rw/core/contract/claudeAccounts'
@@ -14,10 +14,10 @@ const accountsApi = (kind: AccountKind) => {
     add: (name: string, type?: 'subscription' | 'console', limit?: number) => req(base, send('POST', { name, ...(type && { type }), ...(limit !== undefined && { limit }) })).then((r) => json<ClaudeAccounts>(r)),
     /** 콘솔 계정의 월 한도 (달러, null = 지움) */
     setLimit: (id: string, limit: number | null) => req(`${base}/${enc(id)}/limit`, send('POST', { limit })).then((r) => json<ClaudeAccounts>(r)),
-    login: (id: string) => req(`${base}/${enc(id)}/login`, { method: 'POST' }).then((r) => json<ClaudeAccounts>(r)),
+    login: (id: string) => req(`${base}/${enc(id)}/login`, { method: 'POST', headers: BY_USER }).then((r) => json<ClaudeAccounts>(r)),
     code: (id: string, code: string) => req(`${base}/${enc(id)}/code`, send('POST', { code })).then((r) => json<ClaudeAccounts>(r)),
     setRole: (role: AccountRole | 'base', id: string) => req(`${base}/roles`, send('POST', { role, id })).then((r) => json<ClaudeAccounts>(r)),
-    remove: (id: string) => req(`${base}/${enc(id)}`, { method: 'DELETE' }).then((r) => json<ClaudeAccounts>(r)),
+    remove: (id: string) => req(`${base}/${enc(id)}`, { method: 'DELETE', headers: BY_USER }).then((r) => json<ClaudeAccounts>(r)),
   }
 }
 export const claudeAccountsApi = accountsApi('claude')
