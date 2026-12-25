@@ -422,7 +422,7 @@ try {
       if (appchat) await fetch(`${base}api/agent-chats/${appchat}/work`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-lang': options.lang }, body: JSON.stringify({ items: [{ title: word ? 'Read long lists in parts' : '긴 목록을 나눠 읽기', stage: 'doing', brief: word ? 'Unit PR 2 of the spec' : '명세의 PR 2 단위', from: ['new'], links: { spec: '.agents/specs/12-split-list.md' } }] }) }).then(async (r) => { if (!r.ok) problems.push(`${name}: 맡은 명세를 적지 못함 (${r.status} ${await r.text()})`) })
     }
     // 기본 계정이 하나라(12/26), 콘솔 지출을 보일 대화는 예제의 콘솔 계정을 직접 고른다
-    if (name === 'agent-app-console' && appchat) await fetch(`${base}api/agent-chats/${appchat}/settings`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ account: 'a3c0e5f' }) })
+    if (name === 'agent-app-console' && appchat) await fetch(`${base}api/agent-chats/${appchat}/settings`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-screen': '1' }, body: JSON.stringify({ account: 'a3c0e5f' }) })
     if ((hash.includes('{central}') || hash.includes('{debate}') || hash.includes('{kidapp}') || hash.includes('{kidplan}')) && !central) {
       // 중앙 대화 (11/16): 중앙에게 말하고, 중앙 에이전트가 앱 MCP로 하듯 하위 대화 둘(앱 고치기 · 프로젝트 작성)을 연다
       const json = { 'content-type': 'application/json', 'x-rw-lang': options.lang }
