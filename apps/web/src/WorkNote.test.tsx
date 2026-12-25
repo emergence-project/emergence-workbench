@@ -1,17 +1,17 @@
-// 작업 현황의 「작업 설명」 절 (명세 127 PR 2): 머리줄의 최신 표시, 정리 전인 말, 완료한 요청 접기, 사용자가 정하는 차례
+// 작업 현황의 「작업 목록」 절 (명세 127 PR 2, 12/25 이름을 바꿈): 머리줄의 최신 표시, 정리 전인 말, 시작 전 작업 · 완료한 요청 접기, 사용자가 정하는 차례
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { WorkBoard, WorkRow } from './api'
 import { Detail, StaleWhy, WorkSection } from './WorkNote'
-import { freshness, LOOSE_SHOWN, looseAttach, movedOrder, staleFoot, staleLines, steppedOrder, workAttach, workGroups, workShown } from './workNoteRows'
+import { freshness, LOOSE_SHOWN, looseAttach, movedOrder, staleFoot, staleLines, steppedOrder, workAttach, workFold, workGroups, workShown } from './workNoteRows'
 
 const at = '2026-12-24T00:00:00.000Z', now = Date.parse(at) + 3 * 60_000
 const row = (id: string, more: Partial<WorkRow> = {}): WorkRow => ({ id, title: `작업 ${id}`, stage: 'todo', said: [], ...more })
 const board = (more: Partial<WorkBoard> = {}): WorkBoard => ({ rows: [], loose: [], turns: 0, stale: 0, ...more })
 const html = (work: WorkBoard | undefined) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><WorkSection chat="c1" work={work} /></QueryClientProvider>)
 
-describe('작업 설명 절', () => {
+describe('작업 목록 절', () => {
   it('보일 것이 없으면 절이 없다 (칸이 없는 옛 대화 · 빈 목록)', () => {
     expect(html(undefined)).toBe('')
     expect(html(board())).toBe('')
@@ -36,11 +36,35 @@ describe('작업 설명 절', () => {
   it('줄은 제목 · 단계 · 요청 요약 · 지금을 보이고, 정리 전인 말은 원문 그대로, 끝난 작업은 「완료한 요청 n ›」에 접는다', () => {
     const w = board({ rows: [row('w1', { title: '표 고치기', stage: 'doing', brief: '열을 맞춘다', now: '시험 중' }), row('w2', { title: '옛 일', stage: 'done' })], loose: [{ at, text: '이것도 <해> 줘' }], stale: 1 })
     const out = html(w)
-    for (const x of ['작업 설명', '표 고치기', '진행 중', '열을 맞춘다', '시험 중', '이것도 &lt;해&gt; 줘', '정리 전', '완료한 요청 1 ›']) expect(out).toContain(x)
+    for (const x of ['작업 목록', '표 고치기', '진행 중', '열을 맞춘다', '시험 중', '이것도 &lt;해&gt; 줘', '정리 전', '완료한 요청 1 ›']) expect(out).toContain(x)
     expect(out).not.toContain('옛 일')
     expect(workGroups(w)).toMatchObject({ open: [{ id: 'w1' }], done: [{ id: 'w2' }] })
     // 줄이 하나뿐이면 끌 것이 없다
     expect(out).not.toContain('draggable')
+  })
+
+  it('진행 중인 작업은 모두, 시작 전 작업은 차례의 첫 하나만 보이고 나머지는 「나머지 n개 ›」에 접는다 (12/25 사용자 결정)', () => {
+    const rows = [row('w1'), row('w2', { stage: 'doing' }), row('w3'), row('w4', { stage: 'doing' }), row('w5'), row('w6', { stage: 'done' })]
+    const { open } = workGroups(board({ rows }))
+    const fold = workFold(open)
+    expect(fold.shown.map((r) => r.id)).toEqual(['w1', 'w2', 'w4'])
+    expect(fold.rest.map((r) => r.id)).toEqual(['w3', 'w5'])
+    const out = html(board({ rows }))
+    expect(out.match(/data-ui="작업 설명 줄"/g)).toHaveLength(3)
+    for (const x of ['작업 w1', '작업 w2', '작업 w4', '나머지 2개 ›', 'data-ui="작업 목록 나머지"']) expect(out).toContain(x)
+    for (const x of ['작업 w3', '작업 w5', '작업 w6']) expect(out).not.toContain(x)
+    // 머리줄의 수는 끝나지 않은 작업 모두
+    expect(out).toContain('작업 목록 <span class="muted">5</span>')
+    // 접을 것이 없으면 「나머지」도 없다
+    expect(html(board({ rows: [row('w1', { stage: 'doing' }), row('w2'), row('w3', { stage: 'done' })] }))).not.toContain('나머지')
+  })
+
+  it('「나머지 n개 ›」를 펼치면 끝나지 않은 작업이 모두 차례대로 보인다', () => {
+    const open = [row('w1', { stage: 'doing' }), row('w2'), row('w3', { stage: 'doing' }), row('w4')]
+    expect(workFold(open, true).shown.map((r) => r.id)).toEqual(['w1', 'w2', 'w3', 'w4'])
+    expect(workFold(open, true).rest.map((r) => r.id)).toEqual(['w4'])
+    // 시작 전 작업이 없으면 진행 중인 것만, 접을 것도 없다
+    expect(workFold([row('w1', { stage: 'doing' })])).toMatchObject({ shown: [{ id: 'w1' }], rest: [] })
   })
 
   it('작업이 둘 이상이면 줄을 끌어 차례를 정한다. 다른 컴퓨터의 대화는 읽기만 한다', () => {
@@ -70,7 +94,7 @@ describe('작업 설명 절', () => {
 
   it('까닭 목록의 끝줄은 실제와 같다: 설명을 쓴 적이 없는 대화에는 앱이 알리지 않는다고 말한다', () => {
     const stale = board({ loose: [{ at, text: '말' }], stale: 1 })
-    expect(staleFoot(stale)).toContain('아직 작업 설명을 쓰지 않았습니다')
+    expect(staleFoot(stale)).toContain('아직 작업 목록을 쓰지 않았습니다')
     expect(staleFoot({ ...stale, checked: at })).toContain('다음 말을 받을 때 함께 읽고 고칩니다')
     expect(staleFoot({ ...stale, checked: at, readonly: true })).toContain('읽기만')
     const out = renderToStaticMarkup(<StaleWhy work={stale} />)

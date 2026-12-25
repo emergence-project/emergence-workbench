@@ -1,4 +1,4 @@
-// 작업 현황의 「작업 설명」 절 (12/23 명세 127 PR 2): 그 대화가 직접 하는 일의 줄. 서버가 준 것(WorkBoard, contract/agentWork.ts)을 화면의 말로 옮기기만 한다.
+// 작업 현황의 「작업 목록」 절 (12/23 명세 127 PR 2, 12/25 「작업 설명」에서 이름을 바꿈): 그 대화가 직접 하는 일의 줄. 서버가 준 것(WorkBoard, contract/agentWork.ts)을 화면의 말로 옮기기만 한다.
 // 걸린 것(「반영 전 n」)은 서버가 화면을 읽을 때 계산한다. 여기서는 세지 않는다
 import type { Attach, WorkBoard, WorkRow, WorkSaid } from './api'
 import type { BoardMark } from './centralBoard'
@@ -16,6 +16,16 @@ export const WORK_STAGE: Record<WorkRow['stage'], { name: () => string; mark: Bo
 /** 아직 하는 작업과 끝난 작업 (끝난 것은 「완료한 요청 n ›」에 접는다) */
 export function workGroups(w: WorkBoard): { open: WorkRow[]; done: WorkRow[] } {
   return { open: w.rows.filter((r) => r.stage !== 'done'), done: w.rows.filter((r) => r.stage === 'done') }
+}
+
+/**
+ * 처음에 보이는 작업과 접는 작업 (12/25 사용자 결정): 진행 중인 작업은 모두, 시작 전 작업은 사용자가 정한 차례의 첫 하나만 보인다.
+ * 나머지 시작 전 작업은 「나머지 n개 ›」에 접는다. all = 그것을 펼쳤다: 끝나지 않은 작업이 모두 보인다. 어느 쪽이든 사용자가 정한 차례 그대로다
+ */
+export function workFold(open: WorkRow[], all = false): { shown: WorkRow[]; rest: WorkRow[] } {
+  const next = open.find((r) => r.stage === 'todo')
+  const first = open.filter((r) => r.stage !== 'todo' || r === next)
+  return { shown: all ? open : first, rest: open.filter((r) => !first.includes(r)) }
 }
 
 /** 절을 보일 것이 있는가: 작업 · 정리 전인 말 · 걸린 것 */
@@ -44,7 +54,7 @@ export function staleLines(w: WorkBoard): string[] {
 /** 까닭 목록의 끝줄: 걸린 것이 어떻게 풀리는지. 에이전트가 설명을 한 번도 쓰지 않은 대화에는 앱이 알림을 붙이지 않는다 (서버 agentWork.ts workTell) */
 export function staleFoot(w: WorkBoard): string {
   if (w.readonly) return t('다른 컴퓨터의 대화라 여기서는 읽기만 합니다.', 'This conversation runs on another computer, so it is read-only here.')
-  if (!w.checked) return t('에이전트가 아직 작업 설명을 쓰지 않았습니다. 앱이 자동으로 알리지 않으니, 정리해 달라고 직접 말해 주세요.', 'The agent has not written a work description yet. The app does not remind it, so ask it to sort these yourself.')
+  if (!w.checked) return t('에이전트가 아직 작업 목록을 쓰지 않았습니다. 앱이 자동으로 알리지 않으니, 정리해 달라고 직접 말해 주세요.', 'The agent has not written a work list yet. The app does not remind it, so ask it to sort these yourself.')
   return t('에이전트가 다음 말을 받을 때 함께 읽고 고칩니다. 이것 때문에 대화를 깨우지는 않습니다.', 'The agent reads this with your next message and fixes it. The app does not wake the conversation for it.')
 }
 
