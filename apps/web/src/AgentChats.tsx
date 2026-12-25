@@ -19,6 +19,7 @@ import { useTerminalAvailable } from './TerminalPane'
 import { ChatBasic, ChatSideTabs, ChatUsage, usePaneTab } from './AgentChatInfo'
 import { KidChanges, WorkSheetButton, WorkTab } from './AgentSidePanes'
 import { chatLog, isAgentStep, ProcLine, type Step } from './WorkLog'
+import { ChatWorking } from './ChatWorking'
 import { chatFold } from './talkFold'
 import { OlderToggle } from './OlderToggle'
 import { useMarkSeen } from './agentSeen'
@@ -135,9 +136,9 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   const act = useRef<{ rewind(point: string): void; changes?(): void }>({ rewind: () => undefined })
   const view = useMemo(() => {
     if (!chat) return null
-    const { blocks, log } = chatLog(chat.items), running = isLive(chat.state)
+    const { blocks, log } = chatLog(chat.items)
     const onChanges = onPane ? () => act.current.changes?.() : undefined
-    return { ...chatFold(blocks), lines: blocks.map((b, i) => b.kind === 'proc' ? <ProcLine key={i} from={b.from} to={b.to} log={log} live={running && i === blocks.length - 1} />
+    return { ...chatFold(blocks), lines: blocks.map((b, i) => b.kind === 'proc' ? <ProcLine key={i} from={b.from} to={b.to} log={log} />
       : b.kind === 'answer' ? <AnswerView key={i} chat={chat} b={b} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} /> : <Fragment key={i}>
         <ItemView chat={chat} it={b.item} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} docked={!chat.machine} onError={setFail} onChanges={onChanges} onRewind={(p) => act.current.rewind(p)} onPass={(text) => setFill({ text, n: Date.now() })} />
         {b.item.kind === 'user' && b.item.task && <HandedCard rid={chat.rid} task={b.item.task} />}
@@ -201,6 +202,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
         : chat.rid === APP_RID ? t('이어서 쓰기 · 그림 붙여넣기', 'Continue · paste images') : t('이어서 쓰기 · / 명령 · @ 붙이기', 'Continue · / commands · @ attach')
   const showTodos = chat.todos.length > 0 && (live || chat.todos.some((x) => x.state !== 'completed'))
   const openChanges = onChanges ?? (onPane ? () => { if (!pane) onPane() } : undefined)
+  const working = chat.state === 'running' && <ChatWorking key={chat.id} chat={chat} />
   act.current = { rewind: (p) => void rewind(p), changes: openChanges }
   // 글 속 파일 경로를 찾을 곳. 중앙은 여러 프로젝트를 다뤄 어느 저장소의 경로인지 알 수 없다
   const files = chat.rid === CENTRAL_RID ? null : { rid: chat.rid === APP_RID ? appFilesRid(chat) : chat.rid }
@@ -213,16 +215,16 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
         {fold && !!view?.older && <OlderToggle n={view.older} open={unfolded} onToggle={() => setUnfolded((v) => !v)} />}
         {fold && !unfolded ? view?.lines.slice(view.start) : view?.lines}
         {!!chat.draft && <li className="ac-text ac-draft" data-ui="쓰는 중인 글"><MemoText text={chat.draft} /></li>}
-        {chat.state === 'running' && <li className="ac-note muted ac-working" aria-live="polite"><StatusDot s="in-progress" name={chat.compacting ? t('앞 내용을 압축하는 중', 'Compacting earlier messages') : t('작업 중', 'Working')} label /></li>}
-        {!!chat.tasks && chat.state !== 'running' && <li className="ac-note muted ac-working" data-ui="뒤에서 도는 명령" aria-live="polite"><StatusDot s="in-progress" name={t(`백그라운드 명령 ${chat.tasks}개가 도는 중 · 끝나면 이어서 합니다`, `${chat.tasks} background command${chat.tasks > 1 ? 's' : ''} running · continues when done`)} label /></li>}
+        {!!chat.tasks && chat.state !== 'running' && <li className="ac-note muted" data-ui="뒤에서 도는 명령" aria-live="polite"><StatusDot s="in-progress" name={t(`백그라운드 명령 ${chat.tasks}개가 도는 중 · 끝나면 이어서 합니다`, `${chat.tasks} background command${chat.tasks > 1 ? 's' : ''} running · continues when done`)} label /></li>}
         {canResume && <li className="ac-note"><Button sm data-ui="이어 하기" onClick={() => void resume()}>{t('이어 하기', 'Continue')}</Button><span className="muted ac-hint">{t('같은 대화에서 멈춘 곳부터', 'From where it stopped, in the same conversation')}</span></li>}
       </ol><ChatQuoteMenu list={listRef} onQuote={(a) => setFill({ attach: [a], n: Date.now() })} onClaim={keepClaim} />
-      {chat.machine ? <ForeignBar chat={chat} /> : chat.rid === CENTRAL_RID && chat.archived ? <OldCentralBar /> : chat.oldMain ? <OldCentralBar main={chat} /> : <div className="ac-compose">
+      {chat.machine ? <>{working}<ForeignBar chat={chat} /></> : chat.rid === CENTRAL_RID && chat.archived ? <OldCentralBar /> : chat.oldMain ? <OldCentralBar main={chat} /> : <div className="ac-compose">
         {behind && <Button sm className="ac-latest" data-ui="최신으로" onClick={toEnd}>{Icon.down}{t('최신으로', 'Latest')}</Button>}
         {showTodos && <TodoBar todos={chat.todos} />}
         <AskDock chat={chat} onError={setFail} />
         <QueuedBar chat={chat} onEdit={(f) => setFill({ ...f, n: Date.now() })} onError={setFail} />
         {(chat.rid === CENTRAL_RID || chat.main) && <LongBand chat={chat} />}
+        {working}
         <Composer rid={chat.rid} keep={chat.id} auto={auto} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
           placeholder={placeholder} fail={fail} fill={fill} room={debateComposer(chat) ?? room} />
         <div className="muted ac-keys">{/* 토론 입력란에는 권한 단추가 없다 */!chat.debate && t('⇧⇥ 권한 · ', '⇧⇥ permissions · ')}{t('⌘↵ 보내기', '⌘↵ send')}{live && t(' · Esc 멈추기', ' · Esc stop')}</div>

@@ -255,6 +255,8 @@ export const DEFAULT_SCREENS = [
   ['note-select', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '고른 글 질문'],
   // 나란히 (#233): 끝난 대화를 연 패널의 머리줄에서 노트 옆 칸의 탭으로. 작업 화면 아래 자리는 11/28에 없앰
   ['agent-panel-chat', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
+  // 일하는 중인 대화 (12/26 시안 A): 입력란 위의 「작업 중」 줄. 대화를 위로 올린 모습 (shots.mjs가 대화 응답만 바꾼다)
+  ['agent-panel-working', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '작업 중 줄', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   ['agent-panel-answer', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 패널"] [data-ui="에이전트 답"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   // 끝난 대화의 노트 고침 줄에서 「고친 곳 검토」를 편 모습 (12/8 사용자 결정 #925, 12/9 「진행 중 = 보관하지 않은 대화」): 그 노트에 내 문단 제안이 기다리면,
   // 보관하지 않은 대화(쉬는 대화도)는 판단 카드를 그대로 두고, 보관한 대화는 카드 대신 「수정 검토에서 보기 ›」 한 줄 (shots.mjs가 그 노트의 제안 하나를 가로채 넣고, -archived · -open은 그 대화를 잠시 보관한다)
