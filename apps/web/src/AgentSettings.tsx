@@ -17,6 +17,8 @@ import { Button } from './parts/Button'
 export const AGENT_SUB_NAME: Record<AgentSub, (multi?: boolean) => string> = {
   accounts: (multi) => multi ? t('에이전트 계정과 기기관리', 'Agent accounts and devices') : t('에이전트 계정', 'Agent accounts'),
   conversation: () => t('대화 기본 설정', 'Conversation defaults'),
+  // 환경마다의 폴더 (명세 138). 화면은 SettingsPage가 그린다 (EnvFolders.tsx)
+  environments: () => t('환경', 'Environments'),
   permissions: () => t('권한과 자동화 범위', 'Permissions and automation'),
   tools: () => t('에이전트 도구와 연결', 'Agent tools and connections'),
   // 사용자 원칙을 고치는 쪽 (12/5 사용자 결정 「추천대로 B」: 설정의 따로 된 부분에서 여기로). 화면은 SettingsPage가 그린다

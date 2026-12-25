@@ -13,6 +13,7 @@ import { pipeline } from 'node:stream/promises'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { pdfPages } from './pdfText.js'
+import { isAppRepo } from './workFolder.js'
 
 export const REGISTRY = 'https://registry.npmjs.org/@openai/codex'
 const TIMEOUT_MS = 6 * 60_000
@@ -214,9 +215,6 @@ export function accessibleCodexModel(not?: string): string | undefined {
     return rows.filter((m) => m.slug !== not).sort((x, y) => x.priority - y.priority)[0]?.slug
   } catch { return undefined }
 }
-
-/** 앱 저장소(또는 그 작업 폴더)인가 */
-const isAppRepo = (cwd: string): boolean => ['AGENTS.md', '.agents/rules', 'packages/core/src/guide.ts'].every((f) => fs.existsSync(path.join(cwd, f)))
 
 /** Codex가 AGENTS.md에서 읽는 길이의 기본값 (project_doc_max_bytes) */
 const CODEX_DOC_MAX = 32 * 1024

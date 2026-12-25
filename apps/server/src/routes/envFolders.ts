@@ -5,13 +5,14 @@ import type { Chat } from '@rw/core/contract/agentChats'
 import * as C from '@rw/core/contract/envFolders'
 import { appFile } from '../agentPaths.js'
 import { parseBody, replies } from '../contract.js'
-import { bansOf, chatFoldersOf, checkFolder, folderProblem, type Bans, type ChatFolders } from '../envFolders.js'
+import { bansOf, chatFoldersOf, checkFolder, folderProblem, wallsHere, type Bans, type ChatFolders } from '../envFolders.js'
+import { appBoxOn } from '../appBox.js'
 import { t } from '../i18n.js'
 import { startRoot } from '../workFolder.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 
-const bansHere = ({ registry, opts }: RouteContext): Bans => bansOf({ configDir: registry.configDir, appRoots: [appFile(''), ...(opts.appRepo ? [opts.appRepo.root] : [])] })
+const bansHere = ({ registry, opts }: RouteContext): Bans => bansOf({ configDir: registry.configDir, appRoots: [appFile(''), ...(opts.appRepo ? [opts.appRepo.root] : [])], work: registry.workFolder ? [registry.workFolder] : [] })
 
 /**
  * 대화 하나의 폴더: 환경의 처음 값과 사용자가 더한 것.
@@ -31,10 +32,10 @@ export function registerEnvFolders(app: FastifyInstance, ctx: RouteContext): voi
   const { registry } = ctx
   const view = (): C.EnvFoldersView => {
     const bans = bansHere(ctx)
-    return { envs: CHAT_ENVS.map((env) => ({ env, folders: (registry.envFolders[env] ?? []).map((f) => { const problem = folderProblem(f, bans); return { ...f, ...(problem && { problem }) } }) })) }
+    return { envs: CHAT_ENVS.map((env) => ({ env, walls: wallsHere() && (env !== 'app' || appBoxOn()), folders: (registry.envFolders[env] ?? []).map((f) => { const problem = folderProblem(f, bans); return { ...f, ...(problem && { problem }) } }) })) }
   }
   const userOnly = (req: FastifyRequest) => {
-    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('환경의 폴더는 사용자만 더하고 뺍니다. 에이전트 도구로는 바꾸지 못합니다', 'Only the user adds or removes the folders of an environment. An agent tool cannot change them'))
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('환경의 폴더는 사용자만 추가하고 제거합니다. 에이전트 도구로는 바꾸지 못합니다', 'Only the user adds or removes the folders of an environment. An agent tool cannot change them'))
   }
   app.get('/api/settings/env-folders', replies(C.EnvFoldersView), async (): Promise<C.EnvFoldersView> => view())
   app.post('/api/settings/env-folders', replies(C.EnvFoldersView), async (req): Promise<C.EnvFoldersView> => {

@@ -103,7 +103,10 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 API', () => {
   it('한 환경에 더한 폴더는 그 환경에만 있고, 앱을 다시 켜도 남고, 빼면 사라진다', async () => {
     let app = start()
     try {
-      expect((await call(app, 'GET', '')).body.envs).toEqual([{ env: 'central', folders: [] }, { env: 'project', folders: [] }, { env: 'app', folders: [] }])
+      // 격리를 끈 컴퓨터에서는 폴더가 쓰이지 않는다고 알린다 (화면이 그 말을 보인다)
+      vi.stubEnv('RW_AGENT_SANDBOX', '0')
+      expect((await call(app, 'GET', '')).body.envs).toEqual(['central', 'project', 'app'].map((env) => ({ env, walls: false, folders: [] })))
+      vi.unstubAllEnvs()
       expect((await call(app, 'POST', '', { env: 'project', path: a, access: 'read' })).code).toBe(200)
       const v = (await call(app, 'POST', '', { env: 'app', path: b, access: 'write' })).body
       expect([of(v, 'project'), of(v, 'app'), of(v, 'central')]).toEqual([[{ path: a, access: 'read' }], [{ path: b, access: 'write' }], []])

@@ -103,6 +103,13 @@
 @container (max-width: 560px) {
   .ag-steps td[data-label]::before { content: attr(data-label); display: block; color: var(--text-3); font-size: var(--fs-xs); }
 }
+/* 환경 (EnvFolders.tsx, 명세 138): 설명 아래의 줄 카드 · 긴 폴더 경로는 줄을 바꾼다 */
+.env-list { margin-top: var(--sp-3); }
+.env-list + .set-desc { margin-top: var(--sp-3); }
+.env-path { overflow-wrap: anywhere; }
+.env-add-path { margin: 0; }
+#env-add { display: flex; flex-direction: column; gap: var(--sp-4); }
+#env-add .segmented { align-self: flex-start; }
 /* 앱이 정하는 값 › 자동 압축 기준 (AgentLimits.tsx, 12/2 시안 i-pct): 오른쪽에 무채색 막대(.ac-meter)와 % 고르기, 두 줄 아래 설명 한 줄 */
 .ag-compact-val { display: flex; align-items: center; gap: var(--sp-3); flex: none; }
 .ag-compact-val .ac-meter { width: 72px; }

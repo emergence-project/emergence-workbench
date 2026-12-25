@@ -5,11 +5,14 @@ import { execFileSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { envOf } from '@rw/core'
 import { bansOf, chatFoldersOf, checkFolder, foldersLost, refusal, toolFolders, wallFor, type AddedFolder, type ChatFolders } from './envFolders.js'
+import { KEEP } from './agentCache.js'
 import { homeDenied, readRules, sandboxFor, type SandboxInput } from './agentSandbox.js'
 import { judge, type PolicyCtx } from './agentPolicy.js'
 
 // 명세 138 PR 1: 환경의 폴더. 실제 격리(Seatbelt)가 막는지는 .agents/notes/2026-12-25-spec-138-read-walls.md의 방법으로 따로 돌려 본다
 describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', () => {
+  // 없는 사용자 번호: 격리된 대화에서는 이 시험의 임시 폴더가 진짜 번호의 폴더(/private/tmp/claude-<번호>) 안이라, 벽이 여는 곳과 겹친다
+  const uid = 7
   let tmp = '', home = '', cfg = '', appDir = '', proj = '', lib = '', other = ''
   const mk = (...p: string[]) => { const d = path.join(...p); fs.mkdirSync(d, { recursive: true }); return d }
   const bans = () => bansOf({ home, env: {}, configDir: cfg, appRoots: [appDir] })
@@ -65,11 +68,57 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
     })
   })
 
+  const ctx = (o: Partial<PolicyCtx> = {}): PolicyCtx => ({ rid: 'p', write: 'notes', mode: 'auto', planOk: false, scope: { kind: 'project' }, repo: proj, readable: [lib], claimedBy: () => undefined, auto: () => ({ read: true, run: true, web: true }), sandboxed: () => true, sandboxUp: () => true, wall: () => ({ open: [proj, lib], write: [] }), ...o })
+
+  describe('앱 저장소와 그 작업 폴더 · 복사본은 읽기로만 더한다 (보호 파일의 확인이 사라지지 않게)', () => {
+    /** 앱 저장소의 모양을 한 폴더 */
+    const app = (...p: string[]) => { const d = mk(home, ...p); mk(d, '.agents/rules'); mk(d, 'packages/core/src'); for (const f of ['AGENTS.md', 'packages/core/src/guide.ts']) fs.writeFileSync(path.join(d, f), ''); return d }
+    const add = (p: string, access: AddedFolder['access'], work: string[] = []) => checkFolder(p, access, 'app', { ...bans(), work })
+    it('복사본, 그 안의 폴더, 그것을 품은 폴더, 그것을 가리키는 링크를 「읽기와 수정」으로 더하면 거절하고, 읽기는 된다', () => {
+      const copy = app('dev/clone'), link = path.join(home, 'dev/l'); fs.symlinkSync(copy, link)
+      for (const p of [copy, mk(copy, '.claude/skills'), path.dirname(copy), link]) { expect(() => add(p, 'write'), p).toThrow(/앱 저장소|app's repository/); expect(add(p, 'read').access, p).toBe('read') }
+      // 곁의 다른 폴더는 된다
+      expect(add(mk(home, 'dev2/out'), 'write').access).toBe('write')
+    })
+    it('설정에 적은 작업 폴더는 모양이 달라도 거절한다. 앱의 설정 폴더와 도는 앱은 읽기도 안 된다', () => {
+      const work = mk(home, 'dev3/work')
+      expect(() => add(work, 'write', [work])).toThrow(); expect(() => add(mk(work, 'apps'), 'write', [work])).toThrow(); expect(() => add(path.dirname(work), 'write', [work])).toThrow()
+      expect(add(work, 'read', [work]).access).toBe('read')
+      for (const p of [cfg, appDir]) for (const a of ['read', 'write'] as const) expect(() => add(p, a)).toThrow()
+    })
+    it('더한 뒤에 복사본이 생기면 쓰지 않고, 파일 도구는 바로 그 안을 고치지 않는다', () => {
+      const out = mk(home, 'dev4/out'), added = [add(out, 'write')]
+      expect(chatFoldersOf({ base: [], added, bans: bans() }).write).toEqual([out])
+      const copy = app('dev4/out/a/clone')
+      const c = ctx({ scope: { kind: 'app' }, rid: '_app', wall: () => ({ open: [proj, out], write: [out] }) })
+      expect(judge(c, 'Edit', { file_path: `${out}/a/x.ts` }).kind).toBe('allow')
+      for (const f of ['AGENTS.md', '.agents/rules/working.md', 'apps/server/src/new.ts']) expect(judge(c, 'Edit', { file_path: `${copy}/${f}` }).kind, f).toBe('deny')
+      expect(chatFoldersOf({ base: [], added, bans: bans() })).toEqual({ read: [], write: [], files: [] })
+    })
+  })
+
+  describe('앱의 도구 캐시 (명세 125의 Lean 꾸러미 폴더)', () => {
+    it('벽이 서도 그 대화의 폴더는 셸이 읽고 쓰고 파일 도구가 읽는다. 다른 저장소의 폴더와 KEEP 파일은 그대로 닫힌다', () => {
+      const all = mk(home, 'Library/Caches/emergence-workbench/agents/lean'), mine = mk(all, 'proj-1'), others = mk(all, 'other-2')
+      // 사용자가 캐시를 품은 폴더를 「읽기」로 더해도 쓰기가 막히지 않는다
+      for (const read of [[], [path.join(home, 'Library/Caches')]]) {
+        const input: SandboxInput = { cwd: proj, readable: [], app: false, central: false, readOnly: false, configDir: cfg, home, env: {}, appHosts: [], addresses: [], ready: true, leanDir: mine }
+        const wall = wallFor({ cwd: proj, configDir: cfg, home, env: {}, folders: { read, write: [], files: [] }, tools: [], readOnly: false, platform: 'darwin', uid, cache: mine })!
+        const f = sandboxFor({ ...input, wall })!.filesystem
+        expect(reads(`${mine}/Mathlib/a.olean`, f)).toBe(true)
+        expect(f.allowWrite).toContain(mine); expect(f.denyWrite.some((d) => under(mine, d))).toBe(false)
+        expect(f.denyWrite).toContain(path.join(mine, KEEP))
+        expect(wall.open).toContain(mine); expect(wall.dirs).toContain(mine)
+        expect(reads(`${others}/x`, f)).toBe(!!read.length); expect(f.allowWrite).not.toContain(others)
+      }
+    })
+  })
+
   // 벽을 거친 격리 설정. home을 바꿔 넣어도 이 컴퓨터의 홈을 보지 않는다
   const boxed = (o: Partial<SandboxInput> & { folders: ChatFolders; tools?: string[]; temp?: string }) => {
     const { folders, tools = [], temp, ...rest } = o
     const input: SandboxInput = { cwd: proj, readable: [], app: false, central: false, readOnly: false, configDir: cfg, home, env: {}, appHosts: [], addresses: [], ready: true, ...rest }
-    const wall = wallFor({ cwd: input.cwd, configDir: cfg, home, env: {}, folders, tools, readOnly: input.readOnly || input.central, platform: 'darwin', uid: 501, ...(temp && { temp }) })!
+    const wall = wallFor({ cwd: input.cwd, configDir: cfg, home, env: {}, folders, tools, readOnly: input.readOnly || input.central, platform: 'darwin', uid, ...(temp && { temp }) })!
     return { wall, plan: sandboxFor({ ...input, wall })! }
   }
   const under = (a: string, b: string) => a === b || a.startsWith(`${b}/`)
@@ -86,7 +135,7 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
       const tool = mk(home, '.elan')
       const { plan } = boxed({ folders: { read: [lib], write: [], files: [] }, tools: [tool] })
       const f = plan.filesystem
-      for (const p of [`${proj}/a`, `${lib}/b`, `${tool}/bin/lean`, `${home}/.gitconfig`, `${home}/.config/git/ignore`, '/usr/bin/python3', '/private/tmp/claude-501/x']) expect(reads(p, f), p).toBe(true)
+      for (const p of [`${proj}/a`, `${lib}/b`, `${tool}/bin/lean`, `${home}/.gitconfig`, `${home}/.config/git/ignore`, '/usr/bin/python3', `/private/tmp/claude-${uid}/x`]) expect(reads(p, f), p).toBe(true)
       for (const p of [`${other}/a`, `${home}/Documents/x`, `${home}/.ssh/id`, `${home}/.config/gh/hosts.yml`, `${cfg}/app-key`, `${appDir}/a`, '/Volumes/D/x', '/private/tmp/x', '/private/var/folders/a/b/T/x', '/Users/someone/x']) expect(reads(p, f), p).toBe(false)
     })
     it('셸: 읽는 폴더 · 도구 폴더는 쓰지 못하고, 더한 「읽고 고치기」 폴더는 쓰되 git의 훅 · 설정은 쓰지 못한다', () => {
@@ -119,12 +168,12 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
       expect(wall.open).toContain(skill)
     })
     it('임시 폴더: 이 대화의 것을 따로 두면 다른 대화의 도구 출력은 닫힌다', () => {
-      const temp = '/private/tmp/rw-501/a'
+      const temp = `/private/tmp/rw-${uid}/a`, shared = `/private/tmp/claude-${uid}`
       const { plan, wall } = boxed({ folders: { read: [], write: [], files: [] }, temp })
       // 파일 도구도 셸이 $TMPDIR에 쓴 것은 읽고, 다른 대화의 출력은 읽지 못한다
-      expect(wall.dirs).toEqual(expect.arrayContaining(['/private/tmp/claude-501', temp])); expect(wall.rules).toContain('Read(//private/tmp/claude-501/-*/**)')
-      expect(reads(`${temp}/x`, plan.filesystem)).toBe(true); expect(reads('/private/tmp/rw-501/b/x', plan.filesystem)).toBe(false)
-      expect(plan.filesystem.denyRead).toContain('/private/tmp/claude-501/-*')
+      expect(wall.dirs).toEqual(expect.arrayContaining([shared, temp])); expect(wall.rules).toContain(`Read(/${shared}/-*/**)`)
+      expect(reads(`${temp}/x`, plan.filesystem)).toBe(true); expect(reads(`/private/tmp/rw-${uid}/b/x`, plan.filesystem)).toBe(false)
+      expect(plan.filesystem.denyRead).toContain(`${shared}/-*`)
     })
     it('Claude Code 자신의 읽기 규칙은 벽 때문에 늘지 않는다', () => {
       const input = { cwd: proj, readable: [], app: false, central: false, readOnly: false, configDir: cfg, home, env: {}, appHosts: [], addresses: [], ready: true }
@@ -132,7 +181,6 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
       expect(readRules(cfg, plan, home).sort()).toEqual(readRules(cfg, sandboxFor(input)).sort())
     })
 
-    const ctx = (o: Partial<PolicyCtx> = {}): PolicyCtx => ({ rid: 'p', write: 'notes', mode: 'auto', planOk: false, scope: { kind: 'project' }, repo: proj, readable: [lib], claimedBy: () => undefined, auto: () => ({ read: true, run: true, web: true }), sandboxed: () => true, sandboxUp: () => true, wall: () => ({ open: [proj, lib], write: [] }), ...o })
     it('파일 도구: 읽는 폴더 밖은 어느 권한에서도 묻지 않고 거절한다. 링크 · 무늬로 나가도 같다', () => {
       fs.symlinkSync(other, path.join(proj, 'out'))
       const bad: [string, Record<string, unknown>][] = [['Read', { file_path: `${other}/a` }], ['Read', { file_path: `${home}/.zshrc` }], ['Read', { file_path: `${proj}/out/a` }], ['Read', { file_path: '../other/a' }], ['Grep', { pattern: 'x', path: other }],
@@ -150,7 +198,7 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
   })
 
   it('격리를 띄우지 못하거나 맥이 아니면 벽이 없고, 격리 설정과 판정이 전과 같다 (C8)', () => {
-    const base = { cwd: proj, configDir: cfg, home, env: {}, folders: { read: [lib], write: [other], files: [] }, tools: [], readOnly: false, uid: 501 }
+    const base = { cwd: proj, configDir: cfg, home, env: {}, folders: { read: [lib], write: [other], files: [] }, tools: [], readOnly: false, uid }
     expect(wallFor({ ...base, platform: 'linux' })).toBeUndefined()
     expect(wallFor({ ...base, platform: 'darwin', folders: undefined })).toBeUndefined()
     const input: SandboxInput = { cwd: proj, readable: [lib], app: false, central: false, readOnly: false, configDir: cfg, home, env: {}, appHosts: [], addresses: [], ready: false }

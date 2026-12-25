@@ -20,6 +20,7 @@ import { git } from './git.js'
 import { t } from './i18n.js'
 import { processTexEnv, withTinyTex } from './texTools.js'
 import { WorkbenchError } from './workbench.js'
+import { inAppCopy, isAppRepo } from './workFolder.js'
 
 /** 사용자가 더한 폴더 하나. path는 더할 때 링크를 푼 실제 자리다 */
 export interface AddedFolder { path: string; access: 'read' | 'write' }
@@ -47,22 +48,43 @@ const fold = (p: string) => { const s = p.normalize('NFC'); return process.platf
 const within = (a: string, b: string) => b === path.parse(b).root || isInside(fold(b), fold(a))
 
 /** 더할 수 없는 폴더들 (적힌 자리와 실제 자리 모두) */
-export interface Bans { home: string[]; login: string[]; config: string[]; app: string[] }
-export function bansOf(o: { home?: string; env?: NodeJS.ProcessEnv; configDir: string; appRoots: string[] }): Bans {
+export interface Bans { home: string[]; login: string[]; config: string[]; app: string[]; /** 앱의 작업 폴더: 읽기로만 더한다 */ work: string[] }
+export function bansOf(o: { home?: string; env?: NodeJS.ProcessEnv; configDir: string; appRoots: string[]; work?: string[] }): Bans {
   const home = o.home ?? os.homedir(), both = (ps: string[]) => [...new Set(ps.flatMap((p) => [path.resolve(p), real(p)]))]
-  return { home: both([home]), login: both(homeDenied(home, o.env)), config: both([o.configDir]), app: both(o.appRoots) }
+  return { home: both([home]), login: both(homeDenied(home, o.env)), config: both([o.configDir]), app: both(o.appRoots), work: both(o.work ?? []) }
+}
+
+/** 폴더 안에 앱 저장소의 복사본이 있는가. 세 단계 아래까지, 폴더 4,000개까지 본다: 더 깊은 것은 고칠 때 inAppCopy가 가린다 (agentLent.ts) */
+function holdsAppCopy(dir: string): boolean {
+  let level = [dir], seen = 0
+  for (let depth = 0; depth < 3 && level.length; depth++) {
+    const next: string[] = []
+    for (const d of level) {
+      if (++seen > 4000) return false
+      try { for (const e of fs.readdirSync(d, { withFileTypes: true })) if (e.isDirectory() && e.name !== '.git' && e.name !== 'node_modules') next.push(path.join(d, e.name)) } catch { /* 읽지 못하는 폴더 */ }
+    }
+    if (next.some(isAppRepo)) return true
+    level = next
+  }
+  return false
+}
+/** 「읽기와 수정」으로 더할 수 없으면 그 까닭: 앱 저장소를 고치면 보호 파일의 확인 카드를 거치지 않는다 (12/25). 읽기는 된다 */
+export function writeRefusal(dir: string, bans: Bans): string | undefined {
+  if (inAppCopy(dir) || bans.work.some((w) => within(dir, w))) return t('앱 저장소나 그 복사본이라 「읽기」로만 추가할 수 있습니다. 앱은 앱 개발 대화가 자기 작업 폴더에서 수정합니다', "This is the app's repository or a copy of it, so it can only be added as read only. App development conversations edit the app in their own work folder")
+  if (bans.work.some((w) => within(w, dir)) || holdsAppCopy(dir)) return t('안에 앱 저장소나 그 복사본이 있어 「읽기」로만 추가할 수 있습니다. 더 안쪽 폴더를 고르세요', "The app's repository or a copy of it is inside, so this can only be added as read only. Pick a folder further inside")
+  return undefined
 }
 
 /** 이 폴더(링크를 푼 자리)를 더할 수 없으면 그 까닭. 금지된 폴더의 안이어도, 그것을 품어도 거절한다 */
 export function refusal(dir: string, bans: Bans): string | undefined {
   const inside = (l: string[]) => l.some((b) => within(dir, b)), holds = (l: string[]) => l.some((b) => within(b, dir))
-  if (inside(bans.login)) return t('로그인 정보나 열쇠가 든 폴더라 더할 수 없습니다', 'This folder holds logins or keys, so it cannot be added')
-  if (inside(bans.config)) return t('앱의 설정과 대화 기록이 든 폴더라 더할 수 없습니다', "This folder holds the app's settings and conversations, so it cannot be added")
-  if (inside(bans.app)) return t('지금 도는 앱의 폴더라 더할 수 없습니다', 'The app is running from this folder, so it cannot be added')
-  if (holds(bans.home)) return t('홈 폴더 전체는 더할 수 없습니다. 그 안의 폴더를 고르세요', 'The whole home folder cannot be added. Pick a folder inside it')
-  if (holds(bans.login)) return t('안에 로그인 정보나 열쇠가 든 폴더가 있어 더할 수 없습니다. 더 안쪽 폴더를 고르세요', 'A folder inside holds logins or keys, so this one cannot be added. Pick a folder further inside')
-  if (holds(bans.config)) return t('안에 앱의 설정 폴더가 있어 더할 수 없습니다. 더 안쪽 폴더를 고르세요', "The app's settings folder is inside, so this one cannot be added. Pick a folder further inside")
-  if (holds(bans.app)) return t('안에 지금 도는 앱의 폴더가 있어 더할 수 없습니다. 더 안쪽 폴더를 고르세요', 'The running app is inside, so this one cannot be added. Pick a folder further inside')
+  if (inside(bans.login)) return t('로그인 정보나 열쇠가 든 폴더라 추가할 수 없습니다', 'This folder holds logins or keys, so it cannot be added')
+  if (inside(bans.config)) return t('앱의 설정과 대화 기록이 든 폴더라 추가할 수 없습니다', "This folder holds the app's settings and conversations, so it cannot be added")
+  if (inside(bans.app)) return t('지금 도는 앱의 폴더라 추가할 수 없습니다', 'The app is running from this folder, so it cannot be added')
+  if (holds(bans.home)) return t('홈 폴더 전체는 추가할 수 없습니다. 그 안의 폴더를 고르세요', 'The whole home folder cannot be added. Pick a folder inside it')
+  if (holds(bans.login)) return t('안에 로그인 정보나 열쇠가 든 폴더가 있어 추가할 수 없습니다. 더 안쪽 폴더를 고르세요', 'A folder inside holds logins or keys, so this one cannot be added. Pick a folder further inside')
+  if (holds(bans.config)) return t('안에 앱의 설정 폴더가 있어 추가할 수 없습니다. 더 안쪽 폴더를 고르세요', "The app's settings folder is inside, so this one cannot be added. Pick a folder further inside")
+  if (holds(bans.app)) return t('안에 지금 도는 앱의 폴더가 있어 추가할 수 없습니다. 더 안쪽 폴더를 고르세요', 'The running app is inside, so this one cannot be added. Pick a folder further inside')
   return undefined
 }
 
@@ -73,15 +95,17 @@ export function checkFolder(raw: string, access: AddedFolder['access'], env: Cha
   const why = refusal(at, bans)
   if (why) throw new WorkbenchError(400, why)
   if (!isDir(at)) throw new WorkbenchError(400, t('그 자리에 폴더가 없습니다', 'There is no folder at that place'))
-  if (env === 'central' && access === 'write') throw new WorkbenchError(400, t('중앙 대화는 폴더를 고치지 않습니다. 「읽기」로 더하세요', 'Central conversations do not change folders. Add it as read only'))
+  if (env === 'central' && access === 'write') throw new WorkbenchError(400, t('중앙 대화는 폴더를 수정하지 않습니다. 「읽기」로 추가하세요', 'Central conversations do not edit folders. Add it as read only'))
+  const app = access === 'write' ? writeRefusal(real(at), bans) : undefined
+  if (app) throw new WorkbenchError(400, app)
   return { path: real(at), access }
 }
 
 /** 더한 폴더를 지금 쓸 수 없으면 그 까닭: 없어졌거나, 그사이 링크로 바뀌었거나, 더할 수 없는 폴더가 되었다 */
 export function folderProblem(f: AddedFolder, bans: Bans): string | undefined {
   if (!isDir(f.path)) return t('폴더가 없습니다', 'The folder does not exist')
-  if (real(f.path) !== f.path) return t('폴더가 다른 곳을 가리키는 링크로 바뀌었습니다. 빼고 다시 더하세요', 'The folder is now a link to another place. Remove it and add it again')
-  return refusal(f.path, bans)
+  if (real(f.path) !== f.path) return t('폴더가 다른 곳을 가리키는 링크로 바뀌었습니다. 제거하고 다시 추가하세요', 'The folder is now a link to another place. Remove it and add it again')
+  return refusal(f.path, bans) ?? (f.access === 'write' ? writeRefusal(f.path, bans) : undefined)
 }
 
 /** 대화 하나의 폴더: 앱이 정한 읽는 폴더(base)와 사용자가 더한 것 가운데 지금 쓸 수 있는 것. 둘 다에 있으면 사용자가 고른 「읽고 고치기」를 따른다 */
@@ -161,8 +185,8 @@ export function wallFor(o: { cwd: string; configDir: string; folders: ChatFolder
   const write = o.readOnly ? [] : o.folders.write, read = [...o.folders.read, ...(o.readOnly ? o.folders.write : [])]
   const { gitDir, commonDir } = gitDirsOf(cwd)
   const shell = [...new Set([cwd, ...[gitDir, commonDir].filter((d): d is string => !!d && !isInside(cwd, d)).map(real), ...read, ...write, ...o.tools])].filter(kept)
-  const seen = [...new Set([...read.filter(kept), ...o.tools, ...o.folders.files])].flatMap((d) => around(d, [cwd, ...write]))
   const cache = o.cache ? [real(o.cache)].filter(kept) : []
+  const seen = [...new Set([...read.filter(kept), ...o.tools, ...o.folders.files])].flatMap((d) => around(d, [cwd, ...write, ...cache]))
   const gits = GIT_FILES.map((f) => path.join(home, f)), temps = [shared, ...(o.temp ? [o.temp] : [])]
   return {
     closed: [...wallRoots(home), ...(o.temp ? [`${shared}/-*`] : [])],
@@ -193,7 +217,7 @@ export const wallsHere = () => process.platform === 'darwin' && process.env.RW_A
 /** 에이전트에게 미리 알리는 읽는 폴더 (막힐 읽기를 헛되이 되풀이하지 않게). 벽이 서는 대화에만 준다 */
 export function wallBrief(app: boolean, readOnly: boolean, f: ChatFolders): string {
   const list = [...f.write.map((d) => `${d}${readOnly ? '' : app ? ' (read and write)' : ' (read; write with shell commands)'}`), ...f.read]
-  return `Reading files, in the shell and with the file tools, works only in the work folder, $TMPDIR, system and tool folders${list.length ? `, and these folders of your environment: ${list.join(', ')}` : ''}. If you need another folder, tell the user which one and why; do not look for another way.`
+  return `Reading files, in the shell and with the file tools, works only in the work folder, $TMPDIR, system and tool folders${list.length ? `, and these folders of your environment: ${list.join(', ')}` : ''}. If you need another folder, tell the user which one and why (the user adds it in Settings › Agents › Environments); do not look for another way.`
 }
 
 /** 실행기가 부르는 것: 격리가 실제로 걸릴 대화에만 벽을 만든다 (도구 폴더 · 이 대화의 임시 폴더 · 더한 폴더의 훅까지) */

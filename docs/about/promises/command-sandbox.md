@@ -7,6 +7,7 @@ summary:
 code:
   - apps/server/src/agentSandbox.ts
   - apps/server/src/envFolders.ts
+  - apps/server/src/agentWallNotice.ts
   - apps/server/src/routes/envFolders.ts
   - apps/server/src/agentLoopback.ts
   - apps/server/src/agentIsolation.ts
@@ -22,10 +23,14 @@ was: [agents/command-sandbox]
 - **읽는 폴더**(12/25, 명세 138): 맥에서 격리가 걸린 Claude 대화는 환경이 정한 폴더만 읽습니다. 셸 명령과 파일 도구가 같은 목록을 씁니다. 홈의 나머지, 다른 디스크, 다른 대화의 임시 출력은 묻지 않고 막습니다.
   - 중앙은 등록한 프로젝트 · 라이브러리 · 앱 작업 폴더를 읽습니다. 프로젝트와 라이브러리 대화는 제 폴더, 함께 고른 프로젝트, 라이브러리를 읽습니다. 앱 고치기 대화는 제 작업 폴더와 앱 저장소를 읽습니다.
   - 명령이 돌 때 필요한 도구 폴더(언어 · 꾸러미 · TeX · 글꼴)와 시스템 폴더는 앱이 이 컴퓨터에서 찾아 엽니다. 시스템 폴더는 셸에서만 읽힙니다.
-  - 사용자는 환경마다 폴더를 「읽기」나 「읽고 고치기」로 더합니다. 중앙에는 「읽기」만 됩니다. 아직 화면이 없고 앱 서버의 API(`/api/settings/env-folders`)로만 더합니다. 에이전트의 도구로는 더하지 못합니다.
-  - 더할 수 없는 폴더는 이유와 함께 거절합니다: 로그인 · 열쇠 폴더, 앱 설정 폴더, 도는 앱의 폴더, 홈 폴더 전체, 그리고 이것을 품은 위 폴더. 링크는 실제 자리로 봅니다.
-  - 폴더를 빼면 쉬는 대화는 바로 닫고, 일하는 대화는 하던 차례까지만 읽습니다. 더한 폴더는 다음 지시부터 듣습니다.
-  - 더한 「읽고 고치기」 폴더에서도 git의 훅 · 설정은 고치지 못합니다. 앱 고치기 대화의 파일 도구는 그 안의 `workbench/`도 고치지 않습니다.
+  - 까닭은 이렇습니다(사용자 「환경은 늘 격리되어 있다」). 격리한 대화도 비밀이 든 곳을 뺀 대부분의 파일을 읽었습니다. 읽는 폴더만 열어도 시험 · 화면 그림 · TeX · 파이썬이 도는 것을 실제 격리로 확인했습니다(`.agents/notes/2026-12-25-spec-138-read-walls.md`). 도구가 필요한 폴더를 읽지 못해 멈추는 일이 되풀이되면 다시 봅니다.
+  - 사용자는 [환경](#/about/settings/environments)에서 환경마다 폴더를 「읽기」나 「읽기와 수정」으로 추가합니다. 중앙에는 「읽기」만 됩니다. 에이전트의 도구로는 추가하지 못합니다.
+  - 추가할 수 없는 폴더는 이유와 함께 거절합니다: 로그인 · 열쇠 폴더, 앱 설정 폴더, 도는 앱의 폴더, 홈 폴더 전체, 그리고 이것을 품은 위 폴더. 링크는 실제 자리로 봅니다.
+  - 앱 저장소와 그 작업 폴더 · 복사본은 「읽기」로만 추가됩니다. 「읽기와 수정」이면 보호하는 글을 고칠 때의 확인 카드가 사라지기 때문입니다.
+  - 폴더 밖이라 막히면 에이전트에게 설정 › 에이전트 › 환경에서 사용자가 폴더를 추가할 수 있다고 한 줄로 알립니다. 셸의 결과에도 같은 줄이 붙습니다.
+  - 앱의 도구 캐시는 아래 「Lean 꾸러미 폴더」 하나만 엽니다.
+  - 폴더를 제거하면 쉬는 대화는 바로 닫고, 일하는 대화는 하던 차례까지만 읽습니다. 추가한 폴더는 다음 지시부터 듣습니다.
+  - 추가한 「읽기와 수정」 폴더에서도 git의 훅 · 설정은 고치지 못합니다. 앱 고치기 대화의 파일 도구는 그 안의 `workbench/`도 고치지 않습니다.
   - 격리가 걸리지 않은 대화(Codex · Gemini, 리눅스 · 윈도우, 스위치를 끈 앱 고치기)의 읽기는 전과 같습니다.
 - **에이전트 계정 폴더**(12/2): Claude Code는 로그인 정보와 모든 대화의 기록(도구 출력 포함)을 한 계정 폴더(`~/.claude` · 더한 계정)에 두고 나누는 설정이 없습니다. 그래서 격리가 그 폴더를 통째로 읽지 못하게 막고(로그인 파일 `.credentials.json` · 대화 기록 `projects/` · 입력 기록 `history.jsonl` · 고친 파일 사본 `file-history/` …), 명령마다 읽는 셸 스냅숏(`shell-snapshots`), 이 대화의 세션 폴더(긴 도구 출력이 저장되는 `tool-results`)와 이 세션의 `session-env`만 다시 엽니다. 기본 계정의 설정 파일 `~/.claude.json`(MCP 서버의 토큰을 품을 수 있음)도 막습니다. 허락 판정이 실수해도 토큰과 다른 대화의 기록은 명령으로 읽히지 않습니다. 세션 id는 앱이 대화를 시작할 때 정해 넘깁니다(이어 열면 그 세션 그대로). 작업 폴더 경로가 200자를 넘는 대화는 세션 폴더를 열지 못해 제 도구 출력도 명령으로는 읽지 못합니다(읽기 도구는 됩니다).
 - **인터넷**: 명령이 새 인터넷 주소로 나가면 「웹 보기」가 켜져 있을 때만 그냥 지나가고, 꺼져 있으면 「인터넷 · 주소」로 묻습니다(「늘」은 그 주소만). 내부 네트워크의 다른 기기는 언제나 한 번씩 묻습니다.
@@ -63,6 +68,7 @@ was: [agents/command-sandbox]
 - **사용자 결정 「권한을 좁게 잡기보다 절대 안 되는 것을 위주로 막고, 단순하게」: 중앙 대화도 격리 안에 넣는다. 중앙의 `gh`는 격리 밖으로 빼지 않고 서버 도구(`gh_read`)로만 읽는다.** (2026-12-02)
 - **사용자 결정 「최소 · 필수 안전장치만. 일반적인 에이전트 앱들이 하는 것 이상의 보안은 하지 마」 · 「일반 앱과 같게」: 격리 안의 명령은 묻지 않고, 절대 금지 · 계획 승인 전 · 반드시 실패하는 줄만 거절한다. 안내도 한 줄로 줄였다.** (2026-12-02)
 - **사용자 결정 Q4 「대화 자신의 도구 출력 읽기를 돈 · 계정에서 빼고, 로그인 파일은 격리에서도 OS 수준으로 막음」: 격리는 계정 폴더를 통째로 막고 셸 환경과 이 대화의 세션 폴더만 연다(맥에서 실제 격리로 시험: 제 출력 읽힘 · 셸 · 파일 고치기 됨, 다른 대화 기록 · history.jsonl · file-history · 로그인 파일 막힘). 판정은 읽기 도구(Read · Grep · Glob)가 제 출력을 읽을 때만 비밀로 보지 않는다(Opus 검토: 셸 명령의 글자 예외는 따옴표 쪼개기 · 역슬래시 · 중괄호로 우회돼 뺐다).** (2026-12-02)
+- **사용자 결정 「소개를 고침」: 격리 안의 푸시를 서버 도구로 열지 않는다. 소개는 격리 안에서 푸시가 되지 않는다고 적는다(확인: HTTPS 자격과 `~/.ssh`가 막힘. 연구 저장소를 올리는 일은 앱의 동기화가 한다).** (2026-12-09)
 - **앱 고치기 대화도 격리 안에서 돌리고 그 안의 명령은 묻지 않는다(사용자 「승인, 시작해」, 명세 58).** (2026-12-22)
   - 까닭: 명령 글을 읽는 판정이 유일한 벽이었고, 스크립트 속의 지우기를 보지 못했다. 벽이 생기면 묻지 않아도 되어 오래 혼자 일할 수 있다. 판정을 더 촘촘히 하는 안과 피드백 처리를 빼는 안은 버렸다.
   - 다시 볼 때: 하루 써 본 뒤 기본으로 켤지 정할 때.
@@ -75,10 +81,6 @@ was: [agents/command-sandbox]
   - 까닭: 12월에 고치기가 420번쯤 막혔다. 격리한 대화는 저마다 사본에서 일해 서로 덮어쓰지 않고, 부딪힘은 합칠 때 git이 잡는다. 지금처럼 막는 안은 버렸다.
   - 다시 볼 때: 합칠 때 부딪힘을 푸는 일이 기다리던 일보다 잦아질 때.
   - 출처: `.agents/specs/134-app-dev-isolation-on.md`.
-- **격리가 걸린 대화는 환경이 정한 폴더만 읽고, 사용자가 폴더를 더한다(사용자 「환경은 늘 격리되어 있다」, 명세 138).** (2026-12-25)
-  - 까닭: 격리한 대화도 비밀이 든 곳을 뺀 대부분의 파일을 읽었다. 환경마다 다른 것은 범위여야 한다. 읽는 폴더만 열어도 시험 · 화면 그림 · TeX · 파이썬이 도는 것을 실제 격리로 확인했다.
-  - 다시 볼 때: 도구가 필요한 폴더를 읽지 못해 멈추는 일이 되풀이되면.
-  - 출처: `.agents/specs/138-environment-settings.md`, `.agents/notes/2026-12-25-spec-138-read-walls.md`.
 
 <!-- en -->
 - **Commands run inside OS isolation** (11/27): the operating system confines the commands that agents run in research project and knowledge conversations. Even a command the verdict missed cannot write outside this conversation's work folder and temporary folders (folders it only reads stay read-only, and a Read only conversation cannot write its work folder either), cannot change git's hooks, settings or the files git follows to other places, cannot read the app's settings folder (conversations, accounts, keys) or sign-in and key files such as `~/.ssh`, and does not see environment variables such as the app or GitHub tokens.
@@ -87,10 +89,14 @@ was: [agents/command-sandbox]
 - **Folders it reads** (12/25, spec 138): on a Mac, a Claude conversation inside the isolation reads only the folders its environment sets. Shell commands and file tools use the same list. The rest of the home folder, other disks and other conversations' temporary output are blocked without asking.
   - Central reads the registered projects, the library and the app work folder. A project or library conversation reads its own folder, the projects picked with it and the library. An app-fixing conversation reads its work folder and the app repository.
   - The app finds the tool folders that commands need (languages, packages, TeX, fonts) on this computer and opens them, along with the system folders. Only the shell can read the system folders.
-  - The user adds folders to each environment as read only, or as read and write. Central takes read only. There is no screen for this yet: folders are added only through the app server's API (`/api/settings/env-folders`). An agent's tools cannot add them.
+  - Why (the user: "environments are always isolated"): isolated conversations could still read most files except those holding secrets. With only these folders open, tests, screenshots, TeX and Python were checked to run in the real isolation (`.agents/notes/2026-12-25-spec-138-read-walls.md`). Look at this again if tools keep stopping because they cannot read a folder they need.
+  - The user adds folders to each environment in [Environments](#/about/settings/environments), as Read or as Read and edit. Central takes Read only. An agent's tools cannot add them.
+  - The app repository, its work folders and copies of it can be added only as Read. With Read and edit, the confirmation card for locked texts would no longer appear.
+  - When something is blocked because it is outside the folders, one line tells the agent that the user can add the folder in Settings › Agents › Environments. The shell result carries the same line.
+  - Of the app's tool caches, only the Lean packages folder below is open.
   - A folder that cannot be added is refused with the reason: sign-in and key folders, the app's settings folder, the running app's folder, the whole home folder, and any folder that contains one of them. A link counts as the place it points to.
   - When a folder is removed, a resting conversation closes at once and a working one can read it only until its current turn ends. An added folder counts from the next message.
-  - Even in an added read and write folder, git's hooks and settings cannot be changed. The file tools of an app-fixing conversation do not change a `workbench/` inside it either.
+  - Even in an added Read and edit folder, git's hooks and settings cannot be changed. The file tools of an app-fixing conversation do not change a `workbench/` inside it either.
   - Reading is as before in conversations outside the isolation (Codex, Gemini, Linux and Windows, app fixing with the switch off).
 - **The agent's account folder** (12/2): Claude Code keeps the sign-in and the records of every conversation (tool outputs included) in one account folder (`~/.claude` or an added account), with no setting to split them. So the isolation blocks reading the whole folder (the sign-in file `.credentials.json`, the conversation records `projects/`, the prompt history `history.jsonl`, the edited-file copies `file-history/` and so on) and reopens only the shell snapshots read by every command (`shell-snapshots`), this conversation's session folder (`tool-results`, where long tool outputs are saved) and this session's `session-env`. It also blocks the default account's settings file `~/.claude.json` (which can hold MCP server tokens). Even if a permission verdict slips, a command cannot read the token or another conversation's records. The app picks the session id when it starts the conversation (resuming keeps that session). A conversation whose work folder path is longer than 200 characters cannot get its session folder reopened, so its commands cannot read its own tool outputs either (the reading tools still can).
 - **Internet**: when a command connects to a new internet host it goes through only if Web is on; otherwise it asks "Internet · host" ("Always" allows that host only). Other devices on the local network are always asked once.
@@ -128,6 +134,7 @@ was: [agents/command-sandbox]
 - **User decision "rather than narrowing permissions, block what must never happen and keep it simple": the central conversation goes inside the isolation too. Central's `gh` is not moved outside the isolation; it reads only through the server tool (`gh_read`).** (2026-12-02)
 - **User decision "only minimal, essential safeguards; no more security than common agent apps" and "same as common apps": commands inside the isolation do not ask; only never-allowed, before-plan-approval and always-failing lines are refused. The start note shrank to one line.** (2026-12-02)
 - **User decision Q4 "take reading a conversation's own tool output out of money or accounts, and block the sign-in file at the OS level in the isolation too": the isolation blocks the whole account folder and opens only the shell environment and this conversation's session folder (tested with the real isolation on a Mac: own output readable, shell and file edits work; other records, history.jsonl, file-history and the sign-in file blocked). The verdict stops treating own output as a secret only for the reading tools (Read, Grep, Glob) (review: a text exception for shell commands was bypassed with split quotes, backslashes and braces, so it was dropped).** (2026-12-02)
+- **User decision "fix the about text": pushing inside the isolation is not opened through a server tool. The about text says pushing does not work inside the isolation (checked: HTTPS credentials and `~/.ssh` are blocked; the app's sync uploads research repositories).** (2026-12-09)
 - **App-fixing conversations run inside the isolation too, and commands there do not ask (user "approved, start", spec 58).** (2026-12-22)
   - Why: the verdict that reads command text was the only wall, and it could not see a deletion inside a script. With a wall, commands need not ask, so the agent can work alone for longer. Making the verdict finer and leaving feedback conversations out were dropped.
   - Revisit when: deciding whether to turn it on by default, after a day of use.
@@ -140,7 +147,3 @@ was: [agents/command-sandbox]
   - Why: edits were blocked about 420 times in December. Isolated conversations each work in their own copy, so they do not overwrite each other, and git catches collisions at merge time. Keeping the block was dropped.
   - Revisit when: resolving collisions at merge time becomes more frequent than the waiting was.
   - Source: `.agents/specs/134-app-dev-isolation-on.md`.
-- **A conversation inside the isolation reads only the folders its environment sets, and the user adds folders (the user: "environments are always isolated", spec 138).** (2026-12-25)
-  - Why: isolated conversations could still read most files except those holding secrets. What differs between environments should be the scope. With only these folders open, tests, screenshots, TeX and Python were checked to run in the real isolation.
-  - Revisit when: tools keep stopping because they cannot read a folder they need.
-  - Source: `.agents/specs/138-environment-settings.md`, `.agents/notes/2026-12-25-spec-138-read-walls.md`.

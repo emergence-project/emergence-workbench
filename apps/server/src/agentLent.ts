@@ -8,6 +8,7 @@ import { placer, realPlace, writePlace } from './agentPlaces.js'
 import type { PolicyCtx, Verdict } from './agentPolicy.js'
 import { isInside } from './fsutil.js'
 import { t } from './i18n.js'
+import { inAppCopy } from './workFolder.js'
 
 /** dirs = 그 아래를 고칠 폴더, files = 고칠 파일. 모두 저장소 기준 */
 export interface LentPlace { rid: string; repo: string; dirs: string[]; files: string[]; /** 다른 등록 프로젝트와 라이브러리: 빌려준 폴더 안에 있어도 열지 않는다 */ others?: string[] }
@@ -57,6 +58,7 @@ export function judgeAdded(ctx: PolicyCtx, paths: string[]): Verdict | undefined
     const at = writePlace(dir, given)
     if (!at || at.all.some((f) => f.split('/').some((s) => s.toLowerCase() === 'workbench')) || shared(path.join(dir, at.file))) continue
     const file = path.join(dir, at.file)
+    if (inAppCopy(realPlace(file) ?? file)) continue // 앱 저장소의 복사본: 보호 파일의 확인을 거치지 않게 된다
     return ctx.mode === 'ask' ? { kind: 'ask', summary: t(`파일 고치기: ${file}`, `Edit file: ${file}`), key: `edit:${file}`, label: t(`파일 고치기 · ${file}`, `Edit file · ${file}`) } : { kind: 'allow' }
   }
   return undefined

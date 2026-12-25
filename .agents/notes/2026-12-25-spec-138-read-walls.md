@@ -83,6 +83,12 @@ These fail without the wall too:
 5. Find tool folders on the computer (for example with `kpsewhich`) instead of fixing the TinyTeX path.
 6. Keep a small test that runs git, TeX and Python behind the wall, so a new tool folder is noticed.
 
+## Added while building PR 1
+
+- **Temporary folders:** each conversation gets `/private/tmp/rw-<uid>/<session>`. The app does not delete them. macOS does: `/usr/libexec/tmp_cleaner` runs every night at 0:00 and removes files under `/tmp` that were not read, written or changed for more than 3 days, then empty folders. This was read in the script and its launchd file on macOS 27.2. A removal was not watched. Links are not removed, because the script looks only for files and empty folders.
+- **Telling the agent why a read failed:** when `blockReadsOutsideWorkingDirectories` refuses a Read, neither `PostToolUse` nor `PostToolUseFailure` runs. `additionalContext` from a `PreToolUse` hook, with no permission decision, does reach the model. For Bash, both later hooks run. Seen with the real Claude Code and the fake model.
+- **Lean packages folder (#1500):** the shell reads and writes this conversation's folder, `.git/hooks` inside it included, and the Read tool reads it. Its `.keep` file stays closed for writing, and the parent `lean/` cannot be listed.
+
 ## Not checked
 
 - The full `pnpm test` and all screens of `pnpm shots`. One full test run started by mistake without the wall and failed; its cause was not examined, and that is why the script tests have no clean result for today's settings.
