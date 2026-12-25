@@ -68,7 +68,21 @@ const card = (page, id) => page.locator(`[data-claim="${id}"]`)
 /** 「이유 한 줄」 창에 적고 누른다 */
 const reason = async (page, text, ok) => { const d = page.getByRole('dialog'); await d.locator('input, textarea').first().fill(text); await d.getByRole('button', { name: ok, exact: true }).click() }
 
-await caseOf('plan-edit', ids.plan, async (page, ui) => {
+// 맡은 대화가 없는 작업: 옆 칸은 프로젝트의 대화 목록이고, 「새 대화에 맡기기」는 그 위 한 줄. 붙은 작업 문서는 뺄 수 있다 (12/26)
+await caseOf('no-chat', ids.end, async (page, ui) => {
+  const panel = ui('에이전트 패널')
+  if (!await panel.isVisible()) await ui('오른쪽 레일').locator('button[data-mode="agent"]').click()
+  await panel.getByText('이 작업을 맡은 대화가 없습니다.').waitFor()
+  assert.equal(await panel.locator('[data-ui="대화 목록으로"]').count(), 0)
+  await page.screenshot({ path: path.join(out, 'no-chat.png') })
+  const chip = panel.locator('[data-ui="새 대화"] [data-ui="첨부 칩"]')
+  await chip.getByRole('button').last().click()
+  await chip.waitFor({ state: 'detached' })
+  await panel.locator('[data-ui="새 대화에 맡기기"]').click()
+  await page.locator('.ho-card').waitFor()
+})
+
+await caseOf('plan-edit',ids.plan, async (page, ui) => {
   const before = (await read(ids.plan)).v2
   assert.equal(before.planBy, 'agent')
   const n = await chats()
@@ -234,7 +248,7 @@ await caseOf('ask-project', mail.task, async (page, ui) => {
   await page.screenshot({ path: path.join(out, 'ask-project-list.png') })
   const n = await chats()
   await box.locator('textarea').fill('C-01의 근거를 설명해 줘')
-  await box.locator('textarea').press('Enter')
+  await box.locator('[data-ui="지시 보내기"]').click()
   await back.waitFor()
   assert.equal(await chats(), n + 1)
   await panel.locator('[data-ui="내 지시"]', { hasText: 'C-01의 근거를 설명해 줘' }).waitFor()
