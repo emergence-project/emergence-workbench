@@ -4,8 +4,8 @@ import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { EnvFoldersView } from '@rw/core/contract/envFolders'
-import { EnvList, EnvOne, folderCounts } from './EnvFolders'
-import { homeShort, netText } from './EnvNetwork'
+import { EnvList, EnvOne, folderCounts, inOrder } from './EnvFolders'
+import { homeShort, netText, siteBox } from './EnvNetwork'
 
 type Env = EnvFoldersView['envs'][number]
 const env = (e: Env['env'], folders: Env['folders'] = [], walls = true): Env => ({ env: e, walls, folders, net: { all: true, packages: true, sites: [] }, blocked: [] })
@@ -21,14 +21,14 @@ describe('환경의 폴더 화면', () => {
   })
   it('폴더 수: 수정하는 폴더와 읽는 폴더를 나누고, 쓰이지 않는 폴더는 세지 않는다', () => {
     const n = (e: Env) => folderCounts(e).match(/\d+/g)!.map(Number)
-    expect(n(env('central'))).toEqual([3])
+    expect(n(env('central'))).toEqual([2])
     expect(n(env('project', [data]))).toEqual([1, 3])
     expect(n(env('project', [{ ...data, access: 'write', lowered: 'MANY' }]))).toEqual([1, 3]); expect(one(env('project', [{ ...data, access: 'write', lowered: 'MANY' }]))).toContain('MANY')
     expect(n(env('app', [{ ...data, access: 'write' }, { path: '/b', access: 'read', problem: 'x' }]))).toEqual([2, 2])
   })
   it('환경 하나: 앱이 정한 폴더는 바꿀 수 없고, 추가한 폴더만 범위를 고르고 제거한다', () => {
     const html = one(env('project', [data]))
-    expect(html.match(/data-ui="앱이 정한 폴더"/g)).toHaveLength(3)
+    expect(html.match(/data-ui="앱이 정한 폴더"/g)).toHaveLength(3); expect(html).toContain('<details')
     expect(html.match(/<select/g)).toHaveLength(1); expect(html.match(/data-ui="폴더 제거"/g)).toHaveLength(1)
     expect(html).toContain('~/data/measurements')
     // 누를 수 없는 자리는 없다
@@ -39,6 +39,21 @@ describe('환경의 폴더 화면', () => {
     expect(netText(few.net)).toMatch(/2.*(켜짐|on)/)
     for (const html of [one(few), draw(<EnvList envs={[few]} />)]) expect(html).toContain(netText(few.net))
     expect(one(env('project'))).toMatch(/모든 사이트|All sites/)
+  })
+  it('차례는 쓰이지 않는 것 · 읽기와 수정 · 읽기이고, 여덟을 넘을 때만 찾기 입력란이 있다', () => {
+    const f = (n: string, access: 'read' | 'write' = 'read', problem?: string) => ({ path: `/d/${n}`, access, ...(problem && { problem }) })
+    expect(inOrder([f('b10'), f('b2'), f('z', 'write'), f('y', 'read', 'x')]).map((x) => x.path)).toEqual(['/d/y', '/d/z', '/d/b2', '/d/b10'])
+    const many = (n: number) => one(env('project', Array.from({ length: n }, (_, i) => f(`n${i}`))))
+    expect(many(8)).not.toContain('data-ui="폴더 찾기"'); expect(many(9)).toContain('data-ui="폴더 찾기"')
+  })
+  it('사이트 입력란: 여러 개를 나누고 주소는 호스트만 남기며, 목록에서 찾던 글은 「추가」 없이 저장하지 않는다', () => {
+    const at = ['oeis.org', 'arxiv.org', '*.wikipedia.org']
+    expect(siteBox(at, ' https://Example.org:8080/a?b=1, a.net\noeis.org ')).toMatchObject({ fresh: ['example.org', 'a.net'], left: ['example.org', 'a.net'] })
+    expect(siteBox(at, '')).toEqual({ rows: ['*.wikipedia.org', 'arxiv.org', 'oeis.org'], fresh: [], left: [] })
+    // 걸리는 줄이 있는 글은 「추가」로만 넣는다. 그 줄을 제거한 뒤에도 같다. 사이트 이름 꼴이 아니면 버린다
+    for (const x of ['wiki', 'wikipedia.org', 'xiv.org']) expect(siteBox(at, x), x).toMatchObject({ fresh: [x], left: [] })
+    expect(siteBox(['arxiv.org'], 'oeis.org', at)).toEqual({ rows: [], fresh: ['oeis.org'], left: [] })
+    for (const x of ['zzz', 'a..b', '*.', '10.0.0.3']) expect(siteBox(at, x).left, x).toEqual([])
   })
   it('이 컴퓨터의 홈만 ~로 줄인다', () => {
     expect(['/Users/me', '/Users/me/a', '/Users/me2/a', '/Users/other/a'].map((p) => homeShort('/Users/me', p))).toEqual(['~', '~/a', '/Users/me2/a', '/Users/other/a'])

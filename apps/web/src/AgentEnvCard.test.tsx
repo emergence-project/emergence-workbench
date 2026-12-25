@@ -10,9 +10,9 @@ const chat = { id: 'c1', rid: 'p', items: [] } as unknown as Chat
 const draw = (it: EnvCardItem) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><EnvCard chat={chat} it={it} dock /></QueryClientProvider>)
 
 describe('폴더 · 사이트를 청하는 카드', () => {
-  it('이유와 자리를 보이고, 단추는 이 대화만 · 거절 · 이 환경에 늘 셋이다', () => {
+  it('이유와 자리를 보이고, 단추는 이 대화만 · 거절 · 환경에 추가 셋이다. 어느 환경의 목록에 들어가는지 적는다', () => {
     const html = draw(card())
-    for (const x of ['측정값을 읽어야 합니다', '/Users/someone/data/runs', '이 대화만 허락 버튼', '폴더 · 사이트 거절 버튼', '이 환경에 늘 허락 버튼']) expect(html).toContain(x)
+    for (const x of ['측정값을 읽어야 합니다', '/Users/someone/data/runs', '이 대화만 허락 버튼', '폴더 · 사이트 거절 버튼', '환경에 추가 버튼', '프로젝트와 라이브러리의 폴더 목록']) expect(html).toContain(x)
     expect(html.match(/<button/g)).toHaveLength(3)
     expect(envCardPending(card())).toBe(true)
   })

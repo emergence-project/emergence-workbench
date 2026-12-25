@@ -143,6 +143,7 @@ export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: 
 
   app.delete<{ Params: { rid: string } }>('/api/researches/:rid', replies(C.Ok), async (req): Promise<C.Ok> => {
     registry.unregister(req.params.rid)
+    ctx.agentChats?.foldersChanged() // 열린 격리 대화가 이 폴더를 더 읽지 않게
     await watchers.get(req.params.rid)?.close()
     watchers.delete(req.params.rid)
     return { ok: true as const }

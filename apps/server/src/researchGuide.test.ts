@@ -13,6 +13,7 @@ import { agentGuide } from './agentGuide.js'
 import { noteToolsOn } from './agentNoteTools.js'
 import { appBriefFor, briefFor } from './agentPrompts.js'
 import { centralBrief } from './centralBrief.js'
+import { MORE } from './envFolders.js'
 import { createMcpServer } from './mcp.js'
 import { SAFETY, SAFETY_APP } from './mcpInstructions.js'
 import type { McpOptions } from './mcpOptions.js'
@@ -54,6 +55,13 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
     const own = received('project', { configDir, boxed: true, appBoxed: false, devReport: false, project: { id: id === LIBRARY_RID ? id : 'pqzid', title: 'QZTITLE', repo } }).system.replaceAll('QZTITLE', '').replaceAll('pqzid', '')
     expect(own).toContain('##### 물음') // 답 · 물음 양식도 넣어서 잰다
     expect([...own].length).toBeLessThanOrEqual(5000)
+  })
+
+  it.each(IDS)('격리된 대화에는 다른 프로젝트 · 앱 코드를 경로 목록 없이 한 문장으로만 알린다: %s', (id) => {
+    const folders = () => ({ read: [], write: [], files: [], more: ['/other'] })
+    const own = received('project', { configDir, boxed: true, appBoxed: false, devReport: false, folders, project: { id: id === LIBRARY_RID ? id : 'pqzid', title: 'QZTITLE', repo } }).system.replaceAll('QZTITLE', '').replaceAll('pqzid', '')
+    expect(own).toContain(MORE); expect(own).not.toContain('/other')
+    expect(MORE.length).toBeLessThan(170)
   })
 
   it.each(IDS)('C3 앱이 정하는 넷이 있고, 앱 개발의 PR 규칙은 없다: %s', (id) => {

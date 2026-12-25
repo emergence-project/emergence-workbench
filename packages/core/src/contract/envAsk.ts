@@ -15,7 +15,7 @@ export type EnvAskBody = z.infer<typeof EnvAskBody>
 export const EnvAsked = z.object({ card: z.string().optional(), say: z.string() }).strict()
 export type EnvAsked = z.infer<typeof EnvAsked>
 
-/** 카드. place = 링크를 푼 폴더나 호스트. answer: chat 이 대화만 · always 이 환경에 늘 · denied 거절 · withdrawn 다른 대화가 일을 이어받아 닫음. 없으면 기다리는 중 */
+/** 카드. place = 링크를 푼 폴더나 호스트. answer: chat 이 대화만 · always 환경에 추가 · denied 거절 · withdrawn 다른 대화가 일을 이어받아 닫음. 없으면 기다리는 중 */
 export const EnvCard = z.object({
   kind: z.literal('env'), at: z.string(), id: z.string(), want: EnvWant, place: z.string(), why: z.string(),
   answer: z.enum(['chat', 'always', 'denied', 'withdrawn']).optional(), answeredAt: z.string().optional(),

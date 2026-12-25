@@ -8,6 +8,7 @@ import crypto from 'node:crypto'
 import { envOf, type ChatEnv } from '@rw/core'
 import type { Chat } from '@rw/core/contract/agentChats'
 import type { EnvAnswerBody, EnvAskBody, EnvAsked, EnvCard, EnvWant } from '@rw/core/contract/envAsk'
+import { foldersAt } from './envFolders.js'
 import { SITES_MAX, type EnvNet } from '@rw/core/contract/envFolders'
 import { LIVE, now, wireOf, type Session, type Stored } from './agentChatsBase.js'
 import { OPEN_CARDS_MAX } from './agentFeedbackCard.js'
@@ -44,7 +45,7 @@ export function envNote(it: EnvCard): string {
 }
 const shown = (it: EnvCard) => {
   const what = it.want === 'site' ? t('사이트', 'Site') : it.want === 'read' ? t('폴더 읽기', 'Read folder') : t('폴더 읽기와 수정', 'Read and edit folder')
-  return `${it.answer === 'denied' ? t('거절함', 'Refused') : it.answer === 'chat' ? t('이 대화만 허락함', 'Allowed in this conversation') : t('이 환경에 늘 허락함', 'Allowed in this environment')} · ${what} · ${it.place}`
+  return `${it.answer === 'denied' ? t('거절함', 'Refused') : it.answer === 'chat' ? t('이 대화만 허락함', 'Allowed in this conversation') : t('환경에 추가함', 'Added to the environment')} · ${what} · ${it.place}`
 }
 
 export abstract class EnvAskChats extends InfoChats {
@@ -91,7 +92,10 @@ export abstract class EnvAskChats extends InfoChats {
     }
     if (refusedOf(c, want, f.path)) return { say: AGAIN }
     const has = this.foldersOf(c), cwd = realAt(c.worktree ?? this.deps.project(c.rid).repo)
-    if ([cwd, ...(has?.write ?? []), ...(want === 'read' ? has?.read ?? [] : [])].some((x) => within(f.path, x))) return { say: `${f.path} is already open for ${want === 'read' ? 'reading' : 'editing'}. If it was just added, it opens from your next turn.` }
+    // 「읽기와 수정」 폴더 안의 「읽기」 폴더는 카드로도 열리지 않는다 (envFolders.ts wallFor)
+    const held = want === 'write' && !within(f.path, cwd) ? has?.read.find((r) => within(f.path, r) && has.write.some((w) => r !== w && within(r, w))) : undefined
+    if (held) return { say: `Not asked: ${f.path} is read only because the Read folder ${held} is inside a read-and-edit folder. A card cannot change that; only the user can, in Settings › Agents › Environments. Tell the user if you need to edit it.` }
+    if ([cwd, ...(has?.write ?? []), ...(want === 'read' ? [...(has?.read ?? []), ...(has && foldersAt(has, cwd).more || [])] : [])].some((x) => within(f.path, x))) return { say: `${f.path} is already open for ${want === 'read' ? 'reading' : 'editing'}. If it was just added, it opens from your next turn.` }
     return { place: f.path }
   }
 
