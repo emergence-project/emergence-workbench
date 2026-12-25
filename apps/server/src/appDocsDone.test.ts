@@ -1,5 +1,5 @@
 // 완료를 확인하는 대화 (명세 133 PR 2c): 언제 열고, 답을 어떻게 읽고, 실패하면 어떻게 되는가 (C22 · C23 · C48)
-import { readSpecDoc, type SpecPr } from '@rw/core'
+import { heldKey, pressedLine, readSpecDoc, type SpecPr } from '@rw/core'
 import type { NewChatBody } from '@rw/core/contract/agentChats'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appDocsChecker, type CheckDeps } from './appDocsCheck.js'
@@ -142,10 +142,62 @@ describe('확인 못 함 (명세 137)', () => {
     await a.writer.do({ op: 'confirm', path: SPEC, id: 'C2', sum }); await settle(); fetch()
     expect((await spec()).state).toBe('완료')
   })
+  const LINE = `  - 확인: ${DAY} · 확인 못 함 · 휴대폰에서 봐야 함 · 앱이 연 확인 대화\n`
+  /** C2를 「확인 못 함」으로 적어 합친다 */
+  const unsure = async (n = 1) => { await a.checker.tick(); f.answer(`made-${n}`, `C1: 맞음\nC2: 확인 못 함 — 휴대폰에서 봐야 함${END}`); await a.checker.tick(); await settle(); fetch() }
+  const change = (g: (x: string) => string, message?: string) => { const was = f.onMain(SPEC), next = g(was); expect(next).not.toBe(was); f.mainChanged(SPEC, next, message); fetch() }
+  const c2 = async () => (await spec()).conditions.list.find((c) => c.id === 'C2')!
+  const press = async () => { await a.writer.do({ op: 'confirm', path: SPEC, id: 'C2', sum: (await c2()).sum }); await settle(); fetch() }
+  it('검토가 찾은 경우 1: 에이전트의 PR이 그 아래에 「확인: 날짜 · 맞음」을 적어도 사용자가 누르기 전에는 완료가 아니다', async () => {
+    await unsure(); const { sum } = await c2()
+    expect(f.st.prs[0]!.body).toContain(pressedLine(SPEC, heldKey('C2'), { sum, date: DAY })); expect(f.st.prs[0]!.body).toContain('확인한 결과: C1 맞음 · C2 확인 못 함 — 휴대폰에서 봐야 함')
+    // 제 PR에 앱의 기록과 같은 꼴의 줄을 적어도 지워지지 않는다
+    change((x) => x.replace(LINE, `${LINE}  - 확인: ${DAY} · 맞음\n`), `고침 (#90)\n\n${pressedLine(SPEC, heldKey('C2'), null)}\n${pressedLine(SPEC, 'C2', { sum, date: DAY })}`)
+    expect(await spec()).toMatchObject({ state: '확인 기다림', checks: [{ id: 'C2' }] })
+    a = f.start(); expect((await spec()).state).toBe('확인 기다림')
+    await press(); expect((await spec()).state).toBe('완료')
+  })
+  it('검토가 찾은 경우 2: 같은 날 다시 「확인 못 함」이 되면 앞의 누름을 거둔다. 지웠던 「확인함」 줄을 되살려도 세지 않는다', async () => {
+    await unsure(); await press(); expect((await spec()).state).toBe('완료')
+    const on = f.onMain(SPEC)
+    change((x) => x.replace(LINE, '').replace(/  - 확인함: .*\n/, ''))
+    await unsure(2); expect((await spec()).state).toBe('확인 기다림')
+    expect(f.st.prs.at(-1)!.body).toContain(pressedLine(SPEC, 'C2', null))
+    change(() => on); expect(await c2()).toMatchObject({ confirmed: null, claimed: DAY }); expect((await spec()).state).toBe('확인 기다림')
+    await press(); expect((await spec()).state).toBe('완료')
+  })
+  it('앱이 연 확인의 새 결과가 맞음이면 기록을 지우고 닫는다. 「아님」 뒤에 에이전트가 맞음을 적는 것으로는 닫히지 않는다', async () => {
+    f.claims.push(f.claim({ id: 'c1', pr: 50 })); await unsure()
+    await a.writer.do({ op: 'reject', path: SPEC, id: 'C2', sum: (await c2()).sum, words: '글자가 겹침' }); await settle(); fetch()
+    change((x) => x.replace(/  - 아님: .*\n/, '')); const fixed = f.onMain(SPEC)
+    change((x) => x.replace(/  - 확인: .*「아님」/, `  - 확인: ${DAY} · 맞음`)); expect((await spec()).state).toBe('확인 기다림')
+    change(() => fixed); await a.checker.tick(); expect(f.made).toHaveLength(2)
+    f.answer('made-2', `C2: 맞음${END}`); await a.checker.tick(); await settle(); fetch()
+    expect(f.st.prs.at(-1)!.body).toContain(pressedLine(SPEC, heldKey('C2'), null)); expect((await spec()).state).toBe('완료')
+  })
+  it('조건을 지우면 그 기록이 확인 항목으로 남고, 사용자가 누르면 닫힌다', async () => {
+    await unsure(); const { sum } = await c2()
+    change((x) => x.replace(/- \[x\] C2[\s\S]*?\n\n/, '\n'))
+    expect(await c2()).toMatchObject({ gone: true, sum })
+    const ask = { path: SPEC, id: 'C2', sum }
+    await expect(a.writer.do({ op: 'reject', ...ask, words: '있어야 함' })).rejects.toThrow('글에서 없어진 조건')
+    await press(); expect((await spec()).state).toBe('완료'); expect(f.onMain(SPEC)).toMatch(/고침: .* 완료 조건 C2 · 사용자가 앱에서 없어진 것을 확인함\n$/)
+  })
+  it('에이전트가 같은 날 똑같은 「확인함」 줄을 적어 두었어도 누르면 앱의 기록이 남는다', async () => {
+    await unsure(); change((x) => x.replace(LINE, `${LINE}  - 확인함: ${DAY} · 앱에서 「확인함」 단추를 누름\n`))
+    expect((await spec()).state).toBe('확인 기다림')
+    await press(); expect((await spec()).state).toBe('완료')
+    expect(f.onMain(SPEC).match(/확인함:/g)).toHaveLength(1)
+  })
+  it('기록을 적는 PR이 막혀도 이 앱은 사용자의 확인으로 본다', async () => {
+    f.st.checks = 'FAILURE'; await unsure()
+    expect((await a.docs.list()).writes[0]!.state).toBe('blocked')
+    expect(a.writer.pending.marks(SPEC).pressed).toMatchObject({ [heldKey('C2')]: { date: DAY } })
+  })
 })
 
 describe('돈과 한도 (명세 137)', () => {
-  type Port = NonNullable<ReturnType<NonNullable<CheckDeps['accounts']>>>
+  type Port = NonNullable<ReturnType<CheckDeps['accounts']>>
   let paid: ReturnType<Port['paid']>, rest: ReturnType<Port['rest']>, opened: { b: NewChatBody; link: unknown }[]
   const make = () => appDocsChecker({ docs: a.docs, writer: a.writer, configDir: f.config, now: () => new Date(Date.parse(`${DAY}T12:00:00`) + f.st.later), accounts: () => ({ paid: () => paid, rest: () => rest }), chats: (): DocChats => ({
     get: (id) => f.rows.get(id)!, send: () => {}, specClaims: async () => ({ claims: [], at: null, error: null }),
@@ -209,6 +261,42 @@ describe('돈과 한도 (명세 137)', () => {
     f.rows.set('k1', { id: 'k1', state: 'error', items: [] }); rest = { why: '고친 것 없이 3번 되풀이함' }
     await c.tick(); expect(only(c)[0]).toMatchObject({ path: SPEC, state: 'failed', error: '고친 것 없이 3번 되풀이함' })
     expect((await spec()).conditions.list.every((x) => x.checked && !x.review)).toBe(true)
+  })
+})
+
+describe('저절로 여는 견줌의 돈 (명세 137)', () => {
+  let paid: { why: string; asking?: true } | undefined
+  const make = () => { let n = f.made.length; return appDocsChecker({ docs: a.docs, writer: a.writer, configDir: f.config, now: () => new Date(Date.parse(`${DAY}T12:00:00`) + f.st.later), accounts: () => ({ paid: () => paid, rest: () => undefined }), chats: (): DocChats => ({
+    get: (id) => f.rows.get(id)!, send: () => {}, specClaims: async () => ({ claims: [], at: null, error: null }),
+    create: (b) => { f.made.push(b); const c = { id: `k${++n}`, state: 'running' as const, items: [] }; f.rows.set(c.id, c); return c },
+  }) }) }
+  const rows = (c: ReturnType<typeof make>) => c.rows().filter((r) => r.kind === 'compare'), WHY = '돈이 들 수 있어 확인하는 대화를 열지 않음: 추가 사용량이 켜져 있음'
+  beforeEach(() => { begin({ [SPEC]: specText() }); paid = undefined })
+  it('돈이 들 수 있으면 열지 않고 이유를 한 줄로 남긴다. 두 번까지만 다시 보고, 사용자가 누르면 연다', async () => {
+    paid = { why: '추가 사용량이 켜져 있음' }
+    const c = make(); for (let i = 0; i < 6; i++) { await c.tick(); wait(11) }
+    expect(f.made).toEqual([]); expect(rows(c)).toMatchObject([{ state: 'failed', chat: null, error: WHY }])
+    paid = undefined; wait(24 * 60); await c.tick(); expect(f.made).toEqual([])
+    paid = { why: '추가 사용량이 켜져 있음' }; await c.start({ kind: 'compare', path: SPEC })
+    expect(f.made).toHaveLength(1); expect(rows(c)).toMatchObject([{ state: 'running', chat: 'k1' }])
+  })
+  it('실패한 견줌을 다시 할 때도 본다. 답을 받아 적기만 하는 것은 막지 않는다', async () => {
+    const c = make(); await c.tick(); expect(f.made).toHaveLength(1)
+    f.rows.set('k1', { id: 'k1', state: 'error', items: [] }); paid = { why: '추가 사용량이 켜져 있음' }; await c.tick()
+    wait(11); await c.tick(); expect(f.made).toHaveLength(1); expect(rows(c)).toMatchObject([{ state: 'failed', error: WHY }])
+    paid = undefined; wait(11); await c.tick(); expect(f.made).toHaveLength(2)
+    vi.spyOn(a.writer, 'compared').mockRejectedValueOnce(new Error('적을 수 없음'))
+    paid = { why: '추가 사용량이 켜져 있음' }; f.rows.set('k2', { id: 'k2', state: 'idle', items: [{ kind: 'text', at: DAY, text: `RESULT: 맞음${END}` }] }); await c.tick()
+    expect(rows(c)[0]!.error).toContain('적을 수 없음')
+    await c.start({ kind: 'compare', path: SPEC }); expect(f.made).toHaveLength(2); expect(rows(c)).toMatchObject([{ state: 'done' }])
+  })
+  it('새로 읽는 동안은 10분까지 기다리고, 돈이 들지 않으면 연다', async () => {
+    paid = { why: '확인하지 못함', asking: true }
+    const c = make(); await c.tick(); wait(5); await c.tick(); expect([f.made.length, rows(c).length]).toEqual([0, 0])
+    paid = undefined; await c.tick(); expect(f.made).toHaveLength(1)
+    f.rows.set('k1', { id: 'k1', state: 'error', items: [] }); paid = { why: '확인하지 못함', asking: true }; await c.tick()
+    wait(11); await c.tick(); expect(rows(c)[0]!.error).toBe('에이전트가 답을 마치지 못했습니다')
+    wait(10); await c.tick(); expect(rows(c)[0]!.error).toContain('확인하지 못함'); expect(f.made).toHaveLength(1)
   })
 })
 

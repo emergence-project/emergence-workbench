@@ -159,21 +159,32 @@ export const DOC_PR = '앱 문서: 「'
  * 사용자가 화면에서 누른 「확인함」과, 그것을 거둔 일(사용자가 다시 골랐거나, 확인 대화가 어긋남을 찾았다). 앱이 연 PR의 설명에 적어 합친 커밋에 남는다. 글의 `확인함:` 줄은 에이전트도 적을 수 있어, 이 줄이 있는 것만 센다.
  * sum = 확인한 조건의 글의 해시: 조건의 글이 바뀌었으면 그 확인이 아니다
  */
-export const pressedLine = (file, id, p) => (p ? `사용자가 확인한 조건: \`${file}\` · ${id} · \`${p.sum}\` · ${p.date}` : `거둔 확인: \`${file}\` · ${id}`)
-/** 앱만 적는 기록의 줄: 누른 확인 · 거둔 확인 · 사용자가 저장한 칸(서버 approvedText.mjs savedLine) · 사용자가 바꾼 판단(spec-progress.mjs judgedLines) */
-export const isRecord = (line) => /^(?:사용자가 확인한 조건|거둔 확인|사용자가 저장한 칸|사용자가 바꾼 판단): `/.test(line.trim())
+export const pressedLine = (file, key, p) => {
+  const held = key.endsWith(HELD), id = held ? key.slice(0, -HELD.length) : key, name = held ? ['확인 못 함으로 남은 조건', '거둔 확인 못 함'] : ['사용자가 확인한 조건', '거둔 확인']
+  return p ? `${name[0]}: \`${file}\` · ${id} · \`${p.sum}\` · ${p.date}` : `${name[1]}: \`${file}\` · ${id}`
+}
+/**
+ * 앱이 연 확인 대화가 「확인 못 함」으로 답한 조건의 기록의 자리. 누른 확인과 같은 곳(pressed)에 다른 이름으로 둔다: 사용자가 눌러도 남아, 그 뒤 글이 바뀌어도 사용자의 확인을 거친다.
+ * 앱이 연 확인의 새 결과(맞음 · 어긋남)만 지운다. 글의 `확인:` 줄은 에이전트도 적을 수 있어 이 기록보다 앞서지 않는다
+ */
+const HELD = ' 확인 못 함'
+export const heldKey = (id) => `${id}${HELD}`
+/** 글에서 없어진 조건(sum = 기록의 해시)을 사용자가 없애도 된다고 누른 기록의 해시: 그 조건을 다시 적으면 맞지 않는다 */
+export const goneSum = (sum) => sumOf(`없어짐\n${sum}`)
+/** 앱만 적는 기록의 줄: 누른 확인 · 거둔 확인 · 확인 못 함으로 남은 조건 · 거둔 확인 못 함 · 사용자가 저장한 칸(서버 approvedText.mjs savedLine) · 사용자가 바꾼 판단(spec-progress.mjs judgedLines) */
+export const isRecord = (line) => /^(?:사용자가 확인한 조건|거둔 확인|확인 못 함으로 남은 조건|거둔 확인 못 함|사용자가 저장한 칸|사용자가 바꾼 판단): `/.test(line.trim())
 /** git log에서 그 줄이 있는 커밋을 찾는 말 */
-export const PRESSED_GREP = ['--fixed-strings', '--grep=사용자가 확인한 조건: `', '--grep=거둔 확인: `']
+export const PRESSED_GREP = ['--fixed-strings', '--grep=사용자가 확인한 조건: `', '--grep=거둔 확인: `', '--grep=확인 못 함으로 남은 조건: `', '--grep=거둔 확인 못 함: `']
 /** 커밋의 글들(옛것부터)에서 읽은 확인. 조건마다 마지막 것이 남는다. 앱이 연 PR의 커밋만 본다 */
 export function readPressed(messages) {
   const out = new Map()
   for (const m of messages) {
     if (!m.trimStart().startsWith(DOC_PR)) continue
     for (const l of m.split(/\r?\n/)) {
-      const x = /^(?:사용자가 확인한 조건: `([^`]+)` · (C\d+[a-z]?) · `([0-9a-f]{14})` · (\d{4}-\d{2}-\d{2})|거둔 확인: `([^`]+)` · (C\d+[a-z]?))$/.exec(l.trim())
+      const x = /^(?:(사용자가 확인한 조건|확인 못 함으로 남은 조건): `([^`]+)` · (C\d+[a-z]?) · `([0-9a-f]{14})` · (\d{4}-\d{2}-\d{2})|(거둔 확인|거둔 확인 못 함): `([^`]+)` · (C\d+[a-z]?))$/.exec(l.trim())
       if (!x) continue
-      const file = (x[1] ?? x[5]).replace('/archive/', '/')
-      out.set(file, { ...out.get(file), [x[2] ?? x[6]]: x[1] ? { sum: x[3], date: x[4] } : null })
+      const file = (x[2] ?? x[7]).replace('/archive/', '/'), id = x[3] ?? x[8], held = /못 함/.test(x[1] ?? x[6])
+      out.set(file, { ...out.get(file), [held ? heldKey(id) : id]: x[1] ? { sum: x[4], date: x[5] } : null })
     }
   }
   return (file) => out.get(file.replace('/archive/', '/')) ?? {}
@@ -191,9 +202,12 @@ function readTry(words, draft) {
  */
 const isUnsure = ({ review, rejected }) => { const m = /^\d{4}-\d{2}-\d{2} · 확인 못 함 · [^·]*[\p{L}\p{N}][^·]* · 앱이 연 확인 대화( · 「아님」)?$/u.exec(review?.text ?? ''); return !!m && (!m[1] || !!rejected) }
 
+/** 「맞음」 · 「어긋남」 · 「확인 못 함」 가운데 먼저 적은 것이 답이다: 어긋남의 이유에 든 「맞음」은 답이 아니다 */
+const saysOk = (v) => ISO.test(v) && !!/(?:^|·)\s*(?:(맞음)(?:\s|·|$)|(?:어긋남|확인 못 함)(?![가-힣]))/.exec(v)?.[1]
+
 /** 완료 조건 줄. 번호(C1.)가 있는 맨 앞 수준의 줄만 조건이다. pressed = 앱에서 누른 확인 (없으면 `확인함:`을 하나도 세지 않는다) */
 function readConditions(section, left, pressed) {
-  const out = []
+  const out = [], holds = Object.entries(pressed).flatMap(([k, p]) => (p && k.endsWith(HELD) ? [{ id: k.slice(0, -HELD.length), ...p }] : []))
   let unnumbered = 0
   for (const l of (section ?? '').split('\n')) {
     const item = /^[-*][ \t]+(?:\[([ xX])\][ \t]*)?(.*)$/.exec(l)
@@ -213,7 +227,7 @@ function readConditions(section, left, pressed) {
     const v = sub[2].trim()
     // 근거는 가리키는 것이 있어야 한다: PR 번호, 주소, 파일
     if (sub[1] === '근거') { if (/#\d+|https?:\/\/|`[^`]+`|\]\([^)]+\)/.test(v)) cur.evidence = v }
-    else if (sub[1] === '확인') cur.review = { ok: ISO.test(v) && !/^\S+ · 확인 못 함(?: ·|$)/.test(v) && /(?:^|·)\s*맞음(?:\s|·|$)/.test(v), text: v } // 「확인 못 함」의 이유에 든 「맞음」은 답이 아니다
+    else if (sub[1] === '확인') cur.review = { ok: saysOk(v), text: v }
     else if (sub[1] === '확인함') { cur.confirmed = ISO.exec(v)?.[0] ?? null; if (cur.confirmed) cur.rejected = null }
     else { cur.rejected = v || null; cur.confirmed = null }
   }
@@ -225,12 +239,21 @@ function readConditions(section, left, pressed) {
     // left = 옛 명세를 옮길 때 사용자 확인으로 남긴 조건: 나머지 방법은 옮길 때 끝난 것으로 보았다
     const asks = left.includes(c.id) || c.methods.includes('사용자 확인'), other = !left.includes(c.id) && (!asks || c.methods.length > 1)
     // 다른 에이전트가 「확인 못 함」으로 답한 조건은 사용자 확인이 된다: 다시 확인시키지 않고, 누르기 전에는 채워지지 않는다. 그 답보다 먼저 누른 것은 세지 않는다
-    const unsure = other && isUnsure(c), user = asks || unsure
-    if (unsure && c.confirmed && c.confirmed < ISO.exec(c.review.text)[0]) c.confirmed = null
+    // 앱의 기록(held)이 있으면 글의 `확인:` 줄이 무엇이든 그렇다. 조건의 글이 바뀌었어도 번호로, 번호만 바뀌었으면 글로 찾는다
+    const held = holds.find((h) => h.id === c.id) ?? holds.find((h) => sumOf([h.id, ...words].join('\n')) === h.sum)
+    const unsure = !!held || (other && isUnsure(c)), user = asks || unsure
+    if (unsure && c.confirmed && c.confirmed < (held?.date ?? ISO.exec(c.review.text)[0])) c.confirmed = null
+    // 기록이 있는 조건은 `확인:` 줄이 없거나 「아님」 뒤에 고쳤을 때만 앱이 다시 확인한다
+    const again = held && !c.rejected && (!c.review || c.review.text.endsWith(' · 「아님」'))
     // built = 사용자 확인 말고 할 것이 끝남(근거), done = 막대에 세는 줄: [x]이고 근거나 사용자 확인이 있다
     const built = !other || (c.checked && !!c.evidence)
-    return { ...c, sum, claimed, user, built, done: c.checked && built && (!user || !!c.confirmed), reviewed: !other || !!c.review?.ok || unsure }
+    return { ...c, sum, claimed, user, built, done: c.checked && built && (!user || !!c.confirmed), reviewed: !other || (!again && (!!c.review?.ok || unsure)), ...(held && { held: held.id }) }
   })
+  // 「확인 못 함」으로 남은 채 글에서 없어진 조건: 지우거나 바꿔 적는 것으로 확인을 건너뛰지 못하게, 사용자가 없애도 된다고 누를 때까지 남긴다
+  for (const h of list.length ? holds : []) if (!list.some((c) => c.id === h.id || c.held === h.id)) {
+    const p = pressed[h.id], confirmed = p && p.sum === goneSum(h.sum) && p.date >= h.date ? p.date : null
+    list.push({ id: h.id, text: '「확인 못 함」으로 남은 조건이 글에서 없어짐', how: { text: '이 조건을 없앤 까닭을 보고, 없애도 되면 「확인함」을 누릅니다', to: null, draft: false }, methods: ['사용자 확인'], checked: true, evidence: null, review: null, confirmed, rejected: null, sum: h.sum, claimed: null, user: true, built: true, done: !!confirmed, reviewed: true, held: h.id, gone: true })
+  }
   // 번호 줄이 하나라도 있으면 나머지 줄은 설명이다 (「확인하는 조각:」 등)
   return { list, unnumbered: list.length ? 0 : unnumbered }
 }

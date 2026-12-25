@@ -9,7 +9,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { addTodo, answerSpec, answerTodo, approvalMarks, approvalWords, approveDoc, approveIdea, cancelDoc, changedAfterApproval, compareDoc,
-  comparedSum, doneTodo, hasChange, mergeDoc, newPrivate, oneLineWords, readTodo, reviewSpec, sameChanges, sameCompared, sameSpec, savedByUser, TODO_FILE, withBody, type ConditionPick, type Reviewed,
+  comparedSum, doneTodo, hasChange, mergeDoc, newPrivate, oneLineWords, readTodo, reviewSpec, sameChanges, sameCompared, sameSpec, savedByUser, TODO_FILE, withBody, type Reviewed, type Tried,
 } from '@rw/core'
 import { APP_RID } from '@rw/core/contract/agentChats'
 import type { AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
@@ -230,8 +230,9 @@ export function appDocsWriter(d: WriteDeps) {
       return put(cur, text, { did: b.op, line: `${day} ${b.op === 'done' ? '했음' : '할 일을 더함'}: ${quoted(title)}`, permit: `${day} 사용자가 앱에서 누름` })
     }
     if (isMark(b)) {
-      const cur = await need(b.path), { text, step } = markStep(b, cur, day, b.op === 'reject' ? words(b.words) : ''), j = jobOn(cur.path)
-      return text === cur.text && j?.state === 'blocked' ? choose({ id: j.id, act: 'retry' }) : put(cur, text, step) // 막힌 확인을 다시 누름
+      const cur = await need(b.path), { text, again, step } = markStep(b, cur, day, b.op === 'reject' ? words(b.words) : ''), j = jobOn(cur.path)
+      const retry = text === cur.text && j?.state === 'blocked' && (b.op !== 'confirm' || j.pressed[b.id]) // 막힌 확인을 다시 누름
+      return retry ? choose({ id: j.id, act: 'retry' }) : put(cur, again ?? text, step)
     }
     const cur = await need(b.path, b.from), spec = specOf(cur)
     if (b.op === 'answer') {
@@ -540,10 +541,10 @@ export function appDocsWriter(d: WriteDeps) {
       return put(cur, compareDoc(cur.text, `견줌: ${today()} · ${commit} · 글 \`${comparedSum(seen)}\` · ${oneLineWords(result).slice(0, 300)}`), { did: 'compare', line: `${today()} 견준 결과: ${quoted(result).slice(0, 300)}`, permit: `${today()} 승인하기 전에 견준 결과만 앱이 적음` })
     }),
     /** 확인 대화의 결과를 적는다 (appDocsDone.ts). same = 확인할 때 본 글과 지금 글이 같은가 */
-    reviewed: (p: string, same: (cur: DocNow) => boolean, results: readonly Reviewed[], tries: readonly (ConditionPick & { text: string })[]) => queue(async () => {
+    reviewed: (p: string, same: (cur: DocNow) => boolean, results: readonly Reviewed[], tries: readonly Tried[]) => queue(async () => {
       const cur = await need(p), text = same(cur) ? reviewSpec(cur.text, results, tries, today()) : null
       if (text === null) throw missing()
-      return text === cur.text ? { write: null, changed: null } : put(cur, text, reviewStep(cur.path, cur.text, results, tries, today()))
+      return text === cur.text ? { write: null, changed: null } : put(cur, text, reviewStep(cur, results, tries, today()))
     }),
     choose: (b: AppDocWriteAct) => queue(() => choose(b)),
     takeTodo: (id: string) => queue(() => takeTodo(id)),

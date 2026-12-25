@@ -45,6 +45,10 @@ export interface SpecCondition {
   user: boolean
   built: boolean
   reviewed: boolean
+  /** 앱의 기록에 「확인 못 함」으로 남은 조건: 그 기록의 번호. 글의 `확인:` 줄과 상관없이 사용자가 확인한다 */
+  held?: string
+  /** 기록만 있고 글에서 없어진 조건 */
+  gone?: true
   /** 막대에 세는 줄 */
   done: boolean
 }
@@ -122,11 +126,14 @@ export function linkSpecPrs<T extends SpecPr>(prs: readonly T[], files: readonly
 export function specPrs<T extends SpecPr>(file: string, prs: readonly T[], approvedOn?: string | null): T[]
 /** 사용자가 앱에서 누른 확인 하나. null = 거둠 */
 export interface Pressed { sum: string; date: string }
+/** 조건의 번호 → 누른 확인, heldKey(번호) → 「확인 못 함」으로 남은 기록 */
 export type PressedOn = Readonly<Record<string, Pressed | null>>
+export function heldKey(id: string): string
+export function goneSum(sum: string): string
 export const DOC_PR: string
 export const PRESSED_GREP: readonly string[]
 export function isRecord(line: string): boolean
-export function pressedLine(file: string, id: string, p: Pressed | null): string
+export function pressedLine(file: string, key: string, p: Pressed | null): string
 export function readPressed(messages: readonly string[]): (file: string) => PressedOn
 export function changedAfterApproval(approvedText: string, text: string): string[]
 export function readSpecDoc(text: string, o: { file: string; prs?: readonly SpecPr[]; approvedText?: string | null; comparedText?: string | null; updated?: string | null; pressed?: PressedOn }): SpecDoc

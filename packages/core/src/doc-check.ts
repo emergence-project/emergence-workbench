@@ -76,7 +76,16 @@ function mark(text: string, pick: Pick, o: { x: boolean | null; drop: Mark[]; ad
 }
 
 /** 「확인함」: `[x]`와 날짜. 이 줄만으로는 세지 않는다: 누른 기록은 앱이 PR에 적는다 (spec-doc.mjs pressedLine) */
-export const confirmCondition = (text: string, pick: Pick, day: string): string | null => mark(text, pick, { x: true, drop: ['확인함', '아님'], add: [`확인함: ${day} · 앱에서 「확인함」 단추를 누름`] })
+export function confirmCondition(text: string, pick: Pick, day: string): string | null {
+  return mark(text, pick, { x: true, drop: ['확인함', '아님'], add: [`확인함: ${day} · 앱에서 「확인함」 단추를 누름`] })
+}
+/** 글에 똑같은 줄이 이미 있을 때(에이전트가 적어 둔 것) 누른 「확인함」: 바뀐 글이 없으면 PR도 기록도 남지 않아 말을 조금 달리 적는다 */
+export const confirmAgain = (text: string, pick: Pick, day: string): string | null => mark(text, pick, { x: true, drop: ['확인함', '아님'], add: [`확인함: ${day} · 앱에서 「확인함」 단추를 다시 누름`] })
+/** 「확인 못 함」으로 남은 채 글에서 없어진 조건을 사용자가 없애도 된다고 눌렀다: 글의 끝에 적는다 */
+export const goneCondition = (text: string, id: string, day: string): string => {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n'
+  return `${text.replace(/(?:\r?\n)*$/, '')}${eol}고침: ${day} · 완료 조건 ${id} · 사용자가 앱에서 없어진 것을 확인함${eol}`
+}
 /** 「확인 못 함」으로 사용자에게 온 조건이 「아님」을 받았다는 표시: 다시 고르면 떼고, 고친 뒤에는 이것이 남아 다시 확인받는다 (spec-doc.mjs isUnsure) */
 const NOT = ' · 「아님」'
 /** 「아님」: 무엇이 다른지. 앞선 다른 에이전트의 `확인:`도 지운다: 고친 뒤 다시 확인받게. `[x]`는 근거가 있는 조건이면 그대로 두고, 사용자 확인뿐인 조건이면 지운다 */
@@ -127,8 +136,8 @@ export function toReview(s: SpecDoc | null | undefined): SpecCondition[] {
   const all = s.conditions.list
   return all.every((c) => c.built && !c.rejected) ? all.filter((c) => !c.reviewed) : []
 }
-/** 다른 에이전트가 「확인 못 함」으로 답해 사용자의 확인 항목이 된 조건의 이유. 아니면 null (판정은 spec-doc.mjs readConditions) */
-export const unsureOf = (c: SpecCondition): string | null => (c.user && c.reviewed && c.review && !c.review.ok ? /· 확인 못 함 · ([^·]+) ·/.exec(c.review.text)?.[1] ?? null : null)
+/** 다른 에이전트가 「확인 못 함」으로 답해 사용자의 확인 항목이 된 조건의 이유. 아니면 null (판정은 spec-doc.mjs readConditions). 앱의 기록만 남고 그 줄이 글에 없으면 그렇다고 적는다 */
+export const unsureOf = (c: SpecCondition): string | null => (c.user && c.reviewed && c.review && !c.review.ok && /· 확인 못 함 · ([^·]+) ·/.exec(c.review.text)?.[1] || (c.held ? '이유가 글에서 지워짐' : null))
 /** 사용자가 확인할 것 가운데 해 보는 방법이 없는 조건 */
 export const withoutTry = (s: SpecDoc | null | undefined): SpecCondition[] => (s && !s.archived ? s.conditions.list.filter((c) => c.user && !c.confirmed && !c.how) : [])
 /** 확인하는 글이 같은가: 조건 · 근거 · 앞의 확인과 그 일을 한 PR */
