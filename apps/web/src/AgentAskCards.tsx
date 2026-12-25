@@ -8,7 +8,7 @@ import { Mockups } from './Mockups'
 import { RestoredLine, unchanged } from './AgentAskRestored'
 import { HeavyType, heavyReady } from './AgentAskHeavy'
 import { AutoDefaultLine } from './AgentAskAutoDefault'
-import { AskBox, AskHead, AskWhy } from './AgentAskParts'
+import { AskBox, AskHead, AskWhy, FolderLine } from './AgentAskParts'
 import { unreadAsk } from '@rw/core'
 import { askReason } from './askReason'
 import { TRUST_NAME } from './ChatComposer'
@@ -63,6 +63,10 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
       {/* 이유 줄 (12/23): 명령보다 먼저, 앱이 왜 묻는지 한 문장 */}
       {reason && <AskWhy>{t('묻는 까닭', 'Why it asks')}: {reason}</AskWhy>}
       {/* 내용 상자: 하는 일(읽기 · 편집 · 삭제 …)과 명령 */}
+      {/* 무거운 카드의 에이전트 설명 (12/25 할 일 99): 에이전트가 적은 말이라 참고로만. 묻는 까닭과 칠 문장은 앱이 정한다 */}
+      {!done && it.heavy && it.told && <AskWhy><span data-ui="에이전트 설명">{t('에이전트 설명', 'Agent says')}: {it.told}</span></AskWhy>}
+      {/* 지울 것을 사실로 (파일 이름 · 경로 · 폴더의 파일 수 · 노트 제목). 명령은 그 아래 그대로 */}
+      {!done && it.heavy && !!it.targets?.length && <AskBox label={t('지울 것', 'To delete')} ui="지울 것">{it.targets.map((x) => <FolderLine key={x.path} path={x.path} file={!x.dir} {...(x.title && { name: x.title })} {...(x.dir && x.files !== undefined && { tag: x.files >= 1000 ? t('파일 1000개 넘음', 'over 1000 files') : t(`파일 ${x.files}개`, `${x.files} files`) })} />)}</AskBox>}
       {!done && <AskBox label={it.does && DOES_NAME[it.does]}><AskSummary text={it.summary} /></AskBox>}
       {it.note && <div className="muted ac-hint">{t('한 말', 'Said')}: {it.note}</div>}
       {/* 문장을 쳐서 허락한 카드는 그 문장을 명령 아래에 남긴다 (12/9 할 일 31) */}

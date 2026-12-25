@@ -130,6 +130,9 @@ export const AskSince = z.object({
   error: z.string().optional(),
 }).strict()
 export type AskSince = z.infer<typeof AskSince>
+/** 무거운 카드가 지울 것 하나 (heavyFacts.ts): path = 저장소 안 경로, dir = 폴더, files = 폴더 안 파일 수(1000에서 멈춤), title = 노트 제목 */
+export const AskTarget = z.object({ path: z.string().max(1000), dir: z.literal(true).optional(), files: z.number().int().min(0).optional(), title: z.string().max(300).optional() }).strict()
+export type AskTarget = z.infer<typeof AskTarget>
 
 /**
  * 시안 카드의 내용 (11/30): files = 보일 시안(작업 폴더 mockups/ 안의 경로, 그림 · html), options = 고를 안의 이름(A · B …, 하나 이하면 「진행」 한 버튼),
@@ -182,9 +185,11 @@ export const ChatItem = z.discriminatedUnion('kind', [
   // restored = 앱이 다시 켜진 뒤에도 남은 카드(at = 다시 켜진 때), since = 물은 뒤 바뀐 것 (11/28, agentAskRestore.ts), sub = 하위 에이전트가 물음, call = 물은 호출의 id (단계 줄의 call, 11/30)
   // replaced = 더 뒤의 계획 카드가 대신해 답 없이 닫힌 계획 카드(expired와 함께, 계획 카드는 하나만 답할 수 있다, 11/30)
   // left = 사용자를 기다리지 않고 남겨 둔 카드(expired와 함께): 한도 때문에 다른 에이전트가 잇는 동안 물은 것이고, 앞 에이전트가 돌아와 잇는다 (명세 137, agentHandOver.ts)
+  // targets = 무거운 카드가 지울 것을 사실로 (heavyFacts.ts, 12/25 할 일 99: 파일 이름 · 경로 · 폴더의 파일 수 · 노트 제목. 보이기만 하고 칠 문장과 판정에는 쓰지 않는다)
+  // told = 에이전트가 적은 명령 설명 (Bash 의 description, 참고로만 보인다)
   // heavy = 되돌릴 수 없는 일이라 문장을 쳐서 허락하는 카드의 대상(12/9, 할 일 31, ask-heavy.ts · 서버 critical.ts heavyOf), typed = 사용자가 친 그 문장(허락 줄에 남는다)
   // mockup이 있으면 시안 카드 (mockup_ask, 11/30 사용자 결정): 사용자만 답하고(중앙의 chat_answer는 거절), choice = 고른 안의 번호(0부터, 허락일 때), answeredAt = 답한 때, delivered = 그 답이 에이전트에게 갔음(도구의 답이나 새 말로, 꼭 한 번)
-  z.object({ kind: z.literal('ask'), at: z.string(), id: z.string(), tool: z.string(), summary: z.string(), plan: z.string().optional(), mockup: MockupCard.optional(), questions: z.array(AskQuestion).optional(), picked: z.record(z.string(), z.string()).optional(), choice: z.number().int().optional(), answeredAt: z.string().optional(), delivered: z.boolean().optional(), answer: z.enum(ASK_ANSWERS).optional(), note: z.string().optional(), mode: z.enum(CHAT_MODES).optional(), expired: z.boolean().optional(), replaced: z.literal(true).optional(), does: z.enum(CHAT_KINDS).optional(), once: z.boolean().optional(), critical: z.enum(ASK_CRITICAL).optional(), by: z.literal('central').optional(), restored: z.object({ at: z.string() }).strict().optional(), since: AskSince.optional(), sub: z.boolean().optional(), call: z.string().optional(), heavy: z.object({ ko: z.string(), en: z.string() }).strict().optional(), typed: z.string().optional(), left: z.literal(true).optional() }).strict(),
+  z.object({ kind: z.literal('ask'), at: z.string(), id: z.string(), tool: z.string(), summary: z.string(), plan: z.string().optional(), mockup: MockupCard.optional(), questions: z.array(AskQuestion).optional(), picked: z.record(z.string(), z.string()).optional(), choice: z.number().int().optional(), answeredAt: z.string().optional(), delivered: z.boolean().optional(), answer: z.enum(ASK_ANSWERS).optional(), note: z.string().optional(), mode: z.enum(CHAT_MODES).optional(), expired: z.boolean().optional(), replaced: z.literal(true).optional(), does: z.enum(CHAT_KINDS).optional(), once: z.boolean().optional(), critical: z.enum(ASK_CRITICAL).optional(), by: z.literal('central').optional(), restored: z.object({ at: z.string() }).strict().optional(), since: AskSince.optional(), sub: z.boolean().optional(), call: z.string().optional(), heavy: z.object({ ko: z.string(), en: z.string() }).strict().optional(), targets: z.array(AskTarget).max(20).optional(), told: z.string().max(400).optional(), typed: z.string().optional(), left: z.literal(true).optional() }).strict(),
   /**
    * 피드백 카드 (12/1 사용자 결정 「중앙이 피드백을 올리기 전에 그 대화에서 카드로 묻기」, 서버 agentFeedbackCard.ts): 중앙 대화가 feedback_add로 남기려는 글.
    * 허락 카드(ask)가 아니다: 차례가 끝나도 · 멈춰도 · 앱이 다시 켜져도 닫히지 않고, 사용자가 화면에서 답할 때만 닫힌다(중앙의 도구는 답하지 못한다).
