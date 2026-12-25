@@ -22,7 +22,8 @@ vi.mock('react', async (orig) => {
 })
 // 그림 목록은 effect로 읽으므로 정적 그리기에서는 미리 받은 것으로 둔다
 vi.mock('./figureEmbed', async (orig) => ({ ...(await orig<typeof import('./figureEmbed')>()), useFigureListState: () => ({ data: list, error: null }), useFigureList: () => list }))
-const { cardOrder, FiguresPage, FiguresSide } = await import('./FiguresPage')
+const { FiguresPage, FiguresSide } = await import('./FiguresPage')
+const { cardOrder } = await import('./figureOrder')
 
 const render = (x: ReactNode) => {
   const client = new QueryClient()

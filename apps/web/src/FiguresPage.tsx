@@ -18,6 +18,7 @@ import { InfoSection, routeOfNote } from './RightSidebar'
 import { BasicInfo, InfoActs, InfoFacts, lastChangeText, useLastChange } from './DocInfo'
 import { go } from './router'
 import { figureListFilter, rememberFigureList, showFigure, takeFigureInfo } from './figureView'
+import { cardOrder } from './figureOrder'
 import { obj, store } from './store'
 import { eulReul, plural, revealLabel, t } from './i18n'
 import { askConfirm } from './askText'
@@ -213,14 +214,6 @@ function sortFigures(rows: FigureRow[], sort: FigSort, where: (f: FigureRow) => 
     const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))
     return c * sort.dir || a.name.localeCompare(b.name)
   })
-}
-
-/** 카드의 차례: 그림 뒤에 작업물. 「최근 더한 순」이면 둘을 시각으로 섞는다 (12/26: 방금 만든 작업물이 옛 그림 뒤 맨 끝에 놓였다) */
-export function cardOrder(figs: FigureRow[], outs: FigureOutput[], sort: FigSort): ({ fig: FigureRow } | { out: FigureOutput })[] {
-  const list = [...figs.map((fig) => ({ fig })), ...outs.map((out) => ({ out }))]
-  if (sort.col !== 'added') return list
-  const at = (x: (typeof list)[number]) => ('fig' in x ? x.fig.mtime : Date.parse(x.out.updated) || 0)
-  return list.sort((a, b) => (at(a) - at(b)) * sort.dir)
 }
 
 export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSaved }: { filter?: string; open?: string; rightOpen?: boolean; onSaved(m: string): void }) {
