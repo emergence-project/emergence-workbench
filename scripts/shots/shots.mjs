@@ -484,7 +484,7 @@ try {
         if (!r.ok) problems.push(`${name}: 처리 기록을 적지 못함 (${r.status})`)
       }
     }
-    if (name === 'agent-beside' || name === 'agent-panel-chat' || name === 'agent-panel-answer' || name === 'agent-panel-review' || name.startsWith('agent-panel-suggestion')) {
+    if (name === 'agent-beside' || name === 'agent-panel-chat' || name.endsWith('agent-panel-working') || name === 'agent-panel-answer' || name === 'agent-panel-review' || name.startsWith('agent-panel-suggestion')) {
       // 나란히: 새 문서로 열어 패널을 닫힌 채 시작하고, 끝난 대화를 연 채로
       await page.goto('about:blank')
       await page.goto(base)
@@ -516,6 +516,19 @@ try {
         const body = await res.json().catch(() => null)
         if (!body?.plugins) return route.fulfill({ response: res })
         return route.fulfill({ response: res, json: { ...body, later: true, groupRoom: false, plugins: body.plugins.map((p) => ({ ...p, installed: false })) } })
+      })
+    }
+    if (name.endsWith('agent-panel-working') && done) {
+      // 끝난 대화가 명령을 돌리며 3분째 조용한 것처럼: 그 대화 응답만 바꾼다
+      const ago = (sec) => new Date(Date.now() - sec * 1000).toISOString()
+      const step = { kind: 'step', at: ago(185), tool: 'Bash', summary: 'python3 code/check_kempe.py --max-degree 5', done: false }
+      const busy = (c) => ({ ...c, state: 'running', live: true, since: ago(264), updated: ago(185), items: [...c.items, step] })
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: busy(body.chat) } : body })
       })
     }
     if (name === 'agent-background' && done) {
@@ -930,6 +943,17 @@ try {
     // 이식 안내서 (11/19) · 설정 › 에이전트 › 계정 › 질문 답변용 키 (11/20, 12/1 옮김) · 계정 › 에이전트 계정 줄 (12/1): 화면 아래쪽에 있어 그 부위가 화면 가운데 오게 내린다
     // 검토 카드 (agent-review) · 질문에 답할 AI (settings-ai-pick): 앞 화면과 주소가 같아, 그 부위가 가운데 오게 내려야 제 상태가 찍힌다
     if (name === 'project-records-done' || name === 'project-notes' || name === 'about-ports' || name === 'about-port-link' || name === 'settings-ai-keys' || name === 'settings-device-accounts' || name === 'settings-device-account-login' || name === 'settings-account-agents' || name === 'settings-central-memo' || name === 'settings-google' || name === 'agent-review' || name === 'agent-ask-done' || name === 'agent-answer' || name === 'agent-output-card' || name === 'agent-answer-steps' || name === 'dark-agent-answer' || name === 'agent-panel-answer' || name === 'settings-ai-pick' || name === 'settings-agent-always-ask' || name === 'settings-agent-list' || name === 'settings-agent-auto-review' || name === 'settings-agent-limits' || name === 'settings-agent-mcp' || name === 'settings-next-accounts') await page.locator(String(uiSel)).filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: ${uiSel}까지 내리지 못함`))
+    // 「작업 중」 줄은 대화를 위로 올려도 입력란 위에 남아야 한다 (12/26)
+    if (name.endsWith('agent-panel-working')) {
+      const why = await page.evaluate(() => {
+        const list = document.querySelector('[data-ui="에이전트 패널"] .ac-items'), line = document.querySelector('[data-ui="작업 중 줄"]'), box = document.querySelector('[data-ui="에이전트 패널"] .ac-composer')
+        if (!list || !line || !box) return '대화 · 줄 · 입력란 가운데 없는 것이 있음'
+        list.scrollTop = 0
+        const r = line.getBoundingClientRect()
+        return r.height > 0 && r.top >= list.getBoundingClientRect().bottom - 0.5 && r.bottom <= box.getBoundingClientRect().top + 0.5 ? '' : '「작업 중」 줄이 대화와 입력란 사이에 없음'
+      })
+      if (why) problems.push(`${name}: ${why}`)
+    }
     // 편 「지운 노트」는 노트 위젯 안에서 내려 마지막 「복원」까지 닿아야 한다 (12/7: 숨은 노트가 없으면 「더 보기」도 스크롤도 없어 잘렸다)
     if (name === 'project-notes-trash') {
       await page.locator('[data-widget="notes"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {})
@@ -1173,7 +1197,7 @@ try {
     // 피드백 모드를 켠 채 다음 화면으로 가면 누르기가 모두 피드백 창을 연다: 창을 닫고 모드를 끈다
     if (name === 'feedback-mode-pane') { await page.keyboard.press('Escape'); await page.keyboard.press('Escape') }
     // 패널 자리와 나란히 연 탭을 되돌려 뒤 화면이 같게
-    if (name === 'agent-beside' || name === 'agent-panel-chat' || name === 'agent-panel-answer' || name === 'agent-panel-review' || name.startsWith('agent-panel-suggestion')) {
+    if (name === 'agent-beside' || name === 'agent-panel-chat' || name.endsWith('agent-panel-working') || name === 'agent-panel-answer' || name === 'agent-panel-review' || name.startsWith('agent-panel-suggestion')) {
       await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem(`rw-ws-${rid}`) }, rid)
       await page.goto('about:blank')
     }
@@ -1186,7 +1210,7 @@ try {
       await archiveDone(false)
       await page.goto('about:blank')
     }
-    if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock') await page.unrouteAll({ behavior: 'ignoreErrors' })
+    if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
     if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-env-')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
