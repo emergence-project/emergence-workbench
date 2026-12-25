@@ -21,7 +21,7 @@ code: [apps/web/src/LatexSetupPage.tsx, apps/web/src/TexSection.tsx, apps/web/sr
   - tikz 미리 보기에 빠진 것(`standalone` · `dvisvgm` 등)은 작업물 화면에서 묻습니다. 못 그린 tikz가 있으면 목록 위(「설치」 · 「나중에」)와 그 그림 보기의 그림 위에서, tikz 원본 수정 창에서는 글 칸 위에서 묻습니다. 설치가 끝나면 tikz 그림을 다시 그립니다.
   - 사용자가 「설치」를 누르면 앱이 그 서식의 누락만 `tlmgr`로 설치하고, 진행 막대와 결과를 물은 자리에 보입니다. 15분이 넘으면 멈춥니다. 매번 묻고, 묻지 않고 설치하는 설정은 없습니다.
   - TeX가 없으면 「TinyTeX 설치」가 공식 스크립트로 사용자 폴더(맥은 `~/Library/TinyTeX`)에 설치합니다. 그 폴더가 이미 있으면 설치하지 않습니다. 서식에 필요한 패키지는 그 서식을 쓸 때 묻습니다.
-  - 오류가 없다고 한 파일이 노트 PDF(개념노트 PDF는 고른 서식)가 쓰는 패키지면, 그 쓰는 곳의 빠진 패키지를 모두 묻고 「모두 설치하고 다시 컴파일」로 한 번에 설치합니다. 원고가 직접 부른 패키지는 오류마다 하나씩 묻습니다.
+  - 오류가 없다고 한 파일이 컴파일에 고른 서식이 쓰는 패키지면, 그 서식의 빠진 패키지를 모두 묻고 「모두 설치하고 다시 컴파일」로 한 번에 설치합니다. 원고가 직접 부른 패키지는 오류마다 하나씩 묻습니다.
   - MacTeX처럼 관리자 권한이 필요한 TeX는 설치하지 않고, 물은 자리에 `sudo tlmgr install …` 명령과 복사 단추를 보입니다.
 - **편집기**: 글꼴 · 크기 · 줄 간격과 미리보기.
 - **명령어**: 개념노트와 노트 컴파일이 함께 쓰는 `concepts/macros.tex`. 한 연구 전용은 그 저장소의 `workbench/macros.tex`가 앞섭니다.
@@ -55,7 +55,7 @@ code: [apps/web/src/LatexSetupPage.tsx, apps/web/src/TexSection.tsx, apps/web/sr
   - What the tikz preview is missing (such as `standalone` and `dvisvgm`) is asked about on the Outputs screen. When a tikz figure could not be drawn, the app asks above the list ("Install" and "Later") and above that figure in the figure view; the tikz source edit window asks above the text area. After the install, the app draws the tikz figures again.
   - When the user presses "Install", the app installs only that template's missing packages with `tlmgr` and shows the progress bar and result where it asked. It stops after 15 minutes. It asks every time; there is no setting to install without asking.
   - Without TeX, "Install TinyTeX" runs the official script into the user's folder (`~/Library/TinyTeX` on a Mac). It does not install if that folder already exists. The packages a template needs are asked about when that template is used.
-  - When the missing file is one that the note PDF (for a concept note PDF, the chosen template) uses, the app lists all the missing packages of that use and installs them at once with "Install all and compile again". A package that the manuscript loads directly is asked about one error at a time.
+  - When the missing file is one that the template chosen for the compile uses, the app lists all the missing packages of that template and installs them at once with "Install all and compile again". A package that the manuscript loads directly is asked about one error at a time.
   - TeX that needs admin rights, such as MacTeX, is not installed; where the app asks, it shows the `sudo tlmgr install …` command and a copy button.
 - **Editor**: font, size, line spacing and a preview.
 - **Macros**: `concepts/macros.tex`, shared by concept notes and note compiling. A project's own `workbench/macros.tex` takes precedence.
