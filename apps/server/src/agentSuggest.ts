@@ -52,7 +52,7 @@ export async function humanBlocks(abs: string, body?: string, base = path.dirnam
   if (!at) return null
   const { top, rel } = at
   // 작은 실수를 바로 고친 커밋(agentSmallFix.ts)은 건너뛰고 그 앞에 쓴 사람을 본다: 오타를 고쳤다고 내 문단이 에이전트 문단이 되지 않게
-  const small = (await git(top, ['log', '--format=%H', `--grep=^${SMALL_FIX}: `]).catch(() => '')).split('\n').filter(Boolean)
+  const small = (await git(top, ['log', '--format=%H', `--grep=^${SMALL_FIX}:`]).catch(() => '')).split('\n').filter(Boolean)
   const out = await git(top, ['blame', '--line-porcelain', ...small.flatMap((h) => ['--ignore-rev', h]), '--', rel]).catch(() => '')
   if (!out) return null
   // 줄마다 커밋. 커밋마다 사람인지 (작성자 + 본문의 Co-Authored-By)

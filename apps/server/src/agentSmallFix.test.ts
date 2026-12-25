@@ -49,7 +49,7 @@ describe('내 문단의 작은 고침', () => {
     execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote]); execFileSync('git', ['clone', '-q', remote, mac], { stdio: 'ignore' })
     g(mac, 'config', 'user.name', 'Researcher'); g(mac, 'config', 'user.email', 'me@example.com')
     fs.mkdirSync(path.join(mac, 'workbench'), { recursive: true }); fs.writeFileSync(path.join(mac, 'workbench/research.yaml'), 'title: T\n')
-    for (const n of ['a', 'b', 'c', 'd', 'many']) put(n, TEXT)
+    for (const n of ['a', 'b', 'c', 'd', 'many', 'bare']) put(n, TEXT)
     put('solved', TEXT); put('locked', TEXT)
     fs.writeFileSync(path.join(mac, 'workbench/notes/solved/note.yaml'), 'state: done\n'); fs.writeFileSync(path.join(mac, 'workbench/notes/locked/note.yaml'), 'locked: true\n')
     g(mac, 'add', '.'); g(mac, 'commit', '-qm', 'init'); g(mac, 'push', '-q', '-u', 'origin', 'main')
@@ -58,6 +58,13 @@ describe('내 문단의 작은 고침', () => {
     await app.ready()
   })
   afterAll(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }) })
+
+  it('이유 없이 고친 뒤에도 그 문단은 내 문단이라 다음 고침이 제안으로 남는다', async () => {
+    expect((await write('bare', [{ old: 'degre ', new: 'degree ', small: true }])).json()).toMatchObject({ fixed: 1 })
+    await until(() => g(mac, 'log', '-1', '--format=%B', '--', at('bare')).includes('Small-Fix:'))
+    expect((await write('bare', [{ old: 'at most 3', new: 'at most 4' }])).json()).toMatchObject({ suggested: 1 })
+    expect(text('bare')).toContain('at most 3')
+  })
   const settled = (n: string, k: number) => until(() => g(mac, 'log', '--format=%h', '--', at(n)).split('\n').length === k)
 
   it('파일이 바로 바뀌고 버전 기록에 이유가 보이며, 되돌리면 앞의 글이 된다', async () => {
