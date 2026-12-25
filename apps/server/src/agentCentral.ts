@@ -315,6 +315,7 @@ export class CentralChats extends TalkChats {
 
   /** 깊은 검토가 끝났다 (agentCentralReview.ts): 확인된 것 · 보류로 거절한 합치기 · 실패만 중앙을 깨운다 */
   protected override reviewed(c: Stored, found: string[], error?: string): void {
+    if (this.takesReview(c, found, error)) return // 맡긴 명세의 조각 (agentEntrust.ts)
     this.note(c.id, { kind: 'review', text: found.join('\n'), ...(error && { log: error }) }, `review:${c.id}:${this.w().seen.size}`)
   }
 

@@ -221,6 +221,8 @@ export const AppDocs = z.object({
   editable: z.boolean(),
   writes: z.array(AppDocWrite),
   checks: z.array(AppDocCheck),
+  /** 맡긴 명세의 아직 읽지 않은 보고가 끝난 때 (contract/entrust.ts) */
+  report: z.string().optional(),
 }).strict()
 export type AppDocs = z.infer<typeof AppDocs>
 

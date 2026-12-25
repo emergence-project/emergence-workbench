@@ -22,6 +22,7 @@ import { repeat } from '../scheduler.js'
 import { WorkbenchError } from '../workbench.js'
 import { fromScreen } from './claudeAccounts.js'
 import type { RouteContext } from './context.js'
+import { registerEntrust } from './entrust.js'
 
 /**
  * work = 이 앱의 작업 폴더와 PR (없으면 읽기만 한다). 승인을 취소한 명세의 PR을 막은 work를 돌려준다: 합치는 다른 길도 그것을 써야 한다.
@@ -33,14 +34,16 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
   const root = repo?.root ?? appFile(''), admin = !!repo && !outsideApp(opts), writes = admin && !opts.sandbox && !!work
   const pending: PendingDocs = { text: (p, text, from) => writer?.pending.text(p, text, from) ?? text, saved: (p, from) => writer?.pending.saved(p, from) ?? null, marks: (p) => writer?.pending.marks(p) ?? { pressed: {}, opened: null }, writes: () => writer?.pending.writes() ?? [], checks: () => checker?.rows() ?? [] }
   const docs = appDocsReader({ root, admin, ...(writes && { pending }), work: () => registry.workFolder, chats: path.join(opts.configDir, 'agent-worktrees'), gh })
+  const refresh = () => withRepoLock(root, () => git(root, ['fetch', 'origin', 'main']))
   const writer = writes && work ? appDocsWriter({
     docs, work, configDir: opts.configDir, chats: () => ctx.agentChats,
     online: () => git(root, ['ls-remote', '--exit-code', 'origin', 'refs/heads/main'], { timeout: 20_000 }).then(() => true, () => false),
-    refresh: () => withRepoLock(root, () => git(root, ['fetch', 'origin', 'main'])),
+    refresh,
     ...(gh && { stopPr: async (n: number) => { await gh(root, ['pr', 'merge', String(n), '--disable-auto']).catch(() => undefined); await gh(root, ['pr', 'ready', String(n), '--undo']) } }),
   }) : undefined
   const checker = writer && appDocsChecker({ docs, writer, configDir: opts.configDir, chats: () => ctx.agentChats })
   if (writer && checker) repeat(app, { first: 20_000, every: 60_000, run: async () => { await writer.pump(); await checker.tick() }, onError: (e) => console.warn(`앱 문서: ${e instanceof Error ? e.message : String(e)}`) })
+  const entrust = writes && gh ? registerEntrust(app, ctx, { docs, root, gh, refresh }) : undefined
   /** 쓰는 길은 화면의 사용자만: 에이전트의 요청은 거절한다 */
   const user = (req: FastifyRequest) => {
     if (!fromScreen(req)) throw new WorkbenchError(403, t('앱 문서는 사용자가 화면에서만 고치고 승인합니다', 'Only you can edit and approve the app documents, on the screen'))
@@ -51,7 +54,8 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
 
   app.get('/api/app-docs', replies(C.AppDocs), async (): Promise<C.AppDocs> => {
     await checker?.collect()
-    return docs.list()
+    const list = await docs.list(), report = entrust?.unread
+    return { ...list, ...(report && { report }) }
   })
   app.get('/api/app-docs/tree', replies(C.AppDocsTree), async (): Promise<C.AppDocsTree> => {
     const tree = await docs.tree()

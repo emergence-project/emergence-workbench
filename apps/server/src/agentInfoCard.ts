@@ -10,7 +10,7 @@ import { APP_RID, CENTRAL_RID, DEBATE_RID, type Chat } from '@rw/core/contract/a
 import type { InfoAnswerBody, InfoAskBody, InfoAsked, InfoCard, InfoPatch } from '@rw/core/contract/projectInfoCard'
 import { infoFieldsOf, infoLeft, infoNow, infoValues } from '@rw/core/contract/projectInfoValues'
 import { now, wireOf, type SendBody, type Stored } from './agentChatsBase.js'
-import { ConfirmChats } from './agentConfirmCard.js'
+import { EntrustedChats } from './agentEntrust.js'
 import { CC_COMMAND, promptOf } from './agentPrompts.js'
 import { cardFigureRef } from './figures.js'
 import { t } from './i18n.js'
@@ -54,7 +54,7 @@ export function infoNote(it: InfoCard): string {
   return `${head}: the user changed the project info${it.edited ? ' after editing your values; read project_status for the values now' : ' as you proposed'}.`
 }
 
-export abstract class InfoChats extends ConfirmChats {
+export abstract class InfoChats extends EntrustedChats {
   /** project_info_propose: 카드를 연다. 아무것도 바꾸지 않는다 */
   infoAsk(id: string, b: InfoAskBody, registry: Registry): InfoAsked {
     const c = this.must(id)

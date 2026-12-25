@@ -1,0 +1,64 @@
+// 맡긴 명세 (명세 137 PR 2): 사용자가 차례대로 고른 명세의 조각을 앱이 하나씩 맡기고, 끝나면 한 장으로 보고한다
+import { z } from 'zod'
+import { SPEC_PATH } from './agentWork.js'
+
+const at = z.string()
+/** 명세의 조각 하나. unit = 명세에 적힌 이름 (PR 4) */
+const Unit = z.object({ spec: z.string(), unit: z.string(), name: z.string().nullable() }).strict()
+
+/** 고른 명세 한 줄. 차례는 목록의 차례다 */
+export const EntrustRow = z.object({
+  path: z.string(),
+  title: z.string(),
+  /** ready = 지금 맡길 수 있음, wait = 앞의 일이 끝나면, stop = 사용자가 할 것이 있어 이 밤에는 맡기지 않음, done = 남은 조각이 없음 */
+  state: z.enum(['ready', 'wait', 'stop', 'done']),
+  /** 다음 조각. 없으면 null */
+  next: Unit.nullable(),
+  /** ready가 아닌 이유 */
+  why: z.string().nullable(),
+  /** 아직 PR이 없는 조각의 수 */
+  left: z.number().int(),
+  /** 「건드릴 영역」 가운데 고위험 파일. 어느 조각이 고치는지는 명세에 적혀 있지 않다 */
+  risk: z.array(z.string()),
+  /** 어느 조각인지 적지 않은 PR: 남은 조각의 수가 틀릴 수 있다 */
+  loose: z.array(z.number().int()),
+  /** 고른 다른 명세와 함께 고치는 파일 */
+  overlaps: z.array(z.object({ path: z.string(), title: z.string(), files: z.array(z.string()) }).strict()),
+}).strict()
+
+/** 남긴 조각. merge = 다 만들었고 합치기만 남음, stuck = 막힘, user = 사용자가 멈춤 */
+export const EntrustLeft = Unit.extend({ chat: z.string().nullable(), pr: z.number().int().nullable(), why: z.string(), kind: z.enum(['merge', 'stuck', 'user']), at }).strict()
+export const EntrustRun = z.object({
+  from: at,
+  /** 새 조각을 열지 않는 때 */
+  until: at,
+  merged: z.array(Unit.extend({ chat: z.string(), pr: z.number().int(), sha: z.string(), at }).strict()),
+  left: z.array(EntrustLeft),
+  /** 에이전트가 스스로 정한 것 (명세의 「판단」) */
+  judged: z.array(z.object({ spec: z.string(), id: z.string(), text: z.string(), decided: z.string().nullable() }).strict()),
+  /** 멈춘 때와 이은 때. to가 없으면 아직 멈춰 있다 */
+  pauses: z.array(z.object({ from: at, to: at.optional(), why: z.string() }).strict()),
+  /** 계정마다 쓴 한도 (%). 5시간 한도는 밤에 다시 차므로 to가 from보다 작을 수 있다 */
+  usage: z.array(z.object({ id: z.string(), name: z.string(), from: z.number(), to: z.number() }).strict()),
+}).strict()
+/** 끝난 뒤의 보고 한 장 */
+export const EntrustReport = EntrustRun.extend({ to: at, why: z.string(), read: z.boolean() }).strict()
+
+export const EntrustState = z.object({
+  list: z.array(EntrustRow),
+  /** 도는 중이면 그 밤. now = 하고 있는 조각, hold = 새 조각을 열지 않고 있는 이유 */
+  run: EntrustRun.extend({ now: Unit.extend({ chat: z.string(), pr: z.number().int().nullable() }).strict().nullable(), hold: z.string().nullable() }).strict().nullable(),
+  report: EntrustReport.nullable(),
+}).strict()
+
+/** 고른 명세를 차례대로. 통째로 보낸다 */
+export const EntrustListBody = z.object({ list: z.array(z.string().max(300).regex(SPEC_PATH)).max(50) }).strict()
+/** start = 시작, stop = 모두 멈추기, read = 보고를 읽음 */
+export const EntrustActBody = z.object({ act: z.enum(['start', 'stop', 'read']) }).strict()
+
+export type EntrustUnit = z.infer<typeof Unit>
+export type EntrustRow = z.infer<typeof EntrustRow>
+export type EntrustLeft = z.infer<typeof EntrustLeft>
+export type EntrustRun = z.infer<typeof EntrustRun>
+export type EntrustReport = z.infer<typeof EntrustReport>
+export type EntrustState = z.infer<typeof EntrustState>
