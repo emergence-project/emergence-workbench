@@ -7,6 +7,7 @@ import { AlarmBody, AlarmSet } from '@rw/core/contract/agentAlarm'
 import { ConfirmAnswerBody, ConfirmAskBody, ConfirmAsked } from '@rw/core/contract/agentConfirm'
 import { CentralMoveBody, CentralMoved } from '@rw/core/contract/nextAccounts'
 import { InfoAnswerBody, InfoAskBody, InfoAsked } from '@rw/core/contract/projectInfoCard'
+import { EnvAnswerBody, EnvAskBody, EnvAsked } from '@rw/core/contract/envAsk'
 import type { FeedbackCardChats } from '../agentFeedbackCardChats.js'
 import { OpenForBody, SendForBody } from '../centralHelp.js'
 import { parseBody, replies } from '../contract.js'
@@ -90,6 +91,14 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/info-card', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
     userOnly(req.headers['x-rw-agent'], t('프로젝트 정보 카드의 답', 'Answering a project info card'))
     return { chat: chats.infoAnswer(req.params.id, parseBody(InfoAnswerBody, req.body)) }
+  })
+
+  /** 폴더 · 사이트를 청하는 카드 (명세 138, agentEnvAsk.ts): env_request는 카드만 연다. 답은 사용자만 */
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/env-ask', replies(EnvAsked), async (req): Promise<EnvAsked> => chats.envAsk(req.params.id, parseBody(EnvAskBody, req.body)))
+  app.post('/api/agent-central/env-ask', replies(EnvAsked), async (req): Promise<EnvAsked> => chats.envAskCentral(parseBody(EnvAskBody, req.body)))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/env-card', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    userOnly(req.headers['x-rw-agent'], t('폴더 · 사이트 카드의 답', 'Answering a folder or site card'))
+    return { chat: await chats.envAnswer(req.params.id, parseBody(EnvAnswerBody, req.body)) }
   })
 
   /** 확인 예약 (MCP wake_later, agentAlarm.ts): 그 시각에 앱이 이 대화를 깨운다. 지우기는 백그라운드 줄의 × (jobs/:job/stop) */

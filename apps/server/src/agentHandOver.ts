@@ -178,6 +178,9 @@ export abstract class HandChats extends NextChats {
     const alarm = from.jobs?.find((j) => j.alarm && j.state === 'running')
     if (alarm) { from.jobs = from.jobs!.filter((j) => j !== alarm); to.jobs = putAlarm(to.jobs, alarm) }
     to.handedFrom = from.id; delete to.handedTo
+    // 답하지 않은 폴더 · 사이트 카드는 닫는다: 이은 대화가 필요하면 다시 청한다
+    from.items = from.items.map((it) => it.kind === 'env' && !it.answer ? { ...it, answer: 'withdrawn', answeredAt: now() } : it)
+    if (from.refused) to.refused = [...(to.refused ?? []), ...from.refused] // 거절한 폴더 · 사이트를 이은 대화가 다시 청하지 않게 (agentEnvAsk.ts)
     this.repoint(from.id, to)
     from.handedTo = { id: to.id, agent: agentOf(to), at: now(), ...(folder && { folder }) }; delete from.handedFrom
     for (const c of [from, to]) { delete c.leaveCards; delete c.left; delete c.wrap; delete c.giveBack; delete c.handedStory }
@@ -207,7 +210,7 @@ export abstract class HandChats extends NextChats {
         // 이은 대화에서 사용자가 권한을 낮췄을 수 있다: 돌아갈 때도 좁은 쪽. 「늘 허락」은 이은 대화에 없으므로 함께 지운다
         const p = this.permsFor(c, agent), auto = andAuto(autoOf(back), p.auto)
         if (p.write === 'read') back.write = 'read'
-        back.mode = lowerMode(back.mode, p.mode); back.auto = auto; delete back.alwaysKeys
+        back.mode = lowerMode(back.mode, p.mode); back.auto = auto; delete back.alwaysKeys; delete back.own
       }
       const own = wordsOf(c.items), words = back ? own : [c.brought, own].filter(Boolean).join('\n\n')
       const prompt = this.story(c, agent, words, !!back), images = c.pending?.flatMap((p) => p.images ?? []) ?? [], left = !!c.left?.length, broke = !!c.giveBack, name = AGENT_NAME[AGENT[this.accountKey(c)!.kind]]

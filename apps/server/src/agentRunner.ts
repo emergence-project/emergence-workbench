@@ -23,7 +23,8 @@ import { readRules, sandboxForRun } from './agentSandbox.js'
 import { leanDirFor, leanEnv } from './agentCache.js'
 import { gitBoxEnv } from './gitBox.js'
 import { wallForRun } from './envFolders.js'
-import { shellRefused, wallHooks, wallLine } from './agentWallNotice.js'
+import { wallHooks, wallLine } from './agentWallNotice.js'
+import { shellRefused } from './envBlocked.js'
 import { claudeEnv, claudeExecutable, claudeRevision } from './ask.js'
 import { skillsPluginDir, userConnectors } from './agentExtras.js'
 import type { HookCallback, McpServerConfig } from '@anthropic-ai/claude-agent-sdk'
@@ -269,7 +270,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     // 환경의 벽 (명세 138): 격리가 실제로 걸릴 때만. 셸은 sandbox가, 파일 도구는 아래의 읽기 벽과 앱의 판정이 같은 폴더로 막는다
     const wall = sandbox?.failIfUnavailable ? planned : undefined
     input.onSandbox?.(!!sandbox, !!sandbox?.failIfUnavailable, wall)
-    const notice = wall && wallHooks(input.cwd, wall.open)
+    const notice = wall && wallHooks(input.cwd, wall.open, { kind: input.appChat ? 'app' : input.central ? 'central' : 'project', ...(input.onBlocked && { onBlocked: input.onBlocked }) })
     const q = query({
       prompt: prompt(),
       options: {
@@ -303,9 +304,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         // 카드 없이 지나간 계획 (12/25): 「계획」 권한이 아닌 대화의 ExitPlanMode 뒤에 사용자가 본 계획이 아니라고 덧붙인다 (agentPolicy.ts PLAN_NOT_SHOWN)
         hooks: {
           PostToolUse: [
-            { matcher: input.appChat ? [...FILE_WRITE_TOOLS, PLAN_TOOL].join('|') : PLAN_TOOL, hooks: [allowedHook(allowed)] },
             ...(input.appChat ? [{ matcher: 'Read|Edit|Write|MultiEdit', hooks: [aboutHook(input.cwd)] }] : []),
-            ...(notice ? [notice.after] : []),
+            { matcher: input.appChat ? [...FILE_WRITE_TOOLS, PLAN_TOOL].join('|') : PLAN_TOOL, hooks: [allowedHook(allowed)] },
           ],
           ...(notice && { PreToolUse: [notice.before], PostToolUseFailure: [notice.after] }),
           ...(input.anchor && { SessionStart: [{ matcher: 'compact', hooks: [anchorHook(input.anchor)] }] }),
@@ -365,7 +365,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         for (const e of eventsOf(msg, context, input.compactWindow)) {
           // 로그인 만료를 Claude Code가 답 글로도 넘긴 것: 바로 뒤의 실패 결과가 안내로 보이므로 원문은 보이지 않는다
           if (e.type === 'text' && msg.error === 'authentication_failed' && isLoginExpired(e.text)) continue
-          if (wall && e.type === 'toolDone' && e.text && shellRefused(e.text)) { yield { ...e, text: `${e.text}\n${wallLine()}` }; continue }
+          if (wall && e.type === 'toolDone' && e.failed && e.text && shellRefused(e.text)) { yield { ...e, text: `${e.text}\n${wallLine()}` }; continue }
           if (e.type !== 'result') { yield e; continue }
           const expired = e.error && loginNotice(e.error, loginDir, true)
           if (expired) { told = true; e.error = expired }

@@ -200,7 +200,7 @@ export function AgentEnvironmentPage({ id, onOpen }: { id: AgentEnv; onOpen: Ope
 function ProjectPick({ value, onPick }: { value?: string; onPick(id: string): void }) {
   const projects = useProjects()
   const library = useQuery({ queryKey: qk.library, queryFn: api.library })
-  const list = [...(projects ?? []).map((p) => ({ id: p.id, title: p.title })), ...(library.data?.path ? [{ id: LIBRARY_RID, title: t('지식 라이브러리', 'Knowledge library') }] : [])]
+  const list = [...(projects ?? []).map((p) => ({ id: p.id, title: p.title })), ...(library.data?.path ? [{ id: LIBRARY_RID, title: t('지식 · 문헌 라이브러리', 'Knowledge · literature library') }] : [])]
   if (list.length < 2) return null
   return <label className="ag-pick">{t('대화를 연 곳', 'Opened in')} <Select className="set-pick" value={value ?? ''} onChange={(x) => onPick(x.target.value)}>{list.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</Select></label>
 }

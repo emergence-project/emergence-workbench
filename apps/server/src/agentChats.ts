@@ -194,6 +194,7 @@ export class AgentChats extends AgentChatsResume {
   forget(id: string, label: string): Chat {
     const c = this.must(id)
     c.alwaysKeys = (c.alwaysKeys ?? []).filter((a) => a.label !== label)
+    this.dropOwn(c, label)
     this.touch(c)
     return wireOf(c)
   }

@@ -3,14 +3,14 @@ import { z } from 'zod'
 import { SPEC_PATH } from './agentWork.js'
 
 const at = z.string()
-/** 명세의 조각 하나. unit = 명세에 적힌 이름 (PR 4) */
+/** 명세의 조각 하나. unit = 명세에 적힌 이름 (PR 4)이나, 못 미친 완료 조건을 고치는 조각 (조건 수정 1) */
 export const EntrustUnit = z.object({ spec: z.string(), unit: z.string(), name: z.string().nullable() }).strict()
 
 /** 고른 명세 한 줄. 차례는 목록의 차례다 */
 export const EntrustRow = z.object({
   path: z.string(),
   title: z.string(),
-  /** ready = 지금 맡길 수 있음, wait = 앞의 일이 끝나면, stop = 사용자가 할 것이 있어 이번에는 맡기지 않음, done = 남은 조각이 없음 */
+  /** ready = 지금 맡길 수 있음, wait = 앞의 일이나 완료 조건의 확인이 끝나면, stop = 사용자가 할 것이 있어 이번에는 맡기지 않음, done = 남은 조각이 없음 (why = 확인을 마치지 못한 이유) */
   state: z.enum(['ready', 'wait', 'stop', 'done']),
   /** 다음 조각. 없으면 null */
   next: EntrustUnit.nullable(),
@@ -32,12 +32,28 @@ export const EntrustRow = z.object({
 
 /** 남긴 조각. merge = 다 만들었고 합치기만 남음, stuck = 막힘, user = 사용자가 멈췄거나 보관함 */
 export const EntrustLeft = EntrustUnit.extend({ chat: z.string().nullable(), pr: z.number().int().nullable(), why: z.string(), kind: z.enum(['merge', 'stuck', 'user']), at }).strict()
+/** 조각이 모두 합쳐진 명세의 완료 조건. 만들지 않은 다른 에이전트가 확인한 결과다 (명세 133 PR 2c) */
+export const EntrustCheck = z.object({
+  spec: z.string(),
+  /** done = 모두 맞음, user = 사용자 확인만 남음, wait = 확인하거나 고치는 중, left = 못 미쳤거나 확인하지 못한 채 남김 */
+  state: z.enum(['done', 'user', 'wait', 'left']),
+  /** 맞음의 수 */
+  ok: z.number().int(),
+  /** 못 미침 */
+  short: z.array(z.object({ id: z.string(), why: z.string() }).strict()),
+  /** 확인하지 못함 (조건의 번호). 이유는 why */
+  unread: z.array(z.string()),
+  /** 사용자가 확인할 것의 수 */
+  user: z.number().int(),
+  why: z.string().nullable(),
+}).strict()
 export const EntrustRun = z.object({
   from: at,
   /** 시작할 때 고른 끝나는 때 「시각까지」: 지나면 새 조각을 열지 않는다. 없으면 「모두 마치면」 */
   until: at.optional(),
   merged: z.array(EntrustUnit.extend({ chat: z.string().nullable(), pr: z.number().int(), sha: z.string(), at }).strict()),
   left: z.array(EntrustLeft),
+  checked: z.array(EntrustCheck).default([]),
   /** 에이전트가 스스로 정한 것 (명세의 「판단」) */
   judged: z.array(z.object({ spec: z.string(), id: z.string(), text: z.string(), decided: z.string().nullable() }).strict()),
   /** 멈춘 때와 이은 때. to가 없으면 아직 멈춰 있다 */
@@ -65,6 +81,7 @@ export const EntrustActBody = z.object({ act: z.enum(['start', 'stop', 'read']),
 export type EntrustUnit = z.infer<typeof EntrustUnit>
 export type EntrustRow = z.infer<typeof EntrustRow>
 export type EntrustLeft = z.infer<typeof EntrustLeft>
+export type EntrustCheck = z.infer<typeof EntrustCheck>
 export type EntrustRun = z.infer<typeof EntrustRun>
 export type EntrustReport = z.infer<typeof EntrustReport>
 export type EntrustUnread = z.infer<typeof EntrustUnread>

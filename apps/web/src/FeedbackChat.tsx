@@ -50,7 +50,8 @@ const CURSOR = { n: 1 }
 
 /**
  * 자동 처리를 켠 항목의 대화 (12/23): 맡은 대화를 여느 에이전트 대화와 같은 모양 · 같은 입력란으로 보고서 아래에 둔다.
- * 피드백 화면에서 주고받은 옛 기록(처리 · 답 · 마지막 답 되돌리기)은 위에 접어 둔다
+ * 피드백 화면에서 주고받은 옛 기록(처리 · 답 · 마지막 답 되돌리기)은 위에 접어 둔다. 맡은 대화도 마지막 두 글만 보이고 앞은 「이전 n개 ›」로 접는다(fold, 12/25).
+ * 답할 카드와 입력란은 접지 않고, 전문은 펼치거나 「대화 화면에서 열기」로 본다
  */
 export function OwnTalk({ e, chat }: { e: FeedbackItem; chat: ChatRow }) {
   // 보고서 아래에서 답을 쓰는 중에 대화가 생겼으면 쓰던 글과 커서를 그 대화의 입력란으로 옮긴다. 처음 그릴 때는 앞의 입력란이 아직 화면에 있다
@@ -74,7 +75,7 @@ export function OwnTalk({ e, chat }: { e: FeedbackItem; chat: ChatRow }) {
       toEnd.current = false
       ev.target.setSelectionRange(ev.target.value.length, ev.target.value.length)
     }}>
-      <ChatView id={chat.id} head={false} fillIn={typing ? CURSOR : undefined} onDeleted={() => undefined} onSaved={() => undefined} />
+      <ChatView id={chat.id} head={false} fold fillIn={typing ? CURSOR : undefined} onDeleted={() => undefined} onSaved={() => undefined} />
     </div>
   </>
 }

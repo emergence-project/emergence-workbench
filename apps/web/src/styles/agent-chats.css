@@ -568,8 +568,9 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
   .ac-bubble { padding: var(--sp-2) var(--sp-3); }
 }
 .ac-me.relayed > .ac-copy { right: auto; left: calc(100% + var(--sp-1)); }
-/* 시안 카드 (11/30 「시안 승인은 사용자만」): 계획 카드와 같은 카드. 시안 그림은 작은 그림으로 한 줄에 나란히(넘치면 옆으로), 물음과 답이 카드 안에 보이게 */
-.ac-mockup-card .ac-mockups { margin-top: 0; flex-wrap: nowrap; overflow-x: auto; }
+/* 시안 카드 (11/30 「시안 승인은 사용자만」): 계획 카드와 같은 카드. 시안 그림은 작은 그림으로 나란히, 물음과 답이 카드 안에 보이게.
+   카드 폭을 넘으면 다음 줄로 내린다 (12/25: 옆으로 넘기면 셋째 시안이 잘려 더 있는 줄 몰랐다) */
+.ac-mockup-card .ac-mockups { margin-top: 0; }
 .ac-mockup-card .ac-mockup { flex: none; max-width: 240px; }
 .ac-mockup-card .ac-mockup-pic img { max-height: 120px; }
 

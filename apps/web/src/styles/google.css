@@ -1,6 +1,5 @@
 /* 구글 계정: 설정의 연결 묶음(GoogleSettings), 한 일 달력의 구글 일정(WeekCalendar) */
 .g-set .btn.disabled { opacity: .5; pointer-events: none; }
-.g-set a.btn { text-decoration: none; }
 .g-actions { display: flex; gap: var(--sp-2); flex: none; flex-wrap: wrap; justify-content: flex-end; }
 .g-client { align-items: stretch; }
 .g-fields { display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; }
