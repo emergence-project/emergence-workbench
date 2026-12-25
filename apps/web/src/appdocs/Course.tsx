@@ -91,12 +91,13 @@ function Unit({ r, repo, held, doc }: { r: ProgressNow; repo: string | undefined
     <span className={`g ${s.dot}`} aria-hidden />
     <span className="now-text">
       {r.pr === null ? <span className="ad-line-title">{[unit, title].filter(Boolean).join(' · ')}</span>
-        : <button className="ad-line-title ad-unit-open" data-ui="진행 줄 펼치기" aria-expanded={open} onClick={() => setOpen(!open)}>{[unit, title].filter(Boolean).join(' · ')}</button>}
+        : <button className="ad-line-title ad-unit-open" data-ui="진행 줄 펼치기" aria-expanded={open} onClick={() => setOpen(!open)}>{[unit, title].filter(Boolean).join(' · ')} <span className="muted" aria-hidden>{open ? '⌄' : '›'}</span></button>}
       {r.name && r.title && r.pr !== null && <span className="ad-line-sub">{r.title}</span>}
       {open && r.pr !== null && <span className="ad-unit-more" data-ui="진행 줄 자세히">
+        {r.did.length > 0 ? <ul className="ad-unit-did" data-ui="진행 줄의 한 일">{r.did.map((x) => <li key={x}>{x}</li>)}</ul>
+          : <span className="muted">{t('이 PR은 설명에 「변경」을 적지 않았습니다.', 'This pull request does not say what it changed.')}</span>}
         {made ? <TextButton sm data-ui="만든 대화 열기" onClick={() => go({ page: 'agent', id: made })}>{t('만든 대화에서 묻기 ›', 'Ask in the chat that made it ›')}</TextButton>
           : <TextButton sm data-ui="앱 개발 대화로 묻기" onClick={() => setAsk(true)}>{t('앱 개발 대화로 묻기 ›', 'Ask in an app chat ›')}</TextButton>}
-        {repo && <TextButton sm muted href={`${repo}/pull/${r.pr}`} target="_blank" rel="noreferrer">{t('GitHub에서 보기 ›', 'View on GitHub ›')}</TextButton>}
       </span>}
     </span>
     <span className="muted info-row-meta">{s.name}{r.pr !== null && <> · {repo ? <TextButton href={`${repo}/pull/${r.pr}`} target="_blank" rel="noreferrer">#{r.pr}</TextButton> : `#${r.pr}`}</>}</span>

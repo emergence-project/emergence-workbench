@@ -66,7 +66,7 @@ describe('진행 (C16)', () => {
     expect(unknown).toMatch(/data-ui="견주지 못한 칸"[^>]*>[^<]*#12[^<]*견주지 못함/)
   })
   it('단위를 적지 않은 PR이 열려 있거나 합쳐졌으면 「기다림」인 단위와 함께 알린다', () => {
-    const of = (state: SpecPr['state'], units: string[] = []) => { const list = listOf(), doc = list.docs[0]!; return view({ ...list, docs: [{ ...doc, course: { ...doc.course!, units: [{ units, name: null, title: '일', pr: 9, state }, { units: ['3'], name: '셋째', title: null, pr: null, state: 'wait' }] } }] }) }
+    const of = (state: SpecPr['state'], units: string[] = []) => { const list = listOf(), doc = list.docs[0]!; return view({ ...list, docs: [{ ...doc, course: { ...doc.course!, units: [{ units, name: null, title: '일', pr: 9, did: [], state }, { units: ['3'], name: '셋째', title: null, pr: null, did: [], state: 'wait' }] } }] }) }
     for (const s of ['open', 'merged'] as const) expect(of(s), s).toContain('data-ui="단위를 모르는 PR"')
     expect(of('open', ['1'])).not.toContain('단위를 모르는 PR')
     // 글에 없는 단위를 적었으면 어느 단위인지 모르는 것과 같다

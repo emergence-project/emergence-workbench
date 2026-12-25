@@ -56,8 +56,8 @@ function sample(en) {
     'docs/names.yaml': 'names: []\n', 'docs/file-format.md': `# ${w('파일 형식', 'File formats')}\n`, 'docs/install-macos.md': `# ${w('맥에 설치하기', 'Install on macOS')}\n`,
   }
   /** @type {import('../../packages/core/src/spec-doc.mjs').SpecPr[]} */
-  const prs = [{ number: 41, branch: 'claude/app-1a2b3c4d', state: 'open', files: ['.agents/specs/12-split-list.md', 'apps/web/src/main.tsx'], claim: '.agents/specs/12-split-list.md', title: w('보이는 줄만 그리게 함', 'Draw only the rows on screen'), body: '명세: .agents/specs/12-split-list.md · PR 2', trusted: true },
-    { number: 39, branch: '', state: 'merged', files: ['apps/web/src/router.ts'], claim: '.agents/specs/12-split-list.md', title: w('목록을 나눠 읽게 함 (명세 12 PR 1) (#39)', 'Read lists in parts (명세 12 PR 1) (#39)'), date: '2026-12-22' },
+  const prs = [{ number: 41, branch: 'claude/app-1a2b3c4d', state: 'open', files: ['.agents/specs/12-split-list.md', 'apps/web/src/main.tsx'], claim: '.agents/specs/12-split-list.md', title: w('보이는 줄만 그리게 함', 'Draw only the rows on screen'), body: '명세: .agents/specs/12-split-list.md · PR 2', did: w(['화면에 보이는 줄과 앞뒤 스무 줄만 그린다.', '빠르게 넘겨도 빈 줄이 보이지 않게 자리를 미리 잡는다.'], ['Draw only the rows on screen and twenty on each side.', 'Keep room for rows so fast scrolling shows no gaps.']), trusted: true },
+    { number: 39, branch: '', state: 'merged', files: ['apps/web/src/router.ts'], claim: '.agents/specs/12-split-list.md', title: w('목록을 나눠 읽게 함 (명세 12 PR 1) (#39)', 'Read lists in parts (명세 12 PR 1) (#39)'), did: w(['목록을 한 번에 100줄씩 읽는다.', '끝에 닿기 전에 다음 100줄을 미리 읽는다.', '1,000줄 목록이 열리는 시간이 0.8초에서 0.1초로 줄었다.'], ['Read a list 100 rows at a time.', 'Read the next 100 before the end is reached.', 'A list of 1,000 rows opens in 0.1 s instead of 0.8 s.']), date: '2026-12-22' },
     { number: 44, branch: 'codex/list-keys', state: 'open', files: [], claim: '.agents/specs/15-list-keys.md', title: '15', trusted: true }]
   // 맡은 대화가 물었지만 아직 합치지 않은 물음 (PR 7)
   /** @type {import('../../packages/core/src/contract/appDocs.js').AppDocCourse['branches']} */

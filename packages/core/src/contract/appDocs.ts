@@ -160,7 +160,7 @@ export type AppDocSource = z.infer<typeof AppDocSource>
 /** 승인한 명세가 구현까지 가는 동안의 것 (명세 133 PR 7, core spec-progress.mjs) */
 export const AppDocCourse = z.object({
   /** 「진행」의 줄: PR마다 하나, 아직 PR이 없는 단위마다 하나 */
-  units: z.array(z.object({ units: z.array(z.string()), name: nullable, title: nullable, pr: z.number().int().nullable(), state: z.enum(['wait', 'open', 'merged']) }).strict()),
+  units: z.array(z.object({ units: z.array(z.string()), name: nullable, title: nullable, pr: z.number().int().nullable(), did: z.array(z.string()), state: z.enum(['wait', 'open', 'merged']) }).strict()),
   judgments: z.array(Judgment),
   /** 사용자가 앱에서 정한 말이 글에서 빠진 판단의 번호 */
   lost: z.array(z.string()),

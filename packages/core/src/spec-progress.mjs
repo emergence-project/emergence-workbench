@@ -31,6 +31,15 @@ export function writtenUnits(text) {
   return [...out.values()]
 }
 
+const DID = /^\s*(?:[-*]\s+)?(?:#+\s*|\*\*)?(?:변경|한 일)[.:]?(?:\*\*)?[.:]?(?:\s+(.*))?$/, DID_END = /^(?:#+\s|\s*(?:[-*]\s+)?\*\*[^*]+\*\*|\s*[가-힣 ]{2,14}:\s*(?:\S.*)?$)/
+/** PR 설명의 「변경」 칸을 줄로: 앞의 max줄. 그 칸이 없으면 비어 있다 (커밋 말에서 짐작하지 않는다) */
+export function prDid(body, max = 3) {
+  const lines = (body ?? '').replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/), at = lines.findIndex((l) => DID.test(l))
+  if (at < 0) return []
+  const rest = lines.slice(at + 1), end = rest.findIndex((l) => DID_END.test(l))
+  return [DID.exec(lines[at])[1] ?? '', ...(end < 0 ? rest : rest.slice(0, end))].map((l) => plain(l.replace(/^\s*(?:[-*]|\d+\.)\s+/, '').trim())).filter(Boolean).slice(0, max)
+}
+
 /**
  * 「진행」의 줄: 이 명세의 PR마다 하나, 아직 PR이 없는 단위마다 하나(기다림). 합친 수는 merged 줄의 수이고 이 명세의 합친 PR 수와 같다.
  * 단위를 적지 않은 PR은 units가 비어 있다: 어느 단위인지 짐작하지 않는다. left = 아직 할 것이 남았는가 (다 만든 명세에는 기다림을 보이지 않는다)
@@ -40,10 +49,10 @@ export function specProgress(text, { file, prs, approvedOn = null, left = true }
   const nameOf = (ids) => ids.map((id) => names.get(id)).filter(Boolean).join(' · ') || null
   const rows = specPrs(file, prs, approvedOn).map((p) => {
     const own = prUnits(p, file), units = own.length ? own : written.filter((u) => u.prs.includes(p.number)).map((u) => u.id)
-    return { units, name: nameOf(units), title: plain((p.title ?? '').replace(/\s*\(#\d+\)$/, '').replace(/\s*\(명세 \d+[^()]*\)$/, '')) || null, pr: p.number, state: p.state }
+    return { units, name: nameOf(units), title: plain((p.title ?? '').replace(/\s*\(#\d+\)$/, '').replace(/\s*\(명세 \d+[^()]*\)$/, '')) || null, pr: p.number, did: p.did ?? prDid(p.body), state: p.state }
   })
   const taken = new Set(rows.flatMap((r) => r.units))
-  const waits = left ? written.filter((u) => !taken.has(u.id)).map((u) => ({ units: [u.id], name: u.name, title: null, pr: null, state: 'wait' })) : []
+  const waits = left ? written.filter((u) => !taken.has(u.id)).map((u) => ({ units: [u.id], name: u.name, title: null, pr: null, did: [], state: 'wait' })) : []
   const at = (r) => Math.min(...r.units.map((u) => order.get(u) ?? order.size), r.units.length ? Infinity : order.size + 1)
   return [...rows, ...waits].sort((a, b) => at(a) - at(b) || (a.pr ?? Infinity) - (b.pr ?? Infinity))
 }

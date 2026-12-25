@@ -9,6 +9,8 @@ export interface ProgressRow {
   /** PR의 제목 */
   title: string | null
   pr: number | null
+  /** PR 설명의 「변경」 칸 앞 세 줄. 적지 않았으면 비어 있다 */
+  did: string[]
   /** wait = 아직 PR이 없음, open = 구현 중, merged = 합침 */
   state: 'wait' | 'open' | 'merged'
 }
@@ -27,6 +29,7 @@ export interface SpecJudgment {
   mine: boolean
 }
 export function writtenUnits(text: string): { id: string; name: string | null; /** 그 줄에 적힌 PR */ prs: number[] }[]
+export function prDid(body: string | undefined, max?: number): string[]
 export function specProgress(text: string, o: { file: string; prs: readonly SpecPr[]; approvedOn?: string | null; left?: boolean }): ProgressRow[]
 export function progressNow(rows: readonly ProgressRow[], o: { waiting: ReadonlySet<number | null>; asks: readonly { text: string; pr: number | null }[] }): ProgressNow[]
 export function asksWhole(rows: readonly Pick<ProgressRow, 'units' | 'pr' | 'state'>[], asks: readonly { text: string; pr: number | null }[]): boolean

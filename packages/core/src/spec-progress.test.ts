@@ -1,7 +1,7 @@
 // 승인한 명세의 진행과 판단 (명세 133 C16 · C50)
 import { describe, expect, it } from 'vitest'
 import { approvalMarks, linkSpecPrs, nameStatus, prUnits, specLines, specPrs, type SpecPr } from './spec-doc.mjs'
-import { asksWhole, branchAsks, branchOnly, changeJudgment, joinJudged, judgedIn, judgedLines, lostJudgments, progressNow, readJudged, sameChanges, specJudgments, specProgress, writtenUnits } from './spec-progress.mjs'
+import { asksWhole, branchAsks, branchOnly, changeJudgment, joinJudged, judgedIn, judgedLines, lostJudgments, prDid, progressNow, readJudged, sameChanges, specJudgments, specProgress, writtenUnits } from './spec-progress.mjs'
 
 const file = '.agents/specs/200-sample.md', other = '.agents/specs/12-x.md'
 const doc = (o: { ask?: string; judge?: string } = {}) => `---
@@ -282,5 +282,18 @@ describe('맡은 브랜치에만 있는 것', () => {
     const branches = [{ source: { id: 'chat:a' }, pr: 1, questions: [q('가'), q('답한 것', '예')] }, { source: { id: 'chat:b' }, pr: 2, questions: [q('가'), q('나'), q('main의 물음')] }]
     expect(branchAsks(spec([{ text: 'main의 물음' }]), branches).map((x) => [x.id, x.q.text, x.pr])).toEqual([[`${file}@chat:a#Q2`, '가', 1], [`${file}@chat:b#Q2`, '나', 2]])
     expect(branchAsks({ ...spec([]), state: '완료' }, branches)).toEqual([])
+  })
+})
+
+describe('prDid', () => {
+  it('설명의 「변경」 칸을 줄로 읽는다: 양식의 세 꼴 모두, 다음 칸에서 멈춘다', () => {
+    expect(prDid('## 이유\n\n가\n\n## 변경\n\n- 하나\n- `둘`\n\n## 검증\n- 셋')).toEqual(['하나', '둘'])
+    expect(prDid('- **이유.** 가\n- **변경.**\n  - 하나\n  - 둘\n- **검증.** 셋')).toEqual(['하나', '둘'])
+    expect(prDid('이유: 가\n\n변경: 하나\n\n검증: 둘')).toEqual(['하나'])
+  })
+  it('그 칸이 없으면 비어 있고, 셋까지만 준다', () => {
+    expect(prDid('* Fix the list\n\nCo-Authored-By: x')).toEqual([])
+    expect(prDid(undefined)).toEqual([])
+    expect(prDid('변경:\n- 1\n- 2\n- 3\n- 4')).toEqual(['1', '2', '3'])
   })
 })
