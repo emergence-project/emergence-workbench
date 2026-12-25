@@ -123,7 +123,7 @@ function WorkFolderRow({ folders, onEdit }: { folders: AppFolders; onEdit(): voi
       <dd data-ui="작업 폴더">
         {w ? <code>{w.path}</code> : <span className="muted">{t('없음', 'None')}</span>}
         {w && !w.ok
-          ? <span data-ui="작업 폴더 까닭"><span className="turn-dot" role="img" aria-label={t('확인 항목', 'To check')} />{' '}{t(`${w.reason ?? ''} · 앱 폴더에서 시작합니다`, `${w.reason ?? ''} · starting in the app folder`)}</span>
+          ? <span data-ui="작업 폴더 까닭"><span className="turn-dot" role="img" aria-label={t('확인할 것', 'To check')} />{' '}{t(`${w.reason ?? ''} · 앱 폴더에서 시작합니다`, `${w.reason ?? ''} · starting in the app folder`)}</span>
           : <span className="muted">{w ? t('중앙 대화와 앱 터미널이 여기서 시작합니다', 'The central conversation and the app terminal start here') : t('중앙 대화와 앱 터미널은 앱 폴더에서 시작합니다', 'The central conversation and the app terminal start in the app folder')}</span>}
         {folders.editable && <IconButton sm data-ui="작업 폴더 수정" data-tip={label} aria-label={label} onClick={onEdit}>{Icon.pencil}</IconButton>}
       </dd>

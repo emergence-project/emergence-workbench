@@ -50,9 +50,9 @@ describe('문서 홈 (C4)', () => {
     const turns = docTurns(list)
     expect(turnCount(turns)).toBe(1 + 1 + 12 + 5)
     expect(home).toMatch(/내 차례 <span class="rail-count">19<\/span>/)
-    expect([...home.matchAll(/class="side-label">([^<]+)/g)].map((m) => m[1])).toEqual(['승인할 글 1', '정할 것 1', '확인 항목 12', '내가 할 일 5'])
+    expect([...home.matchAll(/class="side-label">([^<]+)/g)].map((m) => m[1])).toEqual(['승인할 글 1', '정할 것 1', '확인할 것 12', '내가 할 일 5'])
   })
-  it('확인 항목은 명세마다 한 줄, 세 줄까지 보이고, 내가 할 일은 모두 보인다', () => {
+  it('확인할 것은 명세마다 한 줄, 세 줄까지 보이고, 내가 할 일은 모두 보인다', () => {
     const rows = items(home, '내 차례 글 줄')
     expect(rows.filter((x) => /명세 [3-8]$/.test(x!))).toHaveLength(3)
     expect(rows.filter((x) => x!.startsWith('손일'))).toHaveLength(5)

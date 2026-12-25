@@ -34,12 +34,12 @@ export function userChecks(spec: SpecDoc | null | undefined): { left: SpecCondit
   return { left: list.filter((c) => ids.has(c.id)), picked: list.filter((c) => !ids.has(c.id) && (c.confirmed || c.rejected)) }
 }
 
-/** 확인 항목: 제목 바로 아래. 하나면 펴 두고, 여럿이거나 다 골랐으면 접는다. at = 내 차례에서 누른 조건: 펴서 그 줄이 보이게 한다 (명세 133의 「누르면 그 조건으로 간다」) */
+/** 확인할 것: 제목 바로 아래. 하나면 펴 두고, 여럿이거나 다 골랐으면 접는다. at = 내 차례에서 누른 조건: 펴서 그 줄이 보이게 한다 (명세 133의 「누르면 그 조건으로 간다」) */
 export function CheckList({ model, path, spec, from, at }: { model: DocsModel; path: string; spec: SpecDoc; from: string | undefined; at?: string }) {
   const { left, picked } = userChecks(spec), [on, set] = useState(left.length === 1 || left.some((c) => c.id === at))
   if (!left.length && !picked.length) return null
   const can = model.editable && !from
-  return <Sec ui="확인 항목" name={<>{left.length > 0 && <span className="turn-dot" aria-hidden />} {t('확인 항목', 'To check')}</>} n={left.length} act={<Fold on={on} set={set} />}>
+  return <Sec ui="확인 항목" name={<>{left.length > 0 && <span className="turn-dot" aria-hidden />} {t('확인할 것', 'To check')}</>} n={left.length} act={<Fold on={on} set={set} />}>
     {on && <ul className="info-list ag-plain">{[...left, ...picked].map((c) => <Line key={`${c.id}:${c.sum}`} model={model} path={path} c={c} can={can} here={c.id === at} />)}</ul>}
   </Sec>
 }

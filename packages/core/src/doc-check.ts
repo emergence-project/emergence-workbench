@@ -136,7 +136,7 @@ export function toReview(s: SpecDoc | null | undefined): SpecCondition[] {
   const all = s.conditions.list
   return all.every((c) => c.built && !c.rejected) ? all.filter((c) => !c.reviewed) : []
 }
-/** 다른 에이전트가 「확인 못 함」으로 답해 사용자의 확인 항목이 된 조건의 이유. 아니면 null (판정은 spec-doc.mjs readConditions). 앱의 기록만 남고 그 줄이 글에 없으면 그렇다고 적는다 */
+/** 다른 에이전트가 「확인 못 함」으로 답해 사용자의 확인할 것이 된 조건의 이유. 아니면 null (판정은 spec-doc.mjs readConditions). 앱의 기록만 남고 그 줄이 글에 없으면 그렇다고 적는다 */
 export const unsureOf = (c: SpecCondition): string | null => (c.user && c.reviewed && c.review && !c.review.ok && /· 확인 못 함 · ([^·]+) ·/.exec(c.review.text)?.[1] || (c.held ? '이유가 글에서 지워짐' : null))
 /** 사용자가 확인할 것 가운데 해 보는 방법이 없는 조건 */
 export const withoutTry = (s: SpecDoc | null | undefined): SpecCondition[] => (s && !s.archived && !s.unread ? s.conditions.list.filter((c) => c.user && !c.confirmed && !c.how) : [])
