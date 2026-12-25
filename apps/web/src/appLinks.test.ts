@@ -16,6 +16,20 @@ describe('appLinks', () => {
     // 모르는 짧은 꼴 · 더 긴 hex(커밋)는 그대로
     expect(appLinks('커밋 deadbeef · 7185126abc', ix)).toEqual([{ kind: 'text', text: '커밋 deadbeef · 7185126abc' }])
   })
+  it('파일 경로 속 대화 id는 링크가 아니다: 경로가 쪼개지지 않는다 (12/26 피드백 01:12)', () => {
+    for (const s of [
+      '/home/u/.config/agent-worktrees/2026-11-19-10ac153f/mockups/a.png',
+      '~/x/agent-worktrees/10ac153f/mockups/a.html',
+      '…/agent-worktrees/2026-11-19-10ac153f',
+      '2026-11-19-10ac153f/mockups/a.png',
+    ]) expect(appLinks(`시안 ${s} 봐 줘`, ix), s).toEqual([{ kind: 'text', text: `시안 ${s} 봐 줘` }])
+    // 같은 글의 경로 밖 id는 그대로 링크
+    expect(appLinks('10ac153f의 /x/10ac153f/mockups/a.png', ix).map((p) => p.kind)).toEqual(['agent', 'text'])
+    // 빗금으로 늘어놓은 대화와 앱 안 주소는 경로가 아니다
+    expect(appLinks('10ac153f/0badcafe.', ix).map((p) => p.kind)).toEqual(['agent', 'text', 'agent', 'text'])
+    expect(appLinks('대화/10ac153f', ix).map((p) => p.kind)).toEqual(['text', 'agent'])
+    expect(appLinks('#/agent/2026-11-19-10ac153f', ix).map((p) => p.kind)).toEqual(['text', 'agent'])
+  })
   it('피드백 키: 가장 긴 키 · 시각이 한 항목뿐이면 시각만으로', () => {
     expect(appLinks('「2026-11-19 12:14 에이전트 › 대화」 처리', ix)[1]).toEqual({ kind: 'feedback', key: '2026-11-19 12:14 에이전트 › 대화', text: '2026-11-19 12:14 에이전트 › 대화' })
     expect(appLinks('2026-11-19 12:14 에이전트에 답', ix)[0]).toMatchObject({ kind: 'feedback', key: '2026-11-19 12:14 에이전트' })
