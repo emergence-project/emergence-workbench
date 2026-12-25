@@ -69,33 +69,69 @@ const authEnv = (): Record<string, string> => githubHeader
   ? { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader', GIT_CONFIG_VALUE_0: githubHeader }
   : {}
 
-const run = (args: string[], o: GitOptions) => ({
+/** 에이전트가 쓰는 작업 폴더의 git을 격리로 감싼다 (gitBox.ts). 앞에 붙일 프로그램과 인자를 돌려준다 */
+type GitBox = (dir: string, args: string[]) => { file: string; args: string[]; error?: (e: unknown) => Error } | undefined
+let box: GitBox | undefined
+export function setGitBox(b: GitBox | undefined): void { box = b }
+
+const run = (args: string[], o: GitOptions) => {
+  const r = plain(args, o), b = args[0] === '-C' && args[1] ? box?.(args[1], args.slice(2)) : undefined
+  return { ...r, ...(b && { file: b.file, args: [...b.args, ...r.args], error: b.error }) }
+}
+const plain = (args: string[], o: GitOptions) => ({
+  file: 'git',
   timeout: o.timeout ?? GIT_TIMEOUT.remote,
   maxBuffer: o.maxBuffer ?? 64 * MB,
   env: { ...(o.unsetEnv ? Object.fromEntries(Object.entries(process.env).filter(([k]) => !o.unsetEnv?.includes(k))) : process.env), GIT_TERMINAL_PROMPT: '0', ...identityEnv(), ...authEnv(), ...o.env },
-  args,
+  // 한글 · 비ASCII 경로를 따옴표 · 8진수로 감싸지 않고 그대로 받는다 (안정성 검토 #2): 감싼 이름으로는 파일을 찾지 못해
+  // 기록 올리기에서 빠지거나(blobOf) 보호 검사를 지나쳐(existsSync) 덮어썼다. 모든 git 호출이 여기를 지나므로 한 곳에서 끈다
+  args: ['-c', 'core.quotepath=false', ...args],
 })
+
+/** 격리로 감싼 git의 오류에는 격리 규칙이 통째로 든다: 보통 git처럼 보이게 줄인다 */
+const short = (r: { file: string; args: string[]; error?: (e: unknown) => Error }) => (e: unknown): never => {
+  if (r.error) throw r.error(e)
+  if (r.file !== 'git' && e instanceof Error) e.message = e.message.replace([r.file, ...r.args.slice(0, 2)].join(' '), '(sandboxed)')
+  throw e
+}
 
 /** git args (작업 폴더 없이: clone · merge-file). 출력을 그대로 돌려준다. 실패하면 execFile의 오류(stderr 포함)를 그대로 던진다 */
 export async function gitRun(args: string[], o: GitOptions = {}): Promise<string> {
-  const r = run(args, o)
-  if (o.input === undefined) return (await exec('git', r.args, { timeout: r.timeout, maxBuffer: r.maxBuffer, env: r.env })).stdout
+  const r = run(args, o), opts = { timeout: r.timeout, maxBuffer: r.maxBuffer, env: r.env }
+  if (o.input === undefined) return (await exec(r.file, r.args, opts).catch(short(r))).stdout
   return new Promise<string>((resolve, reject) => {
-    const p = execFile('git', r.args, { timeout: r.timeout, maxBuffer: r.maxBuffer, env: r.env }, (e, out) => (e ? reject(e) : resolve(out)))
+    const p = execFile(r.file, r.args, opts, (e, out) => (e ? reject(e) : resolve(out)))
     p.stdin!.end(o.input)
-  })
+  }).catch(short(r))
+}
+
+/**
+ * 에이전트의 작업 폴더에서 다른 저장소로 받을 때 붙일 인자: 보내는 쪽 git(upload-pack)도 그 폴더의 격리 안에서 돈다. 격리가 없으면 빈 배열
+ * (fetch를 부르는 git은 받는 저장소의 것이라 감싸지 않는다)
+ */
+export function sendBoxed(dir: string): string[] {
+  const b = box?.(dir, ['upload-pack'])
+  return b ? [`--upload-pack=${[b.file, ...b.args, 'upload-pack'].map((a) => `'${a.replace(/'/g, `'\\''`)}'`).join(' ')}`] : []
+}
+
+/** 제 .git 폴더에 commondir이 있으면 git이 다른 저장소에 쓴다. git이 만드는 일은 없으니(worktree의 .git은 파일이다) 돌리지 않는다 (12/22 명세 58) */
+function notMoved(root: string): void {
+  const at = path.join(root, '.git', 'commondir')
+  if (fs.existsSync(at)) throw new Error(`git not run: ${at} points to another repository`)
 }
 
 /** git -C root args. 앞뒤 공백을 뗀 출력. -z 출력은 첫 항목 앞 공백(status의 ' M')도 뜻이 있어 그대로 */
 export async function git(root: string, args: string[], o: GitOptions = {}): Promise<string> {
+  notMoved(root)
   const out = await gitRun(['-C', root, ...args], o)
   return args.includes('-z') ? out : out.trim()
 }
 
 /** git -C root args의 출력을 바이트 그대로 (파일 내용) */
 export async function gitBuffer(root: string, args: string[], o: GitOptions = {}): Promise<Buffer> {
+  notMoved(root)
   const r = run(['-C', root, ...args], o)
-  return (await exec('git', r.args, { timeout: r.timeout, maxBuffer: r.maxBuffer, env: r.env, encoding: 'buffer' })).stdout
+  return (await exec(r.file, r.args, { timeout: r.timeout, maxBuffer: r.maxBuffer, env: r.env, encoding: 'buffer' }).catch(short(r))).stdout
 }
 
 /**

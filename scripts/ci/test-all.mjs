@@ -22,7 +22,7 @@ const steps = [
   // 화면 파일에 숨은 공용 부품 (12/14 할 일 94): 처음에는 수만 알리고 막지 않는다
   ['숨은 공용 부품', 'node', ['scripts/ci/check-hidden-parts.mjs']],
   ['소개와 업데이트', 'node', ['scripts/ci/check-about.mjs']],
-  // 결정 기록(.agents/decisions.md)은 줄을 더하기만 한다 (명세 49)
+  // 결정 기록(.agents/decisions.md)은 지금 유효한 결정만 두고, 줄의 꼴을 본다 (명세 116)
   ['결정 기록', 'node', ['scripts/ci/check-decisions.mjs']],
   // 이식 안내서(docs/ports/)와 소개 절의 짝 · 경로가 맞는지 (11/19 사용자 결정, check-ports.mjs 머리)
   ['이식 안내서', 'node', ['scripts/ci/check-ports.mjs']],

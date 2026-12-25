@@ -15,3 +15,25 @@
 /* 이름 앞 로고 (11/9 17:15 진행): 설정의 고르기 · 버튼 · 계정 줄. 줄 높이에 맞춰 가운데 */
 .ag-name { display: inline-flex; align-items: center; gap: var(--sp-1); vertical-align: middle; }
 .ac-pop-note { padding: 2px 10px var(--sp-1); font-size: var(--fs-2xs); }
+/* 에이전트 · 모델 · 노력 메뉴 (12/23, ModelPick.tsx): 왼쪽을 고르면 오른쪽 단이 바뀌는 세 단과 아래 한 줄(계정 · 설정).
+   메뉴는 위로 열려 아래 끝에 붙어 있다: 모델 수가 달라도 누르던 줄이 움직이지 않게 모델 여섯 줄 높이를 비워 둔다 */
+.ac-pop-menu:has(> .mp-cols) { width: 490px; box-sizing: border-box; }
+.mp-cols { display: grid; grid-template-columns: 1.45fr 1.1fr 1fr; min-height: 210px; }
+.mp-cols > div { min-width: 0; padding-right: var(--sp-1); }
+.mp-cols > div + div { padding-left: var(--sp-1); border-left: 1px solid var(--line); }
+.mp-cols button { align-items: center; }
+.mp-cols button:disabled .ag-chip { opacity: .4; }
+.mp-foot { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--input-h-sm); margin-top: var(--sp-1); padding: var(--sp-1) 6px 0 0; border-top: 1px solid var(--line); }
+.mp-foot .ac-pop-h { flex: none; padding-block: 0; }
+.mp-foot .ac-pop-btn { flex: 0 1 auto; width: auto; max-width: 220px; align-items: center; }
+.mp-foot .sp { flex: 1; }
+.mp-foot .a { flex: none; white-space: nowrap; }
+.mp-foot .icon-btn { flex: none; }
+.mp-why { display: inline-flex; flex: none; color: var(--s-blocked); font-weight: var(--fw-normal); font-size: var(--fs-xs); white-space: nowrap; }
+.ac-pop-btn.pill:has(> .ac-pop-acct) { max-width: 340px; }
+@media (max-width: 600px) {
+  .ac-pop-menu:has(> .mp-cols) { width: 300px; }
+  .mp-cols { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .mp-cols > div { padding: 0; }
+  .mp-cols > div + div { padding: 0; border-left: 0; border-top: 1px solid var(--line); }
+}

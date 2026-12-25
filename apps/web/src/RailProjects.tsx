@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState, type DragEvent, type RefObject } from 'react'
+import { Popover } from './parts/Popover'
 import type { ResearchListItem } from './api'
-import { initials, projectColor } from './format'
+import { initials, projectColor, countBadge } from './format'
 import { t } from './i18n'
 import { PROJECT_KIND_LABEL, railFit } from './projectProfile'
 import { ProjectRailCount, type useProjectIssues } from './projectIssues'
-import { useDismiss } from './useDismiss'
 
 type Issues = ReturnType<typeof useProjectIssues>
 interface DragProps { draggable: boolean; onDragStart: (e: DragEvent<HTMLElement>) => void; onDragEnd: () => void; onDragOver: (e: DragEvent) => void }
@@ -61,17 +61,9 @@ export function RailProjects({ box, ids, order, researches, rid, issues, draggin
   const slots = useRailSlots(box)
   const { shown, hidden, add } = railFit(ids, slots, rid)
   const byId = new Map(researches.map((r) => [r.id, r]))
-  const [menu, setMenu] = useState<{ top: number } | null>(null)
+  // 숨은 프로젝트 메뉴: 레일 오른쪽에 띄운다(Popover side=right). 창 아래를 넘으면 올린다 (디자인 문서 6절 "메뉴는 잘리지 않게")
+  const [menu, setMenu] = useState(false)
   const menuBox = useRef<HTMLDivElement>(null)
-  useDismiss(!!menu, menuBox, () => setMenu(null))
-  // 메뉴가 화면 아래로 넘치지 않게 그린 뒤 높이를 재어 올린다 (디자인 문서 6절 "메뉴는 잘리지 않게")
-  const menuEl = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const m = menuEl.current
-    if (!m || !menu) return
-    const top = Math.max(8, Math.min(menu.top, window.innerHeight - 8 - m.offsetHeight))
-    if (top !== menu.top) setMenu({ top })
-  }, [menu])
   const hiddenCount = hidden.reduce((s, id) => s + (issues.counts[id] ?? 0), 0)
   const count = (id: string) => <ProjectRailCount n={issues.counts[id]} tasks={issues.tasks[id]} edits={issues.edits[id]} records={issues.records[id]} problems={issues.problems[id]} confirm={issues.confirm[id]} reviews={issues.reviews[id]} />
   const tip = (r: ResearchListItem) => `${r.title}  ${PROJECT_KIND_LABEL[r.kind]}${r.fields.length ? ` ${r.fields.map((f) => `#${f}`).join(' ')}` : ''}`
@@ -87,20 +79,20 @@ export function RailProjects({ box, ids, order, researches, rid, issues, draggin
           <div ref={menuBox} className="rail-more">
             <button className={`rail-proj more${menu ? ' on' : ''}`} data-ui="숨은 프로젝트" aria-haspopup="menu" aria-expanded={!!menu}
               data-tip={menu ? undefined : t(`프로젝트 ${hidden.length}개 더 보기`, `${hidden.length} more projects`)} aria-label={t(`프로젝트 ${hidden.length}개 더 보기`, `${hidden.length} more projects`)}
-              onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu(menu ? null : { top: r.top }) }}>
-              +{hidden.length}{hiddenCount > 0 && <span className="rail-count">{hiddenCount}</span>}
+              onClick={() => setMenu(!menu)}>
+              +{hidden.length}{hiddenCount > 0 && <span {...countBadge(hiddenCount)} />}
             </button>
             {menu && (
-              <div ref={menuEl} className="menu rail-more-menu" role="menu" style={{ top: menu.top }}>
+              <Popover anchor={menuBox} onClose={() => setMenu(false)} side="right" className="rail-more-menu" role="menu">
                 {hidden.map((id) => byId.get(id)).filter((r) => !!r).map((r) => (
-                  <button key={r.id} role="menuitem" title={tip(r)} onClick={() => { setMenu(null); onOpen(r.id) }}>
+                  <button key={r.id} role="menuitem" title={tip(r)} onClick={() => { setMenu(false); onOpen(r.id) }}>
                     <span className="rail-more-mark" style={pc(r.id)}>{initials(r.title)}</span>
                     <span className="rail-more-name">{r.title}</span>
-                    {issues.counts[r.id] ? <span className="rail-count">{issues.counts[r.id]}</span> : null}
+                    {issues.counts[r.id] ? <span {...countBadge(issues.counts[r.id]!)} /> : null}
                   </button>
                 ))}
-                {!add && <button role="menuitem" onClick={() => { setMenu(null); onRegister() }}><span className="rail-more-mark add">＋</span><span className="rail-more-name">{t('프로젝트 등록', 'Register project')}</span></button>}
-              </div>
+                {!add && <button role="menuitem" onClick={() => { setMenu(false); onRegister() }}><span className="rail-more-mark add">＋</span><span className="rail-more-name">{t('프로젝트 등록', 'Register project')}</span></button>}
+              </Popover>
             )}
           </div>
         )}

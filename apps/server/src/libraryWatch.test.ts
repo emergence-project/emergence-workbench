@@ -6,6 +6,9 @@ import { buildApp, READ_ONLY_REQUESTS } from './app.js'
 import { LibraryReadIndex } from './libraryReadIndex.js'
 import { libraryPart } from './libraryWatch.js'
 import { fixture, trackWatchers } from './testkit.js'
+import { canWatch } from './testEnv.js'
+
+const watch = await canWatch()
 
 describe('라이브러리 파일 갈래', () => {
   const lib = path.join(os.tmpdir(), 'lib')
@@ -34,7 +37,7 @@ describe('라이브러리 파일 갈래', () => {
   })
 })
 
-describe('앱 밖에서 바꾼 라이브러리·sources 알림', () => {
+describe.skipIf(!watch)('앱 밖에서 바꾼 라이브러리·sources 알림', () => {
   let tmp: string, lib: string, repo: string, config: string
   let app: ReturnType<typeof buildApp>
   const events: { type: string; part?: string; file?: string; research?: string | null }[] = []

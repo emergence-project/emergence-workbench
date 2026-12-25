@@ -57,6 +57,19 @@ describe('바뀐 것 검사', () => {
     expect(found()).toEqual([['error', 'locked', 'workbench/rules/style.md']])
   })
 
+  it('형식 2 작업의 사용자 구역이 바뀌면 경고(user-zone)이고, 옛 형식의 승인은 그대로 오류다 (명세 107)', () => {
+    const v2 = (more: string) => `---\nformat: 2\ntitle: T\nplan-by: user\nclaims:\n  - id: C-01\n    statement: s\n${more}---\n`
+    write('workbench/tasks/a.md', v2(''))
+    write('workbench/tasks/b.md', '---\ntitle: T\nstate: result\n---\n')
+    commit()
+    write('workbench/tasks/a.md', v2('    verdict: approve\n'))
+    write('workbench/tasks/b.md', '---\ntitle: T\nstate: done\n---\n')
+    expect(found()).toEqual([
+      ['warning', 'user-zone', 'workbench/tasks/a.md'],
+      ['error', 'approval', 'workbench/tasks/b.md'],
+    ])
+  })
+
   it('노트를 해결로 바꾸면 오류, 해결 노트를 고치면 경고', () => {
     write('workbench/notes/a/note.yaml', 'name: A\n')
     write('workbench/notes/a/note.md', '# A\n')

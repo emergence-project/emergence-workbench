@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { WidgetAmount, WidgetPeriod, WidgetPlace, WidgetView } from '@rw/core'
 import { InfoOrAgent } from './AgentSide'
-import { createPortal } from 'react-dom'
+import { Popover } from './parts/Popover'
 import { api, conceptsApi, learnApi, type ConceptBrief, type ConceptRow, type ConceptCheck, type ConceptIssue, type IdCount, type LibraryInfo, type SameName, type SubjectCount } from './api'
 import { useAgentEdits } from './projectQueries'
 import { askText } from './askText'
-import { conceptCounts, pushRecent, readOpened, useKnowledge } from './ConceptNotes'
+import { conceptCounts, useKnowledge } from './ConceptNotes'
+import { pushRecent, readOpened } from './conceptRecent'
 import { Icon } from './icons'
 import { dayOf, lastSubject, mergeRecent } from './knowledgeRecent'
 import { DocCard } from './DocCard'
@@ -209,16 +210,6 @@ export function MakeConcept({ look = 'row', onChanged, onSaved, onDrafted }: { l
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
-  const pop = useRef<HTMLDivElement>(null)
-  const at = usePlace(anchor, pop, open !== null)
-  useEffect(() => {
-    if (!open) return
-    const away = (e: MouseEvent) => { if (!pop.current?.contains(e.target as Node) && !anchor.current?.contains(e.target as Node)) setOpen(null) }
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null) }
-    document.addEventListener('mousedown', away)
-    document.addEventListener('keydown', esc)
-    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc) }
-  }, [open])
 
   const write = async () => {
     setOpen(null)
@@ -250,9 +241,8 @@ export function MakeConcept({ look = 'row', onChanged, onSaved, onDrafted }: { l
     <>
       <AddRow ref={anchor} card={look === 'card'} className="make-concept" ui="개념노트 만들기" aria-haspopup="menu" aria-expanded={!!open} onClick={() => setOpen((v) => (v ? null : 'menu'))}
         label={t('개념노트 만들기', 'New concept note')} />
-      {open && createPortal(
-        <div ref={pop} className={`menu kh-pop${open === 'agent' ? ' form' : ''}`} role={open === 'menu' ? 'menu' : 'dialog'} data-ui="개념노트 만들기 메뉴"
-          style={at ? { top: at.top, left: at.left } : { visibility: 'hidden' }}>
+      {open && (
+        <Popover anchor={anchor} onClose={() => setOpen(null)} align="start" follow className={`kh-pop${open === 'agent' ? ' form' : ''}`} role={open === 'menu' ? 'menu' : 'dialog'} data-ui="개념노트 만들기 메뉴">
           {open === 'menu' ? <>
             <button role="menuitem" data-ui="직접 쓰기" onClick={() => void write()}>{Icon.plus}<span>{t('직접 쓰기', 'Write it yourself')}</span></button>
             <button role="menuitem" data-ui="에이전트에게 초안 맡기기" onClick={() => setOpen('agent')}>{Icon.spark}<span>{t('에이전트에게 초안 맡기기', 'Delegate a draft to an agent')}<span className="kh-hint">{t(' · 모르는 말 적기', ' · enter an unfamiliar term')}</span></span></button>
@@ -267,34 +257,9 @@ export function MakeConcept({ look = 'row', onChanged, onSaved, onDrafted }: { l
               <Button primary disabled={busy || !term.trim()} onClick={() => void delegate()}>{busy ? t('맡기는 중…', 'Delegating…') : t('맡기기', 'Delegate')}</Button>
             </div>
           </>}
-        </div>, document.body)}
+        </Popover>)}
     </>
   )
-}
-
-/** 단추 아래 왼쪽에 맞춰 놓고, 창 끝에 닿으면 위로 · 왼쪽으로 (디자인 시스템 6절 "팝업") */
-export function usePlace(anchor: React.RefObject<HTMLElement | null>, pop: React.RefObject<HTMLElement | null>, open: boolean) {
-  const [at, setAt] = useState<{ top: number; left: number } | null>(null)
-  useLayoutEffect(() => {
-    if (!open) { setAt(null); return }
-    const place = () => {
-      const b = anchor.current?.getBoundingClientRect()
-      const w = pop.current?.offsetWidth ?? 0
-      const h = pop.current?.offsetHeight ?? 0
-      if (!b) return
-      const gap = 8
-      const left = Math.max(gap, Math.min(b.left, window.innerWidth - w - gap))
-      const below = b.bottom + 4
-      setAt({ top: below + h > window.innerHeight - gap ? Math.max(gap, b.top - 4 - h) : below, left })
-    }
-    place()
-    const ro = new ResizeObserver(place)
-    if (pop.current) ro.observe(pop.current)
-    window.addEventListener('resize', place)
-    window.addEventListener('scroll', place, true)
-    return () => { ro.disconnect(); window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true) }
-  }, [open, anchor, pop])
-  return at
 }
 
 /** 지식의 저장 위치: Git에 개념노트, iCloud에 아직 옮기지 않은 Obsidian Study 노트 */

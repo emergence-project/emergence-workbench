@@ -2,6 +2,8 @@
 
 Rewrite in Markdown the argument that recolors the neighbours of a degree-five vertex $v$ along Kempe chains, extending a coloring of $G-v$ to a single [[Planar graph]] coloring $c'$ [@doe2004structure].
 
+The swap code is `code/kempe_swap.py`, the manuscript is `docs/note/chapters/02-five-color.tex` and the figure is `workbench/notes/kempe-recoloring/parts.svg`. The old code `code/lost/chain_walk.py` is not in the repository.
+
 ## Progress \label{sec: progress}
 
 Splitting the graph $G_{ij}$ of vertices with colors $i$ and $j$ under the coloring $c$ of $G-v$ into components gives
@@ -32,6 +34,10 @@ The recolored coloring can be written with a Kempe swap [@lorem1988sufficiency].
 Seen with the map figure from the shared figure library:
 
 ![[Three-country map|240]]
+
+When each vertex has its own list of colors, the claim extends to this theorem.
+
+![[Extending to list coloring#^x3f9a]]
 
 ## Open problems
 

@@ -23,3 +23,10 @@ export const PhoneStatus = z.object({
 }).strict()
 
 export type PhoneStatus = z.infer<typeof PhoneStatus>
+
+/** POST /app-key/ticket: 앱을 한 번 열 수 있는 경로 (`/__open?t=…`, 10분). 서버가 열쇠를 쓰지 않으면(예제 모드) 비어 있다 */
+export const AppTicket = z.object({ open: z.string().optional() }).strict()
+export type AppTicket = z.infer<typeof AppTicket>
+/** POST /app-key/page: 화면이 브라우저 저장소에 둘 열쇠. 열쇠를 쓰지 않거나 쿠키로 충분하면(예제 모드 · 설치판 · 폰) 비어 있다 */
+export const AppPageKey = z.object({ key: z.string().optional() }).strict()
+export type AppPageKey = z.infer<typeof AppPageKey>

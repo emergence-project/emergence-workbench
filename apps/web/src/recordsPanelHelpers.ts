@@ -2,32 +2,22 @@ import type { CommentEntry, RecordFile } from './api/comments'
 import type { Route } from './router'
 import type { Tab } from './Workspace'
 import type { RecordFilter } from './recordLabels'
-import { localDate, todoDue } from '@rw/core'
+import { hasNewAnswer, isDoneRecord, isTalkKind, isUserTurnRecord, localDate, todoDue } from '@rw/core'
 import { monthDay, recordDay } from './format'
 
 /** 오른쪽 기록 패널의 필터: 전체와 기록 종류 */
 export type PanelFilter = '전체' | RecordFilter
 export const recordKind = (c: Pick<CommentEntry, 'kind'>) => c.kind === '코멘트' ? '메모' : c.kind
 /** 사용자가 이어 쓴 답의 이름 (파일 값, docs/repo-format.md §6.2) */
-export const USER_ANSWER_BY = '사용자'
-/** 에이전트가 하거나 답하는 종류: 이어 쓰기가 있다 */
-export const isTalkKind = (kind: string) => kind === '질문' || kind === '지시'
+export { USER_ANSWER_BY } from '@rw/core/contract/comments'
+/**
+ * 차례 규칙은 core record-turn.ts 한 곳에 있고 서버(commentsRead.ts · recordArchive.ts)와 함께 쓴다 (12/23, 전에는 같은 식이 두 곳에 있었다).
+ * isTalkKind: 에이전트가 하거나 답하는 종류(이어 쓰기가 있다). isUserTurnRecord: 사용자 차례. 목록의 「내 차례 n」 · 맨 위 정렬 · 레일과 사이드바의 주황 수가 쓴다.
+ * hasNewAnswer: 닫기 전까지 점 (12/1). isDoneRecord: 완료(끝냄, 에이전트가 물은 것에 답함). 답했으면 「완료 n」으로 접는다 (11/23 시안 코멘트)
+ */
+export { hasNewAnswer, isDoneRecord, isTalkKind, isUserTurnRecord }
 /** 에이전트가 물어 내 답을 기다리는 기록 (10/15): 에이전트가 쓴(by) 질문 · 지시가 대기. 카드 상단줄의 차례 점은 이것에만 붙는다 */
 export const isAgentAskTurn = (c: Pick<CommentEntry, 'kind' | 'by' | 'state'>) => isTalkKind(c.kind) && Boolean(c.by) && c.state === '대기'
-/**
- * 사용자 차례: 에이전트가 물은 것(isAgentAskTurn), 또는 내가 쓴 질문 · 지시에 에이전트가 답했고 아직 답하지도 닫지도 않은 것(12/1 hasNewAnswer).
- * 목록의 「내 차례 n」 · 맨 위 정렬 · 레일과 사이드바의 주황 수가 이 규칙을 쓴다. 서버 commentsRead.ts isUserTurnRecord와 같은 규칙
- */
-export const isUserTurnRecord = (c: Pick<CommentEntry, 'kind' | 'by' | 'state' | 'answers'>) => isTalkKind(c.kind) && (c.by ? c.state === '대기' : hasNewAnswer(c))
-/**
- * 닫기 전까지 점 (12/1 사용자 결정): 내가 쓴 기록에 달린 마지막 글이 에이전트의 답이고 그 뒤로 내가 답하지 않았고 닫지도(끝냄) 않았다.
- * 읽음을 따로 적지 않는다: 펼쳐 봐도 그대로이고, 답하거나 닫으면 사라진다. 앱이 적은 줄(기다림 안내)은 건너뛴다.
- * 질문 · 지시면 사용자 차례로 센다(isUserTurnRecord). 서버 commentsRead.ts hasNewAnswer와 같은 규칙
- */
-export const hasNewAnswer = (c: Pick<CommentEntry, 'by' | 'state' | 'answers'>) => {
-  const last = c.answers.filter((a) => a.by !== '앱').at(-1)
-  return !c.by && c.state !== '끝냄' && !!last && last.by !== USER_ANSWER_BY
-}
 export const filterRecords = (items: CommentEntry[], filter: PanelFilter) => items.filter((c) => c.kind !== '하이라이트' && (filter === '전체' || recordKind(c) === filter))
 /** Count source records actually classified, excluding changed or removed entries and newly split items. */
 export function classifiedRecordCount(before: CommentEntry[], after: CommentEntry[]): number {
@@ -61,7 +51,7 @@ export const inSideKinds = (c: Pick<CommentEntry, 'kind'>, kinds: ReadonlySet<st
 /** 기록 → 필터 종류 */
 export type KindOf = (c: Pick<CommentEntry, 'kind'>) => string | null
 /**
- * 넓은 기록 화면의 종류 (11/30 사용자 결정 「안 A」: 맡긴 일을 기록 종류 지시로 합침): 지시 기록은 종결 조건이 있는 지시(작업 파일)와 함께 「지시」.
+ * 넓은 기록 화면의 종류 (11/30 사용자 결정 「안 A」: 맡긴 일을 기록 종류 지시로 합침): 지시 기록은 완료 조건이 있는 지시(작업 파일)와 함께 「지시」.
  * 오른쪽 기록 칸은 지시 종류가 없어 예전처럼 질문에 넣는다(sideKindOf)
  */
 export const wideKindOf: KindOf = (c) => recordKind(c) === '지시' ? '지시' : sideKindOf(c)
@@ -76,8 +66,6 @@ export const recordDue = (c: Pick<CommentEntry, 'id' | 'kind' | 'body' | 'quote'
 }
 /** 상태 고르기 (10/18 결정): 진행 중(끝내지 않은 기록, 메모 포함) | 완료(끝냄) */
 export type StatusFilter = '진행 중' | '완료'
-/** 완료: 끝냄, 그리고 에이전트가 물은 것에 사용자가 답한 것(답함) — 답했으면 내 일은 끝났으니 「완료 n」으로 접는다 (11/23 시안 코멘트) */
-export const isDoneRecord = (c: Pick<CommentEntry, 'state' | 'kind' | 'by'>) => c.state === '끝냄' || (isTalkKind(c.kind) && Boolean(c.by) && c.state === '답함')
 export const filterByStatus = (items: CommentEntry[], status: StatusFilter) => items.filter((c) => isDoneRecord(c) === (status === '완료'))
 /** 순서 (10/18, 11/28): 내 차례가 맨 위, 다음은 위에 고정한 것, 나머지는 최근 것이 위 (기록 id가 c-날짜-시각이라 글자 순이 시간 순) */
 type Sortable = Pick<CommentEntry, 'id' | 'kind' | 'by' | 'state' | 'pinned' | 'answers'> & Partial<Pick<CommentEntry, 'body' | 'quote'>>

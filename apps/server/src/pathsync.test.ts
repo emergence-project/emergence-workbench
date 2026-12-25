@@ -3,8 +3,10 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { pendingPaths, publishPaths } from './pathsync.js'
+import { PathSyncError, pendingPaths, publishPaths } from './pathsync.js'
 import { buildApp } from './app.js'
+import { autoPull, syncNow } from './gitsync.js'
+import { withRepoLock } from './repoLock.js'
 
 let tmp: string
 beforeAll(() => { tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-pathsync-')) })
@@ -63,6 +65,159 @@ describe('정한 경로만 GitHub에 올리기', () => {
     g(mac, 'stash', '-q'); g(mac, 'pull', '-q', '--no-rebase', '--no-edit')
     expect(g(mac, 'status', '--porcelain')).toBe('')
     expect(g(mac, 'diff', 'HEAD', 'origin/main', '--', 'workbench')).toBe('')
+  })
+
+  it('한글 · 공백이 든 파일 이름도 올리고, 남은 것으로 보지 않는다 (안정성 검토 #2: 감싼 이름이라 빠졌다)', async () => {
+    const { remote, mac } = setup('hangul')
+    // 이 컴퓨터의 git 설정과 상관없이 기본값(감싸기)일 때 깨지던 경로
+    g(mac, 'config', 'core.quotepath', 'true')
+    write(mac, 'workbench/comments/한글 노트.md', '# 가\n')
+    expect(await pendingPaths(mac, PATHS)).toEqual(['workbench/comments/한글 노트.md'])
+    expect(await publishPaths(mac, PATHS, opts)).toMatchObject({ pushed: true, files: ['workbench/comments/한글 노트.md'] })
+    expect(g(remote, 'show', 'main:workbench/comments/한글 노트.md')).toBe('# 가')
+    expect(await pendingPaths(mac, PATHS)).toEqual([])
+  })
+
+  it('기록 올리기와 저절로 받기 · 동기화가 같은 저장소에서 겹쳐도 index.lock에 부딪히지 않고 다 올라간다 (안정성 검토 #1)', async () => {
+    const { remote, mac, cloud } = setup('race')
+    write(cloud, 'manuscript.tex', 'cloud\n'); g(cloud, 'commit', '-qam', 'cloud edit'); g(cloud, 'push', '-q')
+    const jobs: Promise<unknown>[] = []
+    for (let i = 0; i < 6; i++) {
+      write(mac, `workbench/comments/c${i}.md`, `# ${i}\n`)
+      jobs.push(publishPaths(mac, PATHS, { message: `c${i}` }), autoPull(mac), syncNow(mac))
+    }
+    const results = await Promise.allSettled(jobs)
+    // 「합쳐야 합니다」 같은 동기화의 정상 거절은 괜찮다. git이 서로 부딪힌 오류(index.lock · 깨진 rebase)만 없어야 한다
+    const errors = results.filter((r) => r.status === 'rejected').map((r) => String((r as PromiseRejectedResult).reason))
+    expect(errors.filter((e) => /index\.lock|fatal|unable|another git process/i.test(e))).toEqual([])
+    expect(results.filter((r, i) => i % 3 === 0 && r.status === 'rejected')).toEqual([])
+    for (let i = 0; i < 6; i++) expect(g(remote, 'show', `main:workbench/comments/c${i}.md`)).toBe(`# ${i}`)
+    expect(fs.existsSync(path.join(mac, '.git/index.lock'))).toBe(false)
+  })
+
+  it('저절로 받기 · 동기화는 저장소 잠금이 풀릴 때까지 기다린다', async () => {
+    const { mac } = setup('wait')
+    let release = () => {}
+    const held = withRepoLock(mac, () => new Promise<void>((r) => { release = r }))
+    let done = false
+    const pulling = Promise.all([autoPull(mac), syncNow(mac)]).then(() => { done = true })
+    await new Promise((r) => setTimeout(r, 300))
+    expect(done).toBe(false)
+    release()
+    await held; await pulling
+    expect(done).toBe(true)
+  })
+
+  it('경로 밖에 커밋했다가 지운 초고는 이력으로도 올리지 않는다', async () => {
+    const { remote, mac } = setup('draft')
+    write(mac, 'draft.txt', '올리지 않을 초고\n'); g(mac, 'add', '.'); g(mac, 'commit', '-qm', 'draft')
+    g(mac, 'rm', '-q', 'draft.txt'); g(mac, 'commit', '-qm', 'remove draft')
+    const head = g(mac, 'rev-parse', 'HEAD')
+    write(mac, 'workbench/comments/a.md', '# a\n- 코멘트\n')
+    expect(await publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true })).toMatchObject({ pushed: true, files: ['workbench/comments/a.md'], adopted: false })
+    expect(g(remote, 'log', '--format=%s', 'main').split('\n')).toEqual(['Add comments', 'init'])
+    expect(g(remote, 'log', '--format=%h', 'main', '--', 'draft.txt')).toBe('')
+    // 이 컴퓨터의 초고 이력은 그대로이고, 다음 기록도 이어서 올라간다
+    expect(g(mac, 'rev-parse', 'HEAD~1')).toBe(head)
+    write(mac, 'workbench/comments/a.md', '# a\n- 코멘트\n- 둘째\n')
+    expect(await publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true })).toMatchObject({ pushed: true })
+    expect(g(remote, 'show', 'main:workbench/comments/a.md')).toContain('둘째')
+    expect(g(remote, 'log', '--format=%h', 'main', '--', 'draft.txt')).toBe('')
+  })
+
+  it.each([['견준 뒤', false], ['견주는 도중', true]])('합친 글을 쓰기 전, %s에 저장한 답을 덮지 않는다', async (_n, inHash) => {
+    const { mac, cloud, remote } = setup(`race-${inHash}`)
+    const body = (first: string) => `${first}\n2\n3\n4\n5\n6\n`
+    write(mac, 'workbench/comments/a.md', body('1')); g(mac, 'commit', '-qam', 'long'); g(mac, 'push', '-q'); g(cloud, 'pull', '-q')
+    write(cloud, 'workbench/comments/a.md', body('CLOUD')); write(cloud, 'workbench/comments/b.md', 'cloud\n'); g(cloud, 'add', '.'); g(cloud, 'commit', '-qm', 'cloud'); g(cloud, 'push', '-q')
+    const a = path.join(mac, 'workbench/comments/a.md')
+    fs.appendFileSync(a, 'mine\n'); write(mac, 'workbench/comments/b.md', 'mac\n')
+    // 견주는 도중: git이 a.md를 다 읽은 바로 뒤(clean 필터)에 앱이 저장한다. 견준 뒤: 다음 파일(b.md)을 합치는 사이에 저장한다
+    const armed = path.join(tmp, `race-${inHash}-armed`)
+    const sh = path.join(tmp, `race-${inHash}.sh`)
+    fs.writeFileSync(sh, `cat\nif [ -e '${armed}' ]; then rm '${armed}'; printf '틈에 쓴 답\\n' >> '${a}'; fi\n`)
+    g(mac, 'config', 'filter.late.clean', `sh '${sh}'`)
+    fs.writeFileSync(path.join(mac, '.git/info/attributes'), 'a.md filter=late\n')
+    let hit = false
+    const mergeText = (file: string) => (_b: string, ours: string, theirs: string) => {
+      if (file.endsWith('b.md')) { if (!inHash) { hit = true; fs.appendFileSync(a, '틈에 쓴 답\n') } return 'both\n' }
+      if (inHash) { hit = true; fs.writeFileSync(armed, '') }
+      return ours.replace('1\n', theirs.split('\n')[0]! + '\n')
+    }
+    await expect(publishPaths(mac, PATHS, { ...opts, merge: true, mergeText })).rejects.toThrow('같은 파일')
+    expect(hit).toBe(true)
+    expect(fs.existsSync(armed)).toBe(false)
+    expect(fs.readFileSync(a, 'utf8')).toContain('틈에 쓴 답')
+    // 다시 올리면 셋이 모두 있다
+    await publishPaths(mac, PATHS, { ...opts, merge: true, mergeText: (f) => (f.endsWith('b.md') ? () => 'both\n' : undefined) })
+    const up = g(remote, 'show', 'main:workbench/comments/a.md')
+    for (const part of ['CLOUD', 'mine', '틈에 쓴 답']) expect(up).toContain(part)
+  })
+
+  it.each([['다른 파일', 'manuscript.tex'], ['같은 파일', 'workbench/comments/a.md']])('사람의 올리지 않은 커밋이 있으면 에이전트 커밋 하나로 묶어 올리지 않는다 (GitHub가 %s을 고쳐 앞섬)', async (_n, file) => {
+    const { remote, mac, cloud } = setup(`author-${path.basename(file)}`)
+    const agent = { name: 'Agent', email: 'agent@example.com' }
+    const note = 'workbench/comments/a.md'
+    write(mac, note, '# a\n2\n3\n4\n5\n'); g(mac, 'commit', '-qam', 'long'); g(mac, 'push', '-q'); g(cloud, 'pull', '-q')
+    write(cloud, file, `cloud\n${file === note ? '2\n3\n4\n5\n' : ''}`); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    const up = g(remote, 'rev-parse', 'main')
+    fs.appendFileSync(path.join(mac, note), '사람의 줄\n'); g(mac, 'commit', '-qam', 'person')
+    const person = g(mac, 'rev-parse', 'HEAD')
+    fs.appendFileSync(path.join(mac, note), '에이전트의 줄\n')
+    const err: unknown = await publishPaths(mac, [note], { message: 'Agent: edit', adopt: true, merge: true, author: agent }).then(() => null, (e: unknown) => e)
+    expect(err).toBeInstanceOf(PathSyncError)
+    expect(err).toMatchObject({ commit: g(mac, 'rev-parse', '--short', 'HEAD') })
+    expect(g(remote, 'rev-parse', 'main')).toBe(up)
+    expect(g(mac, 'rev-parse', 'HEAD~1')).toBe(person)
+    expect(g(mac, 'log', '-2', '--format=%an')).toBe('Agent\nt')
+    const blame = g(mac, 'blame', '--line-porcelain', '--', note).split('\n').filter((l) => l.startsWith('author ')).slice(-2)
+    expect(blame).toEqual(['author t', 'author Agent'])
+  })
+
+  it('사람의 글이 이미 GitHub에 있으면 그 커밋이 이 컴퓨터에 남아 있어도 에이전트의 글을 올린다', async () => {
+    const { remote, mac, cloud } = setup('author-known')
+    const agent = { name: 'Agent', email: 'agent@example.com' }
+    const note = 'workbench/comments/a.md'
+    const add = (text: string) => fs.appendFileSync(path.join(mac, note), text)
+    const asAgent = () => publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true, author: agent, mergeText: () => (_b, ours) => `cloud\n${ours}` })
+    write(mac, 'manuscript.tex', 'draft\n'); g(mac, 'commit', '-qam', 'outside') // 올리지 않은 경로 밖 커밋: 브랜치를 옮기지 못한다
+    add('사람 1\n2\n3\n4\n')
+    expect(await publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true })).toMatchObject({ pushed: true, adopted: false })
+    add('에이전트 1\n')
+    expect(await asAgent()).toMatchObject({ pushed: true })
+    // 그 뒤 GitHub에서 같은 파일을 고쳐도, 사람의 글은 GitHub 이력에 있으니 막지 않는다
+    g(cloud, 'pull', '-q'); write(cloud, note, `cloud\n${fs.readFileSync(path.join(cloud, note), 'utf8')}`); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    add('에이전트 2\n')
+    expect(await asAgent()).toMatchObject({ pushed: true, merged: [note] })
+    expect(g(remote, 'show', `main:${note}`)).toMatch(/^cloud\n[^]*사람 1\n[^]*에이전트 2$/)
+    // 올리지 않은 사람의 커밋이 새로 생기면 다시 막는다
+    add('사람 2\n'); g(mac, 'commit', '-qam', 'person 2')
+    add('에이전트 3\n')
+    const up = g(remote, 'rev-parse', 'main')
+    await expect(asAgent()).rejects.toThrow('다른 사람의 커밋')
+    expect(g(remote, 'rev-parse', 'main')).toBe(up)
+  })
+
+  it.runIf(process.platform !== 'win32')('따옴표 · 탭 · 줄바꿈 · 역슬래시가 든 이름도 올리고 남은 것으로 센다', async () => {
+    const { remote, mac, cloud } = setup('quoted')
+    write(cloud, 'manuscript.tex', 'cloud\n'); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    const names = ['"따옴표".md', 'a\tb.md', 'a\nb.md', 'a\\b.md'].map((n) => `workbench/comments/${n}`).sort()
+    for (const n of names) write(mac, n, `${n}\n`)
+    expect((await pendingPaths(mac, PATHS)).sort()).toEqual(names)
+    const r = await publishPaths(mac, PATHS, { ...opts, adopt: true })
+    expect(r).toMatchObject({ pushed: true, adopted: true })
+    expect([...r.files].sort()).toEqual(names)
+    const up = execFileSync('git', ['-C', remote, 'ls-tree', '-r', '-z', '--name-only', 'main']).toString().split('\0')
+    for (const n of names) expect(up).toContain(n)
+    expect(await pendingPaths(mac, PATHS)).toEqual([])
+  })
+
+  it('이 컴퓨터의 올리지 않은 커밋이 모두 그 에이전트 것이면 전처럼 묶어 올린다', async () => {
+    const { remote, mac, cloud } = setup('author-own')
+    write(cloud, 'manuscript.tex', 'cloud\n'); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    write(mac, 'workbench/comments/a.md', '# a\n에이전트\n')
+    expect(await publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true, author: { name: 'Agent', email: 'agent@example.com' } })).toMatchObject({ pushed: true, adopted: true })
+    expect(g(remote, 'log', '-1', '--format=%an', 'main')).toBe('Agent')
   })
 
   it('원격에서도 같은 파일이 이 컴퓨터가 모르는 내용으로 바뀌었으면 올리지 않고 멈춘다', async () => {

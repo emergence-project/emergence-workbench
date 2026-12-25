@@ -63,7 +63,7 @@ export const SERVER_SYNCS = ['on', 'off'] as const
 export type ServerSync = (typeof SERVER_SYNCS)[number]
 /**
  * 개발 기간 보고 규칙 (12/12 사용자 결정 「관리자같은 경우에 해당 기능을 끄거나 켤 수 있게 설정에 관리자/개발자 권한 탭을 두자」):
- * 관리자 앱의 앱 안 에이전트가 app-guide/rules/dev-period.md를 받나. 처음은 켬이라 끈 때만 'off'가 적힌다. 'on'을 보내면 지운다
+ * 관리자 앱의 앱 안 에이전트가 .agents/rules/dev-period.md를 받나. 처음은 켬이라 끈 때만 'off'가 적힌다. 'on'을 보내면 지운다
  */
 export const DEV_REPORTS = ['on', 'off'] as const
 export type DevReport = (typeof DEV_REPORTS)[number]
@@ -272,7 +272,7 @@ export const trustOfPerm = (p: Pick<StartPerm, 'write' | 'mode'>): AgentTrust =>
 /**
  * 그 종류의 새 대화가 시작할 값 (설정만 보고. 직접 고른 것은 만드는 쪽이 앞세운다, apps/server/src/agentStartTrust.ts).
  * 권한: 그 줄 → 기본 줄의 이름. Claude는 그 이름이 Claude 에이전트 권한과 같으면 거기서 고친 자동 허용을 쓴다(그 권한에 맞춰 고친 값이라).
- * Codex · Gemini는 그 에이전트의 상한(per[agent]: 권한 + 자동 허용)과 축마다 좁은 쪽(narrowest), 계획은 묻기로. 중앙은 고정 「읽기만」.
+ * Codex · Gemini는 그 에이전트의 상한(per[agent]: 권한 + 자동 허용)과 축마다 좁은 쪽(narrowest), 사용자가 더한 에이전트는 「묻기」와, 계획은 묻기로. 중앙은 고정 「읽기만」.
  * auto는 권한 이름의 기본값과 다를 때만 싣는다. model · effort: Claude만 (그 줄의 모델을 골랐으면 그 줄, 아니면 기본 줄)
  */
 export function kindStart(s: Pick<AgentSettings, 'kinds' | 'per'>, kind: ConvKind, agent: string): { trust: AgentTrust; write: 'read' | 'notes'; mode: StartMode; auto?: ChatAutoValues; model?: string; effort?: KindEffort } {
@@ -282,7 +282,8 @@ export function kindStart(s: Pick<AgentSettings, 'kinds' | 'per'>, kind: ConvKin
   const own = s.per['claude-code']
   let p = permOf(name, claude && own?.trust === name ? own.auto : undefined)
   if (!claude) {
-    const cap = s.per[agent === 'gemini' ? 'gemini' : 'codex'] ?? { trust: 'ask' }
+    // 사용자가 더한 에이전트(x-이름, 12/14)는 상한을 따로 두지 않고 「묻기」에서 시작한다
+    const cap = agent.startsWith('x-') ? { trust: 'ask' as const, auto: undefined } : s.per[agent === 'gemini' ? 'gemini' : 'codex'] ?? { trust: 'ask' }
     p = narrowest(p, permOf(cap.trust, cap.auto))
     if (p.mode === 'plan') p = { ...p, mode: 'ask' }
   }

@@ -1,3 +1,4 @@
+import { MoreMenu } from './parts/MoreMenu'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { TitleText } from './parts/cardParts'
 import { relativeTime } from './format'
@@ -22,6 +23,13 @@ export const EDIT_VIEWS: { id: EditView; label: string; tip: string }[] = [
   { id: 'split', label: t('원문 | 미리보기', 'Source | Preview'), tip: t('왼쪽 원문, 오른쪽 미리보기', 'Source on the left, preview on the right') },
   { id: 'live', label: t('바로 보기', 'Live'), tip: t('커서가 있는 줄만 원문으로 보이고 나머지는 미리보기', 'Only the cursor line shows as source; the rest is preview') },
 ]
+
+/** 고칠 때의 보기 고르기 (노트 머리줄과 앱 문서의 편집기가 함께 쓴다) */
+export function EditViewPick({ view, onView }: { view: EditView; onView(v: EditView): void }) {
+  return <Segmented small className="nt-view" role="radiogroup" aria-label={t('보기', 'View')} data-ui="편집 보기">
+    {EDIT_VIEWS.map((v) => <button key={v.id} className={view === v.id ? 'on' : ''} role="radio" aria-checked={view === v.id} title={v.tip} onClick={() => onView(v.id)}>{v.label}</button>)}
+  </Segmented>
+}
 
 /** "저장됨 · 3분 전". 30초마다 다시 그린다 */
 function useSaveLabel(save: ToolbarSave, at?: number | null) {
@@ -69,26 +77,14 @@ export interface NoteToolbarProps {
 }
 
 export function NoteToolbar({ ui = '노트 도구 줄', title, status, save, savedAt, saveAction, saveUi, pdfNote, editing, view, onView, onEdit, editDisabled, onDone, doneDisabled, onCompile, compiling, compileDisabled, compileTip, compileKey, compileUi = '컴파일 버튼', menu, anchors, extra }: NoteToolbarProps) {
-  const [open, setOpen] = useState(false)
   const saveLabel = useSaveLabel(save, savedAt)
   const hasView = editing && view && onView
-  const box = useRef<HTMLSpanElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('mousedown', away)
-    document.addEventListener('keydown', esc)
-    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc) }
-  }, [open])
   const items = menu.filter((x): x is ToolbarItem => !!x)
   return (
     <div className="note-toolbar" data-ui={ui}>
       <div className={`nt-row${hasView ? ' bar3 nt-with-view' : ''}`}>
         <div className="nt-left">{editing && title}{status}</div>
-        {hasView && <Segmented small className="nt-view" role="radiogroup" aria-label={t('보기', 'View')} data-ui="편집 보기">
-            {EDIT_VIEWS.map((v) => <button key={v.id} className={view === v.id ? 'on' : ''} role="radio" aria-checked={view === v.id} title={v.tip} onClick={() => onView(v.id)}>{v.label}</button>)}
-          </Segmented>}
+        {hasView && <EditViewPick view={view} onView={onView} />}
         <div className="nt-right">
           <span className="nt-state" data-ui={saveUi}>
             <span className={`save-state ${save}`} data-ui="저장 상태" title={saveLabel} role="status">
@@ -102,15 +98,8 @@ export function NoteToolbar({ ui = '노트 도구 줄', title, status, save, sav
               {editing ? <IconButton on data-ui="다 고침" data-tip={t('보기로 (Esc)', 'View (Esc)')} aria-label={t('보기로', 'View')} disabled={doneDisabled} onClick={onDone}>{Icon.eye}</IconButton>
                 : onEdit && <IconButton data-ui="고치기" data-tip={`${t('수정', 'Edit')} · ${saveLabel}`} aria-label={t('수정', 'Edit')} disabled={editDisabled} onClick={onEdit}>{Icon.pencil}</IconButton>}
               {onCompile && <Button primary className="btn-icon nt-play" data-ui={compileUi} disabled={compileDisabled || compiling} aria-label={compileTip ?? t('컴파일', 'Compile')} title={t(`${compileTip ?? '컴파일'} — 컴파일하고 PDF를 엽니다${compileKey ? ' (⌘↵)' : ''}`, `${compileTip ?? 'Compile'}: compile and open the PDF${compileKey ? ' (⌘↵)' : ''}`)} onClick={onCompile}>{compiling ? '…' : Icon.play}</Button>}
-              <span className="nt-more" ref={box}>
-                <IconButton on={open} data-ui="더 보기 메뉴" data-tip={t('더 보기', 'More')} aria-label={t('더 보기', 'More')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{Icon.more}</IconButton>
-                {open && (
-                  <div className="menu nt-menu" role="menu" data-ui="더 보기 항목">
-                    {items.map((it) => (
-                      <button key={it.label} role="menuitem" className={it.danger ? 'danger' : ''} data-ui={it.ui} title={it.tip} disabled={it.disabled} onClick={() => { setOpen(false); it.onClick() }}>{it.label}</button>
-                    ))}
-                  </div>
-                )}
+              <span className="nt-more">
+                <MoreMenu items={items} />
                 {anchors}
               </span>
           </div>

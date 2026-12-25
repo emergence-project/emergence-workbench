@@ -5,15 +5,16 @@ import type { ErrorReply } from '@rw/core/contract/error'
 import { parseBody, replies } from '../contract.js'
 import path from 'node:path'
 import { conceptFileOf, conceptRecordTarget, LIBRARY_RID, parseNoteFixes } from '@rw/core'
-import { agentWrite, AgentEditStore, decide, listEdits, readTarget, recordOf, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type TargetIo } from '../agentEdits.js'
-import { cleanBeforeAgent, commitAgentWrite, commitTakenSuggestion } from '../agentCommit.js'
+import { agentWrite, AgentEditStore, decide, decideBundle, listEdits, readTarget, recordOf, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type TargetIo } from '../agentEdits.js'
+import { commitAgentWrite, commitTakenSuggestion, repoTopOf } from '../agentCommit.js'
+import { collectWrites } from '../writeLog.js'
 import { CLAIM_MIN, decideSuggestion, humanBlocks, listSuggestions, reviseSuggestion, revisedAfter, type Suggestion } from '../agentSuggest.js'
 import { OPINION_QUIET_MS, opinionChat, opinionMemo, opinionMessage, turnOver } from '../agentSuggestChat.js'
 import { ReviseState, type Revising } from '../agentSuggestRevise.js'
 import { lineKeyOf } from '../agentChatsWithdraw.js'
 import { answeredBy, appendAnswer, askPrompt, claudeRunner, questionRunner } from '../ask.js'
 import { addComment, commentSourceFile, readComments } from '../comments.js'
-import { readConceptMd } from '../conceptNotes.js'
+import { assertConceptTitleFree, readConceptMd } from '../conceptNotes.js'
 import { projectRules } from '../agentRules.js'
 import { writeStatusFor } from '../agentStatus.js'
 import { t } from '../i18n.js'
@@ -48,19 +49,19 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   const targetFileOrNull = (tg: EditTarget): string => { try { return targetFile(io(), tg) } catch { return '' } }
   const conceptBody = (id: string): string | undefined => { try { return readConceptMd(registry.libraryPath, id).body } catch { return undefined } }
   /**
-   * 에이전트 쓰기. 쓰기 전에 그 파일이 깨끗하면(사람의 커밋 안 한 고침이 없으면) 쓴 뒤 그 파일만 에이전트 이름으로 커밋해 올린다
+   * 에이전트 쓰기. 쓰기 전에 그 파일이 깨끗했으면(사람의 커밋 안 한 고침이 없었으면) 에이전트가 쓴 글만 에이전트 이름으로 커밋해 올린다
    * (11/8 15:16 진행 ①, agentCommit.ts). 올리지 못해도 쓰기는 그대로이고, 다음에 사람이 올릴 때 함께 올라간다
    */
   const writeAsAgent = async (w: Parameters<typeof agentWrite>[2]) => {
-    const clean = opts.agentCommits === false ? null : await cleanBeforeAgent(targetFileOrNull(w.target))
-    // 사람이 마지막에 쓴 문단은 제안으로 (11/16 시안 2절 ②). 개념노트도 같다 (12/1 「개념노트 초안 검토」 시안 ③): 본문만 본다(머리말은 에이전트 쓰기가 건드리지 않는다)
+    const top = opts.agentCommits === false ? null : await repoTopOf(targetFileOrNull(w.target))
+    // 사람이 마지막에 쓴 문단은 제안으로 (11/16 시안 2절 ②). 개념노트도 같다 (12/1 「개념노트 초안 검토」 시안 ③): 본문만 본다(정보 네 칸은 칸마다 따로 가른다, agentEditsInfo.ts planInfo)
     // 주인을 모르면(null: git 밖 · 이력을 읽지 못함) 모든 문단을 사람 것으로 보아 제안으로 올린다 (12/1, agentEdits.ts unknownOwnerBlocks).
     // 예제 모드만 예전처럼 바로 쓴다: 예제 글은 사용자가 쓴 글이 아니고 예제 폴더에는 git이 없다
     const owned = await humanBlocks(targetFileOrNull(w.target), w.target.kind === 'concept' ? conceptBody(w.target.id) : undefined)
     const mine = owned === null && opts.sandbox ? undefined : owned
-    const r = agentWrite(io(), store(), { ...w, mine })
-    if (r.ok && clean && r.hash !== w.baseHash) {
-      void commitAgentWrite(clean, w.agent, w.summary).catch((e: unknown) => app.log.warn(e, '에이전트 저장 커밋 실패'))
+    const { result: r, writes } = collectWrites(() => agentWrite(io(), store(), { ...w, mine }))
+    if (r.ok && top && r.hash !== w.baseHash) {
+      void commitAgentWrite(top, writes, w.agent, w.summary).catch((e: unknown) => app.log.warn(e, '에이전트 저장 커밋 실패'))
     }
     return r
   }
@@ -204,6 +205,16 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     return { review }
   })
 
+  /** 묶음 하나를 한 번에 승인하거나 되돌리기 (12/23) */
+  app.post('/api/agent-edits/bundle', replies(C.EditBundleDecided), async (req): Promise<C.EditBundleDecided> => {
+    const b = parseBody(C.BundleBody, req.body)
+    const s = store()
+    const target = s.pending(b.key)?.target
+    const done = decideBundle(io(), s, b)
+    if (target) await notify(target)
+    return done
+  })
+
   /**
    * 바뀐 곳에서 묻기 (10/14 진행): 그 문단에 붙는 노트 기록(질문)을 남기고 바로 돌아온다. 그 뒤 맥의 Claude가 답을 쓰고,
    * 수정이면 답의 before/after 고침을 에이전트 고침으로 다시 쓴다(검토 대상으로 남는다). Claude를 부르지 못하면 기록은 대기로 남아
@@ -264,11 +275,21 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     }
   }
 
+  /** 그 대화의 지금 차례를 연 글의 시각 (검토 묶음). 아직 기다리는 글(queued)과 도는 차례에 끼운 글(mid)은 차례를 열지 않는다. 이 컴퓨터에 없는 대화면 없음 */
+  const turnStart = (chat: string): string | undefined => {
+    try { return ctx.agentChats?.get(chat).items.filter((i) => i.kind === 'user' && !i.queued && !i.mid).at(-1)?.at } catch { return undefined }
+  }
+
   /** 에이전트 쓰기: 작업 중인 노트는 바로 쓰고 기준판을 남긴다. 확인된 노트는 approved 없이 428과 사용자 차례 알림 */
   app.post('/api/agent-edits/write', replies(C.AgentWritten), async (req, reply): Promise<C.AgentWritten> => {
     const b = parseBody(C.WriteBody, req.body)
     const target = parseTarget(b.target)
-    const r = await writeAsAgent({ ...b, target, approved: b.approved === true })
+    // 다른 이름이 다른 노트의 제목 · 별칭과 겹치면 [[링크]]가 어느 노트인지 갈린다 (제목 바꾸기와 같은 검사)
+    if (target.kind === 'concept' && b.info?.aliases) {
+      const had = readConceptMd(registry.libraryPath, target.id).meta.aliases
+      for (const name of b.info.aliases) if (!had.includes(name.trim())) assertConceptTitleFree(ctx.conceptIndex()?.resolve(name), target.id, name)
+    }
+    const r = await writeAsAgent({ ...b, target, approved: b.approved === true, turn: b.chat ? turnStart(b.chat) : undefined })
     settleRevised()
     await notify(target)
     if (!r.ok) return reply.status(r.status).send({ error: r.error, key: targetKey(target) } satisfies ErrorReply)
@@ -283,11 +304,11 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     const b = parseBody(C.SuggestionBody, req.body)
     const s = store()
     const found = (s.read(true).suggestions ?? []).find((x) => x.id === b.id)
-    const clean = b.take && found && opts.agentCommits !== false ? await cleanBeforeAgent(targetFileOrNull(found.target)) : null
-    const r = decideSuggestion(io(), s, b.id, b.take)
+    const top = b.take && found && opts.agentCommits !== false ? await repoTopOf(targetFileOrNull(found.target)) : null
+    const { result: r, writes } = collectWrites(() => decideSuggestion(io(), s, b.id, b.take))
     reviseFailed.delete(b.id)
     if (revising.get(b.id)?.chat) revising.delete(b.id) // 대화에 맡긴 것: 그 대화가 뒤에 다시 써도 없어진 제안은 되살아나지 않는다 (새 제안이 된다)
-    if (r.hash && clean) void commitTakenSuggestion(clean, r.suggestion.by, r.suggestion.title).catch((e: unknown) => app.log.warn(e, '받은 제안 커밋 실패'))
+    if (r.hash && top) void commitTakenSuggestion(top, writes, r.suggestion.by, r.suggestion.title).catch((e: unknown) => app.log.warn(e, '받은 제안 커밋 실패'))
     await notify(r.suggestion.target)
     return { ok: true, ...(r.hash && { hash: r.hash }) }
   })

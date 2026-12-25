@@ -1,4 +1,4 @@
-// 소개 절 파일(docs/about/<쪽>/<절>.md, 원칙 쪽만 apps/web/src/about/principles/ · core ABOUT_MD_DIRS)과 그 차례를 읽는다. 계산은 core about-guide.ts · guide.ts.
+// 소개 절 파일(docs/about/<쪽>/<절>.md, 원칙 쪽만 apps/web/src/about/principles/ · core ABOUT_MD_DIRS)을 읽는다. 계산은 core about-guide.ts · guide.ts.
 // 실험(소개 건네기, aboutGuide.ts)과 상시 기능(받는 지침, agentGuide.ts)이 함께 쓴다: 실험을 끄더라도 받는 지침은 이 파일로 읽는다 (12/4 D1)
 import fs from 'node:fs'
 import path from 'node:path'

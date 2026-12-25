@@ -1,13 +1,74 @@
 // 작업물 화면의 순수 계산과 화면끼리 나누는 작은 상태 (12/2 「작업물 · Outputs」, docs/repo-format.md §17)
-import { useSyncExternalStore } from 'react'
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { deleteLock } from '@rw/core'
 import { outputsApi, type OutputGroup, type OutputRow, type OutputState } from './api'
 import { qk } from './queries'
-import { t } from './i18n'
+import { plural, t } from './i18n'
+import { go } from './router'
 
 /** 프로젝트의 작업물 (화면 캐시: 사이드바 줄 · 작업물 화면 · 정보 칸이 함께 쓴다) */
 export function useOutputs(rid: string, enabled = true) {
-  return useQuery({ queryKey: qk.outputs(rid), queryFn: () => outputsApi(rid).list(), enabled })
+  return useQuery({ queryKey: qk.outputs(rid), queryFn: () => outputsApi(rid).list().then((r) => { for (const o of r.outputs) names.set(`${rid}/${o.id}`, o.name); return r }), enabled })
+}
+/** 작업물 탭 · 위치 표시의 이름. 목록을 읽기 전이나 지운 것은 폴더 이름 */
+const names = new Map<string, string>()
+export const outputName = (rid: string, id: string): string => names.get(`${rid}/${id}`) ?? id
+
+const PICTURE = /\.(png|jpe?g|gif|svg|webp|eps)$/i
+const FIGURE_DIR = /^(figs?|figures?|images?|img|plots?|그림)$/i
+/**
+ * 저장소에 이미 있는 그림: 그림 확장자의 파일과, 그림 폴더(figs · figures · images …) 안의 PDF (그 밖의 PDF는 논문 · 원고라 세지 않는다).
+ * 작업물 폴더와 점으로 시작하는 폴더는 뺀다. first = 그림이 가장 많은 폴더의 첫 그림
+ */
+export function repoFigures(files: readonly { path: string }[]): { count: number; first: string | null } {
+  const dirs = new Map<string, string[]>()
+  for (const { path } of files) {
+    const seg = path.split('/').slice(0, -1), dir = seg.join('/')
+    if (seg.some((s) => s.startsWith('.')) || path.startsWith('workbench/outputs/')) continue
+    if (PICTURE.test(path) || (/\.pdf$/i.test(path) && seg.some((s) => FIGURE_DIR.test(s)))) dirs.set(dir, [...(dirs.get(dir) ?? []), path])
+  }
+  const groups = [...dirs.values()].sort((a, b) => b.length - a.length)
+  return { count: groups.reduce((n, g) => n + g.length, 0), first: groups[0]?.[0] ?? null }
+}
+
+/** 작업물을 가운데 탭으로 연다 (카드 누르기 · 폰의 ⋯ 「탭으로 열기」 · 대화 안 카드) */
+export const openOutputTab = (rid: string, id: string) => go({ page: 'output', rid, id })
+
+export type Press = { clientX: number; clientY: number; timeStamp: number }
+/**
+ * 버릇대로 카드를 두 번 누르면 첫 누름이 탭을 열고, 둘째 누름은 그 자리에 새로 놓인 것(글 속 링크 · 표의 칸)에 떨어진다.
+ * 곧바로 같은 자리를 누른 둘째 누름은 거둔다
+ */
+export function dropSecondPress({ clientX: x, clientY: y, timeStamp: at }: Press) {
+  const next = (e: MouseEvent) => {
+    document.removeEventListener('click', next, true)
+    if (e.timeStamp - at > SECOND_PRESS_MS || Math.hypot(e.clientX - x, e.clientY - y) > 6) return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+  document.addEventListener('click', next, true)
+}
+const SECOND_PRESS_MS = 500
+
+// ---------- 목록으로 돌아왔을 때 보던 그대로 (12/23 피드백: 카드를 누르면 탭으로 옮겨 간다) ----------
+
+/** 화면을 떠났다 돌아와도 남는 상태를 만든다 (앱을 다시 열면 처음부터). 만든 훅은 열쇠(프로젝트 · 묶음)마다 값을 따로 둔다 */
+export function keptState<T>(init: T): (key: string) => [T, (next: (old: T) => T) => void] {
+  const values = new Map<string, T>(), changed = new Set<() => void>()
+  const sub = (f: () => void) => { changed.add(f); return () => { changed.delete(f) } }
+  return function useKept(key) {
+    const get = () => values.get(key) ?? init
+    return [useSyncExternalStore(sub, get, get), (next) => { values.set(key, next(get())); changed.forEach((f) => f()) }]
+  }
+}
+
+const scrolls = new Map<string, number>()
+/** 스크롤 자리를 남긴다. ready: 목록을 다 그렸을 때 (그 전에는 되돌릴 높이가 없다) */
+export function useKeptScroll(key: string, ready: boolean) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => { if (ready && ref.current) ref.current.scrollTop = scrolls.get(key) ?? 0 }, [key, ready])
+  return { ref, onScroll: (e: { currentTarget: HTMLElement }) => { if (ready) scrolls.set(key, e.currentTarget.scrollTop) } }
 }
 
 // ---------- 고른 작업물 (작업물 화면 ↔ 오른쪽 정보 칸) ----------
@@ -23,13 +84,13 @@ export function pickOutput(rid: string, id: string | null) {
 const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f) } }
 /** 이 프로젝트에서 고른 작업물 id */
 export function usePickedOutput(rid: string): string | null {
-  const p = useSyncExternalStore(subscribe, () => picked)
+  const p = useSyncExternalStore(subscribe, () => picked, () => picked)
   return p?.rid === rid ? p.id : null
 }
 
 /** 고른 작업물 (프로젝트와 함께): 에이전트 › 작업물처럼 여러 프로젝트의 카드가 한 화면에 있을 때 */
 export function usePickedAny(): { rid: string; id: string } | null {
-  return useSyncExternalStore(subscribe, () => picked)
+  return useSyncExternalStore(subscribe, () => picked, () => picked)
 }
 
 /**
@@ -69,6 +130,12 @@ export const STATE_TIP: Record<OutputState, () => string> = {
   used: () => t('노트나 흐름의 시도가 근거로 가리킴 (근거에서 계산)', 'A note or a flow attempt points to it as evidence (computed from the evidence)'),
   checked: () => t('본 것', 'Looked at'),
   archived: () => t('보관함: 목록 아래 접힌 부분에', 'Archived: in the folded section at the bottom'),
+}
+
+/** 새 판 알림 (명세 114): 사용자가 아직 보지 않은 새 판으로 함께 바뀐 노트의 수. 없으면 null */
+export function changedNotes(o: Pick<OutputRow, 'uses'>): string | null {
+  const n = o.uses.filter((u) => u.changed).length
+  return n ? t(`노트 ${n}개도 바뀜`, `${plural(n, 'note')} changed too`) : null
 }
 
 /** 바이트 → 6KB · 1.1MB · 1.3GB */
@@ -117,6 +184,20 @@ export function splitArchived(list: readonly OutputRow[]): { live: OutputRow[]; 
   return { live: list.filter((o) => o.state !== 'archived'), archived: list.filter((o) => o.state === 'archived') }
 }
 
+/**
+ * 작업물 탭의 ← →가 넘기는 차례 (12/23 피드백): 작업물 화면에서 마지막으로 본 필터 · 정렬의 차례, 보관은 뺀다.
+ * 차례를 적어 두고 쓴다: 확인함으로 바꾸면 목록에서는 기다림 아래로 내려가는데, 그때마다 다시 세면 넘기다 건너뛰는 것이 생긴다
+ */
+const orders = new Map<string, string[]>()
+export const keepOutputOrder = (rid: string, ids: string[]) => { orders.set(rid, ids) }
+/** 적어 둔 차례에 이것이 없으면(주소로 바로 엶 · 새로 옴) 기본 차례로 다시 적는다. 보관한 것이면 빈 목록 */
+export function outputOrder(rid: string, all: readonly OutputRow[], id: string): string[] {
+  const live = splitArchived(all).live, has = new Set(live.map((o) => o.id))
+  if (!has.has(id)) return []
+  if (!orders.get(rid)?.includes(id)) orders.set(rid, sortOutputs(live, 'recent').map((o) => o.id))
+  return (orders.get(rid) ?? []).filter((x) => has.has(x))
+}
+
 /** 상태별 수 (둘째 줄 요약) */
 export function stateCounts(list: readonly OutputRow[]): Record<OutputState, number> {
   const n: Record<OutputState, number> = { waiting: 0, used: 0, checked: 0, archived: 0 }
@@ -124,8 +205,8 @@ export function stateCounts(list: readonly OutputRow[]): Record<OutputState, num
   return n
 }
 
-/** 고른 것 가운데 삭제할 수 있는 것 (근거로 쓰이면 뺀다) */
+/** 고른 것 가운데 삭제할 수 있는 것 (근거로 쓰이거나 닫지 않은 작업이 가리키면 뺀다) */
 export function deletable(list: readonly OutputRow[], ids: ReadonlySet<string>): { ok: OutputRow[]; used: OutputRow[] } {
   const chosen = list.filter((o) => ids.has(o.id))
-  return { ok: chosen.filter((o) => !o.uses.length), used: chosen.filter((o) => o.uses.length > 0) }
+  return { ok: chosen.filter((o) => !deleteLock(o.uses)), used: chosen.filter((o) => deleteLock(o.uses)) }
 }

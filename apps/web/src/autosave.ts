@@ -1,9 +1,13 @@
 // 편집기의 자동 저장 하나 (블록·진술·원고 장·라이브러리 노트가 함께 쓴다).
 // 저장은 한 번에 하나씩 차례로 하고(앞 저장이 받은 hash로 다음 저장), 바깥에서 바뀌면(409) 멈추며,
 // 저장하지 않은 고침이 있으면 창을 닫기 전에 브라우저가 묻는다.
+// 저장이 끝날 때까지 글은 이 브라우저의 초안(autosaveDraft.ts)에도 있어, 저장하지 못한 채 화면을 떠나도 다시 열 때 되살린다.
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { ConflictError } from './api/http'
 import type { WorkbenchEvent } from './api/research'
+import { DraftSlot, draftsInMemory, type Draft } from './autosaveDraft'
+import { flash } from './flash'
+import { t } from './i18n'
 
 export type SaveState = 'saved' | 'dirty' | 'saving' | 'conflict' | 'error'
 export const AUTOSAVE_MS = 800
@@ -16,6 +20,10 @@ export interface AutosaveOptions {
   onSaved?(text: string): void
   /** 409가 아닌 실패 */
   onError?(e: Error): void
+  /** 저장하지 못한 글을 이 브라우저에 두는 자리 */
+  draft?: DraftSlot
+  /** 화면에서 내려간 뒤에도 끝내 저장하지 못했다 (글은 초안에 있다) */
+  onLeftUnsaved?(): void
   delay?: number
 }
 
@@ -63,19 +71,25 @@ export const AutosaveContext = createContext<AutosaveGroup | null>(null)
 /** 바깥 파일 알림을 받았을 때 할 일 */
 export type OutsideAction = 'same' | 'gone' | 'reload' | 'stop' | 'wait'
 
-const live = new Set<SaveGuard>()
+const live = new Set<Autosaver>()
 let unloadHooked = false
 function hookUnload() {
   if (unloadHooked || typeof window === 'undefined') return
   unloadHooked = true
+  // 묻는 창에서 닫기를 골라도, 묻지 않고 닫히는 브라우저(폰)에서도 글은 초안에 남는다
+  const keepAll = () => { for (const a of live) a.keepDraft() }
+  window.addEventListener('pagehide', keepAll)
   window.addEventListener('beforeunload', (e) => {
-    if (![...live].some((a) => a.pending)) return
+    keepAll()
+    if (!anyPending()) return
     e.preventDefault()
     e.returnValue = ''
   })
 }
-/** 저장하지 않은 고침이 있는 편집기가 있는지 (테스트용) */
-export const anyPending = () => [...live].some((a) => a.pending)
+/** 창을 닫거나 새로 읽으면 잃을 수 있는 고침이 있는지: 저장하지 않은 편집기, 브라우저에 적지 못해 메모리에만 있는 초안 */
+export const anyPending = () => draftsInMemory() || [...live].some((a) => a.pending)
+/** 저장에 실패했거나 충돌로 멈춘 글을 쥔, 화면에 있는 편집기들 */
+export const failedSavers = () => [...live].filter((a) => !a.detached && a.pending && (a.state === 'error' || a.state === 'conflict'))
 
 export class Autosaver {
   /** 편집기의 지금 글 */
@@ -102,13 +116,35 @@ export class Autosaver {
     this.clear()
     this.text = this.saved = text
     this.hash = hash
+    this.keepDraft()
     this.set('saved')
   }
+
+  /** 남아 있던 초안을 이 편집기로 되살린다. 그 뒤에 파일이 바뀌었으면 충돌로 두어 덮어쓰지 않는다 */
+  restore(draft: Draft): void {
+    this.clear()
+    this.o.draft?.take(draft.id)
+    this.text = draft.text
+    if (draft.hash !== this.hash) { this.hash = draft.hash; this.conflict(); return }
+    this.keepDraft()
+    this.set('dirty')
+    this.schedule()
+  }
+
+  /** 저장하지 않은 글을 초안에 적는다. 저장된 상태면 초안을 지운다 */
+  keepDraft(): void {
+    if (this.text !== this.saved && this.hash) this.o.draft?.put(this.text, this.hash)
+    else this.o.draft?.drop()
+  }
+
+  /** 초안이 어느 문서의 것인지 */
+  get doc(): string | undefined { return this.o.draft?.doc }
 
   /** 앱이 서버에서 파일을 고쳐 받은 새 내용 (머리말 고치기 등). 그 전 고침은 먼저 flush해 두어야 한다 */
   adopt(text: string, hash: string): void {
     this.text = this.saved = text
     this.hash = hash
+    this.keepDraft()
     if (this.state !== 'saving') this.set('saved')
   }
 
@@ -116,7 +152,7 @@ export class Autosaver {
   edit(text: string): void {
     if (this.stopped || text === this.text) return
     this.text = text
-    if (this.state === 'conflict') return
+    if (this.state === 'conflict') { this.keepDraft(); return }
     this.set('dirty')
     this.schedule()
   }
@@ -124,6 +160,7 @@ export class Autosaver {
   /** 바깥에서 바뀌었다는 것을 다른 길로 알았다 (409 등) */
   conflict(): void {
     this.clear()
+    this.keepDraft()
     this.set('conflict')
   }
 
@@ -150,20 +187,31 @@ export class Autosaver {
     return run
   }
 
-  /** 편집기가 내려갈 때: 고치던 것은 저장하고 이 편집기는 더 쓰지 않는다 */
+  /**
+   * 편집기가 내려갈 때: 저장하지 않은 것은 저장하고(실패했던 저장도 한 번 더) 이 편집기는 더 쓰지 않는다.
+   * 충돌이거나 그 저장도 실패하면 글은 초안에 남고, 그 문서를 다시 열 때 되살린다
+   */
   dispose(): void {
     this.detached = true
     this.clear()
+    this.keepDraft()
     // 저장이 끝날 때까지는 창을 닫을 때 묻는다
-    const done = () => { if (this.detached) live.delete(this) }
-    if (this.state === 'dirty' && this.hash) void this.flush().finally(done)
-    else if (this.state === 'saving') void this.chain.finally(done)
+    const done = () => {
+      if (!this.detached) return
+      this.clear()
+      live.delete(this)
+      const left = this.text !== this.saved
+      this.o.draft?.release()
+      if (left) this.o.onLeftUnsaved?.()
+    }
+    if (this.pending && this.hash && this.state !== 'conflict') void this.flush().finally(done)
     else done()
   }
 
   /** 편집기가 올라올 때 (StrictMode가 내렸다 다시 올려도 같은 저장기를 쓴다) */
   attach(): void {
     this.detached = false
+    this.o.draft?.hold()
     live.add(this)
     hookUnload()
   }
@@ -184,6 +232,7 @@ export class Autosaver {
     this.stopped = true
     this.clear()
     this.saved = this.text
+    this.keepDraft()
     this.set('saved')
   }
 
@@ -194,11 +243,13 @@ export class Autosaver {
       return true
     }
     const text = this.text
+    this.keepDraft() // 답을 받기 전에 창이나 앱이 꺼져도 남게
     this.set('saving')
     try {
       this.hash = await this.o.write(text, this.hash)
       this.saved = text
       if (this.stopped) return true
+      this.keepDraft()
       if (this.text === text) {
         this.set('saved')
         if (!this.detached) this.o.onSaved?.(text)
@@ -208,6 +259,7 @@ export class Autosaver {
       }
       return true
     } catch (e) {
+      this.keepDraft()
       if (e instanceof ConflictError) this.set('conflict')
       else {
         this.set('error')
@@ -247,6 +299,28 @@ export function onOutside(saver: Autosaver, hash: string | null, act: { gone(): 
 }
 
 /**
+ * 파일을 다시 읽어 편집기에 쓴다. 답을 기다리는 사이 적거나 저장한 글을 덮지 않는다:
+ * 그사이 적었으면 충돌로 멈추고, 그사이 저장했으면(답이 그 저장보다 옛것일 수 있다) 다시 읽는다.
+ * discard는 사용자가 「파일 다시 읽기」로 고침을 버릴 때: 누를 때의 글만 버리고, 그 뒤에 더 적은 글은 버리지 않는다.
+ */
+export async function reread<D extends { hash: string }>(saver: Autosaver, read: () => Promise<D>, apply: (d: D) => void, opts: { discard?: boolean } = {}): Promise<void> {
+  const drop = opts.discard ? saver.text : null
+  if (opts.discard) saver.hold()
+  try {
+    for (;;) {
+      const base = saver.hash
+      const d = await read()
+      do { await saver.settled() } while (saver.state === 'saving')
+      if (saver.detached) return
+      if (saver.hash !== base) continue
+      if (drop !== null && saver.text === drop) apply(d)
+      else onOutside(saver, d.hash, { gone: () => undefined, reload: () => apply(d) })
+      return
+    }
+  } finally { if (opts.discard) saver.release() }
+}
+
+/**
  * 화면에서 쓰는 자동 저장. key가 바뀌면(다른 파일) 새 저장기를 만들고, 앞 것은 고치던 것을 그 파일에 저장하고 내려간다.
  * write는 저장기를 만들 때의 것을 쓴다 (key가 바뀐 뒤 앞 파일의 글이 새 파일로 가지 않게).
  */
@@ -263,6 +337,8 @@ export function useAutosave(key: string, opts: AutosaveOptions): { saver: Autosa
       onState: (s) => { setState(s); (a.detached ? onState : ref.current.onState)?.(s) },
       onSaved: (t) => ref.current.onSaved?.(t),
       onError: (e) => ref.current.onError?.(e),
+      draft: new DraftSlot(key),
+      onLeftUnsaved: () => flash(t('저장하지 못한 글을 이 브라우저에 초안으로 남겼습니다. 그 문서를 다시 열면 복원할 수 있습니다.', 'Text that could not be saved is kept as a draft in this browser. Open the document again to restore it.'), undefined, { error: true }),
       delay: opts.delay,
     })
     return a

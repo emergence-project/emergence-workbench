@@ -14,14 +14,17 @@ summary:
   en: How many conversations run at once is set by this computer's size and free memory; the rest wait in the queue and start by themselves when room frees. Central and the urgent app fix it opens do not queue.
 code:
   - apps/server/src/agentChatsBase.ts
+  - apps/server/src/agentChatsStored.ts
   - apps/server/src/agentChatsRun.ts
   - apps/server/src/appMemory.ts
+  - apps/server/src/threadShare.ts
 ---
 <!-- ko -->
 - 동시에 도는 대화 수는 이 컴퓨터의 크기와 남은 메모리로 정합니다(11/19): 메모리 5GB · 코어 2개마다 하나까지(16GB 맥북 3 · 32GB 맥미니 6 · 큰 맥 스튜디오 8)이고, 3개를 넘으면 메모리가 넉넉할 때만 더 엽니다.
 - 설정 › 에이전트 › 권한과 자동화 범위 › 앱이 정하는 값의 「동시 실행 수」는 처음 값 「자동 (지금 N)」이 이 상한이고, 낮추기만 됩니다(12/2).
 - 상한을 넘는 대화는 「대기」로 순서대로 기다리다, 메모리가 풀리거나 하나가 끝나면 저절로 시작합니다.
 - 중앙 대화와 그것이 급히 연 앱 고치기는 줄을 서지 않고 그 수에도 들지 않습니다(11/19). 중앙이 여는 앱 고치기의 자리는 [중앙 대화](#/about/agents/central-conversation)에 있습니다.
+- 대화의 셸은 계산 스레드 수의 처음 값(`OMP_NUM_THREADS` · `VECLIB_MAXIMUM_THREADS`)을 받습니다(12/23). 값은 코어 수를 동시 실행 수로 나눈 것입니다(18코어 · 8개면 2). 사용자가 이 컴퓨터의 환경에 정한 값이 있으면 그 값을 둡니다. 에이전트는 코어가 비었을 때 명령마다 올릴 수 있습니다. 이 값을 읽지 않는 계산(multiprocessing · Julia 스레드 · JAX)은 나뉘지 않습니다.
 - 피드백 대화 하나는 피드백 하나를 맡습니다(12/2). 설정 › 고급 › 여러 기기로 쓰기에서 서버 컴퓨터를 정했으면 피드백 대화는 서버에서만 열리고, 다른 컴퓨터에서 맡긴 것도 서버로 넘어갑니다(11/20).
 ### 목적
 - 대화를 많이 맡겨도 컴퓨터가 느려지거나 멈추지 않게 합니다.
@@ -51,6 +54,7 @@ code:
 - "Conversations at once" in Settings › Agents › Permissions and automation › Values the app sets starts at "Auto (now N)", which is this limit, and can only be lowered (12/2).
 - Conversations over the limit wait in order as "Queued" and start by themselves when memory frees or one ends.
 - The central conversation and the urgent app fix it opens never queue and do not count toward the number (11/19). The room for app fixes Central opens is in [Central conversation](#/about/agents/central-conversation).
+- A conversation's shell gets a starting number of compute threads (`OMP_NUM_THREADS`, `VECLIB_MAXIMUM_THREADS`) (12/23). It is the number of cores divided by the number of conversations at once (2 for 18 cores and 8 conversations). A value the user set in this computer's environment stays. The agent can raise it for one command when cores are idle. Computations that do not read these values (multiprocessing, Julia threads, JAX) are not shared out.
 - One feedback conversation handles one feedback item (12/2). When a server computer is set in Settings › Advanced › Using several devices, feedback conversations open only on the server, and items handed off on other Macs go to the server (11/20).
 ### Purpose
 - Keep the computer from slowing down or stalling when many conversations are handed off.

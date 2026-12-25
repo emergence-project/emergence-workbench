@@ -5,7 +5,12 @@ code:
   - packages/core/src/contract/agentChats.ts
   - packages/core/src/contract/agentChatsItems.ts
   - apps/server/src/agentChats.ts
+  - apps/server/src/agentChatsView.ts
+  - apps/server/src/agentChatsSide.ts
+  - apps/server/src/agentChatsAppPr.ts
+  - apps/server/src/agentChatsResume.ts
   - apps/server/src/agentChatsBase.ts
+  - apps/server/src/agentChatsStored.ts
   - apps/server/src/agentChatsRun.ts
   - apps/server/src/agentRunner.ts
   - apps/server/src/agentPolicy.ts
@@ -16,6 +21,8 @@ code:
   - apps/web/src/AgentChats.tsx
   - apps/web/src/AgentChatParts.tsx
   - apps/web/src/AgentChatItems.tsx
+  - apps/web/src/AgentAskCards.tsx
+  - apps/web/src/AgentAskFrame.tsx
   - apps/web/src/AgentChanges.tsx
   - apps/server/src/agentDebate.ts
   - apps/web/src/WorkLog.tsx
@@ -36,7 +43,9 @@ code:
 | core | `packages/core/src/contract/agentChats.ts` | 대화 기록 · 항목 · API 몸통의 모양 (zod) |
 | core | `packages/core/src/contract/agentChatsItems.ts` | 그 바탕: 대화 · 항목 · 범위 · 모델 · 목록 줄의 모양 (agentChats.ts가 다시 내보냄) |
 | server | `apps/server/src/agentChats.ts` | 대화의 상태 기계: 차례 돌리기 · 항목 쌓기 · 저장 · 멈춤 · 다시 켰을 때 이어 가기 · 화면에 알리기 (바깥에 보이는 동작) |
-| server | `apps/server/src/agentChatsBase.ts` | 위의 바탕: 저장 모양 · 상수 · 줄 서기와 차례 시작 · 끝 |
+| server | `apps/server/src/agentChatsView.ts` · `agentChatsSide.ts` · `agentChatsAppPr.ts` · `agentChatsResume.ts` | agentChats.ts에서 나눈 것: 읽기(목록 · 다시 시작이 기다릴 대화) · 곁 질문과 사용량과 기록 초안 · 앱 고치기의 PR과 CI · 이어 가기 |
+| server | `apps/server/src/agentChatsBase.ts` | 위의 바탕: 줄 서기와 차례 시작 · 끝 |
+| server | `apps/server/src/agentChatsStored.ts` | 저장 모양 · 상수 · 바깥에서 받는 것(`AgentChatsDeps`). agentChatsBase.ts가 다시 내보낸다 |
 | server | `apps/server/src/agentChatsRun.ts` | 차례 하나를 돌리고(에이전트 이벤트 → 항목) 끝난 뒤 검토 · 기록 답을 붙인다 |
 | server | `apps/server/src/agentRunner.ts` | Claude Agent SDK의 `query()`를 띄우고 사건(글 조각 · 도구 · 결과)으로 바꾼다. 곁 질문 · 맥락 줄이기 |
 | server | `apps/server/src/agentPolicy.ts` | 허락 규칙(순수 함수): 도구 하나를 허락 · 묻기 · 막기로 판정, 파일 잡기. 단계 한 줄 요약(`describeStep`): `feedback_answer`는 「key · 상태」로 적어 피드백 화면이 묶음 대화를 항목별로 나눈다(11/23) |
@@ -46,12 +55,13 @@ code:
 | web | `apps/web/src/api/agentChats.ts` | 위 경로의 클라이언트 |
 | web | `apps/web/src/AgentChats.tsx` | 대화 화면: 대화 하나 · 새 대화 · 세부 패널 · 에이전트 화면과 패널 |
 | web | `apps/web/src/AgentChatParts.tsx` | 상태 이름 · 목록 줄 · 대화 자료 받기 · 알림 |
-| web | `apps/web/src/AgentChatItems.tsx` | 항목 그리기 · 허락 카드 · 할 일 · 고친 파일 · 대화 머리 |
+| web | `apps/web/src/AgentChatItems.tsx` | 항목 그리기 · 할 일 · 고친 파일 · 대화 머리 |
+| web | `apps/web/src/AgentAskCards.tsx` · `AgentAskFrame.tsx` | 답할 카드(허락 · 계획 · 질문 등)와 그 틀 |
 | web | `apps/web/src/AgentChanges.tsx` | 사이드바 「변경사항」 칸 `Changes`: 파일마다 접힌 줄(› 이름 +n −n)로 시작해 눌러서 펼치고, 머리 줄 「모두 펼치기 · 접기」. 펼친 파일은 대화마다 메모리에 기억(`openChangeFile`: 대화 줄 「변경사항 보기」가 그 파일을 펼쳐 둠), 코멘트를 쓰는 파일은 접히지 않음. 문단을 누르면 코멘트, 모아서 `commentMessage`로 에이전트에게 보냄. 쓰던 코멘트는 그 대화에만 남게 칸(`WorkColumn`)을 대화마다 새로 만든다(키는 대화 칸 `ChatView`의 키와 달라야 한다. 같으면 앞 대화가 화면에 남는다) |
 | web | `apps/web/src/WorkLog.tsx` | 작업 로그: 대화 줄을 본문과 로그로 나누는 순수 함수 `chatLog`(생각 · 이어진 도구 묶음 = 로그 한 줄, 이어진 과정 = 대화의 「과정 n–m」 한 줄), 대화 안에서 그 자리에 펼치는 「과정」 줄 `ProcLine`(11/20 시안 2절: 세부 패널의 작업 로그는 없앰) |
 | web | `apps/web/src/WorkAside.tsx` | 대화 오른쪽 칸(사이드바): 세부 패널과 터미널 중 하나(`useSideColumn`). 대화 머리에는 사이드바 여닫기만, 칸 맨 위 아이콘 줄 `SideTabs`(왼쪽 이 대화 · 검토(돋보기 안 체크), 오른쪽 끝 `end` 칸부터 변경사항(둥근 네모 안 ± 아이콘과 초록 점, 수는 툴팁) · 터미널, 11/23)로 칸을 고른다. 터미널은 옮길 앱에 셸이 있을 때만 |
 | web | `apps/web/src/AgentChatInfo.tsx` | 「이 대화」 칸 `ChatInfo`와 사이드바 아이콘 줄의 단추 목록 `ChatSideTabs`(검토는 검토자(Codex · Gemini)가 있는 Claude 대화에만, `AgentReview.tsx`의 `ReviewPane`이 검토자 고르기 · 실행과 지난 검토) |
-| web | `apps/web/src/ChatComposer.tsx` | 입력란: 붙이기 · `/` 명령 · `@` 파일 · 권한 · 모델 · 생각 깊이 (권한을 고르지 않는 자리는 `noTrust`, 중앙 첫 화면). 아래 줄은 늘 한 줄: 권한은 아이콘(`TRUST_ICON`), 생각 깊이는 막대(`EffortGauge`)이고 줄 폭 460px 아래에서는 이름을 숨긴다(`.ac-compose-row`의 container query). 보내지 않은 글은 `keep` 이름(대화 id, 새 대화는 `new:<프로젝트>`)마다 메모리에 두어 다른 화면을 보고 와도 남는다. 그 Map은 `unsent.ts`의 `draftMap`으로 만들어, 앱이 저절로 새로 고칠 때(새 버전) 보내지 않은 글이 있으면 미루게 한다(「변경사항」 칸의 담아 둔 코멘트는 `useUnsent`). 스스로 새로 고치지 않는 앱에 옮길 때는 그냥 `Map`이면 된다 |
+| web | `apps/web/src/ChatComposer.tsx` | 입력란: 붙이기 · `/` 명령 · `@` 파일 · 권한 · 모델 · 생각 깊이 (권한을 고르지 않는 자리는 `noTrust`, 중앙 첫 화면). 아래 줄은 늘 한 줄: 권한은 아이콘(`TRUST_ICON`), 에이전트 · 모델 · 생각 깊이는 알약 하나(`ModelPick.tsx`)이고 줄 폭 460px 아래에서는 이름을 숨긴다(`.ac-compose-row`의 container query). 보내지 않은 글은 `keep` 이름(대화 id, 새 대화는 `new:<프로젝트>`)마다 메모리에 두어 다른 화면을 보고 와도 남는다. 그 Map은 `unsent.ts`의 `draftMap`으로 만들어, 앱이 저절로 새로 고칠 때(새 버전) 보내지 않은 글이 있으면 미루게 한다(「변경사항」 칸의 담아 둔 코멘트는 `useUnsent`). 스스로 새로 고치지 않는 앱에 옮길 때는 그냥 `Map`이면 된다 |
 | web | `apps/web/src/ChatQuote.tsx` | 대화 줄에서 고른 글을 「답글」로 입력란 칩(`selection`)에 더하는 메뉴. 보낼 때 서버가 인용으로 넣는다 |
 | web | `apps/web/src/appLinks.ts` · `AppLinkText.tsx` | 대화 글 속 대화 id · 피드백 키 · PR 번호를 앱 안 링크로 (순수 함수 + 대화 화면을 감싸는 맥락) |
 

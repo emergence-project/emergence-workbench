@@ -203,8 +203,9 @@ describe('wide 5-column project layout (12/6)', () => {
 })
 
 describe('known widgets of a saved layout (12/8)', () => {
-  it('reads an old layout without a list as knowing everything but to-do on the project screens', () => {
+  it('reads an old layout without a list as knowing everything but to-do and results to judge on the project screens', () => {
     expect(knownOf('project', undefined)).not.toContain('todo')
+    expect(knownOf('projectWide', undefined)).not.toContain('judge')
     expect(knownOf('project', undefined)).toContain('work')
     expect(knownOf('home', undefined)).toEqual([...LAYOUT_WIDGETS.home])
   })

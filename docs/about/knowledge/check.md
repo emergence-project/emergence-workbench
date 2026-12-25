@@ -18,6 +18,8 @@ code:
   - apps/web/src/LibraryWidgets.tsx
   - apps/web/src/LibraryRailCounts.tsx
   - apps/server/src/conceptBrief.ts
+  - apps/server/src/conceptGaps.ts
+  - apps/server/src/mcpLibraryReads.ts
   - apps/server/src/papers.ts
   - apps/server/src/figures.ts
   - apps/web/src/libraryLayouts.ts
@@ -31,6 +33,7 @@ code:
 - 논문의 점검은 PDF 폴더 정하기와 답이 온 질문입니다. 논문의 통계는 분류 없음 · PDF 없음 · arXiv로 받을 수 있음 · 프로젝트에 안 묶임 · 논문 · 책입니다.
 - 작업물 라이브러리의 점검은 그림으로 못 바꾼 tikz입니다.
 - 레일의 지식 버튼은 답을 기다리는 기록과 점검할 개념노트를, 작업물 버튼은 그림으로 못 바꾼 tikz를 주황 수로 셉니다. 알림 종의 답할 것에도 같은 수가 한 줄씩 있습니다([알림 종과 배너](#/about/f-common/notices)). 「읽지 않은 파일」은 레일과 알림 종에서 세지 않습니다.
+- 에이전트는 MCP 도구 `library_check`로 라이브러리 전체의 상태를 한 번에 읽습니다: 빈 노트 · 출처 없는 노트 · 끊긴 링크 · 들어오는 링크 없는 노트 · 노트로 읽지 못한 파일 이름 · `subjects.yaml`에 없는 분류의 수와 목록. 빈 노트 · 출처 없음 · 끊긴 링크 · 파일 이름은 첫 화면과 같은 판정입니다. 이 도구는 읽기만 하고, 사용자가 볼 점검 수를 바꾸지 않습니다.
 ### 목적
 - 라이브러리가 커지면 확인하지 않은 정의, 에이전트 초안, 그림으로 바뀌지 않은 그림이 어디 있는지 보이지 않습니다.
 ### 의도
@@ -65,6 +68,7 @@ code:
 - The Papers check is Choose a PDF folder and Answered questions. The Papers stats are No subject, No PDF, Available on arXiv, Not linked to a project, Papers and Books.
 - The Outputs check is tikz that could not become a figure.
 - On the rail, the Knowledge button counts records that wait for the user's answer and concept notes to check, and the Outputs button counts tikz that could not become a figure, in orange. To answer in the notice bell has the same counts, one line each ([Notice bell and banners](#/about/f-common/notices)). "Unread files" is not counted on the rail or in the notice bell.
+- An agent reads the state of the whole library in one call with the MCP tool `library_check`: counts and lists of empty notes, notes without a source, broken links, notes with no incoming link, file names that cannot be read as notes, and subjects that are not in `subjects.yaml`. Empty, no source, broken links and file names use the same rules as the home screen. The tool only reads and does not change the check counts the user sees.
 ### Purpose
 - When a library grows, the user cannot see where the unreviewed definitions, the agent drafts and the tikz that did not become figures are.
 ### Intent

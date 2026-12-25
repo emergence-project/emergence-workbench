@@ -90,7 +90,7 @@ describe('끊긴 명령 찾기', () => {
     expect(eventsOf({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id: 'tu1', name: 'Bash', input: { command: 'ls' } }] } }))
       .toEqual([{ type: 'tool', tool: 'Bash', input: { command: 'ls' }, id: 'tu1' }])
     expect(eventsOf({ type: 'user', parent_tool_use_id: 'x', message: { content: [{ type: 'tool_result', tool_use_id: 'tu1', content: 'ok' }, { type: 'text', text: 'hi' }] } }))
-      .toEqual([{ type: 'toolDone', id: 'tu1' }])
+      .toEqual([{ type: 'toolDone', id: 'tu1', text: 'ok' }])
     expect(eventsOf({ type: 'user', message: { content: '이어서' } })).toEqual([])
   })
 
@@ -172,6 +172,8 @@ describe('앱이 다시 켜지면 끊긴 명령', () => {
     expect(saved.items.filter((x) => x.kind === 'step')).toMatchObject([{ summary: 'git push', done: true }, { summary: 'pnpm test', done: false }])
     // 여기서 앱이 꺼졌다면: 다시 켜질 때 결과가 오지 않은 pnpm test만 끊긴 명령이다
     expect(interruptedCommands(saved.items)).toEqual([{ tool: 'Bash', command: 'pnpm test' }])
+    // 다시 시작은 그 명령이 끝나기를 기다린다 (restartHold.ts COMMAND_GRACE_MS)
+    expect(chats.restartHolds()).toEqual({ running: 1, background: 0, command: 1 })
     // 일하는 중에 보낸 지시는 그 차례에 섞여 읽히는 줄(mid)이라 끊긴 명령 찾기가 건너뛴다
     chats.send(id, { text: '이것도 봐 줘' })
     const now = chats.get(id).items

@@ -2,7 +2,7 @@
 .pe-affs { gap: 6px; }
 .pe-aff { position: relative; }
 /* 소속 제안: 그 칸 바로 아래, 칸 폭 */
-.pe-ac { top: calc(100% + 2px); left: 0; right: 0; display: flex; flex-direction: column; }
+.pe-ac { display: flex; flex-direction: column; }
 .pe-ac button.on { background: var(--bg-hover); font-weight: var(--fw-normal); }
 .pe-ac-h { font-size: var(--fs-2xs); color: var(--text-3); padding: 2px 10px; }
 .pe-add { align-self: flex-start; }

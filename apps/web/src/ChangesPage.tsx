@@ -11,7 +11,7 @@ import { TextButton } from './parts/Button'
 import { openRecordEntry } from './openRecord'
 
 const KIND: Record<ChangeItem['kind'], string> = {
-  note: t('노트', 'Note'), problem: t('흐름', 'Flow'), task: t('지시', 'Instruction'), record: t('기록', 'Records'), file: t('파일', 'File'),
+  note: t('노트', 'Note'), problem: t('흐름', 'Flow'), task: t('작업', 'Task'), record: t('기록', 'Records'), file: t('파일', 'File'),
 }
 const ACTION: Record<ChangeItem['action'], string> = {
   created: t('새로 만듦', 'created'), edited: t('고침', 'edited'), moved: t('옮김', 'moved'), deleted: t('지움', 'deleted'),

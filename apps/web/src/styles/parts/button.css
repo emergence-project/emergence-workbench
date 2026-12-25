@@ -36,6 +36,7 @@
 .a.strong { color: var(--text); }
 .a.inherit { color: inherit; font-weight: inherit; }
 .a.muted:hover, .a.inherit:hover { color: var(--text); }
-/* 문장 안에 섞인 링크는 늘 밑줄: 색이 둘레 글과 같아 밑줄이 없으면 링크로 보이지 않는다. 목록 · 버튼처럼 따로 놓인 링크만 가리킬 때 밑줄 (11/29). 그런 줄 · 칸에 홀로 놓인 링크는 `.solo`를 달아 가리킬 때만 밑줄 */
-:is(p, li, dd, .muted, .set-desc) > a.a:not(.solo), .a.in-text { text-decoration: underline; }
+.a:disabled, .a:disabled:hover { opacity: .5; cursor: default; text-decoration: none; }
+/* 문장 안에 섞인 링크는 늘 밑줄: 색이 둘레 글과 같아 밑줄이 없으면 링크로 보이지 않는다. 목록 · 버튼처럼 따로 놓인 링크만 가리킬 때 밑줄 (11/29). 그런 줄 · 칸에 홀로 놓인 링크는 `.solo`를 달아 가리킬 때만 밑줄. 색 칩(`.link-chip`)은 바탕이 링크임을 보이므로 뺀다 (12/22) */
+:is(p, li, dd, .muted, .set-desc) > a.a:not(.solo, .link-chip), .a.in-text { text-decoration: underline; }
 button.a { text-align: inherit; }

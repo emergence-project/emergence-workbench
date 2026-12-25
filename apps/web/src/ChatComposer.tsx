@@ -1,27 +1,36 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, type Attach, type AttachKind, type ChatEffort, type ChatMessageBody, type ChatMode, type ChatModel, type ChatSettings, type ImageIn } from './api'
+import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, type Attach, type ChatEffort, type ChatMessageBody, type ChatModel, type ImageIn } from './api'
 import { useCmdEnter } from './cmdEnter'
 import { bulletsToMarkdown, markdownToBullets } from '@rw/core'
+import { CHAT_IMAGES_MAX, CHAT_TEXT_MAX } from '@rw/core/contract/agentChats'
 import { onListKey } from './listInput'
 import { t } from './i18n'
 import { Icon } from './icons'
+import { isAppFiles } from './appFiles'
+import { RepoPathContext } from './repoPaths'
 import { qk } from './queries'
 import { href } from './router'
 import { useDismiss } from './useDismiss'
-import { attachKey, ChipPeek, ImageCard, useInbox } from './ChatChips'
+import { ATTACH_NAME, attachKey, chatInbox, ChipPeek, ImageCard, useInbox } from './ChatChips'
 import { ElementPicker, elementAttach, PICK_TO_FEEDBACK, PickSendMenu, type Picked, type PickToFeedback } from './elementPicker'
 import { captureScreen, cropShot } from './screenCapture'
 import { placeOf, screenLine } from './screenView'
 import { lastRecordSelection } from './RecordContext'
 import type { ComposerRoom } from './CentralRoom'
 import { AgentLogo } from './agentLogos'
-import { AccountChoices, AgentChoices, agentOf, agentSwitch, effortsOf, familyName, familyOf, fitEffort, isClaude, modelFamilies, modelName, pickFamily, useComposerAccount, useModels } from './AgentPick'
+import { ModelPick } from './ModelPick'
+import { agentOf, isClaude } from './agentKind'
 import { draftMap } from './unsent'
 import { imageType, useFileDrop } from './chatDrop'
+import { linksIn, pastedText } from './chatPaste'
+import { ROUTE_NAME } from './AppLinkText'
+import { CaretMenu, menuAt, useCaretMenu, type MenuPick } from './parts/CaretMenu'
 import { PopButton } from './parts/PopButton'
 import { Tag } from './parts/Tag'
 import { IconButton } from './parts/Button'
+import type { Trust } from './chatTrust'
+import { NoteToolsItem } from './NoteToolsItem'
 
 /**
  * 에이전트 입력란 (AgentChats.tsx의 대화 · 새 대화 · 패널이 함께 쓴다): / 명령 · @ 붙이기 · 그림,
@@ -34,8 +43,6 @@ export type Fill = { text?: string; n: number; attach?: Attach[]; images?: Image
 
 // ---------- 권한 · 모델 · 생각 깊이 ----------
 
-/** 권한(예전 이름 맡기는 정도): 읽기 전용(write read) 또는 고치는 대화의 모드 셋 */
-export type Trust = 'read' | ChatMode
 /** 메뉴와 ⇧⇥ 차례: Claude의 모드 메뉴 순서 (11/26). 이름은 12/1 「단계 하나를 고르게」로 수동 → 묻기, 편집 자동 수락 → 편집 자동 (저장 값 그대로) */
 const TRUSTS: Trust[] = ['auto', 'ask', 'edit', 'plan', 'read']
 export const TRUST_NAME: Record<Trust, string> = { read: t('읽기 전용', 'Read only'), ask: t('묻기', 'Ask'), plan: t('계획', 'Plan'), edit: t('편집 자동', 'Auto edit'), auto: t('자동', 'Auto') }
@@ -59,26 +66,15 @@ const TRUST_HINT: Record<Trust, string> = {
 /** 중앙 대화 (11/20): 명령은 맡기는 정도와 상관없이 같은 판정 — 읽기 명령은 묻지 않고, 바꾸는 일은 하위 대화에 맡긴다 */
 const CENTRAL_COMMANDS = t('읽기 명령은 묻지 않고 돌립니다. 바꾸는 일은 하위 대화에 맡깁니다', 'Read commands run without asking. Changes go to a sub-conversation')
 const CENTRAL_HINT: Record<Trust, string> = { read: CENTRAL_COMMANDS, ask: CENTRAL_COMMANDS, plan: TRUST_HINT.plan, edit: CENTRAL_COMMANDS, auto: CENTRAL_COMMANDS }
-export const trustOf = (c: { write: string; mode: ChatMode }): Trust => (c.write === 'read' ? 'read' : c.mode)
-export const settingsOf = (v: Trust): ChatSettings => (v === 'read' ? { write: 'read' } : { write: 'notes', mode: v })
 /** ⇧⇥: 다음 맡기는 정도 */
 export const nextTrust = (v: Trust, claude = true): Trust => { const n = TRUSTS[(TRUSTS.indexOf(v) + 1) % TRUSTS.length]!; return n === 'plan' && !claude ? nextTrust(n) : n }
-export const EFFORT_NAME: Record<ChatEffort, string> = { low: t('노력 낮음', 'Low effort'), medium: t('노력 보통', 'Medium effort'), high: t('노력 높음', 'High effort'), xhigh: t('노력 더 높음', 'Extra-high effort'), max: t('노력 최대', 'Max effort') }
-/** 입력란 아래 줄의 짧은 이름 (좁은 패널에서도 한 줄) */
-/** Codex 모델 id 뒤의 깊이 이름 (모르는 깊이는 그대로) */
-export const effortLabel = (suffix: string) => Object.entries(EFFORT_NAME).find(([k]) => k === suffix)?.[1] ?? (suffix ? t(`노력 ${suffix}`, `Effort ${suffix}`) : t('노력 기본', 'Default effort'))
 /** 하나씩 바꿔 권한 이름의 기본값과 다를 때의 이름 */
 export const CUSTOM_NAME = t('직접 정함', 'Custom')
 /** 권한의 아이콘: 좁은 입력란에서는 이름 대신 이것만 보인다 (11/21 사용자 "아이콘을 두어 글을 생략", 한 줄로) */
 const TRUST_ICON: Record<Trust, ReactNode> = { read: Icon.eye, ask: Icon.ask, plan: Icon.list, edit: Icon.pencil, auto: Icon.spark }
-/** 생각 깊이: 막대 of개 가운데 level개가 진하다 (글 없이도 깊이가 보이게) */
-function EffortGauge({ level, of }: { level: number; of: number }) {
-  const w = 14 / of
-  return <svg className="ac-gauge" viewBox="0 0 16 16" aria-hidden>{Array.from({ length: of }, (_, i) => { const h = 4 + (9 * (i + 1)) / of; return <rect key={i} className={i < level ? 'on' : ''} x={1 + i * w} y={14.5 - h} width={Math.max(1.4, w - 1.2)} height={h} rx="0.7" /> })}</svg>
-}
 
 /** custom = 권한 표의 토글을 하나씩 바꿔 이름이 「직접 정함」, auto = 새 대화에 걸 자동 허용 (설정 › 에이전트에서 바꾼 때만, 11/9) */
-export interface Settings { trust: Trust; model: ChatModel; effort: ChatEffort; custom?: boolean; agent: string; auto?: { read: boolean; run: boolean; web: boolean }; /** 이 대화가 도는 Claude · Codex 계정 (11/16), 직접 골랐나 · 대화 종류별 계정을 따르나, 그 종류(없으면 rid에서) */ account?: string; accountBy?: 'pick' | 'kind'; accountRole?: AccountRole }
+export interface Settings { trust: Trust; model: ChatModel; effort: ChatEffort; custom?: boolean; agent: string; auto?: { read: boolean; run: boolean; web: boolean }; /** 이 대화가 도는 Claude · Codex 계정 (11/16), 직접 골랐나 · 대화 종류별 계정을 따르나, 그 종류(없으면 rid에서) */ account?: string; accountBy?: 'pick' | 'kind'; accountRole?: AccountRole; /** 「노트 쓰기 허용」 (명세 112). 스위치가 없는 대화 · 새 대화는 없음 */ noteTools?: boolean }
 
 // ---------- / 명령 ----------
 
@@ -106,26 +102,11 @@ export function sideQuestion(text: string): string | undefined {
   return m?.[2]!.trim() || undefined
 }
 
-export const ATTACH_NAME: Record<AttachKind, string> = { note: t('노트', 'Note'), topic: t('주제', 'Topic'), file: t('파일', 'File'), selection: t('고른 글', 'Selection'), paper: t('문헌', 'Paper'), record: t('기록', 'Record'), connector: t('커넥터', 'Connector'), element: t('화면 요소', 'Screen element'), terminal: t('터미널', 'Terminal'), screen: t('지금 화면', 'Current screen') }
-
 export { ChatQuoteMenu } from './ChatQuote'
 
 // ---------- 노트에서 「에이전트에게」 (고른 글 메뉴) ----------
 
 // ---------- 입력란 ----------
-
-type Menu = { kind: '/' | '@'; start: number; query: string }
-type MenuPick = { key: string; label: string; meta?: string; run(): void }
-
-/** 커서 앞의 / 명령(맨 앞에서만) · @ 붙이기 낱말 */
-export function menuAt(text: string, caret: number): Menu | null {
-  const before = text.slice(0, caret)
-  const m = /(^|\s)([/@])([^\s/@]*)$/.exec(before)
-  if (!m) return null
-  const start = before.length - m[3]!.length - 1
-  if (m[2] === '/' && before.slice(0, start).trim()) return null
-  return { kind: m[2] as '/' | '@', start, query: m[3]! }
-}
 
 const MAX_IMAGE = 5 * 1024 * 1024
 function readImage(f: File): Promise<ImageIn & { name: string }> {
@@ -154,6 +135,9 @@ export function fillDraft(keep: string, text: string) {
   unsent.set(keep, `${had ? `${had}\n\n` : ''}${markdownToBullets(text)}`)
   window.dispatchEvent(new CustomEvent(FILL_DRAFT, { detail: keep }))
 }
+
+/** 같은 대화의 다른 입력란(그림 + 대화 창)에서 쓴 글을 이 대화의 입력란들이 다시 읽게 한다 (창을 닫을 때, PictureChat) */
+export const syncDraft = (keep: string) => window.dispatchEvent(new CustomEvent(FILL_DRAFT, { detail: keep }))
 
 export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, placeholder, fail: outerFail, fill, autoFocus, agentFixed, lead, place, room, noTrust, keep }: {
   rid: string
@@ -191,7 +175,8 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     if (text.trim()) unsent.set(keep, text); else unsent.delete(keep)
   }, [keep, text])
   useEffect(() => {
-    const take = (e: Event) => { const v = keep && e instanceof CustomEvent && e.detail === keep ? unsent.get(keep) : undefined; if (v !== undefined) { setText(v); setCaret(v.length) } }
+    // 없으면 빈 글: 다른 입력란에서 보내 지운 글 (syncDraft)
+    const take = (e: Event) => { const v = keep && e instanceof CustomEvent && e.detail === keep ? unsent.get(keep) ?? '' : undefined; if (v !== undefined) { setText(v); setCaret(v.length) } }
     window.addEventListener(FILL_DRAFT, take)
     return () => window.removeEventListener(FILL_DRAFT, take)
   }, [keep])
@@ -202,10 +187,14 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const [openChip, setOpenChip] = useState<string | null>(null)
   const chips = useRef<HTMLDivElement>(null)
   useDismiss(openChip !== null, chips, () => setOpenChip(null))
+  /** 그림을 더한다. 한 번에 보내는 수를 넘으면 조용히 버리지 않고 알린다 (12/22) */
+  const addPictures = (more: (ImageIn & { name: string; of?: string })[]) => {
+    if (images.length + more.length > CHAT_IMAGES_MAX) setFail(t(`그림은 한 번에 ${CHAT_IMAGES_MAX}장까지입니다. 나머지는 붙이지 않았습니다`, `Up to ${CHAT_IMAGES_MAX} images at a time. The rest were not attached`))
+    setImages((xs) => [...xs, ...more].slice(0, CHAT_IMAGES_MAX))
+  }
   const [autoOff, setAutoOff] = useState(false)
   const [fail, setFail] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [hi, setHi] = useState(0)
   const [closed, setClosed] = useState<number | null>(null)
   const [picking, setPicking] = useState(false)
   // 고른 부위와 보낼 곳 메뉴 (11/30 시안 2절 안 A): 첫 줄은 「열린 대화에 붙이기」
@@ -216,18 +205,21 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   useInbox(rid, (got) => {
     setAttach((a) => [...a, ...got.map((g) => g.a)])
     const ims = got.flatMap((g) => (g.im ? [{ ...g.im, of: attachKey(g.a) }] : []))
-    if (ims.length) setImages((xs) => [...xs, ...ims].slice(0, 4))
+    if (ims.length) addPictures(ims)
     box.current?.focus()
   }, root)
+  // 작업 현황의 물어보기가 이 대화에 붙일 것 (12/23). 대화의 입력란은 keep이 대화 id다
+  useInbox(chatInbox(keep ?? ''), (got) => { setAttach((a) => [...a, ...got.map((g) => g.a).filter((x) => !a.some((y) => attachKey(y) === attachKey(x)))]); box.current?.focus() })
   const autoKey = auto ? `${auto.kind}:${auto.ref}` : ''
   useEffect(() => setAutoOff(false), [autoKey])
   useEffect(() => {
     if (!fill) return
     // 빼 온 글의 「- 」 목록도 친 글처럼 「• 」로 (12/1, ListArea와 같게)
-    if (fill.text !== undefined) { setText(markdownToBullets(fill.text)); setCaret(fill.text.length) }
+    // 적던 글이 있으면 지우지 않고 그 뒤에 붙인다 (fillDraft와 같게, 12/22)
+    if (fill.text !== undefined) { const had = text.trim(), next = `${had ? `${had}\n\n` : ''}${markdownToBullets(fill.text)}`; setText(next); setCaret(next.length) }
     // 기다리던 지시를 고칠 때 붙인 것 · 그림도 함께 돌아온다
     if (fill.attach?.length) setAttach((a) => [...a, ...fill.attach!.filter((x) => !a.some((y) => y.kind === x.kind && y.ref === x.ref && y.text === x.text))])
-    if (fill.images?.length) setImages((xs) => [...xs, ...fill.images!.map((im, i) => ({ ...im, name: im.name || t(`그림 ${i + 1}`, `Image ${i + 1}`) }))].slice(0, 4))
+    if (fill.images?.length) addPictures(fill.images.map((im, i) => ({ ...im, name: im.name || t(`그림 ${i + 1}`, `Image ${i + 1}`) })))
     box.current?.focus()
   }, [fill?.n]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -238,7 +230,9 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const topics = useQuery({ queryKey: qk.topics(rid), queryFn: () => api.research(rid).topics(), enabled: research && menu?.kind === '@' }).data
   // 맥의 Claude Code 스킬 · 커넥터 (10/21 22:40): / 메뉴 · @ 메뉴에 함께 보인다. 이 대화가 받는 저장소 스킬도 (12/5 할 일 32)
   const extras = useQuery({ queryKey: qk.agentExtras(rid), queryFn: () => agentChatsApi.extras(rid), enabled: !!menu, staleTime: 60_000 }).data
-  const tree = useQuery({ queryKey: qk.repoTree(rid), queryFn: () => api.research(rid).repoTree(), enabled: research && menu?.kind === '@' && (menu.query.length >= 2) }).data
+  // 앱 고치기 대화의 @ 파일은 그 대화의 작업 폴더에서 (12/23, appFiles.tsx). 새 대화는 아직 작업 폴더가 없다
+  const chatFiles = useContext(RepoPathContext)?.rid, filesRid = research ? rid : isAppFiles(chatFiles) ? chatFiles : undefined
+  const tree = useQuery({ queryKey: qk.repoTree(filesRid ?? ''), queryFn: () => api.research(filesRid ?? '').repoTree(), enabled: !!filesRid && menu?.kind === '@' && (menu.query.length >= 2) }).data
 
   // 화면 요소 붙이기 (11/18): 피드백 모드와 같은 고르기로 한 곳을 누르면 부위 이름 · 글자와 그 둘레 그림을 붙인다
   const pickElement = async (p: Picked) => {
@@ -293,19 +287,23 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     if (q.length >= 2) for (const f of tree?.files ?? []) if (has(f.path)) out.push({ key: `f:${f.path}`, label: f.path, meta: ATTACH_NAME.file, run: () => addAttach({ kind: 'file', ref: f.path, label: f.path.split('/').pop() ?? f.path }) })
     return out.slice(0, 8)
   })()
-  useEffect(() => setHi(0), [menu?.kind, menu?.query])
+  const caretMenu = useCaretMenu(menu, picks, () => setClosed(menu?.start ?? null))
 
   const addImages = async (files: File[]) => {
     const ok = files.filter((f) => imageType(f))
     if (!ok.length) return false
     if (ok.some((f) => f.size > MAX_IMAGE)) { setFail(t('그림은 한 장에 5MB까지입니다', 'Images can be up to 5 MB each')); return true }
     const read = await Promise.all(ok.map(readImage))
-    setImages((xs) => [...xs, ...read].slice(0, 4))
+    addPictures(read)
     return true
   }
   const onPaste = (e: ClipboardEvent) => {
     const files = [...e.clipboardData.files]
-    if (files.some((f) => f.type.startsWith('image/'))) { e.preventDefault(); void addImages(files) }
+    if (files.some((f) => f.type.startsWith('image/'))) { e.preventDefault(); void addImages(files); return }
+    // 복사한 앱 안 링크는 이름만이 아니라 [이름](#/…)로 (12/23, chatPaste.ts). insertText라 ⌘Z로 되돌린다
+    const plain = e.clipboardData.getData('text/plain')
+    const value = pastedText(plain, linksIn(e.clipboardData.getData('text/html')), (r) => ROUTE_NAME[r.page])
+    if (value !== plain && document.execCommand('insertText', false, value)) e.preventDefault()
   }
   // 끌어 놓기 (12/2): 입력란이 든 대화 칸 어디에 놓아도 붙이기 · 붙여넣기와 같은 길(addImages)로 (chatDrop.ts)
   const dropping = useFileDrop(root, (files) => {
@@ -318,6 +316,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     // 화면에서만 「• 」로 보인 글머리는 마크다운 「- 」로 보낸다
     const v = bulletsToMarkdown(value.trim())
     if (!v || busy) return
+    if (v.length > CHAT_TEXT_MAX) return setFail(t(`글이 너무 깁니다: ${v.length.toLocaleString()}자. 한 번에 ${CHAT_TEXT_MAX.toLocaleString()}자까지 보냅니다`, `The message is too long: ${v.length.toLocaleString()} characters. Up to ${CHAT_TEXT_MAX.toLocaleString()} at a time`))
     setBusy(true); setFail(null)
     try {
       const ok = await onSubmit({ text: v, view: screenLine(), ...(all.length && { attach: all }), ...(images.length && { images: images.map(({ type, data, name }) => ({ type, data, name: name.slice(0, 200) })) }) })
@@ -328,12 +327,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const sendKey = useCmdEnter(() => void submit())
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing) { if (!menu) sendKey.onKeyDown(e); return }
-    if (menu && picks.length) {
-      if (e.key === 'ArrowDown') { e.preventDefault(); setHi((hi + 1) % picks.length); return }
-      if (e.key === 'ArrowUp') { e.preventDefault(); setHi((hi - 1 + picks.length) % picks.length); return }
-      if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); picks[hi]?.run(); return }
-    }
-    if (menu && e.key === 'Escape') { e.preventDefault(); setClosed(menu.start); return }
+    if (caretMenu.onKey(e)) return
     // 목록 줄에서 Enter는 다음 항목, Tab · Shift+Tab은 들여쓰기 · 내어쓰기 (목록 줄이 아니면 Shift+Tab은 허락 단계)
     if (onListKey(e, setText, { bullets: true })) { setCaret(e.currentTarget.selectionStart); return }
     if (e.key === 'Tab' && e.shiftKey && !noTrust && !room?.plain) { e.preventDefault(); onSettings({ trust: nextTrust(settings.trust, isClaude(settings.agent)) }); return }
@@ -352,18 +346,9 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   }
   const stopping = !!onStop && !text.trim()
   const shownFail = fail ?? outerFail
-  const models = useModels(settings.agent)
-  const account = useComposerAccount(settings, rid)
-  const efforts = effortsOf(settings.model, models)
-  const fam = familyOf(settings.model, models)
-  // 생각 깊이 고르기: Claude는 effort 칸, Codex는 모델 id 뒤의 깊이(gpt-…/high). 기본 모델이면 실제로 도는 모델의 깊이를 고르면 그 모델로 바뀐다
-  const variants = (fam.family?.variants.length ? fam.family : fam.real)?.variants ?? []
-  const thinking: { key: string; name: string; on: boolean; pick: Partial<Settings> }[] = variants.length > 1
-    ? variants.map((v) => ({ key: v.value, name: effortLabel(v.suffix), on: settings.model !== 'default' && v.value === settings.model, pick: { model: v.value } }))
-    : efforts.map((m) => ({ key: m, name: EFFORT_NAME[m], on: settings.effort === m, pick: { effort: m } }))
-  const thinkingNow = variants.length > 1 ? (settings.model === 'default' ? t(`${effortLabel(fam.suffix)} (기본)`, `${effortLabel(fam.suffix)} (default)`) : effortLabel(fam.suffix)) : EFFORT_NAME[settings.effort]
 
   const trustName = settings.custom ? CUSTOM_NAME : TRUST_NAME[settings.trust]
+  const notesOn = !!settings.noteTools && settings.trust !== 'read'
 
   /** 첨부 칩 하나: 누르면 위에 펼쳐 보기(그림 · 경로 · 전문), × 는 글이 길어도 늘 보인다 (11/30 피드백 09:23 「첨부」, 시안 1절 안 B) */
   const chip = (id: string, kind: string, label: string, title: string, im: { type: string; data: string } | undefined, remove: () => void) => (
@@ -394,18 +379,8 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         <textarea ref={box} rows={2} value={text} placeholder={placeholder} aria-label={placeholder} autoFocus={autoFocus}
           onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); setClosed(null) }}
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)} onKeyDown={onKey} onCompositionEnd={sendKey.onCompositionEnd} onPaste={onPaste} />
-        {menu && (
-          <div className={`ac-menu${(box.current?.getBoundingClientRect().top ?? 999) < 320 ? ' down' : ''}`} role="listbox" data-ui={menu.kind === '/' ? '명령 메뉴' : '붙이기 메뉴'}>
-            {picks.length
-              ? picks.map((p, i) => (
-                <button key={p.key} role="option" aria-selected={i === hi} className={`ac-menu-item${i === hi ? ' on' : ''}`} onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setHi(i)} onClick={() => p.run()}>
-                  <span className={menu.kind === '/' ? 'mono ac-menu-cmd' : 'ac-menu-label'}>{p.label}</span>
-                  {p.meta && <span className="muted ac-menu-meta">{p.meta}</span>}
-                </button>
-              ))
-              : <div className="muted ac-menu-none">{menu.kind === '@' ? (menu.query ? t('맞는 것이 없습니다', 'Nothing matches') : t('노트 · 주제 · 커넥터 이름을 쓰세요 (파일은 두 글자부터)', 'Type a note, topic or connector name (files from two letters)')) : t('맞는 명령이 없습니다', 'No matching command')}</div>}
-          </div>
-        )}
+        {menu && <CaretMenu box={box} picks={picks} hi={caretMenu.hi} setHi={caretMenu.setHi} command={menu.kind === '/'} ui={menu.kind === '/' ? '명령 메뉴' : '붙이기 메뉴'}
+          none={menu.kind === '@' ? (menu.query ? t('맞는 것이 없습니다', 'Nothing matches') : t('노트 · 주제 · 커넥터 이름을 쓰세요 (파일은 두 글자부터)', 'Type a note, topic or connector name (files from two letters)')) : t('맞는 명령이 없습니다', 'No matching command')} />}
       </div>
       {shownFail && <span className="error-text ac-hint">{shownFail}</span>}{room?.hint(text)}
       {picking && <ElementPicker title={t('화면 고르기', 'Pick on screen')} hint={t('화면 한 곳을 누르면 보낼 곳을 고릅니다 · Esc 취소', 'Click a part of the screen, then choose where it goes · Esc to cancel')}
@@ -430,7 +405,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
             )
             return <>
               {item(Icon.image, t('그림 추가', 'Add images'), () => file.current?.click())}
-              {item(Icon.pdf, research ? t('노트 · 파일 추가', 'Add notes or files') : t('커넥터 추가', 'Add a connector'), () => startToken('@'), '@')}
+              {item(Icon.pdf, research ? t('노트 · 파일 추가', 'Add notes or files') : filesRid ? t('파일 추가', 'Add files') : t('커넥터 추가', 'Add a connector'), () => startToken('@'), '@')}
               {item(Icon.command, t('명령 고르기', 'Pick a command'), () => startToken('/'), '/')}
               {item(Icon.screen, t('지금 화면 추가', 'Add current screen'), () => addAttach({ kind: 'screen', ref: (location.hash || '#/').slice(0, 400), label: (placeOf(document.title).at(-1) ?? t('첫 화면', 'Start')).slice(0, 200), text: screenLine() }))}
               {item(Icon.quote, t('고른 글 추가', 'Add selected text'), () => { if (sel) addAttach({ kind: 'selection', ref: where!.slice(0, 400), label: sel.quote.replace(/\s+/g, ' ').slice(0, 40), text: sel.quote.slice(0, 4000) }) },
@@ -444,13 +419,13 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         <input ref={file} type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden onChange={(e) => { void addImages([...(e.target.files ?? [])]); e.target.value = '' }} />
         {!room?.plain && <>
         {!noTrust && <>
-        <PopButton ui="맡기는 정도" tip={t(`권한: ${trustName} (⇧⇥)`, `Permissions: ${trustName} (⇧⇥)`)} wide label={<><span className="ac-pop-ico" aria-hidden>{settings.custom ? Icon.settings : TRUST_ICON[settings.trust]}</span><span className="ac-pop-text">{trustName} ▾</span></>}>
-          {(close) => TRUSTS.filter((v) => v !== 'plan' || isClaude(settings.agent)).map((v) => (
+        <PopButton ui="맡기는 정도" tip={t(`권한: ${trustName}${notesOn ? ' · 노트 쓰기 허용' : ''} (⇧⇥)`, `Permissions: ${trustName}${notesOn ? ' · note writing allowed' : ''} (⇧⇥)`)} wide label={<><span className="ac-pop-ico" aria-hidden>{settings.custom ? Icon.settings : TRUST_ICON[settings.trust]}</span><span className="ac-pop-text">{trustName}{notesOn && t(' · 노트 쓰기', ' · note writing')} ▾</span></>}>
+          {(close) => <>{TRUSTS.filter((v) => v !== 'plan' || isClaude(settings.agent)).map((v) => (
             <button key={v} role="menuitemradio" aria-checked={settings.trust === v} className={`ac-pop-item${settings.trust === v ? ' on' : ''}`} onClick={() => { close(); onSettings({ trust: v }) }}>
               <span className="ac-pop-check" aria-hidden>{settings.trust === v ? Icon.check : null}</span>
               <span className="ac-pop-what"><span>{TRUST_NAME[v]}</span><span className="muted">{(rid === APP_RID ? APP_HINT : rid === CENTRAL_RID ? CENTRAL_HINT : TRUST_HINT)[v]}</span></span>
             </button>
-          ))}
+          ))}{settings.noteTools !== undefined && <NoteToolsItem on={settings.noteTools} readOnly={settings.trust === 'read'} onChange={(on) => onSettings({ noteTools: on })} />}</>}
         </PopButton>
         {/* 권한 설명은 늘 보이는 줄 대신 ? 툴팁 (10/31 시안 6절). 누르면 소개의 그 절 */}
         <IconButton sm muted className="ac-help" href={href({ page: 'about', part: 'agents', anchor: 'conversations' })} data-ui="권한 설명" aria-label={t('권한 설명', 'About permissions')}
@@ -458,27 +433,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         </>}
         {/* 모델과 생각 깊이는 따로 (11/9 11:07): 왼쪽에서 모델을 고르고, 그 모델이 받는 깊이를 오른쪽에서 */}
         {place}
-        <span className="ac-compose-model">
-        <PopButton ui="모델 고르기" tip={t(`에이전트 · 모델: ${familyName(settings.model, models)}`, `Agent · model: ${familyName(settings.model, models)}`) + (account?.tip ?? '')} label={<><AgentLogo agent={agentOf(settings.agent)} /><span className="ac-pop-text">{familyName(settings.model, models)}</span>{account?.name && <span className="ac-pop-acct muted" data-ui="입력란 계정">{account.name}</span>}<span className="ac-pop-text">▾</span></>}>
-          {(close) => <>
-            <AgentChoices agent={settings.agent} fixed={agentFixed} onPick={(a) => { close(); if (a !== settings.agent) onSettings(agentSwitch(a, settings.trust)) }} />
-            <div className="ac-pop-h">{t('모델', 'Model')}</div>
-            {/* 「기본 모델」은 고르지 않는다 (11/20): 정한 모델로 시작해 여기서 바꾼다 */}
-            {modelFamilies(models).filter((f) => f.base !== 'default').map((f) => {
-              const on = (fam.family?.base ?? '') === f.base
-              const value = pickFamily(f, fam.suffix)
-              return <button key={f.base} role="menuitemradio" aria-checked={on} className={on ? 'on' : ''} onClick={() => { close(); onSettings({ model: value, ...fitEffort(settings.effort, effortsOf(value, models)) }) }}><span className="ac-pop-check" aria-hidden>{on ? Icon.check : null}</span>{f.base === 'default' ? modelName('default', models).replace(/ \(.*\)$/, '') : f.name}</button>
-            })}
-            {/* 계정 (11/16 "계정 전환을 쉽게", 12/1 설정을 따름 · 직접 고름): 이 대화만 다른 계정으로. 다음 차례부터 */}
-            {account && <AccountChoices a={account} onPick={(id) => { close(); if (id) onSettings({ account: id }) }} />}
-          </>}
-        </PopButton>
-        {thinking.length > 0 && (
-          <PopButton ui="생각 고르기" tip={t(`노력: ${thinkingNow}`, `Effort: ${thinkingNow}`)} label={<><EffortGauge level={thinking.findIndex((o) => o.on) + 1} of={thinking.length} /><span className="ac-pop-text">{thinkingNow} ▾</span></>}>
-            {(close) => thinking.map((o) => <button key={o.key} role="menuitemradio" aria-checked={o.on} className={o.on ? 'on' : ''} onClick={() => { close(); onSettings(o.pick) }}><span className="ac-pop-check" aria-hidden>{o.on ? Icon.check : null}</span>{o.name}</button>)}
-          </PopButton>
-        )}
-        </span>
+        <ModelPick settings={settings} rid={rid} fixed={agentFixed} onSettings={onSettings} />
         </>}
         <span className="sp" />
         {stopping

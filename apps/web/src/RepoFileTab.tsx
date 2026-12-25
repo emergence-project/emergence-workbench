@@ -1,13 +1,14 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { stripFrontMatter } from '@rw/core'
 import { api } from './api'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
-import { openedFrom, replaceRecordPath, useRepoFile } from './repoPaths'
+import { openedFrom, replaceRecordPath, repoImageUrl, useRepoFile } from './repoPaths'
 import { monthDay } from './format'
 import { flash } from './flash'
 import { recordWrites } from './useRecordActions'
 import { onWindows, openAppLabel, t } from './i18n'
 import { CodeView } from './CodeView'
+import { WebPage } from './WebPage'
 import type { RepoFile } from './api'
 import { Empty } from './parts/Empty'
 import { Button, TextButton } from './parts/Button'
@@ -65,16 +66,23 @@ export function RepoFileTab({ rid, path }: { rid: string; path: string }) {
   )
 }
 
-/** 파일 내용: 글은 읽기 화면, 코드 · 글 파일은 줄 번호와 문법 색, PDF · 그림은 그대로 (파일 탭과 프로젝트 정보 › 파일이 같이 쓴다) */
+/** 저장소의 마크다운 글: 그림은 그 글의 폴더를 기준으로 찾는다 */
+export function RepoMarkdown({ rid, path, text }: { rid: string; path: string; text: string }) {
+  const options = useMemo(() => ({ image: (src: string) => repoImageUrl(rid, path, src) }), [rid, path])
+  return <div className="page-body"><ObsidianMarkdown text={stripFrontMatter(text)} options={options} /></div>
+}
+
+/** 파일 내용: 글은 읽기 화면, 코드 · 글 파일은 줄 번호와 문법 색, PDF · 그림은 그대로, 웹 쪽은 가둔 틀에 (파일 탭과 프로젝트 정보 › 파일이 같이 쓴다) */
 export function RepoFileBody({ rid, data }: { rid: string; data: RepoFile }) {
   return (<>
     {data.status === 'missing' ? <Empty center>{t(`저장소에 없는 파일입니다: ${data.asked}`, `File not in the repository: ${data.asked}`)}</Empty>
-      : data.kind === 'markdown' && data.text !== undefined ? <div className="page-body"><ObsidianMarkdown text={stripFrontMatter(data.text)} /></div>
+      : data.kind === 'markdown' && data.text !== undefined ? <RepoMarkdown rid={rid} path={data.path} text={data.text} />
         : data.kind === 'text' && data.text !== undefined ? <CodeView path={data.path} text={data.text} />
           : data.kind === 'pdf' && data.status !== 'deleted' ? <iframe className="file-frame" title={data.path} src={api.research(rid).repoFileRawUrl(data.path)} />
             : data.kind === 'image' && data.status !== 'deleted' ? <div className="file-image"><img src={api.research(rid).repoFileRawUrl(data.path)} alt={data.path} /></div>
-              : data.status === 'deleted' ? <Empty center>{t('지운 파일이라 이 종류는 보일 수 없습니다', 'This file was deleted, so this kind of file cannot be shown')}</Empty>
-                : <Empty center>{onWindows ? t('이 종류의 파일은 앱에서 보이지 않습니다. 기본 앱으로 여세요', 'This kind of file is not shown in the app. Open it in the default app') : t('이 종류의 파일은 앱에서 보이지 않습니다. 맥 앱으로 여세요', 'This kind of file is not shown in the app. Open it in the Mac app')}</Empty>}
+              : data.kind === 'html' && data.status !== 'deleted' ? <div className="file-web"><WebPage title={data.path} src={api.research(rid).repoFileFrameUrl(data.path)} /></div>
+                : data.status === 'deleted' ? <Empty center>{t('지운 파일이라 이 종류는 보일 수 없습니다', 'This file was deleted, so this kind of file cannot be shown')}</Empty>
+                  : <Empty center>{onWindows ? t('이 종류의 파일은 앱에서 보이지 않습니다. 기본 앱으로 여세요', 'This kind of file is not shown in the app. Open it in the default app') : t('이 종류의 파일은 앱에서 보이지 않습니다. 맥 앱으로 여세요', 'This kind of file is not shown in the app. Open it in the Mac app')}</Empty>}
     {data.truncated && <p className="muted file-cut">{t('파일이 커서 앞 1MB만 보입니다', 'Large file: showing the first 1 MB')}</p>}
   </>)
 }

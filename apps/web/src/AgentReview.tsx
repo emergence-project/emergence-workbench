@@ -7,7 +7,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { agentChatsApi, api, CENTRAL_RID, type Chat, type ChatItem, type ChatRow, type Reviewer } from './api'
-import { AGENT_NAME, AgentChip, isClaude, useAgentKinds, useAgentPrefs } from './AgentPick'
+import { agentName, AgentChip, useAgentKinds, useAgentPrefs } from './AgentPick'
+import { isClaude } from './agentKind'
 import { AgentLogo } from './agentLogos'
 import { Icon } from './icons'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
@@ -105,7 +106,7 @@ export function ReviewButton({ chat, onError }: { chat: Chat; onError(m: string)
   // 지난 검토는 대화 줄에 카드로 있다: 이 대화 칸에서 마지막 카드로 내린다
   const toLast = () => { const cards = box.current?.closest('.ac-chat')?.querySelectorAll('[data-ui="검토 카드"]'); cards?.[cards.length - 1]?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }
   const items: MoreItem[] = [
-    ...avail.map((a): MoreItem => ({ label: AGENT_NAME[a], lead: <AgentLogo agent={a} />, checked: pick.includes(a), disabled: pick.length === 1 && pick.includes(a), note: pending.has(a) ? t('읽는 중…', 'reading…') : undefined, ui: '검토자 고르기', onClick: () => toggle(a) })),
+    ...avail.map((a): MoreItem => ({ label: agentName(a), lead: <AgentLogo agent={a} />, checked: pick.includes(a), disabled: pick.length === 1 && pick.includes(a), note: pending.has(a) ? t('읽는 중…', 'reading…') : undefined, ui: '검토자 고르기', onClick: () => toggle(a) })),
     { label: t('검토하기', 'Review'), divider: true, disabled: going || pick.every((a) => pending.has(a)), ui: '검토하기', onClick: () => void run(pick) },
     { label: t('지난 검토', 'Past reviews'), note: String(past), disabled: !past, ui: '지난 검토 보기', onClick: toLast },
   ]
@@ -155,7 +156,7 @@ export function ReviewPane({ chat, onError }: { chat: Chat; onError(m: string): 
 export function ReviewCard({ chat, it, onPass, onError }: { chat: Chat; it: Review; onPass?(text: string): void; onError(m: string): void }) {
   const { run } = useRun(chat, onError)
   const pending = it.text === undefined && !it.error
-  const name = AGENT_NAME[it.by]
+  const name = agentName(it.by)
   // 검토자마다 마지막 카드에만 넘기기 · 다시 검토 (여럿이 동시에 검토하면 카드가 검토자마다 하나씩)
   const last = [...chat.items].reverse().find((i) => i.kind === 'review' && i.by === it.by) === it
   const lines = it.text ? reviewLines(it.text) : []
@@ -170,7 +171,7 @@ export function ReviewCard({ chat, it, onPass, onError }: { chat: Chat; it: Revi
   const here = to?.id === chat.id
   const place = (x: PassTarget) => (x.rid === CENTRAL_RID ? t('중앙', 'Central') : short(projects?.find((p) => p.id === x.rid)?.title ?? x.rid, 20))
   // 이름은 다른 곳의 에이전트 이름과 같게 (Claude · Codex · Gemini)
-  const who = (agent: string) => { const f = agentFace(agent); return f.kind ? AGENT_NAME[f.kind] : f.name }
+  const who = (agent: string) => { const f = agentFace(agent); return f.kind ? agentName(f.kind) : f.name }
   const toName = to ? who(to.agent) : ''
   const hand = (x = to) => {
     if (!x || !text) return

@@ -15,7 +15,7 @@ import { flash } from './flash'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { FreshStartButton } from './CentralFresh'
-import { isClaude } from './AgentPick'
+import { isClaude } from './agentKind'
 import { tokensName } from './agentTokens'
 import { barSegments, contextView, partName, pctName, type CtxView } from './chatContext'
 import { Button, TextButton } from './parts/Button'
@@ -57,7 +57,7 @@ export function ChatContext({ chat }: { chat: Chat }) {
   }
   const left = v?.compactAt !== undefined ? Math.max(0, v.compactAt - v.used) : undefined
   const canCompact = claude && !!v && !chat.archived
-  const canFresh = central && !chat.machine && !chat.archived
+  const canFresh = (central || !!chat.main) && !chat.machine && !chat.archived // 주 대화도 중앙과 같은 「새로 시작」 (12/15 사용자)
   const b = v?.breakdown
   return <>
     {v ? <>

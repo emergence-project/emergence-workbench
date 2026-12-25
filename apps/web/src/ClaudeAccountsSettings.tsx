@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { claudeAccountsApi, codexAccountsApi, type AccountKind, type AccountRole, type ClaudeAccountRow, type ClaudeAccounts, type LimitWindow } from './api'
 import type { ConvKind } from '@rw/core'
-import { isClaude } from './AgentPick'
+import { isClaude } from './agentKind'
 import { t } from './i18n'
 import { qk } from './queries'
 

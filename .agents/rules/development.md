@@ -1,19 +1,31 @@
 # Development principles
 
 - These are what an agent that changes the app follows.
+- **Let the agent work long on its own (12/24).** Build the app so that an agent can carry work through to the end by itself. State the goal, and keep formats, hooks and rules to the minimum.
+  - Judge a change first by this question: does it let the agent's work run to the end, or does it make the agent stop and wait for a person?
+  - "Stricter is safer" is not a reason to add a limit, a deadline or a question. Add one only to stop work that cannot be undone or that reaches other people.
 - **The user's words and approval.**
   - A user decision is what the user said in the current conversation. If those words differ from a principle, follow the words and ask whether to change the principle.
   - The agent's reading of the user's words is provisional. Say what you interpreted and what you chose.
   - Within the given direction, the agent decides and goes on by itself. Ask when there is no direction or when principles conflict.
   - When to ask, and what counts as work git cannot undo, follow the core principles (`.agents/rules/working.md`).
+- **The plan is a work spec.** This is how the blueprint of the core principles works in this repository.
+  - Show what was settled as a work spec (a file in `.agents/specs/`, or three lines in the conversation for small work; the format, and the small bugs that need no approval, are in `.agents/specs/README.md`). When the user approves a spec, that also approves the changes within it and the merge of its PR once CI is green. Even for a high-risk PR, do not ask again about the merge at the end (12/9 user decision).
+  - Of the four things to ask about: work or areas not in the spec include high-risk and protected areas, and a result that did not finish as the spec said is a 「높음」 (high) left in a review, or a verdict made lighter (skill `rw-pr`).
+  - Pushing a `claude/*` branch of this app's repository is not work git cannot undo, though the repository is public (it reaches main only through PR review, 12/9 user decision).
+  - Look for grounds also in the decision log (`.agents/decisions.md`). Record what you chose in the work notes in `.agents/notes/`; what the user has to choose goes in 「정할 것」 of the spec.
+  - Of what the user corrects, put each instruction to keep in the future into the decision log: show the user the text first and add only the text they approve (the rules and the format are in that file's header). If it changes an existing decision, edit that decision in place. Add a decision about an app feature to the 「결정」 (decisions) of its About section.
 - **Never changed without permission.** Permission is the user's words telling you to make that change: words in the current conversation, or a work spec the user approved (`.agents/specs/`). A spec's permission covers the text as it stood when approved. A PR that changes these paths records those words in its description on a `허락:` line.
-  - Canonical guide (principles, skills, this list), the About's principles (소개 › 원칙) and the frozen in-app guide: `.agents/rules/`, `.agents/skills/`, `apps/web/src/about/principles/`, `app-guide/`
-  - Top-level work goals, development reference, the folder table, spec rules, the decision log and guide files: `.agents/goals/`, `.agents/reference/`, `.agents/README.md`, `.agents/specs/README.md`, `.agents/decisions.md`, `AGENTS.md`, `CLAUDE.md`
+  - Canonical guide (principles, skills, this list) and the About's principles (소개 › 원칙): `.agents/rules/`, `.agents/skills/`, `apps/web/src/about/principles/`
+  - Top-level work goals, development reference, the folder table, the forms, spec rules, the decision log and guide files: `.agents/goals/`, `.agents/reference/`, `.agents/README.md`, `.agents/forms/README.md`, `.agents/forms/answer.md`, `.agents/forms/question.md`, `.agents/forms/result-report.md`, `.agents/forms/spec.md`, `.agents/forms/field-names.md`, `.agents/specs/README.md`, `.agents/decisions.md`, `AGENTS.md`, `CLAUDE.md`
+  - The four About pages on how the guide reaches agents and how rules are reviewed: `docs/about/agents/agent-guides.md`, `docs/about/agents/central-rules.md`, `docs/about/rules/registry.md`, `docs/about/rules/review.md`
   - CI and check scripts, the ask rules and the skills link: `.github/`, `scripts/ci/`, `.claude/`
   - This Mac's settings (personal repository, user principles) and the app folder: `~/.config/research-workspace/`, `~/.local/share/research-workspace/app/`
   - The manuscript and note text of a real research repository, and the shared library's format. Even when changing them with permission, send the hash you got when reading as `baseHash`, so changes made elsewhere are not overwritten.
+  - The app shows these texts as locked texts (잠긴 글): an agent changes one only with that permission, and the user can change it directly on the app docs screen (앱 문서).
+  - When the user presses 「승인」 or saves a text on that screen, that also counts as permission, for the text shown at that moment.
 - **How to work.**
-  - Before starting work, read `STATUS.md` at the top of the repository (「지금 상황」 and 「할 일」).
+  - Before starting work, read the dev status: `pnpm agent:dev-status`, or the tool `dev_status` in a conversation inside the app.
   - Write conversations, documents and PR titles in Korean, and commit bodies and code in English. AGENTS.md and these rule files are in English (12/12).
   - First read the About section of the file you will change with `pnpm agent:about <file>`. If you change the implementation, update that section in the same PR. If you find an implementation that differs from the About, ask which one is right. Do not say something is implemented only because the About says so.
   - If the About section you will change is still 「옮기기 전」 (not yet moved), move it to the new format this time. The agent drafts the purpose and intent, and asks the user in that conversation when unclear.
@@ -24,4 +36,4 @@
   - Root cause: before fixing, find why it happened, down to the design or habit that allowed it, not only the line that broke.
   - Same cause elsewhere: search the code for other places built the same way and list them.
   - Prevention: fix the cause where it is cheap, and propose a check or test that would catch the same kind of bug next time (a `parts.test.ts` rule, a shot, a CI script).
-  - Write these three lines (`근본 원인:` · `같은 원인:` · `막기:`) in the fix commit's message, the PR description and the feedback answer. When something cannot be checked here (for example a Mac-app-only behaviour), say so.
+  - Write one `근본 원인:` line in the fix commit's message. Add the other places and the check only when there are any (12/22). When something cannot be checked here (for example a Mac-app-only behaviour), say so.

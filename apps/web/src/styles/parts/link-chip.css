@@ -1,0 +1,27 @@
+/* 글 속 링크 (linkMark.tsx · AppLinkText.tsx · repoPaths.tsx, 12/22 사용자 결정 시안 가′ 「비슷한 기능은 비슷한 색」).
+   앱 안 링크는 갈 곳의 색 가족 칩: 소통(대화 · 피드백) 보라 · 연구 글(원고 · 노트 · 작업물) 초록 · 일(지시 · 기록 · 흐름) 호박 · 그 밖 화면 무채색. 저장소 파일은 흰 칩(아래 lc-file).
+   부품 예외: 칩은 밑줄 없이, 가리킬 때만 밑줄. 줄 높이를 늘리지 않게 위아래 여백은 작게 */
+.app-link.link-chip, .memo-path.link-chip { display: inline; padding: 1px var(--sp-1); border-radius: var(--r-xs); text-decoration: none; font-weight: var(--fw-medium); overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+/* 파일 칩은 button이라 줄 높이만큼 커진다: 글 높이로 맞춰 다른 칩과 같은 높이 */
+.memo-path.link-chip { line-height: normal; }
+/* 여는 괄호 + 파일 칩 (repoPaths.tsx ChipHold): 괄호만 앞줄 끝에 남지 않게 한 줄에. 긴 이름은 칩 안에서 줄을 바꾼다. 칩이 되지 않은 코드 글씨는 그대로 */
+.chip-hold:has(> .memo-path) { white-space: nowrap; }
+.chip-hold > .memo-path { max-width: calc(100% - 1.5em); white-space: normal; }
+.link-chip .link-mark { color: inherit; }
+.app-link.link-chip:hover, .memo-path.link-chip:hover, .memo-path.link-chip:focus-visible { text-decoration: underline; text-decoration-color: currentColor; }
+.link-chip.lc-talk { color: var(--chat-chip); background: var(--chat-chip-bg); }
+.link-chip.lc-research { color: var(--lk-research); background: var(--lk-research-bg); }
+.link-chip.lc-work { color: var(--lk-work); background: var(--lk-work-bg); }
+.link-chip.lc-plain { color: var(--text); background: var(--bg-sunken); }
+.link-chip.lc-plain .link-mark { color: var(--text-3); }
+.link-chip.lc-plain:hover .link-mark { color: inherit; }
+/* 노트 · 대화 · 기록 글 속 저장소 파일 (noteRefs.ts · repoPaths.tsx · fileIcons.tsx, 12/23 사용자 결정 시안 note-links-8): 흰 칩에 파일 이름. 색은 종류 기호에만, 쓰임마다 하나 */
+.link-chip.lc-file { color: var(--text); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.link-chip.lc-file.fk-code .link-mark { color: var(--lk-file-code); }
+.link-chip.lc-file.fk-doc .link-mark { color: var(--lk-file-doc); }
+.link-chip.lc-file.fk-result .link-mark { color: var(--lk-file-result); }
+.link-chip.lc-file.fk-other .link-mark { color: var(--text-3); }
+/* 앱 밖(웹 · GitHub PR): 칩이 아니라 파랑 밑줄 글 + 끝의 ↗ (디자인 문서 「앱 안과 밖을 기호로 가른다」) */
+.a.ext-link, .memo-text .memo-link.ext-link { color: var(--lk-ext); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--lk-ext) 45%, transparent); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.a.ext-link:hover, .memo-text .memo-link.ext-link:hover { color: var(--lk-ext); text-decoration-color: currentColor; }
+.ext-link .ext-mark { margin-left: 1px; }

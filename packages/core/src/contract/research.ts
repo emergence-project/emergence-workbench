@@ -99,9 +99,9 @@ export const ProjectIssues = z.object({
   edits: z.record(z.string(), z.number()),
   /** 에이전트가 사용자에게 물은 기록 중 답을 기다리는 것 (10/15) */
   records: z.record(z.string(), z.number()),
-  /** 결정을 기다리는 흐름(workbench/problems/)의 방향 보고 (11/11) */
+  /** 결정을 기다리는 흐름(workbench/problems/)의 방향 보고 (11/11). 흐름이 읽기 전용이 된 뒤(명세 113) 늘 0이다: 옛 화면이 읽으니 한 판 더 두고 지운다 (Parallel Change) */
   problems: z.record(z.string(), z.number()),
-  /** 종결 조건을 통과해 승인만 남은 맡긴 일 (11/23). counts에 넣지 않는다: 레일 · 탭 · 알림은 결정할 것만 센다 */
+  /** 완료 조건을 통과해 승인만 남은 맡긴 일 (11/23). counts에 넣지 않는다: 레일 · 탭 · 알림은 결정할 것만 센다 */
   confirm: z.record(z.string(), z.number()),
   /** 사용자 검토를 기다리는 문서(status in-review 등, 명세 59 덧붙임). 현황 화면 · 기록 칸의 「검토할 문서」와 같은 셈 */
   reviews: z.record(z.string(), z.number()),
@@ -264,6 +264,14 @@ export const AgentRules = z.object({
   files: z.array(z.object({ file: z.string(), text: z.string(), truncated: z.literal(true).optional() }).strict()),
   decisions: z.array(z.object({ file: z.string(), title: z.string(), status: z.string() }).strict()),
 }).strict()
+/** 지침 파일 (명세 126, 서버 guideFiles.ts): 맨 위 AGENTS.md · CLAUDE.md와 workbench/rules/. locked = 머리말의 `locked: true` */
+export const GuideFile = z.object({ file: z.string(), title: z.string(), locked: z.boolean() }).strict()
+export const GuideList = z.object({ files: z.array(GuideFile) }).strict()
+/** GET /researches/:rid/guides/doc: body는 머리말을 뺀 본문, hash는 파일 전체의 것 (고칠 때 baseHash) */
+export const GuideDoc = GuideFile.extend({ body: z.string(), hash: z.string() }).strict()
+/** PUT /researches/:rid/guides/doc · /guides/lock (사용자만) */
+export const GuideBody = z.object({ file: z.string().min(1), body: z.string(), baseHash: z.string() }).strict()
+export const GuideLockBody = z.object({ file: z.string().min(1), locked: z.boolean(), baseHash: z.string() }).strict()
 
 // ---------- 메인 노트 = 원고 · 연구노트 · 계산 노트 (routes/manuscript.ts) ----------
 
@@ -325,6 +333,8 @@ export const AllBodyOnlyResult = z.object({ notes: z.number(), template: z.strin
 // ---------- 지운 노트 (routes/noteTrash.ts) ----------
 
 /** 15일 보관하는 지운 연구노트·계산 노트. from: 원래 있던 곳 (저장소 기준), at·until: 지운 때와 정말 지워지는 때 (ISO) */
+/** 지운 노트를 휴지통에 두는 날 수 (10/4 「15일 보관 후 삭제」). 서버가 until을 이 값으로 셈하고, 화면의 안내 글이 같은 값을 말한다 */
+export const TRASH_DAYS = 15
 export const TrashedNote = z.object({ id: z.string(), name: z.string(), from: z.string(), at: z.string(), until: z.string() }).strict()
 export const TrashList = z.array(TrashedNote)
 export const RestoredNote = z.object({ path: z.string() }).strict()
@@ -351,14 +361,16 @@ export const BibEntry = z.object({
 export const MaterialFile = z.object({ name: z.string(), size: z.number(), mtime: z.number(), kind: z.enum(['pdf', 'slides', 'image', 'other']), bibKey: z.string().optional() }).strict()
 export const MaterialList = z.object({ bib: z.array(BibEntry), files: z.array(MaterialFile) }).strict()
 export const MaterialUploaded = z.object({ name: z.string() }).strict()
-/** 기록 글 속 저장소 경로를 연 결과 (10/19): 적힌 자리 · 옮긴 곳 · 지운 파일(지우기 전 판) · 없음 */
+/** 기록 글 속 저장소 경로를 연 결과 (10/19): 적힌 자리 · 옮긴 곳 · 지운 파일(지우기 전 판) · 없음. short: moved 가운데 옮긴 것이 아니라 앞 폴더를 줄여 적은 것 */
 export const RepoFile = z.object({
   asked: z.string(), path: z.string(),
   status: z.enum(['here', 'moved', 'deleted', 'missing']),
-  at: z.string().optional(), commit: z.string().optional(),
-  kind: z.enum(['markdown', 'text', 'pdf', 'image', 'other']),
+  at: z.string().optional(), commit: z.string().optional(), short: z.boolean().optional(),
+  kind: z.enum(['markdown', 'text', 'pdf', 'image', 'html', 'other']),
   text: z.string().optional(), truncated: z.boolean().optional(),
 }).strict()
+/** 노트에 적힌 커밋 번호 가운데 GitHub에서 열리는 것: 적힌 번호 그대로와 저장소의 웹 주소 (없으면 null) */
+export const RepoCommits = z.object({ web: z.string().nullable(), shas: z.array(z.string()) }).strict()
 /** 프로젝트 정보 › 파일 (10/21): 저장소 파일 목록 · 커밋 안 한 변경 · git으로 읽었는지(아니면 폴더를 훑음) · 너무 많아 자른 것 */
 export const RepoTree = z.object({
   files: z.array(z.object({ path: z.string(), size: z.number() }).strict()),
@@ -442,6 +454,9 @@ export type ProjectInfo = z.infer<typeof ProjectInfo>
 export type InfoSaved = z.infer<typeof InfoSaved>
 export type AgentStatusPreview = z.infer<typeof AgentStatusPreview>
 export type AgentRules = z.infer<typeof AgentRules>
+export type GuideFile = z.infer<typeof GuideFile>
+export type GuideList = z.infer<typeof GuideList>
+export type GuideDoc = z.infer<typeof GuideDoc>
 export type AgentStatusWritten = z.infer<typeof AgentStatusWritten>
 export type ManuscriptPart = z.infer<typeof ManuscriptPart>
 export type NoteState = (typeof NOTE_STATES)[number]
@@ -464,6 +479,7 @@ export type MaterialFile = z.infer<typeof MaterialFile>
 export type MaterialList = z.infer<typeof MaterialList>
 export type MaterialUploaded = z.infer<typeof MaterialUploaded>
 export type RepoFile = z.infer<typeof RepoFile>
+export type RepoCommits = z.infer<typeof RepoCommits>
 export type RepoTree = z.infer<typeof RepoTree>
 export type RepoFileOpen = z.infer<typeof RepoFileOpen>
 export type TopicList = z.infer<typeof TopicList>

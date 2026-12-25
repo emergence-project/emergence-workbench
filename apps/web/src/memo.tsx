@@ -1,49 +1,50 @@
-import { JOURNAL_LABEL, parseInline, parseMemo, RESEARCH_TARGET, type Inline, type JournalEntry, type MemoBlock } from '@rw/core'
+import { parseInline, parseMemo, type Inline, type MemoBlock } from '@rw/core'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CodeBlock } from './CodeBlock'
-import { journalWhen } from './format'
-import { go } from './router'
 import { ListArea } from './parts/ListArea'
 import { SendBox } from './parts/SendArea'
-import { Icon } from './icons'
-import { askConfirm } from './askText'
-import { journalDeletePrompt, journalEntryActions } from './journalActions'
-import { isNoteTarget, journalTargetRoute, type NoteOf } from './journalTargets'
-import { shown, t } from './i18n'
-import { journalTextLabel } from './recordLabels'
-import { looksLikeRepoPath, RepoPathContext } from './repoPaths'
+import { t } from './i18n'
+import { splitLine } from './fileIcons'
+import { ChipHold, looksLikeRepoPath, splitOpening, textPaths, TextPathsContext } from './repoPaths'
 import { textLinks } from './textLinks'
-import { AppLinkCode, AppLinkText, MdLink } from './AppLinkText'
+import { AppLinkCode, AppLinkText, MdLink, WebLink } from './AppLinkText'
 import { draftMap } from './unsent'
-import { EmptyBox } from './parts/Empty'
-import { IconButton, TextButton } from './parts/Button'
-export { isNoteTarget } from './journalTargets'
+import { TextButton } from './parts/Button'
+import { TitleText } from './parts/cardParts'
 export { AppLinkProvider } from './AppLinkText'
 
-/** 글 속 주소(https://…)는 새 창으로 여는 링크로, 나머지는 그대로 (앱 안 링크 포함). 메모 본문 밖의 한 줄 글도 이것을 쓴다 */
+/** 글 속 주소(https://…)는 새 창으로 여는 링크로(대화의 논문 주소는 앱의 논문 화면으로), 나머지는 그대로 (앱 안 링크 포함). 메모 본문 밖의 한 줄 글도 이것을 쓴다 */
 export function LinkText({ text }: { text: string }) {
   return <>{textLinks(text).map((x, j) => x.kind === 'url'
-    ? <TextButton key={j} className="memo-link" href={x.text} target="_blank" rel="noreferrer noopener">{x.text}</TextButton>
+    ? <WebLink key={j} to={x.text} name={x.text}>{x.text}</WebLink>
     : <AppLinkText key={j} text={x.text} />)}</>
 }
 
-function InlineText({ parts }: { parts: Inline[] }) {
+/** inLink: 웹 링크의 이름 속. 번호 · 대화 id · 피드백 키 · 주소를 다시 링크로 만들지 않는다 (링크 하나에 ↗ 하나, 12/23 피드백 15:56) */
+function InlineText({ parts, inLink }: { parts: Inline[]; inLink?: boolean }) {
+  // `경로` · [이름](경로) 바로 앞의 여는 괄호는 그 칩과 묶어 그린다 (ChipHold)
+  const opening = (i: number) => {
+    const p = parts[i], next = parts[i + 1]
+    const path = next?.kind === 'code' ? splitLine(next.text).path : next?.kind === 'link' ? next.href : ''
+    return !inLink && p?.kind === 'text' && looksLikeRepoPath(path.replace(/^\//, '')) ? splitOpening(p.text)[1] : ''
+  }
   return <>{parts.map((p, i) => {
+    const held = opening(i - 1)
+    if (held) return <ChipHold key={i} opening={held}><InlineText parts={[p]} /></ChipHold>
     switch (p.kind) {
       case 'math': return <span key={i} className={p.display ? 'memo-math-block' : undefined} dangerouslySetInnerHTML={{ __html: katex.renderToString(p.tex, { throwOnError: false, displayMode: !!p.display }) }} />
       case 'bold': return <strong key={i}>{p.text}</strong>
-      case 'code': return <AppLinkCode key={i} text={p.text} />
+      case 'code': return inLink ? <code key={i} className="memo-code">{p.text}</code> : <AppLinkCode key={i} text={p.text} />
       // 앱 안 링크 · 저장소 경로 링크의 이름은 코드 글씨로 그리지 않는다 (기호 + 밑줄 글로 코드와 가름, 12/2 피드백 19:13)
-      case 'link': { const name = p.text.replace(/`/g, ''); return <MdLink key={i} to={p.href} name={name}>{p.href.startsWith('#/') || looksLikeRepoPath(p.href) ? name : <InlineText parts={parseInline(p.text)} />}</MdLink> }
-      default: return <span key={i}><LinkText text={p.text} /></span>
+      case 'link': { const name = p.text.replace(/`/g, ''); return <MdLink key={i} to={p.href} name={name}>{p.href.startsWith('#/') || looksLikeRepoPath(p.href) ? <TitleText text={name} /> : <InlineText parts={parseInline(p.text)} inLink={/^https?:\/\//.test(p.href)} />}</MdLink> }
+      default: return <span key={i}>{inLink ? p.text : <LinkText text={p.text.slice(0, p.text.length - opening(i).length)} />}</span>
     }
   })}</>
 }
 
 /** 같은 이름의 줄 단추를 가려 부르게 이름 뒤에 붙이는 글 (도구·화면 읽기 프로그램용) */
-const short = (t: string) => { const x = t.replace(/\s+/g, ' ').trim(); return x.length > 40 ? `${x.slice(0, 40)}…` : x }
 
 /** 칸이 이만큼 넘는 표는 칸 안에서 줄을 바꾸지 않고 옆으로 넘긴다 (한 칸이 몇 글자 폭이 되지 않게) */
 const MANY_COLUMNS = 6
@@ -75,7 +76,8 @@ function MemoBlockView({ b }: { b: MemoBlock }) {
 /** 메모 본문: 제목(#)·목록(-, *, 1.)·굵게·코드·코드 블록·수식·표·인용(>)·링크를 그린다 */
 export function MemoText({ text }: { text: string }) {
   const blocks = useMemo(() => parseMemo(text), [text])
-  return <div className="memo-text">{blocks.map((b, i) => <MemoBlockView key={i} b={b} />)}</div>
+  const paths = useMemo(() => textPaths(text), [text])
+  return <TextPathsContext.Provider value={paths}><div className="memo-text">{blocks.map((b, i) => <MemoBlockView key={i} b={b} />)}</div></TextPathsContext.Provider>
 }
 
 /** 메모 입력칸. 빠른 메모 창과 메모 탭이 함께 쓴다 */
@@ -137,12 +139,6 @@ export function MemoComposer({ target, targetLabel, autoFocus, compact, keepDraf
   )
 }
 
-/**
- * 메모·할 일이 붙은 곳: 옛 블록 노트 id(같은 이름의 노트), 연구 전체(RESEARCH_TARGET), 또는 TeX·Markdown 노트 파일.
- */
-export const targetTitle = (target: string, noteOf: NoteOf) => isNoteTarget(target) ? target.split('/').pop()! : noteOf(target)?.title ?? target
-export const openTarget = (rid: string, target: string, noteOf: NoteOf) => go(journalTargetRoute(rid, target, noteOf))
-
 /** 화면 아래쪽에 뜨는 빠른 메모 창 */
 export function QuickMemo({ target, targetLabel, onClose, onSave }: {
   target: string; targetLabel: string; onClose(): void; onSave(kind: 'memo' | 'todo', text: string, target: string): Promise<void>
@@ -154,71 +150,6 @@ export function QuickMemo({ target, targetLabel, onClose, onSave }: {
         <MemoComposer autoFocus keepDraft target={target} targetLabel={targetLabel} onEscape={onClose}
           onSave={async (k, t, g) => { await onSave(k, t, g); onClose() }} />
       </div>
-    </div>
-  )
-}
-
-/** 일지를 날짜별로. 메모·할 일은 고치기·지우기, 완료 기록은 지우기만 한다. */
-export function MemoList({ entries, rid, noteOf, onToggle, onEdit, onDelete, hideTodoKind = false, empty }: {
-  entries: JournalEntry[]
-  rid: string
-  noteOf: NoteOf
-  onToggle(e: JournalEntry): void
-  onEdit?(e: JournalEntry, text: string): Promise<void>
-  onDelete?(e: JournalEntry): void
-  hideTodoKind?: boolean
-  empty: string
-}) {
-  if (entries.length === 0) return <EmptyBox center className="memo-empty">{empty}</EmptyBox>
-  const links = new Map<string, number>()
-  for (const entry of entries) if (entry.link) links.set(entry.link, (links.get(entry.link) ?? 0) + 1)
-  let day = ''
-  // 일지 메모 글 속 저장소 경로도 링크로 (10/19). 기록이 아니라 "경로 고치기"는 없다
-  return (
-    <RepoPathContext.Provider value={{ rid }}>
-      {entries.map((e) => {
-        const head = e.date !== day ? (day = e.date, <div key={`d-${e.date}`} className="memo-day" data-ui="날짜">{journalWhen(e.date, '').trim() || e.date}</div>) : null
-        const key = e.link && links.get(e.link) === 1 ? `linked:${e.link}` : `position:${e.date}:${e.index}`
-        return <Fragment key={key}>{head}<MemoItem key="entry" e={e} rid={rid} noteOf={noteOf} onToggle={onToggle} onEdit={onEdit} onDelete={onDelete} hideTodoKind={hideTodoKind} /></Fragment>
-      })}
-    </RepoPathContext.Provider>
-  )
-}
-
-function MemoItem({ e, rid, noteOf, onToggle, onEdit, onDelete, hideTodoKind }: {
-  e: JournalEntry; rid: string; noteOf: NoteOf; onToggle(e: JournalEntry): void
-  onEdit?(e: JournalEntry, text: string): Promise<void>; onDelete?(e: JournalEntry): void
-  hideTodoKind: boolean
-}) {
-  const [draft, setDraft] = useState<string | null>(null)
-  const { editable, deletable } = journalEntryActions(e.kind)
-  const save = () => {
-    if (draft === null || !onEdit) return
-    if (!draft.trim() || draft.trim() === e.text) return setDraft(null)
-    onEdit(e, draft).then(() => setDraft(null)).catch(() => undefined)
-  }
-  return (
-    <div className={`memo-item${e.done ? ' is-done' : ''}`} data-ui="메모 항목" data-todo-key={e.kind === 'todo' ? `${e.date}-${e.index}` : undefined}>
-      {e.kind === 'todo'
-        ? <button className={`mi-icon todo${e.done ? ' done' : ''}`} aria-label={`${e.done ? t('할 일 되돌리기', 'Mark to-do undone') : t('할 일 완료', 'Complete to-do')}: ${short(e.text)}`} onClick={() => onToggle(e)}>{e.done && Icon.check}</button>
-        : <span className={`mi-icon ${e.kind === 'status' ? 'status' : 'note'}`} />}
-      <SendBox onSend={() => { if (draft !== null) save() }} onKeyDown={(ev) => { if (draft !== null && ev.key === 'Escape') setDraft(null) }}>
-        {draft !== null
-          ? <ListArea className="mi-edit" autoFocus value={draft} rows={Math.min(8, draft.split('\n').length + 1)} onText={setDraft} />
-          : <div className="mi-text"><MemoText text={journalTextLabel(e.text)} /></div>}
-        <div className="mi-meta" data-ui="시각·붙은 곳">
-          <span>
-            {e.time} · {e.target === RESEARCH_TARGET ? t('이 프로젝트', 'This project') : <TextButton type="button" onClick={() => openTarget(rid, e.target, noteOf)}>{targetTitle(e.target, noteOf)}</TextButton>}
-            {e.kind !== 'memo' && !(e.kind === 'todo' && hideTodoKind) && ` · ${shown(JOURNAL_LABEL[e.kind])}`}
-          </span>
-          {draft !== null && editable && onEdit
-            ? <span className="mi-actions"><TextButton inherit onClick={save}>{t('저장', 'Save')}</TextButton><TextButton inherit onClick={() => setDraft(null)}>{t('취소', 'Cancel')}</TextButton></span>
-            : ((editable && onEdit) || (deletable && onDelete)) && <span className="mi-actions icons" data-ui="고치기·지우기">
-                {editable && onEdit && <IconButton sm muted data-tip={t('수정', 'Edit')} aria-label={`${t('수정', 'Edit')}: ${short(e.text)}`} onClick={() => setDraft(e.text)}>{Icon.pencil}</IconButton>}
-                {deletable && onDelete && <IconButton sm muted data-tip={t('삭제', 'Delete')} aria-label={`${t('삭제', 'Delete')}: ${short(e.text)}`} onClick={() => void askConfirm(journalDeletePrompt(e)).then((y) => { if (y) onDelete(e) })}>{Icon.trash}</IconButton>}
-              </span>}
-        </div>
-      </SendBox>
     </div>
   )
 }

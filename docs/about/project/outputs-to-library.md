@@ -25,7 +25,7 @@ code:
 - 같은 파일 이름의 공용 그림이 다른 곳에서 왔거나 가져온 곳이 없으면, 앱은 가져오지 않고 다른 파일 이름을 고르게 합니다. 작업물 하나는 공용 그림 하나로만 가져옵니다.
 - 가져온 작업물의 카드에는 「가져옴」 태그가 붙습니다. 가져온 뒤 새 판이 나오면 「새 버전 있음」이 붙고, 메뉴의 「공용 그림 바꾸기」가 그 공용 그림 파일을 새 판으로 바꾸고 `from`의 판을 고칩니다. 새 판이 없으면 「공용 그림 바꾸기」는 꺼져 있습니다.
 - 가져와도 작업물의 상태는 바뀌지 않습니다. 노트나 개념노트가 가져온 공용 그림을 넣으면, 노트마다 하나씩 그 작업물의 쓰임으로 셉니다. 이 쓰임도 보관 · 삭제를 막습니다.
-- 작업물 정보 패널의 「근거 사용처」는 이 쓰임을 「공용 그림 「이름」(으)로 씀」 아래에 노트 태그로 모읍니다. 옆의 「그림 열기」는 라이브러리에서 그 공용 그림을 엽니다.
+- 작업물 정보 패널의 「사용처」는 이 쓰임을 「공용 그림 「이름」(으)로 씀」 아래에 노트 태그로 모읍니다. 옆의 「그림 열기」는 라이브러리에서 그 공용 그림을 엽니다.
 - 개념노트는 지식의 「새 개념노트」로 만듭니다. 작업물에서 개념노트를 만드는 길은 없습니다.
 ### 목적
 - 한 프로젝트에서 나온 그림이 다음 연구의 출발점이 되어야 합니다.
@@ -57,7 +57,7 @@ code:
 - If a shared figure with the same file name came from somewhere else or has no origin, the app does not import and asks for another file name. One output is imported as one shared figure only.
 - The card of an imported output carries an "Imported" tag. When a newer version comes after the import it carries "Newer version", and "Replace shared figure" in the menu replaces that shared figure's file with the new version and updates the version in `from`. Without a newer version, "Replace shared figure" is off.
 - Importing does not change the output's state. When a note or concept note embeds the imported shared figure, each such note counts as one use of the output. These uses also block archiving and deleting.
-- "Used as evidence in" in the output's Info panel groups these uses under "Used as shared figure "name"" as note tags. "Open figure" next to it opens that shared figure in the library.
+- "Used in" in the output's Info panel groups these uses under "Used as shared figure "name"" as note tags. "Open figure" next to it opens that shared figure in the library.
 - Concept notes are made with "New concept note" in Knowledge. There is no way to make a concept note from an output.
 ### Purpose
 - Figures from one project should become the starting point of the next research.

@@ -4,8 +4,9 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import YAML from 'yaml'
 import { BRIEF_MAX } from '@rw/core/plugins/flow'
-import { fingerprint, headCommit } from './problemFiles.js'
+import { changedSince, fingerprint, fingerprints, headCommit } from './problemFiles.js'
 import { nextAttemptId, parseAttempt, parseClaim, parseProblem, problemSlug, reportAttempt } from './problems.js'
+import { problemWriter } from './problemWriter.testkit.js'
 import { Workbench } from './workbench.js'
 import { R, app, repo, useSampleApp } from './testkit.js'
 
@@ -14,7 +15,9 @@ const P = `${R}/problems`
 const CLAUDE = { 'x-rw-agent': 'claude-code' }
 const CODEX = { 'x-rw-agent': 'codex' }
 type Headers = Record<string, string>
-const call = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object, headers: Headers = {}) => app.inject({ method, url, headers, ...(payload && { payload }) })
+// 앱은 흐름을 읽기만 한다 (명세 113). 쓰는 규칙은 `pnpm agent:problem`이 아직 쓰므로 시험용 쓰기 길로 본다
+let writer: ReturnType<typeof problemWriter> | undefined
+const call = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object, headers: Headers = {}) => (method === 'GET' ? app : writer ??= problemWriter(repo)).inject({ method, url, headers, ...(payload && { payload }) })
 const ok = async (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object, headers: Headers = {}) => {
   const r = await call(method, url, payload, headers)
   expect(r.statusCode, r.body).toBe(200)
@@ -295,6 +298,23 @@ describe('flows: question, claims and attempts (workbench/problems/)', () => {
     fs.rmSync(top, { recursive: true, force: true })
   })
 
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('옛 흐름의 지문: 300개를 넘은 폴더 · 읽기 권한 없음은 바뀜으로 세지 않고, 없음과 섞지 않는다 (명세 107)', () => {
+    const top = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-print-'))
+    fs.mkdirSync(path.join(top, 'many'))
+    for (let i = 0; i < 300; i++) fs.writeFileSync(path.join(top, 'many', `${i}.txt`), 'x')
+    fs.writeFileSync(path.join(top, 'a.txt'), 'a')
+    const marks = fingerprints(top, ['many', 'a.txt'])
+    expect(marks['a.txt']).toBe('ca978112ca1b')
+    expect(changedSince(top, marks)).toEqual([])
+    fs.writeFileSync(path.join(top, 'many', '300.txt'), 'x')
+    fs.chmodSync(path.join(top, 'a.txt'), 0); fs.utimesSync(path.join(top, 'a.txt'), 1, 1)
+    expect(fingerprint(top, 'a.txt')).toBeUndefined()
+    expect(changedSince(top, marks)).toEqual([])
+    fs.rmSync(path.join(top, 'a.txt'))
+    expect(changedSince(top, marks)).toEqual(['a.txt'])
+    fs.rmSync(top, { recursive: true, force: true })
+  })
+
   it('stops at the limit until the user decides on a direction report', async () => {
     const { id, hash } = await opened('Does the limit stop the run?')
     const { problem: small } = await ok('PATCH', `${P}/${id}`, { baseHash: hash, set: { limit: 2 } })
@@ -337,8 +357,8 @@ describe('flows: question, claims and attempts (workbench/problems/)', () => {
     expect(a).toMatchObject({ used: 0, confirm: 1 })
     expect(a.claims[0]).toMatchObject({ id: '1', state: 'candidate', unconfirmed: true, when: '2026-10-12' })
     expect((await ok('GET', P)).problems.find((x: { id: string }) => x.id === id).confirm).toBe(1)
-    // 레일 프로젝트 수(research-issues)도 사이드바 흐름 줄처럼 확인할 지난 일을 센다 (flowTurns 한 계산, 12/2)
-    expect((await ok('GET', '/api/research-issues')).problems['sample-research']).toBe(1)
+    // 답할 수 없으니 내 차례로 세지 않는다 (명세 113 C6)
+    expect((await ok('GET', '/api/research-issues')).problems['sample-research'] ?? 0).toBe(0)
     expect(YAML.parse(fs.readFileSync(file(id, 'a.yaml'), 'utf8'))).toMatchObject({ origin: 'past', when: '2026-10-12', claim: '1' })
     expect((await ok('GET', `${P}/${id}/brief`)).markdown).toContain('확인 대기 지난 일')
     // 에이전트는 성립 · 폐기를 정하지도, 확인하지도 못한다 (다른 에이전트도)

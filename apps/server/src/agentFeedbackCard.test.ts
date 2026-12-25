@@ -70,6 +70,26 @@ describe('피드백 카드: 올리기 전에는 쓰지 않는다', () => {
     expect(row.wait).toBeUndefined()
   })
 
+  it('카드를 연 대화는 답 전에만 고치거나 거둔다 (feedback_revise, 12/14): 파일에는 쓰지 않는다', async () => {
+    const s = await setup()
+    const card = (await s.ask('홈', '엉망인 글')).json().card as string
+    const revise = (b: Record<string, unknown>) => s.app.inject({ method: 'POST', url: '/api/agent-central/feedback/revise', payload: { card, ...b } })
+    expect((await revise({ text: '고친 글', kind: '제안' })).statusCode).toBe(200)
+    expect((await s.cards())[0]).toMatchObject({ fb: { kind: '제안', target: '홈', text: '고친 글' }, revised: true })
+    expect((await s.cards())[0]!.answer).toBeUndefined()
+    expect((await revise({ target: '홈 #2' })).statusCode).toBe(400)
+    expect((await revise({ withdraw: true })).statusCode).toBe(200)
+    expect((await s.cards())[0]).toMatchObject({ answer: 'withdrawn' })
+    expect(s.dayFiles()).toEqual([])
+    expect(await s.chatOf(s.central)).not.toHaveProperty('waiting')
+    // 거둔 카드 · 사용자가 답한 카드는 다시 고치지 못하고, 사용자도 거둔 카드는 올리지 못한다
+    expect((await revise({ text: '또' })).statusCode).toBe(409)
+    expect((await s.answer(card, 'file')).statusCode).toBe(409)
+    const second = (await s.ask('설정')).json().card as string
+    expect((await s.answer(second, 'drop')).statusCode).toBe(200)
+    expect((await s.app.inject({ method: 'POST', url: '/api/agent-central/feedback/revise', payload: { card: second, text: 'x' } })).statusCode).toBe(409)
+  })
+
   it('올리지 않기: 파일에 아무것도 없고 카드는 닫힌다', async () => {
     const s = await setup()
     const card = (await s.ask('홈')).json().card as string

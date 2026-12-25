@@ -29,7 +29,8 @@
 .room-to .room-who b { font-weight: var(--fw-medium); color: var(--text-2); }
 /* 2단계 판정 (11/20, 시안 R88teWLKuf7DgokaYQA61n): 판정 칩 · 입장 바꿈 · 판정 기록 */
 .verdict-chip { margin-left: auto; flex: none; display: inline-flex; align-items: center; padding: 0 var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-2); white-space: nowrap; }
-.verdict-chip.split { border-color: var(--s-caution); color: var(--s-caution); }
+/* 의견이 갈린 판정 모음은 주의 태그 (명세 107 C9) */
+.verdict-tally { margin-left: auto; margin-right: 0; flex: none; }
 .verdict-stance { margin-left: auto; font-size: var(--fs-xs); color: var(--s-caution); white-space: nowrap; }
 .verdict-stance + .verdict-chip { margin-left: 0; }
 .verdict-log { display: flex; flex-direction: column; }
@@ -56,7 +57,7 @@
 .debate-line { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .debate-line .debate-tag { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--text-2); }
 .debate-line .debate-q { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.debate-line .verdict-chip { margin-left: 0; }
+.debate-line .verdict-chip, .debate-line .verdict-tally { margin-left: 0; }
 .debate-line .debate-state { flex: none; font-size: var(--fs-xs); white-space: nowrap; }
 .debate-line .a { flex: none; }
 .debate-seats { display: flex; flex-direction: column; margin-top: var(--sp-1); padding-top: var(--sp-1); border-top: 1px solid var(--line); }

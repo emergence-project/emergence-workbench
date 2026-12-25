@@ -10,12 +10,13 @@ goal:
   ko: 사용자는 저장소의 모든 파일을 한 나무에서 찾아 앱 안에서 바로 읽는다.
   en: The user finds every file of the repository in one tree and reads it right in the app.
 summary:
-  ko: 저장소의 모든 파일을 왼쪽 사이드바 「파일」 탭의 나무 한 곳에서 보고, 누르면 읽기 전용 탭으로 엽니다. 고치려면 맥 앱으로 엽니다.
-  en: Shows every file of the repository in one tree, the Files tab of the left sidebar, and opens a file as a read-only tab. To edit, open it in a Mac app.
+  ko: 저장소의 모든 파일을 왼쪽 사이드바의 파일 나무(머리줄 ⋯ › 「파일」) 한 곳에서 보고, 누르면 읽기 전용 탭으로 엽니다. 고치려면 맥 앱으로 엽니다.
+  en: Shows every file of the repository in one tree in the left sidebar (⋯ › Files in its header), and opens a file as a read-only tab. To edit, open it in a Mac app.
 code:
   - apps/web/src/FilesPage.tsx
   - apps/web/src/FileTree.tsx
   - apps/web/src/RepoFileTab.tsx
+  - apps/web/src/WebPage.tsx
   - apps/web/src/repoPaths.tsx
   - apps/server/src/repoFiles.ts
   - apps/server/src/routes/files.ts
@@ -24,12 +25,14 @@ code:
   - apps/web/src/CodeView.tsx
 ---
 <!-- ko -->
-- 폴더 나무는 왼쪽 사이드바의 「파일」 탭 한 곳에만 있습니다(10/29). git이 추적하는 파일과 새 파일을 보이고, git이 아닌 폴더는 폴더를 훑어 보입니다.
-- 어느 화면에서든 그 탭을 엽니다. 저장소 쪽을 열면 저장소의 상태와 함께 그 탭이 보입니다(10/28). 지금 연 파일(노트 · 파일 탭 포함)이 골라져 있고 그 위 폴더는 펼쳐집니다.
-- 파일을 누르면 본문 위에 탭으로 쌓이고, 탭은 프로젝트마다 기억합니다. Markdown은 글로, 코드 · 글 파일은 줄 번호와 문법 색으로, PDF · 그림은 그대로 바로 보입니다.
-- 폴더 옆 말은 앱에서 그것이 무엇인지(앱 기록 · 주제 · 노트 · 흐름 · 기록 · 지시 · 규칙 · 참고문헌 · 자료 등)를 보이고, 주황 점은 커밋 안 한 변경입니다. 파일 이름으로 찾습니다.
+- 파일 나무는 프로젝트의 왼쪽 사이드바 한 곳에만 있습니다. 사이드바 머리줄의 ⋯에서 「파일」을 고르면 보이고, 다시 고르면 목록으로 돌아갑니다(11/30). 나무를 보는 동안 머리줄에 「파일」이라고 적힙니다(12/23). 사이드바를 접고 저장소 쪽을 열면 나무가 본문 왼쪽에 옵니다.
+- git이 추적하는 파일과 새 파일을 보이고, git이 아닌 폴더는 폴더를 훑어 보입니다. 이름이 길어 잘린 줄은 마우스를 올리면 전체 경로가 보입니다.
+- 프로젝트의 어느 화면에서든 파일 나무를 엽니다. 저장소 쪽을 열면 저장소의 상태와 함께 나무가 보입니다(10/28). 지금 연 파일(노트 · 파일 탭 포함)이 골라져 있고 그 위 폴더는 펼쳐집니다.
+- 파일을 누르면 본문 위에 탭으로 쌓이고, 탭은 프로젝트마다 기억합니다. Markdown은 글로, 코드 · 글 파일은 줄 번호와 문법 색으로, PDF · 그림은 그대로 바로 보입니다. 웹 쪽(html)은 작업물 탭과 같은 가둔 틀에서 보입니다. 스크립트는 돌지만, 쪽이 따로 불러오는 파일(옆의 그림 · 스타일 파일, 바깥 주소)은 보이지 않습니다. 그런 쪽은 기본 앱(브라우저)으로 엽니다.
+- 폴더 옆 말은 앱에서 그것이 무엇인지(앱 기록 · 주제 · 노트 · 흐름 · 기록 · 작업 · 규칙 · 참고문헌 · 자료 등)를 보이고, 주황 점은 커밋 안 한 변경입니다. 파일 이름으로 찾습니다.
 - 앱이 아는 파일은 「…에서 보기」로 그 화면에 갑니다.
-- 파일 탭은 읽기 전용입니다. 수정 · 옮기기 · 삭제는 없고, 고치려면 「맥 앱으로 열기」를 씁니다.
+- 파일 줄의 ⋯ 메뉴와 나무 모양은 [앱 문서](#/about/settings/app-docs)의 「모든 파일」과 같은 부품입니다.
+- 파일 탭은 읽기 전용입니다. 수정 · 옮기기 · 삭제는 없고, 고치려면 「맥 앱으로 열기」를 씁니다. 지침 파일(`AGENTS.md` · `CLAUDE.md` · `workbench/rules/`)의 탭만 그 자리에서 고치고 잠급니다([규칙](#/about/project/rules)).
 ### 목적
 - 앱이 화면으로 보이지 않는 파일도 저장소에 있고, 그 파일을 앱을 떠나지 않고 찾아 읽고 싶습니다.
 ### 의도
@@ -38,12 +41,12 @@ code:
 - 사용자는 파일 나무와 파일 탭을 실제 연구에 쓴다.
 - 사용자는 어느 화면에서든 지금 연 파일의 자리를 나무에서 본다.
 ### 범위 밖
-- 파일 탭에서 수정 · 옮기기 · 삭제를 하지 않습니다. 고치려면 맥 앱으로 엽니다.
+- 파일 탭에서 수정 · 옮기기 · 삭제를 하지 않습니다. 고치려면 맥 앱으로 엽니다. 지침 파일의 수정만 예외입니다.
 ### 중단 조건
 - 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 지킬 것
-- 파일 나무는 「파일」 탭 한 곳에만 둡니다.
-- 파일 탭은 읽기 전용입니다.
+- 파일 나무는 왼쪽 사이드바의 「파일」 보기 한 곳에만 둡니다.
+- 파일 탭은 읽기 전용입니다(지침 파일은 예외).
 ### 결정
 - **프로젝트 정보에 파일을 두고, 저장소 파일을 나무로 보고 읽는다.** (2026-10-21)
   - 출처: #228
@@ -51,14 +54,19 @@ code:
   - 출처: #287
 - **왼쪽 사이드바를 프로젝트 · 파일 · 목차 세 탭으로 나누고, 파일 나무는 「파일」 탭 한 곳에만 둔다.** (2026-10-29)
   - 출처: #309
+- **「파일」을 탭에서 머리줄의 ⋯ 메뉴로 옮긴다. 파일 나무를 한 곳에만 두는 것은 그대로다.** (2026-11-30)
+  - 까닭: 머리줄에는 주 행동 하나와 목록 · 목차만 늘 두고, 나머지는 ⋯에 둔다.
+  - 출처: #845
 
 <!-- en -->
-- The folder tree lives in one place only, the left sidebar's Files tab (10/29). It shows files tracked by git plus new ones, and for a folder that is not a git repository it scans the folder.
-- The user opens that tab from any screen. Opening the Repository page shows the tab together with the repository's state (10/28). The file the user has open (including a note or a file tab) is selected and its folders are expanded.
-- Clicking a file stacks it as a tab above the page, and tabs are remembered per project. Markdown shows as text, code and text files with line numbers and syntax colors, and PDFs and images as they are.
-- The words next to a folder say what it is in the app (app records, topic, note, flows, records, instructions, rules, references, materials and so on), and an orange dot marks uncommitted changes. The user finds files by name.
+- The file tree lives in one place only, the project's left sidebar. Choosing Files in the ⋯ menu of the sidebar header shows it, and choosing it again returns to the list (11/30). While the tree shows, the header says "Files" (12/23). With the sidebar folded, the Repository page shows the tree to the left of its body.
+- The tree shows files tracked by git plus new ones, and for a folder that is not a git repository it scans the folder. Hovering a row whose name is cut off shows its full path.
+- The user opens the file tree from any screen of the project. Opening the Repository page shows the tree together with the repository's state (10/28). The file the user has open (including a note or a file tab) is selected and its folders are expanded.
+- Clicking a file stacks it as a tab above the page, and tabs are remembered per project. Markdown shows as text, code and text files with line numbers and syntax colors, and PDFs and images as they are. A web page (html) shows in the same closed frame as in the output tab. Its scripts run, but files it loads separately (pictures or style files beside it, outside addresses) do not show. Open such a page in the default app (the browser).
+- The words next to a folder say what it is in the app (app records, topic, note, flows, records, tasks, rules, references, materials and so on), and an orange dot marks uncommitted changes. The user finds files by name.
 - For files the app knows, "View in …" goes to that screen.
-- File tabs are read only. There is no editing, moving or deleting; use "Open in Mac app" to edit.
+- The ⋯ menu of a file row and the tree itself are the same parts as All files in [App docs](#/about/settings/app-docs).
+- File tabs are read only. There is no editing, moving or deleting; use "Open in Mac app" to edit. Only the tab of a guidance file (`AGENTS.md`, `CLAUDE.md`, `workbench/rules/`) can be edited and locked in place ([Rules](#/about/project/rules)).
 ### Purpose
 - The repository also holds files the app has no screen for, and the user wants to find and read them without leaving the app.
 ### Intent
@@ -67,12 +75,12 @@ code:
 - The user actually uses the file tree and file tabs in the user's research.
 - From any screen, the user sees where the open file sits in the tree.
 ### Out of scope
-- File tabs do not edit, move or delete. To edit, open the file in a Mac app.
+- File tabs do not edit, move or delete. To edit, open the file in a Mac app. Editing guidance files is the only exception.
 ### Stop when
 - Nothing is set yet (no record found when this was converted on 12/7).
 ### Keep
-- Keep the file tree in one place, the Files tab.
-- File tabs are read only.
+- Keep the file tree in one place, the Files view of the left sidebar.
+- File tabs are read only (except guidance files).
 ### Decisions
 - **Add Files to Project info, to see repository files as a tree and read them.** (2026-10-21)
   - Source: #228
@@ -80,3 +88,6 @@ code:
   - Source: #287
 - **Split the left sidebar into Project, Files and Outline tabs, and keep the file tree only in the Files tab.** (2026-10-29)
   - Source: #309
+- **Move Files from a tab into the header's ⋯ menu. The file tree still lives in one place only.** (2026-11-30)
+  - Why: the header always shows only one main action, List and Contents; the rest goes in ⋯.
+  - Source: #845

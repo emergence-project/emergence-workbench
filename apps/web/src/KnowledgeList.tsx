@@ -5,9 +5,10 @@ import { askText } from './askText'
 import { Icon } from './icons'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { placeStyle, useFollowPlace } from './parts/Popover'
 import { conceptsApi, type ConceptSort, type ConceptTableRow, type LibraryInfo } from './api'
-import { pushRecent } from './ConceptNotes'
-import { KnowledgeStorage, MakeConcept, usePlace } from './KnowledgeHome'
+import { pushRecent } from './conceptRecent'
+import { KnowledgeStorage, MakeConcept } from './KnowledgeHome'
 import { CHECK_NAMES, ISSUE_NAMES, KNOWLEDGE_LAYOUT_KEY, KNOWLEDGE_SORT_KEY, knowledgeListQuery, setKnowledgeListQuery, showKnowledgeList, type KnowledgeFilters, type KnowledgeSort } from './knowledgeListState'
 import { findSubject, subjectBelow, subjectTree, type SubjNode } from './knowledgeSubjects'
 import { go } from './router'
@@ -266,7 +267,7 @@ function ColumnMenu({ layout, hidden, onChange }: { layout: Layout; hidden: Conc
     menu.addEventListener('toggle', toggle)
     return () => menu.removeEventListener('toggle', toggle)
   }, [menuId])
-  const at = usePlace(anchor, pop, open)
+  const at = useFollowPlace(anchor, pop, open, { align: 'start' })
   const move = (target: ConceptSort) => {
     if (!drag || drag === target) return
     const order = layout.order.filter((c) => c !== drag)
@@ -275,8 +276,9 @@ function ColumnMenu({ layout, hidden, onChange }: { layout: Layout; hidden: Conc
   }
   return <>
     <Button ref={anchor} sm on={open} aria-haspopup="menu" aria-expanded={open} data-ui="지식 열 고르기">{t('열 고르기', 'Columns')}</Button>
+    {/* 부품 예외: 브라우저 popover(맨 위 층)로 띄운다. 자리는 띄움 층과 같은 셈(useFollowPlace) */}
     {createPortal(<div id={menuId} ref={pop} className="menu kl-column-menu" role="menu" aria-label={t('보일 열', 'Visible columns')}
-      style={{ top: at?.top ?? 0, left: at?.left ?? 0, visibility: at ? 'visible' : 'hidden' }}>
+      style={placeStyle(at)}>
       <p className="kh-hint">{t('끌어서 열 순서 바꾸기', 'Drag to reorder columns')}</p>
       {layout.order.map((id) => <label key={id} className={`pl-colitem${drag === id ? ' dragging' : ''}`} draggable
         onDragStart={(e) => { setDrag(id); e.dataTransfer.setData('text/plain', id) }} onDragEnd={() => setDrag(null)}

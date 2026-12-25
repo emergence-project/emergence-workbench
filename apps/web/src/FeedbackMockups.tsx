@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ListArea } from './parts/ListArea'
 import { api, type FeedbackItem } from './api'
 import { REPLY } from './feedbackTags'
@@ -8,6 +8,8 @@ import { Icon } from './icons'
 import { MemoText } from './memo'
 import { Tag } from './parts/Tag'
 import { Button, TextButton } from './parts/Button'
+import { MarkChips, type MarkKit } from './MarkChips'
+import { marksSuffix } from './pictureMarks'
 
 /**
  * 피드백 처리 · 답에 붙은 시안 (11/19 "고르지 않은 결정은 피드백에서 시안을 제대로 볼 수 없어서"):
@@ -62,13 +64,19 @@ export const threadCount = (e: FeedbackItem) => 1 + feedbackConversation(e).filt
  * 크게 보기가 화면을 덮어 아래 대화를 볼 수 없으니, 원문과 주고받은 글을 시각순으로 짧게 보인다.
  * 사용자 말(원문 포함)은 오른쪽 말풍선 .ac-me (11/30 사용자 결정 안 A).
  * 관리자 글은 하나하나 왼쪽 말풍선 (11/30 피드백 「말풍선이 없어서 뭐가 다음에 보낸 대화인지 알아보기 어렵다」):
- * 에이전트 대화의 「중앙이 전함」과 같은 부품(.ac-relayed 안 머리 줄 + .ac-me.relayed)이고 새 모양은 없다. 글은 MemoText라 주소가 링크가 된다
+ * 에이전트 대화의 「중앙이 전함」과 같은 부품(.ac-relayed 안 머리 줄 + .ac-me.relayed)이고 새 모양은 없다. 글은 MemoText라 주소가 링크가 된다.
+ * 열 때 · 그림을 넘길 때 · 접었다 펼 때 마지막 글에서 시작한다 (12/23 피드백). 마지막 글이 칸보다 길면 그 글의 첫 줄부터 보인다
  */
 export function MockupThread({ e }: { e: FeedbackItem }) {
   const steps = feedbackConversation(e).filter((s) => s.kind !== '대기')
   const when = (at?: string) => (at ? at.replace('T', ' ').slice(5, 16) : '')
+  const box = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = box.current, last = el?.querySelector('ol > li:last-child')
+    if (el && last) el.scrollTop += last.getBoundingClientRect().top - el.getBoundingClientRect().top
+  }, [])
   return (
-    <div className="fbp-mockup-thread" data-ui="시안 옆 대화">
+    <div ref={box} className="fbp-mockup-thread" data-ui="시안 옆 대화">
       <div className="muted fbp-mockup-thread-cap">{t('주고받은 대화', 'Conversation')}</div>
       <ol>
         <li className="ac-me"><div className="fbp-mockup-thread-head"><b>{t('원문', 'Original')}</b><span className="muted">{`${e.date.slice(5)} ${e.time}`}</span></div><MemoText text={e.text} /></li>
@@ -91,40 +99,42 @@ export function MockupThread({ e }: { e: FeedbackItem }) {
   )
 }
 
-/** 크게 본 시안 옆 대화 아래: 「이 시안으로 진행」은 바로 보내고, 「논의」는 글칸을 열어 적은 뒤 보낸다. 보낸 글 앞에 시안 이름이 붙는다 */
-export function Decide({ e, name }: { e: FeedbackItem; name: string }) {
-  const [talk, setTalk] = useState(false)
+/** 시안을 보며 누른 진행에 적는 말 */
+export const goWith = (name: string): string => t(`시안 ${name}${josa(name, '로')} 진행`, `Go ahead with mockup ${name}`)
+
+/**
+ * 크게 본 시안 옆 대화 아래 (12/18 그림 + 대화 시안 2): 글칸은 늘 열려 있고 ↑로 보내면 「논의」, 아래 「이 시안으로 진행」은 바로 보낸다.
+ * 보낸 글 앞에 시안 이름, 끝에 그림에 모은 댓글(marks)이 붙는다
+ */
+export function Decide({ e, name, marks }: { e: FeedbackItem; name: string; marks?: MarkKit }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState<'진행' | '논의' | null>(null)
+  const marked = !!marks?.marks.length
   const send = (v: '진행' | '논의') => {
-    if (v === '논의' && !text.trim()) return
+    if (v === '논의' && !text.trim() && !marked) return
     setBusy(true)
-    api.reviewFeedback(e.key, v, v === '진행' ? t(`시안 ${name}${josa(name, '로')} 진행`, `Go ahead with mockup ${name}`) : `${t('시안', 'Mockup')} ${name}: ${text.trim()}`)
-      .then(() => { setSent(v); setError(null) }, (err: Error) => setError(err.message)).finally(() => setBusy(false))
+    const said = v === '진행' ? goWith(name) : `${t('시안', 'Mockup')} ${name}: ${text.trim()}`
+    api.reviewFeedback(e.key, v, `${said}${v === '진행' && text.trim() ? ` — ${text.trim()}` : ''}${marksSuffix(marks?.marks ?? [])}`)
+      .then(() => { setSent(v); setError(null); marks?.clear() }, (err: Error) => setError(err.message)).finally(() => setBusy(false))
   }
   if (sent) return <div className="fbp-mockup-decide muted" role="status">{t(`시안 ${name}에 「${REPLY[sent]}」${eulReul(REPLY[sent] ?? '')} 보냈습니다`, `Sent "${REPLY[sent]}" on mockup ${name}`)}</div>
   return (
     <div className="fbp-mockup-decide" data-ui="시안 결정">
       {/* 논의 글칸은 에이전트 대화의 작은 입력란과 같은 상자, 보내기는 상자 안 둥근 ↑ (11/30 사용자 결정 안 A) */}
-      {talk && (
-        <div className="ac-composer ac-composer-sm">
-          <div className="ac-input">
-            <ListArea autoFocus rows={2} value={text} placeholder={t('이 시안에서 이야기할 것', 'What to talk over in this mockup')} aria-label={t('이 시안에서 이야기할 것', 'What to talk over in this mockup')}
-              onText={setText} onSend={() => send('논의')} />
-          </div>
-          <div className="fbp-mockup-decide-row">
-            {error && <span className="error-text">{error}</span>}
-            <button type="button" className="ac-send" data-ui="시안 논의" disabled={busy || !text.trim()} data-tip={t('논의 보내기 (⌘↵)', 'Send discussion (⌘↵)')} aria-label={t('논의 보내기', 'Send discussion')} onClick={() => send('논의')}>{Icon.up}</button>
-          </div>
+      <div className="ac-composer ac-composer-sm">
+        <MarkChips kit={marks} />
+        <div className="ac-input">
+          <ListArea rows={2} value={text} placeholder={t('이 시안에서 이야기할 것', 'What to talk over in this mockup')} aria-label={t('이 시안에서 이야기할 것', 'What to talk over in this mockup')}
+            onText={setText} onSend={() => send('논의')} />
         </div>
-      )}
-      <div className="fbp-mockup-decide-row">
-        {!talk && error && <span className="error-text">{error}</span>}
-        {!talk && <Button type="button" data-ui="시안 논의" disabled={busy} title={t('수정 전에 이 시안을 두고 이야기합니다', 'Talk this mockup over before any change')} onClick={() => setTalk(true)}>{t('논의', 'Discuss')}</Button>}
-        <Button type="button" primary data-ui="시안으로 진행" disabled={busy} title={t('이 시안대로 만들게 합니다', 'Have it built as this mockup shows')} onClick={() => send('진행')}>{t('이 시안으로 진행', 'Go ahead with this mockup')}</Button>
+        <div className="fbp-mockup-decide-row">
+          {error && <span className="error-text">{error}</span>}
+          <button type="button" className="ac-send" data-ui="시안 논의" disabled={busy || (!text.trim() && !marked)} data-tip={t('논의 보내기 (⌘↵)', 'Send discussion (⌘↵)')} aria-label={t('논의 보내기', 'Send discussion')} onClick={() => send('논의')}>{Icon.up}</button>
+        </div>
       </div>
+      <Button type="button" primary data-ui="시안으로 진행" disabled={busy} title={t('이 시안대로 만들게 합니다', 'Have it built as this mockup shows')} onClick={() => send('진행')}>{t('이 시안으로 진행', 'Go ahead with this mockup')}</Button>
     </div>
   )
 }

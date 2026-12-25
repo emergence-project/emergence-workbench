@@ -4,7 +4,7 @@
  * 「의견 보내기」나 수정 보기로 고쳐 보내면 그때의 마지막 PR 번호(sentPr)와 시각(sent)을 적는다. 상태(확인함 · 확인 전 · 반영 대기)는 화면이
  * 절의 prs와 이 기록을 견주어 계산한다(apps/web/src/aboutChecks.ts). 피드백처럼 개인 저장소에 두고 올린다(공개 앱 코드에 섞이지 않게).
  *
- *   agents/the-repository-is-in-charge:
+ *   promises/the-repository-is-in-charge:
  *     checked: 81        # 확인한 때 그 절의 마지막 PR (PR이 없던 절은 0)
  *     at: 2026-11-03
  *     sentPr: 402        # 고쳐 보낸 때 그 절의 마지막 PR. 이 뒤 그 절을 고친 PR이 들어오면 반영된 것
@@ -81,7 +81,7 @@ export function writeAboutCheck(dir: string, key: string, action: 'check' | 'ok'
   return readAboutChecks(dir).sections[key] ?? {}
 }
 
-/** 앱 저장소의 PR 번호 → 합친 날(YYYY-MM-DD) · 제목 · 커밋. 이력 보기에 쓴다. 저장소가 없으면 빈 표 */
+/** 앱 저장소의 PR 번호 → 합친 날(YYYY-MM-DD) · 제목 · 커밋. 버전 기록에 쓴다. 저장소가 없으면 빈 표 */
 export async function prInfo(root: string, running: string): Promise<{ prDates: Record<string, string>; prTitles: Record<string, string>; prCommits: Record<string, string> }> {
   const log = await git(root, ['log', '--first-parent', '--date=format-local:%Y-%m-%d', '--format=%cd%x09%H%x09%s', running]).catch(() => '')
   const prDates: Record<string, string> = {}
@@ -135,18 +135,18 @@ export function changedSentences(diff: string): string[] {
   return [...new Set(added.filter((x) => !removed.has(x)))].slice(0, 200)
 }
 
-/** PR 서식의 머리(Before: · After:)는 화면 말 전 · 후로 */
-const PR_HEAD: Record<string, string> = { before: '전', after: '후' }
+/** PR 서식의 머리(이유: · 변경:, 옛 서식은 Before: · After:)는 화면 말 전 · 후로 */
+const PR_HEAD: Record<string, string> = { before: '전', after: '후', 이유: '전', 변경: '후' }
 
 /**
  * 커밋 본문의 요약 줄: 서명 · 링크 · 빈 줄을 빼고 앞의 여섯 줄.
- * PR 서식의 How: · ## Checks부터는 파일 목록과 검사라 읽지 않는다(11/20: 소개 이력에 영어 머리와 파일 경로가 그대로 보였다).
+ * PR 서식의 검증: (옛 서식은 How:) · ## Checks부터는 파일 목록과 검사라 읽지 않는다(11/20: 소개 이력에 영어 머리와 파일 경로가 그대로 보였다).
  */
 export function summaryLines(body: string): string[] {
   const lines = body.split('\n')
-  const end = lines.findIndex((l) => /^\s*(How:?\s*$|##\s)/i.test(l))
+  const end = lines.findIndex((l) => /^\s*(How:?\s*$|(?:검증|미확인|위험|명세와 다른 점|에이전트가 정한 것|남은 일):|##\s)/i.test(l))
   return (end < 0 ? lines : lines.slice(0, end)).map((l) => l.replace(/^\s*[*-]\s+/, '').trim())
     .filter((l) => l && !/^(Co-Authored-By|Claude-Session|Signed-off-by):/i.test(l) && !/^https?:\/\//.test(l) && !/^🤖|^---+$/.test(l))
-    .map((l) => { const h = /^(Before|After):?$/i.exec(l); return h ? PR_HEAD[h[1]!.toLowerCase()]! : l })
+    .flatMap((l) => { const h = /^(?:(Before|After):?|(이유|변경):[ \t]*(.*))$/i.exec(l); return h ? [PR_HEAD[(h[1] ?? h[2])!.toLowerCase()]!, ...(h[3] ? [h[3]] : [])] : [l] })
     .slice(0, 6)
 }

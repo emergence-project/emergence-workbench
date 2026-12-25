@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Card, CardAct, CardActions, CardNum, CardTitle, CardTurn } from './parts/Card'
+import { Card, CardAct, CardActions, cardClass, CardLabel, CardNum, CardTitle, CardTurn } from './parts/Card'
 import { useSeen } from './DocCard'
-import { SendArea } from './parts/SendArea'
+import { ListArea } from './parts/ListArea'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AboutPart } from './aboutContent'
-import { sectionAnchor } from './aboutContent'
+import { sectionAnchor } from './about/places'
 import { checkKey, checkRecord, lastPr, okDate, prsSince, putAboutChecks, useAboutChecks } from './aboutChecks'
 import { aboutChanges, api, setAboutCheck, type AboutChanges, type AboutChecks } from './api'
 import { sentNotes, sentTarget, type SentNote } from './aboutSent'
@@ -21,6 +21,7 @@ import { Button, IconButton, TextButton } from './parts/Button'
  * 이력은 (절, 업데이트)마다 이력 카드 하나 (12/1 카드 통일 가-2b, 문서 편집 이력과 같은 틀 Card.tsx):
  * 상단줄 = 확인 전 점 · 업데이트 제목 한 줄 · 오른쪽 의견 보내기 · 승인(아이콘), 본문줄 = 바꾼 것 두세 줄과 「전후 보기 ›」, 하단줄 = 날짜 · 절 · (승인함) · 번호 하나(#PR, 커밋은 툴팁).
  * 카드나 「전후 보기 ›」를 누르면 본문이 그 절로 가고 그 업데이트가 바꾼 문장에 하이라이트가 붙으며, 본문줄이 요약 전체(전 · 후)로 펼쳐진다.
+ * 확인 전 카드만 바로 보이고, 확인한 것은 맨 아래 「확인한 것 n」에 업데이트마다 한 줄로 접는다 (12/22 피드백 18:14).
  * 그 전(11/20 시안 3절 안 C – 11/30)에는 첫 줄에 #번호 · 날짜 · 절과 글 단추 승인 · 의견 보내기, 다음 줄에 제목 전문이었다.
  * 예전(11/16–11/19)에는 본문 위 「이 쪽의 확인 항목」 상자와 업데이트마다 한 줄인 목록이 같은 업데이트를 두 번 보였다.
  */
@@ -53,6 +54,34 @@ export function historyRows(part: AboutPart, checks: Pick<AboutChecks, 'enabled'
   })
   return rows.sort((a, b) => (a.date === b.date ? b.n - a.n || a.sec - b.sec : a.date < b.date ? 1 : -1))
 }
+
+/** 확인한 업데이트 한 줄: 절 여럿을 고쳤으면 rows가 여럿 */
+export interface DoneUpdate { n: number; date: string; title: string; rows: HistoryRow[] }
+
+/**
+ * 확인한 이력 (12/22 피드백 18:14, 시안 about-history-fold): 업데이트마다 한 줄로 모으고, 지난달까지의 것은 달마다 묶는다. 지우지 않는다.
+ * 날짜를 모르는 것은 묶을 달이 없어 바로 보이는 쪽(recent)에 둔다. thisMonth는 YYYY-MM.
+ */
+export function doneUpdates(rows: HistoryRow[], thisMonth: string): { recent: DoneUpdate[]; months: { month: string; list: DoneUpdate[] }[]; count: number } {
+  const byN = new Map<number, DoneUpdate>()
+  for (const r of rows) {
+    if (r.ok === undefined) continue
+    const u = byN.get(r.n)
+    if (u) u.rows.push(r)
+    else byN.set(r.n, { n: r.n, date: r.date, title: r.title, rows: [r] })
+  }
+  const recent: DoneUpdate[] = []
+  const months = new Map<string, DoneUpdate[]>()
+  for (const u of byN.values()) {
+    const month = u.date.slice(0, 7)
+    if (!month || month >= thisMonth) recent.push(u)
+    else months.set(month, [...(months.get(month) ?? []), u])
+  }
+  return { recent, months: [...months].map(([month, list]) => ({ month, list })), count: byN.size }
+}
+
+const monthNow = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
+const monthName = (m: string) => { const [y, mo] = m.split('-'); return t(`${y}년 ${Number(mo)}월`, `${y}-${mo}`) }
 
 const shortDate = (d: string) => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(d); return m ? `${Number(m[1])}/${Number(m[2])}` : '' }
 
@@ -103,7 +132,11 @@ function HistoryTable({ part, picked, onPick }: { part: AboutPart; picked: Picke
     // 이 줄이 그 절의 마지막 남은 줄이면 절 전체를 확인함으로(고쳐 보낸 표시도 지움), 아니면 이 줄만
     const left = prsSince(sec, checkRecord(checks.sections, part, sec, sectionAnchor(sec, r.sec))).filter((n) => n !== r.n)
     setError('')
-    try { putAboutChecks(await setAboutCheck(left.length ? { key, action: 'ok', pr: r.n } : { key, action: 'check', pr: lastPr(sec) })) } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
+    try {
+      putAboutChecks(await setAboutCheck(left.length ? { key, action: 'ok', pr: r.n } : { key, action: 'check', pr: lastPr(sec) }))
+      // 승인한 카드는 「확인한 것」으로 접히므로, 펼쳐 보던 것이면 고른 것(본문 하이라이트)도 푼다
+      if (picked?.n === r.n && picked.sec === r.sec) onPick(null)
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
   }
   const send = async (r: HistoryRow, at: FixAt, text: string) => {
     const sec = secs[r.sec]!
@@ -122,24 +155,51 @@ function HistoryTable({ part, picked, onPick }: { part: AboutPart; picked: Picke
     } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
   }
   const pick = (r: HistoryRow) => onPick(picked?.n === r.n && picked.sec === r.sec ? null : { n: r.n, sec: r.sec })
+  const card = (r: HistoryRow) => {
+    const open = picked?.n === r.n && picked.sec === r.sec
+    return (
+      <li key={`${r.n}-${r.sec}`}>
+        <HistoryCard r={r} section={secs[r.sec]!.title} commit={checks.prCommits[r.n]} open={open} cardRef={open ? on : undefined} enabled={checks.enabled} draft={draft} notes={notesOf(r)}
+          onPick={() => pick(r)} onConfirm={() => void confirm(r)} onToggle={(at) => setDraft(draft && fixKey(draft) === fixKey(at) ? null : at)}
+          onSend={(at, v) => send(r, at, v)} onClose={() => setDraft(null)} whole={{ n: r.n, sec: r.sec }} />
+      </li>
+    )
+  }
+  const left = rows.filter((r) => r.ok === undefined)
+  const done = doneUpdates(rows, monthNow())
+  // 확인한 업데이트 한 줄. 누르면 그 자리에서 카드(절마다 한 장)로 펼치고, 카드를 접으면 다시 한 줄이 된다
+  const line = (u: DoneUpdate) => picked?.n === u.n && u.rows.some((r) => r.sec === picked.sec)
+    ? <ol key={u.n} className="about-hist about-hist-unfolded">{u.rows.map(card)}</ol>
+    : <button key={u.n} type="button" className={cardClass({ line: true, link: true, className: 'record-line' })} data-ui="고친 업데이트" data-ui-item={`#${u.n}`} data-tip={t('펼치기', 'Expand')} onClick={() => pick(u.rows[0]!)}>
+      <span className="kcard-top">
+        {u.rows.some((r) => notesOf(r).some((s) => s.mine)) && <CardTurn />}
+        <CardLabel>{u.title || t(`업데이트 #${u.n}`, `Update #${u.n}`)}</CardLabel>
+        <span className="kcard-m kcard-fixed">{u.rows.length > 1 ? t(`절 ${u.rows.length}개`, `${u.rows.length} sections`) : secs[u.rows[0]!.sec]!.title}</span>
+        {shortDate(u.date) && <span className="kcard-m kcard-fixed kcard-when">{shortDate(u.date)}</span>}
+      </span>
+    </button>
   return (
     <>
       {error && <p className="muted">{error}</p>}
-      <ol className="about-hist" data-ui="이력 표">
-        {rows.map((r) => {
-          const open = picked?.n === r.n && picked.sec === r.sec
-          const whole: FixAt = { n: r.n, sec: r.sec }
-          const notes = notesOf(r)
-          return (
-            <li key={`${r.n}-${r.sec}`}>
-              <HistoryCard r={r} section={secs[r.sec]!.title} commit={checks.prCommits[r.n]} open={open} cardRef={open ? on : undefined} enabled={checks.enabled} draft={draft} notes={notes}
-                onPick={() => pick(r)} onConfirm={() => void confirm(r)} onToggle={(at) => setDraft(draft && fixKey(draft) === fixKey(at) ? null : at)}
-                onSend={(at, v) => send(r, at, v)} onClose={() => setDraft(null)} whole={whole} />
-            </li>
-          )
-        })}
-      </ol>
+      {left.length > 0 && <ol className="about-hist" data-ui="이력 표">{left.map(card)}</ol>}
+      {done.count > 0 && <DoneFold key={part.id} name={t('확인한 것', 'Reviewed')} count={done.count}>
+        {() => <>
+          {done.recent.map(line)}
+          {done.months.map(({ month, list }) => <DoneFold key={month} name={monthName(month)} count={list.length}>{() => list.map(line)}</DoneFold>)}
+        </>}
+      </DoneFold>}
     </>
+  )
+}
+
+/** 접은 묶음 한 줄. 기록 목록의 「완료」 접기와 같은 모양이고, 펼칠 때만 안을 그린다 */
+function DoneFold({ name, count, children }: { name: string; count: number; children: () => ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <details className="record-done-fold about-hist-done" data-ui="확인함" data-ui-item={name} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>{name} <span className="n">{count}</span></summary>
+      {open && children()}
+    </details>
   )
 }
 
@@ -207,7 +267,7 @@ function FixBox({ quote, label, onSend, onClose }: { quote?: string; label: stri
   return (
     <div className="ac-composer ac-composer-sm fbp-compose record-reply about-hist-box" data-ui="고칠 점 칸" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       {quote && <div className="kcard-quote">{quote}</div>}
-      <div className="ac-input"><SendArea rows={2} autoFocus aria-label={label} placeholder={quote ? t('이 문장에 의견', 'Comment on this sentence') : label} value={v} onChange={(e) => setV(e.target.value)} onSend={() => void go()}
+      <div className="ac-input"><ListArea rows={2} autoFocus aria-label={label} placeholder={quote ? t('이 문장에 의견', 'Comment on this sentence') : label} value={v} onText={setV} onSend={() => void go()}
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose() } }} /></div>
       {/* 카드 안 단추는 채우지 않은 모양 (12/1) */}
       <div className="fbp-compose-row"><span className="sp" /><Button sm data-tip={t('취소 (Esc)', 'Cancel (Esc)')} onClick={onClose}>{t('취소', 'Cancel')}</Button>

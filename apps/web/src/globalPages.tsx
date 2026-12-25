@@ -3,8 +3,12 @@ import type { ReactNode } from 'react'
 import { AgentRailCount } from './AgentChats'
 import { AgentSide } from './AgentChatList'
 import { OUTPUTS_PAGE, OutputsInbox } from './OutputsInbox'
+import { AgentChatsPage, CHATS_PAGE } from './AgentChatsPage'
 import { AccountPage, AccountRailIcon, AccountSide } from './AccountPage'
-import { AboutPage, aboutRailRoute, AboutRailCount, AboutSidebar } from './AboutPage'
+import { AboutPage } from './AboutPage'
+import { DocsRailCount, docsRailRoute } from './appdocs/DocsRail'
+import { DocsPage } from './appdocs/DocsPage'
+import { DocsSide } from './appdocs/DocsSide'
 import type { LibraryInfo } from './api'
 import { AgentEditsPage, Lazy } from './lazyPages'
 import { KnowledgeList } from './KnowledgeList'
@@ -18,7 +22,8 @@ import { FiguresHome, PapersHome } from './LibraryHome'
 import { isListRoute, type Route } from './router'
 import { PapersPage, PapersSide } from './PapersPage'
 import { PaperRead } from './PaperRead'
-import { ReposPage, ReposRailCount } from './ReposPage'
+import { AgentRepoPage } from './ReposPage'
+import { REPO_PAGE } from './agentChatGroups'
 import { FiguresPage, FiguresSide, figureListFilter } from './FiguresPage'
 import { NetworkPage, NetworkRailCount, NetworkSide } from './NetworkPage'
 import { FiguresRailCount, LibraryRailCount } from './LibraryRailCounts'
@@ -126,16 +131,16 @@ export const GLOBAL_PAGES: {
   // 에이전트 대화 (10/21 사용자 결정 "프로젝트 관리 먼저"): 모든 프로젝트의 대화. 프로젝트 안에서는 오른쪽 사이드바의 에이전트 탭이 지금 프로젝트의 대화 (10/22 안 A).
   // 띠에서는 홈 바로 아래 (10/21 피드백 "중요한 거니까 위로" · 사용자 "홈 아래는 어때?")
   { page: 'agent', label: '에이전트', name: t('에이전트', 'Agents'), aria: t('에이전트 대화', 'Agent conversations'), tip: t('에이전트 — 프로젝트마다 맡긴 대화', 'Agents: conversations you handed work to, per project'), icon: Icon.sparkList, rail: 'home',
-    side: (p) => <AgentSide id={p.route.page === 'agent' ? p.route.id : undefined} />,
+    side: (p) => <AgentSide id={p.route.page === 'agent' ? p.route.id : undefined} project={p.route.page === 'agent' ? p.route.project : undefined} />,
     // 작업물 받은편지함 (12/8, #/agent/outputs): 고른 작업물의 정보 칸이 오른쪽 사이드바
     right: (r) => r.page === 'agent' && r.id === OUTPUTS_PAGE,
+    // 대화 목록 (12/16, #/agent/chats): 모든 대화를 고르고 보관 · 지우기. 고른 것이 없으니 오른쪽 칸이 없다
     render: (p) => (p.route.page === 'agent' && p.route.id === OUTPUTS_PAGE ? <OutputsInbox rightOpen={p.rightOpen} onSaved={p.onSaved} />
+      : p.route.page === 'agent' && p.route.id === CHATS_PAGE ? <AgentChatsPage />
+      // 저장소 (12/23, #/agent/repo/<프로젝트>): 레일의 저장소를 옮긴 곳. 모든 프로젝트의 표는 설정 › 저장소
+      : p.route.page === 'agent' && p.route.id === REPO_PAGE ? <AgentRepoPage project={p.route.project} />
       : <AgentScreen id={p.route.page === 'agent' ? p.route.id : undefined} onSaved={p.onSaved} side={{ open: p.sideOpen, onOpen: p.onSide }} />),
     badge: () => <AgentRailCount /> },
-  // 모든 저장소 (10/29 10:00 제안 진행, 10/30 16:59 "에이전트 아래 저장소도"): 프로젝트 사이드바의 저장소 줄 대신 레일의 폴더 아이콘 한 곳
-  { page: 'repos', label: '저장소', name: t('저장소', 'Repositories'), aria: t('모든 저장소', 'All repositories'), tip: t('저장소 — 프로젝트마다 GitHub와 같은지 · 동기화하기', 'Repositories: whether each project matches GitHub, and sync'), icon: Icon.repo, rail: 'home',
-    render: () => <ReposPage />,
-    badge: () => <ReposRailCount /> },
   // 폰의 첫 화면 내 차례 (10/31 사용자 결정 "안 A · 내 차례 먼저"): 띠 버튼 없이 폰 아래 탭(phone/PhoneTabs.tsx)에서 연다
   { page: 'turns', label: '내 차례', name: t('내 차례', 'Your turn'), aria: t('내 차례', 'Your turn'), tip: t('내 차례 — 모든 프로젝트에서 나를 기다리는 것', 'Your turn: what is waiting for you in every project'), icon: Icon.flag, rail: 'none',
     render: (p) => <PhoneTurns onSaved={p.onSaved} /> },
@@ -150,11 +155,17 @@ export const GLOBAL_PAGES: {
   // 시작하기 (12/2 공개 배포 준비): 띠 버튼 없이 새 설치의 첫 화면 · 설정 › 앱 기본정보의 「다시 보기」에서 연다
   { page: 'start', label: '시작하기', name: t('시작하기', 'First steps'), aria: t('시작하기', 'First steps'), tip: t('시작하기 — 로그인 · 폴더 · 첫 질문', 'First steps: sign-in, folder and first question'), icon: Icon.play, rail: 'none',
     render: () => <TutorialPage /> },
-  { page: 'about', label: '소개', name: t('소개', 'About'), aria: t('이 앱 소개', 'About'), tip: t('이 앱 소개', 'About'), icon: Icon.info, rail: 'bottom', render: (p) => <AboutPage part={p.route.page === 'about' ? p.route.part : undefined} anchor={p.route.page === 'about' ? p.route.anchor : undefined} rightOpen={p.rightOpen} onSaved={p.onSaved} />,
+  // 앱 문서 (명세 133): 앱 개발의 글을 한자리에서 읽는다. 앱 소개는 그 탭 하나이고, 소개의 글 한 장은 예전 주소(#/about/…) 그대로 연다. 왼쪽 목록은 둘이 같다
+  { page: 'docs', label: '앱 문서', name: t('앱 문서', 'App docs'), aria: t('앱 문서', 'App docs'), tip: t('앱 문서 — 소개 · 할 일 · 명세 · 지침', 'App docs: about, to-dos, specs and guides'), icon: Icon.manuscript, rail: 'bottom',
+    render: (p) => (p.route.page === 'docs' ? <DocsPage route={p.route} rightOpen={p.rightOpen} onSaved={p.onSaved} /> : null),
+    right: (r) => r.page === 'docs' && r.view === 'doc',
+    side: (p) => <DocsSide route={p.route} />,
+    badge: () => <DocsRailCount />, railTo: docsRailRoute },
+  { page: 'about', label: '소개', name: t('앱 소개', 'About'), aria: t('이 앱 소개', 'About'), tip: t('이 앱 소개', 'About'), icon: Icon.info, rail: 'none', under: 'docs',
+    render: (p) => (p.route.page === 'about' && p.route.part ? <AboutPage part={p.route.part} anchor={p.route.anchor} rightOpen={p.rightOpen} onSaved={p.onSaved} /> : <DocsPage route={ABOUT_FIRST} rightOpen={p.rightOpen} onSaved={p.onSaved} />),
     // 이력 · 수정은 앱의 오른쪽 사이드바 한 칸 (11/24 피드백: 에이전트 사이드바와 둘이 함께 열리던 것을 하나로)
-    right: (r) => r.page === 'about',
-    side: (p) => <AboutSidebar part={p.route.page === 'about' ? p.route.part : undefined} anchor={p.route.page === 'about' ? p.route.anchor : undefined} />,
-    badge: () => <AboutRailCount />, railTo: aboutRailRoute },
+    right: (r) => r.page === 'about' && !!r.part,
+    side: (p) => <DocsSide route={p.route} /> },
   // 계정 (11/19 사용자 "설정 톱니 위에 두고, 계정 페이지는 유일한 페이지로"): GitHub · 동기화 · 구글처럼 내 작업 정보를 한 페이지에서.
   // 에이전트 계정(Claude · Codex · 질문 답변용 키)은 설정 › 에이전트 › 계정 (12/1 사용자 결정), 여기에는 그리로 가는 줄 하나. 사이드바는 머리줄과 목차만 (목록 없음)
   { page: 'account', label: '계정', name: t('계정', 'Account'), aria: t('계정', 'Account'), tip: t('계정 — GitHub · 구글 연결', 'Account: GitHub and Google'), icon: <AccountRailIcon />, rail: 'bottom',
@@ -163,5 +174,8 @@ export const GLOBAL_PAGES: {
   { page: 'settings', label: '설정', name: t('설정', 'Settings'), aria: t('설정', 'Settings'), tip: t('설정', 'Settings'), icon: Icon.settings, rail: 'bottom', side: (p) => <SettingsSide part={p.route.page === 'settings' ? p.route.part : undefined} item={p.route.page === 'settings' ? p.route.item : undefined} sub={p.route.page === 'settings' ? p.route.sub : undefined} />,
     render: (p) => <SettingsPage ui={p.ui} onChange={p.onUi} part={p.route.page === 'settings' ? p.route.part : undefined} pr={p.route.page === 'settings' ? p.route.pr : undefined} item={p.route.page === 'settings' ? p.route.item : undefined} sub={p.route.page === 'settings' ? p.route.sub : undefined} onSaved={p.onSaved} /> },
 ]
+
+/** #/about: 앱 소개의 첫 화면은 앱 문서의 탭이다 */
+const ABOUT_FIRST = { page: 'docs', view: 'about' } as const
 
 export const globalPageOf = (page: Route['page']) => GLOBAL_PAGES.find((g) => g.page === page)

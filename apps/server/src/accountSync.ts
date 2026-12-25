@@ -12,6 +12,8 @@
  * - 새 컴퓨터: 처음 한 번 다른 컴퓨터의 프로젝트를 모두 받는다. 라이브러리 · 논문은 GitHub 것을 받고,
  *   이 컴퓨터에만 있던 파일은 그 위에 얹는다. 같은 이름이 다르면 이 컴퓨터 것을 `이름.this-computer-YYYYMMDD.확장자`로 남긴다(잃지 않게).
  *
+ * config.yaml `librarySync: folder`면 라이브러리는 빼고 맞춘다(동기화 폴더가 맞춘다, 명세 91). 저절로 받기(routes/sync.ts)와 라이브러리 기록 올리기(routes/recordsPublish.ts)도 같다.
+ *
  * 맥에서 저장소로 돌리는 앱(관리자)은 쓰지 않는다: 그쪽은 연구 저장소마다 사람이 정한 규칙이 있다.
  */
 import fs from 'node:fs'
@@ -19,12 +21,13 @@ import path from 'node:path'
 import { otherMachineProjects } from './backup.js'
 import { cloneInto, parseGitHubRepo } from './clone.js'
 import { writeAtomic } from './fsutil.js'
-import { git as gitAt, gitBuffer, GIT_TIMEOUT } from './git.js'
+import { git as gitAt, GIT_TIMEOUT } from './git.js'
 import type { GithubAccount } from './githubAccount.js'
 import { autoPull } from './gitsync.js'
 import { assertPrivateRemote, assertPrivateUrl } from './personalRepo.js'
 import { plural, t } from './i18n.js'
 import { ensureWorkbenchIgnore, publishPaths } from './pathsync.js'
+import { checkoutKeepingLocal } from './receiveInPlace.js'
 import type { Registry } from './registry.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -144,7 +147,8 @@ export class AccountSync {
     })
 
     // 2. 라이브러리 · 논문 폴더
-    const lib = registry.libraryPath
+    // 동기화 폴더(iCloud Drive 등)가 맞추는 라이브러리는 올리지 않는다 (명세 91). 논문 · 프로젝트 · 설정은 그대로 맞춘다
+    const lib = registry.librarySync === 'folder' ? undefined : registry.libraryPath
     if (lib) await step(t('라이브러리', 'Library'), async () => { skipped.push(...(await this.folder(lib, LIBRARY_REPO, owned, notes, this.d.libraryTemplate)).map((f) => `${t('라이브러리', 'Library')}/${f}`)) })
     const papers = registry.pdfFolders[0]
     if (papers) await step(t('논문 PDF', 'Paper PDFs'), async () => { skipped.push(...await this.folder(papers, PAPERS_REPO, owned, notes)) })
@@ -211,6 +215,11 @@ export class AccountSync {
       const big = excludeBig(dir)
       // 계정의 라이브러리 · 논문 저장소가 공개로 바뀌었으면 올리지 않는다 (12/2 보안 검토, 확인하지 못해도 올리지 않음)
       await assertPrivateRemote(dir)
+      if (await cutOff(dir, remote, repo)) {
+        // 그대로 올리면 아직 쓰지 못한 파일이 지운 것으로 올라간다: 처음 받기(GitHub가 비었으면 처음 올리기)부터 다시 한다
+        if (!await adopt(dir, remote, template)) { await attach(dir, remote, null); return big }
+        notes.push(t(`GitHub에서 받음: ${repo}`, `Downloaded from GitHub: ${repo}`))
+      }
       await publish(dir, await entries(dir), FAR)
       return big
     }
@@ -261,10 +270,17 @@ export class AccountSync {
   }
 }
 
+/** 앱의 처음 받기 · 올리기가 도중에 끊긴 폴더인가: 앱이 만든 저장소의 main인데 아직 GitHub를 따라가지 않는다 (따라가기는 맨 끝에 정한다) */
+async function cutOff(dir: string, remote: string, repo: string): Promise<boolean> {
+  if (parseGitHubRepo(remote)?.name.toLowerCase() !== repo.toLowerCase()) return false
+  if (await git(dir, ['symbolic-ref', '--quiet', 'HEAD']).catch(() => '') !== 'refs/heads/main') return false
+  return !await git(dir, ['config', '--get', 'branch.main.merge']).catch(() => '')
+}
+
 /** 올릴 경로: 폴더 맨 위의 것과 지난 커밋에 있던 것 (지운 것도 올라가게) */
 async function entries(dir: string): Promise<string[]> {
   const disk = fs.readdirSync(dir).filter((n) => n !== '.git')
-  const head = (await git(dir, ['ls-tree', '--name-only', 'HEAD']).catch(() => '')).split('\n').filter(Boolean)
+  const head = (await git(dir, ['ls-tree', '-z', '--name-only', 'HEAD']).catch(() => '')).split('\0').filter(Boolean)
   return [...new Set([...disk, ...head])].sort()
 }
 
@@ -303,21 +319,16 @@ export async function adopt(dir: string, url: string, template?: string, now = n
   await git(dir, ['fetch', '--quiet', 'origin'], FAR)
   const up = await git(dir, ['rev-parse', '--verify', '--quiet', 'origin/main']).catch(() => '')
   if (!up) { await git(dir, ['remote', 'remove', 'origin']); return false }
-  const files = (await git(dir, ['ls-tree', '-r', '-z', '--name-only', up], { timeout: GIT_TIMEOUT.backup })).split('\0').filter(Boolean)
-  for (const f of files) {
-    const local = path.join(dir, f)
-    if (!fs.existsSync(local) || !fs.statSync(local).isFile()) continue
-    const mine = fs.readFileSync(local)
-    const theirs = await gitBuffer(dir, ['cat-file', 'blob', `${up}:${f}`], { maxBuffer: 256 * 1024 * 1024 })
-    if (mine.equals(theirs)) continue
-    const fromTemplate = template && fs.existsSync(path.join(template, f)) && fs.readFileSync(path.join(template, f)).equals(mine)
-    if (fromTemplate) continue
-    const ext = path.extname(f)
-    fs.writeFileSync(path.join(dir, `${f.slice(0, f.length - ext.length)}.this-computer-${stamp(now)}${ext}`), mine)
+  const fromTemplate = (f: string, abs: string) => {
+    if (!template || !fs.existsSync(path.join(template, f)) || !fs.lstatSync(abs).isFile()) return false
+    return fs.readFileSync(path.join(template, f)).equals(fs.readFileSync(abs))
   }
-  // HEAD · 색인을 GitHub 것으로 두고(작업 트리는 그대로), GitHub의 파일을 모두 쓴다
+  // 이 폴더에만 있던 커밋은 브랜치에서 빠지므로 ref로 남긴다
+  const old = await git(dir, ['rev-parse', '--verify', '--quiet', 'HEAD']).catch(() => '')
+  if (old && !await git(dir, ['merge-base', '--is-ancestor', old, up]).then(() => true, () => false)) await git(dir, ['update-ref', `refs/workbench/before-receive/${old.slice(0, 12)}`, old])
+  // HEAD · 색인을 GitHub 것으로 두고(작업 트리는 그대로), GitHub의 파일을 쓴다. 받는 사이에 저장한 글도 옆에 남긴다
   await git(dir, ['reset', '--quiet', '--mixed', up])
-  await git(dir, ['checkout-index', '-a', '-f'])
+  await checkoutKeepingLocal(dir, stamp(now), fromTemplate)
   await git(dir, ['branch', '--quiet', '--set-upstream-to', 'origin/main'])
   return true
 }

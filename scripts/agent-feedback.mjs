@@ -41,6 +41,7 @@ const { listAllFeedback, feedbackStatusError } = await tsImport('../apps/server/
 const { feedbackStatusWarnings } = await tsImport('../apps/server/src/feedbackStatusCheck.ts', opts)
 const { agentTurnReasons, feedbackBucket } = await tsImport('../packages/core/src/feedback-buckets.ts', opts)
 const { feedbackLessons, feedbackLessonsText } = await tsImport('../packages/core/src/feedback-lessons.ts', opts)
+const { rebaseAside } = await tsImport('../apps/server/src/gitsync.ts', opts)
 const { readClaims, writeClaim, lastTouched, isLiveClaim, releaseClaims, CLAIM_TTL_MS, HANDOFF_FILE } = await tsImport('../apps/server/src/feedbackClaims.ts', opts)
 
 if (new Date().getTimezoneOffset() === 0 && !process.env.TZ) console.log('⚠ 시간대가 UTC입니다. 처리 기록은 앱이 도는 컴퓨터의 시간대라, 그 시간대로 돌리세요 (예: TZ=<그 시간대> pnpm agent:feedback …). 앱에서 클라우드 처리를 한 번 껐다 켜면 cloud.yaml에 시간대가 적힙니다\n')
@@ -59,16 +60,17 @@ const handoff = path.join(dir, HANDOFF_FILE)
 // 돌려주는 것: 받았으면 null, 못 받았으면 그 까닭
 const busyOp = () => ['rebase-merge', 'rebase-apply', 'MERGE_HEAD'].find((f) => { try { return fs.existsSync(path.resolve(dir, git('rev-parse', '--git-path', f))) } catch { return false } })
 const count = (...a) => { try { return Number(git('rev-list', '--count', ...a)) } catch { return NaN } }
-function pull() {
+// - 커밋 안 한 글은 치우지 않는다(12/22): --autostash는 그 사이에 앱이 쓴 기록을 잃을 수 있었다. 앱의 합치기와 같은 rebaseAside(gitsync.ts)를 쓰고, 받을 파일을 고치는 중이면 받지 않는다
+async function pull() {
   if (busyOp()) return '저장소에 끝나지 않은 합치기 · rebase가 있습니다. 그것을 먼저 끝내거나 그만두세요(git status)'
   if (!tryGit('fetch', '-q')) return '받기(git fetch)에 실패했습니다'
   const behind = count('HEAD..@{u}')
   if (Number.isNaN(behind)) return '올릴 곳(upstream)을 찾지 못했습니다'
   if (!behind) return null
   const merges = count('--merges', '@{u}..HEAD') > 0
-  if (merges ? tryGit('merge', '--no-edit', '--autostash', '-q', '@{u}') : tryGit('rebase', '--autostash', '-q', '@{u}')) return null
-  const restored = !busyOp() || tryGit(merges ? 'merge' : 'rebase', '--abort')
-  return `받기(${merges ? '합치기' : 'rebase'})가 부딪혀 그만두었습니다. ${restored ? '저장소는 받기 전 그대로입니다' : '⚠ 저장소를 되돌리지 못했습니다. git status를 보세요'}`
+  if (merges ? tryGit('merge', '--no-edit', '--no-autostash', '-q', '@{u}') : await rebaseAside(git('rev-parse', '--show-toplevel'), '@{u}').then(() => true, () => false)) return null
+  const restored = !busyOp() || tryGit('merge', '--abort')
+  return `받기(${merges ? '합치기' : 'rebase'})가 부딪히거나 받을 파일을 고치는 중이라 그만두었습니다. ${restored ? '저장소는 받기 전 그대로입니다' : '⚠ 저장소를 되돌리지 못했습니다. git status를 보세요'}`
 }
 
 const now = Date.now()
@@ -85,7 +87,7 @@ const compute = () => {
 }
 
 if (release) {
-  if (inGit) pull()
+  if (inGit) await pull()
   const n = releaseClaims(dir, null, me)
   const pushed = n > 0 && inGit && tryGit('add', '--', handoff) && tryGit('commit', '-q', '-m', `피드백 맡음 풀기: ${me} ${n}개`, '--', handoff) && tryGit('push', '-q')
   console.log(n ? `${me} 이름의 맡음 ${n}개를 풀었습니다${inGit ? (pushed ? '(올림)' : ' ⚠ 올리지 못함') : ''}.` : `${me} 이름의 맡음이 없습니다.`)
@@ -102,7 +104,7 @@ if (!peek) {
     // 받기 → 적기 → 그 파일만 올리기. 밀리면 그 커밋을 되돌리고 다시 받아 처음부터 (세 번까지)
     let done = false
     for (let i = 0; i < 3 && !done; i++) {
-      const failed = pull()
+      const failed = await pull()
       if (failed) { claimNote = `⚠ 맡지 못했습니다: ${failed}.\n`; break }
       r = compute()
       if (!r.mine.length) { done = true; break }

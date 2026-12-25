@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Chat, ChatItem } from './api'
-import { AskCard } from './AgentChatItems'
+import { AskCard } from './AgentAskCards'
 import { BoardAsk } from './CentralBoardAsk'
 import { boardRows } from './centralBoard'
 import { qk } from './queries'
@@ -17,7 +17,7 @@ const chatOf = (items: ChatItem[]) => ({ id: KID, rid: 'p', title: '하위 대�
 const render = (chat: Chat | undefined, ask: string) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   if (chat) client.setQueryData(qk.agentChat(KID), chat)
-  return renderToStaticMarkup(<QueryClientProvider client={client}><BoardAsk chat={KID} ask={ask} /></QueryClientProvider>)
+  return renderToStaticMarkup(<QueryClientProvider client={client}><BoardAsk chat={KID} ask={ask} board="central" /></QueryClientProvider>)
 }
 const choices = (html: string) => [...html.matchAll(/data-ui="([^"]*(?:버튼|다르게 말하기))"/g)].map((m) => m[1])
 
@@ -29,13 +29,13 @@ describe('작업 현황의 허락 답하기', () => {
     const html = render(chatOf([push]), 'a1')
     expect(html).toContain('data-ui="작업 현황 허락 답하기"')
     expect(html).toContain('git push origin claude/kempe-note')
-    expect(choices(html)).toEqual(['허락 버튼', '다르게 말하기'])
+    expect(choices(html)).toEqual(['다르게 말하기', '허락 버튼'])
     expect(html).not.toContain('늘')
   })
 
   it('그 대화의 카드가 「이 대화에서 늘」을 주는 물음이면 여기서도 준다', () => {
     const html = render(chatOf([edit]), 'a2')
-    expect(choices(html)).toEqual(['허락 버튼', '늘 허락 버튼', '다르게 말하기'])
+    expect(choices(html)).toEqual(['다르게 말하기', '늘 허락 버튼', '허락 버튼'])
     expect(html).toContain('네, 편집은 늘 (편집 자동)')
   })
 
@@ -67,14 +67,14 @@ describe('작업 현황 줄의 물음 id', () => {
   const ago = (min: number) => new Date(NOW - min * 60_000).toISOString()
   const kid = (id: string, o: object) => ({ id, rid: 'app', title: id, state: 'running' as const, archived: false, updated: ago(1), ...o })
   it('허락을 기다리는 내 차례 줄에만 붙는다: 크리티컬 · 정체로 올라온 중앙 몫 · 다시 켠 뒤 남은 카드', () => {
-    const { rows } = boardRows({
+    const rows = boardRows({
       kids: [
-        kid('crit', { state: 'waiting', wait: 'ask', ask: { id: 'a', critical: '외부로 내보내기' } }),
+        kid('crit', { state: 'waiting', wait: 'ask', turn: true, ask: { id: 'a', critical: '외부로 내보내기' } }),
         kid('central', { state: 'waiting', wait: 'ask', ask: { id: 'b' } }),
         kid('stalled', { state: 'waiting', wait: 'ask', ask: { id: 'c' }, updated: ago(30) }),
-        kid('restored', { state: 'stopped', wait: 'ask', ask: { id: 'd' } }),
-        kid('plan', { state: 'waiting', wait: 'plan', ask: { id: 'e' } }),
-        kid('mockup', { state: 'idle', wait: 'mockup', ask: { id: 'f' } }),
+        kid('restored', { state: 'stopped', wait: 'ask', turn: true, ask: { id: 'd' } }),
+        kid('plan', { state: 'waiting', wait: 'plan', turn: true, ask: { id: 'e' } }),
+        kid('mockup', { state: 'idle', wait: 'mockup', turn: true, ask: { id: 'f' } }),
         kid('run', {}),
       ],
     }, NOW)

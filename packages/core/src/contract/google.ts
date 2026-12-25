@@ -25,6 +25,10 @@ export const GoogleStatus = z.object({
   lastPush: z.object({ at: z.string(), error: z.string().optional() }).strict().nullable().optional(),
 }).strict()
 
+/** 구글 로그인 시작: 끝난 뒤 돌아올 화면 → 브라우저가 갈 주소 */
+export const GoogleConnectBody = z.object({ return: z.string().optional() }).strict()
+export const GoogleConnect = z.object({ url: z.string() }).strict()
+
 /** 한 일 달력에 겹쳐 보이는 달력 일정 (iCal 비공개 주소에서 받음, 11/30. 이름은 처음 구글 캘린더 API로 받던 때의 것) */
 export const GoogleEvent = z.object({
   id: z.string(),
@@ -91,6 +95,7 @@ export const CalendarFeedBody = z.object({ url: z.string().max(2000), label: z.s
 export const CalendarRenameBody = z.object({ label: z.string().max(200) })
 
 export type GoogleStatus = z.infer<typeof GoogleStatus>
+export type GoogleConnect = z.infer<typeof GoogleConnect>
 export type GoogleEvent = z.infer<typeof GoogleEvent>
 export type GoogleEvents = z.infer<typeof GoogleEvents>
 export type CalendarFeed = z.infer<typeof CalendarFeed>

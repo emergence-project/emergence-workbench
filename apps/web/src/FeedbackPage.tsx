@@ -10,6 +10,7 @@ import { railCount } from './feedbackBuckets'
 import { filterFeedback, firstPick, inTurn, sortFeedback, TYPE_KEYS, typeKey, type Sort, type SortCol, type TurnPick, type TypeKey } from './feedbackListFilter'
 import { confirmOnly, ROW_STATES, rowState, type ChatNow, type RowState } from './feedbackRowState'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
+import { countBadge } from './format'
 import { plural, t } from './i18n'
 import { feedbackKindName as kindName } from './feedbackTags'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -151,7 +152,7 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
 }
 
 const STATE_NAME: Record<RowState['state'], string> = {
-  '진행 승인': t('진행 승인', 'Approve to build'), '반영 확인': t('반영 확인', 'Check result'), '답 확인': t('답 확인', 'Check answer'), '답 필요': t('답 필요', 'Needs your answer'),
+  '진행 승인': t('진행 승인', 'Approve to build'), '일부 반영': t('일부 반영', 'Partly done'), '반영 확인': t('반영 확인', 'Check result'), '답 확인': t('답 확인', 'Check answer'), '답 필요': t('답 필요', 'Needs your answer'),
   '만드는 중': t('만드는 중', 'Building'), '에이전트 차례': t('에이전트 차례', 'Agent\'s turn'), 끝남: t('끝남', 'Done'),
 }
 const COLS: { col: SortCol | null; name: string }[] = [
@@ -249,7 +250,7 @@ export function FeedbackRailCount() {
     unregistered ? t(`등록할 피드백 ${unregistered} (피드백 화면 오른쪽 위 "피드백 등록")`, `${plural(unregistered, 'feedback item')} to register ("Register feedback" at the top right of the feedback page)`) : '',
   ].filter(Boolean).join('\n')
   if (!turn) return <span className="rail-count dot" data-ui="등록할 피드백 표시" role="img" aria-label={why} title={why} />
-  return <span className={`rail-count${n!.ask ? '' : ' pale'}`} data-ui="내 차례 수" title={`${t('피드백', 'Feedback')}\n${why}`}>{n!.ask || n!.confirm}</span>
+  return <span {...countBadge(n!.ask || n!.confirm, !n!.ask)} data-ui="내 차례 수" title={`${t('피드백', 'Feedback')}\n${why}`} />
 }
 
 /**

@@ -6,6 +6,8 @@ import { z } from 'zod'
 import type { BlockStatus as CoreBlockStatus } from '../block-header.js'
 import { Topic, TOPIC_COLORS } from './research.js'
 
+/** 노트 폴더에 두고 노트가 부를 수 있는 그림 파일 (그림 · PDF). 서버가 이것만 내주고(manuscript.ts noteAsset), 화면이 이것만 노트 폴더의 그림으로 읽는다 */
+export const NOTE_ASSET = /\.(png|jpe?g|gif|svg|webp|pdf)$/i
 /** 노트 성격 하나 (없으면 미분류). design(설계)은 업무 프로젝트에만 고르게 한다 */
 export const NOTE_CATEGORIES = ['proof', 'calc', 'theory', 'check', 'summary', 'explore', 'design'] as const
 export const NoteCategory = z.enum(NOTE_CATEGORIES)

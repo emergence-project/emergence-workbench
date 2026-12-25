@@ -2,32 +2,36 @@ import { SUBJECTS_CHANGED } from './SubjectPicker'
 import { subjectsApi, type SubjectCount } from './api/subjects'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { conceptsApi, knowledgeApi, topicKey, type ConceptMd, type ConceptRow, type ConceptSources, type KnowledgeInfo, type KnowledgeTopic, type LibraryInfo } from './api'
-import { useConceptMacros } from './conceptMacros'
-import { useFigureUrl } from './figureEmbed'
 import { ConceptEditor } from './ConceptEditor'
 import { useStudyBooks } from './Study'
 import { Icon } from './icons'
 import { type RenderOptions } from './ObsidianMarkdown'
+import { BLOCK_CHANGED, labelOther, type OtherBlocks } from './BlockMenu'
+import { freshReveal, msKey, useSession } from './blockSession'
+import { openBlock, useProjectBlocks } from './noteBlocks'
+import { usePluginBlockMark, usePluginOpenBlock, usePluginRailModes } from './plugins'
+import { usePhone } from './phoneLayout'
 import { go, parseRoute, ROUTE_AGAIN, type Route } from './router'
 import { ConceptRecords, ConceptRecordsPanel, setShownConcept } from './ConceptRecords'
-import { onOutside } from './autosave'
+import { onOutside, reread } from './autosave'
+import type { Draft } from './autosaveDraft'
+import { DraftOffer } from './DraftOffer'
 import { useNoteEdit } from './noteEdit'
 import { NoteScreen } from './NoteScreenFrame'
 import { RightSidebar } from './RightSidebar'
 import { AgentPanel } from './AgentChats'
-import { LIBRARY_RID } from '@rw/core'
+import { findBlock, LIBRARY_RID } from '@rw/core'
 import { openCite, useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
 import { showKnowledgeList } from './knowledgeListState'
 import { subjectTree, type SubjNode } from './knowledgeSubjects'
 import { isListRoute } from './router'
-import { useNoteSections } from './MarkdownNote'
+import { followEmbed, useNoteSections } from './MarkdownNote'
 import { ConceptSuggestions } from './NoteSuggestions'
 import { LIBRARY_SCOPE } from './SuggestionReview'
 import { useReviewTargetOwner } from './suggestionView'
 import { SideTabs } from './SectionToc'
 import { SideResize } from './sideWidth'
 import { t } from './i18n'
-import { obj, store, strings } from './store'
 export { sourceUrl, citeLabel, ConceptSidePanel } from './ConceptNoteSide'
 import { type DocState, ConceptCites, ConceptDocInfo, citeLabel, ConceptSidePanel, conceptFile } from './ConceptNoteSide'
 import { NoteCitesPortal, useCitesInView } from './NoteCites'
@@ -36,11 +40,12 @@ import { NoteMarkdown } from './NoteMarkdown'
 import { NoteTitleInput } from './NoteToolbar'
 import { reloadMenuItem, useDocTools } from './docTools'
 import { ReviewMark } from './noteInfoParts'
-import { NoteHistoryBody, pickedFor, useNoteHistory } from './NoteHistory'
+import { NoteHistoryBody, openBlockHistory, pickedFor, useNoteHistory } from './NoteHistory'
 import { dropNoteTitle } from './noteNumbers'
 import { TextButton } from './parts/Button'
 import { ConceptTitle, afterConceptRename } from './ConceptTitle'
 import { scrollToSection, sectionOf } from './conceptSection'
+import { useConceptRender } from './conceptRender'
 
 /**
  * 개념노트 (2026-10-04 재설계, shared-library/concepts/*.md).
@@ -64,12 +69,6 @@ export function useKnowledge(info: LibraryInfo | null): { data: KnowledgeInfo | 
 }
 
 export { forgetConceptMacros } from './conceptMacros'
-/** rid: 그 프로젝트의 노트를 그릴 때 (![[그림]]을 그 프로젝트 전용 그림에서 먼저 찾는다) */
-export function useConceptRender(rid?: string): RenderOptions {
-  const macros = useConceptMacros()
-  const figure = useFigureUrl(rid)
-  return useMemo(() => ({ macros, assetUrl: conceptsApi.assetUrl, ...(figure && { figure }) }), [macros, figure])
-}
 
 const isUnfinished = (t: KnowledgeTopic) => !!t.concept && (t.concept.format === 'md' ? (t.concept.unfinished?.length ?? 0) > 0 : t.concept.empty)
 const isChecked = (t: KnowledgeTopic) => !!t.concept && (t.concept.format === 'md' ? t.concept.checked === 'ok' : t.concept.status === 'reviewed')
@@ -77,23 +76,6 @@ const isChecked = (t: KnowledgeTopic) => !!t.concept && (t.concept.format === 'm
 export function conceptCounts(topics: KnowledgeTopic[]) {
   const notes = topics.filter((t) => t.concept)
   return { notes: notes.length, unfinished: notes.filter(isUnfinished).length, checked: notes.filter(isChecked).length, studyOnly: topics.filter((t) => !t.concept && t.study).length }
-}
-
-const RECENT_KEY = 'rw-concepts-recent'
-/** 연 때까지 적은 기록 (지식 첫 화면 "최근 노트"의 "오늘 열었음"). 옛 기록(id만)은 연 때 없이 읽는다 */
-const OPENED_KEY = 'rw-concepts-opened'
-const readRecent = (): string[] => store.get<string[]>(RECENT_KEY, [], strings)
-/** 최근 연 개념노트 (최근 것부터, 10개까지): id와 연 때(ms, 모르면 없음) */
-export function readOpened(): { id: string; at?: number }[] {
-  // 못 읽으면 옛 기록만
-  const timed = store.get<{ id: string; at: number }[]>(OPENED_KEY, [], (v) => (Array.isArray(v) ? v.flatMap((x) => { const o = obj(x); return typeof o?.id === 'string' && typeof o.at === 'number' ? [{ id: o.id, at: o.at }] : [] }) : undefined))
-  const seen = new Set(timed.map((x) => x.id))
-  return [...timed, ...readRecent().filter((id) => !seen.has(id)).map((id) => ({ id }))].slice(0, 10)
-}
-/** 저장 못 해도 목록은 돈다 */
-export const pushRecent = (id: string) => {
-  store.set(RECENT_KEY, [id, ...readRecent().filter((x) => x !== id)].slice(0, 10))
-  store.set(OPENED_KEY, [{ id, at: Date.now() }, ...readOpened().filter((x) => x.id !== id && x.at !== undefined)].slice(0, 10))
 }
 
 /** 분류만 보이는 나무. 이름은 목록을 거르고, 꺾쇠는 하위 분류를 여닫는다. */
@@ -238,6 +220,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   /** 읽는 본문: 제안 카드를 그 문단 밑에 끼운다 */
   const bodyEl = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
+  const phone = usePhone()
   const [busy, setBusy] = useState(false)
   /** 고치기를 연 때의 본문 (편집기의 처음 글) */
   const [initial, setInitial] = useState('')
@@ -277,11 +260,12 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   }, [id, loaded, editing])
   const render = useConceptRender()
   // 사이드바를 닫아 두어도 오른쪽 레일이 이 화면의 칸(정보 · 기록 · 에이전트)을 보인다
-  useRightSlotsOwner(side === 'inline' ? CONCEPT_SLOTS : null)
+  const exts = usePluginRailModes(side === 'inline')
+  useRightSlotsOwner(side === 'inline' ? [...CONCEPT_SLOTS, ...exts] : null)
   // 수정 검토 칸이 볼 문서 (12/1): 고른 칸에 보이는 노트만 알린다 (목차와 같게)
   const reviewDoc = useMemo(() => (tocOwner ? { scope: LIBRARY_SCOPE, concept: id } : null), [tocOwner, id])
   useReviewTargetOwner(reviewDoc)
-  // 이력 보기에서 커밋을 고르면 본문 대신 그 버전과 바뀐 곳 (프로젝트 노트와 같은 부품)
+  // 버전 기록에서 커밋을 고르면 본문 대신 그 버전과 바뀐 곳 (프로젝트 노트와 같은 부품)
   const history = useNoteHistory()
   const { data } = useKnowledge(info)
   const [srcs, setSrcs] = useState<ConceptSources | null>(null)
@@ -312,6 +296,15 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   // 본문 인용 [@키]는 [1]로: 그 노트에서 처음 나온 순서 (서버가 본문 인용 → 머리말 sources 순으로 준다)
   const options = useMemo<RenderOptions>(() => ({ ...render, cite: (k: string) => { const i = srcs?.sources.findIndex((x) => x.key === k) ?? -1; return i >= 0 ? String(i + 1) : '?' },
     citeTitle: (k: string) => { const e = srcs?.sources.find((x) => x.key === k); return e && !e.missing ? `${citeLabel(e)} · ${e.title ?? k}` : t(`${k} (references.bib에 없음)`, `${k} (not in references.bib)`) } }), [render, srcs])
+  // 블록 (명세 123): 끼워 넣기 · 참조 · 이름표 · 확장의 상태가 연구노트와 같다
+  const blocks = useProjectBlocks(LIBRARY_RID)
+  const block = useCallback((ref: string) => blocks && findBlock(blocks, ref, id), [blocks, id])
+  const readOptions = useMemo<RenderOptions>(() => ({ ...options, block }), [options, block])
+  const others = useMemo((): OtherBlocks | undefined => blocks && { doc: id, blocks, label: labelOther }, [blocks, id])
+  const openRef = (ref: string) => { const b = block(ref); if (b) openBlock(LIBRARY_RID, b) }
+  const openDetail = usePluginOpenBlock(), Mark = usePluginBlockMark()
+  const reveal = useSession(msKey(LIBRARY_RID, id)).reveal, above = (note?.bodyLine ?? 1) - 1
+  const found = useMemo(() => freshReveal(reveal, id, above), [reveal, id, above])
   // 라이브러리가 바뀌면(info) 다시 읽는다 — 바깥(에이전트·다른 편집기)에서 고친 것도 보이게
   useEffect(() => { void reload() }, [reload, info])
 
@@ -343,11 +336,31 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     await renameTo(draft)
     await tools.endEdit()
   })
-  const discardAndReload = () => { edit.setEditing(false); void conceptsApi.read(id).then((n) => { saver.load(n.body, n.hash); adopt(n); setNotice(t('파일을 다시 읽었습니다. 이 화면에서 저장하지 않은 고침은 버렸습니다.', 'Reloaded the file. Unsaved edits on this screen were discarded.')) }, (e: Error) => setNotice(e.message)) }
+  /** 읽기 화면의 블록 ⋯ 메뉴 (명세 123): 지금 글을 고쳐 바로 저장한다. 바깥에서 바뀌었으면 저장기가 멈춘다 */
+  const onBlock = (change: (src: string) => string | null) => {
+    const next = change(saver.text)
+    if (next === null) return setNotice(BLOCK_CHANGED())
+    saver.edit(next)
+    setNote((n) => n && { ...n, body: next })
+    void edit.saveNow()
+  }
+  const discardAndReload = () => void reread(saver, () => conceptsApi.read(id), (n) => {
+    edit.setEditing(false)
+    saver.load(n.body, n.hash)
+    adopt(n)
+    setNotice(t('파일을 다시 읽었습니다. 이 화면에서 저장하지 않은 고침은 버렸습니다.', 'Reloaded the file. Unsaved edits on this screen were discarded.'))
+  }, { discard: true }).catch((e: Error) => setNotice(e.message))
+  const restoreDraft = async (d: Draft) => {
+    if (busy || tools.busy || !await tools.beginEdit()) return
+    saver.restore(d)
+    setInitial(d.text)
+    edit.start(note?.meta.title ?? '', true)
+  }
   // 다른 노트로 가면 고치기를 끝낸다 (고치던 것은 저장기가 내려가며 저장한다)
   useEffect(() => { edit.setEditing(false); setNotice(null) }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   /** 본문의 [[링크]]를 누르면 그 개념으로(프로젝트 탭이면 프로젝트 안에서), [@인용]을 누르면 출처로 */
   const follow = (e: React.MouseEvent) => {
+    if (followEmbed(e, openRef)) return
     // [1]을 누르면 오른쪽 정보 칸의 「인용한 논문」을 열고 그 논문을 고른다 (명세 70 정보 패널. 문헌은 거기서 연다)
     const cite = (e.target as HTMLElement).closest('.ob-cite')?.getAttribute('data-keys')?.split(' ')[0]
     if (cite) { e.preventDefault(); openCite(cite); return }
@@ -382,6 +395,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   const shownBody = dropNoteTitle(note.body, m.title)
   return (
     <NoteScreen ui="개념노트" className={`cn-doc${side === 'inline' && rightOpen ? ' cn-with-side' : ''}`} notice={notice} onCloseNotice={() => setNotice(null)}
+      banner={<DraftOffer saver={saver} hidden={editing} onRestore={restoreDraft} />}
       // 프로젝트 탭: 문서 정보는 앱 오른쪽 사이드바 "정보" 맨 위에 (ConceptSidePanel의 slot)
       tocOwner={side === 'external' ? tocOwner : null} side={side === 'external' && <ConceptDocInfo id={id} doc={doc} />}
       toolbar={{
@@ -396,18 +410,20 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
         <div className={`cn-layout${side === 'inline' && rightOpen ? ' with-side' : ''}`}>
         {/* 고른 글 하이라이트 · 기록은 읽기와 고치기 모두에서 (기록은 라이브러리 .workbench/comments/concept-<id>.md, 10/18) */}
         {!editing && pickedFor(history, `${LIBRARY_RID}/${conceptFile(id)}`).length ? <div className="page-body cn-body"><NoteHistoryBody rid={LIBRARY_RID} file={conceptFile(id)} options={options} asset={conceptsApi.assetUrl} ownTitle={m.title} /></div>
-          : editing ? <ConceptRecords note={note} shown={initial} editing><ConceptEditor initial={initial} options={options} notePreview asset={conceptsApi.assetUrl} rid={rid} noteTitle={m.title} editView={edit.view}
+          : editing ? <ConceptRecords note={note} shown={initial} editing><ConceptEditor initial={initial} options={readOptions} notePreview asset={conceptsApi.assetUrl} rid={rid} noteTitle={m.title} editView={edit.view}
             onChange={(body) => saver.edit(body)} onSave={(body) => { saver.edit(body); void edit.saveNow() }} onCancel={() => void finish()} /></ConceptRecords> : <div ref={bodyEl} className="page-body cn-body">
           <header className="cn-head">
           <ConceptTitle note={note} disabled={busy || tools.busy} rename={renameTo} />
           </header>
-          <ConceptRecords note={note} shown={shownBody}><NoteMarkdown text={shownBody} options={options} asset={conceptsApi.assetUrl} /></ConceptRecords>
+          <ConceptRecords note={note} shown={shownBody} found={found}><NoteMarkdown text={shownBody} options={readOptions} asset={conceptsApi.assetUrl} otherBlocks={others} openRef={openRef}
+            blockMark={Mark ? (at) => <Mark rid={LIBRARY_RID} doc={id} at={at} /> : undefined} onBlockDetail={openDetail ? (n, label) => openDetail(LIBRARY_RID, { doc: id, n, ...(label && { label }) }) : undefined} onBlockHistory={(b) => openBlockHistory(LIBRARY_RID, conceptFile(id), b)}
+            onBlock={!m.locked && !busy && !tools.busy && save !== 'conflict' && !phone ? onBlock : undefined} /></ConceptRecords>
           {/* 내 문단에 대한 에이전트 제안: 고칠 문단의 하이라이트와 「제안 n」 태그 (연구노트와 같은 부품, 12/1) */}
           <ConceptSuggestions id={id} body={bodyEl} />
         </div>}
         {/* 인용한 논문은 정보 칸의 「인용한 논문」 보기에 (지금 칸에서 보이는 노트만, 고치는 중에도) */}
         <NoteCitesPortal active={citesActive} count={srcs?.sources.length ?? 0}><ConceptCites note={note} srcs={srcs} root={bodyEl} info={info} rid={rid} /></NoteCitesPortal>
-        {side === 'inline' && rightOpen && <aside className="cn-side-col"><RevealSide /><RightSidebar ownSlots={false} info={<div className="rs-pad"><ConceptSidePanel id={id} info={info} rid={rid} project={project} doc={doc} onChanged={onChanged} onSaved={onSaved} /></div>}
+        {side === 'inline' && rightOpen && <aside className="cn-side-col"><RevealSide /><RightSidebar ownSlots={false} ext={{ rid: LIBRARY_RID, file: id }} info={<div className="rs-pad"><ConceptSidePanel id={id} info={info} rid={rid} project={project} doc={doc} onChanged={onChanged} onSaved={onSaved} /></div>}
           records={<ConceptRecordsPanel id={id} title={m.title} />} agent={<AgentPanel rid={LIBRARY_RID} onSaved={onSaved} />} /><SideResize edge="right" /></aside>}
         </div>
       </div>

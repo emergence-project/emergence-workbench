@@ -177,6 +177,9 @@ export const ChatPlace = z.object({
   open: z.boolean(),
 }).strict()
 export type ChatPlace = z.infer<typeof ChatPlace>
+/** POST /chat-place/go: 서버 화면을 열 주소 */
+export const ChatPlaceGo = z.object({ url: z.string() }).strict()
+export type ChatPlaceGo = z.infer<typeof ChatPlaceGo>
 /** PUT /api/chat-place/open */
 export const ChatPlaceOpenBody = z.object({ on: z.boolean() }).strict()
 

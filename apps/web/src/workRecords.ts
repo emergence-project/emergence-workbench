@@ -10,15 +10,6 @@ export type { RecordFilter } from './recordLabels'
 export const WORK_FILTER_KEY = { records: 'rw-records-filter' } as const
 /** 넘겨받은 필터 글 (옛 맨 글도 그대로 읽는다). 없으면 null */
 export const readRecordFilter = (): string | null => store.get<string | null>(WORK_FILTER_KEY.records, null, str)
-/** 넘겨받은 값을 기록 화면 필터의 종류로: 종류 하나면 그것만, 아니면(전체 · 빈 값) 모두. 예전 지시는 질문과 함께 거른다 */
-export function filterKinds<K extends string>(value: string | null, all: readonly K[]): K[] {
-  // 지시 종류가 없는 목록(오른쪽 기록 칸)에서는 지시 기록이 질문에 들어 있다
-  const kind = value === '지시' && !all.some((k) => k === '지시') ? '질문' : value
-  const found = all.find((k) => k === kind)
-  // 지시 종류가 있는 목록(넓은 기록 화면)에서 질문만 고르면 지시도 함께: 오른쪽 칸의 「질문」은 지시를 담고 있다 (11/30 검토)
-  if (found === '질문') { const ins = all.find((k) => k === '지시'); if (ins) return [found, ins] }
-  return found ? [found] : [...all]
-}
 
 /** 기록 탭을 그 필터로 연다 (10/14 13:33 제안: 오른쪽 사이드바 기록의 "기록 탭에서 보기"). 이미 열린 기록 탭도 바뀐다 */
 export const WORK_FILTER_EVENT = 'rw-records-filter'
@@ -38,7 +29,7 @@ export function chooseRecordPlace(target: string | null) {
 export const peekRecordPlace = (): string | null => pendingPlace ?? null
 export function clearRecordPlace() { pendingPlace = undefined }
 
-/** 첫 화면 작업 패널의 할 일을 누르면 작업 탭의 할 일에서 그 항목을 보인다 (10/7 15:31 수정 요청) */
+/** 첫 화면 「할 일」 위젯의 할 일을 누르면 작업 탭의 할 일에서 그 항목을 보인다 (10/7 15:31 수정 요청) */
 export const TODO_FOCUS_EVENT = 'rw-work-todo-focus'
 let pendingTodo: string | null = null
 /** 할 일 하나를 가리키는 이름: 기록 대상/기록 id (2026-10-16 할 일의 정본은 기록 파일) */
@@ -72,10 +63,6 @@ export const recordLine = (entry: Pick<CommentEntry, 'body' | 'quote'>) => (entr
 /** 기록이 달린 곳의 갈래 (10/22 12:09 안 C, 10/28: 노트만이 아니라 프로젝트 · 주제 · 원고에도 달린다) */
 export const PLACE_KINDS = ['project', 'topic', 'note', 'manuscript', 'other'] as const
 export type PlaceKind = typeof PLACE_KINDS[number]
-export const PLACE_KIND_LABEL: Record<PlaceKind, string> = {
-  project: t('프로젝트', 'Project'), topic: t('주제', 'Topics'), note: t('노트', 'Notes'),
-  manuscript: t('원고', 'Manuscript'), other: t('그 밖', 'Other'),
-}
 export function placeKind(target: string): PlaceKind {
   if (target === 'project') return 'project'
   if (target.startsWith('topic-')) return 'topic'

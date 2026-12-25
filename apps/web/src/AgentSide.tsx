@@ -11,6 +11,7 @@ import { agentChatsApi, CENTRAL_RID, CLAUDE_START_MODEL, devicesApi, type ChatEf
 import { readOnlyText, serverSkew } from './DeviceList'
 import { ChatLine, NewChat, PanelChat, rank, useChatList } from './AgentChats'
 import { CENTRAL_PAGE, CentralLine, ChatListError } from './CentralChat'
+import { AGENT_PANEL_OPEN, agentPanelKey, ANYWHERE } from './agentPanelOpen'
 import { t } from './i18n'
 import { screenLine } from './screenView'
 import { Icon } from './icons'
@@ -23,7 +24,7 @@ import { SideTerminalClose, TerminalPane, useTerminalAvailable } from './Termina
 import { IconButton } from './parts/Button'
 export { useTerminalAvailable } from './TerminalPane'
 
-const KEY = 'rw-agent-panel-all'
+const KEY = agentPanelKey(ANYWHERE)
 /** 사이드바 목록에 보일 최근 대화 수 (나머지는 에이전트 화면에서) */
 const RECENT = 12
 
@@ -31,6 +32,11 @@ const RECENT = 12
 export function GlobalAgentPanel({ onSaved }: { onSaved(m: string): void }) {
   const [open, setOpenState] = useState<string | null>(() => store.get<string | null>(KEY, null, str))
   const setOpen = (v: string | null) => { setOpenState(v); store.set(KEY, v) }
+  useEffect(() => {
+    const take = (e: Event) => { if (e instanceof CustomEvent && e.detail.rid === ANYWHERE) setOpenState(String(e.detail.id)) }
+    window.addEventListener(AGENT_PANEL_OPEN, take)
+    return () => window.removeEventListener(AGENT_PANEL_OPEN, take)
+  }, [])
   const list = useChatList().data?.chats
   const central = list?.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)
   const current = open && (!list || list.some((c) => c.id === open)) ? open : null
@@ -111,7 +117,7 @@ const INFO_RECORDS_AGENT: RightMode[] = ['info', 'records', 'agent']
  *  records를 주면(연 논문, 11/29 「논문 정리를 기록으로」) 레일에 기록 칸도 생긴다: 머리줄 「기록」과 그 기록 칸.
  *  터미널은 갈래 아이콘에 없다(11/23: 에이전트 대화 창 안). 코드 블록 「터미널에서 실행」만 이 칸을 터미널로 연다.
  *  고른 갈래는 노트 화면의 오른쪽 사이드바 갈래와 같은 기억(noteScreen) */
-export function InfoOrAgent({ ui, onSaved, infoClass, ownSlots = true, records, children }: { ui: string; onSaved(m: string): void; infoClass?: string; /** false면 칸 목록을 바깥 화면이 알린다 (정보가 있을 때와 없을 때가 갈리는 논문 목록) */ ownSlots?: boolean; /** 기록 칸 (있으면 레일에 기록 버튼) */ records?: ReactNode; children: ReactNode }) {
+export function InfoOrAgent({ ui, onSaved, infoClass, ownSlots = true, records, agent, children }: { ui: string; onSaved(m: string): void; infoClass?: string; /** false면 칸 목록을 바깥 화면이 알린다 (정보가 있을 때와 없을 때가 갈리는 논문 목록) */ ownSlots?: boolean; /** 기록 칸 (있으면 레일에 기록 버튼) */ records?: ReactNode; /** 에이전트 칸에 보일 것 (앱 문서: 이 글을 맡은 대화). 없으면 모든 곳의 대화 */ agent?: ReactNode; children: ReactNode }) {
   const chosen = useRightMode()
   const term = useSideTerminal(chosen)
   const mode: RightMode = chosen === 'agent' || term.on || (chosen === 'records' && records) ? chosen : 'info'
@@ -122,7 +128,7 @@ export function InfoOrAgent({ ui, onSaved, infoClass, ownSlots = true, records, 
       {/* 정보 칸의 머리줄은 어느 화면에서나 「정보」 하나 (11/28 틀). 자기 머리줄을 가진 칸(infoClass)은 그대로 */}
       {mode === 'info' && !infoClass && <div className="rs-head rs-name kh-info-head" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span></div>}
       {mode === 'records' && <div className="rs-head rs-name kh-info-head" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('기록', 'Records')}</span></div>}
-      {mode === 'agent' ? <GlobalAgentPanel onSaved={onSaved} /> : mode === 'info' && children}
+      {mode === 'agent' ? agent ?? <GlobalAgentPanel onSaved={onSaved} /> : mode === 'info' && children}
       {/* 기록 칸은 다른 칸으로 가도 내려 두지 않는다 (RightSidebar.tsx와 같게: 고른 기록 · 펼친 것이 남는다) */}
       {records && <div className="rs-col" hidden={mode !== 'records'}>{records}</div>}
       {term.pane}

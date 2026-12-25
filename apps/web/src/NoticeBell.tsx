@@ -3,6 +3,7 @@
 // 한 목록에 답할 것 먼저, 굵은 줄, 그 아래 소식을 새것부터. 줄마다 곳(프로젝트 · 지식 라이브러리 · 앱 개발)과 종류를 적고, 곳은 고르기 상자 「전체」로 거른다.
 // 종의 수는 답할 것만 센다(레일의 주황 수와 같은 뜻). 읽지 않은 소식만 있으면 무채색 점. 줄을 누르면 그 화면으로 가서 처리한다(목록 안에서 답하거나 승인하지 않는다: 실수 막기)
 // 다시 볼 날이 된 실험 · 규칙 줄(12/1 사용자 결정 「둘 다 해도 돼」)은 소식이다: 주황에 들지 않고 배너도 없으며, 읽으면 빠진다(실험 단계는 날짜로 조르지 않는다, 11/29)
+import { Popover } from './parts/Popover'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { LIBRARY_RID, conceptOfRecord, userTurn } from '@rw/core'
@@ -12,7 +13,7 @@ import { api, APP_RID, CENTRAL_RID, type ChatRow, type FeedbackItem, type Projec
 import { useChatList, stateName, waitLine } from './AgentChats'
 import { asksMe, isUnseen, useSeen } from './agentSeen'
 import { feedbackSummary } from './feedbackFormat'
-import { projectColor } from './format'
+import { projectColor, countBadge } from './format'
 import { plural, t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
@@ -24,16 +25,17 @@ import { openRule, ruleShown, useRuleReviews } from './ResearchTables'
 import { pendingText, restartFromNotice, usePendingRestart, useStuckUpdate, type PendingRestart } from './AppUpdate'
 import type { StuckUpdate } from './updateStuck'
 import { obj, store, strings } from './store'
-import { useDismiss } from './useDismiss'
 import { usePluginFeedbackBranch } from './plugins'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
 import { IconButton, TextButton } from './parts/Button'
 
 /** 종류 = 처리하러 가는 화면. 질문 · 지시는 기록, 대화는 에이전트 대화 */
-type Kind = 'question' | 'order' | 'task' | 'edit' | 'flow' | 'chat' | 'feedback' | 'update' | 'error' | 'check' | 'repo' | 'about' | 'person' | 'answer' | 'archive' | 'experiment' | 'rule'
+type Kind = 'question' | 'order' | 'task' | 'edit' | 'flow' | 'chat' | 'feedback' | 'update' | 'error' | 'check' | 'repo' | 'about' | 'doc' | 'person' | 'answer' | 'archive' | 'experiment' | 'rule' | 'elsewhere'
 export interface Notice {
   key: string; kind: Kind; text: string
+  /** 수로만 아는 알림 가운데 무엇인지로 가르는 것: 수가 같아도 이것이 다르면 새 알림이다 (다른 컴퓨터의 새 프로젝트) */
+  id?: string
   /** 답할 것인가 (아니면 소식) */
   need: boolean
   /** 생긴 때. 수로만 아는 답할 것(맡긴 일 · 수정 검토 · 흐름)은 없다 */
@@ -58,10 +60,10 @@ export interface Notice {
 }
 
 const KIND_NAME: Record<Kind, string> = {
-  question: t('질문', 'Question'), order: t('지시', 'Instruction'), task: t('지시 결과', 'Instruction result'), edit: t('수정 검토', 'Edit review'), flow: t('흐름', 'Flow'),
+  question: t('질문', 'Question'), order: t('지시', 'Instruction'), task: t('작업 결과', 'Task result'), edit: t('수정 검토', 'Edit review'), flow: t('흐름', 'Flow'),
   chat: t('대화', 'Conversation'), feedback: t('피드백', 'Feedback'), update: t('업데이트', 'Update'), error: t('오류', 'Error'),
-  check: t('점검', 'Check'), repo: t('저장소', 'Repository'), about: t('소개', 'About'), person: t('추천', 'Suggestion'), answer: t('답', 'Answer'), archive: t('보관', 'Archive'),
-  experiment: t('실험', 'Experiment'), rule: t('규칙', 'Rule'),
+  check: t('점검', 'Check'), repo: t('저장소', 'Repository'), about: t('소개', 'About'), doc: t('앱 문서', 'App docs'), person: t('추천', 'Suggestion'), answer: t('답', 'Answer'), archive: t('보관', 'Archive'),
+  experiment: t('실험', 'Experiment'), rule: t('규칙', 'Rule'), elsewhere: t('다른 컴퓨터', 'Other computer'),
 }
 /** 프로젝트가 아닌 곳의 기호: 레일의 그 화면 아이콘 */
 const PLACE_ICON: Record<string, ReactNode> = { [APP_SELF]: Icon.update, [APP_RID]: Icon.feedback, [LIBRARY_RID]: Icon.library, [PAPERS]: Icon.papers, [FIGURES]: Icon.figures, [NETWORK]: Icon.network }
@@ -94,10 +96,10 @@ export interface NoticeSources {
   records?: RecordTurn[]
   /** 완료 기록이 많이 쌓여 보관으로 옮기기를 권할 곳 */
   tidy?: RecordTidy[]
-  /** 프로젝트마다 판단할 맡긴 일 · 수정 검토 · 흐름의 수 (레일의 주황 수와 같은 값) */
-  issues?: Pick<ProjectIssues, 'tasks' | 'edits' | 'problems'>
+  /** 프로젝트마다 판단할 맡긴 일 · 수정 검토 · 흐름 · 검토할 문서의 수 (레일의 주황 수와 같은 값) */
+  issues?: Pick<ProjectIssues, 'tasks' | 'edits' | 'problems'> & Partial<Pick<ProjectIssues, 'reviews'>>
   unseen?: (c: ChatRow) => boolean
-  /** 수로만 아는 것: 라이브러리 점검 · 저장소 · 소개(답할 것), 새 추천 · 답이 온 논문 질문(소식). 화면마다 이미 세는 수 그대로 */
+  /** 수로만 아는 것: 라이브러리 점검 · 저장소 · 결정할 규칙(답할 것), 새 추천 · 답이 온 논문 질문(소식). 화면마다 이미 세는 수 그대로 */
   counts?: Omit<Notice, 'key'>[]
   /** 받아 빌드해 두고 다시 켜기를 기다리는 새 버전 (AppUpdate.tsx pendingRestart)과 처음 본 때 */
   update?: PendingRestart & { at?: string }
@@ -127,14 +129,15 @@ export function noticesOf({ chats = [], feedback = [], errors = [], records = []
       open: () => go(r.rid === LIBRARY_RID ? (concept ? { page: 'library', topic: concept } : { page: 'library' }) : { page: 'records', rid: r.rid }) })
   }
   const counted: [Kind, Record<string, number> | undefined, (n: number) => string, (rid: string) => void][] = [
-    ['task', issues?.tasks, (n) => t(`판단을 기다리는 지시 ${n}개`, `${plural(n, 'instruction')} awaiting your decision`), (rid) => go({ page: 'records', rid })],
+    ['task', issues?.tasks, (n) => t(`판단을 기다리는 작업 ${n}개`, `${plural(n, 'task')} awaiting your decision`), (rid) => go({ page: 'tasks', rid })],
     ['edit', issues?.edits, (n) => t(`검토할 노트 수정 ${n}개`, `${plural(n, 'note edit')} to review`), (rid) => go({ page: 'edits', rid })],
     ['flow', issues?.problems, (n) => t(`결정을 기다리는 흐름 ${n}개`, `${plural(n, 'flow')} awaiting your decision`), (rid) => go({ page: 'problems', rid })],
+    ['check', issues?.reviews, (n) => t(`검토할 문서 ${n}개`, `${plural(n, 'document')} to review`), (rid) => go({ page: 'records', rid })],
   ]
   for (const [kind, by, text, open] of counted) for (const [rid, n] of Object.entries(by ?? {})) if (n > 0) need.push({ key: `${kind}:${rid}`, kind, need: true, place: rid, n, text: text(n), open: () => open(rid) })
   for (const x of tidy) news.push({ key: `archive:${x.rid}:${x.ready}`, kind: 'archive', need: false, place: x.rid, n: x.ready, text: t(`완료 기록 ${x.done}개 · ${x.ready}개를 보관으로 옮길 수 있음`, `${x.done} done records · ${x.ready} can move to the archive`), open: () => go({ page: 'records', rid: x.rid }) })
   // 수가 바뀌면 열쇠가 바뀌어, 읽은 소식도 새로 늘면 다시 새 소식이 된다
-  for (const c of counts) if ((c.n ?? 0) > 0) (c.need ? need : news).push({ ...c, key: `count:${c.kind}:${c.place ?? ''}:${c.n}` })
+  for (const c of counts) if ((c.n ?? 0) > 0) (c.need ? need : news).push({ ...c, key: `count:${c.kind}:${c.place ?? ''}:${c.id ?? c.n}` })
   for (const c of chats) {
     const place = c.rid === CENTRAL_RID ? undefined : c.rid
     if (c.shipped && c.pr) news.push({ key: `shipped:${c.id}`, kind: 'update', need: false, at: c.updated, place: APP_RID, text: `#${c.pr.number} ${c.title}`, open: () => go({ page: 'feedback', ...(c.feedback && { key: c.feedback }) }) })
@@ -191,7 +194,11 @@ const clock = (iso: string) => {
   return d.toDateString() === new Date().toDateString() ? hm : `${d.getMonth() + 1}/${d.getDate()} ${hm}`
 }
 
-export function NoticeBell() {
+/**
+ * 지금의 알림 모두. 「내 차례」의 정의는 이 목록의 답할 것 하나다 (12/22): 상단바 종의 수와 폰 「차례」 탭의 수가 둘 다 needCount(notices)이고,
+ * 폰의 내 차례 화면(phone/turns.ts)은 자기 카드가 없는 답할 것을 이 목록에서 그대로 가져다 보인다
+ */
+export function useNotices(): { notices: Notice[]; ready: boolean } {
   const chatQ = useChatList()
   const chats = chatQ.data?.chats
   const fbQ = useQuery({ queryKey: qk.feedbackAll, queryFn: () => api.feedbackAll() })
@@ -204,7 +211,6 @@ export function NoticeBell() {
   const issues = issuesQ.data
   // 배너: 큰 자료를 다 받은 뒤에 생기는 답할 것만 (실패해도 받은 것으로 본다)
   const ready = [chatQ, fbQ, turnsQ, issuesQ].every((q) => q.status !== 'pending')
-  const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches
   const counts0 = useNoticeCounts()
   // 검수가 올린 에이전트 제안 (12/2): 올린 것이 있을 때만 한 줄. 사용자가 받거나 거절할 것이라 답할 것
   const { raised } = usePluginFeedbackBranch()
@@ -216,20 +222,31 @@ export function NoticeBell() {
   const reviews = useRuleReviews()
   const [errorsTick, setErrorsTick] = useState(0)
   useEffect(() => { const on = () => setErrorsTick((n) => n + 1); window.addEventListener(ERRORS, on); return () => window.removeEventListener(ERRORS, on) }, [])
+  // 대화를 열어 보면(본 기록이 바뀌면) 그 알림이 빠진다
+  const agentSeen = useSeen()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const notices = useMemo(() => noticesOf({ chats, feedback: fb, errors: readNoticeErrors(), records, tidy, issues, counts, update: update ?? undefined, stuck, reviews, unseen: isUnseen }), [chats, fb, records, tidy, issues, counts, update, stuck, reviews, errorsTick, agentSeen])
+  return { notices, ready }
+}
+
+const placeNameOf = (id: string, projects?: { id: string; title: string }[]) => (id === APP_SELF ? t('앱', 'App') : id === APP_RID ? t('앱 개발', 'App fixes') : id === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : id === PAPERS ? t('논문 라이브러리', 'Paper library') : id === FIGURES ? t('작업물 라이브러리', 'Output library') : id === NETWORK ? t('네트워킹', 'Networking') : projects?.find((p) => p.id === id)?.title ?? id)
+/** 알림의 종류와 곳의 이름, 곳의 기호 (종 목록과 폰의 내 차례 카드가 같이 쓴다) */
+export const noticeKindName = (n: Notice) => KIND_NAME[n.kind]
+export function NoticePlace({ id, projects }: { id: string; projects?: { id: string; title: string }[] }) {
+  return <span className="tb-bell-where">{PLACE_ICON[id] ? <span className="tb-bell-pi" aria-hidden>{PLACE_ICON[id]}</span> : <i className="tb-bell-pc" style={{ background: projectColor(id) }} aria-hidden />}<span>{placeNameOf(id, projects)}</span></span>
+}
+
+export function NoticeBell() {
+  const { notices: every, ready } = useNotices()
+  const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches
   const [seen, setSeen] = useState<string[]>(() => [...store.get<string[]>(SEEN, [], strings), ...store.get<string[]>(OLD_SHIPPED_SEEN, [], strings).map((id) => `shipped:${id}`)])
   const [open, setOpen] = useState(false)
   const [more, setMore] = useState({ need: false, news: false })
   const [picked, setPicked] = useState<string>(() => store.get<string>(PLACE, ''))
   const box = useRef<HTMLSpanElement>(null)
-  useDismiss(open, box, () => setOpen(false))
-  // 대화를 열어 보면(본 기록이 바뀌면) 그 알림이 빠진다
-  const agentSeen = useSeen()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const every = useMemo(() => noticesOf({ chats, feedback: fb, errors: readNoticeErrors(), records, tidy, issues, counts, update: update ?? undefined, stuck, reviews, unseen: isUnseen }), [chats, fb, records, tidy, issues, counts, update, stuck, reviews, errorsTick, agentSeen])
   // 읽은 소식은 목록에서 빠진다
   const all = useMemo(() => unread(every, seen), [every, seen])
-  const placeName = (id: string) => (id === APP_SELF ? t('앱', 'App') : id === APP_RID ? t('앱 개발', 'App fixes') : id === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : id === PAPERS ? t('논문 라이브러리', 'Paper library') : id === FIGURES ? t('작업물 라이브러리', 'Output library') : id === NETWORK ? t('네트워킹', 'Networking') : projects?.find((p) => p.id === id)?.title ?? id)
-  const placeIcon = (id: string) => (PLACE_ICON[id] ? <span className="tb-bell-pi" aria-hidden>{PLACE_ICON[id]}</span> : <i className="tb-bell-pc" style={{ background: projectColor(id) }} aria-hidden />)
+  const placeName = (id: string) => placeNameOf(id, projects)
   // 읽지 않은 소식 (끝날 때까지 남는 소식은 읽은 뒤에도 목록에 남지만 새것은 아니다)
   const fresh = (n: Notice) => !n.need && !seen.includes(n.key)
   // 고를 곳은 알림이 있는 곳만: 앱 개발 · 지식 라이브러리 먼저가 아니라 답할 것이 많은 곳부터
@@ -248,8 +265,8 @@ export function NoticeBell() {
   /** 곳 · 종류 · 시각, 그 아래 글: 목록의 줄과 배너가 같이 쓴다. 고정 압정은 목록에서만 (배너는 한 장씩이라 차례가 없다) */
   const line = (n: Notice, inList = false) => <>
     <span className="tb-bell-kind">
-      {n.place && <span className="tb-bell-where">{placeIcon(n.place)}<span>{placeName(n.place)}</span></span>}
-      <Tag danger={n.kind === 'error'}>{KIND_NAME[n.kind]}</Tag>
+      {n.place && <NoticePlace id={n.place} projects={projects} />}
+      <Tag danger={n.kind === 'error'}>{noticeKindName(n)}</Tag>
       {inList && n.pin && <span className="tb-bell-pi" role="img" data-tip={t('맨 위에 고정', 'Pinned to the top')} aria-label={t('맨 위에 고정', 'Pinned to the top')}>{Icon.pin}</span>}
       {n.at && <span className="tb-bell-at">{clock(n.at)}</span>}
     </span>
@@ -282,10 +299,10 @@ export function NoticeBell() {
         {Icon.bell}{count === 0 && unreadNews.length > 0 && <span className="tb-bell-new" aria-hidden />}
       </IconButton>
       {/* 수는 단추 뒤에 둔다: 길어진 만큼 자리를 차지해 옆 단추에 덮이지 않게 (notice-bell.css) */}
-      {count > 0 && <span className="rail-count tb-bell-n" aria-hidden>{count > 99 ? '99+' : count}</span>}
+      {count > 0 && <span className="rail-count tb-bell-n" aria-hidden>{countBadge(count).children}</span>}
       <NoticeBanners notices={every} ready={ready} hidden={open} line={line} />
       {open && (
-        <div className="menu tb-bell-menu" role="menu" data-ui="알림 목록">
+        <Popover anchor={box} onClose={() => setOpen(false)} className="tb-bell-menu" role="menu" data-ui="알림 목록">
           <div className="tb-bell-head">
             <span className="tb-bell-title">{t('알림', 'Notifications')}</span>
             {places.length > 1 && <Select mini className="tb-bell-place" data-ui="알림 곳 고르기" aria-label={t('알림을 볼 곳', 'Where to show notifications from')} value={place}
@@ -304,7 +321,7 @@ export function NoticeBell() {
           </div>}
           {page.news.map(row)}
           {page.newsRest > 0 && <TextButton className="tb-bell-more" data-tip={t('소식은 지난 7일', 'News from the last 7 days')} onClick={() => setMore({ ...more, news: true })}>{t(`${page.newsRest}개 더 보기`, `Show ${page.newsRest} more`)}</TextButton>}
-        </div>
+        </Popover>
       )}
     </span>
   )

@@ -1,0 +1,34 @@
+/* 사실 줄(Facts) · 주장 미리보기(ClaimPeek) · 근거 줄(EvidenceList) — parts/Facts.tsx.
+ * 앞의 둘은 흐름 화면(styles/problems.css)에서 옮겼다 (명세 107 H2): 클래스 이름과 값은 그대로다. 근거 줄은 새 부품이다 (H1) */
+.pb-facts { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: var(--sp-2) var(--sp-4); margin: 0; font-size: var(--fs-sm); }
+.pb-facts dt { color: var(--text-2); }
+.pb-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+@media (max-width: 760px) {
+  .pb-facts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .pb-facts dd { margin-bottom: var(--sp-2); }
+}
+/* 주장 미리보기: 첫 줄(상태 · 문장 · 단추)과 두 줄에서 줄이는 사실 줄 */
+.pb-peek { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); }
+.pb-peek-head { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-sm); }
+.pb-peek-head > * { flex: none; }
+.pb-peek-head .pb-method { flex: 1; font-weight: var(--fw-medium); }
+.pb-peek-head .btn { align-self: center; }
+.pb-peek-facts { font-size: var(--fs-xs); gap: var(--sp-1) var(--sp-4); }
+.pb-peek-facts dd { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
+@media (max-width: 760px) {
+  .pb-peek-head { flex-wrap: wrap; }
+  .pb-peek-head .pb-method { order: 9; flex-basis: 100%; }
+  .pb-peek-head .pb-label { margin-right: auto; }
+}
+/* 근거 줄: 한 줄에 근거 하나 (칩 · 사실 · 태그). 넘치면 다음 줄로 */
+.ev-list { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; white-space: normal; }
+.ev-row { min-width: 0; line-height: 1.8; overflow-wrap: anywhere; }
+.ev-row > * { margin-right: 6px; }
+.ev-row > .tag { vertical-align: middle; }
+/* 카드 안의 주장: 문장을 크게, 사실 줄은 줄이지 않는다 */
+.claim-peek { display: flex; flex-direction: column; gap: var(--sp-3); }
+.claim-text { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-medium); line-height: 1.6; overflow-wrap: anywhere; }
+/* 수식이 든 주장의 글: 노트처럼 그리되 글자는 그 줄의 것을 따른다 */
+:is(.claim-text, .claim-peek dd) > .ob-md { font: inherit; }
+.claim-peek .ob-md > p { margin: 0; }
+.claim-peek .ob-md > p + p { margin-top: var(--sp-2); }

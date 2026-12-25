@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { commonRules, conceptRules, projectRules } from './agentRules.js'
+import { withLock } from './guideFiles.js'
 
 let tmp: string
 const dir = () => (tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-rules-')))
@@ -32,6 +33,19 @@ describe('에이전트 규칙 모음', () => {
     expect(projectRules(d)).toEqual([{ file: 'AGENTS.md', text: '# AGENTS.md\n\n- Read STATUS.md first.\n' }])
     fs.writeFileSync(path.join(d, 'CLAUDE.md'), '# CLAUDE.md\n\nPropose first.\n')
     expect(projectRules(d).map((r) => r.file)).toEqual(['AGENTS.md', 'CLAUDE.md'])
+  })
+
+  it('잠근 파일은 머리말을 떼고 준다: 잠근 CLAUDE.md(@AGENTS.md 한 줄)는 규칙에 따로 나오지 않는다', () => {
+    const d = dir()
+    const agents = '# AGENTS.md\n\n- Read STATUS.md first.\n'
+    // 규칙 화면의 잠금이 쓰는 글 그대로 (guideFiles.ts withLock)
+    fs.writeFileSync(path.join(d, 'AGENTS.md'), withLock(agents, true))
+    fs.writeFileSync(path.join(d, 'CLAUDE.md'), withLock('@AGENTS.md\n', true))
+    expect(fs.readFileSync(path.join(d, 'CLAUDE.md'), 'utf8')).toBe('---\nlocked: true\n---\n@AGENTS.md\n')
+    expect(projectRules(d)).toEqual([{ file: 'AGENTS.md', text: agents }])
+    // 머리말만 있고 본문이 빈 파일도 뺀다
+    fs.writeFileSync(path.join(d, 'CLAUDE.md'), '---\nlocked: true\n---\n')
+    expect(projectRules(d).map((r) => r.file)).toEqual(['AGENTS.md'])
   })
 
   it('규칙 파일이 없으면 빈 목록, 아주 길면 자른다', () => {

@@ -1,0 +1,190 @@
+/**
+ * 프로젝트의 주 대화 (12/15 사용자 결정): 중앙이 앱 관리자라면 주 대화는 그 프로젝트 관리 책임자다.
+ * 프로젝트마다 하나, 이름은 프로젝트 이름. 프로젝트를 처음 열 때 앱이 만들고(ensureMain), 첫 지시는 프로젝트 기본 점검이다.
+ * 다른 대화를 열거나 대신 답하지 않는다. 저절로 보관하지 않는다(agentCentral.ts tidy). 목록은 「주 대화」 묶음에 고정(AgentChatList.tsx)
+ */
+import { APP_RID, CENTRAL_RID, type CentralFreshDraft, type Chat, type NewChatBody } from '@rw/core/contract/agentChats'
+import type { ProjectState } from '@rw/core/contract/research'
+import { LIVE, wireOf, type Stored } from './agentChatsBase.js'
+import { mainDraft } from './mainFresh.js'
+import { t } from './i18n.js'
+import { WorkbenchError } from './workbench.js'
+
+/** AgentChats가 주 대화 일에 빌려주는 것 */
+export interface MainHost {
+  chats: Map<string, Stored>
+  /** 지금 만드는 중인 프로젝트 (같은 프로젝트를 두 번 열어도 하나만) */
+  making: Set<string>
+  must(id: string): Stored
+  touch(c: Stored): void
+  /** 등록한 프로젝트의 이름 (없으면 404) */
+  title(rid: string): string
+  /** 프로젝트 진행 상태 (등록 설정, 없으면 진행) */
+  state(rid: string): ProjectState
+  /** 만들어만 둔다 (에이전트를 돌리지 않는다) */
+  hold(b: NewChatBody): Chat
+  /** 만들고 바로 돌린다 (prompt = 에이전트가 받는 첫 지시) */
+  make(b: NewChatBody, prompt: string): Chat
+  /** 앱이 쓴 글을 보낸다 (작업 설명이 내 말로 세지 않는다: SendBody app) */
+  send(id: string, text: string, prompt: string): Chat
+  remove(id: string): void
+  /** 보관함에 넣기 · 꺼내기 (사용자가 누른 것과 같은 길: 세션 닫기 · 요약) */
+  archive(id: string, archived: boolean): Chat
+  /** 대화 파일에 쓰고 목록 줄을 알린다 (고친 때는 그대로: 목록 순서가 바뀌지 않게) */
+  save(c: Stored): void
+}
+
+/** 주 대화가 처음 받는 말 (화면에 보이는 것) */
+const MAIN_TEXT = '이 프로젝트의 주 대화입니다. 프로젝트 기본 점검부터 해 주세요.'
+/** 주 대화의 첫 지시 (에이전트에게): 기본 점검. 고치는 것은 보통 대화처럼 허락을 거친다 */
+const MAIN_ROLE = 'You are this project\'s main conversation: responsible for managing this project, as the central conversation manages the app (setup, basic upkeep, checking how the other conversations of this project are doing).'
+const MAIN_RULES = [
+  'Keep durable facts in the project files (records, to-dos, decisions), not only in this conversation: archiving this conversation must lose nothing.',
+  'You do not open, answer for, or change other conversations. Do not decide research directions or topic value; the user does.',
+]
+export const MAIN_TASK = [
+  MAIN_ROLE,
+  'First run a basic check of the project and report it in Korean:',
+  '1. Read the project status (project_status).',
+  '2. Check the workbench folder against the repository format: workbench/research.yaml, topics/<topic>/topic.yaml, tasks/, decisions/. List what is missing or broken.',
+  '3. Propose fixes, most useful first. Make only the fixes the user approves.',
+  ...MAIN_RULES,
+].join('\n')
+/** 새로 시작한 주 대화의 첫 지시: 기본 점검 대신 사용자가 고친 요약을 이어 받는다 (중앙 새로 시작과 같은 길) */
+const freshTask = (text: string): string => [MAIN_ROLE,
+  'The user started this main conversation fresh. Below is what carries over from the previous main conversation; the user may have edited it. Read the project status (project_status) first, then continue from it. Reply in Korean.',
+  ...MAIN_RULES, '', text].join('\n')
+
+/** 프로젝트의 주 대화로 정하거나 푼다. 같은 프로젝트의 다른 주 대화는 풀고, 이름은 프로젝트 이름으로 바꾼다 */
+export function setMain(h: MainHost, id: string, main: boolean): Chat {
+  const c: Followed = h.must(id)
+  if (main) {
+    if (c.rid === APP_RID || c.rid === CENTRAL_RID || c.machine) throw new WorkbenchError(400, t('주 대화는 이 컴퓨터의 프로젝트 대화만 됩니다', 'Only a project conversation on this computer can be the main one'))
+    if (c.archived) throw new WorkbenchError(409, t('보관한 대화는 먼저 복원하세요', 'Restore the conversation first'))
+    for (const o of [...h.chats.values()]) {
+      if (o.id === c.id || o.rid !== c.rid || !o.main) continue
+      if (o.unopened && !o.items.length) { h.remove(o.id); continue } // 열어 보지도 않은 옛 주 대화는 빈 대화로 남기지 않는다
+      delete o.main; h.touch(o)
+    }
+    c.main = true
+    c.seen = stateOf(h, c.rid) // 지금 상태를 기준으로: 완료한 프로젝트의 대화를 정해도 곧바로 보관하지 않는다
+    const title = h.title(c.rid)
+    if (title) { c.title = title.slice(0, 60); delete c.titleBy }
+  } else delete c.main
+  h.touch(c)
+  return wireOf(c)
+}
+
+/**
+ * 프로젝트를 열 때: 이 컴퓨터에 그 프로젝트의 열린 주 대화가 있으면 그대로 둔다. 만든 대화, 이미 있으면 undefined.
+ * 주 대화를 지우거나 보관하면 다음에 열 때 새로 만든다 (12/15 사용자 「지우면 다시 만들 수 있어야」: 컨텍스트가 차거나 맥락이 이상해지면 새로 시작)
+ */
+export function ensureMain(h: MainHost, rid: string): Chat | undefined {
+  if (rid === APP_RID || rid === CENTRAL_RID) throw new WorkbenchError(400, t('주 대화는 프로젝트에만 둡니다', 'Only a project has a main conversation'))
+  if ([...h.chats.values()].some((c) => c.rid === rid && c.main && !c.machine && !c.archived) || h.making.has(rid) || h.state(rid) === 'done') return undefined
+  const title = h.title(rid)
+  h.making.add(rid)
+  try {
+    const c = h.must(h.hold({ rid, text: MAIN_TEXT, title }).id)
+    c.unopened = true // 기본 점검은 사용자가 처음 열 때 (12/15 사용자 결정: 둘러보기만 하는 프로젝트에 토큰을 쓰지 않고, 로그인 전 오류 대화도 남기지 않게)
+    return setMain(h, c.id, true)
+  } finally { h.making.delete(rid) }
+}
+
+/** 새로 시작할 수 있는 주 대화: 열린 · 이 컴퓨터의 · 연 적 있는 · 차례가 끝난 주 대화, 프로젝트가 완료 · 등록에서 빠지지 않았을 때 */
+function freshable(h: MainHost, id: string): Stored {
+  const c = h.must(id)
+  if (!c.main || c.machine || c.archived) throw new WorkbenchError(409, t('열린 주 대화만 새로 시작합니다', 'Only an open main conversation can start fresh'))
+  if (LIVE.has(c.state) || (c.live && (c.tasks ?? 0) > 0)) throw new WorkbenchError(409, t('주 대화가 일하는 중이거나 답을 기다립니다. 차례가 끝난 뒤 새로 시작하세요', 'The main conversation is working or waiting for an answer. Start fresh after the turn'))
+  if (c.unopened) throw new WorkbenchError(409, t('아직 열지 않은 주 대화입니다', 'This main conversation has not been opened yet'))
+  if (stateOf(h, c.rid) === 'done') throw new WorkbenchError(409, t('완료한 프로젝트라 새 주 대화를 만들지 않습니다. 진행으로 바꾼 뒤 하세요', 'The project is done, so no new main conversation is made. Set it back to active first'))
+  return c
+}
+
+/** 주 대화 새로 시작의 넘길 요약 초안 (중앙과 같은 창, 12/15 사용자 「중앙 대화와 동일하게」): 앱이 가진 자료로 모은다(mainFresh.ts) */
+export function freshMainDraft(h: MainHost, id: string): CentralFreshDraft {
+  const c = freshable(h, id)
+  return { id: c.id, text: mainDraft(c, [...h.chats.values()]) }
+}
+
+/**
+ * 주 대화 새로 시작 (12/15 사용자 「컨텍스트가 차거나 맥락이 이상해지면 새로 시작」, 「중앙 대화와 동일하게」):
+ * 사용자가 고친 요약을 첫 말로 새 주 대화를 열고(같은 모델 · 계정은 직접 골랐을 때만 잇는다), 옛 주 대화는 보관함에 물러난 것으로 둔다(retired: 읽기만, 꺼내지 않음)
+ */
+export function freshMain(h: MainHost, id: string, text: string): Chat {
+  const c = freshable(h, id)
+  h.archive(id, true)
+  const old = h.must(id)
+  delete old.main
+  h.save(old)
+  const made = h.make({ rid: c.rid, text, title: h.title(c.rid).slice(0, 60), ...(old.modelBy === 'pick' && { model: old.model, effort: old.effort }), ...(old.accountBy === 'pick' && old.account && { account: old.account }) }, freshTask(text))
+  old.retired = made.id
+  h.save(old)
+  return setMain(h, made.id, true)
+}
+
+/** 새로 시작으로 물러난 옛 주 대화 (중앙의 retired와 같은 표시): 읽기만, 꺼내지 않는다 */
+export const isOldMain = (c: Stored): boolean => !!c.retired && c.rid !== CENTRAL_RID
+
+/** 보관함에서 꺼낸 주 대화: 그 프로젝트에 이미 열린 주 대화가 있으면(지운 뒤 · 보관한 뒤 새로 생긴 것) 꺼낸 쪽은 보통 대화가 된다. 표시를 풀었으면 true */
+export function yieldMain(h: MainHost, c: Stored): boolean {
+  if (!c.main || c.archived) return false
+  if (![...h.chats.values()].some((o) => o.id !== c.id && o.rid === c.rid && o.main && !o.archived && !o.machine)) return false
+  delete c.main
+  return true
+}
+
+/** 아직 열어 보지 않은 주 대화를 처음 열 때 (화면의 길, 보내기 카드가 넘길 때도): 기본 점검을 시작한다. 이미 시작했으면 그대로 */
+export function openMain(h: MainHost, id: string): Chat {
+  const c = h.must(id)
+  if (!c.unopened) return wireOf(c)
+  delete c.unopened
+  return h.send(id, MAIN_TEXT, MAIN_TASK)
+}
+
+/** 대화 파일에만 두는 표시 (화면 줄에는 없다): shelved = 앱이 프로젝트 완료 때 보관함, seen = 마지막으로 따른 프로젝트 상태 */
+type Followed = Stored & { shelved?: boolean; seen?: ProjectState }
+
+/** 등록에서 뺀 프로젝트는 완료처럼 다룬다 (이름 · 상태를 읽다 404) */
+const stateOf = (h: MainHost, rid: string): ProjectState => { try { return h.state(rid) } catch { return 'done' } }
+const titleOf = (h: MainHost, rid: string): string | undefined => { try { return h.title(rid) } catch { return undefined } }
+
+/**
+ * 주 대화는 프로젝트를 따른다 (12/15 사용자 「완결된 프로젝트는 대화도 숨겨져 있어?」 · 「예외 상황도 다 찾아보고」):
+ * - 상태가 바뀌었을 때만 움직인다(seen): 완료(또는 등록에서 뺌)면 보관, 진행 · 멈춤으로 되돌리면 앱이 보관한 것(shelved)만 꺼낸다.
+ *   그래서 완료한 프로젝트의 주 대화를 사용자가 꺼내 쓰면 다시 넣지 않고, 손으로 보관한 것은 되돌려도 꺼내지 않는다. 도는 중이면 다음 정리 때.
+ * - 이름은 프로젝트 이름을 따른다(사용자가 바꾼 이름은 둔다).
+ * 바꾼 수
+ */
+export function followState(h: MainHost, rid?: string): number {
+  let n = 0
+  for (const row of [...h.chats.values()]) {
+    if (!row.main || row.machine || (rid !== undefined && row.rid !== rid)) continue
+    const c: Followed = row, now = stateOf(h, c.rid), title = titleOf(h, c.rid)?.slice(0, 60) // 보관 · 압축된 것도 풀지 않고 읽는다 (보관 · 꺼내기는 archive가 푼다)
+    let dirty = false
+    if (title && c.titleBy !== 'user' && c.title !== title) { c.title = title; delete c.titleBy; dirty = true }
+    const was = c.seen ?? 'active' // seen이 없는 것은 12/15 이 규칙 전에 만든 주 대화: 진행 중이었던 것으로
+    if (c.seen !== now) {
+      if (now === 'done' && LIVE.has(c.state)) { if (dirty) h.save(c); continue } // 도는 중: 다음 정리 때
+      c.seen = now
+      if (now === 'done' && !c.archived) { h.archive(c.id, true); shelve(h, c.id); n++; continue }
+      if (was === 'done' && now !== 'done' && c.archived && c.shelved) { h.archive(c.id, false); h.save(h.must(c.id)); n++; continue }
+      dirty = true
+    }
+    if (dirty) { h.save(c); n++ }
+  }
+  return n
+}
+
+/** 앱이 보관했다는 표시를 단다 (보관한 뒤: 보관 · 꺼내기는 늘 표시를 지운다, unshelve) */
+function shelve(h: MainHost, id: string): void {
+  const c: Followed = h.must(id)
+  c.shelved = true
+  h.save(c)
+}
+
+/** 보관함에 넣거나 꺼낼 때마다(사용자든 앱이든) 앱이 보관했다는 표시를 지운다: 사용자가 손댄 주 대화는 앱이 되돌리지 않는다 */
+export function unshelve(c: Stored): void {
+  const f: Followed = c
+  delete f.shelved
+}

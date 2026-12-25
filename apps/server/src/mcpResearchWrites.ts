@@ -4,12 +4,19 @@
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 
+/** 노트를 쓰는 도구: 「노트 쓰기 허용」을 켠 프로젝트 대화만 받는다 (명세 112, agentNoteTools.ts) */
+const NOTE_WRITES = ['edit_note', 'new_note', 'edit_concept']
+function hideNoteWrites(server: McpServer): void {
+  for (const x of registeredTools(server)) if (NOTE_WRITES.includes(x.name)) x.disable()
+}
+
 /**
  * 고치는 표시가 붙었지만 연구 파일을 고치지 않는 도구. 여기에 없는 고치는 도구는 모두 연구 쓰기다.
  * 빠뜨리면 그 도구가 읽기 전용 대화에서 막힐 뿐이다 (묻지 않고 고치는 쪽으로는 틀리지 않는다).
  * - changes_since: 변경사항의 기준 시각만 옮긴다
  * - app_submit · app_merge · feedback_answer: 앱 고치기 대화의 도구 (judgeApp이 따로 판정한다)
  * - mockup_ask: 앱 고치기 대화가 시안 카드를 열고 사용자의 답을 기다린다 (파일을 고치지 않는다, 11/30)
+ * - feedback_revise: 카드를 연 대화가 답 전의 카드를 고치거나 거둔다 (12/14). 파일에 쓰지 않는다
  * - feedback_add: 중앙 대화가 사용자의 말로 앱 피드백 한 항목을 남기려 한다 (11/30). 12/1부터 파일에 쓰지 않고 중앙 대화에 카드를 연다: 사용자가 카드에서 올리기를 눌러야 적힌다 (agentFeedbackCard.ts)
  * - feedback_read: 중앙 · 앱 대화에서는 읽기만 하고, 앱 밖 에이전트(pnpm mcp)에게는 take로 피드백 하나를 맡는다(handoff.yaml, 12/1). 연구 파일을 고치지 않는다
  *   (앱 밖 입구의 고치는 표시가 표를 write로 바꿔도 앱 안 대화의 판정이 전과 같게)
@@ -17,19 +24,25 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
  * - feedback_report · feedback_screen: 에이전트 제안의 보고 · 검수 판정 (12/2, plugins/proposals). 피드백 폴더의 보고 · 검수 파일에만 덧붙인다: 연구 파일을 고치지 않는다
  * - repos_tidy · repos_pull: 중앙 대화의 정리 도구 (합쳐진 작업 사본 치우기 · main 받기, 12/1). 서버가 확인하고 대신 한다(centralTidy.ts): 연구 파일을 고치지 않는다
  * - chat_title: 대화가 제 제목을 한 번 짓는다 (12/2, agentChatTitle.ts). 대화 기록(앱 설정 폴더)만 고친다
+ * - chat_message: 같은 프로젝트의 다른 대화에 말을 보낸다 (명세 111, agentTalk.ts). 프로젝트는 서버가 그 대화의 것으로 본다. 연구 파일을 고치지 않는다
+ * - wake_later: 앱이 이 대화를 깨울 시각을 적는다 (12/23, agentAlarm.ts). 대화 기록만 고친다
+ * - work_note: 대화가 제 작업 설명을 적는다 (명세 127 PR 2, agentWork.ts). 대화 기록만 고친다
+ * - confirm_ask: 확정 카드를 열 뿐이다 (명세 95, agentConfirmCard.ts). 사용자가 답해야 앱이 올린다. 읽기 전용 대화는 서버가 거절한다
+ * - project_info_propose: 프로젝트 정보 제안 카드를 열 뿐이다 (12/23, agentInfoCard.ts). 사용자가 카드에서 바꾸기를 눌러야 저장된다
  * - 나머지: 중앙 대화가 대화를 열고 맡기고 정리하는 도구 (judgeCentral), central_help는 중앙에 묻기
  */
 export const NOT_RESEARCH_WRITES: ReadonlySet<string> = new Set([
-  'changes_since', 'app_submit', 'app_merge', 'feedback_answer', 'feedback_read', 'mockup_ask',
+  'changes_since', 'app_submit', 'app_sync', 'app_merge', 'feedback_answer', 'feedback_read', 'mockup_ask',
   'chat_open', 'chat_send', 'memo_write', 'chat_answer', 'chat_close', 'chat_archive', 'chat_unarchive', 'chat_priority', 'chat_review',
-  'room_ask', 'room_invite', 'room_remove', 'debate_open', 'pr_hold', 'decision_add', 'central_help', 'feedback_add',
-  'repos_tidy', 'repos_pull', 'feedback_report', 'feedback_screen', 'chat_title', 'feedback_release',
+  'room_ask', 'room_invite', 'room_remove', 'debate_open', 'pr_hold', 'decision_add', 'central_help', 'feedback_add', 'project_propose', 'project_send', 'feedback_revise',
+  'repos_tidy', 'repos_pull', 'feedback_report', 'feedback_screen', 'chat_title', 'feedback_release', 'chat_message', 'request_close',
+  'wake_later', 'confirm_ask', 'project_info_propose', 'work_note',
 ])
 
 export type ToolKind = 'read' | 'write' | 'unmarked'
 
 /** 서버에 등록된 도구의 이름 · 성격과 끄는 법 (꺼진 도구도 든다). SDK가 이름으로 쥐는 칸을 읽는다: 공개 목록 API(tools/list)는 연결한 뒤에만 쓸 수 있다 */
-export function registeredTools(server: McpServer): { name: string; kind: ToolKind; disable: () => void }[] {
+export function registeredTools(server: McpServer): { name: string; kind: ToolKind; /** 끄지 않았나 (목록에 나오나) */ on: boolean; disable: () => void }[] {
   const registered: unknown = Reflect.get(server, '_registeredTools')
   if (!registered || typeof registered !== 'object') throw new Error('MCP SDK: registered tools are not readable')
   return Object.entries(registered).map(([name, tool]: [string, unknown]) => {
@@ -37,13 +50,19 @@ export function registeredTools(server: McpServer): { name: string; kind: ToolKi
     const hint = of(of(tool, 'annotations'), 'readOnlyHint')
     const off = of(tool, 'disable')
     return {
-      name, kind: hint === true ? 'read' : hint === false ? 'write' : 'unmarked',
+      name, kind: hint === true ? 'read' : hint === false ? 'write' : 'unmarked', on: of(tool, 'enabled') !== false,
       disable: () => { if (typeof off !== 'function') throw new Error('MCP SDK: a tool cannot be disabled'); off.call(tool) },
     }
   })
 }
 
 /** 연구를 고치지 않는 대화(앱 고치기 · 피드백 · 중앙)의 목록에서 연구 쓰기 도구를 뺀다. 판정(agentPolicy.ts)의 거절은 그대로 남는다 */
-export function hideResearchWrites(server: McpServer): void {
+function hideResearchWrites(server: McpServer): void {
   for (const x of registeredTools(server)) if (x.kind !== 'read' && !NOT_RESEARCH_WRITES.has(x.name)) x.disable()
+}
+
+/** 대화 종류에 맞게 쓰기 도구를 목록에서 뺀다 (mcp.ts) */
+export function hideWrites(server: McpServer, o: { research: boolean; notes: boolean }): void {
+  if (o.research) hideResearchWrites(server)
+  if (o.notes) hideNoteWrites(server)
 }

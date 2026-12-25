@@ -82,6 +82,14 @@ const DATE_FILE = /^(\d{4}-\d{2}-\d{2})\.md$/
 
 const readResearchYaml = fileCache((text) => YAML.parse(text) ?? {})
 
+export interface WorkbenchMore {
+  /** 지식 라이브러리다: 노트는 개념노트이고, 작업 등은 기록 폴더(.workbench/)에 둔다 */
+  concepts?: { lib: string; skipDirs(): readonly string[] }
+  /** 이 프로젝트의 노트가 끼워 쓰는 라이브러리. 없으면 undefined */
+  shared?(): Workbench | undefined
+  code?(): string | undefined
+}
+
 /**
  * 연구 저장소 하나의 workbench/ 폴더. 이 폴더 밖의 파일은 읽지도 쓰지도 않는다.
  * 파일 형식은 docs/repo-format.md가 정본이다.
@@ -89,9 +97,13 @@ const readResearchYaml = fileCache((text) => YAML.parse(text) ?? {})
 export class Workbench {
   readonly root: string
 
-  constructor(root: string) {
-    this.root = fs.realpathSync(root)
+  /** more: 라이브러리와의 관계 (명세 123 차례 6). 등록부(registry.ts)가 채운다 */
+  constructor(root: string, readonly more: WorkbenchMore = {}) {
+    // 라이브러리의 기록 폴더는 처음 쓸 때 생긴다
+    this.root = more.concepts && !fs.existsSync(root) ? path.join(fs.realpathSync(path.dirname(root)), path.basename(root)) : fs.realpathSync(root)
   }
+  /** 실행한 코드와 그 파일이 있는 저장소. 라이브러리는 코드를 갖지 않아 짝 저장소에 둔다 */
+  get codeRepo() { return this.more.code?.() ?? this.repo }
 
   /** 연구 저장소 (workbench/의 부모) */
   get repo() { return path.dirname(this.root) }
@@ -159,22 +171,40 @@ export class Workbench {
    * 10/4 결정: 연구노트·계산 노트는 Markdown + KaTeX(note.md). 아직 바꾸지 않은 LaTeX 노트(main.tex)도 그대로 연다
    */
   ownNotes(): { path: string; name: string; kind: NoteKind; topic?: string }[] {
-    const repo = this.repo
     const inDir = (dir: string, kind: 'note' | 'calc', topic?: string) => {
       if (!fs.existsSync(dir)) return []
       return fs.readdirSync(dir, { withFileTypes: true })
         .filter((e) => e.isDirectory() && !e.name.startsWith('.'))
-        .flatMap((e) => {
-          const main = NOTE_MAINS.find((f) => fs.existsSync(path.join(dir, e.name, f)))
-          if (!main) return []
-          let name = e.name
-          try { const y = readResearchYaml(path.join(dir, e.name, 'note.yaml')); if (typeof y?.name === 'string' && y.name.trim()) name = y.name.trim() } catch { /* 이름 파일이 없으면 폴더 이름 */ }
-          return [{ path: path.relative(repo, path.join(dir, e.name, main)), name, kind, ...(topic && { topic }) }]
-        })
+        .flatMap((e) => { const n = this.noteIn(dir, e.name, kind, topic); return n ? [n] : [] })
     }
     // 연구노트: notes/와 주제 폴더 안 (같은 노트로 보므로 한 목록), 그다음 계산 노트
     const notes = [...inDir(path.join(this.root, NOTE_DIRS.note), 'note'), ...this.topicFolders().flatMap((t) => inDir(path.join(this.topicsDir, t), 'note', t))]
     return [notes, inDir(path.join(this.root, NOTE_DIRS.calc), 'calc')].flatMap((list) => list.sort((a, b) => a.name.localeCompare(b.name)))
+  }
+
+  /** The note in one folder (dir/folder), as ownNotes lists it. null when the folder holds no note file */
+  private noteIn(dir: string, folder: string, kind: 'note' | 'calc', topic?: string): { path: string; name: string; kind: NoteKind; topic?: string } | null {
+    const main = NOTE_MAINS.find((f) => fs.existsSync(path.join(dir, folder, f)))
+    if (!main) return null
+    let name = folder
+    try { const y = readResearchYaml(path.join(dir, folder, 'note.yaml')); if (typeof y?.name === 'string' && y.name.trim()) name = y.name.trim() } catch { /* 이름 파일이 없으면 폴더 이름 */ }
+    return { path: path.relative(this.repo, path.join(dir, folder, main)), name, kind, ...(topic && { topic }) }
+  }
+
+  /**
+   * The entry ownNotes() lists at exactly this repository path, read from that one folder (ownNotes reads every note's note.yaml).
+   * null when ownNotes() would not list this path: the caller then falls back to the whole list.
+   */
+  ownNote(file: string): { path: string; name: string; kind: NoteKind; topic?: string } | null {
+    const folder = path.dirname(path.resolve(this.repo, file)), dir = path.dirname(folder), name = path.basename(folder)
+    if (name.startsWith('.')) return null
+    // A real folder under its stored name (ownNotes takes names from the folder listing: no links, no other letter case or Unicode form)
+    try { if (!fs.lstatSync(folder).isDirectory() || path.basename(fs.realpathSync.native(folder)) !== name) return null } catch { return null }
+    const place = dir === path.join(this.root, NOTE_DIRS.note) ? { kind: 'note' as const }
+      : dir === path.join(this.root, NOTE_DIRS.calc) ? { kind: 'calc' as const }
+        : path.dirname(dir) === this.topicsDir && this.topicFolders().includes(path.basename(dir)) ? { kind: 'note' as const, topic: path.basename(dir) } : null
+    const n = place && this.noteIn(dir, name, place.kind, place.topic)
+    return n && n.path === file ? n : null
   }
 
   private readSources(raw: unknown): ProjectSources {

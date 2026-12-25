@@ -1,5 +1,5 @@
 import type { AboutPart, AboutSection } from './aboutContent'
-import { sectionAnchor } from './aboutContent'
+import { sectionAnchor } from './about/places'
 import { checkRecord, checkState, lastPr, prsSince, useAboutChecks } from './aboutChecks'
 import type { AboutCheck } from './api'
 import { portUrl } from './about/code'
@@ -40,7 +40,7 @@ export function AboutInfo({ part, at, onHistory }: { part: AboutPart; at: number
             {review.state === 'unchecked' && <span className="turn-dot pale" aria-hidden />}
             <span>{review.text}</span>
             {/* 확인 상태에서 이력으로: 확인 전이면 그 절의 가장 최근 확인 전 줄을 고른다 (「확인 전 ›」과 같은 길) */}
-            {pr > 0 && <TextButton type="button" data-ui="이력 열기" onClick={onHistory}>{t('이력 ›', 'History ›')}</TextButton>}
+            {pr > 0 && <TextButton type="button" data-ui="이력 열기" onClick={onHistory}>{t('버전 기록 ›', 'Version history ›')}</TextButton>}
           </span>
         )}
         file={sec.file && <code title={`${sec.file.startsWith('principles/') ? 'apps/web/src/about' : 'docs/about'}/${sec.file}.md`}>about/{sec.file}.md</code>}
@@ -54,7 +54,7 @@ export function AboutInfo({ part, at, onHistory }: { part: AboutPart; at: number
       {/* 새 양식 절의 의도가 초안인지 (12/7 사용자 결정: 사이드바와 본문 「의도」 제목 옆) */}
       {sec.card?.intentDraft !== undefined && (
         <InfoFacts label={t('새 양식', 'New format')} ui="새 양식 정보" rows={[
-          ['의도', t('의도', 'Intent'), sec.card.intentDraft ? t('초안 · 사용자가 확정하기 전', 'Draft · not yet confirmed by the user') : t('사용자가 확정함', 'Confirmed by the user')],
+          ['의도', t('의도', 'Intent'), sec.card.intentDraft ? t('초안 · 사용자가 승인하기 전', 'Draft · not yet approved by the user') : t('사용자가 승인함', 'Approved by the user')],
         ]} />
       )}
       {(sec.code?.length || sec.mcp?.length || sec.port) && (

@@ -3,10 +3,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, APP_RID, type Chat, type ChatItem, type ChatMessageBody } from './api'
 import { plural, t } from './i18n'
 import { qk } from './queries'
-import { Delta, reviewOf } from './AgentChats'
+import { Delta } from './AgentChatParts'
 import { useUnsent } from './unsent'
 import { ListArea } from './parts/ListArea'
 import { Button, TextButton } from './parts/Button'
+import { go } from './router'
 
 type Edit = Extract<ChatItem, { kind: 'edit' }>
 
@@ -113,3 +114,5 @@ export function Changes({ chat, onSaved }: { chat: Chat; onSaved(m: string): voi
     </section>
   )
 }
+
+export const reviewOf = (rid: string, file: string) => go({ page: 'review', key: `note:${rid}:${file}` })

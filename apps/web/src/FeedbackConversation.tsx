@@ -6,7 +6,7 @@ import { LinkText, MemoText } from './memo'
 import { ListArea } from './parts/ListArea'
 import { CardThread } from './parts/Card'
 import { FeedbackMockups } from './FeedbackViewer'
-import { feedbackConversation, latestReply, lockedBefore, type ThreadStep } from './feedbackThread'
+import { feedbackConversation, latestReply, lockedBefore, talkStart, type ThreadStep } from './feedbackThread'
 import type { ChatLine } from './FeedbackChat'
 import { plural, t } from './i18n'
 import { editChanges, type EditChange } from './feedbackSpec'
@@ -36,7 +36,10 @@ export const whenOf = (at: string) => {
   const p = (n: number) => String(n).padStart(2, '0')
   return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
-export const FIELD_NAME = { understood: t('이해한 요구', 'Understood request'), cause: t('원인', 'Cause'), note: t('처리', 'Handling') }
+/** 처리 기록의 칸 이름 (이름의 정본은 .agents/forms/feedback-answer.md). 저장 칸은 그대로다 */
+export const FIELD_NAME = { understood: t('목표', 'Goal'), cause: t('이유', 'Reason'), note: t('변경', 'Changes') }
+/** 질문에 답한 처리는 바꾼 것이 없으니 「결론」 */
+export const handlingName = (state: string | undefined): string => (state === '답변' ? t('결론', 'Conclusion') : FIELD_NAME.note)
 
 /** 말풍선 밖 아래 「ㄴ 변경사항」 줄의 한 칸 (기록 카드와 같은 부품 .kcard-thread) */
 interface Change { name: string; text: ReactNode }
@@ -101,7 +104,7 @@ function bubblesOf(e: FeedbackItem, steps: ThreadStep[], lines: ChatLine[], user
   return merged
 }
 
-const EDIT_NAME = { title: t('제목', 'Title'), done_when: t('완료 조건', 'Done when'), scope: t('범위', 'Scope'), decided: t('정한 것', 'Decided') }
+const EDIT_NAME = { title: t('제목', 'Title'), done_when: t('완료 조건', 'Done condition'), scope: t('건드릴 영역', 'Areas'), decided: t('정한 것', 'Decided') }
 /** 보고서 고침 한 칸: 「완료 조건 3 — 전(취소선) → 후」, 더한 줄은 「추가: 후」, 뺀 줄은 「뺌: 전」 */
 function changeOf(c: EditChange): Change {
   const name = c.n ? `${EDIT_NAME[c.field]} ${c.n}` : EDIT_NAME[c.field]
@@ -128,7 +131,7 @@ function Changes({ list }: { list: Change[] }) {
 
 /**
  * 대화 (12/2 시안 3절): 보고서 아래 한 줄기. 내 글은 오른쪽 말풍선(.ac-me), 에이전트 · 관리자 글은 왼쪽 테두리 말풍선, 위에 작은 「이름 · 시각」.
- * 마지막 말풍선만 보이고 위는 「이전 n개 ›」. 내 글은 관리자가 답하기 전까지 연필로 고치고, 마지막 답은 되돌린다
+ * 마지막 두 글만 보이고 위는 「이전 n개 ›」로 펼치고 접는다(talkStart). 내 글은 관리자가 답하기 전까지 연필로 고치고, 마지막 답은 되돌린다
  */
 export function FeedbackTalk({ e, chatLines: lines = [], chatWaiting }: { e: FeedbackItem; chatLines?: ChatLine[]; chatWaiting?: boolean }) {
   const user = useContext(Account)
@@ -139,10 +142,11 @@ export function FeedbackTalk({ e, chatLines: lines = [], chatWaiting }: { e: Fee
   if (!bubbles.length && !waiting) return null
   const locked = lockedBefore(steps)
   const lastMine = steps.map((s) => s.who === '나').lastIndexOf(true)
-  const hidden = all ? 0 : Math.max(0, bubbles.length - 1)
+  const older = talkStart(bubbles.length)
+  const hidden = all ? 0 : older
   return (
     <ol className="fbt-list" data-ui="주고받은 기록">
-      {hidden > 0 && <li className="fbt-older"><TextButton type="button" data-ui="이전 주고받음" onClick={() => setAll(true)}>{t(`이전 ${hidden}개`, `${plural(hidden, 'earlier message')}`)} ›</TextButton></li>}
+      {older > 0 && <li className="fbt-older"><TextButton type="button" data-ui="이전 주고받음" aria-expanded={all} onClick={() => setAll((v) => !v)}>{all ? t(`이전 ${older}개 접기`, `Collapse ${plural(older, 'earlier message')}`) : <>{t(`이전 ${older}개`, plural(older, 'earlier message'))} ›</>}</TextButton></li>}
       {bubbles.slice(hidden).map((b, k) => <Say key={hidden + k} e={e} b={b} locked={!!b.step && b.step.i < locked} undo={!!b.step && b.step.i === lastMine && b.step.i === steps.length - 1} />)}
       {waiting && <li className="fbt-wait muted">{t('에이전트가 다시 처리하기를 기다립니다', 'Waiting for the agent to rework it')}</li>}
     </ol>

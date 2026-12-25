@@ -37,7 +37,11 @@ async function caseOf(name, run) {
     ? route.fallback() : route.fulfill({ status: 405, json: { error: 'Unexpected mutation blocked by read-only browser test' } }))
   try { await run(page); assert.deepEqual(errors, [], 'Application threw during the browser regression'); console.log(`PASS ${name}`) }
   catch (e) { failed = true; await page.screenshot({ path: `${out}/${name}.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
-  finally { await context.close().catch(() => {}) }
+  finally {
+    // 서버 답을 기다리는 가로채기(route.fetch)가 남은 채 닫으면, 처리기의 오류가 검사 전체를 멈춘다
+    await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {})
+    await context.close().catch(() => {})
+  }
 }
 
 /** 화면이 받는 답할 기록에 끼워 넣을 것과, 서버 알림을 흉내 내는 함수 */

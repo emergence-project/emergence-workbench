@@ -22,6 +22,16 @@ export const qk = {
   project: (rid: string) => ['project', rid] as const,
   summary: (rid: string) => ['project', rid, 'summary'] as const,
   notes: (rid: string) => ['project', rid, 'notes'] as const,
+  /** 노트에 있는 블록 (명세 123): 노트가 바뀌면 끼워 넣은 곳도 다시 그린다 */
+  blocks: (rid: string) => ['project', rid, 'blocks'] as const,
+  /** 기계 검증의 목록 (명세 123): 노트와 작업에서 만든다 */
+  verification: (rid: string) => ['project', rid, 'verification'] as const,
+  /** 모든 프로젝트의 블록 (빈 프로젝트 이름: 확장을 끄면 함께 지운다) */
+  verificationAll: ['project', '', 'verification'] as const,
+  /** 라이브러리와 짝인 저장소 */
+  verificationPair: ['project', '', 'verification', 'pair'] as const,
+  verificationCheck: (rid: string) => ['project', rid, 'verification', 'check'] as const,
+  verificationApproved: (rid: string, task: string, claim: string) => ['project', rid, 'verification', 'approved', task, claim] as const,
   topics: (rid: string) => ['project', rid, 'topics'] as const,
   manuscripts: (rid: string) => ['project', rid, 'manuscripts'] as const,
   journal: (rid: string, days: number) => ['project', rid, 'journal', days] as const,
@@ -31,20 +41,36 @@ export const qk = {
   materials: (rid: string) => ['project', rid, 'materials'] as const,
   /** 작업물 (workbench/outputs/, 12/2) */
   outputs: (rid: string) => ['project', rid, 'outputs'] as const,
+  /** 작업물 탭의 글 · 표 (outputs 아래라 함께 다시 받는다). at: 판 */
+  outputDrawing: (rid: string, id: string, at: string) => ['project', rid, 'outputs', id, 'drawing', at] as const,
+  outputText: (rid: string, id: string, at: string) => ['project', rid, 'outputs', id, at] as const,
   /** 에이전트 › 작업물 받은편지함: 모든 프로젝트의 기다림 작업물 (12/8). 어느 프로젝트의 작업물 · 근거가 바뀌어도 다시 받는다 */
   outputsInbox: ['outputs-inbox'] as const,
   /** 라이브러리 › 작업물 › 프로젝트별: 모든 프로젝트의 그림 형식 작업물 (12/9). 작업물이나 공용 그림(figures.yaml의 from)이 바뀌면 다시 받는다 */
   figureOutputs: ['figure-outputs'] as const,
   /** 기록 글 속 저장소 경로 하나 (찾기만 · 내용까지) */
   repoFile: (rid: string, path: string, body: boolean) => ['project', rid, 'file', path, body] as const,
+  /** 노트에 적힌 커밋 번호 가운데 GitHub에서 열리는 것 */
+  repoCommits: (rid: string, shas: string) => ['project', rid, 'commits', shas] as const,
   /** 기록 글 속 저장소 경로 전부: 노트 · 블록 · sources 파일이 바뀌면 다시 찾는다 */
   repoFiles: (rid: string) => ['project', rid, 'file'] as const,
+  /** 지침 파일의 목록 · 하나 (명세 126). repoFiles 아래라 workbench/rules/가 바뀌면 함께 다시 받는다 */
+  guides: (rid: string) => ['project', rid, 'file', '', 'guides'] as const,
+  guide: (rid: string, path: string) => ['project', rid, 'file', '', 'guide', path] as const,
   /** 프로젝트 정보 › 파일의 목록 (repoFiles 아래라 노트 · sources가 바뀌면 함께 다시 받는다) */
   repoTree: (rid: string) => ['project', rid, 'file', ''] as const,
-  /** 저장소 상태(브랜치 · GitHub와 같은지 · 커밋 안 한 변경): 현황의 동기화 줄과 레일 「저장소」 화면이 함께 읽는다 */
+  /** 저장소 상태(브랜치 · GitHub와 같은지 · 커밋 안 한 변경): 현황의 동기화 줄과 저장소 표가 함께 읽는다 */
   repo: (rid: string) => ['project', rid, 'repo'] as const,
   /** 맡긴 일 (workbench/tasks/*.md) */
   tasks: (rid: string) => ['project', rid, 'tasks'] as const,
+  /** 형식 2 작업의 실행 기록 · 지문 비교 (명세 107). tasks 아래라 작업 알림이 오면 함께 다시 받는다 */
+  taskRuns: (rid: string, id: string) => ['project', rid, 'tasks', id, 'runs'] as const,
+  taskMarks: (rid: string, id: string, hash: string) => ['project', rid, 'tasks', id, 'marks', hash] as const,
+  /** 노트의 출처 링크에서 계산하는 것 (명세 109): 작업의 주장이 든 노트 · 노트의 절 · 링크의 상태. 노트나 작업이 바뀌면 모두 다시 받는다 */
+  claimLinks: (rid: string) => ['project', rid, 'claim-links'] as const,
+  claimNotes: (rid: string, task: string) => ['project', rid, 'claim-links', 'task', task] as const,
+  noteSections: (rid: string, file: string) => ['project', rid, 'claim-links', 'sections', file] as const,
+  noteClaims: (rid: string, file: string) => ['project', rid, 'claim-links', 'note', file] as const,
   /** STATUS.md와 같은 현황 글: 프로젝트의 거의 모든 파일에서 뽑으므로 그 프로젝트의 알림마다 다시 받는다 */
   status: (rid: string) => ['project', rid, 'status'] as const,
   /** 변경사항 (프로젝트 정보 › 변경사항 · 홈 카드의 수): 저장소의 거의 모든 파일에서 뽑으므로 현황처럼 그 프로젝트의 알림마다 다시 받는다 */
@@ -88,6 +114,7 @@ export const qk = {
   /** 터미널 세션(터미널에서 띄운 Claude Code · Codex)의 상태 (훅, 10/30) */
   agentHooks: ['agent-hooks'] as const,
   agentMcp: ['mcp-servers'] as const,
+  agentEnvironments: ['agent-environments'] as const,
   /** 고를 수 있는 모델 (맥의 Claude Code에게 묻는다. 대화 알림으로 다시 받지 않게 agent-chats 밖에 둔다) */
   agentModels: (agent = 'claude-code') => ['agent-models', agent] as const,
   /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini, 10/30) */
@@ -96,6 +123,8 @@ export const qk = {
   agentSettings: ['agent-settings'] as const,
   claudeAccounts: ['claude-accounts'] as const,
   codexAccounts: ['codex-accounts'] as const,
+  /** 이어서 할 계정 (NextAccounts.tsx) */
+  nextAccounts: ['next-accounts'] as const,
   centralMemo: ['agent-central-memo'] as const,
   account: ['account'] as const,
   devices: ['devices'] as const,
@@ -110,6 +139,15 @@ export const qk = {
   aboutChecks: ['feedback', 'about'] as const,
   /** 규칙 · 실험 목록과 사용자 답 (소개 › 실험, rules.yaml): 피드백 알림에 같이 다시 받는다 */
   rules: ['feedback', 'rules'] as const,
+  /** 앱 문서 (명세 133, 서버 appDocs.ts) */
+  appDocs: ['app-docs'] as const,
+  appDocsStatus: ['app-docs', 'status'] as const,
+  appDocsSearch: (q: string) => ['app-docs', 'search', q] as const,
+  appDocsTree: ['app-docs', 'tree'] as const,
+  appDocReach: (path: string) => ['app-docs', 'reach', path] as const,
+  /** 명세를 맡은 에이전트 (명세 133, 서버 agentTake.ts) */
+  specClaims: ['spec-claims'] as const,
+  appDocFile: (path: string, from?: string) => ['app-docs', 'file', path, from ?? ''] as const,
   /** 이름 사전 (docs/names.yaml, 소개 › 참조 › 이름 사전) */
   names: ['names'] as const,
   /** 피드백 전부: 피드백 화면 · 레일의 수 · 맥 알림 · 폰 내 차례가 요청 하나를 나눠 쓴다 */
@@ -163,7 +201,7 @@ export const qk = {
 export function invalidationKeys(e: WorkbenchEvent): QueryKey[] {
   // 라이브러리의 개념노트를 에이전트가 고치면 라이브러리 고침 검토도 바뀐다
   // 개념노트 기록(records)은 라이브러리 기록 모음만 다시 받는다 (10/18)
-  if (e.type === 'library') return e.part === 'papers' ? [qk.library, qk.papers] : e.part === 'concepts' ? [qk.library, qk.agentEdits('library')] : e.part === 'records' ? [qk.records(LIBRARY_RID)] : e.part === 'figures' ? [qk.library, qk.figureOutputs] : [qk.library]
+  if (e.type === 'library') return e.part === 'papers' ? [qk.library, qk.papers] : e.part === 'concepts' ? [qk.library, qk.agentEdits('library'), qk.blocks(LIBRARY_RID), qk.verification(LIBRARY_RID), qk.verificationAll] : e.part === 'records' ? [qk.records(LIBRARY_RID)] : e.part === 'figures' ? [qk.library, qk.figureOutputs] : [qk.library]
   // 에이전트 대화는 파일이 아니라 현황과 상관없다
   // 앱 고치기 대화가 맡은 피드백의 처리 기록을 적으면 피드백 화면도 바뀐다
   // 그 대화 하나와 목록만 다시 받는다 (열린 대화를 모두 다시 받지 않게)
@@ -174,7 +212,7 @@ export function invalidationKeys(e: WorkbenchEvent): QueryKey[] {
   if (e.type === 'feedback') return [qk.feedback, qk.days]
   if (e.type === 'account') return [qk.account, qk.setup, qk.githubRepos]
   // 계정 목록의 한도를 뒤에서 채움 (11/30): 설정 › 에이전트 › 에이전트 계정과 기기관리 · 대화 종류별 계정이 다시 받는다
-  if (e.type === 'agent-accounts') return [qk.claudeAccounts, qk.codexAccounts]
+  if (e.type === 'agent-accounts') return [qk.claudeAccounts, qk.codexAccounts, qk.nextAccounts]
   // 앱 업데이트 상태는 AppUpdate.tsx가 따로 다시 확인한다 (App.tsx)
   if (e.type === 'app') return []
   // 플러그인을 설치 · 제거하면 그 기능의 자리(사이드바 줄 · 내 차례 · 홈의 수)가 바뀐다. App.tsx가 invalidatePluginChange로 따로 다시 받는다
@@ -202,9 +240,9 @@ function projectKeys(e: Exclude<WorkbenchEvent, { type: 'library' | 'agent-chat'
   // 확인할 것의 수(researchIssues)는 맡긴 일 · 노트(에이전트 고침) · 기록과, 고침을 받거나 되돌릴 때의 research 알림에서 바뀐다
   switch (e.type) {
     // research.yaml(제목 · 주제 · 원고 선언 …)이 바뀌면 그 프로젝트의 모든 자료와 프로젝트 목록
-    case 'research': return [qk.project(rid), qk.researches, qk.agentEdits(rid), qk.researchIssues, qk.outputsInbox]
+    case 'research': return [qk.project(rid), qk.verificationAll, qk.researches, qk.agentEdits(rid), qk.researchIssues, qk.outputsInbox]
     // 노트 파일: 노트 목록 · 주제 카드 수 · 원고(노트도 원고일 수 있다) · 라이브러리의 "쓰는 곳" · 고침 검토
-    case 'note': return [qk.notes(rid), qk.topics(rid), qk.manuscripts(rid), qk.library, qk.agentEdits(rid), qk.records(rid), qk.repoFiles(rid), qk.researchIssues, qk.outputs(rid), qk.outputsInbox]
+    case 'note': return [qk.notes(rid), qk.blocks(rid), qk.verification(rid), qk.verification(LIBRARY_RID), qk.verificationAll, qk.topics(rid), qk.manuscripts(rid), qk.library, qk.agentEdits(rid), qk.records(rid), qk.repoFiles(rid), qk.researchIssues, qk.outputs(rid), qk.outputsInbox, qk.claimLinks(rid)]
     case 'statement': return [qk.summary(rid)]
     // 기록: 요약의 할 일과 기록 모음, 안 올린 기록 (일지도 올리는 기록이다)
     // 사람 페이지의 "나오는 곳"이 기록에서 이름을 찾는다
@@ -214,7 +252,7 @@ function projectKeys(e: Exclude<WorkbenchEvent, { type: 'library' | 'agent-chat'
     // 프로젝트 bib는 네트워킹의 등록 추천과 사람 페이지(참고 문헌의 논문 · 나오는 곳)가 읽는다
     // 검토 문서가 바뀌면 레일 · 홈의 수(검토할 문서, 12/12)도 다시 센다
     case 'sources': return [qk.manuscripts(rid), qk.materials(rid), qk.info(rid), qk.repoFiles(rid), qk.peopleSuggestions, PERSON_PAGES, qk.researchIssues]
-    case 'tasks': return [qk.tasks(rid), qk.researchIssues]
+    case 'tasks': return [qk.tasks(rid), qk.outputs(rid), qk.outputsInbox, qk.verification(rid), qk.verificationAll, qk.researchIssues, qk.claimLinks(rid)]
     case 'problems': return [qk.problems(rid), qk.researchIssues, qk.outputs(rid), qk.outputsInbox]
     // 작업물 폴더: 건넨 판 · 폴더에서 고친 것 (쓰임은 노트 · 시도에서 계산하므로 그쪽 알림에도 다시 받는다)
     case 'outputs': return [qk.outputs(rid), qk.outputsInbox, qk.figureOutputs]
@@ -251,4 +289,29 @@ export function batchInvalidation(client: QueryClient, wait = 400) {
     },
     cancel() { clearTimeout(timer); timer = undefined; pending = [] },
   }
+}
+
+/**
+ * Notices that are not a change of files the watcher reports: a conversation changed, a terminal session's state, new feedback records, the GitHub login.
+ * A changed figure or note file sends its own notice, so these do not ask for the figure list again (App.tsx).
+ */
+const NOT_FILE_NOTICES: ReadonlySet<WorkbenchEvent['type']> = new Set(['agent-chat', 'agent-hooks', 'feedback', 'account'])
+export const fileNotice = (e: WorkbenchEvent): boolean => !NOT_FILE_NOTICES.has(e.type)
+
+/** How often a conversation notice may refresh the screens that read by version (App.tsx) */
+export const CHAT_BUMP_MS = 10_000
+
+/**
+ * Runs `run` at most once per `every` ms, and always once after the last call (the first call runs after `wait`).
+ * A working conversation sends a notice per item. Those notices are not file changes, but they are the only quick sign that the agent committed
+ * (changes inside .git send no file notice), so the screens that read by version still refresh, only rarely.
+ */
+export function rareCall(run: () => void, every = CHAT_BUMP_MS, wait = 400) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let last = -Infinity
+  const call = () => {
+    if (timer !== undefined) return
+    timer = setTimeout(() => { timer = undefined; last = Date.now(); run() }, Math.max(wait, last + every - Date.now()))
+  }
+  return Object.assign(call, { cancel() { clearTimeout(timer); timer = undefined } })
 }

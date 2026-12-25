@@ -6,6 +6,7 @@ import { hashOf, localDate, writeAtomic } from './fsutil.js'
 import { ConflictError, WorkbenchError, assertRealInside } from './workbench.js'
 import { t } from './i18n.js'
 import { CONCEPT_TEMPLATE, conceptBaseName, conceptRecordTarget, frontMatter, topicKey } from '@rw/core'
+import { changedFields, type ConceptInfo } from '@rw/core/contract/conceptInfo'
 import { addComment } from './comments.js'
 
 /**
@@ -181,6 +182,31 @@ export function patchFrontmatter(lib: string | undefined, id: string, baseHash: 
   return parse(id, next, libraryRel(lib!, file))
 }
 
+/** 머리말에서 수정 검토가 견주는 네 칸 (글이 아닌 값은 뺀다) */
+export const infoOf = (meta: ConceptMeta): ConceptInfo => ({ subjects: strs(meta.subjects), aliases: meta.aliases, related: meta.related, sources: meta.sources })
+
+/**
+ * 본문과 정보 네 칸을 한 번에 쓴다 (에이전트 고침과 그 검토, 12/23). 바뀐 칸만 머리말에 적고, 바뀐 칸이 없으면 머리말의 바이트를 건드리지 않는다.
+ * 분류는 나무에 있는 것만 받는다. related는 [[ ]]로 적혀 있던 값이면 그 글 그대로 남긴다
+ */
+export function writeConceptWithInfo(lib: string | undefined, id: string, info: ConceptInfo, body: string, baseHash: string): ConceptMd {
+  const { meta } = readConceptMd(lib, id)
+  const fields = changedFields(infoOf(meta), info)
+  if (!fields.length) return writeConceptBody(lib, id, body, baseHash)
+  if (meta.locked) throw new WorkbenchError(423, t('잠긴 노트는 고치지 않음. 잠금을 먼저 풀어 주세요', 'Locked notes are not changed. Unlock it first'))
+  if (fields.includes('subjects')) validateSubjects(lib, info.subjects)
+  return patchFrontmatter(lib, id, baseHash, (doc) => {
+    const head: { related?: unknown } | null = doc.toJS()
+    const raw = strs(head?.related)
+    for (const f of fields) {
+      const values = f === 'related' ? info.related.map((v) => raw.find((r) => r === `[[${v}]]`) ?? v) : info[f]
+      if (values.length || f === 'subjects') doc.set(f, doc.createNode(values))
+      else doc.delete(f)
+    }
+    return body
+  })
+}
+
 /** Classification edits never rewrite body bytes or checked metadata. */
 export function setConceptSubjects(lib: string | undefined, id: string, value: unknown, baseHash: string): ConceptMd {
   const subjects = validateSubjects(lib, value)
@@ -192,10 +218,6 @@ export function setConceptSubjects(lib: string | undefined, id: string, value: u
  * none: 표시 없음 · todo: 검토 예정(review: todo) · ok: 확인함(checked, 지금 본문 해시). 셋 중 하나만 머리말에 남긴다.
  */
 export type ReviewChoice = 'none' | 'todo' | 'ok'
-export function setConceptReview(lib: string | undefined, id: string, choice: ReviewChoice, baseHash: string): ConceptMd {
-  return patchFrontmatter(lib, id, baseHash, (doc, body) => setReview(doc, choice, body))
-}
-
 /** 확인 상태를 머리말 문서에 적는다: 개념노트 머리말과 프로젝트 노트의 note.yaml이 같은 칸(checked · review)을 쓴다 (명세 70) */
 export function setReview(doc: YAML.Document, choice: ReviewChoice, body: string): void {
   if (choice === 'ok') doc.set('checked', doc.createNode({ at: localDate(), hash: bodyHash(body) }))
@@ -214,14 +236,6 @@ export function reviewOf(fm: Record<string, unknown>, body: string): 'none' | 't
   const c = fm.checked
   if (isRecord(c) && typeof c.hash === 'string' && c.hash.trim()) return c.hash.trim() === bodyHash(body) ? 'ok' : 'changed'
   return fm.review === 'todo' ? 'todo' : 'none'
-}
-
-/** 고치기 잠금 켜기·끄기 */
-export function setConceptLocked(lib: string | undefined, id: string, on: boolean, baseHash: string): ConceptMd {
-  return patchFrontmatter(lib, id, baseHash, (doc) => {
-    if (on) doc.set('locked', true)
-    else doc.delete('locked')
-  })
 }
 
 /** 개념노트 제목으로 쓸 글: 앞뒤 빈칸을 뺀다. 비었거나 [[링크]]에 쓸 수 없는 글자(| # [ ])가 있으면 400 */

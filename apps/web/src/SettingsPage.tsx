@@ -5,6 +5,7 @@ import { AppUpdate, useBundledApp } from './AppUpdate'
 import { AGENT_SUB_NAME, AgentSettings } from './AgentSettings'
 import { FeatureSettings } from './FeatureSettings'
 import { SyncSettings } from './SyncSettings'
+import { RepoSettings } from './ReposPage'
 import { BackupSettings } from './BackupSettings'
 import { PhoneSettings } from './PhoneSettings'
 import { MultiDeviceSettings } from './MultiDeviceSettings'
@@ -59,6 +60,8 @@ export const SETTINGS_PARTS = [
   { key: 'update', label: t('앱 기본정보', 'About this app') },
   { key: 'backup', label: t('백업', 'Backup') },
   { key: 'sync', label: t('동기화', 'Sync') },
+  // 저장소 (12/23): 레일에서 옮긴 모든 프로젝트의 표와 앱 저장소
+  { key: 'repos', label: t('저장소', 'Repositories') },
   { key: 'agents', label: t('에이전트', 'Agents') },
   // 기능 (11/27 사용자 결정 "실험 기능을 플러그인으로 설치 · 제거, 컴퓨터마다"): 내장 플러그인 설치 · 제거
   { key: 'features', label: t('기능', 'Features') },
@@ -95,7 +98,7 @@ const SET_TOC = 'settings-side'
  * 설정의 왼쪽 사이드바 (11/29 사용자 결정 "머리줄을 두자, 탭 목차와 문서 목차를 나눌 거면 단추를 두자"):
  * 머리줄은 프로젝트 · 지식 사이드바와 같은 부품(SideTabs)이고, 보기 단추 둘이 설정 목록과 지금 연 쪽의 목차를 가른다.
  * 목차는 가운데 쪽의 절 제목(앱 기본정보 · 업데이트 · 업데이트 이력처럼, 다른 화면과 같은 pageToc.tsx가 읽는다, 11/30)이고, 기능 쪽만 기능 이름(누르면 그 기능)이다.
- * 「에이전트」 아래에는 하위 줄(계정 · 대화 기본 설정 · 권한과 자동화 범위 · 도구와 연결 · 지침 · 스킬 · 훅 · 공통 규칙)을 들여 쓴다 (12/1 사용자 결정. 프로젝트 사이드바의 「프로젝트 정보 › 현황 · 변경사항 · 규칙」과 같은 부품 .tree-notes · .nav.tree-note).
+ * 「에이전트」 아래에는 하위 줄(계정 · 대화 기본 설정 · 권한과 자동화 범위 · 도구와 연결 · 공통 규칙, 끝에 앱 문서의 지침으로 가는 줄)을 들여 쓴다 (12/1 사용자 결정. 프로젝트 사이드바의 「프로젝트 정보 › 현황 · 변경사항 · 규칙」과 같은 부품 .tree-notes · .nav.tree-note).
  * 「에이전트」를 누르면 첫 하위 줄(계정)이 열린다. 맨 아래 「고급」도 같은 모양으로 「여러 기기로 쓰기」 · 「폰에서 보기」(켰을 때만)를 들여 쓴다 (12/2).
  * 하위 줄은 지금 연 묶음만 펼치고, 다른 묶음은 › 로 접는다 (12/2 피드백 19:15 「지금 열리는 창이 아니면 기본은 접어두자」, 소개 목록 #978과 같은 규칙).
  */
@@ -137,7 +140,7 @@ export function SettingsSide({ part, item, sub }: { part?: string; item?: string
       <div className="set-side" data-ui="설정 목록">
         {SETTINGS_PARTS.filter((p) => admin || p.key !== 'admin').map((p) => p.key === 'agents'
           ? group(p.key, p.label, () => go({ page: 'settings', part: p.key, sub: AGENT_SUBS[0] }),
-            AGENT_SUBS.map((k) => ({ key: k, label: AGENT_SUB_NAME[k](multi), on: cur === p.key && (sub ?? AGENT_SUBS[0]) === k, open: () => go({ page: 'settings', part: p.key, sub: k }) })))
+            [...AGENT_SUBS.map((k) => ({ key: k, label: AGENT_SUB_NAME[k](multi), on: cur === p.key && (sub ?? AGENT_SUBS[0]) === k, open: () => go({ page: 'settings', part: p.key, sub: k }) })), { key: 'guides', label: t('지침은 앱 문서에서 ›', 'Guides are in App docs ›'), on: false, open: () => go({ page: 'docs', view: 'guides' }) }])
           : p.key === 'advanced'
           ? group(p.key, p.label, () => go({ page: 'settings', part: ADVANCED_PARTS[0].key }),
             ADVANCED_PARTS.filter((a) => multi || a.key !== 'phone').map((a) => ({ key: a.key, label: a.label, on: cur === a.key, open: () => go({ page: 'settings', part: a.key }) })))
@@ -231,6 +234,11 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
             {show('sync') && <section data-ui="동기화 묶음">
               <SecHead><h2>{t('동기화', 'Sync')}</h2></SecHead>
               <SyncSettings />
+            </section>}
+
+            {show('repos') && <section data-ui="모든 저장소">
+              <SecHead><h2>{t('저장소', 'Repositories')}</h2></SecHead>
+              <RepoSettings />
             </section>}
 
             {/* 여러 기기로 쓰기 (12/2): 예전 기기 관리 자리. 부위 이름(data-ui)은 옛 피드백과 맞게 그대로 */}

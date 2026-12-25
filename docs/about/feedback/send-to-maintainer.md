@@ -3,7 +3,7 @@ id: send-to-maintainer
 card: feature
 tier: default
 status: done
-definition: layout/feedback
+definition: ext/feedback
 port: feedback
 title: { ko: 관리자에게 보내기, en: Sending to the maintainer }
 goal:
@@ -21,6 +21,7 @@ code:
 - 내려받은 앱(개인 저장소 없이 쓰는 앱)은 관리자에게 바로 보내지 않습니다. 피드백 화면의 「GitHub 이슈로 보내기」가 고른 피드백을 공개 저장소의 새 이슈 글로 열어 주고, 사용자가 GitHub에서 확인하고 올립니다. GitHub 계정이 없으면 「피드백 파일로 보내기」로 보냅니다(12/12).
 - 올리기 전에 올릴 글 전부를 한 창에 보입니다(12/12). 피드백 화면에서는 「GitHub 이슈로 보내기」로 피드백을 고르고 「올릴 글 보기」를, 대화의 피드백 카드에서는 「GitHub에 올리기」를 누르면 이 창이 뜹니다.
   - 창에서 제목과 본문을 고칩니다. 화면 부위 · 앱 버전 · 환경도 함께 채우는 칸으로 보입니다.
+  - 앱 버전은 피드백을 남길 때의 버전입니다. 릴리스로 낸 앱은 「0.4.0 (2e8a68b)」처럼 릴리스 번호와 커밋을, 시험 빌드와 소스로 돌리는 앱은 커밋만 적습니다(12/16).
   - 열쇠(API 키 · 토큰) · 이 컴퓨터의 경로 · 메일 주소는 초안에서 `[hidden: …]`으로 가리고, 무엇을 가렸는지 알립니다. 화면 주소는 화면 종류까지만 넣습니다(예: `#/r/…/notes`). 연구 내용은 앱이 가려내지 못해, 있으면 지우라고 적습니다.
   - 「GitHub에 올리기」를 누르면 그 글을 채운 이슈 쓰기 화면이 기본 브라우저에 열립니다. 앱은 GitHub 로그인을 다루지 않습니다. 로그인과 올리기는 GitHub에서 합니다.
   - 글이 길어 주소에 들어가지 않으면 단추가 꺼지고 줄이라고 알립니다.
@@ -71,6 +72,7 @@ code:
 - The downloaded app (an app without a personal repository) does not send to the maintainer directly. "Send as GitHub issue" on the feedback screen opens the chosen feedback as a new issue on the public repository, and the user checks it and posts it on GitHub. Without a GitHub account, they use "Send as file" (12/12).
 - Before posting, one window shows the whole text to post (12/12). On the feedback screen, pick feedback with "Send as GitHub issue" and press "Review text"; on a feedback card in a conversation, press "Post to GitHub".
   - The title and the text can be edited in the window. The screen part, app version and environment show as the other prefilled fields.
+  - The app version is the one the feedback was left on. A release build writes the release number and the commit, like "0.4.0 (2e8a68b)"; a test build or an app run from source writes the commit only (12/16).
   - Keys (API keys, tokens), paths on this computer and email addresses are hidden as `[hidden: …]` in the draft, and the window says what was hidden. The screen address keeps only the kind of screen (for example `#/r/…/notes`). The app cannot spot research content, so the window asks the user to remove it.
   - "Post to GitHub" opens the issue form filled with that text in the default browser. The app does not handle GitHub sign-in; signing in and posting happen on GitHub.
   - When the text is too long for the address, the button turns off and the window asks to shorten it.

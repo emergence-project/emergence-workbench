@@ -3,55 +3,49 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { CHUNK, walk, whyNot } from './filePrint.js'
 import { isInside } from './fsutil.js'
 
 /** 없는 파일 · 저장소 밖 경로의 지문 */
 export const MISSING = '-'
-/** 폴더는 이 수까지만 훑는다. 넘으면 지문을 적지 않는다(견주지 않음) */
-const DIR_MAX = 300
 const cache = new Map<string, { mtimeMs: number; size: number; hash: string }>()
 
 function fileHash(abs: string, st: fs.Stats): string {
   const hit = cache.get(abs)
   if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.hash
-  const hash = crypto.createHash('sha256').update(fs.readFileSync(abs)).digest('hex').slice(0, 12)
+  const h = crypto.createHash('sha256'); const buf = Buffer.allocUnsafe(CHUNK); const fd = fs.openSync(abs, 'r')
+  try { for (;;) { const n = fs.readSync(fd, buf, 0, CHUNK, null); if (n <= 0) break; h.update(buf.subarray(0, n)) } } finally { fs.closeSync(fd) }
+  const hash = h.digest('hex').slice(0, 12)
   cache.set(abs, { mtimeMs: st.mtimeMs, size: st.size, hash })
   return hash
 }
 
-function walk(dir: string, out: string[]): boolean {
-  for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    if (e.name.startsWith('.') || e.name === 'node_modules' || e.name === '__pycache__') continue
-    const abs = path.join(dir, e.name)
-    if (e.isDirectory()) { if (!walk(abs, out)) return false } else if (e.isFile()) { out.push(abs); if (out.length > DIR_MAX) return false }
-  }
-  return true
-}
-
-/** 저장소 기준 경로 하나의 지문: 파일은 내용 해시, 폴더는 그 안 파일들의 해시를 모은 해시, 없으면 '-', 너무 큰 폴더는 undefined */
+/** 저장소 기준 경로 하나의 지문: 파일은 내용 해시, 폴더는 그 안 파일들의 해시를 모은 해시, 없으면 '-', 너무 큰 폴더 · 읽지 못하는 파일은 undefined */
 export function fingerprint(repo: string, rel: string): string | undefined {
   const abs = path.resolve(repo, rel)
   if (!isInside(repo, abs)) return MISSING
-  let st: fs.Stats
-  try { st = fs.statSync(abs) } catch { return MISSING }
-  if (st.isFile()) return fileHash(abs, st)
-  if (!st.isDirectory()) return MISSING
-  const files: string[] = []
-  if (!walk(abs, files)) return undefined
-  const h = crypto.createHash('sha256')
-  for (const f of files) h.update(`${path.relative(abs, f)}\0${fileHash(f, fs.statSync(f))}\n`)
-  return h.digest('hex').slice(0, 12)
+  try {
+    const st = fs.statSync(abs)
+    if (st.isFile()) return fileHash(abs, st)
+    if (!st.isDirectory()) return MISSING
+    const files: string[] = []
+    if (!walk(abs, files)) return undefined
+    const h = crypto.createHash('sha256')
+    for (const f of files) h.update(`${path.relative(abs, f)}\0${fileHash(f, fs.statSync(f))}\n`)
+    return h.digest('hex').slice(0, 12)
+  } catch (e) { return whyNot(e) === 'missing' ? MISSING : undefined }
 }
 
-/** 판정할 때 적는 지문 표 (견줄 수 없는 큰 폴더는 뺀다) */
+/** 판정할 때 적는 지문 표 (견줄 수 없는 큰 폴더 · 읽지 못하는 파일은 뺀다) */
 export function fingerprints(repo: string, files: string[]): Record<string, string> {
   const out: Record<string, string> = {}
   for (const f of files) { const h = fingerprint(repo, f); if (h !== undefined) out[f] = h }
   return out
 }
 
-/** 적어 둔 지문과 지금이 다른 파일 */
-export const changedSince = (repo: string, marks: Record<string, string>): string[] => Object.entries(marks).filter(([f, h]) => fingerprint(repo, f) !== h).map(([f]) => f)
+/** 적어 둔 지문과 지금이 다른 파일. 지금 지문을 낼 수 없는 것(300개를 넘은 폴더 · 읽기 권한 없음)은 바뀜으로 세지 않는다 (명세 102 절 6) */
+export const changedSince = (repo: string, marks: Record<string, string>): string[] =>
+  Object.entries(marks).filter(([f, h]) => { const now = fingerprint(repo, f); return now !== undefined && now !== h }).map(([f]) => f)
 
 /** 지금 HEAD 커밋의 앞 12자. git 저장소의 맨 위 폴더가 아니거나 읽지 못하면 undefined */
 export function headCommit(from: string): string | undefined {

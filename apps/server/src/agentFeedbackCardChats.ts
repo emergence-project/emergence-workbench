@@ -2,16 +2,21 @@
  * 피드백 카드를 여는 · 답하는 길 (12/1, 카드의 일 자체는 agentFeedbackCard.ts). 중앙 대화(agentCentral.ts)와 방(agentRoom.ts) 사이의 한 겹이다:
  * agentCentral.ts가 줄 수 한도에 닿아 있어 MockupChats처럼 따로 둔다
  */
-import type { Chat, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardText } from '@rw/core/contract/agentChats'
+import type { CentralFreshDraft, Chat, ChatMessageBody, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardReviseBody, FeedbackCardText, ProjectCardAnswerBody, ProjectCardAskBody, SendCardAnswerBody, SendCardAskBody, SendToProjectBody, SendToProjectDone } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
-import { wireOf } from './agentChatsBase.js'
-import { answerFeedbackCard, feedbackCardNote, openFeedbackCard, openFeedbackCards, type FeedbackCard } from './agentFeedbackCard.js'
+import { ensureMain, freshMain, freshMainDraft, followState, MAIN_TASK, isOldMain, openMain, setMain, unshelve, yieldMain, type MainHost } from './agentMainChat.js'
+import { rowOf, wireOf, type SendBody } from './agentChatsBase.js'
+import { answerFeedbackCard, feedbackCardNote, openFeedbackCard, openFeedbackCards, reviseFeedbackCard, type FeedbackCard } from './agentFeedbackCard.js'
+import { answerProjectCard, firstTask, openProjectCard, openProjectCards, projectCardNote, tidyProject } from './agentProjectCard.js'
+import { answerSendCard, openSendCard, openSendCards, sendCardNote, sendTask, sendText, sendTitle, tidySend } from './agentSendCard.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
 export class FeedbackCardChats extends CentralChats {
   // 부모 생성자가 요약을 만들 수 있어 필드 초기값 대신 처음 쓸 때 만든다
   private cardsTold?: Set<string>
+  private projectsTold?: Set<string>
+  private sendsTold?: Set<string>
 
   /**
    * feedback_add: 피드백 파일에 쓰지 않고 그 대화에 카드를 연다. 누가 이 길을 부르든 결과는 사용자에게 묻는 카드뿐이다.
@@ -26,6 +31,15 @@ export class FeedbackCardChats extends CentralChats {
     return { card: card.id, chat: c.id }
   }
 
+  /** feedback_revise: 카드를 연 대화가 답 전의 카드를 고치거나 거둔다 (12/14). 올리기는 여전히 사용자만 */
+  feedbackCardRevise(b: FeedbackCardReviseBody): FeedbackCardAsked {
+    const c = b.chat ? this.must(b.chat) : this.central()
+    if (!c) throw new WorkbenchError(409, t('중앙 대화가 없습니다', 'There is no central conversation'))
+    const card = reviseFeedbackCard(c, b)
+    this.touch(c)
+    return { card: card.id, chat: c.id }
+  }
+
   /** 사용자가 카드에 답한다 (화면의 길만 부른다, routes/agentCentral.ts). 답한 카드를 함께 돌려준다 (올렸으면 부르는 쪽이 올리기 · 맡기기를 건다) */
   feedbackCardAnswer(id: string, b: FeedbackCardAnswerBody, version?: string): { chat: Chat; card: FeedbackCard } {
     const c = this.must(id)
@@ -33,6 +47,106 @@ export class FeedbackCardChats extends CentralChats {
     const card = answerFeedbackCard(c, b, fb && { dir: fb.dir, ...(version && { version }) })
     this.touch(c)
     return { chat: wireOf(c), card }
+  }
+
+  /** project_propose (12/14 피드백 14:38): 중앙 대화에 프로젝트 제안 카드를 연다. 아무것도 만들지 않는다. fallbackParent = 만들 곳을 적지 않았을 때 (등록된 프로젝트들의 폴더) */
+  projectCardAsk(b: ProjectCardAskBody, fallbackParent: string): FeedbackCardAsked {
+    const c = this.central()
+    if (!c) throw new WorkbenchError(409, t('중앙 대화가 없습니다', 'There is no central conversation'))
+    const { card, opened } = openProjectCard(c, tidyProject(b, fallbackParent))
+    if (opened) this.touch(c)
+    return { card: card.id, chat: c.id }
+  }
+
+  /** 사용자가 프로젝트 제안 카드에 답한다 (화면의 길만). 만들었으면 그 프로젝트의 대화를 열어 제안을 첫 지시로 넘긴다 (못 열어도 만든 것은 그대로) */
+  async projectCardAnswer(id: string, b: ProjectCardAnswerBody): Promise<Chat> {
+    const c = this.must(id)
+    const card = answerProjectCard(c, b)
+    this.touch(c)
+    if (card.answer === 'made' && card.rid) {
+      try {
+        // 새 프로젝트의 첫 대화가 곧 주 대화다 (12/15 예외 점검: 따로 만들면 새 프로젝트에 대화가 둘 생긴다)
+        const r = await this.openOrHold({ role: 'project', title: card.proj.title.slice(0, 60), task: `${MAIN_TASK}\n\n${firstTask(card.proj)}`, project: card.rid })
+        if (r.kid) { card.kid = r.kid.id; this.touch(c); this.setMain(r.kid.id, true) }
+      } catch { /* 대화를 못 열면 카드에 링크가 없을 뿐: 중앙이 소식을 듣고 연다 */ }
+    }
+    return wireOf(c)
+  }
+
+  /** project_send (12/15): 중앙 대화에 프로젝트로 보내기 카드를 연다. 아무것도 보내지 않는다. titleOf = 등록된 프로젝트의 이름 (없으면 undefined) */
+  sendCardAsk(b: SendCardAskBody, titleOf: (rid: string) => string | undefined): FeedbackCardAsked {
+    const c = this.central()
+    if (!c) throw new WorkbenchError(409, t('중앙 대화가 없습니다', 'There is no central conversation'))
+    const title = titleOf(b.project)
+    if (title === undefined) throw new WorkbenchError(404, t(`프로젝트 ${b.project}를 찾지 못했습니다. project_list의 id를 쓰세요`, `Project ${b.project} not found. Use an id from the project list`))
+    const { card, opened } = openSendCard(c, tidySend({ rid: b.project, title, text: b.text, ...(b.why && { why: b.why }) }))
+    if (opened) this.touch(c)
+    return { card: card.id, chat: c.id }
+  }
+
+  /** 사용자가 보내기 카드에 답한다 (화면의 길만). 보냈으면 그 프로젝트의 새 대화를 열어 글을 첫 지시로 넘긴다 */
+  async sendCardAnswer(id: string, b: SendCardAnswerBody, titleOf: (rid: string) => string | undefined): Promise<Chat> {
+    const c = this.must(id)
+    const card = answerSendCard(c, b, titleOf)
+    this.touch(c)
+    if (card.answer === 'sent') {
+      try {
+        if (b.to) { card.kid = this.sendInto(b.to, card.send.rid, card.send.text, c.title); card.into = true }
+        else card.kid = (await this.sendToProject({ rid: card.send.rid, text: card.send.text, from: c.id })).kid
+        this.touch(c)
+      } catch (e) {
+        // 못 열면 보내지 않은 것: 카드를 다시 답할 수 있게 되돌리고 까닭을 화면에 보인다
+        delete card.answer; delete card.answeredAt; delete card.into
+        this.touch(c)
+        throw e
+      }
+    }
+    return wireOf(c)
+  }
+
+  /** 사용자가 카드에서 고른, 그 프로젝트의 열린 대화에 글을 넘긴다 (12/15 사용자 「카드에서 내가 고름」). 받은 대화 id */
+  private sendInto(id: string, rid: string, text: string, from: string): string {
+    const k = this.chats.get(id)
+    if (!k || k.rid !== rid || k.archived || k.machine) throw new WorkbenchError(409, t('받을 대화가 그 프로젝트의 열린 대화가 아닙니다. 카드에서 다시 고르세요', 'The receiving conversation is not an open conversation of that project. Pick again on the card'))
+    this.send(id, { text: sendText(text, from) }, sendTask(text, from))
+    return id
+  }
+
+  /** 보내기 카드의 「보내기」: 그 프로젝트의 새 대화를 열어 글을 넘긴다 */
+  async sendToProject(b: SendToProjectBody): Promise<SendToProjectDone> {
+    const from = b.from && this.chats.has(b.from) ? this.must(b.from).title : undefined
+    const kid = await this.openKid({ role: 'project', title: sendTitle(b.text), task: sendTask(b.text, from), project: b.rid })
+    return { kid: kid.id }
+  }
+
+  /** 프로젝트의 주 대화 (agentMainChat.ts, 12/15 사용자): 정하기 · 프로젝트를 처음 열 때 만들기 */
+  setMain(id: string, main: boolean): Chat { return setMain(this.mainHost, id, main) }
+  ensureMain(rid: string): Chat | undefined { return ensureMain(this.mainHost, rid) }
+  /** 보관 · 꺼내기: 주 대화의 「앱이 보관함」 표시는 지운다 (agentMainChat.ts followState가 그 뒤에 다시 단다) */
+  override archive(id: string, archived: boolean): Chat {
+    const c = this.chats.get(id)
+    if (c && isOldMain(c) && !archived) throw new WorkbenchError(409, t('옛 주 대화는 보관함에서 꺼내지 않고 읽기만 합니다', 'An earlier main conversation stays in the archive: read it, do not restore it'))
+    if (c) unshelve(c)
+    const out = super.archive(id, archived), now = this.chats.get(id)
+    if (!archived && now && yieldMain(this.mainHost, now)) { this.touch(now); return wireOf(now) } // 새 주 대화가 이미 있으면 꺼낸 것은 보통 대화로
+    return out
+  }
+  openMain(id: string): Chat { return openMain(this.mainHost, id) }
+  /** 주 대화 새로 시작 (중앙과 같은 창: 넘길 요약을 고쳐 새 주 대화로) */
+  freshMainDraft(id: string): CentralFreshDraft { return freshMainDraft(this.mainHost, id) }
+  freshMain(id: string, text: string): Chat { return freshMain(this.mainHost, id, text) }
+  /** 열어 보지 않은 주 대화에 말이 오면(입력란 · 보내기 카드) 기본 점검을 먼저 시작하고, 그 말은 그 차례에 이어 읽는다 */
+  override send(id: string, m: ChatMessageBody, prompt?: string): Chat {
+    const c = this.chats.get(id)
+    if (c && isOldMain(c)) throw new WorkbenchError(409, t('옛 주 대화는 읽기만 합니다. 지금 주 대화에 말하세요', 'An earlier main conversation is read-only. Talk to the current main conversation'))
+    if (c?.unopened) this.openMain(id)
+    return super.send(id, m, prompt)
+  }
+  /** 프로젝트 진행 상태가 바뀐 뒤 (완료면 주 대화 보관, 되돌리면 꺼냄). rid가 없으면 모든 프로젝트 (정리 때) */
+  followState(rid?: string): number { return followState(this.mainHost, rid) }
+  private readonly mainMaking = new Set<string>()
+  private get mainHost(): MainHost {
+    return { chats: this.chats, making: this.mainMaking, must: (id) => this.must(id), touch: (c) => this.touch(c), title: (rid) => this.deps.project(rid).title, state: (rid) => this.deps.project(rid).state ?? 'active', hold: (b) => this.create(b, { hold: true }), make: (b, prompt) => this.create(b, {}, prompt), send: (id, text, prompt) => { const m: SendBody = { text, app: true }; return this.send(id, m, prompt) }, remove: (id) => this.remove(id), archive: (id, archived) => this.archive(id, archived), save: (c) => { this.write(c); this.deps.notify(rowOf(c)) } }
   }
 
   /**
@@ -43,7 +157,7 @@ export class FeedbackCardChats extends CentralChats {
     const made = super.freshStart(from, text)
     // 옛 중앙은 보관되며 줄이 압축될 수 있다: must로 풀어 읽는다
     const old = this.chats.has(from) ? this.must(from) : undefined, c = this.chats.get(made.id)
-    const open = old && c && old !== c ? openFeedbackCards(old.items) : []
+    const open = old && c && old !== c ? [...openFeedbackCards(old.items), ...openProjectCards(old.items), ...openSendCards(old.items)] : []
     if (!old || !c || !open.length) return made
     old.items = old.items.filter((it) => !open.some((x) => x === it))
     c.items.push(...open)
@@ -55,6 +169,6 @@ export class FeedbackCardChats extends CentralChats {
   /** 중앙의 요약 앞에 붙는 줄에 카드 소식을 더한다: 기다리는 카드와, 사용자가 답한 카드를 한 번씩 (중앙이 올라갔는지 모른 채 말하지 않게) */
   protected override reviewLine(): string {
     const c = this.central()
-    return `${super.reviewLine()}${c ? feedbackCardNote(c.items, (this.cardsTold ??= new Set())) : ''}`
+    return `${super.reviewLine()}${c ? feedbackCardNote(c.items, (this.cardsTold ??= new Set())) + projectCardNote(c.items, (this.projectsTold ??= new Set())) + sendCardNote(c.items, (this.sendsTold ??= new Set())) : ''}`
   }
 }

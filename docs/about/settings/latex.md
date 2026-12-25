@@ -25,6 +25,7 @@ code: [apps/web/src/LatexSetupPage.tsx, apps/web/src/TexSection.tsx, apps/web/sr
   - MacTeX처럼 관리자 권한이 필요한 TeX는 설치하지 않고, 물은 자리에 `sudo tlmgr install …` 명령과 복사 단추를 보입니다.
 - **편집기**: 글꼴 · 크기 · 줄 간격과 미리보기.
 - **명령어**: 개념노트와 노트 컴파일이 함께 쓰는 `concepts/macros.tex`. 한 연구 전용은 그 저장소의 `workbench/macros.tex`가 앞섭니다.
+- 라이브러리 경로에 공백이나 특수문자가 있으면 개념노트 · 문헌노트의 PDF를 만들 때 까닭을 알립니다. bibtex가 그런 경로를 읽지 못하기 때문입니다. 프로젝트 노트의 PDF는 라이브러리 경로에 공백이 있어도 만듭니다.
 - **서식**: 서식 여럿을 모아 두고 골라 씁니다(기본 문서(article), PRB · PRL(revtex), 발표(beamer)).
   - 서식마다 이름 · 종류 · 문서 종류 줄 · 패키지를 고칩니다.
   - 복사해 새로 만들기 · 삭제 · 내보내기 기본 정하기를 합니다.
@@ -37,7 +38,7 @@ code: [apps/web/src/LatexSetupPage.tsx, apps/web/src/TexSection.tsx, apps/web/sr
 - 사용자가 명령어를 고치면 노트와 개념노트가 같은 명령어로 컴파일된다.
 - 사용자는 내보낼 때 고른 서식이 기본으로 쓰인다.
 ### 범위 밖
-- 노트의 컴파일과 내보내기 자체는 [컴파일](#/about/notes/compile)과 [내보내기](#/about/notes/export)가 다룹니다.
+- 노트의 컴파일과 내보내기 자체는 [컴파일](#/about/notes/compile)과 [내보내기](#/about/common/export)가 다룹니다.
 ### 중단 조건
 - 사용자가 LaTeX 설정을 각 연구 저장소에만 두는 편이 낫다고 판단할 때.
 ### 지킬 것
@@ -58,6 +59,7 @@ code: [apps/web/src/LatexSetupPage.tsx, apps/web/src/TexSection.tsx, apps/web/sr
   - TeX that needs admin rights, such as MacTeX, is not installed; where the app asks, it shows the `sudo tlmgr install …` command and a copy button.
 - **Editor**: font, size, line spacing and a preview.
 - **Macros**: `concepts/macros.tex`, shared by concept notes and note compiling. A project's own `workbench/macros.tex` takes precedence.
+- When the library path has spaces or special characters, making a concept or literature note's PDF shows the reason, because bibtex cannot read such a path. A project note's PDF is still made when the library path has spaces.
 - **Templates**: keep several templates and choose one (basic document (article), PRB and PRL (revtex), talk (beamer)).
   - For each template the user edits the name, kind, document class line and packages.
   - The user can copy one into a new one, delete it, or make it the export default.
@@ -70,7 +72,7 @@ code: [apps/web/src/LatexSetupPage.tsx, apps/web/src/TexSection.tsx, apps/web/sr
 - When the user edits the macros, notes and concept notes compile with the same macros.
 - The template the user picked is used by default when exporting.
 ### Out of scope
-- Compiling and exporting notes belong to [Compile](#/about/notes/compile) and [Export](#/about/notes/export).
+- Compiling and exporting notes belong to [Compile](#/about/notes/compile) and [Export](#/about/common/export).
 ### Stop when
 - The user decides it is better to keep LaTeX settings only in each research repository.
 ### Keep

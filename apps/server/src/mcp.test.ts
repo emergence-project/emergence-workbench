@@ -50,10 +50,30 @@ describe('MCP 입구 (읽기)', () => {
     expect(fs.existsSync(path.join(repo, made.path))).toBe(true)
   })
 
-  it('쓰기 도구는 edit_note · new_note · edit_concept · answer_record · add_record, 맡긴 일 add_task · report_task · checkpoint_task, 일지 add_journal, 작업물 add_output, 흐름의 problem_propose · problem_prepare · claim_add · attempt_* · direction_report · problem_exception, 변경사항 기준을 옮기는 changes_since뿐이다 (피드백 도구는 앱 밖 입구 outside에만: mcpFeedback.test.ts)', async () => {
+  it('new_topic으로 주제를 만들고, new_note topics와 note_topics로 노트를 그 주제에 넣는다 (12/14 피드백 14:38 「하위 항목은 프로젝트 에이전트가」)', async () => {
+    const f = (async (input: string | URL, init?: RequestInit) => {
+      const u = new URL(String(input))
+      const res = await app.inject({ method: (init?.method ?? 'GET') as 'GET', url: u.pathname + u.search, ...(init?.body !== undefined && { payload: String(init.body), headers: { 'content-type': 'application/json' } }) })
+      return new Response(res.body, { status: res.statusCode, headers: { 'content-type': 'application/json' } })
+    }) as typeof fetch
+    const c = await connect(f)
+    const made = textOf(await c.callTool({ name: 'new_topic', arguments: { project: 'sample-research', title: '새 주제', description: '한 줄' } }))
+    expect(made).toMatch(/^Created topic: /)
+    const topic: { id: string } = JSON.parse(made.slice('Created topic: '.length))
+    const note = textOf(await c.callTool({ name: 'new_note', arguments: { project: 'sample-research', name: '주제 안 노트', topics: [topic.id] } }))
+    expect(note).toContain(`in topics ${topic.id}`)
+    const file = (JSON.parse(note.slice('Created: '.length, note.indexOf(' in topics'))) as { path: string }).path
+    const topicsOf = async () => ((await app.inject({ url: '/api/researches/sample-research/notes' })).json() as { notes: { file: string; topics: string[] }[] }).notes.find((n) => n.file === file)?.topics
+    expect(await topicsOf()).toEqual([topic.id])
+    expect(textOf(await c.callTool({ name: 'note_topics', arguments: { project: 'sample-research', file, topics: [] } }))).toContain('(none)')
+    expect(await topicsOf()).toEqual([])
+    expect(textOf(await c.callTool({ name: 'note_topics', arguments: { project: 'sample-research', file: 'no/such.md', topics: [] } }))).toContain('No note with file')
+  })
+
+  it('쓰기 도구는 edit_note · new_note · edit_concept · answer_record · add_record, 맡긴 일 add_task · report_task · checkpoint_task, 일지 add_journal, 작업물 add_output, 변경사항 기준을 옮기는 changes_since뿐이다 (피드백 도구는 앱 밖 입구 outside에만: mcpFeedback.test.ts)', async () => {
     const { tools } = await (await connect()).listTools()
-    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'add_journal', 'add_output', 'add_record', 'add_task', 'answer_record', 'app_version', 'attempt_add', 'attempt_record', 'attempt_report', 'attempt_start', 'attempt_verdict', 'changes_since', 'checkpoint_task', 'claim_add', 'direction_report', 'edit_concept', 'edit_note', 'list_edit_reviews', 'list_notes', 'list_outputs', 'list_projects', 'list_records', 'list_tasks', 'new_note', 'overview', 'problem_brief', 'problem_exception', 'problem_exceptions', 'problem_prepare', 'problem_propose', 'problem_read', 'problems', 'project_status', 'read_concept', 'read_note', 'read_paper_text', 'read_records', 'read_task', 'report_task', 'rules', 'search_library', 'search_text'])
-    for (const t of tools) expect(t.annotations?.readOnlyHint).toBe(!['edit_note', 'new_note', 'edit_concept', 'answer_record', 'add_record', 'add_output', 'add_task', 'report_task', 'checkpoint_task', 'add_journal', 'changes_since', 'problem_propose', 'problem_prepare', 'claim_add', 'attempt_add', 'attempt_record', 'attempt_start', 'attempt_report', 'attempt_verdict', 'direction_report', 'problem_exception', 'feedback_report'].includes(t.name))
+    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'add_journal', 'add_output', 'add_record', 'add_task', 'answer_record', 'app_version', 'changes_since', 'checkpoint_task', 'edit_concept', 'edit_note', 'library_check', 'list_edit_reviews', 'list_notes', 'list_outputs', 'list_projects', 'list_records', 'list_tasks', 'new_note', 'new_topic', 'note_topics', 'overview', 'problem_brief', 'problem_exceptions', 'problem_read', 'problems', 'project_status', 'read_concept', 'read_note', 'read_paper_text', 'read_records', 'read_task', 'record_run', 'report_task', 'rules', 'search_library', 'search_text', 'study_chapter'])
+    for (const t of tools) expect(t.annotations?.readOnlyHint).toBe(!['edit_note', 'new_note', 'new_topic', 'note_topics', 'edit_concept', 'answer_record', 'add_record', 'add_output', 'add_task', 'report_task', 'record_run', 'checkpoint_task', 'add_journal', 'changes_since', 'feedback_report'].includes(t.name))
   })
 
   it('add_output은 그림을 고치기 쉬운 tikz 원본으로 건네라고 알리고, list_outputs는 마지막 판을 누가 만들었는지 보인다 (명세 92 PR 3)', async () => {
@@ -107,6 +127,7 @@ describe('MCP 입구 (읽기)', () => {
     const names = (await c.listTools()).tools.map((t) => t.name)
     expect(names).toContain('app_submit')
     expect(names).toContain('app_checks')
+    expect(names).toEqual(expect.arrayContaining(['app_sync', 'gh_read']))
     expect(textOf(await c.callTool({ name: 'app_submit', arguments: { title: '고침', body: 'b' } }))).toContain('Opened PR #5')
     await c.callTool({ name: 'app_checks', arguments: {} })
     expect(names).toContain('app_merge')
@@ -264,6 +285,18 @@ describe('MCP 입구 (읽기)', () => {
     const refused = await c.callTool({ name: 'edit_concept', arguments: { id: 'x', baseHash: 'h', edits: [{ old: 'a', new: 'b', reason: '오타' }] } })
     expect(refused.isError).toBe(true)
     expect(textOf(refused)).toContain('428')
+  })
+
+  it('edit_concept의 info는 칸과 이유를 나눠 보내고, 빈 부름과 title과 함께 온 것은 보내지 않는다', async () => {
+    const sent: { body: object }[] = []
+    const c = await connect((async (_: string | URL, init?: RequestInit) => { sent.push({ body: JSON.parse(String(init?.body)) }); return new Response(JSON.stringify({ ok: true, hash: 'h2', changes: 1 }), { status: 200 }) }) as typeof fetch)
+    const call = (more: object) => c.callTool({ name: 'edit_concept', arguments: { id: 'x', baseHash: 'h1', ...more } })
+    await call({ info: { reason: '이유만' } })
+    await call({ title: 'New', info: { aliases: ['a'], reason: '함께' } })
+    expect((await call({ info: { aliases: ['a'] } })).isError).toBe(true)
+    expect(sent).toEqual([])
+    expect(textOf(await call({ info: { aliases: ['a'], reason: '비어 있음' } }))).toContain('New hash: h2')
+    expect(sent[0]!.body).toMatchObject({ target: { kind: 'concept', id: 'x' }, edits: [], info: { aliases: ['a'] }, infoReason: '비어 있음' })
   })
 
   it('바꾼 곳마다 reason이 없으면 보내지 않는다', async () => {
@@ -525,6 +558,14 @@ describe('MCP 입구 (읽기)', () => {
     expect(urls.some((u) => u.includes('/api/concepts/search'))).toBe(false)
   })
 
+  it('search_library는 50개에서 자르면 빠진 수와 좁히는 길을 끝줄에 알린다', async () => {
+    const items = Array.from({ length: 53 }, (_, n) => ({ kind: 'paper', id: `p${n}`, title: `Planar graph ${n}` }))
+    const c = await connect((async () => new Response(JSON.stringify({ items }), { status: 200 })) as typeof fetch)
+    const out = textOf(await c.callTool({ name: 'search_library', arguments: { query: 'planar', kind: 'paper' } }))
+    expect(out).toMatch(/\]\n… at least 3 more \(add words to query, or pass kind, to narrow\)$/)
+    expect(JSON.parse(out.slice(0, out.lastIndexOf('\n')))).toHaveLength(50)
+  })
+
   it('search_text는 모든 프로젝트의 노트 본문 줄을 파일 · 줄 번호와 앞뒤 줄로 돌려준다 (명세 87 PR 3)', async () => {
     const c = await connect()
     const hit = textOf(await c.callTool({ name: 'search_text', arguments: { query: '아직 확인하지' } }))
@@ -585,7 +626,7 @@ describe('중앙 대화의 피드백 도구 (11/30)', () => {
     expect((await fb.inject({ method: 'POST', url: `/api/agent-chats/${central}/feedback-card`, payload: { card: card.id, answer: 'file' }, headers: { 'x-rw-agent': 'claude-code' } })).statusCode).toBe(403)
     expect(files()).toBe(before)
     // 에이전트 제안의 보고 · 결과 읽기도 중앙에 (12/2 피드백 「중앙 대화」: 되풀이되는 문제를 보고만, 하루 5건)
-    expect((await c.listTools()).tools.map((x) => x.name).filter((n) => /feedback/.test(n)).sort()).toEqual(['feedback_add', 'feedback_read', 'feedback_report', 'feedback_report_results', 'feedback_turns'])
+    expect((await c.listTools()).tools.map((x) => x.name).filter((n) => /feedback/.test(n)).sort()).toEqual(['feedback_add', 'feedback_read', 'feedback_report', 'feedback_report_results', 'feedback_revise', 'feedback_turns'])
     expect((await c.callTool({ name: 'feedback_add', arguments: { kind: '버그', target: 'x', text: 'y' } })).isError).toBe(true)
     // 판정 표: 연구 쓰기가 아니라 중앙이 부를 수 있다 (고위험 영역: 사용자가 합친다)
     expect(isResearchWrite('feedback_add')).toBe(false)

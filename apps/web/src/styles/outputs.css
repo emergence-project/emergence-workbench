@@ -1,5 +1,8 @@
 /* 작업물 화면 (12/2 「작업물 · Outputs」, OutputsPage.tsx · OutputInfo.tsx · OutputPreview.tsx): 정사각 여는 카드의 격자 · 보관 칸 · 정보 칸 */
 .outputs-page { flex: 1; min-width: 0; min-height: 0; height: 100%; overflow: auto; padding: 0 var(--sp-5) var(--sp-6); box-sizing: border-box; }
+/* 작업물이 하나도 없을 때: 안내와 단추를 남은 자리 가운데에 (Empty center). 긴 저장소 이름은 …로 줄인다 */
+.outputs-page.blank { display: flex; flex-direction: column; }
+.outputs-repo { display: inline-block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .outputs-head { display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-4) 0 var(--sp-1); }
 .outputs-head h2 { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-title); }
 .outputs-sum { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--text-3); }
@@ -14,6 +17,8 @@
 /* 카드 격자 (CardGrid, 목록 페이지 부품 12/5) */
 .outputs-grid { padding: var(--sp-3) 0 var(--sp-2); }
 .outputs-none, .outputs-empty { padding: var(--sp-4) 0; font-size: var(--fs-sm); }
+.outputs-group { padding-top: var(--sp-3); }
+.outputs-rest { margin: var(--sp-5) 0 0; font-size: var(--fs-sm); font-weight: var(--fw-normal); color: var(--text-3); }
 .outputs-fold { margin-top: var(--sp-1); }
 .outputs-fold-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) 2px 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-strong); cursor: pointer; }
 .outputs-fold-head .c { color: var(--text-3); font-weight: var(--fw-normal); }
@@ -26,9 +31,13 @@
 .kcard.ocard > .kcard-pv { position: relative; min-height: 0; margin-bottom: var(--sp-1); }
 .ocard .kcard-top .kcard-title { flex: 1 1 auto; }
 .ocard .kcard-act { margin-left: 0; }
+/* 이름은 두 줄까지 (OutputGroup.tsx가 넘치는 이름의 가운데를 줄인다). 여는 카드가 좁으면 하단줄은 크기를 빼고 날짜를 남긴다: 크기는 정보 칸에 있다 */
+.ocard .kcard-top > .out-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.3; max-height: 2.6em; }
+.ocard > .kcard-bot { container-type: inline-size; }
+@container (max-width: 139px) { .ocard .out-size { display: none; } }
 .out-tags { position: absolute; right: 6px; top: 6px; display: flex; gap: var(--sp-1); }
 .out-tags .tag, .out-state .tag { margin: 0; }
-.out-state { position: absolute; left: 6px; bottom: 6px; }
+.out-state { position: absolute; left: 6px; right: 6px; bottom: 6px; display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 /* 부품 예외: 미리보기 위의 상태 칩이 그림과 섞이지 않게 옅은 테두리 선 */
 .out-state .tag { box-shadow: inset 0 0 0 1px var(--line); }
 .out-cb { position: absolute; left: var(--sp-2); top: var(--sp-2); width: 16px; height: 16px; margin: 0; pointer-events: none; }
@@ -51,7 +60,7 @@
 .out-table td + td, .out-table th + th { border-left: 1px solid var(--line); }
 .out-page { width: 166%; transform: scale(.6); transform-origin: 0 0; box-sizing: border-box; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
 .out-page > .out-sheet { width: auto; transform: none; border: 0; border-radius: 0; }
-.out-page-bar { display: flex; gap: var(--sp-1); padding: 5px 7px; background: var(--bg-sunken); }
+.out-page-bar { display: flex; gap: var(--sp-1); padding: var(--sp-1) var(--sp-2); background: var(--bg-sunken); }
 .out-page-bar i { width: 7px; height: 7px; border-radius: var(--r-pill); background: var(--line-strong); }
 
 /* 오른쪽 정보 칸 */
@@ -66,10 +75,11 @@
 .out-kv .k { color: var(--text-3); }
 .out-kv .mono { font-size: var(--fs-2xs); overflow-wrap: anywhere; }
 .out-kv-act { margin-left: var(--sp-2); }
+.out-changed { display: block; color: var(--text-2); }
 .out-info h4 { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); font-weight: var(--fw-strong); }
 .out-info h4 .muted { font-weight: var(--fw-normal); }
 .out-vers { display: flex; flex-direction: column; gap: 1px; font-size: var(--fs-xs); }
-.out-vers .v { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 3px 6px; border-radius: var(--r-sm); }
+.out-vers .v { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; padding: 3px 6px; border-radius: var(--r-sm); }
 .out-vers .v.on { background: var(--bg-hover); }
 .out-vers .n { flex: none; width: 30px; font-weight: var(--fw-strong); }
 .out-vers .out-who { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
@@ -103,13 +113,22 @@
 .ob-turn { color: var(--s-blocked); font-weight: var(--fw-strong); font-size: var(--fs-sm); white-space: nowrap; }
 .outputs-head .ob-turn { font-size: var(--fs-lg); font-weight: var(--fw-title); }
 .ob-desc { margin: 0; padding: var(--sp-1) 0 0; font-size: var(--fs-sm); color: var(--text-3); }
-.ob-places { margin-top: var(--sp-4); }
-.ob-places h3 { margin: 0 0 var(--sp-2); font-size: var(--fs-md); font-weight: var(--fw-strong); }
-.ob-place { display: flex; align-items: center; gap: var(--sp-3); min-height: 34px; padding: 0 var(--sp-1); border-top: 1px solid var(--line); font-size: var(--fs-sm); }
-.ob-place:last-child { border-bottom: 1px solid var(--line); }
-.ob-place-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ob-place .ob-turn { font-weight: var(--fw-normal); }
-.ob-place-sum { color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ob-place-sum { color: var(--text-3); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 프로젝트 → 대화 두 단계 묶음 (12/20 시안 A2) */
+.ob-sp { flex: 1; }
+.ob-proj { margin-top: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg-side); }
+.ob-proj-head, .ob-chat-head { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.ob-proj-head { padding: var(--sp-2) var(--sp-3); }
+.ob-proj-toggle, .ob-chat-toggle { min-width: 0; padding: 0; }
+.ob-proj-toggle:disabled, .ob-chat-toggle:disabled { cursor: default; }
+.ob-proj-toggle:disabled .tree-chev, .ob-chat-toggle:disabled .tree-chev { visibility: hidden; }
+.ob-proj-name { font-size: var(--fs-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ob-chat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ob-proj-body { display: flex; flex-direction: column; gap: var(--sp-2); padding: 0 var(--sp-3) var(--sp-3); }
+.ob-chat { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); padding: var(--sp-1) var(--sp-3); }
+.ob-chat-head { min-height: 32px; }
+.ob-chat .outputs-grid { padding: var(--sp-1) 0 var(--sp-2); }
+.ob-more { margin: 0 0 var(--sp-2); }
 /* 받은편지함 카드의 하단줄 「곳」: 칸이 남는 만큼 쓰고 …로 줄인다 */
 .ocard .kcard-bot > .out-place { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 대화 목록의 「작업물」 줄: 표지 자리에 상자 아이콘 */

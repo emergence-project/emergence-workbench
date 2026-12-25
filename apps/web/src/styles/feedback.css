@@ -10,7 +10,7 @@ body.element-picking [data-picker-ui], body.element-picking [data-picker-ui] * {
 /* 12/13 피드백 14:03: 밝은 바탕에서 옅은 노랑 테두리만으로는 상자가 잘 보이지 않아 바깥에 옅은 어두운 선을 더하고 바탕을 조금 짙게 */
 .fb-label-text { font-weight: var(--fw-normal); opacity: .85; }
 .fb-label { position: fixed; z-index: calc(var(--z-feedback) + 1); pointer-events: none; max-width: min(560px, calc(100vw - 8px)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--text); color: var(--bg); font-size: var(--fs-xs); font-weight: var(--fw-strong); padding: 3px var(--sp-2); border-radius: var(--r-sm); box-shadow: var(--shadow); }
-.fb-bar { position: fixed; z-index: calc(var(--z-feedback) + 2); left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: var(--sp-3); max-width: calc(100vw - 32px); background: var(--bg); color: var(--text-2); border: 1px solid var(--focus-line); border-radius: var(--r-md); box-shadow: var(--shadow); padding: 7px var(--sp-2) 7px 14px; font-size: var(--fs-sm); }
+.fb-bar { position: fixed; z-index: calc(var(--z-feedback) + 2); left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: var(--sp-3); max-width: calc(100vw - 32px); background: var(--bg); color: var(--text-2); border: 1px solid var(--focus-line); border-radius: var(--r-md); box-shadow: var(--shadow); padding: var(--sp-2) var(--sp-2) var(--sp-2) 14px; font-size: var(--fs-sm); }
 .fb-bar b { color: var(--text); white-space: nowrap; }
 .fb-bar > span:not(.sp) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fb-bar .a { white-space: nowrap; }
@@ -69,7 +69,7 @@ body.feedback-on .toast { bottom: 76px; }
 .fbp-table th { text-align: left; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-3); padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--line-strong); white-space: nowrap; }
 /* 부품 예외: 정렬한 열은 진하게 (inherit과 함께면 strong이 진다) */
 .fbp-sort.on { color: var(--text); }
-.fbp-table td { padding: 7px var(--sp-2); border-bottom: 1px solid var(--line); vertical-align: baseline; }
+.fbp-table td { padding: var(--sp-2) var(--sp-2); border-bottom: 1px solid var(--line); vertical-align: baseline; }
 .fbp-row { cursor: pointer; }
 .fbp-row:hover, .fbp-row.on { background: var(--bg-hover); }
 /* 에이전트 차례 · 끝남 줄은 한 단계 흐리게 (사용자가 할 일이 없다) */
@@ -83,7 +83,7 @@ body.feedback-on .toast { bottom: 76px; }
 .fbp-open svg { transition: transform .1s; }
 .fbp-open[aria-expanded="true"] svg { transform: rotate(90deg); }
 /* 상태: 사용자 차례는 주황 점 + 이름(진하게), 에이전트 차례는 점 없이 흐리게, 뒤에 흐린 #PR */
-.fbp-st { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; }
+.fbp-st { display: inline-flex; align-items: center; gap: var(--sp-1); max-width: 100%; font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; }
 .fbp-st.mine { color: var(--text); font-weight: var(--fw-medium); }
 .fbp-st.agent, .fbp-st.done { color: var(--text-3); }
 .fbp-st-x { color: var(--text-3); font-weight: var(--fw-normal); margin-left: 2px; }
@@ -220,6 +220,8 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbp-talk-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin-top: var(--sp-3); font-size: var(--fs-xs); color: var(--text-3); }
 .fbp-talk-head > b { font-weight: var(--fw-strong); }
 .fbp-talk-head .sp { flex: 1; }
+/* 자동 처리를 켠 항목의 대화 (12/23): 여느 에이전트 대화 그대로. 표 안이라 높이만 묶고 줄들이 스스로 스크롤한다 */
+.fbp-own { display: flex; flex-direction: column; max-height: 70vh; min-height: 0; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); }
 .fbt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .fbt-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-bottom: var(--sp-2); }
 .fbt-item.me { align-items: flex-end; }
@@ -292,6 +294,9 @@ body:has(.overlay, .quick) .fb-toggle:not(.on, :hover) { background: var(--bg); 
 /* 피드백 시안 (11/19 FeedbackMockups.tsx): 보고서 · 대화 글 아래 작은 그림. 크게 본 채로 「이 시안으로 진행」 · 「논의」 */
 .fbp-mockup-decide { display: flex; flex-direction: column; gap: var(--sp-1); }
 .fbp-mockup-decide-row { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
+/* 12/18 그림 + 대화: 글칸 아래 줄은 오른쪽 ↑. 그 아래 「이 시안으로 진행」은 칸 폭 */
+.fbp-mockup-decide-row > .ac-send { margin-left: auto; }
+.fbp-mockup-decide > [data-ui="시안으로 진행"] { justify-content: center; }
 /* 크게 본 시안 오른쪽 칸의 주고받은 대화 (11/23 피드백: 크게 보기가 아래 대화를 덮어 논의할 때 이력이 안 보였다) */
 .fbp-mockup-thread { display: flex; flex-direction: column; gap: var(--sp-1); min-height: 0; overflow: auto; margin-bottom: var(--sp-2); }
 .fbp-mockup-thread-cap { font-size: var(--fs-xs); }

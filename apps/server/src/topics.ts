@@ -3,6 +3,7 @@ import path from 'node:path'
 import YAML from 'yaml'
 import { charCount, parseCardFigureRef } from '@rw/core'
 import { hashOf, writeAtomic, isInside } from './fsutil.js'
+import { tracked } from './writeLog.js'
 import { ConflictError, TOPIC_YAML, WorkbenchError, type Workbench } from './workbench.js'
 import { t as tx } from './i18n.js'
 import { editResearchYaml, researchHash, researchText } from './researchYaml.js'
@@ -249,7 +250,7 @@ function writeTopicYaml(wb: Workbench, t: Topic, prev?: Topic): void {
 
 /** 지운 주제 폴더: topic.yaml을 지우고, 폴더가 비면 폴더도 (안의 노트는 dropTopicsFromNotes가 옮긴다) */
 function removeTopicYaml(wb: Workbench, id: string): void {
-  fs.rmSync(topicFile(wb, id), { force: true })
+  tracked(topicFile(wb, id), () => fs.rmSync(topicFile(wb, id), { force: true }))
   try { if (!fs.readdirSync(path.dirname(topicFile(wb, id))).length) fs.rmdirSync(path.dirname(topicFile(wb, id))) } catch { /* 없는 폴더 */ }
 }
 

@@ -10,6 +10,8 @@ const USE: Record<string, string> = {
   segmented: 'Segmented · SegmentedInline', 'mini-select': 'Select mini', 'rs-select': 'Select',
   'pf-box': 'FindBox', 'lt-table': 'ListTable', 'add-row': 'AddRow', 'card-grid': 'CardGrid', banner: 'Banner', 'set-row': 'SetRow',
   'pane-head': 'PaneHead · PageHead', 'sec-head': 'SecHead',
+  // 띄우는 메뉴 · 고르기 (12/14): 자리 안에 그리면 넘친 것을 자르는 패널 · sticky 머리줄에 잘린다. 띄움 층이 body에 띄우고 창 안에 자리를 잡는다
+  menu: 'Popover · MoreMenu',
 }
 const SRC = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 
@@ -92,7 +94,9 @@ export function lookOverrides(css: string, look: Look, extra: Set<string>): { li
   const found: { line: number; sel: string; props: string[] }[] = []
   const mod = `(\\.(sm|lg|on|muted|strong|inherit|primary|ghost|danger|btn-icon|mini|quiet|small|full|label|line|dim|mid|press|plain|center))*(:[\\w-]+(\\([^)]*\\))?)*`
   const own = new RegExp(`^(\\w+)?(\\.(?:${look.base.join('|')})(?![\\w-]))${mod}${look.inner ? `(\\s*>?\\s*${look.inner}${mod})?` : ''}$`)
-  const mine = (part: string) => [...look.base, ...extra].some((c) => new RegExp(`\\.${c}(?![\\w-])`).test(part))
+  // 클래스 이름은 [a-z][\w-]*뿐이라 그대로 넣는다. 규칙마다 정규식을 새로 만들면 CI에서 5초를 넘긴다
+  const name = new RegExp(`\\.(?:${[...look.base, ...extra].join('|')})(?![\\w-])`)
+  const mine = (part: string) => name.test(part)
   for (const m of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
     const head = m[1] ?? '', body = m[2] ?? ''
     const sel = head.replace(/\/\*[^]*?\*\//g, '').trim()
@@ -127,7 +131,8 @@ describe('공용 부품', () => {
       return css.flatMap(([f, text]) => lookOverrides(text, look, extra).map((x) => `${path.relative(SRC, f)}:${x.line}  ${x.sel} { ${x.props.join(', ')} } → ${look.component}의 속성으로`))
     })
     expect(bad, `\n${bad.join('\n')}\n`).toEqual([])
-  })
+    // 화면 파일 전체를 읽는 시험이라 파일이 늘면 느려진다. CI 기계에서 기본 5초에 걸리던 것(12/20)을 넉넉히 둔다
+  }, 30000)
   it('부품의 제 규칙과 예외는 보지 않는다', () => {
     const look = LOOKS[0]!, extra = new Set(['go'])
     expect(lookOverrides('.a { color: red }\n.a.sm:hover { color: red }\nbutton.a { text-align: left }', look, extra)).toEqual([])

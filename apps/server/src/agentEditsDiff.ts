@@ -1,4 +1,6 @@
 import { frontMatterLines } from '@rw/core'
+import { isInfo, splitInfo } from '@rw/core/contract/conceptInfo'
+import { t } from './i18n.js'
 
 // ── 문단 나누기와 비교 ─────────────────────────────────────────────
 
@@ -7,6 +9,8 @@ import { frontMatterLines } from '@rw/core'
  * 빈 줄이 문단을 나누지만 머리말(---), 코드 블록(```), 표시 수식($$ … $$), 빈 줄로 띄운 목록은 한 조각이다.
  */
 export function splitBlocks(text: string, ignoreMath = false): string[] {
+  // 개념노트의 「정보」 조각은 늘 따로: 뒤의 본문은 본문만 나눌 때와 똑같이 나뉜다 (12/23)
+  if (isInfo(text)) { const { head, body } = splitInfo(text); return [head, ...splitBlocks(body, ignoreMath)] }
   const lines = text.match(/[^\n]*\n|[^\n]+$/g) ?? []
   const out: string[] = []
   let cur = ''
@@ -93,9 +97,13 @@ export function sectionAt(prefix: string): string | undefined {
   return shown.length ? shown.map((h) => h.title.replace(/\s*\\label\{[^}]*\}/g, '').trim()).join(' › ') : undefined
 }
 
+/** 정보 조각이 든 절의 이름 (화면의 「정보」) */
+export const infoSection = () => t('정보', 'Info')
+
 /** 바뀐 곳마다 든 절을 붙인다 (지금 글 기준, 지운 문단은 기준판 기준). 바뀐 곳 첫 조각이 제목이면 그 제목 아래로 본다 */
 export function withSections(hunks: Hunk[], base: string[], cur: string[]): Hunk[] {
   return hunks.map((h) => {
+    if (isInfo(h.current)) return { ...h, section: infoSection() }
     const [blocks, at, end] = h.c1 > h.c0 ? [cur, h.c0, h.c1] : [base, h.b0, h.b1]
     const first = end > at ? blocks[at]!.split('\n').find((l) => l.trim()) ?? '' : ''
     const section = sectionAt(blocks.slice(0, at).join('') + (/^\s*(#{1,6}\s|\\(sub){0,2}section)/.test(first) ? first : ''))
@@ -158,7 +166,7 @@ export function withContext(hunks: Hunk[], cur: string[]): Hunk[] {
   const text = (k: number) => {
     const b = cur[k]
     // 제목 줄은 절 헤더가 이미 보이므로 맥락으로 펼치지 않는다
-    return b === undefined || (k === 0 && /^---\r?\n/.test(b)) || /^\s*(#{1,6}\s|\\(sub){0,2}section)/.test(b) ? undefined : b.trim() || undefined
+    return b === undefined || isInfo(b) || (k === 0 && /^---\r?\n/.test(b)) || /^\s*(#{1,6}\s|\\(sub){0,2}section)/.test(b) ? undefined : b.trim() || undefined
   }
   return hunks.map((h, k) => {
     const before = hunks[k - 1], after = hunks[k + 1]
@@ -170,6 +178,12 @@ export function withContext(hunks: Hunk[], cur: string[]): Hunk[] {
 
 /** 기준판과 지금 글의 다른 곳 (가장 긴 공통 부분열로 맞춘 뒤 맞지 않는 연속 구간을 문단 하나씩으로 나눈다) */
 export function diffBlocks(base: string[], cur: string[]): Hunk[] {
+  // 정보 조각은 정보 조각하고만 견준다 (첫 문단도 함께 바뀌었을 때 문단과 짝지어지지 않게)
+  if (isInfo(base[0]) && isInfo(cur[0])) {
+    const at = (b0: number, b1: number, c0: number, c1: number) => ({ id: `${b0}:${b1}:${c0}:${c1}`, b0, b1, c0, c1 })
+    const rest = diffBlocks(base.slice(1), cur.slice(1)).map((h) => ({ ...h, ...at(h.b0 + 1, h.b1 + 1, h.c0 + 1, h.c1 + 1) }))
+    return keyOf(base[0]!) === keyOf(cur[0]!) ? rest : [{ ...at(0, 1, 0, 1), base: base[0]!.trim(), current: cur[0]!.trim() }, ...rest]
+  }
   const a = base.map(keyOf), b = cur.map(keyOf)
   const n = a.length, m = b.length
   const L: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0))

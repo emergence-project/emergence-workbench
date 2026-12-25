@@ -1,7 +1,7 @@
 import { flash } from './flash'
 import { awaitsUserReview, knownOf, stripDue, type LayoutKnown, type WidgetAmount, type WidgetPlace, type WidgetView } from '@rw/core'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ConflictError, notesApi, LIMITS, type ManuscriptInfo, type NoteRow, type OpenTodo, type ResearchApi, type ResearchListItem, type ResearchSummary, type Topic } from './api'
+import { ConflictError, notesApi, LIMITS, type NoteRow, type OpenTodo, type ResearchApi, type ResearchListItem, type ResearchSummary, type Topic } from './api'
 import { monthDay, statusOf } from './format'
 import { Icon } from './icons'
 import { MoreMenu } from './parts/MoreMenu'
@@ -15,6 +15,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { qk } from './queries'
 import { recordWrites } from './useRecordActions'
 import { MemoText } from './memo'
+import { ProjectIntroFolded } from './ProjectIntro'
 import { openTodoPlace, todoPlace } from './todoItems'
 import { go } from './router'
 import { chooseRecordFilter, focusTodo, todoKey } from './workRecords'
@@ -34,7 +35,7 @@ import { WorkbenchUpload } from './ProjectInfoPage'
 import { Empty } from './parts/Empty'
 import { foldCount, MoreToggle, useWidgetGrow, WidgetGrid } from './parts/WidgetGrid'
 import { projectDefs } from './projectLayout'
-import { keyOf, NowPanel, NowRow, OutputsWidget, RecordsWidget, ReviewsWidget, type NowGroupSpec } from './OverviewWidgets'
+import { JudgeWidget, keyOf, NowPanel, NowRow, OutputsWidget, RecordsWidget, ReviewsWidget, type NowGroupSpec } from './OverviewWidgets'
 import { usePluginHomeWidgets } from './plugins'
 import { Tag, TagButton } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
@@ -67,13 +68,6 @@ interface Props {
   onSaved(message: string): void
 }
 
-/** 장 번호: 본문은 1, 2, …, 부록은 A, B, … */
-export function partNumber(parts: ManuscriptInfo['parts'], i: number): string {
-  const p = parts[i]!
-  const n = parts.slice(0, i + 1).filter((x) => x.appendix === p.appendix).length
-  return p.appendix ? String.fromCharCode(64 + n) : String(n)
-}
-
 /** 첫 화면 작업 칸에는 제목만: 첫 줄의 " — " 앞 (전체는 툴팁, 10/7 15:31) */
 export const nowTitle = (text: string) => (text.split('\n')[0] ?? '').split(' — ')[0]!.trim()
 
@@ -82,7 +76,7 @@ export const todoRows = (todos: OpenTodo[]) => todos.map((todo) => ({ todo, due:
 
 /**
  * 프로젝트 첫 화면 — 탭이 하나도 선택되지 않았을 때 보이는 현황판 (2026-10-03 12:00 피드백).
- * 12/5부터 위젯 격자(parts/WidgetGrid.tsx): 기본 배치는 projectLayout.ts(4칸: 소개 → 할 일 · 확인 항목 → 주제 → 노트, 넓은 화면 5칸: 소개 · 할 일 / 주제 · 확인 항목 / 노트).
+ * 12/5부터 위젯 격자(parts/WidgetGrid.tsx): 기본 배치는 projectLayout.ts(4칸: 소개 · 결과 판정 → 할 일 · 확인 항목 → 주제 → 노트, 넓은 화면 5칸: 소개 · 결과 판정 / 주제 · 할 일 · 확인 항목 / 노트).
  * 사용자는 「배치 고치기」로 옮기고 크기를 바꾸고 빼거나 더한다(기록 · 흐름 · 수정 검토 · 작업물).
  * 배치는 설정(config.yaml ui.layouts.project, 5칸은 projectWide) 하나를 모든 프로젝트 첫 화면이 같이 쓴다.
  */
@@ -102,7 +96,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
 
   const blocked = notes.filter((b) => statusOf(b.status) === 'blocked')
   const reviews = project?.reviews.filter((r) => awaitsUserReview(r.status)) ?? []
-  // 에이전트 고침 (10/8): 검토할 노트와 확인된 노트 고치기 요청. 작업 패널에 한 줄씩, 누르면 고침 검토 화면
+  // 에이전트 고침 (10/8): 검토할 노트와 확인된 노트 고치기 요청. 「확인 항목」 위젯에 한 줄씩, 누르면 고침 검토 화면
   const editList = useAgentEdits(rid).data
   const edits = editList ? [
     ...editList.attempts.map((a) => ({ key: a.key, title: a.title, sub: a.summary ? t(`수정 요청 · ${a.summary}`, `Edit request: ${a.summary}`) : t('수정 요청 · 그 대화에서 허락하면 고칩니다', 'Edit request: the agent edits once you agree in that conversation'), attempt: true })),
@@ -188,8 +182,9 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
           <h1 className="h-title to-info" data-ui="연구 제목" role="link" tabIndex={0} title={t('프로젝트 정보 보기', 'View project info')} onClick={openInfo} onKeyDown={onInfoKey}>{research.title}</h1>
           {listed && <div className="ov-actions" data-ui="프로젝트 머리 행동"><IconButton className="ov-edit" data-ui="프로젝트 고치기" data-tip={t('수정', 'Edit')} aria-label={t('프로젝트 수정', 'Edit project')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton></div>}
         </div>
-        <div className="landing-desc to-info" data-ui="연구 목표" role="link" tabIndex={0} title={t('프로젝트 정보 보기', 'View project info')} onClick={openInfo} onKeyDown={onInfoKey}>
-          {research.question ? <p>{research.question}</p> : <p className="muted">{t('설명이 없습니다 · 연필로 추가', 'No description · add one with the pencil')}</p>}
+        {/* 설명에는 노트 링크가 있어 프로젝트 정보로는 제목으로만 간다 (12/23) */}
+        <div className="landing-desc" data-ui="연구 목표">
+          {research.question ? <ProjectIntroFolded rid={rid} text={research.question} /> :<p className="muted">{t('설명이 없습니다 · 연필로 추가', 'No description · add one with the pencil')}</p>}
         </div>
         {listed && (
           <dl className="ov-profile" data-ui="프로젝트 성격과 분야">
@@ -201,6 +196,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
         )}
       </div>
     ),
+    judge: () => <JudgeWidget rid={rid} />,
     // 확인 항목 (12/6): 묶음 고르기 줄은 묶음이 둘 이상일 때만 (셋 이하 선택이면 한 줄 선택 칸, 넷이면 고르기 상자, NowPanel)
     work: () => <NowPanel title={t('확인 항목', 'To check')} tip={t('검토 대기 · 에이전트 고침 · 멈춤, 사용자 차례부터 (10/15)', 'Awaiting review, agent edits, blocked; your turn first')} ui="지금" id="blocked"
       allUi="확인 항목 모두 보기" groups={checkShown} fitKey={keyOf(checkShown)} onAll={openCheck} filters={checkGroups.length > 1} count={checkTotal} error={error} />,
@@ -351,7 +347,7 @@ function useCardFit(ratio: number, list = false, reserve?: string, frozen = fals
 /**
  * 주제 위젯 (10/5 시안 "프로젝트 첫 화면" · "만들기"): 주제 카드(★ 먼저, 정렬 최근 작업 · 상태 · 이름). 「＋ 주제 만들기」(이름만 받아 만들고 주제 고치기 창을 연다)는
  * 머리줄에 둔다(12/6 사용자 결정: 카드 자리를 차지하지 않게. 주제가 하나도 없을 때만 빈 칸에 만들기 안내). 보기는 카드 · 목록(위젯 고르기, 12/6).
- * 주제 없는 노트가 있으면 제목 옆 "노트들 n" 이름표로 그 묶음 화면에 간다. 위젯 크기에 들어가는 만큼만 보이고 나머지는 머리줄의 「주제 n개 더 보기」로 펼친다(위젯 안에서 굴림)
+ * 주제 없는 노트가 있으면 제목 옆 "주제 없는 노트 n" 이름표로 그 묶음 화면에 간다. 위젯 크기에 들어가는 만큼만 보이고 나머지는 머리줄의 「주제 n개 더 보기」로 펼친다(위젯 안에서 굴림)
  */
 function TopicsWidget({ rid, project, pc, view, onChanged, onSaved }: { rid: string; project: string; pc: string; view: WidgetView; onChanged(): void; onSaved(message: string): void }) {
   const api = notesApi(rid)
@@ -394,7 +390,7 @@ function TopicsWidget({ rid, project, pc, view, onChanged, onSaved }: { rid: str
       <div className="ov-head">
         <h2 className="land-h">{t('주제', 'Topics')}</h2>
         {(data?.loose.notes ?? 0) > 0 && (
-          <TagButton label line className="ov-loose" data-ui="노트들 묶음" title={t('주제가 없는 노트 — 노트들 화면으로', 'Notes without a topic: open their page')} onClick={() => go({ page: 'topic', rid, tid: LOOSE_TOPIC_ID })}>
+          <TagButton label line className="ov-loose" data-ui="노트들 묶음" title={t('주제 없는 노트 — 모아 보는 화면으로', 'Notes without a topic: open their page')} onClick={() => go({ page: 'topic', rid, tid: LOOSE_TOPIC_ID })}>
             {LOOSE_NOTES_LABEL} {data!.loose.notes}</TagButton>
         )}
         <span className="sp" />
@@ -439,7 +435,7 @@ function TopicsWidget({ rid, project, pc, view, onChanged, onSaved }: { rid: str
 
 /**
  * 노트 위젯: 최근 손댄 노트(★ 먼저, 정렬 최신순 · 이름). 기간 · 보이는 양 · 보기(카드 · 목록)는 위젯 고르기(12/5). 크기에 맞춤이면 들어가는 만큼,
- * 6 · 12개면 그만큼(넘치면 위젯 안에서 굴림). 못 보인 노트는 머리줄의 "노트 n개 더 보기 ▾"로 펼친다(위젯 안에서 굴림). 머리줄의 "＋ 노트 만들기"는 주제 없이 "노트들"에 만든다
+ * 6 · 12개면 그만큼(넘치면 위젯 안에서 굴림). 못 보인 노트는 머리줄의 "노트 n개 더 보기 ▾"로 펼친다(위젯 안에서 굴림). 머리줄의 "＋ 노트 만들기"는 주제 없는 노트로 만든다
  * (12/6 사용자 결정: 주제처럼 카드 자리를 차지하지 않게 머리줄로. 노트가 하나도 없을 때만 빈 칸에 만들기 카드).
  * 지운 노트(15일 보관)는 맨 아래 접는 줄.
  */

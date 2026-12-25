@@ -7,8 +7,16 @@ const ROUTES: Route[] = [
   { page: 'about' },
   { page: 'about', part: 'notes' },
   { page: 'about', part: 'feedback', anchor: 'tags' },
+  { page: 'docs' },
+  { page: 'docs', view: 'specs' },
+  { page: 'docs', view: 'guides', id: 'rules' },
+  { page: 'docs', view: 'doc', id: '.agents/specs/1-example.md' },
+  { page: 'docs', view: 'doc', id: '.agents/specs/1-example.md', from: 'pr:12' },
+  { page: 'docs', view: 'area', id: '가 · 나', tab: 'goals' },
   { page: 'settings' },
   { page: 'settings', part: 'latex' },
+  { page: 'settings', part: 'repos' },
+  { page: 'agent', id: 'repo', project: 'alpha' },
   { page: 'settings', part: 'update', pr: 101 },
   { page: 'settings', part: 'agents', sub: 'accounts' },
   { page: 'settings', part: 'agents', sub: 'conversation' },
@@ -39,12 +47,16 @@ const ROUTES: Route[] = [
   { page: 'concept', rid: 'alpha', id: 'graph-coloring' },
   { page: 'concept', rid: 'alpha', id: 'graph-coloring', section: 'Proof of 4/5 #2' },
   { page: 'concept', rid: 'alpha', id: 'c#sharp', section: 'Use' },
+  { page: 'task', rid: 'alpha', task: '2026-12-22-fit', claim: 'C-05' },
   { page: 'library', topic: 'modular-flow', section: '정의 ?' },
   { page: 'paper', rid: 'alpha', id: 'ex2023' },
   { page: 'overview', rid: 'alpha' },
   { page: 'overview', rid: 'alpha', anchor: 'sec 2' },
   { page: 'map', rid: 'alpha' },
   { page: 'records', rid: 'alpha' },
+  { page: 'tasks', rid: 'alpha' },
+  { page: 'agent-home', rid: 'alpha' },
+  { page: 'agent-chats', rid: 'alpha' },
   { page: 'info', rid: 'alpha' },
   { page: 'notes', rid: 'alpha' },
   { page: 'concepts', rid: 'alpha' },
@@ -59,6 +71,14 @@ const ROUTES: Route[] = [
 describe('router', () => {
   it.each(ROUTES.map((r) => [href(r), r] as const))('%s 를 다시 읽으면 같은 화면', (h, r) => {
     expect(parseRoute(h)).toEqual(r)
+  })
+
+  it('#/register?…는 칸을 채운 등록 창이다 (12/14 피드백 14:44). 빈 값은 빼고 길이를 자른다', () => {
+    const r = { page: 'home', register: { title: 'Neural Quantum State', parent: '~/GitHub/a b', goal: '바닥 상태 에너지?' } } as const
+    expect(parseRoute(href(r))).toEqual(r)
+    expect(parseRoute('#/register?title=%20&goal=x')).toEqual({ page: 'home', register: { goal: 'x' } })
+    expect(parseRoute(`#/register?title=${'a'.repeat(200)}`)).toEqual({ page: 'home', register: { title: 'a'.repeat(120) } })
+    expect(href({ page: 'home' })).toBe('#/')
   })
 
   it('노트 주소 끝의 #절은 내려갈 절이다 (명세 83). 이름 안의 #은 %23이라 절이 아니다', () => {
@@ -77,6 +97,7 @@ describe('router', () => {
   it('예전 주소는 지금 화면으로 옮긴다', () => {
     expect(parseRoute('#/r/alpha/tree')).toEqual({ page: 'map', rid: 'alpha' })
     expect(parseRoute('#/latex')).toEqual({ page: 'settings', part: 'latex' })
+    expect(parseRoute('#/repos')).toEqual({ page: 'settings', part: 'repos' })
     // 설정 › 에이전트는 하위 쪽 넷 (12/1): 하위가 없는 옛 주소 · 모르는 하위는 계정으로
     expect(parseRoute('#/settings/agents')).toEqual({ page: 'settings', part: 'agents', sub: 'accounts' })
     expect(parseRoute('#/settings/rules')).toEqual({ page: 'settings', part: 'agents', sub: 'rules' })

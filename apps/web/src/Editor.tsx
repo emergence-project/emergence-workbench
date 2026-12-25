@@ -1,7 +1,7 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { codeFolding, foldedRanges, foldEffect, HighlightStyle, StreamLanguage, syntaxHighlighting } from '@codemirror/language'
 import { stex } from '@codemirror/legacy-modes/mode/stex'
-import { EditorState, StateEffect, StateField, type Range } from '@codemirror/state'
+import { Compartment, EditorState, StateEffect, StateField, type Range } from '@codemirror/state'
 import { Decoration, EditorView, highlightActiveLine, keymap, lineNumbers, type DecorationSet } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { parseBlock } from '@rw/core'
@@ -20,6 +20,8 @@ export interface EditorHandle {
 
 interface Props {
   initial: string
+  /** 읽기만: 글을 고치지 못한다 (폰, 12/22) */
+  readOnly?: boolean
   errorLines: number[]
   /** 머리말을 고치는 화면 위치 안내 (별도 고치기 칸이 있을 때만) */
   headerHint?: string
@@ -120,12 +122,15 @@ const theme = EditorView.theme({
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': { backgroundColor: 'color-mix(in srgb, var(--link) 22%, transparent) !important' },
 })
 
+const locking = (on?: boolean) => [EditorState.readOnly.of(!!on), EditorView.editable.of(!on)]
+
 export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const cb = useRef(props)
   cb.current = props
   const programmatic = useRef(false)
+  const lock = useRef(new Compartment())
 
   useEffect(() => {
     const v = new EditorView({
@@ -145,6 +150,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
           StreamLanguage.define(stex),
           syntaxHighlighting(latexHighlight),
           EditorView.lineWrapping,
+          lock.current.of(locking(props.readOnly)),
           headerFolding(props.headerHint),
           syncField,
           errorField,
@@ -164,6 +170,10 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
     // 블록이 바뀌면 부모가 key로 새 편집기를 만든다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  useEffect(() => {
+    view.current?.dispatch({ effects: lock.current.reconfigure(locking(props.readOnly)) })
+  }, [props.readOnly])
 
   useEffect(() => {
     view.current?.dispatch({ effects: setErrors.of(props.errorLines) })

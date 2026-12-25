@@ -14,6 +14,7 @@ import { openTextHit } from './openTextHit'
 import { kindLabel, recordTitleLabel } from './recordLabels'
 import { Empty } from './parts/Empty'
 import { TextButton } from './parts/Button'
+import { restoreFocus } from './parts/dialogFocus'
 
 /** 결과 한 줄. 누르면 to로 가거나 run을 한다 (기록은 그 자리를 열고 그 기록을 보인다) */
 interface Hit { key: string; title: string; kind: string; where?: string; icon: ReactNode; to?: Route; run?(): void; record?: boolean }
@@ -186,18 +187,23 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
   const sel = Math.min(active, Math.max(0, flat.length - 1))
   useEffect(() => { listRef.current?.querySelector('.sr-row.on')?.scrollIntoView({ block: 'nearest' }) }, [sel])
 
-  const open = (h: Hit) => { onClose(); if (h.run) h.run(); else if (h.to) go(h.to) }
+  // Esc는 창 어디에서나(결과 · 「보관 포함」에 초점이 있어도) 닫고, 고르지 않고 닫으면 연 곳으로 초점을 돌린다 (12/22)
+  const [opener] = useState(() => document.activeElement)
+  const chosen = useRef(false)
+  useEffect(() => { inputRef.current?.focus(); return () => { if (!chosen.current) restoreFocus(opener)() } }, [opener])
+  const escape = (e: React.KeyboardEvent) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.preventDefault(); onClose() } }
+
+  const open = (h: Hit) => { chosen.current = true; onClose(); if (h.run) h.run(); else if (h.to) go(h.to) }
   const key = (e: React.KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive((sel + 1) % Math.max(1, flat.length)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((sel - 1 + flat.length) % Math.max(1, flat.length)) }
     else if (e.key === 'Enter') { e.preventDefault(); const h = flat[sel]; if (h) open(h) }
-    else if (e.key === 'Escape') { e.preventDefault(); onClose() }
   }
 
   let n = -1
   return (
-    <div className="overlay sr-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+    <div className="overlay sr-overlay" onKeyDown={escape} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className="dialog sr-box" role="dialog" aria-label={t('검색', 'Search')} data-ui="검색 창">
         <div className="sr-input">
           <label className="sr-field">

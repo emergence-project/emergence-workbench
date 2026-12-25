@@ -69,6 +69,8 @@ export function classify(root: string, file: string): Target | null {
   }
   if (rel.length === 2 && a === 'comments' && b!.endsWith('.md')) return { type: 'comments', target: b!.slice(0, -3) }
   if (rel.length === 2 && a === 'tasks' && b!.endsWith('.md')) return { type: 'tasks', id: b!.slice(0, -3) }
+  // 작업 옆의 실행 기록: 작업 문서의 부록과 근거의 사실이 다시 읽는다 (명세 107 C10)
+  if (rel.length === 2 && a === 'tasks' && b!.endsWith('.runs.jsonl')) return { type: 'tasks', id: b!.slice(0, -'.runs.jsonl'.length) }
   if (rel.length === 3 && a === 'problems' && rel[2]!.endsWith('.yaml')) return { type: 'problems' }
   if (a === 'outputs' && rel.length >= 3) return { type: 'outputs' }
   if (rel.length === 1 && a === 'research.yaml') return { type: 'research' }
@@ -103,18 +105,25 @@ export function watchWorkbench(research: string, root: string, emit: (e: Workben
     if (event !== 'add' && event !== 'change' && event !== 'unlink') return
     if (stmts && file.startsWith(stmts + path.sep)) {
       if (!file.endsWith('.tex') || path.dirname(file) !== stmts) return
-      const content = event === 'unlink' || !fs.existsSync(file) ? null : fs.readFileSync(file, 'utf8')
+      const content = event === 'unlink' ? null : readOrNull(file)
       const id = (content && parseBlock(content).meta.id) || path.basename(file, '.tex')
       return emit({ type: 'statement', research, id, hash: content === null ? null : hashOf(content) })
     }
     const t = classify(root, file)
     if (!t) return
-    const hash = () => (event === 'unlink' || !fs.existsSync(file) ? null : hashOf(fs.readFileSync(file, 'utf8')))
+    const hash = () => { const c = event === 'unlink' ? null : readOrNull(file); return c === null ? null : hashOf(c) }
     if (t.type === 'note') {
       emit({ type: 'note', research, file: t.file, hash: hash() })
     } else {
       emit({ ...t, research })
     }
   })
+  // 감시 오류(권한, 너무 많은 파일, 지워진 폴더)는 처리하지 않으면 서버 전체가 죽는다: 알리고 계속 간다 (안정성 검토 #18)
+  watcher.on('error', (err) => console.warn(`[watch] ${research}: ${String(err)}`))
   return watcher
+}
+
+/** 알림을 받은 사이에 지워졌거나 읽을 수 없는 파일은 없는 것으로 본다 (감시 처리 중 예외가 서버를 죽이지 않게) */
+export function readOrNull(file: string): string | null {
+  try { return fs.readFileSync(file, 'utf8') } catch { return null }
 }

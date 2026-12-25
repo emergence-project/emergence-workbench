@@ -3,7 +3,7 @@ id: handling-and-shipping
 card: feature
 tier: default
 status: done
-definition: layout/feedback
+definition: ext/feedback
 port: feedback
 title: { ko: 처리와 반영, en: Handling and shipping }
 goal:
@@ -22,7 +22,7 @@ code:
   - apps/server/src/commitsInApp.ts
 ---
 <!-- ko -->
-- 처리 기록은 `feedback/status.yaml` 한 곳에 남깁니다: 교정한 문장 · 이해한 요구 · 원인 · 처리 · 커밋과, 작업 명세인 완료 조건 · 범위 · 대상 · 확인 방법(`done_when` · `scope` · `target` · `verify`, 12/2). 에이전트는 새 처리마다 이 칸을 채우고, 열린 물음이 있으면 착수하지 않습니다.
+- 처리 기록은 `feedback/status.yaml` 한 곳에 남깁니다: 교정한 문장 · 목표 · 이유 · 변경 · 커밋과, 작업 명세인 완료 조건 · 건드릴 영역 · 위치 · 검증(`done_when` · `scope` · `target` · `verify`, 12/2). 에이전트는 새 처리마다 이 칸을 채우고, 정할 것이 남아 있으면 착수하지 않습니다.
 - 완료 조건의 두 표시는 다릅니다.
   - 만드는 중에 PR의 시험을 통과하면 「PR에서 통과」(`pr: true`)만 답니다.
   - ✓(`app`)는 새 처리와 함께 달 수 없고, PR이 합쳐져 지금 앱에 들어간 뒤 앱에서 그 줄을 확인하고 답니다. 앱은 그 처리의 PR이 지금 도는 앱에 들어 있음을 확인한 때만 받습니다(앱 안 대화는 자기 PR로, 앱 밖 에이전트는 처리 결과의 「#PR 번호」로, 12/2).
@@ -48,7 +48,7 @@ code:
 - 처리 기록은 `feedback/status.yaml` 한 곳에만 남깁니다.
 - 완료 조건의 ✓는 그 처리의 PR이 지금 도는 앱에 들어 있음을 확인한 뒤에만 답니다.
 - 고위험 영역을 고친 PR은 사용자가 허락한 커밋만 합칩니다.
-- 열린 물음이 있으면 착수하지 않습니다.
+- 정할 것이 남아 있으면 착수하지 않습니다.
 ### 결정
 - **설정 › 에이전트 › 앱 피드백에서 언제 맡기고 언제 합칠지 정한다.** (2026-10-22)
   - 출처: #238
@@ -56,13 +56,13 @@ code:
   - 출처: #244
 - **고위험 영역을 고친 PR은 앱이 저절로 합치지 않고, 사용자가 허락 카드에서 허락한 커밋만 합친다.** (2026-12-01)
   - 출처: #939
-- **처리 기록에 작업 명세의 칸(완료 조건 · 범위 · 대상 · 확인 방법)과 판을 둔다.** (2026-12-02)
+- **처리 기록에 작업 명세의 칸(완료 조건 · 건드릴 영역 · 위치 · 검증)과 판을 둔다.** (2026-12-02)
   - 출처: #961
 - **앱 밖 에이전트도 PR이 지금 앱에 들어 있으면 완료 조건에 ✓를 단다.** (2026-12-02)
   - 출처: #997
 
 <!-- en -->
-- The handling record is kept in one place, `feedback/status.yaml`: the corrected sentence, the understood request, the cause, the handling and the commit, plus the work spec's done when, scope, target and how to check (`done_when`, `scope`, `target`, `verify`, 12/2). The agent fills these in for every new handling and does not start while an open question is left.
+- The handling record is kept in one place, `feedback/status.yaml`: the corrected sentence, the goal, the reason, the changes and the commit, plus the work spec's done condition, areas, location and verification (`done_when`, `scope`, `target`, `verify`, 12/2). The agent fills these in for every new handling and does not start while an open question is left.
 - The two marks on done-when lines differ.
   - While building, a line gets only "Passed in PR" (`pr: true`) when the pull request's tests pass.
   - The ✓ (`app`) cannot come with a new handling. It is added after the pull request is merged and in the app the user runs, once the line is checked in the app. The app takes it only when it can check that the handling's pull request is in the running app (a conversation in the app by its own pull request, an agent outside the app by the "#PR number" in the handling result, 12/2).
@@ -88,7 +88,7 @@ code:
 - The handling record is kept only in `feedback/status.yaml`.
 - A done-when ✓ is added only after checking that the handling's pull request is in the running app.
 - A pull request that touches a high-risk area merges only the commit the user allowed.
-- Do not start while an open question is left.
+- Do not start while something is left to decide.
 ### Decisions
 - **Settings › Agents › App feedback decides when to hand off and when to merge.** (2026-10-22)
   - Source: #238
@@ -96,7 +96,7 @@ code:
   - Source: #244
 - **A pull request that touches a high-risk area is never merged by the app on its own; only the commit the user allowed on the permission card is merged.** (2026-12-01)
   - Source: #939
-- **The handling record has the work spec fields (done when, scope, target, how to check) and versions.** (2026-12-02)
+- **The handling record has the work spec fields (done condition, areas, location, verification) and versions.** (2026-12-02)
   - Source: #961
 - **An agent outside the app may also add a done-when ✓ when the pull request is in the current app.** (2026-12-02)
   - Source: #997

@@ -38,6 +38,14 @@ export function feedbackFingerprint(dir: string | undefined): string {
   return [...files(''), ...files('memos/')].join('|')
 }
 
+/**
+ * Version written on new feedback (the issue form's 「앱 버전」). A release build (build.json has version, scripts/bundle-app.mjs)
+ * gives 「0.4.0 (2e8a68b)」 so the issue names the release and keeps the commit; a test build or a source app gives the commit only
+ */
+export function releaseVersion(commit: string | undefined, version: string | undefined): string | undefined {
+  return commit && version ? `${version} (${commit})` : commit
+}
+
 export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void {
   const { opts } = ctx
 
@@ -88,7 +96,11 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
   }
   if (opts.feedbackSync) repeat(app, { first: 5 * 60_000, every: 5 * 60_000, run: async () => { syncSoon() } })
 
-  const personalNow = async (): Promise<C.PersonalRepo> => ({ repo: opts.personalDir ? await repoInfo(opts.personalDir).catch(() => null) : null, lastPull })
+  const infoOf = (dir: string | undefined) => (dir ? repoInfo(dir).catch(() => null) : Promise.resolve(null))
+  const personalNow = async (): Promise<C.PersonalRepo> => {
+    const [mine, app] = await Promise.all([infoOf(opts.personalDir), infoOf(opts.appRepo?.root)])
+    return { repo: mine, app, lastPull }
+  }
   app.get('/api/feedback/personal', replies(C.PersonalRepo), async (): Promise<C.PersonalRepo> => personalNow())
   /** 저장소 화면의 동기화하기: 남은 피드백을 올리고 바로 받는다 (1분 기다림 없이) */
   app.post('/api/feedback/personal/sync', replies(C.PersonalRepo), async (): Promise<C.PersonalRepo> => {
@@ -110,7 +122,7 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
 
   const repo = opts.appRepo
   // 화면만 바꿔 끼운 업데이트는 다시 시작하지 않고 돌고 있는 커밋을 바꾼다 (routes/settings.ts)
-  const appVersion = () => repo?.running.slice(0, 7) ?? opts.appVersion
+  const appVersion = () => repo?.running.slice(0, 7) ?? releaseVersion(opts.appVersion, opts.bundled?.version)
   app.get('/api/feedback', replies(C.FeedbackToday), async (): Promise<C.FeedbackToday> => ({
     issues: await issuesUrl(), version: appVersion() ?? null,
     enabled: !!opts.feedbackDir, publishable: !!opts.feedbackDir && !!opts.feedbackPublish,

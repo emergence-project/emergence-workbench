@@ -10,7 +10,7 @@ import { cx } from './cx'
  * - 하단줄: 쓴 이 · 시각 · 상태 글 · 딸린 것 ›. 행동 단추는 두지 않는다
  * 값은 tokens.css의 --card-*, 모양은 styles/parts/card.css의 .kcard (디자인 문서 3절 「카드 틀」)
  */
-export type CardKind = 'ask' | 'memo' | 'todo' | 'task' | 'permit' | 'plan' | 'suggest' | 'history'
+export type CardKind = 'ask' | 'memo' | 'todo' | 'task' | 'permit' | 'plan' | 'suggest' | 'history' | 'claim'
 
 export interface CardLook {
   /** 본문줄의 종류별 값을 고른다 (data-kind) */

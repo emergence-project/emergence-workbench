@@ -14,9 +14,13 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/r/<연구>/k/<작업>    맡긴 일의 보고서 (workbench/tasks/<작업>.md)
  *   #/r/<연구>/m/<파일>    자료 (materials/의 PDF·그림)
  *   #/r/<연구>/outputs     작업물 (workbench/outputs/, 12/2: 대화가 건넨 결과 · 데이터 · 그림 · 보고서)
+ *   #/r/<연구>/outputs/<작업물>  작업물 하나를 가운데 탭으로 (12/22)
  *   #/r/<연구>/f/<경로>    저장소 파일 읽기 (기록 글 속 경로를 눌러 연다. 옮긴 · 지운 파일도, 10/19)
  *   #/r/<연구>/w/<파일>    원고의 장·부록 (research.yaml sources.manuscript)
  *   #/about[/<쪽>]        이 앱 소개 (쪽마다 한 주제: 한눈에, 홈, 프로젝트, 노트 …)
+ *   #/docs[/<탭>[/<묶음>]]  앱 문서의 첫 화면 · 탭 · 묶음 (명세 133)
+ *   #/docs/doc/<경로>[?from=<초안의 자리>]  앱 문서의 글이나 파일 하나
+ *   #/docs/area/<영역>[?tab=<탭>]  영역 하나의 목표와 명세
  *   #/settings[/<부분>[/<PR>]] 설정 (update/<PR>: 업데이트 이력의 그 줄, features/<id>: 그 기능의 상세) (왼쪽 사이드바로 부분을 고른다. latex = LaTeX 서식, 예전 #/latex도 여기로)
  *   #/settings/agents/<하위> 설정 › 에이전트의 하위 쪽 (12/1 시안 「에이전트 설정 탭 넷」: accounts 계정과 기기관리 · conversation 대화 기본 설정 · permissions 권한과 자동화 범위 · tools 도구와 연결).
  *   옛 주소 #/settings/agents는 계정으로, 옛 하위 connect는 도구로, auto는 권한으로
@@ -26,6 +30,7 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/feedback/<키>       그 피드백 항목을 펼쳐 처리 기록 · 답까지 (키는 "날짜 시각 대상")
  *   #/feedback/proposals  에이전트 제안 갈래 (12/2, 알림 종의 줄이 연다). #/feedback/proposals/<보고 id>는 그 보고를 펼친다
  *   #/agent[/<대화>]       에이전트 대화 (모든 프로젝트, 10/21)
+ *   #/agent/repo/<연구>    그 프로젝트의 저장소 (GitHub와 같은지 · 동기화하기, 12/23). 옛 #/repos는 설정 › 저장소(#/settings/repos)로
  *   #/start               시작하기 (12/2 공개 배포 준비: 처음 켰을 때의 세 단계, 설정 › 앱 기본정보 「다시 보기」)
  *   #/turns               내 차례 (폰의 첫 화면, 10/31: 모든 프로젝트의 피드백 답 · 에이전트 질문 · 맡긴 일 결과 · 흐름 결정 · 수정 검토)
  *   #/review[?key=]       개념노트의 에이전트 고침 검토 (key = concept:<id>, 그 노트를 연 채). scope=<연구>는 그 프로젝트의 고침 검토 탭으로 간다
@@ -48,18 +53,21 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/r/<연구>/p/<id>      문헌노트 (라이브러리)를 이 프로젝트의 작업 화면에서
  */
 export type Route =
-  | { page: 'home' }
+  | { page: 'home'; /** 채운 채 여는 프로젝트 등록 창 (#/register?…, 12/14 피드백 14:44) */ register?: RegisterDraft }
   | { page: 'about'; part?: string; anchor?: string }
+  /** 앱 문서 (명세 133): view가 없으면 첫 화면, 'doc'이면 글이나 파일 하나(id = 저장소 기준 경로, from = 초안이 있는 곳), 'area'면 영역 하나(id = 영역의 한국어 이름, tab = 들어온 탭), 그 밖은 탭의 id */
+  | { page: 'docs'; view?: string; id?: string; from?: string; tab?: string }
   | { page: 'settings'; part?: string; /** 업데이트 이력에서 보일 PR (소개 절의 "업데이트 #n") */ pr?: number; /** 설정 › 기능에서 연 기능의 id (상세 화면) */ item?: string; /** 설정 › 에이전트의 하위 쪽 (12/1). 없으면 계정 */ sub?: AgentSub }
   | { page: 'network'; person?: string }
   | { page: 'feedback'; key?: string; proposals?: true; report?: string }
-  /** part 'calendar': 계정 › 구글 › 구글 캘린더 줄로 (한 일 달력의 「구글 캘린더 연결」, 11/30) */
-  | { page: 'account'; part?: 'calendar' }
-  /** 에이전트 대화 (10/21). id가 없으면 새 대화 */
-  | { page: 'agent'; id?: string }
+  /** part 'calendar': 계정 › 구글 › 구글 캘린더 줄로 (한 일 달력의 「구글 캘린더 연결」, 11/30). 'elsewhere': 다른 컴퓨터의 프로젝트 절로 (알림 종의 소식, 12/23) */
+  | { page: 'account'; part?: 'calendar' | 'elsewhere' }
+  /** 에이전트 대화 (10/21). id가 없으면 새 대화. project는 id 'repo'(저장소 쪽, 12/23)가 보일 프로젝트 */
+  | { page: 'agent'; id?: string; project?: string }
   | { page: 'turns' }
   /** 시작하기 (12/2): ① Claude 로그인 ② 폴더 고르기 ③ 질문 남기기 */
   | { page: 'start' }
+  /** 옛 레일의 저장소: 설정 › 저장소로 연다 (12/23). 현황과 저장소 쪽의 「저장소에서 동기화 ›」가 아직 쓴다 */
   | { page: 'repos' }
   /** 폰의 프로젝트 탭 (10/31): 목록 · 프로젝트 안(주제 · 기록 · 맡긴 일) · 주제의 노트 */
   | { page: 'projects'; /** rid가 아닌 이름: 'rid' 있는 화면은 프로젝트 작업 화면으로 본다 (App.tsx) */ project?: string; view?: 'records' | 'tasks'; tid?: string }
@@ -79,7 +87,12 @@ export type Route =
   | { page: 'overview'; rid: string; anchor?: string }
   | { page: 'map'; rid: string }
   | { page: 'todo'; rid: string }
+  /** 메모 · 할 일 · 질문. 작업은 tasks (명세 108) */
   | { page: 'records'; rid: string }
+  | { page: 'tasks'; rid: string }
+  /** 프로젝트의 에이전트 화면(새 대화 · 최근 대화 · 최근 작업과 작업물)과 그 하위 줄 「대화 목록」 (명세 114) */
+  | { page: 'agent-home'; rid: string }
+  | { page: 'agent-chats'; rid: string }
   | { page: 'edits'; rid: string; key?: string }
   | { page: 'problems'; rid: string; id?: string; view?: FlowView; at?: string; attempt?: string }
   | { page: 'info'; rid: string }
@@ -89,6 +102,8 @@ export type Route =
   | { page: 'repo'; rid: string }
   | { page: 'files'; rid: string }
   | { page: 'outputs'; rid: string }
+  | { page: 'verification'; rid: string }
+  | { page: 'output'; rid: string; id: string }
   | { page: 'notes'; rid: string }
   | { page: 'concepts'; rid: string }
   | { page: 'papers'; rid: string }
@@ -98,13 +113,17 @@ export type Route =
   | { page: 'file'; rid: string; path: string }
   | { page: 'part'; rid: string; file: string }
   | { page: 'topic'; rid: string; tid: string }
-  | { page: 'task'; rid: string; task: string }
+  /** claim: 노트의 출처 링크로 열 때 내려갈 주장 (명세 109, 주소 끝의 #C-05) */
+  | { page: 'task'; rid: string; task: string; claim?: string }
 
 /** 설정 › 에이전트의 하위 쪽 (12/1 사용자 결정 「에이전트 탭의 하위 탭/목차에서 관리」, 같은 날 시안 「에이전트 설정 탭 넷」으로 다시 나눔. 12/4 D1 받는 지침을 더함, 12/5 공통 규칙을 이 아래로) */
-export const AGENT_SUBS = ['accounts', 'conversation', 'permissions', 'tools', 'guides', 'rules'] as const
+export const AGENT_SUBS = ['accounts', 'conversation', 'permissions', 'tools', 'rules'] as const
 /** 옛 하위 이름 (12/1 첫 판): 연결은 도구와 연결로, 자동으로 하는 일은 권한과 자동화 범위로 */
 const OLD_AGENT_SUB: Record<string, AgentSub> = { connect: 'tools', auto: 'permissions' }
 export type AgentSub = (typeof AGENT_SUBS)[number]
+
+/** 에이전트 답의 링크가 채워 여는 「새로 만들기」 칸 (12/14 피드백 14:44). 누르는 것은 사용자 */
+export type RegisterDraft = { title?: string; parent?: string; goal?: string }
 
 /** 흐름 화면의 보기: 차트(질문에서 시도가 갈라지는 나무) · 목록 */
 export type FlowView = 'chart' | 'list'
@@ -128,6 +147,8 @@ export function parseRoute(hash: string): Route {
     // 옛 작업 탭 주소는 기록 화면으로 (10/21 작업 탭을 기록 안으로 합침)
     if (parts[2] === 'todo') return { page: 'records', rid: parts[1] }
     if (parts[2] === 'records') return { page: 'records', rid: parts[1] }
+    if (parts[2] === 'tasks') return { page: 'tasks', rid: parts[1] }
+    if (parts[2] === 'agent') return { page: parts[3] === 'chats' ? 'agent-chats' : 'agent-home', rid: parts[1] }
     if (parts[2] === 'problems') {
       const q = new URLSearchParams(query), view = q.get('view'), at = q.get('at')
       // 시도 화면은 보기 · 고른 점 없이 흐름과 시도만
@@ -143,7 +164,8 @@ export function parseRoute(hash: string): Route {
     if (parts[2] === 'changes') return { page: 'changes', rid: parts[1] }
     if (parts[2] === 'repo') return { page: 'repo', rid: parts[1] }
     if (parts[2] === 'files') return { page: 'files', rid: parts[1] }
-    if (parts[2] === 'outputs') return { page: 'outputs', rid: parts[1] }
+    if (parts[2] === 'outputs') return parts[3] ? { page: 'output', rid: parts[1], id: parts[3] } : { page: 'outputs', rid: parts[1] }
+    if (parts[2] === 'verification') return { page: 'verification', rid: parts[1] }
     if (parts[2] === 'notes') return { page: 'notes', rid: parts[1] }
     if (parts[2] === 'concepts') return { page: 'concepts', rid: parts[1] }
     if (parts[2] === 'papers') return { page: 'papers', rid: parts[1] }
@@ -153,10 +175,17 @@ export function parseRoute(hash: string): Route {
     if (parts[2] === 'f' && parts[3]) return { page: 'file', rid: parts[1], path: parts[3] }
     if (parts[2] === 'w' && parts[3]) return { page: 'part', rid: parts[1], file: parts[3] }
     if (parts[2] === 't' && parts[3]) return { page: 'topic', rid: parts[1], tid: parts[3] }
-    if (parts[2] === 'k' && parts[3]) return { page: 'task', rid: parts[1], task: parts[3] }
+    if (parts[2] === 'k' && parts[3]) { const [task, claim] = withSection(raw[3]!); return { page: 'task', rid: parts[1], task, ...(claim && { claim }) } }
     if (parts[2] === 'c' && parts[3]) { const [id, section] = withSection(raw[3]!); return { page: 'concept', rid: parts[1], id, ...(section && { section }) } }
     if (parts[2] === 'p' && parts[3]) return { page: 'paper', rid: parts[1], id: parts[3] }
     return { page: 'overview', rid: parts[1], anchor }
+  }
+  if (parts[0] === 'docs') {
+    const params = new URLSearchParams(query), from = params.get('from'), tab = params.get('tab')
+    // 양식은 글 하나였다가 폴더로 나눴다 (명세 133): 옛 글과 폴더의 주소는 「양식」 화면으로
+    if (parts[1] === 'doc' && /^\.agents\/forms(\.md|\/)?$/.test(parts.slice(2).join('/'))) return { page: 'docs', view: 'guides', id: 'forms' }
+    // 경로의 빗금은 %2F로 적지만, 손으로 적은 주소의 빗금도 받는다
+    return { page: 'docs', ...(parts[1] && { view: parts[1] }), ...(parts[2] && { id: parts.slice(2).join('/') }), ...(from && { from }), ...(tab && { tab }) }
   }
   if (parts[0] === 'about') return parts[1] ? { page: 'about', part: parts[1], ...(parts[2] && { anchor: parts[2] }) } : { page: 'about' }
   // 계정은 설정 밖 한 페이지 (11/19). 옛 주소 설정 › 계정도 여기로
@@ -165,8 +194,10 @@ export function parseRoute(hash: string): Route {
   // 설정 › 에이전트는 하위 쪽 넷 (12/1). 옛 하위는 옮긴 쪽으로, 하위가 없는 옛 주소 · 모르는 하위는 첫 쪽(계정)으로
   // 공통 규칙의 옛 주소 (12/5 전)
   if (parts[0] === 'settings' && parts[1] === 'rules') return { page: 'settings', part: 'agents', sub: 'rules' }
+  // 지침 · 스킬 · 훅은 앱 문서의 탭으로 옮겼다 (명세 133)
+  if (parts[0] === 'settings' && parts[1] === 'agents' && parts[2] === 'guides') return { page: 'docs', view: 'guides' }
   if (parts[0] === 'settings' && parts[1] === 'agents') return { page: 'settings', part: 'agents', sub: AGENT_SUBS.find((x) => x === parts[2]) ?? OLD_AGENT_SUB[parts[2] ?? ''] ?? 'accounts' }
-  if (parts[0] === 'account' || (parts[0] === 'settings' && parts[1] === 'google')) return parts[0] === 'account' && parts[1] === 'calendar' ? { page: 'account', part: 'calendar' } : { page: 'account' }
+  if (parts[0] === 'account' || (parts[0] === 'settings' && parts[1] === 'google')) return parts[0] === 'account' && (parts[1] === 'calendar' || parts[1] === 'elsewhere') ? { page: 'account', part: parts[1] } : { page: 'account' }
   if (parts[0] === 'settings') return parts[1] ? { page: 'settings', part: parts[1], ...(Number(parts[2]) > 0 && { pr: Number(parts[2]) }), ...(parts[1] === 'features' && parts[2] && { item: parts[2] }) } : { page: 'settings' }
   if (parts[0] === 'latex') return { page: 'settings', part: 'latex' }
   if (parts[0] === 'network') return parts[1] ? { page: 'network', person: parts[1] } : { page: 'network' }
@@ -175,14 +206,20 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'feedback') return parts[1] ? { page: 'feedback', key: parts.slice(1).join('/') } : { page: 'feedback' }
   if (parts[0] === 'turns') return { page: 'turns' }
   if (parts[0] === 'start') return { page: 'start' }
-  if (parts[0] === 'repos') return { page: 'repos' }
+  if (parts[0] === 'register') {
+    const q = new URLSearchParams(query), cut = (k: string, n: number) => q.get(k)?.trim().slice(0, n) || undefined
+    const title = cut('title', 120), parent = cut('parent', 500), goal = cut('goal', 300)
+    return { page: 'home', register: { ...(title && { title }), ...(parent && { parent }), ...(goal && { goal }) } }
+  }
+  // 레일의 저장소는 설정 › 저장소로 옮겼다 (12/23)
+  if (parts[0] === 'repos') return { page: 'settings', part: 'repos' }
   if (parts[0] === 'projects') {
     if (!parts[1]) return { page: 'projects' }
     if (parts[2] === 't' && parts[3]) return { page: 'projects', project: parts[1], tid: parts[3] }
     if (parts[2] === 'records' || parts[2] === 'tasks') return { page: 'projects', project: parts[1], view: parts[2] }
     return { page: 'projects', project: parts[1] }
   }
-  if (parts[0] === 'agent') return parts[1] ? { page: 'agent', id: parts[1] } : { page: 'agent' }
+  if (parts[0] === 'agent') return parts[1] ? { page: 'agent', id: parts[1], ...(parts[1] === 'repo' && parts[2] && { project: parts[2] }) } : { page: 'agent' }
   if (parts[0] === 'review') {
     const params = new URLSearchParams(query)
     const key = params.get('key') ?? undefined
@@ -225,17 +262,25 @@ export const isListRoute = (r: Route) => (r.page === 'library' && !!r.list && !r
 export function href(r: Route): string {
   const e = encodeURIComponent
   switch (r.page) {
-    case 'home': return '#/'
+    case 'home': {
+      if (!r.register) return '#/'
+      const q = new URLSearchParams(Object.entries(r.register).filter((kv): kv is [string, string] => !!kv[1])).toString()
+      return `#/register${q ? `?${q}` : ''}`
+    }
     case 'about': return `#/about${r.part ? `/${e(r.part)}${r.anchor ? `/${e(r.anchor)}` : ''}` : ''}`
+    case 'docs': {
+      const q = new URLSearchParams({ ...(r.from && { from: r.from }), ...(r.tab && { tab: r.tab }) })
+      return `#/docs${r.view ? `/${e(r.view)}${r.id ? `/${e(r.id)}` : ''}` : ''}${q.size ? `?${q}` : ''}`
+    }
     case 'settings': return `#/settings${r.part ? `/${e(r.part)}${r.pr ? `/${r.pr}` : r.item ? `/${e(r.item)}` : r.part === 'agents' && r.sub ? `/${r.sub}` : ''}` : ''}`
     case 'network': return `#/network${r.person ? `/${e(r.person)}` : ''}`
     case 'feedback': return r.proposals ? `#/feedback/proposals${r.report ? '/' + e(r.report) : ''}` : `#/feedback${r.key ? '/' + e(r.key) : ''}`
     case 'account': return `#/account${r.part ? `/${r.part}` : ''}`
     case 'turns': return '#/turns'
     case 'start': return '#/start'
-    case 'repos': return '#/repos'
+    case 'repos': return '#/settings/repos'
     case 'projects': return `#/projects${r.project ? `/${e(r.project)}${r.tid ? `/t/${e(r.tid)}` : r.view ? `/${r.view}` : ''}` : ''}`
-    case 'agent': return `#/agent${r.id ? `/${e(r.id)}` : ''}`
+    case 'agent': return `#/agent${r.id ? `/${e(r.id)}${r.project ? `/${e(r.project)}` : ''}` : ''}`
     case 'review': {
       const p = new URLSearchParams()
       if (r.scope) p.set('scope', r.scope)
@@ -263,6 +308,9 @@ export function href(r: Route): string {
     case 'map': return `#/r/${e(r.rid)}/map`
     case 'todo': return `#/r/${e(r.rid)}/todo`
     case 'records': return `#/r/${e(r.rid)}/records`
+    case 'tasks': return `#/r/${e(r.rid)}/tasks`
+    case 'agent-home': return `#/r/${e(r.rid)}/agent`
+    case 'agent-chats': return `#/r/${e(r.rid)}/agent/chats`
     case 'problems': {
       if (r.id && r.attempt) return `#/r/${e(r.rid)}/problems/${e(r.id)}/${e(r.attempt)}`
       const q = [r.view && `view=${r.view}`, r.id && r.at && `at=${e(r.at)}`].filter(Boolean).join('&')
@@ -275,7 +323,9 @@ export function href(r: Route): string {
     case 'changes': return `#/r/${e(r.rid)}/changes`
     case 'repo': return `#/r/${e(r.rid)}/repo`
     case 'files': return `#/r/${e(r.rid)}/files`
+    case 'verification': return `#/r/${e(r.rid)}/verification`
     case 'outputs': return `#/r/${e(r.rid)}/outputs`
+    case 'output': return `#/r/${e(r.rid)}/outputs/${e(r.id)}`
     case 'notes': return `#/r/${e(r.rid)}/notes`
     case 'concepts': return `#/r/${e(r.rid)}/concepts`
     case 'papers': return `#/r/${e(r.rid)}/papers`
@@ -285,7 +335,7 @@ export function href(r: Route): string {
     case 'file': return `#/r/${e(r.rid)}/f/${e(r.path)}`
     case 'part': return `#/r/${e(r.rid)}/w/${e(r.file)}`
     case 'topic': return `#/r/${e(r.rid)}/t/${e(r.tid)}`
-    case 'task': return `#/r/${e(r.rid)}/k/${e(r.task)}`
+    case 'task': return `#/r/${e(r.rid)}/k/${e(r.task)}${r.claim ? `#${e(r.claim)}` : ''}`
   }
 }
 
@@ -347,8 +397,20 @@ export function subscribeRoute(onRoute: (route: Route) => void): () => void {
   return () => { window.removeEventListener('popstate', on); window.removeEventListener('hashchange', on) }
 }
 
+/**
+ * 글 속 링크(<a href="#/…">)가 지금 주소를 가리키면 브라우저는 아무 일도 하지 않는다(hashchange가 없다). go()와 같게 다시 고른 것으로 알린다
+ * (12/23 피드백 「앱 안 링크가 작동을 안 해」: 대화 · PDF 탭이 가린 갈래 화면으로 가는 링크). 새 창으로 여는 누름과 화면이 스스로 처리한 누름은 그대로
+ */
+export function linkAgain(e: MouseEvent): void {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+  const a = e.target instanceof Element ? e.target.closest('a[href^="#/"]') : null
+  if (!a || a.getAttribute('target') || a.getAttribute('href') !== location.hash) return
+  window.dispatchEvent(new CustomEvent(ROUTE_AGAIN))
+}
+
 export function useRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(location.hash))
   useEffect(() => subscribeRoute(setRoute), [])
+  useEffect(() => { document.addEventListener('click', linkAgain); return () => document.removeEventListener('click', linkAgain) }, [])
   return route
 }

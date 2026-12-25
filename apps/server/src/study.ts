@@ -4,6 +4,7 @@ import YAML from 'yaml'
 import type { ConceptRow } from '@rw/core/contract/concepts'
 import { StudyKind as KindSchema, StudyState as StateSchema, type StudyBook, type StudyBookRow, type StudyCheckBody, type StudyKind, type StudyRead, type StudyState } from '@rw/core/contract/study'
 import { isConceptId } from '@rw/core'
+import { EMPTY_NOTE } from './conceptNotes.js'
 import { parseBib, type BibEntry } from './materials.js'
 import { hashOf, writeAtomic } from './fsutil.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
@@ -116,7 +117,7 @@ export function readStudy(lib: string | undefined, id: string, rows: (ids: strin
     id, title: b.title, kind: b.kind, ...(b.source && { source: b.source }), hash: hashOf(text),
     chapters: b.chapters.map((c) => ({ ...c, read: c.read.map(readRow), concepts: c.concepts.map(({ id: cid, done }) => {
       const r = found.get(cid)
-      return { id: cid, title: r?.title ?? planTitle(cid), checked: r?.checked ?? 'none', missing: !r, done }
+      return { id: cid, title: r?.title ?? planTitle(cid), checked: r?.checked ?? 'none', missing: !r, done, ...(r?.unfinished.includes(EMPTY_NOTE) && { empty: true as const }) }
     }) })),
   }
 }

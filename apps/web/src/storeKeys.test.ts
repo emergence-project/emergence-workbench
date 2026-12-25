@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('sigma', () => ({ default: class {} }))
 vi.mock('@sigma/node-image', () => ({ createNodeImageProgram: () => class {} }))
 import { tabOn } from './AboutPage'
-import { readOpened } from './ConceptNotes'
-import { readHidden } from './ElsewhereProjects'
+import { readOpened } from './conceptRecent'
+import { readHidden } from './elsewhereNews'
 import { readFeedbackDrafts } from './feedbackDraft'
 import { read as readHome } from './HomePage'
 import { readPick } from './Library'

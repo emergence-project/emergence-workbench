@@ -10,7 +10,12 @@ export type MenuPlace = { left: number; top?: number; bottom?: number; maxHeight
 const EDGE = 4
 const GAP = 4
 
-export function menuPlace(anchor: Anchor, menu: { width: number; height: number }, view: { width: number; height: number }, { align = 'end', up = false }: { align?: 'start' | 'end'; up?: boolean } = {}): MenuPlace {
+export function menuPlace(anchor: Anchor, menu: { width: number; height: number }, view: { width: number; height: number }, { align = 'end', up = false, side = 'below' }: { align?: 'start' | 'end'; up?: boolean; side?: 'below' | 'right' } = {}): MenuPlace {
+  if (side === 'right') {
+    // 기준 오른쪽, 위를 맞춘다 (레일의 숨은 프로젝트). 창 아래를 넘으면 올리고, 창보다 길면 그 높이까지만
+    const room = view.height - 2 * EDGE
+    return { left: Math.max(EDGE, Math.min(anchor.right + GAP, view.width - EDGE - menu.width)), top: Math.max(EDGE, Math.min(anchor.top, view.height - EDGE - menu.height)), ...(menu.height > room && { maxHeight: room }) }
+  }
   const want = align === 'start' ? anchor.left : anchor.right - menu.width
   const left = Math.max(EDGE, Math.min(want, view.width - EDGE - menu.width))
   const below = view.height - anchor.bottom - GAP - EDGE

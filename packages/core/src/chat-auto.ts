@@ -3,14 +3,16 @@
  * 명령 한 줄이 무엇을 하는지 판정하고(commandKind), 권한 이름마다의 「자동 허용」 기본값(presetAuto)을 둔다.
  * 서버의 허락 판정(agentChats.ts judge)과 화면의 토글(AgentChats.tsx)이 함께 쓴다.
  */
-import { alternatives, certainHeredoc, evalFlags, expandBraces, expandWords, hasBraces, heredocVariants, longOpt, qualifierRuns, qualifiers, reallyTemp, redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
+import { sureEnd } from './chat-sure.js'
+import { alternatives, certainHeredoc, evalFlags, expandBraces, expandWords, hasBraces, longOpt, qualifierRuns, qualifiers, reallyTemp, redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
+import { GAP_PROGRAM, readings, reclosed, variants } from './chat-readings.js'
 import { ghReadRemoved } from './chat-gh.js'
 import { uniqNames } from './chat-readonly.js'
-import { sedWrites } from './chat-sed.js'
+import { sedScripts, sedWrites } from './chat-sed.js'
 import { GIT_VALUE, hashesOnly, markQuotedSubst, VAR_PROGS, VarWatch, XARGS_WORD } from './chat-vars.js'
 import { codeSpawns, codeTouchesOutside } from './chat-pycode.js'
 import { heredocBodiesRemoved, ownCleanupRemoved } from './chat-cleanup.js'
-import { gitOutside, looksLikePath, pathPart, pathWord, pathWords } from './chat-place.js'
+import { gitOutside, looksLikePath, normalize, pathPart, pathWord, pathWords } from './chat-place.js'
 import { leading } from './chat-lead.js'
 import { xargsCommands, xargsInner } from './chat-xargs.js'
 
@@ -19,6 +21,7 @@ export { bare, joinLines, prepare, redirects, segments, substitutions, unmask, w
 // 앞말 떼기 · xargs 읽기는 chat-lead.ts · chat-xargs.ts 로 나눴다 (파일 크기 한도)
 export { leading, packageRun } from './chat-lead.js'
 export { xargsInner } from './chat-xargs.js'
+export { variants } from './chat-readings.js'
 
 export type ChatKind = 'read' | 'edit' | 'delete' | 'run' | 'web' | 'outside'
 export interface ChatAutoValues { read: boolean; run: boolean; web: boolean }
@@ -67,8 +70,12 @@ const INSTALL = /^(install|i|add|remove|uninstall|update|upgrade|publish|link|gl
  * 명령이 하는 일. inside(path, raw)는 그 절대 경로가 프로젝트나 등록한 폴더 안인지 (cwd는 프로젝트 폴더, raw = .. 를 풀기 전의 글).
  * 폴더 밖 경로를 건드리면 외부, 모르는 프로그램은 실행으로 본다. slashes: / 가 든 낱말도 본다 (서버가 실제 파일로, 11/27)
  */
+/**
+ * keepEdit: 편집을 막고 실행 · 외부는 묻는 대화(읽기 전용 · 계획 승인 전)에서만 쓴다. 전의 읽기로 「편집」 · 「삭제」인 줄을 새 읽기로 찾은 실행 · 외부로 바꾸지 않는다: 바꾸면 막던 것이 풀린다 (명세 127)
+ * old · foreign · plain 은 이 파일 안에서만 쓴다. old = 명세 126까지의 읽기만, foreign = zsh가 아닌 셸이 읽을 수 있는 글(bash -c 의 안쪽 …), plain = 따옴표를 끝까지 읽은 것(Quotes) 없이
+ */
 /** varLift = false: 값을 모르는 변수가 든 줄을 「외부」로 올리지 않는다 (서버가 「외부」가 그 변수 때문인지 가릴 때만 쓴다, 할 일 82) */
-type Where = { cwd: string; inside(abs: string, raw?: string): boolean; home?: string; slashes?: boolean; exists?(abs: string): boolean; varLift?: boolean }
+type Where = { cwd: string; inside(abs: string, raw?: string): boolean; home?: string; slashes?: boolean; exists?(abs: string): boolean; varLift?: boolean; keepEdit?: boolean; old?: boolean; foreign?: boolean; plain?: boolean }
 
 /** 치환이 겹친 깊이의 한도: 넘으면 따라가지 않고 가장 무겁게 본다 */
 const DEPTH_MAX = 40
@@ -89,7 +96,36 @@ const bodyIsNotShell = (hd: NonNullable<ReturnType<typeof certainHeredoc>>) => (
 export function varOnlyOutside(cmd: string, o: Where): boolean {
   return commandKind(cmd, o) === 'outside' && commandKind(cmd, { ...o, varLift: false }) !== 'outside'
 }
+const OTHER_SHELL = /(^|[\s/;|&(])(ba|da|k)?sh(?=[\s;|&)<>]|$)/
+/** 이 줄에서 이미 판정한 안쪽 글의 답 (명세 127, chat-bypass.ts 의 never 와 같은 까닭). lift = 그 글이 xargsLift 를 켰는지 */
+let kinds = new Map<string, { kind: ChatKind; lift: boolean }>()
 export function commandKind(cmd0: string, o: Where, depth = 0): ChatKind {
+  if (depth === 0) {
+    const before = kinds
+    kinds = new Map()
+    try {
+      // 전의 읽기로 본 답이 바닥이다: 새 읽기는 더 무거운 것을 찾을 때만 쓴다 (한 읽기의 「편집」이 다른 읽기의 「외부」를 막는 차례 때문에 가벼워지지 않게)
+      const floor = kindAny(cmd0, { ...o, old: true }, 0)
+      // 새 읽기가 다르게 읽을 글자가 하나도 없으면 다시 보지 않는다
+      if ((o.keepEdit && (floor === 'edit' || floor === 'delete')) || (!/[<>!(`]|\$['{]/.test(cmd0) && sureEnd(cmd0) >= cmd0.length)) return floor
+      kinds.clear()
+      const kind = kindAny(cmd0, o, 0)
+      return WEIGHT[kind] > WEIGHT[floor] ? kind : floor
+    } finally { kinds = before }
+  }
+  const key = `${depth}:${o.foreign ? 'x' : ''}${o.plain ? 'p' : ''}:${cmd0}`
+  let had = kinds.get(key)
+  if (!had) {
+    const before = xargsLift.seen
+    xargsLift.seen = false
+    had = { kind: kindAny(cmd0, o, depth), lift: xargsLift.seen }
+    kinds.set(key, had)
+    xargsLift.seen = before
+  }
+  if (had.lift) xargsLift.seen = true
+  return had.kind
+}
+function kindAny(cmd0: string, o: Where, depth: number): ChatKind {
   // 확실한 히어독(certainHeredoc)을 cat 이나 python 이 받으면 본문은 셸 명령이 아니다 (11/26 "heredoc 본문 오탐"): 본문을 빼고 판정한다.
   // cat 은 본문을 자료로 받는다(받는 줄에 | 가 있으면 본문이 다른 프로그램으로 가므로 빼지 않는다). python 은 코드로 받는다: 셸 글로 읽지 않고
   // 폴더 밖을 가리키는 글만 본다(codeTouchesOutside). 그 밖의 프로그램(sh · bash · tee · 묶음 …)과 확실하지 않은 꼴은 전처럼 본문도 읽는다.
@@ -115,14 +151,48 @@ export function commandKind(cmd0: string, o: Where, depth = 0): ChatKind {
   const watch = depth === 0 ? new VarWatch() : undefined
   const liftBefore = xargsLift.seen
   if (depth === 0) xargsLift.seen = false
-  let kind = kindCore(cmd, o, depth, watch)
+  const more = readings(cmd, depth)
+  // 맨 바깥 줄과 그 안의 치환은 에이전트의 셸(zsh)이 읽는다. 다른 셸이 읽는 글은 그 셸을 부른 글(wordsKind)과 그 셸이 받는 히어독이다
+  const foreign = !!o.foreign || (cmd.includes('<<') && OTHER_SHELL.test(cmd))
+  // 줄의 따옴표를 셸마다 끝까지 읽은 것 (명세 128): 맨 바깥 줄은 zsh가 읽을 수 있는 것만 본다
+  const q = o.old || o.plain ? undefined : more.quotes(!foreign)
+  const plain = q && !q.same ? { ...o, plain: true } : o
+  let kind = kindCore(more.cmd, plain, depth, watch)
   const unknownVar = !!watch?.hit
   if (WEIGHT[code] > WEIGHT[kind]) kind = code
   // 히어독으로도 읽어 보고 무거운 쪽을 쓴다 (본문의 따옴표가 뒤 명령을 가리는 꼴, 본문에서 펼쳐지는 $( … ))
   // (겹친 깊이마다 여러 번 읽으면 일이 곱절로 불어나므로 바깥 몇 겹에서만. 안쪽의 히어독은 바깥에서 읽을 때 함께 읽힌다)
-  for (const alt of depth < 3 ? heredocVariants(cmd).slice(0, depth === 0 ? 4 : 1) : []) {
-    const other = kindCore(alt, o, depth)
+  for (const alt of more.docs) {
+    const other = kindCore(alt, plain, depth)
     if (WEIGHT[other] > WEIGHT[kind]) kind = other
+  }
+  const first = kind
+  // 다르게도 읽어 본다 (chat-readings.ts, 명세 126 · 127 = .agents/specs/archive/126-shell-reading.md · .agents/specs/archive/127-shell-reading-rest.md). lift 가 아니면 「편집」 · 「삭제」를 실행 · 외부로 올리지 않는다. 「삭제」는 늘 그렇다: 늘 묻는 일이고, 삭제 카드의 이름을 지킨다
+  const consider = (alts: string[], lift: boolean) => {
+    for (const alt of alts) {
+      const other = kindCore(alt, plain, depth)
+      if (WEIGHT[other] > WEIGHT[kind] && (other === 'delete' || (kind !== 'delete' && (kind !== 'edit' || lift)))) kind = other
+    }
+  }
+  if (o.old) consider(more.old, false)
+  else {
+    // 맨 바깥 줄에서 bash로 읽은 글은 「편집」을 올리지 않고, dash · ksh로 읽은 글은 보지 않는다
+    // (`>! a.txt ls` · `ls &>/dev/null -la` 가 괜히 묻지 않게)
+    consider(more.zsh, true)
+    consider(more.bash, foreign)
+    if (foreign) consider(more.ksh, true)
+    if (more.unread && kind !== 'delete') kind = 'outside'
+    if (q) {
+      // (다 읽지 못한 줄의 답은 정해져 있다: 하나씩 판정하지 않는다)
+      const lost = q.unread || q.gapsLeft
+      const found: ChatKind[] = lost ? [] : [...q.gaps.map((x) => { const k = kindCore(x, { ...o, plain: true }, depth); return k === 'run' && !q.heads.has(x) && !GAP_PROGRAM.test(x) ? 'read' : k }), ...q.texts.map((x) => kindCore(x, o, depth)), ...[...q.inner, ...q.bodies].map((x) => commandKind(x, foreign ? { ...o, foreign } : o, depth + 1))]
+      // 편집을 막는 대화(keepEdit): 읽기로만 보이던 줄에서 편집 · 삭제를 찾았거나 다 읽지 못했으면, 함께 찾은 「실행」 · 「외부」가 그것을 묻는 일로 풀지 않는다
+      if (o.keepEdit && kind !== 'delete' && (kind === 'edit' || (first === 'read' && (lost || found.some((k) => k === 'edit' || k === 'delete'))))) kind = found.includes('delete') ? 'delete' : 'edit'
+      else {
+        for (const other of found) if (WEIGHT[other] > WEIGHT[kind] && (kind !== 'delete' || other === 'delete')) kind = other
+        if (lost && kind !== 'delete') kind = 'outside'
+      }
+    }
   }
   // 나머지가 읽기뿐일 때만 「웹 보기」다. 다른 일(실행 · 편집 · 삭제)이 이어진 줄은 전처럼 「외부」로 둔다:
   // 한 줄의 판정은 하나라, 「웹 보기」로 올리면 웹 보기만 켠 대화에서 그 실행 · 편집까지 묻지 않고 지나간다 (gh pr view 1; sh f)
@@ -224,7 +294,11 @@ function wordsKind(all: string[], o: Where, depth: number, outer: number, pkg = 
     if (prog === 'xargs' && [xargsInner(args), xargsInner(args, true)].some((xi) => xi.some((x) => x.includes(XARGS_WORD)))) xargsLift.seen = true
     if (depth > 5 && inner.length) bump('run')
     // 떼지 않은 읽기(pkg = false)는 이 겹만 본다: 안쪽 명령은 뗀 읽기가 이미 두 읽기로 본다 (겹마다 둘로 갈라지면 시간이 곱절씩 는다, 넷째 검토)
-    else if (pkg) for (const x of inner) bump(typeof x === 'string' ? commandKind(x, o, outer + 1) : wordsKind(x, o, depth + 1, outer))
+    else if (pkg) for (const x of inner) {
+      if (typeof x !== 'string') { bump(wordsKind(x, o, depth + 1, outer)); continue }
+      const inside = o.old || o.foreign || !/^(ba|da|k)?sh$/.test(prog) ? o : { ...o, foreign: true }
+      for (const text of o.old ? [x] : [x, ...reclosed(x)]) bump(commandKind(text, inside, outer + 1))
+    }
     // 폴더 밖 경로 (읽기라도 폴더 밖이면 외부)
     for (const v of pathWords(ew.slice(1), o.slashes)) if (touchesOutside(v, o)) bump('outside')
     // 따옴표 친 빈칸이 든 중괄호도 펼쳐 본다 (11/26): cat {/etc/passwd,"a b"} 는 따옴표를 벗기면 빈칸이 든 낱말이라 펼치지 않았다
@@ -294,23 +368,6 @@ function noteInto(w: string[], vars: Map<string, string[]>, merge: boolean): boo
   for (const x of w) { const value = x.slice(x.indexOf('=') + 1); put(x.slice(0, x.indexOf('=')), LITERAL.test(value) ? [value] : []) }
   return true
 }
-/**
- * 적어 둔 변수($x · ${x} · zsh의 $=x · $~x)를 값으로 바꾼 글들 (쓰지 않으면 없음).
- * 짝이 너무 많으면 변수 하나씩만 바꾼 글들을 주고 partial = true: 다 넣어 본 것이 아니다
- */
-export function variants(text: string, vars: Map<string, string[]>, limit = 256): { texts: string[]; partial: boolean } {
-  if (!vars.size || !text.includes('$')) return { texts: [], partial: false }
-  const re = (name: string) => new RegExp(`\\$(?:[=~^]{0,2}${name}\\b|\\{[=~^]{0,2}${name}\\})`, 'g')
-  const used = [...vars].filter(([name]) => re(name).test(text))
-  let out = [text]
-  for (const [name, vals] of used) {
-    // 곱하기 전에 센다: 넘으면 변수 하나씩만 바꾼 글 몇 개로
-    if (out.length * vals.length > limit) return { texts: used.flatMap(([n, vs]) => vs.slice(0, 64).map((v) => text.replace(re(n), v))).slice(0, Math.min(limit, 128)), partial: true }
-    out = out.flatMap((t) => vals.map((v) => t.replace(re(name), v)))
-  }
-  return { texts: used.length ? out : [], partial: false }
-}
-
 /** 감싸 돌리는 안의 명령: 글 한 줄(sh -c · eval)이면 string, 낱말들(find -exec · xargs)이면 string[] */
 export function wrapped(prog: string, args: string[]): (string | string[])[] {
   if (/^(sh|bash|zsh|dash|ksh|fish)$/.test(prog)) {
@@ -458,23 +515,6 @@ function kindOf(prog: string, args: string[]): ChatKind {
   return 'run'
 }
 
-/**
- * sed의 스크립트일 수 있는 낱말들: -e 값(-ne'…' 처럼 붙여 쓴 것도) · --expression=값, 없으면 첫 낱말.
- * 첫 낱말이 빈 것일 수 있으면($u · 치환) 그다음도, 빈칸이 든 낱말(파일 이름일 리가 적다)도 스크립트로 읽어 본다
- */
-function sedScripts(args: string[], strict = false): string[] {
-  const out: string[] = []
-  for (let n = 0; n < args.length; n++) {
-    const m = /^(?:-[a-zA-Z]*?e|--expression=?)(.*)$/s.exec(args[n]!)
-    if (m) out.push(m[1] || (args[++n] ?? ''))
-  }
-  const named = args.filter((a) => !a.startsWith('-'))
-  const first = named.findIndex((a) => !/^(\$\{?\w+\}?|SUBST|\$\(\)|``)+$/.test(a))
-  // strict: 스크립트 자리의 낱말만 (빈칸이 든 파일 이름 "new file.txt" 를 스크립트로 읽지 않는다)
-  return [...out, ...(out.length ? [] : named.slice(0, first + 1)), ...(strict ? [] : named.filter((a) => /\s/.test(a)))]
-}
-
-
 function touchesOutside(p: string, o: Where): boolean {
   // 중괄호로 여럿이 되는 경로는 하나라도 밖이면 밖이다 ({a,~/x}). 다 펼치지 못할 만큼 많으면 어디인지 모르니 밖으로
   const alts = expandBraces([p])
@@ -491,16 +531,6 @@ function outsideOne(p: string, o: Where): boolean {
   const raw = expanded.startsWith('/') ? expanded : `${cwd}/${expanded}`, abs = normalize(raw)
   // 임시 폴더는 .. 를 푼 뒤에 본다(/tmp/../etc/passwd 는 아니다). 프로젝트가 /tmp 안이면 그 안은 inside 로 본다(git 내부 판정). inside 에는 .. 를 풀기 전의 글(raw)도 준다
   return !((abs === '/tmp' || abs.startsWith('/tmp/')) && abs !== cwd && !abs.startsWith(`${cwd}/`) && reallyTemp(raw)) && !o.inside(abs, raw)
-}
-
-/** /a/b/../c → /a/c (따로 path 모듈 없이, core는 브라우저에서도 돈다) */
-function normalize(abs: string): string {
-  const out: string[] = []
-  for (const part of abs.split('/')) {
-    if (!part || part === '.') continue
-    if (part === '..') out.pop(); else out.push(part)
-  }
-  return `/${out.join('/')}`
 }
 
 /** 실행 프로그램의 이름: 꾸러미 관리자 · 스크립트 도구는 하위 명령까지 (pnpm test · npm run build), git은 하위 명령까지 */

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ProjectGuideRow } from './AgentGuideView'
-import { useRepoFile } from './repoPaths'
+import { GuideText } from './AgentGuideView'
+import { GuideSection } from './GuideFile'
+import { DecisionRow, FoldRow } from './RuleRows'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { qk } from './queries'
 import type { BlockStatus } from '@rw/core'
@@ -10,12 +11,13 @@ import { go } from './router'
 import { ProjectStateDot, type ProfilePatch } from './ProjectProfileFields'
 import { Icon } from './icons'
 import { ProjectEditDialog } from './ProjectEditDialog'
+import { ProjectIntro } from './ProjectIntro'
 import { PROJECT_KIND_LABEL } from './projectProfile'
 import { locale, plural, t } from './i18n'
 import { journalTextLabel } from './recordLabels'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { splitStatus, statusBody } from './statusBody'
-import { useAgentStatus, useJournal, useTopicsOverview } from './projectQueries'
+import { useAgentStatus, useJournal, useRepoInfo, useTopicsOverview } from './projectQueries'
 import { useMyTurn } from './myTurn'
 import { openRecordEntry } from './openRecord'
 import { usePluginTurns } from './plugins'
@@ -28,6 +30,7 @@ import { sendJudgment } from './WorkTasks'
 import { TurnCounts } from './TurnGroup'
 import { reviewStatusLabel } from './reviewStatus'
 import { LOOSE_NOTES_LABEL, LOOSE_TOPIC_ID } from './noteKinds'
+import { ProjectRepoRows } from './ProjectRepoRows'
 import { ProjectRemoveSection } from './projectRemove'
 import { Tag } from './parts/Tag'
 import { cx } from './parts/cx'
@@ -95,7 +98,7 @@ export function ProjectInfoPage({ rid, rapi, summary, notes, manuscripts, projec
           {listed && <IconButton muted data-ui="프로젝트 정보 고치기" data-tip={t('수정', 'Edit')} aria-label={t('프로젝트 수정', 'Edit project')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton>}
         </div>
         <div data-ui="설명 칸">
-          {research.question ? <p className="info-desc">{research.question}</p> : <p className="info-desc muted">{t('설명이 없습니다 · 연필로 추가', 'No description · Add one with the pencil')}</p>}
+          {research.question ? <div className="info-desc"><ProjectIntro rid={rid} text={research.question} /></div> :<p className="info-desc muted">{t('설명이 없습니다 · 연필로 추가', 'No description · Add one with the pencil')}</p>}
         </div>
       </header>
 
@@ -124,6 +127,7 @@ export function ProjectInfoPage({ rid, rapi, summary, notes, manuscripts, projec
           <dt>{t('노트', 'Notes')}</dt>
           <dd><span>{notes.length} <span className="muted">({(['solved', 'in-progress', 'blocked', 'stopped'] as const).filter((s) => n(s) > 0).map((s) => `${statusLabel(s)} ${n(s)}`).join(' · ') || t('없음', 'None')})</span></span></dd>
           <dt>{t('진술', 'Statements')}</dt><dd>{statements.length || <span className="muted">{t('없음', 'None')}</span>}</dd>
+          <ProjectRepoRows rid={rid} rapi={rapi} />
         </dl>
       </section>
       {listed && <ProjectRemoveSection id={rid} title={research.title || listed.title} />}
@@ -162,7 +166,7 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
   const my = useMyTurn(rid)
   const { scan, tasks } = my
   // 받지 못했으면 「읽는 중…」에 머물지 않고 이유를 보인다 (11/21)
-  const reading = scan.error ? t(`지시 파일을 읽지 못했습니다: ${scan.error.message}`, `Could not read the instruction files: ${scan.error.message}`) : t('읽는 중…', 'Loading…')
+  const reading = scan.error ? t(`작업 파일을 읽지 못했습니다: ${scan.error.message}`, `Could not read the task files: ${scan.error.message}`) : t('읽는 중…', 'Loading…')
   const overviewQ = useTopicsOverview(rid)
   const overview = overviewQ.data
   const { entries, loaded, error: journalError } = useJournal(rapi)
@@ -175,8 +179,8 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
     // 누르면 기록 화면 맨 위가 아니라 그 기록으로 (명세 59)
     ...my.asks.map((r) => ({ key: `r:${r.file.target}:${r.entry.id}`, dot: <span className="turn-dot" aria-hidden />, title: recordLine(r.entry), meta: r.entry.by ? t('에이전트의 질문', 'Agent question') : t('에이전트의 답', 'Agent answer'), open: () => openRecordEntry(rid, r.file, r.entry.id) })),
     ...my.reviews.map((d) => ({ key: `d:${d.file}`, dot: <span className="turn-dot" aria-hidden />, title: d.title, meta: t(`검토할 문서 · ${reviewStatusLabel(d.status)}`, `Document to review · ${reviewStatusLabel(d.status)}`), open: () => go({ page: 'file', rid, path: d.file }) })),
-    // 확인만 (11/23 turn-split ③): 종결 조건을 통과한 결과는 옅은 줄 끝에서 바로 승인한다
-    ...my.confirm.map((x) => ({ key: `c:${x.id}`, dot: <span className="turn-dot pale" aria-hidden />, title: x.title, meta: t('확인만 · 종결 조건 통과', 'Confirm only · end condition passed'), open: () => go({ page: 'task', rid, task: x.id }),
+    // 확인만 (11/23 turn-split ③): 완료 조건을 통과한 결과는 옅은 줄 끝에서 바로 승인한다
+    ...my.confirm.map((x) => ({ key: `c:${x.id}`, dot: <span className="turn-dot pale" aria-hidden />, title: x.title, meta: t('확인만 · 완료 조건 통과', 'Confirm only · done condition passed'), open: () => go({ page: 'task', rid, task: x.id }),
       approve: () => void sendJudgment(rid, x, 'approve', {}, (m) => flash(m), () => scan.refetch()) })),
   ]
   const flowRows: Row[] = flows.map((p) => ({ key: `f:${p.id}`, dot: <span className="turn-dot" aria-hidden />, title: p.title, meta: t('흐름 · 방향 보고 결정 대기', 'Flow · direction report awaits your decision'), open: () => go({ page: 'problems', rid, id: p.id }) }))
@@ -193,7 +197,7 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
 
       <section className="info-sec" data-ui="내 차례">
         <h2>{t('내 차례', 'Your turn')} {tasks && turnRows.length ? <TurnCounts decide={decideN} confirm={my.confirm.length} /> : <span className="muted">{tasks ? 0 : '…'}</span>}{turnRows.length > 0 && toWork}</h2>
-        {!tasks ? <p className="muted">{reading}</p> : !turnRows.length ? <p className="muted">{t('판단을 기다리는 지시 · 에이전트의 질문 · 검토할 문서가 없습니다', 'No instruction, agent question or document is waiting for you')}</p> : (
+        {!tasks ? <p className="muted">{reading}</p> : !turnRows.length ? <p className="muted">{t('판단을 기다리는 작업 · 에이전트의 질문 · 검토할 문서가 없습니다', 'No task, agent question or document is waiting for you')}</p> : (
           <ul className="info-list">
             {turnRows.slice(0, TURN_ROWS).map((x) => (
               <li key={x.key} className={x.approve ? 'info-confirm' : undefined} data-ui={x.approve ? '확인만 줄' : undefined}><button className="info-row" onClick={x.open}>
@@ -213,11 +217,11 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
         </ul>
       </section>}
 
-      <section className="info-sec" data-ui="맡긴 일 수">
-        <h2>{t('지시', 'Instructions')} <span className="muted">{tasks ? tasks.length : '…'}</span>{toWork}</h2>
+      <section className="info-sec" data-ui="작업 수">
+        <h2>{t('작업', 'Tasks')} <span className="muted">{tasks ? tasks.length : '…'}</span>{toWork}</h2>
         {tasks && (tasks.length
           ? <p className="info-line">{TASK_GROUPS.map((g) => ({ g, n: tasks.filter((x) => (g.states as readonly string[]).includes(x.state)).length })).filter((x) => x.n > 0).map((x) => <span key={x.g.title}>{x.g.title} <b>{x.n}</b></span>)}</p>
-          : <p className="muted">{t('종결 조건이 있는 지시가 없습니다', 'No instructions with completion criteria')}</p>)}
+          : <p className="muted">{t('작업이 없습니다', 'No tasks')}</p>)}
       </section>
 
       <section className="info-sec" data-ui="주제 진행">
@@ -259,81 +263,53 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
   )
 }
 
-/** 결정의 status가 끝난 것(뒤집힘·닫힘)이면 흐리게 */
-const ENDED = new Set(['superseded', 'closed'])
-
 /**
- * 프로젝트 정보 › 규칙: 에이전트가 이 저장소에서 먼저 읽는 규칙. 저장소의 AGENTS.md · CLAUDE.md와 STATUS.md의 규칙 절,
- * 그리고 그 근거가 된 결정(`workbench/decisions/`, 10/15 "결정은 규칙 쪽 아래에"). 예전 이름 "AGENTS.md" 쪽 (data-ui는 그대로).
- * 12/4 D1: 이 프로젝트의 대화가 받는 지침 전체(앱 원칙 · 사용자 원칙 · 이 저장소의 규칙)를 접은 줄로 보인다.
+ * 프로젝트 정보 › 규칙: 에이전트가 이 저장소에서 읽는 규칙. 지침 파일 목록(GuideFile.tsx) → 결정(`workbench/decisions/`, 새것 다섯) →
+ * 앱이 모은 글(접음: STATUS.md의 규칙 절, 대화가 받는 지침 전체 12/4 D1). 첫 화면에 무엇이 있는지 다 보이게 긴 글은 접는다 (12/23 시안 B).
+ * 예전 이름 "AGENTS.md" 쪽 (data-ui는 그대로).
  */
+const DECISION_MAX = 5
+
 export function AgentsPage({ rid, rapi, version }: { rid: string; rapi: ResearchApi; version: number }) {
   const text = useStatusText(rid, rapi)
   const [got, setGot] = useState<AgentRules | null | undefined>(undefined)
-  // 읽지 못한 것을 "AGENTS.md가 없습니다 · 결정 기록이 없습니다"로 보이면 없는 것으로 읽힌다 (11/21)
-  const [failed, setFailed] = useState<string | null>(null)
-  useEffect(() => { rapi.agentRules().then((r) => { setGot(r); setFailed(null) }).catch((e: Error) => { setGot(null); setFailed(e.message) }) }, [rapi, version])
-  const files = got === undefined ? undefined : got?.files ?? null
-  const decisions = got?.decisions ?? []
+  // 읽지 못한 것을 "결정 기록이 없습니다"로 보이면 없는 것으로 읽힌다 (11/21)
+  const [failed, setFailed] = useState(false)
+  const [all, setAll] = useState(false)
+  useEffect(() => { rapi.agentRules().then((r) => { setGot(r); setFailed(false) }).catch(() => { setGot(null); setFailed(true) }) }, [rapi, version])
+  const decisions = [...got?.decisions ?? []].reverse()
+  const hidden = all ? 0 : Math.max(0, decisions.length - DECISION_MAX)
   const rules = text ? splitStatus(text).rules : ''
   return (
     <InfoShell ui="AGENTS.md">
-      <SubHead title={t('규칙', 'Rules')} desc={t('에이전트가 이 저장소에서 일하기 전에 읽는 규칙입니다. 고치려면 저장소의 파일을 고칩니다.', 'Rules agents read before working in this repository. To change them, edit the files in the repository.')} />
-      <div className="info-status">
-        {files === undefined ? <p className="muted">{t('읽는 중…', 'Loading…')}</p>
-          : failed ? <p className="error-text">{t(`규칙을 읽지 못했습니다: ${failed}`, `Could not read the rules: ${failed}`)}</p>
-          : !files?.length ? <p className="muted">{t('저장소 맨 위에 AGENTS.md가 없습니다', 'No AGENTS.md at the top of the repository')}</p>
-          : files.map((f) => <div key={f.file} className="info-rule-file"><h3><code>{f.file}</code></h3><ObsidianMarkdown text={f.text} /></div>)}
-        {rules && <div className="info-rule-file"><h3>{t('함께 읽는 규칙', 'Rules read with it')} <span className="muted">{t('STATUS.md의 규칙 절', 'Rule sections of STATUS.md')}</span></h3><ObsidianMarkdown text={rules} /></div>}
-        <ProjectGuideRow rid={rid} />
-      </div>
+      <SubHead title={t('규칙', 'Rules')} desc={t('에이전트가 이 저장소에서 읽는 규칙입니다. 파일을 누르면 탭으로 열고, 거기서 고치고 잠급니다.', 'Rules agents read in this repository. Click a file to open it in a tab, where you can edit and lock it.')} />
+      <GuideSection rid={rid} />
       <section className="info-sec" data-ui="결정">
         <h2>{t('결정', 'Decisions')} <span className="muted"><code>workbench/decisions/</code> · {got ? decisions.length : '…'}</span></h2>
-        <p className="muted info-note">{t('규칙이 왜 그런지 적은 기록입니다. 뒤집을 때는 고치지 않고 새 결정을 씁니다.', 'Records of why the rules are the way they are. To reverse one, write a new decision instead of editing it.')}</p>
         {got && (decisions.length ? (
           <ul className="info-list">
-            {[...decisions].reverse().map((d) => <DecisionRow key={d.file} rid={rid} d={d} />)}
+            {decisions.slice(0, decisions.length - hidden).map((d) => <DecisionRow key={d.file} rid={rid} d={d} />)}
+            {hidden > 0 && <li><button className="info-row" data-ui="결정 더 보기" onClick={() => setAll(true)}><span className="info-row-title muted">{t(`${hidden}개 더 보기`, `Show ${hidden} more`)}</span></button></li>}
           </ul>
         ) : <p className="muted">{t('이 프로젝트에는 결정 기록이 없습니다', 'This project has no decision records')}</p>)}
         {failed && <p className="error-text">{t('결정 기록을 읽지 못했습니다.', 'Could not read the decision records.')}</p>}
+      </section>
+      <section className="info-sec" data-ui="앱이 모은 글">
+        <h2>{t('앱이 모은 글', 'Gathered by the app')} <span className="muted">{t('읽기만 · 누르면 펼침', 'Read only · click to unfold')}</span></h2>
+        <ul className="info-list">
+          {rules && <FoldRow ui="함께 읽는 규칙" title={t('함께 읽는 규칙', 'Rules read with it')} meta={t('STATUS.md의 규칙 절', 'Rule sections of STATUS.md')}><ObsidianMarkdown text={rules} /></FoldRow>}
+          <FoldRow ui="이 프로젝트의 대화가 받는 지침" title={t('이 프로젝트의 대화가 받는 지침', 'Guidance this project\'s conversations receive')} meta={t('앱 원칙 · 사용자 원칙 · 이 저장소의 규칙', 'App principles, your principles and this repository\'s rules')}><GuideText kind="project" project={rid} /></FoldRow>
+        </ul>
       </section>
     </InfoShell>
   )
 }
 
-/** 결정 줄 하나 (명세 59): 누르면 본문을 펼친다(읽기만). 고치려면 「파일로 열기」로 저장소 파일을 연다 (결정은 앱에서 고치지 않는다, 할 일 53) */
-function DecisionRow({ rid, d }: { rid: string; d: AgentRules['decisions'][number] }) {
-  const [open, setOpen] = useState(false)
-  const date = /^(\d{4}-\d{2}-\d{2})-/.exec(d.file.split('/').pop() ?? '')?.[1]
-  return <li className={`info-decision${open ? ' open' : ''}`}>
-    <button className={`info-row${ENDED.has(d.status) ? ' ended' : ''}`} data-ui="결정 줄" aria-expanded={open} title={d.file} onClick={() => setOpen(!open)}>
-      <span className="info-row-title">{d.title}</span>
-      <span className="muted info-row-meta">{[d.status && reviewStatusLabel(d.status), date].filter(Boolean).join(' · ')}</span>
-    </button>
-    {open && <DecisionBody rid={rid} file={d.file} />}
-  </li>
-}
-
-function DecisionBody({ rid, file }: { rid: string; file: string }) {
-  const q = useRepoFile(rid, file, true)
-  const text = q.data?.text?.replace(/^---\n[\s\S]*?\n---\n/, '')
-  return <div className="info-decision-body" data-ui="결정 본문">
-    {q.isLoading ? <p className="muted">{t('읽는 중…', 'Loading…')}</p>
-      : q.error || q.data?.status !== 'here' ? <p className="error-text">{t('결정 파일을 읽지 못했습니다.', 'Could not read the decision file.')}</p>
-      : <ObsidianMarkdown text={text ?? ''} />}
-    {q.data?.truncated && <p className="muted">{t('길어서 앞부분만 보입니다.', 'Long file: only the beginning is shown.')}</p>}
-    <TextButton className="info-decision-open" data-ui="결정 파일 열기" title={t('작업 화면 탭으로 엽니다', 'Opens in a workspace tab')} onClick={() => go({ page: 'file', rid, path: file })}>{t('파일로 열기 ›', 'Open the file ›')}</TextButton>
-  </div>
-}
-
 /**
  * 저장소의 지금 상태와 「동기화하기」 · 「main 브랜치로 돌리기」. 화면 캐시(qk.repo)에 두어 현황의 동기화 줄,
- * 저장소 쪽, 레일 「저장소」 화면이 같은 값을 본다. .git 안의 변화는 파일 알림이 없어 1분마다, 그리고 version이 오를 때 다시 읽는다
+ * 저장소 쪽, 저장소 표(에이전트 › 저장소, 설정 › 저장소)가 같은 값을 본다. .git 안의 변화는 파일 알림이 없어 1분마다, 그리고 version이 오를 때 다시 읽는다
  */
 export interface RepoState { repo: RepoInfo | null | undefined; checking: boolean; updateError: string | null; sync(): void; merge(): void; toMain(): void }
-export function useRepoInfo(rapi: ResearchApi) {
-  return useQuery({ queryKey: qk.repo(rapi.rid), queryFn: () => rapi.repo().catch(() => null), refetchInterval: 60_000 })
-}
 export function useRepoState(rapi: ResearchApi, version: number): RepoState {
   const client = useQueryClient()
   const repo = useRepoInfo(rapi).data
@@ -383,7 +359,7 @@ export function WorkbenchUpload({ rapi }: { rapi: ResearchApi }) {
   )
 }
 
-/** 동기화하기 아이콘 버튼 (10/29 10:00 진행: 레일 「저장소」 한 곳에만, 예전 10/28 안 C는 현황). 도는 화살표 둘, 도는 동안 돈다 */
+/** 동기화하기 아이콘 버튼 (저장소 표의 줄에만: 에이전트 › 저장소, 설정 › 저장소 (12/23)). 도는 화살표 둘, 도는 동안 돈다 */
 const SYNC_TIP = () => t('동기화하기: GitHub를 확인하고, 새 커밋은 받고 이 컴퓨터에만 있는 커밋은 올립니다. 커밋 안 한 변경은 그대로 두고, 합쳐야 하면 멈춥니다', 'Sync: check GitHub, pull new commits and push commits only on this computer. Uncommitted changes stay as they are; stops if a merge is needed')
 const MERGE_TIP = () => t('합치기: 이 컴퓨터와 GitHub가 서로 다른 파일만 고쳤으면 이 컴퓨터의 커밋을 GitHub 커밋 뒤로 옮겨 올립니다. 같은 파일을 고쳤으면 아무것도 바꾸지 않고 그 파일을 알립니다', 'Merge: if this computer and GitHub changed different files, move this computer\'s commits after the GitHub commits and push. If they changed the same files, nothing changes and those files are listed')
 export function SyncButton({ state }: { state: RepoState }) {
@@ -393,12 +369,12 @@ export function SyncButton({ state }: { state: RepoState }) {
   return <IconButton className={cx('repo-sync', state.checking && 'busy')} disabled={state.checking} aria-label={state.checking ? t('동기화하는 중', 'Syncing') : t('동기화하기', 'Sync')} title={SYNC_TIP()} data-ui="동기화하기" onClick={state.sync}>{Icon.sync}</IconButton>
 }
 
-/** 받을 · 올릴 커밋 수 (레일 「저장소」 화면과 현황 동기화 줄) */
+/** 받을 · 올릴 커밋 수 (저장소 표와 현황 동기화 줄) */
 export const repoBehindAhead = (repo: RepoInfo | null | undefined) =>
   repo?.state === 'ok' && repo.remote && repo.ahead != null && repo.behind != null ? { behind: repo.behind, ahead: repo.ahead } : null
 
 /**
- * 현황 맨 위의 동기화 줄 (10/28 시안 2절 안 C; 10/29 10:00 진행으로 동기화하기 아이콘은 레일 「저장소」로 옮기고 여기는 링크만):
+ * 현황 맨 위의 동기화 줄 (10/28 시안 2절 안 C; 동기화하기 아이콘은 저장소 표에만 두고 여기는 설정 › 저장소로 가는 링크만):
  * GitHub와 같은지 · 커밋 안 한 변경 · 마지막 확인과 동기화 아이콘. 프로젝트를 열면 먼저 보이는 곳이라 일을 시작하고 끝낼 때 받고 올린다
  */
 function SyncLine({ rapi }: { rid: string; rapi: ResearchApi }) {
@@ -420,8 +396,8 @@ function SyncLine({ rapi }: { rid: string; rapi: ResearchApi }) {
       {changes > 0 && <span className="muted">{t(`커밋 안 한 변경 ${changes}`, plural(changes, 'uncommitted change'))}</span>}
       {repo.fetchedAt && <span className="muted">{t(`${relativeTime(repo.fetchedAt)} 확인`, `checked ${relativeTime(repo.fetchedAt)}`)}</span>}
       <span className="sp" />
-      {/* 동기화하기는 레일 「저장소」 한 곳에 (10/29 10:00 제안 진행, 시안 3절 안 B) */}
-      <TextButton data-ui="저장소에서 동기화" title={t('레일의 저장소: 모든 프로젝트의 GitHub 상태와 동기화하기', 'Repositories on the rail: every project\'s GitHub state and sync')} onClick={() => go({ page: 'repos' })}>{t('저장소에서 동기화 ›', 'Sync in Repositories ›')}</TextButton>
+      {/* 동기화하기는 저장소 표에만 (10/29 10:00 제안 진행, 시안 3절 안 B; 표는 12/23에 설정 › 저장소로) */}
+      <TextButton data-ui="저장소에서 동기화" title={t('설정 › 저장소: 모든 프로젝트의 GitHub 상태와 동기화하기', 'Settings › Repositories: every project\'s GitHub state and sync')} onClick={() => go({ page: 'repos' })}>{t('저장소에서 동기화 ›', 'Sync in Repositories ›')}</TextButton>
       {updateError && <span className="repo-err info-sync-err">! {updateError}</span>}
       {repo.fetchError && <span className="repo-err info-sync-err" title={repo.fetchDetail}>! {repo.fetchError}</span>}
     </section>
@@ -435,7 +411,7 @@ const repoFolder = (root: string) => root.replace(/\/workbench\/?$/, '')
  * 저장소 쪽 맨 위 한 줄 (10/28 시안 1-2절): 폴더 · 브랜치 · GitHub와 같은지 · 커밋 안 한 변경. 동기화하기는 현황에만(10/28 안 C).
  * 원격 · 마지막 커밋 같은 자세한 것은 RepoDetails (「자세히」로 펼침)
  */
-/** 저장소 쪽 맨 위 줄. GitHub와 다르면 「저장소에서 동기화 ›」: 동기화 버튼은 레일 「저장소」 한 곳에만 둔다 (10/29 10:00 진행) */
+/** 저장소 쪽 맨 위 줄. GitHub와 다르면 「저장소에서 동기화 ›」: 동기화 버튼은 저장소 표에만 둔다 (10/29 10:00 진행; 표는 12/23에 설정 › 저장소로) */
 export function RepoBrief({ state, root, rid }: { state: RepoState; root: string; rid?: string }) {
   const { repo, checking, toMain, updateError } = state
   const folder = repoFolder(root)
@@ -453,7 +429,7 @@ export function RepoBrief({ state, root, rid }: { state: RepoState; root: string
       {repo.branch ? <span><span className="muted">{t('브랜치', 'Branch')}</span> <code>{repo.branch}</code>{repo.defaultBranch && <ToMain repo={repo} main={repo.defaultBranch} busy={checking} onRun={toMain} />}</span>
         : <span className="muted">{t('브랜치가 아님', 'Not on a branch')}</span>}
       {compare}
-      {rid && (!!repo.ahead || !!repo.behind) && <TextButton data-ui="저장소에서 동기화" title={t('동기화하기는 레일의 저장소에 있습니다', 'Sync is in Repositories on the rail')} onClick={() => go({ page: 'repos' })}>{t('저장소에서 동기화 ›', 'Sync in Repositories ›')}</TextButton>}
+      {rid && (!!repo.ahead || !!repo.behind) && <TextButton data-ui="저장소에서 동기화" title={t('동기화하기는 설정 › 저장소에 있습니다', 'Sync is in Settings › Repositories')} onClick={() => go({ page: 'repos' })}>{t('저장소에서 동기화 ›', 'Sync in Repositories ›')}</TextButton>}
       {changes > 0 && <span className="muted"><span className="fv-mod" aria-hidden /> {t(`커밋 안 한 변경 ${changes}`, plural(changes, 'uncommitted change'))}</span>}
       {updateError && <span className="repo-err">! {updateError}</span>}
       {repo.fetchError && <span className="repo-err" title={repo.fetchDetail}>! {repo.fetchError}</span>}

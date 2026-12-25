@@ -10,6 +10,8 @@ useSampleApp()
 const dir = () => path.join(repo, 'workbench/tasks')
 const write = (name: string, content: string) => fs.writeFileSync(path.join(dir(), name), content)
 const task = (extra = '') => `---\ntitle: 점검\ntask: 대조\nstate: working\n${extra}---\n## 근거\n본문 바이트\n`
+/** 읽고 쓸 수 있는 작업의 id. 진단이 있는 작업은 목록에 읽기 전용으로 남는다 (명세 105, taskReadOnly.test.ts) */
+const writable = (tasks: { id: string; readOnly?: unknown }[]) => tasks.filter((t) => !t.readOnly).map((t) => t.id)
 beforeEach(() => { fs.rmSync(dir(), { recursive: true, force: true }); fs.mkdirSync(dir(), { recursive: true }) })
 
 describe('작업 파일 읽기 진단', () => {
@@ -30,7 +32,7 @@ describe('작업 파일 읽기 진단', () => {
     }
     for (const [name, content] of Object.entries(files)) write(name, content)
     const response = (await app.inject({ method: 'GET', url: `${R}/tasks` })).json()
-    expect(response.tasks.map((t: { id: string }) => t.id)).toEqual(['2026-10-07-good'])
+    expect(writable(response.tasks)).toEqual(['2026-10-07-good'])
     expect(response.diagnostics).toEqual(expect.arrayContaining([
       expect.objectContaining({ file: 'workbench/tasks/2026-10-07-yaml.md', code: 'yaml', line: 5 }),
       expect.objectContaining({ file: 'workbench/tasks/2026-10-07-plain.md', code: 'frontmatter', line: 1 }),
@@ -45,11 +47,15 @@ describe('작업 파일 읽기 진단', () => {
     for (const [name, content] of Object.entries(files)) expect(fs.readFileSync(path.join(dir(), name), 'utf8')).toBe(content)
   })
 
-  it('틀린 상태를 진행으로 바꾸지 않고 조회·판단 요청도 실패한다', async () => {
+  it('틀린 상태를 진행으로 바꾸지 않고, 조회는 읽기 전용으로 돌려주고 판단 요청은 실패한다', async () => {
     const content = task().replace('state: working', 'state: results')
-    expect(parseTask('2026-10-07-state', 'workbench/tasks/2026-10-07-state.md', content)).toBeNull()
+    const parsed = parseTask('2026-10-07-state', 'workbench/tasks/2026-10-07-state.md', content)
+    expect(parsed.readOnly).toMatchObject({ reason: 'invalid', errors: [{ code: 'schema', line: 4 }] })
+    expect(parsed.state).not.toBe('working')
     write('2026-10-07-state.md', content)
-    expect((await app.inject({ method: 'GET', url: `${R}/tasks/2026-10-07-state` })).statusCode).toBe(422)
+    const get = await app.inject({ method: 'GET', url: `${R}/tasks/2026-10-07-state` })
+    expect(get.statusCode).toBe(200)
+    expect(get.json().task.readOnly.reason).toBe('invalid')
     expect((await app.inject({ method: 'POST', url: `${R}/tasks/2026-10-07-state/judge`, payload: { verdict: 'approve', baseHash: 'old' } })).statusCode).toBe(422)
     expect(fs.readFileSync(path.join(dir(), '2026-10-07-state.md'), 'utf8')).toBe(content)
   })
@@ -74,40 +80,44 @@ describe('작업 파일 읽기 진단', () => {
     ['state', 'state: { toString: nope }', 'state: working'],
     ['end-check', 'end-check: { toString: nope }', ''],
     ['judged', 'judged: [{ verdict: { toString: nope } }]', ''],
-  ])('%s의 객체 값도 진단 중 예외 없이 schema·422로 알린다', async (key, invalid, original) => {
+  ])('%s의 객체 값도 진단 중 예외 없이 schema 오류로 알리고 쓰기는 422로 거절한다', async (key, invalid, original) => {
     const content = original ? task().replace(original, invalid) : task(`${invalid}\n`)
     write(`2026-10-07-object-${key}.md`, content)
     const url = `${R}/tasks/2026-10-07-object-${key}`
     const get = await app.inject({ method: 'GET', url })
-    expect(get.statusCode).toBe(422)
-    expect(get.json().error).toContain(`${key}:`)
-    expect((await app.inject({ method: 'POST', url: `${url}/judge`, payload: { verdict: 'approve', baseHash: 'old' } })).statusCode).toBe(422)
+    expect(get.statusCode).toBe(200)
+    expect(get.json().task.readOnly.errors[0].message).toContain(`${key}:`)
+    const judged = await app.inject({ method: 'POST', url: `${url}/judge`, payload: { verdict: 'approve', baseHash: 'old' } })
+    expect(judged.statusCode).toBe(422)
+    expect(judged.json().error).toContain(`${key}:`)
     const scan = (await app.inject({ method: 'GET', url: `${R}/tasks` })).json()
     expect(scan.diagnostics).toEqual([expect.objectContaining({ code: 'schema', file: `workbench/tasks/2026-10-07-object-${key}.md` })])
     expect(() => parseTask(`2026-10-07-object-${key}`, `workbench/tasks/2026-10-07-object-${key}.md`, content)).not.toThrow()
     expect(fs.readFileSync(path.join(dir(), `2026-10-07-object-${key}.md`), 'utf8')).toBe(content)
   })
 
-  it('YAML 변환의 alias 한도 오류도 조회·판단에서 422로 알린다', async () => {
+  it('YAML 변환의 alias 한도 오류도 조회에서 알리고 판단은 422로 거절한다', async () => {
     const aliases = `a: &a [x, x, x, x, x, x, x, x, x, x]\nb: &b [*a, *a, *a, *a, *a, *a, *a, *a, *a, *a]\nc: [*b, *b, *b, *b, *b, *b, *b, *b, *b, *b]\n`
     const content = task(aliases)
     write('2026-10-07-alias.md', content)
     const get = await app.inject({ method: 'GET', url: `${R}/tasks/2026-10-07-alias` })
-    expect(get.statusCode).toBe(422)
-    expect(get.json().error).toContain('YAML 오류')
-    expect((await app.inject({ method: 'POST', url: `${R}/tasks/2026-10-07-alias/judge`, payload: { verdict: 'approve', baseHash: 'old' } })).statusCode).toBe(422)
+    expect(get.statusCode).toBe(200)
+    expect(get.json().task.readOnly.errors[0].message).toContain('YAML 오류')
+    const judged = await app.inject({ method: 'POST', url: `${R}/tasks/2026-10-07-alias/judge`, payload: { verdict: 'approve', baseHash: 'old' } })
+    expect(judged.statusCode).toBe(422)
+    expect(judged.json().error).toContain('YAML 오류')
     const scan = (await app.inject({ method: 'GET', url: `${R}/tasks` })).json()
     expect(scan.diagnostics).toEqual([expect.objectContaining({ code: 'yaml', file: 'workbench/tasks/2026-10-07-alias.md' })])
     expect(() => parseTask('2026-10-07-alias', 'workbench/tasks/2026-10-07-alias.md', content)).not.toThrow()
     expect(fs.readFileSync(path.join(dir(), '2026-10-07-alias.md'), 'utf8')).toBe(content)
   })
 
-  it('종결 조건 제안·질문·다음 지시의 깨진 형식을 조용히 버리지 않는다', async () => {
+  it('완료 조건 제안·질문·다음 지시의 깨진 형식을 조용히 버리지 않는다', async () => {
     write('2026-10-07-proposal.md', task('proposal: { end-condition: [세 크기, 123] }\n').replace('state: working', 'state: proposed'))
     write('2026-10-07-ask.md', task('ask: [{ options: [예, 아니요] }]\n'))
     write('2026-10-07-next.md', task('next: [{ task: 대조, end-condition: [조건] }]\n'))
     const response = (await app.inject({ method: 'GET', url: `${R}/tasks` })).json()
-    expect(response.tasks).toEqual([])
+    expect(writable(response.tasks)).toEqual([])
     expect(response.diagnostics).toEqual(expect.arrayContaining([
       expect.objectContaining({ file: 'workbench/tasks/2026-10-07-proposal.md', message: expect.stringContaining('proposal') }),
       expect.objectContaining({ file: 'workbench/tasks/2026-10-07-ask.md', message: expect.stringContaining('ask') }),

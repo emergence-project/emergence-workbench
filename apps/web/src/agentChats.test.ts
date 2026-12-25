@@ -4,8 +4,10 @@ import { effortsOf, notifyWhy, fitEffort, modelName } from './AgentChats'
 import { answerCount } from './AgentChatParts'
 import { tokensName } from './agentTokens'
 import { answerText, chatLog, procName, procSummary, stepsSummary } from './WorkLog'
-import { menuAt, nextTrust, sideQuestion, trustOf } from './ChatComposer'
-import { fitMenu } from './parts/PopButton'
+import { nextTrust, sideQuestion } from './ChatComposer'
+import { menuAt } from './parts/CaretMenu'
+import { trustOf } from './chatTrust'
+import { menuPlace } from './menuPlace'
 import { familyName, familyOf, modelFamilies, pickFamily, readyAgent } from './AgentPick'
 
 describe('에이전트 입력란', () => {
@@ -69,13 +71,14 @@ describe('에이전트 입력란', () => {
     expect(tokensName(1_250_000)).toBe('1.3M')
   })
   it('입력란 메뉴는 패널 · 창 끝에서 잘리지 않게 뒤집고 민다', () => {
-    const view = { top: 100, bottom: 700, left: 900, right: 1200 }
-    // 입력란이 아래에 있으면 위로, 단추 왼쪽에 맞춘다
-    expect(fitMenu({ width: 200, height: 250 }, { top: 600, bottom: 626, left: 920, right: 980 }, view)).toEqual({ down: false, x: 0 })
+    // 입력란 메뉴(PopButton)는 띄움 층에 위로 열고 단추 왼쪽에 맞춘다 (12/14 Popover)
+    const view = { width: 1200, height: 700 }
+    const opts = { up: true, align: 'start' as const }
+    expect(menuPlace({ top: 600, bottom: 626, left: 920, right: 980 }, { width: 200, height: 250 }, view, opts)).toEqual({ left: 920, bottom: 104 })
     // 위가 모자라면(새 대화 입력란) 아래로 뒤집고, 오른쪽 끝을 넘으면 왼쪽으로 민다
-    expect(fitMenu({ width: 280, height: 250 }, { top: 180, bottom: 206, left: 1050, right: 1110 }, view)).toEqual({ down: true, x: -134 })
+    expect(menuPlace({ top: 180, bottom: 206, left: 1050, right: 1110 }, { width: 280, height: 250 }, view, opts)).toEqual({ left: 916, top: 210 })
     // 위아래 다 모자라면 넓은 쪽에 들어갈 높이까지
-    expect(fitMenu({ width: 200, height: 500 }, { top: 300, bottom: 326, left: 920, right: 980 }, view)).toEqual({ down: true, x: 0, max: 370 })
+    expect(menuPlace({ top: 300, bottom: 326, left: 920, right: 980 }, { width: 200, height: 500 }, view, opts)).toEqual({ left: 920, top: 330, maxHeight: 366 })
   })
   it('바뀐 곳 코멘트는 번호 붙은 지시와 고른 글로 보낸다', () => {
     const m = commentMessage([{ file: 'notes/a/note.md', old: 'x', new: 'y', text: '날짜 대신 커밋' }])

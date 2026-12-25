@@ -1,6 +1,6 @@
 import type { LibraryReadIndex } from '../libraryReadIndex.js'
 import type { FSWatcher } from 'chokidar'
-import type { AgentChats } from '../agentChats.js'
+import type { FeedbackCardChats } from '../agentFeedbackCardChats.js'
 import type { AppOptions } from '../app.js'
 import type { ConceptIndex } from '../conceptIndex.js'
 import type { DeviceHub } from '../deviceServer.js'
@@ -21,6 +21,8 @@ export interface RouteContext {
   /** 지금 열려 있는 화면(실시간 알림 연결) 수 */
   clients: () => number
   wbOf: (rid: string) => Workbench
+  /** 작업 · 블록 · 일지가 있는 곳: 프로젝트이거나, LIBRARY_RID면 지식 라이브러리 (명세 123 차례 6). 다른 기능은 프로젝트만 다루므로 wbOf를 쓴다 */
+  taskWbOf: (rid: string) => Workbench
   /** 연구의 파일 감시를 켠다 (등록할 때) */
   ensureWatch: (rid: string) => void
   watchers: Map<string, FSWatcher>
@@ -39,7 +41,7 @@ export interface RouteContext {
   /** 앱 안의 GitHub 로그인 (githubAccount.ts). 저장소 목록 · 개인 저장소 만들기가 그 열쇠를 쓴다 */
   account: GithubAccount
   /** 에이전트 대화 (registerAgentChats가 채운다). 기록의 질문 · 지시가 그 기록의 대화로 간다 */
-  agentChats?: AgentChats
+  agentChats?: FeedbackCardChats
   /** 앱이 컴퓨터 크기로 정한 동시 실행 수 (registerAgentChats가 채운다, 설정 화면의 「자동 (지금 N)」, 12/2) */
   chatCap?: number
   /** 에이전트 대화가 바뀔 때마다 (routes/agentEdits.ts가 채운다: 의견을 받은 대화의 차례가 끝났는지 본다, 12/1) */

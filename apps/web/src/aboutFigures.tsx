@@ -16,10 +16,12 @@ import { SegmentedInline } from './parts/Segmented'
 const c = (s: string) => <code>{s}</code>
 const turn = <span className="rail-count about-turn" aria-label={t('사용자 차례', 'Your turn')}>2</span>
 
-/** 프로젝트 › 주제 › 노트, 그리고 프로젝트 밖의 라이브러리 */
+const turnDot = <span className="turn-dot" aria-hidden />
+
+/** 프로젝트 › 주제 › 노트와 작업, 그리고 프로젝트 밖의 라이브러리 */
 export function DocMapFigure() {
   return (
-    <figure className="about-fig about-docmap" aria-label={t('글의 짜임: 프로젝트 안에 주제와 노트, 흐름, 원고, 지시, 참고 자료. 프로젝트 밖 라이브러리에 개념노트, 논문, 그림', 'How writing is organized: topics and notes, flows, manuscripts, instructions and reference materials inside a project; concept notes, papers and figures in the library outside projects')}>
+    <figure className="about-fig about-docmap" aria-label={t('글의 짜임: 프로젝트 안에 주제와 노트, 작업, 원고, 참고 자료와 작업물. 프로젝트 밖 라이브러리에 개념노트, 논문, 그림', 'How writing is organized: topics and notes, tasks, manuscripts, reference materials and outputs inside a project; concept notes, papers and figures in the library outside projects')}>
       <div className="dm-box dm-project">
         <b>{t('프로젝트', 'Project')}</b><span className="muted">{t('연구 하나 = 저장소 하나', 'one research project = one repository')}</span>
         <div className="dm-row">
@@ -30,13 +32,13 @@ export function DocMapFigure() {
               <span className="dm-note"><StatusDot s="solved" /> {t('노트', 'Note')}</span>
               <span className="dm-note"><StatusDot s="blocked" /> {t('노트', 'Note')}</span>
             </div>
-            <span className="muted dm-foot">{t('주제가 없는 노트는 "노트들"에', 'Notes without a topic go in "Loose notes"')}</span>
+            <span className="muted dm-foot">{t('주제를 정하지 않은 노트는 "주제 없는 노트"에', 'Notes with no topic set go in "Notes without a topic"')}</span>
           </div>
           <div className="dm-col">
-            <div className="dm-box dm-small"><b>{t('흐름', 'Flows')}</b><span className="muted">{t('질문 › 주장 › 시도', 'question › claims › attempts')}</span></div>
+            <div className="dm-box dm-small"><b>{t('작업', 'Tasks')}</b><span className="muted">{t('에이전트가 할 일. 작업 하나 = 보고서 파일 하나', 'work given to an agent, one task = one report file')}</span>
+              <span className="dm-notes"><span className="dm-note">{t('목표 · 완료 조건', 'Goal · done condition')}</span><span aria-hidden>→</span><span className="dm-note">{t('주장과 근거', 'Claims and evidence')}</span><span aria-hidden>→</span><span className="dm-note">{turnDot}{t('내 판정', 'Your verdict')}</span></span></div>
             <div className="dm-box dm-small"><b>{t('원고', 'Manuscript')}</b><span className="muted">{t('결과를 모은 개인 초고 (LaTeX)', 'personal draft gathering results (LaTeX)')}</span></div>
-            <div className="dm-box dm-small"><b>{t('지시', 'Instructions')}</b><span className="muted">{t('종결 조건이 있는 지시와 보고서', 'instructions with completion criteria, and their reports')}</span></div>
-            <div className="dm-box dm-small"><b>{t('참고 자료', 'Reference materials')}</b><span className="muted">{t('가진 PDF·파일', 'PDFs and files you have')}</span></div>
+            <div className="dm-box dm-small"><b>{t('참고 자료 · 작업물', 'Reference materials · Outputs')}</b><span className="muted">{t('가진 PDF·파일 · 에이전트가 건넨 파일', 'PDFs and files you have · files agents handed over')}</span></div>
           </div>
         </div>
       </div>
@@ -70,10 +72,10 @@ export function ScreenLayoutFigure() {
         </div>
         <div className="sl-body">
           <div className="sl-rail" title={t('왼쪽 레일', 'Left rail')}>
-            <i>{Icon.sparkList}</i><i>{Icon.repo}</i><span className="sl-hr" /><span className="sl-pj">AB</span><span className="sl-pj">CD</span><span className="sl-more">+n</span>
+            <i>{Icon.sparkList}</i><span className="sl-hr" /><span className="sl-pj">AB</span><span className="sl-pj">CD</span><span className="sl-more">+n</span>
             <span className="sl-hr" /><i>{Icon.library}</i><i>{Icon.papers}</i><i>{Icon.figures}</i><i>{Icon.network}</i>
           </div>
-          {area(t('왼쪽 사이드바', 'Left sidebar'), t('프로젝트 정보 · 기록 · 수정 검토 · 흐름 · 주제 › 노트 · 자료', 'Project info · Records · Edit review · Flows · Topic › Note · Materials'),
+          {area(t('왼쪽 사이드바', 'Left sidebar'), t('프로젝트 정보 · 에이전트 · 기록 · 문서(수정 검토 · 원고 · 주제 › 노트) · 자료', 'Project info · Agent · Records · Documents (Edit review · Manuscript · Topic › Note) · Materials'),
             <><i>{Icon.layers}</i><span className="sl-gap" /><i>{Icon.list}</i><i>{Icon.repo}</i><i>{Icon.menu}</i></>)}
           {area(t('주 패널', 'Main pane'), t('고른 화면. 위에 탭 바', 'The chosen screen, with a tab bar on top'), tab)}
           {area(t('옆 패널', 'Side pane'), t('함께 볼 PDF · 논문. 탭 바 오른쪽 끝의 두 패널 버튼으로 켬', 'PDF or paper to read alongside. Turned on with the Two panes button at the right end of the tab bar'), <>{tab}<span className="sl-gap" /><i>{Icon.split}</i></>)}
@@ -84,7 +86,7 @@ export function ScreenLayoutFigure() {
           </div>
         </div>
       </div>
-      <figcaption className="muted">{t('왼쪽 레일은 에이전트 · 저장소 · 프로젝트 머리글자 · 라이브러리(지식 · 논문 · 그림) · 네트워킹으로 가는 버튼이고(아래쪽에 피드백 · 소개 · 계정 · 설정), 홈은 상단바 왼쪽 끝에 있습니다. 오른쪽 레일은 오른쪽 사이드바의 패널(에이전트 대화 · 정보 · 기록)을 고릅니다. 두 사이드바는 맨 위가 머리줄이고 상단바 양 끝 버튼(⌘\\ · ⌥⌘\\)으로 여닫으며, 옆 패널은 두 패널을 켰을 때만 보입니다', 'The left rail has buttons for Agents, Repositories, project initials, the libraries (Knowledge · Papers · Figures) and Networking (Feedback, About, Account and Settings sit at its bottom); Home is at the left end of the top bar. The right rail picks the right sidebar\'s panel (agent conversation · info · records). Both sidebars start with a header row and open and close with the buttons at both ends of the top bar (⌘\\ · ⌥⌘\\); the side pane shows only with Two panes on')}</figcaption>
+      <figcaption className="muted">{t('왼쪽 레일은 에이전트 · 프로젝트 머리글자 · 라이브러리(지식 · 논문 · 그림) · 네트워킹으로 가는 버튼이고(아래쪽에 피드백 · 소개 · 계정 · 설정), 홈은 상단바 왼쪽 끝에 있습니다. 오른쪽 레일은 오른쪽 사이드바의 패널(에이전트 대화 · 정보 · 기록)을 고릅니다. 두 사이드바는 맨 위가 머리줄이고 상단바 양 끝 버튼(⌘\\ · ⌥⌘\\)으로 여닫으며, 옆 패널은 두 패널을 켰을 때만 보입니다', 'The left rail has buttons for Agents, project initials, the libraries (Knowledge · Papers · Figures) and Networking (Feedback, About, Account and Settings sit at its bottom); Home is at the left end of the top bar. The right rail picks the right sidebar\'s panel (agent conversation · info · records). Both sidebars start with a header row and open and close with the buttons at both ends of the top bar (⌘\\ · ⌥⌘\\); the side pane shows only with Two panes on')}</figcaption>
     </figure>
   )
 }
@@ -95,8 +97,8 @@ export const DOC_KINDS: { name: string; what: string; format: string; where: Rea
   { name: t('노트', 'Note'), what: t('주제 안에서 완결된 최소 단위: 증명·유도·계산·열린 질문', 'Smallest self-contained unit in a topic: proof, derivation, calculation, open question'), format: 'Markdown + KaTeX', where: <>{c(t('workbench/topics/<주제>/', 'workbench/topics/<topic>/'))} · {c('notes/')} · {c('calc/')}</> },
   { name: t('개념노트', 'Concept note'), what: t('여러 연구가 다시 쓰는 정의·성질. 개념 하나에 노트 하나', 'Definitions and properties reused across projects. One note per concept'), format: 'Markdown + KaTeX', where: <>shared-library {c('concepts/')}</> },
   { name: t('문헌노트', 'Literature note'), what: t('논문 한 편의 정리', 'Summary of one paper'), format: 'LaTeX', where: <>shared-library {c('papers/')}</> },
-  { name: t('흐름', 'Flow'), what: t('예 · 아니오 질문 하나와 그 아래 주장, 주장마다 근거인 시도', 'One yes-or-no question, the claims under it, and the attempts that ground each claim'), format: 'YAML + Markdown', where: c(t('workbench/problems/<흐름>/', 'workbench/problems/<flow>/')) },
-  { name: t('지시', 'Instruction'), what: t('종결 조건이 있는 지시 하나. 그 파일이 보고서', 'One instruction with completion criteria. The file is the report'), format: t('Markdown + YAML 머리말', 'Markdown + YAML front matter'), where: c('workbench/tasks/') },
+  { name: t('흐름 (확장)', 'Flow (extension)'), what: t('예 · 아니오 질문 하나와 그 아래 주장, 주장마다 근거인 시도', 'One yes-or-no question, the claims under it, and the attempts that ground each claim'), format: 'YAML + Markdown', where: c(t('workbench/problems/<흐름>/', 'workbench/problems/<flow>/')) },
+  { name: t('작업', 'Task'), what: t('에이전트에게 맡기는 일 하나(완료 조건이 있음). 그 파일이 보고서이고 사용자가 판정', 'One piece of work given to an agent (with a done condition). The file is the report, and you give the verdict'), format: t('Markdown + YAML 머리말', 'Markdown + YAML front matter'), where: c('workbench/tasks/') },
 ]
 
 export function DocKindsTable() {
@@ -117,11 +119,11 @@ export function StatesTable() {
       <thead><tr><th>{t('대상', 'Item')}</th><th>{t('상태 (색 점과 이름)', 'Status (colored dot and name)')}</th><th>{t('사용자가 고르는 곳', 'Where you set it')}</th></tr></thead>
       <tbody>
         <tr><td><b>{t('노트', 'Notes')}</b></td><td>{d('in-progress', IP)} {d('blocked', BL)} {d('stopped', DR)} {d('solved', SO)}</td><td className="muted">{t('노트 머리줄 왼쪽의 상태. 멈춤·폐기는 다시 열 조건을 적음', 'Status at the left of the note header row. Blocked and Dropped get a reopen condition')}</td></tr>
-        <tr><td><b>{t('지시', 'Instructions')}</b></td><td>{d('in-progress', IP)} {d('blocked', t('판단 대기', 'Awaiting decision'))} {d('blocked', BL)} {d('stopped', DR)} {d('solved', SO)}</td><td className="muted">{t('기록 화면 맨 위의 지시 카드(의견 보내기 · 승인 · ⋯ 멈춤 · 폐기)', 'Instruction cards at the top of Records (Send back · Approve · ⋯ Blocked · Dropped)')}</td></tr>
+        <tr><td><b>{t('작업', 'Tasks')}</b></td><td>{d('in-progress', IP)} {d('blocked', t('판정 대기', 'Awaiting verdict'))} {d('blocked', BL)} {d('stopped', DR)} {d('solved', SO)}</td><td className="muted">{t('작업을 연 화면(의견 보내기 · 승인 · ⋯). 목록에서는 보기만', 'The open task (Send comment · Approve · ⋯). The list only shows it')}</td></tr>
         <tr><td><b>{t('프로젝트', 'Projects')}</b></td><td>{d('in-progress', IP)} {d('blocked', BL)} {d('solved', t('완료', 'Done'))}</td><td className="muted">{t('프로젝트 수정 창', 'Edit project dialog')}</td></tr>
         <tr><td><b>{t('진술', 'Statements')}</b></td><td><span className="about-state"><ProofMark p="solved" /> {t('증명 작업의 상태', 'status of the proof work')}</span> <span className="about-state"><ProofMark p="none" /> {t('증명 작업 없음', 'no proof work')}</span> <span className="about-state"><ProofMark p="given" /> {t('공리·정의', 'axiom or definition')}</span></td><td className="muted">{t('증명하는 노트의 상태를 따라감', 'Follows the status of the note that proves it')}</td></tr>
         <tr><td><b>{t('개념노트', 'Concept notes')}</b></td><td><span className="about-state"><i className="mark-ico" aria-hidden>{Icon.check}</i> {t('확인함', 'Reviewed')}</span> <span className="about-state"><i className="mark-ico" aria-hidden>{Icon.unchecked}</i> {t('확인 전', 'Not reviewed')}</span> <span className="about-state muted">{t('미완성 · 잠김', 'Incomplete · Locked')}</span></td><td className="muted">{t('개념노트 머리줄의 확인 (미완성은 앱이 붙임)', 'Review in the concept note header row (Incomplete is set by the app)')}</td></tr>
-        <tr><td><b>{t('소개 절', 'About sections')}</b></td><td><span className="about-state"><i className="mark-ico" aria-hidden>{Icon.check}</i> {t('확인함', 'Reviewed')}</span> <span className="about-state">{turn} {t('확인 전', 'Not reviewed')}</span> <span className="about-state muted">{t('반영 대기', 'Waiting to apply')}</span></td><td className="muted">{t('소개 오른쪽 「이력」 줄의 ✓(맞아요). 확인 전은 확인한 뒤 그 절을 고친 업데이트가 있으면 자동으로 붙고, 누르면 그 줄이 열림', '✓ (That is right) on a row of "History" on the right of About. Not reviewed appears on its own when an update changed the section after you reviewed it; click it to open that row')}</td></tr>
+        <tr><td><b>{t('소개 절', 'About sections')}</b></td><td><span className="about-state"><i className="mark-ico" aria-hidden>{Icon.check}</i> {t('확인함', 'Reviewed')}</span> <span className="about-state"><span className="rail-count pale about-turn" aria-hidden>2</span> {t('확인 전', 'Not reviewed')}</span> <span className="about-state muted">{t('반영 대기', 'Waiting to apply')}</span></td><td className="muted">{t('소개 오른쪽 「이력」 줄의 ✓(맞아요). 확인 전은 확인한 뒤 그 절을 고친 업데이트가 있으면 자동으로 붙고, 누르면 그 줄이 열림', '✓ (That is right) on a row of "History" on the right of About. Not reviewed appears on its own when an update changed the section after you reviewed it; click it to open that row')}</td></tr>
         <tr><td><b>{t('피드백', 'Feedback')}</b></td><td><span className="about-state">{turn} {t('확인 필요', 'Needs review')}</span> <span className="about-state muted">{t('대기 · 수정(반영 · 거절 · 확인 필요) · 질문(답변) · 제안(동의 · 나중에 · 거절)', 'Waiting · Fix (Applied · Declined · Needs review) · Question (Answered) · Suggestion (Agreed · Later · Declined)')}</span> <span className="about-state">{t('진행 · 질문 · 논의 · 재처리 · 승인', 'Proceed · Ask · Discuss · Redo · Approve')} / {t('진행 · 질문 · 논의 · 중단', 'Proceed · Ask · Discuss · Stop')}</span></td><td className="muted">{t('피드백 화면 항목 아래 입력란의 버튼', 'Buttons under an item on the Feedback screen')}</td></tr>
       </tbody>
     </table>
@@ -132,7 +134,7 @@ export function StatesTable() {
 export function TurnFigure() {
   return (
     <div className="about-turns" role="img" aria-label={t('주황은 사용자 차례, 회색은 에이전트 차례', 'Orange is your turn, gray is the agent\'s turn')}>
-      <div><span className="rail-count about-turn">3</span><span className="turn-dot" /><b>{t('사용자 차례', 'Your turn')}</b><span className="muted">{t('레일 배지, 확인 필요, 판단 대기, 점검. 주황 알약 수나 주황 점 하나의 모양', 'Rail badge, Needs review, Awaiting decision, Check. An orange pill with a count or a single orange dot')}</span></div>
+      <div><span className="rail-count about-turn">3</span><span className="turn-dot" /><b>{t('사용자 차례', 'Your turn')}</b><span className="muted">{t('레일 배지, 확인 필요, 판정 대기, 점검. 주황 알약 수나 주황 점 하나의 모양', 'Rail badge, Needs review, Awaiting verdict, Check. An orange pill with a count or a single orange dot')}</span></div>
       <div><Tag className="about-wait">{t('에이전트 대기', 'Waiting on agent')}</Tag><b>{t('에이전트 차례', 'Agent\'s turn')}</b><span className="muted">{t('질문의 답, 피드백 처리를 기다림. 무채색 글자', 'Waiting for an answer to a question or for feedback handling. Neutral text')}</span></div>
     </div>
   )
@@ -168,15 +170,15 @@ function Flow({ steps, label }: { steps: { title: ReactNode; sub: ReactNode; tur
   )
 }
 
-/** 지시(종결 조건이 있는): 맡기기 → 종결 조건 → 진행 → 판단 */
+/** 작업: 맡기기 → 완료 조건 → 진행 → 판단 */
 export function TaskFlowFigure() {
   return (
     <figure className="about-fig">
-      <Flow label={t('지시가 끝나기까지', 'How an instruction runs')} steps={[
-        { title: <>＋ {t('맡기기', 'Delegate')}</>, sub: t('작업 내용 · 종결 조건 · 참고 자료 · 하지 말 것. 파일 하나가 생김', 'Task description · completion criteria · reference materials · what not to do. One file is created') },
-        { title: <><StatusDot s="blocked" name={t('종결 조건 승인 대기', 'Awaiting criteria approval')} /> {t('종결 조건', 'Completion criteria')}</>, sub: t('비워 두면 에이전트가 먼저 제안하고 내가 승인', 'If left empty, the agent proposes first and you approve'), turn: true },
+      <Flow label={t('작업이 끝나기까지', 'How a task runs')} steps={[
+        { title: <>＋ {t('맡기기', 'Delegate')}</>, sub: t('작업 내용 · 완료 조건 · 참고 자료 · 하지 않을 것. 파일 하나가 생김', "Task description · done condition · reference materials · won't do. One file is created") },
+        { title: <><StatusDot s="blocked" name={t('완료 조건 승인 대기', 'Awaiting done-condition approval')} /> {t('완료 조건', 'Done condition')}</>, sub: t('비워 두면 에이전트가 먼저 제안하고 내가 승인', 'If left empty, the agent proposes first and you approve'), turn: true },
         { title: <><StatusDot s="in-progress" /> {t('진행', 'In progress')}</>, sub: t('컴퓨터의 Claude Code · Codex가 앱 밖에서 일하고 같은 파일에 결과를 채움', 'Claude Code or Codex on the computer works outside the app and fills the result into the same file') },
-        { title: <><StatusDot s="blocked" name={t('판단 대기', 'Awaiting decision')} /> {t('판단 대기', 'Awaiting decision')}</>, sub: t('결론 · 확인 요청 · 남은 문제 · 다음 지시 제안', 'Conclusion · review requests · open problems · proposed next instructions'), turn: true },
+        { title: <><StatusDot s="blocked" name={t('판정 대기', 'Awaiting verdict')} /> {t('판정 대기', 'Awaiting verdict')}</>, sub: t('결론 · 확인 요청 · 미확인 · 남은 일 제안', 'Conclusion · review requests · not checked · proposed remaining work'), turn: true },
       ]} />
       <div className="about-verdicts">
         <span>{Icon.approve}<b>{t('승인', 'Approve')}</b><span className="muted">→ <StatusDot s="solved" label /></span></span>
@@ -194,7 +196,7 @@ export function FeedbackFlowFigure() {
     <figure className="about-fig">
       <Flow label={t('피드백이 반영되는 길', 'How feedback gets in')} steps={[
         { title: <>{Icon.feedback} {t('남기기', 'Leave')}</>, sub: t('피드백 모드에서 부위를 누름. 화면 그림이 함께 남고 30초 뒤 GitHub에', 'Click a part in feedback mode. A screen picture is saved with it and goes to GitHub after 30 seconds') },
-        { title: t('처리', 'Handle'), sub: <>{t('Claude가 고치고', 'Claude fixes it and writes in')} {c('feedback/status.yaml')}{t('에 이해한 요구 · 원인 · 처리를 적음', ' the understood request · cause · handling')}</> },
+        { title: t('처리', 'Handle'), sub: <>{t('Claude가 고치고', 'Claude fixes it and writes in')} {c('feedback/status.yaml')}{t('에 목표 · 이유 · 변경을 적음', ' the goal · reason · changes')}</> },
         { title: t('반영', 'Ship'), sub: t('검사(CI)를 통과하면 합침. 앱이 새 버전을 받아 쉬는 동안 다시 시작함', 'Merged once checks (CI) pass. The app pulls the new version and restarts while idle') },
         { title: <>{turn} {t('확인', 'Review')}</>, sub: t('결과는 승인 · 재처리, 물음은 진행 · 중단', 'Approve or redo results; proceed or stop on questions'), turn: true },
         { title: t('소개로', 'Move into About'), sub: t('오래 지킬 결정은 이 소개의 설명이 됨', 'Decisions to keep become descriptions on this page') },
@@ -209,7 +211,7 @@ export function HomeMarksTable() {
     <table className="about-sym-table">
       <thead><tr><th>{t('기호', 'Symbol')}</th><th>{t('이름', 'Name')}</th><th>{t('뜻', 'Meaning')}</th><th>{t('사용처', 'Where')}</th></tr></thead>
       <tbody>
-        <tr><td className="about-sym"><span className="turn-dot" /></td><td>{t('확인 필요', 'Needs review')}</td><td>{t('확인이 필요한 노트나 판단할 지시가 있음 (레일의 수와 같음)', 'There are notes to review or instructions to decide (same as the rail count)')}</td><td className="muted">{t('프로젝트 줄 · 카드', 'Project rows · cards')}</td></tr>
+        <tr><td className="about-sym"><span className="turn-dot" /></td><td>{t('확인 필요', 'Needs review')}</td><td>{t('확인이 필요한 노트나 판정할 작업이 있음 (레일의 수와 같음)', 'There are notes to review or tasks awaiting your verdict (same as the rail count)')}</td><td className="muted">{t('프로젝트 줄 · 카드', 'Project rows · cards')}</td></tr>
         <tr><td className="about-sym">{Icon.sync}</td><td>{t('업데이트 필요', 'Update available')}</td><td>{t('GitHub에 받을 새 커밋이 있음. 눌러 받기 (빨리 감기만)', 'GitHub has new commits to pull. Click to pull (fast-forward only)')}</td><td className="muted">{t('프로젝트 줄 · 카드', 'Project rows · cards')}</td></tr>
         <tr><td className="about-sym">{Icon.check}</td><td>{t('끝낸 할 일', 'Finished to-do')}</td><td>{t('그날 끝낸 할 일', 'A to-do finished that day')}</td><td className="muted">{t('한 일 달력', 'Work calendar')}</td></tr>
         <tr><td className="about-sym">{Icon.pencil}</td><td>{t('노트 고침', 'Note edited')}</td><td>{t('그날 고친 노트', 'A note edited that day')}</td><td className="muted">{t('한 일 달력', 'Work calendar')}</td></tr>
@@ -228,6 +230,7 @@ export function NoteSyntaxTable() {
     ['$…$, $$…$$', t('수식 (KaTeX). 기호는 workbench/macros.tex', 'Math (KaTeX). Symbols in workbench/macros.tex')],
     ['\\label{…} · \\ref{…} · \\eqref{…}', t('번호와 참조. 읽기 화면과 PDF에 같은 번호', 'Numbering and references. Same numbers in the reading view and the PDF')],
     [t('![캡션 \\label{…}](파일)', '![caption \\label{…}](file)'), t('그림 문단. 노트 폴더에 없는 이름이면 그림 라이브러리의 그림', 'A figure paragraph. A name not in the note folder means a figure from the figure library')],
+    [t('> [!theorem] 제목', '> [!theorem] title'), t('블록. theorem · lemma · proposition · corollary · definition. PDF에서는 그 이름의 환경', 'A block: theorem, lemma, proposition, corollary or definition. In the PDF, the environment of that name')],
     [t('[[개념]]', '[[concept]]'), t('개념노트 링크', 'Concept note link')],
     [t('[@키]', '[@key]'), t('인용 (references.bib). PDF에서는 \\cite', 'Citation (references.bib). \\cite in the PDF')],
     ['^[…]', t('각주', 'Footnote')],
@@ -252,7 +255,7 @@ export function FileTreeFigure() {
           {r(t('workbench/topics/<주제>/<노트>/', 'workbench/topics/<topic>/<note>/'), t('노트: note.md + note.yaml (LaTeX는 main.tex). 주제 정보는 topic.yaml', 'Note: note.md + note.yaml (LaTeX: main.tex). Topic info in topic.yaml'))}
           {r(t('workbench/notes/<이름>/', 'workbench/notes/<name>/'), t('주제가 없는 노트', 'Notes without a topic'))}
           {r(t('workbench/calc/<이름>/', 'workbench/calc/<name>/'), t('노트(옛 배치), 코드와 함께', 'Notes (old layout), together with code'))}
-          {r(t('workbench/tasks/<날짜>-<이름>.md', 'workbench/tasks/<date>-<name>.md'), t('지시 = 보고서', 'Instruction = report'))}
+          {r(t('workbench/tasks/<날짜>-<이름>.md', 'workbench/tasks/<date>-<name>.md'), t('작업 = 보고서', 'Task = report'))}
           {r(t('workbench/log/<날짜>.md', 'workbench/log/<date>.md'), t('할 일 · 끝낸 일 · 상태 변화', 'To-dos · finished work · status changes'))}
           {r(t('workbench/comments/<대상>.md', 'workbench/comments/<target>.md'), t('메모 · 질문 · 코멘트 · 하이라이트', 'Memos · questions · comments · highlights'))}
           {r('workbench/figures/', t('이 프로젝트 그림 + figures.yaml', 'This project\'s figures + figures.yaml'))}
@@ -321,7 +324,7 @@ const toPart = (id: string) => href({ page: 'about', part: id })
 /** 창의 다섯 영역 (소개 › 앱의 구성 › 전체 그림). 영역을 누르면 그 설명 쪽으로 간다 */
 export function ScreenAreasFigure() {
   return (
-    <div className="about-map" data-ui="화면 구조" role="img" aria-label={t('화면 구조: 위에 상단바, 왼쪽에 레일과 왼쪽 사이드바, 가운데 작업 패널, 오른쪽에 오른쪽 사이드바와 오른쪽 레일', 'Screen layout: top bar on top, rail and left sidebar on the left, work panes in the middle, right sidebar and right rail on the right')}>
+    <div className="about-map" data-ui="화면 구조" role="img" aria-label={t('화면 구조: 위에 상단바, 왼쪽에 레일과 왼쪽 사이드바, 가운데 주 패널 · 옆 패널, 오른쪽에 오른쪽 사이드바와 오른쪽 레일', 'Screen layout: top bar on top, rail and left sidebar on the left, the main pane and side pane in the middle, right sidebar and right rail on the right')}>
       <a className="m-title" data-ui="상단바" href={toPart('project')}><b>{t('상단바', 'Top bar')}</b><span>{t('홈 · 왼쪽 사이드바 여닫기 · 뒤로 · 앞으로 · 위치', 'Home · Toggle left sidebar · Back · Forward · Location')}</span><span className="m-title-actions">{t('검색 · 알림 종 · 피드백 · 오른쪽 사이드바 여닫기', 'Search · Bell · Feedback · Toggle right sidebar')}</span></a>
       <div className="m-rail" data-ui="레일">
         <b>{t('레일', 'Rail')}</b>
@@ -342,10 +345,10 @@ export function ScreenAreasFigure() {
         <b>{t('왼쪽 사이드바', 'Left sidebar')}</b>
         <a href={toPart('project')}>{t('머리줄', 'Header row')}<small>{t('프로젝트 아이콘 · 이동 목록 | 파일 | 목차', 'Project icon · Navigation | Files | Contents')}</small></a>
         <a href={toPart('project')}>{t('프로젝트 정보', 'Project info')}<small>{t('현황 · 변경사항 · 규칙', 'Status · Changes · Rules')}</small></a>
-        <a href={toPart('project')}>{t('기록', 'Records')}<small>{t('판단 · 할 일 · 메모 · 질문 · 지시', 'Decide · To-dos · Memos · Questions · Instructions')}</small></a>
-        <a href={href({ page: 'about', part: 'project', anchor: 'flow' })}>{t('수정 검토 · 흐름', 'Edit review · Flow')}</a>
-        <a href={toPart('notes')}>{t('주제', 'Topics')}<small>{t('주제 › 노트 나무 · 노트들', 'Topic › note tree · Loose notes')}</small></a>
-        <a href={toPart('reading')}>{t('자료', 'Materials')}<small>{t('원고 · 참고 자료', 'Manuscripts · Reference materials')}</small></a>
+        <a href={toPart('project')}>{t('기록', 'Records')}<small>{t('작업 | 메모 · 할 일 · 질문', 'Tasks | Memos · to-dos · questions')}</small></a>
+        <a href={toPart('notes')}>{t('문서', 'Documents')}<small>{t('수정 검토 · 원고 · 주제 › 노트', 'Edit review · Manuscript · Topic › note')}</small></a>
+        <a href={toPart('reading')}>{t('자료', 'Materials')}<small>{t('참고 자료 · 작업물', 'Reference materials · Outputs')}</small></a>
+        <a href={href({ page: 'about', part: 'project', anchor: 'flow' })}>{t('확장', 'Extensions')}<small>{t('켠 것만. 예: 흐름', 'Only those turned on, such as Flow')}</small></a>
       </div>
       <a className="m-main" data-ui="주 패널" href={toPart('project')}><b>{t('주 패널 (왼쪽)', 'Main pane (left)')}</b><span>{t('고른 노트·화면. 위에 탭 바, 그 오른쪽 끝에 두 패널 단추', 'The chosen note or screen. Tab bar on top, with the Two panes button at its right end')}</span></a>
       <a className="m-other" data-ui="옆 패널" href={toPart('reading')}><b>{t('옆 패널 (오른쪽)', 'Side pane (right)')}</b><span>{t('노트의 PDF, 함께 볼 논문·진술', 'The note\'s PDF, papers and statements to view alongside')}</span></a>

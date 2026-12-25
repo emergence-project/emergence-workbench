@@ -8,7 +8,7 @@ import { t } from './i18n'
  * - 지금 연 노트의 절 목차 (왼쪽 사이드바 맨 아래). 지금 칸에서 보이는 노트 탭이 알린다
  */
 
-function tiny<T>(initial: T) {
+export function tiny<T>(initial: T) {
   let value = initial
   const listeners = new Set<() => void>()
   return {
@@ -24,15 +24,18 @@ function tiny<T>(initial: T) {
  * 정보 · 기록 · 수정 검토 · 에이전트 (10/22 안 A: 에이전트 패널도 오른쪽 사이드바의 탭) · 터미널 (이 컴퓨터에서 연 화면만, TerminalPane.tsx).
  * 수정 검토(review, 12/1 사용자 결정 「정보 = 지금 상태와 지난 이력, 기록 = 대화, 아직 정하지 않은 고침은 따로」): 지금 연 문서의 기다리는 제안 · 에이전트 고침
  */
-export type RightMode = 'info' | 'records' | 'review' | 'agent' | 'terminal'
+export type RightMode = 'info' | 'records' | 'review' | 'agent' | 'terminal' | ExtMode
+/** 확장이 낸 칸 (plugins/index.tsx의 railPane): ext:<확장 id>. 다시 열 때 기억하지 않는다 */
+export type ExtMode = `ext:${string}`
+export const isExtMode = (x: string): x is ExtMode => x.startsWith('ext:')
 /** 레일에 버튼이 있는 칸 (터미널은 없다) */
-const isSlot = (x: string): x is RightMode => x === 'info' || x === 'records' || x === 'review' || x === 'agent'
+const isSlot = (x: string): x is RightMode => x === 'info' || x === 'records' || x === 'review' || x === 'agent' || isExtMode(x)
 export const normalizeRightMode = (value: string): RightMode => value === 'info' ? 'info' : 'records'
 const MODE_KEY = 'rw-right-mode'
 const mode = tiny<RightMode>(normalizeRightMode(store.get<string>(MODE_KEY, 'info')))
 /** 에이전트 · 터미널 탭은 기억하지 않는다: 다시 열면 정보나 기록에서 시작한다(예전 패널도 닫힌 채 시작했다) */
 export function setRightMode(m: RightMode) { mode.set(m); if (m === 'info' || m === 'records') store.set(MODE_KEY, m) }
-export const useRightMode = () => useSyncExternalStore(mode.subscribe, mode.get)
+export const useRightMode = () => useSyncExternalStore(mode.subscribe, mode.get, mode.get)
 /** 터미널 갈래에서 나간다: 마지막에 본 정보 · 기록으로. 터미널 갈래에는 갈래 아이콘 줄이 없어 닫기 단추(TerminalPane.tsx의 SideTerminalClose)가 부른다 */
 export const leaveTerminal = () => setRightMode(normalizeRightMode(store.get<string>(MODE_KEY, 'info')))
 /** 지금 고른 갈래 (OPEN_RIGHT를 듣는 쪽이 읽는다) */
@@ -41,14 +44,14 @@ export const rightModeNow = () => mode.get()
 /** 지금 화면의 오른쪽 사이드바가 가진 칸 (열려 있는 사이드바가 알린다. 닫혀 있으면 null이고 오른쪽 레일은 화면 종류의 기본 칸을 쓴다) */
 const slots = tiny<string>('')
 export function publishRightSlots(next: RightMode[] | null) { slots.set(next ? next.join(',') : '') }
-export const useRightSlots = (): RightMode[] | null => { const s = useSyncExternalStore(slots.subscribe, slots.get); return s ? s.split(',').filter(isSlot) : null }
+export const useRightSlots = (): RightMode[] | null => { const s = useSyncExternalStore(slots.subscribe, slots.get, slots.get); return s ? s.split(',').filter(isSlot) : null }
 /** 지금 화면에 열린 것의 기록 중 내 차례 수: 오른쪽 레일 기록 버튼의 주황 배지 (11/30, 지금은 PDF 화면이 알린다) */
 const recordsTurn = tiny<number>(0)
-export const useRecordsTurn = () => useSyncExternalStore(recordsTurn.subscribe, recordsTurn.get)
+export const useRecordsTurn = () => useSyncExternalStore(recordsTurn.subscribe, recordsTurn.get, recordsTurn.get)
 export function useRecordsTurnOwner(n: number) { useEffect(() => { recordsTurn.set(n); return () => recordsTurn.set(0) }, [n]) }
 /** 사이드바는 열려 있지만 보일 것이 없다 (논문 목록에서 아무것도 고르지 않았을 때): 오른쪽 레일이 어느 칸에도 불을 켜지 않는다 */
 const hidden = tiny<boolean>(false)
-export const useRightHidden = () => useSyncExternalStore(hidden.subscribe, hidden.get)
+export const useRightHidden = () => useSyncExternalStore(hidden.subscribe, hidden.get, hidden.get)
 export const rightHiddenNow = () => hidden.get()
 export function useRightHiddenOwner(v: boolean) { useEffect(() => { hidden.set(v); return () => hidden.set(false) }, [v]) }
 /** 열려 있는 동안 자기 칸을 알린다. null이면 알리지 않는다(바깥 화면이 대신 알릴 때) */
@@ -128,7 +131,7 @@ export function publishPageToc(next: NoteToc | null) {
 }
 const tocNow = () => toc.get() ?? pageToc.get()
 const onToc = (f: () => void) => { const a = toc.subscribe(f), b = pageToc.subscribe(f); return () => { a(); b() } }
-export const useNoteToc = () => useSyncExternalStore(onToc, tocNow)
+export const useNoteToc = () => useSyncExternalStore(onToc, tocNow, tocNow)
 /** 왼쪽 사이드바를 「목차」 탭으로 (논문 PDF 머리줄의 목차 단추, 11/9 22:50 시안 11절). SideTabs가 듣는다 */
 export const SHOW_SIDE_TOC = 'rw:show-side-toc'
 export const showSideToc = () => window.dispatchEvent(new Event(SHOW_SIDE_TOC))
@@ -147,10 +150,10 @@ export function latexSections(text: string): (NoteSection & { line: number })[] 
 /** 줄 번호가 든 절 */
 export const sectionAtLine = (secs: { line: number }[], line: number) => secs.reduce((cur, s, i) => (s.line <= line ? i : cur), -1)
 
-// ---------- 왼쪽 사이드바 「파일」 탭의 파일 나무 ----------
+// ---------- 왼쪽 사이드바 「파일」 보기의 파일 나무 ----------
 
 /**
- * 왼쪽 사이드바는 「프로젝트 · 파일 · 목차」 세 탭이다(10/28 시안 6절, 10/29 결정). 파일 나무는 「파일」 탭 한 곳에만 있고,
+ * 파일 나무는 왼쪽 사이드바 한 곳에만 있고(10/29 결정, 머리줄 ⋯ › 「파일」로 연다: 11/30, SectionToc.tsx),
  * 저장소 쪽 가운데에는 연 파일만 보인다. 나무에서 파일을 누르면 저장소 쪽을 열고 그 파일을 탭으로 연다.
  * 사이드바가 접혀 있으면(sides 0) 저장소 쪽이 나무를 본문 왼쪽에 그린다.
  */
@@ -163,7 +166,7 @@ const repoWant = tiny<{ rid: string; path: string; n: number } | null>(null)
 export const useRepoOpen = () => useSyncExternalStore(repoOpen.subscribe, repoOpen.get)
 /** 목차 탭을 가진 사이드바가 화면에 있는 동안 (SideTabs가 부른다) */
 export function sideMounted() { sides.set(sides.get() + 1); return () => sides.set(sides.get() - 1) }
-export const useSideShown = () => useSyncExternalStore(sides.subscribe, sides.get) > 0
+export const useSideShown = () => useSyncExternalStore(sides.subscribe, sides.get, sides.get) > 0
 export const useRepoCurrent = () => useSyncExternalStore(repoCurrent.subscribe, repoCurrent.get)
 export const useRepoWant = () => useSyncExternalStore(repoWant.subscribe, repoWant.get)
 /** 저장소 쪽: 열려 있는 동안 켜 두고, 지금 보이는 파일을 알린다 */

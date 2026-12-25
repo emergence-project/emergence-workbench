@@ -1,9 +1,10 @@
-// 파일 하나의 이력 (11/8 15:16 논의 → 11/16 「시안은 다 추천대로」, 시안 N7ik 2절 ③′ 이력 보기).
+// 파일 하나의 이력 (11/8 15:16 논의 → 11/16 「시안은 다 추천대로」, 시안 N7ik 2절 ③′ 버전 기록).
 // 노트 머리줄의 시계를 켜면 오른쪽 사이드바가 그 노트 파일을 고친 커밋 목록이 되고, 하나(또는 둘)를 고르면 그 사이 git diff를 본문에 겹친다.
 // 재료는 git 기록뿐이다: 작성자 파일을 따로 두지 않는다. 에이전트 저장은 #419부터 에이전트 이름으로 커밋된다(agentCommit.ts).
 import fs from 'node:fs'
 import path from 'node:path'
 import { git, gitBuffer, GIT_TIMEOUT } from './git.js'
+import { BLOCK_KINDS, blockHead, blockKindName, matchBlock, parseNoteBlocks, type BlockMark } from '@rw/core'
 import { locate } from './pathsync.js'
 import type { FileChange, FileChangePlace, FileCommit, FileHistory, FileLastChange, FileVersions } from '@rw/core/contract/history'
 
@@ -107,8 +108,47 @@ export function yamlEntryLines(key: string): EntryLines {
   }
 }
 
-/** 이 파일(저장소 안 상대 경로)을 고친 커밋, 최근이 위. 이름을 바꾼 것도 따라간다. git이 아니면 빈 목록 */
-export async function fileHistory(root: string, rel: string): Promise<FileHistory> {
+/** 인용 표시를 뗀 블록의 한 줄. 첫 줄이면 제목(없으면 종류) */
+const blockLine = (line: string) => {
+  const text = line.replace(/^ {0,3}>[ \t]?/, '')
+  const head = blockHead(text)
+  return head ? head.title || blockKindName(head.kind) : text
+}
+
+/** git log -L이 낸 그 블록의 diff에서 늘고 준 줄 수와 바뀐 첫 줄. 만든 커밋이면 제목 다음의 글을 보인다 */
+function blockChange(diff: string): FileChange {
+  const lines = diff.slice(Math.max(0, diff.search(/^@@ /m))).split('\n').filter((l) => !l.startsWith('@@'))
+  const of = (mark: string) => lines.filter((l) => l.startsWith(mark)).map((l) => l.slice(1))
+  const plus = of('+'), minus = of('-')
+  const head = lines.map((l) => blockHead(l.slice(1).replace(/^ {0,3}>[ \t]?/, ''))).find((h) => h)
+  const kind = !minus.length ? 'add' : !plus.length ? 'del' : 'edit'
+  const shown = (plus.length ? plus : minus).filter((l) => blockLine(l).trim())
+  const made = kind === 'add' && plus.length === lines.filter(Boolean).length
+  return { added: plus.length, removed: minus.length, more: 0, places: [{ where: 'section', section: head ? blockKindName(head.kind) : '', kind, text: snippet(blockLine(shown[made && shown.length > 1 ? 1 : 0] ?? '')) }] }
+}
+
+/** 그 블록의 줄을 고친 커밋과 그 diff (git log -L이 줄을 따라 거슬러 간다). HEAD에 그 블록이 없으면 null */
+async function blockCommits(root: string, rel: string, mark: BlockMark): Promise<Map<string, FileChange> | null> {
+  const head = await textAt(root, 'HEAD', rel)
+  const b = matchBlock(parseNoteBlocks(head), mark)
+  if (!b) return null
+  const line = (at: number) => head.slice(0, at).split('\n').length
+  const out = await git(root, ['log', `-n${MAX}`, `-L${line(b.from)},${line(b.to)}:./${rel}`, '--no-ext-diff', '--no-color', `--format=${SEP}%H%x00`], { timeout: GIT_TIMEOUT.remote })
+  return new Map(out.split(SEP).filter((x) => x.trim()).map((x) => { const [hash = '', diff = ''] = x.split('\0'); return [hash.trim(), blockChange(diff)] }))
+}
+
+/** 주소의 n · kind · title · label → 블록. 없거나 틀리면 undefined */
+export function blockMarkOf(q: { n?: string; kind?: string; title?: string; label?: string }): BlockMark | undefined {
+  const kind = BLOCK_KINDS.find((k) => k === q.kind), n = Number(q.n)
+  return kind && Number.isInteger(n) && n >= 0 ? { n, kind, title: q.title ?? '', ...(q.label && { label: q.label }) } : undefined
+}
+
+/** 이 파일(저장소 안 상대 경로)을 고친 커밋, 최근이 위. 이름을 바꾼 것도 따라간다. git이 아니면 빈 목록. block을 주면 그 블록을 고친 것만 */
+export async function fileHistory(root: string, rel: string, block?: BlockMark): Promise<FileHistory> {
+  if (block) {
+    const [{ commits }, at] = await Promise.all([fileHistory(root, rel), blockCommits(root, rel, block)])
+    return { commits: at ? commits.flatMap((c) => { const change = at.get(c.hash); return change ? [{ ...c, change }] : [] }) : [] }
+  }
   let prefix = ''
   try { const at = await locate(root); prefix = at.rel ? `${at.rel}/` : '' } catch { return { commits: [] } }
   const out = await git(root, ['log', '--follow', `-n${MAX}`, `--format=${SEP}%H%x09%h%x09%cI%x09%an%x09%ae%x09%s%x09%b%x00`, '--name-only', '--', rel], { timeout: GIT_TIMEOUT.remote }).catch(() => '')
@@ -127,7 +167,7 @@ export async function fileHistory(root: string, rel: string): Promise<FileHistor
 }
 
 /** 그 커밋 때의 파일 글. 없던 파일이면 '' */
-async function textAt(root: string, rev: string, rel: string): Promise<string> {
+export async function textAt(root: string, rev: string, rel: string): Promise<string> {
   return gitBuffer(root, ['show', `${rev}:./${rel}`], { timeout: GIT_TIMEOUT.remote }).then((b) => b.toString('utf8')).catch(() => '')
 }
 

@@ -6,9 +6,13 @@
 .ie-title .sp { flex: 1; }
 .ie-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-strong); }
 .ie-fail { margin: var(--sp-1) var(--sp-2); font-size: var(--fs-xs); }
+.ie-count { flex: none; }
+.ie-bundle { border-top: 1px solid var(--line-strong); }
+.ie-bundle .ie-hunk { margin-left: var(--sp-3); }
 .ie-hunk { padding: var(--sp-1) var(--sp-2) var(--sp-2); border-top: 1px solid var(--line); font-size: var(--fs-sm); }
 .ie-head { display: flex; align-items: center; gap: 2px; min-height: 24px; }
 .ie-head .sp { flex: 1; }
+.ie-source { margin: 0; font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .ie-sec { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); }
 .ie-base { color: var(--text-2); padding-left: var(--sp-2); border-left: 2px solid var(--line); }
 .ie-cur { margin-top: var(--sp-1); padding-left: var(--sp-2); border-left: 2px solid var(--text-3); }

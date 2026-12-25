@@ -29,3 +29,6 @@
 @import './parts/context-bar.css';
 @import './parts/look.css';
 @import './parts/widget-grid.css';
+@import './parts/clamp.css';
+@import './parts/facts.css';
+@import './parts/link-chip.css';

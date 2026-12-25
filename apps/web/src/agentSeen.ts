@@ -17,9 +17,12 @@ const KEY = 'rw-agent-seen'
 const MAX = 400
 export type Seen = { since: string; ids: Record<string, string> }
 
-/** 순수 판단: 보관하지 않은 끝난 대화가 마지막으로 본 뒤에 바뀌었는가 (백그라운드 명령이 도는 대화는 아직 끝나지 않은 것) */
-export const isUnseenIn = (seen: Seen, c: Pick<ChatRow, 'id' | 'state' | 'archived' | 'updated' | 'tasks'>) =>
-  !c.archived && c.state === 'idle' && !c.tasks && c.updated > (seen.ids[c.id] ?? seen.since)
+/**
+ * 순수 판단: 보관하지 않은 끝난 대화가 마지막으로 본 뒤에 바뀌었는가 (백그라운드 명령이 도는 대화는 아직 끝나지 않은 것).
+ * 열어 보지 않은 주 대화는 끝난 일이 아니라 시작 전이다: 둘러본 프로젝트마다 주황 점이 늘지 않게 뺀다 (12/15)
+ */
+export const isUnseenIn = (seen: Seen, c: Pick<ChatRow, 'id' | 'state' | 'archived' | 'updated' | 'tasks'> & Partial<Pick<ChatRow, 'unopened'>>) =>
+  !c.archived && !c.unopened && c.state === 'idle' && !c.tasks && c.updated > (seen.ids[c.id] ?? seen.since)
 
 /** 순수 기록: 이 대화를 updated 시각까지 봤다 (오래된 것부터 MAX개를 넘으면 버린다) */
 export function seenWith(seen: Seen, id: string, updated: string): Seen {

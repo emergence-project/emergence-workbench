@@ -15,7 +15,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', () => ({
     close: () => undefined,
   }),
 }))
-vi.mock('./agentSandbox.js', () => ({ sandboxForRun: async () => undefined }))
+vi.mock('./agentSandbox.js', () => ({ readRules: () => [], sandboxForRun: async () => undefined }))
 vi.mock('./agentExtras.js', () => ({ userConnectors: () => ({}), skillsPluginDir: () => null }))
 vi.mock('./agentSpend.js', () => ({ noteClaudeSpend: () => undefined }))
 

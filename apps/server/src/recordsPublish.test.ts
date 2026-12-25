@@ -6,6 +6,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { publishPaths } from './pathsync.js'
 import { buildApp } from './app.js'
+import { problemWriter } from './problemWriter.testkit.js'
 
 let tmp: string
 beforeAll(() => { tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-recpub-')) })
@@ -196,8 +197,11 @@ describe('기록을 쓰면 저절로 올린다 (recordsAutoPublishMs)', () => {
     try {
       const id = (await app.inject({ method: 'POST', url: '/api/researches', payload: { path: mac, createWorkbench: true } })).json().id
       const R = `/api/researches/${id}/problems`
-      const made = await app.inject({ method: 'POST', url: R, payload: { question: 'Is the flow on GitHub?', if_yes: '예이면의 한 문장', if_no: '아니오이면의 한 문장', reader: '독자' } })
+      // 앱은 흐름을 읽기만 한다 (명세 113). `pnpm agent:problem`이나 옛 판이 쓴 흐름 파일은 다음 쓰기 요청과 함께 올라간다
+      const flows = problemWriter(mac), touch = async () => { expect((await app.inject({ method: 'POST', url: `/api/researches/${id}/changes/seen`, payload: {} })).statusCode).toBe(200) }
+      const made = await flows.inject({ method: 'POST', url: R, payload: { question: 'Is the flow on GitHub?', if_yes: '예이면의 한 문장', if_no: '아니오이면의 한 문장', reader: '독자' } })
       expect(made.statusCode).toBe(200)
+      await touch()
       const flow = made.json().problem as { id: string; hash: string }
       const dir = `workbench/problems/${flow.id}`
       // 흐름 파일은 기록 탭의 "안 올린 기록"에 세지 않는다
@@ -211,8 +215,9 @@ describe('기록을 쓰면 저절로 올린다 (recordsAutoPublishMs)', () => {
       expect(read(cloud, `${dir}/problem.yaml`)).toContain('예이면의 한 문장')
       write(cloud, `${dir}/a.yaml`, 'format: 1\nmethod: 클라우드에서 더한 후보\nstate: candidate\nby: codex\ncreated: 2026-11-13T10:00\n')
       g(cloud, 'add', '.'); g(cloud, 'commit', '-qm', 'cloud attempt'); g(cloud, 'push', '-q')
-      expect((await app.inject({ method: 'POST', url: `${R}/${flow.id}/open`, payload: { baseHash: flow.hash } })).statusCode).toBe(200)
-      expect((await app.inject({ method: 'POST', url: `${R}/${flow.id}/claims`, payload: { statement: '맥에서 세운 주장', side: 'for_yes' } })).statusCode).toBe(200)
+      expect((await flows.inject({ method: 'POST', url: `${R}/${flow.id}/open`, payload: { baseHash: flow.hash } })).statusCode).toBe(200)
+      expect((await flows.inject({ method: 'POST', url: `${R}/${flow.id}/claims`, payload: { statement: '맥에서 세운 주장', side: 'for_yes' } })).statusCode).toBe(200)
+      await touch()
       await until(() => show(`${dir}/1.yaml`).includes('맥에서 세운 주장'))
       expect(show(`${dir}/a.yaml`)).toContain('클라우드에서 더한 후보')
       expect(show(`${dir}/problem.yaml`)).toMatch(/opened:/)
@@ -257,7 +262,7 @@ describe('기록을 쓰면 저절로 올린다 (recordsAutoPublishMs)', () => {
       expect((await app.inject({ method: 'GET', url: `/api/researches/${id}/records/publish` })).json()).toEqual({ autoPublish: false, delay: null, last: null })
       expect(g(remote, 'log', '--format=%s', '-n', '1', 'main')).toBe('init')
       // 「지금 올리기」는 기록만 올린다: 흐름 파일은 저절로 올리기가 켜져 있을 때만 함께 올린다
-      expect((await app.inject({ method: 'POST', url: `/api/researches/${id}/problems`, payload: { question: 'Stays here?' } })).statusCode).toBe(200)
+      expect((await problemWriter(mac).inject({ method: 'POST', url: `/api/researches/${id}/problems`, payload: { question: 'Stays here?' } })).statusCode).toBe(200)
       expect((await app.inject({ method: 'POST', url: `/api/researches/${id}/records/publish` })).statusCode).toBe(200)
       expect(g(remote, 'log', '--format=%s', '-n', '1', 'main')).toBe('Add comments from the research workspace app')
       expect(g(remote, 'ls-tree', '-r', '--name-only', 'main').split('\n').filter((f) => f.includes('problems/'))).toEqual([])

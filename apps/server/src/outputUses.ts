@@ -4,19 +4,22 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
+import { OUTPUT_IN_TEXT, type OutputTaskState } from '@rw/core'
 import { LIBRARY_SCOPE } from '@rw/core/contract/figures'
 import type { OutputUse } from '@rw/core/contract/outputs'
+import type { Task } from '@rw/core/contract/tasks'
 import { FIGURES_DIR, fromOf, kindOf, listFigures, readMeta } from './figures.js'
-import { listNotes } from './noteList.js'
+import { noteBodies } from './noteList.js'
 import { t } from './i18n.js'
+import { statStamp } from './readCache.js'
 import type { Registry } from './registry.js'
+import { runOuts } from './taskRuns.js'
+import { scanTasks, TASKS_DIR } from './tasks.js'
 import type { Workbench } from './workbench.js'
 
 /** 공용 그림으로 가져온 쓰임을 셀 곳 (명세 51 B): 등록부와 이 작업물들의 프로젝트. 없으면 세지 않는다 */
 export interface OutputLibrary { registry: Registry; rid: string }
 
-/** 글 속 작업물 경로: outputs/<날짜>-<이름> (저장소 기준 workbench/outputs/…, 노트 폴더에서의 ../../outputs/…도 같은 꼴) */
-const IN_TEXT = /(?:^|[^A-Za-z0-9_-])outputs\/(\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*)/g
 /** 시도 파일 이름 (흐름 파일 problem.yaml은 뺀다) */
 const ATTEMPT_FILE = /^([a-z][a-z0-9]{0,11})\.yaml$/
 /** 시도의 files 한 줄이 가리키는 작업물 (절 표시 #…는 뗀다) */
@@ -30,13 +33,15 @@ function push(map: Map<string, OutputUse[]>, id: string, use: OutputUse) {
   map.set(id, list)
 }
 
-/** 노트 본문에 경로가 나오는 작업물 */
-function fromNotes(wb: Workbench, ids: Set<string>, map: Map<string, OutputUse[]>) {
-  for (const n of listNotes(wb, true)) {
-    let text: string
-    try { text = fs.readFileSync(path.join(wb.repo, n.file), 'utf8') } catch { continue }
+/**
+ * 노트 본문에 경로가 나오는 작업물 (최근에 고친 노트부터). 본문은 노트 목록이 읽은 것을 그대로 쓴다: 같은 파일을 다시 읽지 않는다.
+ * fresh가 아니면 노트 목록의 캐시(noteList.ts: 프로젝트가 바뀌면 다시 읽는다)를 쓴다
+ */
+function fromNotes(wb: Workbench, ids: Set<string>, map: Map<string, OutputUse[]>, fresh: boolean) {
+  const notes = noteBodies(wb, fresh).sort((a, b) => b.row.mtime - a.row.mtime || a.row.title.localeCompare(b.row.title))
+  for (const { row: n, body: text } of notes) {
     if (!text.includes('outputs/')) continue
-    for (const m of text.matchAll(IN_TEXT)) {
+    for (const m of text.matchAll(OUTPUT_IN_TEXT)) {
       if (ids.has(m[1]!)) push(map, m[1]!, { kind: 'note', label: t(`노트 「${short(n.title, 24)}」`, `Note "${short(n.title, 24)}"`), ref: n.file })
     }
   }
@@ -94,12 +99,68 @@ function fromSharedFigures(lib: OutputLibrary, ids: Set<string>, map: Map<string
   }
 }
 
-/** 작업물 id → 근거로 쓰는 곳 (없으면 키가 없다). lib가 있으면 공용 그림으로 가져와 쓰는 노트도 센다 */
-export function outputUses(wb: Workbench, ids: Set<string>, lib?: OutputLibrary): Map<string, OutputUse[]> {
+/** 작업이 어디까지 왔나. 읽지 못하는 작업은 진행 중으로 본다: 모르면 막는 쪽이 안전하다 */
+function taskStateOf(x: Task): OutputTaskState {
+  if (x.readOnly) return 'open'
+  const closed = x.v2?.closed?.kind
+  if (closed) return closed === 'done' ? 'done' : 'closed'
+  return x.v2 ? (x.v2.status.top === 'done' ? 'done' : 'open') : x.state === 'done' ? 'done' : x.state === 'stopped' ? 'closed' : 'open'
+}
+
+/** 작업 하나가 가리키는 것: 작업의 outputs와 실행 기록의 out (작업물 id 또는 경로, 적힌 그대로) */
+interface TaskRefs { id: string; title: string; state: OutputTaskState; refs: string[] }
+
+/** 작업 폴더의 도장: 작업 파일과 실행 기록의 이름 · 고친 때 · 크기. 내용은 읽지 않는다 */
+function tasksStamp(wb: Workbench): string {
+  const dir = path.join(wb.root, TASKS_DIR)
+  let names: string[]
+  try { names = fs.readdirSync(dir) } catch { return 'missing' }
+  return names.filter((n) => n.endsWith('.md') || n.endsWith('.runs.jsonl')).sort().map((n) => {
+    try { return `${n}:${statStamp(fs.lstatSync(path.join(dir, n)))}` } catch { return `${n}:missing` }
+  }).join('\n')
+}
+
+const taskCache = new WeakMap<Workbench, { stamp: string; tasks: TaskRefs[] }>()
+/**
+ * 작업마다 가리키는 것 (최근에 고친 작업부터). 작업물 목록 · 받은편지함이 읽을 때마다 부르므로,
+ * 작업 폴더의 도장이 같으면 지난번 것을 쓴다: 작업 파일과 실행 기록을 다시 읽지 않는다. fresh면 도장이 같아도 새로 읽는다
+ */
+function taskRefs(wb: Workbench, fresh: boolean): TaskRefs[] {
+  // 도장을 먼저 보고 읽는다: 읽는 사이에 바뀌면 다음에 다시 읽는다
+  const stamp = tasksStamp(wb)
+  const hit = taskCache.get(wb)
+  if (!fresh && hit?.stamp === stamp) return hit.tasks
+  const tasks = [...scanTasks(wb).tasks].sort((a, b) => b.mtime - a.mtime || a.id.localeCompare(b.id))
+    .map((x): TaskRefs => ({ id: x.id, title: x.title, state: taskStateOf(x), refs: [...x.outputs, ...runOuts(wb, x.id)] }))
+  taskCache.set(wb, { stamp, tasks })
+  return tasks
+}
+
+/**
+ * 작업의 outputs와 실행 기록의 out이 가리키는 작업물 (명세 114 결정 5). 최근에 고친 작업부터:
+ * 최근 목록의 한 줄이 첫 작업을 적는다 (outputGroups.ts의 taskUseOf). 묶음은 여럿이 쓰면 공통에 둔다 (groupByTask)
+ */
+function fromTasks(wb: Workbench, ids: Set<string>, map: Map<string, OutputUse[]>, fresh: boolean) {
+  for (const x of taskRefs(wb, fresh)) {
+    for (const raw of x.refs) {
+      const ref = raw.trim()
+      const id = ids.has(ref) ? ref : IN_FILES.exec(ref.split('#')[0]!.trim().replace(/^\.\//, ''))?.[1]
+      if (id && ids.has(id)) push(map, id, { kind: 'task', label: t(`작업 「${short(x.title, 24)}」`, `Task "${short(x.title, 24)}"`), ref: x.id, task: x.state })
+    }
+  }
+}
+
+/**
+ * 작업물 id → 가리키는 곳 (없으면 키가 없다). lib가 있으면 공용 그림으로 가져와 쓰는 노트도 센다.
+ * fresh(기본): 노트와 작업을 새로 읽는다. 보관 · 삭제의 잠금처럼 틀리면 안 되는 판정에 쓴다.
+ * fresh가 아니면 노트 목록의 캐시와 작업 폴더의 도장을 쓴다: 읽기만 하는 목록 · 받은편지함
+ */
+export function outputUses(wb: Workbench, ids: Set<string>, lib?: OutputLibrary, fresh = true): Map<string, OutputUse[]> {
   const map = new Map<string, OutputUse[]>()
   if (!ids.size) return map
-  fromNotes(wb, ids, map)
+  fromNotes(wb, ids, map, fresh)
   fromAttempts(wb, ids, map)
+  fromTasks(wb, ids, map, fresh)
   if (lib) fromSharedFigures(lib, ids, map)
   return map
 }

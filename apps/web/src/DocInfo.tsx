@@ -87,7 +87,7 @@ export function InfoActs({ children }: { children: ReactNode }) {
 
 /**
  * 「고친 때」의 값 (11/30 「화면 결정 모음」 8e): 그 파일의 마지막 커밋(쓴 날짜 · 누가)과, 커밋하지 않은 고침이 있으면 「올리기 전 고침 있음」.
- * 에이전트는 이름(Claude · Codex …), 사람은 「나」(이력 보기와 같게). 읽지 못했거나 git이 아니면 undefined라 칸이 숨는다
+ * 에이전트는 이름(Claude · Codex …), 사람은 「나」(버전 기록과 같게). 읽지 못했거나 git이 아니면 undefined라 칸이 숨는다
  */
 export function lastChangeText(last: FileLastChange | null | undefined): ReactNode {
   if (!last || (!last.commit && !last.uncommitted)) return undefined

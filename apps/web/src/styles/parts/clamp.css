@@ -1,0 +1,5 @@
+/* 긴 글 접기 (parts/Clamp.tsx, 12/14): --clamp-lines 줄 높이까지만 보이고, 잘렸으면 아래 한 줄을 흐리게 한다(마스크는 알파만 쓴다: 색 토큰은 불투명이면 무엇이든 같다). 펼치면 그대로 */
+.clamp { max-height: calc(var(--clamp-lines) * 1.55em); overflow: hidden; }
+.clamp.open { max-height: none; }
+.clamp.cut { mask-image: linear-gradient(to bottom, var(--text) calc(100% - 2.5em), transparent); -webkit-mask-image: linear-gradient(to bottom, var(--text) calc(100% - 2.5em), transparent); }
+.clamp + .wg-more { justify-self: start; }

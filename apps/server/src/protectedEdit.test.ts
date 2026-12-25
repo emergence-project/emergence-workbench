@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import Fastify from 'fastify'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { PROTECTED_LIST_FILE, protectedGroups, protectedPaths } from '@rw/core'
+import { askRules, PROTECTED_LIST_FILE, protectedGroups, protectedPaths } from '@rw/core'
 import { appFile } from './agentPaths.js'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
 import { editBody, listPathOf, protectedEditor } from './protectedEdit.js'
@@ -46,6 +46,46 @@ describe('보호 목록을 설정에서 고치기', () => {
     await expect(e.dismiss()).rejects.toThrow()
     open = false
     expect(await e.status()).toEqual({ edit: null })
+  })
+  it('읽지 못하는 설정은 바꾸지 않고 올리지 않는다', async () => {
+    for (const bad of [{ sandbox: true }, { sandbox: null }, { sandbox: [] }, { sandbox: { filesystem: { denyWrite: 'x' } } }, { permissions: { ask: 'x' } }]) {
+      open = false
+      let file = ''
+      const e = protectedEditor(tmp, { ...work(), async prepare(id) {
+        const r = await work().prepare(id)
+        file = path.join(r.dir, '.claude/settings.json')
+        fs.mkdirSync(path.dirname(file), { recursive: true })
+        fs.writeFileSync(file, JSON.stringify(bad))
+        return r
+      } }, { changed: async () => [PROTECTED_LIST_FILE] })
+      e.save(groups())
+      await e.idle()
+      const name = JSON.stringify(bad)
+      expect(submitted, name).toEqual([])
+      expect(fs.readFileSync(file, 'utf8')).toBe(name)
+      expect((await e.status()).edit, name).toMatchObject({ state: 'failed', error: expect.stringContaining('settings.json') })
+      await e.dismiss()
+    }
+  })
+  it('묻기 규칙과 셸 쓰기 막기를 고친 목록에 함께 맞추고, 목록에서 만들지 않은 줄은 둔다 (12/25)', async () => {
+    const e = protectedEditor(tmp, {
+      ...work(),
+      async prepare(id) {
+        const r = await work().prepare(id), was = protectedPaths(md)
+        fs.mkdirSync(path.join(r.dir, '.claude'), { recursive: true })
+        fs.writeFileSync(path.join(r.dir, '.claude/settings.json'), JSON.stringify({ permissions: { allow: ['Read'], ask: [...askRules(was), 'Bash(git push *)', 'Edit(/by-hand)'] }, sandbox: { enabled: true, filesystem: { allowWrite: ['x'], denyWrite: [...was.map((p) => p.replace(/\/$/, '')), 'by-hand'] } } }))
+        return r
+      },
+      async submit(dir) { submitted.push(fs.readFileSync(path.join(dir, '.claude/settings.json'), 'utf8')); return { number: 1, url: 'https://example.com/1', created: true } },
+    }, { changed: async () => [PROTECTED_LIST_FILE, '.claude/settings.json'] })
+    const OFF = '.agents/forms/spec.md', next = groups().map((g) => g.filter((p) => p !== OFF))
+    expect(e.save(next).edit).toMatchObject({ added: [NEW], removed: [OFF] })
+    await e.idle()
+    const s = JSON.parse(submitted[0]!), now = next.flat()
+    expect(s.permissions).toEqual({ allow: ['Read'], ask: [...askRules(now), 'Bash(git push *)', 'Edit(/by-hand)'] })
+    expect(s.sandbox).toEqual({ enabled: true, filesystem: { allowWrite: ['x'], denyWrite: [...now.map((p) => p.replace(/\/$/, '')), 'by-hand'] } })
+    expect(submitted[0]).toContain(`Edit(/${NEW})`)
+    expect(submitted[0]).not.toContain(OFF)
   })
   it('main의 목록이 다르면 올리지 않고, 치운 뒤 다시 고칠 수 있다', async () => {
     open = false

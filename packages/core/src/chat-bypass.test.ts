@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { inTemp, neverBypass, neverBypassBoxed, writesFiles } from './chat-bypass.js'
+import { withRealTemp } from './chat-shell.js'
 
 describe('중앙 대화의 우회: 허락해도 돌리지 않는 명령', () => {
   it('허락하면 돌릴 수 있는 명령', () => {
@@ -164,7 +165,8 @@ describe('writesFiles', () => {
   it('does not throw on thousands of nested quotes', () => {
     const deep = `${'echo "$('.repeat(5000)}ls${')"'.repeat(5000)}`
     expect(neverBypass(deep)).toBeUndefined()
-    expect(writesFiles(deep)).toBe(false)
+    // (따옴표의 짝을 따라가는 깊이를 넘어 다 읽지 못한 글이다: 쓰는 것으로 본다, 명세 128)
+    expect(writesFiles(deep)).toBe(true)
   })
   it('sees writes inside awk and perl code', () => {
     for (const c of [`awk 'BEGIN{print "x" > "app.ts"}'`, `awk '{print >> "out.txt"}' a`, `perl -e 'open(F, ">app.ts")'`]) expect(writesFiles(c), c).toBe(true)
@@ -192,5 +194,47 @@ describe('격리가 걸린 대화의 목록 (neverBypassBoxed, 12/2)', () => {
     expect(neverBypassBoxed('git branch -D main')).toBe('delete-main')
     // 한 번 부른 뒤에도 보통 목록은 그대로다
     expect(neverBypass('rm -rf build')).toBe('rm-outside-temp')
+  })
+})
+
+// 명세 125: 임시 폴더의 사본으로 작업 파일 형식 검사를 돌리게, 임시 폴더 안의 workbench/ 는 연구 저장소로 보지 않는다
+describe('임시 폴더 안의 workbench/', () => {
+  const T = '/private/tmp/check-1'
+  it('사본을 만드는 명령은 막지 않는다', () => {
+    for (const c of [
+      `mkdir -p ${T}/workbench/tasks`, `cp workbench/tasks/a.md ${T}/workbench/tasks/a.md`, `cp -R workbench ${T}/workbench`,
+      `echo x > ${T}/workbench/tasks/a.md`, `git show main:workbench/tasks/a.md > ${T}/workbench/tasks/a.md`, `rm -rf ${T}/workbench`, `echo x | tee ${T}/workbench/a.md`,
+      `mkdir -p ${T}/workbench/tasks && cp workbench/tasks/a.md ${T}/workbench/tasks/ && pnpm agent:check-tasks ${T}/workbench`,
+      `mkdir -p ${T}/workbench; cp -R workbench/tasks ${T}/workbench/`,
+    ]) { expect(neverBypass(c), c).toBeUndefined(); expect(neverBypassBoxed(c), c).toBeUndefined() }
+  })
+  it('저장소 · 상대 경로 · 어디인지 모르는 경로는 전처럼 막는다', () => {
+    for (const c of [
+      'cp a.md workbench/tasks/a.md', 'mkdir -p /repo/workbench/tasks', `cd ${T} && cp a.md workbench/a.md`, `cp a.md ${T}/../../../repo/workbench/a.md`, `cp a.md ${T}/$X/workbench/a.md`,
+      `cp a.md ${T}/*/workbench/a.md`, `cp a.md ${T}/{a,b}/workbench/a.md`, `mv workbench/a.md ${T}/workbench/a.md`, `rm ${T}/workbench/a.md workbench/a.md`,
+      // 격리 안의 $TMPDIR 는 서버가 아는 값과 다르다: 링크를 확인할 수 없다 (독립 검토)
+      'mkdir -p "$TMPDIR/r/workbench/tasks"', 'echo x > ${TMPDIR}/r/workbench/a', 'TMPDIR=/repo; cp a.md "$TMPDIR/x/workbench/a.md"', `echo x > ${T}/workbench/a.md > workbench/a.md`, `cp -t /repo/workbench a.md ${T}/workbench/b.md`,
+      `cp --target-directory=/repo/workbench a.md ${T}/workbench/b.md`,
+    ]) { expect(neverBypass(c), c).toBe('workbench-write'); expect(neverBypassBoxed(c), c).toBe('workbench-write') }
+  })
+  it('같은 줄에서 링크를 만들 수 있으면 막는다', () => {
+    for (const c of [
+      `ln -s /repo ${T}/l && cp a.md ${T}/l/workbench/a.md`, `ln -s /repo ${T}/l; echo x > ${T}/l/workbench/a.md`, `"ln" -s /repo ${T}/l && mkdir ${T}/l/workbench/a`, `l\\n -s /repo ${T}/l && touch ${T}/l/workbench/a`,
+      `ln -s /repo/workbench ${T}/workbench`, `cp -R /repo/links ${T}/l && cp a.md ${T}/l/workbench/a.md`, `cp -a /repo/l ${T}/l\ntouch ${T}/l/workbench/a`, `mv ~/l ${T}/l && touch ${T}/l/workbench/a`,
+      `tar xf a.tar -C ${T} && touch ${T}/l/workbench/a`, `python3 mk.py && touch ${T}/l/workbench/a`, `git clone x ${T}/l && touch ${T}/l/workbench/a`, `sh -c 'ln -s /repo ${T}/l; touch ${T}/l/workbench/a'`,
+      `echo a | xargs -I Z cp -R /repo/l ${T}/l/workbench/a`, `(ln -s /repo ${T}/l) & touch ${T}/l/workbench/a`, `echo "$(ln -s /repo ${T}/l)"; touch ${T}/l/workbench/a`, `a=ln; $a -s /repo ${T}/l; touch ${T}/l/workbench/a`,
+      `touch ${T}/l/workbench/a <(ln -s /repo ${T}/l)`, `for i in 1 2; do touch ${T}/l/workbench/a; ln -s /repo ${T}/l; done`,
+    ]) { expect(neverBypass(c), c).toBe('workbench-write'); expect(neverBypassBoxed(c), c).toBe('workbench-write') }
+  })
+  it('주석 속 따옴표 · 뒤에서 돌리기 · 파이프 · git 설정의 프로그램으로 링크가 먼저 생길 수 있으면 막는다 (독립 검토)', () => {
+    for (const c of [
+      `echo # '\nln -s /repo ${T}/l\ntouch ${T}/l/workbench/a # '`, `true # it's\nln -s /repo ${T}/l\ntouch ${T}/l/workbench/a # '`,
+      `ls -R /usr > /dev/null && touch ${T}/l/workbench/a & cp -R /repo/here ${T}/l`, `cat ${T}/fifo && touch ${T}/l/workbench/x & node mk.js`, `cp a ${T}/l/workbench/a | cp -R /repo/here ${T}/l`,
+      `git status && touch ${T}/l/workbench/a`, `git -C ${T}/r status && touch ${T}/l/workbench/a`, `>&! echo ln -s /repo ${T}/l; touch ${T}/l/workbench/a`, `>| echo ln -s /repo ${T}/l; touch ${T}/l/workbench/a`,
+    ]) { expect(neverBypass(c), c).toBe('workbench-write'); expect(neverBypassBoxed(c), c).toBe('workbench-write') }
+  })
+  it('임시 폴더에 있는 링크가 밖을 가리키면 막는다', () => {
+    expect(withRealTemp((p) => !p.includes('/l/'), () => neverBypass(`touch ${T}/l/workbench/a`))).toBe('workbench-write')
+    expect(withRealTemp((p) => !p.includes('/l/'), () => neverBypass(`touch ${T}/d/workbench/a`))).toBeUndefined()
   })
 })

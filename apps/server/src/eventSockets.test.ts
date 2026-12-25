@@ -33,6 +33,17 @@ describe('실시간 알림 연결', () => {
     expect(got).toEqual([])
   })
 
+  it('보내다 던지는 연결은 그 연결만 빼고, 나머지 연결에는 계속 보낸다 (안정성 검토 #20)', () => {
+    const got: string[] = []
+    const s = new EventSockets()
+    const broken = { readyState: 1, send: () => { throw new Error('closing') } }
+    const ok = { readyState: 1, send: (d: string) => { got.push(d) } }
+    s.add(broken, false); s.add(ok, false)
+    expect(() => s.send('x')).not.toThrow()
+    expect(got).toEqual(['x'])
+    expect(s.windows()).toBe(1)
+  })
+
   it('서버: 다른 컴퓨터의 앱 서버가 /api/events에 붙으면 알림을 그대로 받는다 (자기 창에 다시 알리려고)', async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-events-'))
     const dir = path.join(tmp, 'feedback')

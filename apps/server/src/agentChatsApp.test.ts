@@ -94,7 +94,7 @@ describe('앱 고치기 대화의 허락 규칙', () => {
     expect(judge(ctx({ write: 'read' }), `${W}app_merge`, {}).kind).toBe('deny')
   })
   it('연구 프로젝트는 읽기만 한다 (노트 · 기록 · 맡긴 일 · 일지 · 흐름 고치기를 막는다)', () => {
-    for (const tool of ['edit_note', 'add_record', 'add_task', 'report_task', 'add_journal', 'attempt_add']) expect(judge(ctx(), `${W}${tool}`, { project: 'p' }).kind).toBe('deny')
+    for (const tool of ['edit_note', 'add_record', 'add_task', 'report_task', 'add_journal']) expect(judge(ctx(), `${W}${tool}`, { project: 'p' }).kind).toBe('deny')
     expect(judge(ctx(), `${W}read_note`, { project: 'p' }).kind).toBe('allow')
     expect(judge(ctx(), 'Read', { file_path: `${repo}/CLAUDE.md` }).kind).toBe('allow')
     expect(judge(ctx(), 'Read', { file_path: '/etc/hosts' }).kind).toBe('ask')
@@ -360,7 +360,7 @@ describe('다른 앱 고치기 (11/20)', () => {
     expect(ciCovers('docs/ports/app-fix.md', wb)).toBe(false)
     expect(ciCovers('fixtures/a/README.md', wb)).toBe(true)
     expect(ciCovers('apps/web/src/about/project/edits.md', THIS_APP.ciPaths!)).toBe(true)
-    expect(ciCovers('docs/about/project/edits.md', THIS_APP.ciPaths!)).toBe(true)
+    expect(ciCovers('docs/about/common/edits.md', THIS_APP.ciPaths!)).toBe(true)
     // 명세 26: 12/12에 소개 고정을 풀어 app_submit이 이 앱의 소개 조각을 다시 적는다
     expect(THIS_APP.about).toBe(true)
     const q = ['code-space/app/', '.github/workflows/qcad-verify.yml']
@@ -441,14 +441,14 @@ describe('올리기 전 (11/20 토큰 아끼기)', () => {
     expect(aboutFragment(files, '흐름 고침', 501)).toEqual({ file: 'apps/web/src/about/prs/501.json', text: '["agents/app","project/flow"]\n' })
     expect(aboutFragment(files, '정리\n\n소개: 그대로 — 옮김', 501)).toBeUndefined()
     // 12/12 명세 26 PR 4: 절 파일은 docs/about/에 있다. 조각은 그대로 apps/web/src/about/prs/
-    expect(aboutFragment(['docs/about/project/edits.md', 'apps/web/src/about/principles/working-principles.md', 'docs/repo-format.md'], '고침', 502))
-      .toEqual({ file: 'apps/web/src/about/prs/502.json', text: '["principles/working-principles","project/edits"]\n' })
+    expect(aboutFragment(['docs/about/common/edits.md', 'apps/web/src/about/principles/working-principles.md', 'docs/repo-format.md'], '고침', 502))
+      .toEqual({ file: 'apps/web/src/about/prs/502.json', text: '["common/edits","principles/working-principles"]\n' })
     expect(aboutFragment(['apps/server/src/app.ts'], '', 501)).toBeUndefined()
   })
 })
 
 describe('작업 폴더 (실제 git)', () => {
-  it('origin/main에서 대화의 브랜치로 worktree를 만들고, 다시 부르면 그대로, 치우면 사라진다', async () => {
+  it('origin/main에서 대화의 브랜치로 clone을 만들고, 다시 부르면 그대로, 치우면 사라진다', async () => {
     const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-wt-'))
     const g = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).toString()
     const origin = path.join(tmp, 'origin.git')
@@ -479,7 +479,7 @@ describe('작업 폴더 (실제 git)', () => {
     const d = await w.diff!(a.dir)
     expect(d.map((x) => [x.file, x.added, x.removed])).toEqual([['README.md', 2, 1], ['src/new.ts', 2, 0]])
     expect(partsOfPatch(d[0]!.patch)).toEqual([{ old: 'app', new: 'app2\nmore' }])
-    // 되돌리기: 찍어 둔 모습으로 (고친 것 · 새 파일 · 지운 파일), 색인은 건드리지 않는다. 그 뒤에 커밋했으면 하지 않는다
+    // 되돌리기: 찍어 둔 모습으로 (고친 것 · 새 파일 · 지운 파일), 색인은 건드리지 않는다. 그 뒤에 커밋했으면 브랜치도 되돌린다 (appClone.test.ts)
     const snap = await w.snapshot!(a.dir)
     expect(await w.restore!(a.dir, snap)).toBe(0)
     fs.writeFileSync(path.join(a.dir, 'README.md'), 'changed\n')
@@ -492,8 +492,6 @@ describe('작업 폴더 (실제 git)', () => {
     expect(fs.existsSync(path.join(a.dir, 'src', 'later.ts'))).toBe(false)
     expect(g(a.dir, 'diff', '--cached', '--name-only').trim()).toBe('')
     expect(g(a.dir, 'ls-files', '--others', '--exclude-standard').trim()).toBe('src/new.ts')
-    g(a.dir, 'commit', '-am', 'later')
-    await expect(w.restore!(a.dir, snap)).rejects.toMatchObject({ status: 409 })
     await w.dispose(a.dir)
     expect(fs.existsSync(a.dir)).toBe(false)
     expect(g(root, 'worktree', 'list')).not.toContain(a.dir)

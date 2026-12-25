@@ -1,0 +1,100 @@
+// 작업 문서 화면(task-doc-*)을 찍으려고 예제 연구의 형식 2 쓰기를 켜고, 명세 107의 시안이 견주는 상태마다 작업을 하나씩 만든다.
+// 파일을 손으로 쓰지 않고 앱 서버에 에이전트의 보고 · 사용자의 판정을 보낸다: 지문과 상태가 진짜 길로 생긴다.
+// 스위치를 켜면 옛 형식 작업이 읽기 화면이 되므로 화면 목록 맨 끝에서만 부른다 (screens.mjs)
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+
+const WHO = { GIT_AUTHOR_NAME: 'Ada E. Example', GIT_AUTHOR_EMAIL: 'sample@example.org', GIT_COMMITTER_NAME: 'Ada E. Example', GIT_COMMITTER_EMAIL: 'sample@example.org' }
+
+/** 형식 2 쓰기를 다시 끈다: 뒤에 찍는 휴대폰의 옛 작업 화면(phone-task-report)이 읽기 화면으로 바뀌지 않게 */
+export function endTaskDocs(repo) {
+  const yaml = path.join(repo, 'workbench/research.yaml')
+  fs.writeFileSync(yaml, fs.readFileSync(yaml, 'utf8').replace(/\n?^task-format: 2\n/m, ''))
+}
+
+/** 만든 작업의 id: { judge, recheck, end, closed, plan, replaced } */
+export async function seedTaskDocs(base, rid, repo) {
+  const git = (...args) => execFileSync('git', ['-C', repo, ...args], { env: { ...process.env, ...WHO }, stdio: 'pipe' })
+  const commit = (msg) => { git('add', '-A'); git('commit', '-q', '--allow-empty', '-m', msg) }
+  const call = async (method, url, body, agent) => {
+    const res = await fetch(`${base}api${url}`, { method, headers: { 'content-type': 'application/json', ...(agent && { 'x-rw-agent': agent }) }, ...(body && { body: JSON.stringify(body) }) })
+    const got = await res.json()
+    if (!res.ok) throw new Error(`${method} ${url} → ${res.status} ${got.error ?? ''}`)
+    return got
+  }
+  const R = `/researches/${rid}`
+  const report = (body, agent = 'claude-code') => call('POST', `${R}/task-reports`, body, agent)
+  const more = async (id, body) => report({ taskId: id, baseHash: (await call('GET', `${R}/tasks/${id}`)).task.v2.reportHash, ...body })
+  let n = 0
+  const run = (taskId, body, agent = 'claude-code') => call('POST', `${R}/task-runs`, { taskId, requestId: `shots-${Date.now()}-${++n}`, ...body }, agent)
+  const hash = async (id) => (await call('GET', `${R}/tasks/${id}`)).task.v2.reportHash
+  const judge = async (id, claim, verdict, reason) => {
+    const marks = await call('GET', `${R}/tasks/${id}/marks`)
+    return call('POST', `${R}/tasks/${id}/claims/${claim}/verdict`, { verdict, seen: marks.claims.find((c) => c.id === claim).seen, ...(reason && { reason }) })
+  }
+  const plan = (goal, ...end) => ({ goal, endCondition: end, plan: '작은 그래프부터 세고, 예외가 나오면 손으로 확인한다.' })
+  const confirm = async (id) => call('PUT', `${R}/tasks/${id}/plan`, { baseHash: await hash(id) })
+
+  if (!fs.existsSync(path.join(repo, '.git'))) git('init', '-q', '-b', 'main')
+  const yaml = path.join(repo, 'workbench/research.yaml')
+  if (!/^task-format:/m.test(fs.readFileSync(yaml, 'utf8'))) fs.appendFileSync(yaml, '\ntask-format: 2\n')
+  commit('작업 형식 2로 쓰기를 켬')
+  const open = async (text) => {
+    const id = (await call('POST', '/agent-chats', { rid, text, write: 'notes' })).chat.id
+    for (let i = 0; i < 80 && (await call('GET', `/agent-chats/${id}`)).chat.state !== 'idle'; i++) await new Promise((r) => setTimeout(r, 100))
+    return id
+  }
+  const chat = await open('다섯 색 정리의 확인을 맡아 줘')
+  const checker = await open('다섯 색 확인을 다시 돌려 줘')
+
+  // ① 판정 대기: 계산(다시 돌림 · 커밋 안 한 코드) · 형식 검증 · 문헌 · 추론 근거, 주제 후보
+  const judgeId = (await report({ title: '꼭짓점 12개까지의 다섯 색 확인', slug: 'five-color-12', chat, plan: plan('꼭짓점 12개 이하의 평면 그래프를 모두 다섯 색으로 칠할 수 있는지 확인한다.', '그래프 수와 실패 수를 표로 낸다', '다른 방법으로 한 번 더 센다'),
+    summary: '꼭짓점 12개 이하의 평면 그래프에서 다섯 색이 모자란 예를 찾지 못했습니다.', process: '### 1) 그래프 만들기\n\n`plantri`로 꼭짓점 수마다 그래프를 만들었습니다.\n\n### 2) 색칠\n\n차수가 작은 꼭짓점부터 칠하고, 막히면 Kempe 사슬을 바꿨습니다.\n\n### 3) 막힌 길: 차수 차례만으로 칠하기\n\n사슬을 바꾸지 않으면 11개에서 실패가 나와 버렸습니다.',
+    issues: '- 연결되지 않은 그래프는 세지 않았습니다.' })).taskId
+  await run(judgeId, { chat, cmd: 'python scripts/five_color.py --max 12 --seed 1', result: '그래프 7,595개 · 실패 0개', compare: { atol: 0 } })
+  await run(judgeId, { chat, cmd: 'lake env lean FiveColor/Small.lean', kind: 'formal', result: '정리문 small_case 증명됨', lean: "'small_case' depends on axioms: [propext, Classical.choice, Quot.sound]" })
+  await run(judgeId, { cmd: 'python scripts/five_color.py --max 12 --seed 2', result: '그래프 7,595개 · 실패 0개', checks: { taskId: judgeId, runId: 'R1', result: 'match', criterion: '실패 수가 같음', diff: 0 }, chat: checker }, 'codex')
+  fs.mkdirSync(path.join(repo, 'scripts'), { recursive: true })
+  fs.writeFileSync(path.join(repo, 'scripts/five_color.py'), '# 예제: 아직 커밋하지 않은 코드\n')
+  await run(judgeId, { chat, cmd: 'python scripts/five_color.py --max 11 --no-swap', result: '그래프 1,249개 · 실패 3개' })
+  commit('다섯 색 확인 코드')
+  await more(judgeId, { claims: { add: [
+    { statement: '꼭짓점 12개 이하의 평면 그래프는 모두 다섯 색으로 칠할 수 있다.', condition: '단순 · 연결 평면 그래프', question: '12개까지의 확인으로 다음 절의 가정을 쓸 수 있는가', evidence: [{ kind: 'run', ref: 'R1' }, { kind: 'run', ref: 'R2' }, { kind: 'lit', ref: 'Heawood 1890', level: 'abstract' }, { kind: 'reason', note: '차수 5 이하의 꼭짓점이 늘 있다' }] },
+    { statement: '차수 차례만으로 칠하면 꼭짓점 11개에서 실패한다.', condition: 'Kempe 사슬을 바꾸지 않을 때', question: '이 방법을 버려도 되는가', negative: true, evidence: [{ kind: 'run', ref: 'R4' }] },
+  ] }, next: [
+    { task: '연결되지 않은 그래프까지 넓히기', near: '꼭짓점 수가 작은 평면 그래프의 전수 조사', gap: '연결되지 않은 경우의 표가 없다', rests: ['C-01'], first: '성분마다 따로 칠하는 코드를 만든다' },
+    { task: '표를 노트에 옮기기' },
+  ] })
+
+  // ② 재확인 필요: 승인한 뒤 근거로 든 실행이 정정됨. 옆 주장은 비교 못 함이 없는 승인
+  const recheck = (await report({ title: 'Kempe 사슬의 평균 길이', slug: 'kempe-length', plan: plan('사슬의 평균 길이가 꼭짓점 수에 어떻게 달라지는지 본다.', '꼭짓점 수 넷에서 값을 낸다'), summary: '평균 길이는 꼭짓점 수보다 천천히 늘었습니다.' }, 'codex')).taskId
+  await run(recheck, { cmd: 'python scripts/kempe_length.py --n 8', result: '평균 3.1' }, 'codex')
+  await run(recheck, { cmd: 'python scripts/kempe_length.py --n 12', result: '평균 3.9' }, 'codex')
+  await more(recheck, { claims: { add: [
+    { statement: '꼭짓점 8개에서 사슬의 평균 길이는 3.1이다.', question: '이 값을 표에 쓸 수 있는가', evidence: [{ kind: 'run', ref: 'R1' }] },
+    { statement: '꼭짓점 12개에서 사슬의 평균 길이는 3.9이다.', question: '이 값을 표에 쓸 수 있는가', evidence: [{ kind: 'run', ref: 'R2' }] }] } })
+  await confirm(recheck)
+  await judge(recheck, 'C-01', 'approve', '손으로 센 값과 같음')
+  await judge(recheck, 'C-02', 'approve')
+  await run(recheck, { cmd: 'python scripts/kempe_length.py --n 8 --all-pairs', result: '평균 3.4', supersedes: 'R1' }, 'codex')
+
+  // ⑤ 주장이 없는 작업 · ⑥ 닫은 작업 · ⑦ 에이전트가 채운 1절
+  const end = (await report({ title: '색칠 코드의 빌드 정리', slug: 'build-tidy', plan: plan('색칠 코드를 새 파이썬에서 돌린다.', '시험이 모두 통과한다'), summary: '새 파이썬에서 시험 24개가 통과했습니다.' })).taskId
+  await confirm(end)
+  const closed = (await report({ title: '차수 6 꼭짓점의 예외 찾기', slug: 'degree-six', plan: plan('차수 6 꼭짓점만 남는 예를 찾는다.', '예 하나를 찾거나 없음을 보인다'), summary: '아직 예를 찾지 못했습니다.', claims: { add: [{ statement: '꼭짓점 10개까지는 그런 예가 없다.', question: '여기서 멈춰도 되는가', evidence: [{ kind: 'reason', note: '오일러 공식' }] }] } })).taskId
+  await confirm(closed)
+  await judge(closed, 'C-01', 'approve')
+  await call('POST', `${R}/tasks/${closed}/close`, { kind: 'pause', note: '방전 규칙을 정한 뒤 다시' })
+  const planId = (await report({ title: '방전 규칙의 형식 증명', slug: 'discharging-lean', plan: plan('방전 규칙 하나를 Lean으로 적는다.', '`#print axioms`에 허용 공리만 나온다'), summary: '정리문을 적고 증명을 반쯤 채웠습니다.' })).taskId
+
+  // ⑧ 의견에 새 주장으로 답함: C-01의 의견은 받을 대화가 없어 전달하지 못했고, C-02는 C-03으로 바뀜
+  const replaced = (await report({ title: '목록 색칠의 하한', slug: 'list-lower', plan: plan('목록 크기의 하한을 찾는다.', '하한과 예를 하나씩 낸다'), summary: '목록 크기 4로는 모자란 평면 그래프가 있습니다.', claims: { add: [
+    { statement: '목록 크기 3이면 칠할 수 없는 평면 그래프가 있다.', question: '예가 맞는가', evidence: [{ kind: 'lit', ref: 'Voigt 1993', level: 'full' }] },
+    { statement: '목록 크기 4이면 늘 칠할 수 있다.', question: '이 문장이 맞는가', evidence: [{ kind: 'reason', note: '작은 예에서만 봄' }] }] } })).taskId
+  await confirm(replaced)
+  await judge(replaced, 'C-01', 'send-back', '예의 꼭짓점 수를 적어 주세요')
+  await judge(replaced, 'C-02', 'send-back', '반례가 알려져 있습니다. 문장을 다시 보세요')
+  await more(replaced, { claims: { add: [{ replaces: 'C-02', statement: '목록 크기 4로는 칠할 수 없는 평면 그래프가 있다.', question: '반례가 맞는가', evidence: [{ kind: 'lit', ref: 'Voigt 1993', level: 'full' }] }] } })
+  return { judge: judgeId, recheck, end, closed, plan: planId, replaced }
+}

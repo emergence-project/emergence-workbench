@@ -36,8 +36,8 @@ export function namesText(d: NameDictionary, lang: 'ko' | 'en' = 'ko'): string {
   }), ...wording].join('\n')
 }
 
-/** 소개 › 화면 요소 이름 절(docs/about/design/screen-names.md)의 본문: kind: screen 이름마다 한 줄. pnpm names:about이 쓰고, 시험이 같은지 본다 */
-export const SCREEN_NAMES_FILE = 'docs/about/design/screen-names.md'
+/** 소개 › 화면 요소 이름 절(docs/about/symbols/screen-names.md)의 본문: kind: screen 이름마다 한 줄. pnpm names:about이 쓰고, 시험이 같은지 본다 */
+export const SCREEN_NAMES_FILE = 'docs/about/symbols/screen-names.md'
 export function screenNamesBody(d: NameDictionary): string {
   const screen = d.names.filter((n) => n.kind === 'screen')
   return ['<!-- ko -->', ...screen.map((n) => `- **${n.name}**: ${n.meaning.ko}`), '<!-- en -->', ...screen.map((n) => `- **${n.en}**: ${n.meaning.en}`)].join('\n') + '\n'

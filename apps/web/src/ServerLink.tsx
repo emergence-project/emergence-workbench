@@ -81,6 +81,12 @@ export function leaveTo(url: string, toServer: boolean, name: string): boolean {
   return true
 }
 
+/** 서버 화면으로 넘어간다. 주소는 누를 때 받는다: 서버가 열쇠를 쓰면 한 번만 쓰는 번호가 든다 (routes/chatPlace.ts) */
+const goServer = (name: string, auto = false) => {
+  if (auto && holdsWork()) return
+  void devicesApi.serverGo().then(({ url }) => { if (!auto || !holdsWork()) leaveTo(url, true, name) }, (e: unknown) => flash(e instanceof Error ? e.message : String(e)))
+}
+
 export function ServerLink() {
   const p = useQuery({ queryKey: qk.chatPlace, queryFn: devicesApi.chatPlace, refetchInterval: (q) => (askSoon(q.state.data) ? FAST_MS : 60_000) }).data
   const home = homeAddress(location.origin, Reflect.get(window, '__rwServer'))
@@ -90,14 +96,14 @@ export function ServerLink() {
     if (!step.mark) return
     session.set()
     // 창을 연 때라 보통 잃을 것이 없지만, 있으면 넘어가지 않는다
-    if (step.go && !holdsWork()) location.assign(step.go)
+    if (step.go) goServer(p?.server?.label ?? p?.server?.machine ?? '', true)
   }, [p, home])
   // 여러 기기로 쓰기가 꺼진 맥(12/2 혼자 쓰기)에는 상단바 서버 표시가 없다. 서버를 정해 두면 꺼지지 않으므로 서버가 있는 맥에서는 늘 보인다
   const multi = useMultiDevice()
   if (!multi || s.kind === 'none') return null
   if (s.kind === 'open') return (
     // 초록 점 = 서버에 연결됨 (11/30 사용자 결정 9e C, 뜻이 있는 색 일곱째 --s-connected). 이 버튼은 닿아 있을 때만 보이므로 점도 그때만
-    <IconButton className="tb-server" data-ui="서버 화면 열기" data-tip={t(`서버에 연결됨 · 서버 화면 열기 (${s.name})`, `Connected to the server · Open the server screen (${s.name})`)} aria-label={t(`서버에 연결됨 — 서버 화면 열기: ${s.name}`, `Connected to the server: open the server screen of ${s.name}`)} onClick={() => leaveTo(s.url, true, s.name)}>{Icon.server}<span className="tb-server-dot" aria-hidden /></IconButton>
+    <IconButton className="tb-server" data-ui="서버 화면 열기" data-tip={t(`서버에 연결됨 · 서버 화면 열기 (${s.name})`, `Connected to the server · Open the server screen (${s.name})`)} aria-label={t(`서버에 연결됨 — 서버 화면 열기: ${s.name}`, `Connected to the server: open the server screen of ${s.name}`)} onClick={() => goServer(s.name)}>{Icon.server}<span className="tb-server-dot" aria-hidden /></IconButton>
   )
   if (s.kind === 'offline') return (
     <Tag className="tb-offline" tabIndex={0} data-ui="오프라인 사본" data-tip={t(`서버(${s.name})에 닿지 않아 이 컴퓨터의 사본으로 일합니다`, `The server (${s.name}) is out of reach, so you are working on this computer's copy`)}>{t('오프라인 사본', 'Offline copy')}</Tag>

@@ -1,14 +1,14 @@
 // ---------- 프로젝트 (연구 저장소 하나: 요약·진술·원고·카드·자료·일지) ----------
 import type { RecordTurns } from '@rw/core/contract/comments'
 import type { JournalEntry } from '@rw/core'
-import type { AgentRules, AgentStatusPreview, AllBodyOnlyResult, BodyOnlyResult, CreatedNote, InfoBody, InfoSaved, JournalEdited, JournalEntryReply, JournalList, MainNoteCandidates, ManuscriptCompileResult, ManuscriptInfo, ManuscriptList, ManuscriptSpot, ManuscriptView, MaterialFile, MaterialList, MaterialUploaded, NoteMetaBody, Ok, RepoFile, RepoTree, PartDoc, PdfBoxes, ProfileBody, ProjectInfo, ProjectIssues, RemovedProjects, RepoReply, ResearchList, ResearchListItem, ResearchOrder, ResearchSummary, RestoredNote, Saved, StatementDoc, SyncReply, SyncUpdated, TopicList, TrashedNote, TrashList } from '@rw/core/contract/research'
+import type { AgentRules, AgentStatusPreview, AllBodyOnlyResult, BodyOnlyResult, CreatedNote, GuideDoc, GuideList,InfoBody, InfoSaved, JournalEdited, JournalEntryReply, JournalList, MainNoteCandidates, ManuscriptCompileResult, ManuscriptInfo, ManuscriptList, ManuscriptSpot, ManuscriptView, MaterialFile, MaterialList, MaterialUploaded, NoteMetaBody, Ok, RepoCommits, RepoFile, RepoTree, PartDoc, PdfBoxes, ProfileBody, ProjectInfo, ProjectIssues, RemovedProjects, RepoReply, ResearchList, ResearchListItem, ResearchOrder, ResearchSummary, RestoredNote, Saved, StatementDoc, SyncReply, SyncUpdated, TopicList, TrashedNote, TrashList } from '@rw/core/contract/research'
 import type { RecordsPublished } from '@rw/core/contract/feedback'
 import type { UnsummarizedCites } from '@rw/core/contract/papers'
 import { choiceParams, type ExportChoice } from './noteExport'
-import { ConflictError, enc, json, req, send } from './http'
+import { ConflictError, enc, json, openWs, req, send } from './http'
 
 export type {
-  AgentRules, BibEntry, CompileResult, LatexProblem as Problem, ManuscriptCompileResult, ManuscriptInfo, ManuscriptPart, ManuscriptPdfStatus, ManuscriptView,
+  AgentRules, BibEntry, CompileResult, GuideDoc,LatexProblem as Problem, ManuscriptCompileResult, ManuscriptInfo, ManuscriptPart, ManuscriptPdfStatus, ManuscriptView,
   MaterialFile, RepoFile, RepoTree, NoteKind, NoteState, OpenTodo, PdfBox, ProjectColor, ProjectInfo, ProjectIssues, ProjectKind, ProjectState, RemovedProject, RepoInfo, RepoSync, ResearchListItem, ResearchSummary, SourceSpot, Statement,
   Topic, TrashedNote,
 } from '@rw/core/contract/research'
@@ -95,6 +95,11 @@ export function researchApi(rid: string) {
     setInfo: (patch: Omit<InfoBody, 'baseHash'>, baseHash: string) => req(`${base}/info`, send('PATCH', { ...patch, baseHash })).then((r) => json<InfoSaved>(r)),
     agentStatus: () => req(`${base}/agent-status`).then((r) => json<AgentStatusPreview>(r)),
     agentRules: () => req(`${base}/agent-rules`).then((r) => json<AgentRules>(r)),
+    /** 지침 파일 (명세 126): 목록 · 하나 · 본문 고치기 · 잠금. baseHash가 다르면 ConflictError */
+    guides: () => req(`${base}/guides`).then((r) => json<GuideList>(r)),
+    guide: (file: string) => req(`${base}/guides/doc?file=${enc(file)}`).then((r) => json<GuideDoc>(r)),
+    saveGuide: (file: string, body: string, baseHash: string) => req(`${base}/guides/doc`, send('PUT', { file, body, baseHash })).then((r) => json<GuideDoc>(r)),
+    lockGuide: (file: string, locked: boolean, baseHash: string) => req(`${base}/guides/lock`, send('PUT', { file, locked, baseHash })).then((r) => json<GuideDoc>(r)),
     manuscripts: () => req(`${base}/manuscripts`).then((r) => json<ManuscriptList>(r)),
     manuscript: (ms = '', o: ExportChoice = {}) => req(`${base}/manuscript?${[`ms=${enc(ms)}`, ...choiceParams(o)].join('&')}`).then((r) => json<ManuscriptView>(r)),
     topics: () => req(`${base}/topics`).then((r) => json<TopicList>(r)).then((r) => r.topics),
@@ -119,9 +124,13 @@ export function researchApi(rid: string) {
     openMaterial: (name: string) => req(`${base}/materials/${enc(name)}/open`, { method: 'POST' }).then((r) => json<Ok>(r)),
     /** 기록 글 속 저장소 경로 찾기 (옮긴 곳 · 지운 파일까지, body면 글 파일의 내용도) */
     repoFile: (path: string, body = false) => req(`${base}/file?path=${enc(path)}${body ? '&body=1' : ''}`).then((r) => json<RepoFile>(r)),
+    /** 노트에 적힌 커밋 번호 가운데 GitHub에서 열리는 것 */
+    repoCommits: (shas: string[]) => req(`${base}/commits?sha=${shas.map(enc).join(',')}`).then((r) => json<RepoCommits>(r)),
     /** 프로젝트 정보 › 파일: 저장소 파일 목록과 커밋 안 한 변경 */
     repoTree: () => req(`${base}/files`).then((r) => json<RepoTree>(r)),
     repoFileRawUrl: (path: string) => `${base}/file/raw?path=${enc(path)}`,
+    /** 웹 쪽을 가둔 틀로 볼 때의 주소 (서버 outputFrame.ts). iframe에도 sandbox를 함께 쓴다 (WebPage.tsx) */
+    repoFileFrameUrl: (path: string) => `${base}/file/raw?view=frame&path=${enc(path)}`,
     openRepoFile: (path: string) => req(`${base}/file/open`, send('POST', { path })).then((r) => json<Ok>(r)),
     uploadMaterial: (file: File) => req(`${base}/materials/${enc(file.name)}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: file }).then((r) => json<MaterialUploaded>(r)),
     // ---------- 메인 노트 정하기 (갈래 T2) ----------
@@ -164,7 +173,7 @@ export function subscribeEvents(onEvent: (e: WorkbenchEvent) => void, onReconnec
   // 한 번이라도 끊겼으면(처음 연결부터 실패한 것도: 서버가 다시 시작하는 중에 연 화면) 붙을 때 다시 읽는다
   let lost = false
   const connect = () => {
-    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/events`)
+    ws = openWs('/api/events')
     ws.onopen = () => { if (lost) onReconnect?.(); lost = false }
     ws.onmessage = (m) => { try { onEvent(JSON.parse(String(m.data))) } catch { /* 무시 */ } }
     ws.onclose = () => { lost = true; if (!stopped) retry = window.setTimeout(connect, 1500) }

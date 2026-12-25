@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { git, gitBuffer, GIT_TIMEOUT } from './git.js'
 import { isInside } from './fsutil.js'
+import { remoteWeb } from './gitsync.js'
 import { WorkbenchError, assertRealInside } from './workbench.js'
 import { t } from './i18n.js'
 
@@ -12,7 +13,7 @@ import { t } from './i18n.js'
  * 저장소 밖과 .git 안은 열지 않는다.
  */
 
-export type RepoFileKind = 'markdown' | 'text' | 'pdf' | 'image' | 'other'
+export type RepoFileKind = 'markdown' | 'text' | 'pdf' | 'image' | 'html' | 'other'
 export interface RepoFileFound {
   /** 기록에 적힌 경로 */
   asked: string
@@ -22,16 +23,19 @@ export interface RepoFileFound {
   /** 옮기거나 지운 커밋의 시각 · 짧은 이름 (이름이 같은 파일로 찾았으면 없음) */
   at?: string
   commit?: string
+  /** 옮긴 것이 아니라 앞 폴더를 줄여 적은 경로다 (`routes/a.ts` → `apps/server/src/routes/a.ts`, 12/23 피드백 15:20) */
+  short?: boolean
   kind: RepoFileKind
 }
 
-const TEXT_EXT = new Set(['.txt', '.tex', '.bib', '.py', '.json', '.yaml', '.yml', '.toml', '.csv', '.sh', '.jl', '.wl', '.m', '.ts', '.js', '.mjs', '.cfg', '.ini', '.log', '.sty', '.cls', '.r', '.c', '.h', '.cpp', '.rs', '.go'])
+const TEXT_EXT = new Set(['.txt', '.tex', '.bib', '.py', '.json', '.yaml', '.yml', '.toml', '.csv', '.sh', '.jl', '.wl', '.m', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.css', '.cfg', '.ini', '.log', '.sty', '.cls', '.r', '.c', '.h', '.cpp', '.rs', '.go'])
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp'])
 export function repoFileKind(file: string): RepoFileKind {
   const ext = path.extname(file).toLowerCase()
   if (ext === '.md' || ext === '.markdown') return 'markdown'
   if (ext === '.pdf') return 'pdf'
   if (IMAGE_EXT.has(ext)) return 'image'
+  if (ext === '.html' || ext === '.htm') return 'html'
   return TEXT_EXT.has(ext) || !ext ? 'text' : 'other'
 }
 
@@ -78,8 +82,34 @@ export async function findRepoFile(root: string, asked: string): Promise<RepoFil
   const name = path.posix.basename(rel)
   const tracked = await git(root, ['ls-files', '-z'], { timeout: GIT_TIMEOUT.read, maxBuffer: 256 * 1024 * 1024 }).catch(() => '')
   const same = tracked.split('\0').filter((f) => f && path.posix.basename(f) === name && isFile(root, f))
-  if (same.length === 1) return { asked: rel, path: same[0]!, status: 'moved', kind: repoFileKind(same[0]!) }
+  if (same.length === 1) return { asked: rel, path: same[0]!, status: 'moved', ...(same[0]!.endsWith(`/${rel}`) && { short: true }), kind: repoFileKind(same[0]!) }
   return { asked: rel, path: rel, status: 'missing', kind }
+}
+
+const SHA = /^[0-9a-f]{7,40}$/
+const MAX_SHAS = 60
+
+/**
+ * 노트에 적힌 커밋 번호(12/23) 가운데 GitHub에서 열리는 것: 이 저장소에 있고, 원격 브랜치에 올라간 커밋만.
+ * 올리지 않은 커밋은 GitHub에 쪽이 없어 뺀다. 원격이 GitHub이 아니면 web이 null이다. 읽기만 하고 원격에 묻지 않는다.
+ */
+export async function findRepoCommits(root: string, asked: string[]): Promise<{ web: string | null; shas: string[] }> {
+  const none = { web: null, shas: [] }
+  const shas = [...new Set(asked)].filter((s) => SHA.test(s)).slice(0, MAX_SHAS)
+  if (!shas.length) return none
+  try {
+    const remotes = (await git(root, ['remote'], { timeout: GIT_TIMEOUT.read })).split('\n').filter(Boolean)
+    const remote = remotes.includes('origin') ? 'origin' : remotes[0]
+    const web = remote ? remoteWeb(await git(root, ['remote', 'get-url', remote], { timeout: GIT_TIMEOUT.read })).web : null
+    if (!web?.startsWith('https://github.com/')) return none
+    const lines = (await git(root, ['cat-file', '--batch-check'], { input: `${shas.join('\n')}\n`, timeout: GIT_TIMEOUT.read })).split('\n')
+    const full = new Map<string, string>()
+    shas.forEach((s, i) => { const hash = /^([0-9a-f]{40,64}) commit \d+$/.exec(lines[i] ?? '')?.[1]; if (hash) full.set(s, hash) })
+    if (!full.size) return { web, shas: [] }
+    // 적힌 커밋에서 거슬러 가며 원격 브랜치에 없는 것
+    const local = new Set((await git(root, ['rev-list', ...new Set(full.values()), '--not', `--remotes=${remote}`], { timeout: GIT_TIMEOUT.read, maxBuffer: 64 * 1024 * 1024 })).split('\n'))
+    return { web, shas: shas.filter((s) => full.has(s) && !local.has(full.get(s)!)) }
+  } catch { return none }
 }
 
 const MAX_TEXT = 1024 * 1024

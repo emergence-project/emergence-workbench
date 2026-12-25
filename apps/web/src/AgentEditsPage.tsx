@@ -1,9 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { useConceptRender } from './ConceptNotes'
+import { useConceptRender } from './conceptRender'
 import { onlySpacing, paintDiff } from './diffPaint'
 import { ObsidianMarkdown, type RenderOptions } from './ObsidianMarkdown'
-import { splitNoteFixes } from '@rw/core'
+import { claimLinks, splitNoteFixes } from '@rw/core'
+import { isInfo } from '@rw/core/contract/conceptInfo'
+import { ClaimSources } from './ClaimSources'
+import { InfoEdit, InfoText } from './ConceptInfoDiff'
 import { agentChatsApi, agentEditsApi, commentsApi, ConflictError, type CommentEntry, type EditAction, type EditAsk, type EditAttempt, type EditHunk, type EditReview, type EditTarget } from './api'
 import { ComposeBox, SayCard } from './parts/Conversation'
 import { talksOf, talkTurn, talkWhen } from './editTalk'
@@ -15,8 +18,8 @@ import { useAgentEdits, useTopicsOverview } from './projectQueries'
 import { LOOSE_NOTES_LABEL } from './noteKinds'
 import { qk } from './queries'
 import { go, type Route } from './router'
-import { editNotes } from './editNotes'
-import { agentName } from './taskView'
+import { BundleHead, keptLine, useBundles } from './EditBundles'
+import { agentName, localStamp, shortStamp } from './taskView'
 import { AgentTag } from './parts/NameTag'
 import { chooseRecordFilter, chooseRecordPlace } from './workRecords'
 import { openChatInSidebar } from './agentPanelOpen'
@@ -93,7 +96,7 @@ export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?:
                 <div className="ae-notes-wrap">
                   <table className="ae-notes-table" data-ui="검토할 노트 표">
                     <thead><tr>
-                      <th>{t('노트', 'Note')}</th><th className="ae-col-topic">{t('주제', 'Topic')}</th><th>{t('에이전트', 'Agent')}</th><th className="ae-col-when">{t('고친 때', 'Edited')}</th><th className="num">{t('변경사항', 'Changes')}</th>
+                      <th>{t('노트', 'Note')}</th><th className="ae-col-topic">{t('주제', 'Topic')}</th>{rid && <th className="ae-col-topic">{t('출처', 'Source')}</th>}<th>{t('에이전트', 'Agent')}</th><th className="ae-col-when">{t('고친 때', 'Edited')}</th><th className="num">{t('변경사항', 'Changes')}</th>
                     </tr></thead>
                     <tbody>
                       {list.reviews.map((r) => (
@@ -104,6 +107,7 @@ export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?:
                             {/* 앱 안에서 가는 길은 대상 이름 (11/30 사용자 결정: 상자 밖 화살표는 앱 밖으로만) */}
                             <TextButton inherit className="ae-note-label" data-ui="노트 열기" aria-label={t(`노트 열기 — ${r.title}`, `Open note: ${r.title}`)} onClick={() => openTargetOf(r.target)}>{r.title}</TextButton></span></td>
                           <td className="ae-col-topic">{topicOf(r.target)}</td>
+                          {rid && <td className="ae-col-topic ae-col-source" data-ui="출처 칸">{r.sources && <ClaimSources rid={rid} refs={r.sources} max={1} />}</td>}
                           <td>{r.agents.map(agentName).join(', ')}</td>
                           <td className="num ae-col-when">{when(r.updated)}</td>
                           <td className="num">{r.changes}</td>
@@ -113,7 +117,7 @@ export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?:
                   </table>
                 </div>
               )}
-              {key && row && <ReviewOf key={key} k={key} raw={raw} version={version} onChanged={load} onSaved={onSaved}
+              {key && row && <ReviewOf key={key} k={key} raw={raw} version={version} stamp={`${row.updated}|${row.changes}`} onChanged={load} onSaved={onSaved}
                 view={isMarkdown(row.target) && (
                   <Segmented className="ae-view" role="radiogroup" aria-label={t('보기', 'View')} data-ui="고침 보기 고르기">
                     <button type="button" role="radio" aria-checked={!raw} className={raw ? '' : 'on'} onClick={() => setRaw(false)}>{t('보기', 'Rendered')}</button>
@@ -171,7 +175,8 @@ function EditSources({ rid, file }: { rid: string; file: string }) {
   )
 }
 
-function ReviewOf({ k, raw, version, view, onChanged, onSaved }: { k: string; raw: boolean; version: number; view?: ReactNode; onChanged(): void; onSaved(msg: string): void }) {
+/** stamp: 목록의 줄이 바뀐 표시. 오른쪽 사이드바에서 승인하면 여기서도 다시 읽는다 */
+function ReviewOf({ k, raw, version, stamp, view, onChanged, onSaved }: { k: string; raw: boolean; version: number; stamp: string; view?: ReactNode; onChanged(): void; onSaved(msg: string): void }) {
   const [rv, setRv] = useState<EditReview | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
@@ -183,7 +188,7 @@ function ReviewOf({ k, raw, version, view, onChanged, onSaved }: { k: string; ra
   const rid = rv?.target.kind === 'note' ? rv.target.rid : undefined
   const recordTarget = rv?.record?.target
   const load = useCallback(() => { agentEditsApi.review(k).then((r) => setRv(r.review)).catch((e: Error) => onSaved(e.message)) }, [k, onSaved])
-  useEffect(() => { if (!busy) load() }, [load, version]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!busy) load() }, [load, version, stamp]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!rid || !recordTarget) { setRecords([]); return }
     // 기록 파일이 아직 없으면(404) 물은 것이 없다
@@ -202,12 +207,15 @@ function ReviewOf({ k, raw, version, view, onChanged, onSaved }: { k: string; ra
       return false
     }
   }
-  const act = async (h: EditHunk, action: EditAction, text?: string): Promise<boolean> => {
+  const bundles = useBundles(rv)
+  const act = (h: EditHunk, action: EditAction, text?: string) => run((v) => agentEditsApi.decide(k, v.hash, h.id, action, text))
+  const run = async (decide: (rv: EditReview) => Promise<{ review: EditReview | null; kept?: number }>): Promise<boolean> => {
     if (!rv) return false
     setBusy(true)
     try {
-      const r = await agentEditsApi.decide(k, rv.hash, h.id, action, text)
+      const r = await decide(rv)
       setRv(r.review)
+      if (r.kept) onSaved(keptLine(r.kept))
       onChanged()
       return true
     } catch (e) {
@@ -219,36 +227,35 @@ function ReviewOf({ k, raw, version, view, onChanged, onSaved }: { k: string; ra
   const toggle = (id: string) => setExpanded((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
   if (rv === undefined) return null
   if (rv === null) return <p className="muted">{t('이 노트의 고침은 모두 검토했습니다.', 'All edits to this note are reviewed.')}</p>
-  const groups = groupsOf(rv.hunks)
   const md = isMarkdown(rv.target) && !raw ? render : undefined
-  const notes = editNotes(rv.notes, rv.hunks)
   return (
     <div className="ae-review">
       {/* 아래 표의 머리: 이 자리가 무엇인지 · 바뀐 곳 수 · 보기 | 원문. 노트 이름은 위 표의 고른 줄에 있어 되풀이하지 않는다 (10/20 피드백) */}
       <div className="ae-review-head" data-ui="바뀐 곳 머리">
         <b>{t('이 노트에서 변경사항', 'Changes in this note')}</b>
-        <span className="muted">{t(`${rv.hunks.length}곳 · 절 ${groups.length} · ${when(rv.since)}부터`, `${rv.hunks.length} changed · ${groups.length} sections · since ${when(rv.since)}`)}</span>
+        <span className="muted">{t(`묶음 ${bundles.length} · 변경사항 ${rv.hunks.length}`, `${plural(bundles.length, 'group')} · ${rv.hunks.length} changed`)}</span>
         <span className="sp" />
         {view}
       </div>
-      {rv.target.kind === 'note' && <EditSources rid={rv.target.rid} file={rv.target.file} />}
-      <div className="ae-table" role="table" aria-label={t('변경사항', 'Changes')} data-ui="고침 비교" data-ui-item={rv.title}>
+      {/* 고친 대화는 묶음 머리에 있다. 차례를 적기 전의 고침이 남은 노트만 여기 모아 보인다 (12/23) */}
+      {rv.target.kind === 'note' && rv.bundles.some((b) => b.kind === 'before') && <EditSources rid={rv.target.rid} file={rv.target.file} />}
+      {bundles.map((x) => (
+      <section key={x.b.id} className="ae-table" data-ui="고침 비교" data-ui-item={rv.title}>
+      <BundleHead x={x} busy={busy} onAct={(b, action) => void run((v) => agentEditsApi.decideBundle(k, v.hash, b.id, action))} />
+      {x.open && <div className="ae-rows-table" role="table" aria-label={t('변경사항', 'Changes')}>
         <div className="ae-head" role="row">
           <span />
           <span role="columnheader">{t('전', 'Before')}</span>
           <span role="columnheader">{t('후', 'After')}</span>
           <span role="columnheader">{t('검토', 'Review')}</span>
         </div>
-        {/* 고친 까닭 (10/20 18:01 피드백): 이 고침 묶음 전체를 왜 했는지. 이름표를 달고, 바뀐 곳의 이유와 같은 말 · 되풀이는 뺀다.
-            표 머리 바로 밑 첫 줄로 (11/23 피드백: 표 밖에 떠 있어 이 표의 설명으로 안 읽혔다) */}
-        {notes.length > 0 && <div className="ae-notes" role="row" data-ui="고친 까닭">
-          <span className="ae-notes-h" role="cell">{t('에이전트가 적은 고친 까닭', 'Why the agent made these edits')}</span>
-          <ul role="cell">{notes.map((n) => <li key={n}>{n}</li>)}</ul>
-        </div>}
-        {groups.map((g, gi) => (
+        {groupsOf(x.hunks).map((g, gi) => {
+          const sources = rid ? g.hunks.flatMap((h) => claimLinks(h.current)) : []
+          return (
           <Fragment key={`${gi}:${g.hunks[0]!.id}`}>
             <div className="ae-sec-head" role="row" data-ui="바뀐 절" title={t('이 고침들이 든 절', 'The section these edits are in')}>
               <SectionName section={g.section} />
+              {rid && sources.length > 0 && <span className="muted">· {t('출처 링크', 'Source link')}: <ClaimSources rid={rid} refs={sources} /></span>}
               <span className="ae-count">{g.hunks.length}</span>
             </div>
             {g.hunks.map((h) => (
@@ -257,8 +264,11 @@ function ReviewOf({ k, raw, version, view, onChanged, onSaved }: { k: string; ra
                 onPick={() => setPicked(h.id)} onToggle={() => toggle(h.id)} onAct={act} onAsk={ask} />
             ))}
           </Fragment>
-        ))}
-      </div>
+          )
+        })}
+      </div>}
+      </section>
+      ))}
     </div>
   )
 }
@@ -283,12 +293,14 @@ function HunkRow({ h, onGoto, picked, expanded, busy, render, raw, talks, talkin
   onPick(): void; onToggle(): void; onAct(h: EditHunk, a: EditAction, text?: string): Promise<boolean>; onAsk(h: EditHunk, kind: EditAsk, text: string): Promise<boolean>
 }) {
   const [editing, setEditing] = useState<string | null>(null)
+  /** 문단이 아니라 개념노트의 정보(머리말 네 칸)가 바뀐 곳 (12/23) */
+  const info = isInfo(h.current)
   // 고치기를 닫으면 전 · 후 칸을 새로 그려 다시 칠한다
   const [epoch, setEpoch] = useState(0)
   const baseRef = useRef<HTMLDivElement>(null)
   const curRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    if (baseRef.current && curRef.current && h.base && h.current) paintDiff(baseRef.current, curRef.current)
+    if (baseRef.current && curRef.current && h.base && h.current && !(info && !raw)) paintDiff(baseRef.current, curRef.current)
   }, [h.base, h.current, render, raw, editing === null, epoch]) // eslint-disable-line react-hooks/exhaustive-deps
   const closeEdit = () => { setEditing(null); setEpoch((n) => n + 1) }
   const hasContext = Boolean(h.prev || h.next)
@@ -314,12 +326,14 @@ function HunkRow({ h, onGoto, picked, expanded, busy, render, raw, talks, talkin
             data-tip={tip} aria-label={tip} onClick={hasContext ? onToggle : undefined}>{expanded ? Icon.collapse : Icon.expand}</IconButton></div>
         })()}
         <div className="ae-cell base" role="cell" ref={baseRef}>
-          {h.base ? <HunkText key={`${k}:${h.base}`} text={h.base} render={render} /> : <p className="ae-none">{t('새 문단', 'New paragraph')}</p>}
+          {info && !raw ? <InfoText text={h.base} other={h.current} side="del" /> : h.base ? <HunkText key={`${k}:${h.base}`} text={h.base} render={render} /> : <p className="ae-none">{t('새 문단', 'New paragraph')}</p>}
         </div>
         <div className="ae-cell" role="cell">
           {/* 이유 줄은 칠하지 않게 바뀐 글만 감싼다 */}
           <div ref={editing === null ? curRef : undefined}>
-            {editing !== null
+            {info && editing !== null ? <InfoEdit value={h.current} onChange={setEditing} />
+              : info && !raw ? <InfoText text={h.current} other={h.base} side="add" />
+              : editing !== null
               ? <textarea className="ae-edit" aria-label={t('고칠 글', 'Text to edit')} value={editing} rows={Math.min(16, Math.max(3, editing.split('\n').length + 1))} onChange={(e) => setEditing(e.target.value)} autoFocus />
               : h.current ? <HunkText key={`${k}:${h.current}`} text={h.current} render={render} /> : <p className="ae-none">{t('지운 문단', 'Removed paragraph')}</p>}
             {editing === null && onlySpacing(h.base, h.current) && <p className="ae-none">{t('띄어쓰기 · 줄바꿈만 바뀜', 'Only spacing or line breaks changed')}</p>}
@@ -418,7 +432,8 @@ function answerText(body: string): string {
   return fixes.length ? `${text.trim()}\n\n${t(`(고침 ${fixes.length}곳은 위 후 칸에 반영)`, `(${plural(fixes.length, 'change')} shown in the After column above)`)}`.trim() : body
 }
 
-const when = (iso: string) => iso.slice(5, 16).replace('-', '/').replace('T', ' ')
+/** 서버는 세계 표준시로 적는다. 이 컴퓨터의 시각으로 보인다 */
+const when = (iso: string) => shortStamp(localStamp(Date.parse(iso)))
 /** 그린 글로 볼 수 있는 대상: 개념노트(Markdown 본문)와 .md 노트. LaTeX 노트는 원문 그대로 */
 const isMarkdown = (tg: EditTarget) => tg.kind === 'concept' || tg.file.endsWith('.md')
 // 연구노트는 그 프로젝트의 화면에서만 보이므로 프로젝트 이름 없이 파일만 (10/14)
@@ -445,6 +460,7 @@ export function hunkSnippet(text: string): string {
  */
 function revealHunk(tg: EditTarget, h: EditHunk) {
   go(routeOfTarget(tg))
+  if (isInfo(h.current)) return // 정보는 본문에 자리가 없다: 노트만 연다
   const snippet = hunkSnippet(h.current || h.base)
   const want = h.section?.split(' › ').pop()?.trim()
   let tries = 0

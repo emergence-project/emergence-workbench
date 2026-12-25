@@ -1,16 +1,16 @@
 /* 보조 노트 편집과 노트 표시 (BlockPage, StatementTab) */
 /* ---------- 블록 편집 ---------- */
-.chip { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-sm); border: 1px solid var(--line-strong); border-radius: var(--r-pill); padding: 0 var(--sp-2); background: var(--bg); }
+.chip { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); border: 1px solid var(--line-strong); border-radius: var(--r-pill); padding: 0 var(--sp-2); background: var(--bg); }
 .chip .x { color: var(--text-3); margin-left: 2px; }
 .chip .x:hover { color: var(--danger); }
 
-.pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px 1px 7px; border-radius: var(--r-pill); border: 1px solid var(--line-strong); font-size: var(--fs-sm); color: var(--text); white-space: nowrap; background: var(--bg); }
+.pill { display: inline-flex; align-items: center; gap: var(--sp-1); padding: 1px var(--sp-2) 1px var(--sp-2); border-radius: var(--r-pill); border: 1px solid var(--line-strong); font-size: var(--fs-sm); color: var(--text); white-space: nowrap; background: var(--bg); }
 .pill:hover { background: var(--bg-hover); }
 
 .editor-host { flex: 1; min-height: 0; overflow: hidden; }
 .problems { flex: none; max-height: 30%; overflow: auto; border-top: 1px solid var(--line); background: var(--bg); }
 .problems-head { padding: 6px var(--sp-4); font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--danger); }
-.problem { display: flex; gap: var(--sp-3); width: 100%; text-align: left; padding: 5px var(--sp-4); font-size: var(--fs-sm); }
+.problem { display: flex; gap: var(--sp-3); width: 100%; text-align: left; padding: var(--sp-1) var(--sp-4); font-size: var(--fs-sm); }
 .problem:hover:not(:disabled) { background: var(--bg-hover); }
 .problem .where { color: var(--danger); font-family: "SF Mono", Menlo, monospace; font-size: var(--fs-sm); min-width: 56px; }
 .statusline { height: 28px; flex: none; display: flex; align-items: center; gap: var(--sp-4); padding: 0 var(--sp-4); font-size: var(--fs-xs); color: var(--text-3); border-top: 1px solid var(--line); background: var(--bg); }

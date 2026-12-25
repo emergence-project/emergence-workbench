@@ -25,7 +25,7 @@ export const Icon = {
   /** 둥근 네모 안 ±: 에이전트 대화 사이드바의 변경사항 (11/24 시안 side-icons-review-changes 박스 ±) */
   diff: <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M9 9.5h6M12 6.5v6M9 16h6" /></svg>,
   review: <svg viewBox="0 0 24 24"><path d="M14.5 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V7.5z" /><path d="M9 10.5h6M12 7.5v6M9 17h6" /></svg>,
-  /** 이력 보기: 시계 (소개 · 노트 머리줄 오른쪽, 11/11 안 C′) */
+  /** 버전 기록: 시계 (소개 · 노트 머리줄 오른쪽, 11/11 안 C′) */
   history: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></svg>,
   eye: <svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" /></svg>,
   info: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5.5M12 7.6v.1" /></svg>,
@@ -157,9 +157,13 @@ export const Icon = {
   pick: <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg>,
   /** 작업물 (12/2 「작업물 · Outputs」): 상자. 대화가 건넨 결과 · 데이터 · 그림 · 보고서 */
   outputs: <svg viewBox="0 0 24 24"><path d="M12 3.5l7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7z" /><path d="M4.5 7.7L12 12l7.5-4.3M12 12v8.5" /></svg>,
+  /** 기계 검증 (명세 123): 체크가 든 방패 */
+  verify: <svg viewBox="0 0 24 24"><path d="M12 3l7.5 2.8v5.4c0 4.6-3.1 8-7.5 9.8-4.4-1.8-7.5-5.2-7.5-9.8V5.8z" /><path d="M8.6 12l2.4 2.4 4.4-4.6" /></svg>,
   archive: <svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="4" rx="1" /><path d="M5 8.5v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-10M10 12.5h4" /></svg>,
   /** 대화 입력란 ＋ 메뉴 (12/2): 명령 고르기(네모 안 /) · 지금 화면 추가(창) · 고른 글 추가(따옴표) */
   command: <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M14 8l-4 8" /></svg>,
   screen: <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M3.5 9h17M6.5 7h.01M8.5 7h.01" /></svg>,
   quote: <svg viewBox="0 0 24 24"><path d="M10 7.5c-2.5.8-4 2.8-4 5.5v3.5h4V13H7.5M18 7.5c-2.5.8-4 2.8-4 5.5v3.5h4V13h-2.5" /></svg>,
+  /** 잠긴 글 (명세 133): 사용자가 승인해야 바뀌는 글과 폴더 */
+  lock: <svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="1.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></svg>,
 }

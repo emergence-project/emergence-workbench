@@ -90,7 +90,8 @@ export function registerSync(app: FastifyInstance, ctx: RouteContext): void {
           } catch (e) { console.error(`research auto pull ${r.id}: ${(e as Error).message}`) }
         }
         // 지식 라이브러리도 같은 간격으로 받는다 (10/18 "지식 라이브러리도 같은 장치로"). 받은 파일은 라이브러리 감시가 화면에 알린다
-        const lib = registry.libraryPath
+        // 동기화 폴더가 맞추는 라이브러리는 받지 않는다 (librarySync: folder, 명세 91)
+        const lib = registry.librarySync === 'folder' ? undefined : registry.libraryPath
         if (lib) {
           try { await autoPull(lib) } catch (e) { console.error(`library auto pull: ${(e as Error).message}`) }
         }

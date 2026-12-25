@@ -15,8 +15,9 @@ summary:
 code: [apps/web/src/SettingsPage.tsx, apps/server/src/workFolder.ts, apps/server/src/routes/appFolders.ts, apps/server/src/routes/appVersion.ts, apps/server/src/routes/history.ts, apps/web/src/AppInfo.tsx]
 ---
 <!-- ko -->
-- 앱 기본정보는 이름, 지금 버전, GitHub 정본, 앱 폴더 · 작업 폴더, 설정 파일, 시작하기(다시 보기, [처음 켤 때](#/about/home/first-run))를 보입니다.
+- 앱 기본정보는 이름, 지금 버전, GitHub 정본, 앱 폴더 · 작업 폴더, 설정 파일, 시작하기(다시 보기, [처음 켤 때](#/about/procedures/first-run))를 보입니다. 「앱 문서」 줄은 [앱 문서](#/about/settings/app-docs) 화면을 엽니다. 폰에서는 이 줄로 들어갑니다.
 - 버전은 업데이트 번호(#PR)와 날짜이고, 커밋은 툴팁에 있습니다. 커밋마다 세던 1.n 꼴 번호는 없습니다.
+  - 설치 파일로 깐 앱은 「설치 파일로 깐 앱 · 만든 날 · 커밋」입니다. 릴리스로 낸 앱(build.json에 버전이 있음)은 앞에 릴리스 번호를 굵게 두고 날짜 · 커밋을 흐리게 보입니다(「0.4.0 · 설치 파일로 깐 앱 · 2026-12-14 · 2e8a68b」, 12/16). 시험 빌드는 번호가 없어 전과 같습니다.
 - **앱 폴더**는 이 앱이 도는 git 저장소 폴더입니다. 자동 업데이트가 받는 곳이라 고치지 않습니다.
 - **작업 폴더**는 이 컴퓨터에서 앱 코드를 고치는 폴더입니다. 실사용 앱을 아무도 고치지 않는 별도 clone에서 돌리는 맥에서 쓰고, 없어도 됩니다.
   - 작업 폴더는 절대 경로로 적고(이 컴퓨터의 `config.yaml` `workFolder`), 비우고 저장하면 지웁니다. 앱 폴더와 따로 받아 둔 git 저장소만 적을 수 있고, 앱은 그 폴더를 만들거나 옮기거나 지우지 않습니다.
@@ -53,8 +54,9 @@ code: [apps/web/src/SettingsPage.tsx, apps/server/src/workFolder.ts, apps/server
   - 출처: #982
 
 <!-- en -->
-- About the app shows the name, the current version, the GitHub source, the app folder and the work folder, the settings file, and Getting started (Show again, [First launch](#/about/home/first-run)).
+- About the app shows the name, the current version, the GitHub source, the app folder and the work folder, the settings file, and Getting started (Show again, [First launch](#/about/procedures/first-run)).
 - The version is the update number (#PR) and its date; the commit is in the tooltip. There is no 1.n number counted per commit.
+  - An app installed from an installer shows "Installed from an installer · build date · commit". A release build (build.json has a version) leads with the release number in bold and dims the date and commit ("0.4.0 · Installed from an installer · 2026-12-14 · 2e8a68b", 12/16). A test build has no number and looks as before.
 - The **app folder** is the git repository folder this app runs from. Automatic updates pull into it, so do not edit it.
 - The **work folder** is the folder where the user edits the app's code on this computer. Use it on a Mac that runs the live app from a separate clone that nobody edits. It is optional.
   - Write the work folder as an absolute path (`workFolder` in this computer's `config.yaml`); clearing it and saving removes it. Only a git repository cloned separately from the app folder is accepted, and the app never creates, moves or deletes that folder.
@@ -62,7 +64,7 @@ code: [apps/web/src/SettingsPage.tsx, apps/server/src/workFolder.ts, apps/server
   - If the folder is gone or is not a git repository, its row shows an orange dot and the reason ("Folder not found · starting in the app folder"), and the app falls back to the app folder.
   - An app installed from an installer has no app folder or work folder rows, and example mode shows a made-up app folder. The steps to move one computer are in `docs/mac-setup.ko.md`, "App folder and work folder".
 - The **update history** shows update, content, About and time. The update column is the PR number; only a commit pushed without a PR shows commit letters. Click a row to unfold its content and the full About text, and click again to fold it. PR numbers and About links go there.
-- Getting updates and restarting are in [App updates](#/about/settings/updates).
+- Getting updates and restarting are in [App updates](#/about/settings/updates). The App docs row opens [App docs](#/about/settings/app-docs); on the phone this row is the way in.
 ### Purpose
 - If the user does not know which version runs and from which folder, things go wrong when they fix the app or report a problem.
 ### Intent

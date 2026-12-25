@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { HEAD_RE } from './commentsRead.js'
+import { writeAtomic } from './fsutil.js'
 
 /**
  * 지식 라이브러리의 앱 기록 폴더 (명세 86 PR 1, 12/12 「점 폴더로 옮기기」).
@@ -100,7 +101,7 @@ export function moveLibraryRecordsDir(lib: string | null | undefined): RecordsDi
       if (a.equals(b)) { fs.rmSync(src); out.moved.push(rel); continue }
       if (isRecordFile(rel)) {
         const next = mergeRecordFile(a.toString('utf8'), b.toString('utf8'))
-        if (next !== b.toString('utf8')) fs.writeFileSync(dest, next, 'utf8')
+        if (next !== b.toString('utf8')) writeAtomic(dest, next)
         fs.rmSync(src)
         out.merged.push(rel)
         continue

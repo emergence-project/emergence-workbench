@@ -26,6 +26,8 @@ const sessions = new Map<string, BlockSession>()
 const listeners = new Set<() => void>()
 
 export const sessionKey = (rid: string, bid: string) => `${rid}/${bid}`
+/** 원고 전체가 한 PDF라 메인 노트마다 세션 하나 */
+export const msKey = (rid: string, ms = '') => sessionKey(rid, ms ? `__manuscript-${ms}` : '__manuscript')
 
 export function getSession(key: string): BlockSession { return sessions.get(key) ?? EMPTY }
 
@@ -37,6 +39,12 @@ export function setSession(key: string, patch: Partial<BlockSession>): void {
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 export function useSession(key: string): BlockSession {
   return useSyncExternalStore(subscribe, () => getSession(key))
+}
+
+const FOUND_FRESH_MS = 10_000
+/** 찾아 연 줄: 막 연 것만 준다 (다시 그 노트를 열 때 그 자리로 또 내려가지 않게). above = 본문 앞에 있는 머리말의 줄 수 */
+export function freshReveal(r: BlockSession['reveal'], file: string, above = 0): { line: number; word: string; nonce: number } | undefined {
+  return r?.word && r.file === file && Date.now() - r.nonce < FOUND_FRESH_MS ? { line: r.line + above, word: r.word, nonce: r.nonce } : undefined
 }
 
 export type PartSaveState = 'saved' | 'dirty' | 'editing' | 'saving' | 'conflict' | 'error'

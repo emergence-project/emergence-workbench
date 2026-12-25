@@ -1,4 +1,4 @@
-import { LIBRARY_RID, setCoreLang } from '@rw/core'
+import { agentTurns, LIBRARY_RID, setCoreLang } from '@rw/core'
 import path from 'node:path'
 import chokidar, { type FSWatcher } from 'chokidar'
 import websocket from '@fastify/websocket'
@@ -19,11 +19,12 @@ import { LibraryReadIndex } from './libraryReadIndex.js'
 import { migrateLibraryPaperNotes } from './papers.js'
 import { conceptIndexOpener } from './conceptIndex.js'
 import type { RouteContext } from './routes/context.js'
-import { checkReplies } from './contract.js'
+import { checkReplies, replies } from './contract.js'
 import { registerApiIndex } from './routes/apiIndex.js'
 import { registerResearches } from './routes/researches.js'
 import { registerSettings } from './routes/settings.js'
 import { registerAppFolders } from './routes/appFolders.js'
+import { registerAppBox } from './routes/appBox.js'
 import { registerAppVersion } from './routes/appVersion.js'
 import { registerCentralRepos } from './routes/centralRepos.js'
 import { registerCentralTidy } from './routes/centralTidy.js'
@@ -34,6 +35,9 @@ import { appendFeedback, feedbackKey, listAllFeedback } from './feedback.js'
 import { outsideApp } from './adminApp.js'
 import type { AppPush } from './appPush.js'
 import { registerAbout } from './routes/about.js'
+import { registerAgentEnvironments } from './routes/agentEnvironments.js'
+import { registerAppDocs } from './routes/appDocs.js'
+import { setWorkPlaces } from './devStatus.js'
 import { registerProtectedEdit } from './routes/protectedEdit.js'
 import { registerRules } from './routes/rules.js'
 import { registerNames } from './routes/names.js'
@@ -79,6 +83,8 @@ import { registerOutputs } from './routes/outputs.js'
 import { registerTasks } from './routes/tasks.js'
 import { registerChanges } from './routes/changes.js'
 import { registerAgentEdits } from './routes/agentEdits.js'
+import { registerClaimNotes } from './routes/claimNotes.js'
+import { registerAgentFileCommits } from './routes/agentFileCommits.js'
 import { registerAgentMockups } from './routes/agentMockups.js'
 import { registerAgentChats } from './routes/agentChats.js'
 import { registerAgentHooks } from './routes/agentHooks.js'
@@ -87,14 +93,15 @@ import type { AgentRunner } from './agentChats.js'
 import { appWorktrees, otherApps, type AppWork } from './appWorktree.js'
 import { otherAppsIn } from './otherAppsConfig.js'
 import { registerCommonRules } from './routes/commonRules.js'
-import { allowedRequest, extraHosts, fileResponseHeaders } from './hostGuard.js'
+import { allowedRequest, extraHosts, fileResponseHeaders, oddPath } from './hostGuard.js'
 import { phoneRequestOk, samplePhone, tailscalePhone, type Phone } from './phone.js'
 import { registerPhone } from './routes/phone.js'
 import { registerMultiDevice } from './routes/multiDevice.js'
 import { Google } from './google.js'
 import { CalendarFeeds } from './calendarFeeds.js'
 import type { RepoIO } from './githubRepos.js'
-import { registerKeyGate } from './appKey.js'
+import { AppPageKey, AppTicket } from '@rw/core/contract/phone'
+import { PAGE_PATH, registerKeyGate, TICKET_PATH, type KeyMode } from './appKey.js'
 import { machineName } from './backup.js'
 import { deviceKeyOk } from './deviceServer.js'
 import { EventSockets, fromOtherServer } from './eventSockets.js'
@@ -168,6 +175,8 @@ export interface AppOptions {
   agentCommits?: boolean
   /** 제안을 만든 대화가 의견을 맡을 시간 (밀리초, 테스트). 없으면 CLAIM_MIN분 (agentSuggest.ts, routes/agentEdits.ts) */
   opinionClaimMs?: number
+  /** 작업의 「의견 보내기」를 모으는 시간 (밀리초, 테스트). 없으면 10초 (taskOpinions.ts) */
+  taskOpinionMs?: number
   /** 분류 전 기록을 나눌 작은 모델 (테스트에서는 가짜 실행기로 바꿈) */
   classify?: AskRunner
   /** 등록 창의 GitHub 저장소 목록이 쓰는 gh·로그인·GitHub API (테스트에서 바꿈) */
@@ -189,6 +198,10 @@ export interface AppOptions {
   port?: number
   /** 설치 파일로 깐 앱의 서버 열쇠 (appKey.ts). 있으면 열쇠를 가진 요청만 받는다 */
   key?: string
+  /** 열쇠를 요구하는가, 오래 두는가 (기본: 설치판처럼 요구하고, 켤 때마다 바뀐다) */
+  keyMode?: KeyMode
+  /** 앱 개발 대화의 격리 켜기 (routes/appBox.ts): 운영체제 · 이 서버가 등록된 서비스인가 · 격리를 띄울 수 있나 · 앱을 다시 시작하는 일 (시험에서 바꾼다) */
+  appBox?: { platform?: NodeJS.Platform; service?: () => boolean; ready?: () => { ready: boolean; why?: string }; start?: (root: string, configDir: string, chrome: boolean, failed: () => void) => void }
   /** 앱 안의 GitHub 로그인 (기본: 이 OS의 보안 저장소와 진짜 GitHub. 예제 모드는 가짜 GitHub, 테스트에서 바꿈) */
   account?: GithubAccount
 }
@@ -200,6 +213,7 @@ export interface AppOptions {
 export const READ_ONLY_REQUESTS = new Set([
   'POST /api/researches/inspect',
   'POST /api/figures/open',
+  'POST /api/app-docs/open',
   'POST /api/researches/:rid/materials/:name/open',
   'POST /api/researches/:rid/notes/reveal',
   'POST /api/researches/:rid/agent-status',
@@ -238,9 +252,15 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   setDefaultLang(() => registry.ui?.language)
   setCoreLang(currentLang)
   app.addHook('onRequest', (req, _reply, done) => withLang(asLang(req.headers['x-rw-lang']), done))
+  // 주소를 글자로 보는 모든 문보다 먼저: 라우터가 다르게 읽을 주소는 받지 않는다 (hostGuard.ts)
+  app.addHook('onRequest', async (req, reply) => { if (oddPath(req.url)) return reply.status(400).send({ error: t('주소의 글자를 읽을 수 없습니다', 'Unreadable address') }) })
   // 설치 파일로 깐 앱: 창이 넘긴 열쇠가 없는 요청은 받지 않는다 (appKey.ts). 창은 /__open으로 한 번 들어와 쿠키를 받는다
   setAppPort(opts.port)
-  if (opts.key) registerKeyGate(app, opts.key, opts.port ?? 0, (h) => deviceKeyOk(h, [opts.backup?.dir, opts.personalDir], machineName()))
+  if (opts.key) registerKeyGate(app, opts.key, opts.port ?? 0, (h) => deviceKeyOk(h, [opts.backup?.dir, opts.personalDir], machineName()), opts.keyMode)
+  else {
+    app.post(PAGE_PATH, replies(AppPageKey), async () => ({}))
+    app.post(TICKET_PATH, replies(AppTicket), async () => ({}))
+  }
   // 다른 컴퓨터가 보낸 고치는 요청: 계약 번호가 다르면 읽기만 (sharedContract.ts, 11/29 결정 14)
   registerContractGuard(app)
 
@@ -264,7 +284,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
 
   // 연구 저장소에서 온 파일(SVG·HTML)을 앱 주소에서 열어도 스크립트가 돌지 않게 한다 (hostGuard.ts의 fileResponseHeaders)
   app.addHook('onSend', async (req, reply, payload) => {
-    if (req.url.startsWith('/api/')) for (const [k, v] of Object.entries(fileResponseHeaders(reply.getHeader('content-type')))) reply.header(k, v)
+    if (req.url.startsWith('/api/')) for (const [k, v] of Object.entries(fileResponseHeaders(reply.getHeader('content-type'), reply.getHeader('content-security-policy')))) reply.header(k, v)
     return payload
   })
 
@@ -319,6 +339,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
         else broadcast({ type: 'sources', research: rid })
         scheduleStatus(rid)
       })
+      w.on('error', (err) => console.warn(`[watch] sources ${rid}: ${String(err)}`))
       sourceWatchers.set(rid, w)
     } catch { /* 없는 연구 */ }
   }
@@ -359,6 +380,11 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   })
 
   const wbOf = (rid: string): Workbench => registry.get(rid)
+  const taskWbOf = (rid: string): Workbench => {
+    if (rid !== LIBRARY_RID) return wbOf(rid)
+    libraryRepo()
+    return registry.library()!
+  }
   // 자료 올리기: 파일 내용을 그대로 받는다
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_req, body, done) => done(null, body))
 
@@ -412,7 +438,8 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
       if (part === 'figures') libraryReads?.invalidateFigures()
       else if (part === 'papers' || (part === 'records' && file.startsWith('workbench/comments/paper-'))) libraryReads?.invalidatePapers()
       else if (part === 'concepts') libraryReads?.invalidate()
-      broadcast({ type: 'library', research: null, part, file })
+      if (part === 'tasks') broadcast({ type: 'tasks', research: LIBRARY_RID, id: path.basename(file).replace(/\.(md|runs\.jsonl)$/, '') })
+      else broadcast({ type: 'library', research: null, part, file })
     })
     libraryWatcher = { lib, close: () => w.close() }
   }
@@ -435,10 +462,11 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   // 앱 안의 GitHub 로그인 (githubAccount.ts): 저장한 계정이 있으면 켤 때 git에 건다
   const account = opts.account ?? new GithubAccount(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir), opts.sandbox ? sampleGithubFetch() : fetch, () => broadcast({ type: 'account', research: null }))
   if (!opts.account && !opts.sandbox) void account.load().catch((e: unknown) => console.warn(`GitHub 로그인을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`))
-  const ctx: RouteContext = { registry, opts, broadcast, clients, wbOf, ensureWatch, watchers, repoPath, recordsRoot, conceptIndex, libraryReads, account }
+  const ctx: RouteContext = { registry, opts, broadcast, clients, wbOf, taskWbOf, ensureWatch, watchers, repoPath, recordsRoot, conceptIndex, libraryReads, account }
   // 대화를 서버에서 (3단계): 대화 라우트보다 먼저 걸어, 서버로 정한 컴퓨터가 있으면 대화 요청을 그리로 넘긴다
   registerChatPlace(app, ctx, opts.chatPlace)
   registerApiIndex(app, ctx) // 맨 앞: 뒤에 등록되는 경로를 모아 GET /api로 보여 준다
+  registerAgentFileCommits(app, ctx) // 에이전트가 MCP로 만든 파일을 커밋해 올린다 (훅만, 경로 없음)
   registerResearches(app, ctx)
   registerDeadlines(app, ctx)
   // 홈 한 일 달력의 날짜별 모아 보기 (12/1): 피드백은 이음매인 여기서 읽어 넘긴다
@@ -458,12 +486,15 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerSettings(app, ctx)
   registerAppFolders(app, ctx)
   registerAppVersion(app, ctx)
+  registerAppBox(app, ctx)
   registerCentralRepos(app, ctx)
   registerCentralTidy(app, ctx)
   registerSetup(app, ctx)
   registerCommonRules(app, ctx)
   registerFeedback(app, ctx)
   registerAbout(app, ctx)
+  registerAgentEnvironments(app, ctx)
+  setWorkPlaces(() => ({ work: registry.workFolder, chats: path.join(opts.configDir, 'agent-worktrees') }))
   registerRules(app, ctx)
   registerNames(app)
   registerPlugins(app, ctx)
@@ -508,6 +539,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerTasks(app, ctx)
   registerChanges(app, ctx)
   registerAgentEdits(app, ctx)
+  registerClaimNotes(app, ctx)
   registerAgentMockups(app, path.join(opts.configDir, 'agent-worktrees'))
   // 앱 고치기 · 피드백 맡기기는 관리자 앱(피드백을 직접 받는 앱)에서만: 바깥 앱(중계로 보내거나 개인 저장소가 없는 앱)은 앱 저장소가 있어도 끈다 (11/13, 12/12)
   // 다른 앱 (11/20): 이 컴퓨터의 설정(other-apps.yaml, 12/8)에 적은 앱도 앱 고치기 대화로 고친다 (appWorktree.ts otherApps). 켤 때 한 번 본다
@@ -516,7 +548,9 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
     : undefined)
   // 화면 요소 첨부에 소스 파일:줄을 붙일 앱 저장소 (agentUiFiles.ts, 11/30)
   setUiSource(opts.appRepo?.root)
-  const appWork = opts.agentApp ?? (opts.appRepo && !outsideApp(opts) ? appWorktrees(opts.appRepo.root, path.join(opts.configDir, 'agent-worktrees'), opts.personalDir) : undefined)
+  const mainWork = opts.agentApp ?? (opts.appRepo && !outsideApp(opts) ? appWorktrees(opts.appRepo.root, path.join(opts.configDir, 'agent-worktrees'), opts.personalDir) : undefined)
+  // 앱 문서의 고치기 · 승인. 승인을 취소한 명세의 PR을 막는 합치기를 돌려준다: 아래의 대화들은 그것을 쓴다
+  const appWork = registerAppDocs(app, ctx, feedbackDir ? () => listAllFeedback(feedbackDir).filter((e) => agentTurns(e).length).length : undefined, mainWork)
   registerProtectedEdit(app, opts.configDir, appWork)
   registerAgentChats(app, ctx, opts.agentRunner, appWork, otherWork)
   registerAgentHooks(app, ctx)

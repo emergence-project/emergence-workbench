@@ -6,7 +6,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { decide, judgeCommand, makeMatcher, parse, protectedFromAsk } from '../../.claude/hooks/protect-shell.mjs'
+import os from 'node:os'
+import { decide, judgeCommand, leavesSandbox, makeMatcher, parse, protectedFromAsk, sandboxOn, worktreeOf } from '../../.claude/hooks/protect-shell.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const HOOK = '.claude/hooks/protect-shell.mjs'
@@ -21,6 +22,20 @@ test('보호 경로는 묻기 규칙에서 읽는다 (목록은 하나)', () => 
   assert.ok(paths.includes('AGENTS.md'))
   assert.ok(paths.includes('~/.config/research-workspace'))
   assert.equal(paths.length, settings.permissions.ask.length)
+})
+
+test('샌드박스의 쓰기 금지 목록은 묻기 규칙의 보호 경로와 같다 (명세 117)', () => {
+  // 정본은 묻기 규칙이다. 셸 샌드박스는 묻기 규칙을 읽지 않아(문서에 없다) denyWrite에 따라 적는다. 둘이 어긋나면 셸만 지나가는 보호 경로가 생긴다
+  const sandbox = settings.sandbox
+  assert.equal(sandbox?.enabled, true, 'sandbox.enabled가 true여야 합니다')
+  const deny = sandbox.filesystem?.denyWrite ?? []
+  assert.equal(new Set(deny).size, deny.length, 'denyWrite에 겹친 경로가 있습니다')
+  assert.deepEqual([...deny].sort(), [...paths].sort())
+  // 보호 경로를 쓰기 허용에 넣으면 안 된다 (denyWrite가 이기지만, 목록이 어긋난 표시다)
+  for (const p of sandbox.filesystem?.allowWrite ?? []) assert.ok(!paths.some((q) => p === q || p.startsWith(`${q}/`)), `allowWrite의 ${p}는 보호 경로입니다`)
+  // 샌드박스 밖으로 나가는 명령은 정한 것뿐이다 (명세 117 빈칸 1 · 2, 12/19 고침). 더하려면 이 줄과 명세를 함께 고친다
+  // pnpm shots · pnpm test:browser: 헤드리스 크롬이 샌드박스 안에서 뜨지 못한다 (SIGTRAP)
+  assert.deepEqual([...(sandbox.excludedCommands ?? [])].sort(), ['gh *', 'pnpm install', 'pnpm install *', 'pnpm shots', 'pnpm shots *', 'pnpm test:browser'])
 })
 
 test('settings.json이 Bash 앞에 이 훅을 돌린다', () => {
@@ -50,7 +65,7 @@ test('셸로 보호 경로를 고치면 묻는다', () => {
     'cd .agents/rules && sed -i s/a/b/ working.md',
     'ls .agents/rules/*.md | xargs sed -i s/a/b/',
     "node -e \"require('fs').writeFileSync('.agents/README.md','x')\"",
-    "python3 -c \"open('app-guide/AGENTS.md','w')\"",
+    "python3 -c \"open('.agents/rules/working.md','w')\"",
     "python3 - <<'EOF'\nopen('.agents/rules/working.md', 'w').write('x')\nEOF",
     'cat <<EOF > .agents/decisions.md\nx\nEOF',
     'touch ~/.config/research-workspace/principles.md',
@@ -200,7 +215,7 @@ test('셸이 이미 보호 폴더 안에 있으면 상대 경로 쓰기도 묻�
 })
 
 test('저장소 밖에서 cd로 들어오면 그 자리에서 잰다', () => {
-  const at = (cmd, cwd) => decide({ tool_name: 'Bash', tool_input: { command: cmd }, cwd }, { root, home: HOME })
+  const at = (cmd, cwd) => decide({ tool_name: 'Bash', tool_input: { command: cmd }, cwd }, { root, home: HOME, sandbox: false })
   assert.ok(at(`cd ${path.basename(root)} && sed -i s/a/b/ AGENTS.md`, path.dirname(root)))
   assert.equal(at('cd /tmp && echo x > out.txt', path.dirname(root)), null)
 })
@@ -214,7 +229,8 @@ test('나누기: 따옴표 안의 ; | > 는 명령을 가르지 않는다', () =
 
 test('훅으로 돌리면 묻기(ask)를 JSON으로 내고, 다른 도구 · 보통 명령은 아무것도 내지 않는다', () => {
   const run = (input) => spawnSync(process.execPath, [path.join(root, HOOK)], { input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: root } })
-  const r = run({ tool_name: 'Bash', tool_input: { command: 'sed -i s/a/b/ .agents/rules/working.md' }, cwd: root })
+  // 샌드박스 밖으로 낸 명령으로 돌린다 (저장소 설정은 샌드박스를 켜 두었다. 안에서 도는 명령은 아래 시험)
+  const r = run({ tool_name: 'Bash', tool_input: { command: 'sed -i s/a/b/ .agents/rules/working.md', dangerouslyDisableSandbox: true }, cwd: root })
   assert.equal(r.status, 0)
   const out = JSON.parse(r.stdout)
   assert.equal(out.hookSpecificOutput.hookEventName, 'PreToolUse')
@@ -222,5 +238,205 @@ test('훅으로 돌리면 묻기(ask)를 JSON으로 내고, 다른 도구 · 보
   assert.equal(run({ tool_name: 'Bash', tool_input: { command: 'cat .agents/rules/working.md' }, cwd: root }).stdout, '')
   assert.equal(run({ tool_name: 'Read', tool_input: { file_path: 'AGENTS.md' } }).stdout, '')
   // 보호 폴더 안에서 상대 경로로 고친다
-  assert.ok(decide({ tool_name: 'Bash', tool_input: { command: 'sed -i s/a/b/ working.md' }, cwd: path.join(root, '.agents/rules') }, { root, home: HOME }))
+  assert.ok(decide({ tool_name: 'Bash', tool_input: { command: 'sed -i s/a/b/ working.md' }, cwd: path.join(root, '.agents/rules') }, { root, home: HOME, sandbox: false }))
+})
+
+test('샌드박스 안에서 도는 명령은 묻지 않고, 밖에서 도는 명령은 그대로 판정한다 (명세 117)', () => {
+  const wt = path.join(root, '.claude/worktrees/some-session')
+  const D = (command, extra = {}, o = {}) => decide({ tool_name: 'Bash', tool_input: { command, ...extra }, cwd: o.cwd ?? wt }, { root, home: HOME, sandbox: o.sandbox ?? true })
+  // 안: 운영체제가 막는다. 보통 일도, 보호 경로를 겨눈 명령도 묻지 않는다 (막히면 실패하고, 밖에서 다시 낼 때 묻는다)
+  for (const c of [
+    'echo hi > notes.txt', 'pnpm test > $TMPDIR/x.log 2>&1', 'git add -A && git commit -m x',
+    "python3 - <<'EOF'\nopen('a.txt','w').write('x')\nEOF", 'sed -i s/a/b/ AGENTS.md', 'rm -rf .agents/rules',
+    'pnpm --dir apps/web install', 'echo github', 'pnpm installer', 'ssh x', 'pnpm test',
+  ]) assert.equal(D(c), null, c)
+  // 밖으로 낸 재시도: 꺼진 때와 똑같이 판정한다
+  const out = { dangerouslyDisableSandbox: true }
+  for (const c of ['sed -i s/a/b/ AGENTS.md', 'rm -rf .agents/rules', 'echo hi > notes.txt', 'cat AGENTS.md', 'ls'])
+    assert.deepEqual(D(c, out), D(c, {}, { sandbox: false }), c)
+  assert.ok(D('sed -i s/a/b/ AGENTS.md', out))
+  assert.ok(D('sed -i s/a/b/ AGENTS.md', { dangerouslyDisableSandbox: 'true' }), '참이 아닌 다른 값도 밖으로 본다')
+  assert.equal(D('cat AGENTS.md', out, { cwd: root }), null)
+  // 제외한 명령: 표시 없이 밖에서 돈다. 글에 보이면 꺼진 때와 똑같이 판정한다
+  for (const c of [
+    'gh pr create --body-file AGENTS.md', 'gh api -X PUT x > .github/workflows/ci.yml', 'pnpm install', 'pnpm install --dir ../..',
+    'pnpm shots', 'pnpm shots --lang en', 'pnpm test:browser', 'cd apps && gh pr list > ../AGENTS.md', 'FOO=1 gh pr list > AGENTS.md',
+    'env gh pr list > AGENTS.md', '/opt/homebrew/bin/gh pr view > AGENTS.md', 'g"h" pr view > AGENTS.md', 'pn\\pm install > AGENTS.md',
+    'echo x > AGENTS.md; gh pr list', 'pnpm   install > AGENTS.md', 'x=$(gh pr view) && echo "$x" > AGENTS.md', 'eval "gh pr view > AGENTS.md"',
+  ]) assert.deepEqual(D(c), D(c, {}, { sandbox: false }), c)
+  assert.ok(D('gh pr view > AGENTS.md', {}, { cwd: root }))
+  assert.ok(D('pnpm install > AGENTS.md', {}, { cwd: root }))
+  // 꺼진 세션: 그대로다
+  assert.ok(D('sed -i s/a/b/ AGENTS.md', {}, { sandbox: false, cwd: root }))
+})
+
+test('워크트리 세션은 그 워크트리를 맨 위로 보고 판정한다 (할 일 117의 고칠 명세)', () => {
+  const wt = path.join(root, '.claude/worktrees/some-session')
+  const out = { dangerouslyDisableSandbox: true }
+  const D = (command, extra = {}, o = {}) => decide({ tool_name: 'Bash', tool_input: { command, ...extra }, cwd: o.cwd ?? wt }, { root, home: HOME, sandbox: o.sandbox ?? true })
+  // 샌드박스가 켜진 세션과 꺼진 세션에서 같은 판정이다 (밖으로 나가는 명령)
+  const both = (command, extra = out, o = {}) => {
+    const a = D(command, extra, o)
+    assert.deepEqual(a, D(command, {}, { ...o, sandbox: false }), command)
+    return a
+  }
+  assert.equal(worktreeOf(root, wt), '.claude/worktrees/some-session')
+  assert.equal(worktreeOf(root, path.join(wt, 'apps/web')), '.claude/worktrees/some-session')
+  assert.equal(worktreeOf(root, root), null)
+  assert.equal(worktreeOf(root, path.join(root, '.claude/worktrees')), null)
+  assert.equal(worktreeOf(root, path.join(root, '.claude/hooks')), null)
+  assert.equal(worktreeOf(root, path.join(root, 'apps/.claude/worktrees/x')), null)
+  // C1. 보호 경로를 건드리지 않는 명령은 묻지 않는다 (셸이 .claude/ 아래에 섰다는 것만으로 묻지 않는다)
+  const line = [
+    `cd ${wt}`,
+    'H=$(gh pr view 1367 --json headRefName -q .headRefName); git fetch -q origin "$H"; O=$(git rev-parse FETCH_HEAD); echo "$H ${O:0:8}"',
+    'T=$(git merge-tree --write-tree --messages claude/x $O); echo "$T" | grep -E "CONFLICT|Auto-merging"',
+    'TREE=$(echo "$T" | head -1)',
+    `for f in $(echo "$T" | grep "CONFLICT (content)" | sed 's/.* in //'); do echo "=== $f"; git show $TREE:$f | awk '/^<<<<<<< /{p=1} p{print substr($0,1,420)} /^>>>>>>> /{p=0}'; done`,
+  ].join('\n')
+  for (const c of [line, 'H=$(gh pr view 1 --json headRefName -q .headRefName)', 'git merge-tree --write-tree a b', 'pnpm install', 'pnpm shots',
+    'gh pr create --body-file $TMPDIR/x.md', 'echo hi > notes.txt', 'sed -i s/a/b/ apps/web/src/main.tsx', `echo hi > ${wt}/notes.txt`,
+    'cd apps/web && pnpm install', 'git checkout -- apps/web/src/main.tsx', 'rm -rf apps/web/dist'])
+    assert.equal(both(c), null, c)
+  for (const c of ['pnpm install', 'pnpm shots', 'H=$(gh pr view 1 --json state -q .state); echo "$H"']) assert.equal(D(c), null, `제외한 명령: ${c}`)
+  assert.equal(both('pnpm install', out, { cwd: path.join(wt, 'apps/web') }), null)
+  // C2. 워크트리의 보호 경로는 묻는다
+  for (const c of ['sed -i s/a/b/ AGENTS.md', 'rm -rf .agents/rules', 'echo x > .claude/settings.local.json', 'cd .agents/rules && sed -i s/a/b/ working.md',
+    'gh api x > .github/workflows/ci.yml', `sed -i s/a/b/ ${wt}/AGENTS.md`, `echo x > ${wt}/.claude/hooks/protect-shell.mjs`, 'rm -rf .claude',
+    'cp /tmp/x.md .agents/rules/working.md', 'git checkout -- .agents/rules', 'git checkout -- .'])
+    assert.ok(both(c), c)
+  assert.ok(D('gh api x > .github/workflows/ci.yml'), '제외한 명령도 보호 경로에 쓰면 묻는다')
+  assert.ok(D('pnpm install > AGENTS.md'))
+  // 워크트리의 보호 폴더 안에 선 셸: 상대 경로 쓰기도 묻는다
+  assert.ok(both('sed -i s/a/b/ working.md', out, { cwd: path.join(wt, '.agents/rules') }))
+  assert.ok(both('echo x > settings.local.json', out, { cwd: path.join(wt, '.claude') }))
+  assert.equal(both('cat working.md', out, { cwd: path.join(wt, '.agents/rules') }), null)
+  // C2. 본 저장소의 보호 경로는 묻는다 (절대 경로 · 위로 올라간 경로 · cd로 나간 뒤)
+  for (const c of [`sed -i s/a/b/ ${root}/AGENTS.md`, 'cd ../../.. && rm -rf .agents', 'sed -i s/a/b/ ../../../AGENTS.md', `rm -rf ${root}/.claude/hooks`,
+    `echo x > ${root}/.claude/settings.json`, `cd ${root} && sed -i s/a/b/ AGENTS.md`, 'echo x > ../../settings.json', 'rm -rf ../..', 'rm -rf ../../..'])
+    assert.ok(both(c), c)
+  // C2. 다른 워크트리와 워크트리 폴더 자체는 본 저장소의 .claude 아래다
+  for (const c of ['rm -rf ../other-session', 'echo x > ../other-session/notes.txt', `sed -i s/a/b/ ${root}/.claude/worktrees/other-session/apps/a.ts`, 'rm -rf ../some-session-2', 'rm -rf ..'])
+    assert.ok(both(c), c)
+  // C2. 워크트리를 통째로 고치는 명령은 본 저장소 맨 위에서와 같이 묻는다
+  for (const c of ['git apply x.patch', 'prettier --write .', 'sed -i s/a/b/ $(git ls-files)', 'git ls-files | xargs sed -i s/a/b/', 'rm -rf .', 'git checkout -- .'])
+    assert.deepEqual(!!both(c), !!D(c, out, { cwd: root }), c)
+  // 갈 곳을 모르는 cd 뒤에는 맨 위로 본다
+  assert.ok(both('cd "$X" && sed -i s/a/b/ AGENTS.md'))
+  // 읽기는 그대로 묻지 않는다
+  for (const c of ['cat AGENTS.md', `cat ${root}/AGENTS.md`, 'ls ../..', 'git status']) assert.equal(both(c), null, c)
+  // 독립 검토(12/21)가 찾은 것 1. 따옴표 안에 빈칸이 든 낱말로 워크트리 밖에 쓴다
+  for (const c of [`mkdir -p '../../skills/x y' && echo hi > '../../skills/x y/SKILL.md'`, `echo hi > '../../commands/x y.md'`, `cp /tmp/x '../../hooks/a b'`, `touch '../other-session/a b'`])
+    assert.ok(both(c), c)
+  assert.ok(both(`echo hi > '../../../skills/x y/SKILL.md'`, out, { cwd: path.join(wt, 'docs') }))
+  for (const c of [`echo hi > 'docs/a b.md'`, `cat '../other-session/a b'`]) assert.equal(both(c), null, c)
+  // 찾은 것 2. 다른 폴더에서 돌게 하는 깃발이 워크트리 밖을 가리킨다
+  const docs = { cwd: path.join(wt, 'docs') }
+  for (const c of [`git -C ${root} checkout -- AGENTS.md`, 'git -C ../../../.. checkout -- .', `git -C ${root} reset --hard`, `git --work-tree=${root} checkout -- .`,
+    `pnpm -C ${root} exec prettier --write .`, `make -C ${root}`, `make -C${root}`, `npm --prefix ${root} run fmt`, 'pnpm install --dir ../../../..', 'git -C "$X" reset --hard',
+    `git -C ${root}/.claude/worktrees/other-session checkout -- apps`])
+    assert.ok(both(c, out, docs), c)
+  for (const c of [`git -C ${root} log -1`, `git -C ${root} status`, 'pnpm -C ../apps/web install', 'git -C .. checkout -- docs/x.md', `git -C ${wt} checkout -- docs/x.md`])
+    assert.equal(both(c, out, docs), null, c)
+  // 찾은 것 3. 홈 폴더의 대소문자가 다르거나 /System/Volumes/Data 로 시작하는 절대 경로 (홈 아래에 있는 저장소)
+  {
+    const home = path.dirname(root)
+    const W = (command, cwd = wt) => decide({ tool_name: 'Bash', tool_input: { command }, cwd }, { root, home, sandbox: false })
+    const up = root.toUpperCase()
+    for (const c of [`rm -rf ${up}/AGENTS.md`, `rm -rf ${up}/.claude/hooks`, `rm -rf /System/Volumes/Data${root}/AGENTS.md`, `rm -rf ${up}/.claude/worktrees/some-session/AGENTS.md`,
+      `rm -rf ${up}/.claude/worktrees/other-session`, `sed -i s/a/b/ ${root}/AGENTS.md`])
+      assert.ok(W(c), c)
+    for (const c of [`echo x > ${up}/.claude/worktrees/some-session/notes.txt`, `echo x > /System/Volumes/Data${wt}/notes.txt`, 'pnpm install']) assert.equal(W(c), null, c)
+  }
+  // 워크트리의 하위 폴더에서 밖으로 나간다
+  for (const c of ['sed -i s/a/b/ ../../../../../AGENTS.md', 'rm -rf ../../../../other-session', 'cd ../../../../.. && rm -rf .agents', 'echo x > ../../../../settings.json'])
+    assert.ok(both(c, out, { cwd: path.join(wt, 'apps/web') }), c)
+  assert.equal(both('echo x > ../../notes.txt', out, { cwd: path.join(wt, 'apps/web') }), null)
+  // 워크트리 안의 .claude/worktrees/<이름>: 워크트리의 보호 폴더 .claude 아래다
+  assert.ok(both('echo x > notes.txt', out, { cwd: path.join(wt, '.claude/worktrees/inner') }))
+})
+
+test('워크트리 세션: 폴더가 실제로 있을 때 파일 목록을 폴더로 좁힌 고치기는 묻지 않는다', () => {
+  const R = fs.mkdtempSync(path.join(os.tmpdir(), 'protect-shell-wt-'))
+  try {
+    const wt = path.join(R, '.claude/worktrees/some-session')
+    fs.mkdirSync(path.join(wt, 'apps/web/src/lib'), { recursive: true })
+    fs.mkdirSync(path.join(wt, '.agents/rules'), { recursive: true })
+    fs.mkdirSync(path.join(R, 'apps/web/src/lib'), { recursive: true })
+    fs.copyFileSync(path.join(root, '.claude/settings.json'), path.join(R, '.claude/settings.json'))
+    const D = (command, cwd = wt) => decide({ tool_name: 'Bash', tool_input: { command }, cwd }, { root: R, home: HOME, sandbox: false })
+    for (const c of ['sed -i s/a/b/ $(git ls-files apps/web/src/lib)', 'git ls-files apps/web/src/lib | xargs sed -i s/a/b/', 'find apps/web/src/lib -name "*.ts" -exec sed -i s/a/b/ {} +'])
+      assert.deepEqual(D(c), D(c, R), c)
+    assert.equal(D('sed -i s/a/b/ $(git ls-files apps/web/src/lib)'), null)
+    // 본 저장소 맨 위에서도 같은 명령은 묻지 않는다 (같은 판정)
+    assert.equal(D('sed -i s/a/b/ $(git ls-files apps/web/src/lib)', R), null)
+    assert.equal(D('git ls-files apps/web/src/lib | xargs sed -i s/a/b/'), null)
+    // 보호 폴더의 위 폴더로 좁힌 것은 좁힌 것이 아니다
+    assert.ok(D('sed -i s/a/b/ $(git ls-files apps/web/src)'))
+    for (const c of ['sed -i s/a/b/ $(git ls-files)', 'sed -i s/a/b/ $(git ls-files .agents/rules)', 'git ls-files | xargs sed -i s/a/b/', `sed -i s/a/b/ $(git -C ${R} ls-files apps/web/src/lib)`])
+      assert.ok(D(c), c)
+  } finally {
+    fs.rmSync(R, { recursive: true, force: true })
+  }
+})
+
+test('leavesSandbox: 제외 목록의 낱말 차례를 글에서 찾는다', () => {
+  const ex = settings.sandbox.excludedCommands
+  const L = (command, extra = {}) => leavesSandbox({ command, ...extra }, ex)
+  for (const c of ['gh', 'gh pr list', 'a; gh x', 'a && gh x', '(gh x)', '$(gh x)', '`gh x`', 'a | gh x', 'pnpm install', 'pnpm install foo', 'pnpm\tinstall', 'pnpm shots', 'pnpm test:browser', 'time gh x', 'xargs gh'])
+    assert.equal(L(c), true, c)
+  for (const c of ['ls', 'pnpm test', 'pnpm test:unit', 'pnpm installer', 'pnpm --filter x install', 'git push', 'echo high', 'ghx', 'x-gh y', 'my.gh', 'pnpm shotsx', 'pnpm test:browser:x'])
+    assert.equal(L(c), false, c)
+  // 줄 잇기로 이름을 가른 꼴 (12/19 독립 검토)
+  for (const c of ['g\\\nh run download 1', 'pn\\\npm install', 'pnpm \\\n  install', 'pnpm inst\\\r\nall']) assert.equal(L(c), true, JSON.stringify(c))
+  assert.equal(L('ls', { dangerouslyDisableSandbox: true }), true)
+  assert.equal(L('ls', { dangerouslyDisableSandbox: false }), false)
+  assert.equal(leavesSandbox({ command: 'ls' }, undefined), false)
+  assert.equal(leavesSandbox({ command: 'anything' }, ['']), true, '빈 무늬는 모두 밖으로 본다')
+})
+
+test('sandboxOn: 저장소 설정이 켜고, 다른 설정 파일이 끄지 않았을 때만 참이다', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-sbx-'))
+  try {
+    const repo = path.join(dir, 'repo')
+    const home = path.join(dir, 'home')
+    const wt = path.join(repo, '.claude/worktrees/w1')
+    for (const d of [path.join(repo, '.claude'), path.join(home, '.claude'), path.join(wt, '.claude')]) fs.mkdirSync(d, { recursive: true })
+    const on = { sandbox: { enabled: true } }
+    const o = { root: repo, cwd: wt, home, platform: 'darwin', managed: path.join(dir, 'managed.json') }
+    assert.equal(sandboxOn(on, o), true)
+    assert.equal(sandboxOn(on, { ...o, cwd: repo }), true)
+    assert.equal(sandboxOn({}, o), false)
+    assert.equal(sandboxOn({ sandbox: { enabled: 'true' } }, o), false)
+    assert.equal(sandboxOn(on, { ...o, platform: 'linux' }), false)
+    const off = JSON.stringify({ sandbox: { enabled: false } })
+    for (const file of [
+      path.join(repo, '.claude/settings.local.json'), path.join(home, '.claude/settings.json'), path.join(home, '.claude/settings.local.json'),
+      path.join(wt, '.claude/settings.json'), path.join(wt, '.claude/settings.local.json'), o.managed,
+    ]) {
+      fs.writeFileSync(file, off)
+      assert.equal(sandboxOn(on, o), false, file)
+      fs.writeFileSync(file, '{ 깨진 글')
+      assert.equal(sandboxOn(on, o), false, `${file} (읽지 못하면 꺼진 것으로 본다)`)
+      fs.writeFileSync(file, JSON.stringify({ sandbox: { enabled: true }, other: 1 }))
+      assert.equal(sandboxOn(on, o), true, file)
+      fs.rmSync(file)
+    }
+    // decide는 sandbox를 주지 않으면 이 함수로 정한다: 로컬 설정이 끄면 전처럼 묻고, 다른 설정 파일의 제외 목록도 합쳐 본다 (12/19 독립 검토)
+    fs.writeFileSync(path.join(repo, '.claude/settings.json'), JSON.stringify({ permissions: { ask: ['Edit(/AGENTS.md)'] }, sandbox: { enabled: true, excludedCommands: [] } }))
+    const dec = (command) => decide({ tool_name: 'Bash', tool_input: { command }, cwd: repo }, { root: repo, home })
+    if (process.platform === 'darwin') assert.equal(dec('sed -i s/a/b/ AGENTS.md'), null)
+    fs.writeFileSync(path.join(home, '.claude/settings.json'), JSON.stringify({ sandbox: { excludedCommands: ['sed *'] } }))
+    assert.ok(dec('sed -i s/a/b/ AGENTS.md'), '사용자 설정의 제외 목록')
+    fs.rmSync(path.join(home, '.claude/settings.json'))
+    fs.writeFileSync(path.join(repo, '.claude/settings.local.json'), off)
+    assert.ok(dec('sed -i s/a/b/ AGENTS.md'), '로컬 설정이 샌드박스를 끔')
+    fs.rmSync(path.join(repo, '.claude/settings.local.json'))
+    // 다른 워크트리의 설정은 보지 않는다
+    fs.mkdirSync(path.join(repo, '.claude/worktrees/w2/.claude'), { recursive: true })
+    fs.writeFileSync(path.join(repo, '.claude/worktrees/w2/.claude/settings.local.json'), off)
+    assert.equal(sandboxOn(on, o), true)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 })

@@ -4,10 +4,12 @@ import type { AgentSettings, AgentSettingsBody } from '@rw/core/contract/setting
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from './api'
-import { AGENT_NAME, agentOf, rememberAgent, useAgentKinds, useAgentPrefs } from './AgentPick'
+import { agentName, rememberAgent, useAgentKinds, useAgentPrefs } from './AgentPick'
+import { agentOf } from './agentKind'
 import { AgentLogo } from './agentLogos'
 import type { AgentKind } from './api'
 import { AgentKindTable } from './AgentKindTable'
+import { AppBoxRow } from './AppBoxRow'
 import { locked, noteNarrowed } from './AgentPrefs'
 import { ServerBand } from './AgentServerSync'
 import { CentralMemoSettings } from './CentralMemoSettings'
@@ -35,7 +37,8 @@ export function AgentConversationPage({ onSaved }: { onSaved(message: string): v
     {err && <p className="error-text">{err}</p>}
     {prefs && <ServerBand s={prefs} save={save} />}
     {prefs && <AgentKindTable s={prefs} save={save} locked={locked(prefs)} />}
-    <p className="set-desc ag-kind-note">{t('격리는 그 종류의 Claude 대화가 OS 격리(파일 · 네트워크를 운영체제가 막음) 안에서 도는지입니다(보기만). 밖(앱 고치기 · Codex · Gemini)에서는 판정만 지킵니다. Codex · Gemini는 모델 · 노력을 그 에이전트의 기본으로 쓰고, 권한과 자동화 범위의 상한보다 넓게 시작하지 않습니다.', 'Isolation shows whether Claude conversations of that kind run inside the OS sandbox (read only). Outside it (app fixes, Codex, Gemini) only the checks apply. Codex and Gemini use their own default model and effort, and never start wider than their limit in Permissions and automation.')}</p>
+    <p className="set-desc ag-kind-note">{t('격리는 그 종류의 Claude 대화가 OS 격리(파일 · 네트워크를 운영체제가 막음) 안에서 도는지입니다(보기만). 밖(격리를 켜지 않은 앱 고치기 · Codex · Gemini)에서는 판정만 지킵니다. Codex · Gemini는 모델 · 노력을 그 에이전트의 기본으로 쓰고, 권한과 자동화 범위의 상한보다 넓게 시작하지 않습니다.', 'Isolation shows whether Claude conversations of that kind run inside the OS sandbox (read only). Outside it (app fixes without isolation, Codex, Gemini) only the checks apply. Codex and Gemini use their own default model and effort, and never start wider than their limit in Permissions and automation.')}</p>
+    {prefs && <AppBoxRow s={prefs} />}
     <CentralMemoSettings onSaved={onSaved} />
   </>)
 }
@@ -50,12 +53,12 @@ export function DefaultAgent({ s, save }: { s: AgentSettings; save(p: AgentSetti
   const now = agentOf(s.agent)
   const ready = AGENTS.filter((a) => { const k = kinds?.find((x) => x.id === a); return !!k?.installed && k.login !== false })
   const shown = ready.includes(now) ? ready : [now, ...ready]
-  const pick = (v: string) => { const a = agentOf(v); rememberAgent(a); save({ agent: a }) }
+  const pick = (v: string) => { const a = agentOf(v); if (a !== 'claude-code' && a !== 'codex' && a !== 'gemini') return; rememberAgent(a); save({ agent: a }) }
   return (
     <SetRow ui="기본 에이전트" name={t('새 대화의 기본 에이전트', 'Default agent for new conversations')}
       desc={t('입력란에서 다른 에이전트를 고르면 이 브라우저는 그것을 기억합니다. 중앙 대화 · 피드백 검수 · 계획 모드는 Claude로만 돕니다.', 'Picking another agent in the input box is remembered by this browser. The central conversation, feedback checks and Plan mode run on Claude only.')}>
       <span className="ag-name"><AgentLogo agent={now} /><Select className="set-select" data-ui="기본 에이전트 고르기" value={now} aria-label={t('새 대화의 기본 에이전트', 'Default agent for new conversations')} onChange={(e) => pick(e.target.value)}>
-        {shown.map((a) => <option key={a} value={a} disabled={!ready.includes(a)}>{AGENT_NAME[a]}{ready.includes(a) ? '' : t(' (연결 안 됨)', ' (not connected)')}</option>)}
+        {shown.map((a) => <option key={a} value={a} disabled={!ready.includes(a)}>{agentName(a)}{ready.includes(a) ? '' : t(' (연결 안 됨)', ' (not connected)')}</option>)}
       </Select></span>
     </SetRow>
   )

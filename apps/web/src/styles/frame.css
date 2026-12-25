@@ -5,7 +5,6 @@
 .rail-r .rail-btn.on { color: var(--text); }
 /* 수정 검토 칸에 기다리는 것이 없으면 흐리게 (12/1) */
 .rail-r .rail-btn.idle:not(.on):not(:hover) { color: var(--text-3); }
-.tip-left[data-tip]:hover::after, .tip-left[data-tip]:focus-visible::after { top: 50%; left: auto; right: calc(100% + 4px); transform: translateY(-50%); }
 /* 오른쪽 사이드바 머리줄: 칸 이름. 탭 바와 같은 높이 */
 .rs-head.rs-name { height: var(--head-h); padding: 0 var(--sp-2) 0 var(--sp-3); gap: var(--sp-1); }
 .rs-name-t { flex: 1; min-width: 0; font-size: var(--fs-md); font-weight: var(--fw-title); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

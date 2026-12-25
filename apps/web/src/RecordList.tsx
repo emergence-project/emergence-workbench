@@ -26,12 +26,14 @@ import { InlineEdits } from './InlineEdits'
 import { Card, CardActions, CardAct, CardLabel, CardTurn, type CardKind } from './parts/Card'
 import { AgentTag, UserTag } from './parts/NameTag'
 import { RecordReply, RecordThread, unsentReplies } from './RecordThread'
+import { draftMap } from './unsent'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { recordLocks } from './recordLocks'
+import { RecordTask } from './TaskStart'
 import { Banner } from './parts/Banner'
 
 /** 붙은 곳의 이름과 툴팁 (주면 줄 번호 대신). 없으면 줄 · 쪽 번호 */
@@ -121,6 +123,9 @@ export const RECORD_KIND_ICON: Record<string, ReactNode> = { 질문: Icon.ask, �
 /** 본문줄의 모양: 질문 · 지시는 물음과 딸린 답, 메모는 옅은 글, 할 일은 굵은 한 줄 */
 const CARD_KIND: Record<string, CardKind> = { 질문: 'ask', 지시: 'ask', '할 일': 'todo', 메모: 'memo' }
 
+/** 고치다 저장하지 않은 기록 글 (기록마다). 다른 화면을 보고 와도 남고, 저장하거나 취소하면 지운다 */
+const unsavedEdits = draftMap<{ edit: RecordEdit; kind: CommentKind }>()
+
 export interface RecordRowProps {
   c: CommentEntry; active: boolean; hash: string; busy: boolean; asking: boolean; onAsk(): void; onGo(): void
   onState(state: '대기' | '끝냄'): Promise<boolean>
@@ -154,7 +159,9 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
   const [talkOpen, setTalkOpen] = useState(false)
   const row = useRef<HTMLElement>(null)
   useEffect(() => { if (active) row.current?.scrollIntoView({ block: 'nearest' }) }, [active])
-  const [edit, setEdit] = useState<RecordEdit | null>(null)
+  const editKey = `${rid}:${file.target}:${c.id}`
+  const [edit, setEdit] = useState<RecordEdit | null>(() => unsavedEdits.get(editKey)?.edit ?? null)
+  const closeEdit = () => { unsavedEdits.delete(editKey); setEdit(null) }
   useEffect(() => { setEdit((current) => current ? rebaseRecordEdit(current, c.body, hash) : null) }, [c.body, hash])
   const conflict = edit !== null && edit.hash !== hash
   const kind = recordKind(c)
@@ -177,9 +184,14 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
   const canReply = Boolean(onReply) && talk && !done && !live && !unanswered
   // 고칠 때 종류 바꾸기 (10/21): 내가 쓰고 답이 없는 메모 · 할 일 · 질문 · 지시만. 할 일 · 바뀐 곳에 이은 질문과 일지 줄은 그대로
   const kindEditable = !journal && !c.by && c.answers.length === 0 && !c.todo && !c.edit && (editKinds(kind) as readonly string[]).includes(kind)
-  const [editKind, setEditKind] = useState<CommentKind>(kind as CommentKind)
+  const [editKind, setEditKind] = useState<CommentKind>(() => unsavedEdits.get(editKey)?.kind ?? kind as CommentKind)
   useEffect(() => { if (!edit) setEditKind(kind as CommentKind) }, [edit, kind])
-  const save = async () => { if (edit && !conflict && edit.text.trim() && await onEdit(edit.text, edit.hash, kindEditable ? editKind : undefined)) setEdit(null) }
+  useEffect(() => {
+    if (!edit) return
+    if (edit.text !== edit.original || editKind !== kind) unsavedEdits.set(editKey, { edit, kind: editKind })
+    else unsavedEdits.delete(editKey)
+  }, [edit, editKind, kind, editKey])
+  const save = async () => { if (edit && !conflict && edit.text.trim() && await onEdit(edit.text, edit.hash, kindEditable ? editKind : undefined)) closeEdit() }
   // 딸린 답은 접어 두고 「답변 n ›」 한 줄로 (12/1). 펼친 것은 기록마다 기억한다
   const [open, setOpen] = useRecordOpen(recordOpenKey(rid, file.target, c.id))
   // 글 속 저장소 경로는 링크로, 누르면 파일 탭 (10/19). 지식 라이브러리 기록은 프로젝트 탭이 없어 글 그대로
@@ -254,15 +266,17 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {c.quote && <blockquote className="kcard-quote" style={c.color ? { borderColor: `var(--paint-${c.color})` } : undefined}>{c.quote}</blockquote>}
     {edit && conflict && <div className="record-conflict" role="alert"><p>{t('다른 곳에서 글을 고쳤습니다. 새 글을 확인한 뒤 적던 글로 저장할 수 있습니다.', 'The text was edited elsewhere. Review the new text, then you can save yours.')}</p><MemoText text={c.body} /><Button sm disabled={busy} onClick={() => setEdit({ ...edit, original: c.body, hash })}>{t('새 글 확인함', 'Reviewed new text')}</Button></div>}
     {/* 고치는 중 (12/1): 입력란 상자 안 오른쪽 아래에 취소 · 저장(채우지 않은 단추), ⌘↵ · Esc */}
-    {edit ? <SendBox className="kcard-edit" data-ui="기록 수정 입력란" onSend={() => void save()} onKeyDown={(e) => { if (e.key === 'Escape') setEdit(null) }}>
+    {edit ? <SendBox className="kcard-edit" data-ui="기록 수정 입력란" onSend={() => void save()} onKeyDown={(e) => { if (e.key === 'Escape') closeEdit() }}>
       <ListArea autoFocus aria-label={t('기록 수정', 'Edit record')} rows={3} value={edit.text} disabled={busy} onText={(text) => setEdit({ ...edit, text })} />
       <div className="kcard-edit-row">
         <span className="t-meta">{t('⌘↵ 저장 · Esc 취소', '⌘↵ save · Esc cancel')}</span><span className="sp" />
-        <Button sm disabled={busy} onClick={() => setEdit(null)}>{t('취소', 'Cancel')}</Button>
+        <Button sm disabled={busy} onClick={closeEdit}>{t('취소', 'Cancel')}</Button>
         <Button sm disabled={busy || conflict || !edit.text.trim()} onClick={() => void save()}>{Icon.check}{t('저장', 'Save')}</Button>
       </div>
     </SendBox> : <div className={`kcard-text record-body${c.by ? ' is-asked' : ''}`}><MemoText text={c.body} /></div>}
-    {talk && <RecordThread answers={c.answers} open={open} onOpen={setOpen} fresh={hasNewAnswer(c)} chat={live ? chat : undefined} waiting={asking_} />}
+    {/* 답이 달린 메모도 답을 보인다 (12/14 피드백 15:09): 답이 있으면 지우기 · 고치기가 잠기는데, 답이 안 보이면 왜 잠겼는지 알 수 없다 */}
+    {(talk || c.answers.length > 0) && <RecordThread answers={c.answers} open={open} onOpen={setOpen} fresh={hasNewAnswer(c)} chat={live ? chat : undefined} waiting={asking_} />}
+    {talk && !journal && !edit && <RecordTask rid={rid} target={file.target} record={c} live={live} />}
     {editsOpen && chat && <InlineEdits rid={rid} files={chat.changed} cards={false} />}
     {canReply && replying && onReply && <RecordReply keep={`${rid}:${c.id}`} busy={busy} asked={Boolean(c.by)} onReply={async (text) => { const ok = await onReply(text); if (ok) setReplying(false); return ok }}
       onCancel={() => setReplying(false)} />}

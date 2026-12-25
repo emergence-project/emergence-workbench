@@ -7,6 +7,8 @@ import { store } from './store'
  */
 export const AGENT_PANEL_OPEN = 'rw:agent-panel-open'
 export const agentPanelKey = (rid: string) => `rw-agent-panel-${rid}`
+/** 프로젝트 밖 화면(논문 · 홈 …)의 에이전트 칸 (AgentSide.tsx GlobalAgentPanel): 모든 곳의 대화를 연다 */
+export const ANYWHERE = 'all'
 
 export function openChatInSidebar(rid: string, id: string) {
   store.set(agentPanelKey(rid), id)

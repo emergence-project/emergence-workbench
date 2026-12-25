@@ -51,8 +51,6 @@ export const CENTRAL_GIT: readonly GitGuideRow[] = [
 
 /** 안내문에 넣는 git 부분 (표의 줄을 차례로) */
 export const centralGitGuide = (): string => CENTRAL_GIT.map((r) => r.en).join(' ')
-/** 허락으로도 풀지 않는 줄만 (중앙의 첫 안내) */
-export const centralGitRefused = (): string => CENTRAL_GIT.filter((r) => r.verdict === 'deny').map((r) => r.en).join(' ')
 
 /**
  * 중앙의 폴더 (12/1, 이슈 #880 「실사용 앱을 작업 폴더와 분리」): 중앙은 앱 폴더에서 시작하거나, 이 컴퓨터에 작업 폴더를 적었으면 거기서 시작한다(workFolder.ts).

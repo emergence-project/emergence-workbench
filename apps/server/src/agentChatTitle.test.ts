@@ -27,10 +27,26 @@ describe('대화 제목 짓기 (12/2)', () => {
     expect(nameByAgent({ title: 'x', titleBy: 'line' }, ' ? ')).toBe(false)
   })
 
+  it('피드백 대화는 앞머리 「피드백 · 」을 남기고 짓는다 (12/23)', () => {
+    const fb = (title: string, titleBy: TitleBy = 'line') => ({ title, titleBy, feedback: 'k' })
+    const c = fb('피드백 · 이거 제목이 이렇게 장황하게 적히는 이유가 뭐야? (대화에서')
+    expect(nameByAgent(c, '작업물 크게 보기')).toBe(true)
+    expect(c).toMatchObject({ title: '피드백 · 작업물 크게 보기', titleBy: 'agent' })
+    expect(nameByAgent(c, '다른 제목')).toBe(false)
+    // 에이전트가 앞머리를 함께 보내도 두 번 붙지 않는다
+    const en = fb('Feedback · Why is this title so long')
+    nameByAgent(en, '「Feedback · Short titles」')
+    expect(en.title).toBe('Feedback · Short titles')
+    const mine = fb('내 제목', 'user')
+    expect(nameByAgent(mine, '작업물 크게 보기')).toBe(false)
+    expect(mine.title).toBe('내 제목')
+  })
+
   it('안내는 도구 이름과 규칙(말끝 · 프로젝트 이름 · 날짜 없음)을 담는다', () => {
     expect(TITLE_BRIEF).toContain(TITLE_TOOL)
     expect(TITLE_BRIEF).toMatch(/no question mark/)
     expect(TITLE_BRIEF).toMatch(/no project name, no date/)
+    expect(TITLE_BRIEF).toMatch(/app feedback item.*keeps the prefix/)
   })
 
   const tools = async (o: { chat?: string; naming?: boolean; central?: boolean }) => {

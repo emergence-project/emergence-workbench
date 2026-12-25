@@ -69,11 +69,12 @@ export function interruptedCommands(items: readonly ChatItem[]): { tool: string;
  * 저절로 이어 가는 말에 붙이는 안내: 끊긴 명령의 결과를 모르니 먼저 지금 상태를 보고, 무언가를 바꾸는 명령은 그냥 다시 돌리지 않는다.
  * 새로 깨우는 길을 만들지 않고 resumeRestarted의 말에만 붙는다
  */
-export function interruptedPrompt(cmds: readonly { tool: string; command: string }[]): string {
+export function interruptedPrompt(cmds: readonly { tool: string; command: string }[], when: 'restart' | 'limit' = 'restart'): string {
   if (!cmds.length) return ''
   const list = cmds.map((c) => `\n- ${c.tool === 'Bash' ? '' : `${c.tool} `}\`${c.command}\``).join('')
+  const ko = when === 'limit' ? '한도로 멈출 때' : '앱이 다시 켜질 때', en = when === 'limit' ? 'the usage limit stopped the turn' : 'the app restarted'
   return t(
-    `\n\n앱이 다시 켜질 때 돌던 명령이 끊겼습니다. 그 결과는 모릅니다:${list}\n먼저 지금 상태를 확인하세요(git status · git log · gh pr view 등). 무언가를 바꾸는 명령(push · merge · gh pr merge · app_submit · app_merge · 지우기)은 그냥 다시 돌리지 마세요: 이미 되었는지 확인하고, 되지 않았을 때만 다시 합니다.`,
-    `\n\nThese commands were running when the app restarted, and their result is unknown:${list}\nCheck the current state first (git status, git log, gh pr view and so on). Do not simply run commands that change things again (push, merge, gh pr merge, app_submit, app_merge, deletes): check whether they already took effect, and run them again only if they did not.`,
+    `\n\n${ko} 돌던 명령이 끊겼습니다. 그 결과는 모릅니다:${list}\n먼저 지금 상태를 확인하세요(git status · git log · gh pr view 등). 무언가를 바꾸는 명령(push · merge · gh pr merge · app_submit · app_merge · 지우기)은 그냥 다시 돌리지 마세요: 이미 되었는지 확인하고, 되지 않았을 때만 다시 합니다.`,
+    `\n\nThese commands were running when ${en}, and their result is unknown:${list}\nCheck the current state first (git status, git log, gh pr view and so on). Do not simply run commands that change things again (push, merge, gh pr merge, app_submit, app_merge, deletes): check whether they already took effect, and run them again only if they did not.`,
   )
 }

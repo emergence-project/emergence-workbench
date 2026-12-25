@@ -74,6 +74,12 @@ export function unreadLabel(why: Exclude<Unread, { why: 'prog' }>): [string, str
     case 'syntax': return [`모르는 문법 ${why.name}`, `unread syntax ${why.name}`]
   }
 }
+/**
+ * 앱이 다 읽지 못한 명령의 허락 카드인가 (12/23): 문장 없이 한 번 누르고, 사용자만 답하며(서버 critical.ts criticalCard), 카드는 그렇게 묻고 까닭을 보인다(web askReason.ts).
+ * 서버와 화면이 이 함수 하나로 본다. 꼴은 「실행 · 한 번씩 · 외부」다: 읽지 못한 곳이 있는 외부 명령의 카드도 서버가 이 꼴로 만든다(critical.ts unreadShape)
+ */
+export const unreadAsk = (a: { tool: string; does?: string | undefined; once?: boolean | undefined; critical?: string | undefined }): boolean =>
+  a.tool === 'Bash' && a.does === 'run' && !!a.once && a.critical === 'outside'
 /** 줄을 끝까지 읽었으면 undefined, 아니면 까닭 */
 export function unreadWhy(cmd: string, o: KnownOpts = {}, depth = 0): Unread | undefined {
   if (depth > DEPTH_MAX) return { why: 'deep' }

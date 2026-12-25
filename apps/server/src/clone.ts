@@ -5,6 +5,7 @@ import { starterFolder } from './starter.js'
 import { gitRun, GIT_TIMEOUT } from './git.js'
 import { WorkbenchError } from './workbench.js'
 import { t } from './i18n.js'
+import { folderNameOf } from '@rw/core'
 
 /**
  * GitHub 저장소 주소를 이 컴퓨터로 받아 와(git clone) 연구로 등록할 수 있게 한다.
@@ -50,11 +51,8 @@ export async function cloneInto(source: string, parent: string, name: string): P
   return dest
 }
 
-/** 새 프로젝트 폴더 이름: 제목의 공백은 -로, 경로·LaTeX에 쓸 수 없는 글자는 뺀다 (한글은 그대로) */
-export function folderNameOf(title: string): string {
-  const name = title.trim().replace(/[/\\:*?"<>|{}%#~$^&]/g, '').replace(/\s+/g, '-').replace(/^[.-]+|-+$/g, '')
-  return name || 'project'
-}
+/** 새 프로젝트 폴더 이름: 화면도 같은 규칙으로 미리 보이게 core에 둔다 */
+export { folderNameOf }
 
 /**
  * 저장소 없이 새로 시작하기: parent/폴더이름을 새로 만들고 git 저장소로 시작한다(변경 이력이 남게).

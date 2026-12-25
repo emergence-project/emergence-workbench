@@ -14,9 +14,18 @@ summary:
   en: A turn's answer is gathered in one card, and the thinking and tool steps fold into one line. Math, tables, quotes, headings and code are drawn, and conversation ids, feedback keys, pull request numbers and repository paths become links marked with where they go.
 code:
   - apps/web/src/AgentChatItems.tsx
+  - apps/web/src/AgentAskCards.tsx
+  - apps/web/src/AgentAskFrame.tsx
   - apps/web/src/AgentAnswer.tsx
   - apps/web/src/AppLinkText.tsx
   - apps/web/src/appLinks.ts
+  - apps/web/src/repoPaths.tsx
+  - apps/web/src/appFiles.tsx
+  - apps/server/src/appChatFiles.ts
+  - apps/web/src/chatOpen.tsx
+  - apps/web/src/ChatOpenHost.tsx
+  - apps/web/src/linkMark.tsx
+  - apps/web/src/styles/parts/link-chip.css
   - apps/server/src/agentItems.ts
   - apps/server/src/agentRelay.ts
   - apps/web/src/CodeBlock.tsx
@@ -26,9 +35,12 @@ code:
 - **중앙이 전한 말**(11/30): 중앙이 하위 대화에 보낸 말은 사용자의 지시와 같은 모양에 「중앙이 전함 · 시각」을 달아, 사용자가 한 말과 구별됩니다.
 - **과정**(11/20): 에이전트가 생각하고 도구를 쓴 과정은 「과정 3–5 · 12초 동안 일함 · 읽기 3번 ›」 한 줄로 접혀 있습니다. 펼치면 그 자리에서 시각과 함께 한 줄씩 보이고, 줄을 다시 누르면 도구 내용이나 생각이 보입니다.
 - **그리기**: 수식은 그려서 보입니다. 글 안의 `$…$` · `\(…\)`는 그 자리에, `$$…$$` · `\[…\]`는 가운데 한 줄로 그립니다(여러 줄도, 10/28). 마크다운 표는 표로 그리고, 넓으면 폭 안에 맞춰 칸 안에서 줄을 바꿉니다(12/2. 칸이 7개를 넘는 표만 옆으로 넘김). `> `로 시작한 줄은 인용으로 보입니다(12/2). 번호 목록은 하위 항목이나 빈 줄이 끼어도 이어서 1, 2, 3으로 셉니다(11/19). `# ` · `## ` · `### `로 시작한 줄은 굵은 제목으로, 백틱으로 감싼 글은 코드로 보입니다(11/19). 메모 · 코멘트도 같습니다.
-- **링크**: `[이름](#/…)` 링크는 새 창이 아니라 앱 안에서 그 화면으로 가고, 가리키면 갈 곳이 보입니다. 프로젝트 대화에서 `workbench/…md` 같은 저장소 경로는 누르면 그 파일을 엽니다(12/2).
+- **링크**: `[이름](#/…)` 링크는 새 창이 아니라 앱 안에서 그 화면으로 가고, 가리키면 갈 곳이 보입니다. 주소가 이미 그 화면인데 대화나 PDF 탭이 가리고 있어도, 누르면 그 화면이 다시 보입니다(12/23). 작업물 · 파일 링크와 저장소 경로(`workbench/…md`)는 대화를 옆에 둔 채 엽니다(12/22). 그 프로젝트의 오른쪽 사이드바에서 누르면 가운데 탭으로, 에이전트 화면 · 홈 · 다른 프로젝트 · 폰에서 누르면 크게 봅니다. 크게 본 창의 왼쪽은 그것, 오른쪽은 이 대화입니다. 같은 답의 것은 ← →로 넘기고, Esc · ×로 보던 자리에 돌아옵니다. 위 줄 「탭으로 열기」는 프로젝트의 가운데 탭으로 옮기고 이 대화를 오른쪽 사이드바에 둡니다. 기다림인 작업물이면 그 왼쪽의 체크 단추로 확인함으로 표시합니다. 에이전트는 화면 가는 길을 글로 적지 않고 이 링크로 답합니다. `#/register?title=…&parent=…&goal=…`는 제목 · 만들 곳 · 목표가 채워진 등록 창을 열고, 만들기는 사용자가 누릅니다(12/14 피드백 14:44).
+- **앱 고치기 대화의 파일 경로**(12/23): 글 속 파일 경로가 파일 칩이 되고, 누르면 이 대화를 옆에 둔 채 그 파일을 크게 엽니다. 백틱으로 감싸지 않은 경로, 붙여넣은 절대 경로, 줄 번호가 붙은 경로(`a.tsx:12`)도 됩니다. 보낸 지시의 파일 · 시안 첨부 칩도 눌러 엽니다. 입력란의 `@`는 그 대화의 작업 폴더에 있는 파일을 붙입니다(작업 폴더가 아직 없는 새 대화에서는 안 됩니다). 앱은 그 대화의 작업 폴더에서 먼저 찾고, 없으면 앱 저장소의 지금 파일에서 찾습니다. 다른 앱을 고치는 대화는 작업 폴더에서만 찾습니다. git이 빼는 파일과 비밀이 든 파일은 링크가 되지 않습니다. 줄 번호 자리로 옮겨 가지는 않습니다. 중앙 대화의 경로는 어느 저장소의 것인지 알 수 없어 글로 둡니다.
 - **대화 안 링크**(11/20): 중앙 · 하위 대화의 글에 나온 대화 id(`2026-11-19-10ac153f`, 아는 대화면 `10ac153f`만), 피드백 항목 키(`2026-11-19 12:14 에이전트`), PR 번호(`#488`)는 링크가 됩니다. 대화 id의 날짜는 이 컴퓨터 시간대의 날짜입니다(11/30). 대화 링크는 id 대신 그 대화의 이름으로 보입니다. 대화 id는 그 대화로, 피드백 키는 피드백 화면에서 그 항목을 펼쳐 처리 기록 · 답까지, PR 번호는 GitHub의 그 PR로 갑니다. 중앙은 하위 대화 · 피드백을 말할 때 이 꼴로 적고 무엇인지(대화 · 피드백 · PR) 함께 밝힙니다.
-- 링크는 코드 글씨가 아니라 밑줄 글이고, 앞에 갈 곳의 작은 기호가 붙어 코드와 갈립니다(12/2): 피드백은 피드백 기호, 대화는 반짝이, 저장소 파일은 파일 기호, 그 밖의 앱 화면은 →입니다. 다른 대화로 가는 링크는 밑줄 대신 옅은 보라 바탕의 칩으로 보입니다(12/13).
+- **논문 링크**(12/23): 대화에 나온 arXiv 논문 주소와 doi.org 주소는 앱의 논문 화면을 엽니다. 라이브러리에 있는 논문이면 그 논문을, 없으면 넣기 전 읽기 화면을 엽니다. 링크를 눌러도 논문은 라이브러리에 들어가지 않습니다. 주소를 그대로 적은 링크는 번호(`arXiv:…` · `doi:…`)로 보입니다. 외부로 가는 버튼은 논문 화면 머리줄에 있습니다. arXiv의 검색 · 목록 주소, 출판사 사이트, 기사 · 블로그 · 영상은 외부로 엽니다.
+- 링크는 코드 글씨가 아니라 갈 곳의 색 칩이고, 앞에 갈 화면의 작은 기호가 붙어 코드와 갈립니다(12/2 기호, 12/22 색 칩). 비슷한 일을 하는 곳은 같은 색입니다: 대화 · 피드백은 보라, 원고 · 개념노트 · 문헌노트 · 논문 · 자료 · 작업물은 초록, 지시 · 기록 · 흐름은 호박, 그 밖의 앱 화면(소개 · 설정 등)은 무채색 칩입니다. 기호는 작업 화면 탭의 것과 같습니다(대화 반짝이, 피드백, 원고, 개념노트, 문헌노트, 파일, 지시, 기록, 흐름, 그 밖 →). 웹 주소와 GitHub PR처럼 앱 밖으로 가는 링크는 칩이 아니라 파랑 밑줄 글이고 끝에 ↗ 기호가 하나 붙습니다. 웹 링크의 이름에 PR 번호 · 대화 id · 피드백 키 · 주소가 있어도 그 글은 따로 링크가 되지 않고, 누르면 링크에 적힌 주소로 갑니다(12/23).
+- **파일 칩**(12/23): 대화와 기록의 글 속 저장소 파일은 노트 본문과 같은 흰 칩입니다. 파일 종류 기호와 파일 이름만 보이고, 가리키면 전체 경로가 보입니다. 색은 기호에만 있습니다: 코드 · 설정 청록, 문서 초록, 자료 · 그림 자주, 그 밖 무채색. 긴 이름은 …으로 줄고 확장자는 남습니다. 한 글에 이름이 같은 파일이 둘이면 위 폴더가 붙습니다. 줄 번호와 사람이 붙인 링크 이름은 그대로 보입니다. 앞 폴더를 줄여 적은 경로(`routes/a.ts`)도 이름이 같은 파일이 하나뿐이면 칩이 되고, 가리키면 전체 경로가 보입니다. 줄여 적은 경로에는 「옮김」이 붙지 않습니다. 칩은 바로 앞의 여는 괄호와 같은 줄에 있습니다.
 - **피드백 처리 기록 줄**(11/23): 어느 피드백(시각 · 화면 › 부분)인지와 상태가 적혀, 피드백 화면이 묶음 대화를 항목별로 나눠 보입니다.
 - 할 일은 지금 하는 일 한 줄로 보이고, 누르면 목록이 펼쳐집니다. 계획과 사용자의 지시도 복사할 수 있습니다.
 - 위로 올려 읽는 동안에는 새 줄이 와도 그 자리에 있고, 「↓ 최신으로」로 내려갑니다.
@@ -45,18 +57,13 @@ code:
 ### 중단 조건
 - 사용자가 과정을 늘 펼쳐 보는 편이 낫다고 판단할 때.
 ### 지킬 것
-- 링크는 코드 글씨로 보이지 않습니다. 갈 곳 기호와 밑줄 글(다른 대화 링크는 색 칩)로 코드와 갈립니다.
+- 링크는 코드 글씨로 보이지 않습니다. 앱 안 링크는 갈 곳 기호와 색 가족 칩(저장소 파일은 종류 기호의 흰 칩), 앱 밖 링크는 파랑 밑줄과 ↗로 코드와 갈립니다.
+- 같은 색 가족에는 비슷한 일을 하는 곳만 둡니다. 가족 하나에는 한 색만 씁니다.
 - 중앙이 전한 말은 사용자가 한 말과 구별되게 보입니다.
 - 위로 올려 읽는 동안 새 줄이 와도 읽는 자리를 옮기지 않습니다.
 ### 결정
-- **대화 · 메모에서 `$$…$$` · `\(…\)` · `\[…\]` 수식도 그린다.** (2026-10-28)
-  - 출처: #293
 - **대화 답 · 기록 · 코멘트의 마크다운 표를 표로 그린다.** (2026-11-19)
   - 출처: #449
-- **답의 번호 목록이 1부터 다시 서지 않게 한다.** (2026-11-19)
-  - 출처: #455
-- **답의 # 제목 · `코드`를 그린다.** (2026-11-19)
-  - 출처: #479
 - **생각 · 도구 줄을 대화에서 「과정 n」 한 줄로 접는다.** (2026-11-20)
   - 출처: #531
 - **중앙 답의 대화 id · 피드백 키 · PR 번호를 앱 안 링크로 한다.** (2026-11-20)
@@ -67,17 +74,36 @@ code:
   - 출처: #877
 - **답을 한 차례에 카드 하나로 묶고, 늘 보이는 복사 · 인용 · 넓은 표 · 앱 안 링크를 둔다.** (2026-12-02)
   - 출처: #980
-- **답 · 기록 글 속 링크를 코드 글씨 대신 갈 곳 기호와 밑줄 글로 한다.** (2026-12-02)
-  - 출처: #989
+- **글 속 링크를 갈 곳의 색 가족 칩으로 한다: 소통 보라 · 연구 글 초록 · 일 호박 · 그 밖 무채색, 앱 밖은 파랑 밑줄.** (2026-12-22)
+  - 까닭: 링크가 갈 곳을 색으로 바로 읽고, 웹 링크와 앱 안 링크를 가른다. 「비슷한 기능은 비슷한 색」 「외부 웹 링크들은 비슷한 색」 「가에서 구분이 더 확실해야」
+  - 다시 볼 때: 칩 색이 상태 색(연결 초록 · 주의 노랑)과 헷갈린다는 말이 나올 때.
+  - 출처: 사용자 결정(12/22 시안 카드에서 가′ 「가족마다 한 색」을 고름)
+  - 바꾼 것: 12/2 결정 「답 · 기록 글 속 링크를 코드 글씨 대신 갈 곳 기호와 밑줄 글로 한다」(#989). 기호는 그대로 두고 밑줄 글을 색 칩으로 바꿈
+- **앱 고치기 대화의 파일 경로도 프로젝트 대화처럼 대화를 옆에 둔 채 연다. 붙여넣은 경로와 첨부 칩도 연다.** (2026-12-23)
+  - 까닭: 프로젝트 대화의 경로만 열려 방식이 갈렸다. 「직접 치는 것보다 경로를 복사하거나 첨부하거나 호출하는 일이 더 잦다」
+  - 다시 볼 때: 링크가 너무 많아 답을 읽기 어렵다는 말이 나올 때.
+  - 출처: 피드백 12/18 23:17 (12/23 시안을 보고 진행)
+- **대화의 논문 링크는 외부가 아니라 앱의 논문 화면으로 연다. 저절로 라이브러리에 넣지는 않는다.** (2026-12-23)
+  - 까닭: 논문은 라이브러리에서 보고, 라이브러리가 외부와 이어지게 한다.
+  - 다시 볼 때: 출판사 본문을 보려고 늘 한 번 더 누르게 되어 번거롭다는 말이 나올 때.
+  - 출처: 피드백 12/23 00:59 (12/23 시안 카드에서 A를 고름)
+- **대화와 기록의 글 속 저장소 파일도 노트 본문처럼 이름만 적힌 흰 칩으로 한다. 색은 종류 기호에만 둔다.** (2026-12-23)
+  - 까닭: 긴 경로 대신 파일 이름만 읽고, 코드와 문서를 기호로 가른다. 같은 파일이 화면마다 다르게 보이지 않게 한다.
+  - 다시 볼 때: 이름만으로 어느 파일인지 알기 어렵다는 말이 나올 때.
+  - 출처: 피드백 12/16 17:45 (12/23 시안 카드에서 종이 윤곽을 지운 안을 고름)
+  - 바꾼 것: 12/22 결정 「글 속 링크를 갈 곳의 색 가족 칩으로 한다」에서 저장소 파일만 초록 칩에서 흰 칩으로 바꿈
 
 <!-- en -->
 - **One answer per turn** (12/2): when a turn ends, all text after the last tool is gathered in one card. The card always has Copy (the card's Markdown source, on a phone too) and "End of this turn · time · context". Short text written between earlier tools folds into the Process line as "Interim notes", and the process summary gets "Interim notes n". Text of a turn still running shows as it is written and is gathered when the turn ends.
 - **Messages passed on by Central** (11/30): a message Central sent to a sub-conversation looks like the user's own message and carries "Passed on by Central · time", so it is told apart from what the user said.
 - **Process** (11/20): the agent's thinking and tool steps fold into one line, "Process 3–5 · worked 12 s · read 3 times ›". Opened, it shows one line per step with the time, and clicking a line again shows the tool content or the thinking.
 - **Drawing**: math is drawn. `$…$` and `\(…\)` are drawn in place, `$$…$$` and `\[…\]` on a centered line of their own (multi-line too, 10/28). Markdown tables are drawn as tables; a wide table fits the width and wraps inside cells (12/2; only tables with more than 7 columns scroll sideways). Lines starting with `> ` show as quotes (12/2). Numbered lists keep counting 1, 2, 3 across sub-items and blank lines (11/19). Lines starting with `# `, `## ` or `### ` show as bold headings and text in backticks as code (11/19). Memos and comments work the same.
-- **Links**: a `[name](#/…)` link goes to that page inside the app, not a new window, and hovering shows where it goes. In a project conversation a repository path like `workbench/…md` opens that file (12/2).
+- **Links**: a `[name](#/…)` link goes to that page inside the app, not a new window, and hovering shows where it goes. When the address is already that page but a conversation or PDF tab covers it, pressing the link shows the page again (12/23). Links to outputs and files, and repository paths (`workbench/…md`), open with the conversation beside them (12/22). From the right sidebar of that project they open as a tab in the center; from the agent page, home, another project or a phone they open large. The large view has the item on the left and this conversation on the right. ← → page through the items of the same reply, and Esc or × returns to where the user was. "Open in a tab" in the top row moves the item to a tab in the project and puts this conversation in the right sidebar. For a waiting output, the check button to its left marks it checked. Agents answer with these links instead of describing the way to a page. `#/register?title=…&parent=…&goal=…` opens the registration form with title, location and goal filled in; the user presses Create (12/14 feedback 14:44).
+- **File paths in app-fix conversations** (12/23): a file path in the text becomes a file chip, and clicking it opens the file large with this conversation beside it. Paths without backticks, pasted absolute paths and paths with a line number (`a.tsx:12`) work too. File and mockup chips on a sent message also open. `@` in the input box attaches files from that conversation's work folder (not in a new conversation, which has no work folder yet). The app looks in the conversation's work folder first, then in the current files of the app repository. A conversation that fixes another app looks only in its work folder. Files that git ignores and files that hold secrets do not become links. The view does not jump to the line number. Paths in Central stay text, because the app cannot tell which repository they belong to.
 - **Links in conversations** (11/20): in Central and sub-conversation text, conversation ids (`2026-11-19-10ac153f`, or just `10ac153f` for a known one), feedback item keys (`2026-11-19 12:14 에이전트`) and PR numbers (`#488`) become links. The date in a conversation id is the date in this computer's time zone (11/30). A conversation link shows the conversation's name instead of the id. A conversation id goes to that conversation, a feedback key opens that item on the Feedback page with its handling record and answer, and a PR number goes to that pull request on GitHub. Central writes sub-conversations and feedback in this form and says what each is (conversation, feedback, PR).
-- Links are underlined text, not code type, with a small mark of where they go in front, so they are told apart from code (12/2): the feedback mark for feedback, the sparkle for conversations, the file mark for repository files, and → for other app pages. A link to another conversation shows as a chip on a light violet background instead of underlined text (12/13).
+- **Paper links** (12/23): an arXiv paper address or a doi.org address in a conversation opens the paper screen of the app. A paper in the library opens as that paper; any other paper opens in the read-before-adding screen. Clicking the link does not add the paper to the library. A bare address shows as its number (`arXiv:…`, `doi:…`). The buttons that leave the app are in the header row of the paper screen. arXiv search and list addresses, publisher sites, articles, blogs and videos open outside the app.
+- Links are colored chips for where they go, not code type, with a small mark of the target page in front, so they are told apart from code (12/2 marks, 12/22 color chips). Places that do similar work share a color: conversations and feedback are violet; manuscripts, concept notes, literature notes, papers, materials and outputs are green; instructions, records and flows are amber; other app pages (About, Settings and so on) are neutral chips. The marks are the same as on workspace tabs (sparkle for conversations, feedback, manuscript, concept note, literature note, file, instruction, record, flow, → for others). Links that leave the app, such as web addresses and GitHub pull requests, are blue underlined text with one ↗ mark at the end instead of chips. A PR number, conversation id, feedback key or address inside the name of a web link does not become a link of its own; clicking goes to the address written in the link (12/23).
+- **File chips** (12/23): a repository file in conversation or record text is the same white chip as in a note body. It shows only the file type mark and the file name, and hovering shows the full path. Only the mark has color: teal for code and settings, green for documents, magenta for data and pictures, neutral for the rest. A long name is shortened with … and keeps its extension. When two files in one text have the same name, the parent folder is added. Line numbers and link names a person wrote show as they are. A path with its leading folders left out (`routes/a.ts`) also becomes a chip when only one file has that name, and hovering shows the full path. Such a path does not get "Moved". A chip stays on the same line as the opening bracket right before it.
 - **Feedback handling lines** (11/23) name the feedback (time · screen › part) and its state, so the Feedback page can split a bundled conversation by item.
 - To-dos show as one line, the current one, and open to the full list. Plans and the user's messages can be copied too.
 - While the user scrolls up to read, new lines do not move them, and "↓ Latest" takes them down.
@@ -94,18 +120,13 @@ code:
 ### Stop when
 - The user decides it is better to always see the process open.
 ### Keep
-- Links never show in code type. A mark of where they go and underlined text (a colored chip for links to other conversations) tell them apart from code.
+- Links never show in code type. In-app links are told apart from code by a mark of where they go and a color-family chip (a repository file is a white chip with its type mark), links that leave the app by blue underline and ↗.
+- A color family holds only places that do similar work, and one family uses one color.
 - Messages passed on by Central are told apart from what the user said.
 - New lines never move the user's reading position while they scroll up.
 ### Decisions
-- **Conversations and memos also draw `$$…$$`, `\(…\)` and `\[…\]` math.** (2026-10-28)
-  - Source: #293
 - **Markdown tables in answers, records and comments are drawn as tables.** (2026-11-19)
   - Source: #449
-- **Numbered lists in answers do not restart at 1.** (2026-11-19)
-  - Source: #455
-- **Answers draw # headings and `code`.** (2026-11-19)
-  - Source: #479
 - **Thinking and tool lines fold into one "Process n" line in the conversation.** (2026-11-20)
   - Source: #531
 - **Conversation ids, feedback keys and PR numbers in Central's answers become in-app links.** (2026-11-20)
@@ -116,5 +137,21 @@ code:
   - Source: #877
 - **An answer is one card per turn, with Copy always shown, quotes, wide tables and in-app links.** (2026-12-02)
   - Source: #980
-- **Links in answers and records show a mark of where they go and underlined text instead of code type.** (2026-12-02)
-  - Source: #989
+- **Links in text become color-family chips for where they go: talk violet, research writing green, work amber, others neutral; links that leave the app are blue underlined.** (2026-12-22)
+  - Why: color tells at once where a link goes, and web links stand apart from in-app links: "similar features in similar colors", "external web links in a similar color", "A should separate more clearly".
+  - Revisit when: someone finds the chip colors confused with status colors (connected green, caution yellow).
+  - Source: user decision (12/22, picked A′ "one color per family" on the mockup card)
+  - Replaces: the 12/2 decision "Links in answers and records show a mark of where they go and underlined text instead of code type" (#989). The marks stay; underlined text becomes color chips
+- **File paths in app-fix conversations also open beside the conversation, as in project conversations. Pasted paths and attachment chips open too.** (2026-12-23)
+  - Why: only paths in project conversations opened, so the two worked differently. "I copy, attach or call up a path more often than I type it."
+  - Revisit when: someone finds a reply hard to read because it has too many links.
+  - Source: feedback 12/18 23:17 (approved 12/23 on the mockup)
+- **Paper links in conversations open the paper screen of the app, not an outside page. They never add the paper to the library by themselves.** (2026-12-23)
+  - Why: papers are read in the library, and the library connects to the outside.
+  - Revisit when: someone finds the extra click to reach the publisher's text a burden.
+  - Source: feedback 12/23 00:59 (picked A on the mockup card, 12/23)
+- **A repository file in conversation and record text is a white chip with only its name, as in a note body. Only the file type mark has color.** (2026-12-23)
+  - Why: the user reads a file name instead of a long path, and the mark tells code from documents. The same file looks the same on every screen.
+  - Revisit when: someone finds it hard to tell which file a name means.
+  - Source: feedback 12/16 17:45 (picked the version without the paper outline on the mockup card, 12/23)
+  - Replaces: in the 12/22 decision on color-family chips, only repository files change from a green chip to a white chip

@@ -1,7 +1,6 @@
 // 대화 입력란의 첨부: 칩을 눌러 펼쳐 보는 칸과 다른 화면에서 첨부를 보내는 통로 (11/30). 칩을 눌러 펼쳐 보는 칸 (11/30 피드백 09:23 「첨부를 눌러도 볼 수 없다」, 시안 1절 안 B). 칩 자체는 ChatComposer의 chip
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
-import type { Attach, ImageIn } from './api'
-import { ATTACH_NAME } from './ChatComposer'
+import type { Attach, AttachKind, ImageIn } from './api'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { uiShown } from './uiNames'
@@ -54,11 +53,18 @@ let inboxTick = 0
 const inboxListeners = new Set<() => void>()
 /** 고른 글 · 노트 · 화면 요소(그림과 함께, 피드백 모드의 「열린 대화에 붙이기」 11/30)를 rid의 에이전트 입력란(지금 프로젝트, 프로젝트 밖 화면이면 열린 대화의 것)에 붙이고 패널을 연다 */
 export function sendToAgent(rid: string, a: Attach, im?: ImageIn & { name: string }) {
-  inbox.set(rid, [...(inbox.get(rid) ?? []), { a, ...(im && { im }) }])
-  inboxTick++
-  inboxListeners.forEach((f) => f())
+  post(rid, { a, ...(im && { im }) })
   window.dispatchEvent(new CustomEvent(AGENT_OPEN))
 }
+function post(to: string, x: Inbound) {
+  inbox.set(to, [...(inbox.get(to) ?? []), x])
+  inboxTick++
+  inboxListeners.forEach((f) => f())
+}
+/** 대화 하나의 입력란에 붙인다 (작업 현황의 물어보기, 12/23). 그 대화가 아직 열리지 않았으면 열릴 때 가져간다. 보내지는 않는다 */
+export const sendToChat = (id: string, a: Attach) => post(chatInbox(id), { a })
+/** 대화 하나의 받는 곳 (프로젝트 id와 섞이지 않게) */
+export const chatInbox = (id: string) => `chat:${id}`
 /** rid의 입력란이 받을 것을 가져간다. el(입력란 전체)을 주면 열린 입력란으로 적어 프로젝트 밖 화면의 「열린 대화에 붙이기」가 찾는다 (openChats.ts, 12/2) */
 export function useInbox(rid: string, take: (a: Inbound[]) => void, el?: RefObject<Element | null>) {
   const tick = useSyncExternalStore((f) => { inboxListeners.add(f); return () => { inboxListeners.delete(f) } }, () => inboxTick)
@@ -70,3 +76,9 @@ export function useInbox(rid: string, take: (a: Inbound[]) => void, el?: RefObje
     if (got?.length) { inbox.delete(rid); ref.current(got) }
   }, [rid, tick])
 }
+
+/** 지금 보는 문서: 입력란에 저절로 붙는다. 노트, 또는 작업물의 파일(kind 'file', 12/22). 이름과 경로만 간다 */
+export interface AutoDoc { file: string; title: string; kind?: 'file' }
+export const docAttach = (d: AutoDoc): Attach => ({ kind: d.kind ?? 'note', ref: d.file, label: d.title })
+
+export const ATTACH_NAME: Record<AttachKind, string> = { note: t('노트', 'Note'), topic: t('주제', 'Topic'), file: t('파일', 'File'), selection: t('고른 글', 'Selection'), paper: t('문헌', 'Paper'), record: t('기록', 'Record'), connector: t('커넥터', 'Connector'), element: t('화면 요소', 'Screen element'), terminal: t('터미널', 'Terminal'), screen: t('지금 화면', 'Current screen') }

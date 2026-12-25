@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { papersApi, type PaperPeek } from './api'
 import { t } from './i18n'
 import { InfoOrAgent } from './AgentSide'
-import { PdfElsewhere } from './PdfElsewhere'
+import { PaperOutLinks } from './PdfElsewhere'
 import { PdfView } from './PdfView'
-import { PAPERS_CHANGED } from './PapersPage'
+import { PAPERS_CHANGED } from './PaperInfo'
 import { go } from './router'
 import { Empty } from './parts/Empty'
 import { Button, TextButton } from './parts/Button'
@@ -13,7 +13,7 @@ import { PaneHead } from './parts/PageHead'
 
 /**
  * 라이브러리에 넣기 전에 읽기 (11/5 피드백 "곧바로 추가 말고 읽다가 추가할 수 있게", 「진행」):
- * 추천 논문 · 찾기의 인터넷 결과 줄을 누르면 넣지 않고 연다. arXiv면 PDF, 아니면 초록과 출판사 링크.
+ * 추천 논문 · 찾기의 인터넷 결과 줄이나 대화의 논문 링크(12/23)를 누르면 넣지 않고 연다. arXiv면 PDF, 아니면 초록. 외부로 가는 버튼은 머리줄에.
  * 머리줄 오른쪽 「＋ 추가」로 넣으면 보통 논문 화면으로 바뀌어 하이라이트 · 메모를 쓴다 (넣기 전에는 둘 곳이 없어 읽기만).
  */
 
@@ -55,11 +55,12 @@ export function PaperRead({ id, rightOpen, onSaved }: { id: string; rightOpen: b
           <span className="crumb"><TextButton onClick={() => go({ page: 'shelf' })}>{t('논문', 'Papers')}</TextButton> › <b title={title}>{title}</b></span>
           <span className="sp" />
           <span className="muted">{t('라이브러리에 없음', 'Not in the library')}</span>
+          <PaperOutLinks eprint={arxiv} doi={peek?.doi ?? (/^10\./.test(id) ? id : undefined)} />
           <Button primary sm disabled={busy} onClick={() => void add()}>{busy ? t('추가 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</Button>
         </PaneHead>
         {arxiv
           ? <PdfView url={papersApi.peekPdfUrl(arxiv)} highlight={NO_BOXES} onPick={() => undefined} sideToc={`read:${arxiv}`} />
-          : <div className="scroll pr-none"><Empty>{t('arXiv 논문이 아니어서 넣기 전에는 PDF를 받지 않습니다.', 'Not an arXiv paper, so no PDF before adding.')} <PdfElsewhere doi={peek?.doi ?? id} title={title} /></Empty></div>}
+          : <div className="scroll pr-none"><Empty>{t('arXiv 논문이 아니어서 넣기 전에는 PDF를 받지 않습니다.', 'Not an arXiv paper, so no PDF before adding.')}</Empty></div>}
       </section>
       {/* 정보 칸은 오른쪽 사이드바의 정보 갈래 (11/24): 상단바 단추로 여닫고, 맨 위 아이콘 줄로 에이전트와 오간다 */}
       {rightOpen && <InfoOrAgent ui="넣기 전 논문 정보" infoClass="pl-rs" onSaved={onSaved}>

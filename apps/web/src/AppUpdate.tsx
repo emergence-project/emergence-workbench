@@ -109,7 +109,7 @@ async function waitForRestart(old: AppStatus): Promise<boolean> {
   for (let i = 0; i < RESTART_WAIT_S; i++) {
     await new Promise((r) => setTimeout(r, 1000))
     try {
-      const s = await (await fetch('/api/app/status')).json()
+      const s = await (await req('/api/app/status')).json()
       if (s.status && startedOf(s.status) !== startedOf(old)) { if (anyUnsent()) { set({ phase: 'idle', message: null }); applyStatus(s) } else location.reload(); return true }
     } catch { /* 다시 시작하는 중 */ }
   }

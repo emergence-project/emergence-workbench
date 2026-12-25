@@ -74,8 +74,8 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
       }
       if (e.kind === 'help') {
         ko.push(`「${k.title}」 중재 요청`)
-        lines.push(`asks you to mediate (outside the projects it may change, or an app bug)${k.parent === centralId ? '' : ' — not your sub-conversation, so chat_send cannot reach it'}: ${cut(e.text ?? '', REPORT_FULL)}`)
-        lines.push('Open a sub-conversation for it (role app for an app bug, role project for another project; check chat_list first), or tell the user when the user must decide.')
+        lines.push(`asks you to mediate (outside the projects it may change, or an app bug)${k.parent === centralId ? '' : ' — not your sub-conversation, but chat_send reaches it to answer this request'}: ${cut(e.text ?? '', REPORT_FULL)}`)
+        lines.push(`Answer it with chat_send when an answer is enough. Otherwise open a sub-conversation for it (role app for an app bug, role project for another project; check chat_list first) with request: "${k.id}", or tell the user when the user must decide. If you settle or decline it without either, call request_close with id "${k.id}".`)
       } else if (e.kind === 'end') {
         if (k.state === 'waiting' || crashed || waitingCard(k)) continue // 카드를 남기고 끝난 차례는 「기다림」으로 알린다
         ko.push(`「${k.title}」 ${k.state === 'error' ? '실패' : k.state === 'stopped' ? '멈춤' : '차례 끝남'}${missing ? ' · 보고 없음' : ''}`)

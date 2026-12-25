@@ -1,5 +1,6 @@
 import { isValidElement, type ReactNode } from 'react'
-import { ABOUT_PARTS, sectionAnchor } from './aboutContent'
+import { ABOUT_PARTS } from './aboutContent'
+import { sectionAnchor } from './about/places'
 import type { Route } from './router'
 
 /** 소개 글의 글자만 (굵게 · 코드 안의 글도) */

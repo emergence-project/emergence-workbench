@@ -12,20 +12,20 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { CENTRAL_RID, DEBATE_DEFAULT, RoomState as RoomStateSchema, VerdictEntry as VerdictEntrySchema, type AgentKind, type VerdictEntry, type Chat, type ChatItem, type ChatMessageBody, type CentralState, type DebateSeat, type RoomMember, type RoomPerm, type RoomRules, type RoomState } from '@rw/core/contract/agentChats'
+import { CENTRAL_RID, DEBATE_DEFAULT, ROOM_MAX, RoomState as RoomStateSchema, VerdictEntry as VerdictEntrySchema, type AgentKind, type VerdictEntry, type Chat, type ChatItem, type ChatMessageBody, type CentralState, type DebateSeat, type RoomMember, type RoomPerm, type RoomRules, type RoomState } from '@rw/core/contract/agentChats'
 import { clip, LIVE, type AgentChatsDeps, type Stored } from './agentChats.js'
 import { readOnlyAsk } from './agentReviewers.js'
 import type { CentralChats } from './agentCentral.js'
 import { FeedbackCardChats } from './agentFeedbackCardChats.js'
 import type { CentralMemoDeps } from './agentTidy.js'
-import { ROOM_NAME, routeOf, verdictOf } from '@rw/core'
+import { roomName, routeOf, verdictOf } from '@rw/core'
 import { z } from 'zod'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { speaker } from './agentRelay.js'
+import { writeAtomic } from './fsutil.js'
 
-/** 사용자 말고 방에 둘 수 있는 수 (§7-3) */
-export const ROOM_MAX = 4
+export { ROOM_MAX }
 const now = () => new Date().toISOString()
 type Member = Extract<ChatItem, { kind: 'member' }>
 const SAVED = RoomStateSchema.omit({ asking: true, log: true })
@@ -43,7 +43,7 @@ export const ROOM_DEFAULT: Saved = {
 
 export { mentionsOf, routeOf } from '@rw/core'
 
-const nameOf = (a: AgentKind) => ROOM_NAME[a]
+const nameOf = (a: AgentKind) => roomName(a)
 const PERM_EN: Record<RoomPerm, string> = { read: 'read-only', talk: 'talk', edit: 'edit (host)' }
 
 /** 방 사람에게 줄 글: 방 안내 · 최근 방 대화 · 물음 */
@@ -96,7 +96,7 @@ export class RoomChats extends FeedbackCardChats {
     } catch { /* 처음이거나 못 읽으면 기본 방 */ }
     return structuredClone(ROOM_DEFAULT)
   }
-  protected save(): void { fs.writeFileSync(this.file(), `${JSON.stringify(this.saved, null, 2)}\n`) }
+  protected save(): void { writeAtomic(this.file(), `${JSON.stringify(this.saved, null, 2)}\n`) }
 
   roomState(): RoomState {
     const log = this.readLog()
@@ -124,6 +124,7 @@ export class RoomChats extends FeedbackCardChats {
   invite(agent: AgentKind, by: 'user' | 'host', perm?: RoomPerm, reason?: string): RoomState {
     const r = this.saved
     if (by === 'host' && !r.rules.hostInvite) throw new WorkbenchError(409, t('방 규칙상 방장은 초대할 수 없습니다. 사용자에게 부탁하세요', 'Room rules do not let the host invite. Ask the user'))
+    this.otherRunner(agent) // 설정에 없는 x-이름이면 여기서 알린다
     if (r.members.some((x) => x.agent === agent)) throw new WorkbenchError(409, t(`${nameOf(agent)}는 이미 방에 있습니다`, `${nameOf(agent)} is already in the room`))
     if (r.members.length >= ROOM_MAX) throw new WorkbenchError(409, t(`방에는 ${ROOM_MAX}명까지 둡니다`, `The room holds at most ${ROOM_MAX}`))
     const p = perm ?? r.rules.defaultPerm
@@ -199,7 +200,7 @@ export class RoomChats extends FeedbackCardChats {
   protected async oneShot(agent: AgentKind, prompt: string, seat?: Omit<DebateSeat, 'agent'>): Promise<string> {
     const cwd = this.deps.project(CENTRAL_RID).repo, pick = { ...(seat?.model && seat.model !== 'default' && { model: seat.model }), ...(seat?.effort && { effort: seat.effort }) }
     if (agent === 'codex' && this.deps.review) return this.deps.review({ prompt, cwd, ...pick })
-    const run = agent !== 'claude-code' ? this.deps.others?.[agent] : undefined
+    const run = this.otherRunner(agent)
     if (run) return readOnlyAsk(run, prompt, cwd, { ...(seat?.model && { model: seat.model }), ...(seat?.effort && { effort: seat.effort }) })
     const side = this.deps.runner.side
     if (!side) throw new WorkbenchError(404, t(`여기서는 ${nameOf(agent)}에게 물을 수 없습니다`, `${nameOf(agent)} cannot be asked here`))
@@ -275,7 +276,7 @@ export class RoomChats extends FeedbackCardChats {
   }
   /** 기록에 한 줄을 더한다 (최근 것이 앞) */
   protected addLog(e: VerdictEntry): void {
-    fs.writeFileSync(this.logFile(), `${JSON.stringify([e, ...this.readLog()].slice(0, LOG_MAX), null, 2)}\n`)
+    writeAtomic(this.logFile(), `${JSON.stringify([e, ...this.readLog()].slice(0, LOG_MAX), null, 2)}\n`)
     const c = this.central()
     if (c) this.touch(c)
   }
@@ -290,7 +291,7 @@ export class RoomChats extends FeedbackCardChats {
     const log = this.readLog(), e = log.find((x) => x.at === at)
     if (!e) throw new WorkbenchError(404, t('그 토론 기록이 없습니다', 'No such debate record'))
     e.flipped = flipped
-    fs.writeFileSync(this.logFile(), `${JSON.stringify(log, null, 2)}\n`)
+    writeAtomic(this.logFile(), `${JSON.stringify(log, null, 2)}\n`)
     return this.roomState()
   }
 

@@ -6,6 +6,7 @@ import { frontMatter } from '@rw/core'
 import type { WorkbenchDiagnostic } from './agentCheck.js'
 import { t } from './i18n.js'
 import { folderMap, usesStandardLayout } from './projectFolders.js'
+import { userZoneChanges } from './taskChangeCheck.js'
 import type { Workbench } from './workbench.js'
 import { allPlugins } from './plugins/index.js'
 
@@ -19,9 +20,12 @@ const BASE_CHECKS = {
   'frozen-folder': 'error',
   locked: 'error',
   approval: 'error',
-  'attempt-skipped': 'warning',
+  // 흐름은 읽기만 해서(명세 113) 기본은 끔이다. 저장소의 규칙 파일이 켜 두었으면 그대로 따른다
+  'attempt-skipped': 'off',
   'nonstandard-new-file': 'warning',
   'confirmed-edit': 'warning',
+  // 형식 2 작업의 사용자 구역: 사용자가 앱에서 한 판정도 같은 꼴로 걸리므로 경고다 (12/21 사용자 결정)
+  'user-zone': 'warning',
   'outside-workbench': 'warning',
   'move-delete': 'warning',
 } as const satisfies Record<string, CheckLevel>
@@ -170,12 +174,16 @@ export function checkChanges(wb: Workbench, opts: { base?: string; levels?: Chec
     }
     if (TASK.test(c.file)) {
       const a = headOf(after); const b = headOf(before)
-      if (a?.state === 'done' && b?.state !== 'done') add('approval', c.file, '맡긴 일을 done으로 바꿨습니다. 승인은 사용자가 앱에서 합니다. 결과를 냈으면 state: result로 둡니다.', 'The task was set to done. The user approves in the app; leave a finished result as state: result.')
+      // 형식 2 (명세 106): 사용자 구역은 사용자만 앱에서 고친다
+      const zones = userZoneChanges(before, after)
+      if (zones.length) add('user-zone', c.file, `사용자 확인 필요: 형식 2 작업의 사용자 구역이 MCP 도구 밖에서 바뀌었습니다: ${zones.join(' · ')}. 1절 · 5절 · 판정 · 닫음은 사용자만 앱에서 고칩니다. 사용자가 앱에서 한 것이면 그대로 두고, 파일을 직접 고친 것이면 되돌리세요.`,
+        `Needs the user's check: the user zone of a format 2 task changed outside the MCP tools: ${zones.join(' · ')}. Only the user changes section 1, section 5, verdicts and closing, in the app. Leave it if the user did it in the app; revert it if the file was edited directly.`)
+      if (a?.state === 'done' && b?.state !== 'done') add('approval', c.file, '작업을 done으로 바꿨습니다. 승인은 사용자가 앱에서 합니다. 결과를 냈으면 state: result로 둡니다.', 'The task was set to done. The user approves in the app; leave a finished result as state: result.')
       if (list(a?.judged).length > list(b?.judged).length || list(a?.answers).length > list(b?.answers).length) add('approval', c.file, '판단·답 기록(judged · answers)을 썼습니다. 이 칸은 앱이 사용자의 선택으로만 씁니다.', 'Judgement or answer records (judged · answers) were written. Only the app writes them from the user\'s choices.')
     }
     if (dir && !work.has(dir)) work.set(dir, c.file)
     if (DOC.test(c.file) && c.status !== 'A' && headOf(before)?.status === 'accepted') {
-      add('confirmed-edit', c.file, '사용자가 확정한(accepted) 결정·규칙을 고쳤습니다. 허락받았는지 답에 적으세요.', 'An accepted decision or rule was changed. Say in your reply whether you had permission.')
+      add('confirmed-edit', c.file, '사용자가 승인한(accepted) 결정·규칙을 고쳤습니다. 허락받았는지 답에 적으세요.', 'An accepted decision or rule was changed. Say in your reply whether you had permission.')
     }
   }
 
@@ -189,8 +197,8 @@ export function checkChanges(wb: Workbench, opts: { base?: string; levels?: Chec
     const skipped = [...work].filter(([key]) => !pointed.some((f) => inNote(f, key)))
     if (skipped.length) {
       const names = skipped.map(([key]) => key.replace(/^workbench\//, '')).slice(0, 3).join(', ') + (skipped.length > 3 ? ' …' : '')
-      add('attempt-skipped', skipped[0]![1], `진행 중인 흐름이 있는데, 바꾼 노트 ${skipped.length}개를 가리키는 시도가 없습니다 (${names}). 흐름의 시도로 한 일이면 보고의 파일에 그 노트를 적으세요(attempt_report · pnpm agent:problem … report --file). 사용자가 직접 시킨 일이면 그대로 둡니다.`,
-        `A flow is open, but no attempt points to the ${skipped.length} changed note(s) (${names}). If this was work on an attempt, list the note in the report's files (attempt_report · pnpm agent:problem … report --file). Leave it if the user asked for the edit directly.`)
+      add('attempt-skipped', skipped[0]![1], `진행 중인 흐름이 있는데, 바꾼 노트 ${skipped.length}개를 가리키는 시도가 없습니다 (${names}). 흐름의 시도로 한 일이면 보고의 파일에 그 노트를 적으세요(pnpm agent:problem … report --file). 사용자가 직접 시킨 일이면 그대로 둡니다.`,
+        `A flow is open, but no attempt points to the ${skipped.length} changed note(s) (${names}). If this was work on an attempt, list the note in the report's files (pnpm agent:problem … report --file). Leave it if the user asked for the edit directly.`)
     }
   }
 

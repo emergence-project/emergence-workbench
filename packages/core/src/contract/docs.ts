@@ -5,6 +5,7 @@
  * 서버 routes/docs.ts · 화면 api/docs.ts.
  */
 import { z } from 'zod'
+import { BLOCK_COLORS, BLOCK_KINDS } from '../note-blocks.js'
 
 /** 노트 종류: 지식 라이브러리의 개념노트, 프로젝트의 노트(연구노트 · 계산 노트) */
 export const DocKind = z.enum(['concept', 'note'])
@@ -38,6 +39,26 @@ export const NoteDoc = z.object({
   /** 적은 요약 (프로젝트 노트는 note.yaml의 description) */
   summary: z.string().optional(),
 }).strict()
+
+/** GET /researches/:rid/docs/blocks: 프로젝트의 Markdown 노트에 있는 블록 (명세 123). 화면이 끼워 넣은 블록을 그리고 참조를 고를 때 쓴다 */
+export const DocBlock = z.object({
+  /** 노트 본문 파일 · 노트 이름 · 그 노트의 몇째 블록 */
+  doc: z.string(), note: z.string(), n: z.number(),
+  kind: z.enum(BLOCK_KINDS), title: z.string(), color: z.enum(BLOCK_COLORS).optional(), label: z.string().optional(),
+  tags: z.array(z.string()), body: z.string(),
+  /** 블록의 첫 줄(파일에서 1부터)과 그 노트의 원고 열쇠: 원래 블록으로 갈 때 */
+  line: z.number(), key: z.string().optional(),
+  /** 잠긴 노트: 이름표를 새로 붙이지 못한다 */
+  locked: z.boolean().optional(),
+}).strict()
+export const DocBlocks = z.object({ blocks: z.array(DocBlock) }).strict()
+/** GET /researches/:rid/docs/blocks/users?labels=a,b&not=<노트>: 이 이름표를 참조하거나 끼워 넣은 다른 노트. 블록이나 노트를 지울 때 알린다 */
+export const DocBlockUsersQuery = z.object({ labels: z.string().regex(/^[a-z0-9]{5}(,[a-z0-9]{5}){0,499}$/), not: z.string().optional() })
+export const DocBlockUsers = z.object({ users: z.array(z.object({ label: z.string(), rid: z.string(), /** 다른 프로젝트의 노트일 때 그 이름 */ project: z.string().optional(), doc: z.string(), note: z.string() }).strict()) }).strict()
+export type DocBlockUsers = z.infer<typeof DocBlockUsers>
+/** POST /researches/:rid/docs/blocks/label: 화면이 본 블록에 이름표를 붙인다 (이미 있으면 그것). 그 사이 블록이 바뀌었으면 409 */
+export const DocBlockLabelBody = z.object({ doc: z.string().min(1), n: z.number().int().min(0), kind: z.enum(BLOCK_KINDS), title: z.string(), body: z.string() }).strict()
+export const DocBlockLabel = z.object({ label: z.string() }).strict()
 
 /** PUT /researches/:rid/docs/body */
 export const DocBodyBody = z.object({ doc: z.string().min(1), body: z.string(), baseHash: z.string() }).strict()
@@ -97,3 +118,7 @@ export type DocBacklinks = z.infer<typeof DocBacklinks>
 export type DocOk = z.infer<typeof DocOk>
 export type DocSearchHit = z.infer<typeof DocSearchHit>
 export type DocSearch = z.infer<typeof DocSearch>
+export type DocBlock = z.infer<typeof DocBlock>
+export type DocBlocks = z.infer<typeof DocBlocks>
+export type DocBlockLabelBody = z.input<typeof DocBlockLabelBody>
+export type DocBlockLabel = z.infer<typeof DocBlockLabel>

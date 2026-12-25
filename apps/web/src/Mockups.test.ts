@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { mockupRefs, mockupSay } from './Mockups'
+import { mockupRefs } from './Mockups'
+import { circled, markText } from './pictureMarks'
+import { commentMessage, markSpot } from './viewSpots'
 import { groupMockups } from './FeedbackMockups'
 
 describe('mockupRefs (글에 나온 시안 경로)', () => {
@@ -24,8 +26,15 @@ describe('groupMockups (피드백 시안 묶기)', () => {
   })
 })
 
-describe('mockupSay (크게 본 시안 아래에서 보낸 지시)', () => {
-  it('앞에 시안 이름을 붙이고 앞뒤 빈칸을 지운다', () => {
-    expect(mockupSay('home-a', '  제목을 더 크게 \n')).toBe('시안 home-a: 제목을 더 크게')
+describe('그림에 단 댓글의 위치', () => {
+  it('점은 % 자리와 원래 픽셀, 번호는 ①로', () => {
+    expect(commentMessage({ ref: 'out/a.png', name: 'a.png' }, [{ n: 1, note: '여기', spot: markSpot({ x: 0.25, y: 0.5, w: 0, h: 0 }, { w: 800, h: 600 }) }]).attach[0]).toEqual({
+      kind: 'file', ref: 'out/a.png', label: 'a.png ①', text: 'point at x 25%, y 50% from the top left (px 200, 300 of 800x600)',
+    })
+  })
+  it('영역은 범위로, 픽셀 크기를 모르면(시안 html) %만', () => {
+    expect(markText({ n: 2, x: 0.1, y: 0.2, w: 0.3, h: 0.1 })).toBe('box x 10-40%, y 20-30% from the top left')
+    expect(circled(2)).toBe('②')
+    expect(circled(21)).toBe('(21)')
   })
 })

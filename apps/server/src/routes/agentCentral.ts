@@ -1,13 +1,19 @@
 // 중앙 대화 (11/16 "중앙 에이전트"): 화면은 중앙 상태 · 말하기, 중앙 에이전트는 앱 MCP(chat_*)로 하위 대화를 열고 · 보내고 · 닫는다
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
+import * as T from '@rw/core/contract/agentTalk'
+import { AlarmBody, AlarmSet } from '@rw/core/contract/agentAlarm'
+import { ConfirmAnswerBody, ConfirmAskBody, ConfirmAsked } from '@rw/core/contract/agentConfirm'
+import { InfoAnswerBody, InfoAskBody, InfoAsked } from '@rw/core/contract/projectInfoCard'
 import type { FeedbackCardChats } from '../agentFeedbackCardChats.js'
+import { OpenForBody, SendForBody } from '../centralHelp.js'
 import { parseBody, replies } from '../contract.js'
+import { defaultCloneDir } from '../clone.js'
 import { t } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 
-export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardChats, ctx: Pick<RouteContext, 'feedbackWritten' | 'feedbackSaved' | 'feedbackVersion'>): void {
+export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardChats, ctx: Pick<RouteContext, 'feedbackWritten' | 'feedbackSaved' | 'feedbackVersion'> & Partial<Pick<RouteContext, 'registry'>>): void {
   /** 중앙 대화 id와 하위 대화 (화면 · chat_list) */
   app.get('/api/agent-central', replies(C.CentralState), async (): Promise<C.CentralState> => chats.centralState())
 
@@ -19,6 +25,8 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
    * 누가 불러도(다른 대화 · 셸) 결과는 사용자에게 묻는 카드 하나다 (agentFeedbackCard.ts)
    */
   app.post('/api/agent-central/feedback/add', replies(C.FeedbackCardAsked), async (req): Promise<C.FeedbackCardAsked> => chats.feedbackCardAsk(parseBody(C.FeedbackCardAskBody, req.body)))
+  /** 카드를 연 대화가 답 전의 카드를 고치거나 거둔다 (MCP feedback_revise, 12/14). 파일에는 쓰지 않는다 */
+  app.post('/api/agent-central/feedback/revise', replies(C.FeedbackCardAsked), async (req): Promise<C.FeedbackCardAsked> => chats.feedbackCardRevise(parseBody(C.FeedbackCardReviseBody, req.body)))
   /**
    * 사용자가 피드백 카드에 답한다 (대화 화면의 카드만 부른다). 「올리기」면 이때 처음 피드백 파일에 적힌다.
    * MCP 입구가 붙이는 x-rw-agent가 있으면 화면이 아니다 (피드백 화면의 확인 PUT /api/feedback/review와 같은 판단): 에이전트의 도구가 사용자 대신 올리지 못한다
@@ -29,6 +37,60 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
     if (card.answer === 'filed') { ctx.feedbackWritten?.(); ctx.feedbackSaved?.() }
     return { chat }
   })
+
+  /**
+   * 프로젝트 제안 카드 (12/14 피드백 14:38, agentProjectCard.ts). 중앙의 project_propose: 카드를 열 뿐 아무것도 만들지 않는다.
+   * 만들 곳을 적지 않으면 등록 창과 같은 기본 폴더(등록된 프로젝트들이 가장 많이 있는 폴더)
+   */
+  app.post('/api/agent-central/project/add', replies(C.FeedbackCardAsked), async (req): Promise<C.FeedbackCardAsked> =>
+    chats.projectCardAsk(parseBody(C.ProjectCardAskBody, req.body), defaultCloneDir((ctx.registry?.list() ?? []).map((r) => r.path))))
+  /** 사용자가 카드에 답한다 (화면만). made: 화면이 등록 창과 같은 길(POST /api/researches/new)로 이미 만든 프로젝트의 id를 알린다 */
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/project-card', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('프로젝트 제안 카드는 사용자가 그 대화의 카드에서 직접 답합니다', 'Only the user answers a project card, on the card in that conversation'))
+    const b = parseBody(C.ProjectCardAnswerBody, req.body)
+    if (b.answer === 'made' && ctx.registry && !ctx.registry.ids().includes(b.rid ?? '')) throw new WorkbenchError(404, t('만든 프로젝트를 찾지 못했습니다', 'The made project was not found'))
+    return { chat: await chats.projectCardAnswer(req.params.id, b) }
+  })
+
+  /**
+   * 프로젝트로 보내기 (12/15 사용자 결정, agentSendCard.ts). 중앙의 project_send: 카드를 열 뿐 아무것도 보내지 않는다.
+   * 카드의 답과 화면에서 바로 보내기는 사용자만 (에이전트 도구가 붙이는 x-rw-agent면 거절): 보내기는 그 프로젝트의 새 대화를 연다
+   */
+  const titleOf = (rid: string) => ctx.registry?.list().find((r) => r.id === rid)?.title
+  const userOnly = (h: unknown, what: string) => { if (h !== undefined) throw new WorkbenchError(403, t(`${what}는 사용자만 합니다. 에이전트 도구로는 하지 못합니다`, 'Only the user does this. An agent tool cannot')) }
+  app.post('/api/agent-central/send/add', replies(C.FeedbackCardAsked), async (req): Promise<C.FeedbackCardAsked> => chats.sendCardAsk(parseBody(C.SendCardAskBody, req.body), titleOf))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/send-card', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    userOnly(req.headers['x-rw-agent'], t('보내기 카드의 답', 'Answering a send card'))
+    return { chat: await chats.sendCardAnswer(req.params.id, parseBody(C.SendCardAnswerBody, req.body), titleOf) }
+  })
+
+  /** 대화끼리 말하기 (명세 111, agentTalk.ts): chat_message · 주 대화의 chat_open. 프로젝트는 그 대화의 것으로 본다. 카드의 답은 사용자만 */
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/talk', replies(T.Talked), async (req): Promise<T.Talked> => chats.message(req.params.id, parseBody(T.TalkBody, req.body)))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/kids', replies(T.KidOpened), async (req): Promise<T.KidOpened> => chats.openByMain(req.params.id, parseBody(T.KidOpenBody, req.body)))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/turns', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    userOnly(req.headers['x-rw-agent'], t('차례 카드의 답', 'Answering a turns card'))
+    return { chat: chats.answerTurns(req.params.id, parseBody(T.TurnsAnswerBody, req.body)) }
+  })
+
+  /** 확정 카드 (명세 95, agentConfirmCard.ts): confirm_ask는 카드만 연다. 답은 사용자만, 올리기 · PR · 합치기는 답한 뒤 이 컴퓨터의 앱이 한다 */
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/confirm', replies(ConfirmAsked), async (req): Promise<ConfirmAsked> => chats.confirmAsk(req.params.id, parseBody(ConfirmAskBody, req.body)))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/confirm-card', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    userOnly(req.headers['x-rw-agent'], t('확정 카드의 답', 'Answering a confirm card'))
+    return { chat: chats.confirmAnswer(req.params.id, parseBody(ConfirmAnswerBody, req.body)) }
+  })
+
+  /** 프로젝트 정보 제안 카드 (12/23, agentInfoCard.ts): project_info_propose는 카드만 연다. 답은 사용자만, 저장은 답하는 화면이 수정 창과 같은 길로 한다 */
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/info', replies(InfoAsked), async (req): Promise<InfoAsked> => {
+    if (!ctx.registry) throw new WorkbenchError(404, t('프로젝트 목록이 없습니다', 'There is no project list'))
+    return chats.infoAsk(req.params.id, parseBody(InfoAskBody, req.body), ctx.registry)
+  })
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/info-card', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    userOnly(req.headers['x-rw-agent'], t('프로젝트 정보 카드의 답', 'Answering a project info card'))
+    return { chat: chats.infoAnswer(req.params.id, parseBody(InfoAnswerBody, req.body)) }
+  })
+
+  /** 확인 예약 (MCP wake_later, agentAlarm.ts): 그 시각에 앱이 이 대화를 깨운다. 지우기는 백그라운드 줄의 × (jobs/:job/stop) */
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/alarm', replies(AlarmSet), async (req): Promise<AlarmSet> => chats.setAlarm(req.params.id, parseBody(AlarmBody, req.body)))
 
   /** 중앙 메모 (설정 › 에이전트, memo_write): 사용자가 정한 오래 갈 사실 */
   app.get('/api/agent-central/memo', replies(C.CentralMemo), async (): Promise<C.CentralMemo> => chats.memo())
@@ -45,11 +107,13 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
   app.post('/api/agent-central/messages', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.talk(parseBody(C.CentralMessageBody, req.body)) }))
 
   /** 중앙 에이전트가 하위 대화를 연다 · 이어 보낸다 · 허락에 답한다 · 닫는다 (chat_open · chat_send · chat_answer · chat_close) */
-  app.post('/api/agent-central/open', replies(C.CentralOpened), async (req): Promise<C.CentralOpened> => chats.openOrHold(parseBody(C.CentralOpenBody, req.body)))
+  app.post('/api/agent-central/open', replies(C.CentralOpened), async (req): Promise<C.CentralOpened> => chats.openOrHold(parseBody(OpenForBody, req.body)))
   app.post('/api/agent-central/send', replies(C.CentralKidOne), async (req): Promise<C.CentralKidOne> => {
-    const b = parseBody(C.CentralSendBody, req.body)
-    return { kid: chats.sendKid(b.id, b.text) }
+    const b = parseBody(SendForBody, req.body)
+    return { kid: chats.sendKid(b.id, b.text, b.request) }
   })
+  /** 중앙이 요청(central_help)을 스스로 끝냈거나 맡지 않음 (request_close): 요청한 대화에 한 줄 */
+  app.post('/api/agent-central/request-close', replies(T.RequestClosed), async (req): Promise<T.RequestClosed> => chats.closeRequest(parseBody(T.RequestCloseBody, req.body)))
   app.post('/api/agent-central/answer', replies(C.CentralKidOne), async (req): Promise<C.CentralKidOne> => ({ kid: chats.answerKid(parseBody(C.CentralAnswerBody, req.body)) }))
   app.post('/api/agent-central/close', replies(C.CentralKidOne), async (req): Promise<C.CentralKidOne> => {
     const b = parseBody(C.CentralCloseBody, req.body)

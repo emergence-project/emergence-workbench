@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import type { OutputRow } from './api'
-import { bytes, deletable, filterOutputs, NO_FILTER, sortOutputs, splitArchived, stateCounts, whenShort } from './outputsView'
+import { bytes, deletable, filterOutputs, NO_FILTER, repoFigures, sortOutputs, splitArchived, stateCounts, whenShort } from './outputsView'
 import { pageText, tableOf } from './OutputPreview'
 
 const row = (id: string, x: Partial<OutputRow> = {}): OutputRow => ({
   id, folder: `workbench/outputs/${id}/`, name: `${id}.md`, kind: 'report', group: 'file', ext: 'md', state: 'checked', stored: 'checked', size: 10, total: 10, outsideGit: false,
   versions: [{ n: 1, at: '2026-12-01T10:00', by: 'chat-a', size: 10, kept: true }], uses: [], created: '2026-12-01T10:00', updated: '2026-12-01T10:00', preview: 'text', hash: 'h', ...x,
+})
+
+describe('저장소에 이미 있는 그림 (빈 작업물 화면)', () => {
+  const at = (...paths: string[]) => repoFigures(paths.map((path) => ({ path })))
+  it('그림 파일과 그림 폴더의 PDF를 세고, 가장 많은 폴더의 첫 그림을 연다', () => {
+    expect(at('README.md', 'logo.png', 'manuscript/figs/a.pdf', 'manuscript/figs/b.pdf', 'manuscript/main.pdf')).toEqual({ count: 3, first: 'manuscript/figs/a.pdf' })
+  })
+  it('논문 PDF · 작업물 폴더 · 숨은 폴더는 세지 않는다', () => {
+    expect(at('papers/x.pdf', 'workbench/outputs/2026-12-01-a/a.svg', '.cache/figs/b.png')).toEqual({ count: 0, first: null })
+  })
 })
 
 describe('작업물 화면 계산', () => {
@@ -23,6 +33,10 @@ describe('작업물 화면 계산', () => {
     expect(stateCounts(list)).toEqual({ waiting: 0, used: 1, checked: 1, archived: 1 })
     const d = deletable(list, new Set(['a', 'c']))
     expect([d.ok.map((o) => o.id), d.used.map((o) => o.id)]).toEqual([['a'], ['c']])
+    // 닫은 작업만 가리키면 지울 수 있고, 진행 중 · 끝난 작업이 가리키면 지우지 못한다 (명세 114 C8)
+    const by = (id: string, task: 'open' | 'done' | 'closed') => row(id, { uses: [{ kind: 'task', label: 'T', ref: 't', task }] })
+    const tasks = deletable([by('o', 'open'), by('d', 'done'), by('x', 'closed')], new Set(['o', 'd', 'x']))
+    expect([tasks.ok.map((o) => o.id), tasks.used.map((o) => o.id)]).toEqual([['x'], ['o', 'd']])
   })
   it('크기와 시각의 짧은 글', () => {
     expect([bytes(900), bytes(6 * 1024), bytes(1.1 * 1024 * 1024), bytes(1.3 * 1024 ** 3)]).toEqual(['900B', '6KB', '1.1MB', '1.3GB'])

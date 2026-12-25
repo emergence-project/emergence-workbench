@@ -19,10 +19,10 @@ const plugins: ServerPlugin[] = [
 
 describe('내장 플러그인 API', () => {
   it('옛 설치(새 설치 표식 없음)에서 흐름은 켜져 있고, 제거하면 그 API가 다시 시작 없이 막히며 MCP 안내 · 도구에서도 빠진다', async () => {
-    expect(SERVER_PLUGINS.map((p) => p.manifest.id)).toEqual(['flow', 'proposals'])
+    expect(SERVER_PLUGINS.map((p) => p.manifest.id)).toEqual(['flow', 'proposals', 'verification'])
     const app = buildApp({ configDir: path.join(tmp, 'flow') })
     const list = (await app.inject({ method: 'GET', url: '/api/plugins' })).json()
-    expect(list.plugins).toMatchObject([{ id: 'flow', installed: true, stage: 'experiment', rule: 'flow', keeps: ['workbench/problems/'] }, { id: 'proposals', installed: true, stage: 'experiment', rule: 'agent-proposals' }])
+    expect(list.plugins).toMatchObject([{ id: 'flow', installed: true, stage: 'experiment', rule: 'flow', keeps: ['workbench/problems/'] }, { id: 'proposals', installed: true, stage: 'experiment', rule: 'agent-proposals' }, { id: 'verification', installed: false, stage: 'experiment' }])
     const problems = () => app.inject({ method: 'GET', url: '/api/researches/nope/problems' })
     expect((await problems()).json().error).toMatch(/등록되지 않은 프로젝트|not registered/)
     expect(instructionsFor(installedPlugins())).toMatch(/problem_brief/)
@@ -60,14 +60,15 @@ describe('내장 플러그인 API', () => {
     const app = buildApp({ configDir: path.join(tmp, 'detail') })
     const flow = (await app.inject({ method: 'GET', url: '/api/plugins' })).json().plugins.find((p: { id: string }) => p.id === 'flow')
     expect(flow).toMatchObject({ version: '0.1.0', keeps: ['workbench/problems/'], settings: [], about: { part: 'project', anchor: 'flow' } })
-    expect(flow.places.map((p: { where: string }) => p.where)).toEqual(['sidebar-row', 'turns'])
-    expect(flow.writes.length).toBeGreaterThan(0)
+    expect(flow.places.map((p: { where: string }) => p.where)).toEqual(['sidebar-row'])
+    // 흐름은 읽기만 한다 (명세 113)
+    expect(flow.writes).toEqual([])
     const tools = new Map<string, boolean>(flow.tools.map((x: { name: string; readOnly: boolean }) => [x.name, x.readOnly]))
     // 도구 목록은 이름표에 적지 않고 플러그인의 등록에서 읽는다: 읽기 도구와 고치는 도구가 표시대로 갈린다
     expect(tools.get('problems')).toBe(true)
     expect(tools.get('problem_brief')).toBe(true)
-    expect(tools.get('attempt_report')).toBe(false)
-    expect(tools.size).toBe(14)
+    expect(tools.has('attempt_report')).toBe(false)
+    expect(tools.size).toBe(4)
     await app.close()
   })
 

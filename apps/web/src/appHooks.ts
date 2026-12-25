@@ -2,6 +2,8 @@
 import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
 import type { useLeftSide } from './phoneLayout'
 
+export { useGuardedRoute } from './leaveGuard'
+
 // 빠른 메모: 글을 쓰는 중이 아닐 때 M 키 (브라우저에서 ⌘M은 창 최소화라 쓰지 않는다)
 export function useAppKeys({ dialog, quickMemo, feedback, search, rid, setSideOpen, setSearch, setQuickMemo, rightKey }: {
   dialog: unknown; quickMemo: boolean; feedback: boolean; search: boolean; rid: string | null | undefined

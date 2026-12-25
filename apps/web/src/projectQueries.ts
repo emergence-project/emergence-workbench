@@ -25,6 +25,11 @@ export function useAgentEdits(scope: string, enabled = true) {
   return useQuery({ queryKey: qk.agentEdits(scope), queryFn: () => agentEditsApi.list(scope), enabled })
 }
 
+/** 프로젝트의 주제 목록 */
+export function useTopicList(rid: string) {
+  return useQuery({ queryKey: qk.topics(rid), queryFn: () => api.research(rid).topics() })
+}
+
 /** 맡긴 일과 그 파일의 진단. 받지 못하면 error (화면은 "맡긴 일이 없습니다" 대신 오류 글을 보인다) */
 export function useTaskScan(rid: string, enabled = true) {
   return useQuery({
@@ -37,6 +42,11 @@ export function useTaskScan(rid: string, enabled = true) {
 /** 현황 글 (STATUS.md와 같은 것). 받지 못하면 null */
 export function useAgentStatus(rid: string, rapi: ResearchApi) {
   return useQuery({ queryKey: qk.status(rid), queryFn: () => rapi.agentStatus().then((r) => r.markdown).catch(() => null) })
+}
+
+/** 저장소의 지금 상태 (GitHub 주소 · 커밋). 받지 못하면 null. .git 안의 변화는 파일 알림이 없어 1분마다 다시 읽는다 */
+export function useRepoInfo(rapi: ResearchApi) {
+  return useQuery({ queryKey: qk.repo(rapi.rid), queryFn: () => rapi.repo().catch(() => null), refetchInterval: 60_000 })
 }
 
 export function useMaterials(rid: string) {

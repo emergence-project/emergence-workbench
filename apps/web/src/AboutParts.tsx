@@ -48,13 +48,13 @@ export function Intro() {
         {lang === 'ko' ? (
           <ul className="about-pillars">
             <li><b>정본</b> — 앱의 목적 · 의도 · 화면만 보고 알 수 없는 동작 · 지킬 것 · 결정과 까닭의 정본. 화면 배치와 구현은 코드가 정본이고, 다른 문서는 이 소개의 자세한 설명</li>
-            <li><b>짜임</b> — 한눈에 › 앱 구성 › 기능 › 원칙 › 절차 › 참조 › 앞으로 (V2, 12/7). 앱 구성은 구성요소마다 무엇이고 왜 있는지, 기능은 구성요소 차례로 무엇을 왜 만들었는지를 적음. 화면 배치는 적지 않음(참조 › 소개 기준)</li>
+            <li><b>짜임</b> — 한눈에 › 앱 구성 › 기능 › 원칙 › 절차 › 참조 (V2, 12/7). 앱 구성은 구성요소마다 무엇이고 왜 있는지, 기능은 구성요소 차례로 무엇을 왜 만들었는지를 적음. 화면 배치는 적지 않음(참조 › 소개 기준)</li>
             <li><b>피드백</b> — 승인한 피드백은 여기 설명으로 옮기고 피드백 목록에서 지움</li>
           </ul>
         ) : (
           <ul className="about-pillars">
             <li><b>Source of truth</b> — for the app's purpose, intent, behavior the user cannot see on screen, what to keep, and decisions with their reasons. Screen layout and implementation belong to the code; other documents are detailed notes on this page</li>
-            <li><b>Layout</b> — At a glance › App structure › Features › Principles › Procedures › Reference › Ahead (V2, 12/7). App structure says what each component is and why it exists; features, in component order, say what was built and why. Screen layout is not described (Reference › How this About is written)</li>
+            <li><b>Layout</b> — At a glance › App structure › Features › Principles › Procedures › Reference (V2, 12/7). App structure says what each component is and why it exists; features, in component order, say what was built and why. Screen layout is not described (Reference › How this About is written)</li>
             <li><b>Feedback</b> — approved feedback moves into these descriptions and is deleted from the feedback list</li>
           </ul>
         )}
@@ -70,7 +70,7 @@ export function Intro() {
 function ReadersTable() {
   const ko = lang === 'ko'
   const rows: [string, ReactNode, ReactNode, ReactNode][] = ko ? [
-    ['사용자', <>레일 맨 아래 「소개」 화면</>, <>화면 그대로. 오른쪽 레일의 정보 단추가 본문 옆에 정보 패널을 엶: 지금 절의 기본정보(종류 · 상태 · 파일 · 고친 때)와 구현, 패널 머리줄의 시계 · 연필을 켜면 이력 · 수정. 절 제목 옆 <b>확인 전</b>은 아직 ✓하지 않은 업데이트가 있다는 뜻(왼쪽 목록에는 줄 끝 옅은 주황 점과 머리줄의 합), <b>반영 대기</b>는 고쳐 보낸 글이 아직 반영되지 않았다는 뜻</>, <>「이력」에서 바뀐 절을 보고 ✓로 확인. 틀린 곳은 「수정」에서 그 자리(문단 · 표 칸 · 그림 속 상자)를 눌러 고친 글을 보냄</>],
+    ['사용자', <>레일 아래 「앱 문서」 › 앱 소개</>, <>화면 그대로. 오른쪽 레일의 정보 단추가 본문 옆에 정보 패널을 엶: 지금 절의 기본정보(종류 · 상태 · 파일 · 고친 때)와 구현, 패널 머리줄의 시계 · 연필을 켜면 이력 · 수정. 절 제목 옆 <b>확인 전</b>은 아직 ✓하지 않은 업데이트가 있다는 뜻(왼쪽 목록에는 줄 끝 옅은 주황 점과 머리줄의 합), <b>반영 대기</b>는 고쳐 보낸 글이 아직 반영되지 않았다는 뜻</>, <>「이력」에서 바뀐 절을 보고 ✓로 확인. 틀린 곳은 「수정」에서 그 자리(문단 · 표 칸 · 그림 속 상자)를 눌러 고친 글을 보냄</>],
     ['앱 안 에이전트', <>「앱 고치기」 대화: 안내문이 <code>pnpm agent:about &lt;고칠 파일&gt;</code>부터 읽게 함. 프로젝트 대화는 MCP <code>about</code></>, <>파일을 읽거나 고치면 앱이 그 파일을 구현으로 적은 절의 요약 · 지킬 것을 한 번씩 덧붙임</>, <>앱을 고친 PR에서 그 절도 고침</>],
     ['앱 밖 에이전트', <>터미널의 Claude Code · Codex 등: 앱 MCP의 <code>about</code> 도구, 또는 앱 저장소에서 <code>pnpm agent:about</code>. AGENTS.md의 「개발 원칙」과 「더 읽을 것」이 가리킴</>, <>파일 · 도구 · 절 이름으로 찾은 절의 전문(요약 · 지금 동작 · 지킬 것 · 결정 · 구현 파일)</>, <>앱을 고친 PR에서 그 절도 고침</>],
   ] : [
@@ -127,7 +127,7 @@ const screenIcons = () => [
   { mark: Icon.feedback, name: t('피드백', 'Feedback'), meaning: t('모든 피드백', 'All feedback'), where: t('레일 아래', 'Bottom of the rail') },
   { mark: Icon.info, name: t('소개', 'About'), meaning: t('이 앱 소개', 'This About page'), where: t('레일 아래', 'Bottom of the rail') },
   { mark: Icon.projectInfo, name: t('프로젝트 정보', 'Project info'), meaning: t('그 프로젝트의 설명 · 시작일 · 현황 · 변경사항 · 규칙', 'That project\'s description, start date, status, changes and rules'), where: t('왼쪽 사이드바 맨 위', 'Top of the left sidebar') },
-  { mark: Icon.repo, name: t('저장소', 'Repository'), meaning: t('프로젝트마다 GitHub와 같은지 보고 동기화하기', 'See whether each project matches GitHub, and sync it'), where: t('레일', 'Rail') },
+  { mark: Icon.repo, name: t('저장소', 'Repository'), meaning: t('프로젝트마다 GitHub와 같은지 보고 동기화하기', 'See whether each project matches GitHub, and sync it'), where: t('에이전트의 왼쪽 사이드바 · 설정', 'Left sidebar of Agents, and Settings') },
   { mark: Icon.settings, name: t('설정', 'Settings'), meaning: t('앱 설정과 업데이트', 'App settings and updates'), where: t('레일 맨 아래', 'Bottom of the rail') },
   { mark: Icon.comment, name: t('기록', 'Records'), meaning: t('프로젝트의 메모 · 할 일 · 질문 · 지시', 'The project\'s memos, to-dos, questions and instructions'), where: t('왼쪽 사이드바', 'Left sidebar') },
   { mark: Icon.review, name: t('수정 검토', 'Edit review'), meaning: t('에이전트가 고친 노트를 변경사항마다 검토', 'Review each change agents made to notes'), where: t('왼쪽 사이드바', 'Left sidebar') },
@@ -172,20 +172,22 @@ export function Reference() {
 }
 
 export const PartTitle = createContext('')
-/** 절 머리의 확인 상태와 이력 보기에 쓰는 것 */
+/** 절 머리의 확인 상태와 버전 기록에 쓰는 것 */
 export interface SectionCheckView { key: string; rec?: AboutCheck; prs: number[]; dates: Record<string, string>; enabled: boolean; history: boolean; state: AboutCheckState }
 
 /** 2026-11-03 → 11/3 */
 const shortDate = (d?: string) => { const m = d && /^\d{4}-(\d{2})-(\d{2})/.exec(d); return m ? `${Number(m[1])}/${Number(m[2])}` : '' }
 
 /** noToc: 절 하나씩 여는 쪽의 절 제목은 왼쪽 목록에 있으니 목차(pageToc.tsx)에서 뺀다 (12/2) */
-export function Section({ name, ui, id, check, onReview, noToc, children }: { name: string; ui: string; id?: string; check?: SectionCheckView; onReview?: () => void; noToc?: boolean; children: ReactNode }) {
+export function Section({ name, ui, id, check, onReview, noToc, untranslated, children }: { name: string; ui: string; id?: string; check?: SectionCheckView; onReview?: () => void; noToc?: boolean; untranslated?: boolean; children: ReactNode }) {
   const checked = check?.rec?.checked !== undefined && check.state === 'checked'
   return (
     <section data-ui={ui} id={id && `about-${id}`}>
       <SecHead {...(noToc && { 'data-toc-off': '' })}>
-        <h2>{name}</h2><span className="sp" />
-        {check?.state === 'unchecked' && <button type="button" className="about-unsure" data-ui="확인 전" data-tip={t('이력에서 확인하기', 'Review in History')} onClick={onReview}>{t('확인 전 ›', 'Not reviewed ›')}</button>}
+        <h2>{name}</h2>
+        {untranslated && <Tag line data-ui="번역 전" title={t('영어 글이 아직 없어 한국어 글을 보입니다', 'No English text yet, so the Korean text is shown')}>{t('번역 전', 'Not translated yet')}</Tag>}
+        <span className="sp" />
+        {check?.state === 'unchecked' && <button type="button" className="about-unsure" data-ui="확인 전" data-tip={t('버전 기록에서 확인하기', 'Review in version history')} onClick={onReview}>{t('확인 전 ›', 'Not reviewed ›')}</button>}
         {check?.state === 'pending' && <Tag className="about-pending" data-ui="반영 대기" title={t('고쳐 보낸 글을 아직 반영하지 않았습니다', 'The text you sent has not been applied yet')}>{t('반영 대기', 'Waiting to apply')}</Tag>}
         {check?.history && checked && <span className="about-checked" data-ui="확인함"><i className="mark-ico" aria-hidden>{Icon.check}</i>{t(`확인함 ${shortDate(check.rec!.at)}`, `Reviewed ${shortDate(check.rec!.at)}`)}</span>}
       </SecHead>

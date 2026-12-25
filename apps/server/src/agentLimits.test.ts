@@ -55,7 +55,7 @@ describe('계정 한도', () => {
     const now = new Date('2026-11-30T01:00:00.000Z')
     const later = new Date(Date.now() + 3600_000).toISOString()
     const got = usageLimits({ session: {}, rate_limits_available: true, rate_limits: { five_hour: { utilization: 12.34, resets_at: later }, seven_day: { utilization: 41, resets_at: null }, seven_day_opus: null } }, now)
-    expect(got).toEqual({ five: { used: 12.3, resetsAt: later }, week: { used: 41 }, at: now.toISOString() })
+    expect(got).toEqual({ five: { used: 12.3, resetsAt: later }, week: { used: 41 }, at: now.toISOString(), extra: 'none' })
     expect(usageLimits({ rate_limits_available: false, rate_limits: null })).toBeUndefined()
     expect(usageLimits(undefined)).toBeUndefined()
     noteClaudeLimit('/acct/c', { status: 'allowed', rateLimitType: 'seven_day', utilization: 0.9 })

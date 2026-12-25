@@ -184,6 +184,22 @@ describe('AccountSync', () => {
     expect(pa.id).toBeTruthy()
   }, 60_000)
 
+  it('leaves the library out when a synced folder keeps it in step (librarySync: folder, spec 91), and still pushes the papers', async () => {
+    const c = await computer('computer-folder', 'cloudfriend')
+    const config = path.join(c.home, 'config', 'config.yaml')
+    fs.appendFileSync(config, 'librarySync: folder\n')
+    c.registry.reload()
+    expect(c.registry.librarySync).toBe('folder')
+    fs.writeFileSync(path.join(c.papers, 'smith2024.pdf'), '%PDF-1.4 small')
+    await c.sync.run()
+    expect(c.sync.view().error).toBeNull()
+    expect(fs.existsSync(bare('cloudfriend', LIBRARY_REPO))).toBe(false)
+    expect(await remoteOf(c.library)).toBeNull()
+    expect(show(bare('cloudfriend', PAPERS_REPO), 'smith2024.pdf')).toBe('%PDF-1.4 small')
+    // 앱이 설정을 다시 써도(계정 저장소 주소를 적음) 고른 방식이 남는다
+    expect(read(config)).toMatch(/^librarySync: folder$/m)
+  }, 30_000)
+
   it('gives a second project with the same name its own repository', async () => {
     const c = await computer('computer-c', 'other')
     const first = await createProjectFolder(c.base, 'Same')
@@ -230,6 +246,36 @@ describe('AccountSync', () => {
 })
 
 describe('adopt', () => {
+  it('finishes a first receive or first upload that was cut off, without publishing the missing files as deletions', async () => {
+    const a = await computer('CutA', 'cut')
+    fs.writeFileSync(path.join(a.library, 'mine-a.md'), 'a\n')
+    await a.sync.run()
+    const repo = bare('cut', LIBRARY_REPO)
+    const before = show(repo, 'mine-a.md')
+    const b = await computer('CutB', 'cut')
+    // B의 첫 받기가 끊긴 모습: 주소와 색인은 GitHub 것인데 파일은 아직 없고, 브랜치가 GitHub를 따라가지 않는다
+    const gb = (...x: string[]) => execFileSync('git', ['-C', b.library, ...x], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim()
+    if (!fs.existsSync(path.join(b.library, '.git'))) gb('init', '-q', '-b', 'main')
+    gb('remote', 'add', 'origin', `https://github.com/cut/${LIBRARY_REPO}`); gb('fetch', '-q', 'origin'); gb('reset', '-q', '--mixed', 'origin/main')
+    expect(fs.existsSync(path.join(b.library, 'mine-a.md'))).toBe(false)
+    await b.sync.run()
+    expect(b.sync.view().error).toBeNull()
+    expect(read(path.join(b.library, 'mine-a.md'))).toBe('a\n')
+    expect(show(repo, 'mine-a.md')).toBe(before)
+    expect(gb('rev-parse', '--abbrev-ref', '@{upstream}')).toBe('origin/main')
+
+    // 첫 올리기가 끊긴 모습: 주소는 있는데 GitHub가 비어 있다
+    const c = await computer('CutC', 'cut2')
+    const empty = bare('cut2', LIBRARY_REPO)
+    fs.mkdirSync(empty, { recursive: true }); execFileSync('git', ['init', '--quiet', '--bare', '-b', 'main', empty])
+    if (!fs.existsSync(path.join(c.library, '.git'))) execFileSync('git', ['init', '-q', '-b', 'main', c.library])
+    execFileSync('git', ['-C', c.library, 'remote', 'add', 'origin', `https://github.com/cut2/${LIBRARY_REPO}`])
+    fs.writeFileSync(path.join(c.library, 'mine-c.md'), 'c\n')
+    await c.sync.run()
+    expect(c.sync.view().error).toBeNull()
+    expect(show(empty, 'mine-c.md')).toBe('c\n')
+  }, 60_000)
+
   it('leaves the folder alone when the GitHub repository is empty', async () => {
     const dir = path.join(tmp, 'adopt-empty')
     fs.mkdirSync(dir)

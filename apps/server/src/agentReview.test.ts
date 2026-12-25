@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS, normalizeAgentSettings, type AgentSettings } from '@rw/core'
 import type { ChatItem } from '@rw/core/contract/agentChats'
 import { AgentChats, type AgentRunner, type RunEvent } from './agentChats.js'
-import { claudeAccount, codexAccount, jwtClaims } from './agentAccounts.js'
+import { claudeAccount, claudeLogin, codexAccount, jwtClaims } from './agentAccounts.js'
 import { reviewPrompt } from './agentPrompts.js'
 
 const runner: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
@@ -151,5 +151,19 @@ describe('로그인한 계정', () => {
     if (saved.c !== undefined) process.env.CLAUDE_CONFIG_DIR = saved.c
     if (saved.x !== undefined) process.env.CODEX_HOME = saved.x
     fs.rmSync(home, { recursive: true, force: true })
+  })
+  it('Claude 로그인: 로그인한 계정이 있으면 true, 어디에도 없으면 false, 앱이 볼 수 없는 방식(환경 · 설정의 열쇠)이면 모름 (명세 85)', () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-claude-login-'))
+    expect(claudeLogin([false, true], { home, env: {} })).toEqual({ login: true })
+    expect(claudeLogin([false], { home, env: {} })).toEqual({ login: false })
+    expect(claudeLogin([false], { home, env: { CLAUDE_CODE_OAUTH_TOKEN: 'x' } })).toEqual({})
+    expect(claudeLogin([false], { home, env: { CLAUDE_CODE_USE_BEDROCK: '1' } })).toEqual({})
+    fs.mkdirSync(path.join(home, '.claude'))
+    fs.writeFileSync(path.join(home, '.claude/settings.json'), JSON.stringify({ env: { FOO: '1' } }))
+    expect(claudeLogin([false], { home, env: {} })).toEqual({ login: false })
+    fs.writeFileSync(path.join(home, '.claude/settings.json'), JSON.stringify({ apiKeyHelper: '/bin/key' }))
+    expect(claudeLogin([false], { home, env: {} })).toEqual({})
+    fs.writeFileSync(path.join(home, '.claude/settings.json'), JSON.stringify({ env: { CLAUDE_CODE_USE_VERTEX: '1' } }))
+    expect(claudeLogin([false], { home, env: {} })).toEqual({})
   })
 })

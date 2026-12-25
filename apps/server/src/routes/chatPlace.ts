@@ -7,6 +7,7 @@ import WebSocket from 'ws'
 import { ChatList as ChatListShape, type ChatList, type ChatRow } from '@rw/core/contract/agentChats'
 import * as C from '@rw/core/contract/devices'
 import { SHARED_CONTRACT, contractGap } from '@rw/core/contract/sharedVersion'
+import { TICKET_PATH } from '../appKey.js'
 import { parseBody, replies } from '../contract.js'
 import { machineName } from '../backup.js'
 import { DEVICE_KEY_HEADER, readServerConfig, type ServerConfig } from '../deviceServer.js'
@@ -35,10 +36,10 @@ export function relayed(v: unknown): WorkbenchEvent | null {
 /** 넘길 때 함께 보내는 머리 */
 const PASS_HEADERS = ['content-type', 'x-rw-lang', 'accept']
 /**
- * 사용자가 화면에서 눌러야만 하는 길 (피드백 카드에 답하기, 12/1 routes/agentCentral.ts): 그 라우트는 MCP 입구의 표시(x-rw-agent)가 붙은 요청을 거절한다.
+ * 사용자가 화면에서 눌러야만 하는 길 (피드백 카드 12/1 · 확정 카드 · 프로젝트 정보 카드 12/23에 답하기, routes/agentCentral.ts · 명세 맡기기, routes/appSpecs.ts): 그 라우트는 MCP 입구의 표시(x-rw-agent)가 붙은 요청을 거절한다.
  * 넘길 때는 그 표시가 떨어지므로(PASS_HEADERS) 서버는 화면의 요청으로 본다: 표시가 붙어 온 요청은 넘기지 않고 여기서 거절한다
  */
-const SCREEN_ONLY = /^\/api\/agent-chats\/[^/]+\/feedback-card$/
+const SCREEN_ONLY = /^\/api\/(?:agent-chats\/[^/]+\/(?:feedback|confirm|info)-card|agent-work\/specs\/take)$/
 
 export const isChatPath = (url: string): boolean => {
   const p = url.split('?')[0] ?? ''
@@ -85,14 +86,25 @@ export const RECONNECT_GRACE_MS = 60_000
 
 /**
  * 서버 화면이 다른 컴퓨터의 창에서 열리는가 (9c 추천안, 사용자 결정 대기): 서버의 첫 화면(`/`)을 열쇠 없이 한 번 물어 200이면 예.
- * 서버 맥이 설치판(열쇠 문, appKey.ts)이면 401이라 아니오: 그때는 상단바에 서버 화면 열기를 보이지 않는다
+ * 401이면(열쇠를 요구하는 서버, appKey.ts) 기기 열쇠로 한 번만 쓰는 번호를 받을 수 있는지 본다. 둘 다 아니면 상단바에 서버 화면 열기를 보이지 않는다
  */
-export async function serverPageOpens(url: string, doFetch: typeof fetch = fetch): Promise<boolean> {
+export async function serverPageOpens(url: string, doFetch: typeof fetch = fetch, secret?: string): Promise<boolean> {
   try {
     const r = await doFetch(`${url}/`, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(10_000) })
     await r.arrayBuffer().catch(() => undefined)
-    return r.status === 200
+    return r.status === 200 || (r.status === 401 && !!secret && (await serverOpenPath(url, secret, doFetch)) !== null)
   } catch { return false }
+}
+
+/** 서버 화면을 여는 한 번만 쓰는 경로 (`/__open?t=…`). 서버가 열쇠를 쓰지 않거나(옛 판 · 예제) 닿지 않으면 null */
+export async function serverOpenPath(url: string, secret: string, doFetch: typeof fetch = fetch): Promise<string | null> {
+  try {
+    const r = await doFetch(`${url}${TICKET_PATH}`, { method: 'POST', headers: { [DEVICE_KEY_HEADER]: secret }, redirect: 'manual', signal: AbortSignal.timeout(10_000) })
+    if (r.status !== 200) { await r.arrayBuffer().catch(() => undefined); return null }
+    const v: unknown = await r.json()
+    // 서버가 준 글을 주소로 쓴다: 정한 꼴만 받는다
+    return v && typeof v === 'object' && 'open' in v && typeof v.open === 'string' && /^\/__open\?t=[\w-]+$/.test(v.open) ? v.open : null
+  } catch { return null }
 }
 
 /**
@@ -117,7 +129,7 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
 
   app.addHook('preHandler', async (req: FastifyRequest, reply: FastifyReply) => {
     if (!isChatPath(req.url)) return
-    if (req.headers['x-rw-agent'] !== undefined && SCREEN_ONLY.test(req.url.split('?')[0] ?? '')) return reply.status(403).send({ error: t('피드백 카드는 사용자가 그 대화의 카드에서 직접 답합니다. 에이전트 도구로는 답하지 못합니다', 'Only the user answers a feedback card, on the card in that conversation. An agent tool cannot answer it') })
+    if (req.headers['x-rw-agent'] !== undefined && SCREEN_ONLY.test(req.url.split('?')[0] ?? '')) return reply.status(403).send({ error: t('사용자가 화면에서 직접 누르는 일입니다. 에이전트 도구로는 하지 못합니다', 'Only the user does this, on the screen. An agent tool cannot') })
     // 서버에 온 요청(다른 컴퓨터가 넘긴 것)은 다시 넘기지 않는다
     if (req.headers[DEVICE_KEY_HEADER] !== undefined) return
     const cfg = remote()
@@ -180,7 +192,7 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
   let stopped = false
   /** 서버 화면이 열쇠 없이 열리는가 (주소마다, 서버에 닿을 때 다시 본다) */
   const pageOk = new Map<string, boolean>()
-  const checkPage = (url: string) => { void serverPageOpens(url, doFetch).then((ok) => { pageOk.set(url, ok) }) }
+  const checkPage = (cfg: ServerConfig) => { void serverPageOpens(cfg.url, doFetch, cfg.secret).then((ok) => { pageOk.set(cfg.url, ok) }) }
   const close = () => { live = false; sockFor = null; const s = sock; sock = null; try { s?.close() } catch { /* 이미 닫힘 */ } }
   const connect = () => {
     if (stopped) return
@@ -203,7 +215,7 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     s.on('open', () => {
       if (sock !== s) return
       live = true; error = undefined; checkedFor = key; everLive = true; downAt = null
-      checkPage(cfg.url)
+      checkPage(cfg)
     })
     s.on('message', (data: unknown) => {
       try {
@@ -220,7 +232,7 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
       if (downAt !== null && Date.now() - downAt < graceMs) setTimeout(connect, retryMs).unref()
     })
   }
-  if (!opts.sandbox) repeat(app, { first: deps.firstConnect ?? 3_000, every: 60_000, run: async () => { connect(); const r = remote(); if (r && live) checkPage(r.url) } })
+  if (!opts.sandbox) repeat(app, { first: deps.firstConnect ?? 3_000, every: 60_000, run: async () => { connect(); const r = remote(); if (r && live) checkPage(r) } })
   app.addHook('onClose', async () => { stopped = true; close() })
 
   const view = (): C.ChatPlace => {
@@ -246,6 +258,12 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     }
   }
   app.get('/api/chat-place', replies(C.ChatPlace), async (): Promise<C.ChatPlace> => view())
+  /** 서버 화면을 열 주소: 서버가 열쇠를 쓰면 한 번만 쓰는 번호가 든다 (appKey.ts). 번호를 주므로 화면의 열쇠가 있어야 한다(GET으로 열지 않는다) */
+  app.post('/api/chat-place/go', replies(C.ChatPlaceGo), async (_req, reply): Promise<C.ChatPlaceGo> => {
+    const r = remote()
+    reply.header('cache-control', 'no-store')
+    return { url: r ? `${r.url}${(await serverOpenPath(r.url, r.secret, doFetch)) ?? '/'}` : '/' }
+  })
   /** 설정 › 기기 관리 「닿으면 서버 화면으로 열기」: 이 컴퓨터의 config.yaml에만 */
   app.put('/api/chat-place/open', replies(C.ChatPlace), async (req): Promise<C.ChatPlace> => {
     ctx.registry.setOpenServer(parseBody(C.ChatPlaceOpenBody, req.body).on)

@@ -62,6 +62,7 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
     if (!file) return
     void file.text().then((text) => { if (!fromJson(text)) setErr(t('구글 클라이언트 JSON이 아닙니다. Google Cloud에서 "JSON 다운로드"로 받은 파일을 고르세요.', 'Not a Google client JSON. Pick the file from "Download JSON" in Google Cloud.')) })
   }
+  const connect = () => { googleApi.connect().catch((e: Error) => setErr(e.message)) }
   const clientForm = editClient || (!st.mock && !st.configured)
   const removeClient = () => run(async () => {
     await googleApi.removeClient()
@@ -107,10 +108,10 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
               : st.connected ? t(`연결됨: ${st.email ?? '구글 계정'}`, `Connected: ${st.email ?? 'Google account'}`) : t('연결 안 됨', 'Not connected')}{st.mock && <span className="muted">{t(' (예제 모드의 가짜 구글)', ' (fake Google in sample mode)')}</span>}</>} desc={<>{t('설정과 프로젝트 목록을 구글 드라이브의 앱 전용 공간에 보관합니다. 연결할 때 구글 계정의 이름 · 이메일 · 사진으로 내 이름과 네트워킹 내 페이지의 빈 칸을 채웁니다(적어 둔 값은 그대로). 캘린더는 읽지 않습니다: 일정은 아래 「구글 캘린더」에 주소를 넣어 봅니다.', 'Keeps settings and the project list in the app folder on Google Drive. When you connect, empty fields of your name and your Networking page are filled from your Google name, email and photo (values you typed stay). It does not read your calendar: to see events, add an address under "Google Calendar" below.')}
               {st.connected && st.filled && <span data-ui="구글에서 채운 것">{t(` 구글 계정에서 채움: ${st.filled.items.map(filledName).join(' · ')} (${new Date(st.filled.at).toLocaleDateString(locale())}).`, ` Filled from Google: ${st.filled.items.map(filledName).join(', ')} (${new Date(st.filled.at).toLocaleDateString(locale())}).`)}</span>}
               {st.connected && !st.expired && !st.name && <span>{t(' 이름 · 사진을 채우려면 연결을 끊고 다시 연결해 이름 · 사진 권한을 허용해 주세요.', ' To fill your name and photo, disconnect and connect again to allow name and photo access.')}</span>}</>}>
-          {st.connected && st.expired && <Button primary data-ui="구글 다시 연결" href={googleApi.connectUrl()}>{t('다시 연결', 'Reconnect')}</Button>}
+          {st.connected && st.expired && <Button primary data-ui="구글 다시 연결" onClick={connect}>{t('다시 연결', 'Reconnect')}</Button>}
           {st.connected
             ? <Button disabled={busy} onClick={() => void run(async () => { await googleApi.disconnect(); setSync(null); return t('연결을 끊었습니다.', 'Disconnected.') })}>{t('연결 끊기', 'Disconnect')}</Button>
-            : <Button primary className={st.configured ? '' : 'disabled'} aria-disabled={!st.configured} href={st.configured ? googleApi.connectUrl() : undefined}>{t('구글에 연결', 'Connect to Google')}</Button>}
+            : <Button primary disabled={!st.configured} onClick={connect}>{t('구글에 연결', 'Connect to Google')}</Button>}
         </SetRow>
 
         {!st.builtIn && clientRows}

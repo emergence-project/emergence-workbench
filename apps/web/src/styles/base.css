@@ -67,7 +67,7 @@ kbd { font: var(--fs-2xs) "SF Mono", Menlo, monospace; border: 1px solid var(--l
 /* 오른쪽 사이드바의 손잡이: 칸의 왼쪽 경계, 칸이 스크롤해도 따라가지 않게 body에 고정 위치로 (sideWidth.tsx) */
 .side-resize.at-left { position: fixed; right: auto; bottom: auto; }
 .side-scroll { overflow: auto; min-height: 0; padding: 0 var(--sp-2) var(--sp-3); flex: 1; }
-.nav { display: flex; align-items: center; gap: var(--sp-2); width: 100%; text-align: left; padding: 5px var(--sp-2); border-radius: var(--r-sm); color: var(--text); min-width: 0; }
+.nav { display: flex; align-items: center; gap: var(--sp-2); width: 100%; text-align: left; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); color: var(--text); min-width: 0; }
 .nav:hover { background: var(--bg-hover); }
 .nav.on { background: var(--bg-hover); font-weight: var(--fw-strong); }
 .nav .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -115,11 +115,11 @@ kbd { font: var(--fs-2xs) "SF Mono", Menlo, monospace; border: 1px solid var(--l
 .sec-head .count { color: var(--text-3); font-size: var(--fs-sm); }
 .sec-head .sp { flex: 1; }
 
-.props { display: grid; grid-template-columns: 128px 1fr; gap: 7px var(--sp-4); font-size: var(--fs-sm); padding: var(--sp-3) var(--sp-4); background: var(--bg-sunken); border-radius: var(--r-md); margin: 0; align-items: center; }
+.props { display: grid; grid-template-columns: 128px 1fr; gap: var(--sp-2) var(--sp-4); font-size: var(--fs-sm); padding: var(--sp-3) var(--sp-4); background: var(--bg-sunken); border-radius: var(--r-md); margin: 0; align-items: center; }
 .props dt { color: var(--text-3); }
 .props dd { margin: 0; color: var(--text); min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .legend-row { display: flex; flex-wrap: wrap; gap: var(--sp-4); font-size: var(--fs-sm); color: var(--text-2); margin-top: var(--sp-2); }
-.legend-row span { display: inline-flex; align-items: center; gap: 5px; }
+.legend-row span { display: inline-flex; align-items: center; gap: var(--sp-1); }
 
 .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
 /* 부품 예외: 다른 요소의 .next 규칙. 그림 넘기기 아이콘 버튼(.gallery-nav.next)과 이름만 겹친다 */
@@ -160,11 +160,10 @@ kbd { font: var(--fs-2xs) "SF Mono", Menlo, monospace; border: 1px solid var(--l
 .rail-more { flex: none; }
 .rail-proj.more { background: transparent; color: var(--text-2); border: 1.5px solid var(--line-strong); font-weight: var(--fw-strong); opacity: 1; }
 .rail-proj.more:hover, .rail-proj.more.on { color: var(--text); border-color: var(--text-3); background: var(--bg-hover); }
-.menu.rail-more-menu { position: fixed; left: 60px; max-height: calc(100vh - 16px); overflow-y: auto; min-width: 200px; }
+.menu.rail-more-menu { min-width: 200px; }
 .rail-more-menu .rail-more-mark { flex: none; width: 22px; height: 22px; border-radius: var(--r-sm); display: grid; place-items: center; background: var(--pc); color: var(--on-color); font-size: var(--fs-2xs); font-weight: var(--fw-title); }
 .rail-more-menu .rail-more-mark.add { background: transparent; color: var(--text-3); border: 1px dashed var(--line-strong); font-weight: var(--fw-normal); }
 .rail-more-menu .rail-more-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rail-proj[data-tip]:hover::after { position: fixed; left: 60px; top: auto; margin-top: 17px; transform: translateY(-50%); font-weight: var(--fw-medium); padding: 3px var(--sp-2); }
 
 /* 작업 화면: 두 칸 + 탭 + 맥락 칸 */
 .ws { display: grid; min-width: 0; min-height: 0; }
@@ -184,6 +183,10 @@ kbd { font: var(--fs-2xs) "SF Mono", Menlo, monospace; border: 1px solid var(--l
 .ws-tab .nk-tag { flex: none; }
 /* 종류 태그가 이름의 자리를 먹지 않게 태그가 있는 탭은 그만큼 더 넓어질 수 있고, 패널이 좁으면 태그부터 숨긴다 (11/29) */
 .ws-tab:has(> .nk-tag) { max-width: 240px; }
+/* 이름이 같은 파일 탭 (12/23): 이름 뒤에 폴더 이름을 옅게. 이름은 제 폭만 쓰고 폴더 칸이 남은 폭을 채워 ×는 그대로 오른쪽 끝 */
+.ws-tab:has(> .tab-dir) { max-width: 240px; }
+.ws-tab:has(> .tab-dir) > span:not(.nk-tag, .tab-dir) { flex: 0 1 auto; }
+.ws-tab > .tab-dir { color: var(--text-3); font-size: var(--fs-xs); font-weight: var(--fw-normal); }
 .ws-tabs-wrap { container-type: inline-size; }
 @container (max-width: 480px) { .ws-tab .nk-tag { display: none; } .ws-tab:has(> .nk-tag) { max-width: 200px; } }
 .ws-tab i { font-style: normal; color: var(--text-3); flex: none; }

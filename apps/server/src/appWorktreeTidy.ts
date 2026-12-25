@@ -41,6 +41,7 @@ const Prs = z.array(z.object({ number: z.number(), state: z.string(), headRefOid
  * 작업 폴더의 커밋이 모두 다른 곳에 있는가 (치워도 잃는 커밋이 없다):
  * 그 대화의 브랜치에 있고, main에 없는 커밋이 없거나, 폴더의 끝 커밋이 끝난(합쳐진 · 닫힌) PR에 들어 있다.
  * 열린 PR이 있으면 아니다 (CI · 합치기가 남았다). squash로 합치면 커밋이 main의 조상이 아니라서 PR의 끝 커밋과 견준다
+ * clone(appClone.ts)의 다른 브랜치 · stash · 되돌리기 전의 모습은 여기서 보지 않는다: 지우기 전에 앱 저장소로 옮긴다(handOver)
  */
 export async function pushed(root: string, dir: string, branch: string, gh: Gh): Promise<boolean> {
   if ((await git(dir, ['rev-parse', '--abbrev-ref', 'HEAD'], { timeout: GIT_TIMEOUT.read })) !== branch) return false
@@ -51,8 +52,8 @@ export async function pushed(root: string, dir: string, branch: string, gh: Gh):
   for (const p of prs) {
     if (p.headRefOid === head) return true
     // GitHub에서 main을 받아 PR의 끝이 더 나아갔으면: 폴더의 끝 커밋이 그 안에 있는지
-    const inside = await git(root, ['fetch', 'origin', `refs/pull/${p.number}/head`])
-      .then(() => git(root, ['merge-base', '--is-ancestor', head, p.headRefOid])).then(() => true, () => false)
+    const inside = await git(dir, ['fetch', 'origin', `refs/pull/${p.number}/head`])
+      .then(() => git(dir, ['merge-base', '--is-ancestor', head, p.headRefOid])).then(() => true, () => false)
     if (inside) return true
   }
   return false

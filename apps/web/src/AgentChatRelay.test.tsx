@@ -4,7 +4,8 @@ import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Chat, ChatItem } from './api'
-import { ItemView, MockupCard, PlanCard } from './AgentChatItems'
+import { ItemView } from './AgentChatItems'
+import { MockupCard, PlanCard } from './AgentAskCards'
 
 type Ask = Extract<ChatItem, { kind: 'ask' }>
 const chat = { id: '2026-11-30-aaaa0001', rid: '_app', state: 'waiting', items: [] } as unknown as Chat
@@ -33,14 +34,14 @@ describe('중앙이 전한 말', () => {
 describe('시안 카드', () => {
   const ask: Ask = { kind: 'ask', at, id: 'm1', tool: 'mockup_ask', summary: '시안 · a · b', mockup: { files: ['a', 'b'], options: ['A', 'B'] } }
 
-  it('기다릴 때: 주황 점 · 시안 · 「사용자만 답합니다」 · 안마다 「A로 진행」 · 「아니요, 이렇게 바꿔서…」', () => {
+  it('기다릴 때: 주황 점 · 시안 · 「사용자만 답합니다」 · 안마다 「A로 진행」 · 「아니요, 바꿀 점 쓰기」', () => {
     const html = wrap(<MockupCard chat={chat} it={ask} onError={() => undefined} dock />)
     expect(html).toContain('data-ui="시안 카드"')
     expect(html).toContain('class="turn-dot"')
     expect(html).toContain('이 카드는 사용자만 답합니다')
     expect(html).toContain('A로 진행')
     expect(html).toContain('B로 진행')
-    expect(html).toContain('아니요, 이렇게 바꿔서…')
+    expect(html).toContain('아니요, 바꿀 점 쓰기')
   })
 
   it('시안 하나면 「진행」 한 버튼', () => {
@@ -68,7 +69,7 @@ describe('계획 카드', () => {
   it('기다릴 때 시안 카드와 같은 물음 줄에 「이 카드는 사용자만 답합니다」 (중앙이 답하는 허락 카드와 헷갈리지 않게, 11/30)', () => {
     const html = wrap(<PlanCard chat={chat} it={ask} onError={() => undefined} dock />)
     expect(html).toContain('data-ui="계획 카드"')
-    expect(html).toMatch(/class="muted ac-hint ac-choices-q">이대로 할까요\? 이 카드는 사용자만 답합니다 · 명령은 승인 뒤에도 묻습니다</)
+    expect(html).toMatch(/class="muted ac-hint ac-choices-q">이 카드는 사용자만 답합니다 · 명령은 승인 뒤에도 묻습니다</)
   })
 
   it('새 계획 카드가 대신해 닫힌 카드는 「새 계획으로 바뀜」, 멈춤으로 닫힌 카드는 「답하기 전에 멈춤」', () => {

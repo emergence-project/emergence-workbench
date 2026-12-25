@@ -1,4 +1,4 @@
-import { canonicalNoteFile, commentTargetSlug as slug, paperRecordTarget } from '@rw/core'
+import { canonicalNoteFile, commentTargetSlug as slug, conceptFileOf, conceptRecordTarget, paperRecordTarget } from '@rw/core'
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { commentsApi, type CommentFile, type CommentKind, type CommentState, type NewComment } from './api'
 import type { Tab } from './Workspace'
@@ -25,7 +25,7 @@ export const paperTarget = (name: string): CommentTarget => ({ target: `paper-${
 /** 주제에 붙는 기록 (10/15 09:51 피드백: 기록이 무엇에 대한 것인지 남게) */
 export const topicTarget = (tid: string, title: string): CommentTarget => ({ target: `topic-${slug(tid)}`, title: `주제 ${title}`, source: tid })
 /** 맡긴 일 보고서에 붙는 기록 (10/29 19:47: 보고서에서도 글을 골라 코멘트 · 질문) */
-export const taskTarget = (id: string, title: string): CommentTarget => ({ target: `task-${slug(id)}`, title: `맡긴 일 ${title}`, source: id })
+export const taskTarget = (id: string, title: string): CommentTarget => ({ target: `task-${slug(id)}`, title: `작업 ${title}`, source: id })
 export const manuscriptTarget = (name?: string, ms?: string): CommentTarget => ({ target: ms ? `manuscript-${slug(ms)}` : 'manuscript', title: `원고 PDF${name ? ` ${name}` : ''}` })
 /** Markdown 연구·계산 노트 (같은 폴더 이름이어도 기록 대상은 나눈다). 주제 폴더 안 노트는 notes/의 노트와 같은 대상 (주제를 바꿔 옮겨도 코멘트가 따라간다) */
 const NOTE_FILE = /^workbench\/(notes|calc)\/([^/]+)\/note\.md$/
@@ -33,6 +33,9 @@ export const noteTarget = (file: string, title?: string): CommentTarget | null =
   const m = NOTE_FILE.exec(canonicalNoteFile(file))
   return m ? { target: `${m[1] === 'calc' ? 'calc' : 'note'}-${slug(m[2]!)}`, title: `노트 ${title ?? m[2]}`, source: file } : null
 }
+
+/** 개념노트 (기록 API의 rid 자리는 LIBRARY_RID, ConceptRecords.tsx) */
+export const conceptTarget = (id: string, title: string): CommentTarget => ({ target: conceptRecordTarget(id), title: `개념노트 ${title}`, source: conceptFileOf(id) })
 
 /** 작업 화면 탭의 코멘트 대상. PDF가 아닌 탭은 null */
 export function targetOfTab(t: Tab | undefined, titleOf: (t: Tab) => string): CommentTarget | null {

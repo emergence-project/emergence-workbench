@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Popover } from './parts/Popover'
 import { conceptsApi } from './api'
 import { fieldOptions, matchFields, type FieldOption } from './fields'
 import { eulReul, josa, t } from './i18n'
@@ -25,12 +26,6 @@ export function FieldTags({ tags, used, tagClassName = 'tag', onChange }: { tags
   const [at, setAt] = useState(0)
   const box = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [open])
   const known = new Set((fields ?? []).map((f) => f.name.toLowerCase()))
   const offer = (fields ?? []).filter((f) => !tags.some((tag) => tag.toLowerCase() === f.name.toLowerCase()))
   const matches = matchFields(q, offer, used)
@@ -48,7 +43,7 @@ export function FieldTags({ tags, used, tagClassName = 'tag', onChange }: { tags
         <div className="net-pick" ref={box}>
           <TextButton sm ref={trigger} aria-expanded={open} onClick={() => { setOpen(!open); setQ(''); setAt(0) }}>{t('＋ 분야 추가', '＋ Add field')}</TextButton>
           {open && (
-            <div className="menu net-pick-menu" role="listbox">
+            <Popover anchor={box} onClose={() => setOpen(false)} escape={false} follow className="net-pick-menu" role="listbox">
               <input
                 className="net-pick-input" autoFocus value={q} placeholder={t('분야 이름으로 찾기', 'Search fields by name')} aria-label={t('분야 찾기', 'Search fields')}
                 onChange={(e) => { setQ(e.target.value); setAt(0) }}
@@ -68,7 +63,7 @@ export function FieldTags({ tags, used, tagClassName = 'tag', onChange }: { tags
                 </button>
               ))}
               {q && !matches.length && <div className="net-pick-h muted">{t(`"${q}"${josa(q, '이')} 든 분야가 없습니다. 분야는 개념노트 분류에서 만듭니다.`, `No field contains "${q}". Fields come from concept note subjects.`)}</div>}
-            </div>
+            </Popover>
           )}
         </div>
       )}

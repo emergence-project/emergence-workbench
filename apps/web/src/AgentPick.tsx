@@ -6,25 +6,25 @@ import { accountKindOf, convKindOf, kindStart, kindVia, type ConvKind, type Kind
 import type { AgentSettings } from '@rw/core/contract/settings'
 import { agentChatsApi, api, APP_RID, CLAUDE_START_MODEL, type AccountRole, type AgentKind, type ChatEffort, type ChatModel, type ClaudeAccounts, type ModelChoice, type NewChatBody } from './api'
 import { t } from './i18n'
-import { Icon } from './icons'
 import { AgentLogo } from './agentLogos'
 import { qk } from './queries'
 import { obj, store, str } from './store'
-import { accountLabel, KIND_ACCOUNT, ROLE, useAgentAccounts } from './ClaudeAccountsSettings'
-import { settingsOf, type Settings } from './ChatComposer'
+import { KIND_ACCOUNT, ROLE, useAgentAccounts } from './ClaudeAccountsSettings'
+import type { Settings } from './ChatComposer'
+import { settingsOf } from './chatTrust'
+import { agentOf, isClaude } from './agentKind'
+import { knownModel } from './modelLines'
 
 export const AGENT_KINDS: AgentKind[] = ['claude-code', 'codex', 'gemini']
 export const AGENT_NAME: Record<AgentKind, string> = { 'claude-code': 'Claude', codex: 'Codex', gemini: 'Gemini' }
-const AGENT_CLASS: Record<AgentKind, string> = { 'claude-code': 'cc', codex: 'cx', gemini: 'gm' }
-/** 저장된 값이 모르는 에이전트면 Claude */
-export const agentOf = (v: string | undefined): AgentKind => (v === 'codex' || v === 'gemini' ? v : 'claude-code')
-/** Claude만 되는 것 (계획 · 되돌리기 · 탐색 하위 에이전트 · 맥락 막대) */
-export const isClaude = (v: string | undefined) => agentOf(v) === 'claude-code'
+const AGENT_CLASS: Record<string, string> = { 'claude-code': 'cc', codex: 'cx', gemini: 'gm' }
+/** 에이전트 이름: 기본 제공 셋, 사용자가 더한 것은 그 이름 */
+export const agentName = (a: AgentKind): string => AGENT_NAME[a] ?? a.replace(/^x-/, '')
 
 /** 에이전트 이름 표: 로고와 이름 (11/9 사용자 "에이전트별 아이콘으로", 디자인 문서 2절) */
 export function AgentChip({ agent }: { agent: string }) {
   const a = agentOf(agent)
-  return <span className={`ag-chip logo ${AGENT_CLASS[a]}`}><AgentLogo agent={a} />{AGENT_NAME[a]}</span>
+  return <span className={`ag-chip logo ${AGENT_CLASS[a] ?? 'cu'}`}><AgentLogo agent={a} />{agentName(a)}</span>
 }
 
 const BASIC_EFFORTS: ChatEffort[] = ['low', 'medium', 'high']
@@ -78,10 +78,17 @@ export function modelName(value: ChatModel, list: ModelChoice[]): string {
 /**
  * 모델과 생각 깊이 나누기 (11/9 11:07 피드백 "모델과 노력을 구분하고, 모델을 고른 뒤 노력을"):
  * Codex 연결부는 모델마다 생각 깊이를 붙인 id(gpt-6-astra/ultra, 이름 "GPT-6 Astra (ultra)")를 따로 보낸다. 앞부분을 모델로, 뒤를 그 모델의 깊이로 묶는다.
+ * 12월부터는 gpt-6.3-astra[ultra] 꼴로도 보낸다(12/23). opus[1m]처럼 깊이가 아닌 대괄호는 나누지 않는다.
  * Claude처럼 깊이를 따로 받는 모델은 variants가 없다.
  */
 export type ModelFamily = { base: string; name: string; variants: { suffix: string; value: ChatModel }[] }
-const baseOf = (v: string) => { const i = v.lastIndexOf('/'); return i > 0 ? { base: v.slice(0, i), suffix: v.slice(i + 1) } : { base: v, suffix: '' } }
+const BRACKET = /^(.+)\[(minimal|low|medium|high|xhigh|max|ultra)\]$/
+const baseOf = (v: string) => {
+  const [, base, suffix] = BRACKET.exec(v) ?? []
+  if (base && suffix) return { base, suffix }
+  const i = v.lastIndexOf('/')
+  return i > 0 ? { base: v.slice(0, i), suffix: v.slice(i + 1) } : { base: v, suffix: '' }
+}
 const bareName = (name: string, suffix: string) => { const tail = ` (${suffix})`; return suffix && name.toLowerCase().endsWith(tail.toLowerCase()) ? name.slice(0, -tail.length) : name }
 export function modelFamilies(list: ModelChoice[]): ModelFamily[] {
   const out: ModelFamily[] = []
@@ -101,7 +108,7 @@ export function familyOf(value: ChatModel, list: ModelChoice[]): { family?: Mode
     const r = resolved ? baseOf(resolved) : undefined
     return { family: fams.find((f) => f.base === 'default'), suffix: r?.suffix ?? '', real: r && fams.find((f) => f.base === r.base) }
   }
-  const { base, suffix } = baseOf(value)
+  const { base, suffix } = baseOf(knownModel(value, list))
   return { family: fams.find((f) => f.base === base), suffix }
 }
 /** 묶음을 고를 때: 지금 깊이가 그 묶음에 있으면 그대로, 없으면 medium, 그것도 없으면 첫째 */
@@ -119,31 +126,7 @@ export function familyName(value: ChatModel, list: ModelChoice[]): string {
 /** 모델을 바꿀 때: 새 모델이 지금 생각 깊이를 받지 않으면 보통(없으면 첫째)으로 */
 export const fitEffort = (now: ChatEffort, efforts: ChatEffort[]): { effort?: ChatEffort } => (!efforts.length || efforts.includes(now) ? {} : { effort: efforts.includes('medium') ? 'medium' : efforts[0]! })
 /** 그 모델이 받는 생각 깊이 (목록에 없는 모델은 기본 셋, 받지 않으면 빈 목록) */
-export const effortsOf = (value: ChatModel, list: ModelChoice[]): ChatEffort[] => { const m = list.find((x) => x.value === value); return m ? m.efforts ?? [] : BASIC_EFFORTS }
-
-/**
- * 모델 메뉴 맨 위의 에이전트 줄. fixed = 이미 시작한 대화 (바꾸지 못하고 새 대화에서 고른다).
- * 깔리지 않은 에이전트는 흐리게 「설치 안 됨」 (설정 › 에이전트에 깔 명령). 검토자로 고른 에이전트도 고를 수 있다 (12/1, 그 전에는 하는 일 「검토」면 흐리게 「검토만」)
- */
-export function AgentChoices({ agent, fixed, onPick }: { agent: string; fixed?: boolean; onPick(a: AgentKind): void }) {
-  const kinds = useAgentKinds()
-  const now = agentOf(agent)
-  const shown = fixed ? [now] : AGENT_KINDS
-  return <>
-    <div className="ac-pop-h">{t('에이전트', 'Agent')}</div>
-    {shown.map((a) => {
-      const k = kinds?.find((x) => x.id === a)
-      const missing = !!k && !k.installed
-      return (
-        <button key={a} role="menuitemradio" aria-checked={now === a} className={now === a ? 'on' : ''} disabled={missing || (fixed && now !== a)} data-ui="에이전트 고르기" onClick={() => onPick(a)}>
-          <span className="ac-pop-check" aria-hidden>{now === a ? Icon.check : null}</span><AgentChip agent={a} />
-          {missing && <span className="muted ac-key">{t('설치 안 됨', 'Not installed')}</span>}
-        </button>
-      )
-    })}
-    {fixed && <div className="muted ac-pop-note">{t('다른 에이전트는 새 대화에서', 'Pick another agent in a new conversation')}</div>}
-  </>
-}
+export const effortsOf = (value: ChatModel, list: ModelChoice[]): ChatEffort[] => { const id = knownModel(value, list), m = list.find((x) => x.value === id); return m ? m.efforts ?? [] : BASIC_EFFORTS }
 
 /** 에이전트를 바꿀 때 함께 바꾸는 것: 모델 · 생각 깊이는 기본으로, 계획은 Claude만 되니 묻기로 */
 export const agentSwitch = (a: AgentKind, trust: Settings['trust']): Partial<Settings> => ({ agent: a, model: a === 'claude-code' ? CLAUDE_START_MODEL : 'default', effort: 'medium', ...(a !== 'claude-code' && trust === 'plan' && { trust: 'ask' as const }) })
@@ -161,10 +144,11 @@ export type Picked = Partial<Pick<Settings, 'trust' | 'model' | 'effort'>>
  * 보이는 값은 설정 › 대화 종류별 설정의 그 종류 값이고(서버를 쓰면 서버의 값), 입력란에서 바꾼 칸만 직접 고른 것으로 보낸다(body).
  * 12/1 전에는 설정 값을 입력란에 한 번 심고 늘 보내서 서버가 「직접 고름」을 가를 수 없었고, 모델 · 노력은 이 브라우저의 마지막 값이 셋째 출처였다.
  * 에이전트만 이 브라우저에 기억한다. 기억한 것이 없으면 설정 › 대화 기본 설정의 기본 에이전트(12/12, 명세 85), 그것도 없으면 Claude.
+ * first = 기억한 것보다 먼저 볼 에이전트 (작업 머리말의 agent, 명세 108).
  * 고른 에이전트가 이 컴퓨터에 없거나 로그인하지 않았으면 쓸 수 있는 것으로 바꾼다(readyAgent, 11/8: 설치 파일로 깐 앱에는 Claude가 없고 Codex만 있을 수 있다)
  */
-export function useChatSettings(kind: ConvKind, here = false): [Settings, (s: Partial<Settings>) => void, Omit<NewChatBody, 'rid' | 'text'>] {
-  const [kept, setAgent] = useState<string | undefined>(() => store.get<string | undefined>(AGENT_PICK_KEY, undefined, (v) => str(obj(v)?.agent)))
+export function useChatSettings(kind: ConvKind, here = false, first?: AgentKind): [Settings, (s: Partial<Settings>) => void, Omit<NewChatBody, 'rid' | 'text'>] {
+  const [kept, setAgent] = useState<string | undefined>(() => first ?? store.get<string | undefined>(AGENT_PICK_KEY, undefined, (v) => str(obj(v)?.agent)))
   const [picked, setPicked] = useState<Picked>({})
   // 보이는 값 = 그 대화가 도는 컴퓨터의 값: 서버에서 돌면 서버 값(theirs), 「이 맥」이면 이 맥 값(맞춘 맥은 서버 값과 같게 맞춰 둔다, routes/settings.ts)
   const server = useStartKinds(), mine = useAgentPrefs()
@@ -185,7 +169,8 @@ export function useChatSettings(kind: ConvKind, here = false): [Settings, (s: Pa
     model: picked.model ?? (claude ? ks?.model ?? CLAUDE_START_MODEL : resolved && models.some((m) => m.value === resolved) ? resolved : 'default'),
     effort: picked.effort ?? ks?.effort ?? 'medium',
   }
-  const pref = per?.[agentOf(agent)]
+  const own = agentOf(agent)
+  const pref = own === 'claude-code' || own === 'codex' || own === 'gemini' ? per?.[own] : undefined
   // 자동 허용: 고른 권한이면 그 에이전트 권한과 같을 때 거기서 고친 값(main과 같음), 아니면 종류의 한 벌. 「읽기만」에는 넓히는 자동 허용을 보내지 않는다 (12/1 검토)
   const auto = picked.trust ? (picked.trust !== 'read' && pref?.auto && picked.trust === pref.trust ? pref.auto : undefined) : ks?.auto
   const change = (s: Partial<Settings>) => {
@@ -238,22 +223,11 @@ export function useComposerAccount(settings: Settings, rid: string) {
   const follows = settings.accountBy !== 'pick'
   const name = nameOf(settings.account), roleName = ROLE[role]()[0]
   return {
-    name, follows, id: settings.account, accounts: book.accounts.filter((a) => a.login),
+    name, follows, id: settings.account, 
+    // 로그인이 만료된 계정도 지금 도는 계정이면 남긴다: 둘뿐일 때 메뉴가 사라져 다른 계정으로 바꾸지 못하지 않게
+    accounts: book.accounts.filter((a) => a.login || a.id === settings.account),
     /** 「설정을 따름」 줄 아래 흐린 글: 어느 종류의 설정이고 그 계정이 무엇인지 */
     kind: `${roleName} · ${nameOf(kindAccountOf(book, role, rid)) ?? ''}`,
     tip: name ? (follows ? t(` · 계정: ${name} (${roleName} 설정을 따름)`, ` · account: ${name} (follows the ${roleName} setting)`) : t(` · 계정: ${name} (이 대화에서 직접 고름)`, ` · account: ${name} (picked for this conversation)`)) : '',
   }
-}
-
-/** 모델 메뉴 아래 계정 고르기: 맨 위는 대화 종류별 계정을 따름, 그 아래는 이 대화만 쓸 계정. 다음 차례부터, 계정이 달라지면 일하는 중에는 서버가 막는다 */
-export function AccountChoices({ a, onPick }: { a: NonNullable<ReturnType<typeof useComposerAccount>>; onPick(id: string): void }) {
-  if (a.accounts.length < 2) return null
-  return <>
-    <div className="ac-pop-h">{t('계정', 'Account')}</div>
-    <button role="menuitemradio" aria-checked={a.follows} className={a.follows ? 'on' : ''} data-ui="계정 설정 따름" onClick={() => onPick(a.follows ? '' : KIND_ACCOUNT)}><span className="ac-pop-check" aria-hidden>{a.follows ? Icon.check : null}</span><span className="ac-pop-what"><span>{t('설정을 따름', 'Follow settings')}</span><span className="muted">{a.kind}</span></span></button>
-    {a.accounts.map((x) => {
-      const on = !a.follows && a.id === x.id
-      return <button key={x.id} role="menuitemradio" aria-checked={on} className={on ? 'on' : ''} data-ui="계정 직접 고르기" onClick={() => onPick(on ? '' : x.id)}><span className="ac-pop-check" aria-hidden>{on ? Icon.check : null}</span>{accountLabel(x)}</button>
-    })}
-  </>
 }

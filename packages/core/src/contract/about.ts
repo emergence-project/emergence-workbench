@@ -25,7 +25,7 @@ export const AboutChecks = z.object({
   exists: z.boolean(),
   /** 키는 <쪽>/<절> */
   sections: z.record(z.string(), AboutCheck),
-  /** PR 번호 → 합친 날 (이력 보기, 앱 저장소가 없으면 빈 표) */
+  /** PR 번호 → 합친 날 (버전 기록, 앱 저장소가 없으면 빈 표) */
   prDates: z.record(z.string(), z.string()),
   /** PR 번호 → 업데이트 제목 (소개 이력 사이드바, 설정 › 업데이트 이력과 같은 말. 앱 저장소가 없으면 빈 표) */
   prTitles: z.record(z.string(), z.string()),
@@ -92,15 +92,6 @@ export const AgentGuide = z.object({
   /** 프롬프트에 넣는 글 그대로 */
   text: z.string(),
 }).strict()
-
-/** GET /api/agent-guide/skills?kind=&project=: 그 종류의 대화가 받는 스킬 (12/5 할 일 34). 이름이 같으면 사용자 스킬만 든다 */
-export const AgentGuideSkills = z.object({
-  /** ~/.claude/skills 의 이름 */
-  user: z.array(z.string()),
-  /** 작업 폴더 저장소의 .claude/skills. section = 그 스킬의 정본인 소개 절 (<쪽>/<절>) */
-  repo: z.array(z.object({ name: z.string(), section: z.string().optional() }).strict()),
-}).strict()
-export type AgentGuideSkills = z.infer<typeof AgentGuideSkills>
 
 /** GET /api/agent-guide/protected: 보호 경로 목록 (12/4 D3, 소개 › 개발 원칙 「허락 없이 고치지 않는 것」). 읽지 못하면 paths가 null */
 export const ProtectedList = z.object({

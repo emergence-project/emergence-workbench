@@ -17,6 +17,17 @@ describe('textLinks', () => {
     ])
     expect(textLinks('https://en.wikipedia.org/wiki/A_(b)')[0]).toEqual({ kind: 'url', text: 'https://en.wikipedia.org/wiki/A_(b)' })
   })
+  it('keeps only the closing brackets the address itself opened', () => {
+    // An old DOI with brackets, written inside brackets: the outer one is not part of the id
+    expect(textLinks('(https://doi.org/10.1016/0012-365X(93)90340-Y)')).toEqual([
+      { kind: 'text', text: '(' },
+      { kind: 'url', text: 'https://doi.org/10.1016/0012-365X(93)90340-Y' },
+      { kind: 'text', text: ')' },
+    ])
+    expect(textLinks('(https://en.wikipedia.org/wiki/A_(b)).')[1]).toEqual({ kind: 'url', text: 'https://en.wikipedia.org/wiki/A_(b)' })
+    expect(textLinks('[https://example.com/a[1]]')[1]).toEqual({ kind: 'url', text: 'https://example.com/a[1]' })
+    expect(textLinks('https://doi.org/10.1016/0012-365X(93)90340-Y.')[0]).toEqual({ kind: 'url', text: 'https://doi.org/10.1016/0012-365X(93)90340-Y' })
+  })
   it('leaves a Korean particle glued to the address outside', () => {
     expect(textLinks('https://example.com/mockups/a1B2를 보세요')).toEqual([
       { kind: 'url', text: 'https://example.com/mockups/a1B2' },

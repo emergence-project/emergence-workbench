@@ -4,8 +4,8 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { awaitsUserReview } from '@rw/core'
 import { generateOverview, overviewRow } from './agentOverview.js'
-import { isUserTurnRecord, lastAnsweringAgent } from './comments.js'
-import { app, R, repo, useSampleApp } from './testkit.js'
+import { gitTest, syncRepo } from './gitSyncTestkit.js'
+import { app, R, repo, tmp, useSampleApp } from './testkit.js'
 import { Workbench } from './workbench.js'
 
 useSampleApp()
@@ -39,19 +39,6 @@ describe('agent overview', () => {
     expect(await turnOf(id)).toBeUndefined()
   })
 
-  it('차례 규칙: 에이전트가 물은 것은 대기일 때, 내가 쓴 것은 마지막 글이 에이전트의 답일 때', () => {
-    const said = (by: string) => ({ by, at: '2026-10-14 10:40', body: '글' })
-    expect(isUserTurnRecord({ kind: '질문', by: 'claude', state: '대기', answers: [] })).toBe(true)
-    expect(isUserTurnRecord({ kind: '질문', by: 'claude', state: '답함', answers: [said('사용자')] })).toBe(false)
-    expect(isUserTurnRecord({ kind: '질문', state: '대기', answers: [] })).toBe(false)
-    expect(isUserTurnRecord({ kind: '질문', state: '답함', answers: [said('claude'), said('앱')] })).toBe(true)
-    expect(isUserTurnRecord({ kind: '지시', state: '대기', answers: [said('claude'), said('사용자')] })).toBe(false)
-    expect(isUserTurnRecord({ kind: '질문', state: '끝냄', answers: [said('claude')] })).toBe(false)
-    expect(isUserTurnRecord({ kind: '메모', state: null, answers: [said('claude')] })).toBe(false)
-    expect(lastAnsweringAgent({ answers: [said('codex'), said('앱')] })).toBe('codex')
-    expect(lastAnsweringAgent({ answers: [said('codex'), said('사용자')] })).toBeUndefined()
-  })
-
   it('counts the user\'s turn exactly like Home and lists the agent\'s turn', async () => {
     await app.inject({ method: 'POST', url: `${R}/comments/project`, payload: { kind: '질문', title: '프로젝트', text: '답을 기다리는 질문' } })
     await app.inject({ method: 'POST', url: `${R}/comments/project`, payload: { kind: '질문', title: '프로젝트', text: '에이전트가 사용자에게 묻는 것', by: 'claude' } })
@@ -71,6 +58,11 @@ describe('agent overview', () => {
     expect(md).toContain(`| ${row.title} |`)
     expect(md).toContain('답 없는 질문')
     expect(md).toContain('| (읽지 못함) | `/x/broken` | research.yaml / 없음 | | | |')
+    // The table names task files 「작업」 like changes_since and the screens (docs/names.yaml: 「맡긴 일」 is the old name)
+    const named = generateOverview([{ ...row, user: { ...row.user, tasks: 2, confirm: 1 }, agent: { ...row.agent, working: 3 } }])
+    expect(named).toContain('작업 판단 2 · 작업 승인만 1')
+    expect(named).toContain('진행 중 작업 3')
+    expect(named).not.toContain('맡긴 일')
   })
 
   it('검토를 기다리는 문서도 레일 수(research-issues)에 든다: 현황 화면의 「검토할 문서」와 같은 셈 (명세 59 덧붙임)', async () => {
@@ -93,6 +85,20 @@ describe('agent overview', () => {
     // 승인하면 빠진다
     fs.writeFileSync(doc, '---\nstatus: accepted\n---\n# 검토할 결정\n')
     expect((await get()).reviews[rid]).toBe(before.reviews[rid] ?? 0)
+  })
+
+  it('저장소가 기본 브랜치가 아닌 브랜치에 있으면 그 브랜치를 읽었다고 알린다 (12/18 피드백: 수가 main과 달랐는데 아무 말이 없었다)', async () => {
+    const { mine } = syncRepo(tmp, 'other-branch')
+    const table = async () => generateOverview([await overviewRow(new Workbench(path.join(mine, 'workbench')))])
+    expect(await table()).not.toContain('브랜치를 읽음')
+    // 아직 올리지 않은 브랜치 (추적하는 원격 브랜치가 없다)
+    gitTest(mine, 'switch', '-q', '-c', 'claude/code-work')
+    expect(await table()).toContain('claude/code-work 브랜치를 읽음 (기본 브랜치 main의 수와 다를 수 있음)')
+    // 올린 브랜치
+    gitTest(mine, 'push', '-q', '-u', 'origin', 'claude/code-work')
+    expect(await table()).toContain('claude/code-work 브랜치를 읽음 (기본 브랜치 main의 수와 다를 수 있음)')
+    gitTest(mine, 'switch', '-q', 'main')
+    expect(await table()).not.toContain('브랜치를 읽음')
   })
 
   it('serves the same table at /api/agent-overview', async () => {

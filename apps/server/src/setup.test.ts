@@ -13,11 +13,14 @@ import { agentRegistered, agentSeen, noteAgentCall } from './agentSeen.js'
 
 const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-setup-'))
 const gitConfig = path.join(tmp, 'gitconfig')
-const before = { global: process.env.GIT_CONFIG_GLOBAL, remote: process.env.RW_PERSONAL_REMOTE, backup: process.env.RW_BACKUP_REMOTE }
+const before = { global: process.env.GIT_CONFIG_GLOBAL, remote: process.env.RW_PERSONAL_REMOTE, backup: process.env.RW_BACKUP_REMOTE, home: process.env.HOME }
 let app: ReturnType<typeof buildApp>
 beforeAll(() => {
   // 이 컴퓨터의 git 설정 대신 임시 파일
   process.env.GIT_CONFIG_GLOBAL = gitConfig
+  // 이 컴퓨터의 홈(에이전트 설정 파일) 대신 빈 임시 홈: 개발자의 컴퓨터에서도 「처음」 상태로 본다 (안정성 검토 #29)
+  fs.mkdirSync(path.join(tmp, 'home'))
+  process.env.HOME = path.join(tmp, 'home')
   delete process.env.RW_PERSONAL_REMOTE
   delete process.env.RW_BACKUP_REMOTE
   fs.writeFileSync(gitConfig, '')
@@ -26,7 +29,7 @@ beforeAll(() => {
 })
 afterAll(async () => {
   await app.close()
-  for (const [k, v] of [['GIT_CONFIG_GLOBAL', before.global], ['RW_PERSONAL_REMOTE', before.remote], ['RW_BACKUP_REMOTE', before.backup]] as const) {
+  for (const [k, v] of [['GIT_CONFIG_GLOBAL', before.global], ['RW_PERSONAL_REMOTE', before.remote], ['RW_BACKUP_REMOTE', before.backup], ['HOME', before.home]] as const) {
     if (v === undefined) delete process.env[k]
     else process.env[k] = v
   }

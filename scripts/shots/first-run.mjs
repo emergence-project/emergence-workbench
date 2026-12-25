@@ -35,7 +35,11 @@ async function caseOf(name, run) {
   assert.equal((await api.put('/api/tutorial', { data: { state: 'open' } })).status(), 200)
   try { await run(page); assert.deepEqual(errors, [], 'Application threw during the browser regression'); console.log(`PASS ${name}`) }
   catch (e) { failed = true; await page.screenshot({ path: `${out}/${name}-fail.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
-  finally { await context.close().catch(() => {}) }
+  finally {
+    // 서버 답을 기다리는 가로채기(route.fetch)가 남은 채 닫으면, 처리기의 오류가 검사 전체를 멈춘다
+    await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {})
+    await context.close().catch(() => {})
+  }
 }
 
 /** 이 맥의 Claude 로그인 상태를 흉내 낸다. 돌려준 함수로 로그인됨으로 바꾼다 */

@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { placeStyle, useFollowPlace } from './parts/Popover'
 import { subjectsApi, type SubjectTree } from './api/subjects'
-import { usePlace } from './KnowledgeHome'
 import { go } from './router'
 import { isDialogHostDisplayed } from './dialogVisibility'
 import { t } from './i18n'
@@ -57,7 +57,7 @@ export function SubjectPicker({ tree, value, onChange, disabled = false }: { tre
     for (let ancestor: HTMLElement | null = element; ancestor; ancestor = ancestor.parentElement) changes.observe(ancestor, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] })
     return () => { resize.disconnect(); changes.disconnect() }
   }, [])
-  const at = usePlace(anchor, pop, open)
+  const at = useFollowPlace(anchor, pop, open, { align: 'start' })
   const valid = value.length <= 3 && new Set(value).size === value.length && value.every((v) => tree.items.some((s) => s.id === v)) ? value : []
   const save = async (ids: string[]) => {
     if (busy || disabled) return
@@ -80,8 +80,9 @@ export function SubjectPicker({ tree, value, onChange, disabled = false }: { tre
       <Button ref={anchor} sm disabled={busy || disabled || valid.length >= 3} aria-haspopup="dialog" aria-expanded={open} data-ui="분류 더하기">{t('＋ 분류', '＋ Subject')}</Button>
     </div>
     {error && <p className="error" role="alert">{error}</p>}
+    {/* 부품 예외: 브라우저 popover(맨 위 층)로 띄운다. 자리는 띄움 층과 같은 셈(useFollowPlace) */}
     {createPortal(<div id={id} ref={pop} className="menu subject-menu" role="dialog" aria-label={t('분류 고르기', 'Choose subject')} data-ui="분류 고르기 메뉴"
-      style={{ top: at?.top ?? 0, left: at?.left ?? 0, visibility: at ? 'visible' : 'hidden' }}>
+      style={placeStyle(at)}>
       {/* 부품 예외: 고르기 상자와 같은 모양의 찾기 입력란 */}
       <input ref={search} className="rs-select" aria-label={t('분류 찾기', 'Search subjects')} placeholder={t('분류 찾기 — 이름·ID', 'Search subjects by name or ID')} value={query} onChange={(e) => { setQuery(e.target.value); setLimit(12) }} />
       {!words.length && <p className="kh-hint">{t('추천 분류 · 다른 분류는 이름으로 찾기', 'Suggested subjects · search by name for others')}</p>}

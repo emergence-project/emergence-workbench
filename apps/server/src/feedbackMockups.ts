@@ -5,6 +5,7 @@ import type { FeedbackAnswerBody } from '@rw/core/contract/agentChats'
 import { localDate, localTime } from './fsutil.js'
 import { t } from './i18n.js'
 import YAML from 'yaml'
+import { readIn } from './gitBox.js'
 import { keptMockups } from './appWorktreeTidy.js'
 import { editYamlFile, STATUS_FILE } from './feedback.js'
 import { WorkbenchError } from './workbench.js'
@@ -76,10 +77,10 @@ export function readRevisions(v: unknown): FeedbackRevision[] | undefined {
  */
 export function copyMockups(worktree: string, fbDir: string, names: string[], now = new Date()): string[] {
   // 작업 폴더의 것이 먼저, 없는 이름만 남겨 둔 시안에서
-  const from = new Map<string, string>()
-  for (const src of [path.join(worktree, 'mockups'), keptMockups(worktree)]) {
-    if (!fs.existsSync(src)) continue
-    for (const f of fs.readdirSync(src)) if (COPY_EXT.includes(path.extname(f).slice(1).toLowerCase()) && !from.has(f)) from.set(f, src)
+  const from = new Map<string, string>(), own = path.join(worktree, 'mockups')
+  for (const src of [own, keptMockups(worktree)]) {
+    if (!fs.existsSync(src) || fs.lstatSync(src).isSymbolicLink()) continue
+    for (const f of fs.readdirSync(src)) if (COPY_EXT.includes(path.extname(f).slice(1).toLowerCase()) && !from.has(f) && (src === own || fs.lstatSync(path.join(src, f)).isFile())) from.set(f, src)
   }
   const have = [...from.keys()]
   const out: string[] = []
@@ -96,7 +97,10 @@ export function copyMockups(worktree: string, fbDir: string, names: string[], no
     const short = stem.replace(/^\d{4}-\d{2}-\d{2}-/, '')
     for (const f of files) {
       const rel = `pictures/${stamp}-mockup-${short}${path.extname(f).toLowerCase()}`
-      fs.copyFileSync(path.join(from.get(f)!, f), path.join(fbDir, rel))
+      // 작업 폴더의 것은 링크를 따라가지 않는다: 에이전트가 읽지 못하는 파일을 가리켜 두면 그 글이 피드백 폴더로 나온다
+      const src = from.get(f)!, body = src === own ? readIn(worktree, `mockups/${f}`) : fs.readFileSync(path.join(src, f))
+      if (!body) throw new WorkbenchError(400, t(`mockups/${f}를 읽지 못했습니다. 링크가 아닌 파일이어야 합니다`, `Could not read mockups/${f}. It must be a file, not a link`))
+      fs.writeFileSync(path.join(fbDir, rel), body)
       out.push(rel)
     }
   }

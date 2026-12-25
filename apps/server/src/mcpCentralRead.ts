@@ -3,6 +3,7 @@
 // 중앙 대화만 받는다(mcpChats.ts의 opts.central). chat_read와 chat_list all은 앱 고치기 · 피드백 대화도 받는다(12/2, registerChatReadTool). 프로젝트 대화는 같은 프로젝트의 대화만(명세 87, registerProjectChatTools). 앱 서버 API만 부르고 파일을 직접 읽거나 쓰지 않는다. 답의 열쇠 · 토큰 · 이메일은 가린다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
+import { costOf } from '@rw/core'
 import { ChatList, ChatOne, type Chat, type ChatItem, type ChatRow } from '@rw/core/contract/agentChats'
 import { CentralGh, CentralRepos, GH_READS, type RepoState } from '@rw/core/contract/centralRepos'
 import { AppServer } from '@rw/core/contract/app'
@@ -13,13 +14,15 @@ const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
 const SHAPE = 'The app server answered in a shape this entrance does not know (the entrance and the running app are different versions).'
 
 /**
- * 답에서 가리는 것: 이메일, 흔한 열쇠 꼴(Anthropic · OpenAI · GitHub · Slack · Google), Bearer 머리글, 「…key/token/secret/password = 값」의 값.
+ * 답에서 가리는 것: 이메일, 흔한 열쇠 꼴(Anthropic · OpenAI · GitHub · Slack · Google · AWS), JWT, 개인 열쇠 묶음, Bearer 머리글, 「…key/token/secret/password = 값」의 값.
  * 커밋 해시처럼 이름 없는 16진 글은 둔다 (가려도 얻는 것이 없고 읽기만 나빠진다)
  */
 export function maskSecrets(s: string): string {
   return s
     .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi, '<email>')
     .replace(/\b(?:sk-(?:ant-)?[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|xox[abposr]-[\w-]{10,}|AIza[\w-]{30,}|ya29\.[\w-]{20,})/g, '<secret>')
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '<secret>')
+    .replace(/\b(?:(?:AKIA|ASIA)[A-Z0-9]{16}|eyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]*)/g, '<secret>')
     .replace(/\b(Bearer|Basic)\s+[\w.~+/=-]{12,}/gi, '$1 <secret>')
     // 값은 글자와 숫자가 섞인 12자 이상만 (feedback key: 2026-11-30 … 같은 날짜는 둔다)
     .replace(/\b([\w-]*(?:key|token|secret|password|passwd))(["']?\s*[:=]\s*["']?)(?=[^\s"',;]*\d)(?=[^\s"',;]*[a-z])[^\s"',;]{12,}/gi, '$1$2<secret>')
@@ -46,7 +49,7 @@ const hm = (iso: string) => iso.slice(11, 16)
 function itemLine(i: ChatItem, last: boolean): string | undefined {
   switch (i.kind) {
     case 'user': {
-      const who = i.relayed ? 'central (relayed)' : i.auto ? 'app (auto)' : i.nudge ? 'app (report request)' : i.resumed ? 'app (resumed)' : 'user'
+      const who = i.from ? `conversation ${i.from.id} (${i.from.what})` : i.relayed ? 'central (relayed)' : i.auto ? 'app (auto)' : i.nudge ? 'app (report request)' : i.resumed ? 'app (resumed)' : 'user'
       return `${who}${i.queued ? ' [queued]' : ''}: ${flat(i.text, 400)}${i.attach?.length ? ` [+${i.attach.length} attached]` : ''}`
     }
     case 'text': return `agent${i.sub ? ' (subagent)' : ''}: ${last ? cut(i.text, 2000) : flat(i.text, 500)}`
@@ -56,6 +59,10 @@ function itemLine(i: ChatItem, last: boolean): string | undefined {
       return `card ${i.id} ${what} ${state}${i.critical && i.critical !== 'none' ? ` [critical: ${i.critical}]` : ''}: ${flat(i.summary, 200)}${i.note ? ` — note: ${flat(i.note, 200)}` : ''}`
     }
     case 'feedback': return `feedback card ${i.id} (user only) ${i.answer ? (i.answer === 'filed' ? `filed, key ${i.key ?? '?'}` : 'not filed') : 'WAITING'}: ${i.fb.kind} · ${flat(i.fb.target, 80)} · ${flat(i.fb.text, 200)}`
+    case 'talk': return `${i.what} to ${i.to.id}${i.state ? ` (${i.state})` : ''}: ${flat(i.text, 300)}`
+    case 'turns': return `turns card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.blocked.length} not sent`
+    case 'confirm': return `confirm card ${i.id} (user only) ${i.answer ?? 'WAITING'}${i.state ? ` ${i.state}` : ''}: ${i.repo.slug} ${i.branch} → ${i.base}${i.pr ? ` · PR #${i.pr.number}` : ''}${i.why ? ` · ${flat(i.why, 200)}` : ''}`
+    case 'info': return `project info card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} · ${Object.keys(i.next).join(', ')} · ${flat(i.why, 200)}`
     case 'todos': return `todos ${i.todos.filter((x) => x.state === 'completed').length}/${i.todos.length}`
     case 'edit': return `edit ${i.file} +${i.added} −${i.removed}${i.via ? ' (by command)' : ''}`
     case 'blocked': return `blocked ${i.tool}: ${flat(i.reason, 200)}`
@@ -97,8 +104,12 @@ export function chatDigest(c: Chat, last: number, now = new Date()): string {
     const doing = c.todos.find((x) => x.state === 'in_progress')
     head.push(`todos ${c.todos.filter((x) => x.state === 'completed').length}/${c.todos.length} done${doing ? `; now: ${flat(doing.text, 120)}` : ''}`)
   }
-  const result = [...c.items].reverse().find((i): i is Extract<ChatItem, { kind: 'result' }> => i.kind === 'result')
-  if (result?.context) head.push(`context ${Math.round(result.context.used / 1000)}k / ${Math.round(result.context.window / 1000)}k tokens${result.cost !== undefined ? ` · cost so far $${result.cost.toFixed(2)}` : ''}`)
+  const results = c.items.filter((i): i is Extract<ChatItem, { kind: 'result' }> => i.kind === 'result')
+  const result = results.at(-1)
+  // 누적값(cost)은 다시 켜면 옛 값으로 돌아갈 수 있어 차례마다 쓴 값을 더한다. 기록이 길어 앞이 잘렸으면 남은 첫 차례 앞의 누적값부터
+  const [first] = results
+  const before = first?.cost !== undefined && first.spent !== undefined ? Math.max(0, first.cost - first.spent) : 0
+  if (result?.context) head.push(`context ${Math.round(result.context.used / 1000)}k / ${Math.round(result.context.window / 1000)}k tokens${result.cost !== undefined ? ` · cost so far $${(before + costOf(results)).toFixed(2)}` : ''}`)
   const jobs = (c.jobs ?? []).filter((j) => j.state === 'running' || j.state === 'waiting')
   if (jobs.length) head.push(`background: ${jobs.map((j) => `${j.kind} "${flat(j.title, 60)}" ${j.state}`).join('; ')}`)
   for (const a of c.items) {
@@ -125,12 +136,22 @@ export function chatDigest(c: Chat, last: number, now = new Date()): string {
   return maskSecrets([...head, `--- last ${shown.length} of ${groups.length} entries${older ? ` (${older} older not shown)` : ''}`, ...shown.map((g) => `${hm(g.at)} ${g.line}`)].join('\n'))
 }
 
-/** 모든 대화 한 줄씩 (chat_list all) */
-export function chatRows(rows: readonly ChatRow[], archived: boolean, now = new Date(), max = 60): string {
-  const list = rows.filter((r) => archived || !r.archived)
-  const lines = list.slice(0, max).map((r) =>
+/** chat_list의 찾기와 다음 쪽 (12/18 피드백: 60개 뒤의 대화에 닿을 길이 없었다). 세 입구(중앙 all · 앱 고치기와 피드백 · 프로젝트)가 같이 쓴다 */
+export const CHAT_FIND = {
+  query: z.string().optional().describe('Only conversations whose title, id or project has every word'),
+  offset: z.number().int().min(0).optional().describe('Skip this many, for the next ones after a cut list (default 0)'),
+}
+type ChatFind = { archived?: boolean | undefined; query?: string | undefined; offset?: number | undefined }
+
+/** 모든 대화 한 줄씩 (chat_list all). max개에서 자르고, 남은 수와 그것을 보는 길을 끝줄에 적는다 */
+function chatRows(rows: readonly ChatRow[], { archived, query = '', offset = 0 }: ChatFind, now = new Date(), max = 60): string {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const list = rows.filter((r) => (archived || !r.archived) && words.every((w) => `${r.id} ${r.rid} ${r.title}`.toLowerCase().includes(w)))
+  const lines = list.slice(offset, offset + max).map((r) =>
     `${r.id} · ${r.rid} · "${r.title}" · ${r.state}${r.wait ? `/${r.wait}` : ''}${r.archived ? ' · archived' : ''}${r.machine ? ` · on ${r.machine}` : ''}${r.parent ? ' · yours' : ''}${r.pr ? ` · PR #${r.pr.number}` : ''} · ${ago(r.updated, now)}`)
-  return maskSecrets([`${list.length} conversations${archived ? '' : ' (archived left out)'}, newest first:`, ...lines, ...(list.length > max ? [`… ${list.length - max} more`] : [])].join('\n'))
+  const next = offset + max
+  return maskSecrets([`${list.length} conversations${words.length ? ` matching "${words.join(' ')}"` : ''}${archived ? '' : ' (archived left out)'}, newest first${offset ? `, from number ${offset + 1}` : ''}:`, ...lines,
+    ...(list.length > next ? [`… ${list.length - next} more (offset: ${next} for the next ones, or query: words of the title)`] : [])].join('\n'))
 }
 
 /** 저장소 상태 표 (repos_status) */
@@ -164,24 +185,29 @@ export function serverLine(body: unknown, base: string, now = new Date()): strin
   return `Server: started ${s.data.started} (${ago(s.data.started, now)}), pid ${s.data.pid}${port ? `, port ${port}` : ''}.`
 }
 
-export function registerCentralReadTools(server: McpServer, get: (url: string) => Promise<Reply>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }): void {
+/** gh_read: 중앙 대화와 앱 고치기 대화(격리 안이라 gh가 로그인하지 못한다, 명세 58). fallback = 저장소를 적지 않았을 때 */
+export function registerGhRead(server: McpServer, get: (url: string) => Promise<Reply>, fallback?: 'app'): void {
   server.registerTool('gh_read', {
     title: 'Read GitHub (gh)',
     description: 'Read GitHub through the app server instead of gh in the shell (your shell runs in an OS sandbox where gh cannot log in). what: pr-list (open pull requests; branch = only that head branch), pr-view and pr-checks (number or branch), run-list (workflow runs; branch filters), run-view and run-log (number = run id; run-log gives the log of the failed steps, its end when long), repo-view. repo: app, work or a project id as repos_status shows them (default: the work folder, else the app folder). Read only: nothing changes on GitHub or in a repository, and there is no other gh command here. A gh command that changes something (merge, comment, edit, create) belongs to the sub-conversation that owns the pull request. Long output is cut; keys, tokens and emails are hidden.',
     inputSchema: {
       what: z.enum(GH_READS),
-      repo: z.string().optional().describe('app, work or a project id (default: work folder, else app folder)'),
+      repo: z.string().optional().describe(`app, work or a project id (default: ${fallback ?? 'work folder, else app folder'})`),
       number: z.number().int().positive().optional().describe('Pull request number (pr-view, pr-checks) or run id (run-view, run-log)'),
       branch: z.string().optional().describe('Branch name (pr-list, pr-view, pr-checks, run-list)'),
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, async (a) => {
-    const r = await get(`/api/agent-central/gh?${new URLSearchParams(Object.entries(a).flatMap(([k, v]) => (v === undefined ? [] : [[k, String(v)]])))}`)
+    const r = await get(`/api/agent-central/gh?${new URLSearchParams(Object.entries({ ...(fallback && { repo: fallback }), ...a }).flatMap(([k, v]) => (v === undefined ? [] : [[k, String(v)]])))}`)
     if (!r.ok) return r.error
     const b = CentralGh.safeParse(r.body)
     if (!b.success) return text(SHAPE)
     return text(maskSecrets(`${b.data.ok ? '' : 'Not read: '}${b.data.repo ? `[${b.data.repo}] ` : ''}${b.data.text}${b.data.cut ? `\n… (${b.data.cut} characters cut)` : ''}`))
   })
+}
+
+export function registerCentralReadTools(server: McpServer, get: (url: string) => Promise<Reply>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }): void {
+  registerGhRead(server, get)
   registerChatReadTool(server, get, ro)
   server.registerTool('repos_status', {
     title: 'Repositories and work copies',
@@ -229,16 +255,16 @@ export function registerProjectChatTools(server: McpServer, get: (url: string) =
   }
   server.registerTool('chat_list', {
     title: 'Conversations in this project',
-    description: 'The other conversations of this project (on this computer and synced from other computers), newest first, one line each: id, title, state, how long ago. Read one with chat_read to see what was asked, decided and done there. Conversations of other projects are not listed.',
-    inputSchema: { archived: z.boolean().optional().describe('Include archived ones') },
+    description: 'The other conversations of this project (on this computer and synced from other computers), newest first, one line each: id, title, state, how long ago; a long list is cut and its last line says how to see the rest. Read one with chat_read to see what was asked, decided and done there. Conversations of other projects are not listed.',
+    inputSchema: { archived: z.boolean().optional().describe('Include archived ones'), ...CHAT_FIND },
     annotations: ro,
-  }, async ({ archived }) => {
+  }, async (find) => {
     const rid = await ridOf()
     if (typeof rid !== 'string') return rid
     const r = await get('/api/agent-chats')
     if (!r.ok) return r.error
     const b = ChatList.safeParse(r.body)
-    return text(b.success ? chatRows(b.data.chats.filter((c) => c.rid === rid && c.id !== own), !!archived) : SHAPE)
+    return text(b.success ? chatRows(b.data.chats.filter((c) => c.rid === rid && c.id !== own), find) : SHAPE)
   })
   server.registerTool('chat_read', {
     title: 'Read a conversation of this project',
@@ -261,9 +287,9 @@ export function registerProjectChatTools(server: McpServer, get: (url: string) =
 }
 
 /** chat_list all: 모든 대화 (GET /api/agent-chats) */
-export async function allChats(get: (url: string) => Promise<Reply>, archived: boolean): Promise<Text> {
+export async function allChats(get: (url: string) => Promise<Reply>, find: ChatFind): Promise<Text> {
   const r = await get('/api/agent-chats')
   if (!r.ok) return r.error
   const b = ChatList.safeParse(r.body)
-  return text(b.success ? chatRows(b.data.chats, archived) : SHAPE)
+  return text(b.success ? chatRows(b.data.chats, find) : SHAPE)
 }

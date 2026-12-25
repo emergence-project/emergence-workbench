@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { usePhone } from './phoneLayout'
 import { ConflictError, notesApi, type NoteRow, type LibraryInfo, type ManuscriptInfo, type ManuscriptPart, type ResearchApi, type ResearchSummary } from './api'
 import type { BlockStatus } from '@rw/core'
 import type { FlashAction } from './App'
 import { statusLabel } from './format'
 import { NOTE_STATE, NoteStatus } from './NoteStatus'
-import { applyManuscriptPdf, beginManuscriptRefresh, getSession, hasPendingParts, manuscriptPdfLabel, pdfShortNote, partStateWithoutTab, runManuscriptCompile, sessionKey, setPartSaveState, setSession, useSession, type PartSaveState } from './blockSession'
+import { applyManuscriptPdf, beginManuscriptRefresh, getSession, hasPendingParts, manuscriptPdfLabel, pdfShortNote, partStateWithoutTab, runManuscriptCompile, setPartSaveState, setSession, useSession, type PartSaveState, msKey, freshReveal } from './blockSession'
 import { Editor, type EditorHandle } from './Editor'
 import { CommentablePdf, manuscriptTarget, noteTarget, useSlot } from './Comments'
+import { useSideCommentTo } from './outputComments'
 import { go } from './router'
 import { CitedPapers, NoteCitedPapers } from './Materials'
 import { recordRevealRange } from './recordHelpers'
@@ -14,13 +16,16 @@ import { Icon } from './icons'
 import { NoteHead, NoteTitleInput, type ToolbarItem, type ToolbarSave } from './NoteToolbar'
 import { NoteScreen } from './NoteScreenFrame'
 import { latexSections, sectionAtLine } from './noteScreen'
-import { TRASH_DAYS, trashNoteWithUndo } from './Topics'
+import { TRASH_DAYS, trashNoteWithUndo } from './noteTrash'
 import { reloadMenuItem, useDocTools } from './docTools'
 import { ReviewMark } from './noteInfoParts'
 import { CompileSettings, ExportLink, groupOf, savedLatexChoice } from './NoteExport'
 import { MarkdownNoteBody } from './MarkdownNote'
+import { BLOCK_CHANGED } from './BlockMenu'
 import { NOTE_KIND_LABEL } from './NewNote'
-import { useFileEvents } from './autosave'
+import { reread, useFileEvents } from './autosave'
+import type { Draft } from './autosaveDraft'
+import { DraftOffer } from './DraftOffer'
 import { useNoteEdit } from './noteEdit'
 import { josa, plural, revealLabel, t } from './i18n'
 import { flash } from './flash'
@@ -29,10 +34,8 @@ import { TexMissingAsk } from './texStatus'
 import { Banner } from './parts/Banner'
 import { PaneHead } from './parts/PageHead'
 
-/** 원고 전체가 한 PDF라 메인 노트마다 세션 하나 */
 /** 본문 찾기로 연 줄을 그 노트가 받아 쓰는 동안 (그 뒤에 다시 열면 맨 위부터) */
-const FOUND_FRESH_MS = 10_000
-export const msKey = (rid: string, ms = '') => sessionKey(rid, ms ? `__manuscript-${ms}` : '__manuscript')
+export { msKey }
 
 function usePartPending(key: string, file: string) {
   const current = useRef({ key, file, state: 'saved' as PartSaveState, open: true })
@@ -166,6 +169,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
   const { s: ms, markStale } = useMsPdf(key, info)
   const markPending = usePartPending(key, file)
   const [text, setText] = useState<string | null>(null)
+  const phone = usePhone()
   const [cs, setCs] = useState(false)
   const [ex, setEx] = useState(false)
   const edit = useNoteEdit(`${rid}/${file}`, {
@@ -174,21 +178,31 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
     mtime: row?.mtime,
   })
   const { saver, state: save, editing, view, titleDraft, setTitleDraft, notice, setNotice } = edit
-  const load = useCallback(async (msg?: string) => {
-    const d = await rapi.readPart(file)
-    saver.load(d.content, d.hash)
-    setText(d.content)
-    if (msg) setNotice(msg)
-  }, [rapi, file, saver, setNotice])
-  useEffect(() => { load().catch((e: Error) => setNotice(e.message)) }, [load, setNotice])
   const editingRef = useRef(editing)
   editingRef.current = editing
+  const load = useCallback((msg?: string, discard = false) => reread(saver, () => rapi.readPart(file), (d) => {
+    // 읽는 사이 고치기를 열었으면 편집기는 옛 글이다: 새 글 위에 옛 글을 저장하지 않게 멈춘다
+    if (editingRef.current && !discard) { saver.conflict(); return }
+    saver.load(d.content, d.hash)
+    setText(d.content)
+    if (discard) edit.setEditing(false)
+    if (msg) setNotice(msg)
+  }, { discard }).catch((e: Error) => setNotice(e.message)), [rapi, file, saver, setNotice]) // eslint-disable-line react-hooks/exhaustive-deps -- edit의 setEditing은 바뀌지 않는다
+  useEffect(() => { void load() }, [load])
   useFileEvents(bus, saver, (e) => (e.type === 'note' && e.research === rid && e.file === file ? e.hash : undefined), {
     gone: () => setNotice(t('이 노트 파일이 지워졌습니다.', 'This note file was deleted.')),
     // 읽기 화면이면 새 내용을 보이고, 고치는 중이면(저장된 상태여도) 편집기를 닫지 않고 알리기만 한다
-    reload: () => { if (editingRef.current) { saver.conflict(); return } void load(t('바깥(에이전트나 다른 편집기)에서 바뀐 내용을 불러왔습니다.', 'Loaded changes made outside (by an agent or another editor).')).catch((e: Error) => setNotice(e.message)) },
+    reload: () => { if (editingRef.current) { saver.conflict(); return } void load(t('바깥(에이전트나 다른 편집기)에서 바뀐 내용을 불러왔습니다.', 'Loaded changes made outside (by an agent or another editor).')) },
   })
 
+  /** 읽기 화면의 블록 ⋯ 메뉴 (명세 123): 지금 글을 고쳐 바로 저장한다. 바깥에서 바뀌었으면 저장기가 멈춘다 */
+  const onBlock = (change: (src: string) => string | null) => {
+    const next = change(saver.text)
+    if (next === null) return setNotice(BLOCK_CHANGED())
+    saver.edit(next)
+    setText(next)
+    void saveNow()
+  }
   const saveNow = edit.saveNow
   const onDraft = useCallback((full: string) => saver.edit(full), [saver])
   // 잠금 · 이름 · Finder · 지우기는 개념노트와 같은 문서 도구 (명세 70)
@@ -199,7 +213,13 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
     await tools.rename(draft)
     await tools.endEdit()
   })
-  const reload = () => { edit.setEditing(false); void load(t('파일을 다시 읽었습니다. 이 화면에서 저장하지 않은 고침은 버렸습니다.', 'Reloaded the file. Unsaved edits on this screen were discarded.')).catch((e: Error) => setNotice(e.message)) }
+  const reload = () => void load(t('파일을 다시 읽었습니다. 이 화면에서 저장하지 않은 고침은 버렸습니다.', 'Reloaded the file. Unsaved edits on this screen were discarded.'), true)
+  const restoreDraft = async (d: Draft) => {
+    if (!(await tools.beginEdit())) return
+    saver.restore(d)
+    setText(d.text)
+    edit.start(row?.title ?? info?.name ?? '')
+  }
   const compile = async () => {
     if (!(await saveNow())) return setNotice(t('저장하지 못해 컴파일하지 않았습니다.', 'Not compiled: saving failed.'))
     try { await compileManuscript(rid, rapi, info) } catch (e) { setNotice((e as Error).message); return }
@@ -211,12 +231,10 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
   const title = row?.title ?? info?.name ?? file
   const conflict = save === 'conflict'
   // 본문 찾기로 연 줄 (명세 87 PR 3): 막 연 것만 (다시 이 노트를 열 때 그 자리로 또 내려가지 않게)
-  const found = useMemo(() => {
-    const r = ms.reveal
-    return r?.word && r.file === file && Date.now() - r.nonce < FOUND_FRESH_MS ? { line: r.line, word: r.word, nonce: r.nonce } : undefined
-  }, [ms.reveal, file])
+  const found = useMemo(() => freshReveal(ms.reveal, file), [ms.reveal, file])
   return (
     <NoteScreen ui="원고 장" className="md-note" notice={notice} onCloseNotice={() => setNotice(null)} tocOwner={tocOwner}
+      banner={<DraftOffer saver={saver} hidden={editing} onRestore={restoreDraft} />}
       toolbar={{
         title: editing && row ? <NoteTitleInput title={title} draft={titleDraft ?? title} onDraft={setTitleDraft} /> : undefined,
         // 진행 상태(프로젝트 노트 고유) 뒤에 개념노트와 같은 확인 표시 · 잠김 (명세 70 ④)
@@ -239,7 +257,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
           </div>
         )}
         {text !== null && <MarkdownNoteBody rid={rid} text={text} rapi={rapi} kind="note" file={file} target={noteTarget(file, info?.name)} editing={editing}
-          view={view} onDraft={onDraft} tocOwner={tocOwner} found={found}
+          view={view} onDraft={onDraft} onBlock={tools.doc && !tools.doc.locked && !conflict && !phone ? onBlock : undefined} tocOwner={tocOwner} found={found}
           head={!editing && <NoteHead title={title} editing={false} />}
           cites={(root, active) => <NoteCitedPapers rid={rid} rapi={rapi} text={text} library={library} onSaved={onSaved} onLibraryChanged={onLibraryChanged} root={root} active={active} />}
           onSave={(t) => { onDraft(t); void saveNow() }} onCancel={() => void finish()} />}
@@ -258,6 +276,8 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
   const [ex, setEx] = useState(false)
   const [cursorLine, setCursorLine] = useState(1)
   const editor = useRef<EditorHandle>(null)
+  // 폰의 노트 화면은 읽기만 (소개 「폰에서 보기」). 전에는 고치기 버튼만 숨겨 본문을 누르면 고쳐졌다 (12/22)
+  const phone = usePhone()
   const viewTimer = useRef<number | undefined>(undefined)
   // 본문은 늘 고치는 중이고, 연필은 이름만 고친다 (연구노트·계산 노트만)
   const edit = useNoteEdit(`${rid}/${file}`, {
@@ -269,20 +289,20 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
   /** 편집기의 지금 글 (저장기가 가진다) */
   const content = { get current() { return saver.text } }
 
-  const load = useCallback(async (msg?: string) => {
-    const d = await rapi.readPart(file)
+  const load = useCallback((msg?: string, discard = false) => reread(saver, () => rapi.readPart(file), (d) => {
     saver.load(d.content, d.hash)
     if (loaded !== null) editor.current?.replaceContent(d.content)
     else setLoaded(d.content)
     if (msg) setNotice(msg)
-  }, [rapi, file, loaded, saver, setNotice])
-  useEffect(() => { load().catch((e: Error) => setNotice(e.message)) }, [file]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, { discard }).catch((e: Error) => setNotice(e.message)), [rapi, file, loaded, saver, setNotice])
+  useEffect(() => { void load() }, [file]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const reload = () => void load(t('파일을 다시 읽었습니다. 이 화면에서 고친 내용은 버렸습니다.', 'Reloaded the file. Edits on this screen were discarded.'), true)
   const save = edit.saveNow
   const onChange = useCallback((text: string) => saver.edit(text), [saver])
   useFileEvents(bus, saver, (e) => (e.type === 'note' && e.research === rid && e.file === file ? e.hash : undefined), {
     gone: () => setNotice(t('이 노트 파일이 지워졌습니다.', 'This note file was deleted.')),
-    reload: () => void load(t('바깥(에이전트나 다른 편집기)에서 바뀐 내용을 불러왔습니다.', 'Loaded changes made outside (by an agent or another editor).')).catch((e: Error) => setNotice(e.message)),
+    reload: () => void load(t('바깥(에이전트나 다른 편집기)에서 바뀐 내용을 불러왔습니다.', 'Loaded changes made outside (by an agent or another editor).')),
   })
 
   const compile = async () => {
@@ -335,11 +355,10 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
       toolbar={{
         title: titleDraft !== null ? <NoteTitleInput title={title} draft={titleDraft} onDraft={setTitleDraft} /> : undefined,
         status: <ResearchNoteStatus row={row} rapi={rapi} onSaved={onSaved} onChanged={onChanged} />, save: toolbarSave, savedAt: edit.savedAt, pdfNote: pdfShortNote(ms.manuscriptPdf), editing: titleDraft !== null, onDone: () => void finishTitle(),
-        saveAction: edit.saveAction(() => void load(t('파일을 다시 읽었습니다. 이 화면에서 고친 내용은 버렸습니다.', 'Reloaded the file. Edits on this screen were discarded.')).catch((e: Error) => setNotice(e.message))),
+        saveAction: edit.saveAction(reload),
         onEdit: row ? () => edit.start(row.title, false) : undefined,
         onCompile: () => void compile(), compiling: ms.compiling, compileDisabled: !info || loaded === null, compileTip: t(`컴파일 — ${info?.name ?? file}`, `Compile: ${info?.name ?? file}`), compileKey: true, compileUi: '원고 컴파일',
-        menu: partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, csOpen: () => setCs(true), exOpen: () => setEx(true), reload: () => void load(t('파일을 다시 읽었습니다. 이 화면에서 고친 내용은 버렸습니다.', 'Reloaded the file. Edits on this screen were discarded.')),
-        }),
+        menu: partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, csOpen: () => setCs(true), exOpen: () => setEx(true), reload }),
         anchors: info && <>
           {cs && <CompileSettings rid={rid} ms={info} control={{ open: cs, setOpen: setCs }} disabled={ms.compiling || loaded === null} onCompile={() => void compile()} />}
           {ex && <ExportLink rid={rid} ms={info} control={{ open: ex, setOpen: setEx }} />}
@@ -348,7 +367,7 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
       head={titleDraft === null && <NoteHead title={title} editing={false}>
         {!row && info && info.name !== title && <span className="nk-tag" title={info.name}>{info.name}</span>}
       </NoteHead>}
-      banner={info?.needsBodyOnly && file === info.main && stripped !== info.key && (
+      banner={<><DraftOffer saver={saver} onRestore={(d) => { saver.restore(d); editor.current?.replaceContent(d.text) }} />{info?.needsBodyOnly && file === info.main && stripped !== info.key && (
           // 10/4 15:41 피드백: 머리와 제목·저자는 노트에 두지 않고 앱이 컴파일·내보내기 때 붙인다
           <Banner data-ui="본문만 남기기 안내">{t('이 노트에 머리(문서 종류·패키지 줄)나 제목·저자 줄이 있습니다. 머리는 LaTeX 서식이, 제목·저자는 네트워킹의 저자 정보가 붙이니 노트에는 본문만 둡니다.', 'This note has a preamble (document class and package lines) or title and author lines. The LaTeX template adds the preamble and Networking adds title and authors, so keep only the body in the note.')}
             <span className="sp" /><Button data-ui="본문만 남기기" disabled={state !== 'saved'} onClick={() => {
@@ -356,8 +375,8 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
                 `Kept only the body (removed ${[r.removedHead && 'the preamble', r.removedFront > 0 && plural(r.removedFront, 'title or author line')].filter(Boolean).join(', ')}${r.macros ? `, moved ${plural(r.macros, 'definition')} to the project macros file` : ''}${r.template ? `, set the project template to "${r.template}"` : ''}).`)) })
                 .catch((e: Error) => onSaved(e.message))
             }}>{t('본문만 남기기', 'Keep body only')}</Button></Banner>
-        )}>
-        {loaded !== null && <Editor key={file} ref={editor} initial={loaded} errorLines={problems.map((p) => p.line)} onChange={onChange} onCursorLine={onCursorLine} onSave={() => void save()} onCompile={() => void compile()} />}
+        )}</>}>
+        {loaded !== null && <Editor key={file} ref={editor} initial={loaded} readOnly={phone} errorLines={problems.map((p) => p.line)} onChange={onChange} onCursorLine={onCursorLine} onSave={() => void save()} onCompile={() => void compile()} />}
         {problems.length > 0 && (
           <div className="problems"><div className="problems-head">{t(`이 장의 오류 ${problems.length}`, `Errors in this chapter ${problems.length}`)}</div>
             {problems.map((p, i) => <button key={i} className="problem" onClick={() => editor.current?.revealLines(p.line, p.line)}><span className="where">{t(`${p.line}줄`, `line ${p.line}`)}</span><span>{p.message}</span></button>)}
@@ -412,6 +431,7 @@ export function ManuscriptPdfTab({ rid, info, rapi, onSaved, active, pairedEdito
       if (spot.file !== info?.main || info.parts.some((p) => p.line)) go({ page: 'part', rid, file: spot.file })
     }).catch((e: Error) => onSaved(e.message))
   }
+  const to = useSideCommentTo(rid)
   const errs = s.result?.problems ?? []
   const status = s.manuscriptPdf
   const pending = hasPendingParts(key)
@@ -426,7 +446,7 @@ export function ManuscriptPdfTab({ rid, info, rapi, onSaved, active, pairedEdito
           onClick={() => { compileManuscript(rid, rapi, info).catch((e: Error) => onSaved(e.message)) }}>{s.compiling ? '…' : Icon.play}</Button>}
       </PaneHead>
       {(showStatus || pending) && <Banner role="status">{pending ? t('저장하지 않은 내용이 있습니다. 해당 노트에서 저장하거나 파일을 다시 읽으세요.', 'There are unsaved changes. Save them in that note or reload the file.') : status && manuscriptPdfLabel(status)}</Banner>}
-      <CommentablePdf rid={rid} target={manuscriptTarget(info?.name, info?.key)} url={s.pdfVersion !== null ? rapi.manuscriptPdfUrl(s.pdfVersion, info?.key) : null} highlight={s.highlight} onPick={onPick} />
+      <CommentablePdf rid={rid} target={manuscriptTarget(info?.name, info?.key)} url={s.pdfVersion !== null ? rapi.manuscriptPdfUrl(s.pdfVersion, info?.key) : null} file={{ ref: info?.main ?? '', name: `${info?.name ?? t('원고', 'Manuscript')} PDF` }} to={to} highlight={s.highlight} onPick={onPick} />
     </div>
   )
 }

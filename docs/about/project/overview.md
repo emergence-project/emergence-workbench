@@ -10,8 +10,8 @@ goal:
   ko: 사용자는 프로젝트를 열자마자 소개 · 확인할 것 · 할 일 · 주제 · 노트를 한 화면에서 보고, 그 배치를 스스로 고친다.
   en: As soon as the user opens a project, they see its intro, what to check, to-dos, topics and notes on one screen, and change that layout themselves.
 summary:
-  ko: 프로젝트를 열면 처음 보이는 현황판입니다. 고정 격자에 위젯(소개 · 확인 항목 · 할 일 · 주제 · 노트, 더할 수 있는 기록 · 흐름 · 수정 검토 · 작업물)을 놓고, 사용자가 화면에서 옮기고 크기를 바꿉니다.
-  en: The board the user sees when the user opens a project. Widgets (intro, to check, to-do, topics, notes, plus records, flows, edit review and outputs to add) sit on a fixed grid, and the user moves and resizes them on screen.
+  ko: 프로젝트를 열면 처음 보이는 현황판입니다. 고정 격자에 위젯(소개 · 결과 판정 · 확인 항목 · 할 일 · 주제 · 노트, 더할 수 있는 기록 · 흐름 · 수정 검토 · 작업물)을 놓고, 사용자가 화면에서 옮기고 크기를 바꿉니다.
+  en: The board the user sees when the user opens a project. Widgets (intro, results to judge, to check, to-do, topics, notes, plus records, flows, edit review and outputs to add) sit on a fixed grid, and the user moves and resizes them on screen.
 code:
   - apps/web/src/OverviewPage.tsx
   - apps/web/src/OverviewWidgets.tsx
@@ -41,9 +41,12 @@ mcp: [project_status, overview]
 - 배치는 이 컴퓨터의 설정 `config.yaml`의 `ui.layouts`에 화면 종류마다 하나 남습니다. 프로젝트 현황판은 `project`, 그 5칸 배치는 `projectWide`입니다(12/6). 12/6부터 지식 · 논문 · 작업물 라이브러리 첫 화면(`knowledge` · `papers` · `figures`)과 앱 홈(`home`)도 같은 곳에 남습니다.
   - 배치가 없으면 기본 배치입니다. 배치를 저장할 때 앱은 그 버전이 아는 위젯 목록도 `ui.layoutKnown`에 함께 적습니다(12/8 #1133). 저장한 배치에 없는 위젯 가운데 그 목록에 있던 것은 사용자가 뺀 것이라 숨기고, 그 목록에 없던 것(저장한 뒤 새 버전이 더한 위젯)은 기본 자리에 저절로 더합니다. 앱이 모르는 위젯 id는 읽을 때 버립니다.
   - 배치를 저장하면 고친 화면 종류의 배치만 바뀝니다(12/7). 다른 창이나 다른 기기에서 고친 다른 화면의 배치와, 앱을 켤 때 설정을 읽지 못한 채 고쳐도 다른 화면의 저장된 배치는 남습니다.
+- 결과 판정은 내 차례인 작업을 셋까지 보입니다(12/23). 사유마다 주장 수가 붙고, 제목 옆 주황 수는 왼쪽 목차의 「작업」과 같은 셈입니다. 줄을 누르면 그 작업으로 가고, 판정은 그 작업에서 합니다. 「n개 더 보기 ›」는 작업 목록을 「내 차례」로 엽니다.
+- 배치를 저장한 사용자에게 새 위젯을 더할 때, 결과 판정은 소개를 밀지 않습니다. 기본 자리가 소개와 겹치면 소개 바로 아래에 전체 폭으로 놓습니다. 저장한 위젯의 크기는 그대로입니다.
 - 더할 수 있는 위젯은 기록(답할 것 · 최근 기록), 흐름(흐름 기능이 켜져 있을 때), 수정 검토, 작업물입니다. 위젯은 크기에 맞춰 보이는 양을 바꾸고, 다 못 보인 것은 「n개 더 보기」로 펼칩니다. 편 뒤 목록이 줄어 칸에 다 들어가면 저절로 접힙니다(12/7, 주제 · 노트도).
-- 주제 위젯은 주제 카드를 최근 작업 · 상태 · 이름 차례로 놓습니다. 카드를 누르면 주제 화면이 열리고, ☆로 즐겨찾기합니다. 보기는 카드 · 목록 둘입니다(12/6). 「＋ 주제 만들기」는 이름만 받아 주제를 만들고 주제 수정 창을 엽니다. 주제가 없는 노트가 있으면 「노트들」로 그 묶음을 엽니다.
-- 노트 위젯은 최근 손댄 노트를 노트 카드로 보입니다. 정렬은 최신순 · 이름이고, 기간(오늘 · 이번 주(월요일부터) · 이번 달 · 전체), 보이는 양(크기에 맞춤 · 6 · 12), 보기(카드 · 목록)를 위젯마다 고릅니다(12/5). 「＋ 노트 만들기」로 만든 노트는 주제 없이 「노트들」에 들어갑니다. 지운 노트는 15일 보관하고, 「지운 노트」에서 되살립니다. 「지운 노트」를 펴면 위젯 안에서 내려 마지막 줄의 「복원」까지 누를 수 있습니다(12/7).
+- 소개 위젯은 프로젝트 설명을 여섯 줄까지 보이고 「더 보기」로 폅니다(12/23). 설명이 길면 위젯이 그만큼 늘어 아래 위젯을 밉니다. 제목을 누르면 프로젝트 정보로 갑니다.
+- 주제 위젯은 주제 카드를 최근 작업 · 상태 · 이름 차례로 놓습니다. 카드를 누르면 주제 화면이 열리고, ☆로 즐겨찾기합니다. 보기는 카드 · 목록 둘입니다(12/6). 「＋ 주제 만들기」는 이름만 받아 주제를 만들고 주제 수정 창을 엽니다. 주제가 없는 노트가 있으면 「주제 없는 노트」로 그 묶음을 엽니다.
+- 노트 위젯은 최근 손댄 노트를 노트 카드로 보입니다. 정렬은 최신순 · 이름이고, 기간(오늘 · 이번 주(월요일부터) · 이번 달 · 전체), 보이는 양(크기에 맞춤 · 6 · 12), 보기(카드 · 목록)를 위젯마다 고릅니다(12/5). 「＋ 노트 만들기」로 만든 노트는 「주제 없는 노트」에 들어갑니다. 지운 노트는 15일 보관하고, 「지운 노트」에서 되살립니다. 「지운 노트」를 펴면 위젯 안에서 내려 마지막 줄의 「복원」까지 누를 수 있습니다(12/7).
 ### 목적
 - 프로젝트를 열었을 때 지금 무엇이 있고 무엇을 볼 차례인지 한 화면에서 알고 싶습니다.
 ### 의도
@@ -65,6 +68,10 @@ mcp: [project_status, overview]
   - 출처: #1061
 - **현황판을 소개 · 확인 항목과 할 일 · 주제 · 노트 차례로 쌓는다.** (2026-12-06)
   - 출처: #1068
+- **소개 오른쪽에 결과 판정을 둔다. 넓은 화면에서는 주제 옆에 할 일과 확인 항목을 쌓는다.** (2026-12-23)
+  - 까닭: 프로젝트를 열자마자 내가 판정할 작업이 보인다.
+  - 다시 볼 때: 판정할 작업이 거의 없어 그 자리가 늘 비어 있을 때.
+  - 출처: #1499, 사용자 결정(명세 114)
 - **넓은 본문에서 현황판을 5칸으로 편다.** (2026-12-06)
   - 까닭: 카드 크기를 사이드바와 관계없이 비슷하게 둔다.
   - 출처: #1069, 사용자 결정
@@ -88,9 +95,12 @@ mcp: [project_status, overview]
 - The layout is kept per screen kind in `ui.layouts` of this computer's `config.yaml`. The project dashboard is `project`, and its 5-column layout is `projectWide` (12/6). From 12/6 the Knowledge, Papers and Outputs library homes (`knowledge` · `papers` · `figures`) and the app Home (`home`) are kept in the same place.
   - With no layout the default is used. When it saves a layout, the app also writes the widgets that version knows to `ui.layoutKnown` (12/8, #1133). A widget missing from the saved layout that was on that list was removed by the user and stays hidden; one that was not on it (added by a newer version after the save) is added at its default place. Widget ids the app does not know are dropped when read.
   - Saving a layout changes only the layout of the screen kind the user edited (12/7). Layouts of other screens stay, even when another window or device changed them, or when the app could not read the settings at start.
+- Results to judge shows up to three tasks that are the user's turn (12/23). Each reason carries its number of claims, and the orange count next to the title is the same count as "Tasks" in the left contents. Click a row to open that task; the user judges there. "n more ›" opens the task list on "Your turn".
+- When a new widget joins a saved layout, Results to judge does not push the intro down. If its default place touches the intro, it takes one full-width row right under it. Saved widgets keep their size.
 - Widgets the user can add are Records (to answer · recent records), Flows (when the Flow feature is on), Edit review and Outputs. Widgets show as much as their size allows, and what does not fit opens with "Show n more". Once the list shrinks and fits again, it folds back by itself (12/7, Topics and Notes too).
-- The Topics widget puts topic cards in order of recent work, status or name. Click a card to open the topic screen, and star it with ☆. The view is Cards or List (12/6). "＋ New topic" takes just a name, creates the topic and opens the Edit topic dialog. If there are notes without a topic, "Loose notes" opens that group.
-- The Notes widget shows recently touched notes as note cards. The sort is Newest or Name, and for each widget the user chooses the period (Today · This week (from Monday) · This month · All), the amount (Fit to size · 6 · 12) and the view (Cards · List) (12/5). A note made with "＋ New note" goes into "Loose notes" without a topic. Deleted notes are kept for 15 days, and the user restores them from "Deleted notes". Opening "Deleted notes" lets the user scroll inside the widget down to the last "Restore" (12/7).
+- The intro widget shows up to six lines of the project description and opens the rest with "Show more" (12/23). With a long description the widget grows and pushes the widgets below. Clicking the title opens Project info.
+- The Topics widget puts topic cards in order of recent work, status or name. Click a card to open the topic screen, and star it with ☆. The view is Cards or List (12/6). "＋ New topic" takes just a name, creates the topic and opens the Edit topic dialog. If there are notes without a topic, "Notes without a topic" opens that group.
+- The Notes widget shows recently touched notes as note cards. The sort is Newest or Name, and for each widget the user chooses the period (Today · This week (from Monday) · This month · All), the amount (Fit to size · 6 · 12) and the view (Cards · List) (12/5). A note made with "＋ New note" goes into "Notes without a topic". Deleted notes are kept for 15 days, and the user restores them from "Deleted notes". Opening "Deleted notes" lets the user scroll inside the widget down to the last "Restore" (12/7).
 ### Purpose
 - When the user opens a project, the user wants to know on one screen what is in it and what the user needs to look at.
 ### Intent
@@ -112,6 +122,10 @@ mcp: [project_status, overview]
   - Source: #1061
 - **Stack the dashboard as intro, to check and to-do, topics, notes.** (2026-12-06)
   - Source: #1068
+- **Put Results to judge to the right of the intro. On a wide screen, stack To-do and To check beside the topics.** (2026-12-23)
+  - Why: the user sees the tasks to judge as soon as they open the project.
+  - Revisit when: there is rarely a task to judge and the place stays empty.
+  - Source: #1499, the user's decision (spec 114)
 - **Open the dashboard to 5 columns on a wide body.** (2026-12-06)
   - Why: cards keep about the same size whatever the sidebars do.
   - Source: #1069, the user's decision

@@ -2,6 +2,7 @@ import YAML from 'yaml'
 import { t } from './i18n.js'
 import { frontMatter } from '@rw/core'
 import { TASK_STATES, type TaskDiagnostic } from '@rw/core/contract/tasks'
+import { inspectFormat2 } from './taskFormat2.js'
 
 export { TASK_STATES }
 export const TASK_ID = /^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*$/
@@ -37,10 +38,20 @@ export function inspectTask(file: string, content: string): TaskInspection {
     return { bodyStart: m.head.length, diagnostics: [{ file, code: 'yaml', line: 2, message: t(`YAML 오류: ${(e as Error).message}`, `YAML error: ${(e as Error).message}`) }] }
   }
   if (!record(data)) return { bodyStart: m.head.length, diagnostics: [{ file, code: 'schema', line: 2, message: t('머리말은 칸 이름과 값으로 적어야 합니다.', 'Front matter must be written as field names and values.') }] }
-  const issue = (key: string, message: string) => {
+  const issue = (key: string, message: string, code: TaskDiagnostic['code'] = 'schema') => {
     const pair = YAML.isMap(doc.contents) ? doc.contents.items.find((p) => YAML.isScalar(p.key) && p.key.value === key) : undefined
     const pos = YAML.isScalar(pair?.key) ? pair.key.range?.[0] : undefined
-    diagnostics.push({ file, code: 'schema', line: pos === undefined ? 2 : counter.linePos(pos).line + 1, message })
+    diagnostics.push({ file, code, line: pos === undefined ? 2 : counter.linePos(pos).line + 1, message })
+  }
+  // 형식 2 (명세 106): 칸이 달라 따로 검사한다. 오류가 있으면 옛 형식과 같이 읽기 전용이 된다
+  if (data.format === 2) {
+    inspectFormat2(data, issue)
+    return { front: data, bodyStart: m.head.length, diagnostics }
+  }
+  // 모르는 형식은 내용을 풀지 않는다 (명세 105). 옛 형식은 format 칸이 없다(1도 옛 형식으로 읽는다)
+  if (data.format !== undefined && data.format !== 1) {
+    issue('format', t(`format: ${valueLabel(data.format)} — 이 앱이 모르는 작업 형식입니다. 앱은 이 파일을 읽기 전용으로 두고 쓰지 않습니다. 앱을 업데이트하면 읽을 수 있습니다.`, `format: ${valueLabel(data.format)}. This app does not know this task format. It keeps the file read-only and never writes it. Update the app to read it.`), 'format')
+    return { front: data, bodyStart: m.head.length, diagnostics }
   }
   for (const key of ['title', 'task']) if (!text(data[key])) issue(key, t(`${key}: 비어 있지 않은 글이 필요합니다.`, `${key}: non-empty text is required.`))
   if (!oneOf(data.state, TASK_STATES)) issue('state', t(`state: ${valueLabel(data.state)} — ${TASK_STATES.join(' · ')} 중 하나로 적으세요.`, `state: ${valueLabel(data.state)}. Use one of ${TASK_STATES.join(' · ')}.`))

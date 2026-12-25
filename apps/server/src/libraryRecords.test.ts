@@ -1,10 +1,13 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { LIBRARY_RID } from '@rw/core'
 import type { AgentRunner } from './agentChats.js'
 import { buildApp } from './app.js'
+import { createMcpServer } from './mcp.js'
 import { applyMemoMigration, planMemoMigration } from './conceptMemoMigrate.js'
 import { readComments } from './comments.js'
 
@@ -145,5 +148,41 @@ describe('지식 라이브러리의 에이전트 규칙 · 현황', () => {
     expect(md).toContain('답할 질문 1')
     expect(md).toContain('Is K5 planar?')
     expect(md).not.toContain(tmp)
+  })
+
+  // The status said the library has no tasks, while the task routes accept _library and block hand-offs create tasks there
+  it('현황은 라이브러리의 작업 도구를 알리고, 끝나지 않은 작업을 「지금 할 것」에 센다', async () => {
+    const read = async (): Promise<string> => (await app.inject({ method: 'GET', url: `/api/researches/${LIBRARY_RID}/agent-status?view=summary` })).json().markdown
+    const before = await read()
+    expect(before).not.toMatch(/맡긴 일|작업 · 흐름이 없다/)
+    expect(before).toContain('작업: list_tasks · read_task · report_task (project _library)')
+    expect(before).toContain('진행 중 작업 0 · 사용자가 판단할 작업 0')
+    const made = await app.inject({ method: 'POST', url: `/api/researches/${LIBRARY_RID}/tasks`, payload: { title: 'Tidy planar graph', task: 'Check the definition', endCondition: 'Matches the textbook' } })
+    expect(made.statusCode, made.body).toBe(200)
+    const [, working, judging] = /진행 중 작업 (\d+) · 사용자가 판단할 작업 (\d+)/.exec(await read())!
+    expect(Number(working) + Number(judging)).toBe(1)
+  })
+
+  // 12/23 피드백: 라이브러리 대화가 안내대로 add_journal을 부르면 「등록되지 않은 프로젝트」(404)로 거절됐다
+  it('add_journal은 _library의 일지를 라이브러리 .workbench/log/에 쓰고, 모르는 프로젝트는 그대로 거절한다', async () => {
+    const f = (async (input: string | URL, init?: RequestInit) => {
+      const u = new URL(String(input))
+      const res = await app.inject({ method: (init?.method ?? 'GET') as 'GET' | 'POST', url: u.pathname + u.search, ...(init?.body && { payload: JSON.parse(String(init.body)) }) })
+      return new Response(res.body, { status: res.statusCode, headers: { 'content-type': 'application/json' } })
+    }) as typeof fetch
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    await createMcpServer({ baseUrl: 'http://127.0.0.1:1', fetch: f }).connect(a)
+    const client = new Client({ name: 'test', version: '0' })
+    await client.connect(b)
+    const add = async (project: string) => JSON.stringify((await client.callTool({ name: 'add_journal', arguments: { project, text: 'concepts/planar-graph.md를 다듬음' } })).content)
+    expect(await add(LIBRARY_RID)).toContain('Added to the journal')
+    expect(await add('ghost')).toContain('404')
+    const lib = path.join(tmp, 'library')
+    const [file, ...rest] = fs.readdirSync(path.join(lib, '.workbench', 'log'))
+    expect(rest).toEqual([])
+    expect(fs.readFileSync(path.join(lib, '.workbench', 'log', file!), 'utf8')).toContain('concepts/planar-graph.md를 다듬음')
+    expect(fs.existsSync(path.join(lib, 'workbench'))).toBe(false)
+    const { entries } = (await app.inject({ method: 'GET', url: `/api/researches/${LIBRARY_RID}/journal` })).json()
+    expect(entries).toMatchObject([{ kind: 'memo', text: 'concepts/planar-graph.md를 다듬음' }])
   })
 })

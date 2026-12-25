@@ -1,15 +1,15 @@
 import { QueryClient } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { batchInvalidation, invalidationKeys, qk, slowInvalidationKeys } from './queries'
+import { batchInvalidation, CHAT_BUMP_MS, fileNotice, invalidationKeys, qk, rareCall, slowInvalidationKeys } from './queries'
 
 describe('파일 알림 → 다시 받을 자료', () => {
   it('알림이 바꾸는 자료만 고른다 (일지 한 줄에 프로젝트 자료 전체를 다시 받지 않는다)', () => {
     expect(invalidationKeys({ type: 'journal', research: 'p', date: '2026-10-16' })).toEqual([['project', 'p', 'journal'], qk.recordsUnpublished('p'), qk.days, qk.status('p'), qk.changes('p')])
     expect(invalidationKeys({ type: 'comments', research: 'p', target: 'project' })).toEqual([qk.summary('p'), qk.records('p'), qk.recordsUnpublished('p'), ['network', 'person'], qk.researchIssues, qk.days, qk.status('p'), qk.changes('p')])
-    expect(invalidationKeys({ type: 'note', research: 'p', file: 'workbench/notes/a/note.md', hash: null })).toEqual([qk.notes('p'), qk.topics('p'), qk.manuscripts('p'), qk.library, qk.agentEdits('p'), qk.records('p'), qk.repoFiles('p'), qk.researchIssues, qk.outputs('p'), qk.outputsInbox, qk.status('p'), qk.changes('p')])
-    expect(invalidationKeys({ type: 'library', research: null, part: 'concepts', file: 'concepts/x.md' })).toEqual([qk.library, qk.agentEdits('library')])
+    expect(invalidationKeys({ type: 'note', research: 'p', file: 'workbench/notes/a/note.md', hash: null })).toEqual([qk.notes('p'), qk.blocks('p'), qk.verification('p'), qk.verification('_library'), qk.verificationAll, qk.topics('p'), qk.manuscripts('p'), qk.library, qk.agentEdits('p'), qk.records('p'), qk.repoFiles('p'), qk.researchIssues, qk.outputs('p'), qk.outputsInbox, qk.claimLinks('p'), qk.status('p'), qk.changes('p')])
+    expect(invalidationKeys({ type: 'library', research: null, part: 'concepts', file: 'concepts/x.md' })).toEqual([qk.library, qk.agentEdits('library'), qk.blocks('_library'), qk.verification('_library'), qk.verificationAll])
     expect(invalidationKeys({ type: 'library', research: null, part: 'papers', file: 'papers.yaml' })).toEqual([qk.library, qk.papers])
-    expect(invalidationKeys({ type: 'research', research: 'p' })).toEqual([qk.project('p'), qk.researches, qk.agentEdits('p'), qk.researchIssues, qk.outputsInbox])
+    expect(invalidationKeys({ type: 'research', research: 'p' })).toEqual([qk.project('p'), qk.verificationAll, qk.researches, qk.agentEdits('p'), qk.researchIssues, qk.outputsInbox])
     expect(invalidationKeys({ type: 'sources', research: 'p' })).toEqual([qk.manuscripts('p'), qk.materials('p'), qk.info('p'), qk.repoFiles('p'), qk.peopleSuggestions, ['network', 'person'], qk.researchIssues, qk.status('p'), qk.changes('p')])
     // 기록 글 속 경로 하나의 키는 경로 전부의 키 아래라 함께 다시 받는다
     expect(qk.repoFile('p', 'a.md', true).slice(0, 3)).toEqual([...qk.repoFiles('p')])
@@ -18,8 +18,8 @@ describe('파일 알림 → 다시 받을 자료', () => {
     expect(qk.noteTrash('p').slice(0, 3)).toEqual([...qk.notes('p')])
     // 피드백은 프로젝트 알림에 들지 않는다
     expect(['note', 'journal', 'comments'].flatMap((type) => invalidationKeys({ type, research: 'p', id: 'x', file: 'f', hash: null, date: 'd', target: 't' } as never))).not.toContainEqual(qk.feedback)
-    // 맡긴 일 파일은 맡긴 일 · 확인할 것의 수 · 현황만
-    expect(invalidationKeys({ type: 'tasks', research: 'p', id: 'x' })).toEqual([qk.tasks('p'), qk.researchIssues, qk.status('p'), qk.changes('p')])
+    // 작업 파일은 작업 · 그 작업이 가리키는 작업물 · 확인할 것의 수 · 현황만
+    expect(invalidationKeys({ type: 'tasks', research: 'p', id: 'x' })).toEqual([qk.tasks('p'), qk.outputs('p'), qk.outputsInbox, qk.verification('p'), qk.verificationAll, qk.researchIssues, qk.claimLinks('p'), qk.status('p'), qk.changes('p')])
     // 확인할 것의 수(레일 · 홈 · 폰 내 차례)는 일지처럼 세는 데 들지 않는 알림에는 다시 받지 않는다
     for (const type of ['journal', 'statement']) expect(invalidationKeys({ type, research: 'p', date: 'd' } as never)).not.toContainEqual(qk.researchIssues)
     // 피드백 전부는 피드백 키 아래라 피드백을 남기거나 고치면 함께 다시 받는다
@@ -82,6 +82,46 @@ describe('알림 모으기', () => {
     batch.cancel()
     vi.advanceTimersByTime(800)
     expect(spy).toHaveBeenCalledTimes(4)
+  })
+})
+
+describe('대화 알림은 파일 변경이 아니다', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('대화 · 터미널 세션 · 피드백 · 로그인 알림은 파일 알림이 아니고, 노트 · 작업 · 라이브러리 알림은 파일 알림이다', () => {
+    expect([
+      fileNotice({ type: 'agent-chat', research: 'p', id: 'c1' }), fileNotice({ type: 'agent-hooks', research: null }),
+      fileNotice({ type: 'feedback', research: null }), fileNotice({ type: 'account', research: null }),
+    ]).toEqual([false, false, false, false])
+    expect([
+      fileNotice({ type: 'note', research: 'p', file: 'workbench/notes/a/note.md', hash: null }), fileNotice({ type: 'tasks', research: 'p', id: 't' }),
+      fileNotice({ type: 'library', research: null, part: 'figures', file: 'figures/a.svg' }), fileNotice({ type: 'sources', research: 'p' }),
+    ]).toEqual([true, true, true, true])
+  })
+
+  it('대화 알림 20개가 2초 안에 와도 한 번만 부르고, 그 뒤 알림은 10초가 찰 때 한 번 더 부른다', () => {
+    const run = vi.fn(), call = rareCall(run)
+    for (let i = 0; i < 20; i++) { call(); vi.advanceTimersByTime(100) }
+    expect(run).toHaveBeenCalledTimes(1)
+    // the notices after the first run are not lost: one more run when 10 seconds have passed since it
+    vi.advanceTimersByTime(CHAT_BUMP_MS - 2000)
+    expect(run).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(500)
+    expect(run).toHaveBeenCalledTimes(2)
+    // nothing pending: no further runs
+    vi.advanceTimersByTime(3 * CHAT_BUMP_MS)
+    expect(run).toHaveBeenCalledTimes(2)
+    // after a quiet time one notice runs after the short wait again
+    call()
+    vi.advanceTimersByTime(399)
+    expect(run).toHaveBeenCalledTimes(2)
+    vi.advanceTimersByTime(1)
+    expect(run).toHaveBeenCalledTimes(3)
+    // cancel drops the pending run
+    call(); call.cancel()
+    vi.advanceTimersByTime(3 * CHAT_BUMP_MS)
+    expect(run).toHaveBeenCalledTimes(3)
   })
 })
 

@@ -42,6 +42,9 @@ describe('모드', () => {
     const p = promptOf('봐 줘', [{ kind: 'note', ref: 'workbench/notes/a/note.md', label: 'A' }, { kind: 'selection', ref: 'workbench/notes/a/note.md', label: '고른 글', text: '첫 줄\n둘째 줄' }])
     expect(p).toContain('note (read_note): workbench/notes/a/note.md (A)')
     expect(p).toContain('  > 둘째 줄')
+    // 그림 + 대화에서 찍은 위치 (12/18): 파일 줄 아래에 위치
+    expect(promptOf('빼 줘', [{ kind: 'file', ref: 'out/a.png', label: 'a.png ①', text: 'box x 10-40%, y 20-30% from the top left' }]))
+      .toContain('file (Read): out/a.png (a.png ①)\n  marked by the user: box x 10-40%, y 20-30% from the top left')
     // 화면 요소: 화면 주소와 부위 이름 · 글자
     const el = promptOf('고쳐 줘', [{ kind: 'element', ref: '#/agents', label: '보내기', text: '에이전트 입력란 › 지시 보내기\n보내기' }])
     // (11/30 짧게: 경로 · 화면 주소 한 줄 + 글, 앱 고치기 · 중앙은 그 요소를 그리는 소스 파일:줄도)
@@ -155,6 +158,16 @@ describe('허락 규칙', () => {
     expect(judge(ctx({ mode: 'plan' }), 'Bash', { command: 'mv a.md b.md' }).kind).toBe('deny')
     // 삭제 · 외부는 토글과 상관없이 한 번씩
     expect(judge(ctx(), 'Bash', { command: 'rm -rf build' })).toMatchObject({ kind: 'ask', does: 'delete', once: true })
+    // 자동 모드: git으로 그대로 되살릴 수 있는 지우기(restorable)만 묻지 않는다 (12/14 피드백 15:40). 다른 모드 · 되살릴 수 없는 지우기는 그대로 묻는다
+    expect(judge(ctx({ mode: 'auto', restorable: () => true }), 'Bash', { command: 'rm a.md' })).toEqual({ kind: 'allow' })
+    expect(judge(ctx({ mode: 'auto', restorable: () => false }), 'Bash', { command: 'rm a.md' })).toMatchObject({ kind: 'ask', does: 'delete', once: true })
+    expect(judge(ctx({ mode: 'auto' }), 'Bash', { command: 'rm a.md' })).toMatchObject({ kind: 'ask', does: 'delete', once: true })
+    expect(judge(ctx({ mode: 'edit', restorable: () => true }), 'Bash', { command: 'rm a.md' })).toMatchObject({ kind: 'ask', does: 'delete', once: true })
+    // 앱 고치기 대화: 편집 자동 수락 · 승인한 계획도 자동 판정을 거치지만 지우기는 묻는다. 보호 경로는 restorableDelete 가 거짓으로 본다 (12/20 검토)
+    const app = (o: Partial<PolicyCtx>) => ctx({ scope: { kind: 'app' }, restorable: () => true, ...o })
+    expect(judge(app({ mode: 'auto' }), 'Bash', { command: 'rm a.md' })).toEqual({ kind: 'allow' })
+    expect(judge(app({ mode: 'edit' }), 'Bash', { command: 'rm a.md' })).toMatchObject({ kind: 'ask', does: 'delete' })
+    expect(judge(app({ mode: 'plan', planOk: true }), 'Bash', { command: 'rm a.md' })).toMatchObject({ kind: 'ask', does: 'delete' })
     expect(judge(ctx(), 'Bash', { command: 'git push origin main' })).toMatchObject({ kind: 'ask', does: 'outside', once: true })
     expect(judge(ctx(), 'Bash', { command: 'cat /etc/hosts' })).toMatchObject({ does: 'outside' })
     expect(judge(ctx(), 'Bash', { command: 'cat /r/lib/concepts/a.md' }).kind).toBe('allow')
@@ -594,6 +607,12 @@ describe('대화 API', () => {
     const a = await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/archive`, payload: { archived: true } })
     expect(a.json().chat.archived).toBe(true)
     expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/archive`, payload: { archived: false } })).json().chat.archived).toBe(false)
+    // 보관한 대화에 보내면 보관에서 꺼낸다 (답을 기다려도 「내 차례」에 보이지 않던 것, 12/22)
+    await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/archive`, payload: { archived: true } })
+    const back = await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text: '다시' } })
+    expect(back.json().chat.archived).toBe(false)
+    gate!()
+    await settle(c.id)
   })
 
   it('차례가 끝나도 에이전트를 열어 두어 다음 지시를 같은 실행에 넘기고, 뒤에서 도는 명령 · 앞 내용 요약이 보이며, 설정을 바꾸면 다시 연다', async () => {
@@ -808,6 +827,19 @@ describe('앱이 다시 켜지면', () => {
     fs.rmSync(dir, { recursive: true, force: true })
   })
 
+  it('사용자가 멈춘 것은 앱을 다시 켜도 남고, 재시작으로 멈춘 대화는 사용자가 멈춘 것이 아니다 (명세 107 C7)', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-chat-stopped-'))
+    const at = new Date().toISOString()
+    const chat = (id: string, more: object) => fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ id, rid: 'p', title: id, agent: 'claude-code', scope: { kind: 'project' }, write: 'notes', state: 'stopped', claims: [], changed: [], items: [], todos: [], created: at, updated: at, ...more }))
+    chat('by-user', { stoppedBy: 'user' })
+    chat('by-app', {})
+    chat('was-running', { state: 'running', stoppedBy: 'user' })
+    const chats = new AgentChats({ dir, runner: fake, limit: 2, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {} })
+    expect(['by-user', 'by-app', 'was-running', 'none'].map((id) => chats.stoppedByUser(id))).toEqual([true, false, false, false])
+    expect(chats.get('by-user')).not.toHaveProperty('stoppedBy')
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
   it('세션이 있던 대화는 같은 세션으로 저절로 이어 가고, 두 번 이어 간 대화와 보관한 대화는 멈춤 그대로', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-chat-restart-'))
     const at = new Date().toISOString()
@@ -895,6 +927,8 @@ describe('하위 대화가 도는 자리 (11/30)', () => {
     const kid = briefFor({ ...base, parent: true, place })
     for (const s of ['http://127.0.0.1:8131', "the user's real app", '/w/app-1', '"Pro"', 'SHOTS_PORT=8300', 'with GET only', 'never by calling its API']) expect(kid).toContain(s)
     expect(briefFor({ ...base, place })).not.toContain('Where you run')
+    // 사용자에게 줄 명령에는 도는 컴퓨터 이름 (12/14 피드백 14:40 #2)
+    expect(briefFor({ ...base, parent: true, place: { ...place, computer: 'Mac-Studio' } })).toContain('must run on Mac-Studio in /w/app-1')
     const app = appBriefFor({ branch: 'claude/app-x', write: 'notes', parent: true, place: { ...place, server: { url: 'http://127.0.0.1:8130', sample: true, locked: true } } })
     expect(app).toContain('example mode with sample data')
     expect(app).toContain('workbench MCP tools')

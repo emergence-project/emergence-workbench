@@ -10,15 +10,16 @@ import { MAX_DEPTH, SKIP_ROOT_FILES } from './conceptFiles.js'
  * concepts: 개념노트·참고문헌·분류 (개념노트 화면과 지식 화면이 읽는다). 개념노트는 볼트 어디에나 있으므로(명세 86 PR 2) 앱 폴더 밖의 .md는 모두 concepts다.
  * figures: 그림, papers: 논문 목록,
  * records: 개념노트 기록 (.workbench/comments/, 10/18 "지식 라이브러리도 같은 장치로", 12/12 점 폴더).
+ * tasks: 개념노트의 블록을 검증한 작업 (.workbench/tasks/, 명세 123).
  * 옛 자리 workbench/comments/도 본다: 다른 컴퓨터의 옛 앱이 쓴 기록이 오면 다시 읽으며 .workbench/로 옮긴다.
  */
-export type LibraryPart = 'concepts' | 'figures' | 'papers' | 'records'
+export type LibraryPart = 'concepts' | 'figures' | 'papers' | 'records' | 'tasks'
 
 /** 라이브러리 안의 어떤 자료인지. 알림 대상이 아니면 null (숨김 파일, .git, 서식 등) */
 export function libraryPart(lib: string, file: string): LibraryPart | null {
   const rel = path.relative(lib, file).split(path.sep)
   if (!rel[0] || rel[0] === '..') return null
-  if (isRecordsTop(rel[0])) return rel[1] === 'comments' && !rel.slice(1).some((p) => p.startsWith('.')) ? 'records' : null
+  if (isRecordsTop(rel[0])) return rel.slice(1).some((p) => p.startsWith('.')) ? null : rel[1] === 'comments' ? 'records' : rel[1] === 'tasks' ? 'tasks' : null
   if (rel.some((p) => p.startsWith('.'))) return null
   const [top] = rel
   if (rel.length === 1) {
@@ -45,7 +46,7 @@ function watched(lib: string, file: string): boolean {
   if (rel === '') return true
   const [top] = rel.split(path.sep)
   if (!top) return false
-  if (isRecordsTop(top)) return !rel.split(path.sep)[1] || rel.split(path.sep)[1] === 'comments'
+  if (isRecordsTop(top)) return !rel.split(path.sep)[1] || ['comments', 'tasks'].includes(rel.split(path.sep)[1]!)
   if (top.startsWith('.') || UNWATCHED_TOP.has(top)) return false
   if (rel.split(path.sep).some((p) => p.startsWith('.') || p === 'node_modules')) return false
   // 라이브러리 안의 다른 git 저장소(프로젝트)는 노트로 읽지 않으므로 보지 않는다 (conceptFiles.ts scanConceptFiles)
@@ -69,5 +70,7 @@ export function watchLibrary(lib: string, emit: (part: LibraryPart, file: string
     const part = libraryPart(lib, file)
     if (part) emit(part, path.relative(lib, file).split(path.sep).join('/'))
   })
+  // 처리하지 않은 감시 오류는 서버 전체를 죽인다 (안정성 검토 #18)
+  watcher.on('error', (err) => console.warn(`[watch] library ${lib}: ${String(err)}`))
   return watcher
 }

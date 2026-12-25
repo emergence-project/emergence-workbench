@@ -13,18 +13,23 @@ import { recordRows } from './recordRows.js'
 import { registerTaskTools } from './mcpTasks.js'
 import { AppVersionReply } from '@rw/core/contract/app'
 import { registerChatTools } from './mcpChats.js'
+import { registerWorkFor } from './mcpWork.js'
 import { registerTextReads, unsummarizedLine } from './mcpTextReads.js'
+import { registerConceptEdit, type EditArgs } from './mcpConceptEdit.js'
 import { UnsummarizedCites } from '@rw/core/contract/papers'
 import { serverLine } from './mcpCentralRead.js'
 import { PluginsView } from '@rw/core/contract/plugins'
 import { connOf, installedPlugins, SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
 import { SAFETY, instructionsFor } from './mcpInstructions.js'
-import { hideResearchWrites } from './mcpResearchWrites.js'
+import type { McpOptions } from './mcpOptions.js'
+import { hideWrites } from './mcpResearchWrites.js'
+import { hideForAsked } from './agentAskedTools.js'
 import { KEY_HEADER, serverTarget } from './appKey.js'
 import type { Changes } from '@rw/core/contract/changes'
 import type { PaperText as PaperTextShape } from '@rw/core/contract/papers'
 import { changesText } from './mcpChanges.js'
-import { moreRules, PART_HELP, proofreadDoc, RULE_PARTS, tasksDoc } from './mcpRuleDocs.js'
+import { registerTopicTools } from './mcpTopics.js'
+import { formsDoc, moreRules, PART_HELP, proofreadDoc, RULE_PARTS, tasksDoc } from './mcpRuleDocs.js'
 
 
 export { SAFETY, instructionsFor, INSTRUCTIONS } from './mcpInstructions.js'
@@ -104,10 +109,7 @@ export function claudeAccount(env: NodeJS.ProcessEnv = process.env, home = os.ho
   } catch { return undefined }
 }
 
-/** appChat = 앱 고치기 대화 안에서 열 때 그 대화 id (app_submit · app_merge · app_checks · feedback_answer를 더한다) */
-/** central = 중앙 대화 안에서 열 때 (chat_list · chat_open · chat_send · chat_close를 더한다, 11/16) */
-/** chat = 중앙이 아닌 앱 안 대화의 id (central_help를 더한다, 11/19), naming = 그 대화가 아직 첫 줄 제목이다 (chat_title을 더한다, 12/2) */
-export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: Fetch; appChat?: string; central?: boolean; chat?: string; /** 받는 지침을 프롬프트에 받은 대화 (없으면 앱 안 대화면 받았다고 본다) */ guided?: boolean; naming?: boolean; outside?: boolean; screen?: boolean; account?: string; plugins?: readonly ServerPlugin[]; groupRoom?: boolean } = {}): McpServer {
+export function createMcpServer(opts: McpOptions = {}): McpServer {
   // 설치된 플러그인만 도구와 안내를 낸다. 앱 서버 안의 대화는 이 컴퓨터의 설정을, 따로 뜬 입구(pnpm mcp)는 서버에 물은 것을 쓴다
   const plugins = opts.plugins ?? installedPlugins()
   const target = opts.baseUrl ? { url: opts.baseUrl, key: opts.key } : serverTarget()
@@ -129,7 +131,7 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     return r.ok ? json(shape(r.body as never)) : r.error
   }
   const server = new McpServer({ name: 'emergence-workbench', version: '0.1.0' }, {
-    instructions: instructionsFor(plugins, !!opts.outside, !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp),
+    instructions: instructionsFor(plugins, !!opts.outside, !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp, opts.notesOff, !!opts.asked, !!opts.chat && !opts.appChat && !opts.central && !opts.asked, !!opts.chat),
   })
   const ro = { readOnlyHint: true, openWorldHint: false } as const
   const project = z.string().describe('Project id (from list_projects)')
@@ -154,6 +156,7 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     if (part === 'tasks') return text(tasksDoc())
     if (part === 'concepts') return text(await conceptsDoc())
     if (part === 'proofread') return text(proofreadDoc())
+    if (part === 'forms') return text(formsDoc())
     const parts = [`# Safety rules\n\n${SAFETY}`]
     // 연구 공통 규칙 (R1): 개인 저장소 사본에 있을 때만. 모든 일에 통하므로 늘 싣는다. 앱 안 대화는 프롬프트에 이미 있어 싣지 않는다 (12/4 D1)
     if (inApp) parts.push('# Your principles\n\nThe user\'s principles (including the common research rules) and, in a project conversation, its repository rules are already at the end of your instructions; they are not repeated here.')
@@ -176,9 +179,9 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
   // 앱 소개 (11/27 사용자 결정 "소개를 읽고 일을 시작하게"): 앱의 기능이 어떻게 되어 있는지의 정본
   server.registerTool('about', {
     title: 'About the app',
-    description: 'The app\'s About pages: the source of truth for what each feature of Emergence Workbench does, the decisions behind it and which files implement it. Without arguments: one line per section (key · title — summary). With section (a key like project/edits, or a part like project), file (a repository path such as apps/web/src/AgentEditsPage.tsx) or tool (an MCP tool name such as edit_note): the full text of the matching sections. Read the section before changing or relying on a feature. Only sections already moved to the new format are listed.',
+    description: 'The app\'s About pages: the source of truth for what each feature of Emergence Workbench does, the decisions behind it and which files implement it. Without arguments: one line per section (key · title — summary). With section (a key like common/edits, or a part like project), file (a repository path such as apps/web/src/AgentEditsPage.tsx) or tool (an MCP tool name such as edit_note): the full text of the matching sections. Read the section before changing or relying on a feature. Only sections already moved to the new format are listed.',
     inputSchema: {
-      section: z.string().optional().describe('Section key (project/edits), section id or part (project)'),
+      section: z.string().optional().describe('Section key (common/edits), section id or part (project)'),
       file: z.string().optional().describe('App repository path; returns the sections whose implementation covers it'),
       tool: z.string().optional().describe('MCP tool name; returns the sections about the feature it serves'),
     },
@@ -203,6 +206,17 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     const server = up.ok ? serverLine(up.body, base) : undefined // 12/1: 서버가 켜진 때 · pid · 포트 (옛 서버면 없음)
     if (!b.data.enabled) return text((b.data.bundled ? `This is an installed build (commit ${b.data.bundled.commit.slice(0, 7)}${b.data.bundled.version ? `, version ${b.data.bundled.version}` : ''}, built ${b.data.bundled.builtAt}). It has no app repository and updates by release, not by itself.` : 'This app runs without an app repository (example or development mode), so it has no running version to compare with main.') + (server ? `\n${server}` : ''))
     return text(server ? `${b.data.version.line}\n${server}` : b.data.version.line)
+  })
+
+  // 앱 고치기 대화만 (명세 133): 격리 안에서는 gh와 설정 폴더를 쓰지 못해 `pnpm agent:dev-status` 대신 이 도구로 같은 글을 받는다
+  if (opts.appChat) server.registerTool('dev_status', {
+    title: 'App development status',
+    description: 'Where the development of this app stands, the same text as `pnpm agent:dev-status`: work in progress with its files, what waits for the user, work ready to start, work that waits, and recent merges. Read it before you start app work. Each group shows five lines; pass section (a group name as shown, e.g. "정할 것") for all lines of one group.',
+    inputSchema: { section: z.string().max(40).optional().describe('Name of one group, for all its lines') },
+    annotations: ro,
+  }, async ({ section }) => {
+    const r = await get(base, f, `/api/app-docs/status${section ? `?name=${enc(section)}` : ''}`)
+    return r.ok ? text((r.body as { text: string }).text) : r.error
   })
 
   server.registerTool('list_projects', {
@@ -310,7 +324,7 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
 
   server.registerTool('answer_record', {
     title: 'Answer a question or instruction record',
-    description: 'Write your answer under a question (질문) or instruction (지시) record (from list_records or read_records). The answer is appended with your agent name and the record becomes answered (답함); the user reads it in the app. Lead with the result in the first line and keep it to a few lines; cite files as path:line. On a question you asked yourself (by set) that the user answered (list_records replied: true), act on the answer, then answer_record saying what you did: that closes the record (끝냄). For a question, answer only what was asked. For an instruction, do the small job first (change notes with edit_note so the user reviews them), then answer saying what you did and where; if it needs an end condition and a report, do not start it and answer suggesting a delegated task instead. For a question with edit: 수정 (the user asked to revise a changed paragraph), revise the paragraph with edit_note first, then answer saying what you changed.',
+    description: 'Write your answer under a question (질문) or instruction (지시) record (from list_records or read_records). The answer is appended with your agent name and the record becomes answered (답함); the user reads it in the app. Lead with the result in the first line and keep it to a few lines; cite files as path:line. On a question you asked yourself (by set) that the user answered (list_records replied: true), act on the answer, then answer_record saying what you did: that closes the record (끝냄). For a question, answer only what was asked. For an instruction, do the small job first (change notes with edit_note so the user reviews them), then answer saying what you did and where; if it needs a done condition and a report, do not start it and answer suggesting a delegated task instead. For a question with edit: 수정 (the user asked to revise a changed paragraph), revise the paragraph with edit_note first, then answer saying what you changed.',
     inputSchema: {
       project: recordsProject,
       target: z.string().describe('The record\'s target (project, note-<folder>, topic-<id> …)'),
@@ -372,7 +386,7 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
   })
 
   const writeOnce = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
-  registerTaskTools(server, { project, call, write: (url, payload) => post(base, f, url, payload), ro, writeOnce, chat: opts.chat ?? opts.appChat })
+  registerTaskTools(server, { project, call, write: (url, payload) => post(base, f, url, payload), ro, writeOnce, chat: opts.chat ?? opts.appChat, taskChat: opts.chat, asked: opts.asked, converts: opts.converts, read: (url) => get(base, f, url) })
   const deps = { project, read: (url: string) => get(base, f, url), write: (url: string, payload: unknown, method?: 'POST' | 'PATCH') => post(base, f, url, payload, method), ro, writeOnce, conn: connOf(opts, () => agentOf(server.server.getClientVersion()?.name)) }
   for (const p of plugins) p.mcp?.register(server, deps)
 
@@ -380,7 +394,7 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     title: 'Add a line to today\'s journal',
     description: 'Append a memo line to the project journal for today (workbench/log/<date>.md) through the app: what you did, in a sentence or two, with the files you touched. Use it instead of writing the journal file. To-dos go to add_record or add_task, not the journal.',
     inputSchema: {
-      project,
+      project: z.string().describe(`Project id (from list_projects), or ${LIBRARY_RID} for work on the knowledge library (leave target out and name the files in text)`),
       text: z.string().trim().min(1).describe('The memo (Markdown, one or two sentences)'),
       target: z.string().optional().describe('Attach to a note: workbench/notes/<name>/note.md, or workbench/topics/<topic>/<name>/note.md (default: the whole project)'),
     },
@@ -416,7 +430,8 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
         if (have) { if (b.hits?.length) have.hits = b.hits } else items.push({ kind: 'concept', id: b.id, title: b.title, ...(b.hits?.length ? { hits: b.hits } : {}) })
       }
     }
-    return json(items.slice(0, 50))
+    const more = items.length > 50 ? `\n… at least ${items.length - 50} more (add words to query, or pass kind, to narrow)` : ''
+    return text(JSON.stringify(items.slice(0, 50), null, 1) + more) // 본문 찾기도 30개까지라 「적어도」다
   })
 
   server.registerTool('read_concept', {
@@ -443,12 +458,12 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
   const approved = z.boolean().optional().describe('Only for a note the user has reviewed: true after the user agreed in the conversation')
   const summary = z.string().optional().describe('One line on why you made this whole batch of edits, shown to the user above the review as "Why the agent made these edits". Write it in the language the user reads, as a plain sentence a reader of the screen understands: no session-internal numbering ("note 1", "item 3"). Leave it out when each edit\'s reason already says it.')
   const w = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
-  const write = async (target: unknown, a: { baseHash: string; edits: unknown; approved?: boolean; summary?: string }): Promise<Text> => {
-    const r = await post(base, f, '/api/agent-edits/write', { target, baseHash: a.baseHash, edits: a.edits, approved: a.approved, summary: a.summary, agent: agentOf(server.server.getClientVersion()?.name), chat: opts.chat ?? opts.appChat })
+  const write = async (target: unknown, a: EditArgs): Promise<Text> => {
+    const r = await post(base, f, '/api/agent-edits/write', { target, baseHash: a.baseHash, edits: a.edits, info: a.info, infoReason: a.infoReason, approved: a.approved, summary: a.summary, agent: agentOf(server.server.getClientVersion()?.name), chat: opts.chat ?? opts.appChat })
     if (!r.ok) return r.error
     const b = r.body as { hash: string; changes: number; suggested?: number }
     // 사용자가 쓴 문단은 파일을 바꾸지 않고 제안으로 (11/16 시안 2절 ②)
-    const held = b.suggested ? ` ${b.suggested} edit(s) touched paragraphs the user wrote: those were NOT written to the file but kept as suggestions the user takes or discards in the app. Do not send them again or work around this.` : ''
+    const held = b.suggested ? ` ${b.suggested} edit(s) touched paragraphs or info values the user wrote: those were NOT written to the file but kept as suggestions the user takes or discards in the app. Do not send them again or work around this.` : ''
     return text(`Written. New hash: ${b.hash}. ${b.changes} changed paragraph(s) now await the user's review in the app (approve, revert or edit).${held} Do not undo or redo the user's decisions.`)
   }
 
@@ -459,32 +474,29 @@ export function createMcpServer(opts: { baseUrl?: string; key?: string; fetch?: 
     annotations: w,
   }, async ({ project: rid, file, ...a }) => write({ kind: 'note', rid, file }, a))
 
+  const { topics, setNoteTopics } = registerTopicTools(server, { project, read: (url) => get(base, f, url), write: (url, payload, method) => post(base, f, url, payload, method), w })
   // 노트 만들기 (11/8 "친구도 에이전트에게 노트 제작을"): 빈 Markdown 노트를 만들고, 내용은 edit_note로 채워 수정 검토를 거친다
   server.registerTool('new_note', {
     title: 'Create note', annotations: w,
     description: 'Create an empty Markdown note (KaTeX math) in a project. Then read_note its path and fill it with edit_note: the user reviews the content. kind calc is a calculation note.',
-    inputSchema: { project, name: z.string().trim().min(1).max(120).describe('Note title the user sees'), kind: z.enum(['note', 'calc']).default('note') },
-  }, async ({ project: rid, name, kind }) => { const r = await post(base, f, `/api/researches/${enc(rid)}/notes`, { kind, name }); return r.ok ? text(`Created: ${JSON.stringify(r.body)}`) : r.error })
-
-  server.registerTool('edit_concept', {
-    title: 'Edit concept note',
-    description: 'Change the body of a concept note (front matter stays) by exact text replacement, or rename it with title. Read it first with read_concept and pass its hash as baseHash; follow the concept-note rules from the rules tool. The user reviews each changed paragraph in the app. Paragraphs the user wrote are not changed: those edits are kept as suggestions the user approves or rejects in the Edit review pane (the result says how many), so rough drafts the user typed stay theirs until they approve your wording. A note the user has checked (checked: ok) is refused on the first attempt (the user is notified); ask the user in the conversation, then send again with approved: true. Locked notes are never changed.',
-    inputSchema: { id: z.string().describe('Concept note id'), baseHash: z.string().describe('hash from read_concept'), edits: edits.optional(), approved, summary,
-      title: z.string().trim().min(1).optional().describe('New title instead of edits (send it alone). The old title is kept as an alias, so old [[links]] still open this note. Refused when another note already has that name or the note is locked') },
-    annotations: w,
-  }, async ({ id, title, ...a }) => {
-    if (title && a.edits) return text('Send title alone, then send edits with the new hash.')
-    if (title) {
-      const r = await post(base, f, `/api/concepts/${enc(id)}/title`, { title, baseHash: a.baseHash })
-      return r.ok ? text(`Renamed. New hash: ${(r.body as { hash: string }).hash}. The old title is now an alias.`) : r.error
-    }
-    if (!a.edits) return text('Send edits or title.')
-    return write({ kind: 'concept', id }, a)
+    inputSchema: { project, name: z.string().trim().min(1).max(120).describe('Note title the user sees'), kind: z.enum(['note', 'calc']).default('note'), topics },
+  }, async ({ project: rid, name, kind, topics: ids }) => {
+    const r = await post(base, f, `/api/researches/${enc(rid)}/notes`, { kind, name })
+    if (!r.ok) return r.error
+    const made = r.body as { path: string }
+    if (!ids?.length) return text(`Created: ${JSON.stringify(made)}`)
+    const put = await setNoteTopics(rid, made.path, ids)
+    return put.ok ? text(`Created: ${JSON.stringify(made)} in topics ${ids.join(', ')}`) : text(`Created: ${JSON.stringify(made)}, but the topics were not set: ${put.error.content[0]?.text ?? ""}`)
   })
 
+  registerConceptEdit(server, { post: (url, payload) => post(base, f, url, payload), write, edits, approved, summary, w })
+
   registerChatTools(server, { opts: { ...opts, plugins }, post: (url, payload) => post(base, f, url, payload), get: (url) => get(base, f, url), call, ro })
+  // 작업 설명 work_note (12/24 명세 127 PR 2): 중앙과 앱 안 대화에. wake_later처럼 대화 기록만 고친다
+  registerWorkFor(server, (url, payload) => post(base, f, url, payload), opts)
   // 대화 종류마다 필요한 도구만 (12/5): 판정이 늘 막는 연구 쓰기 도구는 목록에도 없다
-  if (opts.appChat || opts.central) hideResearchWrites(server)
+  hideWrites(server, { research: !!(opts.appChat || opts.central), notes: !!opts.notesOff })
+  if (opts.asked) hideForAsked(server, opts.asked)
 
   return server
 }

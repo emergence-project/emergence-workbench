@@ -3,7 +3,7 @@ import type { ChatRow } from './api'
 import { isUnseenIn, myTurn, seenWith, type Seen } from './agentSeen'
 
 const base: Seen = { since: '2026-11-16T00:00:00Z', ids: {} }
-const chat = (o: Partial<{ id: string; state: 'idle' | 'running' | 'waiting' | 'queued' | 'stopped' | 'error'; archived: boolean; updated: string; tasks: number }> = {}) =>
+const chat = (o: Partial<{ id: string; state: 'idle' | 'running' | 'waiting' | 'queued' | 'stopped' | 'error'; archived: boolean; updated: string; tasks: number; unopened: boolean }> = {}) =>
   ({ id: 'a', state: 'idle' as const, archived: false, updated: '2026-11-16T01:00:00Z', ...o })
 
 describe('확인하지 않은 대화', () => {
@@ -16,6 +16,7 @@ describe('확인하지 않은 대화', () => {
     expect(isUnseenIn(base, chat({ state: 'stopped' }))).toBe(false)
     expect(isUnseenIn(base, chat({ archived: true }))).toBe(false)
     expect(isUnseenIn(base, chat({ tasks: 1 }))).toBe(false)
+    expect(isUnseenIn(base, chat({ unopened: true }))).toBe(false) // 열어 보지 않은 주 대화는 시작 전
   })
   it('열어 본 뒤에 다시 바뀌면 다시 확인 안 함', () => {
     const seen = seenWith(base, 'a', '2026-11-16T01:00:00Z')

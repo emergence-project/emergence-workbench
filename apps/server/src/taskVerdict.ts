@@ -1,0 +1,169 @@
+// 사용자가 형식 2 작업에 쓰는 것 (명세 107 PR 1, 설계는 명세 102 절 2 · 3 · 6 · 7): 판정 · 1절 · 5절 · 완료 조건 확인 · 닫기 · 다시 열기.
+// 에이전트의 요청은 라우트가 403으로 거절한다(routes/tasks.ts). 이 파일은 대화를 부르지 않는다: 저장은 대화를 깨우지 않는다.
+// 판정만 비동기다(근거 파일의 해시). 해시를 다 낸 뒤의 확인과 쓰기는 동기로 한 번에 끝난다.
+import YAML from 'yaml'
+import { frontMatter, taskStatus } from '@rw/core'
+import type { z } from 'zod'
+import * as C from '@rw/core/contract/tasks'
+import type { Task, TaskMarks } from '@rw/core/contract/tasks'
+import { t as tl } from './i18n.js'
+import { readSections, scanSections, writesFormat2 } from './taskFormat2.js'
+import { compareMark, filePaths, markOf, planClaims, takePrints, trackedPaths, unmoved, type Prints } from './taskMarks.js'
+import { lowerVerdict, readFormat2 } from './taskReport2.js'
+import { readTask, saveTask, stamp } from './tasks.js'
+import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
+
+type Rec = Record<string, unknown>
+type Task2 = ReturnType<typeof readFormat2>
+const isRec = (v: unknown): v is Rec => !!v && typeof v === 'object' && !Array.isArray(v)
+
+/** 사용자가 쓸 작업: 형식 2이고 저장소가 형식 2 쓰기를 켰을 때만 */
+function mine(wb: Workbench, id: string): Task2 {
+  const t = readTask(wb, id)
+  if (!t.readOnly && t.format !== 2) throw new WorkbenchError(409, tl('옛 형식 작업입니다. 주장별 판정은 형식 2 작업에만 합니다.', 'This is an old-format task. Claims are judged only on format 2 tasks.'))
+  const t2 = readFormat2(wb, id)
+  if (!writesFormat2(wb)) throw new WorkbenchError(409, tl('이 저장소는 작업 형식 2로 쓰기를 켜지 않았습니다(workbench/research.yaml의 task-format: 2).', 'This repository has not turned on writing task format 2 (task-format: 2 in workbench/research.yaml).'))
+  return t2
+}
+
+/** 머리말을 고치고, text가 있으면 그 절의 글을 바꾼다. 다른 절의 바이트는 그대로다 */
+const edit = (wb: Workbench, t: Task2, change: (doc: YAML.Document) => void, section?: { n: 1 | 5; text: string }): Task => saveTask(wb, t, (content) => editedText(content, change, section))
+
+/** edit가 쓸 글. 「새 대화에 맡기기」는 대화를 열기 전에 이것으로 먼저 검사한다 (taskStart.ts) */
+export function editedText(content: string, change: (doc: YAML.Document) => void, section?: { n: 1 | 5; text: string }): string {
+  const m = frontMatter(content)
+  if (!m) throw new WorkbenchError(409, tl('머리말이 없는 파일입니다.', 'The file has no front matter.'))
+  const { yaml, eol } = m
+  let body = m.body
+  if (section) {
+    const scan = scanSections(body)
+    const s = scan.ok ? scan.spans[section.n - 1] : undefined
+    if (!scan.ok || !s) throw new WorkbenchError(409, tl(`본문의 절이 맞지 않아 쓰지 않았습니다: ${scan.ok ? '' : scan.error}`, `Not written: the body sections do not fit: ${scan.ok ? '' : scan.error}`))
+    const text = section.text.replace(/\r\n/g, '\n').replace(/^(?:[ \t]*\n)+|\s+$/g, '').split('\n').join(eol)
+    const before = readSections(body).sections
+    body = `${body.slice(0, s.textStart)}${text ? `${eol}${text}${eol}` : ''}${section.n === 5 ? '' : eol}${body.slice(s.end)}`
+    const after = readSections(body)
+    const others = (x: typeof before) => JSON.stringify(x && { ...x, [section.n === 1 ? 'plan' : 'opinion']: '' })
+    if (!after.sections || others(after.sections) !== others(before)) {
+      throw new WorkbenchError(400, tl(`적은 글이 문서의 절을 깹니다. 줄 맨 앞에 \`## 1.\` … \`## 5.\` 꼴을 쓰지 말고(소제목은 ###), 코드 울타리를 닫아 주세요. ${after.error ?? ''}`, `The text breaks the sections of the document. Do not start a line with \`## 1.\` … \`## 5.\` (use ### for subheadings), and close code fences. ${after.error ?? ''}`))
+    }
+  }
+  const doc = YAML.parseDocument(yaml)
+  change(doc)
+  return `---${eol}${doc.toString({ lineWidth: 0 }).replace(/\n$/, '').split('\n').join(eol)}${eol}---${eol}${body}`
+}
+
+/** 읽은 뒤 바뀌었는지: reportHash의 네 마디(에이전트 · 1절 · 5절 · 판정) 가운데 이 저장이 기대는 것만 본다. 에이전트의 보고가 사용자의 1 · 5절 저장을 막지 않는다 */
+export function sameZones(t: Task2, baseHash: string, zones: readonly number[]): void {
+  const now = t.v2.reportHash.split('.'); const base = baseHash.split('.')
+  if (zones.some((z) => base[z] !== now[z])) throw new ConflictError(tl('읽은 뒤 이 부분이 바뀌었습니다. 다시 읽고 저장해 주세요.', 'This part changed after you read it. Read it again, then save.'), t.v2.reportHash)
+}
+
+/** 1절 저장 · 「이대로 확인」(text 없음): plan-by: user로 잠그고 확인한 때를 적는다 */
+export function savePlan(wb: Workbench, id: string, body: z.output<typeof C.PlanBody>, now = new Date()): Task {
+  const t = mine(wb, id)
+  sameZones(t, body.baseHash, [1])
+  return edit(wb, t, (doc) => { doc.set('plan-by', 'user'); doc.set('plan-confirmed-at', stamp(now)) }, body.text === undefined ? undefined : { n: 1, text: body.text })
+}
+
+/** 5절 저장 */
+export function saveOpinion(wb: Workbench, id: string, body: z.output<typeof C.OpinionBody>): Task {
+  const t = mine(wb, id)
+  sameZones(t, body.baseHash, [2])
+  return edit(wb, t, () => undefined, { n: 5, text: body.text })
+}
+
+/** 완료 조건 확인: 주장이 없고 보고가 있는 작업만. 본 보고와 1절이 그대로일 때만 */
+export function confirmEnd(wb: Workbench, id: string, body: z.output<typeof C.EndConfirmBody>, now = new Date()): Task {
+  const t = mine(wb, id)
+  if (t.v2.closed) throw closed()
+  if (t.v2.claims.length) throw new WorkbenchError(409, tl('주장이 있는 작업은 주장마다 판정합니다.', 'A task with claims is judged claim by claim.'))
+  if (!t.resultAt) throw new WorkbenchError(409, tl('아직 보고가 없는 작업입니다.', 'This task has no report yet.'))
+  sameZones(t, body.baseHash, [0, 1])
+  return edit(wb, t, (doc) => doc.set('end-confirmed-at', stamp(now)))
+}
+
+const closed = () => new WorkbenchError(409, tl('닫은 작업입니다. 먼저 다시 열어 주세요.', 'This task is closed. Reopen it first.'))
+
+/** 작업 멈추기 · 버리기 · 이대로 끝냄. 주장의 판정과 전달 못 한 의견은 건드리지 않는다 */
+export function closeTask(wb: Workbench, id: string, body: z.output<typeof C.CloseBody>, now = new Date()): Task {
+  const t = mine(wb, id)
+  if (t.v2.closed) throw new WorkbenchError(409, tl('이미 닫은 작업입니다.', 'This task is already closed.'))
+  const note = body.note?.trim()
+  return edit(wb, t, (doc) => doc.set('closed', doc.createNode({ kind: body.kind, at: stamp(now), ...(note ? { note } : {}) }, { flow: true })))
+}
+
+export function reopenTask(wb: Workbench, id: string): Task {
+  const t = mine(wb, id)
+  if (!t.v2.closed) throw new WorkbenchError(409, tl('닫지 않은 작업입니다.', 'This task is not closed.'))
+  return edit(wb, t, (doc) => { doc.delete('closed') })
+}
+
+/** 주장 하나의 머리말 칸을 고친다. 다른 주장과 모르는 하위 칸은 그대로 */
+function editClaim(doc: YAML.Document, id: string, change: (claim: Rec) => void): void {
+  const front: unknown = doc.toJS()
+  const list: unknown[] = isRec(front) && Array.isArray(front.claims) ? front.claims : []
+  const i = list.findIndex((c) => isRec(c) && c.id === id)
+  const claim = list[i]
+  if (!isRec(claim)) throw new WorkbenchError(404, tl(`없는 주장: ${id}`, `No such claim: ${id}`))
+  change(claim)
+  const node = doc.createNode(claim)
+  // 지문 항목은 한 줄에 하나
+  for (const key of ['items', 'more']) {
+    const items = YAML.isMap(node) ? node.getIn(['mark', key], true) : undefined
+    if (YAML.isSeq(items)) for (const it of items.items) if (YAML.isMap(it)) it.flow = true
+  }
+  doc.setIn(['claims', i], node)
+}
+
+const claimOf = (t: Task2, cid: string) => {
+  const claim = t.v2.claims.find((c) => c.id === cid)
+  if (!claim) throw new WorkbenchError(404, tl(`없는 주장: ${cid}`, `No such claim: ${cid}`))
+  return claim
+}
+
+/**
+ * 주장 하나의 판정. 화면이 본 지문(seen)과 지금 지문이 다르면 409이고 아무것도 쓰지 않는다.
+ * 해시하는 동안(큰 파일은 오래 걸린다) 그 주장 · 근거가 바뀌어도 409다. 다른 주장이나 절의 보고는 판정을 막지 않는다.
+ */
+export async function judgeClaim(wb: Workbench, library: string | undefined, id: string, cid: string, body: z.output<typeof C.VerdictBody>, clock = () => new Date()): Promise<Task> {
+  const plan = () => {
+    const t = mine(wb, id)
+    if (t.v2.closed) throw closed()
+    return { t, plans: planClaims(wb, id, [claimOf(t, cid)], library, true) }
+  }
+  const reason = body.reason?.trim()
+  if (body.verdict === 'send-back' && !reason) throw new WorkbenchError(400, tl('의견을 적어 주세요.', 'Write your comment.'))
+  const first = plan()
+  const [print] = await takePrints(first.plans, true)
+  if (!print) throw new WorkbenchError(404, tl(`없는 주장: ${cid}`, `No such claim: ${cid}`))
+  const moved = () => new ConflictError(tl('읽은 뒤 주장이나 근거가 바뀌었습니다. 다시 읽고 판정해 주세요.', 'The claim or its evidence changed after you read it. Read it again, then judge.'), print.seen)
+  if (print.seen !== body.seen) throw moved()
+  const tracked = await trackedPaths(wb.codeRepo, filePaths(print))
+  // 여기부터 동기: 해시하는 동안 바뀐 것이 없는지 보고 바로 쓴다
+  const last = plan()
+  if (JSON.stringify(last.plans) !== JSON.stringify(first.plans) || !unmoved(print)) throw moved()
+  const at = stamp(clock())
+  return edit(wb, last.t, (doc) => editClaim(doc, cid, (claim) => {
+    if (claim.verdict) lowerVerdict(claim, 'rejudge', at)
+    claim.verdict = body.verdict
+    if (reason) claim.reason = reason; else delete claim.reason
+    claim['judged-at'] = at
+    delete claim['sent-at']
+    claim.mark = markOf(print, tracked, at)
+  }))
+}
+
+/** 열 때의 비교: 주장마다 지금 지문(판정 요청에 싣는다)과, 승인한 주장은 판정 때와 견준 결과. 파일은 쓰지 않는다. done = the files this request already hashed (taskMarks.ts Prints) */
+export async function readMarks(wb: Workbench, library: string | undefined, id: string, done?: Prints): Promise<Omit<TaskMarks, 'delivery'>> {
+  const t = readFormat2(wb, id)
+  const prints = await takePrints(planClaims(wb, id, t.v2.claims, library), false, done)
+  const claims = t.v2.claims.flatMap((c, i) => { const p = prints[i]; return p ? [compareMark(wb, c, p)] : [] })
+  const results = Object.fromEntries(claims.flatMap((c) => (c.result ? [[c.id, c.result]] : [])))
+  return { hash: t.hash, status: taskStatus({ ...t.v2, resultAt: t.resultAt }, results), claims }
+}
+
+/** 담당 대화에 넣은 의견에 sent-at을 적는다 (넣는 데 성공한 뒤에만 부른다). 부르는 쪽이 읽은 때와 사이에 await가 없어야 한다 */
+export function markSent(wb: Workbench, id: string, claimIds: readonly string[], now = new Date()): Task {
+  return edit(wb, mine(wb, id), (doc) => { for (const cid of claimIds) editClaim(doc, cid, (claim) => { claim['sent-at'] = stamp(now) }) })
+}

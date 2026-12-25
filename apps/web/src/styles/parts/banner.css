@@ -8,7 +8,7 @@
 .notice-banner-more { grid-column: 2; color: var(--text-3); font-size: var(--fs-xs); }
 .notice-banner-x { flex: none; margin: var(--sp-1); }
 /* 같은 대화 · 항목에서 더 온 것: 뒤에 한 장이 비친다 (맥 알림의 겹침) */
-.notice-banner.stacked { margin-bottom: 5px; }
+.notice-banner.stacked { margin-bottom: var(--sp-1); }
 .notice-banner.stacked::after { content: ''; position: absolute; left: var(--sp-2); right: var(--sp-2); bottom: -6px; height: 6px; background: var(--bg); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--r-md) var(--r-md); }
 .notice-banner.gone { animation: notice-banner-out .18s ease-in forwards; }
 .notice-banner.swiped { animation: notice-banner-swipe .18s ease-in forwards; }

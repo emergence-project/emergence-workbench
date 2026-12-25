@@ -3,7 +3,7 @@ import { conceptsApi, type ConceptTableRow } from './api'
 import { t } from './i18n'
 import { FindBox } from './parts/FindBox'
 import { Group } from './PaperFind'
-import { pushRecent } from './ConceptNotes'
+import { pushRecent } from './conceptRecent'
 import { go } from './router'
 import { shortSubject } from './knowledgeRecent'
 

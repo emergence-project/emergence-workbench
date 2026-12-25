@@ -10,8 +10,8 @@
 .todo-sec-h { font-size: var(--fs-sm); font-weight: var(--fw-title); margin: var(--sp-2) 0 6px; }
 .todo-sec-h .muted { font-weight: var(--fw-normal); font-size: var(--fs-xs); margin-left: 6px; }
 .task-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-lg); }
-.task-table th { text-align: left; color: var(--text-3); font-weight: var(--fw-strong); padding: 5px var(--sp-2); background: var(--bg-sunken); white-space: nowrap; }
-.task-table td { padding: 5px var(--sp-2); border-top: 1px solid var(--line); vertical-align: top; max-width: 360px; overflow: hidden; text-overflow: ellipsis; display: table-cell; }
+.task-table th { text-align: left; color: var(--text-3); font-weight: var(--fw-strong); padding: var(--sp-1) var(--sp-2); background: var(--bg-sunken); white-space: nowrap; }
+.task-table td { padding: var(--sp-1) var(--sp-2); border-top: 1px solid var(--line); vertical-align: top; max-width: 360px; overflow: hidden; text-overflow: ellipsis; display: table-cell; }
 .review-group { font-size: var(--fs-sm); margin: 2px 0; }
 .review-group summary { cursor: pointer; }
 .review-group ul { margin: var(--sp-1) 0 6px; padding-left: 18px; }
@@ -23,8 +23,7 @@
 .work-page > form { margin: var(--sp-3) 0; }
 .work-log { margin-top: var(--sp-5); padding-top: var(--sp-4); border-top: 1px solid var(--line); }
 
-/* 첫 화면 작업 패널에서 누른 할 일을 잠깐 표시 (10/7 15:31) */
-.memo-item.flash { animation: todo-flash 1.6s ease-out; }
+/* 첫 화면 「할 일」 위젯에서 누른 할 일을 잠깐 표시 (10/7 15:31) */
 @keyframes todo-flash { from { background: var(--hl-bg); } to { background: var(--bg); } }
 /* 기록 탭 맨 위 한 줄: 안 올린 기록 · 지금 올리기, 올리기 실패 (10/19 안 B, RecordsPublish.tsx) */
 .records-publish-error, .records-publish-pending { flex: none; display: flex; gap: var(--sp-2); align-items: baseline; padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--line); font-size: var(--fs-sm); color: var(--text-2); }

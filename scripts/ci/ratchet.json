@@ -72,7 +72,6 @@
     "apps/server/src/todos.ts": 1,
     "apps/server/src/topics.ts": 17,
     "apps/server/src/workbench.ts": 3,
-    "apps/web/src/about/feedback/leaving-feedback.tsx": 1,
     "apps/web/src/about/knowledge/organizing-rules.tsx": 1,
     "apps/web/src/about/knowledge/where-they-live.tsx": 1,
     "apps/web/src/AddNotesDialog.tsx": 1,

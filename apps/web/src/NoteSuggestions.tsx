@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { EditSuggestion } from './api'
-import { useConceptRender } from './ConceptNotes'
+import { useConceptRender } from './conceptRender'
 import { useAgentEdits } from './projectQueries'
 import { LIBRARY_SCOPE, SuggestionCard } from './SuggestionReview'
 import { useRightMode } from './noteScreen'
@@ -123,7 +123,7 @@ function PlacedSuggestions({ list, doc, body }: { list: EditSuggestion[]; doc: R
     const press = (e: MouseEvent) => {
       const hit = e.target instanceof Element ? e.target : null
       const mark = hit?.closest<HTMLElement>('[data-ns-id]')
-      if (!hit || !mark || !el.contains(mark) || hit.closest('a, button, .ob-link, .ob-cite, [data-record-id]')) return
+      if (!hit || !mark || !el.contains(mark) || hit.closest('a, button, .ob-link, .ob-cite, .ob-output, .ob-file, [data-record-id]')) return
       if (window.getSelection()?.isCollapsed === false) return
       openSuggestionReview(mark.dataset.nsId!)
     }

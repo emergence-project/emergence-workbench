@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Icon } from './icons'
 import { FigureUrlPreview } from './FigurePreview'
 import { t } from './i18n'
 import { store } from './store'
+import { PillBar, type PillComment } from './parts/PillBar'
 import { Segmented } from './parts/Segmented'
+import { stepZoom, ZOOM_MAX, ZOOM_MIN } from './viewZoom'
 import { IconButton, TextButton } from './parts/Button'
 
 /**
@@ -13,7 +15,10 @@ import { IconButton, TextButton } from './parts/Button'
  * 새 창은 작은 그림 아래 「html 새 창에서 열기 ↗」로만 연다: 칸 안에서 html을 그대로 누를 수 있어 크게 본 창에는 두지 않는다 (11/23 피드백).
  * tab: 위 줄의 짧은 이름(전 · 후 · 시안 이름). 하나라도 있으면 이름 대신 고르는 줄을 보인다
  */
-export interface GalleryPicture { src: string; label: string; alt: string; pdf?: boolean; figure?: string; fit?: boolean; html?: string; tab?: string }
+export interface GalleryPicture { src: string; label: string; alt: string; pdf?: boolean; figure?: string; fit?: boolean; html?: string; tab?: string; /** 에이전트가 읽을 경로 (그림 + 대화, PictureChat) */ path?: string; /** 대화에서 연 것이 있는 프로젝트 (chatOpen.tsx) */ rid?: string; /** 작업물이면 그 id */ output?: string; /** 그림 · PDF가 아닌 저장소 파일 */ file?: true }
+
+/** 그림이 아닌 본문 (작업물 · 파일, ChatItemBody.tsx): 스스로 스크롤한다. zoom이 없으면 확대 단추를, bar가 false면 막대를 뺀다 */
+export interface GalleryOwn { body(zoom: number): ReactNode; zoom: boolean; bar: boolean }
 
 /** 오른쪽 칸(foot)을 접을 수 있게 할 때: count는 접은 띠에 적을 글 수. 접은 뒤 늘면 띠에 점이 붙는다 */
 export interface GalleryFold { count: number }
@@ -30,7 +35,10 @@ export const foldedAtStart = () => store.get(FOLD_KEY, false, (v) => v === true 
 /** foot: 지금 그림 오른쪽에 둘 것 (피드백 전후 그림 · 시안의 대화와 답 칸, FeedbackViewer.tsx · 대화 시안의 지시 칸, Mockups.tsx).
  * 11/23 피드백 "논의는 오른쪽에 그림은 왼쪽": 아래에 두면 큰 그림이 글칸을 덮었다.
  * fold가 있으면 위 줄 단추로 그 칸을 접어 그림을 넓게 본다 (11/23 피드백 "대화영역을 접을 수도"): 접으면 오른쪽 끝에 말풍선과 글 수만 남고, 접은 상태는 기억한다 */
-export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, fold }: { pictures: GalleryPicture[]; start: number; onClose(): void; onOpenFigure?(id: string): void; foot?(p: GalleryPicture): ReactNode; fold?: GalleryFold }) {
+/** 그림 위에는 알약 막대가 있다 (명세 122): 확대/축소는 늘, 「댓글」(comment)은 받는 곳이 있을 때만.
+ * 오른쪽 칸(foot)이 있으면 위 줄도 둘로 나뉜다 (12/23): 그림 쪽(이름 · tools)과 대화 쪽(「대화」 · 접기 · 닫기). 위 줄 아래와 두 칸 사이에 경계선이 있다.
+ * layer: 그림 위에 겹칠 것 (댓글의 자리, PictureChat). tools: 위 줄 닫기 앞에 둘 단추 (대화 속 파일의 「파일 탭에서 열기」) */
+export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, fold, layer, tools, comment, own, onShow }: { pictures: GalleryPicture[]; start: number; onClose(): void; onOpenFigure?(id: string): void; foot?(p: GalleryPicture): ReactNode; fold?: GalleryFold; layer?(p: GalleryPicture): ReactNode; own?(p: GalleryPicture): GalleryOwn | undefined; /** 보이는 것이 바뀔 때 */ onShow?(p: GalleryPicture): void; tools?(p: GalleryPicture): ReactNode; comment?: PillComment }) {
   const [kept, setAt] = useState(start)
   const [folded, setFoldedState] = useState(() => !!fold && foldedAtStart())
   // 접을 때의 글 수: 그 뒤 새 글이 오면 띠에 점
@@ -47,6 +55,8 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
   const step = (d: number) => { setAt((k) => (Math.min(k, n - 1) + d + n) % n) }
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
+      // 창 안 입력란이 이미 쓴 키 (Esc로 메뉴 닫기 · 에이전트 멈추기, PictureChat)
+      if (e.defaultPrevented) return
       // 아래 글칸(foot의 논의)에 적는 중이면 ← →는 글 안에서 움직인다
       const paging = n > 1 && !(e.target instanceof HTMLElement && e.target.closest('textarea, input'))
       if (e.key === 'Escape') onClose()
@@ -59,9 +69,14 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
     return () => window.removeEventListener('keydown', on)
   }, [n, onClose]) // eslint-disable-line react-hooks/exhaustive-deps
   const p = pictures[at]
+  const zoom = useMediaZoom(p?.html ?? p?.src ?? '')
+  const ownZoom = useOwnZoom(p?.src ?? '')
+  useEffect(() => { if (p) onShow?.(p) }, [p?.src]) // eslint-disable-line react-hooks/exhaustive-deps -- 넘길 때만
   if (!p) return null
+  const mine = own?.(p)
   const fresh = folded && !!fold && fold.count > seen.current
   const foldTip = folded ? t('대화 펼치기', 'Show conversation') : t('대화 접기', 'Hide conversation')
+  const close = <IconButton type="button" data-tip={t('닫기 (Esc)', 'Close (Esc)')} aria-label={t('닫기', 'Close')} onClick={onClose}>{Icon.x}</IconButton>
   return (
     <div className="overlay gallery" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className={`gallery-box${foot ? ' with-foot' : ''}${foot && folded ? ' folded' : ''}`} role="dialog" aria-modal="true" aria-label={p.alt} data-ui="그림 크게 보기">
@@ -73,14 +88,26 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
               </Segmented>
             )
             : <span className="gallery-label">{p.label}{n > 1 && <span className="muted"> {at + 1}/{n}</span>}</span>}
+          {tools?.(p)}
           {p.figure && onOpenFigure && <TextButton type="button" className="gallery-open" data-ui="작업물 화면에서 열기" onClick={() => onOpenFigure(p.figure!)}>{t('작업물 화면에서 열기', 'Open in Outputs')}</TextButton>}
-          {foot && fold && <IconButton type="button" on={!folded} className="gallery-fold" data-ui="크게 보기 대화 접기" aria-pressed={!folded} data-tip={foldTip} aria-label={foldTip} onClick={() => setFolded(!folded)}>{Icon.panelRight}</IconButton>}
-          <IconButton type="button" data-tip={t('닫기 (Esc)', 'Close (Esc)')} aria-label={t('닫기', 'Close')} onClick={onClose}>{Icon.x}</IconButton>
+          {!foot && close}
         </div>
+        {foot && (
+          <div className="gallery-head gallery-head-side">
+            {!folded && <b className="gallery-label">{t('대화', 'Conversation')}</b>}
+            {fold && <IconButton type="button" on={!folded} className="gallery-fold" data-ui="크게 보기 대화 접기" aria-pressed={!folded} data-tip={foldTip} aria-label={foldTip} onClick={() => setFolded(!folded)}>{Icon.panelRight}</IconButton>}
+            {close}
+          </div>
+        )}
+        <div className="gallery-view">
+        {mine?.bar !== false && <PillBar comment={comment} zoom={!mine ? zoom.pill : mine.zoom ? ownZoom.pill : undefined} />}
         <div className="gallery-body">
           {n > 1 && <IconButton type="button" className="gallery-nav prev" data-tip={t('이전 (←)', 'Previous (←)')} aria-label={t('이전 그림', 'Previous picture')} onClick={() => step(-1)}>{Icon.back}</IconButton>}
-          {p.html ? <HtmlFrame key={p.html} src={p.html} title={p.alt} /> : p.pdf ? <FigureUrlPreview url={p.src} pdf name={p.alt} className="gallery-pdf" /> : <img src={p.src} alt={p.alt} className={p.fit ? 'gallery-fit' : undefined} />}
+          {mine ? <div className={`gallery-own${n > 1 ? ' paged' : ''}`} data-ui="크게 보기 본문">{mine.body(ownZoom.z)}</div> : <div ref={zoom.scroll} className={`gallery-scroll${zoom.style ? ' gallery-zoomed' : ''}`}>
+            <div ref={zoom.media} className={`gallery-media${p.html || p.pdf || p.fit ? ' wide' : ''}`} style={zoom.style}>{media(p, zoom.z)}{layer?.(p)}</div>
+          </div>}
           {n > 1 && <IconButton type="button" className="gallery-nav next" data-tip={t('다음 (→)', 'Next (→)')} aria-label={t('다음 그림', 'Next picture')} onClick={() => step(1)}>{Icon.forward}</IconButton>}
+        </div>
         </div>
         {foot && (folded
           ? (
@@ -94,11 +121,62 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
   )
 }
 
+/** 스스로 그리는 본문의 확대: 배수만 넘긴다. 다른 것으로 넘기면 100%로 돌아온다 */
+function useOwnZoom(key: string) {
+  const [size, setSize] = useState({ key, z: 1 })
+  const z = size.key === key ? size.z : 1
+  return { z, pill: { label: `${Math.round(z * 100)}%`, canOut: z > ZOOM_MIN, canIn: z < ZOOM_MAX, onStep: (d: 1 | -1) => setSize({ key, z: stepZoom(z, d) }), onFit: () => setSize({ key, z: 1 }) } }
+}
+
+/**
+ * 크게 본 것의 확대: 100%는 창에 맞춘 크기다. 처음 키울 때 그 크기를 재어 두고 그 배수로 그린다. 다른 그림으로 넘기면 100%로 돌아온다.
+ * 키우면 보던 가운데를 그대로 가운데에 둔다
+ */
+function useMediaZoom(key: string) {
+  const [size, setSize] = useState({ key, z: 1, w: 0, h: 0 })
+  const scroll = useRef<HTMLDivElement>(null), media = useRef<HTMLDivElement>(null)
+  const center = useRef({ x: 0.5, y: 0.5 })
+  const now = size.key === key && size.w ? size : { key, z: 1, w: 0, h: 0 }
+  const to = (z: number) => {
+    const el = scroll.current, box = media.current
+    if (!el || !box) return
+    if (now.w) center.current = { x: (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth, y: (el.scrollTop + el.clientHeight / 2) / el.scrollHeight }
+    else center.current = { x: 0.5, y: 0.5 }
+    setSize({ key, z, ...(now.w ? { w: now.w, h: now.h } : fitted(box)) })
+  }
+  useLayoutEffect(() => {
+    const el = scroll.current
+    if (!el || !now.w) return
+    el.scrollLeft = center.current.x * el.scrollWidth - el.clientWidth / 2
+    el.scrollTop = center.current.y * el.scrollHeight - el.clientHeight / 2
+  }, [now.z, now.w])
+  const style: CSSProperties | undefined = now.w && now.z !== 1 ? { width: now.w * now.z, height: now.h * now.z } : undefined
+  return {
+    scroll, media, z: now.z, style,
+    pill: {
+      label: `${Math.round(now.z * 100)}%`, canOut: now.z > ZOOM_MIN, canIn: now.z < ZOOM_MAX, fitTip: t('창에 맞춤', 'Fit window'),
+      onStep: (d: 1 | -1) => to(stepZoom(now.z, d)), onFit: () => setSize({ key, z: 1, w: 0, h: 0 }),
+    },
+  }
+}
+
+/** 창에 맞춘 지금 크기. 그림은 칸 안에서 비율대로 줄어 있으니(object-fit) 보이는 크기로 잰다 */
+function fitted(box: HTMLElement): { w: number; h: number } {
+  const img = box.querySelector('img')
+  if (!img?.naturalWidth || !img.naturalHeight) return { w: box.offsetWidth, h: box.offsetHeight }
+  const k = Math.min(img.offsetWidth / img.naturalWidth, img.offsetHeight / img.naturalHeight)
+  return { w: img.naturalWidth * k, h: img.naturalHeight * k }
+}
+
+const media = (p: GalleryPicture, zoom: number) => p.html ? <HtmlFrame key={p.html} src={p.html} title={p.alt} zoom={zoom} />
+  : p.pdf ? <FigureUrlPreview key={zoom} url={p.src} pdf name={p.alt} className="gallery-pdf" />
+    : <img src={p.src} alt={p.alt} className={p.fit ? 'gallery-fit' : undefined} />
+
 /** 시안 html의 기준 폭: 시안은 1440 화면으로 그리므로, 칸이 더 좁으면 이 폭으로 그린 뒤 칸 폭에 맞춰 줄인다 */
 const HTML_W = 1440
 
 /** 크게 본 시안의 html: 출처 없는 틀(서버 머리와 같은 sandbox)에 띄워 그 안에서 스크롤 · 누르기가 된다 */
-function HtmlFrame({ src, title }: { src: string; title: string }) {
+function HtmlFrame({ src, title, zoom }: { src: string; title: string; zoom: number }) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   useEffect(() => {
@@ -108,12 +186,14 @@ function HtmlFrame({ src, title }: { src: string; title: string }) {
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  const s = size.w && size.w < HTML_W ? size.w / HTML_W : 1
+  // 키워도 쪽의 폭(레이아웃)은 그대로 두고 그린 것만 키운다
+  const w = Math.max(HTML_W, size.w / zoom)
+  const s = size.w / w
   return (
     <div ref={box} className="gallery-html" data-ui="시안 html">
       {size.w > 0 && (
         <iframe title={title} src={src} sandbox="allow-scripts allow-popups"
-          style={s < 1 ? { width: HTML_W, height: size.h / s, transform: `scale(${s})`, transformOrigin: '0 0' } : { width: '100%', height: '100%' }} />
+          style={{ width: w, height: size.h / s, transform: `scale(${s})`, transformOrigin: '0 0' }} />
       )}
     </div>
   )

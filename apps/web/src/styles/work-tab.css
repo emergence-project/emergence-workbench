@@ -1,7 +1,6 @@
 /* 작업 탭의 맡긴 일 (10/7 시안 v31): 브리핑 · 한 주 달력, 판단 카드, 맡긴 일 목록, 맡기기 창, 보고서 (WorkTasks.tsx · TaskReport.tsx) */
 
 .tk-props .turn { color: var(--s-blocked); }
-.tk-none { margin: 0; color: var(--text-3); }
 .tk-empty { padding: 0; margin: var(--sp-2) 0; }
 .tk-pad { padding: var(--sp-4); }
 .tk-actions .btn svg, .tk-prop .btn svg, .tk-next-own svg { stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -9,34 +8,6 @@
 .tk-actions .btn, .tk-prop .btn, .tk-next-own { display: inline-flex; align-items: center; gap: 6px; }
 
 /* 브리핑 한 줄과 한 주 달력: 하루에 셋까지, 나머지는 수. 날짜를 누르면 그날을 아래에 */
-.tk-week { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--sp-2); }
-.tk-brief { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); font-size: var(--fs-sm); color: var(--text-2); }
-.tk-brief b { font-weight: var(--fw-strong); }
-.tk-brief .turn b { color: var(--s-blocked); }
-.tk-brief .sp { flex: 1; }
-.tk-wk { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; background: var(--card-bg); }
-.tk-wd { min-height: 84px; min-width: 0; padding: 6px var(--sp-2); border-left: 1px solid var(--line); display: flex; flex-direction: column; align-items: stretch; gap: 3px; text-align: left; border-radius: 0; }
-.tk-wd:first-child { border-left: 0; }
-.tk-wd:hover { background: var(--bg-hover); }
-.tk-wd.is-today { background: var(--bg-sunken); }
-.tk-wd.future { background: var(--bg); }
-.tk-wd.on { background: var(--bg-hover); }
-.tk-wh { font-size: var(--fs-2xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tk-wh b { color: var(--text-2); font-weight: var(--fw-strong); }
-.tk-wd.is-today .tk-wh, .tk-wd.is-today .tk-wh b { color: var(--text); } /* 오늘은 진한 글자, 고른 날은 .on 바탕 */
-.tk-ev { display: flex; align-items: center; gap: 3px; font-size: var(--fs-2xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.tk-ev i, .tk-day-i i { font-style: normal; color: var(--text-3); flex: none; }
-.tk-ev .g, .tk-day-i .g, .tk-legend .g { margin: 0 2px 0 0; }
-.tk-ev.m-result { color: var(--s-blocked); }
-.tk-ev.m-due { color: var(--text); font-weight: var(--fw-medium); }
-.tk-ev-more { font-size: var(--fs-2xs); color: var(--text-3); }
-.tk-day { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card-bg); padding: var(--sp-2) var(--sp-3); }
-.tk-day-h { display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-sm); font-weight: var(--fw-strong); margin-bottom: var(--sp-1); }
-.tk-day-i { display: grid; grid-template-columns: 44px 14px minmax(0, 1fr) auto; gap: var(--sp-2); align-items: baseline; padding: 5px 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
-.tk-day-i:first-of-type { border-top: 0; }
-.tk-day-i .tm { color: var(--text-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
-.tk-day-i.m-result .tx { color: var(--s-blocked); }
-.tk-legend { font-size: var(--fs-2xs); color: var(--text-3); text-align: right; }
 
 /* 판단 카드: 접힌 줄 = 상태 점 · 제목 · 에이전트 · 시작 시각 · 작업 시간. 펼치면 결론 · 작업 내용, 아래 두 칸 */
 .tk { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card-bg); }
@@ -77,8 +48,6 @@
 .tk-actions { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; }
 .tk-actions .sp { flex: 1; }
 .tk-more { position: relative; display: inline-flex; }
-.tk-menu { right: 0; top: calc(100% + 4px); min-width: 160px; }
-.tk-menu .g { margin: 0; }
 .tk-return { display: flex; gap: var(--sp-2); align-items: center; }
 .tk-return input { flex: 1; min-width: 0; height: var(--input-h); border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 0 var(--sp-2); background: var(--bg); font-size: var(--fs-sm); color: var(--text); }
 /* 좁은 패널(두 패널 · 사이드바)에서 접는다: 창 폭이 아니라 패널 폭(.ws-body · .ws-slot 컨테이너)을 본다 */
@@ -112,6 +81,8 @@
 .tk-props { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px var(--sp-4); margin: var(--sp-1) 0 var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); font-size: var(--fs-sm); }
 .tk-props dt { color: var(--text-3); }
 .tk-props dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+/* 맡긴 글의 줄바꿈을 그대로 보인다 */
+.tk-task { white-space: pre-line; }
 .tk-props .g { margin: 0 2px 0 0; }
 .tk-props .mono { font-size: var(--fs-xs); }
 .tk-pass { font-weight: var(--fw-strong); }
@@ -154,7 +125,7 @@
 .tk-next-row .n { color: var(--text-3); font-size: var(--fs-xs); }
 .tk-next-row .c { font-size: var(--fs-xs); color: var(--text-3); }
 .tk-next-act { display: inline-flex; gap: 2px; }
-.tk-next-own { align-self: flex-start; border: 1px dashed var(--line-strong); border-radius: var(--r-sm); padding: 5px var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); }
+.tk-next-own { align-self: flex-start; border: 1px dashed var(--line-strong); border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); }
 .tk-next-own:hover { background: var(--bg-hover); color: var(--text); }
 .tk-fold { font-size: var(--fs-sm); color: var(--text-2); margin-top: var(--sp-1); }
 .tk-fold summary { cursor: pointer; }
@@ -168,18 +139,7 @@
 .work-log { margin-top: var(--sp-4); }
 .work-log > summary { cursor: pointer; }
 /* 하루 칸 머리 (11/21 사용자 "조금 더 이쁘게, 오늘은 글 없이 강조만"): 요일은 작고 옅게, 날짜는 숫자만 크게(주의 첫 칸과 1일만 월/일), 오늘은 숫자를 진한 동그라미에 */
-.tk-wh { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-1); white-space: nowrap; overflow: visible; min-height: 24px; margin-bottom: 2px; }
-.tk-wn { font-size: var(--fs-2xs); color: var(--text-3); }
-.tk-wh b { font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-2); font-variant-numeric: tabular-nums; min-width: 24px; height: 24px; padding: 0 6px; box-sizing: border-box; display: inline-grid; place-items: center; border-radius: var(--r-pill); }
-.tk-wd.future .tk-wh b { color: var(--text-3); font-weight: var(--fw-normal); }
-.tk-wd.is-today { background: var(--card-bg); }
-.tk-wd.is-today .tk-wn { color: var(--text); font-weight: var(--fw-strong); }
-.tk-wd.is-today .tk-wh b { background: var(--text); color: var(--bg); }
-.tk-wd.on { background: var(--bg-hover); }
 @media (max-width: 600px) {
-  .tk-wd { padding: 6px 2px; }
-  .tk-wh { flex-direction: column; gap: 2px; }
-  .tk-wh b { padding: 0 3px; font-size: var(--fs-xs); }
 }
 /* 맡긴 일 보고서의 정보 칸 (11/30 8c, TaskInfo.tsx): 기본정보 · 보고서 절은 공통 모양(parts/doc-info.css), 파일 경로만 작게 */
 .task-info code { font-size: var(--fs-xs); overflow-wrap: anywhere; }

@@ -31,11 +31,11 @@
 .pb-sum-hint { margin-left: var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); }
 
 /* 문제 열기: 이름 | 내용 두 칸. 이름 아래 작은 글은 누가 쓰는 줄인지 */
-.pb-gate-list, .pb-facts { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: var(--sp-2) var(--sp-4); margin: 0; font-size: var(--fs-sm); }
+.pb-gate-list { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: var(--sp-2) var(--sp-4); margin: 0; font-size: var(--fs-sm); }
 .pb-gate-list { padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); }
-.pb-gate-list dt, .pb-facts dt { color: var(--text-2); }
+.pb-gate-list dt { color: var(--text-2); }
 .pb-gate-list dt small { display: block; font-size: var(--fs-2xs); color: var(--text-3); }
-.pb-gate-list dd, .pb-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.pb-gate-list dd { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .pb-lit { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; white-space: normal; }
 .pb-lit li { display: flex; align-items: baseline; gap: var(--sp-2); }
 .pb-lit .icon-btn { margin-left: auto; align-self: center; flex: none; }
@@ -46,14 +46,10 @@
 .pb-lessons b { font-weight: var(--fw-strong); }
 .pb-reopen { display: inline-flex; align-items: baseline; gap: var(--sp-1); margin-left: var(--sp-3); color: var(--text-3); }
 
-/* 방향 보고: 사용자 차례 (주황 점 하나) */
+/* 결정하지 않은 방향 보고: 읽기만 한다 */
 .pb-decision { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line-strong); border-radius: var(--r-lg); }
 .pb-msg { margin: 0; font-size: var(--fs-sm); color: var(--text-2); }
 .pb-msg span { display: inline-block; min-width: 5.5em; color: var(--text-3); }
-.pb-decide { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
-.pb-note { flex: 1; min-width: 180px; height: var(--input-h); padding: 0 var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); font-size: var(--fs-sm); color: var(--text); }
-.pb-newlimit { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
-.pb-newlimit input { width: 4em; height: var(--input-h); padding: 0 var(--sp-1); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); font-size: var(--fs-sm); color: var(--text); }
 .pb-past { padding: var(--sp-2) 0; border-top: 1px solid var(--line); }
 .pb-past-d { margin: var(--sp-1) 0 0; font-size: var(--fs-sm); color: var(--text-2); }
 
@@ -70,13 +66,10 @@
 /* 줄 끝 태그(다음 · 승인 · 판정 후 변경)는 한 묶음: 둘이 함께 와도 아래 줄로 떨어지지 않는다 */
 .pb-tags { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-1); }
 .pb-tags .tag { margin: 0; }
-.pb-move { display: inline-flex; flex: none; }
 .pb-sub { padding: 0 var(--sp-1) 6px calc(5.5em + 2.2em + 2 * var(--sp-2) + var(--sp-1)); font-size: var(--fs-xs); color: var(--text-3); overflow-wrap: anywhere; }
 .pb-detail { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-1) var(--sp-1) var(--sp-3) calc(5.5em + var(--sp-2) + var(--sp-1)); }
 .pb-files { display: flex; flex-direction: column; gap: 2px; }
 .pb-files code { font-size: var(--fs-xs); }
-.pb-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); }
-.pb-acts .sp { flex: 1; }
 /* 단계 띠: 제안 › 작업 › 판정을 같은 폭 세 칸으로. 이름 아래에 누가 · 언제. 지난 단계 회색 점, 지금 단계 상태 색 점, 남은 단계 옅은 점. 단계 사이는 가는 선 */
 .pb-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-1) var(--sp-2); margin: 0; padding: 0; list-style: none; font-size: var(--fs-xs); color: var(--text-2); }
 .pb-step { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--sp-1); align-items: center; align-content: start; }
@@ -91,31 +84,17 @@
 .pb-files .error-text, .pb-files .muted { font-size: var(--fs-xs); }
 /* 판정 내용: 보고와 가는 선으로 나눈다 */
 .pb-verdict { padding-top: var(--sp-2); border-top: 1px solid var(--line); }
-.pb-add { display: flex; align-items: center; gap: var(--sp-2); }
-.pb-add input { flex: 1; min-width: 0; height: var(--input-h); padding: 0 var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); font-size: var(--fs-sm); color: var(--text); }
 
-.pb-err { margin-right: auto; }
-.pb-limit input { width: 6em; }
 @media (max-width: 760px) {
   .pb-node-main { grid-template-columns: auto auto minmax(0, 1fr) auto; }
   .pb-sub, .pb-detail { padding-left: var(--sp-4); }
-  .pb-gate-list, .pb-facts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-  .pb-gate-list dd, .pb-facts dd { margin-bottom: var(--sp-2); }
+  .pb-gate-list { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .pb-gate-list dd { margin-bottom: var(--sp-2); }
 }
-/* 판정 후 변경 (11/11): 성립으로 판정한 뒤 파일이 바뀐 시도. 사용자가 볼 것이라 주황 점 */
+/* 판정 후 변경 (11/11): 성립으로 판정한 뒤 파일이 바뀐 시도. 흐름은 읽기만 해서 점을 두지 않는다 */
 .pb-stale { display: inline-flex; align-items: center; gap: var(--sp-1); white-space: nowrap; }
 .pb-pointer { margin-left: var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); }
 .pb-stale-file { display: inline-flex; align-items: center; gap: var(--sp-1); margin-left: var(--sp-2); font-size: var(--fs-xs); color: var(--text-2); }
-.pb-test { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
-.pb-test-cmd { min-width: 0; font-size: var(--fs-xs); overflow-wrap: anywhere; }
-/* 판정 창 (11/11 정돈): 판정할 시도를 옅은 상자로, 칸 이름은 짧게, 선택 칸은 이름 옆 옅은 글 */
-.pb-judged { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--bg-sunken); font-size: var(--fs-sm); }
-.pb-judged p { margin: 0; overflow-wrap: anywhere; }
-.pb-judged-head b { margin-right: var(--sp-2); font-weight: var(--fw-strong); }
-.pb-judged-result { color: var(--text-2); }
-.pb-group { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0; padding: var(--sp-2) var(--sp-3) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); min-width: 0; }
-.pb-group legend { padding: 0 var(--sp-1); font-size: var(--fs-sm); color: var(--text-2); }
-.pb-field > span em, .pb-group legend em { margin-left: var(--sp-1); font-style: normal; font-size: var(--fs-xs); color: var(--text-3); }
 /* 주장 (11/11 "점 = 판단할 수 있는 주장과 근거"): 보고한 시도는 진술로 읽는다. 진술 뒤 태그는 질문의 어느 쪽 근거인지. 펼치면 주장을 근거 위에 가는 선으로 나눠 둔다 */
 .pb-side { margin: 0 0 0 var(--sp-2); white-space: nowrap; }
 .pb-accepted { white-space: nowrap; }
@@ -123,22 +102,9 @@
 .pb-steps.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .pb-returned { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); margin: 0; font-size: var(--fs-sm); color: var(--text-2); }
 .pb-returned span:last-child { color: var(--text); overflow-wrap: anywhere; }
-.pb-judged-head .pb-side { margin-left: var(--sp-2); }
 /* 닫은 흐름의 답: 제목 아래 한 줄. 답과, 사용자가 써 둔 그 답의 문장 */
 .pb-answer { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); margin: 0; font-size: var(--fs-md); overflow-wrap: anywhere; }
 .pb-answer b { font-weight: var(--fw-strong); white-space: nowrap; }
-/* 종료 창: 답을 고르면 그 답이 기대는 주장이 줄마다 나오고, 줄마다 승인 · 수정 · 기각 */
-.pb-close-msg, .pb-close-note, .pb-against { margin: 0; font-size: var(--fs-sm); color: var(--text-2); overflow-wrap: anywhere; }
-.pb-close-note, .pb-against { font-size: var(--fs-xs); color: var(--text-3); }
-.pb-basis { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: var(--r-md); }
-.pb-basis:empty { display: none; }
-.pb-basis li { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-top: 1px solid var(--line); }
-.pb-basis li:first-child { border-top: 0; }
-.pb-basis-claim { display: grid; grid-template-columns: 2.2em minmax(0, 1fr); gap: var(--sp-2); margin: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.pb-basis-claim b { font-weight: var(--fw-strong); }
-.pb-basis-claim small { display: block; font-size: var(--fs-xs); color: var(--text-3); }
-.pb-basis-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding-left: calc(2.2em + var(--sp-2)); }
-.pb-basis-act input { flex: 1; min-width: 160px; height: var(--input-h); padding: 0 var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); font-size: var(--fs-sm); color: var(--text); }
 /* 예외 기록: 접힌 한 줄. 펼치면 종류 태그 · 내용 · 누가 언제 어디서 */
 .pb-exc-list { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0 0 var(--sp-2); padding: 0; list-style: none; font-size: var(--fs-sm); }
 .pb-exc-list li { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); align-items: baseline; gap: 2px var(--sp-2); }
@@ -147,10 +113,8 @@
 .pb-exc-instead { display: block; color: var(--text-2); }
 .pb-exc-meta { grid-column: 2; min-width: 0; font-size: var(--fs-xs); color: var(--text-3); overflow-wrap: anywhere; }
 .pb-exc-meta .a { text-align: left; }
-.pb-exc-add { display: flex; }
 @media (max-width: 760px) {
   .pb-steps.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pb-basis-act { padding-left: 0; }
   .pb-exc-list li { grid-template-columns: minmax(0, 1fr); }
   .pb-exc-meta { grid-column: 1; }
 }
@@ -200,13 +164,6 @@
 
 /* 점 미리보기와 시도 화면 (11/12 사용자 의견 "메인 창에서는 미리보기, 자세히 볼 때 세부 창으로", ProblemAttempt.tsx).
    미리보기: 차트 아래 카드. 첫 줄은 목록의 시도 줄과 같은 칸에 「열기」, 아래는 두세 줄(길면 두 줄에서 줄인다) */
-.pb-peek { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); }
-.pb-peek-head { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-sm); }
-.pb-peek-head > * { flex: none; }
-.pb-peek-head .pb-method { flex: 1; font-weight: var(--fw-medium); }
-.pb-peek-head .btn, .pb-peek-head .pb-move { align-self: center; }
-.pb-peek-facts { font-size: var(--fs-xs); gap: var(--sp-1) var(--sp-4); }
-.pb-peek-facts dd { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
 .pb-peek-none { margin: 0; font-size: var(--fs-xs); color: var(--text-3); }
 /* 시도 화면: 돌아가는 링크(질문, 넘치면 …), 경로 차트(질문에서 이 시도까지와 바로 아래 시도), 이름, 전부 */
 .pb-crumb { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; font-size: var(--fs-sm); color: var(--text-3); }
@@ -216,11 +173,6 @@
 .pb-attempt-title .pb-label { flex: none; }
 .pb-page > .pb-tags { justify-content: flex-start; }
 .pb-attempt-title .tag { margin-left: var(--sp-2); }
-@media (max-width: 760px) {
-  .pb-peek-head { flex-wrap: wrap; }
-  .pb-peek-head .pb-method { order: 9; flex-basis: 100%; }
-  .pb-peek-head .pb-label { margin-right: auto; }
-}
 
 /* 점 = 주장, 시도는 근거 (11/13, ProblemClaim.tsx). 주장은 번호 고리(차트의 점과 같은 모양), 시도는 글자라 한눈에 갈린다.
    목록에서 주장 줄은 조금 굵게, 그 주장을 겨눈 시도는 한 칸 들여 그 아래에 둔다 */
@@ -248,15 +200,5 @@
 /* 주장 화면: 진술 아래 한 줄(상태 · 태그 · 누가 언제) */
 .pb-meta .pb-tags { justify-content: flex-start; }
 .pb-meta .pb-state { color: var(--text-2); }
-/* 판정 창: 주장 아래에 판정할 시도 */
-.pb-judged-try { padding-top: var(--sp-1); border-top: 1px solid var(--line); }
-.pb-judged-try b { margin-right: var(--sp-2); font-weight: var(--fw-strong); }
-.pb-add .segmented { flex: none; }
-@media (max-width: 760px) {
-  .pb-add { flex-wrap: wrap; }
-  .pb-add input { flex-basis: 100%; }
-}
 .pb-ground-go:hover > span:last-child { text-decoration: underline; text-decoration-color: var(--text-3); }
 .pb-ground-go:focus-visible { background: var(--bg-hover); outline: none; border-radius: var(--r-sm); }
-/* 입력란 안에서 겨눌 곳 고르기 (질문 · 주장) */
-.pb-target { max-width: 14em; flex: none; }

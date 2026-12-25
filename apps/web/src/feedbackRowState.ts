@@ -1,4 +1,4 @@
-import { centralConfirmation, isCentralAsk } from '@rw/core'
+import { centralConfirmation, isCentralAsk, partlyDone } from '@rw/core'
 import type { FeedbackItem } from './api'
 import { resultOf } from './feedbackAnswerKind'
 import { stateOf, userTurn } from './feedbackBuckets'
@@ -7,16 +7,16 @@ import { turnRank, typeKey } from './feedbackListFilter'
 /**
  * 피드백 표의 상태 칸과 펼친 보고서의 단계 줄 (12/2 사용자 결정 「이대로 만들기」, 시안 feedback-redesign 2 · 3절).
  * 상태는 「내가 할 일」을 말한다. 차례 계산(core feedback-buckets.ts)은 그대로 쓰고 이름만 붙인다.
- * - 사용자 차례(주황 점): 진행 승인(계획: 동의 · 확인 필요 · 보류) · 반영 확인(반영, 뒤에 #PR) · 답 확인(답변 · 거절 · 나중에) · 답 필요(물음이 붙은 답변, 중앙 대화의 확인 물음)
+ * - 사용자 차례(주황 점): 진행 승인(계획: 동의 · 확인 필요 · 보류) · 일부 반영(반영했지만 완료 조건이 남음, 뒤에 통과한 수, 12/23) · 반영 확인(반영, 뒤에 #PR) · 답 확인(답변 · 거절 · 나중에) · 답 필요(물음이 붙은 답변, 중앙 대화의 확인 물음)
  * - 에이전트 차례(점 없이 흐림): 만드는 중(맡은 대화가 일하는 중) · 에이전트 차례
  * - 끝남
  */
-export type RowStateName = '진행 승인' | '반영 확인' | '답 확인' | '답 필요' | '만드는 중' | '에이전트 차례' | '끝남'
+export type RowStateName = '진행 승인' | '일부 반영' |'반영 확인' | '답 확인' | '답 필요' | '만드는 중' | '에이전트 차례' | '끝남'
 export interface RowState {
   state: RowStateName
   /** 사용자 차례인가 (주황 점) */
   mine: boolean
-  /** 상태 뒤의 흐린 덧말: 반영 확인의 #PR, 만드는 중의 PR #n */
+  /** 상태 뒤의 흐린 덧말: 일부 반영의 통과한 조건 수(7/9), 반영 확인의 #PR, 만드는 중의 PR #n */
   extra?: string
   /** 끝남이면 승인인지 중단인지 */
   stopped?: boolean
@@ -24,13 +24,15 @@ export interface RowState {
 /** 맡은 대화의 지금: 일하는 중인지와 그 PR 번호 */
 export interface ChatNow { running: boolean; pr?: number }
 
-export const ROW_STATES: RowStateName[] = ['진행 승인', '반영 확인', '답 확인', '답 필요', '만드는 중', '에이전트 차례', '끝남']
+export const ROW_STATES: RowStateName[] = ['진행 승인', '일부 반영', '반영 확인', '답 확인', '답 필요', '만드는 중', '에이전트 차례', '끝남']
 
 export function rowState(e: FeedbackItem, chat?: ChatNow, now = Date.now()): RowState {
   const turn = userTurn(e, now)
   const st = stateOf(e)
   if (turn) {
     if (isCentralAsk(e.status) || (st === '답변' && !!e.status?.ask)) return { state: '답 필요', mine: true }
+    const part = st === '반영' && partlyDone(e)
+    if (part) return { state: '일부 반영', mine: true, extra: `${part.met}/${part.total}` }
     if (turn === 'answer') return { state: '진행 승인', mine: true }
     if (st === '반영') {
       const pr = resultOf('반영', e.status?.note, e.status?.commit)
@@ -65,7 +67,7 @@ export function stageOf(e: FeedbackItem, row: RowState): Stage | null {
   if (!made && (typeKey(e) === '질문' || ['답변', '거절', '나중에'].includes(e.status?.state ?? ''))) return null
   if (row.state === '답 확인' || row.state === '답 필요') return row.state === '답 필요' ? { now: 0, mine: true } : null
   if (row.state === '진행 승인') return { now: 1, mine: true }
-  if (row.state === '반영 확인') return { now: 4, mine: true }
+  if (row.state === '반영 확인' || row.state === '일부 반영') return { now: 4, mine: true }
   if (row.state === '만드는 중') return { now: 2, mine: false }
   if (row.state === '끝남') return { now: 5, mine: false }
   // 에이전트 차례: 진행 · 반려를 받았으면 만드는 중, 그 밖(새 항목 · 논의 · 질문에 답하기)은 보고서.
@@ -76,14 +78,18 @@ export function stageOf(e: FeedbackItem, row: RowState): Stage | null {
 }
 
 /** 사용자 차례의 첫 줄 물음 (주황 굵게) */
-export const LEAD_ASK: Partial<Record<RowStateName, 'go' | 'check' | 'answer'>> = { '진행 승인': 'go', '반영 확인': 'check', '답 확인': 'check', '답 필요': 'answer' }
+export const LEAD_ASK: Partial<Record<RowStateName, 'go' | 'check' | 'answer'>> = { '진행 승인': 'go', '일부 반영': 'go', '반영 확인': 'check', '답 확인': 'check', '답 필요': 'answer' }
 
 /** 승인 한 번이면 닫히는 사용자 차례 (반영 확인 · 답 확인): 앱의 「확인만」 모양(옅은 고리 점, 주황 아닌 글자)으로 보인다 (11/23 결정 필요 · 확인만, 12/8 피드백) */
 export const confirmOnly = (row: RowState): boolean => row.state === '반영 확인' || row.state === '답 확인'
 
-/** 행동 줄의 주 버튼: 진행 승인 = 이대로 진행(진행), 반영 확인 · 답 확인 = 확인 · 닫기(승인). 그 밖은 없음 */
-export function primaryOf(row: RowState): '진행' | '승인' | null {
-  if (row.state === '진행 승인') return '진행'
+/**
+ * 행동 줄과 크게 본 창 위 줄의 주 버튼: 진행 승인 · 일부 반영 = 이대로 진행(진행), 반영 확인 · 답 확인 = 확인 · 닫기(승인). 그 밖은 없음.
+ * 일부 반영은 완료 조건이 남아 닫지 못하고, 진행하면 에이전트가 남은 것을 마저 한다 (12/23).
+ * talks(자동 처리를 켬): 답은 대화에서 하므로 답 필요에도 이대로 진행을 둔다 (12/23)
+ */
+export function primaryOf(row: RowState, talks = false): '진행' | '승인' | null {
+  if (row.state === '진행 승인' || row.state === '일부 반영' ||(talks && row.state === '답 필요')) return '진행'
   if (row.state === '반영 확인' || row.state === '답 확인') return '승인'
   return null
 }

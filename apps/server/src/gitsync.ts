@@ -1,7 +1,11 @@
+import { spawn } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
-import { git as gitAt } from './git.js'
+import { git as gitAt, gitIdentityEnv, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
+import { occupant } from './pathOccupant.js'
+import { withRepoLock } from './repoLock.js'
 import { syncCommands, syncChanges, workingChanges } from './gitSyncState.js'
 import type { RepoSync, RepoInfo } from '@rw/core/contract/research'
 export type { RepoSync, RepoInfo }
@@ -12,7 +16,7 @@ const lastFetch = new Map<string, { at: number; error?: string }>()
 
 const git = (root: string, ...args: string[]) => gitAt(root, args)
 
-const firstLine = (e: unknown) => String((e as { stderr?: string }).stderr || e).split('\n').find((l) => l.trim())?.trim() ?? t('알 수 없는 오류', 'Unknown error')
+const firstLine = (e: unknown) => String((e as { stderr?: string }).stderr || (e instanceof Error ? e.message : e)).split('\n').find((l) => l.trim())?.trim() ?? t('알 수 없는 오류', 'Unknown error')
 
 /**
  * 원격을 확인한다 (git fetch, 1분에 한 번까지. force면 바로). 작업 트리는 바꾸지 않는다.
@@ -197,7 +201,7 @@ export class SyncError extends Error {}
  * 원격의 새 커밋을 받아온다. 빨리 감기(fast-forward)만 한다:
  * 이 컴퓨터에만 있는 커밋이나 겹치는 파일이 있으면 멈춘다. 병합·리베이스·덮어쓰기는 하지 않는다.
  */
-export async function fastForward(root: string): Promise<RepoSync> {
+async function fastForwardUnlocked(root: string): Promise<RepoSync> {
   const s = await repoSync(root, { fetch: true, force: true })
   if (!s) throw new SyncError(t('GitHub 브랜치를 추적하는 git 저장소가 아닙니다', 'Not a git repository that tracks a GitHub branch'))
   if (s.fetchError) throw new SyncError(t(`GitHub를 확인하지 못했습니다: ${s.fetchError}`, `Could not check GitHub: ${s.fetchError}`))
@@ -219,10 +223,10 @@ export async function fastForward(root: string): Promise<RepoSync> {
  * 저절로 받기 (10/14 사용자 결정): 원격을 확인하고, 앱의 받기 버튼과 같은 조건(맥에만 있는 커밋 없음 · 겹치는 파일 없음)일 때만 빨리 감기로 받는다.
  * 받았으면 true. 받을 수 없거나 받을 것이 없으면 false (오류는 홈 카드가 그대로 보여 준다)
  */
-export async function autoPull(root: string): Promise<boolean> {
+async function autoPullUnlocked(root: string): Promise<boolean> {
   const s = await repoSync(root, { fetch: true })
   if (!s?.canUpdate || s.fetchError || s.defaultBranch) return false
-  try { await fastForward(root); return true } catch { return false }
+  try { await fastForwardUnlocked(root); return true } catch { return false }
 }
 
 /**
@@ -230,12 +234,12 @@ export async function autoPull(root: string): Promise<boolean> {
  * GitHub에만 새 커밋이 있으면 받기(fastForward와 같은 조건), 이 컴퓨터에만 커밋이 있으면 그 브랜치로 올린다.
  * 양쪽에 다 새 커밋이 있으면 합치지 않고 멈춘다. 커밋 안 한 변경은 커밋하지 않고 그대로 둔다
  */
-export async function syncNow(root: string): Promise<RepoSync> {
+async function syncNowUnlocked(root: string): Promise<RepoSync> {
   const s = await repoSync(root, { fetch: true, force: true })
   if (!s) throw new SyncError(t('GitHub 브랜치를 추적하는 git 저장소가 아닙니다', 'Not a git repository that tracks a GitHub branch'))
   if (s.fetchError) throw new SyncError(t(`GitHub를 확인하지 못했습니다: ${fetchProblem(s.fetchError)}`, `Could not check GitHub: ${fetchProblem(s.fetchError)}`))
   if (s.ahead > 0 && s.behind > 0) throw new SyncError(t(`이 컴퓨터에 커밋 ${s.ahead}개, GitHub에 새 커밋 ${s.behind}개가 따로 있어 합쳐야 합니다. 「합치기」를 눌러 주세요`, `This computer has ${s.ahead} commit(s) and GitHub has ${s.behind} new commit(s); they need merging. Press "Merge"`))
-  if (s.behind > 0) return fastForward(root)
+  if (s.behind > 0) return fastForwardUnlocked(root)
   if (s.ahead > 0) {
     const [remote, ...rest] = s.upstream.split('/')
     try { await git(root, 'push', '--quiet', remote!, `HEAD:refs/heads/${rest.join('/')}`) } catch (e) {
@@ -247,7 +251,7 @@ export async function syncNow(root: string): Promise<RepoSync> {
   return s
 }
 
-/** 합치기 전 HEAD를 남겨 두는 곳. 잘못 합쳤으면 터미널에서 git reset --hard refs/workbench/before-merge로 되돌린다 */
+/** 합치기 전 HEAD를 남겨 두는 곳. 잘못 합쳤으면 터미널에서 git reset --keep refs/workbench/before-merge로 되돌린다 (--hard는 커밋 안 한 글을 지운다) */
 export const BEFORE_MERGE_REF = 'refs/workbench/before-merge'
 
 const listFiles = (raw: string) => raw.split('\0').filter(Boolean)
@@ -261,13 +265,13 @@ const fileList = (files: string[]) => {
  * 저장소 줄의 「합치기」 (11/5 00:25 질문 · 진행): 이 컴퓨터와 GitHub 양쪽에 새 커밋이 있을 때.
  * 두 쪽이 서로 다른 파일만 고쳤으면 이 컴퓨터의 커밋을 GitHub 커밋 뒤로 옮기고(rebase) 올린다.
  * 같은 파일을 고쳤거나, 커밋 안 한 변경이 GitHub가 고친 파일에 있으면 아무것도 바꾸지 않고 그 파일을 알린다.
- * 커밋 안 한 다른 변경은 잠시 치웠다가 그대로 돌려놓는다(--autostash). 합치기 전 HEAD는 BEFORE_MERGE_REF에 남긴다
+ * 커밋 안 한 다른 변경은 치우지 않고 그 자리에 둔다(rebaseAside). 합치기 전 HEAD는 BEFORE_MERGE_REF에 남긴다
  */
-export async function mergeDiverged(root: string): Promise<RepoSync> {
+async function mergeDivergedUnlocked(root: string): Promise<RepoSync> {
   const s = await repoSync(root, { fetch: true, force: true })
   if (!s) throw new SyncError(t('GitHub 브랜치를 추적하는 git 저장소가 아닙니다', 'Not a git repository that tracks a GitHub branch'))
   if (s.fetchError) throw new SyncError(t(`GitHub를 확인하지 못했습니다: ${fetchProblem(s.fetchError)}`, `Could not check GitHub: ${fetchProblem(s.fetchError)}`))
-  if (!(s.ahead > 0 && s.behind > 0)) return syncNow(root)
+  if (!(s.ahead > 0 && s.behind > 0)) return syncNowUnlocked(root)
   const base = (await git(root, 'merge-base', 'HEAD', '@{upstream}')).trim()
   const changed = async (to: string) => new Set(listFiles(await git(root, 'diff', '--name-only', '--no-renames', '-z', base, to)))
   const [mine, theirs] = await Promise.all([changed('HEAD'), changed('@{upstream}')])
@@ -283,21 +287,17 @@ export async function mergeDiverged(root: string): Promise<RepoSync> {
     const f = fileList(touched)
     throw new SyncError(t(`커밋 안 한 변경이 GitHub가 고친 파일에 있어 합치지 않았습니다: ${f.ko}. 먼저 커밋해 주세요`, `Not merged because uncommitted changes touch files GitHub changed: ${f.en}. Commit them first`))
   }
-  await git(root, 'update-ref', BEFORE_MERGE_REF, 'HEAD')
-  try {
-    await gitAt(root, ['-c', 'rebase.autoStash=true', 'rebase', '--quiet', '--autostash', '@{upstream}'], { env: { GIT_EDITOR: 'true' } })
-  } catch (e) {
-    await git(root, 'rebase', '--abort').catch(() => '')
+  try { await rebaseAside(root, '@{upstream}', BEFORE_MERGE_REF) } catch (e) {
     throw new SyncError(t(`합치지 못해 그대로 두었습니다: ${firstLine(e)}`, `Could not merge, so nothing was changed: ${firstLine(e)}`))
   }
-  return syncNow(root)
+  return syncNowUnlocked(root)
 }
 
 /**
  * 「main으로 돌리기」: 연구 폴더가 기본 브랜치가 아닌 브랜치(에이전트의 claude/… 등)에 있으면 기본 브랜치로 돌린다.
  * 아무것도 잃지 않을 때만: 커밋 안 한 변경이 없고, 그 브랜치의 커밋이 모두 GitHub에 올라가 있을 때. 돌린 뒤 받을 것이 있으면 받는다
  */
-export async function switchToDefault(root: string): Promise<RepoSync> {
+async function switchToDefaultUnlocked(root: string): Promise<RepoSync> {
   const s = await repoSync(root, { fetch: true, force: true })
   if (!s?.defaultBranch) throw new SyncError(t('이미 기본 브랜치에 있습니다', 'Already on the default branch'))
   const main = s.defaultBranch
@@ -309,6 +309,99 @@ export async function switchToDefault(root: string): Promise<RepoSync> {
     throw new SyncError(t(`${main} 브랜치로 돌리지 못했습니다: ${firstLine(e)}`, `Could not switch to ${main}: ${firstLine(e)}`))
   }
   const after = await repoSync(root)
-  if (after?.canUpdate) { try { return await fastForward(root) } catch { /* 받기는 다음 동기화에서 */ } }
+  if (after?.canUpdate) { try { return await fastForwardUnlocked(root) } catch { /* 받기는 다음 동기화에서 */ } }
   return after ?? s
+}
+
+// 저장소를 바꾸는 동기화는 저장소 잠금 안에서 한다 (안정성 검토 #1): 기록 올리기(pathsync) · 앱 업데이트와 겹치면
+// index.lock에 부딪히거나 rebase 도중에 커밋이 끼어든다. 안쪽 함수끼리는 잠금 없는 판을 불러 스스로를 기다리지 않는다
+export const fastForward = (root: string): Promise<RepoSync> => withRepoLock(root, () => fastForwardUnlocked(root))
+export const autoPull = (root: string): Promise<boolean> => withRepoLock(root, () => autoPullUnlocked(root))
+export const syncNow = (root: string): Promise<RepoSync> => withRepoLock(root, () => syncNowUnlocked(root))
+export const mergeDiverged = (root: string): Promise<RepoSync> => withRepoLock(root, () => mergeDivergedUnlocked(root))
+export const switchToDefault = (root: string): Promise<RepoSync> => withRepoLock(root, () => switchToDefaultUnlocked(root))
+
+/** 작업 폴더를 통째로 꺼내거나 큰 파일을 쓸 수 있어 넉넉히 */
+const FAR = GIT_TIMEOUT.clone
+const list = (raw: string) => raw.split('\0').filter(Boolean)
+
+/**
+ * 이 컴퓨터의 커밋을 upstream 뒤로 옮긴다(rebase). 사용자의 작업 폴더에서는 rebase하지 않는다:
+ * --autostash는 커밋 안 한 글을 잠시 치우므로, 그 사이에 앱이 쓴 기록이 사라지거나 앞선 기록이 stash에만 남았다.
+ *
+ * 1. 임시 작업 폴더에서 rebase한다. 실패해도 사용자의 폴더 · 브랜치는 그대로다.
+ * 2. 브랜치를 잠근 채(그 사이 다른 커밋이 끼지 못하게) upstream이 바꾼 파일만 사용자의 폴더에 쓴다.
+ *    git이 그 파일마다 고친 것이 없는지 다시 보고, 하나라도 있으면 아무것도 쓰지 않고 거절한다.
+ *
+ * 멈추면 던지고, 그때는 아무것도 바뀌지 않았다. keepOld를 주면 옮기기 전 커밋을 그 ref에 남긴다.
+ */
+export async function rebaseAside(root: string, upstream: string, keepOld?: string): Promise<void> {
+  const git = (...args: string[]) => gitAt(root, args, { timeout: FAR })
+  const branch = await git('symbolic-ref', '--quiet', 'HEAD')
+  const old = await git('rev-parse', 'HEAD')
+  const up = await git('rev-parse', `${upstream}^{commit}`)
+  const next = await rebaseInTemp(root, old, up)
+
+  // 옮긴 결과는 파일마다 이 컴퓨터나 upstream 한쪽이 바꾼 것만 담아야 한다 (rebase는 합치기 커밋에서만 고친 내용을 버린다)
+  const base = await git('merge-base', old, up)
+  const changed = async (a: string, b: string, ...o: string[]) => list(await git('diff', '--name-only', '--no-renames', '-z', ...o, a, b))
+  const [mine, theirs] = await Promise.all([changed(base, old), changed(base, up)])
+  const stray = [...(await changed(old, next)).filter((f) => !theirs.includes(f)), ...(await changed(up, next)).filter((f) => !mine.includes(f))]
+  if (stray.length) throw new Error(t(`옮긴 커밋이 이 파일의 내용을 담지 못합니다: ${stray.slice(0, 5).join(', ')}`, `The moved commits would lose content in: ${stray.slice(0, 5).join(', ')}`))
+
+  await git('update-index', '-q', '--refresh').catch(() => '') // 고친 파일이 있으면 1로 끝난다. 시각만 바뀐 파일을 고친 것으로 보지 않게
+  await withRefs(root, [`update ${branch} ${next} ${old}`, ...(keepOld ? [`update ${keepOld} ${old}`] : [])], async () => {
+    if (await git('symbolic-ref', '--quiet', 'HEAD') !== branch) throw new Error(t('그 사이 다른 브랜치로 바뀌었습니다', 'The branch changed in the meantime'))
+    // read-tree는 고친 파일 · 새 파일은 덮지 않지만 무시하는(.gitignore) 파일은 덮는다: 그것만 여기서 본다
+    const inWay = [...new Set((await changed(old, next, '--diff-filter=A')).flatMap((f) => occupant(root, f) ?? []))]
+    const ignored = inWay.length ? list(await gitAt(root, ['check-ignore', '-z', '--stdin'], { input: inWay.join('\0') + '\0' }).catch(() => '')) : []
+    // 폴더가 파일로 바뀌면 그 안의 무시하는 파일까지 지운다: 폴더는 안을 본다
+    const dirs = inWay.filter((p) => fs.lstatSync(path.join(root, p), { throwIfNoEntry: false })?.isDirectory())
+    if (dirs.length) ignored.push(...list(await git('ls-files', '--others', '--ignored', '--exclude-standard', '-z', '--', ...dirs.map((p) => `:(top,literal,icase)${p}`))))
+    if (ignored.length) throw new Error(t(`받을 파일의 자리에 git이 무시하는 파일이 있습니다: ${ignored.slice(0, 5).join(', ')}`, `Files that git ignores are in the way: ${ignored.slice(0, 5).join(', ')}`))
+    await git('read-tree', '-m', '-u', old, next)
+  })
+}
+
+/** 임시 작업 폴더에서 old를 up 뒤로 옮긴 커밋. 임시 폴더는 늘 치운다 */
+async function rebaseInTemp(root: string, old: string, up: string): Promise<string> {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-rebase-'))
+  const dir = path.join(tmp, 'tree')
+  // 큰 파일(LFS)은 내려받지 않고 가리키는 글만 꺼낸다: 커밋을 옮기는 데는 그것이면 된다
+  const o = { timeout: FAR, env: { GIT_EDITOR: 'true', GIT_LFS_SKIP_SMUDGE: '1' } }
+  try {
+    // 새 작업 폴더를 꺼낼 때 도는 훅(post-checkout의 설치 등)은 부르지 않는다. rebase의 훅은 전처럼 돈다
+    await gitAt(root, ['-c', `core.hooksPath=${path.join(tmp, 'no-hooks')}`, 'worktree', 'add', '--quiet', '--detach', dir, old], o)
+    await gitAt(dir, ['-c', 'rebase.updateRefs=false', 'rebase', '--quiet', '--no-autostash', up], o)
+    return await gitAt(dir, ['rev-parse', 'HEAD'])
+  } finally {
+    await gitAt(root, ['worktree', 'remove', '--force', dir]).catch(() => undefined)
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+}
+
+/** ref들을 잠그고(지금 값이 적은 것과 다르면 실패) move를 한 뒤 함께 바꾼다. move가 실패하면 ref는 그대로다 */
+async function withRefs(root: string, updates: string[], move: () => Promise<void>): Promise<void> {
+  const p = spawn('git', ['-C', root, 'update-ref', '-m', 'workbench: merge', '--stdin'], { env: { ...process.env, ...gitIdentityEnv() } })
+  let out = ''
+  let err = ''
+  p.stdin.on('error', () => undefined) // 먼저 끝난 git에 쓰면 난다. 까닭은 stderr에 있다
+  p.stderr.on('data', (d) => { err += String(d) })
+  const closed = new Promise<boolean>((resolve) => {
+    p.on('error', (e) => { err += e.message; resolve(false) })
+    p.on('close', (code) => resolve(code === 0))
+  })
+  const locked = new Promise<boolean>((resolve) => {
+    p.stdout.on('data', (d) => { out += String(d); if (out.includes('prepare: ok')) resolve(true) })
+    void closed.then(() => resolve(false))
+  })
+  p.stdin.write(`start\n${updates.join('\n')}\nprepare\n`)
+  if (!await locked) throw new Error(err.trim() || 'git update-ref')
+  try { await move() } catch (e) {
+    p.stdin.end('abort\n')
+    await closed
+    throw e
+  }
+  p.stdin.end('commit\n')
+  if (!await closed) throw new Error(err.trim() || 'git update-ref')
 }

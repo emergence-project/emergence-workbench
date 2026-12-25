@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ABOUT_DECISION_MAX, aboutCardProblems, aboutDecisionParts, aboutDecisions, aboutExtensionsOf, aboutFeaturesOf, aboutGlobMatch, aboutInline, aboutLineText, aboutWithSource, aboutYaml, parseAboutMd, type AboutMd } from './about-md.js'
+import { ABOUT_DECISION_MAX, aboutCardProblems, aboutDecisionParts, aboutExtensionsOf, aboutFeaturesOf, aboutGlobMatch, aboutInline, aboutLineText, aboutWithSource, aboutYaml, parseAboutMd, type AboutMd } from './about-md.js'
+import { aboutDecisions } from './about-decisions.js'
 
 const SAMPLE = `---
 id: edits
@@ -88,7 +89,6 @@ describe('소개 절 파일: 말없이 글이 바뀌지 않는다 (검토 11/27)
     expect(t('- x\n\n  떨어진 줄\n<!-- en -->\n- y')).toThrow(/항목/)
     expect(t('- x\n---\n<!-- en -->\n- y')).toThrow(/항목/)
     expect(t('- x\n<!-- en -->\n- y\n<!-- en -->\n- z')).toThrow(/하나/)
-    expect(t('- x')).toThrow(/하나/)
   })
 })
 
@@ -112,9 +112,37 @@ describe('소개 절 파일: 스킬과 정본 파일 (skill · source, 12/7)', (
     expect(m.summary).toEqual({ ko: 'PR을 열 때: 검사', en: 'Opening a PR' })
     expect(m.ko.items).toEqual([[{ code: 'pnpm test' }, '를 돌린다']])
     expect(m.ko.decisions).toHaveLength(1)
+    // 정본의 작은 제목은 굵은 항목이 된다
+    const sub = parseAboutMd(aboutWithSource(md, () => '---\ndescription: "d"\n---\n# PR\n- a\n\n## 부품\n\n- b\n'))
+    expect(sub.ko.items).toEqual([['a'], [{ b: ['부품'] }], ['b']])
     expect(aboutWithSource(head('id: x'), () => undefined)).toBe(head('id: x'))
     expect(() => aboutWithSource(md, () => undefined)).toThrow(/source/)
     expect(() => aboutWithSource(md.replace('summary:\n', 'summary:\n  ko: 둘\n'), (f) => files[f])).toThrow(/summary\.ko/)
+  })
+  it('규칙(.agents/rules/)의 정본은 영어다: 영어 본문에 넣고 한국어 번역은 그대로 둔다 (명세 133)', () => {
+    const md = '---\ntitle: { ko: 원칙, en: Rules }\nsource: .agents/rules/working.md\n---\n<!-- ko -->\n- 번역\n### 결정\n- 정함\n<!-- en -->\n### Decisions\n- Decided\n'
+    const m = parseAboutMd(aboutWithSource(md, () => '---\nsummary: { ko: a, en: b }\n---\n# Rules\n\n- Canon $& text\n'))
+    expect(m.ko.items).toEqual([['번역']])
+    expect(m.en.items).toEqual([['Canon $& text']])
+    expect([m.ko.decisions.length, m.en.decisions.length]).toEqual([1, 1])
+    expect(() => aboutWithSource(md.replace('<!-- en -->', ''), () => 'x')).toThrow(/<!-- en -->/)
+  })
+})
+
+describe('영어가 없는 절 (명세 133)', () => {
+  it('제목 · 요약 · 본문의 영어 자리에 한국어를 넣고 untranslated를 단다', () => {
+    const m = parseAboutMd('---\ntitle: 새 글\nsummary: 한 줄, 요약입니다.\ncode: [a.ts]\n---\n- 본문\n### 결정\n- 정함\n')
+    expect(m).toMatchObject({ title: { ko: '새 글', en: '새 글' }, summary: { ko: '한 줄, 요약입니다.', en: '한 줄, 요약입니다.' }, untranslated: true })
+    expect(m.en).toEqual(m.ko)
+    expect(m.ko.items.map(aboutLineText)).toEqual(['본문'])
+  })
+  it('일부만 영어여도 untranslated, 다 있으면 달지 않는다', () => {
+    expect(parseAboutMd('---\ntitle: { ko: 가, en: A }\nsummary: 요약\n---\n- 본문\n<!-- en -->\n- Body\n')).toMatchObject({ title: { en: 'A' }, summary: { en: '요약' }, untranslated: true })
+    expect(parseAboutMd(SAMPLE).untranslated).toBeUndefined()
+  })
+  it('한국어 제목이 없거나 <!-- en -->이 둘이면 던진다', () => {
+    expect(() => parseAboutMd('---\ntitle: { en: A }\n---\n- 본문\n')).toThrow('title')
+    expect(() => parseAboutMd('---\ntitle: 가\n---\n- 본문\n<!-- en -->\n- a\n<!-- en -->\n- b\n')).toThrow('하나만')
   })
 })
 
@@ -123,7 +151,7 @@ describe('소개 카드 (12/7 소개 기준)', () => {
   const sec = (ko: string, en: string, ...xs: string[]) => [[`### ${ko}`, ...xs], [`### ${en}`, ...xs.map((x) => x.replace('실제로 쓴다', 'actually use'))]] as const
   const body = (...groups: (readonly [readonly string[], readonly string[]])[]) => [groups.flatMap((g) => g[0]), groups.flatMap((g) => g[1])] as const
   const defBody = body(sec('목적', 'Purpose', '- p'), sec('의도', 'Intent', '- i'), sec('구성요소', 'Components', '- **노트** n'), sec('지킬 것', 'Keep', '- k'), sec('결정', 'Decisions', '- d'))
-  const featBody = body(sec('목적', 'Purpose', '- p'), sec('의도', 'Intent', '- i'), sec('종결 조건', 'Done when', '- 사용자가 실제로 쓴다'), sec('범위 밖', 'Out of scope', '- o'), sec('중단 조건', 'Stop when', '- s'), sec('지킬 것', 'Keep', '- k'), sec('결정', 'Decisions', '- d'))
+  const featBody = body(sec('목적', 'Purpose', '- p'), sec('의도', 'Intent', '- i'), sec('완료 조건', 'Done condition', '- 사용자가 실제로 쓴다'), sec('범위 밖', 'Out of scope', '- o'), sec('중단 조건', 'Stop when', '- s'), sec('지킬 것', 'Keep', '- k'), sec('결정', 'Decisions', '- d'))
   const extBody = body(sec('목적', 'Purpose', '- p'), sec('끄면 달라지는 것', 'When off', '- w'))
   const def = md(['card: definition', 'tier: core'], [...defBody[0]], [...defBody[1]])
   const feat = (extra: string[] = []) => md(['card: feature', 'tier: core', 'status: active', 'goal: { ko: 목표, en: Goal }', 'definition: library/notes', 'component: 노트', ...extra], [...featBody[0]], [...featBody[1]]).replace('id: x', 'id: f')
@@ -139,13 +167,17 @@ describe('소개 카드 (12/7 소개 기준)', () => {
     expect(parseAboutMd(ext)).toMatchObject({ card: 'extension', tier: 'optional', attaches: ['library/notes'] })
   })
 
+  it('전에 쓴 칸 이름(종결 조건)의 글도 같게 읽는다 (명세 133 C37)', () => {
+    expect(parseAboutMd(feat().replace('### 완료 조건', '### 종결 조건').replace('### Done condition', '### Done when'))).toEqual(parseAboutMd(feat()))
+  })
+
   it('카드 규칙을 어기면 오류', () => {
     expect(() => parseAboutMd(def.replace('tier: core', 'tier: optional'))).toThrow(/본체/)
     expect(() => parseAboutMd(feat().replace('status: active', 'status: maybe'))).toThrow(/status/)
     expect(() => parseAboutMd(feat().replace('goal: { ko: 목표, en: Goal }\n', ''))).toThrow(/goal/)
     expect(() => parseAboutMd(feat(['attaches: [library/notes]']))).toThrow(/attaches/)
     expect(() => parseAboutMd(feat().replace('### 범위 밖\n- o\n', ''))).toThrow(/범위 밖/)
-    expect(() => parseAboutMd(feat().replace('- 사용자가 실제로 쓴다', '- 끝난다'))).toThrow(/종결 조건/)
+    expect(() => parseAboutMd(feat().replace('- 사용자가 실제로 쓴다', '- 끝난다'))).toThrow(/완료 조건/)
     expect(() => parseAboutMd(ext.replace('### 목적', '### 의도\n- x\n### 목적'))).toThrow(/없는 칸/)
     expect(() => parseAboutMd(def.replace('### 목적', '### 끄면 달라지는 것\n- x\n### 목적'))).toThrow(/없는 칸/)
     expect(() => parseAboutMd(def.replace('- **노트** n', '- **노트** n\n- **기록** r'))).toThrow(/줄 수/)
@@ -172,7 +204,7 @@ describe('소개 카드 (12/7 소개 기준)', () => {
     expect(f.goal).toBeUndefined()
   })
 
-  it('12/7 검토로 연 것: 첫 칸 위 동작, 확장의 지킬 것 · 결정, 종결 조건의 다른 말', () => {
+  it('12/7 검토로 연 것: 첫 칸 위 동작, 확장의 지킬 것 · 결정, 완료 조건의 다른 말', () => {
     expect(parseAboutMd(def.replace('### 목적', '- 동작 한 줄\n### 목적')).ko.items.map(aboutLineText)).toEqual(['동작 한 줄'])
     expect(parseAboutMd(ext.replace('### 목적', '### 결정\n- 새 설치에서는 꺼짐\n### 목적')).ko.decisions).toHaveLength(1)
     expect(parseAboutMd(feat().replace('사용자가 실제로 쓴다', '사용자는 흐름을 실제 연구에 쓴다')).card).toBe('feature')
@@ -189,6 +221,9 @@ describe('소개 카드 (12/7 소개 기준)', () => {
       [2, 'a/one', 1, '2026-12-01', '2026-12-01 same day'],
       [3, 'b/two', 0, '2026-12-01', '2026-12-01 later'],
     ])
+    // 옮긴 절은 처음 키로 세워 번호가 그대로다 (명세 133)
+    const moved = new Map([['z/one', { ...all.get('a/one')!, was: ['a/one'] }], ['b/two', all.get('b/two')!]])
+    expect(aboutDecisions(moved).map((d) => d.key)).toEqual(['b/two', 'z/one', 'b/two'])
   })
 
   it('카드끼리: 기능 표 · 붙는 확장을 모으고, 없는 곳을 가리키면 알린다', () => {

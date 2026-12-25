@@ -28,7 +28,7 @@ const SERVICE_PORT: u16 = 5174;
 /// 창이 열쇠를 건네는 서버 경로 (appKey.ts OPEN_PATH)
 const OPEN_PATH: &str = "/__open";
 
-/// 이번에 창이 쓰는 서버: 포트와, 묶은 서버면 그 열쇠
+/// 이번에 창이 쓰는 서버: 포트와 열쇠 (묶은 서버는 새로 만든 것, 맥 서비스는 설정 폴더의 app-key)
 struct Server {
     port: u16,
     key: Option<String>,
@@ -332,6 +332,20 @@ fn service_installed() -> bool {
     false
 }
 
+/// 맥 서비스의 열쇠 (서버 appKey.ts ensureServerKey가 만든다). 옛 서버면 파일이 없다: 열쇠 없이 연다
+fn service_key() -> Option<String> {
+    let dir = std::env::var_os("RW_CONFIG_DIR")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| Path::new(&h).join(".config/research-workspace")))?;
+    valid_key(&std::fs::read_to_string(dir.join("app-key")).ok()?)
+}
+
+/// 열쇠의 꼴: 16진수 48자. 주소와 머리에 그대로 넣으므로 다른 글은 받지 않는다
+fn valid_key(text: &str) -> Option<String> {
+    let k = text.trim();
+    (k.len() == 48 && k.bytes().all(|b| b.is_ascii_hexdigit())).then(|| k.to_string())
+}
+
 /// 맥 서비스가 답하는지 (서비스가 없는 개발용 창이 저장소에서 켠 서버를 쓸 때)
 fn server_answers() -> bool {
     let addr = SocketAddr::from(([127, 0, 0, 1], SERVICE_PORT));
@@ -448,7 +462,10 @@ fn start_bundled(app: &AppHandle, port: u16, key: &str) -> Option<Child> {
         .env("RW_PORT", port.to_string())
         .env("RW_KEY", key)
         .env("PATH", bundled_path_env(&resources.join("standalone")))
-        .stdin(Stdio::null())
+        // 표준 입력 파이프는 이 앱이 쥔다(Child 안). 앱이 어떻게 끝나든(종료 신호 · 강제 종료 · 충돌, RunEvent::Exit 없이도)
+        // 운영체제가 파이프를 닫고, 서버는 그것을 보고 스스로 끝난다 (apps/server/src/parentLink.ts)
+        .env("RW_EXIT_WITH_PARENT", "1")
+        .stdin(Stdio::piped())
         .stdout(out)
         .stderr(err)
         .spawn()
@@ -502,7 +519,7 @@ fn main() {
             }
         })
         .setup(|app| {
-            // 맥 서비스가 있으면 그것(5174, 열쇠 없음). 아니면 앱에 묶은 서버를 새 포트 · 새 열쇠로 켠다.
+            // 맥 서비스가 있으면 그것(5174, 열쇠는 설정 폴더의 app-key). 아니면 앱에 묶은 서버를 새 포트 · 새 열쇠로 켠다.
             // 예전에는 5174에 무엇이든 답하면 그것을 썼다: 공용 PC에서 다른 사용자 계정이 켜 둔 앱이 내 창에 열렸다(11/8 점검)
             let fresh = if service_installed() {
                 wake_server();
@@ -517,7 +534,7 @@ fn main() {
                     if !service_installed() && !server_answers() {
                         eprintln!("서버가 없습니다: 묶은 서버도, 5174에서 답하는 서버도 없습니다");
                     }
-                    (Server { port: SERVICE_PORT, key: None }, None)
+                    (Server { port: SERVICE_PORT, key: service_key() }, None)
                 }
             };
             let standalone = bundled.is_some();
@@ -784,6 +801,15 @@ mod tests {
         }
         for u in ["file:///C:/Windows/System32/calc.exe", "ms-settings:", "javascript:alert(1)", "smb://host/share"] {
             assert!(!may_open_outside(&Url::parse(u).unwrap()), "{u}");
+        }
+    }
+
+    #[test]
+    fn service_key_is_only_48_hex_characters() {
+        let k = "0123456789abcdef".repeat(3);
+        assert_eq!(valid_key(&format!("{k}\n")).as_deref(), Some(k.as_str()));
+        for bad in ["", "abc", &"g".repeat(48), &format!("{k}\r\nx-other: 1")] {
+            assert_eq!(valid_key(bad), None, "{bad}");
         }
     }
 }

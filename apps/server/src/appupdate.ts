@@ -6,7 +6,7 @@ import YAML from 'yaml'
 import { git as gitAt } from './git.js'
 import { withRepoLock } from './repoLock.js'
 import { HERE, t } from './i18n.js'
-import { fetchProblem } from './gitsync.js'
+import { fetchProblem, rebaseAside } from './gitsync.js'
 
 const exec = promisify(execFile)
 
@@ -98,8 +98,8 @@ export function buildReason(e: unknown): string {
 }
 
 const outsideFeedback = (paths: string[]) => paths.filter((p) => p && !p.startsWith(`${FEEDBACK}/`))
-/** 앱이 돌면서 읽지도 빌드하지도 않는 파일: 이 컴퓨터에서 고쳐 두어도 자동 업데이트를 막지 않는다 (12/8, 결정 기록 12/10). app-guide/는 앱이 읽으므로 넣지 않는다 */
-const NOT_APP = [/^docs\//, /^\.agents\/(goals|specs)\//, /^\.agents\/decisions\.md$/, /^\.github\//, /^[^/]+\.md$/]
+/** 앱이 돌면서 읽지도 빌드하지도 않는 파일: 이 컴퓨터에서 고쳐 두어도 자동 업데이트를 막지 않는다 (12/8, 결정 기록 12/10). 지침(AGENTS.md · .agents/의 rules · skills)은 대화마다 읽으므로 넣지 않는다 */
+const NOT_APP = [/^docs\//, /^\.agents\/(goals|specs)\//, /^\.agents\/decisions\.md$/, /^\.github\//, /^(?!AGENTS\.md$)[^/]+\.md$/]
 export const notApp = (p: string): boolean => NOT_APP.some((r) => r.test(p))
 
 /**
@@ -221,10 +221,10 @@ export function swapNextBuild(root: string, keepAssets: boolean): void {
 /**
  * 서버를 다시 켜지 않고 화면만 바꿔 끼워도 되는 파일 (11/19 사용자 결정 "앱에서 에이전트가 동작하면서 앱이 업데이트"):
  * 화면 코드(apps/web, package.json은 빼고), 문서, 목표 문서(.agents/goals/, 12/5 사용자 결정) · 작업 명세(.agents/specs/, 12/9) · 결정 기록(.agents/decisions.md, 12/10),
- * 앱 안 지침의 고정 사본(app-guide/, 12/10: 서버는 대화마다 새로 읽고 화면은 빌드할 때 묶는다), 피드백, CI 설정, 맨 위의 .md. 서버가 돌면서 읽는 코드(apps/server · packages · scripts)와
+ * 지침(AGENTS.md · .agents/의 rules · skills: 서버는 대화마다 새로 읽고 화면은 빌드할 때 묶는다), 피드백, CI 설정, 맨 위의 .md. 서버가 돌면서 읽는 코드(apps/server · packages · scripts)와
  * 의존성(package.json · 잠금 파일)이 하나라도 바뀌면 다시 시작한다.
  */
-const WEB_ONLY = [/^apps\/web\/(?!package\.json$)/, /^app-guide\//, /^docs\//, /^\.agents\/(goals|specs)\//, /^\.agents\/decisions\.md$/, /^feedback\//, /^\.github\//, /^[^/]+\.md$/]
+const WEB_ONLY = [/^apps\/web\/(?!package\.json$)/, /^\.agents\/(rules|skills)\//, /^docs\//, /^\.agents\/(goals|specs)\//, /^\.agents\/decisions\.md$/, /^feedback\//, /^\.github\//, /^[^/]+\.md$/]
 export const webOnlyPaths = (paths: string[]): boolean => paths.filter(Boolean).every((p) => WEB_ONLY.some((r) => r.test(p)))
 
 export class UpdateError extends Error {}
@@ -253,11 +253,10 @@ async function updateAppNow(root: string, running: string, steps: UpdateSteps, r
     }
     const ahead = Number(await git(root, 'rev-list', '--count', '@{upstream}..HEAD'))
     try {
-      // 앱과 상관없는 고친 파일이 남아 있을 수 있어 잠깐 치워 두었다 되돌린다 (받을 버전이 같은 파일을 고치면 inspect가 이미 막았다)
-      if (ahead > 0) await git(root, 'rebase', '--quiet', '--autostash', '@{upstream}')
+      // 앱과 상관없는 고친 파일이 남아 있을 수 있다. 치우지 않고 그 자리에 둔 채 옮긴다 (gitsync.ts rebaseAside. 받을 버전이 같은 파일을 고치면 inspect가 이미 막았다)
+      if (ahead > 0) await rebaseAside(root, '@{upstream}')
       else await git(root, 'merge', '--ff-only', '--quiet', '@{upstream}')
     } catch (e) {
-      if (ahead > 0) await git(root, 'rebase', '--abort').catch(() => undefined)
       throw new UpdateError(t(`받아오지 못했습니다. 아무것도 바꾸지 않았습니다: ${firstLine(e)}`, `Could not pull. Nothing was changed: ${firstLine(e)}`))
     }
     if (ahead > 0) await git(root, 'push', '--quiet').catch(() => undefined) // 피드백은 다음에 다시 올려도 된다

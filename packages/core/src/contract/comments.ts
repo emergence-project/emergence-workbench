@@ -22,6 +22,8 @@ export const RECORD_AUTHOR_RE = /^[a-z][a-z0-9-]{0,19}$/
 export const RECORD_AUTHOR_REQUIRED_FROM = '20261022'
 /** 사용자가 질문 · 지시 아래에 이어 쓴 답의 이름 (`### 답 · 사용자 · …`) */
 export const USER_ANSWER_BY = '사용자'
+/** 앱이 대화 사이에 적은 한 줄(기다림 안내 · 작업으로 전환 등)의 이름 (`### 답 · 앱 · …`): 답으로 세지 않는다 */
+export const APP_ANSWER_BY = '앱'
 
 const entry = {
   id: z.string(),

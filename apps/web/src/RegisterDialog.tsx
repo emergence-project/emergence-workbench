@@ -7,7 +7,7 @@ import { ProjectProfileFields } from './ProjectProfileFields'
 import { RecentlyRemoved } from './projectRemove'
 import type { ProjectKind, ResearchListItem } from './api'
 import { locale, pickFolderLabel, t } from './i18n'
-import { go } from './router'
+import { go, type RegisterDraft } from './router'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Button, TextButton } from './parts/Button'
@@ -44,19 +44,21 @@ function RepoRow({ r, picked, onPick }: { r: GitHubRepoItem; picked: boolean; on
  * 세 길: 새로 만들기(저장소 없이 시작, 10/30 "누구나 쓰는 공개 앱") · GitHub에서(이 컴퓨터의 GitHub 로그인으로 내 저장소 목록 → 받아 와서 등록) · 이 컴퓨터 폴더(경로).
  * GitHub · 폴더는 마지막이 같다: 경로 검사 → (workbench가 없으면 만들지 확인) → 등록. 새로 만들기는 서버가 폴더 · git · workbench/를 한 번에 만든다
  */
-export function RegisterDialog({ sandbox, all, onClose, onRegistered, start = 'new', tutorial }: {
+export function RegisterDialog({ sandbox, all, onClose, onRegistered, start = 'new', tutorial, draft }: {
   sandbox?: boolean; all: ResearchListItem[]; onClose(): void; onRegistered(id: string): void
   /** 처음 고른 길 (시작하기 ②는 「이 컴퓨터 폴더」, 12/2) */
   start?: Way
   /** 시작하기 ②에서 연 창: workbench/ 만들기를 미리 켜 두고, 이미 등록한 폴더면 그 프로젝트로 이어 간다 */
   tutorial?: boolean
+  /** 에이전트 답의 링크가 채운 「새로 만들기」 칸 (12/14 피드백 14:44). 만들기는 사용자가 누른다 */
+  draft?: RegisterDraft
 }) {
   const [way, setWay] = useState<Way>(start)
   const [path, setPath] = useState('')
   const [ins, setIns] = useState<Inspection | null>(null)
   const [create, setCreate] = useState(false)
-  const [title, setTitle] = useState('')
-  const [question, setQuestion] = useState('')
+  const [title, setTitle] = useState(draft?.title ?? '')
+  const [question, setQuestion] = useState(draft?.goal ?? '')
   const [kind, setKind] = useState<ProjectKind>('research')
   const [fields, setFields] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -64,7 +66,7 @@ export function RegisterDialog({ sandbox, all, onClose, onRegistered, start = 'n
   const [libPicked, setLibPicked] = useState<string[]>([])
   const [repoPicked, setRepoPicked] = useState<string[]>([])
   useEffect(() => {
-    fetch('/api/library').then((r) => r.json()).then((l) => { setLibrary(l); setLibPicked(l.preambles.map((p: LibraryPreamble) => p.name)) }).catch(() => undefined)
+    req('/api/library').then((r) => r.json()).then((l) => { setLibrary(l); setLibPicked(l.preambles.map((p: LibraryPreamble) => p.name)) }).catch(() => undefined)
   }, [])
   const toggle = (list: string[], set: (v: string[]) => void, item: string) => set(list.includes(item) ? list.filter((x) => x !== item) : [...list, item])
 
@@ -73,10 +75,10 @@ export function RegisterDialog({ sandbox, all, onClose, onRegistered, start = 'n
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<GitHubRepoItem | null>(null)
   const [url, setUrl] = useState('')
-  const [parent, setParent] = useState('')
+  const [parent, setParent] = useState(draft?.parent ?? '')
   const [cloning, setCloning] = useState(false)
   useEffect(() => {
-    githubRepos().then((l) => { setRepos(l); setParent(l.parent) })
+    githubRepos().then((l) => { setRepos(l); setParent((cur) => cur || l.parent) })
       .catch((e: Error) => setRepos({ ok: false, reason: e.message, parent: '' }))
   }, [])
   const shown = useMemo(() => {

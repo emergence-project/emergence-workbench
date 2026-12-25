@@ -2,6 +2,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { LIBRARY_RID } from '@rw/core'
 import { api } from './api'
+import { countBadge } from './format'
 import { plural, t } from './i18n'
 import { useBrokenFigureCount, useKnowledgeCheckCount } from './noticeCounts'
 import { qk } from './queries'
@@ -13,10 +14,10 @@ export function LibraryRailCount() {
   const n = asked + check
   if (!n) return null
   const why = [asked > 0 && t(`답을 기다리는 기록 ${asked}개`, `${plural(asked, 'record')} awaiting your answer`), check > 0 && t(`점검할 개념노트 ${check}개`, `${plural(check, 'concept note')} to check`)].filter(Boolean).join(' · ')
-  return <span className="rail-count" title={why}>{n}</span>
+  return <span {...countBadge(n)} title={why} />
 }
 
 export function FiguresRailCount() {
   const n = useBrokenFigureCount()
-  return n ? <span className="rail-count" title={t(`그림으로 못 바꾼 tikz ${n}개`, `${plural(n, 'tikz source')} failed to render`)}>{n}</span> : null
+  return n ? <span {...countBadge(n)} title={t(`그림으로 못 바꾼 tikz ${n}개`, `${plural(n, 'tikz source')} failed to render`)} /> : null
 }
