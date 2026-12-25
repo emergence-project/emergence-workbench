@@ -18,6 +18,17 @@ import { gitBoxEnv, gitProfile, moveIn, netError, removeIn, useGitBox, writeIn }
 const canBox = process.platform === 'darwin' && process.env.SANDBOX_RUNTIME !== '1'
   && (() => { try { execFileSync('/usr/bin/sandbox-exec', ['-p', '(version 1)(allow default)', '/usr/bin/true'], { stdio: 'ignore' }); return true } catch { return false } })()
 
+describe('git의 로그인 파일 (격리 규칙 글)', () => {
+  const read = (o: { net?: boolean }) => gitProfile(os.tmpdir(), path.join(os.tmpdir(), 'rw-config'), o).split('\n').find((l) => l.startsWith('(deny file-read-data') && l.includes('.aws'))!
+  it('GitHub와 주고받을 때만 로그인 파일을 읽고, 다른 열쇠는 늘 닫는다', () => {
+    for (const p of ['.git-credentials', '.config/git/credentials', '.netrc', '.ssh']) {
+      expect(read({}), p).toContain(path.join(os.homedir(), p))
+      expect(read({ net: true }), p).not.toContain(path.join(os.homedir(), p))
+    }
+    for (const p of ['.aws', '.npmrc', '.config/gcloud']) expect(read({ net: true }), p).toContain(path.join(os.homedir(), p))
+  })
+})
+
 describe.runIf(canBox)('격리에 든 작업 폴더의 git (gitBox)', () => {
   let base = '', root = '', dir = '', config = '', mark = ''
   const plain = (at: string, ...args: string[]) => execFileSync('git', ['-C', at, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
