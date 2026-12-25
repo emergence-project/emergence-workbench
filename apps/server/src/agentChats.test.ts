@@ -8,7 +8,7 @@ import { PLAN_NOT_SHOWN } from './planNotice.js'
 import { choicesOf, eventsOf, withoutDefault } from './agentRunner.js'
 import { buildApp } from './app.js'
 import { setUiSource } from './agentUiFiles.js'
-import { SharedChats } from './agentShare.js'
+import { shareItems, SharedChats } from './agentShare.js'
 import { ClaudeAccounts } from './claudeAccounts.js'
 import { fixture } from './testkit.js'
 
@@ -52,6 +52,17 @@ describe('모드', () => {
     const p = promptOf('봐 줘', [{ kind: 'note', ref: 'workbench/notes/a/note.md', label: 'A' }, { kind: 'selection', ref: 'workbench/notes/a/note.md', label: '고른 글', text: '첫 줄\n둘째 줄' }])
     expect(p).toContain('note (read_note): workbench/notes/a/note.md (A)')
     expect(p).toContain('  > 둘째 줄')
+    // 앱이 붙인 지금 보는 문서 (12/25 피드백): 필요할 때만 읽기로 따로, 직접 붙인 것은 먼저 읽기로
+    const open = { kind: 'note' as const, ref: 'a.md', label: 'A', onScreen: true }
+    const seen = promptOf('봐 줘', [open])
+    expect(seen).toContain('read it only when the message needs it):\n- note (read_note): a.md (A)')
+    expect(seen).not.toContain('read these first')
+    expect(promptOf('봐 줘', [open, { kind: 'file', ref: 'b.py', label: 'b.py' }]))
+      .toMatch(/read these first[^\n]*\n- file \(Read\): b\.py\n\nOpen on the user's screen now[^\n]*\n- note \(read_note\): a\.md \(A\)$/)
+    // 같은 문서를 직접도 붙였으면 먼저 읽기 한 줄만
+    expect(promptOf('봐 줘', [open, { kind: 'note', ref: 'a.md', label: 'A' }])).toBe(promptOf('봐 줘', [{ kind: 'note', ref: 'a.md', label: 'A' }]))
+    // 다른 컴퓨터의 옛 버전은 모르는 칸이 있는 줄을 버린다: 올릴 때는 뺀다
+    expect(shareItems([{ kind: 'user', at: '2026-12-25T19:00', text: '봐 줘', attach: [open] }])).toEqual([{ kind: 'user', at: '2026-12-25T19:00', text: '봐 줘', attach: [{ kind: 'note', ref: 'a.md', label: 'A' }] }])
     // 그림 + 대화에서 찍은 위치 (12/18): 파일 줄 아래에 위치
     expect(promptOf('빼 줘', [{ kind: 'file', ref: 'out/a.png', label: 'a.png ①', text: 'box x 10-40%, y 20-30% from the top left' }]))
       .toContain('file (Read): out/a.png (a.png ①)\n  marked by the user: box x 10-40%, y 20-30% from the top left')

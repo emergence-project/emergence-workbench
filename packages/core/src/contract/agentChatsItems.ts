@@ -100,6 +100,8 @@ export const Attach = z.object({
   ref: z.string().max(400),
   label: z.string().max(200),
   text: z.string().max(4000).optional(),
+  /** 사용자가 고르지 않고 앱이 붙인 지금 보는 문서: 에이전트에게 필요할 때만 읽으라고 알린다 (12/25) */
+  onScreen: z.boolean().optional(),
 }).strict()
 
 /** 「새 대화에 맡기기」로 보낸 작업 내용 (첫 지시에만, 서버가 붙인다): 그때 보낸 1절 · 참고 자료 · 전달하지 못했던 의견. 화면은 접힌 카드로 */
