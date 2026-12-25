@@ -1,0 +1,130 @@
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { splitSmall } from './agentSmallFix.js'
+import { buildApp } from './app.js'
+import { hashOf } from './fsutil.js'
+
+// 작은 실수는 내 문단이어도 바로 고치고 버전 기록에 이유를 남긴다. 확인한 노트 · 잠긴 노트 · 여러 문단은 제안으로 (명세 136 C11)
+const g = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+const until = async (ok: () => boolean) => { for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 100)); expect(ok()).toBe(true) }
+const TEXT = '# Note\n\nThe degre is at most 3.\n\nSo $a = b$.\n\nThe last paragraph.\n'
+
+describe('작은 고침 가르기', () => {
+  const e = (old: string, to: string, small = true) => ({ old, new: to, reason: '오타', small })
+  it('한 문단 안의 고침만 바로 쓰고, 문단을 더하거나 지우거나 합치면 제안으로 보낸다', () => {
+    const r = splitSmall(TEXT, [e('degre ', 'degree '), e('So $a = b$.', 'So $a = b$.\n\nNew.'), e('The last paragraph.\n', '')], new Set(), new Set(['The degre is at most 3.']))
+    expect(r.text).toBe(TEXT.replace('degre ', 'degree '))
+    expect(r.fixes).toEqual([{ before: 'The degre is at most 3.', after: 'The degree is at most 3.', reason: '오타', user: true }])
+    expect(r.rest.map((x) => x.hold)).toEqual([true, true])
+  })
+  it('머리말은 바로 고치지 않고, 검토를 기다리는 에이전트 문단과 작다고 하지 않은 고침은 보통 길로 간다', () => {
+    expect(splitSmall('---\nstatus: draft\n---\n\nA.\n', [e('draft', 'solved')], new Set(), new Set())).toMatchObject({ fixes: [], rest: [{ hold: true }] })
+    const r = splitSmall(TEXT, [e('last', 'final'), e('So', 'Then', false)], new Set(['The last paragraph.']), new Set())
+    expect(r).toMatchObject({ fixes: [], text: TEXT })
+    expect(r.rest.some((x) => x.hold)).toBe(false)
+  })
+  it('틀린 바꾸기가 하나라도 있으면 아무것도 나누지 않고 거절한다', () => {
+    expect(() => splitSmall(TEXT, [e('degre ', 'degree '), e('없는 글', 'x', false)], new Set(), new Set())).toThrow()
+  })
+})
+
+describe('내 문단의 작은 고침', () => {
+  let tmp: string, mac: string, app: ReturnType<typeof buildApp>, rid: string
+  const at = (n: string) => `workbench/notes/${n}/note.md`
+  const text = (n: string) => fs.readFileSync(path.join(mac, at(n)), 'utf8')
+  const put = (n: string, body: string) => { fs.mkdirSync(path.dirname(path.join(mac, at(n))), { recursive: true }); fs.writeFileSync(path.join(mac, at(n)), body) }
+  const write = async (n: string, edits: object[], more: object = {}) => app.inject({ method: 'POST', url: '/api/agent-edits/write', payload: { target: { kind: 'note', rid, file: at(n) }, baseHash: hashOf(text(n)), edits, agent: 'claude', ...more } })
+  const history = async (n: string) => (await app.inject({ method: 'GET', url: `/api/researches/${rid}/history?path=${encodeURIComponent(at(n))}` })).json().commits as { hash: string; subject: string; authors: { name: string }[]; fix?: { reasons: string[]; reverted?: boolean } }[]
+  const revert = (n: string, commit: string, headers = {}) => app.inject({ method: 'POST', url: `/api/researches/${rid}/history/revert`, payload: { path: at(n), commit }, headers })
+  const lists = async () => (await app.inject({ method: 'GET', url: `/api/agent-edits?scope=${rid}` })).json() as { reviews: { key: string }[]; attempts: unknown[]; suggestions: { id: string; key: string; before: string; after: string }[] }
+  const mineIn = async (n: string) => (await lists()).suggestions.filter((s) => s.key.endsWith(at(n)))
+  const small = { old: 'degre ', new: 'degree ', reason: '철자', small: true }
+
+  beforeAll(async () => {
+    tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-smallfix-'))
+    const remote = path.join(tmp, 'r.git'); mac = path.join(tmp, 'mac')
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote]); execFileSync('git', ['clone', '-q', remote, mac], { stdio: 'ignore' })
+    g(mac, 'config', 'user.name', 'Researcher'); g(mac, 'config', 'user.email', 'me@example.com')
+    fs.mkdirSync(path.join(mac, 'workbench'), { recursive: true }); fs.writeFileSync(path.join(mac, 'workbench/research.yaml'), 'title: T\n')
+    for (const n of ['a', 'b', 'c', 'd', 'many', 'bare']) put(n, TEXT)
+    put('solved', TEXT); put('locked', TEXT)
+    fs.writeFileSync(path.join(mac, 'workbench/notes/solved/note.yaml'), 'state: done\n'); fs.writeFileSync(path.join(mac, 'workbench/notes/locked/note.yaml'), 'locked: true\n')
+    g(mac, 'add', '.'); g(mac, 'commit', '-qm', 'init'); g(mac, 'push', '-q', '-u', 'origin', 'main')
+    fs.mkdirSync(path.join(tmp, 'config')); fs.writeFileSync(path.join(tmp, 'config/config.yaml'), `researches:\n  - id: p\n    path: ${mac}\n`)
+    app = buildApp({ configDir: path.join(tmp, 'config') }); rid = 'p'
+    await app.ready()
+  })
+  afterAll(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }) })
+
+  it('이유 없이 고친 뒤에도 그 문단은 내 문단이라 다음 고침이 제안으로 남는다', async () => {
+    expect((await write('bare', [{ old: 'degre ', new: 'degree ', small: true }])).json()).toMatchObject({ fixed: 1 })
+    await until(() => g(mac, 'log', '-1', '--format=%B', '--', at('bare')).includes('Small-Fix:'))
+    expect((await write('bare', [{ old: 'at most 3', new: 'at most 4' }])).json()).toMatchObject({ suggested: 1 })
+    expect(text('bare')).toContain('at most 3')
+  })
+  const settled = (n: string, k: number) => until(() => g(mac, 'log', '--format=%h', '--', at(n)).split('\n').length === k)
+
+  it('파일이 바로 바뀌고 버전 기록에 이유가 보이며, 되돌리면 앞의 글이 된다', async () => {
+    const r = await write('a', [small])
+    expect(r.json()).toMatchObject({ ok: true, fixed: 1, changes: 0 })
+    expect(r.json().suggested).toBeUndefined()
+    expect(text('a')).toBe(TEXT.replace('degre ', 'degree '))
+    await settled('a', 2)
+    const [c] = await history('a')
+    expect(c).toMatchObject({ subject: 'Claude: 철자', fix: { reasons: ['철자'] }, authors: [{ name: 'Claude' }] })
+    expect((await lists()).reviews.filter((x) => x.key.endsWith(at('a')))).toEqual([])
+    // 되돌리기는 사용자만
+    expect((await revert('a', c!.hash, { 'x-rw-agent': 'claude' })).statusCode).toBe(403)
+    expect((await revert('a', c!.hash)).statusCode).toBe(200)
+    expect(text('a')).toBe(TEXT)
+    const after = await history('a')
+    expect(after[0]!.authors).toMatchObject([{ name: 'Researcher' }])
+    expect(after[1]!.fix).toEqual({ reasons: ['철자'], reverted: true })
+    expect((await revert('a', c!.hash)).statusCode).toBe(409)
+  })
+
+  it('작은 고침이 든 뒤에도 내 문단이라 큰 고침은 제안이 된다', async () => {
+    await write('b', [small]); await settled('b', 2)
+    const now = text('b')
+    expect((await write('b', [{ old: 'at most 3', new: 'at most 4', reason: '조건' }])).json()).toMatchObject({ suggested: 1 })
+    expect(text('b')).toBe(now)
+    // 한 번에 보낸 것도: 작은 고침은 쓰고, 큰 고침은 고친 글 위의 제안으로
+    expect((await write('d', [small, { old: 'at most 3', new: 'at most 4', reason: '조건' }])).json()).toMatchObject({ fixed: 1, suggested: 1 })
+    expect(text('d')).toBe(TEXT.replace('degre ', 'degree '))
+    expect(await mineIn('d')).toMatchObject([{ before: 'The degree is at most 3.', after: 'The degree is at most 4.' }])
+  })
+
+  it('커밋할 수 없으면 수정 검토에 이유와 함께 올리고, 그 문단은 여전히 내 문단이다', async () => {
+    fs.appendFileSync(path.join(mac, at('c')), '\nMy draft.\n') // 올리지 않은 고침이 섞인 파일
+    await write('c', [small])
+    let key = ''
+    for (let i = 0; i < 50 && !key; i++) { await new Promise((r) => setTimeout(r, 100)); key = (await lists()).reviews.find((x) => x.key.endsWith(at('c')))?.key ?? '' }
+    const rv = (await app.inject({ method: 'GET', url: `/api/agent-edits/review?key=${encodeURIComponent(key)}` })).json().review
+    expect(rv.hunks).toMatchObject([{ base: 'The degre is at most 3.', current: 'The degree is at most 3.', reason: { reason: '철자' } }])
+    expect((await write('c', [{ old: 'at most 3', new: 'at most 4', reason: '조건' }])).json()).toMatchObject({ suggested: 1 })
+    await app.inject({ method: 'POST', url: '/api/agent-edits/review', payload: { key, hash: hashOf(text('c')), hunk: rv.hunks[0].id, action: 'revert' } })
+    expect(text('c')).toBe(`${TEXT}\nMy draft.\n`)
+  })
+
+  it('확인한 노트 · 잠긴 노트 · 여러 문단의 고침은 파일을 두고 제안으로 남는다', async () => {
+    for (const n of ['solved', 'locked']) {
+      const was = text(n)
+      const r = await write(n, [small, { old: 'The last paragraph.', new: 'The last paragraph.\n\nNew one.', reason: '더함' }], { approved: true })
+      expect(r.statusCode).toBe(200)
+      expect(r.json()).toMatchObject({ suggested: 2 })
+      expect(text(n)).toBe(was)
+      expect(await mineIn(n)).toMatchObject([{ after: 'The degree is at most 3.' }, { before: 'The last paragraph.', after: 'The last paragraph.\n\nNew one.' }])
+    }
+    expect((await lists()).attempts).toEqual([])
+    const [s] = await mineIn('solved'), [l] = await mineIn('locked')
+    const take = (id: string) => app.inject({ method: 'POST', url: '/api/agent-edits/suggestions', payload: { id, take: true } })
+    expect((await take(s!.id)).statusCode).toBe(200)
+    expect(text('solved')).toContain('degree')
+    expect((await take(l!.id)).statusCode).toBe(423) // 잠금을 푼 뒤에 승인한다
+    expect((await write('many', [{ old: 'at most 3.\n\nSo $a = b$.', new: 'at most 3, so $a = b$.', reason: '합침', small: true }])).json()).toMatchObject({ suggested: 2, changes: 0 })
+    expect(text('many')).toBe(TEXT)
+  })
+})

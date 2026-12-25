@@ -51,7 +51,7 @@ was: [project/work-and-records]
 - 프로젝트의 기록을 한 목록으로 모아 볼 때는 카드마다 어느 노트인지 적습니다.
 - 「선택」은 여러 기록을 한꺼번에 완료로 넘기고 · 위에 고정하고 · 지웁니다. 답이 달린 기록은 지우지 않고 남깁니다.
 - 할 일은 기록 한 곳이 정본입니다. 기록 화면 · 첫 화면 「할 일」 위젯 · 사이드바 수 · 달력 마감 · 에이전트가 읽는 STATUS가 같은 목록을 봅니다. 할 일을 체크하면 작업 일지에 완료로 남습니다.
-- 작업 일지(`workbench/log/`)는 끝낸 할 일 · 상태 변화 · 예전 일지의 메모를 담습니다. 파일은 그대로 쌓이고, 프로젝트 화면에는 일지 영역을 두지 않습니다.
+- 작업 일지(`workbench/log/`)는 끝낸 할 일 · 상태 변화 · 예전 일지의 메모를 담습니다. 파일은 그대로 쌓이고, 프로젝트 화면에는 일지 영역을 두지 않습니다. 홈의 달력 · 프로젝트 정보의 「최근 기록」 · 찾기에서 일지 줄을 누르면 그날의 일지 파일을 읽기 화면으로 엽니다.
 - `research.yaml`에 프로젝트 작업 목록이 있으면 앱은 그 목록을 읽기만 합니다.
 - 기록 파일과 작업 파일(`workbench/tasks/`)은 그대로입니다. 옛 작업 탭 주소와 옛 작업 일지 주소는 메모 화면을 엽니다.
 ### 목적
@@ -108,7 +108,7 @@ was: [project/work-and-records]
 - When project-wide records are shown as one list, each card names its note.
 - "Select" moves several records to done, pins them or deletes them at once. Records with answers are kept, not deleted.
 - Records are the one source of to-dos. The Records screen, the To-do widget on the project home, the sidebar count, calendar deadlines and the STATUS that agents read show the same list. When the user checks a to-do off, the work journal logs it as done.
-- The work journal (`workbench/log/`) holds finished to-dos, status changes and memos from the old journal. The files keep growing as before, and the project screens have no journal area.
+- The work journal (`workbench/log/`) holds finished to-dos, status changes and memos from the old journal. The files keep growing as before, and the project screens have no journal area. A journal line in the home calendar, in "Recent journal" on Project info or in search opens that day's journal file in the reader.
 - If `research.yaml` has a project task list, the app only reads it.
 - The record files and the task files (`workbench/tasks/`) are unchanged. Old Work tab addresses and the old work journal address open the memos screen.
 ### Purpose

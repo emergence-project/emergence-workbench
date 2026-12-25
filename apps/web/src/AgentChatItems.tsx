@@ -3,6 +3,7 @@ import { MoreMenu } from './parts/MoreMenu'
 import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, APP_RID, CENTRAL_RID, type Attach, type Chat, type ChatItem, type Todo } from './api'
+import { LIBRARY_RID } from '@rw/core'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { MemoText } from './memo'
@@ -14,6 +15,8 @@ import { secondsName } from './WorkLog'
 import { asksMe, inBackground, shownState } from './agentSeen'
 import { openChangeFile } from './AgentChanges'
 import { InlineEdits } from './InlineEdits'
+import { useAgentEdits } from './projectQueries'
+import { LIBRARY_SCOPE } from './SuggestionReview'
 import { ReviewButton, ReviewCard } from './AgentReview'
 import { CentralBoardButton } from './CentralChat'
 import { HostWho, hostWhoAt, MemberItem, RoomItem } from './CentralRoom'
@@ -109,6 +112,12 @@ function EditLine({ chat, it, onChanges }: { chat: Chat; it: Extract<ChatItem, {
   )
 }
 
+/** 작은 실수의 고침은 버전 기록에서 보므로 줄을 두지 않는다 (명세 136 5). 파일에 쓰지 않고 이 대화의 제안으로 남았을 때만 보인다 */
+function SmallEditLine(p: Parameters<typeof EditLine>[0]) {
+  const held = useAgentEdits(p.chat.rid === LIBRARY_RID ? LIBRARY_SCOPE : p.chat.rid).data?.suggestions
+  return held?.some((s) => s.chat === p.chat.id && s.target.kind === 'note' && s.target.file === p.it.file) ? <EditLine {...p} /> : null
+}
+
 function AttachChips({ attach, images, names }: { attach?: Attach[]; images?: number; names?: string[] }) { // 그림은 파일 이름으로 (11/20: 「그림 1」이 이름처럼 읽혔다), 이름 없던 지시는 장수로
   if (!attach?.length && !images) return null
   return (
@@ -157,7 +166,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'env': return docked && envCardPending(it) ? <EnvCardSpot it={it} /> : <EnvCard chat={chat} it={it} />
     case 'info': return docked && infoCardPending(it) ? <InfoCardSpot it={it} /> : <InfoCard chat={chat} it={it} onError={onError} />
     case 'todos': return null
-    case 'edit': return <EditLine chat={chat} it={it} onChanges={onChanges} />
+    case 'edit': return it.small ? <SmallEditLine chat={chat} it={it} onChanges={onChanges} /> : <EditLine chat={chat} it={it} onChanges={onChanges} />
     case 'blocked': return <li className="ac-note" data-ui="막은 일"><span className="ac-tool mono">{it.tool}</span><span>{t('막음', 'Blocked')} · {it.reason}</span></li>
     case 'bypass': return <li className="ac-note" data-ui="우회 실행" title={when}><span className="ac-tool mono">Bash</span><span>{it.how === 'once' ? t('허락으로 우회 (한 번)', 'Bypassed with permission (once)') : t('허락으로 우회 (이 대화에서 늘)', 'Bypassed with permission (always in this conversation)')} · <code>{it.command}</code></span></li>
     case 'result': return <li className="ac-note muted" data-ui="차례 끝" title={resultTip(it)}>{resultLine(it)}</li>

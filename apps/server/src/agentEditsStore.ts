@@ -24,6 +24,8 @@ export interface PendingEdit {
    * 정보 조각의 글이 아니라 칸으로 적는다: 글로 적으면 다른 칸이 바뀔 때 글이 달라져 보호가 풀린다 (12/23의 첫 기록은 yours에 조각 글 전체)
    */
   yoursInfo?: InfoField[]
+  /** 작은 실수를 바로 고친 사용자의 문단 (고친 뒤의 글, agentSmallFix.ts). 되돌릴 수 있지만, 그 문단의 큰 고침은 그대로 제안이 된다 */
+  small?: string[]
   /** 첫 고침 · 마지막 고침 시각 (ISO) */
   since: string
   updated: string

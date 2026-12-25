@@ -117,7 +117,7 @@ describe('새 설치에서 꺼진 실험은 흔적이 없다', () => {
     expect(central.room).toBeUndefined()
     // 에이전트 안내: 흐름 · 제안 안내가 없고, 중앙에 방 도구 · feedback_report 언급이 없다
     expect(installedPlugins()).toEqual([])
-    expect(instructionsFor(installedPlugins(), false, true)).not.toMatch(/problem_brief|feedback_report/)
+    expect(instructionsFor(installedPlugins(), { chat: true })).not.toMatch(/problem_brief|feedback_report/)
     const tools = toolsOf({ central: true })
     expect(tools).toContain('chat_open')
     expect(tools.filter((x) => /^room_|^debate_|^problem|^feedback_report/.test(x))).toEqual([])

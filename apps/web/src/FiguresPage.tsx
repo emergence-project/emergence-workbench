@@ -18,6 +18,7 @@ import { InfoSection, routeOfNote } from './RightSidebar'
 import { BasicInfo, InfoActs, InfoFacts, lastChangeText, useLastChange } from './DocInfo'
 import { go } from './router'
 import { figureListFilter, rememberFigureList, showFigure, takeFigureInfo } from './figureView'
+import { cardOrder } from './figureOrder'
 import { obj, store } from './store'
 import { eulReul, plural, revealLabel, t } from './i18n'
 import { askConfirm } from './askText'
@@ -285,8 +286,8 @@ export function FiguresPage({ filter: routeFilter, open, rightOpen = true, onSav
               <CardGrid min="190px" className="fg-cards">
                 <AddFigure look="card" scope={addScope} scopeLabel={scopeTitle(data, addScope)} onSaved={onSaved} onAdded={pick} />
                 <NewTikzFigure look="card" scope={addScope} scopeLabel={scopeTitle(data, addScope)} onSaved={onSaved} onAdded={pick} />
-                {rows.map((f) => <FigureCard key={f.id} fig={f} scope={scopeTitle(data, f.scope)} onClick={() => pick(f.id)} />)}
-                {outRows.map((o) => <FigureOutputCard key={`${o.rid}/${o.id}`} o={o} />)}
+                {cardOrder(rows, outRows, sort).map((x) => ('fig' in x ? <FigureCard key={x.fig.id} fig={x.fig} scope={scopeTitle(data, x.fig.scope)} onClick={() => pick(x.fig.id)} />
+                  : <FigureOutputCard key={`${x.out.rid}/${x.out.id}`} o={x.out} />))}
               </CardGrid>
             )
             : <ListTable rows={rows} cols={columns} rowKey={(f) => f.id} label={t('그림 목록', 'Figure list')} className="fg-table"

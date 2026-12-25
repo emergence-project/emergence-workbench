@@ -1,5 +1,6 @@
 // ---------- 그림 라이브러리 (서버 routes/figures.ts) ----------
 import type { FigureAdded, FigureBrief, FigureImportBody, FigureList, FigureOk, FigureOutputList, FigureSourceText } from '@rw/core/contract/figures'
+import type { OutputDrawing } from '@rw/core/contract/outputs'
 import type { FileLastChange } from '@rw/core/contract/history'
 import { enc, json, req, send } from './http'
 
@@ -20,6 +21,8 @@ export const figuresApi = {
   source: (id: string) => req(`/api/figures/source?id=${enc(id)}`).then((r) => json<FigureSourceText>(r)),
   /** 그림 원본 고치기 (사용자만, 명세 92): 읽은 뒤 바뀌었으면 ConflictError */
   saveSource: (id: string, baseHash: string, text: string) => req('/api/figures/source', send('PUT', { id, baseHash, text })).then((r) => json<FigureSourceText>(r)),
+  /** 저장하기 전의 tikz 글 그리기 (사용자만, 명세 92 PR 4) */
+  preview: (text: string) => req('/api/figures/preview', send('POST', { text })).then((r) => json<OutputDrawing>(r)),
   setMeta: (id: string, patch: { name?: string; description?: string }) => req('/api/figures/meta', send('PATCH', { id, ...patch })).then((r) => json<FigureOk>(r)),
   /** 공용 그림 삭제 (명세 51 A): baseHash = 목록 행의 subjectsHash (figures.yaml hash) */
   remove: (id: string, baseHash: string) => req('/api/figures', send('DELETE', { id, baseHash })).then((r) => json<FigureOk>(r)),

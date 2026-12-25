@@ -1,6 +1,7 @@
 /* 디자인 토큰. 쓰는 법은 .agents/design/design-system.md, 화면의 정본은 main의 pnpm shots 그림이다 (v0.html 목업은 첫 기록일 뿐).
    여기 밖의 스타일 파일에 색·글자 크기·굵기·모서리 값을 직접 쓰면 pnpm test(scripts/ci/check-design.mjs)가 실패한다. */
 :root {
+  color-scheme: light; /* 브라우저가 그리는 것(체크 네모 · 스크롤 막대 · 고르기 목록)도 앱 테마를 따르게 */
   --bg: #ffffff;
   --bg-side: #f9f9f8;
   --bg-sunken: #f4f4f3;
@@ -184,6 +185,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    color-scheme: dark;
     /* 밝은 다크 (10/5 시안 확정): 바탕 #2b2b2a · 카드 #363634 · 그림 칸 #4a4a47, 글자는 예전 다크보다 한 단계 밝게 */
     --bg: #2b2b2a; --bg-side: #302f2e; --bg-sunken: #3b3b38; --bg-hover: #3f3f3c;
     --line: #42423f; --line-strong: #555552;
@@ -217,6 +219,7 @@
   }
 }
 :root[data-theme="dark"] {
+  color-scheme: dark;
     /* 밝은 다크 (10/5 시안 확정): 바탕 #2b2b2a · 카드 #363634 · 그림 칸 #4a4a47, 글자는 예전 다크보다 한 단계 밝게 */
     --bg: #2b2b2a; --bg-side: #302f2e; --bg-sunken: #3b3b38; --bg-hover: #3f3f3c;
     --line: #42423f; --line-strong: #555552;

@@ -95,8 +95,6 @@ describe('제안에 보낸 의견은 그 제안을 만든 대화로', () => {
   const open = async (text: string) => {
     const id = (await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: RID, text, write: 'notes' } })).json().chat.id as string
     await vi.waitFor(async () => expect((await chatOf(id)).state).toBe('idle'))
-    // 노트를 고치는 대화: 사용자가 「노트 쓰기 허용」을 켰다 (명세 112)
-    await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/note-tools`, payload: { on: true } })
     return id
   }
 

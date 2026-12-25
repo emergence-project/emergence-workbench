@@ -113,8 +113,6 @@ export const Unqueued = z.object({ chat: Chat, images: z.array(ImageIn).optional
 export const ArchiveBody = z.object({ archived: z.boolean() }).strict()
 /** POST /agent-chats/:id/main: 프로젝트의 주 대화로 정하거나 푼다 */
 export const MainBody = z.object({ main: z.boolean() }).strict()
-/** POST /agent-chats/:id/note-tools: 「노트 쓰기 허용」을 켜고 끈다 (사용자만, 다음 차례부터, 명세 112) */
-export const NoteToolsBody = z.object({ on: z.boolean() }).strict()
 /** POST /agent-chats/main: 프로젝트를 처음 열 때 주 대화가 없으면 만든다. 만들었으면 chat */
 export const MainEnsureBody = z.object({ rid: z.string().min(1) }).strict()
 export const MainEnsured = z.object({ chat: Chat.optional() }).strict()

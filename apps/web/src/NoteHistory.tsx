@@ -1,8 +1,8 @@
-import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { blockKindName, matchBlock, parseNoteBlocks, type BlockMark } from '@rw/core'
-import { fileChange, fileHistory, fileVersions, type FileChangePlace, type FileCommit } from './api'
-import { Card, CardNum, CardTitle } from './parts/Card'
+import { fileChange, fileHistory, fileVersions, revertFix, type FileChangePlace, type FileCommit } from './api'
+import { Card, CardAct, CardActions, CardNum, CardTitle } from './parts/Card'
 import { useSeen } from './DocCard'
 import { AgentTag, UserTag } from './parts/NameTag'
 import { paintHistory } from './historyPaint'
@@ -93,26 +93,43 @@ export function placeLine(p: FileChangePlace): { name: string; what: string } {
 
 /**
  * 커밋 하나의 이력 카드. 본문줄(바뀐 절 두세 줄 · +n −n)은 카드가 화면 가까이 올 때 그 커밋만 읽는다:
- * 목록을 열 때 커밋 200개를 모두 견주지 않는다. 지난 커밋은 바뀌지 않으니 한 번 읽은 것은 둔다
+ * 목록을 열 때 커밋 200개를 모두 견주지 않는다. 지난 커밋은 바뀌지 않으니 한 번 읽은 것은 둔다.
+ * 에이전트가 작은 실수를 바로 고친 커밋(fix, 명세 136 5)에는 이유와 「되돌리기」가 있다. file = 지금 이 노트의 파일
  */
-function CommitCard({ rid, c, on, onChoose }: { rid: string; c: FileCommit; on: boolean; onChoose(add: boolean): void }) {
+function CommitCard({ rid, file, c, on, onChoose }: { rid: string; file: string; c: FileCommit; on: boolean; onChoose(add: boolean): void }) {
   const ref = useRef<HTMLElement>(null)
   const seen = useSeen(ref)
   const read = useQuery({ queryKey: ['file-change', rid, c.path, c.hash], queryFn: () => fileChange(rid, c.path, c.hash), enabled: seen && !c.change, staleTime: Infinity }).data
   const change = c.change ?? read
   const { title, pr } = commitTitle(c.subject)
-  const body: ReactNode = change && (change.places.length > 0 || change.added + change.removed > 0) && <>
+  const client = useQueryClient()
+  const [undo, setUndo] = useState<'busy' | 'done' | { fail: string } | null>(null)
+  const undone = c.fix?.reverted || undo === 'done'
+  const revert = () => {
+    setUndo('busy')
+    revertFix(rid, file, c.hash).then(() => { setUndo('done'); void client.invalidateQueries({ queryKey: ['file-history', rid, file] }) }, (e: Error) => setUndo({ fail: e.message }))
+  }
+  const changed: ReactNode = change && (change.places.length > 0 || change.added + change.removed > 0) && <>
     {change.places.length > 0 && <ul className="kcard-chg" data-ui="바뀐 곳 요약">
       {change.places.map((p, i) => { const l = placeLine(p); return <li key={i} title={`${l.name} · ${l.what}`}><b>{l.name}</b>{l.what}</li> })}
       {change.more > 0 && <li>{t(`외 ${change.more}곳`, `and ${change.more} more`)}</li>}
     </ul>}
     <span className="kcard-more" title={t(`더한 줄 ${change.added} · 지운 줄 ${change.removed}`, `${change.added} lines added · ${change.removed} removed`)}>+{change.added} −{change.removed}</span>
   </>
+  const body = c.fix ? <>
+    {c.fix.reasons.length > 0 && <span className="kcard-more" data-ui="고친 이유">{t('이유', 'Reason')}: {c.fix.reasons.join(' · ')}</span>}
+    {changed}
+    {typeof undo === 'object' && undo && <p className="error-text">{undo.fail}</p>}
+  </> : changed
   return (
     <Card ref={ref} kind="history" link on={on} className="nh-card" role="button" tabIndex={0} aria-pressed={on} data-ui="이력 커밋" data-ui-item={c.short}
       title={t('누르면 이 커밋의 변경사항을 본문에 겹칩니다. Shift를 누르고 하나 더 고르면 그 사이 전체', 'Click to overlay this commit on the text. Shift-click another to see everything between the two')}
       onClick={(e) => onChoose(e.shiftKey)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onChoose(e.shiftKey) } }}
-      top={<CardTitle>{title || t('(메시지 없음)', '(no message)')}</CardTitle>}
+      top={<>
+        <CardTitle>{title || t('(메시지 없음)', '(no message)')}</CardTitle>
+        {c.fix && (undone ? <span className="kcard-m">{t('되돌림', 'Reverted')}</span> : <CardActions onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><CardAct icon={Icon.revert} label={t('되돌리기', 'Revert')} data-ui="작은 고침 되돌리기" disabled={undo === 'busy'}
+          tip={t('되돌리기: 이 문단을 고치기 전 글로', 'Revert: put this paragraph back to the text before the fix')} onClick={revert} /></CardActions>)}
+      </>}
       bottom={<>
         {c.authors.map((a) => (a.agent ? <AgentTag key={a.name} by={a.name} /> : <UserTag key={a.name} />))}
         <span className="kcard-when">{when(c.at)}</span>
@@ -143,7 +160,7 @@ export function NoteHistorySide({ rid, file }: { rid: string; file: string }) {
       {q.error && <p className="muted">{t('버전 기록을 읽지 못했습니다', 'Could not read the version history')}: {(q.error).message}</p>}
       {q.data && !commits.length && <p className="muted">{block ? t('이 블록을 고친 커밋이 아직 없습니다. 저장한 글은 커밋된 뒤 여기에 보입니다.', 'No commit has changed this block yet. Saved edits show here once they are committed.') : t('이 노트를 고친 커밋이 아직 없습니다. 저장한 고침은 올라간 뒤 여기에 보입니다.', 'No commit has changed this note yet. Saved edits show here once they are committed.')}</p>}
       <div className="nh-list" role="list">
-        {commits.map((c) => <CommitCard key={c.hash} rid={rid} c={c} on={picked.includes(c.hash)} onChoose={(add) => choose(c.hash, add)} />)}
+        {commits.map((c) => <CommitCard key={c.hash} rid={rid} file={file} c={c} on={picked.includes(c.hash)} onChoose={(add) => choose(c.hash, add)} />)}
       </div>
       <p className="muted small nh-tip">{t('커밋 하나를 고르면 그 커밋의 변경사항을, Shift를 누르고 하나 더 고르면 두 커밋 사이 전체를 본문에 겹칩니다. 앱을 거치지 않고 파일을 고친 에이전트는 "나"로 보일 수 있습니다.', 'Choose one commit to overlay its changes on the text; Shift-click another to see everything between the two. Agents that changed the file outside the app may show as "Me".')}</p>
     </div>

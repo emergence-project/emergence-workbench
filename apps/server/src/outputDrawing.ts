@@ -91,8 +91,9 @@ async function compile(doc: string, setup: TikzSetup, ahead = 0): Promise<{ pdf:
     return { pdf: fs.readFileSync(path.join(dir, 'fig.pdf')).toString('base64'), places: read('rwpos.txt') }
   } catch (e) {
     const log = read('fig.log'), code = e instanceof Error && 'code' in e ? e.code : undefined
-    const line = /^! .*$/m.exec(log)?.[0], near = /^l\.(\d+) (.*)$/m.exec(log)
-    const why = line ? [line, near && t(`원본 ${Number(near[1]) - ahead}번째 줄: ${near[2]}`, `source line ${Number(near[1]) - ahead}: ${near[2]}`)].filter(Boolean).join(' · ') : code === 'ENOENT' ? t(`TeX(${setup.engine})가 없음`, `TeX (${setup.engine}) is not installed`) : log.split('\n').slice(-6).join('\n') || String(e)
+    const line = /^! .*$/m.exec(log)?.[0], near = /^l\.(\d+) (.*)$/m.exec(log), at = Number(near?.[1]) - ahead
+    // 앱이 붙인 앞부분에서 난 오류(standalone 없음 등)는 원본의 줄이 아니다: 「원본 -5번째 줄」이 보였다 (12/26)
+    const why = line ? [line, near && at > 0 && t(`원본 ${at}번째 줄: ${near[2]}`, `source line ${at}: ${near[2]}`)].filter(Boolean).join(' · ') : code === 'ENOENT' ? t(`TeX(${setup.engine})가 없음`, `TeX (${setup.engine}) is not installed`) : log.split('\n').slice(-6).join('\n') || String(e)
     throw new WorkbenchError(422, t(`tikz 그림을 그리지 못했습니다: ${why}`, `Could not draw the tikz figure: ${why}`))
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 }

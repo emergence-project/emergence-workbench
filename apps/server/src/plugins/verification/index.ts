@@ -2,20 +2,24 @@
  * 기계 검증 확장의 서버 쪽 (명세 123): 프로젝트의 블록과 그 상태를 한 목록으로 주고(list.ts), 블록 하나를 새 대화에 맡기고(handOver.ts),
  * 사용자가 허락한 검사 명령을 돌린다(check.ts). 블록의 정본은 노트의 Markdown, 상태의 정본은 작업의 주장과 판정, Lean 결과의 정본은 앱이 적은 결과 파일이다.
  */
+import fs from 'node:fs'
+import path from 'node:path'
 import { blockKindName, LIBRARY_RID, pluginInstalled } from '@rw/core'
 import { TaskOne } from '@rw/core/contract/tasks'
 import { ApprovedQuery, ArchiveBody, ApprovedTexts, CheckApproveBody, CheckStatus, HandBlockBody, MathlibFound, MathlibQuery, Material, MaterialQuery, MeaningBody, MeaningStart, MeaningStarted, Pair, PromoteBody, PromotePlan, VerificationAll, VerificationList } from '@rw/core/contract/verification'
 import { claimsByBlock, VERIFICATION_MANIFEST } from '@rw/core/plugins/verification'
 import type { FastifyRequest } from 'fastify'
+import { isLeanProject } from '../../agentCache.js'
 import { parseBody, replies } from '../../contract.js'
 import { t } from '../../i18n.js'
 import { listTasks } from '../../tasks.js'
-import { WorkbenchError } from '../../workbench.js'
+import { WorkbenchError, type Workbench } from '../../workbench.js'
 import type { ServerPlugin } from '../index.js'
 import { labelBlock } from '../../noteBlocks.js'
 import { setArchived } from './archive.js'
 import { approvedTexts } from './approved.js'
 import { approveCheck, checkStatus, fetchLibrary, lendEdit, lentPlaces, removeLibrary, revokeCheck, runCheck, stopCheck, type CheckAt } from './check.js'
+import { CHECK_CONFIG } from './checkConfig.js'
 import { makeCheckFolder } from './checkSetup.js'
 import { verificationList } from './list.js'
 import { mathlibRoot, searchMathlib } from './mathlib.js'
@@ -26,9 +30,12 @@ import { promotePlan } from './promotePlan.js'
 import { comparePair } from './versions.js'
 import { CHECK_INSTRUCTIONS, registerCheckTools } from './mcp.js'
 
+/** 이 프로젝트가 기계 검증을 쓰나: Lean 코드나 검사 설정이 있거나, 사용자가 맡긴 블록이 있다 */
+const usedIn = (wb: Workbench): boolean => fs.existsSync(path.join(wb.repo, CHECK_CONFIG)) || isLeanProject(wb.repo) || claimsByBlock(listTasks(wb)).size > 0
+
 export const verificationPlugin: ServerPlugin = {
   manifest: VERIFICATION_MANIFEST,
-  mcp: { instructions: CHECK_INSTRUCTIONS, register: registerCheckTools },
+  mcp: { instructions: CHECK_INSTRUCTIONS, register: registerCheckTools, usedIn },
   lends: lentPlaces,
   routes: (app, ctx) => {
     const { registry, taskWbOf: wbOf } = ctx, place = () => ({ lib: registry.libraryPath, wbOf, recordsRoot: ctx.recordsRoot })
