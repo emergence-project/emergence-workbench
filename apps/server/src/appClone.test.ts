@@ -126,7 +126,7 @@ describe('떼어 낸 작업 폴더 (실제 git)', () => {
     expect(g(a.dir, 'rev-parse', 'HEAD')).toBe(late)
   })
 
-  it('되돌리다 한 파일을 쓰지 못하면 되돌리기 전 그대로 둔다', async () => {
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('되돌리다 한 파일을 쓰지 못하면 되돌리기 전 그대로 둔다', async () => {
     const a = await w.prepare('2026-12-22-fafafafa')
     fs.mkdirSync(path.join(a.dir, 'z')); fs.writeFileSync(path.join(a.dir, 'z', 'f'), 'old'); write(a.dir, 'old\n')
     const snap = await w.snapshot!(a.dir)

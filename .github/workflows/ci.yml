@@ -1,7 +1,9 @@
 # PR마다 저장소 규칙의 검사(pnpm type-check, pnpm test)와 화면 빌드를 돌린다.
 # 에이전트는 이 검사가 초록이면 PR을 합친다 (소개 › 관리 방침 「반영 흐름」. 고위험 영역을 고친 PR은 독립 검토와 브리핑 뒤 사용자 승인으로 합친다).
+# main 푸시에서도 돈다 (12/25). PR 검사는 CI가 돈 때의 main과 합친 결과에서 돌므로, 그 뒤 다른 PR이 먼저 합쳐졌으면 합친 뒤의 main과 다를 수 있다.
+#   따로는 통과한 두 PR이 합쳐져 main이 깨진 일이 이틀에 두 번 있었고(#1474: 옮긴 import, #1573: 600줄 한도), 두 번째는 약 9시간 동안 모든 PR의 check를 막았다.
+#   main에서 돌면 깨진 커밋에 바로 빨간 표시가 붙는다. 저장소가 공개라 GitHub 실행기의 Actions 분량은 들지 않는다.
 # Actions 분량을 아끼려고:
-# - main 푸시에서는 돌리지 않는다. PR 검사는 CI가 돈 때의 main과 합친 결과에서 돌므로, 그 뒤 다른 PR이 먼저 합쳐졌으면 합친 뒤의 main과 다를 수 있다. 필요하면 Actions 화면에서 손으로 돌린다.
 # - 문서만 바뀐 PR은 check · shots를 건너뛴다: docs/와 어디에 있든 .md. 다만 fixtures/·templates/의 .md는 예제·서식 내용이라(테스트와 화면 그림이 읽는다),
 #   소개 절(docs/about/, 원칙 쪽은 apps/web/src/about/)은 앱 화면 글이라, 지침 파일(AGENTS.md · CLAUDE.md · .agents/rules/ · .agents/skills/ · .agents/README.md)은
 #   테스트가 그 글을 읽어서(보호 목록과 묻기 규칙 · 폴더 표 · 받는 지침) 돌린다.
@@ -16,6 +18,8 @@ name: CI
 
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
