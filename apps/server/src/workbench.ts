@@ -309,13 +309,17 @@ export class Workbench {
 
   // ---------- 새 workbench ----------
 
-  /** 연구 저장소 안에 workbench/를 만든다. 이미 있는 파일은 건드리지 않는다. */
+  /**
+   * 연구 저장소 안에 workbench/를 만든다. 이미 있는 파일은 건드리지 않는다.
+   * 새 프로젝트를 만드는 길은 모두 registry.register를 거쳐 여기로 온다. 그래서 새 보고 양식(task-format: 2)을 여기서만 켠다 (2026-12-25 사용자 결정, 명세 136)
+   */
   static scaffold(root: string, info: { title: string; question?: string; now?: Date; preamble?: PreambleChoice }): void {
     fs.mkdirSync(root, { recursive: true })
     writeIfMissing(path.join(root, 'research.yaml'), YAML.stringify({
       title: info.title,
       question: info.question ?? '',
       started: localDate(info.now),
+      'task-format': 2,
     }))
     writeIfMissing(path.join(root, 'preamble.tex'), info.preamble ? composePreamble(info.preamble) : defaultPreamble())
     writeIfMissing(path.join(root, '.gitignore'), '.build/\nSTATUS.md\n')

@@ -43,4 +43,4 @@
 - 라이브러리 대화와 긴 작업은 맡겨 보지 않았다.
 - 대화의 기록에는 앱 도구가 48개로 적힌다. 하나 차이의 까닭은 찾지 않았다.
 
-**다시 재기.** `node scripts/trial/trial.mjs`의 `prepare` → `serve` → `run --format2` 차례다(머리말에 쓰는 법). 받는 글은 `scripts/trial/brief.ts`로 잰다. 뒤의 PR은 켠 쪽과 견준다. 처음 설정의 막힘을 풀었는지는 `--format2` 없이 본다.
+**다시 재기.** `node scripts/trial/trial.mjs`의 `prepare` → `serve` → `run` 차례다(머리말에 쓰는 법). 받는 글은 `scripts/trial/brief.ts`로 잰다. 이 뒤로 새 프로젝트는 처음부터 `task-format: 2`가 켜져 있어(12/25 사용자 결정) 켜는 옵션 `--format2`를 없앴다. 뒤의 PR은 위 표의 켠 쪽과 견준다.

@@ -2,7 +2,7 @@
 // One research task in a throwaway app, and the counts that later PRs of spec 136 compare (C1).
 //   node scripts/trial/trial.mjs prepare        a new folder .sandbox/trial-<time>/ with settings, library and the made-up project
 //   node scripts/trial/trial.mjs serve <dir>    the app on that folder (RW_PORT, 5189 if not set). Keep it running; Ctrl-C ends it
-//   node scripts/trial/trial.mjs run <dir> [--format2]   hands over task.md, waits, and prints the report. Stops at a permission card
+//   node scripts/trial/trial.mjs run <dir>      hands over task.md, waits, and prints the report. Stops at a permission card
 //   node scripts/trial/trial.mjs answer <dir> <card id> allow|deny   answers a card as the user, then waits again
 //   node scripts/trial/trial.mjs report <dir>   the counts again (reads files only)
 // The conversation uses the Claude login of this computer through Claude Code itself: this script never reads the login. It uses the subscription's limits.
@@ -60,8 +60,6 @@ async function run(dir) {
   const p = at(dir)
   if (fs.existsSync(p.state)) throw new Error(`${dir} already ran: prepare a new folder`)
   const { id } = await api('POST', '/researches', { path: p.project, createWorkbench: true, title: '감쇠 시간 (시험용)', question: '감쇠 시간은 얼마인가?' })
-  // A new project has this switch off, and then the app refuses the report that the task asks for: --format2 is the project of a user who turned it on
-  if (process.argv.includes('--format2')) fs.appendFileSync(path.join(p.project, 'workbench/research.yaml'), 'task-format: 2\n')
   git(p.project, 'add', '-A')
   git(p.project, 'commit', '--quiet', '-m', 'Start of the trial')
   const { chat } = await api('POST', '/agent-chats', { rid: id, text: fs.readFileSync(path.join(here, 'task.md'), 'utf8') })
@@ -111,7 +109,7 @@ function report(dir) {
 const [cmd, dirArg, card, answer] = process.argv.slice(2)
 const dir = dirArg && path.resolve(dirArg)
 if (cmd === 'prepare') prepare()
-else if (!dir || !fs.existsSync(at(dir).config)) { console.error('Usage: trial.mjs prepare | serve <dir> | run <dir> [--format2] | answer <dir> <card id> allow|deny | report <dir>'); process.exitCode = 2 }
+else if (!dir || !fs.existsSync(at(dir).config)) { console.error('Usage: trial.mjs prepare | serve <dir> | run <dir> | answer <dir> <card id> allow|deny | report <dir>'); process.exitCode = 2 }
 else if (cmd === 'serve') serve(dir)
 else if (cmd === 'run') await run(dir)
 else if (cmd === 'answer') { await api('POST', `/agent-chats/${readJson(at(dir).state).chat}/answer`, { ask: card, answer }); await wait(dir) }
