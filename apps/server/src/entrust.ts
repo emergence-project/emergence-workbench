@@ -475,7 +475,7 @@ export class Entrust {
   /** 고른 것 가운데 아직 합치지 않은 조각의 수. 목록에서 뺀 명세에서 남긴 것도 센다 */
   private remain(run: Run, docs: readonly AppDoc[]): number {
     const had = new Set(run.merged.map((x) => unitKey(x.spec, x.unit)))
-    const rows = this.s.list.map((path) => { 
+    const rows = this.s.list.map((path) => {
       const doc = docs.find((x) => x.path === path), units = (doc?.course?.units ?? []).filter((u) => u.units.length)
       if (doc?.spec?.archived || doc?.spec?.state === '완료' || doc?.spec?.state === '확인 기다림') return 0
       return units.length ? units.filter((u) => u.state !== 'merged' && !had.has(unitKey(path, `PR ${u.units[0]}`))).length : 1
