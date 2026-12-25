@@ -15,7 +15,7 @@ import { AppVersionReply } from '@rw/core/contract/app'
 import { registerChatTools } from './mcpChats.js'
 import { registerWorkFor } from './mcpWork.js'
 import { registerTextReads, unsummarizedLine } from './mcpTextReads.js'
-import { registerConceptEdit, type EditArgs } from './mcpConceptEdit.js'
+import { EDIT_SUMMARY, NOTE_EDITS, registerConceptEdit, writtenText, type EditArgs } from './mcpConceptEdit.js'
 import { UnsummarizedCites } from '@rw/core/contract/papers'
 import { serverLine } from './mcpCentralRead.js'
 import { PluginsView } from '@rw/core/contract/plugins'
@@ -282,7 +282,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
 
   server.registerTool('list_edit_reviews', {
     title: 'List edit reviews',
-    description: 'Pending agent edits and permission requests for reviewed notes. Pass project to list only that project, or omit it for all projects and concept notes. Do not reintroduce paragraphs the user reverted; read the project journal for those decisions.',
+    description: 'Pending agent edits, and permission requests for reviewed notes left from an earlier version. Pass project to list only that project, or omit it for all projects and concept notes. Do not reintroduce paragraphs the user reverted; read the project journal for those decisions.',
     inputSchema: { project: project.optional() },
     annotations: ro,
   }, async ({ project: rid }) => call(`/api/agent-edits${rid ? `?scope=${enc(rid)}` : ''}`))
@@ -451,27 +451,17 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   registerTextReads(server, { get: (url) => get(base, f, url), ro })
 
   // 쓰기 도구 (10/8 에이전트 고침 검토): 앱이 기준판을 남기고 사용자가 문단마다 검토한다
-  const edits = z.array(z.object({
-    old: z.string().min(1).describe('Exact text to replace; must occur exactly once in the current text'),
-    new: z.string().describe('Replacement text'),
-    reason: z.string().trim().min(1).describe('One line: why this change (shown under the changed paragraph in the review, so the user rarely needs to ask)'),
-  })).min(1).describe('Replacements applied in order')
-  const approved = z.boolean().optional().describe('Only for a note the user has reviewed: true after the user agreed in the conversation')
-  const summary = z.string().optional().describe('One line on why you made this whole batch of edits, shown to the user above the review as "Why the agent made these edits". Write it in the language the user reads, as a plain sentence a reader of the screen understands: no session-internal numbering ("note 1", "item 3"). Leave it out when each edit\'s reason already says it.')
   const w = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
   const write = async (target: unknown, a: EditArgs): Promise<Text> => {
-    const r = await post(base, f, '/api/agent-edits/write', { target, baseHash: a.baseHash, edits: a.edits, info: a.info, infoReason: a.infoReason, approved: a.approved, summary: a.summary, agent: agentOf(server.server.getClientVersion()?.name), chat: opts.chat ?? opts.appChat })
+    const r = await post(base, f, '/api/agent-edits/write', { target, baseHash: a.baseHash, edits: a.edits, info: a.info, infoReason: a.infoReason, summary: a.summary, agent: agentOf(server.server.getClientVersion()?.name), chat: opts.chat ?? opts.appChat })
     if (!r.ok) return r.error
-    const b = r.body as { hash: string; changes: number; suggested?: number }
-    // 사용자가 쓴 문단은 파일을 바꾸지 않고 제안으로 (11/16 시안 2절 ②)
-    const held = b.suggested ? ` ${b.suggested} edit(s) touched paragraphs or info values the user wrote: those were NOT written to the file but kept as suggestions the user takes or discards in the app. Do not send them again or work around this.` : ''
-    return text(`Written. New hash: ${b.hash}. ${b.changes} changed paragraph(s) now await the user's review in the app (approve, revert or edit).${held} Do not undo or redo the user's decisions.`)
+    return text(writtenText(r.body))
   }
 
   server.registerTool('edit_note', {
     title: 'Edit note',
-    description: 'Change a project note (research or calculation note; not manuscripts) by exact text replacement. Read it first with read_note and pass its hash as baseHash. The app keeps the text before your first edit as a baseline and the user approves, reverts or edits each changed paragraph. A note with status solved is refused on the first attempt (the user is notified); ask the user in the conversation, then send again with approved: true.',
-    inputSchema: { project, file: z.string().describe('Repository-relative note path from list_notes'), baseHash: z.string().describe('hash from read_note'), edits, approved, summary },
+    description: 'Change a project note (research or calculation note; not manuscripts) by exact text replacement. Read it first with read_note and pass its hash as baseHash. The app keeps the text before your first edit as a baseline and the user approves, reverts or edits each changed paragraph. Mark a small, certain fix with small: true. In a note with status solved and in a locked note nothing is written: every edit is kept as a suggestion the user approves or rejects.',
+    inputSchema: { project, file: z.string().describe('Repository-relative note path from list_notes'), baseHash: z.string().describe('hash from read_note'), edits: NOTE_EDITS, summary: EDIT_SUMMARY },
     annotations: w,
   }, async ({ project: rid, file, ...a }) => write({ kind: 'note', rid, file }, a))
 
@@ -490,7 +480,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     return put.ok ? text(`Created: ${JSON.stringify(made)} in topics ${ids.join(', ')}`) : text(`Created: ${JSON.stringify(made)}, but the topics were not set: ${put.error.content[0]?.text ?? ""}`)
   })
 
-  registerConceptEdit(server, { post: (u, p) => post(base, f, u, p), write, edits, approved, summary, w, agentOf, chat: opts.chat ?? opts.appChat })
+  registerConceptEdit(server, { post: (u, p) => post(base, f, u, p), write, w, agentOf, chat: opts.chat ?? opts.appChat })
 
   registerChatTools(server, { opts: { ...opts, plugins }, post: (url, payload) => post(base, f, url, payload), get: (url) => get(base, f, url), call, ro })
   // 작업 설명 work_note (12/24 명세 127 PR 2) · 폴더 청하기 env_request (명세 138): 중앙과 앱 안 대화에. wake_later처럼 대화 기록만 고친다

@@ -153,8 +153,8 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
     const text = await rulesOf(opts), have = names(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', ...opts }))
     expect(named(text).filter((n) => !have.includes(n))).toEqual([])
     expect(text).not.toContain('Edit repository files directly')
-    for (const x of ['The file editing tools are blocked', 'Only the user approves research results', 'Edit manuscripts only when the user asks', 'locked: true', "needs the user's permission in the conversation"]) expect(text, x).toContain(x)
-    expect(text.includes('approved: true')).toBe(have.includes('edit_note'))
+    for (const x of ['The file editing tools are blocked', 'Only the user approves research results', 'Edit manuscripts only when the user asks', 'locked: true', 'changes only when the user approves']) expect(text, x).toContain(x)
+    expect(text).not.toContain('approved: true')
   })
 
   it('C9 중앙 · 토론 · 앱 개발의 rules는 전의 안전 규칙을, 앱 밖은 넓힌 안전 규칙을 준다', async () => {

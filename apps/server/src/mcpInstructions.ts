@@ -6,12 +6,15 @@ import { installedPlugins, type ServerPlugin } from './plugins/index.js'
 import { PROOFREAD_INSTRUCTION } from './mcpRuleDocs.js'
 
 /** 모든 도구가 지키는 것. rules 도구가 맡긴 일 규칙과 함께 돌려준다 (도구 이름·설명은 영어, 2026-10-08) */
-const safety = (manuscripts: string, results: string) => [
+const safety = (manuscripts: string, results: string, reviewed: string) => [
   '- Work on workbench files through these tools, not by reading or editing the files: project_status instead of workbench/STATUS.md (a fraction of its size), edit_note / edit_concept for notes and concept notes (the user reviews each changed paragraph in the app), add_record / answer_record for records, add_task / report_task for tasks, add_journal for the journal. What no tool covers goes through the app server API (GET /api gives the main routes and GET /api?all=1 every route; send the hash you read as baseHash, and read again after a 409). Edit repository files directly only for what neither covers (code, data, decisions, rules) or when the app server is unreachable: follow docs/repo-format.md and run pnpm --dir <app folder> agent:check <repository> afterwards.',
-  `${REVIEWED} The first attempt is refused and shown to the user; ask, and only after they agree send again with approved: true.`,
+  reviewed,
   ...shared(manuscripts, results),
 ].join('\n')
-const REVIEWED = '- A note or concept note the user has reviewed (concept note checked: ok, note status solved) needs the user\'s permission in the conversation.'
+/** 확인한 노트의 고침은 제안으로 남는다 (명세 136 5) */
+const REVIEWED = '- A note or concept note the user has reviewed (concept note checked: ok, note status solved) or locked changes only when the user approves: your edits to it are kept as suggestions.'
+/** 중앙 · 앱 개발 대화의 글은 바꾸지 않는다 (명세 136 C9). 그 대화에는 노트를 쓰는 도구가 없다 */
+const REVIEWED_APP = '- A note or concept note the user has reviewed (concept note checked: ok, note status solved) needs the user\'s permission in the conversation. The first attempt is refused and shown to the user; ask, and only after they agree send again with approved: true.'
 const shared = (manuscripts: string, results: string) => [
   `- Edit ${manuscripts} only when the user asks. Never edit concept notes with locked: true. Do not change bytes outside the part you edit.`,
   '- The files in each repository are the source of truth. workbench/STATUS.md is a summary the app writes; do not edit it.',
@@ -28,14 +31,14 @@ export const researchSafety = (o: { notesOff?: boolean; conceptsOff?: boolean; a
     : `${!notes ? 'Use ' : `Use ${o.conceptsOff ? 'edit_note for notes' : 'edit_note / edit_concept for notes and concept notes'} (the user reviews each changed paragraph in the app), `}add_record / answer_record for records, report_task for tasks, add_journal for the journal.`
   return [
     `- Work on workbench files through these tools, not by reading or editing the files: project_status instead of workbench/STATUS.md (a fraction of its size). ${writes} Do not write what no tool covers under workbench/ in another way: tell the user. The file editing tools are blocked: change code and data outside workbench/ only with shell commands, as far as your opening instructions allow.`,
-    `${REVIEWED}${notes ? ' The first attempt is refused and shown to the user; ask, and only after they agree send again with approved: true.' : ''}`,
+    REVIEWED,
     ...shared('manuscripts', 'research results'),
   ].join('\n')
 }
 /** 앱 밖 에이전트가 받는 안전 규칙: 어떤 연구에나 맞는 말로 적는다 (명세 136) */
-export const SAFETY = safety('manuscripts', 'research results')
+export const SAFETY = safety('manuscripts', 'research results', REVIEWED)
 /** 중앙 · 토론과 앱 개발 대화가 받는 안전 규칙: 받는 글을 바꾸지 않는다 (명세 136 C9) */
-export const SAFETY_APP = safety('manuscripts (LaTeX manuscripts)', 'physics and mathematics')
+export const SAFETY_APP = safety('manuscripts (LaTeX manuscripts)', 'physics and mathematics', REVIEWED_APP)
 
 /** 올리기 · PR · 합치기를 묻는 법 (명세 95, agentConfirmCard.ts): 프로젝트 대화만 */
 export const CONFIRM_BRIEF = 'To push a branch of this project\'s repository, open a pull request or merge it: do not give the user terminal commands. Commit the work on a branch other than the default one and call confirm_ask; the user answers on the card and the app does the push, the pull request and the merge.'

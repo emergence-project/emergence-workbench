@@ -186,8 +186,8 @@ function sameNameRow(groups: SameName[]): StatRow {
 
 /** 점검의 에이전트 고침 줄 (10/8): 고침 검토 화면(#/review?scope=library)을 연다 */
 const EDIT_ROWS: { key: 'reviews' | 'attempts'; label: string; name: string; tip: string }[] = [
-  { key: 'reviews', label: '고침 검토', name: t('수정 검토', 'Edits to review'), tip: t('에이전트가 고친 개념노트와 내 문단에 대한 제안. 변경사항마다 승인 · 되돌리기 · 수정, 제안은 승인 · 거절', 'Concept notes an agent edited and suggestions on your paragraphs. Approve, revert or edit each change; approve or reject each suggestion') },
-  { key: 'attempts', label: '고치기 요청', name: t('수정 요청', 'Edit requests'), tip: t('확인한 개념노트를 에이전트가 고치려 함. 그 대화에서 허락하면 에이전트가 고칩니다', 'An agent wants to edit a reviewed concept note. It edits once you agree in that conversation') },
+  { key: 'reviews', label: '고침 검토', name: t('수정 검토', 'Edits to review'), tip: t('에이전트가 고친 개념노트와 에이전트의 제안. 변경사항마다 승인 · 되돌리기 · 수정, 제안은 승인 · 거절', 'Concept notes an agent edited and the suggestions agents made. Approve, revert or edit each change; approve or reject each suggestion') },
+  { key: 'attempts', label: '고치기 요청', name: t('수정 요청', 'Edit requests'), tip: t('에이전트가 확인한 개념노트를 고치려 했던 옛 요청. 지금은 제안으로 남습니다', 'Older requests to edit reviewed concept notes. Such edits now stay as suggestions') },
 ]
 /** 통계 (이상 종류, 에이전트가 공유 라이브러리 README 규칙대로 채운다) */
 const STATS: BriefRow[] = [
