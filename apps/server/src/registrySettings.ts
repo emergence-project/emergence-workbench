@@ -7,7 +7,7 @@ import { readYaml, writeYaml } from './yamlFile.js'
 import type { Engine } from './latex.js'
 import { WorkbenchError } from './workbench.js'
 import { t as tl } from './i18n.js'
-import { normalizeEnvFolders, type EnvFolders } from './envFolders.js'
+import { normalizeEnvFolders, type EnvFolders } from './envFolderParts.js'
 import { PROJECT_COLORS, type ProjectColor, type ProjectState } from '@rw/core/contract/research'
 import { CONFIG_HEADER, CONFIG_KEYS, type AppConfig, normalizeTags, PROJECT_STATES, MAX_FIELD_LENGTH, type RegisteredResearch, type RemovedResearch, REMOVED_KEEP, tutorialOf, withLanguage } from './registryConfig.js'
 

@@ -5,7 +5,7 @@ import { writeYaml } from './yamlFile.js'
 import type { AgentSettings, SyncSettings, Author, LatexTemplate, Person, PluginStates, UiSettings } from '@rw/core'
 import type { TexDefinitions } from './library.js'
 import type { Engine } from './latex.js'
-import type { EnvFolders } from './envFolders.js'
+import type { EnvFolders } from './envFolderParts.js'
 import type { ProjectColor, ProjectKind, ProjectState } from '@rw/core/contract/research'
 import { TutorialSaved } from '@rw/core/contract/tutorial'
 

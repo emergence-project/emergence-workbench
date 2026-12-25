@@ -7,6 +7,7 @@ summary:
 code:
   - apps/server/src/agentSandbox.ts
   - apps/server/src/envFolders.ts
+  - apps/server/src/envFolderParts.ts
   - apps/server/src/agentWallNotice.ts
   - apps/server/src/routes/envFolders.ts
   - apps/server/src/agentLoopback.ts

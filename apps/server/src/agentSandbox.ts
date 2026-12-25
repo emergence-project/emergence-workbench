@@ -34,7 +34,8 @@ import { isClone } from './appClone.js'
 import { isInside } from './fsutil.js'
 import { t } from './i18n.js'
 import { git } from './git.js'
-import { wallRoots, type Wall } from './envFolders.js'
+import { wallRoots } from './envFolderParts.js'
+import type { Wall } from './envFolders.js'
 
 export const SANDBOX_NET_TOOL = 'SandboxNetworkAccess'
 

@@ -14,6 +14,7 @@ import { appFile } from './agentPaths.js'
 import { realPlace, within } from './agentPlaces.js'
 import { claudeTooOld, WALL_CLAUDE } from './ask.js'
 import { sandboxReady } from './agentIsolation.js'
+import { realAt, wallRoots, type AddedFolder, type EnvFolders } from './envFolderParts.js'
 import type { RunInput } from './agentRun.js'
 import { gitDirsOf, homeDenied } from './agentSandbox.js'
 import { boxedClone } from './appBox.js'
@@ -24,26 +25,10 @@ import { processTexEnv, withTinyTex } from './texTools.js'
 import { WorkbenchError } from './workbench.js'
 import { inAppCopy, isAppRepo } from './workFolder.js'
 
-/** 사용자가 더한 폴더 하나. path는 더할 때 링크를 푼 실제 자리다 */
-export interface AddedFolder { path: string; access: 'read' | 'write' }
-export type EnvFolders = Partial<Record<ChatEnv, AddedFolder[]>>
 /** 대화 하나의 폴더 (작업 폴더는 빼고). files = 파일 도구로만 읽는 곳 (셸은 전처럼 막힌다). lowered = 「읽기와 수정」으로 추가했지만 「읽기」로 낮춘 것과 그 까닭. roots = 다른 대화가 뿌리로 쓰는 폴더 모두 (등록한 프로젝트 · 라이브러리 · 환경마다 추가한 폴더): 이 대화가 읽지 않아도 옮기거나 바꿔 놓지 못하게 한다 */
 export interface ChatFolders { read: string[]; write: string[]; files: string[]; roots?: string[]; lowered?: { path: string; why: string }[] }
 
-/** 설정 파일에서 읽은 값: 모르는 모양은 버린다 */
-export function normalizeEnvFolders(raw: unknown): EnvFolders {
-  const at = (x: unknown, key: string): unknown => (x && typeof x === 'object' ? Reflect.get(x, key) : undefined)
-  const of = (v: unknown): AddedFolder[] => (Array.isArray(v) ? v : []).flatMap((x: unknown) => {
-    const dir = at(x, 'path'), access = at(x, 'access')
-    return typeof dir === 'string' && path.isAbsolute(dir) && (access === 'read' || access === 'write') ? [{ path: dir, access }] : []
-  })
-  const out: EnvFolders = {}
-  for (const env of CHAT_ENVS) { const l = of(at(raw, env)); if (l.length) out[env] = l }
-  return out
-}
 
-/** 지금의 실제 자리. 없으면 적힌 대로 */
-export const realAt = (p: string): string => { try { return fs.realpathSync.native(p) } catch { return path.resolve(p) } }
 const real = realAt
 const isDir = (p: string) => { try { return fs.statSync(p).isDirectory() } catch { return false } }
 const isFile = (p: string) => { try { return fs.statSync(p).isFile() } catch { return false } }
@@ -210,8 +195,6 @@ export interface Wall {
   temp?: string
 }
 
-/** 맥에서 통째로 닫는 곳: 홈 · 다른 사용자 · 다른 디스크 · 임시 폴더. 시스템 폴더는 연다 (닫으면 git과 파이썬이 돌지 않는다) */
-export const wallRoots = (home = os.homedir()): string[] => [...new Set([real(home), '/Users', '/Volumes', '/private/tmp', '/private/var/folders'])]
 /** 대화들의 임시 폴더: Claude Code가 함께 쓰는 것 · 앱이 대화마다 두는 것의 위 폴더 (ownTemp) */
 const sharedTemp = (uid = process.getuid?.() ?? 0) => `/private/tmp/claude-${uid}`
 const ownTemps = (uid = process.getuid?.() ?? 0) => `/private/tmp/rw-${uid}`

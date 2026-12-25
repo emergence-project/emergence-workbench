@@ -4,7 +4,8 @@ import { AgentChatsBase, now, type Session, type Stored } from './agentChatsBase
 import { within } from './agentPlaces.js'
 import { defaultConfigDir } from './appKey.js'
 import { personalReadable } from './appWorktree.js'
-import { foldersLost, holdsWall, realAt, sameAccess, wallBrief, type ChatFolders } from './envFolders.js'
+import { realAt } from './envFolderParts.js'
+import { foldersLost, holdsWall, sameAccess, wallBrief, type ChatFolders } from './envFolders.js'
 
 export abstract class AgentChatsFolders extends AgentChatsBase {
   /** 이 대화의 환경이 정한 폴더 (명세 138). 앱 개발 대화가 피드백을 맡았으면 그 그림과 개인 저장소의 공개용 자리도 파일 도구로 읽는다 (셸은 닫힌 채). 바깥 자리를 고칠 수 있는지(lent)도 함께 */
