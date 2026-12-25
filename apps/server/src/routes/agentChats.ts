@@ -351,7 +351,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   app.get<{ Params: { id: string; ask: string }; Querystring: { wait?: string } }>('/api/agent-chats/:id/mockup/:ask', replies(C.MockupState), async (req): Promise<C.MockupState> => chats.mockupWait(req.params.id, req.params.ask, Number(req.query.wait) || 0))
 
   /** 도는 동안 보내 기다리는 지시 하나 빼기 */
-  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/unqueue', replies(C.Unqueued), async (req): Promise<C.Unqueued> => chats.unqueue(req.params.id, parseBody(C.UnqueueBody, req.body).index))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/unqueue', replies(C.Unqueued), async (req): Promise<C.Unqueued> => { const { index, at } = parseBody(C.UnqueueBody, req.body); return chats.unqueue(req.params.id, index, at) })
 
   /** 되돌리기: 내 지시 하나와 그 뒤를 지우고 그 앞 맥락으로 (앱 고치기 대화는 파일도) */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/rewind', replies(C.Rewound), async (req): Promise<C.Rewound> => chats.rewind(req.params.id, parseBody(C.RewindBody, req.body).point))

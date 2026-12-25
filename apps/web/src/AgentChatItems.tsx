@@ -300,8 +300,8 @@ export function QueuedBar({ chat, onEdit, onError }: { chat: Chat; onEdit(f: Omi
   const client = useQueryClient()
   const queued = chat.items.filter((i): i is Extract<ChatItem, { kind: 'user' }> => i.kind === 'user' && !!i.queued)
   if (!queued.length) return null
-  const unqueue = async (i: number) => {
-    try { const r = await agentChatsApi.unqueue(chat.id, i); client.setQueryData(qk.agentChat(chat.id), r.chat); return r } catch (e) { onError(errorOf(e)); return null }
+  const unqueue = async (i: number, at: string) => {
+    try { const r = await agentChatsApi.unqueue(chat.id, i, at); client.setQueryData(qk.agentChat(chat.id), r.chat); return r } catch (e) { onError(errorOf(e)); return null }
   }
   return (
     <div className="ac-bar" data-ui="다음에 보냄">
@@ -309,8 +309,8 @@ export function QueuedBar({ chat, onEdit, onError }: { chat: Chat; onEdit(f: Omi
         <div key={q.at + i} className="ac-bar-line ac-queued">
           <span className="muted ac-queued-h">{t('다음에 보냄', 'Sends next')}</span>
           <span className="ac-bar-text" title={q.text}>{q.text}</span>
-          <IconButton sm data-ui="기다리는 지시 고치기" data-tip={t('입력란에서 수정', 'Edit in the input')} aria-label={t('수정', 'Edit')} onClick={async () => { const r = await unqueue(i); if (r) onEdit({ text: q.text, attach: q.attach, images: r.images }) }}>{Icon.pencil}</IconButton>
-          <IconButton sm data-ui="기다리는 지시 빼기" data-tip={t('제거', 'Remove')} aria-label={t('제거', 'Remove')} onClick={() => void unqueue(i)}>{Icon.x}</IconButton>
+          <IconButton sm data-ui="기다리는 지시 고치기" data-tip={t('입력란에서 수정', 'Edit in the input')} aria-label={t('수정', 'Edit')} onClick={async () => { const r = await unqueue(i, q.at); if (r) onEdit({ text: q.text, attach: q.attach, images: r.images }) }}>{Icon.pencil}</IconButton>
+          <IconButton sm data-ui="기다리는 지시 빼기" data-tip={t('제거', 'Remove')} aria-label={t('제거', 'Remove')} onClick={() => void unqueue(i, q.at)}>{Icon.x}</IconButton>
         </div>
       ))}
     </div>
