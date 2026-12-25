@@ -91,7 +91,7 @@ function followOutput(rid: string, e: React.MouseEvent | React.KeyboardEvent): b
  * editing은 바깥이 가진다 (노트 머리줄의 고치기).
  * view·onDraft를 주면 노트 머리줄이 보기를 바꾸고 고칠 때마다 파일 전체를 받아 저절로 저장한다 (10/5 노트 머리줄 "편집 완료").
  */
-export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCancel, empty, head, footer, cites, file, target, view, onDraft, onBlock, tocOwner, found, reading, at }: {
+export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCancel, empty, head, footer, cites, file, target, view, onDraft, onBlock, tocOwner, found, reading, at, replace }: {
   rid: string; text: string; rapi: ResearchApi; kind: 'note' | 'aux'; editing: boolean
   /** 글을 골라 남기는 질문의 대상 (Comments.tsx) */
   target?: CommentTarget | null
@@ -118,6 +118,8 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
   reading?: React.RefObject<() => number>
   /** 편집기를 열 자리 (reading이 준 값) */
   at?: number
+  /** 바깥에서 바뀐 본문(머리말을 뺀 글)을 열린 편집기에 넣는 함수를 받을 곳 */
+  replace?: React.RefObject<((body: string) => void) | null>
 }) {
   const start = frontMatterEnd(text)
   const body = text.slice(start)
@@ -161,7 +163,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
       <div className="md-note-editing" onClick={(e) => { if (!followEmbed(e, openRef)) followOutput(rid, e) }} onKeyDown={(e) => { followOutput(rid, e) }}>
         {head}
         {citeList}
-        <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start}><ConceptEditor initial={body} options={options} notePreview asset={asset} rid={rid} doc={file} at={at} editView={view ?? 'live'}
+        <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start}><ConceptEditor initial={body} options={options} notePreview asset={asset} rid={rid} doc={file} at={at} replace={replace} editView={view ?? 'live'}
           commands={kind === 'note' ? RESEARCH_NOTE_COMMANDS : AUX_NOTE_COMMANDS}
           label={t('노트 본문', 'Note body')}
           hint={kind === 'note' ? t('## 제목으로 절을 나눕니다. "/"로 틀과 수식을 넣을 수 있습니다.', 'Split sections with ## headings. Type "/" to insert outlines and math.') : t('주장 하나를 적습니다. "/"로 틀과 수식을 넣을 수 있습니다.', 'Write one claim. Type "/" to insert outlines and math.')}

@@ -178,6 +178,18 @@ describe('the reading place carries into the editor and the outline', () => {
   })
 })
 
+describe('an outside change while the editor is open', () => {
+  // 저장하지 않은 고침이 없는데도 「저장 멈춤」이 되어, Esc로 나갈 수도 없었다. 고침이 있을 때의 멈춤은 autosave.test.ts가 본다
+  it('goes into the open editor in both notes instead of stopping the save', () => {
+    for (const src of [fn(CONCEPT, 'ConceptNoteView'), fn(MANUSCRIPT, 'MarkdownPartTab')]) {
+      expect(src).toContain('replace.current?.(')
+      expect(src).toContain('replace={replace}')
+      expect(src).not.toContain('saver.conflict()')
+    }
+    expect(fn(read('ConceptEditor.tsx'), 'ConceptEditor')).toContain('replaceSpec(v.state, body, true)')
+  })
+})
+
 describe('the shared review parts draw the same for both kinds', () => {
   // 개념노트의 확인(checked: none · ok · changed)과 노트 문서의 review(+ todo)를 같은 예제로 그린다
   const cases: DocReview[] = ['none', 'todo', 'ok', 'changed']

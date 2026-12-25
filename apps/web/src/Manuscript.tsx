@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { usePhone } from './phoneLayout'
 import { ConflictError, notesApi, type NoteRow, type LibraryInfo, type ManuscriptInfo, type ManuscriptPart, type ResearchApi, type ResearchSummary } from './api'
-import type { BlockStatus } from '@rw/core'
+import { frontMatterEnd, type BlockStatus } from '@rw/core'
 import type { FlashAction } from './App'
 import { statusLabel } from './format'
 import { NOTE_STATE, NoteStatus } from './NoteStatus'
@@ -179,21 +180,21 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
     mtime: row?.mtime,
   })
   const { saver, state: save, editing, view, titleDraft, setTitleDraft, notice, setNotice } = edit
-  const editingRef = useRef(editing)
-  editingRef.current = editing
+  /** 열린 편집기의 본문을 바깥에서 바뀐 글로 바꾼다 */
+  const replace = useRef<((body: string) => void) | null>(null)
   const load = useCallback((msg?: string, discard = false) => reread(saver, () => rapi.readPart(file), (d) => {
-    // 읽는 사이 고치기를 열었으면 편집기는 옛 글이다: 새 글 위에 옛 글을 저장하지 않게 멈춘다
-    if (editingRef.current && !discard) { saver.conflict(); return }
     saver.load(d.content, d.hash)
-    setText(d.content)
+    // 고치는 중이면 열린 편집기의 글도 곧바로 바꾼다 (여기 오면 저장하지 않은 고침이 없다). 화면을 먼저 그려, 그사이 적은 글이 옛 글 위에 놓이지 않게 한다
+    flushSync(() => setText(d.content))
+    if (!discard) replace.current?.(d.content.slice(frontMatterEnd(d.content)))
     if (discard) edit.setEditing(false)
     if (msg) setNotice(msg)
   }, { discard }).catch((e: Error) => setNotice(e.message)), [rapi, file, saver, setNotice]) // eslint-disable-line react-hooks/exhaustive-deps -- edit의 setEditing은 바뀌지 않는다
   useEffect(() => { void load() }, [load])
   useFileEvents(bus, saver, (e) => (e.type === 'note' && e.research === rid && e.file === file ? e.hash : undefined), {
     gone: () => setNotice(t('이 노트 파일이 지워졌습니다.', 'This note file was deleted.')),
-    // 읽기 화면이면 새 내용을 보이고, 고치는 중이면(저장된 상태여도) 편집기를 닫지 않고 알리기만 한다
-    reload: () => { if (editingRef.current) { saver.conflict(); return } void load(t('바깥(에이전트나 다른 편집기)에서 바뀐 내용을 불러왔습니다.', 'Loaded changes made outside (by an agent or another editor).')) },
+    // 저장하지 않은 고침이 없으면 새 내용을 보인다. 고치는 중이면 편집기를 닫지 않고 그 안의 글을 바꾼다. 고침이 있으면 저장을 멈춘다 (onOutside)
+    reload: () => { void load(t('바깥(에이전트나 다른 편집기)에서 바뀐 내용을 불러왔습니다.', 'Loaded changes made outside (by an agent or another editor).')) },
   })
 
   /** 읽기 화면의 블록 ⋯ 메뉴 (명세 123): 지금 글을 고쳐 바로 저장한다. 바깥에서 바뀌었으면 저장기가 멈춘다 */
@@ -266,7 +267,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
           </div>
         )}
         {text !== null && <MarkdownNoteBody rid={rid} text={text} rapi={rapi} kind="note" file={file} target={noteTarget(file, info?.name)} editing={editing}
-          view={view} onDraft={onDraft} onBlock={tools.doc && !tools.doc.locked && !conflict && !phone ? onBlock : undefined} tocOwner={tocOwner} found={found} reading={reading} at={at}
+          view={view} onDraft={onDraft} onBlock={tools.doc && !tools.doc.locked && !conflict && !phone ? onBlock : undefined} tocOwner={tocOwner} found={found} reading={reading} at={at} replace={replace}
           head={!editing && <NoteHead title={title} editing={false} />}
           cites={(root, active) => <NoteCitedPapers rid={rid} rapi={rapi} text={text} library={library} onSaved={onSaved} onLibraryChanged={onLibraryChanged} root={root} active={active} />}
           onSave={(t) => { onDraft(t); void saveNow() }} onCancel={() => void finish()} />}

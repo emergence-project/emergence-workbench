@@ -34,7 +34,8 @@ figure: NoteToolbarFigure
 - 사용자가 연필을 누르면 앱이 노트를 수정 상태로 바꿉니다. 사용자는 「원문」, 「원문 | 미리보기」, 「바로 보기」를 고릅니다.
   - Markdown 본문은 편집기가 되고, 앱이 자동으로 저장합니다. 눈(Esc)으로 수정을 마칩니다. 이름 칸에서는 Enter도 수정을 마칩니다.
   - 수정하던 채로 다른 노트로 가거나 탭을 닫아도 앱은 본문과 이름을 저장하고, 수정하는 동안 푼 잠금을 다시 겁니다.
-  - LaTeX 본문은 늘 편집기입니다. LaTeX 노트에서 연필은 이름을 고칩니다. ⌘Z는 사용자가 적은 것만 되돌리고, 에이전트나 다른 편집기가 바꾼 것은 되돌리지 않습니다.
+  - LaTeX 본문은 늘 편집기입니다. LaTeX 노트에서 연필은 이름을 고칩니다.
+  - 편집기를 연 동안 에이전트나 다른 편집기가 같은 노트를 바꾸면, 저장하지 않은 고침이 없을 때 앱이 바뀐 내용을 편집기에 넣고 알립니다. 저장하지 않은 고침이 있으면 저장을 멈추고 덮어쓰지 않습니다. ⌘Z는 사용자가 적은 것만 되돌립니다.
   - Markdown 편집기는 닫히지 않은 `$$`, `\[`, `\(`에 빨강 물결 밑줄을 긋습니다. 바로 보기에서는 커서가 든 수식에만 긋습니다.
   - Markdown 노트의 편집기는 읽던 자리에서 열리고, 고치기를 마치면 읽던 자리로 돌아갑니다(12/26).
   - 바로 보기는 커서가 있는 줄과 커서가 든 수식만 원문으로 보이고, 나머지는 읽기 화면처럼 보입니다. 예를 들어 `>` 인용은 왼쪽 선으로 보입니다(11/4).
@@ -89,7 +90,8 @@ figure: NoteToolbarFigure
 - When the user clicks the pencil, the app puts the note in edit mode. The user selects "Source", "Source | Preview" or "Live".
   - A Markdown body becomes an editor, and the app saves it automatically. Click the eye (Esc) to stop editing. In the name field, Enter also stops editing.
   - When the user goes to another note or closes the tab while editing, the app still saves the body and the name, and locks the note again if it was unlocked for the edit.
-  - A LaTeX body is always an editor. In a LaTeX note, the pencil edits the name. ⌘Z undoes only what the user typed, not what an agent or another editor changed.
+  - A LaTeX body is always an editor. In a LaTeX note, the pencil edits the name.
+  - When an agent or another editor changes a note that is open in the editor, the app puts the change into the editor and says so, if there are no unsaved edits. If there are, it stops saving and overwrites nothing. ⌘Z undoes only what the user typed.
   - The Markdown editor puts a red wavy underline under an unclosed `$$`, `\[` or `\(`. In Live, it underlines only the math that holds the cursor.
   - The editor of a Markdown note opens at the place you were reading, and finishing the edit brings you back to that place (12/26).
   - Live shows the source only for the line with the cursor and the math that holds the cursor; the rest looks like the reading view. For example, a `>` quote shows with a line on the left (11/4).

@@ -1,6 +1,7 @@
 import { SUBJECTS_CHANGED } from './SubjectPicker'
 import { subjectsApi, type SubjectCount } from './api/subjects'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { conceptsApi, knowledgeApi, topicKey, type ConceptMd, type ConceptRow, type ConceptSources, type KnowledgeInfo, type KnowledgeTopic, type LibraryInfo } from './api'
 import { ConceptEditor } from './ConceptEditor'
 import { useStudyBooks } from './Study'
@@ -273,10 +274,12 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   const [srcs, setSrcs] = useState<ConceptSources | null>(null)
   /** 화면이 가진 노트를 바꾼다 (읽기 · 머리말 고치기). 고치는 중이 아니면 저장기도 그 글로 */
   const adopt = useCallback((n: ConceptMd) => { setNote(n); setError(null); if (saver.state === 'saved' && !saver.pending) saver.load(n.body, n.hash) }, [saver])
-  // 늦게 온 읽기는 버린다. 고치는 중에 바깥에서 바뀌면 편집기를 내리지 않고 저장을 멈춘다 (고친 글이 사라지지 않게)
+  // 늦게 온 읽기는 버린다. 고치는 중에 바깥에서 바뀌면 편집기를 내리지 않는다: 저장하지 않은 고침이 있으면 저장을 멈추고(onOutside), 없으면 편집기의 글을 바꾼다
   const reads = useRef(0)
   const editingRef = useRef(editing)
   editingRef.current = editing
+  /** 열린 편집기의 본문을 바깥에서 바뀐 글로 바꾼다 */
+  const replace = useRef<((body: string) => void) | null>(null)
   const reload = useCallback(() => {
     const n0 = ++reads.current
     const w0 = writes.current
@@ -287,7 +290,14 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
       if (w0 !== writes.current || saver.state === 'saving') return
       onOutside(saver, n.hash, {
         gone: () => undefined,
-        reload: () => { if (editingRef.current) saver.conflict(); else adopt(n) },
+        reload: () => {
+          if (!editingRef.current) return adopt(n)
+          const changed = n.body !== saver.text
+          // 화면을 먼저 그려, 그사이 적은 글이 옛 글 위에 놓이지 않게 한다
+          flushSync(() => { adopt(n); setInitial(n.body) })
+          replace.current?.(n.body)
+          if (changed) setNotice(t('바깥(에이전트나 다른 편집기)에서 바뀐 내용을 불러왔습니다.', 'Loaded changes made outside (by an agent or another editor).'))
+        },
       })
     }, (e: Error) => {
       if (n0 !== reads.current) return
@@ -424,7 +434,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
         <div className={`cn-layout${side === 'inline' && rightOpen ? ' with-side' : ''}`}>
         {/* 고른 글 하이라이트 · 기록은 읽기와 고치기 모두에서 (기록은 라이브러리 .workbench/comments/concept-<id>.md, 10/18) */}
         {!editing && pickedFor(history, `${LIBRARY_RID}/${conceptFile(id)}`).length ? <div className="page-body cn-body"><NoteHistoryBody rid={LIBRARY_RID} file={conceptFile(id)} options={options} asset={conceptsApi.assetUrl} ownTitle={m.title} /></div>
-          : editing ? <ConceptRecords note={note} shown={initial} editing><ConceptEditor initial={initial} options={readOptions} notePreview asset={conceptsApi.assetUrl} rid={rid} noteTitle={m.title} at={at} editView={edit.view}
+          : editing ? <ConceptRecords note={note} shown={initial} editing><ConceptEditor initial={initial} options={readOptions} notePreview asset={conceptsApi.assetUrl} rid={rid} noteTitle={m.title} at={at} replace={replace} editView={edit.view}
             onChange={(body) => saver.edit(body)} onSave={(body) => { saver.edit(body); void edit.saveNow() }} onCancel={() => void finish()} /></ConceptRecords> : <div ref={bodyEl} className="page-body cn-body">
           <header className="cn-head">
           <ConceptTitle note={note} disabled={busy || tools.busy} rename={renameTo} />

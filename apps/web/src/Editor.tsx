@@ -1,12 +1,13 @@
-import { defaultKeymap, history, historyKeymap, isolateHistory } from '@codemirror/commands'
+import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { codeFolding, foldedRanges, foldEffect, HighlightStyle, StreamLanguage, syntaxHighlighting } from '@codemirror/language'
 import { stex } from '@codemirror/legacy-modes/mode/stex'
-import { Compartment, EditorState, StateEffect, StateField, Transaction, type Range, type TransactionSpec } from '@codemirror/state'
+import { Compartment, EditorState, StateEffect, StateField, type Range } from '@codemirror/state'
 import { Decoration, EditorView, highlightActiveLine, keymap, lineNumbers, type DecorationSet } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { parseBlock } from '@rw/core'
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
-import { changedPart, keepLineBreaks } from './lineBreaks'
+import { replaceSpec } from './editorReplace'
+import { keepLineBreaks } from './lineBreaks'
 import { t, plural } from './i18n'
 
 export interface EditorHandle {
@@ -121,15 +122,6 @@ const theme = EditorView.theme({
   '.cm-header-fold:hover': { color: 'var(--text)' },
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': { backgroundColor: 'color-mix(in srgb, var(--link) 22%, transparent) !important' },
 })
-
-/**
- * 편집기의 글을 raw로 바꾸는 고침 (같으면 null). 편집기 안은 \n 하나 (꺼낼 때 keepLineBreaks가 원래 줄바꿈으로 되돌린다).
- * outside(에이전트나 다른 편집기가 바꾼 것)는 되돌리기에 넣지 않는다: ⌘Z가 남의 고침을 지우고 그대로 저장하지 않게
- */
-export function replaceSpec(state: EditorState, raw: string, outside = false): TransactionSpec | null {
-  const changes = changedPart(state.doc.toString(), raw.replace(/\r\n?/g, '\n'))
-  return changes && { changes, annotations: outside ? Transaction.addToHistory.of(false) : isolateHistory.of('full') }
-}
 
 const locking = (on?: boolean) => [EditorState.readOnly.of(!!on), EditorView.editable.of(!on)]
 

@@ -3,9 +3,10 @@ import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from '@
 import { markdown } from '@codemirror/lang-markdown'
 import { Compartment, EditorState, Prec } from '@codemirror/state'
 import { Decoration, EditorView, highlightActiveLine, keymap, placeholder } from '@codemirror/view'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { conceptCommands, type Command } from './conceptCommands'
 import { livePreview, macrosFacet, notePreviewFacet, sourceHighlight } from './conceptLive'
+import { replaceSpec } from './editorReplace'
 import { mathZones } from './mathZones'
 import { continueListItem, indentListItem, outdentListItem } from './conceptLists'
 import { ObsidianMarkdown, type RenderOptions } from './ObsidianMarkdown'
@@ -27,7 +28,7 @@ import { t } from './i18n'
  */
 type Mode = 'live' | 'split' | 'source'
 
-export function ConceptEditor({ initial, options, onSave, onCancel, commands, label = t('개념노트 본문', 'Concept note body'), hint = t('정의부터 적어 보세요. "/"로 틀과 수식을 넣을 수 있습니다.', 'Start with the definition. Type "/" to insert outlines and math.'), editView: mode, onChange, notePreview = false, asset, rid, doc, noteTitle, at }: {
+export function ConceptEditor({ initial, options, onSave, onCancel, commands, label = t('개념노트 본문', 'Concept note body'), hint = t('정의부터 적어 보세요. "/"로 틀과 수식을 넣을 수 있습니다.', 'Start with the definition. Type "/" to insert outlines and math.'), editView: mode, onChange, notePreview = false, asset, rid, doc, noteTitle, at, replace }: {
   initial: string; options: RenderOptions; onSave(body: string): void; onCancel(dirty: boolean): void
   /**
    * 보기는 노트 머리줄이 가진다 (10/10 노트 화면 틀): 원문(source) · 원문과 미리보기(split) · 미리보기(live, 커서가 있는 줄만 원문).
@@ -50,6 +51,11 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
   doc?: string
   /** 처음 열 때 커서를 둘 자리 (앱 문서: 읽던 자리에서 연다, 명세 133) */
   at?: number
+  /**
+   * 바깥(에이전트나 다른 편집기)에서 바뀐 본문을 편집기에 넣는 함수를 받을 곳. 저장하지 않은 고침이 없을 때만 부른다.
+   * 달라진 부분만 바꿔 커서를 지키고, 되돌리기에는 넣지 않는다
+   */
+  replace?: React.RefObject<((body: string) => void) | null>
   /** 프로젝트 노트: [@ 인용 찾기가 이 프로젝트 bib의 키도 함께 보인다 */
   rid?: string
 }) {
@@ -141,6 +147,11 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
     v.dom.addEventListener('focusin', use)
     return () => { clearTimeout(selectionTimer); note?.close(); v.destroy(); view.current = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useImperativeHandle(replace, () => (body) => {
+    const v = view.current, change = v && replaceSpec(v.state, body, true)
+    if (v && change) v.dispatch(change)
   }, [])
 
   // 바로 보기 ↔ 원문과 미리보기

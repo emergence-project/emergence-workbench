@@ -30,6 +30,8 @@ export function useNoteEdit(key: string, { write, onState, onSaved, onLeft, mtim
     onState, onSaved,
     onError: (e) => setNotice(e.message),
   })
+  // 저장을 멈추면 그 앞의 알림(「바뀐 내용을 불러왔습니다」)은 더 맞지 않는다: 멈춘 까닭만 남긴다
+  useEffect(() => { if (state === 'conflict') setNotice(null) }, [state])
   const [editing, setEditing] = useState(false)
   const [view, setViewState] = useState<EditView>(() => store.get<EditView>(VIEW_KEY, 'live'))
   const setView = useCallback((v: EditView) => { setViewState(v); store.set(VIEW_KEY, v) }, [])
