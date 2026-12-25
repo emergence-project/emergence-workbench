@@ -125,7 +125,9 @@
 .env-key { display: flex; align-items: center; gap: var(--sp-1); margin-bottom: var(--sp-1); font-size: var(--fs-xs); color: var(--text-3); }
 .env-val { display: block; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .env-val small { display: block; font-size: var(--fs-xs); color: var(--text-3); }
-.env-switch { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+/* 고르기와 틀을 한 묶음으로: 설정 쪽의 절 사이 간격(--sp-6)이 끼지 않게 */
+.env-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
+.env-switch { display: flex; align-items: center; gap: var(--sp-2); }
 .env-switch .segmented { flex-wrap: wrap; min-width: 0; }
 .env-in { min-width: 0; padding: var(--sp-3) var(--sp-4) var(--sp-4); }
 @container (max-width: 560px) {

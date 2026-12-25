@@ -73,7 +73,7 @@ export function EnvironmentsPage({ env, onSaved }: { env?: string; onSaved(messa
   </section>
   if (!one) return <EnvList envs={q.data.envs} />
   // 고르기는 key 밖에 둔다: 환경을 옮겨도 초점이 남는다
-  return <>
+  return <div className="env-page">
     <div className="env-switch">
       <IconButton sm data-ui="환경 목록으로" aria-label={t('환경 목록으로', 'Back to environments')} data-tip={t('환경 목록', 'Environments')} onClick={() => go(at())}>{Icon.back}</IconButton>
       <Segmented small role="radiogroup" aria-label={t('환경', 'Environment')} data-ui="환경 고르기">
@@ -81,7 +81,7 @@ export function EnvironmentsPage({ env, onSaved }: { env?: string; onSaved(messa
       </Segmented>
     </div>
     <EnvOne key={one.env} e={one} others={q.data.envs.filter((x) => x !== one)} home={q.data.home} onSaved={onSaved} />
-  </>
+  </div>
 }
 
 /** 격리가 걸리지 않는 환경: 폴더가 아직 쓰이지 않음을 숨기지 않는다 */
