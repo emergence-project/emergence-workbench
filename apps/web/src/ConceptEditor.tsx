@@ -14,7 +14,7 @@ import { NoteMarkdown } from './NoteMarkdown'
 import { RecordContext, useRecordContext } from './RecordContext'
 import { findRecordRange, selectionAnchor } from './recordAnchors'
 import { readRecordSelection } from './recordMarks'
-import { recordRevealRange } from './recordHelpers'
+import { recordMarkLook, recordRevealRange } from './recordHelpers'
 import { keepLineBreaks } from './lineBreaks'
 import { openNote, placeInsert } from './noteInsert'
 import { t } from './i18n'
@@ -171,7 +171,8 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
         if (highlight.page) return []
         const range = findRecordRange(source, highlight)
         if (!range || range.from < contentOffset) return []
-        return [Decoration.mark({ class: 'record-highlight', attributes: { 'data-record-id': highlight.id, style: `background-color:var(--paint-${highlight.color});color:inherit` } }).range(range.from - contentOffset, range.to - contentOffset)]
+        const look = recordMarkLook(highlight)
+        return [Decoration.mark({ class: look.className, attributes: { 'data-record-id': highlight.id, style: `${look.background && `background-color:${look.background};`}color:inherit` } }).range(range.from - contentOffset, range.to - contentOffset)]
       }), true)
     })
     view.current?.dispatch({ effects: parts.current.records.reconfigure(records ? decoration : []) })

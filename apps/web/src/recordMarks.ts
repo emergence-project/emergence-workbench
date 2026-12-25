@@ -1,4 +1,4 @@
-import type { PaintedRecord } from './recordHelpers'
+import { recordMarkLook, type PaintedRecord } from './recordHelpers'
 import type { RecordSelection } from './RecordContext'
 import { findRecordRange, renderedRangeFromSource, selectionAnchor, sourceRangeFromRendered } from './recordAnchors'
 import { scrollParent } from './pageToc'
@@ -127,10 +127,10 @@ export function paintRecordMarks(root: HTMLElement, source: string, contentOffse
         selected = part.from ? node.splitText(part.from) : node
       }
       const mark = document.createElement('mark')
-      // 에이전트가 사용자에게 물은 곳은 사용자 차례 주황 (색은 styles/records.css)
-      mark.className = highlight.turn ? 'record-highlight turn' : 'record-highlight'
+      const look = recordMarkLook(highlight)
+      mark.className = look.className
       mark.dataset.recordId = highlight.id
-      if (!highlight.turn) mark.style.backgroundColor = `var(--paint-${highlight.color})`
+      mark.style.backgroundColor = look.background
       mark.style.color = 'inherit'
       mark.setAttribute('role', 'button')
       mark.setAttribute('aria-label', highlight.turn ? t('에이전트가 물은 곳', 'Where an agent asked you') : t('하이라이트 메뉴', 'Highlight menu'))
