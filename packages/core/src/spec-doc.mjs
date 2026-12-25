@@ -181,7 +181,7 @@ export const PRESSED_GREP = ['--fixed-strings', ...RECORDS.flat().map((x) => `--
 const plainPath = (file) => file.replace('/archive/', '/')
 /**
  * 커밋의 글들(옛것부터)에서 읽은 확인. 조건마다 마지막 것이 남는다. 앱이 연 PR의 커밋만 본다. messages가 null이면 읽지 못한 것이다: 빈 기록과 다르다 (readSpecDoc이 완료로 보지 않는다).
- * 글 뒤의 `\x02커밋`은 그 커밋이다. history(specHistory)가 있으면 이제 없는 경로의 「확인 못 함」의 기록을 다른 명세가 이어받는다 (was = 기록한 파일)
+ * 글 뒤의 `\x02커밋`은 그 커밋이다. history(specHistory)가 있으면 이제 없는 경로의 「확인 못 함」을 다른 명세가 잇고(was = 기록한 파일), 이름을 바꿨다 되돌린 「맞음」은 세지 않는다
  */
 export function readPressed(messages, history) {
   if (!messages) return () => null
@@ -194,7 +194,6 @@ export function readPressed(messages, history) {
       if (!at || pressedLine(at, key, p) !== l.trim()) continue // 앱이 적는 그대로인 줄만 받는다
       // 이름을 여러 번 바꾼 명세: 마지막 이름으로 모은다. 뒤의 이름에서 지운 기록은 앞의 이름의 것도 지워진 것이다
       const file = plainPath(at), next = isHeld(key) && history?.next(file, commit?.trim())
-      // 「맞음」은 기록한 뒤 이름을 바꾼 적이 있으면 되돌려도 세지 않는다: 그 이름으로 다시 확인받아 어긋났을 수 있다
       out.set(file, { ...out.get(file), [key]: key === okKey(id) && history?.renamed(file, commit?.trim()) ? null : p })
       if (next) left.set(`${next.end} ${key}`, { key, next, p: p && { ...p, was: file } })
     }
@@ -222,11 +221,10 @@ export function specHistory(files, commits) {
     const adds = [...c.adds, ...c.moves.filter(([a]) => !spec(a)).map(([, b]) => b)].filter(spec).map(plainPath), drops = [...c.drops, ...c.moves.filter(([, b]) => !spec(b)).map(([a]) => a)].filter(spec).map(plainPath)
     return { id: c.id, approves: /^앱 문서: 「.*」 승인함/.test(c.title), files: new Set(c.files.filter(spec).map(plainPath)), moves: new Map(moves), drops: new Set(drops.filter((f) => !adds.includes(f))), adds: new Set([...adds.filter((f) => !drops.includes(f)), ...moves.map(([, b]) => b)]) }
   })
-  // 작을수록 새 커밋이다. 모르면 -1
   const born = new Map([...now].map((f) => [f, rows.findIndex((r) => r.adds.has(f))])), approved = (f) => rows.slice(0, born.get(f)).some((r) => r.approves && r.files.has(f))
+  const after = (id) => { const at = rows.findIndex((r) => r.id === id); return at < 0 ? rows : rows.slice(0, at) }
   return {
-    /** 그 커밋 뒤로 이 경로가 다른 이름이 되거나 없어진 적이 있나 */
-    renamed(file, id) { const at = rows.findIndex((r) => r.id === id); return rows.slice(0, at < 0 ? rows.length : at).some((r) => r.moves.has(file) || r.drops.has(file)) },
+    renamed: (file, id) => after(id).some((r) => r.moves.has(file) || r.drops.has(file)), // 그 커밋 뒤로 옮기거나 지웠나
     next(file, id) {
       if (now.has(file)) return null
       const at = rows.findIndex((r) => r.id === id)
