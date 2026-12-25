@@ -19,8 +19,8 @@ import { LOOSE_NOTES_LABEL } from './noteKinds'
 import { qk } from './queries'
 import { go, type Route } from './router'
 import { BundleHead, keptLine, useBundles } from './EditBundles'
-import { hunkScopes, useForgetGone, useHunkEdit } from './hunkEdit'
-import { useKept } from './keptEdit'
+import { hunkKeys, useHunkDraft, useSettledDrafts } from './hunkEdit'
+import { LeftDrafts } from './LeftDrafts'
 import { agentName, localStamp, shortStamp } from './taskView'
 import { AgentTag } from './parts/NameTag'
 import { chooseRecordFilter, chooseRecordPlace } from './workRecords'
@@ -119,6 +119,7 @@ export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?:
                   </table>
                 </div>
               )}
+              <LeftDrafts match={(tg) => (tg.kind === 'note' ? tg.rid === rid : !rid)} open={list.reviews.map((r) => r.key)} />
               {key && row && <ReviewOf key={key} k={key} raw={raw} version={version} stamp={`${row.updated}|${row.changes}`} onChanged={load} onSaved={onSaved}
                 view={isMarkdown(row.target) && (
                   <Segmented className="ae-view" role="radiogroup" aria-label={t('보기', 'View')} data-ui="고침 보기 고르기">
@@ -210,9 +211,9 @@ function ReviewOf({ k, raw, version, stamp, view, onChanged, onSaved }: { k: str
     }
   }
   const bundles = useBundles(rv)
-  // 줄 · 펼침 · 묻기는 자리 번호(h.id)가 아니라 변하지 않는 이름으로 잇는다: 한 곳을 승인해도 다른 곳에 적던 글이 남게
-  const hunks = rv?.hunks ?? [], scopes = hunkScopes(k, hunks), scopeOf = (h: EditHunk) => scopes[hunks.findIndex((x) => x.id === h.id)] ?? h.id
-  useForgetGone(k, rv === undefined ? null : scopes)
+  // 줄 · 펼침 · 묻기는 자리 번호(h.id)가 아니라 글로 잇는다. 적던 글은 hunkEdit.ts가 따로 쥔다
+  const hunks = rv?.hunks ?? [], scopes = hunkKeys(hunks), scopeOf = (h: EditHunk) => scopes[hunks.findIndex((x) => x.id === h.id)] ?? h.id
+  useSettledDrafts(k, rv)
   const act = (h: EditHunk, action: EditAction, text?: string) => run((v) => agentEditsApi.decide(k, v.hash, h.id, action, text))
   const run = async (decide: (rv: EditReview) => Promise<{ review: EditReview | null; kept?: number }>): Promise<boolean> => {
     if (!rv) return false
@@ -257,14 +258,14 @@ function ReviewOf({ k, raw, version, stamp, view, onChanged, onSaved }: { k: str
         {groupsOf(x.hunks).map((g, gi) => {
           const sources = rid ? g.hunks.flatMap((h) => claimLinks(h.current)) : []
           return (
-          <Fragment key={`${gi}:${g.hunks[0]!.id}`}>
+          <Fragment key={`${gi}:${g.section ?? ''}`}>
             <div className="ae-sec-head" role="row" data-ui="바뀐 절" title={t('이 고침들이 든 절', 'The section these edits are in')}>
               <SectionName section={g.section} />
               {rid && sources.length > 0 && <span className="muted">· {t('출처 링크', 'Source link')}: <ClaimSources rid={rid} refs={sources} /></span>}
               <span className="ae-count">{g.hunks.length}</span>
             </div>
             {g.hunks.map((h) => (
-              <HunkRow key={scopeOf(h)} scope={scopeOf(h)} h={h} onGoto={() => revealHunk(rv.target, h)} picked={picked === scopeOf(h)} expanded={expanded.has(scopeOf(h))} busy={busy} render={md} raw={raw}
+              <HunkRow key={scopeOf(h)} rv={rv} h={h} onGoto={() => revealHunk(rv.target, h)} picked={picked === scopeOf(h)} expanded={expanded.has(scopeOf(h))} busy={busy} render={md} raw={raw}
                 talks={rv.record ? talksOf(h, records) : null} talking={talking === scopeOf(h)} onTalk={() => setTalking((x) => (x === scopeOf(h) ? null : scopeOf(h)))}
                 onPick={() => setPicked(scopeOf(h))} onToggle={() => toggle(scopeOf(h))} onAct={act} onAsk={ask} />
             ))}
@@ -291,13 +292,13 @@ function HunkText({ text, render }: { text: string; render?: RenderOptions }) {
   return render ? <div className="ae-text ae-md"><ObsidianMarkdown text={text.replace(/\s*\\label\{[^}]*\}/g, '')} options={render} /></div> : <pre className="ae-text">{text}</pre>
 }
 
-function HunkRow({ scope, h, onGoto, picked, expanded, busy, render, raw, talks, talking, onTalk, onPick, onToggle, onAct, onAsk }: {
-  scope: string; h: EditHunk; onGoto(): void; picked: boolean; expanded: boolean; busy: boolean; render?: RenderOptions; raw: boolean
+function HunkRow({ rv, h, onGoto, picked, expanded, busy, render, raw, talks, talking, onTalk, onPick, onToggle, onAct, onAsk }: {
+  rv: EditReview; h: EditHunk; onGoto(): void; picked: boolean; expanded: boolean; busy: boolean; render?: RenderOptions; raw: boolean
   /** 이 바뀐 곳에서 물은 것. null이면 물을 수 없는 노트(개념노트 등) */
   talks: CommentEntry[] | null; talking: boolean; onTalk(): void
   onPick(): void; onToggle(): void; onAct(h: EditHunk, a: EditAction, text?: string): Promise<boolean>; onAsk(h: EditHunk, kind: EditAsk, text: string): Promise<boolean>
 }) {
-  const edit = useHunkEdit(scope, h.current), editing = edit.text
+  const edit = useHunkDraft(rv, h, 'edit'), editing = edit.text
   /** 문단이 아니라 개념노트의 정보(머리말 네 칸)가 바뀐 곳 (12/23) */
   const info = isInfo(h.current)
   // 고치기를 닫으면 전 · 후 칸을 새로 그려 다시 칠한다
@@ -355,7 +356,7 @@ function HunkRow({ scope, h, onGoto, picked, expanded, busy, render, raw, talks,
             <IconButton data-ui="노트에서 이 자리로" data-tip={t('노트에서 이 자리로', 'Go to this spot in the note')} aria-label={t('노트에서 이 자리로', 'Go to this spot in the note')} onClick={onGoto}>{Icon.gotoSpot}</IconButton>
             {talks && <TalkButton talks={talks} on={talking} onClick={onTalk} />}
             <MoreMenu disabled={busy} items={[
-              { label: t('수정', 'Edit'), lead: <span className="ico">{Icon.pencil}</span>, ui: '고치기 버튼', onClick: edit.start },
+              { label: t('수정', 'Edit'), lead: <span className="ico">{Icon.pencil}</span>, ui: '고치기 버튼', onClick: () => edit.write(h.current) },
               { label: t('되돌리기', 'Revert'), lead: <span className="ico">{Icon.revert}</span>, ui: '되돌리기 버튼', tip: t('이 부분만 수정 전 글로', 'Put back the text from before the edit, for this part only'), onClick: () => void onAct(h, 'revert') },
             ]} />
             <IconButton disabled={busy} data-ui="승인 버튼" data-tip={t('승인', 'Approve')} aria-label={t('승인: 이 고침을 받아들입니다 (파일은 그대로)', 'Approve: accept this edit (the file stays as it is)')} onClick={() => void onAct(h, 'accept')}>{Icon.approve}</IconButton>
@@ -364,7 +365,7 @@ function HunkRow({ scope, h, onGoto, picked, expanded, busy, render, raw, talks,
         {/* 이유는 「후」 글이 아니라 이 바뀐 곳 전체에 대한 것이라 전 · 후 · 검토를 가로지르는 줄로 (10/30 17:01, 시안 5절) */}
         {editing === null && h.reason && <p className="ae-reason" role="cell" data-ui="고친 이유">{t('이유', 'Why')} · {h.reason.by && <><AgentTag by={h.reason.by} /> · </>}{h.reason.reason}</p>}
       </div>
-      {talks && talking && <Talk scope={scope} h={h} talks={talks} busy={busy} onAct={onAct} onAsk={onAsk} />}
+      {talks && talking && <Talk rv={rv} h={h} talks={talks} busy={busy} onAct={onAct} onAsk={onAsk} />}
       {expanded && h.next && <div className="ae-ctx" role="row"><div><HunkText text={h.next} render={render} /></div></div>}
     </>
   )
@@ -387,13 +388,13 @@ function TalkButton({ talks, on, onClick }: { talks: CommentEntry[]; on: boolean
  * 바뀐 곳 아래의 대화 (10/14 시안, 피드백과 같은 부품): 내 질문 · 수정은 오른쪽, 에이전트의 답은 왼쪽.
  * 질문은 답만 받고, 수정은 에이전트가 그 문단을 다시 고치게 하며, 승인은 줄의 승인과 같다. 에이전트 차례에는 입력란 대신 기다림 한 줄.
  */
-function Talk({ scope, h, talks, busy, onAct, onAsk }: { scope: string; h: EditHunk; talks: CommentEntry[]; busy: boolean; onAct(h: EditHunk, a: EditAction): Promise<boolean>; onAsk(h: EditHunk, kind: EditAsk, text: string): Promise<boolean> }) {
-  const [text, setText] = useKept(scope, 'ask', '')
+function Talk({ rv, h, talks, busy, onAct, onAsk }: { rv: EditReview; h: EditHunk; talks: CommentEntry[]; busy: boolean; onAct(h: EditHunk, a: EditAction): Promise<boolean>; onAsk(h: EditHunk, kind: EditAsk, text: string): Promise<boolean> }) {
+  const draft = useHunkDraft(rv, h, 'ask'), text = draft.text ?? ''
   const [sending, setSending] = useState(false)
   const typed = !!text.trim()
   const send = (kind: EditAsk) => {
     setSending(true)
-    void onAsk(h, kind, text).then((ok) => { if (ok) setText('') }).finally(() => setSending(false))
+    void onAsk(h, kind, text).then((ok) => { if (ok) draft.close() }).finally(() => setSending(false))
   }
   let revision = 0
   return (
@@ -422,7 +423,7 @@ function Talk({ scope, h, talks, busy, onAct, onAsk }: { scope: string; h: EditH
           })}
         </ul>
       )}
-      <ComposeBox value={text} onChange={setText} placeholder={t('질문이나 고칠 점', 'Question or what to change')}
+      <ComposeBox value={text} onChange={draft.write} placeholder={t('질문이나 고칠 점', 'Question or what to change')}
         waiting={talkTurn(talks) === 'agent' ? t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer') : undefined}>
         <Button disabled={busy || sending || !typed} onClick={() => send('질문')}>{t('질문', 'Ask')}</Button>
         <Button disabled={busy || sending || !typed} onClick={() => send('수정')}>{t('의견 보내기', 'Send comment')}</Button>
