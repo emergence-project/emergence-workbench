@@ -1,5 +1,6 @@
 /** App.tsx의 훅 (App.tsx에서 나눔): 앱 전체 단축키. 사이드바 폭은 sideWidth.tsx */
 import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
+import { letterKey } from './letterKey'
 import type { useLeftSide } from './phoneLayout'
 
 export { useGuardedRoute } from './leaveGuard'
@@ -24,7 +25,7 @@ export function useAppKeys({ dialog, quickMemo, feedback, search, rid, setSideOp
       // 전역 검색: "/" (⌘K는 개념노트 편집기의 명령 메뉴라 쓰지 않는다)
       if (e.key === '/') { e.preventDefault(); setSearch(true); return }
       if (!rid) return
-      if (e.key === 'm' || e.key === 'M' || e.key === 'ㅡ') { e.preventDefault(); setQuickMemo(true) }
+      if (letterKey(e, 'm')) { e.preventDefault(); setQuickMemo(true) }
     }
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)

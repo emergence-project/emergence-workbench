@@ -81,11 +81,14 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
     onClose()
   }
 
+  // 열린 목록 칸이 있으면 Esc는 그것부터 닫는다
+  const listsOpen = useRef(false)
+  listsOpen.current = showList || showDrafts
   // 앱 자체의 동작(버튼 누르기, 편집기 커서 이동 등)은 막고 코멘트 창만 연다. 창을 연 동안 다른 부위를 누르면 그 부위로 다시 연다
   const { hover, clear, mark } = usePickElement({
-    skip: '[data-feedback-ui]', bodyClass: 'feedback-on', hold: () => !!pendingRef.current || !!sendAtRef.current,
+    skip: '[data-feedback-ui]', bodyClass: 'feedback-on', ownEscape: '[data-feedback-ui] .fbp-input', hold: () => !!pendingRef.current || !!sendAtRef.current,
     onPick: (p) => { if (pendingRef.current) openAt(p); else setSendAt(p) },
-    onEscape: () => { if (sendAtRef.current) setSendAt(null); else if (pendingRef.current) setPending(null); else onClose() },
+    onEscape: () => { if (sendAtRef.current) setSendAt(null); else if (pendingRef.current) setPending(null); else if (listsOpen.current) { setShowList(false); setShowDrafts(false) } else onClose() },
   })
 
   useEffect(() => { if (initial) { openAt(initial); mark(initial) } }, [initial, mark])
@@ -217,7 +220,7 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
           {entries.length === 0 ? <p className="muted">{t('아직 없습니다.', 'None yet.')}</p> : entries.map((e, i) => (
             <div key={i} className="fb-entry">
               <div className="fb-entry-head"><Tag>{shown(e.kind)}</Tag><span className="muted">{e.time}</span></div>
-              <div className="fb-target">{e.target}</div>
+              <div className="fb-target">{targetName(e.target)}</div>
               <FeedbackText e={e} onChanged={(text, kind) => setEntries((prev) => text === null ? prev.filter((x) => x !== e) : prev.map((x) => (x === e ? { ...x, text, ...(kind && { kind }) } : x)))} />
             </div>
           ))}
