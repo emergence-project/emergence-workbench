@@ -79,7 +79,7 @@ code:
   - 합치지 않은 초안은 열린 PR과 이 컴퓨터의 작업 폴더에서 찾습니다. 다른 계정이 연 PR은 제목만 보입니다.
 - **글 한 장**은 「내가 읽을 것」과 「에이전트가 읽을 것」으로 나눠 접고 폅니다. 정보 패널은 상태 · 영역 · 상위 목표 · 맡은 에이전트와 파일 · 고친 때를 보입니다.
   - 글 머리줄은 왼쪽에 위치와 제목, 오른쪽에 행동(연필 · 「승인」 등)을 둡니다. 「승인」의 툴팁은 「승인 = 이대로 만들어도 됨」입니다. 따로 「묻기」 단추를 두지 않고, 글에 묻는 일은 오른쪽 레일의 에이전트 칸이 합니다(연 글이 붙습니다).
-  - 상태가 있는 글(명세 · 목표)은 머리줄 바로 아래 한 줄 띠에 지금 상태와, 완료 조건이 있으면 「완료 조건 n/m」을 보입니다. 단위(PR)의 진행 수와 설명 글은 띠에 두지 않고, 닫지 않습니다. 상태가 없는 글에는 띠가 없습니다.
+  - 상태가 있는 글(명세 · 목표)은 머리줄 바로 아래 한 줄 띠에 왼쪽에 지금 상태, 오른쪽에 완료 조건이 있으면 「완료 조건 n/m」을 보입니다. 단위(PR)의 진행 수와 설명 글은 띠에 두지 않고, 닫지 않습니다. 상태가 없는 글에는 띠가 없습니다.
 - **승인한 명세**는 제목 아래, 「내가 읽을 것」 위에 구현의 진행을 보입니다.
   - 「진행」은 단위(PR)마다 기다림 · 구현 중 · 내 답을 기다림 · 합침을 보이고, 제목 옆에 `1/6`처럼 합친 수를 적습니다. 수는 PR에서 세고 글에 적지 않습니다. 명세 목록과 문서 홈에는 보이지 않습니다.
   - 맡은 브랜치가 승인한 칸이나 이미 있던 물음 · 판단을 바꾸면, 합치기 전에도 「진행」 옆에 PR 번호와 바뀐 칸의 이름을 보입니다. 브랜치가 갈라진 때의 글을 읽지 못하면 「견주지 못함」으로 보입니다.
@@ -224,7 +224,7 @@ code:
   - Unmerged drafts come from open PRs and the work folders on this computer. A PR opened by another account shows its title only.
 - **One document** splits into "For me to read" and "For agents to read", each of which folds. The info panel shows status, areas, goal, agent, file and last change.
   - The document header holds the place and title on the left and the actions (the pencil, Approve and so on) on the right. Approve's tooltip reads "Approve = OK to build as written". There is no separate Ask button: asking about the document is done in the agent pane on the right rail, which attaches the open document.
-  - A document with a status (specs and goals) shows a one-line band right under the header: the current status and, when it has conditions, "Conditions n/m". The band holds no progress count of the parts (pull requests) and no explanation, and it cannot be closed. A document without a status has no band.
+  - A document with a status (specs and goals) shows a one-line band right under the header: the current status on the left and, when it has conditions, "Conditions n/m" on the right. The band holds no progress count of the parts (pull requests) and no explanation, and it cannot be closed. A document without a status has no band.
 - **An approved spec** shows how its work is going under the title, above "For me to read".
   - Progress shows each unit (pull request) as waiting, in progress, waiting for your answer or merged, with the merged count beside the heading, such as `1/6`. The count comes from pull requests and is not written in the document. The spec list and Docs home do not show it.
   - When the branch working on the spec changes an approved section, or a question or decision that was already there, the pull request number and the section names show beside Progress before it is merged. When the text the branch started from cannot be read, it shows as not compared.

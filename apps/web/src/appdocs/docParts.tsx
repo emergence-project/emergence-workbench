@@ -48,7 +48,7 @@ export function StatusBand({ row }: { row: SpecRow | undefined }) {
   if (!row?.state) return null
   const c = row.spec?.kind === 'spec' ? row.spec.conditions : undefined
   return <Banner className="ad-band" data-ui="상태 띠"><StateTags row={row} brief />
-    {c?.countable && <span data-ui="완료 조건">{t('완료 조건', 'Conditions')} {c.done}/{c.total}</span>}</Banner>
+    {c?.countable && <><span className="sp" /><span data-ui="완료 조건">{t('완료 조건', 'Conditions')} {c.done}/{c.total}</span></>}</Banner>
 }
 
 /** 상자 안의 단추: 상자를 누른 것으로 넘어가지 않게 한다 */
