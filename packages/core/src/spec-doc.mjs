@@ -160,8 +160,8 @@ export const DOC_PR = '앱 문서: 「'
  * sum = 확인한 조건의 글의 해시: 조건의 글이 바뀌었으면 그 확인이 아니다
  */
 export const pressedLine = (file, id, p) => (p ? `사용자가 확인한 조건: \`${file}\` · ${id} · \`${p.sum}\` · ${p.date}` : `거둔 확인: \`${file}\` · ${id}`)
-/** 앱만 적는 기록의 줄: 누른 확인 · 거둔 확인 · 사용자가 저장한 칸(서버 approvedText.mjs savedLine) */
-export const isRecord = (line) => /^(?:사용자가 확인한 조건|거둔 확인|사용자가 저장한 칸): `/.test(line.trim())
+/** 앱만 적는 기록의 줄: 누른 확인 · 거둔 확인 · 사용자가 저장한 칸(서버 approvedText.mjs savedLine) · 사용자가 바꾼 판단(spec-progress.mjs judgedLines) */
+export const isRecord = (line) => /^(?:사용자가 확인한 조건|거둔 확인|사용자가 저장한 칸|사용자가 바꾼 판단): `/.test(line.trim())
 /** git log에서 그 줄이 있는 커밋을 찾는 말 */
 export const PRESSED_GREP = ['--fixed-strings', '--grep=사용자가 확인한 조건: `', '--grep=거둔 확인: `']
 /** 커밋의 글들(옛것부터)에서 읽은 확인. 조건마다 마지막 것이 남는다. 앱이 연 PR의 커밋만 본다 */

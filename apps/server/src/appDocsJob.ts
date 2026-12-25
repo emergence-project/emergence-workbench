@@ -206,10 +206,11 @@ export const handText = (j: Job, n: number) => (j.state === 'briefing'
 /** PR 설명의 한 줄에 넣을 사용자의 말: 주석이나 사람을 부르는 말이 되지 않게 */
 export const quoted = (s: string) => oneLineWords(s).replace(/[<>`]/g, '').replace(/@/g, '(at)').slice(0, 1000)
 
-/** 합친 커밋에 남아야 세는 기록의 줄: 누른 확인과 거둔 확인, 저장한 칸의 해시 */
+/** 합친 커밋에 남아야 세는 기록의 줄: 누른 확인과 거둔 확인, 저장한 칸의 해시, 다르게 정한 판단 */
 export const recordsOf = (j: Job): string[] => [
   ...Object.entries(j.pressed).map(([id, p]) => pressedLine(j.path, id, p)),
   ...j.saved.flatMap((p) => { const f = j.files[p]; return f ? [savedLine(p, f.after)] : [] }),
+  ...Object.entries(j.files).flatMap(([p, f]) => judgedLines(p, judgedIn(f.before, f.after))),
 ]
 /** 앱 문서의 일의 PR을 합칠 때 넘기는 것(appWorktree.ts merge): 맡은 대화가 제목이나 설명을 바꿔도 기록이 합친 커밋에 남게 */
 export interface Keep { title: string; records: string[] }
@@ -230,7 +231,6 @@ export const bodyOf = (j: Job): string => {
     ...j.lines.map((l) => `- ${l}`), ...files.map((f) => `- 바꾼 글: \`${f}\``), ...(j.opened ? [`- 옮긴 자리: \`${j.opened}\``] : []), '',
     ...recordsOf(j),
     ...(j.permits.length ? [`허락: ${j.permits.join(' · ')}`] : []),
-    ...Object.entries(j.files).flatMap(([p, f]) => judgedLines(p, judgedIn(f.before, f.after))),
     ...(about ? [] : ['소개: 그대로 — 앱 문서의 글만 고쳐 앱의 동작은 바뀌지 않음']),
     ...(risky.length ? [`High-risk area: ${risky.join(', ')}`] : []),
     'Not done: 독립 검토를 받지 않음',
@@ -248,7 +248,7 @@ export const titleOf = (j: Job): string => {
 export function guardDocs(work: AppWork, held: (branch: string) => Promise<string | null>, keep: (branch: string) => Keep | undefined): AppWork {
   return { ...work, async submit(dir, branch, o) {
     const own = keep(branch), bad = !own && o.title.trimStart().startsWith(DOC_PR) ? o.title.trim() : `${o.title}\n${o.body}`.split(/\r?\n/).map((l) => l.trim()).find((l) => isRecord(l) && !own?.records.includes(l))
-    if (bad) throw new WorkbenchError(400, t(`앱만 적는 제목이나 기록이 있어 올리지 않았습니다: ${bad.slice(0, 200)}\n「앱 문서: 「」로 시작하는 제목과 「사용자가 확인한 조건」 · 「거둔 확인」 · 「사용자가 저장한 칸」 줄은 사용자가 앱에서 누른 것을 적는 자리입니다. 제목과 설명에서 빼고 다시 app_submit 하세요`, `Nothing was pushed, because the title or body has words only the app writes: ${bad.slice(0, 200)}\nA title that starts with "앱 문서: 「" and lines that start with "사용자가 확인한 조건", "거둔 확인" or "사용자가 저장한 칸" record what the user pressed in the app. Remove them and call app_submit again`))
+    if (bad) throw new WorkbenchError(400, t(`앱만 적는 제목이나 기록이 있어 올리지 않았습니다: ${bad.slice(0, 200)}\n「앱 문서: 「」로 시작하는 제목과 「사용자가 확인한 조건」 · 「거둔 확인」 · 「사용자가 저장한 칸」 · 「사용자가 바꾼 판단」 줄은 사용자가 앱에서 누른 것을 적는 자리입니다. 제목과 설명에서 빼고 다시 app_submit 하세요`, `Nothing was pushed, because the title or body has words only the app writes: ${bad.slice(0, 200)}\nA title that starts with "앱 문서: 「" and lines that start with "사용자가 확인한 조건", "거둔 확인", "사용자가 저장한 칸" or "사용자가 바꾼 판단" record what the user pressed in the app. Remove them and call app_submit again`))
     return work.submit(dir, branch, o)
   }, async merge(dir, branch, o) {
     const p = await held(branch)

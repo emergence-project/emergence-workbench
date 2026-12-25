@@ -47,7 +47,9 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
       // 사용자의 「확인함」을 적고 명세를 완료로 만드는 코드 (명세 133 PR 2c)
       'apps/server/src/appDocsMarks.ts', 'apps/server/src/appDocsMarks.test.ts', 'apps/server/src/appDocsDone.ts', 'apps/server/src/appDocsDone.test.ts', 'packages/core/src/doc-check.ts',
       // 승인 · 누른 확인 · 완료를 판정하는 곳: 느슨해지면 사용자가 누르지 않은 승인이나 완료를 세게 된다
-      'packages/core/src/spec-doc.mjs', 'packages/core/src/spec-doc.d.mts'] },
+      'packages/core/src/spec-doc.mjs', 'packages/core/src/spec-doc.d.mts',
+      // 다르게 정한 판단이 사용자의 말인지 가리는 곳 (명세 133 PR 7)
+      'packages/core/src/spec-progress.mjs', 'packages/core/src/spec-progress.d.mts'] },
   // 확정 카드 (명세 95): 사용자가 고른 연구 저장소의 브랜치를 앱이 GitHub에 올리고 합친다
   { key: 'confirm', ko: '연구 저장소를 올리고 합치는 코드 · 그 시험', en: 'code that pushes and merges research repositories, and its tests', extra: true,
     paths: ['apps/server/src/repoConfirm.ts', 'apps/server/src/agentConfirmCard.ts', 'apps/server/src/repoConfirm.test.ts', 'apps/server/src/agentConfirmCard.test.ts'] },

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { changeJudgment, splitFront } from '@rw/core'
 import type { SpecClaim } from '@rw/core/contract/appSpecs'
 import { appDocsReader, type AppDocsReader, type PendingDocs } from './appDocs.js'
+import { guardDocs } from './appDocsJob.js'
 import { DAY, fixture, SPEC, TODO, type Fixture } from './appDocsWrite.fixture.js'
 import { appDocsWriter, type AppDocsWriter } from './appDocsWrite.js'
 import { devStatus } from './devStatus.js'
@@ -141,6 +142,23 @@ describe('「다르게 정하기」 (C50)', () => {
     expect(f.sent[0]!.text).toContain(`+   - 바꿈: ${DAY} · 새 모양을 쓴다`)
     expect((await b.docs.list()).docs.find((d) => d.path === SPEC)!.spec).toMatchObject({ approved: true, changedSections: [] })
     expect((await course(b.docs)).judgments[0]!.mine).toBe(true)
+  })
+  it('다르게 정한 기록도 앱만 적는다: 지어낸 줄이 든 PR은 올리지 않고, 맡은 대화가 설명을 바꿔도 합칠 때 그 일의 기록만 남는다', async () => {
+    f = fixture({ [SPEC]: text({ judge: `${JUDGE}\n- J2. 둘째\n  - 판단: 그대로` }) }); f.st.checks = 'FAILURE'
+    const a = f.start(), guard = guardDocs(f.work, a.writer.held, a.writer.keep), submit = vi.spyOn(f.work, 'submit')
+    await press(a.docs, a.writer, '새 모양을 쓴다'); await settle(a.writer)
+    const w = (await a.docs.list()).writes[0]!, pr = f.st.prs[0]!, dir = path.join(f.base, w.id), line = pr.body.split('\n').find((l) => l.startsWith('사용자가 바꾼 판단'))!, made = line.replace('J1', 'J2'), opened = submit.mock.calls.length
+    expect(w.state).toBe('blocked')
+    await expect(guard.submit(dir, 'claude/x', { title: '고침', body: `가\n  ${line}` })).rejects.toThrow('앱만 적는')
+    await expect(guard.submit(dir, pr.branch, { title: pr.title, body: `${line}\n${made}` })).rejects.toThrow('앱만 적는')
+    expect(submit).toHaveBeenCalledTimes(opened)
+    await a.writer.choose({ id: w.id, act: 'hand' })
+    pr.title = '검사를 고침'; pr.body = `고친 것을 적음\n${made}`; f.st.checks = 'SUCCESS'
+    await guard.merge(dir, pr.branch); f.g(f.root, 'fetch', '-q', 'origin')
+    const said = f.g(f.origin, 'log', '-1', '--format=%B', 'main')
+    expect(said).toContain(line); expect(said).not.toContain(made)
+    await settle(a.writer)
+    expect((await course(a.docs)).judgments.map((j) => j.mine)).toEqual([true, false])
   })
   it('에이전트가 글에 적어 합친 「바꿈」은 사용자의 말로 세지 않는다', async () => {
     f = fixture({ [SPEC]: text({ judge: JUDGE }) })
