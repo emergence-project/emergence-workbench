@@ -6,7 +6,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { LIBRARY_RID, stripFrontMatter } from '../../packages/core/src/index.js'
+import { hasNoteSwitch, LIBRARY_RID, stripFrontMatter } from '../../packages/core/src/index.js'
 import { received } from '../../apps/server/src/agentEnvironments.js'
 import { createMcpServer } from '../../apps/server/src/mcp.js'
 import { registeredTools } from '../../apps/server/src/mcpResearchWrites.js'
@@ -21,7 +21,7 @@ const repo = path.resolve(process.argv[2] ?? empty)
 function measure(id: string, title: string) {
   const got = received('project', { configDir: empty, boxed: true, appBoxed: false, devReport: false, project: { id, title, repo } })
   const others = got.files.filter((f) => f.layer === 'user' || f.layer === 'repo').reduce((n, f) => n + len(stripFrontMatter(f.file.text).trim()), 0)
-  const server = createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', chat: 'trial', notesOff: true })
+  const server = createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', chat: 'trial', notesOff: hasNoteSwitch({ rid: id, scope: { kind: 'project' } }) }) // a library conversation always has the note-writing tools
   const tools = registeredTools(server).filter((t) => t.on).map((t) => of(of(server, '_registeredTools'), t.name))
   return {
     text: len(got.system) - others,

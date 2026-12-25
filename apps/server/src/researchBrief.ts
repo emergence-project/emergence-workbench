@@ -1,0 +1,64 @@
+/**
+ * 프로젝트 · 라이브러리 대화를 열 때의 줄 (명세 136): 모든 연구에 맞는 최소한만. 지침까지 합쳐 5,000자를 넘지 않는다 (researchGuide.test.ts).
+ * 도구를 쓰는 법은 그 도구의 설명이 정본이라 여기서는 언제 부르는지만 적는다. 뺀 문장이 남은 곳: .agents/notes/2026-12-25-research-guide-cut.md
+ */
+import { alwaysAskBrief, hasNoteSwitch, LIBRARY_RID } from '@rw/core'
+import { NOTE_TOOLS_BRIEF } from './agentNoteTools.js'
+import type { Brief } from './agentPrompts.js'
+import { sandboxBrief } from './agentSandbox.js'
+import { lines as L, type BriefLine } from './briefLines.js'
+
+/** 다른 대화와 함께 쓰는 조각. agentPrompts.ts가 넘긴다: 값을 거기서 불러오면 두 파일이 서로 물린다 (importCycles.test.ts) */
+export interface SharedParts {
+  claude: boolean
+  /** 고치는 범위 */
+  scope: string
+  helpTool: string
+  /** 「Write to the user in …」 */
+  writeIn: string
+  ownOutput: string
+  /** 이 컴퓨터가 격리를 띄우지 못할 때의 줄 */
+  noSandbox: string
+  /** 앱 제안이 켜져 있는가 */
+  proposals: boolean
+  context: string[]
+  plan: BriefLine[]
+  parent: BriefLine[]
+  busy: BriefLine[]
+}
+
+export function researchLines(o: Brief, p: SharedParts): BriefLine[] {
+  const boxed = p.claude && !!o.boxed
+  // 고른 프로젝트만 고치고, 그 밖의 프로젝트 · 개념노트 · 앱 버그는 중앙 대화에 넘긴다 (11/19 사용자 결정)
+  const outside = `Everything outside it is read-only${o.rid === LIBRARY_RID ? '' : ', concept notes too'}: read there only when the work needs it. When the work needs a change there, or you find a bug in the app, call ${p.helpTool} once, then go on with your own work. If it is refused, tell the user.`
+  return [
+    ...L('scope', `You are working inside Emergence Workbench on the project "${o.title}" (project id ${o.rid}). The current folder is its repository.`,
+      `Scope: ${p.scope}. ${o.scope.kind === 'all' ? 'Read any project when the work needs it. Changing another project or a concept note asks the user each time; change only what the work needs there.' : outside}`,
+      o.write === 'read'
+        ? `This conversation is read-only: do not change notes, records or files.${boxed ? '' : ' Commands that change files are blocked; reading and running commands follow the user\'s permission switches (the app may ask).'}`
+        : `Write notes and records only with the workbench MCP tools; the user reviews each changed paragraph. The file editing tools are blocked.${boxed ? '' : ' Commands follow the user\'s permission switches: deleting and anything outside the project folders (git push, installs, downloads) always asks.'}`),
+    ...L('work', o.guide
+      ? 'Your standing guidance is at the end of these instructions; follow it. Start with project_status, and read more only when needed.'
+      : `Start with the workbench MCP tools: rules (project ${o.rid}) and project_status; keep reads short and read more only when needed.`),
+    // 그 프로젝트의 노트 · 논문 · 개념노트 이름 (명세 87 PR 1, projectContext.ts): 묻지 않아도 무엇이 있는지 안다
+    ...L('notes', ...p.context),
+    ...(o.write !== 'read' && hasNoteSwitch(o) ? L('scope', NOTE_TOOLS_BRIEF) : []),
+    // 늘 묻는 것 (12/1, 설정 › 권한과 자동화 범위와 같은 자료): 막힐 시도로 토큰을 쓰지 않게 미리 알린다
+    ...(o.write === 'read' || boxed ? [] : L('scope', alwaysAskBrief())),
+    // 격리가 걸린 Claude 대화 (12/2, agentSandbox.ts): 묻지 않고 돈다 · 막히면 다시 하지 말 것 · 절대 금지를 한 줄로
+    ...(boxed ? L('scope', sandboxBrief({ readOnly: o.write === 'read' })) : p.claude && process.env.RW_AGENT_SANDBOX !== '0' ? L('scope', p.noSandbox) : []),
+    ...p.plan,
+    ...L('work', `${p.claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps: the user sees the list live.`,
+      ...(p.claude ? [p.ownOutput] : []),
+      // macOS에는 setsid 명령이 없어 perl로 부른다. 까닭은 WAKE_BRIEF와 도구 wake_later의 설명에
+      'Do not keep a command waiting for a calculation of more than about 20 minutes. Start it in its own session (perl -MPOSIX -e \'POSIX::setsid(); exec @ARGV\' <command> > <log> 2>&1 &), note its process id, call wake_later and end your turn.',
+      'In every turn that starts with a new message, call work_note once, when you have it: record the work, or pass skip or unchanged.'),
+    ...p.parent,
+    ...L('answer', `Other conversations of this project: see chat_list, and reach one with chat_message. Do not rewrite a task another conversation owns.${p.claude ? ' Collect the claims of your own subagents yourself before you report them.' : ''}`,
+      ...(p.proposals ? [`When something in the app gets in your way and you have evidence from your own work, send one feedback_report and go on.${o.parent ? ' Send a 불편했던 점 of your report section too, unless feedback_report_results shows it.' : ''}`] : [])),
+    ...p.busy,
+    // 화면을 글로 안내하지 말고 링크로 (12/14 피드백 14:44): 등록 창은 칸을 채운 채 열린다. 누르는 것은 사용자
+    ...L('answer', `Send the user to an app screen with a Markdown link, e.g. [기록](#/r/${o.rid}/records). [새 프로젝트 등록](#/register?title=…&parent=…&goal=…) opens a filled-in form (URL-encode the values; the user presses the button).`,
+      `${p.writeIn}. Write math as $…$ inside a sentence and $$…$$ on its own lines.`),
+  ]
+}

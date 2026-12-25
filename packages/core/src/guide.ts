@@ -8,8 +8,11 @@ import type { GuideBranch } from './about-md.js'
 /** 앱을 개발하는 에이전트가 받는 규칙. 앱 밖과 앱 안이 같다 (명세 133: 앱 안의 고정 사본을 없앴다) */
 const DEV_FILES = ['AGENTS.md', '.agents/rules/working.md', '.agents/rules/development.md', '.agents/rules/management.md'] as const
 
-/** 갈래마다 받는 앱 지침 파일 (앱 저장소 기준 경로, 이 차례로). 앱을 쓰는 갈래는 기본 원칙만 받는다 */
+/** 갈래마다 받는 앱 지침 파일 (앱 저장소 기준 경로, 이 차례로). 앱을 쓰는 갈래는 기본 원칙만 받는다. 다만 연구 대화는 아래 RESEARCH_FILES */
 export const GUIDE_FILES: Record<GuideBranch, readonly string[]> = { outside: DEV_FILES, inside: DEV_FILES, use: ['.agents/rules/working.md'] }
+
+/** 프로젝트 · 라이브러리 대화가 기본 원칙 대신 받는 파일 (명세 136): 모든 연구에 맞는 최소한만 */
+export const RESEARCH_FILES: readonly string[] = ['.agents/rules/research-use.md']
 
 /** 스킬 파일 (앱 저장소 기준) */
 export const skillPath = (name: string): string => `.agents/skills/${name}/SKILL.md`

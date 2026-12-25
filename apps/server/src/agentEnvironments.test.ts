@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import YAML from 'yaml'
+import { RESEARCH_FILES } from '@rw/core'
 import { parseAboutIndex } from '@rw/core/contract/aboutIndex'
 import { AGENT_ENVS, BRIEF_GROUPS, type AgentEnv, type AgentEnvironment, type AgentEnvironments } from '@rw/core/contract/agentEnvironments'
 import { acpAgentRunner } from './agentAcp.js'
@@ -201,11 +202,11 @@ describe('환경마다 다른 것', () => {
 
 describe('첫 화면의 상자 (C14 · C20)', () => {
   const all = () => { const d = guideDocs(); return [d.agents!, ...d.rules, ...d.skills, d.design!, ...d.manage, ...d.about] }
-  it('글마다 한 번씩만 있다: 규칙 넷 · 스킬 아홉 · 다루는 법 넷', async () => {
+  it('글마다 한 번씩만 있다: 규칙 다섯 · 스킬 아홉 · 다루는 법 넷', async () => {
     const paths = all().map((d) => d.path)
     expect(new Set(paths).size).toBe(paths.length)
     const d = guideDocs()
-    expect([d.rules.length, d.skills.length, d.about.length]).toEqual([4, 9, 4])
+    expect([d.rules.length, d.skills.length, d.about.length]).toEqual([5, 9, 4])
     const about = all().flatMap((x) => x.about ?? [])
     expect(new Set(about).size).toBe(about.length)
     const res = await app.inject({ method: 'GET', url: '/api/agent-environments' })
@@ -217,9 +218,10 @@ describe('첫 화면의 상자 (C14 · C20)', () => {
     const { readAboutEntries } = await import('./aboutFiles.js')
     const moved = readAboutEntries().entries.filter((e) => e.md.source || e.md.skill).map((e) => e.key).sort()
     const d = guideDocs()
-    // 개발 기간 규칙은 관리자 앱만 받는 임시 규칙이라 소개에 짝이 없고, 한 줄 설명을 머리말에 가진다
-    expect([...d.rules, ...d.skills].filter((x) => !ADMIN_FILES.includes(x.path)).map((x) => x.about).sort()).toEqual(moved)
-    expect(d.rules.filter((x) => ADMIN_FILES.includes(x.path)).map((x) => x.about)).toEqual([null])
+    // 개발 기간 규칙(관리자 앱만 받는 임시 규칙)과 연구 규칙(명세 136)은 소개에 짝이 없고, 한 줄 설명을 머리말에 가진다
+    const alone = [...ADMIN_FILES, ...RESEARCH_FILES]
+    expect([...d.rules, ...d.skills].filter((x) => !alone.includes(x.path)).map((x) => x.about).sort()).toEqual(moved)
+    expect(d.rules.filter((x) => alone.includes(x.path)).map((x) => x.about)).toEqual([null, null])
     expect(moved).toHaveLength(12)
   })
   it('지침을 다루는 법은 목차(docs/about/index.yaml)의 에이전트 지침 탭에 적은 글과 차례다', () => {
@@ -238,7 +240,7 @@ describe('첫 화면의 상자 (C14 · C20)', () => {
   it('누가 받는지는 받는 파일에서 센다', () => {
     const d = guideDocs()
     expect(d.agents!.envs).toEqual(['app', 'outside'])
-    expect(d.rules.map((r) => [path.basename(r.path), r.envs])).toEqual([['dev-period.md', ['central', 'project', 'app']], ['development.md', ['app', 'outside']], ['management.md', ['app', 'outside']], ['working.md', ['central', 'project', 'app', 'outside']]])
+    expect(d.rules.map((r) => [path.basename(r.path), r.envs])).toEqual([['dev-period.md', ['central', 'project', 'app']], ['development.md', ['app', 'outside']], ['management.md', ['app', 'outside']], ['research-use.md', ['project']], ['working.md', ['central', 'app', 'outside']]])
   })
   it('개발 기간 규칙을 끄면 그 글은 아무도 받지 않는다고 보인다', () => {
     const of = (on?: boolean) => guideDocs(undefined, on).rules.find((r) => ADMIN_FILES.includes(r.path))!.envs
