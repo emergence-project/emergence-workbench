@@ -78,6 +78,26 @@ export function specClaimsReply({ en = false, chat = '' } = {}) {
   ] } }
 }
 
+/** GET /api/entrust의 답 (명세 137): 이름에 -entrust가 들면 시작하기 전의 목록, -run이 들면 도는 중, -report가 들면 끝난 뒤의 보고 */
+export function entrustReply({ en = false, screen = '' } = {}) {
+  const w = (ko, e) => (en ? e : ko), one = '.agents/specs/12-split-list.md', two = '.agents/specs/15-list-keys.md'
+  const row = (path, title, o) => ({ path, title, state: 'ready', next: null, why: null, left: 1, open: [{ unit: 'PR 1', name: null }], risk: [], loose: [], overlaps: [], ...o })
+  const files = ['apps/web/src/ListPage.tsx']
+  const list = [
+    row(one, w('목록을 나눠 읽게 함', 'Read lists in parts'), { next: { spec: one, unit: 'PR 3', name: w('빈 목록', 'Empty lists') }, open: [{ unit: 'PR 3', name: w('빈 목록', 'Empty lists') }, { unit: 'PR 4', name: w('줄 수', 'Row count') }], left: 2, risk: ['.github/workflows/ci.yml'], overlaps: [{ path: two, title: w('자판으로 목록을 오르내리게 함', 'Move through lists with the keyboard'), files }] }),
+    row(two, w('자판으로 목록을 오르내리게 함', 'Move through lists with the keyboard'), { state: 'wait', why: w('앞의 「목록을 나눠 읽게 함」와 같은 파일을 고칩니다: apps/web/src/ListPage.tsx', 'It changes the same files as "Read lists in parts" before it: apps/web/src/ListPage.tsx'), overlaps: [{ path: one, title: w('목록을 나눠 읽게 함', 'Read lists in parts'), files }] }),
+  ]
+  const from = '2026-12-24T14:10:00.000Z', until = '2026-12-24T23:00:00.000Z', part = (spec, unit, name) => ({ spec, unit, name })
+  const run = { from, until, merged: [{ ...part(one, 'PR 2', w('나눠 읽기', 'Read in parts')), chat: 'sample-chat', pr: 45, sha: '3f2a9c1d5e', at: '2026-12-24T16:20:00.000Z' }], left: [], judged: [], pauses: [], usage: [{ id: 'default', name: w('기본 계정', 'Default account'), from: 22, to: 61 }] }
+  const report = { ...run, to: until, why: w('2개를 남기고 끝남 · 정한 시각이 됨', 'Ended with 2 left · The end time was reached'), read: false,
+    left: [{ ...part(one, 'PR 3', w('빈 목록', 'Empty lists')), chat: 'sample-chat', pr: 46, why: w('고위험 파일을 고쳐 합치기는 사용자가 함 · 독립 검토에서 지적 없음', 'It changes high-risk files, so you merge it · the independent review found nothing'), kind: 'merge', at: until }],
+    judged: [{ spec: one, id: 'J1', text: w('줄 수를 보일 자리가 명세에 없음', 'The spec does not say where the row count goes'), decided: w('머리줄에 둔다', 'Keep it in the header') }],
+    pauses: [{ from: '2026-12-24T17:30:00.000Z', to: '2026-12-24T19:00:00.000Z', why: w('계정의 사용량 한도', 'The usage limit of an account') }] }
+  const hold = w('「목록을 나눠 읽게 함」 · PR 3의 PR #46을 직접 합치기를 기다립니다', '"Read lists in parts" · PR 3 waits for you to merge pull request #46')
+  if (screen.includes('-entrust-wait')) return { json: { list: [{ ...list[0], state: 'stop', turn: 'merge', next: null, why: w('PR 3의 PR #46을 직접 합치기를 기다립니다', 'PR 3 waits for you to merge pull request #46'), open: [list[0].open[1]], left: 1 }, { ...list[1], state: 'stop', turn: 'merge' }], run: { from, merged: run.merged, left: report.left, judged: [], pauses: [{ from: until, why: hold }], usage: run.usage, now: null, hold }, report: null } }
+  return { json: screen.includes('-report') ? { list, run: null, report } : screen.includes('-run') ? { list, run: { ...run, now: { ...part(one, 'PR 3', w('빈 목록', 'Empty lists')), chat: 'sample-chat', pr: 46 }, hold: null }, report: null } : { list: screen.includes('-entrust') ? list : [], run: null, report: null } }
+}
+
 const sha = (text) => createHash('sha256').update(text).digest('hex')
 /** 고치고 승인한 것 (PR 5): 화면의 이름에 든 말로 고른다. -words-done = 말로 맡긴 답이 옴, -stuck = 막힌 PR과 브리핑, -merged = 합쳐 되돌릴 수 있음 */
 function writesOf(screen, files, en) {

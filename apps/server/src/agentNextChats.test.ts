@@ -21,6 +21,11 @@ const MIN = 60_000, HOUR = 60 * MIN
 const LIMIT = "You've hit your 5-hour limit · resets in 2h"
 const SUB = { oauthAccount: { emailAddress: 'a@example.com', organizationType: 'claude_max', billingType: 'stripe_subscription' } }
 
+/** 앱이 계정 옮기기를 물으면 바로 옮기는 중앙 (PR 2: 옮기는 것은 중앙이 정한다. 묻는 길은 agentMove.test.ts) */
+class Agreeing extends CentralChats {
+  protected override askMove(c: { id: string }, _to: unknown, at: number): void { queueMicrotask(() => { try { this.moveChat(c.id, undefined, at) } catch { /* 옮길 수 없으면 기다린다 */ } }) }
+}
+
 describe('한도 뒤에 이어 가기', () => {
   let dir: string, seen: RunInput[], answer: (i: RunInput) => string | undefined, hold: Map<string, () => void>
   const made: CentralChats[] = []
@@ -49,7 +54,7 @@ describe('한도 뒤에 이어 가기', () => {
   const extra = (at: string, on: ExtraUsage, when = Date.now()) => saveClaudeLimits(at, { at: new Date(when).toISOString(), extra: on })
   const add = (book: ClaudeAccounts, name: string, cfg: object = SUB) => { const id = book.add(name).accounts.at(-1)!.id, at = book.dirOf(id)!; fs.writeFileSync(path.join(at, '.claude.json'), JSON.stringify(cfg)); extra(at, 'off'); return id }
   const make = (o: { book?: ClaudeAccounts; next?: NextAccounts; app?: AppWork } = {}) => {
-    const chats = new CentralChats({ dir: path.join(dir, 'chats'), runner, limit: 8, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, settings: () => DEFAULT_AGENT_SETTINGS, accounts: { claude: o.book ?? accounts() }, ...(o.next && { next: o.next }), ...(o.app && { app: o.app }) })
+    const chats = new Agreeing({ dir: path.join(dir, 'chats'), runner, limit: 8, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, settings: () => DEFAULT_AGENT_SETTINGS, accounts: { claude: o.book ?? accounts() }, ...(o.next && { next: o.next }), ...(o.app && { app: o.app }) })
     made.push(chats)
     return chats
   }
@@ -237,6 +242,7 @@ describe('한도 뒤에 이어 가기', () => {
 
   it('넘기기 바로 앞에도 추가 사용량을 본다: 답이 오래됐으면 새로 읽은 뒤에, 켜졌으면 넘기지 않는다 (C12)', async () => {
     const book = accounts(), two = add(book, '둘'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }), chats = make({ book, next }), at = book.dirOf(two)!
+    book.setRole('central', two); book.setRole('feedback', two)
     book.setRole('project', 'default')
     next.set([{ kind: 'claude', id: two, upTo: 80 }])
     extra(at, 'off', Date.now() - EXTRA_FRESH_MS - MIN)
@@ -327,7 +333,7 @@ describe('한도 뒤에 이어 가기', () => {
 
   it('옮긴 계정의 로그인이 풀려 있으면 그다음 계정으로 가고, 없으면 앞 계정이 풀릴 때까지 기다린다', async () => {
     const book = accounts(), out = add(book, '둘'), ok = add(book, '셋'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }), chats = make({ book, next })
-    book.setRole('project', 'default'); extra(path.join(dir, 'home/.claude'), 'off')
+    book.setRole('project', 'default'); extra(path.join(dir, 'home/.claude'), 'off'); book.setRole('central', add(book, '중앙용'))
     let home = LIMIT as string | undefined
     answer = (i) => (i.env?.CLAUDE_CONFIG_DIR === book.dirOf(out) ? 'Not logged in · Please run /login' : i.env?.CLAUDE_CONFIG_DIR ? undefined : home)
     next.set([{ kind: 'claude', id: out, upTo: 80 }])
@@ -354,7 +360,7 @@ describe('한도 뒤에 이어 가기', () => {
 
   it('한도에 걸리면 목록의 다음 Claude 계정이 같은 대화를 바로 잇는다. 돈을 내게 된 계정은 건너뛴다 (C12)', async () => {
     const book = accounts(), paid = add(book, '둘'), ok = add(book, '셋'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }), chats = make({ book, next })
-    book.setRole('project', 'default'); extra(path.join(dir, 'home/.claude'), 'off')
+    book.setRole('project', 'default'); book.setRole('central', add(book, '중앙용')); extra(path.join(dir, 'home/.claude'), 'off')
     next.set([{ kind: 'claude', id: paid, upTo: 80 },{ kind: 'claude', id: ok, upTo: 80 }])
     fs.writeFileSync(path.join(book.dirOf(paid)!, '.claude.json'), JSON.stringify({ oauthAccount: { ...SUB.oauthAccount, hasExtraUsageEnabled: true } }))
     answer = (i) => (i.env?.CLAUDE_CONFIG_DIR ? undefined : LIMIT)
@@ -374,6 +380,7 @@ describe('한도 뒤에 이어 가기', () => {
 
   it('앱이 옮긴 대화도 종류별 계정을 바꾸면 따라간다. 직접 고른 대화는 옮긴 뒤에도 직접 고른 것이다', async () => {
     const book = accounts(), two = add(book, '둘'), three = add(book, '셋'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }), chats = make({ book, next })
+    book.setRole('central', two); book.setRole('feedback', two)
     book.setRole('project', 'default')
     next.set([{ kind: 'claude', id: two, upTo: 80 }])
     answer = (i) => (i.env?.CLAUDE_CONFIG_DIR === book.dirOf(two) ? undefined : LIMIT)
@@ -404,7 +411,8 @@ describe('한도 뒤에 이어 가기', () => {
   describe('정한 만큼 쓰면 옮기기 (C16)', () => {
     const setup = () => {
       const book = accounts(), two = add(book, '둘'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book })
-      for (const r of ['central', 'feedback', 'app'] as const) book.setRole(r, 'default')
+      for (const r of ['feedback', 'app'] as const) book.setRole(r, 'default')
+      book.setRole('central', add(book, '중앙용'))
       next.set([{ kind: 'claude', id: two, upTo: 80 }])
       return { book, two, chats: make({ book, next, app: sampleAppWork(path.join(dir, 'work')) }) }
     }
@@ -461,7 +469,7 @@ describe('이어서 할 계정 라우트', () => {
       app.setErrorHandler((e: Error & { status?: number }, _q, r) => r.status(e.status ?? 500).send({ error: e.message }))
       const book = new ClaudeAccounts(dir, { cli: () => '/usr/bin/true', home: dir }), console_ = book.add('콘솔', 'console').accounts.at(-1)!.id
       registerNextAccounts(app, new NextAccounts(path.join(dir, 'next.json'), { claude: book }, { sample: true }), { remote: () => null, fetch })
-      const put = (list: unknown, headers = {}) => app.inject({ method: 'PUT', url: '/api/next-accounts', payload: { list }, headers })
+      const put = (list: unknown, headers: Record<string, string> = { 'x-rw-screen': '1' }) => app.inject({ method: 'PUT', url: '/api/next-accounts', payload: { list }, headers })
       expect((await app.inject('/api/next-accounts')).json()).toMatchObject({ list: [], choices: [{ id: 'default' }, { id: console_, why: expect.stringContaining('콘솔') }] })
       expect((await put([{ kind: 'claude', id: 'default', upTo: 90 }])).json()).toMatchObject({ list: [{ id: 'default', upTo: 90, used: 62 }] })
       expect((await put([{ kind: 'claude', id: console_, upTo: 80 }])).statusCode).toBe(409)

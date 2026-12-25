@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { STATUS_ROWS, TODO_FILE, type DevStatus, type StatusAsk, type StatusGroup, type StatusRow, type StatusSection, type StatusTo, type StatusTodo, type Words, unreadNote } from '@rw/core'
 import { appDocsApi } from '../api'
-import { lang, locale, t } from '../i18n'
+import { lang, t } from '../i18n'
 import { ObsidianMarkdown } from '../ObsidianMarkdown'
 import { AddRow } from '../parts/AddRow'
 import { Button, TextButton } from '../parts/Button'
@@ -20,6 +20,8 @@ import { useAppChats } from './claims'
 import { PublicNote, useSend, WriteBar } from './write'
 import { writeOn } from './writes'
 import { askRoute, todoRoute } from './turns'
+import { atTime } from './docTime'
+import { EntrustSec } from './Entrust'
 
 /** 개발 현황 · 할 일 · 물음 한 장 (명세 133 PR 2b). 줄은 모두 서버가 준 개발 현황(core dev-status.mjs)에서 온다: 에이전트가 받는 글과 같은 줄이다. 답 · 했음 · 할 일 더하기는 앱이 그 글에 적는다 (PR 5) */
 export const useDevStatus = () => useQuery({ queryKey: qk.appDocsStatus, queryFn: appDocsApi.status, staleTime: 30_000 })
@@ -27,7 +29,6 @@ export const useDevStatus = () => useQuery({ queryKey: qk.appDocsStatus, queryFn
 const say = (x: Words) => x[lang]
 /** 할 일과 물음은 한국어로만 적는다: 영어 화면에는 그 글과 「번역 전」을 보인다 */
 const Untranslated = ({ text }: { text: string }) => (lang === 'en' && /[가-힣]/.test(text) ? <> <Tag line dim>{t('번역 전', 'Not translated')}</Tag></> : null)
-export const atTime = (iso: string) => new Date(iso).toLocaleString(locale(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 export function openTo(model: DocsModel, to: StatusTo): void {
   if (to.kind === 'doc') go(model.routeOf(to.path, to.from))
@@ -80,6 +81,7 @@ export function StatusPage({ model }: { model: DocsModel }) {
     <p className="h-sub" data-ui="모은 때">{[s.version && t(`공개판 ${s.version}`, `Release ${s.version}`), t(`모은 때 ${atTime(s.at)}`, `Gathered ${atTime(s.at)}`), s.mainAt && t(`main을 받은 때 ${atTime(s.mainAt)}`, `main received ${atTime(s.mainAt)}`), s.prs.error && s.prs.at && t(`열린 PR은 ${atTime(s.prs.at)}에 받은 값`, `Open PRs as of ${atTime(s.prs.at)}`)].filter(Boolean).join(' · ')}
       {' · '}{t('사용자가 답하고 확인하는 곳은', 'The user answers and checks on')} <TextButton href={href({ page: 'docs' })}>{model.tab('home')?.name} ›</TextButton></p>
     <Unread s={s} />
+    <EntrustSec model={model} />
     {s.sections.map((x) => <Sec key={x.id} ui="개발 현황 갈래" name={say(x.name)} n={x.count}>
       {x.note && <p className="h-sub">{say(x.note)}</p>}
       {groupsShown(x).map((g) => <Group key={g.id} model={model} group={g} />)}

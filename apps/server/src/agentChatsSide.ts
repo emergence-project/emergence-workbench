@@ -1,9 +1,10 @@
 /** 대화의 맥락에 넣지 않고 곁에서 묻는 것 (agentChats.ts에서 나눔): 곁 질문(/btw) · 계정 사용량(/usage) · 기록 초안 */
 import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
+import type { KindChat } from '@rw/core'
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
-import { knownAccount } from './claudeAccounts.js'
+import { costlyPick, knownAccount } from './claudeAccounts.js'
 import type { AgentRunner } from './agentRun.js'
 import { clip } from './agentPolicy.js'
 import { recordDraftPrompt, sidePrompt } from './agentPrompts.js'
@@ -49,6 +50,12 @@ export abstract class AgentChatsSide extends AgentChatsView {
   usageReader(): AgentRunner['usage'] { return this.deps.runner.usage }
   /** 새 대화에서 고른 계정이 이 컴퓨터에 있나 */
   hasAccount(agent: string, id: string | undefined): boolean { return knownAccount(this.deps.accounts, agent, id) }
+  /** 대화의 계정으로 지정한 것이 쓴 만큼 돈을 낼 수 있는 계정이면 그 이유 (사용자만 고른다, routes/claudeAccounts.ts pickOk). 대화 = 있는 대화의 id나 새 대화의 갈래 */
+  costlyPick(c: string | (KindChat & { agent?: string | undefined }), id: string | undefined): string | undefined {
+    if (!id) return undefined
+    const x = typeof c === 'string' ? this.must(c) : c
+    return costlyPick(this.deps.accounts, { ...x, agent: x.agent ?? 'claude-code' }, id)
+  }
 
   /** 「기록으로 남기기」: 작은 모델이 대화를 읽고 기록 초안을 쓴다 (대화의 맥락에는 들지 않는다) */
   async recordDraft(id: string, place: string): Promise<{ text: string }> {
