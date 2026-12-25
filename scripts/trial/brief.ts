@@ -18,14 +18,20 @@ const len = (s: unknown): number => (typeof s === 'string' ? [...s].length : 0)
 const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-trial-brief-'))
 const repo = path.resolve(process.argv[2] ?? empty)
 
-function measure(id: string, title: string) {
-  const got = received('project', { configDir: empty, boxed: true, appBoxed: false, devReport: false, project: { id, title, repo } })
+// The title and the id of a project are not the app's text: stand-ins that are taken out again, so a length does not depend on them
+const ID = 'pqzid', TITLE = 'QZTITLE'
+const own = (s: string): number => len(s.replaceAll(TITLE, '').replaceAll(ID, ''))
+
+function measure(id: string) {
+  const open = (boxed: boolean) => received('project', { configDir: empty, boxed, appBoxed: false, devReport: false, project: { id, title: TITLE, repo } })
+  const got = open(true)
   const others = got.files.filter((f) => f.layer === 'user' || f.layer === 'repo').reduce((n, f) => n + len(stripFrontMatter(f.file.text).trim()), 0)
   const server = createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', chat: 'trial', notesOff: hasNoteSwitch({ rid: id, scope: { kind: 'project' } }) }) // a library conversation always has the note-writing tools
   const tools = registeredTools(server).filter((t) => t.on).map((t) => of(of(server, '_registeredTools'), t.name))
   return {
-    text: len(got.system) - others,
-    lines: got.lines.reduce((n, l) => n + len(l.text), 0),
+    text: own(got.system) - others,
+    textWithoutSandbox: own(open(false).system) - others,
+    lines: got.lines.reduce((n, l) => n + own(l.text), 0),
     files: Object.fromEntries(got.files.filter((f) => f.layer === 'app' || f.layer === 'forms').map((f) => [f.file.file, len(f.file.text)])),
     instructions: len(of(of(server, 'server'), '_instructions')),
     tools: tools.length,
@@ -33,5 +39,5 @@ function measure(id: string, title: string) {
   }
 }
 
-console.log(JSON.stringify({ project: measure('trial', 'Trial project'), library: measure(LIBRARY_RID, 'Knowledge library') }, null, 2))
+console.log(JSON.stringify({ project: measure(ID), library: measure(LIBRARY_RID) }, null, 2))
 fs.rmdirSync(empty)

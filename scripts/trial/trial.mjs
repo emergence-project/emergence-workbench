@@ -90,7 +90,10 @@ function report(dir) {
   // Claude Code's own record of this one conversation: the app's record has no result of a project conversation's commands
   const record = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects', p.project.replace(/[^a-zA-Z0-9]/g, '-'), chat.sessionId ?? '')
   const subs = path.join(record, 'subagents')
-  const files = [`${record}.jsonl`, ...(fs.existsSync(subs) ? fs.readdirSync(subs).filter((f) => f.endsWith('.jsonl')).map((f) => path.join(subs, f)) : [])]
+  // No session (the conversation ended before the model started) or no record: report what the app knows, and say that the counts of the record are missing
+  const recorded = !!chat.sessionId && fs.existsSync(`${record}.jsonl`)
+  if (!recorded) console.error('No record of Claude Code for this conversation: requests, tokens, tools and shell counts below are 0 because they are unknown.')
+  const files = recorded ? [`${record}.jsonl`, ...(fs.existsSync(subs) ? fs.readdirSync(subs).filter((f) => f.endsWith('.jsonl')).map((f) => path.join(subs, f)) : [])] : []
   const t = countTranscript(files.flatMap((f) => fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l))))
   const changed = [...new Set([...git(p.project, 'diff', '--name-only', s.base).split('\n'), ...git(p.project, 'ls-files', '--others', '--exclude-standard').split('\n')])].filter((f) => f && !f.startsWith('workbench/'))
   const byTool = new Set(t.toolFiles.map((f) => path.relative(p.project, path.resolve(p.project, f))))
@@ -98,7 +101,7 @@ function report(dir) {
   const turns = of('result')
   const checks = projectChecks({ project: p.project, source: path.join(here, 'project'), parse: YAML.parse })
   console.log(JSON.stringify({
-    app: s.app, model: chat.model, effort: chat.effort, mode: chat.mode, models: t.models,
+    app: s.app, recorded, model: chat.model, effort: chat.effort, mode: chat.mode, models: t.models,
     done: chat.state === 'idle' && turns.at(-1)?.ok === true && Object.values(checks).every(Boolean), state: chat.state, checks,
     cards: of('ask').map((i) => ({ tool: i.tool, summary: i.summary, answer: i.answer })), blockedByApp: of('blocked').map((i) => ({ tool: i.tool, reason: i.reason })),
     turns: turns.length, seconds: turns.reduce((n, i) => n + (i.seconds ?? 0), 0), requests: t.requests, tokens: t.tokens, tools: t.tools, toolErrors: t.toolErrors,

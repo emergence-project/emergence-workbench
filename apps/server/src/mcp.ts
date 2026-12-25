@@ -20,7 +20,7 @@ import { UnsummarizedCites } from '@rw/core/contract/papers'
 import { serverLine } from './mcpCentralRead.js'
 import { PluginsView } from '@rw/core/contract/plugins'
 import { connOf, installedPlugins, SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
-import { SAFETY, SAFETY_APP, instructionsFor } from './mcpInstructions.js'
+import { researchSafety, SAFETY, SAFETY_APP, instructionsFor } from './mcpInstructions.js'
 import type { McpOptions } from './mcpOptions.js'
 import { hideWrites } from './mcpResearchWrites.js'
 import { hideForAsked } from './agentAskedTools.js'
@@ -157,7 +157,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     if (part === 'concepts') return text(await conceptsDoc())
     if (part === 'proofread') return text(proofreadDoc())
     if (part === 'forms') return text(formsDoc())
-    const parts = [`# Safety rules\n\n${opts.appChat || opts.central ? SAFETY_APP : SAFETY}`]
+    const parts = [`# Safety rules\n\n${opts.appChat || opts.central || opts.debate ? SAFETY_APP : opts.chat ? researchSafety({ notesOff: !!opts.notesOff, asked: !!opts.asked }) : SAFETY}`]
     // 연구 공통 규칙 (R1): 개인 저장소 사본에 있을 때만. 모든 일에 통하므로 늘 싣는다. 앱 안 대화는 프롬프트에 이미 있어 싣지 않는다 (12/4 D1)
     if (inApp) parts.push('# Your principles\n\nThe user\'s principles (including the common research rules) and, in a project conversation, its repository rules are already at the end of your instructions; they are not repeated here.')
     const common = inApp ? undefined : await get(base, f, '/api/rules/common')
