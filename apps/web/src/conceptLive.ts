@@ -26,6 +26,12 @@ export function overlapsMath(from: number, to: number, math: { from: number; to:
   return math.some((m) => from < m.to && to > m.from)
 }
 
+/** 인용 · 블록(> …) 안의 여러 줄 수식에서 줄 앞의 인용 표시를 뺀다. before는 수식이 시작하는 줄의 앞 글 */
+export function unquoted(tex: string, before: string): string {
+  const depth = /^(?:\s*>)*/.exec(before)![0].replace(/\s/g, '').length
+  return depth ? tex.replace(new RegExp(`^(?:[ \\t]*>){1,${depth}} ?`, 'gm'), '').trim() : tex
+}
+
 class HtmlWidget extends WidgetType {
   constructor(readonly html: string, readonly block = false) { super() }
   eq(o: HtmlWidget) { return o.html === this.html && o.block === this.block }
@@ -168,7 +174,7 @@ function build(state: EditorState): DecorationSet {
     if (touches(m.from, m.to)) { out.push(Decoration.mark({ class: 'cm-math-src' }).range(m.from, m.to)); continue }
     // 줄 전체를 차지하는 $$…$$만 블록으로 그린다 (글 사이의 $$는 줄 안에)
     const whole = m.block && lineOf(m.from).from === m.from && lineOf(m.to).to === m.to
-    out.push(Decoration.replace({ widget: new MathWidget(m.tex, m.block, macros), block: whole }).range(m.from, m.to))
+    out.push(Decoration.replace({ widget: new MathWidget(m.block ? unquoted(m.tex, doc.sliceString(lineOf(m.from).from, m.from)) : m.tex, m.block, macros), block: whole }).range(m.from, m.to))
   }
 
   // 2) Markdown 표시

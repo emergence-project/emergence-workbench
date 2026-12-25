@@ -2,7 +2,7 @@ import { markdown } from '@codemirror/lang-markdown'
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { describe, expect, it } from 'vitest'
-import { livePreview, notePreviewFacet, overlapsMath } from './conceptLive'
+import { livePreview, notePreviewFacet, overlapsMath, unquoted } from './conceptLive'
 import { findMath } from './conceptLiveParse'
 
 function bulletLabels(doc: string, anchor = doc.length) {
@@ -114,6 +114,12 @@ End`
     expect(html).toContain('그림 1.')
     expect(d.some((x) => !x.cls && !x.widget && doc.slice(x.from, x.to).includes('<!--'))).toBe(true)
     expect(d.filter((x) => x.widget?.tex)).toHaveLength(0)
+  })
+
+  it('takes the quote marks out of an equation in an open block, and keeps a relation that starts a line', () => {
+    expect(previewDecorations('> [!lemma] A\n> text\n> $$\n> a\n> > b\n> $$\n\n> [!lemma] B', true, 5).find((x) => x.widget?.tex)?.widget?.tex).toBe('a\n> b')
+    expect(unquoted('a\n> b', '')).toBe('a\n> b')
+    expect(unquoted('> a\n> > b', '> > ')).toBe('a\nb')
   })
 
   it('folds the whole line of a comment that stands alone, and only the comment within a line', () => {
