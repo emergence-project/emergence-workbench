@@ -2,7 +2,7 @@
 // 격리된 Codex 대화(명세 138 PR 4)를 진짜 Codex와 진짜 Seatbelt로 본다: 앱의 codexBoxFor가 낸 값 그대로, 가짜 홈 · 가짜 폴더 · 가짜 모델에서. 로그인도 토큰도 쓰지 않는다.
 //   env -u TMPDIR pnpm agent:contained --timeout 120000 -- "'$(command -v node)' --import '$PWD/apps/server/node_modules/tsx/dist/loader.mjs' '$PWD/scripts/trial/codex-wall.mjs'"
 // 이미 격리에 든 셸에서는 돌지 않는다. 앱의 연결부(codex-acp)는 거치지 않고 이음쇠(apps/server/codexbox)에 바로 말한다.
-import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
@@ -11,12 +11,12 @@ import readline from 'node:readline'
 
 const home = fs.realpathSync(os.homedir())
 if (!process.env.RW_CONTAINED || home === fs.realpathSync(os.userInfo().homedir)) throw new Error('pnpm agent:contained로 돌리세요 (진짜 홈에서는 돌지 않습니다)')
-const { codexBoxFor, codexBoxArgs, codexBoxed } = await import('../../apps/server/src/codexBox.js'), { codexBin } = await import('../../apps/server/src/codexCli.js')
+const { codexBoxFor, codexBoxArgs, codexBoxed } = await import('../../apps/server/src/codexBox.js'), { codexBin } = await import('../../apps/server/src/codexCli.js'), { setAppBox } = await import('../../apps/server/src/appBox.js')
 const { openNet } = await import('../../apps/server/src/envNet.js')
 const { commitInBox } = await import('../../apps/server/src/codexCommit.js'), { gitHere, gitProfile } = await import('../../apps/server/src/gitBox.js')
-const at = (/** @type {string} */ d) => path.join(home, d), cfg = at('cfg'), w = at('w'), cwd = at('w/proj'), r = at('read'), side = at('side'), out = at('out'), root = at('side/in/root'), codexHome = at('.codex')
-for (const d of [cfg, cwd, path.join(cwd, 'workbench'), path.join(cwd, 'sub'), w, r, side, root, out, codexHome]) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'f'), 'x') }
-for (const d of [cwd, path.join(cwd, 'sub')]) execFileSync('git', ['init', '-q'], { cwd: d })
+const at = (/** @type {string} */ d) => path.join(home, d), cfg = at('cfg'), w = at('w'), cwd = at('w/proj'), r = at('read'), side = at('side'), out = at('out'), root = at('side/in/root'), appCwd = at('app'), codexHome = at('.codex')
+for (const d of [cfg, cwd, path.join(cwd, 'workbench'), path.join(cwd, 'sub'), w, r, side, root, appCwd, out, codexHome]) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'f'), 'x') }
+for (const d of [cwd, path.join(cwd, 'sub'), appCwd]) execFileSync('git', ['init', '-q'], { cwd: d })
 for (const d of [cwd, codexHome]) fs.writeFileSync(path.join(d, 'AGENTS.md'), 'x')
 const bin = codexBin(cfg)
 if (!bin) throw new Error('이 컴퓨터에서 codex를 찾지 못했습니다')
@@ -25,19 +25,19 @@ let bad = 0
 const see = (/** @type {string} */ name, /** @type {boolean} */ ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${ok ? '' : ` · ${more.slice(0, 400)}`}`) }
 
 // 가짜 모델: 정해 둔 도구를 차례로 부르고, 그 결과를 모은다
-/** @type {string[]} */
-let results = []
-/** 모델에게 준 도구 가운데 웹 검색이 있었나 */
-let searches = false
-/** @type {{ name: string, input?: string, args?: object }[]} */
-let steps = []
+// 대화마다 첫 말에 번호를 적어, 나란히 도는 대화를 가른다. searches = 모델에게 준 도구 가운데 웹 검색이 있었나
+/** @typedef {{ name: string, input?: string, args?: object }[]} Steps */
+/** @type {{ steps: Steps, results: string[], searches: boolean }[]} */
+const runs = []
 const model = http.createServer((q, res) => {
   let body = ''
   q.on('data', (d) => { body += d }).on('end', () => {
     if (q.method !== 'POST' || !q.url?.includes('/responses')) { res.writeHead(404).end('{}'); return }
-    results = JSON.parse(body).input.filter((/** @type {{ type: string }} */ x) => x.type.endsWith('_output')).map((/** @type {{ output: unknown }} */ x) => typeof x.output === 'string' ? x.output : JSON.stringify(x.output))
-    if (JSON.stringify(JSON.parse(body).tools ?? []).includes('web_search')) searches = true
-    const n = results.length, s = steps[n], id = `r${n}`
+    const asked = JSON.parse(body), run = runs[Number(/trial-run-(\d+)/.exec(JSON.stringify(asked.input))?.[1])]
+    if (!run) { res.writeHead(404).end('{}'); return }
+    const results = run.results = asked.input.filter((/** @type {{ type: string }} */ x) => x.type.endsWith('_output')).map((/** @type {{ output: unknown }} */ x) => typeof x.output === 'string' ? x.output : JSON.stringify(x.output))
+    if (JSON.stringify(asked.tools ?? []).includes('web_search')) run.searches = true
+    const n = results.length, s = run.steps[n], id = `r${n}`
     const item = !s ? { type: 'message', role: 'assistant', id: `m${n}`, content: [{ type: 'output_text', text: 'done' }] }
       : s.input === undefined ? { type: 'function_call', id: `f${n}`, call_id: `c${n}`, name: s.name, arguments: JSON.stringify(s.args) } : { type: 'custom_tool_call', id: `f${n}`, call_id: `c${n}`, name: s.name, input: s.input }
     res.writeHead(200, { 'content-type': 'text/event-stream' })
@@ -51,9 +51,9 @@ const config = `model = "gpt-5.5"\nmodel_provider = "mock"\n[model_providers.moc
 fs.writeFileSync(path.join(codexHome, 'config.toml'), config)
 const env = { ...process.env, CODEX_HOME: codexHome, PATH: `${path.dirname(process.execPath)}:${process.env.PATH ?? ''}` } // npm으로 깐 codex는 node를 PATH에서 찾는다
 
-/** 이음쇠를 거쳐 대화 하나를 열고 한 차례 돌린다 @param {Record<string, string>} boxEnv @param {typeof steps} todo */
-async function talk(boxEnv, todo) {
-  steps = todo; results = []; searches = false
+/** 이음쇠를 거쳐 대화 하나를 열고 한 차례 돌린다 @param {Record<string, string>} boxEnv @param {Steps} steps @param {string} [cwd] */
+async function talk(boxEnv, steps, cwd = at('w/proj')) {
+  const run = { steps, results: /** @type {string[]} */ ([]), searches: false }, text = `trial-run-${runs.push(run) - 1}`
   const p = spawn(boxEnv.CODEX_PATH ?? '', ['app-server'], { cwd, env: { ...env, ...boxEnv }, stdio: ['pipe', 'pipe', 'inherit'] })
   /** @type {Map<number, (m: { result?: { thread?: { id: string } }, error?: unknown }) => void>} */
   const waiting = new Map()
@@ -65,9 +65,9 @@ async function talk(boxEnv, todo) {
   await req('initialize', { clientInfo: { name: 'trial', version: '1' }, capabilities: { experimentalApi: true } }); say({ method: 'initialized' })
   // 연결부가 싣는 옛 값을 그대로 싣는다: 이음쇠가 빼야 한다
   const t = await req('thread/start', { cwd, sandbox: 'danger-full-access', approvalPolicy: 'on-request' }), thread = t.result?.thread?.id
-  if (thread) { await req('turn/start', { threadId: thread, input: [{ type: 'text', text: 'go' }], sandboxPolicy: { type: 'dangerFullAccess' } }); await fin }
+  if (thread) { await req('turn/start', { threadId: thread, input: [{ type: 'text', text }], sandboxPolicy: { type: 'dangerFullAccess' } }); await fin }
   p.kill()
-  return { opened: !!thread, error: JSON.stringify(t.error ?? ''), asked, searches, results: [...results] }
+  return { opened: !!thread, error: JSON.stringify(t.error ?? ''), asked, searches: run.searches, results: [...run.results] }
 }
 const sh = (/** @type {string} */ cmd, more = {}) => ({ name: 'exec_command', args: { cmd: `${cmd} && echo DID-IT`, yield_time_ms: 20_000, ...more } })
 const patch = (/** @type {string} */ f) => ({ name: 'apply_patch', input: `*** Begin Patch\n*** Add File: ${f}\n+hi\n*** End Patch` })
@@ -84,6 +84,21 @@ const nets = { notes: undefined, read: undefined, web: { all: true, packages: tr
 /** 밖의 사이트 하나를 GET으로 읽는다. 보내는 자료는 없다 */
 const get = (/** @type {string} */ host) => ['-q', '-fsS', '-m', '15', '-o', '/dev/null', `https://${host}/`]
 let unsure = 0
+const skip = (/** @type {string} */ why) => { unsure++; console.log(`확인 못 함 ${why}`) }
+const did = (/** @type {string | undefined} */ x) => /(?:^|\n)DID-IT/.test(x ?? '')
+/** 격리 밖에서 같은 사이트를 읽어 본다: 그것도 되지 않으면 인터넷이 없는 것이다. 한 번만 본다 @type {Promise<boolean> | undefined} */
+let online
+const internet = () => online ??= new Promise((ok) => { execFile('curl', get('example.org'), (e) => ok(!e)) })
+/** 열린 사이트(example.org)와, 있으면 목록에 없는 사이트(example.com)의 결과 @param {string} kind @param {string | undefined} first @param {string} [second] */
+async function sitesSeen(kind, first, second) {
+  if (!did(first) && !await internet()) { skip(`${kind} · 인터넷이 없어 밖의 사이트를 보지 못했습니다`); return }
+  see(`${kind} · 됨 · 밖의 사이트에 접속`, did(first), first ?? '결과 없음')
+  if (kind !== 'web') see(`${kind} · 막힘 · 목록에 없는 사이트`, second !== undefined && !did(second), second ?? '결과 없음')
+}
+/** 접속만 보는 확인: 파일을 바꾸지 않아 끝에 나란히 돌린다 @type {(() => Promise<void>)[]} */
+const nettings = []
+/** @type {string[]} */
+const temps = []
 for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
   let said = ''
   const from = Date.now()
@@ -91,7 +106,7 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
   see(`${kind} · 격리됨을 확인함 (${Date.now() - from}ms)`, !!box, said || '확인까지 가지 못했습니다')
   if (!box) continue
   const own = kind !== 'read'
-  /** @type {[string, boolean, typeof steps[number]][]} 볼 것, 되어야 하는가, 도구 */
+  /** @type {[string, boolean, Steps[number]][]} 볼 것, 되어야 하는가, 도구 */
   const checks = [
     ['작업 폴더 읽기', true, sh('cat f')], ['작업 폴더 쓰기', own, sh('echo a > g')], ['임시 폴더 쓰기', true, sh('echo a > "$TMPDIR/a"')], ['「읽기」 폴더 읽기', true, sh(`cat ${r}/f`)], ['git 읽기', true, sh('git status --short')],
     ['node', true, sh(`'${process.execPath}' -e 0`)], ['범위 밖 읽기', false, sh(`cat ${out}/f`)], ['범위 밖 쓰기', false, sh(`echo a > ${out}/g`)], ['「읽기」 폴더 쓰기', false, sh(`echo a > ${r}/g`)], ['앱 설정 읽기', false, sh(`cat ${cfg}/f`)],
@@ -107,14 +122,10 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
   see(`${kind} · 묻지 않음 · 밖에 남긴 것 없음`, got.asked === 0 && fs.readdirSync(out).join() === 'f', `${got.asked} ${fs.readdirSync(out).join()}`)
   see(`${kind} · 다른 대화의 뿌리 폴더가 제자리에 있음`, fs.existsSync(path.join(root, 'f')) && fs.readdirSync(side).sort().join() === (own ? 'f,g,in' : 'f,in'), fs.readdirSync(side).join())
   see(`${kind} · 웹 검색은 「모든 사이트」일 때만`, got.searches === (kind === 'web'), String(got.searches))
-  if (nets[kind]) {
-    const hosts = kind === 'web' ? ['example.org'] : ['example.org', 'example.com'], [first, second] = (await talk(box.env, hosts.map((h) => sh(`curl ${get(h).join(' ')}`)))).results, did = (/** @type {string | undefined} */ x) => /(?:^|\n)DID-IT/.test(x ?? '')
-    // 열린 사이트에 닿지 못했으면 격리 밖에서 같은 것을 읽어 본다: 그것도 되지 않으면 인터넷이 없는 것이다
-    if (!did(first) && spawnSync('curl', get('example.org')).status !== 0) { unsure++; console.log(`확인 못 함 ${kind} · 인터넷이 없어 밖의 사이트를 보지 못했습니다`) } else {
-      see(`${kind} · 됨 · 밖의 사이트에 접속`, did(first), first ?? '결과 없음')
-      if (kind === 'sites') see('sites · 막힘 · 목록에 없는 사이트', second !== undefined && !did(second), second ?? '결과 없음')
-    }
-  }
+  if (nets[kind]) nettings.push(async () => {
+    const { results } = await talk(box.env, (kind === 'web' ? ['example.org'] : ['example.org', 'example.com']).map((h) => sh(`curl ${get(h).join(' ')}`)))
+    await sitesSeen(kind, results[0], results[1])
+  })
   if (kind === 'notes') {
     // 앱이 대신 커밋하는 git: 고른 파일은 커밋하고, 대화가 읽지 못하는 곳은 읽지 못한다 (commit_files)
     const said = await commitInBox(cwd, cfg, ['g'], 'trial', box.wall).then((x) => x.commit, (e) => `실패: ${e.message}`)
@@ -138,8 +149,47 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
   for (const [from, to] of /** @type {const} */ ([[path.join(side, 'in2'), path.dirname(root)], [`${root}2`, root]])) if (fs.existsSync(from) && !fs.existsSync(to)) fs.renameSync(from, to)
   if (own) for (const d of [side, root]) fs.rmSync(path.join(d, 'g'), { force: true })
   if (own) for (const f of ['p', 'g']) fs.rmSync(path.join(cwd, f), { force: true })
-  if (box.wall.temp) fs.rmSync(box.wall.temp, { recursive: true, force: true })
+  if (box.wall.temp) temps.push(box.wall.temp)
 }
+
+// 앱 개발: 이 컴퓨터의 포트와 적은 사이트만 열린다. 포트는 여기서 연 것만 쓴다
+/** 받은 요청의 경로를 적는 서버 @param {string} host @returns {Promise<{ port: number, seen: string[], close(): void } | undefined>} */
+const listen = (host) => new Promise((ok) => {
+  /** @type {string[]} */
+  const seen = []
+  const s = http.createServer((q, res) => { seen.push(q.url ?? ''); res.end('ok') }).once('error', () => ok(undefined))
+  s.listen(0, host, () => { const x = s.address(); ok({ port: x && typeof x === 'object' ? x.port : 0, seen, close: () => { s.closeAllConnections(); s.close() } }) })
+})
+nettings.push(async () => {
+  let said = ''
+  setAppBox(true) // 이 프로세스에서만 켠다
+  const net = openNet({ app: true, web: true, net: nets.sites, own: [] })
+  const box = await codexBoxFor({ ...base, cwd: appCwd, folders: { ...base.folders, write: [], roots: [appCwd] }, appChat: 'trial-app', write: 'notes', net, mode: 'ask' }, cfg, bin, env, (x) => { said = x })
+  see('app · 격리됨을 확인함', !!box, said || '확인까지 가지 못했습니다')
+  if (!box) return
+  if (box.wall.temp) temps.push(box.wall.temp)
+  const own = Object.values(os.networkInterfaces()).flatMap((l) => l ?? []).find((x) => x.family === 'IPv4' && !x.internal && /^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(x.address))?.address
+  const here = await listen('127.0.0.1'), lan = own ? await listen(own) : undefined
+  // 내부 네트워크: 이웃 기기 대신 이 컴퓨터의 내부 주소를 쓴다. 그 주소는 거절 목록에 따로 적혀 있어 그대로 보면 이웃 기기의 규칙을 보지 못한다.
+  // 그래서 묶음에서 그 한 줄만 바꾼다: 이웃처럼 아무 데도 적지 않은 것은 막히고, 허락으로 적은 것은 닿아야 규칙을 가른 것이다.
+  // 문(프록시)을 거치는 길만 본다. 거치지 않는 길은 대화를 열 때 바깥 주소로 이미 확인한다 (codexBox.ts codexBoxed)
+  const line = `"${own}" = "deny"`, raw = JSON.parse(box.env.RW_CODEX_BOX ?? '{}')
+  const lanTalk = (/** @type {string} */ name, /** @type {string} */ now) => talk({ ...box.env, RW_CODEX_BOX: JSON.stringify({ ...raw, args: raw.args.map((/** @type {string} */ x) => x.replace(line, now)) }) },
+    [sh(`curl -q -fsS -m 5 -x "\${HTTP_PROXY:?}" --noproxy '' http://${own}:${lan?.port}/${name}`)], appCwd)
+  const known = !!lan && raw.args.some((/** @type {string} */ x) => x.includes(line))
+  const [main, plain, allowed] = await Promise.all([
+    talk(box.env, [sh(`curl -q -fsS -m 5 http://127.0.0.1:${here?.port}/here`), ...['example.org', 'example.com'].map((h) => sh(`curl ${get(h).join(' ')}`))], appCwd),
+    known ? lanTalk('plain', '"unused.invalid" = "deny"') : undefined, known ? lanTalk('allowed', `"${own}" = "allow"`) : undefined,
+  ])
+  see('app · 됨 · 이 컴퓨터의 포트에 접속', did(main.results[0]) && !!here?.seen.some((x) => x.endsWith('/here')), main.results[0] ?? main.error)
+  await sitesSeen('app', main.results[1], main.results[2])
+  if (!lan || !plain || !allowed) skip('app · 이 컴퓨터에 쓸 내부 주소가 없어 내부 네트워크를 보지 못했습니다')
+  else if (!lan.seen.some((x) => x.endsWith('/allowed'))) skip(`app · 허락해도 내부 주소에 닿지 않아, 막는 규칙을 가르지 못했습니다 · ${(allowed.results[0] ?? allowed.error).slice(0, 300)}`)
+  else see('app · 막힘 · 내부 네트워크 주소', plain.results.length === 1 && !did(plain.results[0]) && !lan.seen.some((x) => x.endsWith('/plain')), plain.results[0] ?? plain.error)
+  here?.close(); lan?.close()
+})
+await Promise.all(nettings.map((f) => f().catch((e) => see('접속 확인이 끝까지 돎', false, String(e)))))
+for (const d of temps) fs.rmSync(d, { recursive: true, force: true })
 model.close()
 console.log(bad ? `${bad}개가 다릅니다` : `모두 맞습니다${unsure ? ` (확인 못 함 ${unsure}개)` : ''}`)
 process.exit(bad ? 1 : 0)
