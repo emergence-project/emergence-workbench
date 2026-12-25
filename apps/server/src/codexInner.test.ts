@@ -28,7 +28,7 @@ describe.skipIf(process.platform === 'win32')('쓰는 폴더 안의 저장소를
   it('폴더 · 파일 · 링크인 .git과 가리키는 본체를 찾고, node_modules도 보고, 링크인 폴더는 따라가지 않는다', async () => {
     const top = repo(tmp, 'a/top'), side = mk(tmp, 'a/side'), far = repo(tmp, 'a/far')
     const inner = repo(top, 'x/inner'), pack = repo(top, 'node_modules/pack')
-    fs.mkdirSync(path.join(top, 'odd/.GIT'), { recursive: true }); g(path.join(top, 'odd'), 'init', '-q')
+    g(mk(top, 'odd'), 'init', '-q'); fs.renameSync(path.join(top, 'odd/.git'), path.join(top, 'odd/.GIT'))
     const body = mk(side, 'body'); g(side, 'init', '-q', '--bare', 'body'); mk(side, 'tree'); fs.writeFileSync(path.join(side, 'tree/.git'), 'gitdir: ../body\n')
     fs.symlinkSync(far, path.join(top, 'link')); fs.symlinkSync(path.join(far, '.git'), path.join(mk(top, 'l'), '.git'))
     const got = await innerGits([top, side])
