@@ -16,6 +16,7 @@ import { useTasks } from './WorkTasks'
 import { StatusDot } from './parts/StatusDot'
 import { monthDay } from './format'
 import { SecHead } from './parts/PageHead'
+import { editNotes, editNoteSub } from './turnCounts'
 
 /** 줄 목록 위젯의 한 묶음. rows는 줄을 그리는 함수: "전체"에서는 묶음 이름을 줄 오른쪽 태그로 넘긴다. onMore는 그 묶음의 화면(확인할 것의 「모두 보기」가 묶음 하나일 때 간다) */
 export interface NowGroupSpec { key: string; title: string; short?: string; count: number; turn?: string; ui: string; onMore?(): void; rows: ((tag?: string) => ReactNode)[]; empty?: string }
@@ -184,14 +185,11 @@ export function RecordsWidget({ rid }: { rid: string }) {
 export function ReviewsWidget({ rid }: { rid: string }) {
   const list = useAgentEdits(rid).data
   const open = (key?: string) => go({ page: 'edits', rid, ...(key && { key }) })
-  const items = list ? [
-    ...list.attempts.map((a) => ({ key: `a-${a.key}`, title: a.title, sub: t('수정 요청', 'Edit request'), go: () => open() })),
-    ...list.reviews.map((r) => ({ key: `r-${r.key}`, title: r.title, sub: t(`변경사항 ${r.changes}`, `${r.changes} changed`), go: () => open(r.key) })),
-  ] : []
+  const items = editNotes(list)
   const group: NowGroupSpec = {
     key: 'edits', title: t('수정 검토', 'Edit review'), count: items.length, ui: '검토할 고침',
-    empty: list ? t('검토할 고침이 없습니다.', 'Nothing to review.') : t('읽는 중…', 'Loading…'),
-    rows: items.map((e) => () => <NowRow key={e.key} ui="검토할 고침 줄" item={e.title} title={e.title} sub={e.sub} full={`${e.title}\n${e.sub}`} onOpen={e.go} />),
+    empty: list ? t('검토할 수정이 없습니다.', 'Nothing to review.') : t('읽는 중…', 'Loading…'),
+    rows: items.map((e) => () => <NowRow key={e.key} ui="검토할 고침 줄" item={e.title} title={e.title} sub={editNoteSub(e)} full={`${e.title}\n${editNoteSub(e)}`} onOpen={() => open(e.changes ? e.key : undefined)} />),
   }
   return <NowPanel title={t('수정 검토', 'Edit review')} ui="수정 검토 패널" allUi="수정 검토 모두 보기" groups={[group]} fitKey={keyOf([group])} onAll={() => open()} filters={false} count={items.length} />
 }

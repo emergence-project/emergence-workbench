@@ -92,7 +92,7 @@ export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?:
           {list && (
             <section className="ae-sec" data-ui="검토할 노트">
               <h2 className="ae-h">{t('검토할 노트', 'Notes to review')} {list.reviews.length > 0 && <span className="rail-count">{list.reviews.length}</span>}</h2>
-              {list.reviews.length === 0 && <p className="muted">{t('지금 검토할 고침이 없습니다.', 'No edits to review right now.')}</p>}
+              {list.reviews.length === 0 && <p className="muted">{t('지금 검토할 수정이 없습니다.', 'No edits to review right now.')}</p>}
               {/* 10/19 결정 "수정 검토 두 표": 위 표는 노트마다 한 줄, 줄을 누르면 아래 표가 그 노트의 바뀐 곳 */}
               {list.reviews.length > 0 && (
                 <div className="ae-notes-wrap">

@@ -43,7 +43,7 @@ export function SuggestionReviewPane() {
       {suggestions.map((s) => <SuggestionCard key={s.id} s={s} rid={scope} options={options} n={order.indexOf(s.id) + 1} on={s.id === focus}
         cardRef={(el) => { if (el) els.current.set(s.id, el); else els.current.delete(s.id) }} />)}
       {edits.length > 0 && <div className="ie" data-ui="칸 안 수정 검토">{edits.map((r) => <InlineReview key={r.key} row={r} rid={scope} />)}</div>}
-      {!suggestions.length && !edits.length && <Empty className="ns-empty">{t('이 문서에 기다리는 제안이나 에이전트 고침이 없습니다.', 'Nothing waits on this document: no suggestions or agent edits.')}</Empty>}
+      {!suggestions.length && !edits.length && <Empty className="ns-empty">{t('이 문서에 기다리는 제안이나 에이전트 수정이 없습니다.', 'Nothing waits on this document: no suggestions or agent edits.')}</Empty>}
     </div>
   )
 }
