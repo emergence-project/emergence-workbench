@@ -8,6 +8,9 @@ import { Button } from './parts/Button'
 
 const VIEW_KEY = 'rw-note-edit-view'
 
+/** 사용자가 고친 이름. 이름 칸을 연 때 그대로면 null: 고치는 동안 바깥(에이전트나 다른 창)이 바꾼 이름을 옛 이름으로 되돌리지 않게 */
+export const newTitle = (draft: string | null, opened: string | null): string | null => (draft === opened ? null : draft)
+
 /**
  * 노트 화면의 고치기 흐름 (노트 화면 틀 2단계): 읽기/고치기, 보기, 이름 초안, 저장 시각, 알림,
  * 저장 상태 옆 행동(충돌이면 "파일 다시 읽기", 실패면 "다시 저장"), "편집 완료".
@@ -42,20 +45,23 @@ export function useNoteEdit(key: string, { write, onState, onSaved, onLeft, mtim
   blockedRef.current = blocked
   const saveNow = useCallback(async () => (blockedRef.current?.() ? false : saver.flush()), [saver])
 
+  /** 고치기를 연 때의 이름 (닫혀 있으면 null) */
+  const opened = useRef<string | null>(null)
   // 떠날 때의 값과 함수: 마지막으로 그린 화면의 것
   const left = useRef<() => unknown>(() => undefined)
-  useEffect(() => { left.current = () => ((editing || titleDraft !== null) && onLeft ? saver.settled().then(() => onLeft(titleDraft)) : undefined) })
+  useEffect(() => { const title = newTitle(titleDraft, opened.current); left.current = () => (opened.current !== null && onLeft ? saver.settled().then(() => onLeft(title)) : undefined) })
   useEffect(() => () => { left.current() }, [saver])
 
   /** 연필: 이름을 글 칸으로 열고, 본문 편집기를 여는 노트면 편집기도 연다 */
-  const start = (title: string, openEditor = true) => { setTitleDraft(title); if (openEditor) setEditing(true) }
+  const start = (title: string, openEditor = true) => { opened.current = title; setTitleDraft(title); if (openEditor) setEditing(true) }
   /**
    * 편집 완료 (Esc): 저장을 마친 뒤에 닫는다. 저장하지 못했으면(충돌 포함) 닫지 않는다:
    * 닫으면 저장하지 않은 원문으로 돌아갈 길이 없다. 닫은 뒤 고친 이름을 받아 할 일을 한다.
    */
   const finish = async (after?: (title: string | null) => unknown): Promise<boolean> => {
     if (saver.state !== 'saved' && !(await saveNow())) return false
-    const draft = titleDraft
+    const draft = newTitle(titleDraft, opened.current)
+    opened.current = null
     setTitleDraft(null)
     setEditing(false)
     await after?.(draft)
@@ -67,7 +73,8 @@ export function useNoteEdit(key: string, { write, onState, onSaved, onLeft, mtim
    * 떠날 때 할 일(onLeft)은 지운 노트에 남지 않는다
    */
   const finishForDelete = async (): Promise<boolean> => {
-    if (saver.state !== 'saved' && !(await saveNow())) return false
+    while (saver.state !== 'saved') if (!(await saveNow())) return false // 저장하는 사이 더 적은 글까지
+    opened.current = null
     flushSync(() => { setTitleDraft(null); setEditing(false) })
     return true
   }

@@ -372,6 +372,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   }
   const discardAndReload = () => void reread(saver, () => conceptsApi.read(id), (n) => {
     edit.setEditing(false)
+    edit.setTitleDraft(null)
     saver.load(n.body, n.hash)
     adopt(n)
     setNotice(t('파일을 다시 읽었습니다. 이 화면에서 저장하지 않은 고침은 버렸습니다.', 'Reloaded the file. Unsaved edits on this screen were discarded.'))

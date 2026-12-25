@@ -193,7 +193,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
     // 고치는 중이면 열린 편집기의 글도 곧바로 바꾼다 (여기 오면 저장하지 않은 고침이 없다). 화면을 먼저 그려, 그사이 적은 글이 옛 글 위에 놓이지 않게 한다
     flushSync(() => setText(d.content))
     if (!discard) replace.current?.(d.content.slice(frontMatterEnd(d.content)))
-    if (discard) edit.setEditing(false)
+    if (discard) { edit.setEditing(false); setTitleDraft(null) }
     if (msg) setNotice(msg)
   }, { discard }).catch((e: Error) => setNotice(e.message)), [rapi, file, saver, setNotice]) // eslint-disable-line react-hooks/exhaustive-deps -- edit의 setEditing은 바뀌지 않는다
   useEffect(() => { void load() }, [load])
