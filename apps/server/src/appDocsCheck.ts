@@ -1,5 +1,5 @@
 /**
- * 에이전트가 글로만 답하는 일 (명세 133 PR 5): 말로 맡긴 고침(words) · 직접 고친 잠긴 글의 여파(impact) · 승인하기 전의 견줌(compare).
+ * 에이전트가 글로만 답하는 일 (명세 133 PR 5): 말로 맡긴 고침(words) · 직접 고친 잠긴 글의 여파(impact) · 승인하기 전의 견줌(compare) · 완료의 확인(done, PR 2c · appDocsDone.ts).
  * 대화가 고친 글을 도구로 내는 길은 없다. 그래서 「읽기만」으로 연 앱 고치기 대화에 물어 마지막 글을 읽는다. 「읽기만」은 지금의 판정(agentPolicy.ts)이
  * 이미 파일 고치기를 거절하므로 허락 판정은 바뀌지 않는다. 고친 글은 바뀌는 덩어리만 받아(SEARCH/REPLACE) 앱이 넣는다: 다른 줄은 바이트까지 그대로다.
  * 낸 글은 이 컴퓨터에만 둔다. 사용자가 「승인」을 누르기 전에는 파일도 PR도 생기지 않는다 (appDocsWrite.ts approveWords)
@@ -7,19 +7,22 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { applyPatches, docHunks, docWay, privateIn, readPatches, sameCompared, specApproval, withBody } from '@rw/core'
+import { applyPatches, docHunks, docWay, privateIn, readPatches, sameCompared, specApproval, withBody, type SpecDoc } from '@rw/core'
 import { APP_RID } from '@rw/core/contract/agentChats'
-import { AppDocCheck, type AppDocCheckBody } from '@rw/core/contract/appDocs'
+import { AppDocCheck, type AppDocCheckBody, type AppDocs } from '@rw/core/contract/appDocs'
 import { z } from 'zod'
 import { LIVE } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow } from './appDocs.js'
 import { sha256 } from './appDocsApproval.js'
-import { COMPARED_TITLE, messageOf } from './appDocsJob.js'
+import { askedOf, doneKey, donePrompt, nextDone, readDone } from './appDocsDone.js'
+import { COMPARED_TITLE, messageOf, REVIEWED_TITLE } from './appDocsJob.js'
 import type { AppDocsWriter, DocChats } from './appDocsWrite.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
-const Row = AppDocCheck.extend({ /** 견준 초안이 있는 곳과 견준 글의 커밋 · 글 */ from: z.string().nullable(), commit: z.string(), text: z.string(), /** 실패한 견줌을 앱이 다시 한 번 수 */ tries: z.number().default(0) })
+const Picked = z.object({ id: z.string(), sum: z.string() })
+const Row = AppDocCheck.extend({ /** 견준 초안이 있는 곳과 견준 글의 커밋 · 글 */ from: z.string().nullable(), commit: z.string(), text: z.string(), /** 실패한 견줌을 앱이 다시 한 번 수 */ tries: z.number().default(0),
+  /** 완료의 확인: 확인한 글과 물은 조건 (appDocsDone.ts) */ key: z.string().default(''), asked: z.object({ review: z.array(Picked), tries: z.array(Picked) }).default({ review: [], tries: [] }) })
 type Row = z.infer<typeof Row>
 const Store = z.object({ rows: z.array(Row) })
 /** 답의 끝: 이 줄이 없으면 답이 잘렸거나 끝나지 않았다 (대화 기록은 한 글을 8천 자까지 적는다) */
@@ -58,7 +61,7 @@ The result line is exactly one of these: "RESULT: 맞음" when nothing is missin
 
 export interface CheckDeps {
   docs: Pick<AppDocsReader, 'now' | 'list' | 'prsOn' | 'stamp'>
-  writer: Pick<AppDocsWriter, 'compared' | 'approveWords'>
+  writer: Pick<AppDocsWriter, 'compared' | 'reviewed' | 'approveWords'>
   configDir: string
   chats: () => DocChats | undefined
   changed?: () => void
@@ -70,19 +73,19 @@ export function appDocsChecker(d: CheckDeps) {
   let store: z.infer<typeof Store>
   try { store = Store.parse(JSON.parse(fs.readFileSync(file, 'utf8'))) } catch { store = { rows: [] } }
   const save = () => {
-    // 도는 일은 지우지 않는다
-    const old = store.rows.filter((r) => r.state !== 'running').slice(0, -KEEP)
+    // 도는 일은 지우지 않는다. 실패한 완료의 확인을 지우면 같은 글에 대화를 또 연다
+    const old = store.rows.filter((r) => r.state !== 'running' && !(r.kind === 'done' && r.state === 'failed')).slice(0, -KEEP)
     store.rows = store.rows.filter((r) => !old.includes(r))
     fs.mkdirSync(d.configDir, { recursive: true })
     fs.writeFileSync(`${file}.tmp`, JSON.stringify(store), { mode: 0o600 })
     fs.renameSync(`${file}.tmp`, file)
     d.changed?.()
   }
-  const wire = ({ from: _f, commit: _c, text: _t, tries: _n, ...r }: Row): AppDocCheck => r
+  const wire = ({ from: _f, commit: _c, text: _t, tries: _n, key: _k, asked: _a, ...r }: Row): AppDocCheck => r
   const ask = (o: Pick<Row, 'kind' | 'path'> & Partial<Row>, prompt: string, title: string): Row => {
     const chats = d.chats()
     if (!chats) throw new WorkbenchError(404, t('에이전트 대화를 쓸 수 없습니다', 'Agent conversations are not available'))
-    const r: Row = { id: crypto.randomUUID(), state: 'running', chat: null, at: now().toISOString(), words: null, hash: null, files: [], impact: null, error: null, from: null, commit: '', text: '', tries: 0, ...o }
+    const r: Row = { id: crypto.randomUUID(), state: 'running', chat: null, at: now().toISOString(), words: null, hash: null, files: [], impact: null, error: null, from: null, commit: '', text: '', tries: 0, key: '', asked: { review: [], tries: [] }, ...o }
     r.chat = chats.create({ rid: APP_RID, text: prompt, title: title.slice(0, 120), write: 'read' }).id
     store.rows.push(r)
     save()
@@ -128,8 +131,53 @@ export function appDocsChecker(d: CheckDeps) {
     return wire(next)
   }
 
+  // ---------- 완료의 확인 ----------
+  const doneRows = () => store.rows.filter((r) => r.kind === 'done')
+  const doneAsk = (p: string, spec: SpecDoc, commit: string): Row => {
+    const asked = askedOf(spec), name = path.posix.basename(p, '.md')
+    const r = ask({ kind: 'done', path: p, commit, asked, key: doneKey(spec, asked) }, donePrompt(spec, asked, commit, RULES), asked.review.length ? t(`완료 확인: ${name}`, `Completion check: ${name}`) : t(`해 볼 방법: ${name}`, `How to try: ${name}`))
+    // 앞의 글을 확인하다 실패한 줄은 이제 쓰이지 않는다
+    store.rows = store.rows.filter((x) => x === r || x.kind !== 'done' || x.path !== p || x.state === 'running'); save()
+    return r
+  }
+  /** 확인한 결과를 글에 적는다. 그사이 조건이나 근거가 바뀌었으면 적지 않는다: 새 글로 다시 확인한다 */
+  async function recordDone(r: Row): Promise<void> {
+    try {
+      const said = readDone(r.impact ?? '', r.asked), same = (cur: DocNow | null) => !!cur?.doc?.spec && (!r.asked.review.length || doneKey(cur.doc.spec, askedOf(cur.doc.spec)) === r.key)
+      if (said && same(await d.docs.now(r.path))) await d.writer.reviewed(r.path, same, said.results, said.tries)
+    } catch (e) { return fail(r, t(`확인한 결과를 글에 적지 못했습니다: ${e instanceof Error ? e.message : String(e)}`, `The result could not be written in the doc: ${e instanceof Error ? e.message : String(e)}`)) }
+    r.state = 'done'; r.error = null
+    save()
+  }
+  /** 사용자가 다시 시켰거나, 해 볼 방법의 초안을 청했다 */
+  async function doneNow(p: string): Promise<AppDocCheck> {
+    const cur = await d.docs.now(p), spec = cur?.doc?.spec
+    if (!cur || !spec) throw new WorkbenchError(404, t('앱 문서에 없는 글입니다', 'Not in the app documents'))
+    const had = doneRows().filter((r) => r.path === p).at(-1), asked = askedOf(spec)
+    if (had?.state === 'running') return wire(had)
+    if (!asked.review.length && !asked.tries.length) throw new WorkbenchError(409, t('지금 확인할 조건이 없습니다', 'No condition needs a check now'))
+    // 답은 받았는데 적지 못한 것이면 적기만 다시 한다
+    if (had?.state === 'failed' && had.impact !== null && had.key === doneKey(spec, asked)) { await recordDone(had); return wire(had) }
+    return wire(doneAsk(p, spec, cur.commit))
+  }
+  /** 근거가 다 붙은 명세 하나의 확인을 연다 */
+  async function doneNext(list: AppDocs): Promise<number> {
+    const { open, wait, lost } = nextDone(list, doneRows()), later = now().getTime() + OTHERS
+    for (const r of doneRows().filter((x) => lost.includes(x.id))) fail(r, t('확인한 결과가 글에 남지 않았습니다', 'The result of the check did not stay in the doc'))
+    let wake = wait ? later : Infinity
+    if (doneRows().filter((r) => r.state === 'running').length >= AUTO_AT_ONCE) return wake
+    for (const x of open) {
+      // 다른 컴퓨터의 앱이 확인한 결과를 이미 올렸다
+      if ((await d.docs.prsOn(x.path)).some((p) => p.title.endsWith(REVIEWED_TITLE))) { wake = later; continue }
+      doneAsk(x.path, x.spec, list.commit ?? '')
+      break
+    }
+    return wake
+  }
+
   async function start(b: AppDocCheckBody): Promise<AppDocCheck> {
     if (b.kind === 'compare') return compareNow(b.path, b.from)
+    if (b.kind === 'done') return doneNow(b.path)
     const cur = await need(b.path), name = path.posix.basename(b.path, '.md')
     if (b.kind === 'words') {
       const bad = privateIn(b.words)
@@ -150,15 +198,20 @@ export function appDocsChecker(d: CheckDeps) {
     // 나눠 말했을 수 있다: 마지막 사용자 말 뒤의 글을 모두 잇는다
     return texts.length ? texts.join('\n') : chat.state === 'idle' ? undefined : null
   }
-  const fail = (r: Row, why: string) => { r.state = 'failed'; r.error = why.slice(0, 1000); if (r.kind === 'compare') r.at = now().toISOString(); save() }
+  const fail = (r: Row, why: string) => { r.state = 'failed'; r.error = why.slice(0, 1000); if (r.kind === 'compare' || r.kind === 'done') r.at = now().toISOString(); save() }
 
   async function read(r: Row): Promise<void> {
     const said = answerOf(r)
     if (said === undefined) return
     if (said === null) return fail(r, t('에이전트가 답을 마치지 못했습니다', 'The agent did not finish its answer'))
     const at = said.lastIndexOf(END)
-    if (at < 0) return fail(r, t('에이전트의 답이 끝까지 오지 않았습니다. 바꿀 것을 나누어 말해 보세요', 'The answer did not arrive in full. Try to ask for smaller changes'))
+    if (at < 0) return fail(r, r.kind === 'done' ? t('에이전트의 답이 끝까지 오지 않았습니다', 'The answer did not arrive in full') : t('에이전트의 답이 끝까지 오지 않았습니다. 바꿀 것을 나누어 말해 보세요', 'The answer did not arrive in full. Try to ask for smaller changes'))
     const answer = said.slice(0, at)
+    if (r.kind === 'done') {
+      if (!readDone(answer, r.asked)) return fail(r, t('조건마다의 결과를 읽지 못했습니다', 'The result of each condition could not be read'))
+      r.impact = answer.trim()
+      return recordDone(r)
+    }
     if (r.kind === 'compare') {
       const m = [...answer.matchAll(/^[ \t*`]*RESULT:[ \t]*(맞음|빠짐)(.*)$/gm)].at(-1)
       if (!m) return fail(r, t('견준 결과를 읽지 못했습니다', 'The result of the check could not be read'))
@@ -187,10 +240,9 @@ export function appDocsChecker(d: CheckDeps) {
   }
 
   /** 승인을 청한 명세 가운데 견주지 않았거나 견준 뒤 바뀐 것. 같은 글을 두 번 견주지 않는다. 바뀐 것이 없어도 다시 볼 때를 준다 (없으면 Infinity) */
-  async function compareNext(): Promise<number> {
+  async function compareNext(list: AppDocs): Promise<number> {
     let wake = Infinity
     if (store.rows.filter((r) => r.kind === 'compare' && r.state === 'running').length >= AUTO_AT_ONCE) return wake
-    const list = await d.docs.list()
     // 초안은 앱 안 대화의 것만: 결과를 적을 곳이 그 대화의 글이다
     const rows = [...list.docs.map((x) => ({ path: x.path, spec: x.spec, from: undefined })), ...list.drafts.flatMap((x) => { const s = x.sources.find((y) => y.kind === 'chat'); return s && x.trusted ? [{ path: x.path, spec: x.spec, from: s.id }] : [] })]
     for (const x of rows) {
@@ -217,16 +269,19 @@ export function appDocsChecker(d: CheckDeps) {
   }
   let looked = '', wakeAt = Infinity
   /** 글이나 견줌이 바뀌었거나 다시 볼 때가 됐을 때만 목록을 만든다: 할 일이 없는 앱은 GitHub를 부르지 않는다 */
-  async function compareIfChanged(): Promise<void> {
-    const key = JSON.stringify([await d.docs.stamp(), ...store.rows.filter((r) => r.kind === 'compare').map((r) => [r.id, r.state, r.tries])])
+  async function openIfChanged(): Promise<void> {
+    const key = JSON.stringify([await d.docs.stamp(), ...store.rows.filter((r) => r.kind === 'compare' || r.kind === 'done').map((r) => [r.id, r.state, r.tries])])
     if (key === looked && now().getTime() < wakeAt) return
-    wakeAt = await compareNext(); looked = key
+    const list = await d.docs.list()
+    // 하나가 실패해도 다른 하나는 이어지고, 실패한 것은 쉬었다 다시 본다
+    const soon = (e: unknown) => { console.warn(`앱 문서: 확인하는 대화를 열지 못했습니다: ${e instanceof Error ? e.message : String(e)}`); return now().getTime() + PAUSE }
+    wakeAt = Math.min(await compareNext(list).catch(soon), await doneNext(list).catch(soon)); looked = key
   }
   let running: Promise<void> | undefined
   const collect = () => (running ??= (async () => { for (const r of store.rows.filter((x) => x.state === 'running')) await read(r).catch((e: unknown) => console.warn(`앱 문서: 에이전트의 답을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`)) })().finally(() => { running = undefined }))
   return {
     start, collect,
-    tick: async () => { await collect(); await compareIfChanged() },
+    tick: async () => { await collect(); await openIfChanged() },
     rows: () => store.rows.map(wire),
     /** 사용자가 결과를 승인했다 */
     async approve(id: string) {
@@ -236,6 +291,6 @@ export function appDocsChecker(d: CheckDeps) {
       if (out.write) { store.rows = store.rows.filter((x) => x !== r); save() }
       return out
     },
-    drop(id: string) { store.rows = store.rows.filter((x) => x.id !== id || x.kind === 'compare'); save() },
+    drop(id: string) { store.rows = store.rows.filter((x) => x.id !== id || x.kind === 'compare' || x.kind === 'done'); save() },
   }
 }

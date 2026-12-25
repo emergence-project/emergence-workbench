@@ -238,7 +238,7 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
     ...todoAsks(todos).map(({ id, item, q }) => ({ first: todos.next.includes(item), q: ask(id, q, w(`할 일 · ${item.title}`, `to-do · ${item.title}`), { kind: 'todo', id: item.id }) })),
   ].sort((a, b) => Number(b.first) - Number(a.first)).map((x) => x.q)
   const chatAsks = (chats ?? []).filter((c) => c.question).map((c) => ({ title: cut(c.question.replace(/\s+/g, ' ').trim(), 160), area: [], sub: w(`대화 「${cut(c.title, 40)}」 · 일이 멈춰 있음`, `chat "${cut(c.title, 40)}" · stopped until you answer`), to: { kind: 'chat', id: c.id } }))
-  const check = specs.filter((s) => s.spec.state === '확인 기다림' && s.spec.checks.length > 0), checks = check.reduce((n, s) => n + s.spec.checks.length, 0)
+  const check = specs.filter((s) => s.spec.checks.length > 0), checks = check.reduce((n, s) => n + s.spec.checks.length, 0)
   const from = (s) => s.where ?? w('main', 'main')
   const checkRow = (s) => { const c = s.spec.checks; return c.length > 1
     ? { title: s.spec.title, area: area(s), sub: w(`확인 항목 ${c.length}`, `${c.length} to check`), to: doc(s) }

@@ -28,6 +28,11 @@ ${o.extra ?? ''}
 `
 const pr = (p: Partial<SpecPr> = {}): SpecPr => ({ number: 7, branch: 'claude/app-1a2b3c4d', state: 'open', files: [file, 'apps/server/src/app.ts'], ...p })
 const state = (text: string, prs: SpecPr[] = [], f = file) => readSpecDoc(text, { file: f, prs, comparedText: text }).state
+/** 글에 적힌 「확인함」을 모두 앱에서 누른 때의 상태 */
+const pressedState = (text: string, prs: SpecPr[] = []) => {
+  const pressed = Object.fromEntries(readSpecDoc(text, { file }).conditions.list.flatMap((c) => (c.claimed ? [[c.id, { sum: c.sum, date: c.claimed }]] : [])))
+  return readSpecDoc(text, { file, prs, pressed }).state
+}
 const built = '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 맞음\n'
 
 describe('상태 여섯', () => {
@@ -52,10 +57,11 @@ describe('상태 여섯', () => {
   it('사용자 확인만 남으면 확인 기다림, 모두 지나고 열린 PR이 없으면 완료다', () => {
     const left = doc({ conditions: `${built}- C2. 둘 (사용자 확인)` }), done = doc({ conditions: `${built}- [x] C2. 둘 (사용자 확인)\n  - 확인함: 2026-12-22` })
     expect(readSpecDoc(left, { file })).toMatchObject({ state: '확인 기다림', checks: [{ id: 'C2', text: '둘 (사용자 확인)' }], conditions: { total: 2, done: 1 } })
-    expect(state(done)).toBe('완료')
-    expect(state(done, [pr()])).toBe('진행 중')
-    expect(state(done.replace('[x] C2', 'C2')), '다시 연 조건').toBe('진행 중')
-    expect(state(done.replace('확인함: 2026-12-22', '아님: 2026-12-22 · 색이 다르다'))).toBe('진행 중')
+    expect(pressedState(done)).toBe('완료')
+    expect(state(done), '앱에서 누른 기록이 없는 「확인함」').toBe('확인 기다림')
+    expect(pressedState(done, [pr()])).toBe('진행 중')
+    expect(pressedState(done.replace('[x] C2', 'C2')), '다시 연 조건').toBe('진행 중')
+    expect(pressedState(done.replace('확인함: 2026-12-22', '아님: 2026-12-22 · 색이 다르다'))).toBe('진행 중')
   })
   it('다른 에이전트의 확인이 없거나 어긋나면 완료가 아니다', () => {
     for (const c of ['- [x] C1. 하나 (시험)\n  - 근거: #8', '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 어긋남', '- [x] C1. 하나 (시험)']) expect(state(doc({ conditions: c }))).toBe('진행 중')
@@ -73,8 +79,14 @@ describe('상태 여섯', () => {
   })
   it('옮긴 옛 명세는 적힌 조건만 남은 것으로 본다', () => {
     const moved = doc({ conditions: '- C1. 하나 (시험)\n- C2. 둘\n\n옮김: 2026-12-24 · 사용자 확인만 남음 · C2' })
-    expect(readSpecDoc(moved, { file, prs: [pr()] })).toMatchObject({ state: '확인 기다림', checks: [{ id: 'C2' }], conditions: { done: 0 } })
-    expect(state(moved.replace('- C2. 둘', '- [x] C2. 둘\n  - 확인함: 2026-12-25'))).toBe('완료')
+    // C2 하나만 남긴 진짜 옛 명세는 없어 C3 하나인 111로 본다
+    const old = '.agents/specs/111-chat-two-layers.md', three = moved.replace('- C2. 둘', '- C2. 둘\n- C3. 셋').replace('남음 · C2', '남음 · C3')
+    expect(readSpecDoc(three, { file: old, prs: [pr({ files: [old, 'a.ts'] })] })).toMatchObject({ state: '확인 기다림', checks: [{ id: 'C3' }], conditions: { done: 0 } })
+    const done = three.replace('- C3. 셋', '- [x] C3. 셋\n  - 확인함: 2026-12-25'), sum = readSpecDoc(done, { file: old }).conditions.list[2]!.sum
+    expect(readSpecDoc(done, { file: old, pressed: { C3: { sum, date: '2026-12-25' } } }).state).toBe('완료')
+    // 다른 글이나 다른 조건에 적은 「옮김:」 줄은 읽지 않는다
+    expect(pressedState(moved.replace('- C2. 둘', '- [x] C2. 둘\n  - 확인함: 2026-12-25'))).toBe('진행 중')
+    for (const [text, f] of [[moved, file], [moved, old], [three.replace('2026-12-24 · 사용자', '2026-12-25 · 사용자'), old], [three, '.agents/specs/constructor.md']] as const) expect(readSpecDoc(text, { file: f }).moved, f).toBeNull()
   })
 })
 

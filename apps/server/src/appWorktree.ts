@@ -12,6 +12,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { z } from 'zod'
+import { keptWords, type Keep } from './appDocsJob.js'
 import { boxedClone } from './appBox.js'
 import { readIn, writeIn } from './gitBox.js'
 import { writePlace } from './agentPlaces.js'
@@ -77,7 +78,7 @@ export interface AppWork {
    * 앱이 연 초안은 풀고 합친다. 바뀐 파일이 없는 PR은 합치지 않는다 (명세 133 PR 4).
    * 고위험 영역을 고친 PR은 riskOk(사용자가 허락 카드에서 허락한 끝 커밋)가 지금 끝 커밋일 때만 합친다 (12/1, highRisk.ts mergeGuard): 합치는 모든 길이 여기를 지난다
    */
-  merge(dir: string, branch: string, o?: { riskOk?: string }): Promise<{ number: number; sha: string }>
+  merge(dir: string, branch: string, o?: { riskOk?: string; keep?: Keep }): Promise<{ number: number; sha: string }>
   /** 그 브랜치의 열린 PR이 사용자 승인이 있어야 합쳐지는 고위험 PR이면 그 까닭 (PR이 없거나 고위험이 아니면 없음). 묻는 카드와 알림이 쓴다 */
   risk?(dir: string, branch: string): Promise<MergeRisk | undefined>
   /** 그 브랜치의 PR이 main과 부딪혀 합칠 수 없는지 (모르면 false) */
@@ -453,9 +454,10 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       // 합치는 순간의 PR이 바꾼 파일을 읽는다: 고위험 영역이면 사용자가 허락한 그 커밋만 (highRisk.ts, 12/1). 관문이 없는 앱은 전처럼 제목과 끝 커밋만 읽는다
       const v = profile.highRisk ? await prRisk(ghRun, at(dir), pr.number, profile.highRisk) : await headOf(dir, pr.number)
       mergeGuard(v.risk, o?.riskOk)
+      const words = await keptWords(ghRun, at(dir), pr.number, v.title, o?.keep)
       const lifted = (profile.highRisk || takenRecord(dir)) && await readyToMerge(ghRun, at(dir), dir, pr.number, v.head)
       // 확인한 뒤 누가 더 올렸으면 합치지 않는다 (--match-head-commit). 업데이트 이력은 커밋 제목을 읽으므로 한국어 제목 그대로
-      try { await ghRun(at(dir), ['pr', 'merge', String(pr.number), '--squash', '--subject', `${v.title} (#${pr.number})`, '--match-head-commit', v.head]) } catch (e) {
+      try { await ghRun(at(dir), ['pr', 'merge', String(pr.number), '--squash', '--subject', `${words.title} (#${pr.number})`, ...words.body, '--match-head-commit', v.head]) } catch (e) {
         // 합치지 못했으면 푼 초안을 되돌린다: 다른 이가 다 된 것으로 보지 않게
         if (lifted) await ghRun(at(dir), ['pr', 'ready', String(pr.number), '--undo']).catch(() => undefined)
         throw e

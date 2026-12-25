@@ -51,8 +51,11 @@ describe('옛 명세를 옮긴 것', () => {
       const ids = d.conditions.list.map((c) => c.id)
       expect(d.moved.left.length, f).toBeGreaterThan(0)
       for (const id of d.moved.left) expect(ids, f).toContain(id)
-      if (d.checks.length && !d.checks.some((c) => c.rejected)) expect(d.state, f).toBe('확인 기다림')
+      if (d.checks.length && !d.conditions.list.some((c) => c.rejected)) expect(d.state, f).toBe('확인 기다림')
     }
+  })
+  it('「옮김:」 줄이 있는 명세는 모두 옮긴 명세로 읽힌다 (spec-doc.mjs MOVED)', () => {
+    expect([...live].filter(([f, d]) => /^옮김:/m.test(read(f)) && !d.moved).map(([f]) => f)).toEqual([])
   })
   it('승인한 명세는 모두 완료 조건을 셀 수 있다', () => {
     for (const [f, d] of live) if (d.approved && !d.design) expect(d.conditions, f).toMatchObject({ countable: true, total: expect.any(Number) })

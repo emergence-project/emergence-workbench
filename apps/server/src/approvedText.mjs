@@ -4,13 +4,12 @@
  * 앱 서버(appDocsApproval.ts)와 `pnpm agent:dev-status`(scripts/dev-status-gather.mjs)가 함께 쓴다. 스크립트가 설치 없이 돌아야 해서 .mjs이고 node와 core의 spec-doc.mjs 말고 아무것도 import하지 않는다. 타입은 approvedText.d.mts.
  */
 import crypto from 'node:crypto'
-import { approvalCommit, approvalLine, approvalSum, approvedParts, changedAfterApproval, specApproval, specCompare } from '../../../packages/core/src/spec-doc.mjs'
+import { approvalCommit, approvalLine, approvalSum, approvedParts, changedAfterApproval, DOC_PR, specApproval, specCompare } from '../../../packages/core/src/spec-doc.mjs'
 
 export const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex')
 /** 다섯 칸의 해시: 승인 줄(「칸 `해시`」)과 앱이 연 PR의 설명에 적어, 합친 뒤에 그 글 그대로인지 본다 */
 export const sectionsSum = (text) => sha256(approvedParts(text).join('\0'))
-/** 앱이 연 PR의 제목 앞 */
-export const DOC_PR = '앱 문서: 「'
+export { DOC_PR }
 /** 사용자의 저장을 적은 줄: PR의 설명에 적고, 합친 커밋의 글에 남는다 (appDocsJob.ts bodyOf). 저장소의 글에 있는 `고침:` 줄은 에이전트도 적을 수 있어 근거로 쓰지 않는다 */
 export const savedLine = (p, text) => `사용자가 저장한 칸: \`${p}\` · \`${sectionsSum(text)}\``
 /** 이 날부터는 커밋을 적지 않은 승인(대화의 말)도 견준다. 앞선 승인은 그대로 둔다: 견주면 옛 명세가 한꺼번에 승인을 기다린다 */
