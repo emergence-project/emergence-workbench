@@ -2,13 +2,16 @@
 id: command-sandbox
 title: { ko: 명령의 OS 격리, en: OS isolation for commands }
 summary:
-  ko: 연구 프로젝트 · 지식 · 중앙 대화의 에이전트가 돌리는 명령은 운영체제가 가둡니다. 앱 고치기 대화는 스위치를 켰을 때 가둡니다. 작업 폴더 밖에 쓰지 못하고, 열쇠와 앱 설정을 읽지 못하고(맥에서는 환경의 폴더만 읽습니다), 이 컴퓨터(localhost · 이 앱의 서버)에는 접속하지 못합니다. 그 안의 명령은 묻지 않고(절대 금지만 거절), 새 인터넷 주소는 「웹 보기」대로 묻습니다.
-  en: The operating system confines the commands that agents run in research project, knowledge and central conversations, and in app-fixing conversations when the switch is on. They cannot write outside the work folder, cannot read keys or the app's settings (on a Mac they read only the environment's folders), and cannot connect to this computer (localhost, this app's server). Commands inside do not ask (only the never-allowed list is refused); a new internet host asks as the Web switch says.
+  ko: 연구 프로젝트 · 지식 · 중앙 대화의 에이전트가 돌리는 명령은 운영체제가 가둡니다. 앱 고치기 대화는 스위치를 켰을 때 가둡니다. 작업 폴더 밖에 쓰지 못하고, 열쇠와 앱 설정을 읽지 못하고(맥에서는 환경의 폴더만 읽습니다), 이 컴퓨터(localhost · 이 앱의 서버)에는 접속하지 못합니다. 그 안의 명령은 묻지 않고(절대 금지만 거절), 새 인터넷 주소는 「웹 보기」대로 묻습니다. 환경의 네트워크가 「적은 사이트만」이면 목록에 없는 주소는 막습니다.
+  en: The operating system confines the commands that agents run in research project, knowledge and central conversations, and in app-fixing conversations when the switch is on. They cannot write outside the work folder, cannot read keys or the app's settings (on a Mac they read only the environment's folders), and cannot connect to this computer (localhost, this app's server). Commands inside do not ask (only the never-allowed list is refused); a new internet host asks as the Web switch says. If the environment's network is Listed sites only, a host not on the list is blocked.
 code:
   - apps/server/src/agentSandbox.ts
   - apps/server/src/envFolders.ts
   - apps/server/src/envFolderParts.ts
   - apps/server/src/agentWallNotice.ts
+  - apps/server/src/envBlocked.ts
+  - apps/server/src/envNet.ts
+  - apps/server/src/agentEnvAsk.ts
   - apps/server/src/routes/envFolders.ts
   - apps/server/src/agentLoopback.ts
   - apps/server/src/agentIsolation.ts
@@ -25,10 +28,11 @@ was: [agents/command-sandbox]
   - 중앙은 등록한 프로젝트 · 라이브러리 · 앱 작업 폴더를 읽습니다. 프로젝트와 라이브러리 대화는 제 폴더, 함께 고른 프로젝트, 라이브러리를 읽습니다. 앱 고치기 대화는 제 작업 폴더와 앱 작업 폴더(정하지 않았으면 앱 저장소)를 읽습니다. 피드백을 맡은 대화는 피드백 그림과 개인 저장소의 공개용 자리를 파일 도구로만 읽습니다. 그 자리가 앱 설정 폴더 안이면(기본 자리) Claude Code의 읽기 거절 규칙이 전처럼 막습니다.
   - 명령이 돌 때 필요한 도구 폴더(언어 · 꾸러미 · TeX · 글꼴)와 시스템 폴더는 앱이 이 컴퓨터에서 찾아 엽니다. 시스템 폴더는 셸에서만 읽힙니다.
   - 까닭은 이렇습니다(사용자 「환경은 늘 격리되어 있다」). 격리한 대화도 비밀이 든 곳을 뺀 대부분의 파일을 읽었습니다. 읽는 폴더만 열어도 시험 · 화면 그림 · TeX · 파이썬이 도는 것을 실제 격리로 확인했습니다(`.agents/notes/2026-12-25-spec-138-read-walls.md`). 도구가 필요한 폴더를 읽지 못해 멈추는 일이 되풀이되면 다시 봅니다.
-  - 사용자는 [환경](#/about/settings/environments)에서 환경마다 폴더를 「읽기」나 「읽기와 수정」으로 추가합니다. 중앙에는 「읽기」만 됩니다. 에이전트의 도구로는 추가하지 못합니다.
+  - 사용자는 [환경](#/about/settings/environments)에서 환경마다 폴더를 「읽기」나 「읽기와 수정」으로 추가합니다. 중앙에는 「읽기」만 됩니다. 에이전트의 도구로는 추가하지 못하고, `env_request`로 카드를 열어 청하기만 합니다. 답은 화면의 사용자만 합니다.
   - 추가할 수 없는 폴더는 이유와 함께 거절합니다: 로그인 · 열쇠 폴더, 앱 설정 폴더, 도는 앱의 폴더, 홈 폴더 전체, 다른 사용자나 프로그램과 함께 쓰는 폴더(`/tmp` · `/Volumes` 등), 대화의 임시 폴더, 그리고 이것을 품은 위 폴더. 링크는 실제 자리로 봅니다.
   - 앱 저장소와 그 작업 폴더 · 복사본은 「읽기」로만 추가됩니다. 「읽기와 수정」이면 보호하는 글을 고칠 때의 확인 카드가 사라지기 때문입니다. 안에 폴더가 너무 많아(1만 개) 복사본이 있는지 다 보지 못하면 「읽기와 수정」을 거절합니다. 추가한 뒤에 그렇게 되면 「읽기」로 낮추고 대화와 환경 화면에 알립니다.
-  - 폴더 밖이라 막히면 에이전트에게 설정 › 에이전트 › 환경에서 사용자가 폴더를 추가할 수 있다고 한 줄로 알립니다. 셸의 결과에도 같은 줄이 붙습니다.
+  - 막히면 에이전트에게 맞는 길 하나를 알립니다: 그 일을 맡는 앱 도구가 있으면 그 이름, 폴더나 사이트가 필요하면 `env_request`로 청하기. 이 대화의 작업 폴더 안에서 막힌 것(git의 훅 등)은 열 수 없다고 알립니다. 한 번이면 되는 접속은 전처럼 허락 카드가 뜹니다. 같은 자리가 되풀이해 막히면 그만두라고 하고, [환경](#/about/settings/environments)에 모아 보입니다. 격리 밖에서 명령을 돌리는 도구는 없습니다.
+  - 사용자가 보는 셸의 결과에는 설정 › 에이전트 › 환경에서 폴더를 추가할 수 있다는 한 줄이 붙습니다.
   - 앱의 도구 캐시는 아래 「Lean 꾸러미 폴더」 하나만 엽니다.
   - 폴더를 제거하면 쉬는 대화는 바로 닫고, 일하는 대화는 하던 차례와 뒤에서 도는 명령이 끝날 때까지만 읽습니다. 추가한 폴더는 뒤에서 도는 명령이 끝난 다음 지시부터 듣습니다.
   - 추가한 「읽기와 수정」 폴더에서도 git의 훅 · 설정은 고치지 못합니다. 앱 고치기 대화의 파일 도구는 그 안의 `workbench/`도 고치지 않습니다. 셸은 `workbench/`를 막지 않습니다. 그 폴더 안에 든 다른 저장소와 하위 저장소의 `.git`은 셸도 쓰지 못해, 거기서는 커밋이 되지 않습니다. 이 대화의 프로젝트가 그 안에 있으면 제 저장소에는 커밋합니다.
@@ -39,7 +43,7 @@ was: [agents/command-sandbox]
   - 도구 출력은 대화마다 다른 임시 폴더에 둡니다. 그 폴더를 만들지 못하거나 Claude Code가 2.1.281보다 옛것이면 대화를 열지 않고 까닭을 알립니다. `$TMPDIR`은 이 컴퓨터의 Claude Code가 모두 함께 쓰는 폴더입니다. 거기에 둔 파일은 다른 대화도 읽고 고칠 수 있습니다.
   - 격리가 걸리지 않은 대화(Codex · Gemini, 리눅스 · 윈도우, 스위치를 끈 앱 고치기)의 읽기는 전과 같습니다.
 - **에이전트 계정 폴더**(12/2): Claude Code는 로그인 정보와 모든 대화의 기록(도구 출력 포함)을 한 계정 폴더(`~/.claude` · 더한 계정)에 두고 나누는 설정이 없습니다. 그래서 격리가 그 폴더를 통째로 읽지 못하게 막고(로그인 파일 `.credentials.json` · 대화 기록 `projects/` · 입력 기록 `history.jsonl` · 고친 파일 사본 `file-history/` …), 명령마다 읽는 셸 스냅숏(`shell-snapshots`), 이 대화의 세션 폴더(긴 도구 출력이 저장되는 `tool-results`)와 이 세션의 `session-env`만 다시 엽니다. 기본 계정의 설정 파일 `~/.claude.json`(MCP 서버의 토큰을 품을 수 있음)도 막습니다. 허락 판정이 실수해도 토큰과 다른 대화의 기록은 명령으로 읽히지 않습니다. 세션 id는 앱이 대화를 시작할 때 정해 넘깁니다(이어 열면 그 세션 그대로). 작업 폴더 경로가 200자를 넘는 대화는 세션 폴더를 열지 못해 제 도구 출력도 명령으로는 읽지 못합니다(읽기 도구는 됩니다).
-- **인터넷**: 명령이 새 인터넷 주소로 나가면 「웹 보기」가 켜져 있을 때만 그냥 지나가고, 꺼져 있으면 「인터넷 · 주소」로 묻습니다(「늘」은 그 주소만). 내부 네트워크의 다른 기기는 언제나 한 번씩 묻습니다.
+- **인터넷**: 명령이 새 인터넷 주소로 나가면 「웹 보기」가 켜져 있을 때만 그냥 지나가고, 꺼져 있으면 「인터넷 · 주소」로 묻습니다(「늘」은 그 주소만). 내부 네트워크의 다른 기기는 언제나 한 번씩 묻습니다. [환경](#/about/settings/environments)의 네트워크가 「적은 사이트만」이면 목록에 없는 주소는 묻지 않고 막고, 에이전트가 카드로 청합니다(명세 138). 처음 값은 「모든 사이트」입니다.
 - **이 컴퓨터로는 나가지 못합니다**(12/1): `localhost` · `127.0.0.1` 같은 루프백, 이 컴퓨터의 네트워크 주소와 이름, 「폰에서 보기」 이름은 묻지 않고 막습니다. 물음에는 포트가 없고, 한 번 허락하면 그 대화 내내 이 컴퓨터의 모든 포트(이 앱의 서버와 터미널 포함)가 열리기 때문에 사용자에게 허락을 묻지 않습니다. 그 전에는 내부 네트워크처럼 매번 물었습니다.
   - 흔한 꼴은 격리의 거절 목록이 묻지 않고 막습니다: 숫자를 다른 진법으로 적은 주소, 루프백으로 풀리는 바깥 이름도 막힙니다.
   - 거절 목록에 넣지 못하는 꼴(`*.localhost` · `127.0.0.2` · 대화를 띄운 뒤 생긴 주소)은 물음으로 오고, 판정이 거절합니다.
@@ -96,9 +100,10 @@ was: [agents/command-sandbox]
   - Central reads the registered projects, the library and the app work folder. A project or library conversation reads its own folder, the projects picked with it and the library. An app-fixing conversation reads its work folder and the app work folder (the app repository if none is set). A conversation that handles feedback reads the feedback pictures and the public parts of the personal repository with the file tools only. If they are inside the app's settings folder (the default place), Claude Code's read refusal rules block them as before.
   - The app finds the tool folders that commands need (languages, packages, TeX, fonts) on this computer and opens them, along with the system folders. Only the shell can read the system folders.
   - Why (the user: "environments are always isolated"): isolated conversations could still read most files except those holding secrets. With only these folders open, tests, screenshots, TeX and Python were checked to run in the real isolation (`.agents/notes/2026-12-25-spec-138-read-walls.md`). Look at this again if tools keep stopping because they cannot read a folder they need.
-  - The user adds folders to each environment in [Environments](#/about/settings/environments), as Read or as Read and edit. Central takes Read only. An agent's tools cannot add them.
+  - The user adds folders to each environment in [Environments](#/about/settings/environments), as Read or as Read and edit. Central takes Read only. An agent's tools cannot add them; they only open a card with `env_request`, and only the user answers it on the screen.
   - The app repository, its work folders and copies of it can be added only as Read. With Read and edit, the confirmation card for locked texts would no longer appear. If there are too many folders inside (10,000) to check for a copy, Read and edit is refused. If that happens after the folder was added, it becomes Read, and the conversation and the Environments page say so.
-  - When something is blocked because it is outside the folders, one line tells the agent that the user can add the folder in Settings › Agents › Environments. The shell result carries the same line.
+  - When something is blocked, the agent is told one way that fits: the app tool that does the work if there is one, or asking with `env_request` when it needs a folder or a site. What is blocked inside the conversation's own work folder (git hooks and the like) is reported as something no request opens. A connection that is needed once shows the permission card as before. When the same place is blocked again, the agent is told to stop, and [Environments](#/about/settings/environments) lists it. There is no tool that runs commands outside the isolation.
+  - The shell result that the user sees carries one line saying that a folder can be added in Settings › Agents › Environments.
   - Of the app's tool caches, only the Lean packages folder below is open.
   - A folder that cannot be added is refused with the reason: sign-in and key folders, the app's settings folder, the running app's folder, the whole home folder, folders shared with other users or programs (such as `/tmp` and `/Volumes`), the conversations' temporary folders, and any folder that contains one of them. A link counts as the place it points to.
   - When a folder is removed, a resting conversation closes at once and a working one can read it only until its current turn and its background commands end. An added folder counts from the next message after its background commands end.
@@ -110,7 +115,7 @@ was: [agents/command-sandbox]
   - Tool output goes to a separate temporary folder per conversation. If that folder cannot be made, or Claude Code is older than 2.1.281, the conversation does not open and says why. `$TMPDIR` is one folder shared by all of Claude Code on this computer, so other conversations can read and change files left there.
   - Reading is as before in conversations outside the isolation (Codex, Gemini, Linux and Windows, app fixing with the switch off).
 - **The agent's account folder** (12/2): Claude Code keeps the sign-in and the records of every conversation (tool outputs included) in one account folder (`~/.claude` or an added account), with no setting to split them. So the isolation blocks reading the whole folder (the sign-in file `.credentials.json`, the conversation records `projects/`, the prompt history `history.jsonl`, the edited-file copies `file-history/` and so on) and reopens only the shell snapshots read by every command (`shell-snapshots`), this conversation's session folder (`tool-results`, where long tool outputs are saved) and this session's `session-env`. It also blocks the default account's settings file `~/.claude.json` (which can hold MCP server tokens). Even if a permission verdict slips, a command cannot read the token or another conversation's records. The app picks the session id when it starts the conversation (resuming keeps that session). A conversation whose work folder path is longer than 200 characters cannot get its session folder reopened, so its commands cannot read its own tool outputs either (the reading tools still can).
-- **Internet**: when a command connects to a new internet host it goes through only if Web is on; otherwise it asks "Internet · host" ("Always" allows that host only). Other devices on the local network are always asked once.
+- **Internet**: when a command connects to a new internet host it goes through only if Web is on; otherwise it asks "Internet · host" ("Always" allows that host only). Other devices on the local network are always asked once. If the network in [Environments](#/about/settings/environments) is Listed sites only, a host not on the list is blocked without asking and the agent asks for it with a card (spec 138). The first value is All sites.
 - **Commands cannot reach this computer** (12/1): loopback such as `localhost` and `127.0.0.1`, this computer's network addresses and name, and the Phone view name are blocked without asking. The question carries no port, and one Allow would open every port of this computer (this app's server and its terminal included) for the rest of the conversation, so the app does not offer the user that choice. Before, it asked every time, like the local network.
   - The isolation's deny list blocks the common forms without asking: addresses written in another number base and outside names that resolve to loopback are blocked too.
   - Forms the deny list cannot hold (`*.localhost`, `127.0.0.2`, an address that appeared after the conversation started) arrive as a question, and the verdict refuses them.

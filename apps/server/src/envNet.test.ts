@@ -1,0 +1,66 @@
+// 명세 138 PR 2: 환경의 네트워크. 처음 값 「모든 사이트」는 판정이 전과 같고, 「적은 사이트만」은 전에 허락하던 것 가운데 목록에 든 것만 남긴다 (느슨해지는 칸이 없다)
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { CENTRAL_RID } from '@rw/core/contract/agentChats'
+import { APP_RID } from '@rw/core/contract/agentChats'
+import type { EnvNet } from '@rw/core/contract/envFolders'
+import { judge, type PolicyCtx } from './agentPolicy.js'
+import { blockedLog, programOf } from './envBlocked.js'
+import { ALL_SITES, netNarrowed, normalizeEnvNets, siteListed, siteOf } from './envNet.js'
+
+const few = (sites: string[], packages = false): EnvNet => ({ all: false, packages, sites })
+const HOSTS = ['example.org', 'a.example.org', 'evil-example.org', 'other.net', 'pypi.org', 'localhost', '127.0.0.1', '10.0.0.3', 'nas.local', '']
+const RANK = { deny: 0, ask: 1, allow: 2 }
+
+describe('환경의 네트워크', () => {
+  const ctxs = ['p', CENTRAL_RID, APP_RID].flatMap((rid) => (['notes', 'read'] as const).flatMap((write) => (['ask', 'edit', 'auto', 'plan'] as const).flatMap((mode) => [true, false].flatMap((web) => [true, false].map((kept): PolicyCtx => ({
+    rid, write, mode, planOk: false, scope: rid === APP_RID ? { kind: 'app' } : rid === CENTRAL_RID ? { kind: 'all' } : { kind: 'project' }, repo: '/w/p', readable: [], claimedBy: () => undefined, auto: () => ({ read: true, run: true, web }), always: (k) => kept && k === 'net:other.net',
+  }))))))
+  const calls = [...HOSTS.map((host) => ['SandboxNetworkAccess', { host }] as const), ...HOSTS.map((h) => ['WebFetch', { url: `https://${h}/a` }] as const), ['WebSearch', { query: 'x' }] as const, ['Bash', { command: 'ls' }] as const, ['Read', { file_path: '/etc/x' }] as const]
+
+  it('「모든 사이트」와 값이 없는 환경은 모든 칸에서 판정이 같다 (C8)', () => {
+    for (const c of ctxs) for (const [tool, input] of calls) expect(judge({ ...c, net: () => ALL_SITES }, tool, input), `${c.rid} ${tool} ${JSON.stringify(input)}`).toEqual(judge(c, tool, input))
+  })
+  it('「적은 사이트만」은 어느 칸에서도 전보다 느슨하지 않고, 목록에 없는 사이트는 카드 없이 거절하며 청하는 길을 알린다', () => {
+    for (const c of ctxs) for (const net of [few([]), few(['example.org'], true), few(['*.example.org'])]) for (const [tool, input] of calls) {
+      const now = judge({ ...c, net: () => net }, tool, input), was = judge(c, tool, input)
+      expect(RANK[now.kind], `${c.rid} ${c.mode} ${tool} ${JSON.stringify(input)}`).toBeLessThanOrEqual(RANK[was.kind])
+    }
+    const c = ctxs.find((x) => x.rid === 'p' && x.mode === 'auto' && x.auto?.().web && !x.always!('net:other.net'))!, net = () => few(['example.org'])
+    expect(judge({ ...c, net }, 'SandboxNetworkAccess', { host: 'example.org' }).kind).toBe('allow')
+    for (const [tool, input] of [['SandboxNetworkAccess', { host: 'other.net' }], ['WebFetch', { url: 'https://other.net/a' }]] as const) expect(judge({ ...c, net }, tool, input)).toMatchObject({ kind: 'deny', message: expect.stringContaining('env_request') })
+    // 카드에서 이 대화만 허락한 사이트
+    expect(judge({ ...c, net, always: (k) => k === 'net:other.net' }, 'SandboxNetworkAccess', { host: 'other.net' }).kind).toBe('allow')
+  })
+  it('사이트 이름: 주소에서 호스트만 남기고, 이 컴퓨터 · 내부 네트워크 · 숫자 주소 · 로그인이 든 주소는 받지 않는다', () => {
+    expect(['Example.org', 'https://example.org:8443/a?b', 'example.org.', ' a.example.org '].map((s) => siteOf(s))).toEqual(['example.org', 'example.org', 'example.org', 'a.example.org'])
+    for (const s of ['localhost', '127.0.0.1', '2130706433', '0x7f.1', '[::1]', '10.0.0.1', 'nas', 'nas.local', 'x.localhost', 'u:p@example.org', '*', '*.org.', '', 'a b.org', '*.example.org']) expect(siteOf(s), s).toBeUndefined()
+    expect(siteOf('*.example.org', true)).toBe('*.example.org')
+    expect(['a.example.org', 'example.org', 'evilexample.org'].map((h) => siteListed(few(['*.example.org']), h))).toEqual([true, false, false])
+    expect([siteListed(few([], true), 'pypi.org'), siteListed(few([]), 'pypi.org')]).toEqual([true, false])
+  })
+  it('설정 파일의 깨진 값은 넓은 쪽으로 읽지 않는다', () => {
+    expect(normalizeEnvNets({ project: { all: 'yes', sites: ['example.org', 'localhost', 3] }, app: null, x: {} })).toEqual({ project: few(['example.org']), app: few([]) })
+    expect(normalizeEnvNets(undefined)).toEqual({})
+  })
+  it('좁혔는지: 모든 사이트에서 목록으로, 사이트나 패키지 관리자를 뺄 때만', () => {
+    expect([netNarrowed(ALL_SITES, few([])), netNarrowed(few(['a.org']), few([])), netNarrowed(few([], true), few([]))]).toEqual([true, true, true])
+    expect([netNarrowed(few([]), few(['a.org'], true)), netNarrowed(few(['a.org']), ALL_SITES)]).toEqual([false, false])
+  })
+})
+
+describe('되풀이해 막힌 일의 장부', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-blocked-'))
+  afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }))
+  it('두 번 이상 막힌 것만 환경마다 보이고, 깨진 파일이면 새로 센다', () => {
+    fs.writeFileSync(path.join(tmp, 'env-blocked.json'), '{')
+    const log = blockedLog(tmp)
+    log.add('app', 'python3', '/far/a.csv'); log.add('app', 'python3', '/far/b.csv'); log.add('app', 'git', 'app_submit'); log.add('project', 'cat', '/far/x')
+    expect(log.often('app')).toMatchObject([{ program: 'python3', place: '/far', count: 2 }]); expect(log.often('project')).toEqual([])
+  })
+  it('프로그램 이름만 남긴다', () => {
+    expect(['cd /a && KEY=s curl https://x', '/usr/bin/python3 -c "s"', '$(secret) x', ''].map(programOf)).toEqual(['curl', 'python3', 'shell', 'shell'])
+  })
+})

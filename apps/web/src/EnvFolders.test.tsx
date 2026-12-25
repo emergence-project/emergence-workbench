@@ -5,9 +5,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { EnvFoldersView } from '@rw/core/contract/envFolders'
 import { EnvList, EnvOne, folderCounts } from './EnvFolders'
+import { netText } from './EnvNetwork'
 
 type Env = EnvFoldersView['envs'][number]
-const env = (e: Env['env'], folders: Env['folders'] = [], walls = true): Env => ({ env: e, walls, folders })
+const env = (e: Env['env'], folders: Env['folders'] = [], walls = true): Env => ({ env: e, walls, folders, net: { all: true, packages: true, sites: [] }, blocked: [] })
 const draw = (n: ReactNode) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>{n}</QueryClientProvider>)
 const one = (e: Env) => draw(<EnvOne e={e} others={[]} onSaved={() => undefined} />)
 const data = { path: '/Users/someone/data/measurements', access: 'read' as const }
@@ -30,8 +31,18 @@ describe('환경의 폴더 화면', () => {
     expect(html.match(/data-ui="앱이 정한 폴더"/g)).toHaveLength(3)
     expect(html.match(/<select/g)).toHaveLength(1); expect(html.match(/data-ui="폴더 제거"/g)).toHaveLength(1)
     expect(html).toContain('~/data/measurements')
-    // 뒤 PR의 칸(네트워크 · 도구)과 누를 수 없는 자리는 없다
-    expect(html).not.toMatch(/네트워크|Network|disabled/)
+    // 누를 수 없는 자리는 없다
+    expect(html).not.toContain('disabled')
+  })
+  it('네트워크: 목록과 환경 줄에 같은 요약을 보이고, 「적은 사이트만」이면 사이트 수와 패키지 관리자를 적는다', () => {
+    const few = { ...env('project'), net: { all: false, packages: true, sites: ['a.org', 'b.org'] } }
+    expect(netText(few.net)).toMatch(/2.*(켜짐|on)/)
+    for (const html of [one(few), draw(<EnvList envs={[few]} />)]) expect(html).toContain(netText(few.net))
+    expect(one(env('project'))).toMatch(/모든 사이트|All sites/)
+  })
+  it('되풀이해 막힌 일은 있을 때만 프로그램 · 자리 · 횟수를 보인다', () => {
+    expect(one(env('app'))).not.toContain('data-ui="되풀이해 막힌 일"')
+    expect(one({ ...env('app'), blocked: [{ program: 'python3', place: '/Users/someone/data', count: 4, at: '2026-12-25T00:00:00Z' }] })).toMatch(/python3.*~\/data.*4/s)
   })
   it('중앙은 읽기만 한다: 범위를 고르는 상자가 없다', () => {
     const html = one(env('central', [data]))

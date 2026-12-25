@@ -7,12 +7,12 @@ definition: layout/settings
 component: 설정
 title: { ko: 환경, en: Environments }
 goal:
-  ko: 사용자는 격리된 대화가 묻지 않고 쓰는 폴더를 환경마다 보고, 추가하고, 제거한다.
-  en: The user sees, adds and removes, for each environment, the folders that isolated conversations use without asking.
+  ko: 사용자는 격리된 대화가 묻지 않고 쓰는 폴더와 사이트를 환경마다 보고, 추가하고, 제거한다.
+  en: The user sees, adds and removes, for each environment, the folders and sites that isolated conversations use without asking.
 summary:
-  ko: 설정 › 에이전트 › 환경은 중앙 · 프로젝트와 라이브러리 · 앱 개발의 폴더를 정하는 쪽입니다. 환경을 누르면 앱이 정한 폴더와 내가 추가한 폴더가 보입니다. 폴더는 「읽기」나 「읽기와 수정」으로 추가하고, 추가할 수 없는 폴더는 이유를 보입니다.
-  en: Settings › Agents › Environments sets the folders of Central, Projects and library, and App development. Pressing an environment shows the folders set by the app and the folders you added. A folder is added as Read or as Read and edit, and a folder that cannot be added shows the reason.
-code: [apps/web/src/EnvFolders.tsx, apps/server/src/routes/envFolders.ts, apps/server/src/envFolders.ts, apps/server/src/agentWallNotice.ts, packages/core/src/contract/envFolders.ts]
+  ko: 설정 › 에이전트 › 환경은 중앙 · 프로젝트와 라이브러리 · 앱 개발의 폴더와 네트워크를 정하는 쪽입니다. 환경을 누르면 앱이 정한 폴더와 내가 추가한 폴더가 보입니다. 폴더는 「읽기」나 「읽기와 수정」으로 추가하고, 추가할 수 없는 폴더는 이유를 보입니다. 네트워크는 「모든 사이트」나 「적은 사이트만」입니다. 에이전트는 필요한 폴더나 사이트를 카드로 청하고, 사용자가 답합니다.
+  en: Settings › Agents › Environments sets the folders and the network of Central, Projects and library, and App development. Pressing an environment shows the folders set by the app and the folders you added. A folder is added as Read or as Read and edit, and a folder that cannot be added shows the reason. The network is All sites or Listed sites only. An agent asks for a folder or site it needs with a card, and the user answers.
+code: [apps/web/src/EnvFolders.tsx, apps/web/src/EnvNetwork.tsx, apps/web/src/AgentEnvCard.tsx, apps/server/src/agentEnvAsk.ts, apps/server/src/envNet.ts, apps/server/src/envBlocked.ts, apps/server/src/mcpEnvAsk.ts, packages/core/src/contract/envAsk.ts, apps/server/src/routes/envFolders.ts, apps/server/src/envFolders.ts, apps/server/src/agentWallNotice.ts, packages/core/src/contract/envFolders.ts]
 ---
 <!-- ko -->
 - 환경은 셋입니다: 중앙, 프로젝트와 라이브러리, 앱 개발. 목록의 줄마다 수정 폴더와 읽기 폴더의 수가 보이고, 누르면 그 환경이 열립니다. 주소는 `#/settings/agents/environments/<central · project · app>`입니다.
@@ -22,6 +22,16 @@ code: [apps/web/src/EnvFolders.tsx, apps/server/src/routes/envFolders.ts, apps/s
   - 추가할 수 없는 폴더는 창에 이유가 보입니다. 무엇을 거절하는지는 [명령의 OS 격리](#/about/promises/command-sandbox)에 있습니다.
   - 추가한 뒤 없어지거나 쓸 수 없게 된 폴더는 「쓰이지 않음」과 이유가 줄에 보입니다. 안에 폴더가 너무 많아져 「읽기」로 낮춘 폴더도 이유가 보이고, 수를 셀 때 읽기 폴더로 셉니다.
   - 제거하면 목록에서만 빠지고 폴더는 그대로 있습니다.
+- **네트워크**는 「모든 사이트」(처음 값)나 「적은 사이트만」입니다. 줄을 누르면 창이 열립니다.
+  - 「모든 사이트」면 전과 같습니다. 공개 사이트에는 묻지 않고 접속하고, 내부 네트워크는 한 번씩 묻습니다. 대화의 「웹 보기」를 끄면 사이트마다 묻습니다.
+  - 「적은 사이트만」이면 목록에 없는 사이트는 묻지 않고 막고, 에이전트가 카드로 청합니다. `*.example.org`는 그 아래의 모든 이름입니다. 「패키지 관리자」를 켜면 언어와 TeX의 꾸러미를 받는 곳에도 접속합니다. 이 컴퓨터와 내부 네트워크는 목록에 넣지 못합니다.
+  - 목록은 격리된 명령의 접속과 에이전트의 페이지 읽기에 듣습니다. 웹 검색과, 격리가 없는 대화의 셸 명령에는 듣지 않습니다.
+  - 좁히면 쉬는 대화는 바로 닫고, 일하는 대화는 하던 차례와 뒤에서 도는 명령이 끝난 뒤 닫습니다.
+- **폴더 · 사이트 카드**: 에이전트가 폴더(읽기, 읽기와 수정)나 사이트를 이유와 함께 청하면 대화에 카드가 뜹니다. 에이전트는 기다리지 않고 다른 일을 이어 갑니다.
+  - 「이 대화만」은 그 대화의 「늘 허락한 것」에 들어가고, 거기서 빼면 다음 차례부터 막힙니다. 「이 환경에 늘」은 이 쪽의 목록에 들어갑니다. 「거절」하면 같은 것을 그 대화에서 다시 청하지 못합니다. 폴더는 그 안과 그것을 품은 폴더도 같습니다.
+  - 답하면 대화가 다시 열리며 새 폴더와 사이트를 씁니다. 뒤에서 도는 명령이 있으면 끝난 뒤입니다.
+  - 답은 화면의 사용자만 합니다. 추가할 수 없는 폴더는 카드 없이 에이전트에게 이유를 돌려줍니다.
+- **되풀이해 막힌 일**은 최근 30일에 두 번 이상 막힌 프로그램과 자리를 보입니다. 폴더를 추가할지, 앱에 도구가 필요한지 볼 때 씁니다. 명령 글은 남기지 않습니다. 이 컴퓨터의 설정 폴더(`env-blocked.json`)에만 있습니다.
 - 추가한 폴더는 열린 대화도 다음 지시부터 씁니다. 뒤에서 도는 명령이 있으면 그 명령이 끝난 뒤의 지시부터입니다. 제거하면 쉬는 대화는 바로 닫고, 일하는 대화는 하던 차례와 뒤에서 도는 명령이 끝난 뒤 닫습니다. 다음 차례부터 막힙니다.
 - 격리가 걸리지 않는 환경은 목록에 「격리 없음」이 보이고, 연 쪽에 폴더 목록이 쓰이지 않는다고 적습니다. 앱 개발은 [대화 기본 설정](#/about/settings/conversation-defaults)에서 격리를 켭니다.
 - 지금은 맥에서 격리된 Claude 대화만 이 목록을 따릅니다.
@@ -41,11 +51,15 @@ code: [apps/web/src/EnvFolders.tsx, apps/server/src/routes/envFolders.ts, apps/s
 - 사용자가 폴더를 환경이 아니라 대화마다 정하는 편이 낫다고 판단할 때.
 ### 지킬 것
 - 격리가 걸리지 않으면 그렇다고 보입니다. 쓰이지 않는 목록을 쓰이는 것처럼 보이지 않습니다.
-- 에이전트의 도구로는 폴더를 추가하지 못합니다.
+- 에이전트의 도구로는 폴더와 사이트를 추가하지 못합니다. 카드로 청하기만 합니다.
 ### 결정
 - **환경 셋의 폴더를 설정 › 에이전트 › 환경에서 정하고, 환경은 목록에서 하나씩 연다(사용자 「추천대로 승인」, 명세 138).** (2026-12-25)
   - 까닭: 폴더 목록이 길어질 수 있고 폰에서도 같은 모양이어야 한다. 환경 셋을 나란히 두는 안은 버렸다.
   - 다시 볼 때: 네트워크와 도구가 이 쪽에 들어온 뒤 한 쪽이 너무 길어지면.
+  - 출처: `.agents/specs/138-environment-settings.md`.
+- **네트워크의 처음 값은 「모든 사이트」다(사용자 「묻지 않는다」, 명세 138 Q1).** (2026-12-25)
+  - 까닭: 지금 자동 대화가 공개 사이트에 묻지 않고 접속한다. 격리는 어디로 가는지만 알고 무엇을 보내는지는 모른다.
+  - 다시 볼 때: 보내면 안 되는 자료를 다루는 환경이 생기면.
   - 출처: `.agents/specs/138-environment-settings.md`.
 
 <!-- en -->
@@ -56,6 +70,16 @@ code: [apps/web/src/EnvFolders.tsx, apps/server/src/routes/envFolders.ts, apps/s
   - A folder that cannot be added shows the reason in the dialog. What is refused is listed in [OS isolation for commands](#/about/promises/command-sandbox).
   - A folder that later disappears or becomes unusable shows "Not used" and the reason in its row. A folder lowered to Read because it now has too many folders inside also shows the reason and counts as a folder that is read.
   - Removing takes it off the list only; the folder itself is unchanged.
+- **Network** is All sites (the first value) or Listed sites only. Pressing the row opens a dialog.
+  - With All sites nothing changes: conversations connect to public sites without asking, and the local network asks each time. With Web off in a conversation, each site asks.
+  - With Listed sites only, a site not on the list is blocked without asking, and the agent asks for it with a card. `*.example.org` means every name under it. "Package managers" also connects to the sites that serve language and TeX packages. This computer and the local network cannot be listed.
+  - The list applies to connections of isolated commands and to the agent's page reading. It does not apply to web search or to shell commands of conversations without isolation.
+  - When you narrow it, a resting conversation closes at once, and a working one closes after its current turn and its background commands end.
+- **Folder or site card**: when an agent asks for a folder (Read, or Read and edit) or a site with a reason, a card appears in the conversation. The agent does not wait and goes on with other work.
+  - "This conversation only" goes into that conversation's always-allowed list; taking it out blocks it from the next turn. "Always in this environment" goes into the list on this page. After "Refuse", that conversation cannot ask for the same thing again; for a folder this includes folders inside it and folders that contain it.
+  - After an answer the conversation reopens with the new folder or site, or after its background commands end.
+  - Only the user answers, on the screen. A folder that cannot be added returns the reason to the agent without a card.
+- **Blocked repeatedly** shows programs and places blocked two or more times in the last 30 days. Use it to decide whether to add a folder or whether the app needs a tool. The command text is not kept. It is only in this computer's settings folder (`env-blocked.json`).
 - Open conversations use an added folder from the next message, or from the first message after their background commands end. When a folder is removed, a resting conversation closes at once, and a working one closes after its current turn and its background commands end. The folder is blocked from the next turn.
 - An environment without isolation shows "Not isolated" in the list, and its page says the folder list is not used. For App development, isolation is turned on in [Conversation defaults](#/about/settings/conversation-defaults).
 - For now only isolated Claude conversations on a Mac follow this list.
@@ -75,9 +99,13 @@ code: [apps/web/src/EnvFolders.tsx, apps/server/src/routes/envFolders.ts, apps/s
 - The user decides it is better to set folders per conversation instead of per environment.
 ### Keep
 - When isolation is not active, say so. Never show an unused list as if it were in use.
-- An agent's tools cannot add folders.
+- An agent's tools cannot add folders or sites. They only ask with a card.
 ### Decisions
 - **The folders of the three environments are set in Settings › Agents › Environments, and environments open one at a time from a list (user "approved as recommended", spec 138).** (2026-12-25)
   - Why: a folder list can grow long, and the phone needs the same shape. Showing the three environments side by side was dropped.
   - Revisit when: the page becomes too long after network and tools are added to it.
+  - Source: `.agents/specs/138-environment-settings.md`.
+- **The first value of the network is All sites (user "do not ask", spec 138 Q1).** (2026-12-25)
+  - Why: automatic conversations already connect to public sites without asking. Isolation knows where a command connects, not what it sends.
+  - Revisit when: an environment handles material that must not be sent out.
   - Source: `.agents/specs/138-environment-settings.md`.

@@ -23,7 +23,8 @@ import { readRules, sandboxForRun } from './agentSandbox.js'
 import { leanDirFor, leanEnv } from './agentCache.js'
 import { gitBoxEnv } from './gitBox.js'
 import { wallForRun } from './envFolders.js'
-import { shellRefused, wallHooks, wallLine } from './agentWallNotice.js'
+import { wallHooks, wallLine } from './agentWallNotice.js'
+import { shellRefused } from './envBlocked.js'
 import { claudeEnv, claudeExecutable, claudeRevision } from './ask.js'
 import { skillsPluginDir, userConnectors } from './agentExtras.js'
 import type { HookCallback, McpServerConfig } from '@anthropic-ai/claude-agent-sdk'
@@ -269,7 +270,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     // 환경의 벽 (명세 138): 격리가 실제로 걸릴 때만. 셸은 sandbox가, 파일 도구는 아래의 읽기 벽과 앱의 판정이 같은 폴더로 막는다
     const wall = sandbox?.failIfUnavailable ? planned : undefined
     input.onSandbox?.(!!sandbox, !!sandbox?.failIfUnavailable, wall)
-    const notice = wall && wallHooks(input.cwd, wall.open)
+    const notice = wall && wallHooks(input.cwd, wall.open, { kind: input.appChat ? 'app' : input.central ? 'central' : 'project', ...(input.onBlocked && { onBlocked: input.onBlocked }) })
     const q = query({
       prompt: prompt(),
       options: {

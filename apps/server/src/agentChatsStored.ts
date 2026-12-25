@@ -13,6 +13,7 @@ import type { StoredJob } from './agentJobs.js'
 import type { GuideKind } from './agentGuide.js'
 import type { Wake } from './agentCentralWake.js'
 import type { ChatFolders } from './envFolders.js'
+import type { AddedFolder } from './envFolderParts.js'
 
 export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs' | 'asked' | 'handedTo'> & import('./agentHandOver.js').HandFields & import('./highRisk.js').RiskMarks & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
   /** 백그라운드 일 (하위 에이전트 · 뒤에서 도는 명령, agentJobs.ts). 화면에는 jobsWire로 */
@@ -28,6 +29,8 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 옮기라고 고른 옛 형식 작업 (명세 113): 이 대화만, 이 작업만 convert_task로 옮긴다 */ converts?: string[]
   /** 늘 허락한 것: 판정 열쇠와 보일 이름 */
   alwaysKeys?: { key: string; label: string }[]
+  /** 사용자가 카드에서 거절한 폴더 · 사이트 (agentEnvAsk.ts): 이 대화에서 다시 청하지 못한다 */
+  refused?: { want: import('@rw/core/contract/envAsk').EnvWant; place: string }[]
   /** 일하는 중에 받은 지시 (다음 차례에 함께 읽는다) */
   pending?: { prompt: string; images?: ImageIn[]; typed?: true }[]
   /** 이번 차례의 계획을 승인했는지 */
@@ -133,6 +136,9 @@ export const LIVE = new Set(['running', 'waiting', 'queued'])
 /** 앱이 다시 켜질 때 같은 대화를 저절로 이어 가는 횟수 (차례가 잘 끝나기 전까지) */
 export const RESTART_RESUMES = 2
 
+/** 「이 대화만」 허락한 폴더: mine = 이 대화의 것, all = 보관하지 않은 모든 대화의 것 (다른 대화가 옮기거나 바꿔 놓지 못하게) */
+export interface OwnFolders { mine: AddedFolder[]; all: AddedFolder[] }
+
 export interface AgentChatsDeps extends OtherRunners {
   dir: string
   /** Claude 대화의 실행기 (Codex · Gemini · 사용자가 더한 것은 OtherRunners) */
@@ -150,7 +156,9 @@ export interface AgentChatsDeps extends OtherRunners {
   /** 에이전트가 처음부터 함께 보는 폴더 (공용 라이브러리) */
   extraDirs: () => string[]
   /** 대화의 환경이 정한 폴더 (명세 138, routes/agentChats.ts). 없으면(시험) 벽을 세우지 않는다 */
-  folders?: (c: Pick<Chat, 'rid' | 'scope'>) => ChatFolders
+  folders?: (c: Pick<Chat, 'rid' | 'scope'>, own: OwnFolders) => ChatFolders
+  /** 환경의 네트워크 · 폴더 청하기 (명세 138 PR 2). 없으면(시험) 전과 같다 */
+  env?: import('./agentEnvAsk.js').EnvDeps
   /** 대화를 열기 전에 추가한 폴더를 훑어 둔다 (envFolders.ts scanAdded) */
   scanFolders?: () => Promise<void>
   /** 대화가 바뀌면 (화면 알림) */

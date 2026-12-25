@@ -66,7 +66,7 @@ export async function scanCopies(dirs: string[], fresh?: boolean): Promise<void>
   }))
 }
 /** 추가한 폴더 가운데 훑을 것 */
-export const scanAdded = (all: EnvFolders): Promise<void> => scanCopies(CHAT_ENVS.flatMap((e) => all[e] ?? []).filter((f) => f.access === 'write').map((f) => f.path))
+export const scanAdded = (all: EnvFolders, own: AddedFolder[] = []): Promise<void> => scanCopies([...CHAT_ENVS.flatMap((e) => all[e] ?? []), ...own].filter((f) => f.access === 'write').map((f) => f.path))
 /** 「읽기와 수정」으로 더할 수 없으면 그 까닭: 앱 저장소를 고치면 보호 파일의 확인 카드를 거치지 않는다 (12/25). 읽기는 된다 */
 export function writeRefusal(dir: string, bans: Bans): string | undefined {
   if (inAppCopy(dir) || bans.work.some((w) => within(dir, w))) return t('앱 저장소나 그 복사본이라 「읽기」로만 추가할 수 있습니다. 앱은 앱 개발 대화가 자기 작업 폴더에서 수정합니다', "This is the app's repository or a copy of it, so it can only be added as read only. App development conversations edit the app in their own work folder")
@@ -264,7 +264,7 @@ export const wallsHere = () => process.platform === 'darwin' && process.env.RW_A
 /** 에이전트에게 미리 알리는 읽는 폴더 (막힐 읽기를 헛되이 되풀이하지 않게). 벽이 서는 대화에만 준다. tools = 파일 도구로만 읽는 폴더 가운데 알릴 것 */
 export function wallBrief(app: boolean, readOnly: boolean, f: ChatFolders, tools: string[] = []): string {
   const list = [...f.write.map((d) => `${d}${readOnly ? '' : app ? ' (read and write)' : ' (read; write with shell commands)'}`), ...f.read]
-  return `Reading files, in the shell and with the file tools, works only in the work folder, $TMPDIR, system and tool folders${list.length ? `, and these folders of your environment: ${list.join(', ')}` : ''}.${tools.length ? ` With the Read tool only (not the shell): ${tools.join(', ')}.` : ''}${f.lowered?.length ? ` Added as read and edit but read only now, so do not write there: ${f.lowered.map((x) => x.path).join(', ')}.` : ''} If you need another folder, tell the user which one and why (the user adds it in Settings › Agents › Environments); do not look for another way.`
+  return `Reading files, in the shell and with the file tools, works only in the work folder, $TMPDIR, system and tool folders${list.length ? `, and these folders of your environment: ${list.join(', ')}` : ''}.${tools.length ? ` With the Read tool only (not the shell): ${tools.join(', ')}.` : ''}${f.lowered?.length ? ` Added as read and edit but read only now, so do not write there: ${f.lowered.map((x) => x.path).join(', ')}.` : ''} If you need another folder, call env_request with it and the reason, and go on with other work: the user answers on a card. Do not look for another way.`
 }
 
 /** 벽을 세우지 못해 대화를 열지 않은 것: 까닭은 글에 있고, 에이전트의 비정상 종료가 아니다 */

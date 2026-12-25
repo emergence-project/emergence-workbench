@@ -1,10 +1,11 @@
-// 설정 › 에이전트 › 환경 (명세 138, 시안 「환경 설정」의 「하나씩 열기」). 지금은 폴더만 정한다: 네트워크 · 도구 · 권한은 뒤 PR에서 들어온다
+// 설정 › 에이전트 › 환경 (명세 138, 시안 「환경 설정」의 「하나씩 열기」). 네트워크와 막힌 일은 EnvNetwork.tsx. 도구 · 권한은 아직 여기서 정하지 않는다
 import type { ChatEnv } from '@rw/core'
 import type { AddFolderBody, EnvFoldersView } from '@rw/core/contract/envFolders'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api, pickFolder } from './api'
 import { HERE, pickFolderLabel, t } from './i18n'
+import { EnvBlockedList, EnvNetwork, netText } from './EnvNetwork'
 import { Icon } from './icons'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { Dialog } from './parts/Dialog'
@@ -77,7 +78,7 @@ export function EnvList({ envs }: { envs: Env[] }) {
       {envs.map((e) => <button key={e.env} type="button" className="ap-row" data-ui="환경 줄" data-ui-item={ENVS[e.env].name} onClick={() => go({ page: 'settings', part: 'agents', sub: 'environments', item: e.env })}>
         <span className="ap-main">
           <span className="set-name">{ENVS[e.env].name}</span>
-          <span className="muted ap-sub">{folderCounts(e)}{!e.walls && ` · ${t('격리 없음', 'Not isolated')}`}</span>
+          <span className="muted ap-sub">{folderCounts(e)} · {netText(e.net)}{!e.walls && ` · ${t('격리 없음', 'Not isolated')}`}</span>
         </span>
         <span className="ico ap-go" aria-hidden>{Icon.forward}</span>
       </button>)}
@@ -130,6 +131,8 @@ export function EnvOne({ e, others, onSaved }: { e: Env; others: Env[]; onSaved(
     </div>
     {error && !adding && <p className="error-text" role="alert">{error.message}</p>}
     {e.env === 'project' && <p className="set-desc">{t('「읽기와 수정」 폴더는 이 환경의 대화가 셸 명령으로만 수정합니다.', 'Conversations in this environment edit a "Read and edit" folder with shell commands only.')}</p>}
+    <EnvNetwork env={e.env} net={e.net} onSaved={onSaved} />
+    <EnvBlockedList blocked={e.blocked} />
     {adding && <AddFolder central={e.env === 'central'} busy={add.isPending} error={add.error?.message} onClose={() => { setAdding(false); add.reset() }}
       onAdd={(path, access) => add.mutate({ path, access }, { onSuccess: () => { setAdding(false); onSaved(t('폴더를 추가했습니다', 'Added the folder')) } })} />}
   </section>

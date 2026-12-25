@@ -25,7 +25,7 @@ vi.mock('./agentExtras.js', () => ({ userConnectors: () => ({}), skillsPluginDir
 vi.mock('./agentSpend.js', () => ({ noteClaudeSpend: () => undefined }))
 
 const { claudeAgentRunner } = await import('./agentRunner.js')
-const { WALL_LINE, wallHooks } = await import('./agentWallNotice.js')
+const { wallHooks } = await import('./agentWallNotice.js')
 
 describe.skipIf(process.platform === 'win32')('막힌 답의 한 줄 (명세 138)', () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-notice-'))), cwd = path.join(tmp, 'p'), lib = path.join(tmp, 'lib')
@@ -44,8 +44,8 @@ describe.skipIf(process.platform === 'win32')('막힌 답의 한 줄 (명세 138
     const { before } = wallHooks(cwd, [lib])
     const ask = (tool_name: string, tool_input: object) => call(before, { ...base, hook_event_name: 'PreToolUse', tool_name, tool_input })
     fs.symlinkSync(tmp, path.join(cwd, 'out'))
-    for (const p of [path.join(tmp, 'far/a'), '~/x', '../far/a', path.join(cwd, 'out/far')]) expect(await ask('Read', { file_path: p }), p).toBe(WALL_LINE)
-    expect(await ask('Glob', { pattern: `${tmp}/far/**/*.md` })).toBe(WALL_LINE)
+    for (const p of [path.join(tmp, 'far/a'), '~/x', '../far/a', path.join(cwd, 'out/far')]) expect(await ask('Read', { file_path: p }), p).toMatch(/env_request.*want "read"/)
+    expect(await ask('Glob', { pattern: `${tmp}/far/**/*.md` })).toContain('env_request')
     for (const p of [path.join(cwd, 'a'), path.join(lib, 'b'), 'a/b']) expect(await ask('Read', { file_path: p }), p).toBeUndefined()
     expect(await ask('Grep', { pattern: 'x' })).toBeUndefined()
     const r = await before.hooks[0]!({ ...base, hook_event_name: 'PreToolUse', tool_name: 'Read', tool_input: { file_path: '/x' } }, 'x', { signal: new AbortController().signal })
@@ -55,8 +55,31 @@ describe.skipIf(process.platform === 'win32')('막힌 답의 한 줄 (명세 138
     const { after } = wallHooks(cwd, [lib])
     const done = (text: string) => call(after, { ...base, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: {}, tool_response: { stdout: text, stderr: '' } })
     const failed = (error: string) => call(after, { ...base, hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: {}, error })
-    for (const x of ['cat: a: Operation not permitted', 'PermissionError: [Errno 1] Operation not permitted', "EPERM: operation not permitted, open 'a'"]) { expect(await done(x)).toBe(WALL_LINE); expect(await failed(x)).toBe(WALL_LINE) }
+    for (const x of ['cat: a: Operation not permitted', 'PermissionError: [Errno 1] Operation not permitted', "EPERM: operation not permitted, open 'a'"]) { expect(await done(x)).toContain('env_request'); expect(await failed(x)).toContain('env_request') }
     for (const x of ['ok', 'cat: a: No such file or directory', 'Exit code 1']) { expect(await done(x)).toBeUndefined(); expect(await failed(x)).toBeUndefined() }
+  })
+
+  it('셸: 길은 하나만 알린다. 앱 도구가 맡는 일은 그 도구, 읽기만 열린 폴더는 수정 청하기, 작업 폴더 안은 멈추기, 사이트는 사이트 청하기', async () => {
+    const say = (kind: 'app' | 'central' | 'project', command: string, error: string, o: string[][] = []) => call(wallHooks(cwd, [lib], { kind, onBlocked: (...x) => o.push(x) }).after, { ...base, hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: { command }, error })
+    const far = 'cat: /far/a.md: Operation not permitted'
+    for (const [kind, command, tool] of [['app', 'git push origin x', 'app_submit'], ['app', 'cd /w && gh pr merge 1', 'app_merge'], ['central', 'gh pr list', 'gh_read'], ['project', 'git push', 'confirm_ask']] as const) {
+      const r = await say(kind, command, far); expect(r, command).toContain(tool); expect(r, command).not.toContain('env_request')
+    }
+    // 로그인 파일이 가려져 실패한 push도 앱 도구로 잇는다. 그 밖의 로그인 실패에는 붙이지 않는다
+    const login = "fatal: could not read Username for 'https://github.com': terminal prompts disabled"
+    expect(await say('app', 'git push origin x', login)).toContain('app_submit'); expect(await say('project', 'git clone https://github.com/a/b', login)).toBeUndefined()
+    expect(await say('project', 'cat /far/a.md', far)).toMatch(/refused \/far\/a\.md.*want "read"/)
+    expect(await say('project', 'touch x', `touch: ${lib}/x: Operation not permitted`)).toMatch(/want "write" \(/)
+    const own = await say('project', 'x', `${cwd}/.git/hooks/a: Operation not permitted`); expect(own).toContain('tell the user'); expect(own).not.toContain('env_request')
+    const net = await say('project', 'curl https://example.org/a', 'curl: (56) CONNECT tunnel failed, response 403'); expect(net).toMatch(/connect to example\.org.*want "site"/)
+    expect(await say('project', 'curl https://example.org/a', 'curl: (22) The requested URL returned error: 403')).toBeUndefined()
+  })
+  it('같은 자리가 되풀이해 막히면 멈추라고 하고, 장부에는 프로그램 이름과 자리만 센다', async () => {
+    const seenBy: string[][] = [], { after } = wallHooks(cwd, [lib], { kind: 'project', onBlocked: (...x) => seenBy.push(x) })
+    const go = (command: string) => call(after, { ...base, hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: { command }, error: "PermissionError: [Errno 1] Operation not permitted: '/far/a.csv'" })
+    expect(await go('KEY=secret python3 run.py --token secret')).not.toContain('Stop trying')
+    expect(await go('python3 run.py')).toContain('refused 2 times in this conversation. Stop trying')
+    expect(seenBy).toEqual([['python3', '/far/a.csv'], ['python3', '/far/a.csv']])
   })
 
   const run = async (over: object = {}) => {

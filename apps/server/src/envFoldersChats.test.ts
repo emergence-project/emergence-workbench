@@ -144,7 +144,7 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 API', () => {
     try {
       // 격리를 끈 컴퓨터에서는 폴더가 쓰이지 않는다고 알린다 (화면이 그 말을 보인다)
       vi.stubEnv('RW_AGENT_SANDBOX', '0')
-      expect((await call(app, 'GET', '')).body.envs).toEqual(['central', 'project', 'app'].map((env) => ({ env, walls: false, folders: [] })))
+      expect((await call(app, 'GET', '')).body.envs).toEqual(['central', 'project', 'app'].map((env) => ({ env, walls: false, folders: [], net: { all: true, packages: true, sites: [] }, blocked: [] })))
       vi.unstubAllEnvs()
       expect((await call(app, 'POST', '', { env: 'project', path: a, access: 'read' })).code).toBe(200)
       const v = (await call(app, 'POST', '', { env: 'app', path: b, access: 'write' })).body

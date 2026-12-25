@@ -192,9 +192,10 @@ export class AgentChats extends AgentChatsResume {
 
   /** 늘 허락한 것 하나 빼기 */
   forget(id: string, label: string): Chat {
-    const c = this.must(id)
+    const c = this.must(id), gone = (c.alwaysKeys ?? []).filter((a) => a.label === label).map((a) => a.key)
     c.alwaysKeys = (c.alwaysKeys ?? []).filter((a) => a.label !== label)
     this.touch(c)
+    this.keysGone(c, gone)
     return wireOf(c)
   }
 

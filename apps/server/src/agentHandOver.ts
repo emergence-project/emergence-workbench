@@ -177,6 +177,7 @@ export abstract class HandChats extends NextChats {
     const alarm = from.jobs?.find((j) => j.alarm && j.state === 'running')
     if (alarm) { from.jobs = from.jobs!.filter((j) => j !== alarm); to.jobs = putAlarm(to.jobs, alarm) }
     to.handedFrom = from.id; delete to.handedTo
+    if (from.refused) to.refused = [...(to.refused ?? []), ...from.refused] // 거절한 폴더 · 사이트를 이은 대화가 다시 청하지 않게 (agentEnvAsk.ts)
     this.repoint(from.id, to)
     from.handedTo = { id: to.id, agent: agentOf(to), at: now(), ...(folder && { folder }) }; delete from.handedFrom
     for (const c of [from, to]) { delete c.leaveCards; delete c.left; delete c.wrap; delete c.giveBack; delete c.handedStory }
