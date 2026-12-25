@@ -4,7 +4,7 @@
  * - 글마다 열린 PR 하나: 잇따라 한 일은 그 PR에 더한다. 일마다 바꿀 글 전체를 적어 두므로, 끊기거나 연결이 없어도 다시 보내면 같은 글이 된다.
  * - 새 작업 폴더(appWorktree.ts prepare)에서 그 글만 바꾼다. main의 글이 화면에서 본 글과 다르면 PR을 열지 않고, 다른 파일이 바뀌었으면 올리지 않는다.
  * - 합치기는 appWorktree.ts merge 하나다. 그 안의 관문이 고위험 영역을 막는다: 고위험 글은 맡긴 대화의 허락 카드에서만 합쳐진다.
- *   여기서 riskOk를 주는 것은 하나뿐이다(12/25 사용자 결정): 사용자가 「잠금」을 켠 PR이고, 바뀐 것이 앱이 만든 두 글과 글자까지 같을 때(onlyLocks). 푸는 PR은 합치지 않는다.
+ *   여기서 riskOk를 주는 것은 하나뿐이다(12/25 사용자 결정): 사용자가 「잠금」을 켠 PR이고, 바뀐 것이 앱이 만든 두 글과 글자까지 같을 때(lockHead). 푸는 PR은 합치지 않는다.
  * - 저장소에 적는 글에는 이 컴퓨터의 경로와 대화의 링크를 넣지 않는다. 대화에 전할 말은 저장소에 적지 않는다.
  */
 import fs from 'node:fs'
@@ -15,7 +15,7 @@ import { addTodo, approvalWords, approveDoc, approveIdea, cancelDoc, changedAfte
 import { APP_RID } from '@rw/core/contract/agentChats'
 import type { AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { z } from 'zod'
-import { alreadyMerged, answerStep, approvedFile, approvedText, approveTell, bodyOf, byApp, cancelText, canUndo, chatOnBranch, closePr, digest, directStep, dropText, editable, front, handText, hasDir, isDue, Job, judgedBy, judgedOn, keepIn, keepOf, lockAgain, lockFiles, lockJob, mainText, messageOf, mineOf, missing, newJob, notFitting, notPublic, notPutYet, onlyLocks, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, readStore, sameHead, SETTINGS_FILE, sinceOf, specOf, stale, STOP, stoppedWhy, strayFiles, taken, tellText, titleOf, todosIn, wasPushed, wireOf, words, writeOut, type Did, type DocChat, type DocChats, type Note } from './appDocsJob.js'
+import { alreadyMerged, answerStep, approvedFile, approvedText, approveTell, bodyOf, byApp, cancelText, canUndo, chatOnBranch, closePr, digest, directStep, dropText, editable, front, handText, hasDir, isDue, Job, judgedBy, judgedOn, keepIn, keepOf, lockAgain, lockFiles, lockHead, lockJob, LOOK_GAP, mainText, messageOf, mineOf, missing, newJob, notFitting, notPublic, notPutYet, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, readStore, sameHead, SETTINGS_FILE, sinceOf, specOf, stale, STOP, stoppedWhy, strayFiles, taken, tellText, titleOf, todosIn, wasPushed, wireOf, words, writeOut, type Did, type DocChat, type DocChats, type Note } from './appDocsJob.js'
 import { isMark, marksOn, markStep, reviewStep } from './appDocsMarks.js'
 import { chatId, LIVE } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow, PendingDocs } from './appDocs.js'
@@ -359,11 +359,12 @@ export function appDocsWriter(d: WriteDeps) {
     if (!hasDir(j)) return block(j, t('작업 폴더가 없어 앱이 합치지 못합니다. GitHub에서 PR을 합치거나 닫으세요', 'Its work folder is gone, so the app cannot merge it. Merge or close the pull request on GitHub'))
     // 내가 올린 글이 아닌 것이 그 브랜치에 있으면 합치지 않는다
     if (!await sameHead(j)) return block(j, t('앱이 올리지 않은 커밋이 그 PR에 있어 합치지 않았습니다', 'The pull request has a commit the app did not push, so it was not merged'))
-    const risk = await d.work.risk?.(j.dir, j.branch)
-    if (j.lock ? !j.lock.on || (risk && !await onlyLocks(j)) : risk) { if (j.state !== 'briefing') { j.state = 'briefing'; j.error = null; save() } return }
+    // 잠그는 일은 고위험인지와 상관없이 늘 견준다
+    const riskOk = j.lock ? await lockHead(j) : null
+    if (j.lock ? !riskOk : await d.work.risk?.(j.dir, j.branch)) { if (j.state !== 'briefing') { j.state = 'briefing'; j.error = null; save() } return }
     if (digest(j) !== j.pushed) return
     merging.add(j.id)
-    try { await d.work.merge(j.dir, j.branch, { keep: keepOf(j), ...(j.lock && risk && { riskOk: await git(j.dir, ['rev-parse', 'HEAD'], { timeout: GIT_TIMEOUT.read }) }) }) } catch (e) {
+    try { await d.work.merge(j.dir, j.branch, { keep: keepOf(j), ...(riskOk && { riskOk }) }) } catch (e) {
       if (!await online()) return
       if (await d.work.prMerged?.(j.dir, j.branch, j.pr?.number).catch(() => undefined)) return finish(j)
       return block(j, messageOf(e))
@@ -489,8 +490,11 @@ export function appDocsWriter(d: WriteDeps) {
         store.jobs.push(again); save(); void pump()
         return { write: wireOf(again, store.jobs), changed: null }
       }
-      if (j.state === 'blocked' && (!j.chat || j.stopped)) { j.state = j.pushed ? 'waiting' : 'opening'; j.error = null; j.since = now().toISOString(); j.looked = ''; j.stopped = false; save() }
-      void pump()
+      // GitHub에서 합치기를 기다리는 잠금: 글을 열면 화면이 부른다. 합쳤으면 바로 끝난다
+      if (j.lock && j.state === 'briefing') { if (now().getTime() - Date.parse(j.looked || j.since) >= LOOK_GAP) { j.looked = ''; await pump() } }
+      else {
+        if (j.state === 'blocked' && (!j.chat || j.stopped)) { j.state = j.pushed ? 'waiting' : 'opening'; j.error = null; j.since = now().toISOString(); j.looked = ''; j.stopped = false; save() } void pump()
+      }
       return { write: wireOf(j, store.jobs), changed: null }
     }
     if (b.act === 'hand') {

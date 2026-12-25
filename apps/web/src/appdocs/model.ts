@@ -91,7 +91,7 @@ export interface ModelInput {
   moved?: ReadonlyMap<string, string>
 }
 /** 글 하나의 잠금과, 바뀌는 중이거나 막힌 잠금 PR */
-export type DocLockState = DocLock & { write?: AppDocWrite }
+export type DocLockState = DocLock & { write?: AppDocWrite; /** 도는 앱에는 아직 적용되지 않음 (서버 lockLater) */ later?: boolean }
 export type DocsModel = ReturnType<typeof docsModel>
 
 export function docsModel({ list, index, about, lang, paired, moved }: ModelInput) {
@@ -237,7 +237,7 @@ export function docsModel({ list, index, about, lang, paired, moved }: ModelInpu
     /** 사용자가 그 글을 고치는 방식 (서버와 같은 core docWay). 고칠 수 없는 앱이면 undefined */
     way: (path: string, spec?: SpecDoc | null) => { const d = docs.get(path); return list?.editable ? docWay(path, { tab: docTabOf(index.tabs, path), chars: d?.chars ?? 0, spec: spec ?? d?.spec }) : undefined },
     /** 「잠금」 스위치에 보일 것. 고칠 수 없는 앱이거나 main에 없는 글이면 undefined */
-    lock: (path: string): DocLockState | undefined => (list?.editable && docs.has(path) ? { ...lockOf(path, list.locks), write: lockOn(list.writes, path) } : undefined),
+    lock: (path: string): DocLockState | undefined => (list?.editable && docs.has(path) ? { ...lockOf(path, list.locks), write: lockOn(list.writes, path), later: docs.get(path)?.lockLater } : undefined),
     editable: !!list?.editable, writes: list?.writes ?? [], checks: list?.checks ?? [],
     /** 「건드릴 영역」 가운데 고위험 · 잠긴 파일 */
     risk: (path: string, from?: string) => (from ? list?.drafts.find((d) => d.path === path && d.sources.some((s) => s.id === from)) : docs.get(path))?.risk ?? [],

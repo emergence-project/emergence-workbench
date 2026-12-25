@@ -47,9 +47,14 @@ describe('잠금 스위치', () => {
     expect(at(FORM)).toContain('GitHub에서 직접 합쳐야 풀립니다')
   })
   it('고정된 글 · 폴더째 잠긴 글 · 읽지 못한 목록이면 누를 수 없고 까닭이 있다', () => {
-    for (const [html, why] of [[at('AGENTS.md'), '코드에 고정된'], [at(LIST), '.agents/rules/ 폴더째'], [at(DOC, listOf({ locks: null })), '목록을 읽지 못해']] as const) {
+    for (const [html, why] of [[at('AGENTS.md'), '코드에 고정된'], [draw(<LockSwitch path="docs/[a].md" lock={{ on: true, why: 'name' }} />), '특수한 글자'], [at(LIST), '.agents/rules/ 폴더째'], [at(DOC, listOf({ locks: null })), '목록을 읽지 못해']] as const) {
       expect(sw(html), why).toContain('disabled'); expect(sw(html), why).toContain('aria-checked="true"'); expect(html).toContain(why)
     }
+  })
+  it('도는 앱의 목록이 아직 전과 같으면 언제 적용되는지 보인다. 바뀌는 중에는 보이지 않는다', () => {
+    const later = (path: string, o: Partial<AppDocs> = {}) => { const l = listOf(o); return at(path, { ...l, docs: l.docs.map((d) => (d.path === path ? { ...d, lockLater: true } : d)) }) }
+    expect(later(FORM)).toContain('새 버전을 받으면 앱 안 에이전트에게도 잠깁니다'); expect(later(DOC)).toContain('앱 안 에이전트는 계속 승인을 받습니다')
+    expect(at(FORM)).not.toContain('새 버전'); expect(later(DOC, { writes: [write(true)] })).not.toContain('새 버전')
   })
   it('PR이 합쳐져 새 목록을 받을 때까지 스위치는 그대로이고 「바뀌는 중」이다', () => {
     for (const o of [{ state: 'opening', pr: null }, { state: 'waiting' }, { state: 'queued', pr: null }, { state: 'merged' }] as const) {

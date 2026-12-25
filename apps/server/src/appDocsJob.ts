@@ -87,6 +87,9 @@ export const mineOf = (j: Job, f: { before: string; after: string }): string => 
 export const COMPARED_TITLE = '견준 결과를 적음'
 /** 확인 대화의 결과를 적는 PR의 제목 끝 */
 export const REVIEWED_TITLE = '확인한 결과를 적음'
+/** 잠금을 푸는 PR의 제목 끝. 앱만 적을 수 있는 제목이라(guardDocs), 일의 기록이 없어도 이것으로 알아본다 */
+export const UNLOCKED_TITLE = '잠금을 풂'
+const unlocks = (title: string) => title.startsWith(DOC_PR) && title.trimEnd().endsWith(`」 ${UNLOCKED_TITLE}`)
 const REGULAR = 0o170000
 /** 고칠 수 있는 자리: 저장소 안의 보통 파일. 링크나 폴더 밖이면 던진다 */
 export function safeFile(dir: string, rel: string): string {
@@ -134,6 +137,8 @@ const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR
 /** PR을 다시 보기까지: 처음 30분은 부를 때마다, 하루까지는 10분, 그 뒤는 한 시간에 한 번. 이레가 지나면 그만 본다 */
 const gapOf = (age: number) => (age < 30 * MIN ? 0 : age < DAY ? 10 * MIN : HOUR)
 export const STOP = 7 * DAY
+/** 화면을 열 때마다 GitHub에 묻지 않게 하는 사이 */
+export const LOOK_GAP = 15_000
 export const sinceOf = (j: Job) => Date.parse(j.since || j.at)
 /** 지금 PR을 볼 때인가 */
 export const isDue = (j: Job, now: number) => !j.stopped && (!j.looked || now - Date.parse(j.looked) >= gapOf(now - sinceOf(j)))
@@ -219,6 +224,7 @@ const locksIn = (list: string): string[] => {
 const lockable = (p: string, locks: readonly string[], on: boolean): void => {
   const now = lockOf(p, locks), no = (ko: string, en: string) => new WorkbenchError(409, t(ko, en))
   if (now.why === 'folder') throw no(`${now.folder} 폴더째 잠겨 있어 이 글만 풀 수 없습니다`, `The whole folder ${now.folder} is locked, so this doc cannot be unlocked alone`)
+  if (now.why === 'name') throw no('파일 이름에 특수한 글자가 있어 이 글 하나만 잠그거나 풀 수 없습니다', 'The file name has a special character, so this doc cannot be locked or unlocked alone')
   if (now.why) throw no('앱의 코드에 고정된 잠긴 글이라 바꿀 수 없습니다', 'This lock is fixed in the code of the app, so it cannot be changed')
   if (now.on === on) throw no(on ? '이미 잠긴 글입니다' : '이미 잠기지 않은 글입니다', on ? 'This doc is already locked' : 'This doc is already unlocked')
 }
@@ -249,13 +255,24 @@ export function lockJob(had: Job | undefined, o: { cur: DocNow; list: string; on
 }
 /** 막힌 잠금을 새 PR로 다시 하는 일: 누른 것은 같고 글은 지금의 main에서 다시 만든다 */
 export const lockAgain = (j: Job, at: Parameters<typeof newJob>[0]): Job => ({ ...newJob(at, j.path, null, { locked: true, chat: null }), title: j.title, files: j.files, state: 'opening', did: j.did, lines: j.lines, permits: j.permits, lock: j.lock })
-/** 앱이 스스로 합쳐도 되는 잠그는 PR인가: 끝 커밋이 바꾼 것이 그 두 글뿐이고, 글자까지 앱이 만든 글이다 */
-export const onlyLocks = async (j: Job): Promise<boolean> => {
-  if (!j.lock?.on) return false
-  const changed = nul(await git(j.dir, ['diff', '--name-only', '--no-renames', '-z', 'refs/remotes/origin/main...HEAD']))
-  if (changed.some((f) => !(f in j.files))) return false
-  const texts = await Promise.all(Object.keys(j.files).map((p) => textAt(j.dir, 'HEAD', p)))
-  return Object.values(j.files).every((f, i) => f.after === texts[i])
+/**
+ * 앱이 스스로 합쳐도 되는 잠그는 PR이면 그 끝 커밋, 아니면 null. 적어 둔 글(j.files)은 보지 않고 GitHub의 main과 갈라진 때의 두 글에서 다시 만든다:
+ * 끝 커밋이 그 두 글만 바꿨고, 거기에 이 일의 잠금만 더한 글과 바이트까지 같아야 한다. 커밋은 한 번만 읽어 견준 것과 합치는 것이 같다
+ */
+export async function lockHead(j: Job): Promise<string | null> {
+  if (!j.lock?.on) return null
+  const sha = (...a: string[]) => git(j.dir, a, { timeout: GIT_TIMEOUT.read })
+  const head = await sha('rev-parse', 'HEAD')
+  await git(j.dir, ['fetch', 'origin', 'refs/heads/main'])
+  const base = await sha('merge-base', await sha('rev-parse', 'FETCH_HEAD'), head)
+  // 줄마다 「:옛꼴 새꼴 옛해시 새해시 상태」와 경로가 번갈아 온다: 파일의 꼴도 그대로여야 한다
+  const raw = nul(await sha('diff', '--raw', '--no-renames', '-z', base, head)), changed = raw.filter((_, i) => i % 2).sort()
+  if (changed.join('\n') !== [PROTECTED_LIST_FILE, SETTINGS_FILE].sort().join('\n') || !raw.every((x, i) => i % 2 || /^:(\d+) \1 .* M$/.test(x))) return null
+  const [list, settings] = await Promise.all([PROTECTED_LIST_FILE, SETTINGS_FILE].map((p) => textAt(j.dir, base, p)))
+  let want: Job['files'] | null
+  try { want = lockFiles(j.lock, { list: list ?? null, settings: settings ?? null }) } catch { return null }
+  const same = want && await Promise.all(Object.entries(want).map(async ([p, f]) => Buffer.from(f.after).equals(await gitBuffer(j.dir, ['cat-file', 'blob', `${head}:${p}`], { timeout: GIT_TIMEOUT.read }))))
+  return same?.every(Boolean) ? head : null
 }
 
 /** 막힌 PR이나 브리핑할 PR을 맡기는 말 */
@@ -304,7 +321,7 @@ export const bodyOf = (j: Job): string => {
   ].join('\n')
 }
 export const titleOf = (j: Job): string => {
-  const last = j.did.at(-1)!, what: Record<Did, string> = { save: '고침', front: '속성을 고침', words: '고침', approve: '승인함', idea: '승인함', cancel: '승인을 취소함', answer: '물음에 답함', done: '끝낸 일을 지움', add: '할 일을 더함', undo: '앞의 글로 되돌림', compare: COMPARED_TITLE, confirm: '확인함', reject: '「아님」으로 답함', repick: '확인을 다시 고름', reopen: '다시 엶', review: REVIEWED_TITLE, lock: '잠금', unlock: '잠금을 풂' }
+  const last = j.did.at(-1)!, what: Record<Did, string> = { save: '고침', front: '속성을 고침', words: '고침', approve: '승인함', idea: '승인함', cancel: '승인을 취소함', answer: '물음에 답함', done: '끝낸 일을 지움', add: '할 일을 더함', undo: '앞의 글로 되돌림', compare: COMPARED_TITLE, confirm: '확인함', reject: '「아님」으로 답함', repick: '확인을 다시 고름', reopen: '다시 엶', review: REVIEWED_TITLE, lock: '잠금', unlock: UNLOCKED_TITLE }
   return `${DOC_PR}${quoted(j.title).slice(0, 80)}」 ${what[last]}`
 }
 
@@ -321,7 +338,7 @@ export function guardDocs(work: AppWork, held: (branch: string) => Promise<strin
     const p = await held(branch)
     if (p) throw new WorkbenchError(409, t(`사용자가 승인을 취소한 명세의 PR이라 합치지 않습니다: ${p}. 다시 승인한 뒤 합치세요`, `The user withdrew the approval of this spec, so its pull request is not merged: ${p}. Merge after it is approved again`))
     const own = keep(branch)
-    if (own?.byHand) throw new WorkbenchError(409, t('잠금을 푸는 PR은 앱이 합치지 않습니다. 사용자가 GitHub에서 합칩니다', 'The app does not merge a pull request that unlocks a doc. The user merges it on GitHub'))
+    if (own?.byHand || (await work.openPrs?.() ?? []).some((x) => x.branch === branch && unlocks(x.title))) throw new WorkbenchError(409, t('잠금을 푸는 PR은 앱이 합치지 않습니다. 사용자가 GitHub에서 합칩니다', 'The app does not merge a pull request that unlocks a doc. The user merges it on GitHub'))
     return work.merge(dir, branch, own ? { ...o, keep: own } : o)
   } }
 }

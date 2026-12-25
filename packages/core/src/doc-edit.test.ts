@@ -235,7 +235,10 @@ describe('글마다의 잠금', () => {
   })
   it('고정된 글과 폴더째 잠긴 글, 꼴이 이상한 목록은 고치지 않는다', () => {
     for (const p of [...FIXED_PROTECTED.filter((x) => !x.endsWith('/')), '.agents/goals/a.md']) for (const on of [true, false]) expect(() => setLocked(md, p, on), p).toThrow('바꿀 수 없는')
-    expect(() => setLocked(md, 'docs/a `b`.md', true)).toThrow('적을 수 없는')
+    for (const p of ['docs/a `b`.md', 'docs/a*.md', 'docs/a?.md', 'docs/[a].md', 'docs/{a}.md', 'docs/a (1).md', 'docs/!a.md']) {
+      expect(lockOf(p, protectedPaths(md)), p).toEqual({ on: false, why: 'name' })
+      for (const on of [true, false]) expect(() => setLocked(md, p, on), p).toThrow('바꿀 수 없는')
+    }
     for (const bad of ['# 글\n', md.replace('- **Never changed', '- **Changed'), md.replace('`AGENTS.md`, `CLAUDE.md`', '`AGENTS.md` and `CLAUDE.md`'), `${md}\n${md}`]) expect(() => setLocked(bad, DOC, true)).toThrow()
   })
   it('진짜 목록과 설정: 한 줄만 바뀌고, 설정은 묻기 규칙과 셸 쓰기 막기가 목록과 같다. 되돌리면 처음 글이다. 꼴이 다르면 던진다', () => {
@@ -246,5 +249,8 @@ describe('글마다의 잠금', () => {
     expect(docHunks(json, out)).toHaveLength(2)
     expect(setLocked(next, DOC, false)).toBe(list); expect(lockSettings(out, next, list)).toBe(json)
     for (const bad of [json.replace('"ask": [', '"ask": [1,'), json.replace('"denyWrite"', '"deny"'), '{}', 'x']) expect(() => lockSettings(bad, list, next)).toThrow()
+    // 이미 목록과 어긋난 설정은 맞추지 않는다
+    const drop = (key: 'ask' | 'denyWrite') => { const o = JSON.parse(json); const at = key === 'ask' ? o.permissions : o.sandbox.filesystem; at[key] = at[key].slice(1); return JSON.stringify(o, null, 2) }
+    for (const key of ['ask', 'denyWrite'] as const) expect(() => lockSettings(drop(key), list, next), key).toThrow('이미 달라')
   })
 })

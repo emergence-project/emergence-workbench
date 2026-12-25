@@ -177,6 +177,8 @@ export const AppDoc = z.object({
   updated: nullable,
   /** 사용자가 승인해야 바뀌는 글인가 (.agents/rules/development.md의 목록) */
   locked: z.boolean(),
+  /** 잠금이 바뀌었지만 도는 앱의 목록은 아직 전과 같다: 앱 안 에이전트에게는 앱이 새 버전을 받은 뒤 적용된다 */
+  lockLater: z.boolean().optional(),
   /** 고위험 영역의 글인가: 고치면 합치기 전 브리핑을 본다 (서버 highRisk.ts) */
   highRisk: z.boolean(),
   /** 명세와 목표만 */

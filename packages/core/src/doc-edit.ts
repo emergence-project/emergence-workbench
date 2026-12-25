@@ -331,15 +331,17 @@ export function applyPatches(text: string, patches: readonly { find: string; put
 // ---------- 글마다의 잠금 ----------
 /** 앱 문서의 「잠금」 스위치로 하나씩 잠근 글이 모이는 묶음의 설명 (.agents/rules/development.md는 영어다) */
 export const LOCKED_ONE_BY_ONE = 'Texts the user locked one by one on the app docs screen'
-/** 누를 수 없는 까닭: 목록을 읽지 못함 · 코드에 고정된 글 · 폴더째 잠긴 글(folder) */
-export interface DocLock { on: boolean; why?: 'unread' | 'fixed' | 'folder'; folder?: string }
+/** 누를 수 없는 까닭: 목록을 읽지 못함 · 코드에 고정된 글 · 폴더째 잠긴 글(folder) · 목록과 묻기 규칙에 그 글 하나로 적을 수 없는 파일 이름 */
+export interface DocLock { on: boolean; why?: 'unread' | 'fixed' | 'folder' | 'name'; folder?: string }
+/** 묻기 규칙이 다른 글까지 가리키는 말로 읽는 글자 */
+const PATTERN = /[*?[\]{}()!#]/
 /** 글 하나의 잠금과, 스위치를 누를 수 있는가. locks = 잠긴 글 목록의 경로 (읽지 못했으면 null이고 잠긴 것으로 본다) */
 export function lockOf(path: string, locks: readonly string[] | null): DocLock {
   if (!locks) return { on: true, why: 'unread' }
   const at = foldPath(path), folder = locks.find((x) => x.endsWith('/') && at.startsWith(foldPath(x)))
   if (folder) return { on: true, why: 'folder', folder }
   const on = locks.some((x) => foldPath(x) === at)
-  return FIXED_PROTECTED.some((x) => foldPath(x) === at) ? { on, why: 'fixed' } : { on }
+  return FIXED_PROTECTED.some((x) => foldPath(x) === at) ? { on, why: 'fixed' } : PATTERN.test(path) || !okProtectedPath(path) ? { on, why: 'name' } : { on }
 }
 const lockRow = (g: { ko: string; paths: readonly string[] }) => `  - ${g.ko}: ${g.paths.map((x) => `\`${x}\``).join(', ')}`
 /** 목록에 글 하나를 넣거나 뺀 글. 한 줄만 바뀌고 다른 줄은 바이트까지 그대로다. 이미 그러면 받은 글 그대로다. 목록의 꼴이 이상하거나 스위치로 바꿀 수 없는 글이면 던진다 */
@@ -347,7 +349,6 @@ export function setLocked(md: string, path: string, on: boolean): string {
   const groups = protectedGroups(md), was = groups.flatMap((g) => g.paths), now = lockOf(path, was)
   if (now.why) throw new Error(`스위치로 바꿀 수 없는 글입니다: ${now.folder ?? path}`)
   if (now.on === on) return md
-  if (on && !okProtectedPath(path)) throw new Error(`목록에 적을 수 없는 경로입니다: ${path}`)
   const at = on ? groups.findIndex((g) => g.ko === LOCKED_ONE_BY_ONE) : groups.findIndex((g) => g.paths.some((x) => foldPath(x) === foldPath(path)))
   const lines = md.split('\n'), old = groups[at] ?? groups.at(-1)!, i = lines.indexOf(lockRow(old))
   if (i < 0 || lines.lastIndexOf(lockRow(old)) !== i) throw new Error('잠긴 글 목록에서 고칠 줄을 찾지 못했습니다')
@@ -374,6 +375,8 @@ export function lockSettings(json: string, was: string, now: string): string {
   const put = (text: string, parent: unknown, key: string, made: (now: readonly string[], was: readonly string[], current: readonly string[]) => string[]): string => {
     const list = under(parent, key)
     if (!parent || typeof parent !== 'object' || !Array.isArray(list) || !list.every((x) => typeof x === 'string')) throw new Error(`.claude/settings.json의 ${key} 값을 읽지 못했습니다`)
+    // 이미 어긋난 설정을 여기서 맞추면 누르지 않은 줄까지 바뀐다
+    if (made(before, before, list).join('\n') !== list.join('\n')) throw new Error(`.claude/settings.json의 ${key}가 잠긴 글 목록과 이미 달라 바꾸지 않았습니다`)
     const next = made(after, before, list)
     Reflect.set(parent, key, next)
     return jsonList(text, key, next)

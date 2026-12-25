@@ -131,8 +131,10 @@ code:
 - **「잠금」 스위치**는 글의 「정보」에 있고, 글 하나를 잠그거나 풉니다. 앱 소개의 글에도 있습니다.
   - 누르면 앱이 잠긴 글 목록에 그 글을 넣거나 빼는 PR을 엽니다. 목록은 한 줄만 바뀝니다. 목록에서 만드는 Claude Code 설정(`.claude/settings.json`)도 함께 맞춥니다.
   - 잠그는 PR은 검사가 통과하면 자동으로 합쳐집니다. 푸는 PR은 앱이 합치지 않습니다. 사용자가 GitHub에서 직접 합칩니다.
-  - 합쳐질 때까지 스위치는 그대로이고 「바뀌는 중」이 보입니다. 막히면 이유와 「다시 시도」가 보입니다. 다시 시도하면 앞의 PR을 닫고 지금의 목록에서 새로 엽니다.
-  - 앱의 코드에 고정된 글과 폴더째 잠긴 글은 누를 수 없고, 이유가 옆에 있습니다.
+  - 합쳐질 때까지 스위치는 그대로이고 「바뀌는 중」이 보입니다. 풀기가 GitHub의 합치기를 기다리는 동안에는 글을 열 때마다 그 PR을 한 번 봅니다. 막히면 이유와 「다시 시도」가 보입니다. 다시 시도하면 앞의 PR을 닫고 지금의 목록에서 새로 엽니다.
+  - 스위치는 main의 목록을 따르고, 앱 안 에이전트는 도는 앱 버전의 목록을 따릅니다. 한 글에서 둘이 다르면, 앱이 새 버전을 받은 뒤 적용된다는 줄이 스위치 옆에 보입니다.
+  - `.claude/settings.json`이 이미 목록과 다르면 PR을 열지 않고 이유를 보입니다.
+  - 앱의 코드에 고정된 글과 폴더째 잠긴 글, 파일 이름에 특수한 글자가 있는 글은 누를 수 없고, 이유가 옆에 있습니다.
   - 화면의 사용자만 누를 수 있습니다. 에이전트의 요청은 서버가 거절합니다.
 - GitHub에 닿지 않으면 마지막으로 받은 글을 보이고, 까닭과 받은 때와 「다시 시도」를 함께 보입니다.
 ### 목적
@@ -268,8 +270,10 @@ code:
 - **The Lock switch** is in the Info of a document and locks or unlocks that one document. Documents of About this app have it too.
   - Pressing it opens a pull request that adds the document to the locked list or removes it. One line of the list changes. The Claude Code settings made from the list (`.claude/settings.json`) are updated with it.
   - A pull request that locks is merged by itself when the checks pass. The app does not merge a pull request that unlocks. The user merges it on GitHub.
-  - Until the merge the switch stays as it is and shows Changing. When it is blocked, the reason and Try again are shown. Try again closes the earlier pull request and opens a new one from the list as it is now.
-  - Documents fixed in the code of the app and documents in a locked folder cannot be switched, and the reason is next to the switch.
+  - Until the merge the switch stays as it is and shows Changing. While an unlock waits for the merge on GitHub, opening the document checks the pull request once. When it is blocked, the reason and Try again are shown. Try again closes the earlier pull request and opens a new one from the list as it is now.
+  - The switch follows the list on main. Agents in the app follow the list of the running app version. While the two differ for a document, a line next to the switch says that the change applies after the app gets the new version.
+  - If `.claude/settings.json` already differs from the list, the app opens no pull request and shows the reason.
+  - Documents fixed in the code of the app, documents in a locked folder and documents with a special character in the file name cannot be switched, and the reason is next to the switch.
   - Only the user can press it, on the screen. The server refuses requests from agents.
 - When GitHub cannot be reached, the screen shows the documents received last, with the reason, the time they were received and Try again.
 ### Purpose

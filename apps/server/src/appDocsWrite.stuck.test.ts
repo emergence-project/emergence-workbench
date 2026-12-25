@@ -4,7 +4,7 @@ import path from 'node:path'
 import { askRules, denyWritePaths, FIXED_PROTECTED, protectedPaths } from '@rw/core'
 import { AppDocWrite } from '@rw/core/contract/appDocs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { guardDocs } from './appDocsJob.js'
+import { digest, guardDocs, UNLOCKED_TITLE } from './appDocsJob.js'
 import { DAY, fixture, GOAL, RULES, SPEC, type Fixture } from './appDocsWrite.fixture.js'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -208,6 +208,7 @@ describe('글마다의 「잠금」 스위치 (12/25)', () => {
   const settings = (paths: string[]) => `${JSON.stringify({ permissions: { ask: askRules(paths) }, sandbox: { enabled: true, filesystem: { denyWrite: denyWritePaths(paths, [], []) } } }, null, 2)}\n`
   const ROW = '  - Texts the user locked one by one on the app docs screen: '
   beforeEach(() => { f.clean(); f = fixture({ [RULES]: list, [JSON_FILE]: settings(protectedPaths(list)), [FORM]: '# 답\n' }); a = f.start() })
+  const titleOfLock = (did: 'lock' | 'unlock') => `앱 문서: 「기록」 ${did === 'lock' ? '잠금' : UNLOCKED_TITLE}`
   const press = (p: string, on: boolean) => a.writer.do({ op: 'lock', path: p, on })
   const locks = async () => (await a.docs.list()).locks!
   const diff = (branch: string, file: string) => f.g(f.origin, 'diff', '-U0', `main...${branch}`, '--', file).split('\n').filter((l) => /^[-+](?![-+]{2})/.test(l))
@@ -316,5 +317,56 @@ describe('글마다의 「잠금」 스위치 (12/25)', () => {
     f.put(dir, RULES, list.replace(`, \`${FORM}\``, '')); f.g(dir, 'commit', '-qam', 'x'); f.g(dir, 'push', '-q', 'origin', `HEAD:${f.st.prs[0]!.branch}`)
     f.st.checks = 'SUCCESS'; await settle()
     expect((await writes())[0]!.state).toBe('briefing'); expect(f.st.prs[0]!.state).toBe('open')
+  })
+  it('적어 둔 기록이 브랜치와 같아도, main에서 다시 만든 두 글과 다르면 저절로 합치지 않는다. 고위험으로 보이지 않아도 견준다', async () => {
+    for (const [at, change] of [['목록', { [RULES]: 'keep this line' }], ['설정', { [JSON_FILE]: '"enabled": true' }], ['다른 글', { [NOTE]: '# 기록' }]] as const) for (const risky of [true, false]) {
+      f.clean(); f = fixture({ [RULES]: list, [JSON_FILE]: settings(protectedPaths(list)), [FORM]: '# 답\n' }); a = f.start()
+      f.st.checks = 'PENDING'
+      const w = (await press(TODAY, true)).write!, dir = `${f.base}/${w.id}`
+      await settle(); await a.writer.idle()
+      const store: { jobs: { files: Record<string, { before: string; after: string }>; pushed: string }[] } = JSON.parse(fs.readFileSync(path.join(f.config, FILE), 'utf8')), job = store.jobs[0]!
+      for (const [p, from] of Object.entries(change)) {
+        const before = fs.readFileSync(path.join(dir, p), 'utf8'), after = before.replace(from, `${from} `)
+        expect(after, at).not.toBe(before)
+        f.put(dir, p, after); job.files[p] = { before: job.files[p]?.before ?? before, after }
+      }
+      job.pushed = digest(job as unknown as Parameters<typeof digest>[0])
+      f.g(dir, 'commit', '-qam', 'x'); f.g(dir, 'push', '-q', 'origin', `HEAD:${f.st.prs[0]!.branch}`)
+      f.put(f.config, FILE, JSON.stringify(store)); a = f.start()
+      if (!risky) vi.spyOn(f.work, 'risk').mockResolvedValue(undefined)
+      f.st.checks = 'SUCCESS'; await settle(); await settle()
+      expect((await writes())[0]!.state, at).toBe('briefing'); expect(f.st.prs[0]!.state, at).toBe('open')
+    }
+  }, 120_000)
+  it('풀기를 기다리는 사이 글을 다시 열면 GitHub를 한 번 보고, 합쳤으면 끝낸다. 잇따라 열면 묻지 않는다', async () => {
+    const { id } = (await press(FORM, false)).write!, look = () => a.writer.choose({ id, act: 'retry' })
+    await settle(); await settle()
+    f.st.later += 40 * 60_000
+    const before = f.st.calls.length
+    expect((await look()).write).toMatchObject({ id, state: 'briefing' })
+    const once = f.st.calls.length; expect(once).toBeGreaterThan(before)
+    await look(); await a.writer.idle(); expect(f.st.calls).toHaveLength(once); expect(f.st.prs).toHaveLength(1)
+    const pr = f.st.prs[0]!
+    await f.work.merge(`${f.base}/${id}`, pr.branch, { riskOk: f.g(f.origin, 'rev-parse', pr.branch).trim() })
+    f.st.later += 60_000
+    expect((await look()).write).toMatchObject({ state: 'merged' }); await settle()
+    expect(await locks()).not.toContain(FORM)
+  })
+  it('일의 기록이 없어도 푸는 PR은 제목으로 알아보고 앱이 합치지 않는다', async () => {
+    const merge = vi.fn(async () => ({ number: 1, sha: 'a' })), pr = (branch: string, title: string) => ({ branch, title, number: 1, url: '', draft: false, updated: '', files: [] })
+    const guard = guardDocs({ ...f.work, merge, openPrs: async () => [pr('a', titleOfLock('unlock')), pr('b', titleOfLock('lock')), pr('c', '잠금을 풂')] }, async () => null, () => undefined)
+    await expect(guard.merge('', 'a', { riskOk: 'x' })).rejects.toThrow('GitHub에서 합칩니다')
+    await guard.merge('', 'b'); await guard.merge('', 'c'); expect(merge).toHaveBeenCalledTimes(2)
+  })
+  it('설정이 목록과 이미 다르면 다른 줄을 맞추지 않고, 올리지 않은 채 까닭을 알린다', async () => {
+    f.mainChanged(JSON_FILE, settings(protectedPaths(list).filter((p) => p !== FORM)))
+    await press(NOTE, true); await settle()
+    expect((await writes())[0]).toMatchObject({ state: 'blocked', error: expect.stringContaining('이미 달라') }); expect(f.st.prs).toEqual([])
+  })
+  it('main과 도는 앱의 목록이 다른 글만 알린다', async () => {
+    const later = async () => (await a.docs.list()).docs.filter((d) => d.lockLater).map((d) => d.path)
+    expect(await later()).toEqual([])
+    f.st.running = [...protectedPaths(list).filter((p) => p !== FORM), NOTE]
+    expect((await later()).sort()).toEqual([FORM, NOTE].sort())
   })
 })

@@ -130,7 +130,7 @@ export interface AppDocsReader {
 }
 
 /** root = 앱 저장소(내려받은 앱은 앱 폴더), work = 앱이 도는 폴더와 따로 둔 작업 폴더(registry.workFolder), chats = 앱 고치기 대화의 작업 폴더들이 있는 곳, gh = 열린 PR을 읽는 길 (없으면 PR을 읽지 않는다) */
-export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pending }: { root: string; admin: boolean; work?: () => string | undefined; chats?: string; gh?: RepoGh; now?: () => number; pending?: PendingDocs }): AppDocsReader {
+export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pending, running }: { root: string; admin: boolean; work?: () => string | undefined; chats?: string; gh?: RepoGh; now?: () => number; pending?: PendingDocs; /** 도는 앱의 잠긴 글 목록 (protectedList.ts readProtectedList). 앱 안 에이전트는 이것으로 막는다 */ running?: () => readonly string[] | null }): AppDocsReader {
   let main: Promise<Main> | undefined, mainAt = '', rereadAt = Infinity
 
   /** 이 폴더가 앱 저장소의 맨 위일 때만 git을 쓴다: 앱을 푼 곳이 우연히 남의 저장소 안이면 그 저장소를 읽지 않는다 */
@@ -369,7 +369,8 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
     const seen = await seenOf(p, text, updated), saved = pending?.saved(p) ?? null
     return saved === null || seen.approvedText === null ? seen : { ...seen, approvedText: saved }
   }
-  const lockedIn = (m: Main, p: string) => (m.locks ? isProtected(p, m.locks) : true)
+  const lockedBy = (locks: readonly string[] | null, p: string) => (locks ? isProtected(p, locks) : true)
+  const lockedIn = (m: Main, p: string) => lockedBy(m.locks, p)
   /** 관리자 앱이 아니면 앱 소개만 */
   const open = (p: string) => admin || isAbout(p)
 
@@ -404,10 +405,11 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
       }
       await freshPrs()
       const linked = admin ? linkSpecPrs<SpecPr>([...openPrs(m), ...m.merged], [...m.blobs.keys()].filter((p) => p.startsWith('.agents/specs/') && isSpecOrGoal(p)), m.texts) : []
-      const found = await drafts(m), held = await copies(m)
+      const found = await drafts(m), held = await copies(m), applied = running && { locks: running() }
       const docs = await Promise.all([...m.texts].filter(([p]) => open(p)).map(async ([p, main]) => {
         const text = shown(p, main), seen = text === main || !isSpecOrGoal(p) ? m.seen.get(p) : await seenNow(p, text, m.updated.get(p) ?? null), marks = admin ? pending?.marks(p) : undefined, pressed = m.pressed(p)
-        return docOf(p, text, { updated: m.updated.get(p) ?? null, locked: lockedIn(m, p), prs: linked, locks: m.locks, branches: branchesOf(held.get(p) ?? [], text), pressed: pressed && { ...pressed, ...marks?.pressed }, opened: marks?.opened ?? null, judged: judgedOf(m, p), ...(seen && { seen }) })
+        const locked = lockedIn(m, p), lockLater = !!applied && admin && lockedBy(applied.locks, p) !== locked
+        return { ...docOf(p, text, { updated: m.updated.get(p) ?? null, locked, prs: linked, locks: m.locks, branches: branchesOf(held.get(p) ?? [], text), pressed: pressed && { ...pressed, ...marks?.pressed }, opened: marks?.opened ?? null, judged: judgedOf(m, p), ...(seen && { seen }) }), ...(lockLater && { lockLater }) }
       }))
       // 같은 초안이 여러 곳에 있으면 한 줄로 모은다: 믿는 PR의 글(다른 컴퓨터에서도 같다)이 먼저다. 남의 PR은 모으지 않는다
       const rows = new Map<string, AppDraft>()
