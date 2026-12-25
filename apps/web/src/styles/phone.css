@@ -171,6 +171,9 @@
   /* 주제 · 노트 카드: 정한 폭(184px)은 폰에서 한 줄에 하나만 들어가 오른쪽 절반이 빈다. 두 단으로 나눠 쓴다 */
   .kc-grid, .landing .kc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
   .kc-grid > .kc, .kc-grid > .doc-card, .kc-grid > .kc-new, .kc-grid > .kc-new-split, .landing .kc-grid > .kc, .landing .kc-grid > .doc-card, .landing .kc-grid > .kc-new { width: 100%; }
+  /* 라이브러리 첫 화면의 최근 카드: 한 단이면 더하기 카드가 위젯 높이를 다 차지해 카드가 하나도 안 보였다. 더하기는 낮은 한 줄, 카드는 두 단으로 */
+  .lh-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; }
+  .lh-cards > .lh-add.as-card { grid-column: 1 / -1; min-height: 0; }
 }
 
 /* ＋ 메모 (phone/PhoneMemo.tsx): 아래 탭 바 바로 위 오른쪽에 떠 있는 버튼(탭 바 안에 둔다), 누르면 시트. 승인 · 판정 단추가 있는 화면에는 띄우지 않는다(memoFloats) */
