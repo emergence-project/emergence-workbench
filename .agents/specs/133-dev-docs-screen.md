@@ -31,6 +31,24 @@ summary: "앱의 목표 · 명세 · 지침 · 할 일을 한 화면에서 읽�
 - 6a: `app-guide/`를 `.agents/`에 합치기. 6b: 공통 규칙. 6c: 양식과 이름. 6d: 사용 안내 옮기기.
 - 1차 확인: 모두 합친 뒤 이 명세와 만든 앱을 견준다(8).
 
+조각마다의 이름과 합친 PR이다. 커밋이 조각을 적지 않은 PR도 앱이 이 줄로 「진행」에 잇는다.
+
+- PR 0(글만 고친 PR의 검사): #1572
+- PR 1(목차를 파일에서 읽기): #1574
+- PR 2a(앱 문서 화면에서 읽기): #1579
+- PR 2b(문서 홈과 개발 현황): #1581
+- PR 3(에이전트가 실제로 받는 글): #1577
+- PR 4(명세를 맡고 넘기기): #1576
+- PR 4(명세를 맡고 넘기기): #1580
+- PR 5(고치기 · 승인 · 답): #1594
+- PR 2c(완료의 확인)
+- PR 6a(지침을 한 벌로): #1583
+- PR 6b(공통 규칙)
+- PR 6c(양식과 이름): #1588
+- PR 6c(양식과 이름): #1591
+- PR 6d(사용 안내 옮기기)
+- PR 7(확인한 명세를 구현까지 잇기)
+
 1. 목록을 파일에서 만들기
    - 지금은 절을 하나 더할 때마다 쪽 파일(`apps/web/src/about/*.tsx`)을 한국어 · 영어로 고쳐야 한다. 이 손질을 없앤다.
    - 여러 글에 걸친 값은 `docs/about/index.yaml` 한 곳에 둔다: 쪽의 이름 · 차례 · 한 줄 설명, 탭마다의 한 줄 설명, 파일 이름을 함께 보일 폴더, 영역의 이름과 차례. 글의 제목은 여기에 적지 않는다. 폴더에 새로 넣은 파일은 이 파일을 고치지 않아도 그 쪽의 끝에 나타난다.
@@ -279,7 +297,7 @@ summary: "앱의 목표 · 명세 · 지침 · 할 일을 한 화면에서 읽�
 - PR 6b: 보호 `AGENTS.md` · `.agents/rules/` · `.agents/goals/archive/2026-12-10-guide-harness.md`(개인 규칙에 관한 한 줄). 자리: `apps/server/src/agentRules.ts` · `apps/server/src/agentRules.test.ts` · `apps/server/src/agentStatus.ts` · `apps/server/src/routes/commonRules.ts` · `apps/server/src/mcp.ts` · `docs/about/settings/common-rules.md` · 개인 저장소의 `all.md`(지움) · `research.md`(머리말만 남김).
 - PR 6c: 고위험 · 보호 `.github/pull_request_template.md` · `.agents/rules/development.md`(목록에 양식을 더함). 보호 새 `.agents/forms.md` · `.agents/README.md` · `.agents/specs/README.md` · `.agents/skills/rw-pr/SKILL.md` · `.agents/skills/rw-feedback/SKILL.md` · `.claude/settings.json`. 자리: `docs/names.yaml` · `apps/server/src/centralBrief.ts` · `apps/server/src/taskFormat2.ts` · `apps/web/src/WorkNote.tsx` · `apps/web/src/FeedbackConversation.tsx` · `apps/web/src/TaskHandOver.tsx` · `apps/web/src/TaskReport.tsx` · `docs/agent-delegated-work.md` · `docs/repo-format.md`.
 - PR 6d: 고위험 · 보호 `.github/workflows/desktop.yml` · `.github/workflows/ci.yml` · `scripts/ci/release-gate.mjs`. 고위험 `apps/server/src/appWorktree.ts`(CI를 돌릴 경로). 보호 `.agents/reference/release-contract.md`. 자리: `README.md` · `scripts/install.sh` · `scripts/mcp.mjs` · `scripts/service.sh` · `apps/server/src/mcp.ts` · `apps/server/src/apiIndex.test.ts` · `apps/web/src/AppUpdate.tsx` · `docs/rules/registry.json`와 사용 안내를 가리키는 소개 글. 이미 낸 릴리스의 글이 옛 주소를 가리키므로, 옛 자리에는 새 자리를 가리키는 한 줄 글을 남긴다.
-- PR 7: 고위험 `packages/core/src/spec-doc.mjs` · `packages/core/src/spec-doc.d.mts` · `apps/server/src/appDocsDone.test.ts`. 보호 `.agents/specs/README.md`(「판단」 칸). 자리: 명세 화면 · 문서 홈 · `apps/web/src/NoticeBell.tsx` · `apps/web/src/myTurn.ts` · `apps/server/src/centralBrief.ts`.
+- PR 7: 고위험 `packages/core/src/spec-doc.mjs` · `packages/core/src/spec-doc.d.mts` · `apps/server/src/appDocsDone.test.ts` · `apps/server/src/appDocsJob.ts` · `apps/server/src/appDocsWrite.ts` · `apps/server/src/highRisk.ts` · `apps/server/src/highRisk.test.ts` · 새 `packages/core/src/spec-progress.mjs` · `packages/core/src/spec-progress.d.mts` · `apps/server/src/appDocsCourse.test.ts`. 보호 `.agents/specs/README.md`(「판단」 칸 · 「해 보기」의 꼴). 자리: 명세 화면 · 문서 홈 · `apps/web/src/NoticeBell.tsx` · `apps/web/src/myTurn.ts` · `apps/server/src/centralBrief.ts`.
 - 고위험인 PR(0 · 2b · 4 · 5 · 2c · 6a · 6c · 6d · 7)은 독립 검토와 브리핑 뒤에 합친다. 다른 PR도 이 파일들을 넘어 고위험 · 보호 파일을 고쳐야 하면 멈추고 묻는다.
 - 열린 PR #1539(명세 130)의 한 단위도 `apps/server/src/appWorktree.ts`를 고친다. PR 0 · 4 · 6a · 6d를 시작할 때 그 단위가 진행 중인지 먼저 본다.
 
@@ -328,7 +346,8 @@ summary: "앱의 목표 · 명세 · 지침 · 할 일을 한 화면에서 읽�
 - 남은 위험: 앱 밖에서 여는 PR이나 GitHub에서 고친 제목 · 설명이 앱의 제목과 누른 기록을 흉내 내면 앱이 막지 못한다. 앱 안의 `app_submit`만 거절한다.
 - 공통 규칙의 본문이 비고 머리말만 있을 때 앱이 어떻게 읽는지, 설정의 저장이 빈 본문을 거절하는 것을 어떻게 풀지는 PR 6을 시작할 때 확인한다.
 
-**다음 명세로.** 1차를 만들며 나온 것을 여기에 한 줄씩 모은다. 지금은 없다.
+**다음 명세로.** 1차를 만들며 나온 것을 여기에 한 줄씩 모은다.
+- 「앱에서 정한 말이 글에서 빠짐」을 지우는 단추. 지금은 사용자가 그 판단을 다시 정해야 알림이 사라진다(PR 7의 검토에서 나옴).
 
 **승인.** 2026-12-24 「승인, 셋까지 나란히 진행해줘」. 조각을 셋까지 나란히 만든다. 고위험 조각은 그때마다 브리핑하고 합치기를 허락받는다.
 
@@ -339,3 +358,12 @@ summary: "앱의 목표 · 명세 · 지침 · 할 일을 한 화면에서 읽�
 고침: 2026-12-25 · 에이전트가 글에 적은 `확인: … 맞음`은 누가 적었는지 가리지 않고 센다. 스스로 적어도 막지 못하고 믿음에 맡긴다 · 앱 밖에서 만든 일이면 같은 에이전트인지 앱이 알 수 없다. 사용자 확인만 앱에서 누른 기록으로 가린다
 고침: 2026-12-25 · 「확인함」 · 「아님」은 맡은 대화의 PR이 있어도 그 브랜치에 더하지 않고 늘 앱의 PR로 보낸다 · 누른 기록은 앱이 연 PR의 커밋에 남아야 센다
 고침: 2026-12-25 · 확인만 하는 대화는 「같은 커밋에 한 번」이 아니라 같은 글(조건 · 근거 · PR)에 한 번 연다 (C48의 시험도 이것을 본다) · main의 커밋은 이 명세와 관계없이 자주 바뀌어, 커밋마다 열면 같은 것을 거듭 확인한다
+고침: 2026-12-25 · 「진행」의 단위는 `- PR 1: 이름`이나 `- PR 1(이름)` 꼴만 읽는다. `PR 1 이름` · `PR 1. 이름`으로 적은 옛 명세 26 · 58 · 91은 PR이 없는 단위가 「기다림」으로 보이지 않고, 그 글은 고치지 않는다 · 단위를 말하기만 하는 줄을 단위로 읽지 않으려는 것이다
+고침: 2026-12-25 · 「다르게 정하기」도 「확인함」처럼 늘 앱의 PR로 보내고 맡은 대화에는 알리기만 한다. 앱의 기록과 맞지 않는 「바꿈」은 사용자의 말로 보이지 않는다 · 에이전트도 그 줄을 적을 수 있다
+고침: 2026-12-25 · PR 7이 고치는 고위험 파일에 `appDocsJob.ts` · `appDocsWrite.ts` · `highRisk.ts` · `highRisk.test.ts` · `spec-progress.mjs` · `spec-progress.d.mts`를 더 적음. 2026-12-25 물음 「확인한 명세를 구현까지 잇기가 중요한 파일을 더 고친 것을 허락할까요?」에 사용자가 「허락」으로 답함 · 독립 검토의 지적을 고치며 늘었다
+고침: 2026-12-25 · PR 7이 고치는 고위험 파일에 `appDocsCourse.test.ts`를 더 적음. 2026-12-25 사용자가 「2,6허락할게」로 허락함(6이 이 파일이다) · 재검토의 지적으로 이 시험을 고위험 목록에 넣었다
+고침: 2026-12-25 · 「사용자가 바꾼 판단」의 기록은 사용자가 화면에서 글을 저장한 때만 만든다. 에이전트가 낸 글이 `바꿈:` 줄을 더하거나 옮기거나 지우면 승인하지 않는다. 앱에서 정한 말이 글에서 빠지면 알리고, 사용자가 되돌린 것은 거둔 것으로 적는다 · 말로 맡긴 글이 기록 없는 `바꿈:` 줄을 다른 판단 아래로 옮기면 사용자의 기록이 되었다
+고침: 2026-12-25 · 합친 PR의 커밋 본문은 그 PR이 명세 파일을 고쳤거나 명세의 단위 줄에 번호가 적혔을 때만 「진행」의 근거로 쓰고, 아니면 제목만 본다. 이 명세를 말하지 않고 다른 명세 파일을 새로 더한 PR은 뺀다 · 앞 PR의 줄이 뭉친 커밋에 실려 다른 PR이 이어졌다. 명세 파일을 고치지 않고 본문에만 단위를 적은 옛 PR(명세 91 · 131 · 132 등)도 이어지지 않는다
+고침: 2026-12-25 · 「바꿈」은 마지막 기록과만 견준다. 사용자가 자기가 정한 판단의 글을 고쳐 저장하면 새 글로 다시 적고, 되돌려 되살아난 말은 바로 앞의 기록일 때만 다시 적는다. 기록이 없던 말에는 적지 않는다 · 사용자가 거둔 말을 에이전트가 똑같이 다시 적으면 사용자의 말이 되었다
+고침: 2026-12-25 · 합친 PR은 제목의 명세와 단위가 본문의 `명세:` 줄보다 먼저다. 다른 명세를 새로 더한 PR을 빼는 것은 합친 PR에만 한다 · 열린 PR이 있는데 완료로 보일 수 있었다
+고침: 2026-12-25 · 보관한 명세 131의 PR 4는 합친 커밋에 `Work spec 131, PR 4`로 적혀 읽지 못한다. 고치지 않는다 · 끝난 명세의 옛 글이다

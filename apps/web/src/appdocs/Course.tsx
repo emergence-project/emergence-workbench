@@ -1,0 +1,111 @@
+import { useState } from 'react'
+import { asksWhole, branchAsks, changeJudgment, progressNow, specAsks, splitFront, writtenUnits, type ProgressNow, type SpecDoc, type SpecJudgment, type SpecQuestion } from '@rw/core'
+import type { AppDocCourse, AppDocSource, SpecClaim } from '../api'
+import { flash } from '../flash'
+import { isoDay, monthDay } from '../format'
+import { t } from '../i18n'
+import { Button, TextButton } from '../parts/Button'
+import { ListArea } from '../parts/ListArea'
+import { Tag } from '../parts/Tag'
+import { go, href } from '../router'
+import { Sec, sourceName } from './docParts'
+import type { DocsModel } from './model'
+import { linkedPath } from './text'
+import { askRoute } from './turns'
+import { PublicNote, useSend, type Compare } from './write'
+
+/**
+ * 승인한 명세가 구현까지 가는 동안의 것 (명세 133 PR 7, C16 · C50): 답할 「정할 것」, 「진행」, 「에이전트가 정한 것」. 「내가 읽을 것」 위에 선다.
+ * 줄은 모두 서버가 PR과 글에서 읽은 것이다 (core spec-progress.mjs). 합친 수는 이 화면에만 보인다.
+ */
+export interface CourseFile { text: string | null; hash: string | null }
+
+/** 이 명세의 답하지 않은 물음: main의 것과, 맡은 브랜치에만 있는 것. 내 차례가 세는 것과 같다 (turns.ts) */
+export const courseAsks = (spec: SpecDoc, course: AppDocCourse): { id: string; q: SpecQuestion; pr: number | null }[] => [
+  ...branchAsks(spec, course.branches),
+  ...specAsks(spec).map((x) => ({ ...x, pr: null })),
+]
+const plainAsks = (asks: ReturnType<typeof courseAsks>) => asks.map((x) => ({ text: x.q.text, pr: x.pr }))
+/** 「진행」의 줄. 맡은 대화가 사용자를 기다리거나 그 단위 · 그 PR의 물음에 답하지 않았으면 「내 답을 기다림」. 구현 중인 줄의 것이 아닌 물음은 머리에 한 번 보인다 (asksWhole) */
+export function courseRows(spec: SpecDoc, course: AppDocCourse, held: readonly SpecClaim[]): ProgressNow[] {
+  const waiting = new Set(held.flatMap((c) => (c.holder.kind === 'chat' && c.holder.state === 'waiting' ? [c.pr] : [])))
+  return progressNow(course.units, { waiting, asks: plainAsks(courseAsks(spec, course)) })
+}
+
+const STATE: Record<ProgressNow['state'], { dot: string; name: string }> = {
+  wait: { dot: 'none', name: t('기다림', 'Waiting') },
+  open: { dot: 'in-progress', name: t('구현 중', 'In progress') },
+  turn: { dot: 'blocked', name: t('내 답을 기다림', 'Waiting for your answer') },
+  merged: { dot: 'solved', name: t('합침', 'Merged') },
+}
+
+export function Course({ model, path, spec, course, held, repo, file, onCompare }: { model: DocsModel; path: string; spec: SpecDoc; course: AppDocCourse; held: SpecClaim[]; repo: string | undefined; file: CourseFile; onCompare(c: Compare): void }) {
+  const asks = courseAsks(spec, course), rows = courseRows(spec, course, held), merged = rows.filter((r) => r.state === 'merged').length
+  // 단위를 적지 않았거나 글에 없는 단위를 적은 PR이 있으면 기다리는 단위를 이미 하고 있거나 끝냈을 수 있다. 짐작하지 않고 알린다
+  const written = file.text === null ? null : new Set(writtenUnits(file.text).map((u) => u.id))
+  const unsure = rows.some((r) => r.pr !== null && (written ? !r.units.some((u) => written.has(u)) : !r.units.length)) && rows.some((r) => r.state === 'wait')
+  const judged = [...course.judgments.map((j) => ({ j, source: undefined })), ...course.branches.flatMap((b) => b.judgments.map((j) => ({ j, source: b.source })))]
+  const way = model.way(path, spec), can = !!way && way.way !== 'read' && file.text !== null && file.hash !== null
+  const chat = held.some((c) => c.holder.kind === 'chat' && !c.holder.machine)
+  return <>
+    {asks.length > 0 && <Sec ui="명세의 정할 것" name={<><span className="turn-dot" aria-hidden /> {t('정할 것', 'To decide')}</>} n={asks.length}>
+      <ul className="info-list ad-lines">{asks.map(({ id, q }) => <li key={id}><button className="info-row" data-ui="명세의 물음" data-ui-item={q.text} onClick={() => go(askRoute(id))}>
+        <span className="now-text"><span className="ad-line-title">{q.text}</span></span><span className="muted info-row-meta">{t('답하기 ›', 'Answer ›')}</span></button></li>)}</ul>
+    </Sec>}
+    {rows.length > 0 && <section className="info-sec" data-ui="진행"><h2>{t('진행', 'Progress')} <span className="muted" data-ui="합친 수" title={t('합친 PR / 모두', 'Merged pull requests / all')}>{merged}/{rows.length}</span>
+      {asksWhole(course.units, plainAsks(asks)) && <span className="muted" data-ui="진행의 내 답을 기다림" title={t('구현 중인 PR의 것이 아닌 「정할 것」에 답하지 않았습니다', 'A question that belongs to no pull request in progress has no answer yet')}><span className="turn-dot" aria-hidden /> {STATE.turn.name}</span>}
+      {course.branches.map((b) => b.changed === null ? <Tag key={b.source.id} caution data-ui="견주지 못한 칸" title={t('맡은 브랜치가 갈라진 때의 글을 읽지 못해, 바뀐 칸이 있는지 모릅니다.', 'The text this branch started from could not be read, so it is not known whether a section changed.')}>{`${t('바뀐 칸', 'Changed in')} #${b.pr}: ${t('견주지 못함', 'not compared')}`}</Tag> : b.changed.length > 0 && <Tag key={b.source.id} caution data-ui="합치기 전에 바뀐 칸" title={t('맡은 브랜치가 승인한 칸이나 이미 있던 물음 · 판단을 바꿨습니다. 아직 합치지 않았습니다.', 'The branch working on this spec changed an approved section, or a question or decision that was already there. It is not merged yet.')}>{`${t('바뀐 칸', 'Changed in')} #${b.pr}: ${b.changed.join(' · ')}`}</Tag>)}</h2>
+      <ul className="info-list ad-lines">{rows.map((r) => <Unit key={r.pr ?? r.units.join()} r={r} repo={repo} />)}</ul>
+      {unsure && <p className="muted ad-public" data-ui="단위를 모르는 PR">{t('단위를 적지 않았거나 이 명세에 없는 단위를 적은 PR이 있습니다. 「기다림」인 단위를 이미 하고 있거나 끝냈을 수 있습니다.', 'Some pull requests name no unit, or a unit that is not in this spec. A unit shown as waiting may already be in progress or done.')}</p>}
+    </section>}
+    {(judged.length > 0 || course.lost.length > 0) && <Sec ui="에이전트가 정한 것" name={t('에이전트가 정한 것', 'Decided by agents')} n={judged.length}>
+      <ul className="info-list ad-lines">{judged.map(({ j, source }) => <Judged key={`${source?.id ?? ''}#${j.id}`} model={model} path={path} j={j} source={source} file={can && !source ? file : null} chat={chat} onCompare={onCompare} />)}</ul>
+      {course.lost.length > 0 && <p className="muted ad-public" data-ui="빠진 말">{`${t('앱에서 정한 말이 글에서 빠짐', 'What you decided in the app is missing from the doc')}: ${course.lost.join(' · ')}. ${t('말이 지워졌거나 그 판단의 글이 바뀌었습니다.', 'Your words were removed, or the text of that decision changed.')}`}</p>}
+    </Sec>}
+  </>
+}
+
+function Unit({ r, repo }: { r: ProgressNow; repo: string | undefined }) {
+  const s = STATE[r.state], unit = r.units.map((u) => `PR ${u}`).join(' · '), title = r.name ?? r.title
+  return <li className="info-row" data-ui="진행 줄" data-ui-item={r.state}>
+    <span className={`g ${s.dot}`} aria-hidden />
+    <span className="now-text"><span className="ad-line-title">{[unit, title].filter(Boolean).join(' · ')}</span>{r.name && r.title && r.pr !== null && <span className="ad-line-sub">{r.title}</span>}</span>
+    <span className="muted info-row-meta">{s.name}{r.pr !== null && <> · {repo ? <TextButton href={`${repo}/pull/${r.pr}`} target="_blank" rel="noreferrer">#{r.pr}</TextButton> : `#${r.pr}`}</>}</span>
+  </li>
+}
+
+/** 판단 하나: 무엇이 부딪혔나 · 판단 · 근거 글. file이 있으면 「다르게 정하기」로 바꾼다. 맡은 브랜치의 것은 합친 뒤에 바꾼다 */
+function Judged({ model, path, j, source, file, chat, onCompare }: { model: DocsModel; path: string; j: SpecJudgment; source: AppDocSource | undefined; file: CourseFile | null; chat: boolean; onCompare(c: Compare): void }) {
+  const [on, setOn] = useState(false), [words, setWords] = useState(''), { busy, write } = useSend(), last = j.changed.at(-1)
+  const send = async () => {
+    if (!file?.text || !file.hash || !words.trim() || busy) return
+    const next = changeJudgment(file.text, j.id, isoDay(new Date()), words)
+    if (next === null) { flash(t('이 판단을 글에서 찾지 못했습니다. 화면을 새로 엽니다.', 'This decision was not found in the doc. Reload the screen.'), undefined, { error: true }); return }
+    if (next === file.text) { setOn(false); return }
+    const r = await write({ op: 'save', path, hash: file.hash, body: splitFront(next).body })
+    if (r?.changed) onCompare({ from: file.text, to: r.changed.text, note: t('화면을 연 뒤 글이 바뀌어 적지 않았습니다. 변경사항을 읽고 다시 정합니다.', 'The doc changed after you opened it, so nothing was written. Read the changes and decide again.') })
+    else if (r) { setOn(false); setWords(''); flash(t('다르게 정했습니다', 'Your decision was written')) }
+  }
+  return <li data-ui="에이전트의 판단" data-ui-item={j.id}>
+    <div className="info-row ad-judged"><span className="now-text">
+      <span className="ad-line-title">{j.text}</span>
+      <span className="ad-line-sub">{t('판단', 'Decision')}: {j.decided ?? t('적히지 않음', 'Not written')}</span>
+      {last && (j.mine
+        ? <span className="ad-mine" data-ui="내가 바꾼 판단">{t('내가 다르게 정함', 'You decided differently')} ({monthDay(last.on)}): {last.words}</span>
+        : <span className="ad-line-sub" data-ui="기록 없는 바꿈">{t('글에 「바꿈」이 적혀 있지만 이 앱에서 정한 기록이 없음', 'The doc says "바꿈", but there is no record that you decided this in the app')} ({monthDay(last.on)}): {last.words}</span>)}
+      <span className="ad-line-sub" data-ui="판단의 근거">{t('근거', 'Grounds')}: {j.grounds.length ? j.grounds.map((g, i) => <span key={g.to}>{i > 0 && ' · '}<Ground model={model} path={path} g={g} /></span>) : t('근거 글의 링크가 없음', 'No link to a doc')}</span>
+      {source && <span className="ad-line-sub">{t('아직 합치지 않은 판단', 'Not merged yet')} · {source.kind === 'chat' ? <TextButton onClick={() => go({ page: 'agent', id: source.name })}>{t('대화에서 말하기 ›', 'Say it in the conversation ›')}</TextButton> : sourceName(source)}</span>}
+    </span>{file && !on && <Button sm data-ui="다르게 정하기" onClick={() => setOn(true)}>{t('다르게 정하기', 'Decide differently')}</Button>}</div>
+    {file && on && <div className="ad-todo">
+      <ListArea autoFocus className="cr-edit" data-ui="다르게 정할 말" aria-label={t('다르게 정하기', 'Decide differently')} placeholder={t('어떻게 할지 쓰기', 'Write what to do instead')} rows={2} value={words} onText={setWords} onSend={() => void send()} />
+      <PublicNote>{`${chat ? t('이 명세의 「판단」에 적고 맡은 대화에 알립니다.', 'It is written under this decision in the spec, and the conversation working on it is told.') : t('이 명세의 「판단」에 적습니다. 지금 맡은 앱 안 대화가 없어 알림은 가지 않습니다.', 'It is written under this decision in the spec. No conversation in the app is working on it, so no one is told.')} ${t('공개 저장소에 올라갑니다. 개인적인 내용은 적지 않습니다.', 'This goes to a public repository. Do not write anything private.')}`}</PublicNote>
+      <div className="ad-btns"><Button sm data-ui="다르게 정하기 취소" onClick={() => setOn(false)}>{t('취소', 'Cancel')}</Button><Button sm primary data-ui="다르게 정하기 저장" disabled={busy || !words.trim()} onClick={() => void send()}>{t('이대로 정하기', 'Decide')}</Button></div>
+    </div>}
+  </li>
+}
+
+function Ground({ model, path, g }: { model: DocsModel; path: string; g: { name: string; to: string } }) {
+  const at = linkedPath(path, g.to)
+  if (at) return <TextButton href={href(model.routeOf(at))}>{g.name}</TextButton>
+  return /^https?:\/\//.test(g.to) ? <TextButton href={g.to} target="_blank" rel="noreferrer">{g.name}</TextButton> : <>{g.name}</>
+}

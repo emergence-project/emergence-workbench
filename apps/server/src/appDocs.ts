@@ -11,8 +11,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
 import { z } from 'zod'
-import { ABOUT_MD_DIRS, changedAfterApproval, ciOf, docTabOf, firstHeading, frontMatter, isProtected, linkSpecPrs, openTodos, PRESSED_GREP, PROTECTED_LIST_FILE, protectedPaths, readPressed, readSpecDoc, readTodo, repoWeb, TODO_FILE, todoAsks, touchesSecret, type PressedOn, type SpecDoc, type SpecPr, type StatusPr } from '@rw/core'
-import type { AppDoc, AppDocCheck, AppDocFile, AppDocs, AppDocSource, AppDocsTree, AppDocWrite, AppDraft } from '@rw/core/contract/appDocs'
+import { ABOUT_MD_DIRS, branchAgent, branchOnly, changedAfterApproval, ciOf, docTabOf, firstHeading, frontMatter, isProtected, joinJudged, JUDGED_GREP, linkSpecPrs, lostJudgments, nameStatus, openTodos, PRESSED_GREP, PROTECTED_LIST_FILE, protectedPaths, readJudged, readPressed, readSpecDoc, readTodo, repoWeb, sameSpec, specApproval, specJudgments, specLines, specLinkOf, specProgress, TODO_FILE, todoAsks, touchesSecret, type JudgedOn, type PressedOn, type SpecDoc, type SpecPr, type StatusPr } from '@rw/core'
+import type { AppDoc, AppDocCheck, AppDocCourse, AppDocFile, AppDocs, AppDocSource, AppDocsTree, AppDocWrite, AppDraft } from '@rw/core/contract/appDocs'
 import { seenTexts, sha256 } from './appDocsApproval.js'
 import { isInside } from './fsutil.js'
 import { git, gitBuffer, GIT_TIMEOUT } from './git.js'
@@ -39,7 +39,7 @@ const read = (root: string, args: string[]) => git(root, args, { timeout: GIT_TI
 const iso = (ms: number) => new Date(ms).toISOString()
 
 interface Blob { sha: string; size: number; file: boolean }
-interface Main { commit: string; blobs: Map<string, Blob>; texts: Map<string, string>; updated: Map<string, string>; merged: SpecPr[]; locks: string[] | null; tabs: Tabs; seen: Map<string, Seen>; /** 사용자가 앱에서 누른 「확인함」: 앱이 연 PR의 커밋에 남은 것 */ pressed: (file: string) => PressedOn }
+interface Main { commit: string; blobs: Map<string, Blob>; texts: Map<string, string>; updated: Map<string, string>; merged: SpecPr[]; locks: string[] | null; tabs: Tabs; seen: Map<string, Seen>; /** 사용자가 앱에서 누른 「확인함」: 앱이 연 PR의 커밋에 남은 것 */ pressed: (file: string) => PressedOn; /** 사용자가 앱에서 다르게 정한 판단 */ judged: (file: string) => JudgedOn }
 /** docs/about/index.yaml의 tabs에서 글의 자리를 정하는 칸만 (core docTabOf) */
 export const Tabs = z.object({ tabs: z.array(z.object({ id: z.string(), folder: z.string().optional(), file: z.string().optional(), groups: z.array(z.object({ items: z.array(z.union([z.string(), z.object({ folder: z.string() })])) })).optional() })) })
 type Tabs = Parameters<typeof docTabOf>[0]
@@ -51,13 +51,13 @@ export interface PendingDocs {
   text(path: string, text: string, from?: string): string
   /** 얹은 것 가운데 사용자가 다섯 칸을 고쳐 저장한 글. 없으면 null */
   saved(path: string, from?: string): string | null
-  /** 아직 합치지 않은 「확인함」과, 「다시 열기」로 옮길 자리 (없으면 null) */
-  marks(path: string): { pressed: PressedOn; opened: string | null }
+  /** 아직 합치지 않은 「확인함」과 다르게 정한 판단, 「다시 열기」로 옮길 자리 (없으면 null) */
+  marks(path: string): { pressed: PressedOn; opened: string | null; judged?: JudgedOn }
   writes(): AppDocWrite[]
   checks(): AppDocCheck[]
 }
 /** 글 한 장의 지금: raw = 읽은 그대로, text = 고침을 얹은 글 */
-export interface DocNow { path: string; raw: string; text: string; commit: string; locked: boolean; tab: string | undefined; doc: AppDoc | AppDraft | undefined; source: AppDocSource | undefined }
+export interface DocNow { path: string; raw: string; text: string; commit: string; locked: boolean; tab: string | undefined; doc: AppDoc | AppDraft | undefined; source: AppDocSource | undefined; /** 사용자가 앱에서 다르게 정한 판단의 기록: 저장과 되돌리기가 앞의 기록과 견준다 (core judgedIn) */ judged: JudgedOn }
 interface OpenPr extends SpecPr, Pick<StatusPr, 'draft' | 'ci' | 'auto'> { state: 'open'; trusted: boolean; title: string; url: string; oid: string; updatedAt: string }
 /** 작업 폴더에서 찾은 글. text와 source는 초안과 같다 */
 interface Draft { path: string; text: string | null; title: string; trusted: boolean; updated: string | null; source: AppDocSource; file: string | null }
@@ -87,9 +87,12 @@ function headOf(file: string, text: string): Pick<AppDoc, 'title' | 'summary'> {
 
 /** 「건드릴 영역」 가운데 고위험이거나 잠긴 파일. 「내가 읽을 것」에 없어도 앱이 보인다 */
 const riskOf = (spec: SpecDoc | null, locks: string[] | null): string[] => (spec ? [...new Set([...highRiskFiles(spec.paths), ...spec.paths.filter((p) => locks && isProtected(p, locks))])].sort() : [])
-const docOf = (file: string, text: string, o: { updated: string | null; locked: boolean; prs?: SpecPr[]; seen?: Seen; locks?: string[] | null; pressed?: PressedOn; opened?: string | null }): AppDoc => {
+/** 승인한 명세의 진행과 판단. 다 만든 명세에는 PR이 없는 단위를 「기다림」으로 보이지 않는다 */
+const courseOf = (spec: SpecDoc | null, text: string, prs: SpecPr[], branches: AppDocCourse['branches'], judged?: JudgedOn): AppDocCourse | null => (spec?.kind === 'spec' && spec.approved && !spec.design
+  ? { units: specProgress(text, { file: spec.file, prs, approvedOn: spec.approvedOn, left: !spec.archived && spec.state !== '완료' && spec.state !== '확인 기다림' }), judgments: specJudgments(text, judged), lost: lostJudgments(text, judged ?? {}), branches } : null)
+const docOf = (file: string, text: string, o: { updated: string | null; locked: boolean; prs?: SpecPr[]; seen?: Seen; locks?: string[] | null; branches?: AppDocCourse['branches']; pressed?: PressedOn; opened?: string | null; judged?: JudgedOn }): AppDoc => {
   const spec: SpecDoc | null = isSpecOrGoal(file) ? readSpecDoc(text, { file: o.opened ?? file, prs: o.prs ?? [], updated: o.updated, pressed: o.pressed, ...o.seen }) : null
-  return { path: file, ...(spec ? { title: { ko: spec.title }, summary: spec.summary ? { ko: spec.summary } : null } : headOf(file, text)), updated: o.updated, locked: o.locked, highRisk: highRiskFiles([file]).length > 0, spec, risk: riskOf(spec, o.locks ?? null), chars: text.length }
+  return { path: file, ...(spec ? { title: { ko: spec.title }, summary: spec.summary ? { ko: spec.summary } : null } : headOf(file, text)), updated: o.updated, locked: o.locked, highRisk: highRiskFiles([file]).length > 0, spec, course: courseOf(spec, text, o.prs ?? [], o.branches ?? [], o.judged), risk: riskOf(spec, o.locks ?? null), chars: text.length }
 }
 
 /** 개발 현황과 검색이 쓰는 것 (devStatus.ts). list와 같은 때에 모은 것이라 명세의 상태와 수가 목록과 같다 */
@@ -146,12 +149,12 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
     const wanted = [...blobs].filter(([p, b]) => b.file && b.size <= MAX_TEXT && isDoc(p) && !touchesSecret(p))
     const texts = await readBlobs(wanted)
     const updated = new Map<string, string>(), merged: SpecPr[] = []
-    for (const block of (await read(root, ['log', '--first-parent', '--name-only', '--format=%x01%cs%x09%s', commit])).split('\x01').slice(1)) {
-      const [head = '', ...names] = block.split('\n')
-      const [date = '', title = ''] = head.split('\t')
-      const files = names.filter(Boolean), n = /\(#(\d+)\)$/.exec(title)?.[1]
+    // 날짜는 이 컴퓨터의 날짜다: GitHub가 합친 커밋은 UTC라, 그대로 읽으면 승인한 날 아침에 합친 것이 승인보다 앞선 것이 된다
+    for (const block of (await read(root, ['log', '--first-parent', '--name-status', '--date=short-local', '--format=%x01%cd%x09%s%x02%b%x02', commit])).split('\x01').slice(1)) {
+      const [head = '', body = '', rest = ''] = block.split('\x02'), { files, adds } = nameStatus(rest)
+      const [date = '', title = ''] = head.split('\t'), n = /\(#(\d+)\)$/.exec(title)?.[1]
       for (const f of files) if (!updated.has(f)) updated.set(f, date)
-      if (n) merged.push({ number: Number(n), title, branch: '', state: 'merged', date, files })
+      if (n) merged.push({ number: Number(n), title, body: specLines(body), branch: '', state: 'merged', date, files, adds })
     }
     let locks: string[] | null = null
     try { locks = protectedPaths(texts.get(PROTECTED_LIST_FILE) ?? '') } catch (e) { console.warn(`앱 문서: 잠긴 글 목록을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`) }
@@ -161,8 +164,8 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
     } catch { /* 이름 목록이 없거나 읽지 못하는 저장소: 모두 읽기만 한다 */ }
     const seen = new Map((await Promise.all([...texts].filter(([p]) => isSpecOrGoal(p) && !p.includes('/archive/')).map(async ([p, text]) => [p, await seenOf(p, text, updated.get(p) ?? null)] as const))).filter(([, v]) => v.approvedText !== null || v.comparedText !== null))
     // 읽지 못하면 아무것도 누르지 않은 것으로 본다: 적힌 확인을 그대로 믿지 않는다
-    const said = await read(root, ['log', '--first-parent', '--reverse', ...PRESSED_GREP, '--format=%x01%B', commit]).catch(() => '')
-    return { commit, blobs, texts, updated, merged, locks, tabs, seen, pressed: readPressed(said.split('\x01').slice(1)) }
+    const said = (await read(root, ['log', '--first-parent', '--reverse', ...PRESSED_GREP, JUDGED_GREP, '--format=%x01%B', commit]).catch(() => '')).split('\x01').slice(1)
+    return { commit, blobs, texts, updated, merged, locks, tabs, seen, pressed: readPressed(said), judged: readJudged(said) }
   }
 
   const blobAt = (commit: string, file: string): Promise<string | null> => gitBuffer(root, ['cat-file', 'blob', `${commit}:${file}`], { timeout: GIT_TIMEOUT.read }).then((b) => b.toString('utf8'), () => null)
@@ -292,6 +295,49 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
     return [...fromPrs, ...(await folders).filter((d) => fresh(d.path))]
   }
 
+  /** 이미 main에 합친 PR은 GitHub에 다시 묻기 전이라도 열린 것이 아니다: 마지막 확인을 합치면 곧 완료로 보인다 */
+  const openPrs = (m: Main) => { const landed = new Set(m.merged.map((p) => p.number)); return prs.filter((p) => !landed.has(p.number)) }
+
+  /** 맡은 브랜치에 있는, main에도 있는 명세의 사본. base = 그 브랜치가 갈라진 때의 글 (모르면 null) */
+  interface Copy { draft: Draft; pr: number; base: string | null }
+  /** 갈라진 때의 글. 읽지 못한 것(null)은 담아 두지 않고 FOLDERS_MS가 지나면 다시 읽는다: 그 커밋을 나중에 받을 수 있고, 볼 때마다 git을 돌리지는 않는다 */
+  const bases = new WeakMap<Draft, { at: number; text: Promise<string | null> }>(), prCopies = new Map<string, Draft>()
+  /** 승인한 명세를 맡은 열린 PR마다 하나: 앱 대화면 그 작업 폴더의 글(올리기 전에도 보인다), 아니면 PR의 글. 새로 GitHub에 묻는 것은 PR의 새 커밋마다 한 번뿐이다 */
+  async function copies(m: Main): Promise<Map<string, Copy[]>> {
+    const out = new Map<string, Copy[]>()
+    if (!admin) return out
+    const specs = [...m.texts].filter(([p, text]) => p.startsWith('.agents/specs/') && isSpecOrGoal(p) && !p.includes('/archive/') && specApproval(text).approved).map(([p]) => p)
+    const here = (await folders ?? []), used = new Set<string>()
+    await Promise.all(openPrs(m).filter((p) => p.trusted).map(async (p) => {
+      const claim = specLinkOf(p.body ?? '')?.spec, chat = branchAgent(p.branch).chat
+      for (const spec of specs.filter((s) => (claim ? sameSpec(claim, s) : p.files.includes(s)))) {
+        let draft = chat ? here.find((d) => d.path === spec && d.source.kind === 'chat' && d.source.name.endsWith(chat)) : undefined
+        if (!draft && gh && p.files.includes(spec)) {
+          const key = `${p.oid}:${spec}`, text = await prText(gh, p, spec)
+          used.add(key)
+          draft = prCopies.get(key) ?? { path: spec, text, title: p.title, trusted: true, updated: p.updatedAt, file: null, source: { id: `pr:${p.number}`, kind: 'pr', name: p.branch, pr: p.number, url: p.url } }
+          if (text !== null) prCopies.set(key, draft)
+        }
+        if (!draft || draft.text === null || draft.text === m.texts.get(spec)) continue
+        let base = bases.get(draft)
+        if (!base || (now() - base.at >= FOLDERS_MS && await base.text === null)) { base = { at: now(), text: baseText(draft, p.oid) }; bases.set(draft, base) }
+        const copy = { draft, pr: p.number, base: await base.text }
+        out.set(spec, [...(out.get(spec) ?? []), copy].sort((a, b) => a.pr - b.pr))
+      }
+    }))
+    for (const k of prCopies.keys()) if (!used.has(k)) prCopies.delete(k)
+    return out
+  }
+  const baseText = (d: Draft, oid: string): Promise<string | null> => {
+    const dir = d.file ? d.file.slice(0, -d.path.length - 1) : root
+    return read(dir, ['merge-base', d.file ? 'HEAD' : oid, MAIN]).then((at) => gitBuffer(dir, ['cat-file', 'blob', `${at}:${d.path}`], { timeout: GIT_TIMEOUT.read })).then((b) => b.toString('utf8'), () => null)
+  }
+  /** 그 사본들에만 있는 물음과 판단, 그 사본이 바꾼 칸. 하나도 없는 사본은 뺀다 */
+  const branchesOf = (list: Copy[], main: string): AppDocCourse['branches'] => list.flatMap(({ draft: d, pr, base }) => {
+    const only = branchOnly(shown(d.path, d.text!, d.source.id), base, main)
+    return only.questions.length || only.judgments.length || !only.changed || only.changed.length ? [{ source: d.source, pr, ...only }] : []
+  })
+
   /** 도는 앱에 든 소개 (git이 없는 앱) */
   function bundled(): Map<string, { text: string; file: string }> {
     const out = new Map<string, { text: string; file: string }>()
@@ -309,6 +355,8 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
     return out
   }
 
+  /** 다르게 정한 판단의 기록: 합친 것 뒤에 아직 받지 못한 것 */
+  const judgedOf = (m: Main, p: string): JudgedOn => joinJudged(m.judged(p), (admin && pending?.marks(p).judged) || {})
   /** main의 글에 아직 합치지 않은 고침을 얹은 글 */
   const shown = (p: string, text: string, from?: string) => (admin && pending ? pending.text(p, text, from) : text)
   /** 고침을 얹은 글의 승인한 때 · 견준 때. 아직 합치지 않은 사용자의 저장은 저장한 그 글이 승인이다: 그 밑의 글이 그새 바뀌었으면 다르다 */
@@ -350,16 +398,15 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
         return { source: 'bundle', admin: false, commit: null, fetchedAt: null, locks: [], docs, drafts: [], todo: { mine: [], asks: [] }, prs: { at: null, error: null }, editable: false, writes: [], checks: [] }
       }
       await freshPrs()
-      // 이미 main에 합친 PR은 GitHub에 다시 묻기 전이라도 열린 것이 아니다: 마지막 확인을 합치면 곧 완료로 보인다
-      const landed = new Set(m.merged.map((p) => p.number))
-      const linked = admin ? linkSpecPrs<SpecPr>([...prs.filter((p) => !landed.has(p.number)), ...m.merged], [...m.blobs.keys()].filter((p) => p.startsWith('.agents/specs/') && isSpecOrGoal(p))) : []
+      const linked = admin ? linkSpecPrs<SpecPr>([...openPrs(m), ...m.merged], [...m.blobs.keys()].filter((p) => p.startsWith('.agents/specs/') && isSpecOrGoal(p)), m.texts) : []
+      const found = await drafts(m), held = await copies(m)
       const docs = await Promise.all([...m.texts].filter(([p]) => open(p)).map(async ([p, main]) => {
         const text = shown(p, main), seen = text === main || !isSpecOrGoal(p) ? m.seen.get(p) : await seenNow(p, text, m.updated.get(p) ?? null), marks = admin ? pending?.marks(p) : undefined
-        return docOf(p, text, { updated: m.updated.get(p) ?? null, locked: lockedIn(m, p), prs: linked, locks: m.locks, pressed: { ...m.pressed(p), ...marks?.pressed }, opened: marks?.opened ?? null, ...(seen && { seen }) })
+        return docOf(p, text, { updated: m.updated.get(p) ?? null, locked: lockedIn(m, p), prs: linked, locks: m.locks, branches: branchesOf(held.get(p) ?? [], text), pressed: { ...m.pressed(p), ...marks?.pressed }, opened: marks?.opened ?? null, judged: judgedOf(m, p), ...(seen && { seen }) })
       }))
       // 같은 초안이 여러 곳에 있으면 한 줄로 모은다: 믿는 PR의 글(다른 컴퓨터에서도 같다)이 먼저다. 남의 PR은 모으지 않는다
       const rows = new Map<string, AppDraft>()
-      for (const d of (await drafts(m)).sort((a, b) => Number(b.text !== null) - Number(a.text !== null))) {
+      for (const d of found.sort((a, b) => Number(b.text !== null) - Number(a.text !== null))) {
         const key = d.trusted ? d.path : `${d.source.id}\0${d.path}`, had = rows.get(key)
         if (had) { had.sources.push(d.source); continue }
         const spec = d.text === null ? null : readSpecDoc(shown(d.path, d.text, d.source.id), { file: d.path, prs: linked, updated: d.updated?.slice(0, 10) ?? null })
@@ -403,11 +450,15 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
       if (!m) return null
       const list = await reader.list()
       if (from) {
-        const d = (await drafts(m)).find((x) => x.source.id === from && x.path === rel && x.trusted)
-        return d && d.text !== null ? { path: rel, raw: d.text, text: shown(rel, d.text, from), commit: await draftCommit(d), locked: lockedIn(m, rel), tab: docTabOf(m.tabs, rel), doc: list.drafts.find((x) => x.path === rel && x.trusted), source: d.source } : null
+        // main에도 있는 명세면 그것을 맡은 브랜치의 사본이다: 거기에만 있는 물음에 답할 때 쓴다
+        const row = list.docs.find((x) => x.path === rel), copy = row && (await copies(m)).get(rel)?.find((x) => x.draft.source.id === from)?.draft
+        const d = copy ?? (await drafts(m)).find((x) => x.source.id === from && x.path === rel && x.trusted)
+        if (!d || d.text === null) return null
+        const text = shown(rel, d.text, from), doc = copy && row ? { ...row, spec: readSpecDoc(text, { file: rel, updated: row.updated, pressed: m.pressed(rel) }) } : list.drafts.find((x) => x.path === rel && x.trusted)
+        return { path: rel, raw: d.text, text, commit: await draftCommit(d), locked: lockedIn(m, rel), tab: docTabOf(m.tabs, rel), doc, source: d.source, judged: judgedOf(m, rel) }
       }
       const raw = m.texts.get(rel), doc = list.docs.find((x) => x.path === rel)
-      return raw === undefined || !doc ? null : { path: rel, raw, text: shown(rel, raw), commit: m.commit, locked: lockedIn(m, rel), tab: docTabOf(m.tabs, rel), doc, source: undefined }
+      return raw === undefined || !doc ? null : { path: rel, raw, text: shown(rel, raw), commit: m.commit, locked: lockedIn(m, rel), tab: docTabOf(m.tabs, rel), doc, source: undefined, judged: judgedOf(m, rel) }
     },
     async stamp() {
       const out: unknown[] = [admin ? await commitOf() : null, pending?.writes() ?? []]

@@ -236,6 +236,8 @@ export function docsModel({ list, index, about, lang, paired, moved }: ModelInpu
     editable: !!list?.editable, writes: list?.writes ?? [], checks: list?.checks ?? [],
     /** 「건드릴 영역」 가운데 고위험 · 잠긴 파일 */
     risk: (path: string, from?: string) => (from ? list?.drafts.find((d) => d.path === path && d.sources.some((s) => s.id === from)) : docs.get(path))?.risk ?? [],
+    /** 승인한 명세의 진행 · 판단 (main의 글만) */
+    course: (path: string) => docs.get(path)?.course ?? null,
     /** 고위험 영역의 글인가 (서버 highRisk.ts가 정한다): 고치면 합치기 전 브리핑을 본다. 잠긴 글과 다르다 */
     highRisk: (path: string) => docs.get(path)?.highRisk ?? false,
     /** 내 차례: 레일 · 알림 종 · 폰과 같은 목록 (turns.ts) */

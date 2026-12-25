@@ -130,7 +130,7 @@ describe('답과 차례', () => {
     expect(text).toContain('#8'); expect(text).toContain('abc1234'); expect(text).not.toContain('차례대로')
   })
   it('열린 PR이 있거나 GitHub를 읽지 못하면 열지 않고 기다린다', () => {
-    const list = (s: ReturnType<typeof read>, error: string | null = null) => ({ docs: [{ path: SPEC, title: { ko: '' }, summary: null, updated: null, locked: false, highRisk: false, risk: [], chars: 0, spec: s }], prs: { at: null, error } })
+    const list = (s: ReturnType<typeof read>, error: string | null = null) => ({ docs: [{ path: SPEC, title: { ko: '' }, summary: null, updated: null, locked: false, highRisk: false, risk: [], chars: 0, spec: s, course: null }], prs: { at: null, error } })
     expect(nextDone(list(read(ready())), [])).toMatchObject({ open: [{ path: SPEC }], wait: false })
     expect(nextDone(list(read(ready()), 'offline'), [])).toEqual({ open: [], wait: true, lost: [] })
     expect(nextDone(list(read(ready(), [{ number: 9, branch: 'x', state: 'open', files: ['a.ts', SPEC] }])), [])).toEqual({ open: [], wait: true, lost: [] })

@@ -4,7 +4,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
-import { linkSpecPrs, PRESSED_GREP, readPressed, readSpecDoc } from '../packages/core/src/spec-doc.mjs'
+import { branchAgent, linkSpecPrs, nameStatus, PRESSED_GREP, readPressed, readSpecDoc, sameSpec, specApproval, specLines, specLinkOf } from '../packages/core/src/spec-doc.mjs'
+import { branchOnly } from '../packages/core/src/spec-progress.mjs'
 import { buildDevStatus, ciOf, readTodo, repoWeb, STALLED_DAYS, TODO_FILE } from '../packages/core/src/dev-status.mjs'
 import { gatherWork } from '../apps/server/src/devWork.mjs'
 import { seenTexts } from '../apps/server/src/approvedText.mjs'
@@ -50,13 +51,13 @@ async function readMain(run, commit) {
     let at = 0
     for (const { path: p, size } of wanted) { texts.set(p, r.out.subarray(at, at + size).toString('utf8')); at += size }
   }
-  const log = await run('git', ['-c', 'core.quotepath=false', 'log', '--first-parent', '--name-only', '--format=%x01%cs%x09%s', commit])
+  const log = await run('git', ['-c', 'core.quotepath=false', 'log', '--first-parent', '--name-status', '--date=short-local', '--format=%x01%cd%x09%s%x02%b%x02', commit])
   if (!log.ok) throw new Error(log.why)
   for (const block of log.out.split('\x01').slice(1)) {
-    const [head = '', ...names] = block.trimEnd().split('\n'), [date = '', title = ''] = head.split('\t')
-    const changed = names.filter(Boolean), n = /\(#(\d+)\)$/.exec(title)?.[1]
+    const [head = '', body = '', rest = ''] = block.trimEnd().split('\x02'), { files: changed, adds } = nameStatus(rest), [date = '', title = ''] = head.split('\t')
+    const n = /\(#(\d+)\)$/.exec(title)?.[1]
     for (const f of changed) if (!updated.has(f)) updated.set(f, date)
-    if (n) merged.push({ number: Number(n), title, branch: '', state: 'merged', date, files: changed })
+    if (n) merged.push({ number: Number(n), title, body: specLines(body), branch: '', state: 'merged', date, files: changed, adds })
   }
   // 사용자가 앱에서 누른 「확인함」. 읽지 못하면 하나도 세지 않는다
   const said = await run('git', ['log', '--first-parent', '--reverse', ...PRESSED_GREP, '--format=%x01%B', commit])
@@ -132,7 +133,7 @@ async function folderDrafts(run, root, chats) {
   return out
 }
 
-const link = (prs, m) => linkSpecPrs([...prs, ...m.merged], [...m.files].filter((p) => p.startsWith('.agents/specs/') && DOC.test(p)))
+const link = (prs, m) => linkSpecPrs([...prs, ...m.merged], [...m.files].filter((p) => p.startsWith('.agents/specs/') && DOC.test(p)), m.texts)
 /** 명세에 이은 PR만 모은다: 앱이 글을 줬을 때 이 폴더의 초안도 같은 PR로 상태를 읽는다 */
 export async function specLinks(run) {
   const [m, open] = await Promise.all([readMain(run, MAIN), openPrs(run)])
@@ -162,10 +163,27 @@ export async function gather({ run, root, chats, feedback, until, at = new Date(
   const linked = link(prs, m)
   // main에 한 번이라도 있던 글은 초안이 아니다
   const fresh = (f) => DRAFT.test(f) && !m.files.has(f) && !m.updated.has(f)
-  const fromPrs = await Promise.all(prs.filter((p) => p.trusted && /^[0-9a-f]{40,64}$/.test(p.oid)).flatMap((p) => p.files.filter(fresh).map((f) => ({ p, f }))).map(async ({ p, f }) => {
+  const own = prs.filter((p) => p.trusted && /^[0-9a-f]{40,64}$/.test(p.oid))
+  const prText = async (p, f) => {
     const here = await run('git', ['cat-file', 'blob', `${p.oid}:${f}`])
     const r = here.ok ? here : await run('gh', ['api', '-H', 'Accept: application/vnd.github.raw+json', `${REPO}/contents/${f.split('/').map(encodeURIComponent).join('/')}?ref=${p.oid}`])
-    return { path: f, text: r.ok && r.out.length <= MAX_TEXT ? r.out : null, updated: p.updatedAt, id: `pr:${p.number}`, pr: p.number, where: { ko: `PR #${p.number}`, en: `PR #${p.number}` } }
+    return r.ok && r.out.length <= MAX_TEXT ? r.out : null
+  }
+  const fromPrs = await Promise.all(own.flatMap((p) => p.files.filter(fresh).map((f) => ({ p, f }))).map(async ({ p, f }) => (
+    { path: f, text: await prText(p, f), updated: p.updatedAt, id: `pr:${p.number}`, pr: p.number, where: { ko: `PR #${p.number}`, en: `PR #${p.number}` } })))
+  // 승인한 명세를 맡은 PR에만 있는 물음 (앱의 appDocs.ts copies와 같은 차례): 앱 대화면 그 작업 폴더의 글, 아니면 PR의 글을 갈라진 때의 글과 견준다
+  const approved = [...m.texts].filter(([f, t]) => f.startsWith('.agents/specs/') && !f.includes('/archive/') && specApproval(t).approved)
+  const landed = new Set(m.merged.map((p) => p.number)), branches = new Map()
+  await Promise.all(own.filter((p) => !landed.has(p.number)).flatMap((p) => {
+    const claim = specLinkOf(p.body)?.spec, chat = branchAgent(p.branch).chat
+    return approved.filter(([f]) => (claim ? sameSpec(claim, f) : p.files.includes(f))).map(async ([f, t]) => {
+      const held = chat ? folders.find((d) => d.path === f && d.id.startsWith('chat:') && d.id.endsWith(chat)) : undefined
+      const copy = held?.text ?? (p.files.includes(f) ? await prText(p, f) : null)
+      if (copy === null || copy === t) return
+      const dir = held ? path.join(chats, held.id.slice('chat:'.length)) : root, from = await run('git', ['-C', dir, 'merge-base', held ? 'HEAD' : p.oid, MAIN])
+      const base = from.ok ? await run('git', ['-C', dir, 'cat-file', 'blob', `${from.out.trim()}:${f}`]) : from
+      branches.set(f, [...(branches.get(f) ?? []), { source: { id: held?.id ?? `pr:${p.number}` }, pr: p.number, ...branchOnly(copy, base.ok ? base.out : null, t) }].sort((a, b) => a.pr - b.pr))
+    })
   }))
   const drafts = new Map()
   for (const d of [...fromPrs, ...folders.filter((x) => fresh(x.path))].filter((x) => x.text !== null)) {
@@ -178,7 +196,7 @@ export async function gather({ run, root, chats, feedback, until, at = new Date(
   const seenOf = seenTexts({ main: commit, read: async (a) => { const r = await run('git', a); if (!r.ok) throw new Error(r.why); return r.out }, blobAt: async (c, f) => { const r = await run('git', ['cat-file', 'blob', `${c}:${f}`]); return r.ok ? r.out : null } })
   const seen = new Map()
   await Promise.all([...m.texts].filter(([p]) => p !== TODO_FILE && !p.includes('/archive/')).map(async ([p, t]) => { seen.set(p, await seenOf(p, t, m.updated.get(p) ?? null)) }))
-  const specs = [...[...m.texts].filter(([p]) => p !== TODO_FILE).map(([p, t]) => ({ spec: readSpecDoc(t, { file: p, prs: linked, updated: m.updated.get(p) ?? null, pressed: m.pressed(p), ...seen.get(p) }), text: t, commit })), ...drafts.values()]
+  const specs = [...[...m.texts].filter(([p]) => p !== TODO_FILE).map(([p, t]) => ({ spec: readSpecDoc(t, { file: p, prs: linked, updated: m.updated.get(p) ?? null, pressed: m.pressed(p), ...seen.get(p) }), text: t, commit, ...(branches.has(p) && { branches: branches.get(p) }) })), ...drafts.values()]
   const status = buildDevStatus({
     specs, prs, work, merged: m.merged, todo: readTodo(m.texts.get(TODO_FILE) ?? ''), feedback, chats: null, version: tags.split('\n')[0] || null, repo: repoWeb(remote), at,
     mainAt: main && last ? new Date(last).toISOString() : null, prsAt: open.ok ? at : null, prsError: open.why ?? null,

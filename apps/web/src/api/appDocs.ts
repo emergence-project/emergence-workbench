@@ -3,7 +3,7 @@ import type { AppDocActed, AppDocChat, AppDocCheck, AppDocCheckBody, AppDocFile,
 import type { DevStatusReply, DocSearch } from '@rw/core/contract/devStatus'
 import { enc, json, req, send } from './http'
 
-export type { AppDoc, AppDocFile, AppDocs, AppDocsTree, AppDocSource, AppDocWrite, AppDocWriteBody, AppDocWritten, AppDocCheck, AppDraft } from '@rw/core/contract/appDocs'
+export type { AppDoc, AppDocFile, AppDocs, AppDocsTree, AppDocSource, AppDocCourse, AppDocWrite, AppDocWriteBody, AppDocWritten, AppDocCheck, AppDraft } from '@rw/core/contract/appDocs'
 
 export type { DevStatusReply } from '@rw/core/contract/devStatus'
 
