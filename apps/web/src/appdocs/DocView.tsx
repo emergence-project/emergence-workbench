@@ -26,6 +26,7 @@ import { AreaTags, ConditionBar, Fold, LockMark, Sec, sourceName, SourceLink, St
 import { AgentLine, AgentLines, claimsOn, DocTalkButton, TakeButton, useAppChats, useDocAgent, useSpecClaims } from './claims'
 import { CheckList, DoneCheck, evidenceLinks } from './CheckList'
 import { Course } from './Course'
+import { LockSteps, LockSwitch } from './LockSwitch'
 import { canReopen, Reopen } from './Reopen'
 import { DocEdit } from './DocEdit'
 import { FileMenu } from './DocsSide'
@@ -85,7 +86,7 @@ export function DocView({ model, path, from, rightOpen, onSaved }: { model: Docs
   if (mode === 'words' && canEdit && !from) return <DocWords key={said?.id ?? ''} model={model} path={path} title={title} locked={locked} check={said?.state === 'running' ? undefined : said} phone={phone} onDirect={() => setMode('edit')} onClose={() => setMode('read')} onCompare={show} />
   // 앱이 쓰는 대화의 초안과 main의 글만 단추로 승인한다. 앱 밖의 초안은 그 에이전트가 쓰고 있어 앱이 적지 않는다
   const approvable = model.editable && row?.state === '승인 기다림' && row.trusted && (!from || source?.kind === 'chat')
-  const changed = row?.spec?.changedSections ?? []
+  const changed = row?.spec?.changedSections ?? [], lock = model.lock(path)
   return (
     <main className={`stage full${rightOpen ? ' about-with-side' : ''}`} data-ui="앱 문서 글">
       <section className="pane file-tab">
@@ -103,6 +104,7 @@ export function DocView({ model, path, from, rightOpen, onSaved }: { model: Docs
         {from && row && <div className="file-notice" data-ui="초안 알림"><span>{t('아직 합치지 않은 초안입니다', 'This is a draft that is not merged yet')}</span>{row.sources.map((s) => <SourceLink key={s.id} source={s} />)}{model.editable && row.state === '승인 기다림' && !approvable && <span>{t('승인은 그 에이전트에게 말합니다', 'Tell that agent that you approve')}</span>}</div>}
         {!from && row?.spec?.unread && <UnreadBar />}
         {saved && <WriteBar w={saved} onCompare={show} onResume={(text, base) => { const c = takeBack(path, title, { base, text }, phone); if (c) show(c); else setMode('edit') }} />}
+        {/* 정보 칸을 닫았거나 폰이면 내가 할 것이 남은 잠금을 글 위에 보인다 */ !rightOpen && !from && (lock?.write?.state === 'briefing' || lock?.write?.state === 'blocked') && <div className="file-notice" data-ui="잠금 알림"><LockSteps lock={lock} /></div>}
         {said && <WordsBar c={said} onOpen={() => setMode('words')} />}
         {draft && !phone && canEdit && !from && <DraftBar d={draft} onResume={() => setMode('edit')} />}
         {!from && changed.length > 0 && text0 !== null && <ChangedBar sections={changed} before={file.data?.approved ?? null} now={text0} onCompare={show} />}
@@ -207,6 +209,7 @@ function GoalLink({ model, row }: { model: DocsModel; row: SpecRow }) {
 }
 
 function DocFacts({ model, path, from, file, row, held, chats, kind, locked, way, onCompare }: { held: SpecClaim[]; model: DocsModel; path: string; from?: string; file: AppDocFile | undefined; row: SpecRow | undefined; chats: ChatRow[] | undefined; kind?: string; locked: boolean; way: ReturnType<DocsModel['way']>; onCompare(c: Compare): void }) {
+  const lock = from ? undefined : model.lock(path)
   const s = row?.spec, c = s?.conditions, none = <span className="muted">{t('없음', 'None')}</span>
   const repo = repoFor(model, held, chats)
   const pr = (n: number) => (repo ? <TextButton key={n} href={`${repo}/pull/${n}`} target="_blank" rel="noreferrer">#{n}</TextButton> : <span key={n}>#{n}</span>)
@@ -236,6 +239,7 @@ function DocFacts({ model, path, from, file, row, held, chats, kind, locked, way
       ['파일', t('파일', 'File'), <PathValue key="path" path={path} from={from} />],
       ['고친 때', t('고친 때', 'Last changed'), updated && <span title={updated}>{monthDay(updated)}</span>],
       ['읽기', t('읽기', 'Read by'), model.admin && t('사용자 · 앱 수정 대화 · 앱 밖 에이전트', 'You, app repair chats, and agents outside the app')],
+      ['잠금', t('잠금', 'Lock'), lock && <LockSwitch path={path} lock={lock} />],
       ['에이전트가 고칠 때', t('에이전트가 고칠 때', 'When an agent edits'), model.admin && (locked
         ? <span>{t('승인을 받고 고칩니다', 'Needs your approval')} · <TextButton href={href({ page: 'docs', view: GUIDES_TAB, id: 'locks' })}>{t('잠긴 글 목록에 있음 ›', 'On the locked list ›')}</TextButton></span>
         : s?.approved && s.kind === 'spec' ? t('방법과 차례는 바로 고칩니다. 내가 읽을 것 · 목표 · 완료 조건 · 하지 않을 것 · 건드릴 영역을 바꾸면 다시 승인받습니다', 'May change the method and order. Changing "For me to read", the goal, conditions, exclusions or areas needs approval again')

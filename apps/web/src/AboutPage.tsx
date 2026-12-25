@@ -22,6 +22,7 @@ import { GUIDE_OF } from './about/md'
 import { LockMark } from './appdocs/docParts'
 import { ABOUT_TAB, aboutPath } from './appdocs/model'
 import { useDocAgent } from './appdocs/claims'
+import { LockSwitch } from './appdocs/LockSwitch'
 import { useDocs } from './appdocs/useDocs'
 
 /**
@@ -99,6 +100,7 @@ export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }
   useEffect(() => { if (!side) setPicked(null) }, [side])
   // 다른 탭(에이전트 지침 · 기준)이 맡은 소개의 글: 그 탭으로 돌아가는 길
   const other = place && place.tab !== ABOUT_TAB ? model.tab(place.tab) : undefined
+  const lock = model.lock(pathOf(sec))
   const showTab = (v: SideTab) => { setTab(v); keepTab(v); if (v !== 'history') setPicked(null) }
   // 기본정보의 「버전 기록 ›」: 확인 전인 절이면 「확인 전 ›」처럼 그 절의 최근 확인 전 줄을 고르고, 아니면 버전 기록만 켠다
   const historyHere = () => {
@@ -153,7 +155,7 @@ export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }
       </section>
       {rightOpen && <InfoOrAgent ui="소개 이력" infoClass="about-rs" onSaved={onSaved} agent={agent}>
         <AboutSide part={p} tab={tab} onTab={showTab} picked={picked} onPick={pick}
-          info={<AboutInfo part={p} at={at} onHistory={historyHere} />}
+          info={<AboutInfo part={p} at={at} onHistory={historyHere} lock={lock && <LockSwitch path={pathOf(sec)} lock={lock} />} />}
           fix={<AboutFixTab key={`${p.id}-${at}`} root={article} partName={p.ui ?? p.title} sectionKey={sectionKey} />} />
       </InfoOrAgent>}
     </main>

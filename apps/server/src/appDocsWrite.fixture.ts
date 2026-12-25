@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { comparedSum, TODO_FILE } from '@rw/core'
+import { comparedSum, protectedPaths, TODO_FILE } from '@rw/core'
 import type { NewChatBody } from '@rw/core/contract/agentChats'
 import type { SpecClaim } from '@rw/core/contract/appSpecs'
 import { appDocsReader, type PendingDocs } from './appDocs.js'
@@ -81,7 +81,7 @@ export function fixture(files: Record<string, string> = {}) {
     g(other, 'add', '-A'); g(other, 'commit', '-qm', message); g(other, 'push', '-q', 'origin', 'main')
   }
   const onMain = (f: string) => g(origin, 'show', `main:${f}`)
-  const st: { prs: FakePr[]; checks: string; conflict: boolean; down: boolean; calls: string[][]; failMerge: string; /** 합친 main을 받지 못한다 */ stale: boolean; /** 시험의 시계를 이만큼 앞으로 (ms) */ later: number } = { prs: [], checks: 'SUCCESS', conflict: false, down: false, calls: [], failMerge: '', stale: false, later: 0 }
+  const st: { prs: FakePr[]; checks: string; conflict: boolean; down: boolean; calls: string[][]; failMerge: string; /** 합친 main을 받지 못한다 */ stale: boolean; /** 시험의 시계를 이만큼 앞으로 (ms) */ later: number; /** 도는 앱의 잠긴 글 목록. 없으면 main과 같다 */ running?: string[] } = { prs: [], checks: 'SUCCESS', conflict: false, down: false, calls: [], failMerge: '', stale: false, later: 0 }
   const head = (p: FakePr) => g(origin, 'rev-parse', p.branch).trim()
   const changed = (p: FakePr) => g(origin, 'diff', '--name-only', `main...${p.branch}`).split('\n').filter(Boolean)
   const gh = async (_dir: string, args: string[]): Promise<string> => {
@@ -91,7 +91,7 @@ export function fixture(files: Record<string, string> = {}) {
     const isBranch = (p: FakePr) => { try { head(p); return true } catch { return false } }
     for (const p of st.prs) if (p.state === 'open' && !isBranch(p)) p.state = 'closed'
     if (args[0] === 'api') { const p = st.prs.find((x) => x.number === Number(/pulls\/(\d+)\//.exec(args.join(' '))?.[1]))!; return changed(p).map((f) => JSON.stringify([f, null])).join('\n') }
-    if (args[1] === 'list') { const p = st.prs.filter((x) => (!args.includes('--head') || x.branch === after('--head')) && x.state === after('--state')); return JSON.stringify(p.map((x) => ({ number: x.number, url: `https://example.com/pull/${x.number}`, isCrossRepository: false, mergeCommit: x.sha ? { oid: x.sha } : null }))) }
+    if (args[1] === 'list') { const p = st.prs.filter((x) => (!args.includes('--head') || x.branch === after('--head')) && x.state === after('--state')); return JSON.stringify(p.map((x) => ({ number: x.number, url: `https://example.com/pull/${x.number}`, isCrossRepository: false, mergeCommit: x.sha ? { oid: x.sha } : null, title: x.title, body: x.body, headRefName: x.branch, isDraft: false, updatedAt: DAY, files: [] }))) }
     if (args[1] === 'create') { st.prs.push({ number: 100 + st.prs.length, branch: after('--head'), title: after('--title'), body: after('--body'), state: 'open' }); return '' }
     const p = st.prs.find((x) => x.number === Number(args[2]))!
     if (args[1] === 'checks') return JSON.stringify([{ name: 'check', state: st.checks }])
@@ -125,7 +125,7 @@ export function fixture(files: Record<string, string> = {}) {
   const start = () => {
     let writer: AppDocsWriter | undefined, checker: ReturnType<typeof appDocsChecker> | undefined
     const pending: PendingDocs = { text: (p, x, from) => writer?.pending.text(p, x, from) ?? x, saved: (p, from) => writer?.pending.saved(p, from) ?? null, marks: (p) => writer?.pending.marks(p) ?? { pressed: {}, opened: null }, writes: () => writer?.pending.writes() ?? [], checks: () => checker?.rows() ?? [] }
-    const docs = appDocsReader({ root, admin: true, chats: base, pending, now: () => 0 })
+    const docs = appDocsReader({ root, admin: true, chats: base, pending, now: () => 0, running: () => { try { return st.running ?? protectedPaths(onMain(RULES)) } catch { return null } } })
     const now = () => new Date(Date.parse(`${DAY}T12:00:00`) + st.later)
     writer = appDocsWriter({ docs, work, configDir: config, chats: () => chats, now, online: async () => !st.down, refresh: async () => { if (st.down || st.stale) throw new Error('offline'); g(root, 'fetch', '-q', 'origin') }, stopPr: async (n) => { stopped.push(n) } })
     checker = appDocsChecker({ docs, writer, configDir: config, chats: () => chats, accounts: () => undefined, now })

@@ -20,6 +20,7 @@ import { openWithSystem } from '../materials.js'
 import { realGh, type RepoGh } from '../repoStatus.js'
 import { repeat } from '../scheduler.js'
 import { WorkbenchError } from '../workbench.js'
+import { readProtectedList } from '../protectedList.js'
 import { fromScreen } from './claudeAccounts.js'
 import type { RouteContext } from './context.js'
 
@@ -32,7 +33,7 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
   const repo = opts.appRepo ?? opts.aboutRepo
   const root = repo?.root ?? appFile(''), admin = !!repo && !outsideApp(opts), writes = admin && !opts.sandbox && !!work
   const pending: PendingDocs = { text: (p, text, from) => writer?.pending.text(p, text, from) ?? text, saved: (p, from) => writer?.pending.saved(p, from) ?? null, marks: (p) => writer?.pending.marks(p) ?? { pressed: {}, opened: null }, writes: () => writer?.pending.writes() ?? [], checks: () => checker?.rows() ?? [] }
-  const docs = appDocsReader({ root, admin, ...(writes && { pending }), work: () => registry.workFolder, chats: path.join(opts.configDir, 'agent-worktrees'), gh })
+  const docs = appDocsReader({ root, admin, ...(writes && { pending }), running: () => readProtectedList(), work: () => registry.workFolder, chats: path.join(opts.configDir, 'agent-worktrees'), gh })
   const writer = writes && work ? appDocsWriter({
     docs, work, configDir: opts.configDir, chats: () => ctx.agentChats,
     online: () => git(root, ['ls-remote', '--exit-code', 'origin', 'refs/heads/main'], { timeout: 20_000 }).then(() => true, () => false),

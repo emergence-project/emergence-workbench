@@ -51,7 +51,7 @@ export const AppDocWrite = z.object({
    * blocked = 검사가 떨어졌거나 부딪힘, changed = 그새 main의 글이 바뀜, told = 그 글을 맡은 대화에 적어 달라고 전함, merged = 합침
    */
   state: z.enum(['queued', 'opening', 'waiting', 'briefing', 'blocked', 'changed', 'told', 'merged']),
-  did: z.array(z.enum(['save', 'approve', 'cancel', 'answer', 'done', 'add', 'idea', 'front', 'words', 'undo', 'compare', 'confirm', 'reject', 'repick', 'reopen', 'review'])),
+  did: z.array(z.enum(['save', 'approve', 'cancel', 'answer', 'done', 'add', 'idea', 'front', 'words', 'undo', 'compare', 'confirm', 'reject', 'repick', 'reopen', 'review', 'lock', 'unlock'])),
   locked: z.boolean(),
   /** 고위험 영역의 글이 있다: 검사가 통과해도 합치기 전 브리핑을 기다린다. 잠긴 글이 모두 고위험은 아니다 */
   highRisk: z.boolean(),
@@ -64,6 +64,8 @@ export const AppDocWrite = z.object({
   from: z.string().optional(),
   /** 합친 뒤 되돌릴 수 있는가 */
   undo: z.boolean(),
+  /** 「잠금」 스위치로 연 일이면 어느 글들을 잠그는지(on) 푸는지. landed = 바뀐 목록을 이 컴퓨터가 받았다: 그 전까지 「바뀌는 중」이다 */
+  lock: z.object({ on: z.boolean(), paths: z.array(z.string()), landed: z.boolean() }).strict().optional(),
 }).strict()
 export type AppDocWrite = z.infer<typeof AppDocWrite>
 
@@ -94,6 +96,8 @@ export const AppDocWriteBody = z.discriminatedUnion('op', [
   z.object({ op: z.literal('repick'), path: At.path, ...Condition }).strict(),
   /** 완료한 명세를 다시 연다. picks = 모자란 조건들 */
   z.object({ op: z.literal('reopen'), path: At.path, picks: z.array(z.object(Condition).strict()).min(1).max(200) }).strict(),
+  /** 「잠금」 스위치: 그 글을 잠긴 글 목록에 넣거나(on) 뺀다 */
+  z.object({ op: z.literal('lock'), path: At.path, on: z.boolean() }).strict(),
 ])
 export type AppDocWriteBody = z.infer<typeof AppDocWriteBody>
 /** changed = 그새 글이 바뀌어 듣지 않았다: 지금의 글과 그 해시 */
@@ -173,6 +177,8 @@ export const AppDoc = z.object({
   updated: nullable,
   /** 사용자가 승인해야 바뀌는 글인가 (.agents/rules/development.md의 목록) */
   locked: z.boolean(),
+  /** 잠금이 바뀌었지만 도는 앱의 목록은 아직 전과 같다: 앱 안 에이전트에게는 앱이 새 버전을 받은 뒤 적용된다 */
+  lockLater: z.boolean().optional(),
   /** 고위험 영역의 글인가: 고치면 합치기 전 브리핑을 본다 (서버 highRisk.ts) */
   highRisk: z.boolean(),
   /** 명세와 목표만 */
