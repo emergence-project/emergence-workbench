@@ -32,7 +32,7 @@ code: [apps/server/src/app.ts, apps/server/src/routes/context.ts, apps/server/sr
 - **검사.**
   - `pnpm test`는 앞 검사가 실패해도 뒤 검사를 모두 돌리고 끝에 모아 알립니다(`scripts/ci/test-all.mjs`). 서버 테스트 한도는 20초이고, 작은 맥에서 넘으면 그 파일만 `--maxWorkers=1`로 다시 돌립니다. 파일 감시 이벤트가 오지 않는 곳(Codex 샌드박스 등)에서는 `CHOKIDAR_USEPOLLING=1 pnpm test`로 돌립니다.
   - 테스트는 `*.test.ts`이고 갈래마다 파일을 나눕니다. 예제 연구와 임시 폴더는 `testkit.ts`의 `useSampleApp()`으로 준비합니다. 임시 폴더는 `os.tmpdir()` 아래에만 만들고 `/tmp` 같은 경로를 직접 쓰지 않습니다. 실행마다 전용 폴더 하나(`rw-testrun-*`, `scripts/ci/test-tmp.mjs`) 안에 생겨 끝나면 통째로 지워지고, 중간에 죽은 실행이 남긴 것은 다음 실행이 치웁니다. 서버 테스트는 셸의 `CLAUDE_CONFIG_DIR`를 지우고 시작합니다(`testSetup.ts`, 앱이 띄운 대화의 셸에는 실제 계정 폴더가 들어 있음).
-  - CI(`.github/workflows/ci.yml`)는 PR마다 형식 검사 · 테스트 · 빌드 · 화면 그림 · 브라우저 검사를 돌립니다. main 푸시에서는 돌지 않습니다. 문서만 바뀐 PR에서는 `check` · `shots`를 건너뜁니다.
+  - CI(`.github/workflows/ci.yml`)는 PR마다 형식 검사 · 테스트 · 빌드 · 화면 그림 · 브라우저 검사를 돌립니다. main 푸시에서도 돌아, 따로는 통과한 두 PR이 합쳐져 main이 깨지면 그 커밋에 바로 빨간 표시가 붙습니다(12/25). 문서만 바뀐 PR에서는 `check` · `shots`를 건너뜁니다.
   - 컴파일이 걸린 테스트는 TeX가 필요해 `ci.yml`에서 건너뜁니다. 컴파일 · 원고 · 서식 파일이 바뀐 PR에서만 `tex.yml`이 TeX를 깔아 돌리고(리눅스에는 맥 글꼴 이름을 나눔 글꼴로 흉내 냅니다: `scripts/ci/mac-fonts.py`), 맥에서도 확인합니다.
   - zsh가 없는 클라우드 환경에서는 `scripts/remote` 테스트가 건너뛰어집니다. CI는 zsh를 깔아 돌립니다.
   - `pnpm shots`는 예제 모드로 주요 화면과 폰 폭 화면을 `shots/`에 찍고, 콘솔 오류나 빈 화면이 있으면 실패합니다. 예제는 실행마다 fixtures에서 시스템 임시 폴더에 새로 만듭니다(`scripts/shots/sample-dir.mjs`)(개발용 `.sandbox/`는 fixtures가 바뀌면 서버가 시작할 때 예제 폴더만 다시 복사합니다, `.fixture-stamp`). 분류 화면은 `SHOTS_SUBJECTS=1`로 따로 찍습니다. 기본 샘플의 L2b 그림은 전후 바이트를 견줍니다. 클라우드에서는 `CHROMIUM_PATH=/opt/pw-browsers/chromium`을 붙입니다. 셸 격리 안에서는 깔린 크롬 헤드리스 셸로 찍습니다(`scripts/shots/boxed.mjs`). 그림은 2배 픽셀이라 크기를 말하기 전에 CSS px로 바꿉니다. 화면 PR에는 시안과 실제 스타일을 견준 「시안과 다른 것」을 적습니다.
