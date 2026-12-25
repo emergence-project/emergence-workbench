@@ -314,7 +314,7 @@ export abstract class HandChats extends NextChats {
         if (c.worktree) {
           // 받는 대화만 적혔다: 넘긴 대화는 넘기기 전 그대로다
           const folder = folderOf(c)
-          for (const k of WORK) delete (r as Partial<Stored>)[k]
+          for (const k of WORK) Reflect.deleteProperty(r, k)
           delete r.folder; delete r.handedFrom
           this.repoint(r.id, c)
           r.handedTo = { id: c.id, agent: agentOf(c), at: now(), ...(folder && { folder }) }
