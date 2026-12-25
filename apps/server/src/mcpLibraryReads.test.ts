@@ -67,7 +67,7 @@ describe('library_check', () => {
       '- no_incoming: 2 (no other concept note links here; project notes not counted)',
       '- file_names: 1 (.md files the app cannot read as a note because of the name)',
       '- unknown_subjects: 1 (subjects in notes but not in subjects.yaml)',
-      '- non_english_titles: 0 (only a notice: do not rename a note unless the user asks)',
+      '- non_english_titles: not checked (the library README does not set English for titles)',
       '',
       '## empty (1)', 'date',
       '', '## no_source (1)', 'cherry',
@@ -98,10 +98,11 @@ describe('library_check', () => {
     expect((await call('library_check', { list: 'unknown_subjects' })).text).toContain('odd: odd-0, odd-1, odd-2, odd-3, odd-4, odd-5')
   })
 
-  it('reports titles that are not in English, and follows a library README that sets another language', async () => {
+  it('reports titles that are not in English only when the library README sets English titles', async () => {
     note('grape', { title: '포도' }, `# 포도\n\n${LONG}\n`)
     note('guava', { title: 'Guava (구아바)' }, `# Guava\n\n${LONG}\n`)
     note('acai', { title: 'Açaí σ-berry' }, `# Açaí\n\n${LONG}\n`)
+    fs.writeFileSync(path.join(lib, 'README.md'), '# Library\n\n## concepts/\n\n- 제목은 영어로 씁니다.\n')
     // 첫 화면의 줄이 여는 목록도 같은 노트다
     const listed = async () => (await app.inject({ url: '/api/concepts/list?check=nonEnglishTitles&showEmpty=1' })).json().items.map((i: { id: string }) => i.id).sort()
     expect(await listed()).toEqual(['grape', 'guava'])
@@ -110,7 +111,7 @@ describe('library_check', () => {
     expect(snapshot()).toEqual(before)
     fs.writeFileSync(path.join(lib, 'README.md'), '# Library\n\n## concepts/\n\n- 제목은 한국어로 씁니다.\n')
     const { text } = await call('library_check')
-    expect(text).toContain('- non_english_titles: not checked (the library README sets another language for titles)')
+    expect(text).toContain('- non_english_titles: not checked (the library README does not set English for titles)')
     expect(text).not.toContain('## non_english_titles')
     expect(await listed()).toEqual([])
   })

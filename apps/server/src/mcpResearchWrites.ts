@@ -4,10 +4,12 @@
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 
-/** 노트를 쓰는 도구: 「노트 쓰기 허용」을 켠 프로젝트 대화만 받는다 (명세 112, agentNoteTools.ts) */
-const NOTE_WRITES = ['edit_note', 'new_note', 'edit_concept', 'new_concept']
-function hideNoteWrites(server: McpServer): void {
-  for (const x of registeredTools(server)) if (NOTE_WRITES.includes(x.name)) x.disable()
+/** 노트를 쓰는 도구와 개념노트를 쓰는 도구: 어느 대화에서 빼는지는 agentNoteTools.ts */
+const CONCEPT_WRITES = ['edit_concept', 'new_concept']
+const NOTE_WRITES = ['edit_note', 'new_note', ...CONCEPT_WRITES]
+/** 이름으로 도구를 목록에서 뺀다 */
+function hideTools(server: McpServer, names: readonly string[]): void {
+  for (const x of registeredTools(server)) if (names.includes(x.name)) x.disable()
 }
 
 /**
@@ -62,8 +64,9 @@ function hideResearchWrites(server: McpServer): void {
   for (const x of registeredTools(server)) if (x.kind !== 'read' && !NOT_RESEARCH_WRITES.has(x.name)) x.disable()
 }
 
-/** 대화 종류에 맞게 쓰기 도구를 목록에서 뺀다 (mcp.ts) */
-export function hideWrites(server: McpServer, o: { research: boolean; notes: boolean }): void {
+/** 대화에 맞지 않는 도구를 목록에서 뺀다 (mcp.ts) */
+export function hideForChat(server: McpServer, o: { research: boolean; notes: boolean; concepts: boolean; study: boolean }): void {
   if (o.research) hideResearchWrites(server)
-  if (o.notes) hideNoteWrites(server)
+  if (o.notes || o.concepts) hideTools(server, o.notes ? NOTE_WRITES : CONCEPT_WRITES)
+  if (o.study) hideTools(server, ['study_chapter'])
 }

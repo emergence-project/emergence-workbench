@@ -63,7 +63,9 @@ describe('에이전트 규칙 모음', () => {
     // README가 없으면 앱에 실린 틀(templates/shared-library/README.md)의 concepts/ 절
     const none = conceptRules(d)!
     expect(none.text).toMatch(/^\(라이브러리 README\.md가 없어 앱의 기본 규칙을 줍니다\)\n\n## concepts\//)
-    expect(none.text).toContain('## Definition')
+    expect(none.text).toContain('정의는 한 곳에만')
+    expect(none.text).toContain('출처를 적습니다')
+    expect(none.text).not.toContain('## Definition')
     expect(none.text).not.toContain('preamble')
     fs.writeFileSync(path.join(d, 'README.md'), '# lib\n\n## concepts/ — notes\n\nRule.\n')
     expect(conceptRules(d)).toEqual({ file: 'README.md', text: '## concepts/ — notes\n\nRule.' })

@@ -224,9 +224,10 @@ export const ChatItem = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('todos'), at: z.string(), todos: z.array(Todo) }).strict(),
   /**
    * 노트 고침 (edit_note를 허락한 때). 되돌리기는 수정 검토에서.
-   * via = command: 앱 고치기 대화가 고치기 도구 대신 명령(sed · 스크립트 등)으로 바꾼 파일. 차례가 끝날 때 작업 폴더의 git diff에서 찾는다
+   * via = command: 앱 고치기 대화가 고치기 도구 대신 명령(sed · 스크립트 등)으로 바꾼 파일. 차례가 끝날 때 작업 폴더의 git diff에서 찾는다.
+   * small = 작은 실수만 고침 (명세 136 5): 대화에 줄을 두지 않는다. 제안으로 남았을 때만 보인다
    */
-  z.object({ kind: z.literal('edit'), at: z.string(), file: z.string(), parts: z.array(EditPart), added: z.number(), removed: z.number(), reason: z.string().optional(), via: z.literal('command').optional() }).strict(),
+  z.object({ kind: z.literal('edit'), at: z.string(), file: z.string(), parts: z.array(EditPart), added: z.number(), removed: z.number(), reason: z.string().optional(), via: z.literal('command').optional(), small: z.literal(true).optional() }).strict(),
   /** 앱이 막은 일 (범위 밖 고치기, 다른 대화가 잡은 파일 등). sub = 하위 에이전트의 호출, call = 막은 호출의 id (11/30) */
   z.object({ kind: z.literal('blocked'), at: z.string(), tool: z.string(), reason: z.string(), sub: z.boolean().optional(), call: z.string().optional() }).strict(),
   /** 중앙 대화가 사용자 허락으로 우회해 돌린 명령 (11/20): how = 한 번 · 이 대화에서 늘 */
@@ -332,8 +333,6 @@ export const ChatRow = z.object({
   claims: z.array(z.string()),
   /** 기록에서 부른 대화: 마지막 답이 고치는 일이라고 판단함. 기록의 답 아래에 「고치게 하기」를 보인다 (11/21) */
   needsEdit: z.boolean().optional(),
-  /** 「노트 쓰기 허용」을 켬 (명세 112): 프로젝트 대화는 켰을 때만 노트 쓰기 도구를 받는다. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
-  noteTools: z.boolean().optional(),
   /** 마지막으로 연 에이전트가 OS 격리 안에서 도는가 (명세 138). false면 화면에 「격리 없음」을 보인다. 없으면 아직 열지 않았다. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
   isolated: z.boolean().optional(),
   /** Codex 대화를 격리하지 못한 까닭. 다른 컴퓨터에 올리는 줄에서는 뺀다 */

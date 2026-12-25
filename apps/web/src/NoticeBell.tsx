@@ -6,7 +6,7 @@
 import { Popover } from './parts/Popover'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { LIBRARY_RID, conceptOfRecord, userTurn } from '@rw/core'
+import { LIBRARY_RID, userTurn } from '@rw/core'
 import type { RecordTidy, RecordTurn } from '@rw/core/contract/comments'
 import type { RuleRow } from '@rw/core/contract/rules'
 import { api, APP_RID, CENTRAL_RID, type ChatRow, type FeedbackItem, type ProjectIssues } from './api'
@@ -18,6 +18,7 @@ import { plural, t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { go } from './router'
+import { openRecord } from './openRecord'
 import { NOTICE_ERRORS as ERRORS, readNoticeErrors } from './flash'
 import { NoticeBanners } from './NoticeBanners'
 import { APP_SELF, FIGURES, NETWORK, PAPERS, useNoticeCounts } from './noticeCounts'
@@ -124,9 +125,8 @@ export function noticesOf({ chats = [], feedback = [], errors = [], records = []
     act: { icon: Icon.update, tip: t('지금 다시 켜기 — 일하는 대화는 다시 켜진 뒤 이어 감', 'Restart now — working conversations resume after the restart'), disabled: update.busy, run: () => void restartFromNotice() },
   })
   for (const r of records) {
-    const concept = r.rid === LIBRARY_RID ? conceptOfRecord(r.target, r.source) : null
     need.push({ key: `record:${r.rid}:${r.target}:${r.id}`, kind: r.kind === '지시' ? 'order' : 'question', need: true, at: recordAt(r.id), place: r.rid, text: oneLine(r.body),
-      open: () => go(r.rid === LIBRARY_RID ? (concept ? { page: 'library', topic: concept } : { page: 'library' }) : { page: 'records', rid: r.rid }) })
+      open: () => openRecord({ rid: r.rid, target: r.target, id: r.id, source: r.source }) })
   }
   const counted: [Kind, Record<string, number> | undefined, (n: number) => string, (rid: string) => void][] = [
     ['task', issues?.tasks, (n) => t(`판단을 기다리는 작업 ${n}개`, `${plural(n, 'task')} awaiting your decision`), (rid) => go({ page: 'tasks', rid })],

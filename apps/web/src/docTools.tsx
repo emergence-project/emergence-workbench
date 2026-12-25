@@ -84,7 +84,7 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, beforeRemove,
     if (!n?.locked) return true
     if (!await head({ locked: false }, n)) return false
     relock.current = true
-    onSaved(t('고치는 동안 잠금을 풀었습니다. 편집 완료 때 다시 잠급니다', 'Unlocked while you edit. It locks again when you click Done'))
+    onSaved(t('고치는 동안 잠금을 풀었습니다. 다 고치면 다시 잠급니다', 'Unlocked while you edit. It locks again when you click Done'))
     return true
   }
   /** 편집 완료 뒤: 잠시 푼 노트를 다시 잠근다 (저장 결과가 오기 전일 수 있어 다시 읽고 잠근다) */

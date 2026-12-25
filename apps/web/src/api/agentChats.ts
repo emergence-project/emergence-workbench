@@ -71,8 +71,6 @@ export const agentChatsApi = {
   side: (id: string, text: string) => req(`${base}/${enc(id)}/side`, send('POST', { text })).then(one),  /** 읽기만 하는 검토 (11/23: 고른 에이전트 각각이 따로 검토). by를 비우면 Codex */
   review: (id: string, by?: Reviewer[]) => req(`${base}/${enc(id)}/review`, send('POST', by ? { by } : {})).then(one),
   settings: (id: string, body: ChatSettings) => req(`${base}/${enc(id)}/settings`, send('POST', body)).then(one),
-  /** 「노트 쓰기 허용」 (명세 112): 이 대화만, 다음 차례부터 */
-  noteTools: (id: string, on: boolean) => req(`${base}/${enc(id)}/note-tools`, send('POST', { on })).then(one),
   forget: (id: string, label: string) => req(`${base}/${enc(id)}/forget`, send('POST', { label })).then(one),
   /** 허락 · 계획 카드에 답하기. 거절에는 할 말(note), 계획 승인에는 이어 갈 맡기는 정도(mode) */
   answer: (id: string, ask: string, answer: AskAnswer, more: { note?: string; mode?: ChatMode; choice?: number; typed?: string; answers?: Record<string, string> } = {}) => req(`${base}/${enc(id)}/answer`, send('POST', { ask, answer, ...more })).then(one),

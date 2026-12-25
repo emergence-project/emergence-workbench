@@ -12,6 +12,8 @@ import { ConflictError } from './api/http'
 import { Dialog } from './parts/Dialog'
 import { Button } from './parts/Button'
 import { changedPart, keepLineBreaks } from './lineBreaks'
+import { flash } from './flash'
+import { copyText } from './CodeBlock'
 import { t } from './i18n'
 
 export interface TextBase { text: string; hash: string }
@@ -63,7 +65,7 @@ export function TextArea({ ui, ext, initial, value, history: undoer, onChange, o
   return <div className="text-edit-code" data-ui={`${ui} 글`} ref={host} />
 }
 
-export function TextEditDialog({ title, ui, ext, name, load, save, saveLabel, hint, top, onClose }: {
+export function TextEditDialog({ title, ui, ext, name, load, save, saveLabel, hint, top, side, onClose }: {
   title: string
   /** data-ui 이름. 글 칸 · 미리 보기 · 다시 읽기는 「<ui> 글」처럼 붙는다 */
   ui: string
@@ -76,6 +78,8 @@ export function TextEditDialog({ title, ui, ext, name, load, save, saveLabel, hi
   hint: ReactNode
   /** 글 칸 위에 두는 줄 (tikz 그림: 빠진 TeX 패키지를 묻는 줄) */
   top?: ReactNode
+  /** 글 칸 옆의 미리 보기 (tikz 그림). svg는 이 창이 스스로 보인다 */
+  side?(text: string): ReactNode
   onClose(): void
 }) {
   const [base, setBase] = useState<TextBase | null>(null)
@@ -106,14 +110,17 @@ export function TextEditDialog({ title, ui, ext, name, load, save, saveLabel, hi
   const svg = ext === 'svg'
   return (
     <Dialog wide title={title} ui={ui} onClose={close} footer={<>
-      {stale && <span className="text-edit-stale">{t('다른 곳에서 바뀌었습니다.', 'It changed elsewhere.')} <Button sm data-ui={`${ui} 다시 읽기`} onClick={() => void read()}>{t('다시 읽기', 'Read again')}</Button></span>}
+      {stale && <span className="text-edit-stale">{t('다른 곳에서 바뀌었습니다. 다시 읽으면 고친 글이 새 글로 바뀝니다.', 'It changed elsewhere. Reading again replaces your edits.')}
+        <Button sm onClick={() => void copyText(text).then((ok) => (ok ? flash(t('고친 글을 복사했습니다', 'Copied your text')) : flash(t('복사하지 못했습니다', 'Could not copy'), undefined, { error: true })))}>{t('고친 글 복사', 'Copy my text')}</Button>
+        <Button sm data-ui={`${ui} 다시 읽기`} onClick={() => void read()}>{t('다시 읽기', 'Read again')}</Button></span>}
       {err && <span className="err">{err}</span>}
       <Button onClick={close}>{t('닫기', 'Close')}</Button>
       <Button primary disabled={!dirty || busy || stale} onClick={() => void write()}>{busy ? t('저장하는 중…', 'Saving…') : saveLabel}</Button>
     </>}>
       {top}
-      <div className={`text-edit${svg ? ' split' : ''}`}>
+      <div className={`text-edit${svg || side ? ' split' : ''}`}>
         {base ? <TextArea ui={ui} ext={ext} initial={base.text} onChange={setText} onSave={() => void write()} /> : !err && <p className="muted">{t('읽는 중…', 'Reading…')}</p>}
+        {base && side?.(text)}
         {svg && base && <div className="text-edit-pv" data-ui={`${ui} 미리 보기`}><img alt={name} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`} /></div>}
       </div>
       <p className="out-hint">{hint}</p>

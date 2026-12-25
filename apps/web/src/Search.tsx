@@ -9,6 +9,9 @@ import { rank } from './searchMatch'
 import { resultsForQuery, type QueryResults } from './queryResults'
 import { josa, t } from './i18n'
 import { aboutIndex, definitionsFirst } from './aboutSearch'
+import { useAdmin } from './admin'
+import { useMultiDevice } from './multiDevice'
+import { settingsScreens } from './settingsSearch'
 import { openRecord } from './openRecord'
 import { hitText, hitWord, namedBy, openConceptHit, openTextHit } from './openTextHit'
 import { kindLabel, recordTitleLabel } from './recordLabels'
@@ -144,6 +147,7 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
     return () => { alive = false; window.clearTimeout(timer) }
   }, [q])
 
+  const multi = useMultiDevice(), admin = useAdmin()
   const libRid = rid ?? catalog?.find((x) => x.kind === 'project')?.rid ?? null
   const groups = useMemo(() => {
     const term = q.trim()
@@ -173,7 +177,9 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
       add('프로젝트', items.filter((x) => x.kind === 'project').map(toHit).filter((h): h is Hit => !!h))
       return out
     }
-    add('화면', rank(pages, term, (p) => [p.title, p.where], 4))
+    // 설정의 쪽은 적기 시작하면 찾는다 (빈 창의 목록은 레일의 화면만)
+    const settings = settingsScreens(multi, admin).map((x): Hit => ({ ...x, kind: SCREEN, icon: Icon.settings }))
+    add('화면', rank([...pages, ...settings], term, (p) => [p.title, p.where], 6))
     for (const group of GROUPS.slice(1)) {
       if (group === '소개') {
         // 소개 글 (10/30 16:51): 글이 찾는 말로 시작하는 줄(용어 정의)이 앞에
@@ -191,7 +197,7 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
       add(group, hits)
     }
     return out
-  }, [q, catalog, concepts.items, records.items, texts.items, libRid])
+  }, [q, catalog, concepts.items, records.items, texts.items, libRid, multi, admin])
 
   const flat = groups.flatMap((g) => g.hits)
   const sel = Math.min(active, Math.max(0, flat.length - 1))

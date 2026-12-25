@@ -92,7 +92,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
     try { void apply(await call()); onSaved(done) } catch (e) { await failed(e) } finally { setBusy(false) }
   }
   const close = async (kind: 'done' | 'pause' | 'drop', title: string, ok: string) => {
-    const note = await askText({ title, label: tr('메모 한 줄 (비워도 됩니다)', 'Note in one line (optional)'), hint: tr('판정과 주장은 그대로 남습니다. 나중에 다시 열 수 있습니다.', 'Verdicts and claims stay. You can reopen it later.'), ok })
+    const note = await askText({ optional: true, title, label: tr('메모 한 줄 (비워도 됩니다)', 'Note in one line (optional)'), hint: tr('판정과 주장은 그대로 남습니다. 나중에 다시 열 수 있습니다.', 'Verdicts and claims stay. You can reopen it later.'), ok })
     if (note !== null) await act(() => api.close(t.id, { kind, ...(note.trim() ? { note: note.trim() } : {}) }), tr('작업을 닫았습니다', 'Task closed'))
   }
   const to = (selector: string) => scroller.current?.querySelector(selector)?.scrollIntoView({ block: 'center' })
@@ -132,7 +132,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
         <div className="scroll" ref={scroller} onClick={(e) => { if (!followPath(rid, e)) followLink(rid, e) }}>
           <div className="page-body cn-body td-body">
             <header className="td-top" data-ui="작업 머리">
-              <TextButton muted type="button" data-ui="작업 목록으로" onClick={() => go({ page: 'records', rid })}>← {tr('작업', 'Tasks')}</TextButton>
+              <TextButton muted type="button" data-ui="작업 목록으로" onClick={() => go({ page: 'tasks', rid })}>← {tr('작업', 'Tasks')}</TextButton>
               <h1>{t.title}</h1>
               <div className="td-line">
                 <Tag data-ui="작업 상태"><span className={`g ${face.dot}`} aria-hidden />{face.name}</Tag>

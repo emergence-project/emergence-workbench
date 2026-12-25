@@ -47,8 +47,14 @@ describe('tikz 작업물 그리기', () => {
     await expect(outputDrawing('\\oops', setup)).rejects.toThrow()
     expect(runs).toBe(2)
   })
-  // TeX가 있는 컴퓨터에서만: 늘리고 돌린 그림에서도 자리가 맞는지
-  const tex = (() => { try { execFileSync('pdflatex', ['--version'], { stdio: 'ignore' }); return true } catch { return false } })()
+  it('앱이 붙인 앞부분에서 난 오류에는 원본의 줄을 적지 않는다', async () => {
+    useTikzRunner(async (_c, _a, cwd) => { fs.writeFileSync(path.join(cwd, 'fig.log'), "! LaTeX Error: File `standalone.cls' not found.\nl.2 \\usepackage\n"); throw new Error('x') })
+    const said = await outputDrawing('\\draw (0,0);', setup).then(() => '', (e: Error) => e.message)
+    expect(said).toContain('standalone.cls')
+    expect(said).not.toContain('원본')
+  })
+  // TeX와 standalone이 있는 컴퓨터에서만: 늘리고 돌린 그림에서도 자리가 맞는지
+  const tex = (() => { try { execFileSync('kpsewhich', ['standalone.cls'], { stdio: 'ignore' }); execFileSync('pdflatex', ['--version'], { stdio: 'ignore' }); return true } catch { return false } })()
   it.runIf(tex)('진짜 TeX로 그린다', async () => {
     const r = await outputDrawing('\\begin{tikzpicture}[scale=1.5,rotate=10]\n\\coordinate (a) at (0,2.0);\n\\coordinate (lab) at (3,-1);\n\\draw (a) -- (0,0) -- (lab); \\node at (lab) {$B$};\n\\begin{scope}[shift={(1,1)}]\\coordinate (s) at (1,1);\\end{scope}\n\\end{tikzpicture}', setup)
     expect(Buffer.from(r.pdf, 'base64').subarray(0, 4).toString()).toBe('%PDF')

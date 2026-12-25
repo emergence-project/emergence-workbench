@@ -5,7 +5,7 @@ import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import YAML from 'yaml'
 import { buildApp } from './app.js'
-import { addFeedbackComment, editFeedbackNote, readFeedbackComments, readFeedbackReviews, setFeedbackReview } from './feedback.js'
+import { addFeedbackComment, editFeedbackNote, FEEDBACK_TEXT_MAX, readFeedbackComments, readFeedbackReviews, setFeedbackReview } from './feedback.js'
 import { fixture, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
@@ -46,6 +46,30 @@ describe('앱 피드백', () => {
     const commit = '2e8a68b575c54a14bc2c34c6cbf85f8df9c15f01'
     expect(await versionOf('release', { commit, builtAt: '2026-12-14T02:58:24Z', version: '0.4.0' })).toEqual(['0.4.0 (2e8a68b)', '0.4.0 (2e8a68b)'])
     expect(await versionOf('test-build', { commit, builtAt: '2026-12-14T02:58:24Z' })).toEqual(['2e8a68b', '2e8a68b'])
+  })
+
+  it('긴 글을 말없이 자르지 않는다: 남기기 · 고치기 · 코멘트 모두 끝까지 남고, 한도를 넘으면 거절한다', async () => {
+    const dir = path.join(tmp, 'feedback-long')
+    const fb = buildApp({ configDir: path.join(tmp, 'config-fb-long'), feedbackDir: dir })
+    const send = (method: 'POST' | 'PATCH', url: string, payload: object) => fb.inject({ method, url, payload })
+    const long = `${'가나다라 '.repeat(1500)}끝말`
+    const { entry } = (await send('POST', '/api/feedback', { kind: '수정', target: '소개', text: long })).json()
+    const item = async () => (await fb.inject({ method: 'GET', url: '/api/feedback/all' })).json().entries[0]
+    expect((await item()).text.endsWith('끝말')).toBe(true)
+    expect((await send('PATCH', '/api/feedback', { ...entry, text: `${long} 고침` })).statusCode).toBe(200)
+    expect((await item()).text.endsWith('끝말 고침')).toBe(true)
+    const key = (await item()).key
+    const { comment } = (await send('POST', '/api/feedback/comment', { key, note: long })).json()
+    expect(comment.note.endsWith('끝말')).toBe(true)
+    expect((await send('PATCH', '/api/feedback/review', { key, at: comment.at, note: `${long} 고침` })).statusCode).toBe(200)
+    expect((await item()).comments[0].note.endsWith('끝말 고침')).toBe(true)
+
+    const over = '가'.repeat(FEEDBACK_TEXT_MAX + 1)
+    expect((await send('POST', '/api/feedback', { kind: '수정', target: '소개', text: over })).statusCode).toBe(400)
+    expect((await send('PATCH', '/api/feedback', { ...entry, text: over })).statusCode).toBe(400)
+    expect((await send('POST', '/api/feedback/comment', { key, note: over })).statusCode).toBe(400)
+    expect((await send('PATCH', '/api/feedback/review', { key, at: comment.at, note: over })).statusCode).toBe(400)
+    await fb.close()
   })
 
   it('부위 없이 적은 의견은 "(부위 없음)"으로 쌓인다 (피드백 모드의 "부위 없이 적기")', async () => {

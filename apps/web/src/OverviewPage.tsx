@@ -164,9 +164,11 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
       const place = todoPlace(todo)
       return (
         <NowRow key={todoKey(todo)} ui="할 일 항목" item={text}
-          mark={<input type="checkbox" className="now-mark now-done" data-ui="할 일 완료 칸" aria-label={t(`완료 — ${text}`, `Mark done: ${text}`)} title={t('완료', 'Mark done')}
-            checked={finishing === todoKey(todo)} disabled={finishing !== null}
-            onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} onChange={() => finish(todo)} />}
+          mark={<label className="now-mark now-done" onClick={(event) => event.stopPropagation()}>
+            <input type="checkbox" data-ui="할 일 완료 칸" aria-label={t(`완료 — ${text}`, `Mark done: ${text}`)} title={t('완료', 'Mark done')}
+              checked={finishing === todoKey(todo)} disabled={finishing !== null}
+              onKeyDown={(event) => event.stopPropagation()} onChange={() => finish(todo)} />
+          </label>}
           title={<MemoText text={nowTitle(text)} />} full={text} onOpen={goTodo}
           sub={place && <TextButton muted onClick={(event) => { event.stopPropagation(); openTodoPlace(rid, todo) }} onKeyDown={(event) => event.stopPropagation()}>{place}</TextButton>}
           end={due && <span className={`due${due < today ? ' late' : ''}`}>{monthDay(due, true)}</span>} />
