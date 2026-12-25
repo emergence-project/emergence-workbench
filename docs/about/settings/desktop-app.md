@@ -18,6 +18,7 @@ code: [apps/server/src/appKey.ts, apps/server/src/appKeyPage.ts, apps/web/src/Un
 - 바탕화면의 「Emergence Workbench」 아이콘으로 엽니다.
 - 맥에 Rust가 있으면 설치가 이 앱을 크롬 대신 자기 창(Tauri)으로 만듭니다. 창만 닫히고 서버는 계속 돌며, 논문 · GitHub 같은 바깥 링크는 기본 브라우저로 엽니다.
 - 창 크기 · 자리와 마지막에 보던 화면을 기억하고, 메뉴에서 설정(⌘,) · 업데이트 확인 · 새로 고침(⌘R)을 고릅니다.
+- 창을 보고 있지 않을 때 대화가 나를 기다리면 맥 알림을 띄웁니다(12/25, [설정 › 알림](#/about/settings/automatic-work)). 창은 Tauri 알림 플러그인의 명령 셋(허락 확인 · 허락 묻기 · 알림 띄우기)만 이 컴퓨터 앱 서버의 화면에 열고, 다른 명령은 어느 화면에도 열지 않습니다. 2026-12-25 전에 만든 창은 맥 알림을 띄우지 못하니 `pnpm desktop:build`로 새로 만들거나 새 설치 파일로 다시 설치합니다.
 - Rust가 없으면 크롬의 전용 창으로 엽니다.
 - **앱 열쇠**: 서버는 설정 폴더에 열쇠 하나를 만들어 두고, 화면을 연 브라우저 · 창 · 폰에 줍니다. 보통은 나눠 주기만 하고, 열쇠가 없는 요청도 받습니다. 앱 고치기 대화의 OS 격리를 켜면([대화 기본 설정](#/about/settings/conversation-defaults)의 「격리 켜기」) 열쇠를 새로 만들고, 그때부터 열쇠가 있는 요청만 받습니다.
   - 이어지지 않은 브라우저는 앱 아이콘이나 `pnpm app:open`으로, 폰은 [폰에서 보기](#/about/settings/phone)의 QR로 잇습니다. QR과 `pnpm app:open`의 주소에는 열쇠 대신 한 번만 쓰는 번호가 들어갑니다. 크롬에 앱으로 설치한 창이 끊기면 `pnpm app:open:chrome`으로 잇습니다.
@@ -57,6 +58,7 @@ code: [apps/server/src/appKey.ts, apps/server/src/appKeyPage.ts, apps/web/src/Un
 - Open it from the "Emergence Workbench" icon on the desktop.
 - If the Mac has Rust, the install makes this app its own window (Tauri) instead of Chrome. Closing the window leaves the server running, and outside links such as papers and GitHub open in the default browser.
 - It remembers the window size and place and the last screen the user saw, and its menu has Settings (⌘,), Check for updates and Refresh (⌘R).
+- When the window is not in view and a conversation waits for the user, it shows a Mac notification (12/25, [Settings › Notifications](#/about/settings/automatic-work)). The window opens only three commands of the Tauri notification plugin (check permission, ask permission, show a notification) to this computer's app server pages, and no other command to any page. A window built before 2026-12-25 cannot show Mac notifications; rebuild it with `pnpm desktop:build` or reinstall from a new installer.
 - Without Rust it opens in a dedicated Chrome window.
 - **App key**: the server makes one key in its settings folder and gives it to each browser, window and phone that opens a screen. Normally it only hands the key out and still accepts requests without it. When the isolation of app-fixing conversations is turned on (Turn on isolation in [Conversation defaults](#/about/settings/conversation-defaults)), it makes a new key and from then on accepts only requests that carry it.
   - A browser that is not linked yet is linked with the app icon or `pnpm app:open`, and a phone with the QR code in [On your phone](#/about/settings/phone). The QR code and the `pnpm app:open` address carry a one-time code instead of the key. If a window installed from Chrome loses the link, `pnpm app:open:chrome` restores it.
