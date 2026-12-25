@@ -1,9 +1,9 @@
 // 설정 › 에이전트 › 권한과 자동화 범위 › 에이전트: 에이전트마다 줄 (12/1 시안 「에이전트 설정 탭 넷」으로 옮김) (11/9 사용자 결정 "Claude가 쓰고 Codex가 검토", 시안 https://claude.ai/artifact/3rzyEjiuLgnmBvmWLJoER8 2절)
-// 접은 목록: 로고 · 이름 · 계정 · 상한 ›. 줄을 누르면 자세히(계정 · Claude는 시작 권한 링크, Codex · Gemini는 상한)
+// 접은 목록: 로고 · 이름 · 계정 · 상한 ›. 줄을 누르면 자세히(계정, Codex · Gemini는 상한)
 // 12/1 사용자 결정 「권한 설정을 복잡하게 커스텀하지 말고 단계 하나를 고르게」: 자동 허용 스위치 셋과 「하는 일」을 없앴다. 값 모양(per[*].auto · role)과 판정은 그대로다.
 // 자동 허용을 바꿔 둔 사람은 그 값을 계속 따르고(권한이 넓어지지 않게) 「직접 정함 · 기본으로」만 보인다. 하는 일은 자동 검토의 「검토자」로 (AgentAutoSettings.tsx)
 // 늘 펼쳐 두지 않고 필요할 때 들어가 본다 (11/9 코멘트)
-import { presetAuto, type AgentPref, type AgentPrefKind, type AgentTrust } from '@rw/core'
+import { presetAuto, trustChoices, type AgentPref, type AgentPrefKind, type AgentTrust } from '@rw/core'
 import type { AgentSettings, AgentSettingsBody } from '@rw/core/contract/settings'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
@@ -26,8 +26,8 @@ type Kind = NonNullable<ReturnType<typeof useAgentKinds>>[number]
 const AUTO_NAME = { read: () => t('읽기', 'Read'), run: () => t('실행', 'Run'), web: () => t('웹 보기', 'Web') } as const
 const AUTO_KEYS = ['read', 'run', 'web'] as const
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
-/** 그 에이전트가 고를 수 있는 시작 권한 (계획은 Claude만) */
-const trustsOf = (a: AgentKind): AgentTrust[] => (a === 'claude-code' ? ['auto', 'ask', 'edit', 'plan', 'read'] : ['auto', 'ask', 'edit', 'read'])
+/** Codex · Gemini의 상한으로 고를 수 있는 권한 (명세 138: 맡기기 · 묻기 · 읽기만. 옛 값 「편집 자동」은 골라 둔 때만 보인다) */
+const capsOf = (now: AgentTrust): AgentTrust[] => trustChoices({ claude: false, now })
 /** 권한 이름의 자동 허용 기본값 */
 const presetOf = (trust: AgentTrust) => (trust === 'read' ? presetAuto('read', 'ask') : presetAuto('notes', trust))
 /** 자동 허용을 직접 정해 권한 이름의 기본값과 다른지 (12/1: 스위치를 없앤 뒤에도 그 값을 따르고 「직접 정함 · 기본으로」를 보인다) */
@@ -75,7 +75,7 @@ export function AgentPrefs({ onSaved }: { onSaved(message: string): void }) {
                 <span className="set-name">{a.name}</span>
                 <span className="muted ap-sub">{!a.installed ? t('설치 안 됨', 'Not installed') : a.login === false ? t('로그인 안 됨', 'Not signed in') : account(a) || t('로그인됨', 'Signed in')}</span>
               </span>
-              {/* Claude의 시작 권한은 대화 기본 설정의 표, Codex · Gemini는 상한 (12/1) */}
+              {/* Codex · Gemini는 상한 (12/1). Claude는 상한이 없다 */}
               {ready && a.id !== 'claude-code' && <span className="muted ap-sum">{t(`상한 ${TRUST_NAME[p.trust]}`, `Limit ${TRUST_NAME[p.trust]}`)}{autoCustomOf(p) && ` · ${t('직접 정함', 'Custom')}`}</span>}
               {ready && a.id === 'claude-code' && autoCustomOf(p) && <span className="muted ap-sum">{t('직접 정함', 'Custom')}</span>}
               <span className="ico ap-go" aria-hidden>{Icon.forward}</span>
@@ -89,7 +89,7 @@ export function AgentPrefs({ onSaved }: { onSaved(message: string): void }) {
 /** 서버와 맞춘 맥인데 서버에 닿지 않으면 바꿀 수 없다 (보이는 값은 이 맥의 값). 자동 검토(AgentAutoSettings.tsx)도 쓴다 */
 export const locked = (s: AgentSettings) => s.sync === 'on' && !!s.place?.error
 
-/** 한 에이전트의 자세히: 계정 · Claude는 시작 권한 링크, Codex · Gemini는 상한 · 직접 정한 자동 허용이 남았으면 「기본으로」 */
+/** 한 에이전트의 자세히: 계정 · Codex · Gemini는 상한 · 직접 정한 자동 허용이 남았으면 「기본으로」 */
 function AgentDetail({ k, pref, locked, onBack, save, onSaved }: { k: Kind; pref: AgentPref; locked: boolean; onBack(): void; save(p: { trust?: AgentTrust; auto?: AgentPref['auto'] | null }): void; onSaved(m: string): void }) {
   // 목록이 아래에 있으면 들어간 자세히가 화면 밖일 수 있다
   const box = useRef<HTMLDivElement>(null)
@@ -115,13 +115,10 @@ function AgentDetail({ k, pref, locked, onBack, save, onSaved }: { k: Kind; pref
           : !k.installed && k.install ? <CopyCommandButton text={k.install} onSaved={onSaved} />
           : <TextButton data-ui="키에서 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{k.key ? t('API 키에서 관리 ›', 'Manage in API keys ›') : t('API 키에서 키 넣기 ›', 'Add a key in API keys ›')}</TextButton>}
       </SetRow>
-      {/* 12/1 대화 종류별 설정: Claude의 시작 권한은 대화 기본 설정의 표(기본 줄과 같은 값), Codex · Gemini는 여기서 상한 */}
-      {k.id === 'claude-code' ? <SetRow ui="새 대화의 시작 권한" name={t('시작 권한', 'Starting permission')} desc={t(`대화 종류마다 고릅니다. 지금 기본: ${TRUST_NAME[pref.trust]}.`, `Chosen per conversation kind. Default now: ${TRUST_NAME[pref.trust]}.`)}>
-        <TextButton className="solo nowrap" href={href({ page: 'settings', part: 'agents', sub: 'conversation' })}>{t('시작 권한은 대화 기본 설정 ›', 'Starting permission in Conversation defaults ›')}</TextButton>
-      </SetRow>
-      : <SetRow ui="권한 상한" name={t('상한', 'Limit')} desc={t('대화 종류의 시작 권한보다 넓게 시작하지 않음', 'Never starts wider than the conversation kind\'s starting permission')}>
-        <Select className="set-select" value={pref.trust} disabled={locked} aria-label={t('상한', 'Limit')} onChange={(e) => { const v = trustsOf(k.id).find((x) => x === e.target.value); if (v) save({ trust: v, auto: null }) }}>
-          {trustsOf(k.id).map((v) => <option key={v} value={v}>{TRUST_NAME[v]}</option>)}
+      {/* Claude의 시작 권한 줄은 없앴다 (명세 138 PR 3: 새 대화는 「맡기기」, 대화 기본 설정의 「새 대화의 권한」). Codex · Gemini는 여기서 상한 */}
+      {k.id !== 'claude-code' && <SetRow ui="권한 상한" name={t('상한', 'Limit')} desc={t('새 대화가 이보다 넓게 시작하지 않음', 'New conversations never start wider than this')}>
+        <Select className="set-select" value={pref.trust} disabled={locked} aria-label={t('상한', 'Limit')} onChange={(e) => { const v = capsOf(pref.trust).find((x) => x === e.target.value); if (v) save({ trust: v, auto: null }) }}>
+          {capsOf(pref.trust).map((v) => <option key={v} value={v}>{TRUST_NAME[v]}</option>)}
         </Select>
       </SetRow>}
       {/* 자동 허용은 스위치 없이 (12/1): 예전에 바꿔 둔 값이 있으면 그 값을 따르고, 「기본으로」를 누르면 권한 이름의 기본값으로 (auto: null) */}

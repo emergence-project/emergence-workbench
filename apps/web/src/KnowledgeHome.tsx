@@ -156,6 +156,8 @@ const CHECK: BriefRow[] = [
   { key: 'unchecked', label: '확인 전', name: t('확인 전', 'Not reviewed'), tip: t('연구가 쓰는 노트 가운데 아직 "확인함"을 누르지 않은 노트', 'Notes used by research that have not been marked "Reviewed" yet'), of: (b) => b.check.unchecked },
   { key: 'changedAfterCheck', label: '확인 뒤 바뀜', name: t('확인 뒤 바뀜', 'Changed after review'), tip: t('연구가 쓰는 노트 가운데 확인한 뒤 본문이 바뀐 노트. 다시 읽고 "확인함"', 'Notes used by research whose text changed after review. Read again and mark "Reviewed"'), of: (b) => b.check.changedAfterCheck },
   { key: 'draftsToReview', label: '초안 검토', name: t('초안 검토', 'Drafts to review'), tip: t('에이전트가 초안을 다 쓴 개념노트. 읽고 맞으면 "확인함"', 'Concept notes an agent finished drafting. Read and mark "Reviewed" if correct'), of: (b) => b.check.draftsToReview },
+  // 알리기만 한다 (12/25). 라이브러리 README가 제목에 다른 언어를 정했으면 null이라 0이다
+  { key: 'nonEnglishTitles', label: '영어가 아닌 제목', name: t('영어가 아닌 제목', 'Titles not in English'), tip: t('제목이 영어가 아닌 개념노트. 노트에서 제목을 바꾸면 옛 제목은 별칭으로 남습니다. 라이브러리 README의 개념노트 절이 제목에 다른 언어를 정했으면 세지 않습니다', 'Concept notes whose title is not in English. When you change a title in the note, the old title stays as an alias. Not counted when the concept note section of the library README sets another language for titles'), of: (b) => b.check.nonEnglishTitles ?? { count: 0, ids: [] } },
 ]
 /** 점검: 이름 규칙에 맞지 않아 색인이 읽지 않은 개념노트 파일 (명세 54 · B). 노트가 아니라 목록 화면이 없으니 그 자리에서 펼친다 */
 function unreadRow(files: string[]): StatRow {

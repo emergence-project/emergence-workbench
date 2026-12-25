@@ -289,7 +289,8 @@ export class FeedbackChats extends SharedChats {
     }
     const p = handOffPlan(listAllFeedback(fb.dir), fb.dir, key, busyOf, talks)
     // 모델 · 노력 · 시작 권한은 설정 › 대화 종류별 설정의 「피드백 처리」 줄 (12/1, 처음 값 Opus. 그 전에는 여기에 Opus로 박혀 있었다)
-    return this.create({ rid: APP_RID, text: p.text, title: p.title, ...(p.images.length && { images: p.images }) }, { feedback: key, ...(parent && { parent }) })
+    // 시작한 곳을 첫 말과 작업 설명의 링크에 붙인다 (명세 133 「대화와 잇기」)
+    return this.create({ rid: APP_RID, text: p.text, title: p.title, ...(p.images.length && { images: p.images }), source: { feedback: key } }, { feedback: key, ...(parent && { parent }) })
   }
 
   /**

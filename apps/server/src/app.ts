@@ -75,6 +75,7 @@ import { registerTex } from './routes/tex.js'
 import { setUserLatexFilesDir } from './latexFiles.js'
 import { registerNetwork } from './routes/network.js'
 import { registerNoteTrash } from './routes/noteTrash.js'
+import { registerWriteCopies } from './routes/writeCopies.js'
 import { registerDocs } from './routes/docs.js'
 import { registerSearch } from './routes/search.js'
 import { registerLearn } from './routes/learn.js'
@@ -532,6 +533,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerTex(app, ctx)
   registerNetwork(app, ctx)
   registerNoteTrash(app, ctx)
+  registerWriteCopies(app, ctx)
   registerDocs(app, ctx)
   registerSearch(app, ctx)
   registerLearn(app, ctx)

@@ -38,10 +38,10 @@ export type WorkLinks = z.infer<typeof WorkLinks>
 // 읽는 함수의 정본은 spec-doc.mjs다: 설치 없이 도는 `pnpm agent:dev-status`도 같은 줄을 읽는다
 export { sameSpec, SPEC_PATH, SPEC_UNIT_MAX, specLinkOf, type SpecLink } from '../spec-doc.mjs'
 export const specLine = (l: SpecLink): string => `명세: ${l.spec}${l.unit ? ` · ${l.unit}` : ''}`
-/** 설명의 명세 줄을 이것 하나로 맞춘다. 이미 같은 줄이 있으면 그대로 */
+/** 설명의 명세 줄을 이것 하나로 맞춘다. 이미 같은 줄이 있으면 그대로. 맡은 기록에 단위가 없으면 에이전트가 그 명세에 적은 단위를 지우지 않는다 */
 export function withSpecLine(body: string, l: SpecLink): string {
   const now = specLinkOf(body)
-  if (now && now.spec === l.spec && now.unit === l.unit) return body
+  if (now && now.spec === l.spec && (now.unit === l.unit || !l.unit)) return body
   const rest = body.split(/\r?\n/).filter((one) => !specLinkOf(one)).join('\n').trim()
   return rest ? `${specLine(l)}\n\n${rest}` : specLine(l)
 }

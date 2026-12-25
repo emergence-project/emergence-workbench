@@ -44,7 +44,7 @@ export function Detail({ r, pick, onPick, move }: { r: WorkRow; pick(to: () => v
         {r.done && <Fact name={t('완료 조건', 'Done condition')}>{r.done}</Fact>}
         {r.areas && <Fact name={t('건드릴 영역', 'Areas')}>{r.areas}</Fact>}
         {r.place && <Fact name={t('위치', 'Location')}>{r.place}</Fact>}
-        {r.spec && <Fact name={t('명세', 'Spec')}>{isSpecPath(r.spec) ? <SpecLink path={r.spec} onPick={onPick} /> : r.spec}</Fact>}
+        {r.spec && <Fact name={r.spec.startsWith('.agents/goals/') ? t('목표', 'Goal') : t('명세', 'Spec')}>{isSpecPath(r.spec) ? <SpecLink path={r.spec} onPick={onPick} /> : r.spec}</Fact>}
       </dl>
       <span className="cb-links" data-ui="작업 설명 링크">
         {move?.can(r.id, -1) && <TextButton sm muted data-ui="작업 설명 위로" onClick={() => move.step(r.id, -1)}>{t('위로', 'Move up')}</TextButton>}

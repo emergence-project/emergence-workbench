@@ -3,6 +3,7 @@ import { registryStamp } from './projectReadCache.js'
 // 개념노트 파일을 요청마다 다 읽지 않고 색인 위에서 센다. 프로젝트 노트는 등록한 연구마다 읽는다 (연구 수는 적다).
 import type { ConceptIndex } from './conceptIndex.js'
 import { conceptGaps } from './conceptGaps.js'
+import { nonEnglishTitles } from './conceptTitles.js'
 import { readLearn } from './learn.js'
 import { projectConceptRefs } from './noteList.js'
 import { resolveLink } from './conceptLinks.js'
@@ -58,6 +59,7 @@ export function conceptChecks(registry: Registry, index: ConceptIndex, lib: stri
     draftsToReview: { ...ofIds(drafts.map((i) => i.id)), concepts: [...new Set(drafts.map((i) => i.concept!))] },
     unreadFiles: index.unreadFiles(),
     sameNames: sameNames(index),
+    nonEnglishTitles: nonEnglishTitles(index, lib),
   }
 }
 
