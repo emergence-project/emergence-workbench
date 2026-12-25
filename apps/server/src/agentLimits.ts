@@ -11,7 +11,13 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 
 export interface LimitWindow { used: number; resetsAt?: string }
-export interface Limits { five?: LimitWindow; week?: LimitWindow; at: string }
+/** 추가 사용량(한도를 넘으면 쓴 만큼 돈을 냄)이 켜져 있나. none = 물어본 답에 그 칸이 없음 */
+export type ExtraUsage = 'on' | 'off' | 'none'
+/** extra는 물어본 답에만 있다 (usageLimits). 읽을 때는 빼고 claudeExtra로 준다 */
+export interface Limits { five?: LimitWindow; week?: LimitWindow; at: string; extra?: ExtraUsage }
+interface Saved extends Limits { extraAt?: string }
+/** 추가 사용량의 답을 믿는 시간. 사용자가 웹에서 켤 수 있어 오래된 답은 모름으로 본다 */
+export const EXTRA_FRESH_MS = 60 * 60_000
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v)) : {})
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
@@ -19,12 +25,13 @@ const iso = (sec: number | undefined) => (sec === undefined ? undefined : new Da
 const pct = (v: number) => Math.max(0, Math.min(100, Math.round(v * 10) / 10))
 
 let file: string | undefined
-let saved: Record<string, Limits> | undefined
+let saved: Record<string, Saved> | undefined
 
 /** 적어 둘 파일 (앱 서버가 시작할 때). 없으면 앱이 도는 동안만 기억한다 */
 export function setLimitsFile(f: string | undefined): void { file = f; saved = undefined }
 
-function load(): Record<string, Limits> {
+const EXTRAS: readonly ExtraUsage[] = ['on', 'off', 'none']
+function load(): Record<string, Saved> {
   if (saved) return saved
   let v: unknown
   try { v = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : {} } catch { v = {} }
@@ -33,7 +40,8 @@ function load(): Record<string, Limits> {
     const o = obj(x)
     const win = (w: unknown): LimitWindow | undefined => { const y = obj(w); const used = num(y.used); return used === undefined ? undefined : { used, ...(typeof y.resetsAt === 'string' && { resetsAt: y.resetsAt }) } }
     const five = win(o.five), week = win(o.week)
-    if (typeof o.at === 'string') saved[k] = { ...(five && { five }), ...(week && { week }), at: o.at }
+    const extra = EXTRAS.find((e) => e === o.extra)
+    if (typeof o.at === 'string') saved[k] = { ...(five && { five }), ...(week && { week }), at: o.at, ...(extra && typeof o.extraAt === 'string' && { extra, extraAt: o.extraAt }) }
   }
   return saved
 }
@@ -63,6 +71,13 @@ export function noteClaudeLimit(dir: string | undefined, info: unknown): void {
 }
 
 export const claudeLimits = (dir: string | undefined): Limits | undefined => fresh(load()[keyOf(dir)])
+/** 추가 사용량을 물어본 때 (ms). 묻지 않았으면 undefined */
+export const claudeExtraAt = (dir: string | undefined): number | undefined => { const at = load()[keyOf(dir)]?.extraAt; return at === undefined ? undefined : Date.parse(at) }
+/** 추가 사용량이 켜져 있나. 묻지 않았거나 답이 오래됐으면 undefined. 켜짐은 오래돼도 켜짐이다 */
+export function claudeExtra(dir: string | undefined, now = Date.now()): ExtraUsage | undefined {
+  const extra = load()[keyOf(dir)]?.extra, at = claudeExtraAt(dir)
+  return extra === 'on' || at !== undefined && now - at <= EXTRA_FRESH_MS ? extra : undefined
+}
 
 /**
  * Claude Code의 /usage 자료(SDK의 get_usage 답, 11/30)에서 5시간 · 주간 한도. 계획 한도가 없는 계정(API 키 등)이면 없음.
@@ -77,13 +92,15 @@ export function usageLimits(answer: unknown, now = new Date()): Limits | undefin
     return { used: pct(u), ...(at && { resetsAt: at }) }
   }
   const five = win(rl.five_hour), week = win(rl.seven_day)
-  return five || week ? { ...(five && { five }), ...(week && { week }), at: now.toISOString() } : undefined
+  // 추가 사용량: SDK 타입(sdk.d.ts)의 extra_usage.is_enabled. 요금제에 없으면 칸이 없다
+  const on = obj(rl.extra_usage).is_enabled, extra: ExtraUsage = on === true ? 'on' : on === false ? 'off' : 'none'
+  return five || week ? { ...(five && { five }), ...(week && { week }), at: now.toISOString(), extra } : undefined
 }
 
 /** 새로 읽은 한도를 그 계정 폴더(dir, 없으면 이 컴퓨터)의 값으로 바꿔 적는다 */
 export function saveClaudeLimits(dir: string | undefined, l: Limits): void {
-  const store = load()
-  store[keyOf(dir)] = l
+  const store = load(), was = store[keyOf(dir)]
+  store[keyOf(dir)] = l.extra ? { ...l, extraAt: l.at } : { ...l, ...(was?.extra && { extra: was.extra, extraAt: was.extraAt }) }
   if (!file) return
   try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${JSON.stringify(store, null, 2)}\n`) } catch { /* 다음에 다시 적는다 */ }
 }
@@ -97,17 +114,21 @@ export function codexLimits(dir: string): Limits | undefined {
   return undefined
 }
 
-/** 한도를 넘으면 쓸 크레딧이 있는 Codex 계정인가 (rate_limits의 credits). 적힌 것이 없으면 false */
-export function codexCredits(dir: string): boolean {
+/**
+ * 한도를 넘으면 쓸 크레딧이 있는 Codex 계정인가. rate_limits.credits의 has_credits · unlimited (openai/codex codex-rs/protocol/src/protocol.rs CreditsSnapshot).
+ * 둘 다 꺼짐으로 적혀 있을 때만 false, 적힌 것이 없거나 모자라면 undefined(모름)
+ */
+export function codexCredits(dir: string): boolean | undefined {
   for (const f of recentRollouts(dir)) {
     const line = tail(f).split('\n').reverse().find((l) => l.includes('"rate_limits"') && l.includes('"credits"'))
     if (!line) continue
     try {
       const o = obj(JSON.parse(line)), p = obj(o.payload), c = obj(obj(p.rate_limits ?? obj(p.info).rate_limits ?? o.rate_limits).credits)
-      return c.has_credits === true || c.unlimited === true
+      if (c.has_credits === true || c.unlimited === true) return true
+      return c.has_credits === false && c.unlimited === false ? false : undefined
     } catch { /* 잘린 줄 */ }
   }
-  return false
+  return undefined
 }
 
 function recentRollouts(dir: string): string[] {

@@ -27,7 +27,7 @@ import { accountKindOf, convKindOf, kindVia, type KindChat } from '@rw/core'
 import { ACCOUNT_ROLES, DEFAULT_ACCOUNT, KIND_ACCOUNT, type AccountRole, type ClaudeAccountRow, type ClaudeAccounts as State } from '@rw/core/contract/claudeAccounts'
 import { claudeAccount, claudePaid, codexAccount, codexPaid, type Account } from './agentAccounts.js'
 import type { UsageRow } from '@rw/core/contract/agentChats'
-import { claudeLimits, codexCredits, codexLimits, saveClaudeLimits, type Limits } from './agentLimits.js'
+import { claudeExtra, claudeExtraAt, claudeLimits, codexCredits, codexLimits, saveClaudeLimits, type Limits } from './agentLimits.js'
 import { claudeSpend } from './agentSpend.js'
 import { claudeEnv, claudeExecutable, setClaudeBaseDir } from './ask.js'
 import { stopChild } from './childStop.js'
@@ -166,14 +166,16 @@ export class ClaudeAccounts {
     return path.join(this.configDir, this.spec.folder, id)
   }
 
-  /** 쓴 만큼 돈을 낼 수 있어 일을 저절로 넘기지 않는 계정이면 그 이유 (명세 137). 모르는 계정이면 확인하지 못한 것으로 */
-  paid(id: string): string | undefined {
+  /** 쓴 만큼 돈을 낼 수 있어 일을 저절로 넘기지 않는 계정이면 그 이유 (명세 137). 모르는 계정이면 확인하지 못한 것으로. own = 이 계정에서 멈춘 대화를 그대로 이을 때 (agentAccounts.ts claudePaid) */
+  paid(id: string, own = false): string | undefined {
     const dir = this.dirOf(id)
     if (id !== DEFAULT_ACCOUNT && !dir) return t('없는 계정입니다', 'No such account')
-    if (this.kind === 'claude') return this.read().accounts.find((a) => a.id === id)?.type === 'console' ? t('쓴 만큼 돈을 내는 콘솔 계정입니다', 'This is a Console account billed by usage') : claudePaid({ home: this.home, ...(dir && { dir }) })
     const home = dir ?? this.spec.defaultDir(this.opts.home)
-    return codexPaid(home, { credits: codexCredits(home) })
+    if (this.kind === 'claude') return this.read().accounts.find((a) => a.id === id)?.type === 'console' ? t('쓴 만큼 돈을 내는 콘솔 계정입니다', 'This is a Console account billed by usage') : claudePaid({ home: this.home, ...(dir && { dir }), extra: claudeExtra(home), own })
+    return codexPaid(home, { credits: codexCredits(home), own })
   }
+  /** 추가 사용량을 물어본 지 오래됐거나 묻지 않았나 (Claude만) */
+  extraStale(id: string): boolean { return this.kind === 'claude' && claudeExtra(this.dirOf(id) ?? this.spec.defaultDir(this.opts.home)) === undefined }
 
   /** 더한 계정의 만료 표시를 적거나 지운다. 바뀔 때만 파일을 쓴다. 기기 기본 로그인 · 모르는 폴더면 undefined */
   private mark(dir: string | undefined, expired: boolean): string | undefined {
@@ -285,7 +287,9 @@ export class ClaudeAccounts {
   refreshLimits(read: ((env: Record<string, string>) => Promise<Limits | undefined>) | undefined, filled?: () => void, every = 30 * 60_000, now = () => Date.now()): boolean {
     if (!read || this.kind !== 'claude' || this.refreshing || this.closing) return false
     const t0 = now()
-    const due = this.state().accounts.filter((a) => a.login && !a.spend && (!a.limits || t0 - Date.parse(a.limits.at) > every) && (this.nextTry.get(a.id)?.at ?? -Infinity) <= t0)
+    // 대화 중의 rate_limit_event는 사용량만 새로 적는다: 추가 사용량의 답도 every보다 오래됐으면 묻는다 (명세 137)
+    const old = (at: number | undefined) => at === undefined || t0 - at > every
+    const due = this.state().accounts.filter((a) => a.login && !a.spend && (!a.limits || old(Date.parse(a.limits.at)) || old(claudeExtraAt(this.dirOf(a.id) ?? this.spec.defaultDir(this.opts.home)))) &&(this.nextTry.get(a.id)?.at ?? -Infinity) <= t0)
     if (!due.length) return false
     const one = async (id: string): Promise<boolean> => {
       const dir = this.dirOf(id) ?? this.spec.defaultDir(this.opts.home)

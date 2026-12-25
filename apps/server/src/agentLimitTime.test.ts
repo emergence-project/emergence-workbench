@@ -19,6 +19,17 @@ describe('한도가 풀리는 때', () => {
     expect(iso("You've hit your weekly limit · resets Mar 14 at 9am (America/New_York)", '2027-03-10T00:00:00Z')).toBe('2027-03-14T13:00:00.000Z')
     expect(iso('You have reached your usage limit. Try again in 3 hours 20 minutes.', '2026-12-25T00:00:00Z')).toBe('2026-12-25T03:20:00.000Z')
   })
+  // 공개 소스의 모양: openai/codex codex-rs/protocol/src/error.rs (이 컴퓨터의 시간대로 적는다)
+  it('Codex의 한도 글은 크레딧을 사라는 말이 있어도 기다리면 풀리는 한도다', () => {
+    const now = new Date(2026, 11, 25, 1, 0).toISOString(), local = (...x: [number, number, number, number, number]) => new Date(...x).toISOString()
+    const pro = (when: string) => `You've hit your usage limit. Visit https://chatgpt.com/codex/settings/usage to purchase more credits or try again ${when}.`
+    expect(iso(pro('at 3:05 AM'), now)).toBe(local(2026, 11, 25, 3, 5))
+    expect(iso(pro('at Dec 29th, 2026 3:05 PM'), now)).toBe(local(2026, 11, 29, 15, 5))
+    expect(iso(pro('at Jan 2nd, 2027 12:35 AM'), now)).toBe(local(2027, 0, 2, 0, 35))
+    expect(iso(pro('later'), now)).toBeUndefined()
+    for (const e of [pro('at 3:05 AM'), pro('later'), "You've hit your usage limit. Upgrade your plan or add credits to continue, or try again after Aug 27, 00:08."]) expect(waitsForReset(e), e).toBe(true)
+    for (const e of ["You've hit your usage limit. Your workspace is out of credits.", "You've hit your credit limit. Purchase more credits.", "You've hit your monthly spend limit. Purchase more credits or try again later."]) expect(waitsForReset(e), e).toBe(false)
+  })
   it('읽지 못하면 없음이다 (모르는 시간대도)', () => {
     expect(iso('usage limit reached', '2026-12-25T00:00:00Z')).toBeUndefined()
     expect(iso("You've hit your 5-hour limit · resets 1:20pm (Mars/Base)", '2026-12-25T00:00:00Z')).toBeUndefined()
