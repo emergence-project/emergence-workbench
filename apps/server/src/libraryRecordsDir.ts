@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { HEAD_RE } from './commentsRead.js'
+import { ANSWER_RE } from './commentFormat.js'
+import { HEAD_RE, STATE_RE } from './commentsRead.js'
 import { writeAtomic } from './fsutil.js'
 
 /**
@@ -46,13 +47,39 @@ function cardsOf(text: string): { id: string; text: string }[] {
   return cards.map((c) => ({ id: c.id, text: c.lines.join('\n').replace(/\n+$/, '') }))
 }
 
+/** 카드의 답들: 답 한 토막(머리 · 글 · 상태 줄)과, 상태 줄을 뺀 글(상태는 뒤에 바뀔 수 있어 같은 답인지는 이것으로 본다) */
+function repliesOf(card: string): { at: string; text: string; same: string }[] {
+  const out: { at: string; lines: string[] }[] = []
+  for (const line of card.split('\n')) {
+    const m = ANSWER_RE.exec(line.replace(/\r$/, ''))
+    if (m) out.push({ at: m[2]!.trim(), lines: [line] })
+    else out.at(-1)?.lines.push(line)
+  }
+  const stateless = (lines: string[]) => lines.filter((l) => !STATE_RE.test(l.replace(/\r$/, ''))).join('\n').trim()
+  return out.map((r) => ({ at: r.at, text: r.lines.join('\n').trim(), same: stateless(r.lines) }))
+}
+
+/** 옛 카드에만 있는 답. 새 카드의 마지막 답보다 늦게 쓴 것만 상태를 함께 옮긴다 (앞선 답이 지금 상태를 되돌리지 않게) */
+function missingReplies(oldCard: string, newCard: string): string {
+  const mine = repliesOf(newCard)
+  const last = mine.reduce((at, r) => (r.at > at ? r.at : at), '')
+  return repliesOf(oldCard).filter((r) => !mine.some((m) => m.same === r.same))
+    .map((r) => `\n\n${r.at > last ? r.text : r.same}`).join('')
+}
+
 /**
  * 옛 기록 파일의 카드 가운데 새 기록 파일에 없는 것만 덧붙인다. 다른 컴퓨터의 옛 앱이 옛 자리에 카드를 더한 경우.
- * 같은 id의 카드는 새 자리의 것을 둔다(덮어쓰지 않는다).
+ * 같은 id의 카드는 새 자리의 것을 두고(덮어쓰지 않는다), 옛 자리에서만 단 답을 그 뒤에 붙인다.
  */
 function mergeRecordFile(oldText: string, newText: string): string {
+  const old = cardsOf(oldText)
+  for (const mine of cardsOf(newText)) {
+    const other = old.find((c) => c.id === mine.id)
+    const replies = other ? missingReplies(other.text, mine.text) : ''
+    if (replies) newText = newText.replace(mine.text, () => mine.text + replies)
+  }
   const have = new Set(cardsOf(newText).map((c) => c.id))
-  const extra = cardsOf(oldText).filter((c) => !have.has(c.id))
+  const extra = old.filter((c) => !have.has(c.id))
   if (!extra.length) return newText
   const base = newText.replace(/\n*$/, '\n')
   return `${base}${extra.map((c) => `\n${c.text}\n`).join('')}`
