@@ -63,9 +63,14 @@ function plain(s: string): string {
     .toLowerCase().trim()
 }
 
-/** 주소에 쓰는 사람 id: "Ada E. Example" → "ada-e-example" */
+/**
+ * 주소와 사진 파일 이름에 쓰는 사람 id: "Ada E. Example" → "ada-e-example". 한글은 그대로 둔다(plain이 낱자로 풀어 놓으므로 다시 모은다).
+ * 그 밖의 글자(한자 · 가나 · 키릴 …)는 글자 번호로 적는다("李雷" → "u674eu96f7"): 빼면 그런 이름이 모두 같은 id가 되어 둘째 사람을 더할 수 없다.
+ */
 export function personId(name: string): string {
-  return plain(name).replace(/[^a-z0-9가-힣]+/g, '-').replace(/^-|-$/g, '') || 'person'
+  return plain(name).normalize('NFC')
+    .replace(/[\p{L}\p{M}\p{N}]/gu, (c) => (/[a-z0-9가-힣]|\p{Script=Latin}/u.test(c) ? c : `u${c.codePointAt(0)!.toString(16)}`))
+    .replace(/[^a-z0-9가-힣]+/g, '-').replace(/^-|-$/g, '') || 'person'
 }
 
 /** 이름 하나를 성과 이름 첫 글자로: "Example, Ada E." · "Ada E. Example" → { family: "example", initial: "a" } */
