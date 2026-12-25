@@ -66,8 +66,10 @@ const localChatIn = (body: unknown, local: LocalChats | undefined): boolean =>
 /** 경로의 대화 id (/api/agent-chats/<id>/… · /api/agent-mockups/<id>/… · /api/agent-debate/<id>/…) */
 function chatIdOf(url: string): string | null {
   const m = /^\/api\/agent-(?:chats|mockups|debate)\/([^/?]+)/.exec(url)
-  const id = m?.[1] ? decodeURIComponent(m[1]) : null
-  return id && !['agents', 'models', 'extras', 'host'].includes(id) ? id : null
+  if (!m?.[1]) return null
+  let id = m[1]
+  try { id = decodeURIComponent(id) } catch { /* 풀 수 없는 글자(%)가 든 주소: 이 컴퓨터의 대화일 수 없으니 적힌 그대로 본다 */ }
+  return !['agents', 'models', 'extras', 'host'].includes(id) ? id : null
 }
 
 /** 서버 목록에 이 컴퓨터의 대화를 「이 맥」으로 더한다. 서버가 개인 저장소로 받은 이 컴퓨터의 대화(읽기만)는 빼서 두 번 보이지 않게 */
@@ -175,7 +177,10 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
       if (req.method === 'GET' && pathOnly === '/api/agent-chats' && r.ok && local) {
         const q = new URL(req.url, 'http://x').searchParams
         const rid = q.get('rid') || undefined
-        const parsed = ChatListShape.safeParse(JSON.parse(buf.toString('utf8')))
+        // 서버 앞의 프록시가 JSON이 아닌 글(로그인 쪽 등)을 돌려주면 받은 그대로 넘긴다: 서버에 닿지 않은 것이 아니다
+        let got: unknown
+        try { got = JSON.parse(buf.toString('utf8')) } catch { got = undefined }
+        const parsed = ChatListShape.safeParse(got)
         if (parsed.success) buf = Buffer.from(JSON.stringify(mergeLists(parsed.data, local.list(rid, q.get('also') === '1'), machineName())))
       }
       const type = r.headers.get('content-type')
