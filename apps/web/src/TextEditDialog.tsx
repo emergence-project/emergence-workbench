@@ -9,6 +9,7 @@ import { stex } from '@codemirror/legacy-modes/mode/stex'
 import { xml } from '@codemirror/legacy-modes/mode/xml'
 import { tags } from '@lezer/highlight'
 import { ConflictError } from './api/http'
+import { askConfirm } from './askText'
 import { Dialog } from './parts/Dialog'
 import { Button } from './parts/Button'
 import { changedPart, keepLineBreaks } from './lineBreaks'
@@ -94,7 +95,9 @@ export function TextEditDialog({ title, ui, ext, name, load, save, saveLabel, hi
   }
   useEffect(() => { void read() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const dirty = base !== null && text !== base.text
-  const close = () => { if (!dirty || window.confirm(t('저장하지 않은 수정이 있습니다. 닫을까요?', 'You have unsaved edits. Close anyway?'))) onClose() }
+  const close = async () => {
+    if (!dirty || await askConfirm({ title: t('저장하지 않은 수정을 버릴까요?', 'Discard unsaved edits?'), hint: t('파일은 저장한 그대로 남습니다.', 'The file stays as last saved.'), ok: t('버리기', 'Discard'), danger: true })) onClose()
+  }
   const write = async () => {
     if (!base || busy || stale) return
     setBusy(true); setErr(null)
@@ -105,10 +108,10 @@ export function TextEditDialog({ title, ui, ext, name, load, save, saveLabel, hi
   }
   const svg = ext === 'svg'
   return (
-    <Dialog wide title={title} ui={ui} onClose={close} footer={<>
+    <Dialog wide title={title} ui={ui} onClose={() => void close()} footer={<>
       {stale && <span className="text-edit-stale">{t('다른 곳에서 바뀌었습니다.', 'It changed elsewhere.')} <Button sm data-ui={`${ui} 다시 읽기`} onClick={() => void read()}>{t('다시 읽기', 'Read again')}</Button></span>}
       {err && <span className="err">{err}</span>}
-      <Button onClick={close}>{t('닫기', 'Close')}</Button>
+      <Button onClick={() => void close()}>{t('닫기', 'Close')}</Button>
       <Button primary disabled={!dirty || busy || stale} onClick={() => void write()}>{busy ? t('저장하는 중…', 'Saving…') : saveLabel}</Button>
     </>}>
       {top}
