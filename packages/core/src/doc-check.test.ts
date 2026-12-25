@@ -400,6 +400,14 @@ describe('맞음의 기록: 앱이 연 확인 대화가 답한 것만 센다 (12
     expect(of('.agents/specs/archive/5-a.md')).toEqual({ [KEY]: p }); expect(of('.agents/specs/5-b.md')).toEqual({})
     expect(readPressed([`남의 PR (#10)\n\n${on}`])(FILE)).toEqual({}); expect(readPressed([`${APP}${on}`, `${APP}${off}`])(FILE)).toEqual({ [KEY]: null })
   })
+  it('이름을 바꿨다가 되돌려도 그 전의 「맞음」은 되살아나지 않는다. archive로 옮겼다 꺼낸 것과 되돌린 뒤에 새로 받은 것은 센다', () => {
+    const B = '.agents/specs/5-b.md', ARCHIVED = '.agents/specs/archive/5-a.md', on = pressedLine(FILE, KEY, p), said = `${APP}${on}\x02c1`
+    const row = (id: string, rest: string) => historyRow(id, '고침', rest), c1 = row('c1', `M\t${FILE}`), back = (x: string) => [row('c3', `R100\t${x}\t${FILE}`), row('c2', `R100\t${FILE}\t${x}`), c1]
+    expect(raw(wrote, readPressed([said], specHistory([FILE], back(B)))(FILE)).state).toBe('진행 중')
+    expect(raw(wrote, readPressed([said], specHistory([FILE], [c1]))(FILE)).state).toBe('완료')
+    expect(raw(wrote, readPressed([said], specHistory([FILE], back(ARCHIVED)))(FILE)).state).toBe('완료')
+    expect(raw(wrote, readPressed([said, `${APP}${on}\x02c4`], specHistory([FILE], [row('c4', `M\t${FILE}`), ...back(B)]))(FILE)).state).toBe('완료')
+  })
   it('이미 끝난 명세는 그대로다: archive의 글과 「옮김:」으로 옮긴 명세', () => {
     expect(raw(wrote, {}, '.agents/specs/archive/5-a.md').state).toBe('완료')
     const old = '.agents/specs/85-ai-connect.md', one = doc('- C1. 하나\n- C2. 둘 (시험)\n\n옮김: 2026-12-24 · 사용자 확인만 남음 · C1').replace('- C1. 하나', `- [x] C1. 하나\n  - 확인함: ${DAY}`)

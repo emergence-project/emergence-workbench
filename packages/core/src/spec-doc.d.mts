@@ -143,7 +143,7 @@ export function readPressed(messages: readonly string[], history?: SpecHistory):
 export function readPressed(messages: readonly string[] | null, history?: SpecHistory): (file: string) => PressedOn | null
 export interface HistoryRow { id: string; title: string; files: string[]; adds: string[]; drops: string[]; moves: [string, string][] }
 export function historyRow(id: string, title: string, rest: string): HistoryRow
-export interface SpecHistory { next(file: string, id?: string): { end: string; via(file: string): 'number' | 'new' | 'text' | null } | null }
+export interface SpecHistory { renamed(file: string, id?: string): boolean; next(file: string, id?: string): { end: string; via(file: string): 'number' | 'new' | 'text' | null } | null }
 export function specHistory(files: Iterable<string>, commits: readonly HistoryRow[]): SpecHistory
 export function changedAfterApproval(approvedText: string, text: string): string[]
 export function readSpecDoc(text: string, o: { file: string; prs?: readonly SpecPr[]; approvedText?: string | null; comparedText?: string | null; updated?: string | null; pressed?: PressedOn | null; /** main의 글에서 근거가 진짜인지 보는 것 (spec-evidence.mjs realFrom). 없으면 근거의 꼴만 본다 */ real?: { points(v: string, file: string): boolean } | null }): SpecDoc
