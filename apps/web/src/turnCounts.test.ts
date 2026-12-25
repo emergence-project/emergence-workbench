@@ -48,7 +48,7 @@ describe('프로젝트의 내 차례 수: 한 가지는 한 줄에서만 센다 
     expect(editNoteCount(undefined)).toBe(0)
   })
   it('홈 위젯의 줄: 노트마다 하나로 모아 무엇이 몇인지 적는다', () => {
-    const list = { reviews: [{ key: 'a', title: 'A', changes: 3 }], attempts: [{ key: 'c', title: 'C' }], suggestions: [{ key: 'a', title: 'A' }, { key: 'b', title: 'B' }, { key: 'b', title: 'B' }] } as unknown as Parameters<typeof editNotes>[0]
-    expect(editNotes(list).map((n) => `${n.title}: ${editNoteSub(n)}`)).toEqual(['A: 변경사항 3 · 제안 1', 'C: 수정 요청', 'B: 제안 2'])
+    const list = { reviews: [{ key: 'a', title: 'A', changes: 3 }], attempts: [{ key: 'c', title: 'C' }, { key: 'd', title: 'D', summary: '부호 고침' }], suggestions: [{ key: 'a', title: 'A' }, { key: 'b', title: 'B' }, { key: 'b', title: 'B' }] } as unknown as Parameters<typeof editNotes>[0]
+    expect(editNotes(list).map((n) => `${n.title}: ${editNoteSub(n)}`)).toEqual(['A: 변경사항 3 · 제안 1', 'C: 수정 요청', 'D: 수정 요청 · 부호 고침', 'B: 제안 2'])
   })
 })

@@ -16,23 +16,23 @@ export function myTurnCount({ ask, task, review = 0 }: { ask: number; task: numb
 
 /** 검토할 것이 있는 노트를 하나씩: 고친 곳 · 수정 요청 · 내 문단에 대한 제안이 함께 있어도 한 줄. 사이드바의 수와 홈의 위젯이 같이 쓴다 */
 export function editNotes(list: Pick<EditList, 'reviews' | 'attempts' | 'suggestions'> | undefined) {
-  const notes = new Map<string, { key: string; title: string; changes: number; attempts: number; suggestions: number }>()
+  const notes = new Map<string, { key: string; title: string; changes: number; attempts: number; suggestions: number; summary?: string }>()
   const at = (x: { key: string; title: string }) => {
     const found = notes.get(x.key) ?? { key: x.key, title: x.title, changes: 0, attempts: 0, suggestions: 0 }
     notes.set(x.key, found)
     return found
   }
   for (const r of list?.reviews ?? []) at(r).changes += r.changes
-  for (const a of list?.attempts ?? []) at(a).attempts++
+  for (const a of list?.attempts ?? []) { const n = at(a); n.attempts++; n.summary = a.summary ?? n.summary }
   for (const s of list?.suggestions ?? []) at(s).suggestions++
   return [...notes.values()]
 }
 export type EditNote = ReturnType<typeof editNotes>[number]
-/** 노트 줄의 둘째 줄: 「변경사항 3 · 제안 2」 */
+/** 노트 줄의 둘째 줄: 「변경사항 3 · 제안 2 · 수정 요청 · <에이전트가 적은 요약>」 */
 export const editNoteSub = (n: EditNote) => [
   n.changes ? t(`변경사항 ${n.changes}`, `${n.changes} changed`) : '',
   n.suggestions ? t(`제안 ${n.suggestions}`, plural(n.suggestions, 'suggestion')) : '',
-  n.attempts ? t('수정 요청', 'Edit request') : '',
+  n.attempts ? n.summary ? t(`수정 요청 · ${n.summary}`, `Edit request: ${n.summary}`) : t('수정 요청', 'Edit request') : '',
 ].filter(Boolean).join(' · ')
 /** 「수정 검토」의 수: 검토할 것이 있는 노트 수 (서버 research-issues와 같은 셈) */
 export function editNoteCount(list: Parameters<typeof editNotes>[0]): number {
