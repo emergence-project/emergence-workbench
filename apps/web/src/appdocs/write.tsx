@@ -138,5 +138,5 @@ export function ApproveButton({ path, from, hash, text, onCompare }: { path: str
     if (r && r.changed) onCompare({ from: text, to: r.changed.text, note: t('화면을 연 뒤 글이 바뀌어 승인하지 않았습니다. 변경사항을 읽고 다시 누릅니다.', 'The doc changed after you opened it, so it was not approved. Read the changes and press again.') })
     else if (r) flash(t('승인했습니다', 'Approved'))
   }
-  return <Button sm primary data-ui="승인" disabled={busy || !hash} onClick={() => void press()}>{t('승인', 'Approve')}</Button>
+  return <Button sm primary data-ui="승인" data-tip={t('승인 = 이대로 만들어도 됨', 'Approve = OK to build as written')} disabled={busy || !hash} onClick={() => void press()}>{t('승인', 'Approve')}</Button>
 }

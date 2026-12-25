@@ -248,7 +248,7 @@ export function parseRoute(hash: string): Route {
       return { page: 'library', list: true,
         ...(params.has('subject') && { subjectPrefix: params.get('subject')! }),
         ...(issue && ['empty', 'emptySection', 'todo', 'brokenLink', 'noSource', 'unknownCite'].includes(issue) && { issue }),
-        ...(check && ['unchecked', 'changedAfterCheck', 'draftsToReview'].includes(check) && { check }),
+        ...(check && ['unchecked', 'changedAfterCheck', 'draftsToReview', 'nonEnglishTitles'].includes(check) && { check }),
         ...(params.get('empty') === '1' && { showEmpty: true }),
       }
     }

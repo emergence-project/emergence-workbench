@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react'
 import { type CommentEntry, type ProjectInfo, type RecordFile, type ResearchSummary } from './api'
 import { reviewStatusLabel } from './reviewStatus'
 import { revealComment } from './Comments'
-import { recordRoute, SIDE_KINDS } from './recordsPanelHelpers'
-import { isRecordPlace, RecordBoard, INSTRUCTION_KIND, useBoardState, type BoardKind, type RecordView } from './RecordBoard'
+import { isDoneRecord, recordRoute, SIDE_KINDS } from './recordsPanelHelpers'
+import { isRecordPlace, pickKey, RecordBoard, INSTRUCTION_KIND, useBoardState, type BoardKind, type RecordView } from './RecordBoard'
 import { RecordComposer } from './RecordsPanel'
 import { go } from './router'
 import { clearRecordPlace, clearTodoFocus, peekRecordPlace, peekTodoFocus, readRecordFilter, RECORD_PLACE_EVENT, TODO_FOCUS_EVENT, WORK_FILTER_EVENT, WORK_FILTER_KEY } from './workRecords'
@@ -36,7 +36,7 @@ export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
 }) {
   // 오른쪽 사이드바의 넓게 보기 · 할 일 목록 › · 첫 화면 할 일이 고른 곳이나 종류로 연다 (한 번만 읽고 지운다)
   const board = useBoardState(() => placeView() ?? viewOf(readRecordFilter()))
-  const { setView, setFolded } = board
+  const { setView, setFolded, setDoneOpen, setUnfolded } = board
   useEffect(() => { forgetKinds(); clearRecordPlace() }, [])
   useEffect(() => {
     const kinds = (e: Event) => { setView(viewOf((e as CustomEvent<string>).detail)); forgetKinds() }
@@ -54,7 +54,7 @@ export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
   // 빈 상태는 한 번 받은 뒤로 두고, 다시 읽는 동안 깜박이지 않는다 (명세 59)
   const recordsShown = recordsQuery.isFetched
   const recordsError = recordsQuery.error?.message ?? null
-  // 첫 화면 「할 일」 위젯에서 누른 할 일: 그 카드를 골라(테두리) 그 자리로 내려간다
+  // 첫 화면 「할 일」 위젯이나 오른쪽 기록 칸에서 누른 할 일: 그 카드를 골라(테두리) 그 자리로 내려간다
   const [focusTodo, setFocusTodo] = useState<string | null>(() => peekTodoFocus())
   useEffect(() => {
     const take = () => { const key = peekTodoFocus(); if (key) { setView(viewOf(readRecordFilter())); setFolded(new Set()); forgetKinds(); setFocusTodo(key) } }
@@ -63,11 +63,14 @@ export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
   }, [setView, setFolded])
   useEffect(() => {
     if (!focusTodo || !recordsLoaded) return
-    const cut = focusTodo.lastIndexOf('/')
+    const cut = focusTodo.lastIndexOf('/'), target = focusTodo.slice(0, cut), id = focusTodo.slice(cut + 1)
     clearTodoFocus(focusTodo)
     setFocusTodo(null)
-    revealComment(rid, focusTodo.slice(0, cut), focusTodo.slice(cut + 1))
-  }, [focusTodo, recordsLoaded, rid])
+    // 끝낸 할 일은 접힌 「완료」 안에 있으므로 펴고 그 줄을 카드로 보인다
+    const entry = files.find((f) => f.target === target)?.comments.find((c) => c.id === id)
+    if (entry && isDoneRecord(entry)) { setDoneOpen(true); setUnfolded((v) => new Set(v).add(pickKey(target, id))) }
+    revealComment(rid, target, id)
+  }, [focusTodo, recordsLoaded, rid, files, setDoneOpen, setUnfolded])
   const openRecord = (file: RecordFile, entry?: CommentEntry) => {
     if (!(entry?.page && onOpenPdf(file))) {
       const route = recordRoute(rid, file, firstPartOf)
