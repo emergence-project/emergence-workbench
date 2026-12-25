@@ -37,15 +37,17 @@ const port: EntrustChats = {
   account: () => account,
   usage: () => [{ id: 'default', name: '계정', used }],
 }
+/** 조건은 모두 확인된 것으로 둔다: 확인과 고치기는 entrustDone.test.ts */
+const MET = { list: [{ id: 'C1', built: true, reviewed: true, user: false, review: { ok: true, text: '' } }], countable: true }, NONE = { checks: [], writes: [] }
 const docs = () => Object.entries(specs).map(([n, s]) => ({
   path: P(Number(n)), title: { ko: `${n} 명세` }, risk: [],
-  spec: { file: P(Number(n)), kind: 'spec', approved: true, archived: false, design: false, changedSections: [], state: '진행 중', ...bad, paths: s.paths ?? [`src/${n}/`], questions: (s.asks ?? []).map((text) => ({ id: 'Q1', text, answer: null })) },
+  spec: { conditions: MET, file: P(Number(n)), kind: 'spec', approved: true, archived: false, design: false, changedSections: [], state: '진행 중', ...bad, paths: s.paths ?? [`src/${n}/`], questions: (s.asks ?? []).map((text) => ({ id: 'Q1', text, answer: null })) },
   course: { units: Object.entries(s.units).map(([u, state]) => ({ units: [u], name: null, title: null, pr: state === 'wait' ? null : 900, state })), judgments: (s.judged ?? []).map((id) => ({ id, text: `물음 ${id}`, decided: '이렇게', grounds: [] })), lost: [], branches: [] },
 } as unknown as AppDoc))
 const make = () => new Entrust({
   file: path.join(dir, 'entrusted.json'), chats: () => port, now: () => at, mainCi: async () => main,
-  docs: async () => ({ docs: docs(), overlaps: () => ({ mine: [], rows: [] }) }),
-  fresh: async () => { reads++; if (!github) throw new Error('no network'); return { docs: docs(), overlaps: () => ({ mine: [], rows: [] }) } },
+  docs: async () => ({ ...NONE, docs: docs(), overlaps: () => ({ mine: [], rows: [] }) }),
+  fresh: async () => { reads++; if (!github) throw new Error('no network'); return { ...NONE, docs: docs(), overlaps: () => ({ mine: [], rows: [] }) } },
 })
 const minutes = async (n: number) => { for (let i = 0; i < n; i++) { at += MIN; await runner.tick() } }
 /** 그 조각이 합쳐졌다: 대화와 main의 명세가 함께 바뀐다 */

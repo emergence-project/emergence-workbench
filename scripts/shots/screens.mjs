@@ -329,6 +329,7 @@ export const DEFAULT_SCREENS = [
   ['docs-entrust-start', '#/docs/status', '끝나는 때'],
   ['docs-entrust-run', '#/docs/status', '맡긴 명세 지금'],
   ['docs-entrust-wait', '#/docs/status', '맡긴 명세 지금'],
+  ['docs-entrust-check', '#/docs/status', '맡긴 명세의 보고'],
   ['docs-entrust-report', '#/docs/status', '맡긴 명세의 보고'],
   ['docs-status-text', '#/docs/status', '받는 글 원문', '[data-ui="에이전트가 받는 글"] button'],
   ['docs-todo', '#/docs/todo/21', '할 일 글'],
