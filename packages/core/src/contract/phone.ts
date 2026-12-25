@@ -30,3 +30,5 @@ export type AppTicket = z.infer<typeof AppTicket>
 /** POST /app-key/page: 화면이 브라우저 저장소에 둘 열쇠. 열쇠를 쓰지 않거나 쿠키로 충분하면(예제 모드 · 설치판 · 폰) 비어 있다 */
 export const AppPageKey = z.object({ key: z.string().optional() }).strict()
 export type AppPageKey = z.infer<typeof AppPageKey>
+/** 앱 열쇠가 없어 거절한 답(401)에 붙는 머리. 화면은 이것으로 다른 401과 가른다 (서버 appKey.ts, 화면 api/http.ts) */
+export const UNLINKED_HEADER = 'x-rw-unlinked'

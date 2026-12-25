@@ -1535,6 +1535,8 @@
   "격리 안 명령 안내": "Sandboxed commands note",
   "앱 개발 격리": "App development isolation",
   "격리 켜기": "Turn on isolation",
+  "앱 연결 끊김 창": "Disconnected dialog",
+  "연결 다시 확인": "Check connection again",
   "권한 단계": "Permission levels",
   "권한 단계 줄": "Permission level row",
   "시작 단계 링크": "Starting level link",
