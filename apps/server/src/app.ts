@@ -70,6 +70,7 @@ import { registerMemos } from './routes/memos.js'
 import { MEMO_DIR } from './looseMemos.js'
 import { registerTopics } from './routes/topics.js'
 import { registerBackup } from './routes/backup.js'
+import { registerStorage } from './routes/storage.js'
 import { registerLatexSetup } from './routes/latexSetup.js'
 import { registerTex } from './routes/tex.js'
 import { setUserLatexFilesDir } from './latexFiles.js'
@@ -521,6 +522,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerJournal(app, ctx)
   registerComments(app, ctx)
   registerRecordArchive(app, ctx)
+  registerStorage(app, ctx)
   registerTopics(app, ctx)
   // 계정으로 맞추기(설치판)는 백업(계정 저장소와 맞추기)을 부른다
   const runBackup = registerBackup(app, ctx)
