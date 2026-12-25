@@ -9,13 +9,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {
-  addTodo, answerSpec, answerTodo, approvalMarks, approvalWords, approveDoc, approveIdea, cancelDoc, changedAfterApproval, compareDoc, comparedSum, docWay, doneTodo, hasChange, mergeDoc, newPrivate, oneLineWords, privateIn,
-  readTodo, reviewSpec, sameCompared, sameSpec, savedByUser, TODO_FILE, withBody, type ConditionPick, type Reviewed, type SpecDoc,
+  addTodo, answerSpec, answerTodo, approvalMarks, approvalWords, approveDoc, approveIdea, cancelDoc, changedAfterApproval, compareDoc, comparedSum, doneTodo, hasChange, mergeDoc, newPrivate, oneLineWords,
+  readTodo, reviewSpec, sameCompared, sameSpec, savedByUser, TODO_FILE, withBody, type ConditionPick, type Reviewed,
 } from '@rw/core'
 import { APP_RID } from '@rw/core/contract/agentChats'
 import type { AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { z } from 'zod'
-import { alreadyMerged, answerText, approvedText, approveTell, bodyOf, byApp, cancelText, canUndo, closePr, diffOf, digest, dropText, editedText, front, handText, hasDir, isDue, Job, mainText, messageOf, notFitting, notPublic, notPutYet, nul, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, sinceOf, STOP, stoppedWhy, Store, taken, tellText, titleOf, unstick, wasPushed, wireOf, writeOut, type Did, type DocChat, type DocChats, type Note } from './appDocsJob.js'
+import { alreadyMerged, answerText, approvedAsIs, approvedText, approveTell, bodyOf, byApp, cancelText, canUndo, chatOnBranch, closePr, diffOf, digest, dropText, editable, editedText, front, handText, hasDir, isDue, Job, mainText, messageOf, missing, notFitting, notPublic, notPutYet, nul, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, sinceOf, specOf, stale, STOP, stoppedWhy, Store, taken, tellText, titleOf, todosIn, unstick, wasPushed, wireOf, words, writeOut, type Did, type DocChat, type DocChats, type Note } from './appDocsJob.js'
 import { isMark, marksOn, markStep, reviewStep } from './appDocsMarks.js'
 import { chatId, LIVE } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow, PendingDocs } from './appDocs.js'
@@ -112,7 +112,6 @@ export function appDocsWriter(d: WriteDeps) {
 
   // ---------- 사용자가 한 일 ----------
   interface Step { did: Did; line: string; permit?: string; notes?: z.infer<typeof Note>[]; also?: { path: string; before: string; after: string; locked: boolean }[]; /** 사용자가 다섯 칸을 고쳐 저장한 글들 */ saved?: string[]; /** 맡은 대화에 줄을 전할 때 붙이는 조건 */ tell?: string; /** 완료의 확인 (appDocsMarks.ts): 맡은 대화의 브랜치에 더하지 않는다. 에이전트가 올린 커밋으로는 사용자가 눌렀는지 알 수 없다 */ pressed?: Job['pressed']; opened?: string | null }
-  const stale = (cur: DocNow, before: string | null = null): AppDocWritten => ({ write: null, changed: { text: cur.text, hash: sha256(cur.text), before } })
   const need = async (p: string, from?: string): Promise<DocNow> => {
     const cur = await d.docs.now(p, from)
     if (!cur) throw new WorkbenchError(404, t('앱 문서에 없는 글입니다', 'Not in the app documents'))
@@ -133,7 +132,7 @@ export function appDocsWriter(d: WriteDeps) {
     if (busy || (j && j.path !== cur.path)) throw otherPr(busy?.path ?? cur.path)
     let told: string | null = null
     if (cur.source) {
-      told = cur.source.kind === 'chat' ? cur.source.name : await chatOnBranch(cur)
+      told = cur.source.kind === 'chat' ? cur.source.name : await chatOnBranch(d.chats?.(), cur)
       if (!told) throw outsideDraft()
     } else if (s.pressed) {
       if (j?.state === 'told') throw notPutYet()
@@ -167,7 +166,7 @@ export function appDocsWriter(d: WriteDeps) {
       const moved = was.state === 'told' && was.chat !== told
       if (moved) j.notes = []
       j.state = 'told'; j.chat = told
-      j.notes.push({ open: false, text: tellText(s.line,all.map((f) => ({ ...f, before: moved ? j.files[f.path]!.before : f.before })), s.tell) })
+      j.notes.push({ open: false, text: tellText(s.line, all.map((f) => ({ ...f, before: moved ? j.files[f.path]!.before : f.before })), s.tell) })
     } else {
       // 전하기로 한 대화가 더는 이 글을 맡지 않는다: 앱이 PR을 연다. 대화를 남기면 보낼 이가 없는 일이 된다
       if (was.state === 'told') { j.notes = []; j.looked = '' }
@@ -209,25 +208,6 @@ export function appDocsWriter(d: WriteDeps) {
       return had && (await d.docs.list()).prs.error ? had : null
     } catch { return had }
   }
-  async function chatOnBranch(cur: DocNow): Promise<string | null> {
-    const claims = await d.chats?.()?.specClaims().catch(() => null)
-    const c = claims?.claims.find((x) => x.pr === cur.source?.pr && x.holder.kind === 'chat' && !x.holder.machine)
-    return c?.holder.kind === 'chat' ? c.holder.id : null
-  }
-  const specOf = (cur: DocNow): SpecDoc | null => cur.doc?.spec ?? null
-  /** 직접 고칠 수 있는 글인가: 읽기만인 글과 초안은 아니다 */
-  const editable = (cur: DocNow): void => {
-    if (cur.source) throw new WorkbenchError(409, t('에이전트가 쓰고 있는 초안입니다. 그 대화에서 고쳐 달라고 말해 주세요', 'An agent is writing this draft. Ask for the change in that conversation'))
-    if (docWay(cur.path, { tab: cur.tab, chars: cur.text.length, spec: specOf(cur) }).way === 'read') throw new WorkbenchError(403, t('읽기만 하는 글입니다', 'This doc is read-only'))
-  }
-  const words = (s: string): string => {
-    const bad = privateIn(s)
-    if (bad) throw new WorkbenchError(400, t(`공개 저장소에 올리지 않는 글이 있습니다: ${bad}`, `Some text must not go to the public repository: ${bad}`))
-    return oneLineWords(s)
-  }
-  const missing = () => new WorkbenchError(409, t('그새 바뀌어 적지 않았습니다. 새로 읽은 글에서 다시 누르세요', 'The doc changed, so nothing was written. Press again on the new text'))
-  /** 다섯 칸이 승인한 그대로인가: 승인한 뒤 바뀐 칸이 있으면, 한 칸을 고친 저장이 다른 칸까지 승인한 것이 되지 않게 승인으로 세지 않는다 */
-  const approvedAsIs = (spec: SpecDoc | null): boolean => !!spec?.approved && !spec.changedSections.length
   /** 사용자가 직접 고친 글 (편집기 · 속성) */
   function direct(cur: DocNow, next: string, did: 'save' | 'front'): Promise<AppDocWritten> {
     const spec = specOf(cur), r = spec ? savedByUser(cur.text, next, today()) : { text: next, sections: [] }
@@ -237,8 +217,6 @@ export function appDocsWriter(d: WriteDeps) {
       ...(spec?.kind === 'spec' && { notes: [{ open: false, text: editedText(cur.path, diff) }] }),
     })
   }
-
-  const todosIn = (text: string) => { const all = readTodo(text); return [...all.mine, ...all.next, ...all.later] }
 
   async function act(b: Exclude<AppDocWriteBody, { op: 'words' }>): Promise<AppDocWritten> {
     const day = today()

@@ -3,12 +3,13 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { docHunks, mergeDoc, oneLineWords, pressedLine, replayMarks, setFront } from '@rw/core'
+import { docHunks, docWay, mergeDoc, oneLineWords, pressedLine, privateIn, readTodo, replayMarks, setFront, type SpecDoc } from '@rw/core'
 import type { Chat, NewChatBody } from '@rw/core/contract/agentChats'
-import type { AppDocWrite } from '@rw/core/contract/appDocs'
+import type { AppDocWrite, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { SpecClaims } from '@rw/core/contract/appSpecs'
 import { z } from 'zod'
 import { writePlace } from './agentPlaces.js'
+import type { DocNow } from './appDocs.js'
 import { DOC_PR, savedLine, sha256 } from './appDocsApproval.js'
 import type { AppWork } from './appWorktree.js'
 import { gitBuffer, git, GIT_TIMEOUT } from './git.js'
@@ -166,6 +167,30 @@ export const alreadyMerged = () => new WorkbenchError(409, t('그 PR은 이미 �
 export const stoppedWhy = () => t('이레 동안 끝나지 않아 더 보지 않습니다. 「다시 시도」를 누르면 다시 봅니다', 'It did not finish in seven days, so the app stopped looking. Press "Try again" to look again')
 export const otherPr = (p: string) => new WorkbenchError(409, t(`함께 고친 다른 PR이 아직 끝나지 않았습니다: ${p}`, `Another pull request that changes it is not finished yet: ${p}`))
 export const outsideDraft = () => new WorkbenchError(409, t('앱 밖의 에이전트가 쓰고 있는 초안입니다. 그 에이전트에게 말하거나, 합친 뒤에 누르세요', 'An agent outside the app is writing this draft. Tell that agent, or press after it is merged'))
+export const missing = () => new WorkbenchError(409, t('그새 바뀌어 적지 않았습니다. 새로 읽은 글에서 다시 누르세요', 'The doc changed, so nothing was written. Press again on the new text'))
+/** 화면에 보인 글이 그새 바뀌었다: 적지 않고 새 글을 돌려준다 */
+export const stale = (cur: DocNow, before: string | null = null): AppDocWritten => ({ write: null, changed: { text: cur.text, hash: sha256(cur.text), before } })
+export const specOf = (cur: DocNow): SpecDoc | null => cur.doc?.spec ?? null
+/** 그 글이 온 PR을 맡은 앱 안 대화 */
+export async function chatOnBranch(chats: DocChats | undefined, cur: DocNow): Promise<string | null> {
+  const claims = await chats?.specClaims().catch(() => null)
+  const c = claims?.claims.find((x) => x.pr === cur.source?.pr && x.holder.kind === 'chat' && !x.holder.machine)
+  return c?.holder.kind === 'chat' ? c.holder.id : null
+}
+/** 직접 고칠 수 있는 글인가: 읽기만인 글과 초안은 아니다 */
+export const editable = (cur: DocNow): void => {
+  if (cur.source) throw new WorkbenchError(409, t('에이전트가 쓰고 있는 초안입니다. 그 대화에서 고쳐 달라고 말해 주세요', 'An agent is writing this draft. Ask for the change in that conversation'))
+  if (docWay(cur.path, { tab: cur.tab, chars: cur.text.length, spec: specOf(cur) }).way === 'read') throw new WorkbenchError(403, t('읽기만 하는 글입니다', 'This doc is read-only'))
+}
+/** 다섯 칸이 승인한 그대로인가: 승인한 뒤 바뀐 칸이 있으면, 한 칸을 고친 저장이 다른 칸까지 승인한 것이 되지 않게 승인으로 세지 않는다 */
+export const approvedAsIs = (spec: SpecDoc | null): boolean => !!spec?.approved && !spec.changedSections.length
+/** 사용자가 적은 한 줄. 공개 저장소에 올리지 않는 글이 있으면 던진다 */
+export const words = (s: string): string => {
+  const bad = privateIn(s)
+  if (bad) throw new WorkbenchError(400, t(`공개 저장소에 올리지 않는 글이 있습니다: ${bad}`, `Some text must not go to the public repository: ${bad}`))
+  return oneLineWords(s)
+}
+export const todosIn = (text: string) => { const all = readTodo(text); return [...all.mine, ...all.next, ...all.later] }
 /** 속성을 바꾼 글 */
 export const front = (text: string, fields: Parameters<typeof setFront>[1]): string => {
   try { return setFront(text, fields) } catch { throw new WorkbenchError(409, t('속성의 값이 여러 줄이라 여기서 고칠 수 없습니다. 에이전트에게 말해 고칩니다', 'A property has a value of several lines, so it cannot be edited here. Ask an agent to change it')) }
