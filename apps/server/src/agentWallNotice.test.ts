@@ -76,11 +76,12 @@ describe.skipIf(process.platform === 'win32')('막힌 답의 한 줄 (명세 138
     expect(text).toMatch(/Operation not permitted\n.*(환경|Environments)/)
     seen.text = 'ok'; expect((await run()).text).toBe('ok')
   })
-  it('격리를 띄우지 못하거나 벽이 없는 대화는 전과 같다: 읽기 벽도 훅도 없고, 결과를 바꾸지 않는다 (C8)', async () => {
+  it('격리를 띄우지 못하거나 벽이 없는 대화는 전과 같다: 읽기 벽도 벽 훅도 없고, 결과를 바꾸지 않는다 (C8)', async () => {
     for (const [w, up] of [[undefined, true], [wall, false]] as const) {
       Object.assign(seen, { wall: w, up })
       const { o, text } = await run()
-      expect(o.additionalDirectories).toEqual([lib]); expect(o.settings).toBeUndefined(); expect(o.hooks).toBeUndefined()
+      expect(o.additionalDirectories).toEqual([lib]); expect(o.settings).toBeUndefined(); expect(o.hooks?.PreToolUse).toBeUndefined(); expect(o.hooks?.PostToolUseFailure).toBeUndefined()
+      expect(o.hooks?.PostToolUse?.map((m) => m.matcher)).toEqual(['ExitPlanMode']) // 카드 없이 지나간 계획의 알림만 (12/25)
       expect(o.disallowedTools).not.toContain('Read(//x)'); expect(o.env!.CLAUDE_CODE_TMPDIR).toBeUndefined()
       expect(text).toBe(seen.text)
     }

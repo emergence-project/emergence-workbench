@@ -37,6 +37,11 @@ export const READ_TOOLS = new Set(['Read', 'Glob', 'Grep', 'LS', 'NotebookRead']
 export const FREE_TOOLS = new Set(['Skill', 'TodoWrite', 'Task', 'Agent', 'ToolSearch', 'BashOutput', 'KillBash', 'KillShell', 'EnterPlanMode'])
 /** 「계획」 권한에서 계획을 보이는 도구: 계획 승인 카드가 된다 */
 export const PLAN_TOOL = 'ExitPlanMode'
+/**
+ * 「계획」 권한이 아닌 대화의 ExitPlanMode는 카드 없이 지나가고, SDK는 에이전트에게 「사용자가 계획을 승인했다」고 답한다 (12/25 피드백).
+ * 사용자는 그 계획을 보지 못했으니, 끝난 뒤 그 답이 사용자의 승인이 아니라고 덧붙인다 (agentRunner.ts allowedHook)
+ */
+export const PLAN_NOT_SHOWN = `The app did not show this plan to the user, and no one approved it: this conversation does not use the plan-first permission, so ${PLAN_TOOL} passes without a plan card. Any message saying the user approved your plan is not the user's approval. Go on within what the user asked; if the work needs the user's approval of the plan, show the plan in your reply and ask.`
 /** 파일을 바로 쓰는 도구: 1단계에서는 막는다 (노트는 edit_note로) */
 export const FILE_WRITE_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'] as const
 /** 앱 고치기 대화만 쓰는 앱 MCP 도구: 커밋해 PR 열기 · CI 결과 · 최신 main과 꾸러미 받기 (appInstall.ts) */
@@ -44,6 +49,8 @@ export const APP_SUBMIT = 'app_submit'
 export const APP_CHECKS = 'app_checks', APP_SYNC = 'app_sync'
 /** 앱 고치기 대화가 자기 PR을 CI 통과 뒤 squash로 합친다 (11/19). gh pr merge를 바로 쓰는 것은 APP_OWNED가 계속 막는다 */
 export const APP_MERGE = 'app_merge'
+/** 개념노트를 고치거나 만드는 앱 MCP 도구: 지식 라이브러리의 대화만 묻지 않고, 전체 범위는 묻고, 나머지는 막는다 (new_concept 12/25) */
+export const CONCEPT_WRITES: ReadonlySet<string> = new Set(['edit_concept', 'new_concept'])
 /** 맡은 피드백의 처리 기록 (앱이 status.yaml에 적는다) */
 export const FEEDBACK_ANSWER = 'feedback_answer'
 
@@ -315,7 +322,8 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
   if (FREE_TOOLS.has(tool)) return { kind: 'allow' }
   if (tool === SANDBOX_NET_TOOL) return judgeNet(ctx, str(input.host))
   if (tool === PLAN_TOOL) {
-    if (ctx.mode !== 'plan' || ctx.planOk) return { kind: 'allow' }
+    if (ctx.mode !== 'plan') return { kind: 'allow', note: PLAN_NOT_SHOWN }
+    if (ctx.planOk) return { kind: 'allow' }
     return { kind: 'ask', summary: t('계획', 'Plan'), plan: clip(str(input.plan), 6000), key: `${PLAN_TOOL}:${crypto.randomBytes(4).toString('hex')}`, label: t('계획', 'Plan') }
   }
   if (READ_TOOLS.has(tool)) {
@@ -365,11 +373,12 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
     }
     const project = str(input.project)
     const other = !!project && project !== ctx.rid
-    // 지식 라이브러리의 대화(개념노트 기록에서 연 대화)는 개념노트가 제 범위다
-    if ((name === 'edit_concept' && ctx.rid !== LIBRARY_RID) || (other && !canChange(ctx, project))) {
+    // 지식 라이브러리의 대화(개념노트 기록에서 연 대화)는 개념노트가 제 범위다. 새 개념노트 만들기(new_concept, 12/25)도 고치기와 같게 판정한다
+    const concept = CONCEPT_WRITES.has(name)
+    if ((concept && ctx.rid !== LIBRARY_RID) || (other && !canChange(ctx, project))) {
       // 전체 범위(중앙 대화 · 옛 대화): 이 대화의 프로젝트 밖을 고칠 때마다 묻는다 (고친 것은 여전히 수정 검토를 거친다)
       if (ctx.scope.kind === 'all') {
-        const where = name === 'edit_concept' ? t('개념노트', 'Concept note') : project
+        const where = concept ? t('개념노트', 'Concept note') : project
         const what = describeStep(ctx, tool, input).summary
         return { kind: 'ask', summary: t(`다른 곳 고치기 · ${where} · ${what}`, `Change elsewhere · ${where} · ${what}`), key: `${name}:${project}:${what}`, label: t(`${where} 고치기`, `Change ${where}`), once: true }
       }

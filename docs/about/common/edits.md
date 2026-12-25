@@ -27,7 +27,7 @@ code:
   - apps/web/src/editNotes.ts
   - apps/web/src/editTalk.ts
   - apps/web/src/parts/Conversation.tsx
-mcp: [edit_note, edit_concept, list_edit_reviews]
+mcp: [edit_note, edit_concept, new_concept, list_edit_reviews]
 was: [project/edits]
 ---
 <!-- ko -->
@@ -40,6 +40,7 @@ was: [project/edits]
 - 에이전트가 적은 고친 이유 한 줄은 그 변경사항에 붙습니다. 묶음 머리의 「에이전트가 적은 고친 까닭」은 그 묶음 전체를 왜 했는지이고, 변경사항의 이유와 같은 말은 빼고 보입니다.
 - 개념노트의 고침은 라이브러리 쪽 수정 검토(지식 첫 화면 점검의 「수정 검토」)에 있습니다.
 - 에이전트가 개념노트의 정보(분류 · 다른 이름 · 관련 개념 · 출처)를 고치면 「정보」 변경사항 하나로 나옵니다. 바뀐 칸마다 전 · 후를 보이고, 「되돌리기」는 정보만 되돌립니다. 분류 나무에 없는 분류는 앱이 받지 않습니다. 이미 있던 값을 지우거나 바꾸는 칸은 파일에 쓰지 않고 제안으로 남깁니다.
+- 에이전트가 새 개념노트를 만들면(`new_concept`, 12/25) 제목을 파일 이름으로 쓰는 빈 틀이 생기고, 틀의 절(Definition · Properties · Examples)이 「에이전트가 새 개념노트를 빈 틀로 만들었습니다」라는 까닭과 함께 변경사항으로 나옵니다. 「되돌리기」는 틀의 절만 빼고 제목 줄은 남깁니다(파일은 지우지 않음). 내용은 에이전트가 본문 수정으로 채워 같은 검토를 거칩니다. 같은 제목이나 다른 이름의 개념노트가 있으면 만들지 않고 그 노트를 알려 줍니다. 개념노트를 고칠 수 없는 대화에서는 만들기도 막힙니다.
 - 사용자가 작업의 승인한 주장을 「노트에 반영」으로 넣은 문단도 여기서 검토합니다. 표의 「출처」 칸과 변경사항의 절 줄이 그 문단의 출처 링크(작업 · 주장)를 보입니다. 앱은 이 칸을 노트 본문의 링크에서 셉니다.
 - 사용자가 확인한 노트는 에이전트가 쓰지 않고 「확인된 노트 수정 요청」으로 남깁니다. 그 대화에서 허락하면 에이전트가 다시 씁니다.
 - 사용자가 쓴 문단을 에이전트가 고친 것은 바로 바뀌지 않고 제안으로 남습니다(「내 문단에 대한 제안」).
@@ -88,6 +89,7 @@ was: [project/edits]
 - The one-line reason an agent wrote stays with that change. "Why the agent changed it" in the group header says why the whole group was made, without the words already in the reasons of the changes.
 - Changes to concept notes are in the edit review of the library ("Edit review" in the check of the knowledge home).
 - When an agent changes the info of a concept note (subjects, other names, related concepts, sources), it appears as one "Info" change. Each changed field shows its before and after, and "Revert" returns only the info. The app refuses a subject that is not in the subject tree. A field that removes or replaces values already there is not written to the file and stays as a suggestion.
+- When an agent creates a new concept note (`new_concept`, 12/25), an empty template whose file name is the title appears, and the template's sections (Definition, Properties, Examples) show as changes with the reason "The agent created this concept note from the empty template". "Revert" removes only the template's sections and keeps the title line (the file is not deleted). The agent fills the content with body edits, which go through the same review. If a concept note with the same title or another name already exists, nothing is created and the app names that note. Conversations that cannot change concept notes cannot create them either.
 - Paragraphs the user added with "Put in a note" from an approved claim of a task are reviewed here too. The "Source" column of the table and the section row of the change show the source link (task · claim) of that paragraph. The app reads it from the link in the note's text.
 - An agent does not write to a note the user has confirmed. It leaves a "Change request for a confirmed note" instead, and writes again when the user allows it in that conversation.
 - When an agent changes a paragraph the user wrote, the paragraph does not change at once. The change stays as a suggestion ("Suggestions on your paragraphs").

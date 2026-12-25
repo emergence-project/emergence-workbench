@@ -61,7 +61,7 @@ code:
   - 피드백: 앱의 수정 · 질문 · 제안. 사용자가 카드의 「올리기」를 누르면 항목으로 남고, 사용자는 피드백 화면에서 처리와 답을 봅니다.
   - 같은 일은 둘 가운데 한 곳에만 남깁니다.
 - 노트는 앱을 거쳐서만 고치고(수정 검토에 오름), 파일을 바로 쓰지 못합니다. 고치는 동안 그 노트를 잡아 다른 대화가 같은 노트를 고치지 못합니다. 도는 대화와 사용 중인 파일은 `GET /api/agent-work`에도 보입니다.
-- **노트 쓰기 허용**(12/23 사용자 승인, 명세 112): 프로젝트의 주 대화와 하위 대화는 노트를 쓰는 도구(`edit_note` · `new_note` · `edit_concept`) 없이 시작합니다. 사용자가 입력란의 권한 메뉴에서 「노트 쓰기 허용」을 켜면 그 대화만 다음 차례부터 이 도구를 받습니다.
+- **노트 쓰기 허용**(12/23 사용자 승인, 명세 112): 프로젝트의 주 대화와 하위 대화는 노트를 쓰는 도구(`edit_note` · `new_note` · `edit_concept` · `new_concept`) 없이 시작합니다. 사용자가 입력란의 권한 메뉴에서 「노트 쓰기 허용」을 켜면 그 대화만 다음 차례부터 이 도구를 받습니다.
   - 켜지 않은 대화의 결과는 작업의 주장으로 보고되고, 사용자가 승인한 뒤 「노트에 반영」으로 노트에 넣습니다. 노트를 고쳐 달라고 하면 에이전트는 스위치를 켜 달라고 답합니다.
   - 새 대화와 하위 대화는 꺼진 채 시작합니다. 에이전트는 이 스위치를 켜지 못합니다. 기록의 「고치게 하기」를 누르면 그 대화는 켜집니다.
   - 켠 대화가 고친 문단도 권한 단계와 수정 검토를 그대로 거칩니다. 읽기 전용에서는 켜지 못합니다.
@@ -135,7 +135,7 @@ code:
   - Feedback: a fix, question or suggestion about the app. It becomes an item when the user presses "File it" on the card, and the user sees the handling and the answer on the Feedback screen.
   - Put the same matter in only one of the two.
 - Notes are edited only through the app (they go to edit review), never written directly. While editing, the conversation claims the note so no other conversation edits it. Running conversations and claimed files also show in `GET /api/agent-work`.
-- **Allow note writing** (approved by the user 12/23, spec 112): a project's main conversation and sub-conversations start without the tools that write notes (`edit_note`, `new_note`, `edit_concept`). When the user turns on "Allow note writing" in the permission menu of the input box, that conversation alone gets them from its next turn.
+- **Allow note writing** (approved by the user 12/23, spec 112): a project's main conversation and sub-conversations start without the tools that write notes (`edit_note`, `new_note`, `edit_concept`, `new_concept`). When the user turns on "Allow note writing" in the permission menu of the input box, that conversation alone gets them from its next turn.
   - Without it, results are reported as claims of the task, and the user approves them and puts them into the note with "Put in a note". Asked to change a note, the agent asks the user to turn the switch on.
   - New conversations and sub-conversations start with it off. An agent cannot turn it on. Pressing "Have it changed" on a record turns it on for that conversation.
   - Paragraphs changed with the switch on still go through the permission level and edit review. It cannot be turned on in Read only.
