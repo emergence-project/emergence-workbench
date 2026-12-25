@@ -23,15 +23,14 @@ function kinds(files: string[], o: { event?: string; count?: number } = {}) {
 }
 
 describe('CI가 도는 PR (ci.yml changes)', () => {
-  it('명세 · 목표 · 할 일 · 양식만 고친 PR은 check만 돌고 shots는 건너뛴다', () => {
-    for (const f of ['.agents/specs/133-dev-docs-screen.md', '.agents/specs/archive/1-a.md', '.agents/goals/a.md', '.agents/todo.md', '.agents/forms/answer.md']) {
+  it('명세 · 목표 · 할 일 · 양식 · 사용 안내만 고친 PR은 check만 돌고 shots는 건너뛴다', () => {
+    for (const f of ['.agents/specs/133-dev-docs-screen.md', '.agents/specs/archive/1-a.md', '.agents/goals/a.md', '.agents/todo.md', '.agents/forms/answer.md', 'docs/guides/install-mac.md', 'docs/guides/mac-setup.ko.md', 'docs/agent-mcp.md', 'docs/install-windows.ko.md']) {
       expect(kinds([f, 'README.md']), f).toEqual({ code: 'false', check: 'true' })
       expect(ciCovers(f, THIS_APP.ciPaths!), f).toBe(true)
     }
   })
   it('다른 글만 고친 PR은 전처럼 둘 다 건너뛴다', () => {
-    // docs/agent-mcp.md는 새 자리를 가리키는 한 줄 글이다
-    for (const f of ['README.md', 'docs/guides/install-mac.md', 'docs/guides/mac-setup.ko.md', 'docs/agent-mcp.md', '.agents/notes/a.md', '.agents/x/todo.md']) {
+    for (const f of ['README.md', 'docs/note-proofread.md', '.agents/notes/a.md', '.agents/x/todo.md']) {
       expect(kinds([f]), f).toEqual({ code: 'false', check: 'false' })
       expect(ciCovers(f, THIS_APP.ciPaths!), f).toBe(false)
     }
