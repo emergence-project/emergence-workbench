@@ -62,5 +62,8 @@ describe('heavyFacts: 무거운 카드가 지울 것을 사실로 (12/25 할 일
     expect(toldOf('Bash', { command: 'ls', description: '   ' })).toEqual({})
     expect(toldOf('Bash', { command: 'ls', description: 'x'.repeat(500) }).told).toHaveLength(400)
     expect(toldOf('mcp__github__create_issue', { description: 'Body of the issue' })).toEqual({})
+    // 보이지 않는 글자만 있는 설명은 없는 것으로, 섞인 제어 · 방향 글자는 지운다 (12/25 검토 4)
+    for (const blank of ['\u200B\u200C\u200D', '\u202E\u2066\u2069', '\u3000\u3000', '\uFEFF \t\n', '\u3164\u115F']) expect(toldOf('Bash', { command: 'ls', description: blank }), JSON.stringify(blank)).toEqual({})
+    expect(toldOf('Bash', { command: 'ls', description: '노트\u202E 목록\u200B 보기\n\u0007끝' })).toEqual({ told: '노트 목록 보기 끝' })
   })
 })

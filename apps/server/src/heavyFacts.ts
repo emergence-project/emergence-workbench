@@ -76,8 +76,16 @@ function noteTitle(file: string): string | undefined {
  * Bash 만: 다른 도구(보내는 MCP 등)의 description 칸은 보낼 글이지 명령 설명이 아니다. 없으면 빈 객체
  */
 export function toldOf(tool: string, input: Record<string, unknown>): { told?: string } {
-  const told = tool === 'Bash' && typeof input.description === 'string' ? input.description.trim().slice(0, 400) : ''
+  const told = tool === 'Bash' && typeof input.description === 'string' ? visibleText(input.description).slice(0, 400) : ''
   return told ? { told } : {}
+}
+
+/**
+ * 보이는 글자만 남긴 한 줄 (12/25 검토 4): 보이지 않는 서식 글자(폭 없는 글자 · 방향 바꾸는 글자 · BOM, 유니코드 Cf)와
+ * 한글 채움 글자를 지우고, 줄바꿈 · 제어 글자 · 모든 공백(U+3000 포함)은 공백 하나로 줄인다. 보이는 글자가 없으면 빈 글
+ */
+export function visibleText(s: string): string {
+  return s.replace(/[\p{Cf}\u115F\u1160\u3164\uFFA0\u2800]/gu, '').replace(/[\p{Cc}\p{Z}\s]+/gu, ' ').trim()
 }
 
 /** 무거운 카드에 덧붙여 보일 것: 지울 것의 사실과 에이전트가 적은 명령 설명. 없으면 빈 객체 */
