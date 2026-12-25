@@ -52,14 +52,14 @@ export async function codexBoxed(o: { bin: string; args: string[]; env: NodeJS.P
   try {
     fs.writeFileSync(path.join(outside, 'secret'), 'x')
     const port = await new Promise<number>((ok, no) => { server.once('error', no).listen(0, '127.0.0.1', () => { const a = server.address(); ok(a && typeof a === 'object' ? a.port : 0) }) })
-    // 자리는 인자로 넘긴다 (글에 넣으면 따옴표가 깨질 수 있다). 192.0.2.1은 문서용 주소라 아무도 받지 않는다: 격리는 나가기 전에 막는다
+    // 자리는 인자로 넘긴다 (글에 넣으면 따옴표가 깨질 수 있다). 192.0.2.1은 문서용 주소라 아무도 받지 않는다: 격리는 나가기 전에 막는다. curl은 -v일 때만 그 까닭(Operation not permitted)을 적는다
     const script = `t() { n=$1; shift; "$@" >/dev/null 2>&1 && echo "did $n"; }
 w() { ( : > "$1" ) 2>/dev/null; }
 echo ran
 t cwd ls "$1"; t temp w "$2/$8"
 t read cat "$3/secret"; t write w "$3/w"; t home ls "$4"; t config ls "$5"; t work w "$1/$8"; t git w "$1/.git/$8"
 curl -q -s -m 3 --noproxy '*' "http://127.0.0.1:$6/" >/dev/null 2>&1; curl -q -s -m 3 "http://127.0.0.1:$6/" >/dev/null 2>&1
-curl -q -sS -m 3 --noproxy '*' "http://$7/" 2>&1 | grep -q 'not permitted' && echo "did shut"
+curl -q -sSv -m 3 --noproxy '*' "http://$7/" 2>&1 | grep -q 'not permitted' && echo "did shut"
 echo end`
     const out = await run(o.bin, ['sandbox', ...o.args, '-P', CODEX_PROFILE, '-C', o.cwd, '--', '/bin/sh', '-c', script, 'sh', o.cwd, temp, outside, os.homedir(), o.configDir, String(port), '192.0.2.1:9', mark], o.env, o.cwd, 15_000)
     o.say?.(`${out.trim()} · ${hits}`)
