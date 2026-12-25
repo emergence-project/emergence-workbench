@@ -10,7 +10,7 @@ import { resultsForQuery, type QueryResults } from './queryResults'
 import { josa, t } from './i18n'
 import { aboutIndex, definitionsFirst } from './aboutSearch'
 import { openRecord } from './openRecord'
-import { openTextHit } from './openTextHit'
+import { hitText, hitWord, namedBy, openConceptHit, openTextHit } from './openTextHit'
 import { kindLabel, recordTitleLabel } from './recordLabels'
 import { Empty } from './parts/Empty'
 import { TextButton } from './parts/Button'
@@ -53,11 +53,18 @@ const recordHit = (r: RecordHit): Hit => ({ record: true,
   run: () => openRecord(r),
 })
 /** 본문 한 줄 (명세 87 PR 3): 맞은 줄을 제목으로, 프로젝트 › 노트 · 줄 번호를 자리로. 누르면 그 노트의 그 줄로 */
-const textHit = (h: TextHit, word: string): Hit => ({ record: true,
-  key: `text:${h.rid}:${h.file}:${h.line}`, title: h.text, icon: h.kind === 'log' ? Icon.memo : Icon.block,
+const textHit = (h: TextHit, term: string): Hit => ({ record: true,
+  key: `text:${h.rid}:${h.file}:${h.line}`, title: /\.md$/i.test(h.file) ? hitText(h.text) || h.text : h.text, icon: h.kind === 'log' ? Icon.memo : Icon.block,
   kind: h.kind === 'log' ? t('일지', 'Journal') : NOTE_KIND_LABEL[h.kind],
   where: `${h.project} › ${h.name}`, line: t(`${h.line}줄`, `line ${h.line}`),
-  run: () => openTextHit(h, word),
+  run: () => openTextHit(h, hitWord(term, h.text)),
+})
+
+/** 개념노트 한 줄. 이름이 아니라 본문에서 맞았으면(line) 그 줄을 보이고, 누르면 그 줄로 간다 */
+type ConceptFound = ConceptRow & { line?: { line: number; text: string } }
+const conceptHit = (c: ConceptFound, term: string): Hit => ({
+  key: `md:${c.id}`, title: c.title, kind: KIND_LABEL.concept, where: [c.subject, c.line && hitText(c.line.text)].filter(Boolean).join(' · ') || undefined, icon: Icon.concept, to: { page: 'library', topic: c.id },
+  ...(c.line && { run: () => openConceptHit(c.id, c.line!, term) }),
 })
 
 /**
@@ -72,7 +79,7 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
   const [failed, setFailed] = useState(false)
   /** 공유 라이브러리가 있어 개념노트 색인을 찾을 수 있는지 (목록을 받기 전에는 모름) */
   const [library, setLibrary] = useState(false)
-  const [conceptSearch, setConceptSearch] = useState<QueryResults<ConceptRow>>({ query: '', status: 'idle', items: [] })
+  const [conceptSearch, setConceptSearch] = useState<QueryResults<ConceptFound>>({ query: '', status: 'idle', items: [] })
   const concepts = resultsForQuery(conceptSearch, q.trim(), library)
   // 기록은 서버에서 찾는다 (목록에 넣으면 수천 개일 때 커진다). 보관한 기록은 「보관 포함」을 켰을 때만 (11/29)
   const [withArchive, setWithArchive] = useState(false)
@@ -102,7 +109,10 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
     setConceptSearch({ query: term, status: 'pending', items: [] })
     let alive = true
     const timer = window.setTimeout(() => {
-      conceptsApi.list({ q: term, limit: 6, showEmpty: true }).then((r) => { if (alive) setConceptSearch({ query: term, status: 'ready', items: r.items }) }).catch(() => { if (alive) setConceptSearch({ query: term, status: 'error', items: [] }) })
+      Promise.all([conceptsApi.list({ q: term, limit: 6, showEmpty: true }), conceptsApi.search(term, 20).catch(() => [])]).then(([r, body]) => {
+        const items = r.items.map((c): ConceptFound => ({ ...c, ...(!namedBy(c, term) && { line: body.find((b) => b.id === c.id)?.hits[0] }) }))
+        if (alive) setConceptSearch({ query: term, status: 'ready', items })
+      }).catch(() => { if (alive) setConceptSearch({ query: term, status: 'error', items: [] }) })
     }, 120)
     return () => { alive = false; window.clearTimeout(timer) }
   }, [q, library])
@@ -171,11 +181,11 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
         continue
       }
       if (group === '기록') { add(group, records.items.map(recordHit)); continue }
-      if (group === '본문') { add(group, texts.items.map((h) => textHit(h, term.split(/\s+/)[0]!))); continue }
+      if (group === '본문') { add(group, texts.items.map((h) => textHit(h, term))); continue }
       const of = items.filter((x) => GROUP_OF[x.kind] === group)
       const hits = rank(of, term, text, group === '노트' ? 8 : 5).map(toHit).filter((h): h is Hit => !!h)
       if (group === '개념노트') {
-        hits.unshift(...concepts.items.map((c): Hit => ({ key: `md:${c.id}`, title: c.title, kind: KIND_LABEL.concept, where: c.subject || undefined, icon: Icon.concept, to: { page: 'library', topic: c.id } })))
+        hits.unshift(...concepts.items.map((c) => conceptHit(c, term)))
         hits.splice(6)
       }
       add(group, hits)

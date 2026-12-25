@@ -67,12 +67,15 @@ describe('옵시디언 링크 쓰기', () => {
     expect(fs.readFileSync(path.join(lib, 'concepts/user.md'), 'utf8')).toContain('See [[topology/Graph|Old name]] and [[topology/Graph#Proof|the proof]].')
   })
 
-  it('새 노트의 파일 이름은 제목, 대소문자만 다른 파일이 있으면 뒤에 번호', async () => {
+  it('새 노트의 파일 이름은 제목, 같은 이름의 노트가 있으면 그 노트, 이름이 겹치는 옛 .tex 파일이 있으면 뒤에 번호', async () => {
     const make = async (title: string) => (await app.inject({ method: 'POST', url: '/api/library/concepts', payload: { title } })).json().id as string
     expect(await make('Lie group: an intro?')).toBe('concepts/Lie group- an intro-')
     expect(fs.existsSync(path.join(lib, 'concepts', 'Lie group- an intro-.md'))).toBe(true)
-    expect(await make('ALPHA')).toBe('concepts/ALPHA 2')
-    expect(await make('평면 그래프')).toBe('concepts/평면 그래프')
+    expect(await make('ALPHA')).toBe('alpha')
+    fs.writeFileSync(path.join(lib, 'concepts', 'Old tex.tex'), '\\section{Another title}\n')
+    expect(await make('old TEX')).toBe('concepts/old TEX 2')
+    expect(await make('평면 그래프')).toBe('주제/평면 그래프')
+    expect(await make('쌍대 그래프')).toBe('concepts/쌍대 그래프')
     // 링크에 못 쓰는 # ^ [ ]도 -로 (12/13)
     expect(await make('Kempe [draft] #2')).toBe('concepts/Kempe -draft- -2')
   })

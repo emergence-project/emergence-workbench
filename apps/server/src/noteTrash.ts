@@ -63,6 +63,8 @@ export function listTrashIn(root: string, now = new Date()): TrashedNote[] {
     const at = typeof y.at === 'string' && !Number.isNaN(Date.parse(y.at)) ? y.at : fs.statSync(dir).mtime.toISOString()
     const until = new Date(Date.parse(at) + TRASH_DAYS * DAY)
     if (until.getTime() <= now.getTime()) { fs.rmSync(dir, { recursive: true, force: true }); continue }
+    // 본문을 옮기지 못하고 기록만 남은 폴더(12/26에 고친 버그)는 되살릴 것이 없다
+    if (fs.readdirSync(dir).every((f) => f === INFO)) continue
     out.push({ id: e.name, name: typeof y.name === 'string' ? y.name : e.name, from: typeof y.from === 'string' ? y.from : '', at, until: until.toISOString() })
   }
   return out.sort((a, b) => b.at.localeCompare(a.at))
@@ -98,6 +100,8 @@ export function restoreNote(wb: Workbench, id: string): { path: string } {
 /** 개념노트 파일들(저장소 기준 경로, 첫째가 본문)을 <records>/.trash/<id>-<때>/로. 15일 뒤 listTrashIn이 지운다 */
 export function trashFiles(repo: string, records: string, files: string[], name: string, now = new Date()): TrashedNote {
   const main = files[0]!
+  // 옮길 본문이 없으면 지웠다고 답하지 않는다
+  if (!fs.existsSync(path.join(repo, main))) throw new WorkbenchError(404, t(`지울 파일이 없습니다: ${main}`, `No file to delete: ${main}`))
   const id = trashId(path.join(records, '.trash'), path.basename(main, path.extname(main)), now)
   const dest = path.join(records, '.trash', id)
   fs.mkdirSync(dest, { recursive: true })

@@ -53,7 +53,7 @@ export function NewNote({ rid, rapi, manuscripts, from, onChanged, onSaved, onCl
         <span className="muted">{NOTE_KIND_DESC[kind]}</span>
       </div>
       <div className="nn-row">
-        <input className="nn-name" placeholder={t('이름 (예: 정리 1 증명 노트)', 'Name (e.g. Theorem 1 proof note)')} value={name} autoFocus onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void create(); if (e.key === 'Escape') onClose() }} />
+        <input className="nn-name" placeholder={t('이름 (예: 정리 1 증명 노트)', 'Name (e.g. Theorem 1 proof note)')} value={name} autoFocus onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.nativeEvent.isComposing) return; if (e.key === 'Enter') void create(); if (e.key === 'Escape') onClose() }} />
         <Select mini aria-label={t('어떻게 시작할지', 'How to start')} data-ui="시작 고르기" value={start} onChange={(e) => setStart(e.target.value)}>
           <option value={BLANK}>{t('빈 노트로 시작', 'Start with a blank note')}</option>
           {papers.map((m) => <option key={m.key} value={m.key}>{t(`원고 "${m.name}" 복사`, `Copy manuscript "${m.name}"`)}</option>)}

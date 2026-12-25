@@ -5,6 +5,17 @@ import { recordRevealRange } from './recordHelpers'
 import { selectionAnchor } from './recordAnchors'
 
 /**
+ * Run `act` once `el` is on screen: at once, or when its tab is shown. An open tab keeps its note mounted but hidden,
+ * and a hidden element cannot be scrolled to.
+ */
+export function whenShown(el: Element, act: () => void): () => void {
+  if (el.getClientRects().length) { act(); return () => {} }
+  const watch = new ResizeObserver(() => { if (el.getClientRects().length) { watch.disconnect(); act() } })
+  watch.observe(el)
+  return () => watch.disconnect()
+}
+
+/**
  * Paint record highlights on rendered Markdown, outline the one to reveal, and open a highlight's menu on click.
  * Research notes (NoteMarkdown) and concept notes (ObsidianMarkdown) share it; without a RecordContext it does nothing.
  * `html` is the rendered markup: painting runs again whenever it changes.
@@ -35,11 +46,15 @@ export function useRecordPaint(ref: RefObject<HTMLDivElement | null>, html: stri
     const selector = `[data-record-id="${CSS.escape(reveal.id)}"]`
     const remove = root.querySelector(selector) ? undefined : paintRecordMarks(root, records.source, records.contentOffset, [{ id: reveal.id, rects: [], color: 'yellow', ...anchor }])
     const marks = [...root.querySelectorAll<HTMLElement>(selector)]
-    marks[0]?.scrollIntoView({ block: 'center', behavior: 'smooth' })
     // 칠이 없던 자리(줄만 아는 옛 기록)는 잠깐 칠하고 테두리를 단다
     if (remove) marks.forEach((mark) => mark.classList.add('on'))
-    const timer = remove ? setTimeout(remove, 1600) : undefined
-    return () => { if (timer) clearTimeout(timer); remove?.() }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const stop = whenShown(root, () => {
+      // 부드럽게 내리지 않는다: 노트를 막 열었으면 탭 막대와 목차가 제 줄을 보이려 내리면서 이 움직임을 끊는다
+      marks[0]?.scrollIntoView({ block: 'center' })
+      if (remove) timer = setTimeout(remove, 1600)
+    })
+    return () => { stop(); if (timer) clearTimeout(timer); remove?.() }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 기록 열기(nonce)가 바뀔 때만 그 자리로 간다
   }, [html, records?.reveal?.nonce])
   /** True when the event hit a highlight and its menu was opened. */
