@@ -72,5 +72,7 @@
 }
 
 /* 새 tikz 그림의 이름 칸 (명세 92) */
-.fg-new { display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: var(--sp-2); }
+.fg-new { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); width: 100%; padding: var(--sp-2); }
 .fg-new input { flex: 1; min-width: 0; }
+.fg-add.as-card.open .fg-new { padding: 0; }
+.fg-add.as-card.open .fg-new input { flex: 1 0 100%; } /* 좁은 카드에서는 입력란 아래에 단추를 둔다: 한 줄이면 단추가 카드 밖으로 나갔다 (12/26) */
