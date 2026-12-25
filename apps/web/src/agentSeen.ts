@@ -69,8 +69,17 @@ export function markSeen(id: string, updated: string) {
 /** 본 기록이 바뀌면 다시 그린다 */
 export const useSeen = () => useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f) }, read)
 
+/** 지금 화면에 떠 있는 대화 → 뜬 곳 수 (가운데와 오른쪽 칸에 함께 뜰 수 있다) */
+const onScreen = new Map<string, number>()
+/** 이 대화가 지금 화면에 떠 있는가: 그 대화의 카드가 보이므로 새 알림 배너를 띄우지 않는다 */
+export const isOnScreen = (id: string) => onScreen.has(id)
+
 /** 대화 화면이 떠 있고 창을 보고 있을 때 본 것으로 남긴다 (창을 보지 않으면 다시 볼 때) */
 export function useMarkSeen(id: string, updated: string | undefined) {
+  useEffect(() => {
+    onScreen.set(id, (onScreen.get(id) ?? 0) + 1)
+    return () => { const n = onScreen.get(id)! - 1; if (n) onScreen.set(id, n); else onScreen.delete(id) }
+  }, [id])
   useEffect(() => {
     if (!updated) return
     const mark = () => markSeen(id, updated)

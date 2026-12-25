@@ -100,6 +100,17 @@ describe('알림 종: 피드백은 결정할 것만 답할 것 (11/23 결정 필
   })
 })
 
+describe('화면에 떠 있는 대화의 배너', () => {
+  it('보고 있는 대화가 물으면 배너를 띄우지 않고 본 것으로 적는다. 다른 대화는 띄운다', () => {
+    const later = now + 60_000
+    const list = noticesOf({ chats: [chat('here', 'waiting'), chat('there', 'waiting')] }, now)
+    const first = nextBanners(emptyBanners(), [], { ready: true, inView: true, now })
+    const next = nextBanners(first, list, { ready: true, inView: true, now: later, onScreen: (n) => n.chat === 'here' })
+    expect(next.banners.map((b) => b.notice.chat)).toEqual(['there'])
+    expect(nextBanners(next, list, { ready: true, inView: true, now: later }).banners).toHaveLength(1)
+  })
+})
+
 describe('알림 종: 답할 것과 소식을 구역으로 나눈다 (11/26 "답할 것이 8개를 넘으면 소식이 더 보기 뒤로 숨는다")', () => {
   const need = (i: number, n?: number): Notice => ({ key: `n${i}`, kind: 'question', need: true, text: `물음 ${i}`, ...(n && { n }) })
   const news = (i: number): Notice => ({ key: `s${i}`, kind: 'update', need: false, text: `소식 ${i}` })
