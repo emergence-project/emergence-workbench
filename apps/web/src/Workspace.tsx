@@ -7,6 +7,7 @@ import { t } from './i18n'
 import { obj, store } from './store'
 import { dragSideWidth, resetSideWidth, useSideWidth } from './sideWidth'
 import { paneName } from './uiNames'
+import { usePhone } from './phoneLayout'
 export { type Tab, tabKey, type SectionPage, isSection, tabOfRoute, closeWorkspaceTab, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, hasVisibleManuscriptEditor, fileTabDirs } from './workspaceTabs'
 import { type Tab, tabKey, isSection, tabOfRoute, routeOfTab, closeWorkspaceTab, type PaneState, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, paneOf, withPane, addTab, removeTab, setNewTabIntent, takeNewTabIntent, fileTabDirs } from './workspaceTabs'
 import { EmptyBox } from './parts/Empty'
@@ -153,20 +154,31 @@ export function moveTab(l: Layout, key: string, to: 0 | 1): Layout {
   return { ...next, focus: to, split: true }
 }
 
+/** 폰 폭에서 보는 배치: 오른쪽 사이드바의 열림(phoneCtx)만 따로 둔다. 폰이 닫은 것이 넓은 창에 열어 둔 것을 지우지 않는다 (phoneLayout.ts useStoredFlag와 같은 규칙) */
+const onPhone = (l: Layout, phoneCtx: boolean): Layout => (l.ctx === phoneCtx ? l : { ...l, ctx: phoneCtx })
+/** 배치를 바꾼 결과. phone이면 오른쪽 사이드바의 열림은 phoneCtx에만 남고 layout.ctx(기억하는 값)는 그대로다 */
+export function changeLayout<S extends { layout: Layout; phoneCtx: boolean }>(s: S, f: (l: Layout) => Layout, phone: boolean): S {
+  const seen = phone ? onPhone(s.layout, s.phoneCtx) : s.layout, next = f(seen)
+  if (next === seen) return s
+  return phone ? { ...s, layout: { ...next, ctx: s.layout.ctx }, phoneCtx: next.ctx } : { ...s, layout: next }
+}
+
 export function useLayout(rid: string | null) {
-  const [state, setLayoutState] = useState(() => ({ rid, layout: rid ? load(rid) : DEFAULT }))
+  const phone = usePhone(), phoneNow = useRef(phone)
+  phoneNow.current = phone
+  const [state, setLayoutState] = useState(() => ({ rid, layout: rid ? load(rid) : DEFAULT, phoneCtx: false }))
   // 자식의 주소 열기 effect 뒤에 배치를 다시 읽어 선택을 덮어쓰지 않는다.
-  if (state.rid !== rid) setLayoutState({ rid, layout: rid ? load(rid) : DEFAULT })
+  if (state.rid !== rid) setLayoutState({ rid, layout: rid ? load(rid) : DEFAULT, phoneCtx: false })
   const setLayout = useCallback((f: (l: Layout) => Layout) => {
     setLayoutState((prev) => {
       if (prev.rid !== rid) return prev
-      const next = f(prev.layout)
-      if (next === prev.layout) return prev
-      if (rid) store.set(storeKey(rid), next)
-      return { rid, layout: next }
+      const next = changeLayout(prev, f, phoneNow.current)
+      if (rid && next !== prev) store.set(storeKey(rid), next.layout)
+      return next
     })
   }, [rid])
-  return [state.layout, setLayout] as const
+  const layout = useMemo(() => (phone ? onPhone(state.layout, state.phoneCtx) : state.layout), [phone, state])
+  return [layout, setLayout] as const
 }
 
 /** 탭을 여는 방법: newTab은 ⌘/Ctrl+클릭, keep은 바꾸면 안 되는 탭(저장하지 않은 고침이 있는 탭) */
