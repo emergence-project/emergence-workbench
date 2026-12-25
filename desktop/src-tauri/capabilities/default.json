@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "앱 창은 이 컴퓨터 앱 서버(127.0.0.1)의 화면과, 설정 › 기기 관리에서 서버로 정한 다른 컴퓨터의 화면(앱 서버가 알려 준 https 주소)만 띄운다. 이 파일로는 어느 화면에도 Tauri 명령을 열지 않는다. 알림 플러그인의 허락 확인 · 허락 묻기 · 알림 띄우기 셋만, 켤 때 이번 앱 서버(127.0.0.1의 그 포트) 화면에 연다(main.rs notify_capability, 12/25)",
+  "description": "앱 창은 이 컴퓨터 앱 서버(127.0.0.1)의 화면과, 설정 › 기기 관리에서 서버로 정한 다른 컴퓨터의 화면(앱 서버가 알려 준 https 주소)만 띄운다. 이 파일로는 어느 화면에도 Tauri 명령을 열지 않는다. 플러그인 명령은 어느 화면에도 열지 않는다. 맥 알림의 앱 명령 둘(notify_permission · notify_waiting, permissions/notify.toml)만 켤 때 이번 앱 서버(http://127.0.0.1:그 포트) 규칙으로 열고, 명령이 부른 창의 주소가 그 서버의 앱 화면(/)인지 다시 본다(/api/ 아래 파일 · 다른 컴퓨터의 서버 화면은 거절, src/notify.rs, 12/25)",
   "windows": ["main"],
   "permissions": []
 }

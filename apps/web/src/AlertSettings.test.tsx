@@ -3,15 +3,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AlertSettings, MAC_SETTINGS_NOTE, OLD_APP_NOTE } from './AlertSettings'
+import { AlertSettings, MAC_SETTINGS_NOTE, OLD_APP_NOTE, REMOTE_NOTE } from './AlertSettings'
 import { probeDesktopNotify, resetDesktopNotify } from './osNotify'
 
 const draw = () => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><AlertSettings /></QueryClientProvider>)
 const SITE = '사이트 설정에서 알림을 허락하세요'
-/** 맥 앱 창: plugin = 알림 플러그인이 든 새 판인가 */
-const macWindow = (plugin: boolean) => vi.stubGlobal('window', {
+/** 맥 앱 창: plugin = 알림 명령이 든 새 판인가, host = 화면의 서버 (다른 컴퓨터의 서버 화면이면 창이 명령을 거절한다) */
+const macWindow = (plugin: boolean, host = '127.0.0.1') => vi.stubGlobal('window', {
   __rwStandalone: true,
-  __TAURI_INTERNALS__: { invoke: async (cmd: string) => { if (!plugin) throw new Error(`${cmd} not allowed`); return true } },
+  location: { hostname: host },
+  __TAURI_INTERNALS__: { invoke: async (cmd: string) => { if (!plugin) throw new Error(`${cmd} not allowed`); return 'granted' } },
 })
 
 describe('설정 › 알림의 안내', () => {
@@ -30,6 +31,15 @@ describe('설정 › 알림의 안내', () => {
     vi.stubGlobal('Notification', undefined)
     await probeDesktopNotify()
     expect(draw()).toContain(OLD_APP_NOTE)
+  })
+  it('다른 컴퓨터의 서버 화면(https)에서는 다시 설치하라는 안내가 아니라 그 화면에서는 뜨지 않는다고', async () => {
+    macWindow(false, 'mac-studio.example.ts.net')
+    vi.stubGlobal('Notification', undefined)
+    await probeDesktopNotify()
+    const html = draw()
+    expect(html).toContain(REMOTE_NOTE)
+    expect(html).not.toContain(OLD_APP_NOTE)
+    expect(html).not.toContain(MAC_SETTINGS_NOTE)
   })
   it('새 판 맥 앱 창(플러그인 있음): 예전 판 안내 대신, 뜨지 않으면 맥 설정에서 허락하라고만', async () => {
     macWindow(true)

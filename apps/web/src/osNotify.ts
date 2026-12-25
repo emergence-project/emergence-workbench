@@ -1,8 +1,7 @@
 // 맥 알림 (OS 알림) 한 곳: 브라우저는 Notification, 맥 앱 창은 Tauri 알림 플러그인 (12/25 결정 「대화가 나를 기다리는데 창을 보고 있지 않으면 맥 알림」).
-// 맥 앱 창(WKWebView)에는 브라우저 알림이 없어 늘 막힘으로 보였다. 새 판 창은 알림 플러그인(desktop/src-tauri, tauri-plugin-notification)을
-// 이 컴퓨터 앱 서버의 화면에만 열어 두고(main.rs notify_capability), 이 파일이 그 명령을 부른다.
-// 예전 판 창(플러그인 없음)에서는 명령이 거절되어 'none': 지금처럼 알림 종 · 레일의 수 · 소리로 알리고 설정 › 알림이 그렇다고 알린다.
-import { onWindows } from './i18n'
+// 맥 앱 창(WKWebView)에는 브라우저 알림이 없어 늘 막힘으로 보였다. 새 판 창은 앱의 명령 둘(notify_permission · notify_waiting, desktop/src-tauri/src/notify.rs)을
+// 이 컴퓨터 앱 서버(127.0.0.1의 그 포트)의 앱 화면에서만 받고, 창이 Rust에서 알림 플러그인을 부른다(12/25 검토: 플러그인 명령은 화면에 열지 않는다).
+// 예전 판 창(명령 없음) · 다른 컴퓨터의 서버 화면(https)에서는 명령이 거절되어 'none': 알림 종 · 레일의 수 · 소리로 알리고 설정 › 알림이 그렇다고 알린다.
 
 /** granted · denied · default(아직 묻지 않음 · 맥 앱 창은 아직 확인 전) · none(알림을 띄울 수 없는 곳) */
 export type NotifyPermission = NotificationPermission | 'none'
@@ -21,6 +20,12 @@ declare global {
  */
 export const inDesktopWindow = (): boolean => typeof window !== 'undefined' && typeof window.__rwStandalone === 'boolean'
 
+/** 다른 컴퓨터의 서버 화면인가 (설정 › 기기 관리에서 서버로 정한 곳, https): 창이 맥 알림 명령을 받지 않는다 */
+export const onOtherServer = (): boolean => {
+  const host = typeof window === 'undefined' ? undefined : window.location?.hostname
+  return !!host && host !== '127.0.0.1'
+}
+
 const tauriInvoke = (): Invoke | undefined => {
   const f = typeof window === 'undefined' ? undefined : window.__TAURI_INTERNALS__?.invoke
   return typeof f === 'function' ? f : undefined
@@ -30,17 +35,15 @@ const tauriInvoke = (): Invoke | undefined => {
 let desktop: NotifyPermission | undefined
 let probing: Promise<NotifyPermission> | undefined
 
-/** plugin:notification|is_permission_granted 의 답 (Option<bool>): true 허락 · false 막힘 · null 아직 묻지 않음 */
-const fromGranted = (v: unknown): NotifyPermission => (v === true ? 'granted' : v === false ? 'denied' : v === null ? 'default' : 'none')
-/** plugin:notification|request_permission 의 답 (PermissionState) */
-const fromState = (v: unknown): NotifyPermission => (v === 'granted' || v === 'denied' ? v : v === 'prompt' || v === 'prompt-with-rationale' ? 'default' : 'none')
+/** notify_permission 의 답: granted · denied · default. 그 밖은 띄울 수 없음 */
+const fromState = (v: unknown): NotifyPermission => (v === 'granted' || v === 'denied' || v === 'default' ? v : 'none')
 
-/** 맥 앱 창에 알림 플러그인이 있는지 확인한다. IPC가 없거나 명령이 거절되면(예전 판 창) 'none' */
+/** 맥 앱 창이 맥 알림을 띄울 수 있는지 확인한다. IPC가 없거나 명령이 거절되면(예전 판 창 · 다른 컴퓨터의 서버 화면) 'none' */
 export function probeDesktopNotify(): Promise<NotifyPermission> {
   if (desktop) return Promise.resolve(desktop)
   const invoke = tauriInvoke()
   if (!invoke) return Promise.resolve(desktop = 'none')
-  probing ??= invoke('plugin:notification|is_permission_granted').then(fromGranted, () => 'none' as const).then((p) => (desktop = p))
+  probing ??= invoke('notify_permission', { ask: false }).then(fromState, () => 'none' as const).then((p) => (desktop = p))
   return probing
 }
 
@@ -60,7 +63,7 @@ export async function askNotifyPermission(): Promise<NotifyPermission> {
     const invoke = tauriInvoke()
     if (now !== 'default' || !invoke) return now
     // 맥은 앱이 처음 알림을 띄울 때 스스로 허락을 묻는다: 플러그인은 데스크톱에서 늘 granted를 돌려준다
-    desktop = await invoke('plugin:notification|request_permission').then(fromState, () => now)
+    desktop = await invoke('notify_permission', { ask: true }).then(fromState, () => now)
     return desktop
   }
   if (typeof Notification === 'undefined') return 'none'
@@ -79,16 +82,14 @@ export interface OsNotice {
   onClick: () => void
 }
 
-/** 맥 알림이 낼 기본음의 이름: 맥은 NSUserNotificationDefaultSoundName, 윈도우는 Default (tauri-plugin-notification → notify-rust) */
-const loudSound = () => (onWindows ? 'Default' : 'NSUserNotificationDefaultSoundName')
-
-/** 맥 알림 하나를 띄운다. 띄울 수 없으면(허락 없음 · 예전 판 창) 아무것도 하지 않는다. 띄웠으면 true */
+/** 맥 알림 하나를 띄운다. 띄울 수 없으면(허락 없음 · 예전 판 창) 아무것도 하지 않는다. 띄웠으면 true.
+ *  맥 앱 창은 창이 글을 자르고(제목 80자 · 본문 200자) 1초에 하나까지만 띄우며, 소리는 기본음 */
 export function showOsNotice(n: OsNotice): boolean {
   if (notifyPermission() !== 'granted') return false
   if (inDesktopWindow()) {
     const invoke = tauriInvoke()
     if (!invoke) return false
-    void invoke('plugin:notification|notify', { options: { title: n.title, body: n.body, ...(n.silent ? {} : { sound: loudSound() }) } }).catch(() => undefined)
+    void invoke('notify_waiting', { title: n.title, body: n.body, sound: !n.silent }).catch(() => undefined)
     return true
   }
   const shown = new Notification(n.title, { body: n.body, tag: n.tag, silent: n.silent })

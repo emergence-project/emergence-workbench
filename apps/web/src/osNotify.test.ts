@@ -1,4 +1,5 @@
-// 맥 알림 한 곳 (osNotify.ts, 12/25 결정): 맥 앱 창은 Tauri 알림 플러그인으로, 플러그인이 없는 예전 판 창은 띄우지 않고 'none', 브라우저는 Notification 그대로
+// 맥 알림 한 곳 (osNotify.ts, 12/25 결정): 맥 앱 창은 앱의 명령 둘(notify_permission · notify_waiting, 창이 Rust에서 알림 플러그인을 부른다)로,
+// 명령이 없는 예전 판 창은 띄우지 않고 'none', 브라우저는 Notification 그대로
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { askNotifyPermission, notifyPermission, probeDesktopNotify, resetDesktopNotify, showOsNotice } from './osNotify'
 
@@ -24,32 +25,33 @@ const notice = (silent = true) => ({ title: '대화 A', body: '허락을 기다�
 describe('맥 앱 창의 맥 알림', () => {
   afterEach(() => { vi.unstubAllGlobals(); resetDesktopNotify() })
 
-  it('플러그인이 있으면 확인 뒤 허락으로 보고, 알림은 플러그인의 notify로 띄운다 (WKWebView의 Notification은 쓰지 않는다)', async () => {
-    const calls = macWindow({ 'plugin:notification|is_permission_granted': true, 'plugin:notification|notify': null })
+  it('명령이 있으면 확인 뒤 허락으로 보고, 알림은 notify_waiting으로 띄운다 (WKWebView의 Notification · 플러그인 명령은 쓰지 않는다)', async () => {
+    const calls = macWindow({ 'notify_permission': 'granted', 'notify_waiting': true })
     const browser = vi.fn()
     vi.stubGlobal('Notification', Object.assign(browser, { permission: 'denied' }))
     expect(notifyPermission()).toBe('default')
     expect(await probeDesktopNotify()).toBe('granted')
     expect(notifyPermission()).toBe('granted')
     expect(showOsNotice(notice(true))).toBe(true)
-    expect(calls.at(-1)).toEqual({ cmd: 'plugin:notification|notify', args: { options: { title: '대화 A', body: '허락을 기다립니다' } } })
+    expect(calls.at(-1)).toEqual({ cmd: 'notify_waiting', args: { title: '대화 A', body: '허락을 기다립니다', sound: false } })
+    expect(calls.some((c) => c.cmd.startsWith('plugin:'))).toBe(false)
     expect(browser).not.toHaveBeenCalled()
   })
 
-  it('소리 있는 알림은 맥 기본음 이름을 함께 보낸다', async () => {
-    const calls = macWindow({ 'plugin:notification|is_permission_granted': true, 'plugin:notification|notify': null })
+  it('소리 있는 알림은 sound를 켜서 보낸다 (기본음 이름은 창이 고른다)', async () => {
+    const calls = macWindow({ 'notify_permission': 'granted', 'notify_waiting': true })
     await probeDesktopNotify()
     showOsNotice(notice(false))
-    expect(calls.at(-1)?.args).toEqual({ options: { title: '대화 A', body: '허락을 기다립니다', sound: 'NSUserNotificationDefaultSoundName' } })
+    expect(calls.at(-1)?.args).toEqual({ title: '대화 A', body: '허락을 기다립니다', sound: true })
   })
 
-  it('예전 판 창(플러그인 없음 · 명령 거절)은 none이고 아무것도 띄우지 않는다', async () => {
+  it('예전 판 창 · 다른 컴퓨터의 서버 화면(명령 거절)은 none이고 아무것도 띄우지 않는다', async () => {
     const calls = macWindow({})
     expect(await probeDesktopNotify()).toBe('none')
     expect(notifyPermission()).toBe('none')
     expect(showOsNotice(notice())).toBe(false)
     expect(await askNotifyPermission()).toBe('none')
-    expect(calls.map((c) => c.cmd)).toEqual(['plugin:notification|is_permission_granted'])
+    expect(calls.map((c) => c.cmd)).toEqual(['notify_permission'])
   })
 
   it('IPC가 아예 없는 창도 none', async () => {
@@ -58,21 +60,23 @@ describe('맥 앱 창의 맥 알림', () => {
   })
 
   it('확인 전에는 띄우지 않는다', () => {
-    const calls = macWindow({ 'plugin:notification|is_permission_granted': true, 'plugin:notification|notify': null })
+    const calls = macWindow({ 'notify_permission': 'granted', 'notify_waiting': true })
     expect(showOsNotice(notice())).toBe(false)
     expect(calls).toEqual([])
   })
 
-  it('아직 묻지 않았으면(null) 처음 쓸 때 플러그인에 허락을 묻는다. 이미 허락이면 다시 묻지 않는다', async () => {
-    const calls = macWindow({ 'plugin:notification|is_permission_granted': null, 'plugin:notification|request_permission': 'granted' })
+  it('아직 묻지 않았으면(default) 처음 쓸 때 창에 허락을 묻는다(ask). 이미 허락이면 다시 묻지 않는다', async () => {
+    const answers = ['default', 'granted']
+    const calls = macWindow({})
+    vi.stubGlobal('window', { __rwStandalone: false, __TAURI_INTERNALS__: { invoke: async (cmd: string, args?: Record<string, unknown>) => { calls.push({ cmd, args }); return answers.shift() } } })
     expect(await askNotifyPermission()).toBe('granted')
-    expect(calls.map((c) => c.cmd)).toEqual(['plugin:notification|is_permission_granted', 'plugin:notification|request_permission'])
+    expect(calls).toEqual([{ cmd: 'notify_permission', args: { ask: false } }, { cmd: 'notify_permission', args: { ask: true } }])
     expect(await askNotifyPermission()).toBe('granted')
     expect(calls).toHaveLength(2)
   })
 
   it('확인은 한 번만 (동시에 여럿이 불러도)', async () => {
-    const calls = macWindow({ 'plugin:notification|is_permission_granted': true })
+    const calls = macWindow({ 'notify_permission': 'granted' })
     await Promise.all([probeDesktopNotify(), probeDesktopNotify()])
     await probeDesktopNotify()
     expect(calls).toHaveLength(1)
