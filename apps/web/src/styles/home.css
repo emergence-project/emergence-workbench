@@ -123,7 +123,6 @@ button.week-dh { width: 100%; text-align: left; }
 .card-av { flex: none; width: 30px; height: 30px; border-radius: var(--r-sm); display: grid; place-items: center; color: var(--on-color); font-size: var(--fs-xs); font-weight: var(--fw-title); letter-spacing: .02em; }
 .card-av.hp-av { grid-column: 1; grid-row: 1 / span 2; width: 40px; height: 40px; border-radius: var(--r-md); font-size: var(--fs-md); cursor: grab; }
 /* 한 일 달력 머리줄의 「마감 내보내기」(받기 링크): 마감이 없으면 흐리게 */
-.week .sec-head a.btn { text-decoration: none; }
 .week .sec-head a.btn.disabled { opacity: .5; pointer-events: none; }
 
 /* 홈 위젯 격자 (12/6, HomePage · homeLayout.ts): 프로젝트 · 한 일 달력 · 달력 메모는 칸보다 길면 자르고 머리줄 「n개 더 보기」로 펴 칸 안에서 내린다
