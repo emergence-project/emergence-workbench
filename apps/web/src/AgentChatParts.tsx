@@ -46,7 +46,7 @@ export const waitLine = (w: ChatRow['waiting']) => (w ? `${WAIT_HEAD[w.kind]()}:
 /** 줄 선 대화는 「대기 n번째」 (11/20 시안 1절: 상태 이름 「일하는 중」→「작업 중」 · 「끝남」→「종료」 · 「줄 섬」→「대기」) */
 /** 차례를 마치고 사용자 답을 기다리는 피드백 대화 (12/2 「피드백 하나에 대화 하나 · 쉼」, 서버 core feedbackRests): 자리를 차지하지 않고, 답이 오면 같은 대화가 이어 받는다 */
 export const REST_NAME = () => t('쉼', 'Idle')
-export const stateName = (c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'queue' | 'tasks' | 'asks' | 'archived' | 'feedback' | 'unopened'>>) => (c.unopened ? t('열면 기본 점검 시작', 'Starts its check when opened') : c.wait || asksMe(c) ? USER_WAIT() : c.state === 'queued' && c.queue ? t(`대기 ${c.queue}번째`, `Queued #${c.queue}`) : inBackground(c) ? t(`작업 중 · 백그라운드 명령 ${c.tasks}개`, `Working · ${c.tasks} background command${c.tasks! > 1 ? 's' : ''}`) : c.state === 'idle' && c.feedback && !c.archived ? REST_NAME() : STATE_NAME[c.state])
+export const stateName = (c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'queue' | 'tasks' | 'asks' | 'archived' | 'feedback' | 'unopened' | 'handedTo'>>) => (c.unopened ? t('열면 기본 점검 시작', 'Starts its check when opened') : c.wait || asksMe(c) ? USER_WAIT() : c.handedTo ? t('넘김', 'Handed over') :c.state === 'queued' && c.queue ? t(`대기 ${c.queue}번째`, `Queued #${c.queue}`) : inBackground(c) ? t(`작업 중 · 백그라운드 명령 ${c.tasks}개`, `Working · ${c.tasks} background command${c.tasks! > 1 ? 's' : ''}`) : c.state === 'idle' && c.feedback && !c.archived ? REST_NAME() : STATE_NAME[c.state])
 
 /** 대화 상태: 작업 중은 진행 점, 사용자 차례(허락 · 계획)는 주황 점, 오류는 위험 색 글자, 나머지는 옅은 이름 */
 export function ChatStateMark({ state, label, name: given }: { state: ChatState; label?: boolean; name?: string }) {

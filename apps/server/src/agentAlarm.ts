@@ -10,8 +10,9 @@
 import type { Chat } from '@rw/core/contract/agentChats'
 import type { AlarmBody, AlarmSet } from '@rw/core/contract/agentAlarm'
 import { LIVE, now, waitCard, wireOf, type SendBody, type Stored } from './agentChatsBase.js'
-import { TakeChats } from './agentTake.js'
-import { lineOf, putAlarm, type StoredJob } from './agentJobs.js'
+import { HandChats } from './agentHandOver.js'
+import { clockOf } from './agentLimitTime.js'
+import { lineOf, pendingWait, putAlarm, type StoredJob } from './agentJobs.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -26,16 +27,11 @@ type AlarmJob = StoredJob & { alarm: NonNullable<StoredJob['alarm']> }
 const alarmOf = (c: Stored): AlarmJob | undefined => c.jobs?.find((j): j is AlarmJob => !!j.alarm)
 export const pendingAlarm = (c: Stored): AlarmJob | undefined => { const j = alarmOf(c); return j?.state === 'running' ? j : undefined }
 
-const two = (n: number) => String(n).padStart(2, '0')
-/** 이 컴퓨터의 시각. 오늘이 아니면 날짜도 */
-export function clockOf(at: Date, from = new Date()): string {
-  const time = `${two(at.getHours())}:${two(at.getMinutes())}`
-  return at.toDateString() === from.toDateString() ? time : `${at.getMonth() + 1}/${at.getDate()} ${time}`
-}
+export { clockOf }
 
 const alarmPrompt = (j: AlarmJob) => `[Automatic message from the app, not from the user: the time you set with wake_later at ${j.started} has passed.] Check now: ${j.alarm.check}\nIf it is still running, estimate the time left from its progress, call wake_later again and end your turn in one line. If it finished or failed, continue the work with the result.`
 
-export abstract class AlarmChats extends TakeChats {
+export abstract class AlarmChats extends HandChats {
   private alarmTimer?: ReturnType<typeof setTimeout>
 
   setAlarm(id: string, b: AlarmBody): AlarmSet {
@@ -73,12 +69,12 @@ export abstract class AlarmChats extends TakeChats {
     this.alarmTimer.unref?.()
   }
 
-  /** 지난 예약의 대화를 깨운다. 지금 깨우지 못하는 대화(일하는 중 · 카드 · 멈춤)의 예약은 그대로 두고 다음에 다시 본다 */
+  /** 지난 예약의 대화를 깨운다. 지금 깨우지 못하는 대화(일하는 중 · 한도를 기다림 · 카드 · 멈춤)의 예약은 그대로 두고 다음에 다시 본다 */
   ringAlarms(at = Date.now()): void {
     if (this.closing) return
     for (const c of [...this.chats.values()]) {
       const j = pendingAlarm(c)
-      if (!j || Date.parse(j.alarm.at) > at || c.archived || c.machine || LIVE.has(c.state) || waitCard(c) || this.stoppedByUser(c.id)) continue
+      if (!j || Date.parse(j.alarm.at) > at || c.archived || c.machine || LIVE.has(c.state) || pendingWait(c) || waitCard(c) || this.stoppedByUser(c.id)) continue
       const was = c.jobs
       this.closeAlarm(c, j, 'done', j.alarm.row + 1)
       try {

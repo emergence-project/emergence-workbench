@@ -509,6 +509,8 @@ try {
         { id: 'shot-job-1', kind: 'agent', agentType: 'general-purpose', title: en ? 'Split the cases and check each' : '경우를 나눠 하나씩 확인', state: 'waiting', started: ago(4), ask: { id: ask.id, tool: ask.tool, text: ask.summary }, stoppable: true },
         { id: 'shot-job-2', kind: 'shell', title: en ? 'Search up to degree 6' : '차수 6까지 탐색', command: 'python3 code/sweep.py --max-degree 6', state: 'running', started: ago(12), stoppable: true },
         { id: 'shot-job-3', kind: 'agent', agentType: 'Explore', title: en ? 'Find earlier runs' : '옛 계산 기록 찾기', state: 'done', started: ago(20), ended: ago(18), summary: en ? 'Two earlier runs, both only up to degree 4' : '옛 기록 2개: 둘 다 차수 4까지만 돌림' },
+        // 한도 뒤에 저절로 이어 가기 (명세 137)
+        { id: 'limit-shot', kind: 'other', title: en ? 'Continues by itself at 13:20' : '13:20에 저절로 이어 감', state: 'running', started: ago(2), stoppable: true },
       ]
       const withJobs = (c) => (c.id === done ? { ...c, state: 'waiting', wait: 'ask', live: true, tasks: 1, items: [...c.items, ask], jobs } : c)
       await page.route(/\/api\/agent-chats\//, async (route) => {
@@ -539,6 +541,7 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: cut(body.chat) } : body })
       })
     }
+    if (name === 'agent-handed' && done) await showHanded(page, done)
     if (name === 'agent-ask-dock' && done) {
       // 입력란 위 답할 카드 (11/30 시안 2절 안 A): 끝난 대화에 답할 허락 카드 3개(긴 명령 하나)가 있는 것처럼 대화 응답만 바꾼다
       await page.goto('about:blank') // 바로 앞 agent-background와 같은 주소라 새 문서로 열어야 대화를 다시 받는다
@@ -847,7 +850,7 @@ try {
     if (name === 'review-talk') await page.locator('[data-ui="바뀐 곳"]').filter({ has: page.locator('[data-ui="고친 이유"]') }).first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 대화까지 내리지 못함`))
     // 이식 안내서 (11/19) · 설정 › 에이전트 › 계정 › 질문 답변용 키 (11/20, 12/1 옮김) · 계정 › 에이전트 계정 줄 (12/1): 화면 아래쪽에 있어 그 부위가 화면 가운데 오게 내린다
     // 검토 카드 (agent-review) · 질문에 답할 AI (settings-ai-pick): 앞 화면과 주소가 같아, 그 부위가 가운데 오게 내려야 제 상태가 찍힌다
-    if (name === 'project-records-done' || name === 'project-notes' || name === 'about-ports' || name === 'about-port-link' || name === 'settings-ai-keys' || name === 'settings-device-accounts' || name === 'settings-device-account-login' || name === 'settings-account-agents' || name === 'settings-central-memo' || name === 'settings-google' || name === 'agent-review' || name === 'agent-ask-done' || name === 'agent-answer' || name === 'agent-output-card' || name === 'agent-answer-steps' || name === 'dark-agent-answer' || name === 'agent-panel-answer' || name === 'settings-ai-pick' || name === 'settings-agent-always-ask' || name === 'settings-agent-list' || name === 'settings-agent-auto-review' || name === 'settings-agent-limits' || name === 'settings-agent-mcp') await page.locator(String(uiSel)).filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: ${uiSel}까지 내리지 못함`))
+    if (name === 'project-records-done' || name === 'project-notes' || name === 'about-ports' || name === 'about-port-link' || name === 'settings-ai-keys' || name === 'settings-device-accounts' || name === 'settings-device-account-login' || name === 'settings-account-agents' || name === 'settings-central-memo' || name === 'settings-google' || name === 'agent-review' || name === 'agent-ask-done' || name === 'agent-answer' || name === 'agent-output-card' || name === 'agent-answer-steps' || name === 'dark-agent-answer' || name === 'agent-panel-answer' || name === 'settings-ai-pick' || name === 'settings-agent-always-ask' || name === 'settings-agent-list' || name === 'settings-agent-auto-review' || name === 'settings-agent-limits' || name === 'settings-agent-mcp' || name === 'settings-next-accounts') await page.locator(String(uiSel)).filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: ${uiSel}까지 내리지 못함`))
     // 편 「지운 노트」는 노트 위젯 안에서 내려 마지막 「복원」까지 닿아야 한다 (12/7: 숨은 노트가 없으면 「더 보기」도 스크롤도 없어 잘렸다)
     if (name === 'project-notes-trash') {
       await page.locator('[data-widget="notes"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {})
@@ -1106,7 +1109,7 @@ try {
     if (name === 'agent-ask-heavy' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
-    if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-central-long' || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'repos' || name === 'agent-repo') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
@@ -1145,16 +1148,19 @@ try {
       // 처음 여는 화면은 앱을 새로 읽을 때만 정해진다: 앞 화면에서 주소만 바꾸면 홈이 열린다
       if (hash === '#/') await phone.goto('about:blank')
       if (name === 'phone-app-box') await phone.route(/\/api\/app-box$/, (route) => route.fulfill({ json: { state: 'cannot', chats: 0, why: options.lang === 'en' ? 'Turn it on at the computer the app runs on. This device then disconnects, and only the QR code on that computer links it again' : '앱이 도는 컴퓨터 앞에서 켜 주세요. 켜면 이 기기는 끊기고, 그 컴퓨터의 QR로만 다시 이을 수 있습니다' } }))
+      if (name === 'phone-agent-handed' && done) await showHanded(phone, done)
       await phone.goto(base + hash.replace('{rid}', encodeURIComponent(rid)).replace('{done}', encodeURIComponent(done)))
       await phone.waitForLoadState('networkidle')
       if (click) await phone.locator(click).filter({ visible: true }).first().click({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${click} 없음`))
       await phone.locator(`[data-ui="${ui}"]`).filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${ui} 없음`))
       // 답 말풍선 (12/2 시안 E): 대화는 맨 아래(검토 카드)에서 열리니 말풍선까지 올린다
+      if (name === 'phone-next-accounts') await phone.locator('[data-ui="이어서 할 계정"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 이어서 할 계정까지 내리지 못함`))
       if (name === 'phone-answer') await phone.locator('[data-ui="에이전트 답"]').filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 답 말풍선까지 올리지 못함`))
       if (name === 'phone-app-box') await phone.locator('[data-ui="앱 개발 격리"]').filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 앱 개발 격리 줄까지 내리지 못함`))
       if (await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) problems.push(`${name}: 화면이 옆으로 넘친다`)
       if (await phone.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)) problems.push(`${name}: 화면이 아래로 넘친다`)
       await phone.screenshot({ path: path.join(out, `${name}.png`) })
+      if (name === 'phone-agent-handed') { await phone.unrouteAll({ behavior: 'ignoreErrors' }); await phone.goto('about:blank') }
       console.log(`찍음 ${name}`)
     }
   }
@@ -1203,6 +1209,23 @@ if (problems.length) {
   process.exit(1)
 }
 console.log(`\n화면 ${SCREENS.length + (options.sample === 'subjects' ? 0 : PHONES.length) + taken.length}개를 찍었습니다: ${path.relative(root, out)}/`)
+
+/** 다른 에이전트에 넘긴 대화 (명세 137): 묻지 않고 남겨 둔 카드 · 넘긴 줄 · 상태. 끝난 대화의 응답만 바꾼다 */
+async function showHanded(page, done) {
+  await page.goto('about:blank') // 바로 앞 화면과 같은 주소라 새 문서로 열어야 대화를 다시 받는다
+  const at = new Date().toISOString(), title = options.lang === 'en' ? 'Fix the check' : '판정 고치기'
+  const items = [
+    { kind: 'ask', at, id: 'shot-left', tool: 'Bash', summary: 'curl -X POST https://example.com/hook', does: 'outside', answer: 'deny', expired: true, left: true },
+    { kind: 'talk', at, id: 'shot-hand', to: { id: 'shot-heir', title }, what: 'open', text: title },
+  ]
+  await page.route(/\/api\/agent-chats\//, async (route) => {
+    const url = new URL(route.request().url())
+    if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+    const res = await route.fetch()
+    const body = await res.json().catch(() => null)
+    return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, state: 'idle', handedTo: 'shot-heir', items: [...body.chat.items, ...items] } } : body })
+  })
+}
 
 /**
  * 첫 화면 배치 고치기를 손처럼 해 본다 (12/5 격자 위젯): 확인 항목(work)을 ⋮⋮로 맨 왼쪽 칸에 끌어 놓고, 주제의 모서리를 한 칸 왼쪽으로 끌고,

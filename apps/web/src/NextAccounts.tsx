@@ -1,0 +1,75 @@
+// 설정 › 에이전트 › 계정과 기기관리의 「이어서 할 계정」 (명세 137): 한도에 걸리거나 정한 만큼 쓰면 맡긴 일을 잇는 계정의 차례와 「여기까지 쓰기」.
+// 서버가 넣을 수 있는 계정과 넣지 못하는 이유를 준다. 표는 기기별 계정 표(.ag-table)와 같은 부품
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { nextAccountsApi, type NextAccountRow, type NextAccountsView } from './api'
+import { ACCOUNT_NAME } from './AgentAccountRoles'
+import { AgentLogo } from './agentLogos'
+import { TRUST_NAME } from './ChatComposer'
+import { LimitBar } from './ClaudeAccountsSettings'
+import { t } from './i18n'
+import { Icon } from './icons'
+import { moveId } from './projectProfile'
+import { qk } from './queries'
+import { IconButton } from './parts/Button'
+import { Select } from './parts/Select'
+
+const LOGO = { claude: 'claude-code', codex: 'codex' } as const
+/** 처음 값 (서버 계약 NEXT_UP_TO와 같다. 화면 번들에 zod를 넣지 않으려고 다시 적는다) */
+const UP_TO = 80
+const STEPS = [50, 60, 70, 80, 90, 100]
+const keyOf = (a: { kind: string; id: string }) => `${a.kind}:${a.id}`
+const label = (a: { kind: 'claude' | 'codex'; name: string; plan?: string }) => [ACCOUNT_NAME[a.kind], a.name, a.plan !== a.name && a.plan].filter(Boolean).join(' · ')
+
+export function NextAccounts({ onSaved }: { onSaved(message: string): void }) {
+  const client = useQueryClient()
+  const q = useQuery({ queryKey: qk.nextAccounts, queryFn: nextAccountsApi.get })
+  const save = useMutation({
+    mutationFn: (list: { kind: 'claude' | 'codex'; id: string; upTo: number }[]) => nextAccountsApi.set(list.map(({ kind, id, upTo }) => ({ kind, id, upTo }))),
+    onSuccess: (v) => { client.setQueryData(qk.nextAccounts, v); onSaved(t('이어서 할 계정을 저장했습니다', 'Saved the accounts to continue on')) },
+  })
+  const v = q.data
+  return (<>
+    <h3 className="set-h3">{t('이어서 할 계정', 'Accounts to continue on')}</h3>
+    <p className="set-desc">{t('맡긴 작업이 한도에 걸리거나 「여기까지 쓰기」를 넘으면 위에서부터 쓸 수 있는 계정이 잇습니다. 없으면 한도가 풀릴 때 자동으로 이어 갑니다. 직접 연 대화도 한도에 걸려 멈추면, 같은 에이전트의 다른 계정이 잇거나 한도가 풀릴 때 자동으로 이어집니다.', 'When assigned work hits a limit or passes "Use up to", the first usable account from the top continues it. If none is usable, it continues by itself when the limit resets. Conversations you opened also continue after a limit stops them: on another account of the same agent, or when the limit resets.')} {t(`Claude의 작업은 대화의 권한과 설정의 Codex 상한이 모두 「${TRUST_NAME.edit}」 이상일 때만 Codex로 넘어갑니다. Codex 상한의 기본값은 「${TRUST_NAME.ask}」입니다.`, `Work moves from Claude to Codex only when both the conversation's permission and the Codex limit in Settings are "${TRUST_NAME.edit}" or wider. The Codex limit is "${TRUST_NAME.ask}" at first.`)}</p>
+    <div className="ag-table-box" data-ui="이어서 할 계정">
+      {!v ? <p className="muted setup-row">{q.error?.message ?? t('읽는 중…', 'Reading…')}</p> : <NextTable v={v} busy={save.isPending} save={(list) => save.mutate(list)} />}
+      {save.error && <p className="error-text">{save.error.message}</p>}
+    </div>
+  </>)
+}
+
+function NextTable({ v, busy, save }: { v: NextAccountsView; busy: boolean; save(list: NextAccountRow[]): void }) {
+  const ids = v.list.map(keyOf)
+  const move = (a: NextAccountRow, by: number) => { const to = ids[ids.indexOf(keyOf(a)) + by]; if (to) save(moveId(ids, keyOf(a), to).map((id) => v.list.find((x) => keyOf(x) === id)!)) }
+  const refused = v.choices.filter((c) => c.why)
+  const add = (key: string) => { const c = v.choices.find((x) => keyOf(x) === key); if (c) save([...v.list, { kind: c.kind, id: c.id, name: c.name, upTo: UP_TO }]) }
+  return (
+    <table className="ag-table ag-next">
+      <thead><tr><th>{t('계정', 'Account')}</th><th>{t('쓴 양', 'Used')}</th><th>{t('여기까지 쓰기', 'Use up to')}</th><th className="ag-manage" aria-label={t('차례 · 제거', 'Order and remove')} /></tr></thead>
+      <tbody>
+        {!v.list.length && <tr><td colSpan={4} className="muted">{t('정한 계정이 없습니다. 한도에 걸리면 같은 계정이 풀릴 때까지 기다립니다.', 'No accounts are set. After a limit, work waits until the same account resets.')}</td></tr>}
+        {v.list.map((a, i) => (
+          <tr key={keyOf(a)} data-ui="이어서 할 계정 줄">
+            <td><span className="ag-name"><AgentLogo agent={LOGO[a.kind]} /> {i + 1}. {label(a)}</span>{a.email && <span className="ag-cell-sub">{a.email}</span>}{a.why && <span className="ag-cell-sub">{t(`지금 쓰지 않음: ${a.why}`, `Not used now: ${a.why}`)}</span>}</td>
+            <td>{a.used === undefined ? <span className="muted">{t('아직 모름', 'Not known yet')}</span> : <LimitBar name={t('높은 쪽', 'Higher')} w={{ used: a.used }} />}</td>
+            <td><Select className="set-select" data-ui="여기까지 쓰기" aria-label={t(`${label(a)} 여기까지 쓰기`, `${label(a)}: use up to`)} disabled={busy} value={a.upTo} onChange={(e) => save(v.list.map((x) => (x === a ? { ...x, upTo: Number(e.target.value) } : x)))}>
+              {[...new Set([...STEPS, a.upTo])].sort((x, y) => x - y).map((n) => <option key={n} value={n}>{t(`${n}%까지`, `Up to ${n}%`)}</option>)}
+            </Select></td>
+            <td className="ag-manage"><span className="setup-acts">
+              <IconButton disabled={busy || i === 0} title={t('위로', 'Move up')} aria-label={t(`${label(a)} 위로`, `Move ${label(a)} up`)} onClick={() => move(a, -1)}>{Icon.up}</IconButton>
+              <IconButton disabled={busy || i === v.list.length - 1} title={t('아래로', 'Move down')} aria-label={t(`${label(a)} 아래로`, `Move ${label(a)} down`)} onClick={() => move(a, 1)}>{Icon.down}</IconButton>
+              <IconButton disabled={busy} title={t('제거', 'Remove')} aria-label={t(`${label(a)} 제거`, `Remove ${label(a)}`)} onClick={() => save(v.list.filter((x) => x !== a))}>{Icon.x}</IconButton>
+            </span></td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot><tr><td colSpan={4}>
+        <Select className="set-select" data-ui="이어서 할 계정 추가" aria-label={t('이어서 할 계정 추가', 'Add an account to continue on')} disabled={busy || v.choices.every((c) => c.why)} value="" onChange={(e) => add(e.target.value)}>
+          <option value="">{t('계정 추가…', 'Add an account…')}</option>
+          {v.choices.map((c) => <option key={keyOf(c)} value={keyOf(c)} disabled={!!c.why}>{label(c)}</option>)}
+        </Select>
+        {refused.map((c) => <span key={keyOf(c)} className="ag-cell-sub" data-ui="넣지 못하는 계정">{t(`${label(c)}: 넣지 못함. ${c.why}`, `${label(c)}: cannot be added. ${c.why}`)}</span>)}
+      </td></tr></tfoot>
+    </table>
+  )
+}

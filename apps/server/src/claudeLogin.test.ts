@@ -19,7 +19,7 @@ vi.mock('./agentSpend.js', async (real) => ({ ...await real<typeof import('./age
 
 const { claudeAgentRunner } = await import('./agentRunner.js')
 const { ClaudeAccounts } = await import('./claudeAccounts.js')
-const { isLoginExpired, setLoginBook } = await import('./claudeLogin.js')
+const { isLoginExpired, isLoginNotice, loginNotice, setLoginBook } = await import('./claudeLogin.js')
 
 const RAW = 'Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again.'
 const failed = [
@@ -63,6 +63,11 @@ describe('Claude 로그인 만료', () => {
     sdk.end = new Error(`Claude Code process exited with code 1\n${RAW}`)
     await expect(runIn({})).rejects.toThrow(/^기기 기본 로그인의 Claude 로그인이 만료되어[\s\S]*claude auth login/)
     await expect(runner().side!({ prompt: 'q', cwd: os.tmpdir() })).rejects.toThrow(/로그인이 만료되어/)
+  })
+  it('앱이 바꾼 안내 글도 로그인 오류로 알아보고, 로그인 얘기가 든 다른 글은 아니다 (저절로 다른 계정으로 잇기, agentNextChats.ts)', () => {
+    for (const dir of [undefined, accounts.dirOf(id)]) for (const chat of [false, true]) expect(isLoginNotice(loginNotice(RAW, dir, chat)!)).toBe(true)
+    expect(isLoginNotice('Claude could not answer: the Claude sign-in of the account "x" expired. Press Sign in')).toBe(true)
+    for (const e of ['서비스의 로그인이 만료되면 401을 준다', 'HTTP 401', 'unauthorized']) expect(isLoginNotice(e), e).toBe(false)
   })
   it('만료된 계정은 표에 「로그인」이 보이게 로그인 안 됨이 되고(앱을 다시 켜도), 답이 오거나 다시 로그인하면 풀린다', async () => {
     expect(row().login).toBe(true)

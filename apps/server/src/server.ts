@@ -110,6 +110,8 @@ if (process.env.RW_SANDBOX === '1') {
     fs.writeFileSync(path.join(configDir, 'claude-accounts.json'), `${JSON.stringify({ accounts: [{ id: 'a5a3b1e', name: 'Pro' }, { id: 'a3c0e5f', name: sampleEn ? 'Console' : '콘솔', type: 'console', limit: 500 }], roles: { central: 'a5a3b1e', feedback: 'a5a3b1e', app: 'a3c0e5f' } }, null, 2)}\n`)
     // Codex 계정 예 (11/20 시안 4절): 더한 Plus 계정 하나, 프로젝트 대화는 그 계정으로
     fs.writeFileSync(path.join(configDir, 'codex-accounts.json'), `${JSON.stringify({ accounts: [{ id: 'a7c0d3e', name: 'Plus' }], roles: { project: 'a7c0d3e' } }, null, 2)}\n`)
+    // 이어서 할 계정 예 (명세 137): Pro는 90%까지, 그다음 이 컴퓨터의 Codex
+    fs.writeFileSync(path.join(configDir, 'next-accounts.json'), `${JSON.stringify({ list: [{ kind: 'claude', id: 'a5a3b1e', upTo: 90 }, { kind: 'codex', id: 'default', upTo: 80 }] }, null, 2)}\n`)
   }
   if (!registry.list().some((r) => r.path === fs.realpathSync(research))) {
     const { id } = registry.register(research)

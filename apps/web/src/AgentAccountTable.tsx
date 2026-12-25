@@ -21,6 +21,7 @@ import { ACCOUNT_API, DEFAULT_ACCOUNT, Limits, accountKey, useAgentAccounts, use
 import { SpendBar } from './ConsoleSpend'
 import { t, HERE } from './i18n'
 import { Icon } from './icons'
+import { NextAccounts } from './NextAccounts'
 import { useMultiDevice } from './multiDevice'
 import { moveId } from './projectProfile'
 import { qk } from './queries'
@@ -40,6 +41,7 @@ const isAgent = (a: DeviceAccount): a is DeviceAccount & { kind: AccountKind } =
 export function AgentAccountsPage({ onSaved }: { onSaved(message: string): void }) {
   return (<>
     <AccountTable onSaved={onSaved} />
+    <NextAccounts onSaved={onSaved} />
     <AiKeyAccounts onSaved={onSaved} />
     <AcpAgents onSaved={onSaved} />
   </>)

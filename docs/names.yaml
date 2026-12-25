@@ -28,6 +28,33 @@ names:
       ko: [허락(이 뜻으로), 확정(승인을 뜻할 때)]
       en: [permission (in this sense), confirm (for an approval)]
     source: 12/5 사용자 승인
+  - name: 이어서 할 계정
+    en: accounts to continue on
+    meaning:
+      ko: 맡긴 일이 한도에 걸리거나 정한 만큼 쓰면 이을 계정의 차례. 사용자가 설정에서 정한다.
+      en: The order of accounts that take over when handed-off work hits a limit or uses its share. The user sets it in Settings.
+    avoid:
+      ko: []
+      en: []
+    source: 명세 137 (12/25 사용자 승인)
+  - name: 여기까지 쓰기
+    en: use up to
+    meaning:
+      ko: 이어서 할 계정마다 정한 사용량(%). 맡긴 일이 이 값을 넘으면 정리하고 다음 계정으로 간다.
+      en: The share (%) set for each account to continue on. Handed-off work that passes it wraps up and moves to the next account.
+    avoid:
+      ko: []
+      en: []
+    source: 명세 137 (12/25 사용자 승인)
+  - name: 넘김
+    en: handed over
+    meaning:
+      ko: 하던 일을 다른 에이전트의 대화가 이어서 하는 대화의 상태.
+      en: The state of a conversation whose work another agent's conversation continues.
+    avoid:
+      ko: []
+      en: []
+    source: 명세 137 (12/25 사용자 승인)
   - name: 권한
     en: trust level
     meaning:
