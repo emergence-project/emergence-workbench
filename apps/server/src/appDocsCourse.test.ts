@@ -103,6 +103,10 @@ describe('맡은 브랜치에만 있는 물음과 판단', () => {
     expect(f.st.prs[0]!.body).toMatch(new RegExp(`^사용자가 바꾼 판단: \`${SPEC}\` · J1 · \`[0-9a-f]{14}\` · ${DAY}$`, 'm'))
     expect(h.sent).toHaveLength(1)
   })
+  it('맡은 브랜치가 이미 있던 물음의 글을 바꾸면 새 물음이 없어도 그 칸을 알린다', async () => {
+    const h = held(text({ ask: '- Q1. 바꾼 물음' }), [SPEC])
+    expect((await course(h.docs)).branches).toMatchObject([{ pr: 21, changed: ['정할 것'], judgments: [] }])
+  })
   it('할 일이 없을 때 GitHub를 되풀이해 읽지 않는다', async () => {
     const h = held(text({ ask: `${Q1}\n${Q2}` }))
     for (let i = 0; i < 5; i++) await course(h.docs)

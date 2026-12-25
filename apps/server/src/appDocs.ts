@@ -332,10 +332,10 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
     const dir = d.file ? d.file.slice(0, -d.path.length - 1) : root
     return read(dir, ['merge-base', d.file ? 'HEAD' : oid, MAIN]).then((at) => gitBuffer(dir, ['cat-file', 'blob', `${at}:${d.path}`], { timeout: GIT_TIMEOUT.read })).then((b) => b.toString('utf8'), () => null)
   }
-  /** 그 사본들에만 있는 물음과 판단. 하나도 없는 사본은 뺀다 */
+  /** 그 사본들에만 있는 물음과 판단, 그 사본이 바꾼 칸. 하나도 없는 사본은 뺀다 */
   const branchesOf = (list: Copy[], main: string): AppDocCourse['branches'] => list.flatMap(({ draft: d, pr, base }) => {
     const only = branchOnly(shown(d.path, d.text!, d.source.id), base ?? main, main)
-    return only.questions.length || only.judgments.length ? [{ source: d.source, pr, ...only }] : []
+    return only.questions.length || only.judgments.length || only.changed.length ? [{ source: d.source, pr, ...only }] : []
   })
 
   /** 도는 앱에 든 소개 (git이 없는 앱) */

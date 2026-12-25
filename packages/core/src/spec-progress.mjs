@@ -2,7 +2,7 @@
  * 승인한 명세가 구현까지 가는 동안의 것을 읽는 함수 (명세 133 PR 7): 「진행」의 줄, 「판단」 칸, 맡은 브랜치에만 있는 물음과 판단.
  * spec-doc.mjs와 같이 글과 PR 목록만 받는다. 수는 여기서 세고 글에 적지 않는다. 글의 꼴은 .agents/specs/README.md에 있다. 타입은 spec-progress.d.mts.
  */
-import { DOC_PR, prUnits, questionLines, specFrontMatter, specPrs, specSection, sumOf, unfenced, unitLine } from './spec-doc.mjs'
+import { changedAfterApproval, DOC_PR, prUnits, questionLines, specFrontMatter, specPrs, specSection, sumOf, unfenced, unitLine } from './spec-doc.mjs'
 
 const NAME_MAX = 80
 const plain = (s) => s.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*/g, '').replace(/`([^`]*)`/g, '$1').replace(/\s+/g, ' ').trim()
@@ -120,11 +120,19 @@ export function changeJudgment(text, id, day, words) {
 }
 
 // ---------- 맡은 브랜치에만 있는 것 ----------
-/** 맡은 브랜치의 글에 새로 적힌 물음과 판단. base = 그 브랜치가 갈라진 때의 글, main = 지금 main의 글: 이미 main에 있는 것은 빼서 한 번만 센다 */
+/** 맡은 브랜치의 글에 새로 적힌 물음과 판단. base = 그 브랜치가 갈라진 때의 글, main = 지금 main의 글: 이미 main에 있는 것은 빼서 한 번만 센다.
+ * changed = 그 브랜치가 바꾼 승인한 칸과, 이미 있던 물음(답이 없던 것에 단 답은 빼고) · 판단을 바꾸거나 지운 칸. main에서 바뀐 것은 넣지 않는다 */
 export function branchOnly(branchText, baseText, mainText) {
   const asks = (t) => questionLines(specSection(specFrontMatter(t).body, '정할 것') ?? '')
   const fresh = (read) => { const old = read(baseText), now = read(mainText); return read(branchText).filter((x) => !old.some((o) => o.id === x.id) && !now.some((o) => o.id === x.id && o.text === x.text)) }
-  return { questions: fresh(asks), judgments: fresh(specJudgments) }
+  const differs = (read, same) => { const main = read(mainText), now = read(branchText); return read(baseText).some((o) => { const at = (l) => l.find((x) => x.id === o.id); return !same(o, at(now)) && !same(at(main), at(now)) }) }
+  const json = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  const main = changedAfterApproval(mainText, branchText)
+  return {
+    questions: fresh(asks), judgments: fresh(specJudgments),
+    changed: [...changedAfterApproval(baseText, branchText).filter((n) => main.includes(n)),
+      ...(differs(asks, (a, b) => json(a, a && b && !a.answer ? { ...b, answer: null } : b)) ? ['정할 것'] : []), ...(differs(specJudgments, json) ? ['판단'] : [])],
+  }
 }
 /** 브랜치에만 있는 물음의 id: 두 브랜치가 같은 번호를 써도 갈린다. 번호는 마지막 # 뒤다 */
 export const branchAskId = (file, from, id) => `${file}@${from}#${id}`

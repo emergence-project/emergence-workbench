@@ -23,7 +23,7 @@ const text = (o: { ask?: string } = {}) => `---\narea: [가]\n---\n# 1 명세\n\
 const pr = (number: number, unit: string, state: SpecPr['state']): SpecPr => ({ number, state, title: `${number}번 일`, body: `명세: ${FILE} · PR ${unit}`, claim: FILE, specs: [FILE], files: ['apps/a.ts'], branch: `b${number}`, date: '2026-12-22' })
 const PRS = [pr(11, '1', 'merged'), pr(12, '2', 'open')]
 const Q = { id: 'Q9', text: 'PR 2에서 무엇으로 할까?', answer: null, background: null, options: [] }
-const BRANCH: AppDocCourse['branches'][number] = { source: { id: 'chat:c1', kind: 'chat', name: 'c1', pr: 12, url: 'https://github.com/a/b/pull/12' }, pr: 12, questions: [Q], judgments: [{ id: 'J3', text: '가지에서 부딪힘', decided: '이렇게', grounds: [], changed: [], mine: false }] }
+const BRANCH: AppDocCourse['branches'][number] = { source: { id: 'chat:c1', kind: 'chat', name: 'c1', pr: 12, url: 'https://github.com/a/b/pull/12' }, pr: 12, questions: [Q], judgments: [{ id: 'J3', text: '가지에서 부딪힘', decided: '이렇게', grounds: [], changed: [], mine: false }], changed: [] }
 const listOf = (body = text(), branches: AppDocCourse['branches'] = []): AppDocs => ({
   source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks: [], prs: { at: null, error: null }, drafts: [], todo: { mine: [], asks: [] }, ...CALM,
   docs: [{ path: FILE, title: { ko: '1 명세' }, summary: null, updated: '2026-12-20', locked: false, spec: readSpecDoc(body, { file: FILE, comparedText: body, prs: PRS }), ...PLAIN, course: { units: specProgress(body, { file: FILE, prs: PRS }), judgments: specJudgments(body, judgedIn('', body)), branches } }],
@@ -56,6 +56,11 @@ describe('진행 (C16)', () => {
     expect(of(doc, [claim('waiting')])).toEqual(['merged', 'turn', 'wait'])
     expect(of(asked, [claim('idle')])).toEqual(['merged', 'turn', 'wait'])
     expect(of(doc, [claim('idle')])).toEqual(['merged', 'open', 'wait'])
+  })
+  it('맡은 브랜치가 바꾼 칸은 합치기 전에도 「진행」 옆에 PR 번호와 함께 보인다', () => {
+    const html = view(listOf(text(), [{ ...BRANCH, changed: ['목표', '판단'] }]))
+    expect(html).toMatch(/data-ui="합치기 전에 바뀐 칸"[^>]*>[^<]*#12[^<]*목표 · 판단/)
+    expect(view(listOf(text(), [BRANCH]))).not.toContain('합치기 전에 바뀐 칸')
   })
   it('문서 홈과 명세 목록에는 이 수가 없다', () => {
     const list = listOf(text(), [BRANCH]), model = docsModel({ list, index: ABOUT_INDEX, about: [], lang: 'ko' })

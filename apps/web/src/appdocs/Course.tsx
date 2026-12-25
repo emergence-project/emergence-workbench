@@ -6,6 +6,7 @@ import { isoDay, monthDay } from '../format'
 import { t } from '../i18n'
 import { Button, TextButton } from '../parts/Button'
 import { ListArea } from '../parts/ListArea'
+import { Tag } from '../parts/Tag'
 import { go, href } from '../router'
 import { Sec, sourceName } from './docParts'
 import type { DocsModel } from './model'
@@ -49,7 +50,7 @@ export function Course({ model, path, spec, course, held, repo, file, onCompare 
       <ul className="info-list ad-lines">{asks.map(({ id, q }) => <li key={id}><button className="info-row" data-ui="명세의 물음" data-ui-item={q.text} onClick={() => go(askRoute(id))}>
         <span className="now-text"><span className="ad-line-title">{q.text}</span></span><span className="muted info-row-meta">{t('답하기 ›', 'Answer ›')}</span></button></li>)}</ul>
     </Sec>}
-    {rows.length > 0 && <section className="info-sec" data-ui="진행"><h2>{t('진행', 'Progress')} <span className="muted" data-ui="합친 수" title={t('합친 PR / 모두', 'Merged pull requests / all')}>{merged}/{rows.length}</span></h2>
+    {rows.length > 0 && <section className="info-sec" data-ui="진행"><h2>{t('진행', 'Progress')} <span className="muted" data-ui="합친 수" title={t('합친 PR / 모두', 'Merged pull requests / all')}>{merged}/{rows.length}</span>{course.branches.map((b) => b.changed.length > 0 && <Tag key={b.source.id} caution data-ui="합치기 전에 바뀐 칸" title={t('맡은 브랜치가 승인한 칸이나 이미 있던 물음 · 판단을 바꿨습니다. 아직 합치지 않았습니다.', 'The branch working on this spec changed an approved section, or a question or decision that was already there. It is not merged yet.')}>{`${t('바뀐 칸', 'Changed in')} #${b.pr}: ${b.changed.join(' · ')}`}</Tag>)}</h2>
       <ul className="info-list ad-lines">{rows.map((r) => <Unit key={r.pr ?? r.units.join()} r={r} repo={repo} />)}</ul>
       {unsure && <p className="muted ad-public" data-ui="단위를 모르는 PR">{t('단위를 적지 않은 합친 PR이 있습니다. 「기다림」인 단위가 이미 끝났을 수 있습니다.', 'Some merged pull requests do not name their unit. A unit shown as waiting may already be done.')}</p>}
     </section>}

@@ -37,7 +37,7 @@ export function judgedLines(file: string, judged: JudgedOn): string[]
 export const JUDGED_GREP: string
 export function readJudged(messages: readonly string[]): (file: string) => JudgedOn
 export function changeJudgment(text: string, id: string, day: string, words: string): string | null
-export function branchOnly(branchText: string, baseText: string, mainText: string): { questions: SpecQuestion[]; judgments: SpecJudgment[] }
+export function branchOnly(branchText: string, baseText: string, mainText: string): { questions: SpecQuestion[]; judgments: SpecJudgment[]; /** 그 브랜치가 바꾼 칸의 이름 */ changed: string[] }
 export function branchAskId(file: string, from: string, id: string | null): string
 /** 맡은 브랜치 하나: source.id를 from에 넣어 그 글을 연다 */
 export interface SpecBranch { source: { id: string }; pr: number; questions: SpecQuestion[] }

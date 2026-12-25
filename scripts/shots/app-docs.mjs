@@ -61,7 +61,7 @@ function sample(en) {
     { number: 44, branch: 'codex/list-keys', state: 'open', files: [], claim: '.agents/specs/15-list-keys.md', title: '15', trusted: true }]
   // 맡은 대화가 물었지만 아직 합치지 않은 물음 (PR 7)
   /** @type {import('../../packages/core/src/contract/appDocs.js').AppDocCourse['branches']} */
-  const branches = [{ source: { id: 'pr:41', kind: 'pr', name: 'claude/app-1a2b3c4d', pr: 41, url: 'https://github.com/example/example/pull/41' }, pr: 41, judgments: [],
+  const branches = [{ source: { id: 'pr:41', kind: 'pr', name: 'claude/app-1a2b3c4d', pr: 41, url: 'https://github.com/example/example/pull/41' }, pr: 41, judgments: [], changed: ['완료 조건', '판단'],
     questions: [{ id: 'Q1', text: w('나눠 읽는 동안 줄 수를 어떻게 보일까요?', 'How should the row count show while the list loads?'), answer: null, background: w('명세에 줄 수의 자리가 없고, 앱 문서에도 답이 없다.', 'The spec does not say, and no app document answers it.'), options: [{ name: w('읽은 만큼', 'What is loaded'), text: w('바로 보인다. 수가 늘어난다.', 'Shows at once. The number grows.') }, { name: w('다 읽은 뒤', 'After loading'), text: w('수가 바뀌지 않는다. 늦게 보인다.', 'The number does not change. Shows later.') }] }] }]
   return { files, prs, branches }
 }

@@ -150,7 +150,24 @@ describe('맡은 브랜치에만 있는 것', () => {
     const r = branchOnly(branch, base, main)
     expect(r.questions.map((q) => q.id)).toEqual(['Q2'])
     expect(r.judgments.map((j) => j.id)).toEqual(['J1', 'J2'])
-    expect(branchOnly(branch, base, branch)).toEqual({ questions: [], judgments: [] })
+    expect(branchOnly(branch, base, branch)).toEqual({ questions: [], judgments: [], changed: [] })
+  })
+  it('브랜치가 바꾼 승인한 칸과, 이미 있던 물음 · 판단의 칸을 알린다. main이 바꾼 것과 새로 적은 것은 빼고 센다', () => {
+    const goal = (t: string, g: string) => t.replace('**방법.**', `**목표.** ${g}\n\n**방법.**`)
+    const base = goal(doc({ ask: '- Q1. 옛 물음\n  - 선택: 가 — 하나\n  - 답: 2026-12-20 · 가', judge: JUDGE }), '하나')
+    const changed = (branch: string, main = base) => branchOnly(branch, base, main).changed
+    expect(changed(base)).toEqual([])
+    expect(changed(base, goal(doc(), '둘'))).toEqual([])
+    expect(changed(base.replace('**목표.** 하나', '**목표.** 둘'))).toEqual(['목표'])
+    expect(changed(base.replace('가 — 하나', '가 — 둘'))).toEqual(['정할 것'])
+    expect(changed(base.replace('답: 2026-12-20 · 가', '답: 2026-12-20 · 나'))).toEqual(['정할 것'])
+    expect(changed(base.replace('옛 모양을', '새 모양을'))).toEqual(['판단'])
+    expect(changed(base.replace(JUDGE, '없음.'))).toEqual(['판단'])
+    expect(changed(changeJudgment(base, 'J1', '2026-12-25', '지어낸 말')!)).toEqual(['판단'])
+    // 새 물음과 새 판단, 답이 없던 물음의 답은 바꾼 것이 아니다
+    expect(changed(base.replace('- J1.', '- J9. 새 판단\n  - 판단: 가\n- J1.').replace('- Q1.', '- Q9. 새 물음\n- Q1.'))).toEqual([])
+    const open = doc({ ask: '- Q1. 물음' })
+    expect(branchOnly(open.replace('- Q1. 물음', '- Q1. 물음\n  - 답: 가'), open, open).changed).toEqual([])
   })
   it('두 브랜치에 같은 물음이 있어도, 이미 main에 있어도 한 번만 센다. 같은 번호의 다른 물음은 따로다', () => {
     const q = (text: string, answer: string | null = null) => ({ id: 'Q2', text, answer, background: null, options: [] })
