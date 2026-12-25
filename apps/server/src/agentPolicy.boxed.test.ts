@@ -42,7 +42,10 @@ describe('격리가 걸린 연구 · 지식 대화', () => {
   it('Bash 가 아닌 도구 · 네트워크 물음은 그대로다', () => {
     const ask = { ...ctxOf({ mode: 'ask', auto: off }), ...up }
     const plain = ctxOf({ mode: 'ask', auto: off })
-    for (const [tool, input] of [['Edit', { file_path: 'a.md' }], ['Read', { file_path: '/etc/hosts' }], ['WebFetch', { url: 'https://example.org' }], ['SandboxNetworkAccess', { host: 'example.org' }], ['SandboxNetworkAccess', { host: '127.0.0.1' }], ['mcp__workbench__edit_note', { file: 'a.md' }]] as const) {
+    // 파일 쓰기 도구만 다르다 (명세 136): 격리가 걸린 프로젝트 대화는 폴더 안의 파일을 고친다 (agentResearchWrite.test.ts)
+    expect(judge(ask, 'Edit', { file_path: 'a.md' })).toMatchObject({ kind: 'ask', key: 'edit:a.md' })
+    expect(judge(plain, 'Edit', { file_path: 'a.md' })).toMatchObject({ kind: 'deny' })
+    for (const [tool, input] of [['Read', { file_path: '/etc/hosts' }], ['WebFetch', { url: 'https://example.org' }], ['SandboxNetworkAccess', { host: 'example.org' }], ['SandboxNetworkAccess', { host: '127.0.0.1' }], ['mcp__workbench__edit_note', { file: 'a.md' }]] as const) {
       expect(judge(ask, tool, input), tool).toEqual(judge(plain, tool, input))
     }
   })

@@ -20,7 +20,7 @@ import { CHAT_EFFORTS, CLAUDE_START_MODEL, type ChatEffort, type ModelChoice } f
 import { COMPACT_DEFAULTS, compactAtOf, compactWindowFor } from '@rw/core'
 import { defaultConfigDir } from './appKey.js'
 import { readRules, sandboxForRun } from './agentSandbox.js'
-import { leanDirFor, leanEnv } from './agentCache.js'
+import { cacheEnv, leanDirFor } from './agentCache.js'
 import { gitBoxEnv } from './gitBox.js'
 import { wallForRun } from './envFolders.js'
 import { wallHooks, wallLine } from './agentWallNotice.js'
@@ -289,7 +289,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         // 맥의 Claude Code 커넥터(사용자 범위 MCP 서버)와 스킬 (10/21 22:40). 사용자 설정 파일은 여전히 읽지 않는다
         mcpServers: { ...Object.fromEntries(Object.entries(userConnectors(MCP_NAME)).filter(([n]) => input.connectors?.(n) ?? true)) as Record<string, McpServerConfig>, [MCP_NAME]: { type: 'sdk', name: MCP_NAME, instance: mcpFor(input.appChat, input.central, input.chat) } },
         ...(() => { const dir = skillsPluginDir(undefined, input.skillsRepo); return dir ? { plugins: [{ type: 'local' as const, path: dir }], skills: 'all' as const } : {} })(),
-        disallowedTools: [...(input.appChat ? [] : FILE_WRITE_TOOLS), ...readRules(defaultConfigDir(), input.appChat ? sandbox : undefined), ...(wall?.rules ?? [])],
+        // 파일 쓰기 도구: 앱 고치기 대화와, 격리가 실제로 걸린 쓰는 프로젝트 대화에만 준다 (명세 136). 고칠 자리는 앱의 판정이 정한다 (agentResearchWrite.ts)
+        disallowedTools: [...(input.appChat || (input.fileWrites && !input.central && input.write !== 'read' && sandbox?.failIfUnavailable) ? [] : FILE_WRITE_TOOLS), ...readRules(defaultConfigDir(), input.appChat ? sandbox : undefined), ...(wall?.rules ?? [])],
         allowedTools: SEARCH_TOOLS_ON,
         systemPrompt: { type: 'preset', preset: 'claude_code', append: input.brief },
         // 계획 먼저: SDK의 계획 모드로 시작하고, ExitPlanMode(계획 카드)를 허락하면 SDK가 보통 모드로 돌아온다. 고치기 허락은 늘 앱이 정한다
@@ -321,7 +322,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
           return d.allow ? { behavior: 'allow', updatedInput: d.input ?? toolInput } : { behavior: 'deny', message: d.message }
         },
         abortController,
-        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...gitIdentityEnv(), ...(sandbox && leanDir && leanEnv(leanDir)), ...input.env, ...gitBoxEnv(input.cwd, { ...claudeEnv(), ...input.env }), ...(wall?.temp && { CLAUDE_CODE_TMPDIR: wall.temp }) },
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...gitIdentityEnv(), ...(sandbox && leanDir && cacheEnv(leanDir)), ...input.env, ...gitBoxEnv(input.cwd, { ...claudeEnv(), ...input.env }), ...(wall?.temp && { CLAUDE_CODE_TMPDIR: wall.temp }) },
         ...executable(),
       },
     })

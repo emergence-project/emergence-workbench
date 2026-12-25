@@ -18,6 +18,13 @@ const netRefused = (text: string): boolean => /blocked by (the )?(sandbox )?netw
 /** 격리가 로그인 파일을 가려 git · gh가 로그인하지 못한 글: 앱 도구가 맡는 일일 때만 알린다 */
 const signInRefused = (text: string): boolean => /could not read Username|terminal prompts disabled|Authentication failed for|gh auth login/i.test(text)
 
+/**
+ * 맥의 인증서 확인 서비스에 닿지 못한 글 (12/25 명세 136 C7에서 확인). 격리는 그 서비스를 열지 않는다 (열면 격리 밖으로 나가는 길이 된다).
+ * 운영체제에 인증서를 묻는 프로그램(pip 24.2부터 · Go로 만든 도구)은 사이트가 열려 있어도 이 오류로 끝난다. 인증서 확인을 끄지 않고 되는 길을 알린다
+ */
+const trustRefused = (text: string): boolean => /OSStatus -26276/.test(text)
+const TRUST_SAY = 'The sandbox does not let programs ask the macOS certificate service, so this program could not check the certificate (the site itself is not refused). For Python packages, check with the bundled certificates instead: add --use-deprecated=legacy-certs to pip (pip 24.2 or later), or install with uv. Never turn certificate checking off. For another program, tell the user.'
+
 export type BlockedKind = ChatEnv
 /** 앱의 도구가 맡는 일 (명령 → 도구). 대화 종류마다 있는 도구만 */
 const APP_TOOLS: Record<BlockedKind, readonly (readonly [RegExp, string])[]> = {
@@ -66,6 +73,7 @@ const STOP = 'Do not retry or look for another way.'
 export interface BlockedStep { kind: BlockedKind; command: string; text: string; inWork: (p: string) => boolean; inOpen: (p: string) => boolean }
 /** 막힌 명령 하나의 자리와 길 하나. 격리가 막은 답이 아니면 없다. place = 이 대화에서 되풀이를 세는 자리, log = 장부에 적을 자리 (없으면 적지 않는다) */
 export function routeFor(o: BlockedStep): { place: string; log?: string | undefined; say: string } | undefined {
+  if (trustRefused(o.text)) return { place: '', say: TRUST_SAY } // 자리가 아니라 되풀이를 세지 않는다
   const refused = shellRefused(o.text) || netRefused(o.text)
   if (!refused && !signInRefused(o.text)) return undefined
   const at = placeIn(o.text), host = shellRefused(o.text) ? undefined : hostIn(o.text) ?? hostIn(o.command)

@@ -32,6 +32,8 @@ export interface RunInput {
   noAsk?: boolean
   /** 이 세션에 마지막으로 준 격리 안내 (Codex): 다시 이을 때 달라졌으면 실행기가 다음 지시 앞에 알린다 */
   lastBox?: string
+  /** 쓰는 프로젝트 대화: 격리가 실제로 걸리면 파일 쓰기 도구를 준다 (명세 136, 판정은 agentResearchWrite.ts) */
+  fileWrites?: boolean
   /** 대화를 열 때 주는 짧은 안내 (범위 · 단계 · 다른 대화가 잡은 파일) */
   brief: string
   write: ChatWrite

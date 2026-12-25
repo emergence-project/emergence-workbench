@@ -8,6 +8,7 @@ import { CENTRAL_RID, DEBATE_RID, type Reviewer } from '@rw/core/contract/agentC
 import type { AskQuestion, Chat, ChatItem, ImageIn } from '@rw/core/contract/agentChats'
 import { ASK_TOOL, closedMessage, questionsOf, toolAnswers } from './agentQuestions.js'
 import { isLeanProject, mentionsLean } from './agentCache.js'
+import { writeRun } from './agentWriteCopies.js'
 export { answerQuestions } from './agentQuestions.js'
 import { boxedClone } from './appBox.js'
 import { inGitBox } from './gitBox.js'
@@ -345,8 +346,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         write: c.write,
         ...(app ? { appChat: c.id } : c.rid === CENTRAL_RID && { central: true }), ...(c.rid !== CENTRAL_RID && { chat: c.id }), env,
         // 자동 요약 뒤 과제 · 결정을 다시 붙인다 (12/1 피드백 「하위 대화」). 중앙은 오래 이어 가는 대화라 첫 지시가 과제가 아니어서 뺀다
-        ...(c.rid !== CENTRAL_RID && { anchor: () => anchorOf(c.items) }),
-        canUseTool,
+        ...(c.rid !== CENTRAL_RID && { anchor: () => anchorOf(c.items) }), ...writeRun(c, p.repo, this.deps.dir, canUseTool, !!app),
         onSandbox: (on, up, w) => { sandboxed = on; sandboxUp = !!up; wall = w; if (net) codexSession(session, net, on, w); if (w && asked && folders) { session.folders = asked; this.wallNotes(c, p.repo, folders) } },
         onBlocked: (program, place) => this.deps.env?.blocked(envOf(c.rid), program, place),
         signal: abort.signal,

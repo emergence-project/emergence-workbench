@@ -10,6 +10,7 @@ import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, wr
 import { appTreeGit } from './agentAppTree.js'
 import { judgeAdded, judgeLent, lentRead, writePaths, type LentCtx } from './agentLent.js'
 import { protectedAsk, type ProtectedCtx } from './protectedList.js'
+import { judgeResearchWrite } from './agentResearchWrite.js'
 import { sharedDeny, withSharedNote } from './appSharedFile.js'
 import { appCallAsk, appCallMark, appCallOf, centralBoxed, loopbackFirst } from './agentLoopback.js'
 import { outsideRead, placer, readRoots, wallDenied, wallGlob, writePlace } from './agentPlaces.js'
@@ -38,7 +39,7 @@ export const READ_TOOLS = new Set(['Read', 'Glob', 'Grep', 'LS', 'NotebookRead']
 /** 묻지 않고 두는 것: 스킬 읽기(스킬이 시키는 명령 · 고치기는 같은 규칙을 거친다) · 할 일 목록 · 서브에이전트(그 도구 호출도 같은 규칙을 거친다) · 도구 찾기 · 셸 결과 보기 */
 export const FREE_TOOLS = new Set(['Skill', 'TodoWrite', 'Task', 'Agent', 'ToolSearch', 'BashOutput', 'KillBash', 'KillShell', 'EnterPlanMode'])
 export { PLAN_TOOL } // 「계획」 권한에서 계획을 보이는 도구: 계획 승인 카드가 된다 (planNotice.ts로 옮김, 카드 없이 지나간 계획의 알림과 함께)
-/** 파일을 바로 쓰는 도구: 1단계에서는 막는다 (노트는 edit_note로) */
+/** 파일을 바로 쓰는 도구: 앱 고치기 대화와 격리가 걸린 프로젝트 대화만 쓴다 (agentResearchWrite.ts). 노트는 edit_note로 */
 export const FILE_WRITE_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'] as const
 /** 앱 고치기 대화만 쓰는 앱 MCP 도구: 커밋해 PR 열기 · CI 결과 · 최신 main과 꾸러미 받기 (appInstall.ts) */
 export const APP_SUBMIT = 'app_submit'
@@ -343,13 +344,8 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
   if (ctx.scope.kind === 'app') return judgeApp(ctx, tool, input)
   const boxed = tool === 'Bash' ? boxedBash(ctx, str(input.command)) : undefined; if (boxed) return boxed // 격리가 걸린 대화의 명령 (12/2)
   if (ctx.rid === CENTRAL_RID) { const v = centralBoxed(ctx, tool, input) ?? judgeCentral(ctx, tool, input); if (v) return v }
-  if ((FILE_WRITE_TOOLS as readonly string[]).includes(tool)) {
-    return {
-      kind: 'deny',
-      reason: t('파일을 바로 고치는 것은 막혀 있습니다. 노트는 앱을 거쳐(수정 검토) 고칩니다', 'Editing files directly is blocked; notes are changed through the app (agent edit review)'),
-      message: 'Editing files directly is disabled in this conversation. Change notes with the workbench MCP tool edit_note (read_note first, pass its hash as baseHash). For anything else, tell the user what should change and where.',
-    }
-  }
+  // 격리가 걸린 프로젝트 대화는 폴더 안의 코드와 자료를 고친다. 그 밖은 전처럼 막는다 (명세 136, agentResearchWrite.ts)
+  if ((FILE_WRITE_TOOLS as readonly string[]).includes(tool)) return judgeResearchWrite(ctx, writePaths(input), PLAN_TOOL)
   if (tool.startsWith(MCP)) {
     const name = tool.slice(MCP.length)
     if (!isResearchWrite(name)) return { kind: 'allow' }

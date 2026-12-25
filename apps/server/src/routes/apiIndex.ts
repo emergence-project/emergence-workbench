@@ -30,6 +30,8 @@ const start = (): { method: string; url: string; does: string }[] => [
   { method: 'DELETE', url: '/api/researches/:rid/docs', does: t('노트 지우기 (?doc=): 15일 보관한 뒤 지운다', 'Delete a note (?doc=): kept for 15 days, then removed') },
   { method: 'GET', url: '/api/researches/:rid/docs/trash', does: t('지운 노트 (15일 보관)', 'Deleted notes (kept for 15 days)') },
   { method: 'POST', url: '/api/researches/:rid/docs/trash/:id/restore', does: t('지운 노트 되살리기', 'Restore a deleted note') },
+  { method: 'GET', url: '/api/researches/:rid/write-copies', does: t('대화가 쓰기 도구로 덮어쓰기 전에 남긴 사본 (git에 없던 글, 30일 보관)', 'Copies kept before a conversation overwrote a file with a write tool (text that was not in git, kept for 30 days)') },
+  { method: 'POST', url: '/api/researches/:rid/write-copies/:id/restore', does: t('사본을 제자리에 되살리기 (지금 글도 사본으로 남긴다)', 'Restore a copy in place (the current text is kept as a copy too)') },
   { method: 'GET', url: '/api/docs/search', does: t('두 종류 노트의 본문 찾기 (?q= &limit=): 개념노트와 모든 프로젝트의 마크다운 노트, 낱말이 있는 줄과 그 절 제목', 'Search the text of both kinds of note (?q= &limit=): concept notes and every project Markdown note, with matching lines and their headings') },
   { method: 'GET', url: '/api/researches/:rid/notes', does: t('노트 한 목록: 상태·성격·설명·주제·★·고친 때', 'One list of notes: status · kind · description · topics · ★ · last edited') },
   { method: 'PATCH', url: '/api/researches/:rid/notes/head', does: t('노트 머리말 고치기: { file, patch: { title, topics, kind, description, star }, baseHash }', 'Edit a note\'s front matter: { file, patch: { title, topics, kind, description, star }, baseHash }') },

@@ -25,6 +25,9 @@ code:
   - apps/server/src/agentChatsStored.ts
   - apps/server/src/agentChatsRun.ts
   - apps/server/src/agentRunner.ts
+  - apps/server/src/agentResearchWrite.ts
+  - apps/server/src/agentWriteCopies.ts
+  - apps/server/src/routes/writeCopies.ts
   - apps/server/src/agentInbox.ts
   - apps/server/src/centralHelp.ts
   - apps/server/src/agentTalk.ts
@@ -60,7 +63,12 @@ code:
   - 중앙 대화: 다른 프로젝트 · 개념노트를 고칠 일, 지금 일을 막는 앱 버그. 중앙이 맞는 대화에 맡깁니다.
   - 피드백: 앱의 수정 · 질문 · 제안. 사용자가 카드의 「올리기」를 누르면 항목으로 남고, 사용자는 피드백 화면에서 처리와 답을 봅니다.
   - 같은 일은 둘 가운데 한 곳에만 남깁니다.
-- 노트는 앱을 거쳐서만 고치고(수정 검토에 오름), 파일을 바로 쓰지 못합니다. 고치는 동안 그 노트를 잡아 다른 대화가 같은 노트를 고치지 못합니다. 도는 대화와 사용 중인 파일은 `GET /api/agent-work`에도 보입니다.
+- 노트는 앱을 거쳐서만 고치고(수정 검토에 오름), 노트 파일을 바로 쓰지 못합니다. 고치는 동안 그 노트를 잡아 다른 대화가 같은 노트를 고치지 못합니다. 도는 대화와 사용 중인 파일은 `GET /api/agent-work`에도 보입니다.
+- **코드와 자료는 쓰기 도구로 고칩니다**(12/25, 명세 136): 프로젝트 대화는 프로젝트 폴더 안의 코드와 자료를 파일 쓰기 도구(Write · Edit)로 고칩니다. 전에는 이 도구를 통째로 막아 에이전트가 파일을 셸로 썼고, 그만큼 오류와 차례가 늘었습니다.
+  - 닫힌 곳: `workbench/`(노트 · 기록 · 작업은 앱 도구로), 원자료 `sources/`, 보존본 `archive/`, git 내부, 폴더 밖. 적힌 글자가 아니라 실제로 써질 자리로 보므로 링크 · 대소문자 · 하드 링크를 거쳐도 막습니다.
+  - 여는 대화: 격리가 실제로 걸린, 쓰는 프로젝트 대화만. 읽기 전용 대화는 아무것도 쓰지 못하고, 격리 밖의 대화(격리를 띄우지 못하는 컴퓨터 · 격리하지 못한 Codex · Gemini) · 계획 승인 전 · 중앙 · 토론 · 지식 라이브러리 대화는 전처럼 막습니다. 격리된 Codex 대화는 전처럼 제 격리 안에서 제 도구로 고칩니다.
+  - 쓴 파일은 노트처럼 잡아, 다른 대화가 같은 파일을 쓰기 도구로 고치지 못합니다. 「묻기」 권한에서는 파일마다 묻습니다.
+  - **덮어쓰기 전의 사본**: 덮어쓸 파일의 글이 git에 없으면(추적하지 않는 파일 · 무시하는 자료 · 커밋하지 않은 고침) 쓰기 전에 그 파일을 그대로 남깁니다. 자리는 이 컴퓨터의 앱 설정 폴더(`agent-chats/write-copies/<프로젝트>/`)라 격리된 에이전트가 고치거나 지우지 못하고, 저장소에는 아무것도 남지 않습니다. 30일 둡니다. 사본을 남기지 못하면 그 쓰기를 막습니다. `GET /api/researches/:rid/write-copies`가 목록을, `POST …/write-copies/:id/restore`가 되살리기를 합니다. 되살릴 때 지금 글도 사본으로 남깁니다. 화면의 단추는 아직 없습니다. 셸로 덮어쓴 파일은 사본이 없습니다.
 - **노트 쓰기 허용**(12/23 사용자 승인, 명세 112): 프로젝트의 주 대화와 하위 대화는 노트를 쓰는 도구(`edit_note` · `new_note` · `edit_concept` · `new_concept`) 없이 시작합니다. 사용자가 입력란의 권한 메뉴에서 「노트 쓰기 허용」을 켜면 그 대화만 다음 차례부터 이 도구를 받습니다.
   - 켜지 않은 대화의 결과는 작업의 주장으로 보고되고, 사용자가 승인한 뒤 「노트에 반영」으로 노트에 넣습니다. 노트를 고쳐 달라고 하면 에이전트는 스위치를 켜 달라고 답합니다.
   - 새 대화와 하위 대화는 꺼진 채 시작합니다. 에이전트는 이 스위치를 켜지 못합니다. 기록의 「고치게 하기」를 누르면 그 대화는 켜집니다.
@@ -134,7 +142,12 @@ code:
   - Central conversation: an edit in another project or a concept note, or an app bug that blocks the current work. Central hands it to the right conversation.
   - Feedback: a fix, question or suggestion about the app. It becomes an item when the user presses "File it" on the card, and the user sees the handling and the answer on the Feedback screen.
   - Put the same matter in only one of the two.
-- Notes are edited only through the app (they go to edit review), never written directly. While editing, the conversation claims the note so no other conversation edits it. Running conversations and claimed files also show in `GET /api/agent-work`.
+- Notes are edited only through the app (they go to edit review); note files are never written directly. While editing, the conversation claims the note so no other conversation edits it. Running conversations and claimed files also show in `GET /api/agent-work`.
+- **Code and data are edited with the write tools** (12/25, spec 136): a project conversation edits code and data inside the project folder with the file write tools (Write, Edit). These tools used to be blocked outright, so agents wrote files through the shell, which added errors and turns.
+  - Closed places: `workbench/` (notes, records and tasks go through the app tools), raw data in `sources/`, archived copies in `archive/`, git's own folder, and anything outside the folder. The app looks at the place that would really be written, not the typed path, so links, letter case and hard links do not get around it.
+  - Which conversations: only a project conversation that writes and whose isolation really started. A read-only conversation writes nothing, and conversations outside the isolation (a computer that cannot start it, a Codex conversation that could not be isolated, Gemini), before the plan is approved, and central, debate and knowledge library conversations stay blocked as before. An isolated Codex conversation edits with its own tool inside its own isolation, as before.
+  - A written file is claimed like a note, so another conversation cannot edit it with a write tool. With the Ask level, each file asks.
+  - **A copy before overwriting**: when the text of the file to overwrite is not in git (an untracked file, ignored data, an uncommitted change), the app keeps that file as it is before the write. Copies live in this computer's app settings folder (`agent-chats/write-copies/<project>/`), so an isolated agent cannot change or delete them and nothing is left in the repository. They stay 30 days. If the copy cannot be kept, the write is refused. `GET /api/researches/:rid/write-copies` lists them and `POST …/write-copies/:id/restore` restores one; restoring keeps the current text as a copy too. There is no button on a screen yet. A file overwritten through the shell has no copy.
 - **Allow note writing** (approved by the user 12/23, spec 112): a project's main conversation and sub-conversations start without the tools that write notes (`edit_note`, `new_note`, `edit_concept`, `new_concept`). When the user turns on "Allow note writing" in the permission menu of the input box, that conversation alone gets them from its next turn.
   - Without it, results are reported as claims of the task, and the user approves them and puts them into the note with "Put in a note". Asked to change a note, the agent asks the user to turn the switch on.
   - New conversations and sub-conversations start with it off. An agent cannot turn it on. Pressing "Have it changed" on a record turns it on for that conversation.

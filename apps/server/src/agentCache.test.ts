@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { agentCacheDir, isLeanProject, KEEP, leanDirFor, leanEnv, mentionsLean } from './agentCache.js'
+import { agentCacheDir, cacheEnv, isLeanProject, KEEP, leanDirFor, leanEnv, mentionsLean, toolCacheEnv } from './agentCache.js'
 import { sandboxBrief, sandboxFor, type SandboxInput } from './agentSandbox.js'
 
 // 명세 125 PR 2: 격리된 연구 대화의 Lean 꾸러미 폴더. 저장소가 바뀐 경우는 agentRunnerLean.test.ts 가 실행기를 거쳐 본다
@@ -31,6 +31,21 @@ describe.skipIf(process.platform === 'win32')('Lean 꾸러미 폴더', () => {
     expect(leanDirFor(x, conf, root)).toBe(a)
     expect(fs.readFileSync(file, 'utf8')).toBe(before)
     expect(leanEnv(a)).toEqual({ RW_LEAN_DIR: a, MATHLIB_CACHE_DIR: path.join(a, 'mathlib-cache') })
+  })
+
+  // 명세 136 C7: 파이썬 꾸러미 도구의 캐시는 격리가 쓰기를 연 이 폴더 안이다. 홈은 열리지 않는다
+  it('파이썬 도구의 캐시는 이 작업 폴더의 캐시 폴더 안으로 가고, 격리는 그 폴더만 더 연다', () => {
+    const conf = mk('py', 'conf'), repo = mk('py', 'repo'), home = mk('py', 'home'), dir = leanDirFor(repo, conf, root)!
+    const env = toolCacheEnv(dir)
+    expect(Object.keys(env).sort()).toEqual(['MPLCONFIGDIR', 'PIP_CACHE_DIR', 'UV_CACHE_DIR'])
+    for (const v of Object.values(env)) expect(v.startsWith(`${dir}${path.sep}`), v).toBe(true)
+    expect(cacheEnv(dir)).toEqual({ ...leanEnv(dir), ...env })
+    const base = { cwd: repo, readable: [], app: false, central: false, configDir: conf, home, env: {}, appHosts: [], addresses: [], ready: true, leanDir: dir }
+    const plan = sandboxFor({ ...base, readOnly: false })!
+    expect(plan.filesystem.allowWrite).toEqual([dir])
+    for (const p of plan.filesystem.allowWrite) expect(p === home || home.startsWith(`${p}${path.sep}`) || p.startsWith(`${home}${path.sep}`), p).toBe(false)
+    // 읽기 전용 · 중앙 대화에는 캐시도 열지 않는다
+    for (const o of [{ readOnly: true }, { readOnly: false, central: true }]) expect(sandboxFor({ ...base, ...o })!.filesystem.allowWrite).toEqual([])
   })
 
   it('정상 본 폴더와 worktree 는 git 으로 일한 뒤 다시 열어도 저마다 같은 폴더다', () => {

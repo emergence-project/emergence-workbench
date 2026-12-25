@@ -1,5 +1,5 @@
 /**
- * 격리된 연구 대화가 Lean 꾸러미(Mathlib 등)를 두는 저장소 밖의 폴더 (12/23, 명세 125 PR 2).
+ * 격리된 연구 대화가 Lean 꾸러미(Mathlib 등)와 도구의 캐시(파이썬 꾸러미 등, 12/25 명세 136)를 두는 저장소 밖의 폴더 (12/23, 명세 125 PR 2).
  * Claude Code의 셸 격리는 작업 폴더 아래 모든 .git/hooks · .git/config 쓰기를 막아, Lake가 .lake/packages 안에 저장소를 받지 못한다.
  * 그 보호는 두고, 격리(agentSandbox.ts)의 쓰기를 이 폴더 하나에만 더 연다. 에이전트는 .lake/packages를 여기로 링크한다.
  * - 작업 폴더마다 따로다 (worktree 도): 한 저장소의 대화가 다른 저장소의 꾸러미를 바꾸면, 거짓 증명이 맞는 것으로 나올 수 있다
@@ -74,6 +74,19 @@ export function leanDirFor(cwd: string, configDir: string, root = agentCacheDir(
 
 /** 명령이 받는 환경 변수. MATHLIB_CACHE_DIR: 미리 지은 Mathlib 파일을 받는 자리 (정하지 않으면 격리가 막는 ~/.cache/mathlib) */
 export const leanEnv = (dir: string): Record<string, string> => ({ RW_LEAN_DIR: dir, MATHLIB_CACHE_DIR: path.join(dir, 'mathlib-cache') })
+
+/**
+ * 파이썬 도구의 캐시를 같은 폴더로 돌리는 환경 변수 (12/25 명세 136 바꿀 것 3). 격리는 홈을 열지 않아, 꾸러미를 받는 pip · uv가 홈의 캐시에 쓰다 막혔다.
+ * 새 폴더를 열지 않고 이 작업 폴더의 폴더(leanDirFor) 안에 둔다: 격리의 쓰기와 읽기가 이미 열려 있고, 다른 저장소의 대화가 받은 꾸러미를 바꿔 놓지 못한다.
+ * 캐시만 옮긴다. 깔린 것을 찾는 자리(XDG_CACHE_HOME · PYTHONUSERBASE · uv가 받은 파이썬)는 바꾸지 않는다: 홈에 이미 깔린 꾸러미 · 브라우저 · 모형을 못 찾게 된다.
+ * 꾸러미가 깔리는 곳은 작업 폴더 안의 가상 환경이다 (홈에 까는 `pip install --user`는 전처럼 격리가 막는다)
+ */
+export const toolCacheEnv = (dir: string): Record<string, string> => {
+  const at = (sub: string) => path.join(dir, 'tools', sub)
+  return { PIP_CACHE_DIR: at('pip'), UV_CACHE_DIR: at('uv'), MPLCONFIGDIR: at('matplotlib') }
+}
+/** 격리된 쓰는 연구 대화의 명령이 받는 것 모두: Lean과 도구 캐시 */
+export const cacheEnv = (dir: string): Record<string, string> => ({ ...leanEnv(dir), ...toolCacheEnv(dir) })
 
 /** Lean 프로젝트인지: 맨 위부터 세 단계 아래까지 lakefile · lean-toolchain이 있다 (예: code/lean/lakefile.lean).
  *  격리 안내의 Lake 문단을 이런 저장소에만 준다 (안내 글이 Lean을 쓰지 않는 연구에 늘지 않게). 숨은 폴더 · 꾸러미 폴더와 링크는 따라가지 않고,
