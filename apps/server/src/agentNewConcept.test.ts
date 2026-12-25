@@ -55,8 +55,36 @@ describe('새 개념노트 (new_concept)', () => {
       expect(r.statusCode, title).toBe(409)
       expect(r.json().error, title).toContain('Gradient descent')
     }
+    // 호환 글자(전각)도 같은 이름이다 (NFKC)
+    const wide = await make('ｇradient descent')
+    expect(wide.statusCode).toBe(409); expect(wide.json().error).toContain('Gradient descent')
     expect((await make('   ')).statusCode).toBe(400)
     expect(concepts()).toEqual(['Gradient descent.md'])
     expect((await get('/api/agent-edits?scope=library')).reviews).toEqual([])
+  })
+
+  it('노트가 될 수 없는 파일 이름(.memo로 끝남 · README)은 400으로 거절하고 아무것도 만들지 않는다', async () => {
+    for (const title of ['Gradient descent.memo', 'Loss.MEMO', 'README', 'readme', 'ＲＥＡＤＭＥ']) {
+      const r = await make(title)
+      expect(r.statusCode, title).toBe(400)
+      expect(r.json().error, title).toMatch(/\.memo|README/)
+    }
+    expect(concepts()).toEqual(['Gradient descent.md'])
+    expect((await get('/api/agent-edits?scope=library')).reviews).toEqual([])
+  })
+
+  it('링크 글로 풀지 않는다: `.md` · `#` · `/`가 든 제목을 다른 노트의 이름으로 잘못 알리지 않는다', async () => {
+    for (const title of ['Gradient descent.md', 'Gradient descent#step', 'Optimizer/Gradient descent']) {
+      const r = await make(title)
+      expect(r.statusCode, title).toBe(200)
+    }
+    expect(concepts()).toEqual(['Gradient descent-md.md', 'Gradient descent-step.md', 'Gradient descent.md', 'Optimizer-Gradient descent.md'].sort())
+  })
+
+  it('색인에 없는 같은 파일(대소문자만 다름 · 옛 .tex)이 있으면 그 파일 이름을 알린다', async () => {
+    fs.writeFileSync(path.join(lib, 'concepts', 'loss function.tex'), '% old\n')
+    const r = await make('Loss function')
+    expect(r.statusCode).toBe(409)
+    expect(r.json().error).toContain('concepts/Loss function')
   })
 })

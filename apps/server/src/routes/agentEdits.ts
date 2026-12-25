@@ -306,14 +306,18 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     const lib = registry.libraryPath
     const title = b.title.replace(/\s+/g, ' ').trim()
     if (!title) throw new WorkbenchError(400, t('제목이 필요함', 'A title is required'))
-    const hit = ctx.conceptIndex()?.resolve(title)
+    // 노트가 아닌 파일 이름: `<x>.memo.md`는 다른 노트의 메모, `concepts/README.md`는 노트 목록이 건너뛴다 (conceptFiles.ts)
+    const base = conceptFileNameOf(title) || slugOf(title), name = base.normalize('NFKC').toLowerCase()
+    if (name.endsWith('.memo') || name === 'readme') throw new WorkbenchError(400, t(`「${title}」은 개념노트 파일 이름으로 쓸 수 없습니다(.memo로 끝나는 이름은 메모 파일, README는 안내 파일). 다른 제목을 쓰세요`,
+      `"${title}" cannot be a concept note file name (a name ending in .memo is a memo file, README is a readme). Use another title`))
+    const hit = ctx.conceptIndex()?.nameOwner(title)
     if (hit) throw new WorkbenchError(409, t(`「${title}」은 이미 개념노트 「${hit.title}」(id ${hit.id})의 이름이라 만들지 않았습니다. 그 노트를 read_concept로 읽고 edit_concept로 고치세요`,
       `Not created: "${title}" is already the name of the concept note "${hit.title}" (id ${hit.id}). Read it with read_concept and change it with edit_concept`))
     // 색인에 없는 파일(대소문자만 다른 이름 · 옛 .tex)과 겹치면 newConceptMdId가 「<제목> 2」를 준다: 에이전트에게는 만들지 않고 알린다
-    const want = conceptIdOfFile(`concepts/${conceptFileNameOf(title) || slugOf(title)}.md`)
+    const want = conceptIdOfFile(`concepts/${base}.md`)
     const id = newConceptMdId(lib ?? undefined, title)
-    if (id !== want) throw new WorkbenchError(409, t(`「${title}」과 같은 이름의 개념노트 파일이 이미 있어 만들지 않았습니다. search_library로 찾아 그 노트를 고치세요`,
-      `Not created: a concept note file with the name "${title}" already exists. Find it with search_library and change that note`))
+    if (id !== want) throw new WorkbenchError(409, t(`파일 「concepts/${base}」(.md · 옛 .tex, 대소문자만 다른 이름 포함)이 이미 있어 만들지 않았습니다. search_library로 찾아 그 노트를 고치세요`,
+      `Not created: the file "concepts/${base}" (.md or old .tex, or a name differing only in case) already exists. Find it with search_library and change that note`))
     const { writes } = collectWrites(() => createConceptMd(lib ?? undefined, id, { title }))
     ctx.conceptIndex()?.invalidate()
     const changes = keepCreatedConcept(io(), store(), id, { agent: b.agent, chat: b.chat, turn: b.chat ? turnStart(b.chat) : undefined })

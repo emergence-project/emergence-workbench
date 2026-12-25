@@ -431,6 +431,19 @@ export class ConceptIndex {
     return r ? rowOf(r) : null
   }
 
+  /**
+   * 이 이름을 제목 · 다른 이름으로 이미 쓰는 노트 (new_concept의 겹침 검사, 12/25). resolve와 달리 링크 글로 풀지 않고(`#` · `/` · `.md`를 이름 그대로 본다),
+   * 호환 글자(전각 ｇ, 합자 등)도 NFKC로 접어 같은 이름으로 본다
+   */
+  nameOwner(name: string): ConceptRow | null {
+    const fold = (s: string) => topicKey(s.normalize('NFKC'))
+    const want = fold(name)
+    if (!want) return null
+    this.refresh()
+    const hit = (this.db.prepare('SELECT key, id FROM names ORDER BY rank').all() as { key: string; id: string }[]).find((r) => r.key === want || fold(r.key) === want)
+    return hit ? this.rows([hit.id])[0] ?? null : null
+  }
+
   /** 이 이름을 본문 [[링크]] · 머리말 related로 가리키는 노트 (없는 개념노트 화면의 「가리키는 곳」) */
   linkers(name: string): ConceptRow[] {
     const key = topicKey(name)

@@ -32,7 +32,7 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 도구 이름과 설명은 영어다(앱 화면 언어와 상관없이 에이전트가 읽는다).
 
 
-## 도구 (new_note · new_topic · note_topics · edit_note · edit_concept · answer_record · add_record · add_task · report_task · record_run · checkpoint_task · add_output · add_journal, 자기 기준만 옮기는 changes_since 말고는 읽기 전용)
+## 도구 (new_note · new_topic · note_topics · edit_note · edit_concept · new_concept · answer_record · add_record · add_task · report_task · record_run · checkpoint_task · add_output · add_journal, 자기 기준만 옮기는 changes_since 말고는 읽기 전용)
 
 연결할 때 서버가 일의 갈래마다 어떤 도구를 어떤 순서로 쓰는지 알려 준다(`apps/server/src/mcp.ts`의 `INSTRUCTIONS`): `rules` → `overview` → `project_status` → `changes_since`로 시작한다. 도구를 더하거나 이름을 바꾸면 그 순서도 고친다. `mcp.test.ts`가 거기 적은 이름이 모두 실제 도구인지 본다.
 
@@ -70,6 +70,7 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 | `note_topics` | 노트의 주제 `{ project, file, topics }`를 정한다(첫째 = 주 주제, 비면 주제 없는 노트). 본문은 그대로. `new_note`도 `topics`를 받는다 | `GET /api/researches/:rid/notes` 뒤 그 줄의 hash로 `PATCH …/notes/head` |
 | `edit_note` | 프로젝트 노트(원고 제외)를 글 바꾸기 `{ old, new, reason }`로 고친다. `reason`은 꼭 적는다: 왜 바꿨는지 한 줄로, 바뀐 문단 아래에 보인다. `read_note`의 hash를 보낸다. 바로 쓰고 사용자가 문단마다 검토한다. 상태가 해결인 노트는 첫 시도를 428로 거절하고 사용자에게 알린다. 대화에서 허락을 받은 뒤 `approved: true`로 다시 보낸다 | `POST /api/agent-edits/write` |
 | `edit_concept` | 개념노트의 본문과 정보(`info`: `subjects` · `aliases` · `related` · `sources`, 12/23~)에 같은 일. 정보는 검토에 변경사항 하나로 칸마다 보인다. 분류 나무에 없는 분류는 거절하고, 있던 값을 지우거나 바꾸는 칸은 제안으로 남긴다. 다른 머리말은 그대로다. `checked: ok`인 노트도 같은 허락이 필요하고, 잠긴 노트는 고치지 않는다 | `POST /api/agent-edits/write` |
+| `new_concept` | 새 개념노트를 빈 틀로 만든다(12/25). 파일은 제목 그대로 `concepts/<제목>.md`이고, 틀도 수정 검토에 오른다. 내용은 `edit_concept`로 채운다. 그 제목을 제목 · 다른 이름으로 쓰는 노트가 있거나(대소문자 · 띄어쓰기 · 전각 같은 호환 글자는 같게 본다) 같은 이름의 파일이 있으면 만들지 않고 그 노트를 알린다(409). 파일 이름이 메모(`.memo`로 끝남)나 `README`가 되는 제목은 거절한다(400). 허락은 `edit_concept`와 같다 | `POST /api/agent-edits/new-concept` |
 | `problems` | 프로젝트의 흐름(`workbench/problems/`, `docs/repo-format.md` §16): id · 질문 · 상태(진행 = 사용자가 시작함, 쓰는 중, 제안, 종료) · 시도 수/한도 · 다음 후보 · 멈춘 이유. 흐름은 읽기만 한다(12/23, 명세 113). 새 일은 `add_task` · `report_task` · `record_run`으로 한다. 이 경로의 쓰기 요청은 409로 거절하고 대신할 도구를 알린다 | `GET …/:rid/problems` |
 | `problem_brief` | 흐름 하나의 요약을 3KB 안에: 질문, 사용자의 메시지와 독자, 채점, 주장(번호 · 계산된 상태 · 진술 · 근거가 된 시도), 폐기 사유, 판정 대기, 다음 후보, 한도. 먼저 이것을 읽는다 | `GET …/:rid/problems/:id/brief` |
 | `problem_read` | 흐름의 모든 칸과 주장 · 시도 전체(진술 · 조건 · 작업 내용 · 결과 · 파일 · 판정 · 방향 보고와 결정). `claim`을 주면 그 주장과 그것을 겨눈 시도 · 바로 아래 주장만, `attempt`를 주면 그 시도만 | `GET …/:rid/problems/:id` |
@@ -122,7 +123,7 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 앱이 맥의 Claude Code를 직접 띄울 수도 있다(Claude Agent SDK, `apps/server/src/agentChats.ts` · `agentRunner.ts`, API `/api/agent-chats`). 대화마다 프로젝트 하나에 속하고 범위(프로젝트 · 주제 하나 · 노트 하나)와 고치기 단계(읽기만 · 노트와 기록)가 있다. 같은 MCP 도구를 같은 프로세스에서 붙이고, 도구 호출마다 앱이 정한다.
 
 - 프로젝트 · 공용 라이브러리 · 등록한 다른 프로젝트는 읽는다. 범위 밖을 읽으면 대화에 「범위 밖」으로 보인다. 그 밖의 폴더는 사용자에게 묻는다.
-- 파일을 바로 쓰지 못한다(`Write` · `Edit` …). 노트는 `edit_note`로만 고쳐 수정 검토에 오른다. 프로젝트 대화는 `edit_note` · `new_note` · `edit_concept` 없이 시작하고, 사용자가 권한 메뉴의 「노트 쓰기 허용」을 켠 대화만 받는다(12/23, `POST /api/agent-chats/:id/note-tools`, 에이전트의 연결은 403). 범위 밖 · 다른 프로젝트 · 개념노트 고치기는 막고, 무엇을 어디서 고쳐야 하는지 말하게 한다.
+- 파일을 바로 쓰지 못한다(`Write` · `Edit` …). 노트는 `edit_note`로만 고쳐 수정 검토에 오른다. 프로젝트 대화는 `edit_note` · `new_note` · `edit_concept` · `new_concept` 없이 시작하고, 사용자가 권한 메뉴의 「노트 쓰기 허용」을 켠 대화만 받는다(12/23, `POST /api/agent-chats/:id/note-tools`, 에이전트의 연결은 403). 범위 밖 · 다른 프로젝트 · 개념노트 고치기는 막고, 무엇을 어디서 고쳐야 하는지 말하게 한다.
 - 노트를 고치는 동안 그 파일을 잡아, 차례가 끝날 때까지 다른 대화가 고치지 못한다. `GET /api/agent-work`가 도는 대화와 잡은 파일을 돌려준다.
 - 명령 · 웹 · 모르는 도구는 사용자에게 묻는다(허락 카드). 「늘」은 그 대화의 같은 명령에만이고, 늘 허락한 것은 하나씩 지운다(`POST /api/agent-chats/<id>/forget`).
 - 권한은 대화마다 하나(`mode`와 `write`): 읽기 전용 · 수동(노트 고치기도 하나씩 묻는다) · 편집 자동 수락 · 계획(SDK plan 모드. `ExitPlanMode`의 계획 카드를 승인하기 전에는 노트 고치기를 막는다). 모델과 생각(`low` · `medium` · `high` · `xhigh` · `max`, 그 모델이 받는 것만)은 대화 중에 바꾸고(`POST /api/agent-chats/<id>/settings`) 다음 차례부터 적용된다. 고를 수 있는 모델은 맥의 Claude Code에게 물어 버전까지 보인다(`GET /api/agent-chats/models`: 별칭 `default` · `opus` · `sonnet` · `haiku`와 `claude-opus-5` 같은 id, 실제 모델 `resolved`, 받는 생각 깊이. 지시 없이 띄워 묻고 30분 기억, 못 띄우면 빈 목록). `default`는 그 계정의 Claude Code 기본값이다(사용자 설정은 읽지 않는다).
