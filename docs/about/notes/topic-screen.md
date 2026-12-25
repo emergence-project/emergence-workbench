@@ -45,7 +45,8 @@ code:
 - 「＋ 노트 만들기」는 이 주제에 새 노트를 만듭니다. 「노트 지정하기」는 다른 주제의 노트나 「주제 없는 노트」의 노트를 이 주제에도 지정합니다. 그 노트의 원래 주제와 주 주제는 그대로입니다. 주제가 없던 노트는 이 주제가 주 주제가 됩니다.
 - 옛날에 원고의 장을 묶은 주제는 「원고의 장 n개」를 보이고, 여기서 장 목록을 엽니다.
 - 왼쪽 사이드바도 주제 아래에 같은 노트를 보입니다. 노트의 원래 자리는 주 주제 아래입니다. 주 주제가 다른 노트는 이 주제 아래에 흐린 글씨로 한 번 더 보이고, 가리키면 주 주제 이름을 보입니다(10/28).
-- 사용자는 「주제 수정」 창에서 이름(80자), 설명(300자), 카드 미리보기 글(30자), 그림, 바탕색을 고칩니다. 바탕색은 프로젝트 색(기본값)이나 정해 둔 다섯 색입니다.
+- 주제 이름 아래의 설명은 여섯 줄까지 보이고 「더 보기」로 폅니다(12/26).
+- 사용자는 「주제 수정」 창에서 이름(80자), 설명(1,000자), 카드 미리보기 글(30자), 그림, 바탕색을 고칩니다. 바탕색은 프로젝트 색(기본값)이나 정해 둔 다섯 색입니다.
   - 설명의 「- 」는 목록을 만듭니다. 카드 미리보기 글의 `$…$`는 수식입니다. 그림과 바탕색은 창 안의 주제 카드에 바로 보입니다.
   - 주제의 노트 성격은 노트들의 성격을 모은 「자동」으로만 보입니다. 노트의 성격은 그 노트의 오른쪽 사이드바에서 고릅니다.
   - Esc는 취소하고 ⌘↵는 저장합니다.
@@ -76,6 +77,10 @@ code:
   - 출처: #864
 - **문서 카드 미리보기는 원문 글자 대신 문서를 열었을 때의 모습으로 보인다.** (2026-11-30)
   - 출처: #881
+- **주제 설명의 한도를 1,000자로 늘리고 줄 수 한도를 없앤다. 주제 화면은 긴 설명을 여섯 줄로 접는다(시안 description-limit).** (2026-12-26)
+  - 까닭: 목록으로 쓴 설명이 300자와 20줄을 넘었다. 접지 않으면 긴 설명이 노트 카드를 아래로 민다.
+  - 다시 볼 때: 설명이 1,000자로도 모자라 주제에 본문이 필요해질 때.
+  - 출처: 사용자 피드백 12/25 19:01
 
 <!-- en -->
 - When the user clicks a topic name, the app opens the topic screen. The notes of this topic are there as note cards. If a note is in several topics, the note shows as a card on all of those topic screens.
@@ -88,7 +93,8 @@ code:
 - "＋ New note" makes a new note in this topic. "Assign notes" assigns notes from other topics or from "Notes without a topic" to this topic too. The original topics and the main topic of those notes stay the same. For a note that had no topic, this topic becomes its main topic.
 - A topic that once grouped manuscript chapters shows "Manuscript chapters: n", and the user opens the chapter list there.
 - The left sidebar also shows the same notes under the topic. The original place of a note is under its main topic. A note with a different main topic shows once more under this topic in faded text, and pointing to it shows the name of its main topic (10/28).
-- In the "Edit topic" dialog the user edits the name (80 characters), the description (300 characters), the card preview text (30 characters), the image and the background color. The background color is the project color (the default) or one of five set colors.
+- The description under the topic name shows up to six lines, and "Show more" opens the rest (12/26).
+- In the "Edit topic" dialog the user edits the name (80 characters), the description (1,000 characters), the card preview text (30 characters), the image and the background color. The background color is the project color (the default) or one of five set colors.
   - In the description, "- " makes a list. In the card preview text, `$…$` is math. The image and the background color show at once on the topic card in the dialog.
   - The note kind of the topic shows only as "Auto", which collects the kinds of its notes. Select the kind of a note in the right sidebar of that note.
   - Esc cancels and ⌘↵ saves.
@@ -119,3 +125,7 @@ code:
   - Source: #864
 - **The preview of a document card shows the document as it looks when open, not its source text.** (2026-11-30)
   - Source: #881
+- **Raise the topic description limit to 1,000 characters and drop its line limit. The topic screen folds a long description at six lines (mockup description-limit).** (2026-12-26)
+  - Why: descriptions written as a list passed 300 characters and 20 lines. Without the fold, a long description pushes the note cards down.
+  - Revisit when: 1,000 characters are not enough and a topic needs a body of its own.
+  - Source: user feedback 12/25 19:01
