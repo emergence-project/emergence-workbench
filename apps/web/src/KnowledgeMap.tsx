@@ -173,7 +173,7 @@ function MapSearch({ topics, onGo }: { topics: readonly KnowledgeTopic[]; onGo(k
       {Icon.search}
       <input type="search" list="kg-names" value={q} placeholder={tl('개념 찾기', 'Find a concept')} aria-label={tl('개념 찾기', 'Find a concept')}
         onChange={(e) => { setQ(e.target.value); const hit = find(e.target.value, true); const typed = e.nativeEvent instanceof InputEvent && e.nativeEvent.inputType === 'insertText'; if (hit && !typed) goTo(hit) }}
-        onKeyDown={(e) => { if (e.key === 'Enter') goTo(find(q, false)) }} />
+        onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) goTo(find(q, false)) }} />
       <datalist id="kg-names">{titles.map((t) => <option key={t.key} value={t.title} />)}</datalist>
     </label>
   )

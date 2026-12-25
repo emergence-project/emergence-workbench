@@ -253,9 +253,9 @@ export function MakeConcept({ look = 'row', onChanged, onSaved, onDrafted }: { l
           </> : <>
             <b className="kh-pop-title">{t('에이전트에게 초안 맡기기', 'Delegate a draft to an agent')}</b>
             <input autoFocus className="kh-input" value={term} placeholder={t('모르는 말 (예: Euler characteristic)', 'Unfamiliar term (e.g. Euler characteristic)')} aria-label={t('모르는 말', 'Unfamiliar term')}
-              onChange={(e) => setTerm(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void delegate() } }} />
+              onChange={(e) => setTerm(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void delegate() } }} />
             <input className="kh-input" value={note} placeholder={t('막힌 점 (적지 않아도 됩니다)', 'Where you got stuck (optional)')} aria-label={t('막힌 점', 'Where you got stuck')}
-              onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void delegate() } }} />
+              onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void delegate() } }} />
             <div className="kh-pop-actions">
               <Button onClick={() => setOpen(null)}>{t('취소', 'Cancel')}</Button>
               <Button primary disabled={busy || !term.trim()} onClick={() => void delegate()}>{busy ? t('맡기는 중…', 'Delegating…') : t('맡기기', 'Delegate')}</Button>
