@@ -68,6 +68,8 @@ export interface PolicyCtx extends ProtectedCtx, LentCtx, NetCtx {
   readable: string[]
   /** 환경의 벽 (명세 138): open 밖은 파일 도구로 읽지 못하고, write는 사용자가 「읽기와 수정」으로 추가한 폴더, denyWrite는 그 안이라도 쓰지 못하는 곳이다. 폴더는 모두 대화를 연 때의 실제 자리다. 벽이 없으면(격리 밖) undefined이고 판정이 전과 같다 */
   wall?: () => { open: string[]; write: string[]; denyWrite: string[] } | undefined
+  /** 이 대화에 실제로 건 격리가 쓰기를 막는 자리 (agentSandbox.ts sandboxFor의 filesystem.denyWrite, 실행기가 알린다). 프로젝트 대화의 쓰기 도구가 같은 자리를 막는다 (agentResearchWrite.ts). 받지 못했으면 없음 */
+  shut?: () => readonly string[] | undefined
   /** 다른 대화가 잡은 파일이면 그 대화 이름 */
   claimedBy: (file: string, project?: string) => string | undefined
   /** 「자동 허용」 토글 (읽기 · 실행 · 웹 보기, 지금 값: 차례 중에 「늘」로 켜면 바로) */

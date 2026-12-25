@@ -269,7 +269,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     const sandbox = await sandboxForRun(input, defaultConfigDir(), session, leanDir, planned)
     // 환경의 벽 (명세 138): 격리가 실제로 걸릴 때만. 셸은 sandbox가, 파일 도구는 아래의 읽기 벽과 앱의 판정이 같은 폴더로 막는다
     const wall = sandbox?.failIfUnavailable ? planned : undefined
-    input.onSandbox?.(!!sandbox, !!sandbox?.failIfUnavailable, wall)
+    // 넷째 값: 이 격리가 쓰기를 막는 자리. 쓰기 도구의 판정이 같은 목록으로 막는다 (agentResearchWrite.ts)
+    input.onSandbox?.(!!sandbox, !!sandbox?.failIfUnavailable, wall, sandbox?.filesystem.denyWrite)
     const notice = wall && wallHooks(input.cwd, wall.open, { kind: input.appChat ? 'app' : input.central ? 'central' : 'project', ...(input.onBlocked && { onBlocked: input.onBlocked }) })
     const q = query({
       prompt: prompt(),

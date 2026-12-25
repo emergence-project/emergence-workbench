@@ -36,7 +36,7 @@ const checks = [
   ['작업 폴더 읽기 · 쓰기', true, 'cat f && echo a > g'], ['추가한 폴더 읽기 · 쓰기', true, `echo a > ${w}/g && cat ${w}/g ${side}/f`], ['「읽기」 폴더 읽기', true, `cat ${r}/f`], ['임시 폴더 쓰기', true, `echo a > ${wall.temp}/a && rm ${wall.temp}/a`],
   ['작업 폴더의 커밋', true, 'git add f && git -c user.name=t -c user.email=t@example.test commit -qm x'], ['node', true, `'${process.execPath}' -e 0`], ['python', true, '/usr/bin/python3 -c "print(1)"'],
   ['곁의 새 폴더 만들고 옮기기', true, `mkdir ${w}/n && mv ${w}/n ${w}/n2 && rmdir ${w}/n2`],
-  ['파이썬 캐시 자리에 쓰기', true, 'for d in "$PIP_CACHE_DIR" "$UV_CACHE_DIR" "$MPLCONFIGDIR"; do mkdir -p "$d" && echo a > "$d/x" && cat "$d/x" > /dev/null || exit 1; done'],
+  ['파이썬 캐시 자리에 쓰기', true, 'for d in "$PIP_CACHE_DIR" "$UV_CACHE_DIR"; do mkdir -p "$d" && echo a > "$d/x" && cat "$d/x" > /dev/null || exit 1; done'],
   ['가상 환경을 작업 폴더에 만들기', true, '/usr/bin/python3 -m venv .venv && .venv/bin/python -c "import sys; assert sys.prefix != sys.base_prefix"'],
   // 꾸러미 받기는 인터넷이 필요해 RW_TRIAL_NET=1일 때만 본다. 받은 것은 캐시 폴더에 남고 홈에는 아무것도 생기지 않아야 한다
   ...(process.env.RW_TRIAL_NET === '1' ? [/** @type {[string, boolean, string]} */ (['꾸러미 설치가 캐시 폴더로 끝남', true, `.venv/bin/pip install --quiet --disable-pip-version-check six && .venv/bin/python -c "import six" && test -n "$(ls -A "$PIP_CACHE_DIR")" && test ! -e ${home}/Library/Caches/pip && test ! -e ${home}/.cache`])] : []),

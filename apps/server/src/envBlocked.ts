@@ -23,6 +23,9 @@ const signInRefused = (text: string): boolean => /could not read Username|termin
  * 운영체제에 인증서를 묻는 프로그램(pip 24.2부터 · Go로 만든 도구)은 사이트가 열려 있어도 이 오류로 끝난다. 인증서 확인을 끄지 않고 되는 길을 알린다
  */
 const trustRefused = (text: string): boolean => /OSStatus -26276/.test(text)
+/** 출력의 끝만 남긴 pip 설치: 그 오류 번호는 위쪽 줄에 있어 보이지 않고, 색인을 읽지 못했다는 끝 줄만 남는다 (12/25 검토) */
+const pipNoIndex = (command: string, text: string): boolean => /\bpip3?\b[^|;&]*\binstall\b/.test(command) && /\(from versions: none\)/.test(text)
+const PIP_SAY = 'pip could not read the package index. In this sandbox that is usually the certificate check of pip 24.2 or later (the full output shows OSStatus -26276): add --use-deprecated=legacy-certs to pip, or install with uv. Never turn certificate checking off. If the package name is wrong, fix the name.'
 const TRUST_SAY = 'The sandbox does not let programs ask the macOS certificate service, so this program could not check the certificate (the site itself is not refused). For Python packages, check with the bundled certificates instead: add --use-deprecated=legacy-certs to pip (pip 24.2 or later), or install with uv. Never turn certificate checking off. For another program, tell the user.'
 
 export type BlockedKind = ChatEnv
@@ -74,6 +77,7 @@ export interface BlockedStep { kind: BlockedKind; command: string; text: string;
 /** 막힌 명령 하나의 자리와 길 하나. 격리가 막은 답이 아니면 없다. place = 이 대화에서 되풀이를 세는 자리, log = 장부에 적을 자리 (없으면 적지 않는다) */
 export function routeFor(o: BlockedStep): { place: string; log?: string | undefined; say: string } | undefined {
   if (trustRefused(o.text)) return { place: '', say: TRUST_SAY } // 자리가 아니라 되풀이를 세지 않는다
+  if (pipNoIndex(o.command, o.text)) return { place: '', say: PIP_SAY }
   const refused = shellRefused(o.text) || netRefused(o.text)
   if (!refused && !signInRefused(o.text)) return undefined
   const at = placeIn(o.text), host = shellRefused(o.text) ? undefined : hostIn(o.text) ?? hostIn(o.command)

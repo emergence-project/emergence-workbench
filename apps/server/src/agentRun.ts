@@ -66,7 +66,8 @@ export interface RunInput {
   /** 실행기가 이 차례의 명령에 OS 격리를 걸었는지 알린다 (agentSandbox.ts). 부르지 않는 실행기(Codex · Gemini의 ACP)의 대화는 격리 밖으로 본다 (판정: agentLoopback appCallOf) */
   /** on = 격리 설정을 넣음, up = 못 띄우면 명령이 실패하게 넘김(failIfUnavailable): 둘 다 참이면 격리 안의 명령을 묻지 않는다 (agentSandbox boxedBash) */
   /** wall = 환경의 폴더로 세운 벽 (명세 138): 파일 도구도 그 안만 읽는다. 세우지 않았으면 없음 */
-  onSandbox?: (on: boolean, up?: boolean, wall?: Wall) => void
+  /** shut = 그 격리가 쓰기를 막는 자리 (sandboxFor의 filesystem.denyWrite): 프로젝트 대화의 쓰기 도구가 같은 자리를 막는다. 알리지 않으면 쓰기 도구를 열지 않는다 (agentResearchWrite.ts) */
+  onSandbox?: (on: boolean, up?: boolean, wall?: Wall, shut?: readonly string[]) => void
   /** 격리가 막은 일 하나 (envBlocked.ts): 프로그램 이름과 자리만 */
   onBlocked?: (program: string, place: string) => void
   signal: AbortSignal

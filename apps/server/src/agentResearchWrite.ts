@@ -35,9 +35,29 @@ const APP_TOOLS = 'Change notes with the workbench MCP note tools, and records, 
 
 /** 프로젝트의 대화인가: 중앙 · 토론 · 지식 라이브러리는 파일 쓰기 도구를 받지 않는다 */
 export const isProjectChat = (rid: string): boolean => rid !== LIBRARY_RID && rid !== CENTRAL_RID && rid !== DEBATE_RID
-/** 이 대화에 파일 쓰기 도구를 여는가: 격리가 실제로 걸린 쓰는 프로젝트 대화 (실행기도 같은 조건으로 도구를 준다, agentRunner.ts) */
-export const writesOpen = (ctx: Pick<PolicyCtx, 'rid' | 'write' | 'sandboxed' | 'sandboxUp'>): boolean =>
-  isProjectChat(ctx.rid) && ctx.write !== 'read' && !!ctx.sandboxed?.() && !!ctx.sandboxUp?.()
+/**
+ * 이 대화에 파일 쓰기 도구를 여는가: 격리가 실제로 걸린 쓰는 프로젝트 대화 (실행기도 같은 조건으로 도구를 준다, agentRunner.ts).
+ * 그 격리가 쓰기를 막는 자리(shut)를 받지 못한 대화에는 열지 않는다: 셸이 쓰지 못하는 자리를 쓰기 도구가 쓰게 두지 않으려면 그 목록이 있어야 한다
+ */
+export const writesOpen = (ctx: Pick<PolicyCtx, 'rid' | 'write' | 'sandboxed' | 'sandboxUp' | 'shut'>): boolean =>
+  isProjectChat(ctx.rid) && ctx.write !== 'read' && !!ctx.sandboxed?.() && !!ctx.sandboxUp?.() && !!ctx.shut?.()
+
+/** 격리의 무늬(* · ** · ? · [..])를 정규식으로. 폴더를 막으면 그 안도 막힌다. 대소문자는 가리지 않는다: 맥의 디스크가 가리지 않아, 격리보다 느슨해지지 않게 */
+function shutGlob(glob: string): RegExp {
+  let re = ''
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i]!, end = c === '[' ? glob.indexOf(']', i + 2) : -1
+    if (c === '*' && glob[i + 1] === '*') { const dir = glob[i + 2] === '/'; re += dir ? '(?:.*/)?' : '.*'; i += dir ? 2 : 1 }
+    else if (c === '*') re += '[^/]*'
+    else if (c === '?') re += '[^/]'
+    else if (end > 0) { re += `[${glob.slice(i + 1, end).replace(/^!/, '^').replace(/\\/g, '\\\\')}]`; i = end }
+    else re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&')
+  }
+  return new RegExp(`^${re}(?:/.*)?$`, 'i')
+}
+/** file(절대 경로)이 격리가 쓰기를 막는 자리(list: sandboxFor의 filesystem.denyWrite) 안인가 */
+export const shutAt = (list: readonly string[], file: string): boolean =>
+  list.some((d) => within(file, d) || (/[*?[\]]/.test(d) && shutGlob(d.normalize('NFC')).test(file.normalize('NFC'))))
 
 /** 프로젝트 · 지식 대화의 파일 쓰기 도구 판정 (agentPolicy.ts judgeTool이 부른다). paths = 도구의 경로 칸 셋, planTool = 계획을 보이는 도구 이름 */
 export function judgeResearchWrite(ctx: PolicyCtx, paths: string[], planTool: string): Verdict {
@@ -63,9 +83,10 @@ export function judgeResearchWrite(ctx: PolicyCtx, paths: string[], planTool: st
   if (shared(file)) {
     return { kind: 'deny', reason: t(`다른 이름으로도 열리는 파일이라 고치지 않습니다: ${rel}`, `Not edited: the file also opens under another name: ${rel}`), message: `Not written: ${rel} is a hard link, so the same file may also be a note or raw data. Tell the user, or write a new file.` }
   }
-  // 셸이 쓰지 못하는 자리(그 안의 읽는 폴더 · git의 훅 폴더)는 여기서도 고치지 못한다 (agentLent.ts judgeAdded와 같게)
-  const wall = ctx.wall?.()
-  if (wall && [...at.all.map((f) => path.join(ctx.repo, f)), realPlace(file) ?? file].some((f) => wall.denyWrite.some((d) => !/[*?[\]]/.test(d) && within(f, d)))) {
+  // 셸이 쓰지 못하는 자리는 여기서도 고치지 못한다. 목록은 이 대화에 실제로 건 격리의 것이다 (agentSandbox.ts sandboxFor: 벽의 읽는 폴더 · git의 훅 폴더 · git이 프로그램을 읽는 자리).
+  // 벽(ctx.wall)의 목록을 따로 보지 않는다: 벽이 없는 대화에서도 격리는 훅 폴더를 막는다 (12/25 검토)
+  const shut = ctx.shut?.() ?? []
+  if ([...at.all.map((f) => path.join(ctx.repo, f)), realPlace(file) ?? file].some((f) => shutAt(shut, f))) {
     return { kind: 'deny', reason: t(`이 대화가 쓰지 못하는 자리입니다: ${rel}`, `This conversation cannot write there: ${rel}`), message: `Not written: ${rel} is in a place this conversation's sandbox keeps read-only. Continue without it, or tell the user what you need.` }
   }
   const by = at.all.map((f) => ctx.claimedBy(f)).find(Boolean)

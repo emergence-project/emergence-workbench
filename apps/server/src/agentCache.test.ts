@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { agentCacheDir, cacheEnv, isLeanProject, KEEP, leanDirFor, leanEnv, mentionsLean, toolCacheEnv } from './agentCache.js'
+import { agentCacheDir, cacheEnv, isLeanProject, isPythonProject, KEEP, leanDirFor, leanEnv, mentionsLean, mentionsPython, projectTools, toolCacheEnv } from './agentCache.js'
 import { sandboxBrief, sandboxFor, type SandboxInput } from './agentSandbox.js'
 
 // 명세 125 PR 2: 격리된 연구 대화의 Lean 꾸러미 폴더. 저장소가 바뀐 경우는 agentRunnerLean.test.ts 가 실행기를 거쳐 본다
@@ -37,7 +37,8 @@ describe.skipIf(process.platform === 'win32')('Lean 꾸러미 폴더', () => {
   it('파이썬 도구의 캐시는 이 작업 폴더의 캐시 폴더 안으로 가고, 격리는 그 폴더만 더 연다', () => {
     const conf = mk('py', 'conf'), repo = mk('py', 'repo'), home = mk('py', 'home'), dir = leanDirFor(repo, conf, root)!
     const env = toolCacheEnv(dir)
-    expect(Object.keys(env).sort()).toEqual(['MPLCONFIGDIR', 'PIP_CACHE_DIR', 'UV_CACHE_DIR'])
+    // 캐시만 옮긴다. MPLCONFIGDIR은 주지 않는다: matplotlib의 설정 폴더까지 옮겨, 홈의 matplotlibrc · 스타일을 읽지 않게 된다 (12/25 검토)
+    expect(Object.keys(env).sort()).toEqual(['PIP_CACHE_DIR', 'UV_CACHE_DIR'])
     for (const v of Object.values(env)) expect(v.startsWith(`${dir}${path.sep}`), v).toBe(true)
     expect(cacheEnv(dir)).toEqual({ ...leanEnv(dir), ...env })
     const base = { cwd: repo, readable: [], app: false, central: false, configDir: conf, home, env: {}, appHosts: [], addresses: [], ready: true, leanDir: dir }
@@ -140,6 +141,18 @@ describe.skipIf(process.platform === 'win32')('Lean 꾸러미 폴더', () => {
     for (let i = 0; i < 450; i++) mk('lp-wide', 'archive', `d${i}`)
     fs.writeFileSync(path.join(mk('lp-wide', 'lean'), 'lakefile.lean'), '')
     expect(isLeanProject(path.join(tmp, 'lp-wide'))).toBe(true)
+  })
+
+  // 검토 (12/25): 맥의 격리 안에서 pip의 인증서 확인이 실패하는 것을 파이썬을 쓰는 프로젝트의 대화에 미리 알린다 (researchBrief.ts PIP_CERT_BRIEF)
+  it('파이썬을 쓰는 프로젝트: 같은 깊이 안에 .py · 노트북 · 꾸러미 목록이 있거나, 사용자의 말에 나온다', () => {
+    const made = (name: string, ...at: string[]) => { const f = at.pop()!; fs.writeFileSync(path.join(mk(name, ...at), f), ''); return path.join(tmp, name) }
+    expect([made('py-a', 'run.py'), made('py-b', 'code', 'fit', 'a.ipynb'), made('py-c', 'pyproject.toml'), made('py-d', 'env', 'requirements-dev.txt')].map(isPythonProject)).toEqual([true, true, true, true])
+    expect([made('py-n', 'notes', 'a.md'), made('py-h', '.venv', 'x.py'), made('py-f', 'a', 'b', 'c', 'd', 'x.py'), path.join(tmp, 'py-missing')].map(isPythonProject)).toEqual([false, false, false, false])
+    expect(['pip으로 numpy 깔아', 'run fit.py again', 'python 스크립트를 고쳐', 'make a venv with uv'].map(mentionsPython)).toEqual([true, true, true, true])
+    // uv는 듣지 않는다: 물리의 UV(자외선 쪽)와 같은 글자다
+    expect(['노트를 고쳐 줘', 'cleanup the plot', 'happy pipeline', 'the UV divergence'].map(mentionsPython)).toEqual([false, false, false, false])
+    expect(projectTools(made('py-t', 'run.py'), 'lake build')).toEqual({ lean: true, python: true })
+    expect(projectTools(path.join(tmp, 'py-n'), '노트를 고쳐 줘')).toEqual({ lean: false, python: false })
   })
 
   it('사용자의 말에 Lean이 나오면 안다', () => {

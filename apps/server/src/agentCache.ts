@@ -79,11 +79,12 @@ export const leanEnv = (dir: string): Record<string, string> => ({ RW_LEAN_DIR: 
  * 파이썬 도구의 캐시를 같은 폴더로 돌리는 환경 변수 (12/25 명세 136 바꿀 것 3). 격리는 홈을 열지 않아, 꾸러미를 받는 pip · uv가 홈의 캐시에 쓰다 막혔다.
  * 새 폴더를 열지 않고 이 작업 폴더의 폴더(leanDirFor) 안에 둔다: 격리의 쓰기와 읽기가 이미 열려 있고, 다른 저장소의 대화가 받은 꾸러미를 바꿔 놓지 못한다.
  * 캐시만 옮긴다. 깔린 것을 찾는 자리(XDG_CACHE_HOME · PYTHONUSERBASE · uv가 받은 파이썬)는 바꾸지 않는다: 홈에 이미 깔린 꾸러미 · 브라우저 · 모형을 못 찾게 된다.
+ * matplotlib은 그대로 둔다: MPLCONFIGDIR은 캐시만이 아니라 설정 폴더도 옮겨, 홈의 matplotlibrc · 스타일을 읽지 않게 된다 (12/25 검토). 캐시를 못 쓰면 경고만 내고 임시 폴더를 쓴다
  * 꾸러미가 깔리는 곳은 작업 폴더 안의 가상 환경이다 (홈에 까는 `pip install --user`는 전처럼 격리가 막는다)
  */
 export const toolCacheEnv = (dir: string): Record<string, string> => {
   const at = (sub: string) => path.join(dir, 'tools', sub)
-  return { PIP_CACHE_DIR: at('pip'), UV_CACHE_DIR: at('uv'), MPLCONFIGDIR: at('matplotlib') }
+  return { PIP_CACHE_DIR: at('pip'), UV_CACHE_DIR: at('uv') }
 }
 /** 격리된 쓰는 연구 대화의 명령이 받는 것 모두: Lean과 도구 캐시 */
 export const cacheEnv = (dir: string): Record<string, string> => ({ ...leanEnv(dir), ...toolCacheEnv(dir) })
@@ -94,7 +95,9 @@ export const cacheEnv = (dir: string): Record<string, string> => ({ ...leanEnv(d
 const LEAN_MARKS = ['lakefile.lean', 'lakefile.toml', 'lean-toolchain']
 const LEAN_SKIP = new Set(['node_modules', 'build', 'dist', 'venv', '__pycache__'])
 const LEAN_DEPTH = 3, LEAN_SCAN = 400
-export function isLeanProject(repo: string): boolean {
+export const isLeanProject = (repo: string): boolean => scanFor(repo, (name) => LEAN_MARKS.includes(name))
+/** 폴더를 얕게 훑어 이름이 맞는 파일이 있는지 */
+function scanFor(repo: string, hit: (name: string) => boolean): boolean {
   // 너비 우선: 넓은 폴더 하나가 셀 몫을 다 써서 얕은 Lean 폴더를 가리지 않게
   let level = [repo], left = LEAN_SCAN
   for (let depth = 0; depth <= LEAN_DEPTH && level.length; depth++) {
@@ -103,7 +106,7 @@ export function isLeanProject(repo: string): boolean {
       if (left-- <= 0) return false
       let entries: fs.Dirent[]
       try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { continue }
-      if (entries.some((e) => (e.isFile() || e.isSymbolicLink()) && LEAN_MARKS.includes(e.name))) return true
+      if (entries.some((e) => (e.isFile() || e.isSymbolicLink()) && hit(e.name))) return true
       for (const e of entries) if (e.isDirectory() && !e.name.startsWith('.') && !LEAN_SKIP.has(e.name)) next.push(path.join(dir, e.name))
     }
     level = next
@@ -114,3 +117,12 @@ export function isLeanProject(repo: string): boolean {
 /** 사용자의 말에 Lean이 나오는지: 아직 Lean이 없는 저장소에서 처음 Lean을 놓는 차례 (lake init · Mathlib 받기)에도 Lake 문단을 준다.
  *  대화를 여는 말에만 듣는다 (안내는 대화를 열 때 한 번 만든다) */
 export const mentionsLean = (text: string): boolean => /\b(lean4?|lake(file)?|mathlib4?)\b/i.test(text)
+
+/**
+ * 파이썬을 쓰는 프로젝트인지: 같은 깊이 안에 .py · 노트북 · 꾸러미 목록이 있거나, 대화를 여는 말에 나온다 (12/25 명세 136 검토).
+ * 맥의 격리 안에서 pip의 인증서 확인이 실패하는 것을 이런 대화에만 미리 알린다 (researchBrief.ts PIP_CERT_BRIEF): Lake 문단처럼, 쓰지 않는 연구의 안내가 늘지 않게
+ */
+export const isPythonProject = (repo: string): boolean => scanFor(repo, (name) => /\.(py|ipynb)$|^(pyproject\.toml|requirements[\w.-]*\.txt|uv\.lock)$/.test(name))
+export const mentionsPython = (text: string): boolean => /\b(python3?|pip3?|venv|conda|jupyter|numpy|scipy|pandas|matplotlib)\b|\.(py|ipynb)\b/i.test(text)
+/** 대화를 열 때 안내가 받는 것: 이 프로젝트가 쓰는 도구 (agentChatsRun.ts) */
+export const projectTools = (repo: string, text: string): { lean: boolean; python: boolean } => ({ lean: isLeanProject(repo) || mentionsLean(text), python: isPythonProject(repo) || mentionsPython(text) })

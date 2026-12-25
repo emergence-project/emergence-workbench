@@ -26,10 +26,21 @@ describe.skipIf(process.platform === 'win32')('쓰기 전의 사본', () => {
     expect(await inGit(repo, 'code/run.py')).toBe(true)
     expect(await keepCopy({ store, repo, file: 'code/run.py' })).toBeUndefined()
     expect(await keepCopy({ store, repo, file: 'code/new.py' })).toBeUndefined()
-    // 색인에만 올린 글도 git이 가지고 있다
-    put('code/staged.py', 'staged\n'); git('add', 'code/staged.py')
-    expect(await keepCopy({ store, repo, file: 'code/staged.py' })).toBeUndefined()
     expect(listCopies(store)).toEqual([])
+  })
+
+  // 검토 (12/25): 색인의 글은 다시 add하면 이름 없이 떠돌다 git gc에 사라진다. 파일 이름으로 되살릴 수 있는 것은 커밋한 글뿐이다
+  it('색인에만 올리고 커밋하지 않은 글은 남긴다', async () => {
+    const s = copyStore(path.join(tmp, 'chats'), 'staged')
+    put('code/staged.py', 'staged\n'); git('add', 'code/staged.py')
+    expect(await inGit(repo, 'code/staged.py')).toBe(false)
+    expect(await keepCopy({ store: s, repo, file: 'code/staged.py' })).toMatchObject({ file: 'code/staged.py' })
+    // 커밋한 파일을 고쳐 색인에만 올린 것도 같다
+    put('code/kept.py', 'v1\n'); git('add', 'code/kept.py'); git('commit', '-qm', 'kept')
+    put('code/kept.py', 'v2, staged\n'); git('add', 'code/kept.py')
+    expect(await keepCopy({ store: s, repo, file: 'code/kept.py' })).toMatchObject({ file: 'code/kept.py' })
+    git('commit', '-qm', 'kept 2')
+    expect(await keepCopy({ store: s, repo, file: 'code/kept.py' })).toBeUndefined()
   })
 
   it('추적하지 않는 파일 · 무시하는 자료 · 커밋하지 않은 고침은 남기고, 되살리면 앞의 글이 된다', async () => {
@@ -68,9 +79,40 @@ describe.skipIf(process.platform === 'win32')('쓰기 전의 사본', () => {
     const s = copyStore(path.join(tmp, 'chats'), 'old')
     put('code/old.py', 'old\n')
     const old = await keepCopy({ store: s, repo, file: 'code/old.py', now: new Date(Date.now() - (COPY_DAYS + 1) * 24 * 60 * 60_000) })
-    expect(listCopies(s).map((c) => c.id)).toEqual([old!.id])
+    expect(fs.existsSync(path.join(s, old!.id, 'copy'))).toBe(true)
     const fresh = await keepCopy({ store: s, repo, file: 'code/old.py' })
     expect(listCopies(s).map((c) => c.id)).toEqual([fresh!.id])
+    expect(fs.existsSync(path.join(s, old!.id))).toBe(false)
+  })
+
+  // 검토 (12/25): 되살리기가 지금 글의 사본을 남기면서 기한 지난 사본을 치울 때, 되살리려던 바로 그 사본을 지웠다
+  it('기한이 지난 사본도 남아 있으면 되살린다: 되살리는 사본은 치우지 않는다', async () => {
+    const s = copyStore(path.join(tmp, 'chats'), 'late'), day = 24 * 60 * 60_000, then = new Date(Date.now() - (COPY_DAYS + 40) * day)
+    put('code/late.py', 'first\n')
+    const old = await keepCopy({ store: s, repo, file: 'code/late.py', now: then })
+    put('code/late.py', 'second, not in git\n')
+    const back = await restoreCopy({ store: s, repo, id: old!.id })
+    expect(get('code/late.py')).toBe('first\n')
+    expect(back.kept && fs.readFileSync(path.join(s, back.kept.id, 'copy'), 'utf8')).toBe('second, not in git\n')
+  })
+
+  it('목록은 기한이 지난 사본을 보이지 않는다 (치우는 기준과 같다)', async () => {
+    const s = copyStore(path.join(tmp, 'chats'), 'listed'), day = 24 * 60 * 60_000, now = new Date()
+    put('code/listed.py', 'a\n')
+    const old = await keepCopy({ store: s, repo, file: 'code/listed.py', now: new Date(now.getTime() - (COPY_DAYS + 1) * day) })
+    const edge = await keepCopy({ store: s, repo, file: 'code/listed.py', now: new Date(now.getTime() - (COPY_DAYS - 1) * day) })
+    expect(fs.existsSync(path.join(s, old!.id))).toBe(true)
+    expect(listCopies(s, now).map((c) => c.id)).toEqual([edge!.id])
+    expect(listCopies(s, new Date(now.getTime() + 2 * day))).toEqual([])
+  })
+
+  it('깨진 기록의 사본은 목록에 넣지 않는다', async () => {
+    const s = copyStore(path.join(tmp, 'chats'), 'broken')
+    put('code/broken.py', 'a\n')
+    const copy = await keepCopy({ store: s, repo, file: 'code/broken.py' })
+    expect(listCopies(s)).toEqual([copy])
+    fs.writeFileSync(path.join(s, copy!.id, 'info.json'), '{"file": 3}')
+    expect(listCopies(s)).toEqual([])
   })
 })
 
@@ -83,15 +125,17 @@ describe.skipIf(process.platform === 'win32')('프로젝트 대화의 쓰기 도
     execFileSync('git', ['-C', repo, 'init', '-q'])
     fs.writeFileSync(path.join(repo, 'code/draft.py'), 'my draft\n'); fs.writeFileSync(path.join(repo, 'workbench/notes/a/note.md'), 'note\n')
     const got: Record<string, boolean> = {}
+    let held: string[] = []
     const runner = async function* (input: import('./agentRun.js').RunInput): AsyncIterable<import('./agentRun.js').RunEvent> {
       yield { type: 'session', id: 's' }
-      if (input.prompt.includes('[boxed]')) input.onSandbox?.(true, true)
+      if (input.prompt.includes('[boxed]')) input.onSandbox?.(true, true, undefined, [])
       for (const f of ['code/draft.py', 'code/new.py', 'workbench/notes/a/note.md']) {
         const d = await input.canUseTool('Write', { file_path: path.join(input.cwd, f), content: 'by the agent\n' })
         got[`${input.prompt} ${f}`] = d.allow
         // 쓰기 도구를 흉내 낸다: 허락한 것만 쓴다
         if (d.allow) fs.writeFileSync(path.join(input.cwd, f), 'by the agent\n')
       }
+      if (input.prompt.includes('[boxed]') && input.chat) held = [...chats.get(input.chat).claims]
       yield { type: 'result', ok: true }
     }
     const chats = new AgentChats({ dir, runner, limit: 3, project: () => ({ repo, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {} })
@@ -108,6 +152,9 @@ describe.skipIf(process.platform === 'win32')('프로젝트 대화의 쓰기 도
       // 덮어쓴 파일 하나만 사본이 있고(새 파일은 없다), 되살리면 앞의 글이다
       const copies = listCopies(store)
       expect(copies).toMatchObject([{ file: 'code/draft.py', chat: boxed.id }])
+      // 검토 (12/25): 코드 파일은 잡기만 하고 「고친 곳 검토」에 올리지 않는다: 그 파일은 수정 검토에 없다
+      expect(held).toEqual(['code/draft.py', 'code/new.py'])
+      expect(chats.get(boxed.id).changed).toEqual([])
       expect(fs.readFileSync(path.join(repo, 'code/draft.py'), 'utf8')).toBe('by the agent\n')
       await restoreCopy({ store, repo, id: copies[0]!.id })
       expect(fs.readFileSync(path.join(repo, 'code/draft.py'), 'utf8')).toBe('my draft\n')

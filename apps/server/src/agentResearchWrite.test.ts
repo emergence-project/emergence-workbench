@@ -1,20 +1,22 @@
 // 프로젝트 대화의 파일 쓰기 도구 (명세 136 C5): 폴더 안의 코드와 자료는 고치고, 노트 · workbench/ · 원자료 · git 내부 · 폴더 밖은 링크를 거쳐도 막는다.
 // 판정만 부르고 아무것도 쓰거나 돌리지 않는다
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { LIBRARY_RID } from '@rw/core'
 import { CENTRAL_RID, DEBATE_RID } from '@rw/core/contract/agentChats'
 import { FILE_WRITE_TOOLS, judge, type PolicyCtx } from './agentPolicy.js'
 import { briefFor } from './agentPrompts.js'
-import { closedTop, writesOpen } from './agentResearchWrite.js'
-import { FILE_WRITES_BRIEF } from './researchBrief.js'
+import { closedTop, shutAt, writesOpen } from './agentResearchWrite.js'
+import { sandboxForRun } from './agentSandbox.js'
+import { FILE_WRITES_BRIEF, PIP_CERT_BRIEF } from './researchBrief.js'
 
 describe.skipIf(process.platform === 'win32')('프로젝트 대화의 파일 쓰기 도구', () => {
   let tmp = '', repo = '', foldsCase = false
   const yes = () => true
-  const ctx = (o: Partial<PolicyCtx> = {}): PolicyCtx => ({ rid: 'p', write: 'notes', mode: 'edit', planOk: false, scope: { kind: 'project' }, repo, readable: [], claimedBy: () => undefined, sandboxed: yes, sandboxUp: yes, ...o })
+  const ctx = (o: Partial<PolicyCtx> = {}): PolicyCtx => ({ rid: 'p', write: 'notes', mode: 'edit', planOk: false, scope: { kind: 'project' }, repo, readable: [], claimedBy: () => undefined, sandboxed: yes, sandboxUp: yes, shut: () => [], ...o })
   const write = (file: string, o: Partial<PolicyCtx> = {}, tool = 'Write') => judge(ctx(o), tool, tool === 'NotebookEdit' ? { notebook_path: file } : { file_path: file })
   const kind = (file: string, o: Partial<PolicyCtx> = {}) => write(file, o).kind
 
@@ -73,7 +75,7 @@ describe.skipIf(process.platform === 'win32')('프로젝트 대화의 파일 쓰
 
   it('격리가 실제로 걸리지 않은 대화에는 열지 않는다', () => {
     const no = () => false
-    for (const o of [{ sandboxed: no }, { sandboxUp: no }, { sandboxed: undefined, sandboxUp: undefined }]) {
+    for (const o of [{ sandboxed: no }, { sandboxUp: no }, { sandboxed: undefined, sandboxUp: undefined }, { shut: undefined }]) {
       const v = write('code-space/pkg/run.py', o as Partial<PolicyCtx>)
       expect(v.kind === 'deny' && v.message).toContain('Editing files directly is disabled')
     }
@@ -90,9 +92,9 @@ describe.skipIf(process.platform === 'win32')('프로젝트 대화의 파일 쓰
 
   it('다른 대화가 잡은 파일과, 격리가 읽기만 하게 둔 자리는 막는다', () => {
     expect(kind('code-space/pkg/run.py', { claimedBy: (f) => (f === 'code-space/pkg/run.py' ? '다른 대화' : undefined) })).toBe('deny')
-    const wall = () => ({ open: [repo], write: [], denyWrite: [path.join(repo, 'docs')] })
-    expect(kind('docs/plan.md', { wall })).toBe('deny')
-    expect(kind('code-space/pkg/run.py', { wall })).toBe('allow')
+    const shut = () => [path.join(repo, 'docs')]
+    expect(kind('docs/plan.md', { shut })).toBe('deny')
+    expect(kind('code-space/pkg/run.py', { shut })).toBe('allow')
   })
 
   it('닫힌 맨 위 폴더는 이름으로 가린다', () => {
@@ -105,5 +107,79 @@ describe.skipIf(process.platform === 'win32')('프로젝트 대화의 파일 쓰
     expect(briefFor({ ...o, boxed: true })).toContain(FILE_WRITES_BRIEF)
     for (const b of [briefFor(o), briefFor({ ...o, boxed: true, write: 'read' }), briefFor({ ...o, boxed: true, rid: LIBRARY_RID }), briefFor({ ...o, boxed: true, agent: 'codex' })]) expect(b).not.toContain(FILE_WRITES_BRIEF)
     expect(briefFor(o)).toContain('The file editing tools are blocked.')
+  })
+
+  // 검토 (12/25): 맥의 격리 안에서 pip 24.2 이상은 인증서를 확인하지 못한다. 첫 설치부터 되게, 파이썬을 쓰는 프로젝트의 쓰는 대화에 미리 한 줄을 준다
+  it('안내: 맥에서 파이썬을 쓰는 프로젝트의 격리된 쓰는 대화에만 pip의 인증서 줄을 준다', () => {
+    const o = { rid: 'p', title: 'P', scope: { kind: 'project' as const }, write: 'notes' as const, others: [], boxed: true, python: true }
+    const real = process.platform, on = (platform: string) => Object.defineProperty(process, 'platform', { value: platform })
+    try {
+      on('darwin')
+      expect(briefFor(o)).toContain(`${FILE_WRITES_BRIEF} ${PIP_CERT_BRIEF}`)
+      for (const b of [briefFor({ ...o, python: false }), briefFor({ ...o, boxed: false }), briefFor({ ...o, write: 'read' }), briefFor({ ...o, agent: 'codex' })]) expect(b).not.toContain('legacy-certs')
+      on('linux')
+      expect(briefFor(o)).not.toContain('legacy-certs')
+    } finally { on(real) }
+    // 인증서 확인을 끄는 길을 알리지 않고, 짧다
+    expect(PIP_CERT_BRIEF).toMatch(/--use-deprecated=legacy-certs.*\buv\b/)
+    expect(PIP_CERT_BRIEF).not.toMatch(/trusted-host|--no-verify|PYTHONHTTPSVERIFY|verify=False/i)
+    expect(PIP_CERT_BRIEF.length).toBeLessThanOrEqual(130)
+  })
+})
+
+// 검토의 높음 (12/25): 판정은 그 대화에 실제로 건 격리(agentSandbox.ts sandboxFor)가 쓰기를 막는 자리와 같아야 한다.
+// 환경의 벽이 없는 대화(맥이 아닌 컴퓨터)에서도 git이 쓰는 훅 폴더는 격리가 막는다: 판정은 벽의 목록이 아니라 격리의 목록을 본다
+describe.skipIf(process.platform === 'win32')('쓰기 도구의 판정과 격리가 막는 자리', () => {
+  let tmp = ''
+  const yes = () => true
+  const made = (hooksPath: string) => {
+    const repo = fs.mkdtempSync(path.join(tmp, 'repo-'))
+    execFileSync('git', ['-C', repo, 'init', '-q'])
+    execFileSync('git', ['-C', repo, 'config', 'core.hooksPath', hooksPath])
+    for (const d of [hooksPath, 'code']) fs.mkdirSync(path.join(repo, d), { recursive: true })
+    return repo
+  }
+  /** 실행기가 부르는 그 함수로 만든 격리의 막는 자리. 벽은 넘기지 않는다 */
+  const shutOf = async (repo: string) => (await sandboxForRun({ cwd: repo, extraDirs: [], write: 'notes' }, path.join(tmp, 'config')))!.filesystem.denyWrite
+  const kind = (repo: string, file: string, o: Partial<PolicyCtx>) => judge({ rid: 'p', write: 'notes', mode: 'edit', planOk: false, scope: { kind: 'project' }, repo, readable: [], claimedBy: () => undefined, sandboxed: yes, sandboxUp: yes, ...o }, 'Write', { file_path: file }).kind
+
+  beforeAll(() => { tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-rshut-'))); fs.mkdirSync(path.join(tmp, 'config')); vi.stubEnv('RW_AGENT_SANDBOX', undefined) })
+  afterAll(() => { vi.unstubAllEnvs(); fs.rmSync(tmp, { recursive: true, force: true }) })
+
+  it('벽이 없는 대화: 저장소 안의 훅 폴더는 격리가 막으므로 쓰기 도구도 막는다', async () => {
+    const repo = made('.githooks'), shut = await shutOf(repo)
+    expect(shut).toContain(path.join(repo, '.githooks'))
+    for (const mode of ['edit', 'auto', 'ask'] as const) {
+      expect(kind(repo, '.githooks/pre-commit', { shut: () => shut, mode }), mode).toBe('deny')
+      expect(kind(repo, path.join(repo, '.githooks/new/deep'), { shut: () => shut, mode }), mode).toBe('deny')
+    }
+    expect(kind(repo, 'code/run.py', { shut: () => shut })).toBe('allow')
+    expect(kind(repo, '.githooks-notes.md', { shut: () => shut })).toBe('allow')
+  })
+
+  it('벽이 없는 대화: husky의 훅 폴더는 그 위 폴더까지 막는다', async () => {
+    const repo = made('.husky/_'), shut = await shutOf(repo)
+    for (const f of ['.husky/_/pre-commit', '.husky/pre-commit']) expect(kind(repo, f, { shut: () => shut }), f).toBe('deny')
+    expect(kind(repo, 'code/run.py', { shut: () => shut })).toBe('allow')
+  })
+
+  it('격리가 막는 자리 가운데 저장소 안의 것은 모두 판정도 막는다', async () => {
+    const repo = made('tools/hooks'), shut = await shutOf(repo)
+    const inside = shut.filter((d) => !/[*?[\]]/.test(d) && d.startsWith(`${repo}${path.sep}`))
+    expect(inside.length).toBeGreaterThan(0)
+    for (const d of inside) expect(kind(repo, path.join(d, 'x'), { shut: () => shut }), d).toBe('deny')
+  })
+
+  it('막는 자리를 받지 못한 대화에는 쓰기 도구를 열지 않는다', () => {
+    const repo = made('.githooks')
+    expect(writesOpen({ rid: 'p', write: 'notes', sandboxed: yes, sandboxUp: yes })).toBe(false)
+    for (const f of ['code/run.py', '.githooks/pre-commit']) expect(kind(repo, f, {}), f).toBe('deny')
+    expect(kind(repo, 'code/run.py', { shut: () => undefined })).toBe('deny')
+  })
+
+  it('무늬로 적힌 자리도 같은 뜻으로 읽는다', () => {
+    const shut = ['/r/keep', '/r/a/[kK][eE][eE][pP]', '/r/b/*/**/lock', '/r/c/?.txt']
+    for (const f of ['/r/keep', '/r/keep/x/y', '/r/a/keep', '/r/a/KeeP/in', '/r/b/x/lock', '/r/b/x/y/z/lock/in', '/r/c/a.txt']) expect(shutAt(shut, f), f).toBe(true)
+    for (const f of ['/r/keeper', '/r/a/keeps', '/r/b/lock', '/r/c/ab.txt', '/r/c/a.txt.bak', '/r/other']) expect(shutAt(shut, f), f).toBe(false)
   })
 })
