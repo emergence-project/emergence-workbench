@@ -29,8 +29,9 @@ code:
 <!-- ko -->
 - 노트를 고치면 대화에 한 줄(파일 · +n −n)이 남고, 그 대화의 「변경사항」 패널에 모입니다. 프로젝트 안의 대화에서는 노트 고침 줄의 「고친 곳 검토 ›」로 변경사항을 그 자리에 펼쳐 검토합니다.
 - **같은 세 패널**(11/30): 모든 대화가 「이 대화」 · 「작업 현황」 · 「변경사항」 세 패널을 갖고, 패널 안만 대화 종류마다 다릅니다.
-  - 작업 현황은 보통 대화가 내 차례(답할 카드) · 작업 설명 · 할 일 · 승인한 계획 · 관리하는 대화 · [백그라운드 일](#/about/agents/background-work), 중앙이 [내 차례 · 작업 설명 · 관리하는 대화](#/about/agents/central-conversation), 토론이 단계와 판정입니다. 관리하는 대화는 그 대화가 연 대화이고, 프로젝트의 주 대화는 제가 연 대화를 여기서 봅니다(12/23). 없는 절은 숨깁니다. 폰처럼 패널을 둘 자리가 없는 폭에서는 대화 머리의 단추가 작업 현황을 시트로 엽니다(12/24).
-  - **작업 설명**(12/24, 명세 127): 그 대화가 직접 하는 일의 목록입니다. 에이전트가 도구 `work_note`로 적고, 앱은 요약을 만들려고 모델을 따로 부르지 않습니다.
+  - 작업 현황은 보통 대화가 내 차례(답할 카드) · 작업 목록 · 할 일 · 승인한 계획 · 관리하는 대화 · [백그라운드 일](#/about/agents/background-work), 중앙이 [내 차례 · 작업 목록 · 관리하는 대화](#/about/agents/central-conversation), 토론이 단계와 판정입니다. 관리하는 대화는 그 대화가 연 대화이고, 프로젝트의 주 대화는 제가 연 대화를 여기서 봅니다(12/23). 없는 절은 숨깁니다. 폰처럼 패널을 둘 자리가 없는 폭에서는 대화 머리의 단추가 작업 현황을 시트로 엽니다(12/24).
+  - **작업 목록**(12/24, 명세 127. 12/25 「작업 설명」에서 이름을 바꿈): 그 대화가 직접 하는 일의 목록입니다. 에이전트가 도구 `work_note`로 적고, 앱은 요약을 만들려고 모델을 따로 부르지 않습니다.
+    - 진행 중인 작업은 모두 보이고, 시작 전 작업은 사용자가 정한 차례의 첫 하나만 보입니다. 나머지 시작 전 작업은 「나머지 n개 ›」에 접고, 펼치면 끝나지 않은 작업이 모두 차례대로 보입니다(12/25). 머리줄의 수는 끝나지 않은 작업 모두입니다.
     - 줄마다 제목 · 단계(시작 전 · 진행 중 · 완료) · 요청 요약 · 지금 하는 일이 있습니다. 줄을 누르면 그 작업이 나온 내 말(원문과 시각) · 바꿀 것 · 완료 조건 · 건드릴 영역 · 둔 곳이 펼쳐집니다. 요약이 맞는지는 사용자가 내 말과 견주어 봅니다. 앱은 뜻을 판정하지 않습니다.
     - 원본은 하나입니다. 명세 · 작업 노트 · 피드백 · PR · 할 일이 있는 작업은 요약과 링크만 두고, 바꿀 것 · 완료 조건 · 건드릴 영역은 그 원본에 둡니다. 명세 · 할 일 · 피드백에서 시작한 대화는 앱이 첫 작업에 그 링크를 채웁니다. 명세 링크는 앱 문서에서 그 글을 엽니다.
     - 머리줄은 최신 검사 넷의 결과입니다. 하나라도 걸리면 「반영 전 n ›」(누르면 까닭), 없으면 「최신 · n분 전 확인」입니다. 앱은 화면을 읽을 때 검사합니다.
@@ -86,16 +87,22 @@ code:
   - 까닭: 피드백 「오른쪽 사이드바의 작업 현황이 제대로 작동하지 않는다 · 관리하는 에이전트의 소개와 진행 단계가 늘 최신이어야 한다」. 작업 현황은 그 대화에서 하는 일만 나타낸다.
   - 다시 볼 때: 사용자가 여기서 뺀 것(대화 없는 피드백 질문, 중앙이 맡기지 않은 대화의 비정상 종료)을 놓치면
   - 출처: 명세 127
-- **작업 설명을 대화 기록에 두고, 에이전트가 `work_note`로 적으며, 앱이 최신 검사 넷으로 「반영 전 n」을 보인다. 차례는 사용자가 정한다.** (2026-12-24)
+- **작업 목록(옛 이름 작업 설명)을 대화 기록에 두고, 에이전트가 `work_note`로 적으며, 앱이 최신 검사 넷으로 「반영 전 n」을 보인다. 차례는 사용자가 정한다.** (2026-12-24)
   - 까닭: 12/3 결정 「대화별 체크리스트」와 12/23 피드백. 요청이 여럿인 대화에서 무엇을 어디까지 했는지가 대화 글에 묻혔다. 버린 안은 셋이다: 앱이 모델을 따로 불러 요약을 만든다(토큰이 들고 에이전트가 아는 것과 어긋난다), 작업 목록을 따로 파일로 둔다(대화와 함께 옮겨지지 않는다), 걸린 것이 생기면 대화를 깨운다(토큰이 든다). 알고 받아들인 것은 둘이다: 에이전트가 말을 잘못 이해한 채 이으면 「최신」으로 보이고, 에이전트가 `work_note`를 한 번도 부르지 않으면 앱은 알림을 붙이지 않는다.
   - 다시 볼 때: 「반영 전」이 오래 남는 대화가 많거나, 도구 호출에 드는 토큰이 부담이 될 때
   - 출처: 명세 127
 
+- **작업 현황의 「작업 설명」을 「작업 목록」으로 부르고, 진행 중인 작업과 다음 시작 전 작업 하나만 보이며 나머지는 접는다.** (2026-12-25)
+  - 까닭: 사용자 결정(12/25). 끝난 작업은 전처럼 「완료한 요청 n ›」에 접는다. 펼친 상태는 기억하지 않는다(「정리 전 n개 더 ›」와 같다).
+  - 다시 볼 때: 다음에 할 일을 둘 이상 늘 보고 싶어 하면
+  - 출처: 12/25 사용자 결정
+
 <!-- en -->
 - Editing a note leaves one line in the conversation (file · +n −n), and the edits gather in that conversation's Changes panel. In a conversation inside a project, "Review edits ›" on a note-edit line opens the changes in place for review.
 - **The same three panels** (11/30): every conversation has This conversation, Work status and Changes; only the contents differ by kind of conversation.
-  - Work status holds, for an ordinary conversation, Your turn (cards to answer), the work description, to-dos, the approved plan, managed conversations and [Background work](#/about/agents/background-work); for Central, [Your turn, the work description and Managed conversations](#/about/agents/central-conversation); for a debate, the steps and verdicts. Managed conversations are those this conversation opened, so a project's main conversation follows the ones it opened here (12/23). A section with nothing in it hides. Where there is no room for the panel, as on a phone, a button in the conversation header opens Work status as a sheet (12/24).
-  - **Work description** (12/24, spec 127): the list of what this conversation does itself. The agent writes it with the `work_note` tool, and the app calls no model to make a summary.
+  - Work status holds, for an ordinary conversation, Your turn (cards to answer), the work list, to-dos, the approved plan, managed conversations and [Background work](#/about/agents/background-work); for Central, [Your turn, the work list and Managed conversations](#/about/agents/central-conversation); for a debate, the steps and verdicts. Managed conversations are those this conversation opened, so a project's main conversation follows the ones it opened here (12/23). A section with nothing in it hides. Where there is no room for the panel, as on a phone, a button in the conversation header opens Work status as a sheet (12/24).
+  - **Work list** (12/24, spec 127; renamed from Work description on 12/25): the list of what this conversation does itself. The agent writes it with the `work_note` tool, and the app calls no model to make a summary.
+    - Every item in progress shows, and of the items not started only the first in the user's order. The other items not started fold under "n more ›"; opening it shows every unfinished item in order (12/25). The count in the header covers every unfinished item.
     - Each row has a title, a stage (Not started, Working, Done), a summary of the request and what it does now. Clicking a row opens the messages it came from (the user's own words and the time), what changes, the done condition, the areas it touches and where the work is. The user compares the summary with their own words; the app does not judge the meaning.
     - There is one source. A work item with a spec, task note, feedback item, pull request or to-do keeps only the summary and the links; what changes, the done condition and the areas stay in that source. When a conversation starts from a spec, a to-do or a feedback item, the app fills that link in the first work item. A spec link opens the document in App docs.
     - The header shows the result of four freshness checks: "n not reflected ›" when any of them finds something (click for the reasons), otherwise "Up to date · checked n min ago". The app checks when the screen is read.
@@ -151,7 +158,12 @@ code:
   - Why: feedback "Work status in the right sidebar does not work properly; the introduction and stage of each managed agent must always be current". Work status shows only the work of that conversation.
   - Revisit when: the user misses what was taken out of it (feedback questions with no conversation, crashes of conversations Central did not hand off)
   - Source: spec 127
-- **The work description is kept in the conversation record, the agent writes it with `work_note`, and the app shows "n not reflected" from four freshness checks. The user sets the order.** (2026-12-24)
+- **The work list (formerly the work description) is kept in the conversation record, the agent writes it with `work_note`, and the app shows "n not reflected" from four freshness checks. The user sets the order.** (2026-12-24)
   - Why: the 12/3 decision "Per-conversation checklist" and the 12/23 feedback. In a conversation with several requests, what was done and how far was buried in the messages. Three options were dropped: the app calls a model to write the summary (it costs tokens and can differ from what the agent knows); the list lives in its own file (it would not travel with the conversation); the app wakes a conversation when a check finds something (it costs tokens). Two things are accepted: when the agent links a message it misunderstood, the row shows as up to date, and when the agent never calls `work_note`, the app appends no list.
   - Revisit when: many conversations stay "not reflected" for long, or the tokens for the tool call become a burden
   - Source: spec 127
+
+- **Work status calls the work description the work list, shows the items in progress and the next item not started, and folds the rest.** (2026-12-25)
+  - Why: user decision (12/25). Finished items still fold under "Finished requests n ›". The open state is not remembered (as with "n more not sorted ›").
+  - Revisit when: the user wants to see more than one next item at all times
+  - Source: 12/25 user decision

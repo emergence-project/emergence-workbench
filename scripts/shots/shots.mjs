@@ -83,15 +83,18 @@ const envLongShot = (en) => {
   return view
 }
 
-/** 작업 현황의 「작업 설명」 예제 (명세 127 PR 2): 진행 중 하나(지금까지 한 말을 모두 이음)와 시작 전 하나. central = 중앙이 직접 하는 일 */
+/** 작업 현황의 「작업 목록」 예제 (명세 127 PR 2): 진행 중 하나(지금까지 한 말을 모두 이음)와 시작 전 여럿 (첫 하나만 보이고 나머지는 「나머지 n개 ›」에 접힌다, 12/25). central = 중앙이 직접 하는 일 */
 const sampleWork = (en, central) => ({ items: central ? [
   { title: en ? 'Split the request and hand it over' : '요청을 나눠 맡기기', stage: 'doing', brief: en ? 'Hand the picture fix and the note tidy-up to two conversations' : '그림 고치기와 노트 다듬기를 두 대화에 맡긴다',
     now: en ? 'Both conversations wait for your answer' : '두 대화가 사용자의 답을 기다리는 중', from: ['new'] },
   { title: en ? 'Report when both finish' : '둘 다 끝나면 알리기', stage: 'todo', brief: en ? 'Three lines on what changed and where' : '무엇을 어디에 바꿨는지 세 줄로 알린다' },
+  { title: en ? 'Check the debate verdict' : '토론 판정 확인하기', stage: 'todo' },
+  { title: en ? 'Close the finished conversations' : '끝난 대화 정리하기', stage: 'todo' },
 ] : [
   { title: en ? 'Rerun the check computation' : '확인 계산 다시 돌리기', stage: 'doing', brief: en ? 'Rerun the Kempe note check and compare it with the note' : '켐페 노트의 확인 계산을 다시 돌려 노트와 맞춰 본다',
     now: en ? 'Waiting for permission to run the command' : '명령을 돌릴 허락을 기다리는 중', done: en ? 'The numbers in section 2 match the rerun' : '2절의 수가 다시 돌린 값과 같다', areas: 'notes/kempe', from: ['new'] },
   { title: en ? 'Tidy the wording of section 2' : '2절 문장 다듬기', stage: 'todo', brief: en ? 'Shorten the derivation after the numbers are confirmed' : '수를 확인한 뒤 유도 설명을 줄인다' },
+  { title: en ? 'Update the figure caption' : '그림 설명 고치기', stage: 'todo' },
 ] })
 
 function run(cmd, args, env = {}) {
@@ -174,7 +177,7 @@ try {
   watchErrors(page)
   const seedWork = async (url, name) => {
     const r = await fetch(`${base}${url}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-lang': options.lang }, body: JSON.stringify(sampleWork(options.lang === 'en', url.includes('agent-central'))) })
-    if (!r.ok) problems.push(`${name}: 작업 설명을 적지 못함 (${r.status})`)
+    if (!r.ok) problems.push(`${name}: 작업 목록을 적지 못함 (${r.status})`)
   }
   let chat = ''
   let done = ''
