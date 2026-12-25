@@ -132,10 +132,27 @@ export const effortsOf = (value: ChatModel, list: ModelChoice[]): ChatEffort[] =
 export const agentSwitch = (a: AgentKind, trust: Settings['trust']): Partial<Settings> => ({ agent: a, model: a === 'claude-code' ? CLAUDE_START_MODEL : 'default', effort: 'medium', ...(a !== 'claude-code' && trust === 'plan' && { trust: 'ask' as const }) })
 
 /** 새 대화의 처음 값이 쓰는 설정 (대화가 도는 컴퓨터의 값): 에이전트 상한(per)과 대화 종류별 값(kinds) */
-export function useStartKinds(): Pick<AgentSettings, 'per' | 'kinds'> | undefined {
+export function useStartKinds(): Pick<AgentSettings, 'per' | 'kinds' | 'free'> | undefined {
   const s = useAgentPrefs()
   const theirs = s?.place?.theirs
-  return theirs ? { per: theirs.per, kinds: theirs.kinds ?? s.kinds } : s
+  return theirs ? { per: theirs.per, kinds: theirs.kinds ?? s.kinds, ...(theirs.kinds ? theirs.free && { free: theirs.free } : s.free && { free: s.free }) } : s
+}
+/**
+ * 새 대화가 OS 격리 안에서 돌 것을 아는가 (명세 138): 그 종류의 격리가 켜져 있고 띄울 수 있는 Claude 대화만 안다.
+ * 모르면(Codex는 열어 봐야 안다, 「이 맥」에서 도는데 받은 값이 서버의 것) undefined: 입력란은 「묻기」도 보인다
+ */
+export function startIsolated(s: Pick<AgentSettings, 'isolation' | 'place'> | undefined, kind: ConvKind, agent: string, here: boolean): true | undefined {
+  if (!s?.isolation || !isClaude(agent) || (here && !!s.place)) return undefined
+  return s.isolation.ready && s.isolation.kinds[kind] === 'on' ? true : undefined
+}
+/**
+ * 열린 대화가 OS 격리 안에서 도는 것을 아는가: 세션을 연 적이 있으면 그때 적힌 값(chat.isolated)이고,
+ * 아직 없으면(만든 직후, 이 칸이 생기기 전에 만든 대화) 새 대화와 같은 판정을 쓴다. 메뉴가 넷으로 보이다가 한 번 돈 뒤 셋으로 줄지 않게.
+ * 어디서 도는지 모르면(서버가 따로 있음) 모르는 것으로 본다: 입력란은 「묻기」도 보인다
+ */
+export function chatIsolated(chat: KindChat & { agent: string; isolated?: boolean }, s: Pick<AgentSettings, 'isolation' | 'place'> | undefined): true | undefined {
+  if (chat.isolated !== undefined) return chat.isolated || undefined
+  return startIsolated(s, convKindOf(chat), chat.agent, true)
 }
 /** 새 대화에서 사용자가 손댄 칸 (12/1): 이것만 보낸다 */
 export type Picked = Partial<Pick<Settings, 'trust' | 'model' | 'effort'>>
@@ -161,10 +178,11 @@ export function useChatSettings(kind: ConvKind, here = false, first?: AgentKind)
   // Codex · Gemini는 「기본 모델」 대신 그 에이전트가 지금 쓰는 모델을 보인다 (11/20). 보내지는 않는다
   const models = useModels(agent)
   const resolved = models.find((m) => m.value === 'default')?.resolved
-  const ks = start && kindStart(start, kind, agent)
+  const ks = start && kindStart(start, kind, agent, kind === 'app' ? APP_RID : undefined)
   const claude = isClaude(agent)
+  const isolated = startIsolated(mine, kind, agent, here)
   const shown: Settings = {
-    agent,
+    agent, ...(isolated && { isolated }),
     trust: picked.trust ?? ks?.trust ?? (claude ? 'auto' : 'ask'),
     model: picked.model ?? (claude ? ks?.model ?? CLAUDE_START_MODEL : resolved && models.some((m) => m.value === resolved) ? resolved : 'default'),
     effort: picked.effort ?? ks?.effort ?? 'medium',
