@@ -177,6 +177,9 @@ export function TexMissingAsk(props: { message: string; use?: string; onRetry?()
   return <TexMissingAskAt key={missingTexFiles(props.message).join(',')} {...props} />
 }
 
+/** 원고 컴파일이 쓴 서식의 쓰는 곳 (texTools.ts texUses의 key). 자기 머리가 있는 원고는 서식을 쓰지 않아 없다 */
+export const templateUse = (r: { template?: string } | null): string | undefined => (r?.template ? `template:${r.template}` : undefined)
+
 /** 한 번에 물을 쓰는 곳: 오류의 누락 파일 하나라도 그 쓰는 곳의 누락에 들고, 그 쓰는 곳에 빠진 패키지가 있을 때 */
 export function wholeUseOf(s: TexStatus | undefined, use: string | undefined, files: string[]): TexStatus['uses'][number] | null {
   const u = use ? s?.uses.find((x) => x.key === use) : undefined

@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { qk } from './queries'
 import { ConceptNoteView, useKnowledge } from './ConceptNotes'
 import { MissingConcept } from './MissingConcept'
+import { topicAddress, topicOf } from './topicOf'
 import { KnowledgeHome } from './KnowledgeHome'
 import { Editor, type EditorHandle } from './Editor'
 import { KnowledgeMap, STATUS_NAME } from './KnowledgeMap'
@@ -213,7 +214,7 @@ export function LibraryPage({ info, topic, rightOpen = true, layout, onLayout, o
   const topics = data?.topics ?? []
   // 주소의 topic은 주제 key, 또는 개념노트 id (사이드바는 색인에서 id로 연다)
   // 없는 이름의 링크는 그 이름 그대로 온다: 다른 이름으로 맞는 주제가 있으면 그것을, 없으면 「아직 없는 노트」 화면 (11/30)
-  const sel = topic ? topics.find((t) => t.key === topic) ?? topics.find((t) => t.concept?.id === topic) ?? topics.find((t) => t.names.includes(topicKey(topic))) : undefined
+  const sel = topic ? topicOf(topic, topics, info?.notes ?? []) : undefined
 
   if (!info?.path) return <NoLibrary loading={!info} />
   if (!topic) return <KnowledgeHome info={info} rightOpen={rightOpen} layout={layout} onLayout={onLayout} onChanged={onChanged} onSaved={onSaved} />
@@ -260,7 +261,7 @@ function followLink(e: React.MouseEvent, topics: KnowledgeTopic[]) {
   if (!target) return
   const k = topicKey(target)
   const hit = topics.find((x) => x.names.includes(k))
-  go({ page: 'library', topic: hit ? hit.key : target })
+  go({ page: 'library', topic: hit ? topicAddress(hit) : target })
 }
 
 /** Study·Topic Review 원문 (읽기만, Obsidian처럼 그린다) */

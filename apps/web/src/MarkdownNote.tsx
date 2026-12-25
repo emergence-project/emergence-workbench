@@ -1,9 +1,9 @@
 import { labelOther, type EditBlocks, type OtherBlocks } from './BlockMenu'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useMemo, useRef } from 'react'
 import type { EditView } from './NoteToolbar'
 import { publishToc } from './noteScreen'
 import { useCitesInView } from './NoteCites'
-import { headingTitle } from './pageToc'
+import { headingTitle, scrollParent } from './pageToc'
 import { docsApi, type ResearchApi } from './api'
 import { ConceptEditor } from './ConceptEditor'
 import { COMMON_COMMANDS, type Command } from './conceptCommands'
@@ -20,6 +20,7 @@ import { useOutputs } from './outputsView'
 import { goNewTab } from './workspaceTabs'
 import { NoteAsk, type CommentTarget, type TextFound } from './Comments'
 import { askConfirm } from './askText'
+import { readingAt } from './recordMarks'
 import { t } from './i18n'
 import { findBlock, frontMatterEnd } from '@rw/core'
 import { NoteHistoryBody, openBlockHistory, pickedFor, useNoteHistory } from './NoteHistory'
@@ -90,7 +91,7 @@ function followOutput(rid: string, e: React.MouseEvent | React.KeyboardEvent): b
  * editing은 바깥이 가진다 (노트 머리줄의 고치기).
  * view·onDraft를 주면 노트 머리줄이 보기를 바꾸고 고칠 때마다 파일 전체를 받아 저절로 저장한다 (10/5 노트 머리줄 "편집 완료").
  */
-export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCancel, empty, head, footer, cites, file, target, view, onDraft, onBlock, tocOwner, found }: {
+export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCancel, empty, head, footer, cites, file, target, view, onDraft, onBlock, tocOwner, found, reading, at, replace }: {
   rid: string; text: string; rapi: ResearchApi; kind: 'note' | 'aux'; editing: boolean
   /** 글을 골라 남기는 질문의 대상 (Comments.tsx) */
   target?: CommentTarget | null
@@ -113,6 +114,12 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
   tocOwner?: string | null
   /** 본문 찾기로 연 줄 (읽기 화면에서 그 자리로 내려 찾는 말을 잠깐 칠한다) */
   found?: TextFound
+  /** 지금 읽는 자리(본문의 글자 위치)를 묻는 함수를 받을 곳. 고치기를 누를 때 부른다 */
+  reading?: React.RefObject<() => number>
+  /** 편집기를 열 자리 (reading이 준 값) */
+  at?: number
+  /** 바깥에서 바뀐 본문(머리말을 뺀 글)을 열린 편집기에 넣는 함수를 받을 곳 */
+  replace?: React.RefObject<((body: string) => void) | null>
 }) {
   const start = frontMatterEnd(text)
   const body = text.slice(start)
@@ -138,6 +145,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
     return next === null ? null : full.slice(0, at) + next
   }))
   const scroller = useRef<HTMLDivElement>(null)
+  useImperativeHandle(reading, () => () => readingAt(scroller.current, scroller.current?.querySelector<HTMLElement>('.md-note-body') ?? null, text, start), [text, start])
   useNoteSections(scroller, editing ? null : tocOwner ?? null, body)
   // 본문에 지금 보이는 인용을 「인용한 논문」 목록에 알린다 (파란 점)
   const citesActive = !!cites && !!tocOwner
@@ -155,7 +163,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
       <div className="md-note-editing" onClick={(e) => { if (!followEmbed(e, openRef)) followOutput(rid, e) }} onKeyDown={(e) => { followOutput(rid, e) }}>
         {head}
         {citeList}
-        <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start}><ConceptEditor initial={body} options={options} notePreview asset={asset} rid={rid} doc={file} editView={view ?? 'live'}
+        <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start}><ConceptEditor initial={body} options={options} notePreview asset={asset} rid={rid} doc={file} at={at} replace={replace} editView={view ?? 'live'}
           commands={kind === 'note' ? RESEARCH_NOTE_COMMANDS : AUX_NOTE_COMMANDS}
           label={t('노트 본문', 'Note body')}
           hint={kind === 'note' ? t('## 제목으로 절을 나눕니다. "/"로 틀과 수식을 넣을 수 있습니다.', 'Split sections with ## headings. Type "/" to insert outlines and math.') : t('주장 하나를 적습니다. "/"로 틀과 수식을 넣을 수 있습니다.', 'Write one claim. Type "/" to insert outlines and math.')}
@@ -186,26 +194,31 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
 
 /**
  * 읽는 본문의 절(h2·h3)을 왼쪽 사이드바 맨 아래 목차에 알린다 (10/5 시안 "절 목차": 스크롤을 따라 지금 절 표시, 누르면 그 절로).
- * owner가 null이면(다른 칸·탭) 알리지 않는다. 작업 보고서도 같은 목차를 쓴다(heads: 절 제목을 고르는 선택자, 제목의 offsetParent는 scroller)
+ * owner가 null이면(다른 칸·탭) 알리지 않는다. 작업 보고서도 같은 목차를 쓴다(heads: 절 제목을 고르는 선택자).
+ * 스크롤하는 칸은 scroller나 그 안의 칸이다(개념노트는 정보 칸을 열면 본문 칸이 스크롤한다)
  */
 export function useNoteSections(scroller: React.RefObject<HTMLDivElement | null>, owner: string | null, body: string, heads$ = '.md-note-body h2, .md-note-body h3') {
   useEffect(() => {
     const el = scroller.current
     if (!owner || !el) return
     let heads: HTMLElement[] = []
-    const jump = (i: number) => { const h = heads[i]; if (h) el.scrollTo({ top: h.offsetTop - 8, behavior: 'smooth' }) }
+    const boxOf = (h: HTMLElement) => scrollParent(h, el)
+    const topOf = (h: HTMLElement, box: HTMLElement) => h.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop
+    const jump = (i: number) => { const h = heads[i], box = h && boxOf(h); if (h && box) box.scrollTo({ top: topOf(h, box) - 8, behavior: 'smooth' }) }
     const update = () => {
       heads = [...el.querySelectorAll<HTMLElement>(heads$)]
-      const y = el.scrollTop + 24
+      const box = heads[0] ? boxOf(heads[0]) : null
       let current = heads.length ? 0 : -1
-      heads.forEach((h, i) => { if (h.offsetTop <= y) current = i })
-      if (el.scrollTop + el.clientHeight >= el.scrollHeight - 4 && heads.length) current = heads.length - 1
+      if (box) {
+        heads.forEach((h, i) => { if (topOf(h, box) <= box.scrollTop + 24) current = i })
+        if (box.scrollTop > 0 && box.scrollTop + box.clientHeight >= box.scrollHeight - 4) current = heads.length - 1
+      }
       publishToc({ owner, current, jump, sections: heads.map((h) => ({ title: headingTitle(h), level: h.tagName === 'H2' ? 2 : 3 })) }, owner)
     }
     // 수식·그림이 늦게 그려져 높이가 바뀌므로 잠깐 뒤에도 다시 잰다
     const t = window.setTimeout(update, 300)
     update()
-    el.addEventListener('scroll', update, { passive: true })
-    return () => { window.clearTimeout(t); el.removeEventListener('scroll', update); publishToc(null, owner) }
+    el.addEventListener('scroll', update, { capture: true, passive: true })
+    return () => { window.clearTimeout(t); el.removeEventListener('scroll', update, { capture: true }); publishToc(null, owner) }
   }, [scroller, owner, body, heads$])
 }

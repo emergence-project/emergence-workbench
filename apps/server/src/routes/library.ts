@@ -9,6 +9,7 @@ import { isLatexSafePath } from '../fsutil.js'
 import { listLibraryPreambles } from '../library.js'
 import { contentTypeOf, listMaterials } from '../materials.js'
 import { libraryBibEntries } from '../papers.js'
+import { nameOwner } from '../conceptNames.js'
 import { createConcept, createPaper, findStudyAsset, libraryNoteFile, readLibraryNote, readStudy, writeLibraryNote } from '../libraryNotes.js'
 import { WorkbenchError, ConflictError } from '../workbench.js'
 import { setProjectConcept } from '../projectConcepts.js'
@@ -84,10 +85,12 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
     if (!fs.existsSync(file)) return reply.status(404).send({ error: t('아직 컴파일하지 않음', 'Not compiled yet') })
     return reply.type('application/pdf').header('cache-control', 'no-store').send(fs.createReadStream(file))
   })
-  /** 새 개념노트 (기본 양식의 Markdown, format: 'tex'면 옛 LaTeX). study를 주면 그 Study 노트 원문을 재료로 붙인다 */
+  /** 새 개념노트 (기본 양식의 Markdown, format: 'tex'면 옛 LaTeX). study를 주면 그 Study 노트 원문을 재료로 붙인다. 재료가 없으면 같은 이름의 노트를 또 만들지 않는다: 개념 하나에 노트 하나 (라이브러리 규칙 3) */
   app.post('/api/library/concepts', replies(C.ConceptCreated), async (req): Promise<C.ConceptCreated> => {
     const b = parseBody(C.NewConceptBody, req.body)
     const st = typeof b.study === 'string' ? { path: b.study, ...readStudy(registry.studyPath, b.study) } : undefined
+    const index = !st && b.format !== 'tex' && b.title?.trim() ? ctx.conceptIndex() : null, hit = index && nameOwner(index, b.title!.replace(/\s+/g, ' ').trim())
+    if (hit) return { id: hit.id, existed: true }
     return createConcept(registry.libraryPath, { title: typeof b.title === 'string' && b.title.trim() ? b.title : st?.title ?? '', study: st && { path: st.path, text: st.text }, format: b.format === 'tex' ? 'tex' : 'md' })
   })
   /** 새 문헌노트 — 프로젝트 bib의 항목에서, 없으면 공유 라이브러리 references.bib에서 (12/12 시안 3판: 문헌 라이브러리에서 만든다). 이미 있으면 그대로 */

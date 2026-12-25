@@ -6,14 +6,15 @@ import { Decoration, EditorView, highlightActiveLine, keymap, lineNumbers, type 
 import { tags } from '@lezer/highlight'
 import { parseBlock } from '@rw/core'
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
+import { replaceSpec } from './editorReplace'
 import { keepLineBreaks } from './lineBreaks'
 import { t, plural } from './i18n'
 
 export interface EditorHandle {
   /** 줄들을 노랗게 표시하고 그 줄로 스크롤한다 (PDF → 원고 이동) */
   revealLines(from: number, to: number): void
-  /** 내용을 바꾼다. 달라진 부분만 바꿔 커서와 스크롤을 지킨다 */
-  replaceContent(content: string): void
+  /** 내용을 바꾼다. 달라진 부분만 바꿔 커서와 스크롤을 지킨다. outside면 바깥에서 바뀐 것이라 되돌리기에 넣지 않는다 */
+  replaceContent(content: string, outside?: boolean): void
   /** 끌어 고른 글과 그 줄 (고른 것이 없으면 null) */
   selection(): { from: number; to: number; start: number; end: number; text: string } | null
 }
@@ -201,19 +202,12 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
       programmatic.current = false
       v.focus()
     },
-    replaceContent(raw) {
+    replaceContent(raw, outside) {
       const v = view.current
-      if (!v) return
-      // 편집기 안은 \n 하나 (꺼낼 때 keepLineBreaks가 원래 줄바꿈으로 되돌린다)
-      const content = raw.replace(/\r\n?/g, '\n')
-      const old = v.state.doc.toString()
-      if (old === content) return
-      let start = 0
-      while (start < old.length && start < content.length && old[start] === content[start]) start++
-      let endOld = old.length, endNew = content.length
-      while (endOld > start && endNew > start && old[endOld - 1] === content[endNew - 1]) { endOld--; endNew-- }
+      const change = v && replaceSpec(v.state, raw, outside)
+      if (!v || !change) return
       programmatic.current = true
-      v.dispatch({ changes: { from: start, to: endOld, insert: content.slice(start, endNew) } })
+      v.dispatch(change)
       programmatic.current = false
       foldHeader(v)
     },
