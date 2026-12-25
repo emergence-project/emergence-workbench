@@ -21,7 +21,7 @@ import { z } from 'zod'
 import type { CentralPull, CentralTidy, TidyResult, TidyRow, TidyStop, TidyWhy } from '@rw/core/contract/centralTidy'
 import { appFolderTouch, fold } from './agentAppTree.js'
 import { isInside } from './fsutil.js'
-import { git, GIT_TIMEOUT } from './git.js'
+import { git, GIT_TIMEOUT, gitlinksIn } from './git.js'
 import type { RepoGh } from './repoStatus.js'
 import { workFolderOf } from './workFolder.js'
 
@@ -170,7 +170,9 @@ async function inspect(d: TidyDeps, r: Root, w: Listed, all: readonly Listed[]):
   if (other.length) { why.push('ignored-files'); row.ignoredOther = some(other) }
   if (holdsGit(regen.map((x) => path.join(at, x)))) why.push('holds-git')
   const flags = await scan(at, ['ls-files', '-v'])
-  if (flags === undefined || /^[a-zS] /m.test(flags)) why.push('hidden-changes')
+  // status는 하위 저장소 안의 고침을 보지 않는다 (git.ts stayOut): 받아 둔 하위 저장소가 있으면 지우지 않는다
+  const listed = await scan(at, ['ls-files', '-s', '-z'])
+  if (flags === undefined || /^[a-zS] /m.test(flags) || listed === undefined || gitlinksIn(listed).some((p) => fs.existsSync(path.join(at, p, '.git')))) why.push('hidden-changes')
   // 올라갔고 합쳐졌는가
   if (!r.base) why.push('no-default')
   else if (await read(at, ['merge-base', '--is-ancestor', head, r.base]).then(() => true, () => false)) row.how = 'in-default'

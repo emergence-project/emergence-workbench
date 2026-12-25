@@ -105,6 +105,18 @@ describe('지우지 않는 경우: 하나라도 맞지 않으면 그대로 두�
     write(b, 'README.md', '가린 고침')
     await refused('hidden-b', b, 'hidden-changes')
   })
+  it('받아 둔 하위 저장소가 있으면 지우지 않는다: 그 안의 고침은 보지 않는다 (git.ts stayOut)', async () => {
+    const seed = path.join(w.base, 'seed'), inner = path.join(w.base, 'inner')
+    execFileSync('git', ['init', '-q', inner], { env: { ...process.env, ...ENV } })
+    const sha = commit(inner, 'f')
+    g(seed, 'update-index', '--add', '--cacheinfo', `160000,${sha},in`); g(seed, 'commit', '-q', '-m', 'in'); g(seed, 'push', '-q', 'origin', 'main'); g(w.work, 'fetch', '-q')
+    const a = wt('holds-inner'), b = wt('empty-inner')
+    execFileSync('git', ['clone', '-q', inner, path.join(a, 'in')], { env: { ...process.env, ...ENV } })
+    write(a, 'in/f', '고침')
+    await refused('holds-inner', a, 'hidden-changes')
+    expect((await row('empty-inner')).why).toBeUndefined()
+    expect(fs.existsSync(b)).toBe(true)
+  })
   it('안 올라감: 이 컴퓨터에만 있는 커밋 (PR 없음)', async () => {
     const a = wt('local-only')
     commit(a, 'a.txt')
