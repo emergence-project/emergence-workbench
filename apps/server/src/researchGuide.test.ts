@@ -110,6 +110,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
   })
 
   // 줄이기 전(d730074f)의 코드에서 뽑은 해시. 중앙 · 토론 · 앱 개발의 글을 뜻하고 바꿨으면 새 값으로 고친다
+  // first: #1598이 고위험 목록에 앱 문서 파일을 더해 중앙의 첫 안내가 바뀜 (12/25)
   it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
     const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
     const each = [true, false].flatMap((boxed) => (['read', 'notes'] as const).map((write) => ({ boxed, write, guide: 'G' })))
@@ -121,7 +122,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       first: hash([centralBrief(true, true), centralBrief(false, false)]),
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
-      central: '0dc9a30aed23110a', debate: 'a5ed627e2ff05984', app: 'c2447ca71ffe8176', first: '4bef4049eabce627',
+      central: '0dc9a30aed23110a', debate: 'a5ed627e2ff05984', app: 'c2447ca71ffe8176', first: 'dff93f1f62eb6435',
       mcpCentral: 'f8f8a6afc8c19398', mcpApp: '072c6d9e1b9272b2', mcpDebate: '9a5ca12ac089d90b', safety: '9dad36a0b88a06cc',
     })
   })
