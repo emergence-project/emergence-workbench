@@ -27,6 +27,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
   - 반영이 끝난 피드백과 완료 조건을 통과한 작업은 그 아래 옅은 **확인만** 줄로 하나씩 이어지고, 줄마다 승인합니다. 「확인만 모두 승인」은 확인 창 없이 한꺼번에 승인합니다.
   - 맨 위 수 줄은 「결정 n · 확인 n」이고, 「차례」 탭의 수는 결정 필요만 셉니다. 이 수는 맥 상단바 알림 종의 답할 것 수와 같습니다([알림 종과 배너](#/about/f-common/notices)).
 - **프로젝트** 탭은 프로젝트 목록(「내 차례」 수와 노트 상태 수) → 프로젝트 안(주제 · 기록 · 지시) → 주제의 노트 목록이고, 노트를 누르면 읽기 화면으로 열립니다. 폰의 노트 화면에는 수정 · 컴파일이 없고(본문도 눌러서 고쳐지지 않습니다), 코멘트는 남깁니다.
+- 폰 폭에서는 작은 단추(상단바 · 카드의 답하기 · 완료 · 더 보기 · 별 · 「더 보기」 · 할 일 완료 칸)가 보이는 것보다 넓게 눌립니다. 이웃 단추를 덮지 않는 만큼만 넓힙니다.
 - 아래에서 올라온 시트는 바깥 · × · 뒤로 가기 · Esc로 닫힙니다. 카드의 「질문」으로 열면 의견 종류가 질문으로 골라져 있습니다. 자동 처리를 켰으면 종류 없이 대화에 바로 묻습니다(12/23).
 - **대화** 탭은 메신저처럼 대화 목록이 먼저이고, 줄을 누르면 맥과 같은 대화가 이어지며, 새 대화는 시트에서 씁니다.
 - **＋ 메모**는 프로젝트 기록(메모 · 할 일 · 질문)을 남기고, 지금 보는 프로젝트가 먼저 골라져 있습니다(끝난 프로젝트여도). 읽는 화면에서는 오른쪽 아래에 떠 있고, 「차례」에서는 맨 위 수 줄에 있습니다. 저장하지 않고 닫은 메모는 다시 열면 남아 있습니다. 승인 · 판정 단추가 있는 화면(작업 문서 · 수정 검토 · 흐름)과 입력란이 있는 화면(대화 · 기록)에는 띄우지 않습니다.
@@ -82,6 +83,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
   - Feedback that has shipped and tasks that passed their done conditions follow below as faint **Review only** rows, approved one by one. "Approve all review-only" approves them all at once without a confirm dialog.
   - The count row at the top reads "Decide n · Review n", and the count on the Turn tab counts only what needs a decision. It equals the number of things to answer in the Mac's notice bell ([Notice bell and banners](#/about/f-common/notices)).
 - The **Projects** tab goes project list (Your turn counts and note status counts) → inside a project (topics · records · tasks) → a topic's note list, and a note opens in the reading view. The phone's note screen has no edit or compile (tapping the text does not edit it either); comments still work.
+- At phone width small buttons (the top bar, Reply · Done · More and the star on cards, "more" links, the to-do check box) respond in a wider area than they look. The area never covers a neighbouring button.
 - A sheet from the bottom closes by tapping outside, ×, going back or Esc. Opened with a card's Question button, the kind of answer starts on Question. With auto handling on, the user asks right in the conversation without a kind (12/23).
 - The **Chats** tab lists conversations first, like a messenger; a row continues the same conversation as on the Mac, and a new conversation is written in a sheet.
 - **＋ Memo** leaves a project record (memo · to-do · question), with the project the user is looking at chosen first (even a finished one). A memo closed without saving is still there when the sheet opens again. It floats at the bottom right on reading screens and sits in the count row on Turn. It does not float on screens with approve or verdict buttons (task document, edit review, Flow) or with their own input (conversations, records).
