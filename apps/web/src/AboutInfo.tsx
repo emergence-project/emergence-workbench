@@ -54,7 +54,7 @@ export function AboutInfo({ part, at, onHistory }: { part: AboutPart; at: number
       {/* 새 양식 절의 의도가 초안인지 (12/7 사용자 결정: 사이드바와 본문 「의도」 제목 옆) */}
       {sec.card?.intentDraft !== undefined && (
         <InfoFacts label={t('새 양식', 'New format')} ui="새 양식 정보" rows={[
-          ['의도', t('의도', 'Intent'), sec.card.intentDraft ? t('초안 · 사용자가 확정하기 전', 'Draft · not yet confirmed by the user') : t('사용자가 확정함', 'Confirmed by the user')],
+          ['의도', t('의도', 'Intent'), sec.card.intentDraft ? t('초안 · 사용자가 승인하기 전', 'Draft · not yet approved by the user') : t('사용자가 승인함', 'Approved by the user')],
         ]} />
       )}
       {(sec.code?.length || sec.mcp?.length || sec.port) && (

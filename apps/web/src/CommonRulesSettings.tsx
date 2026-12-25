@@ -21,7 +21,7 @@ import { SecHead } from './parts/PageHead'
 const TEMPLATE = t('# 연구 공통 규칙\n\n## 시작할 때\n\n## 내용\n\n## 고칠 때\n\n## 기록을 두는 곳\n\n## 말\n', '# Common research rules\n\n## When you start\n\n## Content\n\n## When you edit\n\n## Where records go\n\n## Language\n')
 
 const STATE: Record<string, [BlockStatus, string]> = {
-  accepted: ['solved', t('확정', 'Accepted')],
+  accepted: ['solved', t('승인함', 'Approved')],
   'in-review': ['blocked', t('검토 중', 'In review')],
   draft: ['in-progress', t('초안', 'Draft')],
 }
@@ -89,7 +89,7 @@ export function CommonRulesSettings({ onSaved }: { onSaved(message: string): voi
       </SecHead>
       {!view && <p className="muted">{error ? (error as Error).message : t('불러오는 중…', 'Loading…')}</p>}
       {view && draft !== null && <>
-        <p className="set-desc"><code>{view.file}</code> {t('원문 (Markdown). 저장하면 상태를 확정으로 적고, 이 파일 하나만 개인 저장소에 올립니다.', 'source (Markdown). Saving marks the rules accepted and pushes only this file to your personal repository.')}</p>
+        <p className="set-desc"><code>{view.file}</code> {t('원문 (Markdown). 저장하면 상태를 승인함으로 적고, 이 파일 하나만 개인 저장소에 올립니다.', 'source (Markdown). Saving marks the rules approved and pushes only this file to your personal repository.')}</p>
         {stale && <p className="cr-stale" data-ui="공통 규칙 바뀜">{t('그새 규칙 파일이 바뀌었습니다. ', 'The rules file changed in the meantime. ')}<TextButton onClick={() => void reload()}>{t('다시 읽기', 'Reload')}</TextButton></p>}
         <textarea className="tex-code cr-edit" data-ui="공통 규칙 원문" rows={Math.min(32, Math.max(12, draft.split('\n').length + 1))} value={draft} spellCheck={false} autoFocus onChange={(e) => setDraft(e.target.value)} />
       </>}

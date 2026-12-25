@@ -37,7 +37,7 @@ mcp: [rules, guide_propose]
 - 프로젝트 대화는 그 프로젝트의 지침 파일만, 중앙 대화는 공통 규칙만 제안합니다. 잠긴 지침의 카드에는 「잠긴 지침」이 보이고, 승인하면 그 한 번만 들어가고 잠금은 남습니다.
 - 잠금은 아직 셸 명령과 앱 밖 에이전트의 쓰기를 미리 막지 못합니다. 바뀐 것은 `agent:check`가 알립니다.
 - 공통 규칙은 설정 › 에이전트 › 공통 규칙에서 고칩니다. 지침 파일 목록의 「공통 규칙」 줄이 그리로 갑니다.
-- 지식 라이브러리(에이전트가 쓰는 이름 `_library`)는 프로젝트가 아닙니다. 그래도 지식 화면의 대화가 규칙 · 현황을 물으면(`rules` · `project_status`), 라이브러리 폴더의 `AGENTS.md` · `CLAUDE.md`와 짧은 현황(무엇인지 · 쓸 도구 · 답할 질문과 지시)으로 답합니다(12/2).
+- 지식 라이브러리(에이전트가 쓰는 이름 `_library`)는 프로젝트가 아닙니다. 그래도 지식 화면의 대화가 규칙 · 현황을 물으면(`rules` · `project_status`), 라이브러리 폴더의 `AGENTS.md` · `CLAUDE.md`와 짧은 현황(무엇인지 · 쓸 도구 · 답할 질문과 지시 · 끝나지 않은 라이브러리 작업의 수)으로 답합니다(12/2).
 ### 목적
 - 에이전트가 무엇을 읽고 일하는지 사용자가 같은 글로 확인하고, 그 자리에서 고치고 싶습니다.
 ### 의도
@@ -83,7 +83,7 @@ mcp: [rules, guide_propose]
 - A project's conversation proposes only that project's guidance files, and Central proposes only the common rules. The card of a locked file says "Locked guidance"; approval writes that one time only, and the lock stays.
 - The lock does not yet stop writes by shell commands or by agents outside the app beforehand. `agent:check` reports such changes.
 - The common rules are edited in Settings › Agents › Common rules. The "Common rules" row in the guidance file list goes there.
-- The knowledge library (agents call it `_library`) is not a project. But when a conversation on the knowledge screen asks for rules or status (`rules` · `project_status`), the app answers with the library folder's `AGENTS.md` · `CLAUDE.md` and a short status (what it is, which tools to use, questions and instructions to answer) (12/2).
+- The knowledge library (agents call it `_library`) is not a project. But when a conversation on the knowledge screen asks for rules or status (`rules` · `project_status`), the app answers with the library folder's `AGENTS.md` · `CLAUDE.md` and a short status (what it is, which tools to use, questions and instructions to answer, the number of unfinished library tasks) (12/2).
 ### Purpose
 - The user wants to check, in the same text, what agents read before they work, and to edit it right there.
 ### Intent

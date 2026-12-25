@@ -42,7 +42,7 @@ export function statusFace(s: TaskStatus, delivery?: OpinionDelivery): { dot: Do
     case 'recheck': return { dot: 'blocked', name: CLAIM_STATE.recheck.name }
     case 'judge': return { dot: 'blocked', name: CLAIM_STATE.judge.name }
     case 'undelivered': return { dot: delivery === 'waiting' ? 'in-progress' : 'blocked', name: CLAIM_STATE[delivery === 'waiting' ? 'sending' : 'undelivered'].name }
-    case 'confirm': return { dot: 'blocked', name: t('끝낼 조건 확인 대기', 'Awaiting end-condition check') }
+    case 'confirm': return { dot: 'blocked', name: t('완료 조건 확인 대기', 'Awaiting done-condition check') }
     case 'agent': return { dot: 'in-progress', name: s.note === 'rereport' ? t('에이전트 차례 · 재보고 대기', 'Agent\'s turn · awaiting new report') : t('에이전트 차례 · 첫 보고 대기', 'Agent\'s turn · awaiting first report') }
     case 'held': return { dot: 'stopped', name: s.note === 'all-discarded' ? t('모두 폐기됨', 'All dropped') : t('멈춘 주장 있음', 'Has paused claims') }
     case 'done': return { dot: 'solved', name: t('완료', 'Done') }
@@ -53,7 +53,7 @@ const closedKind = (note: TaskStatus['note']) => (note === 'pause' || note === '
 /** 「내 차례」의 사유: 「재확인 필요 · 판정 대기 2」. 보내는 중인 의견은 뺀다 */
 export function turnReasons(s: TaskStatus, delivery?: OpinionDelivery): string[] {
   return s.reasons.filter((r) => !(r.kind === 'undelivered' && delivery === 'waiting')).map((r) => {
-    const name = r.kind === 'plan-confirm' ? t('1절 확인', 'Confirm section 1') : r.kind === 'end-confirm' ? t('끝낼 조건 확인', 'Check the end condition') : CLAIM_STATE[r.kind].name
+    const name = r.kind === 'plan-confirm' ? t('1절 확인', 'Confirm section 1') : r.kind === 'end-confirm' ? t('완료 조건 확인', 'Check the done condition') : CLAIM_STATE[r.kind].name
     return r.count > 1 ? `${name} ${r.count}` : name
   })
 }

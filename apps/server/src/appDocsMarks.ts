@@ -1,0 +1,68 @@
+/**
+ * 완료의 확인에서 사용자가 누른 것과 확인 대화의 결과를 글과 PR에 어떻게 적는지 (명세 133 PR 2c). 고위험: 저절로 합치는 길의 한쪽이다.
+ * 쓰는 길(PR · 합치기)은 appDocsWrite.ts이고, 여기서는 적을 글과 기록만 만든다.
+ * - 「확인함」은 앱이 연 PR의 설명에 조건의 글의 해시와 함께 적어야 센다. 그래서 맡은 대화의 브랜치에 더하지 않고 늘 앱의 PR로 보낸다
+ * - 조건은 번호와 해시로 고른다: 화면을 본 뒤 조건의 글이 바뀌었으면 적지 않는다
+ */
+import { conditionIn, confirmCondition, reopenedPath, rejectCondition, reopenSpec, repickCondition, withdrawn, type ConditionPick, type Pressed, type Reviewed } from '@rw/core'
+import type { AppDocWriteBody } from '@rw/core/contract/appDocs'
+import type { z } from 'zod'
+import type { DocNow } from './appDocs.js'
+import { quoted, type Did, type Job, type Note } from './appDocsJob.js'
+import { t } from './i18n.js'
+import { WorkbenchError } from './workbench.js'
+
+export type MarkBody = Extract<AppDocWriteBody, { op: 'confirm' | 'reject' | 'repick' | 'reopen' }>
+export const isMark = (b: { op: string }): b is MarkBody => ['confirm', 'reject', 'repick', 'reopen'].includes(b.op)
+export interface MarkStep { did: Did; line: string; permit: string; notes: z.infer<typeof Note>[]; pressed: Record<string, Pressed | null>; opened: string | null }
+
+/** 아직 받지 못한 글에서 누른 것과 옮길 자리: 합쳐지기 전에도 화면의 수가 바로 맞게. 막힌 일에서 누른 것은 얹지 않는다: 합쳐지지 않을 수 있는 확인으로 완료를 보이지 않게 */
+export function marksOn(jobs: readonly Job[], p: string): { pressed: Job['pressed']; opened: string | null } {
+  const on = jobs.filter((j) => j.path === p && !j.landed && j.state !== 'changed' && j.from === null)
+  return { pressed: Object.fromEntries(on.filter((j) => j.state !== 'blocked').flatMap((j) => Object.entries(j.pressed))), opened: on.flatMap((j) => j.opened ?? []).at(-1) ?? null }
+}
+/** 확인 대화의 결과를 적는 일: 어긋난 것이 있으면 맡은 대화에 알리고, 그 조건에 앞서 누른 「확인함」의 기록도 거둔다. text = 결과를 적기 전의 글 */
+export function reviewStep(p: string, text: string, results: readonly Reviewed[], tries: readonly ConditionPick[], day: string): MarkStep {
+  const bad = results.filter((r) => !r.ok)
+  return {
+    did: 'review', pressed: Object.fromEntries(withdrawn(text, results).map((id) => [id, null])), opened: null, permit: `${day} 확인 대화의 결과만 앱이 적음`,
+    line: `${day} ${results.length ? `확인한 결과: ${results.map((r) => `${r.id} ${r.ok ? '맞음' : `어긋남 — ${quoted(r.text).slice(0, 200)}`}`).join(' · ')}` : `해 볼 방법의 초안을 적음: ${tries.map((x) => x.id).join(' · ')}`}`,
+    notes: bad.length ? [{ open: false, text: `${t(`다른 에이전트가 명세를 확인해 어긋난 조건을 찾았습니다: ${p}`, `Another agent checked the spec and found conditions that do not hold: ${p}`)}\n${bad.map((r) => `- ${r.id}: ${r.text}`).join('\n')}\n${t('앱이 그 조건의 [x]를 지웠습니다. 고친 뒤 새 근거와 [x]를 적어 주세요.', 'The app cleared the [x] of those conditions. Fix them, then write new evidence and the [x].')}` }] : [],
+  }
+}
+
+const no = (ko: string, en: string) => new WorkbenchError(409, t(ko, en))
+/** 그만두거나 다른 명세로 바뀐 것은 조건으로 끝난 것이 아니다 */
+const DROPPED = ['바뀜', '그만둠']
+
+/** 누른 것을 적은 글. words = 「아님」의 이유 (공개해도 되는 말인지 이미 보았다) */
+export function markStep(b: MarkBody, cur: DocNow, day: string, words: string): { text: string; step: MarkStep } {
+  const spec = cur.doc?.spec
+  if (!spec || spec.kind !== 'spec' || cur.source) throw no('확인하는 명세가 아닙니다', 'This is not a spec to check')
+  const gone = () => no('그새 이 조건이 바뀌어 적지 않았습니다. 새로 읽은 글에서 다시 누르세요', 'The condition changed, so nothing was written. Press again on the new text')
+  if (b.op === 'reopen') {
+    if (spec.state !== '완료' || DROPPED.includes(spec.end?.word ?? '')) throw no('완료한 명세만 다시 열 수 있습니다', 'Only a finished spec can be opened again')
+    const text = reopenSpec(cur.text, b.picks, day)
+    if (text === null) throw gone()
+    const to = reopenedPath(cur.path), ids = b.picks.map((p) => p.id)
+    return { text, step: {
+      did: 'reopen', line: `${day} 앱에서 완료한 명세를 다시 엶: ${ids.join(' · ')}`, permit: `${day} 사용자가 앱에서 「다시 열기」를 누름`, pressed: Object.fromEntries(ids.map((id) => [id, null])), opened: to === cur.path ? null : to,
+      notes: [{ open: false, text: t(`사용자가 완료한 명세를 다시 열었습니다: ${to}\n모자란 조건: ${ids.join(' · ')}. 이 조건을 마저 만들고 새 근거를 적은 뒤 그 조건의 「아님:」 줄을 지우세요.`, `The user opened a finished spec again: ${to}\nConditions that fall short: ${ids.join(' · ')}. Finish them, write the new evidence, then remove the "아님:" line of the condition.`) }],
+    } }
+  }
+  if (spec.archived) throw no('완료해 옮긴 명세입니다. 「다시 열기」를 누르세요', 'This spec is finished and archived. Press "Open again"')
+  const c = conditionIn(cur.text, b), step = { did: b.op, permit: `${day} 사용자가 앱에서 누름`, notes: [], opened: null }
+  if (!c) throw gone()
+  const what = `${c.id} ${quoted(c.text).slice(0, 200)}`
+  if (b.op === 'repick') {
+    const text = c.user ? repickCondition(cur.text, b) : null
+    if (text === null) throw no('고른 것이 없습니다', 'Nothing was chosen')
+    return { text, step: { ...step, line: `${day} 앱에서 확인을 다시 고름: ${what}`, pressed: { [c.id]: null }, notes: c.rejected ? [{ open: false, text: t(`사용자가 「아님」을 거두고 다시 고릅니다: ${cur.path} ${c.id}`, `The user took back "Not right" and will choose again: ${cur.path} ${c.id}`) }] : [] } }
+  }
+  if (!spec.checks.some((x) => x.id === c.id)) throw no('지금 확인할 조건이 아닙니다. 이미 고른 것은 「다시 고르기」로 바꿉니다', 'This condition is not waiting for your check. Change an earlier choice with "Choose again"')
+  if (b.op === 'confirm') return { text: confirmCondition(cur.text, b, day)!, step: { ...step, line: `${day} 앱에서 「확인함」 단추를 누름: ${what}`, pressed: { [c.id]: { sum: c.sum, date: day } } } }
+  return { text: rejectCondition(cur.text, b, day, words)!, step: {
+    ...step, line: `${day} 앱에서 「아님」 단추를 누름: ${what} — ${quoted(words)}`, pressed: { [c.id]: null },
+    notes: [{ open: true, text: `${t('사용자가 만든 것을 써 보고 「아님」이라고 답했습니다.', 'The user tried what was built and answered "Not right".')}\n${t('명세', 'Spec')}: ${cur.path}\n${t('조건', 'Condition')}: ${c.id}. ${c.text}\n${t('다른 것', 'What is different')}: ${words}\n${t('답은 앱이 그 조건의 「아님:」 줄에 적었습니다. 고친 뒤 그 줄을 지우고 근거를 새로 적으면 다시 사용자가 확인할 것이 됩니다. 「확인함:」은 적지 마세요: 사용자가 앱에서 누른 것만 셉니다.', 'The app wrote the answer in the "아님:" line of that condition. Fix it, then remove that line and write new evidence, and the user is asked to check again. Do not write "확인함:": only what the user presses in the app counts.')}` }],
+  } }
+}

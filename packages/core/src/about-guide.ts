@@ -3,7 +3,7 @@
  * 절 파일(docs/about/<쪽>/<절>.md, about-md.ts ABOUT_MD_DIRS)을 받아, 고칠 파일 · 쓸 MCP 도구 · 절 이름으로 관련 절을 찾고 글로 만든다.
  * 파일을 읽는 것은 부르는 쪽(서버 aboutGuide.ts, 스크립트 agent-about.mjs)이 한다. 여기서는 계산만.
  */
-import { ABOUT_DECISION_FIELD_NAMES, ABOUT_GROUP_NAMES, aboutGlobMatch, aboutLineText, aboutWithSource, parseAboutMd, type AboutLine, type AboutMd } from './about-md.js'
+import { ABOUT_DECISION_FIELD_NAMES, ABOUT_GROUP_NAMES, aboutGlobMatch, aboutLineText, aboutWithSource, isEnglishSource, parseAboutMd, type AboutLine, type AboutMd } from './about-md.js'
 
 export interface AboutEntry {
   /** <쪽>/<파일 이름> (about/prs 조각 · 확인 기록과 같은 키) */
@@ -69,7 +69,8 @@ export function aboutListLine(e: AboutEntry, lang: Lang = 'ko'): string {
 
 /** 절 하나를 글로. full이 아니면 요약과 지킬 것만 (훅이 건네는 짧은 안내). 규범 절은 항목이 곧 지킬 것이라 늘 넣는다 */
 export function aboutText(e: AboutEntry, o: { lang?: Lang; full?: boolean } = {}): string {
-  const lang = o.lang ?? 'ko'
+  // 규칙의 정본은 영어다: 한국어 쪽은 화면에 보이는 번역이라 에이전트에게 주지 않는다 (명세 133)
+  const lang = isEnglishSource(e.md.source) ? 'en' : o.lang ?? 'ko'
   const b = e.md[lang]
   const ko = lang === 'ko'
   const lines = [`## ${e.md.title[lang]} (${e.key})`]
@@ -80,7 +81,7 @@ export function aboutText(e: AboutEntry, o: { lang?: Lang; full?: boolean } = {}
   if (o.full || e.md.kind === 'norm') lines.push(...list(e.md.kind === 'norm' ? (ko ? '원칙' : 'Principles') : e.md.card ? (ko ? '동작' : 'Behavior') : ko ? '지금 동작' : 'How it works', b.items, b.sub))
   // 짧은 안내에도 범위 밖 · 끄면 달라지는 것은 넣는다: 지킬 것처럼 에이전트가 넘지 말아야 할 선이다 (12/7 검토)
   // 사용자가 확정하기 전 의도는 에이전트의 초안이라고 밝힌다: 사용자의 말로 믿지 않게 (12/7 사용자 결정)
-  const head = (g: (typeof CARD_TEXT_GROUPS)[number]) => ABOUT_GROUP_NAMES[g][lang] + (g === 'intent' && !e.md.intentConfirmed ? (ko ? ' (초안: 사용자가 아직 확정하지 않음)' : ' (draft: not yet confirmed by the user)') : '')
+  const head = (g: (typeof CARD_TEXT_GROUPS)[number]) => ABOUT_GROUP_NAMES[g][lang] + (g === 'intent' && !e.md.intentConfirmed ? (ko ? ' (초안: 사용자가 아직 승인하지 않음)' : ' (draft: not yet approved by the user)') : '')
   for (const g of CARD_TEXT_GROUPS) if (o.full || g === 'outOfScope' || g === 'whenOff') lines.push(...list(head(g), b[g]))
   lines.push(...list(ko ? '지킬 것' : 'Keep', b.keep))
   if (o.full) {

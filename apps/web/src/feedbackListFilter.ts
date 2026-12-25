@@ -16,12 +16,10 @@ export function turnRank(e: FeedbackItem, now = Date.now()): TurnRank {
   if (turn === 'confirm') return 1
   return feedbackBucket(e, now) === '완료' ? 3 : 2
 }
-export const isDone = (e: FeedbackItem, now = Date.now()) => turnRank(e, now) === 3
 export const isMyTurn = (e: FeedbackItem, now = Date.now()) => turnRank(e, now) <= 1
 
 /** 차례 칩의 값: 모두(끝남 빼고) · 내 차례 · 에이전트 차례 · 끝남 */
 export type TurnPick = 'all' | 'mine' | 'agent' | 'done'
-export const TURN_PICKS: TurnPick[] = ['all', 'mine', 'agent', 'done']
 export function inTurn(e: FeedbackItem, pick: TurnPick, now = Date.now()): boolean {
   const r = turnRank(e, now)
   return pick === 'all' ? r < 3 : pick === 'mine' ? r <= 1 : pick === 'agent' ? r === 2 : r === 3

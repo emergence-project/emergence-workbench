@@ -1,5 +1,5 @@
 /**
- * 보호 목록 고치기 (12/5 할 일 33, 설정 › 에이전트 › 지침 · 스킬 · 훅). 읽기와 판정은 chat-protected.ts이고, 여기는 소개 절의 글을 바꾸기만 한다.
+ * 보호 목록 고치기 (12/5 할 일 33, 앱 문서 › 에이전트 지침 › 잠긴 글 목록). 읽기와 판정은 chat-protected.ts이고, 여기는 소개 절의 글을 바꾸기만 한다.
  * 목록의 한 줄(`  - 설명: \`경로\`, \`경로\``)이 한 묶음이다. 영어 줄이 있으면 한국어와 함께 바꾼다. 정본 .agents/rules/development.md는
  * 12/12부터 영어뿐이라, 한국어 줄이 없으면 영어 줄을 바꾸고 두 이름이 같다. 경로가 없는 줄(원고 · 노트)은 그대로 둔다
  */
@@ -42,8 +42,23 @@ export const askRules = (paths: readonly string[]): string[] => paths.map((p) =>
   return `Edit(${pattern.endsWith('/') ? `${pattern}**` : pattern})`
 })
 
-/** 설정에서 빼지 못하는 경로: 검사(scripts/ci/protected.test.mjs)가 목록에 있어야 한다고 정한 것. 빼면 그 PR은 CI를 지나지 못한다 */
-export const FIXED_PROTECTED = ['.agents/rules/', '.agents/skills/', 'app-guide/', 'apps/web/src/about/principles/', '.agents/goals/', '.agents/reference/', '.agents/README.md', '.agents/specs/README.md', '.agents/decisions.md', 'AGENTS.md', 'CLAUDE.md', '.github/', 'scripts/ci/', '~/.config/research-workspace/'] as const
+/** 고친 목록에서 만든 줄 + 지금 줄 가운데 목록에서 만들지 않은 것(사람이 따로 적은 줄) */
+const withOthers = (now: string[], was: string[], current: readonly string[], key = (x: string) => x): string[] => { const made = new Set([...now, ...was]); return [...now, ...current.filter((x) => !made.has(key(x)))] }
+
+/** 묻기 규칙(permissions.ask)을 고친 목록에 맞춘다. now · was · 남기는 줄은 denyWritePaths와 같다 */
+export const askRulesFor = (now: readonly string[], was: readonly string[], current: readonly string[]): string[] => withOthers(askRules(now), askRules(was), current)
+
+/**
+ * 셸 쓰기 막기(.claude/settings.json의 sandbox.filesystem.denyWrite): 묻기 규칙은 고치는 도구에만 걸려, 셸 쓰기는 이 목록이 막는다. 폴더도 끝의 / 없이 적는다.
+ * now = 고친 목록, was = 고치기 전 목록. 고치기 전 목록에서 만들지 않은 줄은 사람이 따로 적은 것이라 그대로 둔다
+ */
+export function denyWritePaths(now: readonly string[], was: readonly string[], current: readonly string[]): string[] {
+  const bare = (p: string) => p.replace(/\/$/, '')
+  return withOthers(now.map(bare), was.map(bare), current, bare)
+}
+
+/** 설정에서 빼지 못하는 경로: 검사(scripts/ci/protected.test.mjs)가 목록에 있어야 한다고 정한 것. 빼면 그 PR은 CI를 지나지 못한다. 양식(.agents/forms/)은 사용자가 글마다 켜고 끄므로 넣지 않는다 */
+export const FIXED_PROTECTED = ['.agents/rules/', '.agents/skills/', 'apps/web/src/about/principles/', '.agents/goals/', '.agents/reference/', '.agents/README.md', '.agents/specs/README.md', '.agents/decisions.md', 'AGENTS.md', 'CLAUDE.md', '.github/', 'scripts/ci/', '~/.config/research-workspace/'] as const
 
 /** 목록에 적을 수 있는 경로 (PR 설명에도 적으므로 < > @ 는 안 된다): 저장소 기준이거나 ~/ 로 시작하고, 폴더는 / 로 끝나고 파일은 확장자가 있다 */
 export const okProtectedPath = (p: string): boolean =>

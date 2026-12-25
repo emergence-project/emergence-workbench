@@ -25,6 +25,7 @@ import { HeadPick, PageHead, type ListView } from './parts/PageHead'
 import { DocCard } from './DocCard'
 import { lastSubject } from './knowledgeRecent'
 import { Banner } from './parts/Banner'
+import { LibraryAgent } from './LibraryAgent'
 
 const PAGE = 50
 const COLUMNS: { id: ConceptSort; label: string; width: string; num?: boolean }[] = [  // width: tokens.css의 기본 열 폭 이름
@@ -209,7 +210,7 @@ export function KnowledgeList({ info, filters, rightOpen, onChanged, onSaved }: 
             <span>·</span><TextButton onClick={() => go({ page: 'figures', filter: `subject:${filters.subjectPrefix}` })}>{t('그림', 'Figures')} {(filters.subjectPrefix === '' ? tree.unclassified?.figures : tree.items.find((s) => s.id === filters.subjectPrefix)?.figures) ?? 0}</TextButton>
           </div>}
         </section>
-        {rightOpen && <InfoOrAgent ui={filters.subjectPrefix !== undefined ? '분류 정보' : '라이브러리 정보'} onSaved={onSaved}>
+        {rightOpen && <InfoOrAgent ui={filters.subjectPrefix !== undefined ? '분류 정보' : '라이브러리 정보'} onSaved={onSaved} agent={<LibraryAgent onSaved={onSaved} />}>
           {filters.subjectPrefix !== undefined ? <SubjectInfo key={filters.subjectPrefix} node={node} path={filters.subjectPrefix} filters={filters} tree={tree} onSaved={onSaved} onChanged={onChanged} />
             : info && <KnowledgeStorage info={info} total={totalNotes} />}
         </InfoOrAgent>}

@@ -682,7 +682,7 @@ try {
   })
   // 작업 현황에서 하위 대화의 허락에 바로 답하기 (12/1): 줄 아래 카드의 답은 그 대화의 카드와 같은 길(그 대화의 /answer, 그 물음 id)로 가고,
   // 카드가 그려지며 초점을 가져가지 않아 누르지 않은 키(Enter · 1)로는 답이 가지 않는다.
-  // 예제 대화(허락 카드에서 멈춘 것)를 중앙의 하위 대화인 것처럼 작업 현황에 올린다: 중앙 상태와 대화 응답만 바꾸고, view를 고친 뒤 서버 알림을 흉내 내 다시 받게 한다
+  // 예제 대화(허락 카드에서 멈춘 것)를 중앙의 하위 대화인 것처럼 작업 현황에 올린다: 작업 현황(/board)과 대화 응답만 바꾸고, view를 고친 뒤 서버 알림을 흉내 내 다시 받게 한다
   /** 가로챈 요청의 서버 응답과 몸. 페이지가 닫혀 응답이 버려졌으면 null */
   async function fetched(route) {
     try { const res = await route.fetch(); return { res, body: await res.json() } } catch { return null }
@@ -707,13 +707,12 @@ try {
         constructor(...args) { super(.../** @type {[string]} */ (args)); /** @type {any} */ (window).__events = this }
       }
     })
-    await page.route(`${base.origin}/api/agent-central`, async (route) => {
-      if (route.request().method() !== 'GET') return route.fallback()
+    await page.route(`${base.origin}/api/agent-chats/${central}/board`, async (route) => {
       // 사례가 끝나 페이지를 닫는 사이에 온 요청은 응답이 이미 버려져 읽을 수 없다: 그 요청은 그냥 둔다 (12/1, 앞 사례들과 이어서 돌 때 멈췄다)
       const got = await fetched(route)
       if (!got) return
       const { res, body } = got
-      const kids = view.kids.map((k) => ({ id: k.id, rid, title: k.title, state: 'waiting', wait: 'ask', ask: { id: askOf(k), critical: '외부로 내보내기' }, archived: false, updated: new Date().toISOString() }))
+      const kids = view.kids.map((k) => ({ id: k.id, rid, title: k.title, state: 'waiting', wait: 'ask', ask: { id: askOf(k), critical: '외부로 내보내기' }, turn: true, archived: false, updated: new Date().toISOString() }))
       return route.fulfill({ response: res, json: { ...body, kids: [...body.kids, ...kids] } })
     })
     await page.route(new RegExp(`/api/agent-chats/[^/]+$`), async (route) => {
@@ -806,6 +805,11 @@ try {
     // 줄 제목을 누르면 전처럼 그 대화로 간다
     await page.locator('[data-ui="작업 현황 줄 열기"]').filter({ hasText: k1.title }).click()
     await eventually(() => page.url().includes(`#/agent/${encodeURIComponent(k1.id)}`) || page.url().includes(`#/agent/${k1.id}`), 'The row title did not open the conversation')
+    // 물어보기는 그 대화를 열고 입력란에 그 작업을 붙인다 (12/23, 명세 127)
+    await page.goBack()
+    await page.locator('[data-ui="작업 현황 물어보기"]').first().click()
+    await eventually(() => page.url().includes(k1.id), 'Ask did not open the conversation')
+    await page.getByText(`작업 · ${k1.title}`).first().waitFor()
     } finally { await b.cleanup() }
   })
   // 작업 현황이 팝오버로 뜰 때(좁은 폭 · 칸을 닫음): 「아니요」 할 말을 적는 중에는 바깥을 눌러도 닫히지 않아 적던 글이 남고, 긴 명령은 카드 안에서 줄을 바꾼다
@@ -1144,7 +1148,7 @@ try {
   // 소개 › 수정 탭: 담은 곳 · 바라는 점은 절 · 쪽 · 탭을 바꿔도 남는다 (전에는 절을 넘기면 탭이 새로 만들어져 사라졌다)
   await caseOf('about-fix-basket-survives-section-change', async (page) => {
     await catchWrites(page)
-    await page.goto(new URL('#/about', base).href)
+    await page.goto(new URL('#/about/intro', base).href)
     const tabs = page.locator('[data-ui="소개 사이드바 갈래"]')
     if (!await tabs.isVisible().catch(() => false)) await page.locator('[data-ui="오른쪽 레일"] button[data-mode="info"]').click()
     await openAboutFix(tabs)
@@ -1156,7 +1160,7 @@ try {
     await page.locator('[data-ui="바라는 점"]').fill('표에 줄 하나 추가')
     // 다음 쪽으로: 수정 탭이 새로 만들어진다
     await page.locator('[data-ui="소개 앞뒤"] .about-step.next').click()
-    await eventually(async () => new URL(page.url()).hash !== '#/about', 'The next page did not open')
+    await eventually(async () => new URL(page.url()).hash !== '#/about/intro', 'The next page did not open')
     assert.equal(await basket.locator('b').first().innerText(), '담은 곳 1', 'The collected spot was lost when the page changed')
     assert.equal(await page.locator('[data-ui="바라는 점"]').inputValue(), '표에 줄 하나 추가', 'The wish was lost when the page changed')
     // 다른 보기(이력)에 다녀와도
@@ -1169,14 +1173,14 @@ try {
   // 소개 › 수정 탭: 담기 전에 적던 고친 글도 절을 넘기고 돌아와도 남는다 (11/27: 다른 절을 보면 말없이 사라졌다)
   await caseOf('about-fix-typed-edit-survives-section-change', async (page) => {
     await catchWrites(page)
-    await page.goto(new URL('#/about', base).href)
+    await page.goto(new URL('#/about/intro', base).href)
     const tabs = page.locator('[data-ui="소개 사이드바 갈래"]')
     if (!await tabs.isVisible().catch(() => false)) await page.locator('[data-ui="오른쪽 레일"] button[data-mode="info"]').click()
     await openAboutFix(tabs)
     await page.locator('[data-ui="정의"] .about-lead').click()
     await page.locator('[data-ui="고친 글"]').fill('담기 전에 적던 글')
     await page.locator('[data-ui="소개 앞뒤"] .about-step.next').click()
-    await eventually(async () => new URL(page.url()).hash !== '#/about', 'The next page did not open')
+    await eventually(async () => new URL(page.url()).hash !== '#/about/intro', 'The next page did not open')
     assert.equal(await page.locator('[data-ui="고친 글"]').inputValue(), '담기 전에 적던 글', 'The typed edit was lost when the page changed')
     // 담으면 처음 고른 쪽의 이름으로 담긴다
     await page.locator('[data-ui="담기"]').click()

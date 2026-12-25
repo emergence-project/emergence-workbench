@@ -3,6 +3,7 @@
  * 프로젝트마다 하나, 이름은 프로젝트 이름. 프로젝트를 처음 열 때 앱이 만들고(ensureMain), 첫 지시는 프로젝트 기본 점검이다.
  * 다른 대화를 열거나 대신 답하지 않는다. 저절로 보관하지 않는다(agentCentral.ts tidy). 목록은 「주 대화」 묶음에 고정(AgentChatList.tsx)
  */
+import { LIBRARY_RID } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type CentralFreshDraft, type Chat, type NewChatBody } from '@rw/core/contract/agentChats'
 import type { ProjectState } from '@rw/core/contract/research'
 import { LIVE, wireOf, type Stored } from './agentChatsBase.js'
@@ -25,6 +26,7 @@ export interface MainHost {
   hold(b: NewChatBody): Chat
   /** 만들고 바로 돌린다 (prompt = 에이전트가 받는 첫 지시) */
   make(b: NewChatBody, prompt: string): Chat
+  /** 앱이 쓴 글을 보낸다 (작업 설명이 내 말로 세지 않는다: SendBody app) */
   send(id: string, text: string, prompt: string): Chat
   remove(id: string): void
   /** 보관함에 넣기 · 꺼내기 (사용자가 누른 것과 같은 길: 세션 닫기 · 요약) */
@@ -49,8 +51,23 @@ export const MAIN_TASK = [
   '3. Propose fixes, most useful first. Make only the fixes the user approves.',
   ...MAIN_RULES,
 ].join('\n')
+/**
+ * 지식 라이브러리의 주 대화 (12/25 사용자 결정 「지식 주 대화 하나가 문헌도 맡는다, 필요하면 다시 본다」): 개념노트와 논문(문헌)을 함께 맡는다.
+ * 논문에는 따로 대화가 속할 곳이 없고, 라이브러리 대화가 search_library · read_paper_text로 논문을 읽는다
+ */
+const LIBRARY_TEXT = '지식 라이브러리(개념노트 · 문헌)의 주 대화입니다. 기본 점검부터 해 주세요.'
+const LIBRARY_ROLE = 'You are the knowledge library\'s main conversation: responsible for managing the shared library of concept notes and papers (literature), as a project\'s main conversation manages that project (basic upkeep, checking how the other library conversations are doing).'
+export const LIBRARY_TASK = [
+  LIBRARY_ROLE,
+  'First run a basic check of the library and report it in Korean:',
+  '1. Check the concept notes with library_check and summarize each list it returns.',
+  '2. Look over the papers with search_library (kind: paper): note papers without a PDF, a year or authors, and papers that no concept note or project uses, as far as the tools show.',
+  '3. Propose fixes, most useful first. Make only the fixes the user approves.',
+  ...MAIN_RULES,
+].join('\n')
+const roleOf = (rid: string): string => (rid === LIBRARY_RID ? LIBRARY_ROLE : MAIN_ROLE)
 /** 새로 시작한 주 대화의 첫 지시: 기본 점검 대신 사용자가 고친 요약을 이어 받는다 (중앙 새로 시작과 같은 길) */
-const freshTask = (text: string): string => [MAIN_ROLE,
+const freshTask = (rid: string, text: string): string => [roleOf(rid),
   'The user started this main conversation fresh. Below is what carries over from the previous main conversation; the user may have edited it. Read the project status (project_status) first, then continue from it. Reply in Korean.',
   ...MAIN_RULES, '', text].join('\n')
 
@@ -84,7 +101,7 @@ export function ensureMain(h: MainHost, rid: string): Chat | undefined {
   const title = h.title(rid)
   h.making.add(rid)
   try {
-    const c = h.must(h.hold({ rid, text: MAIN_TEXT, title }).id)
+    const c = h.must(h.hold({ rid, text: rid === LIBRARY_RID ? LIBRARY_TEXT : MAIN_TEXT, title }).id)
     c.unopened = true // 기본 점검은 사용자가 처음 열 때 (12/15 사용자 결정: 둘러보기만 하는 프로젝트에 토큰을 쓰지 않고, 로그인 전 오류 대화도 남기지 않게)
     return setMain(h, c.id, true)
   } finally { h.making.delete(rid) }
@@ -116,7 +133,7 @@ export function freshMain(h: MainHost, id: string, text: string): Chat {
   const old = h.must(id)
   delete old.main
   h.save(old)
-  const made = h.make({ rid: c.rid, text, title: h.title(c.rid).slice(0, 60), ...(old.modelBy === 'pick' && { model: old.model, effort: old.effort }), ...(old.accountBy === 'pick' && old.account && { account: old.account }) }, freshTask(text))
+  const made = h.make({ rid: c.rid, text, title: h.title(c.rid).slice(0, 60), ...(old.modelBy === 'pick' && { model: old.model, effort: old.effort }), ...(old.accountBy === 'pick' && old.account && { account: old.account }) }, freshTask(c.rid, text))
   old.retired = made.id
   h.save(old)
   return setMain(h, made.id, true)
@@ -138,7 +155,7 @@ export function openMain(h: MainHost, id: string): Chat {
   const c = h.must(id)
   if (!c.unopened) return wireOf(c)
   delete c.unopened
-  return h.send(id, MAIN_TEXT, MAIN_TASK)
+  return c.rid === LIBRARY_RID ? h.send(id, LIBRARY_TEXT, LIBRARY_TASK) : h.send(id, MAIN_TEXT, MAIN_TASK)
 }
 
 /** 대화 파일에만 두는 표시 (화면 줄에는 없다): shelved = 앱이 프로젝트 완료 때 보관함, seen = 마지막으로 따른 프로젝트 상태 */

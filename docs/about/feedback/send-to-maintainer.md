@@ -3,7 +3,7 @@ id: send-to-maintainer
 card: feature
 tier: default
 status: done
-definition: layout/feedback
+definition: ext/feedback
 port: feedback
 title: { ko: 관리자에게 보내기, en: Sending to the maintainer }
 goal:

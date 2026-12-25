@@ -21,6 +21,15 @@ describe('피드백 상태 이름 (12/2 시안 2절: 내가 할 일)', () => {
     expect(rowState(entry('묻는 답변', { kind: '질문', status: { state: '답변', ask: '이렇게 할까요?', handled_at: AT } }), undefined, NOW).state).toBe('답 필요')
     expect(rowState(entry('중앙', { by: 'central', status: { state: '확인 필요', ask: CENTRAL_ASK, by: 'app' } }), undefined, NOW)).toEqual({ state: '답 필요', mine: true })
   })
+  it('완료 조건이 남은 반영은 일부 반영이고 주 버튼은 진행, 다 되면 반영 확인 (12/23 피드백)', () => {
+    const fixed = (...pr: boolean[]) => entry('반영', { status: { state: '반영', note: '수정 완료 (#940)', handled_at: AT, done_when: pr.map((ok, i) => ({ text: `조건 ${i}`, ...(ok ? { pr: true } : {}) })) } })
+    const part = rowState(fixed(true, true, false), undefined, NOW)
+    expect(part).toEqual({ state: '일부 반영', mine: true, extra: '2/3' })
+    expect(primaryOf(part)).toBe('진행')
+    expect(confirmOnly(part)).toBe(false)
+    expect(stageOf(fixed(true, false), part)).toEqual({ now: 4, mine: true })
+    expect(rowState(fixed(true, true), undefined, NOW)).toEqual({ state: '반영 확인', mine: true, extra: '#940' })
+  })
   it('에이전트 차례: 맡은 대화가 일하면 만드는 중(PR #n), 아니면 에이전트 차례. 끝나면 끝남', () => {
     const fresh = entry('새것')
     expect(rowState(fresh, undefined, NOW)).toEqual({ state: '에이전트 차례', mine: false })

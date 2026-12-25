@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { agentGuide, devReportOn, GUIDE_KINDS, guideSkills } from './agentGuide.js'
+import { agentGuide, devReportOn, GUIDE_KINDS } from './agentGuide.js'
 import { appBriefFor, briefFor, GUIDE_AT_END } from './agentPrompts.js'
 import { appFile } from './agentPaths.js'
 
@@ -29,7 +29,7 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
   it('앱 고치기 · 피드백: 작업 · 개발 원칙과 관리 방침, 사용자 원칙 「모든 에이전트」만. 앱의 AGENTS.md. 저장소 규칙 층은 없다', () => {
     for (const kind of ['app', 'feedback'] as const) {
       const t = g(kind)
-      for (const x of ['### 기본 원칙', '### 개발 원칙', '### 관리 방침', '### rules/all.md', 'ALL']) expect(t, `${kind} ${x}`).toContain(x)
+      for (const x of ['### Core principles', '### Development principles', '### Management policy', '### rules/all.md', 'ALL']) expect(t, `${kind} ${x}`).toContain(x)
       expect(t, '앱 개발 원칙 파일은 12/7에 지웠다: 남아 있어도 받지 않는다').not.toContain('APPDEV')
       expect(t).not.toContain('RESEARCH')
       expect(t).not.toContain('## 저장소 규칙')
@@ -37,42 +37,47 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
     }
   })
 
-  it('12/9 떼어 두기: 앱 안 대화는 고정 사본 app-guide/를, 앱 밖 개발은 로컬 .agents/를 받는다', () => {
-    for (const kind of ['app', 'feedback', 'central', 'project'] as const) {
-      const t = g(kind)
-      expect(t, kind).toContain('(app-guide/rules/working.md)')
-      expect(t, kind).not.toContain('(.agents/rules/')
+  it('명세 133 C11: 모든 대화가 AGENTS.md와 .agents/의 글을 받는다', () => {
+    for (const kind of GUIDE_KINDS) {
+      expect(g(kind), kind).toContain(kind === 'project' ? '(.agents/rules/research-use.md)' : '(.agents/rules/working.md)') // 연구 대화는 명세 136
+      expect(g(kind), kind).toContain('앱 지침(.agents/)')
+      expect(g(kind), kind).not.toContain('app-guide')
     }
-    const out = g('outside')
-    expect(out).toContain('(.agents/rules/working.md)')
-    expect(out).toContain('앱 지침(.agents/)')
-    expect(out).not.toContain('(app-guide/rules/')
+    // 앱을 개발하는 에이전트는 앱 안과 앱 밖이 같은 앱 지침을 받는다
+    const layer = (t: string) => t.slice(t.indexOf('## 앱 지침'), t.indexOf('## 사용자 원칙'))
+    expect(layer(g('app'))).toBe(layer(g('outside')))
+  })
+  it('앱 개발에만 걸리는 말은 연구 대화가 받는 지침에 없다 (명세 133)', () => {
+    for (const x of ['.agents/specs/', '.agents/notes/', '.agents/decisions.md', 'rw-pr', 'claude/*', 'high-risk']) {
+      expect(g('project'), x).not.toContain(x)
+      expect(g('app'), x).toContain(x)
+    }
+  })
+  it('Codex는 스스로 읽는 글을 받지 않는다: 앱 개발은 앱이 넣는 글만, 프로젝트는 저장소의 AGENTS.md를 뺀다 (명세 133 C6)', () => {
+    const c = (kind: (typeof GUIDE_KINDS)[number], r = repo) => agentGuide({ kind, configDir, repo: r, devReport: true, agent: 'codex' })
+    for (const kind of ['app', 'feedback'] as const) {
+      const t = c(kind)
+      for (const x of ['### Core principles', '### Development principles', '### Management policy', '스킬 `rw-pr`']) expect(t, `${kind} ${x}`).not.toContain(x)
+      for (const x of ['`AGENTS.md` · `.agents/rules/working.md` · `.agents/rules/development.md` · `.agents/rules/management.md`', 'ALL', '(.agents/rules/dev-period.md)']) expect(t, `${kind} ${x}`).toContain(x)
+      expect(t.includes('### 피드백 처리 규칙'), kind).toBe(kind === 'feedback')
+    }
+    // 중앙은 작업 폴더가 앱 저장소여도 스스로 읽지 않으므로 그대로 받는다
+    expect(c('central')).toBe(agentGuide({ kind: 'central', configDir, repo, devReport: true }))
+    expect(c('project')).not.toContain('REPO')
+    expect(c('project')).toContain('스스로 읽는 글이라 여기에 넣지 않았다: `AGENTS.md`')
+    expect(c('project')).toContain('### Rules for research')
+    // 따로 쓴 CLAUDE.md는 Codex가 읽지 않으므로 넣는다. 스스로 다 읽지 못하는 AGENTS.md도 넣는다
+    fs.writeFileSync(path.join(repo, 'CLAUDE.md'), '# C\n\n- ONLY-CLAUDE\n')
+    expect(c('project')).toContain('ONLY-CLAUDE')
+    fs.appendFileSync(path.join(repo, 'AGENTS.md'), 'x'.repeat(33 * 1024))
+    expect(c('project')).toContain('REPO')
+    fs.rmSync(path.join(repo, 'AGENTS.md'))
+    expect(c('project')).not.toContain('스스로 읽는 글')
   })
 
-  it('12/9 떼어 두기: 로컬 지침을 고쳐도 앱 안 대화가 받는 글과 스킬은 사본 그대로다 (12/9 독립 검토)', () => {
-    const root = path.join(tmp, 'app')
-    const put = (f: string, t: string) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), t) }
-    put('AGENTS.md', '# AGENTS.md\n\n- LOCAL-AGENTS\n')
-    put('.agents/rules/working.md', '# 기본 원칙\n\n- LOCAL-WORKING\n')
-    put('.agents/skills/local-only/SKILL.md', '---\nname: local-only\ndescription: L\n---\n')
-    put('app-guide/AGENTS.md', '# AGENTS.md\n\n- FROZEN-AGENTS\n')
-    put('app-guide/rules/working.md', '# 기본 원칙\n\n- FROZEN-WORKING\n')
-    put('app-guide/skills/frozen-only/SKILL.md', '---\nname: frozen-only\ndescription: F\n---\n')
+  it('12/12 개발 기간 규칙: 관리자 앱의 앱 안 대화만 .agents/rules/dev-period.md를 받는다', () => {
     for (const kind of ['app', 'feedback', 'central', 'project'] as const) {
-      const t = agentGuide({ kind, configDir, repo, root })
-      expect(t, kind).toContain('FROZEN-WORKING')
-      expect(t, kind).not.toContain('LOCAL-')
-      expect(t, kind).not.toContain('local-only')
-    }
-    expect(agentGuide({ kind: 'app', configDir, repo, root })).toContain('frozen-only')
-    const out = agentGuide({ kind: 'outside', configDir, repo, root })
-    expect(out).toContain('LOCAL-AGENTS')
-    expect(out).toContain('local-only')
-    expect(out).not.toContain('FROZEN-')
-  })
-  it('12/12 개발 기간 규칙: 관리자 앱의 앱 안 대화만 app-guide/rules/dev-period.md를 받는다', () => {
-    for (const kind of ['app', 'feedback', 'central', 'project'] as const) {
-      expect(agentGuide({ kind, configDir, repo, devReport: true }), kind).toContain('(app-guide/rules/dev-period.md)')
+      expect(agentGuide({ kind, configDir, repo, devReport: true }), kind).toContain('(.agents/rules/dev-period.md)')
       expect(agentGuide({ kind, configDir, repo, devReport: false }), kind).not.toContain('dev-period.md')
       expect(agentGuide({ kind, configDir, repo }), kind).not.toContain('dev-period.md')
     }
@@ -85,10 +90,11 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
     expect(devReportOn(true, { devReport: 'off' })).toBe(false)
   })
 
-  it('프로젝트: 기본 원칙만(개발 원칙 없음), 「모든 에이전트」 · 「연구」, 그 저장소의 AGENTS.md', () => {
+  it('프로젝트: 연구 규칙만(기본 원칙 · 개발 원칙 없음, 명세 136), 「모든 에이전트」 · 「연구」, 그 저장소의 AGENTS.md', () => {
     const t = g('project')
-    for (const x of ['### 기본 원칙', 'ALL', 'RESEARCH', '## 저장소 규칙', '### 이 저장소 (AGENTS.md)', 'REPO']) expect(t, x).toContain(x)
-    expect(t).not.toContain('### 개발 원칙')
+    expect(t).not.toContain('### Core principles')
+    for (const x of ['### Rules for research','ALL', 'RESEARCH', '## 저장소 규칙', '### 이 저장소 (AGENTS.md)', 'REPO']) expect(t, x).toContain(x)
+    expect(t).not.toContain('### Development principles')
     expect(t).not.toContain('APPDEV')
   })
 
@@ -133,22 +139,11 @@ describe('안내 끝에 받는 지침을 붙인다', () => {
     const guide = g('project')
     const o = { rid: 'p1', title: 'P', scope: { kind: 'project' as const }, write: 'notes' as const, others: [] }
     const b = briefFor({ ...o, guide })
-    expect(b).toContain(GUIDE_AT_END)
+    expect(briefFor({ ...o, rid: '_central', guide: g('central') })).toContain(GUIDE_AT_END)
+    expect(b).toContain('Your standing guidance is at the end of these instructions; follow it')
     expect(b).not.toContain('Start with the workbench MCP tools: rules')
     expect(b.endsWith(guide.trim())).toBe(true)
     expect(b).toContain('Write to the user in Korean')
     expect(briefFor(o)).toContain('Start with the workbench MCP tools: rules (project p1)')
-  })
-})
-
-describe('대화 종류마다 받는 스킬 (guideSkills)', () => {
-  const skill = (root: string, name: string) => { const d = path.join(root, '.claude', 'skills', name); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'SKILL.md'), `---\nname: ${name}\n---\n`) }
-  afterEach(() => { delete process.env.RW_CLAUDE_HOME })
-  it('중앙은 사용자 스킬만, 프로젝트는 그 저장소의 것도. 이름이 같으면 사용자 스킬만 든다. 앱 저장소의 스킬에는 정본 절이 붙는다', () => {
-    process.env.RW_CLAUDE_HOME = tmp
-    skill(tmp, 'mine'); skill(repo, 'mine'); skill(repo, 'fit')
-    expect(guideSkills('central', repo)).toEqual({ user: ['mine'], repo: [] })
-    expect(guideSkills('project', repo)).toEqual({ user: ['mine'], repo: [{ name: 'fit' }] })
-    expect(guideSkills('app').repo).toContainEqual({ name: 'rw-pr', section: 'building/pull-requests' })
   })
 })

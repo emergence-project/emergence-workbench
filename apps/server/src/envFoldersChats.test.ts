@@ -1,0 +1,177 @@
+// 명세 138 PR 1: 폴더를 더하고 빼는 길(API)과, 바꾼 뒤 열린 대화 (C3 · C4). 실행기는 가짜이고 벽을 세웠다고 알리기만 한다
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { EnvFoldersView } from '@rw/core/contract/envFolders'
+import { AgentChats, type AgentRunner, type RunInput } from './agentChats.js'
+import { buildApp } from './app.js'
+import { WallError, type ChatFolders, type Wall } from './envFolders.js'
+
+const wallOf = (f: ChatFolders): Wall => ({ closed: [], opened: [], allowWrite: [], denyWrite: [], dirs: [], rules: [], open: [...f.read, ...f.write], write: f.write })
+
+describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의 대화 (C4)', () => {
+  let dir = '', sets: Record<string, ChatFolders> = {}, seen: RunInput[] = [], ended = 0, go: (() => void) | undefined, walled = true, tasks = 0, fail: Error | undefined
+  const runner: AgentRunner = async function* (input) {
+    if (fail) throw fail
+    seen.push(input)
+    if (walled) input.onSandbox?.(true, true, wallOf(input.folders!))
+    yield { type: 'session', id: `s${seen.length}` }
+    const held = tasks
+    if (held) yield { type: 'tasks', count: held }
+    const turn = async (text: string) => {
+      if (text.includes('hold')) await new Promise<void>((r) => { go = r })
+      const d = await input.canUseTool('Read', { file_path: '/x/b/file' })
+      return d.allow ? 'read' : 'refused'
+    }
+    yield { type: 'text', text: await turn(input.prompt) }
+    yield { type: 'result', ok: true }
+    if (held) { await new Promise<void>((r) => { go = r }); yield { type: 'tasks', count: 0 } }
+    for await (const x of input.inbox!) { yield { type: 'text', text: await turn(x.prompt) }; yield { type: 'result', ok: true } }
+    ended++
+  }
+  let chats: AgentChats
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-envc-')); seen = []; ended = 0; go = undefined; walled = true; tasks = 0; fail = undefined
+    sets = { p: { read: ['/x/a', '/x/b'], write: [], files: [] }, _central: { read: ['/x/a', '/x/b'], write: [], files: [] } }
+    chats = new AgentChats({ dir, runner, limit: 4, project: () => ({ repo: dir, title: 'p' }), readable: () => ['/x/b'], extraDirs: () => [], notify: () => {}, folders: (c) => sets[c.rid]! })
+  })
+  afterEach(() => { chats.stopAll?.(); fs.rmSync(dir, { recursive: true, force: true }) })
+  const open = async (rid: string, text = '첫째') => { const c = chats.create({ rid, text }); return c.id }
+  const idle = (id: string) => vi.waitFor(() => expect(chats.get(id)!.state).toBe('idle'))
+  const texts = (id: string) => chats.get(id)!.items.flatMap((i) => (i.kind === 'text' ? [i.text] : []))
+
+  it('쉬는 대화: 폴더를 빼면 바로 닫고 다음 차례부터 막는다. 다른 환경의 대화는 그대로다', async () => {
+    const p = await open('p'), other = await open('_central')
+    await idle(p); await idle(other)
+    expect([texts(p), texts(other)]).toEqual([['read'], ['read']])
+    sets.p = { read: ['/x/a'], write: [], files: [] }
+    chats.foldersChanged()
+    await vi.waitFor(() => expect(ended).toBe(1))
+    chats.send(p, { text: '둘째' }); chats.send(other, { text: '둘째' })
+    await vi.waitFor(() => { expect(texts(p)).toEqual(['read', 'refused']); expect(texts(other)).toEqual(['read', 'read']) })
+    expect(seen.length).toBe(3)
+    expect(seen.at(-1)!.folders).toMatchObject({ read: ['/x/a'] })
+  })
+  it('일하는 대화: 하던 차례는 끊지 않고, 끝나면 닫아 다음 차례부터 막는다', async () => {
+    const p = await open('p', 'hold')
+    await vi.waitFor(() => expect(go).toBeTruthy())
+    sets.p = { read: ['/x/a'], write: [], files: [] }
+    chats.foldersChanged()
+    expect(ended).toBe(0)
+    go!()
+    await vi.waitFor(() => expect(ended).toBe(1))
+    expect(texts(p)).toEqual(['read'])
+    chats.send(p, { text: '둘째' })
+    await vi.waitFor(() => expect(texts(p)).toEqual(['read', 'refused']))
+  })
+  it('쉬지만 뒤에서 명령이 도는 대화: 바로 닫지 않고, 명령이 끝나면 닫아 다음 지시부터 막는다', async () => {
+    tasks = 1
+    const p = await open('p'); await idle(p)
+    sets.p = { read: ['/x/a'], write: [], files: [] }
+    chats.foldersChanged()
+    await new Promise((r) => setTimeout(r, 20)); expect(ended).toBe(0)
+    tasks = 0; go!()
+    await vi.waitFor(() => expect(ended).toBe(1), { timeout: 8_000 })
+    chats.send(p, { text: '둘째' })
+    await vi.waitFor(() => expect(texts(p)).toEqual(['read', 'refused']))
+    expect([seen.length, ended]).toEqual([2, 1])
+  }, 15_000)
+  it('더한 폴더는 다음 지시부터 듣고, 바뀐 것이 없으면 같은 실행을 이어 쓴다', async () => {
+    sets.p = { read: ['/x/a'], write: [], files: [] }
+    const p = await open('p'); await idle(p)
+    chats.foldersChanged(); chats.send(p, { text: '둘째' })
+    await vi.waitFor(() => expect(texts(p)).toEqual(['refused', 'refused']))
+    expect(seen.length).toBe(1)
+    await idle(p)
+    sets.p = { read: ['/x/a', '/x/b'], write: [], files: [] }
+    chats.foldersChanged(); expect(ended).toBe(0)
+    chats.send(p, { text: '셋째' })
+    await vi.waitFor(() => expect(texts(p)).toEqual(['refused', 'refused', 'read']))
+    expect(seen.length).toBe(2)
+  })
+  it('스킬 폴더나 다른 환경의 폴더만 바뀌면 다시 열지 않고, 폴더를 추가해도 뒤에서 명령이 돌면 끝난 뒤에 다시 연다', async () => {
+    tasks = 1; sets.p = { read: ['/x/a'], write: [], files: [] }
+    const p = await open('p'); await idle(p)
+    sets.p = { read: ['/x/a'], write: [], files: ['/s'], roots: ['/r'] }
+    chats.foldersChanged(); expect(ended).toBe(0)
+    sets.p = { ...sets.p, read: ['/x/a', '/x/b'] }
+    chats.foldersChanged(); chats.send(p, { text: '둘째' }); await new Promise((r) => setTimeout(r, 20))
+    expect([seen.length, ended]).toEqual([1, 0])
+    tasks = 0; go!()
+    await vi.waitFor(() => expect(texts(p)).toEqual(['refused', 'refused']))
+    await idle(p); chats.send(p, { text: '셋째' })
+    await vi.waitFor(() => expect(texts(p).at(-1)).toBe('read')); expect(seen.length).toBe(2)
+  })
+  it('「읽기」로 낮춘 폴더는 대화에 한 번 알리고, 벽을 세우지 못해 열지 않은 것은 비정상 종료로 세지 않는다', async () => {
+    sets.p = { read: ['/x/b'], write: [], files: [], lowered: [{ path: '/x/b', why: 'WHY' }] }
+    const p = await open('p'); await idle(p); chats.send(p, { text: '둘째' }); await vi.waitFor(() => expect(texts(p)).toHaveLength(2))
+    const errors = (id: string) => chats.get(id)!.items.flatMap((i) => (i.kind === 'error' ? [[i.text, !!i.crash]] : []))
+    expect(errors(p)).toEqual([['/x/b: WHY', false]])
+    fail = new WallError(409, 'OLD'); const q = await open('p'); await vi.waitFor(() => expect(chats.get(q)!.state).toBe('error'))
+    expect(errors(q)).toEqual([['OLD', false]])
+    fail = new Error('X'); const r = await open('p'); await vi.waitFor(() => expect(chats.get(r)!.state).toBe('error')); expect(errors(r)).toEqual([['X', true]])
+  })
+  it('벽을 세우지 않은 대화는 폴더가 바뀌어도 닫지 않고 전과 같이 판정한다 (C8)', async () => {
+    walled = false
+    const p = await open('p'); await idle(p)
+    sets.p = { read: [], write: [], files: [] }
+    chats.foldersChanged(); chats.send(p, { text: '둘째' })
+    await vi.waitFor(() => expect(texts(p)).toEqual(['read', 'read']))
+    expect([seen.length, ended]).toEqual([1, 0])
+  })
+})
+
+describe.skipIf(process.platform === 'win32')('환경의 폴더 API', () => {
+  let tmp = '', cfg = '', a = '', b = ''
+  beforeEach(() => {
+    vi.spyOn(process, 'getuid').mockReturnValue(7) // 격리 안에서 돌리면 임시 폴더가 진짜 번호의 대화 임시 폴더 안이다
+    tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-enva-'))); cfg = path.join(tmp, 'cfg'); a = path.join(tmp, 'a'); b = path.join(tmp, 'b')
+    for (const d of [cfg, a, b, path.join(tmp, 'app')]) fs.mkdirSync(d)
+    execFileSync('git', ['init', '-q'], { cwd: b })
+  })
+  afterEach(() => { vi.restoreAllMocks(); fs.rmSync(tmp, { recursive: true, force: true }) })
+  const start = () => buildApp({ configDir: cfg, appRepo: { root: path.join(tmp, 'app'), running: 'x' } } as Parameters<typeof buildApp>[0])
+  const call = async (app: ReturnType<typeof buildApp>, method: 'GET' | 'POST', url: string, payload?: object, headers: Record<string, string> = {}) => {
+    const r = await app.inject({ method, url: `/api/settings/env-folders${url}`, headers, ...(payload && { payload }) })
+    return { code: r.statusCode, body: r.json() as EnvFoldersView & { error?: string } }
+  }
+  const of = (v: EnvFoldersView, env: string) => v.envs.find((e) => e.env === env)!.folders
+
+  it('한 환경에 더한 폴더는 그 환경에만 있고, 앱을 다시 켜도 남고, 빼면 사라진다', async () => {
+    let app = start()
+    try {
+      // 격리를 끈 컴퓨터에서는 폴더가 쓰이지 않는다고 알린다 (화면이 그 말을 보인다)
+      vi.stubEnv('RW_AGENT_SANDBOX', '0')
+      expect((await call(app, 'GET', '')).body.envs).toEqual(['central', 'project', 'app'].map((env) => ({ env, walls: false, folders: [] })))
+      vi.unstubAllEnvs()
+      expect((await call(app, 'POST', '', { env: 'project', path: a, access: 'read' })).code).toBe(200)
+      const v = (await call(app, 'POST', '', { env: 'app', path: b, access: 'write' })).body
+      expect([of(v, 'project'), of(v, 'app'), of(v, 'central')]).toEqual([[{ path: a, access: 'read' }], [{ path: b, access: 'write' }], []])
+      // 같은 폴더를 다시 더하면 권한만 바뀐다
+      expect(of((await call(app, 'POST', '', { env: 'project', path: `${a}/`, access: 'write' })).body, 'project')).toEqual([{ path: a, access: 'write' }])
+    } finally { await app.close() }
+    app = start()
+    try {
+      expect(of((await call(app, 'GET', '')).body, 'app')).toEqual([{ path: b, access: 'write' }])
+      const v = (await call(app, 'POST', '/remove', { env: 'project', path: a })).body
+      expect([of(v, 'project'), of(v, 'app')]).toEqual([[], [{ path: b, access: 'write' }]])
+      fs.rmSync(b, { recursive: true, force: true })
+      expect(of((await call(app, 'GET', '')).body, 'app')[0]!.problem).toBeTruthy()
+    } finally { await app.close() }
+  })
+  it('더할 수 없는 폴더는 400과 까닭으로 거절하고, 에이전트가 부르면 403이다. 아무것도 적지 않는다 (C3)', async () => {
+    const app = start()
+    try {
+      const link = path.join(tmp, 'link'); fs.symlinkSync(cfg, link)
+      for (const p of [cfg, link, tmp, path.join(tmp, 'app'), os.homedir(), path.join(os.homedir(), '.ssh'), '/', 'a', path.join(tmp, 'none')]) {
+        const r = await call(app, 'POST', '', { env: 'project', path: p, access: 'read' })
+        expect(r.code, p).toBe(400); expect(r.body.error, p).toBeTruthy()
+      }
+      expect((await call(app, 'POST', '', { env: 'central', path: a, access: 'write' })).code).toBe(400)
+      for (const [url, body] of [['', { env: 'project', path: a, access: 'read' }], ['/remove', { env: 'project', path: a }]] as const) expect((await call(app, 'POST', url, body, { 'x-rw-agent': 'claude' })).code).toBe(403)
+      expect((await call(app, 'GET', '')).body.envs.every((e) => !e.folders.length)).toBe(true)
+    } finally { await app.close() }
+  })
+})

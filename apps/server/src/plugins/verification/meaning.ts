@@ -16,7 +16,7 @@ import type { Asked, AskedMeaning } from '../../agentAsked.js'
 import { writeAtomic } from '../../fsutil.js'
 import { t } from '../../i18n.js'
 import { blockReader } from '../../noteBlocks.js'
-import { planClaims, takePrints } from '../../taskMarks.js'
+import { planClaims, takePrints, type Prints } from '../../taskMarks.js'
 import { readRuns } from '../../taskRuns.js'
 import { WorkbenchError, type Workbench } from '../../workbench.js'
 
@@ -36,9 +36,9 @@ export function readMeaning(root: string, label: string): Saved | undefined {
   try { return Saved.parse(JSON.parse(fs.readFileSync(fileOf(root, label), 'utf8'))) } catch { return undefined }
 }
 
-/** 지금 것의 지문. 파일을 해시하므로 점검한 적이 있는 블록과 점검을 시작할 때만 부른다 */
-export async function seenNow(wb: Workbench, library: string | undefined, linked: LinkedClaim, lean: Lean): Promise<Seen> {
-  const [p] = await takePrints(planClaims(wb, linked.task, [linked.claim], library))
+/** 지금 것의 지문. 파일을 해시하므로 점검한 적이 있는 블록과 점검을 시작할 때만 부른다. done = the files this request already hashed (taskMarks.ts Prints) */
+export async function seenNow(wb: Workbench, library: string | undefined, linked: LinkedClaim, lean: Lean, done?: Prints): Promise<Seen> {
+  const [p] = await takePrints(planClaims(wb, linked.task, [linked.claim], library), false, done)
   const of = (...kinds: string[]) => (p?.parts ?? []).filter((x) => kinds.includes(x.kind)).map((x) => [x.kind, x.ref ?? x.path ?? '', x.hash ?? x.why ?? ''])
   const runs = linked.claim.evidence.some((e) => e.kind === 'run') ? of('run', 'file') : []
   return { block: sha(of('block', 'block-ref')), ...(lean && { lean: sha([lean.name, lean.statement]) }), ...(runs.length && { runs: sha(runs) }) }

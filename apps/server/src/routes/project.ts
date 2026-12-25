@@ -18,6 +18,7 @@ import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
 import { LIBRARY_RID } from '@rw/core'
 import { libraryStatus } from '../libraryStatus.js'
+import { listTasks } from '../tasks.js'
 
 export function registerProject(app: FastifyInstance, ctx: RouteContext): void {
   const { wbOf, registry } = ctx
@@ -53,7 +54,7 @@ export function registerProject(app: FastifyInstance, ctx: RouteContext): void {
    * ?section=<절 이름>(그 절만)으로 필요한 만큼만 읽는다 (10/15 에이전트가 읽는 양 줄이기)
    */
   app.get<{ Params: { rid: string }; Querystring: { view?: string; section?: string } }>('/api/researches/:rid/agent-status', replies(C.AgentStatusPreview), async (req): Promise<C.AgentStatusPreview> => {
-    if (req.params.rid === LIBRARY_RID) return { markdown: libraryStatus(ctx.repoPath(LIBRARY_RID), ctx.recordsRoot(LIBRARY_RID)) }
+    if (req.params.rid === LIBRARY_RID) return { markdown: libraryStatus(ctx.repoPath(LIBRARY_RID), ctx.recordsRoot(LIBRARY_RID), listTasks(ctx.taskWbOf(LIBRARY_RID))) }
     const full = await statusFor(registry, req.params.rid)
     const { section, view } = req.query
     if (section) {

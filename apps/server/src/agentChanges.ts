@@ -183,7 +183,7 @@ export function checkChanges(wb: Workbench, opts: { base?: string; levels?: Chec
     }
     if (dir && !work.has(dir)) work.set(dir, c.file)
     if (DOC.test(c.file) && c.status !== 'A' && headOf(before)?.status === 'accepted') {
-      add('confirmed-edit', c.file, '사용자가 확정한(accepted) 결정·규칙을 고쳤습니다. 허락받았는지 답에 적으세요.', 'An accepted decision or rule was changed. Say in your reply whether you had permission.')
+      add('confirmed-edit', c.file, '사용자가 승인한(accepted) 결정·규칙을 고쳤습니다. 허락받았는지 답에 적으세요.', 'An accepted decision or rule was changed. Say in your reply whether you had permission.')
     }
   }
 

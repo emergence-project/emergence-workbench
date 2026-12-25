@@ -25,7 +25,7 @@ import { WorkbenchError } from './workbench.js'
 import { AUTO_SEND_MAX, centralBrief } from './centralBrief.js'
 import { sandboxReady } from './agentIsolation.js'
 export { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, type Critical } from './centralBrief.js'
-import { digestOf, kidSig } from './agentCentralDigest.js'
+import { digestOf, kidReport, kidSig } from './agentCentralDigest.js'
 import { setCi } from './agentCi.js'
 import { lastCrash } from './agentCrash.js'
 import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
@@ -58,11 +58,7 @@ export class CentralChats extends TalkChats {
     const apps = this.otherApps, more = apps.length ? { apps } : {}
     if (!c) return { kids: [], app: this.app, ...more }
     const kids = this.kidsOf(c.id), held = (c.held ?? []).map((b) => ({ title: b.title, ...(b.at && { at: b.at }) }))
-    // 사용자가 답할 피드백. 하위 대화가 맡은 것은 그 줄이 대신한다
-    const owned = new Set(kids.filter((k) => !k.archived).flatMap((k) => [...(k.feedback ? [k.feedback] : []), ...(k.bundle ?? [])]))
-    const feedback = this.userFeedback().filter((f) => !owned.has(f.key))
-    const crashed = this.crashedOthers(c.id)
-    return { id: c.id, kids, app: this.app, ...more, ...(held.length && { held }), ...(feedback.length && { feedback }), ...(crashed.length && { crashed }) }
+    return { id: c.id, kids, app: this.app, ...more, ...(held.length && { held }) }
   }
 
   /** 중앙 메모 (설정 › 에이전트, memo_write) */
@@ -88,9 +84,13 @@ export class CentralChats extends TalkChats {
   override archive(id: string, archived: boolean): Chat {
     const out = super.archive(id, archived), c = this.chats.get(id)
     if (archived && c) {
+      // To the conversation that asked for this work: a result when Central closed it, its pull request was merged, or the app archived it as done (closeDone).
+      // "Archived without a result" is only for an unmerged conversation that someone put away
+      const done = this.closingKid === id || !!c.merged || !!c.closed
+      // Read the report before tidyOne packs the items
+      const result = done ? c.summary || kidReport(c.items) : undefined
       void this.tidyOne(c, { summaries: 1 }).catch(() => undefined)
-      const done = this.closingKid === id // 이 일을 청한 대화에: 중앙이 닫으면 결과, 그 밖의 보관은 보관함
-      for (const from of this.ledgerOf().endJobs(id)) this.helped(from, done ? 'done' : 'archived', c, done ? c.summary : undefined)
+      for (const from of this.ledgerOf().endJobs(id)) this.helped(from, done ? 'done' : 'archived', c, result)
     }
     return out
   }
@@ -107,7 +107,8 @@ export class CentralChats extends TalkChats {
   private tidying = new Set<string>()
   /** 보관한 대화 하나: 요약이 없으면 쓰고(budget 안에서), 원문을 압축한다. 압축했으면 true */
   private async tidyOne(c: Stored, budget: { summaries: number }): Promise<boolean> {
-    if (!c.archived || c.packed || !c.items.length || LIVE.has(c.state) || this.tidying.has(c.id)) return false
+    // 확정이 도는 카드(올리는 중 · 검사 기다림)가 있으면 압축하지 않는다: 압축하면 그 일이 말없이 끊긴다. 끝난 뒤 매시간 정리가 압축한다 (명세 131)
+    if (!c.archived || c.packed || !c.items.length || LIVE.has(c.state) || this.confirmBusy(c) || this.tidying.has(c.id)) return false
     this.tidying.add(c.id)
     try {
       const ask = this.deps.runner.side
@@ -115,9 +116,10 @@ export class CentralChats extends TalkChats {
         budget.summaries--; const lang = this.deps.lang?.() // 요약도 화면 언어로
         try { const s = (await ask({ prompt: endSummaryPrompt(c, lang), cwd: this.deps.dir })).trim(); if (s) c.summary = s.slice(0, 2000) } catch { /* 압축만 */ }
       }
-      // 요약을 기다리는 동안 꺼냈거나 지웠거나 다시 일하면 두지 않는다
-      if (!c.archived || LIVE.has(c.state) || this.chats.get(c.id) !== c) return false
+      // 요약을 기다리는 동안 꺼냈거나 지웠거나 다시 일하거나 확정을 시작했으면 두지 않는다
+      if (!c.archived || LIVE.has(c.state) || this.confirmBusy(c) || this.chats.get(c.id) !== c) return false
       const packed = pack(this.deps.dir, c)
+      if (packed) c.packedConfirm = false // 도는 카드가 없을 때만 여기에 온다
       this.write(c)
       this.deps.notify(rowOf(c))
       return packed

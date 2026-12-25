@@ -36,6 +36,9 @@ describe('모드', () => {
   })
   it('붙인 것 · 노트 고침 · 할 일을 읽는다', () => {
     expect(promptOf('봐 줘')).toBe('봐 줘')
+    // 글 없이 첨부만 보낸 말 (12/24 피드백): 빈 글 대신 그렇다고 알린다
+    expect(promptOf('', [{ kind: 'note', ref: 'a.md', label: 'A' }])).toMatch(/^\(The user sent only the attachments, with no message\.\)\n\nAttached by the user[\s\S]*a\.md/)
+    expect(promptOf('  ')).toBe('(The user sent only the attachments, with no message.)')
     // Claude Code 명령은 붙인 것 없이 그대로
     expect(promptOf(' /compact ', [{ kind: 'note', ref: 'a.md', label: 'A' }])).toBe('/compact')
     expect(promptOf('/compactly', [{ kind: 'note', ref: 'a.md', label: 'A' }])).toContain('a.md')

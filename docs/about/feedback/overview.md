@@ -3,7 +3,7 @@ id: overview
 card: feature
 tier: default
 status: done
-definition: layout/feedback
+definition: ext/feedback
 port: feedback
 title: { ko: 모아 보기, en: Overview }
 goal:
@@ -36,6 +36,7 @@ code:
   - 차례 계산은 레일의 수 · 기록 패널 · `pnpm agent:feedback`과 같습니다. 화면은 저장한 기록을 바꾸지 않습니다.
 - 목록의 줄에서는 승인 · 재처리를 하지 않습니다. 줄을 펼쳐 보고서와 대화를 읽고 답합니다(한 번에 한 항목).
 - 대화는 주고받은 글(처리 · 답 · 사용자의 답 · 질문)과 그 항목을 맡은 에이전트 대화의 글을 시각순 한 줄기로 보입니다. 처리에서 바뀐 칸 · 반영 커밋 · 도구 단계는 접혀 있습니다. 사용자의 글은 관리자가 답하기 전까지 고치고, 마지막 답은 되돌립니다.
+  - 처음에는 마지막 두 글만 보이고(12/23), 위의 글은 「이전 n개 ›」로 펼치고 「이전 n개 접기」로 다시 접습니다. 글이 둘 이하면 접지 않습니다. 자동 처리를 켠 항목의 맡은 대화는 접지 않고 그대로 보입니다.
 - 자동 처리를 켰는지에 따라 대화와 의견 보내기로 갈립니다(12/23).
   - 켜면 보고서 아래가 그 항목을 맡은 에이전트 대화 그대로입니다(여느 대화와 같은 모양 · 입력란). 종류를 고르지 않고 말하고, 대화가 아직 없으면 첫 글이 대화를 엽니다. 만들 내용이 바뀌면 에이전트가 보고서를 새 판으로 고칩니다. 「의견 보내기」는 쓸 수 없고, 「이대로 진행」은 결정을 묻는 답 모두에 있습니다. 피드백 화면에서 주고받은 옛 기록은 대화 위에 접혀 있습니다.
   - 끄면 「의견」 칸에서 종류를 골라 보내고, 에이전트는 맡긴 뒤에 읽습니다. 사용자가 아직 확인하지 않은 중앙 대화의 글은 켜져 있어도 이 칸입니다.
@@ -43,7 +44,7 @@ code:
   - 결과를 알린 답에는 진행 · 질문 · 논의 · 재처리(결과가 틀렸다, 기록은 반려)을 고르고, 질문이 골라진 채로 시작합니다.
   - 결정을 물은 답에는 진행 · 질문 · 논의 · 중단을 고르고, 진행이 골라진 채로 시작합니다. 대화가 남긴 글의 확인 물음에는 진행 · 논의 · 중단입니다.
   - 질문 · 재처리 · 논의는 글을 써야 보내고, 진행 · 중단은 글 없이도 보냅니다. 질문은 처리를 그대로 두고 답만 받고, 진행 · 재처리 · 논의는 에이전트가 다시 처리합니다(논의는 고치지 않고 시안 · 물음으로). 에이전트 차례에는 답을 기다립니다.
-- 레일의 주황 수와 맥 알림은 결정이 필요한 것만 셉니다. 확인만 남으면 옅은 수입니다. 맥 알림은 설정 › 에이전트 › 알림의 「피드백 알림」에서 끕니다.
+- 레일의 주황 수와 맥 알림은 결정이 필요한 것만 셉니다. 확인만 남으면 옅은 수입니다. 맥 알림은 설정 › 알림의 「피드백 알림」에서 끕니다.
 - 지금 보이는 목록에서 여럿을 골라 공개 저장소의 버그 양식 하나에 적고, 올릴 글 전부를 보고 고친 뒤 브라우저에 엽니다(GitHub 이슈로 보내기, [관리자에게 보내기](#/about/feedback/send-to-maintainer)). 올리기 · 보내기 결과는 화면 아래 알림으로 보입니다.
 - 항목 하나의 주소는 `#/feedback/<키>`입니다(11/20). 그 주소로 오면 그 항목이 보이게 거르기를 풀고, 펼쳐서 그 자리로 내립니다. 에이전트 대화 글의 피드백 키를 누르면 이 주소로 옵니다.
 - 끝난 항목은 차례에서 「끝남」을 고르면 보입니다.
@@ -95,6 +96,7 @@ code:
   - The turn rules are the same as the rail count, the records panel and `pnpm agent:feedback`. The screen does not change the saved records.
 - The user does not approve or redo from a list row. Open the row, read the report and the conversation, and answer there (one item at a time).
 - The conversation shows the replies (handling, answers, the user's answers, questions) and the messages of the agent conversation that took the item as one thread in time order. Fields changed by a handling, the applied commit and tool steps are folded. The user can edit their own message until the maintainer answers, and undo their last answer.
+  - At first only the last two messages show (12/23). "n earlier messages ›" opens the ones above and "Collapse n earlier messages" folds them again. Two messages or fewer are not folded. The handling conversation of an item with auto handling on is not folded and shows as it is.
 - Whether auto handling is on decides between a conversation and sending a reply (12/23).
   - On: below the report is the agent conversation that handles the item, as it is (same look and input as any conversation). The user talks without picking a kind, and when there is no conversation yet, the first message opens one. When what is to be built changes, the agent writes a new version of the report. "Send a reply" cannot be used, and "Go ahead" is on every answer that asks for a decision. Earlier replies from the feedback screen are folded above the conversation.
   - Off: the user picks a kind and sends it under "Reply", and the agent reads it after it is handed off. Text a central conversation left that the user has not confirmed uses this box even when auto handling is on.
@@ -102,7 +104,7 @@ code:
   - On an answer that reports a result the user picks Proceed, Ask, Discuss or Revise (the result is wrong; saved as a revision), and it starts on Ask.
   - On an answer that asks the user to decide they pick Proceed, Ask, Discuss or Stop, and it starts on Proceed. On the check question of text a conversation left, it is Proceed, Discuss or Stop.
   - Ask, Revise and Discuss need text; Proceed and Stop can be sent without. Ask leaves the handling as it is and gets an answer only; Proceed, Revise and Discuss make the agent handle it again (Discuss replies with mockups and a question, without changes). On the agent's turn the user waits for the answer.
-- The orange rail count and Mac notifications count only items that need a decision. When only confirmations are left, the count is faint. Turn Mac notifications off with "Feedback notifications" in Settings › Agents › Notifications.
+- The orange rail count and Mac notifications count only items that need a decision. When only confirmations are left, the count is faint. Turn Mac notifications off with "Feedback notifications" in Settings › Notifications.
 - The user can pick several items from the list on screen, write them into one bug form of the public repository, check and edit the whole text, and open it in the browser (Send as GitHub issue, [Sending to the maintainer](#/about/feedback/send-to-maintainer)). Results of pushing and sending show as a notice at the bottom of the screen.
 - The address of one item is `#/feedback/<key>` (11/20). Opening it clears the filters so the item shows, opens it and scrolls to it. Clicking a feedback key in an agent conversation comes here.
 - To see finished items, pick Done among the turns.

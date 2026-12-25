@@ -58,36 +58,39 @@ function cachedNoteSources(wb: Workbench): Source[] {
   return sources
 }
 
-function noteSources(wb: Workbench): Source[] {
-  const repo = wb.repo
-  const manuscripts = wb.readResearch().sources.manuscripts
-  const out: Source[] = []
-  for (const n of wb.ownNotes()) {
-    if (n.kind === 'paper') continue
-    const abs = path.join(repo, n.path)
-    let body: string
-    let mtime: number
-    try { body = fs.readFileSync(abs, 'utf8'); mtime = fs.statSync(abs).mtimeMs } catch { continue }
-    const yamlFile = path.join(path.dirname(abs), 'note.yaml')
-    const yamlText = fs.existsSync(yamlFile) ? fs.readFileSync(yamlFile, 'utf8') : ''
-    let y: Record<string, unknown> = {}
-    try { y = (YAML.parse(yamlText) ?? {}) as Record<string, unknown> } catch { /* 읽지 못하면 머리말 없이 */ }
-    const meta = readNoteMeta(abs, body, undefined, y)
-    const i = manuscripts.findIndex((m) => m.path === n.path)
-    const kind = isNoteCategory(y.kind) ? y.kind : n.kind === 'calc' && y.kind !== KIND_NONE ? 'calc' : undefined
-    out.push({
-      row: {
-        id: path.basename(path.dirname(abs)), type: n.kind, file: n.path, ...(i >= 0 && { ms: msKeyOf(manuscripts[i]!, i) }),
-        format: abs.endsWith('.md') ? 'md' : 'tex', title: n.name,
-        status: meta.state ? STATE_TO_STATUS[meta.state] : 'in-progress', ...(meta.resume && { resume: meta.resume }),
-        ...(kind && { kind }), ...(kind && !isNoteCategory(y.kind) && { kindAuto: true as const }),
-        ...(meta.summary && { description: meta.summary }), ...(meta.summaryAuto && { descriptionAuto: true as const }),
-        topics: [], star: y.star === true, ...(y.locked === true && { locked: true as const }), mtime, hash: hashOf(yamlText),
-      },
-      body, headTopics: uniq([...(n.topic ? [n.topic] : []), ...asList(y.topics)]), concepts: uniq(asList(y.concepts)),
-    })
+type OwnNote = ReturnType<Workbench['ownNotes']>[number]
+type Manuscripts = ReturnType<Workbench['readResearch']>['sources']['manuscripts']
+
+/** One note read from disk now (body file and note.yaml). null when it is not a project note or its body cannot be read */
+function sourceOf(wb: Workbench, n: OwnNote, manuscripts: Manuscripts): Source | null {
+  if (n.kind === 'paper') return null
+  const abs = path.join(wb.repo, n.path)
+  let body: string
+  let mtime: number
+  try { body = fs.readFileSync(abs, 'utf8'); mtime = fs.statSync(abs).mtimeMs } catch { return null }
+  const yamlFile = path.join(path.dirname(abs), 'note.yaml')
+  const yamlText = fs.existsSync(yamlFile) ? fs.readFileSync(yamlFile, 'utf8') : ''
+  let y: Record<string, unknown> = {}
+  try { y = (YAML.parse(yamlText) ?? {}) as Record<string, unknown> } catch { /* 읽지 못하면 머리말 없이 */ }
+  const meta = readNoteMeta(abs, body, undefined, y)
+  const i = manuscripts.findIndex((m) => m.path === n.path)
+  const kind = isNoteCategory(y.kind) ? y.kind : n.kind === 'calc' && y.kind !== KIND_NONE ? 'calc' : undefined
+  return {
+    row: {
+      id: path.basename(path.dirname(abs)), type: n.kind, file: n.path, ...(i >= 0 && { ms: msKeyOf(manuscripts[i]!, i) }),
+      format: abs.endsWith('.md') ? 'md' : 'tex', title: n.name,
+      status: meta.state ? STATE_TO_STATUS[meta.state] : 'in-progress', ...(meta.resume && { resume: meta.resume }),
+      ...(kind && { kind }), ...(kind && !isNoteCategory(y.kind) && { kindAuto: true as const }),
+      ...(meta.summary && { description: meta.summary }), ...(meta.summaryAuto && { descriptionAuto: true as const }),
+      topics: [], star: y.star === true, ...(y.locked === true && { locked: true as const }), mtime, hash: hashOf(yamlText),
+    },
+    body, headTopics: uniq([...(n.topic ? [n.topic] : []), ...asList(y.topics)]), concepts: uniq(asList(y.concepts)),
   }
-  return out
+}
+
+function noteSources(wb: Workbench): Source[] {
+  const manuscripts = wb.readResearch().sources.manuscripts
+  return wb.ownNotes().flatMap((n) => sourceOf(wb, n, manuscripts) ?? [])
 }
 
 /** 노트의 주제: note.yaml topics (첫째 = 주 주제). 없는 주제는 뺀다 */
@@ -111,9 +114,16 @@ export function noteBodies(wb: Workbench, fresh = false): { row: NoteRow; body: 
   return sourcesWithTopics(wb, undefined, fresh).map(({ row, body }) => ({ row, body }))
 }
 
-/** 노트 하나 (file은 노트 목록의 file, 주제 폴더를 옮기기 전의 옛 경로도 받는다). 없으면 404 */
+/**
+ * 노트 하나 (file은 노트 목록의 file, 주제 폴더를 옮기기 전의 옛 경로도 받는다). 없으면 404.
+ * Always read from disk now, never from the list cache: the callers judge the lock and the base hash with it (docs.ts).
+ * It reads only that note's folder. It used to read every note's body and note.yaml to pick one, twice per save.
+ * A path that is not a listed note as written (an old path after a move, another spelling) takes the whole fresh list as before.
+ */
 export function noteBody(wb: Workbench, file: string): { row: NoteRow; body: string } {
-  const src = findSource(sourcesWithTopics(wb, undefined, true), file)
+  const own = wb.ownNote(file)
+  const one = own && sourceOf(wb, own, wb.readResearch().sources.manuscripts)
+  const src = one ? { ...one, row: { ...one.row, topics: topicsOf(one, readTopics(wb)) } } : findSource(sourcesWithTopics(wb, undefined, true), file)
   if (!src) throw new WorkbenchError(404, t(`노트가 아님: ${file}`, `Not a note: ${file}`))
   return { row: src.row, body: src.body }
 }

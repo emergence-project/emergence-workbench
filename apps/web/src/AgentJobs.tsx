@@ -39,7 +39,7 @@ export function JobsSection({ chat, onError }: { chat: Chat; onError(m: string):
   const shown = more ? jobs : jobs.slice(0, active.length + DONE_SHOWN)
   return (
     <section data-ui="작업 현황 백그라운드">
-      <h3>{t('백그라운드', 'Background')} <span className="muted">{jobs.length}</span></h3>
+      <h3 className="cb-h">{t('백그라운드', 'Background')} <span className="muted">{jobs.length}</span></h3>
       {shown.map((j) => <JobRow key={j.id} chat={chat} job={j} now={now} onError={onError} />)}
       {done > DONE_SHOWN && (
         <TextButton sm className="ac-job-more" onClick={() => setMore(!more)}>

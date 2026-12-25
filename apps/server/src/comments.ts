@@ -412,11 +412,6 @@ export function checkTextEditable(root: string, target: string, id: string, text
   if (locked && !onlyCodeSpansChanged(entry.body, text)) throw new WorkbenchError(409, t('답이 달린 기록과 완료 기록은 고치지 않습니다. 이어 쓰려면 답하기를 쓰세요', 'Records with answers and closed records are not edited. Reply to add to them'))
 }
 
-/** 기존 질문 API와 일지에서 호출하는 상태만의 갱신. */
-export function setCommentState(root: string, target: string, id: string, state: CommentState, baseHash: string): CommentFile {
-  return updateComment(root, target, id, { state }, baseHash)
-}
-
 /** 코멘트를 지운다. 답이 달린 것은 지우지 않는다 (에이전트가 쓴 것을 잃지 않게) */
 export function deleteComment(root: string, target: string, id: string, baseHash: string): CommentFile {
   return rewrite(root, target, baseHash, (lines) => {

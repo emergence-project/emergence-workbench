@@ -12,7 +12,7 @@ import { RepoPathContext } from './repoPaths'
 import { qk } from './queries'
 import { href } from './router'
 import { useDismiss } from './useDismiss'
-import { ATTACH_NAME, attachKey, ChipPeek, ImageCard, useInbox } from './ChatChips'
+import { ATTACH_NAME, attachKey, chatInbox, ChipPeek, ImageCard, useInbox } from './ChatChips'
 import { ElementPicker, elementAttach, PICK_TO_FEEDBACK, PickSendMenu, type Picked, type PickToFeedback } from './elementPicker'
 import { captureScreen, cropShot } from './screenCapture'
 import { placeOf, screenLine } from './screenView'
@@ -23,6 +23,8 @@ import { ModelPick } from './ModelPick'
 import { agentOf, isClaude } from './agentKind'
 import { draftMap } from './unsent'
 import { imageType, useFileDrop } from './chatDrop'
+import { linksIn, pastedText } from './chatPaste'
+import { ROUTE_NAME } from './AppLinkText'
 import { CaretMenu, menuAt, useCaretMenu, type MenuPick } from './parts/CaretMenu'
 import { PopButton } from './parts/PopButton'
 import { Tag } from './parts/Tag'
@@ -206,6 +208,8 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     if (ims.length) addPictures(ims)
     box.current?.focus()
   }, root)
+  // 작업 현황의 물어보기가 이 대화에 붙일 것 (12/23). 대화의 입력란은 keep이 대화 id다
+  useInbox(chatInbox(keep ?? ''), (got) => { setAttach((a) => [...a, ...got.map((g) => g.a).filter((x) => !a.some((y) => attachKey(y) === attachKey(x)))]); box.current?.focus() })
   const autoKey = auto ? `${auto.kind}:${auto.ref}` : ''
   useEffect(() => setAutoOff(false), [autoKey])
   useEffect(() => {
@@ -295,7 +299,11 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   }
   const onPaste = (e: ClipboardEvent) => {
     const files = [...e.clipboardData.files]
-    if (files.some((f) => f.type.startsWith('image/'))) { e.preventDefault(); void addImages(files) }
+    if (files.some((f) => f.type.startsWith('image/'))) { e.preventDefault(); void addImages(files); return }
+    // 복사한 앱 안 링크는 이름만이 아니라 [이름](#/…)로 (12/23, chatPaste.ts). insertText라 ⌘Z로 되돌린다
+    const plain = e.clipboardData.getData('text/plain')
+    const value = pastedText(plain, linksIn(e.clipboardData.getData('text/html')), (r) => ROUTE_NAME[r.page])
+    if (value !== plain && document.execCommand('insertText', false, value)) e.preventDefault()
   }
   // 끌어 놓기 (12/2): 입력란이 든 대화 칸 어디에 놓아도 붙이기 · 붙여넣기와 같은 길(addImages)로 (chatDrop.ts)
   const dropping = useFileDrop(root, (files) => {
@@ -307,7 +315,8 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const submit = async (value = text) => {
     // 화면에서만 「• 」로 보인 글머리는 마크다운 「- 」로 보낸다
     const v = bulletsToMarkdown(value.trim())
-    if (!v || busy) return
+    // 글이 없어도 첨부가 있으면 보낸다 (12/24 피드백 「첨부만으로는 보내지지 않음」)
+    if ((!v && !attach.length && !images.length) || busy) return
     if (v.length > CHAT_TEXT_MAX) return setFail(t(`글이 너무 깁니다: ${v.length.toLocaleString()}자. 한 번에 ${CHAT_TEXT_MAX.toLocaleString()}자까지 보냅니다`, `The message is too long: ${v.length.toLocaleString()} characters. Up to ${CHAT_TEXT_MAX.toLocaleString()} at a time`))
     setBusy(true); setFail(null)
     try {
@@ -336,7 +345,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     setCaret(at + insert.length)
     focusAt(at + insert.length)
   }
-  const stopping = !!onStop && !text.trim()
+  const stopping = !!onStop && !text.trim() && !attach.length && !images.length
   const shownFail = fail ?? outerFail
 
   const trustName = settings.custom ? CUSTOM_NAME : TRUST_NAME[settings.trust]
@@ -344,7 +353,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
 
   /** 첨부 칩 하나: 누르면 위에 펼쳐 보기(그림 · 경로 · 전문), × 는 글이 길어도 늘 보인다 (11/30 피드백 09:23 「첨부」, 시안 1절 안 B) */
   const chip = (id: string, kind: string, label: string, title: string, im: { type: string; data: string } | undefined, remove: () => void) => (
-    <Tag key={id} className={`ac-chip ${openChip === id ? 'on' : ''}`} data-ui="첨부 칩">
+    <Tag key={id} tall className={`ac-chip ${openChip === id ? 'on' : ''}`} data-ui="첨부 칩">
       <button type="button" className="ac-chip-open" title={title} aria-expanded={openChip === id} onClick={() => setOpenChip(openChip === id ? null : id)}>
         {im && <img className="ac-chip-thumb" src={`data:${im.type};base64,${im.data}`} alt="" />}<span className="ac-chip-t">{kind} · {label}</span>
       </button>
@@ -430,7 +439,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         <span className="sp" />
         {stopping
           ? <button className="ac-send stop" data-ui="대화 멈추기" data-tip={t('멈추기 (Esc)', 'Stop (Esc)')} aria-label={t('멈추기', 'Stop')} onClick={onStop}><span className="ac-stop-sq" aria-hidden /></button>
-          : <button className="ac-send" data-ui="지시 보내기" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} disabled={busy || !text.trim()} onClick={() => void submit()}>{Icon.up}</button>}
+          : <button className="ac-send" data-ui="지시 보내기" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} disabled={busy || (!text.trim() && !attach.length && !images.length)} onClick={() => void submit()}>{Icon.up}</button>}
       </div>
     </div>
   )

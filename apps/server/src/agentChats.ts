@@ -46,7 +46,7 @@ const USAGE_COMMAND = /^\/usage$/
 type AnswerMore = { note?: string; mode?: ChatMode; typed?: string | undefined; pressed?: true } // typed: 무거운 카드에 친 문장, pressed: 화면에서 누름
 
 export class AgentChats extends AgentChatsResume {
-  create(b: NewChatBody, link: { /** 첫 지시와 함께 맡긴 작업 (taskStart.ts) */ task?: HandedTask; feedback?: string; bundle?: string[]; record?: { target: string; id: string }; parent?: string; urgent?: boolean; typed?: boolean; screen?: boolean; hold?: boolean; asked?: import('./agentAsked.js').Asked; converts?: string[] } = {}, prompt?: string): Chat {
+  create(b: NewChatBody, link: { /** 첫 지시와 함께 맡긴 작업 (taskStart.ts) */ task?: HandedTask; feedback?: string; bundle?: string[]; record?: { target: string; id: string }; parent?: string; urgent?: boolean; typed?: boolean; screen?: boolean; hold?: boolean; asked?: import('./agentAsked.js').Asked; converts?: string[]; /** 명세를 맡으며 먼저 연 작업 폴더와 PR (agentTake.ts) */ opened?: { id: string; dir: string; branch: string; pr?: { number: number; url: string }; diffSeen: Record<string, string> } } = {}, prompt?: string): Chat {
     const app = b.rid === APP_RID
     if (app && !this.deps.app) throw new WorkbenchError(404, t(`${HERE.ko}에는 앱 저장소가 없어 앱 고치기 대화를 열 수 없습니다`, `No app repository on ${HERE.en}, so app conversations are not available`))
     const other = app ? b.scope?.app : undefined
@@ -63,9 +63,9 @@ export class AgentChats extends AgentChatsResume {
     // 시작 권한 · 모델 · 노력: 직접 고른 것 > 설정 › 대화 종류별 설정 > 코드 기본 (12/1, agentStartTrust.ts)
     const st = startOf(b, convKindOf({ rid: b.rid, ...link }), this.deps.settings?.(), this.claudeModels && this.effortsFor)
     const c: Stored = {
-      id: this.newChatId(new Date(at)),
+      id: link.opened?.id ?? this.newChatId(new Date(at)),
       rid: b.rid,
-      title: (b.title || b.text.split('\n')[0]!).trim().slice(0, 60), ...((!b.title || link.feedback) && { titleBy: 'line' as const }), // 첫 줄 · 피드백 원문 제목 (agentChatTitle.ts)
+      title: (b.title || b.text.split('\n')[0] || b.attach?.[0]?.label || t('첨부', 'Attachment')).trim().slice(0, 60), ...((!b.title || link.feedback) && { titleBy: 'line' as const }), // 첫 줄 · 피드백 원문 제목 (agentChatTitle.ts)
       agent: b.agent ?? 'claude-code',
       scope,
       write: st.write ?? 'notes',
@@ -84,6 +84,7 @@ export class AgentChats extends AgentChatsResume {
       items: [],
       ...(link.feedback && { feedback: link.feedback }), ...(link.bundle && link.bundle.length > 1 && { bundle: [...link.bundle] }),
       ...(link.record && { record: { ...link.record } }), ...(link.screen && { screen: true }), ...(link.asked && { asked: link.asked }), ...(link.converts && { converts: [...link.converts] }), ...(link.parent && { parent: link.parent }), ...(link.urgent && { urgent: true }),
+      ...(link.opened && { worktree: link.opened.dir, branch: link.opened.branch, ...(link.opened.pr && { pr: link.opened.pr }), diffSeen: link.opened.diffSeen }),
     }
     // 자동 허용(읽기 · 실행 · 웹)은 권한 이름의 기본값과 다를 때만 적어 둔다 (12/1 전에는 만들 때 받은 값을 버렸다)
     if (st.auto && autoCustom({ write: c.write, mode: c.mode, auto: st.auto })) c.auto = { ...st.auto }
@@ -117,7 +118,7 @@ export class AgentChats extends AgentChatsResume {
     // 저장한다 (아래 「닫히면 이 지시로 다시 연다」 길 → begin이 줄을 세움). 줄 세우지 않는 말(중앙 · 입력란, holdsBack)과
     // 뒤에서 명령이 도는 대화(닫으면 그 계산이 끊긴다)는 평소처럼 넘긴다
     const held = !!s && !LIVE.has(c.state) && this.holdsBack(c, !!m.typed) && !(c.live && (c.tasks ?? 0) > 0)
-    if (s && !held && !(command && LIVE.has(c.state)) && s.key === keyOf(c) && !(c.pending ?? []).length && this.pushNoted(c, s, p)) {
+    if (s && !held && !(command && LIVE.has(c.state)) && s.key === keyOf(c) && this.sameFolders(c, s) && !(c.pending ?? []).length && this.pushNoted(c, s, p)) {
       if (s.idle) { clearTimeout(s.idle); s.idle = undefined }
       s.last = Date.now()
       // 쉬던 에이전트에 보낸 지시는 새 차례를 연다: 되돌릴 자리 (일하는 중에 섞여 읽힌 지시는 아니다)
@@ -204,9 +205,11 @@ export class AgentChats extends AgentChatsResume {
     if (it?.mockup) return answerMockup(c, it, a0, more, this.mockupOps())
     if (it?.questions) { answerQuestions(it, a0, more, this.asks); return wireOf(c) }
     // 무거운 카드 (12/9 할 일 31): 허락은 카드의 문장을 친 때만, 「늘」 없이 한 번. 친 문장은 카드의 허락 줄에 남긴다
+    // 앱이 지울 것을 다 읽어 「삭제」 상자로 보인 카드(targets, 서버가 정함)는 「n개 삭제」 버튼 한 번으로 허락한다 (12/25 사용자 결정). 이때도 「늘」은 없다
     const typed = it?.heavy && !it.answer && a0 !== 'deny' ? heavyTyped(it.heavy, more.typed) : undefined
-    if (it?.heavy && !it.answer && a0 !== 'deny' && !typed) throw new WorkbenchError(400, t(`되돌릴 수 없는 일이라 「${heavySentence(it.heavy, 'ko')}」를 그대로 쳐야 허락됩니다`, `This cannot be undone: type "${heavySentence(it.heavy, 'en')}" exactly to allow it`))
-    const a: AskAnswer = typed ? 'allow' : a0
+    const shown = !!it?.heavy && !!it.targets?.length && a0 === 'allow'
+    if (it?.heavy && !it.answer && a0 !== 'deny' && !typed && !shown) throw new WorkbenchError(400, t(`되돌릴 수 없는 일이라 「${heavySentence(it.heavy, 'ko')}」를 그대로 쳐야 허락됩니다`, `This cannot be undone: type "${heavySentence(it.heavy, 'en')}" exactly to allow it`))
+    const a: AskAnswer = typed || shown ? 'allow' : a0
     // 계획 카드는 하나만 답한다: 답하기 전에 더 앞의 열린 계획 카드를 닫는다. 이 카드가 옛것이면 이 카드가 닫혀 아래에서 409
     if (it?.plan !== undefined) this.replacePlans(c)
     const resolve = this.asks.get(ask)
@@ -256,12 +259,12 @@ export class AgentChats extends AgentChatsResume {
     if (answer !== 'deny' && plan) {
       if (more.mode) { c.mode = more.mode; c.modeBy = 'pick' } // 승인 때 고른 단계는 직접 고른 것
       else if (c.mode === 'plan') c.mode = 'ask'
-    } else if (answer !== 'deny' && meta) c.preAllowed = { match: meta.match, key: meta.key, ...(it.heavy && more.typed && { typed: true as const }) } // 무거운 카드는 친 문장이 있어야 (12/9)
+    } else if (answer !== 'deny' && meta) c.preAllowed = { match: meta.match, key: meta.key, ...(it.heavy && more.typed && { typed: true as const }) } // 무거운 카드는 친 문장이 있어야 (12/9). 버튼으로 허락한 삭제 카드는 다시 켠 뒤 새 카드로 다시 묻는다(그사이 지울 것이 바뀌었을 수 있다, 12/25 검토 6)
     reopen = expirePermissionCards(c) // 이어 간 뒤 다른 옛 허락 카드에 답하면 끝난 일을 다시 시킨다 (12/22)
     const prompt = restoredPrompt(it, answer, more.note)
     const text = answer === 'deny' ? t('앱이 다시 켜지기 전에 물은 것을 거절했습니다', 'Declined what it asked before the app restarted') : t('앱이 다시 켜지기 전에 물은 것에 답했습니다. 이어 갑니다', 'Answered what it asked before the app restarted. Continuing')
     // 화면에서 누른 답(pressed)은 업데이트 기다림에 줄 서지 않는다(holdsBack, #940). 중앙의 chat_answer는 줄 선다
-    try { return this.send(c.id, { text, ...(more.pressed && { typed: true as const }) }, prompt) } catch (e) { undo(); this.touch(c); throw e }
+    try { return this.send(c.id, { text, app: true, ...(more.pressed && { typed: true as const }) }, prompt) } catch (e) { undo(); this.touch(c); throw e }
   }
 
   /** 도는 동안 보내 기다리는 지시 하나 빼기 (고쳐 쓰려면 빼고 다시 보낸다) */

@@ -4,7 +4,7 @@ import path from 'node:path'
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
-import { appendAnswer, askPrompt, claudeClassifierRunner, claudeEnv, claudeExecutable, claudeInstalled, claudeRunner, isNewer, pathDirs, withPath, type AskRunner } from './ask.js'
+import { appendAnswer, askPrompt, claudeClassifierRunner, claudeEnv, claudeExecutable, claudeInstalled, claudeRunner, isNewer, pathDirs, withPath, type AskRunner, claudeTooOld } from './ask.js'
 import { addComment, readComments } from './comments.js'
 import { app, makeRepo, R, tmp, useSampleApp } from './testkit.js'
 
@@ -94,6 +94,10 @@ describe('Claude 실행 옵션', () => {
 
 describe('에이전트 대화가 띄울 Claude Code', () => {
   const noPackage = () => { throw new Error('not found') }
+  it('격리의 벽에 필요한 것보다 옛 Claude Code를 가린다. SDK에 든 것이거나 버전을 모르면 옛것으로 보지 않는다', () => {
+    expect(claudeTooOld('/x/claude', () => '2.1.280 (Claude Code)')).toBe('2.1.280')
+    for (const v of ['2.1.281 (Claude Code)', '2.2.0 (Claude Code)', undefined]) expect(claudeTooOld('/x/claude', () => v)).toBeUndefined()
+  })
   it('SDK의 플랫폼 패키지가 있으면 그것을 쓴다', () => {
     vi.stubEnv('RW_CLAUDE_BIN', '')
     expect(claudeExecutable(() => '/x/package.json')).toBeUndefined()

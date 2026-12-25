@@ -34,6 +34,7 @@ import { ProjectCard, ProjectCardSpot, projectCardPending } from './AgentProject
 import { SendCard, SendCardSpot, sendCardPending } from './AgentSendCard'
 import { TalkHead, TalkNote, TurnsCard, TurnsCardSpot, turnsCardPending } from './AgentTalk'
 import { Tag } from './parts/Tag'
+import { WorkLink } from './specLink'
 import { QuestionCard } from './AgentQuestionCard'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { type Ask, askPending, ASK_FOCUS } from './AgentAskFrame'
@@ -244,6 +245,8 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
           {!compact && <ChatMark rid={chat.rid} projects={projects} />}
           {renaming ? <TitleInput value={chat.title} onDone={(v) => { setRenaming(false); if (v !== null) void actions.rename(v) }} />
             : <div className="ac-title" title={chat.title}>{chat.title}</div>}
+          {/* 맡은 명세, 없으면 PR (명세 133). 좁은 패널에서는 ⓘ의 기본정보에 */}
+          {!compact && !renaming && <WorkLink c={chat} className="ac-title-link" />}
         </div>
       </div>
       {/* 차례가 끝난 것은 해결이 아니다: 사용자가 해결로 보면 동그라미 체크로 보관함에 넣는다 (11/23 피드백 시안 chat-resolve-circle 1, 토론의 「토론 끝내기」와 같은 자리) */}

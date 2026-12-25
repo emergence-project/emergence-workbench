@@ -1,0 +1,90 @@
+/** 개발 현황과 앱 문서의 검색 (명세 133 PR 2b). 줄을 만드는 것은 core dev-status.mjs이고, 여기서는 앱만 아는 것(대화 · 피드백)을 더해 넘긴다. 읽기만 한다 */
+import type { ChatRow } from '@rw/core/contract/agentChats'
+import { APP_RID } from '@rw/core/contract/agentChats'
+import { buildDevStatus, devStatusText, firstHeading, frontMatter, readTodo, STALLED_DAYS, TODO_FILE, type DevStatus, type GatheredWork, type StatusChat, type Words } from '@rw/core'
+import type { AppDocSource } from '@rw/core/contract/appDocs'
+import type { DevStatusReply, DocSearch } from '@rw/core/contract/devStatus'
+import { LIVE } from './agentChatsStored.js'
+import type { AppDocsFacts, AppDocsReader } from './appDocs.js'
+import { gatherWork, type WorkGit } from './devWork.mjs'
+import { git, GIT_TIMEOUT } from './git.js'
+
+const RECENT = 12
+const HITS = 40
+const LINE = 120
+
+const placeName = (s: AppDocSource): Words => (s.kind === 'pr' ? { ko: `PR #${s.pr}`, en: `PR #${s.pr}` }
+  : s.kind === 'chat' ? { ko: '앱 고치기 대화의 작업 폴더', en: 'an app repair chat’s folder' } : { ko: `작업 폴더 ${s.name}`, en: `folder ${s.name}` })
+
+/** 앱 고치기 대화만 넘긴다: 연구 대화의 이름과 글은 개발 현황에 들지 않는다 */
+export const statusChats = (rows: readonly ChatRow[]): StatusChat[] => rows.filter((c) => c.rid === APP_RID && !c.archived).map((c) => ({
+  id: c.id, title: c.title, state: c.state, live: LIVE.has(c.state) || !!c.live, ...(c.branch && { branch: c.branch }), ...(c.waiting?.kind === 'question' && { question: c.waiting.text }),
+}))
+
+// ---------- 하는 일 (명세 135) ----------
+/** 하는 일을 합쳐 보는 시간의 한도. `pnpm agent:dev-status`는 앱의 답을 4초만 기다린다 */
+const WORK_MS = 3500
+/** 앱이 도는 폴더와 따로 둔 작업 폴더, 앱 고치기 대화의 작업 폴더들이 있는 곳. 앱이 켜질 때 정한다 (app.ts) */
+let places: () => { work?: string | undefined; chats?: string | undefined } = () => ({})
+export function setWorkPlaces(f: typeof places): void { places = f }
+
+/** 던지지 않고 종료 값을 준다. 앱 고치기 대화의 폴더에서 도는 git은 git.ts가 격리로 감싼다 */
+const workGit: WorkGit = async (dir, args, { env, input }) => {
+  try { return { code: 0, out: await git(dir, args, { timeout: GIT_TIMEOUT.read, env, ...(input !== undefined && { input }) }) } } catch (e) {
+    const of = (k: string): unknown => (e && typeof e === 'object' ? Reflect.get(e, k) : undefined), code = of('code'), out = of('stdout')
+    return { code: typeof code === 'number' ? code : -1, out: typeof out === 'string' ? out : '' }
+  }
+}
+/** 같은 때에 여럿이 물어도 한 번만 모은다 */
+const gathering = new Map<string, Promise<GatheredWork | null>>(), memos = new Map<string, Map<string, unknown>>()
+/** 이 저장소의 폴더는 읽기가 주는 할 일 파일의 자리에서 안다. 그 파일이 없는 폴더면 하는 일을 모으지 않는다 */
+async function workOf(docs: AppDocsReader, facts: Promise<AppDocsFacts | null>, at: string): Promise<GatheredWork | null> {
+  const file = (await docs.file(TODO_FILE))?.fullPath
+  if (!file) return null
+  const root = file.slice(0, -TODO_FILE.length - 1)
+  const memo = memos.get(root) ?? new Map<string, unknown>()
+  memos.set(root, memo)
+  const now = gathering.get(root) ?? gatherWork({ root, memo, ...places(), git: workGit, prs: facts.then((f) => f?.prs ?? []), since: Date.parse(at) - STALLED_DAYS * 86_400_000, until: Date.now() + WORK_MS })
+    .catch((e: unknown) => { console.warn(`개발 현황: 하는 일을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`); return null })
+    .finally(() => gathering.delete(root))
+  gathering.set(root, now)
+  return now
+}
+
+/** chats가 null이면 앱 없이 모은 것과 같다 */
+export function devStatusOf(f: AppDocsFacts, { chats, feedback, at, work }: { chats: StatusChat[] | null; feedback: number | null; at: string; work?: GatheredWork | null }): DevStatus {
+  return buildDevStatus({
+    specs: [
+      ...f.list.docs.flatMap((d) => (d.spec ? [{ spec: d.spec, ...(d.course && { branches: d.course.branches }) }] : [])),
+      ...f.list.drafts.flatMap((d) => (d.trusted && d.spec ? [{ spec: d.spec, from: d.sources[0]!.id, where: placeName(d.sources[0]!), prs: d.sources.flatMap((s) => (s.pr === null ? [] : [s.pr])) }] : [])),
+    ],
+    prs: f.prs, merged: f.merged, todo: readTodo(f.todo), feedback, chats, version: f.version, repo: f.repo, at, mainAt: f.list.fetchedAt, prsAt: f.list.prs.at, prsError: f.list.prs.error, ...(work !== undefined && { work }),
+  })
+}
+
+/** 갈래 이름이 틀리면 null */
+export async function devStatus(docs: AppDocsReader, o: { chats: StatusChat[] | null; feedback: number | null; at: string }, name?: string): Promise<DevStatusReply | null | undefined> {
+  const read = docs.facts(), work = workOf(docs, read, o.at).catch(() => null), facts = await read
+  if (!facts) return undefined
+  const status = devStatusOf(facts, { ...o, work: await work }), text = devStatusText(status, name)
+  return text === null ? null : { status, text, recent: facts.recent.slice(0, RECENT) }
+}
+
+/** 제목 · 파일 이름 · 본문에서 찾는다. 제목이나 이름에 있는 글이 먼저다. 띄어 쓴 낱말은 모두 있어야 한다 */
+export async function searchDocs(docs: AppDocsReader, q: string): Promise<DocSearch> {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return { hits: [], more: 0 }
+  const has = (s: string) => { const low = s.toLowerCase(); return words.every((x) => low.includes(x)) }
+  const named: DocSearch['hits'] = [], inside: DocSearch['hits'] = []
+  for (const [path, text] of await docs.texts()) {
+    const front = frontMatter(text), titles = `${firstHeading(front?.body ?? text) ?? ''}\n${/^title:[\s\S]*?(?=^\S|$(?![\s\S]))/m.exec(front?.yaml ?? '')?.[0] ?? ''}`
+    if (has(`${path}\n${titles}`)) { named.push({ path, line: null }); continue }
+    if (!has(text)) continue
+    // 낱말이 모두 든 줄, 없으면 첫 낱말이 든 줄
+    const lines = (front?.body ?? text).split('\n'), line = lines.find(has) ?? lines.find((l) => l.toLowerCase().includes(words[0]!)) ?? ''
+    const at = Math.max(0, line.toLowerCase().indexOf(words[0]!) - 30)
+    inside.push({ path, line: line ? `${at > 0 ? '…' : ''}${line.slice(at, at + LINE).trim()}` : null })
+  }
+  const all = [...named, ...inside]
+  return { hits: all.slice(0, HITS), more: Math.max(0, all.length - HITS) }
+}

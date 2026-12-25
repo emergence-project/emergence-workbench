@@ -5,6 +5,7 @@ import { writeYaml } from './yamlFile.js'
 import type { AgentSettings, SyncSettings, Author, LatexTemplate, Person, PluginStates, UiSettings } from '@rw/core'
 import type { TexDefinitions } from './library.js'
 import type { Engine } from './latex.js'
+import type { EnvFolders } from './envFolderParts.js'
 import type { ProjectColor, ProjectKind, ProjectState } from '@rw/core/contract/research'
 import { TutorialSaved } from '@rw/core/contract/tutorial'
 
@@ -13,7 +14,7 @@ import { TutorialSaved } from '@rw/core/contract/tutorial'
  * 연구 저장소 경로는 기기마다 다르므로 git 저장소가 아니라 여기에 둔다.
  */
 /** load()가 읽어 AppConfig로 옮기는 키. latex는 예전 서식 하나(latexTemplates로 옮김). 이 밖의 키는 저장할 때 그대로 둔다 */
-export const CONFIG_KEYS = new Set(['engine', 'library', 'study', 'reviews', 'pdfFolders', 'personalRepo', 'researches', 'ui', 'latexTemplates', 'latexDefault', 'latexBuiltins', 'authors', 'people', 'latex', 'agents', 'sync', 'gitIdentity', 'meAt', 'peopleAt', 'plugins', 'openServer', 'workFolder', 'removedResearches', 'firstRun', 'multiDevice', 'tutorial', 'librarySync', 'libraryCode'])
+export const CONFIG_KEYS = new Set(['engine', 'library', 'study', 'reviews', 'pdfFolders', 'personalRepo', 'researches', 'ui', 'latexTemplates', 'latexDefault', 'latexBuiltins', 'authors', 'people', 'latex', 'agents', 'sync', 'gitIdentity', 'meAt', 'peopleAt', 'plugins', 'openServer', 'workFolder', 'removedResearches', 'firstRun', 'multiDevice', 'tutorial', 'librarySync', 'libraryCode', 'envFolders'])
 
 export interface AppConfig {
   engine: Engine
@@ -62,6 +63,8 @@ export interface AppConfig {
   openServer?: true
   /** 설정 › 앱 기본정보 「작업 폴더」 (12/1, 이슈 #880): 이 컴퓨터에서 앱 코드를 고치는 개발용 checkout. 앱 폴더(서버가 도는 clone)와 따로 두면 중앙 대화 · 앱 터미널이 여기서 시작한다 (workFolder.ts). 없으면 앱 폴더 */
   workFolder?: string
+  /** 환경마다 사용자가 더한 폴더 (명세 138, envFolders.ts). 경로는 컴퓨터마다 달라 서버와 맞추지 않는다 */
+  envFolders?: EnvFolders
   /** LaTeX 서식 모음 (article·PRL·beamer …). 서식마다 문서 종류 줄, 공통 줄, 패키지 */
   latexTemplates: LatexTemplate[]
   /** 내보낼 때 쓰는 서식의 id */

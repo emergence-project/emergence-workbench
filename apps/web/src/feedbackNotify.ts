@@ -44,7 +44,8 @@ export function useFeedbackNotify(): void {
     last.current = new Set(entries.filter((e) => userTurn(e) === 'answer').map(turnKey))
     if (!fresh.length || !feedbackNotifyOn() || notifyPermission() !== 'granted' || appInView()) return
     for (const e of fresh) {
-      const n = new Notification(t('피드백 확인 필요', 'Feedback needs review'), { body: turnBody(e), tag: `feedback-${e.key}` })
+      // 소리는 대화가 나를 기다릴 때만 (chatSound.ts)
+      const n = new Notification(t('피드백 확인 필요', 'Feedback needs review'), { body: turnBody(e), tag: `feedback-${e.key}`, silent: true })
       n.onclick = () => { window.focus(); go({ page: 'feedback' }); n.close() }
     }
   }, [entries])

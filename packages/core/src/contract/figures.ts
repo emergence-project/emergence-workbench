@@ -7,6 +7,8 @@ import { z } from 'zod'
 import { OUTPUT_PREVIEWS } from './outputs.js'
 
 export const FIGURE_KINDS = ['tikz', 'svg', 'png', 'jpg', 'pdf'] as const
+/** tikz 원본 옆에 쓰는 SVG 사본의 파일 이름 (x.tikz → x.tikz.svg). 서버가 이 이름으로 쓰고 찾으며, 화면이 노트에 넣는 그림 글과 ![[이름]] 찾기에 쓴다 */
+export const tikzSvgName = (file: string): string => { const dot = file.lastIndexOf('.'); return `${dot > 0 ? file.slice(0, dot) : file}.tikz.svg` }
 /** 공용 그림의 scope (나머지는 프로젝트 id) */
 export const LIBRARY_SCOPE = 'library'
 

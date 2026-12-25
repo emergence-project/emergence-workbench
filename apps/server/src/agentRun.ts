@@ -3,6 +3,7 @@ import type { ChatEffort, ChatMode, ChatModel, ChatWrite, ContextBreakdown, Imag
 import type { Inbox } from './agentInbox.js'
 import type { Limits } from './agentLimits.js'
 import type { JobPatch } from './agentJobs.js'
+import type { ChatFolders, Wall } from './envFolders.js'
 
 /** note = 허락한 호출이 끝난 뒤 에이전트에게 건넬 말 (Claude 대화만, agentRunner.ts allowedHook) */
 /** input = 도구에 넘길 고친 입력 (질문 카드의 답 answers를 붙인 AskUserQuestion) */
@@ -23,6 +24,8 @@ export interface RunInput {
   skillsRepo?: string
   /** 읽어도 묻지 않는 폴더 (공용 라이브러리) */
   extraDirs: string[]
+  /** 환경의 폴더 (명세 138). 맥의 격리가 걸리면 extraDirs 대신 이것만 읽고, 아니면 쓰지 않는다. lent = 파일 도구로 고칠 연구 프로젝트의 자리가 있다 (agentLent.ts) */
+  folders?: ChatFolders; lent?: boolean
   /** 대화를 열 때 주는 짧은 안내 (범위 · 단계 · 다른 대화가 잡은 파일) */
   brief: string
   write: ChatWrite
@@ -54,7 +57,8 @@ export interface RunInput {
   canUseTool: (tool: string, input: Record<string, unknown>, from?: { job?: string; call?: string }) => Promise<ToolDecision>
   /** 실행기가 이 차례의 명령에 OS 격리를 걸었는지 알린다 (agentSandbox.ts). 부르지 않는 실행기(Codex · Gemini의 ACP)의 대화는 격리 밖으로 본다 (판정: agentLoopback appCallOf) */
   /** on = 격리 설정을 넣음, up = 못 띄우면 명령이 실패하게 넘김(failIfUnavailable): 둘 다 참이면 격리 안의 명령을 묻지 않는다 (agentSandbox boxedBash) */
-  onSandbox?: (on: boolean, up?: boolean) => void
+  /** wall = 환경의 폴더로 세운 벽 (명세 138): 파일 도구도 그 안만 읽는다. 세우지 않았으면 없음 */
+  onSandbox?: (on: boolean, up?: boolean, wall?: Wall) => void
   signal: AbortSignal
 }
 
@@ -64,7 +68,8 @@ export type RunEvent =
   /** id = 그 도구 호출의 id (실행기가 주면): 결과가 오면 toolDone이 같은 id로 온다 */
   | { type: 'tool'; tool: string; input: Record<string, unknown>; sub?: boolean; id?: string }
   /** 도구 호출 하나의 결과가 돌아옴 (성공 · 실패 · 거절 모두). 앱이 다시 켜질 때 결과 없이 끊긴 명령을 가린다 (agentInterrupted.ts) */
-  | { type: 'toolDone'; id: string }
+  /** text = 결과의 글, failed = 실패나 거절 (실행기가 주면, agentBoxedLog.ts) */
+  | { type: 'toolDone'; id: string; text?: string; failed?: boolean }
   | { type: 'result'; ok: boolean; cost?: number; spent?: number; seconds?: number; error?: string; tokens?: { in: number; out: number }; context?: { used: number; window: number; compactAt?: number }; breakdown?: ContextBreakdown }
   /** 앞 내용을 요약함 (자동 · /compact) */
   | { type: 'compact'; auto: boolean; before: number; after?: number }

@@ -10,6 +10,7 @@ import { Empty } from './parts/Empty'
 import { Button, TextButton } from './parts/Button'
 import { Banner } from './parts/Banner'
 import { PaneHead } from './parts/PageHead'
+import { LibraryAgent } from './LibraryAgent'
 
 /**
  * 라이브러리에 넣기 전에 읽기 (11/5 피드백 "곧바로 추가 말고 읽다가 추가할 수 있게", 「진행」):
@@ -63,7 +64,7 @@ export function PaperRead({ id, rightOpen, onSaved }: { id: string; rightOpen: b
           : <div className="scroll pr-none"><Empty>{t('arXiv 논문이 아니어서 넣기 전에는 PDF를 받지 않습니다.', 'Not an arXiv paper, so no PDF before adding.')}</Empty></div>}
       </section>
       {/* 정보 칸은 오른쪽 사이드바의 정보 갈래 (11/24): 상단바 단추로 여닫고, 맨 위 아이콘 줄로 에이전트와 오간다 */}
-      {rightOpen && <InfoOrAgent ui="넣기 전 논문 정보" infoClass="pl-rs" onSaved={onSaved}>
+      {rightOpen && <InfoOrAgent ui="넣기 전 논문 정보" infoClass="pl-rs" onSaved={onSaved} agent={<LibraryAgent onSaved={onSaved} />}>
         <div className="rs-head rs-name kh-info-head" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span></div>
         <div className="scroll pr-info">
           <h2 className="pr-title">{title}</h2>

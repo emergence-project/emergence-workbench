@@ -7,7 +7,8 @@ import type { Chat, ChatRow } from '@rw/core/contract/agentChats'
 import type { AgentRunner, RunEvent } from './agentChats.js'
 import { buildApp } from './app.js'
 import type { Stored } from './agentChatsBase.js'
-import { followState, type MainHost } from './agentMainChat.js'
+import { LIBRARY_RID } from '@rw/core'
+import { followState, openMain, type MainHost } from './agentMainChat.js'
 
 const tmp: string[] = []
 const mk = () => { const d = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'mainchat-')); tmp.push(d); return d }
@@ -180,5 +181,19 @@ describe('프로젝트 주 대화', () => {
     expect((await s.app.inject({ method: 'DELETE', url: `/api/agent-chats/${c.id}` })).statusCode).toBeLessThan(300)
     expect((await s.ensure()).json().chat).toMatchObject({ main: true })
     expect((await s.app.inject({ method: 'DELETE', url: `/api/agent-chats/${a.id}` })).statusCode).toBeLessThan(300)
+  })
+
+  it('지식 라이브러리의 주 대화는 개념노트와 논문(문헌)을 함께 맡는 지시로 시작한다 (12/25 사용자 결정)', () => {
+    const chats = new Map<string, Stored>()
+    chats.set('lib', { id: 'lib', rid: LIBRARY_RID, main: true, unopened: true, title: '지식 라이브러리', state: 'idle' } as never)
+    chats.set('p', { id: 'p', rid: 'p1', main: true, unopened: true, title: 'p1', state: 'idle' } as never)
+    const sent: { text: string; task?: string }[] = []
+    const h = { chats, must: (id: string) => chats.get(id)!, send: (_id: string, text: string, task?: string) => { sent.push({ text, task }); return {} as Chat } } as unknown as MainHost
+    openMain(h, 'lib'); openMain(h, 'p')
+    expect(sent[0]!.text).toContain('문헌')
+    expect(sent[0]!.task).toContain('library_check')
+    expect(sent[0]!.task).toContain('kind: paper')
+    expect(sent[0]!.task).not.toContain('topic.yaml')
+    expect(sent[1]!.task).toContain('topic.yaml')
   })
 })

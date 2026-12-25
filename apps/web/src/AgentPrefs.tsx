@@ -78,7 +78,7 @@ export function AgentPrefs({ onSaved }: { onSaved(message: string): void }) {
               {/* Claude의 시작 권한은 대화 기본 설정의 표, Codex · Gemini는 상한 (12/1) */}
               {ready && a.id !== 'claude-code' && <span className="muted ap-sum">{t(`상한 ${TRUST_NAME[p.trust]}`, `Limit ${TRUST_NAME[p.trust]}`)}{autoCustomOf(p) && ` · ${t('직접 정함', 'Custom')}`}</span>}
               {ready && a.id === 'claude-code' && autoCustomOf(p) && <span className="muted ap-sum">{t('직접 정함', 'Custom')}</span>}
-              <span className="ap-go" aria-hidden>{Icon.forward}</span>
+              <span className="ico ap-go" aria-hidden>{Icon.forward}</span>
             </button>
           )
         })}

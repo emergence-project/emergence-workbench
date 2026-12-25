@@ -26,11 +26,15 @@ const label = (s: string) => s.replace(/\[/g, '(').replace(/\]/g, ')').replace(/
 /** encodeURIComponent가 두는 괄호까지: 마크다운 링크의 주소를 끊지 않게 */
 const address = (s: string) => s.replace(/\(/g, '%28').replace(/\)/g, '%29')
 
-/** 글 속에 넣을 링크. 경로를 링크로 쓸 수 없으면(띄어쓰기 · 괄호 · 맨 위 파일) 코드로 */
+/** A repository path with only the characters a link address cannot hold (blanks, brackets) escaped. repoPaths.tsx linkedPath undoes it */
+export const linkPath = (path: string): string => path.replace(/%/g, '%25').replace(/\s/g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29')
+
+/** The link to put in the text. A path with blanks or brackets is escaped in the address only. A path that cannot open as a link (a top-level file, no folder) goes in as code */
 export function refLink(x: RefItem, rid?: string): string {
   if (x.kind === 'concept') return `[${label(x.title)}](${address(href(rid ? { page: 'concept', rid, id: x.key } : { page: 'library', topic: x.key }))})`
   if (x.kind === 'paper') return `[${label(x.title)}](${address(href({ page: 'shelf', open: x.key }))})`
-  return looksLikeRepoPath(x.key) && !/[()]/.test(x.key) ? `[${label(x.title)}](${x.key})` : `\`${x.key}\``
+  const to = linkPath(x.key)
+  return looksLikeRepoPath(to) ? `[${label(x.title)}](${to})` : `\`${x.key}\``
 }
 
 /** 작업의 참고 자료 한 줄로: 경로 · [[개념노트]] · [@문헌] */
@@ -43,6 +47,20 @@ export function readRef(s: string): { kind: RefKind; key: string } | null {
   if (paper) return { kind: 'paper', key: paper[1]! }
   const path = s.replace(/^\.\//, '')
   return looksLikeRepoPath(path) ? { kind: /\/note\.(md|tex)$/.test(path) ? 'note' : 'file', key: path } : null
+}
+
+/**
+ * A reference line that is one web address, or null. Only http and https open: any other scheme (javascript:, data:, file: …), an address with
+ * a blank inside, or text around the address stays plain text. Returns the address as written.
+ */
+export function webRef(s: string): string | null {
+  const text = s.trim()
+  // a host must follow the two slashes: the URL parser would read `https:///c` as the host `c`
+  if (!/^https?:\/\/[^\s/?#]\S*$/i.test(text)) return null
+  try {
+    const u = new URL(text)
+    return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname ? text : null
+  } catch { return null }
 }
 
 /** 참고 자료 칸의 값: 칩이 된 것과 아직 적는 글. 적는 글도 보낼 때 함께 간다 */

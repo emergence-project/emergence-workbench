@@ -1,3 +1,4 @@
+import { CHAT_ENVS } from '@rw/core'
 import { useEffect, useState } from 'react'
 import type { ConceptCheck, ConceptIssue } from './api/concepts'
 
@@ -18,6 +19,9 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/r/<연구>/f/<경로>    저장소 파일 읽기 (기록 글 속 경로를 눌러 연다. 옮긴 · 지운 파일도, 10/19)
  *   #/r/<연구>/w/<파일>    원고의 장·부록 (research.yaml sources.manuscript)
  *   #/about[/<쪽>]        이 앱 소개 (쪽마다 한 주제: 한눈에, 홈, 프로젝트, 노트 …)
+ *   #/docs[/<탭>[/<묶음>]]  앱 문서의 첫 화면 · 탭 · 묶음 (명세 133)
+ *   #/docs/doc/<경로>[?from=<초안의 자리>]  앱 문서의 글이나 파일 하나
+ *   #/docs/area/<영역>[?tab=<탭>]  영역 하나의 목표와 명세
  *   #/settings[/<부분>[/<PR>]] 설정 (update/<PR>: 업데이트 이력의 그 줄, features/<id>: 그 기능의 상세) (왼쪽 사이드바로 부분을 고른다. latex = LaTeX 서식, 예전 #/latex도 여기로)
  *   #/settings/agents/<하위> 설정 › 에이전트의 하위 쪽 (12/1 시안 「에이전트 설정 탭 넷」: accounts 계정과 기기관리 · conversation 대화 기본 설정 · permissions 권한과 자동화 범위 · tools 도구와 연결).
  *   옛 주소 #/settings/agents는 계정으로, 옛 하위 connect는 도구로, auto는 권한으로
@@ -52,6 +56,8 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
 export type Route =
   | { page: 'home'; /** 채운 채 여는 프로젝트 등록 창 (#/register?…, 12/14 피드백 14:44) */ register?: RegisterDraft }
   | { page: 'about'; part?: string; anchor?: string }
+  /** 앱 문서 (명세 133): view가 없으면 첫 화면, 'doc'이면 글이나 파일 하나(id = 저장소 기준 경로, from = 초안이 있는 곳), 'area'면 영역 하나(id = 영역의 한국어 이름, tab = 들어온 탭), 그 밖은 탭의 id */
+  | { page: 'docs'; view?: string; id?: string; from?: string; tab?: string }
   | { page: 'settings'; part?: string; /** 업데이트 이력에서 보일 PR (소개 절의 "업데이트 #n") */ pr?: number; /** 설정 › 기능에서 연 기능의 id (상세 화면) */ item?: string; /** 설정 › 에이전트의 하위 쪽 (12/1). 없으면 계정 */ sub?: AgentSub }
   | { page: 'network'; person?: string }
   | { page: 'feedback'; key?: string; proposals?: true; report?: string }
@@ -112,7 +118,7 @@ export type Route =
   | { page: 'task'; rid: string; task: string; claim?: string }
 
 /** 설정 › 에이전트의 하위 쪽 (12/1 사용자 결정 「에이전트 탭의 하위 탭/목차에서 관리」, 같은 날 시안 「에이전트 설정 탭 넷」으로 다시 나눔. 12/4 D1 받는 지침을 더함, 12/5 공통 규칙을 이 아래로) */
-export const AGENT_SUBS = ['accounts', 'conversation', 'permissions', 'tools', 'guides', 'rules'] as const
+export const AGENT_SUBS = ['accounts', 'conversation', 'environments', 'permissions', 'tools', 'rules'] as const
 /** 옛 하위 이름 (12/1 첫 판): 연결은 도구와 연결로, 자동으로 하는 일은 권한과 자동화 범위로 */
 const OLD_AGENT_SUB: Record<string, AgentSub> = { connect: 'tools', auto: 'permissions' }
 export type AgentSub = (typeof AGENT_SUBS)[number]
@@ -175,6 +181,13 @@ export function parseRoute(hash: string): Route {
     if (parts[2] === 'p' && parts[3]) return { page: 'paper', rid: parts[1], id: parts[3] }
     return { page: 'overview', rid: parts[1], anchor }
   }
+  if (parts[0] === 'docs') {
+    const params = new URLSearchParams(query), from = params.get('from'), tab = params.get('tab')
+    // 양식은 글 하나였다가 폴더로 나눴다 (명세 133): 옛 글과 폴더의 주소는 「양식」 화면으로
+    if (parts[1] === 'doc' && /^\.agents\/forms(\.md|\/)?$/.test(parts.slice(2).join('/'))) return { page: 'docs', view: 'guides', id: 'forms' }
+    // 경로의 빗금은 %2F로 적지만, 손으로 적은 주소의 빗금도 받는다
+    return { page: 'docs', ...(parts[1] && { view: parts[1] }), ...(parts[2] && { id: parts.slice(2).join('/') }), ...(from && { from }), ...(tab && { tab }) }
+  }
   if (parts[0] === 'about') return parts[1] ? { page: 'about', part: parts[1], ...(parts[2] && { anchor: parts[2] }) } : { page: 'about' }
   // 계정은 설정 밖 한 페이지 (11/19). 옛 주소 설정 › 계정도 여기로
   // 기기 관리는 설정 안의 한 부분 (11/20 사용자 "설정에서 관리", "기기 관리로 하자"). 옛 이름 서버의 주소도 여기로
@@ -182,6 +195,10 @@ export function parseRoute(hash: string): Route {
   // 설정 › 에이전트는 하위 쪽 넷 (12/1). 옛 하위는 옮긴 쪽으로, 하위가 없는 옛 주소 · 모르는 하위는 첫 쪽(계정)으로
   // 공통 규칙의 옛 주소 (12/5 전)
   if (parts[0] === 'settings' && parts[1] === 'rules') return { page: 'settings', part: 'agents', sub: 'rules' }
+  // 지침 · 스킬 · 훅은 앱 문서의 탭으로 옮겼다 (명세 133)
+  if (parts[0] === 'settings' && parts[1] === 'agents' && parts[2] === 'guides') return { page: 'docs', view: 'guides' }
+  // 환경 하나 (명세 138): #/settings/agents/environments/<central · project · app>. 모르는 이름은 목록으로
+  if (parts[0] === 'settings' && parts[1] === 'agents' && parts[2] === 'environments') return { page: 'settings', part: 'agents', sub: 'environments', ...(CHAT_ENVS.some((x) => x === parts[3]) && { item: parts[3] }) }
   if (parts[0] === 'settings' && parts[1] === 'agents') return { page: 'settings', part: 'agents', sub: AGENT_SUBS.find((x) => x === parts[2]) ?? OLD_AGENT_SUB[parts[2] ?? ''] ?? 'accounts' }
   if (parts[0] === 'account' || (parts[0] === 'settings' && parts[1] === 'google')) return parts[0] === 'account' && (parts[1] === 'calendar' || parts[1] === 'elsewhere') ? { page: 'account', part: parts[1] } : { page: 'account' }
   if (parts[0] === 'settings') return parts[1] ? { page: 'settings', part: parts[1], ...(Number(parts[2]) > 0 && { pr: Number(parts[2]) }), ...(parts[1] === 'features' && parts[2] && { item: parts[2] }) } : { page: 'settings' }
@@ -254,7 +271,11 @@ export function href(r: Route): string {
       return `#/register${q ? `?${q}` : ''}`
     }
     case 'about': return `#/about${r.part ? `/${e(r.part)}${r.anchor ? `/${e(r.anchor)}` : ''}` : ''}`
-    case 'settings': return `#/settings${r.part ? `/${e(r.part)}${r.pr ? `/${r.pr}` : r.item ? `/${e(r.item)}` : r.part === 'agents' && r.sub ? `/${r.sub}` : ''}` : ''}`
+    case 'docs': {
+      const q = new URLSearchParams({ ...(r.from && { from: r.from }), ...(r.tab && { tab: r.tab }) })
+      return `#/docs${r.view ? `/${e(r.view)}${r.id ? `/${e(r.id)}` : ''}` : ''}${q.size ? `?${q}` : ''}`
+    }
+    case 'settings': return `#/settings${r.part ? `/${e(r.part)}${r.part === 'agents' && r.sub ? `/${r.sub}` : ''}${r.pr ? `/${r.pr}` : r.item ? `/${e(r.item)}` : ''}` : ''}`
     case 'network': return `#/network${r.person ? `/${e(r.person)}` : ''}`
     case 'feedback': return r.proposals ? `#/feedback/proposals${r.report ? '/' + e(r.report) : ''}` : `#/feedback${r.key ? '/' + e(r.key) : ''}`
     case 'account': return `#/account${r.part ? `/${r.part}` : ''}`
@@ -379,8 +400,20 @@ export function subscribeRoute(onRoute: (route: Route) => void): () => void {
   return () => { window.removeEventListener('popstate', on); window.removeEventListener('hashchange', on) }
 }
 
+/**
+ * 글 속 링크(<a href="#/…">)가 지금 주소를 가리키면 브라우저는 아무 일도 하지 않는다(hashchange가 없다). go()와 같게 다시 고른 것으로 알린다
+ * (12/23 피드백 「앱 안 링크가 작동을 안 해」: 대화 · PDF 탭이 가린 갈래 화면으로 가는 링크). 새 창으로 여는 누름과 화면이 스스로 처리한 누름은 그대로
+ */
+export function linkAgain(e: MouseEvent): void {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+  const a = e.target instanceof Element ? e.target.closest('a[href^="#/"]') : null
+  if (!a || a.getAttribute('target') || a.getAttribute('href') !== location.hash) return
+  window.dispatchEvent(new CustomEvent(ROUTE_AGAIN))
+}
+
 export function useRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(location.hash))
   useEffect(() => subscribeRoute(setRoute), [])
+  useEffect(() => { document.addEventListener('click', linkAgain); return () => document.removeEventListener('click', linkAgain) }, [])
   return route
 }

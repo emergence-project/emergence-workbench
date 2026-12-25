@@ -113,8 +113,8 @@ export function openTarget(to: unknown): string {
   return typeof to === 'string' && !/[\u0000-\u001f\u007f]/.test(to) && to.startsWith('/') && !to.startsWith('//') && !to.startsWith('/\\') ? to : '/'
 }
 
-/** 폰 · 다른 기기가 Tailscale로 연 주소인가. 쿠키를 고르는 데만 쓴다: 머리는 꾸밀 수 있어 믿을 근거가 아니다 */
-const viaTailnet = (host: string | undefined): boolean => /\.ts\.net(:\d+)?$/i.test(host ?? '')
+/** 폰 · 다른 기기가 Tailscale로 연 주소인가. 쿠키를 고르고 격리 켜기를 거절하는 데만 쓴다(routes/appBox.ts): 머리는 꾸밀 수 있어 믿을 근거가 아니다 */
+export const viaTailnet = (host: string | undefined): boolean => /\.ts\.net(:\d+)?$/i.test(host ?? '')
 
 /** 열쇠를 이 포트의 브라우저 저장소에 넣고(꼴은 화면의 store.ts와 같게 JSON) 화면으로 넘기는 쪽. 한 번 쓰는 번호나 열쇠를 가진 요청에만 준다 */
 const linkPage = (key: string, to: string): string => `<!doctype html><meta charset="utf-8"><title>Emergence Workbench</title><script>try{localStorage.setItem('rw-key',JSON.stringify(${JSON.stringify(key)}))}catch{}location.replace(${JSON.stringify(to).replace(/</g, '\\u003c')})</script>`

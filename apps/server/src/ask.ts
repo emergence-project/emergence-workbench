@@ -107,6 +107,14 @@ function claudeVersion(bin: string): string | undefined {
   return v
 }
 
+/** 격리의 벽(명세 138)이 필요한 Claude Code: 이보다 옛것은 대화마다 따로 둔 임시 폴더(CLAUDE_CODE_TMPDIR)에서 명령을 제대로 돌리지 못한다 (CHANGELOG 2.1.281) */
+export const WALL_CLAUDE = '2.1.281'
+/** 이 컴퓨터에 깐 claude를 쓰는데 그것이 벽에 필요한 것보다 옛것이면 그 버전. SDK에 든 것이거나 버전을 모르면 없음 */
+export function claudeTooOld(bin = claudeExecutable(), versionOf: (bin: string) => string | undefined = claudeVersion): string | undefined {
+  const v = bin && versionOf(bin)
+  return v && isNewer(WALL_CLAUDE, v) ? v.split(' ')[0] : undefined
+}
+
 /** Claude Code를 쓸 수 있나: 저장소에서 돌면 Agent SDK에 든 것, 묶은 앱이면 이 컴퓨터에 깐 claude */
 export function claudeInstalled(resolve: (id: string) => string = createRequire(import.meta.url).resolve): boolean {
   if (process.env.RW_CLAUDE_BIN) return true
@@ -207,7 +215,7 @@ export function askPrompt(f: Omit<CommentFile, 'highlights'>, id: string, ctx: A
     '',
     t('지침:', 'Instructions:'),
     ...(q.kind === '지시'
-      ? [t('- 지시는 해 달라는 일입니다. 할 수 있는 만큼 하고, 한 일과 결과를 첫 줄부터 적습니다. 파일을 직접 고칠 수는 없으니, 노트를 고치는 일이면 아래 고침 블록으로 적고, 노트 밖(코드 · 다른 파일)을 고쳐야 하면 무엇을 어떻게 바꿀지 적습니다. 끝낼 조건과 보고가 필요한 큰 일이면 하지 말고 맡긴 일로 옮기자고 적습니다.', '- An instruction is work to do. Do as much as you can and write what you did and the result from the first line. You cannot edit files directly: to change a note, write fix blocks as below; for changes outside the note (code, other files), write what to change and how. If it is a large job that needs an end condition and a report, do not start it; suggest making it a delegated task.')]
+      ? [t('- 지시는 해 달라는 일입니다. 할 수 있는 만큼 하고, 한 일과 결과를 첫 줄부터 적습니다. 파일을 직접 고칠 수는 없으니, 노트를 고치는 일이면 아래 고침 블록으로 적고, 노트 밖(코드 · 다른 파일)을 고쳐야 하면 무엇을 어떻게 바꿀지 적습니다. 완료 조건과 보고가 필요한 큰 일이면 하지 말고 맡긴 일로 옮기자고 적습니다.', '- An instruction is work to do. Do as much as you can and write what you did and the result from the first line. You cannot edit files directly: to change a note, write fix blocks as below; for changes outside the note (code, other files), write what to change and how. If it is a large job that needs a done condition and a report, do not start it; suggest making it a delegated task.')]
       : []),
     t('- 그 파일을 Read로 읽고(가리킨 쪽·고른 글 근처부터) 근거를 찾아 한국어로 답합니다. 기호와 용어는 그 파일을 따릅니다.', '- Read that file with Read (starting near the page or selected text), find the grounds and answer in English. Follow the file\'s notation and terms.'),
     t('- 검산을 부탁하면 식을 한 줄씩 따라가며 맞는지 보고, 틀리면 어디서 왜 틀렸는지와 고친 식을 적습니다.', '- When asked to check a calculation, follow the equations line by line; if something is wrong, say where and why, and give the corrected equation.'),
@@ -243,7 +251,7 @@ export function recordChatPrompt(f: Omit<CommentFile, 'highlights'>, id: string,
     q.kind === '지시' && f.target.startsWith('concept-')
       ? t('- 개념노트를 고치는 일이면 rules(part: "concepts")를 한 번 읽고 read_concept → edit_concept로 고칩니다(연구자가 수정 검토에서 문단마다 봅니다).', '- To change the concept note, read rules (part: "concepts") once, then read_concept → edit_concept (the researcher reviews each paragraph in change review).')
       : q.kind === '지시'
-      ? t('- 노트를 고치는 일이면 edit_note로 고칩니다(연구자가 수정 검토에서 문단마다 봅니다). edit_note가 도구에 없으면 고칠 내용을 적고, 이 대화의 권한 메뉴에서 「노트 쓰기 허용」을 켜 달라고 적습니다. 끝낼 조건과 보고가 필요한 큰 일이면 시작하지 말고 맡긴 일로 옮기자고 적습니다.', '- To change a note, use edit_note (the researcher reviews each paragraph in change review). If edit_note is not in your tools, write what you would change and ask for "Allow note writing" to be turned on in the permission menu of this conversation. If it is a large job that needs an end condition and a report, do not start it; suggest making it a delegated task.')
+      ? t('- 노트를 고치는 일이면 edit_note로 고칩니다(연구자가 수정 검토에서 문단마다 봅니다). edit_note가 도구에 없으면 고칠 내용을 적고, 이 대화의 권한 메뉴에서 「노트 쓰기 허용」을 켜 달라고 적습니다. 완료 조건과 보고가 필요한 큰 일이면 시작하지 말고 맡긴 일로 옮기자고 적습니다.', '- To change a note, use edit_note (the researcher reviews each paragraph in change review). If edit_note is not in your tools, write what you would change and ask for "Allow note writing" to be turned on in the permission menu of this conversation. If it is a large job that needs a done condition and a report, do not start it; suggest making it a delegated task.')
       : t('- 질문에는 답만 합니다. 파일과 노트는 고치지 않습니다.', '- Answer only; do not change files or notes.'),
     q.kind === '질문' ? fixMarkRule() : null,
     t('- 모르면 모른다고 하고, 논문 · 노트에 없는 추론은 추론이라고 밝힙니다.', '- If you do not know, say so; mark reasoning that is not in the paper or note as your own inference.'),

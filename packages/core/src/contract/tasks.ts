@@ -106,9 +106,9 @@ export const Claim = z.object({
   replacedBy: z.string().optional(),
 }).strict()
 
-/** 대표 상태 여덟 (명세 102 절 7의 차례): 닫음 · 재확인 필요 · 판정 대기 · 의견 전달 못 함 · 끝낼 조건 확인 대기 · 에이전트 차례 · 멈춘 주장 있음/모두 폐기됨 · 끝남 */
+/** 대표 상태 여덟 (명세 102 절 7의 차례): 닫음 · 재확인 필요 · 판정 대기 · 의견 전달 못 함 · 완료 조건 확인 대기 · 에이전트 차례 · 멈춘 주장 있음/모두 폐기됨 · 끝남 */
 export const TASK_STATUS_TOPS = ['closed', 'recheck', 'judge', 'undelivered', 'confirm', 'agent', 'held', 'done'] as const
-/** 「내 차례 사유」의 종류. plan-confirm · end-confirm은 대표 상태 「끝낼 조건 확인 대기」의 두 사유다 */
+/** 「내 차례 사유」의 종류. plan-confirm · end-confirm은 대표 상태 「완료 조건 확인 대기」의 두 사유다 */
 export const TASK_TURN_REASONS = ['recheck', 'judge', 'undelivered', 'plan-confirm', 'end-confirm'] as const
 /** 대표 상태의 덧말 */
 export const TASK_STATUS_NOTES = ['pause', 'drop', 'done', 'rereport', 'first-report', 'paused-claims', 'all-discarded'] as const
@@ -246,14 +246,14 @@ export const JudgeBody = z.object({
   note: z.string().optional(),
   /** 판단에 쓴 시간 (화면이 잰다) */
   seconds: z.number().nonnegative().optional(),
-  /** 종결 조건 제안을 고쳐서 승인할 때 */
+  /** 완료 조건 제안을 고쳐서 승인할 때 */
   endCondition: z.string().optional(),
   baseHash,
 })
 export const AnswerBody = z.object({ n: ordinal, answer: z.string(), note: z.string().optional(), baseHash })
 export const NextBody = z.object({ i: ordinal, action: z.enum(['start', 'drop', 'restore']), edit: NewTaskBody.partial().optional(), baseHash })
 /**
- * 에이전트의 보고 (10/21, 파일을 직접 고치지 않고 MCP report_task로): 종결 조건 제안(proposal) 또는 결과(result).
+ * 에이전트의 보고 (10/21, 파일을 직접 고치지 않고 MCP report_task로): 완료 조건 제안(proposal) 또는 결과(result).
  * 칸 이름은 docs/agent-delegated-work.md 2.2. 본문 두 절(요약과 결론 · 근거)은 summary · evidence로
  */
 export const ReportBody = z.discriminatedUnion('kind', [
@@ -498,7 +498,7 @@ export const VerdictBody = z.object({
 export const PlanBody = z.object({ text: z.string().max(200_000).optional(), baseHash }).strict()
 /** 5절 저장. baseHash = 읽은 reportHash */
 export const OpinionBody = z.object({ text: z.string().max(200_000), baseHash }).strict()
-/** 끝낼 조건 확인 (주장 없는 작업). baseHash = 읽은 reportHash */
+/** 완료 조건 확인 (주장 없는 작업). baseHash = 읽은 reportHash */
 export const EndConfirmBody = z.object({ baseHash }).strict()
 export const CloseBody = z.object({ kind: z.enum(CLOSED_KINDS), note: z.string().max(1000).optional() }).strict()
 /** POST verdict · send-opinions의 답 */

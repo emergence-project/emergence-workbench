@@ -17,7 +17,8 @@ export function PhoneTabs({ route }: { route: Route }) {
 
 type TabKey = 'turns' | 'projects' | 'agent' | 'settings'
 
-const tabOf = (r: Route): TabKey => (r.page === 'turns' ? 'turns' : r.page === 'agent' ? 'agent' : r.page === 'settings' ? 'settings' : 'projects')
+// 앱 문서는 설정에서 들어간다 (명세 133)
+const tabOf = (r: Route): TabKey => (r.page === 'turns' ? 'turns' : r.page === 'agent' ? 'agent' : r.page === 'settings' || r.page === 'docs' || r.page === 'about' ? 'settings' : 'projects')
 
 function Tabs({ route }: { route: Route }) {
   const { count } = useTurns()

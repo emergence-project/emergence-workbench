@@ -13,7 +13,7 @@ const md = fs.readFileSync(path.join(root, LIST_FILE), 'utf8')
 
 test('보호 목록에서 경로만 읽는다 (영어 부분과 경로가 아닌 백틱은 빼고)', () => {
   const paths = protectedPaths(md)
-  for (const p of ['.agents/rules/', '.agents/skills/', 'app-guide/', 'apps/web/src/about/principles/', '.agents/goals/', '.agents/reference/', '.agents/README.md', '.agents/specs/README.md', '.agents/decisions.md', 'AGENTS.md', 'CLAUDE.md', '.github/', 'scripts/ci/', '~/.config/research-workspace/']) assert.ok(paths.includes(p), p)
+  for (const p of ['.agents/rules/', '.agents/skills/', 'apps/web/src/about/principles/', '.agents/goals/', '.agents/reference/', '.agents/README.md', '.agents/specs/README.md', '.agents/decisions.md', 'AGENTS.md', 'CLAUDE.md', '.github/', 'scripts/ci/', '~/.config/research-workspace/']) assert.ok(paths.includes(p), p)
   assert.ok(!paths.includes('baseHash'))
   assert.equal(new Set(paths).size, paths.length)
   assert.throws(() => protectedPaths('- **다른 항목.** 글\n'))
@@ -44,16 +44,16 @@ test('손으로 고치는 묻기 규칙(.claude/settings.json)이 보호 목록�
   assert.deepEqual(settings.permissions?.ask, askRules(protectedPaths(md)), '.claude/settings.json의 permissions.ask를 보호 목록 차례대로 고치세요')
 })
 
-// 소개 › 개발 원칙은 한국어를 고정 사본 app-guide/에서 읽는다(source:). 영어 보호 줄은 그 한국어와 같은 경로여야 한다 (12/7 독립 검토, 12/10 할 일 47로 되살림).
-// 로컬 정본(.agents/rules/development.md)과는 견주지 않는다: 앱 안 지침은 사용자가 고른 것만 옮기기 때문이다 (목표 2026-12-10-guide-harness).
-test('소개 › 개발 원칙의 영어 보호 목록이 그 한국어(app-guide/rules/development.md)와 같은 경로다', () => {
+// 소개 › 개발 원칙은 영어를 정본에서 읽고(source:) 한국어 번역만 가진다. 번역은 경로를 옮겨 적지 않는다: 앱의 「잠긴 글 목록」이 정본만 고치므로, 옮겨 적으면 어긋난다 (명세 133)
+test('소개 › 개발 원칙은 보호 목록을 정본에서 보이고, 번역에 경로 목록을 따로 두지 않는다', () => {
   const about = fs.readFileSync(path.join(root, 'apps/web/src/about/principles/development-principles.md'), 'utf8')
-  assert.match(about, /^source: app-guide\/rules\/development\.md$/m)
-  // 영어 항목을 한국어 머리줄로 바꿔 정본 파서(protectedPaths)로 읽는다: 항목이 없거나 경로 꼴이 틀리면 거기서 멈춘다
-  const en = about.split('<!-- en -->')[1] ?? ''
-  assert.ok(en.includes('- **Never changed without permission.**'), '영어 「Never changed without permission」 항목이 없습니다')
-  const paths = protectedPaths(en.replace('- **Never changed without permission.**', '- **허락 없이 고치지 않는 것.**'))
-  assert.deepEqual(paths, protectedPaths(fs.readFileSync(path.join(root, 'app-guide/rules/development.md'), 'utf8')))
+  assert.ok(about.includes(`\nsource: ${LIST_FILE}\n`))
+  assert.ok(about.includes('- **허락 없이 고치지 않는 것.**'), '번역에 「허락 없이 고치지 않는 것」 항목이 없습니다')
+  assert.throws(() => protectedPaths(about), /경로가 하나도 없습니다/)
+})
+
+test('앱 안 지침의 고정 사본이 없다: 모든 대화가 AGENTS.md와 .agents/를 받는다 (명세 133 C11)', () => {
+  assert.ok(!fs.existsSync(path.join(root, 'app-guide')))
 })
 
 test('.agents/ 바로 아래의 파일 · 폴더는 모두 폴더 표(.agents/README.md)에 있다 (표에 없으면 수준이 정해지지 않는다, 명세 49)', () => {
@@ -88,6 +88,22 @@ test('보호 경로를 고친 PR은 허락: 줄이 있어야 통과한다', () =
   assert.equal(judge({ files: ['goals/a.md'], body: '```\n허락: 예시\n```\n', paths }).ok, false)
   assert.equal(judge({ files: ['goals/a.md'], body: '```\n코드\n```\n허락: 12/4 「진행」\n', paths }).ok, true)
   assert.equal(judge({ files: ['goals/a.md'], body: '  ```\n허락: 예시\n  ```\n', paths }).ok, false, '들여 쓴 코드 블록')
+})
+
+// 목록은 저장소의 것 그대로 쓴다 (명세 133 C9). 옮긴 파일은 워크플로가 옛 이름도 넣는다 (.github/workflows/protected.yml의 previous_filename)
+test('잠긴 글을 고치거나 지우거나 옮기거나 목록에서 빼는 PR은 허락: 줄이 없으면 떨어지고, 잠기지 않은 글은 통과한다', () => {
+  const paths = protectedPaths(md), touched = (files, body = '') => judge({ files, body, paths })
+  const locked = ['.agents/goals/2026-12-13-product-identity.md', '.agents/decisions.md', '.agents/rules/working.md', '.agents/skills/rw-pr/SKILL.md', '.agents/specs/README.md', 'AGENTS.md',
+    'docs/about/agents/agent-guides.md', 'docs/about/agents/central-rules.md', 'docs/about/rules/registry.md', 'docs/about/rules/review.md']
+  for (const f of locked) {
+    assert.ok(fs.existsSync(path.join(root, f)), `${f}이 없습니다. 옮겼으면 목록도 고치세요`)
+    assert.deepEqual(touched([f]), { touched: [f], ok: false }, f)
+    assert.equal(touched([f], '허락: 2026-12-25 사용자가 앱에서 「승인」 단추를 누름').ok, true, f)
+  }
+  assert.equal(touched(['docs/new-name.md', 'docs/about/rules/review.md']).ok, false, '옛 이름이 잠긴 글이면 옮긴 것도 걸린다')
+  assert.match(fs.readFileSync(path.join(root, '.github/workflows/protected.yml'), 'utf8'), /previous_filename/)
+  assert.equal(touched([LIST_FILE]).ok, false, '목록에서 빼는 것도 목록 파일을 고치는 것이다')
+  for (const f of ['.agents/specs/133-dev-docs-screen.md', '.agents/todo.md', '.agents/notes/a.md', 'docs/about/settings/app-docs.md', 'docs/about/rules/other.md']) assert.deepEqual(touched([f]), { touched: [], ok: true }, f)
 })
 
 test('check 명령: 바뀐 파일 목록 파일과 PR_BODY로 판정하고 종료 코드로 알린다', () => {

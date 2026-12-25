@@ -6,7 +6,7 @@ import { prChanges, prInfo, readAboutChecks, writeAboutCheck } from '../aboutChe
 import { WorkbenchError } from '../workbench.js'
 import { aboutFind, aboutList, aboutText } from '@rw/core'
 import { readAboutEntries } from '../aboutGuide.js'
-import { agentGuide, devReportOn, guideSkills } from '../agentGuide.js'
+import { agentGuide, devReportOn } from '../agentGuide.js'
 import { outsideApp } from '../adminApp.js'
 import { appFile } from '../agentPaths.js'
 import { withNames } from '../names.js'
@@ -65,10 +65,5 @@ export function registerAbout(app: FastifyInstance, ctx: RouteContext): void {
     const q = parseBody(C.AgentGuideQuery, req.query)
     const repo = guideRepo(q)
     return { kind: q.kind, text: agentGuide({ kind: q.kind, configDir: registry.configDir, devReport: devReportOn(outsideApp(opts), registry.agents), ...(repo && { repo }) }) }
-  })
-  // 그 종류가 받는 스킬 (12/5 할 일 34). 읽기만
-  app.get('/api/agent-guide/skills', replies(C.AgentGuideSkills), async (req): Promise<C.AgentGuideSkills> => {
-    const q = parseBody(C.AgentGuideQuery, req.query)
-    return guideSkills(q.kind, guideRepo(q))
   })
 }

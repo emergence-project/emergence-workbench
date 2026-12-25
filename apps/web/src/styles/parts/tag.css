@@ -16,6 +16,8 @@
 .tag.danger { background: var(--danger-bg); color: var(--danger); }
 /* 주의: 알아 둘 것. 사용자 차례(주황 점)가 아니다 (명세 107) */
 .tag.caution { background: var(--s-caution-bg); color: var(--s-caution); }
+/* 높은 태그: 누르고 지우는 칩이 여럿 놓이는 입력란 (12/24 대화 입력란의 첨부 칩) */
+.tag.tall { height: var(--tag-h-tall); }
 /* 알약: 라벨 */
 .tag.label { border-radius: var(--tag-r-label); padding: 0 var(--tag-px); }
 /* 누르는 알약 (그 묶음 · 곳으로): 가리키면 바탕 */

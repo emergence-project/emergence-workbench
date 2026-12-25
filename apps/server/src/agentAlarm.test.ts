@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ALARM_ROW, clockOf } from './agentAlarm.js'
+import { ALARM_FAILS, ALARM_ROW, AlarmChats, clockOf } from './agentAlarm.js'
 import { CentralChats } from './agentCentral.js'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import type { SendBody } from './agentChatsBase.js'
@@ -131,6 +131,41 @@ describe('확인 예약', () => {
     say(chats, id, '계속해')
     await idle(chats, id)
     expect(chats.setAlarm(id, { minutes: 5, check: '본다' }).at).toBeTruthy()
+  })
+
+  it(`깨우는 글을 보내지 못하면 줄에 까닭을 적고, ${ALARM_FAILS}번 못 보내면 예약을 실패로 닫아 더 보내지 않는다`, async () => {
+    const { chats, dir } = make(), id = await open(chats)
+    chats.setAlarm(id, { minutes: 5, check: '본다' })
+    // the send below AlarmChats (what ringAlarms calls) fails, as when the conversation cannot be opened now
+    const send = vi.spyOn(Object.getPrototypeOf(AlarmChats.prototype) as { send(...a: unknown[]): unknown }, 'send').mockImplementation(() => { throw new Error('지금 열 수 없는 대화') })
+    try {
+      for (let i = 1; i < ALARM_FAILS; i++) {
+        chats.ringAlarms(later(5))
+        expect(row(chats, id)).toMatchObject({ state: 'running', stoppable: true, summary: `대화를 깨우지 못해 다시 시도함 (${i}/${ALARM_FAILS}): 지금 열 수 없는 대화` })
+      }
+      expect(send).toHaveBeenCalledTimes(ALARM_FAILS - 1)
+      chats.ringAlarms(later(5))
+      expect(row(chats, id)).toMatchObject({ state: 'failed', summary: `대화를 깨우지 못해 예약을 닫음 (${ALARM_FAILS}번 시도): 지금 열 수 없는 대화` })
+      expect(row(chats, id)!.ended).toBeTruthy()
+      // closed: no further tries, and the reason is in the conversation file
+      chats.ringAlarms(later(500))
+      expect(send).toHaveBeenCalledTimes(ALARM_FAILS)
+      expect(JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8')).jobs[0]).toMatchObject({ state: 'failed', alarm: { fails: ALARM_FAILS, row: 0 } })
+    } finally { send.mockRestore() }
+    expect(wakes()).toHaveLength(0)
+    // a new reservation starts clean, and one failed try does not stop the next one from waking
+    chats.setAlarm(id, { minutes: 5, check: '다시 본다' })
+    send.mockRestore()
+    const once = vi.spyOn(Object.getPrototypeOf(AlarmChats.prototype) as { send(...a: unknown[]): unknown }, 'send').mockImplementationOnce(() => { throw new Error('잠깐 안 됨') })
+    try {
+      chats.ringAlarms(later(5))
+      expect(row(chats, id)).toMatchObject({ state: 'running', summary: `대화를 깨우지 못해 다시 시도함 (1/${ALARM_FAILS}): 잠깐 안 됨` })
+      chats.ringAlarms(later(5))
+      await vi.waitFor(() => expect(wakes()).toHaveLength(1))
+      expect(wakes()[0]!.prompt).toContain('다시 본다')
+      // the row that woke the conversation shows the check again, not the failed try
+      expect(row(chats, id)).toMatchObject({ state: 'done', summary: '다시 본다' })
+    } finally { once.mockRestore() }
   })
 
   it('시간은 5분에서 7일까지만 받는다', () => {

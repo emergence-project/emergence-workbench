@@ -8,9 +8,6 @@ import { t } from './i18n'
  */
 export const FeedbackFocus = createContext<string | undefined>(undefined)
 
-/** 이 항목이 주소가 가리키는 항목인가 */
-export const useIsFocus = (e: Pick<FeedbackItem, 'key'>) => useContext(FeedbackFocus) === e.key
-
 /** 그 항목이 보이게 하고(reveal: 거르기를 풀고 접힌 끝남을 편다) 그 자리로 내린다. 못 찾으면 true */
 export function useFeedbackFocus(focus: string | undefined, entries: FeedbackItem[] | null, reveal: (item: FeedbackItem) => void): boolean {
   const item = focus && entries ? entries.find((e) => e.key === focus) : undefined

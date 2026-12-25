@@ -1,7 +1,7 @@
 // 다른 프로젝트의 블록 찾기와 Mathlib 찾기 (명세 123 C11)
 import fs from 'node:fs'
 import path from 'node:path'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { findBlocks } from '@rw/core/plugins/verification'
 import type { VerificationAll } from '@rw/core/contract/verification'
 import { app, makeRepo, useSampleApp } from '../../testkit.js'
@@ -60,6 +60,31 @@ describe('Mathlib', () => {
     expect(await searchMathlib(root, 'Trace comm')).toMatchObject({ total: 1, items: [{ name: 'trace_mul_comm', file: 'Mathlib/A/B.lean', line: 4 }] })
     expect((await searchMathlib(root, 'secret')).total).toBe(0)
     expect((await searchMathlib(root, '  ')).total).toBe(0)
+  })
+  it('다시 찾을 때 파일을 다시 읽지 않고, 바뀐 파일만 다시 읽는다', async () => {
+    const root = makeRepo('mathlib-index'), at = (name: string) => path.join(root, 'Mathlib', name)
+    fs.mkdirSync(path.join(root, 'Mathlib/A'), { recursive: true })
+    fs.writeFileSync(at('A/B.lean'), src)
+    fs.writeFileSync(at('C.lean'), 'theorem other_fact : 2 = 2 := rfl\n')
+    const read = vi.spyOn(fs.promises, 'readFile')
+    try {
+      const names = async (q: string) => (await searchMathlib(root, q)).items.map((x) => x.name)
+      expect(await names('trace comm')).toEqual(['trace_mul_comm'])
+      expect(read).toHaveBeenCalledTimes(2)
+      // Other words, and two searches at the same time: nothing is read again
+      expect(await Promise.all([names('other'), names('foo.bar'), names('trace')])).toEqual([['other_fact'], ['Foo.bar'], ['trace_mul_comm']])
+      expect(read).toHaveBeenCalledTimes(2)
+      // A changed file is read again, alone, and the new declaration replaces the old one
+      fs.writeFileSync(at('C.lean'), 'theorem other_fact_renamed (n : Nat) : n = n := rfl\n')
+      expect(await names('other')).toEqual(['other_fact_renamed'])
+      expect(read).toHaveBeenCalledTimes(3)
+      expect(read.mock.calls.at(-1)![0]).toBe(at('C.lean'))
+      // A new file is found, a removed file is forgotten
+      fs.writeFileSync(at('A/D.lean'), 'lemma new_fact : 3 = 3 := rfl\n')
+      fs.rmSync(at('C.lean'))
+      expect([await names('new_fact'), await names('other')]).toEqual([['new_fact'], []])
+      expect(read).toHaveBeenCalledTimes(4)
+    } finally { read.mockRestore() }
   })
   it('받아 둔 것이 없으면 그렇다고 답한다', async () => {
     expect((await app.inject({ method: 'GET', url: `/api/researches/${one}/verification/mathlib?q=trace` })).json()).toEqual({ total: 0, items: [], missing: true })

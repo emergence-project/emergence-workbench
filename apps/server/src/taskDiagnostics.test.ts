@@ -112,7 +112,7 @@ describe('작업 파일 읽기 진단', () => {
     expect(fs.readFileSync(path.join(dir(), '2026-10-07-alias.md'), 'utf8')).toBe(content)
   })
 
-  it('종결 조건 제안·질문·다음 지시의 깨진 형식을 조용히 버리지 않는다', async () => {
+  it('완료 조건 제안·질문·다음 지시의 깨진 형식을 조용히 버리지 않는다', async () => {
     write('2026-10-07-proposal.md', task('proposal: { end-condition: [세 크기, 123] }\n').replace('state: working', 'state: proposed'))
     write('2026-10-07-ask.md', task('ask: [{ options: [예, 아니요] }]\n'))
     write('2026-10-07-next.md', task('next: [{ task: 대조, end-condition: [조건] }]\n'))

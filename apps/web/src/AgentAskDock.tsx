@@ -4,7 +4,7 @@
  * 답은 그대로 번호 답(1 · 2 · 3 키). 흐름 속 그 자리에는 한 줄(AgentChatItems.tsx AskSpot)만 남고, 누르면 이 카드가 그 카드로 넘어간다.
  */
 import { useEffect, useState } from 'react'
-import type { Chat } from './api'
+import type { Chat, ChatItem } from './api'
 import type { Ask } from './AgentAskFrame'
 import { t } from './i18n'
 import { AskCard, MockupCard, PlanCard } from './AgentAskCards'
@@ -19,8 +19,12 @@ import { SendCard, sendCardPending, type SendCardItem } from './AgentSendCard'
 import { TurnsCard, turnsCardPending, type TurnsCardItem } from './AgentTalk'
 import { CardPager } from './parts/Card'
 
+export type DockItem = Ask | FeedbackCardItem | ProjectCardItem | SendCardItem | TurnsCardItem | ConfirmCardItem | InfoCardItem | GuideCardItem
+/** A card the user answers above the input. The one test for it: the work status 「내 차례」 (WorkBoard.tsx) counts with this too, so a new card kind is added here only */
+export const dockPending = (x: ChatItem): x is DockItem => confirmCardPending(x) || infoCardPending(x) || guideCardPending(x) || askPending(x) || feedbackCardPending(x) || projectCardPending(x) || sendCardPending(x) || turnsCardPending(x)
+
 export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): void }) {
-  const pending = chat.items.filter((x): x is Ask | FeedbackCardItem | ProjectCardItem | SendCardItem | TurnsCardItem | ConfirmCardItem | InfoCardItem | GuideCardItem => confirmCardPending(x) || infoCardPending(x) || guideCardPending(x) || askPending(x) || feedbackCardPending(x) || projectCardPending(x) || sendCardPending(x) || turnsCardPending(x))
+  const pending = chat.items.filter(dockPending)
   const [at, setAt] = useState<string | null>(null)
   useEffect(() => {
     const on = (e: Event) => { if (e instanceof CustomEvent && typeof e.detail === 'string') setAt(e.detail) }

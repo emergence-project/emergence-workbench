@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const body = (goal, result) => `
-## 1. 목표 · 끝낼 조건 · 계획
+## 1. 목표 · 완료 조건 · 계획
 
 ${goal}
 

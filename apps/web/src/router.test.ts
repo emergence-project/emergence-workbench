@@ -7,6 +7,12 @@ const ROUTES: Route[] = [
   { page: 'about' },
   { page: 'about', part: 'notes' },
   { page: 'about', part: 'feedback', anchor: 'tags' },
+  { page: 'docs' },
+  { page: 'docs', view: 'specs' },
+  { page: 'docs', view: 'guides', id: 'rules' },
+  { page: 'docs', view: 'doc', id: '.agents/specs/1-example.md' },
+  { page: 'docs', view: 'doc', id: '.agents/specs/1-example.md', from: 'pr:12' },
+  { page: 'docs', view: 'area', id: '가 · 나', tab: 'goals' },
   { page: 'settings' },
   { page: 'settings', part: 'latex' },
   { page: 'settings', part: 'repos' },
@@ -96,6 +102,10 @@ describe('router', () => {
     expect(parseRoute('#/settings/agents')).toEqual({ page: 'settings', part: 'agents', sub: 'accounts' })
     expect(parseRoute('#/settings/rules')).toEqual({ page: 'settings', part: 'agents', sub: 'rules' })
     expect(parseRoute('#/settings/agents/nope')).toEqual({ page: 'settings', part: 'agents', sub: 'accounts' })
+    // 환경의 목록과 환경 하나 (명세 138). 모르는 이름은 목록으로
+    expect(parseRoute('#/settings/agents/environments')).toEqual({ page: 'settings', part: 'agents', sub: 'environments' })
+    for (const item of ['central', 'project', 'app']) expect(parseRoute(href({ page: 'settings', part: 'agents', sub: 'environments', item }))).toEqual({ page: 'settings', part: 'agents', sub: 'environments', item })
+    expect(parseRoute('#/settings/agents/environments/nope')).toEqual({ page: 'settings', part: 'agents', sub: 'environments' })
     // 옛 하위 (12/1 첫 판): 연결 → 도구와 연결, 자동으로 하는 일 → 권한과 자동화 범위
     expect(parseRoute('#/settings/agents/connect')).toEqual({ page: 'settings', part: 'agents', sub: 'tools' })
     expect(parseRoute('#/settings/agents/auto')).toEqual({ page: 'settings', part: 'agents', sub: 'permissions' })

@@ -1,12 +1,12 @@
 /**
- * 보호 목록 (12/4 D3): 개발 원칙 「Never changed without permission」(고정 사본과 소개는 「허락 없이 고치지 않는 것」) 아래 항목의 백틱 경로.
+ * 보호 목록 (12/4 D3): 개발 원칙 「Never changed without permission」 아래 항목의 백틱 경로.
  * 같은 계산이 scripts/ci/protected.mjs에 있다(CI는 설치 없이 그 파일만 돌린다). chat-protected.test.ts가 두 쪽의 결과를 견준다.
  * 앱 고치기 대화의 판정(agentPolicy.ts judgeApp)이 이 목록으로 보호 경로를 고치기 전에 사용자에게 묻는다.
  */
 
 /** 목록이 있는 소개 절 (앱 저장소 기준) */
 export const PROTECTED_LIST_FILE = '.agents/rules/development.md'
-/** 목록 항목의 머리줄: 정본(.agents/rules/development.md)은 영어, 고정 사본 app-guide/는 한국어다 (12/12) */
+/** 목록 항목의 머리줄: 정본(.agents/rules/development.md)은 영어다. 한국어는 12/12 전의 글이 쓴다 */
 const HEADS = ['- **Never changed without permission.**', '- **허락 없이 고치지 않는 것.**'] as const
 
 const isPath = (p: string) => p.endsWith('/') || /\.[a-z]+$/i.test(p)

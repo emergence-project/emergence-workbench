@@ -7,7 +7,7 @@
 #   화면 문구 용어집(scripts/ci/wording.json terms)을 아래 wording으로 옮겼다. 남은 수(max)는 그대로 wording.json에 있다.
 #   화면 부위의 영어 이름(apps/web/src/uiNames.en.json)은 화면 부위마다의 번역표라 따로 둔다.
 #   kind: screen 줄은 소개 › 화면 요소 이름의 본문이 된다: 고친 뒤 pnpm names:about을 돌린다.
-# 칸 kind: 없으면 낱말, screen이면 화면 요소 이름(소개 › 화면 요소 이름이 이 줄만 보인다).
+# 칸 kind: 없으면 낱말, screen이면 화면 요소 이름(소개 › 화면 요소 이름이 이 줄만 보인다), field면 양식의 칸 이름(.agents/forms/field-names.md와 같다).
 names:
   # 승인한 이름 (12/5 사용자 승인)
   - name: 허락
@@ -25,9 +25,36 @@ names:
       ko: 사용자가 결과나 계획을 맞다고 정한다.
       en: The user decides that a result or a plan is right.
     avoid:
-      ko: [허락(이 뜻으로)]
-      en: [permission (in this sense)]
+      ko: [허락(이 뜻으로), 확정(승인을 뜻할 때)]
+      en: [permission (in this sense), confirm (for an approval)]
     source: 12/5 사용자 승인
+  - name: 이어서 할 계정
+    en: accounts to continue on
+    meaning:
+      ko: 맡긴 일이 한도에 걸리거나 정한 만큼 쓰면 이을 계정의 차례. 사용자가 설정에서 정한다.
+      en: The order of accounts that take over when handed-off work hits a limit or uses its share. The user sets it in Settings.
+    avoid:
+      ko: []
+      en: []
+    source: 명세 137 (12/25 사용자 승인)
+  - name: 여기까지 쓰기
+    en: use up to
+    meaning:
+      ko: 이어서 할 계정마다 정한 사용량(%). 맡긴 일이 이 값을 넘으면 정리하고 다음 계정으로 간다.
+      en: The share (%) set for each account to continue on. Handed-off work that passes it wraps up and moves to the next account.
+    avoid:
+      ko: []
+      en: []
+    source: 명세 137 (12/25 사용자 승인)
+  - name: 넘김
+    en: handed over
+    meaning:
+      ko: 하던 일을 다른 에이전트의 대화가 이어서 하는 대화의 상태.
+      en: The state of a conversation whose work another agent's conversation continues.
+    avoid:
+      ko: []
+      en: []
+    source: 명세 137 (12/25 사용자 승인)
   - name: 권한
     en: trust level
     meaning:
@@ -114,13 +141,22 @@ names:
   - name: 작업
     en: task
     meaning:
-      ko: 사용자가 끝낼 조건과 함께 에이전트에게 맡기고 결과를 판정하는 일 하나. 파일 하나(workbench/tasks/)가 보고서다.
-      en: One piece of work the user hands to an agent with an end condition and then judges. One file (workbench/tasks/) is its report.
+      ko: 사용자가 완료 조건과 함께 에이전트에게 맡기고 결과를 판정하는 일 하나. 파일 하나(workbench/tasks/)가 보고서다.
+      en: One piece of work the user hands to an agent with a done condition and then judges. One file (workbench/tasks/) is its report.
     avoid:
       ko: [맡긴 일, 과제(이 뜻으로), 태스크(이 뜻으로), 작업 보고서(작업 자체를 뜻할 때), 지시(작업 파일을 뜻할 때)]
-      en: [job, work item, instruction (for a task file)]
+      en: [job, work item (for a task file), instruction (for a task file)]
     code: task
-    source: 명세 114 (12/23 사용자 승인). 작업 원칙 · 작업 영역 · 작업 폴더는 다른 말이라 그대로 쓴다
+    source: 명세 114 (12/23 사용자 승인). 작업 원칙 · 작업 영역 · 작업 폴더는 다른 말이라 그대로 쓴다. 12/24 work item의 뜻을 한정함(명세 127 PR 2, 사용자 확인 전)
+  - name: 작업 설명
+    en: work description
+    meaning:
+      ko: 한 대화가 직접 하는 일의 목록. 에이전트가 적고 작업 현황에 보인다. 줄 하나는 그 대화의 일 하나이고, 작업 파일(workbench/tasks/)과는 다른 것이다.
+      en: The list of what one conversation does itself. The agent writes it and it shows in the work status. One row is a work item, one piece of that conversation's work; it is not a task file (workbench/tasks/).
+    avoid:
+      ko: []
+      en: []
+    source: 명세 127 PR 2 (12/24). 줄의 영어 이름 work item은 사용자 확인 전
   - name: 이 컴퓨터
     en: this computer
     meaning:
@@ -171,8 +207,8 @@ names:
   - name: 기본 원칙
     en: core principles
     meaning:
-      ko: .agents/rules/working.md. 모든 에이전트가 받는 앱 지침이다.
-      en: .agents/rules/working.md, the app guidance every agent receives.
+      ko: .agents/rules/working.md. 앱을 개발하는 에이전트와 중앙 대화가 받는 앱 지침이다.
+      en: .agents/rules/working.md, the app guidance that agents developing the app and the central conversation receive.
     avoid:
       ko: [작업 원칙(이 뜻으로)]
       en: [working principles (in this sense)]
@@ -221,8 +257,8 @@ names:
       ko: 받는 지침으로 나눈 에이전트의 종류. 앱 밖 개발 · 앱 안 개발 · 앱 사용 셋이다.
       en: A kind of agent, by the guidance it receives. There are three (developing outside the app, developing inside it, using it).
     avoid:
-      ko: [소개 절의 여섯 갈래(「종류」로 쓴다)]
-      en: [branch for the six kinds of About sections (use "kind")]
+      ko: [소개 절의 갈래(「종류」로 쓴다)]
+      en: [branch for the kinds of About sections (use "kind")]
     code: GuideBranch
     source: docs/about/agents/agent-guides.md 「지금 받는 길」, packages/core/src/guide.ts GUIDE_FILES. 소개 절의 여섯은 「종류」(12/9 사용자 결정, building/about-standard.md)
   - name: 정본
@@ -245,6 +281,182 @@ names:
       en: []
     source: 12/9 사용자 결정 「브랜치는 브랜치로 불러」
 
+  # 양식의 칸 이름 (명세 133 PR 6c, 12/24 사용자 결정): 뜻이 같은 칸은 이 이름만 쓴다. 칸은 .agents/forms/에 있다.
+  # 쓰지 않을 말은 칸의 이름으로 쓸 때만 피한다. 「(칸 이름으로)」를 붙여 화면 문구 검사가 문장 속의 같은 말을 세지 않게 한다. 시험은 apps/server/src/agentForms.test.ts.
+  # 예외: 저장된 꼴(파일의 칸 키 · 이미 적힌 제목 「종결 조건」 등 · data-ui 이름)은 옛 말을 그대로 두고 읽는다.
+  - name: 결론
+    en: conclusion
+    kind: field
+    meaning:
+      ko: 물은 것의 답이나 일의 결과. 맨 앞에 적는다.
+      en: The answer to what was asked, or the result of the work. It comes first.
+    avoid:
+      ko: [판단(칸 이름으로)]
+      en: ["decision (as a field name)"]
+    source: 명세 133 PR 6c
+  - name: 목표
+    en: goal
+    kind: field
+    meaning:
+      ko: 이루려는 것. 이 일이 끝나면 되는 일이다.
+      en: What the work is to reach, once it is done.
+    avoid:
+      ko: [이해한 요구(칸 이름으로)]
+      en: ["understood request (as a field name)"]
+    source: 명세 133 PR 6c
+  - name: 이유
+    en: reason
+    kind: field
+    meaning:
+      ko: 그렇게 정했거나 그렇게 된 근거.
+      en: Why it was decided, or why it happened.
+    avoid:
+      ko: [원인(칸 이름으로), 까닭(칸 이름으로)]
+      en: ["cause (as a field name)", "why (as a field name)"]
+    source: 명세 133 PR 6c
+  - name: 변경
+    en: changes
+    kind: field
+    meaning:
+      ko: 바꾼 것이나 바꿀 것.
+      en: What was changed or will be changed.
+    avoid:
+      ko: [바꾼 것(칸 이름으로), 바꿀 것(칸 이름으로), 고친 것(칸 이름으로), 처리(칸 이름으로)]
+      en: ["to change (as a field name)", "handling (as a field name)", "after (as a field name)"]
+    source: 명세 133 PR 6c
+  - name: 완료 조건
+    en: done condition
+    kind: field
+    meaning:
+      ko: 끝났는지 확인할 수 있는 조건.
+      en: A condition that can be checked to tell that the work is done.
+    avoid:
+      ko: [끝낼 조건(칸 이름으로), 종결 조건(칸 이름으로), 종료 조건(칸 이름으로)]
+      en: ["end condition (as a field name)", "done when (as a field name)"]
+    source: 명세 133 PR 6c
+  - name: 검증
+    en: verification
+    kind: field
+    meaning:
+      ko: 돌린 시험 · 검토와 그 결과.
+      en: The tests and reviews that were run, and their results.
+    avoid:
+      ko: [확인 방법(칸 이름으로), 하지 않은 시험(칸 이름으로)]
+      en: ["how to check (as a field name)", "how (as a field name)"]
+    source: 명세 133 PR 6c
+  - name: 미확인
+    en: not checked
+    kind: field
+    meaning:
+      ko: 확인하지 못했거나 아직 풀리지 않은 것.
+      en: What could not be checked or is not resolved yet.
+    avoid:
+      ko: [남은 문제(칸 이름으로), 확인하지 못한 것(칸 이름으로)]
+      en: ["open issues (as a field name)", "open problems (as a field name)"]
+    source: 명세 133 PR 6c
+  - name: 위험
+    en: risks
+    kind: field
+    meaning:
+      ko: 잘못되면 생기는 일과 고친 고위험 파일 · 잠긴 글.
+      en: What happens if it goes wrong, and the high-risk files and locked texts that changed.
+    avoid:
+      ko: [남은 위험(칸 이름으로)]
+      en: ["high-risk area (as a field name)"]
+    source: 명세 133 PR 6c
+  - name: 정할 것
+    en: to decide
+    kind: field
+    meaning:
+      ko: 사용자가 정해야 하는 것.
+      en: What the user has to decide.
+    avoid:
+      ko: [열린 물음(칸 이름으로)]
+      en: ["open question (as a field name)"]
+    source: 명세 133 PR 6c
+  - name: 확인할 것
+    en: to check
+    kind: field
+    meaning:
+      ko: 사용자가 직접 볼 것.
+      en: What the user looks at in person.
+    avoid:
+      ko: [볼 것(칸 이름으로)]
+      en: ["to review (as a field name)"]
+    source: 명세 133 PR 6c
+  - name: 남은 일
+    en: remaining work
+    kind: field
+    meaning:
+      ko: 아직 하지 않았고 앞으로 할 것.
+      en: What is not done yet and comes next.
+    avoid:
+      ko: [다음 지시(칸 이름으로), 다음 일(칸 이름으로), 이번에 하지 않은 것(칸 이름으로)]
+      en: ["next steps (as a field name)", "not done (as a field name)"]
+    source: 명세 133 PR 6c
+  - name: 하지 않을 것
+    en: won't do
+    kind: field
+    meaning:
+      ko: 이 일에서 하지 않기로 한 것.
+      en: What this work leaves out on purpose.
+    avoid:
+      ko: [하지 말 것(칸 이름으로)]
+      en: ["avoid (as a field name)", "what not to do (as a field name)"]
+    source: 명세 133 PR 6c
+  - name: 건드릴 영역
+    en: areas
+    kind: field
+    meaning:
+      ko: 고치는 파일이나 화면의 범위. 고위험 파일과 잠긴 글을 따로 짚는다.
+      en: The files or screens the work changes. High-risk files and locked texts are named separately.
+    avoid:
+      ko: [범위(칸 이름으로)]
+      en: ["scope (as a field name)"]
+    source: 명세 133 PR 6c
+  - name: 에이전트가 정한 것
+    en: decided by the agent
+    kind: field
+    meaning:
+      ko: 사용자에게 묻지 않고 정한 것. 근거 없이 정한 것을 먼저 적는다.
+      en: What the agent decided without asking the user. What it decided without grounds comes first.
+    avoid:
+      ko: [근거 없이 정한 것(칸 이름으로)]
+      en: ["agent's choices (as a field name)"]
+    source: 명세 133 PR 6c
+  - name: 명세와 다른 점
+    en: differences from the spec
+    kind: field
+    meaning:
+      ko: 승인한 명세와 다르게 한 것.
+      en: What was done differently from the approved spec.
+    avoid:
+      ko: [달라진 점(칸 이름으로)]
+      en: ["deviations (as a field name)"]
+    source: 명세 133 PR 6c
+  - name: 위치
+    en: location
+    kind: field
+    meaning:
+      ko: 파일 · 화면 · PR의 주소.
+      en: The address of a file, a screen or a PR.
+    avoid:
+      ko: [둔 곳(칸 이름으로), 대상(칸 이름으로)]
+      en: ["where (as a field name)", "target (as a field name)"]
+    source: 명세 133 PR 6c
+
+  # 양식의 용어 (칸이 아니다). 「승인」은 위에 있다
+  - name: 잠긴 글
+    en: locked text
+    meaning:
+      ko: 사용자가 승인해야 바뀌는 글. 모은 목록은 「잠긴 글 목록」이다.
+      en: A text that changes only with the user's approval. The list of them is "Locked texts".
+    avoid:
+      ko: [보호 목록(「잠긴 글 목록」으로 쓴다), 보호 경로(「잠긴 글」로 쓴다)]
+      en: [protected list (use "Locked texts"), protected path (use "locked text")]
+    code: protectedPaths
+    source: 명세 133 PR 6c (12/24 사용자 결정)
+
   # 화면 요소 이름 (12/12 할 일 9: .agents/design/design-system.md 5절 용어표와 소개 › 화면 요소 이름을 옮겨 합침).
   # kind: screen. 뜻은 소개 › 화면 요소 이름의 글(그 절에 있던 이름), 나머지는 용어표의 글(글 속 날짜는 뺐다). 쓰지 않을 말은 용어표의 「쓰지 않음」(예전 이름).
   # 영어 뜻은 소개의 영어 글, 소개에 없던 이름은 새로 옮겼다. 용어표의 「승인 · 반려」 줄은 위의 승인 · 재처리(12/5)와 겹쳐 옮기지 않았다.
@@ -264,8 +476,8 @@ names:
     en: "Task document"
     kind: screen
     meaning:
-      ko: "형식 2 작업을 여는 화면. 다섯 절(목표 · 끝낼 조건 · 계획, 결론, 과정, 남은 문제 · 다음 일, 사용자 의견)과 부록 「실행 · 검증 기록」이 한 쪽에 있습니다"
-      en: "The screen of a format 2 task. The five sections (goal, end condition and plan; conclusion; process; open issues and next; your comments) and the appendix \"Runs and checks\" are on one page"
+      ko: "형식 2 작업을 여는 화면. 다섯 절(목표 · 완료 조건 · 계획, 결론, 과정, 미확인 · 남은 일, 사용자 의견)과 부록 「실행 · 검증 기록」이 한 쪽에 있습니다"
+      en: "The screen of a format 2 task. The five sections (goal, done condition and plan; conclusion; process; not checked and remaining work; your comments) and the appendix \"Runs and checks\" are on one page"
     avoid:
       ko: []
       en: []
@@ -685,7 +897,7 @@ wording:
   - { avoid: "함께 연구하는 사람", use: "공동 연구자" }
   - { avoid: "함께 쓴 사람", use: "공저자" }
   - { avoid: "왜", use: "의의", whole: true }
-  - { avoid: "언제 끝나나", use: "종료 조건" }
+  - { avoid: "언제 끝나나", use: "완료 조건" }
   - { avoid: "돌려받을 것", use: "산출물" }
   - { avoid: "판단 뒤 바뀜", use: "판단 후 변경" }
   - { avoid: "물은 뒤 칸이 바뀜", use: "질문 후 변경" }

@@ -22,9 +22,9 @@ function fakeGh(o: { files: [string, string | null][]; changedFiles?: number; he
   const head = () => (heads.length > 1 ? heads.shift()! : heads[0] ?? o.head ?? HEAD)
   const gh = async (_dir: string, args: string[]): Promise<string> => {
     calls.push(args)
-    if (args[0] === 'pr' && args[1] === 'list') return JSON.stringify([{ number: 7, url: 'u' }])
+    if (args[0] === 'pr' && args[1] === 'list') return JSON.stringify([{ number: 7, url: 'u', isCrossRepository: false }])
     if (args[0] === 'pr' && args[1] === 'view' && args.includes('mergeCommit')) return JSON.stringify({ mergeCommit: { oid: 'f'.repeat(40) } })
-    if (args[0] === 'pr' && args[1] === 'view') return JSON.stringify({ title: '고침', headRefOid: head(), ...(args.at(-1)!.includes('changedFiles') && { changedFiles: o.changedFiles ?? o.files.length }) })
+    if (args[0] === 'pr' && args[1] === 'view') return JSON.stringify({ title: '고침', headRefOid: head(), ...(args.at(-1)!.includes('changedFiles') && { changedFiles: o.changedFiles ?? o.files.length }), isDraft: false, isCrossRepository: false })
     if (args[0] === 'api') {
       if (o.filesFail) throw new Error('HTTP 502')
       return o.raw ?? o.files.map((f) => JSON.stringify(f)).join('\n')
@@ -47,6 +47,22 @@ describe('고위험 영역 목록', () => {
   // 영어 목록도 같은 경로를 같은 차례로 적는다 (12/4 독립 검토: 영어 쪽만 어긋나도 잡히게)
   const enSection = md.slice(md.indexOf('**High-risk areas the user approves'), md.indexOf('**Merging a high-risk PR'))
   const enPaths = enSection.split('\n').filter((l) => l.startsWith('  - ')).flatMap((l) => [...l.matchAll(/`([^`]+)`/g)].map((m) => m[1]!))
+
+  it('합치기 코드에서 나눈 맡기 코드와 그 시험도 관문의 파일이다 (명세 133 PR 4)', () => {
+    for (const f of ['apps/server/src/appTake.ts', 'apps/server/src/appTake.test.ts']) expect(riskAreaOf(f)?.key, f).toBe('gate')
+  })
+
+  it('앱 문서의 글을 PR로 만들어 합치는 코드와 그 시험도 관문의 파일이다 (명세 133 PR 5)', () => {
+    for (const f of ['apps/server/src/appDocsWrite.ts', 'apps/server/src/appDocsJob.ts', 'apps/server/src/appDocsWrite.test.ts', 'apps/server/src/appDocsWrite.fixture.ts', 'apps/server/src/appDocsApproval.ts', 'apps/server/src/approvedText.mjs', 'apps/server/src/appDocsApproval.test.ts', 'apps/server/src/appDocsCheck.ts', 'apps/server/src/appDocsCheck.test.ts', 'apps/server/src/routes/appDocs.ts', 'packages/core/src/doc-edit.ts']) expect(riskAreaOf(f)?.key, f).toBe('gate')
+  })
+
+  it('사용자의 확인을 적고 명세를 완료로 만드는 코드와 그 시험도 관문의 파일이다 (명세 133 PR 2c)', () => {
+    for (const f of ['apps/server/src/appDocsMarks.ts', 'apps/server/src/appDocsMarks.test.ts', 'apps/server/src/appDocsDone.ts', 'apps/server/src/appDocsDone.test.ts', 'packages/core/src/doc-check.ts', 'packages/core/src/spec-doc.mjs', 'packages/core/src/spec-doc.d.mts']) expect(riskAreaOf(f)?.key, f).toBe('gate')
+  })
+
+  it('다르게 정한 판단이 사용자의 말인지 가리는 코드도 관문의 파일이다 (명세 133 PR 7)', () => {
+    for (const f of ['packages/core/src/spec-progress.mjs', 'packages/core/src/spec-progress.d.mts', 'apps/server/src/appDocsCourse.test.ts']) expect(riskAreaOf(f)?.key, f).toBe('gate')
+  })
 
   it('소개의 목록과 코드의 목록이 같다: 줄 수 · 경로가 어느 쪽에도 빠지지 않는다 (앱이 더 막는 줄은 따로)', () => {
     const own = HIGH_RISK_AREAS.filter((a) => !a.extra)
@@ -169,7 +185,7 @@ describe('관문 (appWorktree merge: 합치는 모든 길이 지난다)', () => 
     const f = fakeGh({ files: [['.github/workflows/x.yml', null]] })
     const other: AppProfile = { id: 'other', name: 'Other', checks: [], about: false }
     await work(f.gh, other).merge(DIR, 'claude/app-x')
-    expect(f.calls.map((c) => c.join(' '))).toEqual(['pr list --state open --head claude/app-x --json number,url', 'pr view 7 --json title,headRefOid', `pr merge 7 --squash --subject 고침 (#7) --match-head-commit ${HEAD}`, 'pr view 7 --json mergeCommit'])
+    expect(f.calls.map((c) => c.join(' '))).toEqual(['pr list --state open --head claude/app-x --json number,url,isCrossRepository', 'pr view 7 --json title,headRefOid', `pr merge 7 --squash --subject 고침 (#7) --match-head-commit ${HEAD}`, 'pr view 7 --json mergeCommit'])
     expect(await work(f.gh, other).risk!(DIR, 'claude/app-x')).toBeUndefined()
     expect(THIS_APP.highRisk).toBe(HIGH_RISK_AREAS)
     // 설정의 다른 앱은 고위험 칸을 가질 수 없다 (otherAppsConfig.ts OtherAppEntry가 모르는 칸을 버리고, otherApps가 칸을 골라 프로필을 만든다)

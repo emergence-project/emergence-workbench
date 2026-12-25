@@ -8,7 +8,7 @@ type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 type Hints = { readonly readOnlyHint: boolean; readonly openWorldHint: false; readonly destructiveHint?: false; readonly idempotentHint?: false }
 
 /** 연결할 때 에이전트에게 주는 순서 (mcp.ts INSTRUCTIONS의 한 줄) */
-export const PROBLEM_INSTRUCTIONS = 'Flows (the app screen 흐름 · Flow; the folder workbench/problems/) are an older record of questions, claims and attempts and are read-only: problems lists them, problem_brief gives a short brief, problem_read every field, problem_exceptions the exceptions. Do not write under workbench/problems/. New work on a question goes in a task: add_task for the question, report_task for the results and claims, record_run for calculations and checks; the user judges the claims.'
+export const PROBLEM_INSTRUCTIONS = 'Flows (the app screen 흐름 · Flow; the folder workbench/problems/) are an older record of questions, claims and attempts and are read-only: problems lists them, problem_brief gives a short brief, problem_read every field, problem_exceptions the exceptions. Do not write under workbench/problems/. New work on a question goes in a task (the task lines above say how one starts on this connection): report_task for the results and claims, record_run for calculations and checks; the user judges the claims.'
 
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
 const json = (v: unknown): Text => text(JSON.stringify(v, null, 1))

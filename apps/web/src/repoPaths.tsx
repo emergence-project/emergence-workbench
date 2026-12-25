@@ -99,7 +99,7 @@ export function repoImageUrl(rid: string, file: string, src: string): string | u
   return path && api.research(rid).repoFileRawUrl(path)
 }
 
-/** [이름](경로) 링크의 주소 → 저장소 경로: 빈칸 · 괄호는 %20처럼 적혀 있다 (noteLink.ts). 잘못 적힌 %는 그대로 */
+/** [이름](경로) 링크의 주소 → 저장소 경로: 빈칸 · 괄호는 %20처럼 적혀 있다 (refText.ts의 linkPath). 잘못 적힌 %는 그대로 */
 export function linkedPath(to: string): string {
   try { return decodeURIComponent(to) } catch { return to }
 }
@@ -107,18 +107,21 @@ export function linkedPath(to: string): string {
 /** label · name: [이름](경로) 링크의 이름과 그 글 (없으면 경로를 코드로). 경로가 아니거나 찾지 못하면 이름만 */
 export function CodeText({ text, label, name }: { text: string; label?: ReactNode; name?: string }) {
   const ctx = useContext(RepoPathContext)
-  if (!ctx || !looksLikeRepoPath(text)) return label ? <>{label}</> : <code className="memo-code">{text}</code>
-  return <RepoPathLink rid={ctx.rid} path={label ? linkedPath(text) : text} from={ctx.from} label={label} name={name} />
+  // A path written in code may carry a line number (`a/b.ts:12`): look the file up without it and keep it on the chip, as notes and app-fix conversations do.
+  // A [name](path) link never has one (parseInline rejects an address with a colon)
+  const { path, line } = label ? { path: text, line: '' } : splitLine(text)
+  if (!ctx || !looksLikeRepoPath(path)) return label ? <>{label}</> : <code className="memo-code">{text}</code>
+  return <RepoPathLink rid={ctx.rid} path={label ? linkedPath(text) : path} line={line} from={ctx.from} label={label} name={name} />
 }
 
-function RepoPathLink({ rid, path, from, label, name = '' }: { rid: string; path: string; from?: RecordRef; label?: ReactNode; name?: string }) {
+function RepoPathLink({ rid, path, line = '', from, label, name = '' }: { rid: string; path: string; line?: string; from?: RecordRef; label?: ReactNode; name?: string }) {
   const { data } = useRepoFile(rid, path)
   const open = useOpenFromChat()
-  if (!data || data.status === 'missing') return label ? <span title={data ? t('저장소에 없는 파일', 'File not in the repository') : path}>{label}</span> : <code className="memo-code" title={data ? t('저장소에 없는 파일', 'File not in the repository') : undefined}>{path}</code>
+  if (!data || data.status === 'missing') return label ? <span title={data ? t('저장소에 없는 파일', 'File not in the repository') : path}>{label}</span> : <code className="memo-code" title={data ? t('저장소에 없는 파일', 'File not in the repository') : undefined}>{path}{line}</code>
   const note = movedNote(data)
   // 지운 파일은 삭제 전 판을 찾게 적힌 경로로
   const gone = data.status === 'deleted', at = gone ? data.asked : data.path
-  const tip = fileTip(data, path, open ? t('이 대화를 옆에 두고 엽니다', 'Opens with this conversation beside it') : t('작업 화면 탭으로 엽니다', 'Opens in a workspace tab'))
+  const tip = fileTip(data, `${path}${line}`, open ? t('이 대화를 옆에 두고 엽니다', 'Opens with this conversation beside it') : t('작업 화면 탭으로 엽니다', 'Opens in a workspace tab'))
   const toTab = () => {
     if (from) opened.set(`${rid}|${data.asked}`, from)
     go({ page: 'file', rid, path: data.asked })
@@ -128,7 +131,7 @@ function RepoPathLink({ rid, path, from, label, name = '' }: { rid: string; path
       e.stopPropagation()
       if (open) open(filePicture(rid, at, gone), e.currentTarget)
       else toTab()
-    }}><FileMark path={path} /><FileLabel text={label ? name : path}>{label}</FileLabel></button>
+    }}><FileMark path={path} /><FileLabel text={label ? name : `${path}${line}`}>{label}</FileLabel></button>
     {note && <span className="memo-path-note">{note}</span>}
   </>
 }

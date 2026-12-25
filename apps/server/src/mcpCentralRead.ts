@@ -14,13 +14,15 @@ const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
 const SHAPE = 'The app server answered in a shape this entrance does not know (the entrance and the running app are different versions).'
 
 /**
- * 답에서 가리는 것: 이메일, 흔한 열쇠 꼴(Anthropic · OpenAI · GitHub · Slack · Google), Bearer 머리글, 「…key/token/secret/password = 값」의 값.
+ * 답에서 가리는 것: 이메일, 흔한 열쇠 꼴(Anthropic · OpenAI · GitHub · Slack · Google · AWS), JWT, 개인 열쇠 묶음, Bearer 머리글, 「…key/token/secret/password = 값」의 값.
  * 커밋 해시처럼 이름 없는 16진 글은 둔다 (가려도 얻는 것이 없고 읽기만 나빠진다)
  */
 export function maskSecrets(s: string): string {
   return s
     .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi, '<email>')
     .replace(/\b(?:sk-(?:ant-)?[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|xox[abposr]-[\w-]{10,}|AIza[\w-]{30,}|ya29\.[\w-]{20,})/g, '<secret>')
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '<secret>')
+    .replace(/\b(?:(?:AKIA|ASIA)[A-Z0-9]{16}|eyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]*)/g, '<secret>')
     .replace(/\b(Bearer|Basic)\s+[\w.~+/=-]{12,}/gi, '$1 <secret>')
     // 값은 글자와 숫자가 섞인 12자 이상만 (feedback key: 2026-11-30 … 같은 날짜는 둔다)
     .replace(/\b([\w-]*(?:key|token|secret|password|passwd))(["']?\s*[:=]\s*["']?)(?=[^\s"',;]*\d)(?=[^\s"',;]*[a-z])[^\s"',;]{12,}/gi, '$1$2<secret>')

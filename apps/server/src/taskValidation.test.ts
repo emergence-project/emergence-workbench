@@ -6,7 +6,7 @@ import { inspectTask, TASK_STATES } from './taskValidation.js'
 
 const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../fixtures/sandbox-extra/workbench/tasks')
 describe('공통 작업 파일 검사', () => {
-  it('현재 예제의 여섯 정상 상태·결과·질문·종결 조건 제안 형식을 계속 읽는다', () => {
+  it('현재 예제의 여섯 정상 상태·결과·질문·완료 조건 제안 형식을 계속 읽는다', () => {
     const states = fs.readdirSync(dir).map((name) => {
       const content = fs.readFileSync(path.join(dir, name), 'utf8')
       const inspection = inspectTask(`workbench/tasks/${name}`, content)
