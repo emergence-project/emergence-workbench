@@ -22,7 +22,7 @@ import { chatLog, isAgentStep, ProcLine, type Step } from './WorkLog'
 import { ChatWorking } from './ChatWorking'
 import { chatFold } from './talkFold'
 import { OlderToggle } from './OlderToggle'
-import { useMarkSeen } from './agentSeen'
+import { todosNow, useMarkSeen } from './agentSeen'
 import { Changes } from './AgentChanges'
 import { openRecordComposer } from './RecordContext'
 import { useRecords } from './projectQueries'
@@ -220,7 +220,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
       </ol><ChatQuoteMenu list={listRef} onQuote={(a) => setFill({ attach: [a], n: Date.now() })} onClaim={keepClaim} />
       {chat.machine ? <>{working}<ForeignBar chat={chat} /></> : chat.rid === CENTRAL_RID && chat.archived ? <OldCentralBar /> : chat.oldMain ? <OldCentralBar main={chat} /> : <div className="ac-compose">
         {behind && <Button sm className="ac-latest" data-ui="최신으로" onClick={toEnd}>{Icon.down}{t('최신으로', 'Latest')}</Button>}
-        {showTodos && <TodoBar todos={chat.todos} />}
+        {showTodos && <TodoBar todos={todosNow(chat)} />}
         <AskDock chat={chat} onError={setFail} />
         <QueuedBar chat={chat} onEdit={(f) => setFill({ ...f, n: Date.now() })} onError={setFail} />
         {(chat.rid === CENTRAL_RID || chat.main) && <LongBand chat={chat} />}

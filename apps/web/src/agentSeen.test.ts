@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatRow } from './api'
-import { isUnseenIn, myTurn, seenWith, toAnswer, type Seen } from './agentSeen'
+import { isUnseenIn, myTurn, seenWith, toAnswer, todosNow, type Seen } from './agentSeen'
 
 const base: Seen = { since: '2026-11-16T00:00:00Z', ids: {} }
 const chat = (o: Partial<{ id: string; state: 'idle' | 'running' | 'waiting' | 'queued' | 'stopped' | 'error'; archived: boolean; updated: string; tasks: number; unopened: boolean }> = {}) =>
@@ -39,5 +39,18 @@ describe('내 차례인 대화 (레일의 수)', () => {
     expect(myTurn(row({ state: 'error', fix: 'login', archived: true }))).toBe(false)
     expect(myTurn(row({ state: 'error', updated: at }))).toBe(false)
     expect(toAnswer(row({ state: 'error' }))).toBe(false)
+  })
+})
+
+describe('끝난 대화의 할 일 (12/26)', () => {
+  const todos = [{ text: '읽기', state: 'completed' as const }, { text: '계산', state: 'in_progress' as const }]
+  const states = (c: Parameters<typeof todosNow>[0]) => todosNow(c).map((x) => x.state)
+  it('끝나거나 멈춘 대화에는 하는 중인 단계가 없다', () => {
+    for (const state of ['idle', 'stopped', 'error'] as const) expect(states({ state, todos })).toEqual(['completed', 'pending'])
+  })
+  it('도는 대화, 답을 기다리는 대화, 백그라운드 명령이 도는 대화는 그대로', () => {
+    expect(states({ state: 'running', todos })).toEqual(['completed', 'in_progress'])
+    expect(states({ state: 'stopped', wait: 'ask', todos } as never)).toEqual(['completed', 'in_progress'])
+    expect(states({ state: 'idle', tasks: 1, todos })).toEqual(['completed', 'in_progress'])
   })
 })

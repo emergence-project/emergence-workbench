@@ -13,6 +13,7 @@ import { go } from './router'
 import { relativeTime } from './format'
 import { StatusDot } from './parts/StatusDot'
 import { TodoList } from './AgentChatItems'
+import { todosNow } from './agentSeen'
 import { BoardError, hasTurn, KidsSection, TurnSection, useBoard } from './WorkBoard'
 import { WorkSection } from './WorkNote'
 import { workShown } from './workNoteRows'
@@ -40,7 +41,7 @@ export function ChatWorkPane({ chat, onError }: { chat: Chat; onError(m: string)
     {chat.todos.length > 0 && (
       <section data-ui="작업 현황 할 일">
         <h3 className="cb-h">{t('할 일', 'To-do')} <span className="muted">{done} / {chat.todos.length}</span></h3>
-        <TodoList todos={chat.todos} />
+        <TodoList todos={todosNow(chat)} />
       </section>
     )}
     {plan && (

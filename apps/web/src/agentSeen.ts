@@ -13,6 +13,10 @@ export const inBackground = (c: Pick<ChatRow, 'state' | 'tasks'>) => c.state ===
 /** 보이는 상태: 뒤에서 명령이 도는 대화는 작업 중, 다시 켠 뒤 남은 허락 · 계획 카드가 있는 멈춘 대화는 내 차례(11/28) */
 export const shownState = (c: Pick<ChatRow, 'state' | 'tasks'> & Partial<Pick<ChatRow, 'wait'>>): ChatState => (inBackground(c) ? 'running' : c.wait ? 'waiting' : c.state)
 
+/** 지금의 할 일: 멈추거나 끝난 대화에는 하는 중인 일이 없다. 에이전트가 「하는 중」으로 두고 끝낸 단계는 남은 일로 보인다 (12/26) */
+export const todosNow = <T extends { state: 'pending' | 'in_progress' | 'completed' }>(c: Pick<ChatRow, 'state' | 'tasks'> & Partial<Pick<ChatRow, 'wait'>> & { todos: T[] }): T[] =>
+  ['idle', 'stopped', 'error'].includes(shownState(c)) ? c.todos.map((x) => (x.state === 'in_progress' ? { ...x, state: 'pending' } : x)) : c.todos
+
 const KEY = 'rw-agent-seen'
 const MAX = 400
 export type Seen = { since: string; ids: Record<string, string> }

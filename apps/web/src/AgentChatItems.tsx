@@ -83,7 +83,7 @@ export function TodoBar({ todos }: { todos: Todo[] }) {
     <div className="ac-bar ac-todo-bar" data-ui="할 일 줄">
       <button className="ac-bar-line" aria-expanded={open} onClick={() => setOpen(!open)}>
         <TodoMark s={now?.state ?? 'completed'} />
-        <span className="ac-bar-text">{todoCount(todos)}{now && ` · ${now.text}`}</span>
+        <span className="ac-bar-text">{todoCount(todos)}{now && (now.state === 'pending' ? t(` · 남음: ${now.text}`, ` · Left: ${now.text}`) : ` · ${now.text}`)}</span>
         <span className="muted">{open ? '▾' : '›'}</span>
       </button>
       {open && <TodoList todos={todos} />}
