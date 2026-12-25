@@ -36,6 +36,8 @@ interface Base { text: string; hash: string }
 interface Draft { base: Base; text: string }
 /** 저장하지 않은 편집. 다른 화면에 다녀와 탭이 다시 그려져도 남는다 (앱의 새로 고침도 미룬다) */
 const drafts = draftMap<Draft>()
+// 창을 닫거나 새로 읽을 때 묻는다. 탭이 그려져 있을 때만 물으면 다른 화면에 가 있는 동안 닫은 편집이 말없이 사라진다 (12/26)
+if (typeof window !== 'undefined') window.addEventListener('beforeunload', (e) => { if (drafts.size > 0) { e.preventDefault(); e.returnValue = '' } })
 
 type Api = Pick<ReturnType<typeof outputsApi>, 'list' | 'text' | 'editText'>
 /** 지금 판의 글과 hash. hash를 먼저 읽는다: 그 사이 바뀌면 저장이 409로 막힌다 */
@@ -129,12 +131,6 @@ export function useOutputEdit(rid: string, o: OutputRow): OutputEdit {
   const latest = useRef(stop)
   latest.current = stop
   useEffect(() => group?.register({ get pending() { return isDirty() || !!saving.current }, flush: () => latest.current() }), [group])
-  useEffect(() => {
-    if (!dirty) return
-    const ask = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
-    window.addEventListener('beforeunload', ask)
-    return () => window.removeEventListener('beforeunload', ask)
-  }, [dirty])
   return {
     on: !!d, text: d?.text ?? '', dirty, busy, stale, round,
     start: () => { if (!d && !busy) void open() },
