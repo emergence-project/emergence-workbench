@@ -22,6 +22,8 @@ import { defaultConfigDir } from './appKey.js'
 import { readRules, sandboxForRun } from './agentSandbox.js'
 import { leanDirFor, leanEnv } from './agentCache.js'
 import { gitBoxEnv } from './gitBox.js'
+import { wallForRun } from './envFolders.js'
+import { shellRefused, wallHooks, wallLine } from './agentWallNotice.js'
 import { claudeEnv, claudeExecutable, claudeRevision } from './ask.js'
 import { skillsPluginDir, userConnectors } from './agentExtras.js'
 import type { HookCallback, McpServerConfig } from '@anthropic-ai/claude-agent-sdk'
@@ -262,13 +264,19 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     const session = input.sessionId && !input.resumeAt ? input.sessionId : crypto.randomUUID()
     // 쓰는 연구 대화의 Lean 꾸러미 폴더 (12/23 명세 125, agentCache.ts)
     const leanDir = input.appChat || input.central || input.write === 'read' ? undefined : leanDirFor(input.cwd, defaultConfigDir())
-    const sandbox = await sandboxForRun(input, defaultConfigDir(), session, leanDir)
-    input.onSandbox?.(!!sandbox, !!sandbox?.failIfUnavailable)
+    const planned = await wallForRun(input, defaultConfigDir(), session, leanDir)
+    const sandbox = await sandboxForRun(input, defaultConfigDir(), session, leanDir, planned)
+    // 환경의 벽 (명세 138): 격리가 실제로 걸릴 때만. 셸은 sandbox가, 파일 도구는 아래의 읽기 벽과 앱의 판정이 같은 폴더로 막는다
+    const wall = sandbox?.failIfUnavailable ? planned : undefined
+    input.onSandbox?.(!!sandbox, !!sandbox?.failIfUnavailable, wall)
+    const notice = wall && wallHooks(input.cwd, wall.open)
     const q = query({
       prompt: prompt(),
       options: {
         cwd: input.cwd,
-        additionalDirectories: input.extraDirs,
+        additionalDirectories: wall?.dirs ?? input.extraDirs,
+        // 연구 프로젝트의 검증 코드를 고치는 대화(lent)에는 넣지 않는다: 그 자리는 차례 중에도 꺼질 수 있어 앱의 판정이 부를 때마다 본다
+        ...(wall && !input.lent && { settings: { permissions: { blockReadsOutsideWorkingDirectories: true } } }),
         // 연구 대화의 명령은 OS 격리 안에서 돈다 (11/27, agentSandbox.ts): 판정이 놓친 명령도 작업 폴더 밖을 쓰거나 비밀을 읽지 못한다
         ...(sandbox && { sandbox }),
         ...(input.sessionId ? { resume: input.sessionId } : { sessionId: session }),
@@ -280,7 +288,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         // 맥의 Claude Code 커넥터(사용자 범위 MCP 서버)와 스킬 (10/21 22:40). 사용자 설정 파일은 여전히 읽지 않는다
         mcpServers: { ...Object.fromEntries(Object.entries(userConnectors(MCP_NAME)).filter(([n]) => input.connectors?.(n) ?? true)) as Record<string, McpServerConfig>, [MCP_NAME]: { type: 'sdk', name: MCP_NAME, instance: mcpFor(input.appChat, input.central, input.chat) } },
         ...(() => { const dir = skillsPluginDir(undefined, input.skillsRepo); return dir ? { plugins: [{ type: 'local' as const, path: dir }], skills: 'all' as const } : {} })(),
-        disallowedTools: [...(input.appChat ? [] : FILE_WRITE_TOOLS), ...readRules(defaultConfigDir(), input.appChat ? sandbox : undefined)],
+        disallowedTools: [...(input.appChat ? [] : FILE_WRITE_TOOLS), ...readRules(defaultConfigDir(), input.appChat ? sandbox : undefined), ...(wall?.rules ?? [])],
         allowedTools: SEARCH_TOOLS_ON,
         systemPrompt: { type: 'preset', preset: 'claude_code', append: input.brief },
         // 계획 먼저: SDK의 계획 모드로 시작하고, ExitPlanMode(계획 카드)를 허락하면 SDK가 보통 모드로 돌아온다. 고치기 허락은 늘 앱이 정한다
@@ -291,8 +299,13 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         includePartialMessages: true,
         // 앱 고치기 대화 (11/27 실험 about-hook): 읽거나 고친 파일을 구현으로 적은 소개 절의 요약 · 지킬 것을 한 번씩 건넨다
         // 요약 뒤 (12/1): 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙인다 (agentAnchor.ts)
-        ...((input.appChat || input.anchor) && { hooks: {
-          ...(input.appChat && { PostToolUse: [{ matcher: 'Read|Edit|Write|MultiEdit', hooks: [aboutHook(input.cwd)] }, { matcher: FILE_WRITE_TOOLS.join('|'), hooks: [allowedHook(allowed)] }] }),
+        // 환경의 폴더 밖이라 막힌 답 (12/25 명세 138): 사용자가 어디에서 폴더를 더하는지 한 줄 덧붙인다 (agentWallNotice.ts)
+        ...((input.appChat || input.anchor || wall) && { hooks: {
+          ...((input.appChat || wall) && { PostToolUse: [
+            ...(input.appChat ? [{ matcher: 'Read|Edit|Write|MultiEdit', hooks: [aboutHook(input.cwd)] }, { matcher: FILE_WRITE_TOOLS.join('|'), hooks: [allowedHook(allowed)] }] : []),
+            ...(notice ? [notice.after] : []),
+          ] }),
+          ...(notice && { PreToolUse: [notice.before], PostToolUseFailure: [notice.after] }),
           ...(input.anchor && { SessionStart: [{ matcher: 'compact', hooks: [anchorHook(input.anchor)] }] }),
         } }),
         // 하위 에이전트 안에서 물은 허락은 그 백그라운드 일에 잇는다 (agentJobs.ts)
@@ -306,7 +319,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
           return d.allow ? { behavior: 'allow', updatedInput: d.input ?? toolInput } : { behavior: 'deny', message: d.message }
         },
         abortController,
-        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...gitIdentityEnv(), ...(sandbox && leanDir && leanEnv(leanDir)), ...input.env, ...gitBoxEnv(input.cwd, { ...claudeEnv(), ...input.env }) },
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...gitIdentityEnv(), ...(sandbox && leanDir && leanEnv(leanDir)), ...input.env, ...gitBoxEnv(input.cwd, { ...claudeEnv(), ...input.env }), ...(wall?.temp && { CLAUDE_CODE_TMPDIR: wall.temp }) },
         ...executable(),
       },
     })
@@ -350,6 +363,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         for (const e of eventsOf(msg, context, input.compactWindow)) {
           // 로그인 만료를 Claude Code가 답 글로도 넘긴 것: 바로 뒤의 실패 결과가 안내로 보이므로 원문은 보이지 않는다
           if (e.type === 'text' && msg.error === 'authentication_failed' && isLoginExpired(e.text)) continue
+          if (wall && e.type === 'toolDone' && e.text && shellRefused(e.text)) { yield { ...e, text: `${e.text}\n${wallLine()}` }; continue }
           if (e.type !== 'result') { yield e; continue }
           const expired = e.error && loginNotice(e.error, loginDir, true)
           if (expired) { told = true; e.error = expired }

@@ -23,7 +23,9 @@ import { ClaudeAccounts, claudeCli } from '../claudeAccounts.js'
 import { claudeLogin } from '../agentAccounts.js'
 import { setLimitsFile } from '../agentLimits.js'
 import { setSpendFile } from '../agentSpend.js'
-import { chatExtras } from '../agentExtras.js'
+import { chatExtras, SKILLS_DIR, userSkills } from '../agentExtras.js'
+import { scanAdded } from '../envFolders.js'
+import { envFoldersOf } from './envFolders.js'
 import type { AppWork } from '../appWorktree.js'
 import { claudeAgentRunner } from '../agentRunner.js'
 import type { RunInput } from '../agentRun.js'
@@ -180,6 +182,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     readable: () => [...(registry.libraryPath ? [registry.libraryPath] : []), ...registry.list().map((r) => r.path)],
     lent: () => { const at = registry.list().map((r) => ({ rid: r.id, repo: r.path })); const all = [...at.map((x) => x.repo), ...(registry.libraryPath ? [registry.libraryPath] : [])]; return installedPlugins().flatMap((p) => p.lends?.(registry.configDir, at) ?? []).map((l) => ({ ...l, others: all.filter((r) => r !== l.repo) })) },
     extraDirs: () => (registry.libraryPath ? [registry.libraryPath] : []),
+    scanFolders: () => scanAdded(registry.envFolders),
+    folders: (c) => envFoldersOf(ctx, c, [SKILLS_DIR, ...userSkills().map((s) => s.dir)]),
     notify: (c) => { broadcast({ type: 'agent-chat', research: c.rid, id: c.id }); ctx.chatChanged?.(c) },
     draft: (c, text) => broadcast({ type: 'agent-draft', research: c.rid, id: c.id, text }),
     ...(appWork && { app: appWork }),

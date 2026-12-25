@@ -12,6 +12,7 @@ import type { Inbox } from './agentInbox.js'
 import type { StoredJob } from './agentJobs.js'
 import type { GuideKind } from './agentGuide.js'
 import type { Wake } from './agentCentralWake.js'
+import type { ChatFolders } from './envFolders.js'
 
 export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs' | 'asked' | 'handedTo'> & import('./agentHandOver.js').HandFields & import('./highRisk.js').RiskMarks & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
   /** 백그라운드 일 (하위 에이전트 · 뒤에서 도는 명령, agentJobs.ts). 화면에는 jobsWire로 */
@@ -93,6 +94,8 @@ export interface Session {
   interrupt?: () => Promise<boolean>; unread?: () => Turn[]
   /** 백그라운드 일 하나만 멈추기 (실행기가 주면, 작업 현황의 ×) */
   stopTask?: (id: string) => Promise<void>
+  /** 환경의 벽(명세 138)을 세운 대화가 연 때의 폴더. 바뀌면 다음 지시 전에 닫고 다시 열고, 폴더를 뺐으면(stale) 하던 차례와 뒤에서 도는 명령이 끝난 뒤 닫는다 */
+  folders?: ChatFolders & { lent: boolean }; stale?: true
   /** 멈춤을 눌러 차례를 끊는 중: 다음 result는 오류가 아니라 멈춤이다 */
   stopping?: boolean
 }
@@ -107,6 +110,8 @@ export const DRAFT_MS = 300
 /** app_checks가 기다리는 동안 CI를 다시 보는 간격 */
 export const CHECK_EVERY_MS = 20_000
 export const TASKS_MS = 60 * 60_000
+/** 폴더를 잃은 에이전트를 뒤의 명령이 끝난 뒤 닫기까지: 결과를 알리는 차례가 바로 이어지면 그 차례 뒤에 닫는다 */
+export const STALE_MS = 5_000
 export const keyOf = (c: Pick<Stored, 'mode' | 'model' | 'effort' | 'write' | 'account' | 'noteTools'>) => `${c.mode}|${c.model}|${c.effort}|${c.write}|${c.account ?? ''}|${c.noteTools ? 'notes' : ''}`
 
 /** 카드에 받은 답 (거절의 할 말, 계획 승인 뒤 맡기는 정도) */
@@ -144,6 +149,10 @@ export interface AgentChatsDeps extends OtherRunners {
   lent?: () => import('./agentLent.js').LentPlace[]
   /** 에이전트가 처음부터 함께 보는 폴더 (공용 라이브러리) */
   extraDirs: () => string[]
+  /** 대화의 환경이 정한 폴더 (명세 138, routes/agentChats.ts). 없으면(시험) 벽을 세우지 않는다 */
+  folders?: (c: Pick<Chat, 'rid' | 'scope'>) => ChatFolders
+  /** 대화를 열기 전에 추가한 폴더를 훑어 둔다 (envFolders.ts scanAdded) */
+  scanFolders?: () => Promise<void>
   /** 대화가 바뀌면 (화면 알림) */
   notify: (chat: ChatRow) => void
   /** 쓰는 중인 글을 화면에 (대화 파일은 쓰지 않는다) */

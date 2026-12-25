@@ -36,6 +36,7 @@ import { outsideApp } from './adminApp.js'
 import type { AppPush } from './appPush.js'
 import { registerAbout } from './routes/about.js'
 import { registerAgentEnvironments } from './routes/agentEnvironments.js'
+import { registerEnvFolders } from './routes/envFolders.js'
 import { registerAppDocs } from './routes/appDocs.js'
 import { setWorkPlaces } from './devStatus.js'
 import { registerProtectedEdit } from './routes/protectedEdit.js'
@@ -487,6 +488,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerAppFolders(app, ctx)
   registerAppVersion(app, ctx)
   registerAppBox(app, ctx)
+  registerEnvFolders(app, ctx)
   registerCentralRepos(app, ctx)
   registerCentralTidy(app, ctx)
   registerSetup(app, ctx)

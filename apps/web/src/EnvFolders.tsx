@@ -1,0 +1,164 @@
+// 설정 › 에이전트 › 환경 (명세 138, 시안 「환경 설정」의 「하나씩 열기」). 지금은 폴더만 정한다: 네트워크 · 도구 · 권한은 뒤 PR에서 들어온다
+import type { ChatEnv } from '@rw/core'
+import type { AddFolderBody, EnvFoldersView } from '@rw/core/contract/envFolders'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState, type FormEvent } from 'react'
+import { api, pickFolder } from './api'
+import { HERE, pickFolderLabel, t } from './i18n'
+import { Icon } from './icons'
+import { Button, IconButton, TextButton } from './parts/Button'
+import { Dialog } from './parts/Dialog'
+import { MoreMenu } from './parts/MoreMenu'
+import { SecHead } from './parts/PageHead'
+import { Segmented } from './parts/Segmented'
+import { Select } from './parts/Select'
+import { SetRow } from './parts/SetRow'
+import { qk } from './queries'
+import { go, href } from './router'
+
+type Access = AddFolderBody['access']
+type Env = EnvFoldersView['envs'][number]
+
+const ACCESS: Record<Access, string> = { read: t('읽기', 'Read'), write: t('읽기와 수정', 'Read and edit') }
+/** 앱이 정한 폴더 한 줄: 이름 · 설명 · 접근. 실제 폴더는 대화마다 서버가 정한다 (routes/envFolders.ts envFoldersOf, envFolders.ts toolFolders) */
+type Fixed = readonly [name: string, desc: string, access: Access]
+const TOOLS: Fixed = [t('도구 폴더', 'Tool folders'), t('언어 · 꾸러미 · TeX', 'Languages, packages, TeX'), 'read']
+const ENVS: Record<ChatEnv, { name: string; who: string; fixed: readonly Fixed[] }> = {
+  central: {
+    name: t('중앙', 'Central'), who: t('중앙 대화가 씁니다.', 'Used by central conversations.'),
+    fixed: [[t('등록한 프로젝트와 라이브러리', 'Registered projects and the library'), t('프로젝트를 등록하면 자동으로 들어갑니다', 'A project is included when you register it'), 'read'],
+      [t('앱 작업 폴더', 'App work folder'), t('설정한 작업 폴더. 없으면 앱 폴더', 'The work folder you set, or the app folder if none is set'), 'read'], TOOLS],
+  },
+  project: {
+    name: t('프로젝트와 라이브러리', 'Projects and library'), who: t('프로젝트 · 라이브러리 대화와 기록의 답이 씁니다.', 'Used by project and library conversations and by answers to records.'),
+    fixed: [[t('대화의 프로젝트나 라이브러리', "The conversation's project or library"), t('대화마다 다릅니다. 노트는 앱을 거쳐 수정합니다', 'Differs per conversation. Notes are edited through the app'), 'write'],
+      [t('라이브러리 · 함께 고른 프로젝트', 'The library and projects picked with it'), t('대화마다 다릅니다', 'Differs per conversation'), 'read'], TOOLS],
+  },
+  app: {
+    name: t('앱 개발', 'App development'), who: t('앱 개발 · 피드백 처리 대화가 씁니다.', 'Used by app development and feedback conversations.'),
+    fixed: [[t('대화의 작업 폴더', "The conversation's work folder"), t('대화마다 다릅니다', 'Differs per conversation'), 'write'],
+      [t('앱 작업 폴더', 'App work folder'), t('설정한 작업 폴더. 없으면 앱 폴더', 'The work folder you set, or the app folder if none is set'), 'read'], TOOLS],
+  },
+}
+
+const short = (p: string) => p.replace(/^\/Users\/[^/]+/, '~')
+const nameOf = (p: string) => p.split('/').filter(Boolean).pop() ?? p
+
+/** 환경 하나의 폴더 수: 지금 쓰이는 것만 센다 */
+export function folderCounts(e: Env): string {
+  const all: Access[] = [...ENVS[e.env].fixed.map((f) => f[2]), ...e.folders.filter((f) => !f.problem).map((f) => f.lowered ? 'read' as const : f.access)]
+  const n = (a: Access) => all.filter((x) => x === a).length
+  return [...(n('write') ? [t(`수정 폴더 ${n('write')}`, `Folders to edit ${n('write')}`)] : []), t(`읽기 폴더 ${n('read')}`, `Folders to read ${n('read')}`)].join(' · ')
+}
+
+export function EnvironmentsPage({ env, onSaved }: { env?: string; onSaved(message: string): void }) {
+  const q = useQuery({ queryKey: qk.envFolders, queryFn: api.envFolders })
+  const one = q.data?.envs.find((e) => e.env === env)
+  if (!q.data) return <section data-ui="환경 목록">
+    <SecHead><h2>{t('환경', 'Environments')}</h2></SecHead>
+    {q.error ? <p className="error-text">{q.error.message}</p> : <p className="muted">{t('읽는 중…', 'Reading…')}</p>}
+  </section>
+  return one ? <EnvOne key={one.env} e={one} others={q.data.envs.filter((x) => x !== one)} onSaved={onSaved} /> : <EnvList envs={q.data.envs} />
+}
+
+/** 격리가 걸리지 않는 환경: 폴더가 아직 쓰이지 않음을 숨기지 않는다 */
+function NoWalls({ env }: { env: ChatEnv }) {
+  return <p className="set-desc" data-ui="격리 없는 환경">
+    {env === 'app' ? t('앱 개발 대화의 격리가 꺼져 있어 이 폴더 목록이 아직 쓰이지 않습니다.', 'App development conversations are not isolated yet, so this folder list is not used.') : t('이 컴퓨터에서는 격리가 켜지지 않아 이 폴더 목록이 쓰이지 않습니다. 대화는 전과 같이 묻습니다.', 'Isolation does not run on this computer, so this folder list is not used. Conversations ask as before.')}
+    {env === 'app' && <>{' '}<TextButton href={href({ page: 'settings', part: 'agents', sub: 'conversation' })}>{t('대화 기본 설정에서 보기 ›', 'See Conversation defaults ›')}</TextButton></>}
+  </p>
+}
+
+export function EnvList({ envs }: { envs: Env[] }) {
+  return <section data-ui="환경 목록">
+    <SecHead><h2>{t('환경', 'Environments')}</h2></SecHead>
+    <p className="set-desc">{t('격리된 Claude 대화가 묻지 않고 쓰는 폴더입니다. 홈의 다른 폴더와 다른 디스크는 읽지 못합니다.', 'Folders that isolated Claude conversations use without asking. They cannot read other folders in your home or other disks.')}</p>
+    <div className="set-rows ap-list env-list">
+      {envs.map((e) => <button key={e.env} type="button" className="ap-row" data-ui="환경 줄" data-ui-item={ENVS[e.env].name} onClick={() => go({ page: 'settings', part: 'agents', sub: 'environments', item: e.env })}>
+        <span className="ap-main">
+          <span className="set-name">{ENVS[e.env].name}</span>
+          <span className="muted ap-sub">{folderCounts(e)}{!e.walls && ` · ${t('격리 없음', 'Not isolated')}`}</span>
+        </span>
+        <span className="ico ap-go" aria-hidden>{Icon.forward}</span>
+      </button>)}
+    </div>
+  </section>
+}
+
+export function EnvOne({ e, others, onSaved }: { e: Env; others: Env[]; onSaved(message: string): void }) {
+  const client = useQueryClient()
+  const { name, who, fixed } = ENVS[e.env]
+  const [adding, setAdding] = useState(false)
+  const done = (v: EnvFoldersView) => client.setQueryData(qk.envFolders, v)
+  const add = useMutation({ mutationFn: (b: { path: string; access: Access }) => api.addEnvFolder({ env: e.env, ...b }), onSuccess: done })
+  const remove = useMutation({ mutationFn: (path: string) => api.removeEnvFolder({ env: e.env, path }), onSuccess: (v, path) => { done(v); onSaved(t(`「${nameOf(path)}」을 목록에서 제거했습니다. 폴더는 그대로 있습니다`, `Removed "${nameOf(path)}" from the list. The folder itself is unchanged`)) } })
+  const busy = add.isPending || remove.isPending, error = add.error ?? remove.error
+  // 다른 환경에 추가한 폴더는 메뉴에서 바로 고른다
+  const known = [...new Set(others.flatMap((x) => x.folders.filter((f) => !f.problem).map((f) => f.path)))].filter((p) => !e.folders.some((f) => f.path === p))
+  const start = () => { add.reset(); remove.reset(); setAdding(true) }
+  return <section data-ui="환경 하나">
+    <SecHead>
+      <IconButton sm data-ui="환경 목록으로" aria-label={t('환경 목록으로', 'Back to environments')} data-tip={t('환경 목록', 'Environments')} onClick={() => go({ page: 'settings', part: 'agents', sub: 'environments' })}>{Icon.back}</IconButton>
+      <h2>{name}</h2>
+    </SecHead>
+    <p className="set-desc">{who} {t('추가하면 열린 대화도 다음 지시부터 씁니다. 제거하면 하던 차례와 뒤에서 도는 명령이 끝난 뒤 막습니다.', 'Open conversations use an added folder from your next message. A removed folder is blocked after the current turn and background commands end.')}</p>
+    {!e.walls && <NoWalls env={e.env} />}
+    <div className="ag-head">
+      <h3 className="set-h3">{t('묻지 않고 쓰는 폴더', 'Folders used without asking')}</h3>
+      <MoreMenu pop chip={{ label: t('추가', 'Add') }} tip={t('폴더 추가', 'Add a folder')} ui="폴더 추가" menuUi="폴더 추가 항목" title={t(HERE.ko, HERE.En)} disabled={busy} items={[
+        ...known.map((p) => ({ id: p, label: nameOf(p), desc: short(p), onClick: () => { remove.reset(); add.mutate({ path: p, access: 'read' }) } })),
+        { label: t('폴더 고르기…', 'Choose a folder…'), ui: '폴더 고르기', divider: known.length > 0, onClick: start },
+      ]} />
+    </div>
+    <div className="set-rows env-list" data-ui="폴더 목록">
+      <div className="set-group-h">{t('앱이 정한 폴더', 'Set by the app')}</div>
+      <div className="set-group">{fixed.map(([n, d, a]) => <SetRow key={n} ui="앱이 정한 폴더" item={n} name={n} desc={d}><span className="muted ag-always">{ACCESS[a]}</span></SetRow>)}</div>
+      <div className="set-group-h">{t('내가 추가한 폴더', 'Added by you')}</div>
+      <div className="set-group">
+        {e.folders.map((f) => <SetRow key={f.path} ui="추가한 폴더" item={nameOf(f.path)} name={nameOf(f.path)} desc={<span className="mono env-path" title={f.path}>{short(f.path)}</span>}
+          note={(f.problem ?? f.lowered) && <div className="error-text">{f.problem ? `${t('쓰이지 않음', 'Not used')}: ${f.problem}` : f.lowered}</div>}>
+          <div className="ag-review-ctl">
+            {e.env === 'central' ? <span className="muted ag-always">{ACCESS.read}</span>
+              : <Select className="set-select" data-ui="폴더 접근" aria-label={t(`${nameOf(f.path)}의 접근`, `Access to ${nameOf(f.path)}`)} value={f.access} disabled={busy} onChange={(x) => { remove.reset(); add.mutate({ path: f.path, access: x.target.value === 'write' ? 'write' : 'read' }) }}>
+                <option value="read">{ACCESS.read}</option><option value="write">{ACCESS.write}</option>
+              </Select>}
+            <IconButton data-ui="폴더 제거" aria-label={t(`${nameOf(f.path)} 제거`, `Remove ${nameOf(f.path)}`)} data-tip={t('제거', 'Remove')} disabled={busy} onClick={() => { add.reset(); remove.mutate(f.path) }}>{Icon.x}</IconButton>
+          </div>
+        </SetRow>)}
+        {!e.folders.length && <SetRow name={<span className="muted">{t('없음', 'None')}</span>} desc={e.env === 'central' ? t('중앙에는 읽는 폴더만 추가합니다', 'Central conversations only read the folders you add') : undefined} />}
+      </div>
+    </div>
+    {error && !adding && <p className="error-text" role="alert">{error.message}</p>}
+    {e.env === 'project' && <p className="set-desc">{t('「읽기와 수정」 폴더는 이 환경의 대화가 셸 명령으로만 수정합니다.', 'Conversations in this environment edit a "Read and edit" folder with shell commands only.')}</p>}
+    {adding && <AddFolder central={e.env === 'central'} busy={add.isPending} error={add.error?.message} onClose={() => { setAdding(false); add.reset() }}
+      onAdd={(path, access) => add.mutate({ path, access }, { onSuccess: () => { setAdding(false); onSaved(t('폴더를 추가했습니다', 'Added the folder')) } })} />}
+  </section>
+}
+
+function AddFolder({ central, busy, error, onAdd, onClose }: { central: boolean; busy: boolean; error?: string; onAdd(path: string, access: Access): void; onClose(): void }) {
+  const [path, setPath] = useState('')
+  const [access, setAccess] = useState<Access>('read')
+  const pick = useMutation({ mutationFn: () => pickFolder(path.trim() || undefined), onSuccess: (r) => { if (r.path) setPath(r.path) } })
+  const ok = !!path.trim() && !busy
+  const submit = (ev: FormEvent) => { ev.preventDefault(); if (ok) onAdd(path.trim(), access) }
+  const wrong = error ?? pick.error?.message
+  return <Dialog title={t('폴더 추가', 'Add a folder')} ui="폴더 추가" onClose={onClose} footer={<>
+    <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+    <Button primary form="env-add" type="submit" disabled={!ok}>{t('추가', 'Add')}</Button>
+  </>}>
+    <form id="env-add" onSubmit={submit}>
+      <div className="field"><span>{t(`${HERE.ko}의 폴더`, `Folder on ${HERE.en}`)}</span>
+        <div className="setup-create env-add-path">
+          <input value={path} placeholder="~/data" aria-label={t('폴더 경로', 'Folder path')} data-ui="폴더 경로" onChange={(x) => setPath(x.target.value)} />
+          <Button type="button" data-ui="Finder에서 고르기" disabled={pick.isPending} onClick={() => pick.mutate()}>{pick.isPending ? t('고르는 중…', 'Choosing…') : pickFolderLabel()}</Button>
+        </div>
+        {wrong && <div className="error-text" role="alert">{wrong}</div>}
+      </div>
+      {!central && <div className="field"><span>{t('접근', 'Access')}</span>
+        <Segmented small role="radiogroup" aria-label={t('접근', 'Access')} data-ui="폴더 접근">
+          {(['read', 'write'] as const).map((a) => <button key={a} type="button" role="radio" aria-checked={access === a} className={access === a ? 'on' : ''} onClick={() => setAccess(a)}>{ACCESS[a]}</button>)}
+        </Segmented>
+      </div>}
+    </form>
+  </Dialog>
+}

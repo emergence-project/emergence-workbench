@@ -1,3 +1,4 @@
+import { CHAT_ENVS } from '@rw/core'
 import { useEffect, useState } from 'react'
 import type { ConceptCheck, ConceptIssue } from './api/concepts'
 
@@ -117,7 +118,7 @@ export type Route =
   | { page: 'task'; rid: string; task: string; claim?: string }
 
 /** 설정 › 에이전트의 하위 쪽 (12/1 사용자 결정 「에이전트 탭의 하위 탭/목차에서 관리」, 같은 날 시안 「에이전트 설정 탭 넷」으로 다시 나눔. 12/4 D1 받는 지침을 더함, 12/5 공통 규칙을 이 아래로) */
-export const AGENT_SUBS = ['accounts', 'conversation', 'permissions', 'tools', 'rules'] as const
+export const AGENT_SUBS = ['accounts', 'conversation', 'environments', 'permissions', 'tools', 'rules'] as const
 /** 옛 하위 이름 (12/1 첫 판): 연결은 도구와 연결로, 자동으로 하는 일은 권한과 자동화 범위로 */
 const OLD_AGENT_SUB: Record<string, AgentSub> = { connect: 'tools', auto: 'permissions' }
 export type AgentSub = (typeof AGENT_SUBS)[number]
@@ -196,6 +197,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'settings' && parts[1] === 'rules') return { page: 'settings', part: 'agents', sub: 'rules' }
   // 지침 · 스킬 · 훅은 앱 문서의 탭으로 옮겼다 (명세 133)
   if (parts[0] === 'settings' && parts[1] === 'agents' && parts[2] === 'guides') return { page: 'docs', view: 'guides' }
+  // 환경 하나 (명세 138): #/settings/agents/environments/<central · project · app>. 모르는 이름은 목록으로
+  if (parts[0] === 'settings' && parts[1] === 'agents' && parts[2] === 'environments') return { page: 'settings', part: 'agents', sub: 'environments', ...(CHAT_ENVS.some((x) => x === parts[3]) && { item: parts[3] }) }
   if (parts[0] === 'settings' && parts[1] === 'agents') return { page: 'settings', part: 'agents', sub: AGENT_SUBS.find((x) => x === parts[2]) ?? OLD_AGENT_SUB[parts[2] ?? ''] ?? 'accounts' }
   if (parts[0] === 'account' || (parts[0] === 'settings' && parts[1] === 'google')) return parts[0] === 'account' && (parts[1] === 'calendar' || parts[1] === 'elsewhere') ? { page: 'account', part: parts[1] } : { page: 'account' }
   if (parts[0] === 'settings') return parts[1] ? { page: 'settings', part: parts[1], ...(Number(parts[2]) > 0 && { pr: Number(parts[2]) }), ...(parts[1] === 'features' && parts[2] && { item: parts[2] }) } : { page: 'settings' }
@@ -272,7 +275,7 @@ export function href(r: Route): string {
       const q = new URLSearchParams({ ...(r.from && { from: r.from }), ...(r.tab && { tab: r.tab }) })
       return `#/docs${r.view ? `/${e(r.view)}${r.id ? `/${e(r.id)}` : ''}` : ''}${q.size ? `?${q}` : ''}`
     }
-    case 'settings': return `#/settings${r.part ? `/${e(r.part)}${r.pr ? `/${r.pr}` : r.item ? `/${e(r.item)}` : r.part === 'agents' && r.sub ? `/${r.sub}` : ''}` : ''}`
+    case 'settings': return `#/settings${r.part ? `/${e(r.part)}${r.part === 'agents' && r.sub ? `/${r.sub}` : ''}${r.pr ? `/${r.pr}` : r.item ? `/${e(r.item)}` : ''}` : ''}`
     case 'network': return `#/network${r.person ? `/${e(r.person)}` : ''}`
     case 'feedback': return r.proposals ? `#/feedback/proposals${r.report ? '/' + e(r.report) : ''}` : `#/feedback${r.key ? '/' + e(r.key) : ''}`
     case 'account': return `#/account${r.part ? `/${r.part}` : ''}`
