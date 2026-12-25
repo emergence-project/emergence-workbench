@@ -16,6 +16,7 @@ import { AgentTag } from './parts/NameTag'
 import { HeadPick, PageHead, type ListView } from './parts/PageHead'
 import { StatusDot } from './parts/StatusDot'
 import { Tag } from './parts/Tag'
+import { keptState, useKeptScroll } from './outputsView'
 import { qk } from './queries'
 import { liveChat } from './recordChat'
 import { go } from './router'
@@ -92,22 +93,30 @@ export function TaskListPage({ rid, topics, onSaved }: { rid: string; topics: To
   </>
 }
 
+// 작업을 열었다 돌아와도 보던 보기 · 거르기 · 정렬 · 접기가 그대로다 (작업물 화면과 같은 부품. 앱을 다시 열면 처음부터)
+const useView = keptState<ListView>('cards')
+const useFilter = keptState<TaskListFilter>('all')
+const useCardSort = keptState<'state' | 'mtime'>('state')
+const useTableSort = keptState<TableSort & { col: TaskListSort }>({ col: 'state', dir: 1 })
+const useFoldOpen = keptState<boolean>(false)
+
 export function TaskListView({ rid, tasks, topics, chats, loaded, head, onAdd, first = {} }: {
   rid: string; tasks: Task[]; topics: Topic[]; chats?: readonly Pick<ChatRow, 'id' | 'state'>[]; loaded: boolean; head?: React.ReactNode; onAdd(): void
   /** 처음 보기와 거르기 (시험용) */
   first?: { view?: ListView; filter?: TaskListFilter }
 }) {
-  const [view, setView] = useState<ListView>(first.view ?? 'cards')
-  const [filter, setFilter] = useState<TaskListFilter>(() => first.filter ?? peekTaskFilter() ?? 'all')
+  const [keptView, setView] = useView(rid), view = first.view ?? keptView
+  const [keptFilter, setFilter] = useFilter(rid), filter = first.filter ?? peekTaskFilter() ?? keptFilter
+  const scroll = useKeptScroll(`tasks:${rid}`, loaded)
   useEffect(() => {
-    const apply = () => { const f = peekTaskFilter(); if (f) setFilter(f); clearTaskFilter() }
+    const apply = () => { const f = peekTaskFilter(); if (f) setFilter(() => f); clearTaskFilter() }
     apply()
     window.addEventListener(TASK_FILTER_EVENT, apply)
     return () => window.removeEventListener(TASK_FILTER_EVENT, apply)
-  }, [])
-  const [cardSort, setCardSort] = useState<'state' | 'mtime'>('state')
-  const [tableSort, setTableSort] = useState<TableSort & { col: TaskListSort }>({ col: 'state', dir: 1 })
-  const [foldOpen, setFoldOpen] = useState(false)
+  }, [rid]) // eslint-disable-line react-hooks/exhaustive-deps -- setFilter는 rid마다 하나다
+  const [cardSort, setCardSort] = useCardSort(rid)
+  const [tableSort, setTableSort] = useTableSort(rid)
+  const [foldOpen, setFoldOpen] = useFoldOpen(rid)
   const rows = tasks.map(taskListRow)
   const turns = taskTurnCount(rows)
   const topicName = (id: string) => topics.find((x) => x.id === id)?.title ?? id
@@ -142,26 +151,26 @@ export function TaskListView({ rid, tasks, topics, chats, loaded, head, onAdd, f
   return (
     <div className="ws-doc" data-ui="작업 목록">
       <section className="pane task-list">
-        <PageHead ui="작업 목록 머리" view={view} onView={setView} title={<span className="task-list-head">
+        <PageHead ui="작업 목록 머리" view={view} onView={(v) => setView(() => v)} title={<span className="task-list-head">
           <span className="records-count" data-ui="작업 수">{t(`작업 ${tasks.length}`, `Tasks ${tasks.length}`)}{turns > 0 && <> · <b className="turn">{t(`내 차례 ${turns}`, `Your turn ${turns}`)}</b></>}</span>
-          <HeadPick label={t('보기', 'Show')} ui="작업 보기" value={filter} onChange={(e) => { if (isTaskFilter(e.target.value)) setFilter(e.target.value) }}>
+          <HeadPick label={t('보기', 'Show')} ui="작업 보기" value={filter} onChange={(e) => { const v = e.target.value; if (isTaskFilter(v)) setFilter(() => v) }}>
             <option value="all">{t('모두', 'All')}</option>
             {option('turn', t('내 차례', 'Your turn'))}
             {TASK_LIST_ORDER.map((s: TaskListState) => option(s, TASK_LIST_LABEL[s]))}
             {usedTopics.length > 0 && <optgroup label={t('주제', 'Topics')}>{usedTopics.map((id) => option(`topic:${id}`, topicName(id)))}</optgroup>}
           </HeadPick>
         </span>}>
-          {view === 'cards' ? <HeadPick label={t('정렬', 'Sort')} ui="카드 정렬" value={cardSort} onChange={(e) => setCardSort(e.target.value === 'mtime' ? 'mtime' : 'state')}>
+          {view === 'cards' ? <HeadPick label={t('정렬', 'Sort')} ui="카드 정렬" value={cardSort} onChange={(e) => { const v = e.target.value; setCardSort(() => (v === 'mtime' ? 'mtime' : 'state')) }}>
             <option value="state">{t('상태 차례', 'By status')}</option>
             <option value="mtime">{t('고친 때', 'Last edited')}</option>
           </HeadPick> : <span className="head-pick">{t('머리를 눌러 정렬', 'Click a header to sort')}</span>}
         </PageHead>
-        <div className="scroll task-list-scroll" data-ui="작업 목록 본문">
+        <div className="scroll task-list-scroll" data-ui="작업 목록 본문" ref={scroll.ref} onScroll={scroll.onScroll}>
           {head}
           {view === 'cards' ? cards(open, true) : table(open)}
           {!loaded && !tasks.length && <Empty className="records-empty">{t('불러오는 중…', 'Loading…')}</Empty>}
           {loaded && filter !== 'all' && !shown.length && <Empty className="records-empty">{t('고른 상태의 작업이 없습니다.', 'No tasks with the chosen status.')}</Empty>}
-          {closed.length > 0 && <details className="record-done-fold task-list-fold" data-ui="끝난 작업" open={closedOpen} onToggle={(e) => setFoldOpen(e.currentTarget.open)}>
+          {closed.length > 0 && <details className="record-done-fold task-list-fold" data-ui="끝난 작업" open={closedOpen} onToggle={(e) => { const { open } = e.currentTarget; if (open !== closedOpen) setFoldOpen(() => open) }}>
             <summary>{TASK_CLOSED_LABEL} <span className="n">{closed.length}</span></summary>
             {closedOpen && (view === 'cards' ? cards(closed) : table(closed, 'closed'))}
           </details>}
