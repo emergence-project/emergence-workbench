@@ -6,8 +6,14 @@ import type { Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 
+/** 중앙 대화와 프로젝트 대화에만 낸다. 앱 고치기 대화와 시안 대화에는 없고, 앱이 일 하나만 시킨 대화는 mcp.ts hideForAsked가 뺀다 */
+export function registerGuideFor(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, opts: { central?: boolean; chat?: string; appChat?: string; screen?: boolean }): void {
+  if (opts.central) registerGuideTool(server, post)
+  else if (opts.chat && !opts.appChat && !opts.screen) registerGuideTool(server, post, opts.chat)
+}
+
 /** chat = 그 프로젝트 대화, 없으면 중앙 대화 */
-export function registerGuideTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat?: string): void {
+function registerGuideTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat?: string): void {
   const what = chat
     ? 'the guidance files of this project: AGENTS.md, CLAUDE.md or workbench/rules/<name>.md. Other projects and the common rules are refused'
     : `the common rules of every research project (file: "${COMMON_GUIDE}"). Guidance of one project is refused: hand that to the project with project_send`
