@@ -2,12 +2,14 @@
 import { describe, expect, it } from 'vitest'
 import { confirmCondition, conditionIn, rejectCondition, reopenedPath, reopenSpec, repickCondition, replayMarks, reviewKey, reviewSpec, toReview, unsureOf, withdrawn, withoutMarks, withoutTry, goneCondition } from './doc-check.js'
 import { uncheckChanged } from './doc-edit.js'
-import { changedAfterApproval, DOC_PR, goneSum, heldKey, historyRow, isRecord, pressedLine, PRESSED_GREP, readPressed, readSpecDoc, specHistory, sumOf, type PressedOn, type SpecPr } from './spec-doc.mjs'
+import { changedAfterApproval, DOC_PR, goneSum, heldKey, historyRow, isRecord, okKey, pressedLine, PRESSED_GREP, readPressed, readSpecDoc, specHistory, sumOf, type PressedOn, type SpecPr } from './spec-doc.mjs'
 
 const FILE = '.agents/specs/5-a.md', DAY = '2026-12-25'
 const BUILT = '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 맞음\n'
 const doc = (conditions: string, end = '') => `---\narea: 가\n---\n# 5 보기\n\n**목표.** 가.\n\n**완료 조건.**\n${conditions}\n\n**승인.** 2026-12-20 「승인」\n${end}`
-const read = (text: string, pressed: PressedOn = {}, prs: SpecPr[] = [], file = FILE) => readSpecDoc(text, { file, pressed, prs })
+/** 글에 적힌 「맞음」을 모두 앱이 연 확인 대화가 적은 것으로 보는 기록. 기록이 없는 「맞음」은 아래 「맞음의 기록」이 본다 */
+const okOn = (text: string, file = FILE): PressedOn => Object.fromEntries(readSpecDoc(text, { file }).conditions.list.flatMap((c) => (c.review?.claimed ? [[okKey(c.id), { sum: c.sum, date: c.review.text.slice(0, 10) }]] : [])))
+const read = (text: string, pressed: PressedOn = {}, prs: SpecPr[] = [], file = FILE) => readSpecDoc(text, { file, pressed: { ...okOn(text, file), ...pressed }, prs })
 const pick = (text: string, id: string) => ({ id, sum: read(text).conditions.list.find((c) => c.id === id)!.sum })
 const user = doc(`${BUILT}- C2. 둘 (사용자 확인)\n- C3. 셋 (사용자 확인)`)
 const press = (text: string, ...ids: string[]) => {
@@ -205,7 +207,7 @@ describe('확인 못 함: 실제 기기 · 실제 계정 · 사람의 눈이 필
     const OK = `  - 확인: ${DAY} · 맞음\n`, forged = text.replace('앱이 연 확인 대화\n\n', `앱이 연 확인 대화\n${OK}\n`)
     it('검토가 찾은 경우: 에이전트가 그 아래에 「확인: 날짜 · 맞음」 한 줄을 적어도 사용자가 눌러야 완료다', () => {
       expect(forged).not.toBe(text)
-      expect(of(forged)).toMatchObject({ state: '완료' }) // 글만으로는 막지 못한다
+      expect(of(forged)).toMatchObject({ state: '완료' }) // 맞음의 기록이 있으면 「확인 못 함」의 기록만이 막는다
       expect(of(forged, held())).toEqual({ state: '확인 기다림', checks: ['C2'], done: 1 })
       expect(unsureOf(read(forged, held()).conditions.list[1]!)).toBe('이유가 글에서 지워짐')
       const on = press(forged, 'C2'); expect(of(on.text, { ...held(), ...on.pressed })).toMatchObject({ state: '완료' })
@@ -255,7 +257,7 @@ describe('확인 못 함: 실제 기기 · 실제 계정 · 사람의 눈이 필
     const REC: Step = [`M\t${FILE}`, [pressedLine(FILE, key, { sum, date: DAY })]]
     const at = (files: string[], steps: Step[], file: string, t = forged) => {
       const all = steps.map(([rows, lines, title = lines ? `${DOC_PR}5 보기」 확인한 결과를 적음 (#9)` : '고침 (#8)'], i) => ({ row: historyRow(`c${i}`, title, rows), said: `${title}\n\n${(lines ?? []).join('\n')}\n\x02c${i}\n` }))
-      const s = readSpecDoc(t, { file, pressed: readPressed(all.map((x) => x.said), specHistory(files, all.map((x) => x.row).reverse()))(file) })
+      const s = read(t, readPressed(all.map((x) => x.said), specHistory(files, all.map((x) => x.row).reverse()))(file), [], file)
       return { state: s.state, checks: s.checks.map((c) => c.id) }
     }
     it('이름만, 번호까지, 이름과 번호와 글까지 한꺼번에 바꿔도 기록을 이어받는다. 누르면 닫힌다', () => {
@@ -362,5 +364,53 @@ describe('앱에서 누른 기록 (합친 커밋의 글)', () => {
     expect(of(FILE)).toEqual({ C1: a, C2: null })
     expect(of('.agents/specs/archive/5-a.md')).toEqual({ C1: a, C2: null })
     expect(of('.agents/specs/6-b.md')).toEqual({})
+  })
+})
+
+describe('맞음의 기록: 앱이 연 확인 대화가 답한 것만 센다 (12/26 사용자 결정)', () => {
+  const bare = doc('- [x] C1. 하나 (시험)\n  - 근거: #8'), wrote = bare.replace('#8', `#8\n  - 확인: ${DAY} · 맞음`), { sum } = pick(bare, 'C1'), p = { sum, date: DAY }, KEY = okKey('C1')
+  const raw = (text: string, pressed: PressedOn | null = {}, file = FILE) => readSpecDoc(text, { file, pressed })
+  const APP = `${DOC_PR}5 보기」 확인한 결과를 적음 (#9)\n\n`
+  it('손으로 적은 「맞음」은 세지 않고, 「확인:」 줄이 없는 조건처럼 앱이 확인한다', () => {
+    const s = raw(wrote)
+    expect(s).toMatchObject({ state: '진행 중', conditions: { done: 1 } }); expect(s.conditions.list[0]).toMatchObject({ reviewed: false, review: { ok: false, claimed: true, text: `${DAY} · 맞음` } })
+    expect(toReview(s).map((c) => c.id)).toEqual(['C1'])
+    // 같은 글로 본다: 손으로 적거나 지우거나 고친 「맞음」이 확인을 다시 열지 않는다
+    expect([wrote, wrote.replace(DAY, '2026-12-24')].map((t) => reviewKey(raw(t)))).toEqual([reviewKey(raw(bare)), reviewKey(raw(bare))])
+    expect(reviewKey(raw(wrote, { [KEY]: p }))).not.toBe(reviewKey(raw(bare)))
+  })
+  it('기록이 있으면 센다. 날짜나 조건의 글이나 번호가 다르거나 기록을 거뒀으면 세지 않는다', () => {
+    const on = raw(wrote, { [KEY]: p }); expect(on.state).toBe('완료'); expect(on.conditions.list[0]!.review).toEqual({ ok: true, text: `${DAY} · 맞음` })
+    for (const by of [{ [KEY]: null }, { [KEY]: { ...p, date: '2026-12-24' } }, { [KEY]: { ...p, sum: 'x' } }, { C1: p }] as PressedOn[]) expect(raw(wrote, by).state, JSON.stringify(by)).toBe('진행 중')
+    for (const [a, b] of [['C1. 하나', 'C1. 하나 더'], ['C1. 하나', 'C2. 하나'], ['(시험)\n', '(시험)\n  - 두 배 크기에서도\n']] as const) expect(raw(wrote.replace(a, b), { [KEY]: p }), b).toMatchObject({ state: '진행 중' })
+    expect(raw(wrote, null)).toMatchObject({ unread: true, state: '진행 중' }); expect(toReview(raw(wrote, null))).toEqual([])
+  })
+  it('똑같은 줄이 이미 적혀 있어도 앱이 적은 글은 달라서, 기록이 남는다', () => {
+    const same = reviewSpec(bare, [{ ...pick(bare, 'C1'), ok: true, text: '' }], [], DAY)!, again = reviewSpec(same, [{ ...pick(bare, 'C1'), ok: true, text: '' }], [], DAY)!
+    expect(same).toContain(`확인: ${DAY} · 맞음 · 앱이 연 확인 대화\n`); expect(again).not.toBe(same)
+    for (const t of [same, again]) expect(raw(t, { [KEY]: p }).state).toBe('완료')
+    expect(again.match(/확인:/g)).toHaveLength(1)
+  })
+  it('기록의 줄을 적고 읽는다. 앱이 연 PR의 커밋에서만 읽고, archive로 옮겨도 남고, 이름을 바꾸면 「확인함」처럼 따라가지 않는다', () => {
+    const on = pressedLine(FILE, KEY, p), off = pressedLine(FILE, KEY, null)
+    expect([on, off]).toEqual([`맞음으로 확인된 조건: \`${FILE}\` · C1 · \`${sum}\` · ${DAY}`, `거둔 맞음: \`${FILE}\` · C1`])
+    for (const l of [on, off]) { expect(isRecord(l)).toBe(true); expect(PRESSED_GREP.some((g) => l.includes(g.replace('--grep=', ''))), l).toBe(true) }
+    const of = readPressed([`${APP}${on}`, `남의 PR (#10)\n\n${off}`])
+    expect(of(FILE)).toEqual({ [KEY]: p }); expect(raw(wrote, of(FILE)).state).toBe('완료')
+    expect(of('.agents/specs/archive/5-a.md')).toEqual({ [KEY]: p }); expect(of('.agents/specs/5-b.md')).toEqual({})
+    expect(readPressed([`남의 PR (#10)\n\n${on}`])(FILE)).toEqual({}); expect(readPressed([`${APP}${on}`, `${APP}${off}`])(FILE)).toEqual({ [KEY]: null })
+  })
+  it('이름을 바꿨다가 되돌려도 그 전의 「맞음」은 되살아나지 않는다. archive로 옮겼다 꺼낸 것과 되돌린 뒤에 새로 받은 것은 센다', () => {
+    const B = '.agents/specs/5-b.md', ARCHIVED = '.agents/specs/archive/5-a.md', on = pressedLine(FILE, KEY, p), said = `${APP}${on}\x02c1`
+    const row = (id: string, rest: string) => historyRow(id, '고침', rest), c1 = row('c1', `M\t${FILE}`), back = (x: string) => [row('c3', `R100\t${x}\t${FILE}`), row('c2', `R100\t${FILE}\t${x}`), c1]
+    expect(raw(wrote, readPressed([said], specHistory([FILE], back(B)))(FILE)).state).toBe('진행 중')
+    expect(raw(wrote, readPressed([said], specHistory([FILE], [c1]))(FILE)).state).toBe('완료')
+    expect(raw(wrote, readPressed([said], specHistory([FILE], back(ARCHIVED)))(FILE)).state).toBe('완료')
+    expect(raw(wrote, readPressed([said, `${APP}${on}\x02c4`], specHistory([FILE], [row('c4', `M\t${FILE}`), ...back(B)]))(FILE)).state).toBe('완료')
+  })
+  it('이미 끝난 명세는 그대로다: archive의 글과 「옮김:」으로 옮긴 명세', () => {
+    expect(raw(wrote, {}, '.agents/specs/archive/5-a.md').state).toBe('완료')
+    const old = '.agents/specs/85-ai-connect.md', one = doc('- C1. 하나\n- C2. 둘 (시험)\n\n옮김: 2026-12-24 · 사용자 확인만 남음 · C1').replace('- C1. 하나', `- [x] C1. 하나\n  - 확인함: ${DAY}`)
+    expect(raw(one, { C1: { sum: readSpecDoc(one, { file: old }).conditions.list[0]!.sum, date: DAY } }, old).state).toBe('완료')
   })
 })

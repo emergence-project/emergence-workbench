@@ -119,7 +119,8 @@ code:
   - 줄마다 해 보는 방법과 그 화면을 여는 단추가 있습니다. 명세에는 조건 아래에 `해 보기: 무엇을 하면 어떻게 되는지 · 화면 #/주소`로 적습니다. 방법이 없으면 「초안 받기」로 에이전트가 적고 「초안」이라고 보입니다.
   - 「확인함」을 누르면 그 줄에 `[x]`와 날짜가 적힙니다. 「아님」에는 무엇이 다른지를 꼭 적습니다. 적은 말은 그 줄에 남고 맡은 대화에 전해집니다. 맡은 대화가 없으면 새 대화를 엽니다. 앱 밖 에이전트가 맡았으면 글에만 남습니다. 「다시 고르기」로 고르기 전으로 되돌립니다.
   - 앱에서 누른 확인만 셉니다. 앱이 연 PR의 커밋에 누른 기록이 있어야 하고, 누른 뒤 조건의 글이 바뀌면 다시 확인합니다. 에이전트가 글에 적은 `확인함:`은 세지 않고, 세지 않는다고 그 줄에 알립니다. 누른 확인의 PR이 막히면 풀릴 때까지 세지 않습니다. 확인 대화가 어긋남을 찾으면 앞서 누른 확인도 거둡니다.
-  - 누른 기록은 앱만 적습니다. 다른 PR을 올리는 대화가 그 제목이나 기록 줄을 적으면 `app_submit`이 거절합니다. 막힌 PR을 맡은 대화가 제목이나 설명을 바꿔도, 앱이 합칠 때 그 일의 기록만 다시 붙입니다. 앱 밖에서 여는 PR은 막지 못합니다.
+  - 다른 에이전트의 「맞음」도 같은 규칙입니다. 앱이 연 확인 대화의 결과만 세고, 앱이 연 PR의 커밋에 기록합니다. 에이전트가 글에 적은 `확인: 날짜 · 맞음`과 앱 밖에서 한 확인은 세지 않고, 세지 않는다고 명세 위에 알립니다. 근거가 다 있으면 앱이 스스로 다시 확인합니다. 조건의 글이나 번호, 명세 파일의 이름이 바뀌어도 다시 확인합니다. `archive/`로 옮긴 것은 그대로 셉니다. 뒤의 확인이 「어긋남」이나 「확인 못 함」이거나, 사용자가 「아님」이나 「다시 열기」를 누르면 기록을 거둡니다. 결과를 적는 PR이 막히면 풀릴 때까지 세지 않고, 다시 확인하지도 않습니다.
+  - 이 기록들은 앱만 적습니다. 다른 PR을 올리는 대화가 그 제목이나 기록 줄을 적으면 `app_submit`이 거절합니다. 막힌 PR을 맡은 대화가 제목이나 설명을 바꿔도, 앱이 합칠 때 그 일의 기록만 다시 붙입니다. 앱 밖에서 여는 PR은 막지 못합니다.
   - 나머지 조건은 만들지 않은 에이전트가 확인합니다. 모든 조건에 근거가 붙고 열린 PR이 없으면 앱이 확인만 하는 대화를 엽니다. 조건 · 근거 · PR이 같으면 한 번만 엽니다. 어긋난 조건은 `[x]`를 지우고 맡은 대화에 알립니다.
   - 실제 기기, 실제 계정, 사람의 눈이 있어야 확인할 수 있는 조건에는 그 에이전트가 「확인 못 함」과 이유를 답합니다. 이유가 없으면 받지 않습니다. 이 조건은 「사용자 확인」 조건과 같은 자리에 이유와 함께 나오고, 사용자가 「확인함」을 눌러야 채워집니다. 「아님」을 누르면 고친 뒤 다시 확인합니다.
   - 「확인 못 함」은 앱이 연 PR의 커밋에도 기록합니다. 에이전트가 글에 「맞음」을 적거나 조건의 글이나 번호를 바꿔도 사용자의 확인을 거칩니다. 그 조건을 글에서 지우면 확인할 것에 「글에서 없어짐」으로 남고, 없애도 되면 「확인함」을 누릅니다. 앱이 연 확인이 바로 그 글의 조건에 새로 맞음이나 어긋남을 답하면 기록을 지웁니다. 같은 번호에 다른 조건을 적어 확인받아도 앞의 기록은 남습니다. 명세 파일의 이름을 바꿔도 기록이 따라갑니다. 조건의 글을 바꿔 다른 명세로 옮기고 원래 명세를 지우면 따라가지 않습니다. 앱이 이 기록을 읽지 못한 동안에는 어떤 명세도 「완료」로 보지 않고, 확인하는 대화도 열지 않습니다.
@@ -174,8 +175,8 @@ code:
   - 까닭: 글 하나를 잠그거나 풀려면 목록 화면에서 경로를 적어야 했다. 잠그기는 보호를 늘리기만 해 자동으로 합쳐도 되고, 풀기는 화면을 흉내 낸 스크립트가 보호를 풀지 못하게 사용자가 직접 합친다.
   - 다시 볼 때: 잠그는 PR이 자주 막히거나, 누르지 않은 잠금이 합쳐질 때.
   - 출처: 명세 133, 사용자 결정
-- **완료는 앱이 정한다. 사용자 확인은 앱에서 누른 것만 세고, 나머지 조건은 만들지 않은 에이전트가 확인한다(명세 133).** (2026-12-25)
-  - 까닭: 만든 에이전트가 스스로 완료라고 적으면 빠진 것을 사용자가 뒤늦게 찾는다. 글에 적힌 확인은 누가 적었는지 알 수 없다.
+- **완료는 앱이 정한다. 사용자 확인은 앱에서 누른 것만 세고, 나머지 조건은 앱이 연 확인 대화의 결과만 센다(명세 133).** (2026-12-25)
+  - 까닭: 만든 에이전트가 스스로 완료라고 적으면 빠진 것을 사용자가 뒤늦게 찾는다. 글에 적힌 확인은 누가 적었는지 알 수 없다. 그래서 다른 에이전트의 「맞음」도 앱의 기록이 있어야 센다(2026-12-26).
   - 다시 볼 때: 확인하는 대화가 어긋남을 자주 놓치거나, 토큰이 지나치게 들 때.
   - 출처: 명세 133, 사용자 승인
 - **사용자가 화면에서 고치고 승인하고 답한 것은 앱이 PR로 만들고, 검사를 통과하면 합친다. 고위험 영역의 글은 저절로 합치지 않는다(명세 133).** (2026-12-24)
@@ -268,7 +269,8 @@ code:
   - Each row shows how to try it and a button that opens that screen. In the spec it is a line under the condition: `해 보기: what to do and what should happen · 화면 #/address`. When it is missing, Get a draft makes an agent write one, marked Draft.
   - Checked writes `[x]` and the date on that line. Not right needs a line on what is different. The words stay on that line and go to the conversation that holds the work. With none, a new conversation opens. When an agent outside the app holds the work, they stay in the document only. Choose again takes the choice back.
   - Only checks pressed in the app count. The commit of the pull request the app opened must hold the record. When the condition's text changes later, it is checked again. A `확인함:` line written by an agent does not count, and the row says so. While the pull request of a check is blocked, the check does not count. When the checking conversation finds that a condition does not hold, an earlier check of the user is withdrawn too.
-  - Only the app writes the record of a check. `app_submit` refuses another pull request whose title or body has that title or record. When a conversation that took a blocked pull request changes its title or body, the app puts back only the records of that job as it merges. The app cannot stop pull requests opened outside the app.
+  - The same rule holds when another agent finds that a condition holds (맞음). Only the result of a checking conversation the app opened counts, and the app records it in the commit of the pull request it opens. A `확인: date · 맞음` line written by an agent, or a check done outside the app, does not count, and the top of the spec says so. When every condition has evidence, the app checks it again by itself. It also checks again when the text or number of the condition or the name of the spec file changes. Moving the file to `archive/` keeps the record. The record is withdrawn when a later check answers that the condition does not hold or could not be checked, or when the user presses Not right or Open again. While the pull request with the results is blocked, they do not count, and the app does not check again.
+  - Only the app writes these records. `app_submit` refuses another pull request whose title or body has that title or record. When a conversation that took a blocked pull request changes its title or body, the app puts back only the records of that job as it merges. The app cannot stop pull requests opened outside the app.
   - The other conditions are checked by an agent that did not build them. When every condition has evidence and no pull request is open, the app opens a conversation that only checks. It opens once for the same conditions, evidence and pull requests. A condition that does not hold loses its `[x]`, and the conversation in charge is told.
   - When a condition can be checked only with a real device, a real account or a person's eyes, that agent answers "Could not check" with the reason. An answer without a reason is not accepted. The condition then shows in the same place as the conditions marked for the user, with the reason, and only the user's Checked button fulfills it. After Not right, it is fixed and checked again.
   - The app also records "Could not check" in the commit of the pull request it opens. The condition still needs the user's check when an agent writes that it holds, or changes its text or number. When the condition is removed from the text, it stays under To check as gone, and the user presses Checked if it may go. The record is removed when a new check opened by the app answers that this same text of the condition holds or does not hold. When another condition takes the same number and holds, the earlier record stays. The record follows the document when its file is renamed. It does not follow a condition that is reworded and moved to another spec when the first spec is deleted. While the app cannot read these records, no spec counts as done and no checking conversation opens.
@@ -323,8 +325,8 @@ code:
   - Why: to lock or unlock one document, the user had to type its path on the list screen. Locking only adds protection, so it can merge by itself. The user merges an unlock so that a script that imitates the screen cannot remove protection.
   - Revisit when: pull requests that lock are often blocked, or a lock the user did not press is merged.
   - Source: spec 133, decided by the user
-- **The app decides when a spec is done. Only user checks pressed in the app count, and an agent that did not build it checks the other conditions (spec 133).** (2026-12-25)
-  - Why: when the agent that built it also writes that it is done, the user finds what is missing later. A check written in the text does not show who wrote it.
+- **The app decides when a spec is done. Only user checks pressed in the app count, and for the other conditions only the results of a checking conversation the app opened (spec 133).** (2026-12-25)
+  - Why: when the agent that built it also writes that it is done, the user finds what is missing later. A check written in the text does not show who wrote it. So a result from another agent also needs the app's record (2026-12-26).
   - Revisit when: the checking conversation often misses problems, or costs too many tokens.
   - Source: spec 133, approved by the user
 - **The app turns what the user edits, approves and answers on the screen into a pull request and merges it when the checks pass. Documents in high-risk areas are not merged by themselves (spec 133).** (2026-12-24)
