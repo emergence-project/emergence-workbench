@@ -10,7 +10,8 @@ import { FindBox } from '../parts/FindBox'
 import { qk } from '../queries'
 import { usePhone } from '../phoneLayout'
 import { go } from '../router'
-import { sourceName, Sec } from './docParts'
+import { claimsOn, useSpecClaims } from './claims'
+import { HomeBox, sourceName, Sec } from './docParts'
 import { Reading } from './DocView'
 import { kindOf } from './kinds'
 import type { DocsModel } from './model'
@@ -30,11 +31,11 @@ export function DocsHome({ model }: { model: DocsModel }) {
 }
 
 function Turns({ model }: { model: DocsModel }) {
-  return <Sec ui="내 차례" name={t('내 차례', 'Your turn')} n={turnCount(model.turns)}>
+  return <HomeBox ui="내 차례" name={t('내 차례', 'Your turn')} turn={turnCount(model.turns)}>
     {!model.turns.length && <Empty>{t('기다리는 것이 없습니다', 'Nothing is waiting for you')}</Empty>}
     {TURN.map((x) => <TurnGroup key={x.kind} model={model} kind={x} rows={model.turns.filter((r) => r.kind === x.kind)} />)}
     <Drafts model={model} />
-  </Sec>
+  </HomeBox>
 }
 /** 저장하지 않은 글: 이 컴퓨터에만 있어 내 차례의 수에 넣지 않는다. 폰에서는 원문을 고치지 않아 보이지 않는다 */
 function Drafts({ model }: { model: DocsModel }) {
@@ -47,16 +48,24 @@ function Drafts({ model }: { model: DocsModel }) {
 }
 /** 승인할 글과 내가 할 일은 모두, 나머지는 세 줄까지 보이고 펼친다 */
 function TurnGroup({ model, kind: { kind, ui, name, note }, rows }: { model: DocsModel; kind: (typeof TURN)[number]; rows: DocTurn[] }) {
-  const [all, setAll] = useState(false)
+  const [all, setAll] = useState(false), claims = useSpecClaims()
   if (!rows.length) return null
   const long = (kind === 'ask' || kind === 'check') && rows.length > SHORT + 1, shown = long && !all ? rows.slice(0, SHORT) : rows
   const sub = (x: DocTurn) => {
     const at = x.kind === 'approve' ? model.row(x.path, x.from)?.sources[0] : undefined, doc = x.doc === 'goal' ? t('목표', 'Goal') : x.doc === 'spec' ? t('명세', 'Spec') : t('할 일', 'To-do')
     return x.kind === 'mine' || x.kind === 'report' || x.kind === 'merge' ? undefined : x.why ? [kindOf(model, x.path), x.why].filter(Boolean).join(' · ') : [doc, x.of, at && sourceName(at), x.n > 1 && `${name} ${x.n}`].filter(Boolean).join(' · ')
   }
+  // 줄 끝: 내가 할 일은 「했음」, 쓴 대화가 있는 승인할 글은 그 대화, 나머지는 여는 표시
+  const stop = (e: { stopPropagation(): void }) => e.stopPropagation()
+  const end = (x: DocTurn) => {
+    if (kind === 'mine' && model.editable && x.to.page === 'docs' && x.to.id) return <span onClick={stop} onKeyDown={stop}><DoneButton id={x.to.id} /></span>
+    const at = kind === 'approve' ? model.row(x.path, x.from)?.sources[0] : undefined
+    const chat = kind !== 'approve' ? undefined : at?.kind === 'chat' ? at.name : claimsOn(claims, x.path).flatMap(({ holder: h }) => (h.kind === 'chat' && !h.machine ? [h.id] : []))[0]
+    return chat ? <span onClick={stop} onKeyDown={stop}><TextButton sm muted data-ui="쓴 대화" onClick={() => go({ page: 'agent', id: chat })}>{t('대화 ›', 'Conversation ›')}</TextButton></span> : <span className="due" aria-hidden>›</span>
+  }
   return <ul className="now-list" data-ui={ui}>
     <li className="side-label">{name} {turnCount(rows)}{note && <span className="ad-note"> · {note}</span>}</li>
-    {shown.map((x) => <NowRow key={x.key} ui="내 차례 글 줄" item={x.title} full={x.title} onOpen={() => go(x.to)} mark={<span className="g blocked" role="img" aria-label={t('내 차례', 'Your turn')} />} title={x.title} sub={sub(x)} end={kind === 'mine' && model.editable && x.to.page === 'docs' && x.to.id ? <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><DoneButton id={x.to.id} /></span> : undefined} />)}
+    {shown.map((x) => <NowRow key={x.key} ui="내 차례 글 줄" item={x.title} full={x.title} onOpen={() => go(x.to)} mark={<span className="g blocked" role="img" aria-label={t('내 차례', 'Your turn')} />} title={x.title} sub={sub(x)} end={end(x)} />)}
     {long && <li><TextButton sm className="muted ad-more" data-ui="모두 보기" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t('세 줄만 보기 ▴', 'Show three ▴') : kind === 'check' ? t(`명세 ${rows.length}개 모두 보기 ▾`, `Show all ${rows.length} specs ▾`) : t(`${rows.length}개 모두 보기 ▾`, `Show all ${rows.length} ▾`)}</TextButton></li>}
   </ul>
 }
@@ -64,10 +73,10 @@ function TurnGroup({ model, kind: { kind, ui, name, note }, rows }: { model: Doc
 function Recent({ model }: { model: DocsModel }) {
   const { data, isPending } = useDevStatus()
   const cards = (data?.recent ?? []).flatMap((p) => model.card(p) ?? []).slice(0, RECENT)
-  return <Sec ui="최근 바뀐 글" name={t('최근 바뀐 글', 'Recently changed')}>
+  return <HomeBox ui="최근 바뀐 글" name={t('최근 바뀐 글', 'Recently changed')}>
     {isPending ? <Reading /> : !cards.length ? <Empty>{t('아직 글이 없습니다', 'No docs yet')}</Empty>
       : <ul className="now-list">{cards.map((c) => <NowRow key={c.path} ui="최근 바뀐 글 줄" item={c.title} full={c.title} onOpen={() => go(c.to)} title={c.title} sub={kindOf(model, c.path)} end={c.updated && <span className="due">{monthDay(c.updated)}</span>} />)}</ul>}
-  </Sec>
+  </HomeBox>
 }
 
 /** 찾은 글. 친 뒤 잠깐 멈추면 묻는다 */

@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import { LIBRARY_RID } from '@rw/core'
 import { BRIEF_GROUPS, type AgentEnv, type AgentEnvironment, type AgentEnvironments, type EnvFile, type GuideDoc } from '@rw/core/contract/agentEnvironments'
 import { mdSection } from './about/md'
-import { LockMark } from './appdocs/docParts'
+import { gist, LockMark } from './appdocs/docParts'
 import { agentMcpApi, api } from './api'
 import { agentEnvironment, agentEnvironments } from './api/agentEnvironments'
 import { useProjects } from './AgentChatParts'
@@ -59,7 +59,7 @@ const whoOf = (d: GuideDoc) => (d.envs.length === 4 ? t('모든 환경이 받음
 
 function DocBox({ doc, onOpen, who, locked }: { doc: GuideDoc; onOpen: Open; who?: boolean; locked?: boolean }) {
   const title = doc.title[lang], file = baseName(doc.path)
-  return <Box ui="지침 글" title={title} locked={locked} sum={words(doc.summary)} meta={who && whoOf(doc)} file={file === title || file === 'SKILL.md' ? undefined : file} onOpen={() => onOpen({ kind: 'doc', path: doc.path })} />
+  return <Box ui="지침 글" title={title} locked={locked} sum={gist(words(doc.summary))} meta={who && whoOf(doc)} file={file === title || file === 'SKILL.md' ? undefined : file} onOpen={() => onOpen({ kind: 'doc', path: doc.path })} />
 }
 
 /** 첫 화면: AGENTS.md · 양식 · 환경 넷 · 지침 · 지침을 다루는 법 */

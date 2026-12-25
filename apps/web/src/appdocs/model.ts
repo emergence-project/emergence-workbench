@@ -223,7 +223,7 @@ export function docsModel({ list, index, about, lang, paired, moved }: ModelInpu
     groups, bundle: (tabId: string, id: string, rows?: boolean) => groups(tabId).filter((g) => !rows || g.rows).flatMap((g) => g.items).find((it): it is BundleCard => it.kind === 'bundle' && it.id === id),
     aboutGroups, aboutPage: (id: string) => aboutGroups.flatMap((g) => g.pages).find((p) => p.id === id),
     /** 초안들이 있는 곳 전부 */
-    sources: (list?.drafts ?? []).flatMap((d) => d.sources),
+    sources: (list?.drafts ?? []).flatMap((d) => d.sources), draftPaths: (list?.drafts ?? []).filter((d) => d.trusted).map((d) => d.path),
     /** 이 소개 쪽을 맡은 탭 (결정 목록 → 결정 기록). 없으면 undefined */
     pageTab: (id: string) => { const tab = index.groups.flatMap((g) => g.pages).find((p) => p.id === id)?.tab; return shownTabs.some((x) => x.id === tab) ? tab : undefined },
     /** 탭이 맡은 소개 쪽들 */

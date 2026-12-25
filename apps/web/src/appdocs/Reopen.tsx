@@ -23,7 +23,7 @@ export function Reopen({ path, row }: { path: string; row: SpecRow }) {
   }
   if (!on) return <div className="ad-reopen"><Button sm data-ui="다시 열기" onClick={() => setOn(true)}>{t('다시 열기', 'Open again')}</Button></div>
   return <Sec ui="다시 열 조건" name={t('모자란 조건을 고릅니다', 'Choose the conditions that fall short')}>
-    <ul className="info-list">{list.map((c) => <li key={c.id} className="ad-check"><label className="check"><input type="checkbox" checked={picked.has(c.id)} disabled={busy}
+    <ul className="info-list ag-plain">{list.map((c) => <li key={c.id} className="ad-check"><label className="check"><input type="checkbox" checked={picked.has(c.id)} disabled={busy}
       onChange={() => setPicked((was) => { const next = new Set(was); if (!next.delete(c.id)) next.add(c.id); return next })} /><span><b>{c.id}</b> {c.text}</span></label></li>)}</ul>
     <div className="ad-btns"><Button sm data-ui="다시 열기 취소" onClick={() => setOn(false)}>{t('취소', 'Cancel')}</Button><Button sm primary data-ui="고른 조건으로 다시 열기" disabled={busy || !picks.length} onClick={() => void send()}>{t('다시 열기', 'Open again')}</Button></div>
   </Sec>

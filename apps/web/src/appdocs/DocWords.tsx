@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { appDocsApi, type AppDocCheck } from '../api'
 import { flash } from '../flash'
@@ -7,8 +7,10 @@ import { Button, TextButton } from '../parts/Button'
 import { ListArea } from '../parts/ListArea'
 import { PaneHead } from '../parts/PageHead'
 import { qk } from '../queries'
-import { go } from '../router'
-import { Sec } from './docParts'
+import { go, href } from '../router'
+import { DocCrumb, LockMark, Sec } from './docParts'
+import { useAgentEnvironments } from '../AgentEnvironments'
+import { envName, guideRoute } from '../agentGuideNames'
 import { kindOf } from './kinds'
 import type { DocsModel } from './model'
 import { Changes, mergeWords, noApproval, PublicNote, useSend, type Compare } from './write'
@@ -21,6 +23,8 @@ export function DocWords({ model, path, title, locked, check, phone, onDirect, o
   const [again, setAgain] = useState(false), done = !again && check?.state === 'done' ? check : undefined
   const [words, setWords] = useState(check?.words ?? ''), { busy, run, write } = useSend()
   const reach = useQuery({ queryKey: qk.appDocReach(path), queryFn: () => appDocsApi.reach(path), staleTime: 5 * 60_000 }).data
+  // 받는 환경의 이름은 에이전트 지침 탭과 같은 자료에서 읽는다. 지침이 아닌 글이면 없다
+  const guides = useAgentEnvironments().data?.docs, envs = (guides ? [guides.agents, guides.design, ...guides.forms, ...guides.rules, ...guides.skills, ...guides.manage, ...guides.about] : []).find((d) => d?.path === path)?.envs ?? []
   const send = async () => {
     if (!words.trim() || busy) return
     // 앞의 답은 새 말을 맡길 때 버린다
@@ -35,7 +39,7 @@ export function DocWords({ model, path, title, locked, check, phone, onDirect, o
   }
   return <main className="stage full" data-ui="앱 문서 글">
     <section className="pane file-tab">
-      <PaneHead className="about-tools" ui="편집 머리줄"><span className="crumb"><b title={path}>{title}</b></span>
+      <PaneHead className="about-tools" ui="편집 머리줄"><DocCrumb model={model} path={path} title={title} />{locked && <LockMark />}
         <span className="ad-acts" data-ui="글에 하는 일">{done ? <><Button sm data-ui="닫기" onClick={onClose}>{t('닫기', 'Close')}</Button><Button sm data-ui="다시 말하기" disabled={busy} onClick={() => setAgain(true)}>{t('다시 말하기', 'Say it again')}</Button><Button sm primary data-ui="고친 글 승인" disabled={busy} onClick={() => void approve()}>{t('승인', 'Approve')}</Button></>
           : <Button sm data-ui="고치기 취소" onClick={onClose}>{t('취소', 'Cancel')}</Button>}</span></PaneHead>
       <div className="file-notice" data-ui="저장 안내"><span>{done ? `${t('에이전트가 고친 글입니다. 승인하면 PR이 열리고', 'This is the text the agent drafted. Approving opens a pull request')}${mergeWords(done.files.some((f) => model.highRisk(f.path)))}${done.files.some((f) => model.row(f.path)?.spec?.changedSections.length) ? ` ${noApproval(true)}` : ''}`
@@ -50,10 +54,13 @@ export function DocWords({ model, path, title, locked, check, phone, onDirect, o
             {check?.state === 'failed' && <p className="muted" role="alert">{t('앞의 답을 받지 못했습니다', 'The last answer failed')}: {check.error}</p>}
             <ListArea className="tex-code cr-edit ad-words" data-ui="변경" aria-label={t('변경', 'What to change')} rows={4} value={words} onText={setWords} onSend={() => void send()} />
             <PublicNote>{t('승인하면 이 말도 PR에 적힙니다. 공개 저장소에 올라갑니다. 개인적인 내용은 적지 않습니다.', 'When you approve, these words are written in the pull request too, in a public repository. Do not write anything private.')}</PublicNote>
-            <div className="ad-btns"><Button primary data-ui="고칠 글 맡기기" disabled={busy || !words.trim()} onClick={() => void send()}>{t('에이전트에게 맡기기', 'Give to an agent')}</Button>{!phone && <Button data-ui="직접 고치기" onClick={onDirect}>{t('직접 수정', 'Edit it myself')}</Button>}</div>
+            <div className="ad-btns is-left"><Button primary data-ui="고칠 글 맡기기" disabled={busy || !words.trim()} onClick={() => void send()}>{t('에이전트에게 맡기기', 'Give to an agent')}</Button>{!phone && <Button data-ui="직접 고치기" onClick={onDirect}>{t('직접 수정', 'Edit it myself')}</Button>}</div>
           </Sec>
-          {reach && <Sec ui="이 글이 닿는 곳" name={t('이 글이 닿는 곳', 'What this doc reaches')}><ul className="info-list ad-lines">
-            <li className="info-row">{t(`받는 에이전트의 환경 ${reach.agents}곳`, `Received in ${reach.agents} agent environments`)}</li><li className="info-row">{t(`이 글을 가리키는 파일 ${reach.files}개`, `Mentioned in ${reach.files} files`)}</li><li className="info-row">{t('종류', 'Kind')}: {kindOf(model, path)}</li></ul></Sec>}
+          {reach && <Sec ui="이 글이 닿는 곳" name={t('이 글이 닿는 곳', 'What this doc reaches')}><ul className="info-list ag-plain ad-lines">
+            <li><div className="info-row" data-ui="받는 에이전트"><span className="now-text"><span className="ad-line-title">{envs.length ? t('받는 에이전트', 'Agents that receive it') : t(`받는 에이전트의 환경 ${reach.agents}곳`, `Received in ${reach.agents} agent environments`)}</span>
+              {envs.length > 0 && <span className="ad-line-sub">{envs.map((e, i) => <Fragment key={e}>{i > 0 && ' · '}<TextButton href={href(guideRoute({ kind: 'env', id: e }))}>{envName(e)} ›</TextButton></Fragment>)}</span>}</span></div></li>
+            <li><div className="info-row"><span className="ad-line-title">{t(`이 글을 가리키는 파일 ${reach.files}개`, `Mentioned in ${reach.files} files`)}</span></div></li>
+            <li><div className="info-row"><span className="ad-line-title">{t('종류', 'Kind')}: {kindOf(model, path)}</span></div></li></ul></Sec>}
         </>}
       </article></div>
     </section>
