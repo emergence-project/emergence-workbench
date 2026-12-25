@@ -76,6 +76,24 @@ describe('보고 쓰기', () => {
     expect(listReports(dir)).toHaveLength(4)
   })
 
+  it('글이 같아도 그림이 다르거나 더해졌으면 새 보고다', () => {
+    const dir = fresh(), work = fresh()
+    fs.mkdirSync(path.join(work, 'mockups'))
+    for (const f of ['a.png', 'a.html', 'b.png', '2026-12-01-c.PNG']) fs.writeFileSync(path.join(work, 'mockups', f), f)
+    const send = (m: number, pictures?: string[]) => addReport(dir, body({ pictures }), at(10, m), work).same
+    expect(send(0, ['a.png'])).toBeUndefined()
+    expect(send(1, ['b.png'])).toBeUndefined()
+    expect(send(2, ['a.png', 'b.png'])).toBeUndefined()
+    expect(send(3)).toBeUndefined()
+    expect(send(4, ['2026-12-01-c'])).toBeUndefined()
+    // 같은 그림이면 차례 · 확장자를 다르게 적어도 같은 보고다
+    expect(send(5, ['a'])).toBe(true)
+    expect(send(6, ['b', 'a.png', 'a'])).toBe(true)
+    expect(send(7, ['2026-12-01-c.PNG'])).toBe(true)
+    expect(send(8)).toBe(true)
+    expect(listReports(dir)).toHaveLength(5)
+  })
+
   // 12/2 피드백 「에이전트 제안」 #1 · #2 · 「피드백 제출」: 기능 제안도 받는다(분야 「도구 · 기능 필요」), 모델은 앱이 붙인다
   it('분야 「도구 · 기능 필요」를 받고, 보고한 대화의 모델을 적는다', () => {
     const dir = fresh()
@@ -110,7 +128,11 @@ describe('보고 쓰기', () => {
     const dir = fresh()
     const app = buildApp({ configDir: path.join(tmp, 'config-prop-api'), feedbackDir: dir })
     const post = (p: object) => app.inject({ method: 'POST', url: '/api/proposals/reports', payload: p })
-    expect((await post(body())).statusCode).toBe(200)
+    const first = await post(body())
+    expect(first.statusCode).toBe(200)
+    // 갱신 전에 켜진 앱 밖 MCP 입구는 left(수)가 없으면 답을 읽지 못한다. 한도로 읽힐 작은 수는 싣지 않는다
+    expect(first.json().left).toBe(Number.MAX_SAFE_INTEGER)
+    expect((await post(body())).json()).toEqual({ id: first.json().id, same: true, left: Number.MAX_SAFE_INTEGER })
     const { evidence: _e, ...noEvidence } = body({ chat: 'c-x' })
     expect((await post(noEvidence)).statusCode).toBe(400)
     expect((await post({ ...body({ chat: 'c-x' }), evidence: [] })).statusCode).toBe(400)
@@ -255,9 +277,36 @@ describe('검수와 사용자의 답', () => {
     expect(q).toContain('- 보고 A · 거른 까닭: 효과가 작다')
     expect(q).toContain('- 보고 B · 이미 알고 있다')
     expect(q).toContain('다음엔 그림을 붙여 주세요')
-    // 열린 PR (기준 ② 겹침): 목록 · 읽지 못함 · 묻지 않음
+    // 열린 PR (제안 기준 ③ 겹침): 목록 · 읽지 못함 · 묻지 않음
     expect(queueText({ reports: [], feedback: [], prs: [{ number: 12, title: '허락 카드 폰 폭' }] })).toContain('- #12 허락 카드 폰 폭')
     expect(queueText({ reports: [], feedback: [], prs: null })).toContain('읽지 못함')
+  })
+
+  it('검수 글은 오래된 것부터 30건만 싣고, 남은 수와 다시 읽으라는 말을 적는다', () => {
+    const dir = fresh()
+    const ids = Array.from({ length: 65 }, (_, i) => addReport(dir, body({ what: `문제 ${i}`, evidence: [{ kind: '도구 기록', text: `시도 ${i}` }] }), at(10, Math.floor(i / 60), i % 60)).id)
+    const read = (chat = 's') => queueText({ reports: listReports(dir), feedback: [], chat })
+    const shown = (q: string) => [...q.matchAll(/^## (r-\S+)/gm)].map((m) => m[1]!)
+    const judge = (list: string[], verdict: '거름' | '보류', m: number) => screenReports(dir, 's', list.map((id) => ({ id, verdict, reasons: ['x'], ...(verdict === '거름' && { criterion: 2 }) })), at(22, m))
+    const one = read()
+    expect(shown(one)).toEqual(ids.slice(0, 30))
+    expect(one).toMatch(/^# 검수할 보고 65건 가운데 오래된 것부터 30건/)
+    expect(one).toMatch(/35건이 더 기다린다.*feedback_reports를 다시 읽는다/)
+    // 보류한 것이 앞을 막지 않는다: 이 검수가 보류한 것은 다음 검수에 싣는다
+    judge(shown(one), '보류', 0)
+    const two = read()
+    expect(shown(two)).toEqual(ids.slice(30, 60))
+    expect(two).toContain('이 검수에서 보류한 30건은 다음 검수가 본다')
+    judge(shown(two), '거름', 5)
+    const three = read()
+    expect(shown(three)).toEqual(ids.slice(60))
+    expect(three).toMatch(/^# 검수할 보고 5건 \(/)
+    expect(three).not.toContain('더 기다린다')
+    judge(shown(three), '거름', 10)
+    expect(shown(read())).toEqual([])
+    // 다음 검수는 보류한 것을 다시 본다. 그 사이 온 것보다 앞이다
+    addReport(dir, body({ what: '새 문제' }), at(23))
+    expect(shown(read('s2'))).toEqual(ids.slice(0, 30))
   })
 
   it('두 컴퓨터가 같은 날 덧붙인 보고 · 판정은 항목 단위로 합쳐진다 (합치기 코드는 그대로)', () => {
@@ -322,6 +371,7 @@ describe('검수를 여는 조건', () => {
     expect(p).toContain('feedback_screen')
     expect(p).toMatch(/올림은 이번 검수에 5건까지/)
     for (const c of PROPOSAL_CRITERIA) expect(p).toContain(`${c.n}. ${c.ko}`)
+    expect(p).toMatch(/30건까지 준다.*다시 읽는다/)
   })
 })
 
@@ -352,7 +402,7 @@ describe('MCP 도구', () => {
     expect(names).not.toContain('feedback_screen')
     expect(chat.getInstructions()).toContain('feedback_report')
     const args = { kind: '토큰 낭비', type: '수정', what: '같은 파일을 세 번 읽는다', evidence: [{ kind: '도구 기록', text: 'Read 3회, 같은 경로' }], importance: '낮음', urgency: '언젠가' }
-    expect(textOf(await chat.callTool({ name: 'feedback_report', arguments: args }))).toMatch(/is kept/)
+    expect(textOf(await chat.callTool({ name: 'feedback_report', arguments: args }))).toMatch(/is kept(?![\s\S]*You can send)(?![\s\S]*\d{16})/)
     expect(listReports(dir)[0]).toMatchObject({ chat: 'chat-7', by: 'claude-code', kind: '토큰 낭비' })
     // 보내는 에이전트도 검수와 같은 기준 글을 읽는다. 수 한도의 말은 없다 (12/25)
     const tool = (await chat.listTools()).tools.find((x) => x.name === 'feedback_report')!
@@ -376,6 +426,10 @@ describe('MCP 도구', () => {
     const screen = await connect(app, { appChat: 'chat-8', screen: true })
     const sn = (await screen.listTools()).tools.map((t) => t.name)
     expect(sn).toEqual(expect.arrayContaining(['feedback_reports', 'feedback_screen']))
+    // 갱신 전에 열린 검수 대화는 첫 지시의 옛 기준 번호를 갖고 있다: 번호마다 뜻을 칸 설명에 적는다
+    const props = JSON.stringify((await screen.listTools()).tools.find((x) => x.name === 'feedback_screen')!.inputSchema)
+    for (const c of PROPOSAL_CRITERIA) expect(props).toContain(`${c.n} = ${c.short}`)
+    expect(props).toContain('not numbers from an earlier message')
     expect(sn).not.toContain('feedback_report')
     expect(sn).not.toContain('feedback_report_results')
     expect(screen.getInstructions()).not.toContain('feedback_report')

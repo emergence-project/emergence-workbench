@@ -30,6 +30,7 @@ code:
 - **그림 · 시안:** 앱 고치기 대화는 작업 폴더 `mockups/`의 그림 · 시안(`pnpm shots` 그림을 옮겨 둔 것도)을 보고에 붙이고, 보고서에서 크게 봅니다.
 - **검수:** 보고한 대화가 아닌 「피드백 검수」 대화가 모아서 봅니다. 앱이 하루 한 번 22:00, 또는 검수 전 보고가 8건이면 엽니다. 기다리는 보고가 없으면 열지 않습니다.
   - 위의 제안 기준으로 거릅니다. ① · ④에 어긋나면 거름, ②는 직접 확인해 근거가 없으면 거름이고 확인하지 못하면 보류, ③에 어긋나면 합침(열린 PR 목록은 앱이 검수 글에 넣어 줍니다), ⑤에 어긋나면 중요도를 낮추거나 거름입니다.
+  - 검수 대화는 기다리는 보고를 오래된 것부터 30건씩 읽습니다. 남은 것이 있으면 판정한 뒤 다시 읽습니다. 그 검수에서 보류한 것은 다음 검수가 봅니다.
   - 12/25 전의 판정은 옛 기준 번호로 적혀 있어, 앱이 지금 번호로 바꿔 보여 줍니다.
   - 판정마다 근거를 번호 목록으로 보고서의 「검수」 칸에 남기고, 올림은 한 번에 다섯 건까지입니다.
   - 대화 종류 「피드백 검수」의 처음 값은 읽기만 · Opus이고(Fable은 고위험 PR 같은 중요한 검수에만 씁니다, 12/2 사용자 결정), 계정은 앱 고치기의 계정을 따릅니다.
@@ -88,6 +89,7 @@ code:
 - **Pictures and mockups:** an app-fix conversation attaches pictures or mockups from `mockups/` of its work folder (a `pnpm shots` picture copied there too), and the user sees them large in the report.
 - **Screening:** a "Feedback screening" conversation, not the one that reported, looks at them together. The app opens it once a day at 22:00, or when 8 unscreened reports wait, and not when nothing waits.
   - It filters by the proposal criteria above. Failing ① or ④ is a drop. ② is checked at first hand: no evidence is a drop, and evidence it could not check is a hold. Failing ③ is a merge (the app puts the list of open pull requests in the screening text). Failing ⑤ lowers the importance or is a drop.
+  - The screening reads the waiting reports 30 at a time, the oldest first. When more wait, it judges those and reads again. What it held is left to the next screening.
   - Verdicts from before 12/25 were written with the old criterion numbers; the app shows them as the current numbers.
   - Each verdict leaves its reasons as a numbered list in the report's Screening row, and at most five are raised per screening.
   - The conversation kind "Feedback screening" starts read only with Opus (Fable is kept for important reviews such as high-risk pull requests, a 12/2 user decision) and uses the App fixes account.

@@ -6,7 +6,7 @@
 // 12/2 사용자 「에이전트 입장에서 필요한 기능이나 디자인 또는 개선점을 자유롭게 제시 … 에이전트를 통한 앱의 자기 개선」: 기능 제안도 받는다(분야 「도구 · 기능 필요」).
 // 근거 없는 것을 거르는 일은 검수(제안 기준 ②)만 한다
 import { z } from 'zod'
-import { EVIDENCE_KINDS, REPORT_KINDS, REPORT_LEVELS, REPORT_TYPES, REPORT_URGENCIES, Reports, SCREEN_VERDICTS } from '@rw/core/contract/proposals'
+import { EVIDENCE_KINDS, REPORT_KINDS, REPORT_LEVELS, REPORT_TYPES, REPORT_URGENCIES, Reports, SCREEN_BATCH, SCREEN_VERDICTS } from '@rw/core/contract/proposals'
 import { PROPOSAL_CRITERIA, RAISE_MAX, resultsText } from '@rw/core/plugins/proposals'
 import type { McpDeps } from '../index.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -75,7 +75,8 @@ export function registerProposalTools(server: McpServer, deps: McpDeps): void {
   if (!conn.screen) return
   server.registerTool('feedback_reports', {
     title: 'Reports to screen',
-    description: 'The reports that wait for screening, the screening criteria, the reports that the user restored or rejected, the user\'s notes, the other reports and the open feedback items. Read it before you call feedback_screen.',
+    description: 'The reports that wait for screening, the screening criteria, the reports that the user restored or rejected, the user\'s notes, the other reports and the open feedback items. ' +
+      `It gives at most ${SCREEN_BATCH} waiting reports, the oldest first. When it says that more wait, judge these and read it again. Read it before you call feedback_screen.`,
     inputSchema: {},
     annotations: deps.ro,
   }, async () => {
@@ -101,11 +102,11 @@ export function registerProposalTools(server: McpServer, deps: McpDeps): void {
         verdict: z.enum(SCREEN_VERDICTS),
         reasons: z.array(z.string().min(1).max(300)).min(1).max(5).describe('Why, one fact per line'),
         type: z.enum(REPORT_TYPES).optional().describe('수정 · 제안 · 질문, only when you change it'),
-        criterion: z.number().int().min(1).max(5).optional().describe('For 거름: the criterion number'),
+        criterion: z.number().int().min(1).max(5).optional().describe(`For 거름: the number of the criterion that the report fails. ${PROPOSAL_CRITERIA.map((c) => `${c.n} = ${c.short}`).join(' · ')}. Use these numbers, not numbers from an earlier message`),
         into: z.string().max(200).optional().describe('For 합침: the report id or feedback key'),
         importance: z.enum(REPORT_LEVELS).optional(),
         urgency: z.enum(REPORT_URGENCIES).optional(),
-      })).min(1).max(30),
+      })).min(1).max(SCREEN_BATCH),
     },
     annotations: deps.writeOnce,
   }, async (a) => {

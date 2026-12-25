@@ -55,7 +55,7 @@ export const ReportBody = z.object({
   by: z.string().trim().min(1).max(40).optional(),
 }).strict()
 export type ReportBody = z.infer<typeof ReportBody>
-/** 중앙 대화가 보낸 보고의 대화 칸 (중앙은 대화 id 대신 이 이름으로 하루 한도를 센다, 12/2 피드백 「중앙 대화」) */
+/** 중앙 대화가 보낸 보고의 대화 칸 (중앙은 대화 id 대신 이 이름으로 적힌다, 12/2 피드백 「중앙 대화」) */
 export const CENTRAL_REPORTER = 'central'
 
 /** 검수 판정 하나 (MCP feedback_screen) */
@@ -74,7 +74,9 @@ export const ScreenItem = z.object({
   urgency: z.enum(REPORT_URGENCIES).optional(),
 }).strict()
 export type ScreenItem = z.infer<typeof ScreenItem>
-export const ScreenBody = z.object({ chat: z.string().min(1).max(80), items: z.array(ScreenItem).min(1).max(30) }).strict()
+/** 검수가 한 번에 읽고(feedback_reports) 한 번에 판정하는(feedback_screen) 보고 수. 보내는 수의 한도가 아니다 */
+export const SCREEN_BATCH = 30
+export const ScreenBody = z.object({ chat: z.string().min(1).max(80), items: z.array(ScreenItem).min(1).max(SCREEN_BATCH) }).strict()
 export type ScreenBody = z.infer<typeof ScreenBody>
 
 /** POST /api/proposals/reports/:id/answer: 사용자의 답 (화면만) */
@@ -133,7 +135,15 @@ export const Reports = z.object({
   running: z.string().optional(),
 }).strict()
 export type Reports = z.infer<typeof Reports>
-export const ReportSaved = z.object({ id: z.string(), /** 이 대화가 이미 보낸, 글자까지 같은 열린 보고라 새로 쓰지 않았다 (id = 그 보고) */ same: z.literal(true).optional() }).strict()
+/** ReportSaved.left의 값: 한도로 읽히지 않는 큰 수 (JSON에는 Infinity가 없다) */
+export const NO_LIMIT = Number.MAX_SAFE_INTEGER
+export const ReportSaved = z.object({
+  id: z.string(),
+  /** 이 대화가 이미 보낸, 글자까지 같은 열린 보고라 새로 쓰지 않았다 (id = 그 보고) */
+  same: z.literal(true).optional(),
+  /** 쓰지 않는 칸. 12/25 전에 켜진 앱 밖 MCP 입구가 「N건 더 보낼 수 있다」로 읽고, 없으면 오류를 낸다. 한도가 없어 늘 NO_LIMIT이다. 그런 입구가 남지 않으면 뺀다 */
+  left: z.number().optional(),
+}).strict()
 export type ReportSaved = z.infer<typeof ReportSaved>
 export const ScreenSaved = z.object({ saved: z.number(), raised: z.number() }).strict()
 export type ScreenSaved = z.infer<typeof ScreenSaved>

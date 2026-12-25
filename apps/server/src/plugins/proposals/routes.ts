@@ -104,7 +104,7 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
     const b = parseBody(C.ReportBody, req.body)
     const r = addReport(dir(), b, new Date(), ctx.appWorkDir?.(b.chat), modelOf(b.chat))
     if (!r.same) saved()
-    return r
+    return { ...r, left: C.NO_LIMIT }
   })
 
   app.get<{ Querystring: { chat?: string } }>('/api/proposals/queue', replies(C.ScreenQueue), async (req): Promise<C.ScreenQueue> => {
@@ -113,7 +113,7 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
     const d = dir()
     const now = Date.now()
     const feedback = listAllFeedback(d).map((e) => ({ key: e.key, text: e.text.replace(/\s+/g, ' ').slice(0, 140), done: feedbackBucket(e, now) === '완료' }))
-    return { text: queueText({ reports: listReports(d), feedback, prs: await openPrs() }) }
+    return { text: queueText({ reports: listReports(d), feedback, prs: await openPrs(), chat }) }
   })
 
   app.post('/api/proposals/screen', replies(C.ScreenSaved), async (req): Promise<C.ScreenSaved> => {

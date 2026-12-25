@@ -21,14 +21,15 @@ export const SCREEN_AT = '22:00'
 export const SCREEN_WAITING = 8
 /**
  * 제안 기준의 정본 (12/25 사용자 결정 「한도만 풀고, 단 제안하는 기준만 명확하게 알려주자」). 보내는 쪽(도구 feedback_report의 설명)과
- * 거르는 쪽(검수 대화의 첫 지시 · feedback_reports)이 이 글을 그대로 읽는다. 다른 글은 이곳을 가리키기만 한다
+ * 거르는 쪽(검수 대화의 첫 지시 · feedback_reports)이 이 글을 그대로 읽는다. 다른 글은 이곳을 가리키기만 한다.
+ * short = 번호의 뜻만 (도구 feedback_screen의 번호 칸)
  */
-export const PROPOSAL_CRITERIA: readonly { n: number; ko: string; en: string }[] = [
-  { n: 1, ko: '앱의 문제이거나 앱에 필요한 기능이다. 맡은 일 자체의 문제가 아니다.', en: 'It is a problem in the app or a feature that the app needs. It is not a problem of the task itself.' },
-  { n: 2, ko: '직접 겪은 근거가 있다: 재현 차례 · 측정값 · 그림 · 도구 기록 가운데 하나.', en: 'It has evidence from your own work: steps that reproduce it, a measured value, a picture, or a tool record.' },
-  { n: 3, ko: '이미 있는 보고 · 피드백 · 열린 PR과 겹치지 않는다.', en: 'It does not overlap an existing report, feedback item or open pull request.' },
-  { n: 4, ko: '사용자가 정한 것과 어긋나지 않는다. 바꾸자는 제안이면 무엇이 달라졌는지 적는다.', en: 'It does not go against what the user decided. If it proposes to change a decision, it says what is different now.' },
-  { n: 5, ko: '고치는 크기에 견주어 나아지는 것이 분명하다.', en: 'The improvement is clear for the size of the change.' },
+export const PROPOSAL_CRITERIA: readonly { n: number; short: string; ko: string; en: string }[] = [
+  { n: 1, short: 'in the app', ko: '앱의 문제이거나 앱에 필요한 기능이다. 맡은 일 자체의 문제가 아니다.', en: 'It is a problem in the app or a feature that the app needs. It is not a problem of the task itself.' },
+  { n: 2, short: 'evidence', ko: '직접 겪은 근거가 있다: 재현 차례 · 측정값 · 그림 · 도구 기록 가운데 하나.', en: 'It has evidence from your own work: steps that reproduce it, a measured value, a picture, or a tool record.' },
+  { n: 3, short: 'no overlap', ko: '이미 있는 보고 · 피드백 · 열린 PR과 겹치지 않는다.', en: 'It does not overlap an existing report, feedback item or open pull request.' },
+  { n: 4, short: 'fits what the user decided', ko: '사용자가 정한 것과 어긋나지 않는다. 바꾸자는 제안이면 무엇이 달라졌는지 적는다.', en: 'It does not go against what the user decided. If it proposes to change a decision, it says what is different now.' },
+  { n: 5, short: 'clear improvement', ko: '고치는 크기에 견주어 나아지는 것이 분명하다.', en: 'The improvement is clear for the size of the change.' },
 ]
 /** 12/25 전 판정의 기준 번호(파일의 `- 기준:`) → 지금 번호(`- 제안 기준:`). 옛 1 재현 · 2 겹침 · 3 사용자가 정한 것 · 4 근거 없는 기능 · 5 효과 */
 const OLD_CRITERION: Readonly<Record<number, number>> = { 1: 2, 2: 3, 3: 4, 4: 2, 5: 5 }
@@ -194,12 +195,15 @@ export function replayReports(reports: Entry[], screens: Entry[], answers: Entry
 export const unscreened = (list: Report[]) => list.filter((r) => r.state === '대기' && !r.screen)
 /** 검수가 볼 것: 검수 전 + 보류 */
 export const toScreen = (list: Report[]) => list.filter((r) => r.state === '대기')
+/** 그림의 이름만 (차례 · 겹침 없이): 보고가 적은 mockups/ 이름과, 앱이 옮겨 적은 pictures/<날짜-시각>-mockup-<이름>.<확장자>(feedbackMockups.ts copyMockups)가 같아진다 */
+const pictureNames = (list: string[] = []) => [...new Set(list.map((x) => oneLine(x
+  .replace(/^pictures\/\d{4}-\d{2}-\d{2}-\d{4}-mockup-/, '').replace(/\.(?:png|jpe?g|webp|gif|html)$/i, '').replace(/^\d{4}-\d{2}-\d{2}-/, ''), 300)))].sort()
 /**
  * 같은 대화가 글자까지 같은 보고를 이미 보냈고 아직 열려 있으면(대기 · 올림) 그 보고. 도구 부르기를 되풀이하는 고장이 같은 항목을 쌓지 않게 한다.
- * 보고 수를 세지 않는다. 근거나 그림을 더한 보고, 끝난 보고(받음 · 거름)와 같은 글은 새 보고다
+ * 보고 수를 세지 않는다. 근거나 그림을 더하거나 바꾼 보고, 끝난 보고(받음 · 거름)와 같은 글은 새 보고다
  */
 export function sameOpenReport(list: Report[], b: ReportBody): Report | undefined {
-  const words = (x: ReportBody) => reportBlock('', { date: '', time: '' }, { ...x, by: undefined, model: undefined, pictures: x.pictures?.length ? ['있음'] : undefined })
+  const words = (x: ReportBody) => reportBlock('', { date: '', time: '' }, { ...x, by: undefined, model: undefined, pictures: pictureNames(x.pictures) })
   const mine = words(b)
   return list.find((r) => (r.state === '대기' || r.state === '올림') && words(r) === mine)
 }
