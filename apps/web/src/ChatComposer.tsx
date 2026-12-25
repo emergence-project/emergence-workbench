@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState, type ClipboardEvent, type Keyb
 import { useQuery } from '@tanstack/react-query'
 import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, type Attach, type ChatEffort, type ChatMessageBody, type ChatModel, type ImageIn } from './api'
 import { useCmdEnter } from './cmdEnter'
-import { bulletsToMarkdown, markdownToBullets } from '@rw/core'
+import { bulletsToMarkdown, markdownToBullets, trustChoices } from '@rw/core'
 import { CHAT_IMAGES_MAX, CHAT_TEXT_MAX } from '@rw/core/contract/agentChats'
 import { onListKey } from './listInput'
 import { t } from './i18n'
@@ -42,14 +42,16 @@ export type Fill = { text?: string; n: number; attach?: Attach[]; images?: Image
 
 // ---------- 권한 · 모델 · 생각 깊이 ----------
 
-/** 메뉴와 ⇧⇥ 차례: Claude의 모드 메뉴 순서 (11/26). 이름은 12/1 「단계 하나를 고르게」로 수동 → 묻기, 편집 자동 수락 → 편집 자동 (저장 값 그대로) */
-const TRUSTS: Trust[] = ['auto', 'ask', 'edit', 'plan', 'read']
-export const TRUST_NAME: Record<Trust, string> = { read: t('읽기 전용', 'Read only'), ask: t('묻기', 'Ask'), plan: t('계획', 'Plan'), edit: t('편집 자동', 'Auto edit'), auto: t('자동', 'Auto') }
+/**
+ * 권한의 이름 (명세 138 Q2 「셋만 남기기」): 맡기기 · 계획 먼저 · 읽기만, 격리가 없는 대화에는 묻기. 저장 값은 그대로다(auto · plan · read · ask).
+ * 「편집 자동」은 옛 값이다: 메뉴에 없고, 그 값으로 도는 대화에서만 보인다. 메뉴의 차례는 @rw/core trustChoices
+ */
+export const TRUST_NAME: Record<Trust, string> = { read: t('읽기만', 'Read only'), ask: t('묻기', 'Ask'), plan: t('계획 먼저', 'Plan first'), edit: t('편집 자동', 'Auto edit'), auto: t('맡기기', 'Delegate') }
 /** 앱 고치기 대화의 권한 설명 (판정 agentPolicy.ts judgeApp과 같게, 12/8 다시 맞춤): 작업 폴더에서 고치고 시험하며, 올리기 · 합치기는 앱이 한다 */
 export const APP_HINT: Record<Trust, string> = {
   read: t('읽기만 합니다. 명령은 돌리지 않습니다', 'Reads only. Runs no commands'),
   ask: t('파일 고치기 · 명령 · PR 올리기 · PR 합치기를 하나씩 묻습니다', 'Asks before each file edit, command, opening the PR and merging it'),
-  plan: t('먼저 계획을 보입니다. 승인할 때 이어 갈 권한(편집 자동 · 묻기)을 고릅니다', 'Shows a plan first. You choose how to continue (Auto edit or Ask) when you approve it'),
+  plan: t('먼저 계획을 보입니다. 승인할 때 이어 갈 방법(수정 자동 · 하나씩 확인)을 고릅니다', 'Shows a plan first. You choose how to continue (auto-edit or confirm one by one) when you approve it'),
   edit: t('작업 폴더에서 묻지 않고 고치고 시험합니다. PR을 올리고, CI가 초록이면 묻지 않고 합칩니다. 웹 · 지우기 · 밖으로 보내기 · 작업 폴더 밖 · 비밀이 든 곳은 묻습니다', 'Edits and tests in its work folder without asking. Opens the PR and merges it without asking once CI is green. Asks for the web, deleting, sending outside, anything outside the work folder and places that hold secrets'),
   auto: t('작업 폴더에서 묻지 않고 고치고 시험하며, 웹도 묻지 않습니다. PR을 올리고, CI가 초록이면 묻지 않고 합칩니다. 지우기 · 밖으로 보내기 · 작업 폴더 밖 · 돈 · 계정 · 비밀이 든 곳은 묻습니다', 'Edits and tests in its work folder and uses the web without asking. Opens the PR and merges it without asking once CI is green. Asks for deleting, sending outside, anything outside the work folder, money, accounts and places that hold secrets'),
 }
@@ -65,15 +67,15 @@ const TRUST_HINT: Record<Trust, string> = {
 /** 중앙 대화 (11/20): 명령은 맡기는 정도와 상관없이 같은 판정 — 읽기 명령은 묻지 않고, 바꾸는 일은 하위 대화에 맡긴다 */
 const CENTRAL_COMMANDS = t('읽기 명령은 묻지 않고 돌립니다. 바꾸는 일은 하위 대화에 맡깁니다', 'Read commands run without asking. Changes go to a sub-conversation')
 const CENTRAL_HINT: Record<Trust, string> = { read: CENTRAL_COMMANDS, ask: CENTRAL_COMMANDS, plan: TRUST_HINT.plan, edit: CENTRAL_COMMANDS, auto: CENTRAL_COMMANDS }
-/** ⇧⇥: 다음 맡기는 정도 */
-export const nextTrust = (v: Trust, claude = true): Trust => { const n = TRUSTS[(TRUSTS.indexOf(v) + 1) % TRUSTS.length]!; return n === 'plan' && !claude ? nextTrust(n) : n }
+/** ⇧⇥: 메뉴(list)의 다음 권한. 지금 값이 메뉴에 없으면 첫째 */
+export const nextTrust = (v: Trust, list: readonly Trust[]): Trust => list[(list.indexOf(v) + 1) % list.length] ?? v
 /** 하나씩 바꿔 권한 이름의 기본값과 다를 때의 이름 */
 export const CUSTOM_NAME = t('직접 정함', 'Custom')
 /** 권한의 아이콘: 좁은 입력란에서는 이름 대신 이것만 보인다 (11/21 사용자 "아이콘을 두어 글을 생략", 한 줄로) */
 const TRUST_ICON: Record<Trust, ReactNode> = { read: Icon.eye, ask: Icon.ask, plan: Icon.list, edit: Icon.pencil, auto: Icon.spark }
 
-/** custom = 권한 표의 토글을 하나씩 바꿔 이름이 「직접 정함」, auto = 새 대화에 걸 자동 허용 (설정 › 에이전트에서 바꾼 때만, 11/9) */
-export interface Settings { trust: Trust; model: ChatModel; effort: ChatEffort; custom?: boolean; agent: string; auto?: { read: boolean; run: boolean; web: boolean }; /** 이 대화가 도는 Claude · Codex 계정 (11/16), 직접 골랐나 · 대화 종류별 계정을 따르나, 그 종류(없으면 rid에서) */ account?: string; accountBy?: 'pick' | 'kind'; accountRole?: AccountRole; /** 「노트 쓰기 허용」 (명세 112). 스위치가 없는 대화 · 새 대화는 없음 */ noteTools?: boolean }
+/** custom = 권한 표의 토글을 하나씩 바꿔 이름이 「직접 정함」, auto = 새 대화에 걸 자동 허용 (설정 › 에이전트에서 바꾼 때만, 11/9), isolated = 이 대화가 OS 격리 안에서 도는 것을 앎 (명세 138: 아니면 「묻기」도 고를 수 있다) */
+export interface Settings { isolated?: boolean; trust: Trust; model: ChatModel; effort: ChatEffort; custom?: boolean; agent: string; auto?: { read: boolean; run: boolean; web: boolean }; /** 이 대화가 도는 Claude · Codex 계정 (11/16), 직접 골랐나 · 대화 종류별 계정을 따르나, 그 종류(없으면 rid에서) */ account?: string; accountBy?: 'pick' | 'kind'; accountRole?: AccountRole; /** 「노트 쓰기 허용」 (명세 112). 스위치가 없는 대화 · 새 대화는 없음 */ noteTools?: boolean }
 
 // ---------- / 명령 ----------
 
@@ -324,13 +326,14 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
       if (ok) { if (keep) unsent.delete(keep); setText(''); setCaret(0); setAttach([]); setImages([]); setOpenChip(null) }
     } catch (e) { setFail((e as Error).message) } finally { setBusy(false) }
   }
+  const trusts = trustChoices({ isolated: settings.isolated, claude: isClaude(settings.agent), now: settings.trust })
   const sendKey = useCmdEnter(() => void submit())
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing) { if (!menu) sendKey.onKeyDown(e); return }
     if (caretMenu.onKey(e)) return
     // 목록 줄에서 Enter는 다음 항목, Tab · Shift+Tab은 들여쓰기 · 내어쓰기 (목록 줄이 아니면 Shift+Tab은 허락 단계)
     if (onListKey(e, setText, { bullets: true })) { setCaret(e.currentTarget.selectionStart); return }
-    if (e.key === 'Tab' && e.shiftKey && !noTrust && !room?.plain) { e.preventDefault(); onSettings({ trust: nextTrust(settings.trust, isClaude(settings.agent)) }); return }
+    if (e.key === 'Tab' && e.shiftKey && !noTrust && !room?.plain) { e.preventDefault(); onSettings({ trust: nextTrust(settings.trust, trusts) }); return }
     if (e.key === 'Escape' && onStop && !text) { e.preventDefault(); onStop(); return }
     sendKey.onKeyDown(e)
   }
@@ -415,7 +418,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         {!room?.plain && <>
         {!noTrust && <>
         <PopButton ui="맡기는 정도" tip={t(`권한: ${trustName}${notesOn ? ' · 노트 쓰기 허용' : ''} (⇧⇥)`, `Permissions: ${trustName}${notesOn ? ' · note writing allowed' : ''} (⇧⇥)`)} wide label={<><span className="ac-pop-ico" aria-hidden>{settings.custom ? Icon.settings : TRUST_ICON[settings.trust]}</span><span className="ac-pop-text">{trustName}{notesOn && t(' · 노트 쓰기', ' · note writing')} ▾</span></>}>
-          {(close) => <>{TRUSTS.filter((v) => v !== 'plan' || isClaude(settings.agent)).map((v) => (
+          {(close) => <>{trusts.map((v) => (
             <button key={v} role="menuitemradio" aria-checked={settings.trust === v} className={`ac-pop-item${settings.trust === v ? ' on' : ''}`} onClick={() => { close(); onSettings({ trust: v }) }}>
               <span className="ac-pop-check" aria-hidden>{settings.trust === v ? Icon.check : null}</span>
               <span className="ac-pop-what"><span>{TRUST_NAME[v]}</span><span className="muted">{(rid === APP_RID ? APP_HINT : rid === CENTRAL_RID ? CENTRAL_HINT : TRUST_HINT)[v]}</span></span>

@@ -1,7 +1,7 @@
 // 서버로 정한 컴퓨터 (설정 › 기기 관리): 이 컴퓨터가 서버가 아니면 그 서버를 돌려준다.
 // 대화를 서버에서 돌리기(routes/chatPlace.ts)와 피드백 자동 처리를 서버 한 곳에서 (11/20 「피드백 자동 처리 설정은 동기화」)가 함께 쓴다
 import { machineName } from './backup.js'
-import { AGENT_PREF_KINDS, KIND_ROWS, type AgentSettings } from '@rw/core'
+import { AGENT_PREF_KINDS, CHAT_ENVS, KIND_ROWS, type AgentSettings } from '@rw/core'
 import { DEVICE_KEY_HEADER, deviceKeyOk, readServerConfig, type ServerConfig } from './deviceServer.js'
 import { t } from './i18n.js'
 import { contractHeader } from './sharedContract.js'
@@ -45,9 +45,9 @@ export async function askServer(cfg: ServerConfig, path: string, init: { method?
 
 /** 서버의 값 하나를 쓰는 설정 › 에이전트의 칸: 피드백을 언제 맡기나 · 언제 합치나 · 한 차례 한도 */
 export const FEEDBACK_KEYS = ['feedback', 'merge', 'minutes'] as const
-/** 서버와 맞추면(sync: on, 12/1) 함께 서버의 값을 쓰는 칸: 에이전트 상한 · 자동 허용 · 하는 일(per) · 자동 검토 · 대화 종류별 시작 권한 · 모델 · 노력(kinds) · 앱이 정하는 값(limits, 12/2) */
-export const SYNCED_KEYS = ['per', 'review', 'kinds', 'limits'] as const
-type Shared = Pick<AgentSettings, 'per' | 'review' | 'kinds' | 'limits'>
+/** 서버와 맞추면(sync: on, 12/1) 함께 서버의 값을 쓰는 칸: 에이전트 상한 · 자동 허용 · 하는 일(per) · 자동 검토 · 대화 종류별 시작 권한 · 모델 · 노력(kinds) · 「묻지 않게 바꾸기」를 누른 환경(free, 명세 138) · 앱이 정하는 값(limits, 12/2) */
+export const SYNCED_KEYS = ['per', 'review', 'kinds', 'free', 'limits'] as const
+type Shared = Pick<AgentSettings, 'per' | 'review' | 'kinds' | 'free' | 'limits'>
 type FeedbackPart = Pick<AgentSettings, (typeof FEEDBACK_KEYS)[number]>
 export const pickFeedback = (s: AgentSettings): FeedbackPart => ({ feedback: s.feedback, merge: s.merge, minutes: s.minutes })
 /** 바꿀 값을 서버로 보낼 것(shared)과 이 맥에 둘 것(rest)으로 나눈다. synced = 서버와 맞춘 맥이면 per · review도 서버로 */
@@ -64,13 +64,14 @@ export const unreachable = (server: string, e: unknown): string => e instanceof 
 
 /** 맞춘 맥이 서버와 함께 쓰는 칸(per · review · kinds · limits)이 서버 값과 같은가 */
 export const sameShared = (a: Shared, b: Shared): boolean =>
-  JSON.stringify([a.per, a.review, a.kinds, a.limits?.chats, a.limits?.compactCentralPct, a.limits?.compactOtherPct]) === JSON.stringify([b.per, b.review, b.kinds, b.limits?.chats, b.limits?.compactCentralPct, b.limits?.compactOtherPct])
+  JSON.stringify([a.per, a.review, a.kinds, a.free ?? [], a.limits?.chats, a.limits?.compactCentralPct, a.limits?.compactOtherPct]) === JSON.stringify([b.per, b.review, b.kinds, b.free ?? [], b.limits?.chats, b.limits?.compactCentralPct, b.limits?.compactOtherPct])
 /** 서버 값을 이 맥 설정에 그대로 적는 바꾸기 몸 (없는 칸은 null로 지워 이 맥에만 남은 값이 없게) */
 export function mirrorBody(v: Shared): Record<string, unknown> {
   return {
     review: v.review,
     limits: { chats: v.limits?.chats ?? null, compactCentralPct: v.limits?.compactCentralPct ?? null, compactOtherPct: v.limits?.compactOtherPct ?? null },
     per: Object.fromEntries(AGENT_PREF_KINDS.map((k) => [k, { trust: v.per[k].trust, role: v.per[k].role, auto: v.per[k].auto ?? null }])),
+    free: Object.fromEntries(CHAT_ENVS.map((e) => [e, !!v.free?.includes(e)])),
     kinds: Object.fromEntries(KIND_ROWS.map((r) => [r, { trust: v.kinds[r].trust ?? null, model: v.kinds[r].model ?? null, effort: v.kinds[r].effort ?? null }])),
   }
 }

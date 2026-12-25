@@ -179,3 +179,28 @@ describe('종류에서 온 노력은 그 모델이 받는 것으로', () => {
     expect(startOf({ ...BODY.app, effort: 'max' }, 'app', s, efforts).effort).toBe('max')
   })
 })
+
+describe('「묻지 않게 바꾸기」를 누른 환경 (명세 138 PR 3)', () => {
+  const narrow = normalizeAgentSettings({ per: { 'claude-code': { trust: 'ask' } }, kinds: { base: { trust: 'ask' }, app: { trust: 'read' } } })
+  const freed = normalizeAgentSettings({ free: { project: true } }, narrow)
+  it('누르기 전에는 옛 값으로 시작한다', () => {
+    expect(startOf(BODY.project, 'project', narrow)).toMatchObject({ write: 'notes', mode: 'ask', modeBy: 'kind' })
+    expect(startOf(BODY.app, 'app', narrow)).toMatchObject({ write: 'read', modeBy: 'kind' })
+  })
+  it('누른 환경의 새 대화는 맡기기로 시작하고, 다른 환경은 옛 값 그대로다', () => {
+    for (const k of ['project', 'sub', 'record'] as const) expect(startOf(BODY[k], k, freed), k).toMatchObject({ write: 'notes', mode: 'auto', modeBy: 'kind' })
+    expect(startOf(BODY.app, 'app', freed)).toMatchObject({ write: 'read', modeBy: 'kind' })
+    expect(startOf(BODY.feedback, 'feedback', freed)).toMatchObject({ write: 'notes', mode: 'ask' })
+    // 앱 개발의 하위 대화는 앱 개발 환경이다
+    expect(startOf({ ...BODY.sub, rid: '_app' }, 'sub', freed)).toMatchObject({ mode: 'ask' })
+  })
+  it('눌러도 그대로인 것: 중앙 · 피드백 검수 · 기록의 질문은 읽기만, Codex는 상한, 직접 고른 것은 고른 대로', () => {
+    const all = normalizeAgentSettings({ free: { project: true, app: true } }, narrow)
+    expect(startOf(BODY.central, 'central', all)).toMatchObject({ write: 'read', mode: 'edit' })
+    expect(startOf(BODY.screen, 'screen', all)).toMatchObject({ write: 'read' })
+    expect(startOf({ ...BODY.record, write: 'read' }, 'record', all)).toMatchObject({ write: 'read' })
+    expect(startOf(codex(BODY.project), 'project', all)).toMatchObject({ mode: 'ask' })
+    expect(startOf({ ...BODY.project, mode: 'plan' }, 'project', all)).toMatchObject({ mode: 'plan', modeBy: 'pick' })
+    expect(startOf({ ...BODY.project, write: 'read' }, 'project', all)).toMatchObject({ write: 'read', modeBy: 'pick' })
+  })
+})
