@@ -196,7 +196,7 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
   let fb: string
   let chats: CentralChats
   const prompts: string[] = []
-  let ci: { done: boolean; ok: boolean; log?: string; link: string } = { done: false, ok: false, link: 'r1' }
+  let ci: { done: boolean; ok: boolean; log?: string; link: string; conflict?: true } = { done: false, ok: false, link: 'r1' }
   const merged: string[] = []
   let inApp: boolean | undefined
   let conflicted = false
@@ -219,7 +219,7 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
       ...base,
       async checks(dir, branch) {
         const r = await base.checks(dir, branch)
-        return { ...r, done: ci.done, ok: ci.ok, checks: [{ name: 'check', state: ci.done ? (ci.ok ? 'SUCCESS' : 'FAILURE') : 'IN_PROGRESS', link: ci.link }], ...(ci.log ? { log: ci.log } : {}) }
+        return { ...r, done: ci.done, ok: ci.ok, checks: [{ name: 'check', state: ci.done ? (ci.ok ? 'SUCCESS' : 'FAILURE') : 'IN_PROGRESS', link: ci.link }], ...(ci.log ? { log: ci.log } : {}), ...(ci.conflict && { conflict: true as const }) }
       },
       async merge(_dir, branch) { merged.push(branch); return { number: 234, sha: 'abc1234def' } },
       async conflicted() { return conflicted },
@@ -393,6 +393,19 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     expect(prompts.at(-1)).not.toContain('답만 한다')
     expect(prompts.at(-1)).toContain('origin/main')
     expect(stored.merged).toBeUndefined()
+    // 12/25 피드백 「처리 기록」: 합친 PR은 지우지 않고 남겨, 새 PR 없이 적는 처리 기록이 그 PR을 쓴다
+    expect(stored).toMatchObject({ lastMerged: { pr: { number: 91 }, sha: 'abc' } })
+    expect(stored.pr).toBeUndefined()
+    // after는 PR이 없다고 거절하지 않고 그 PR의 CI 그림을 찾는다 (예제에는 그림이 없어 그림을 받지 못했다고 거절)
+    await expect(chats.feedbackAnswer(made.id, { state: '반영', note: '수정 완료 (#91)', after: 'sidebar' })).rejects.toThrow(/sidebar/)
+    // 반영의 commit과 app(✓)도 그 PR로 (합친 커밋이 도는 앱에 있을 때)
+    await chats.feedbackAnswer(made.id, { state: '반영', note: '수정 완료 (#91)', done_when: [{ text: '보인다.', pr: true }] })
+    expect(statusOf(fb)[made.feedback!]).toMatchObject({ state: '반영', commit: '#91' })
+    const was = inApp
+    inApp = true
+    await chats.feedbackAnswer(made.id, { done_when: [{ text: '보인다.', pr: true, app: true }] })
+    expect(statusOf(fb)[made.feedback!]!.done_when).toEqual([{ text: '보인다.', pr: true, app: expect.any(String) }])
+    inApp = was
     settings = { ...settings, feedback: 'manual' }
   })
 
@@ -484,6 +497,46 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     await chats.tickFeedback()
     expect(chats.get(id)).toMatchObject({ merged: 'fff0003', shipped: true, archived: true, updated: at })
     userMerged = undefined
+  })
+  // 12/25 피드백 「파일 잠금」: 일하는 중인 대화는 합침을 보지 않아, 합친 뒤에도 그 PR이 고친 파일을 계속 잡았다
+  it('일하는 중인 앱 고치기 대화도 사용자가 합친 PR을 알아채 merged를 적고, 반영됨 · 보관은 차례가 끝난 뒤에 한다', async () => {
+    const id = chats.create({ rid: '_app', text: '단추가 잘린다' }).id
+    await idle(id)
+    await chats.appSubmit(id, { title: '단추', body: '' })
+    const stored = (chats as unknown as { chats: Map<string, { state: string }> }).chats.get(id)!
+    stored.state = 'running'
+    inApp = true
+    userMerged = 'fff0010'
+    await chats.tickFeedback()
+    expect(chats.get(id)).toMatchObject({ merged: 'fff0010', archived: false })
+    expect(chats.get(id).shipped).toBeFalsy()
+    stored.state = 'idle'
+    await chats.tickFeedback()
+    expect(chats.get(id)).toMatchObject({ merged: 'fff0010', shipped: true, archived: true })
+    userMerged = undefined
+  })
+
+  // 12/25 피드백 「app_checks」: main과 부딪혀 시험 CI가 시작하지 않은 PR은 CI 실패로 세지 않고 main을 받아 풀라고 보낸다
+  it('app_checks가 main과 부딪힘(conflict)을 알리면 CI 실패 글이 아니라 main을 받아 풀라는 글을 한 번 보낸다', async () => {
+    settings = { ...settings, merge: 'green' }
+    addFeedbackComment(fb, REWORK, '부딪힘 확인')
+    const id = chats.handOff(REWORK).id
+    await idle(id)
+    await chats.appSubmit(id, { title: '목차 3', body: '' })
+    ci = { done: true, ok: false, link: 'r9', conflict: true, log: 'conflicts with main' }
+    const before = merged.length
+    await chats.tickFeedback()
+    await idle(id)
+    expect(prompts.at(-1)).toContain('git merge origin/main')
+    expect(prompts.at(-1)).not.toContain('CI가 실패')
+    expect((chats as unknown as { chats: Map<string, { ciRetries?: number }> }).chats.get(id)!.ciRetries ?? 0).toBe(0)
+    const n = prompts.length
+    await chats.tickFeedback()
+    await idle(id)
+    expect(prompts.length).toBe(n)
+    expect(merged).toHaveLength(before)
+    ci = { done: false, ok: false, link: 'r1' }
+    settings = { ...settings, merge: 'never' }
   })
 })
 

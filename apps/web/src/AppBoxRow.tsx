@@ -4,6 +4,7 @@ import type { AgentSettings } from '@rw/core/contract/settings'
 import { useEffect, useState } from 'react'
 import { askConfirm } from './askText'
 import { appBoxApi, type AppBoxView } from './api/appBox'
+import { isChrome, relinkHere, windowMayStayOut, type RelinkHow } from './api/http'
 import { t } from './i18n'
 import { Button } from './parts/Button'
 import { SetRow } from './parts/SetRow'
@@ -12,17 +13,20 @@ const POLL_MS = 2000
 /** 이만큼 기다려도 켜지지 않으면 풀 길을 보인다 (서버의 late와 같은 2분. 앱이 답하지 못할 때는 화면이 센다) */
 const LATE_MS = 2 * 60_000
 
-/** 누르면 묻는 글 */
-export function boxConfirm(): { lead: string; hint: string } {
+/** 누르면 묻는 글. stayOut: 맥 앱 창이 다시 열어도 이어지지 않을 수 있는가 (null = 맥 앱 창이 아님, api/http.ts windowMayStayOut) */
+export function boxConfirm(stayOut: boolean | null = null): { lead: string; hint: string } {
+  const mac = stayOut === null ? ''
+    : stayOut ? t('지금 쓰는 맥 앱 창은 켜면 연결이 끊깁니다. 2026-12-22 전에 만든 옛 앱이면 다시 열어도 연결되지 않습니다. 그때는 취소하고, 앱 폴더에서 pnpm desktop:build로 앱을 새로 만들거나 pnpm app:open:chrome으로 크롬에서 열어 켜세요. ', 'Turning this on disconnects this Mac app window. If the app was built before 2026-12-22, it does not reconnect even after you open it again. In that case cancel, then rebuild the app with pnpm desktop:build in the app folder, or open the app in Chrome with pnpm app:open:chrome and turn it on there. ')
+      : t('지금 쓰는 맥 앱 창은 켜면 연결이 끊깁니다. 앱을 종료하고(⌘Q) 다시 열면 연결됩니다. ', 'Turning this on disconnects this Mac app window. Quit the app (⌘Q) and open it again to reconnect. ')
   return {
     lead: t('앱이 다시 시작합니다.', 'The app restarts.'),
-    hint: t('이 컴퓨터의 브라우저는 앱이 다시 열어 잇습니다. 지금과 다른 브라우저가 열릴 수 있습니다. 폰과 다른 기기는 설정 › 폰에서 보기의 QR로 한 번씩 다시 이어야 합니다.', 'The app reopens the browser on this computer to link it. A different browser may open. Link each phone and other device once more with the QR code in Settings › On your phone.'),
+    hint: mac + t('이 컴퓨터의 브라우저는 앱이 다시 열어 잇습니다. 지금과 다른 브라우저가 열릴 수 있습니다. 폰과 다른 기기는 설정 › 폰에서 보기의 QR로 한 번씩 다시 이어야 합니다.', 'The app reopens the browser on this computer to link it. A different browser may open. Link each phone and other device once more with the QR code in Settings › On your phone.'),
   }
 }
 
 /** 켤 수 있거나 켜는 중인 줄의 설명 */
-export function boxDesc(view: AppBoxView | null, wait: 'wait' | 'unlinked' | null, late: boolean): string {
-  if (wait === 'unlinked') return t('앱이 켜졌습니다. 이 창이 자동으로 이어지지 않으면 닫고 앱 아이콘으로 열거나, 앱 폴더에서 pnpm app:open을 돌리세요.', 'The app is running. If this window does not link by itself, close it and open the app icon, or run pnpm app:open in the app folder.')
+export function boxDesc(view: AppBoxView | null, wait: 'wait' | 'unlinked' | null, late: boolean, how: () => RelinkHow = relinkHere): string {
+  if (wait === 'unlinked') { const h = how(); return [t('앱이 켜졌지만 이 창은 연결되지 않았습니다.', 'The app is running, but this window is not connected.'), h.text, h.commands.join(' · ')].filter(Boolean).join(' ') }
   if (wait && late) return t('2분이 넘도록 다시 켜지지 않았습니다. 앱이 도는 컴퓨터의 앱 폴더에서 pnpm service:restart로 다시 켜거나, pnpm app:box off로 격리를 끄세요.', 'The app has not restarted for over 2 minutes. In the app folder on the computer it runs on, restart it with pnpm service:restart or turn isolation off with pnpm app:box off.')
   if (wait) return t('앱을 다시 시작하는 중입니다…', 'Restarting the app…')
   if (view?.state === 'off' && view.chats > 0) return t(`대화 ${view.chats}개가 일하는 중이라 지금은 켤 수 없습니다. 켜면 앱이 다시 시작합니다.`, `${view.chats} ${view.chats === 1 ? 'conversation is' : 'conversations are'} working, so it cannot be turned on now. Turning it on restarts the app.`)
@@ -35,9 +39,6 @@ export function boxNext(got: AppBoxView | 'unlinked' | null): 'wait' | 'unlinked
   if (got === 'unlinked') return 'unlinked'
   return got.state === 'on' ? 'reload' : got.state === 'restarting' ? 'wait' : 'undone'
 }
-
-/** chrome: 크롬에서 눌렀으면 기본 브라우저가 달라도 크롬을 잇는다 */
-const isChrome = () => /\bChrome\//.test(navigator.userAgent) && !/\b(Edg|OPR)\//.test(navigator.userAgent)
 
 export function AppBoxRow({ s }: { s: AgentSettings }) {
   const [view, setView] = useState<AppBoxView | null>(null)
@@ -74,7 +75,8 @@ export function AppBoxRow({ s }: { s: AgentSettings }) {
     try {
       const now = await appBoxApi.view()
       setView(now)
-      if (now.state !== 'off' || now.chats > 0 || !await askConfirm({ title: t('앱 개발 대화의 격리 켜기', 'Turn on isolation for app development'), ...boxConfirm(), ok: t('격리 켜기', 'Turn on isolation') })) return
+      if (now.state !== 'off' || now.chats > 0 || !await askConfirm({ title: t('앱 개발 대화의 격리 켜기', 'Turn on isolation for app development'), ...boxConfirm(windowMayStayOut(window.__rwStandalone)), ok: t('격리 켜기', 'Turn on isolation') })) return
+      // 크롬에서 눌렀으면 기본 브라우저가 달라도 크롬을 잇는다
       setView(await appBoxApi.on({ chrome: isChrome() }))
       setLate(false)
       setWait('wait')
