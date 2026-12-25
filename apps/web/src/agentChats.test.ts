@@ -9,7 +9,7 @@ import { nextTrust, sideQuestion } from './ChatComposer'
 import { menuAt } from './parts/CaretMenu'
 import { trustOf } from './chatTrust'
 import { menuPlace } from './menuPlace'
-import { familyName, familyOf, modelFamilies, pickFamily, readyAgent } from './AgentPick'
+import { chatIsolated, familyName, familyOf, modelFamilies, pickFamily, readyAgent } from './AgentPick'
 
 describe('에이전트 입력란', () => {
   it('곁 질문은 /곁 · /btw 뒤의 글, 빈 질문 · 다른 명령은 아니다', () => {
@@ -40,6 +40,21 @@ describe('에이전트 입력란', () => {
     expect(nextTrust('auto', codex)).toBe('read')
     // 옛 값(편집 자동)으로 도는 대화: 메뉴 끝에 붙어 있고, 다음은 맡기기
     expect(nextTrust('edit', trustChoices({ isolated: true, claude: true, now: 'edit' }))).toBe('auto')
+  })
+  it('열린 대화의 격리: 세션을 연 적이 있으면 그때 적힌 값, 아직 없으면 새 대화와 같은 판정 (명세 138 PR 3 검토)', () => {
+    const on = { isolation: { ready: true, kinds: { central: 'on', project: 'on', sub: 'on', feedback: 'off', screen: 'off', app: 'off', record: 'on' } } } as unknown as Parameters<typeof chatIsolated>[1]
+    // 만든 직후 · 이 칸이 생기기 전의 대화: 그 종류의 격리가 켜진 Claude 대화는 셋만 보인다
+    expect(chatIsolated({ rid: 'p', agent: 'claude-code' }, on)).toBe(true)
+    expect(chatIsolated({ rid: 'p', agent: 'claude-code', record: { id: 'r' } }, on)).toBe(true)
+    expect(trustChoices({ isolated: chatIsolated({ rid: 'p', agent: 'claude-code' }, on), claude: true })).toEqual(['auto', 'plan', 'read'])
+    // 모르는 쪽은 「묻기」를 보인다: 격리가 꺼진 종류, Codex, 설정을 못 읽음, 서버가 따로 있어 어디서 도는지 모름
+    expect(chatIsolated({ rid: '_app', agent: 'claude-code' }, on)).toBeUndefined()
+    expect(chatIsolated({ rid: 'p', agent: 'codex' }, on)).toBeUndefined()
+    expect(chatIsolated({ rid: 'p', agent: 'claude-code' }, undefined)).toBeUndefined()
+    expect(chatIsolated({ rid: 'p', agent: 'claude-code' }, { ...on!, place: { server: 's' } })).toBeUndefined()
+    // 세션이 적은 값이 이긴다
+    expect(chatIsolated({ rid: 'p', agent: 'claude-code', isolated: false }, on)).toBeUndefined()
+    expect(chatIsolated({ rid: '_app', agent: 'claude-code', isolated: true }, on)).toBe(true)
   })
   it('모델 이름: 기본은 실제 모델을 붙이고, 버전마다 따로, 생각 깊이는 그 모델이 받는 것만', () => {
     const list = [

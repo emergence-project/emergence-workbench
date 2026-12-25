@@ -30,7 +30,7 @@ import { ForeignBar } from './AgentForeign'
 import { PermTable } from './AgentPermTable'
 import { AppFixHint, ProjectPick, RecentChats, rememberOtherApps } from './AgentProjectPick'
 import { ChatPlaceChip, useChatHere } from './ChatHere'
-import { accountRoleOf, useChatSettings, useNewChatAccount } from './AgentPick'
+import { accountRoleOf, chatIsolated, useAgentPrefs, useChatSettings, useNewChatAccount } from './AgentPick'
 import { isClaude } from './agentKind'
 import { isReviewCommand, ReviewPane, useReviewers } from './AgentReview'
 import { CENTRAL_PAGE, CentralLine, CentralStart, ChatListError } from './CentralChat'
@@ -106,6 +106,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   const [behind, setBehind] = useState(false)
   // 줄 선 까닭: 업데이트 기다림이 새 차례를 붙들고 있는지 (입력란 안내 글)
   const holding = useUpdateHolding()
+  const prefs = useAgentPrefs()
   // 고른 설정은 서버 답을 기다리지 않고 바로 보이고(over), 고친 순서대로 하나씩 보낸다 (⇧⇥를 빨리 눌러도 하나도 잃지 않게)
   const [over, setOver] = useState<Partial<Settings>>({})
   const saving = useRef({ chain: Promise.resolve(), n: 0 })
@@ -144,7 +145,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   }, [id, chat?.items, chat?.state, chat?.updated, chat?.rid, chat?.machine, !!onPane]) // eslint-disable-line react-hooks/exhaustive-deps -- 쓰는 중인 글(draft)만 바뀐 chat은 줄을 다시 그리지 않는다
   if (!chat) return <EmptyBox center>{error ? (error as Error).message : t('불러오는 중…', 'Loading…')}</EmptyBox>
   const live = isLive(chat.state)
-  const settings: Settings = { ...(chat.isolated && { isolated: true }), trust: trustOf(chat), model: chat.model, effort: chat.effort, agent: chat.agent, account: chat.account ?? 'default', accountBy: chat.accountBy ?? (chat.account ? 'pick' : 'kind'), accountRole: accountRoleOf(chat), ...(hasNoteSwitch(chat) && { noteTools: !!chat.noteTools }), ...(chat.rid !== APP_RID && autoCustom(chat) && !over.trust && { custom: true }), ...over }
+  const settings: Settings = { ...(chatIsolated(chat, prefs) && { isolated: true }), trust: trustOf(chat), model: chat.model, effort: chat.effort, agent: chat.agent, account: chat.account ?? 'default', accountBy: chat.accountBy ?? (chat.account ? 'pick' : 'kind'), accountRole: accountRoleOf(chat), ...(hasNoteSwitch(chat) && { noteTools: !!chat.noteTools }), ...(chat.rid !== APP_RID && autoCustom(chat) && !over.trust && { custom: true }), ...over }
   const change = (s: Partial<Settings>) => {
     // 계정은 서버가 정한 값이 온 뒤에 보인다 (「설정을 따름」이 어느 계정인지는 서버가 안다)
     const { account: _a, ...now } = s

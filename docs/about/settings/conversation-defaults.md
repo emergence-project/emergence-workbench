@@ -17,7 +17,9 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
 <!-- ko -->
 - 이 쪽은 새 대화의 권한 · 정하는 차례(그 대화에서 직접 고름 › 대화 종류 › 기본) · 대화 종류별 설정 · 중앙입니다. 모델 · 노력은 대화 종류마다 여기서 고릅니다(12/1).
 - **새 대화의 권한**(12/25, 명세 138): 새 대화는 「맡기기」로 시작하고, 대화의 입력란에서 「계획 먼저」 · 「읽기만」으로 바꿉니다. 격리가 없는 대화에서는 「묻기」도 고릅니다. 중앙 대화는 늘 읽기만 합니다. 종류마다 고르던 시작 권한은 없앴습니다.
-  - 저장된 옛 값이 「맡기기」보다 좁은 환경은 전처럼 시작합니다. 그 환경의 줄에 어느 종류가 무엇으로 시작하는지와 단추 「묻지 않게 바꾸기」가 보입니다. 누르면 그 환경의 새 대화가 「맡기기」로 시작하고 줄이 사라집니다. 누르기 전에는 아무것도 넓어지지 않습니다.
+  - 저장된 옛 값이 「맡기기」보다 좁은 환경은 전처럼 시작합니다. 그 환경의 줄에 어느 종류가 무엇으로 시작하는지와 단추 「묻지 않게 바꾸기」가 보입니다. 누르면 그 환경의 새 대화가 「맡기기」로 시작합니다. 누르기 전에는 아무것도 넓어지지 않습니다.
+  - 누른 환경의 줄에는 전에 고른 값과 단추 「전에 고른 대로 되돌리기」가 보입니다. 누르면 그 환경이 다시 옛 값으로 시작합니다. 옛 값이 「맡기기」보다 좁지 않은 환경에는 줄이 없습니다.
+  - 「서버와 맞춤」을 켠 맥의 서버가 옛 버전이면 「묻지 않게 바꾸기」가 저장되지 않습니다. 이때 화면이 서버의 앱을 업데이트하라고 알립니다.
   - 옛 값은 지우지 않습니다. 누른 환경만 따로 적어, 앞 버전의 앱으로 돌아가면 옛 값 그대로 읽힙니다. 에이전트는 이 단추를 누르지 못합니다.
   - 눌러도 그대로인 것: 중앙 · 피드백 검수 · 기록의 질문은 읽기만 하고, Codex · Gemini는 그 에이전트의 상한을 넘지 않습니다.
 - 맨 위 **새 대화의 기본 에이전트**(12/12)에서 Claude · Codex · Gemini 가운데 깔리고 로그인한 것 하나를 고릅니다. 고른 에이전트의 로고가 목록 앞에 붙습니다. 이 컴퓨터의 값입니다.
@@ -91,7 +93,9 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
 <!-- en -->
 - This page has Permission of new conversations, Which value wins (picked in that conversation › conversation kind › default), Settings per conversation kind, and Central. Model and effort are chosen here per conversation kind (12/1).
 - **Permission of new conversations** (12/25, spec 138): a new conversation starts at Delegate, and the user changes it to Plan first or Read only in the conversation's input box. A conversation that is not isolated also offers Ask. The central conversation always reads only. The starting permission per conversation kind is gone.
-  - An environment whose earlier saved value is narrower than Delegate starts as before. Its row says which kinds start at what and has a button, "Stop asking". Pressing it makes new conversations of that environment start at Delegate and removes the row. Nothing gets wider before the user presses it.
+  - An environment whose earlier saved value is narrower than Delegate starts as before. Its row says which kinds start at what and has a button, "Stop asking". Pressing it makes new conversations of that environment start at Delegate. Nothing gets wider before the user presses it.
+  - The row of an environment where the user pressed it shows the values chosen before and a button, "Start as chosen before". Pressing it makes that environment start at the earlier values again. An environment whose earlier values are not narrower than Delegate has no row.
+  - When the server of a Mac with Match the server on runs an earlier version, "Stop asking" is not saved. The page then tells the user to update the app on the server.
   - Earlier values are not erased. Only the environments the user pressed are recorded separately, so an earlier version of the app reads the earlier values as they were. An agent cannot press this button.
   - What stays the same after pressing: Central, Feedback screening and record questions read only, and Codex and Gemini never go past their limit.
 - **Default agent for new conversations** at the top (12/12) picks one of Claude, Codex and Gemini that is installed and signed in. The picked agent's logo sits before the list. It is this computer's value.

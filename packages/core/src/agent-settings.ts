@@ -350,6 +350,19 @@ export function narrowStarts(s: Pick<AgentSettings, 'kinds' | 'per' | 'free'>): 
   return { project: of(['project', 'sub', 'record'], ''), app: of(['app', 'sub', 'feedback'], KIND_RIDS.app) }
 }
 
+/**
+ * 허락 카드 아래의 한 줄이 그 대화에서 하는 일 (명세 138 PR 3 검토): 'free' = 눌러서 그 환경을 푼다, 'settings' = 풀지 않고 대화 기본 설정으로 보낸다, 없음 = 줄이 없다.
+ * 줄은 이 대화의 종류가 「맡기기」보다 좁게 시작할 때만 보인다(같은 환경의 다른 종류만 좁으면 보이지 않는다).
+ * 카드의 줄에는 어느 종류가 바뀌는지 보이지 않으므로, 그 환경에 종류마다 따로 고른 좁은 값(kinds의 그 줄 trust)이 있으면 카드에서 풀지 않는다:
+ * 이 PR 전의 같은 줄도 기본 줄만 바꾸고 따로 고른 줄은 그대로 두었다. 그런 환경은 종류와 옛 값을 적어 보이는 설정 화면의 「묻지 않게 바꾸기」로 푼다
+ */
+export function cardFree(s: Pick<AgentSettings, 'kinds' | 'per' | 'free'>, kind: ConvKind, rid: string): 'free' | 'settings' | undefined {
+  const env = kindEnv(kind, rid)
+  if (env === undefined || env === 'central' || kind === 'screen') return undefined
+  if (kindStart(s, kind, 'claude-code', rid).trust === 'auto') return undefined
+  return narrowStarts(s)[env].some((x) => s.kinds[x.kind]?.trust !== undefined) ? 'settings' : 'free'
+}
+
 /** 바꾼 칸만 와도 된다 (예: { codex: { role: 'review' } }). 계획은 Claude만, 검토는 Codex만, Claude는 쓰기만. auto: null이면 권한 이름의 기본값으로 */
 function normalizePrefs(raw: unknown, base: Record<AgentPrefKind, AgentPref>): Record<AgentPrefKind, AgentPref> {
   const src = rec(raw)

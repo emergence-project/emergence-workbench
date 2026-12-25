@@ -23,9 +23,10 @@ export function AgentConversationPage({ onSaved }: { onSaved(message: string): v
   const prefs = useAgentPrefs()
   const client = useQueryClient()
   const [err, setErr] = useState<string | null>(null)
-  const save = (patch: AgentSettingsBody) => {
+  // 저장된 값을 돌려준다 (실패하면 없음): 「새 대화의 권한」이 보낸 것이 그대로 적혔는지 본다
+  const save = (patch: AgentSettingsBody): Promise<AgentSettings | undefined> => {
     setErr(null)
-    api.saveAgentSettings(patch).then((v: AgentSettings) => { client.setQueryData(qk.agentSettings, v); noteNarrowed(v, onSaved) }).catch((e: Error) => setErr(e.message))
+    return api.saveAgentSettings(patch).then((v: AgentSettings) => { client.setQueryData(qk.agentSettings, v); noteNarrowed(v, onSaved); return v }).catch((e: Error) => { setErr(e.message); return undefined })
   }
   return (<>
     {prefs && <DefaultAgent s={prefs} save={save} />}

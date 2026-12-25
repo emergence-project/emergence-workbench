@@ -145,6 +145,15 @@ export function startIsolated(s: Pick<AgentSettings, 'isolation' | 'place'> | un
   if (!s?.isolation || !isClaude(agent) || (here && !!s.place)) return undefined
   return s.isolation.ready && s.isolation.kinds[kind] === 'on' ? true : undefined
 }
+/**
+ * 열린 대화가 OS 격리 안에서 도는 것을 아는가: 세션을 연 적이 있으면 그때 적힌 값(chat.isolated)이고,
+ * 아직 없으면(만든 직후, 이 칸이 생기기 전에 만든 대화) 새 대화와 같은 판정을 쓴다. 메뉴가 넷으로 보이다가 한 번 돈 뒤 셋으로 줄지 않게.
+ * 어디서 도는지 모르면(서버가 따로 있음) 모르는 것으로 본다: 입력란은 「묻기」도 보인다
+ */
+export function chatIsolated(chat: KindChat & { agent: string; isolated?: boolean }, s: Pick<AgentSettings, 'isolation' | 'place'> | undefined): true | undefined {
+  if (chat.isolated !== undefined) return chat.isolated || undefined
+  return startIsolated(s, convKindOf(chat), chat.agent, true)
+}
 /** 새 대화에서 사용자가 손댄 칸 (12/1): 이것만 보낸다 */
 export type Picked = Partial<Pick<Settings, 'trust' | 'model' | 'effort'>>
 /**

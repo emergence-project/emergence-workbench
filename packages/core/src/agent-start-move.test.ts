@@ -2,7 +2,7 @@
 // 「전」은 이 PR 전의 kindStart를 그대로 옮겨 둔 oldStart다 (고치지 않는다). 「뒤」는 같은 설정 파일을 지금 코드로 읽은 값이다.
 import { describe, expect, it } from 'vitest'
 import { CONV_KINDS, KIND_RIDS, type ConvKind } from './agent-kinds.js'
-import { AGENT_TRUSTS, kindEnv, kindStart, narrowest, narrowStarts, normalizeAgentSettings, permOf, trustChoices, trustOfPerm, type AgentSettings, type AgentTrust, type StartPerm } from './agent-settings.js'
+import { AGENT_TRUSTS, agentSettingsAtInstall, cardFree, kindEnv, kindStart, narrowest, narrowStarts, normalizeAgentSettings, permOf, trustChoices, trustOfPerm, type AgentSettings, type AgentTrust, type StartPerm } from './agent-settings.js'
 import { presetAuto, type ChatAutoValues } from './chat-auto.js'
 
 /** 이 PR 전의 시작 권한 (main 5b6e9dd9의 kindStart에서 권한만) */
@@ -131,5 +131,50 @@ describe('대화에서 고르는 권한 (명세 138 Q2)', () => {
   })
   it('메뉴의 값은 저장 값 그대로다 (권한 한 벌로 바뀐다)', () => {
     for (const t of trustChoices({ claude: true })) expect(trustOfPerm(permOf(t))).toBe(t)
+  })
+})
+
+describe('허락 카드의 한 줄이 푸는 범위 (main과 같게: 종류마다 따로 고른 값은 카드에서 풀지 않는다)', () => {
+  const app = KIND_RIDS.app
+  it('기본 줄만 좁으면 카드에서 그 환경을 푼다 (새 설치의 처음 값도)', () => {
+    const base = normalizeAgentSettings({ per: { 'claude-code': { trust: 'ask' } } })
+    expect(cardFree(base, 'project', 'p')).toBe('free')
+    expect(cardFree(base, 'app', app)).toBe('free')
+    const fresh = agentSettingsAtInstall({}, true)
+    expect(cardFree(fresh, 'project', 'p')).toBe('free')
+    expect(cardFree(fresh, 'record', 'p')).toBe('free')
+    // 새 설치의 앱 개발은 이미 맡기기로 시작한다: 줄이 없다
+    expect(cardFree(fresh, 'app', app)).toBeUndefined()
+  })
+  it('그 환경에 종류마다 따로 고른 좁은 값이 있으면 카드에서 풀지 않고 설정으로 보낸다', () => {
+    const s = normalizeAgentSettings({ per: { 'claude-code': { trust: 'ask' } }, kinds: { base: { trust: 'ask' }, feedback: { trust: 'read' } } })
+    expect(cardFree(s, 'app', app)).toBe('settings')
+    expect(cardFree(s, 'feedback', app)).toBe('settings')
+    // 프로젝트 환경에는 따로 고른 값이 없다
+    expect(cardFree(s, 'project', 'p')).toBe('free')
+    const rec = normalizeAgentSettings({ kinds: { base: { trust: 'ask' }, record: { trust: 'read' } } })
+    expect(cardFree(rec, 'project', 'p')).toBe('settings')
+  })
+  it('이 대화의 종류가 이미 맡기기로 시작하면 줄이 없다 (같은 환경의 다른 종류만 좁을 때)', () => {
+    const s = normalizeAgentSettings({ kinds: { base: { trust: 'auto' }, record: { trust: 'read' } } })
+    expect(cardFree(s, 'project', 'p')).toBeUndefined()
+    expect(cardFree(s, 'sub', 'p')).toBeUndefined()
+    expect(cardFree(s, 'record', 'p')).toBe('settings')
+  })
+  it('푼 환경 · 중앙 · 피드백 검수에는 줄이 없다', () => {
+    const s = normalizeAgentSettings({ free: { project: true }, kinds: { base: { trust: 'ask' } } })
+    expect(cardFree(s, 'project', 'p')).toBeUndefined()
+    expect(cardFree(s, 'central', KIND_RIDS.central)).toBeUndefined()
+    expect(cardFree(s, 'screen', app)).toBeUndefined()
+  })
+  it("'free'가 나오는 설정에서는 그 환경에 따로 고른 좁은 값이 하나도 없다 (옛 값의 조합)", () => {
+    const ROWS: (AgentTrust | undefined)[] = [undefined, ...AGENT_TRUSTS]
+    for (const base of AGENT_TRUSTS) for (const project of ROWS) for (const sub of ROWS) for (const record of ROWS) {
+      const s = normalizeAgentSettings({ kinds: { base: { trust: base }, project: { trust: project }, sub: { trust: sub }, record: { trust: record } } })
+      for (const kind of ['project', 'sub', 'record'] as const) {
+        if (cardFree(s, kind, 'p') !== 'free') continue
+        for (const k of ['project', 'sub', 'record'] as const) expect(s.kinds[k].trust === undefined || s.kinds[k].trust === 'auto').toBe(true)
+      }
+    }
   })
 })
