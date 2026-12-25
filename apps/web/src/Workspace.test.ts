@@ -3,7 +3,8 @@ import fs from 'node:fs'
 import { AutosaveGroup } from './autosave'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Workspace, closeWorkspaceTab, fileTabDirs, homeShown, leaveHome, moveTab, applyWorkspaceOpenRequest, changeLayout, hasVisibleManuscriptEditor, manuscriptPdfTab, openRoute, pairRoutePdf, restoreLayout, retargetNoteTabs, routePdf, showBeside, tabKey, toggleSplit, workspaceVisibility, type Layout, type Tab } from './Workspace'
+import { Workspace, closeWorkspaceTab, fileTabDirs, homeShown, leaveHome, moveTab, applyWorkspaceOpenRequest, hasVisibleManuscriptEditor, manuscriptPdfTab, openRoute, pairRoutePdf, retargetNoteTabs, routePdf, showBeside, tabKey, toggleSplit, workspaceVisibility, type Layout, type Tab } from './Workspace'
+import { changeLayout, restoreLayout } from './workspaceLayout'
 import type { ManuscriptInfo } from './api'
 
 const layout = (): Layout => ({

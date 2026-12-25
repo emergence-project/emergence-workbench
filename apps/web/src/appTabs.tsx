@@ -29,7 +29,8 @@ import type { ProfilePatch } from './ProjectProfileFields'
 import type { useProjectData } from './projectData'
 import type { Route } from './router'
 import type { useScreenLayout } from './useScreenLayout'
-import { hasVisibleManuscriptEditor, manuscriptPdfTab, showBeside, tabKey, type Tab, type TabRenderContext, type useLayout } from './Workspace'
+import { hasVisibleManuscriptEditor, manuscriptPdfTab, showBeside, tabKey, type Tab, type TabRenderContext } from './Workspace'
+import type { useLayout } from './workspaceLayout'
 
 /** 탭이 쓰는 App의 자료와 동작 */
 export interface AppTabDeps extends Pick<ReturnType<typeof useProjectData>, 'library' | 'libraryChanged' | 'manuscripts' | 'topics' | 'notes' | 'notesChanged'> {

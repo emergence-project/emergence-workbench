@@ -201,12 +201,3 @@ export function goNewTab(r: Route): void {
   setNewTabIntent(true)
   go(r)
 }
-
-/** 폰 폭에서 보는 배치: 오른쪽 사이드바의 열림(phoneCtx)만 따로 둔다. 폰이 닫은 것이 넓은 창에 열어 둔 것을 지우지 않는다 (phoneLayout.ts useStoredFlag와 같은 규칙) */
-export const onPhone = (l: Layout, phoneCtx: boolean): Layout => (l.ctx === phoneCtx ? l : { ...l, ctx: phoneCtx })
-/** 배치를 바꾼 결과. phone이면 오른쪽 사이드바의 열림은 phoneCtx에만 남고 layout.ctx(기억하는 값)는 그대로다 */
-export function changeLayout<S extends { layout: Layout; phoneCtx: boolean }>(s: S, f: (l: Layout) => Layout, phone: boolean): S {
-  const seen = phone ? onPhone(s.layout, s.phoneCtx) : s.layout, next = f(seen)
-  if (next === seen) return s
-  return phone ? { ...s, layout: { ...next, ctx: s.layout.ctx }, phoneCtx: next.ctx } : { ...s, layout: next }
-}
