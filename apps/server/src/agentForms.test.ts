@@ -142,6 +142,7 @@ describe('피할 칸 이름을 쓰지 않는다 (명세 133 C37)', () => {
     'apps/server/src/agentSample.ts 범위': '예제 질문 카드의 제목이다 (계산할 차수의 범위)',
     'apps/web/src/AgentReview.tsx 볼 것': '검토 에이전트가 적는 줄의 등급이다 (고칠 것 · 볼 것)',
     'apps/web/src/FeedbackMockups.tsx 처리': '글의 종류 태그다',
+    'apps/web/src/appdocs/Course.tsx 판단': '명세의 「판단」 칸에 적힌 `판단:` 줄을 그대로 보인다 (명세 133의 7)',
     'apps/web/src/feedbackTags.ts 처리': '글의 종류 태그다',
     'apps/web/src/ResearchTables.tsx 대상': '읽을 사람을 적는 표의 칸이다',
     'apps/web/src/aboutFigures.tsx 대상': '예시 표의 열이다',

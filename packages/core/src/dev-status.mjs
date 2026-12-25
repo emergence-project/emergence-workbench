@@ -2,9 +2,10 @@
  * 개발 현황 (명세 133): 에이전트가 앱 개발을 시작할 때 읽는 글이자 앱 문서의 「개발 현황」 화면. 앱 서버와 `pnpm agent:dev-status`가 이 함수 하나로 만든다.
  * PR 없는 일과 부딪히는 파일(명세 135)은 apps/server/src/devWork.mjs가 git으로 찾아 work로 준다.
  * 모으는 것(git · gh · 대화)은 부르는 쪽이 하고, 여기서는 받은 것으로 갈래와 줄을 만든다. 앱이 꺼져 있으면 chats만 없다.
- * 스크립트가 설치 없이 돌아야 해서 .mjs로 두고 spec-doc.mjs만 import한다. 타입은 dev-status.d.mts.
+ * 스크립트가 설치 없이 돌아야 해서 .mjs로 두고 spec-doc.mjs와 spec-progress.mjs만 import한다. 타입은 dev-status.d.mts.
  */
 import { questionLines, sameSpec, specFrontMatter, specLinkOf } from './spec-doc.mjs'
+import { branchAsks } from './spec-progress.mjs'
 
 /** 손으로 적는 할 일은 이 파일 하나다. 명세가 없는 일만 적는다 */
 export const TODO_FILE = '.agents/todo.md'
@@ -235,6 +236,8 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
   const questions = [
     // 일이 멈춘 물음이 먼저: 대화가 남긴 것, 진행 중인 명세의 것, 할 일의 것, 나머지. 승인한 명세의 「내가 읽을 것」 물음(번호 없음)은 승인할 때 답한 것이다
     ...specs.flatMap((s) => specAsks(s.spec).map(({ id, q }) => ({ first: s.spec.state === '진행 중', q: ask(id, q, source(s), doc(s)) }))),
+    // 맡은 대화가 물었지만 아직 합치지 않은 물음: 구현이 멈춰 있어 먼저다
+    ...specs.flatMap((s) => branchAsks(s.spec, s.branches ?? []).map(({ id, q, from }) => ({ first: true, q: { ...ask(id, q, source(s), doc(s)), from } }))),
     ...todoAsks(todos).map(({ id, item, q }) => ({ first: todos.next.includes(item), q: ask(id, q, w(`할 일 · ${item.title}`, `to-do · ${item.title}`), { kind: 'todo', id: item.id }) })),
   ].sort((a, b) => Number(b.first) - Number(a.first)).map((x) => x.q)
   const chatAsks = (chats ?? []).filter((c) => c.question).map((c) => ({ title: cut(c.question.replace(/\s+/g, ' ').trim(), 160), area: [], sub: w(`대화 「${cut(c.title, 40)}」 · 일이 멈춰 있음`, `chat "${cut(c.title, 40)}" · stopped until you answer`), to: { kind: 'chat', id: c.id } }))

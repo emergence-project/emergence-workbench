@@ -24,6 +24,7 @@ import { go, href } from '../router'
 import { AreaTags, ConditionBar, Fold, LockMark, Sec, sourceName, SourceLink, StateTags, useChats } from './docParts'
 import { AgentLine, AgentLines, claimsOn, DocTalkButton, TakeButton, useAppChats, useDocAgent, useSpecClaims } from './claims'
 import { CheckList, DoneCheck, evidenceLinks } from './CheckList'
+import { Course } from './Course'
 import { canReopen, Reopen } from './Reopen'
 import { DocEdit } from './DocEdit'
 import { FileMenu } from './DocsSide'
@@ -73,6 +74,7 @@ export function DocView({ model, path, from, rightOpen, onSaved }: { model: Docs
   const way = model.way(path, row?.spec), canEdit = !!way && way.way !== 'read', saved = writeOn(from ? model.writes.filter((w) => w.from === from) : model.writes, path), said = from ? undefined : checkOn(model.checks, path, 'words')
   const opts = useMemo<RenderOptions>(() => ({ href: docLinks(model, path), image: () => undefined }), [model, path])
   const text0 = file.data?.text ?? null, hash = file.data?.hash ?? null
+  const course = from ? null : model.course(path)
   const show = (c: Compare) => { setMode('read'); setCompare(c) }
   const edit = () => {
     if (from) { flash(t('에이전트가 쓰고 있는 초안입니다. 그 대화에서 고쳐 달라고 말해 주세요', 'An agent is writing this draft. Ask for the change in that conversation')); return }
@@ -106,7 +108,7 @@ export function DocView({ model, path, from, rightOpen, onSaved }: { model: Docs
           {compare ? <article className="page-body about" data-ui="바뀐 곳 화면"><p className="h-sub">{compare.note}</p><Changes from={compare.from} to={compare.to} /><Button sm data-ui="닫기" onClick={() => setCompare(null)}>{t('글로 돌아가기', 'Back to the doc')}</Button></article>
             : file.isPending ? <article className="page-body"><Reading /></article>
             : file.isError ? <article className="page-body"><EmptyBox data-ui="읽지 못함"><p>{t('글을 읽지 못했습니다', 'Could not read the doc')}: {file.error.message}</p><TextButton onClick={() => void file.refetch()}>{t('다시 시도', 'Try again')}</TextButton></EmptyBox></article>
-            : text ? <Body model={model} path={path} title={title} body={text.body} from={from} row={row} risk={model.risk(path, from)} held={held} chats={chats} />
+            : text ? <Body model={model} path={path} title={title} body={text.body} from={from} row={row} risk={model.risk(path, from)} held={held} chats={chats} course={course && row?.spec && <Course model={model} path={path} spec={row.spec} course={course} held={held} repo={repoFor(model, held, chats)} file={{ text: text0, hash }} onCompare={show} />} />
             : file.data.text === null ? <article className="page-body"><Empty>{t('글이 아니거나 너무 큰 파일이라 미리 보지 않습니다', 'Not text, or too large to preview')}</Empty></article>
             : <CodeView path={path} text={file.data.text} />}
         </div>
@@ -143,7 +145,7 @@ export function conditionItem(spec: SpecDoc | null | undefined): RenderOptions['
 const repoFor = (model: DocsModel, held: SpecClaim[], chats: ChatRow[] | undefined) =>
   [chats?.find((x) => x.pr)?.pr?.url, held[0]?.url, model.sources.find((x) => x.url)?.url, model.writes.find((w) => w.pr)?.pr?.url].map((url) => repoOfPr(url ?? undefined)).find(Boolean)
 
-function Body({ model, path, from, title, body, row, risk, held, chats }: { from: string | undefined; risk: string[]; held: SpecClaim[]; model: DocsModel; path: string; title: string; body: string; row: SpecRow | undefined; chats: ChatRow[] | undefined }) {
+function Body({ model, path, from, title, body, row, risk, held, chats, course }: { course: ReactNode; from: string | undefined; risk: string[]; held: SpecClaim[]; model: DocsModel; path: string; title: string; body: string; row: SpecRow | undefined; chats: ChatRow[] | undefined }) {
   const spec = row?.spec, opts = useMemo<RenderOptions>(() => ({ href: docLinks(model, path), image: () => undefined, item: conditionItem(spec) }), [model, path, spec])
   const repo = repoFor(model, held, chats)
   const { own, rest } = useMemo(() => (spec ? splitOwn(withoutRepeats(body)) : { own: null, rest: body }), [spec, body])
@@ -157,6 +159,7 @@ function Body({ model, path, from, title, body, row, risk, held, chats }: { from
       {spec && <CheckList model={model} path={path} spec={spec} from={from} />}
       <DoneCheck model={model} path={path} row={row} from={from} />
       {row && canReopen(model, row, from) && <Reopen path={path} row={row} />}
+      {course}
       {own !== null && spec ? <OwnFirst key={path} own={own} rest={linked} chars={rest.length} spec={spec} risk={risk} opts={opts} recheck={<Recheck model={model} path={path} from={from} row={row} />} /> : <ObsidianMarkdown text={linked} options={opts} />}
       {about && <GuideDecisions about={about} />}
     </article>

@@ -5,9 +5,15 @@
 import { z } from 'zod'
 import { FRONT_FIELDS } from '../doc-edit.js'
 import { SPEC_STATES, type SpecDoc } from '../spec-doc.mjs'
+import type { SpecJudgment } from '../spec-progress.mjs'
 
 const nullable = z.string().nullable()
 const Words = z.object({ ko: z.string(), en: z.string().optional() }).strict()
+
+const Question = z.object({ id: nullable, text: z.string(), answer: nullable, background: nullable, options: z.array(z.object({ name: z.string(), text: nullable }).strict()) }).strict()
+const Judgment: z.ZodType<SpecJudgment> = z.object({
+  id: z.string(), text: z.string(), decided: nullable, grounds: z.array(z.object({ name: z.string(), to: z.string() }).strict()), changed: z.array(z.object({ on: z.string(), words: z.string() }).strict()), mine: z.boolean(),
+}).strict()
 
 /** 명세 · 목표 한 장에서 읽은 것 (core spec-doc.mjs의 SpecDoc) */
 export const AppDocSpec: z.ZodType<SpecDoc> = z.object({
@@ -28,7 +34,7 @@ export const AppDocSpec: z.ZodType<SpecDoc> = z.object({
     total: z.number().int(), done: z.number().int(), unnumbered: z.number().int(), countable: z.boolean(),
   }).strict(),
   brief: z.object({ change: nullable, decide: nullable, risk: nullable, check: nullable }).strict().nullable(),
-  questions: z.array(z.object({ id: nullable, text: z.string(), answer: nullable, background: nullable, options: z.array(z.object({ name: z.string(), text: nullable }).strict()) }).strict()),
+  questions: z.array(Question),
   checks: z.array(z.object({ id: z.string(), text: z.string() }).strict()),
   paths: z.array(z.string()), prs: z.array(z.number().int()),
   agents: z.array(z.object({ pr: z.number().int(), branch: z.string(), where: z.enum(['app', 'outside']), chat: nullable, name: nullable }).strict()),
@@ -133,6 +139,30 @@ export const AppDocTodoTake = z.object({ todo: z.string().min(1).max(500) }).str
 export const AppDocChat = z.object({ chat: z.string() }).strict()
 export type AppDocChat = z.infer<typeof AppDocChat>
 
+/** 초안이 있는 곳. id를 /api/app-docs/file의 from에 넣는다 */
+export const AppDocSource = z.object({
+  id: z.string(),
+  /** chat = 앱 고치기 대화의 작업 폴더, folder = 앱 밖 작업 폴더, pr = 열린 PR */
+  kind: z.enum(['chat', 'folder', 'pr']),
+  /** 폴더 이름(chat은 대화 id)이나 브랜치 이름 */
+  name: z.string(),
+  pr: z.number().int().nullable(),
+  url: nullable,
+}).strict()
+export type AppDocSource = z.infer<typeof AppDocSource>
+
+/** 승인한 명세가 구현까지 가는 동안의 것 (명세 133 PR 7, core spec-progress.mjs) */
+export const AppDocCourse = z.object({
+  /** 「진행」의 줄: PR마다 하나, 아직 PR이 없는 단위마다 하나 */
+  units: z.array(z.object({ units: z.array(z.string()), name: nullable, title: nullable, pr: z.number().int().nullable(), state: z.enum(['wait', 'open', 'merged']) }).strict()),
+  judgments: z.array(Judgment),
+  /** 사용자가 앱에서 정한 말이 글에서 빠진 판단의 번호 */
+  lost: z.array(z.string()),
+  /** 맡은 브랜치에만 있고 아직 합치지 않은 물음과 판단. 답할 때 source.id를 from에 넣는다. changed = 그 브랜치가 바꾼 승인한 칸과 이미 있던 물음 · 판단의 칸 이름. null = 갈라진 때의 글을 몰라 견주지 못함 */
+  branches: z.array(z.object({ source: AppDocSource, pr: z.number().int(), questions: z.array(Question), judgments: z.array(Judgment), changed: z.array(z.string()).nullable() }).strict()),
+}).strict()
+export type AppDocCourse = z.infer<typeof AppDocCourse>
+
 export const AppDoc = z.object({
   /** 저장소 기준 경로 */
   path: z.string(),
@@ -147,24 +177,14 @@ export const AppDoc = z.object({
   highRisk: z.boolean(),
   /** 명세와 목표만 */
   spec: AppDocSpec.nullable(),
+  /** 승인한 명세만 */
+  course: AppDocCourse.nullable(),
   /** 「건드릴 영역」 가운데 고위험 · 잠긴 파일: 앱이 읽어 보인다 */
   risk: z.array(z.string()),
   /** 글자 수 (긴 글은 말로 먼저 고친다) */
   chars: z.number().int(),
 }).strict()
 export type AppDoc = z.infer<typeof AppDoc>
-
-/** 초안이 있는 곳. id를 /api/app-docs/file의 from에 넣는다 */
-export const AppDocSource = z.object({
-  id: z.string(),
-  /** chat = 앱 고치기 대화의 작업 폴더, folder = 앱 밖 작업 폴더, pr = 열린 PR */
-  kind: z.enum(['chat', 'folder', 'pr']),
-  /** 폴더 이름(chat은 대화 id)이나 브랜치 이름 */
-  name: z.string(),
-  pr: z.number().int().nullable(),
-  url: nullable,
-}).strict()
-export type AppDocSource = z.infer<typeof AppDocSource>
 
 /** main에 아직 없는 명세 · 목표 */
 export const AppDraft = z.object({

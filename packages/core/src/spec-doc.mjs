@@ -136,18 +136,18 @@ function comparedPart(text) {
 export const sameCompared = (a, b) => comparedPart(a) === comparedPart(b)
 /** 견준 글의 해시 (cyrb53). 글이 바뀌었는지만 본다: 이 파일은 아무것도 import하지 않아 암호 해시를 쓰지 않는다 */
 export const comparedSum = (text) => sumOf(comparedPart(text))
-function sumOf(words) {
+export function sumOf(words) {
   let a = 0xdeadbeef, b = 0x41c6ce57
   for (const c of words) { const n = c.codePointAt(0); a = Math.imul(a ^ n, 2654435761); b = Math.imul(b ^ n, 1597334677) }
   a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909)
   b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909)
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(16).padStart(14, '0')
 }
-/** 사용자와 앱만 적는 글: 「승인」 칸 전체와 `견줌:` · `고침:` 줄. 에이전트가 낸 글이 이것을 바꾸었는지 본다 */
+/** 사용자와 앱만 적는 글: 「승인」 칸 전체와 `견줌:` · `고침:` 줄, 「판단」의 `바꿈:` 줄. 에이전트가 낸 글이 이것을 바꾸었는지 본다 */
 export function approvalMarks(text) {
   const { body } = specFrontMatter(text)
   const part = /^(?:\*\*승인\.\*\*|## 승인[ \t]*$)([\s\S]*)/m.exec(unfenced(body).join('\n'))?.[1].split(/^(?:\*\*[^*\n]+\.\*\*|#{1,6}[ \t])/m)[0].trim() ?? null
-  return JSON.stringify([approvalLine(text), part, compareLines(text), unfenced(body).filter((l) => /^[-*\s]*고침:/.test(l))])
+  return JSON.stringify([approvalLine(text), part, compareLines(text), unfenced(body).filter((l) => /^[-*\s]*(?:고침|바꿈):/.test(l))])
 }
 
 /** 사용자가 확인하는 조건인가: 괄호 안의 한 칸이 「사용자」나 「사용자 (…) 확인」이다. 「(12/24 사용자)」는 누가 정했는지라 아니다 */
@@ -160,8 +160,8 @@ export const DOC_PR = '앱 문서: 「'
  * sum = 확인한 조건의 글의 해시: 조건의 글이 바뀌었으면 그 확인이 아니다
  */
 export const pressedLine = (file, id, p) => (p ? `사용자가 확인한 조건: \`${file}\` · ${id} · \`${p.sum}\` · ${p.date}` : `거둔 확인: \`${file}\` · ${id}`)
-/** 앱만 적는 기록의 줄: 누른 확인 · 거둔 확인 · 사용자가 저장한 칸(서버 approvedText.mjs savedLine) */
-export const isRecord = (line) => /^(?:사용자가 확인한 조건|거둔 확인|사용자가 저장한 칸): `/.test(line.trim())
+/** 앱만 적는 기록의 줄: 누른 확인 · 거둔 확인 · 사용자가 저장한 칸(서버 approvedText.mjs savedLine) · 사용자가 바꾼 판단(spec-progress.mjs judgedLines) */
+export const isRecord = (line) => /^(?:사용자가 확인한 조건|거둔 확인|사용자가 저장한 칸|사용자가 바꾼 판단): `/.test(line.trim())
 /** git log에서 그 줄이 있는 커밋을 찾는 말 */
 export const PRESSED_GREP = ['--fixed-strings', '--grep=사용자가 확인한 조건: `', '--grep=거둔 확인: `']
 /** 커밋의 글들(옛것부터)에서 읽은 확인. 조건마다 마지막 것이 남는다. 앱이 연 PR의 커밋만 본다 */
@@ -319,33 +319,75 @@ export function specLinkOf(body) {
   return undefined
 }
 
+/** 합친 커밋의 글에서 명세를 말하는 줄만: 기록 전체를 들고 있지 않는다 */
+export const specLines = (body) => body.split(/\r?\n/).filter((l) => /명세|\bspecs?\b/i.test(l)).join('\n')
 /**
- * PR을 명세 파일에 잇는다. 설명의 `명세:` 줄이 있으면 그 명세 하나를 맡은 PR이고(claim), 없으면 제목 끝의 「(명세 92 PR 1)」을 본다.
- * files = 있는 명세 파일들: 번호가 같은 명세가 둘이면 어느 것인지 몰라 잇지 않는다
+ * 제목과 합친 커밋의 글이 제 명세와 단위라고 적은 줄: 줄 끝의 「… (spec 133, PR 2b)」, 줄 머리의 「Spec 127, PR 2: …」 · 「Spec: <경로>, PR 4」. 문장 속의 말(「명세 26 PR 4 뒤에 고친다」)은 다른 일을 가리킬 수 있어 읽지 않는다.
+ * 합친 커밋에는 PR 설명의 `명세:` 줄이 남지 않는다
  */
-export function linkSpecPrs(prs, files) {
-  const by = new Map()
-  for (const f of files) { const n = /\/(\d+)-[^/]*$/.exec(f)?.[1]; if (n) by.set(n, by.has(n) ? null : f) }
-  return prs.map((p) => {
-    const line = specLinkOf(p.body ?? '')
-    if (line) return { ...p, claim: line.spec }
-    const f = by.get(/\(명세 (\d+)(?=[ )·])/.exec(p.title ?? '')?.[1])
-    return f ? { ...p, specs: [...(p.specs ?? []), f] } : p
+function saidUnits(text) {
+  return text.split(/\r?\n/).flatMap((l) => {
+    const m = /(?:^|\s)\((?:명세|spec)\s+(\d+)\s*[,·]?\s+PR\s+(\d+[a-z]?)\)\.?(?:\s*\(#\d+\))?\s*$/i.exec(l) ?? /^\s*(?:[-*]\s+)?(?:명세|Spec)\s+(\d+)\s*[,·]?\s+PR\s+(\d+[a-z]?)(?=[.:]|\s*\(|\s*$)/.exec(l)
+    if (m) return [{ number: m[1], file: null, unit: m[2] }]
+    const f = /^\s*(?:[-*]\s+)?Spec:\s*`?(\.agents\/specs\/[^\s`,]+\.md)`?\s*,\s*PR\s+(\d+[a-z]?)(?![\p{L}\d])/u.exec(l)
+    return f ? [{ number: null, file: f[1], unit: f[2] }] : []
   })
+}
+/** 글에 단위를 적은 줄: 「- PR 2a: 이름. 글」 · 「- PR 2a(이름): #1509」. pr = 끝낸 단위에 적어 둔 PR. 「PR 5 뒤에 고친다」처럼 단위를 말하기만 하는 줄이면 null */
+export function unitLine(l) {
+  const m = /^(?:[-*]|\d+\.)[ \t]+(?:\*\*)?PR[ \t]+(\d+[a-z]?)(?=[ \t]*(?::|\([^()]+\)))(.*)$/.exec(l), pr = m && /^(?:\s*\([^()]*\))?:\s*#(\d+)/.exec(m[2])?.[1]
+  return m && { id: m[1], rest: m[2], pr: pr ? Number(pr) : null }
+}
+const numberOf = (f) => /\/(\d+)-[^/]*$/.exec(f)?.[1]
+/**
+ * 이 PR이 맡은 이 명세의 단위 (「2b」). PR 하나는 단위 하나라 하나이거나, 적지 않았으면 빈 목록이다. `명세:` 줄의 첫 단위, 제목, 합친 커밋 글의 마지막 단위 차례로 보고, 합친 PR은 제목이 맨 먼저다: 쌓아 올린 브랜치의 글에는 앞 단위도 있다.
+ * 열린 PR은 설명의 `명세:` 줄과 제목만 본다: 설명은 다른 명세도 말한다. 합친 커밋의 글은 그 PR이 명세 파일을 고쳤을 때만 본다 (linkSpecPrs)
+ */
+export function prUnits(p, file) {
+  const merged = p.state === 'merged', said = !merged || p.files.some((f) => sameSpec(f, file))
+  const line = said && specLinkOf(p.body ?? ''), own = line && sameSpec(line.spec, file) ? /\bPR\s+(\d+[a-z]?)(?![A-Za-z\d])/.exec(line.unit ?? '')?.[1] : undefined
+  const last = (text) => saidUnits(text).filter((x) => (x.file ? sameSpec(x.file, file) : x.number === numberOf(file))).at(-1)?.unit
+  const titled = last(p.title ?? ''), unit = (merged ? titled ?? own : own ?? titled) ?? (merged && said ? last(p.body ?? '') : undefined)
+  return unit ? [unit] : []
 }
 
 /**
- * 이 명세의 일을 한 PR. 설명의 `명세:` 줄이 이 명세를 가리키면(claim) 바뀐 파일이 아직 없어도 센다: 맡으면 초안 PR을 먼저 연다. 다른 명세를 가리키면 이 명세의 것이 아니다.
- * 그 줄이 없으면 그 명세 파일을 고쳤거나 제목이 그 명세를 가리키고(linkSpecPrs), .agents/ · STATUS.md 밖의 파일도 고친 것. 명세를 더하거나 다듬기만 한 PR, 여러 명세를 한 번에 손본 PR은 빼고,
+ * PR을 명세 파일에 잇는다. 설명의 `명세:` 줄이 있으면 그 명세 하나를 맡은 PR이고(claim), 없으면 제목 끝의 「(명세 92 PR 1)」을 본다. 합친 PR은 제목이 말하는 명세가 그 줄보다 먼저다. 합친 PR의 커밋 본문은 그 PR이 그 명세 파일을 고쳤거나 명세의 단위 줄에 번호가 있을 때만 근거다.
+ * files = 있는 명세 파일들: 번호가 같은 명세가 둘이면 어느 것인지 몰라 잇지 않는다. texts = main의 글들: 명세가 단위 줄에 적어 둔 합친 PR도 잇는다
+ */
+export function linkSpecPrs(prs, files, texts = new Map()) {
+  const by = new Map(), listed = new Map()
+  for (const f of files) for (const l of unfenced(texts.get(f) ?? '')) { const n = unitLine(l)?.pr; if (n) listed.set(n, [...(listed.get(n) ?? []), f]) }
+  for (const f of files) { const n = numberOf(f); if (n) by.set(n, by.has(n) ? null : f) }
+  return prs.map((p) => {
+    const merged = p.state === 'merged', names = (merged && listed.get(p.number)) || [], line = specLinkOf(p.body ?? '')
+    // 뭉친 커밋의 본문에는 그 아래에 쌓은 앞 PR의 줄도 실려 온다: 그 명세의 글을 고쳤거나 단위 줄에 번호가 적힌 PR의 것만 믿는다
+    const backed = (f) => [...p.files, ...names].some((x) => sameSpec(x, f))
+    const at = (text) => saidUnits(text).map((x) => x.file ?? by.get(x.number)).filter(Boolean)
+    const titled = [by.get(/\(명세 (\d+)(?=[ )·])/.exec(p.title ?? '')?.[1]), ...(merged ? at(p.title ?? '') : [])].filter(Boolean)
+    if (line && (!merged || backed(line.spec))) return { ...p, claim: (merged && titled[0]) || line.spec }
+    const found = [...new Set([...titled, ...(merged ? [...at(p.body ?? '').filter(backed), ...names] : [])])]
+    return found.length ? { ...p, specs: [...(p.specs ?? []), ...found] } : p
+  })
+}
+/** `git log --name-status`의 파일 줄: 바뀐 파일(옮긴 것은 새 자리)과 새로 더한 파일 */
+export function nameStatus(text) {
+  const rows = text.split('\n').filter(Boolean).map((l) => l.split('\t'))
+  return { files: rows.map((r) => r.at(-1)), adds: rows.filter((r) => r[0] === 'A').map((r) => r.at(-1)) }
+}
+
+/**
+ * 이 명세의 일을 한 PR. 열린 PR의 설명의 `명세:` 줄이 이 명세를 가리키면(claim) 바뀐 파일이 아직 없어도 센다: 맡으면 초안 PR을 먼저 연다. 다른 명세를 가리키면 이 명세의 것이 아니다. 합친 PR은 그 줄이 있어도 아래의 날짜와 파일을 본다.
+ * 그 줄이 없으면 그 명세 파일을 고쳤거나 제목이 그 명세를 가리키고(linkSpecPrs), .agents/ · STATUS.md 밖의 파일도 고친 것. 명세를 더하거나 다듬기만 한 PR, 여러 명세를 한 번에 손본 PR, 이 명세를 말하지 않고 다른 명세 파일을 새로 더한 합친 PR(adds)은 빼고,
  * 승인한 날보다 먼저 합친 것과 믿지 않는 PR(다른 계정 · fork)도 뺀다
  */
 export function specPrs(file, prs, approvedOn = null) {
   return prs.filter((p) => {
-    if (p.trusted === false) return false
-    if (p.claim) return sameSpec(p.claim, file)
+    if (p.trusted === false || (p.claim && !sameSpec(p.claim, file))) return false
+    if (p.claim && p.state === 'open') return true
     const specs = p.files.filter(isSpecFile)
-    const mine = (f) => sameSpec(f, file)
-    return ((specs.length <= MANY_SPECS && specs.some(mine)) || !!p.specs?.some(mine)) && p.files.some((f) => !f.startsWith('.agents/') && f !== 'STATUS.md')
+    const mine = (f) => sameSpec(f, file), others = p.state === 'merged' && p.adds?.some((f) => isSpecFile(f) && !f.includes('/archive/') && !mine(f))
+    return (!!p.claim || (specs.length <= MANY_SPECS && !others && specs.some(mine)) || !!p.specs?.some(mine)) && p.files.some((f) => !f.startsWith('.agents/') && f !== 'STATUS.md')
       && !(p.state === 'merged' && approvedOn && p.date && p.date.slice(0, 10) < approvedOn)
   })
 }

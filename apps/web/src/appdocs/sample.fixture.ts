@@ -5,4 +5,4 @@ import type { AppDocs } from '../api'
 export const OWN = `**내가 읽을 것.**\n${BRIEF_PARTS.map((n, i) => `- **${n}.** ${i ? '없음' : '가'}.\n`).join('')}\n`
 export const COMPARED = '\n견줌: 2026-01-01 · aaaaaaa · 맞음\n'
 export const CALM: Pick<AppDocs, 'editable' | 'writes' | 'checks'> = { editable: true, writes: [], checks: [] }
-export const PLAIN: { risk: string[]; chars: number; highRisk: boolean } = { risk: [], chars: 100, highRisk: false }
+export const PLAIN: { risk: string[]; chars: number; highRisk: boolean; course: AppDocs['docs'][number]['course'] } = { risk: [], chars: 100, highRisk: false, course: null }
