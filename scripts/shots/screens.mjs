@@ -630,6 +630,8 @@ export const DEFAULT_SCREENS = [
   // 끝난 기록은 한 줄 카드로 (11/28 틀 ③): 접힌 「완료」를 편 모습. 여럿 선택 그림보다 앞에 둔다(선택 중에는 카드로 보인다)
   ['project-records-done', '#/r/{rid}', '한 줄 기록', ['완료한 기록']],
   ['project-records-pick', '#/r/{rid}', '기록 여럿 선택', ['기록 선택 켜기', '기록 선택']],
+  // 오른쪽 기록 칸의 할 일 카드를 누르면 기록 화면의 할 일 목록에서 그 할 일이 골라진다 (12/25 피드백 13:39)
+  ['project-records-todo', '#/r/{rid}', '[data-ui="작업 기록 목록"] [data-ui="기록 줄"].is-on', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="records"]', '[data-ui="적기 목록"] .record-row.is-link .kcard-text']],
   // 프로젝트 정보 › 변경사항 (10/27): 예제를 이때 git 저장소로 만들고 커밋 · 커밋 안 된 고침 · 에이전트가 받은 때를 넣는다(changes.mjs). 다른 화면이 git 없이 찍히게 맨 끝
   // 홈 카드의 "변경사항 N"(내가 변경사항 쪽을 열기 전)과 그 쪽. 카드 보기는 home-cards가 기억해 두었다
   ['home-changes', '#/', '변경사항 수'],

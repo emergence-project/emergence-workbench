@@ -46,6 +46,7 @@ was: [project/work-and-records]
 - 오른쪽 패널의 필터는 종류(메모 · 할 일 · 질문)마다 수와 함께 거릅니다. 패널에는 지시 종류가 없어 옛 지시 기록이 질문에 듭니다.
 - 「보기」에서 곳을 고르면 그곳의 기록만 보이고(검토 문서는 빠짐) 입력란은 그곳에 남깁니다.
 - 오른쪽 패널의 「넓게 보기」는 지금 보던 곳이나 고른 종류를 고른 채로 메모 화면을 엽니다.
+- 오른쪽 패널의 할 일 카드를 누르면 메모 화면의 할 일 목록에서 그 할 일을 엽니다. 거기서 완료로 넘기거나 「에이전트에게 ›」로 묻습니다. 카드의 「할 일 목록 ›」도 같습니다. 할 일이 붙은 곳은 카드 윗줄의 곳 이름이 엽니다. 여럿 선택 중이거나 고치는 중이면 화면을 옮기지 않습니다. 지식 라이브러리에는 메모 화면이 없어 이 동작이 없습니다.
 - 오른쪽 패널의 정렬은 최근 것 먼저 · 오래된 것 먼저 · 마감 순입니다. 마감 순은 할 일을 마감이 이른 것부터, 마감이 없으면 먼저 적은 것부터 놓습니다. 이 차례는 첫 화면 「할 일」 위젯 · STATUS와 같고, 할 일이 아닌 기록은 그 뒤에 최근 것부터 옵니다.
 - 프로젝트의 기록을 한 목록으로 모아 볼 때는 카드마다 어느 노트인지 적습니다.
 - 「선택」은 여러 기록을 한꺼번에 완료로 넘기고 · 위에 고정하고 · 지웁니다. 답이 달린 기록은 지우지 않고 남깁니다.
@@ -102,6 +103,7 @@ was: [project/work-and-records]
 - The filter in the right panel selects each kind (memo · to-do · question) with its count. The panel has no Instruction kind, so old instruction records count as Question there.
 - When the user selects a place in "Show", only its records show (review documents drop out), and the input saves there.
 - "Open wide" in the right panel opens the memos screen with the place the user was on, or the kind the user selected, already selected.
+- Pressing a to-do card in the right panel opens that to-do in the to-do list of the memos screen. There the user closes it or asks with "Ask the agent ›". "To-do list ›" on the card does the same. The place name on the top line of the card opens the place the to-do is attached to. While selecting several records or editing, the screen does not change. The knowledge library has no memos screen, so it does not have this action.
 - Sort in the right panel is newest first, oldest first or by deadline. By deadline puts to-dos with the earliest deadline first, then to-dos without one in the order written. This order is the same as the To-do widget on the project home and STATUS. Other records follow, newest first.
 - When project-wide records are shown as one list, each card names its note.
 - "Select" moves several records to done, pins them or deletes them at once. Records with answers are kept, not deleted.
