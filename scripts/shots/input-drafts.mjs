@@ -1502,6 +1502,29 @@ try {
     assert.equal(await box.inputValue(), text, 'The draft was lost')
     assert.equal(await composer.locator('.ac-tiles > *').count(), 1, 'The attachment was lost while its text stayed')
   })
+
+  // 바로 보내는 명령(/compact)은 첨부를 읽지 않는다: 첨부는 보내지 않고 적던 글과 함께 남긴다 (12/26)
+  await caseOf('chat-command-keeps-attachments', async (page) => {
+    const id = (await (await api.post('/api/agent-chats', { data: { rid, text: '명령과 첨부', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
+    const sent = []
+    await page.route(`${base.origin}/api/agent-chats/${encodeURIComponent(id)}/messages`, async (route) => {
+      sent.push(route.request().postDataJSON())
+      await route.fulfill({ json: await (await api.get(`/api/agent-chats/${encodeURIComponent(id)}`)).json() })
+    })
+    await page.goto(`${base.href}#/agent/${encodeURIComponent(id)}`)
+    const composer = page.locator('[data-ui="에이전트 입력란"]'), box = composer.locator('textarea')
+    await box.fill('이 화면을 봐 줘')
+    await composer.locator('[data-ui="붙이기 버튼"]').click()
+    await page.getByRole('menuitem', { name: '지금 화면 추가' }).click()
+    await composer.locator('[data-ui="붙이기 버튼"]').click()
+    await page.getByRole('menuitem', { name: '명령 고르기' }).click()
+    await page.locator('[data-ui="명령 메뉴"] [role="option"]', { hasText: '/compact' }).click()
+    await eventually(async () => await box.inputValue() === '이 화면을 봐 줘', 'The text after the command was lost')
+    assert.equal(sent.length, 1)
+    assert.equal(sent[0].text, '/compact')
+    assert.equal(sent[0].attach, undefined, 'The attachment went with the command')
+    assert.equal(await composer.locator('.ac-tiles > *').count(), 1, 'The attachment was lost while its text stayed')
+  })
 } finally { await browser.close(); await api.dispose() }
 await fs.writeFile(`${out}/results.json`, JSON.stringify({ base: base.href, checks }, null, 2))
 assert(checks.length, 'No selected test case')

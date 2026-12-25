@@ -323,8 +323,9 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   })
 
   const all = [...(auto && !autoOff ? [auto] : []), ...attach]
-  /** rest = 보낸 뒤 입력란에 남길 글 (바로 보내는 / 명령 뒤에 적어 둔 글) */
-  const submit = async (value = text, rest = '') => {
+  /** rest = 바로 보내는 / 명령일 때만: 보낸 뒤 입력란에 남길 글 (명령 뒤에 적어 둔 글). 명령은 첨부를 읽지 않으므로 첨부도 보내지 않고 그 글과 함께 남긴다 */
+  const submit = async (value = text, rest?: string) => {
+    const kit = rest === undefined
     // 화면에서만 「• 」로 보인 글머리는 마크다운 「- 」로 보낸다
     const v = bulletsToMarkdown(value.trim())
     // 글이 없어도 첨부가 있으면 보낸다 (12/24 피드백 「첨부만으로는 보내지지 않음」)
@@ -332,9 +333,14 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     if (v.length > CHAT_TEXT_MAX) return setFail(t(`글이 너무 깁니다: ${v.length.toLocaleString()}자. 한 번에 ${CHAT_TEXT_MAX.toLocaleString()}자까지 보냅니다`, `The message is too long: ${v.length.toLocaleString()} characters. Up to ${CHAT_TEXT_MAX.toLocaleString()} at a time`))
     setBusy(true); setFail(null)
     try {
-      const ok = await onSubmit({ text: v, view: screenLine(), ...(all.length && { attach: all }), ...(images.length && { images: images.map(({ type, data, name }) => ({ type, data, name: name.slice(0, 200) })) }) })
+      const ok = await onSubmit({ text: v, view: screenLine(), ...(kit && all.length && { attach: all }), ...(kit && images.length && { images: images.map(({ type, data, name }) => ({ type, data, name: name.slice(0, 200) })) }) })
       // 새 대화는 보내자마자 그 대화 화면으로 옮겨 가 이 입력란이 먼저 사라진다(setText가 닿지 않는다): 적던 글을 여기서 지운다
-      if (ok) { if (keep) { unsent.delete(keep); unsentKit.delete(keep) } setText(rest); setCaret(rest.length); setAttach([]); setImages([]); setOpenChip(null) }
+      if (ok) {
+        const left = rest ?? ''
+        if (keep) { if (left) unsent.set(keep, left); else unsent.delete(keep); if (kit) unsentKit.delete(keep) }
+        setText(left); setCaret(left.length); setOpenChip(null)
+        if (kit) { setAttach([]); setImages([]) }
+      }
     } catch (e) { setFail((e as Error).message) } finally { setBusy(false) }
   }
   const trusts = trustChoices({ isolated: settings.isolated, claude: isClaude(settings.agent), now: settings.trust })
