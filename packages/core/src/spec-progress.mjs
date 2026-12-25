@@ -7,12 +7,20 @@ import { changedAfterApproval, DOC_PR, prUnits, questionLines, specFrontMatter, 
 const NAME_MAX = 80
 const plain = (s) => s.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*/g, '').replace(/`([^`]*)`/g, '$1').replace(/\s+/g, ' ').trim()
 const cut = (s) => (s.length > NAME_MAX ? `${s.slice(0, NAME_MAX - 1)}…` : s)
+const clip = (s) => (s.length > 160 ? `${s.slice(0, 159)}…` : s)
 
 /** 단위 뒤의 글에서 짧은 이름: 「(이름)」이 있으면 그것, 없으면 첫 문장 */
 function unitName(rest) {
   const s = plain(rest), named = /^\(([^()]+)\)/.exec(s)?.[1]
   const first = named ?? s.replace(/^[.:,\s]+/, '').split(/[.:](?=\s|$)/)[0]
   return first.trim() ? cut(first.trim()) : null
+}
+
+/** 단위의 할 일: 이름 뒤에 더 적은 글. 이름이 전부면 null */
+function unitPlan(rest, name) {
+  const all = plain(rest).replace(/^\s*\([^()]+\)/, '').replace(/^[.:,\s]+/, '')
+  const more = (name && all.startsWith(name) ? all.slice(name.length) : all).replace(/^[.:,\s]+/, '')
+  return more ? clip(more) : null
 }
 
 /** 글에 적힌 단위: 맨 앞 수준의 「- PR 2a: …」 · 「- PR 2a(이름) …」 줄. 같은 단위를 여러 번 적었으면 첫 줄이고, 「건드릴 영역」의 줄은 파일 목록이라 이름으로 쓰지 않는다. 「하지 않을 것」은 읽지 않는다 */
@@ -23,21 +31,23 @@ export function writtenUnits(text) {
     part = (/^\*\*([^*]+?)(?:\s*\([^)]*\))?\.\*\*/.exec(l) ?? /^#{2,6}[ \t]+(?:\d+\.[ \t]*)?(.+?)\.?[ \t]*$/.exec(l))?.[1] ?? part
     const u = unitLine(l)
     if (!u || part === '하지 않을 것') continue
-    const had = out.get(u.id) ?? { id: u.id, name: null, prs: [] }
+    const had = out.get(u.id) ?? { id: u.id, name: null, plan: null, prs: [] }
     had.name ??= part === '건드릴 영역' ? null : unitName(u.rest)
+    // 할 일: 이름 뒤에 더 적은 글. 이름이 전부면 비운다
+    if (part !== '건드릴 영역') had.plan ??= unitPlan(u.rest, had.name)
     if (u.pr) had.prs.push(u.pr)
     out.set(u.id, had)
   }
   return [...out.values()]
 }
 
-const DID = /^\s*(?:[-*]\s+)?(?:#+\s*|\*\*)?(?:변경|한 일)[.:]?(?:\*\*)?[.:]?(?:\s+(.*))?$/, DID_END = /^(?:#+\s|\s*(?:[-*]\s+)?\*\*[^*]+\*\*|\s*[가-힣 ]{2,14}:\s*(?:\S.*)?$)/
-/** PR 설명의 「변경」 칸을 줄로: 앞의 max줄. 그 칸이 없으면 비어 있다 (커밋 말에서 짐작하지 않는다) */
+const DID = /^\s*(?:[-*]\s+)?(?:#+\s*|\*\*)?(?:변경|한 일|After)[.:]?(?:\*\*)?[.:]?(?:\s+(.*))?$/, DID_END = /^(?:#+\s|\s*(?:[-*]\s+)?\*\*[^*]+\*\*|\s*(?:[가-힣 ]{2,14}|How|Before|Checks|Not done|High-risk area):(?:\s|$)|🤖)/
+/** PR 설명의 「변경」 칸(옛 양식은 After)을 줄로: 앞의 max줄, 한 줄은 160자까지. 그 칸이 없으면 비어 있다 (커밋 말에서 짐작하지 않는다) */
 export function prDid(body, max = 3) {
   const lines = (body ?? '').replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/), at = lines.findIndex((l) => DID.test(l))
   if (at < 0) return []
   const rest = lines.slice(at + 1), end = rest.findIndex((l) => DID_END.test(l))
-  return [DID.exec(lines[at])[1] ?? '', ...(end < 0 ? rest : rest.slice(0, end))].map((l) => plain(l.replace(/^\s*(?:[-*]|\d+\.)\s+/, '').trim())).filter(Boolean).slice(0, max)
+  return [DID.exec(lines[at])[1] ?? '', ...(end < 0 ? rest : rest.slice(0, end))].map((l) => plain(l.replace(/^\s*(?:[-*]|\d+\.)\s+/, '').trim())).filter((l) => l && !/^(?:Co-authored-by|_Requested by)/i.test(l)).slice(0, max).map(clip)
 }
 
 /**
@@ -52,7 +62,7 @@ export function specProgress(text, { file, prs, approvedOn = null, left = true }
     return { units, name: nameOf(units), title: plain((p.title ?? '').replace(/\s*\(#\d+\)$/, '').replace(/\s*\(명세 \d+[^()]*\)$/, '')) || null, pr: p.number, did: p.did ?? prDid(p.body), state: p.state }
   })
   const taken = new Set(rows.flatMap((r) => r.units))
-  const waits = left ? written.filter((u) => !taken.has(u.id)).map((u) => ({ units: [u.id], name: u.name, title: null, pr: null, did: [], state: 'wait' })) : []
+  const waits = left ? written.filter((u) => !taken.has(u.id)).map((u) => ({ units: [u.id], name: u.name, title: null, pr: null, did: u.plan ? [u.plan] : [], state: 'wait' })) : []
   const at = (r) => Math.min(...r.units.map((u) => order.get(u) ?? order.size), r.units.length ? Infinity : order.size + 1)
   return [...rows, ...waits].sort((a, b) => at(a) - at(b) || (a.pr ?? Infinity) - (b.pr ?? Infinity))
 }

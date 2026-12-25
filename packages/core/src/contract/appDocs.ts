@@ -140,6 +140,10 @@ export const REACH_NAMES = 30
 /** 그 글을 받는 에이전트(없으면 빈 목록)와 그 글을 가리키는 파일의 수, 그 가운데 앞의 것들의 경로 */
 export const AppDocReach = z.object({ agents: z.number().int(), files: z.number().int(), names: z.array(z.string()).max(REACH_NAMES) }).strict()
 export type AppDocReach = z.infer<typeof AppDocReach>
+/** 합친 PR 하나의 한 일: 커밋에 남지 않은 설명을 GitHub에서 읽은 것 (prDid) */
+export const AppDocPrQuery = z.object({ number: z.coerce.number().int().positive() }).strict()
+export const AppDocPrDid = z.object({ did: z.array(z.string()) }).strict()
+export type AppDocPrDid = z.infer<typeof AppDocPrDid>
 /** 할 일을 맡은 대화 */
 export const AppDocTodoTake = z.object({ todo: z.string().min(1).max(500) }).strict()
 export const AppDocChat = z.object({ chat: z.string() }).strict()

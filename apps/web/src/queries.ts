@@ -148,6 +148,7 @@ export const qk = {
   appDocsSearch: (q: string) => ['app-docs', 'search', q] as const,
   appDocsTree: ['app-docs', 'tree'] as const,
   appDocReach: (path: string) => ['app-docs', 'reach', path] as const,
+  appDocPr: (number: number) => ['app-doc-pr', number] as const,
   /** 명세를 맡은 에이전트 (명세 133, 서버 agentTake.ts) */
   specClaims: ['spec-claims'] as const,
   appDocFile: (path: string, from?: string) => ['app-docs', 'file', path, from ?? ''] as const,

@@ -112,6 +112,8 @@ export interface AppDocsFacts {
   recent: string[]
 }
 export interface AppDocsReader {
+  /** main에 합친 PR의 한 일을 GitHub의 설명에서 읽는다. 합친 PR이 아니면 null. 읽은 것은 다시 묻지 않는다 */
+  didOf(number: number): Promise<string[] | null>
   /** 관리자 앱이 아니면 null */
   facts(): Promise<AppDocsFacts | null>
   /** 화면에 보이는 글의 원문 (검색) */
@@ -384,7 +386,17 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
     return last ? iso(last) : null
   }
 
+  const dids = new Map<number, Promise<string[]>>()
   const reader: AppDocsReader = {
+    async didOf(number) {
+      const m = admin ? await mainNow() : null
+      if (!gh || !m?.merged.some((p) => p.number === number)) return null
+      const had = dids.get(number) ?? gh(root, ['pr', 'view', String(number), '--json', 'body']).then((s) => prDid(z.object({ body: z.string() }).parse(JSON.parse(s)).body))
+      dids.set(number, had)
+      // 읽지 못한 것은 남기지 않는다: 다음에 펼치면 다시 읽는다
+      had.catch(() => dids.delete(number))
+      return had
+    },
     async facts() {
       const m = admin ? await mainNow() : null
       if (!m) return null

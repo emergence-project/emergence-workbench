@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { asksWhole, branchAsks, changeJudgment, progressNow, specAsks, splitFront, writtenUnits, type ProgressNow, type SpecDoc, type SpecJudgment, type SpecQuestion } from '@rw/core'
 import { NewChat } from '../AgentChats'
-import { APP_RID, type AppDocCourse, type AppDocSource, type SpecClaim } from '../api'
+import { APP_RID, appDocsApi, type AppDocCourse, type AppDocSource, type SpecClaim } from '../api'
 import type { AutoDoc } from '../ChatChips'
 import { Sheet } from '../phone/Sheet'
 import { flash } from '../flash'
@@ -11,6 +12,7 @@ import { Button, TextButton } from '../parts/Button'
 import { ObsidianMarkdown, type RenderOptions } from '../ObsidianMarkdown'
 import { ListArea } from '../parts/ListArea'
 import { Tag } from '../parts/Tag'
+import { qk } from '../queries'
 import { go, href } from '../router'
 import { AskOptions, useAnswer } from './Ask'
 import { Sec, sourceName } from './docParts'
@@ -81,28 +83,32 @@ function Ask({ model, path, id, q, from, chat, opts }: { model: DocsModel; path:
   </li>
 }
 
+const DID = { merged: () => t('한 일', 'Done'), open: () => t('하는 일', 'Doing'), turn: () => t('하는 일', 'Doing'), wait: () => t('할 일', 'To do') }
 function Unit({ r, repo, held, doc }: { r: ProgressNow; repo: string | undefined; held: readonly SpecClaim[]; doc: AutoDoc }) {
-  const s = STATE[r.state], unit = r.units.map((u) => `PR ${u}`).join(' · '), title = r.name ?? r.title
-  const [open, setOpen] = useState(false), [ask, setAsk] = useState(false)
+  const s = STATE[r.state], unit = r.units.map((u) => `PR ${u}`).join(' · '), title = r.name ?? r.title, name = [unit, title].filter(Boolean).join(' · ')
+  const [open, setOpen] = useState(false), [ask, setAsk] = useState(false), opens = r.pr !== null || r.did.length > 0
+  // 합친 PR의 설명은 커밋에 다 남지 않는다: 펼칠 때 GitHub에서 읽는다
+  const read = useQuery({ queryKey: qk.appDocPr(r.pr ?? 0), queryFn: () => appDocsApi.pr(r.pr ?? 0), staleTime: Infinity, retry: false, enabled: open && r.state === 'merged' && r.did.length === 0 })
+  const did = r.did.length > 0 ? r.did : read.data?.did ?? []
   // 그 PR을 만든 대화. 없으면 그 PR을 붙여 앱 개발 대화를 새로 연다 (12/25 사용자 결정)
   const made = r.pr === null ? undefined : held.flatMap(({ pr, holder: h }) => (pr === r.pr && h.kind === 'chat' && !h.machine ? [h.id] : []))[0]
-  const prDoc: AutoDoc = { ...doc, title: `${doc.title} · PR #${r.pr}${r.title ? ` ${r.title}` : ''}` }
-  return <li className={open ? 'info-row ad-unit on' : 'info-row ad-unit'} data-ui="진행 줄" data-ui-item={r.state}>
+  const about: AutoDoc = { ...doc, title: `${doc.title} · ${r.pr === null ? name : `PR #${r.pr}`}`, text: [name, r.title, r.pr !== null && repo && `${repo}/pull/${r.pr}`, ...did.map((x) => `- ${x}`)].filter(Boolean).join('\n') }
+  return <li className="info-row ad-unit" data-ui="진행 줄" data-ui-item={r.state}>
     <span className={`g ${s.dot}`} aria-hidden />
     <span className="now-text">
-      {r.pr === null ? <span className="ad-line-title">{[unit, title].filter(Boolean).join(' · ')}</span>
-        : <button className="ad-line-title ad-unit-open" data-ui="진행 줄 펼치기" aria-expanded={open} onClick={() => setOpen(!open)}>{[unit, title].filter(Boolean).join(' · ')} <span className="muted" aria-hidden>{open ? '⌄' : '›'}</span></button>}
-      {r.name && r.title && r.pr !== null && <span className="ad-line-sub">{r.title}</span>}
-      {open && r.pr !== null && <span className="ad-unit-more" data-ui="진행 줄 자세히">
-        {r.did.length > 0 ? <ul className="ad-unit-did" data-ui="진행 줄의 한 일">{r.did.map((x) => <li key={x}>{x}</li>)}</ul>
-          : <span className="muted">{t('이 PR은 설명에 「변경」을 적지 않았습니다.', 'This pull request does not say what it changed.')}</span>}
+      {!opens ? <span className="ad-line-title">{name}</span>
+        : <button className="ad-line-title ad-unit-open" data-ui="진행 줄 펼치기" aria-expanded={open} onClick={() => setOpen(!open)}>{name} <span className="muted" aria-hidden>{open ? '⌄' : '›'}</span></button>}
+      {open && <span className="ad-unit-more" data-ui="진행 줄 자세히">
+        {did.length === 0 && r.name && r.title && <span className="ad-line-sub">{r.title}</span>}
+        {did.length > 0 ? <><span className="ad-line-sub">{DID[r.state]()}</span><ul className="ad-unit-did" data-ui="진행 줄의 한 일">{did.map((x) => <li key={x}>{x}</li>)}</ul></>
+          : <span className="muted">{read.isLoading ? t('PR 설명을 읽는 중…', 'Reading the pull request…') : read.isError ? t('PR 설명을 읽지 못했습니다. 다시 펼치면 다시 읽습니다.', 'Could not read the pull request. Open the row again to retry.') : t('이 PR은 바꾼 것을 따로 적지 않았습니다.', 'This pull request does not list what it changed.')}</span>}
         {made ? <TextButton sm data-ui="만든 대화 열기" onClick={() => go({ page: 'agent', id: made })}>{t('만든 대화에서 묻기 ›', 'Ask in the chat that made it ›')}</TextButton>
           : <TextButton sm data-ui="앱 개발 대화로 묻기" onClick={() => setAsk(true)}>{t('앱 개발 대화로 묻기 ›', 'Ask in an app chat ›')}</TextButton>}
       </span>}
     </span>
     <span className="muted info-row-meta">{s.name}{r.pr !== null && <> · {repo ? <TextButton href={`${repo}/pull/${r.pr}`} target="_blank" rel="noreferrer">#{r.pr}</TextButton> : `#${r.pr}`}</>}</span>
-    {ask && <Sheet head={t('이 PR로 새 대화', 'New conversation about this pull request')} ui="PR의 새 대화" onClose={() => setAsk(false)}>
-      <NewChat rid={APP_RID} note={prDoc} onCreated={(c) => go({ page: 'agent', id: c.id })} />
+    {ask && <Sheet head={r.pr === null ? t('이 작업으로 새 대화', 'New conversation about this work') : t('이 PR로 새 대화', 'New conversation about this pull request')} ui="PR의 새 대화" onClose={() => setAsk(false)}>
+      <NewChat rid={APP_RID} note={about} onCreated={(c) => go({ page: 'agent', id: c.id })} />
     </Sheet>}
   </li>
 }

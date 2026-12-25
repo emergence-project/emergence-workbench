@@ -355,7 +355,7 @@ export const DEFAULT_SCREENS = [
   ['docs-standards', '#/docs/standards', '글 상자'],
   ['docs-notes', '#/docs/notes', '달'],
   ['docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트가 읽을 것'],
-  ['docs-spec-unit', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트가 읽을 것', ['진행 줄 펼치기']],
+  ['docs-spec-unit', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트가 읽을 것', ['진행 줄 펼치기', '[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]']],
   ['docs-spec-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 항목'],
   // 완료의 확인 (명세 133 PR 2c): 「아님」의 이유를 적는 칸, 완료한 명세를 다시 여는 조건
   ['docs-spec-no', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '아님 이유', '[data-ui="아님"]'],

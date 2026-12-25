@@ -35,7 +35,7 @@ const JUDGE = '- J1. 결정 D1과 부딪힘\n  - 판단: 옛 모양을 쓴다.\n
 
 describe('진행 (C16)', () => {
   it('글에 적힌 단위: 「하지 않을 것」과 여럿을 묶은 줄은 빼고, 파일 목록은 이름으로 쓰지 않는다', () => {
-    expect(writtenUnits(doc())).toEqual([{ id: '1', name: '첫 조각', prs: [] }, { id: '2a', name: '둘째 조각', prs: [] }, { id: '2b', name: '셋째 조각', prs: [] }, { id: '3', name: null, prs: [] }])
+    expect(writtenUnits(doc())).toEqual([{ id: '1', name: '첫 조각', plan: '자세한 글.', prs: [] }, { id: '2a', name: '둘째 조각', plan: '글', prs: [] }, { id: '2b', name: '셋째 조각', plan: '글', prs: [] }, { id: '3', name: null, plan: null, prs: [] }])
   })
   it('PR이 단위를 적지 않았으면 명세의 줄에 적힌 PR 번호로 안다', () => {
     const prs = [pr({ number: 5, state: 'merged', title: '하나 (#5)', files: [file, 'apps/a.ts'] })]
@@ -289,6 +289,8 @@ describe('prDid', () => {
   it('설명의 「변경」 칸을 줄로 읽는다: 양식의 세 꼴 모두, 다음 칸에서 멈춘다', () => {
     expect(prDid('## 이유\n\n가\n\n## 변경\n\n- 하나\n- `둘`\n\n## 검증\n- 셋')).toEqual(['하나', '둘'])
     expect(prDid('- **이유.** 가\n- **변경.**\n  - 하나\n  - 둘\n- **검증.** 셋')).toEqual(['하나', '둘'])
+    expect(prDid('Before: 가\n\nAfter: 나\n\nHow: 다')).toEqual(['나'])
+    expect(prDid('## Before\n가\n\n## After\n나\n\n## How\n다')).toEqual(['나'])
     expect(prDid('이유: 가\n\n변경: 하나\n\n검증: 둘')).toEqual(['하나'])
   })
   it('그 칸이 없으면 비어 있고, 셋까지만 준다', () => {
