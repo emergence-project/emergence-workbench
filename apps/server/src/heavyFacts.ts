@@ -67,7 +67,7 @@ function noteTitle(file: string): string | undefined {
   if (fm) {
     try {
       const y: unknown = YAML.parse(fm.yaml)
-      const title = y && typeof y === 'object' && 'title' in y ? (y as { title: unknown }).title : undefined
+      const title = y && typeof y === 'object' && 'title' in y ? y.title : undefined
       if (typeof title === 'string' && title.trim()) return title.trim().slice(0, 300)
     } catch { /* 머리말이 깨졌으면 본문의 제목을 본다 */ }
   }
