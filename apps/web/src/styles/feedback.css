@@ -66,8 +66,8 @@ body.feedback-on .toast { bottom: 76px; }
 .fbp-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-sm); }
 .fbp-table col.c-when { width: 104px; } .fbp-table col.c-who { width: 92px; } .fbp-table col.c-state { width: 132px; }
 .fbp-table col.c-kind { width: 56px; } .fbp-table col.c-spot { width: 160px; } .fbp-table col.c-open { width: 40px; }
-/* 에이전트 제안 표: 영어 머리(Importance · Urgency · Screening)와 값은 56px에 들지 않는다. 한국어 폭은 그대로 */
-:lang(en) .fbp-table col.c-type { width: 80px; } :lang(en) .fbp-table col.c-level { width: 96px; } :lang(en) .fbp-table col.c-urgency { width: 84px; } :lang(en) .fbp-table col.c-screen { width: 112px; }
+/* 사용자 피드백 표의 유형(Suggestion)과 에이전트 제안 표: 영어 머리(Importance · Urgency · Screening)와 값은 56px에 들지 않는다. 한국어 폭은 그대로 */
+:lang(en) .fbp-table col.c-kind { width: 88px; } :lang(en) .fbp-table col.c-type { width: 80px; } :lang(en) .fbp-table col.c-level { width: 96px; } :lang(en) .fbp-table col.c-urgency { width: 84px; } :lang(en) .fbp-table col.c-screen { width: 112px; }
 .fbp-table th { text-align: left; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-3); padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--line-strong); white-space: nowrap; }
 /* 부품 예외: 정렬한 열은 진하게 (inherit과 함께면 strong이 진다) */
 .fbp-sort.on { color: var(--text); }
