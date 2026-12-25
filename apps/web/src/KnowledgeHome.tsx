@@ -219,8 +219,9 @@ export function MakeConcept({ look = 'row', onChanged, onSaved, onDrafted }: { l
     const title = await askText({ title: t('새 개념노트', 'New concept note'), label: t('제목', 'Title'), placeholder: t('예: Euler characteristic', 'e.g. Euler characteristic'), hint: t('교과서 수준으로, 어느 연구에서나 같은 내용만 적습니다.', 'Write at textbook level: only what is the same in every project.'), ok: t('만들기', 'Create') })
     if (!title?.trim()) return
     try {
-      const { id } = await api.createConcept({ title: title.trim() })
-      onChanged()
+      const { id, existed } = await api.createConcept({ title: title.trim() })
+      if (existed) onSaved(t(`"${title.trim()}"${josa(title.trim(), '은')} 이미 있는 개념노트라 그 노트를 열었습니다`, `"${title.trim()}" already exists, so its concept note was opened`))
+      else onChanged()
       openConcept(id)
     } catch (e) { onSaved((e as Error).message) }
   }
