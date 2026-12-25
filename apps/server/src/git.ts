@@ -74,6 +74,9 @@ type GitBox = (dir: string, args: string[]) => { file: string; args: string[]; e
 let box: GitBox | undefined
 export function setGitBox(b: GitBox | undefined): void { box = b }
 
+/** 값을 다음 자리에 받는 git의 전역 옵션 (`--git-dir=값`처럼 붙인 것은 한 자리다) */
+const VALUED = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--exec-path', '--super-prefix', '--config-env', '--attr-source'])
+const CHOSEN = new Set(['--ignore-submodules', '--recurse-submodules', '--no-recurse-submodules'])
 /**
  * 하위 저장소 안에서 git을 돌리지 않게 한다 (명세 138, 12/25): status · diff · fetch · pull은 그 안에서 git을 또 부르고, 그 git은 하위 저장소의 설정에 적힌 프로그램을 돌린다.
  * 설정(diff.ignoreSubmodules)으로는 대화가 고칠 수 있는 .gitmodules를 이기지 못해 인자로 넘긴다. 하위 저장소의 커밋이 바뀐 것은 전처럼 보이고, 그 안의 커밋하지 않은 고침은 보이지 않는다.
@@ -81,15 +84,17 @@ export function setGitBox(b: GitBox | undefined): void { box = b }
  */
 export function stayOut(args: string[]): string[] {
   let i = 0
-  while (args[i]?.startsWith('-')) i += args[i] === '-C' || args[i] === '-c' ? 2 : 1
+  while (args[i]?.startsWith('-')) i += VALUED.has(args[i]!) ? 2 : 1
   const flag = args[i] === 'status' || args[i] === 'diff' ? '--ignore-submodules=dirty' : args[i] === 'fetch' || args[i] === 'pull' ? '--no-recurse-submodules' : undefined
-  return flag && !args.some((a) => a.startsWith('--ignore-submodules') || a.includes('recurse-submodules')) ? [...args.slice(0, i + 1), flag, ...args.slice(i + 1)] : args
+  const end = args.indexOf('--', i), names = args.slice(i + 1, end < 0 ? undefined : end).map((a) => a.split('=')[0]!)
+  return flag && !names.some((n) => CHOSEN.has(n)) ? [...args.slice(0, i + 1), flag, ...args.slice(i + 1)] : args
 }
 /** `ls-files -s -z`의 출력에서 하위 저장소로 등록된 경로 */
 export const gitlinksIn = (listed: string): string[] => listed.split('\0').filter((l) => l.startsWith('160000 ')).map((l) => l.slice(l.indexOf('\t') + 1))
-/** 이 경로들 안에 등록된 하위 저장소를 빼는 경로 무늬 (add · commit --only에 덧붙인다) */
-export const withoutInner = async (root: string, paths: string[]): Promise<string[]> =>
-  gitlinksIn(await git(root, ['ls-files', '-s', '-z', '--full-name', '--', ...paths])).map((p) => `:(top,exclude,literal)${p}`)
+/** 이 경로들 안에 등록된 하위 저장소 (저장소 맨 위 기준) */
+export const innerIn = async (root: string, paths: string[]): Promise<string[]> => gitlinksIn(await git(root, ['ls-files', '-s', '-z', '--full-name', '--', ...paths]))
+/** 하위 저장소를 빼는 경로 무늬 (add에 덧붙인다) */
+export const withoutInner = (links: string[]): string[] => links.map((p) => `:(top,exclude,literal)${p}`)
 
 const run = (given: string[], o: GitOptions) => {
   // 격리로 감싼 git(앱 고치기의 clone)은 전과 같다: 다른 프로그램을 띄우지 못한다

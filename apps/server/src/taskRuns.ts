@@ -185,8 +185,9 @@ export function recordRun(wb: Workbench, body: Run, by: string | undefined, now 
   const commit = copy?.commit ?? gitOut(wb.codeRepo, ['rev-parse', 'HEAD'])?.trim()
   // 커밋 안 한 코드로 돌렸는가: 워크벤치 폴더(작업 · 기록 파일)는 빼고 본다. 앱이 쓰는 파일만으로 늘 dirty가 되지 않게
   const status = copy ? '' : commit ? gitOut(wb.codeRepo, ['status', '--porcelain', '--', '.', `:(exclude)${path.basename(wb.root)}`, ':(exclude)workbench']) : null
-  // 하위 저장소 안의 고침은 보지 않는다 (git.ts stayOut). 받아 둔 것이 있으면 깨끗하다고 적지 않고 비워 둔다
-  const inner = !copy && status?.trim() === '' && gitlinksIn(gitOut(wb.codeRepo, ['ls-files', '-s', '-z']) ?? '').some((p) => fs.existsSync(path.join(wb.codeRepo, p, '.git')))
+  // 하위 저장소 안의 고침은 보지 않는다 (git.ts stayOut). 받아 둔 것이 있거나 목록을 읽지 못하면 깨끗하다고 적지 않고 비워 둔다
+  const listed = !copy && status?.trim() === '' ? gitOut(wb.codeRepo, ['ls-files', '-s', '-z']) : ''
+  const inner = listed === null || gitlinksIn(listed).some((p) => fs.existsSync(path.join(wb.codeRepo, p, '.git')))
   const record = {
     format: 1, id: runId, at: stamp(now), agent: by?.trim() || 'agent', ...(body.chat ? { chat: body.chat } : {}), requestId: body.requestId,
     // kind는 보낸 때만 적는다(없으면 calc로 읽는다). model은 앱이 아는 때만: 에이전트가 보낸 값은 계약이 받지 않는다

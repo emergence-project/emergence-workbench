@@ -21,12 +21,12 @@ import path from 'node:path'
 import { otherMachineProjects } from './backup.js'
 import { cloneInto, parseGitHubRepo } from './clone.js'
 import { writeAtomic } from './fsutil.js'
-import { git as gitAt, GIT_TIMEOUT, withoutInner } from './git.js'
+import { git as gitAt, GIT_TIMEOUT, innerIn, withoutInner } from './git.js'
 import type { GithubAccount } from './githubAccount.js'
 import { autoPull } from './gitsync.js'
 import { assertPrivateRemote, assertPrivateUrl } from './personalRepo.js'
 import { plural, t } from './i18n.js'
-import { ensureWorkbenchIgnore, publishPaths } from './pathsync.js'
+import { ensureWorkbenchIgnore, innerNote, publishPaths } from './pathsync.js'
 import { checkoutKeepingLocal } from './receiveInPlace.js'
 import type { Registry } from './registry.js'
 import { WorkbenchError } from './workbench.js'
@@ -165,11 +165,13 @@ export class AccountSync {
           skipped.push(...excludeBig(r.path, 'workbench').map((f) => `${r.title}/${f}`))
           const url = await this.createUnique(repoNameOf(path.basename(r.path)), `Emergence Workbench project: ${r.title}`)
           await attach(r.path, url, ['workbench'])
+          await noteInner(r.path, ['workbench'], r.title, notes)
           notes.push(t(`계정에 올림: ${r.title}`, `Put on the account: ${r.title}`))
           uploaded++
         } else if (owned(remote)) {
           skipped.push(...excludeBig(r.path, 'workbench').map((f) => `${r.title}/${f}`))
           await publish(r.path, ['workbench'])
+          await noteInner(r.path, ['workbench'], r.title, notes)
         }
       })
     }
@@ -217,10 +219,11 @@ export class AccountSync {
       await assertPrivateRemote(dir)
       if (await cutOff(dir, remote, repo)) {
         // 그대로 올리면 아직 쓰지 못한 파일이 지운 것으로 올라간다: 처음 받기(GitHub가 비었으면 처음 올리기)부터 다시 한다
-        if (!await adopt(dir, remote, template)) { await attach(dir, remote, null); return big }
+        if (!await adopt(dir, remote, template)) { await attach(dir, remote, null); await noteInner(dir, ['.'], repo, notes); return big }
         notes.push(t(`GitHub에서 받음: ${repo}`, `Downloaded from GitHub: ${repo}`))
       }
       await publish(dir, await entries(dir), FAR)
+      await noteInner(dir, ['.'], repo, notes)
       return big
     }
     // 다른 저장소 안에 있는 폴더는 건드리지 않는다 (그 안에 저장소를 또 만들지 않게)
@@ -236,11 +239,13 @@ export class AccountSync {
     if (found && await adopt(dir, found, template)) {
       notes.push(t(`GitHub에서 받음: ${repo}`, `Downloaded from GitHub: ${repo}`))
       await publish(dir, await entries(dir), FAR)
+      await noteInner(dir, ['.'], repo, notes)
       return big
     }
     const url = found ?? await this.d.account.createPrivateRepo(repo, 'Emergence Workbench', false)
     await attach(dir, url, null)
     notes.push(t(`계정에 올림: ${repo}`, `Put on the account: ${repo}`))
+    await noteInner(dir, ['.'], repo, notes)
     return big
   }
 
@@ -284,6 +289,12 @@ async function entries(dir: string): Promise<string[]> {
   return [...new Set([...disk, ...head])].sort()
 }
 
+/** 올리지 않은 것이 있으면 결과에 함께 적는다: 올렸다고만 보이지 않게 */
+async function noteInner(root: string, paths: string[], what: string, notes: string[]): Promise<void> {
+  const left = await innerNote(root, paths)
+  if (left) notes.push(`${what}: ${left}`)
+}
+
 /** 바뀐 것이 있을 때만 올린다 (GitHub를 2분마다 부르지 않게) */
 async function publish(root: string, paths: string[], o: { timeout?: number } = {}): Promise<void> {
   if (!paths.length) return
@@ -300,7 +311,7 @@ async function attach(root: string, url: string, paths: string[] | null): Promis
   const born = await git(root, ['rev-parse', '--verify', '--quiet', 'HEAD']).then(() => true, () => false)
   if (!born) await git(root, ['symbolic-ref', 'HEAD', 'refs/heads/main'])
   if (paths?.includes('workbench')) ensureWorkbenchIgnore(root)
-  await git(root, ['add', '--', ...(paths ?? ['.']), ...await withoutInner(root, paths ?? ['.'])])
+  await git(root, ['add', '--', ...(paths ?? ['.']), ...withoutInner(await innerIn(root, paths ?? ['.']))])
   const staged = !!await git(root, ['diff', '--cached', '--name-only'])
   if (staged || !born) await git(root, ['commit', '--quiet', ...(staged ? [] : ['--allow-empty']), '-m', 'Start from Emergence Workbench'])
   await git(root, ['remote', 'add', 'origin', url])

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import { mergeJournalText } from '@rw/core'
 import os from 'node:os'
 import path from 'node:path'
-import { git as gitAt, gitBuffer, gitRun, withoutInner } from './git.js'
+import { git as gitAt, gitBuffer, gitRun, innerIn, withoutInner } from './git.js'
 import { withRepoLock } from './repoLock.js'
 import { t } from './i18n.js'
 import { writeAtomic } from './fsutil.js'
@@ -100,6 +100,20 @@ export async function locate(dir: string): Promise<{ top: string; rel: string }>
   return { top, rel: path.relative(fs.realpathSync.native(top), fs.realpathSync.native(dir)).split(path.sep).join('/') }
 }
 
+/**
+ * base(프로젝트의 workbench · 라이브러리)가 든 저장소와, 그 안에서 파일의 상대 경로.
+ * base와 파일 사이에 다른 저장소가 있거나 파일이 base 밖이면 null: 대화가 만들었을 수 있는 저장소에서는 git을 돌리지 않는다 (명세 138)
+ */
+export async function locateFile(base: string, abs: string): Promise<{ top: string; rel: string } | null> {
+  try {
+    const from = fs.realpathSync.native(base), dir = fs.realpathSync.native(path.dirname(abs)), down = path.relative(from, dir)
+    if (down.split(path.sep)[0] === '..' || path.isAbsolute(down)) return null
+    for (let d = dir; d !== from; d = path.dirname(d)) if (fs.lstatSync(path.join(d, '.git'), { throwIfNoEntry: false })) return null
+    const at = await locate(from)
+    return { top: at.top, rel: [at.rel, ...down.split(path.sep), path.basename(abs)].filter(Boolean).join('/') }
+  } catch { return null }
+}
+
 /** 지금 체크아웃된 브랜치 이름. 분리된 HEAD면 '' */
 export async function currentBranch(root: string): Promise<string> {
   return git(root, ['symbolic-ref', '--quiet', '--short', 'HEAD']).catch(() => '')
@@ -136,7 +150,17 @@ export async function upstreamText(root: string, file: string): Promise<string |
 }
 
 export function publishPaths(root: string, paths: string[], opts: PathPublishOptions): Promise<PathPublishResult> {
-  return withRepoLock(root, () => publishPathsNow(root, paths, opts))
+  return withRepoLock(root, async () => {
+    const r = await publishPathsNow(root, paths, opts), left = opts.ownCommit ? '' : await innerNote(root, paths)
+    return left ? { ...r, message: `${r.message}. ${left}` } : r
+  })
+}
+
+/** 하위 저장소는 가리키는 커밋만 올라간다. 안에 파일이 있으면 그 파일은 올라가지 않았다고 알리는 글, 없으면 '' */
+export async function innerNote(root: string, paths: string[]): Promise<string> {
+  const held = (p: string) => { try { return fs.readdirSync(path.join(root, p)).length > 0 } catch { return false } }
+  const inner = (paths.length ? await innerIn(root, paths) : []).filter(held)
+  return inner.length ? t(`다른 git 저장소인 폴더 안의 파일은 올리지 않습니다: ${inner.join(', ')}`, `Files inside a folder that is its own git repository are not uploaded: ${inner.join(', ')}`) : ''
 }
 
 const inPaths = (paths: string[], f: string) => paths.some((p) => f === p || f.startsWith(`${p.replace(/\/$/, '')}/`))
@@ -215,16 +239,19 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
   // 바뀐 것이 있는 경로만 넘긴다: git add · commit은 파일을 하나도 가리키지 않는 경로(빈 폴더, 없는 폴더)를 거절한다 (11/2 점검: 빈 log/로 기록 올리기 실패)
   let commit: string | null = null
   const who: Record<string, string> = opts.author ? { GIT_AUTHOR_NAME: opts.author.name, GIT_AUTHOR_EMAIL: opts.author.email } : {}
-  const changed: string[] = [], out = opts.ownCommit ? [] : await withoutInner(root, paths)
+  const changed: string[] = [], links = opts.ownCommit ? [] : await innerIn(root, paths)
   if (opts.ownCommit) {
     const own = await opts.ownCommit(who)
     if (!own) return { commit, pushed: false, files: [], message: t('커밋할 것이 없습니다', 'Nothing to commit') }
     commit = own.commit; paths = own.paths; opts = { ...opts, message: own.message }
     checkPaths(paths)
-  } else for (const p of paths) if (await git(root, ['status', '--porcelain', '--', p, ...out])) changed.push(p)
+  } else for (const p of paths) if (await git(root, ['status', '--porcelain', '--', p])) changed.push(p)
   if (changed.length) {
-    await git(root, ['add', '--', ...changed, ...out])
-    await git(root, ['commit', '--only', '-m', opts.message, '--', ...changed, ...out], who)
+    await git(root, ['add', '--', ...changed, ...withoutInner(links)])
+    // 하위 저장소가 가리키는 커밋은 따로 적는다: add는 그 안에서 git을 돌린다
+    const moved = links.filter((l) => inPaths(changed, l))
+    if (moved.length) await git(root, ['update-index', '--remove', '--', ...moved])
+    await git(root, ['commit', '--only', '-m', opts.message, '--', ...changed], who)
     commit = await git(root, ['rev-parse', '--short', 'HEAD'])
   }
 

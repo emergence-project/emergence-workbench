@@ -49,17 +49,19 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   }
   const io = (): TargetIo => ({ lib: registry.libraryPath, wbOf })
   const targetFileOrNull = (tg: EditTarget): string => { try { return targetFile(io(), tg) } catch { return '' } }
+  /** 그 글을 담는 폴더: 그 안에 따로 있는 저장소에서는 git을 돌리지 않는다 (pathsync.ts locateFile) */
+  const baseOf = (tg: EditTarget): string | undefined => { try { return tg.kind === 'concept' ? registry.libraryPath : wbOf(tg.rid).root } catch { return undefined } }
   const conceptBody = (id: string): string | undefined => { try { return readConceptMd(registry.libraryPath, id).body } catch { return undefined } }
   /**
    * 에이전트 쓰기. 쓰기 전에 그 파일이 깨끗했으면(사람의 커밋 안 한 고침이 없었으면) 에이전트가 쓴 글만 에이전트 이름으로 커밋해 올린다
    * (11/8 15:16 진행 ①, agentCommit.ts). 올리지 못해도 쓰기는 그대로이고, 다음에 사람이 올릴 때 함께 올라간다
    */
   const writeAsAgent = async (w: Parameters<typeof agentWrite>[2]) => {
-    const top = opts.agentCommits === false ? null : await repoTopOf(targetFileOrNull(w.target))
+    const top = opts.agentCommits === false ? null : await repoTopOf(targetFileOrNull(w.target), baseOf(w.target))
     // 사람이 마지막에 쓴 문단은 제안으로 (11/16 시안 2절 ②). 개념노트도 같다 (12/1 「개념노트 초안 검토」 시안 ③): 본문만 본다(정보 네 칸은 칸마다 따로 가른다, agentEditsInfo.ts planInfo)
     // 주인을 모르면(null: git 밖 · 이력을 읽지 못함) 모든 문단을 사람 것으로 보아 제안으로 올린다 (12/1, agentEdits.ts unknownOwnerBlocks).
     // 예제 모드만 예전처럼 바로 쓴다: 예제 글은 사용자가 쓴 글이 아니고 예제 폴더에는 git이 없다
-    const owned = await humanBlocks(targetFileOrNull(w.target), w.target.kind === 'concept' ? conceptBody(w.target.id) : undefined)
+    const owned = await humanBlocks(targetFileOrNull(w.target), w.target.kind === 'concept' ? conceptBody(w.target.id) : undefined, baseOf(w.target))
     const mine = owned === null && opts.sandbox ? undefined : owned
     const { result: r, writes } = collectWrites(() => agentWrite(io(), store(), { ...w, mine }))
     if (r.ok && top && r.hash !== w.baseHash) {
@@ -323,7 +325,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     ctx.conceptIndex()?.invalidate()
     const changes = keepCreatedConcept(io(), store(), id, { agent: b.agent, chat: b.chat, turn: b.chat ? turnStart(b.chat) : undefined })
     const file = noteFile(lib ?? undefined, id)
-    const top = opts.agentCommits === false ? null : await repoTopOf(file)
+    const top = opts.agentCommits === false ? null : await repoTopOf(file, lib ?? undefined)
     if (top) void commitAgentWrite(top, writes, b.agent, `new concept ${title}`).catch((e: unknown) => app.log.warn(e, '에이전트 저장 커밋 실패'))
     const target: EditTarget = { kind: 'concept', id }
     await notify(target)
@@ -338,7 +340,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     const b = parseBody(C.SuggestionBody, req.body)
     const s = store()
     const found = (s.read(true).suggestions ?? []).find((x) => x.id === b.id)
-    const top = b.take && found && opts.agentCommits !== false ? await repoTopOf(targetFileOrNull(found.target)) : null
+    const top = b.take && found && opts.agentCommits !== false ? await repoTopOf(targetFileOrNull(found.target), baseOf(found.target)) : null
     const { result: r, writes } = collectWrites(() => decideSuggestion(io(), s, b.id, b.take))
     reviseFailed.delete(b.id)
     if (revising.get(b.id)?.chat) revising.delete(b.id) // 대화에 맡긴 것: 그 대화가 뒤에 다시 써도 없어진 제안은 되살아나지 않는다 (새 제안이 된다)

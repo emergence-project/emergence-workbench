@@ -7,7 +7,9 @@ import { sandboxFor } from './agentSandbox.js'
 import { innerGits, type InnerGits } from './codexInner.js'
 import { accessAt, codexProfile, pinned } from './codexProfile.js'
 import { wallFor } from './envFolders.js'
-import { git, stayOut, withoutInner } from './git.js'
+import { humanBlocks } from './agentSuggest.js'
+import { repoTopOf } from './agentCommit.js'
+import { git, innerIn, stayOut, withoutInner } from './git.js'
 import { repoInfo } from './gitsync.js'
 import { publishPaths } from './pathsync.js'
 
@@ -46,8 +48,44 @@ describe.skipIf(process.platform === 'win32')('쓰는 폴더 안의 저장소를
     expect(await innerGits([path.join(tmp, 'c/none')])).toBeUndefined()
     const shut = mk(top, 'shut'); fs.chmodSync(shut, 0)
     try { expect(await innerGits([top])).toBeUndefined() } finally { fs.chmodSync(shut, 0o700) }
-    mk(top, 'broken/.git') // git이 읽지 못하는 저장소
+    fs.renameSync(path.join(top, '.git/HEAD'), path.join(top, '.git/HEAD.off')) // 뿌리의 저장소를 읽지 못한다
     expect(await innerGits([top])).toBeUndefined()
+  })
+  it('찾은 저장소의 설정은 뿌리의 것도 안쪽의 것도 듣지 않는다', async () => {
+    const mark = path.join(tmp, 'h/ran'), top = repo(tmp, 'h/top'), inner = repo(top, 'x/inner')
+    const ran = () => { const had = fs.existsSync(mark); fs.rmSync(mark, { force: true }); return had }
+    for (const at of [top, inner]) {
+      for (const d of ['a', 'b']) fs.writeFileSync(path.join(mk(at, d), 'n'), `${d}\n`)
+      g(at, 'add', 'a', 'b'); g(at, 'commit', '-qm', '1')
+      g(at, 'sparse-checkout', 'init', '--cone', '--sparse-index'); g(at, 'sparse-checkout', 'set', 'a')
+      const tree = g(at, 'rev-parse', 'HEAD:b').trim()
+      fs.renameSync(path.join(at, '.git/objects', tree.slice(0, 2), tree.slice(2)), path.join(tmp, `h/kept-${path.basename(at)}`))
+      for (const [k, v] of [['core.repositoryformatversion', '1'], ['extensions.partialClone', 'origin'], ['remote.origin.url', path.join(tmp, 'h/none')], ['remote.origin.promisor', 'true'], ['remote.origin.uploadpack', `echo x >> '${mark}'; false`]]) g(at, 'config', k!, v!)
+      try { g(at, 'ls-files', '-s') } catch { /* 받지 못한다 */ }
+      expect(ran()).toBe(true) // 그 저장소의 설정으로 돌리면 정말 돈다
+    }
+    expect(await innerGits([top])).toMatchObject({ deny: [path.join(inner, '.git')], missing: [] })
+    expect(await innerGits([mk(tmp, 'h/side'), path.join(top, 'x')])).toMatchObject({ deny: [path.join(inner, '.git')] })
+    expect(await innerGits([inner])).toMatchObject({ deny: [] })
+    expect(ran()).toBe(false)
+  })
+  it('색인이 접혔거나 나뉘었어도 등록된 자리를 찾고, 다른 해시의 저장소는 읽지 못한 것으로 본다', async () => {
+    const top = repo(tmp, 'j/top'), sha = g(top, 'rev-parse', 'HEAD').trim()
+    for (const d of ['a', 'b']) fs.writeFileSync(path.join(mk(top, d), 'n'), `${d}\n`)
+    g(top, 'add', '.'); g(top, 'update-index', '--add', '--cacheinfo', `160000,${sha},c/later`); g(top, 'commit', '-qm', '1')
+    g(top, 'sparse-checkout', 'init', '--cone', '--sparse-index'); g(top, 'sparse-checkout', 'set', 'a')
+    expect(g(top, 'ls-files', '-s', '--sparse')).toContain('040000 ')
+    expect((await innerGits([top]))?.missing).toEqual([path.join(top, 'c/later')])
+    g(top, 'sparse-checkout', 'disable'); g(top, 'update-index', '--split-index')
+    expect((await innerGits([top]))?.missing).toEqual([path.join(top, 'c/later')])
+    const other = mk(tmp, 'j/other'); g(other, 'init', '-q', '--object-format=sha256')
+    expect(await innerGits([other])).toBeUndefined()
+  })
+  it('받지 않은 자리는 디스크에 있는 폴더의 이름으로 적는다', async () => {
+    const top = repo(tmp, 'i/top'), sha = g(top, 'rev-parse', 'HEAD').trim(), at = mk(top, 'Sub')
+    g(top, 'update-index', '--add', '--cacheinfo', `160000,${sha},sub/One`)
+    const same = fs.existsSync(path.join(top, 'sub')) // 대소문자를 가리지 않는 디스크
+    expect((await innerGits([top]))?.missing).toEqual([path.join(same ? at : path.join(top, 'sub'), 'One')])
   })
 })
 
@@ -73,6 +111,9 @@ describe.skipIf(process.platform === 'win32')('찾은 저장소로 만든 벽', 
     expect([accessAt(now, path.join(proj, '.git/config')), accessAt(now, path.join(proj, 'f')), accessAt(now, path.join(inner, '.git/config')), accessAt(now, path.join(inner, 'f'))]).toEqual(['read', 'read', 'deny', 'write'])
     expect(of(true, found)).toEqual(of(true))
     expect(of(false, found, true)).toEqual(of(false, undefined, true))
+    // 읽기만 하는 자리 안의 것도 읽지 못하고, 이 대화의 저장소는 그대로 읽는다
+    const wb = path.join(repo(proj, 'workbench/in'), '.git'), more = of(false, { ...found, deny: [...found.deny, wb, path.join(proj, '.git')] }).filesystem
+    expect([accessAt(more, path.join(proj, 'workbench/n')), accessAt(more, wb), accessAt(more, path.join(proj, '.git'))]).toEqual(['read', 'deny', 'read'])
     expect([pinned(of(false)), pinned(of(false, found)), pinned(of(true, found))]).toEqual([true, false, true])
     // 무늬 글자가 든 경로는 하나씩 적을 수 없다: 무늬로 막는다
     expect(of(false, { ...found, deny: [path.join(proj, 'a[b]/.git')] })).toEqual(of(false))
@@ -85,6 +126,10 @@ describe.skipIf(process.platform === 'win32')('앱이 부르는 git은 하위 �
     expect(stayOut(['--literal-pathspecs', 'diff', 'HEAD'])).toEqual(['--literal-pathspecs', 'diff', '--ignore-submodules=dirty', 'HEAD'])
     expect([stayOut(['fetch', 'origin']), stayOut(['pull', '--ff-only'])]).toEqual([['fetch', '--no-recurse-submodules', 'origin'], ['pull', '--no-recurse-submodules', '--ff-only']])
     for (const same of [['add', 'status'], ['commit', '-m', 'diff'], ['fetch', '--no-recurse-submodules', 'x'], ['status', '--ignore-submodules=none'], []]) expect(stayOut(same)).toEqual(same)
+    // 경로의 이름은 옵션이 아니고, 값을 받는 전역 옵션은 값까지 건너뛴다
+    expect(stayOut(['status', '--', '--ignore-submodules', 'recurse-submodules.md'])).toEqual(['status', '--ignore-submodules=dirty', '--', '--ignore-submodules', 'recurse-submodules.md'])
+    expect(stayOut(['diff', 'recurse-submodules.md'])).toEqual(['diff', '--ignore-submodules=dirty', 'recurse-submodules.md'])
+    expect(stayOut(['--git-dir', '.git', '--work-tree=.', 'status'])).toEqual(['--git-dir', '.git', '--work-tree=.', 'status', '--ignore-submodules=dirty'])
   })
   it('하위 저장소의 설정에 적힌 명령이 돌지 않고, 커밋이 바뀐 것은 전처럼 보인다', async () => {
     const mark = path.join(tmp, 'e/ran'), hook = path.join(mk(tmp, 'e'), 'mark'), src = repo(tmp, 'e/src'), top = repo(tmp, 'e/top')
@@ -102,13 +147,31 @@ describe.skipIf(process.platform === 'win32')('앱이 부르는 git은 하위 �
     expect(await git(top, ['diff', '--name-only', 'HEAD'])).toBe('')
     await git(top, ['fetch', '--quiet', 'origin']); expect((await repoInfo(top, { fetch: true })).state).toBe('ok')
     expect(ran()).toBe(false)
-    expect(await withoutInner(top, ['workbench'])).toEqual([':(top,exclude,literal)workbench/in'])
+    expect(withoutInner(await innerIn(top, ['workbench']))).toEqual([':(top,exclude,literal)workbench/in'])
     fs.appendFileSync(path.join(top, 'workbench/n'), '2\n')
-    expect((await publishPaths(top, ['workbench'], { message: 'm' })).pushed).toBe(true)
+    const sent = await publishPaths(top, ['workbench'], { message: 'm' })
+    expect([sent.pushed, sent.message.includes('workbench/in')]).toEqual([true, true]) // 안의 고침은 올리지 않았다고 알린다
     expect(g(top, 'show', '--name-only', '--format=', 'HEAD').trim()).toBe('workbench/n')
     expect(ran()).toBe(false)
     g(path.join(top, 'in'), '-c', 'core.fsmonitor=false', 'commit', '-qam', 'moved')
     expect(await git(top, ['status', '--porcelain'])).toBe('M in')
     expect(ran()).toBe(false)
+    // 가리키는 커밋이 바뀌면 한 번 올리고, 다음에는 바뀐 것이 없다
+    g(path.join(top, 'workbench/in'), '-c', 'core.fsmonitor=false', 'commit', '-qam', 'moved'); fs.appendFileSync(path.join(top, 'workbench/in/f'), '3\n')
+    expect(await publishPaths(top, ['workbench'], { message: 'm' })).toMatchObject({ pushed: true, files: ['workbench/in'] })
+    expect(await git(top, ['status', '--porcelain', '--', 'workbench'])).toBe('')
+    expect(await publishPaths(top, ['workbench'], { message: 'm' })).toMatchObject({ commit: null, pushed: false })
+    expect(ran()).toBe(false)
   }, 60_000)
+  it('글이 든 폴더에 따로 있는 저장소에서는 git을 돌리지 않는다', async () => {
+    const lib = repo(tmp, 'k/lib'), note = path.join(mk(lib, 'concepts'), 'a.md'), mark = path.join(tmp, 'k/ran')
+    fs.writeFileSync(note, '글.\n'); g(lib, 'add', '.'); g(lib, 'commit', '-qm', 'n')
+    expect([await repoTopOf(note, lib), [...(await humanBlocks(note, undefined, lib))!]]).toEqual([lib, ['글.']])
+    const inner = path.join(lib, 'concepts'); g(inner, 'init', '-q'); fs.writeFileSync(path.join(inner, '.gitattributes'), '* filter=x\n')
+    g(inner, 'config', 'filter.x.clean', `echo x >> '${mark}'; cat`); g(inner, 'add', '.'); g(inner, 'commit', '-qm', 'n')
+    fs.rmSync(mark, { force: true }); fs.appendFileSync(note, '더.\n')
+    g(inner, 'blame', 'a.md'); expect(fs.existsSync(mark)).toBe(true); fs.rmSync(mark)
+    expect([await repoTopOf(note, lib), await humanBlocks(note, undefined, lib)]).toEqual([null, null])
+    expect(fs.existsSync(mark)).toBe(false)
+  })
 })

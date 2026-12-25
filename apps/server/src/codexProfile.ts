@@ -50,7 +50,7 @@ function keep(map: Record<string, Access>, cwd: string, kept: readonly string[])
 /** 옮기지 못하면 undefined (격리하지 않은 것으로 본다). shared = 대화들이 함께 쓰는 Claude Code의 임시 폴더: Codex에는 필요 없어 열지 않는다. codexHome = Codex의 로그인과 기록이 있는 폴더: 홈 밖에 두었어도 닫는다. kept = 고치지 못하게 할 저장소의 경로 (보호 목록). inner = 찾아 둔 안쪽 저장소: 없으면 무늬로 막는다 */
 export function codexProfile(plan: SandboxPlan, wall: Wall, o: { cwd: string; readOnly: boolean; app: boolean; sites: OpenNet['sites']; shared?: string; codexHome?: string; kept?: readonly string[]; inner?: InnerGits }): CodexProfile | undefined {
   // 경로에 무늬 글자가 있으면 하나씩 적을 수 없다
-  const inner = !o.app && o.inner && ![...o.inner.deny, ...o.inner.read, ...o.inner.missing].some(isGlob) ? o.inner : undefined
+  const inner = !o.app && !o.readOnly && o.inner && ![...o.inner.deny, ...o.inner.read, ...o.inner.missing].some(isGlob) ? o.inner : undefined
   const cwd = realAt(o.cwd), map: Record<string, Access> = { ':root': 'read' }
   const { gitDir, commonDir } = gitDirsOf(cwd), gits = [gitDir, commonDir].filter((d): d is string => !!d).map(realAt)
   const plain = (l: string[]) => l.filter((p) => !isGlob(p))
@@ -77,8 +77,8 @@ export function codexProfile(plan: SandboxPlan, wall: Wall, o: { cwd: string; re
     }
     if (!inner?.roots.some((r) => within(d, r))) globs.push(`${d}/*/**/${anyCase('.git')}`, `${d}/*/**/${anyCase('.git')}/**`)
   }
-  // 이 대화의 .git처럼 이미 더 좁게 정한 자리는 그대로 둔다
-  for (const p of inner?.deny ?? []) if (accessAt(map, p) === 'write') map[p] = 'deny'
+  // 이 대화의 저장소는 그대로 읽는다. 읽기만 하는 자리 안의 것도 읽지 못하게 한다
+  for (const p of inner?.deny ?? []) if (accessAt(map, p) !== 'deny' && !within(cwd, path.dirname(p)) && !gits.some((g) => within(g, p) || within(p, g))) map[p] = 'deny'
   for (const p of inner?.read ?? []) if (accessAt(map, p) === 'write') map[p] = 'read'
   for (const d of inner?.missing ?? []) if (accessAt(map, d) === 'write') globs.push(path.join(d, anyCase('.git')), `${path.join(d, anyCase('.git'))}/**`)
   if (!o.readOnly) globs.push(...keep(map, cwd, o.kept ?? []))
