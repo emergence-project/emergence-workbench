@@ -65,6 +65,8 @@ export const EditBundleDecided = z.object({ review: EditReview.nullable(), kept:
 /** POST /agent-edits/write (확인된 노트를 허락 없이 쓰면 428) */
 /** suggested = 내 문단이라 쓰지 않고 제안으로 둔 곳의 수 (11/16) */
 export const AgentWritten = z.object({ ok: z.literal(true), hash: z.string(), changes: z.number(), suggested: z.number().optional(), key: z.string() }).strict()
+/** POST /agent-edits/new-concept: 에이전트가 만든 새 개념노트 (new_concept, 12/25). changes = 수정 검토에 올린 틀의 바뀐 곳 수 */
+export const AgentConceptCreated = z.object({ ok: z.literal(true), id: z.string(), hash: z.string(), changes: z.number(), key: z.string() }).strict()
 /** POST /agent-edits/discuss: 묻기를 남긴 뒤의 검토와 그 노트의 기록 파일 (답은 나중에 덧붙는다) */
 export const EditDiscussed = z.object({ review: EditReview, file: CommentFile }).strict()
 /** DELETE /agent-edits/attempts */
@@ -100,7 +102,15 @@ export const WriteBody = z.object({
   chat: z.string().max(200).optional(),
 })
 
+/** POST /agent-edits/new-concept: 제목만 받는다. 같은 제목 · 다른 이름의 노트가 있으면 서버가 409로 그 노트를 알린다 */
+export const NewConceptAgentBody = z.object({
+  title: z.string().max(200),
+  agent: z.string().optional(),
+  chat: z.string().max(200).optional(),
+}).strict()
+
 export type EditTarget = z.infer<typeof EditTarget>
+export type AgentConceptCreated = z.infer<typeof AgentConceptCreated>
 export type EditReviewRow = z.infer<typeof EditReviewRow>
 export type EditAttempt = z.infer<typeof EditAttempt>
 export type EditHunk = z.infer<typeof EditHunk>

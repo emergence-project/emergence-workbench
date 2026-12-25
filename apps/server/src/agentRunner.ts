@@ -15,7 +15,7 @@
  *   요약이 끝나면 대화의 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙인다(input.anchor, agentAnchor.ts, 중앙 대화는 빼고).
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { EXPLORE_AGENT, FILE_WRITE_TOOLS, MCP_NAME, type AgentRunner, type OneShot, type RunEvent, type RunInput, type Turn } from './agentChats.js'
+import { EXPLORE_AGENT, FILE_WRITE_TOOLS, MCP_NAME, PLAN_TOOL, type AgentRunner, type OneShot, type RunEvent, type RunInput, type Turn } from './agentChats.js'
 import { CHAT_EFFORTS, CLAUDE_START_MODEL, type ChatEffort, type ModelChoice } from '@rw/core/contract/agentChats'
 import { COMPACT_DEFAULTS, compactAtOf, compactWindowFor } from '@rw/core'
 import { defaultConfigDir } from './appKey.js'
@@ -301,11 +301,15 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         // 앱 고치기 대화 (11/27 실험 about-hook): 읽거나 고친 파일을 구현으로 적은 소개 절의 요약 · 지킬 것을 한 번씩 건넨다
         // 요약 뒤 (12/1): 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙인다 (agentAnchor.ts)
         // 환경의 폴더 밖이라 막힌 답 (12/25 명세 138): 사용자가 어디에서 폴더를 더하는지 한 줄 덧붙인다 (agentWallNotice.ts)
-        ...((input.appChat || input.anchor || wall) && { hooks: {
-          ...(input.appChat && { PostToolUse: [{ matcher: 'Read|Edit|Write|MultiEdit', hooks: [aboutHook(input.cwd)] }, { matcher: FILE_WRITE_TOOLS.join('|'), hooks: [allowedHook(allowed)] }] }),
+        // 카드 없이 지나간 계획 (12/25): 「계획」 권한이 아닌 대화의 ExitPlanMode 뒤에 사용자가 본 계획이 아니라고 덧붙인다 (planNotice.ts PLAN_NOT_SHOWN)
+        hooks: {
+          PostToolUse: [
+            ...(input.appChat ? [{ matcher: 'Read|Edit|Write|MultiEdit', hooks: [aboutHook(input.cwd)] }] : []),
+            { matcher: input.appChat ? [...FILE_WRITE_TOOLS, PLAN_TOOL].join('|') : PLAN_TOOL, hooks: [allowedHook(allowed)] },
+          ],
           ...(notice && { PreToolUse: [notice.before], PostToolUseFailure: [notice.after] }),
           ...(input.anchor && { SessionStart: [{ matcher: 'compact', hooks: [anchorHook(input.anchor)] }] }),
-        } }),
+        },
         // 하위 에이전트 안에서 물은 허락은 그 백그라운드 일에 잇는다 (agentJobs.ts)
         canUseTool: async (tool, toolInput, o) => {
           // 일 찾기는 보여 주기만을 위한 것: 여기서 오류가 나도 허락 판정은 그대로 간다
