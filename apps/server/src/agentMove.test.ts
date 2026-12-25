@@ -15,7 +15,7 @@ const HOUR = 3_600_000, LIMIT = "You've hit your 5-hour limit · resets in 2h"
 const SUB = { oauthAccount: { emailAddress: 'a@example.com', organizationType: 'claude_max', billingType: 'stripe_subscription' } }
 
 describe('중앙이 계정을 옮긴다', () => {
-  let dir: string, seen: RunInput[], answer: (i: RunInput) => string | undefined, book: ClaudeAccounts, next: NextAccounts, two: string, chats: CentralChats
+  let dir: string, seen: RunInput[], answer: (i: RunInput) => string | undefined, book: ClaudeAccounts, next: NextAccounts, own: string, two: string, chats: CentralChats
   const made: CentralChats[] = []
   const runner: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
     seen.push(input)
@@ -36,8 +36,10 @@ describe('중앙이 계정을 옮긴다', () => {
     for (const k of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CONFIG_DIR', 'OPENAI_API_KEY', 'CODEX_API_KEY']) vi.stubEnv(k, undefined)
     const home = path.join(dir, 'home'); fs.mkdirSync(home); fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify(SUB)); extra(path.join(home, '.claude'), 'off')
     book = new ClaudeAccounts(path.join(dir, 'config'), { cli: () => '/usr/bin/true', home })
+    // 중앙은 일하는 계정(기본)과 다른 계정에 둔다
+    own = third('중앙용')
     two = book.add('둘').accounts.at(-1)!.id; fs.writeFileSync(path.join(book.dirOf(two)!, '.claude.json'), JSON.stringify(SUB)); extra(book.dirOf(two)!, 'off')
-    for (const r of ['central', 'project'] as const) book.setRole(r, 'default')
+    book.setRole('project', 'default')
     next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }); next.set([{ kind: 'claude', id: two, upTo: 80 }])
     chats = make()
   })
@@ -64,7 +66,7 @@ describe('중앙이 계정을 옮긴다', () => {
     expect(() => chats.moveChat(id)).toThrow(/기다리는 대화가 아닙니다/)
   })
 
-  const third = () => { const id = book.add('셋').accounts.at(-1)!.id; fs.writeFileSync(path.join(book.dirOf(id)!, '.claude.json'), JSON.stringify(SUB)); extra(book.dirOf(id)!, 'off'); return id }
+  const third = (name = '셋') => { const id = book.add(name).accounts.at(-1)!.id; fs.writeFileSync(path.join(book.dirOf(id)!, '.claude.json'), JSON.stringify(SUB)); extra(book.dirOf(id)!, 'off'); return id }
 
   it('중앙이 없으면 중앙을 열어 알린다', async () => {
     await limited()
@@ -97,14 +99,12 @@ describe('중앙이 계정을 옮긴다', () => {
     expect(wait(c)!.state).toBe('running')
     chats.tickLimits(Date.now() + 2 * HOUR + 1000)
     await vi.waitFor(() => expect(asked()).toHaveLength(1))
-    expect(chats.get(c).account ?? 'default').toBe('default')
+    expect(chats.get(c).account).toBe(own)
   })
 
   it('중앙이 쓰는 계정이 돈이 들 수 있으면 중앙을 깨우지 않고 이유를 보인다', async () => {
     await central()
-    extra(path.join(dir, 'home', '.claude'), 'on')
-    book.setRole('project', two); next.set([{ kind: 'claude', id: two, upTo: 80 }])
-    next.set([{ kind: 'claude', id: third(), upTo: 80 }])
+    extra(book.dirOf(own)!, 'on')
     const id = await limited()
     await vi.waitFor(() => expect(wait(id)!.summary).toContain('중앙에 알리지 못해 옮기지 않음'))
     expect(asked()).toHaveLength(0)
@@ -115,7 +115,47 @@ describe('중앙이 계정을 옮긴다', () => {
     const id = await limited()
     await vi.waitFor(() => expect(asked()).toHaveLength(1))
     extra(book.dirOf(two)!, 'on')
-    expect(() => chats.moveChat(id, two)).toThrow(/옮길 수 있는 계정이 아닙니다/)
+    expect(() => chats.moveChat(id, two)).toThrow(/옮기지 않음: 추가 사용량이 켜져/)
+  })
+
+  it('중앙이 고른 뒤에 그 계정이 돈이 들게 되면 옮기지 않고 이유를 보이며, 다시 묻지 않는다 (L5)', async () => {
+    next.set([{ kind: 'claude', id: two, upTo: 80 }, { kind: 'claude', id: third(), upTo: 80 }])
+    await central()
+    const id = await limited(), t = Date.now()
+    await vi.waitFor(() => expect(asked()).toHaveLength(1))
+    chats.moveChat(id, two)
+    extra(book.dirOf(two)!, 'on')
+    await vi.waitFor(() => expect(wait(id)!.summary).toMatch(/고른 계정\(둘\)으로 옮기지 않음: 추가 사용량/))
+    await idle(chats.centralState().id!)
+    chats.tickLimits(t + UNKNOWN_MS + 5000)
+    await new Promise((r) => setTimeout(r, 30))
+    expect(asked()).toHaveLength(1)
+    expect(chats.get(id)).toMatchObject({ state: 'error' })
+  })
+
+  it('옮길 계정이 모두 돈이 들 수 있으면 그 이유를 이어 가기 줄에 보인다 (L5)', async () => {
+    await central()
+    extra(book.dirOf(two)!, 'on')
+    const id = await limited()
+    expect(wait(id)!.summary).toMatch(/둘로 옮기지 않음: 추가 사용량/)
+    expect(asked()).toHaveLength(0)
+  })
+
+  it('중앙이 쓰는 계정에 자리가 없으면 묻지 않고 이유를 보인다 (M4)', async () => {
+    await central()
+    saveClaudeLimits(book.dirOf(own)!, { at: new Date().toISOString(), week: { used: 100 }, extra: 'off' })
+    const id = await limited()
+    await vi.waitFor(() => expect(wait(id)!.summary).toContain('중앙이 쓰는 계정도 한도에'))
+    expect(asked()).toHaveLength(0)
+  })
+
+  it('쓴 만큼 돈을 낼 수 있는 계정은 중앙의 계정으로 고르지 못한다 (M6)', () => {
+    extra(book.dirOf(two)!, 'on')
+    expect(() => book.setRole('central', two)).toThrow(/중앙이 쓸 계정으로 고를 수 없습니다: 추가 사용량/)
+    extra(book.dirOf(two)!, 'off')
+    expect(book.setRole('central', two).roles.central).toBe(two)
+    // 「기본을 따름」으로 되돌리는 것은 막지 않는다: 화면이 알린다
+    expect(book.setRole('central', 'kind').unset).toContain('central')
   })
 
   it('Codex 계정은 격리를 확인하기 전이라 목록에 넣지 못한다', () => {

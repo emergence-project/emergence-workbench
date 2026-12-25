@@ -131,7 +131,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   // 12/1 (이슈 #880): 이 컴퓨터에 작업 폴더를 적었고 쓸 수 있으면 거기서, 아니면 앱 폴더에서 (workFolder.ts. 차례마다 다시 본다)
   const centralDir = () => { const d = startRoot(ctx.opts.appRepo?.root, registry.workFolder) ?? path.join(registry.configDir, 'central'); fs.mkdirSync(d, { recursive: true }); return d }
   // Claude 계정 여럿 (11/16): 대화 종류마다 계정 폴더. 예제 · 시험은 이 컴퓨터의 claude 대신 아무것도 하지 않는 명령을 띄운다
-  const fake = runner ? { cli: () => (process.platform === 'win32' ? undefined : '/usr/bin/true') } : {}
+  const fake = runner ? { cli: () => (process.platform === 'win32' ? undefined : '/usr/bin/true'), sample: true } : {}
   const accounts = new ClaudeAccounts(registry.configDir, runner ? fake : { global: true })
   // Codex 계정 여럿 (11/20 시안 4절) · 계정마다 한도 (agentLimits.ts: Claude는 대화가 보낸 값을 설정 폴더에 적어 둔다)
   const codexAccounts = new ClaudeAccounts(registry.configDir, { ...fake, kind: 'codex' })

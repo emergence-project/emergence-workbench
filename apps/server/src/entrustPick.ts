@@ -14,12 +14,14 @@ import { t } from './i18n.js'
 export const unitKey = (spec: string, unit: string): string => `${spec}\n${unit}`
 export interface PickInput {
   docs: readonly AppDoc[]
-  /** 이 밤에 이미 한 조각 (unitKey): 다시 고르지 않는다 */
+  /** 이번에 이미 한 조각 (unitKey): 다시 고르지 않는다 */
   past: ReadonlyMap<string, 'merged' | 'left'>
   /** 하고 있는 일과 부딪히는 파일 (core specOverlaps) */
   overlaps: (spec: SpecDoc) => SpecOverlaps
-  /** 이 밤에 남긴 PR: 사용자가 볼 때까지 열려 있다 */
+  /** 이번에 남긴 PR: 사용자가 볼 때까지 열려 있다 */
   leftPrs?: ReadonlySet<number>
+  /** 명세마다 시작할 때 적혀 있던 조각 (unitKey(조각, 이름)). 있으면 거기 없는 조각은 고르지 않는다: 조각 목록은 승인한 칸 밖에 있어 에이전트가 더할 수 있다 */
+  known?: ReadonlyMap<string, ReadonlySet<string>>
 }
 
 type Units = NonNullable<AppDoc['course']>['units']
@@ -59,6 +61,7 @@ function alone(doc: AppDoc, o: PickInput): Look {
   if (i < 0) return no('done')
   const row = units[i]!, unit = PR(row.units[0]!)
   if (o.past.has(unitKey(doc.path, unit))) return no('wait', t('합친 것을 main에서 받는 중입니다', 'The merged part is being fetched from main'))
+  if (o.known && !o.known.get(doc.path)?.has(unitKey(unit, row.name ?? ''))) return no('stop', t(`시작한 뒤에 더해지거나 이름이 바뀐 조각입니다: ${unit}. 다시 시작하면 맡깁니다`, `This part was added or renamed after the start: ${unit}. Start again to include it`))
   const ask = askOn(doc, units, i)
   if (ask) return no('stop', t(`답이 없는 「정할 것」이 있습니다: ${ask}`, `An open question waits for you: ${ask}`))
   return { state: 'ready', next: { spec: doc.path, unit, name: row.name }, why: null }

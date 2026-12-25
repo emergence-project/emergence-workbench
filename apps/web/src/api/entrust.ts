@@ -1,4 +1,4 @@
-import type { EntrustState } from '@rw/core/contract/entrust'
+import type { EntrustState, EntrustUnread } from '@rw/core/contract/entrust'
 import { json, req, send } from './http'
 
 /** 맡긴 명세 (명세 137 PR 2). 타입은 서버와 같은 계약에서 */
@@ -6,6 +6,8 @@ export type { EntrustLeft, EntrustReport, EntrustRow, EntrustRun, EntrustState }
 
 export const entrustApi = {
   get: () => req('/api/entrust').then((r) => json<EntrustState>(r)),
+  /** 읽지 않은 보고가 끝난 때. 이 앱에 맡긴 명세가 없으면(404) 없는 것으로 */
+  unread: () => req('/api/entrust/unread').then((r) => json<EntrustUnread>(r)).then((x) => x.at ?? undefined, () => undefined),
   set: (list: string[]) => req('/api/entrust', send('PUT', { list })).then((r) => json<EntrustState>(r)),
   act: (act: 'start' | 'stop' | 'read') => req('/api/entrust/act', send('POST', { act })).then((r) => json<EntrustState>(r)),
 }

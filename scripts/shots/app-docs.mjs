@@ -78,7 +78,7 @@ export function specClaimsReply({ en = false, chat = '' } = {}) {
   ] } }
 }
 
-/** GET /api/entrust의 답 (명세 137): 이름에 -night가 들면 도는 중, -report가 들면 끝난 뒤의 보고 */
+/** GET /api/entrust의 답 (명세 137): 이름에 -run이 들면 도는 중, -report가 들면 끝난 뒤의 보고 */
 export function entrustReply({ en = false, screen = '' } = {}) {
   const w = (ko, e) => (en ? e : ko), one = '.agents/specs/12-split-list.md', two = '.agents/specs/15-list-keys.md'
   const row = (path, title, o) => ({ path, title, state: 'ready', next: null, why: null, left: 1, risk: [], loose: [], overlaps: [], ...o })
@@ -89,11 +89,11 @@ export function entrustReply({ en = false, screen = '' } = {}) {
   ]
   const from = '2026-12-24T14:10:00.000Z', until = '2026-12-24T23:00:00.000Z', part = (spec, unit, name) => ({ spec, unit, name })
   const run = { from, until, merged: [{ ...part(one, 'PR 2', w('나눠 읽기', 'Read in parts')), chat: 'sample-chat', pr: 45, sha: '3f2a9c1d5e', at: '2026-12-24T16:20:00.000Z' }], left: [], judged: [], pauses: [], usage: [{ id: 'default', name: w('기본 계정', 'Default account'), from: 22, to: 61 }] }
-  const report = { ...run, to: until, why: w('아침이 되어 새 조각을 열지 않음', 'Morning came, so no new part was opened'), read: false,
+  const report = { ...run, to: until, why: w('8시가 지나 새 조각을 열지 않음', 'It is past 8:00, so no new part was opened'), read: false,
     left: [{ ...part(one, 'PR 3', w('빈 목록', 'Empty lists')), chat: 'sample-chat', pr: 46, why: w('고위험 파일을 고쳐 합치기는 사용자가 함 · 독립 검토에서 지적 없음', 'It changes high-risk files, so you merge it · the independent review found nothing'), kind: 'merge', at: until }],
     judged: [{ spec: one, id: 'J1', text: w('줄 수를 보일 자리가 명세에 없음', 'The spec does not say where the row count goes'), decided: w('머리줄에 둔다', 'Keep it in the header') }],
     pauses: [{ from: '2026-12-24T17:30:00.000Z', to: '2026-12-24T19:00:00.000Z', why: w('계정의 사용량 한도', 'The usage limit of an account') }] }
-  return { json: screen.includes('-report') ? { list, run: null, report } : screen.includes('-night') ? { list, run: { ...run, now: { ...part(one, 'PR 3', w('빈 목록', 'Empty lists')), chat: 'sample-chat', pr: 46 }, hold: null }, report: null } : { list: [], run: null, report: null } }
+  return { json: screen.includes('-report') ? { list, stopHour: 8, run: null, report } : screen.includes('-run') ? { list, stopHour: 8, run: { ...run, now: { ...part(one, 'PR 3', w('빈 목록', 'Empty lists')), chat: 'sample-chat', pr: 46 }, hold: null }, report: null } : { list: [], stopHour: 8, run: null, report: null } }
 }
 
 const sha = (text) => createHash('sha256').update(text).digest('hex')

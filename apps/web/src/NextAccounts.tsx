@@ -1,7 +1,7 @@
 // 설정 › 에이전트 › 계정과 기기관리의 「이어서 할 계정」 (명세 137): 한도에 걸리거나 정한 만큼 쓰면 맡긴 일을 잇는 계정의 차례와 「여기까지 쓰기」.
 // 서버가 넣을 수 있는 계정과 넣지 못하는 이유를 준다. 표는 기기별 계정 표(.ag-table)와 같은 부품
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { nextAccountsApi, type NextAccountRow, type NextAccountsView } from './api'
+import { nextAccountsApi, type ClaudeAccounts, type NextAccountRow, type NextAccountsView } from './api'
 import { ACCOUNT_NAME, followName, useAccountBooks } from './AgentAccountRoles'
 import { AgentLogo } from './agentLogos'
 import { accountLabel, KIND_ACCOUNT, LimitBar } from './ClaudeAccountsSettings'
@@ -30,8 +30,8 @@ export function NextAccounts({ onSaved }: { onSaved(message: string): void }) {
   const v = q.data
   return (<>
     <h3 className="set-h3">{t('이어서 할 계정', 'Accounts to continue on')}</h3>
-    <p className="set-desc">{t('맡긴 작업이 한도에 걸리거나 「여기까지 쓰기」를 넘으면, 중앙 대화가 아래에서 쓸 수 있는 계정으로 옮깁니다. 중앙이 옮기지 않으면 한도가 풀릴 때 같은 계정으로 자동으로 이어 갑니다. 직접 연 대화도 한도에 걸려 멈추면 같습니다. 끝까지 맡긴 명세의 새 조각은 위에서부터 쓸 수 있는 계정으로 엽니다.', 'When assigned work hits a limit or passes "Use up to", the central conversation moves it to a usable account below. If Central does not move it, it continues by itself on the same account when the limit resets. The same holds for conversations you opened after a limit stops them. New parts of entrusted specs open on the first usable account from the top.')} {t('지금은 Claude 계정끼리만 옮깁니다. Codex 계정은 격리를 확인한 뒤에 씁니다.', 'For now work moves only between Claude accounts. Codex accounts are used after their sandbox is checked.')}</p>
-    <CentralAccount />
+    <p className="set-desc">{t('맡긴 작업이 한도에 걸리거나 「여기까지 쓰기」를 넘으면, 중앙 대화가 아래에서 쓸 수 있는 계정으로 옮깁니다. 중앙이 옮기지 않으면 한도가 풀릴 때 같은 계정으로 자동으로 이어 갑니다. 직접 연 대화도 한도에 걸려 멈추면 같습니다. 끝까지 맡긴 명세의 새 조각은 앱 수정 대화의 계정으로 열고, 그 계정을 쓸 수 없으면 아래에서 위부터 쓸 수 있는 계정으로 엽니다.', 'When assigned work hits a limit or passes "Use up to", the central conversation moves it to a usable account below. If Central does not move it, it continues by itself on the same account when the limit resets. The same holds for conversations you opened after a limit stops them. New parts of entrusted specs open on the account of app-fix conversations, or on the first usable account from the top when that one cannot be used.')} {t('지금은 Claude 계정끼리만 옮깁니다. Codex 계정은 격리를 확인한 뒤에 씁니다.', 'For now work moves only between Claude accounts. Codex accounts are used after their sandbox is checked.')}</p>
+    <CentralAccount v={v} />
     <div className="ag-table-box" data-ui="이어서 할 계정">
       {!v ? <p className="muted setup-row">{q.error?.message ?? t('읽는 중…', 'Reading…')}</p> : <NextTable v={v} busy={save.isPending} save={(list) => save.mutate(list)} />}
       {save.error && <p className="error-text">{save.error.message}</p>}
@@ -75,15 +75,23 @@ function NextTable({ v, busy, save }: { v: NextAccountsView; busy: boolean; save
   )
 }
 
-/** 중앙이 쓸 계정 (12/25 사용자): 대화 종류별 설정의 「중앙」 줄과 같은 값이다. 쓴 만큼 돈을 내는 계정은 고르지 못한다 */
-function CentralAccount() {
+/** 중앙이 쓸 계정에 알릴 것: 쓴 만큼 돈을 낼 수 있거나, 맡긴 작업을 하는 계정과 같다. why = 서버가 준 그 계정을 쓰지 않는 이유 */
+export function centralNote(s: Pick<ClaudeAccounts, 'base' | 'roles'>, whyOf: (id: string) => string | undefined): string | undefined {
+  const id = s.roles.central ?? s.base, why = whyOf(id)
+  if (why) return t(`이 계정으로는 앱이 중앙을 깨우지 않습니다: ${why}`, `The app does not wake Central on this account: ${why}`)
+  return [s.roles.app, s.roles.feedback].some((x) => (x ?? s.base) === id) ? t('맡긴 작업을 하는 계정과 같습니다. 그 계정이 한도에 걸리면 중앙도 멈춰 다른 계정으로 옮기지 못합니다.', 'This is also the account that does the assigned work. When it hits its limit, Central stops too and cannot move the work.') : undefined
+}
+
+/** 중앙이 쓸 계정 (12/25 사용자): 대화 종류별 설정의 「중앙」 줄과 같은 값이다. 쓴 만큼 돈을 낼 수 있는 계정은 서버가 거절한다 */
+function CentralAccount({ v }: { v: NextAccountsView | undefined }) {
   const { books, err, pick } = useAccountBooks(), s = books.claude
   if (!s) return null
-  const on = s.unset?.includes('central') ? KIND_ACCOUNT : s.roles.central ?? s.base, name = t('중앙이 쓸 계정', 'Account for Central')
-  return <div className="set-rows"><SetRow ui="중앙이 쓸 계정" name={name} {...(err && { note: <span className="error-text">{err}</span> })}>
+  const whyOf = (id: string) => [...(v?.list ?? []), ...(v?.choices ?? [])].find((a) => a.kind === 'claude' && a.id === id)?.why
+  const on = s.unset?.includes('central') ? KIND_ACCOUNT : s.roles.central ?? s.base, name = t('중앙이 쓸 계정', 'Account for Central'), note = err ?? centralNote(s, whyOf)
+  return <div className="set-rows"><SetRow ui="중앙이 쓸 계정" name={name} {...(note && { note: <span className={err ? 'error-text' : 'ag-cell-sub'}>{note}</span> })}>
     <Select className="set-select" aria-label={name} value={on} onChange={(e) => pick('claude', 'central', e.target.value)}>
       <option value={KIND_ACCOUNT}>{followName('central')}</option>
-      {s.accounts.map((a) => { const paid = a.billing === 'console' || (a.type === 'console' && a.billing !== 'subscription'); return <option key={a.id} value={a.id} disabled={paid}>{accountLabel(a)}{paid && t(' (쓴 만큼 돈을 냄)', ' (billed by usage)')}</option> })}
+      {s.accounts.map((a) => <option key={a.id} value={a.id} disabled={!!whyOf(a.id)}>{accountLabel(a)}{whyOf(a.id) && t(' (고를 수 없음)', ' (cannot be picked)')}</option>)}
     </Select>
   </SetRow></div>
 }

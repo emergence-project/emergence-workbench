@@ -129,7 +129,7 @@ export class ClaudeAccounts {
   private signing = new Map<string, { proc: ChildProcess; url?: string; userCode?: string; error?: string }>()
   readonly kind: AccountKind
   private spec: KindSpec
-  constructor(private configDir: string, private opts: { cli?: () => string | undefined; home?: string; global?: boolean; kind?: AccountKind } = {}) {
+  constructor(private configDir: string, private opts: { cli?: () => string | undefined; home?: string; global?: boolean; kind?: AccountKind; /** 예제 모드 · 시험의 가짜 계정: 돈을 확인하지 않는다 */ sample?: boolean } = {}) {
     this.kind = opts.kind ?? 'claude'
     this.spec = KINDS[this.kind]
     // 그 밖의 Claude 일(제목 짓기 · 묻기 등)도 기본 계정으로 (claudeEnv)
@@ -408,6 +408,9 @@ export class ClaudeAccounts {
     const v = this.read()
     if (id === KIND_ACCOUNT && role !== 'base') { delete v.roles[role]; this.save(v); return this.state() }
     if (id !== DEFAULT_ACCOUNT && !v.accounts.some((a) => a.id === id)) throw new WorkbenchError(404, t('없는 계정입니다', 'No such account'))
+    // 중앙은 앱이 깨워 일을 옮기게 하므로(명세 137) 쓴 만큼 돈을 낼 수 있는 계정으로 두지 않는다
+    const why = role === 'central' && !this.opts.sample ? this.paid(id) : undefined
+    if (why) throw new WorkbenchError(409, t(`중앙이 쓸 계정으로 고를 수 없습니다: ${why}`, `This account cannot be used for Central: ${why}`))
     if (role === 'base') {
       if (id === DEFAULT_ACCOUNT) delete v.base
       else v.base = id

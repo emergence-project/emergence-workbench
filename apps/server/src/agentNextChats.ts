@@ -66,9 +66,11 @@ export abstract class NextChats extends TakeChats {
     return kind && { kind, id: c.account ?? DEFAULT_ACCOUNT }
   }
   /** 지금 계정을 몇 %까지 쓰나: 맡긴 일이고 이어서 할 계정을 정했으면 그 값(목록에 없는 계정은 처음 값), 아니면 끝까지 */
-  protected upToOf(c: Stored, a: AccountKey): number {
+  protected upToOf(c: Stored, a: AccountKey): number { return this.entrusted(c) ? this.upToIn(a) : NEXT_MAX }
+  /** 맡긴 일이 이 계정을 쓰는 만큼 */
+  protected upToIn(a: AccountKey): number {
     const list = this.next_.list()
-    return this.entrusted(c) && list.length ? list.find((x) => keyOfAccount(x) === keyOfAccount(a))?.upTo ?? NEXT_UP_TO : NEXT_MAX
+    return list.length ? list.find((x) => keyOfAccount(x) === keyOfAccount(a))?.upTo ?? NEXT_UP_TO : NEXT_MAX
   }
   /** 저절로 옮기기 전의 계정 (사용자가 그 뒤 계정을 바꾸지 않았으면) */
   private home(c: Stored): AccountKey[] {
@@ -130,15 +132,20 @@ export abstract class NextChats extends TakeChats {
     const a = this.accountKey(c), why = a && !this.candidates(c).length ? this.next_.whyOwn(a) : undefined
     if (!why) return false
     if (!pendingWait(c)) this.setWait(c, at)
-    const all = [why, this.waitNote(c)].filter(Boolean).join(' · ')
+    const all = [why, this.waitNote(c), this.dropped(c)].filter(Boolean).join(' · ')
     this.closeWait(c, 'failed', t(`저절로 이어 가지 않음: ${all}`, `Not continued by itself: ${all}`))
     return true
   }
 
+  /** 「이어서 할 계정」에 있지만 돈 · 로그인 때문에 후보에서 빠진 계정과 그 이유 */
+  private dropped(c: Stored): string {
+    const cur = this.accountKey(c)
+    return this.next_.list().flatMap((a) => { const why = c.rid !== CENTRAL_RID && a.kind === cur?.kind && !this.same(c, a) && this.next_.why(a, GO_FRESH_MS); return why ? [t(`${this.next_.name(a)}로 옮기지 않음: ${why}`, `Not moved to ${this.next_.name(a)}: ${why}`)] : [] }).join(' · ')
+  }
   /** 이어 갈 수 있는 계정이 있으면 지금, 없으면 생길 때로. 추가 사용량을 모르는 계정이 있으면 먼저 한 번 새로 읽는다 (asked = 이미 읽어 봤다) */
   protected waitFor(c: Stored, at: number, asked = false): void {
     if (this.choose(c, at)) { this.setWait(c, at); return }
-    const free = this.freeAt(c, at), ask = !asked && at + ASK_MS < free && this.next_.stale(this.around(c)), summary = this.waitNote(c)
+    const free = this.freeAt(c, at), ask = !asked && at + ASK_MS < free && this.next_.stale(this.around(c)), summary = [this.waitNote(c), this.dropped(c)].filter(Boolean).join(' · ')
     if (ask) this.next_.askSoon(this.around(c))
     this.setWait(c, ask ? at + ASK_MS : free, { ...(summary && { summary }), asked: ask, look: ask || !this.candidates(c).some((a) => this.next_.freeAt(a, a.upTo)) })
   }
@@ -226,7 +233,8 @@ export abstract class NextChats extends TakeChats {
       this.touch(c)
       return
     }
-    if (!sent && !this.same(c, to)) { this.askCentral(c, j, at); return }
+    const lost = j.limit.to && !sent ? this.lost(c, j.limit.to) : undefined
+    if (!sent && !this.same(c, to)) { this.askCentral(c, j, at, lost); return }
     if (!this.clear(to, at) || !this.ready(c, to)) return
     const was = this.woke.get(keyOfAccount(to))
     this.woke.set(keyOfAccount(to), { chat: c.id, at })
@@ -240,10 +248,16 @@ export abstract class NextChats extends TakeChats {
     }
   }
 
+  /** 중앙이 고른 계정으로 옮기지 못하는 이유 (돈 · 로그인). 자리만 없으면 없음 */
+  private lost(c: Stored, to: string): string | undefined {
+    const a = [...this.next_.list(), ...this.home(c)].find((x) => keyOfAccount(x) === to), why = a ? this.next_.why(a, GO_FRESH_MS) : t('목록에서 빠졌습니다', 'it is no longer in the list')
+    return why && t(`고른 계정${a ? `(${this.next_.name(a)})` : ''}으로 옮기지 않음: ${why}`, `Not moved to the chosen account${a ? ` (${this.next_.name(a)})` : ''}: ${why}`)
+  }
   /** 다른 계정으로 옮길 수 있다: 중앙에 알리고, 지금 계정이 풀리는 때(늦어도 UNKNOWN_MS 뒤)에 다시 본다. 돈이 들 수 있는 계정의 중앙은 깨우지 않는다 */
-  private askCentral(c: Stored, j: WaitJob, at: number): void {
-    const key = this.centralKey(), asks = j.limit.asks ?? 0
-    const why = key ? this.next_.whyOwn(key) : t('중앙이 쓰는 계정을 모릅니다', 'the account Central uses is not known')
+  private askCentral(c: Stored, j: WaitJob, at: number, lost?: string): void {
+    // 중앙이 고른 계정이 그사이 쓸 수 없게 됐으면 되풀이해 묻지 않는다
+    const key = this.centralKey(), asks = lost ? MOVE_ASKS : j.limit.asks ?? 0
+    const why = key ? this.next_.whyOwn(key) ?? (this.next_.room(key, NEXT_MAX, at) ? undefined : t('중앙이 쓰는 계정도 한도에 걸렸습니다', 'the account Central uses is also at its limit')) : t('중앙이 쓰는 계정을 모릅니다', 'the account Central uses is not known')
     const read = !!key && !!why && !j.limit.asked && this.next_.stale([key]), tell = !why && asks < MOVE_ASKS
     if (read) this.next_.askSoon([key])
     const mine = this.candidates(c).find((a) => this.same(c, a)), free = mine && this.next_.freeAt(mine, mine.upTo), later = free && free > at ? free : undefined
@@ -252,7 +266,7 @@ export abstract class NextChats extends TakeChats {
     this.setWait(c, read ? at + ASK_MS : Math.min(later ?? Infinity, at + UNKNOWN_MS), {
       asked: read, look: true, asks: tell ? asks + 1 : asks,
       ...(tell && { title: t(`중앙이 다른 계정으로 옮기기를 기다림${else_}`, `Waits for Central to move it to another account${else_}`) }),
-      ...(!tell && !read && { summary: why ? t(`중앙에 알리지 못해 옮기지 않음: ${why}`, `Not moved, because Central was not told: ${why}`) : t('중앙이 계정을 옮기지 않아 지금 계정을 기다림', 'Central did not move it, so it waits for this account') }),
+      ...(!tell && !read && { summary: lost ?? (why ? t(`중앙에 알리지 못해 옮기지 않음: ${why}`, `Not moved, because Central was not told: ${why}`) : t('중앙이 계정을 옮기지 않아 지금 계정을 기다림', 'Central did not move it, so it waits for this account')) }),
     })
     this.touch(c)
   }
@@ -261,6 +275,8 @@ export abstract class NextChats extends TakeChats {
     const c = this.must(id), j = pendingWait(c)
     if (!j || LIVE.has(c.state)) throw new WorkbenchError(409, t('한도를 기다리는 대화가 아닙니다. 이미 이어 가고 있을 수 있습니다', 'This conversation is not waiting for a limit. It may already have continued'))
     const all = this.movable(c, at), to = account ? all.find((a) => keyOfAccount(a) === account || a.id === account) : all[0]
+    const picked = account ? [...this.next_.list(), ...this.home(c)].find((a) => keyOfAccount(a) === account || a.id === account) : undefined, lost = !to && picked ? this.lost(c, keyOfAccount(picked)) : undefined
+    if (lost) throw new WorkbenchError(409, lost)
     if (!to) throw new WorkbenchError(409, t('지금 옮길 수 있는 계정이 아닙니다. 지금 계정의 한도가 풀리면 앱이 이어 갑니다', 'It cannot move to that account now. The app continues it when the limit of its own account resets'))
     this.setWait(c, at, { to: keyOfAccount(to) })
     this.touch(c)

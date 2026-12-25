@@ -1,9 +1,13 @@
 // ---------- 앱 문서 (명세 133, 서버 routes/appDocs.ts) ----------
-import type { AppDocActed, AppDocChat, AppDocCheck, AppDocCheckBody, AppDocFile, AppDocOk, AppDocOpen, AppDocReach, AppDocs, AppDocsTree, AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
+import type { AppDocActed, AppDocChat, AppDocCheck, AppDocCheckBody, AppDocFile, AppDocOk, AppDocOpen, AppDocReach, AppDocs as Served, AppDocsTree, AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { DevStatusReply, DocSearch } from '@rw/core/contract/devStatus'
+import { entrustApi } from './entrust'
 import { enc, json, req, send } from './http'
 
-export type { AppDoc, AppDocFile, AppDocs, AppDocsTree, AppDocSource, AppDocCourse, AppDocWrite, AppDocWriteBody, AppDocWritten, AppDocCheck, AppDraft } from '@rw/core/contract/appDocs'
+/** 서버의 답에, 맡긴 명세의 읽지 않은 보고가 끝난 때(report)를 얹은 것: 내 차례의 수가 이 목록 하나에서 나온다 */
+export type AppDocs = Served & { report?: string }
+
+export type { AppDoc, AppDocFile, AppDocsTree, AppDocSource, AppDocCourse, AppDocWrite, AppDocWriteBody, AppDocWritten, AppDocCheck, AppDraft } from '@rw/core/contract/appDocs'
 
 export type { DevStatusReply } from '@rw/core/contract/devStatus'
 
@@ -11,7 +15,10 @@ export type { DevStatusReply } from '@rw/core/contract/devStatus'
 const screen = (init: RequestInit): RequestInit => { const headers = new Headers(init.headers); headers.set('x-rw-screen', '1'); return { ...init, headers } }
 
 export const appDocsApi = {
-  list: () => req('/api/app-docs').then((r) => json<AppDocs>(r)),
+  list: async (): Promise<AppDocs> => {
+    const list = await req('/api/app-docs').then((r) => json<Served>(r)), report = list.editable ? await entrustApi.unread() : undefined
+    return { ...list, ...(report && { report }) }
+  },
   tree: () => req('/api/app-docs/tree').then((r) => json<AppDocsTree>(r)),
   file: (path: string, from?: string) => req(`/api/app-docs/file?path=${enc(path)}${from ? `&from=${enc(from)}` : ''}`).then((r) => json<AppDocFile>(r)),
   status: () => req('/api/app-docs/status').then((r) => json<DevStatusReply>(r)),

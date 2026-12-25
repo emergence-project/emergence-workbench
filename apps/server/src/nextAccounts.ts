@@ -66,6 +66,8 @@ export class NextAccounts {
   /** 목록과 more 가운데 추가 사용량 · 크레딧을 다시 물어야 하는 계정 */
   private stales(more: readonly AccountKey[]): AccountKey[] { return this.o.sample ? [] : [...this.list_, ...more].filter((a) => !!this.book?.[a.kind]?.extraStale(a.id, GO_FRESH_MS)) }
   stale(more: readonly AccountKey[]): boolean { return this.stales(more).length > 0 }
+  /** 이 계정의 추가 사용량 · 크레딧을 새로 읽어야 하나 (목록의 다른 계정은 보지 않는다) */
+  unread(a: AccountKey): boolean { return !this.o.sample && !!this.book?.[a.kind]?.extraStale(a.id, GO_FRESH_MS) }
   /** 그 계정들을 다음 refreshLimits에서 바로 읽게 한다 */
   askSoon(more: readonly AccountKey[]): void { for (const a of this.stales(more)) this.book?.[a.kind]?.askSoon(a.id) }
   /** 콘솔처럼 쓴 만큼 돈을 내는 계정으로 확인됨 */
@@ -89,13 +91,13 @@ export class NextAccounts {
   markBlind(a: AccountKey, at: number): void { this.blind[keyOfAccount(a)] = new Date(at).toISOString(); delete this.full[keyOfAccount(a)]; this.save() }
   private fullUntil(a: AccountKey): number { return Date.parse(this.full[keyOfAccount(a)] ?? '') || 0 }
   /** 막힌 뒤에 사용량을 새로 읽지 못했나. 한 창만 적은 사용량은 막힌 창을 말해 주지 않아 새로 읽은 것으로 보지 않는다 */
-  private unread(a: AccountKey): boolean {
+  private blindStill(a: AccountKey): boolean {
     const since = this.blind[keyOfAccount(a)]
     return since !== undefined && (this.used(a) === undefined || !((this.book?.[a.kind]?.readAt(a.id) ?? 0) > Date.parse(since)))
   }
 
   /** 지금 upTo%까지 쓸 자리가 있나 */
-  room(a: AccountKey, upTo: number, now = Date.now()): boolean { return this.fullUntil(a) <= now && !this.unread(a) && (this.used(a) ?? 0) < upTo }
+  room(a: AccountKey, upTo: number, now = Date.now()): boolean { return this.fullUntil(a) <= now && !this.blindStill(a) && (this.used(a) ?? 0) < upTo }
   /** 다시 쓸 수 있게 되는 때. 모르면 undefined */
   freeAt(a: AccountKey, upTo: number): number | undefined { return Math.max(this.fullUntil(a), this.refill(a, upTo) ?? 0) || undefined }
 

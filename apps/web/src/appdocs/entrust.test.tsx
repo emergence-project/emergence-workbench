@@ -27,7 +27,7 @@ const draw = (v: EntrustState, node: ReactNode) => {
   client.setQueryData(qk.entrust, v)
   return renderToStaticMarkup(<QueryClientProvider client={client}>{node}</QueryClientProvider>)
 }
-const off: EntrustState = { list: [], run: null, report: null }
+const off: EntrustState = { list: [], run: null, report: null, stopHour: 8 }
 
 describe('끝까지 맡기기', () => {
   const button = (n: number, v = off) => draw(v, <EntrustButton model={model} row={model.row(P(n))} />)
@@ -42,20 +42,35 @@ describe('끝까지 맡기기', () => {
 
 describe('맡긴 명세', () => {
   it('명세마다 남은 조각 · 고위험 · 겹치는 파일을 보인다', () => {
-    expect(rowNote(row({ risk: ['a', 'b'], overlaps: [{ path: P(2), title: '2 명세', files: ['src/a.ts'] }], loose: [9] }))).toBe('남은 조각 2개 · 다음 PR 1 · 첫 조각 · 고위험 파일 2개: 고치는 조각은 아침에 직접 합침 · 「2 명세」와 겹침: src/a.ts · 조각을 적지 않은 PR #9: 남은 수가 틀릴 수 있음')
+    expect(rowNote(row({ risk: ['a', 'b'], overlaps: [{ path: P(2), title: '2 명세', files: ['src/a.ts'] }], loose: [9] }))).toBe('남은 조각 2개 · 다음 PR 1 · 첫 조각 · 고위험 파일 2개: 고치는 조각은 직접 합침 · 「2 명세」와 겹침: src/a.ts · 조각을 적지 않은 PR #9: 남은 수가 틀릴 수 있음')
     expect(rowNote(row({ state: 'stop', next: null, why: '이유' }))).toBe('남은 조각 2개 · 이유')
   })
   it('시작하기 전에는 「시작」, 도는 중에는 「모두 멈추기」와 하는 조각 · 멈춘 이유를 보인다', () => {
     expect(draw({ ...off, list: [row()] }, <EntrustSec model={model} />)).toContain('시작</button>')
-    const html = draw({ list: [row()], report: null, run: { ...span, now: { spec: P(1), unit: 'PR 1', name: null, chat: 'c', pr: null }, hold: '한도' } }, <EntrustSec model={model} />)
+    const html = draw({ ...off, list: [row()], run: { ...span, now: { spec: P(1), unit: 'PR 1', name: null, chat: 'c', pr: null }, hold: '한도' } }, <EntrustSec model={model} />)
     expect(html).toContain('모두 멈추기')
     expect(html).toMatch(/하는 중: .*PR 1.*멈춤: 한도/)
+    expect(html).not.toContain('맡긴 명세의 보고')
+  })
+  it('도는 중에도 지금까지의 보고를 보인다. 앞의 보고를 읽지 않았으면 그것도 남는다', () => {
+    const merged = [{ spec: P(1), unit: 'PR 1', name: null, chat: 'c', pr: 7, sha: 'abcdef1234', at: span.from }], run = { ...span, merged, now: null, hold: null }
+    const html = draw({ ...off, list: [row()], run }, <EntrustSec model={model} />)
+    expect(html).toContain('부터 지금까지')
+    expect(html).toContain('#7')
+    expect(html).not.toContain('읽음')
+    expect(draw({ ...off, run, report: { ...span, to: span.until, why: '앞의 것', read: false } }, <EntrustSec model={model} />)).toMatch(/지금까지.*읽음.*앞의 것/s)
+  })
+  it('끝나는 때를 두지 않으면 아침 8시를 말하지 않는다', () => {
+    expect(draw(off, <EntrustSec model={model} />)).toContain('아침 8시가 지나면')
+    const { until: _, ...rest } = span
+    expect(draw({ ...off, stopHour: null }, <EntrustSec model={model} />)).not.toContain('8시')
+    expect(draw({ ...off, stopHour: null, run: { ...rest, now: null, hold: null } }, <EntrustSec model={model} />)).not.toContain('까지 새 조각을')
   })
   it('끝나면 한 장으로 보고하고, 읽기 전에는 내 차례다 (C7)', () => {
     const report = { ...span, to: '2026-01-01T22:00:00Z', why: '모두 마침', read: false,
       merged: [{ spec: P(1), unit: 'PR 1', name: null, chat: 'c', pr: 7, sha: 'abcdef1234', at: span.from }], left: [{ spec: P(2), unit: 'PR 1', name: null, chat: null, pr: 8, why: '도구가 없음', kind: 'stuck' as const, at: span.from }],
       judged: [{ spec: P(1), id: 'J1', text: '무엇이 부딪힘', decided: '옛 모양' }], pauses: [{ from: span.from, to: span.until, why: '한도' }], usage: [{ id: 'default', name: '계정', from: 10, to: 60 }] }
-    const html = draw({ list: [], run: null, report }, <EntrustSec model={model} />)
+    const html = draw({ ...off, report }, <EntrustSec model={model} />)
     for (const x of ['모두 마침', '#7', 'abcdef12', 'Revert', '도구가 없음', '옛 모양', '한도', '10% → 60%', '읽음']) expect(html).toContain(x)
     expect(docTurns({ ...list, report: report.to }).filter((x) => x.kind === 'report')).toHaveLength(1)
     expect(docTurns(list).filter((x) => x.kind === 'report')).toEqual([])

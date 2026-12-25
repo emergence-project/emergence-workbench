@@ -3,15 +3,21 @@ import path from 'node:path'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { specOverlaps } from '@rw/core'
+import { AppDocs } from '@rw/core/contract/appDocs'
 import * as C from '@rw/core/contract/entrust'
-import type { AppDocsReader } from '../appDocs.js'
+import { outsideApp } from '../adminApp.js'
+import { appDocsReader, type AppDocsReader } from '../appDocs.js'
+import type { AppWork } from '../appWorktree.js'
 import { parseBody, replies } from '../contract.js'
 import { statusChats, workOf } from '../devStatus.js'
 import { Entrust, type EntrustIO } from '../entrust.js'
 import { t } from '../i18n.js'
-import type { RepoGh } from '../repoStatus.js'
+import { git } from '../git.js'
+import { withRepoLock } from '../repoLock.js'
+import { realGh, type RepoGh } from '../repoStatus.js'
 import { repeat } from '../scheduler.js'
 import { WorkbenchError } from '../workbench.js'
+import { innerCall } from './appVersion.js'
 import { fromScreen } from './claudeAccounts.js'
 import type { RouteContext } from './context.js'
 
@@ -23,16 +29,30 @@ export async function mainCi(gh: RepoGh, root: string): Promise<'ok' | 'fail' | 
   return last === undefined ? 'unknown' : last === 'success' ? 'ok' : 'fail'
 }
 
-/** refresh = origin/main을 받는다. gh가 없거나 앱 저장소에 쓰지 않는 앱이면 부르지 않는다 (appDocs.ts) */
-export function registerEntrust(app: FastifyInstance, ctx: RouteContext, o: { docs: AppDocsReader; root: string; gh: RepoGh; refresh(): Promise<unknown> }): Entrust {
+/**
+ * 앱 저장소에 PR을 여는 관리자 앱에서만 켠다 (routes/appDocs.ts의 고치기와 같은 조건). 앱 문서의 목록은 화면이 받는 답을 그대로 쓴다:
+ * 사용자가 방금 승인을 취소했거나 고쳐 저장한, 아직 합치지 않은 것까지 얹혀 있다. 열린 PR과 하는 일은 여기서 따로 읽는다
+ */
+export function registerAppEntrust(app: FastifyInstance, ctx: RouteContext, work: AppWork | undefined): Entrust | undefined {
+  const { opts } = ctx, root = opts.appRepo?.root
+  if (!root || !work || opts.sandbox || outsideApp(opts)) return undefined
+  return registerEntrust(app, ctx, {
+    docs: appDocsReader({ root, admin: true, gh: realGh }), root, gh: realGh,
+    list: async () => { const r = await innerCall(app, ctx, 'GET', '/api/app-docs'); if (r.statusCode !== 200) throw new Error(t('앱 문서를 읽지 못함', 'the app documents could not be read')); return AppDocs.parse(r.json()) },
+    refresh: () => withRepoLock(root, () => git(root, ['fetch', 'origin', 'main'])),
+  })
+}
+
+/** docs = 열린 PR과 하는 일을 읽는 길, list = 화면에 보이는 앱 문서, refresh = origin/main을 받는다 */
+export function registerEntrust(app: FastifyInstance, ctx: RouteContext, o: { docs: AppDocsReader; list(): Promise<AppDocs>; root: string; gh: RepoGh; refresh(): Promise<unknown> }): Entrust {
   const read = async (strict: boolean): ReturnType<EntrustIO['docs']> => {
-    const at = new Date().toISOString(), facts = o.docs.facts(), work = workOf(o.docs, facts, at).catch(() => null), f = await facts
+    const at = new Date().toISOString(), facts = o.docs.facts(), work = workOf(o.docs, facts, at).catch(() => null), [f, list] = await Promise.all([facts, o.list()])
     if (!f) throw new Error(t('앱 문서를 읽지 못함', 'the app documents could not be read'))
-    if (strict && (f.list.prs.error || !f.list.prs.at)) throw new Error(f.list.prs.error ?? t('열린 PR을 읽지 못함', 'the open pull requests could not be read'))
+    if (strict && (f.list.prs.error || !f.list.prs.at || list.prs.error || !list.prs.at)) throw new Error(f.list.prs.error ?? list.prs.error ?? t('열린 PR을 읽지 못함', 'the open pull requests could not be read'))
     const doing = await work
     if (strict && !doing) throw new Error(t('하는 일을 읽지 못함', 'the work in progress could not be read'))
-    const seen = { prs: f.prs, work: doing, chats: statusChats(ctx.agentChats?.list() ?? []), at, specs: f.list.docs.flatMap((d) => (d.spec ? [{ spec: d.spec }] : [])) }
-    return { docs: f.list.docs, overlaps: (spec) => specOverlaps(spec, seen) }
+    const seen = { prs: f.prs, work: doing, chats: statusChats(ctx.agentChats?.list() ?? []), at, specs: list.docs.flatMap((d) => (d.spec ? [{ spec: d.spec }] : [])) }
+    return { docs: list.docs, overlaps: (spec) => specOverlaps(spec, seen) }
   }
   const runner = new Entrust({
     file: path.join(ctx.opts.configDir, 'entrusted-specs.json'), chats: () => ctx.agentChats?.entrust,
@@ -40,6 +60,7 @@ export function registerEntrust(app: FastifyInstance, ctx: RouteContext, o: { do
   })
   const user = (req: FastifyRequest) => { if (!fromScreen(req)) throw new WorkbenchError(403, t('명세를 맡기고 멈추는 것은 사용자가 화면에서만 합니다', 'Only you can entrust specs and stop them, on the screen')) }
   app.get('/api/entrust', replies(C.EntrustState), async (): Promise<C.EntrustState> => runner.state())
+  app.get('/api/entrust/unread', replies(C.EntrustUnread), async (): Promise<C.EntrustUnread> => ({ at: runner.unread ?? null }))
   app.put('/api/entrust', replies(C.EntrustState), async (req): Promise<C.EntrustState> => { user(req); return runner.set(parseBody(C.EntrustListBody, req.body).list) })
   app.post('/api/entrust/act', replies(C.EntrustState), async (req): Promise<C.EntrustState> => {
     user(req)

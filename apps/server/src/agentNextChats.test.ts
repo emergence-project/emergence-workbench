@@ -332,7 +332,7 @@ describe('한도 뒤에 이어 가기', () => {
 
   it('옮긴 계정의 로그인이 풀려 있으면 그다음 계정으로 가고, 없으면 앞 계정이 풀릴 때까지 기다린다', async () => {
     const book = accounts(), out = add(book, '둘'), ok = add(book, '셋'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }), chats = make({ book, next })
-    book.setRole('project', 'default'); extra(path.join(dir, 'home/.claude'), 'off')
+    book.setRole('project', 'default'); extra(path.join(dir, 'home/.claude'), 'off'); book.setRole('central', add(book, '중앙용'))
     let home = LIMIT as string | undefined
     answer = (i) => (i.env?.CLAUDE_CONFIG_DIR === book.dirOf(out) ? 'Not logged in · Please run /login' : i.env?.CLAUDE_CONFIG_DIR ? undefined : home)
     next.set([{ kind: 'claude', id: out, upTo: 80 }])
@@ -359,7 +359,7 @@ describe('한도 뒤에 이어 가기', () => {
 
   it('한도에 걸리면 목록의 다음 Claude 계정이 같은 대화를 바로 잇는다. 돈을 내게 된 계정은 건너뛴다 (C12)', async () => {
     const book = accounts(), paid = add(book, '둘'), ok = add(book, '셋'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }), chats = make({ book, next })
-    book.setRole('project', 'default'); book.setRole('central', 'default'); extra(path.join(dir, 'home/.claude'), 'off')
+    book.setRole('project', 'default'); book.setRole('central', add(book, '중앙용')); extra(path.join(dir, 'home/.claude'), 'off')
     next.set([{ kind: 'claude', id: paid, upTo: 80 },{ kind: 'claude', id: ok, upTo: 80 }])
     fs.writeFileSync(path.join(book.dirOf(paid)!, '.claude.json'), JSON.stringify({ oauthAccount: { ...SUB.oauthAccount, hasExtraUsageEnabled: true } }))
     answer = (i) => (i.env?.CLAUDE_CONFIG_DIR ? undefined : LIMIT)
@@ -409,7 +409,8 @@ describe('한도 뒤에 이어 가기', () => {
   describe('정한 만큼 쓰면 옮기기 (C16)', () => {
     const setup = () => {
       const book = accounts(), two = add(book, '둘'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book })
-      for (const r of ['central', 'feedback', 'app'] as const) book.setRole(r, 'default')
+      for (const r of ['feedback', 'app'] as const) book.setRole(r, 'default')
+      book.setRole('central', add(book, '중앙용'))
       next.set([{ kind: 'claude', id: two, upTo: 80 }])
       return { book, two, chats: make({ book, next, app: sampleAppWork(path.join(dir, 'work')) }) }
     }

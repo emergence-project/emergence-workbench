@@ -24,7 +24,7 @@ function setup() {
     if (input.prompt.includes('기다려')) await gate
     yield { type: 'result', ok: true }
   }
-  const accounts = new ClaudeAccounts(path.join(dir, 'config'), { cli: () => '/usr/bin/true', home: path.join(dir, 'home') })
+  const accounts = new ClaudeAccounts(path.join(dir, 'config'), { cli: () => '/usr/bin/true', home: path.join(dir, 'home'), sample: true })
   const pro = accounts.add('Pro').accounts[1]!.id, team = accounts.add('Team').accounts[2]!.id
   const deps = { dir, runner, limit: 4, project: (rid: string) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, accounts: { claude: accounts } }
   const envOf = (id: string) => ({ CLAUDE_CONFIG_DIR: accounts.dirOf(id) })

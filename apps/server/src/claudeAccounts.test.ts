@@ -14,7 +14,7 @@ let tmp = ''
 const make = () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-acct-'))
   // claude 대신 아무것도 하지 않고 끝나는 명령 (로그인 · 로그아웃을 띄우기만)
-  return new ClaudeAccounts(path.join(tmp, 'config'), { cli: () => '/usr/bin/true', home: path.join(tmp, 'home') })
+  return new ClaudeAccounts(path.join(tmp, 'config'), { cli: () => '/usr/bin/true', home: path.join(tmp, 'home'), sample: true })
 }
 afterEach(() => { vi.unstubAllEnvs(); if (tmp) fs.rmSync(tmp, { recursive: true, force: true }) })
 

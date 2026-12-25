@@ -51,14 +51,14 @@ describe('맡긴 명세의 다음 조각', () => {
     const r = rows([doc(1, { ...same, units: [u('1', 'open', 7)] }), doc(2, { paths: ['src/'] }), doc(3, { paths: ['lib/'] })])
     expect(r.map((x) => x.state)).toEqual(['wait', 'wait', 'ready'])
     expect(r[1]).toMatchObject({ why: expect.stringContaining('src/a.ts'), overlaps: [{ path: P(1), title: '1 명세', files: ['src/a.ts'] }] })
-    // 앞의 것이 사용자를 기다리면 이 밤에는 풀리지 않는다
+    // 앞의 것이 사용자를 기다리면 이번에는 풀리지 않는다
     expect(rows([doc(1, { ...same, asks: ['무엇?'] }), doc(2, same)])[1]!.state).toBe('stop')
     // 앞의 것을 모두 합쳤으면 고른다
     expect(rows([doc(1, { ...same, units: [u('1', 'merged', 7)] }), doc(2, same)]).map((x) => x.state)).toEqual(['done', 'ready'])
     expect(rows([doc(1), doc(2, { paths: [] })])[1]).toMatchObject({ state: 'wait', why: expect.stringContaining('건드릴 영역') })
   })
 
-  it('하고 있는 일과 파일이 부딪히면 기다린다. 이 밤에 남긴 PR과 부딪히면 아침까지 풀리지 않는다', () => {
+  it('하고 있는 일과 파일이 부딪히면 기다린다. 이번에 남긴 PR과 부딪히면 사용자가 볼 때까지 풀리지 않는다', () => {
     const overlaps = (): SpecOverlaps => ({ mine: [], rows: [{ name: { ko: 'PR #44 다른 일', en: 'PR #44' }, files: ['src/1/a.ts'] }] })
     expect(rows([doc(1)], { overlaps })[0]).toMatchObject({ state: 'wait', why: expect.stringContaining('PR #44') })
   })
