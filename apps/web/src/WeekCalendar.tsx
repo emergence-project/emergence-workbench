@@ -71,9 +71,11 @@ export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopie
         <span className="muted today-sub">{monthDay(days[0]!)} – {monthDay(days[6]!)}</span>
         <span className="sp" />
         <MoreToggle more={fit.more} cut={fit.cut} open={fit.open} ui="달력 더 보기" onToggle={fit.toggle} />
-        <IconButton aria-label={t('지난주', 'Last week')} onClick={() => shift(-1)}>‹</IconButton>
-        <TextButton onClick={() => { setStart(weekStartOf(now)); setPicked(today) }}>{t('이번 주', 'This week')}</TextButton>
-        <IconButton aria-label={t('다음 주', 'Next week')} onClick={() => shift(1)}>›</IconButton>
+        <span className="week-nav">
+          <IconButton aria-label={t('지난주', 'Last week')} onClick={() => shift(-1)}>‹</IconButton>
+          <TextButton onClick={() => { setStart(weekStartOf(now)); setPicked(today) }}>{t('이번 주', 'This week')}</TextButton>
+          <IconButton aria-label={t('다음 주', 'Next week')} onClick={() => shift(1)}>›</IconButton>
+        </span>
         <Button className={deadlines.length ? '' : 'disabled'} data-ui="마감 내보내기" aria-disabled={!deadlines.length} download
           href={deadlines.length ? `/api/deadlines.ics?rids=${rids.map(encodeURIComponent).join(',')}` : undefined}
           title={deadlines.length ? t('할 일 마감을 달력 파일(.ics)로 받습니다. 구글 캘린더 › 설정 › 가져오기 및 내보내기 › 가져오기에서 넣습니다.', 'Download to-do deadlines as a calendar file (.ics). Add it in Google Calendar › Settings › Import & export › Import.') : t('마감이 있는 할 일이 없습니다', 'No to-dos with a deadline')}
