@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CommentEntry } from './api'
-import { quotedRecordHighlights, recordRevealRange } from './recordHelpers'
+import { quotedRecordHighlights, recordMarkLook, recordRevealRange } from './recordHelpers'
 
 const record = (change: Partial<CommentEntry> = {}): CommentEntry => ({
   id: 'r1', kind: '메모', where: '2026-10-06', rects: [], body: '메모 본문', state: null,
@@ -50,5 +50,12 @@ describe('agent questions in the note body (10/15)', () => {
     expect(quotedRecordHighlights([{ ...asked, by: undefined }])).toEqual([expect.not.objectContaining({ turn: true })])
     expect(quotedRecordHighlights([{ ...asked, state: '끝냄' }])).toEqual([])
     expect(quotedRecordHighlights([record()])[0]).not.toHaveProperty('turn')
+  })
+})
+
+describe('recordMarkLook', () => {
+  it('shows a place where an agent asked in the turn color, not in the color of the record', () => {
+    expect(recordMarkLook({ color: 'yellow', turn: true })).toEqual({ className: 'record-highlight turn', background: '' })
+    expect(recordMarkLook({ color: 'green' })).toEqual({ className: 'record-highlight', background: 'var(--paint-green)' })
   })
 })

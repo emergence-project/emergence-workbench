@@ -219,8 +219,9 @@ export function MakeConcept({ look = 'row', onChanged, onSaved, onDrafted }: { l
     const title = await askText({ title: t('새 개념노트', 'New concept note'), label: t('제목', 'Title'), placeholder: t('예: Euler characteristic', 'e.g. Euler characteristic'), hint: t('교과서 수준으로, 어느 연구에서나 같은 내용만 적습니다.', 'Write at textbook level: only what is the same in every project.'), ok: t('만들기', 'Create') })
     if (!title?.trim()) return
     try {
-      const { id } = await api.createConcept({ title: title.trim() })
-      onChanged()
+      const { id, existed } = await api.createConcept({ title: title.trim() })
+      if (existed) onSaved(t(`"${title.trim()}"${josa(title.trim(), '은')} 이미 있는 개념노트라 그 노트를 열었습니다`, `"${title.trim()}" already exists, so its concept note was opened`))
+      else onChanged()
       openConcept(id)
     } catch (e) { onSaved((e as Error).message) }
   }
@@ -252,9 +253,9 @@ export function MakeConcept({ look = 'row', onChanged, onSaved, onDrafted }: { l
           </> : <>
             <b className="kh-pop-title">{t('에이전트에게 초안 맡기기', 'Delegate a draft to an agent')}</b>
             <input autoFocus className="kh-input" value={term} placeholder={t('모르는 말 (예: Euler characteristic)', 'Unfamiliar term (e.g. Euler characteristic)')} aria-label={t('모르는 말', 'Unfamiliar term')}
-              onChange={(e) => setTerm(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void delegate() } }} />
+              onChange={(e) => setTerm(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void delegate() } }} />
             <input className="kh-input" value={note} placeholder={t('막힌 점 (적지 않아도 됩니다)', 'Where you got stuck (optional)')} aria-label={t('막힌 점', 'Where you got stuck')}
-              onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void delegate() } }} />
+              onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void delegate() } }} />
             <div className="kh-pop-actions">
               <Button onClick={() => setOpen(null)}>{t('취소', 'Cancel')}</Button>
               <Button primary disabled={busy || !term.trim()} onClick={() => void delegate()}>{busy ? t('맡기는 중…', 'Delegating…') : t('맡기기', 'Delegate')}</Button>

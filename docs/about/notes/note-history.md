@@ -21,7 +21,7 @@ code:
 <!-- ko -->
 - 버전 기록은 Markdown 노트를 고친 커밋을 보입니다. 사용자는 정보 패널의 시계로 버전 기록을 켜고 끕니다.
 - 정보 패널은 커밋마다 이력 카드 하나를 최근 커밋부터 보입니다. 카드는 커밋 제목, 바뀐 절, 늘고 준 줄 수, 수정한 사람, 시각, 커밋 번호를 보입니다. 이력 카드는 소개 이력과 같은 카드입니다(12/1).
-- 사용자가 커밋 하나를 고르면 앱이 그 커밋의 변경을 본문에 겹쳐 보입니다. 더한 글은 밑줄 바탕입니다. 에이전트만 고친 글은 옅은 파랑이고, 사용자가 고친 글과 함께 고친 글은 회색입니다. 지운 글은 줄을 그어 보입니다.
+- 사용자가 커밋 하나를 고르면 앱이 그 커밋의 변경을 본문에 겹쳐 보입니다. 더한 글은 밑줄 바탕입니다. 에이전트만 고친 글은 옅은 파랑이고, 사용자가 고친 글과 함께 고친 글은 회색입니다. 지운 글은 줄을 그어 보입니다. 본문은 처음 바뀐 곳으로 내려갑니다(12/26).
 - Shift를 누르고 커밋을 하나 더 고르면 두 커밋 사이의 변경을 모두 보입니다.
 - 블록(정리 · 정의)의 ⋯ 메뉴에서 「버전 기록」을 고르면 그 블록을 고친 커밋만 보입니다. 카드는 그 블록에서 바뀐 글과 줄 수를 보입니다. 커밋을 고르면 본문이 그 블록으로 내려갑니다. 「노트 전체 보기」를 누르면 노트의 모든 커밋을 보입니다.
 - 앱은 git 기록만 읽습니다. 그래서 앱을 거치지 않고 파일을 고친 에이전트는 「나」로 보일 수 있습니다.
@@ -47,7 +47,7 @@ code:
 <!-- en -->
 - The version history shows the commits that edited a Markdown note. Turn it on and off with the clock in the Info panel.
 - The Info panel shows one history card for each commit, newest first. A card shows the commit title, the changed sections, the numbers of added and removed lines, the person who edited, the time and the commit number. History cards are the same cards as the About history (12/1).
-- When the user selects one commit, the app paints the changes of that commit over the body. Added text has an underlined background. Text that only an agent edited is light blue, and text that the user edited, alone or with an agent, is grey. Deleted text shows with a line through it.
+- When the user selects one commit, the app paints the changes of that commit over the body. Added text has an underlined background. Text that only an agent edited is light blue, and text that the user edited, alone or with an agent, is grey. Deleted text shows with a line through it. The body scrolls to the first change (12/26).
 - When the user holds Shift and selects one more commit, the app shows all changes between the two commits.
 - "Version history" in the ⋯ menu of a block (theorem or definition) shows only the commits that changed that block. The cards show the changed text and line counts of the block. When the user selects a commit, the body scrolls to the block. "Show whole note" shows all commits of the note.
 - The app reads only the git history. So an agent that edited the file outside the app can show as "Me".

@@ -1,6 +1,7 @@
 import { SUBJECTS_CHANGED } from './SubjectPicker'
 import { subjectsApi, type SubjectCount } from './api/subjects'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { conceptsApi, knowledgeApi, topicKey, type ConceptMd, type ConceptRow, type ConceptSources, type KnowledgeInfo, type KnowledgeTopic, type LibraryInfo } from './api'
 import { ConceptEditor } from './ConceptEditor'
 import { useStudyBooks } from './Study'
@@ -17,6 +18,8 @@ import { onOutside, reread } from './autosave'
 import type { Draft } from './autosaveDraft'
 import { DraftOffer } from './DraftOffer'
 import { useNoteEdit } from './noteEdit'
+import { noteGone } from './noteGone'
+import { topicAddress } from './topicOf'
 import { NoteScreen } from './NoteScreenFrame'
 import { RightSidebar } from './RightSidebar'
 import { AgentPanel } from './AgentChats'
@@ -46,6 +49,7 @@ import { TextButton } from './parts/Button'
 import { ConceptTitle, afterConceptRename } from './ConceptTitle'
 import { scrollToSection, sectionOf } from './conceptSection'
 import { useConceptRender } from './conceptRender'
+import { readingAt, readingBox } from './recordMarks'
 
 /**
  * 개념노트 (2026-10-04 재설계, shared-library/concepts/*.md).
@@ -144,11 +148,12 @@ export function ConceptSide({ info, route }: { info: LibraryInfo | null; route: 
   const tree = useMemo(() => subjectTree(!idModel && current && !subjects?.some((s) => s.subject === current.subject)
     ? [...(subjects ?? []), { subject: current.subject, count: 0 }] : subjects ?? []), [subjects, current, idModel])
   const total = idModel ? classifiedTotal : (subjects ?? []).reduce((s, x) => s + x.count, 0)
-  const to = (topic: string): Route => (onMap ? { page: 'kmap', topic } : { page: 'library', topic })
+  const to = (t: KnowledgeTopic): Route => (onMap ? { page: 'kmap', topic: t.key } : { page: 'library', topic: topicAddress(t) })
+  const here = (t: KnowledgeTopic) => sel === t.key || sel === topicAddress(t)
   const studyOnly = (data?.topics ?? []).filter((t) => !t.concept && t.study)
   const legacy = (data?.topics ?? []).filter((t) => t.concept && t.concept.format !== 'md')
   const studyRow = (t: KnowledgeTopic) => (
-    <button key={t.key} className={`nav cn-row cn-study${sel === t.key ? ' on' : ''}`} data-ui="개념노트 줄" data-ui-item={t.title} onClick={() => go(to(t.key))}>
+    <button key={t.key} className={`nav cn-row cn-study${here(t) ? ' on' : ''}`} data-ui="개념노트 줄" data-ui-item={t.title} onClick={() => go(to(t))}>
       <span className="label">{t.title}</span>
     </button>
   )
@@ -178,13 +183,13 @@ export function ConceptSide({ info, route }: { info: LibraryInfo | null; route: 
       {subjects && total > 0 && <div className="side-label">{t('분류', 'Subjects')}<span className="side-label-n">{total}</span></div>}
       <SubjectGroups nodes={tree} reveal={(idModel ? current?.subjects?.[0] : current?.subject) ?? (route.page === 'library' && route.list ? route.subjectPrefix : undefined)} />
       {legacy.length > 0 && (
-        <details className="side-grp" open={!!sel && legacy.some((t) => t.key === sel)}>
+        <details className="side-grp" open={!!sel && legacy.some(here)}>
           <summary title={t('옛 형식(.tex) 개념노트 — Markdown으로 옮기기 전', 'Old format (.tex) concept notes, not yet moved to Markdown')}><span className="chev">›</span><span className="label">{t('LaTeX 개념노트 (옛 형식)', 'LaTeX concept notes (old format)')}</span><span className="n">{legacy.length}</span></summary>
           <div className="side-grp-body">{legacy.map(studyRow)}</div>
         </details>
       )}
       {studyOnly.length > 0 && (
-        <details className="side-grp" open={!!sel && studyOnly.some((t) => t.key === sel)}>
+        <details className="side-grp" open={!!sel && studyOnly.some(here)}>
           <summary title={t('Study(Obsidian)에만 있고 아직 개념노트로 옮기지 않은 노트 — 읽기만', 'Notes only in Study (Obsidian), not yet moved to concept notes. Read only')}><span className="chev">›</span><span className="label">{t('아직 옮기지 않은 Study 노트', 'Study notes not yet moved')}</span><span className="n">{studyOnly.length}</span></summary>
           <div className="side-grp-body">{studyOnly.map(studyRow)}</div>
         </details>
@@ -222,8 +227,8 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   const [error, setError] = useState<string | null>(null)
   const phone = usePhone()
   const [busy, setBusy] = useState(false)
-  /** 고치기를 연 때의 본문 (편집기의 처음 글) */
-  const [initial, setInitial] = useState('')
+  /** 고치기를 연 때의 본문 (편집기의 처음 글)과 읽던 자리 (편집기를 열 자리) */
+  const [initial, setInitial] = useState(''), [at, setAt] = useState(0)
   /** 저장이 끝날 때마다 하나씩: 저장 전에 시작한 읽기는 바깥 변경으로 보지 않는다 */
   const writes = useRef(0)
   const edit = useNoteEdit(`concept/${id}`, {
@@ -234,6 +239,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
       setNote(next)
       return next.hash
     },
+    onLeft: (draft) => afterEdit(draft),
   })
   const { saver, state: save, editing, notice, setNotice } = edit
   useNoteSections(scroller, editing ? null : tocOwner, note?.body ?? '', '.cn-body .ob-md h2, .cn-body .ob-md h3')
@@ -271,10 +277,12 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   const [srcs, setSrcs] = useState<ConceptSources | null>(null)
   /** 화면이 가진 노트를 바꾼다 (읽기 · 머리말 고치기). 고치는 중이 아니면 저장기도 그 글로 */
   const adopt = useCallback((n: ConceptMd) => { setNote(n); setError(null); if (saver.state === 'saved' && !saver.pending) saver.load(n.body, n.hash) }, [saver])
-  // 늦게 온 읽기는 버린다. 고치는 중에 바깥에서 바뀌면 편집기를 내리지 않고 저장을 멈춘다 (고친 글이 사라지지 않게)
+  // 늦게 온 읽기는 버린다. 고치는 중에 바깥에서 바뀌면 편집기를 내리지 않는다: 저장하지 않은 고침이 있으면 저장을 멈추고(onOutside), 없으면 편집기의 글을 바꾼다
   const reads = useRef(0)
   const editingRef = useRef(editing)
   editingRef.current = editing
+  /** 열린 편집기의 본문을 바깥에서 바뀐 글로 바꾼다 */
+  const replace = useRef<((body: string) => void) | null>(null)
   const reload = useCallback(() => {
     const n0 = ++reads.current
     const w0 = writes.current
@@ -285,7 +293,14 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
       if (w0 !== writes.current || saver.state === 'saving') return
       onOutside(saver, n.hash, {
         gone: () => undefined,
-        reload: () => { if (editingRef.current) saver.conflict(); else adopt(n) },
+        reload: () => {
+          if (!editingRef.current) return adopt(n)
+          const changed = n.body !== saver.text
+          // 화면을 먼저 그려, 그사이 적은 글이 옛 글 위에 놓이지 않게 한다
+          flushSync(() => { adopt(n); setInitial(n.body) })
+          replace.current?.(n.body)
+          if (changed) setNotice(t('바깥(에이전트나 다른 편집기)에서 바뀐 내용을 불러왔습니다.', 'Loaded changes made outside (by an agent or another editor).'))
+        },
       })
     }, (e: Error) => {
       if (n0 !== reads.current) return
@@ -311,9 +326,19 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   // 잠금 · 이름 바꾸기 · Finder · 지우기는 프로젝트 마크다운 노트와 같은 문서 도구 (명세 70, docTools.tsx)
   const tools = useDocTools({ rid: LIBRARY_RID, doc: note ? id : null, stamp: note?.hash, onSaved,
     onChanged: () => { onChanged(); void reload() },
-    onGone: rid ? undefined : () => go({ page: 'library' }) })
+    beforeRemove: edit.finishForDelete,
+    onGone: () => (rid ? noteGone(rid, { k: 'concept', id }) : go({ page: 'library' })),
+    onBack: (doc) => go(rid ? { page: 'concept', rid, id: doc } : { page: 'library', topic: doc }) })
+  // 고치기를 마치면 읽던 스크롤 자리로 (정보 칸을 연 배치는 스크롤하던 본문 칸이 새로 그려진다)
+  const readTop = useRef(0)
+  useLayoutEffect(() => {
+    const box = !editing && readTop.current ? readingBox(scroller.current, bodyEl.current) : null
+    if (box) box.scrollTop = readTop.current
+  }, [editing])
   const startEdit = async () => {
     if (!note || busy || tools.busy) return
+    readTop.current = readingBox(scroller.current, bodyEl.current)?.scrollTop ?? 0
+    const place = readingAt(scroller.current, bodyEl.current, note.body, note.body.length - dropNoteTitle(note.body, note.meta.title).length)
     // 잠긴 노트는 고치는 동안만 푼다. 풀면 파일이 바뀌므로 다시 읽은 글로 시작한다
     if (!await tools.beginEdit()) return
     const n = note.meta.locked ? await conceptsApi.read(id).catch((e: Error) => { onSaved(e.message); return null }) : note
@@ -321,6 +346,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     if (n !== note) adopt(n)
     saver.load(n.body, n.hash)
     setInitial(n.body)
+    setAt(place && place + n.body.length - dropNoteTitle(n.body, n.meta.title).length)
     edit.start(n.meta.title, true)
   }
   /** 이름 바꾸기는 머리줄 제목과 도구줄 이름 칸이 한 길(docs/head)로. 바꿨으면 옛 이름은 별칭이라 알리고 옛 링크 바꾸기를 둔다 (명세 58 · 70) */
@@ -331,11 +357,13 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     if (old) void afterConceptRename(id, old, { aliases, onRenamed: (n) => { onChanged(); adopt(n) } })
     return true
   }
-  const finish = () => edit.finish(async (draft) => {
+  /** 고치기를 마친 뒤 (편집 완료, 고치던 채로 떠남): 고친 이름을 저장하고, 잠시 푼 잠금을 다시 건다 */
+  const afterEdit = async (draft: string | null) => {
     onChanged()
     await renameTo(draft)
     await tools.endEdit()
-  })
+  }
+  const finish = () => edit.finish(afterEdit)
   /** 읽기 화면의 블록 ⋯ 메뉴 (명세 123): 지금 글을 고쳐 바로 저장한다. 바깥에서 바뀌었으면 저장기가 멈춘다 */
   const onBlock = (change: (src: string) => string | null) => {
     const next = change(saver.text)
@@ -346,6 +374,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   }
   const discardAndReload = () => void reread(saver, () => conceptsApi.read(id), (n) => {
     edit.setEditing(false)
+    edit.setTitleDraft(null)
     saver.load(n.body, n.hash)
     adopt(n)
     setNotice(t('파일을 다시 읽었습니다. 이 화면에서 저장하지 않은 고침은 버렸습니다.', 'Reloaded the file. Unsaved edits on this screen were discarded.'))
@@ -354,6 +383,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     if (busy || tools.busy || !await tools.beginEdit()) return
     saver.restore(d)
     setInitial(d.text)
+    setAt(0)
     edit.start(note?.meta.title ?? '', true)
   }
   // 다른 노트로 가면 고치기를 끝낸다 (고치던 것은 저장기가 내려가며 저장한다)
@@ -374,7 +404,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
       if (r) return go(rid ? { page: 'concept', rid, id: r.id, ...(section && { section }) } : { page: 'library', topic: r.id, ...(section && { section }) })
       const k = topicKey(target)
       const hit = data?.topics.find((t) => t.names.includes(k))
-      if (hit) go({ page: 'library', topic: hit.key })
+      if (hit) go({ page: 'library', topic: topicAddress(hit) })
       // 아직 없는 노트: 그 이름의 화면으로 (11/30 결정 2 B)
       else go(rid ? { page: 'concept', rid, id: target } : { page: 'library', topic: target })
     }).catch(() => {})
@@ -399,7 +429,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
       // 프로젝트 탭: 문서 정보는 앱 오른쪽 사이드바 "정보" 맨 위에 (ConceptSidePanel의 slot)
       tocOwner={side === 'external' ? tocOwner : null} side={side === 'external' && <ConceptDocInfo id={id} doc={doc} />}
       toolbar={{
-        title: editing ? <NoteTitleInput title={m.title} draft={edit.titleDraft ?? m.title} onDraft={edit.setTitleDraft} /> : <span className="cn-toolbar-title" title={m.title}>{m.title}</span>,
+        title: editing ? <NoteTitleInput title={m.title} draft={edit.titleDraft ?? m.title} onDraft={edit.setTitleDraft} onDone={() => void finish()} /> : <span className="cn-toolbar-title" title={m.title}>{m.title}</span>,
         status, save, savedAt: edit.savedAt, editing,
         saveAction: edit.saveAction(discardAndReload),
         view: edit.view, onView: edit.setView,
@@ -410,7 +440,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
         <div className={`cn-layout${side === 'inline' && rightOpen ? ' with-side' : ''}`}>
         {/* 고른 글 하이라이트 · 기록은 읽기와 고치기 모두에서 (기록은 라이브러리 .workbench/comments/concept-<id>.md, 10/18) */}
         {!editing && pickedFor(history, `${LIBRARY_RID}/${conceptFile(id)}`).length ? <div className="page-body cn-body"><NoteHistoryBody rid={LIBRARY_RID} file={conceptFile(id)} options={options} asset={conceptsApi.assetUrl} ownTitle={m.title} /></div>
-          : editing ? <ConceptRecords note={note} shown={initial} editing><ConceptEditor initial={initial} options={readOptions} notePreview asset={conceptsApi.assetUrl} rid={rid} noteTitle={m.title} editView={edit.view}
+          : editing ? <ConceptRecords note={note} shown={initial} editing><ConceptEditor initial={initial} options={readOptions} notePreview asset={conceptsApi.assetUrl} rid={rid} noteTitle={m.title} at={at} replace={replace} editView={edit.view}
             onChange={(body) => saver.edit(body)} onSave={(body) => { saver.edit(body); void edit.saveNow() }} onCancel={() => void finish()} /></ConceptRecords> : <div ref={bodyEl} className="page-body cn-body">
           <header className="cn-head">
           <ConceptTitle note={note} disabled={busy || tools.busy} rename={renameTo} />
