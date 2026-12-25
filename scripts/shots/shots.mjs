@@ -20,7 +20,7 @@ import { seedChanges, seedBlockHistory, seedNoteHistory } from './changes.mjs'
 import { endTaskDocs, seedTaskDocs } from './task-docs.mjs'
 import { seedOutputTask, seedTaskList } from './task-list.mjs'
 import { seedVerification } from './verification.mjs'
-import { appDocsReply, specClaimsReply } from './app-docs.mjs'
+import { appDocsReply, entrustReply, specClaimsReply } from './app-docs.mjs'
 import { texPackagesShot, texShot } from './tex.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
@@ -137,7 +137,8 @@ try {
     return page
   }
   /** 앱 문서(명세 133)는 실제 저장소의 글이 아니라 예제 글로 찍는다. 화면마다의 page.unrouteAll에 지워지지 않게 context에 건다. 이름에 -reader가 든 화면은 관리자 앱이 아닌 앱, -offline은 GitHub에 닿지 못한 앱 */
-  const appDocsOn = async (page) => { await claimsOn(page); await docsOn(page) }
+  const appDocsOn = async (page) => { await claimsOn(page); await docsOn(page); await entrustOn(page) }
+  const entrustOn = (page) => page.context().route(/\/api\/entrust(\/unread)?$/, (route) => { const reply = entrustReply({ en: options.lang === 'en', screen: current }); return route.fulfill(route.request().url().endsWith('/unread') ? { json: { at: reply.json.report?.to ?? null, wait: reply.json.run?.hold ? { at: reply.json.run.from, why: reply.json.run.hold } : null } } : reply) })
   const claimsOn = (page) => page.context().route(/\/api\/agent-work\/specs$/, (route) => route.fulfill(specClaimsReply({ en: options.lang === 'en', chat: appchat })))
   const docsOn = (page) => page.context().route(/\/api\/app-docs(\/|\?|$)/, (route) => {
     const reply = appDocsReply(new URL(route.request().url()), { en: options.lang === 'en', admin: !current.includes('-reader'), screen: current })
@@ -251,7 +252,7 @@ try {
       try { await seedVerification(base, researches[0].path) } catch (e) { problems.push(`${name}: 예제 블록과 작업을 넣지 못함 (${e.message})`) }
     }
     // 받아 둔 글의 목록이 앞 화면의 것(관리자 앱)으로 남지 않게 새로 연다
-    if (name.startsWith('docs-reader') || name.startsWith('docs-offline') || /^docs-.*-(done|stuck|merged)$/.test(name) || name === 'docs-home' || name === 'about') await page.goto('about:blank')
+    if (name.startsWith('docs-reader') || name.startsWith('docs-offline') || /^docs-(.*-(done|stuck|merged)|entrust-.*|status-text)$/.test(name) || name === 'docs-home' || name === 'about') await page.goto('about:blank')
     // 앞 화면(노트 고치기)과 주소가 같아 편집기가 남지 않게 새로 연다
     if (name === 'figure-zoom') await page.goto('about:blank')
     // 앞 화면(project-edit)의 프로젝트 고치기 창이 「배치 고치기」를 가리지 않게
@@ -1188,7 +1189,8 @@ try {
     for (const [name, hash, ui, click] of PHONES) {
       current = name
       // 처음 여는 화면은 앱을 새로 읽을 때만 정해진다: 앞 화면에서 주소만 바꾸면 홈이 열린다
-      if (hash === '#/') await phone.goto('about:blank')
+      // 맡긴 명세의 답은 장면마다 다르다: 주소가 같으면 앞 장면에서 받은 것이 남는다 (뒤 장면에도)
+      if (hash === '#/' || name.startsWith('phone-docs-entrust-') || name === 'phone-docs-todo') await phone.goto('about:blank')
       if (name === 'phone-app-box') await phone.route(/\/api\/app-box$/, (route) => route.fulfill({ json: { state: 'cannot', chats: 0, why: options.lang === 'en' ? 'Turn it on at the computer the app runs on. This device then disconnects, and only the QR code on that computer links it again' : '앱이 도는 컴퓨터 앞에서 켜 주세요. 켜면 이 기기는 끊기고, 그 컴퓨터의 QR로만 다시 이을 수 있습니다' } }))
       if (name === 'phone-env-project') await phone.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: envFoldersShot(options.lang === 'en', true) }))
       if (name === 'phone-agent-handed' && done) await showHanded(phone, done)

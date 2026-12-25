@@ -33,6 +33,8 @@ const alarmPrompt = (j: AlarmJob) => `[Automatic message from the app, not from 
 
 export abstract class AlarmChats extends HandChats {
   private alarmTimer?: ReturnType<typeof setTimeout>
+  /** 앱이 이 대화를 깨우면 안 되나 (맡긴 조각의 돈, agentEntrust.ts). 글 = 예약을 닫을 이유, null = 확인하는 동안 기다린다 */
+  protected alarmBar(_c: Stored): string | null | undefined { return undefined }
 
   setAlarm(id: string, b: AlarmBody): AlarmSet {
     const c = this.must(id), row = alarmOf(c)?.alarm.row ?? 0, replaced = !!pendingAlarm(c)
@@ -75,7 +77,13 @@ export abstract class AlarmChats extends HandChats {
     for (const c of [...this.chats.values()]) {
       const j = pendingAlarm(c)
       if (!j || Date.parse(j.alarm.at) > at || c.archived || c.machine || LIVE.has(c.state) || pendingWait(c) || waitCard(c) || this.stoppedByUser(c.id)) continue
-      const was = c.jobs
+      const was = c.jobs, bar = this.alarmBar(c)
+      if (bar === null) continue
+      if (bar) {
+        c.jobs = putAlarm(was, { ...j, state: 'failed', ended: now(), summary: t(`돈이 들 수 있어 깨우지 않고 예약을 닫음: ${bar}`, `Not woken, because it could cost money, so the check was closed: ${bar}`) })
+        this.touch(c)
+        continue
+      }
       this.closeAlarm(c, j, 'done', j.alarm.row + 1)
       try {
         // 다른 대화의 알림을 앞에 붙이는 길(agentTalk.ts send)은 거치지 않는다: 그 길은 이 글을 사용자의 말로 적는다

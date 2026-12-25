@@ -1,0 +1,71 @@
+// 맡긴 명세 (명세 137 PR 2): 사용자가 차례대로 고른 명세의 조각을 앱이 하나씩 맡기고, 끝나면 한 장으로 보고한다
+import { z } from 'zod'
+import { SPEC_PATH } from './agentWork.js'
+
+const at = z.string()
+/** 명세의 조각 하나. unit = 명세에 적힌 이름 (PR 4) */
+export const EntrustUnit = z.object({ spec: z.string(), unit: z.string(), name: z.string().nullable() }).strict()
+
+/** 고른 명세 한 줄. 차례는 목록의 차례다 */
+export const EntrustRow = z.object({
+  path: z.string(),
+  title: z.string(),
+  /** ready = 지금 맡길 수 있음, wait = 앞의 일이 끝나면, stop = 사용자가 할 것이 있어 이번에는 맡기지 않음, done = 남은 조각이 없음 */
+  state: z.enum(['ready', 'wait', 'stop', 'done']),
+  /** 다음 조각. 없으면 null */
+  next: EntrustUnit.nullable(),
+  /** ready가 아닌 이유 */
+  why: z.string().nullable(),
+  /** 사용자가 하면 이번에 이어 간다: merge = PR의 합치기, answer = 「정할 것」의 답이나 다시 승인 */
+  turn: z.enum(['merge', 'answer']).optional(),
+  /** 사용자가 멈추지 않으면 이번에 차례로 열릴 조각들. state가 stop이고 turn이 없으면 비어 있다 */
+  open: z.array(EntrustUnit.pick({ unit: true, name: true })),
+  /** 아직 PR이 없는 조각의 수 */
+  left: z.number().int(),
+  /** 「건드릴 영역」 가운데 고위험 파일. 어느 조각이 고치는지는 명세에 적혀 있지 않다 */
+  risk: z.array(z.string()),
+  /** 어느 조각인지 적지 않은 PR: 남은 조각의 수가 틀릴 수 있다 */
+  loose: z.array(z.number().int()),
+  /** 고른 다른 명세와 함께 고치는 파일 */
+  overlaps: z.array(z.object({ path: z.string(), title: z.string(), files: z.array(z.string()) }).strict()),
+}).strict()
+
+/** 남긴 조각. merge = 다 만들었고 합치기만 남음, stuck = 막힘, user = 사용자가 멈췄거나 보관함 */
+export const EntrustLeft = EntrustUnit.extend({ chat: z.string().nullable(), pr: z.number().int().nullable(), why: z.string(), kind: z.enum(['merge', 'stuck', 'user']), at }).strict()
+export const EntrustRun = z.object({
+  from: at,
+  /** 시작할 때 고른 끝나는 때 「시각까지」: 지나면 새 조각을 열지 않는다. 없으면 「모두 마치면」 */
+  until: at.optional(),
+  merged: z.array(EntrustUnit.extend({ chat: z.string().nullable(), pr: z.number().int(), sha: z.string(), at }).strict()),
+  left: z.array(EntrustLeft),
+  /** 에이전트가 스스로 정한 것 (명세의 「판단」) */
+  judged: z.array(z.object({ spec: z.string(), id: z.string(), text: z.string(), decided: z.string().nullable() }).strict()),
+  /** 멈춘 때와 이은 때. to가 없으면 아직 멈춰 있다 */
+  pauses: z.array(z.object({ from: at, to: at.optional(), why: z.string() }).strict()),
+  /** 계정마다 쓴 한도 (%). 5시간 한도는 도는 동안 다시 차므로 to가 from보다 작을 수 있다 */
+  usage: z.array(z.object({ id: z.string(), name: z.string(), from: z.number(), to: z.number() }).strict()),
+}).strict()
+/** 끝난 뒤의 보고 한 장 */
+export const EntrustReport = EntrustRun.extend({ to: at, why: z.string(), read: z.boolean() }).strict()
+
+export const EntrustState = z.object({
+  list: z.array(EntrustRow),
+  /** 도는 중이면 지금까지의 보고와 같은 칸. now = 하고 있는 조각, hold = 새 조각을 열지 않고 있는 이유 */
+  run: EntrustRun.extend({ now: EntrustUnit.extend({ chat: z.string(), pr: z.number().int().nullable() }).strict().nullable(), hold: z.string().nullable() }).strict().nullable(),
+  report: EntrustReport.nullable(),
+}).strict()
+
+/** 내 차례에 보일 것. at = 아직 읽지 않은 보고가 끝난 때, wait = 사용자가 PR을 합치기를 기다리며 멈춘 때와 이유 */
+export const EntrustUnread = z.object({ at: at.nullable(), wait: z.object({ at, why: z.string() }).strict().nullable() }).strict()
+/** 고른 명세를 차례대로. 통째로 보낸다 */
+export const EntrustListBody = z.object({ list: z.array(z.string().max(300).regex(SPEC_PATH)).max(50) }).strict()
+/** start = 시작 (until = 끝나는 때 「시각까지」, 없으면 「모두 마치면」), stop = 모두 멈추기, read = 보고를 읽음 */
+export const EntrustActBody = z.object({ act: z.enum(['start', 'stop', 'read']), until: z.string().datetime().optional() }).strict()
+
+export type EntrustUnit = z.infer<typeof EntrustUnit>
+export type EntrustRow = z.infer<typeof EntrustRow>
+export type EntrustLeft = z.infer<typeof EntrustLeft>
+export type EntrustRun = z.infer<typeof EntrustRun>
+export type EntrustReport = z.infer<typeof EntrustReport>
+export type EntrustUnread = z.infer<typeof EntrustUnread>
+export type EntrustState = z.infer<typeof EntrustState>

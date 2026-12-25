@@ -7,7 +7,7 @@ import { t } from '../i18n.js'
 import type { NextAccounts } from '../nextAccounts.js'
 import { ServerRefused, askServer } from '../serverRelay.js'
 import { WorkbenchError } from '../workbench.js'
-import type { AccountsRelay } from './claudeAccounts.js'
+import { byUser, type AccountsRelay } from './claudeAccounts.js'
 
 const PATH = '/api/next-accounts'
 
@@ -19,8 +19,8 @@ export function registerNextAccounts(app: FastifyInstance, next: NextAccounts, r
   }
   app.get(PATH, replies(C.NextAccounts), async (req): Promise<C.NextAccounts> => { const cfg = remoteFor(req); return cfg ? fromServer(cfg, {}) : next.state() })
   app.put(PATH, replies(C.NextAccounts), async (req): Promise<C.NextAccounts> => {
-    // 어느 계정을 얼마나 쓸지는 사용자가 정한다
-    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('이어서 할 계정은 사용자가 설정 화면에서 정합니다', 'The user sets the accounts to continue on in Settings'))
+    // 어느 계정을 얼마나 쓸지는 사용자가 정한다. 서버로 넘어온 것은 넘긴 컴퓨터가 여기서 이미 보았다
+    if (!byUser(req, relay)) throw new WorkbenchError(403, t('이어서 할 계정은 사용자가 설정 화면에서 정합니다', 'The user sets the accounts to continue on in Settings'))
     const b = parseBody(C.NextAccountsBody, req.body), cfg = remoteFor(req)
     return cfg ? fromServer(cfg, { method: 'PUT', body: b }) : next.set(b.list)
   })

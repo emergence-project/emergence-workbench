@@ -16,7 +16,7 @@ import { registerAgentCentral } from './agentCentral.js'
 import { registerAgentBoard } from './agentBoard.js'
 import { registerAppSpecs } from './appSpecs.js'
 import { registerChatOutside } from './agentChatOutside.js'
-import { registerClaudeAccounts } from './claudeAccounts.js'
+import { pickOk, registerClaudeAccounts } from './claudeAccounts.js'
 import { registerNextAccounts } from './nextAccounts.js'
 import { NextAccounts } from '../nextAccounts.js'
 import { ClaudeAccounts, claudeCli } from '../claudeAccounts.js'
@@ -48,7 +48,7 @@ import { chatCap, chatRoom, MemoryGauge } from '../appMemory.js'
 import { threadEnv, withThreadShare } from '../threadShare.js'
 import { machineName } from '../backup.js'
 import { listAllFeedback, publishFeedback } from '../feedback.js'
-import { remoteServer } from '../serverRelay.js'
+import { fromDevice, remoteServer } from '../serverRelay.js'
 import { claimedElsewhere, claimFeedback, lastTouched, readClaims, releaseClaims } from '../feedbackClaims.js'
 import { keysOf } from '../feedbackGroups.js'
 import { otherDevices } from '../devices.js'
@@ -294,10 +294,12 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   })
 
 
+  const device = fromDevice(ctx.opts)
   app.post('/api/agent-chats', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
     const b = parseBody(C.NewChatBody, req.body)
     // 고른 계정이 이 컴퓨터(대화가 도는 곳)에 없으면 조용히 바꾸지 않고 알린다 (12/1)
     if (!chats.hasAccount(b.agent ?? 'claude-code', b.account)) throw new WorkbenchError(404, t(`고른 계정이 ${HERE.ko}에 없습니다. 계정 목록을 다시 열어 고르세요.`, `The picked account is not on ${HERE.en}. Reopen the account list and pick again.`))
+    pickOk(req, chats.costlyPick({ rid: b.rid, agent: b.agent }, b.account), device)
     return { chat: chats.create(b, { typed: true }) }
   })
 
@@ -318,7 +320,11 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   })
 
   /** 모드 · 모델 · 생각 깊이 (다음 차례부터) */
-  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/settings', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.settings(req.params.id, parseBody(C.ChatSettings, req.body)) }))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/settings', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    const b = parseBody(C.ChatSettings, req.body)
+    pickOk(req, chats.costlyPick(req.params.id, b.account), device)
+    return { chat: chats.settings(req.params.id, b) }
+  })
 
   /** 「노트 쓰기 허용」을 켜고 끈다 (사용자만, 명세 112) */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/note-tools', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
@@ -443,15 +449,15 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     return { released, shared: released > 0 && shared && await publishFeedback(fbDir).then(() => true, () => false) }
   })
 
-  registerAgentCentral(app, chats, ctx)
+  registerAgentCentral(app, chats, ctx, device)
   registerAgentBoard(app, chats, ctx)
-  registerAppSpecs(app, chats)
+  registerAppSpecs(app, chats, device)
   registerChatOutside(app, chats, { sandbox: ctx.opts.sandbox })
   registerAgentRoom(app, chats)
   // 계정 목록의 한도: 비었거나 오래된 계정만 뒤에서 채우고, 채우면 화면이 목록을 다시 받는다 (11/30)
   const fitted = (kind: 'claude' | 'codex') => ({ picked: () => chats.pickedAccounts(kind), sync: () => chats.syncAccounts() })
   // 서버를 쓰는 맥은 계정 목록 · 대화 종류별 계정을 서버의 것으로 (12/1)
-  const relay = { remote: () => remoteServer(ctx.opts), fetch: ctx.opts.chatPlace?.fetch ?? fetch }
+  const relay = { remote: () => remoteServer(ctx.opts), fetch: ctx.opts.chatPlace?.fetch ?? fetch, device }
   registerClaudeAccounts(app, accounts, !!runner, runner ? undefined : chats.usageReader(), () => broadcast({ type: 'agent-accounts', research: null }), fitted('claude'), relay)
   registerClaudeAccounts(app, codexAccounts, !!runner, runner ? undefined : codexUsageOf(registry.configDir), () => broadcast({ type: 'agent-accounts', research: null }), fitted('codex'), relay)
   registerNextAccounts(app, next, relay)

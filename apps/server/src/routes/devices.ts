@@ -16,6 +16,7 @@ import { errorLog, repeat } from '../scheduler.js'
 import { contractHeader } from '../sharedContract.js'
 import { WorkbenchError } from '../workbench.js'
 import { innerCall, waitingNow as restartWaiting } from './appVersion.js'
+import { fromScreen } from './claudeAccounts.js'
 import type { RouteContext } from './context.js'
 
 
@@ -161,6 +162,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
 
   /** 기기 로그아웃: 이 컴퓨터면 바로, 다른 컴퓨터면 서버에 걸어 두고 그 컴퓨터가 다음에 알릴 때 받는다 */
   app.post<{ Params: { name: string } }>('/api/devices/:name/logout', replies(C.Devices), async (req): Promise<C.Devices> => {
+    if (!fromScreen(req)) throw new WorkbenchError(403, t('기기의 로그아웃은 사용자가 설정 화면에서만 합니다', 'Only you can sign a device out, in Settings'))
     const name = req.params.name
     if (opts.sandbox) { if (name !== 'studio') samplePending.add(name); return view() }
     const me = machineName()
@@ -176,7 +178,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
    * 앱으로 더한 Claude · Codex 계정만 (기기 기본 로그인은 그 기기의 터미널에서). 에이전트는 부르지 못한다
    */
   app.delete<{ Params: { name: string; kind: string; id: string } }>('/api/devices/:name/accounts/:kind/:id', replies(C.Devices), async (req): Promise<C.Devices> => {
-    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('다른 기기의 계정은 사용자가 설정 화면에서 뺍니다. 에이전트 도구로는 빼지 못합니다', 'Accounts on other devices are removed by the user in Settings. An agent tool cannot remove them'))
+    if (!fromScreen(req)) throw new WorkbenchError(403, t('다른 기기의 계정은 사용자가 설정 화면에서 뺍니다. 에이전트 도구로는 빼지 못합니다', 'Accounts on other devices are removed by the user in Settings. An agent tool cannot remove them'))
     const got = C.DeviceAccountRef.safeParse({ kind: req.params.kind, id: req.params.id })
     if (!got.success) throw new WorkbenchError(400, t('뺄 수 있는 계정은 앱으로 더한 Claude · Codex 계정입니다', 'Only Claude and Codex accounts added in the app can be removed'))
     const ref = got.data, name = req.params.name
@@ -222,7 +224,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
    * 이 컴퓨터면 바로, 다른 컴퓨터면 서버에 걸어 두고 그 컴퓨터가 다음에 알릴 때 받는다 (서버 컴퓨터가 대상이면 서버가 바로). 에이전트는 부르지 못한다
    */
   app.post<{ Params: { name: string } }>('/api/devices/:name/account-jobs', replies(C.Devices), async (req): Promise<C.Devices> => {
-    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('다른 기기의 계정 로그인은 사용자가 설정 화면에서 합니다. 에이전트 도구로는 하지 못합니다', 'Signing in accounts on other devices is done by the user in Settings. An agent tool cannot do it'))
+    if (!fromScreen(req)) throw new WorkbenchError(403, t('다른 기기의 계정 로그인은 사용자가 설정 화면에서 합니다. 에이전트 도구로는 하지 못합니다', 'Signing in accounts on other devices is done by the user in Settings. An agent tool cannot do it'))
     const job = parseBody(C.DeviceAccountJob, req.body)
     const name = req.params.name
     if (opts.sandbox) { sampleJob(name, job); return view() }

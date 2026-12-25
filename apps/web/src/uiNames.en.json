@@ -2401,5 +2401,19 @@
   "다르게 정하기 취소": "Cancel deciding differently",
   "다르게 정하기 저장": "Save different decision",
   "근거 설명": "Evidence explanation",
-  "알림 묶음": "Notifications"
+  "알림 묶음": "Notifications",
+  "끝까지 맡기기": "Entrust to the end",
+  "맡긴 명세로 가기": "Go to entrusted specs",
+  "맡긴 명세": "Entrusted specs",
+  "맡긴 명세 시작": "Start entrusted specs",
+  "모두 멈추기": "Stop everything",
+  "맡긴 명세 줄": "Entrusted spec row",
+  "끝나는 때": "When to end",
+  "끝나는 시각": "End time",
+  "이번에 열릴 조각": "Parts to be opened",
+  "맡긴 명세 지금": "Entrusted specs now",
+  "기다리는 PR": "Pull requests waited for",
+  "맡긴 명세의 보고": "Report on entrusted specs",
+  "보고를 읽음": "Mark report as read",
+  "중앙이 쓸 계정": "Account for Central"
 }

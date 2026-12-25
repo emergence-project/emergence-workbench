@@ -2,7 +2,7 @@
 // 대화를 서버에서 돌리기(routes/chatPlace.ts)와 피드백 자동 처리를 서버 한 곳에서 (11/20 「피드백 자동 처리 설정은 동기화」)가 함께 쓴다
 import { machineName } from './backup.js'
 import { AGENT_PREF_KINDS, KIND_ROWS, type AgentSettings } from '@rw/core'
-import { DEVICE_KEY_HEADER, readServerConfig, type ServerConfig } from './deviceServer.js'
+import { DEVICE_KEY_HEADER, deviceKeyOk, readServerConfig, type ServerConfig } from './deviceServer.js'
 import { t } from './i18n.js'
 import { contractHeader } from './sharedContract.js'
 
@@ -14,6 +14,9 @@ export function remoteServer(opts: RelayOptions): ServerConfig | null {
   const cfg = readServerConfig([opts.backup?.dir, opts.personalDir])
   return cfg && cfg.machine !== machineName() ? cfg : null
 }
+
+/** 다른 컴퓨터의 앱이 맞는 기기 열쇠를 붙여 이 서버로 넘긴 요청인가 */
+export const fromDevice = (opts: RelayOptions) => (headers: Record<string, string | string[] | undefined>): boolean => deviceKeyOk(headers, [opts.backup?.dir, opts.personalDir], machineName())
 
 /** 화면에 보이는 서버 이름 */
 export const serverName = (cfg: ServerConfig): string => cfg.label ?? cfg.machine

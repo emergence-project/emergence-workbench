@@ -16,16 +16,18 @@ const make = () => {
   // claude 대신 아무것도 하지 않고 끝나는 명령 (로그인 · 로그아웃을 띄우기만)
   return new ClaudeAccounts(path.join(tmp, 'config'), { cli: () => '/usr/bin/true', home: path.join(tmp, 'home') })
 }
+/** 사용자가 화면에서 그 계정을 중앙 · 피드백에 쓰게 고른 것처럼 */
+const use = (a: ClaudeAccounts, id: string) => { a.setRole('central', id); return a.setRole('feedback', id) }
 afterEach(() => { vi.unstubAllEnvs(); if (tmp) fs.rmSync(tmp, { recursive: true, force: true }) })
 
 describe('Claude 계정', () => {
-  it('처음 더한 계정은 중앙 · 피드백에 쓰고, 계정 폴더를 CLAUDE_CONFIG_DIR로 준다', () => {
+  it('더한 계정의 쓸 곳은 저절로 정하지 않고, 계정 폴더를 CLAUDE_CONFIG_DIR로 준다', () => {
     const a = make()
     expect(a.state().accounts.map((x) => x.id)).toEqual(['default'])
     const s = a.add('Pro')
     const id = s.accounts[1]!.id
     expect(id).toMatch(/^a[0-9a-f]{6}$/)
-    expect(s.roles).toEqual({ central: id, feedback: id, app: 'default', project: 'default', sub: 'default', record: 'default' })
+    expect(s.roles).toEqual({ central: 'default', feedback: 'default', app: 'default', project: 'default', sub: 'default', record: 'default' })
     expect(s.base).toBe('default')
     expect(a.env(id)).toEqual({ CLAUDE_CONFIG_DIR: path.join(tmp, 'config', 'claude-accounts', id) })
     expect(a.env('default')).toEqual({})
@@ -41,6 +43,7 @@ describe('Claude 계정', () => {
     const a = make()
     setLimitsFile(path.join(tmp, 'agent-limits.json'))
     const id = a.add('Pro').accounts[1]!.id
+    use(a, id)
     fs.writeFileSync(path.join(a.dirOf(id)!, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'p@example.com' } }))
     const asked: string[] = []
     const rows = await a.usage(async (env) => { asked.push(env.CLAUDE_CONFIG_DIR!); return { five: { used: 30 }, week: { used: 60 }, at: new Date().toISOString() } }, id)
@@ -102,6 +105,7 @@ describe('Claude 계정', () => {
     fs.mkdirSync(path.join(tmp, 'home'), { recursive: true })
     fs.writeFileSync(path.join(tmp, 'home', '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'me@example.com' } }))
     const id = a.add('Pro').accounts[1]!.id
+    use(a, id)
     fs.writeFileSync(path.join(a.dirOf(id)!, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'p@example.com' } }))
     const asked: Record<string, string>[] = []
     // 진짜 Claude Code처럼: 기본 폴더를 적어 주면 로그인 안 한 프로필이라 한도가 없다
@@ -167,6 +171,7 @@ describe('Claude 계정', () => {
     const a = make()
     setLimitsFile(path.join(tmp, 'agent-limits.json'))
     const id = a.add('Pro').accounts[1]!.id
+    use(a, id)
     fs.writeFileSync(path.join(a.dirOf(id)!, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'p@example.com' } }))
     let clock = Date.now()
     const now = () => clock
@@ -209,6 +214,7 @@ describe('Claude 계정', () => {
   it('대화 종류마다 계정: 고른 것, 없으면 종류의 계정, Claude가 아니면 없음', () => {
     const a = make()
     const id = a.add('Pro').accounts[1]!.id
+    use(a, id)
     a.setRole('app', id)
     const book = { claude: a }
     const made = (o: { rid?: string; agent?: string; feedback?: string }, picked?: string) => { const c: Chat = { rid: 'r', agent: 'claude-code', state: 'idle', ...o }; startAccount(c, picked, book); return c }
@@ -230,8 +236,9 @@ describe('Claude 계정', () => {
   it('한 규칙: 직접 고른 계정 → 대화 종류별 계정(없으면 기본 계정) → 이 컴퓨터', () => {
     const a = make()
     const pro = a.add('Pro').accounts[1]!.id, team = a.add('Team').accounts[2]!.id
+    use(a, pro)
     const book = { claude: a }
-    // 처음 더한 계정이 중앙 · 피드백에. 프로젝트는 고르지 않아 이 컴퓨터
+    // 중앙 · 피드백은 Pro. 프로젝트는 고르지 않아 이 컴퓨터
     expect(accountOf(book, { rid: '_central', agent: 'claude-code' })).toEqual({ id: pro, by: 'kind' })
     expect(accountOf(book, { rid: 'r', agent: 'claude-code' })).toEqual({ by: 'kind' })
     // 종류에 없으면 기본 계정
@@ -250,6 +257,7 @@ describe('Claude 계정', () => {
   it('하위 · 기록: 고르지 않으면 맡은 일 · 프로젝트 대화의 계정, 고르면 그 계정, 「따름」으로 고른 것을 푼다', () => {
     const a = make()
     const pro = a.add('Pro').accounts[1]!.id, team = a.add('Team').accounts[2]!.id
+    use(a, pro)
     const book = { claude: a }
     a.setRole('app', pro)
     a.setRole('project', team)
@@ -258,7 +266,7 @@ describe('Claude 계정', () => {
     expect(accountOf(book, appKid)).toEqual({ id: pro, by: 'kind' })
     expect(accountOf(book, projectKid)).toEqual({ id: team, by: 'kind' })
     expect(accountOf(book, record)).toEqual({ id: team, by: 'kind' })
-    // 피드백은 하위여도 피드백 줄 (처음 더한 계정)
+    // 피드백은 하위여도 피드백 줄 (Pro)
     expect(accountOf(book, { rid: '_app', parent: 'c1', feedback: 'f', agent: 'claude-code' })).toEqual({ id: pro, by: 'kind' })
     expect(a.state()).toMatchObject({ roles: { record: team }, unset: ['sub', 'record'] })
     a.setRole('sub', team)
@@ -274,6 +282,7 @@ describe('Claude 계정', () => {
   it('12/1 전에 만든 대화: 계정이 비었거나 종류의 계정과 같으면 종류를 따르고, 다른 계정이면 직접 고른 것으로 둔다', () => {
     const a = make()
     const pro = a.add('Pro').accounts[1]!.id, team = a.add('Team').accounts[2]!.id
+    use(a, pro)
     const book = { claude: a }
     // 피드백의 그 대화: 오래전에 연 중앙, 계정이 비어 「이 컴퓨터」로 돌았다 → 중앙의 계정으로
     const old: Chat = { rid: '_central', agent: 'claude-code', state: 'idle' }
@@ -291,6 +300,7 @@ describe('Claude 계정', () => {
   it('종류별 계정을 바꾸면 고르지 않은 대화가 따라가며 세션을 옮기고, 직접 고른 대화는 그대로다', () => {
     const a = make()
     const pro = a.add('Pro').accounts[1]!.id, team = a.add('Team').accounts[2]!.id
+    use(a, pro)
     const book = { claude: a }
     const from = path.join(a.dirOf(pro)!, 'projects', '-w')
     fs.mkdirSync(from, { recursive: true })
@@ -318,6 +328,7 @@ describe('Claude 계정', () => {
   it('지워진 계정이 남은 대화는 규칙의 다음 단계로 내려가고, 그 계정에 있던 세션은 잇지 않는다', () => {
     const a = make()
     const pro = a.add('Pro').accounts[1]!.id, team = a.add('Team').accounts[2]!.id
+    use(a, pro)
     const book = { claude: a }
     const pinned: Chat = { rid: 'r', agent: 'claude-code', state: 'idle', account: team, accountBy: 'pick', sessionId: 's1' }
     const central: Chat = { rid: '_central', agent: 'claude-code', state: 'idle', account: team, accountBy: 'pick', sessionId: 's2' }
@@ -333,6 +344,7 @@ describe('Claude 계정', () => {
   it('기본 계정: 고르지 않은 종류가 따르고, 이 컴퓨터를 고른 종류 · 대화는 이 컴퓨터 폴더로 못 박는다', () => {
     const a = make()
     const id = a.add('Pro').accounts[1]!.id
+    use(a, id)
     a.setRole('app', 'default')
     const s = a.setRole('base', id)
     expect(s.base).toBe(id)
@@ -345,6 +357,7 @@ describe('Claude 계정', () => {
   it('계정을 빼면 폴더를 지우고 그 계정을 쓰던 종류는 기본으로', () => {
     const a = make()
     const id = a.add('Pro').accounts[1]!.id
+    use(a, id)
     const dir = a.dirOf(id)!
     const s = a.remove(id)
     expect(s.accounts.map((x) => x.id)).toEqual(['default'])
@@ -356,6 +369,7 @@ describe('Claude 계정', () => {
   it('대화의 계정을 바꾸면 세션 파일을 옮겨 잇고, 일하는 중에는 막는다', () => {
     const a = make()
     const id = a.add('Pro').accounts[1]!.id
+    use(a, id)
     const from = path.join(tmp, 'home', '.claude', 'projects', '-w-app')
     fs.mkdirSync(from, { recursive: true })
     fs.writeFileSync(path.join(from, 's1.jsonl'), '{}\n')
