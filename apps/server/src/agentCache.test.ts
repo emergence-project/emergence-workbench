@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { agentCacheDir, isLeanProject, KEEP, leanDirFor, leanEnv } from './agentCache.js'
+import { agentCacheDir, isLeanProject, KEEP, leanDirFor, leanEnv, mentionsLean } from './agentCache.js'
 import { sandboxBrief, sandboxFor, type SandboxInput } from './agentSandbox.js'
 
 // 명세 125 PR 2: 격리된 연구 대화의 Lean 꾸러미 폴더. 저장소가 바뀐 경우는 agentRunnerLean.test.ts 가 실행기를 거쳐 본다
@@ -112,10 +112,23 @@ describe.skipIf(process.platform === 'win32')('Lean 꾸러미 폴더', () => {
     for (const o of [{}, { lean: true, readOnly: true }, { lean: true, central: true }]) expect(sandboxBrief(o)).not.toContain('$RW_LEAN_DIR')
   })
 
-  it('Lean 프로젝트: 맨 위나 한 단계 아래에 lakefile · lean-toolchain이 있다', () => {
+  it('Lean 프로젝트: 맨 위부터 세 단계 아래까지 lakefile · lean-toolchain이 있다', () => {
     const top = mk('lp-top'); fs.writeFileSync(path.join(top, 'lean-toolchain'), 'leanprover/lean4:v4.0.0\n')
     const sub = mk('lp-sub', 'formal'); fs.writeFileSync(path.join(sub, 'lakefile.toml'), '')
     const none = mk('lp-none', 'notes')
     expect([isLeanProject(top), isLeanProject(path.dirname(sub)), isLeanProject(path.dirname(none)), isLeanProject(path.join(tmp, 'missing'))]).toEqual([true, true, false, false])
+    const deep = mk('lp-deep', 'workbench', 'topics', 'formal'); fs.writeFileSync(path.join(deep, 'lakefile.lean'), '')
+    const tooDeep = mk('lp-far', 'a', 'b', 'c', 'd'); fs.writeFileSync(path.join(tooDeep, 'lakefile.lean'), '')
+    const hidden = mk('lp-hidden', 'node_modules', 'x'); fs.writeFileSync(path.join(hidden, 'lakefile.lean'), '')
+    expect([isLeanProject(path.join(tmp, 'lp-deep')), isLeanProject(path.join(tmp, 'lp-far')), isLeanProject(path.join(tmp, 'lp-hidden'))]).toEqual([true, false, false])
+    // 넓은 폴더가 앞에 있어도 얕은 Lean 폴더를 찾는다
+    for (let i = 0; i < 450; i++) mk('lp-wide', 'archive', `d${i}`)
+    fs.writeFileSync(path.join(mk('lp-wide', 'lean'), 'lakefile.lean'), '')
+    expect(isLeanProject(path.join(tmp, 'lp-wide'))).toBe(true)
+  })
+
+  it('사용자의 말에 Lean이 나오면 안다', () => {
+    expect(['Lean 프로젝트를 만들어 줘', 'mathlib4 받아', 'lakefile 만들어', 'set up Lean4'].map(mentionsLean)).toEqual([true, true, true, true])
+    expect(['노트를 고쳐 줘', 'cleanup the plot'].map(mentionsLean)).toEqual([false, false])
   })
 })
