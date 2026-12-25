@@ -20,6 +20,12 @@ describe('피드백 알림 (10/31 시안 7절)', () => {
     const again = { ...asked, status: { ...asked.status!, handled_at: '2026-10-31T11:30' } }
     expect(newTurns(new Set(['물음@2026-10-31T11:00']), [again], NOW).map((e) => e.key)).toEqual(['물음'])
   })
+  it('대화에서 답해 에이전트가 일하는 동안에는 내 차례가 아니고, 새 답 없이 돌아와도 다시 알리지 않는다', () => {
+    const talking = { ...asked, talking: true }
+    expect(userTurn(talking, NOW)).toBeNull()
+    expect(newTurns(new Set(['물음@2026-10-31T11:00']), [talking], NOW)).toEqual([])
+    expect(newTurns(new Set(), [talking], NOW)).toEqual([talking])
+  })
   it('반영이 끝나 승인만 남은 것(확인만)은 알리지 않는다 (11/23)', () => {
     const fixed = entry('반영', { status: { state: '반영', note: '글자를 키웠다', handled_at: '2026-10-31T11:00' } })
     expect(userTurn(fixed, NOW)).toBe('confirm')

@@ -19,6 +19,7 @@ import { exportFeedback, importFeedback, senderId } from '../feedbackBundle.js'
 import { MOCKUP_FILE, mockupType } from '../feedbackMockups.js'
 import { reportEditNote } from '../feedbackSpec.js'
 import { feedbackBucket, handledRef } from '@rw/core'
+import { chatWorks, talkingNow } from '../feedbackTalking.js'
 import { revealInFinder } from '../materials.js'
 import { repoInfo } from '../gitsync.js'
 import os from 'node:os'
@@ -157,6 +158,8 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
         if (isLiveClaim(c, lastTouched(e))) e.claim = { machine: c.machine, at: c.at, until: new Date(Date.parse(c.at) + CLAIM_TTL_MS).toISOString() }
       }
     }
+    const chats = ctx.agentChats, talks = chats?.list().filter(chatWorks).map((c) => chats.get(c.id)) ?? []
+    for (const e of entries) if (talkingNow(e, talks)) e.talking = true
     // 예제 모드는 예제 계정 (githubRepos.ts의 예제 저장소 주인과 같다)
     const user = opts.sandbox ? 'example-user' : opts.feedbackDir ? await (account ??= feedbackAccount(opts.feedbackDir)) : null
     return { enabled: !!opts.feedbackDir, entries, user, statusError: opts.feedbackDir ? feedbackStatusError(opts.feedbackDir) : null }
