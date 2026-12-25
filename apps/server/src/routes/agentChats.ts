@@ -66,6 +66,7 @@ import type { SendBody } from '../agentChatsBase.js'
 import { refuseCommand } from '../agentPrompts.js'
 import { agentGuide, devReportOn } from '../agentGuide.js'
 import { outsideApp } from '../adminApp.js'
+import { chatWorks } from '../feedbackTalking.js'
 
 /** 화면의 입력란에서 사용자가 직접 보낸 말 (다시 시작 기다림에 줄 서지 않는다, agentChatsBase.ts holdsBack) */
 const typedBody = (m: C.ChatMessageBody): SendBody => ({ ...m, typed: true })
@@ -172,6 +173,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   // 프로젝트 대화가 처음부터 아는 그 프로젝트의 목록 (명세 87 PR 1). 읽지 못하면 넣지 않는다
   useProjectContext((rid) => { try { return projectContextBrief(registry.get(rid)) } catch { return '' } })
   const customRunners = new Map<string, AgentRunner>()
+  const working = new Set<string>()
   const chats = new DebateChats({
     dir: path.join(registry.configDir, 'agent-chats'),
     runner: withMcp(headed(runner ?? claudeAgentRunner(mcpFor))),
@@ -195,7 +197,14 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     scanFolders: () => scanAdded(registry.envFolders, ctx.agentChats?.ownFolders()),
     folders: (c, own) => envFoldersOf(ctx, c, [SKILLS_DIR, ...userSkills().map((s) => s.dir)], own),
     env: envDeps(ctx),
-    notify: (c) => { broadcast({ type: 'agent-chat', research: c.rid, id: c.id }); ctx.chatChanged?.(c) },
+    notify: (c) => {
+      broadcast({ type: 'agent-chat', research: c.rid, id: c.id }); ctx.chatChanged?.(c)
+      // 맡은 대화가 일을 시작하거나 마치면 피드백의 차례가 바뀐다 (feedbackTalking.ts)
+      if (chatWorks(c) === working.has(c.id)) return
+      if (working.has(c.id)) working.delete(c.id)
+      else working.add(c.id)
+      broadcast({ type: 'feedback', research: null })
+    },
     draft: (c, text) => broadcast({ type: 'agent-draft', research: c.rid, id: c.id, text }),
     ...(appWork && { app: appWork }),
     ...(appWork && others && Object.keys(others).length && { apps: others }),

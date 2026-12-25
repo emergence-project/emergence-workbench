@@ -23,6 +23,7 @@ code:
   - apps/web/src/feedbackJump.ts
   - apps/web/src/feedbackNotify.ts
   - packages/core/src/feedback-buckets.ts
+  - apps/server/src/feedbackTalking.ts
   - apps/web/src/api/feedback.ts
   - apps/web/src/feedbackBuckets.ts
   - apps/web/src/feedbackFocus.tsx
@@ -35,7 +36,8 @@ code:
 - 상태는 사용자가 할 일을 말합니다.
   - 사용자 차례: 진행 승인(만들지 묻는 답) · 반영 확인(고쳐서 반영함) · 답 확인(답변 · 거절 · 나중에) · 답 필요(물음이 붙은 답, 대화가 남긴 글의 확인 물음).
   - 에이전트 차례: 만드는 중(맡은 대화가 일하는 중) · 에이전트 차례. 그리고 끝남(중단으로 끝났으면 「중단」).
-  - 차례 계산은 레일의 수 · 기록 패널 · `pnpm agent:feedback`과 같습니다. 화면은 저장한 기록을 바꾸지 않습니다.
+  - 맡은 대화에서 답하면 그 대화가 일하는 동안 에이전트 차례입니다. 새 처리 없이 마치면 다시 사용자 차례입니다.
+  - 차례 계산은 레일의 수 · 기록 패널 · `pnpm agent:feedback`과 같습니다(대화가 일하는 동안의 셈은 화면에만 있습니다). 화면은 저장한 기록을 바꾸지 않습니다.
 - 목록의 줄에서는 승인 · 재처리를 하지 않습니다. 줄을 펼쳐 보고서와 대화를 읽고 답합니다(한 번에 한 항목).
 - 대화는 주고받은 글(처리 · 답 · 사용자의 답 · 질문)과 그 항목을 맡은 에이전트 대화의 글을 시각순 한 줄기로 보입니다. 처리에서 바뀐 칸 · 반영 커밋 · 도구 단계는 접혀 있습니다. 사용자의 글은 관리자가 답하기 전까지 고치고, 마지막 답은 되돌립니다.
   - 처음에는 마지막 두 글만 보이고(12/23), 위의 글은 「이전 n개 ›」로 펼치고 「이전 n개 접기」로 다시 접습니다. 글이 둘 이하면 접지 않습니다. 자동 처리를 켠 항목의 맡은 대화도 같은 줄로 접습니다(12/25). 지시 · 답 · 오류만 글로 세고 과정 · 고친 파일 줄은 그 사이에 붙어 함께 접히며, 답할 카드와 입력란은 접지 않습니다. 대화 화면과 크게 보기 창은 접지 않으니, 전문은 펼치거나 「대화 화면에서 열기」로 봅니다.
@@ -95,7 +97,8 @@ code:
 - The status says what the user needs to do.
   - Your turn: Approve to build (an answer asking whether to build), Check result (fixed and applied), Check answer (answered, declined, later), Needs your answer (an answer with a question, or the check question on text a conversation left).
   - Agent's turn: Building (the conversation that took it is working) and Agent's turn. And Done ("Stopped" if the user stopped it).
-  - The turn rules are the same as the rail count, the records panel and `pnpm agent:feedback`. The screen does not change the saved records.
+  - Once the user answers in the conversation that took the item, it is the agent's turn while that conversation works. If it ends without a new answer, it is the user's turn again.
+  - The turn rules are the same as the rail count, the records panel and `pnpm agent:feedback` (counting a working conversation applies only on screen). The screen does not change the saved records.
 - The user does not approve or redo from a list row. Open the row, read the report and the conversation, and answer there (one item at a time).
 - The conversation shows the replies (handling, answers, the user's answers, questions) and the messages of the agent conversation that took the item as one thread in time order. Fields changed by a handling, the applied commit and tool steps are folded. The user can edit their own message until the maintainer answers, and undo their last answer.
   - At first only the last two messages show (12/23). "n earlier messages ›" opens the ones above and "Collapse n earlier messages" folds them again. Two messages or fewer are not folded. The handling conversation of an item with auto handling on folds with the same line (12/25). Only instructions, answers and errors count as messages; process and edited-file lines fold with them, and cards waiting for an answer and the input never fold. The conversation screen and the enlarged view do not fold, so the whole conversation is there by expanding or with "Open in conversations".
