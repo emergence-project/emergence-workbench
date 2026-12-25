@@ -354,6 +354,8 @@ export const ChatRow = z.object({
   waiting: z.object({ kind: z.enum(['ask', 'plan', 'mockup', 'question']), text: z.string() }).strict().optional(),
   /** 보관함에 넣은 대화 (목록에서 숨김, 지우지 않음) */
   archived: z.boolean(),
+  /** 일하는 중에 「끝나면 보관」으로 고른 대화 (할 일 101). 다른 컴퓨터에 올리는 줄에서는 뺀다 */
+  archiveLater: z.boolean().optional(),
   /** 프로젝트의 주 대화 (12/15 사용자): 프로젝트마다 하나, 이름은 프로젝트 이름. 목록 맨 위에 고정하고 저절로 보관하지 않으며, 보내기 카드가 기본으로 받는다 */
   main: z.boolean().optional(),
   /** 아직 열어 보지 않은 주 대화 (12/15 사용자 「주 대화를 처음 열 때」): 앱이 만들어만 두고, 사용자가 처음 열면 기본 점검을 시작한다 */

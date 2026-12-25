@@ -113,6 +113,9 @@ export function ChatLineMark({ rid, projects, dot }: { rid: string; projects?: {
   return <span className="ac-line-mark"><ChatMark rid={rid} projects={projects} />{dot && <span className="ac-line-dot">{dot}</span>}</span>
 }
 
+/** 일하는 중에 보관을 고른 대화 (할 일 101) */
+export const ARCHIVE_LATER = () => t('끝나면 보관', 'Archives when done')
+
 /** 목록 한 줄: 대상 표지(모서리에 상태 점) · 이름, 아래 줄에 무엇을 기다리는지(상태) · +n −n · 시각. 대상 이름은 표지의 툴팁 (12/2, 그 전에는 「전체」 보기에서 상태 글 뒤에 적었다) */
 /** withRid: 그 프로젝트의 목록에 함께 보는 대화(scope.also)로 들어온 줄이면 「함께 봄」을 단다 (명세 59) */
 /** task: 이 대화가 맡은 작업 (명세 114, 프로젝트의 대화 목록): 상태를 아래 줄에, 「작업 열기 ›」를 오른쪽에 */
@@ -131,7 +134,7 @@ export function ChatLine({ c, on, onOpen, actions = false, pick, withRid, task }
         <span className={`label${editing ? ' hide' : ''}`}>{c.title}</span></span>
       <span className="ac-line-meta">
         {withRid && c.rid !== withRid && <><Tag dim data-ui="함께 봄 태그" title={t(`${projectName(c.rid, projects)}의 대화가 이 프로젝트를 함께 봅니다`, `A ${projectName(c.rid, projects)} conversation that also covers this project`)}>{t('함께 봄', 'Also here')}</Tag> </>}
-        {c.local && <><Tag className="ac-here" data-ui="이 컴퓨터 태그" title={t('서버가 아닌 이 컴퓨터에서 도는 대화', 'Runs on this computer, not on the server')}>{t(HERE.ko, HERE.En)}</Tag> </>}{!isClaude(c.agent) && <><AgentChip agent={c.agent} /> · </>}{said && `${said} · `}{c.machine ?? stateName(c)}
+        {c.local && <><Tag className="ac-here" data-ui="이 컴퓨터 태그" title={t('서버가 아닌 이 컴퓨터에서 도는 대화', 'Runs on this computer, not on the server')}>{t(HERE.ko, HERE.En)}</Tag> </>}{!isClaude(c.agent) && <><AgentChip agent={c.agent} /> · </>}{said && `${said} · `}{c.machine ?? stateName(c)}{c.archiveLater && ` · ${ARCHIVE_LATER()}`}
         {(c.added > 0 || c.removed > 0) && <> · <Delta added={c.added} removed={c.removed} /></>}
         {` · ${relativeTime(Date.parse(c.updated))}`}
         {task && <> · {t('작업', 'Task')} <StatusDot s={task.dot} name={task.text} /> {task.text}</>}
@@ -188,20 +191,28 @@ export function useChatActions(id: string) {
 export function useBulkChats() {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
-  const run = async (ids: string[], one: (id: string) => Promise<unknown>, done: string) => {
+  const run = async (ids: string[], one: (id: string) => Promise<unknown>, done: () => string) => {
     setBusy(true)
-    try { for (const id of ids) await one(id); flash(done) } catch (e) { flash(errorOf(e)) } finally { setBusy(false); void client.invalidateQueries({ queryKey: qk.agentChats }) }
+    try { for (const id of ids) await one(id); flash(done()) } catch (e) { flash(errorOf(e)) } finally { setBusy(false); void client.invalidateQueries({ queryKey: qk.agentChats }) }
   }
-  const archive = (ids: string[], v: boolean) => run(ids, (id) => agentChatsApi.archive(id, v), v ? t(`${ids.length}개를 보관함에 넣었습니다`, `Archived ${ids.length}`) : t(`${ids.length}개를 보관함에서 꺼냈습니다`, `Unarchived ${ids.length}`))
+  /** 보관: 일하는 중인 대화는 멈추지 않고 끝나면 보관하게 표시한다 (할 일 101) */
+  const archive = async (ids: string[]) => {
+    let later = 0
+    await run(ids, async (id) => { if (!(await agentChatsApi.archiveWhenDone(id, true)).archived) later++ }, () => {
+      const now = ids.length - later
+      return [now && t(`${now}개를 보관함에 넣었습니다`, `Archived ${now}`), later && t(`일하는 중인 ${later}개는 끝나면 보관합니다`, `${later} still working will be archived when done`)].filter(Boolean).join(' · ')
+    })
+  }
+  const restore = (ids: string[]) => run(ids, (id) => agentChatsApi.archive(id, false), () => t(`${ids.length}개를 보관함에서 꺼냈습니다`, `Unarchived ${ids.length}`))
   /** 지우기 전에 한 번 묻는다: 지울 대화의 이름 목록 · 「대화 기록만 지웁니다.」 · 빨간 「n개 지우기」 (12/16 사용자 결정) */
   const remove = async (chats: Pick<ChatRow, 'id' | 'title' | 'updated'>[]): Promise<boolean> => {
     const n = chats.length
     if (!n || !await askConfirm({ title: t(`보관한 대화 ${n}개를 지울까요?`, `Delete ${n} archived conversations?`), items: chats.map((c) => ({ label: c.title, meta: t(`마지막 ${dayLabel(c.updated)}`, `Last ${dayLabel(c.updated)}`) })),
       ...DELETE_WORDS(), ok: t(`${n}개 삭제`, `Delete ${n}`), danger: true })) return false
-    await run(chats.map((c) => c.id), (id) => agentChatsApi.remove(id), t(`${n}개를 지웠습니다`, `Deleted ${n}`))
+    await run(chats.map((c) => c.id), (id) => agentChatsApi.remove(id), () => t(`${n}개를 지웠습니다`, `Deleted ${n}`))
     return true
   }
-  return { busy, archive, remove }
+  return { busy, archive, restore, remove }
 }
 
 /** 레일 배지: 답을 기다리는 대화 수 (사용자 차례) */

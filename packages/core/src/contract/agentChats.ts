@@ -110,7 +110,8 @@ export const MockupState = z.object({ state: z.enum(['wait', 'answered', 'sent',
 export const UnqueueBody = z.object({ index: z.number().int().min(0) }).strict()
 /** POST /agent-chats/:id/unqueue: 뺀 지시의 그림도 돌려준다 (입력란에서 고쳐 다시 보내게) */
 export const Unqueued = z.object({ chat: Chat, images: z.array(ImageIn).optional() }).strict()
-export const ArchiveBody = z.object({ archived: z.boolean() }).strict()
+/** whenDone: 일하는 중이면 멈추지 않고, 일이 끝나면 보관하게 표시한다(archived: true) · 그 표시를 지운다(false) */
+export const ArchiveBody = z.object({ archived: z.boolean(), whenDone: z.boolean().optional() }).strict()
 /** POST /agent-chats/:id/main: 프로젝트의 주 대화로 정하거나 푼다 */
 export const MainBody = z.object({ main: z.boolean() }).strict()
 /** POST /agent-chats/:id/note-tools: 「노트 쓰기 허용」을 켜고 끈다 (사용자만, 다음 차례부터, 명세 112) */

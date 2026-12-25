@@ -4,7 +4,7 @@
 // 예전(10/28–12/15)에는 사이드바 안에서 고르고(⋯ 「여러 개 보관」), 보관함도 사이드바 맨 아래 아이콘으로 열었다
 import { Fragment, useEffect, useState } from 'react'
 import { CENTRAL_RID, type ChatRow } from './api'
-import { ChatLine, isLive, useBulkChats, useChatList, useProjects } from './AgentChats'
+import { ChatLine, useBulkChats, useChatList, useProjects } from './AgentChats'
 import { GroupPick } from './AgentGroupPick'
 import { ALL, ARCHIVE_KEY, CHATS_PAGE, STATE_GROUP, STATES, stateOf, targetName, useChatTarget } from './agentChatGroups'
 import { plural, t } from './i18n'
@@ -100,8 +100,7 @@ function ChatsPane({ rid }: { rid?: string }) {
   const cannot = (c: ChatRow): string | undefined => c.machine ? t('다른 컴퓨터의 대화는 그 컴퓨터에서 고칩니다', 'Change it on the computer where it ran')
     : c.rid === CENTRAL_RID ? t('옛 중앙 대화는 꺼내지 않습니다. 지우려면 그 대화의 ⋯에서', 'An earlier Central is not restored. Delete it from its ⋯ menu')
       // 주 대화 (12/15): 보관하면 다음에 프로젝트를 열 때 다시 만들어진다. 새로 시작은 그 대화의 ⋯에서
-      : !archive && c.main ? t('주 대화는 고르지 않습니다. 새로 시작은 그 대화의 ⋯에서', 'The main conversation is not picked here. Start it fresh from its ⋯ menu')
-        : !archive && isLive(c.state) ? t('도는 대화는 멈춘 뒤 보관합니다', 'Stop it before archiving') : undefined
+      : !archive && c.main ? t('주 대화는 고르지 않습니다. 새로 시작은 그 대화의 ⋯에서', 'The main conversation is not picked here. Start it fresh from its ⋯ menu') : undefined
   const pickable = shown.filter((c) => !cannot(c))
   const pickOf = (c: ChatRow) => picked ? {
     on: picked.includes(c.id), disabled: cannot(c),
@@ -166,9 +165,9 @@ function ChatsPane({ rid }: { rid?: string }) {
           : <>{archive ? t('보관함', 'Archive') : t('에이전트 대화', 'Agent conversations')} <span className="acp-n">{archive ? archivedN : liveN}</span></>}>
           {picked ? <>
             {archive ? <>
-              <IconButton sm data-ui="선택 복원" data-tip={t('복원', 'Restore')} aria-label={t('복원', 'Restore')} disabled={!picked.length || bulk.busy} onClick={() => void bulk.archive(picked, false).then(stopPicking)}>{Icon.revert}</IconButton>
+              <IconButton sm data-ui="선택 복원" data-tip={t('복원', 'Restore')} aria-label={t('복원', 'Restore')} disabled={!picked.length || bulk.busy} onClick={() => void bulk.restore(picked).then(stopPicking)}>{Icon.revert}</IconButton>
               <IconButton sm data-ui="대화 지우기" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={!picked.length || bulk.busy} onClick={() => void bulk.remove(pickedRows).then((ok) => { if (ok) stopPicking() })}>{Icon.trash}</IconButton>
-            </> : <IconButton sm data-ui="선택 보관" data-tip={t('보관', 'Archive')} aria-label={t('보관', 'Archive')} disabled={!picked.length || bulk.busy} onClick={() => void bulk.archive(picked, true).then(stopPicking)}>{Icon.archive}</IconButton>}
+            </> : <IconButton sm data-ui="선택 보관" data-tip={t('보관', 'Archive')} aria-label={t('보관', 'Archive')} disabled={!picked.length || bulk.busy} onClick={() => void bulk.archive(picked).then(stopPicking)}>{Icon.archive}</IconButton>}
             <IconButton sm className="tip-end" data-ui="선택 취소" data-tip={t('선택 취소', 'Cancel selection')} aria-label={t('선택 취소', 'Cancel selection')} onClick={stopPicking}>{Icon.x}</IconButton>
           </> : <>
             {!rid && <MoreMenu small icon={Icon.filter} tip={t('필터 — 대상', 'Filter: place')} ui="대화 필터" on={at !== ALL} items={targetItems} />}

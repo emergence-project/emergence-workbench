@@ -470,7 +470,7 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
 /** 에이전트 칸 목록 아래의 「보관한 대화」 (명세 59): 처음은 접고, 펼치면 줄을 눌러 열고 「복원」으로 목록에 돌려놓는다 (보관함 화면과 같은 말) */
 function ArchivedChats({ list, rid, onOpen }: { list: ChatRow[]; rid: string; onOpen(id: string): void }) {
   const [open, setOpen] = useState(false)
-  const { busy, archive } = useBulkChats()
+  const { busy, restore } = useBulkChats()
   if (!list.length) return null
   return (
     <div className="ac-archived" data-ui="보관한 대화">
@@ -479,7 +479,7 @@ function ArchivedChats({ list, rid, onOpen }: { list: ChatRow[]; rid: string; on
         <div key={c.id} className="ac-line-wrap">
           <ChatLine c={c} on={false} withRid={rid} onOpen={() => onOpen(c.id)} />
           <span className="ac-line-actions hover-actions" data-ui="보관한 대화 복원">
-            <Button sm disabled={busy} onClick={() => void archive([c.id], false)}>{t('복원', 'Restore')}</Button>
+            <Button sm disabled={busy} onClick={() => void restore([c.id])}>{t('복원', 'Restore')}</Button>
           </span>
         </div>
       ))}</div>}

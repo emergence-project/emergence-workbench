@@ -109,6 +109,8 @@ export const agentChatsApi = {
   freshMain: (id: string, text: string) => req(`${base}/${enc(id)}/main-fresh`, send('POST', { text })).then(one),
   /** 프로젝트의 주 대화로 정하거나 푼다 */
   archive: (id: string, archived: boolean) => req(`${base}/${enc(id)}/archive`, send('POST', { archived })).then(one),
+  /** 끝나면 보관 (일하는 중이 아니면 바로 보관) · 그 표시 지우기 */
+  archiveWhenDone: (id: string, on: boolean) => req(`${base}/${enc(id)}/archive`, send('POST', { archived: on, whenDone: true })).then(one),
   stop: (id: string) => req(`${base}/${enc(id)}/stop`, send('POST', {})).then(one),
   /** 백그라운드 일 하나만 멈추기 (작업 현황 「백그라운드」 줄의 ×) */
   stopJob: (id: string, job: string) => req(`${base}/${enc(id)}/jobs/${enc(job)}/stop`, send('POST', {})).then(one),
