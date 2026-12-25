@@ -67,7 +67,8 @@ function deleteTargets(cmd: string): string[] | undefined {
     let ended = false
     const files: string[] = []
     for (const a of w.slice(skip)) {
-      if (!ended && a === '--') { ended = true; continue }
+      // 맥의 rm 은 첫 파일 뒤의 -- 도 파일 이름으로 읽는다 (12/25 재검토)
+      if (!ended && a === '--') { if (files.length) return undefined; ended = true; continue }
       if (!ended && a.startsWith('-')) {
         // 맥의 rm 은 첫 파일 뒤의 -v 도 파일 이름으로 읽는다 (12/23 재검토)
         if (files.length) return undefined

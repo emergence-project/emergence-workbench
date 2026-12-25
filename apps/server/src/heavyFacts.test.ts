@@ -27,7 +27,7 @@ describe('heavyFacts: 무거운 카드가 지울 것을 사실로 (12/25 할 일
   it('확실하지 않으면 빈 목록 (카드는 명령만 보이고 문장을 받는다)', () => {
     for (const cmd of ['rm x.py', 'rm $X', 'rm *.py', 'cd old && rm a.txt', 'rm "x.py"', `rm ${repo}/../y`, `rm ${repo}/.git/config`, `rm -rf ${repo}/.GIT`,
       `ls && rm ${repo}/x.py`, 'rm /etc/hosts', `rmdir -p ${repo}/old/sub`, `cd ${repo} && git rm -r x.py :/`, `cd ${repo} && rm x.py =ls`,
-      `cd ${repo} && rm x.py missing`, `cd ${repo} && rm x.py\u3000plain.md`, `cd ${repo} && rm x.py\u00a0plain.md`, `cd ${repo} && rm x.py\rplain.md`, `cd ${repo} && rm -rf old/`])
+      `cd ${repo} && rm x.py missing`, `cd ${repo} && rm x.py\u3000plain.md`, `cd ${repo} && rm x.py\u00a0plain.md`, `cd ${repo} && rm x.py\rplain.md`, `cd ${repo} && rm -rf old/`, `cd ${repo} && rm x.py -- plain.md`])
       expect(heavyFacts(cmd, repo), cmd).toEqual([])
   })
   it('버튼 한 번으로 허락하므로 링크 · 저장소 밖으로 이어진 폴더 · 20개 넘는 목록은 읽지 않는다 (12/25)', () => {

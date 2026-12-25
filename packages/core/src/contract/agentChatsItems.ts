@@ -185,7 +185,7 @@ export const ChatItem = z.discriminatedUnion('kind', [
   // restored = 앱이 다시 켜진 뒤에도 남은 카드(at = 다시 켜진 때), since = 물은 뒤 바뀐 것 (11/28, agentAskRestore.ts), sub = 하위 에이전트가 물음, call = 물은 호출의 id (단계 줄의 call, 11/30)
   // replaced = 더 뒤의 계획 카드가 대신해 답 없이 닫힌 계획 카드(expired와 함께, 계획 카드는 하나만 답할 수 있다, 11/30)
   // left = 사용자를 기다리지 않고 남겨 둔 카드(expired와 함께): 한도 때문에 다른 에이전트가 잇는 동안 물은 것이고, 앞 에이전트가 돌아와 잇는다 (명세 137, agentHandOver.ts)
-  // targets = 무거운 카드가 지울 것을 사실로 (heavyFacts.ts, 12/25 할 일 99: 파일 이름 · 경로 · 폴더의 파일 수 · 노트 제목. 보이기만 하고 칠 문장과 판정에는 쓰지 않는다)
+  // targets = 무거운 카드가 지울 것을 사실로 (heavyFacts.ts, 12/25 할 일 99: 파일 이름 · 경로 · 폴더의 파일 수 · 노트 제목. 서버가 지울 것을 빠짐없이 읽었을 때만 있고, 있으면 문장 대신 「n개 삭제」 버튼 한 번으로 허락한다, 12/25 사용자 결정. 클라이언트는 쓰지 못한다)
   // told = 에이전트가 적은 명령 설명 (Bash 의 description, 참고로만 보인다)
   // heavy = 되돌릴 수 없는 일이라 문장을 쳐서 허락하는 카드의 대상(12/9, 할 일 31, ask-heavy.ts · 서버 critical.ts heavyOf), typed = 사용자가 친 그 문장(허락 줄에 남는다)
   // mockup이 있으면 시안 카드 (mockup_ask, 11/30 사용자 결정): 사용자만 답하고(중앙의 chat_answer는 거절), choice = 고른 안의 번호(0부터, 허락일 때), answeredAt = 답한 때, delivered = 그 답이 에이전트에게 갔음(도구의 답이나 새 말로, 꼭 한 번)
