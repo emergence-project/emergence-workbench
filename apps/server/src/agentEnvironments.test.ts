@@ -83,6 +83,15 @@ const skillsShown = (e: AgentEnvironment) => [...e.skills.user, ...e.skills.repo
 const system = (e: AgentEnvironment) => e.texts.find((x) => x.at === 'system')!.text
 
 describe('화면의 글 = 대화가 받은 글 (C6)', () => {
+  it('Lean을 쓰는 저장소: 링크 안내까지 같다 (명세 136)', async () => {
+    const file = path.join(repo, 'lean-toolchain')
+    fs.writeFileSync(file, 'x')
+    try {
+      const { input } = await open('/api/agent-chats', { rid: 'sample-research', title: 'T', text: 'x' })
+      expect(input.brief.includes('$RW_LEAN_DIR')).toBe(sandboxReady().ready) // 격리가 뜨는 컴퓨터에서만 붙는다
+      expect(system(await shown('project', 'sample-research'))).toBe(input.brief)
+    } finally { fs.rmSync(file) }
+  })
   it.each([['sample-research'], ['_library']])('프로젝트와 라이브러리: %s', async (rid) => {
     const e = await shown('project', rid)
     const { input } = await open('/api/agent-chats', { rid, title: 'T', text: 'x' })
