@@ -71,10 +71,18 @@ function noteTitle(file: string): string | undefined {
   return h ? h[1]!.trim().slice(0, 300) : undefined
 }
 
-/** 무거운 카드에 덧붙여 보일 것: 지울 것의 사실과 에이전트가 적은 명령 설명 (Claude Bash 의 description). 없으면 빈 객체 */
+/**
+ * 에이전트가 적은 명령 설명 (Claude Bash 의 description): 모든 허락 카드가 「에이전트의 설명」으로 보인다 (12/23 시안 permit-one-press).
+ * Bash 만: 다른 도구(보내는 MCP 등)의 description 칸은 보낼 글이지 명령 설명이 아니다. 없으면 빈 객체
+ */
+export function toldOf(tool: string, input: Record<string, unknown>): { told?: string } {
+  const told = tool === 'Bash' && typeof input.description === 'string' ? input.description.trim().slice(0, 400) : ''
+  return told ? { told } : {}
+}
+
+/** 무거운 카드에 덧붙여 보일 것: 지울 것의 사실과 에이전트가 적은 명령 설명. 없으면 빈 객체 */
 export function heavyShown(tool: string, input: Record<string, unknown>, repo: string): { targets?: AskTarget[]; told?: string } {
   // Bash 만: 다른 도구(보내는 MCP 등)의 command 칸은 셸 명령이 아니다 (12/25 검토 5)
   const targets = tool === 'Bash' && typeof input.command === 'string' ? heavyFacts(input.command, repo) : []
-  const told = typeof input.description === 'string' ? input.description.trim().slice(0, 400) : ''
-  return { ...(targets.length && { targets }), ...(told && { told }) }
+  return { ...(targets.length && { targets }), ...toldOf(tool, input) }
 }

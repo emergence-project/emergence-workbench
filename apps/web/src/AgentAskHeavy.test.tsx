@@ -69,3 +69,40 @@ describe('허락 카드의 이유 줄', () => {
     expect(draw({ ...unread, answer: 'allow' })).not.toContain('묻는 까닭')
   })
 })
+
+describe('에이전트의 설명 (12/23 시안 permit-one-press)', () => {
+  const long = 'L=/tmp/x; mkdir -p $L\nr(){ "$@" > $L/out 2>&1; }\nr pnpm test\nr pnpm lint\nsort $L/out | head'
+  const unread: Ask = { kind: 'ask', at, id: 'd', tool: 'Bash', summary: long, does: 'run', once: true, critical: 'outside', told: '시험과 검사를 한꺼번에 돌린다' }
+  it('설명이 있으면 설명 · 묻는 까닭 순서로 보이고, 명령은 「명령 전문 보기 · n줄」로 접혀 있다', () => {
+    const html = draw(unread)
+    expect(html).toContain('에이전트의 설명')
+    expect(html.indexOf('시험과 검사를 한꺼번에 돌린다')).toBeLessThan(html.indexOf('묻는 까닭'))
+    expect(html).toContain('실행 명령 전문 보기 · 5줄') // 하는 일 이름은 단추 말에 남는다
+    expect(html).not.toContain('mkdir -p')
+    expect(html).toContain('data-ui="허락 버튼"')
+  })
+  it('설명이 없으면 지금처럼 명령이 바로 보인다', () => {
+    const html = draw({ ...unread, told: undefined })
+    expect(html).not.toContain('에이전트의 설명')
+    expect(html).toContain('mkdir -p')
+    expect(html).not.toContain('명령 전문 보기 ·')
+  })
+  it('가벼운 카드에도 설명이 보인다', () => {
+    const html = draw({ kind: 'ask', at, id: 'l', tool: 'Bash', summary: 'ls notes', does: 'run', told: '노트 목록 보기' })
+    expect(html).toContain('노트 목록 보기')
+    expect(html).toContain('명령 전문 보기 · 1줄')
+    expect(html).not.toContain('>ls notes<')
+  })
+  it('삭제 상자는 접지 않는다: 지울 것이 늘 보이고, 명령만 접힌다', () => {
+    const html = draw({ ...heavy, targets: [{ path: 'notes/a.md', title: '옛 초안' }], told: '옛 초안 지우기' })
+    expect(html).toContain('data-ui="지울 것"')
+    expect(html).toContain('notes/a.md')
+    expect(html.indexOf('옛 초안 지우기')).toBeLessThan(html.indexOf('data-ui="지울 것"'))
+    expect(html).toContain('명령 전문 보기 · 1줄')
+    expect(html).not.toContain('>rm notes/a.md<')
+    expect(html).toContain('data-ui="삭제 허락 버튼"')
+  })
+  it('답한 카드에는 설명 상자가 없다', () => {
+    expect(draw({ ...unread, answer: 'allow' })).not.toContain('에이전트의 설명')
+  })
+})

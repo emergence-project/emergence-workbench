@@ -547,6 +547,10 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-ask-sum.one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kcard-top > .ac-ask-sum.one { padding: 0; background: none; } /* 접힌 한 줄의 명령: 덧붙임 자리라 상자 없이 */
 .ac-ask-more { align-self: flex-start; }
+/* 에이전트의 설명 상자 (12/23 시안 permit-one-press): 설명 한 문장 · 묻는 까닭 · 접힌 명령을 한 상자에 */
+.ac-told { font-size: var(--fs-sm); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.ac-well .ac-told ~ * { margin-top: var(--sp-1); }
+.ac-well .ac-told ~ .ac-ask-more { display: block; }
 /* 흐름 속 그 자리: 한 줄 */
 .ac-ask-spot { list-style: none; font-size: var(--fs-xs); color: var(--text-2); }
 
