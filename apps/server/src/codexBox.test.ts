@@ -29,12 +29,14 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
   })
   afterAll(() => { vi.restoreAllMocks(); fs.rmSync(tmp, { recursive: true, force: true }) })
 
-  const profileOf = (o: { codexHome?: string; write?: string[]; readOnly?: boolean; app?: boolean; sites?: OpenNet['sites']; cwd?: string; kept?: string[] } = {}): CodexProfile => {
+  /** 격리는 맥에서만 선다. 옮기는 것만 보는 시험은 다른 컴퓨터(CI)에서도 맥처럼 돌린다 */
+  const onMac = <T,>(f: () => T): T => { const was = Object.getOwnPropertyDescriptor(process, 'platform')!; Object.defineProperty(process, 'platform', { ...was, value: 'darwin' }); try { return f() } finally { Object.defineProperty(process, 'platform', was) } }
+  const profileOf = (o: { codexHome?: string; write?: string[]; readOnly?: boolean; app?: boolean; sites?: OpenNet['sites']; cwd?: string; kept?: string[] } = {}): CodexProfile => onMac(() => {
     const cwd = o.cwd ?? proj, readOnly = !!o.readOnly, temp = mk(home, 'temp')
     const wall = wallFor({ cwd, configDir: cfg, folders: { read: [read], write: o.write ?? [], files: [], roots: [cwd] }, tools: [], readOnly, gits: [], temp, home })!
     const plan = sandboxFor({ cwd, configDir: cfg, readOnly, readable: [], app: false, central: false, home, env: {}, wall })!
     return codexProfile(plan, wall, { cwd, readOnly, app: !!o.app, sites: o.sites ?? [], ...(o.codexHome && { codexHome: o.codexHome }), ...(o.kept && { kept: o.kept }) })!
-  }
+  })
 
   it('작업 폴더는 쓰고, 읽는 폴더는 읽기만, 홈의 나머지와 앱 설정은 닫는다', () => {
     const f = profileOf({ write: [side] }).filesystem, a = (p: string) => accessAt(f, p)
@@ -189,7 +191,7 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
       expect([v.refused('approval policy: rejected'), v.refused(out('echo denied')), v.refused(undefined)]).toEqual([true, false, false])
       expect(v.short('a'.repeat(5000) + 'END')).toMatch(/^a+ … a+END$/)
     })
-    it('시험하지 않은 버전 · 폴더를 모르는 대화는 전의 길로 연다', async () => {
+    it.runIf(process.platform === 'darwin')('시험하지 않은 버전 · 폴더를 모르는 대화는 전의 길로 연다', async () => {
       const bin = fake('old', 'exit 0'), input = { cwd: proj, extraDirs: [], write: 'notes' as const, mode: 'ask' as const, chat: 'c', folders: { read: [], write: [], files: [] } }
       expect(await codexBoxFor(input, cfg, bin, { ...process.env, FAKE_VERSION: 'codex-cli 0.171.0' })).toEqual({ why: 'version' })
       expect(await codexBoxFor({ ...input, folders: undefined }, cfg, bin, process.env)).toEqual({})
@@ -276,6 +278,7 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
   })
 
   describe('commit_files', () => {
+    const named = (repo: string) => { for (const [k, v] of [['user.name', 't'], ['user.email', 't@example.com']]) execFileSync('git', ['-C', repo, 'config', k!, v!]) } // 커밋하는 사람이 정해지지 않은 컴퓨터(CI)에서도 돈다
     const canBox = process.platform !== 'darwin' || process.env.SANDBOX_RUNTIME === '1' || (() => { try { execFileSync('/usr/bin/sandbox-exec', ['-p', '(version 1)(allow default)', '/usr/bin/true'], { stdio: 'ignore' }); return true } catch { return false } })()
     it('저장소 안의 경로만 받고 .git · workbench/는 거절한다', async () => {
       for (const f of ['/etc/x', '../x', 'a/../../x', '.git/config', 'a/.GIT/x', 'workbench/x', 'Workbench/x', 'a/../workbench/x', '.', '..']) expect(commitable(proj, f), f).toBe(false)
@@ -285,7 +288,7 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
     const open = { closed: [], opened: [] }
     it.runIf(canBox)('폴더 · 없는 파일 · 다른 대화가 고치는 파일은 거절하고, 지운 파일은 받는다', async () => {
       const repo = mk(home, 'commit2'), g = (...a: string[]) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8' }).trim()
-      g('init', '-q'); mk(repo, 'd')
+      g('init', '-q'); named(repo); mk(repo, 'd')
       for (const f of ['a', 'd/x']) fs.writeFileSync(path.join(repo, f), f)
       const no = (f: string[], held?: (x: string) => string | undefined) => expect(commitInBox(repo, cfg, f, 'm', open, held), f.join()).rejects
       await no(['a', 'd']).toThrow(': d'); await no(['d/']).toThrow('d/'); await no(['none']).toThrow('none')
@@ -304,7 +307,7 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
     })
     it.runIf(canBox)('고른 파일만 커밋하고 훅은 돌리지 않는다', async () => {
       const repo = mk(home, 'commit'), g = (...a: string[]) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8' }).trim()
-      g('init', '-q')
+      g('init', '-q'); named(repo)
       for (const f of ['a', 'b', '*']) fs.writeFileSync(path.join(repo, f), f)
       fs.mkdirSync(path.join(repo, '.git/hooks'), { recursive: true })
       fs.writeFileSync(path.join(repo, '.git/hooks/pre-commit'), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
@@ -315,7 +318,7 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
     })
     it.runIf(canBox)('커밋이 실패하면 앱이 올린 것만 되돌리고, 전부터 올라 있던 것은 그대로 둔다', async () => {
       const repo = mk(home, 'commit3'), g = (...a: string[]) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8' }).trim(), put = (f: string, s: string) => fs.writeFileSync(path.join(repo, f), s)
-      g('init', '-q'); mk(repo, 'sub')
+      g('init', '-q'); named(repo); mk(repo, 'sub')
       for (const f of ['sub/a', 'sub/b', 'sub/c', 'sub/d']) put(f, '1')
       await commitInBox(repo, cfg, ['sub/a', 'sub/b', 'sub/c'], 'one', open)
       put('sub/b', '2'); put('sub/c', '2'); g('add', 'sub/b', 'sub/c'); for (const f of ['sub/a', 'sub/b']) put(f, '3')
