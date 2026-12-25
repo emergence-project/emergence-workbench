@@ -61,10 +61,12 @@ code:
 - **글 한 장**은 「내가 읽을 것」과 「에이전트가 읽을 것」으로 나눠 접고 폅니다. 정보 패널은 상태 · 영역 · 상위 목표 · 맡은 에이전트와 파일 · 고친 때를 보입니다.
 - **승인한 명세**는 제목 아래, 「내가 읽을 것」 위에 구현의 진행을 보입니다.
   - 「진행」은 단위(PR)마다 기다림 · 구현 중 · 내 답을 기다림 · 합침을 보이고, 제목 옆에 `1/6`처럼 합친 수를 적습니다. 수는 PR에서 세고 글에 적지 않습니다. 명세 목록과 문서 홈에는 보이지 않습니다.
-  - 맡은 브랜치가 승인한 칸이나 이미 있던 물음 · 판단을 바꾸면, 합치기 전에도 「진행」 옆에 PR 번호와 바뀐 칸의 이름을 보입니다.
-  - 합친 PR이 단위를 적지 않았으면 어느 단위인지 짐작하지 않고 그렇다고 알립니다.
+  - 맡은 브랜치가 승인한 칸이나 이미 있던 물음 · 판단을 바꾸면, 합치기 전에도 「진행」 옆에 PR 번호와 바뀐 칸의 이름을 보입니다. 브랜치가 갈라진 때의 글을 읽지 못하면 「견주지 못함」으로 보입니다.
+  - 합친 PR은 제목이 그 명세를 말하거나, 그 명세 파일을 고쳤거나, 명세의 단위 줄에 번호가 적혀 있을 때 셉니다. 커밋의 본문만으로는 세지 않습니다. 그 명세를 말하지 않고 다른 명세를 새로 더한 PR도 세지 않습니다.
+  - 열린 PR이나 합친 PR이 단위를 적지 않았으면 어느 단위인지 짐작하지 않고 그렇다고 알립니다.
+  - 단위를 말하지 않은 물음에 답하지 않았으면 「내 답을 기다림」을 「진행」 제목 옆에 한 번만 보입니다.
   - 명세가 다른 글과 부딪히면 에이전트가 앱 문서를 근거로 정하고 그 명세의 「판단」 칸에 적습니다. 화면은 「에이전트가 정한 것」으로 부딪힌 것 · 판단 · 근거 글의 링크를 보입니다. 링크가 없으면 없다고 적습니다.
-  - 「다르게 정하기」로 바꾸면 사용자의 말이 그 판단 아래에 적히고, 맡은 대화가 한 번 받습니다. 맡은 앱 안 대화가 없으면 알림은 가지 않습니다. 아직 합치지 않은 판단은 그 대화에서 말합니다. 화면에서 정한 기록이 없는 「바꿈」 줄은 사용자의 말로 보이지 않고 기록이 없다고 적습니다.
+  - 「다르게 정하기」로 바꾸면 사용자의 말이 그 판단 아래에 적히고, 맡은 대화가 한 번 받습니다. 맡은 앱 안 대화가 없으면 알림은 가지 않습니다. 아직 합치지 않은 판단은 그 대화에서 말합니다. 화면에서 정한 기록이 없는 「바꿈」 줄은 사용자의 말로 보이지 않고 기록이 없다고 적습니다. 기록은 사용자가 화면에서 저장한 때만 만듭니다. 에이전트가 낸 글이 「바꿈」 줄을 더하거나 옮기거나 지우면 승인되지 않습니다. 앱에서 정한 말이 나중에 글에서 빠지면 어느 판단인지 알립니다.
   - 에이전트가 정하지 못한 것은 「정할 것」으로 제목 바로 아래에 보입니다. 맡은 대화가 아직 합치지 않은 물음도 문서 홈과 개발 현황에 한 번 보입니다.
 - **고치기**는 글 머리의 연필로 합니다. 글마다 길이 셋 가운데 하나이고, 정보의 「내가 고칠 때」에 보입니다.
   - 직접: 목표와 결정 기록입니다. 노트와 같은 편집기가 읽던 자리에서 열립니다.
@@ -169,10 +171,12 @@ code:
 - **One document** splits into "For me to read" and "For agents to read", each of which folds. The info panel shows status, areas, goal, agent, file and last change.
 - **An approved spec** shows how its work is going under the title, above "For me to read".
   - Progress shows each unit (pull request) as waiting, in progress, waiting for your answer or merged, with the merged count beside the heading, such as `1/6`. The count comes from pull requests and is not written in the document. The spec list and Docs home do not show it.
-  - When the branch working on the spec changes an approved section, or a question or decision that was already there, the pull request number and the section names show beside Progress before it is merged.
-  - When a merged pull request does not name its unit, the app does not guess and says so.
+  - When the branch working on the spec changes an approved section, or a question or decision that was already there, the pull request number and the section names show beside Progress before it is merged. When the text the branch started from cannot be read, it shows as not compared.
+  - A merged pull request counts when its title names the spec, it changed the spec file, or a unit line in the spec has its number. The commit body alone does not count. A pull request that adds another spec without naming this one does not count either.
+  - When an open or merged pull request does not name its unit, the app does not guess and says so.
+  - When a question that names no unit has no answer yet, Waiting for your answer shows once, beside the Progress heading.
   - When a spec conflicts with another document, an agent decides from the app documents and writes it in the 판단 section of that spec. The screen shows what conflicted, the decision and links to the documents it rests on under Decided by agents. A missing link is shown as missing.
-  - Decide differently writes the user's words under that decision, and the conversation in charge gets them once. With no conversation in the app in charge, no one is told. A decision that is not merged yet is changed in its conversation. A 바꿈 line with no record from this screen is not shown as the user's words; the screen says there is no record.
+  - Decide differently writes the user's words under that decision, and the conversation in charge gets them once. With no conversation in the app in charge, no one is told. A decision that is not merged yet is changed in its conversation. A 바꿈 line with no record from this screen is not shown as the user's words; the screen says there is no record. A record is made only when the user saves on the screen. Text from an agent that adds, moves or removes a 바꿈 line cannot be approved. When words decided in the app later go missing from the document, the screen names the decision.
   - What agents could not decide shows as To decide right under the title. A question a conversation has not merged yet also shows once on Docs home and in Development status.
 - **Editing** starts from the pencil in the document header. Each document has one of three ways, shown in the info panel.
   - Direct: goals and decisions. The same editor as notes opens where the user was reading.
