@@ -124,7 +124,7 @@ async function* sampleApp(input: Parameters<AgentRunner>[0]): AsyncIterable<RunE
   yield { type: 'result', ok: true, cost: 0.61, seconds: 4, tokens: { in: 72_900, out: 3_100 }, context: { used: 44_800, window: 1_000_000, compactAt: 300_000 }, breakdown: sampleBreakdown(44_800) }
 }
 
-/** 예제 시안: 내보내기 메뉴가 머리줄 오른쪽 끝에 맞춰진 모습 (svg 한 장), 그리고 시안 카드(11/30)에서 견줄 안 B: 메뉴를 한 줄로 */
+/** 예제 시안: 내보내기 메뉴가 머리줄 오른쪽 끝에 맞춰진 모습 (svg 한 장), 그리고 시안 카드(11/30)에서 견줄 안 B: 메뉴를 한 줄로 · 안 C: 메뉴를 아래로 (12/25: 그림 셋이 카드에 다 보이는지 찍는다) */
 function sampleMockup(cwd: string) {
   const b = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240" viewBox="0 0 480 240" font-family="-apple-system,sans-serif" font-size="13">
 <rect width="480" height="240" fill="#fff"/><rect x="0" y="0" width="480" height="40" fill="#f4f4f3"/>
@@ -141,6 +141,8 @@ function sampleMockup(cwd: string) {
   fs.mkdirSync(path.join(cwd, 'mockups'), { recursive: true })
   fs.writeFileSync(path.join(cwd, 'mockups', 'export-menu.svg'), svg)
   fs.writeFileSync(path.join(cwd, 'mockups', 'export-menu-b.svg'), b)
+  // 안 C: 안 B의 메뉴 줄을 머리줄 아래 왼쪽으로
+  fs.writeFileSync(path.join(cwd, 'mockups', 'export-menu-c.svg'), b.replace('x="216" y="38"', 'x="16" y="48"').replace(/x="(232|292|390)" y="60"/g, (_, x: string) => `x="${Number(x) - 200}" y="70"`).replace(t('B: 메뉴를 한 줄로', 'B: the menu in one row'), t('C: 메뉴를 아래 왼쪽에', 'C: the menu below, on the left')))
 }
 
 /** 예제의 모델 목록 (맥의 Claude Code가 돌려주는 모양, 2026-10-22) */
