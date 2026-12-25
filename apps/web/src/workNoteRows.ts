@@ -15,7 +15,8 @@ export const WORK_STAGE: Record<WorkRow['stage'], { name: () => string; mark: Bo
 
 /** 아직 하는 작업과 끝난 작업 (끝난 것은 「완료한 요청 n ›」에 접는다) */
 export function workGroups(w: WorkBoard): { open: WorkRow[]; done: WorkRow[] } {
-  return { open: w.rows.filter((r) => r.stage !== 'done'), done: w.rows.filter((r) => r.stage === 'done') }
+  // 진행 중인 작업을 위로: 차례가 시작한 것 → 다음에 할 것으로 읽히게. 같은 단계 안에서는 사용자가 정한 차례 그대로다 (12/26)
+  return { open: [...w.rows.filter((r) => r.stage === 'doing'), ...w.rows.filter((r) => r.stage === 'todo')], done: w.rows.filter((r) => r.stage === 'done') }
 }
 
 /**
@@ -65,7 +66,8 @@ export function movedOrder(w: WorkBoard, from: string, to: string): string[] {
 }
 /** 한 칸 위 · 아래로 (끌 수 없는 화면과 키보드에서). 옮길 곳이 없으면 undefined */
 export function steppedOrder(w: WorkBoard, id: string, by: -1 | 1): string[] | undefined {
-  const ids = workGroups(w).open.map((r) => r.id), to = ids[ids.indexOf(id) + by]
+  // 같은 단계 안에서만: 시작 전 작업은 진행 중 작업 위로 가지 않는다
+  const open = workGroups(w).open, stage = open.find((r) => r.id === id)?.stage, ids = open.filter((r) => r.stage === stage).map((r) => r.id), to = ids[ids.indexOf(id) + by]
   return ids.includes(id) && to ? movedOrder(w, id, to) : undefined
 }
 

@@ -47,7 +47,7 @@ describe('작업 목록 절', () => {
     const rows = [row('w1'), row('w2', { stage: 'doing' }), row('w3'), row('w4', { stage: 'doing' }), row('w5'), row('w6', { stage: 'done' })]
     const { open } = workGroups(board({ rows }))
     const fold = workFold(open)
-    expect(fold.shown.map((r) => r.id)).toEqual(['w1', 'w2', 'w4'])
+    expect(fold.shown.map((r) => r.id)).toEqual(['w2', 'w4', 'w1'])
     expect(fold.rest.map((r) => r.id)).toEqual(['w3', 'w5'])
     const out = html(board({ rows }))
     expect(out.match(/data-ui="작업 설명 줄"/g)).toHaveLength(3)
@@ -122,9 +122,12 @@ describe('작업 목록 절', () => {
 
   it('차례: 아직 하는 작업 사이에서만 옮기고 끝난 작업은 뒤에 둔다', () => {
     const w = board({ rows: [row('w1'), row('w2', { stage: 'doing' }), row('w3'), row('w4', { stage: 'done' })] })
-    expect(movedOrder(w, 'w3', 'w1')).toEqual(['w3', 'w1', 'w2', 'w4'])
+    // 진행 중이 늘 위다. 위 · 아래로는 같은 단계 안에서만 (12/26)
+    expect(movedOrder(w, 'w3', 'w1')).toEqual(['w2', 'w3', 'w1', 'w4'])
     expect(movedOrder(w, 'w1', 'w3')).toEqual(['w2', 'w3', 'w1', 'w4'])
-    expect(steppedOrder(w, 'w2', -1)).toEqual(['w2', 'w1', 'w3', 'w4'])
+    expect(steppedOrder(w, 'w3', -1)).toEqual(['w2', 'w3', 'w1', 'w4'])
+    expect(steppedOrder(w, 'w2', -1)).toBeUndefined()
+    expect(steppedOrder(w, 'w2', 1)).toBeUndefined()
     expect(steppedOrder(w, 'w1', -1)).toBeUndefined()
     expect(steppedOrder(w, 'w3', 1)).toBeUndefined()
     expect(steppedOrder(w, 'w4', -1)).toBeUndefined()

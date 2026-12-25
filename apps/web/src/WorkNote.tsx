@@ -76,11 +76,12 @@ function WorkLine({ r, chat, onPick, move, readonly, step }: { r: WorkRow; chat:
       {...(move && { onDragOver: (e: React.DragEvent) => { if (move.from && move.from !== r.id) e.preventDefault() }, onDrop: (e: React.DragEvent) => { e.preventDefault(); move.drop(r.id) } })}>
       <div className="cb-row">
         <span className={`cb-mark ${stage.mark}`} role="img" aria-label={stage.name()} />
-        <button className="cb-title" data-ui="작업 설명 줄 펼치기" title={r.title} aria-expanded={open} onClick={() => setOpen(!open)}>{r.title}</button>
+        <button className="cb-title" data-ui="작업 설명 줄 펼치기" title={[r.title, r.brief].filter(Boolean).join('\n')} aria-expanded={open} onClick={() => setOpen(!open)}>{r.title}</button>
         <span className={stale ? 'cb-stage stale' : 'cb-stage'} title={stale}>{stage.name()}{stale ? t(' · 반영 전', ' · not reflected') : ''}</span>
         {!readonly && <IconButton sm muted className="cb-ask-btn tip-end" data-ui="작업 현황 물어보기" data-tip={t('이 작업에 대해 물어보기', 'Ask about this work item')} aria-label={t(`물어보기: ${r.title}`, `Ask about ${r.title}`)}
           onClick={pick(() => { void sendToChat(chat, workAttach(r)) })}>{Icon.spark}</IconButton>}
-        {r.brief && <span className="cb-brief">{r.brief}</span>}
+        {/* 접힌 줄의 설명은 하나만: 진행 중은 지금 하는 일, 그 밖은 요청 (12/26) */}
+        {r.brief && (open || !r.now || r.stage === 'done') && <span className="cb-brief">{r.brief}</span>}
         {r.now && r.stage !== 'done' && <span className="cb-now">{r.now}</span>}
         {open && <Detail r={r} pick={pick} onPick={onPick} move={move} />}
       </div>

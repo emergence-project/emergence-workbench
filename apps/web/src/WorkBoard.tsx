@@ -70,7 +70,7 @@ function Row({ r, chat, onPick }: { r: BoardRow; chat: string; onPick?(): void }
       <div className="cb-row">
         <span className={`cb-mark ${r.mark}`} role="img" aria-label={r.stage} />
         {r.id
-          ? <button className="cb-title" data-ui="작업 현황 줄 열기" title={r.title} {...(!turn && { 'aria-expanded': open })} onClick={turn ? show : () => setOpen(!open)}>{r.title}</button>
+          ? <button className="cb-title" data-ui="작업 현황 줄 열기" title={[r.title, r.brief].filter(Boolean).join('\n')} {...(!turn && { 'aria-expanded': open })} onClick={turn ? show : () => setOpen(!open)}>{r.title}</button>
           : <span className="cb-title" title={r.title}>{r.title}</span>}
         {turn && !r.ask
           ? <span className="cb-stage turn"><TextButton inherit onClick={show}>{r.stage}</TextButton></span>
