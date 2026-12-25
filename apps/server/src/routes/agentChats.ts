@@ -178,7 +178,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     // 설정 › 앱이 정하는 값의 동시 실행 수 (12/2): 앱이 정한 상한(cap)보다 낮추기만
     get limit() { return liveCap() },
     ...(gauge && { room: (live: number, fresh: number) => { const m = gauge.current; return m ? chatRoom(live, fresh, m, cap).ok : live < CHAT_LIMIT } }),
-    project: (rid) => rid === C.CENTRAL_RID || rid === C.DEBATE_RID ? { repo: centralDir(), title: t('중앙', 'Central'), ...(ctx.opts.appRepo && { appRoot: ctx.opts.appRepo.root }) } : ((r) => ({ repo: repoPath(rid), title: rid === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : r?.title ?? rid, ...(r && { state: r.state }) }))(registry.list().find((r) => r.id === rid)),
+    project: (rid) => rid === C.CENTRAL_RID || rid === C.DEBATE_RID ? { repo: centralDir(), title: t('중앙', 'Central'), ...(ctx.opts.appRepo && { appRoot: ctx.opts.appRepo.root }) } : ((r) => ({ repo: repoPath(rid), title: rid === LIBRARY_RID ? t('지식 · 문헌 라이브러리', 'Knowledge · literature library') : r?.title ?? rid, ...(r && { state: r.state }) }))(registry.list().find((r) => r.id === rid)),
     readable: () => [...(registry.libraryPath ? [registry.libraryPath] : []), ...registry.list().map((r) => r.path)],
     lent: () => { const at = registry.list().map((r) => ({ rid: r.id, repo: r.path })); const all = [...at.map((x) => x.repo), ...(registry.libraryPath ? [registry.libraryPath] : [])]; return installedPlugins().flatMap((p) => p.lends?.(registry.configDir, at) ?? []).map((l) => ({ ...l, others: all.filter((r) => r !== l.repo) })) },
     extraDirs: () => (registry.libraryPath ? [registry.libraryPath] : []),

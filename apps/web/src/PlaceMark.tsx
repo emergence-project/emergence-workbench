@@ -10,7 +10,7 @@ import { Icon } from './icons'
  * 레일에 맞는 표시가 없는 곳(중앙 · 토론 · 앱 고치기)은 그리지 않는다(새 기호를 만들지 않는다). 대화 목록 줄은 아래 ChatMark(12/2)
  */
 export function placeName(rid: string, projects?: { id: string; title: string }[]): string {
-  return rid === LIBRARY_RID ? t('지식 라이브러리', 'Knowledge library') : projects?.find((p) => p.id === rid)?.title ?? rid
+  return rid === LIBRARY_RID ? t('지식 · 문헌 라이브러리', 'Knowledge · literature library') : projects?.find((p) => p.id === rid)?.title ?? rid
 }
 
 export function PlaceMark({ rid, projects, tip = true }: { rid: string; projects?: { id: string; title: string }[]; tip?: boolean }) {
