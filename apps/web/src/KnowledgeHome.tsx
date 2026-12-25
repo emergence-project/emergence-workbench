@@ -23,6 +23,7 @@ import { libraryDefs } from './libraryLayouts'
 import { inPeriod, ListWidget, periodNote, StatWidget, useFit, type StatRow } from './LibraryWidgets'
 import { subjectTree } from './knowledgeSubjects'
 import { Banner } from './parts/Banner'
+import { LibraryAgent } from './LibraryAgent'
 
 /**
  * 지식 첫 화면 (라이브러리 L1, 설계 결정 2026-10-06 "라이브러리 첫 화면" · "지식 점검 기준"). 12/6부터 위젯 격자(parts/WidgetGrid.tsx, 배치는 설정 ui.layouts.knowledge).
@@ -75,7 +76,7 @@ export function KnowledgeHome({ info, rightOpen = true, layout, onLayout, onChan
           <WidgetGrid defs={defs} layout={layout} onLayout={onLayout} ui="지식 첫 화면 위젯" />
         </div>
         {/* 오른쪽 사이드바: 제목줄 단추 · ⌥⌘\로 여닫는다 (시안 10/6) */}
-        {rightOpen && <InfoOrAgent ui="라이브러리 정보" onSaved={onSaved}>
+        {rightOpen && <InfoOrAgent ui="라이브러리 정보" onSaved={onSaved} agent={<LibraryAgent onSaved={onSaved} />}>
           <KnowledgeStorage info={info} total={brief?.total} />
         </InfoOrAgent>}
       </div>

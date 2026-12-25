@@ -38,6 +38,7 @@ import { setFeedbackNote } from './feedbackNote'
 import type { ProfilePatch } from './ProjectProfileFields'
 import { go, type Route } from './router'
 import { useProjectData } from './projectData'
+import { useLibraryMain } from './projectMain'
 import { batchInvalidation, fileNotice, invalidationKeys, qk, rareCall, slowInvalidationKeys } from './queries'
 import { recordWrites } from './useRecordActions'
 import { noteOfRoute, ResearchNav } from './Sidebar'
@@ -154,6 +155,7 @@ export function App() {
     homeTimer.current = window.setTimeout(() => setVersion((v) => v + 1), 400)
   }, [])
   const { library, libraryChanged, manuscripts, topics, notes, notesOf, notesChanged } = useProjectData(rid)
+  useLibraryMain(route.page, !!library?.path) // 지식 · 논문 화면을 열면 지식 주 대화를 만들어 둔다 (12/25, projectMain.ts)
   // 주제를 바꿔 옮겨 간 노트(10/13 주제 폴더)를 옛 경로로 연 탭·주소는 지금 경로로 바꾼다
   const routeFile = route.page === 'part' && route.rid === rid ? route.file : null
   useEffect(() => {

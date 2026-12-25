@@ -24,6 +24,7 @@ import { usePapers } from './projectQueries'
 import { libraryDefs } from './libraryLayouts'
 import { inPeriod, ListWidget, periodNote, StatWidget, useFit, type StatRow } from './LibraryWidgets'
 import { Banner } from './parts/Banner'
+import { LibraryAgent } from './LibraryAgent'
 
 /**
  * 논문 · 그림 첫 화면 (라이브러리 L2, 설계 결정 2026-10-06 "라이브러리 첫 화면"). 12/6부터 위젯 격자(parts/WidgetGrid.tsx, 배치는 설정 ui.layouts.papers · figures).
@@ -44,7 +45,7 @@ function Home({ ui, banners, grid, rightOpen, side, onSaved }: { ui: string; ban
           {grid}
         </div>
         {/* 오른쪽 사이드바: 제목줄 단추 · ⌥⌘\로 여닫는다 (지식과 같은 기억) */}
-        {rightOpen && <InfoOrAgent ui="라이브러리 정보" onSaved={onSaved}>{side}</InfoOrAgent>}
+        {rightOpen && <InfoOrAgent ui="라이브러리 정보" onSaved={onSaved} agent={<LibraryAgent onSaved={onSaved} />}>{side}</InfoOrAgent>}
       </div>
     </main>
   )
