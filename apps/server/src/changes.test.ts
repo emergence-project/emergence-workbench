@@ -152,4 +152,18 @@ describe('변경사항', () => {
     expect(await rows()).toEqual([['runs-a', 'edited'], ['runs-b', 'edited']])
     commit('실행 기록', 'Kim', at(20 * DAY))
   })
+
+  it('커밋하지 않은 이름 바꾸기는 파일 시각이 커밋보다 앞서도 새 이름 한 줄이고, 옛 이름으로 새로 만든 파일은 따로다', async () => {
+    const old = path.join(repo, '초안 가.md'), moved = path.join(repo, '초안 나.md')
+    fs.writeFileSync(old, '초안의 글이 여기에 있다\n')
+    commit('초안', 'Kim', at(3_600_000))
+    fs.utimesSync(old, new Date(Date.now() - 2 * DAY), new Date(Date.now() - 2 * DAY))
+    gitIn(['mv', '초안 가.md', '초안 나.md'])
+    const rows = async () => (await since(DAY)).filter((i) => i.id.startsWith('초안')).map((i) => [i.id, i.action, i.uncommitted]).sort()
+    expect(await rows()).toEqual([['초안 나.md', 'created', true]])
+    fs.writeFileSync(old, '전혀 다른 새 글\n')
+    expect(await rows()).toEqual([['초안 가.md', 'created', true], ['초안 나.md', 'created', true]])
+    fs.rmSync(old); fs.rmSync(moved)
+    commit('초안 지움', 'Kim', at(20 * DAY))
+  })
 })

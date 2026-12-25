@@ -91,8 +91,9 @@ async function uncommitted(repo: string, since: string, me: string, prefix: stri
     const from = renamed ? strip(parts[++i] ?? '', prefix) : undefined
     const status = xy === '??' ? 'A' : xy.includes('D') ? 'D' : renamed ? 'R' : xy.includes('A') ? 'A' : 'M'
     // 지운 파일은 시각이 없어 그 폴더의 시각을 쓴다
+    // 이름만 바꾸면 고친 시각(mtime)은 그대로라, 바꾼 때는 ctime으로 본다
     let ms: number
-    try { ms = fs.statSync(path.join(repo, status === 'D' ? path.dirname(file) : file)).mtimeMs } catch { continue }
+    try { const st = fs.statSync(path.join(repo, status === 'D' ? path.dirname(file) : file)); ms = renamed ? Math.max(st.mtimeMs, st.ctimeMs) : st.mtimeMs } catch { continue }
     if (ms <= Date.parse(since)) continue
     touches.push({ file, ...(from && { from }), status, author: me, at: new Date(ms).toISOString(), uncommitted: true })
   }
@@ -169,15 +170,19 @@ const actionOf = (kind: ChangeKind, all: Touch[]): ChangeAction => {
   return 'edited'
 }
 
-/** 이름을 바꾼 파일의 앞선 변경을 새 이름으로 모은다: 이제 없는 옛 이름이 「새로 만듦」 줄로 남지 않게. 바꾼 뒤 옛 이름으로 다시 만든 파일은 그대로 둔다 */
-function followRenames(touches: Touch[]): Touch[] {
-  const now = new Map<string, string>()
-  // 최근 것부터 본다 (같은 때면 git이 준 차례: 최근 것이 앞)
-  return [...touches].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).map((x) => {
-    const file = now.get(x.file) ?? x.file
-    if (x.from) { now.delete(x.file); now.set(x.from, file) }
+/**
+ * 이름을 바꾼 파일의 앞선 변경을 새 이름으로 모은다: 이제 없는 옛 이름이 「새로 만듦」 줄로 남지 않게. 바꾼 뒤 옛 이름으로 다시 만든 파일은 그대로 둔다.
+ * 최근 것이 앞에 온다. 커밋하지 않은 것(now)은 파일 시각과 관계없이 커밋보다 나중이고, 지금 있는 이름이라 저희끼리는 옮기지 않는다
+ */
+function followRenames(now: Touch[], commits: Touch[]): Touch[] {
+  // 같은 때면 git이 준 차례(최근 것이 앞)
+  const recent = (ts: Touch[]) => [...ts].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  const names = new Map(now.flatMap((x) => (x.from ? [[x.from, x.file] as const] : [])))
+  return [...recent(now), ...recent(commits).map((x) => {
+    const file = names.get(x.file) ?? x.file
+    if (x.from) { names.delete(x.file); names.set(x.from, file) }
     return file === x.file ? x : { ...x, file }
-  })
+  })]
 }
 
 export interface ChangesResult { machine: string; since: string; items: ChangeItem[]; noGit?: true }
@@ -189,7 +194,7 @@ export async function changesSince(wb: Workbench, since: string, me = machineNam
   let prefix: string
   // 저장소가 아니면 바뀐 것을 알 수 없다: 「변경사항이 없습니다」로 보이지 않게 따로 알린다
   try { prefix = await git(repo, ['rev-parse', '--show-prefix'], { timeout: GIT_TIMEOUT.read }) } catch { return { machine: me, since, items: [], noGit: true } }
-  const touches = followRenames([...await uncommitted(repo, since, me, prefix), ...await committed(repo, since, prefix)])
+  const touches = followRenames(await uncommitted(repo, since, me, prefix), await committed(repo, since, prefix))
   const groups = new Map<string, { kind: ChangeKind; id: string; ts: Touch[] }>()
   for (const x of touches) {
     const c = classify(x.file, wbRel)
