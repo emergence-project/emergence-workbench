@@ -12,7 +12,7 @@ export function registerEnvAsk(server: McpServer, post: (url: string, payload: u
   if (!url) return
   server.registerTool('env_request', {
     title: 'Ask for a folder or site',
-    description: 'Ask the user to open one folder or one site to this conversation when the isolation refused it and the work needs it. It only opens a card with your reason; the user allows it for this conversation, for this environment, or refuses. It returns at once: go on with other work, the answer comes as a message. Ask once per folder, for the narrowest folder that is enough. Something refused cannot be asked for again in this conversation. A folder that can never be opened (keys, app settings, the whole home folder) returns the reason without a card.',
+    description: 'Ask the user to open one folder or one site to this conversation when the isolation refused it and the work needs it. It only opens a card with your reason; the user allows it for this conversation, for this environment, or refuses. It returns at once: go on with other work, the answer comes as a message. Ask once per folder, for the narrowest folder that is enough. Something refused cannot be asked for again in this conversation. A folder that can never be opened (keys, app settings, the home folder, or a wide personal folder such as all of Documents or a cloud drive) returns the reason without a card.',
     inputSchema: {
       want: EnvWant.describe('read = read a folder, write = read and edit a folder, site = connect to a site'),
       place: z.string().max(4096).describe('Absolute path of the folder, or a host name such as example.org'),

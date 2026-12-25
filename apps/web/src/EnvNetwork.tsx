@@ -12,6 +12,9 @@ import { Segmented } from './parts/Segmented'
 import { SetRow } from './parts/SetRow'
 import { qk } from './queries'
 
+/** 앱이 도는 컴퓨터의 홈만 ~로 줄인다. 다른 사용자의 홈을 내 홈처럼 보이지 않게 */
+export const homeShort = (home: string, p: string): string => p === home ? '~' : p.startsWith(`${home}/`) ? `~${p.slice(home.length)}` : p
+
 const ALL = t('모든 사이트', 'All sites'), FEW = t('적은 사이트만', 'Listed sites only')
 export const netText = (n: EnvNet): string => n.all ? ALL : [FEW, t(`사이트 ${n.sites.length}`, `Sites ${n.sites.length}`), n.packages ? t('패키지 관리자 켜짐', 'Package managers on') : t('패키지 관리자 꺼짐', 'Package managers off')].join(' · ')
 
@@ -72,13 +75,13 @@ export function NetDialog({ env, net, onClose, onSaved }: { env: ChatEnv; net: E
 }
 
 /** 두 번 이상 막힌 일: 폴더나 사이트를 추가할지, 앱에 도구가 필요한지 사용자가 본다. 막힌 일이 없으면 없다 */
-export function EnvBlockedList({ blocked }: { blocked: EnvBlocked[] }) {
+export function EnvBlockedList({ blocked, home }: { blocked: EnvBlocked[]; home: string }) {
   if (!blocked.length) return null
   return <div data-ui="되풀이해 막힌 일">
     <h3 className="set-h3">{t('되풀이해 막힌 일', 'Blocked repeatedly')}</h3>
-    <p className="set-desc">{t('최근 30일에 격리가 두 번 이상 막은 프로그램과 자리입니다. 필요한 폴더면 위에서 추가하세요.', 'Programs and places the isolation blocked two or more times in the last 30 days. If a folder is needed, add it above.')}</p>
+    <p className="set-desc">{t('최근 30일에 격리가 두 번 이상 막은 것입니다. 에이전트가 시도한 자리일 뿐이고 추천이 아닙니다. 아는 폴더이고 필요할 때만 위에서 추가하세요.', 'What the isolation blocked two or more times in the last 30 days. These are only places agents tried, not suggestions. Add a folder above only if you know it and it is needed.')}</p>
     <div className="set-rows env-list"><div className="set-group">
-      {blocked.map((b) => <SetRow key={`${b.program} ${b.place}`} ui="막힌 일" item={b.program} name={b.program} desc={<span className="mono env-path">{b.place.replace(/^\/Users\/[^/]+/, '~')}</span>}><span className="muted ag-always">{t(`${b.count}번`, `${b.count} times`)}</span></SetRow>)}
+      {blocked.map((b) => <SetRow key={`${b.program} ${b.place}`} ui="막힌 일" item={b.program} name={b.program} desc={<span className="mono env-path">{homeShort(home, b.place)}</span>}><span className="muted ag-always">{b.count > 98 ? t('99번 이상', '99 times or more') : t(`${b.count}번`, `${b.count} times`)}</span></SetRow>)}
     </div></div>
   </div>
 }

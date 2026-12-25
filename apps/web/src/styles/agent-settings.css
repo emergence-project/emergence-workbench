@@ -108,6 +108,7 @@
 .env-list + .set-desc { margin-top: var(--sp-3); }
 .env-path { overflow-wrap: anywhere; }
 .env-add-path { margin: 0; }
+.env-add-path input { height: var(--input-h); }
 /* 네트워크 창 (EnvNetwork.tsx) */
 .env-net { display: flex; flex-direction: column; gap: var(--sp-4); }
 .env-net .segmented { align-self: flex-start; }

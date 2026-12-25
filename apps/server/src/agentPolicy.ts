@@ -302,7 +302,7 @@ function judgeNet(ctx: PolicyCtx, raw: string): Verdict {
   if (ownComputer(host)) return ownComputerDenied(host)
   if (LOCAL_HOST.test(host)) return { kind: 'ask', summary: t(`명령이 이 컴퓨터 · 내부 네트워크에 접속 · ${host}`, `A command connects to this computer or the local network · ${host}`), key, label: t(`내부 네트워크 · ${host}`, `Local network · ${host}`), does: 'outside', once: true }
   const closed = siteClosed(ctx, host); if (closed) return closed
-  if (autoNow(ctx).web || ctx.always?.(key)) return { kind: 'allow' }
+  if (autoNow(ctx).web || ctx.always?.(key) || ctx.ownSite?.(host)) return { kind: 'allow' }
   return { kind: 'ask', summary: t(`명령이 인터넷에 접속 · ${host}`, `A command connects to the internet · ${host}`), key, label: t(`인터넷 · ${host}`, `Internet · ${host}`), does: 'web' }
 }
 const LOCAL_HOST = /^(localhost|.+\.localhost|.+\.local|127\.|0\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|\[?::1?\]?$|\[?::ffff:|\[?f[cd][0-9a-f]{0,2}:|\[?fe[89ab][0-9a-f]?:)|^[^.:]+$/

@@ -20,13 +20,6 @@ export function normalizeEnvFolders(raw: unknown): EnvFolders {
   return out
 }
 
-/** 「이 대화만」 허락한 폴더를 그 대화의 「늘 허락한 것」에 두는 열쇠 (agentEnvAsk.ts) */
-export const folderKey = (f: AddedFolder): string => `folder:${f.access}:${f.path}`
-export function folderOfKey(key: string): AddedFolder | undefined {
-  const m = /^folder:(read|write):(\/.*)$/s.exec(key)
-  return m ? { access: m[1] === 'write' ? 'write' : 'read', path: m[2]! } : undefined
-}
-
 /** 지금의 실제 자리. 없으면 적힌 대로 */
 export const realAt = (p: string): string => { try { return fs.realpathSync.native(p) } catch { return path.resolve(p) } }
 

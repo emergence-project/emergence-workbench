@@ -91,11 +91,21 @@ export function refusal(dir: string, bans: Bans): string | undefined {
   return undefined
 }
 
-/** 더할 폴더 하나를 본다: 링크를 풀고, 더할 수 없으면 까닭과 함께 던진다. 사용자가 고르든 에이전트가 청하든 이 함수를 거친다 */
-export async function checkFolder(raw: string, access: AddedFolder['access'], env: ChatEnv, bans: Bans): Promise<AddedFolder> {
+/** 에이전트가 청하기에는 너무 넓은 폴더(링크를 푼 자리)면 그 까닭: 홈 바로 아래의 폴더, 클라우드 폴더와 바깥 디스크의 뿌리. 사용자가 설정에서 직접 더하는 것은 막지 않는다 */
+export function tooWide(dir: string, homes: string[]): string | undefined {
+  const up = path.dirname(dir), wide = up === '/Volumes' || homes.some((h) => {
+    const cloud = path.join(h, 'Library/CloudStorage'), apple = path.join(h, 'Library/Mobile Documents'), drive = path.join(apple, 'com~apple~CloudDocs')
+    // 구글 드라이브는 계정 폴더 바로 아래가 「내 드라이브」이고, iCloud Drive 바로 아래에 문서 · 데스크탑이 놓인다
+    return up === h || [cloud, apple].includes(dir) || [cloud, apple, drive].includes(up) || (path.dirname(up) === cloud && path.basename(up).startsWith('GoogleDrive'))
+  })
+  return wide ? t('개인 파일이 두루 든 넓은 폴더라 에이전트가 청할 수 없습니다. 필요한 것이 든 더 안쪽 폴더를 청해야 합니다. 이 폴더가 꼭 필요하면 사용자가 설정 › 에이전트 › 환경에서 직접 추가합니다', 'This folder is too wide for an agent to ask for: it holds personal files of many kinds. Ask for the folder further inside that holds what is needed. If this folder itself is needed, only the user can add it, in Settings › Agents › Environments') : undefined
+}
+
+/** 더할 폴더 하나를 본다: 링크를 풀고, 더할 수 없으면 까닭과 함께 던진다. 사용자가 고르든 에이전트가 청하든 이 함수를 거친다. asked = 에이전트가 청한 것 (청할 때와 답할 때) */
+export async function checkFolder(raw: string, access: AddedFolder['access'], env: ChatEnv, bans: Bans, asked = false): Promise<AddedFolder> {
   const s = raw.trim().replace(/^~(?=\/|$)/, bans.home[0]!), at = path.isAbsolute(s) ? realPlace(s) : null
   if (!at) throw new WorkbenchError(400, t('폴더의 절대 경로를 적으세요', 'Give the absolute path of a folder'))
-  const why = refusal(at, bans)
+  const why = refusal(at, bans) ?? (asked ? tooWide(real(at), bans.home) : undefined)
   if (why) throw new WorkbenchError(400, why)
   if (!isDir(at)) throw new WorkbenchError(400, t('그 자리에 폴더가 없습니다', 'There is no folder at that place'))
   if (env === 'central' && access === 'write') throw new WorkbenchError(400, t('중앙 대화는 폴더를 수정하지 않습니다. 「읽기」로 추가하세요', 'Central conversations do not edit folders. Add it as read only'))

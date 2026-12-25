@@ -302,10 +302,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         // 요약 뒤 (12/1): 첫 지시와 그 뒤의 지시 · 결정을 원문으로 다시 붙인다 (agentAnchor.ts)
         // 환경의 폴더 밖이라 막힌 답 (12/25 명세 138): 사용자가 어디에서 폴더를 더하는지 한 줄 덧붙인다 (agentWallNotice.ts)
         ...((input.appChat || input.anchor || wall) && { hooks: {
-          ...((input.appChat || wall) && { PostToolUse: [
-            ...(input.appChat ? [{ matcher: 'Read|Edit|Write|MultiEdit', hooks: [aboutHook(input.cwd)] }, { matcher: FILE_WRITE_TOOLS.join('|'), hooks: [allowedHook(allowed)] }] : []),
-            ...(notice ? [notice.after] : []),
-          ] }),
+          ...(input.appChat && { PostToolUse: [{ matcher: 'Read|Edit|Write|MultiEdit', hooks: [aboutHook(input.cwd)] }, { matcher: FILE_WRITE_TOOLS.join('|'), hooks: [allowedHook(allowed)] }] }),
           ...(notice && { PreToolUse: [notice.before], PostToolUseFailure: [notice.after] }),
           ...(input.anchor && { SessionStart: [{ matcher: 'compact', hooks: [anchorHook(input.anchor)] }] }),
         } }),
@@ -364,7 +361,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         for (const e of eventsOf(msg, context, input.compactWindow)) {
           // 로그인 만료를 Claude Code가 답 글로도 넘긴 것: 바로 뒤의 실패 결과가 안내로 보이므로 원문은 보이지 않는다
           if (e.type === 'text' && msg.error === 'authentication_failed' && isLoginExpired(e.text)) continue
-          if (wall && e.type === 'toolDone' && e.text && shellRefused(e.text)) { yield { ...e, text: `${e.text}\n${wallLine()}` }; continue }
+          if (wall && e.type === 'toolDone' && e.failed && e.text && shellRefused(e.text)) { yield { ...e, text: `${e.text}\n${wallLine()}` }; continue }
           if (e.type !== 'result') { yield e; continue }
           const expired = e.error && loginNotice(e.error, loginDir, true)
           if (expired) { told = true; e.error = expired }

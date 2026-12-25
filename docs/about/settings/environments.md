@@ -29,9 +29,12 @@ code: [apps/web/src/EnvFolders.tsx, apps/web/src/EnvNetwork.tsx, apps/web/src/Ag
   - 좁히면 쉬는 대화는 바로 닫고, 일하는 대화는 하던 차례와 뒤에서 도는 명령이 끝난 뒤 닫습니다.
 - **폴더 · 사이트 카드**: 에이전트가 폴더(읽기, 읽기와 수정)나 사이트를 이유와 함께 청하면 대화에 카드가 뜹니다. 에이전트는 기다리지 않고 다른 일을 이어 갑니다.
   - 「이 대화만」은 그 대화의 「늘 허락한 것」에 들어가고, 거기서 빼면 다음 차례부터 막힙니다. 「이 환경에 늘」은 이 쪽의 목록에 들어갑니다. 「거절」하면 같은 것을 그 대화에서 다시 청하지 못합니다. 폴더는 그 안과 그것을 품은 폴더도 같습니다.
-  - 답하면 대화가 다시 열리며 새 폴더와 사이트를 씁니다. 뒤에서 도는 명령이 있으면 끝난 뒤입니다.
+  - 답하면 대화가 다시 열리며 새 폴더와 사이트를 씁니다. 뒤에서 도는 명령이 있으면 끊지 않고 끝나기를 기다립니다. 그 뒤 앱이 「이제 열렸습니다」를 보내 대화를 다시 엽니다. 사용자가 멈추거나 보관한 대화는 열지 않습니다.
   - 답은 화면의 사용자만 합니다. 추가할 수 없는 폴더는 카드 없이 에이전트에게 이유를 돌려줍니다.
-- **되풀이해 막힌 일**은 최근 30일에 두 번 이상 막힌 프로그램과 자리를 보입니다. 폴더를 추가할지, 앱에 도구가 필요한지 볼 때 씁니다. 명령 글은 남기지 않습니다. 이 컴퓨터의 설정 폴더(`env-blocked.json`)에만 있습니다.
+  - 에이전트는 넓은 개인 폴더를 청할 수 없습니다: 홈 바로 아래의 폴더(문서 · 데스크탑 · 다운로드 등), iCloud Drive와 다른 클라우드 폴더의 뿌리, 바깥 디스크의 뿌리. 더 안쪽 폴더를 청하라고 답합니다. 사용자는 이 쪽에서 직접 추가할 수 있습니다.
+  - 카드는 폴더의 전체 경로를 줄이지 않고 보입니다. 다른 대화가 일을 이어받으면 답하지 않은 카드는 닫힙니다.
+  - 사이트는 환경마다, 대화마다 200개까지입니다. 넘으면 카드나 창에 이유가 보입니다.
+- **되풀이해 막힌 일**은 최근 30일에 두 번 이상 막힌 프로그램과 에이전트가 시도한 자리를 보입니다. 추천이 아닙니다. 폴더를 추가할지, 앱에 도구가 필요한지 볼 때 씁니다. 자리는 앱이 실제로 있다고 확인한 폴더나 사이트의 이름만 적고, 명령 글은 남기지 않습니다. 이 컴퓨터의 설정 폴더(`env-blocked.json`)에만 있습니다.
 - 추가한 폴더는 열린 대화도 다음 지시부터 씁니다. 뒤에서 도는 명령이 있으면 그 명령이 끝난 뒤의 지시부터입니다. 제거하면 쉬는 대화는 바로 닫고, 일하는 대화는 하던 차례와 뒤에서 도는 명령이 끝난 뒤 닫습니다. 다음 차례부터 막힙니다.
 - 격리가 걸리지 않는 환경은 목록에 「격리 없음」이 보이고, 연 쪽에 폴더 목록이 쓰이지 않는다고 적습니다. 앱 개발은 [대화 기본 설정](#/about/settings/conversation-defaults)에서 격리를 켭니다.
 - 지금은 맥에서 격리된 Claude 대화만 이 목록을 따릅니다.
@@ -77,9 +80,12 @@ code: [apps/web/src/EnvFolders.tsx, apps/web/src/EnvNetwork.tsx, apps/web/src/Ag
   - When you narrow it, a resting conversation closes at once, and a working one closes after its current turn and its background commands end.
 - **Folder or site card**: when an agent asks for a folder (Read, or Read and edit) or a site with a reason, a card appears in the conversation. The agent does not wait and goes on with other work.
   - "This conversation only" goes into that conversation's always-allowed list; taking it out blocks it from the next turn. "Always in this environment" goes into the list on this page. After "Refuse", that conversation cannot ask for the same thing again; for a folder this includes folders inside it and folders that contain it.
-  - After an answer the conversation reopens with the new folder or site, or after its background commands end.
+  - After an answer the conversation reopens with the new folder or site. Background commands are not cut off: the app waits for them to end, then sends "Open now" to reopen the conversation. A conversation the user stopped or archived is not reopened.
   - Only the user answers, on the screen. A folder that cannot be added returns the reason to the agent without a card.
-- **Blocked repeatedly** shows programs and places blocked two or more times in the last 30 days. Use it to decide whether to add a folder or whether the app needs a tool. The command text is not kept. It is only in this computer's settings folder (`env-blocked.json`).
+  - An agent cannot ask for a wide personal folder: a folder directly in your home (Documents, Desktop, Downloads and so on), the root of iCloud Drive or another cloud folder, or the root of an external disk. It is told to ask for a folder further inside. You can still add such a folder yourself on this page.
+  - The card shows the full path of the folder. When another conversation takes over the work, unanswered cards are closed.
+  - An environment and a conversation each take up to 200 sites. Past that, the card or the dialog says why.
+- **Blocked repeatedly** shows programs and the places agents tried that were blocked two or more times in the last 30 days. These are not suggestions. Use it to decide whether to add a folder or whether the app needs a tool. A place is only a folder the app checked to exist, or the name of a site. The command text is not kept. It is only in this computer's settings folder (`env-blocked.json`).
 - Open conversations use an added folder from the next message, or from the first message after their background commands end. When a folder is removed, a resting conversation closes at once, and a working one closes after its current turn and its background commands end. The folder is blocked from the next turn.
 - An environment without isolation shows "Not isolated" in the list, and its page says the folder list is not used. For App development, isolation is turned on in [Conversation defaults](#/about/settings/conversation-defaults).
 - For now only isolated Claude conversations on a Mac follow this list.

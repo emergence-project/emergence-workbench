@@ -7,7 +7,7 @@ import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-age
 import os from 'node:os'
 import path from 'node:path'
 import { placer } from './agentPlaces.js'
-import { againSay, folderSay, programOf, routeFor, type BlockedKind } from './envBlocked.js'
+import { againSay, folderSay, ledgerFolder, programOf, routeFor, type BlockedKind } from './envBlocked.js'
 import { t } from './i18n.js'
 
 /** 사용자가 대화에서 보는 한 줄 (명령 결과의 끝) */
@@ -21,33 +21,27 @@ function target(input: unknown, cwd: string): string | undefined {
 }
 
 const commandOf = (input: unknown): string => { const v: unknown = input && typeof input === 'object' ? Reflect.get(input, 'command') : undefined; return typeof v === 'string' ? v : '' }
-/** 명령의 답에서 글만 (stdout · stderr). 모르는 모양이면 통째로 */
-const responseText = (r: unknown): string => {
-  const at = (key: string): string => { const v: unknown = r && typeof r === 'object' ? Reflect.get(r, key) : undefined; return typeof v === 'string' ? v : '' }
-  return [at('stderr'), at('stdout')].filter(Boolean).join('\n') || (JSON.stringify(r) ?? '')
-}
 
-/** 벽이 선 대화의 훅. 막힌 명령은 답을 보고, 막힌 읽기는 부르기 전에 자리를 본다 (Claude Code가 막은 읽기에는 끝난 뒤의 훅이 오지 않는다) */
+/** 벽이 선 대화의 훅. 막힌 명령은 실패한 답만 보고(성공한 명령의 출력은 막힘으로 읽지 않는다), 막힌 읽기는 부르기 전에 자리를 본다 (Claude Code가 막은 읽기에는 끝난 뒤의 훅이 오지 않는다) */
 export function wallHooks(cwd: string, open: string[], o: { kind: BlockedKind; onBlocked?: (program: string, place: string) => void } = { kind: 'project' }): { before: HookCallbackMatcher; after: HookCallbackMatcher } {
   const inside = placer([cwd, ...open]), inWork = placer([cwd]), times = new Map<string, number>()
   // 같은 자리가 되풀이해 막히면 멈추라고 하고, 환경의 장부에도 센다
-  const told = (program: string, place: string, say: string): string => {
+  const told = (program: string, place: string, log: string | undefined, say: string): string => {
     const n = (times.get(place) ?? 0) + 1
     times.set(place, n)
-    if (place) o.onBlocked?.(program, place)
+    if (log) o.onBlocked?.(program, log)
     return say + (place ? againSay(n) : '')
   }
   const before: HookCallback = async (h) => {
     if (h.hook_event_name !== 'PreToolUse') return {}
     const at = target(h.tool_input, cwd)
-    return at && !inside(at) ? { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: told(h.tool_name, at, folderSay(at, { inWork, inOpen: inside })) } } : {}
+    return at && !inside(at) ? { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: told(h.tool_name, at, ledgerFolder(at, inside), folderSay(at, { inWork, inOpen: inside })) } } : {}
   }
   const after: HookCallback = async (h) => {
-    if (h.hook_event_name !== 'PostToolUse' && h.hook_event_name !== 'PostToolUseFailure') return {}
-    const text = h.hook_event_name === 'PostToolUse' ? responseText(h.tool_response) : h.error
-    const command = commandOf(h.tool_input), route = routeFor({ kind: o.kind, command, text, inWork, inOpen: inside })
+    if (h.hook_event_name !== 'PostToolUseFailure') return {}
+    const command = commandOf(h.tool_input), route = routeFor({ kind: o.kind, command, text: h.error, inWork, inOpen: inside })
     if (!route) return {}
-    return { hookSpecificOutput: { hookEventName: h.hook_event_name, additionalContext: told(programOf(command), route.place, route.say) } }
+    return { hookSpecificOutput: { hookEventName: h.hook_event_name, additionalContext: told(programOf(command), route.place, route.log, route.say) } }
   }
   return { before: { matcher: 'Read|Grep|Glob', hooks: [before] }, after: { matcher: 'Bash', hooks: [after] } }
 }

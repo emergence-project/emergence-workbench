@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api, pickFolder } from './api'
 import { HERE, pickFolderLabel, t } from './i18n'
-import { EnvBlockedList, EnvNetwork, netText } from './EnvNetwork'
+import { EnvBlockedList, EnvNetwork, homeShort, netText } from './EnvNetwork'
 import { Icon } from './icons'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { Dialog } from './parts/Dialog'
@@ -42,7 +42,6 @@ const ENVS: Record<ChatEnv, { name: string; who: string; fixed: readonly Fixed[]
   },
 }
 
-const short = (p: string) => p.replace(/^\/Users\/[^/]+/, '~')
 const nameOf = (p: string) => p.split('/').filter(Boolean).pop() ?? p
 
 /** 환경 하나의 폴더 수: 지금 쓰이는 것만 센다 */
@@ -59,7 +58,7 @@ export function EnvironmentsPage({ env, onSaved }: { env?: string; onSaved(messa
     <SecHead><h2>{t('환경', 'Environments')}</h2></SecHead>
     {q.error ? <p className="error-text">{q.error.message}</p> : <p className="muted">{t('읽는 중…', 'Reading…')}</p>}
   </section>
-  return one ? <EnvOne key={one.env} e={one} others={q.data.envs.filter((x) => x !== one)} onSaved={onSaved} /> : <EnvList envs={q.data.envs} />
+  return one ? <EnvOne key={one.env} e={one} others={q.data.envs.filter((x) => x !== one)} home={q.data.home} onSaved={onSaved} /> : <EnvList envs={q.data.envs} />
 }
 
 /** 격리가 걸리지 않는 환경: 폴더가 아직 쓰이지 않음을 숨기지 않는다 */
@@ -86,7 +85,7 @@ export function EnvList({ envs }: { envs: Env[] }) {
   </section>
 }
 
-export function EnvOne({ e, others, onSaved }: { e: Env; others: Env[]; onSaved(message: string): void }) {
+export function EnvOne({ e, others, home, onSaved }: { e: Env; others: Env[]; home: string; onSaved(message: string): void }) {
   const client = useQueryClient()
   const { name, who, fixed } = ENVS[e.env]
   const [adding, setAdding] = useState(false)
@@ -107,7 +106,7 @@ export function EnvOne({ e, others, onSaved }: { e: Env; others: Env[]; onSaved(
     <div className="ag-head">
       <h3 className="set-h3">{t('묻지 않고 쓰는 폴더', 'Folders used without asking')}</h3>
       <MoreMenu pop chip={{ label: t('추가', 'Add') }} tip={t('폴더 추가', 'Add a folder')} ui="폴더 추가" menuUi="폴더 추가 항목" title={t(HERE.ko, HERE.En)} disabled={busy} items={[
-        ...known.map((p) => ({ id: p, label: nameOf(p), desc: short(p), onClick: () => { remove.reset(); add.mutate({ path: p, access: 'read' }) } })),
+        ...known.map((p) => ({ id: p, label: nameOf(p), desc: homeShort(home, p), onClick: () => { remove.reset(); add.mutate({ path: p, access: 'read' }) } })),
         { label: t('폴더 고르기…', 'Choose a folder…'), ui: '폴더 고르기', divider: known.length > 0, onClick: start },
       ]} />
     </div>
@@ -116,7 +115,7 @@ export function EnvOne({ e, others, onSaved }: { e: Env; others: Env[]; onSaved(
       <div className="set-group">{fixed.map(([n, d, a]) => <SetRow key={n} ui="앱이 정한 폴더" item={n} name={n} desc={d}><span className="muted ag-always">{ACCESS[a]}</span></SetRow>)}</div>
       <div className="set-group-h">{t('내가 추가한 폴더', 'Added by you')}</div>
       <div className="set-group">
-        {e.folders.map((f) => <SetRow key={f.path} ui="추가한 폴더" item={nameOf(f.path)} name={nameOf(f.path)} desc={<span className="mono env-path" title={f.path}>{short(f.path)}</span>}
+        {e.folders.map((f) => <SetRow key={f.path} ui="추가한 폴더" item={nameOf(f.path)} name={nameOf(f.path)} desc={<span className="mono env-path" title={f.path}>{homeShort(home, f.path)}</span>}
           note={(f.problem ?? f.lowered) && <div className="error-text">{f.problem ? `${t('쓰이지 않음', 'Not used')}: ${f.problem}` : f.lowered}</div>}>
           <div className="ag-review-ctl">
             {e.env === 'central' ? <span className="muted ag-always">{ACCESS.read}</span>
@@ -132,7 +131,7 @@ export function EnvOne({ e, others, onSaved }: { e: Env; others: Env[]; onSaved(
     {error && !adding && <p className="error-text" role="alert">{error.message}</p>}
     {e.env === 'project' && <p className="set-desc">{t('「읽기와 수정」 폴더는 이 환경의 대화가 셸 명령으로만 수정합니다.', 'Conversations in this environment edit a "Read and edit" folder with shell commands only.')}</p>}
     <EnvNetwork env={e.env} net={e.net} onSaved={onSaved} />
-    <EnvBlockedList blocked={e.blocked} />
+    <EnvBlockedList blocked={e.blocked} home={home} />
     {adding && <AddFolder central={e.env === 'central'} busy={add.isPending} error={add.error?.message} onClose={() => { setAdding(false); add.reset() }}
       onAdd={(path, access) => add.mutate({ path, access }, { onSuccess: () => { setAdding(false); onSaved(t('폴더를 추가했습니다', 'Added the folder')) } })} />}
   </section>

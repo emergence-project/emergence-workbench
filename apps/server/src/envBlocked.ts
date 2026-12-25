@@ -8,6 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { CHAT_ENVS, type ChatEnv } from '@rw/core'
 import { EnvBlocked } from '@rw/core/contract/envFolders'
+import { siteOf } from './envNet.js'
 import { writeAtomic } from './fsutil.js'
 
 /** 운영체제의 격리가 막은 글 (셸 · 파이썬 · 노드가 모두 이 말을 쓴다) */
@@ -25,35 +26,57 @@ const APP_TOOLS: Record<BlockedKind, readonly (readonly [RegExp, string])[]> = {
   project: [[/\bgit\s+push\b|\bgh\s+pr\b/, 'confirm_ask']],
 }
 
-/** 막힌 자리: 오류 글에서 절대 경로를 찾는다 (cat: /x: Operation… · Operation not permitted: '/x' · open '/x') */
+/** 보일 수 있는 경로 꼴만: 제어 문자 · 보이지 않는 글자가 들었거나 너무 길면 자리로 보지 않는다 */
+const PATH_MAX = 300
+const pathLike = (p: string | undefined): string | undefined => {
+  const s = p?.trim().replace(/^~(?=\/)/, os.homedir())
+  return s && s.length <= PATH_MAX && path.isAbsolute(s) && !/[\p{C}\p{Zl}\p{Zp}]/u.test(s) ? path.normalize(s) : undefined
+}
+/** 막힌 자리: 실패한 답의 오류 줄에서 절대 경로를 찾는다 (cat: /x: Operation… · Operation not permitted: '/x' · open '/x') */
 function placeIn(text: string): string | undefined {
   const line = text.split(/\\n|\n/).find(shellRefused) ?? ''
   const quoted = line.match(/not permitted[^'"`]*\\?['"`]((?:\/|~\/)[^'"`\\]+)/i)?.[1], before = line.match(/((?:\/|~\/)[^:'"`\\]+)['"`]?\s*:\s*operation not permitted/i)?.[1]
-  return (quoted ?? before)?.trim().replace(/^~(?=\/)/, os.homedir())
+  return pathLike(quoted ?? before)
 }
-const hostIn = (s: string): string | undefined => s.match(/\bhttps?:\/\/([a-z0-9.-]+)/i)?.[1]?.toLowerCase()
+/** 글 속 주소의 호스트만: 로그인 · 경로 · 물음은 버린다 */
+function hostIn(s: string): string | undefined {
+  const url = s.match(/\bhttps?:\/\/[^\s'"`<>]+/i)?.[0]
+  try { const h = url && new URL(url).hostname.toLowerCase(); return h && /^[a-z0-9.-]{1,253}$/.test(h) ? h : undefined } catch { return undefined }
+}
+/** 장부에 적을 자리: 앱이 실제로 있는 폴더(없으면 그 부모)로 확인한 것만, 벽 밖일 때만, 글이 아니라 확인한 폴더를 적는다 */
+export function ledgerFolder(at: string, inOpen: (p: string) => boolean): string | undefined {
+  for (const p of [at, path.dirname(at)]) try {
+    const real = fs.realpathSync.native(p)
+    if (fs.statSync(real).isDirectory()) return !inOpen(real) && real !== '/' ? pathLike(real) : undefined
+  } catch { /* 없는 자리: 부모를 본다 */ }
+  return undefined
+}
 
 /** 명령의 프로그램 이름만 (인자에는 열쇠나 글이 들 수 있어 남기지 않는다) */
 export function programOf(command: string): string {
-  const last = command.replace(/^\s*(cd\s+\S+\s*(&&|;)\s*)+/, '').trim().split(/\s+/).find((w) => !/^[A-Za-z_]\w*=/.test(w)) ?? '', name = path.basename(last)
-  return /^[\w.+-]{1,40}$/.test(name) ? name : 'shell'
+  // 앞의 cd와 환경 변수를 뗀다. 따옴표 · 치환이 섞여 어디까지가 값인지 모르면 이름을 적지 않는다
+  const lead = /^\s*(?:cd\s+(?:[^\s"'`$()\\;&|]|"[^"`$\\]*"|'[^']*')+\s*(?:&&|;)|[A-Za-z_]\w*=(?:[^\s"'`$()\\]|"[^"`$\\]*"|'[^']*')*(?=\s))\s*/
+  let rest = command
+  while (lead.test(rest)) rest = rest.replace(lead, '')
+  const first = rest.trim().split(/\s+/)[0] ?? '', name = path.basename(first)
+  return /^[\w./+-]+$/.test(first) && /^[\w.+-]{1,40}$/.test(name) ? name : 'shell'
 }
 
 const STOP = 'Do not retry or look for another way.'
 export interface BlockedStep { kind: BlockedKind; command: string; text: string; inWork: (p: string) => boolean; inOpen: (p: string) => boolean }
-/** 막힌 명령 하나의 자리와 길 하나. 격리가 막은 답이 아니면 없다 */
-export function routeFor(o: BlockedStep): { place: string; say: string } | undefined {
+/** 막힌 명령 하나의 자리와 길 하나. 격리가 막은 답이 아니면 없다. place = 이 대화에서 되풀이를 세는 자리, log = 장부에 적을 자리 (없으면 적지 않는다) */
+export function routeFor(o: BlockedStep): { place: string; log?: string | undefined; say: string } | undefined {
   const refused = shellRefused(o.text) || netRefused(o.text)
   if (!refused && !signInRefused(o.text)) return undefined
   const at = placeIn(o.text), host = shellRefused(o.text) ? undefined : hostIn(o.text) ?? hostIn(o.command)
   const tool = APP_TOOLS[o.kind].find(([re]) => re.test(o.command))?.[1]
   const place = at ?? host ?? ''
-  if (tool) return { place: tool, say: `The isolation refused this command. The app does this work itself: use the tool ${tool}. ${STOP}` }
+  if (tool) return { place: tool, log: tool, say: `The isolation refused this command. The app does this work itself: use the tool ${tool}. ${STOP}` }
   if (!refused) return undefined
-  if (!at && !shellRefused(o.text)) return { place, say: host && /^(localhost|127\.)/.test(host)
+  if (!at && !shellRefused(o.text)) return { place, log: host && siteOf(host), say: host && /^(localhost|127\.)/.test(host)
     ? `Commands cannot connect to this computer. Read app data with the workbench MCP tools. ${STOP}`
     : `The isolation did not let this command connect${host ? ` to ${host}` : ''}. If this environment has a site list, call env_request with want "site", the host and the reason. If it has none, the app itself asked the user on a permission card and the answer was no. ${STOP}` }
-  return { place, say: folderSay(at, o) }
+  return { place, log: at && ledgerFolder(at, o.inOpen), say: folderSay(at, o) }
 }
 /** 막힌 폴더의 길 하나 */
 export function folderSay(at: string | undefined, o: Pick<BlockedStep, 'inWork' | 'inOpen'>): string {
@@ -64,8 +87,8 @@ export function folderSay(at: string | undefined, o: Pick<BlockedStep, 'inWork' 
 /** 같은 자리가 되풀이해 막히면 멈추게 한다 */
 export const againSay = (n: number): string => n < 2 ? '' : ` This place was refused ${n} times in this conversation. Stop trying it now.`
 
-const KEEP_MS = 30 * 24 * 60 * 60_000, KEEP = 100
-/** 되풀이해 막힌 일의 장부 (이 컴퓨터의 설정 폴더). 명령 글은 적지 않는다. 읽지 못하는 파일이면 새로 센다: 화면에 보이기만 하는 값이다 */
+const KEEP_MS = 30 * 24 * 60 * 60_000, KEEP = 100, COUNT_MAX = 99
+/** 되풀이해 막힌 일의 장부 (이 컴퓨터의 설정 폴더). 명령 글은 적지 않는다. 날은 하루 단위이고 수는 99에서 멈춰, 같은 날 되풀이해 막혀도 파일을 끝없이 다시 쓰지 않는다. 읽지 못하는 파일이면 새로 센다: 화면에 보이기만 하는 값이다 */
 export function blockedLog(configDir: string): { add(env: ChatEnv, program: string, place: string): void; often(env: ChatEnv): EnvBlocked[] } {
   const file = path.join(configDir, 'env-blocked.json')
   const read = (): Partial<Record<ChatEnv, EnvBlocked[]>> => {
@@ -81,10 +104,10 @@ export function blockedLog(configDir: string): { add(env: ChatEnv, program: stri
   return {
     add(env, program, place) {
       if (!place) return
-      const all = read(), l = all[env] ?? [], at = new Date().toISOString(), dir = path.isAbsolute(place) && path.extname(place) ? path.dirname(place) : place
-      const had = l.find((x) => x.program === program && x.place === dir)
-      const next = [{ program, place: dir, count: (had?.count ?? 0) + 1, at }, ...l.filter((x) => x !== had)].slice(0, KEEP)
-      try { writeAtomic(file, JSON.stringify({ ...all, [env]: next }, null, 1)) } catch { /* 세지 못해도 대화는 이어 간다 */ }
+      const all = read(), l = all[env] ?? [], had = l.find((x) => x.program === program && x.place === place)
+      const row = { program, place, count: Math.min(COUNT_MAX, (had?.count ?? 0) + 1), at: `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z` }
+      if (had && had.count === row.count && had.at === row.at) return
+      try { writeAtomic(file, JSON.stringify({ ...all, [env]: [row, ...l.filter((x) => x !== had)].slice(0, KEEP) }, null, 1), { mode: 0o600 }) } catch { /* 세지 못해도 대화는 이어 간다 */ }
     },
     often: (env) => (read()[env] ?? []).filter((x) => x.count > 1).sort((a, b) => b.count - a.count).slice(0, 10),
   }

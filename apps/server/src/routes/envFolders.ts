@@ -1,4 +1,5 @@
 // 환경마다 사용자가 더한 폴더와 정한 사이트 (명세 138, envFolders.ts · envNet.ts). 바꾸는 것은 사용자만 한다: 화면이나, 에이전트가 연 카드의 답
+import os from 'node:os'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { CHAT_ENVS, envOf, type ChatEnv } from '@rw/core'
 import type { Chat } from '@rw/core/contract/agentChats'
@@ -43,15 +44,17 @@ const putFolder = ({ registry }: RouteContext, env: ChatEnv, f: AddedFolder): vo
   registry.setEnvFolders({ ...now, [env]: had.some((x) => x.path === f.path) ? had.map((x) => (x.path === f.path ? f : x)) : [...had, f] })
 }
 
+const tooMany = () => new WorkbenchError(409, t(`한 환경에는 사이트를 ${C.SITES_MAX}개까지 추가합니다. 설정 › 에이전트 › 환경에서 제거한 뒤 다시 하세요`, `An environment takes up to ${C.SITES_MAX} sites. Remove some in Settings › Agents › Environments, then try again`))
+
 /** 대화가 환경의 설정을 읽고, 사용자가 카드에서 「이 환경에 늘」을 고르면 고치는 것 (agentEnvAsk.ts) */
 export function envDeps(ctx: RouteContext): EnvDeps {
   const { registry } = ctx, log = blockedLog(registry.configDir)
   return {
     net: (env) => registry.envNets[env],
-    check: (path, access, env) => checkFolder(path, access, env, bansHere(ctx)),
+    check: (path, access, env) => checkFolder(path, access, env, bansHere(ctx), true),
     // 그사이 「읽기와 수정」으로 추가했으면 「읽기」로 낮추지 않는다
     addFolder: (env, f) => { if (f.access === 'write' || !registry.envFolders[env]?.some((x) => x.path === f.path)) putFolder(ctx, env, f) },
-    addSite: (env, host) => { const net = registry.envNets[env] ?? ALL_SITES; if (!net.sites.includes(host)) registry.setEnvNets({ ...registry.envNets, [env]: { ...net, sites: [...net.sites, host] } }) },
+    addSite: (env, host) => { const net = registry.envNets[env] ?? ALL_SITES; if (net.sites.includes(host)) return; if (net.sites.length >= C.SITES_MAX) throw tooMany(); registry.setEnvNets({ ...registry.envNets, [env]: { ...net, sites: [...net.sites, host] } }) },
     blocked: log.add,
   }
 }
@@ -61,7 +64,7 @@ export function registerEnvFolders(app: FastifyInstance, ctx: RouteContext): voi
   const view = async (): Promise<C.EnvFoldersView> => {
     await scanAdded(registry.envFolders)
     const bans = bansHere(ctx)
-    return { envs: CHAT_ENVS.map((env) => ({ env, walls: wallsHere() && (env !== 'app' || appBoxOn()), folders: (registry.envFolders[env] ?? []).map((f) => { const problem = folderProblem(f, bans), lowered = problem ? undefined : loweredWhy(f); return { ...f, ...(problem && { problem }), ...(lowered && { lowered }) } }), net: registry.envNets[env] ?? ALL_SITES, blocked: log.often(env) })) }
+    return { home: os.homedir(), envs: CHAT_ENVS.map((env) => ({ env, walls: wallsHere() && (env !== 'app' || appBoxOn()), folders: (registry.envFolders[env] ?? []).map((f) => { const problem = folderProblem(f, bans), lowered = problem ? undefined : loweredWhy(f); return { ...f, ...(problem && { problem }), ...(lowered && { lowered }) } }), net: registry.envNets[env] ?? ALL_SITES, blocked: log.often(env) })) }
   }
   const userOnly = (req: FastifyRequest) => {
     if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('환경의 폴더와 사이트는 사용자만 정합니다. 에이전트 도구로는 바꾸지 못합니다', 'Only the user sets the folders and sites of an environment. An agent tool cannot change them'))
@@ -91,6 +94,7 @@ export function registerEnvFolders(app: FastifyInstance, ctx: RouteContext): voi
       return site
     })
     const net = { ...b, sites: [...new Set(sites)] }
+    if (net.sites.length > C.SITES_MAX) throw tooMany()
     registry.setEnvNets({ ...registry.envNets, [env]: net })
     if (netNarrowed(was, net)) ctx.agentChats?.netNarrowed(env)
     return view()

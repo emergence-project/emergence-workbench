@@ -7,7 +7,7 @@ import { CENTRAL_RID } from '@rw/core/contract/agentChats'
 import { APP_RID } from '@rw/core/contract/agentChats'
 import type { EnvNet } from '@rw/core/contract/envFolders'
 import { judge, type PolicyCtx } from './agentPolicy.js'
-import { blockedLog, programOf } from './envBlocked.js'
+import { blockedLog, ledgerFolder, programOf } from './envBlocked.js'
 import { ALL_SITES, netNarrowed, normalizeEnvNets, siteListed, siteOf } from './envNet.js'
 
 const few = (sites: string[], packages = false): EnvNet => ({ all: false, packages, sites })
@@ -32,7 +32,9 @@ describe('환경의 네트워크', () => {
     expect(judge({ ...c, net }, 'SandboxNetworkAccess', { host: 'example.org' }).kind).toBe('allow')
     for (const [tool, input] of [['SandboxNetworkAccess', { host: 'other.net' }], ['WebFetch', { url: 'https://other.net/a' }]] as const) expect(judge({ ...c, net }, tool, input)).toMatchObject({ kind: 'deny', message: expect.stringContaining('env_request') })
     // 카드에서 이 대화만 허락한 사이트
-    expect(judge({ ...c, net, always: (k) => k === 'net:other.net' }, 'SandboxNetworkAccess', { host: 'other.net' }).kind).toBe('allow')
+    expect(judge({ ...c, net, ownSite: (h) => h === 'other.net' }, 'SandboxNetworkAccess', { host: 'other.net' }).kind).toBe('allow')
+    // 허락 카드의 「늘」은 사이트 목록을 넓히지 않는다
+    expect(judge({ ...c, net, always: (k) => k === 'net:other.net' }, 'SandboxNetworkAccess', { host: 'other.net' }).kind).toBe('deny')
   })
   it('사이트 이름: 주소에서 호스트만 남기고, 이 컴퓨터 · 내부 네트워크 · 숫자 주소 · 로그인이 든 주소는 받지 않는다', () => {
     expect(['Example.org', 'https://example.org:8443/a?b', 'example.org.', ' a.example.org '].map((s) => siteOf(s))).toEqual(['example.org', 'example.org', 'example.org', 'a.example.org'])
@@ -57,10 +59,28 @@ describe('되풀이해 막힌 일의 장부', () => {
   it('두 번 이상 막힌 것만 환경마다 보이고, 깨진 파일이면 새로 센다', () => {
     fs.writeFileSync(path.join(tmp, 'env-blocked.json'), '{')
     const log = blockedLog(tmp)
-    log.add('app', 'python3', '/far/a.csv'); log.add('app', 'python3', '/far/b.csv'); log.add('app', 'git', 'app_submit'); log.add('project', 'cat', '/far/x')
+    log.add('app', 'python3', '/far'); log.add('app', 'python3', '/far'); log.add('app', 'git', 'app_submit'); log.add('project', 'cat', '/far/x')
     expect(log.often('app')).toMatchObject([{ program: 'python3', place: '/far', count: 2 }]); expect(log.often('project')).toEqual([])
   })
+  it('바뀔 때만 쓴다: 같은 날 수가 다 차면 파일을 건드리지 않는다', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-blocked-')), file = path.join(dir, 'env-blocked.json'), log = blockedLog(dir)
+    try {
+      for (let i = 0; i < 100; i++) log.add('app', 'cat', '/far')
+      expect(log.often('app')[0]!.count).toBe(99)
+      const was = fs.statSync(file); log.add('app', 'cat', '/far'); log.add('app', 'cat', '')
+      expect(fs.statSync(file).ino).toBe(was.ino); expect(was.mode & 0o077).toBe(0)
+    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+  })
+  it('장부의 자리는 있는 폴더(없으면 부모)로 확인한 벽 밖의 실제 폴더뿐이다', () => {
+    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-ledger-'))), link = path.join(dir, 'link')
+    try {
+      fs.mkdirSync(path.join(dir, 'real')); fs.writeFileSync(path.join(dir, 'real/secret-name.txt'), ''); fs.symlinkSync(path.join(dir, 'real'), link)
+      const at = (p: string, open = false) => ledgerFolder(p, () => open)
+      expect([at(link), at(path.join(link, 'secret-name.txt')), at(path.join(link, 'none'))]).toEqual(Array(3).fill(path.join(dir, 'real')))
+      expect([at(path.join(dir, 'none/deep')), at(link, true), at('/none-here')]).toEqual([undefined, undefined, undefined])
+    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+  })
   it('프로그램 이름만 남긴다', () => {
-    expect(['cd /a && KEY=s curl https://x', '/usr/bin/python3 -c "s"', '$(secret) x', ''].map(programOf)).toEqual(['curl', 'python3', 'shell', 'shell'])
+    expect(['cd /a && KEY=s curl https://x', '/usr/bin/python3 -c "s"', '$(secret) x', '', 'A="x token y" cat a', 'A=$(echo token b) cat', 'A="$(a "b token")" cat', 'cd "/a b" && B=\'c d\' git push'].map(programOf)).toEqual(['curl', 'python3', 'shell', 'shell', 'cat', 'shell', 'shell', 'git'])
   })
 })

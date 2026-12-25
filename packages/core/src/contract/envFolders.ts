@@ -12,7 +12,9 @@ export const FolderAccess = z.enum(['read', 'write'])
  * 환경의 네트워크 (명세 138 PR 2). all = 모든 사이트(처음 값). 거짓이면 sites에 적은 사이트와, packages면 패키지 관리자가 꾸러미를 받는 곳에만 묻지 않고 접속한다.
  * sites는 호스트 이름 또는 `*.example.org`
  */
-export const EnvNet = z.object({ all: z.boolean(), packages: z.boolean(), sites: z.array(z.string().min(1).max(253)).max(200) }).strict()
+export const EnvNet = z.object({ all: z.boolean(), packages: z.boolean(), sites: z.array(z.string().min(1).max(253)) }).strict()
+/** 환경 하나 · 대화 하나에 적는 사이트의 수. 넘으면 자르지 않고 거절한다 */
+export const SITES_MAX = 200
 export type EnvNet = z.infer<typeof EnvNet>
 
 /** 그 환경의 격리에 되풀이해 막힌 일 하나 (envBlocked.ts): 앱 도구를 만들 후보. program = 명령의 프로그램이나 도구 이름, place = 막힌 폴더 · 사이트 */
@@ -24,6 +26,7 @@ export type EnvBlocked = z.infer<typeof EnvBlocked>
  * walls = 그 환경의 Claude 대화에 격리가 걸려 폴더가 쓰이는가 (맥이 아니거나 격리를 껐으면 거짓)
  */
 export const EnvFoldersView = z.object({
+  /** 앱이 도는 컴퓨터의 홈: 화면이 이 홈만 ~로 줄인다 */ home: z.string(),
   envs: z.array(z.object({ env: Env, walls: z.boolean(), folders: z.array(z.object({ path: z.string(), access: FolderAccess, problem: z.string().optional(), lowered: z.string().optional() }).strict()), net: EnvNet, blocked: z.array(EnvBlocked) }).strict()),
 }).strict()
 export type EnvFoldersView = z.infer<typeof EnvFoldersView>

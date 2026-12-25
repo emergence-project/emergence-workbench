@@ -49,14 +49,16 @@ export const netNarrowed = (was: EnvNet, now: EnvNet): boolean => !now.all && (w
 export interface NetCtx {
   /** 환경의 네트워크 (지금 값). 없거나 「모든 사이트」면 판정이 전과 같다 */
   net?: () => EnvNet | undefined
-  /** 이 대화에서 「늘」로 허락한 열쇠: 실행 프로그램 run:<프로그램>, 사이트 net:<호스트> (허락 카드와 agentEnvAsk.ts의 「이 대화만」) */
+  /** 허락 카드의 「늘」로 허락한 열쇠: 실행 프로그램 run:<프로그램>, 접속 net:<호스트>. 사이트 목록은 넓히지 않는다 */
   always?: (key: string) => boolean
+  /** 사이트 카드에서 「이 대화만」 허락한 사이트인가 (agentEnvAsk.ts) */
+  ownSite?: (host: string) => boolean
 }
 /** 목록에 없는 사이트(주소나 호스트)의 거절. 목록에 있거나 이 대화에서 허락했으면 없음. 접속 카드를 띄우지 않고 청하는 길(env_request) 하나로 모은다: 거절한 사이트를 다시 묻지 않게 된다 */
 export function siteClosed(ctx: NetCtx, raw: string): { kind: 'deny'; reason: string; message: string } | undefined {
   let host = raw.toLowerCase()
   if (raw.includes('://')) try { host = new URL(raw).hostname.toLowerCase().replace(/\.$/, '') } catch { /* 읽지 못한 주소는 목록에 없다 */ }
-  if (siteListed(ctx.net?.(), host) || ctx.always?.(`net:${host}`)) return undefined
+  if (siteListed(ctx.net?.(), host) || ctx.ownSite?.(host)) return undefined
   return {
     kind: 'deny', reason: t(`이 환경의 사이트 목록에 없어 접속하지 않습니다 · ${host}`, `Not on this environment's site list, so not connected · ${host}`),
     message: `${host} is not on the site list of this conversation's environment. If you need it, call env_request with want "site", this host and the reason, and go on with other work; the user answers on a card. Do not retry or use another address before the answer.`,

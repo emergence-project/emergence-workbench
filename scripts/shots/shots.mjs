@@ -60,7 +60,7 @@ const sampleBreakdown = (at) => ({
 
 /** 환경의 폴더 예제 (명세 138): 프로젝트 환경에 읽는 폴더 · 수정하는 폴더 · 쓰이지 않는 폴더 하나씩, 적은 사이트 셋과 되풀이해 막힌 일 둘. walls = 격리가 걸리는지 */
 const ALL_SITES = { all: true, packages: true, sites: [] }
-const envFoldersShot = (en, walls) => ({ envs: [
+const envFoldersShot = (en, walls) => ({ home: '/Users/me', envs: [
   { env: 'central', walls, folders: [], net: ALL_SITES, blocked: [] },
   { env: 'project', walls, folders: [
     { path: '/Users/me/data/graph-measurements', access: 'read' },

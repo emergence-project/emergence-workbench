@@ -5,12 +5,12 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { EnvFoldersView } from '@rw/core/contract/envFolders'
 import { EnvList, EnvOne, folderCounts } from './EnvFolders'
-import { netText } from './EnvNetwork'
+import { homeShort, netText } from './EnvNetwork'
 
 type Env = EnvFoldersView['envs'][number]
 const env = (e: Env['env'], folders: Env['folders'] = [], walls = true): Env => ({ env: e, walls, folders, net: { all: true, packages: true, sites: [] }, blocked: [] })
 const draw = (n: ReactNode) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>{n}</QueryClientProvider>)
-const one = (e: Env) => draw(<EnvOne e={e} others={[]} onSaved={() => undefined} />)
+const one = (e: Env) => draw(<EnvOne e={e} others={[]} home="/Users/someone" onSaved={() => undefined} />)
 const data = { path: '/Users/someone/data/measurements', access: 'read' as const }
 
 describe('환경의 폴더 화면', () => {
@@ -40,9 +40,12 @@ describe('환경의 폴더 화면', () => {
     for (const html of [one(few), draw(<EnvList envs={[few]} />)]) expect(html).toContain(netText(few.net))
     expect(one(env('project'))).toMatch(/모든 사이트|All sites/)
   })
+  it('이 컴퓨터의 홈만 ~로 줄인다', () => {
+    expect(['/Users/me', '/Users/me/a', '/Users/me2/a', '/Users/other/a'].map((p) => homeShort('/Users/me', p))).toEqual(['~', '~/a', '/Users/me2/a', '/Users/other/a'])
+  })
   it('되풀이해 막힌 일은 있을 때만 프로그램 · 자리 · 횟수를 보인다', () => {
     expect(one(env('app'))).not.toContain('data-ui="되풀이해 막힌 일"')
-    expect(one({ ...env('app'), blocked: [{ program: 'python3', place: '/Users/someone/data', count: 4, at: '2026-12-25T00:00:00Z' }] })).toMatch(/python3.*~\/data.*4/s)
+    expect(one({ ...env('app'), blocked: [{ program: 'python3', place: '/Users/someone/data', count: 4, at: '2026-12-25T00:00:00Z' }] })).toMatch(/시도한 자리.*python3.*~\/data.*4|agents tried.*python3.*~\/data.*4/s)
   })
   it('중앙은 읽기만 한다: 범위를 고르는 상자가 없다', () => {
     const html = one(env('central', [data]))

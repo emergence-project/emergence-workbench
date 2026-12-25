@@ -6,10 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
 import type { EnvCard } from '@rw/core/contract/envAsk'
 import type { AgentRunner, RunInput } from './agentChats.js'
+import type { Stored } from './agentChatsBase.js'
+import { CentralChats } from './agentCentral.js'
 import { buildApp } from './app.js'
 
 describe.skipIf(process.platform === 'win32')('폴더 · 사이트를 청하는 카드', () => {
-  let tmp = '', cfg = '', lib = '', seen: RunInput[] = [], ended = 0, walled = true, app: ReturnType<typeof buildApp>
+  let tmp = '', cfg = '', lib = '', seen: RunInput[] = [], ended = 0, walled = true, heard: string[] = [], mid: (() => void) | undefined, jobEnd: (() => void) | undefined, cut = false, app: ReturnType<typeof buildApp>
   const runner: AgentRunner = async function* (input) {
     seen.push(input)
     const f = input.folders
@@ -17,12 +19,25 @@ describe.skipIf(process.platform === 'win32')('폴더 · 사이트를 청하는 
     yield { type: 'session', id: `s${seen.length}` }
     yield { type: 'text', text: 'ok' }
     yield { type: 'result', ok: true }
-    for await (const _ of input.inbox!) { yield { type: 'text', text: 'ok' }; yield { type: 'result', ok: true } }
+    // 'bg' 차례: 차례 중에 기다리다가(mid) 배경 명령을 켜고 끝난다. 명령은 jobEnd로 끝난다. 그동안 온 말은 이 에이전트가 읽는다
+    let job: Promise<'job'> | undefined
+    const box = input.inbox![Symbol.asyncIterator]()
+    let next = box.next()
+    for (;;) {
+      const got = await Promise.race([next, ...(job ? [job] : [])])
+      if (got === 'job') { job = undefined; yield { type: 'tasks', count: 0 }; continue }
+      if (got.done) break
+      heard.push(got.value.prompt)
+      if (got.value.prompt.includes('bg')) { await new Promise<void>((r) => { mid = r }); job = new Promise((r) => { jobEnd = () => r('job') }); yield { type: 'tasks', count: 1 } }
+      next = box.next()
+      yield { type: 'text', text: 'ok' }; yield { type: 'result', ok: true }
+    }
+    cut ||= !!job
     ended++
   }
   beforeEach(() => {
     vi.spyOn(process, 'getuid').mockReturnValue(7) // 격리 안에서 돌리면 임시 폴더가 진짜 번호의 대화 임시 폴더 안이다
-    tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-envq-'))); cfg = path.join(tmp, 'cfg'); lib = path.join(tmp, 'lib'); seen = []; ended = 0; walled = true
+    tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-envq-'))); cfg = path.join(tmp, 'cfg'); lib = path.join(tmp, 'lib'); seen = []; ended = 0; walled = true; heard = []; mid = jobEnd = undefined; cut = false
     for (const d of [cfg, lib, path.join(lib, 'in'), path.join(tmp, 'app')]) fs.mkdirSync(d)
     app = buildApp({ configDir: cfg, agentRunner: runner, appRepo: { root: path.join(tmp, 'app'), running: 'x' } } as Parameters<typeof buildApp>[0])
   })
@@ -60,7 +75,7 @@ describe.skipIf(process.platform === 'win32')('폴더 · 사이트를 청하는 
     // 수정은 따로 청한다. 허락하면 읽기와 수정 하나만 남는다
     expect((await answer(id, (await ask(id, 'write', lib)).card!, 'chat')).code).toBe(200); await idle(id, 4)
     expect([seen[3]!.folders!.write, seen[3]!.folders!.read.includes(lib)]).toEqual([[lib], false])
-    const labels = (await chatOf(id)).always; expect(labels).toHaveLength(2)
+    const labels = (await chatOf(id)).always; expect(labels).toHaveLength(1)
     for (const label of labels) await post(`/api/agent-chats/${id}/forget`, { label })
     await vi.waitFor(() => expect(ended).toBeGreaterThanOrEqual(3))
     expect((await post(`/api/agent-chats/${id}/messages`, { text: '셋째' })).code).toBe(200); await idle(id, 5)
@@ -88,6 +103,63 @@ describe.skipIf(process.platform === 'win32')('폴더 · 사이트를 청하는 
     fs.renameSync(lib, `${lib}2`); fs.symlinkSync(cfg, lib)
     for (const a of ['chat', 'always']) expect((await answer(id, r.card!, a)).code).toBeGreaterThanOrEqual(400)
     expect((await cards(id))[0]!.answer).toBeUndefined(); expect((await envs()).every((e) => !e.folders.length)).toBe(true); expect((await chatOf(id)).always).toEqual([])
+  })
+  /** 배경 명령이 도는 차례 중에 폴더를 허락한다 */
+  const during = async () => {
+    const id = await chat(await project(`p${seen.length}`)), card = (await ask(id, 'read', lib)).card!
+    await post(`/api/agent-chats/${id}/messages`, { text: 'bg' }); await vi.waitFor(() => expect(mid).toBeTruthy())
+    expect((await answer(id, card, 'chat')).code).toBe(200)
+    mid!()
+    await vi.waitFor(async () => { expect(heard).toHaveLength(2); expect((await chatOf(id)).state).toBe('idle') })
+    return id
+  }
+  it('카드에 답한 뒤 같은 차례가 켠 배경 명령을 끊지 않고, 명령이 끝나면 말 하나로 다시 연다 (M1 · L1)', async () => {
+    const id = await during()
+    expect([heard[1]!.includes('allowed reading'), ended, seen.length]).toEqual([true, 0, 1]); expect((await chatOf(id)).items.some((x) => x.kind === 'user' && x.queued)).toBe(false)
+    jobEnd!()
+    await vi.waitFor(() => expect(seen).toHaveLength(2), { timeout: 8_000 })
+    expect([cut, ended, seen[1]!.prompt.includes('Now open: '), seen[1]!.folders!.read.includes(lib)]).toEqual([false, 1, true, true])
+    await idle(id, 2); expect((await chatOf(id)).items.filter((x) => x.kind === 'user')).toHaveLength(4)
+  }, 15_000)
+  it('배경 명령이 끝나기 전에 보관했거나 허락을 뺀 대화는 깨우지 않는다', async () => {
+    const id = await during()
+    await post(`/api/agent-chats/${id}/forget`, { label: (await chatOf(id)).always[0]! })
+    jobEnd!(); await vi.waitFor(() => expect(ended).toBe(1), { timeout: 8_000 })
+    await new Promise((r) => setTimeout(r, 30)); expect(seen).toHaveLength(1)
+    heard = []; mid = undefined
+    const other = await during()
+    await post(`/api/agent-chats/${other}/archive`, { archived: true })
+    await vi.waitFor(() => expect(ended).toBe(2), { timeout: 8_000 })
+    await new Promise((r) => setTimeout(r, 30)); expect(seen).toHaveLength(2)
+  }, 20_000)
+  it('배경 명령이 도는 대화를 사용자가 멈추면 다시 깨우지 않는다', async () => {
+    const id = await during()
+    await post(`/api/agent-chats/${id}/stop`, {}); jobEnd!()
+    await vi.waitFor(() => expect(ended).toBe(1), { timeout: 8_000 })
+    await new Promise((r) => setTimeout(r, 30)); expect(seen).toHaveLength(1)
+  }, 15_000)
+  it('답을 보내지 못하면 그 답만 되돌린다: 폴더를 훑는 사이에 바뀐 다른 허락은 남는다 (L5)', async () => {
+    let go: () => void = () => undefined
+    const chats = new CentralChats({ dir: path.join(tmp, 'chats'), runner, limit: 2, project: () => ({ repo: tmp, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {},
+      env: { net: () => undefined, check: async (p, access) => { await new Promise<void>((r) => { go = r }); return { path: p, access } }, addFolder: () => undefined, addSite: () => undefined, blocked: () => undefined } })
+    const c = Reflect.get(chats, 'chats').get(chats.create({ rid: 'p', text: '안녕' }).id) as Stored
+    try {
+      await vi.waitFor(() => expect(c.state).toBe('idle'))
+      c.items.push({ kind: 'env', at: '', id: 'k', want: 'read', place: lib, why: 'x' })
+      vi.spyOn(chats, 'send').mockImplementation(() => { throw new Error('full') })
+      const done = chats.envAnswer(c.id, { card: 'k', answer: 'chat' })
+      c.own = { folders: [], sites: ['example.org'] }; go()
+      await expect(done).rejects.toThrow('full')
+      expect([c.own, c.items.find((x) => x.kind === 'env')!.answer]).toEqual([{ folders: [], sites: ['example.org'] }, undefined])
+    } finally { chats.stop(c.id); await vi.waitFor(() => expect(Reflect.get(chats, 'sessions').size).toBe(0)) }
+  })
+  it('사이트가 한도에 닿으면 자르지 않고 이유와 함께 거절하고, 카드는 답하지 않은 채 남는다 (L6)', async () => {
+    const id = await chat(await project('a')), many = Array.from({ length: 200 }, (_, i) => `s${i}.org`)
+    expect((await net({ env: 'project', all: false, packages: false, sites: [...many, 'x.org'] })).code).toBe(409)
+    expect((await net({ env: 'project', all: false, packages: false, sites: many })).code).toBe(200)
+    const card = (await ask(id, 'site', 'y.org')).card!, r = await answer(id, card, 'always')
+    expect(r.code).toBe(409); expect(r.body.error).toContain('200'); expect((await cards(id))[0]!.answer).toBeUndefined(); expect((await envs())[1]!.net.sites).toEqual(many)
+    expect((await answer(id, card, 'chat')).code).toBe(200)
   })
   it('벽이 없는 대화는 청할 것이 없다고 답한다 (C8)', async () => {
     walled = false

@@ -49,7 +49,7 @@ export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): voi
         : it.kind === 'turns' ? <TurnsCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.kind === 'confirm' ? <ConfirmCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.kind === 'info' ? <InfoCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
-        : it.kind === 'env' ? <EnvCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
+        : it.kind === 'env' ? <EnvCard key={it.id} chat={chat} it={it} dock pager={pager} />
         : it.questions ? <QuestionCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.mockup ? <MockupCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.plan !== undefined ? <PlanCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
