@@ -3,11 +3,11 @@
  * Codex는 더 안쪽 경로의 값을 따르고, 같은 경로면 deny > read보다 write 순으로 본다. 읽기 · 쓰기에는 무늬(*)를 쓰지 못하고 막기에만 쓴다.
  * Claude와 다른 것:
  * - `.git`은 읽기만 한다. 커밋은 앱의 도구가 한다 (codexCommit.ts). 그래서 worktree의 본체도 쓰기로 열지 않는다.
- * - 작업 폴더 안의 다른 `.git`은 읽지도 못한다. 막기 무늬가 읽기까지 막는다.
+ * - 작업 폴더 안의 다른 `.git`은 읽지도 못한다 (로그인이 적혀 있을 수 있다).
  * - 연구 저장소의 `workbench/`는 읽기만 한다. Claude 대화는 명령 글의 판정이 막던 것이다 (core NEVER workbench-write).
  * - 작업 폴더를 품은 「읽기와 수정」 폴더는 읽기만 한다. 무늬로는 이 대화의 저장소만 빼고 막을 수 없다.
  * - 앱 고치기의 보호 경로는 읽기만 한다. 격리된 Codex의 고치기는 묻지 않아, 보호 경로의 카드도 뜨지 않는다.
- * - 작업 폴더와 「읽기와 수정」 폴더 안에서는 폴더의 이름을 바꾸거나 폴더를 지우지 못한다 (파일은 된다). 안쪽 `.git`을 막는 무늬 때문이다: Codex는 무늬가 맞을 수 있는 폴더를 모두 옮기지 못하게 한다. 무늬를 빼면 새 안쪽 저장소를 만들 수 있어 그대로 둔다.
+ * - 안쪽 `.git`은 연구 대화에서 대화를 열 때 찾아 하나씩 막는다 (codexInner.ts, 12/25 사용자). 앱 고치기 대화와, 다 찾지 못한 대화는 무늬로 막는다: 새 안쪽 저장소도 막지만, Codex가 무늬에 맞을 수 있는 폴더를 모두 묶어 폴더의 이름을 바꾸거나 폴더를 지우지 못한다 (파일은 된다).
  * - 접속을 물을 길이 없다: 열 곳은 대화를 열 때 정한다 (envNet.ts openNet).
  */
 import fs from 'node:fs'
@@ -16,6 +16,7 @@ import path from 'node:path'
 import { within } from './agentPlaces.js'
 import { gitDirsOf, type SandboxPlan } from './agentSandbox.js'
 import { realAt } from './envFolderParts.js'
+import type { InnerGits } from './codexInner.js'
 import type { OpenNet } from './envNet.js'
 import type { Wall } from './envFolders.js'
 
@@ -46,8 +47,10 @@ function keep(map: Record<string, Access>, cwd: string, kept: readonly string[])
   })
 }
 
-/** 옮기지 못하면 undefined (격리하지 않은 것으로 본다). shared = 대화들이 함께 쓰는 Claude Code의 임시 폴더: Codex에는 필요 없어 열지 않는다. codexHome = Codex의 로그인과 기록이 있는 폴더: 홈 밖에 두었어도 닫는다. kept = 고치지 못하게 할 저장소의 경로 (보호 목록) */
-export function codexProfile(plan: SandboxPlan, wall: Wall, o: { cwd: string; readOnly: boolean; app: boolean; sites: OpenNet['sites']; shared?: string; codexHome?: string; kept?: readonly string[] }): CodexProfile | undefined {
+/** 옮기지 못하면 undefined (격리하지 않은 것으로 본다). shared = 대화들이 함께 쓰는 Claude Code의 임시 폴더: Codex에는 필요 없어 열지 않는다. codexHome = Codex의 로그인과 기록이 있는 폴더: 홈 밖에 두었어도 닫는다. kept = 고치지 못하게 할 저장소의 경로 (보호 목록). inner = 찾아 둔 안쪽 저장소: 없으면 무늬로 막는다 */
+export function codexProfile(plan: SandboxPlan, wall: Wall, o: { cwd: string; readOnly: boolean; app: boolean; sites: OpenNet['sites']; shared?: string; codexHome?: string; kept?: readonly string[]; inner?: InnerGits }): CodexProfile | undefined {
+  // 경로에 무늬 글자가 있으면 하나씩 적을 수 없다
+  const inner = !o.app && !o.readOnly && o.inner && ![...o.inner.deny, ...o.inner.read, ...o.inner.missing].some(isGlob) ? o.inner : undefined
   const cwd = realAt(o.cwd), map: Record<string, Access> = { ':root': 'read' }
   const { gitDir, commonDir } = gitDirsOf(cwd), gits = [gitDir, commonDir].filter((d): d is string => !!d).map(realAt)
   const plain = (l: string[]) => l.filter((p) => !isGlob(p))
@@ -72,8 +75,12 @@ export function codexProfile(plan: SandboxPlan, wall: Wall, o: { cwd: string; re
       if (at.length) for (const p of at) map[p] = 'read'
       else globs.push(path.join(d, anyCase(name)), `${path.join(d, anyCase(name))}/**`) // 맥의 파일 이름은 대소문자를 가리지 않는다: 없는 이름은 모든 꼴을 막는다
     }
-    globs.push(`${d}/*/**/${anyCase('.git')}`, `${d}/*/**/${anyCase('.git')}/**`)
+    if (!inner?.roots.some((r) => within(d, r))) globs.push(`${d}/*/**/${anyCase('.git')}`, `${d}/*/**/${anyCase('.git')}/**`)
   }
+  // 이 대화의 저장소는 그대로 읽는다. 읽기만 하는 자리 안의 것도 읽지 못하게 한다
+  for (const p of inner?.deny ?? []) if (accessAt(map, p) !== 'deny' && !within(cwd, path.dirname(p)) && !gits.some((g) => within(g, p) || within(p, g))) map[p] = 'deny'
+  for (const p of inner?.read ?? []) if (accessAt(map, p) === 'write') map[p] = 'read'
+  for (const d of inner?.missing ?? []) if (accessAt(map, d) === 'write') globs.push(path.join(d, anyCase('.git')), `${path.join(d, anyCase('.git'))}/**`)
   if (!o.readOnly) globs.push(...keep(map, cwd, o.kept ?? []))
   // 폴더 이름에 무늬 글자가 있으면 Codex가 다르게 읽는다. 무늬로 적은 줄과 가르려고 정말 있는 자리인지 본다
   const all = [...plan.filesystem.denyRead, ...plan.filesystem.denyWrite, ...plan.filesystem.allowWrite, ...wall.opened, ...wall.dirs]
@@ -86,6 +93,9 @@ export function codexProfile(plan: SandboxPlan, wall: Wall, o: { cwd: string; re
     : { enabled: true, allow_local_binding: o.app, domains: { ...rule(allow, 'allow'), ...rule(plan.network.deniedDomains, 'deny'), ...(o.app && rule(loop, 'allow')) } }
   return { filesystem: map, network }
 }
+
+/** 안쪽 `.git`을 무늬로 막아 폴더의 이름 바꾸기 · 지우기가 모두 막히는가 */
+export const pinned = (p: CodexProfile): boolean => Object.keys(p.filesystem).some((k) => k.includes('/*/**/'))
 
 /** 명령 줄의 -c 값 (TOML). JSON의 글 · 수 · 참거짓은 TOML과 같고, 표만 꼴이 다르다 */
 export function toml(v: unknown): string {

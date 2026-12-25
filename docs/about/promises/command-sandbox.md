@@ -11,6 +11,7 @@ code:
   - apps/server/src/agentWallNotice.ts
   - apps/server/src/codexBox.ts
   - apps/server/src/codexProfile.ts
+  - apps/server/src/codexInner.ts
   - apps/server/src/codexCommit.ts
   - apps/server/src/envBlocked.ts
   - apps/server/src/envNet.ts
@@ -63,7 +64,9 @@ was: [agents/command-sandbox]
   - 앱 고치기 대화에서 [보호 경로](#/about/agents/agent-guides)는 읽기만 합니다. 고치기를 묻지 않아 확인 카드가 뜨지 않기 때문입니다. 보호 경로를 고칠 일은 Claude 대화에 맡깁니다.
   - 원격 저장소의 로그인에는 닿지 않게 합니다. 강제 푸시와 원격 main 지우기를 명령 글로 거절하는 판정이 Codex에는 없기 때문입니다. 로그인 파일(SSH 열쇠 · `gh` · git · 키체인)은 읽지 못하고, 로그인에 쓰는 환경 변수는 명령에 넘기지 않습니다.
   - Claude 대화와 다른 것: `.git`은 읽기만 하고 커밋은 앱의 도구 `commit_files`가 합니다(저장소의 훅은 돌지 않고 올리지 않습니다). 이 도구는 대화가 읽는 폴더만 읽고, 파일만 받고, 다른 대화가 고치는 중인 파일은 거절하고, 이 대화가 고친 기록이 없는 파일은 이름을 알립니다. 안쪽 저장소의 `.git`은 읽지 못합니다. 작업 폴더를 품은 「읽기와 수정」 폴더는 읽기만 합니다.
-  - 작업 폴더와 「읽기와 수정」 폴더 안에서 폴더의 이름을 바꾸거나 폴더를 지우지 못합니다. 파일은 됩니다. 안쪽 저장소의 `.git`을 막으면 Codex가 폴더 옮기기까지 함께 막기 때문입니다. 에이전트에게는 빌드 결과처럼 지울 폴더를 임시 폴더에 두라고 미리 알립니다.
+  - 연구 · 지식 대화에서는 작업 폴더와 「읽기와 수정」 폴더 안의 폴더 이름을 바꾸거나 폴더를 지울 수 있습니다(12/25 사용자 「연구 대화만 풀기로 하자」). 대화를 열 때 이미 있는 안쪽 저장소의 `.git`과 등록된 하위 저장소의 자리를 찾아 하나씩 막습니다. 그 저장소를 품은 폴더는 옮기지 못합니다. 대화를 연 뒤에 새로 만든 안쪽 저장소의 `.git`과, 안쪽 저장소가 등록만 하고 받지 않은 하위 저장소의 자리는 막지 않습니다. 찾을 때 이 저장소들의 설정으로는 git을 돌리지 않습니다.
+    - 폴더가 10,000개를 넘거나, 안쪽 저장소가 100개를 넘거나, 하나라도 읽지 못하면 안쪽 `.git`을 이름의 꼴로 모두 막습니다. 이때와 앱 고치기 대화에서는 폴더의 이름을 바꾸거나 폴더를 지우지 못합니다(파일은 됩니다). Codex가 폴더 옮기기까지 함께 막기 때문입니다. 에이전트에게 미리 알립니다.
+    - 앱이 부르는 git은 하위 저장소 안에서 git을 돌리지 않습니다. 하위 저장소의 커밋이 바뀐 것은 보이고, 그 안의 커밋하지 않은 고침은 앱의 변경 표시에 나오지 않습니다. 앱이 폴더를 올릴 때 하위 저장소는 가리키는 커밋만 올리고, 그 안의 파일은 올리지 않았다고 결과에 적습니다. 노트나 개념노트가 든 폴더에 따로 저장소가 있으면 에이전트의 고침은 모두 제안으로 올라오고 앱이 커밋하지 않습니다.
   - 접속은 환경의 네트워크를 따릅니다. 사이트마다 묻지 못해, 같은 환경의 Claude 대화가 묻지 않고 접속하는 곳만 대화를 열 때 엽니다. 폴더와 사이트는 Claude 대화처럼 `env_request` 카드로 청하고, 허락하면 다시 열 때 들어갑니다. Claude 대화보다 좁은 곳은 이렇습니다.
     - 「웹 보기」가 꺼졌으면 사이트를 모두 막습니다. Claude 대화는 사이트마다 묻습니다. 이때는 사이트 카드도 뜨지 않습니다.
     - 내부 네트워크의 다른 기기는 늘 막습니다. Claude 대화는 한 번씩 묻습니다.
@@ -151,7 +154,9 @@ was: [agents/command-sandbox]
   - In app-fixing conversations the [protected paths](#/about/agents/agent-guides) are read only, because edits do not ask and so no confirmation card would open. Give a change to a protected path to a Claude conversation.
   - Sign-ins for remote repositories are kept out of reach, because Codex does not have the verdict that refuses a force push or deleting the remote main by reading the command. Sign-in files (SSH keys, `gh`, git, the keychain) cannot be read, and environment variables used for signing in are not passed to commands.
   - Differences from Claude conversations: `.git` is read only, and the app's `commit_files` tool commits (the repository's hooks do not run and nothing is pushed). The tool reads only the folders the conversation reads, takes files only, refuses files another conversation is editing, and names the files this conversation has no record of editing. The `.git` of an inner repository cannot be read. A "Read and edit" folder that contains the work folder is read only.
-  - Folders inside the work folder and "Read and edit" folders cannot be renamed or deleted; files can. When the `.git` of inner repositories is closed, Codex also blocks moving folders. The agent is told in advance to keep folders it will delete, such as build output, in its temporary folder.
+  - In research and knowledge conversations, folders inside the work folder and "Read and edit" folders can be renamed and deleted. When the conversation opens, the app finds the `.git` of each inner repository already there, and the place of each registered submodule, and closes them one by one. A folder that holds such a repository cannot be moved. Two things are not closed: the `.git` of an inner repository made after the conversation opened, and the place of a submodule that an inner repository registered but did not download. While looking, the app does not run git with the settings of these repositories.
+    - With more than 10,000 folders or 100 inner repositories, or if anything cannot be read, every inner `.git` is closed by name pattern instead. In that case, and in app-fixing conversations, folders cannot be renamed or deleted (files can), because Codex also blocks moving folders. The agent is told in advance.
+    - The git that the app runs does not run git inside submodules. A changed submodule commit is shown; uncommitted edits inside a submodule do not appear in the app's change marks. When the app uploads a folder, it uploads only the commit a submodule points to, and the result says that the files inside were not uploaded. If the folder that holds a note or concept note has its own repository, every agent edit arrives as a suggestion and the app does not commit it.
   - Connections follow the environment's network. Codex cannot ask per site, so when the conversation opens the app opens only what a Claude conversation of the same environment reaches without asking. Folders and sites are asked for with an `env_request` card as in Claude conversations, and what you allow is in place when the conversation reopens. It is narrower than a Claude conversation here:
     - With Web off, every site is blocked, and no site card opens. A Claude conversation asks per site.
     - Other devices on the local network are always blocked. A Claude conversation asks each time.

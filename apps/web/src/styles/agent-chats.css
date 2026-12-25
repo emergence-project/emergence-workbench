@@ -191,15 +191,26 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .tag.ac-chip > .ac-chip-open { display: inline-flex; place-items: normal; height: auto; margin: 0; overflow: hidden; }
 .ac-chip-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ac-chip-x { flex: none; }
-.ac-chip-thumb { flex: none; width: 22px; height: 16px; object-fit: cover; border-radius: var(--r-xs); }
-/* 그림만 붙인 것은 작은 그림 카드 (12/2 피드백 18:59, Claude 데스크톱처럼): 정사각 --attach-thumb, 이름은 툴팁, × 는 오른쪽 위 모서리에 늘 보인다 */
-.ac-thumb { position: relative; flex: none; height: var(--attach-thumb); margin: var(--sp-1) var(--sp-1) 0 0; }
+/* 입력란의 첨부 줄 (12/25 시안 attach A): 글 첨부 타일과 그림 카드가 같은 높이(--attach-thumb)로 한 줄에 놓이고 넘치면 다음 줄. 위 여백은 오른쪽 위 × 자리 */
+.ac-chips.ac-tiles { align-items: flex-start; gap: var(--sp-2); padding-top: var(--sp-1); }
+/* 글 첨부 타일: 종류 기호 · 종류 이름, 그 아래 이름 두 줄. 그림 카드와 같은 테두리 · 바탕 · 모서리 */
+.ac-tile { position: relative; flex: none; height: var(--attach-thumb); }
+.ac-tile-open { display: flex; flex-direction: column; gap: var(--sp-1); width: var(--attach-tile-w); height: 100%; box-sizing: border-box; padding: var(--sp-2); overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg-sunken); text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+.ac-tile.on .ac-tile-open, .ac-tile-open:hover { border-color: var(--line-strong); }
+.ac-tile-head { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; color: var(--text-3); font-size: var(--fs-2xs); }
+.ac-tile-ico { display: flex; flex: none; }
+.ac-tile-ico svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.ac-tile-pic { flex: none; width: 22px; height: 16px; object-fit: cover; border-radius: var(--r-xs); }
+.ac-tile-kind { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-tile-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: var(--fs-xs); line-height: 1.35; color: var(--text-2); }
+/* 그림만 붙인 것은 작은 그림 카드 (12/2 피드백 18:59, Claude 데스크톱처럼): 높이 --attach-thumb, 이름은 툴팁, × 는 오른쪽 위 모서리에 늘 보인다 */
+.ac-thumb { position: relative; flex: none; height: var(--attach-thumb); }
 .ac-thumb-open { display: block; width: 100%; height: 100%; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg-sunken); cursor: pointer; }
 .ac-thumb-open { width: auto; }
 /* 그림 비율대로 (12/24 피드백 「비율이 강제로 길어짐」): 높이를 두고 폭은 그림대로, 너무 좁거나 넓으면 최소 · 최대 폭 안에 잘리지 않게 담는다 */
 .ac-thumb-open img { display: block; width: auto; height: 100%; min-width: var(--attach-thumb-min-w); max-width: var(--attach-thumb-max-w); object-fit: contain; }
 .ac-thumb.on .ac-thumb-open, .ac-thumb-open:hover { border-color: var(--line-strong); }
-.ac-thumb-x { position: absolute; top: calc(var(--attach-thumb-x) / -3); right: calc(var(--attach-thumb-x) / -3); display: grid; place-items: center; width: var(--attach-thumb-x); height: var(--attach-thumb-x); padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--bg); color: var(--text-2); cursor: pointer; }
+.ac-thumb-x { position: absolute; z-index: 1; top: calc(var(--attach-thumb-x) / -3); right: calc(var(--attach-thumb-x) / -3); display: grid; place-items: center; width: var(--attach-thumb-x); height: var(--attach-thumb-x); padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--bg); color: var(--text-2); cursor: pointer; }
 .ac-thumb-x:hover { background: var(--bg-hover); color: var(--text); }
 .ac-thumb-x svg { width: 10px; height: 10px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
 .ac-chip-pop { position: absolute; left: var(--sp-2); right: var(--sp-2); bottom: calc(100% + var(--sp-1)); z-index: var(--z-menu); display: flex; flex-direction: column; gap: var(--sp-1); max-height: 50vh; overflow: auto; padding: var(--sp-2); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow); font-size: var(--fs-sm); white-space: normal; }

@@ -10,7 +10,7 @@ import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { coAuthors, isAgent } from './fileHistory.js'
 import { git } from './git.js'
-import { locate } from './pathsync.js'
+import { locateFile } from './pathsync.js'
 import path from 'node:path'
 import { splitNoteFixes } from '@rw/core'
 import { isInfo } from '@rw/core/contract/conceptInfo'
@@ -44,11 +44,13 @@ export const CLAIM_MIN = 30
  * 모든 문단을 사람 것으로 보아 제안으로 올린다 (12/1, 그 전에는 모두 바로 고쳤다).
  * 커밋하지 않은 줄은 사람의 것으로 본다. 에이전트가 작성자이거나 Co-Authored-By에 에이전트가 있는 커밋은 에이전트의 것.
  * body = 파일 끝의 그 부분만 문단으로 나눈다 (개념노트: 머리말을 뺀 본문. 에이전트 쓰기가 본문만 비교하므로 문단이 같게 나뉘어야 한다)
+ * base = 그 파일을 담는 폴더(workbench · 라이브러리). 그 안에 따로 있는 저장소의 파일은 git 밖으로 본다
  */
-export async function humanBlocks(abs: string, body?: string): Promise<Set<string> | null> {
+export async function humanBlocks(abs: string, body?: string, base = path.dirname(abs)): Promise<Set<string> | null> {
   if (!abs || !path.isAbsolute(abs) || !fs.existsSync(abs)) return null
-  let top: string, rel: string
-  try { const at = await locate(path.dirname(abs)); top = at.top; rel = at.rel ? `${at.rel}/${path.basename(abs)}` : path.basename(abs) } catch { return null }
+  const at = await locateFile(base, abs)
+  if (!at) return null
+  const { top, rel } = at
   const out = await git(top, ['blame', '--line-porcelain', '--', rel]).catch(() => '')
   if (!out) return null
   // 줄마다 커밋. 커밋마다 사람인지 (작성자 + 본문의 Co-Authored-By)

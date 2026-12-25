@@ -72,7 +72,7 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
     expect([a('.agents/rules/x.md'), a('AGENTS.md'), a('.agents/x'), a('src/x')]).toEqual(['read', 'read', 'write', 'write'])
     expect([f[`${at}/[cC][lL][aA][uU][dD][eE].[mM][dD]`], f[`${at}/.[gG][iI][tT][hH][uU][bB]/**`]]).toEqual(['deny', 'deny'])
     expect(Object.keys(f).filter((k) => k.includes('~'))).toEqual([])
-    expect(codexBoxBrief({ app: true, readOnly: false, kept, net: { sites: [], search: false }, ask: true, folders: '' })).toContain('read only here: .agents/rules/, AGENTS.md, CLAUDE.md, .github/.')
+    expect(codexBoxBrief({ app: true, readOnly: false, pinned: true, kept, net: { sites: [], search: false }, ask: true, folders: '' })).toContain('read only here: .agents/rules/, AGENTS.md, CLAUDE.md, .github/.')
     expect(profileOf({ cwd: at, app: true, kept, readOnly: true }).filesystem[path.join(at, 'AGENTS.md')]).toBeUndefined()
   })
   it('git이 로그인을 적어 두는 자리는 git 설정 폴더 안이어도 닫는다', () => {
@@ -116,10 +116,11 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
   it('명령 줄의 값', () => {
     expect(toml({ 'a b': ['x"y', true, 3] })).toBe('{ "a b" = ["x\\"y", true, 3] }')
     expect(codexBoxArgs({}, ['TOKEN'], { TMPDIR: '/t' }, true).filter((x) => x !== '-c')).toEqual([`default_permissions="${CODEX_PROFILE}"`, `permissions={ "${CODEX_PROFILE}" = {  } }`, 'features.network_proxy=true', 'features.plugins=false', 'features.apps=false', expect.stringMatching(/^shell_environment_policy=\{ "inherit" = "all", "exclude" = \["TOKEN", .*"SSH_AUTH_SOCK".*\], "set" = \{ "TMPDIR" = "\/t" \} \}$/)])
-    expect(codexBoxBrief({ app: false, readOnly: false, net: { sites: [], search: false }, ask: true, folders: '' })).toContain('commit_files')
+    expect(codexBoxBrief({ app: false, readOnly: false, pinned: false, net: { sites: [], search: false }, ask: true, folders: '' })).toContain('commit_files')
     // 폴더 옮기기 · 지우기가 막히는 한계를 미리 알린다. 읽기만 하는 대화에는 쓸 폴더가 없어 적지 않는다
-    expect([false, true].map((readOnly) => codexBoxBrief({ app: false, readOnly, net: { sites: [], search: false }, ask: true, folders: '' }).includes('cannot be renamed or deleted'))).toEqual([true, false])
-    const say = (net: OpenNet, ask = true, app = false) => codexBoxBrief({ app, readOnly: false, net, ask, folders: '' })
+    const told = (pinned: boolean, readOnly = false) => codexBoxBrief({ app: false, readOnly, pinned, net: { sites: [], search: false }, ask: true, folders: '' })
+    expect([told(true).includes('Folders there cannot be renamed or deleted'), told(false).includes('other folders can'), told(false).includes('Folders there cannot'), told(true, true).includes('renamed')]).toEqual([true, true, false, false])
+    const say = (net: OpenNet, ask = true, app = false) => codexBoxBrief({ app, readOnly: false, pinned: app, net, ask, folders: '' })
     expect(say({ sites: '*', search: true })).toContain('public sites')
     expect(say({ sites: ['example.org'], search: false })).toMatch(/only these sites: example\.org\. For another site: call env_request.*Web search is off/)
     expect(say({ sites: ['example.org'], search: false }, true, true)).toContain('only this computer and these sites')
