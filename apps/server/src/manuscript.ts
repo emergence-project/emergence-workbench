@@ -68,7 +68,6 @@ const placeOf = (repo: string, m: { path: string; name: string; kind: NoteKind }
   const main = path.join(repo, m.path)
   return { repo, main, dir: path.dirname(main), name: m.name, kind: m.kind, key }
 }
-
 type MsPlace = ReturnType<typeof placeOf>
 function msOf(wb: Workbench, key = ''): MsPlace {
   const m = wb.readResearch().sources.manuscripts.find((x, n) => msKeyOf(x, n) === key)
@@ -152,7 +151,6 @@ export function sectionsOf(text: string, file: string): ManuscriptPart[] {
 }
 
 export const manuscriptInfo = (wb: Workbench, key = ''): ManuscriptInfo => infoOf(wb, msOf(wb, key))
-
 function infoOf(wb: Workbench, { repo, main, dir, name, kind, key }: MsPlace): ManuscriptInfo {
   const text = fs.readFileSync(main, 'utf8')
   if (isMarkdownNote(main)) {
