@@ -46,7 +46,7 @@ code:
 - 앱 문서는 레일 아래의 「앱 문서」와 설정 › 앱 기본정보의 「앱 문서」 줄에서 엽니다. 폰에서는 설정으로 들어갑니다.
 - **왼쪽 목록**은 문서 홈 · 개발 현황과 두 묶음입니다: 「잠긴 글」(목표 · 결정 기록 · 에이전트 지침)과 「에이전트가 고치는 글」(명세 · 기준 · 앱 소개 · 작업 기록). 글이 늘어도 줄은 늘지 않습니다. 머리줄의 단추로 「모든 파일」을 고르면 main의 파일 전체가 나무로 보입니다. 아직 합치지 않은 변경이 있는 글과 폴더에는 점이 붙고, 그동안 글 머리에는 파일의 경로가 보입니다.
   - 소개 글의 「확인 전」 수는 사용자의 차례가 아니어서 왼쪽 목록에 적지 않고, 「앱 소개」 화면의 머리줄과 상자에만 보입니다.
-- **문서 홈**은 사용자의 차례를 「승인할 글」 · 「막힌 PR」 · 「정할 것」 · 「확인 항목」 · 「내가 할 일」로 나눠 모읍니다. 레일 · 왼쪽 목록 · 알림 종 · 폰의 「차례」는 같은 목록(`docTurns`)에서 셉니다. 레일의 수는 문서 홈의 수와 같습니다. 결정을 기다리는 규칙과 실험은 왼쪽 「앱 소개」 줄과 알림 종에서 셉니다.
+- **문서 홈**은 사용자의 차례를 「승인할 글」 · 「막힌 PR」 · 「정할 것」 · 「확인 항목」 · 「내가 할 일」로 나눠 모읍니다. 레일 · 왼쪽 목록 · 알림 종 · 폰의 「차례」는 같은 목록(`docTurns`)에서 셉니다. 레일의 수는 문서 홈의 수와 같습니다. 내 차례가 없으면 레일에는 수가 없습니다. 결정을 기다리는 규칙과 실험은 왼쪽 「앱 소개」 줄과 알림 종에서 셉니다.
   - 「정할 것」은 물음마다 한 줄이고, 누르면 배경과 선택지를 한 장으로 보입니다. 선택지를 고르거나 다르게 적으면 물음 아래에 답이 적히고, 그 일을 맡은 대화에 한 번 전해집니다. 맡은 대화가 없으면 새 대화를 엽니다. 앱 밖 에이전트가 맡았으면 새 대화를 열지 않습니다.
   - 앱 밖 에이전트가 연 PR의 초안에 있는 물음에 답하면, 답은 그 PR의 댓글로 한 번 남습니다. 이 컴퓨터의 계정이 이 저장소의 브랜치에서 연 PR만 그렇습니다. GitHub에 닿지 않으면 두었다가 한 번 보냅니다. 댓글에는 이 컴퓨터의 경로와 대화의 링크를 넣지 않습니다. 그 에이전트가 글에 답을 적거나 PR이 닫히면 앱의 기록도 없어집니다.
   - 앱 고치기 대화가 묻고 기다리는 물음도 「정할 것」의 맨 위에 한 줄로 보이고, 누르면 그 대화가 열립니다. 알림 종과 폰의 「차례」는 그 물음을 대화의 것으로 한 번만 셉니다.
@@ -93,7 +93,7 @@ code:
   - 에이전트가 정하지 못한 것은 「정할 것」으로 제목 바로 아래에 보이고, 그 자리에서 선택지를 골라 답합니다. 맡은 대화가 아직 합치지 않은 물음도 문서 홈과 개발 현황에 한 번 보입니다.
 - **고치기**는 글 머리의 연필로 합니다. 글마다 길이 셋 가운데 하나이고, 정보의 「내가 고칠 때」에 보입니다.
   - 직접: 목표와 결정 기록입니다. 노트와 같은 편집기가 읽던 자리에서 열립니다.
-  - 말로 먼저: 명세 · 기준 · 에이전트 지침과 만 자가 넘는 글입니다. 바꿀 것을 말로 적으면 에이전트가 파일을 바꾸지 않고 고친 글과 여파를 보이고, 사용자가 「승인」을 눌러야 들어갑니다. 직접 고칠 수도 있습니다. 지침에 관한 소개 글 넷도 이 길입니다. 바꿀 것을 적는 화면에는 그 글을 받는 에이전트의 환경이 이름으로 보입니다.
+  - 말로 먼저: 명세 · 기준 · 에이전트 지침과 만 자가 넘는 글입니다. 바꿀 것을 말로 적으면 에이전트가 파일을 바꾸지 않고 고친 글과 여파를 보이고, 사용자가 「승인」을 눌러야 들어갑니다. 직접 고칠 수도 있습니다. 지침에 관한 소개 글 넷도 이 길입니다. 바꿀 것을 적는 화면에는 그 글을 받는 에이전트의 환경이 이름으로 보입니다. 그 글을 가리키는 파일도 이름으로 보이고(30개까지, 넘으면 수), 누르면 그 파일이 열립니다.
   - 읽기만: 완료한 명세 · 앱 소개 · 작업 기록과 앱이 모아 만드는 글입니다. 연필이 없습니다.
   - 잠긴 글을 직접 고치면 저장하기 전에 「여파 물어보기」를 권합니다. 묻지 않고도 저장됩니다.
   - 폰에서는 원문을 고치지 않고 모두 말로 맡깁니다.
@@ -189,7 +189,7 @@ code:
 - App docs opens from App docs low on the rail and from the App docs row in Settings › About the app. On the phone it opens through Settings.
 - **The left list** holds Docs home, Development status and two groups: Locked (Goals, Decisions, Agent guides) and Agents edit (Specs, Standards, About this app, Work notes). More documents do not add rows. The header button All files shows every file of main as a tree. Files and folders with a change that is not merged yet have a dot, and meanwhile the document header shows the file path.
   - The number of About texts not reviewed is not the user's turn, so the left list does not show it. It shows only in the header and the boxes of About this app.
-- **Docs home** gathers what waits for the user in five groups: To approve, Stuck pull requests, To decide, To check and My to-dos. The rail, the left list, the notice bell and Your turn on the phone count from the same list (`docTurns`). The number on the rail equals the number on Docs home. Rules and experiments that wait for a decision are counted on the About row on the left and in the notice bell.
+- **Docs home** gathers what waits for the user in five groups: To approve, Stuck pull requests, To decide, To check and My to-dos. The rail, the left list, the notice bell and Your turn on the phone count from the same list (`docTurns`). The number on the rail equals the number on Docs home. With nothing waiting, the rail shows no number. Rules and experiments that wait for a decision are counted on the About row on the left and in the notice bell.
   - To decide has one row per question. A click shows its background and options on one page. The user picks an option or writes another answer. The answer is written under the question and goes once to the conversation that holds the work. With none, a new conversation opens. When an agent outside the app holds the work, no new conversation opens.
   - When the user answers a question in the draft of a pull request opened by an agent outside the app, the answer is left once as a comment on that pull request. This applies only to pull requests that this computer's account opened from a branch of this repository. When GitHub cannot be reached, the answer is kept and sent once later. The comment has no path of this computer and no link to a conversation. When that agent writes the answer into the doc or the pull request closes, the app's record goes away.
   - A question that an app repair chat asked and waits on also shows as one row at the top of To decide, and a click opens that chat. The notice bell and Your turn on the phone count that question once, as the chat's.
@@ -236,7 +236,7 @@ code:
   - What agents could not decide shows as To decide right under the title, and the user answers there by picking an option. A question a conversation has not merged yet also shows once on Docs home and in Development status.
 - **Editing** starts from the pencil in the document header. Each document has one of three ways, shown in the info panel.
   - Direct: goals and decisions. The same editor as notes opens where the user was reading.
-  - Words first: specs, standards, agent guides and documents over ten thousand characters. The user writes what to change, and an agent shows the rewritten text and its impact without changing files. It goes in only when the user presses Approve. Direct editing is also possible. The four About documents on the guides use this way too. The screen for writing the change names the agent environments that receive the document.
+  - Words first: specs, standards, agent guides and documents over ten thousand characters. The user writes what to change, and an agent shows the rewritten text and its impact without changing files. It goes in only when the user presses Approve. Direct editing is also possible. The four About documents on the guides use this way too. The screen for writing the change names the agent environments that receive the document. It also names the files that mention the document (up to 30, then a number), and a click opens the file.
   - Read only: finished specs, the About, work notes and texts the app gathers. They have no pencil.
   - When the user edits a locked document directly, the app suggests Ask about impact before saving. Saving without asking also works.
   - On the phone the raw text is not edited. Every change is given in words.

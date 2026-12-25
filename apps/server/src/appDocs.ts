@@ -125,8 +125,8 @@ export interface AppDocsReader {
   stamp(): Promise<string>
   /** 그 글을 고치는 열린 PR (이 컴퓨터의 계정이 연 것만) */
   prsOn(rel: string): Promise<{ number: number; branch: string; title: string }[]>
-  /** 그 경로를 적은 파일의 수 (그 글 자신은 빼고) */
-  mentions(rel: string): Promise<number>
+  /** 그 경로를 적은 main의 파일들 (그 글 자신은 빼고) */
+  mentions(rel: string): Promise<string[]>
 }
 
 /** root = 앱 저장소(내려받은 앱은 앱 폴더), work = 앱이 도는 폴더와 따로 둔 작업 폴더(registry.workFolder), chats = 앱 고치기 대화의 작업 폴더들이 있는 곳, gh = 열린 PR을 읽는 길 (없으면 PR을 읽지 않는다) */
@@ -490,7 +490,7 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
     async mentions(rel) {
       const m = admin ? await mainNow() : null
       const out = m && await read(root, ['grep', '-l', '-F', '-I', '-e', rel, m.commit]).catch(() => '')
-      return out ? out.split('\n').filter((l) => l && !l.endsWith(`:${rel}`)).length : 0
+      return out ? out.split('\n').flatMap((l) => (l.startsWith(`${m.commit}:`) && l !== `${m.commit}:${rel}` ? [l.slice(m.commit.length + 1)] : [])).sort() : []
     },
   }
   /** 초안의 글이 든 커밋: PR이면 그 끝 커밋, 작업 폴더면 HEAD. 폴더의 글을 아직 커밋하지 않았으면 빈 글 */

@@ -108,12 +108,13 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
     const on = user(req)
     return on.writer.takeTodo(parseBody(C.AppDocTodoTake, req.body).todo)
   })
-  /** 잠긴 글을 고치기 전에: 그 글을 받는 에이전트의 환경과 그 글을 적은 파일의 수 */
+  /** 잠긴 글을 고치기 전에: 그 글을 받는 에이전트의 환경과 그 글을 적은 파일들 */
   app.get('/api/app-docs/reach', replies(C.AppDocReach), async (req): Promise<C.AppDocReach> => {
     const { path: p } = parseBody(C.AppDocFileQuery, req.query)
     if (!admin) throw missing()
     const g = guideDocs(root), all = [g.agents, ...g.rules, ...g.skills, g.design, ...g.manage, ...g.about].filter((x) => x !== null)
-    return { agents: all.find((x) => x.path === p)?.envs.length ?? 0, files: await docs.mentions(p) }
+    const files = await docs.mentions(p)
+    return { agents: all.find((x) => x.path === p)?.envs.length ?? 0, files: files.length, names: files.slice(0, C.REACH_NAMES) }
   })
   return writer && work ? guardDocs(work, writer.held, writer.keep) : work
 }

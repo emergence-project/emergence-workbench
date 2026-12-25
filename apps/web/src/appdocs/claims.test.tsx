@@ -99,9 +99,9 @@ describe('앱 문서의 내 차례 (C7)', () => {
     draw(<Read />)
     expect(needCount(noticesOf({ counts }).filter((x) => x.kind === 'doc'))).toBe(n)
     expect(counts.filter((x) => x.kind === 'about')).toHaveLength(1)
-    // 내 차례가 없으면 레일은 전처럼 소개의 수(규칙 · 실험)를 보인다
+    // 내 차례가 없으면 레일에는 수가 없다: 소개의 수(규칙 · 실험, 확인 전인 절)는 「앱 소개」 안에만 있다
     client.setQueryData(qk.appDocs, { ...list, admin: false })
-    expect(draw(<DocsRailCount />)).toMatch(/data-ui="확인할 곳 수"[^>]*>1<|>1<\/span>/)
+    expect(draw(<DocsRailCount />)).toBe(''); expect(docsRailRoute()).toEqual({ page: 'docs' })
   })
 })
 

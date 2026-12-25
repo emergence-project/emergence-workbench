@@ -544,7 +544,7 @@ describe('화면의 사용자만', () => {
       for (const more of [{}, { words: '' }, { words: '  ' }]) expect((await app.inject({ method: 'POST', url: '/api/app-docs/write', headers: { 'x-rw-screen': '1' }, payload: { op: 'reject', path: SPEC, id: 'C1', sum: 'a'.repeat(14), ...more } })).statusCode).toBe(400)
       const ok = await app.inject({ method: 'POST', url: '/api/app-docs/write', headers: { 'x-rw-screen': '1' }, payload: { op: 'save', path: GOAL, hash, body: text.replace('첫 글', '새 글') } })
       expect(ok.json()).toMatchObject({ write: { path: GOAL, did: ['save'] }, changed: null })
-      expect((await app.inject(`/api/app-docs/reach?path=${encodeURIComponent('AGENTS.md')}`)).json()).toMatchObject({ files: 3 })
+      expect((await app.inject(`/api/app-docs/reach?path=${encodeURIComponent('AGENTS.md')}`)).json()).toMatchObject({ files: 3, names: expect.arrayContaining([RULES]) })
       await vi.waitFor(() => expect(f.st.prs).toHaveLength(1), { timeout: 20_000 })
       await vi.waitFor(async () => expect((await app.inject('/api/app-docs')).json().writes[0].pr).not.toBeNull(), { timeout: 20_000 })
     } finally { await app.close() }
