@@ -22,7 +22,7 @@ import { Tag } from '../parts/Tag'
 import { usePhone } from '../phoneLayout'
 import { qk } from '../queries'
 import { go, href } from '../router'
-import { AreaTags, ConditionBar, Fold, LockMark, Sec, sourceName, SourceLink, StateTags, UnreadBar, useChats } from './docParts'
+import { AreaTags, ConditionBar, Fold, LockMark, Sec, sourceName, SourceLink, StateTags, StatusBand, UnreadBar, useChats } from './docParts'
 import { AgentLine, AgentLines, claimsOn, DocTalkButton, TakeButton, useAppChats, useDocAgent, useSpecClaims } from './claims'
 import { CheckList, DoneCheck, evidenceLinks } from './CheckList'
 import { Course } from './Course'
@@ -101,6 +101,7 @@ export function DocView({ model, path, from, rightOpen, onSaved }: { model: Docs
             {canEdit && row?.trusted !== false && <IconButton data-ui="고치기" data-tip={t('수정', 'Edit')} aria-label={t('수정', 'Edit')} disabled={text0 === null} onClick={edit}>{Icon.pencil}</IconButton>}
             {approvable && <ApproveButton path={path} from={from} hash={hash} text={text0 ?? ''} onCompare={show} />}</span>}
         </PaneHead>
+        <StatusBand row={row} />
         {from && row && <div className="file-notice" data-ui="초안 알림"><span>{t('아직 합치지 않은 초안입니다', 'This is a draft that is not merged yet')}</span>{row.sources.map((s) => <SourceLink key={s.id} source={s} />)}{model.editable && row.state === '승인 기다림' && !approvable && <span>{t('승인은 그 에이전트에게 말합니다', 'Tell that agent that you approve')}</span>}</div>}
         {!from && row?.spec?.unread && <UnreadBar />}
         {saved && <WriteBar w={saved} onCompare={show} onResume={(text, base) => { const c = takeBack(path, title, { base, text }, phone); if (c) show(c); else setMode('edit') }} />}
@@ -158,8 +159,8 @@ function Body({ model, path, from, title, body, row, risk, held, chats, course }
   return (
     <article className="page-body about ad-doc" data-ui="앱 문서 본문">
       <header><h1 className="h-title">{title}{card?.untranslated && <> <Tag line dim>{t('번역 전', 'Not translated')}</Tag></>}</h1></header>
-      {row && <div className="ad-prop" data-ui="속성 줄"><StateTags row={row} /><AreaTags model={model} area={row.area} tab={row.spec?.kind === 'goal' ? 'goals' : 'specs'} /><GoalLink model={model} row={row} />
-        {spec && row.state === '진행 중' && <ConditionBar spec={spec} />}{spec && <AgentLine claims={held} chats={chats} />}</div>}
+      {/* 상태와 완료 조건은 머리줄 아래 띠(StatusBand)에 있다 */ row && (row.area.length > 0 || held.length > 0 || (spec?.kind === 'spec' && model.goalOf(row.goal))) && <div className="ad-prop" data-ui="속성 줄"><AreaTags model={model} area={row.area} tab={row.spec?.kind === 'goal' ? 'goals' : 'specs'} /><GoalLink model={model} row={row} />
+        {spec && <AgentLine claims={held} chats={chats} />}</div>}
       {spec && <CheckList model={model} path={path} spec={spec} from={from} />}
       <DoneCheck model={model} path={path} row={row} from={from} />
       {row && canReopen(model, row, from) && <Reopen path={path} row={row} />}

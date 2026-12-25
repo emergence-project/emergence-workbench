@@ -78,6 +78,8 @@ code:
   - 상태는 글에 적힌 승인과 완료 조건에서 셉니다. 근거와 확인이 적힌 조건만 끝난 것으로 셉니다. `pnpm agent:dev-status`와 같은 함수(`readSpecDoc`)를 씁니다.
   - 합치지 않은 초안은 열린 PR과 이 컴퓨터의 작업 폴더에서 찾습니다. 다른 계정이 연 PR은 제목만 보입니다.
 - **글 한 장**은 「내가 읽을 것」과 「에이전트가 읽을 것」으로 나눠 접고 폅니다. 정보 패널은 상태 · 영역 · 상위 목표 · 맡은 에이전트와 파일 · 고친 때를 보입니다.
+  - 글 머리줄은 왼쪽에 위치와 제목, 오른쪽에 행동(연필 · 「승인」 등)을 둡니다. 「승인」의 툴팁은 「승인 = 이대로 만들어도 됨」입니다. 따로 「묻기」 단추를 두지 않고, 글에 묻는 일은 오른쪽 레일의 에이전트 칸이 합니다(연 글이 붙습니다).
+  - 상태가 있는 글(명세 · 목표)은 머리줄 바로 아래 한 줄 띠에 지금 상태와, 완료 조건이 있으면 「완료 조건 n/m」을 보입니다. 단위(PR)의 진행 수와 설명 글은 띠에 두지 않고, 닫지 않습니다. 상태가 없는 글에는 띠가 없습니다.
 - **승인한 명세**는 제목 아래, 「내가 읽을 것」 위에 구현의 진행을 보입니다.
   - 「진행」은 단위(PR)마다 기다림 · 구현 중 · 내 답을 기다림 · 합침을 보이고, 제목 옆에 `1/6`처럼 합친 수를 적습니다. 수는 PR에서 세고 글에 적지 않습니다. 명세 목록과 문서 홈에는 보이지 않습니다.
   - 맡은 브랜치가 승인한 칸이나 이미 있던 물음 · 판단을 바꾸면, 합치기 전에도 「진행」 옆에 PR 번호와 바뀐 칸의 이름을 보입니다. 브랜치가 갈라진 때의 글을 읽지 못하면 「견주지 못함」으로 보입니다.
@@ -160,6 +162,10 @@ code:
 - PR 하나는 고친 글만 바꿉니다. 고치지 않은 줄과 머리말은 그대로 둡니다.
 - 저장소에 대화의 링크와 이 컴퓨터의 경로를 적지 않습니다.
 ### 결정
+- **글 머리줄에 「묻기」 단추를 더하지 않고, 상태와 완료 조건은 그 아래 한 줄 띠에 지금 값만 보인다. 「승인」의 뜻은 툴팁에 둔다.** (2026-12-25)
+  - 까닭: 상태와 완료 조건이 오른쪽 정보 칸에만 있어 칸을 닫으면 보이지 않았다. 머리줄에 「묻기」 단추를 더하는 대신 오른쪽 레일의 에이전트 칸을 쓴다.
+  - 다시 볼 때: 띠가 다른 알림 줄과 겹쳐 글 위가 붐빌 때.
+  - 출처: 사용자 결정(시안 docs-head 안 B)
 - **글마다 「잠금」 스위치를 둔다. 잠그는 PR은 앱이 자동으로 합치고, 푸는 PR은 사용자가 GitHub에서 합친다(명세 133).** (2026-12-25)
   - 까닭: 글 하나를 잠그거나 풀려면 목록 화면에서 경로를 적어야 했다. 잠그기는 보호를 늘리기만 해 자동으로 합쳐도 되고, 풀기는 화면을 흉내 낸 스크립트가 보호를 풀지 못하게 사용자가 직접 합친다.
   - 다시 볼 때: 잠그는 PR이 자주 막히거나, 누르지 않은 잠금이 합쳐질 때.
@@ -217,6 +223,8 @@ code:
   - The status is counted from the approval and the done conditions written in the document. Only a condition with evidence and a check counts as done. The same function (`readSpecDoc`) serves `pnpm agent:dev-status`.
   - Unmerged drafts come from open PRs and the work folders on this computer. A PR opened by another account shows its title only.
 - **One document** splits into "For me to read" and "For agents to read", each of which folds. The info panel shows status, areas, goal, agent, file and last change.
+  - The document header holds the place and title on the left and the actions (the pencil, Approve and so on) on the right. Approve's tooltip reads "Approve = OK to build as written". There is no separate Ask button: asking about the document is done in the agent pane on the right rail, which attaches the open document.
+  - A document with a status (specs and goals) shows a one-line band right under the header: the current status and, when it has conditions, "Conditions n/m". The band holds no progress count of the parts (pull requests) and no explanation, and it cannot be closed. A document without a status has no band.
 - **An approved spec** shows how its work is going under the title, above "For me to read".
   - Progress shows each unit (pull request) as waiting, in progress, waiting for your answer or merged, with the merged count beside the heading, such as `1/6`. The count comes from pull requests and is not written in the document. The spec list and Docs home do not show it.
   - When the branch working on the spec changes an approved section, or a question or decision that was already there, the pull request number and the section names show beside Progress before it is merged. When the text the branch started from cannot be read, it shows as not compared.
@@ -299,6 +307,10 @@ code:
 - One pull request changes only the edited document. Other lines and the front matter stay as they are.
 - Conversation links and paths of this computer are not written to the repository.
 ### Decisions
+- **The document header gets no Ask button; status and conditions show as current values in a one-line band under it. What Approve means goes in its tooltip.** (2026-12-25)
+  - Why: status and conditions were only in the info panel on the right, so closing the panel hid them. Instead of an Ask button in the header, the agent pane on the right rail is used.
+  - Revisit when: the band crowds the top of the document together with other notice lines.
+  - Source: mockup docs-head option B, decided by the user
 - **Each document has a Lock switch. The app merges a pull request that locks by itself, and the user merges one that unlocks on GitHub (spec 133).** (2026-12-25)
   - Why: to lock or unlock one document, the user had to type its path on the list screen. Locking only adds protection, so it can merge by itself. The user merges an unlock so that a script that imitates the screen cannot remove protection.
   - Revisit when: pull requests that lock are often blocked, or a lock the user did not press is merged.
