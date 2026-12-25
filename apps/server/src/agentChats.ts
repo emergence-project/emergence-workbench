@@ -205,9 +205,11 @@ export class AgentChats extends AgentChatsResume {
     if (it?.mockup) return answerMockup(c, it, a0, more, this.mockupOps())
     if (it?.questions) { answerQuestions(it, a0, more, this.asks); return wireOf(c) }
     // 무거운 카드 (12/9 할 일 31): 허락은 카드의 문장을 친 때만, 「늘」 없이 한 번. 친 문장은 카드의 허락 줄에 남긴다
+    // 앱이 지울 것을 다 읽어 「삭제」 상자로 보인 카드(targets, 서버가 정함)는 「n개 삭제」 버튼 한 번으로 허락한다 (12/25 사용자 결정). 이때도 「늘」은 없다
     const typed = it?.heavy && !it.answer && a0 !== 'deny' ? heavyTyped(it.heavy, more.typed) : undefined
-    if (it?.heavy && !it.answer && a0 !== 'deny' && !typed) throw new WorkbenchError(400, t(`되돌릴 수 없는 일이라 「${heavySentence(it.heavy, 'ko')}」를 그대로 쳐야 허락됩니다`, `This cannot be undone: type "${heavySentence(it.heavy, 'en')}" exactly to allow it`))
-    const a: AskAnswer = typed ? 'allow' : a0
+    const shown = !!it?.heavy && !!it.targets?.length && a0 === 'allow'
+    if (it?.heavy && !it.answer && a0 !== 'deny' && !typed && !shown) throw new WorkbenchError(400, t(`되돌릴 수 없는 일이라 「${heavySentence(it.heavy, 'ko')}」를 그대로 쳐야 허락됩니다`, `This cannot be undone: type "${heavySentence(it.heavy, 'en')}" exactly to allow it`))
+    const a: AskAnswer = typed || shown ? 'allow' : a0
     // 계획 카드는 하나만 답한다: 답하기 전에 더 앞의 열린 계획 카드를 닫는다. 이 카드가 옛것이면 이 카드가 닫혀 아래에서 409
     if (it?.plan !== undefined) this.replacePlans(c)
     const resolve = this.asks.get(ask)
@@ -257,7 +259,7 @@ export class AgentChats extends AgentChatsResume {
     if (answer !== 'deny' && plan) {
       if (more.mode) { c.mode = more.mode; c.modeBy = 'pick' } // 승인 때 고른 단계는 직접 고른 것
       else if (c.mode === 'plan') c.mode = 'ask'
-    } else if (answer !== 'deny' && meta) c.preAllowed = { match: meta.match, key: meta.key, ...(it.heavy && more.typed && { typed: true as const }) } // 무거운 카드는 친 문장이 있어야 (12/9)
+    } else if (answer !== 'deny' && meta) c.preAllowed = { match: meta.match, key: meta.key, ...(it.heavy && (more.typed || it.targets?.length) && { typed: true as const }) } // 무거운 카드는 친 문장이나 삭제 상자가 있어야 (12/9, 12/25)
     reopen = expirePermissionCards(c) // 이어 간 뒤 다른 옛 허락 카드에 답하면 끝난 일을 다시 시킨다 (12/22)
     const prompt = restoredPrompt(it, answer, more.note)
     const text = answer === 'deny' ? t('앱이 다시 켜지기 전에 물은 것을 거절했습니다', 'Declined what it asked before the app restarted') : t('앱이 다시 켜지기 전에 물은 것에 답했습니다. 이어 갑니다', 'Answered what it asked before the app restarted. Continuing')

@@ -28,17 +28,30 @@ export function heavyFacts(cmd: string, repo: string): AskTarget[] {
       const abs = path.resolve(root, a)
       const rel = path.relative(root, abs)
       if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || rel.split(path.sep).includes('.git')) return []
+      // 이 목록만 보고 버튼 한 번으로 허락하므로(12/25), 저장소 밖으로 이어진 링크와 다 못 보이는 긴 목록은 읽지 않은 것으로 둔다
+      if (!insideReal(root, abs)) return []
       const fact = factOf(abs, rel.split(path.sep).join('/'))
+      if (fact === 'link') return []
       if (fact) out.push(fact)
-      if (out.length >= MAX_TARGETS) return out
+      if (out.length > MAX_TARGETS) return []
     }
   }
   return out
 }
 
-function factOf(abs: string, rel: string): AskTarget | undefined {
+/** 경로의 위 폴더가 링크를 따라가도 저장소 안인지 */
+function insideReal(root: string, abs: string): boolean {
+  let dir: string
+  try { dir = fs.realpathSync(path.dirname(abs)) } catch { return true } // 없는 폴더: 지울 것도 없다
+  const rel = path.relative(root, dir)
+  return !rel.startsWith('..') && !path.isAbsolute(rel)
+}
+
+/** 지울 것 하나. 링크는 'link'(「rm -rf 링크/」는 링크 너머를 지운다) */
+function factOf(abs: string, rel: string): AskTarget | 'link' | undefined {
   let st: fs.Stats
   try { st = fs.lstatSync(abs) } catch { return undefined }
+  if (st.isSymbolicLink()) return 'link'
   if (st.isDirectory()) return { path: rel, dir: true, files: countFiles(abs) }
   const title = /\.md$/i.test(rel) && st.isFile() && st.size < 1_000_000 ? noteTitle(abs) : undefined
   return { path: rel, ...(title && { title }) }

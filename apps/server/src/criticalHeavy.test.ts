@@ -502,10 +502,12 @@ describe('다시 켠 뒤 남은 무거운 카드 (answerRestored · keepAsks)', 
     const c = chats.create({ rid: 'p', text: `go:rm ${r}/a.txt` })
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('waiting'))
     const a = chats.get(c.id).items.find((i): i is Ask => i.kind === 'ask')!
-    expect(a).toMatchObject({ does: 'delete', once: true, heavy: { ko: `${r}/a.txt 삭제` } })
-    expect(status(() => chats.answer(c.id, a.id, 'allow'))).toBe(400)
-    chats.answer(c.id, a.id, 'allow', { typed: `사용자는 ${r}/a.txt 삭제를 허용합니다` })
+    expect(a).toMatchObject({ does: 'delete', once: true, heavy: { ko: `${r}/a.txt 삭제` }, targets: [{ path: 'a.txt' }] })
+    // 앱이 지울 것을 다 읽어 「삭제」 상자로 보인 카드는 「n개 삭제」 버튼 한 번으로 허락한다 (12/25). 「늘」은 여전히 문장이 있어야
+    expect(status(() => chats.answer(c.id, a.id, 'always'))).toBe(400)
+    chats.answer(c.id, a.id, 'allow')
     await vi.waitFor(() => expect(texts(chats, c.id)).toEqual(['ran']))
+    expect(chats.get(c.id).items.find((i): i is Ask => i.kind === 'ask')).toMatchObject({ answer: 'allow' })
     await shut()
   })
 

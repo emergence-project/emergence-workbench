@@ -50,6 +50,8 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
   const [typed, setTyped] = useKept(scope, 'typed', '')
   useEffect(() => { if (done) forgetKept(scope) }, [done, scope])
   const heavyOk = !!it.heavy && heavyReady(it.heavy, typed, busy)
+  // 앱이 지울 것을 다 읽어 「삭제」 상자로 보인 카드는 문장 대신 「n개 삭제」 버튼 한 번 (12/25 사용자 결정). 서버도 같은 조건(targets)으로 받는다
+  const shown = !!it.heavy && !!it.targets?.length
   return (
     <AskFrame dock={dock} kind="permit" done={done} ui="허락 카드" className="ac-ask"
       top={done ? <>
@@ -73,10 +75,11 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
       {/* 문장을 쳐서 허락한 카드는 그 문장을 명령 아래에 남긴다 (12/9 할 일 31) */}
       {done && it.typed && <div className="muted ac-hint" data-ui="친 허락 문장">{t('친 문장', 'Typed')}: {it.typed}</div>}
       {!done && <RestoredLine it={it} />}
-      {!done && it.heavy && <HeavyType target={it.heavy} typed={typed} onTyped={setTyped} ok={heavyOk} onEnter={() => void answer('allow', { typed })} />}
+      {!done && it.heavy && !shown && <HeavyType target={it.heavy} typed={typed} onTyped={setTyped} ok={heavyOk} onEnter={() => void answer('allow', { typed })} />}
       {!done && (
         <Choices busy={busy}
-          choices={it.heavy ? [{ label: t('허락', 'Allow'), ui: '무거운 허락 버튼', disabled: !heavyOk, run: () => void answer('allow', { typed }) }] : [
+          choices={shown ? [{ label: t(`${it.targets!.length}개 삭제`, `Delete ${it.targets!.length}`), ui: '삭제 허락 버튼', danger: true, run: () => void answer('allow') }]
+          : it.heavy ? [{ label: t('허락', 'Allow'), ui: '무거운 허락 버튼', disabled: !heavyOk, run: () => void answer('allow', { typed }) }] : [
             { label: changed ? t('허락 · 변경사항을 보고 다시 판단', 'Allow, but re-check what changed first') : t('허락', 'Allow'), ui: '허락 버튼', run: () => void answer('allow') },
             // 삭제 · 외부는 「늘」 없이 한 번씩 (되돌리기 어려워서). 다시 켠 뒤에는 바뀐 것이 없을 때만
             ...(it.once || changed ? [] : [{ label: alwaysName(it), ui: '늘 허락 버튼', run: () => void answer('always') }]),
