@@ -17,11 +17,11 @@ describe('갈래마다 받는 정본 파일 (GUIDE_FILES, 12/7)', () => {
 })
 
 describe('앱 안 대화의 지침 (inAppGuide)', () => {
-  const user = [{ file: 'rules/all.md', text: '# 모든 에이전트\n\n- 두괄식' }]
+  const user = [{ file: 'rules/research.md', text: '# 연구 공통 규칙\n\n- 두괄식' }]
   it('세 층의 제목 아래 앱 지침(파일의 제목을 층 제목으로) · 사용자 원칙(제목을 내림) · 저장소 규칙을 차례로 둔다', () => {
     const t = inAppGuide({ branch: 'use', app, user, repo: [{ file: 'AGENTS.md', text: '# 이 저장소\n\n- 계획 먼저' }] })
     const at = (s: string) => t.indexOf(s)
-    for (const s of ['## 앱 지침', '### AGENTS.md', '### 기본 원칙 (.agents/rules/working.md)', '#### 지킬 것', '## 사용자 원칙', '### rules/all.md', '#### 모든 에이전트', '## 저장소 규칙', '### 이 저장소 (AGENTS.md)']) expect(at(s), s).toBeGreaterThan(-1)
+    for (const s of ['## 앱 지침', '### AGENTS.md', '### 기본 원칙 (.agents/rules/working.md)', '#### 지킬 것', '## 사용자 원칙', '### rules/research.md', '#### 연구 공통 규칙', '## 저장소 규칙', '### 이 저장소 (AGENTS.md)']) expect(at(s), s).toBeGreaterThan(-1)
     expect(at('## 앱 지침')).toBeLessThan(at('## 사용자 원칙'))
     expect(at('## 사용자 원칙')).toBeLessThan(at('## 저장소 규칙'))
     expect(t).not.toContain('# 기본 원칙\n')
@@ -30,6 +30,8 @@ describe('앱 안 대화의 지침 (inAppGuide)', () => {
     expect(inAppGuide({ branch: 'use', app, user })).not.toContain('## 저장소 규칙')
     expect(inAppGuide({ branch: 'use', app, user, repo: [] })).toContain('(이 저장소에는 AGENTS.md가 없다)')
     expect(inAppGuide({ branch: 'use', app, user: [] })).toContain('(아직 없다: 설정 › 공통 규칙)')
+    // 공통 규칙은 앱을 쓰는 에이전트만 받는다: 앱을 개발하는 대화에 그 설정을 가리키지 않는다
+    expect(inAppGuide({ branch: 'inside', app, user: [] })).not.toContain('공통 규칙')
     expect(inAppGuide({ branch: 'use', app: [], user })).toContain('(이 앱에는 지침 파일이 없다)')
   })
   it('에이전트가 스스로 읽는 글은 이름만 적고, 지침 파일이 없다고 하지 않는다 (명세 133 C6)', () => {

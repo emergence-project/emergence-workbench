@@ -287,6 +287,12 @@ describe('고친 글이 가는 길 (C8 · C42 · C49)', () => {
     expect(bar({ state: 'merged', undo: false })).not.toContain('data-ui="합침"')
     expect(writeOn([write({ did: ['compare'] })], GOAL)).toBeUndefined()
   })
+  it('PR의 댓글로 답한 일은 단 것과 아직 달지 못한 것의 말이 다르다', () => {
+    const told = (error: string | null) => bar({ state: 'told', pr: null, chat: null, from: 'pr:31', error })
+    expect(told(null)).toContain('답을 PR #31의 댓글로 남겼습니다')
+    const not = told('아직 댓글을 달지 못했습니다: 거절. 다시 보냅니다')
+    expect(not).toContain('PR #31에 남길 답: 아직 댓글을 달지 못했습니다: 거절. 다시 보냅니다'); expect(not).not.toContain('남겼습니다')
+  })
   it('어느 상태에서나 나가는 길이 있다: 맡긴 대화가 있어도, PR이 없어도', () => {
     const out: Record<AppDocWrite['state'], string> = { queued: '버리기', opening: '버리기', waiting: '버리기', briefing: '버리기', blocked: '버리기', told: '버리기', changed: '이어서 고치기', merged: '되돌리기' }
     for (const s of AppDocWriteShape.shape.state.options) for (const chat of [null, 'c1']) for (const pr of [null, write().pr]) {

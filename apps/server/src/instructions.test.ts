@@ -40,13 +40,18 @@ describe('설정 › 에이전트: 지시 처리', () => {
   it('에이전트(x-rw-agent)는 시작 권한 · 에이전트 권한(kinds · per)을 바꾸지 못한다: 403, 사용자 화면은 바꾼다 (12/1 검토)', async () => {
     const a = buildApp({ configDir: path.join(tmp, 'config-agent-perm') })
     const agent = { 'x-rw-agent': 'claude-code' }
-    for (const payload of [{ kinds: { project: { trust: 'auto' } } }, { per: { codex: { trust: 'auto' } } }]) {
+    // 「묻지 않게 바꾸기」(free, 명세 138 PR 3)도 시작 권한을 넓히는 칸이다
+    for (const payload of [{ kinds: { project: { trust: 'auto' } } }, { per: { codex: { trust: 'auto' } } }, { free: { project: true } }]) {
       const r = await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: agent, payload })
       expect(r.statusCode).toBe(403)
     }
     expect((await a.inject({ method: 'GET', url: '/api/settings/agents' })).json().kinds.project).toEqual({})
     expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: agent, payload: { review: 'edits' } })).statusCode).toBe(200)
     expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { kinds: { project: { trust: 'ask' } } } })).json().kinds.project).toEqual({ trust: 'ask' })
+    // 사용자가 누른 「묻지 않게 바꾸기」: 그 환경이 적히고 옛 값(kinds)은 그대로 남는다
+    const freed = (await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { free: { project: true } } })).json()
+    expect(freed.free).toEqual(['project'])
+    expect(freed.kinds.project).toEqual({ trust: 'ask' })
     await a.close()
   })
 

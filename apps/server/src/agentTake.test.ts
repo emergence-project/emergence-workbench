@@ -84,6 +84,8 @@ describe('명세 맡기', () => {
     prs[0]!.updated = new Date(Date.now() - 3 * DAY - 1000).toISOString()
     expect((await claims()).claims[0]).toMatchObject({ stalled: true })
     await expect(chats.takeSpec({ spec: SPEC, unit: 'PR 4' })).rejects.toThrow(/이미 PR #7이 맡고 있습니다/)
+    // 명세의 조각 id(「4」)만 보내도 PR의 `명세:` 줄(「PR 4」)과 같은 조각으로 본다
+    await expect(chats.takeSpec({ spec: SPEC, unit: '4' })).rejects.toThrow(/이미 PR #7이 맡고 있습니다/)
     await expect(chats.takeSpec({ spec: '.agents/specs/9-x.md', branch: 'codex/docs' })).rejects.toThrow(/다른 단위를 맡았습니다/)
     const r = await chats.takeSpec({ spec: SPEC, branch: 'codex/docs' })
     await idle(r.chat.id)

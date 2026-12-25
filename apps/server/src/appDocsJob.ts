@@ -3,7 +3,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { answerSpec, answerTodo, approvalMarks, docHunks, docWay, isRecord, joinJudged, judgedIn, judgedLines, lockOf, lockSettings, mergeDoc, oneLineWords, pressedLine, privateIn, PROTECTED_LIST_FILE, protectedPaths, readTodo, replayMarks, sameChanges, savedByUser, setFront, setLocked, TODO_FILE, withoutMarks, type JudgedOn, type SpecDoc } from '@rw/core'
+import { answerSpec, answerTodo, approvalLine, approvalMarks, docHunks, docWay, hasChange, isRecord, joinJudged, judgedIn, judgedLines, lockOf, lockSettings, mergeDoc, oneLineWords, pressedLine, privateIn, PROTECTED_LIST_FILE, protectedPaths, readSpecDoc, readTodo, replayMarks, sameChanges, sameSpec, savedByUser, setFront, setLocked, TODO_FILE, withoutMarks, type JudgedOn, type SpecDoc } from '@rw/core'
 import type { Chat, NewChatBody } from '@rw/core/contract/agentChats'
 import type { AppDocWrite, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { SpecClaims } from '@rw/core/contract/appSpecs'
@@ -19,7 +19,7 @@ import { highRiskFiles } from './highRisk.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
-export const Note = z.object({ text: z.string(), /** 맡은 대화가 없으면 새 대화를 연다 (답) */ open: z.boolean(), /** 답한 할 일: 그 할 일을 맡은 대화에 보낸다 */ todo: z.object({ id: z.string(), title: z.string() }).optional(), /** main에 합친 뒤에만 전한다 (승인): 합치지 못하면 전하지 않는다 */ merged: z.boolean().optional() })
+export const Note = z.object({ text: z.string(), /** 맡은 대화가 없으면 새 대화를 연다 (답) */ open: z.boolean(), /** 답한 할 일: 그 할 일을 맡은 대화에 보낸다 */ todo: z.object({ id: z.string(), title: z.string() }).optional(), /** main에 합친 뒤에만 전한다 (승인): 합치지 못하면 전하지 않는다 */ merged: z.boolean().optional(), /** 앱 밖 에이전트의 초안에 한 답: 대화가 아니라 그 PR의 댓글로 남긴다. mark = 같은 댓글을 두 번 달지 않게 댓글에 넣는 표시 */ pr: z.object({ number: z.number(), mark: z.string(), /** 달지 못한 횟수와 마지막으로 해 본 때: 다시 보내는 사이를 벌린다 */ tried: z.number().optional(), at: z.string().optional() }).optional() })
 export const Job = z.object({
   id: z.string(), path: z.string(), from: z.string().nullable(), title: z.string(), locked: z.boolean(),
   files: z.record(z.string(), z.object({ before: z.string(), after: z.string() })),
@@ -47,7 +47,7 @@ export const Job = z.object({
   since: z.string().default(''), looked: z.string().default(''), stopped: z.boolean().default(false),
 })
 export type Job = z.infer<typeof Job>
-export const Store = z.object({ jobs: z.array(Job), /** 할 일 · 답을 맡은 대화: 할 일 id나 글의 경로 → 대화 id */ takes: z.record(z.string(), z.string()) })
+export const Store = z.object({ jobs: z.array(Job), /** 할 일 · 답을 맡은 대화: 할 일 id나 글의 경로 → 대화 id */ takes: z.record(z.string(), z.string()), /** 명세 → main에서 마지막으로 본 승인 줄. 대화에서 말로 한 승인을 한 번만 알리는 데 쓴다 (appDocsWrite.ts spoken). 없으면 아직 본 적이 없다 */ approved: z.record(z.string(), z.string()).optional() })
 export type Did = Job['did'][number]
 /** 앱 문서가 보는 대화의 칸 */
 export type DocChat = Pick<Chat, 'id' | 'state' | 'items' | 'merged'>
@@ -123,7 +123,7 @@ export const overlay = (jobs: Job[], p: string, text: string, from: string | nul
     const f = j.files[p]
     if (!f || j === but || j.landed || j.state === 'changed' || j.from !== from) continue
     if (out === f.before) out = f.after
-    else if (j.state !== 'merged' && j.state !== 'told' && out !== f.after) out = onto(j, f, out) ?? out
+    else if (j.state !== 'merged' && (j.state !== 'told' || byComment(j)) && out !== f.after) out = onto(j, f, out) ?? out
   }
   return out
 }
@@ -185,6 +185,105 @@ export const notPublic = (secret: string) => new WorkbenchError(400, t(`공개 �
 export const alreadyMerged = () => new WorkbenchError(409, t('그 PR은 이미 합쳤습니다. 되돌리려면 「되돌리기」를 누르세요', 'That pull request is already merged. Press Undo to go back'))
 export const stoppedWhy = () => t('이레 동안 끝나지 않아 더 보지 않습니다. 「다시 시도」를 누르면 다시 봅니다', 'It did not finish in seven days, so the app stopped looking. Press "Try again" to look again')
 export const otherPr = (p: string) => new WorkbenchError(409, t(`함께 고친 다른 PR이 아직 끝나지 않았습니다: ${p}`, `Another pull request that changes it is not finished yet: ${p}`))
+export const spokenText = (p: string) => t(`사용자가 대화에서 한 승인이 main에 들어왔습니다: ${p}. 이어서 해 주세요.`, `The approval the user gave in a conversation is now on main: ${p}. Please go on.`)
+/** 그 명세를 맡은 이 (appDocsWrite.ts에서 나눔): 이 컴퓨터의 앱 안 대화, 앱 밖, 없음. 앱이 사용자의 고침으로 연 PR은 맡은 것이 아니다 */
+export async function holderIn(chats: DocChats | undefined, jobs: Job[], p: string): Promise<{ kind: 'chat'; id: string; pr: number } | { kind: 'outside' } | null> {
+  if (!chats) return null
+  const { claims, error } = await chats.specClaims()
+  // 누가 맡았는지 모르는 채로 새 대화를 열지 않는다
+  if (error) throw new Error(error)
+  const own = new Set(jobs.flatMap((j) => (j.pr ? [j.pr.number] : [])))
+  const held = claims.filter((c) => sameSpec(c.spec, p) && !own.has(c.pr))
+  const mine = held.flatMap((c) => (c.holder.kind === 'chat' && !c.holder.machine ? [{ id: c.holder.id, pr: c.pr }] : []))[0]
+  return mine ? { kind: 'chat', ...mine } : held.length ? { kind: 'outside' } : null
+}
+/** 앱 밖 에이전트의 PR에 댓글로 답을 남긴 일: 맡긴 대화가 없고 그 PR의 초안에서 왔다 */
+export const byComment = (j: Pick<Job, 'state' | 'chat' | 'from'>): boolean => j.state === 'told' && !j.chat && !!j.from?.startsWith('pr:')
+type CommentDocs = { now(p: string, from?: string): Promise<DocNow | null>; prOpen(n: number): Promise<boolean | null> }
+/**
+ * 댓글로 답한 물음이 어디까지 왔나. done = 그 에이전트가 PR의 글에 답을 적었거나 물음을 없앴다(합쳐져 main에 들어간 것도). closed = 그 PR이 답을 넣지 않고 닫혔다. wait = 아직이거나 모른다.
+ * 초안이 보이지 않는 것만으로는 닫힌 것이 아니다: 연결이 없거나 gh가 실패했거나 계정을 몰라도 보이지 않는다. 열린 PR 목록을 제대로 읽었고 거기에 그 PR이 없을 때만 닫힌 것이다
+ */
+export async function commentState(j: Job, docs: CommentDocs): Promise<'done' | 'closed' | 'wait'> {
+  const f = j.files[j.path], cur = await docs.now(j.path, j.from!)
+  if (!f) return 'wait'
+  if (!cur && await docs.prOpen(Number(j.from!.slice(3))) !== false) return 'wait'
+  const raw = (cur ?? await docs.now(j.path))?.raw ?? null, put = raw !== null && hasChange(f.before, f.after, raw)
+  if (!cur) return put ? 'done' : 'closed'
+  const open = (text: string) => new Set(readSpecDoc(text, { file: j.path }).questions.filter((q) => q.answer === null).map((q) => q.id ?? 'Q'))
+  const asked = [...open(f.before)].filter((id) => !open(f.after).has(id))
+  return put || !asked.some((id) => open(cur.raw).has(id)) ? 'done' : 'wait'
+}
+/** 댓글로 답한 일을 본다 (appDocsWrite.ts told). 달지 못한 댓글이 남은 일은 지우지 않는다. 닫힌 PR의 답은 사용자에게 돌려준다 (「그새 바뀜」의 길) */
+export async function commentTold(j: Job, store: z.infer<typeof Store>, docs: CommentDocs, save: () => void): Promise<void> {
+  const r = await commentState(j, docs), unsent = j.notes.some((n) => n.pr), n = j.from!.slice(3)
+  if (r === 'wait' || (r === 'done' && unsent)) return
+  if (r === 'done') store.jobs = store.jobs.filter((x) => x !== j)
+  else {
+    j.state = 'changed'; j.notes = []
+    j.error = unsent ? t(`PR #${n}이 닫혀 답을 댓글로 달지 못했습니다`, `Pull request #${n} was closed, so the answer was not posted as a comment`) : t(`PR #${n}이 닫혀, 댓글로 남긴 답이 글에 들어가지 않았습니다`, `Pull request #${n} was closed, so the answer left as a comment did not get into the doc`)
+  }
+  save()
+}
+/** 아직 달지 못한 댓글이 있을 때 화면에 보이는 말 (단 뒤에는 없다). why = 달지 못한 까닭 */
+export const commentWait = (why?: string) => t(`아직 댓글을 달지 못했습니다${why ? `: ${why}` : ''}. 다시 보냅니다`, `The comment is not posted yet${why ? `: ${why}` : ''}. The app will try again`)
+/**
+ * 댓글 하나를 단다. 달았으면 true. 연결이 없으면 두고, 실패하면 화면에 알리고 다시 보내는 사이를 벌린다 (1분에서 두 배씩, 한 시간까지). 같은 표식의 댓글은 두 번 달리지 않으므로 단 뒤에 지운다
+ */
+export async function postComment(j: Job, note: z.infer<typeof Note>, post: ((n: number, body: string, mark: string) => Promise<void>) | undefined, online: () => Promise<boolean>, now: Date, save: () => void): Promise<boolean> {
+  const pr = note.pr!
+  if (pr.tried && pr.at && now.getTime() - Date.parse(pr.at) < Math.min(2 ** (pr.tried - 1), 60) * MIN) return false
+  let why: string | undefined
+  if (post && await online()) {
+    try {
+      await post(pr.number, note.text, pr.mark)
+      j.notes = j.notes.filter((x) => x !== note)
+      if (!j.notes.some((x) => x.pr)) j.error = null
+      save()
+      return true
+    } catch (e) { why = (e instanceof Error ? e.message : String(e)).trim().split('\n')[0]!.slice(0, 200); pr.tried = (pr.tried ?? 0) + 1; pr.at = now.toISOString() }
+  }
+  j.error = commentWait(why); save()
+  return false
+}
+type SpokenDocs = { texts(): Promise<ReadonlyMap<string, string>>; list(): Promise<{ source: string; docs: readonly { path: string; spec?: { approved: boolean; changedSections: readonly string[] } | null | undefined }[] }> }
+/**
+ * 대화에서 말로 한 승인 (명세 133 C13): 그 명세를 맡아 기다리던 대화에 한 번 알린다. 보내기 전에 적고, 보내지 못한 것이 분명하면 되돌린다.
+ * 기준은 main을 제대로 읽은 뒤에만 만든다(앱에 실린 글을 본 때 만들면, main을 읽은 첫 차례에 옛 승인을 모두 알린다). 처음 볼 때는 적어 두기만 한다.
+ * 화면이 승인으로 보는 것(승인했고 그 뒤 바뀐 칸이 없음)이고 전에 승인이 없었을 때만 알린다. 앱의 단추가 적은 줄은 그 일의 말로 이미 알린다
+ */
+export async function tellSpoken(store: z.infer<typeof Store>, save: () => void, chats: DocChats | undefined, docs: SpokenDocs, holderOf: (p: string) => Promise<{ kind: 'chat'; id: string } | { kind: 'outside' } | null>): Promise<void> {
+  const list = await docs.list()
+  if (list.source !== 'main') return
+  const first = !store.approved, seen = (store.approved ??= {}), texts = await docs.texts()
+  for (const { path: p, spec } of list.docs) {
+    if (!/^\.agents\/specs\/[^/]+\.md$/.test(p)) continue
+    const line = spec?.approved && !spec.changedSections.length ? approvalLine(texts.get(p) ?? '') : '', was = seen[p] ?? ''
+    if (line === was) continue
+    const h = first || !line || was || line.includes('앱에서 「승인」 단추를 누름') || !chats ? null : await holderOf(p)
+    seen[p] = line; save()
+    try { if (h?.kind === 'chat') chats!.send(h.id, { text: spokenText(p) }) } catch (e) { seen[p] = was; save(); throw e }
+  }
+  if (first) save()
+}
+/** 앱 문서가 되풀이해 도는 한 차례 (routes/appDocs.ts): 말로 한 승인을 알리다 던져도 확인한 결과를 적는 차례는 돈다 */
+export async function docsRound(writer: { pump(): Promise<unknown>; spoken(): Promise<unknown> }, checker: { tick(): Promise<unknown> }, warn: (m: string) => void): Promise<void> {
+  await writer.pump()
+  await writer.spoken().catch((e: unknown) => warn(`앱 문서: 말로 한 승인을 알리지 못했습니다: ${messageOf(e)}`))
+  await checker.tick()
+}
+/** PR에 남기는 답. 저장소에 올라가는 글이라 대화의 링크와 이 컴퓨터의 경로는 넣지 않는다 (답의 글은 put이 먼저 본다) */
+export const commentText = (p: string, q: string, said: string, mark: string) => `사용자가 앱 문서에서 이 PR의 초안에 있는 물음에 답했습니다.\n\n- 글: \`${p}\`\n- 물음: ${q}\n- 답: ${said}\n\n이 답을 그 물음 아래에 \`답:\` 줄로 적고 이어서 해 주세요.\n\n<!-- ${mark} -->`
+/** 표식은 PR · 글 · 물음 · 답으로 만든다: 일이 사라져 같은 답을 다시 해도 한 번만 달린다 */
+export const commentNote = (p: string, pr: number, id: string, c: { q: string; said: string }): z.infer<typeof Note> => {
+  const mark = `app-docs-answer:${sha256(`${pr}\n${p}\n${id}\n${c.said}`).slice(0, 16)}`
+  return { open: false, text: commentText(p, c.q, c.said, mark), pr: { number: pr, mark } }
+}
+/** PR에 댓글을 한 번만 단다: 같은 표시가 든 댓글이 이미 있으면 달지 않는다 (보낸 뒤 끊겨 다시 보낼 때) */
+export const prCommenter = (gh: (args: string[]) => Promise<string>) => async (n: number, body: string, mark: string): Promise<void> => {
+  const had = await gh(['api', '--paginate', `repos/{owner}/{repo}/issues/${n}/comments`, '--jq', '.[].body'])
+  if (!had.includes(mark)) await gh(['pr', 'comment', String(n), '--body', body])
+}
 export const outsideDraft = () => new WorkbenchError(409, t('앱 밖의 에이전트가 쓰고 있는 초안입니다. 그 에이전트에게 말하거나, 합친 뒤에 누르세요', 'An agent outside the app is writing this draft. Tell that agent, or press after it is merged'))
 export const missing = () => new WorkbenchError(409, t('그새 바뀌어 적지 않았습니다. 새로 읽은 글에서 다시 누르세요', 'The doc changed, so nothing was written. Press again on the new text'))
 /** 화면에 보인 글이 그새 바뀌었다: 적지 않고 새 글을 돌려준다 */
@@ -389,6 +488,7 @@ export function answerStep(cur: DocNow, b: { path: string; id: string; todo?: st
   const q = (b.path === TODO_FILE ? todo?.questions.find((x) => x.id === b.id) : spec?.questions.find((x) => (x.id ?? 'Q') === b.id))?.text ?? b.id
   return { text, step: {
     did: 'answer' as const, line: `${day} 물음에 답함: ${quoted(q)}`, permit: `${day} 사용자가 앱에서 답함`,
+    comment: { id: b.id, q, said },
     notes: [{ open: true, ...(todo && { todo: { id: todo.id, title: todo.title } }), text: answerText(b.path, todo?.title, q, said) }],
   } }
 }

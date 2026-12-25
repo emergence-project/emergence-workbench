@@ -57,7 +57,8 @@ export function useNoticeCounts(): Omit<Notice, 'key'>[] {
     { kind: 'repo', need: true, n: repos, text: t(`GitHub와 다른 프로젝트 ${repos}개`, `${plural(repos, 'project')} out of sync with GitHub`), open: () => go({ page: 'settings', part: 'repos' }) },
     // 결정을 기다리는 규칙 · 실험 (소개 › 실험, 11/27): 답은 그 표에서 한다
     ...asks.map((r) => ({ kind: 'about' as const, need: true, place: APP_RID, text: t(`결정할 ${r.entry.kind === 'experiment' ? '실험' : '규칙'}: ${r.entry.rule}`, `${r.entry.kind === 'experiment' ? 'Experiment' : 'Rule'} to decide: ${ruleShown(r.entry).rule}`), open: () => go({ page: 'about', part: askPart(r) }) })),
-    ...docs.map((x) => ({ kind: 'doc' as const, need: true, place: APP_RID, id: x.key, n: x.n, text: docText(x), open: () => go(x.to) })),
+    // 대화가 남긴 물음은 그 대화의 알림(NoticeBell.tsx의 chat)으로 이미 있다: 두 번 세지 않는다
+    ...docs.filter((x) => !x.chat).map((x) => ({ kind: 'doc' as const, need: true, place: APP_RID, id: x.key, n: x.n, text: docText(x), open: () => go(x.to) })),
     // 합친 잠긴 글은 하나에 소식 하나다 (명세 133 C8). 되돌리기는 그 글 위에 있다
     ...merged.map((x) => ({ kind: 'doc' as const, need: false, place: APP_RID, id: `merged:${x.id}`, n: 1, at: x.at, text: t(`잠긴 글을 합쳤습니다: ${x.title}`, `Locked doc merged: ${x.title}`), open: () => go({ page: 'docs', view: 'doc', id: x.path }) })),
     { kind: 'person', need: false, place: NETWORK, n: suggested, text: t(`새로 추천된 사람 ${suggested}명`, `${suggested} newly suggested people`), open: () => go({ page: 'network' }), read: () => markSuggestionsSeen(suggestedNames) },

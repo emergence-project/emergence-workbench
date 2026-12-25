@@ -15,7 +15,8 @@ beforeEach(() => {
   const rules = path.join(configDir, 'personal', 'rules')
   fs.mkdirSync(rules, { recursive: true })
   fs.mkdirSync(repo)
-  fs.writeFileSync(path.join(rules, 'all.md'), '---\ntitle: 모든 에이전트\n---\n# 모든 에이전트 원칙\n\n- 두괄식 ALL\n')
+  // 예전의 「모든 에이전트」 파일: 남아 있어도 읽지 않는다 (명세 133 PR 6b)
+  fs.writeFileSync(path.join(rules, 'all.md'), '---\ntitle: 모든 에이전트\n---\n# 모든 에이전트 원칙\n\n- 두괄식 OLDALL\n')
   fs.writeFileSync(path.join(rules, 'app-dev.md'), '# 앱 개발 원칙\n\n- 버그는 바로 APPDEV\n')
   fs.writeFileSync(path.join(rules, 'research.md'), '# 연구 원칙\n\n- 물리 검토는 사람 RESEARCH\n')
   fs.writeFileSync(path.join(repo, 'AGENTS.md'), '# 이 저장소\n\n- 계획 먼저 REPO\n')
@@ -26,14 +27,14 @@ afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }))
 const g = (kind: (typeof GUIDE_KINDS)[number]) => agentGuide({ kind, configDir, repo })
 
 describe('대화 종류마다 받는 지침 (agentGuide)', () => {
-  it('앱 고치기 · 피드백: 작업 · 개발 원칙과 관리 방침, 사용자 원칙 「모든 에이전트」만. 앱의 AGENTS.md. 저장소 규칙 층은 없다', () => {
+  it('앱 고치기 · 피드백: 작업 · 개발 원칙과 관리 방침, 앱의 AGENTS.md. 사용자 원칙과 저장소 규칙 층은 없다', () => {
     for (const kind of ['app', 'feedback'] as const) {
       const t = g(kind)
-      for (const x of ['### Core principles', '### Development principles', '### Management policy', '### rules/all.md', 'ALL']) expect(t, `${kind} ${x}`).toContain(x)
+      for (const x of ['### Core principles', '### Development principles', '### Management policy', '(없다: 앱을 개발하는 에이전트의 원칙은 앱 지침에 모두 있다)']) expect(t, `${kind} ${x}`).toContain(x)
       expect(t, '앱 개발 원칙 파일은 12/7에 지웠다: 남아 있어도 받지 않는다').not.toContain('APPDEV')
       expect(t).not.toContain('RESEARCH')
       expect(t).not.toContain('## 저장소 규칙')
-      expect(t).not.toContain('title: 모든 에이전트')
+      expect(t).not.toContain('OLDALL')
     }
   })
 
@@ -58,7 +59,7 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
     for (const kind of ['app', 'feedback'] as const) {
       const t = c(kind)
       for (const x of ['### Core principles', '### Development principles', '### Management policy', '스킬 `rw-pr`']) expect(t, `${kind} ${x}`).not.toContain(x)
-      for (const x of ['`AGENTS.md` · `.agents/rules/working.md` · `.agents/rules/development.md` · `.agents/rules/management.md`', 'ALL', '(.agents/rules/dev-period.md)']) expect(t, `${kind} ${x}`).toContain(x)
+      for (const x of ['`AGENTS.md` · `.agents/rules/working.md` · `.agents/rules/development.md` · `.agents/rules/management.md`', '(.agents/rules/dev-period.md)']) expect(t, `${kind} ${x}`).toContain(x)
       expect(t.includes('### 피드백 처리 규칙'), kind).toBe(kind === 'feedback')
     }
     // 중앙은 작업 폴더가 앱 저장소여도 스스로 읽지 않으므로 그대로 받는다
@@ -90,27 +91,35 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
     expect(devReportOn(true, { devReport: 'off' })).toBe(false)
   })
 
-  it('프로젝트: 연구 규칙만(기본 원칙 · 개발 원칙 없음, 명세 136), 「모든 에이전트」 · 「연구」, 그 저장소의 AGENTS.md', () => {
+  it('프로젝트: 연구 규칙만(기본 원칙 · 개발 원칙 없음, 명세 136), 설정 › 공통 규칙, 그 저장소의 AGENTS.md', () => {
     const t = g('project')
     expect(t).not.toContain('### Core principles')
-    for (const x of ['### Rules for research','ALL', 'RESEARCH', '## 저장소 규칙', '### 이 저장소 (AGENTS.md)', 'REPO']) expect(t, x).toContain(x)
+    for (const x of ['### Rules for research', 'RESEARCH', '## 저장소 규칙', '### 이 저장소 (AGENTS.md)', 'REPO']) expect(t, x).toContain(x)
     expect(t).not.toContain('### Development principles')
     expect(t).not.toContain('APPDEV')
+    // Working principles는 연구 지침에 이미 있어 따로 받지 않는다 (명세 133의 고침 줄)
+    expect(t).not.toContain('### Working principles (AGENTS.md)'); expect(t).not.toContain('OLDALL')
   })
 
-  it('중앙: 저장소 규칙 층이 없다', () => {
+  it('중앙: 저장소 규칙 층이 없다. AGENTS.md에서는 「Working principles」 절만 한 번 받는다 (명세 133 C35)', () => {
     const t = g('central')
     expect(t).toContain('RESEARCH')
+    expect(t.match(/Goal-Driven Execution/g)).toHaveLength(1)
+    expect(t).toContain('### Working principles (AGENTS.md)\n\n1. Goal-Driven Execution')
+    expect(t).toContain('Write Concisely'); expect(t).not.toContain('When developing the app'); expect(t).not.toContain('agent:dev-status'); expect(t).not.toContain('OLDALL')
+    expect(t.indexOf('### Working principles')).toBeLessThan(t.indexOf('### Core principles'))
     expect(t).not.toContain('## 저장소 규칙')
     expect(t).not.toContain('REPO')
   })
 
-  it('앱 밖 개발: 저장소에서 읽는 AGENTS.md와 .agents/rules/, 사용자 원칙 「모든 에이전트」', () => {
+  it('앱 밖 개발: 저장소에서 읽는 AGENTS.md와 .agents/rules/', () => {
     const t = g('outside')
     for (const x of ['### AGENTS.md', '### Core principles (.agents/rules/working.md)', '### Development principles (.agents/rules/development.md)', '스킬 `rw-pr`']) expect(t, x).toContain(x)
     expect(t).toContain(fs.readFileSync(appFile('.agents/rules/management.md'), 'utf8').split('\n').slice(2).join('\n').trim())
     expect(t).not.toContain('APPDEV')
     expect(t).not.toContain('RESEARCH')
+    // 앱을 개발하는 대화는 AGENTS.md를 통째로 받아 그 절을 한 번만 받는다
+    for (const k of ['outside', 'app', 'feedback'] as const) expect(g(k).match(/Goal-Driven Execution/g), k).toHaveLength(1)
   })
 
   it('다섯 종류가 서로 다른 글이다. 피드백 대화만 피드백 처리 규칙을 받는다 (12/4 D2)', () => {
@@ -121,6 +130,7 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
 
   it('사용자 원칙이 없으면 그렇다고 적는다', () => {
     expect(agentGuide({ kind: 'central', configDir: path.join(tmp, 'none') })).toContain('(아직 없다: 설정 › 공통 규칙)')
+    expect(agentGuide({ kind: 'project', configDir: path.join(tmp, 'none'), repo })).toContain('(아직 없다: 설정 › 공통 규칙)')
   })
 })
 

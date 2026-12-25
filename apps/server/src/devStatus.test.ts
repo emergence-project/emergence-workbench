@@ -22,7 +22,7 @@ const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../..
 const g = (dir: string, ...a: string[]) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
 const write = (dir: string, f: string, text: string) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), text) }
 const S = (n: number) => `.agents/specs/${n}-s.md`
-const OK = '2026-01-01 「승인」', BUILT = '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 맞음\n'
+const OK = '2026-01-01 「승인」', BUILT = '- [x] C1. 하나 (시험)\n  - 근거: #1\n  - 확인: 2026-12-21 · 맞음\n'
 /** 승인을 청한 명세(front)에 있어야 하는 것: 네 칸과 견준 결과 */
 const OWN = '**내가 읽을 것.**\n- **변경.** 가.\n- **정할 것.** 없음.\n- **위험.** 없음.\n- **확인할 것.** 없음.\n\n'
 const bare = (n: number, o: { approval?: string; conds?: string; ask?: string; front?: string; paths?: string } = {}) => `---\narea: 가 영역\ngoal: 없음\n${o.front ?? ''}---\n# ${n} 명세 ${n}\n\n${o.front ? OWN : ''}**목표.** 가.\n\n${o.ask ? `**정할 것.**\n${o.ask}\n\n` : ''}**완료 조건.**\n${o.conds ?? '- C1. 하나 (시험)'}\n\n**건드릴 영역.** ${o.paths ?? '`apps/z.ts`'}\n\n**승인.** ${o.approval ?? OK}\n`

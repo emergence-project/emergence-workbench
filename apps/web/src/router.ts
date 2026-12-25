@@ -20,7 +20,7 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/r/<연구>/w/<파일>    원고의 장·부록 (research.yaml sources.manuscript)
  *   #/about[/<쪽>]        이 앱 소개 (쪽마다 한 주제: 한눈에, 홈, 프로젝트, 노트 …)
  *   #/docs[/<탭>[/<묶음>]]  앱 문서의 첫 화면 · 탭 · 묶음 (명세 133)
- *   #/docs/doc/<경로>[?from=<초안의 자리>]  앱 문서의 글이나 파일 하나
+ *   #/docs/doc/<경로>[?from=<초안의 자리>][&at=<조건 번호>]  앱 문서의 글이나 파일 하나 (at = 보일 확인 항목)
  *   #/docs/area/<영역>[?tab=<탭>]  영역 하나의 목표와 명세
  *   #/settings[/<부분>[/<PR>]] 설정 (update/<PR>: 업데이트 이력의 그 줄, features/<id>: 그 기능의 상세) (왼쪽 사이드바로 부분을 고른다. latex = LaTeX 서식, 예전 #/latex도 여기로)
  *   #/settings/agents/<하위> 설정 › 에이전트의 하위 쪽 (12/1 시안 「에이전트 설정 탭 넷」: accounts 계정과 기기관리 · conversation 대화 기본 설정 · permissions 권한과 자동화 범위 · tools 도구와 연결).
@@ -57,7 +57,7 @@ export type Route =
   | { page: 'home'; /** 채운 채 여는 프로젝트 등록 창 (#/register?…, 12/14 피드백 14:44) */ register?: RegisterDraft }
   | { page: 'about'; part?: string; anchor?: string }
   /** 앱 문서 (명세 133): view가 없으면 첫 화면, 'doc'이면 글이나 파일 하나(id = 저장소 기준 경로, from = 초안이 있는 곳), 'area'면 영역 하나(id = 영역의 한국어 이름, tab = 들어온 탭), 그 밖은 탭의 id */
-  | { page: 'docs'; view?: string; id?: string; from?: string; tab?: string }
+  | { page: 'docs'; view?: string; id?: string; from?: string; tab?: string; at?: string }
   | { page: 'settings'; part?: string; /** 업데이트 이력에서 보일 PR (소개 절의 "업데이트 #n") */ pr?: number; /** 설정 › 기능에서 연 기능의 id (상세 화면) */ item?: string; /** 설정 › 에이전트의 하위 쪽 (12/1). 없으면 계정 */ sub?: AgentSub }
   | { page: 'network'; person?: string }
   | { page: 'feedback'; key?: string; proposals?: true; report?: string }
@@ -182,11 +182,11 @@ export function parseRoute(hash: string): Route {
     return { page: 'overview', rid: parts[1], anchor }
   }
   if (parts[0] === 'docs') {
-    const params = new URLSearchParams(query), from = params.get('from'), tab = params.get('tab')
+    const params = new URLSearchParams(query), from = params.get('from'), tab = params.get('tab'), at = params.get('at')
     // 양식은 글 하나였다가 폴더로 나눴다 (명세 133): 옛 글과 폴더의 주소는 「양식」 화면으로
     if (parts[1] === 'doc' && /^\.agents\/forms(\.md|\/)?$/.test(parts.slice(2).join('/'))) return { page: 'docs', view: 'guides', id: 'forms' }
     // 경로의 빗금은 %2F로 적지만, 손으로 적은 주소의 빗금도 받는다
-    return { page: 'docs', ...(parts[1] && { view: parts[1] }), ...(parts[2] && { id: parts.slice(2).join('/') }), ...(from && { from }), ...(tab && { tab }) }
+    return { page: 'docs', ...(parts[1] && { view: parts[1] }), ...(parts[2] && { id: parts.slice(2).join('/') }), ...(from && { from }), ...(tab && { tab }), ...(at && { at }) }
   }
   if (parts[0] === 'about') return parts[1] ? { page: 'about', part: parts[1], ...(parts[2] && { anchor: parts[2] }) } : { page: 'about' }
   // 계정은 설정 밖 한 페이지 (11/19). 옛 주소 설정 › 계정도 여기로
@@ -248,7 +248,7 @@ export function parseRoute(hash: string): Route {
       return { page: 'library', list: true,
         ...(params.has('subject') && { subjectPrefix: params.get('subject')! }),
         ...(issue && ['empty', 'emptySection', 'todo', 'brokenLink', 'noSource', 'unknownCite'].includes(issue) && { issue }),
-        ...(check && ['unchecked', 'changedAfterCheck', 'draftsToReview'].includes(check) && { check }),
+        ...(check && ['unchecked', 'changedAfterCheck', 'draftsToReview', 'nonEnglishTitles'].includes(check) && { check }),
         ...(params.get('empty') === '1' && { showEmpty: true }),
       }
     }
@@ -272,7 +272,7 @@ export function href(r: Route): string {
     }
     case 'about': return `#/about${r.part ? `/${e(r.part)}${r.anchor ? `/${e(r.anchor)}` : ''}` : ''}`
     case 'docs': {
-      const q = new URLSearchParams({ ...(r.from && { from: r.from }), ...(r.tab && { tab: r.tab }) })
+      const q = new URLSearchParams({ ...(r.from && { from: r.from }), ...(r.tab && { tab: r.tab }), ...(r.at && { at: r.at }) })
       return `#/docs${r.view ? `/${e(r.view)}${r.id ? `/${e(r.id)}` : ''}` : ''}${q.size ? `?${q}` : ''}`
     }
     case 'settings': return `#/settings${r.part ? `/${e(r.part)}${r.part === 'agents' && r.sub ? `/${r.sub}` : ''}${r.pr ? `/${r.pr}` : r.item ? `/${e(r.item)}` : ''}` : ''}`

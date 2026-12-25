@@ -19,6 +19,9 @@ describe('PR의 명세 줄 (명세 133 PR 4)', () => {
     expect(withSpecLine(body, l)).toBe(body)
     expect(withSpecLine(`명세: ${SPEC} · PR 9\n바꾼 것`, l)).toBe(`${specLine(l)}\n\n바꾼 것`)
     expect(withSpecLine('', l)).toBe(specLine(l))
+    // 맡은 기록에 단위가 없으면 에이전트가 적은 단위를 지우지 않는다. 다른 명세의 줄은 바꾼다
+    expect(withSpecLine(body, { spec: SPEC })).toBe(body)
+    expect(withSpecLine('명세: .agents/specs/9-other.md · PR 1\n바꾼 것', { spec: SPEC })).toBe(`명세: ${SPEC}\n\n바꾼 것`)
   })
   it('archive로 옮겨도 같은 명세다', () => {
     expect(sameSpec(SPEC, SPEC.replace('specs/', 'specs/archive/'))).toBe(true)
