@@ -160,10 +160,11 @@ export const DOC_PR = '앱 문서: 「'
  * sum = 확인한 조건의 글의 해시: 조건의 글이 바뀌었으면 그 확인이 아니다
  */
 export const pressedLine = (file, key, p) => {
-  const h = heldOf(key)
-  if (h) return p ? `확인 못 함으로 남은 조건: \`${file}\` · ${h.id} · \`${h.sum}\` · ${p.date}` : `거둔 확인 못 함: \`${file}\` · ${h.id} · \`${h.sum}\``
-  return p ? `사용자가 확인한 조건: \`${file}\` · ${key} · \`${p.sum}\` · ${p.date}` : `거둔 확인: \`${file}\` · ${key}`
+  const h = heldOf(key), ok = /^(\S+) 맞음$/.exec(key)?.[1], [on, off] = RECORDS[h ? 2 : ok ? 1 : 0]
+  return `${p ? on : off}: \`${file}\` · ${h?.id ?? ok ?? key}${h || p ? ` · \`${h?.sum ?? p.sum}\`` : ''}${p ? ` · ${p.date}` : ''}`
 }
+/** 앱이 연 확인 대화가 「맞음」으로 답한 조건의 기록의 자리. 누른 확인처럼 이 기록과 맞는 `확인:` 줄만 센다: 에이전트도 그 줄을 적을 수 있다 (12/26 사용자 결정) */
+export const okKey = (id) => `${id} 맞음`
 /**
  * 앱이 연 확인 대화가 「확인 못 함」으로 답한 조건의 기록의 자리. 누른 확인과 같은 곳(pressed)에 다른 이름으로 둔다: 사용자가 눌러도 남아, 그 뒤 글이 바뀌어도 사용자의 확인을 거친다.
  * 조건의 글의 해시까지가 이름이다: 같은 번호에 다른 조건을 앉혀 확인받아도 앞의 기록은 남는다. 앱이 연 확인이 바로 그 글에 낸 새 결과(맞음 · 어긋남)만 지운다
@@ -173,10 +174,10 @@ const heldOf = (key) => { const m = /^(C\d+[a-z]?) 확인 못 함 (\S+)$/.exec(k
 export const isHeld = (key) => !!heldOf(key)
 /** 글에서 없어진 조건(sum = 기록의 해시)을 사용자가 없애도 된다고 누른 기록의 해시: 그 조건을 다시 적으면 맞지 않는다 */
 export const goneSum = (sum) => sumOf(`없어짐\n${sum}`)
-/** 앱만 적는 기록의 줄: 누른 확인 · 거둔 확인 · 확인 못 함으로 남은 조건 · 거둔 확인 못 함 · 사용자가 저장한 칸(서버 approvedText.mjs savedLine) · 사용자가 바꾼 판단(spec-progress.mjs judgedLines) */
-export const isRecord = (line) => /^(?:사용자가 확인한 조건|거둔 확인|확인 못 함으로 남은 조건|거둔 확인 못 함|사용자가 저장한 칸|사용자가 바꾼 판단): `/.test(line.trim())
-/** git log에서 그 줄이 있는 커밋을 찾는 말 */
-export const PRESSED_GREP = ['--fixed-strings', '--grep=사용자가 확인한 조건: `', '--grep=거둔 확인: `', '--grep=확인 못 함으로 남은 조건: `', '--grep=거둔 확인 못 함: `']
+const RECORDS = [['사용자가 확인한 조건', '거둔 확인'], ['맞음으로 확인된 조건', '거둔 맞음'], ['확인 못 함으로 남은 조건', '거둔 확인 못 함']] // 적은 것 · 거둔 것
+/** 앱만 적는 줄: 위의 기록과 사용자가 저장한 칸(서버 approvedText.mjs savedLine) · 사용자가 바꾼 판단(spec-progress.mjs judgedLines) */
+export const isRecord = (line) => [...RECORDS.flat(), '사용자가 저장한 칸', '사용자가 바꾼 판단'].some((x) => line.trim().startsWith(`${x}: \``))
+export const PRESSED_GREP = ['--fixed-strings', ...RECORDS.flat().map((x) => `--grep=${x}: \``)] // git log에서 그 기록이 있는 커밋을 찾는 말
 const plainPath = (file) => file.replace('/archive/', '/')
 /**
  * 커밋의 글들(옛것부터)에서 읽은 확인. 조건마다 마지막 것이 남는다. 앱이 연 PR의 커밋만 본다. messages가 null이면 읽지 못한 것이다: 빈 기록과 다르다 (readSpecDoc이 완료로 보지 않는다).
@@ -186,14 +187,14 @@ export function readPressed(messages, history) {
   if (!messages) return () => null
   const out = new Map(), left = new Map()
   for (const said of messages.filter((x) => x.trimStart().startsWith(DOC_PR))) {
-    const [m, id] = said.split('\x02')
+    const [m, commit] = said.split('\x02')
     for (const l of m.split(/\r?\n/)) {
-      const x = /^(?:(사용자가 확인한 조건|확인 못 함으로 남은 조건): `([^`]+)` · (C\d+[a-z]?) · `([0-9a-f]{14})` · (\d{4}-\d{2}-\d{2})|거둔 확인: `([^`]+)` · (C\d+[a-z]?)|거둔 확인 못 함: `([^`]+)` · (C\d+[a-z]?) · `([0-9a-f]{14})`)$/.exec(l.trim())
-      if (!x) continue
-      const file = plainPath(x[2] ?? x[6] ?? x[8]), key = x[8] ? heldKey(x[9], x[10]) : x[7] ?? (x[1].startsWith('확인 못 함') ? heldKey(x[3], x[4]) : x[3]), p = x[1] ? { sum: x[4], date: x[5] } : null
-      out.set(file, { ...out.get(file), [key]: p })
+      const [, kind = '', at, id, sum, date] = /^([^:`]+): `([^`]+)` · (C\d+[a-z]?)(?: · `([0-9a-f]{14})`)?(?: · (\d{4}-\d{2}-\d{2}))?$/.exec(l.trim()) ?? []
+      const key = kind.includes('확인 못 함') ? heldKey(id, sum) : kind.includes('맞음') ? okKey(id) : id, p = date ? { sum, date } : null
+      if (!at || pressedLine(at, key, p) !== l.trim()) continue // 앱이 적는 그대로인 줄만 받는다
       // 이름을 여러 번 바꾼 명세: 마지막 이름으로 모은다. 뒤의 이름에서 지운 기록은 앞의 이름의 것도 지워진 것이다
-      const next = isHeld(key) && history?.next(file, id?.trim())
+      const file = plainPath(at), next = isHeld(key) && history?.next(file, commit?.trim())
+      out.set(file, { ...out.get(file), [key]: p })
       if (next) left.set(`${next.end} ${key}`, { key, next, p: p && { ...p, was: file } })
     }
   }
@@ -253,7 +254,7 @@ const isUnsure = ({ review, rejected }) => { const m = /^\d{4}-\d{2}-\d{2} · �
 /** 「맞음」 · 「어긋남」 · 「확인 못 함」 가운데 먼저 적은 것이 답이다: 어긋남의 이유에 든 「맞음」은 답이 아니다 */
 const saysOk = (v) => ISO.test(v) && !!/(?:^|·)\s*(?:(맞음)(?:\s|·|$)|(?:어긋남|확인 못 함)(?![가-힣]))/.exec(v)?.[1]
 
-/** 완료 조건 줄. 번호(C1.)가 있는 맨 앞 수준의 줄만 조건이다. pressed = 앱에서 누른 확인 (없으면 `확인함:`을 하나도 세지 않는다). real = 근거가 진짜인지 보는 것 (spec-evidence.mjs. 없으면 꼴만 본다) */
+/** 완료 조건 줄. 번호(C1.)가 있는 맨 앞 수준의 줄만 조건이다. pressed = 앱에서 누른 확인 (없으면 `확인함:`과 「맞음」을 하나도 세지 않는다). real = 근거가 진짜인지 보는 것 (spec-evidence.mjs. 없으면 꼴만 본다) */
 function readConditions(section, left, pressed, approvedOn, file, real = null) {
   // 번호가 다른 새 명세는 승인이 기록보다 뒤면 정말 새 명세로 본다
   const out = [], holds = Object.entries(pressed).flatMap(([key, p]) => (p && isHeld(key) ? [{ ...p, ...heldOf(key), key, loose: p.via === 'text' || (p.via === 'new' && !!approvedOn && approvedOn > p.date) }] : []))
@@ -284,10 +285,11 @@ function readConditions(section, left, pressed, approvedOn, file, real = null) {
   // 기록은 글이 같은 조건의 것이다(번호는 달라도 된다). 그런 조건이 없을 때만 번호로 찾고, 둘 다 없으면 글에서 없어진 것이다
   const lost = holds.filter((h) => !h.loose && !items.some((c) => isText(h, c.words)))
   const list = items.map(({ words, ...c }) => {
-    const sum = sumOf([c.id, ...words].join('\n')), p = pressed[c.id]
-    // 적혀 있어도 사용자가 앱에서 이 글의 조건에 누른 것이 아니면 세지 않는다
+    const sum = sumOf([c.id, ...words].join('\n')), p = pressed[c.id], ok = pressed[okKey(c.id)]
+    // 적혀 있어도 이 글의 조건에 사용자가 앱에서 누른 것, 앱이 연 확인 대화가 낸 「맞음」이 아니면 세지 않는다
     const claimed = c.confirmed && !(p && p.sum === sum && p.date === c.confirmed) ? c.confirmed : null
     if (claimed) c.confirmed = null
+    if (c.review?.ok && !(ok?.sum === sum && ok.date === ISO.exec(c.review.text)[0])) c.review = { ok: false, text: c.review.text, claimed: true }
     // left = 옛 명세를 옮길 때 사용자 확인으로 남긴 조건: 나머지 방법은 옮길 때 끝난 것으로 보았다
     const asks = left.includes(c.id) || c.methods.includes('사용자 확인'), other = !left.includes(c.id) && (!asks || c.methods.length > 1)
     // 다른 에이전트가 「확인 못 함」으로 답한 조건은 사용자 확인이 된다: 다시 확인시키지 않고, 누르기 전에는 채워지지 않는다. 그 답보다 먼저 누른 것은 세지 않는다
@@ -494,7 +496,7 @@ export function approvedParts(text) {
  * 글 한 장을 읽는다. file은 저장소 기준 경로(.agents/specs/… · .agents/goals/…): 번호 · 종류 · archive를 여기서 안다.
  * prs = 열린 PR과 합친 PR (없으면 PR로 정하는 상태는 나오지 않는다), approvedText = 승인한 때의 글 (있으면 바뀐 칸을 본다),
  * comparedText = 해시를 적지 않은 옛 견줌 줄에서 견준 때의 글 (없으면 바뀐 것으로 본다: 읽지 못한 것을 통과로 보이지 않는다),
- * updated = 이 글을 마지막으로 고친 날 (「12/24」처럼 해가 없는 승인 날짜를 읽는 데 쓴다), pressed = 이 글에서 사용자가 앱에서 누른 확인 (readPressed. 없으면 확인을 세지 않는다).
+ * updated = 이 글을 마지막으로 고친 날 (「12/24」처럼 해가 없는 승인 날짜를 읽는 데 쓴다), pressed = 이 글에서 사용자가 앱에서 누른 확인과 앱이 연 확인 대화의 결과 (readPressed. 없으면 확인을 세지 않는다).
  * pressed가 null이면 기록을 읽지 못한 것이다: 확인을 세지 않고, 완료나 확인 기다림으로 보지 않는다 (unread)
  */
 export function readSpecDoc(text, { file, prs = [], approvedText = null, comparedText = null, updated = null, pressed = {}, real = null }) {

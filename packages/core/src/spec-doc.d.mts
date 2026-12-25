@@ -30,8 +30,8 @@ export interface SpecCondition {
   /** 줄에 [x]가 있다 (근거가 없으면 세지 않는다: done을 본다) */
   checked: boolean
   evidence: string | null
-  /** 만들지 않은 다른 에이전트의 확인 */
-  review: { ok: boolean; text: string } | null
+  /** 만들지 않은 다른 에이전트의 확인. claimed = 글에 「맞음」이 적혀 있지만 앱이 연 확인 대화의 기록이 없거나, 그 뒤 조건의 글이 바뀌었다: 세지 않는다 (ok는 거짓) */
+  review: { ok: boolean; text: string; claimed?: true } | null
   /** 사용자가 앱에서 확인한 날 */
   confirmed: string | null
   /** 글에 `확인함:`이 적혀 있지만 앱에서 누른 기록이 없거나, 누른 뒤 조건의 글이 바뀌었다: 세지 않는다 */
@@ -128,8 +128,9 @@ export function linkSpecPrs<T extends SpecPr>(prs: readonly T[], files: readonly
 export function specPrs<T extends SpecPr>(file: string, prs: readonly T[], approvedOn?: string | null): T[]
 /** 사용자가 앱에서 누른 확인 하나. null = 거둠 */
 export interface Pressed { sum: string; date: string }
-/** 조건의 번호 → 누른 확인, heldKey(번호, 해시) → 「확인 못 함」으로 남은 기록. via = 이제 없는 경로에서 이어받은 기록이고 was는 그 경로다 (specHistory) */
+/** 조건의 번호 → 누른 확인, okKey(번호) → 앱이 연 확인 대화의 「맞음」, heldKey(번호, 해시) → 「확인 못 함」으로 남은 기록. via = 이제 없는 경로에서 이어받은 기록이고 was는 그 경로다 (specHistory) */
 export type PressedOn = Readonly<Record<string, (Pressed & { via?: 'number' | 'new' | 'text'; was?: string }) | null>>
+export function okKey(id: string): string
 export function heldKey(id: string, sum: string): string
 export function isHeld(key: string): boolean
 export function goneSum(sum: string): string

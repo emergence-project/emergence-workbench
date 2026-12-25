@@ -9,7 +9,7 @@ import { ABOUT_INDEX } from '../about/pages'
 import { go } from '../router'
 import { qk } from '../queries'
 import { DocsHome } from './DocsHome'
-import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
+import { CALM, COMPARED, okOn, OWN, PLAIN } from './sample.fixture'
 import { docsModel } from './model'
 import { AskPage, groupsShown, nextAsk, openTo, pickedFirst, StatusPage, TodoPage } from './StatusPages'
 import { docTurns, turnCount } from './turns'
@@ -26,7 +26,7 @@ const TEXTS: Record<string, string> = {
   ...Object.fromEntries([3, 4, 5, 6, 7, 8].map((n) => [S(n), spec(n, { ok: true, conds: CHECK })])), [S(9)]: spec(9, { ok: true }),
 }
 const TODO = `# 할 일\n\n## 내가 할 일\n\n${[1, 2, 3, 4, 5].map((n) => `- **손일 ${n}.** 글 ${n}`).join('\n')}\n\n## 다음\n\n- **31 시작할 일.** [글](notes/a.md)\n- **32 기다리는 일.** 글\n  - 기다림: 명세 9\n\n## 나중에\n\n${[1, 2, 3, 4, 5, 6, 7].map((n) => `- **뒷일 ${n}.** 글`).join('\n')}\n`
-const read = (p: string) => readSpecDoc(TEXTS[p]!, { file: p, comparedText: TEXTS[p]! })
+const read = (p: string) => readSpecDoc(TEXTS[p]!, { file: p, comparedText: TEXTS[p]!, pressed: okOn(TEXTS[p]!, p) })
 const specs = Object.keys(TEXTS).map(read), todos = openTodos(readTodo(TODO), specs)
 const list: AppDocs = {
   source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks: [], prs: { at: null, error: null }, drafts: [], ...CALM,

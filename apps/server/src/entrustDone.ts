@@ -34,7 +34,7 @@ export type Done = { state: 'ok' } | { state: 'wait' | 'left'; why: string } | {
 
 /** 못 미친 이유. 확인 대화의 결과는 「날짜 · 어긋남 · 이유 · 앱이 연 확인 대화」로 적힌다 (core doc-check.ts reviewSpec) */
 export const shortWhy = (c: SpecCondition): string => (c.rejected ? t(`사용자가 「아님」으로 답함: ${c.rejected}`, `You answered "No": ${c.rejected}`)
-  : c.review && !c.review.ok ? /·\s*어긋남\s*·\s*(.+?)\s*·[^·]*$/.exec(c.review.text)?.[1] ?? c.review.text : t('근거가 적혀 있지 않음', 'No evidence is written'))
+  : c.review && !c.review.ok && !c.review.claimed ? /·\s*어긋남\s*·\s*(.+?)\s*·[^·]*$/.exec(c.review.text)?.[1] ?? c.review.text : t('근거가 적혀 있지 않음', 'No evidence is written'))
 const short = (doc: AppDoc) => doc.spec!.conditions.list.filter((c) => !c.built || c.rejected)
 const unread = (doc: AppDoc) => doc.spec!.conditions.list.filter((c) => c.built && !c.rejected && !c.reviewed)
 const listed = (all: readonly SpecCondition[]) => all.map((c) => `${c.id} ${shortWhy(c)}`).join(' · ')
