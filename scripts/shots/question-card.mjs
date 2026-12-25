@@ -145,6 +145,17 @@ await steps('question-card-double-skip', async ({ page, ui, on, answered, sent }
   await ui('질문 건너뛰기').click()
   assert.deepEqual((await answered()).answers, { '나 질문': '나1' })
 })
+// 번호 키로 고르고, 직접 쓴 뒤 ⌘↵로 보낸다 (12/26)
+await steps('question-card-keys', async ({ page, card, on, answered }) => {
+  await page.keyboard.press('1')
+  await on('나')
+  await page.keyboard.press('2')
+  await on('다')
+  await page.keyboard.press('3')
+  await card.locator('textarea').fill('답 1')
+  await page.keyboard.press('ControlOrMeta+Enter')
+  assert.deepEqual((await answered()).answers, { '가 질문': '가1', '나 질문': '나2', '다 질문': '답 1' })
+})
 await steps('question-card-close', async ({ card, ui, answered }) => {
   assert.equal(await card.locator('.kcard-top [data-ui="질문 닫기"]').count(), 1)
   await ui('질문 닫기').click()
