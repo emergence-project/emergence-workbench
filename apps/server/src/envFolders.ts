@@ -223,6 +223,12 @@ const tempsOf = () => [sharedTemp(), ownTemps()]
 const PIN = '.rw-keep'
 /** 닫은 홈 안에서 git이 읽는 설정 */
 const GIT_FILES = ['.gitconfig', '.config/git', '.gitignore', '.gitignore_global']
+/** git이 로그인을 평문으로 두는 파일 (credential.helper store): 설정 폴더는 읽어도 이 파일은 닫는다. 링크면 실제 자리도, 맥 디스크는 대소문자를 가리지 않으므로 모든 꼴로 */
+const gitLogins = (home: string, env: NodeJS.ProcessEnv = process.env) => {
+  const dirs = [path.join(home, '.config/git'), ...(env.XDG_CONFIG_HOME && path.isAbsolute(env.XDG_CONFIG_HOME) ? [path.join(env.XDG_CONFIG_HOME, 'git')] : [])]
+  const at = dirs.flatMap((d) => [d, real(d)]).map((d) => path.join(d, 'credentials'))
+  return [...new Set([...at, ...at.map(real)])]
+}
 /** Xcode의 git이 실제 프로그램을 찾은 결과를 두는 파일: 닫으면 git을 부를 때마다 오래 걸린다 */
 const XCRUN = '/private/var/folders/*/*/T/xcrun_db'
 
@@ -257,12 +263,13 @@ export function wallFor(o: { cwd: string; configDir: string; folders: ChatFolder
   // 대화들의 뿌리가 이 대화가 쓰는 폴더 안에 있으면, 내용은 두고 그 폴더를 옮기거나 바꿔 놓는 것만 막는다. 이 대화의 임시 폴더도 같다
   const pins = [...new Set([...[cwd, ...(folders.roots ?? [])].filter((d) => [...(o.readOnly ? [] : [cwd]), ...write].some((w) => below(d, w))), ...(o.temp ? [o.temp] : [])])].map((d) => path.join(d, PIN))
   const gits = GIT_FILES.map((f) => path.join(home, f)), temps = [shared, ...(o.temp ? [o.temp] : [])]
+  const logins = gitLogins(home, o.env), shutLogins = logins.flatMap((p) => [p, path.join(path.dirname(p), path.basename(p).replace(/[a-z]/gi, (c) => `[${c.toLowerCase()}${c.toUpperCase()}]`))])
   return {
-    closed: [...wallRoots(home), `${shared}/-*`],
-    opened: [...new Set([...shell, ...cache, ...gits, ...gits.map(real).filter(kept), ...(o.gits ?? []).filter(kept), ...temps, XCRUN])],
-    allowWrite: [...write, ...(o.temp ? [o.temp] : [])], denyWrite: [...seen.filter((d) => !isInside(cwd, d)), ...pins],
+    closed: [...wallRoots(home), `${shared}/-*`, ...shutLogins],
+    opened: [...new Set([...shell, ...cache, ...gits, ...gits.map(real).filter(kept), ...(o.gits ?? []).filter(kept), ...temps, XCRUN])].filter((p) => !logins.some((x) => x.toLowerCase() === p.toLowerCase())),
+    allowWrite: [...write, ...(o.temp ? [o.temp] : [])], denyWrite: [...seen.filter((d) => !isInside(cwd, d)), ...pins, ...shutLogins],
     // 차례를 늘 같게: Claude Code가 이 경로들을 자기 프롬프트에 적어, 차례가 바뀌면 캐시가 깨진다
-    dirs: [...[...new Set([...seen.filter(isDir), ...write])].sort(), ...cache, ...temps], rules: [`Read(/${shared}/-*)`, `Read(/${shared}/-*/**)`], open: [...shell, ...cache, ...folders.files, ...temps], write, ...(o.temp && { temp: o.temp }),
+    dirs: [...[...new Set([...seen.filter(isDir), ...write])].sort(), ...cache, ...temps], rules: [`Read(/${shared}/-*)`, `Read(/${shared}/-*/**)`, ...logins.map((p) => `Read(/${p})`)], open: [...shell, ...cache, ...folders.files, ...temps], write, ...(o.temp && { temp: o.temp }),
   }
 }
 

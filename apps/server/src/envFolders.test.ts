@@ -213,7 +213,7 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
     it('Claude Code 자신의 읽기 규칙은 벽 때문에 늘지 않는다', () => {
       const input = { cwd: proj, readable: [], app: false, central: false, readOnly: false, configDir: cfg, home, env: {}, appHosts: [], addresses: [], ready: true }
       const { plan } = boxed({ folders: { read: [lib], write: [], files: [] } })
-      expect(readRules(cfg, plan, home).sort()).toEqual(readRules(cfg, sandboxFor(input)).sort())
+      expect(readRules(cfg, plan, home).filter((r) => !r.includes('/.config/git/')).sort()).toEqual(readRules(cfg, sandboxFor(input)).sort())
     })
 
     it('파일 도구: 읽는 폴더 밖은 어느 권한에서도 묻지 않고 거절한다. 링크 · 무늬로 나가도 같다', () => {
@@ -325,6 +325,25 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
       expect(sameAccess(x, y)).toBe(true); expect(boxed({ folders: x }).wall.dirs).toEqual(boxed({ folders: y }).wall.dirs)
       const wide = mk(home, 'nest12/wide'), cwd = mk(wide, 'me'), at = () => foldersAt({ read: [], write: [], files: [], more: [wide] }, cwd).more
       expect(at()).toEqual([wide]); for (let i = 0; i < 301; i++) fs.mkdirSync(path.join(wide, `s${i}`)); expect(at()).toEqual([])
+    })
+    it('git이 로그인을 두는 파일은 셸도 파일 도구도 읽고 쓰지 못하고, 곁의 설정은 읽는다', () => {
+      const h = mk(tmp, 'login-home'), dots = mk(h, 'dots/git'), xdg = mk(h, 'xdg'), at = path.join(h, '.config/git'), keep = path.join(h, 'keep')
+      const run = (o: { gits?: string[]; env?: NodeJS.ProcessEnv; write?: string[] } = {}) => wallFor({ cwd: proj, configDir: cfg, home: h, env: o.env ?? {}, folders: { read: [], write: o.write ?? [], files: [] }, tools: [], readOnly: false, platform: 'darwin', uid, ...(o.gits && { gits: o.gits }) })!
+      const shut = (w: ReturnType<typeof run>, p: string) => {
+        const f = { denyRead: w.closed.filter((d) => !d.includes('[')), allowRead: w.opened }, any = w.closed.filter((d) => d.includes('[')).map(globbed)
+        expect(reads(p, f), p).toBe(false); expect(w.denyWrite, p).toContain(p); expect(w.rules, p).toContain(`Read(/${p})`)
+        const up = path.join(path.dirname(p), path.basename(p).toUpperCase())
+        expect(any.some((g) => g.test(up)), up).toBe(true); expect(w.denyWrite.filter((d) => d.includes('[')).map(globbed).some((g) => g.test(up)), up).toBe(true)
+      }
+      // 파일도 폴더도 없을 때
+      shut(run(), `${at}/credentials`)
+      for (const n of ['config', 'ignore', 'attributes']) expect(reads(`${at}/${n}`, { denyRead: run().closed, allowRead: run().opened }), n).toBe(true)
+      // 설정 폴더가 링크 · 파일이 링크 · git의 설정이 그 파일을 가리킴 · 그 폴더를 「읽기와 수정」로 추가함
+      mk(h, '.config'); fs.symlinkSync(dots, at); shut(run(), `${dots}/credentials`)
+      fs.writeFileSync(keep, 'x'); fs.symlinkSync(keep, path.join(dots, 'credentials')); shut(run({ write: [h] }), keep); shut(run({ write: [path.join(h, 'dots')] }), `${dots}/credentials`)
+      expect(run({ gits: [`${at}/credentials`, `${dots}/Credentials`, keep] }).opened.filter((p) => /credentials$|keep$/i.test(p))).toEqual([])
+      const x = run({ env: { XDG_CONFIG_HOME: xdg }, write: [xdg] }); shut(x, `${xdg}/git/credentials`); shut(x, `${dots}/credentials`)
+      expect(judge(ctx({ wall: () => ({ open: [proj, dots], write: [], denyWrite: [] }) }), 'Read', { file_path: `${dots}/credentials` }).kind).not.toBe('allow')
     })
     it('git의 훅 폴더(core.hooksPath)는 셸처럼 파일 도구도 고치지 못한다', async () => {
       const w = mk(home, 'nest6/w'), hooks = mk(w, '.husky/_'); execFileSync('git', ['init', '-q'], { cwd: w }); execFileSync('git', ['config', 'core.hooksPath', '.husky/_'], { cwd: w })
