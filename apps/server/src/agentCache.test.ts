@@ -112,10 +112,14 @@ describe.skipIf(process.platform === 'win32')('Lean 꾸러미 폴더', () => {
     for (const o of [{}, { lean: true, readOnly: true }, { lean: true, central: true }]) expect(sandboxBrief(o)).not.toContain('$RW_LEAN_DIR')
   })
 
-  it('Lean 프로젝트: 맨 위나 한 단계 아래에 lakefile · lean-toolchain이 있다', () => {
+  it('Lean 프로젝트: 맨 위부터 세 단계 아래까지 lakefile · lean-toolchain이 있다', () => {
     const top = mk('lp-top'); fs.writeFileSync(path.join(top, 'lean-toolchain'), 'leanprover/lean4:v4.0.0\n')
     const sub = mk('lp-sub', 'formal'); fs.writeFileSync(path.join(sub, 'lakefile.toml'), '')
     const none = mk('lp-none', 'notes')
     expect([isLeanProject(top), isLeanProject(path.dirname(sub)), isLeanProject(path.dirname(none)), isLeanProject(path.join(tmp, 'missing'))]).toEqual([true, true, false, false])
+    const deep = mk('lp-deep', 'workbench', 'topics', 'formal'); fs.writeFileSync(path.join(deep, 'lakefile.lean'), '')
+    const tooDeep = mk('lp-far', 'a', 'b', 'c', 'd'); fs.writeFileSync(path.join(tooDeep, 'lakefile.lean'), '')
+    const hidden = mk('lp-hidden', 'node_modules', 'x'); fs.writeFileSync(path.join(hidden, 'lakefile.lean'), '')
+    expect([isLeanProject(path.join(tmp, 'lp-deep')), isLeanProject(path.join(tmp, 'lp-far')), isLeanProject(path.join(tmp, 'lp-hidden'))]).toEqual([true, false, false])
   })
 })
