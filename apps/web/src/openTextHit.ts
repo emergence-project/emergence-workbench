@@ -25,8 +25,8 @@ export function namedBy(note: { id: string; title: string; aliases: string[] }, 
   return query.trim().toLowerCase().split(/\s+/).every((w) => names.includes(w))
 }
 
-/** 결과 줄에 보일 본문 글: 줄 앞의 Markdown 표시(-, #, 1.)를 뺀다 */
-export const hitText = (line: string): string => line.replace(/^\s*(?:[#>*+-]+\s+|\d+\.\s+)+/, '')
+/** 결과 줄에 보일 본문 글: 줄 앞의 Markdown 표시(-, #, 1., [!definition])를 뺀다 */
+export const hitText = (line: string): string => line.replace(/^\s*(?:[#>*+-]+\s+|\d+\.\s+|\[![^\]]+\][+-]?\s+)+/, '')
 
 /** 본문에서 찾은 개념노트를 그 줄에서 연다 (line은 머리말을 뺀 본문의 줄) */
 export function openConceptHit(id: string, hit: { line: number; text: string }, query: string) {

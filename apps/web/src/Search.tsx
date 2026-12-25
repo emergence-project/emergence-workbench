@@ -54,7 +54,7 @@ const recordHit = (r: RecordHit): Hit => ({ record: true,
 })
 /** 본문 한 줄 (명세 87 PR 3): 맞은 줄을 제목으로, 프로젝트 › 노트 · 줄 번호를 자리로. 누르면 그 노트의 그 줄로 */
 const textHit = (h: TextHit, term: string): Hit => ({ record: true,
-  key: `text:${h.rid}:${h.file}:${h.line}`, title: h.text, icon: h.kind === 'log' ? Icon.memo : Icon.block,
+  key: `text:${h.rid}:${h.file}:${h.line}`, title: /\.md$/i.test(h.file) ? hitText(h.text) || h.text : h.text, icon: h.kind === 'log' ? Icon.memo : Icon.block,
   kind: h.kind === 'log' ? t('일지', 'Journal') : NOTE_KIND_LABEL[h.kind],
   where: `${h.project} › ${h.name} · ${t(`${h.line}줄`, `line ${h.line}`)}`,
   run: () => openTextHit(h, hitWord(term, h.text)),

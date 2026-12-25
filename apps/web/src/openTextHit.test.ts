@@ -20,6 +20,8 @@ describe('opening a line found in the text', () => {
     expect(namedBy(note, '평면')).toBe(true)
     expect(namedBy(note, 'planar vertex')).toBe(false)
     expect(hitText('  - 1. item')).toBe('item')
+    expect(hitText('> [!lemma|green] Lists of size five')).toBe('Lists of size five')
+    expect(hitText('> [!proof]')).toBe('[!proof]') // 남는 글이 없으면 빈 줄로 두지 않는다
   })
   it('opens a concept note at that line, counted from the start of the file', () => {
     openConceptHit('discharging', { line: 5, text: '- item b42' }, 'b42')
