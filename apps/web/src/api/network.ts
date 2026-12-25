@@ -6,7 +6,7 @@ export type { Coauthor, NewPaper, NewPapers, PersonAppearance, PersonPaper, Pers
 const person = (id: string) => `/api/network/people/${encodeURIComponent(id)}`
 export const networkApi = {
   list: () => req('/api/network').then((r) => json<PeopleList>(r)),
-  savePeople: (people: SavePeopleBody['people']) => req('/api/network/people', send('PUT', { people })).then((r) => json<PeopleList>(r)),
+  savePeople: (people: SavePeopleBody['people'], renamed?: SavePeopleBody['renamed']) => req('/api/network/people', send('PUT', { people, renamed })).then((r) => json<PeopleList>(r)),
   suggestions: () => req('/api/network/suggestions').then((r) => json<PersonSuggestions>(r)),
   person: (id: string) => req(person(id)).then((r) => json<PersonPage>(r)),
   /** 사람 페이지의 새 논문 (10/19): 하루에 한 번 찾은 결과 */

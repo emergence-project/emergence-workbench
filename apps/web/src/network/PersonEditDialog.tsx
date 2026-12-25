@@ -55,6 +55,8 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
 
   const submit = async () => {
     if (!name) { setMessage(t('이름을 적어 주세요', 'Enter a name')); return }
+    const id = personId(name), same = people.find((p) => p.id === id && p.id !== person.id)
+    if (same) { setMessage(t(`같은 이름의 사람이 이미 있습니다: ${same.name}`, `A person with this name already exists: ${same.name}`)); return }
     const homepage = d.homepage.trim()
     if (homepage && !/^https?:\/\//i.test(homepage)) { setMessage(t('홈페이지는 https://로 시작하는 주소로 적습니다', 'The homepage must start with https://')); return }
     const [email = '', ...emails] = [...new Set(d.email.split(/[\n,]/).map((m) => m.trim()).filter(Boolean))]
@@ -74,12 +76,13 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
       }
       // 저자이면서 네트워킹에 따로 적을 것이 없으면 사람 목록은 그대로 둔다
       const needsEntry = person.added || !!change.homepage || !!change.note || !!change.aliases?.length || !!change.s2 || !!d.tags.length
-      if (needsEntry) await networkApi.savePeople(addedOf(withChange(people, person, change)))
       if (d.dropPhoto && person.photo) await networkApi.removePhoto(person.id)
+      const renamed = person.id && id !== person.id ? { from: person.id, to: id } : undefined
+      if (needsEntry || renamed) await networkApi.savePeople(addedOf(needsEntry ? withChange(people, person, change) : people), renamed)
       announce()
       forgetKept(scope)
       onSaved(t('프로필을 저장했습니다', 'Profile saved'))
-      onDone(personId(name))
+      onDone(id)
     } catch (e) { setMessage(t(`저장하지 못했습니다 — ${(e as Error).message}`, `Could not save: ${(e as Error).message}`)); setBusy(false) }
   }
 
