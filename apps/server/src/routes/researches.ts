@@ -33,13 +33,11 @@ export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: 
   app.get('/api/research-issues', replies(C.ProjectIssues), async (): Promise<C.ProjectIssues> => {
     const counts: Record<string, number> = {}
     const tasks: Record<string, number> = {}
-    const edits: Record<string, number> = {}
+    const edits = new AgentEditStore(AgentEditStore.fileFor(registry.configDir, registry.libraryPath)).byProject()
     const records: Record<string, number> = {}
     const problems: Record<string, number> = {}
     const confirm: Record<string, number> = {}
     const reviews: Record<string, number> = {}
-    const stored = new AgentEditStore(AgentEditStore.fileFor(registry.configDir, registry.libraryPath)).read()
-    for (const x of [...stored.pending, ...stored.attempts]) if (x.target.kind === 'note') edits[x.target.rid] = (edits[x.target.rid] ?? 0) + 1
     for (const id of registry.ids()) {
       try {
         const u = userTurnOf(wbOf(id), edits[id] ?? 0)
@@ -58,9 +56,7 @@ export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: 
 
   /** 에이전트용 여러 프로젝트 한눈에 (pnpm agent:status 여러 폴더, MCP overview): 사용자 차례는 위 research-issues와 같은 계산 */
   app.get('/api/agent-overview', replies(C.AgentStatusPreview), async (): Promise<C.AgentStatusPreview> => {
-    const edits: Record<string, number> = {}
-    const stored = new AgentEditStore(AgentEditStore.fileFor(registry.configDir, registry.libraryPath)).read()
-    for (const x of [...stored.pending, ...stored.attempts]) if (x.target.kind === 'note') edits[x.target.rid] = (edits[x.target.rid] ?? 0) + 1
+    const edits = new AgentEditStore(AgentEditStore.fileFor(registry.configDir, registry.libraryPath)).byProject()
     const rows = await Promise.all(registry.list().filter((r) => r.state === 'active').map(async (r) => {
       try { return await overviewRow(wbOf(r.id), edits[r.id] ?? 0) } catch (e) { return { folder: r.path, problem: (e as Error).message } }
     }))

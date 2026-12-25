@@ -15,7 +15,7 @@ import { PROBLEM_CHECKS, problemChecker } from '../../problemChanges.js'
 export const flowPlugin: ServerPlugin = {
   manifest: FLOW_MANIFEST,
   routes: registerProblems,
-  mcp: { instructions: PROBLEM_INSTRUCTIONS, register: registerProblemTools },
+  mcp: { instructions: PROBLEM_INSTRUCTIONS, register: registerProblemTools, usedIn: () => false }, // 옛 기록이라 연구 대화에는 주지 않는다 (명세 136)
   statusSection: problemStatusSection,
   // 흐름과 시도 (§16): 읽지 못한 파일은 화면 · 이어받기 요약에서 빠지므로 오류
   repoChecks: (wb) => scanProblems(wb).diagnostics.map(({ file, message }) => ({ level: 'error' as const, file, line: 1, message })),

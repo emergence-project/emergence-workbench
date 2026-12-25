@@ -32,7 +32,7 @@ import { noteGone } from './noteGone'
 import { josa, plural, revealLabel, t } from './i18n'
 import { flash } from './flash'
 import { Button } from './parts/Button'
-import { TexMissingAsk } from './texStatus'
+import { TexMissingAsk, templateUse } from './texStatus'
 import { Banner } from './parts/Banner'
 import { PaneHead } from './parts/PageHead'
 
@@ -269,8 +269,8 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
         {problems.length > 0 && (
           <div className="problems"><div className="problems-head">{t(`PDF 오류 ${problems.length}`, `PDF errors ${problems.length}`)}</div>
             {problems.slice(0, 8).map((p, i) => <div key={i} className="problem"><span>{p.message}</span></div>)}
-            {/* 노트 PDF 서식이 쓰는 패키지가 빠졌으면 한 번에 묻는다 (12/14 시안 3) */}
-            <TexMissingAsk message={problems.map((p) => p.message).join('\n')} use="note" onRetry={() => void compile()} onSaved={onSaved} />
+            {/* 고른 서식이 쓰는 패키지가 빠졌으면 한 번에 묻는다 (12/14 시안 3) */}
+            <TexMissingAsk message={problems.map((p) => p.message).join('\n')} use={templateUse(ms.result)} onRetry={() => void compile()} onSaved={onSaved} />
           </div>
         )}
         {text !== null && <MarkdownNoteBody rid={rid} text={text} rapi={rapi} kind="note" file={file} target={noteTarget(file, info?.name)} editing={editing}
@@ -400,7 +400,7 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
           <div className="problems"><div className="problems-head">{t(`이 장의 오류 ${problems.length}`, `Errors in this chapter ${problems.length}`)}</div>
             {problems.map((p, i) => <button key={i} className="problem" onClick={() => editor.current?.revealLines(p.line, p.line)}><span className="where">{t(`${p.line}줄`, `line ${p.line}`)}</span><span>{p.message}</span></button>)}
             {/* 오류 줄은 단추라 묻는 줄을 그 안에 두지 않는다: 누락 파일 오류가 있으면 목록 아래에 한 번 (명세 84, 12/12 고친 시안) */}
-            <TexMissingAsk message={problems.map((p) => p.message).join('\n')} use="note" onRetry={() => void compile()} onSaved={onSaved} />
+            <TexMissingAsk message={problems.map((p) => p.message).join('\n')} use={templateUse(ms.result)} onRetry={() => void compile()} onSaved={onSaved} />
           </div>
         )}
         {loaded !== null && <CitedPapers rid={rid} rapi={rapi} text={content.current} file={file} docked library={library} onSaved={onSaved} onLibraryChanged={onLibraryChanged} onReveal={(n) => editor.current?.revealLines(n, n)} />}

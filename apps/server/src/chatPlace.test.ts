@@ -264,6 +264,22 @@ describe('대화를 서버에서', () => {
     } finally { await app.close() }
   })
 
+  it('풀 수 없는 주소 글자(%)에도 오류를 내지 않고 넘기고, 서버의 JSON이 아닌 목록 답은 「닿지 않음」으로 바꾸지 않는다 (안정성 검토 #23)', async () => {
+    const dir = mk()
+    const backup = path.join(dir, 'backup')
+    writeServerConfig(backup, { machine: 'studio', url: 'https://studio.example.ts.net' })
+    const asked: string[] = []
+    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { fetch: async (u) => { asked.push(String(u)); return new Response('<html>login</html>', { status: 200, headers: { 'content-type': 'text/html' } }) }, socket: noSocket } })
+    setLocalChats(app, { has: () => false, list: () => [] })
+    try {
+      const list = await app.inject({ method: 'GET', url: '/api/agent-chats' })
+      expect([list.statusCode, list.body]).toEqual([200, '<html>login</html>'])
+      expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json().error).toBeUndefined()
+      const bad = await app.inject({ method: 'GET', url: '/api/agent-mockups/%E0%A4%A/x' })
+      expect(bad.statusCode).toBeLessThan(500)
+    } finally { await app.close() }
+  })
+
   it('서버에 닿지 않으면 503과 까닭', async () => {
     const dir = mk()
     const backup = path.join(dir, 'backup')

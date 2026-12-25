@@ -32,7 +32,8 @@ A request about one sentence or one paragraph comes as a record the user left at
 - Project note: `edit_note`. Concept note: `edit_concept`. baseHash is the hash from reading.
 - One edit (one entry of `edits`) per paragraph, each with a one-line `reason` (such as "subject and verb do not agree") so the user rarely needs to ask. Put "Note proofreading" as the one-line `summary`.
 - Copy into `old` exactly the part you change and leave every other character alone.
-- The app does not write paragraphs the user wrote: it keeps your edit as a suggestion (shown in the note as a highlight and a tag on that paragraph) (the tool's answer says how many). Paragraphs an agent wrote change at once and go to the edit review. Leave both as they are: do not send them again or change the text another way.
+- Add `small: true` to the entry for a typo, spacing, a broken link or number, or a wrong sign, index or unit that another equation or definition in the same note confirms. The fix must stay inside one paragraph. It is written at once, also in a paragraph the user wrote, and the version history keeps the reason.
+- The app does not write other changes to paragraphs the user wrote: it keeps your edit as a suggestion (shown in the note as a highlight and a tag on that paragraph) (the tool's answer says how many). Paragraphs an agent wrote change at once and go to the edit review. Leave both as they are: do not send them again or change the text another way.
 
 **Things to judge** (items 2, 3 and 4, and those of item 5 where you cannot tell which form is right) are not changed; leave a question record.
 
@@ -45,8 +46,8 @@ Write reasons and records in the language of the note.
 ## 5. What not to do
 
 - **Edits that change the meaning.** If the strength, range or conclusion of a claim would change, do not edit; ask.
-- **Changing what an equation says.** Do not change expressions, signs, indices or numbers even when they look wrong; ask.
-- **Writing to checked notes.** Do not change a note the user has checked (status solved; concept note checked: ok) or a locked concept note. Leave what you found as question records and list it in the report. Send `approved: true` only after the user told you, in this conversation, to change that note.
+- **Changing what an equation says.** Do not change expressions, signs, indices or numbers even when they look wrong; ask. Fix only a wrong sign, index or unit that another equation or definition in the same note confirms, with `small` as above.
+- **Changing checked notes.** The app does not write your edits to a note the user has checked (status solved; concept note checked: ok) or locked: it keeps them all as suggestions. Do not change such a note another way.
 - **Overwriting files.** Do not change note files with file-writing tools or shell commands (`sed -i` and the like). Do not edit record files directly either.
 - Rewriting the style wholesale, adding new content, reordering sections, or sending again a suggestion the user already discarded.
 

@@ -1,7 +1,8 @@
+import { personId } from '@rw/core'
 import { networkApi, type PersonView } from '../api'
 import { askText } from '../askText'
 import { go } from '../router'
-import { eulReul, plural, t } from '../i18n'
+import { eulReul, josa, plural, t } from '../i18n'
 import { StarIcon } from '../marks'
 import { addedOf, announce, Avatar, byStarThenName, subOf, useMe, usePeople } from './people'
 import { SideTabs } from '../SectionToc'
@@ -9,11 +10,16 @@ import { SideTabs } from '../SectionToc'
 async function addPerson(people: PersonView[], onSaved: (m: string) => void) {
   const name = (await askText({ title: t('사람 추가', 'Add person'), label: t('이름', 'Name'), placeholder: t('예: Bea Sample', 'e.g. Bea Sample'), hint: t('참고 문헌에서 이 성과 이름 첫 글자로 논문을 찾습니다.', 'Papers in your references are found by this last name and first initial.'), ok: t('추가', 'Add') }))?.replace(/\s+/g, ' ').trim()
   if (!name) return
+  const id = personId(name), same = people.find((p) => p.id === id)
+  if (same) {
+    go({ page: 'network', person: same.id })
+    onSaved(t(`"${same.name}"${josa(same.name, '은')} 이미 네트워킹에 있습니다`, `"${same.name}" is already in Networking`))
+    return
+  }
   try {
     const v = await networkApi.savePeople([...addedOf(people), { name }])
     announce()
-    const p = v.people.find((x) => x.name === name)
-    if (p) go({ page: 'network', person: p.id })
+    if (v.people.some((x) => x.id === id)) go({ page: 'network', person: id })
     onSaved(t(`"${name}"${eulReul(name)} 네트워킹에 더했습니다`, `Added "${name}" to Networking`))
   } catch (e) { onSaved((e as Error).message) }
 }

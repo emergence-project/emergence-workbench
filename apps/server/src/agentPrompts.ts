@@ -464,7 +464,7 @@ function chatDigest(c: Pick<Chat, 'title' | 'scope' | 'items' | 'todos' | 'chang
   let room = SIDE_CHARS
   for (let i = c.items.length - 1; i >= 0 && room > 0; i--) {
     const it = c.items[i]!
-    const line = it.kind === 'user' ? (it.nudge ? undefined : `${speaker(it)}: ${it.text}`) : it.kind === 'text' && !it.sub ? `Agent: ${it.text}` : it.kind === 'side' && it.answer ? `Side question: ${it.q}\nSide answer: ${it.answer}` : it.kind === 'edit' ? `(changed ${it.file} +${it.added} −${it.removed})` : it.kind === 'result' && it.cost !== undefined ? `(turn cost about $${it.cost.toFixed(2)} at API prices${it.tokens ? `, ${it.tokens.in + it.tokens.out} tokens` : ''})` : undefined
+    const line = it.kind === 'user' ? (it.nudge ? undefined : `${speaker(it)}: ${it.text}`) : it.kind === 'text' && !it.sub ? `Agent: ${it.text}` : it.kind === 'side' && it.answer ? `Side question: ${it.q}\nSide answer: ${it.answer}` : it.kind === 'edit' ? `(changed ${it.file} +${it.added} −${it.removed})` : it.kind === 'result' && it.spent !== undefined ? `(turn cost about $${it.spent.toFixed(2)} at API prices${it.tokens ? `, ${it.tokens.in + it.tokens.out} tokens` : ''})` : undefined
     if (!line) continue
     const cut = clip(line, Math.min(1500, room))
     lines.unshift(cut)

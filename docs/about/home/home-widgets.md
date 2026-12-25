@@ -19,7 +19,7 @@ code: [apps/web/src/HomeWidgets.tsx, apps/web/src/HomePage.tsx, apps/web/src/hom
 - 기본 배치는 그 전 홈과 같은 차례입니다: **프로젝트** 4 × 3([프로젝트 목록](#/about/home/project-list)) 아래 **한 일 달력** 3 × 4와 그 오른쪽 **달력 메모** 1 × 4.
 - 「+ 위젯」으로 더하는 것:
   - **달력 메모** 1 × 3 — 어디에도 속하지 않는 메모 목록([달력 메모](#/about/home/calendar-memos)).
-  - **답할 것** 1 × 3 — 진행 중인 모든 프로젝트의 기록에서 사용자의 답을 기다리는 질문 · 지시. 줄을 누르면 그 프로젝트의 기록이 열리고, 「모두 보기」는 내 차례를 엽니다.
+  - **답할 것** 1 × 3 — 진행 중인 모든 프로젝트의 기록에서 사용자의 답을 기다리는 질문 · 지시. 줄을 누르면 그 기록이 있는 곳(노트 · 주제 · 기록 화면)이 열리고 그 기록을 보이며, 「모두 보기」는 내 차례를 엽니다.
   - **최근 노트** 3 × 3 — 진행 중인 모든 프로젝트의 노트를 고친 때 순으로 보입니다. 기간(오늘 · 이번 주 · 이번 달 · 전체)과 보이는 양(크기에 맞춤 · 6 · 12)을 고릅니다. 프로젝트를 건너 노트를 모아 보는 화면이 없어 「모두 보기」는 두지 않습니다(12/8). 줄을 누르면 그 노트를 엽니다.
   - **추천 논문** 2 × 4 — 논문 첫 화면의 「추천 논문」 위젯과 같습니다([추천 논문](#/about/reading/paper-recommend)). 홈에서는 넣지 않습니다: 줄의 「＋ 추가」 자리에 논문 아이콘이 있고, 누르면 논문 첫 화면으로 가서 거기서 넣습니다(12/14).
 - 모든 홈 위젯은 칸보다 내용이 길면 들어가는 줄 · 카드만 보입니다. 「n개 더 보기 ▾」로 펴면 머리줄 아래만 칸 안에서 내리고, 끝까지 내려도 페이지로 넘기지 않으며, 「접기 ▴」로 돌아갑니다. 답할 것 · 최근 노트는 칸에 들어가는 줄만 보입니다.
@@ -62,7 +62,7 @@ code: [apps/web/src/HomeWidgets.tsx, apps/web/src/HomePage.tsx, apps/web/src/hom
 - The default layout keeps the order of the earlier Home: **Projects** 4 × 3 ([Project list](#/about/home/project-list)) above the **Activity calendar** 3 × 4, with **Memos** 1 × 4 to its right.
 - What the user can add with "+ Widget":
   - **Memos** 1 × 3 — the list of memos that belong nowhere ([Calendar memos](#/about/home/calendar-memos)).
-  - **To answer** 1 × 3 — questions and instructions waiting for the user's answer in the records of every active project. A row opens that project's records, and See all opens Your turn.
+  - **To answer** 1 × 3 — questions and instructions waiting for the user's answer in the records of every active project. A row opens the place that holds the record (a note, a topic or the Records screen) and shows that record, and See all opens Your turn.
   - **Recent notes** 3 × 3 — the notes of every active project, newest edit first. The user chooses a period (Today · This week · This month · All) and an amount (Fit to size · 6 · 12). See all opens the notes of the project with the newest note.
   - **Recommended papers** 2 × 4 — the same widget as Recommended papers on the papers home ([Recommended papers](#/about/reading/paper-recommend)). Home does not add papers: each row has a papers icon instead of "＋ Add", which opens the papers home, where the user adds it (12/14).
 - When content is longer than its cell, every Home widget shows only the rows or cards that fit. "Show n more ▾" expands it so only the part under the heading scrolls inside the cell; reaching the end does not scroll the page, and "Collapse ▴" goes back. To answer and Recent notes show only the rows that fit.

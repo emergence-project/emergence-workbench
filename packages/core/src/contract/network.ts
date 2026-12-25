@@ -120,7 +120,11 @@ export const Person = z.object({
   homepage: z.string().optional(),
   s2: z.string().optional(),
 }) satisfies z.ZodType<PersonType>
-export const SavePeopleBody = z.object({ people: z.array(Person) })
+export const SavePeopleBody = z.object({
+  people: z.array(Person),
+  /** 이름을 고쳐 id가 바뀐 사람 (personId): 앞 id의 사진 · 새 논문 기록을 새 id로 옮긴다 */
+  renamed: z.object({ from: z.string(), to: z.string() }).optional(),
+})
 
 export type PersonView = z.infer<typeof PersonView>
 export type PersonPaper = z.infer<typeof PersonPaper>

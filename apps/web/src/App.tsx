@@ -7,7 +7,7 @@ import { AGENT_OPEN, CENTRAL_PAGE, useAgentNotify } from './AgentChats'
 import { AppUpdateRail, appUpdateEvent } from './AppUpdate'
 import { AgentSideBody, useTerminalAvailable } from './AgentSide'
 import { FeedbackMode } from './FeedbackMode'
-import { AskTextHost } from './askText'
+import { AskTextHost, useCloseOnNavigate } from './askText'
 import { TutorialHost } from './tutorialGuide'
 import { GLOBAL_PAGES, globalPageOf, PhoneTabs } from './globalPages'
 import { RegisterDialog } from './RegisterDialog'
@@ -19,12 +19,14 @@ import { prefetchLazyPages } from './lazyPages'
 import { NOTE_KIND_LABEL } from './NewNote'
 import { MaterialsNav } from './Materials'
 import { commentsChanged, manuscriptTarget, OPEN_CONTEXT } from './Comments'
+import { libraryRecordOf } from './commentStore'
 import { figuresMaybeChanged } from './figureEmbed'
 import { QuickMemo } from './memo'
 import { OPEN_RIGHT, rightHiddenNow, setRightMode, useRightMode, type RightMode } from './noteScreen'
 import { RightRail } from './RightRail'
 import { recordPdfTab, recordRoute } from './recordsPanelHelpers'
 import { useFormat2Task } from './taskSide'
+import { useTaskScan } from './projectQueries'
 import { CHATS_PAGE, OUTPUTS_PAGE, REPO_PAGE } from './agentChatGroups'
 import { TopBar } from './TopBar'
 import { crumbsOf, msKeyOfPdfTab, tabTitle } from './appCrumbs'
@@ -55,7 +57,8 @@ import type { AutoDoc } from './ChatChips'
 import { useOutputs } from './outputsView'
 import { useProjectRemove } from './projectRemove'
 import { usePublishFailureFlash } from './RecordsPublish'
-import { homeShown, isSection, manuscriptPdfTab, retargetNoteTabs, showBeside, tabKey, useLayout, useWorkspaceDragging, Workspace, type Tab, type TabRenderContext, type WorkspaceOpenRequest } from './Workspace'
+import { homeShown, isSection, manuscriptPdfTab, retargetNoteTabs, showBeside, tabKey, useWorkspaceDragging, Workspace, type Tab, type TabRenderContext, type WorkspaceOpenRequest } from './Workspace'
+import { useLayout } from './workspaceLayout'
 import { t } from './i18n'
 import { CrashScreen } from './CrashScreen'
 import { usePickToFeedback } from './elementPicker'
@@ -84,6 +87,7 @@ export function App() {
   // 다른 화면으로 가면(뒤로 가기 포함) 검색 창을 닫는다
   useEffect(() => setSearch(false), [route])
   const [dialog, setDialog] = useState<'register' | null>(null)
+  useCloseOnNavigate(dialog !== null, () => setDialog(null))
   const [ui, setUi] = useState<UiSettings>(cachedUi)
   const pageH1 = usePageH1(route)
   const [error, setError] = useState<string | null>(null)
@@ -198,8 +202,8 @@ export function App() {
     // 공용 라이브러리(개념노트·그림·논문)는 어느 프로젝트의 것도 아니다: 지금 화면을 잠깐 모았다가 다시 읽는다
     if (e.type === 'library') {
       // 개념노트 · 논문 기록 파일(.workbench/comments/concept-<id>.md · paper-<키>.md)이 바뀌면 열린 기록 패널 · 본문 · PDF 칠도 다시 읽는다
-      const record = e.part === 'records' && /^workbench\/comments\/((?:concept|paper)-[^/]+)\.md$/.exec(e.file)
-      if (record) commentsChanged(LIBRARY_RID, record[1]!)
+      const record = e.part === 'records' && libraryRecordOf(e.file)
+      if (record) commentsChanged(LIBRARY_RID, record)
       bumpHome(); return
     }
     if (e.type === 'comments') commentsChanged(e.research, e.target)
@@ -234,6 +238,8 @@ export function App() {
   const rightAble = (!!rid && !globalPage) || globalRightAble || agentSideAble
   // 열린 것에 정보가 없으면(주제 · 프로젝트 첫 화면 · PDF 등) 정보 칸 버튼을 보이지 않는다 (11/28 틀 「빈 칸을 열어 두지 않는다」)
   const focusPane = layout.panes[layout.split ? layout.focus : 0], focusTab = homeShown(layout, route.page) ? undefined : focusPane?.tabs.find((x) => tabKey(x) === focusPane.active)
+  // 작업 탭의 이름은 작업 목록에서 온다 (taskTitles). 목록이 오면 탭 줄을 다시 그린다: 폰은 사이드바가 목록을 읽지 않는다 (12/26)
+  void useTaskScan(rid ?? '', !!rid && layout.panes.some((p) => p.tabs.some((x) => x.k === 'task'))).data
   const docTask = useFormat2Task(rid, focusTab?.k === 'task' ? focusTab.task : undefined)
   // 맡긴 일 보고서도 정보 칸이 있다 (11/30 8c, TaskInfo.tsx). 작업물 화면은 고른 작업물의 정보 (12/2 「작업물 · Outputs」)
   const outputsHere = homeShown(layout, route.page) && route.page === 'outputs'

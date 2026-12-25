@@ -13,7 +13,7 @@ import { Registry } from './registry.js'
 import { writeStatusFor } from './agentStatus.js'
 import { migrateJournalTodos } from './todos.js'
 import { watchWorkbench, type WorkbenchEvent } from './watcher.js'
-import { watchLibrary } from './libraryWatch.js'
+import { isPaperRecord, watchLibrary } from './libraryWatch.js'
 import { Workbench, ConflictError, WorkbenchError } from './workbench.js'
 import { LibraryReadIndex } from './libraryReadIndex.js'
 import { migrateLibraryPaperNotes } from './papers.js'
@@ -439,7 +439,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
     if (!lib) return
     const w = watchLibrary(lib, (part, file) => {
       if (part === 'figures') libraryReads?.invalidateFigures()
-      else if (part === 'papers' || (part === 'records' && file.startsWith('workbench/comments/paper-'))) libraryReads?.invalidatePapers()
+      else if (part === 'papers' || (part === 'records' && isPaperRecord(file))) libraryReads?.invalidatePapers()
       else if (part === 'concepts') libraryReads?.invalidate()
       if (part === 'tasks') broadcast({ type: 'tasks', research: LIBRARY_RID, id: path.basename(file).replace(/\.(md|runs\.jsonl)$/, '') })
       else broadcast({ type: 'library', research: null, part, file })
@@ -459,7 +459,8 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   // 같은 SQLite 연결의 쓰기 트랜잭션이 나눠 돌아갈 때는 색인을 쓰는 요청만 기다린다.
   app.addHook('preHandler', async (req) => {
     if (['/api/concepts/list', '/api/concepts/subjects', '/api/concepts/resolve', '/api/concepts/search', '/api/concepts/rows', '/api/concepts/brief',
-      '/api/concepts/:id/links', '/api/researches/:rid/notes/links'].includes(req.routeOptions.url ?? '')) await conceptIndex()?.ready()
+      '/api/concepts/:id/links', '/api/researches/:rid/notes/links', '/api/concepts/missing', '/api/concepts/relink', '/api/concepts/relink/undo',
+      '/api/agent-edits/write', '/api/agent-edits/new-concept', '/api/researches/:rid/citations/unsummarized'].includes(req.routeOptions.url ?? '')) await conceptIndex()?.ready()
   })
   const clients = () => sockets.windows()
   // 앱 안의 GitHub 로그인 (githubAccount.ts): 저장한 계정이 있으면 켤 때 git에 건다

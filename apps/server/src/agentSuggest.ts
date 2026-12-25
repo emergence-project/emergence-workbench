@@ -5,10 +5,10 @@
 // (내 이름만 남기면 에이전트 문장이 사람 문단으로 보여 다음 에이전트 고침이 막힌다).
 import fs from 'node:fs'
 import type { EditTarget } from '@rw/core/contract/agentEdits'
-import { diffBlocks, joinBlocks, readTarget, sectionAt, splitBlocks, writeTarget, type AgentEditStore, type TargetIo } from './agentEdits.js'
+import { diffBlocks, joinBlocks, readTarget, sectionAt, splitBlocks, writeTarget, type AgentEditStore, type Hunk, type TargetIo } from './agentEdits.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
-import { coAuthors, isAgent } from './fileHistory.js'
+import { coAuthors, isAgent, SMALL_FIX } from './fileHistory.js'
 import { git } from './git.js'
 import { locateFile } from './pathsync.js'
 import path from 'node:path'
@@ -51,7 +51,9 @@ export async function humanBlocks(abs: string, body?: string, base = path.dirnam
   const at = await locateFile(base, abs)
   if (!at) return null
   const { top, rel } = at
-  const out = await git(top, ['blame', '--line-porcelain', '--', rel]).catch(() => '')
+  // 작은 실수를 바로 고친 커밋(agentSmallFix.ts)은 건너뛰고 그 앞에 쓴 사람을 본다: 오타를 고쳤다고 내 문단이 에이전트 문단이 되지 않게
+  const small = (await git(top, ['log', '--format=%H', `--grep=^${SMALL_FIX}:`]).catch(() => '')).split('\n').filter(Boolean)
+  const out = await git(top, ['blame', '--line-porcelain', ...small.flatMap((h) => ['--ignore-rev', h]), '--', rel]).catch(() => '')
   if (!out) return null
   // 줄마다 커밋. 커밋마다 사람인지 (작성자 + 본문의 Co-Authored-By)
   const lineCommit: string[] = []
@@ -64,6 +66,7 @@ export async function humanBlocks(abs: string, body?: string, base = path.dirnam
     else if (l.startsWith('author-mail ')) author.set(cur, { name: author.get(cur)?.name ?? '', mail: l.slice(12).replace(/^<|>$/g, '') })
     else if (l.startsWith('\t')) lineCommit.push(cur)
   }
+  const fixes = new Set(small)
   const commits = [...new Set(lineCommit)].filter((h) => !/^0+$/.test(h))
   if (!commits.length) return null
   const bodies = new Map<string, string>()
@@ -71,7 +74,7 @@ export async function humanBlocks(abs: string, body?: string, base = path.dirnam
   for (const chunk of log.split('\u001e')) { const [h, ...b] = chunk.split('\t'); if (h?.trim()) bodies.set(h.trim(), b.join('\t')) }
   const human = new Map<string, boolean>()
   const isHuman = (h: string) => {
-    if (/^0+$/.test(h)) return true
+    if (/^0+$/.test(h) || fixes.has(h)) return true // 앞의 줄을 찾지 못한 작은 고침도 안전한 쪽으로
     if (!human.has(h)) {
       const a = author.get(h)
       const agent = (a && isAgent(a.name, a.mail)) || coAuthors(bodies.get(h) ?? '').some((c) => isAgent(c.name, c.email))
@@ -96,20 +99,36 @@ export async function humanBlocks(abs: string, body?: string, base = path.dirnam
 
 /**
  * 에이전트가 쓰려는 글(next)에서 사람 문단을 바꾸는 곳은 빼고(지금 글 그대로), 그 곳들을 제안으로 돌려준다.
- * 새 문단(기준판 쪽이 빈 곳)과 에이전트 문단은 그대로 쓴다
+ * 새 문단(기준판 쪽이 빈 곳)과 에이전트 문단은 그대로 쓴다. hold에 새 문단의 글이 있으면 그 문단도, hold = null이면 바뀐 곳을 모두 제안으로 둔다 (명세 136 5)
  */
-export function holdHumanEdits(text: string, next: string, mine: Set<string>): { applied: string; held: { before: string; after: string; section?: string }[] } {
+export function holdHumanEdits(text: string, next: string, hold: Set<string> | null): { applied: string; held: { before: string; after: string; section?: string }[] } {
   const base = splitBlocks(text), cur = splitBlocks(next)
-  const hunks = diffBlocks(base, cur)
-  const held = hunks.filter((h) => base.slice(h.b0, h.b1).some((b) => mine.has(b.trim())))
+  const isHeld = (h: Hunk) => !hold || (h.b0 === h.b1 ? cur.slice(h.c0, h.c1) : base.slice(h.b0, h.b1)).some((b) => hold.has(b.trim()))
+  const held = anchored(diffBlocks(base, cur).filter(isHeld), base, cur)
   if (!held.length) return { applied: next, held: [] }
   const out = [...cur]
   // 뒤에서부터 지금 글로 되돌려 앞 자리가 밀리지 않게
   for (const h of [...held].sort((a, b) => b.c0 - a.c0)) out.splice(h.c0, h.c1 - h.c0, ...base.slice(h.b0, h.b1))
   return {
     applied: joinBlocks(out),
-    held: held.map((h) => { const section = sectionAt(base.slice(0, h.b0).join('')); return { before: h.base, after: h.current, ...(section && { section }) } }),
+    held: held.map((h) => { const section = sectionAt(base.slice(0, h.b0).join('')); return { before: joinBlocks(base.slice(h.b0, h.b1)).trim(), after: joinBlocks(cur.slice(h.c0, h.c1)).trim(), ...(section && { section }) } }),
   }
+}
+
+type Span = Pick<Hunk, 'b0' | 'b1' | 'c0' | 'c1'>
+/** 새 문단만 넣는 곳은 승인할 때 자리를 찾을 수 있게 앞 문단(맨 앞이면 뒤 문단)과 묶는다. 묶어서 겹치거나 맞닿은 새 문단은 하나로 합친다 */
+function anchored(hunks: Hunk[], base: string[], cur: string[]): Span[] {
+  const out: Span[] = []
+  for (const h of hunks) {
+    const s: Span = { b0: h.b0, b1: h.b1, c0: h.c0, c1: h.c1 }, last = out[out.length - 1]
+    if (h.b0 === h.b1) {
+      if (last && last.b1 === h.b0 && last.c1 === h.c0) { last.c1 = h.c1; continue }
+      if (h.b0 > 0 && h.c0 > 0) { s.b0--; s.c0-- } else if (h.b1 < base.length && h.c1 < cur.length) { s.b1++; s.c1++ }
+    }
+    if (last && (s.b0 < last.b1 || s.c0 < last.c1)) { last.b1 = Math.max(last.b1, s.b1); last.c1 = Math.max(last.c1, s.c1) } else out.push(s)
+  }
+  if (out.some((s) => s.b0 === s.b1)) throw new WorkbenchError(409, t('빈 노트라 제안을 붙일 문단이 없습니다', 'The note is empty, so there is no paragraph to attach a suggestion to'))
+  return out
 }
 
 /** 제안을 받는다: 지금 글에서 before를 꼭 한 곳 찾아 after로 바꾼 글. 못 찾으면(그사이 고침) null */

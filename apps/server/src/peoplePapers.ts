@@ -136,6 +136,26 @@ export async function searchS2Authors(query: string): Promise<S2Author[]> {
 
 /** 사람 사진: 앱 설정 폴더 people/<id>.jpg (화면이 작게 줄여 보낸다) */
 export const photoFile = (configDir: string, id: string) => path.join(configDir, 'people', `${id.replace(/[^a-z0-9가-힣-]/g, '')}.jpg`)
+/**
+ * 이름을 고쳐 id가 바뀐 사람의 사진 · 새 논문 기록을 옮긴다.
+ * 새 id에 남아 있던 것은 네트워킹에서 뺀 사람의 것이다(같은 이름의 사람이 있으면 저장을 거절한다): 옛 id와 맞바꿔, 남의 사진이 보이지도 지워지지도 않게 한다
+ */
+export function movePerson(configDir: string, from: string, to: string): void {
+  const [a, b] = [photoFile(configDir, from), photoFile(configDir, to)]
+  if (a === b) return
+  if (fs.existsSync(a)) {
+    const aside = `${b}.old`, had = fs.existsSync(b)
+    if (had) fs.renameSync(b, aside)
+    fs.renameSync(a, b)
+    if (had) fs.renameSync(aside, a)
+  }
+  const cache = readPeoplePapers(configDir), mine = cache[from], old = cache[to]
+  if (!mine) return
+  cache[to] = mine
+  if (old) cache[from] = old
+  else delete cache[from]
+  writePeoplePapers(configDir, cache)
+}
 export function photoStamp(configDir: string, id: string): number | undefined {
   try { return Math.round(fs.statSync(photoFile(configDir, id)).mtimeMs) } catch { return undefined }
 }

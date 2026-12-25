@@ -160,6 +160,8 @@ export const FeedbackItem = FeedbackEntry.extend({
   inApp: z.boolean().optional(),
   /** 에이전트가 맡아 처리 중 (feedback/handoff.yaml, 11/8). until이 지나면 저절로 풀린다 */
   claim: z.object({ machine: z.string(), at: z.string(), until: z.string() }).strict().optional(),
+  /** 사용자가 맡은 대화에서 답했고 그 대화가 일하는 중 (서버가 목록을 줄 때 붙인다). 그동안은 에이전트 차례다 */
+  talking: z.boolean().optional(),
 }).strict()
 /** DELETE /feedback/claim: 그 항목의 맡음 풀기 */
 export const FeedbackClaimBody = z.object({ key: z.string().min(1) })

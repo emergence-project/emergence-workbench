@@ -5,6 +5,7 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import type { Attach } from './api'
 import { Button } from './parts/Button'
+import { letterKey } from './letterKey'
 
 /**
  * 화면 부위 고르기: 피드백 모드, 기록의 가리키기, 대화에 화면 요소 붙이기가 함께 쓴다 (한 곳을 고치면 셋 다 바뀌게).
@@ -94,7 +95,7 @@ function rangeBetween(a: { x: number; y: number }, b: { x: number; y: number }):
  * skip: 고르지 않는 자기 창(막대, 입력 창)의 선택자. 그 위의 누르기는 앱 동작 그대로 둔다.
  * hold: 참인 동안 이름표를 옮기지 않는다 (피드백 창을 연 동안). 누르면 다시 고른다
  */
-export function usePickElement(o: { skip: string; bodyClass: string; onPick(p: Picked): void; onEscape(): void; hold?(): boolean }) {
+export function usePickElement(o: { skip: string; bodyClass: string; onPick(p: Picked): void; onEscape(): void; hold?(): boolean; /** Esc를 스스로 쓰는 입력란(고치기 칸): 거기서 누른 Esc는 넘긴다 */ ownEscape?: string }) {
   const [hover, setHover] = useState<PickHover | null>(null)
   const hoverEl = useRef<Element | null>(null)
   const latest = useRef(o)
@@ -163,6 +164,7 @@ export function usePickElement(o: { skip: string; bodyClass: string; onPick(p: P
     const refresh = () => { const el = hoverEl.current; if (el) setHover((h) => (h ? { ...h, rect: rectOf(el) } : h)) }
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
+      if (latest.current.ownEscape && e.target instanceof Element && e.target.closest(latest.current.ownEscape)) return
       // 뒤에 열린 대화상자까지 닫히지 않게 여기서 멈춘다
       e.preventDefault()
       e.stopPropagation()
@@ -246,7 +248,7 @@ export function PickSendMenu({ at, first, chat, onChoose, onCancel }: { at: { x:
     box.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ok.current.onCancel() }
-      else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); ok.current.pick('feedback') }
+      else if (letterKey(e, 'f')) { e.preventDefault(); ok.current.pick('feedback') }
     }
     const outside = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) ok.current.onCancel() }
     window.addEventListener('keydown', key, true)
