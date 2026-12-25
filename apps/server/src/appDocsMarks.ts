@@ -4,7 +4,7 @@
  * - 「확인함」은 앱이 연 PR의 설명에 조건의 글의 해시와 함께 적어야 센다. 그래서 맡은 대화의 브랜치에 더하지 않고 늘 앱의 PR로 보낸다
  * - 조건은 번호와 해시로 고른다: 화면을 본 뒤 조건의 글이 바뀌었으면 적지 않는다
  */
-import { conditionIn, confirmAgain, confirmCondition, goneCondition, goneSum, heldKey, reopenedPath, rejectCondition, reopenSpec, repickCondition, withdrawn, type Pressed, type Reviewed, type SpecCondition, type Tried } from '@rw/core'
+import { conditionIn, confirmAgain, confirmCondition, goneCondition, goneSum, heldKey, isHeld, reopenedPath, rejectCondition, reopenSpec, repickCondition, withdrawn, type Pressed, type Reviewed, type SpecCondition, type Tried } from '@rw/core'
 import type { AppDocWriteBody } from '@rw/core/contract/appDocs'
 import type { z } from 'zod'
 import type { DocNow } from './appDocs.js'
@@ -19,20 +19,20 @@ export interface MarkStep { did: Did; line: string; permit: string; notes: z.inf
 /** 아직 받지 못한 글에서 누른 것과 옮길 자리: 합쳐지기 전에도 화면의 수가 바로 맞게. 막힌 일에서 누른 것은 얹지 않는다: 합쳐지지 않을 수 있는 확인으로 완료를 보이지 않게. 「확인 못 함」의 기록은 막혔어도 얹는다 */
 export function marksOn(jobs: readonly Job[], p: string): { pressed: Job['pressed']; opened: string | null } {
   const on = jobs.filter((j) => j.path === p && !j.landed && j.state !== 'changed' && j.from === null)
-  return { pressed: Object.fromEntries(on.flatMap((j) => Object.entries(j.pressed).filter(([k, p]) => j.state !== 'blocked' || (p && k.endsWith(heldKey('')))))), opened: on.flatMap((j) => j.opened ?? []).at(-1) ?? null }
+  return { pressed: Object.fromEntries(on.flatMap((j) => Object.entries(j.pressed).filter(([k, p]) => j.state !== 'blocked' || (p && isHeld(k))))), opened: on.flatMap((j) => j.opened ?? []).at(-1) ?? null }
 }
-/** 새 결과로 지울 「확인 못 함」의 기록: 그 조건의 것. 번호만 바뀐 조건이면 옛 번호의 것도 */
-const freed = (list: readonly SpecCondition[], id: string): string[] => { const h = list.find((c) => c.id === id)?.held; return h && (h === id || !list.some((c) => c.id === h)) ? [heldKey(h)] : [] }
+/** 새 결과로 지울 「확인 못 함」의 기록: 결과를 낸 조건의 글과 해시가 같은 것만. 번호만 같고 글이 다른 기록은 남아 사용자가 확인한다 */
+const freed = (list: readonly SpecCondition[], r: { id: string; sum: string }): string[] => list.find((c) => c.id === r.id && c.sum === r.sum)?.held ?? []
 /**
  * 확인 대화의 결과를 적는 일: 어긋난 것이 있으면 맡은 대화에 알리고, 그 조건에 앞서 누른 「확인함」의 기록도 거둔다. cur = 결과를 적기 전의 글.
  * 「확인 못 함」은 앱의 기록으로도 남기고 앞서 누른 것을 거둔다: 글의 줄은 에이전트가 고칠 수 있다. 맞음이나 어긋남이면 그 기록을 지운다
  */
 export function reviewStep(cur: DocNow, results: readonly Reviewed[], tries: readonly Tried[], day: string): MarkStep {
   const { path: p, text } = cur, list = cur.doc?.spec?.conditions.list ?? []
-  const bad = results.filter((r) => !r.ok), unsure = tries.filter((x) => x.unsure), off = [...withdrawn(text, results), ...unsure.map((x) => x.id), ...[...results, ...unsure].flatMap((x) => freed(list, x.id))]
+  const bad = results.filter((r) => !r.ok), unsure = tries.filter((x) => x.unsure), off = [...withdrawn(text, results), ...unsure.map((x) => x.id), ...[...results, ...unsure].flatMap((x) => freed(list, x))]
   const said = [...results.map((r) => `${r.id} ${r.ok ? '맞음' : `어긋남 — ${quoted(r.text).slice(0, 200)}`}`), ...unsure.map((x) => `${x.id} 확인 못 함 — ${quoted(x.unsure!).slice(0, 200)}`)]
   return {
-    did: 'review', pressed: { ...Object.fromEntries(off.map((k) => [k, null])), ...Object.fromEntries(unsure.map((x) => [heldKey(x.id), { sum: x.sum, date: day }])) }, opened: null, permit: `${day} 확인 대화의 결과만 앱이 적음`,
+    did: 'review', pressed: { ...Object.fromEntries(off.map((k) => [k, null])), ...Object.fromEntries(unsure.map((x) => [heldKey(x.id, x.sum), { sum: x.sum, date: day }])) }, opened: null, permit: `${day} 확인 대화의 결과만 앱이 적음`,
     line: `${day} ${said.length ? `확인한 결과: ${said.join(' · ')}` : `해 볼 방법의 초안을 적음: ${tries.map((x) => x.id).join(' · ')}`}`,
     notes: bad.length ? [{ open: false, text: `${t(`다른 에이전트가 명세를 확인해 어긋난 조건을 찾았습니다: ${p}`, `Another agent checked the spec and found conditions that do not hold: ${p}`)}\n${bad.map((r) => `- ${r.id}: ${r.text}`).join('\n')}\n${t('앱이 그 조건의 [x]를 지웠습니다. 고친 뒤 새 근거와 [x]를 적어 주세요.', 'The app cleared the [x] of those conditions. Fix them, then write new evidence and the [x].')}` }] : [],
   }

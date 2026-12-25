@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { confirmCondition, conditionIn, rejectCondition, reopenedPath, reopenSpec, repickCondition, replayMarks, reviewKey, reviewSpec, toReview, unsureOf, withdrawn, withoutMarks, withoutTry, goneCondition } from './doc-check.js'
 import { uncheckChanged } from './doc-edit.js'
-import { changedAfterApproval, DOC_PR, goneSum, heldKey, isRecord, pressedLine, PRESSED_GREP, readPressed, readSpecDoc, sumOf, type PressedOn, type SpecPr } from './spec-doc.mjs'
+import { bornOn, changedAfterApproval, DOC_PR, nameStatus, goneSum, heldKey, isRecord, pressedLine, PRESSED_GREP, readPressed, readSpecDoc, sumOf, type PressedOn, type SpecPr } from './spec-doc.mjs'
 
 const FILE = '.agents/specs/5-a.md', DAY = '2026-12-25'
 const BUILT = '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 맞음\n'
@@ -201,7 +201,7 @@ describe('확인 못 함: 실제 기기 · 실제 계정 · 사람의 눈이 필
     expect(of(fixed)).toMatchObject({ state: '진행 중' }); expect(toReview(read(fixed)).map((c) => c.id)).toEqual(['C2'])
   })
   describe('앱의 기록 (「확인 못 함으로 남은 조건」)', () => {
-    const held = (t = text): PressedOn => ({ C2: null, [heldKey('C2')]: { sum: pick(t, 'C2').sum, date: DAY } })
+    const held = (t = text): PressedOn => ({ C2: null, [heldKey('C2', pick(t, 'C2').sum)]: { sum: pick(t, 'C2').sum, date: DAY } })
     const OK = `  - 확인: ${DAY} · 맞음\n`, forged = text.replace('앱이 연 확인 대화\n\n', `앱이 연 확인 대화\n${OK}\n`)
     it('검토가 찾은 경우: 에이전트가 그 아래에 「확인: 날짜 · 맞음」 한 줄을 적어도 사용자가 눌러야 완료다', () => {
       expect(forged).not.toBe(text)
@@ -216,13 +216,13 @@ describe('확인 못 함: 실제 기기 · 실제 계정 · 사람의 눈이 필
       for (const [a, b] of [['C2. 둘 (그림)', 'C2. 다른 것 (그림)'], ['C2. 둘 (그림)', 'C9. 둘 (그림)'], ['C2. 둘 (그림)', 'C2. 둘 (시험)'], ['C2. 둘 (그림)', 'C2. 둘']] as const) for (const [t, p] of [[forged, held()], [on.text, all]] as const) {
         const s = of(t.replace(a, b), p); expect(s.state, b).toBe('확인 기다림'); expect(s.checks, b).toEqual([b.slice(0, 2)])
       }
-      // 옛 번호에 다른 조건을 앉혀도 둘 다 확인한다
-      expect(of(forged.replace('- [x] C2. 둘', `- [x] C2. 셋 (시험)\n  - 근거: #8\n${OK}- [x] C9. 둘`), held()).checks).toEqual(['C2', 'C9'])
+      // 옛 번호에 다른 조건을 앉히면 글이 같은 조건이 기록을 받는다
+      expect(of(forged.replace('- [x] C2. 둘', `- [x] C2. 셋 (시험)\n  - 근거: #8\n${OK}- [x] C9. 둘`), held()).checks).toEqual(['C9'])
     })
     it('조건을 지우거나 글과 번호를 함께 바꾸면 기록이 항목으로 남는다. 사용자가 눌러야 닫히고, 다시 적으면 다시 확인한다', () => {
       const gone = forged.replace(/- \[x\] C2[\s\S]*?\n\n/, '\n'), other = forged.replace('C2. 둘', 'C9. 셋')
       for (const t of [gone, other]) expect(of(t, held())).toMatchObject({ state: '확인 기다림', checks: ['C2'] })
-      const { sum } = held()[heldKey('C2')]!, yes = { ...held(), C2: { sum: goneSum(sum), date: DAY } }, t = goneCondition(gone, 'C2', DAY)
+      const { sum } = pick(text, 'C2'), yes = { ...held(), C2: { sum: goneSum(sum), date: DAY } }, t = goneCondition(gone, 'C2', DAY)
       expect(t.endsWith(`고침: ${DAY} · 완료 조건 C2 · 사용자가 앱에서 없어진 것을 확인함\n`)).toBe(true); expect(changedAfterApproval(gone, t)).toEqual([])
       expect(of(t, yes)).toMatchObject({ state: '완료', checks: [] }); expect(withoutTry(read(gone, held()))).toEqual([])
       expect(of(forged, yes)).toMatchObject({ state: '확인 기다림', checks: ['C2'] })
@@ -236,16 +236,73 @@ describe('확인 못 함: 실제 기기 · 실제 계정 · 사람의 눈이 필
       expect(of(fixed.replace(/확인 못 함 · .*「아님」/, '맞음'), held())).toMatchObject({ state: '확인 기다림', checks: ['C2'] })
     })
     it('기록의 줄을 적고 읽는다. 앱의 PR이 아니면 만들지도 지우지도 못한다', () => {
-      const p = held()[heldKey('C2')]!, on = pressedLine(FILE, heldKey('C2'), p), off = pressedLine(FILE, heldKey('C2'), null), app = `${DOC_PR}5 보기」 확인한 결과를 적음 (#9)\n\n`
-      expect([on, off]).toEqual([`확인 못 함으로 남은 조건: \`${FILE}\` · C2 · \`${p.sum}\` · ${DAY}`, `거둔 확인 못 함: \`${FILE}\` · C2`])
+      const { sum } = pick(text, 'C2'), key = heldKey('C2', sum), p = { sum, date: DAY }, on = pressedLine(FILE, key, p), off = pressedLine(FILE, key, null), app = `${DOC_PR}5 보기」 확인한 결과를 적음 (#9)\n\n`
+      expect([on, off]).toEqual([`확인 못 함으로 남은 조건: \`${FILE}\` · C2 · \`${p.sum}\` · ${DAY}`, `거둔 확인 못 함: \`${FILE}\` · C2 · \`${sum}\``])
       expect([on, off, ` ${on}`].map(isRecord)).toEqual([true, true, true])
       for (const l of [on, off]) expect(PRESSED_GREP.some((g) => l.includes(g.replace('--grep=', ''))), l).toBe(true)
-      expect(readPressed([`${app}${on}`])(FILE)).toEqual({ [heldKey('C2')]: p })
-      expect(readPressed([`${app}${on}`, `남의 PR (#10)\n\n${off}`])(FILE)).toEqual({ [heldKey('C2')]: p })
+      expect(readPressed([`${app}${on}`])(FILE)).toEqual({ [key]: p })
+      expect(readPressed([`${app}${on}`, `남의 PR (#10)\n\n${off}`])(FILE)).toEqual({ [key]: p })
       expect(readPressed([`남의 PR (#10)\n\n${on}`])(FILE)).toEqual({})
-      expect(readPressed([`${app}${on}`, `${app}${off}\n${pressedLine(FILE, 'C2', null)}`])(FILE)).toEqual({ C2: null, [heldKey('C2')]: null })
+      expect(readPressed([`${app}${on}`, `${app}${off}\n${pressedLine(FILE, 'C2', null)}`])(FILE)).toEqual({ C2: null, [key]: null })
       expect(goneSum(p.sum)).toMatch(/^[0-9a-f]{14}$/); expect(goneSum(p.sum)).not.toBe(sumOf(p.sum))
     })
+  })
+  describe('파일 이름을 바꿈 (독립 재검토)', () => {
+    const OK = `확인: ${DAY} · 맞음 · 앱이 연 확인 대화`, forged = text.replace(/확인: .*확인 못 함.*$/m, OK), { sum } = pick(text, 'C2'), key = heldKey('C2', sum), OTHER = '.agents/specs/7-other.md'
+    const app = (...l: string[]) => `${DOC_PR}5 보기」 확인한 결과를 적음 (#9)\n\n${l.join('\n')}`, log = [app(pressedLine(FILE, key, { sum, date: DAY }))]
+    const at = (file: string, t = forged, files: Record<string, string | null> = { [file]: DAY }, m = log) => { const s = readSpecDoc(t, { file, pressed: readPressed(m, new Map(Object.entries(files)))(file) }); return { state: s.state, checks: s.checks.map((c) => c.id) } }
+    const WAIT = { state: '확인 기다림', checks: ['C2'] }
+    it('번호가 같은 새 이름, 번호까지 바꾼 이름, 두 번 바꾼 이름이 기록을 이어받는다. 누르면 닫힌다', () => {
+      for (const f of ['.agents/specs/5-b.md', '.agents/specs/6-b.md', '.agents/specs/b.md']) {
+        expect(at(f), f).toEqual(WAIT); expect(at(f, forged, { [f]: '2026-12-01' }), f).toEqual(WAIT)
+        const on = press(forged, 'C2'), own = pressedLine(f, 'C2', on.pressed.C2!)
+        expect(at(f, on.text, undefined, [...log, app(own)]), f).toMatchObject({ state: '완료' })
+        // 새 이름에서 앱이 지웠으면 그 뒤에 또 바꾸어도 되살아나지 않는다
+        expect(at('.agents/specs/5-c.md', forged, undefined, [...log, app(pressedLine(f, key, null))]), f).toMatchObject({ state: '완료' })
+      }
+      expect(at('.agents/specs/archive/5-a.md').state).toBe('완료'); expect(at(FILE)).toEqual(WAIT)
+    })
+    it('이름과 번호와 글을 한꺼번에 바꾸면 없어진 조건으로 남는다. 기록보다 뒤에 승인한 명세와 앞서 있던 명세는 막지 않는다', () => {
+      const t = forged.replace('C2. 둘', 'C3. 셋')
+      for (const born of [DAY, '2026-12-26', null]) expect(at(OTHER, t, { [OTHER]: born })).toEqual(WAIT)
+      expect(at(OTHER, t, { [OTHER]: '2026-12-01' }).state).toBe('완료')
+      expect(at(OTHER, t.replace('2026-12-20 「승인」', '2026-12-26 「승인」'), { [OTHER]: '2026-12-26' }).state).toBe('완료')
+      expect(at(OTHER, t, { [OTHER]: DAY, '.agents/specs/5-b.md': DAY }).state).toBe('완료') // 번호가 같은 명세가 이어받는다
+    })
+    it('기록의 명세가 그대로 있으면 같은 문장을 쓴 다른 명세를 막지 않는다', () => {
+      for (const f of [FILE, '.agents/specs/archive/5-a.md']) for (const o of [OTHER, '.agents/specs/5-b.md']) expect(at(o, forged, { [f]: DAY, [o]: DAY }), `${f} ${o}`).toMatchObject({ state: '완료' })
+    })
+    it('들어온 날은 마지막에 더하거나 옮긴 날이고, archive로 옮긴 것은 세지 않는다', () => {
+      const rows = (l: string) => { const { adds, moves } = nameStatus(l); return { adds, moves } }
+      expect(nameStatus('R100\ta.md\tb.md\nA\tc.md\nM\td.md')).toEqual({ files: ['b.md', 'c.md', 'd.md'], adds: ['c.md'], moves: [['a.md', 'b.md']] })
+      const born = bornOn([OTHER, '.agents/specs/archive/5-a.md', 'x.md'], [
+        { date: '2026-12-25', ...rows(`R100\t.agents/specs/5-z.md\t${OTHER}\nR090\t${FILE}\t.agents/specs/archive/5-a.md`) }, { date: '2026-12-02', ...rows(`A\t${FILE}\nA\t${OTHER}`) }])
+      expect([...born]).toEqual([[OTHER, '2026-12-25'], ['.agents/specs/archive/5-a.md', '2026-12-02']])
+    })
+  })
+  it('번호에 다른 조건을 앉혀 맞음을 받아도 앞의 기록은 남는다. 사용자가 누르면 닫힌다', () => {
+    const { sum } = pick(text, 'C2'), hold: PressedOn = { [heldKey('C2', sum)]: { sum, date: DAY } }, OK = `확인: ${DAY} · 맞음 · 앱이 연 확인 대화`
+    const swapped = text.replace(/- \[x\] C2[\s\S]*?\n\n/, `- [x] C2. README가 있다 (시험)\n  - 근거: #8\n- [x] C9. 둘 더 (그림)\n  - 근거: \`a.png\`\n  - ${OK}\n\n`), s = read(swapped, hold)
+    expect(toReview(s).map((c) => c.id)).toEqual(['C2']); expect(s.conditions.list[1]!.held).toEqual([])
+    const after = said(swapped, 'C2', 'ok'); expect(of(after, hold)).toMatchObject({ state: '확인 기다림', checks: ['C2'] })
+    const on = press(after, 'C2'); expect(of(on.text, { ...hold, ...on.pressed })).toMatchObject({ state: '완료' })
+    // 앉힌 조건이 다시 「확인 못 함」이 되어도 두 기록이 함께 남는다
+    const both: PressedOn = { ...hold, [heldKey('C2', pick(swapped, 'C2').sum)]: { sum: pick(swapped, 'C2').sum, date: DAY } }
+    expect(read(after, both).conditions.list[1]!.held).toHaveLength(1)
+    expect(of(text.replace(/- \[x\] C2[\s\S]*?\n\n/, '\n'), both)).toMatchObject({ state: '확인 기다림', checks: ['C2'] })
+  })
+  it('누른 날짜가 기록보다 앞서 보여도(시간대가 다른 컴퓨터) 누른 기록이 있으면 센다', () => {
+    const { sum } = pick(text, 'C2'), on = press(text, 'C2')
+    expect(of(on.text.replace(`확인: ${DAY} · 확인 못 함`, '확인: 2026-12-26 · 확인 못 함'), { [heldKey('C2', sum)]: { sum, date: '2026-12-26' }, ...on.pressed })).toMatchObject({ state: '완료' })
+  })
+  it('기록을 읽지 못하면(null) 확인을 세지 않고, 완료로도 보지 않고, 새 확인을 열지 않는다', () => {
+    expect(readPressed(null)(FILE)).toBeNull()
+    for (const t of [said(said(ready, 'C1', 'ok'), 'C2', 'ok'), text, ready, press(text, 'C2').text]) {
+      const s = readSpecDoc(t, { file: FILE, pressed: null })
+      expect(s).toMatchObject({ unread: true, state: '진행 중', checks: [] }); expect([toReview(s), withoutTry(s)]).toEqual([[], []])
+    }
+    expect(readSpecDoc(text, { file: '.agents/specs/archive/5-a.md', pressed: null }).state).toBe('완료')
+    expect(read(text)).not.toHaveProperty('unread')
   })
   it('어긋남의 이유가 「맞음」으로 시작해도 맞음으로 읽지 않는다', () => {
     const ok = (l: string) => read(doc(`- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: ${l}`)).conditions.list[0]!.review!.ok

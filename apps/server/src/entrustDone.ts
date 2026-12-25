@@ -48,6 +48,7 @@ export function doneOf(doc: AppDoc, run: Ran, f: CheckFacts): Done {
   const age = run.age[doc.path] ?? 0, late = age >= CHECK_LIMITS.check
   // 결과가 main에 닿기 전에 고치기를 맡기면, 새 대화가 그 결과를 읽지 못하고 같은 글을 고쳐 부딪힌다
   if (f.writes.some((w) => w.files.includes(doc.path) && w.state !== 'merged' && w.state !== 'changed')) return late ? left(t('이 명세에 적는 PR이 2시간 넘게 합쳐지지 않음', 'The pull request that writes in this spec was not merged for more than 2 hours')) : wait(t('확인한 결과를 적는 PR이 합쳐지기를 기다립니다', 'Waits until the pull request with the check results is merged'))
+  if (doc.spec!.unread) return late ? left(t('앱이 적은 확인의 기록을 2시간 넘게 읽지 못함', 'The records of the checks could not be read for more than 2 hours')) : wait(t('앱이 적은 확인의 기록을 다시 읽습니다', 'Reads the records of the checks again'))
   const bad = short(doc)
   if (!bad.length && !unread(doc).length) return { state: 'ok' }
   if (age < CHECK_LIMITS.settle) return wait(t('합친 것을 main에서 받아 완료 조건을 볼 차례입니다', 'Fetches what was merged, then looks at the conditions'))

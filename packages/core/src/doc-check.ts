@@ -132,13 +132,13 @@ export function reviewSpec(text: string, results: readonly Reviewed[], tries: re
 
 /** 다른 에이전트가 확인할 조건: 근거가 다 붙고, 일하는 PR이 없고, 다시 만드는 중이 아닐 때만. 아니면 빈 목록 */
 export function toReview(s: SpecDoc | null | undefined): SpecCondition[] {
-  if (!s || s.kind !== 'spec' || s.archived || s.design || s.moved || !s.approved || s.changedSections.length || !s.conditions.countable || s.agents.length) return []
+  if (!s || s.unread || s.kind !== 'spec' || s.archived || s.design || s.moved || !s.approved || s.changedSections.length || !s.conditions.countable || s.agents.length) return []
   const all = s.conditions.list
   return all.every((c) => c.built && !c.rejected) ? all.filter((c) => !c.reviewed) : []
 }
 /** 다른 에이전트가 「확인 못 함」으로 답해 사용자의 확인 항목이 된 조건의 이유. 아니면 null (판정은 spec-doc.mjs readConditions). 앱의 기록만 남고 그 줄이 글에 없으면 그렇다고 적는다 */
 export const unsureOf = (c: SpecCondition): string | null => (c.user && c.reviewed && c.review && !c.review.ok && /· 확인 못 함 · ([^·]+) ·/.exec(c.review.text)?.[1] || (c.held ? '이유가 글에서 지워짐' : null))
 /** 사용자가 확인할 것 가운데 해 보는 방법이 없는 조건 */
-export const withoutTry = (s: SpecDoc | null | undefined): SpecCondition[] => (s && !s.archived ? s.conditions.list.filter((c) => c.user && !c.confirmed && !c.how) : [])
+export const withoutTry = (s: SpecDoc | null | undefined): SpecCondition[] => (s && !s.archived && !s.unread ? s.conditions.list.filter((c) => c.user && !c.confirmed && !c.how) : [])
 /** 확인하는 글이 같은가: 조건 · 근거 · 앞의 확인과 그 일을 한 PR */
 export const reviewKey = (s: SpecDoc): string => JSON.stringify([s.conditions.list.map((c) => [c.id, c.sum, c.checked, c.evidence, c.review?.text ?? null]), [...s.prs].sort((a, b) => a - b)])

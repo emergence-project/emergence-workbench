@@ -4,7 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
-import { branchAgent, linkSpecPrs, nameStatus, PRESSED_GREP, readPressed, readSpecDoc, sameSpec, specApproval, specLines, specLinkOf } from '../packages/core/src/spec-doc.mjs'
+import { bornOn, branchAgent, linkSpecPrs, nameStatus, PRESSED_GREP, readPressed, readSpecDoc, sameSpec, specApproval, specLines, specLinkOf } from '../packages/core/src/spec-doc.mjs'
 import { branchOnly } from '../packages/core/src/spec-progress.mjs'
 import { buildDevStatus, ciOf, readTodo, repoWeb, STALLED_DAYS, TODO_FILE } from '../packages/core/src/dev-status.mjs'
 import { gatherWork } from '../apps/server/src/devWork.mjs'
@@ -44,7 +44,7 @@ async function readMain(run, commit) {
     files.add(file)
     if (mode !== '120000' && Number(size) <= MAX_TEXT && (DOC.test(file) || file === TODO_FILE)) wanted.push({ path: file, id, size: Number(size) })
   }
-  const texts = new Map(), updated = new Map(), merged = []
+  const texts = new Map(), updated = new Map(), merged = [], commits = []
   if (wanted.length) {
     const r = await run('git', ['show', '--no-textconv', ...wanted.map((x) => x.id)], { encoding: 'buffer' })
     if (!r.ok) throw new Error(r.why)
@@ -54,14 +54,15 @@ async function readMain(run, commit) {
   const log = await run('git', ['-c', 'core.quotepath=false', 'log', '--first-parent', '--name-status', '--date=short-local', '--format=%x01%cd%x09%s%x02%b%x02', commit])
   if (!log.ok) throw new Error(log.why)
   for (const block of log.out.split('\x01').slice(1)) {
-    const [head = '', body = '', rest = ''] = block.trimEnd().split('\x02'), { files: changed, adds } = nameStatus(rest), [date = '', title = ''] = head.split('\t')
+    const [head = '', body = '', rest = ''] = block.trimEnd().split('\x02'), { files: changed, adds, moves } = nameStatus(rest), [date = '', title = ''] = head.split('\t')
     const n = /\(#(\d+)\)$/.exec(title)?.[1]
     for (const f of changed) if (!updated.has(f)) updated.set(f, date)
     if (n) merged.push({ number: Number(n), title, body: specLines(body), branch: '', state: 'merged', date, files: changed, adds })
+    commits.push({ date, adds, moves })
   }
-  // 사용자가 앱에서 누른 「확인함」. 읽지 못하면 하나도 세지 않는다
+  // 사용자가 앱에서 누른 「확인함」. 읽지 못하면(null) 하나도 세지 않고 완료로도 보지 않는다
   const said = await run('git', ['log', '--first-parent', '--reverse', ...PRESSED_GREP, '--format=%x01%B', commit])
-  return { files, texts, updated, merged, pressed: readPressed(said.ok ? said.out.split('\x01').slice(1) : []) }
+  return { files, texts, updated, merged, pressed: readPressed(said.ok ? said.out.split('\x01').slice(1) : null, bornOn(files, commits)) }
 }
 
 // ---------- 열린 PR ----------

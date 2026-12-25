@@ -173,8 +173,10 @@ export function appDocsChecker(d: CheckDeps) {
   /** 확인한 결과를 글에 적는다. 그사이 조건이나 근거가 바뀌었으면 적지 않는다: 새 글로 다시 확인한다 */
   async function recordDone(r: Row): Promise<void> {
     try {
-      const said = readDone(r.impact ?? '', r.asked), same = (cur: DocNow | null) => !!cur?.doc?.spec && (!r.asked.review.length || doneKey(cur.doc.spec, askedOf(cur.doc.spec)) === r.key)
-      if (said && same(await d.docs.now(r.path))) await d.writer.reviewed(r.path, same, said.results, said.tries)
+      const said = readDone(r.impact ?? '', r.asked), cur = await d.docs.now(r.path), same = (cur: DocNow | null) => !!cur?.doc?.spec && (!r.asked.review.length || doneKey(cur.doc.spec, askedOf(cur.doc.spec)) === r.key)
+      // 앱의 기록을 읽지 못한 동안에는 적지 않는다: 도는 확인은 다음에 다시 본다
+      if (cur?.doc?.spec?.unread) return
+      if (said && same(cur)) await d.writer.reviewed(r.path, same, said.results, said.tries)
     } catch (e) { return fail(r, t(`확인한 결과를 글에 적지 못했습니다: ${e instanceof Error ? e.message : String(e)}`, `The result could not be written in the doc: ${e instanceof Error ? e.message : String(e)}`)) }
     r.state = 'done'; r.error = null
     save()
@@ -318,6 +320,8 @@ export function appDocsChecker(d: CheckDeps) {
       compareAsk(o)
       return wake
     }
+    // 거절한 뒤에는 새로 읽기를 처음부터 기다린다
+    delete readingCompare.at
     return wake
   }
   let looked = '', wakeAt = Infinity
@@ -326,6 +330,8 @@ export function appDocsChecker(d: CheckDeps) {
     const key = JSON.stringify([await d.docs.stamp(), ...store.rows.filter((r) => r.kind === 'compare' || r.kind === 'done').map((r) => [r.id, r.state, r.tries])])
     if (key === looked && now().getTime() < wakeAt) return
     const list = await d.docs.list()
+    // 기록을 읽지 못했으면 아무 대화도 열지 않고 다음에 다시 본다
+    if (list.docs.some((x) => x.spec?.unread)) return
     // 하나가 실패해도 다른 하나는 이어지고, 실패한 것은 쉬었다 다시 본다
     const soon = (e: unknown) => { console.warn(`앱 문서: 확인하는 대화를 열지 못했습니다: ${e instanceof Error ? e.message : String(e)}`); return now().getTime() + PAUSE }
     wakeAt = Math.min(await compareNext(list).catch(soon), await doneNext(list).catch(soon)); looked = key
