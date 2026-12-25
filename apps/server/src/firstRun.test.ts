@@ -5,6 +5,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { convKindOf, type AgentSettings } from '@rw/core'
+import { startOf } from './agentStartTrust.js'
 import { buildApp } from './app.js'
 import { Registry } from './registry.js'
 import { markFirstRun } from './registryConfig.js'
@@ -153,15 +155,41 @@ describe('새 설치에서 꺼진 실험은 흔적이 없다', () => {
   })
 })
 
-// 새 설치의 Claude 시작 권한은 「묻기」 (2026-12-13 사용자 결정 「묻더라도 기본설정을 자동으로 바꾸는 것을 쉽게 해줘」).
-// 앱이 여는 대화(앱 고치기 · 피드백 처리 · 중앙의 하위 대화)는 그 전처럼 「자동」. 옛 설치(표식 없음)와 저장한 값은 그대로
+// 새 설치의 Claude 시작 권한 (2026-12-26 사용자 결정): 격리되어 도는 대화는 「맡기기」, 아니면 「묻기」.
+// 그 전 새 설치(12/13 ~ 12/25, start 표식 없음)와 옛 설치(firstRun 없음), 저장한 값은 그대로
 describe('새 설치의 시작 권한', () => {
-  it('새 설치는 기본 줄이 묻기, 앱 고치기 · 피드백 처리 · 하위 대화는 자동, Codex · Gemini는 그대로 묻기', () => {
-    const d = dir('agents-fresh')
-    markFirstRun(d)
+  const start = (a: AgentSettings, rid: string, isolated: boolean, agent: 'claude-code' | 'codex' = 'claude-code') =>
+    startOf({ rid, text: 'x', agent }, convKindOf({ rid }), a, undefined, () => isolated).mode
+  it('새 설치는 격리되어 도는 대화가 맡기기, 아니면 묻기, Codex · Gemini는 그대로 묻기', () => {
+    const d = dir('agents-new')
+    expect(markFirstRun(d)).toBe(true)
     const a = new Registry(d).agents
+    expect(a).toMatchObject({ start: 'isolation', per: { 'claude-code': { trust: 'ask' }, codex: { trust: 'ask' }, gemini: { trust: 'ask' } }, kinds: { base: { trust: 'ask' }, screen: { trust: 'read' } } })
+    expect([start(a, 'p', true), start(a, 'p', false), start(a, '_app', true), start(a, '_app', false)]).toEqual(['auto', 'ask', 'auto', 'ask'])
+    expect(start(a, 'p', true, 'codex')).toBe('ask')
+    // 직접 고른 것은 고른 대로
+    expect(startOf({ rid: 'p', text: 'x', mode: 'plan' }, 'project', a, undefined, () => true)).toMatchObject({ mode: 'plan', modeBy: 'pick' })
+  })
+  it('새 설치에서 다른 설정을 저장해도 표식이 남고, 시작 권한을 저장하면 그 값대로다', () => {
+    const d = dir('agents-new-saved')
+    markFirstRun(d)
+    new Registry(d).setAgents({ kinds: { base: { model: 'sonnet' } } })
+    const a = new Registry(d).agents
+    expect(start(a, 'p', true)).toBe('auto')
+    new Registry(d).setAgents({ kinds: { base: { trust: 'ask' } } })
+    const b = new Registry(d).agents
+    expect(b.start).toBeUndefined()
+    expect(start(b, 'p', true)).toBe('ask')
+  })
+  it('12/13 ~ 12/25에 처음 켠 설치는 격리와 상관없이 그대로다: 여는 대화는 묻기, 앱이 여는 대화는 맡기기', () => {
+    const d = dir('agents-fresh')
+    fs.mkdirSync(d, { recursive: true })
+    fs.writeFileSync(path.join(d, 'config.yaml'), 'firstRun: 2026-12-20T00:00:00.000Z\n')
+    const a = new Registry(d).agents
+    expect(a.start).toBeUndefined()
+    expect([start(a, 'p', true), start(a, '_app', false)]).toEqual(['ask', 'auto'])
     expect(a.per['claude-code'].trust).toBe('ask')
-    expect(a.kinds).toMatchObject({ base: { trust: 'ask' }, project: {}, record: {}, sub: { trust: 'auto' }, app: { trust: 'auto' }, feedback: { trust: 'auto', model: 'opus' }, screen: { trust: 'read' }, central: { model: 'opus' } })
+    expect(a.kinds).toMatchObject({ base: { trust: 'ask' }, project: {}, record: {}, sub: { trust: 'auto' }, app: { trust: 'auto' }, feedback: { trust: 'auto' }, screen: { trust: 'read' } })
     expect([a.per.codex.trust, a.per.gemini.trust]).toEqual(['ask', 'ask'])
   })
   it('새 설치라도 저장한 Claude 시작 권한은 그대로 읽는다 (허락 카드에서 자동으로 바꾼 뒤)', () => {

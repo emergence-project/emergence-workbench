@@ -139,6 +139,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const codexAccounts = new ClaudeAccounts(registry.configDir, { ...fake, kind: 'codex' })
   const next = new NextAccounts(path.join(registry.configDir, 'next-accounts.json'), { claude: accounts, codex: codexAccounts }, { sample: !!runner })
   if (!runner) setLimitsFile(path.join(registry.configDir, 'agent-limits.json'))
+  // 종류마다 고른 옛 계정을 기본 하나로 (명세 138). 돈이 드는지는 적어 둔 답(agent-limits.json)으로 보므로 그 파일을 정한 뒤에
+  accounts.settleKinds(); codexAccounts.settleKinds()
   if (!runner) setSpendFile(path.join(registry.configDir, 'agent-spend.json'))
   // 실제 맥: 상한은 이 컴퓨터 크기로, 그 안에서는 남은 메모리로 연다 (예제 · 시험은 고정 CHAT_LIMIT)
   const gauge = runner ? undefined : new MemoryGauge()

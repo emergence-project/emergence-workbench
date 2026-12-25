@@ -1,7 +1,7 @@
 // 설정 › 에이전트 › 대화 기본 설정의 「새 대화의 권한」 (명세 138 PR 3): 옛 값이 좁은 환경에만 「묻지 않게 바꾸기」가 보인다
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_AGENT_SETTINGS, normalizeAgentSettings } from '@rw/core'
+import { agentSettingsAtInstall, DEFAULT_AGENT_SETTINGS, normalizeAgentSettings } from '@rw/core'
 import { AgentStartPerm, freeLost, narrowEnvs } from './AgentStartPerm'
 
 const html = (s = DEFAULT_AGENT_SETTINGS, locked = false) => renderToStaticMarkup(<AgentStartPerm s={s} save={() => undefined} locked={locked} />)
@@ -38,6 +38,17 @@ describe('새 대화의 권한', () => {
     expect(freeLost('project', { free: narrow.free, place })).toContain('옛 버전')
     expect(freeLost('project', narrow)).toContain('바꾸지 못했습니다')
     expect(freeLost('project', normalizeAgentSettings({ free: { project: true } }, narrow))).toBeNull()
+  })
+  it('새 설치: 격리된 환경은 맡기기로 시작하고, 격리가 없거나 모르는 환경만 묻기 줄이 보인다', () => {
+    const fresh = agentSettingsAtInstall({ start: 'isolation' }, true)
+    const kinds = { central: 'on', project: 'on', sub: 'follow', feedback: 'off', app: 'off', record: 'on', screen: 'off' } as const
+    const boxed = { ...fresh, isolation: { ready: true, kinds } }
+    expect(narrowEnvs(boxed).map((x) => x.env)).toEqual(['app'])
+    expect(html(boxed)).toContain('격리가 없어 「묻기」로 시작합니다')
+    expect(narrowEnvs(fresh).map((x) => x.env).sort()).toEqual(['app', 'project'])
+    // 서버와 맞추지 않은 맥은 「이 맥」의 격리로 본다 (서버의 격리가 아니라)
+    const place = { server: '서버 맥', here: { ready: false, why: 'x', kinds } }
+    expect(narrowEnvs({ ...boxed, place, sync: 'off' }).map((x) => x.env).sort()).toEqual(['app', 'project'])
   })
   it('서버에 닿지 않아 잠긴 맥에서는 누를 수 없다', () => {
     expect(html(narrow, true)).toMatch(/data-ui="묻지 않게 바꾸기"[^>]*disabled|disabled[^>]*data-ui="묻지 않게 바꾸기"/)

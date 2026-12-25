@@ -62,7 +62,7 @@ export interface Received { system: string; first?: string; lines: BriefLine[]; 
 
 const whens = (all: readonly BriefLine[]): BriefWhen[] => [...new Set(all.flatMap((l) => l.when ?? []))]
 
-/** 그 환경의 새 대화가 받는 글. 사용자가 권한을 따로 고르지 않은 대화다 (설정 › 대화 종류별 설정을 따른다) */
+/** 그 환경의 새 대화가 받는 글. 사용자가 권한을 따로 고르지 않은 대화다 (설정 › 대화 기본 설정을 따른다) */
 export function received(env: InApp, o: EnvOpts): Received {
   const kind = env === 'app' ? 'app' : env === 'central' ? 'central' : 'project'
   const rid = env === 'app' ? APP_RID : env === 'central' ? CENTRAL_RID : o.project?.id ?? NONE

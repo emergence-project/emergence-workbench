@@ -34,7 +34,7 @@ export function useStart(rid: string, first?: string): { pick: ReactNode; start:
   const acc = useNewChatAccount(settings.agent, 'project', change)
   return {
     pick: <ModelPick settings={{ ...settings, ...acc.shown }} rid={rid} onSettings={acc.onSettings} />,
-    // 고른 칸만 보낸다: 나머지는 서버가 대화 종류별 설정에서 정한다 (새 대화와 같다)
+    // 고른 칸만 보낸다: 나머지는 서버가 대화 기본 설정에서 정한다 (새 대화와 같다)
     start: { agent: agentOf(settings.agent), ...(picked.model && { model: picked.model }), ...(picked.effort && { effort: picked.effort }), ...(acc.picked && { account: acc.picked }) },
   }
 }

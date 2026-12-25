@@ -90,10 +90,14 @@ export const AgentSettings = z.object({
   per: z.record(z.enum(AGENT_PREF_KINDS), AgentPref),
   /** 저절로 검토 (11/9) */
   review: z.enum(REVIEW_MODES),
-  /** 대화 종류마다 새 대화의 시작 권한 · 모델 · 노력 (12/1, agent-settings.ts kindStart). 서버와 맞춘 맥은 서버의 값 */
+  /** 새 대화의 시작 권한 · 모델 · 노력. 모델 · 노력은 기본 줄만 쓰고, 다른 줄은 옛 값이다 (agent-settings.ts kindStart). 서버와 맞춘 맥은 서버의 값 */
   kinds: KindPrefs,
   /** 「묻지 않게 바꾸기」를 누른 환경 (명세 138 PR 3, agent-settings.ts kindStart). 서버와 맞춘 맥은 서버의 값 */
   free: z.array(z.enum(CHAT_ENVS)).optional(),
+  /** 새 설치에서 시작 권한을 정하지 않은 동안: 격리되면 맡기기, 아니면 묻기 (12/26, kindStart). 서버와 맞춘 맥은 서버의 값 */
+  start: z.literal('isolation').optional(),
+  /** 하나로 합친 설정의 안내를 보았다 (명세 138). 이 컴퓨터의 값 */
+  mergeSeen: z.literal(true).optional(),
   /** 앱이 정하는 값 (12/2): 동시 실행 수 · 자동 압축 기준(모델 창의 %, 중앙 · 그 밖). 없는 칸은 앱이 정함. 서버와 맞춘 맥은 서버의 값 */
   limits: Limits.optional(),
   /** 앱이 정한 동시 실행 수 (보기만, 대화가 도는 컴퓨터가 크기로 계산함, 서버 appMemory.ts chatCap) */
@@ -112,7 +116,7 @@ export const AgentSettings = z.object({
    * 서버로 정한 컴퓨터가 따로 있으면 (11/20): 피드백 맡기기 · 합치기 · 한도는 그 서버의 값. error = 서버에 닿지 않음 (그때 그 칸은 이 맥의 값이고 바꿀 수 없다).
    * theirs = 서버의 시작 권한 · 자동 허용 · 하는 일 · 자동 검토 (12/1): 서버에서 도는 새 대화가 쓰는 값, 맞추지 않았을 때 다른지 보이는 데 쓴다
    */
-  place: z.object({ server: z.string(), error: z.string().optional(), theirs: z.object({ per: z.record(z.enum(AGENT_PREF_KINDS), AgentPref), review: z.enum(REVIEW_MODES), kinds: KindPrefs.optional(), free: z.array(z.enum(CHAT_ENVS)).optional(), limits: Limits.optional() }).strict().optional() }).strict().optional(),
+  place: z.object({ server: z.string(), error: z.string().optional(), theirs: z.object({ per: z.record(z.enum(AGENT_PREF_KINDS), AgentPref), review: z.enum(REVIEW_MODES), kinds: KindPrefs.optional(), free: z.array(z.enum(CHAT_ENVS)).optional(), start: z.literal('isolation').optional(), limits: Limits.optional() }).strict().optional(), /** 이 컴퓨터의 격리 (「이 맥」에서 도는 대화용. isolation은 서버의 것) */ here: Isolation.optional() }).strict().optional(),
   /** 저장의 결과로만 (12/1): 이번 변경으로 시작 권한이 좁아지는 열린 대화 수 (쉬는 대화는 바로, 도는 대화는 다음 차례부터, 서버 agentTrustNarrow.ts). 0이면 없음 */
   narrowed: z.number().int().positive().optional(),
 }).strict()
@@ -124,7 +128,7 @@ type KindPatch = { trust?: AgentTrust | null; model?: string | null; effort?: Ki
 /** limits는 바꾼 칸만, null은 지워 앱이 정함. compact는 옛 버전의 토큰 창 한 값(두 칸 모두의 %로 옮겨짐) */
 type LimitsPatch = { chats?: number | null; compactCentralPct?: number | null; compactOtherPct?: number | null; compact?: number | null }
 /** devReport: 'on'은 적힌 'off'를 지워 다시 켠다 (12/12). free는 환경마다 켬 · 끔 (normalizeFree) */
-export const AgentSettingsBody = z.custom<Partial<Omit<z.infer<typeof AgentSettings>, 'per' | 'place' | 'kinds' | 'free' | 'isolation' | 'limits' | 'chatCap' | 'devReport' | 'terminalRead'>> & { per?: Partial<Record<AgentPrefKind, AgentPrefPatch>>; kinds?: Partial<Record<KindRow, KindPatch>>; free?: Partial<Record<ChatEnv, boolean>>; limits?: LimitsPatch; devReport?: 'on' | 'off'; terminalRead?: 'on' | 'off' }>((v) => !!v && typeof v === 'object' && !Array.isArray(v), { message: 'Expected an object' })
+export const AgentSettingsBody = z.custom<Partial<Omit<z.infer<typeof AgentSettings>, 'per' | 'place' | 'kinds' | 'free' | 'isolation' | 'limits' | 'chatCap' | 'devReport' | 'terminalRead' | 'start' | 'mergeSeen'>> & { per?: Partial<Record<AgentPrefKind, AgentPrefPatch>>; kinds?: Partial<Record<KindRow, KindPatch>>; free?: Partial<Record<ChatEnv, boolean>>; limits?: LimitsPatch; devReport?: 'on' | 'off'; terminalRead?: 'on' | 'off'; start?: 'isolation' | null; mergeSeen?: boolean }>((v) => !!v && typeof v === 'object' && !Array.isArray(v), { message: 'Expected an object' })
 
 /** GET · PUT /settings/sync (설정 › 동기화, 10/19). 지금 쓰는 값(저장 안 한 칸은 앱을 켤 때 정한 값)과, 이 앱에서 그 일을 하는지 */
 const SyncChoice = z.object({ mode: z.enum(SYNC_MODES), every: z.number().int().positive() }).strict()

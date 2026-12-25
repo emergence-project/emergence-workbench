@@ -39,6 +39,13 @@ describe('계정은 사용자만 바꾼다', () => {
     expect((await call('POST', `${base}/roles`, USER, { role: 'central', id })).json().roles.central).toBe(id)
   })
 
+  it('새 설치의 시작 권한 표식과 바뀐 설정의 안내도 에이전트 도구로는 바꾸지 못한다', async () => {
+    open()
+    const put = (payload: object, headers = {}) => app.inject({ method: 'PUT', url: '/api/settings/agents', headers, payload })
+    for (const body of [{ start: 'isolation' }, { start: null }, { mergeSeen: true }]) expect((await put(body, { 'x-rw-agent': 'claude-code' })).statusCode).toBe(403)
+    expect((await put({ mergeSeen: true })).json().mergeSeen).toBe(true)
+  })
+
   it('대화를 열거나 계정을 바꿀 때: 콘솔 계정은 사용자만 지정한다', async () => {
     open()
     const id: string = (await call('POST', '/api/claude-accounts', USER, { name: '콘솔', type: 'console' })).json().accounts[1].id
@@ -77,7 +84,7 @@ describe('계정은 사용자만 바꾼다', () => {
     writeServerConfig(backup, { machine: machineName(), url: 'https://studio.example.ts.net' })
     open()
     const id: string = (await call('POST', '/api/claude-accounts', USER, { name: '둘' })).json().accounts[1].id
-    const pick = (key: string) => call('POST', '/api/claude-accounts/roles', { 'x-rw-device-key': key, ...contractHeader() }, { role: 'app', id }).then((r) => r.statusCode)
+    const pick = (key: string) => call('POST', '/api/claude-accounts/roles', { 'x-rw-device-key': key, ...contractHeader() }, { role: 'base', id }).then((r) => r.statusCode)
     expect(await pick('wrong')).toBe(403)
     expect(await pick(readServerConfig([backup])!.secret)).toBe(200)
   })
@@ -89,7 +96,7 @@ describe('계정은 사용자만 바꾼다', () => {
     const fake: typeof fetch = async (input, init) => { if (init?.method === 'POST') sent.push(new URL(String(input)).pathname); return new Response(JSON.stringify(list), { status: 200, headers: { 'content-type': 'application/json' } }) }
     open({ chatPlace: { fetch: fake, socket: noSocket } })
     const all = async (h: Record<string, string>) => (await Promise.all([
-      call('POST', '/api/claude-accounts/roles', h, { role: 'app', id: 'a1b2c3' }), call('POST', '/api/agent-chats', h, { rid: 'p', text: 'x', account: 'a1b2c3' }),
+      call('POST', '/api/claude-accounts/roles', h, { role: 'base', id: 'a1b2c3' }), call('POST', '/api/agent-chats', h, { rid: 'p', text: 'x', account: 'a1b2c3' }),
       call('POST', '/api/agent-chats/c1/settings', h, { account: 'a1b2c3' }), call('POST', '/api/agent-central/messages', h, { text: 'x', start: { account: 'a1b2c3' } }),
       call('POST', '/api/agent-work/specs/take', h, { spec: '.agents/specs/1-s.md', account: 'a1b2c3' }),
     ])).map((r) => r.statusCode)

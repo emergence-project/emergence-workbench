@@ -425,7 +425,7 @@ describe('대화를 서버에서', () => {
     await app.close()
   })
 
-  it('계정: 서버를 쓰는 맥은 서버의 계정 목록 · 대화 종류별 계정을 읽고 쓰고, ?here=1은 이 맥의 목록 (12/1)', async () => {
+  it('계정: 서버를 쓰는 맥은 서버의 계정 목록 · 기본 계정을 읽고 쓰고, ?here=1은 이 맥의 목록 (12/1)', async () => {
     const dir = mk()
     const backup = path.join(dir, 'backup')
     writeServerConfig(backup, { machine: 'studio', label: 'Mac mini', url: 'https://studio.example.ts.net' })
@@ -448,14 +448,14 @@ describe('대화를 서버에서', () => {
     const here = (await app.inject({ method: 'GET', url: '/api/claude-accounts?here=1' })).json()
     expect(here.place).toBeUndefined()
     expect(calls.length).toBe(n)
-    // 대화 종류별 계정은 서버에
-    await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'POST', url: '/api/claude-accounts/roles', payload: { role: 'feedback', id: 'a1b2c3' } })
-    expect(calls.find((c) => c.method === 'POST')).toMatchObject({ url: 'https://studio.example.ts.net/api/claude-accounts/roles', body: { role: 'feedback', id: 'a1b2c3' } })
+    // 기본 계정은 서버에
+    await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'POST', url: '/api/claude-accounts/roles', payload: { role: 'base', id: 'a1b2c3' } })
+    expect(calls.find((c) => c.method === 'POST')).toMatchObject({ url: 'https://studio.example.ts.net/api/claude-accounts/roles', body: { role: 'base', id: 'a1b2c3' } })
     // 서버에 닿지 않으면 이 맥 목록과 그 까닭
     up = false
     const away = (await app.inject({ method: 'GET', url: '/api/claude-accounts' })).json()
     expect(away.place.error).toContain('연결 거부')
-    expect((await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'POST', url: '/api/claude-accounts/roles', payload: { role: 'feedback', id: 'a1b2c3' } })).statusCode).toBe(503)
+    expect((await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'POST', url: '/api/claude-accounts/roles', payload: { role: 'base', id: 'a1b2c3' } })).statusCode).toBe(503)
     await app.close()
   })
 

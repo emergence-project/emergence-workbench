@@ -56,7 +56,7 @@ code:
   - 답한 뒤 앱이 꺼져 있었으면, 다시 켠 앱이 얼마나 늦었든 고른 일을 끝까지 합니다. 카드에 적힌 커밋 그대로일 때만입니다. 멈추려면 PR을 닫거나 브랜치에 커밋을 더합니다. PR이 아직 없으면 이 컴퓨터의 브랜치를 지워도 됩니다. 그 일을 직접 올려 합쳤다면 브랜치를 지우세요. 남아 있으면 앱이 다시 올릴 수 있습니다(12/24, 명세 132).
   - 올리는 중이거나 검사를 기다리는 대화를 보관해도 앱은 일을 끝까지 합니다. 그동안은 원문을 압축하지 않고, 끝난 뒤에 매시간 정리가 압축합니다. 보관한 대화는 결과 알림을 받지 않습니다. 결과는 카드에 남고 대화를 꺼내면 보입니다. 꺼낸 뒤에는 다음에 앱이 결과를 전합니다(12/23, 명세 131).
   - 이 수정 전에 보관하면서 압축되어 멈춘 카드는 앱을 다시 켤 때 풀어서 잇습니다. 늦었어도 끝까지 합니다(12/24, 명세 132).
-- **시작 권한**: 새 대화는 「맡기기」로 시작합니다. 종류마다 고르던 시작 권한은 없앴고, 저장된 옛 값이 더 좁으면 「묻지 않게 바꾸기」를 누를 때까지 그 값으로 시작합니다(12/25, [대화 기본 설정](#/about/settings/conversation-defaults)). Codex · Gemini는 에이전트마다 정한 **상한**보다 넓게 시작하지 않습니다. 대화 안에서 바꾼 권한은 그 대화에만 먹습니다.
+- **시작 권한**: 새 대화는 「맡기기」로 시작합니다. 종류마다 고르던 시작 권한은 없앴고, 저장된 옛 값이 더 좁으면 「묻지 않게 바꾸기」를 누를 때까지 그 값으로 시작합니다(12/25, [대화 기본 설정](#/about/settings/conversation-defaults)). 새 설치에서는 격리되어 도는 대화만 「맡기기」, 아니면 「묻기」로 시작합니다(12/26). Codex · Gemini는 **격리가 없는 대화의 권한**보다 넓게 시작하지 않습니다. 대화 안에서 바꾼 권한은 그 대화에만 먹습니다.
 - **OS 격리**(11/28 결정, #774): 연구 프로젝트 · 지식 · 중앙 대화의 명령은 운영체제가 가둡니다. 쓰기 · 읽기 · 네트워크의 벽과 이 컴퓨터로 나가지 못하는 것(12/1)은 [명령의 OS 격리](#/about/promises/command-sandbox)에 있습니다.
 ### 목적
 - 에이전트가 일하는 동안 사용자가 매번 묻는 카드에 붙잡히지 않으면서, 되돌릴 수 없는 일은 사용자가 정하게 합니다.
@@ -76,7 +76,7 @@ code:
 - 계획 카드와 읽지 못한 명령 카드는 사용자만 답합니다. 중앙이 대신 답하지 않습니다.
 - 앱이 무겁다고 가려낸 일은 사용자가 친 문장으로만 허락합니다. 중앙은 이 카드에 답하지 않고, 서버도 친 문장을 다시 견줍니다.
 - 확정 카드는 사용자만 답합니다. 앱은 카드에 적힌 끝 커밋만, 강제로 올리지 않고, 연구 저장소의 훅과 설정을 쓰지 않고 올립니다.
-- Codex · Gemini는 상한보다 넓게 시작하지 않습니다. 대화 안에서 바꾼 권한은 그 대화에만 먹습니다.
+- Codex · Gemini는 「격리가 없는 대화의 권한」보다 넓게 시작하지 않습니다. 대화 안에서 바꾼 권한은 그 대화에만 먹습니다.
 ### 결정
 - **실행의 「늘」이 뒤에 붙인 다른 프로그램까지 돌리지 않는다.** (2026-11-21)
   - 출처: #618
@@ -123,7 +123,7 @@ code:
   - When the app was off after the user answered, the restarted app finishes the chosen work, however late. It does so only for the commit shown on the card. To stop it, close the pull request or add a commit to the branch. While there is no pull request yet, deleting the branch on this computer also stops it. If you pushed and merged the work yourself, delete the branch; otherwise the app may push it again (12/24, spec 132).
   - Archiving a conversation while the app pushes or waits for checks does not stop the work. The app does not compress that conversation meanwhile; the hourly tidy compresses it after the work ends. An archived conversation gets no result message. The result stays on the card and shows when the conversation is taken out. After that, the app tells the conversation the result the next time it delivers results (12/23, spec 131).
   - A card that stopped because its conversation was archived and compressed before this fix is unpacked and continued when the app starts. It is finished however late it is (12/24, spec 132).
-- **Starting permission**: a new conversation starts at Delegate. The starting permission per conversation kind is gone; when an earlier saved value is narrower, conversations start at it until the user presses "Stop asking" (12/25, [Conversation defaults](#/about/settings/conversation-defaults)). Codex and Gemini never start wider than the **limit** set for each agent. A permission changed inside a conversation applies to that conversation only.
+- **Starting permission**: a new conversation starts at Delegate. The starting permission per conversation kind is gone; when an earlier saved value is narrower, conversations start at it until the user presses "Stop asking" (12/25, [Conversation defaults](#/about/settings/conversation-defaults)). On a new install only isolated conversations start at Delegate, and the others at Ask (12/26). Codex and Gemini never start wider than **Permission without isolation**. A permission changed inside a conversation applies to that conversation only.
 - **OS isolation** (11/28 decision, #774): the operating system confines the commands of research project, knowledge and Central conversations. The walls for writing, reading and the network, and why commands cannot reach this computer (12/1), are in [OS isolation for commands](#/about/promises/command-sandbox).
 ### Purpose
 - Keep the user from being held up by a card for every step while an agent works, and still leave the steps that cannot be undone to the user.
@@ -143,7 +143,7 @@ code:
 - Only the user answers plan cards and cards for commands that could not be read. Central does not answer them.
 - A step the app finds heavy is allowed only by the sentence the user types. Central does not answer these cards, and the server checks the typed sentence again.
 - Only the user answers confirm cards. The app pushes only the last commit shown on the card, never forces, and does not use the hooks or config of the research repository.
-- Codex and Gemini never start wider than their limit. A permission changed inside a conversation applies to that conversation only.
+- Codex and Gemini never start wider than "Permission without isolation". A permission changed inside a conversation applies to that conversation only.
 ### Decisions
 - **"Always" for running does not run other programs added to the line.** (2026-11-21)
   - Source: #618

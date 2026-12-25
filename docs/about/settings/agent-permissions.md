@@ -29,17 +29,17 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
   - 앱 고치기 대화는 푸시 · PR · 앱 서비스를 직접 하지 않고 앱이 맡습니다. 편집 자동(옛 값) · 맡기기면 CI가 초록인 자기 PR을 묻지 않고 합칩니다.
 - **에이전트** 절(12/1 전 권한 쪽의 「대화를 맡는 에이전트」)은 에이전트마다 한 줄이고, 누르면 자세히가 열립니다. 자세히의 계정 줄은 읽기만이고, [에이전트 계정과 기기관리](#/about/settings/agent-accounts)로 가는 링크가 있습니다.
   - Claude 자세히에는 시작 권한 줄이 없습니다(12/25). 새 대화의 권한은 대화 기본 설정의 「새 대화의 권한」에 있습니다.
-  - Codex · Gemini 자세히의 줄은 **상한**(「새 대화가 이보다 넓게 시작하지 않음」)입니다. 고를 것은 맡기기 · 묻기 · 읽기만이고, 옛 값 「편집 자동」은 골라 둔 때만 보입니다. 새 대화는 그 에이전트의 상한보다 넓게 시작하지 않습니다(축마다 좁은 쪽, 계획 먼저는 Claude만이라 묻기로).
+  - 목록 아래의 **격리가 없는 대화의 권한**(12/26)은 Codex · Gemini에 따로 있던 상한을 하나로 합친 것입니다. 두 에이전트의 새 대화가 이보다 넓게 시작하지 않습니다(축마다 좁은 쪽, 계획 먼저는 Claude만이라 묻기로). 고를 것은 맡기기 · 묻기 · 읽기만이고, 옛 값 「편집 자동」은 골라 둔 때만 보입니다. 전에 둘이 달랐으면 더 좁은 쪽을 쓰고, 대화 기본 설정에서 한 번 알립니다. Claude 대화는 대화 기본 설정의 「새 대화의 권한」을 따릅니다.
 - **자동 검토**(스위치, 자동으로 하는 일 안, 12/1 전에는 에이전트 목록 맨 아래)를 켜면, Claude가 파일을 고친 차례가 끝날 때마다 **검토자**로 고른 에이전트(이 컴퓨터에 깔리고 로그인한 Codex · Gemini 가운데 하나나 둘)가 읽기만 하며 검토 카드를 붙입니다. Claude에게 넘기는 것은 늘 사용자가 직접 누릅니다(12/1, 그 전에는 Codex만).
   - 검토자는 에이전트마다 있던 **하는 일**(쓰기 · 검토 · 둘 다)을 접은 것입니다. 값은 그대로 두고 검토 · 둘 다인 에이전트가 검토자입니다. 고르면 그 에이전트를 둘 다로(검토였으면 그대로), 고르지 않은 것을 쓰기로 적습니다.
   - 검토할 다른 에이전트가 없으면 그 줄에 「검토할 다른 에이전트가 없어 나에게 묻습니다」가 보이고, 자동 검토가 켜져 있어도 검토 없이 끝난 차례가 여느 때처럼 사용자 차례로 남습니다.
   - 새 대화의 에이전트는 하는 일과 상관없이 깔려 있으면 고를 수 있습니다(12/1 전에는 하는 일이 검토면 흐리게 「검토만」).
   - 검토자의 검토는 늘 읽기 전용입니다.
 - **자동 허용**(읽기 · 실행 · 웹 보기) 스위치 셋은 12/1에 없앴습니다. 단계 이름이 정하는 값을 씁니다.
-  - 예전에 바꿔 둔 값이 있으면 권한이 넓어지지 않게 그 값을 계속 따르고, 그 에이전트의 자세히에 「자동 허용 · 직접 정함」 줄과 **기본으로**(그 단계의 기본값으로 되돌림)만 보입니다.
+  - 예전에 바꿔 둔 값은 단계의 기본값보다 좁은 칸만 계속 따릅니다. 더 넓게 고친 칸은 듣지 않습니다. 「기본으로」 줄은 12/26에 없앴습니다. 격리 안에서는 명령을 묻지 않아 이 값이 듣지 않습니다.
   - 직접 정한 자동 허용은 대화의 시작 권한이 그 에이전트의 권한과 같을 때만 걸립니다.
-- 새 대화는 「맡기기」로 시작합니다(Codex · Gemini는 상한 「묻기」까지). 종류마다 고르던 시작 권한은 설정에서 없앴고(12/25, 명세 138), 저장된 옛 값이 더 좁으면 그 값으로 시작합니다.
-  - **새 설치**(12/2부터 처음 켠 설치의 표식, 12/13부터)는 Claude도 「묻기」로 시작합니다. 사용자가 여는 대화(프로젝트 · 기록)만이고, 앱이 여는 대화(앱 고치기 · 피드백 처리 · 중앙의 하위 대화)는 그 전처럼 「맡기기」입니다. 표식 없는 옛 설치는 업데이트해도 「맡기기」 그대로입니다. 이 처음 값도 옛 값처럼 다뤄, 「묻지 않게 바꾸기」를 누를 때까지 그대로입니다.
+- 새 대화는 「맡기기」로 시작합니다(Codex · Gemini는 「격리가 없는 대화의 권한」까지, 처음 값 묻기). 종류마다 고르던 시작 권한은 설정에서 없앴고(12/25, 명세 138), 저장된 옛 값이 더 좁으면 그 값으로 시작합니다.
+  - **새 설치**(12/26부터 처음 켠 설치)에서 새 대화는 격리되어 돌면 「맡기기」, 아니거나 확인하지 못했으면 「묻기」로 시작합니다. 12/13–12/25에 처음 켠 설치는 그때의 값 그대로입니다: 사용자가 여는 대화(프로젝트 · 기록)는 「묻기」, 앱이 여는 대화(앱 고치기 · 피드백 처리 · 중앙의 하위 대화)는 「맡기기」입니다. 그 전의 설치는 「맡기기」 그대로입니다. 묻기로 시작하는 환경은 「묻지 않게 바꾸기」를 누를 때까지 그대로입니다.
   - 옛 값이나 새 설치의 처음 값 때문에 그 대화의 종류가 좁게 시작하면, Claude 대화의 허락 카드 아래에 **앞으로 (환경 이름)의 새 대화는 「맡기기」로 시작** 단추가 있습니다. 누르면 그 환경을 「묻지 않게 바꾼 환경」으로 적고, 설정으로 가는 길을 보입니다. 옛 값은 지우지 않습니다. 그 종류가 이미 「맡기기」로 시작하거나 서버 설정이 잠겨 있으면 보이지 않습니다. 그 환경에 종류마다 따로 고른 좁은 값이 있으면 단추 대신 대화 기본 설정으로 가는 링크만 보입니다. 그 설정 화면이 바뀌는 종류와 옛 값을 적어 보입니다. 지금 대화의 권한은 바꾸지 않습니다. 같은 단추 「묻지 않게 바꾸기」가 대화 기본 설정의 「새 대화의 권한」에도 있습니다.
 - 설정을 **넓히면** 새 대화부터 먹고, **좁히면** 그 대화에서 권한을 직접 고르지 않은 열린 대화도 다음 차례부터 좁아집니다([설정을 좁히면 열린 대화도](#/about/promises/trust-narrowing)). 일하던 대화가 저절로 묻지 않고 하게 되지는 않습니다.
 ### 목적
@@ -59,8 +59,8 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
 - 늘 묻는 것은 화면에 박지 않고 한 곳의 자료에서 그리고, 서버 시험이 판정이 쓰는 값을 실제 판정과 견줍니다.
 - 늘 묻는 것은 가장 넓은 맡기기에서도 묻습니다.
 - 설정을 넓혀도 열린 대화는 넓어지지 않고, 좁히면 직접 고르지 않은 열린 대화도 좁아집니다.
-- 예전에 바꿔 둔 자동 허용은 권한이 넓어지지 않게 계속 따릅니다.
-- Codex · Gemini는 그 에이전트의 상한보다 넓게 시작하지 않습니다.
+- 예전에 바꿔 둔 자동 허용은 단계의 기본값보다 좁은 칸만 따릅니다.
+- Codex · Gemini는 「격리가 없는 대화의 권한」보다 넓게 시작하지 않습니다.
 - 자동 검토의 결과를 Claude에게 넘기는 것은 늘 사용자가 누르고, 검토자는 읽기만 합니다.
 ### 결정
 - **Claude의 시작 권한 처음 값을 「자동」으로 둔다(그 전에는 편집 자동). 저장한 값은 그대로다.** (2026-11-30)
@@ -78,6 +78,10 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
   - 까닭: 격리한 대화의 셸 명령은 어느 권한을 골라도 묻지 않아, 다섯 가운데 고르는 일이 사용자에게 남길 것이 적었다. 사용자는 에이전트가 어디를 만질 수 있는지(환경)만 정한다. 옛 값은 지우지 않는다. 저장된 값이 더 좁으면 그 환경은 전처럼 시작하고, 사용자가 「묻지 않게 바꾸기」를 누른 환경만 「맡기기」로 시작한다. 옮긴 뒤 어느 대화도 전보다 넓게 시작하지 않는지는 옛 값의 조합을 모두 견주는 시험(`agent-start-move.test.ts`)이 본다.
   - 다시 볼 때: 계획을 승인할 때 고르는 방법(수정 자동 · 하나씩 확인)과 카드의 「늘 편집」이 옛 값 「편집 자동」을 만들어 메뉴 끝에 보이는 것이 헷갈린다는 말이 나올 때.
   - 출처: 사용자 결정(명세 138 Q2 「셋만 남기기」, 12/25)
+- **Codex · Gemini의 상한을 「격리가 없는 대화의 권한」 하나로 합치고, 둘이 다르면 좁은 쪽을 쓴다. 옛 자동 허용의 「기본으로」 줄을 없앤다.** (2026-12-26)
+  - 까닭: 두 상한은 같은 뜻이었다. 옮기면서 넓어지는 대화가 없어야 한다.
+  - 다시 볼 때: 두 에이전트에 다른 권한이 필요하다는 말이 나올 때.
+  - 출처: 사용자 결정(명세 138의 「에이전트 설정을 줄이는 표」)
 - **프로젝트 대화는 노트 쓰기 도구 없이 시작하고, 사용자가 대화마다 「노트 쓰기 허용」을 켠다.** (2026-12-23)
   - 까닭: 노트에는 사람이 확인한 결과만 넣는다. 길은 주장 승인 뒤의 「노트에 반영」이다. 막는 법은 권한 판정에서 거절하기 대신 도구 목록에서 빼기로 했다. 에이전트가 막힐 시도를 하지 않고, 판정 코드를 고치지 않는다. 자리는 권한 메뉴 안 스위치로 정했다. 버린 안은 대화 제목의 ⋯ 메뉴다(시안 B, 켜진 것이 입력란에서 보이지 않음).
   - 다시 볼 때: 대화가 이 도구 없이 노트 파일을 직접 고친 일이 한 번이라도 나올 때, 또는 켜 달라는 말이 잦아 일이 끊길 때.
@@ -98,17 +102,17 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
   - App conversations do not push, open PRs or touch the app service by hand: the app does it. In Auto edit (an earlier value) and Delegate it merges its own pull request without asking once CI is green.
 - The **Agents** section (before 12/1 the Permissions page's "Agents for conversations") has one row per agent; pressing a row opens its details. The account row in the details is read only and links to [Agent accounts and devices](#/about/settings/agent-accounts).
   - Claude's details have no Starting permission row (12/25). The permission of new conversations is under "Permission of new conversations" in Conversation defaults.
-  - In Codex and Gemini details the row is a **Limit** ("New conversations never start wider than this"). The choices are Delegate, Ask and Read only; the earlier value Auto edit shows only when it is the saved value. A new conversation never starts wider than that agent's limit (the narrower on each axis; Plan first is Claude-only, so Ask).
+  - Under the list, **Permission without isolation** (12/26) replaces the separate limits of Codex and Gemini. New conversations of both never start wider than this (the narrower on each axis; Plan first is Claude-only, so Ask). The choices are Delegate, Ask and Read only; the earlier value Auto edit shows only when it is the saved value. If the two limits differed before, the narrower one is used and Conversation defaults says so once. Claude conversations follow "Permission of new conversations" in Conversation defaults.
 - With **Automatic review** on (a switch under Automatic work; before 12/1 at the bottom of the agent list), each time a Claude turn that edited files ends, the agent picked as **Reviewer** (one or both of Codex and Gemini, installed and signed in on this computer) reads it without editing and adds a review card. The user always passes it to Claude themselves (12/1; Codex only before).
   - Reviewer folds the per-agent **Role** (Write, Review, Both). The value is unchanged, and agents set to Review or Both are reviewers. Picking one sets it to Both (Review stays), and the others to Write.
   - With no other agent to review, the row says "No other agent to review, so it asks me", and even with Automatic review on, a turn that ended without review is left as the user's turn as usual.
   - A new conversation can pick any installed agent whatever its role (before 12/1 an agent set to Review was greyed out as "Review only").
   - A reviewer's review is always read only.
 - The three **Allow without asking** switches (Read, Run, Web) were removed on 12/1. The level's own values apply.
-  - A value changed earlier keeps applying so that nothing gets wider, and that agent's details show only an "Allow without asking · Custom" row with **Use default** (back to the level's default).
+  - A value changed earlier keeps applying only where it is narrower than the level's default. A wider one no longer applies. The "Use default" row was removed on 12/26. Commands inside isolation do not ask, so this value has no effect there.
   - A custom Allow without asking applies only when a conversation's starting permission equals that agent's.
-- New conversations start at Delegate (Codex and Gemini up to their limit, Ask out of the box). The starting permission per conversation kind is gone from Settings (12/25, spec 138); when an earlier saved value is narrower, conversations start at that value.
-  - A **new install** (the first-run mark of installs from 12/2; from 12/13) starts Claude at Ask too. This covers conversations the user opens (projects, records); conversations the app opens (app fixes, feedback, Central's sub-conversations) stay at Delegate as before. An old install without the mark stays at Delegate after an update. This first value is treated like an earlier value: it stays until the user presses "Stop asking".
+- New conversations start at Delegate (Codex and Gemini up to "Permission without isolation", Ask out of the box). The starting permission per conversation kind is gone from Settings (12/25, spec 138); when an earlier saved value is narrower, conversations start at that value.
+  - On a **new install** (first opened on 12/26 or later), a new conversation starts at Delegate when it runs isolated, and at Ask when it does not or when isolation is not confirmed. An install first opened from 12/13 to 12/25 keeps its values: conversations the user opens (projects, records) start at Ask, and conversations the app opens (app fixes, feedback, Central's sub-conversations) at Delegate. Earlier installs stay at Delegate. An environment that starts at Ask stays so until the user presses "Stop asking".
   - When the kind of a conversation starts narrower because of an earlier value or the first value of a new install, a permission card in a Claude conversation has a button **Start new (environment) conversations at Delegate from now on**. It records that environment as one where the user stopped the asking and shows a link to the settings. Earlier values are not erased. It is hidden when that kind already starts at Delegate or the server's settings are locked. When the environment has a narrower value chosen for one kind, the card shows only a link to Conversation defaults in place of the button. That page names the kinds that change and their earlier values. It does not change the current conversation's permission. The same button, "Stop asking", is under "Permission of new conversations" in Conversation defaults.
 - **Widening** the setting applies to new conversations; **narrowing** it also narrows open conversations whose permission was not picked in them, from their next turn ([Narrowing reaches open conversations](#/about/promises/trust-narrowing)). A working conversation never starts acting without asking on its own.
 ### Purpose
@@ -128,8 +132,8 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
 - Always asks is not written into the page; it is drawn from one source, and a server test compares the values the checks use with the real checks.
 - Always asks still asks at the widest permission, Delegate.
 - Widening the setting does not widen open conversations; narrowing it also narrows open conversations whose permission was not picked in them.
-- An Allow without asking value changed earlier keeps applying so that nothing gets wider.
-- Codex and Gemini never start wider than that agent's limit.
+- An Allow without asking value changed earlier keeps applying only where it is narrower than the level's default.
+- Codex and Gemini never start wider than "Permission without isolation".
 - The user always passes an automatic review to Claude themselves, and reviewers only read.
 ### Decisions
 - **Claude's starting permission is Auto out of the box (Auto edit before). Saved values stay as they are.** (2026-11-30)
@@ -147,6 +151,10 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
   - Why: shell commands in an isolated conversation run without asking at any permission, so picking one of five left the user little to decide. The user only sets where an agent may work (the environment). Earlier values are not erased. When a saved value is narrower, that environment starts as before, and only an environment where the user pressed "Stop asking" starts at Delegate. A test that compares every combination of earlier values (`agent-start-move.test.ts`) checks that no conversation starts wider than before.
   - Revisit when: people find it confusing that the way picked when approving a plan (auto-edit or confirm one by one) and "Always for edits" on a card produce the earlier value Auto edit, shown at the end of the menu.
   - Source: the user's decision (spec 138 Q2, keep three; 12/25)
+- **The limits of Codex and Gemini become one, "Permission without isolation"; when they differ, the narrower one is used. The "Use default" row of the earlier Allow without asking is removed.** (2026-12-26)
+  - Why: the two limits meant the same thing. No conversation may get wider by the move.
+  - Revisit when: someone needs different permissions for the two agents.
+  - Source: the user's decision (the table of settings to cut in spec 138)
 - **Project conversations start without the note-writing tools, and the user turns on "Allow note writing" per conversation.** (2026-12-23)
   - Why: only results a person has checked go into notes, through "Put in a note" after approving a claim. The tools are left out of the tool list instead of being refused by the permission check: the agent makes no attempt that will be blocked, and the check itself is unchanged. The switch sits in the permission menu. The dropped option was the ⋯ menu of the conversation title, where the input box would not show that it is on.
   - Revisit when: a conversation changes a note file directly without these tools even once, or work often stops to ask for the switch.

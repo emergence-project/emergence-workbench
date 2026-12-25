@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import Fastify from 'fastify'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { setLimitsFile } from './agentLimits.js'
+import { saveClaudeLimits, setLimitsFile } from './agentLimits.js'
 import { accountEnv, accountOf, ClaudeAccounts, loginUrl, moveCodexSession, moveSession, startAccount, switchAccount, syncAccount } from './claudeAccounts.js'
 import { registerClaudeAccounts, SCREEN_HEADER } from './routes/claudeAccounts.js'
 
@@ -16,8 +16,12 @@ const make = () => {
   // claude 대신 아무것도 하지 않고 끝나는 명령 (로그인 · 로그아웃을 띄우기만)
   return new ClaudeAccounts(path.join(tmp, 'config'), { cli: () => '/usr/bin/true', home: path.join(tmp, 'home') })
 }
-/** 사용자가 화면에서 그 계정을 중앙 · 피드백에 쓰게 고른 것처럼 */
-const use = (a: ClaudeAccounts, id: string) => { a.setRole('central', id); return a.setRole('feedback', id) }
+/** 사용자가 화면에서 그 계정을 중앙에 쓰게 고른 것처럼 */
+const use = (a: ClaudeAccounts, id: string) => a.setRole('central', id)
+/** 12/1 ~ 12/25의 앱이 적은 파일처럼: 종류마다 고른 계정 */
+const bookFile = () => path.join(tmp, 'config', 'claude-accounts.json')
+const saved = (): Record<string, unknown> => JSON.parse(fs.readFileSync(bookFile(), 'utf8'))
+const oldRoles = (roles: Record<string, string>, base?: string) => fs.writeFileSync(bookFile(), JSON.stringify({ ...saved(), roles, ...(base && { base }) }))
 afterEach(() => { vi.unstubAllEnvs(); if (tmp) fs.rmSync(tmp, { recursive: true, force: true }) })
 
 describe('Claude 계정', () => {
@@ -50,8 +54,8 @@ describe('Claude 계정', () => {
     setLimitsFile(undefined)
     expect(asked).toEqual([a.dirOf(id)])
     expect(rows).toEqual([
-      { name: expect.any(String), roles: ['app', 'project', 'sub', 'record'] },
-      { name: 'Pro', roles: ['central', 'feedback'], here: true, limits: expect.objectContaining({ five: { used: 30 }, week: { used: 60 } }) },
+      { name: expect.any(String), roles: ['feedback', 'app', 'project', 'sub', 'record'] },
+      { name: 'Pro', roles: ['central'], here: true, limits: expect.objectContaining({ five: { used: 30 }, week: { used: 60 } }) },
     ])
   })
 
@@ -211,16 +215,14 @@ describe('Claude 계정', () => {
     setLimitsFile(undefined)
   })
 
-  it('대화 종류마다 계정: 고른 것, 없으면 종류의 계정, Claude가 아니면 없음', () => {
+  it('중앙은 고른 계정, 나머지 대화는 기본 계정, Claude가 아니면 없음', () => {
     const a = make()
     const id = a.add('Pro').accounts[1]!.id
     use(a, id)
-    a.setRole('app', id)
     const book = { claude: a }
     const made = (o: { rid?: string; agent?: string; feedback?: string }, picked?: string) => { const c: Chat = { rid: 'r', agent: 'claude-code', state: 'idle', ...o }; startAccount(c, picked, book); return c }
     expect(made({ rid: '_central' })).toMatchObject({ account: id, accountBy: 'kind' })
-    expect(made({ rid: '_app', feedback: 'k' })).toMatchObject({ account: id, accountBy: 'kind' })
-    expect(made({ rid: '_app' })).toMatchObject({ account: id, accountBy: 'kind' })
+    for (const o of [{ rid: '_app', feedback: 'k' }, { rid: '_app' }]) expect(made(o)).toEqual({ agent: 'claude-code', state: 'idle', accountBy: 'kind', ...o })
     expect(made({})).toEqual({ rid: 'r', agent: 'claude-code', state: 'idle', accountBy: 'kind' })
     expect(made({ agent: 'codex', rid: '_central' })).toEqual({ rid: '_central', agent: 'codex', state: 'idle' })
     // 만들 때 고른 계정(이 컴퓨터도)은 직접 고른 것, 없는 계정은 종류를 따른다
@@ -233,15 +235,14 @@ describe('Claude 계정', () => {
   })
 
   // 12/1 피드백 「대화 종류별 계정이 이미 열린 대화에 적용되지 않음」: 만들 때 복사해 굳히지 않고 한 규칙으로 정한다
-  it('한 규칙: 직접 고른 계정 → 대화 종류별 계정(없으면 기본 계정) → 이 컴퓨터', () => {
+  it('한 규칙: 직접 고른 계정 → 기본 계정(중앙은 고른 계정) → 이 컴퓨터', () => {
     const a = make()
     const pro = a.add('Pro').accounts[1]!.id, team = a.add('Team').accounts[2]!.id
     use(a, pro)
     const book = { claude: a }
-    // 중앙 · 피드백은 Pro. 프로젝트는 고르지 않아 이 컴퓨터
+    // 중앙은 Pro. 나머지는 기본 계정을 정하지 않아 이 컴퓨터
     expect(accountOf(book, { rid: '_central', agent: 'claude-code' })).toEqual({ id: pro, by: 'kind' })
     expect(accountOf(book, { rid: 'r', agent: 'claude-code' })).toEqual({ by: 'kind' })
-    // 종류에 없으면 기본 계정
     a.setRole('base', team)
     expect(accountOf(book, { rid: 'r', agent: 'claude-code' })).toEqual({ id: team, by: 'kind' })
     // 직접 고른 계정이 종류보다 앞선다 (이 컴퓨터를 고른 것도)
@@ -253,30 +254,82 @@ describe('Claude 계정', () => {
     expect(accountOf(book, { rid: 'r', agent: 'gemini' })).toBeUndefined()
   })
 
-  // 12/1 대화 종류별 설정: 하위 · 기록 줄. 고르지 않으면 이 PR 전과 같은 계정(맡은 일 · 프로젝트 대화의 계정)으로 돈다
-  it('하위 · 기록: 고르지 않으면 맡은 일 · 프로젝트 대화의 계정, 고르면 그 계정, 「따름」으로 고른 것을 푼다', () => {
-    const a = make()
-    const pro = a.add('Pro').accounts[1]!.id, team = a.add('Team').accounts[2]!.id
-    use(a, pro)
-    const book = { claude: a }
-    a.setRole('app', pro)
-    a.setRole('project', team)
-    const appKid = { rid: '_app', parent: 'c1', agent: 'claude-code' }, projectKid = { rid: 'r', parent: 'c1', agent: 'claude-code' }
+  describe('종류마다 고른 옛 계정을 기본 하나로 합치기 (12/26 사용자 결정)', () => {
+    const SUB = { oauthAccount: { emailAddress: 'a@example.com', organizationType: 'claude_max', billingType: 'stripe_subscription' } }
+    const KEYS = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CONFIG_DIR']
+    const appKid = { rid: '_app', parent: 'c1', agent: 'claude-code' }, project = { rid: 'r', agent: 'claude-code' }, central = { rid: '_central', agent: 'claude-code' }
     const record = { rid: 'r', record: { target: 'records', id: 'x' }, agent: 'claude-code' }
-    expect(accountOf(book, appKid)).toEqual({ id: pro, by: 'kind' })
-    expect(accountOf(book, projectKid)).toEqual({ id: team, by: 'kind' })
-    expect(accountOf(book, record)).toEqual({ id: team, by: 'kind' })
-    // 피드백은 하위여도 피드백 줄 (Pro)
-    expect(accountOf(book, { rid: '_app', parent: 'c1', feedback: 'f', agent: 'claude-code' })).toEqual({ id: pro, by: 'kind' })
-    expect(a.state()).toMatchObject({ roles: { record: team }, unset: ['sub', 'record'] })
-    a.setRole('sub', team)
-    a.setRole('record', pro)
-    expect(accountOf(book, appKid)).toEqual({ id: team, by: 'kind' })
-    expect(accountOf(book, record)).toEqual({ id: pro, by: 'kind' })
-    expect(a.state().unset).toEqual([])
-    a.setRole('record', 'kind')
-    expect(accountOf(book, record)).toEqual({ id: team, by: 'kind' })
-    expect(() => a.setRole('base', 'kind')).toThrow()
+    /** 이 컴퓨터 · 구독 · 콘솔. extra = 이 컴퓨터(기본 계정)의 추가 사용량 답 (없으면 확인하지 못함) */
+    const setup = (extra?: 'on' | 'off') => {
+      const a = make()
+      for (const k of KEYS) vi.stubEnv(k, undefined)
+      setLimitsFile(path.join(tmp, 'limits.json'))
+      fs.mkdirSync(path.join(tmp, 'home'), { recursive: true }); fs.writeFileSync(path.join(tmp, 'home', '.claude.json'), JSON.stringify(SUB))
+      const home = path.join(tmp, 'home', '.claude')
+      if (extra) saveClaudeLimits(home, { at: new Date().toISOString(), extra })
+      const pro = a.add('Pro').accounts.at(-1)!.id, bill = a.add('콘솔', 'console').accounts.at(-1)!.id
+      return { a, book: { claude: a }, pro, bill }
+    }
+    afterEach(() => setLimitsFile(undefined))
+
+    it('기본 계정이 돈이 들지 않는 것이 확인되면 모두 기본 계정으로 옮기고 한 번 알린다. 중앙은 그대로, 옛 값은 파일에 남는다', () => {
+      const { a, book, pro, bill } = setup('off')
+      oldRoles({ central: pro, project: pro, app: bill })
+      // 합치기 전에는 옛 규칙 그대로
+      expect(accountOf(book, record)).toEqual({ id: pro, by: 'kind' })
+      a.settleKinds()
+      for (const c of [appKid, project, record, { ...appKid, feedback: 'f' }]) expect(accountOf(book, c)).toEqual({ by: 'kind' })
+      expect(accountOf(book, central)).toEqual({ id: pro, by: 'kind' })
+      expect(a.state()).toMatchObject({ old: { held: false, roles: { project: pro, app: bill } }, unset: ['feedback', 'app', 'project', 'sub', 'record'] })
+      expect(saved().roles).toEqual({ central: pro, project: pro, app: bill })
+      // 사용자가 기본 계정을 고르면(확인도 같은 길) 안내가 사라진다
+      expect(a.setRole('base', 'default').old).toBeUndefined()
+      a.settleKinds()
+      expect(a.state().old).toBeUndefined()
+    })
+
+    it.each([['추가 사용량이 켜짐', 'on' as const], ['확인하지 못함', undefined]])('기본 계정이 돈이 들 수 있으면(%s) 종류마다 쓰던 계정을 그대로 쓰고, 사용자가 고를 때까지 바꾸지 않는다', (_why, extra) => {
+      const { a, book, pro } = setup(extra)
+      oldRoles({ project: pro, app: pro })
+      a.settleKinds()
+      expect(accountOf(book, appKid)).toEqual({ id: pro, by: 'kind' })
+      expect(accountOf(book, project)).toEqual({ id: pro, by: 'kind' })
+      expect(accountOf(book, record)).toEqual({ id: pro, by: 'kind' })
+      expect(accountOf(book, { ...appKid, feedback: 'f' })).toEqual({ by: 'kind' })
+      expect(a.state().old).toEqual({ held: true, roles: { project: pro, app: pro } })
+      // 나중에 확인되어도 앱이 스스로 옮기지 않는다
+      saveClaudeLimits(path.join(tmp, 'home', '.claude'), { at: new Date().toISOString(), extra: 'off' })
+      a.settleKinds()
+      expect(accountOf(book, project)).toEqual({ id: pro, by: 'kind' })
+      // 중앙 계정을 고르는 것은 이 선택이 아니다
+      a.setRole('central', pro)
+      expect(a.state().old?.held).toBe(true)
+      a.setRole('base', pro)
+      expect(a.state().old).toBeUndefined()
+      expect(accountOf(book, { ...appKid, feedback: 'f' })).toEqual({ id: pro, by: 'kind' })
+    })
+
+    it('기본이 콘솔 계정이면 옛 계정을 그대로 쓰고, 사용자가 직접 고른 콘솔 기본은 그 선택대로다', () => {
+      const { a, book, pro, bill } = setup('off')
+      oldRoles({ project: pro }, bill)
+      a.settleKinds()
+      expect(accountOf(book, project)).toEqual({ id: pro, by: 'kind' })
+      expect(a.state().old?.held).toBe(true)
+      a.setRole('base', bill)
+      expect(accountOf(book, project)).toEqual({ id: bill, by: 'kind' })
+    })
+
+    it('고른 옛 계정이 없거나 기본과 같으면 아무것도 적지 않고 알리지 않는다', () => {
+      const { a, pro } = setup()
+      const before = fs.readFileSync(bookFile(), 'utf8')
+      a.settleKinds()
+      expect(fs.readFileSync(bookFile(), 'utf8')).toBe(before)
+      oldRoles({ central: pro, project: 'default' })
+      a.settleKinds()
+      expect(saved().kinds).toBeUndefined()
+      expect(a.state().old).toBeUndefined()
+      expect(() => a.setRole('base', 'kind')).toThrow()
+    })
   })
 
   it('12/1 전에 만든 대화: 계정이 비었거나 종류의 계정과 같으면 종류를 따르고, 다른 계정이면 직접 고른 것으로 둔다', () => {
@@ -297,7 +350,7 @@ describe('Claude 계정', () => {
     expect(other).toMatchObject({ account: team, accountBy: 'pick' })
   })
 
-  it('종류별 계정을 바꾸면 고르지 않은 대화가 따라가며 세션을 옮기고, 직접 고른 대화는 그대로다', () => {
+  it('중앙이 쓸 계정을 바꾸면 고르지 않은 중앙 대화가 따라가며 세션을 옮기고, 직접 고른 대화는 그대로다', () => {
     const a = make()
     const pro = a.add('Pro').accounts[1]!.id, team = a.add('Team').accounts[2]!.id
     use(a, pro)
@@ -341,14 +394,13 @@ describe('Claude 계정', () => {
     expect(accountEnv(book, pinned)).toEqual({})
   })
 
-  it('기본 계정: 고르지 않은 종류가 따르고, 이 컴퓨터를 고른 종류 · 대화는 이 컴퓨터 폴더로 못 박는다', () => {
+  it('기본 계정: 중앙 밖의 모든 대화가 따르고, 이 컴퓨터를 고른 중앙 · 대화는 이 컴퓨터 폴더로 못 박는다', () => {
     const a = make()
     const id = a.add('Pro').accounts[1]!.id
-    use(a, id)
-    a.setRole('app', 'default')
+    a.setRole('central', 'default')
     const s = a.setRole('base', id)
     expect(s.base).toBe(id)
-    expect(s.roles).toEqual({ central: id, feedback: id, app: 'default', project: id, sub: id, record: id })
+    expect(s.roles).toEqual({ central: 'default', feedback: id, app: id, project: id, sub: id, record: id })
     expect(a.env(undefined)).toEqual({ CLAUDE_CONFIG_DIR: path.join(tmp, 'home', '.claude') })
     expect(a.remove(id).base).toBe('default')
     expect(a.env(undefined)).toEqual({})
@@ -419,7 +471,7 @@ describe('Codex 계정 (11/20 시안 4절)', () => {
     expect(a.state().accounts[1]).toMatchObject({ email: 'c@example.com', plan: 'Plus', login: true, limits: { five: { used: 12.5 }, week: { used: 81 } } })
     // Codex 대화는 Codex 계정으로, 환경은 CODEX_HOME
     const book = { codex: a }
-    a.setRole('project', id)
+    a.setRole('base', id)
     expect(accountOf(book, { rid: 'r', agent: 'codex' })).toEqual({ id, by: 'kind' })
     expect(accountOf(book, { rid: 'r', agent: 'claude-code' })).toBeUndefined()
     expect(accountEnv(book, { agent: 'codex', account: id })).toEqual({ CODEX_HOME: dir })

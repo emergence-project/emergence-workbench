@@ -2,7 +2,7 @@
 // 서버가 넣을 수 있는 계정과 넣지 못하는 이유를 준다. 표는 기기별 계정 표(.ag-table)와 같은 부품
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { nextAccountsApi, type ClaudeAccounts, type NextAccountRow, type NextAccountsView } from './api'
-import { ACCOUNT_NAME, followName, pickLabel, useAccountBooks } from './AgentAccountRoles'
+import { ACCOUNT_NAME, pickLabel, useAccountBooks } from './AgentAccountRoles'
 import { AgentLogo } from './agentLogos'
 import { DEFAULT_ACCOUNT, KIND_ACCOUNT, LimitBar } from './ClaudeAccountsSettings'
 import { t } from './i18n'
@@ -90,14 +90,14 @@ export function usesNote(s: Pick<ClaudeAccounts, 'base' | 'roles' | 'accounts'>)
   return t(`「${own.name}」에 로그인이 없습니다. 지금 중앙은 「${central}」, 피드백 처리는 「${feedback}」 계정을 씁니다.`, `"${own.name}" is not signed in. Central now uses the account "${central}", and feedback uses "${feedback}".`)
 }
 
-/** 중앙이 쓸 계정 (12/25 사용자): 대화 종류별 설정의 「중앙」 줄과 같은 값이다. 돈이 들 수 있는 계정도 사용자는 고를 수 있다 */
+/** 중앙이 쓸 계정 (12/25 사용자): 기본 계정과 다르게 고를 수 있는 유일한 자리다. 돈이 들 수 있는 계정도 사용자는 고를 수 있다 */
 function CentralAccount() {
   const { books, err, pick } = useAccountBooks(), s = books.claude
   if (!s) return null
   const on = s.unset?.includes('central') ? KIND_ACCOUNT : s.roles.central ?? s.base, name = t('중앙이 쓸 계정', 'Account for Central'), note = err ?? ([usesNote(s), centralNote(s)].filter(Boolean).join(' ') || undefined)
   return <div className="set-rows"><SetRow ui="중앙이 쓸 계정" name={name} {...(note && { note: <span className={err ? 'error-text' : 'ag-cell-sub'}>{note}</span> })}>
     <Select className="set-select" aria-label={name} value={on} onChange={(e) => pick('claude', 'central', e.target.value)}>
-      <option value={KIND_ACCOUNT}>{followName('central')}</option>
+      <option value={KIND_ACCOUNT}>{t('기본을 따름', 'Default')}</option>
       {s.accounts.map((a) => <option key={a.id} value={a.id}>{pickLabel(a)}</option>)}
     </Select>
   </SetRow></div>

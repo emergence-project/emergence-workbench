@@ -6,8 +6,9 @@
  * - 더한 계정은 설정 폴더의 claude-accounts/<id>/를 CLAUDE_CONFIG_DIR로 쓴다. Claude Code가 그 폴더(맥은 키체인, 폴더마다 따로)에
  *   로그인 정보를 두고 스스로 갱신하므로, 계정마다 한 번만 로그인한다. 앱은 비밀번호 · 토큰을 읽거나 저장하지 않는다.
  * - 로그인: `claude auth login`을 그 폴더로 띄운다. 브라우저가 열리고, 맥에서 저절로 끝나지 않으면 브라우저가 준 코드를 화면에 붙여 넣는다(그대로 넘긴다).
- * - 대화 종류(중앙 · 피드백 · 앱 고치기 · 프로젝트)마다 계정을 고른다(claude-accounts.json). 대화마다 바꿀 수도 있다(agentChats settings).
- *   대화가 돌 계정은 한 규칙(accountOf, 12/1): 그 대화에서 직접 고른 계정 → 대화 종류의 계정 → 이 컴퓨터. 고르지 않은 열린 대화는 종류의 계정을 바꾸면
+ * - 모든 대화가 기본 계정 하나를 쓴다(12/26, 명세 138). 중앙만 따로 고를 수 있다(명세 137 「중앙이 쓸 계정」). 대화마다 바꿀 수도 있다(agentChats settings).
+ *   12/1에 종류마다 고른 옛 계정은 settleKinds가 한 번 합친다. 기본 계정이 돈이 들 수 있으면 사용자가 고를 때까지 옛 계정을 그대로 쓴다.
+ *   대화가 돌 계정은 한 규칙(accountOf, 12/1): 그 대화에서 직접 고른 계정 → 기본 계정(중앙은 고른 계정) → 이 컴퓨터. 고르지 않은 열린 대화는 기본 계정을 바꾸면
  *   다음 차례부터 따라간다(만들 때 복사해 굳히지 않는다). 계정이 바뀌면 그 대화의 세션 파일을 새 계정 폴더로 옮겨 적어 앞 내용을 이어 간다(moveSession).
  * - 한도가 차면 「이어서 할 계정」(nextAccounts.ts, 사용자가 정한 차례)의 다음 계정이 잇고, 없으면 풀릴 때 이어 간다 (명세 137, agentNextChats.ts).
  * - Codex도 같은 방식 (11/20 시안 4절): codex-accounts/<id>/를 CODEX_HOME으로, 로그인은 `codex login`(브라우저에서 끝남, 코드 없음).
@@ -38,7 +39,9 @@ import { WorkbenchError } from './workbench.js'
 
 /** type console = 콘솔 계정(API 사용량 청구), limit = 사용자가 적은 월 한도(달러, 콘솔 계정만), expired = Claude 로그인이 만료됨 (12/22: 계정 폴더에 이메일이 남아 로그인된 것처럼 보인다) */
 interface SavedAccount { id: string; name: string; type?: 'console'; limit?: number; expired?: true }
-interface Saved { accounts: SavedAccount[]; roles: Partial<Record<AccountRole, string>>; base?: string }
+interface Saved { accounts: SavedAccount[]; roles: Partial<Record<AccountRole, string>>; base?: string; kinds?: (typeof MERGES)[number] }
+/** 옛 계정(roles, 중앙 빼고)을 합친 상태. held = 기본 계정에 돈이 들 수 있어 옛 계정 그대로, moved = 앱이 합침, chosen = 사용자가 고름. 없으면 합칠 것 없음 */
+const MERGES = ['held', 'moved', 'chosen'] as const
 
 /** 로그인 명령에 쓸 claude: 이 컴퓨터에 깐 것, 없으면 Agent SDK에 든 것 */
 export function claudeCli(resolve: (id: string) => string = createRequire(import.meta.url).resolve): string | undefined {
@@ -151,7 +154,8 @@ export class ClaudeAccounts {
     const r = o.roles && typeof o.roles === 'object' ? Object.fromEntries(Object.entries(o.roles)) : {}
     const roles: Saved['roles'] = {}
     for (const k of ACCOUNT_ROLES) if (typeof r[k] === 'string') roles[k] = r[k]
-    return { accounts, roles, ...(typeof o.base === 'string' && { base: o.base }) }
+    const kinds = MERGES.find((x) => x === o.kinds)
+    return { accounts, roles, ...(typeof o.base === 'string' && { base: o.base }), ...(kinds && { kinds }) }
   }
   private save(v: Saved) {
     fs.mkdirSync(this.configDir, { recursive: true })
@@ -213,13 +217,29 @@ export class ClaudeAccounts {
   }
 
   /**
-   * 그 대화 종류가 쓸 계정 id (이 컴퓨터면 undefined). 고르지 않았으면 via(하위 대화는 맡은 일, 기록은 프로젝트 대화, 12/1)의 계정, 그것도 없으면 기본 계정.
-   * 고른 계정이 지워졌으면 이 컴퓨터
+   * 그 대화 종류가 쓸 계정 id (이 컴퓨터면 undefined): 기본 계정. 중앙은 고른 계정이 있으면 그것.
+   * 아직 합치지 않았으면(held, 표시 없음) 12/1의 규칙: 종류의 계정 → via(하위는 맡은 일, 기록은 프로젝트 대화)의 계정 → 기본 계정. 지워진 계정이면 이 컴퓨터
    */
   forRole(role: AccountRole, via?: AccountRole): string | undefined {
-    const v = this.read()
-    const id = v.roles[role] ?? (via && v.roles[via]) ?? v.base
+    const v = this.read(), merged = role !== 'central' && (v.kinds === 'moved' || v.kinds === 'chosen')
+    const id = merged ? v.base : v.roles[role] ?? (via && v.roles[via]) ?? v.base
     return this.dirOf(id) ? id : undefined
+  }
+
+  /** 종류마다 고른 옛 계정 가운데 기본 계정과 다른 것 (중앙은 빼고) */
+  private oldPicks(v: Saved): Partial<Record<AccountRole, string>> {
+    const at = (id: string | undefined) => (this.dirOf(id) ? id : undefined) ?? DEFAULT_ACCOUNT, base = at(v.base)
+    return Object.fromEntries(ACCOUNT_ROLES.flatMap((r) => r !== 'central' && v.roles[r] !== undefined && at(v.roles[r]) !== base ? [[r, at(v.roles[r])]] : []))
+  }
+  /**
+   * 종류마다 고른 옛 계정을 기본 하나로 합친다 (12/26 사용자 결정). 서버를 켤 때 한 번 부르고, 정한 뒤에는 다시 바꾸지 않는다.
+   * 기본 계정이 쓴 만큼 돈을 낼 수 있거나 확인하지 못했으면 옮기지 않는다: 종류마다 쓰던 계정을 사용자가 고를 때까지 그대로 쓴다. 옛 값은 파일에 남긴다
+   */
+  settleKinds(): void {
+    const v = this.read()
+    if (v.kinds || !Object.keys(this.oldPicks(v)).length) return
+    v.kinds = this.paid(this.base() ?? DEFAULT_ACCOUNT) ? 'held' : 'moved'
+    this.save(v)
   }
 
   /** 대화의 계정을 바꿀 때: 세션 파일을 새 계정 폴더로 복사한다. false면 앞 세션을 잇지 못함 */
@@ -229,7 +249,7 @@ export class ClaudeAccounts {
   }
 
   state(): State {
-    const v = this.read()
+    const v = this.read(), merged = v.kinds === 'moved' || v.kinds === 'chosen', picks = v.kinds === 'held' || v.kinds === 'moved' ? this.oldPicks(v) : {}
     const row = (id: string, name: string, dir: string | undefined, saved?: SavedAccount): ClaudeAccountRow => {
       const a = this.spec.read(this.home, dir)
       const s = this.signing.get(id)
@@ -247,7 +267,8 @@ export class ClaudeAccounts {
       accounts: [row(DEFAULT_ACCOUNT, t('이 컴퓨터', 'This computer'), undefined), ...v.accounts.map((a) => row(a.id, a.name, this.dirOf(a.id), a))],
       base: this.base() ?? DEFAULT_ACCOUNT,
       roles: Object.fromEntries(ACCOUNT_ROLES.map((r) => [r, this.forRole(r, r === 'record' ? 'project' : undefined) ?? DEFAULT_ACCOUNT])),
-      unset: ACCOUNT_ROLES.filter((r) => v.roles[r] === undefined),
+      unset: ACCOUNT_ROLES.filter((r) => v.roles[r] === undefined || (merged && r !== 'central')),
+      ...(Object.keys(picks).length && { old: { held: v.kinds === 'held', roles: picks } }),
       cli: !!this.cli(),
     }
   }
@@ -402,16 +423,17 @@ export class ClaudeAccounts {
   }
 
   /**
-   * 대화 종류의 계정 · 기본 계정(base)을 고른다. 대화 종류는 고른 값을 그대로 적는다(이 컴퓨터도: 기본 계정을 따르지 않게).
-   * id kind = 고른 것을 지워 기본 계정(하위 · 기록은 맡은 일 · 프로젝트 대화)을 따름 (12/1)
+   * 기본 계정(base) · 중앙이 쓸 계정을 고른다 (사용자만, routes/claudeAccounts.ts userOnly). 중앙은 고른 값을 그대로 적는다(이 컴퓨터도: 기본 계정을 따르지 않게).
+   * 기본 계정을 고르면 중앙 밖의 모든 대화가 그 계정을 쓴다(돈이 들 수 있는 계정이어도 사용자의 선택). id kind = 중앙의 고른 것을 지워 기본 계정을 따름
    */
-  setRole(role: AccountRole | 'base', id: string): State {
+  setRole(role: 'central' | 'base', id: string): State {
     const v = this.read()
     if (id === KIND_ACCOUNT && role !== 'base') { delete v.roles[role]; this.save(v); return this.state() }
     if (id !== DEFAULT_ACCOUNT && !v.accounts.some((a) => a.id === id)) throw new WorkbenchError(404, t('없는 계정입니다', 'No such account'))
     if (role === 'base') {
       if (id === DEFAULT_ACCOUNT) delete v.base
       else v.base = id
+      v.kinds = 'chosen'
     } else v.roles[role] = id
     this.save(v)
     return this.state()

@@ -157,7 +157,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
     q.chain = q.chain.then(async () => {
       try {
         client.setQueryData(qk.agentChat(id), s.noteTools !== undefined ? await agentChatsApi.noteTools(id, s.noteTools) : await agentChatsApi.settings(id, { ...(s.trust && settingsOf(s.trust)), ...(s.model && { model: s.model }), ...(s.effort && { effort: s.effort }), ...(s.account && { account: s.account }) }))
-        // 설정 › 대화 종류별 계정의 「직접 고른 계정으로 도는 대화」 수가 달라진다
+        // 설정 › 대화 기본 설정의 「다른 계정을 직접 고른 대화」 수가 달라진다
         if (s.account) { void client.invalidateQueries({ queryKey: qk.claudeAccounts }); void client.invalidateQueries({ queryKey: qk.codexAccounts }) }
       } catch (e) { setFail((e as Error).message) }
       if (--q.n === 0) setOver({})
@@ -263,7 +263,7 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   const start = async (m: ChatMessageBody) => {
     if (!rid) return false
     askNotify()
-    // 입력란에서 바꾼 칸만 보낸다 (12/1): 나머지는 서버가 대화 종류별 설정에서 정한다 (agentStartTrust.ts)
+    // 입력란에서 바꾼 칸만 보낸다 (12/1): 나머지는 서버가 대화 기본 설정에서 정한다 (agentStartTrust.ts)
     const c = await agentChatsApi.create({ rid, ...m, ...(here.here && { here: true }), scope, ...picked, ...(acc.picked && { account: acc.picked }) })
     void client.invalidateQueries({ queryKey: qk.agentChats })
     onCreated(c)
