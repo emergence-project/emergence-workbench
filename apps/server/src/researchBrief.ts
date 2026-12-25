@@ -18,6 +18,10 @@ export const FILE_WRITES_BRIEF = 'Edit code and data with Write and Edit.'
  */
 export const PIP_CERT_BRIEF = 'pip 24.2+ cannot check certificates in this sandbox: add --use-deprecated=legacy-certs, or use uv. Never turn the check off.'
 
+/** 허락 카드의 「n개 삭제」 버튼은 지울 것을 다 읽은 명령에만 뜬다. 셸이 앞 차례의 cd를 기억하므로 앱은 상대 경로가 어디인지 모른다 (할 일 99).
+ * 격리가 걸린 대화는 셸을 묻지 않으므로 받지 않는다 (5,000자를 넘지 않게) */
+export const DELETE_PATHS_BRIEF = 'Delete with absolute paths, or start the line with cd /absolute/path &&, so the approval card can list what goes.'
+
 /** 다른 대화와 함께 쓰는 조각. agentPrompts.ts가 넘긴다: 값을 거기서 불러오면 두 파일이 서로 물린다 (importCycles.test.ts) */
 export interface SharedParts {
   claude: boolean
@@ -48,7 +52,7 @@ export function researchLines(o: Brief, p: SharedParts): BriefLine[] {
       `Scope: ${p.scope}. ${o.scope.kind === 'all' ? 'Read any project when the work needs it. Changing another project or a concept note asks the user each time; change only what the work needs there.' : outside}`,
       o.write === 'read'
         ? `This conversation is read-only: do not change notes, records or files.${boxed ? '' : ' Commands that change files are blocked; reading and running commands follow the user\'s permission switches (the app may ask).'}`
-        : `Write notes and records only with the workbench MCP tools; the user reviews each changed paragraph. ${fileWrites ? `${FILE_WRITES_BRIEF}${o.python && process.platform === 'darwin' ? ` ${PIP_CERT_BRIEF}` : ''}` : 'The file editing tools are blocked.'}${boxed ? '' : ' Commands follow the user\'s permission switches: deleting and anything outside the project folders (git push, installs, downloads) always asks.'}`),
+        : `Write notes and records only with the workbench MCP tools; the user reviews each changed paragraph. ${fileWrites ? `${FILE_WRITES_BRIEF}${o.python && process.platform === 'darwin' ? ` ${PIP_CERT_BRIEF}` : ''}` : 'The file editing tools are blocked.'}${boxed ? '' : ` Commands follow the user's permission switches: deleting and anything outside the project folders (git push, installs, downloads) always asks. ${DELETE_PATHS_BRIEF}`}`),
     ...L('work', o.guide
       ? `Follow the standing guidance at the end.${p.claude ? '' : ' Start with project_status, and read more only when needed.'}`
       : `Start with the workbench MCP tools: rules (project ${o.rid}) and project_status; keep reads short and read more only when needed.`),
