@@ -279,6 +279,10 @@ export const ChatItem = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('room'), at: z.string(), act: z.enum(['invite', 'remove', 'perm', 'rules']), agent: AgentId.optional(), perm: z.enum(['read', 'talk', 'edit']).optional(), prev: z.enum(['read', 'talk', 'edit']).optional(), by: z.enum(['user', 'host']), reason: z.string().optional() }).strict(),
 ])
 
+/** Codex 대화를 격리하지 못한 까닭 (서버 codexBox.ts): 시험하지 않은 버전 · 작업 폴더의 Codex 설정 · git 설정에 적힌 로그인 · 끌 수 없는 다른 MCP 서버 · 막히는 것을 확인하지 못함 */
+export const Unboxed = z.enum(['version', 'config', 'login', 'mcp', 'check'])
+export type Unboxed = z.infer<typeof Unboxed>
+
 const Reported = z.enum(['done', 'unable']).optional()
 /** run-check(독립 검산) = 그 작업의 그 실행을 다시 돌린다. review(증명 검토) = 그 주장의 증명(3절 전체나 part 제목의 글)에서 반론을 찾는다. meaning(뜻 점검, 기계 검증 확장) = 그 이름표의 블록이 검증한 것과 같은 뜻인지 본다. reported: done = 결과를 적음, unable = 검산 불가 · 판단 불가 */
 export const ChatAsked = z.discriminatedUnion('kind', [
@@ -328,6 +332,10 @@ export const ChatRow = z.object({
   needsEdit: z.boolean().optional(),
   /** 「노트 쓰기 허용」을 켬 (명세 112): 프로젝트 대화는 켰을 때만 노트 쓰기 도구를 받는다. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
   noteTools: z.boolean().optional(),
+  /** 마지막으로 연 에이전트가 OS 격리 안에서 도는가 (명세 138). false면 화면에 「격리 없음」을 보인다. 없으면 아직 열지 않았다. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
+  isolated: z.boolean().optional(),
+  /** Codex 대화를 격리하지 못한 까닭. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
+  unboxed: Unboxed.optional(),
   /** 앱이 일 하나만 시켜 연 대화 (명세 110, 서버 agentAsked.ts): 무엇을 시켰고 보고를 받았는지. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
   asked: ChatAsked.optional(),
   /** 이 대화가 고친 파일 (수정 검토로 간다) */

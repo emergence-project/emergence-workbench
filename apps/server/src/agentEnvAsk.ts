@@ -5,7 +5,7 @@
  * - 「이 대화만」은 그 대화의 own에 두고 「늘 허락한 것」에 함께 보인다. 사용자가 거기서 빼면 다음 차례부터 막힌다. 거절한 것은 대화에 적어 두고 다시 청하면 카드 없이 거절한다.
  */
 import crypto from 'node:crypto'
-import { envOf, type ChatEnv } from '@rw/core'
+import { autoOf, envOf, type ChatEnv } from '@rw/core'
 import type { Chat } from '@rw/core/contract/agentChats'
 import type { EnvAnswerBody, EnvAskBody, EnvAsked, EnvCard, EnvWant } from '@rw/core/contract/envAsk'
 import { foldersAt } from './envFolders.js'
@@ -16,7 +16,7 @@ import { InfoChats } from './agentInfoCard.js'
 import { within } from './agentPlaces.js'
 import { ownComputer } from './agentSandbox.js'
 import { realAt, type AddedFolder } from './envFolderParts.js'
-import { siteListed, siteOf } from './envNet.js'
+import { listedFor, siteListed, siteOf } from './envNet.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -73,8 +73,10 @@ export abstract class EnvAskChats extends InfoChats {
   }
 
   private siteFor(c: Stored, d: EnvDeps, raw: string): EnvAsked | { place: string } {
-    const host = siteOf(raw), net = d.net(envOf(c.rid))
+    // 격리된 Codex 대화: 접속이 열 때 정해져 앞의 허락 카드가 없다 (envNet.ts openNet)
+    const host = siteOf(raw), codex = this.sessions.get(c.id)?.codexNet !== undefined, had = d.net(envOf(c.rid)), net = codex ? listedFor(!!this.workOf(c), had) : had
     if (!host || ownComputer(host)) return { say: 'Not asked: give one public host name such as example.org. This computer cannot be opened (use the workbench MCP tools for app data). For a device on the local network just connect once; the app asks the user itself.' }
+    if (codex && !autoOf(c).web) return { say: 'Not asked: Web is off in this conversation, so no site can be opened. If you need one, tell the user which site and why, and that Web must be turned on.' }
     if (!net || net.all) return { say: `No need to ask: this environment has no site list. Connect to ${host} from the command; if the user must allow it, the app shows a card by itself.` }
     if (siteListed(net, host) || c.own?.sites.includes(host)) return { say: `${host} is already allowed. Just connect.` }
     return refusedOf(c, 'site', host) ? { say: AGAIN } : { place: host }

@@ -106,7 +106,7 @@ function EnvTag({ e, go: arrow }: { e: Env; go?: boolean }) {
 export function EnvList({ envs }: { envs: Env[] }) {
   return <section data-ui="환경 목록">
     <SecHead><h2>{t('환경', 'Environments')}</h2></SecHead>
-    <p className="set-desc env-lead">{t('격리된 Claude 대화가 묻지 않고 쓰는 폴더와 사이트입니다. 한 환경에 추가한 것은 다른 환경에서 쓰지 못합니다. 홈의 다른 폴더와 다른 디스크는 읽지 못합니다.', 'Folders and sites that isolated Claude conversations use without asking. What you add to one environment is not used in the others. They cannot read other folders in your home or other disks.')}</p>
+    <p className="set-desc env-lead">{t('격리된 대화가 묻지 않고 쓰는 폴더와 사이트입니다. 한 환경에 추가한 것은 다른 환경에서 쓰지 못합니다. 홈의 다른 폴더와 다른 디스크는 읽지 못합니다.', 'Folders and sites that isolated conversations use without asking. What you add to one environment is not used in the others. They cannot read other folders in your home or other disks.')}</p>
     <div className="env-cards">
       {envs.map((e) => { const own = ENVS[e.env].fixed.find((f) => f[2] === 'write'); const cells: [string, ReactNode, string, string][] = [
         [t('수정', 'Edit'), Icon.pencil, own?.[0] ?? t('없음', 'None'), own ? addedCounts(e, 'write') : t('읽기만 합니다', 'Reads only')],

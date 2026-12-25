@@ -28,7 +28,7 @@ const Kid = z.object({ kid: z.object({ id: z.string(), title: z.string(), state:
 /** 이 대화가 무엇인지(opts)에 따라 도구를 더한다. post · call은 mcp.ts가 앱 서버로 보낸다 */
 export function registerChatTools(server: McpServer, o: {
   /** groupRoom = 단체방 · 토론 도구를 낸다(없으면 이 컴퓨터의 설정), plugins = 켜진 플러그인 (12/2: 꺼진 실험은 도구 · 설명 어디에도 보이지 않게) */
-  opts: { appChat?: string; chat?: string; central?: boolean; naming?: boolean; main?: boolean; outside?: boolean; groupRoom?: boolean; plugins?: readonly ServerPlugin[] }
+  opts: { appChat?: string; chat?: string; central?: boolean; naming?: boolean; main?: boolean; commits?: boolean; outside?: boolean; groupRoom?: boolean; plugins?: readonly ServerPlugin[] }
   post: (url: string, payload: unknown) => Promise<Reply>
   get?: (url: string) => Promise<Reply>
   call: (url: string, shape?: (body: never) => unknown) => Promise<Text>
@@ -155,7 +155,7 @@ export function registerChatTools(server: McpServer, o: {
       return r.ok ? text(helpReply(CentralHelped.parse(r.body))) : { ...r.error, content: [...r.error.content, { type: 'text', text: HELP_FAILED }] }
     })
     // 같은 프로젝트의 지난 대화 읽기 (명세 87 PR 2). 앱 고치기 · 피드백 대화는 위에서 모든 대화를 읽는다
-    if (!opts.appChat) { if (get) registerProjectChatTools(server, get, ro, chat); registerTalkTools(server, post, chat, !!opts.main) }
+    if (!opts.appChat) { if (get) registerProjectChatTools(server, get, ro, chat); registerTalkTools(server, post, chat, !!opts.main, opts.commits) }
     registerWakeTool(server, post, chat)
   }
 

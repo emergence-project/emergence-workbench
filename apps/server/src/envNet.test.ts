@@ -8,7 +8,7 @@ import { APP_RID } from '@rw/core/contract/agentChats'
 import type { EnvNet } from '@rw/core/contract/envFolders'
 import { judge, type PolicyCtx } from './agentPolicy.js'
 import { blockedLog, ledgerFolder, programOf } from './envBlocked.js'
-import { ALL_SITES, netNarrowed, normalizeEnvNets, siteListed, siteOf } from './envNet.js'
+import { ALL_SITES, netNarrowed, normalizeEnvNets, openNet, siteListed, siteOf } from './envNet.js'
 
 const few = (sites: string[], packages = false): EnvNet => ({ all: false, packages, sites })
 const HOSTS = ['example.org', 'a.example.org', 'evil-example.org', 'other.net', 'pypi.org', 'localhost', '127.0.0.1', '10.0.0.3', 'nas.local', '']
@@ -35,6 +35,22 @@ describe('환경의 네트워크', () => {
     expect(judge({ ...c, net, ownSite: (h) => h === 'other.net' }, 'SandboxNetworkAccess', { host: 'other.net' }).kind).toBe('allow')
     // 허락 카드의 「늘」은 사이트 목록을 넓히지 않는다
     expect(judge({ ...c, net, always: (k) => k === 'net:other.net' }, 'SandboxNetworkAccess', { host: 'other.net' }).kind).toBe('deny')
+  })
+  it('격리된 Codex 대화가 여는 곳은 어느 칸에서도 같은 환경의 Claude 대화가 묻지 않고 접속하는 곳 안이다 (PR 4)', () => {
+    const nets = [undefined, ALL_SITES, few([]), few(['example.org'], true), few(['*.example.org']), { ...few(['other.net']), all: true }]
+    for (const c of ctxs) for (const net of nets) for (const own of [[], ['other.net']]) {
+      const app = c.rid === APP_RID, web = c.auto!().web, open = openNet({ app, web, net, own }), claude = { ...c, always: () => false, net: () => net, ownSite: (h: string) => own.includes(h) }
+      // 이 컴퓨터 · 내부 네트워크는 Codex의 문이 따로 막는다 (codexProfile.ts allow_local_binding · 거절 목록)
+      for (const host of ['example.org', 'a.example.org', 'evil-example.org', 'other.net', 'pypi.org']) {
+        const opened = open.sites === '*' || siteListed(few(open.sites), host), kind = judge(claude, 'SandboxNetworkAccess', { host }).kind
+        if (opened) expect(kind, `${c.rid} ${host} ${JSON.stringify([web, net, own])}`).toBe('allow')
+        // 좁은 곳은 앱 개발의 「모든 사이트」와 「웹 보기」가 꺼진 대화에서 이 대화만 허락한 사이트뿐이다
+        else if (kind === 'allow') expect(web ? app && (net ?? ALL_SITES).all : own.includes(host), `${c.rid} ${host} ${JSON.stringify([web, net, own])}`).toBe(true)
+        if (open.search) for (const tool of ['WebFetch', 'WebSearch']) expect(judge(claude, tool, { url: `https://${host}/a`, query: 'x' }).kind).toBe('allow')
+      }
+      if (app) expect(open.sites).not.toBe('*')
+    }
+    expect(openNet({ app: true, web: true, net: undefined, own: ['b.org'] }).sites).toEqual(expect.arrayContaining(['b.org', 'pypi.org']))
   })
   it('사이트 이름: 주소에서 호스트만 남기고, 이 컴퓨터 · 내부 네트워크 · 숫자 주소 · 로그인이 든 주소는 받지 않는다', () => {
     expect(['Example.org', 'https://example.org:8443/a?b', 'example.org.', ' a.example.org '].map((s) => siteOf(s))).toEqual(['example.org', 'example.org', 'example.org', 'a.example.org'])

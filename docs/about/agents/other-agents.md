@@ -30,7 +30,7 @@ code:
 - 새 대화는 고른 에이전트가 이 컴퓨터에 없으면, 깔리고 로그인한 에이전트 가운데 첫째로 시작합니다. 깔리지 않은 에이전트는 메뉴에 「설치 안 됨」으로 보이고, 깔 명령(Gemini)과 「ChatGPT로 연결」(Codex)은 설정 › 에이전트에 있습니다.
 - 노트 만들기는 앱 도구 `new_note`로 빈 노트를 만든 뒤 내용을 노트 고치기로 채워, 고친 문단은 수정 검토에 올라갑니다.
 - 허락 카드 · 범위 · 잡은 파일 · 수정 검토 · 앱 도구는 Claude와 같습니다. 앱 도구(노트 고치기 등)는 에이전트가 묻지 않고 불러도 앱이 같은 규칙으로 판단합니다.
-- Codex의 연구 대화는 읽기 전용 샌드박스에서 돌아, 파일을 쓰거나 네트워크를 쓰려면 허락을 묻습니다. 앱이 명령 하나를 막으면 Codex는 그 명령만 건너뛰고 이어 가고, 차례를 통째로 멈추려 하면 앱이 막은 까닭을 알려 이어 가게 합니다(11/9).
+- 맥의 Codex 대화는 환경의 폴더로 격리하고 그 안에서는 묻지 않습니다([명령의 OS 격리](#/about/promises/command-sandbox)). 격리를 확인하지 못한 Codex의 연구 대화는 읽기 전용 샌드박스에서 돌아, 파일을 쓰거나 네트워크를 쓰려면 허락을 묻습니다. 앱이 명령 하나를 막으면 Codex는 그 명령만 건너뛰고 이어 가고, 차례를 통째로 멈추려 하면 앱이 막은 까닭을 알려 이어 가게 합니다(11/9).
 - 「이 대화」의 모델 칸은 그 에이전트가 알려 준 모델 이름입니다. Codex가 모델 이름에 붙여 보내는 노력은 앱이 떼어 따로 보이고, 입력란에서도 노력으로 고릅니다(11/9).
 - 「계획」 권한 · 되돌리기 · 탐색 하위 에이전트 · 뒤에서 도는 명령은 Claude만 됩니다(Codex · Gemini에서는 메뉴에 없음).
 - 에이전트 이름은 어디서나 Codex이고, ChatGPT는 로그인하는 계정 이름입니다.
@@ -51,7 +51,7 @@ code:
 - 사용자가 Claude 한 에이전트만 쓰는 편이 낫다고 판단할 때.
 ### 지킬 것
 - 앱 도구는 에이전트가 묻지 않고 불러도 앱이 같은 규칙으로 판단합니다.
-- Codex의 연구 대화는 읽기 전용 샌드박스에서 돌고, 쓰기 · 네트워크는 허락을 묻습니다.
+- 격리를 확인하지 못한 Codex의 연구 대화는 읽기 전용 샌드박스에서 돌고, 쓰기 · 네트워크는 허락을 묻습니다.
 - 메뉴는 그 에이전트가 되는 것만 보입니다(계획 · 되돌리기 · 탐색 하위 에이전트 · 뒤에서 도는 명령은 Claude만).
 - 맡길 에이전트의 더하기 · 삭제 · 연결 확인은 사람만 설정 화면에서 합니다(이 컴퓨터에서 프로그램을 띄우는 일이라서). 에이전트 입구(x-rw-agent)는 막습니다.
 - 더하기는 앱이 아는 목록의 이름만 받고, 명령 · 인자는 서버가 그 목록에서 정합니다. 화면이나 요청이 아무 명령이나 넣지 못하고, 목록 파일(acp-agents.json)에 적힌 명령도 쓰지 않습니다.
@@ -81,7 +81,7 @@ code:
 - If the chosen agent is not on this computer, a new conversation starts with the first agent that is installed and signed in. Agents that are not installed show as "Not installed" in the menu; the install command (Gemini) and "Connect with ChatGPT" (Codex) are in Settings › Agents.
 - Creating a note makes an empty note with the app tool `new_note`, then fills it with note edits, so the changed paragraphs go to edit review.
 - Permission cards, scope, claimed files, edit review and app tools are the same as for Claude. When an agent calls an app tool (such as editing a note) without asking, the app still judges it by the same rules.
-- Codex research conversations run in a read-only sandbox and ask before writing files or using the network. When the app blocks one command, Codex skips only that command and goes on; when it tries to cancel the whole turn, the app tells it why the command was blocked so it goes on (11/9).
+- On a Mac, Codex conversations are isolated to the environment's folders and do not ask inside them ([OS isolation for commands](#/about/promises/command-sandbox)). When the isolation could not be confirmed, Codex research conversations run in a read-only sandbox and ask before writing files or using the network. When the app blocks one command, Codex skips only that command and goes on; when it tries to cancel the whole turn, the app tells it why the command was blocked so it goes on (11/9).
 - The model field of This conversation shows the model name the agent reports. The effort Codex attaches to the model name is split off and shown separately, and the user also picks it as effort in the input box (11/9).
 - The Plan permission, rewind, the search sub-agent and background commands work only with Claude (the menus of Codex and Gemini do not have them).
 - The agent is called Codex everywhere; ChatGPT is the name of the account the user signs in with.
@@ -102,7 +102,7 @@ code:
 - The user decides it is better to use Claude alone.
 ### Keep
 - When an agent calls an app tool without asking, the app still judges it by the same rules.
-- Codex research conversations run in a read-only sandbox, and writing or network use asks for permission.
+- Codex research conversations whose isolation was not confirmed run in a read-only sandbox, and writing or network use asks for permission.
 - Menus show only what that agent can do (Plan, rewind, the search sub-agent and background commands are Claude only).
 - Only the user adds, deletes and checks agents to hand work to, in Settings (it starts a program on this computer). The agent entry (x-rw-agent) is refused.
 - Adding takes only a name from the app's known list, and the server takes the command and arguments from that list. Neither the screen nor a request can put in an arbitrary command, and a command written in the list file (acp-agents.json) is not used.

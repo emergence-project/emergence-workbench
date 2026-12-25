@@ -26,7 +26,7 @@ import { WorkbenchError } from './workbench.js'
 import { inAppCopy, isAppRepo } from './workFolder.js'
 
 /** 대화 하나의 폴더 (작업 폴더는 빼고). files = 파일 도구로만 읽는 곳 (셸은 전처럼 막힌다). more = 읽지만 지침에 경로를 적지 않는 곳 (이 대화와 상관없는 프로젝트 · 앱 코드). lowered = 「읽기와 수정」으로 추가했지만 「읽기」로 낮춘 것과 그 까닭. roots = 다른 대화가 뿌리로 쓰는 폴더 모두 (등록한 프로젝트 · 라이브러리 · 환경마다 추가한 폴더): 이 대화가 읽지 않아도 옮기거나 바꿔 놓지 못하게 한다 */
-export interface ChatFolders { read: string[]; write: string[]; files: string[]; more?: string[]; roots?: string[]; lowered?: { path: string; why: string }[] }
+export interface ChatFolders { read: string[]; write: string[]; files: string[]; more?: string[]; roots?: string[]; lowered?: { path: string; why: string }[]; /** 앱 고치기의 보호 경로 (protectedList.ts): 격리된 Codex는 읽기만 한다. null = 목록을 읽지 못함 */ kept?: readonly string[] | null }
 
 
 const real = realAt
@@ -294,9 +294,9 @@ export const wallsHere = () => process.platform === 'darwin' && process.env.RW_A
 /** 이 대화와 상관없는 프로젝트 · 앱 코드도 읽을 수 있음을 알리는 한 문장. 경로는 여기에 적지 않는다 (Claude Code는 additionalDirectories로 받은 경로를 자기 프롬프트에 따로 적는다): 쓰지 않을 곳을 훑어 토큰을 쓰지 않게 */
 export const MORE = "Other projects, the library and the app's code are readable too, but only when the work needs it: never search them whole, and use the workbench search tools first."
 /** 에이전트에게 미리 알리는 읽는 폴더 (막힐 읽기를 헛되이 되풀이하지 않게). 벽이 서는 대화에만 준다. tools = 파일 도구로만 읽는 폴더 가운데 알릴 것 */
-export function wallBrief(app: boolean, readOnly: boolean, f: ChatFolders, tools: string[] = []): string {
+export function wallBrief(app: boolean, readOnly: boolean, f: ChatFolders, tools: string[] = [], ask = true): string {
   const list = [...f.write.map((d) => `${d}${readOnly ? '' : app ? ' (read and write)' : ' (read; write with shell commands)'}`), ...f.read]
-  return `Reading files, in the shell and with the file tools, works only in the work folder, $TMPDIR, system and tool folders${list.length ? `, and these folders of your environment: ${list.join(', ')}` : ''}.${f.more?.length ? ` ${MORE}` : ''}${tools.length ? ` With the Read tool only (not the shell): ${tools.join(', ')}.` : ''}${f.lowered?.length ? ` Added as read and edit but read only now, so do not write there: ${f.lowered.map((x) => x.path).join(', ')}.` : ''} If you need another folder, call env_request with it and the reason, and go on with other work: the user answers on a card. Do not look for another way.`
+  return `Reading files, in the shell and with the file tools, works only in the work folder, $TMPDIR, system and tool folders${list.length ? `, and these folders of your environment: ${list.join(', ')}` : ''}.${f.more?.length ? ` ${MORE}` : ''}${tools.length ? ` With the Read tool only (not the shell): ${tools.join(', ')}.` : ''}${f.lowered?.length ? ` Added as read and edit but read only now, so do not write there: ${f.lowered.map((x) => x.path).join(', ')}.` : ''} ${ask ? 'If you need another folder, call env_request with it and the reason, and go on with other work: the user answers on a card. Do not look for another way.' : 'No other folder can be opened. Do not look for another way.'}`
 }
 
 /** 벽을 세우지 못해 대화를 열지 않은 것: 까닭은 글에 있고, 에이전트의 비정상 종료가 아니다 */
@@ -306,9 +306,9 @@ export class WallError extends WorkbenchError {}
  * 실행기가 부르는 것: 격리가 실제로 걸릴 대화에만 벽을 만든다 (도구 폴더 · 이 대화의 임시 폴더 · 더한 폴더의 훅까지).
  * 이 대화의 임시 폴더를 둘 수 없으면 대화를 열지 않고 까닭을 알린다: 함께 쓰는 폴더로 물러서면 다른 대화의 출력이 보인다
  */
-export async function wallForRun(input: Pick<RunInput, 'cwd' | 'folders' | 'appChat' | 'central' | 'write' | 'env'>, configDir: string, session: string, cache?: string): Promise<Wall | undefined> {
+export async function wallForRun(input: Pick<RunInput, 'cwd' | 'folders' | 'appChat' | 'central' | 'write' | 'env'>, configDir: string, session: string, cache?: string, agent: 'claude' | 'codex' = 'claude'): Promise<Wall | undefined> {
   if (!input.folders || !walls(input.cwd, !!input.appChat)) return undefined
-  const old = claudeTooOld()
+  const old = agent === 'claude' ? claudeTooOld() : undefined
   if (old) throw new WallError(409, t(`이 대화를 격리하려면 Claude Code ${WALL_CLAUDE} 이상이 필요합니다. 지금은 ${old}입니다. Claude Code를 업데이트한 뒤 다시 보내세요`, `Isolating this conversation needs Claude Code ${WALL_CLAUDE} or later; this computer has ${old}. Update Claude Code, then send again`))
   const temp = ownTemp(session), account = input.env?.CLAUDE_CONFIG_DIR
   if (!temp) throw new WallError(409, t(`이 대화의 임시 폴더를 만들지 못해 열지 않았습니다. ${ownTemps()} 폴더가 내 것이고 나만 쓸 수 있는지 확인하세요`, `Could not make this conversation's temporary folder, so it was not opened. Check that ${ownTemps()} belongs to you and only you can use it`))

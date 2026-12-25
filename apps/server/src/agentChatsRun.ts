@@ -23,7 +23,7 @@ import { Inbox } from './agentInbox.js'
 import { askBase, matchOf } from './agentAskRestore.js'
 import { ownOutputs } from './agentOwnOutput.js'
 import { foldersAt, WallError, walls, type Wall } from './envFolders.js'
-import { AgentChatsFolders } from './agentChatsFolders.js'
+import { AgentChatsFolders, codexEdited, codexSession } from './agentChatsFolders.js'
 import { APP_MERGE, describeStep, FILE_WRITE_TOOLS, judge, MCP, pathOf, PLAN_TOOL, posix, str, type PolicyCtx } from './agentPolicy.js'
 import { RISK_KEY, type MergeRisk } from './highRisk.js'
 import { unreadShape, weighCard } from './critical.js'
@@ -174,7 +174,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
       // 실행기가 OS 격리를 걸었다고 알릴 때까지는 격리 밖으로 본다 (Codex · Gemini 실행기는 알리지 않는다)
       let sandboxed = false, sandboxUp = false, wall: Wall | undefined
       if (this.deps.scanFolders) await this.deps.scanFolders()
-      const asked = this.foldersOf(c), folders = asked && { ...asked, ...foldersAt(asked, p.repo) }
+      const asked = this.foldersOf(c), folders = asked && { ...asked, ...foldersAt(asked, p.repo) }, net = c.agent === 'codex' ? this.openNetOf(c) : undefined
       const reads = folders && (c.agent ?? 'claude-code') === 'claude-code' && walls(p.repo, !!app) ? { folders: this.wallText(c, folders) } : {}
       // write · mode는 연 때의 값과 대화의 지금 값 가운데 좁은 쪽 (12/1 재검토: 차례 사이에 설정을 좁혀 대화 값을 낮췄는데 SDK가 가져간 지시로 같은 세션이 이어 가도
       // 옛 값으로 돌지 않게. 넓히는 것은 다음 세션부터). auto도 대화의 한 벌(write · mode · auto)과 연 때 mode의 한 벌 가운데 좁은 쪽 (agentTrustNarrow.ts)
@@ -337,7 +337,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         sessionId: c.sessionId,
         cwd: p.repo,
         ...(c.rid !== CENTRAL_RID && c.rid !== DEBATE_RID && { skillsRepo: p.repo }),
-        extraDirs: app ? [] : this.deps.extraDirs(), ...(folders && { folders, lent: folders.lent }),
+        extraDirs: app ? [] : this.deps.extraDirs(), ...(folders && { folders, lent: folders.lent }), ...(net && { net, noAsk: !!c.asked, lastBox: c.box }),
         brief: (app
           ? appBriefFor({ branch: c.branch ?? '', boxed: !!c.worktree && boxedClone(c.worktree) && (c.agent ?? 'claude-code') === 'claude-code', write: c.write, mode, ...(app.profile?.id && { other: app.profile }), feedback: !!c.feedback, agent: c.agent, parent: !!c.parent, place, ...(c.screen && { screen: true }), ...reads, ...guideOf(c.feedback ? 'feedback' : 'app') })
           : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place, boxed: sandboxReady().ready, asked: !!c.asked, lean: isLeanProject(p.repo) || mentionsLean(prompt), ...reads, ...guideOf(c.rid === CENTRAL_RID || c.rid === DEBATE_RID ? 'central' : 'project', p.repo) }))
@@ -347,7 +347,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         // 자동 요약 뒤 과제 · 결정을 다시 붙인다 (12/1 피드백 「하위 대화」). 중앙은 오래 이어 가는 대화라 첫 지시가 과제가 아니어서 뺀다
         ...(c.rid !== CENTRAL_RID && { anchor: () => anchorOf(c.items) }),
         canUseTool,
-        onSandbox: (on, up, w) => { sandboxed = on; sandboxUp = !!up; wall = w; if (w && asked && folders) { session.folders = asked; this.wallNotes(c, p.repo, folders) } },
+        onSandbox: (on, up, w) => { sandboxed = on; sandboxUp = !!up; wall = w; if (net) codexSession(session, net, on, w); if (w && asked && folders) { session.folders = asked; this.wallNotes(c, p.repo, folders) } },
         onBlocked: (program, place) => this.deps.env?.blocked(envOf(c.rid), program, place),
         signal: abort.signal,
         inbox,
@@ -356,7 +356,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
       }
       for await (const e of this.runnerFor(c)(input)) {
         session.last = Date.now()
-        if (e.type === 'session') { c.sessionId = e.id; delete c.resumeAt; this.write(c); continue }
+        if (e.type === 'session') { this.sessionOpened(c, e, sandboxed && sandboxUp); continue }
         if (e.type === 'mark') { c.lastMark = e.uuid; continue }
         // 도구 결과: 차례를 새로 열지 않는다 (차례가 끝난 뒤 오는 뒤의 결과도). 끊긴 뒤 다시 켜지면 done이 없는 명령만 「결과 모름」이다
         if (e.type === 'toolDone') { const s = running.get(e.id); if (s) { running.delete(e.id); s.done = true; if (logged.delete(e.id)) { Object.assign(s, boxedResult(e)); trimBoxed(c.items) } this.write(c) } continue }
@@ -389,7 +389,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
           const step: Extract<ChatItem, { kind: 'step' }> = { kind: 'step', at: now(), ...s, tool: s.tool.replace(MCP, ''), ...(e.sub && { sub: true }), ...(e.id && { done: false, call: e.id }) }
           if (e.id) running.set(e.id, step)
           // 격리에 든 대화의 명령은 전체 글과 결과를 남긴다 (명세 134)
-          if (app && e.id && e.tool === 'Bash' && sandboxed && sandboxUp) { logged.add(e.id); Object.assign(step, boxedCommand(step.summary, str(e.input.command))) }
+          if (app && e.id && e.tool === 'Bash' && sandboxed && sandboxUp) { logged.add(e.id); Object.assign(step, boxedCommand(step.summary, str(e.input.command))) } else if (net && !app && sandboxed && sandboxUp) claim(codexEdited(p.repo, e.tool, e.input))
           this.push(c, step)
           continue
         }

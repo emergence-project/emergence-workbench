@@ -1,5 +1,5 @@
 // 에이전트 실행기의 입출력 (실제는 agentRunner.ts의 Claude Agent SDK, 테스트는 가짜). agentChats.ts에서 옮김 (11/20, 구조 래칫)
-import type { ChatEffort, ChatMode, ChatModel, ChatWrite, ContextBreakdown, ImageIn, ModelChoice } from '@rw/core/contract/agentChats'
+import type { ChatEffort, ChatMode, ChatModel, ChatWrite, ContextBreakdown, ImageIn, ModelChoice, Unboxed } from '@rw/core/contract/agentChats'
 import type { Inbox } from './agentInbox.js'
 import type { Limits } from './agentLimits.js'
 import type { JobPatch } from './agentJobs.js'
@@ -26,6 +26,12 @@ export interface RunInput {
   extraDirs: string[]
   /** 환경의 폴더 (명세 138). 맥의 격리가 걸리면 extraDirs 대신 이것만 읽고, 아니면 쓰지 않는다. lent = 파일 도구로 고칠 연구 프로젝트의 자리가 있다 (agentLent.ts) */
   folders?: ChatFolders; lent?: boolean
+  /** 격리된 Codex 대화가 열 접속 (envNet.ts openNet). Claude 대화는 접속마다 판정이 본다 */
+  net?: import('./envNet.js').OpenNet
+  /** 폴더 · 사이트를 청하는 도구(env_request)가 없는 대화 (agentAskedTools.ts) */
+  noAsk?: boolean
+  /** 이 세션에 마지막으로 준 격리 안내 (Codex): 다시 이을 때 달라졌으면 실행기가 다음 지시 앞에 알린다 */
+  lastBox?: string
   /** 대화를 열 때 주는 짧은 안내 (범위 · 단계 · 다른 대화가 잡은 파일) */
   brief: string
   write: ChatWrite
@@ -65,7 +71,8 @@ export interface RunInput {
 }
 
 export type RunEvent =
-  | { type: 'session'; id: string }
+  /** box = 격리된 Codex 대화에 준 격리 안내. unboxed = Codex 대화를 격리하지 못한 까닭 */
+  | { type: 'session'; id: string; box?: string; unboxed?: Unboxed }
   | { type: 'text'; text: string; sub?: boolean }
   /** id = 그 도구 호출의 id (실행기가 주면): 결과가 오면 toolDone이 같은 id로 온다 */
   | { type: 'tool'; tool: string; input: Record<string, unknown>; sub?: boolean; id?: string }

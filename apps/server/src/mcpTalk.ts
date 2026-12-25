@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { KidOpened, RequestClosed, TALK_TURNS, TALK_WAIT_MIN, Talked } from '@rw/core/contract/agentTalk'
 import { ALARM_MAX_MIN, ALARM_MIN_MIN, AlarmSet } from '@rw/core/contract/agentAlarm'
 import { ConfirmAsked } from '@rw/core/contract/agentConfirm'
+import { FilesCommitted } from '@rw/core/contract/agentChats'
 import { InfoAsked, InfoPatch } from '@rw/core/contract/projectInfoCard'
 import type { Text } from './mcp.js'
 
@@ -53,6 +54,24 @@ export function registerWakeTool(server: McpServer, post: (url: string, payload:
   })
 }
 
+/** 격리된 Codex 대화의 커밋 (명세 138, codexCommit.ts): 그 격리는 .git을 읽기만 하게 둔다 */
+function registerCommitTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  server.registerTool('commit_files', {
+    title: 'Commit files',
+    description: 'Commit the files you name, as they are now, to the current branch of this conversation\'s work folder. Use it instead of git commit: your sandbox keeps .git read only. Only the named files go in (a deleted file too), not folders, and not files another conversation is editing; nothing is pushed. Hooks of the repository do not run, so run its checks yourself first. Not for workbench/, which the app commits.',
+    inputSchema: {
+      files: z.array(z.string().min(1).max(1000)).min(1).max(200).describe('Paths from the top of the work folder'),
+      message: z.string().min(1).max(4000).describe('Commit message'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, async (a) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/commit`, a)
+    if (!r.ok) return r.error
+    const got = FilesCommitted.parse(r.body)
+    return text(`Committed ${got.commit}. Hooks did not run and nothing was pushed.${got.others ? ` The app has no record that this conversation edited these files (changes made by shell commands are not recorded). If they are not yours, tell the user: ${got.others.join(', ')}` : ''}`)
+  })
+}
+
 /** 확정을 묻는 카드 (명세 95, agentConfirmCard.ts): 프로젝트의 주 대화와 하위 대화. 카드만 연다 */
 function registerConfirmTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
   server.registerTool('confirm_ask', {
@@ -93,7 +112,8 @@ function registerInfoTool(server: McpServer, post: (url: string, payload: unknow
   })
 }
 
-export function registerTalkTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string, main: boolean): void {
+export function registerTalkTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string, main: boolean, commits = false): void {
+  if (commits) registerCommitTool(server, post, chat)
   registerConfirmTool(server, post, chat)
   registerInfoTool(server, post, chat)
   const base = `/api/agent-chats/${encodeURIComponent(chat)}`

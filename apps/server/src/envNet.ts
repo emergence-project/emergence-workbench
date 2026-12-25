@@ -64,3 +64,19 @@ export function siteClosed(ctx: NetCtx, raw: string): { kind: 'deny'; reason: st
     message: `${host} is not on the site list of this conversation's environment. If you need it, call env_request with want "site", this host and the reason, and go on with other work; the user answers on a card. Do not retry or use another address before the answer.`,
   }
 }
+
+/** 격리된 Codex 대화가 열 접속. sites = 명령이 묻지 않고 접속하는 사이트(`*` = 공개 사이트 모두), search = Codex의 웹 검색을 켜 두는가 */
+export interface OpenNet { sites: '*' | string[]; search: boolean }
+/**
+ * Codex는 사이트마다 묻지 못한다. 그래서 같은 환경의 Claude 대화가 묻지 않고 접속하는 곳만 연다 (codexProfile.ts):
+ * - 「웹 보기」가 꺼졌으면 Claude는 사이트마다 묻는다: 모두 닫는다.
+ * - 앱 개발은 이 컴퓨터의 포트를 연다. Codex에서 「모든 사이트」를 함께 열면 내부 네트워크까지 열려, 적은 사이트 · 패키지 관리자 · 이 대화만 허락한 사이트만 연다 (listedFor).
+ * - 웹 검색은 찾은 페이지도 읽는데 목록이 듣지 않는다: 「모든 사이트」일 때만 켠다.
+ */
+export function openNet(o: { app: boolean; web: boolean; net: EnvNet | undefined; own: string[] }): OpenNet {
+  if (!o.web) return { sites: [], search: false }
+  const net = listedFor(o.app, o.net), search = !o.net || o.net.all
+  return net.all ? { sites: '*', search } : { sites: [...new Set([...net.sites, ...o.own, ...(net.packages ? PACKAGE_SITES : [])])].sort(), search }
+}
+/** 격리된 Codex 대화에서 듣는 네트워크 값: 앱 개발의 「모든 사이트」는 목록으로 본다 */
+export const listedFor = (app: boolean, net: EnvNet = ALL_SITES): EnvNet => app && net.all ? { ...net, all: false, packages: true } : net
