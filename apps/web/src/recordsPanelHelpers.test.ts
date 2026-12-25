@@ -147,6 +147,8 @@ describe('넓은 기록 화면의 종류 (11/30 안 A: 맡긴 일을 기록 종�
 describe('todoParts', () => {
   it('splits the first line as the title', () => {
     expect(todoParts('제목\n\n본문 한 줄\n둘째 줄')).toEqual({ title: '제목', rest: '본문 한 줄\n둘째 줄' })
+    const long = '그림 3을 다시 그린다. ' + '바깥 면의 꼭짓점 번호가 본문과 다르다. '.repeat(4).trim()
+    expect(todoParts(long)).toEqual({ title: '그림 3을 다시 그린다', rest: long.slice(13).trim() })
     expect(todoParts('  한 줄뿐  ')).toEqual({ title: '한 줄뿐', rest: '' })
   })
 })

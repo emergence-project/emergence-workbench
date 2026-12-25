@@ -151,8 +151,10 @@ export function rebaseRecordEdit(edit: RecordEdit, body: string, hash: string): 
   return edit.hash !== hash && edit.original === body ? { ...edit, hash } : edit
 }
 
-/** 할 일의 첫 줄(제목)과 나머지(본문). 빈 줄로 시작하는 본문은 앞 빈 줄을 뗀다 */
+const TITLE_MAX = 60
+/** 할 일의 첫 줄(제목)과 나머지(본문). 빈 줄로 시작하는 본문은 앞 빈 줄을 뗀다. 첫 줄이 길면 첫 문장까지만 제목이다: 한 문단으로 적은 할 일이 통째로 굵어지지 않게 */
 export function todoParts(text: string): { title: string; rest: string } {
-  const body = text.trim(), cut = body.indexOf('\n')
-  return cut < 0 ? { title: body, rest: '' } : { title: body.slice(0, cut).trim(), rest: body.slice(cut + 1).replace(/^\s*\n/, '').trim() }
+  const body = text.trim(), line = body.indexOf('\n'), first = line < 0 ? body.length : line
+  const dot = first > TITLE_MAX ? /[.?!]\s/.exec(body.slice(0, first)) : null, cut = dot ? dot.index + 1 : line
+  return cut < 0 ? { title: body, rest: '' } : { title: body.slice(0, cut).trim().replace(dot ? /\.$/ : /$^/, ''), rest: body.slice(cut + 1).replace(/^\s*\n/, '').trim() }
 }

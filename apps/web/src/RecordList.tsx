@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { SendBox } from './parts/SendArea'
-import { LIBRARY_RID } from '@rw/core'
+import { LIBRARY_RID, localDate, stripDue } from '@rw/core'
+import { monthDay } from './format'
 import { agentChatsApi, commentsApi, type ChatRow, type CommentEntry, type CommentKind, type RecordFile } from './api'
 import { askClaude, askErrors, asking, askKey, useAskTick, useSlot } from './Comments'
 import { flash } from './flash'
@@ -12,7 +13,7 @@ import { askConfirm } from './askText'
 import { Clamp } from './parts/Clamp'
 import { ListArea } from './parts/ListArea'
 import { go } from './router'
-import { filterByStatus, filterRecords, hasNewAnswer, isAgentAskTurn, isTalkKind, recordKind, recordWhen, rebaseRecordEdit, sortRecords, todoParts, todoTalks, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
+import { filterByStatus, filterRecords, hasNewAnswer, isAgentAskTurn, isTalkKind, recordDue, recordKind, recordWhen, rebaseRecordEdit, sortRecords, todoParts, todoTalks, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
 import { kindLabel, recordTitleLabel, stateLabel } from './recordLabels'
 import { SayCard } from './parts/Conversation'
 import { t } from './i18n'
@@ -202,6 +203,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
   // 답이 달린 기록 · 완료 기록은 고치지 않고, 답이 달린 기록은 지우지 않는다 (명세 59: 할 수 없는 일은 메뉴에 두지 않는다)
   const locks = recordLocks(c)
   const moreItems: MoreItem[] = [
+    ...(kind === '할 일' && !work && rid !== LIBRARY_RID ? [{ label: t('할 일 목록에서 보기', 'Show in the to-do list'), ui: '할 일 목록에서 보기', onClick: () => openTodo() }] : []),
     ...(locks.edit ? [{ label: t('수정', 'Edit'), ui: '기록 수정', onClick: () => setEdit((current) => current ?? { text: c.body, original: c.body, hash }) }] : []),
     ...(onPin ? [{ label: c.pinned ? t('고정 풀기', 'Unpin') : t('위에 고정', 'Pin to top'), ui: '위에 고정', onClick: () => void onPin(!c.pinned) }] : []),
     // 그냥 남긴 메모의 「답 요청」 (11/21 안 A3): 누르면 이 메모가 질문이 되고 에이전트가 읽고 답한다
@@ -231,6 +233,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {edit && kindEditable ? <Segmented small role="group" aria-label={t('기록 종류', 'Record kind')} data-ui="기록 종류 바꾸기">
       {editKinds(kind).map((k) => <button key={k} type="button" className={editKind === k ? 'on' : ''} aria-pressed={editKind === k} disabled={busy} onClick={() => setEditKind(k)}>{RECORD_KIND_ICON[k]}{kindLabel(k)}</button>)}
     </Segmented> : <CardLabel icon={RECORD_KIND_ICON[kind] ?? Icon.memo}>{kindLabel(kind)}</CardLabel>}
+    {kind === '할 일' && !edit && <TodoDue c={c} done={done} />}
     {c.unsorted && <Tag>{t('분류 전', 'Unsorted')}</Tag>}
     {c.pinned && <span className="kcard-m kcard-fixed" data-ui="고정 표시">{t('고정됨', 'Pinned')}</span>}
     {/* 어디 (붙은 곳): 누르면 그 노트 · 화면을 열고 본문의 그 자리로 간다. 프로젝트에 붙은 기록은 갈 곳이 없어 기록 탭에서만 이름을 적는다 */}
@@ -284,7 +287,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
         <Button sm disabled={busy} onClick={closeEdit}>{t('취소', 'Cancel')}</Button>
         <Button sm disabled={busy || conflict || !edit.text.trim()} onClick={() => void save()}>{Icon.check}{t('저장', 'Save')}</Button>
       </div>
-    </SendBox> : <div className={`kcard-text record-body${c.by ? ' is-asked' : ''}`}>{kind === '할 일' ? <TodoText text={c.body} /> : <MemoText text={c.body} />}</div>}
+    </SendBox> : <div className={`kcard-text record-body${c.by ? ' is-asked' : ''}`}>{kind === '할 일' ? <TodoText text={recordDue(c) ? stripDue(c.body) : c.body} /> : <MemoText text={c.body} />}</div>}
     {/* 답이 달린 메모도 답을 보인다 (12/14 피드백 15:09): 답이 있으면 지우기 · 고치기가 잠기는데, 답이 안 보이면 왜 잠겼는지 알 수 없다 */}
     {(talk || c.answers.length > 0) && <RecordThread answers={c.answers} open={open} onOpen={setOpen} fresh={hasNewAnswer(c)} chat={live ? chat : undefined} waiting={asking_} />}
     {talk && !journal && !edit && <RecordTask rid={rid} target={file.target} record={c} live={live} />}
@@ -347,8 +350,16 @@ function TodoTalk({ records, busy, actions, onSend, onCancel }: { records: Comme
   </div>
 }
 
+/** 할 일의 마감: 글 앞의 「10/20까지 —」를 상단줄의 태그로 (12/26). 지난 마감은 「지남」을 붙인다 */
+function TodoDue({ c, done }: { c: CommentEntry; done: boolean }) {
+  const due = recordDue(c)
+  if (!due) return null
+  const late = !done && due < localDate()
+  return <Tag caution={late} data-ui="할 일 마감">{t(`마감 ${monthDay(due)}`, `Due ${monthDay(due)}`)}{late ? t(' · 지남', ' · overdue') : ''}</Tag>
+}
+
 /** 할 일의 글: 첫 줄이 제목(굵게), 둘째 줄부터 본문 (12/25 사용자 결정 「제목 칸을 따로 두지 않고 첫 줄을 제목으로」) */
 function TodoText({ text }: { text: string }) {
   const { title, rest } = todoParts(text)
-  return <Clamp lines={5} ui="할 일 더 보기"><span className="record-todo-title">{title}</span>{rest && <span className="record-todo-rest"><MemoText text={rest} /></span>}</Clamp>
+  return <Clamp lines={5} slack={2} ui="할 일 더 보기"><span className="record-todo-title">{title}</span>{rest && <span className="record-todo-rest"><MemoText text={rest} /></span>}</Clamp>
 }
