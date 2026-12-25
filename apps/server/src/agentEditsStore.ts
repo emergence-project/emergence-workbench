@@ -76,5 +76,11 @@ export class AgentEditStore {
     this.write(d)
     return d
   }
+  /** 프로젝트마다 사용자가 정할 노트 수: 검토 · 제안 · 예전 쓰기 시도가 있는 노트를 하나씩 (확인한 노트의 고침은 제안으로만 남는다, 명세 136 5) */
+  byProject(): Record<string, number> {
+    const d = this.read(), out: Record<string, number> = {}
+    for (const { target: x } of new Map([...d.pending, ...d.attempts, ...(d.suggestions ?? [])].map((e) => [e.key, e])).values()) if (x.kind === 'note') out[x.rid] = (out[x.rid] ?? 0) + 1
+    return out
+  }
   pending(key: string): PendingEdit | undefined { return this.read().pending.find((p) => p.key === key) }
 }

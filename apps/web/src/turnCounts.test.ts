@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { myTurnCount, turnParts, turnTip } from './turnCounts'
+import { editNoteCount, myTurnCount, turnParts, turnTip } from './turnCounts'
 import { readFileSync } from 'node:fs'
 
 // Flows left the user's turn (spec 113) but the tooltip still showed 「흐름 결정 0」 and pointed at a Flow line that counts nothing
@@ -41,5 +41,10 @@ describe('프로젝트의 내 차례 수: 한 가지는 한 줄에서만 센다 
     const p = turnParts({ ask: 2, task: 3, flow: 4, edit: 5, review: 1 })
     expect([p.tasks, p.memo]).toEqual([3, 3])
     expect(p.tasks + p.memo).toBe(p.records)
+  })
+  it('수정 검토는 노트로 센다: 제안만 있는 노트도 세고, 한 노트에 여럿이면 하나다', () => {
+    const list = { reviews: [{ key: 'a' }], attempts: [], suggestions: [{ key: 'a' }, { key: 'b' }, { key: 'b' }] } as unknown as Parameters<typeof editNoteCount>[0]
+    expect(editNoteCount(list)).toBe(2)
+    expect(editNoteCount(undefined)).toBe(0)
   })
 })
