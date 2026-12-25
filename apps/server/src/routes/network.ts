@@ -34,7 +34,8 @@ export const renameTags = (tags: string[] = []): string[] => {
   return out
 }
 
-const norm = (s = '') => s.toLowerCase().replace(/[^a-z0-9]+/g, '')
+/** 글자와 숫자만 남긴다. 한글처럼 a–z가 아닌 글자도 남긴다: 지우면 한글 제목이 모두 빈 글이 되어 서로 같은 논문이 된다 */
+const norm = (s = '') => s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
 
 export function registerNetwork(app: FastifyInstance, ctx: RouteContext): void {
   const { registry, opts } = ctx
@@ -100,7 +101,7 @@ export function registerNetwork(app: FastifyInstance, ctx: RouteContext): void {
         const at = Math.min(...FIELDS.map((f) => (e[f] ? seen[f].get(norm(e[f])) : undefined) ?? Infinity))
         const same = out[at]
         if (same) { if (!same.where.some((w) => w.rid === where.rid)) same.where.push(where); continue }
-        for (const f of FIELDS) { const k = norm(e[f]); if (!seen[f].has(k)) seen[f].set(k, out.length) }
+        for (const f of FIELDS) { const k = norm(e[f]); if (k && !seen[f].has(k)) seen[f].set(k, out.length) }
         out.push({ key: e.key, title: e.title, author: e.author, year: e.year, journal: e.journal, eprint: e.eprint, doi: e.doi, where: [where] })
       }
     }

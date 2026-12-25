@@ -51,6 +51,20 @@ describe('네트워킹 (사람과 노트 참고 문헌의 논문)', () => {
     expect(page.person).toMatchObject({ affiliations: ['Example University'], orgs: ['Example University'], email: 'k@x.jp' })
     expect(page.coauthors).toEqual([{ id: 'ben-collaborator', name: 'Ben Collaborator', count: 1 }])
   })
+
+  it('같은 논문은 DOI · arXiv · 제목 가운데 하나만 같아도 한 편으로 세고, 한글 제목의 다른 논문은 합치지 않는다', async () => {
+    fs.writeFileSync(path.join(repo, 'refs.bib'), [
+      '@article{a, title = {Same Work}, author = {Tester, Theo}, year = {2019}, doi = {10.1/a}}',
+      '@article{b, title = {Same work, published}, author = {Tester, Theo}, year = {2020}, doi = {10.1/A}, eprint = {2001.00001}}',
+      '@article{c, title = {same-work}, author = {Tester, Theo}, year = {2021}}',
+      '@article{d, title = {격자의 색칠}, author = {Tester, Theo}, year = {2022}}',
+      '@article{e, title = {평면 그래프}, author = {Tester, Theo}, year = {2023}}',
+      '',
+    ].join('\n'))
+    await app.inject({ method: 'PUT', url: '/api/network/people', payload: { people: [{ name: 'Theo Tester' }] } })
+    const page = (await app.inject({ method: 'GET', url: '/api/network/people/theo-tester' })).json()
+    expect(page.papers.map((p: { key: string }) => p.key)).toEqual(['e', 'd', 'a'])
+  })
 })
 
 describe('분야 이름표 새 분류로 읽기', () => {
