@@ -1,4 +1,4 @@
-// 완료의 확인 화면 (명세 133 PR 2c): 확인 항목 · 다시 열기 · 실패한 확인. 파일에 적는 쪽은 서버 appDocsMarks.test.ts · appDocsDone.test.ts
+// 완료의 확인 화면 (명세 133 PR 2c): 확인할 것 · 다시 열기 · 실패한 확인. 파일에 적는 쪽은 서버 appDocsMarks.test.ts · appDocsDone.test.ts
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -41,7 +41,7 @@ const view = (body: string, list = listOf(body), path = SPEC) => {
 }
 const has = (html: string, ui: string) => html.includes(`data-ui="${ui}"`)
 
-describe('확인 항목 (C25 · C34)', () => {
+describe('확인할 것 (C25 · C34)', () => {
   it('내 차례의 줄은 남은 첫 조건으로 가고, 여럿이어도 그 줄이 펴져 보인다', () => {
     const two = text(`${ASK}- [ ] C3. 단추가 보인다 (사용자 확인)\n`), list = listOf(two)
     const to = docTurns(list).find((x) => x.kind === 'check')!.to
@@ -50,9 +50,9 @@ describe('확인 항목 (C25 · C34)', () => {
     client.setQueryData(qk.appDocFile(SPEC), { path: SPEC, from: null, text: two, hash: 'a'.repeat(64), approved: null, size: 1, updated: null, locked: false, fullPath: null } satisfies AppDocFile)
     const draw = (at?: string) => renderToStaticMarkup(<QueryClientProvider client={client}><DocView model={model(list)} path={SPEC} at={at} rightOpen={false} onSaved={() => {}} /></QueryClientProvider>)
     // 여럿이면 접혀 있고, 내 차례에서 오면 펴서 그 줄을 가리킨다
-    expect(has(draw(), '확인 항목 줄')).toBe(false)
-    expect(draw('C2')).toMatch(/data-ui="확인 항목 줄" data-ui-item="C2" aria-current="true"/)
-    expect(draw('C2')).toMatch(/data-ui="확인 항목 줄" data-ui-item="C3"(?! aria-current)/)
+    expect(has(draw(), '확인할 것 줄')).toBe(false)
+    expect(draw('C2')).toMatch(/data-ui="확인할 것 줄" data-ui-item="C2" aria-current="true"/)
+    expect(draw('C2')).toMatch(/data-ui="확인할 것 줄" data-ui-item="C3"(?! aria-current)/)
   })
   it('사용자 확인이 남은 조건마다 「확인함」과 「아님」이 있고, 해 보는 방법 · 화면 단추 · 초안 표시가 보인다', () => {
     const html = view(text(`${ASK}  - 해 보기 (초안): 목록을 연다 · 화면 \`#/library\`\n`))
@@ -77,7 +77,7 @@ describe('확인 항목 (C25 · C34)', () => {
   it('방법이 없으면 초안을 받는 단추가 있다', () => expect(has(view(text(ASK)), '방법 초안 받기')).toBe(true))
   it('고칠 수 없는 앱에는 고르는 단추가 없다', () => {
     const html = view(text(ASK), listOf(text(ASK), { editable: false }))
-    expect(has(html, '확인 항목 줄')).toBe(true)
+    expect(has(html, '확인할 것 줄')).toBe(true)
     expect(['확인함', '아님', '방법 초안 받기', '다시 고르기'].some((x) => has(html, x))).toBe(false)
   })
   it('「확인함」이면 완료 조건의 수가 하나 늘고 내 차례의 수가 하나 준다', () => {

@@ -244,7 +244,7 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
   const check = specs.filter((s) => s.spec.checks.length > 0), checks = check.reduce((n, s) => n + s.spec.checks.length, 0)
   const from = (s) => s.where ?? w('main', 'main')
   const checkRow = (s) => { const c = s.spec.checks; return c.length > 1
-    ? { title: s.spec.title, area: area(s), sub: w(`확인 항목 ${c.length}`, `${c.length} to check`), to: doc(s) }
+    ? { title: s.spec.title, area: area(s), sub: w(`확인할 것 ${c.length}`, `${c.length} to check`), to: doc(s) }
     : { title: c[0].text, area: area(s), sub: w(`${called(s.spec)} · ${c[0].id}`, `${s.spec.number === null ? called(s.spec) : `spec ${s.spec.number}`} · ${c[0].id}`), to: doc(s) } }
 
   // 시작할 수 있는 일 · 기다리는 일
@@ -271,7 +271,7 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
       section('turn', w('사용자 차례', "User's turn"), w('사용자가 답하기 전에는 이 일을 시작하지 않습니다.', 'Do not start these before the user answers.'), [
         group('approve', w('승인할 글', 'To approve'), approve.map((s) => ({ title: s.spec.title, area: area(s), sub: join([s.spec.kind === 'goal' ? w('목표', 'goal') : w('명세', 'spec'), s.from && from(s), s.spec.changedSections.length > 0 && w('승인한 뒤 바뀜', 'changed after approval')]), to: doc(s) }))),
         group('ask', w('정할 것', 'To decide'), [...chatAsks, ...questions.map((q) => ({ title: q.title, area: [], sub: q.source, to: { kind: 'ask', id: q.id } }))]),
-        group('check', w('확인 항목', 'To check'), check.map(checkRow), { count: checks, unit: w('명세', 'specs') }),
+        group('check', w('확인할 것', 'To check'), check.map(checkRow), { count: checks, unit: w('명세', 'specs') }),
         group('mine', w('사용자가 할 일', "User's to-dos"), todos.mine.map((x) => todoRow(x, w('에이전트가 대신할 수 없음', 'agents cannot do it')))),
       ]),
       section('ready', w('시작할 수 있는 일', 'Ready to start'), w('맡으면 명세 줄이 든 초안 PR을 먼저 엽니다.', 'Open a draft PR with the spec line first.'), [

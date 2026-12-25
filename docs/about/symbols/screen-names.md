@@ -16,7 +16,7 @@ was: [design/screen-names]
 - **상단바**: 창 맨 위 한 줄(홈 · 왼쪽 사이드바 여닫기 · 뒤로 · 앞으로 · 위치 | 서버 연결 표시 · 검색 · 알림 종 · 피드백 · 오른쪽 사이드바 여닫기). 두 패널 버튼은 탭 바 오른쪽 끝에 있습니다
 - **왼쪽 사이드바 · 오른쪽 사이드바**: 레일 옆 목록 · 오른쪽의 정보와 기록
 - **패널 (주 패널 · 옆 패널)**: 가운데 작업 영역. 두 패널로 나누면 고른 화면이 주 패널, 함께 볼 PDF가 옆 패널
-- **확인 항목**: 프로젝트 첫 화면의 위젯. 검토를 기다리는 노트 · 에이전트 고침 · 멈춘 것을 보입니다
+- **확인할 것**: 사용자가 직접 볼 것. 프로젝트 첫 화면의 위젯(검토를 기다리는 노트 · 에이전트 고침 · 멈춘 것), 앱 문서에서 사용자가 확인할 조건, 명세와 결과 보고의 칸 이름이 같습니다
 - **할 일**: 프로젝트 첫 화면의 위젯. 이 프로젝트의 기록 가운데 할 일을 보입니다
 - **탭 바**: 패널 위 탭 줄. 빈 곳을 끌어 두 패널을 맞바꿉니다
 - **머리줄**: 사이드바 · 패널 · 가운데 화면의 맨 위 한 줄. 사이드바는 왼쪽 이름과 오른쪽 버튼, 가운데 화면은 세 구역(왼쪽 무엇 · 가운데 보기 · 오른쪽 행동)
@@ -59,7 +59,7 @@ was: [design/screen-names]
 - **Top bar**: The single line at the top of the window (Home · left sidebar toggle · back · forward · location | server connection · search · notice bell · feedback · right sidebar toggle). The two-pane button is at the right end of the tab bar
 - **Left sidebar · right sidebar**: The list next to the rail · Info and Records on the right
 - **Pane (main pane · side pane)**: The central work area. Split in two, the chosen screen is the main pane and a PDF to read alongside is the side pane
-- **To check**: A widget on the project home screen. It shows notes awaiting review, agent edits and blocked items
+- **To check**: What the user looks at in person: the widget on the project home screen (notes awaiting review, agent edits and blocked items), the conditions the user checks in App docs, and the field of a spec and of a result report
 - **To-do**: A widget on the project home screen. It shows the to-dos in this project's records
 - **Tab bar**: The row of tabs above a pane. Drag its empty space to swap the two panes
 - **Header row**: The single line at the top of a sidebar, pane or screen. In a sidebar: the name on the left and buttons on the right; in the middle screen: three zones (left what · middle view · right actions)

@@ -41,7 +41,7 @@ export const DEFAULT_SCREENS = [
   ['project-layout-drag', '#/r/{rid}', '위젯 고치기 줄', '배치 고치기'],
   // 본문이 720px보다 좁으면 2칸으로 접는다 (창 폭을 줄여 찍는다)
   ['project-fold2', '#/r/{rid}', '첫 화면 위젯'],
-  // 넓은 본문 5칸 (12/6): 창 1600이면 본문이 964px 이상이라 소개 · 할 일 / 주제 · 확인 항목 / 노트. 주제 위젯 목록 보기는 4칸에서
+  // 넓은 본문 5칸 (12/6): 창 1600이면 본문이 964px 이상이라 소개 · 할 일 / 주제 · 확인할 것 / 노트. 주제 위젯 목록 보기는 4칸에서
   ['project-wide', '#/r/{rid}', '첫 화면 위젯'],
   ['project-topics-list', '#/r/{rid}', '주제 목록'],
   // 주제 화면 (10/5 시안 3단계): 노트 카드 격자, 주제 고치기 창, 주제 없는 노트("노트들")
@@ -353,7 +353,7 @@ export const DEFAULT_SCREENS = [
   ['docs-standards', '#/docs/standards', '글 상자'],
   ['docs-notes', '#/docs/notes', '달'],
   ['docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트가 읽을 것'],
-  ['docs-spec-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 항목'],
+  ['docs-spec-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인할 것'],
   // 완료의 확인 (명세 133 PR 2c): 「아님」의 이유를 적는 칸, 완료한 명세를 다시 여는 조건
   ['docs-spec-no', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '아님 이유', '[data-ui="아님"]'],
   ['docs-spec-reopen', '#/docs/doc/.agents%2Fspecs%2Farchive%2F9-first-list.md', '다시 열 조건', '[data-ui="다시 열기"]'],
@@ -377,7 +377,7 @@ export const DEFAULT_SCREENS = [
   ['docs-area', '#/docs/area/%EB%85%B8%ED%8A%B8?tab=specs', '영역의 명세', '[data-ui="왼쪽 사이드바 갈래"] .side-head-views [role="tab"]:nth-child(1)'],
   ['dark-docs-specs', '#/docs/specs', '명세 상자'],
   // 다른 에이전트가 「확인 못 함」으로 답한 조건 (명세 137)
-  ['docs-check-unsure', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 못 함', '[data-ui="확인 항목"] button'],
+  ['docs-check-unsure', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 못 함', '[data-ui="확인할 것"] button'],
   // 고친 것이 있는 목록은 새로 받아야 해서 다시 연다 (shots.mjs). 바로 뒤의 docs-offline도 다시 열어 목록을 되돌린다
   ['docs-words-done', '#/docs/doc/AGENTS.md', '바뀌는 곳', '[data-ui="고친 글 보기"]'],
   ['docs-home-stuck', '#/docs', '막힌 PR'],
@@ -748,7 +748,7 @@ export const PHONE_SCREENS = [
   ['phone-docs-entry', '#/settings/update', '앱 문서 열기'],
   ['phone-docs', '#/settings/update', '승인할 글', '[data-ui="앱 문서 열기"]'],
   ['phone-docs-status', '#/docs/status', '개발 현황 갈래'],
-  ['phone-docs-check-unsure', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 못 함', '[data-ui="확인 항목"] button'],
+  ['phone-docs-check-unsure', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 못 함', '[data-ui="확인할 것"] button'],
   ['phone-docs-entrust-start', '#/docs/status', '끝나는 때'],
   ['phone-docs-entrust-report', '#/docs/status', '맡긴 명세의 보고'],
   ['phone-docs-todo', '#/docs/todo/21', '할 일 글'],
