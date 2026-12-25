@@ -1,7 +1,7 @@
 // 승인한 명세의 진행과 판단 (명세 133 C16 · C50)
 import { describe, expect, it } from 'vitest'
 import { approvalMarks, linkSpecPrs, prUnits, specLines, specPrs, type SpecPr } from './spec-doc.mjs'
-import { branchAsks, branchOnly, changeJudgment, progressNow, specJudgments, specProgress, writtenUnits } from './spec-progress.mjs'
+import { branchAsks, branchOnly, changeJudgment, judgedIn, judgedLines, progressNow, readJudged, specJudgments, specProgress, writtenUnits } from './spec-progress.mjs'
 
 const file = '.agents/specs/200-sample.md', other = '.agents/specs/12-x.md'
 const doc = (o: { ask?: string; judge?: string } = {}) => `---
@@ -106,8 +106,8 @@ describe('진행 (C16)', () => {
 describe('판단 (C50)', () => {
   it('무엇이 부딪혔는지 · 판단 · 근거의 링크 · 사용자가 바꾼 말을 읽는다', () => {
     expect(specJudgments(doc({ judge: JUDGE }))).toEqual([
-      { id: 'J1', text: '결정 D1과 부딪힘', decided: '옛 모양을 쓴다.', grounds: [{ name: '결정 기록', to: '../decisions.md' }], changed: [] },
-      { id: 'J2', text: '둘째', decided: null, grounds: [], changed: [] },
+      { id: 'J1', text: '결정 D1과 부딪힘', decided: '옛 모양을 쓴다.', grounds: [{ name: '결정 기록', to: '../decisions.md' }], changed: [], mine: false },
+      { id: 'J2', text: '둘째', decided: null, grounds: [], changed: [], mine: false },
     ])
     expect(specJudgments(doc())).toEqual([])
   })
@@ -120,6 +120,21 @@ describe('판단 (C50)', () => {
     expect(changeJudgment(before, 'J9', '2026-12-26', 'x')).toBeNull()
     expect(changeJudgment(before, 'J1', '2026-12-26', '  ')).toBeNull()
     expect(changeJudgment(before.replace(/\n/g, '\r\n'), 'J1', '2026-12-25', '새 모양을 쓴다')).toBe(one.replace(/\n/g, '\r\n'))
+  })
+  it('「바꿈」은 앱의 PR에 적은 기록과 맞을 때만 사용자의 말이다', () => {
+    const before = doc({ judge: JUDGE }), after = changeJudgment(before, 'J1', '2026-12-25', '새 모양')!, title = '앱 문서: 「200 보기」 고침 (#9)'
+    const mine = (text: string, ...messages: string[]) => specJudgments(text, readJudged(messages)(file)).map((j) => j.mine)
+    const lines = judgedLines(file, judgedIn(before, after))
+    expect(lines).toHaveLength(1)
+    expect(mine(after)).toEqual([false, false])
+    expect(mine(after, `${title}\n\n${lines[0]}`)).toEqual([true, false])
+    // 앱이 연 PR이 아니거나, 사용자의 말이나 판단의 글이 그 뒤 바뀌었으면 세지 않는다
+    expect(mine(after, `남의 PR (#10)\n\n${lines[0]}`)).toEqual([false, false])
+    expect(mine(after.replace('새 모양', '큰 모양'), `${title}\n\n${lines[0]}`)).toEqual([false, false])
+    expect(mine(after.replace('옛 모양을', '큰 모양을'), `${title}\n\n${lines[0]}`)).toEqual([false, false])
+    // 이미 있던 「바꿈」은 이 저장이 적은 것이 아니다
+    expect(judgedIn(after, after.replace('첫 조각', '새 조각'))).toEqual({})
+    expect(judgedIn(after, changeJudgment(after, 'J2', '2026-12-25', '둘째도')!)).toEqual({ J2: { sum: expect.any(String), date: '2026-12-25' } })
   })
   it('에이전트가 낸 글이 「바꿈」을 더하거나 고치면 사용자만 적는 글이 바뀐 것이다', () => {
     const before = doc({ judge: JUDGE })

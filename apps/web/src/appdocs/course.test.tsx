@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { branchAskId, readSpecDoc, specJudgments, specProgress, type SpecPr } from '@rw/core'
+import { branchAskId, judgedIn, readSpecDoc, specJudgments, specProgress, type SpecPr } from '@rw/core'
 import type { AppDocCourse, AppDocFile, AppDocs, SpecClaim, SpecClaims } from '../api'
 import { ABOUT_INDEX } from '../about/pages'
 import { qk } from '../queries'
@@ -23,10 +23,10 @@ const text = (o: { ask?: string } = {}) => `---\narea: [가]\n---\n# 1 명세\n\
 const pr = (number: number, unit: string, state: SpecPr['state']): SpecPr => ({ number, state, title: `${number}번 일`, body: `명세: ${FILE} · PR ${unit}`, claim: FILE, specs: [FILE], files: ['apps/a.ts'], branch: `b${number}`, date: '2026-12-22' })
 const PRS = [pr(11, '1', 'merged'), pr(12, '2', 'open')]
 const Q = { id: 'Q9', text: 'PR 2에서 무엇으로 할까?', answer: null, background: null, options: [] }
-const BRANCH: AppDocCourse['branches'][number] = { source: { id: 'chat:c1', kind: 'chat', name: 'c1', pr: 12, url: 'https://github.com/a/b/pull/12' }, pr: 12, questions: [Q], judgments: [{ id: 'J3', text: '가지에서 부딪힘', decided: '이렇게', grounds: [], changed: [] }] }
+const BRANCH: AppDocCourse['branches'][number] = { source: { id: 'chat:c1', kind: 'chat', name: 'c1', pr: 12, url: 'https://github.com/a/b/pull/12' }, pr: 12, questions: [Q], judgments: [{ id: 'J3', text: '가지에서 부딪힘', decided: '이렇게', grounds: [], changed: [], mine: false }] }
 const listOf = (body = text(), branches: AppDocCourse['branches'] = []): AppDocs => ({
   source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks: [], prs: { at: null, error: null }, drafts: [], todo: { mine: [], asks: [] }, ...CALM,
-  docs: [{ path: FILE, title: { ko: '1 명세' }, summary: null, updated: '2026-12-20', locked: false, spec: readSpecDoc(body, { file: FILE, comparedText: body, prs: PRS }), ...PLAIN, course: { units: specProgress(body, { file: FILE, prs: PRS }), judgments: specJudgments(body), branches } }],
+  docs: [{ path: FILE, title: { ko: '1 명세' }, summary: null, updated: '2026-12-20', locked: false, spec: readSpecDoc(body, { file: FILE, comparedText: body, prs: PRS }), ...PLAIN, course: { units: specProgress(body, { file: FILE, prs: PRS }), judgments: specJudgments(body, judgedIn('', body)), branches } }],
 })
 const claim = (state: string): SpecClaim => ({ spec: FILE, by: 'line', pr: 12, url: 'https://github.com/a/b/pull/12', title: '둘', branch: 'claude/x', draft: true, empty: false, updated: '2026-12-24T00:00:00Z', stalled: false, holder: { kind: 'chat', id: 'c1', title: '맡은 대화', state, live: false } })
 
@@ -91,6 +91,11 @@ describe('에이전트가 정한 것 (C16 · C50)', () => {
     expect(html).toMatch(/data-ui="판단의 근거">[^<]*<span><a[^>]*href="[^"]+"[^>]*>결정 기록/)
     expect(html.match(/근거 글의 링크가 없음/g)).toHaveLength(2)
     expect(html).toMatch(/data-ui="내가 바꾼 판단">[^<]*새 모양으로/)
+  })
+  it('이 앱에서 정한 기록이 없는 「바꿈」은 내가 정한 것으로 보이지 않는다', () => {
+    const list = listOf(), doc = list.docs[0]!, html = view({ ...list, docs: [{ ...doc, course: { ...doc.course!, judgments: specJudgments(text()) } }] })
+    expect(html).not.toContain('내가 다르게 정함')
+    expect(html).toMatch(/data-ui="기록 없는 바꿈">[^<]*기록이 없음[^<]*새 모양으로/)
   })
   it('「다르게 정하기」는 합친 판단에만 있다. 읽기만 하는 앱과 끝난 명세에는 없다', () => {
     const n = (html: string) => (html.match(/data-ui="다르게 정하기"/g) ?? []).length

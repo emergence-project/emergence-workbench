@@ -136,7 +136,7 @@ function comparedPart(text) {
 export const sameCompared = (a, b) => comparedPart(a) === comparedPart(b)
 /** 견준 글의 해시 (cyrb53). 글이 바뀌었는지만 본다: 이 파일은 아무것도 import하지 않아 암호 해시를 쓰지 않는다 */
 export const comparedSum = (text) => sumOf(comparedPart(text))
-function sumOf(words) {
+export function sumOf(words) {
   let a = 0xdeadbeef, b = 0x41c6ce57
   for (const c of words) { const n = c.codePointAt(0); a = Math.imul(a ^ n, 2654435761); b = Math.imul(b ^ n, 1597334677) }
   a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909)

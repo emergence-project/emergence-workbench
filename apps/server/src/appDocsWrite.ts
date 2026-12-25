@@ -9,7 +9,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {
-  addTodo, answerSpec, answerTodo, approvalMarks, approvalWords, approveDoc, approveIdea, cancelDoc, changedAfterApproval, compareDoc, comparedSum, doneTodo, hasChange, mergeDoc, newPrivate, oneLineWords,
+  addTodo, answerSpec, answerTodo, approvalMarks, approvalWords, approveDoc, approveIdea, cancelDoc, changedAfterApproval, compareDoc, comparedSum, doneTodo, hasChange, judgedIn, mergeDoc, newPrivate, oneLineWords,
   readTodo, reviewSpec, sameCompared, sameSpec, savedByUser, TODO_FILE, withBody, type ConditionPick, type Reviewed,
 } from '@rw/core'
 import { APP_RID } from '@rw/core/contract/agentChats'
@@ -214,6 +214,8 @@ export function appDocsWriter(d: WriteDeps) {
     const diff = diffOf(cur.text, r.text).slice(0, 6000), own = r.sections.length > 0 && approvedAsIs(spec)
     return put(cur, r.text, {
       did, line: `${today()} ${did === 'front' ? '속성을 고침' : '글을 직접 고침'}${r.sections.length ? ` (${own ? '승인한 칸' : '바뀐 칸, 승인은 따로 받음'}: ${r.sections.join(' · ')})` : ''}`, permit: `${today()} 사용자가 앱에서 직접 고쳐 저장함`, ...(own && { saved: [cur.path] }),
+      // 「다르게 정하기」도 완료의 확인처럼 앱의 PR로만 간다: 맡은 대화가 옮겨 적으면 사용자가 적었는지 알 수 없다
+      ...(Object.keys(judgedIn(cur.text, r.text)).length > 0 && { pressed: {} }),
       ...(spec?.kind === 'spec' && { notes: [{ open: false, text: editedText(cur.path, diff) }] }),
     })
   }

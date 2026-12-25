@@ -70,7 +70,7 @@ function Unit({ r, repo }: { r: ProgressNow; repo: string | undefined }) {
 
 /** 판단 하나: 무엇이 부딪혔나 · 판단 · 근거 글. file이 있으면 「다르게 정하기」로 바꾼다. 맡은 브랜치의 것은 합친 뒤에 바꾼다 */
 function Judged({ model, path, j, source, file, chat, onCompare }: { model: DocsModel; path: string; j: SpecJudgment; source: AppDocSource | undefined; file: CourseFile | null; chat: boolean; onCompare(c: Compare): void }) {
-  const [on, setOn] = useState(false), [words, setWords] = useState(''), { busy, write } = useSend(), mine = j.changed.at(-1)
+  const [on, setOn] = useState(false), [words, setWords] = useState(''), { busy, write } = useSend(), last = j.changed.at(-1)
   const send = async () => {
     if (!file?.text || !file.hash || !words.trim() || busy) return
     const next = changeJudgment(file.text, j.id, isoDay(new Date()), words)
@@ -84,7 +84,9 @@ function Judged({ model, path, j, source, file, chat, onCompare }: { model: Docs
     <div className="info-row ad-judged"><span className="now-text">
       <span className="ad-line-title">{j.text}</span>
       <span className="ad-line-sub">{t('판단', 'Decision')}: {j.decided ?? t('적히지 않음', 'Not written')}</span>
-      {mine && <span className="ad-mine" data-ui="내가 바꾼 판단">{t('내가 다르게 정함', 'You decided differently')} ({monthDay(mine.on)}): {mine.words}</span>}
+      {last && (j.mine
+        ? <span className="ad-mine" data-ui="내가 바꾼 판단">{t('내가 다르게 정함', 'You decided differently')} ({monthDay(last.on)}): {last.words}</span>
+        : <span className="ad-line-sub" data-ui="기록 없는 바꿈">{t('글에 「바꿈」이 적혀 있지만 이 앱에서 정한 기록이 없음', 'The doc says "바꿈", but there is no record that you decided this in the app')} ({monthDay(last.on)}): {last.words}</span>)}
       <span className="ad-line-sub" data-ui="판단의 근거">{t('근거', 'Grounds')}: {j.grounds.length ? j.grounds.map((g, i) => <span key={g.to}>{i > 0 && ' · '}<Ground model={model} path={path} g={g} /></span>) : t('근거 글의 링크가 없음', 'No link to a doc')}</span>
       {source && <span className="ad-line-sub">{t('아직 합치지 않은 판단', 'Not merged yet')} · {source.kind === 'chat' ? <TextButton onClick={() => go({ page: 'agent', id: source.name })}>{t('대화에서 말하기 ›', 'Say it in the conversation ›')}</TextButton> : sourceName(source)}</span>}
     </span>{file && !on && <Button sm data-ui="다르게 정하기" onClick={() => setOn(true)}>{t('다르게 정하기', 'Decide differently')}</Button>}</div>

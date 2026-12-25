@@ -63,7 +63,7 @@ code:
   - 「진행」은 단위(PR)마다 기다림 · 구현 중 · 내 답을 기다림 · 합침을 보이고, 제목 옆에 `1/6`처럼 합친 수를 적습니다. 수는 PR에서 세고 글에 적지 않습니다. 명세 목록과 문서 홈에는 보이지 않습니다.
   - 합친 PR이 단위를 적지 않았으면 어느 단위인지 짐작하지 않고 그렇다고 알립니다.
   - 명세가 다른 글과 부딪히면 에이전트가 앱 문서를 근거로 정하고 그 명세의 「판단」 칸에 적습니다. 화면은 「에이전트가 정한 것」으로 부딪힌 것 · 판단 · 근거 글의 링크를 보입니다. 링크가 없으면 없다고 적습니다.
-  - 「다르게 정하기」로 바꾸면 사용자의 말이 그 판단 아래에 적히고, 맡은 대화가 한 번 받습니다. 맡은 앱 안 대화가 없으면 알림은 가지 않습니다. 아직 합치지 않은 판단은 그 대화에서 말합니다.
+  - 「다르게 정하기」로 바꾸면 사용자의 말이 그 판단 아래에 적히고, 맡은 대화가 한 번 받습니다. 맡은 앱 안 대화가 없으면 알림은 가지 않습니다. 아직 합치지 않은 판단은 그 대화에서 말합니다. 화면에서 정한 기록이 없는 「바꿈」 줄은 사용자의 말로 보이지 않고 기록이 없다고 적습니다.
   - 에이전트가 정하지 못한 것은 「정할 것」으로 제목 바로 아래에 보입니다. 맡은 대화가 아직 합치지 않은 물음도 문서 홈과 개발 현황에 한 번 보입니다.
 - **고치기**는 글 머리의 연필로 합니다. 글마다 길이 셋 가운데 하나이고, 정보의 「내가 고칠 때」에 보입니다.
   - 직접: 목표와 결정 기록입니다. 노트와 같은 편집기가 읽던 자리에서 열립니다.
@@ -170,7 +170,7 @@ code:
   - Progress shows each unit (pull request) as waiting, in progress, waiting for your answer or merged, with the merged count beside the heading, such as `1/6`. The count comes from pull requests and is not written in the document. The spec list and Docs home do not show it.
   - When a merged pull request does not name its unit, the app does not guess and says so.
   - When a spec conflicts with another document, an agent decides from the app documents and writes it in the 판단 section of that spec. The screen shows what conflicted, the decision and links to the documents it rests on under Decided by agents. A missing link is shown as missing.
-  - Decide differently writes the user's words under that decision, and the conversation in charge gets them once. With no conversation in the app in charge, no one is told. A decision that is not merged yet is changed in its conversation.
+  - Decide differently writes the user's words under that decision, and the conversation in charge gets them once. With no conversation in the app in charge, no one is told. A decision that is not merged yet is changed in its conversation. A 바꿈 line with no record from this screen is not shown as the user's words; the screen says there is no record.
   - What agents could not decide shows as To decide right under the title. A question a conversation has not merged yet also shows once on Docs home and in Development status.
 - **Editing** starts from the pencil in the document header. Each document has one of three ways, shown in the info panel.
   - Direct: goals and decisions. The same editor as notes opens where the user was reading.

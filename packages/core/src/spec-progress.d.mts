@@ -1,5 +1,5 @@
 /** spec-progress.mjs의 타입. 설명은 그 파일에 있다 */
-import type { SpecDoc, SpecPr, SpecQuestion } from './spec-doc.mjs'
+import type { Pressed, SpecDoc, SpecPr, SpecQuestion } from './spec-doc.mjs'
 
 export interface ProgressRow {
   /** 단위 (「2b」). PR에 적지 않았으면 비어 있다 */
@@ -21,13 +21,21 @@ export interface SpecJudgment {
   decided: string | null
   /** 근거 글의 링크 (명세 파일에서 본 상대 경로나 주소) */
   grounds: { name: string; to: string }[]
-  /** 사용자가 다르게 정한 말. 마지막 것이 지금의 판단이다 */
+  /** 다르게 정한 말. 마지막 것이 지금의 판단이다 */
   changed: { on: string; words: string }[]
+  /** 마지막 말이 앱에서 사용자가 적은 기록과 맞다. 아니면 누가 적었는지 모른다 */
+  mine: boolean
 }
 export function writtenUnits(text: string): { id: string; name: string | null; /** 그 줄에 적힌 PR */ prs: number[] }[]
 export function specProgress(text: string, o: { file: string; prs: readonly SpecPr[]; approvedOn?: string | null; left?: boolean }): ProgressRow[]
 export function progressNow(rows: readonly ProgressRow[], o: { waiting: ReadonlySet<number | null>; asks: readonly { text: string; pr: number | null }[] }): ProgressNow[]
-export function specJudgments(text: string): SpecJudgment[]
+/** 사용자가 앱에서 적은 바꿈: 판단의 번호 → 해시와 날짜 */
+export type JudgedOn = Readonly<Record<string, Pressed>>
+export function specJudgments(text: string, judged?: JudgedOn): SpecJudgment[]
+export function judgedIn(before: string, after: string): JudgedOn
+export function judgedLines(file: string, judged: JudgedOn): string[]
+export const JUDGED_GREP: string
+export function readJudged(messages: readonly string[]): (file: string) => JudgedOn
 export function changeJudgment(text: string, id: string, day: string, words: string): string | null
 export function branchOnly(branchText: string, baseText: string, mainText: string): { questions: SpecQuestion[]; judgments: SpecJudgment[] }
 export function branchAskId(file: string, from: string, id: string | null): string

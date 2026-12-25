@@ -99,6 +99,7 @@ export function approvalMarks(text: string): string
 export function approvedParts(text: string): string[]
 export function specCompare(text: string): { date: string; commit: string; /** 견준 글의 해시 (comparedSum). 옛 줄에는 없다 */ sum: string | null; ok: boolean; text: string } | null
 export function comparedSum(text: string): string
+export function sumOf(words: string): string
 export function sameCompared(a: string, b: string): boolean
 export function unfenced(body: string): string[]
 export function firstHeading(body: string): string | null

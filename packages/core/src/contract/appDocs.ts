@@ -12,7 +12,7 @@ const Words = z.object({ ko: z.string(), en: z.string().optional() }).strict()
 
 const Question = z.object({ id: nullable, text: z.string(), answer: nullable, background: nullable, options: z.array(z.object({ name: z.string(), text: nullable }).strict()) }).strict()
 const Judgment: z.ZodType<SpecJudgment> = z.object({
-  id: z.string(), text: z.string(), decided: nullable, grounds: z.array(z.object({ name: z.string(), to: z.string() }).strict()), changed: z.array(z.object({ on: z.string(), words: z.string() }).strict()),
+  id: z.string(), text: z.string(), decided: nullable, grounds: z.array(z.object({ name: z.string(), to: z.string() }).strict()), changed: z.array(z.object({ on: z.string(), words: z.string() }).strict()), mine: z.boolean(),
 }).strict()
 
 /** 명세 · 목표 한 장에서 읽은 것 (core spec-doc.mjs의 SpecDoc) */

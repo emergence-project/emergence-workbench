@@ -2,7 +2,7 @@
  * 승인한 명세가 구현까지 가는 동안의 것을 읽는 함수 (명세 133 PR 7): 「진행」의 줄, 「판단」 칸, 맡은 브랜치에만 있는 물음과 판단.
  * spec-doc.mjs와 같이 글과 PR 목록만 받는다. 수는 여기서 세고 글에 적지 않는다. 글의 꼴은 .agents/specs/README.md에 있다. 타입은 spec-progress.d.mts.
  */
-import { prUnits, questionLines, specFrontMatter, specPrs, specSection, unfenced, unitLine } from './spec-doc.mjs'
+import { DOC_PR, prUnits, questionLines, specFrontMatter, specPrs, specSection, sumOf, unfenced, unitLine } from './spec-doc.mjs'
 
 const NAME_MAX = 80
 const plain = (s) => s.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*/g, '').replace(/`([^`]*)`/g, '$1').replace(/\s+/g, ' ').trim()
@@ -63,19 +63,44 @@ export function progressNow(rows, { waiting, asks }) {
 
 // ---------- 판단 ----------
 const JUDGE = /^[-*][ \t]+(?:\*\*)?(J\d+)\.(?:\*\*)?[ \t]*(.*)$/
-/** 「판단」 칸: 번호 줄(`- J1. 무엇이 부딪혔나`)과 그 아래의 `판단:` · `근거:` · `바꿈:`. 바꿈은 사용자가 다르게 정한 말이고 마지막 것이 지금의 판단이다 */
-export function specJudgments(text) {
+/** 「판단」 칸: 번호 줄(`- J1. 무엇이 부딪혔나`)과 그 아래의 `판단:` · `근거:` · `바꿈:`. 바꿈은 사용자가 다르게 정한 말이고 마지막 것이 지금의 판단이다.
+ * judged = 이 글에서 사용자가 앱으로 적은 바꿈 (readJudged · judgedIn). mine = 마지막 바꿈이 그것과 맞다: 에이전트도 그 줄을 적을 수 있어, 맞지 않으면 사용자의 말로 보이지 않는다 */
+export function specJudgments(text, judged = {}) {
   const out = []
   for (const l of (specSection(specFrontMatter(text).body, '판단') ?? '').split('\n')) {
     const item = JUDGE.exec(l)
-    if (item) { out.push({ id: item[1], text: plain(item[2]), decided: null, grounds: [], changed: [] }); continue }
+    if (item) { out.push({ id: item[1], text: plain(item[2]), decided: null, grounds: [], changed: [], mine: false }); continue }
     const sub = /^\s+(?:[-*][ \t]+)?(판단|근거|바꿈):[ \t]*(.*)$/.exec(l), j = out.at(-1), v = sub?.[2].trim()
     if (!j || !v) continue
     if (sub[1] === '판단') j.decided = plain(v)
     else if (sub[1] === '근거') j.grounds.push(...[...v.matchAll(/\[([^\]]+)\]\(([^)\s]+)\)/g)].map((m) => ({ name: plain(m[1]), to: m[2] })))
     else { const c = /^(\d{4}-\d{2}-\d{2})[ \t]*·[ \t]*(.+)$/.exec(v); if (c) j.changed.push({ on: c[1], words: c[2] }) }
   }
+  for (const j of out) { const now = judgedOf(j), p = judged[j.id]; j.mine = !!now && p?.sum === now.sum && p.date === now.date }
   return out
+}
+/** 마지막 바꿈의 날짜와, 판단과 그 말의 해시 */
+const judgedOf = (j) => { const last = j.changed.at(-1); return last ? { sum: sumOf([j.id, j.text, j.decided ?? '', last.words].join('\n')), date: last.on } : null }
+/** before → after로 새로 적힌 바꿈 (판단의 번호 → 해시와 날짜). 앱이 사용자의 저장에서만 부른다. 이미 있던 바꿈은 누가 적었는지 모르므로 넣지 않는다 */
+export function judgedIn(before, after) {
+  const had = specJudgments(before)
+  return Object.fromEntries(specJudgments(after).flatMap((j) => {
+    const now = judgedOf(j), last = j.changed.at(-1)
+    return now && !had.some((o) => o.id === j.id && o.changed.some((c) => c.on === last.on && c.words === last.words)) ? [[j.id, now]] : []
+  }))
+}
+/** 앱이 여는 PR의 설명에 적는 줄. 누른 「확인함」의 줄(spec-doc.mjs pressedLine)과 같은 방식이다 */
+export const judgedLines = (file, judged) => Object.entries(judged).map(([id, p]) => `사용자가 바꾼 판단: \`${file}\` · ${id} · \`${p.sum}\` · ${p.date}`)
+/** git log에서 그 줄이 있는 커밋을 찾는 말 (PRESSED_GREP에 더한다) */
+export const JUDGED_GREP = '--grep=사용자가 바꾼 판단: `'
+/** 커밋의 글들(옛것부터)에서 읽은 바꿈. 앱이 연 PR의 커밋만 본다 */
+export function readJudged(messages) {
+  const out = new Map()
+  for (const l of messages.filter((m) => m.trimStart().startsWith(DOC_PR)).flatMap((m) => m.split(/\r?\n/))) {
+    const x = /^사용자가 바꾼 판단: `([^`]+)` · (J\d+) · `([0-9a-f]{14})` · (\d{4}-\d{2}-\d{2})$/.exec(l.trim())
+    if (x) out.set(x[1].replace('/archive/', '/'), { ...out.get(x[1].replace('/archive/', '/')), [x[2]]: { sum: x[3], date: x[4] } })
+  }
+  return (file) => out.get(file.replace('/archive/', '/')) ?? {}
 }
 
 /** 「다르게 정하기」: 그 판단 아래에 사용자의 말을 한 줄 적은 글. 앞의 판단과 앞의 말은 남긴다. 그 번호가 없거나 둘이면 null, 마지막 말과 같으면 받은 글 그대로 */

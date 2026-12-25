@@ -54,14 +54,14 @@ describe('진행 (C16)', () => {
 
 describe('맡은 브랜치에만 있는 물음과 판단', () => {
   /** 앱 대화 하나가 명세를 맡고 있다. 사용자가 그 대화의 작업 폴더에 적힌 물음에 답한다 */
-  function held(branchText: string) {
-    f = fixture({ [SPEC]: text({ ask: Q1 }), [TODO]: '# 할 일\n' })
+  function held(branchText: string, files: string[] = [], main = text({ ask: Q1 })) {
+    f = fixture({ [SPEC]: main, [TODO]: '# 할 일\n' })
     const id = '20261225-1a2b3c4d', dir = path.join(f.base, id), calls: string[][] = [], sent: string[] = [], clock = { at: 0 }
     f.g(f.tmp, 'clone', '-q', f.origin, dir)
     f.put(dir, SPEC, branchText)
     let writer: AppDocsWriter | undefined
     const pending: PendingDocs = { text: (p, x, from) => writer?.pending.text(p, x, from) ?? x, saved: (p, from) => writer?.pending.saved(p, from) ?? null, marks: (p) => writer?.pending.marks(p) ?? { pressed: {}, opened: null }, writes: () => writer?.pending.writes() ?? [], checks: () => [] }
-    const docs = appDocsReader({ root: f.root, admin: true, chats: f.base, pending, now: () => clock.at, gh: ghOf(() => [{ n: 21, branch: 'claude/app-1a2b3c4d', body: `명세: ${SPEC} · PR 1` }], calls) })
+    const docs = appDocsReader({ root: f.root, admin: true, chats: f.base, pending, now: () => clock.at, gh: ghOf(() => [{ n: 21, branch: 'claude/app-1a2b3c4d', files, body: `명세: ${SPEC} · PR 1` }], calls) })
     const claim: SpecClaim = { ...f.claim({ id, pr: 21 }) }
     writer = appDocsWriter({
       docs, work: f.work, configDir: f.config, now: () => new Date(`${DAY}T12:00:00`), online: async () => true, refresh: async () => undefined,
@@ -93,6 +93,16 @@ describe('맡은 브랜치에만 있는 물음과 판단', () => {
     expect((await questions(h.docs)).status.questions).toEqual([])
     expect(h.sent).toHaveLength(1)
   })
+  it('맡은 대화의 PR이 그 명세를 고치고 있어도 「다르게 정하기」는 앱의 PR로 가고 대화에는 알리기만 한다. 브랜치의 「바꿈」은 사용자의 말이 아니다', async () => {
+    const other = `${JUDGE}\n- J2. 새로 부딪힘\n  - 판단: 그대로\n  - 바꿈: ${DAY} · 에이전트가 적은 말`, h = held(text({ judge: other }), [SPEC], text({ judge: JUDGE }))
+    expect((await course(h.docs)).branches[0]!.judgments).toMatchObject([{ id: 'J2', mine: false }])
+    const now = (await h.docs.file(SPEC))!
+    const r = await h.writer.do({ op: 'save', path: SPEC, hash: now.hash!, body: splitFront(changeJudgment(now.text!, 'J1', DAY, '새 모양을 쓴다')!).body })
+    expect(r.write!.state).not.toBe('told')
+    await settle(h.writer)
+    expect(f.st.prs[0]!.body).toMatch(new RegExp(`^사용자가 바꾼 판단: \`${SPEC}\` · J1 · \`[0-9a-f]{14}\` · ${DAY}$`, 'm'))
+    expect(h.sent).toHaveLength(1)
+  })
   it('할 일이 없을 때 GitHub를 되풀이해 읽지 않는다', async () => {
     const h = held(text({ ask: `${Q1}\n${Q2}` }))
     for (let i = 0; i < 5; i++) await course(h.docs)
@@ -118,7 +128,7 @@ describe('「다르게 정하기」 (C50)', () => {
     f.claims.push(f.claim({ id: 'holder', pr: 41 }))
     const a = f.start()
     await press(a.docs, a.writer, '새 모양을 쓴다')
-    expect((await course(a.docs)).judgments[0]!.changed).toEqual([{ on: DAY, words: '새 모양을 쓴다' }])
+    expect((await course(a.docs)).judgments[0]).toMatchObject({ changed: [{ on: DAY, words: '새 모양을 쓴다' }], mine: true })
     for (let i = 0; i < 4; i++) await settle(a.writer)
     expect(f.onMain(SPEC)).toBe(text({ judge: `${JUDGE}\n  - 바꿈: ${DAY} · 새 모양을 쓴다` }))
     const b = f.start()
@@ -126,6 +136,12 @@ describe('「다르게 정하기」 (C50)', () => {
     expect(f.sent.map((x) => x.id)).toEqual(['holder'])
     expect(f.sent[0]!.text).toContain(`+   - 바꿈: ${DAY} · 새 모양을 쓴다`)
     expect((await b.docs.list()).docs.find((d) => d.path === SPEC)!.spec).toMatchObject({ approved: true, changedSections: [] })
+    expect((await course(b.docs)).judgments[0]!.mine).toBe(true)
+  })
+  it('에이전트가 글에 적어 합친 「바꿈」은 사용자의 말로 세지 않는다', async () => {
+    f = fixture({ [SPEC]: text({ judge: JUDGE }) })
+    f.mainChanged(SPEC, text({ judge: `${JUDGE}\n  - 바꿈: ${DAY} · 지어낸 말` })); f.g(f.root, 'fetch', '-q', 'origin')
+    expect((await course(f.start().docs)).judgments[0]).toMatchObject({ changed: [{ words: '지어낸 말' }], mine: false })
   })
   it('화면을 연 뒤 글이 바뀌었으면 적지 않는다: 같은 단추를 두 번 눌러도 한 줄이다', async () => {
     f = fixture({ [SPEC]: text({ judge: JUDGE }) })

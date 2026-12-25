@@ -3,7 +3,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { docHunks, docWay, isRecord, mergeDoc, oneLineWords, pressedLine, privateIn, readTodo, replayMarks, setFront, withoutMarks, type SpecDoc } from '@rw/core'
+import { docHunks, docWay, isRecord, judgedIn, judgedLines, mergeDoc, oneLineWords, pressedLine, privateIn, readTodo, replayMarks, setFront, withoutMarks, type SpecDoc } from '@rw/core'
 import type { Chat, NewChatBody } from '@rw/core/contract/agentChats'
 import type { AppDocWrite, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { SpecClaims } from '@rw/core/contract/appSpecs'
@@ -230,6 +230,7 @@ export const bodyOf = (j: Job): string => {
     ...j.lines.map((l) => `- ${l}`), ...files.map((f) => `- 바꾼 글: \`${f}\``), ...(j.opened ? [`- 옮긴 자리: \`${j.opened}\``] : []), '',
     ...recordsOf(j),
     ...(j.permits.length ? [`허락: ${j.permits.join(' · ')}`] : []),
+    ...Object.entries(j.files).flatMap(([p, f]) => judgedLines(p, judgedIn(f.before, f.after))),
     ...(about ? [] : ['소개: 그대로 — 앱 문서의 글만 고쳐 앱의 동작은 바뀌지 않음']),
     ...(risky.length ? [`High-risk area: ${risky.join(', ')}`] : []),
     'Not done: 독립 검토를 받지 않음',
