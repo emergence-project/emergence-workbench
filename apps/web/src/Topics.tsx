@@ -15,6 +15,7 @@ import { openPart } from './Manuscript'
 import { partNumber } from './partNumber'
 import { NOTE_KIND_LABEL } from './NewNote'
 import { Card, CardActions } from './parts/Card'
+import { Clamp } from './parts/Clamp'
 import { Icon } from './icons'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { go } from './router'
@@ -179,10 +180,11 @@ export function TopicPage({ rid, rapi, tid, notes, manuscripts, project, pc, ver
         </span>
       </div>
       {desc.length > 0 ? (
-        <div className="ts-desc" data-ui="주제 설명">
+        // 여섯 줄을 넘으면 접는다: 긴 설명이 노트 카드를 밀어내지 않게 (12/25 피드백 19:01). 주제를 옮기면 다시 접힌다(key)
+        <div className="ts-desc" data-ui="주제 설명"><Clamp key={t.id} lines={6} ui="설명 더 보기">
           {desc.filter((l) => !l.bullet).map((l, i) => <p key={`p${i}`}><MathText text={l.text} macros={macros} /></p>)}
           {desc.some((l) => l.bullet) && <ul>{desc.filter((l) => l.bullet).map((l, i) => <li key={i}><MathText text={l.text} macros={macros} /></li>)}</ul>}
-        </div>
+        </Clamp></div>
       ) : <p className="ts-desc muted">{tr('설명이 없습니다. 연필을 눌러 적습니다.', 'No description. Click the pencil to write one.')}</p>}
     </header>}
 

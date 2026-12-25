@@ -154,7 +154,7 @@ export function ProjectEditDialog({ rapi, summary, listed, all, pc, last, draft,
           <input ref={nameInput} className="td-in" value={title} aria-label={t('프로젝트 이름', 'Project name')} data-ui="프로젝트 이름" onChange={(e) => setTitle(e.target.value)} />
         </label>
         <label className="td-f grow">
-          <span className="td-lab"><span>{t('설명', 'Description')}</span><span className={`td-n${counts.description > PROJECT_DESCRIPTION_MAX ? ' over' : ''}`}>{counts.description} / {PROJECT_DESCRIPTION_MAX}</span></span>
+          <span className="td-lab"><span>{t('설명', 'Description')}</span><span className={`td-n${counts.description > PROJECT_DESCRIPTION_MAX ? ' over' : ''}`}>{counts.description.toLocaleString('en')} / {PROJECT_DESCRIPTION_MAX.toLocaleString('en')}</span></span>
           {/* The @ · [[ menu is ListArea's own (RefMenu.tsx). A second menu drawn here would open beside it and lose the keys to it */}
           <div className="note-link-area"><ListArea grow rid={listed.id} className="td-in td-ta" rows={4} value={question} aria-label={t('설명', 'Description')} data-ui="프로젝트 설명" placeholder={t('이 프로젝트의 목표 · 범위 · 지금 단계. ‘- ’로 목록, $…$로 수식, @로 노트 링크. 홈 카드에는 한 줄로 보입니다.', 'The goal, scope and current stage of this project. ‘- ’ for a list, $…$ for math, @ for a note link. The home card shows one line.')}
             onText={setQuestion} /></div>

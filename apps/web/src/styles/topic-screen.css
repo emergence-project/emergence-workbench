@@ -11,6 +11,8 @@
 .ts-desc { font-size: var(--fs-md); color: var(--text-2); line-height: 1.6; }
 .ts-desc p { margin: 0; }
 .ts-desc ul { margin: 2px 0 0; padding-left: 1.3em; }
+/* 이 글의 줄 높이(1.6)와 목록 앞 2px에 맞춘 여섯 줄: 꼭 여섯 줄인 설명은 접지 않는다 */
+.ts-desc .clamp:not(.open) { max-height: calc(var(--clamp-lines) * 1.6em + 2px); }
 .ts-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--text-3); }
 .ts-bar .sp { flex: 1; }
 .ts-sum, .ts-sort { display: inline-flex; align-items: center; gap: var(--sp-2); flex: none; }
