@@ -97,7 +97,7 @@ function DocPane({ src, format, numbered, title, busy = false }: { src: string |
     try { return { html: docPreviewHtml(src, { title, numbered, options: { macros, ...(!numbered && { assetUrl: conceptsApi.assetUrl }) } }) } } catch { return { text: docPreviewText(src, { format: 'md', title }) } }
   }, [src, format, numbered, title, macros])
   if (shown.html === undefined) return <TextPane math text={shown.text} busy={busy} />
-  return <div className="doc-pv doc" aria-hidden inert><div className="doc-pv-sheet ob-md" dangerouslySetInnerHTML={{ __html: shown.html }} /></div>
+  return <div className="doc-pv doc" aria-hidden inert data-toc-off><div className="doc-pv-sheet ob-md" dangerouslySetInnerHTML={{ __html: shown.html }} /></div>
 }
 
 /** 읽은 원문 앞부분 (key → 원문). 오래된 것부터 버린다 */
