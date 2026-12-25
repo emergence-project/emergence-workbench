@@ -17,7 +17,7 @@ const Judgment: z.ZodType<SpecJudgment> = z.object({
 
 /** 명세 · 목표 한 장에서 읽은 것 (core spec-doc.mjs의 SpecDoc) */
 export const AppDocSpec: z.ZodType<SpecDoc> = z.object({
-  file: z.string(), kind: z.enum(['spec', 'goal']), archived: z.boolean(), number: z.number().int().nullable(),
+  file: z.string(), unread: z.literal(true).optional(), kind: z.enum(['spec', 'goal']), archived: z.boolean(), number: z.number().int().nullable(),
   title: z.string(), short: nullable, area: z.array(z.string()), goal: nullable, summary: nullable,
   state: z.enum(SPEC_STATES).nullable(), design: z.boolean(),
   approved: z.boolean(), approvedOn: nullable, changedSections: z.array(z.string()), gaps: z.array(z.string()), asks: z.boolean(),
@@ -29,7 +29,7 @@ export const AppDocSpec: z.ZodType<SpecDoc> = z.object({
       id: z.string(), text: z.string(), methods: z.array(z.enum(['시험', '그림', '사용자 확인'])), checked: z.boolean(), evidence: nullable,
       review: z.object({ ok: z.boolean(), text: z.string() }).strict().nullable(), confirmed: nullable, claimed: nullable, rejected: nullable,
       how: z.object({ text: z.string(), to: nullable, draft: z.boolean() }).strict().nullable(), sum: z.string(),
-      user: z.boolean(), built: z.boolean(), reviewed: z.boolean(), done: z.boolean(),
+      user: z.boolean(), built: z.boolean(), reviewed: z.boolean(), done: z.boolean(), held: z.array(z.string()).optional(), gone: z.literal(true).optional(),
     }).strict()),
     total: z.number().int(), done: z.number().int(), unnumbered: z.number().int(), countable: z.boolean(),
   }).strict(),

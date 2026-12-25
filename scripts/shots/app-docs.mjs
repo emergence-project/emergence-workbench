@@ -91,13 +91,13 @@ export function entrustReply({ en = false, screen = '' } = {}) {
   const run = { from, until, merged: [{ ...part(one, 'PR 2', w('나눠 읽기', 'Read in parts')), chat: 'sample-chat', pr: 45, sha: '3f2a9c1d5e', at: '2026-12-24T16:20:00.000Z' }], left: [], judged: [], pauses: [], usage: [{ id: 'default', name: w('기본 계정', 'Default account'), from: 22, to: 61 }] }
   const report = { ...run, to: until, why: w('2개를 남기고 끝남 · 정한 시각이 됨', 'Ended with 2 left · The end time was reached'), read: false,
     left: [{ ...part(one, 'PR 3', w('빈 목록', 'Empty lists')), chat: 'sample-chat', pr: 46, why: w('고위험 파일을 고쳐 합치기는 사용자가 함 · 독립 검토에서 지적 없음', 'It changes high-risk files, so you merge it · the independent review found nothing'), kind: 'merge', at: until }],
-    checked: [{ spec: two, state: 'left', ok: 4, short: [{ id: 'C3', why: w('빈 목록에서 자판이 듣지 않음', 'The keyboard does nothing in an empty list') }], unread: [], user: 1, why: w('2번 고친 뒤에도 못 미침', 'Still short after 2 fixes') }],
+    checked: [{ spec: two, state: 'left', ok: 4, short: [{ id: 'C3', why: w('빈 목록에서 자판이 듣지 않음', 'The keyboard does nothing in an empty list') }], unread: [], unsure: [{ id: 'C5', why: w('실제 휴대폰의 자판이 필요함', 'It needs the keyboard of a real phone') }], user: 2, why: w('2번 고친 뒤에도 못 미침', 'Still short after 2 fixes') }],
     judged: [{ spec: one, id: 'J1', text: w('줄 수를 보일 자리가 명세에 없음', 'The spec does not say where the row count goes'), decided: w('머리줄에 둔다', 'Keep it in the header') }],
     pauses: [{ from: '2026-12-24T17:30:00.000Z', to: '2026-12-24T19:00:00.000Z', why: w('계정의 사용량 한도', 'The usage limit of an account') }] }
   const hold = w('「목록을 나눠 읽게 함」 · PR 3의 PR #46을 직접 합치기를 기다립니다', '"Read lists in parts" · PR 3 waits for you to merge pull request #46')
   if (screen.includes('-entrust-wait')) return { json: { list: [{ ...list[0], state: 'stop', turn: 'merge', next: null, why: w('PR 3의 PR #46을 직접 합치기를 기다립니다', 'PR 3 waits for you to merge pull request #46'), open: [list[0].open[1]], left: 1 }, { ...list[1], state: 'stop', turn: 'merge' }], run: { from, merged: run.merged, left: report.left, checked: [], judged: [], pauses: [{ from: until, why: hold }], usage: run.usage, now: null, hold }, report: null } }
   // 조각을 모두 합친 뒤 완료 조건을 확인하는 중
-  if (screen.includes('-entrust-check')) { const why = w('다른 에이전트가 완료 조건을 확인하는 중입니다', 'Another agent is checking the conditions'), hold = w(`「목록을 나눠 읽게 함」 · ${why}`, `"Read lists in parts" · ${why}`); return { json: { list: [{ ...list[0], state: 'wait', next: null, why, open: [], left: 0, overlaps: [] }], run: { from, merged: run.merged, left: [], checked: [{ spec: one, state: 'wait', ok: 3, short: [], unread: ['C4', 'C5'], user: 1, why }], judged: [], pauses: [{ from: until, why: hold }], usage: run.usage, now: null, hold }, report: null } } }
+  if (screen.includes('-entrust-check')) { const why = w('다른 에이전트가 완료 조건을 확인하는 중입니다', 'Another agent is checking the conditions'), hold = w(`「목록을 나눠 읽게 함」 · ${why}`, `"Read lists in parts" · ${why}`); return { json: { list: [{ ...list[0], state: 'wait', next: null, why, open: [], left: 0, overlaps: [] }], run: { from, merged: run.merged, left: [], checked: [{ spec: one, state: 'wait', ok: 3, short: [], unread: ['C4', 'C5'], unsure: [], user: 1, why }], judged: [], pauses: [{ from: until, why: hold }], usage: run.usage, now: null, hold }, report: null } } }
   return { json: screen.includes('-report') ? { list, run: null, report } : screen.includes('-run') ? { list, run: { ...run, checked: [], now: { ...part(one, 'PR 3', w('빈 목록', 'Empty lists')), chat: 'sample-chat', pr: 46 }, hold: null }, report: null } : { list: screen.includes('-entrust') ? list : [], run: null, report: null } }
 }
 
@@ -118,6 +118,8 @@ function writesOf(screen, files, en) {
 /** /api/app-docs*의 답. admin이 거짓이면 관리자 앱이 아닌 앱처럼 소개만 준다 */
 export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}) {
   const { files, prs, branches } = sample(en), paths = Object.keys(files)
+  // 다른 에이전트가 「확인 못 함」으로 답해 확인 항목에 온 조건 (명세 137)
+  if (screen.includes('-check-unsure')) { const p = '.agents/specs/11-empty-states.md'; files[p] = files[p].replace(/- 확인: 2026-12-20 · 맞음/, () => `- 확인: 2026-12-24 · 확인 못 함 · ${en ? 'It needs a look at the screens on a real phone' : '실제 휴대폰에서 화면을 눈으로 봐야 함'} · 앱이 연 확인 대화\n  - 해 보기 (초안): ${en ? 'Open an empty list on the phone. The next step fits in the screen' : '휴대폰에서 빈 목록을 열면 다음에 할 일이 화면 안에 다 보인다'} · 화면 \`#/library\``) }
   const at = url.pathname.replace(/^\/api\/app-docs\/?/, '')
   if (at === 'tree') return admin ? { json: { commit: 'a'.repeat(40), files: [...paths, ...others].sort() } } : { status: 404, json: { error: 'none' } }
   if (at === 'reach') return { json: { agents: 5, files: 7 } }

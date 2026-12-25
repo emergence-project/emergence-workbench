@@ -375,6 +375,8 @@ export const DEFAULT_SCREENS = [
   ['docs-files', '#/docs/doc/.agents%2Fdecisions.md', '파일 나무', '[data-ui="모든 파일 보기"]'],
   ['docs-area', '#/docs/area/%EB%85%B8%ED%8A%B8?tab=specs', '영역의 명세', '[data-ui="왼쪽 사이드바 갈래"] .side-head-views [role="tab"]:nth-child(1)'],
   ['dark-docs-specs', '#/docs/specs', '명세 상자'],
+  // 다른 에이전트가 「확인 못 함」으로 답한 조건 (명세 137)
+  ['docs-check-unsure', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 못 함', '[data-ui="확인 항목"] button'],
   // 고친 것이 있는 목록은 새로 받아야 해서 다시 연다 (shots.mjs). 바로 뒤의 docs-offline도 다시 열어 목록을 되돌린다
   ['docs-words-done', '#/docs/doc/AGENTS.md', '바뀌는 곳', '[data-ui="고친 글 보기"]'],
   ['docs-home-stuck', '#/docs', '막힌 PR'],
@@ -740,6 +742,7 @@ export const PHONE_SCREENS = [
   ['phone-docs-entry', '#/settings/update', '앱 문서 열기'],
   ['phone-docs', '#/settings/update', '승인할 글', '[data-ui="앱 문서 열기"]'],
   ['phone-docs-status', '#/docs/status', '개발 현황 갈래'],
+  ['phone-docs-check-unsure', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 못 함', '[data-ui="확인 항목"] button'],
   ['phone-docs-entrust-start', '#/docs/status', '끝나는 때'],
   ['phone-docs-entrust-report', '#/docs/status', '맡긴 명세의 보고'],
   ['phone-docs-todo', '#/docs/todo/21', '할 일 글'],

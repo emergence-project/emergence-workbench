@@ -4,7 +4,7 @@
  * - 조건의 글도, 「확인함」도, 「완료」도 여기서 적지 않는다.
  * 순수 함수다: 대화를 열고 멈추는 것은 entrust.ts가 한다
  */
-import type { SpecCondition } from '@rw/core'
+import { unsureOf, type SpecCondition } from '@rw/core'
 import type { AppDoc, AppDocs } from '@rw/core/contract/appDocs'
 import type { EntrustCheck, EntrustUnit } from '@rw/core/contract/entrust'
 import { t } from './i18n.js'
@@ -48,6 +48,7 @@ export function doneOf(doc: AppDoc, run: Ran, f: CheckFacts): Done {
   const age = run.age[doc.path] ?? 0, late = age >= CHECK_LIMITS.check
   // 결과가 main에 닿기 전에 고치기를 맡기면, 새 대화가 그 결과를 읽지 못하고 같은 글을 고쳐 부딪힌다
   if (f.writes.some((w) => w.files.includes(doc.path) && w.state !== 'merged' && w.state !== 'changed')) return late ? left(t('이 명세에 적는 PR이 2시간 넘게 합쳐지지 않음', 'The pull request that writes in this spec was not merged for more than 2 hours')) : wait(t('확인한 결과를 적는 PR이 합쳐지기를 기다립니다', 'Waits until the pull request with the check results is merged'))
+  if (doc.spec!.unread) return late ? left(t('앱이 적은 확인의 기록을 2시간 넘게 읽지 못함', 'The records of the checks could not be read for more than 2 hours')) : wait(t('앱이 적은 확인의 기록을 다시 읽습니다', 'Reads the records of the checks again'))
   const bad = short(doc)
   if (!bad.length && !unread(doc).length) return { state: 'ok' }
   if (age < CHECK_LIMITS.settle) return wait(t('합친 것을 main에서 받아 완료 조건을 볼 차례입니다', 'Fetches what was merged, then looks at the conditions'))
@@ -61,6 +62,7 @@ export function doneOf(doc: AppDoc, run: Ran, f: CheckFacts): Done {
   if (mine?.state !== 'running' && stopped) return left(t(`돈이 들 수 있어 확인을 멈춤: ${stopped}`, `The check was stopped, because it could cost money: ${stopped}`))
   // 확인은 한 번에 하나만 열린다: 다른 명세를 확인하는 동안에는 이 명세의 새 확인이 아직 열리지 않았을 수 있다
   if (mine?.state === 'failed' && age >= CHECK_LIMITS.failed && !rows.some((r) => r.state === 'running')) return left(t(`확인하지 못함: ${mine.error ?? ''}`, `The check failed: ${mine.error ?? ''}`))
+  if (late && mine?.state !== 'running' && rows.some((r) => r.state === 'running')) return left(t('다른 명세의 확인이 끝나지 않아 2시간 안에 확인이 열리지 않음', 'The check did not open within 2 hours, because the check of another spec has not finished'))
   if (late) return left(t('확인이 2시간 안에 끝나지 않음', 'The check did not finish within 2 hours'))
   return wait(mine?.state === 'running' ? t('다른 에이전트가 완료 조건을 확인하는 중입니다', 'Another agent is checking the conditions') : t('완료 조건의 확인이 열리기를 기다립니다', 'Waits until the check of the conditions opens'))
 }
@@ -69,10 +71,11 @@ export function doneOf(doc: AppDoc, run: Ran, f: CheckFacts): Done {
 export const checkedOf = (list: readonly string[], docs: readonly AppDoc[], run: Ran, f: CheckFacts): EntrustCheck[] => list.flatMap((path) => {
   const doc = docs.find((x) => x.path === path), units = doc?.course?.units ?? []
   if (!doc?.spec || doc.spec.archived || !units.some((u) => u.units.length) || units.some((u) => u.units.length && u.state !== 'merged')) return []
-  const d = doneOf(doc, run, f), all = doc.spec.conditions.list, user = all.filter((c) => c.user && !c.confirmed && !c.rejected).length
+  const d = doneOf(doc, run, f), all = doc.spec.conditions.list, asks = all.filter((c) => c.user && !c.confirmed && !c.rejected), user = asks.length
   return [{
     spec: path, state: d.state === 'ok' ? (user ? 'user' as const : 'done' as const) : d.state === 'left' ? 'left' as const : 'wait' as const,
     ok: all.filter((c) => c.review?.ok && c.built && !c.rejected).length, short: short(doc).map((c) => ({ id: c.id, why: shortWhy(c) })), unread: unread(doc).map((c) => c.id), user,
+    unsure: asks.flatMap((c) => { const why = unsureOf(c); return why ? [{ id: c.id, why }] : [] }),
     why: d.state === 'wait' || d.state === 'left' ? d.why : null,
   }]
 })

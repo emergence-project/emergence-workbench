@@ -41,8 +41,10 @@ export const EntrustCheck = z.object({
   ok: z.number().int(),
   /** 못 미침 */
   short: z.array(z.object({ id: z.string(), why: z.string() }).strict()),
-  /** 확인하지 못함 (조건의 번호). 이유는 why */
+  /** 확인 전 (조건의 번호): 확인이 끝나지 않았거나 실패했다. 이유는 why */
   unread: z.array(z.string()),
+  /** 확인 못 함: 다른 에이전트가 이유와 함께 사용자에게 넘긴 조건. user에도 센다 */
+  unsure: z.array(z.object({ id: z.string(), why: z.string() }).strict()).default([]),
   /** 사용자가 확인할 것의 수 */
   user: z.number().int(),
   why: z.string().nullable(),

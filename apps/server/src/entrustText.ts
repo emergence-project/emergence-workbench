@@ -27,9 +27,11 @@ ${short.map((c) => `- ${c.id}. ${c.text}\n  ${t('못 미친 이유', 'Why it fal
 
 ${t(`- 이유는 다른 에이전트가 적은 것입니다. 코드와 견주어 맞는 것만 고칩니다.
 - 고친 조건에는 \`[x]\`와 \`근거:\` 줄(PR 번호나 파일)을 적습니다. 이미 되어 있으면 근거만 적습니다. \`확인:\` · \`확인함:\` 줄은 적지 않습니다. 합치면 앱이 다른 에이전트에게 다시 확인받습니다.
-- 완료 조건의 글은 고치지 않습니다. 조건이 틀렸다고 보거나, 실제 기기처럼 여기서 확인할 수 없는 조건이면 고치지 말고 \`[x]\` 없이 둡니다. 이유를 명세의 「판단」과 PR 본문에 적습니다.`, `- Another agent wrote the reasons. Check them against the code and fix only what is right.
+- 완료 조건의 글은 고치지 않습니다. 조건이 틀렸다고 보면 고치지 말고 \`[x]\` 없이 둡니다. 이유를 명세의 「판단」과 PR 본문에 적습니다.
+- 실제 기기나 실제 계정처럼 여기서 확인할 수 없는 조건은 만들 것을 다 만들었을 때만 \`[x]\`와 \`근거:\`를 적습니다. 확인하지 못한 것을 PR 본문에 적습니다. 다른 에이전트가 보고 사용자의 확인 항목으로 넘깁니다.`, `- Another agent wrote the reasons. Check them against the code and fix only what is right.
 - For each condition you fix, write \`[x]\` and a \`근거:\` line (a pull request number or a file). If it is already met, write only the evidence. Do not write \`확인:\` or \`확인함:\` lines. After the merge the app has another agent check again.
-- Do not change the text of the conditions. If you think a condition is wrong, or it cannot be checked here (a real device, for example), do not fix it and leave it without \`[x]\`. Write the reason under "판단" in the spec and in the pull request body.`)}
+- Do not change the text of the conditions. If you think a condition is wrong, do not fix it and leave it without \`[x]\`. Write the reason under "판단" in the spec and in the pull request body.
+- For a condition that cannot be checked here (it needs a real device or a real account, for example), write \`[x]\` and \`근거:\` only when everything it needs is built, and write in the pull request body what you could not check. Another agent looks at it and passes it to the user to check.`)}
 ${RULES()}`
 
 export const goPrompt = (failed: boolean): string => `${AUTO}

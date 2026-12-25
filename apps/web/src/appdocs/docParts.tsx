@@ -18,6 +18,9 @@ import type { BundleCard, DocCard, DocsModel, SpecRow } from './model'
 export const LOCK_TIP = () => t('잠긴 글입니다. 에이전트는 승인을 받고 고칩니다', 'Locked. Agents need your approval to change it')
 export const LockMark = ({ tip = LOCK_TIP() }: { tip?: string }) => <span className="ad-lock" role="img" data-ui="잠김" aria-label={t('잠김', 'Locked')} title={tip}>{Icon.lock}</span>
 
+/** 앱이 적은 확인의 기록을 읽지 못한 동안: 다 된 명세도 「진행 중」으로 보이는 까닭 */
+export const UnreadBar = () => <div className="file-notice" data-ui="읽지 못함"><span>{t('앱이 적은 확인의 기록을 읽지 못해, 다시 읽을 때까지 완료와 확인 항목을 정하지 않습니다', 'The app could not read its records of the checks. Until it reads them again, it does not decide what is done or what is left to check')}</span></div>
+
 /** 여섯 상태의 화면 이름과 점. 내 차례만 주황 */
 const STATE: Record<SpecState, { name: string; dot: ReactNode }> = {
   '승인 기다림': { name: t('승인 기다림', 'Awaiting approval'), dot: <span className="turn-dot" aria-hidden /> },

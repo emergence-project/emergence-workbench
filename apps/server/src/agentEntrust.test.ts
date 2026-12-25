@@ -14,7 +14,7 @@ import { NextAccounts } from './nextAccounts.js'
 
 const SPEC = '.agents/specs/5-s.md'
 let dir: string, chats: CentralChats, turns: string[], answers: string[], risky: boolean | Error, hold: Promise<void> | undefined
-const flow: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
+let flow: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
   turns.push(JSON.stringify(input))
   yield { type: 'session', id: 's' }
   await hold
@@ -208,6 +208,32 @@ describe('계정 (H1 · H2 · M2)', () => {
     many.ringAlarms(Date.now() + 120_000)
     expect(c.jobs!.at(-1)).toMatchObject({ state: 'failed', summary: expect.stringContaining('추가 사용량') })
     expect(turns).toHaveLength(n)
+  })
+
+  it('완료를 확인하는 대화를 열기 전에 앱 고치기 대화의 계정을 본다: 켜졌거나 모르는 추가 사용량 · 콘솔은 돈이 드는 쪽이고, 모르면 새로 읽는다', async () => {
+    extra(home(), 'off'); expect(many.doneCheck.paid()).toBeUndefined()
+    book.setRole('app', two); extra(book.dirOf(two)!, 'on')
+    expect(many.doneCheck.paid()).toEqual({ why: expect.stringContaining('추가 사용량') })
+    book.setRole('app', 'default'); extra(home(), 'off', 10, 11 * 60_000)
+    answer = () => ({ at: new Date().toISOString(), week: { used: 10 }, extra: 'off' })
+    expect(many.doneCheck.paid()).toMatchObject({ asking: true })
+    await vi.waitFor(() => expect(many.doneCheck.paid()).toBeUndefined())
+    vi.stubEnv('ANTHROPIC_API_KEY', 'x'); expect(many.doneCheck.paid()).toMatchObject({ why: expect.stringContaining('API') })
+  })
+
+  it('확인하는 대화가 한도에 걸리면 풀릴 때까지 기다린다. 진척 없이 3번 되풀이하면 이유를 준다. 앱이 다시 켜져도 같다', async () => {
+    extra(home(), 'off')
+    const was = flow, HOUR = 3_600_000
+    flow = async function* (): AsyncIterable<RunEvent> { yield { type: 'session', id: 's' }; yield { type: 'result', ok: false, error: "You've hit your 5-hour limit · resets in 2h" } }
+    try {
+      const id = many.create({ rid: 'p', text: '확인', write: 'read' }).id
+      expect(many.doneCheck.rest(id)).toBeUndefined()
+      await vi.waitFor(() => expect(many.doneCheck.rest(id)).toBe('wait'))
+      let at = Date.now()
+      for (let i = 0; i < 6 && many.doneCheck.rest(id) === 'wait'; i++) { at += 6 * HOUR; const n = many.get(id).items.length; many.tickLimits(at); await vi.waitFor(() => { expect(many.get(id).items.length).toBeGreaterThan(n); expect(many.get(id).state).toBe('error') }) }
+      expect(many.doneCheck.rest(id)).toEqual({ why: expect.stringContaining('3번 되풀이') })
+    } finally { flow = was }
+    expect(many.doneCheck.rest('20260101-00000000')).toBeUndefined()
   })
 
   it('상태 파일을 잃으면 맡긴 조각의 확인 예약만 끈다', async () => {

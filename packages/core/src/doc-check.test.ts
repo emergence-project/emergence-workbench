@@ -1,8 +1,8 @@
 // 완료의 확인에서 글을 바꾸는 함수와, 앱에서 누른 확인만 세는 규칙 (명세 133 PR 2c)
 import { describe, expect, it } from 'vitest'
-import { confirmCondition, conditionIn, rejectCondition, reopenedPath, reopenSpec, repickCondition, replayMarks, reviewKey, reviewSpec, toReview, withdrawn, withoutMarks, withoutTry } from './doc-check.js'
+import { confirmCondition, conditionIn, rejectCondition, reopenedPath, reopenSpec, repickCondition, replayMarks, reviewKey, reviewSpec, toReview, unsureOf, withdrawn, withoutMarks, withoutTry, goneCondition } from './doc-check.js'
 import { uncheckChanged } from './doc-edit.js'
-import { changedAfterApproval, DOC_PR, pressedLine, readPressed, readSpecDoc, type PressedOn, type SpecPr } from './spec-doc.mjs'
+import { changedAfterApproval, DOC_PR, goneSum, heldKey, historyRow, isRecord, pressedLine, PRESSED_GREP, readPressed, readSpecDoc, specHistory, sumOf, type PressedOn, type SpecPr } from './spec-doc.mjs'
 
 const FILE = '.agents/specs/5-a.md', DAY = '2026-12-25'
 const BUILT = '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 맞음\n'
@@ -136,6 +136,207 @@ describe('확인 대화의 결과 (C22 · C23)', () => {
   it('사용자가 고쳐 문구가 바뀐 조건은 다른 에이전트의 확인도 지운다', () => {
     const now = user.replace('C1. 하나', 'C1. 하나 더')
     expect(uncheckChanged(user, now)).toBe(now.replace('[x] C1', '[ ] C1').replace('  - 확인: 2026-12-21 · 맞음\n', ''))
+  })
+})
+
+describe('확인 못 함: 실제 기기 · 실제 계정 · 사람의 눈이 필요한 조건 (명세 137)', () => {
+  const ready = doc('- [x] C1. 하나 (시험)\n  - 근거: #8\n- [x] C2. 둘 (그림)\n  - 근거: `a.png`'), both = doc('- [x] C1. 하나 (시험)\n  - 근거: #8\n- [x] C2. 둘 (그림 · 사용자 확인)\n  - 근거: `a.png`')
+  const said = (text: string, id: string, v: 'ok' | 'no' | string) => (v === 'ok' || v === 'no' ? reviewSpec(text, [{ ...pick(text, id), ok: v === 'ok', text: '다름' }], [], DAY)! : reviewSpec(text, [], [{ ...pick(text, id), text: '', unsure: v }], DAY)!)
+  const of = (text: string, p: PressedOn = {}) => { const s = read(text, p); return { state: s.state, checks: s.checks.map((c) => c.id), done: s.conditions.done } }
+  const text = said(said(ready, 'C1', 'ok'), 'C2', '휴대폰 · 실제 기기가 없음')
+  it('이유와 함께 적고, 그 조건은 사용자의 확인 항목이 된다. 다시 확인시키지 않는다', () => {
+    expect(text).toContain(`- [x] C2. 둘 (그림)\n  - 근거: \`a.png\`\n  - 확인: ${DAY} · 확인 못 함 · 휴대폰 , 실제 기기가 없음 · 앱이 연 확인 대화`)
+    expect(of(text)).toEqual({ state: '확인 기다림', checks: ['C2'], done: 1 })
+    expect(read(text).conditions.list.map(unsureOf)).toEqual([null, '휴대폰 , 실제 기기가 없음'])
+    expect(toReview(read(text))).toEqual([]); expect(withoutTry(read(text)).map((c) => c.id)).toEqual(['C2'])
+  })
+  it('사용자가 누른 기록이 있어야 채워진다. 글에만 적은 「확인함」, 다른 조건에 누른 것, 이 답보다 먼저 누른 것은 세지 않는다', () => {
+    const { text: on, pressed } = press(text, 'C2')
+    expect(of(on, pressed)).toEqual({ state: '완료', checks: [], done: 2 })
+    for (const p of [{}, { C2: null }, { C2: { ...pressed.C2!, sum: 'x' } }, { C1: pressed.C2! }] as PressedOn[]) expect(of(on, p), JSON.stringify(p)).toMatchObject({ state: '확인 기다림', checks: ['C2'] })
+    const early = on.replace(`확인함: ${DAY}`, '확인함: 2026-12-24')
+    expect(of(early, { C2: { ...pressed.C2!, date: '2026-12-24' } })).toMatchObject({ state: '확인 기다림', checks: ['C2'] })
+  })
+  it('두 조건의 답을 모두 짝지어 본다: 하나라도 못 미쳤거나, 확인 못 한 것을 누르지 않았으면 완료가 아니다', () => {
+    const all = ['ok', 'no', '기기가 없음', null] as const, closes: string[] = []
+    for (const base of [ready, both]) for (const a of all) for (const b of all) for (const p of ['', 'C1', 'C2', 'C1 C2']) {
+      let t = base
+      if (a) t = said(t, 'C1', a)
+      if (b) t = said(t, 'C2', b)
+      const on = press(t, ...p.split(' ').filter(Boolean)), s = of(on.text, on.pressed)
+      if (s.state === '완료') closes.push(`${base === both ? '둘째는 사용자 확인도' : '시험만'}: ${a} · ${b} · 누름 ${p || '없음'}`)
+    }
+    // 어긋난 조건은 [x]가 지워진다. 「확인함」을 누르면 [x]가 다시 붙지만 확인이 맞음이 아니라 닫히지 않는다
+    expect(closes).toEqual([
+      '시험만: ok · ok · 누름 없음', '시험만: ok · ok · 누름 C1', '시험만: ok · ok · 누름 C2', '시험만: ok · ok · 누름 C1 C2',
+      '시험만: ok · 기기가 없음 · 누름 C2', '시험만: ok · 기기가 없음 · 누름 C1 C2',
+      '시험만: 기기가 없음 · ok · 누름 C1', '시험만: 기기가 없음 · ok · 누름 C1 C2', '시험만: 기기가 없음 · 기기가 없음 · 누름 C1 C2',
+      '둘째는 사용자 확인도: ok · ok · 누름 C2', '둘째는 사용자 확인도: ok · ok · 누름 C1 C2',
+      '둘째는 사용자 확인도: ok · 기기가 없음 · 누름 C2', '둘째는 사용자 확인도: ok · 기기가 없음 · 누름 C1 C2',
+      '둘째는 사용자 확인도: 기기가 없음 · ok · 누름 C1 C2', '둘째는 사용자 확인도: 기기가 없음 · 기기가 없음 · 누름 C1 C2',
+    ])
+  })
+  it('이유가 비었거나 앱이 적는 꼴이 아니면 확인하지 않은 줄이다. 근거나 [x]가 없으면 사용자에게 가지 않는다', () => {
+    for (const bad of ['확인 못 함 · 앱이 연 확인 대화', '확인 못 함 ·  · 앱이 연 확인 대화', '확인 못 함 · - · 앱이 연 확인 대화', '확인 못 함 · 기기가 없음', '확인 못 함']) {
+      const t = text.replace(/확인 못 함 · .*$/m, bad)
+      expect(of(t), bad).toMatchObject({ state: '진행 중', checks: [] }); expect(toReview(read(t)).map((c) => c.id), bad).toEqual(['C2'])
+    }
+    for (const t of [text.replace('[x] C2', '[ ] C2'), text.replace('  - 근거: `a.png`\n', '')]) expect(of(t)).toMatchObject({ state: '진행 중', checks: [] })
+  })
+  it('앞선 「확인함」은 지워 다시 누르게 하고, 해 볼 방법을 함께 적는다', () => {
+    const t = reviewSpec(press(both, 'C2').text, [], [{ ...pick(both, 'C2'), text: '휴대폰에서 연다', unsure: '기기가 없음' }], DAY)!
+    expect(t).not.toContain('확인함:'); expect(t).toContain('해 보기 (초안): 휴대폰에서 연다')
+  })
+  it('「아님」이면 고친 뒤 다시 확인받고, 다시 고르면 앞의 답으로 돌아온다', () => {
+    const no = rejectCondition(text, pick(text, 'C2'), DAY, '글자가 겹침')!
+    expect(read(no)).toMatchObject({ state: '진행 중', checks: [] }); expect(read(no).conditions.list[1]).toMatchObject({ user: true, reviewed: true })
+    expect(repickCondition(no, pick(no, 'C2'))).toBe(text)
+    const fixed = no.replace(/\n  - 아님: .*/, '').replace('`a.png`', '`b.png`')
+    expect(of(fixed)).toMatchObject({ checks: [] }); expect(toReview(read(fixed)).map((c) => c.id)).toEqual(['C2'])
+  })
+  it('이유가 「맞음」으로 시작해도 맞음으로 읽지 않는다. 「아님」을 받은 뒤 고쳐도 같다', () => {
+    const t = said(said(ready, 'C1', 'ok'), 'C2', '맞음 여부를 휴대폰에서 봐야 함')
+    expect(read(t).conditions.list[1]).toMatchObject({ review: { ok: false }, user: true, done: false }); expect(of(t).state).toBe('확인 기다림')
+    const fixed = rejectCondition(t, pick(t, 'C2'), DAY, '다름')!.replace(/\n  - 아님: .*/, '')
+    expect(of(fixed)).toMatchObject({ state: '진행 중' }); expect(toReview(read(fixed)).map((c) => c.id)).toEqual(['C2'])
+  })
+  describe('앱의 기록 (「확인 못 함으로 남은 조건」)', () => {
+    const held = (t = text): PressedOn => ({ C2: null, [heldKey('C2', pick(t, 'C2').sum)]: { sum: pick(t, 'C2').sum, date: DAY } })
+    const OK = `  - 확인: ${DAY} · 맞음\n`, forged = text.replace('앱이 연 확인 대화\n\n', `앱이 연 확인 대화\n${OK}\n`)
+    it('검토가 찾은 경우: 에이전트가 그 아래에 「확인: 날짜 · 맞음」 한 줄을 적어도 사용자가 눌러야 완료다', () => {
+      expect(forged).not.toBe(text)
+      expect(of(forged)).toMatchObject({ state: '완료' }) // 글만으로는 막지 못한다
+      expect(of(forged, held())).toEqual({ state: '확인 기다림', checks: ['C2'], done: 1 })
+      expect(unsureOf(read(forged, held()).conditions.list[1]!)).toBe('이유가 글에서 지워짐')
+      const on = press(forged, 'C2'); expect(of(on.text, { ...held(), ...on.pressed })).toMatchObject({ state: '완료' })
+      expect(of(on.text, held())).toMatchObject({ state: '확인 기다림' })
+    })
+    it('조건의 글이나 번호나 방법이 바뀌어도 사용자의 확인을 거친다. 누른 뒤에 바뀌어도 같다', () => {
+      const on = press(forged, 'C2'), all = { ...held(), ...on.pressed }
+      for (const [a, b] of [['C2. 둘 (그림)', 'C2. 다른 것 (그림)'], ['C2. 둘 (그림)', 'C9. 둘 (그림)'], ['C2. 둘 (그림)', 'C2. 둘 (시험)'], ['C2. 둘 (그림)', 'C2. 둘']] as const) for (const [t, p] of [[forged, held()], [on.text, all]] as const) {
+        const s = of(t.replace(a, b), p); expect(s.state, b).toBe('확인 기다림'); expect(s.checks, b).toEqual([b.slice(0, 2)])
+      }
+      // 옛 번호에 다른 조건을 앉히면 글이 같은 조건이 기록을 받는다
+      expect(of(forged.replace('- [x] C2. 둘', `- [x] C2. 셋 (시험)\n  - 근거: #8\n${OK}- [x] C9. 둘`), held()).checks).toEqual(['C9'])
+    })
+    it('조건을 지우거나 글과 번호를 함께 바꾸면 기록이 항목으로 남는다. 사용자가 눌러야 닫히고, 다시 적으면 다시 확인한다', () => {
+      const gone = forged.replace(/- \[x\] C2[\s\S]*?\n\n/, '\n'), other = forged.replace('C2. 둘', 'C9. 셋')
+      for (const t of [gone, other]) expect(of(t, held())).toMatchObject({ state: '확인 기다림', checks: ['C2'] })
+      const { sum } = pick(text, 'C2'), yes = { ...held(), C2: { sum: goneSum(sum), date: DAY } }, t = goneCondition(gone, 'C2', DAY)
+      expect(t.endsWith(`고침: ${DAY} · 완료 조건 C2 · 사용자가 앱에서 없어진 것을 확인함\n`)).toBe(true); expect(changedAfterApproval(gone, t)).toEqual([])
+      expect(of(t, yes)).toMatchObject({ state: '완료', checks: [] }); expect(withoutTry(read(gone, held()))).toEqual([])
+      expect(of(forged, yes)).toMatchObject({ state: '확인 기다림', checks: ['C2'] })
+      expect(of(press(forged, 'C2').text, yes)).toMatchObject({ state: '확인 기다림', checks: ['C2'] })
+    })
+    it('「확인:」 줄을 지우거나 「아님」 뒤에 고치면 앱이 다시 확인하고, 그 사이에 닫히지 않는다', () => {
+      const bare = text.replace(/  - 확인: .*확인 못 함.*\n/, '')
+      expect(toReview(read(bare, held())).map((c) => c.id)).toEqual(['C2']); expect(of(bare, held())).toMatchObject({ state: '진행 중', checks: [] })
+      const no = rejectCondition(text, pick(text, 'C2'), DAY, '다름')!, fixed = no.replace(/\n  - 아님: .*/, '')
+      expect(toReview(read(fixed, held())).map((c) => c.id)).toEqual(['C2'])
+      expect(of(fixed.replace(/확인 못 함 · .*「아님」/, '맞음'), held())).toMatchObject({ state: '확인 기다림', checks: ['C2'] })
+    })
+    it('기록의 줄을 적고 읽는다. 앱의 PR이 아니면 만들지도 지우지도 못한다', () => {
+      const { sum } = pick(text, 'C2'), key = heldKey('C2', sum), p = { sum, date: DAY }, on = pressedLine(FILE, key, p), off = pressedLine(FILE, key, null), app = `${DOC_PR}5 보기」 확인한 결과를 적음 (#9)\n\n`
+      expect([on, off]).toEqual([`확인 못 함으로 남은 조건: \`${FILE}\` · C2 · \`${p.sum}\` · ${DAY}`, `거둔 확인 못 함: \`${FILE}\` · C2 · \`${sum}\``])
+      expect([on, off, ` ${on}`].map(isRecord)).toEqual([true, true, true])
+      for (const l of [on, off]) expect(PRESSED_GREP.some((g) => l.includes(g.replace('--grep=', ''))), l).toBe(true)
+      expect(readPressed([`${app}${on}`])(FILE)).toEqual({ [key]: p })
+      expect(readPressed([`${app}${on}`, `남의 PR (#10)\n\n${off}`])(FILE)).toEqual({ [key]: p })
+      expect(readPressed([`남의 PR (#10)\n\n${on}`])(FILE)).toEqual({})
+      expect(readPressed([`${app}${on}`, `${app}${off}\n${pressedLine(FILE, 'C2', null)}`])(FILE)).toEqual({ C2: null, [key]: null })
+      expect(goneSum(p.sum)).toMatch(/^[0-9a-f]{14}$/); expect(goneSum(p.sum)).not.toBe(sumOf(p.sum))
+    })
+  })
+  describe('파일 이름을 바꿈 (독립 재검토)', () => {
+    const OK = `확인: ${DAY} · 맞음 · 앱이 연 확인 대화`, forged = text.replace(/확인: .*확인 못 함.*$/m, OK), { sum } = pick(text, 'C2'), key = heldKey('C2', sum), OTHER = '.agents/specs/7-other.md', NEW = '.agents/specs/5-b.md', SIX = '.agents/specs/6-b.md'
+    const WAIT = { state: '확인 기다림', checks: ['C2'] }, DONE = { state: '완료', checks: [] }, reworded = forged.replace('C2. 둘', 'C3. 셋'), A = `A\t${FILE}`, D = `D\t${FILE}`, R = (to: string, from = FILE) => `R090\t${from}\t${to}`
+    /** 커밋을 옛것부터: [파일 줄들, 앱의 기록, 제목]. 둘째 커밋이 FILE의 C2를 「확인 못 함」으로 적는다 */
+    type Step = [rows: string, lines?: string[], title?: string]
+    const REC: Step = [`M\t${FILE}`, [pressedLine(FILE, key, { sum, date: DAY })]]
+    const at = (files: string[], steps: Step[], file: string, t = forged) => {
+      const all = steps.map(([rows, lines, title = lines ? `${DOC_PR}5 보기」 확인한 결과를 적음 (#9)` : '고침 (#8)'], i) => ({ row: historyRow(`c${i}`, title, rows), said: `${title}\n\n${(lines ?? []).join('\n')}\n\x02c${i}\n` }))
+      const s = readSpecDoc(t, { file, pressed: readPressed(all.map((x) => x.said), specHistory(files, all.map((x) => x.row).reverse()))(file) })
+      return { state: s.state, checks: s.checks.map((c) => c.id) }
+    }
+    it('이름만, 번호까지, 이름과 번호와 글까지 한꺼번에 바꿔도 기록을 이어받는다. 누르면 닫힌다', () => {
+      for (const to of [NEW, SIX, '.agents/specs/b.md']) for (const t of [forged, reworded]) for (const rows of [R(to), `${D}\nA\t${to}`]) {
+        expect(at([to], [[A], REC, [rows]], to, t), `${to} ${rows}`).toEqual(WAIT)
+        // 두 번 바꿔도, 지운 뒤 따로 더해도 같다
+        expect(at(['.agents/specs/9-c.md'], [[A], REC, [rows], [R('.agents/specs/9-c.md', to)]], '.agents/specs/9-c.md', t)).toEqual(WAIT)
+        expect(at([to], [[A], REC, [D], [`A\t${to}`]], to, t)).toEqual(WAIT)
+      }
+      const on = press(forged, 'C2')
+      expect(at([NEW], [[A], REC, [R(NEW)], [`M\t${NEW}`, [pressedLine(NEW, 'C2', on.pressed.C2!)]]], NEW, on.text)).toEqual(DONE)
+    })
+    it('새 이름에서 앱이 지운 기록은 또 바꾸어도 되살아나지 않는다', () => {
+      expect(at([SIX], [[A], REC, [R(NEW)], [`M\t${NEW}`, [pressedLine(NEW, key, null)]], [R(SIX, NEW)]], SIX)).toEqual(DONE)
+    })
+    it('archive로 옮긴 것은 이름이 그대로다', () => {
+      const old = '.agents/specs/archive/5-a.md'
+      expect(at([old, OTHER], [[A], REC, [`${R(old)}\nA\t${OTHER}`]], OTHER)).toEqual(DONE)
+      expect(at([FILE], [[A], REC, [R(old)], [R(FILE, old)]], FILE)).toEqual(WAIT)
+    })
+    it('앞서 있던 명세는 번호가 같거나 조건의 번호가 같아도 다시 열리지 않는다. 기록의 명세를 지우거나 번호를 고쳐도 같다', () => {
+      for (const o of [NEW, OTHER]) for (const last of [D, R(SIX), `${D}\nA\t${SIX}`]) {
+        const files = last === D ? [o] : [o, SIX], before = `A\t${o}`
+        for (const steps of [[[before], [A], REC, [last]], [[A], REC, [before], [last]], [[A], REC, [last]]] as Step[][]) for (const t of [reworded, forged.replace(/- \[x\] C2[\s\S]*?\n\n/, '\n')]) expect(at(files, steps, o, t), `${o} ${last}`).toEqual(DONE)
+        // 같은 문장을 쓴 명세도 기록한 뒤로 고치지 않았으면 그대로다. 기록한 뒤에 고쳤으면 옮겨 받은 것일 수 있다
+        expect(at(files, [[before], [A], REC, [last]], o)).toEqual(DONE)
+        expect(at(files, [[before], [A], REC, [`${last}\nM\t${o}`]], o)).toEqual(WAIT)
+      }
+      // 기록의 명세가 그대로 있으면 막지 않는다
+      expect(at([FILE, OTHER], [[A], REC, [`A\t${OTHER}`]], OTHER)).toEqual(DONE)
+    })
+    it('지운 뒤에 들어온 새 명세는 기록보다 뒤에 승인했거나 사용자가 앱에서 승인했으면 막지 않는다', () => {
+      const steps: Step[] = [[A], REC, [`${D}\nA\t${OTHER}`]]
+      expect(at([OTHER], steps, OTHER, reworded)).toEqual(WAIT)
+      expect(at([OTHER], steps, OTHER, reworded.replace('2026-12-20 「승인」', '2026-12-26 「승인」'))).toEqual(DONE)
+      expect(at([OTHER], [...steps, [`M\t${OTHER}`, undefined, `${DOC_PR}7 다른 것」 승인함 (#9)`]], OTHER, reworded)).toEqual(DONE)
+      // 번호가 같은 새 명세가 하나면 그것만 받는다
+      expect(at([OTHER, NEW], [[A], REC, [`${D}\nA\t${OTHER}\nA\t${NEW}`]], OTHER, reworded)).toEqual(DONE)
+      expect(at([OTHER, NEW], [[A], REC, [`${D}\nA\t${OTHER}\nA\t${NEW}`]], NEW, reworded)).toEqual(WAIT)
+    })
+    it('없어진 조건에는 기록한 파일을 적는다. 기록한 커밋을 모르면 글이 같은 조건만 받는다', () => {
+      const history = specHistory([NEW], [historyRow('c1', '고침', R(NEW))]), gone = readSpecDoc(reworded, { file: NEW, pressed: readPressed([`${DOC_PR}5」 (#9)\n\n${pressedLine(FILE, key, { sum, date: DAY })}`], history)(NEW) })
+      expect(gone.conditions.list.at(-1)).toMatchObject({ gone: true, text: '「확인 못 함」으로 남은 조건이 글에서 없어짐 · 기록한 파일 5-a.md' })
+      expect(at([OTHER], [REC], OTHER, reworded)).toEqual(DONE); expect(at([OTHER], [[`A\t${OTHER}`]], OTHER)).toEqual(DONE)
+      expect(readPressed([`${DOC_PR}5」 (#9)\n\n${pressedLine(FILE, key, { sum, date: DAY })}`], specHistory([OTHER], []))(OTHER)).toMatchObject({ [key]: { via: 'text', was: FILE } })
+    })
+  })
+  it('번호에 다른 조건을 앉혀 맞음을 받아도 앞의 기록은 남는다. 사용자가 누르면 닫힌다', () => {
+    const { sum } = pick(text, 'C2'), hold: PressedOn = { [heldKey('C2', sum)]: { sum, date: DAY } }, OK = `확인: ${DAY} · 맞음 · 앱이 연 확인 대화`
+    const swapped = text.replace(/- \[x\] C2[\s\S]*?\n\n/, `- [x] C2. README가 있다 (시험)\n  - 근거: #8\n- [x] C9. 둘 더 (그림)\n  - 근거: \`a.png\`\n  - ${OK}\n\n`), s = read(swapped, hold)
+    expect(toReview(s).map((c) => c.id)).toEqual(['C2']); expect(s.conditions.list[1]!.held).toEqual([])
+    const after = said(swapped, 'C2', 'ok'); expect(of(after, hold)).toMatchObject({ state: '확인 기다림', checks: ['C2'] })
+    const on = press(after, 'C2'); expect(of(on.text, { ...hold, ...on.pressed })).toMatchObject({ state: '완료' })
+    // 앉힌 조건이 다시 「확인 못 함」이 되어도 두 기록이 함께 남는다
+    const both: PressedOn = { ...hold, [heldKey('C2', pick(swapped, 'C2').sum)]: { sum: pick(swapped, 'C2').sum, date: DAY } }
+    expect(read(after, both).conditions.list[1]!.held).toHaveLength(1)
+    expect(of(text.replace(/- \[x\] C2[\s\S]*?\n\n/, '\n'), both)).toMatchObject({ state: '확인 기다림', checks: ['C2'] })
+  })
+  it('누른 날짜가 기록보다 앞서 보여도(시간대가 다른 컴퓨터) 누른 기록이 있으면 센다', () => {
+    const { sum } = pick(text, 'C2'), on = press(text, 'C2')
+    expect(of(on.text.replace(`확인: ${DAY} · 확인 못 함`, '확인: 2026-12-26 · 확인 못 함'), { [heldKey('C2', sum)]: { sum, date: '2026-12-26' }, ...on.pressed })).toMatchObject({ state: '완료' })
+  })
+  it('기록을 읽지 못하면(null) 확인을 세지 않고, 완료로도 보지 않고, 새 확인을 열지 않는다', () => {
+    expect(readPressed(null)(FILE)).toBeNull()
+    for (const t of [said(said(ready, 'C1', 'ok'), 'C2', 'ok'), text, ready, press(text, 'C2').text]) {
+      const s = readSpecDoc(t, { file: FILE, pressed: null })
+      expect(s).toMatchObject({ unread: true, state: '진행 중', checks: [] }); expect([toReview(s), withoutTry(s)]).toEqual([[], []])
+    }
+    expect(readSpecDoc(text, { file: '.agents/specs/archive/5-a.md', pressed: null }).state).toBe('완료')
+    expect(read(text)).not.toHaveProperty('unread')
+  })
+  it('어긋남의 이유가 「맞음」으로 시작해도 맞음으로 읽지 않는다', () => {
+    const ok = (l: string) => read(doc(`- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: ${l}`)).conditions.list[0]!.review!.ok
+    for (const l of ['2026-12-21 · 어긋남 · 맞음 표시가 없음 · 앱이 연 확인 대화', '2026-12-21 · 어긋남 — 옛것 · 맞음', '2026-12-21 · 다른 에이전트 · 어긋남 · 맞음 아님']) expect(ok(l), l).toBe(false)
+    for (const l of ['2026-12-21 · 맞음 · 어긋남 없음', '2026-12-21 · 다른 에이전트 · 맞음']) expect(ok(l), l).toBe(true)
+    // 앱이 적는 길 그대로
+    expect(read(reviewSpec(ready, [{ ...pick(ready, 'C2'), ok: false, text: '맞음 표시가 없음' }], [], DAY)!).conditions.list[1]!.review!.ok).toBe(false)
+  })
+  it('옛 답은 전과 같이 읽는다', () => {
+    const one = (l: string) => { const c = read(doc(`- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: ${l}`)).conditions.list[0]!; return [c.review!.ok, c.reviewed, c.user, c.done] }
+    for (const [l, ok] of [['2026-12-21 · 맞음', true], ['2026-12-21 · 맞음 · 앱이 연 확인 대화', true], ['맞음', false], ['2026-12-21 · 어긋남 · 옛것 · 앱이 연 확인 대화', false], ['2026-12-21 · 기기에서 확인 못 함', false]] as const) expect(one(l), l).toEqual([ok, ok, false, true])
   })
 })
 

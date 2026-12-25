@@ -128,7 +128,7 @@ export function fixture(files: Record<string, string> = {}) {
     const docs = appDocsReader({ root, admin: true, chats: base, pending, now: () => 0 })
     const now = () => new Date(Date.parse(`${DAY}T12:00:00`) + st.later)
     writer = appDocsWriter({ docs, work, configDir: config, chats: () => chats, now, online: async () => !st.down, refresh: async () => { if (st.down || st.stale) throw new Error('offline'); g(root, 'fetch', '-q', 'origin') }, stopPr: async (n) => { stopped.push(n) } })
-    checker = appDocsChecker({ docs, writer, configDir: config, chats: () => chats, now })
+    checker = appDocsChecker({ docs, writer, configDir: config, chats: () => chats, accounts: () => undefined, now })
     return { docs, writer, checker }
   }
   const stopped: number[] = []
