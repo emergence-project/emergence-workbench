@@ -29,7 +29,7 @@ export function NextAccounts({ onSaved }: { onSaved(message: string): void }) {
   const v = q.data
   return (<>
     <h3 className="set-h3">{t('이어서 할 계정', 'Accounts to continue on')}</h3>
-    <p className="set-desc">{t('맡긴 일이 한도에 걸리거나 「여기까지 쓰기」를 넘으면 위에서부터 쓸 수 있는 계정이 잇습니다. 없으면 한도가 풀릴 때 저절로 이어 갑니다.', 'When assigned work hits a limit or passes "Use up to", the first usable account from the top continues it. If none is usable, it continues by itself when the limit resets.')}</p>
+    <p className="set-desc">{t('맡긴 작업이 한도에 걸리거나 「여기까지 쓰기」를 넘으면 위에서부터 쓸 수 있는 계정이 잇습니다. 없으면 한도가 풀릴 때 자동으로 이어 갑니다.', 'When assigned work hits a limit or passes "Use up to", the first usable account from the top continues it. If none is usable, it continues by itself when the limit resets.')}</p>
     <div className="ag-table-box" data-ui="이어서 할 계정">
       {!v ? <p className="muted setup-row">{q.error?.message ?? t('읽는 중…', 'Reading…')}</p> : <NextTable v={v} busy={save.isPending} save={(list) => save.mutate(list)} />}
       {save.error && <p className="error-text">{save.error.message}</p>}
