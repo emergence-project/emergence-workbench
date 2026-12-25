@@ -23,9 +23,9 @@ export const CENTRAL_READS = [
 
 /**
  * 에이전트 제안 (12/2 피드백 「중앙 대화」: 「그렇게하자」): 중앙은 여러 하위 대화에 걸쳐 되풀이되는 앱 문제를 보고만 하고 처리는 검수 대화에 맡긴다.
- * 오래 이어지는 대화라 대화당 2건 대신 하루 5건 (store.ts). 급하거나 지금 결정이 필요한 것은 전처럼 사용자에게 바로 말한다. 설정 › 기능에서 끄면 빠진다
+ * 급하거나 지금 결정이 필요한 것은 전처럼 사용자에게 바로 말한다. 설정 › 기능에서 끄면 빠진다
  */
-const CENTRAL_PROPOSALS = '- App problems that repeat across sub-conversations (the same wrong permission card in several of them, a missing tool several reports name under 불편했던 점, the same wasted step): send one feedback_report (5 a day; read feedback_report_results first so you do not send one that is already there) and leave the handling to the screening. Do not open a sub-conversation to fix it unless the user asks. Something urgent, or that needs the user\'s decision now, you still tell the user directly.'
+const CENTRAL_PROPOSALS = '- App problems that repeat across sub-conversations (the same wrong permission card in several of them, a missing tool several reports name under 불편했던 점, the same wasted step): send a feedback_report for each (read feedback_report_results first so you do not send one that is already there) and leave the handling to the screening. Do not open a sub-conversation to fix it unless the user asks. Something urgent, or that needs the user\'s decision now, you still tell the user directly.'
 
 /**
  * 중앙 대화를 처음 열 때 주는 안내 (영어: 에이전트가 읽는다). 사용자에게는 보이지 않는다.

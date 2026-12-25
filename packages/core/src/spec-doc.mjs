@@ -253,8 +253,8 @@ const isUnsure = ({ review, rejected }) => { const m = /^\d{4}-\d{2}-\d{2} · �
 /** 「맞음」 · 「어긋남」 · 「확인 못 함」 가운데 먼저 적은 것이 답이다: 어긋남의 이유에 든 「맞음」은 답이 아니다 */
 const saysOk = (v) => ISO.test(v) && !!/(?:^|·)\s*(?:(맞음)(?:\s|·|$)|(?:어긋남|확인 못 함)(?![가-힣]))/.exec(v)?.[1]
 
-/** 완료 조건 줄. 번호(C1.)가 있는 맨 앞 수준의 줄만 조건이다. pressed = 앱에서 누른 확인 (없으면 `확인함:`을 하나도 세지 않는다) */
-function readConditions(section, left, pressed, approvedOn, file) {
+/** 완료 조건 줄. 번호(C1.)가 있는 맨 앞 수준의 줄만 조건이다. pressed = 앱에서 누른 확인 (없으면 `확인함:`을 하나도 세지 않는다). real = 근거가 진짜인지 보는 것 (spec-evidence.mjs. 없으면 꼴만 본다) */
+function readConditions(section, left, pressed, approvedOn, file, real = null) {
   // 번호가 다른 새 명세는 승인이 기록보다 뒤면 정말 새 명세로 본다
   const out = [], holds = Object.entries(pressed).flatMap(([key, p]) => (p && isHeld(key) ? [{ ...p, ...heldOf(key), key, loose: p.via === 'text' || (p.via === 'new' && !!approvedOn && approvedOn > p.date) }] : []))
   let unnumbered = 0
@@ -274,8 +274,8 @@ function readConditions(section, left, pressed, approvedOn, file) {
     if (how && !(how[1] && cur.how)) cur.how = readTry(how[2], !!how[1])
     if (!sub) continue
     const v = sub[2].trim()
-    // 근거는 가리키는 것이 있어야 한다: PR 번호, 주소, 파일
-    if (sub[1] === '근거') { if (/#\d+|https?:\/\/|`[^`]+`|\]\([^)]+\)/.test(v)) cur.evidence = v }
+    // 근거는 가리키는 것이 있어야 한다: PR 번호, 주소, 파일. main의 글이면 그것이 진짜여야 한다 (spec-evidence.mjs)
+    if (sub[1] === '근거') { if (/#\d+|https?:\/\/|`[^`]+`|\]\([^)]+\)/.test(v) && (!real || real.points(v, file))) cur.evidence = v }
     else if (sub[1] === '확인') cur.review = { ok: saysOk(v), text: v }
     else if (sub[1] === '확인함') { cur.confirmed = ISO.exec(v)?.[0] ?? null; if (cur.confirmed) cur.rejected = null }
     else { cur.rejected = v || null; cur.confirmed = null }
@@ -497,7 +497,7 @@ export function approvedParts(text) {
  * updated = 이 글을 마지막으로 고친 날 (「12/24」처럼 해가 없는 승인 날짜를 읽는 데 쓴다), pressed = 이 글에서 사용자가 앱에서 누른 확인 (readPressed. 없으면 확인을 세지 않는다).
  * pressed가 null이면 기록을 읽지 못한 것이다: 확인을 세지 않고, 완료나 확인 기다림으로 보지 않는다 (unread)
  */
-export function readSpecDoc(text, { file, prs = [], approvedText = null, comparedText = null, updated = null, pressed = {} }) {
+export function readSpecDoc(text, { file, prs = [], approvedText = null, comparedText = null, updated = null, pressed = {}, real = null }) {
   const { fields, body } = specFrontMatter(text)
   const name = file.replace(/^.*\//, '').replace(/\.md$/, '')
   const kind = file.startsWith('.agents/goals/') ? 'goal' : 'spec'
@@ -512,7 +512,7 @@ export function readSpecDoc(text, { file, prs = [], approvedText = null, compare
   // 옛 명세를 한 번 옮긴 줄: 「옮김: 날짜 · 사용자 확인만 남음 · C9 · C14」
   const movedLine = all.map((l) => /^옮김:[ \t]*(2026-12-24)[ \t]*·[ \t]*사용자 확인만 남음[ \t]*·[ \t]*(.+)$/.exec(l)).find(Boolean)
   const moved = movedLine && kind === 'spec' && Object.hasOwn(MOVED, name) && MOVED[name] === (movedLine[2].match(/C\d+[a-z]?/g) ?? []).join(' ') ? { date: movedLine[1], left: movedLine[2].match(/C\d+[a-z]?/g) ?? [] } : null
-  const { list: conditions, unnumbered } = readConditions(specSection(body, '완료 조건'), moved?.left ?? [], pressed ?? {}, date, file)
+  const { list: conditions, unnumbered } = readConditions(specSection(body, '완료 조건'), moved?.left ?? [], pressed ?? {}, date, file, real)
   const design = kind === 'spec' && /^>?[ \t]*\*\*설계 참고(?:다)?\./m.test(all.join('\n'))
 
   const mine = kind === 'spec' ? specPrs(file, prs, date) : []

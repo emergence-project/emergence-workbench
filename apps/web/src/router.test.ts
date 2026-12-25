@@ -12,6 +12,7 @@ const ROUTES: Route[] = [
   { page: 'docs', view: 'guides', id: 'rules' },
   { page: 'docs', view: 'doc', id: '.agents/specs/1-example.md' },
   { page: 'docs', view: 'doc', id: '.agents/specs/1-example.md', from: 'pr:12' },
+  { page: 'docs', view: 'doc', id: '.agents/specs/1-example.md', at: 'C2' },
   { page: 'docs', view: 'area', id: '가 · 나', tab: 'goals' },
   { page: 'settings' },
   { page: 'settings', part: 'latex' },

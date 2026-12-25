@@ -113,7 +113,9 @@ export abstract class TakeChats extends WorkChats {
     const app = this.deps.app
     if (!app?.open || !app.openPrs) throw new WorkbenchError(404, t(`${HERE.ko}에는 앱 저장소가 없어 명세를 맡을 수 없습니다`, `No app repository on ${HERE.en}, so a spec cannot be taken here`))
     if (!this.hasAccount(b.agent ?? 'claude-code', b.account)) throw new WorkbenchError(404, t(`고른 계정이 ${HERE.ko}에 없습니다. 계정 목록을 다시 열어 고르세요.`, `The picked account is not on ${HERE.en}. Reopen the account list and pick again.`))
-    const { spec, unit, branch, text, ...settings } = b
+    const { spec, branch, text, unit: named, ...settings } = b
+    // 명세의 조각 id(「2a」)만 온 것은 PR의 `명세:` 줄과 같은 꼴(「PR 2a」)로 맞춘다: 꼴이 다르면 같은 조각에 PR이 둘 생긴다 (entrustPick.ts PR)
+    const unit = named && /^\d/.test(named) ? `PR ${named}` : named
     const open = (id: string): SpecTaken => ({ chat: this.get(id), opened: false })
     let link: SpecLink = { spec, ...(unit && { unit }) }
     if (branch) { const mine = this.ownerOf(branch); if (mine) return open(mine.id) }

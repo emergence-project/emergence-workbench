@@ -42,6 +42,18 @@ const view = (body: string, list = listOf(body), path = SPEC) => {
 const has = (html: string, ui: string) => html.includes(`data-ui="${ui}"`)
 
 describe('확인 항목 (C25 · C34)', () => {
+  it('내 차례의 줄은 남은 첫 조건으로 가고, 여럿이어도 그 줄이 펴져 보인다', () => {
+    const two = text(`${ASK}- [ ] C3. 단추가 보인다 (사용자 확인)\n`), list = listOf(two)
+    const to = docTurns(list).find((x) => x.kind === 'check')!.to
+    expect(to).toEqual({ page: 'docs', view: 'doc', id: SPEC, at: 'C2' })
+    client.setQueryData(qk.appDocs, list)
+    client.setQueryData(qk.appDocFile(SPEC), { path: SPEC, from: null, text: two, hash: 'a'.repeat(64), approved: null, size: 1, updated: null, locked: false, fullPath: null } satisfies AppDocFile)
+    const draw = (at?: string) => renderToStaticMarkup(<QueryClientProvider client={client}><DocView model={model(list)} path={SPEC} at={at} rightOpen={false} onSaved={() => {}} /></QueryClientProvider>)
+    // 여럿이면 접혀 있고, 내 차례에서 오면 펴서 그 줄을 가리킨다
+    expect(has(draw(), '확인 항목 줄')).toBe(false)
+    expect(draw('C2')).toMatch(/data-ui="확인 항목 줄" data-ui-item="C2" aria-current="true"/)
+    expect(draw('C2')).toMatch(/data-ui="확인 항목 줄" data-ui-item="C3"(?! aria-current)/)
+  })
   it('사용자 확인이 남은 조건마다 「확인함」과 「아님」이 있고, 해 보는 방법 · 화면 단추 · 초안 표시가 보인다', () => {
     const html = view(text(`${ASK}  - 해 보기 (초안): 목록을 연다 · 화면 \`#/library\`\n`))
     expect(['확인함', '아님', '해 볼 화면', '해 보는 방법'].map((x) => has(html, x))).toEqual([true, true, true, true])

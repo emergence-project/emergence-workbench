@@ -1,6 +1,6 @@
 import { docTabOf, docWay, isProtected, lockOf, type DocLock, type SpecDoc, type SpecState } from '@rw/core'
 import { aboutAreas, type AboutIndex, type DocTab } from '@rw/core/contract/aboutIndex'
-import type { AppDoc, AppDocCheck, AppDocs, AppDocSource, AppDocWrite } from '../api'
+import type { AppDoc, AppDocCheck, AppDocs, AppDocSource, AppDocWrite, ChatRow } from '../api'
 import type { AboutPart } from '../about/types'
 import { sectionAnchor } from '../about/places'
 import type { Route } from '../router'
@@ -89,12 +89,14 @@ export interface ModelInput {
   paired?: ReadonlyMap<string, Words>
   /** 규칙 · 스킬과 짝인 소개 절의 키 → 그 지침 글. 관리자 앱에서는 지침 글 하나로만 보이고, 소개 절의 결정은 그 끝에 잇는다 */
   moved?: ReadonlyMap<string, string>
+  /** 대화 목록: 앱 고치기 대화가 남긴 물음을 내 차례에 넣는다 (turns.ts) */
+  chats?: readonly ChatRow[] | undefined
 }
 /** 글 하나의 잠금과, 바뀌는 중이거나 막힌 잠금 PR */
 export type DocLockState = DocLock & { write?: AppDocWrite; /** 도는 앱에는 아직 적용되지 않음 (서버 lockLater) */ later?: boolean }
 export type DocsModel = ReturnType<typeof docsModel>
 
-export function docsModel({ list, index, about, lang, paired, moved }: ModelInput) {
+export function docsModel({ list, index, about, lang, paired, moved, chats }: ModelInput) {
   const admin = !!list?.admin
   const say = (w: Words) => w[lang] ?? w.ko
   const docs = new Map((list?.docs ?? []).map((d) => [d.path, d]))
@@ -246,7 +248,7 @@ export function docsModel({ list, index, about, lang, paired, moved }: ModelInpu
     /** 고위험 영역의 글인가 (서버 highRisk.ts가 정한다): 고치면 합치기 전 브리핑을 본다. 잠긴 글과 다르다 */
     highRisk: (path: string) => docs.get(path)?.highRisk ?? false,
     /** 내 차례: 레일 · 알림 종 · 폰과 같은 목록 (turns.ts) */
-    turns: docTurns(list),
+    turns: docTurns(list, chats),
     areaName: (ko: string) => { const a = aboutAreas(index).find((x) => x.name.ko === ko); return a ? a.name[lang] : ko },
     area: (ko: string) => aboutAreas(index).find((x) => x.name.ko === ko),
     areaGroups: index.areas.map((g) => ({ name: say(g.name), areas: g.areas.map((a) => ({ id: a.name.ko, name: say(a.name) })) })),

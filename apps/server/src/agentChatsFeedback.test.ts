@@ -99,6 +99,9 @@ describe('피드백 맡기기 API', () => {
     expect(input.prompt).toContain(`- key: ${REWORK}`)
     expect(input.prompt).toContain('수정 요청')
     expect(input.brief).toContain('feedback_answer')
+    // 시작한 곳이 첫 말과 작업 설명의 링크에 붙는다 (명세 133 「대화와 잇기」)
+    expect(input.prompt).toContain(`This work started from: feedback ${REWORK}`)
+    expect((await app.inject({ method: 'GET', url: `/api/agent-chats/${id}/board` })).json()).toMatchObject({ work: { rows: [{ id: 'w1', feedback: REWORK, sourced: true }] } })
     // 목록에서 대화와 피드백이 이어진다
     const list = (await app.inject({ method: 'GET', url: '/api/agent-chats' })).json().chats as { id: string; feedback?: string }[]
     expect(list.find((c) => c.id === id)?.feedback).toBe(REWORK)

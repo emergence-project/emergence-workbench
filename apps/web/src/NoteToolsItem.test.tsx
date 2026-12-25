@@ -10,9 +10,9 @@ describe('노트 쓰기 허용', () => {
     expect(html(true)).toMatch(/role="menuitemcheckbox" aria-checked="true"/)
     expect(html(false)).toMatch(/role="menuitemcheckbox" aria-checked="false"/)
   })
-  it('읽기 전용이면 누를 수 없고 까닭을 보인다', () => {
+  it('읽기만이면 누를 수 없고 까닭을 보인다', () => {
     expect(html(true, true)).toContain('disabled')
-    expect(html(true, true)).toContain('읽기 전용에서는')
+    expect(html(true, true)).toContain('「읽기만」에서는')
     expect(html(true)).not.toContain('disabled')
   })
 })

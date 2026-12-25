@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { changeJudgment, splitFront } from '@rw/core'
 import type { SpecClaim } from '@rw/core/contract/appSpecs'
 import { appDocsReader, type AppDocsReader, type PendingDocs } from './appDocs.js'
-import { guardDocs } from './appDocsJob.js'
+import { commentNote, guardDocs, prCommenter } from './appDocsJob.js'
 import { DAY, fixture, SPEC, TODO, type Fixture } from './appDocsWrite.fixture.js'
 import { appDocsWriter, type AppDocsWriter } from './appDocsWrite.js'
 import { devStatus } from './devStatus.js'
@@ -139,6 +139,148 @@ describe('맡은 브랜치에만 있는 물음과 판단', () => {
     const calls: string[][] = [], docs = appDocsReader({ root: f.root, admin: true, chats: f.base, now: () => 0, gh: ghOf(() => [{ n: 31, branch: 'codex/a', oid: mine, files: [SPEC], body: `명세: ${SPEC} · PR 1` }, { n: 32, branch: 'codex/b', oid: theirs, files: [SPEC], body: `명세: ${SPEC} · PR 2`, login: 'them' }], calls) })
     expect((await course(docs)).branches).toMatchObject([{ pr: 31, source: { id: 'pr:31', kind: 'pr' }, questions: [{ id: 'Q2' }] }])
     expect((await questions(docs)).text).not.toContain('남의 물음')
+  })
+})
+
+describe('앱 밖 에이전트의 초안에 한 답 (명세 133 「잇는 규칙」)', () => {
+  /** 앱 밖 에이전트가 PR #31의 글에 물음을 적었다. gh = GitHub를 읽고 쓸 수 있나, post = 댓글이 달리나 */
+  function outside(o: { comment?: boolean; ask?: string } = {}) {
+    f = fixture({ [SPEC]: text(), [TODO]: '# 할 일\n' })
+    f.g(other(), 'checkout', '-q', '-B', 'codex/a', 'origin/main')
+    const st = { up: true, open: true, at: 0, gh: true, post: true, oid: '', tries: 0 }, said: { n: number; body: string }[] = []
+    /** 그 에이전트가 PR의 글을 고쳐 올린다 */
+    const push = (body: string) => { f.put(other(), SPEC, body); f.g(other(), 'commit', '-qam', 'a'); f.g(other(), 'push', '-q', 'origin', 'codex/a'); f.g(f.root, 'fetch', '-q', 'origin'); st.oid = f.g(other(), 'rev-parse', 'HEAD').trim() }
+    push(text({ ask: o.ask ?? Q2 }))
+    let writer: AppDocsWriter | undefined
+    const pending: PendingDocs = { text: (p, x, from) => writer?.pending.text(p, x, from) ?? x, saved: (p, from) => writer?.pending.saved(p, from) ?? null, marks: (p) => writer?.pending.marks(p) ?? { pressed: {}, opened: null }, writes: () => writer?.pending.writes() ?? [], checks: () => [] }
+    const list = ghOf(() => (st.open ? [{ n: 31, branch: 'codex/a', oid: st.oid, files: [SPEC], body: `명세: ${SPEC} · PR 1` }] : []), [])
+    const reader = () => appDocsReader({ root: f.root, admin: true, chats: f.base, pending, now: () => st.at, gh: async (d, args) => { if (!st.gh) throw new Error('GitHub에 닿지 못함'); return list(d, args) } })
+    let docs = reader()
+    const make = () => appDocsWriter({
+      docs, work: f.work, configDir: f.config, now: () => new Date(Date.parse(`${DAY}T12:00:00`) + st.at), online: async () => st.up, refresh: async () => undefined,
+      chats: () => ({ get: () => { throw new Error('대화 없음') }, send: () => { throw new Error('대화에 보내지 않는다') }, create: () => { throw new Error('새 대화를 열지 않는다') }, specClaims: async () => ({ claims: [f.claim({ pr: 31 })], at: null, error: null }) }),
+      ...(o.comment !== false && { commentPr: prCommenter(async (args) => { if (!st.gh) throw new Error('GitHub에 닿지 못함'); if (args[0] === 'api') return said.map((x) => x.body).join('\n'); st.tries++; if (!st.post) throw new Error('댓글 거절'); said.push({ n: Number(args[2]), body: args[4]! }); return '' }) }),
+    })
+    writer = make()
+    const asks = async () => (await questions(docs)).status.questions.map((q) => q.id)
+    const writes = async () => (await docs.list()).writes
+    /** 앱을 다시 켠다: 읽는 쪽도 새로 만들어, 앞서 읽은 PR 목록이 남지 않는다 */
+    const restart = () => { docs = reader(); writer = make() }
+    /** 시간이 흐른 뒤 몇 번 돈다 */
+    const later = async (ms: number, n = 3) => { st.at += ms; for (let i = 0; i < n; i++) await settle(writer!) }
+    return { get docs() { return docs }, st, said, asks, writes, push, later, get writer() { return writer! }, restart }
+  }
+  const answer = (h: ReturnType<typeof outside>, words = '가로 합니다', id = 'Q2') => h.writer.do({ op: 'answer', path: SPEC, from: 'pr:31', id, words })
+  const HOUR = 3_600_000
+
+  it('답은 그 PR의 댓글로 한 번만 남고, 답한 물음은 내 차례에서 빠진다. 연결이 없으면 두었다가 한 번 보낸다', async () => {
+    const h = outside()
+    expect(await h.asks()).toEqual([`${SPEC}@pr:31#Q2`])
+    h.st.up = false
+    expect((await answer(h)).write).toMatchObject({ state: 'told', chat: null, pr: null, from: 'pr:31' })
+    await settle(h.writer)
+    expect(h.said).toEqual([]); expect(await h.asks()).toEqual([])
+    expect((await questions(h.docs)).text).not.toContain('어느 모양으로')
+    // 아직 달지 못한 것은 그렇다고 보인다
+    expect((await h.writes())[0]!.error).toContain('아직 댓글을 달지 못했습니다')
+    // 서버가 다시 켜지고 연결이 돌아오면 한 번 보낸다. 더 돌아도 다시 보내지 않는다
+    h.st.up = true; h.restart()
+    for (let i = 0; i < 3; i++) await settle(h.writer)
+    expect(h.said).toHaveLength(1)
+    expect((await h.writes())[0]).toMatchObject({ state: 'told', error: null })
+    expect(h.said[0]).toMatchObject({ n: 31, body: expect.stringContaining('- 답: 가로 합니다') })
+    expect(h.said[0]!.body).toContain('어느 모양으로 할까요?'); expect(h.said[0]!.body).toContain(`\`${SPEC}\``)
+    // 댓글에는 이 컴퓨터의 경로와 대화의 링크가 없다
+    for (const bad of [f.tmp, '/Users/', 'localhost', 'claude.ai', '#/agent']) expect(h.said[0]!.body, bad).not.toContain(bad)
+    expect(f.st.prs).toHaveLength(0)
+    // 그 에이전트가 답을 글에 적으면 그 일을 치운다
+    h.push(text({ ask: `${Q2}\n  - 답: ${DAY} 가로 합니다` }))
+    await h.later(HOUR)
+    expect(await h.writes()).toEqual([])
+  })
+  it('GitHub를 읽지 못한 채 앱을 다시 켜도 답이 사라지지 않고, 댓글은 한 번만 달린다', async () => {
+    const h = outside()
+    await answer(h); await settle(h.writer)
+    expect(h.said).toHaveLength(1)
+    // 열린 PR 목록을 읽지 못한다: 그 PR의 초안이 보이지 않아도 닫힌 것이 아니다
+    h.st.gh = false; h.restart()
+    await h.later(HOUR); await h.later(HOUR)
+    expect((await h.writes()).map((w) => w.state)).toEqual(['told'])
+    h.st.gh = true; h.restart()
+    await h.later(HOUR)
+    expect((await h.writes()).map((w) => w.state)).toEqual(['told']); expect(await h.asks()).toEqual([])
+    expect(h.said).toHaveLength(1)
+    // 아직 달지 못한 댓글도 같다: 읽지 못하는 동안 두었다가 한 번 단다
+    f.clean()
+    const g = outside()
+    g.st.up = false; await answer(g); await settle(g.writer)
+    g.st.gh = false; g.restart(); await g.later(HOUR)
+    expect((await g.writes()).map((w) => w.state)).toEqual(['told']); expect(g.said).toEqual([])
+    g.st.gh = true; g.st.up = true; g.restart(); await g.later(HOUR); await g.later(HOUR)
+    expect(g.said).toHaveLength(1)
+  })
+  it('표식은 PR · 글 · 물음 · 답으로 만든다: 같은 답을 다시 해도 한 번만 달리고, 다른 답은 따로 달린다', () => {
+    const mark = (pr: number, id: string, said: string) => commentNote(SPEC, pr, id, { q: '물음', said }).pr!.mark
+    expect(mark(31, 'Q2', '가')).toBe(mark(31, 'Q2', '가'))
+    expect(new Set([mark(31, 'Q2', '가'), mark(32, 'Q2', '가'), mark(31, 'Q3', '가'), mark(31, 'Q2', '나')]).size).toBe(4)
+  })
+  it('PR이 닫히면 답한 글을 사용자에게 돌려준다. 달지 못한 댓글이 남은 일도 말없이 지우지 않는다', async () => {
+    const h = outside()
+    h.st.up = false; await answer(h); await settle(h.writer)
+    h.st.open = false
+    await h.later(HOUR)
+    expect(await h.writes()).toMatchObject([{ state: 'changed', error: 'PR #31이 닫혀 답을 댓글로 달지 못했습니다' }])
+    expect(h.said).toEqual([])
+    // 댓글을 단 뒤에 닫혔으면 말이 다르다
+    f.clean()
+    const g = outside()
+    await answer(g); await settle(g.writer); expect(g.said).toHaveLength(1)
+    g.st.open = false; await g.later(HOUR)
+    expect(await g.writes()).toMatchObject([{ state: 'changed', error: 'PR #31이 닫혀, 댓글로 남긴 답이 글에 들어가지 않았습니다' }])
+  })
+  it('앱 밖 에이전트가 PR의 글을 조금 고쳐도 다른 물음에 답할 수 있다', async () => {
+    const two = `${Q2}\n- Q3. 둘째 물음은요?`, h = outside({ ask: two })
+    await answer(h); await settle(h.writer)
+    h.push(text({ ask: two }).replace('첫 문장이다.', '첫 문장을 고쳤다.'))
+    h.st.at += HOUR
+    expect((await answer(h, '나로 합니다', 'Q3')).write).toMatchObject({ state: 'told', from: 'pr:31' })
+    await h.later(0)
+    expect(h.said.map((x) => x.body.match(/- 답: (.*)/)![1])).toEqual(['가로 합니다', '나로 합니다'])
+    expect(await h.asks()).toEqual([])
+    // 답한 줄을 그 에이전트가 고쳐 앞의 답이 얹히지 않아도 다음 물음에 답한다
+    f.clean()
+    const g = outside({ ask: two })
+    await answer(g); await settle(g.writer)
+    g.push(text({ ask: `${Q2.replace('어느 모양으로', '어떤 모양으로')}\n- Q3. 둘째 물음은요?` }))
+    g.st.at += HOUR
+    expect((await answer(g, '나로 합니다', 'Q3')).write).toMatchObject({ state: 'told' })
+    await g.later(0)
+    expect(g.said).toHaveLength(2)
+  })
+  it('댓글이 계속 실패하면 화면에 알리고, 다시 보내는 사이를 벌린다', async () => {
+    const h = outside()
+    h.st.post = false
+    await answer(h); for (let i = 0; i < 4; i++) await settle(h.writer)
+    expect(h.st.tries).toBe(1)
+    expect((await h.writes())[0]!.error).toMatch(/아직 댓글을 달지 못했습니다.*댓글 거절/)
+    await h.later(90_000); expect(h.st.tries).toBe(2)
+    await h.later(90_000); expect(h.st.tries).toBe(2) // 두 번째 뒤에는 2분을 기다린다
+    h.st.post = true; await h.later(HOUR)
+    expect(h.said).toHaveLength(1); expect((await h.writes())[0]!.error).toBeNull()
+  })
+  it('보낸 뒤 끊겨 다시 보내도 같은 댓글을 두 번 달지 않는다', async () => {
+    const calls: string[][] = [], send = prCommenter(async (args) => { calls.push(args); return args[0] === 'api' && calls.length > 2 ? '앞의 댓글 <!-- m1 -->' : '' })
+    await send(7, '답 <!-- m1 -->', 'm1'); await send(7, '답 <!-- m1 -->', 'm1')
+    expect(calls.map((x) => x[0])).toEqual(['api', 'pr', 'api'])
+  })
+  it('이 컴퓨터의 경로나 대화의 링크가 든 답과, 답이 아닌 고침은 받지 않는다. 댓글을 달 길이 없으면 앞처럼 거절한다', async () => {
+    const h = outside()
+    await expect(answer(h, '/Users/someone/x를 보세요')).rejects.toThrow('공개 저장소')
+    const { changed } = await h.writer.do({ op: 'approve', path: SPEC, from: 'pr:31', hash: 'x' })
+    await expect(h.writer.do({ op: 'save', path: SPEC, from: 'pr:31', hash: changed!.hash, body: '다른 글' })).rejects.toThrow('초안')
+    expect(h.said).toEqual([])
+    f.clean()
+    await expect(answer(outside({ comment: false }))).rejects.toThrow('앱 밖의 에이전트')
   })
 })
 

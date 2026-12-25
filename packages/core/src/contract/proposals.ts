@@ -6,7 +6,7 @@ import { z } from 'zod'
 
 /**
  * 보고의 분야. 화면 이름 「분야」(12/2: 「유형」과 헷갈리지 않게).
- * 「도구 · 기능 필요」(12/2 사용자 「에이전트를 통한 앱의 자기 개선」): 일하다 실제로 겪은 불편을 근거로 붙인 도구 · 기능 제안. 거르는 일은 검수 기준 ④가 한다
+ * 「도구 · 기능 필요」(12/2 사용자 「에이전트를 통한 앱의 자기 개선」): 일하다 실제로 겪은 불편을 근거로 붙인 도구 · 기능 제안. 거르는 일은 제안 기준 ②로 검수가 한다
  */
 export const REPORT_KINDS = ['버그', '토큰 낭비', '작업 환경', '디자인', '도구 · 기능 필요'] as const
 /** 보고의 유형: 사용자 피드백의 유형과 같은 셋. 받으면 그 유형의 피드백이 된다 (수정 = 고치라는 권고, 제안 = 개선 · 개발 제안, 질문 = 사용자 의도를 묻는 것) */
@@ -55,7 +55,7 @@ export const ReportBody = z.object({
   by: z.string().trim().min(1).max(40).optional(),
 }).strict()
 export type ReportBody = z.infer<typeof ReportBody>
-/** 중앙 대화가 보낸 보고의 대화 칸 (중앙은 대화 id 대신 이 이름으로 하루 한도를 센다, 12/2 피드백 「중앙 대화」) */
+/** 중앙 대화가 보낸 보고의 대화 칸 (중앙은 대화 id 대신 이 이름으로 적힌다, 12/2 피드백 「중앙 대화」) */
 export const CENTRAL_REPORTER = 'central'
 
 /** 검수 판정 하나 (MCP feedback_screen) */
@@ -64,7 +64,7 @@ export const ScreenItem = z.object({
   verdict: z.enum(SCREEN_VERDICTS),
   /** 판정 근거, 한 줄에 한 사실 (보고서의 「검수」 칸, 번호 목록) */
   reasons: z.array(line(300)).min(1).max(5),
-  /** 거름이면 걸린 기준 번호(1–5) */
+  /** 거름이면 걸린 제안 기준 번호(1–5, PROPOSAL_CRITERIA) */
   criterion: z.number().int().min(1).max(5).optional(),
   /** 합침이면 같은 지적: 보고 id 또는 피드백 키 */
   into: line(200).optional(),
@@ -74,7 +74,9 @@ export const ScreenItem = z.object({
   urgency: z.enum(REPORT_URGENCIES).optional(),
 }).strict()
 export type ScreenItem = z.infer<typeof ScreenItem>
-export const ScreenBody = z.object({ chat: z.string().min(1).max(80), items: z.array(ScreenItem).min(1).max(30) }).strict()
+/** 검수가 한 번에 읽고(feedback_reports) 한 번에 판정하는(feedback_screen) 보고 수. 보내는 수의 한도가 아니다 */
+export const SCREEN_BATCH = 30
+export const ScreenBody = z.object({ chat: z.string().min(1).max(80), items: z.array(ScreenItem).min(1).max(SCREEN_BATCH) }).strict()
 export type ScreenBody = z.infer<typeof ScreenBody>
 
 /** POST /api/proposals/reports/:id/answer: 사용자의 답 (화면만) */
@@ -133,7 +135,15 @@ export const Reports = z.object({
   running: z.string().optional(),
 }).strict()
 export type Reports = z.infer<typeof Reports>
-export const ReportSaved = z.object({ id: z.string(), left: z.number(), /** 한도를 세는 단위: chat = 이 대화, day = 오늘(중앙) */ per: z.enum(['chat', 'day']).optional() }).strict()
+/** ReportSaved.left의 값: 한도로 읽히지 않는 큰 수 (JSON에는 Infinity가 없다) */
+export const NO_LIMIT = Number.MAX_SAFE_INTEGER
+export const ReportSaved = z.object({
+  id: z.string(),
+  /** 이 대화가 이미 보낸, 글자까지 같은 열린 보고라 새로 쓰지 않았다 (id = 그 보고) */
+  same: z.literal(true).optional(),
+  /** 쓰지 않는 칸. 12/25 전에 켜진 앱 밖 MCP 입구가 「N건 더 보낼 수 있다」로 읽고, 없으면 오류를 낸다. 한도가 없어 늘 NO_LIMIT이다. 그런 입구가 남지 않으면 뺀다 */
+  left: z.number().optional(),
+}).strict()
 export type ReportSaved = z.infer<typeof ReportSaved>
 export const ScreenSaved = z.object({ saved: z.number(), raised: z.number() }).strict()
 export type ScreenSaved = z.infer<typeof ScreenSaved>

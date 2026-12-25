@@ -19,7 +19,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', () => ({
     setMaxThinkingTokens: async () => undefined, interrupt: async () => undefined, stopTask: async () => undefined, close: () => undefined,
   }),
 }))
-vi.mock('./agentSandbox.js', async (load) => ({ ...await load<typeof import('./agentSandbox.js')>(), readRules: () => [], sandboxForRun: async () => ({ enabled: true, failIfUnavailable: seen.up }) }))
+vi.mock('./agentSandbox.js', async (load) => ({ ...await load<typeof import('./agentSandbox.js')>(), readRules: () => [], sandboxForRun: async () => ({ enabled: true, failIfUnavailable: seen.up, filesystem: { allowWrite: [], denyWrite: ['/x/hooks'], denyRead: [] } }) }))
 vi.mock('./envFolders.js', async (load) => ({ ...await load<typeof import('./envFolders.js')>(), wallForRun: async (_i: unknown, _c: string, _s: string, cache?: string) => { seen.cache = cache; return seen.wall } }))
 vi.mock('./agentExtras.js', () => ({ userConnectors: () => ({}), skillsPluginDir: () => null }))
 vi.mock('./agentSpend.js', () => ({ noteClaudeSpend: () => undefined }))
@@ -74,6 +74,25 @@ describe.skipIf(process.platform === 'win32')('막힌 답의 한 줄 (명세 138
     const net = await say('project', 'curl https://example.org/a', 'curl: (56) CONNECT tunnel failed, response 403'); expect(net).toMatch(/connect to example\.org.*want "site"/)
     expect(await say('project', 'curl https://example.org/a', 'curl: (22) The requested URL returned error: 403')).toBeUndefined()
   })
+
+  // 명세 136 C7: 격리 안의 pip은 맥의 인증서 확인 서비스에 닿지 못해 실패한다. 확인을 끄지 않고 되는 길을 알린다
+  it('셸: 인증서 확인 서비스에 닿지 못한 실패에는 인증서 확인을 끄지 않는 길을 알린다', async () => {
+    const { after } = wallHooks(cwd, [lib]), o: string[][] = []
+    const failed = (error: string) => call(wallHooks(cwd, [lib], { kind: 'project', onBlocked: (...x) => o.push(x) }).after, { ...base, hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: { command: 'pip install x' }, error })
+    const r = await failed("Could not fetch URL https://pypi.org/simple/x/: There was a problem confirming the ssl certificate: ('OSStatus -26276',) - skipping")
+    expect(r).toContain('legacy-certs'); expect(r).toContain('uv'); expect(r).toContain('Never turn certificate checking off'); expect(r).not.toContain('env_request')
+    expect(o).toEqual([])
+    expect(await failed('SSLCertVerificationError: certificate has expired')).toBeUndefined()
+    // 검토 (12/25): 출력의 끝만 남긴 명령에는 그 오류 번호가 없다. pip이 색인을 읽지 못한 끝 줄로도 같은 길을 알린다
+    const cut = 'ERROR: Could not find a version that satisfies the requirement x (from versions: none)\nERROR: No matching distribution found for x'
+    const tail = await failed(cut)
+    expect(tail).toContain('legacy-certs'); expect(tail).toContain('OSStatus -26276'); expect(tail).toContain('Never turn certificate checking off')
+    const other = (command: string, error: string) => call(wallHooks(cwd, [lib]).after, { ...base, hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: { command }, error })
+    expect(await other('npm install x', cut)).toBeUndefined()
+    expect(await other('.venv/bin/python -m pip install x', cut)).toContain('legacy-certs')
+    expect(await other('pip install x', 'ERROR: Could not find a version that satisfies the requirement x (from versions: 1.0, 2.0)')).toBeUndefined()
+    expect(after).toBeDefined()
+  })
   it('같은 자리가 되풀이해 막히면 멈추라고 하고, 장부에는 프로그램 이름과 자리만 센다', async () => {
     const seenBy: string[][] = [], { after } = wallHooks(cwd, [lib], { kind: 'project', onBlocked: (...x) => seenBy.push(x) }), far = path.join(tmp, 'far')
     fs.mkdirSync(far)
@@ -109,6 +128,27 @@ describe.skipIf(process.platform === 'win32')('막힌 답의 한 줄 (명세 138
     expect(text).toMatch(/Operation not permitted\n.*(환경|Environments)/)
     seen.failed = false; expect((await run()).text).toBe(seen.text)
     seen.text = 'ok'; expect((await run()).text).toBe('ok')
+  })
+  // 명세 136 C5 · C7: 파일 쓰기 도구는 격리가 실제로 걸린 쓰는 프로젝트 대화에만 주고, 그 셸은 파이썬 캐시의 자리를 받는다
+  it('파일 쓰기 도구: 격리가 걸린 쓰는 프로젝트 대화에만 주고, 중앙 · 읽기 전용 · 격리를 띄우지 못한 대화에는 주지 않는다', async () => {
+    const tools = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'], given = (o: Options) => tools.filter((t) => !o.disallowedTools?.includes(t))
+    const open = (await run({ fileWrites: true })).o
+    expect(given(open)).toEqual(tools)
+    for (const k of ['PIP_CACHE_DIR', 'UV_CACHE_DIR']) expect(open.env![k]!.startsWith(`${open.env!.RW_LEAN_DIR}${path.sep}`), k).toBe(true)
+    expect(open.env).not.toHaveProperty('MPLCONFIGDIR')
+    expect(given((await run()).o)).toEqual([])
+    for (const o of [{ central: true }, { write: 'read' }]) expect(given((await run({ fileWrites: true, ...o })).o), JSON.stringify(o)).toEqual([])
+    seen.up = false
+    const down = (await run({ fileWrites: true })).o
+    expect(given(down)).toEqual([])
+    expect(given((await run({ appChat: 'c' })).o)).toEqual(tools)
+  })
+  // 검토의 높음 (12/25): 판정이 볼 막는 자리는 실행기가 실제로 건 격리에서 그대로 넘긴다 (벽이 없어도)
+  it('실행기는 실제로 건 격리가 쓰기를 막는 자리를 판정에 알린다', async () => {
+    const told: unknown[][] = []
+    await run({ fileWrites: true, onSandbox: (...a: unknown[]) => { told.push(a) } })
+    expect(told).toEqual([[true, true, undefined, ['/x/hooks']]])
+    expect(seen.options?.sandbox?.filesystem?.denyWrite).toEqual(['/x/hooks'])
   })
   it('격리를 띄우지 못하거나 벽이 없는 대화는 전과 같다: 읽기 벽도 벽 훅도 없고, 결과를 바꾸지 않는다 (C8)', async () => {
     for (const [w, up] of [[undefined, true], [wall, false]] as const) {

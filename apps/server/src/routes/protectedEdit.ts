@@ -16,7 +16,7 @@ export function registerProtectedEdit(app: FastifyInstance, configDir: string, w
   const editor = work && protectedEditor(configDir, work)
   /** 쓰는 길은 화면의 사용자만: MCP 입구의 요청(x-rw-agent)은 거절한다. 머리는 사용자가 눌렀다는 증거가 아니다(격리 밖의 스크립트는 흉내 낼 수 있다): 그래서 앱은 PR만 열고 합치지 않는다 */
   const user = (req: FastifyRequest) => {
-    if (!fromScreen(req)) throw new WorkbenchError(403, t('보호 경로는 사용자가 설정 화면에서만 고칩니다', 'Only you can change the protected paths, in Settings'))
+    if (!fromScreen(req)) throw new WorkbenchError(403, t('잠긴 글 목록은 사용자가 앱 문서 화면에서만 고칩니다', 'Only you can change the locked texts, on the App docs screen'))
     if (!editor) throw new WorkbenchError(404, t('이 앱은 앱 저장소에 PR을 열지 않습니다', 'This app does not open PRs in the app repository'))
     return editor
   }

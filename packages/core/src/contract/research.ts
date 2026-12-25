@@ -339,6 +339,12 @@ export const TrashedNote = z.object({ id: z.string(), name: z.string(), from: z.
 export const TrashList = z.array(TrashedNote)
 export const RestoredNote = z.object({ path: z.string() }).strict()
 
+/** 프로젝트 대화가 쓰기 도구로 덮어쓰기 전에 남긴 사본 (명세 136, 서버 agentWriteCopies.ts). file: 저장소 기준 경로, at: 남긴 때 (ISO), size: 바이트, chat: 남긴 대화 */
+export const WriteCopy = z.object({ id: z.string(), file: z.string(), at: z.string(), size: z.number(), chat: z.string().optional() }).strict()
+export const WriteCopyList = z.array(WriteCopy)
+/** 되살린 결과. kept: 되살리기 전의 글을 남긴 사본 (git에 없는 글이었을 때) */
+export const RestoredCopy = z.object({ file: z.string(), kept: WriteCopy.optional() }).strict()
+
 // ---------- 자료 (routes/materials.ts) ----------
 
 /** refs.bib 논문 하나 (서버 materials.ts). file: 받아 둔 PDF, source: 어느 .bib에서 왔는지 */
@@ -474,6 +480,9 @@ export type AllBodyOnlyResult = z.infer<typeof AllBodyOnlyResult>
 export type TrashedNote = z.infer<typeof TrashedNote>
 export type TrashList = z.infer<typeof TrashList>
 export type RestoredNote = z.infer<typeof RestoredNote>
+export type WriteCopy = z.infer<typeof WriteCopy>
+export type WriteCopyList = z.infer<typeof WriteCopyList>
+export type RestoredCopy = z.infer<typeof RestoredCopy>
 export type BibEntry = z.infer<typeof BibEntry>
 export type MaterialFile = z.infer<typeof MaterialFile>
 export type MaterialList = z.infer<typeof MaterialList>
