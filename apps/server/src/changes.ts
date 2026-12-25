@@ -54,11 +54,14 @@ const strip = (file: string, prefix: string) => (prefix && file.startsWith(prefi
 
 interface Touch { file: string; status: string; from?: string; author: string; at: string; uncommitted: boolean }
 
-/** 커밋이 하나도 없는 새 저장소인가 (그 밖의 실패는 그대로 던진다) */
+/** 커밋이 하나도 없는 새 저장소인가. HEAD를 읽지 못하는데 브랜치 파일이 있으면 깨진 것이라 던진다 (전원이 끊기면 빈 파일로 남는다) */
 async function noCommits(repo: string): Promise<boolean> {
   try { await git(repo, ['rev-parse', '--verify', '-q', 'HEAD'], { timeout: GIT_TIMEOUT.read }); return false } catch (e) {
-    if (e instanceof Error && 'code' in e && e.code === 1) return true
-    throw e
+    if (!(e instanceof Error && 'code' in e && e.code === 1)) throw e
+    const ref = await git(repo, ['symbolic-ref', '-q', 'HEAD'], { timeout: GIT_TIMEOUT.read })
+    const file = await git(repo, ['rev-parse', '--git-path', ref.trim()], { timeout: GIT_TIMEOUT.read })
+    if (fs.existsSync(path.resolve(repo, file.trim()))) throw e
+    return true
   }
 }
 

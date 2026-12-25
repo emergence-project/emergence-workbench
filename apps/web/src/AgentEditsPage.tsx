@@ -340,7 +340,7 @@ function HunkRow({ rv, h, onGoto, picked, expanded, busy, render, raw, talks, ta
             {info && editing !== null ? <InfoEdit value={editing} onChange={edit.write} />
               : info && !raw ? <InfoText text={h.current} other={h.base} side="add" />
               : editing !== null
-              ? <textarea className="ae-edit" aria-label={t('고칠 글', 'Text to edit')} value={editing} rows={Math.min(16, Math.max(3, editing.split('\n').length + 1))} onChange={(e) => edit.write(e.target.value)} autoFocus />
+              ? <textarea className="ae-edit" aria-label={t('고칠 글', 'Text to edit')} value={editing} readOnly={busy} rows={Math.min(16, Math.max(3, editing.split('\n').length + 1))} onChange={(e) => edit.write(e.target.value)} autoFocus />
               : h.current ? <HunkText key={`${k}:${h.current}`} text={h.current} render={render} /> : <p className="ae-none">{t('지운 문단', 'Removed paragraph')}</p>}
             {edit.moved && <><p className="error-text" role="alert">{t('적는 사이 이 문단이 바뀌었습니다. 저장하면 아래의 지금 글을 덮어씁니다.', 'This paragraph changed while you were writing. Saving overwrites the current text below.')}</p>{h.current ? <HunkText text={h.current} render={render} /> : <p className="ae-none">{t('지운 문단', 'Removed paragraph')}</p>}</>}
             {editing === null && onlySpacing(h.base, h.current) && <p className="ae-none">{t('띄어쓰기 · 줄바꿈만 바뀜', 'Only spacing or line breaks changed')}</p>}

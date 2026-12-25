@@ -144,7 +144,7 @@ function InlineHunk({ rv, rid, h, busy, render, onAct }: { rv: EditReview; rid: 
       <div className="ie-cur">
         {editing !== null ? <>
           {info ? <InfoEdit value={editing} onChange={edit.write} />
-            : <textarea className="ae-edit" aria-label={t('고칠 글', 'Text to edit')} value={editing} rows={Math.min(12, Math.max(3, editing.split('\n').length + 1))} onChange={(e) => edit.write(e.target.value)} autoFocus />}
+            : <textarea className="ae-edit" aria-label={t('고칠 글', 'Text to edit')} value={editing} readOnly={busy} rows={Math.min(12, Math.max(3, editing.split('\n').length + 1))} onChange={(e) => edit.write(e.target.value)} autoFocus />}
           {edit.moved && <><p className="error-text" role="alert">{t('적는 사이 이 문단이 바뀌었습니다. 저장하면 아래의 지금 글을 덮어씁니다.', 'This paragraph changed while you were writing. Saving overwrites the current text below.')}</p>{h.current ? <Text text={h.current} render={render} /> : <p className="ae-none">{t('지운 문단', 'Removed paragraph')}</p>}</>}
           <div className="ie-edit-acts">
             <Button sm disabled={busy} onClick={close}>{t('취소', 'Cancel')}</Button>

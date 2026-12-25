@@ -176,6 +176,10 @@ describe('변경사항', () => {
     const head = path.join(repo, '.git/HEAD'), ref = fs.readFileSync(head)
     fs.writeFileSync(head, `${'1'.repeat(40)}\n`)
     try { expect(await read()).toMatchObject({ noGit: true, items: [] }) } finally { fs.writeFileSync(head, ref) }
+    // 전원이 끊긴 뒤 남는 빈 브랜치 파일은 새 저장소가 아니다
+    const branch = path.join(repo, '.git', ref.toString().trim().replace('ref: ', '')), tip = fs.readFileSync(branch)
+    fs.writeFileSync(branch, '')
+    try { expect(await read()).toMatchObject({ noGit: true, items: [] }) } finally { fs.writeFileSync(branch, tip) }
     expect((await app.inject({ method: 'GET', url: `${R}/changes` })).json().agents).toEqual(before)
     fs.writeFileSync(head, 'ref: refs/heads/no-commit-yet\n')
     try {
