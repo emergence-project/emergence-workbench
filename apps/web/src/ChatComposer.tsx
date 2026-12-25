@@ -408,8 +408,8 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
             // 마지막으로 고른 글 (노트 · 보고서와 그 밖의 모든 화면, 선택이 풀리거나 그 화면이 닫혀도 남는다, RecordContext). 없으면 흐리게
             const sel = lastRecordSelection()
             const where = sel && `${!sel.rid || sel.rid === rid ? '' : `${sel.rid}:`}${sel.target}${sel.line ? `:${sel.line}` : ''}`
-            const item = (ico: ReactNode, name: string, run: () => void, key?: string, off?: string) => (
-              <button role="menuitem" className="ac-add-item" disabled={!!off} data-tip={off} onClick={() => { close(); run() }}>
+            const item = (ico: ReactNode, name: string, run: () => void, key?: string, off?: string, tip?: string) => (
+              <button role="menuitem" className="ac-add-item" disabled={!!off} data-tip={off ?? tip} onClick={() => { close(); run() }}>
                 <span className="ac-add-ico" aria-hidden>{ico}</span><span className="ac-add-name">{name}</span>{key && <span className="muted mono ac-key">{key}</span>}
               </button>
             )
@@ -419,7 +419,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
               {item(Icon.command, t('명령 고르기', 'Pick a command'), () => startToken('/'), '/')}
               {item(Icon.screen, t('지금 화면 추가', 'Add current screen'), () => addAttach({ kind: 'screen', ref: (location.hash || '#/').slice(0, 400), label: (placeOf(document.title).at(-1) ?? t('첫 화면', 'Start')).slice(0, 200), text: screenLine() }))}
               {item(Icon.quote, t('고른 글 추가', 'Add selected text'), () => { if (sel) addAttach({ kind: 'selection', ref: where!.slice(0, 400), label: sel.quote.replace(/\s+/g, ' ').slice(0, 40), text: sel.quote.slice(0, 4000) }) },
-                undefined, sel ? undefined : t('화면에서 글을 고르면 추가할 수 있습니다', 'Select some text on a screen first'))}
+                undefined, sel ? undefined : t('화면에서 글을 고르면 추가할 수 있습니다', 'Select some text on a screen first'), sel ? `「${sel.quote.replace(/\s+/g, ' ').slice(0, 60)}」` : undefined)}
             </>
           }}
         </PopButton>
