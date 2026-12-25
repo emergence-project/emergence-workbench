@@ -173,6 +173,28 @@ describe('돈과 한도 (명세 137)', () => {
     wait(1); await c.tick()
     expect(only(c)).toMatchObject([{ state: 'done' }, { path: SECOND, state: 'failed', error: expect.stringContaining('확인하지 못함') }]); expect(opened).toHaveLength(1)
   })
+  it('모르는 계정이라 열지 않은 확인은 계정을 읽게 되면 한 번만 더 본다. 돈이 든다고 읽히면 그 이유로 남는다', async () => {
+    const unknown = { why: '확인하지 못함', asking: true as const }, refuse = async (x: ReturnType<typeof make>) => { paid = unknown; await x.tick(); wait(10); await x.tick() }, states = (x: ReturnType<typeof make>) => only(x).map((r) => r.state)
+    let c = make(); await refuse(c); wait(24 * 60); await c.tick()
+    expect([states(c), opened.length]).toEqual([['failed', 'failed'], 0])
+    // 앱이 다시 켜진 뒤 읽게 됐다. 여는 순간 다시 모르면 그것이 마지막이다
+    c = make(); const real = a.docs.list; let once = true
+    paid = undefined
+    a.docs.list = async () => { if (once) { once = false; paid = unknown } return real() }
+    await c.tick(); wait(10); await c.tick(); a.docs.list = real
+    expect([states(c), opened.length]).toEqual([['failed', 'failed'], 0])
+    paid = undefined; wait(24 * 60); await c.tick(); await c.tick(); expect(opened).toHaveLength(0)
+  })
+  it('모르던 계정이 돈이 들지 않으면 그 확인을 열고, 돈이 들면 열지 않는다', async () => {
+    paid = { why: '확인하지 못함', asking: true }
+    const c = make(); await c.tick(); wait(10); await c.tick(); expect(only(c)).toHaveLength(2)
+    paid = undefined; await c.tick()
+    expect(opened).toHaveLength(1); expect(only(c).find((r) => r.path === SPEC)).toMatchObject({ state: 'running' })
+    f.rows.set('k1', { id: 'k1', state: 'idle', items: [{ kind: 'text', at: DAY, text: OK }] }); paid = { why: '추가 사용량이 켜져 있음' }
+    await c.tick(); await c.tick()
+    expect(only(c).find((r) => r.path === SECOND)).toMatchObject({ state: 'failed', error: expect.stringContaining('추가 사용량이 켜져') }); expect(opened).toHaveLength(1)
+    paid = undefined; wait(24 * 60); await c.tick(); expect(opened).toHaveLength(1)
+  })
   it('한도에 걸려 끊긴 확인은 실패도 어긋남도 아니다. 앱이 다시 켜져도 기다리고, 이은 뒤의 답을 읽는다', async () => {
     let c = make(); await c.tick()
     f.rows.set('k1', { id: 'k1', state: 'error', items: [{ kind: 'text', at: DAY, text: 'C1: 맞음\nC2: 어긋남 — 아직 보는 중' }] }); rest = 'wait'

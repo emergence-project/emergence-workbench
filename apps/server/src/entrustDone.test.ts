@@ -128,6 +128,14 @@ describe('완료 조건의 확인', () => {
     expect((await report()).checked).toMatchObject([{ state: 'left', why: '확인이 2시간 안에 끝나지 않음' }])
   })
 
+  it('다른 명세의 확인이 한도를 기다려도 이 명세의 시간은 흐른다. 맡긴 명세끼리도, 맡기지 않은 명세도 같다', async () => {
+    await begin(); await land(); checks = [check({ id: 'z', path: '.agents/specs/9-s.md', chat: 'k' })]
+    chats.set('k', { spec: SPEC, unit: 'k', first: '', state: 'limit' }); await minutes(100)
+    expect(await run()).not.toBeNull()
+    await minutes(25)
+    expect((await report()).checked).toMatchObject([{ state: 'left', why: expect.stringContaining('다른 명세의 확인이 끝나지 않아') }])
+  })
+
   it('사용자가 「아님」으로 답한 조건은 사용자의 말로 남긴다', async () => {
     text = textOf([{ x: true, proof: GOOD }]).replace(/(근거: .*)/, '$1\n  - 아님: 2026-01-05 · 느림')
     await begin(); await land(); await minutes(20)

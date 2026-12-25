@@ -22,7 +22,8 @@ import { WorkbenchError } from './workbench.js'
 
 const Picked = z.object({ id: z.string(), sum: z.string() })
 const Row = AppDocCheck.extend({ /** 견준 초안이 있는 곳과 견준 글의 커밋 · 글 */ from: z.string().nullable(), commit: z.string(), text: z.string(), /** 실패한 견줌을 앱이 다시 한 번 수 */ tries: z.number().default(0),
-  /** 완료의 확인: 확인한 글과 물은 조건 (appDocsDone.ts) */ key: z.string().default(''), asked: z.object({ review: z.array(Picked), tries: z.array(Picked) }).default({ review: [], tries: [] }) })
+  /** 완료의 확인: 확인한 글과 물은 조건 (appDocsDone.ts) */ key: z.string().default(''), asked: z.object({ review: z.array(Picked), tries: z.array(Picked) }).default({ review: [], tries: [] }),
+  /** 계정을 읽지 못해 열지 않은 확인: 읽게 되면 한 번 더 본다 (tries 0 = 읽기를 기다림, 1 = 이제 다시 볼 차례) */ unread: z.boolean().default(false) })
 type Row = z.infer<typeof Row>
 const Store = z.object({ rows: z.array(Row) })
 /** 답의 끝: 이 줄이 없으면 답이 잘렸거나 끝나지 않았다 (대화 기록은 한 글을 8천 자까지 적는다) */
@@ -86,8 +87,8 @@ export function appDocsChecker(d: CheckDeps) {
     fs.renameSync(`${file}.tmp`, file)
     d.changed?.()
   }
-  const wire = ({ from: _f, commit: _c, text: _t, tries: _n, key: _k, asked: _a, ...r }: Row): AppDocCheck => r
-  const rowOf = (o: Pick<Row, 'kind' | 'path'> & Partial<Row>): Row => ({ id: crypto.randomUUID(), state: 'running', chat: null, at: now().toISOString(), words: null, hash: null, files: [], impact: null, error: null, from: null, commit: '', text: '', tries: 0, key: '', asked: { review: [], tries: [] }, ...o })
+  const wire = ({ from: _f, commit: _c, text: _t, tries: _n, key: _k, asked: _a, unread: _u, ...r }: Row): AppDocCheck => r
+  const rowOf = (o: Pick<Row, 'kind' | 'path'> & Partial<Row>): Row => ({ id: crypto.randomUUID(), state: 'running', chat: null, at: now().toISOString(), words: null, hash: null, files: [], impact: null, error: null, from: null, commit: '', text: '', tries: 0, key: '', asked: { review: [], tries: [] }, unread: false, ...o })
   /** typed = 사용자가 화면에서 직접 시켰다 */
   const ask = (o: Pick<Row, 'kind' | 'path'> & Partial<Row>, prompt: string, title: string, typed = false): Row => {
     const chats = d.chats()
@@ -98,6 +99,7 @@ export function appDocsChecker(d: CheckDeps) {
     save()
     return r
   }
+  const refused = (why: string) => t(`돈이 들 수 있어 확인하는 대화를 열지 않음: ${why}`, `The check was not opened, because it could cost money: ${why}`).slice(0, 1000)
   const need = async (p: string): Promise<DocNow> => {
     const cur = await d.docs.now(p)
     if (!cur) throw new WorkbenchError(404, t('앱 문서에 없는 글입니다', 'Not in the app documents'))
@@ -140,6 +142,14 @@ export function appDocsChecker(d: CheckDeps) {
 
   // ---------- 완료의 확인 ----------
   const doneRows = () => store.rows.filter((r) => r.kind === 'done')
+  const lookAgain = (r: Row) => r.state === 'failed' && r.unread && r.tries > 0
+  /** 읽지 못하던 계정을 읽었나: 돈이 들지 않으면 다시 볼 차례로 두고, 돈이 들면 그 이유로 바꾼다. 아직 모르면 그대로 기다린다 (새로 읽기의 간격은 계정 쪽이 정한다) */
+  function readAgain(): void {
+    const rows = doneRows().filter((r) => r.unread && r.state === 'failed' && !r.tries), port = rows.length ? d.accounts?.() : undefined, no = port?.paid()
+    if (!port || no?.asking) return
+    for (const r of rows) { if (no) { r.unread = false; r.error = refused(no.why) } else r.tries = 1 }
+    save()
+  }
   /** 앞의 글을 확인하다 실패한 줄은 이제 쓰이지 않는다 */
   const onlyDone = (r: Row) => { store.rows = store.rows.filter((x) => x === r || x.kind !== 'done' || x.path !== r.path || x.state === 'running'); save() }
   const doneAsk = (p: string, spec: SpecDoc, commit: string, typed: boolean): Row => {
@@ -148,9 +158,10 @@ export function appDocsChecker(d: CheckDeps) {
     onlyDone(r)
     return r
   }
-  /** 돈이 들 수 있어 열지 않은 확인: 대화 없이 이유만 남긴다. 실패한 확인처럼 저절로 다시 열지 않고, 사용자가 「다시 확인」을 누르면 연다 */
-  const doneRefuse = (p: string, spec: SpecDoc, why: string) => {
-    const asked = askedOf(spec), r = rowOf({ kind: 'done', path: p, state: 'failed', asked, key: doneKey(spec, asked), error: t(`돈이 들 수 있어 확인하는 대화를 열지 않음: ${why}`, `The check was not opened, because it could cost money: ${why}`).slice(0, 1000) })
+  /** 돈이 들 수 있어 열지 않은 확인: 대화 없이 이유만 남긴다. 실패한 확인처럼 저절로 다시 열지 않고, 사용자가 「다시 확인」을 누르면 연다. 계정을 읽지 못한 것이면 같은 글에 한 번만 더 본다 */
+  const doneRefuse = (p: string, spec: SpecDoc, why: string, asking: boolean) => {
+    const asked = askedOf(spec), key = doneKey(spec, asked), again = doneRows().some((x) => x.path === p && x.key === key && lookAgain(x))
+    const r = rowOf({ kind: 'done', path: p, state: 'failed', asked, key, unread: asking && !again, error: refused(why) })
     store.rows.push(r); onlyDone(r)
   }
   /** 확인한 결과를 글에 적는다. 그사이 조건이나 근거가 바뀌었으면 적지 않는다: 새 글로 다시 확인한다 */
@@ -177,7 +188,7 @@ export function appDocsChecker(d: CheckDeps) {
   let reading: number | undefined
   /** 근거가 다 붙은 명세 하나의 확인을 연다. 돈이 들 수 있는 계정이면 열지 않고 이유를 남긴다. 모르면 PAUSE까지 새로 읽고, 그래도 모르면 돈이 드는 쪽으로 본다 */
   async function doneNext(list: AppDocs): Promise<number> {
-    const { open, wait, lost } = nextDone(list, doneRows()), later = now().getTime() + OTHERS
+    const { open, wait, lost } = nextDone(list, doneRows().filter((r) => !lookAgain(r))), later = now().getTime() + OTHERS
     for (const r of doneRows().filter((x) => lost.includes(x.id))) fail(r, t('확인한 결과가 글에 남지 않았습니다', 'The result of the check did not stay in the doc'))
     let wake = wait ? later : Infinity
     if (doneRows().filter((r) => r.state === 'running').length >= AUTO_AT_ONCE) return wake
@@ -186,7 +197,7 @@ export function appDocsChecker(d: CheckDeps) {
       if ((await d.docs.prsOn(x.path)).some((p) => p.title.endsWith(REVIEWED_TITLE))) { wake = later; continue }
       const no = d.accounts?.()?.paid(), at = now().getTime()
       if (no?.asking && at - (reading ??= at) < PAUSE) return at
-      if (no) { doneRefuse(x.path, x.spec, no.why); continue }
+      if (no) { doneRefuse(x.path, x.spec, no.why, !!no.asking); continue }
       doneAsk(x.path, x.spec, list.commit ?? '', false)
       break
     }
@@ -304,7 +315,7 @@ export function appDocsChecker(d: CheckDeps) {
   const collect = () => (running ??= (async () => { for (const r of store.rows.filter((x) => x.state === 'running')) await read(r).catch((e: unknown) => console.warn(`앱 문서: 에이전트의 답을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`)) })().finally(() => { running = undefined }))
   return {
     start, collect,
-    tick: async () => { await collect(); await openIfChanged() },
+    tick: async () => { await collect(); readAgain(); await openIfChanged() },
     rows: () => store.rows.map(wire),
     /** 사용자가 결과를 승인했다 */
     async approve(id: string) {

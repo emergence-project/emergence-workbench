@@ -61,6 +61,7 @@ export function doneOf(doc: AppDoc, run: Ran, f: CheckFacts): Done {
   if (mine?.state !== 'running' && stopped) return left(t(`돈이 들 수 있어 확인을 멈춤: ${stopped}`, `The check was stopped, because it could cost money: ${stopped}`))
   // 확인은 한 번에 하나만 열린다: 다른 명세를 확인하는 동안에는 이 명세의 새 확인이 아직 열리지 않았을 수 있다
   if (mine?.state === 'failed' && age >= CHECK_LIMITS.failed && !rows.some((r) => r.state === 'running')) return left(t(`확인하지 못함: ${mine.error ?? ''}`, `The check failed: ${mine.error ?? ''}`))
+  if (late && mine?.state !== 'running' && rows.some((r) => r.state === 'running')) return left(t('다른 명세의 확인이 끝나지 않아 2시간 안에 확인이 열리지 않음', 'The check did not open within 2 hours, because the check of another spec has not finished'))
   if (late) return left(t('확인이 2시간 안에 끝나지 않음', 'The check did not finish within 2 hours'))
   return wait(mine?.state === 'running' ? t('다른 에이전트가 완료 조건을 확인하는 중입니다', 'Another agent is checking the conditions') : t('완료 조건의 확인이 열리기를 기다립니다', 'Waits until the check of the conditions opens'))
 }
