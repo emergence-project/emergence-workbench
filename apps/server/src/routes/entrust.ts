@@ -52,7 +52,7 @@ export function registerEntrust(app: FastifyInstance, ctx: RouteContext, o: { do
     const doing = await work
     if (strict && !doing) throw new Error(t('하는 일을 읽지 못함', 'the work in progress could not be read'))
     const seen = { prs: f.prs, work: doing, chats: statusChats(ctx.agentChats?.list() ?? []), at, specs: list.docs.flatMap((d) => (d.spec ? [{ spec: d.spec }] : [])) }
-    return { docs: list.docs, overlaps: (spec) => specOverlaps(spec, seen) }
+    return { docs: list.docs, checks: list.checks, writes: list.writes, overlaps: (spec) => specOverlaps(spec, seen) }
   }
   const runner = new Entrust({
     file: path.join(ctx.opts.configDir, 'entrusted-specs.json'), chats: () => ctx.agentChats?.entrust,
