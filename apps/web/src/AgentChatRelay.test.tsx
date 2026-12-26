@@ -48,6 +48,12 @@ describe('시안 카드', () => {
     const html = wrap(<MockupCard chat={chat} it={{ ...ask, mockup: { files: ['a'], options: [] } }} onError={() => undefined} dock />)
     expect(html.match(/data-ui="시안 진행 버튼"/g)).toHaveLength(1)
     expect(html).not.toContain('로 진행')
+    expect(html).toContain('ac-well-label">시안</div>')
+  })
+
+  it('시안이 둘 이상이면 이름표에 수를 보인다 (12/27: 그림이 카드 아래로 밀려도 몇 개인지 알게)', () => {
+    const html = wrap(<MockupCard chat={chat} it={{ ...ask, mockup: { files: ['a', 'b', 'c'], options: ['A', 'B', 'C'] } }} onError={() => undefined} dock />)
+    expect(html).toContain('ac-well-label">시안 3개</div>')
   })
 
   it('할 말 없이 「아니요」면 「닫음」, 할 말이 있으면 「바꿔서 다시」', () => {
