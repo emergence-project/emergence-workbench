@@ -56,7 +56,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
   const api = tasksApi(rid)
   const status = marks?.status ?? v2.status
   const delivery = marks?.delivery
-  const face = statusFace(status, delivery)
+  const face = statusFace(status, delivery, v2.chat)
   const why = turnReasons(status, delivery)
   const closed = v2.closed
   const s = v2.sections

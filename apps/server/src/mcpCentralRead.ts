@@ -65,6 +65,7 @@ function itemLine(i: ChatItem, last: boolean): string | undefined {
     case 'confirm': return `confirm card ${i.id} (user only) ${i.answer ?? 'WAITING'}${i.state ? ` ${i.state}` : ''}: ${i.repo.slug} ${i.branch} → ${i.base}${i.pr ? ` · PR #${i.pr.number}` : ''}${i.why ? ` · ${flat(i.why, 200)}` : ''}`
     case 'info': return `project info card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} · ${Object.keys(i.next).join(', ')} · ${flat(i.why, 200)}`
     case 'topic': return `topic card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} › ${flat(i.now.title, 80)} (${i.topic}) · ${Object.keys(i.next).join(', ')} · ${flat(i.why, 200)}`
+    case 'newtask': return `task card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} › ${flat(i.title ?? i.draft.title, 80)}${i.task ? ` (${i.task})` : ''} · ${flat(i.draft.task, 200)}`
     case 'env': return `folder or site request card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.want} ${flat(i.place, 200)} · ${flat(i.why, 200)}`
     case 'account': return `paid account card ${i.id} (user only) ${i.answer ?? (i.later ? 'approved, changes when the turn ends' : 'WAITING')}: ${flat(i.from.name, 80)} → ${flat((i.picked ?? i.later ?? i.to).name, 80)} · ${flat(i.why, 200)}${i.note ? ` — note: ${flat(i.note, 200)}` : ''}`
     case 'todos': return `todos ${i.todos.filter((x) => x.state === 'completed').length}/${i.todos.length}`

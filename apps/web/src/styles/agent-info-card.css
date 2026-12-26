@@ -1,4 +1,4 @@
-/* 바꾸자는 제안 카드의 배치: 프로젝트 정보 (12/23, AgentInfoCard.tsx) · 주제 (12/26, AgentTopicCard.tsx). 폴더 · 사이트 카드도 같은 배치를 쓴다.
+/* 바꾸자는 제안 카드의 배치: 프로젝트 정보 (12/23, AgentInfoCard.tsx) · 주제 (12/26, AgentTopicCard.tsx) · 새 작업 (12/26, AgentTaskCard.tsx). 폴더 · 사이트 카드도 같은 배치를 쓴다.
  * 길면 내용 상자 하나만 내리고 단추 줄은 늘 보인다 */
 .ac-ask-dock > .ac-infocard { display: flex; flex-direction: column; overflow: hidden; }
 .ac-ask-dock > .ac-infocard > .kcard-top { flex: none; }
@@ -16,3 +16,15 @@
 .ac-change-text { margin-top: var(--sp-1); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .ac-change-text .memo-text { margin-top: 0; }
 .ac-change-fields { grid-template-columns: max-content minmax(0, 1fr); align-items: start; margin-top: var(--sp-2); }
+/* 작업 제안 카드 (12/26, AgentTaskCard.tsx): 칸 이름과 값 두 열. 물음은 누르면 「수정」 창이 그 칸에서 열린다 */
+.ac-task-fields { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); font-size: var(--fs-sm); }
+.ac-task-f { display: contents; }
+.ac-task-f > div { min-width: 0; overflow-wrap: anywhere; }
+.ac-task-f b { font-weight: var(--fw-medium); }
+.ac-task-f .memo-text { margin-top: 0; }
+.ac-task-ask { display: flex; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2); border: 0; border-radius: var(--r-sm); background: var(--card-code-bg); color: inherit; font: inherit; font-size: var(--fs-xs); text-align: left; overflow-wrap: anywhere; }
+button.ac-task-ask { width: 100%; cursor: pointer; }
+button.ac-task-ask:hover { background: var(--bg-hover); }
+.ac-task-ask > .muted { flex: none; }
+.ac-task-more { display: grid; gap: var(--sp-1); font-size: var(--fs-xs); }
+.ac-task-more > div { display: flex; flex-wrap: wrap; gap: var(--sp-1); }

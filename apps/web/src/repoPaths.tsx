@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { looksLikeRepoPath } from '@rw/core'
 import { api, type RepoFile } from './api'
 import { qk } from './queries'
 import { filePicture, useOpenFromChat } from './chatOpen'
@@ -17,8 +18,7 @@ export interface RecordRef { target: string; id: string }
 /** 에이전트 대화 안의 링크는 파일 탭 대신 chatOpen.tsx의 규칙으로 연다 (명세 124) */
 export const RepoPathContext = createContext<{ rid: string; from?: RecordRef } | null>(null)
 
-export const looksLikeRepoPath = (s: string): boolean =>
-  !/\s/.test(s) && !/^[a-z]+:\/\//i.test(s) && !s.startsWith('/') && /^[^/]+(\/[^/]+)+$/.test(s.replace(/^\.\//, '')) && /\.[A-Za-z0-9]{1,8}$/.test(s)
+export { looksLikeRepoPath }
 
 const isPath = (s: string) => looksLikeRepoPath(s.replace(/^\//, ''))
 /** 한 글에 적힌 경로들: 이름이 같은 파일을 위 폴더로 가를 때 본다 (fileIcons.tsx fileLabel) */

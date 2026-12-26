@@ -104,8 +104,8 @@ describe('대화를 서버에서', () => {
     expect(calls).toHaveLength(k)
     await app.inject({ method: 'POST', url: '/api/agent-chats/s1/confirm-card', payload: { card: 'c1', answer: 'confirm' } })
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1/confirm-card')
-    // 프로젝트 정보 제안 카드(12/23 피드백 09:12)와 주제 제안 카드(12/25 피드백 18:59)의 답도 같다
-    for (const p of ['info-card', 'topic-card']) {
+    // 프로젝트 정보(12/23 피드백 09:12) · 주제(12/25 피드백 18:59) · 작업(12/26 피드백 19:15) 제안 카드의 답도 같다
+    for (const p of ['info-card', 'topic-card', 'task-card']) {
       const before = calls.length
       expect((await app.inject({ method: 'POST', url: `/api/agent-chats/s1/${p}`, payload: { card: 'c1', answer: 'changed' }, headers: { 'x-rw-agent': 'claude-code' } })).statusCode).toBe(403)
       expect(calls).toHaveLength(before)

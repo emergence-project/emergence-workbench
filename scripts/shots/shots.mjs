@@ -764,6 +764,35 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
       })
     }
+    if (name.startsWith('agent-task-') && done) {
+      // 작업 제안 카드 (12/26 피드백 19:15): 위와 같이 대화 응답만 바꾼다. 두 장이 함께 기다려 넘기는 단추가 보인다
+      await page.goto('about:blank')
+      const at = new Date().toISOString(), en = options.lang === 'en'
+      const project = (await fetch(`${base}api/researches/${encodeURIComponent(rid)}`).then((r) => r.json())).research.title
+      const card = {
+        kind: 'newtask', at, id: 'shot-task-1', rid, project,
+        draft: {
+          title: en ? 'Try other starting colourings' : '초기 색칠을 바꿔 보기',
+          task: en
+            ? 'The search did not finish for three maps with $n = 13$ regions. See whether another starting colouring helps.\n\n- Start from a random colouring\n- Start from the answer for $n = 12$'
+            : '나라가 $n = 13$개인 지도 셋에서 탐색이 끝나지 않았다. 처음 색칠을 바꾸면 나아지는지 본다.\n\n- 무작위 색칠에서 시작\n- $n = 12$의 답에서 시작',
+          why: en ? 'If it helps, larger maps use this search too.' : '나아지면 더 큰 지도도 이 방법으로 찾는다.',
+          refs: ['workbench/topics/kempe/list-coloring/note.md', 'code/search/run.py'],
+        },
+        asks: [{ field: 'end', q: en ? 'If neither finishes, should I stop or look for another method?' : '둘 다 끝나지 않으면 그만둘까요, 다른 방법을 더 볼까요?' }],
+      }
+      const short = { ...card, id: 'shot-task-2', asks: undefined, draft: en
+        ? { title: 'Redraw figure 3', task: 'Redraw figure 3 with the new data.', why: 'The figure in the manuscript uses the old data.' }
+        : { title: '그림 3 다시 그리기', task: '새 자료로 그림 3을 다시 그린다.', why: '원고의 그림이 옛 자료로 그려져 있다.' } }
+      const cards = name === 'agent-task-done' ? [{ ...card, answer: 'created', task: '2026-10-05-list-coloring-bound', edited: true }, { ...short, answer: 'dropped' }] : name === 'agent-task-short' ? [short, card] : [card, short]
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
+      })
+    }
     if (name.startsWith('agent-env-') && done) {
       // 폴더 · 사이트를 청하는 카드 (명세 138): 끝난 대화에 카드가 있는 것처럼 대화 응답만 바꾼다 (done = 답한 뒤의 세 줄)
       await page.goto('about:blank')
@@ -1354,7 +1383,7 @@ try {
       await page.goto('about:blank')
     }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
-    if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name === 'agent-guide-card' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name === 'agent-guide-card' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-task-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name.startsWith('agent-central-info') || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }

@@ -35,8 +35,13 @@ export const CLAIM_STATE: Record<ClaimState, { name: string; dot?: Dot; line?: b
 
 export const CLOSED_NAME: Record<NonNullable<TaskV2['closed']>['kind'], string> = { pause: t('멈춤', 'Paused'), drop: t('버림', 'Dropped'), done: t('이대로 끝냄', 'Finished as is') }
 
-/** 작업의 대표 상태: 점과 이름 */
-export function statusFace(s: TaskStatus, delivery?: OpinionDelivery): { dot: Dot; name: string } {
+/** 맡은 대화도 첫 보고도 없는 작업 (12/26): 만들기만 했다. 에이전트가 일하는 것처럼 보이지 않게 한다 */
+export const NOT_STARTED = t('시작 전', 'Not started')
+export const notStarted = (s: TaskStatus, chat: string | undefined): boolean => s.top === 'agent' && s.note === 'first-report' && !chat
+
+/** 작업의 대표 상태: 점과 이름. chat = 이 작업을 맡은 대화 */
+export function statusFace(s: TaskStatus, delivery: OpinionDelivery | undefined, chat: string | undefined): { dot: Dot; name: string } {
+  if (notStarted(s, chat)) return { dot: 'stopped', name: NOT_STARTED }
   switch (s.top) {
     case 'closed': return { dot: s.note === 'done' ? 'solved' : 'stopped', name: t(`닫음 · ${CLOSED_NAME[closedKind(s.note)]}`, `Closed · ${CLOSED_NAME[closedKind(s.note)]}`) }
     case 'recheck': return { dot: 'blocked', name: CLAIM_STATE.recheck.name }

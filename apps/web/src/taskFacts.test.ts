@@ -28,7 +28,12 @@ describe('주장의 상태', () => {
     const s = { top: 'undelivered', reasons: [{ kind: 'undelivered', count: 1 }, { kind: 'judge', count: 2 }] } as never
     expect(turnReasons(s, 'no-chat')).toEqual(['의견 전달 못 함', '판정 대기 2'])
     expect(turnReasons(s, 'waiting')).toEqual(['판정 대기 2'])
-    expect(statusFace(s, 'waiting').dot).toBe('in-progress')
+    expect(statusFace(s, 'waiting', 'chat-1').dot).toBe('in-progress')
+  })
+  it('만들기만 한 작업은 「시작 전」, 대화가 맡으면 첫 보고 대기다 (12/26)', () => {
+    const s = { top: 'agent', note: 'first-report', reasons: [] } as never
+    expect(statusFace(s, undefined, undefined)).toEqual({ dot: 'stopped', name: '시작 전' })
+    expect(statusFace(s, undefined, 'chat-1').name).toBe('에이전트 차례 · 첫 보고 대기')
   })
 })
 
