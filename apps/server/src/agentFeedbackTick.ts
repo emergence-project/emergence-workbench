@@ -551,8 +551,7 @@ export class FeedbackChats extends SharedChats {
         n++
         // 새로 만들 작업 폴더는 그때의 모습부터 다시 찍는다 (되돌릴 자리 · 명령으로 고친 파일 찾기)
         delete c.snap
-        delete c.diffSeen
-        c.branchFiles = []
+        delete c.diffSeen; c.branchFiles = []
         if (this.chats.get(c.id) === c) this.write(c)
       } catch { /* git · gh 오류는 다음 차례에 다시 본다 (그동안 폴더는 그대로) */ }
     }
