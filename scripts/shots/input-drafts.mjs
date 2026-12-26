@@ -699,7 +699,7 @@ try {
       return { id, ask }
     }
     /** kids = 작업 현황에 올릴 하위 대화, rename = 그 대화의 물음 id를 바꿔 보이기, summary = 물은 명령 바꿔 보이기, own = 중앙 자신의 답할 카드 */
-    const view = { kids: /** @type {{ id: string, ask: string, title: string }[]} */ ([]), rename: /** @type {Record<string, string>} */ ({}), summary: /** @type {Record<string, string>} */ ({}), own: /** @type {object | null} */ (null) }
+    const view = { kids: /** @type {{ id: string, ask: string, title: string, run?: boolean }[]} */ ([]), rename: /** @type {Record<string, string>} */ ({}), summary: /** @type {Record<string, string>} */ ({}), own: /** @type {object | null} */ (null) }
     const askOf = (k) => view.rename[k.id] ?? k.ask
     await page.addInitScript(() => {
       const Native = window.WebSocket
@@ -712,7 +712,7 @@ try {
       const got = await fetched(route)
       if (!got) return
       const { res, body } = got
-      const kids = view.kids.map((k) => ({ id: k.id, rid, title: k.title, state: 'waiting', wait: 'ask', ask: { id: askOf(k), critical: '외부로 내보내기' }, turn: true, archived: false, updated: new Date().toISOString() }))
+      const kids = view.kids.map((k) => ({ id: k.id, rid, title: k.title, ...(k.run ? { state: 'running', turn: false } : { state: 'waiting', wait: 'ask', ask: { id: askOf(k), critical: '외부로 내보내기' }, turn: true }), archived: false, updated: new Date().toISOString() }))
       return route.fulfill({ response: res, json: { ...body, kids: [...body.kids, ...kids] } })
     })
     await page.route(new RegExp(`/api/agent-chats/[^/]+$`), async (route) => {
@@ -805,8 +805,11 @@ try {
     // 줄 제목을 누르면 전처럼 그 대화로 간다
     await page.locator('[data-ui="작업 현황 줄 열기"]').filter({ hasText: k1.title }).click()
     await eventually(() => page.url().includes(`#/agent/${encodeURIComponent(k1.id)}`) || page.url().includes(`#/agent/${k1.id}`), 'The row title did not open the conversation')
-    // 물어보기는 그 대화를 열고 입력란에 그 작업을 붙인다 (12/23, 명세 127)
+    // 진행 중인 줄을 펼쳐 누르는 물어보기는 그 대화를 열고 입력란에 그 작업을 붙인다 (12/23, 명세 127. 12/26부터 펼친 줄에)
+    b.view.kids = [{ ...k1, run: true }]
     await page.goBack()
+    await b.notify(k1.id)
+    await page.locator('[data-ui="작업 현황 관리하는 대화"] [data-ui="작업 현황 줄 열기"]').filter({ hasText: k1.title }).click()
     await page.locator('[data-ui="작업 현황 물어보기"]').first().click()
     await eventually(() => page.url().includes(k1.id), 'Ask did not open the conversation')
     await page.getByText(`작업 · ${k1.title}`).first().waitFor()
