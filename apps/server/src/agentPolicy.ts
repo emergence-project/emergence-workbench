@@ -22,7 +22,7 @@ import { boxedBash, neverVerdict, ownComputer, ownComputerDenied, SANDBOX_NET_TO
 import { withRealPlaces } from './agentTemp.js'
 import { appTreeDenied, centralDenied, centralNoWrites } from './centralGuide.js'
 import { exists, isInside } from './fsutil.js'
-import { mergeAsk, riskAsk, type MergeRisk } from './highRisk.js'
+import { mergeAsk, riskCard, type CheckedRisk } from './highRisk.js'
 import { t } from './i18n.js'
 import { isResearchWrite } from './mcpToolKinds.js'
 import { PLAN_NOT_SHOWN, PLAN_TOOL } from './planNotice.js'
@@ -75,7 +75,7 @@ export interface PolicyCtx extends ProtectedCtx, LentCtx, NetCtx {
   claimedBy: (file: string, project?: string) => string | undefined
   /** 「자동 허용」 토글 (읽기 · 실행 · 웹 보기, 지금 값: 차례 중에 「늘」로 켜면 바로) */
   auto?: () => ChatAutoValues
-  /** 이 대화의 PR이 고위험이면 그 까닭 (실행기가 app_merge 판정 앞에 PR에서 읽는다) */ mergeRisk?: () => MergeRisk | undefined
+  /** 이 대화의 PR이 고위험이면 그 까닭 (실행기가 app_merge 판정 앞에 PR에서 읽는다) */ mergeRisk?: () => CheckedRisk | undefined
   /** 읽기 도구에서 비밀로 보지 않을 이 대화 자신의 도구 출력 (12/2, agentOwnOutput.ts) */ own?: { path: (at: string, pattern: string) => boolean }
 }
 
@@ -276,7 +276,7 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
     if (name === APP_MERGE) {
       if (ctx.write === 'read') return readOnly
       if (gated) return notYet
-      const risk = ctx.mergeRisk?.(); if (risk) return riskAsk(risk) // 고위험 PR (12/1, highRisk.ts): 어느 맡기는 정도든 사용자만 답하는 카드
+      const risk = ctx.mergeRisk?.(), card = risk && riskCard(risk, ctx.mode); if (card) return card // 고위험 PR: 사용자만 답하는 카드 (12/1, highRisk.ts)
       if (ctx.mode === 'ask') return { kind: 'ask', summary: t('PR 합치기 (squash)', 'Merge PR (squash)'), key: APP_MERGE, label: t('PR 합치기', 'Merge PR') }
       return { kind: 'allow' }
     }

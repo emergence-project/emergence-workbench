@@ -5,11 +5,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CentralChats, CENTRAL_BRIEF } from './agentCentral.js'
-import { addLedger, endedFile, findingsOf, ledgerText, overlapsOf, readLedger } from './agentCentralReview.js'
+import { addLedger, endedFile, ledgerText, overlapsOf, readLedger } from './agentCentralReview.js'
 import { z } from 'zod'
 import type { AgentRunner, RunEvent, RunInput, Stored } from './agentChats.js'
 import { CentralDecisionBody } from '@rw/core/contract/agentChats'
 import { freshDraft } from './centralFresh.js'
+import type { OneShot } from './agentRun.js'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
 
 const GB = 1024 ** 3
@@ -78,11 +79,6 @@ describe('겹침 · 장부 · 찾은 것 줄', () => {
     expect(freshDraft({ kids: [], decisions: readLedger(d), feedback: [], held: [], started: '2026-11-30T00:00:00Z', compacted: 0 })).not.toContain('묶어서')
   })
 
-  it('모델의 답에서 「버그 · 규칙 · 의도」 줄만 고른다. 「없음」은 빈 목록', () => {
-    expect(findingsOf('없음')).toEqual([])
-    expect(findingsOf('검토했습니다.\n- 버그 · a.ts:3 · 빈 목록에서 터짐\n의도 · b.ts:1 · 지우기를 연다\n그 밖에 좋음')).toEqual(['버그 · a.ts:3 · 빈 목록에서 터짐', '의도 · b.ts:1 · 지우기를 연다'])
-  })
-
   it('중앙의 지침: 가벼운 검토는 늘, 이상 없으면 말하지 않고, 깊은 검토는 조건이 있을 때만, 보류된 PR은 어떤 길로도 합치지 않는다', () => {
     expect(CENTRAL_BRIEF).toContain('If nothing is wrong, say nothing about it')
     expect(CENTRAL_BRIEF).toContain('start it only when the user asks')
@@ -98,12 +94,14 @@ describe('깊은 검토와 보류', () => {
   // 찾기 · 확인 단계의 답 (시험마다 넣는다)
   let answers: string[] = []
   let gate: Promise<void> = Promise.resolve()
+  // 부른 모델들 · 한도가 찬 모델
+  const models: (string | undefined)[] = [], down = new Set<string>()
   const fake: AgentRunner = Object.assign(async function* (input: RunInput): AsyncIterable<RunEvent> {
     seen.push(input)
     yield { type: 'session', id: `s${seen.length}` }
     yield { type: 'text', text: '고쳤습니다' }
     yield { type: 'result', ok: true }
-  } as (input: RunInput) => AsyncIterable<RunEvent>, { side: async (o: { prompt: string }) => { asked.push(o.prompt); await gate; return answers.shift() ?? '없음' } })
+  } as (input: RunInput) => AsyncIterable<RunEvent>, { side: async (o: OneShot) => { asked.push(o.prompt); models.push(o.model); await gate; const no = down.has(o.model ?? ''); if (no) throw new Error('You\'ve hit your weekly limit'); o.onModel?.({ model: `claude-${o.model}-5` }); return answers.shift() ?? '없음' } })
   const make = async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-review-'))
     dirs.push(dir)
@@ -124,7 +122,7 @@ describe('깊은 검토와 보류', () => {
     return { chats, c, kid }
   }
   const centralPrompts = () => seen.filter((s) => s.central).map((s) => s.prompt)
-  afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); seen.length = 0; asked.length = 0; answers = []; gate = Promise.resolve() })
+  afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); seen.length = 0; asked.length = 0; models.length = 0; down.clear(); answers = []; gate = Promise.resolve() })
 
   it('검토자는 바뀐 코드와 장부만 받는다. 찾은 것이 없으면 확인 단계도, 중앙을 깨우는 일도 없다', async () => {
     const { chats, kid } = await make()
@@ -154,6 +152,22 @@ describe('깊은 검토와 보류', () => {
     open()
     await new Promise((r) => setTimeout(r, 50))
     expect(asked).toHaveLength(1)
+    chats.stopAll()
+  })
+
+  it('만든 모델(Opus)과 다른 모델이 본다. 다른 모델의 한도가 모두 찼으면 같은 모델이 보고, 그렇게 대화에 적는다 (12/26)', async () => {
+    const { chats, kid } = await make()
+    const said = () => chats.get(kid.id).items.some((i) => i.kind === 'text' && i.text.includes('만든 모델과 같은 모델이 봤습니다 (claude-opus-5)'))
+    answers = ['버그 · a.ts:1 · 문제', '버그 · a.ts:1 · 문제']
+    await chats.startReview({ id: kid.id })
+    await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain('a.ts:1 · 문제'))
+    expect(models).toEqual(['fable', 'fable'])
+    expect(said()).toBe(false)
+    models.length = 0
+    down.add('fable').add('sonnet')
+    await chats.startReview({ id: kid.id })
+    await vi.waitFor(() => expect(said()).toBe(true))
+    expect(models).toEqual(['fable', 'sonnet', 'opus'])
     chats.stopAll()
   })
 

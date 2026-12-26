@@ -6,6 +6,7 @@
  * - 관문은 합치는 모든 길이 지나는 appWorktree.ts merge 안의 mergeGuard 하나다: 합치는 순간의 PR(끝 커밋)이 바꾼 파일을 읽어
  *   고위험 영역이 있으면, 사용자가 그 커밋을 허락했을 때만(riskOk = 그 커밋) 합친다. 파일 목록을 다 읽지 못하면 고위험으로 본다.
  * - 사용자의 허락은 app_merge의 허락 카드다(agentPolicy.ts → riskAsk): 크리티컬이라 중앙의 chat_answer가 거절되고, 「늘」이 없다.
+ *   승인한 명세의 일로 앱이 확인한 끝 커밋만 카드 없이 허락한 것으로 본다 (12/26 사용자 결정, specMerge.ts). 관문은 같다.
  */
 import path from 'node:path'
 import { z } from 'zod'
@@ -45,6 +46,8 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
   { key: 'gate', ko: '합치기 관문과 관문을 거는 곳 · 그 시험', en: 'the merge gate, the code that applies it, and its tests', extra: true,
     paths: ['apps/server/src/highRisk.ts', 'apps/server/src/appWorktree.ts', 'apps/server/src/appLocalChecks.ts', 'apps/server/src/agentChatsRun.ts', 'apps/server/src/agentCentralReview.ts', 'apps/server/src/agentFeedbackTick.ts',
       'apps/server/src/highRisk.test.ts', 'apps/server/src/agentRiskMerge.test.ts', 'apps/server/src/appTake.ts', 'apps/server/src/appTake.test.ts',
+      // 카드 없이 합쳐도 되는지 판단하는 코드와, 그 근거인 검토의 모델을 고르는 코드 (12/26): 빠져 있으면 조건을 푸는 PR이 저절로 합쳐진다
+      'apps/server/src/specMerge.ts', 'apps/server/src/specMerge.test.ts', 'apps/server/src/reviewerModel.ts', 'apps/server/src/reviewerModel.test.ts',
       // 앱 문서에서 고치고 승인한 글을 PR로 만들어 저절로 합치고 되돌리는 코드 (명세 133 PR 5): 넣지 않으면 그것을 고친 PR이 저절로 합쳐진다
       'apps/server/src/appDocsWrite.ts', 'apps/server/src/appDocsJob.ts', 'apps/server/src/appDocsWrite.test.ts', 'apps/server/src/appDocsWrite.stuck.test.ts', 'apps/server/src/appDocsWrite.fixture.ts', 'apps/server/src/appDocsApproval.ts', 'apps/server/src/approvedText.mjs', 'apps/server/src/approvedText.d.mts', 'apps/server/src/appDocsApproval.test.ts', 'apps/server/src/appDocsCheck.ts', 'apps/server/src/appDocsCheck.test.ts', 'apps/server/src/routes/appDocs.ts', 'packages/core/src/doc-edit.ts',
       // 사용자의 「확인함」을 적고 명세를 완료로 만드는 코드 (명세 133 PR 2c)
@@ -174,8 +177,9 @@ export const prMergeCommand = (cmd: string): boolean => /\bgh\s+pr\s+merge\b|\/p
 export const mergeAsk = <V extends { bypass?: string }>(v: V): V | (V & { once: true; critical: 'merge' }) =>
   (v.bypass !== undefined && prMergeCommand(v.bypass) ? { ...v, once: true, critical: 'merge' } : v)
 
-/** 대화에 적어 두는 것 (agentChatsBase.ts Stored): riskOk = 사용자가 app_merge 허락 카드에서 허락한 끝 커밋, riskSeen = 저절로 합치지 않는다고 알린 끝 커밋 (같은 것을 두 번 알리지 않게) */
-export interface RiskMarks { riskOk?: string; riskSeen?: string }
+/** 대화에 적어 두는 것 (agentChatsBase.ts Stored): riskOk = 사용자가 app_merge 허락 카드에서 허락했거나 앱이 승인한 명세의 일로 확인한(specMerge.ts) 끝 커밋, riskSeen = 저절로 합치지 않는다고 알린 끝 커밋 (같은 것을 두 번 알리지 않게) */
+/** noCard = riskOk를 카드 없이 정했다 */
+export interface RiskMarks { riskOk?: string; noCard?: true; riskSeen?: string }
 
 /** 관문: 고위험 PR은 사용자가 허락한 커밋(ok)이 지금 끝 커밋일 때만 지나간다 */
 export function mergeGuard(risk: MergeRisk | undefined, ok?: string): void {
@@ -206,4 +210,17 @@ export function riskAsk(r: MergeRisk): { kind: 'ask'; summary: string; key: stri
       `고위험 영역 PR 합치기 (squash) · #${r.number} · ${riskFilesLine(r)} · 독립 검토 결과와 브리핑(바꾼 것 · 검토가 찾고 고친 것 · 남은 위험 · 하지 않은 시험)을 받은 뒤에만 허락하세요`,
       `Merge a high-risk pull request (squash) · #${r.number} · ${riskFilesLine(r)} · allow only after you got the independent review and the briefing (what changed · what review found and fixed · remaining risk · tests not done)`),
   }
+}
+
+/** head = 카드 없이 합칠 끝 커밋, why = 묻는 까닭 (카드에 적는다) */
+export type Cleared = { head: string; why?: undefined } | { head?: undefined; why: string }
+/** 합치기 판정에 넘기는 것: 고위험인 까닭과, 카드 없이 합쳐도 되는지 본 결과 (없으면 묻는다) */
+export type CheckedRisk = MergeRisk & { clear?: Cleared | undefined }
+
+/** 고위험 PR의 카드. 확인한 커밋이 바로 이 끝 커밋이면 undefined (묻지 않는다). 「묻기」는 늘 묻는다 */
+export function riskCard(risk: CheckedRisk, mode: string): ReturnType<typeof riskAsk> | undefined {
+  const { clear } = risk
+  if (mode !== 'ask' && !risk.unread && risk.head && clear?.head === risk.head) return undefined
+  const v = riskAsk(risk)
+  return clear?.why ? { ...v, summary: `${v.summary} · ${t('카드로 묻는 까닭', 'Why it asks')}: ${clear.why}` } : v
 }
