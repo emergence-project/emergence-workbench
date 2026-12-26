@@ -15,7 +15,7 @@ import { codeSpawns, codeTouchesOutside } from './chat-pycode.js'
 import { heredocBodiesRemoved, ownCleanupRemoved } from './chat-cleanup.js'
 import { gitOutside, looksLikePath, normalize, pathPart, pathWord, pathWords } from './chat-place.js'
 import { leading } from './chat-lead.js'
-import { heft, tempOf, tempOnly, WEIGHT } from './chat-edits.js'
+import { heft, tempOnly, WEIGHT } from './chat-weight.js'
 import { xargsCommands, xargsInner } from './chat-xargs.js'
 
 // 셸 글 읽기는 chat-shell.ts로 옮겼다: 여기서 가져다 쓰던 곳을 위해 그대로 내보낸다
@@ -94,14 +94,6 @@ const bodyIsNotShell = (hd: NonNullable<ReturnType<typeof certainHeredoc>>) => (
  */
 export function varOnlyOutside(cmd: string, o: Where): boolean {
   return commandKind(cmd, o) === 'outside' && commandKind(cmd, { ...o, varLift: false }) !== 'outside'
-}
-/**
- * 줄 어딘가에 편집 · 삭제가 들었는가 (읽기만 하는 대화가 쓴다). 읽는 법은 commandKind와 같다.
- * 화면과 임시 폴더에 쓰는 것은 세지 않는다: 실행의 출력을 임시 파일에 받아 보는 것은 읽기만 하는 대화도 한다
- */
-export function holdsEdit(cmd: string, o: Where): boolean {
-  const kind = commandKind(cmd, { ...o, editFirst: tempOf(cmd) })
-  return kind === 'edit' || kind === 'delete'
 }
 const OTHER_SHELL = /(^|[\s/;|&(])(ba|da|k)?sh(?=[\s;|&)<>]|$)/
 export function commandKind(cmd0: string, o: Where, depth = 0): ChatKind {
