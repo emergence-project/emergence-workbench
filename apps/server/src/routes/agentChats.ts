@@ -282,7 +282,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   }
   // 중앙 대화 깨우기 (11/18): 하위 대화의 PR이 합쳐졌는지 · CI가 실패했는지 1분마다
   if (appWork) repeat(app, { first: 60_000, every: 60_000, run: () => chats.tickCentral() })
-  app.addHook('onClose', async () => chats.stopAll())
+  // 닫기 시작할 때 바로 (onClose는 도는 요청이 끝난 뒤에 온다: 허락을 기다리는 에이전트의 MCP 요청이 그것을 막는다)
+  app.addHook('preClose', async () => chats.stopAll())
   // 「끝나면 보관」으로 고른 대화 (agentArchiveLater.ts)
   repeat(app, { first: 10_000, every: 10_000, run: async () => chats.tickArchiveLater() })
   // 한도 뒤에 이어 가기 (명세 137, agentNextChats.ts): 때가 된 대화를 잇고, 정한 만큼 쓴 맡긴 일을 다음 계정으로

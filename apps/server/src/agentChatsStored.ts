@@ -69,7 +69,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 다시 켠 뒤 남은 카드에 허락한 호출: 글자까지 같은 호출 하나만 묻지 않고 통과한다 (차례가 끝나면 지움) */
   preAllowed?: { match: string; key?: string; typed?: true }
   /** 앱이 다시 켜져 저절로 이어 간 횟수 (차례가 잘 끝나면 지운다. 같은 대화가 재시작마다 되풀이되지 않게) */
-  restarts?: number; /** 마지막 차례를 사용자가 멈춤 (agentChatsRun.ts stoppedByUser) */ stoppedBy?: 'user' | undefined
+  restarts?: number; /** 마지막 차례를 사용자가 멈춤 (agentChatsRun.ts stoppedByUser) */ stoppedBy?: 'user' | undefined; /** 앱이 닫히며 끊긴 차례의 상태: 다시 켜지면 돌던 대화로 보고 이어 간다 (agentChatsBase.ts end) */ atClose?: 'running' | 'waiting'
   /** 줄 서서 기다리는 차례 (앱이 다시 켜져도 사용자의 지시가 사라지지 않게 파일에 둔다, 11/19) · 중앙이 급히 연 앱 고치기 (줄 · 메모리와 상관없이 연다) */
   turn?: { prompt: string; images?: ImageIn[] }; urgent?: boolean
   /** 기록 대화: 마지막으로 넘긴 기록 글의 수 (같은 글을 두 번 넘기지 않게), 지금 차례가 기록에서 왔는지 (끝나면 답을 기록에 적는다) */

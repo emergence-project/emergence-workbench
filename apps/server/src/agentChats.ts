@@ -37,7 +37,7 @@ export { editOf, fileEditOf, partsOfPatch, todosOf } from './agentItems.js'
 import { packFile } from './agentTidy.js'
 export { handedAt, IDLE_MS, INTERRUPT_MS, LIVE, lastTouched, TASKS_MS, rowOf, type AgentChatsDeps, type Stored } from './agentChatsBase.js'
 export { inList } from './agentChatsList.js'
-import { INTERRUPT_MS, LIVE, type SendBody, type Session, type Stored, keyOf, now, rowOf, userItem, wireOf } from './agentChatsBase.js'
+import { CLOSING, INTERRUPT_MS, LIVE, type SendBody, type Session, type Stored, keyOf, now, rowOf, userItem, wireOf } from './agentChatsBase.js'
 import { answerQuestions } from './agentChatsRun.js'
 import { AgentChatsResume } from './agentChatsResume.js'
 
@@ -434,6 +434,6 @@ export class AgentChats extends AgentChatsResume {
   stopAll(): void {
     this.closing = true
     this.queue.length = 0
-    for (const a of this.aborts.values()) a.abort()
+    for (const a of this.aborts.values()) a.abort(CLOSING)
   }
 }

@@ -457,7 +457,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
       }
       delete c.preAllowed // 다시 켠 뒤 허락한 호출은 이어 간 그 차례에서만 (result 없이 끝나도)
       const was: string = c.state // 사용자가 멈춘 대화는 닫힌 뒤에 깨우지 않는다
-      this.finish(c, ended)
+      this.end(c, session, abort.signal, ended)
       if (was !== 'stopped' && ended === 'idle') this.afterClose(c, session)
     }
   }
