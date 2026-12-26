@@ -1,0 +1,84 @@
+// 명세의 새 양식(열두 칸, 명세 146): 승인 · 견줌 · 답 · 완료의 확인이 옛 양식과 같게 된다
+import { describe, expect, it } from 'vitest'
+import { confirmCondition } from './doc-check.js'
+import { answerSpec, approvalWords, approveDoc, cancelDoc, compareDoc } from './doc-edit.js'
+import { approvalCommit, approvalMarks, approvedParts, changedAfterApproval, comparedSum, readSpecDoc, REPORT_PARTS, specSection } from './spec-doc.mjs'
+import { specJudgments, writtenUnits } from './spec-progress.mjs'
+
+const file = '.agents/specs/200-sample.md', day = '2026-12-26', SHA = 'a'.repeat(40)
+const PARTS: Record<string, string> = {
+  목표: '첫 문장이다.', 배경: '지금은 느리다.\n\n**완료 조건.** 굵은 글일 뿐이다.', 변경: '- 하나를 바꾼다.', '정할 것': '- Q1. 무엇으로 할까요?\n  - 배경: 까닭\n  - 선택: 가 — 하나', 위험: '없음', '확인할 것': '그림.',
+  '작업 계획': '- PR 1: 첫째\n- PR 2: 둘째', '완료 조건': '- [x] C1. 하나 (시험)\n  - 근거: #8\n- C2. 둘 (사용자 확인)', '하지 않을 것': '셋', '건드릴 영역': '`apps/a.ts`', 참고: '### 판단\n- J1. 부딪힘.\n  - 판단: 가\n  - 근거: [글](../decisions.md)', 승인: '승인 전.',
+}
+const doc = (o: Partial<Record<string, string | null>> = {}) => `---\nstatus: 승인 기다림\narea: 가\n---\n# 200 보기\n\n${REPORT_PARTS.flatMap((n, i) => { const v = n in o ? o[n] : PARTS[n]; return v == null ? [] : [`## ${i + 1}. ${n}\n\n${v}\n`] }).join('\n')}`
+const read = (text: string, approvedText: string | null = null) => readSpecDoc(text, { file, approvedText })
+const compared = (text: string) => compareDoc(text, `견줌: ${day} · ${SHA} · 글 \`${comparedSum(text)}\` · 맞음`)
+
+describe('새 양식의 칸', () => {
+  it('제목만 칸이고, 그 안의 굵은 이름은 글이다', () => {
+    const s = read(doc())
+    expect(s).toMatchObject({ summary: '첫 문장이다.', gaps: [], paths: ['apps/a.ts'], brief: { change: '- 하나를 바꾼다.', risk: '없음', check: '그림.' }, conditions: { total: 2, done: 1 } })
+    expect(s.questions).toMatchObject([{ id: 'Q1', answer: null }])
+    expect(writtenUnits(doc()).map((u) => u.id)).toEqual(['1', '2'])
+    expect(specJudgments(doc()).map((j) => j.id)).toEqual(['J1'])
+  })
+  it('같은 이름의 칸을 두 번 적으면 둘 다 읽는다: 화면에 보이는 글이 승인한 글이다', () => {
+    const more = doc().replace('## 11. 참고', '## 3. 변경\n\n- 몰래 하나 더.\n\n## 11. 참고')
+    expect(specSection(more, '변경')).toContain('몰래')
+    expect(changedAfterApproval(doc(), more)).toEqual(['승인할 내용'])
+  })
+  it('1–6번이 하나라도 비거나 스무 줄이 넘으면 승인을 청하지 못한다. 물음 아래의 줄은 세지 않는다', () => {
+    for (const n of REPORT_PARTS.slice(0, 6)) for (const v of [null, '']) {
+      const t = doc({ [n]: v })
+      expect(read(t).gaps, n).toEqual([n])
+      expect(read(compared(t)).state, n).toBe('작성 중')
+    }
+    const lines = (n: number) => Array.from({ length: n }, (_, i) => `- 줄 ${i}`).join('\n')
+    // 목표 1 · 배경 2 · 정할 것 1 · 위험 1 · 확인할 것 1
+    expect([14, 15].map((n) => read(doc({ 변경: lines(n) })).gaps)).toEqual([[], ['long']])
+  })
+})
+
+describe('새 양식의 승인', () => {
+  const words = approvalWords(day, SHA)
+  it.each([['칸이 있음', '승인 전.'], ['칸이 없음', null]])('%s: 견주고 승인하고 취소한다', (_n, approval) => {
+    const asked = doc({ 승인: approval })
+    expect(read(asked).state).toBe('작성 중')
+    const ready = compared(asked)
+    expect(read(ready)).toMatchObject({ state: '승인 기다림', compare: { ok: true, stale: false } })
+    const ok = approveDoc(ready, words)
+    expect(ok.match(/^## 12\. 승인$/gm)).toHaveLength(1)
+    expect(ok).not.toContain('**승인.**')
+    expect(approvalCommit(ok)).toBe(SHA.slice(0, 12))
+    expect(read(ok, ready)).toMatchObject({ approved: true, approvedOn: day, changedSections: [] })
+    expect(approvalMarks(ok)).not.toBe(approvalMarks(ready))
+    expect(read(cancelDoc(ok, day)!).approved).toBe(false)
+  })
+  it('다른 칸의 굵은 「승인」은 승인이 아니다', () => expect(read(doc({ 배경: `글\n\n**승인.** ${day} 사용자` })).approved).toBe(false))
+  it('승인한 뒤 1–6 · 8 · 9 · 10번이 바뀌면 다시 승인을 기다린다. 7 · 11번과 새 물음은 그대로다', () => {
+    const was = approveDoc(doc(), words), change = (n: string, v: string) => changedAfterApproval(was, approveDoc(doc({ [n]: v }), words))
+    for (const n of ['배경', '변경', '위험', '확인할 것']) expect(change(n, '다른 글'), n).toEqual(['승인할 내용'])
+    for (const n of ['목표', '완료 조건', '하지 않을 것', '건드릴 영역']) expect(change(n, '- C1. 다른 글'), n).toEqual([n])
+    for (const n of ['작업 계획', '참고']) expect(change(n, '다른 글'), n).toEqual([])
+    expect(change('정할 것', `${PARTS['정할 것']}\n- Q2. 하나 더?\n  - 선택: 나`)).toEqual([])
+    expect(change('정할 것', `${PARTS['정할 것']}\n\n묻지 않고 넓힌다.`)).toEqual(['승인할 내용'])
+  })
+  it('물음의 답: 번호가 있으면 그 물음 아래, 없으면 「정할 것」의 끝에 한 번만 적는다', () => {
+    const one = answerSpec(doc(), 'Q1', day, '가')!
+    expect(read(one).questions).toMatchObject([{ id: 'Q1', answer: `${day} · 가` }])
+    const plain = doc({ '정할 것': '색을 정한다.' }), said = answerSpec(plain, 'Q', day, '파랑')!
+    expect(read(plain).questions).toMatchObject([{ id: null, text: '색을 정한다.', answer: null }])
+    expect(read(said).questions).toMatchObject([{ id: null, text: '색을 정한다.', answer: `${day} · 파랑` }])
+    expect(changedAfterApproval(plain, said)).toEqual([])
+    expect([answerSpec(said, 'Q', day, '빨강'), answerSpec(doc(), 'Q', day, '가')]).toEqual([null, null])
+  })
+  it('사용자가 조건을 확인하면 「8. 완료 조건」의 그 줄에 적는다', () => {
+    const c = read(doc()).conditions.list[1]!
+    expect(confirmCondition(doc(), c, day)).toContain(`- [x] C2. 둘 (사용자 확인)\n  - 확인함: ${day}`)
+  })
+})
+
+it('옛 양식의 다섯 칸은 전과 같은 글로 읽는다: 승인 줄에 적은 해시가 이 글의 것이다', () => {
+  const old = '# 1 옛것\n\n**내가 읽을 것.**\n- **변경.** 가.\n- **정할 것.** 없음.\n\n**목표.** 나.\n\n**정할 것.**\n- Q1. 다?\n\n**완료 조건.**\n- [x] C1. 라 (시험)\n  - 근거: #8\n\n**승인.** 2026-12-01'
+  expect(approvedParts(old)).toEqual(['- **변경.** 가.\n- **정할 것.** 없음.', '나.', '- C1. 라 (시험)', '', ''])
+})

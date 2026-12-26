@@ -101,7 +101,7 @@ export const APPROVED_SECTIONS: readonly string[]
 /** 명세의 열두 칸과 차례. 앞의 BRIEF_COUNT개가 「승인할 내용」이다 */
 export declare const REPORT_PARTS: readonly ['목표', '배경', '변경', '정할 것', '위험', '확인할 것', '작업 계획', '완료 조건', '하지 않을 것', '건드릴 영역', '참고', '승인']
 export declare const BRIEF_COUNT: number
-/** 새 양식(`## 1. 목표`)의 글인가. lines = unfenced(본문) */
+/** 새 양식(`## 3. 변경`처럼 정한 번호와 이름의 제목)의 글인가.lines = unfenced(본문) */
 export function isReport(lines: readonly string[]): boolean
 export function reportRanges(lines: readonly string[], name: string): [number, number][]
 export function approvalHead(lines: readonly string[]): RegExp
@@ -130,10 +130,6 @@ export const SPEC_UNIT_MAX: 80
 export function specLinkOf(body: string): SpecLink | undefined
 export function sameSpec(a: string, b: string): boolean
 export function specLines(body: string): string
-export function prUnits(p: Pick<SpecPr, 'title' | 'body' | 'state' | 'files'>, file: string): string[]
-export function nameStatus(text: string): { files: string[]; adds: string[] }
-export function unitLine(line: string): { id: string; rest: string; pr: number | null } | null
-export function linkSpecPrs<T extends SpecPr>(prs: readonly T[], files: readonly string[], texts?: ReadonlyMap<string, string>): T[]
 export function specPrs<T extends SpecPr>(file: string, prs: readonly T[], approvedOn?: string | null): T[]
 /** 사용자가 앱에서 누른 확인 하나. null = 거둠 */
 export interface Pressed { sum: string; date: string }

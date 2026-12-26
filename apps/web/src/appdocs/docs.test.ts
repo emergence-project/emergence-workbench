@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { firstHeading, isProtected, protectedPaths, readSpecDoc, specFrontMatter, SPEC_STATES } from '@rw/core'
+import { firstHeading, isProtected, protectedPaths, readSpecDoc, REPORT_PARTS, specFrontMatter, SPEC_STATES } from '@rw/core'
 import type { AboutIndex } from '@rw/core/contract/aboutIndex'
 import { aboutAreas } from '@rw/core/contract/aboutIndex'
 import type { AppDocs, AppDraft } from '../api'
@@ -17,7 +17,7 @@ import { conditionItem } from './DocView'
 import { placeOfRoute } from './DocsSide'
 import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
 import { aboutPath, attachments, dateless, docsModel, matches, notesByMonth, sortSpecs, splitSpecs, type DocsModel, type ItemCard, type SpecRow } from './model'
-import { docText, firstLine, linkedPath, readVision, REPORT_PARTS, specReport, splitDecisions, withoutRepeats } from './text'
+import { docText, firstLine, linkedPath, readVision, specReport, splitDecisions, withoutRepeats } from './text'
 
 // 이 저장소의 실제 글로 본다 (서버 appDocs.ts와 같은 규칙으로 읽는다). 영역의 이름과 글의 수는 적지 않는다: 글을 더해도 이 시험은 그대로다
 const ROOT = path.resolve(import.meta.dirname, '../../../..')

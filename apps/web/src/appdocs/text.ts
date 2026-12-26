@@ -1,4 +1,4 @@
-import { ideaApproved, specFrontMatter, specSection, unfenced } from '@rw/core'
+import { ideaApproved, isReport, REPORT_PARTS, specFrontMatter, specSection, unfenced } from '@rw/core'
 
 /** 앱 문서의 글 한 장을 화면에 맞게 나눈다 (명세 133). 파일의 글은 바꾸지 않고, 보이는 자리만 정한다 */
 
@@ -39,10 +39,8 @@ const GOAL_ONLY = /^(?:\*\*)?상위 목표(?:\*\*)?:(?:\*\*)?\s*(?:\[[^\]]*\]\([
 const STATE_ONLY = /^(?:\*\*)?상태(?:\*\*)?:(?:\*\*)?\s*(?:(?:초안|작성 중|승인 전|승인 기다림|승인함|진행 중|확인 기다림|완료)\s*[.·,]?\s*)+$/
 export const withoutRepeats = (body: string) => mapLines(body, (l) => (GOAL_ONLY.test(l) || STATE_ONLY.test(l) ? null : l)).trim()
 
-/** 명세의 열두 칸 (12/26 사용자 결정). 1–6은 「승인할 내용」, 7–12는 「자세한 내용」 */
-export const REPORT_PARTS = ['목표', '배경', '변경', '정할 것', '위험', '확인할 것', '작업 계획', '완료 조건', '하지 않을 것', '건드릴 영역', '참고', '승인'] as const
+/** 명세의 열두 칸 가운데 하나 (이름과 차례의 정본은 core의 REPORT_PARTS) */
 export type ReportName = (typeof REPORT_PARTS)[number]
-export const BRIEF_COUNT = 6
 /** extra = 「참고」에 모은 칸의 제목들 */
 export interface SpecReport { parts: { n: number; name: ReportName; text: string | null }[]; extra: string[] }
 const OWN = '내가 읽을 것', AGENTS = '에이전트가 읽을 것'
@@ -55,7 +53,7 @@ const isPart = (name: string): name is ReportName => (REPORT_PARTS as readonly s
  * 새 양식은 `## 1. 목표`로 시작하고 `##`에서만 나눈다. 옛 명세는 굵은 글씨의 이름(`**목표.**`)에서도 나눈다
  */
 export function specReport(body: string): SpecReport {
-  const fresh = unfenced(body).some((l) => /^## 1\.[ \t]+목표[ \t]*$/.test(l)), seen = unfenced(body)
+  const seen = unfenced(body), fresh = isReport(seen)
   const blocks: { name: string | null; heading: boolean; lines: string[] }[] = [{ name: null, heading: false, lines: [] }]
   const known = (name: string) => isPart(base(name)) || base(name) in OLD_NAMES || base(name) === OWN || base(name) === AGENTS
   body.split(/\r?\n/).forEach((raw, i) => {
@@ -71,7 +69,7 @@ export function specReport(body: string): SpecReport {
   for (const { name, lines } of blocks) {
     const text = lines.join('\n').trim(), key = name === null ? null : base(name)
     if (key === null || key === AGENTS) add('참고', text)
-    else if (key === OWN) for (const [part, words] of briefParts(lines)) add(part, words)
+    else if (key === OWN && !fresh) for (const [part, words] of briefParts(lines)) add(part, words)
     else {
       const to = fresh ? undefined : OLD_NAMES[key], part = to ?? (isPart(key) ? key : null), more = name!.slice(key.length).trim()
       if (part) { add(part, more ? `${more}\n\n${text}` : text); continue }

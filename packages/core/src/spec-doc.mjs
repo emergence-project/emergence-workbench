@@ -18,8 +18,8 @@ export const REPORT_PARTS = ['목표', '배경', '변경', '정할 것', '위험
 export const BRIEF_COUNT = 6
 /** 승인할 내용의 줄 수: 옛 「내가 읽을 것」과 새 양식의 여섯 칸 */
 const BRIEF_LINES = 10, REPORT_LINES = 20
-/** lines = unfenced(본문) */
-export const isReport = (lines) => lines.some((l) => /^## 1\.[ \t]+목표[ \t]*$/.test(l))
+/** 정한 번호와 이름의 제목(「## 3. 변경」)이 하나라도 있으면 새 양식이다: 목표를 빠뜨려도 옛 양식으로 읽지 않는다. lines = unfenced(본문) */
+export const isReport = (lines) => lines.some((l) => { const m = /^## (\d+)\.[ \t]+(.+?)[ \t]*$/.exec(l); return !!m && REPORT_PARTS[m[1] - 1] === m[2] })
 /** 새 양식에서 그 칸의 [제목 줄, 끝)들. 이름을 두 번 적었으면 모두 준다: 화면이 둘 다 그 칸에 보인다 */
 export function reportRanges(lines, name) {
   const heads = lines.flatMap((l, i) => { const m = /^##[ \t]+(?:\d+\.[ \t]*)?(.+?)\.?[ \t]*#*$/.exec(l); return m ? [{ i, name: m[1].replace(/[ \t]*\([^)]*\)$/, '').trim() }] : [] })
@@ -458,60 +458,7 @@ export function specLinkOf(body) {
 
 /** 합친 커밋의 글에서 명세를 말하는 줄만: 기록 전체를 들고 있지 않는다 */
 export const specLines = (body) => body.split(/\r?\n/).filter((l) => /명세|\bspecs?\b/i.test(l)).join('\n')
-/**
- * 제목과 합친 커밋의 글이 제 명세와 단위라고 적은 줄: 줄 끝의 「… (spec 133, PR 2b)」, 줄 머리의 「Spec 127, PR 2: …」 · 「Spec: <경로>, PR 4」. 문장 속의 말(「명세 26 PR 4 뒤에 고친다」)은 다른 일을 가리킬 수 있어 읽지 않는다.
- * 합친 커밋에는 PR 설명의 `명세:` 줄이 남지 않는다
- */
-function saidUnits(text) {
-  return text.split(/\r?\n/).flatMap((l) => {
-    const m = /(?:^|\s)\((?:명세|spec)\s+(\d+)\s*[,·]?\s+PR\s+(\d+[a-z]?)\)\.?(?:\s*\(#\d+\))?\s*$/i.exec(l) ?? /^\s*(?:[-*]\s+)?(?:명세|Spec)\s+(\d+)\s*[,·]?\s+PR\s+(\d+[a-z]?)(?=[.:]|\s*\(|\s*$)/.exec(l)
-    if (m) return [{ number: m[1], file: null, unit: m[2] }]
-    const f = /^\s*(?:[-*]\s+)?Spec:\s*`?(\.agents\/specs\/[^\s`,]+\.md)`?\s*,\s*PR\s+(\d+[a-z]?)(?![\p{L}\d])/u.exec(l)
-    return f ? [{ number: null, file: f[1], unit: f[2] }] : []
-  })
-}
-/** 글에 단위를 적은 줄: 「- PR 2a: 이름. 글」 · 「- PR 2a(이름): #1509」. pr = 끝낸 단위에 적어 둔 PR. 「PR 5 뒤에 고친다」처럼 단위를 말하기만 하는 줄이면 null */
-export function unitLine(l) {
-  const m = /^(?:[-*]|\d+\.)[ \t]+(?:\*\*)?PR[ \t]+(\d+[a-z]?)(?=[ \t]*(?::|\([^()]+\)))(.*)$/.exec(l), pr = m && /^(?:\s*\([^()]*\))?:\s*#(\d+)/.exec(m[2])?.[1]
-  return m && { id: m[1], rest: m[2], pr: pr ? Number(pr) : null }
-}
 const numberOf = (f) => /\/(\d+)-[^/]*$/.exec(f)?.[1]
-/**
- * 이 PR이 맡은 이 명세의 단위 (「2b」). PR 하나는 단위 하나라 하나이거나, 적지 않았으면 빈 목록이다. `명세:` 줄의 첫 단위, 제목, 합친 커밋 글의 마지막 단위 차례로 보고, 합친 PR은 제목이 맨 먼저다: 쌓아 올린 브랜치의 글에는 앞 단위도 있다.
- * 열린 PR은 설명의 `명세:` 줄과 제목만 본다: 설명은 다른 명세도 말한다. 합친 커밋의 글은 그 PR이 명세 파일을 고쳤을 때만 본다 (linkSpecPrs)
- */
-export function prUnits(p, file) {
-  const merged = p.state === 'merged', said = !merged || p.files.some((f) => sameSpec(f, file))
-  const line = said && specLinkOf(p.body ?? ''), own = line && sameSpec(line.spec, file) ? /\bPR\s+(\d+[a-z]?)(?![A-Za-z\d])/.exec(line.unit ?? '')?.[1] : undefined
-  const last = (text) => saidUnits(text).filter((x) => (x.file ? sameSpec(x.file, file) : x.number === numberOf(file))).at(-1)?.unit
-  const titled = last(p.title ?? ''), unit = (merged ? titled ?? own : own ?? titled) ?? (merged && said ? last(p.body ?? '') : undefined)
-  return unit ? [unit] : []
-}
-
-/**
- * PR을 명세 파일에 잇는다. 설명의 `명세:` 줄이 있으면 그 명세 하나를 맡은 PR이고(claim), 없으면 제목 끝의 「(명세 92 PR 1)」을 본다. 합친 PR은 제목이 말하는 명세가 그 줄보다 먼저다. 합친 PR의 커밋 본문은 그 PR이 그 명세 파일을 고쳤거나 명세의 단위 줄에 번호가 있을 때만 근거다.
- * files = 있는 명세 파일들: 번호가 같은 명세가 둘이면 어느 것인지 몰라 잇지 않는다. texts = main의 글들: 명세가 단위 줄에 적어 둔 합친 PR도 잇는다
- */
-export function linkSpecPrs(prs, files, texts = new Map()) {
-  const by = new Map(), listed = new Map()
-  for (const f of files) for (const l of unfenced(texts.get(f) ?? '')) { const n = unitLine(l)?.pr; if (n) listed.set(n, [...(listed.get(n) ?? []), f]) }
-  for (const f of files) { const n = numberOf(f); if (n) by.set(n, by.has(n) ? null : f) }
-  return prs.map((p) => {
-    const merged = p.state === 'merged', names = (merged && listed.get(p.number)) || [], line = specLinkOf(p.body ?? '')
-    // 뭉친 커밋의 본문에는 그 아래에 쌓은 앞 PR의 줄도 실려 온다: 그 명세의 글을 고쳤거나 단위 줄에 번호가 적힌 PR의 것만 믿는다
-    const backed = (f) => [...p.files, ...names].some((x) => sameSpec(x, f))
-    const at = (text) => saidUnits(text).map((x) => x.file ?? by.get(x.number)).filter(Boolean)
-    const titled = [by.get(/\(명세 (\d+)(?=[ )·])/.exec(p.title ?? '')?.[1]), ...(merged ? at(p.title ?? '') : [])].filter(Boolean)
-    if (line && (!merged || backed(line.spec))) return { ...p, claim: (merged && titled[0]) || line.spec }
-    const found = [...new Set([...titled, ...(merged ? [...at(p.body ?? '').filter(backed), ...names] : [])])]
-    return found.length ? { ...p, specs: [...(p.specs ?? []), ...found] } : p
-  })
-}
-/** `git log --name-status`의 파일 줄: 바뀐 파일(옮긴 것은 새 자리)과 새로 더한 파일 */
-export function nameStatus(text) {
-  const rows = text.split('\n').filter(Boolean).map((l) => l.split('\t'))
-  return { files: rows.map((r) => r.at(-1)), adds: rows.filter((r) => r[0] === 'A').map((r) => r.at(-1)) }
-}
 
 /**
  * 이 명세의 일을 한 PR. 열린 PR의 설명의 `명세:` 줄이 이 명세를 가리키면(claim) 바뀐 파일이 아직 없어도 센다: 맡으면 초안 PR을 먼저 연다. 다른 명세를 가리키면 이 명세의 것이 아니다. 합친 PR은 그 줄이 있어도 아래의 날짜와 파일을 본다.

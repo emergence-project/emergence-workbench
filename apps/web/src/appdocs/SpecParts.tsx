@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import { writtenUnits, type SpecDoc } from '@rw/core'
+import { BRIEF_COUNT, writtenUnits, type SpecDoc } from '@rw/core'
 import { t } from '../i18n'
 import { ObsidianMarkdown, type RenderOptions } from '../ObsidianMarkdown'
 import { Fold } from './docParts'
-import { BRIEF_COUNT, firstLine, type ReportName, type SpecReport } from './text'
+import { firstLine, type ReportName, type SpecReport } from './text'
 
 const NAMES: Record<ReportName, string> = {
   목표: t('목표', 'Goal'), 배경: t('배경', 'Background'), 변경: t('변경', 'Change'), '정할 것': t('정할 것', 'To decide'), 위험: t('위험', 'Risk'), '확인할 것': t('확인할 것', 'To check'),

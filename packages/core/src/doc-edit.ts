@@ -206,7 +206,7 @@ function answerIn(seen: string[], raw: string[], from: number, to: number, id: s
 }
 /** 새 양식의 번호 없는 물음: 「정할 것」 칸 전체가 물음 하나라 칸의 끝에 답을 적는다 */
 function answerPart(seen: string[], raw: string[], [from, to]: [number, number], words: string): boolean {
-  const lines = seen.slice(from + 1, to), last = lines.findLastIndex((l) => l.trim())
+  const lines = seen.slice(from + 1, to), last = lines.reduce((at, l, i) => (l.trim() ? i : at), -1)
   if (last < 0 || lines.some((l) => /^\s*[-*][ \t]+(?:답:[ \t]*\S|(?:\*\*)?Q\d+\.)/.test(l))) return false
   raw.splice(from + last + 2, 0, `  - 답: ${words}`)
   return true
