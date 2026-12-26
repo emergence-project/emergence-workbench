@@ -3,7 +3,7 @@
  * 막을 꼴을 적지 않고 풀 꼴만 적은 닫힌 목록이다. 읽지 못한 줄은 분명하지 않은 것이라 풀지 않는다:
  * 로컬 원격으로 올리기(git push . …)처럼 로그인 없이 되는 일이 있어, 격리가 로그인 정보를 가리는 것은 푸는 근거가 되지 못한다.
  */
-import { stateOnlyCommand } from '@rw/core'
+import { shellSegments, shellWords, stateOnlyCommand } from '@rw/core'
 
 /**
  * 글을 적어 하는 커밋 하나뿐인 줄 (앞에 git add 하나까지). 커밋 글은 셸이 아무것도 펼치지 않는 따옴표 안에만 둔다:
@@ -12,10 +12,14 @@ import { stateOnlyCommand } from '@rw/core'
 const PLAIN_COMMIT = /^[ \t]*(?:git[ \t]+add(?:[ \t]+[\w./-]+)+[ \t]*&&[ \t]*)?git[ \t]+commit(?:[ \t]+(?:-q|-a|--quiet|--all|-(?:q|a)?m[ \t]+(?:'[^']*'|"[^"$`\\!]*")))+[ \t]*$/
 
 /**
- * 치환 글자: 작은따옴표 안에 있어도 받지 않는다. 셸의 내장 명령이 인자를 수식으로 다시 읽으며 돌린다
- * (zsh 에서 printf -v 'b[$(명령)]' x 가 그 명령을 돌리는 것을 확인했다)
+ * 풀어 주는 줄에 올 수 있는 프로그램: 따로 도는 프로그램과, 인자를 글자로만 쓰는 내장 명령(echo · cd · pwd)뿐이다.
+ * printf · test · [ 는 넣지 않는다. zsh 에서 printf -v · printf '%d' · test -v 는 인자를 수식으로 다시 읽으며, 따옴표나 \ 로 가린
+ * 'path[$(명령)]' 의 명령을 돌린다. 글자를 쪼개는 꼴이 많아 글로는 막지 못하므로 이름으로 가린다
  */
-const SUBSTITUTES = /`|\$[({[]/
+const PROGRAMS = new Set(['git', 'gh', 'grep', 'egrep', 'fgrep', 'rg', 'cat', 'head', 'tail', 'wc', 'ls', 'find', 'sort', 'uniq', 'cut', 'tr', 'nl', 'diff', 'jq', 'echo', 'cd', 'pwd'])
+/** 치환 · 줄 잇기 · 주석: 안에 다른 명령이 있거나, 낱말이 두 줄로 쪼개지거나, 주석 안의 따옴표가 다음 줄을 가려 줄의 프로그램을 다 볼 수 없다 */
+const HIDES = /`|\$[({[]|\\\r?\n|(?:^|[\s;&|])#/
+const known = (cmd: string): boolean => !HIDES.test(cmd) && shellSegments(cmd).every((s) => PROGRAMS.has(shellWords(s)[0] ?? ''))
 
-/** 상태만 보는 명령의 닫힌 목록(중앙이 격리 없이 쓰는 stateOnlyCommand)이거나, 글을 적은 커밋 */
-export const onlyMentions = (cmd: string): boolean => PLAIN_COMMIT.test(cmd) || (!SUBSTITUTES.test(cmd) && stateOnlyCommand(cmd) === 'ok')
+/** 상태만 보는 명령의 닫힌 목록(중앙이 격리 없이 쓰는 stateOnlyCommand)에 있고 프로그램이 모두 위의 것이거나, 글을 적은 커밋 */
+export const onlyMentions = (cmd: string): boolean => PLAIN_COMMIT.test(cmd) || (known(cmd) && stateOnlyCommand(cmd) === 'ok')

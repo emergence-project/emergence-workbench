@@ -94,8 +94,11 @@ describe('격리가 걸린 앱 고치기 대화 (명세 58)', () => {
   // 로컬 원격으로 올리기는 로그인이 필요 없다: 다른 대화의 브랜치를 옮길 수 있다. 원격이 로컬인지는 글로 가리지 않고 git push 를 모두 거절한다
   const PUSH = ['git push . HEAD:refs/heads/other', 'git push ../x HEAD:other', 'git push /w/x HEAD:other', 'git push file:///w/x HEAD:other', 'git push mirror HEAD:other', 'git -C . push . HEAD:other', 'git -c a.b=c push . HEAD:other', 'git --no-pager push .',
     'git push origin x', 'ls && git push .', 'git log -1; git push .', 'git log | git push .', 'echo $(git push .)', 'echo "`git push .`"', 'echo "git push ." | sh', 'bash -c "git push ."', 'eval "git push ."', 'find . -name a -exec git push . \\;', 'ls | xargs git push .', 'git log\ngit push .', 'git push . & ls',
-    // 작은따옴표 안이어도 내장 명령이 수식으로 읽으며 돌린다 (zsh 의 printf -v)
-    "printf -v 'b[$(git push .)]' x", "printf '%d' 'a[$(git push .)]'", "test 'a[$(git push .)]' -eq 0", "[ 'a[`git push .`]' -eq 0 ]"]
+    // 따옴표 안이거나 쪼갠 글자여도 내장 명령이 수식으로 읽으며 돌린다 (zsh 의 printf · test)
+    "printf -v 'b[$(git push .)]' x", "printf '%d' 'a[$(git push .)]'", "test 'a[$(git push .)]' -eq 0", "[ 'a[`git push .`]' -eq 0 ]",
+    ...["printf -v 'b['$\\('git push .)]' x", "printf '%d' 'path['$\\('git push .)]'", "[ 'path['$\\('git push .)]' -eq 0 ]", "test -v 'path['$\\('git push .)]'", "printf -v \"b[\\$(git push .)]\" x", "printf -v 'b[$''(git push .)]' x"]
+      .flatMap((c) => [c, `ls && ${c}`, `echo a; ${c}`, `echo a\n${c}`, `ls | ${c}`, `for i in 1; do ${c}; done`, `ls # it's\n${c} # '`]),
+    "'printf' -v 'b['$\\('git push .)]' x", "pri\\ntf -v 'b['$\\('git push .)]' x", "pri\\\nntf -v 'b['$\\('git push .)]' x", "2>/dev/null printf -v 'b['$\\('git push .)]' x", "for x in '$'; do printf -v \"b[$x(git push .)]\" y; done"]
   const GH = ['gh pr merge 1', 'gh pr merge 1 --admin --squash', 'gh pr create --fill', 'gh api -X DELETE repos/a/b/git/refs/heads/main', 'gh repo clone a/b', 'gh release create v1', 'gh workflow run x']
   // 글이 셸에서 돌 수 있거나 다른 명령이 붙은 커밋
   const COMMIT = ['git commit -m "$(git push .)"', 'git commit -m "`git push .`"', 'git commit -m x && git push .', 'git commit -m "x" -m "y"; git push .', 'git commit -m "x"\ngit push .', "git commit -m 'a' 'b' | git push .", 'git commit -m "a\\" && git push . "', 'git add $(git push .) && git commit -m x', "git commit -m 'it'\\''s' && git push ."]
