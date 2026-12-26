@@ -28,12 +28,14 @@ export function placeOf(lines: readonly ChatPlace[]): ChatPlace | null {
 const linesOf = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>(':scope > li[data-at]')]
 const topIn = (el: HTMLElement, li: HTMLElement) => li.getBoundingClientRect().top - el.getBoundingClientRect().top
 const nearEnd = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight < NEAR
+/** 위쪽 줄이 길어질 때 보던 줄을 브라우저가 스스로 지키지 않는다 (맥 앱 창의 WebKit은 판에 따라 없다) */
+const holdsItself = () => globalThis.CSS?.supports?.('overflow-anchor', 'auto') !== false
 
 /**
  * 대화 줄들(ref)의 스크롤.
  * - 열 때: aim이 고른 줄(그림 링크가 있던 줄) → 보던 줄 → 맨 아래
  * - 사용자가 움직이거나 누르기 전까지는 줄의 크기가 바뀔 때마다 다시 맞춘다: 그림 · 시안은 늦게 뜨고, 숨은 칸에서는 높이가 0이라 한 번 맞추는 것으로는 위쪽에 남는다
- * - 그 뒤에는 맨 아래를 볼 때만 새 줄을 따라간다. behind면 「최신으로」를 보인다
+ * - 그 뒤에는 맨 아래를 볼 때만 새 줄을 따라간다. behind면 「최신으로」를 보인다. 보던 줄은 브라우저가 지키고, 못 하는 브라우저에서만 여기서 지킨다
  * lines = 그린 줄들(바뀌면 새 줄을 잰다), changed = 대화가 바뀐 시각
  */
 export function useChatPlace(ref: RefObject<HTMLElement | null>, { id, lines, changed, aim }: { id: string; lines: unknown; changed?: string; aim?(el: HTMLElement): HTMLElement | null | undefined }) {
@@ -63,7 +65,24 @@ export function useChatPlace(ref: RefObject<HTMLElement | null>, { id, lines, ch
     atEnd.current = nearEnd(el)
     setBehind(!atEnd.current)
   }
-  const settled = () => { settling.current = false; ref.current?.style.removeProperty('overflow-anchor') }
+  /** 사용자가 움직인 뒤 보던 줄. 브라우저가 스스로 지키지 않을 때만 쓴다. data-at은 겹칠 수 있어 요소로 기억한다 */
+  const seen = useRef<{ li: HTMLElement; top: number } | null>(null)
+  const look = (el: HTMLElement) => {
+    if (holdsItself()) return
+    const lines = linesOf(el).map((li) => ({ li, top: topIn(el, li) }))
+    seen.current = lines.filter((l) => l.top <= 0).pop() ?? lines[0] ?? null
+  }
+  const hold = () => {
+    const el = ref.current, s = seen.current
+    if (!el || !el.clientHeight || !s || s.li.parentElement !== el || holdsItself()) return
+    const moved = topIn(el, s.li) - s.top
+    if (Math.abs(moved) >= 1) el.scrollTop += moved
+  }
+  const settled = () => {
+    if (settling.current && ref.current) look(ref.current)
+    settling.current = false
+    ref.current?.style.removeProperty('overflow-anchor')
+  }
   const alignRef = useRef(align)
   alignRef.current = align
 
@@ -79,13 +98,13 @@ export function useChatPlace(ref: RefObject<HTMLElement | null>, { id, lines, ch
     const el = ref.current
     if (!el) return
     if (settling.current) alignRef.current()
-    else if (atEnd.current) el.scrollTop = el.scrollHeight
+    else if (atEnd.current) { el.scrollTop = el.scrollHeight; look(el) }
     else setBehind(true)
   }, [ref, id, changed])
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    const sizes = new ResizeObserver(() => { if (settling.current) alignRef.current() })
+    const sizes = new ResizeObserver(() => { if (settling.current) alignRef.current(); else hold() })
     for (const box of [el, ...el.children]) sizes.observe(box, { box: 'border-box' })
     el.addEventListener('pointerdown', settled)
     el.addEventListener('keydown', settled)
@@ -93,6 +112,7 @@ export function useChatPlace(ref: RefObject<HTMLElement | null>, { id, lines, ch
   }, [ref, id, lines]) // eslint-disable-line react-hooks/exhaustive-deps -- settled는 ref만 만진다
 
   const save = (el: HTMLElement) => {
+    look(el)
     const now = atEnd.current ? null : placeOf(linesOf(el).map((l) => ({ at: l.dataset.at!, top: Math.round(topIn(el, l)) })))
     place.current = now
     clearTimeout(timer.current)
