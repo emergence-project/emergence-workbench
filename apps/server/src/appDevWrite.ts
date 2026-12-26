@@ -55,9 +55,17 @@ export async function checkAppDevSubmit(dir: string, base: (() => Promise<{ base
   }).then(({ from, files }) => { refuseOutside(files, pr); return from })
 }
 
-/** 푸시 바로 앞: 올릴 커밋 자체를 base와 견준다. 앞의 검사와 커밋 사이에 뒤에서 도는 명령이 바꾼 파일도 여기서 막힌다 (appWorktree.ts submit의 check) */
-export async function checkAppDevCommit(dir: string, base: string, commit: string, pr?: number): Promise<void> {
-  refuseOutside(await readable(() => changed(dir, [base, commit])), pr)
+/**
+ * 푸시 바로 앞마다: 올릴 커밋 자체를 base와 견준다. 앞의 검사와 커밋 사이에 뒤에서 도는 명령이 바꾼 파일도 여기서 막힌다 (appWorktree.ts submit의 checked).
+ * 돌려주는 것 = 지나간 커밋의 해시. 이것을 푸시하므로 검사 뒤에 HEAD가 움직여도 검사받지 않은 커밋은 나가지 않는다
+ */
+export async function checkAppDevCommit(dir: string, base: string, pr?: number): Promise<string> {
+  const { commit, files } = await readable(async () => {
+    const commit = (await git(dir, ['rev-parse', 'HEAD'])).trim()
+    return { commit, files: await changed(dir, [base, commit]) }
+  })
+  refuseOutside(files, pr)
+  return commit
 }
 
 const changed = async (dir: string, what: string[]) => (await git(dir, ['--no-replace-objects', 'diff', '--name-only', '--no-renames', '--no-ext-diff', '--ignore-submodules=none', '-z', ...what])).split('\0').filter(Boolean)

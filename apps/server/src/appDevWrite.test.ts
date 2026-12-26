@@ -114,7 +114,7 @@ describe('올리기 (C2)', () => {
     const submit = async (between: () => void, check = checkAppDevCommit) => {
       const from = await checkAppDevSubmit(work.dir, () => w.sync!(work.dir))
       between()
-      return w.submit(work.dir, work.branch, { title: '명세', body: '', check: (commit, pr) => check(work.dir, from, commit, pr) })
+      return w.submit(work.dir, work.branch, { title: '명세', body: '', checked: (pr) => check(work.dir, from, pr) })
     }
     beforeEach(async () => {
       tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-appdev-push-'))
@@ -148,15 +148,15 @@ describe('올리기 (C2)', () => {
     it('검사한 뒤에 HEAD가 움직이면 검사한 커밋만 올라간다', async () => {
       let moved = false
       await submit(() => undefined, async (...a) => {
-        await checkAppDevCommit(...a)
-        if (moved) return
-        moved = true; put(work.dir, CODE, 'export const a = 7\n'); g(work.dir, 'commit', '-qam', 'late')
+        const commit = await checkAppDevCommit(...a)
+        if (!moved) { moved = true; put(work.dir, CODE, 'export const a = 7\n'); g(work.dir, 'commit', '-qam', 'late') }
+        return commit
       }).catch(() => undefined) // 둘째 푸시는 그 커밋 위라 막힌다
       expect(moved).toBe(true)
       expect(onBranch()).toEqual(['docs/about/agents/x.md'])
     })
     it('커밋을 읽지 못하면 푸시하지 않는다', async () => {
-      await expect(checkAppDevCommit(work.dir, '0'.repeat(40), 'HEAD')).rejects.toMatchObject({ status: 409 })
+      await expect(checkAppDevCommit(work.dir, '0'.repeat(40))).rejects.toMatchObject({ status: 409 })
     })
   })
 
@@ -165,7 +165,7 @@ describe('올리기 (C2)', () => {
     const got: boolean[] = []
     const runner: AgentRunner = async function* (input) { got.push((await input.canUseTool('Write', { file_path: path.join(dir, 'apps/server/src/a.ts') })).allow); yield { type: 'text', text: '끝' }; yield { type: 'result', ok: true } }
     const sample = sampleAppWork(path.join(home, 'wt')), pushed: string[] = [], checks: boolean[] = []
-    const app = { ...sample, async prepare() { return { dir, branch: 'claude/app-x' } }, async sync() { return { base, installed: false, changed: [] } }, async submit(...a: Parameters<typeof sample.submit>) { pushed.push(a[2].title); checks.push(!!a[2].check); return sample.submit(...a) } }
+    const app = { ...sample, async prepare() { return { dir, branch: 'claude/app-x' } }, async sync() { return { base, installed: false, changed: [] } }, async submit(...a: Parameters<typeof sample.submit>) { pushed.push(a[2].title); checks.push(!!a[2].checked); return sample.submit(...a) } }
     const chats = new CentralChats({ dir: home, runner, app, limit: 8, project: (rid) => ({ repo: home, title: rid }), readable: () => [], extraDirs: () => [], notify: () => undefined, settings: () => DEFAULT_AGENT_SETTINGS })
     try {
       const { id } = chats.create({ rid: APP_RID, text: '고쳐', scope: { kind: 'app' } })

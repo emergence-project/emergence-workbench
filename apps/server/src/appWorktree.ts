@@ -74,7 +74,7 @@ export interface AppWork {
    */
   tidy?(dir: string, branch: string, still?: () => boolean): Promise<boolean>
   /** 바뀐 것을 모두 커밋해 브랜치를 올리고, PR이 없으면 연다 */
-  submit(dir: string, branch: string, o: { title: string; body: string; /** 격리 밖에서 도는 대화(Codex · Gemini): 올리기 전 검사를 앱이 돌린다 */ unboxed?: boolean; /** 푸시 바로 앞마다 올릴 커밋을 본다. 던지면 푸시하지 않고, 지나간 커밋만 올린다 (appDevWrite.ts) */ check?: (commit: string, pr?: number) => Promise<void> }): Promise<AppPr>
+  submit(dir: string, branch: string, o: { title: string; body: string; /** 격리 밖에서 도는 대화(Codex · Gemini): 올리기 전 검사를 앱이 돌린다 */ unboxed?: boolean; /** 푸시마다 올릴 커밋을 검사해 돌려준다. 던지면 푸시하지 않는다 (없으면 HEAD) */ checked?: (pr?: number) => Promise<string> }): Promise<AppPr>
   /** 최신 main과, 브랜치가 갈라져 나온 main의 꾸러미를 작업 폴더에 넣는다 (appInstall.ts). 격리 안의 대화가 스스로 받지 못하는 것 */
   sync?(dir: string): Promise<Synced>
   /** 그 브랜치 PR의 CI. 실패한 것이 있으면 실패 기록 끝부분 */
@@ -375,11 +375,8 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
         if (staged) await git(dir, ['reset', '--soft', 'HEAD~1'])
         throw new WorkbenchError(400, `${t('올리기 전 검사에서 떨어져 올리지 않았습니다. 고친 뒤 다시 app_submit 하세요', 'Local checks failed, so nothing was pushed. Fix and call app_submit again')}\n\n${failed}`)
       }
-      // 검사한 커밋의 해시로 올린다: 검사 뒤에 HEAD가 움직여도 검사받지 않은 커밋은 나가지 않는다
-      const checked = async (pr?: number) => { if (!o.check) return 'HEAD'; const commit = (await git(dir, ['rev-parse', 'HEAD'])).trim(); await o.check(commit, pr); return commit }
       await markTheirs(dir, branch)
-      const lease = await rewoundLease(dir, branch)
-      await git(dir, ['push', ...lease, 'origin', `${await checked()}:refs/heads/${branch}`])
+      await git(dir, ['push', ...await rewoundLease(dir, branch), 'origin', `${await o.checked?.() ?? 'HEAD'}:refs/heads/${branch}`])
       await markPushed(dir, branch)
       const had = await prOf(dir, branch)
       const pr = had ?? await (async () => {
@@ -411,7 +408,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
         await writeIn(dir, frag.file, frag.text)
         await git(dir, ['add', frag.file])
         await git(dir, ['commit', '-m', `소개 이력: #${pr.number}에서 고친 절`])
-        await git(dir, ['push', 'origin', `${await checked(pr.number)}:refs/heads/${branch}`])
+        await git(dir, ['push', 'origin', `${await o.checked?.(pr.number) ?? 'HEAD'}:refs/heads/${branch}`])
         await markPushed(dir, branch)
       }
       return { ...pr, created: !had, ...(notes.length && { notes }), ...(kept && { kept }) }

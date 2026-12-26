@@ -23,8 +23,8 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
     const dir = c.worktree!
     // 앱 개발 주 대화는 명세와 문서만 (명세 148): 올리기 앞에서 한 번, 커밋한 뒤 푸시 바로 앞에서 그 커밋을 한 번 더 본다
     const base = isAppMain(c) ? await checkAppDevSubmit(dir, w.sync && (() => w.sync!(dir)), c.pr?.number) : undefined
-    const check = base === undefined ? undefined : (commit: string, pr?: number) => checkAppDevCommit(dir, base, commit, pr ?? c.pr?.number)
-    const pr = await w.submit(dir, c.branch!, { title: b.title, body: specBody(c, b.body), ...(check && { check }),...((c.agent ?? 'claude-code') !== 'claude-code' && !c.isolated && { unboxed: true }) })
+    const checked = base === undefined ? undefined : (pr = c.pr?.number) => checkAppDevCommit(dir, base, pr)
+    const pr = await w.submit(dir, c.branch!, { title: b.title, body: specBody(c, b.body), ...(checked && { checked }), ...((c.agent ?? 'claude-code') !== 'claude-code' && !c.isolated && { unboxed: true }) })
     c.pr = { number: pr.number, url: pr.url }; startCi(c, now()); newPrRound(c)
     this.touch(c)
     return pr
