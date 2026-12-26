@@ -2,6 +2,7 @@
 // MCP app_version과 앱 고치기 · 중앙 대화의 차례 머리 한 줄(agentVersionHead.ts), app_merge의 답이 같은 계산을 쓴다 (appVersion.ts)
 import type { FastifyInstance } from 'fastify'
 import * as A from '@rw/core/contract/app'
+import { AppDocs } from '@rw/core/contract/appDocs'
 import type { DeviceWaiting } from '@rw/core/contract/devices'
 import { KEY_HEADER } from '../appKey.js'
 import { appStatus } from '../appupdate.js'
@@ -14,6 +15,12 @@ type Ctx = Pick<RouteContext, 'opts' | 'restartHold'>
 /** 이 서버 안의 다른 라우트를 부른다 (설치판의 창 열쇠가 있으면 붙여서) */
 export const innerCall = (app: FastifyInstance, ctx: Pick<RouteContext, 'opts'>, method: 'GET' | 'POST', url: string, payload?: Record<string, unknown>) =>
   app.inject({ method, url, headers: { ...(ctx.opts.key && { [KEY_HEADER]: ctx.opts.key }) }, ...(payload && { payload }) })
+/** 화면에 보이는 앱 문서: 사용자가 방금 승인을 취소했거나 고쳐 저장한, 아직 합치지 않은 것까지 얹혀 있다. 읽지 못하면 던진다 */
+export async function shownDocs(app: FastifyInstance, ctx: Pick<RouteContext, 'opts'>): Promise<AppDocs> {
+  const r = await innerCall(app, ctx, 'GET', '/api/app-docs')
+  if (r.statusCode !== 200) throw new Error('app docs could not be read')
+  return AppDocs.parse(r.json())
+}
 
 /** 이 컴퓨터가 새 버전을 받아 두고 에이전트 대화를 기다리는 중이면 그 대화 수와 언제부터 (routes/settings.ts가 적은 것을 읽기만 한다) */
 export const waitingNow = (ctx: Ctx): DeviceWaiting | undefined => ctx.restartHold?.view()
