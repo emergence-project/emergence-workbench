@@ -50,6 +50,8 @@ describe('고위험 영역 목록', () => {
 
   it('합치기 코드에서 나눈 맡기 코드와 그 시험도 관문의 파일이다 (명세 133 PR 4)', () => {
     for (const f of ['apps/server/src/appTake.ts', 'apps/server/src/appTake.test.ts']) expect(riskAreaOf(f)?.key, f).toBe('gate')
+    // 카드 없이 합치는 판단과 검토의 모델 (12/26)
+    for (const f of ['specMerge', 'reviewerModel']) for (const x of ['.ts', '.test.ts']) expect(riskAreaOf(`apps/server/src/${f}${x}`)?.key, f + x).toBe('gate')
   })
 
   it('앱 문서의 글을 PR로 만들어 합치는 코드와 그 시험도 관문의 파일이다 (명세 133 PR 5)', () => {
