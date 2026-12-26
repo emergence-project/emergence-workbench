@@ -61,7 +61,7 @@ type Opened = { pick: PagePicked; place: Place }
 function PagePickAt({ got, open, setGot, setOpen }: { got: PagePicked | null; open: Opened | null; setGot(v: PagePicked | null): void; setOpen(v: Opened | null): void }) {
   const admin = useAdmin(), app = useChatList().data?.app
   const rid = pagePickRid(parseRoute(location.hash), admin && !!app)
-  if (open) return <AttachBox rid={rid} concept={rid === LIBRARY_RID} place={open.place} quote={open.pick.text} source={() => open.pick.from} onClose={() => setOpen(null)} />
+  if (open) return <AttachBox rid={rid} place={open.place} quote={open.pick.text} source={() => open.pick.from} onClose={() => setOpen(null)} />
   if (!got) return null
   return <PageMenu key={rid} rid={rid} pick={got} onClose={() => setGot(null)} onAttach={() => {
     setOpen({ pick: got, place: placeOfPick(got) })
@@ -72,7 +72,7 @@ function PagePickAt({ got, open, setGot, setOpen }: { got: PagePicked | null; op
 
 /** 받을 대화가 하나도 없으면 메뉴를 띄우지 않는다 */
 function PageMenu({ rid, pick, onAttach, onClose }: { rid: string; pick: PagePicked; onAttach(): void; onClose(): void }) {
-  const chat = usePickChat(rid, { concept: rid === LIBRARY_RID })
+  const chat = usePickChat(rid)
   if (chat.loading || (!chat.canNew && !chat.list.length)) return null
   return <RecordMenu anchor={pick} owner={pick.owner} onClose={onClose}><PickActions onAttach={onAttach} /></RecordMenu>
 }

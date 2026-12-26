@@ -45,13 +45,13 @@ const pickAttach = (ref: string, quote: string, note: string): Attach => ({
  * 고른 글을 대화에 첨부하는 칸. 누르면 고른 대화를 열고 그 입력란에 붙인다. 보내지는 않는다.
  * 적던 말은 닫아도 남고(대화를 찾는 곳마다 하나), 말이 없으면 고른 글만 붙는다
  */
-export function AttachBox({ place, quote, source, rid, concept, here, onAttach, onClose }: {
-  place: Place; quote: string; /** 어디의 글인지 (에이전트가 받는 자리). 받을 대화에 따라 다르면 함수 */ source: string | ((to?: string) => string); rid: string; concept?: boolean
+export function AttachBox({ place, quote, source, rid, here, onAttach, onClose }: {
+  place: Place; quote: string; /** 어디의 글인지 (에이전트가 받는 자리). 받을 대화에 따라 다르면 함수 */ source: string | ((to?: string) => string); rid: string
   /** 고른 글이 든 대화: 처음 받을 대화 */ here?: string
   /** here에 붙일 때 (그 대화의 입력란에 바로) */ onAttach?(a: Attach): void
   onClose(): void
 }) {
-  const chat = usePickChat(rid, { concept, here })
+  const chat = usePickChat(rid, { here })
   const [picked, setPicked] = useState<string | null | undefined>(undefined)
   // 고르기 전에는 지금 열린 대화, 없으면 새 대화. 새 대화를 못 여는 곳은 맨 위의 것
   const to = picked !== undefined ? chat.list.find((c) => c.id === picked) : chat.open ?? (chat.canNew ? undefined : chat.list[0])
@@ -60,7 +60,7 @@ export function AttachBox({ place, quote, source, rid, concept, here, onAttach, 
   const ready = !chat.loading && (!!to || chat.canNew)
   const attach = () => {
     // 다른 곳의 대화(중앙 등)에 붙이면 어느 프로젝트의 글인지 앞에 적는다
-    const a = pickAttach(typeof source === 'function' ? source(to?.id) : to && to.rid !== rid ? `${rid}:${source}` : source, quote, draft.text)
+    const a = pickAttach(typeof source === 'function' ? source(to?.id) : (to?.rid ?? chat.rid) !== rid ? `${rid}:${source}` : source, quote, draft.text)
     recordDrafts.write(key, { ...draft, text: '' })
     if (to && to.id === here && onAttach) onAttach(a)
     else chat.attach(to?.id ?? null, a)
@@ -98,6 +98,6 @@ export function PickBox({ rid, target, picking: { mode, place, draft }, onClose 
   if (mode === 'record') return <RecordBox place={place} rid={rid} target={target} draft={draft} onClose={onClose} />
   // 파일 경로가 있으면 경로로, 없으면(보고서 · 원고) 기록 대상의 이름으로
   const file = target.source && /[/.]/.test(target.source) ? target.source : target.target
-  return <AttachBox place={place} rid={rid} concept={target.target.startsWith('concept-')} quote={draft.quote ?? ''}
+  return <AttachBox place={place} rid={rid} quote={draft.quote ?? ''}
     source={`${file}${draft.line ? `:${draft.line}` : draft.page ? ` p. ${draft.page}` : ''}`} onClose={onClose} />
 }

@@ -9,8 +9,9 @@ const row = (id: string, rid: string, updated: string, more: Partial<ChatRow> = 
 describe('고른 글을 첨부할 대화 (12/26)', () => {
   it('화면마다 그 화면의 에이전트 칸과 프로젝트의 대화', () => {
     expect(chatPlace({ page: 'project', rid: 'p' } as never, 'p')).toEqual({ panel: 'p', rid: 'p' })
-    // 개념노트는 프로젝트 안에서 열어도 지식의 대화
-    expect(chatPlace({ page: 'project', rid: 'p' } as never, LIBRARY_RID, true)).toEqual({ panel: LIBRARY_RID, rid: LIBRARY_RID })
+    // 프로젝트에서 연 개념노트의 글은 옆 칸에 있는 그 프로젝트의 대화로, 지식에서 연 것은 지식의 대화로 간다
+    expect(chatPlace({ page: 'concept', rid: 'p', id: 'c' }, LIBRARY_RID)).toEqual({ panel: 'p', rid: 'p' })
+    expect(chatPlace({ page: 'library' } as never, LIBRARY_RID)).toEqual({ panel: LIBRARY_RID, rid: LIBRARY_RID })
     // 에이전트 화면은 대화가 가운데라 칸이 없다
     expect(chatPlace({ page: 'agent', id: 'a' } as never, 'p')).toEqual({ panel: null, rid: 'p' })
     expect(chatPlace({ page: 'tasks' } as never, 'p')).toEqual({ panel: ANYWHERE, rid: 'p' })
