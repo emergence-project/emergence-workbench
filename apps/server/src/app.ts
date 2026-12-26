@@ -37,6 +37,8 @@ import type { AppPush } from './appPush.js'
 import { registerAbout } from './routes/about.js'
 import { registerAgentEnvironments } from './routes/agentEnvironments.js'
 import { registerEnvFolders } from './routes/envFolders.js'
+import { bansOf, refusal, toolFolders } from './envFolders.js'
+import { appFile } from './agentPaths.js'
 import { registerAppDocs } from './routes/appDocs.js'
 import { registerAppEntrust } from './routes/entrust.js'
 import { setWorkPlaces } from './devStatus.js'
@@ -74,6 +76,7 @@ import { registerStorage } from './routes/storage.js'
 import { registerLatexSetup } from './routes/latexSetup.js'
 import { registerTex } from './routes/tex.js'
 import { setUserLatexFilesDir } from './latexFiles.js'
+import { useTexBox } from './texBox.js'
 import { registerNetwork } from './routes/network.js'
 import { registerNoteTrash } from './routes/noteTrash.js'
 import { registerWriteCopies } from './routes/writeCopies.js'
@@ -248,6 +251,8 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   // 설정 › 기능: 이 컴퓨터의 플러그인 설치 상태를 현황 · 검사 · 개요가 읽게 한다
   setPluginStates(registry.plugins, opts.plugins ?? SERVER_PLUGINS)
   setUserLatexFilesDir(opts.configDir)
+  const own = { configDir: opts.configDir, appRoots: [appFile('')] }
+  useTexBox({ configDir: opts.configDir, tools: () => toolFolders(own), refused: (dir) => refusal(dir, bansOf(own)) !== undefined })
   // maxParamLength: 개념노트 id가 라이브러리 안 경로라(명세 86) 한글 경로는 주소에서 글자마다 9자가 된다. 기본 100이면 404가 난다
   const app = Fastify({ logger: false, bodyLimit: 5 * 1024 * 1024, maxParamLength: 4000 }) as unknown as FastifyInstance & { registry: Registry }
   app.decorate('registry', registry)
