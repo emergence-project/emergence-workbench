@@ -6,6 +6,7 @@ import { Icon } from './icons'
 import type { Attach } from './api'
 import { Button } from './parts/Button'
 import { letterKey } from './letterKey'
+import { readableHash } from './screenView'
 
 /**
  * 화면 부위 고르기: 피드백 모드, 기록의 가리키기, 대화에 화면 요소 붙이기가 함께 쓴다 (한 곳을 고치면 셋 다 바뀌게).
@@ -270,9 +271,9 @@ export function PickSendMenu({ at, first, chat, onChoose, onCancel }: { at: { x:
 }
 
 /** 고른 부위를 대화 첨부 하나로: 경로 한 줄 + 요소 글 200자 (11/30 댓글 「입력 context는 concise」, 대화 입력란 · 피드백 모드가 함께 쓴다) */
-export function elementAttach(p: Pick<Picked, 'path' | 'snippet'>, ref = location.hash || '#/'): Attach {
+export function elementAttach(p: Pick<Picked, 'path' | 'snippet'>, ref = readableHash()): Attach {
   const text = p.snippet ? `${p.path}\n${p.snippet.replace(/\s+/g, ' ').trim().slice(0, 200)}` : p.path
-  return { kind: 'element', ref: ref.slice(0, 400), label: uiShown(p.path).split(' › ').pop()!.slice(0, 200), text }
+  return { kind: 'element', ref, label: uiShown(p.path).split(' › ').pop()!.slice(0, 200), text }
 }
 
 /** App: 대화 입력란에서 「피드백으로 남기기」를 고른 부위를 받아 피드백 모드를 그 부위로 연다 (open). 돌려주는 값은 그 부위와 지우기 */

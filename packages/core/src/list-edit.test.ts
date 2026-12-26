@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bulletOnSpace, bulletsToMarkdown, listKey, markdownToBullets } from './list-edit.js'
+import { bulletOnSpace, bulletsToMarkdown, listKey, markdownToBullets, pastedBullets } from './list-edit.js'
 
 /** "|"를 커서 자리로 쓴다 */
 const at = (s: string) => ({ value: s.replace('|', ''), pos: s.indexOf('|') })
@@ -58,5 +58,15 @@ describe('대화 입력란의 글머리 (11/30 피드백 「- 를 치면 글머�
     const md = '머리\n- a\n  - b\n* c\n1. d\n가 - 나\n-2는 음수'
     expect(markdownToBullets(md)).toBe('머리\n• a\n  • b\n* c\n1. d\n가 - 나\n-2는 음수')
     expect(bulletsToMarkdown(markdownToBullets(md))).toBe(md)
+  })
+  it('붙여 넣는 목록도 • 로. 줄 가운데에 붙인 첫 줄은 그대로 두어, 저장하면 붙인 글과 같다', () => {
+    const md = '- a\n  - b\n가 - 나'
+    for (const before of ['', '머리\n', '머리\n  ']) {
+      expect(pastedBullets(before, md)).toBe('• a\n  • b\n가 - 나')
+      expect(bulletsToMarkdown(before + pastedBullets(before, md))).toBe(before + md)
+    }
+    expect(pastedBullets('머리 ', md)).toBe('- a\n  • b\n가 - 나')
+    expect(pastedBullets('머리 ', '- a')).toBe('- a')
+    expect(bulletsToMarkdown(`머리 ${pastedBullets('머리 ', md)}`)).toBe(`머리 ${md}`)
   })
 })
