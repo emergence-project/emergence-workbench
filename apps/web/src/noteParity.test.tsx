@@ -113,6 +113,17 @@ describe('concept and project notes have the same tools (spec 70 ④)', () => {
     expect(minus(uiNames(part), [...MENU_ONLY_PROJECT, ...MENU_TEX_FALLBACK])).toEqual([])
   })
 
+  it('saves the new name and locks again when the user finishes, presses Enter in the name field, or leaves while editing', () => {
+    for (const view of [fn(CONCEPT, 'ConceptNoteView'), fn(MANUSCRIPT, 'MarkdownPartTab')]) {
+      expect(view).toMatch(/onLeft: \(draft\) => afterEdit\(draft\)/)
+      expect(view).toMatch(/const finish = \(\) => edit\.finish\(.*afterEdit/)
+      expect(view).toMatch(/<NoteTitleInput [^\n]*onDone=\{\(\) => void finish\(\)\}/)
+      expect(view).toMatch(/afterEdit = async [^]*?(rename|renameTo)\(draft\)[^]*?tools\.endEdit\(\)/)
+    }
+    // 이름과 본문이 한 파일인 개념노트: 방금 저장한 본문의 hash로 이름을 바꾼다
+    expect(fn(read('docTools.tsx'), 'useDocTools')).toMatch(/const rename = async [^]*?await reload\(\)[^]*?head\(\{ title: name \}, now/)
+  })
+
   it('gives the toolbar the file time on opening, so both show the saved time', () => {
     expect(CONCEPT).toMatch(/useNoteEdit\(`concept\/\$\{id\}`, \{\s*mtime: note\?\.mtime,/)
     expect(MANUSCRIPT).toMatch(/mtime: row\?\.mtime/)
@@ -147,6 +158,35 @@ describe('concept and project notes have the same tools (spec 70 ④)', () => {
   it('lists the same cited papers part in both notes', () => {
     expect(fn(CONCEPT_SIDE, 'ConceptCites')).toContain('<NoteCites ')
     expect(read('Materials.tsx')).toMatch(/export function NoteCitedPapers[\s\S]*?<NoteCites /)
+  })
+})
+
+describe('the reading place carries into the editor and the outline', () => {
+  it('opens the editor where the user was reading, in both notes', () => {
+    expect(fn(CONCEPT, 'ConceptNoteView')).toMatch(/readingAt\([\s\S]*<ConceptEditor [^>]*\bat=\{at\}/)
+    expect(read('MarkdownNote.tsx')).toMatch(/readingAt\([\s\S]*<ConceptEditor [^>]*\bat=\{at\}/)
+    expect(MANUSCRIPT).toMatch(/reading\.current\(\)[\s\S]*reading=\{reading\} at=\{at\}/)
+  })
+  // 정보 칸을 열면 개념노트는 바깥 .scroll이 아니라 본문 칸이 스크롤한다: 목차가 바깥 칸만 재면 눌러도 움직이지 않는다
+  it('measures the box that really scrolls', () => {
+    const sections = fn(read('MarkdownNote.tsx'), 'useNoteSections')
+    expect(sections).toContain('scrollParent(')
+    expect(sections).not.toMatch(/\bel\.(scrollTo|scrollTop|clientHeight)\b/)
+  })
+  it('gives the outline of the knowledge sidebar a height', () => {
+    expect(read('styles/concepts.css')).toMatch(/^\.cn-side \{[^}]*min-height: 100%/m)
+  })
+})
+
+describe('an outside change while the editor is open', () => {
+  // 저장하지 않은 고침이 없는데도 「저장 멈춤」이 되어, Esc로 나갈 수도 없었다. 고침이 있을 때의 멈춤은 autosave.test.ts가 본다
+  it('goes into the open editor in both notes instead of stopping the save', () => {
+    for (const src of [fn(CONCEPT, 'ConceptNoteView'), fn(MANUSCRIPT, 'MarkdownPartTab')]) {
+      expect(src).toContain('replace.current?.(')
+      expect(src).toContain('replace={replace}')
+      expect(src).not.toContain('saver.conflict()')
+    }
+    expect(fn(read('ConceptEditor.tsx'), 'ConceptEditor')).toContain('replaceSpec(v.state, body, true)')
   })
 })
 

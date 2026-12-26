@@ -18,6 +18,7 @@ import { ConflictError, WorkbenchError, assertRealInside } from './workbench.js'
 import { t as tl } from './i18n.js'
 import { listLibraryPreambles } from './library.js'
 import type { Engine } from './latex.js'
+import { boxFailed, boxFailedText, texBox, withOutside } from './texBox.js'
 
 /**
  * 그림 라이브러리 (형식: docs/repo-format.md §8).
@@ -393,6 +394,8 @@ export interface TikzSetup {
   /** 공용 서식 파일: 문서 안의 이름(preamble/<이름>.tex)과 실제 파일. listLibraryPreambles 차례(맨 앞 → 뒤쪽) */
   preambles: { file: string; abs: string }[]
   key: string
+  /** 컴파일이 읽어도 되는 폴더: 라이브러리와 그 그림의 프로젝트 (texBox.ts) */
+  readable?: string[]
 }
 const preambleSource = fileCache((text) => text)
 export function tikzSetup(library: string | undefined, engine: Engine): TikzSetup {
@@ -403,10 +406,13 @@ export function tikzSetup(library: string | undefined, engine: Engine): TikzSetu
     try { text = preambleSource(p.abs) } catch { /* 사이에 지워진 서식은 빈 글로 본다 */ }
     h.update('\0').update(p.file).update('\0').update(text)
   }
-  return { engine, preambles, key: h.digest('hex').slice(0, 12) }
+  return { engine, preambles, key: h.digest('hex').slice(0, 12), readable: library ? [library] : [] }
 }
-/** registry가 가리키는 라이브러리와 엔진의 tikz 준비 */
-export const tikzSetupOf = (registry: Registry): TikzSetup => tikzSetup(registry.libraryPath, registry.engine)
+/** registry가 가리키는 라이브러리와 엔진의 tikz 준비. repo = 그림이 든 프로젝트의 저장소 */
+export function tikzSetupOf(registry: Registry, repo?: string): TikzSetup {
+  const s = tikzSetup(registry.libraryPath, registry.engine)
+  return repo ? { ...s, readable: [...(s.readable ?? []), repo] } : s
+}
 
 /**
  * pgf가 dvisvgm용 출력을 내게 한다. 없으면 pgf는 dvips(PostScript) · dvipdfmx 출력을 내고,
@@ -433,14 +439,16 @@ export function tikzCommand(engine: Engine): { cmd: string; args: string[]; out:
   return { cmd: 'latex', args: [...common, 'fig.tex'], out: 'fig.dvi' }
 }
 
-type Runner = (cmd: string, args: string[], cwd: string) => Promise<void>
-const execRun: Runner = (cmd, args, cwd) => new Promise((resolve, reject) =>
-  execFile(cmd, args, { cwd, timeout: 60_000 }, (e) => (e ? reject(e) : resolve())))
+type Runner = (cmd: string, args: string[], cwd: string, readable?: string[]) => Promise<void>
+const execRun: Runner = async (cmd, args, cwd, readable = []) => {
+  const box = await texBox(cmd, args, [cwd, ...readable])
+  await new Promise<void>((resolve, reject) => { execFile(box.file, box.args, { cwd, env: { ...box.env, max_print_line: '10000' }, timeout: 60_000 }, (e) => (e ? reject(e) : resolve())) })
+}
 let runner: Runner = execRun
 /** 테스트가 TeX · dvisvgm 대신 쓴다 */
 export function useTikzRunner(r: Runner | null): void { runner = r ?? execRun }
 /** TeX 명령 하나 (작업물 tikz의 outputDrawing.ts도 쓴다) */
-export const runTikz: Runner = (cmd, args, cwd) => runner(cmd, args, cwd)
+export const runTikz: Runner = (cmd, args, cwd, readable) => runner(cmd, args, cwd, readable)
 
 const making = new Map<string, Promise<string>>()
 /** 그림 첫 화면이 tikz 여러 개를 한꺼번에 부르면 latex가 한꺼번에 뜬다. 동시에 둘까지만 */
@@ -486,12 +494,13 @@ export function tikzSvg(configDir: string, abs: string, setup: TikzSetup): Promi
       }
       try {
         await withTikzSlot(async () => {
-          await runner(tex.cmd, tex.args, dir)
-          await runner('dvisvgm', ['--no-fonts', '--exact-bbox', '-o', 'fig.svg', tex.out], dir)
+          await runner(tex.cmd, tex.args, dir, setup.readable)
+          await runner('dvisvgm', ['--no-fonts', '--exact-bbox', '-o', 'fig.svg', tex.out], dir, setup.readable)
         })
       } catch (e) {
         const log = fs.existsSync(path.join(dir, 'fig.log')) ? fs.readFileSync(path.join(dir, 'fig.log'), 'utf8') : String((e as Error).message)
-        const err = /^! .*$/m.exec(log)?.[0] ?? ((e as NodeJS.ErrnoException).code === 'ENOENT' ? tl(`TeX(${tex.cmd} · dvisvgm)가 없음`, `TeX (${tex.cmd} · dvisvgm) is not installed`) : log.split('\n').slice(-6).join('\n'))
+        const said = /^! .*$/m.exec(log)?.[0]
+        const err = said ? withOutside(said, dir, [dir, ...(setup.readable ?? [])]) : boxFailed((e as NodeJS.ErrnoException).code) ? boxFailedText() : ((e as NodeJS.ErrnoException).code === 'ENOENT' ? tl(`TeX(${tex.cmd} · dvisvgm)가 없음`, `TeX (${tex.cmd} · dvisvgm) is not installed`) : log.split('\n').slice(-6).join('\n'))
         try { writeAtomic(failMark(cache), err) } catch { /* 표시만 못 남김 */ }
         throw new WorkbenchError(422, tl(`tikz 그림을 그리지 못했습니다: ${err}`, `Could not draw the tikz figure: ${err}`))
       }

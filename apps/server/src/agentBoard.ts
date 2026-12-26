@@ -11,6 +11,7 @@ import { kidReport, oneLine } from './agentCentralDigest.js'
 import { pendingWait } from './agentJobs.js'
 import { kidOf } from './agentKid.js'
 import { AGENT_NAME } from './agentKinds.js'
+import { lastError } from './agentLastError.js'
 import { t } from './i18n.js'
 import { scanTasks } from './tasks.js'
 import type { Workbench } from './workbench.js'
@@ -37,16 +38,6 @@ export function limitOf(error: string): { until?: string } | undefined {
   if (apiLimitKind(error) || !/(?:hit|reached) your [^\n]{0,40}\blimit\b|usage limit reached/i.test(error)) return undefined
   const until = /\bresets?\s+(?:at\s+)?([^\n(|]+)/i.exec(error)?.[1]?.trim().replace(/[.\s·]+$/, '')
   return until ? { until: hour24(until) } : {}
-}
-
-/** 마지막 지시 뒤의 마지막 오류 */
-export function lastError(items: readonly ChatItem[]): string | undefined {
-  for (let i = items.length - 1; i >= 0; i--) {
-    const it = items[i]!
-    if (it.kind === 'user') return undefined
-    if (it.kind === 'error') return it.text
-  }
-  return undefined
 }
 
 /** The last text since the last instruction. An app notice (auto) or a message still in line (queued) is not a new instruction, so the text before it stays */

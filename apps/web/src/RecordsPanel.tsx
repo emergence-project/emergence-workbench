@@ -197,7 +197,7 @@ export function RecordComposer({ rid, target, compact = false }: { rid: string; 
     {/* 댓글 입력란(ComposeBox)과 같은 상자와 ↑ (12/26). 가리키기 · 할 일 칩이 있어 아랫줄만 따로 그린다 */}
     <div className="ac-composer ac-composer-sm fbp-compose">
       <div className="ac-input">
-        <ListArea ref={area} rows={small ? 1 : 2} aria-label={t('기록 입력란', 'Record input')} placeholder={`${compact && target.target !== 'project' ? t(`${where}에 남길 기록`, `A record for ${where}`) : target.target === 'project' ? t('이 프로젝트에 남길 기록', 'A record for this project') : target.target.startsWith('topic-') ? t('이 주제에 남길 기록', 'A record for this topic') : target.target.startsWith('concept-') ? t('이 개념노트에 남길 기록', 'A record for this concept note') : t('이 노트·PDF에 남길 기록', 'A record for this note or PDF')} · ${t('@claude로 에이전트 부르기', '@claude calls an agent')}`} value={draft.text} disabled={busy}
+        <ListArea ref={area} rows={small ? 1 : 2} agents={!todo} aria-label={t('기록 입력란', 'Record input')} placeholder={`${compact && target.target !== 'project' ? t(`${where}에 남길 기록`, `A record for ${where}`) : target.target === 'project' ? t('이 프로젝트에 남길 기록', 'A record for this project') : target.target.startsWith('topic-') ? t('이 주제에 남길 기록', 'A record for this topic') : target.target.startsWith('concept-') ? t('이 개념노트에 남길 기록', 'A record for this concept note') : t('이 노트·PDF에 남길 기록', 'A record for this note or PDF')} · ${t('@로 에이전트 부르기 · 노트 찾기', '@ calls an agent or finds a note')}`} value={draft.text} disabled={busy}
           onText={(text) => setDraft({ ...draft, text })} />
       </div>
       <div className="fbp-compose-row record-composer-actions" hidden={small}>

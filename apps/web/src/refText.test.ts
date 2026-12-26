@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { parseInline } from '@rw/core'
-import { addRefs, readRef, refAt, refLink, refsOf, refString, webRef, type RefItem } from './refText'
+import { calledAgent, parseInline } from '@rw/core'
+import { addRefs, agentRefs, readRef, refAt, refLink, refsOf, refString, webRef, type RefItem } from './refText'
 import { linkedPath, looksLikeRepoPath } from './repoPaths'
 
 const at = (s: string) => { const caret = s.indexOf('|'); return refAt(s.replace('|', ''), caret) }
@@ -23,6 +23,14 @@ describe('@ · [[ 참조', () => {
     expect(refLink({ kind: 'paper', key: 'heawood1890', title: 'Map colour theorem' })).toBe('[Map colour theorem](#/papers/open/heawood1890)')
     // A top-level file (no folder) cannot be opened as a link, so it stays code
     expect(refLink({ kind: 'file', key: 'README.md', title: 'README.md' })).toBe('`README.md`')
+  })
+  it('에이전트를 부르는 입력란에서는 @ 뒤에 맞는 에이전트를 찾는다. [[ 뒤와 이름을 다 적은 뒤에는 없다', () => {
+    const names = (typed: string) => agentRefs(typed).map((x) => x.title)
+    expect(names('@')).toEqual(['@Claude', '@Codex', '@Gemini'])
+    expect(names('@C')).toEqual(['@Claude', '@Codex'])
+    for (const s of ['@claude', '@다섯', '[[c', '']) expect(names(s)).toEqual([])
+    // 고르면 서버가 부른 것으로 읽는 글이 된다
+    expect(agentRefs('@').map((x) => calledAgent(`${refLink(x)}이 줄 뜻?`))).toEqual(['claude-code', 'codex', 'gemini'])
   })
   it('빈칸 · 괄호 · %가 든 경로도 링크가 되고, 그린 글이 그 경로로 되돌린다', () => {
     expect(refLink({ kind: 'file', key: 'a b/c.md', title: 'c.md' })).toBe('[c.md](a%20b/c.md)')

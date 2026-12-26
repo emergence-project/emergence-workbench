@@ -20,6 +20,7 @@ code:
 ---
 <!-- ko -->
 - 대화에 「피드백으로 남겨」라고 하면 그 대화가 사용자의 말을 그대로 항목 하나로 남기려 하고, 그 대화의 입력란 위에 카드 「피드백으로 올릴까요?」가 뜹니다(12/1). 중앙 대화 · 검수 대화도 같습니다.
+- 중앙의 [단체방](#/about/ext-features/group-room) 참가자가 앱 개선을 제안해도 같은 카드가 중앙 대화에 뜹니다(12/26). 카드 오른쪽 위에 「Codex가 제안」처럼 제안한 이가 보입니다.
 - 카드(「제안」 갈래)의 내용 상자는 올라갈 피드백을 기록 카드 모양 그대로(피드백 · 유형 · 위치 / 본문) 보입니다. 올리기 · 수정 · 올리지 않기로 답합니다. 수정은 같은 카드를 고치기 입력란으로 바꾸고, 「올리기」는 고친 글 그대로 올립니다.
 - 내려받은 앱(개인 저장소 없이 쓰는 앱)의 카드에는 「GitHub에 올리기」가 더 있습니다. 누르면 카드 글로 만든 이슈 글 전부가 창에 보이고, 그 창에서 「GitHub에 올리기」를 눌러야 브라우저에 이슈 쓰기 화면이 열리며 카드도 올리기로 답합니다([관리자에게 보내기](#/about/feedback/send-to-maintainer)).
 - 「올리기」를 누르기 전에는 피드백 파일에 아무것도 적히지 않고, 관리자에게 보내기에도 들지 않습니다.
@@ -57,6 +58,7 @@ code:
 
 <!-- en -->
 - When the user tells a conversation "put this in feedback", it proposes one item in the user's own words, and a card "File as feedback?" appears above the input of that conversation (12/1). The central conversation and the screening conversation work the same way.
+- When a member of Central's [group room](#/about/ext-features/group-room) suggests an app improvement, the same card appears in the central conversation (12/26). Its top right shows who suggested it, for example "Suggested by Codex".
 - The card (a Proposal) shows the feedback in its content box as a record card (Feedback · kind · place / text). Answer File it, Edit or Do not file. Edit turns the same card into input boxes, and "File it" files the text as the user edited it.
 - In the downloaded app (an app without a personal repository), the card also has "Post to GitHub". It shows the whole issue text made from the card in a window, and only "Post to GitHub" in that window opens the issue form in the browser and answers the card with File it ([Sending to the maintainer](#/about/feedback/send-to-maintainer)).
 - Until the user presses "File it", nothing is written to the feedback files and nothing is sent to the maintainer.

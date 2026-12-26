@@ -7,6 +7,8 @@ import { envOf } from '@rw/core'
 import { bansOf, MORE, chatFoldersOf, checkFolder, foldersLost, gitFiles, hooksOf, foldersAt, holdsWall, refusal, sameAccess, scanCopies, tooWide, toolFolders, wallBrief, wallFor, wallForRun, walls, type ChatFolders } from './envFolders.js'
 import type { AddedFolder } from './envFolderParts.js'
 import { KEEP } from './agentCache.js'
+import { setAppBox } from './appBox.js'
+import { GIT_WRAPPER } from './gitBox.js'
 import { homeDenied, readRules, sandboxFor, type SandboxInput } from './agentSandbox.js'
 import { judge, type PolicyCtx } from './agentPolicy.js'
 
@@ -212,8 +214,12 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
     })
     it('Claude Code 자신의 읽기 규칙은 벽 때문에 늘지 않는다', () => {
       const input = { cwd: proj, readable: [], app: false, central: false, readOnly: false, configDir: cfg, home, env: {}, appHosts: [], addresses: [], ready: true }
-      const { plan } = boxed({ folders: { read: [lib], write: [], files: [] } })
-      expect(readRules(cfg, plan, home).filter((r) => !r.includes('/.config/git/')).sort()).toEqual(readRules(cfg, sandboxFor(input)).sort())
+      const { plan, wall } = boxed({ folders: { read: [lib], write: [], files: [] } })
+      // git의 로그인 파일만은 벽이 제 규칙으로 닫는다: 벽은 그 위의 설정 폴더를 연다
+      const rest = (rules: string[]) => rules.filter((r) => !r.includes('/.config/git/')).sort(), plain = readRules(cfg, sandboxFor(input))
+      expect(rest(readRules(cfg, plan, home))).toEqual(rest(plain))
+      const login = `Read(/${path.join(home, '.config/git/credentials')})`
+      expect(plain).toContain(login); expect(wall.rules).toContain(login)
     })
 
     it('파일 도구: 읽는 폴더 밖은 어느 권한에서도 묻지 않고 거절한다. 링크 · 무늬로 나가도 같다', () => {
@@ -382,7 +388,20 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
     expect(wall.opened).toContain(ig); expect(wall.opened.some((d) => under(d, cfg) || under(d, path.join(home, '.ssh')))).toBe(false)
   })
 
-  it('격리를 띄우지 못하거나 맥이 아니면 벽이 없고, 격리 설정과 판정이 전과 같다 (C8)', () => {
+  it('떼어 낸 앱 작업 폴더의 벽은 PATH 맨 앞의 git 파일 하나만 더 열고, 도는 앱의 다른 곳은 열지 않는다', () => {
+    const at = (cwd: string) => wallFor({ cwd, configDir: cfg, home, env: {}, folders: { read: [], write: [], files: [] }, tools: [], readOnly: false, platform: 'darwin', uid })!
+    const tree = mk(home, 'nest13/tree'); fs.writeFileSync(path.join(tree, '.git'), 'gitdir: /none\n')
+    const off = at(proj).opened
+    setAppBox(true)
+    try {
+      expect(at(proj).opened.filter((p) => !off.includes(p)).sort()).toEqual([...GIT_WRAPPER].sort())
+      expect(at(proj).allowWrite).toEqual([]); expect(at(proj).open).not.toEqual(expect.arrayContaining(GIT_WRAPPER))
+      expect(at(tree).opened).not.toEqual(expect.arrayContaining(GIT_WRAPPER)) // worktree 대화는 격리 밖이라 그 git을 쓰지 않는다
+    } finally { setAppBox(false) }
+    expect(GIT_WRAPPER.every((p) => fs.statSync(p).isFile())).toBe(true)
+  })
+
+  it('격리를 띄우지 못하거나 맥이 아니면 벽이 없고,격리 설정과 판정이 전과 같다 (C8)', () => {
     const base = { cwd: proj, configDir: cfg, home, env: {}, folders: { read: [lib], write: [other], files: [] }, tools: [], readOnly: false, uid }
     expect(wallFor({ ...base, platform: 'linux' })).toBeUndefined()
     expect(wallFor({ ...base, platform: 'darwin', folders: undefined })).toBeUndefined()

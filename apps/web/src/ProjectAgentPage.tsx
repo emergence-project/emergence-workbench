@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import type { ChatRow } from './api'
 import { NewChat, isLive, stateName, useChatList, waitLine } from './AgentChats'
-import { asksMe, inBackground, isUnseen, useSeen } from './agentSeen'
+import { inBackground, myTurn, useSeen } from './agentSeen'
 import { agentPanelKey, openChatInSidebar } from './agentPanelOpen'
 import { recentChats, recentWork, useChatTasks } from './chatTasks'
 import { relativeTime } from './format'
@@ -19,7 +19,7 @@ import { useTasks } from './WorkTasks'
 
 const due = (ms: number) => <span className="due">{relativeTime(ms)}</span>
 /** 줄 앞 점: 내가 볼 것 주황 · 작업 중 파랑 · 나머지 없음 (대화 목록의 점과 같은 뜻) */
-const dotOf = (c: ChatRow) => asksMe(c) || isUnseen(c) ? <StatusDot s="blocked" name={stateName(c)} /> : isLive(c.state) || inBackground(c) ? <StatusDot s="in-progress" name={stateName(c)} /> : undefined
+const dotOf = (c: ChatRow) => myTurn(c) ? <StatusDot s="blocked" name={stateName(c)} /> : isLive(c.state) || inBackground(c) ? <StatusDot s="in-progress" name={stateName(c)} /> : undefined
 
 export function ProjectAgentPage({ rid, onFoldRight }: { rid: string; onFoldRight(): void }) {
   const chatList = useChatList(rid, true), chats = chatList.data?.chats

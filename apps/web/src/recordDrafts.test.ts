@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createRecordDraftStore, attachRecordDraft } from './recordDrafts'
+import { createRecordDraftStore, attachRecordDraft, parseRecordDraft, type ComposerDraft } from './recordDrafts'
 
 describe('record composer across tab changes', () => {
   it('keeps an attached quote when reopening and replaces it only with a new selection', () => {
@@ -32,5 +32,22 @@ describe('record composer across tab changes', () => {
     store.write('a', { ...draft, text: 'next note' })
     store.finish('a', second, 'yellow', null)
     expect(store.read('a', 'yellow').draft.text).toBe('next note')
+  })
+  it('keeps unsaved text, its kind and the quoted place across a reload, and forgets it once saved', () => {
+    const kept = new Map<string, string>()
+    const keep = { read: (k: string) => parseRecordDraft(JSON.parse(kept.get(k) ?? 'null')) ?? null, write: (k: string, d: ComposerDraft | null) => { if (d) kept.set(k, JSON.stringify(d)); else kept.delete(k) } }
+    const draft = { text: 'check the source', kind: '할 일' as const, color: 'blue' as const, attachment: { quote: 'figure', line: 34, page: 2, rects: [[1, 2, 3, 4]] } }
+    createRecordDraftStore(keep).write('r|note-a', draft)
+    const reloaded = createRecordDraftStore(keep)
+    expect(reloaded.read('r|note-a', 'yellow').draft).toEqual(draft)
+    const ticket = reloaded.begin('r|note-a', 'yellow')!
+    expect(kept.size).toBe(1)
+    reloaded.finish('r|note-a', ticket, 'yellow', null)
+    expect(kept.size).toBe(0)
+  })
+  it('ignores stored drafts that are empty or malformed', () => {
+    expect(parseRecordDraft({ text: '  ' })).toBeUndefined()
+    expect(parseRecordDraft('old')).toBeUndefined()
+    expect(parseRecordDraft({ text: 'a', kind: '질문', color: 'red', attachment: { line: 'x' } })).toEqual({ text: 'a', kind: '메모', color: 'yellow', attachment: {} })
   })
 })

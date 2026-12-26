@@ -7,6 +7,7 @@ import { buildApp } from './app.js'
 import { deviceAdded, removeDeviceAccountNow, removeDeviceAccounts, setDeviceRemove, type DeviceRecord } from './devices.js'
 import { DeviceHub, SERVER_FILE, markRemove, readServerConfig, replyFromServer } from './deviceServer.js'
 import { samplePhone } from './phone.js'
+import { SCREEN, passedPassword, withPassword } from './testPassword.js'
 
 let tmp = ''
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); if (tmp) fs.rmSync(tmp, { recursive: true, force: true }) })
@@ -93,9 +94,9 @@ describe('API: 계정 빼기', () => {
     const dir = mk()
     const backup = path.join(dir, 'backup')
     fs.mkdirSync(backup)
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, phone: samplePhone() })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone() })
     try {
-      await app.inject({ method: 'POST', url: '/api/devices/server' })
+      await app.inject({ method: 'POST', headers: SCREEN, url: '/api/devices/server' })
       const secret = readServerConfig([backup])!.secret
       const beat = (r = rec()) => app.inject({ method: 'POST', url: '/api/devices/beat', headers: { 'x-rw-device-key': secret }, payload: r })
       expect((await beat()).json().remove).toBeUndefined()
@@ -129,7 +130,7 @@ describe('API: 계정 빼기', () => {
       return new Response(JSON.stringify(url.endsWith('/beat') ? { devices: [], logout: false, remove: [REF] } : { ok: true }), { status: 200 })
     })
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, phone: samplePhone() })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone() })
     const removed: string[] = []
     setDeviceRemove('claude', { ids: () => ['lab'], remove: (id) => removed.push(id) })
     setDeviceRemove('codex', { ids: () => [], remove: () => {} })
@@ -149,7 +150,7 @@ describe('API: 계정 빼기', () => {
   })
 
   it('예제 모드: 맥북의 더한 계정을 빼 볼 수 있고, 기본 로그인에는 번호가 없다', async () => {
-    const app = buildApp({ sandbox: true, configDir: path.join(mk(), 'config') })
+    const app = buildApp({ sandbox: true, ...withPassword(path.join(mk(), 'config')) })
     try {
       const before = (await app.inject({ method: 'GET', url: '/api/devices' })).json()
       const laptop = before.devices.find((d: { name: string }) => d.name === 'laptop')

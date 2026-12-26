@@ -635,6 +635,15 @@ describe('대화 API', () => {
     expect(u.statusCode, u.body).toBe(200)
     expect(u.json().chat.items.some((i: { queued?: boolean }) => i.queued)).toBe(false)
     expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/unqueue`, payload: { index: 0 } })).statusCode).toBe(409)
+    // 누르는 사이 앞의 지시가 빠져 순번이 밀려도 사용자가 본 그 지시를 빼고, 이미 빠진 지시면 다른 것을 빼지 않는다 (12/26)
+    const waits = async () => (await get(c.id)).items.filter((i: { queued?: boolean }) => i.queued) as { at: string; text: string }[]
+    for (const text of ['첫째', '둘째']) { await new Promise((r) => setTimeout(r, 5)); await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text } }) }
+    const [one, two] = await waits()
+    const drop = async (index: number, at: string) => (await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/unqueue`, payload: { index, at } })).statusCode
+    expect(await drop(0, one!.at)).toBe(200)
+    expect(await drop(0, one!.at)).toBe(409)
+    expect((await waits()).map((i) => i.text)).toEqual(['둘째'])
+    expect(await drop(1, two!.at)).toBe(200)
     const before = seen.length
     gate!()
     await settle(c.id)
@@ -845,6 +854,12 @@ describe('쓰는 중인 글 · 생각 · 곁 질문', () => {
     expect(p).toContain('Changed files: a.ts')
     expect(p.length).toBeLessThan(14_000)
   })
+  it('곁 질문 글의 차례 비용은 그 차례에 쓴 값이다 (cost는 대화의 누적값, 안정성 검토 #12)', () => {
+    const turn = { kind: 'result' as const, at: '', ok: true, cost: 8.5, spent: 0.25 }
+    const p = sidePrompt({ title: 'T', scope: { kind: 'project' }, items: [turn], todos: [], changed: [] }, '뭐 해?')
+    expect(p).toContain('turn cost about $0.25')
+    expect(p).not.toContain('8.50')
+  })
 })
 
 describe('앱이 다시 켜지면', () => {
@@ -868,9 +883,10 @@ describe('앱이 다시 켜지면', () => {
     const chat = (id: string, more: object) => fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ id, rid: 'p', title: id, agent: 'claude-code', scope: { kind: 'project' }, write: 'notes', state: 'stopped', claims: [], changed: [], items: [], todos: [], created: at, updated: at, ...more }))
     chat('by-user', { stoppedBy: 'user' })
     chat('by-app', {})
-    chat('was-running', { state: 'running', stoppedBy: 'user' })
+    chat('was-running', { state: 'running' })
+    chat('was-stopping', { state: 'running', stoppedBy: 'user' }) // 멈추고 마무리되기 전에 앱이 꺼졌다
     const chats = new AgentChats({ dir, runner: fake, limit: 2, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {} })
-    expect(['by-user', 'by-app', 'was-running', 'none'].map((id) => chats.stoppedByUser(id))).toEqual([true, false, false, false])
+    expect(['by-user', 'by-app', 'was-running', 'was-stopping', 'none'].map((id) => chats.stoppedByUser(id))).toEqual([true, false, false, true, false])
     expect(chats.get('by-user')).not.toHaveProperty('stoppedBy')
     fs.rmSync(dir, { recursive: true, force: true })
   })

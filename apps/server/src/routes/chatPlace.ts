@@ -37,10 +37,10 @@ export function relayed(v: unknown): WorkbenchEvent | null {
 /** 넘길 때 함께 보내는 머리 */
 const PASS_HEADERS = ['content-type', 'x-rw-lang', 'accept']
 /**
- * 사용자가 화면에서 눌러야만 하는 길 (피드백 카드 12/1 · 확정 카드 · 프로젝트 정보 카드 12/23에 답하기, routes/agentCentral.ts · 명세 맡기기, routes/appSpecs.ts): 그 라우트는 MCP 입구의 표시(x-rw-agent)가 붙은 요청을 거절한다.
+ * 사용자가 화면에서 눌러야만 하는 길 (피드백 카드 12/1 · 확정 카드 · 프로젝트 정보 카드 12/23 · 주제 카드 12/26에 답하기, routes/agentCentral.ts · 명세 맡기기, routes/appSpecs.ts): 그 라우트는 MCP 입구의 표시(x-rw-agent)가 붙은 요청을 거절한다.
  * 넘길 때는 그 표시가 떨어지므로(PASS_HEADERS) 서버는 화면의 요청으로 본다: 표시가 붙어 온 요청은 넘기지 않고 여기서 거절한다
  */
-const SCREEN_ONLY = /^\/api\/(?:agent-chats\/[^/]+\/(?:feedback|confirm|info)-card|agent-work\/specs\/take)$/
+const SCREEN_ONLY = /^\/api\/(?:agent-chats\/[^/]+\/(?:feedback|confirm|info|topic)-card|agent-work\/specs\/take)$/
 
 /**
  * 대화의 계정을 지정할 수 있는 길. 돈이 들 수 있는 계정은 사용자만 고르는데(12/25), 서버의 계정이 그런지는 여기서 모르고 서버는 넘긴 요청의 표시를 보지 못한다:
@@ -66,8 +66,10 @@ const localChatIn = (body: unknown, local: LocalChats | undefined): boolean =>
 /** 경로의 대화 id (/api/agent-chats/<id>/… · /api/agent-mockups/<id>/… · /api/agent-debate/<id>/…) */
 function chatIdOf(url: string): string | null {
   const m = /^\/api\/agent-(?:chats|mockups|debate)\/([^/?]+)/.exec(url)
-  const id = m?.[1] ? decodeURIComponent(m[1]) : null
-  return id && !['agents', 'models', 'extras', 'host'].includes(id) ? id : null
+  if (!m?.[1]) return null
+  let id = m[1]
+  try { id = decodeURIComponent(id) } catch { /* 풀 수 없는 글자(%)가 든 주소: 이 컴퓨터의 대화일 수 없으니 적힌 그대로 본다 */ }
+  return !['agents', 'models', 'extras', 'host'].includes(id) ? id : null
 }
 
 /** 서버 목록에 이 컴퓨터의 대화를 「이 맥」으로 더한다. 서버가 개인 저장소로 받은 이 컴퓨터의 대화(읽기만)는 빼서 두 번 보이지 않게 */
@@ -175,7 +177,10 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
       if (req.method === 'GET' && pathOnly === '/api/agent-chats' && r.ok && local) {
         const q = new URL(req.url, 'http://x').searchParams
         const rid = q.get('rid') || undefined
-        const parsed = ChatListShape.safeParse(JSON.parse(buf.toString('utf8')))
+        // 서버 앞의 프록시가 JSON이 아닌 글(로그인 쪽 등)을 돌려주면 받은 그대로 넘긴다: 서버에 닿지 않은 것이 아니다
+        let got: unknown
+        try { got = JSON.parse(buf.toString('utf8')) } catch { got = undefined }
+        const parsed = ChatListShape.safeParse(got)
         if (parsed.success) buf = Buffer.from(JSON.stringify(mergeLists(parsed.data, local.list(rid, q.get('also') === '1'), machineName())))
       }
       const type = r.headers.get('content-type')

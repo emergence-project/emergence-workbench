@@ -11,6 +11,7 @@ import { DeviceHub, LIVE_MS, SERVER_FILE, UPDATE_HOLD_MS, beatFromOther, markUpd
 import { samplePhone } from './phone.js'
 import { SHARED_CONTRACT } from '@rw/core/contract/sharedVersion'
 import { CONTRACT_HEADER, readOnlyNote, sharedWrite } from './sharedContract.js'
+import { SCREEN, passedPassword, withPassword } from './testPassword.js'
 
 let tmp = ''
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); if (tmp) fs.rmSync(tmp, { recursive: true, force: true }) })
@@ -80,8 +81,8 @@ describe('API: 지금 업데이트', () => {
     const dir = mk()
     const backup = path.join(dir, 'backup')
     fs.mkdirSync(backup)
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, phone: samplePhone() })
-    await app.inject({ method: 'POST', url: '/api/devices/server' })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone() })
+    await app.inject({ method: 'POST', headers: SCREEN, url: '/api/devices/server' })
     const secret = readServerConfig([backup])!.secret
     const beat = (extra: Record<string, unknown> = {}) => app.inject({ method: 'POST', url: '/api/devices/beat', headers: { [KEY]: secret }, payload: { ...rec('laptop'), contract: N, ...extra } })
     const first = (await beat({ waiting: { chats: 2, since: '2026-11-29T09:50:00.000Z' } })).json()
@@ -107,8 +108,8 @@ describe('API: 지금 업데이트', () => {
     const backup = path.join(dir, 'backup')
     fs.mkdirSync(backup)
     let ran = 0
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, phone: samplePhone(), deviceUpdateNow: async () => { ran++ } })
-    await app.inject({ method: 'POST', url: '/api/devices/server' })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone(), deviceUpdateNow: async () => { ran++ } })
+    await app.inject({ method: 'POST', headers: SCREEN, url: '/api/devices/server' })
     const secret = readServerConfig([backup])!.secret
     const ask = (name: string, key = secret) => app.inject({ method: 'POST', url: '/api/devices/remote-update', headers: { [KEY]: key }, payload: { name } })
     expect((await ask('mini', '틀린 열쇠')).statusCode).toBe(401)
@@ -145,7 +146,7 @@ describe('API: 지금 업데이트', () => {
       relayed.push(`${init?.method ?? 'GET'} ${new URL(String(input)).pathname} ${new Headers(init?.headers).get(CONTRACT_HEADER)}`)
       return refuse ? new Response(JSON.stringify({ error: refuse }), { status: 409, headers: { 'content-type': 'application/json' } }) : new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } })
     }
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, phone: samplePhone(), deviceUpdateNow: async () => { ran++ }, chatPlace: { fetch: relay, socket: noSocket } })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone(), deviceUpdateNow: async () => { ran++ }, chatPlace: { fetch: relay, socket: noSocket } })
     try {
       expect((await app.inject({ method: 'POST', url: '/api/devices/laptop/update' })).statusCode).toBe(200)
       expect(calls).toEqual([{ url: 'https://far-server.example/api/devices/remote-update', contract: String(N), body: { name: 'laptop' } }])
@@ -204,12 +205,12 @@ describe('API: 지금 업데이트', () => {
     g('add', '-A'); g('commit', '--quiet', '-m', '둘째 (#2)'); g('push', '--quiet', 'origin', 'main')
     const steps: string[] = []
     // 업데이트의 다시 시작은 서비스로 돌지 않아 하지 못한 것으로(false): 그러면 「지금 다시 시작」 길을 이어 부른다
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, phone: samplePhone(), appRepo: { root, running: first, steps: { install: async () => { steps.push('install') }, build: async () => { steps.push('build') }, restart: () => { steps.push('restart'); return false }, canRestart: () => true } } })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone(), appRepo: { root, running: first, steps: { install: async () => { steps.push('install') }, build: async () => { steps.push('build') }, restart: () => { steps.push('restart'); return false }, canRestart: () => true } } })
     const asked: string[] = []
     app.addHook('onRequest', async (req) => { if (req.url.startsWith('/api/app/') && req.method === 'POST') asked.push(req.url) })
     app.addHook('preHandler', async (req) => { if (req.url === '/api/app/restart') asked.push(JSON.stringify(req.body)) })
     try {
-      await app.inject({ method: 'POST', url: '/api/devices/server' })
+      await app.inject({ method: 'POST', headers: SCREEN, url: '/api/devices/server' })
       const secret = readServerConfig([backup])!.secret
       expect((await app.inject({ method: 'POST', url: '/api/devices/remote-update', headers: { [KEY]: secret }, payload: { name: machineName() } })).json()).toEqual({ ok: true })
       await vi.waitFor(() => expect(steps.filter((x) => x === 'restart')).toHaveLength(2), { timeout: 15_000 })
@@ -219,7 +220,7 @@ describe('API: 지금 업데이트', () => {
   })
 
   it('예제 모드: 맥북이 대화를 기다리는 중이고, 「지금 업데이트」를 눌러 볼 수 있다', async () => {
-    const sb = buildApp({ configDir: path.join(mk(), 'config'), sandbox: true })
+    const sb = buildApp({ ...withPassword(path.join(mk(), 'config')), sandbox: true })
     const laptop = (j: { devices: { name: string }[] }) => j.devices.find((d) => d.name === 'laptop')
     expect(laptop((await sb.inject({ method: 'GET', url: '/api/devices' })).json())).toMatchObject({ contract: N, waiting: { chats: 2 }, build: { behind: 3 } })
     expect(laptop((await sb.inject({ method: 'POST', url: '/api/devices/laptop/update' })).json())).toMatchObject({ update: 'pending' })
@@ -251,7 +252,7 @@ describe('계약 번호가 다르면 읽기만 (서버 쪽 문지기)', () => {
     const backup = path.join(dir, 'backup')
     writeServerConfig(backup, { machine: machineName(), url: 'https://me.example.ts.net' })
     const secret = readServerConfig([backup])!.secret
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { socket: noSocket } })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { socket: noSocket } })
     const put = (contract?: string) => app.inject({ method: 'PUT', url: '/api/settings/agents', headers: { [KEY]: secret, ...(contract && { [CONTRACT_HEADER]: contract }) }, payload: { minutes: 30 } })
     expect((await put(String(N))).statusCode).toBe(200)
     // 번호가 없는 옛 앱(1): 지금 번호가 1보다 크면 (12/1 대화 종류별 설정에서 2) 읽기만

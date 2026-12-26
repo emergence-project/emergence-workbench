@@ -56,6 +56,8 @@ export function targetOfTab(t: Tab | undefined, titleOf: (t: Tab) => string): Co
  * rid 자리는 개념노트 기록과 같은 LIBRARY_RID이고, 화면 부품(PDF · 오른쪽 기록 칸)은 연구노트 PDF와 같다.
  */
 export const libraryPaperTarget = (key: string, title: string): CommentTarget => ({ target: paperRecordTarget(key), title, source: `${key}.pdf` })
+/** 라이브러리 알림의 파일이 개념노트 · 논문의 기록 파일이면 그 대상 (concept-<id> · paper-<키>) */
+export const libraryRecordOf = (file: string): string | null => /^\.?workbench\/comments\/((?:concept|paper)-[^/]+)\.md$/.exec(file)?.[1] ?? null
 interface Backend {
   read(target: string): Promise<CommentFile>
   add(target: string, c: NewComment & { kind: CommentKind; pageHeight?: number }): Promise<string>

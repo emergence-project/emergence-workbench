@@ -3,11 +3,11 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, FEEDBACK_EVENT, records, type FeedbackItem } from './api'
 import { uiShown } from './uiNames'
 import { Icon } from './icons'
-import { FeedbackFocus, FocusMissing, useFeedbackFocus, useFocusOpen } from './feedbackFocus'
+import { FeedbackFocus, FocusMissing, showFeedbackAt, useFeedbackFocus, useFeedbackMoves, useFocusOpen } from './feedbackFocus'
 import { feedbackSummary, feedbackWhen } from './feedbackFormat'
 import { FeedbackMore, InstantToggle, IssueButton } from './FeedbackSend'
 import { railCount } from './feedbackBuckets'
-import { filterFeedback, firstPick, inTurn, sortFeedback, TYPE_KEYS, typeKey, type Sort, type SortCol, type TurnPick, type TypeKey } from './feedbackListFilter'
+import { filterFeedback, firstPick, hiddenAgentTurn, inTurn, oneTurn, sortFeedback, TYPE_KEYS, typeKey, type Sort, type SortCol, type TurnPick, type TypeKey } from './feedbackListFilter'
 import { confirmOnly, PASSED_TIP, ROW_STATES, rowState, type ChatNow, type RowState } from './feedbackRowState'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { countBadge } from './format'
@@ -66,14 +66,17 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
   const pick = picked ?? (entries ? firstPick(entries) : 'all')
   useEffect(() => { if (entries && !picked) setPicked(firstPick(entries)) }, [entries, picked])
   const [hiddenTypes, setHiddenTypes] = useState<ReadonlySet<string>>(new Set())
-  const [open, setOpen] = useState<string | null>(null)
+  const [open, showOpen] = useState<string | null>(null)
+  const keyAt = (k: string | null) => (k ? entries?.find((e) => keyOf(e) === k)?.key : undefined)
+  /** 펼치고 접을 때마다 주소도 그 항목으로 (에이전트에게 가는 「지금 화면」이 이 주소다) */
+  const setOpen = (k: string | null) => { showOpen(k); showFeedbackAt({ key: keyAt(k) }) }
   // 가운데 갈래 (12/2 시안): 사용자 피드백 | 에이전트 제안. 에이전트 제안(플러그인 proposals)이 꺼져 있으면 갈래 단추가 없다
   const { on: proposalsOn, raised, Page: ProposalsPage } = usePluginFeedbackBranch()
   const [branch, setBranch] = useState<'user' | 'agent'>(proposals !== undefined ? 'agent' : 'user')
   useEffect(() => { if (proposals !== undefined) setBranch('agent') }, [proposals])
   const branches = proposalsOn
     ? <Segmented small className="fbp-branch" role="radiogroup" data-ui="피드백 갈래">
-      <button type="button" role="radio" aria-checked={branch === 'user'} className={branch === 'user' ? 'on' : ''} onClick={() => setBranch('user')}>{t('사용자 피드백', 'User feedback')}</button>
+      <button type="button" role="radio" aria-checked={branch === 'user'} className={branch === 'user' ? 'on' : ''} onClick={() => { setBranch('user'); showFeedbackAt({ key: keyAt(open) }) }}>{t('사용자 피드백', 'User feedback')}</button>
       <button type="button" role="radio" aria-checked={branch === 'agent'} className={branch === 'agent' ? 'on' : ''} onClick={() => setBranch('agent')}>{raised > 0 && <span className="turn-dot" role="img" aria-label={t('올라온 제안이 있음', 'Raised proposals')} />}{t('에이전트 제안', 'Agent proposals')}</button>
     </Segmented>
     : <div className="fbp-branch" />
@@ -84,7 +87,15 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
   }, [client])
 
   // 주소가 가리키는 항목(#/feedback/<키>): 유형 거르기를 풀고 그 항목이 든 차례를 고른다
-  const missing = useFeedbackFocus(focus, entries, (item) => { setHiddenTypes(new Set()); setPicked(inTurn(item, 'all') ? 'all' : 'done') })
+  const reveal = (item: FeedbackItem) => { setHiddenTypes(new Set()); setPicked(inTurn(item, 'all') ? 'all' : 'done') }
+  const missing = useFeedbackFocus(focus, entries, reveal)
+  useFeedbackMoves((at) => {
+    if (at.proposals) return setBranch('agent')
+    setBranch('user')
+    const item = at.key ? entries?.find((e) => e.key === at.key) : undefined
+    if (item) reveal(item)
+    if (item || !at.key) showOpen(item ? keyOf(item) : null)
+  })
 
   const list = useMemo(() => entries ?? [], [entries])
   const counts = useMemo((): Record<TurnPick, number> => {
@@ -97,6 +108,7 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
     const keep = open ? list.find((e) => keyOf(e) === open && !rows.includes(e)) : undefined
     return keep ? [...rows, keep] : rows
   }, [list, pick, hiddenTypes, open])
+  const waiting = useMemo(() => hiddenAgentTurn(list, pick), [list, pick])
   const turnItems = (['all', 'mine', 'agent', 'done'] as const).map((p, i): MoreItem => ({
     label: TURN_NAME[p], note: String(counts[p]), checked: pick === p, radio: { group: t('차례', 'Turn'), ui: '피드백 차례 고르기' }, divider: i === 3,
     lead: p === 'mine' ? <span className="turn-dot" /> : p === 'agent' ? <span className="fbp-dot agent" /> : p === 'done' ? <span className="fbp-dot done" /> : undefined,
@@ -139,7 +151,7 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
             {statusError && <Banner danger data-ui="처리 기록 오류">{t('feedback/status.yaml을 읽지 못해 처리 기록 없이 보여 줍니다 (모두 에이전트 차례로 보임)', 'Could not read feedback/status.yaml, so items are shown without handling records (all appear as the agent\'s turn)')}: {statusError}</Banner>}
             {!entries && !error && <p className="muted">{t('불러오는 중…', 'Loading…')}</p>}
             {entries && list.length === 0 && <p className="muted">{t('아직 피드백이 없습니다.', 'No feedback yet.')}</p>}
-            {entries && list.length > 0 && <FeedbackTable list={shown} open={open} setOpen={setOpen}
+            {entries && list.length > 0 && <FeedbackTable list={shown} above={waiting && <p className="muted fbp-rest" data-ui="에이전트 차례 안내">{t(`에이전트 차례 ${waiting.n}개는 이 목록에 없습니다 (가장 최근 ${feedbackWhen(waiting.latest.date, waiting.latest.time)})`, `${plural(waiting.n, 'item')} on the agent's turn not in this list (latest ${feedbackWhen(waiting.latest.date, waiting.latest.time)})`)} · <TextButton type="button" onClick={() => { setPicked('agent'); setOpen(null) }}>{t('에이전트 차례 보기', "Show the agent's turn")}</TextButton></p>} open={open} setOpen={setOpen}
               empty={pick === 'mine'
                 ? <>{t('답할 피드백이 없습니다', 'No feedback to answer')} · <TextButton type="button" data-ui="모두 보기" onClick={() => setPicked('all')}>{t('모두 보기', 'Show all')}</TextButton></>
                 : <>{t('고른 차례 · 유형의 피드백이 없습니다', 'No feedback for this turn and type')}{hiddenTypes.size > 0 && <> · <TextButton type="button" onClick={() => setHiddenTypes(new Set())}>{t('모두 보기', 'Show all')}</TextButton></>}</>} />}
@@ -171,7 +183,7 @@ function StateCell({ row }: { row: RowState }) {
  * 표 한 장 (12/2 시안 2절): 시각 · 남긴 이 · 상태 · 유형 · 피드백 · 부위 · ›. 정렬하지 않았으면 차례 순서(내 차례 → 에이전트 차례 → 끝남), 머리를 누르면 그 열로.
  * 줄의 승인 · 반려는 없다: 펼친 보고서의 행동 줄에서. 한 번에 하나만 펼친다
  */
-function FeedbackTable({ list, open, setOpen, empty }: { list: FeedbackItem[]; open: string | null; setOpen(k: string | null): void; empty: ReactNode }) {
+function FeedbackTable({ list, above, open, setOpen, empty }: { list: FeedbackItem[]; above?: ReactNode; open: string | null; setOpen(k: string | null): void; empty: ReactNode }) {
   const chatNow = useChatNow()
   const [sort, setSort] = useState<Sort | null>(null)
   useFocusOpen(list, setOpen, keyOf)
@@ -181,7 +193,7 @@ function FeedbackTable({ list, open, setOpen, empty }: { list: FeedbackItem[]; o
   const head = (c: typeof COLS[number]) => {
     const col = c.col
     if (!col) return <th key={c.name}>{c.name}</th>
-    const on = sort?.col === col || (!sort && col === 'when')
+    const on = sort?.col === col || (!sort && col === 'when' && oneTurn(list))
     const arrow = on ? (sort ? (sort.desc ? ' ↓' : ' ↑') : ' ↓') : ''
     // 누를 때마다: 그 열(시각은 최근 것부터) → 거꾸로 → 정렬 없음(차례 순서)
     const first = col === 'when'
@@ -207,7 +219,7 @@ function FeedbackTable({ list, open, setOpen, empty }: { list: FeedbackItem[]; o
     ]
   }
   return (
-    <div className="fbp-table-box"><table className="fbp-table" data-ui="피드백 표">
+    <div className="fbp-table-box">{above}<table className="fbp-table" data-ui="피드백 표">
       <colgroup><col className="c-when" /><col className="c-who" /><col className="c-state" /><col className="c-kind" /><col /><col className="c-spot" /><col className="c-open" /></colgroup>
       <thead><tr>{COLS.map(head)}<th><span className="sr-only">{t('자세히', 'Details')}</span></th></tr></thead>
       <tbody>

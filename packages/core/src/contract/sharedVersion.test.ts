@@ -14,9 +14,9 @@ describe('계약 번호', () => {
     expect(contractOf(4)).toBe(4)
   })
 
-  it('지금 번호는 2 (12/1 대화 종류별 설정): 번호가 생기기 전의 앱(1)과 이 버전은 서로 읽기만이고, 옛 쪽이 업데이트할 쪽이다', () => {
-    expect(SHARED_CONTRACT).toBe(2)
-    expect(contractGap(undefined, String(SHARED_CONTRACT))).toEqual({ here: 1, server: 2, older: 'here' })
+  it('지금 번호는 3 (12/26 에이전트 설정을 하나로): 번호가 생기기 전의 앱(1)과 이 버전은 서로 읽기만이고, 옛 쪽이 업데이트할 쪽이다', () => {
+    expect(SHARED_CONTRACT).toBe(3)
+    expect(contractGap(undefined, String(SHARED_CONTRACT))).toEqual({ here: 1, server: 3, older: 'here' })
   })
 
   it('번호가 다르면 낮은 쪽이 업데이트할 쪽이다', () => {

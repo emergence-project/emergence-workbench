@@ -8,7 +8,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { ChatRow } from '@rw/core/contract/agentChats'
 import { APP_RID } from '@rw/core/contract/agentChats'
-import { comparedSum, SPEC_STATES, type DevStatus } from '@rw/core'
+import { comparedSum, okKey, pressedLine, readSpecDoc, SPEC_STATES, type DevStatus } from '@rw/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { appDocsReader } from './appDocs.js'
 import { sectionsSum } from './appDocsApproval.js'
@@ -50,6 +50,9 @@ beforeAll(() => {
   write(root, S(3), spec(3, { conds: BUILT })); write(root, S(4), spec(4, { conds: `${BUILT}- C2. 써 본다 (사용자 확인)\n- C3. 또 (사용자 확인)` }))
   write(root, S(5), spec(5)); write(root, S(6), spec(6, { approval: '승인 전.', front: 'status: 승인 기다림\n' })); write(root, S(8), spec(8, { conds: `${BUILT}- C2. 둘 (시험)` }))
   g(root, 'add', '-A'); g(root, 'commit', '-qm', '처음 (#1)')
+  // 적힌 「맞음」은 앱이 연 확인 대화가 적은 것이다: 앱의 PR이 남기는 기록
+  const passed = [3, 4, 8].flatMap((n) => readSpecDoc(fs.readFileSync(path.join(root, S(n)), 'utf8'), { file: S(n) }).conditions.list.flatMap((c) => (c.review ? [pressedLine(S(n), okKey(c.id), { sum: c.sum, date: '2026-12-21' })] : [])))
+  g(root, 'commit', '-q', '--allow-empty', '-m', `앱 문서: 「3 명세 3」 확인한 결과를 적음\n\n${passed.join('\n')}`)
   g(root, 'tag', 'v0.9.0'); g(root, 'tag', 'v0.10.0')
   g(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
   g(root, 'worktree', 'add', '-q', side, '-b', 'side')

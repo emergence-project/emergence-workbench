@@ -196,7 +196,7 @@ describe('한도 뒤에 이어 가기', () => {
 
   it('저절로 이은 차례가 로그인과 상관없는 401 글로 멈추면 다른 계정으로 옮기지 않는다', async () => {
     const book = accounts(), two = add(book, '둘'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }), chats = make({ book, next })
-    book.setRole('project', 'default')
+    book.setRole('base', 'default')
     const id = await limitedChat(chats)
     next.set([{ kind: 'claude', id: two, upTo: 80 }]); next.markFull({ kind: 'claude', id: two }, Date.now() + 3 * HOUR)
     answer = () => 'tool failed: HTTP 401 unauthorized from https://example.com'
@@ -242,8 +242,8 @@ describe('한도 뒤에 이어 가기', () => {
 
   it('넘기기 바로 앞에도 추가 사용량을 본다: 답이 오래됐으면 새로 읽은 뒤에, 켜졌으면 넘기지 않는다 (C12)', async () => {
     const book = accounts(), two = add(book, '둘'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }), chats = make({ book, next }), at = book.dirOf(two)!
-    book.setRole('central', two); book.setRole('feedback', two)
-    book.setRole('project', 'default')
+    book.setRole('central', two);
+    book.setRole('base', 'default')
     next.set([{ kind: 'claude', id: two, upTo: 80 }])
     extra(at, 'off', Date.now() - EXTRA_FRESH_MS - MIN)
     expect(next.state().list[0]!.why).toContain('확인하지 못')
@@ -333,7 +333,7 @@ describe('한도 뒤에 이어 가기', () => {
 
   it('옮긴 계정의 로그인이 풀려 있으면 그다음 계정으로 가고, 없으면 앞 계정이 풀릴 때까지 기다린다', async () => {
     const book = accounts(), out = add(book, '둘'), ok = add(book, '셋'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }), chats = make({ book, next })
-    book.setRole('project', 'default'); extra(path.join(dir, 'home/.claude'), 'off'); book.setRole('central', add(book, '중앙용'))
+    book.setRole('base', 'default'); extra(path.join(dir, 'home/.claude'), 'off'); book.setRole('central', add(book, '중앙용'))
     let home = LIMIT as string | undefined
     answer = (i) => (i.env?.CLAUDE_CONFIG_DIR === book.dirOf(out) ? 'Not logged in · Please run /login' : i.env?.CLAUDE_CONFIG_DIR ? undefined : home)
     next.set([{ kind: 'claude', id: out, upTo: 80 }])
@@ -360,7 +360,7 @@ describe('한도 뒤에 이어 가기', () => {
 
   it('한도에 걸리면 목록의 다음 Claude 계정이 같은 대화를 바로 잇는다. 돈을 내게 된 계정은 건너뛴다 (C12)', async () => {
     const book = accounts(), paid = add(book, '둘'), ok = add(book, '셋'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }), chats = make({ book, next })
-    book.setRole('project', 'default'); book.setRole('central', add(book, '중앙용')); extra(path.join(dir, 'home/.claude'), 'off')
+    book.setRole('base', 'default'); book.setRole('central', add(book, '중앙용')); extra(path.join(dir, 'home/.claude'), 'off')
     next.set([{ kind: 'claude', id: paid, upTo: 80 },{ kind: 'claude', id: ok, upTo: 80 }])
     fs.writeFileSync(path.join(book.dirOf(paid)!, '.claude.json'), JSON.stringify({ oauthAccount: { ...SUB.oauthAccount, hasExtraUsageEnabled: true } }))
     answer = (i) => (i.env?.CLAUDE_CONFIG_DIR ? undefined : LIMIT)
@@ -378,19 +378,19 @@ describe('한도 뒤에 이어 가기', () => {
     expect(seen).toHaveLength(3)
   })
 
-  it('앱이 옮긴 대화도 종류별 계정을 바꾸면 따라간다. 직접 고른 대화는 옮긴 뒤에도 직접 고른 것이다', async () => {
+  it('앱이 옮긴 대화도 기본 계정을 바꾸면 따라간다. 직접 고른 대화는 옮긴 뒤에도 직접 고른 것이다', async () => {
     const book = accounts(), two = add(book, '둘'), three = add(book, '셋'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }), chats = make({ book, next })
-    book.setRole('central', two); book.setRole('feedback', two)
-    book.setRole('project', 'default')
+    book.setRole('central', two);
+    book.setRole('base', 'default')
     next.set([{ kind: 'claude', id: two, upTo: 80 }])
     answer = (i) => (i.env?.CLAUDE_CONFIG_DIR === book.dirOf(two) ? undefined : LIMIT)
     const id = open(chats), picked = chats.create({ rid: 'p', text: '골라서', account: 'default' }).id
     for (const x of [id, picked]) await vi.waitFor(() => { chats.tickLimits(Date.now() + 5 * MIN); expect(chats.get(x)).toMatchObject({ state: 'idle', account: two }) })
-    book.setRole('project', three); chats.syncAccounts()
+    book.setRole('base', three); chats.syncAccounts()
     expect(chats.get(id)).toMatchObject({ account: three, accountBy: 'kind' })
     expect(chats.get(picked)).toMatchObject({ account: two, accountBy: 'pick' })
     // 옮긴 계정으로 바꿨다가 되돌려도 따른다
-    book.setRole('project', two); chats.syncAccounts(); book.setRole('project', 'default'); chats.syncAccounts()
+    book.setRole('base', two); chats.syncAccounts(); book.setRole('base', 'default'); chats.syncAccounts()
     expect(chats.get(id).account).toBeUndefined()
   })
 
@@ -411,7 +411,7 @@ describe('한도 뒤에 이어 가기', () => {
   describe('정한 만큼 쓰면 옮기기 (C16)', () => {
     const setup = () => {
       const book = accounts(), two = add(book, '둘'), next = new NextAccounts(path.join(dir, 'next.json'), { claude: book })
-      for (const r of ['feedback', 'app'] as const) book.setRole(r, 'default')
+      book.setRole('base', 'default')
       book.setRole('central', add(book, '중앙용'))
       next.set([{ kind: 'claude', id: two, upTo: 80 }])
       return { book, two, chats: make({ book, next, app: sampleAppWork(path.join(dir, 'work')) }) }

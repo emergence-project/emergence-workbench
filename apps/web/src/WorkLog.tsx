@@ -18,9 +18,13 @@ export type ResultItem = Extract<ChatItem, { kind: 'result' }>
  * notes = 그 줄 뒤에 온 중간 보고 (끝난 차례에서 마지막 도구 앞의 에이전트 글, 12/2 시안 E 「말풍선 하나」)
  */
 export type LogEntry = { n: number; at: string; notes?: TextItem[] } & ({ kind: 'steps'; items: Step[]; until?: string } | { kind: 'think'; item: Think } | { kind: 'note' })
-/** 대화 본문의 줄: 과정(로그 from..to 번), 끝난 차례의 답 말풍선(마지막 도구 뒤의 글 모두 + 차례 끝 줄), 그 밖의 한 줄 */
+export type EditItem = Extract<ChatItem, { kind: 'edit' }>
+/** 한 차례에 고친 파일 하나 (여러 번 고쳤으면 합친 것) */
+export type TurnEdit = { file: string; added: number; removed: number }
+/** 대화 본문의 줄: 과정(로그 from..to 번), 끝난 차례의 답 말풍선(마지막 도구 뒤의 글 모두 + 차례 끝 줄 + 고친 파일), 답 없이 끝난 차례의 고친 파일, 그 밖의 한 줄 */
 export type Block = { kind: 'proc'; from: number; to: number }
-  | { kind: 'answer'; item: TextItem; texts: TextItem[]; result?: ResultItem }
+  | { kind: 'answer'; item: TextItem; texts: TextItem[]; result?: ResultItem; edits?: TurnEdit[] }
+  | { kind: 'edits'; edits: TurnEdit[] }
   | { kind: 'one'; item: Exclude<ChatItem, { kind: 'step' | 'think' }> }
 
 /**
@@ -47,15 +51,32 @@ function textRoles(items: ChatItem[]): Map<ChatItem, 'note' | 'answer'> {
   return roles
 }
 
-/** 대화 줄을 본문(blocks)과 작업 로그(log)로 나눈다. 할 일 줄 · 기다리는 지시는 입력란 위에 따로 보이므로 둘 다에서 뺀다 */
-export function chatLog(items: ChatItem[]): { blocks: Block[]; log: LogEntry[] } {
+/** 고친 줄을 파일마다 하나로 (처음 고친 차례대로, +n −n은 합) */
+function byFile(edits: EditItem[]): TurnEdit[] {
+  const files = new Map<string, TurnEdit>()
+  for (const e of edits) {
+    const f = files.get(e.file)
+    if (f) { f.added += e.added; f.removed += e.removed } else files.set(e.file, { file: e.file, added: e.added, removed: e.removed })
+  }
+  return [...files.values()]
+}
+
+/**
+ * 대화 줄을 본문(blocks)과 작업 로그(log)로 나눈다. 할 일 줄 · 기다리는 지시는 입력란 위에 따로 보이므로 둘 다에서 뺀다.
+ * foldEdits(앱 고치기 대화, 12/26 사용자 결정): 끝난 차례의 고친 파일 줄을 본문에서 빼어 그 차례의 답 아래 「ㄴ 변경사항 n」 하나로 모은다.
+ * 도는 차례의 줄은 그대로 둔다. 연구 대화의 노트 고침 줄은 그 자리에서 검토하는 줄이라 모으지 않는다
+ */
+export function chatLog(items: ChatItem[], foldEdits = false): { blocks: Block[]; log: LogEntry[] } {
   const blocks: Block[] = []
   const log: LogEntry[] = []
   const roles = textRoles(items)
+  const lastResult = foldEdits ? items.map((x) => x.kind).lastIndexOf('result') : -1
+  let edits: EditItem[] = []
   let answer: Extract<Block, { kind: 'answer' }> | null = null
   const close = (at: string) => { const last = log[log.length - 1]; if (last?.kind === 'steps' && !last.until) last.until = at }
-  for (const it of items) {
+  for (const [i, it] of items.entries()) {
     if (it.kind === 'todos' || (it.kind === 'user' && it.queued)) continue
+    if (it.kind === 'edit' && i < lastResult) { edits.push(it); continue }
     const lastBlock = blocks[blocks.length - 1], lastLog = log[log.length - 1]
     const role = roles.get(it)
     if (it.kind === 'step' || it.kind === 'think' || role === 'note') {
@@ -79,9 +100,12 @@ export function chatLog(items: ChatItem[]): { blocks: Block[]; log: LogEntry[] }
       continue
     }
     // 차례 끝 줄은 그 차례의 답 말풍선 아래 한 줄로 합친다 (답이 없는 차례는 지금처럼 따로)
-    if (it.kind === 'result' && answer) { answer.result = it; answer = null; continue }
+    const turnEdits = it.kind === 'result' && edits.length ? byFile(edits) : undefined
+    if (it.kind === 'result') edits = []
+    if (it.kind === 'result' && answer) { answer.result = it; if (turnEdits) answer.edits = turnEdits; answer = null; continue }
     if (it.kind === 'result' || (it.kind === 'user' && !it.auto)) answer = null
     blocks.push({ kind: 'one', item: it })
+    if (turnEdits) blocks.push({ kind: 'edits', edits: turnEdits })
   }
   return { blocks, log }
 }

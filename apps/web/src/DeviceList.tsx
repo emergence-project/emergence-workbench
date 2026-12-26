@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi } from './api/agentChats'
 import { api, devicesApi, type ChatPlace, type Device, type DeviceAccount, type Devices, type DeviceServer } from './api'
-import { askConfirm } from './askText'
+import { PasswordError } from './api/http'
+import { askPassword } from './appPassword'
 import { relativeTime } from './format'
 import { plural, t } from './i18n'
 import { qk } from './queries'
@@ -24,11 +25,20 @@ export function DeviceList() {
   const q = useQuery({ queryKey: qk.devices, queryFn: devicesApi.get, refetchInterval: (s) => (s.state.data?.server ? 60_000 : 5 * 60_000) })
   const run = useMutation({ mutationFn: (f: () => Promise<Devices>) => f(), onSuccess: (v) => client.setQueryData(qk.devices, v) })
   const d = q.data
-  const logout = (x: Device) => void askConfirm({
+  /** 비밀번호가 틀리면 창에 남고, 다른 오류면 창을 닫고 아래의 오류 줄에 보인다 (Tailscale의 허락 링크를 누를 수 있게) */
+  // 부른 뒤의 답만 맡긴다: 비밀번호를 쥔 함수를 넘기면 react-query가 한동안 갖고 있는다
+  const secured = (sent: Promise<Devices>) => run.mutateAsync(() => sent).catch((e: unknown) => { if (e instanceof PasswordError) { run.reset(); throw e } })
+  const logout = (x: Device) => void askPassword({
     title: t(`${x.label ?? x.name}에서 로그아웃할까요?`, `Sign out on ${x.label ?? x.name}?`),
     hint: t('그 컴퓨터가 다음에 서버에 알릴 때(켜져 있으면 1분 안) GitHub · 구글 로그인과 더한 Claude · Codex 계정을 뺍니다. 그 컴퓨터의 기본 Claude Code · Codex 로그인과 연구 파일은 남습니다.', 'The next time that computer reports to the server (within a minute if it is on), it signs out of GitHub and Google and removes the Claude and Codex accounts you added. Its default Claude Code and Codex sign-in and its research files stay.'),
-    ok: t('로그아웃', 'Sign out'),
-  }).then((y) => { if (y) run.mutate(() => devicesApi.logout(x.name)) })
+    ok: t('로그아웃', 'Sign out'), danger: true, kept: t('그 컴퓨터의 로그인은 그대로입니다.', 'The sign-ins on that computer are unchanged.'),
+    run: (password) => secured(devicesApi.logout(x.name, password)),
+  }).catch(() => undefined)
+  const makeServer = () => void askPassword({
+    title: t('이 기기를 서버로 정할까요?', 'Make this device the server?'), ok: t('서버로', 'Make server'), kept: t('서버는 그대로입니다.', 'The server is unchanged.'),
+    hint: t('다른 컴퓨터가 이 기기에 알리는 데 쓸 새 열쇠를 만듭니다.', 'This makes a new key that other computers use to report to this device.'),
+    run: (password) => secured(devicesApi.makeServer(password)),
+  }).catch(() => undefined)
   const me = d?.devices.find((x) => x.this)
   // 서버와 계약 번호가 달라 읽기만인가 (11/29): 에이전트 패널 맨 위와 같은 값
   const place = useQuery({ queryKey: qk.chatPlace, queryFn: devicesApi.chatPlace, refetchInterval: 60_000 }).data
@@ -40,7 +50,7 @@ export function DeviceList() {
     <p className="set-desc">{d?.server
       ? t('다른 컴퓨터가 1분마다 서버에 알립니다. 열쇠는 보내지 않습니다.', 'Other computers report to the server every minute, never keys.')
       : t('다른 컴퓨터는 1시간쯤 늦을 수 있습니다. 열쇠는 올리지 않습니다.', 'Other computers can be an hour old. Keys are never uploaded.')}</p>
-    {d && <ServerRow server={d.server} me={me} busy={run.isPending} onMake={() => run.mutate(devicesApi.makeServer)} readOnly={readOnlyText(place, true)}
+    {d && <ServerRow server={d.server} me={me} busy={run.isPending} onMake={makeServer} readOnly={readOnlyText(place, true)}
       openServer={place?.remote ? { on: place.open, set: (on) => openSet.mutate(on), busy: openSet.isPending } : undefined} />}
     {openSet.error && <p className="set-desc error-text">{openSet.error.message}</p>}
     {run.error && <p className="set-desc error-text">{withLink(run.error.message)}</p>}

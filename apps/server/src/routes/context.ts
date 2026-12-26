@@ -2,6 +2,7 @@ import type { LibraryReadIndex } from '../libraryReadIndex.js'
 import type { FSWatcher } from 'chokidar'
 import type { FeedbackCardChats } from '../agentFeedbackCardChats.js'
 import type { AppOptions } from '../app.js'
+import type { AppPassword } from '../appPassword.js'
 import type { ConceptIndex } from '../conceptIndex.js'
 import type { DeviceHub } from '../deviceServer.js'
 import type { DeviceHelper } from '@rw/core/contract/devices'
@@ -40,6 +41,8 @@ export interface RouteContext {
   feedbackSaved?: () => void
   /** 앱 안의 GitHub 로그인 (githubAccount.ts). 저장소 목록 · 개인 저장소 만들기가 그 열쇠를 쓴다 */
   account: GithubAccount
+  /** 앱 비밀번호 (명세 140): 로그인 · 키 · 돈이 드는 계정을 바꾸는 라우트의 문 (appPasswordGuard.ts)과 잊었을 때 지울 것 */
+  password: AppPassword
   /** 에이전트 대화 (registerAgentChats가 채운다). 기록의 질문 · 지시가 그 기록의 대화로 간다 */
   agentChats?: FeedbackCardChats
   /** 앱이 컴퓨터 크기로 정한 동시 실행 수 (registerAgentChats가 채운다, 설정 화면의 「자동 (지금 N)」, 12/2) */

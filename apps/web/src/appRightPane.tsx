@@ -15,7 +15,8 @@ import { tabTitle } from './appCrumbs'
 import type { FlashAction } from './flash'
 import type { useProjectData } from './projectData'
 import type { Route } from './router'
-import { homeShown, tabKey, type Tab, type useLayout } from './Workspace'
+import { homeShown, tabKey, type Tab } from './Workspace'
+import type { useLayout } from './workspaceLayout'
 
 /** 오른쪽 사이드바가 쓰는 App의 자료와 동작 */
 export interface AppRightDeps extends Pick<ReturnType<typeof useProjectData>, 'library' | 'libraryChanged' | 'manuscripts' | 'topics' | 'notes' | 'notesChanged'> {
@@ -55,7 +56,7 @@ export function renderRightPane({ rid, summary, route, version, current, layout,
       : t?.k === 'task' ? <TaskInfo key={t.task} rid={rid} id={t.task} project={current?.title ?? summary.research.title} topics={topics} />
       : null
   // 개념노트의 기록은 라이브러리 기록 파일 (.workbench/comments/concept-<id>.md, 10/18): 프로젝트 기록과 같은 패널
-  const agent = cmd ? agentPanelOf(LIBRARY_RID, undefined, LIBRARY_RID) : docTask ? <TaskAgentPanel rid={rid} task={docTask.task} canWrite={docTask.canWrite} onSaved={flash} /> : agentPanelOf(rid, ct ?? { target: 'project', title: summary.research.title })
+  const agent = cmd ? agentPanelOf(LIBRARY_RID, undefined, LIBRARY_RID) : docTask ? <TaskAgentPanel rid={rid} task={docTask} onSaved={flash} onBeside={openChatBeside} recordTarget={{ target: 'project', title: summary.research.title }} /> : agentPanelOf(rid, ct ?? { target: 'project', title: summary.research.title })
   // 가운데가 메모 · 할 일 · 질문 화면이면 오른쪽에 같은 목록을 또 두지 않는다 (12/26)
   const recordsWide = !cmd && !ct && route.page === 'records'
   return <RightSidebar info={info} agent={agent} terminalRid={rid} ext={cmd ? { rid: LIBRARY_RID, file: cmd } : { rid, ...(t?.k === 'part' && { file: t.file }) }}

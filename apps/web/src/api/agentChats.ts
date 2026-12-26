@@ -3,7 +3,7 @@ import { enc, json, req, send } from './http'
 import type { ConfirmAnswerBody } from '@rw/core/contract/agentConfirm'
 
 // 타입은 서버와 같은 계약에서 (packages/core/src/contract/agentChats.ts)
-import type { AcpAgentAddBody, AcpAgentFound, AcpCheck, AgentKind, AskAnswer, Chat, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText, MainEnsured } from '@rw/core/contract/agentChats'
+import type { AcpAgentAddBody, AcpAgentFound, AcpCheck, AgentKind, AskAnswer, Chat, ChatEffort, ChatModel, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText, MainEnsured } from '@rw/core/contract/agentChats'
 export type { AgentKind, Reviewer, CentralKid, ChatJob, ContextBreakdown, ContextKey, ContextPart, ContextEntry, RoomMember, RoomPerm, RoomRules, RoomState, CentralMemo, CentralState, AskAnswer, Attach, AttachKind, Chat, ChatEffort, ChatItem, ChatMessageBody, ChatMode, ChatModel, ChatRow, ChatScope, ChatSettings, ChatState, ChatWrite, ImageIn, ModelChoice, NewChatBody, Todo, WorkState } from '@rw/core/contract/agentChats'
 import type { ChatBoard } from '@rw/core/contract/agentBoard'
 export type { BoardKid, ChatBoard } from '@rw/core/contract/agentBoard'
@@ -56,7 +56,9 @@ export const agentChatsApi = {
   /** 중앙 방 (11/20): 초대 · 권한 · 내보내기 · 방 규칙 */
   roomInvite: (agent: AgentKind, perm?: RoomPerm) => req('/api/agent-room/invite', send('POST', { agent, perm })).then((r) => json<RoomState>(r)),
   roomPerm: (agent: AgentKind, perm: RoomPerm) => req('/api/agent-room/perm', send('POST', { agent, perm })).then((r) => json<RoomState>(r)),
-  roomRemove: (agent: AgentKind) => req('/api/agent-room/remove', send('POST', { agent })).then((r) => json<RoomState>(r)),
+  /** 방 참가자의 모델 · 노력 (방장은 중앙 대화의 settings로 바꾼다) */
+  roomModel: (agent: AgentKind, pick: { model?: ChatModel; effort?: ChatEffort }) => req('/api/agent-room/model', send('POST', { agent, ...pick })).then((r) => json<RoomState>(r)),
+  roomRemove:(agent: AgentKind) => req('/api/agent-room/remove', send('POST', { agent })).then((r) => json<RoomState>(r)),
   roomRules: (rules: Partial<RoomRules>) => req('/api/agent-room/rules', send('POST', rules)).then((r) => json<RoomState>(r)),
   /** 토론 (11/20): 열기 · 설정(다음 토론의 기본이 됨) · 끝내기(기록 · 중앙 결론 · 보관함) */
   debateOpen: (q: string, agents?: AgentKind[]) => req('/api/agent-debate', send('POST', { q, ...(agents?.length && { agents }) })).then((r) => json<DebateOpened>(r)),
@@ -71,8 +73,6 @@ export const agentChatsApi = {
   side: (id: string, text: string) => req(`${base}/${enc(id)}/side`, send('POST', { text })).then(one),  /** 읽기만 하는 검토 (11/23: 고른 에이전트 각각이 따로 검토). by를 비우면 Codex */
   review: (id: string, by?: Reviewer[]) => req(`${base}/${enc(id)}/review`, send('POST', by ? { by } : {})).then(one),
   settings: (id: string, body: ChatSettings) => req(`${base}/${enc(id)}/settings`, send('POST', body)).then(one),
-  /** 「노트 쓰기 허용」 (명세 112): 이 대화만, 다음 차례부터 */
-  noteTools: (id: string, on: boolean) => req(`${base}/${enc(id)}/note-tools`, send('POST', { on })).then(one),
   forget: (id: string, label: string) => req(`${base}/${enc(id)}/forget`, send('POST', { label })).then(one),
   /** 허락 · 계획 카드에 답하기. 거절에는 할 말(note), 계획 승인에는 이어 갈 맡기는 정도(mode) */
   answer: (id: string, ask: string, answer: AskAnswer, more: { note?: string; mode?: ChatMode; choice?: number; typed?: string; answers?: Record<string, string> } = {}) => req(`${base}/${enc(id)}/answer`, send('POST', { ask, answer, ...more })).then(one),
@@ -89,8 +89,10 @@ export const agentChatsApi = {
   /** 프로젝트 정보 제안 카드에 답한다 (12/23). changed = 화면이 저장을 마친 뒤, edited = 수정 창에서 제안과 다르게 저장 */
   envCard: (id: string, card: string, answer: 'chat' | 'always' | 'denied') => req(`${base}/${enc(id)}/env-card`, send('POST', { card, answer })).then(one),
   infoCard: (id: string, card: string, answer: 'changed' | 'drop', edited = false) => req(`${base}/${enc(id)}/info-card`, send('POST', { card, answer, ...(edited && { edited }) })).then(one),
+  /** 주제 제안 카드에 답한다 (12/26). 뜻은 infoCard와 같다 */
+  topicCard: (id: string, card: string, answer: 'changed' | 'drop', edited = false) => req(`${base}/${enc(id)}/topic-card`, send('POST', { card, answer, ...(edited && { edited }) })).then(one),
   /** 도는 동안 보내 기다리는 지시 하나 빼기 */
-  unqueue: (id: string, index: number) => req(`${base}/${enc(id)}/unqueue`, send('POST', { index })).then((r) => json<Unqueued>(r)),
+  unqueue: (id: string, index: number, at: string) => req(`${base}/${enc(id)}/unqueue`, send('POST', { index, at })).then((r) => json<Unqueued>(r)),
   /** 되돌리기: 내 지시(point) 하나와 그 뒤를 지운다. 지운 지시의 글이 돌아온다 */
   rewind: (id: string, point: string) => req(`${base}/${enc(id)}/rewind`, send('POST', { point })).then((r) => json<Rewound>(r)),
   /** 오류 · 멈춤 · 앱 재시작 뒤 이어 하기 */
@@ -109,6 +111,8 @@ export const agentChatsApi = {
   freshMain: (id: string, text: string) => req(`${base}/${enc(id)}/main-fresh`, send('POST', { text })).then(one),
   /** 프로젝트의 주 대화로 정하거나 푼다 */
   archive: (id: string, archived: boolean) => req(`${base}/${enc(id)}/archive`, send('POST', { archived })).then(one),
+  /** 끝나면 보관 (일하는 중이 아니면 바로 보관) · 그 표시 지우기 */
+  archiveWhenDone: (id: string, on: boolean) => req(`${base}/${enc(id)}/archive`, send('POST', { archived: on, whenDone: true })).then(one),
   stop: (id: string) => req(`${base}/${enc(id)}/stop`, send('POST', {})).then(one),
   /** 백그라운드 일 하나만 멈추기 (작업 현황 「백그라운드」 줄의 ×) */
   stopJob: (id: string, job: string) => req(`${base}/${enc(id)}/jobs/${enc(job)}/stop`, send('POST', {})).then(one),

@@ -30,6 +30,7 @@ function lowered(before: Rec | undefined, after: Rec): boolean {
 
 /**
  * 형식 2 작업 파일에서 MCP 밖에서 바뀐 사용자 구역의 이름들 (없으면 빈 목록). 지금 파일이 형식 2가 아니면 보지 않는다.
+ * 옛 형식의 멈춘 작업을 옮기며 이어받은 멈춤(taskConvert.ts)은 세지 않는다.
  * before가 없으면 새 파일이다: 새 작업에 판정 · 5절 글 · 닫음이 이미 있으면 그것도 든다.
  */
 export function userZoneChanges(before: string | undefined, after: string): string[] {
@@ -44,7 +45,8 @@ export function userZoneChanges(before: string | undefined, after: string): stri
   if (was && (s1?.plan ?? '') !== (s0?.plan ?? '') && !(planBy0 === 'none' && now.fm['plan-by'] === 'agent')) out.push('1절')
   if ((s1?.opinion ?? '') !== (s0?.opinion ?? '')) out.push('5절')
   if (was && !same(now.fm['plan-by'], was.fm['plan-by']) && !(planBy0 === 'none' && now.fm['plan-by'] === 'agent')) out.push('plan-by')
-  for (const key of ['plan-confirmed-at', 'end-confirmed-at', 'closed']) if (!same(now.fm[key], was?.fm[key])) out.push(key)
+  const kept = !was && old?.fm.state === 'paused' && isRec(now.fm.closed) && now.fm.closed.kind === 'pause'
+  for (const key of ['plan-confirmed-at', 'end-confirmed-at', ...(kept ? [] : ['closed'])]) if (!same(now.fm[key], was?.fm[key])) out.push(key)
   const prior = new Map(claimsOf(was?.fm).map((c) => [String(c.id), c]))
   const bad = claimsOf(now.fm).filter((c) => {
     const b = prior.get(String(c.id))

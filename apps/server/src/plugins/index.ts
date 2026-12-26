@@ -54,7 +54,8 @@ export interface ServerPlugin {
   /** API. 늘 등록하고, 제거돼 있으면 앞의 문이 404로 막는다(다시 시작 없이 켜고 끈다) */
   routes?: (app: FastifyInstance, ctx: RouteContext) => void
   /** MCP 도구와 연결할 때 주는 안내 한 줄 */
-  mcp?: { instructions: string; register: (server: McpServer, deps: McpDeps) => void; /** 대화가 정해진 연결에만 안내한다 (conn.id가 있을 때만 도구를 내는 플러그인) */ perChat?: true }
+  mcp?: { instructions: string; register: (server: McpServer, deps: McpDeps) => void; /** 대화가 정해진 연결에만 안내한다 (conn.id가 있을 때만 도구를 내는 플러그인) */ perChat?: true
+    /** 연구 대화에는 이 프로젝트가 쓸 때만 준다 (agentFieldTools.ts, 명세 136). 없으면 늘 준다 */ usedIn?: (wb: Workbench) => boolean }
   /** 에이전트 현황(STATUS.md · project_status · pnpm agent:status)의 절 */
   statusSection?: (wb: Workbench) => string[]
   /** 홈 · 개요의 사용자 차례 수 */

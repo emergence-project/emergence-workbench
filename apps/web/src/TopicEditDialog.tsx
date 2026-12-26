@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import type { TopicChange } from '@rw/core/contract/topicCard'
 import { ConflictError, LIMITS, notesApi, TOPIC_COLORS, type Topic, type TopicColor, type TopicPatch, type TopicStats } from './api'
 import { charCount } from './parts/cardParts'
 import { CardEditDialog } from './CardEditDialog'
@@ -15,11 +16,11 @@ const COLOR_LABEL: Record<TopicColor, string> = { violet: t('보라', 'Violet'),
 
 /**
  * 주제 고치기 창 (10/5 시안 `7-주제-고치기-창`, 다안). 주제 화면의 이름 옆 연필로 연다.
- * 왼쪽: 이름(80자) · 설명(300자, "- " 목록) · 카드 미리보기 글(30자) · 노트 성격 "자동".
+ * 왼쪽: 이름(80자) · 설명(1,000자,"- " 목록) · 카드 미리보기 글(30자) · 노트 성격 "자동".
  * 오른쪽: 실제 크기 주제 카드(바꾸는 대로), 그 바로 아래 그림 · 바탕색, 맨 아래 취소(Esc) · 저장(⌘↵) (10/10 고치기 창 A안). 아래 띠는 없다. 즐겨찾기는 창에 두지 않는다.
  * 저장은 research.yaml의 해시(baseHash)를 함께 보내, 바깥에서 바뀌었으면 고치지 않고 알린다. 그림은 라이브러리 참조만 저장한다.
  */
-export function TopicEditDialog({ rid, topic, hash, pc, project, onClose, onSaved }: {
+export function TopicEditDialog({ rid, topic, hash, pc, project, draft, onClose, onSaved }: {
   rid: string
   topic: Topic & TopicStats
   /** research.yaml 해시 (읽을 때 받은 것) */
@@ -27,14 +28,16 @@ export function TopicEditDialog({ rid, topic, hash, pc, project, onClose, onSave
   /** 프로젝트 색 */
   pc: string
   project: string
+  /** 에이전트가 제안한 값으로 채워 연다 (AgentTopicCard.tsx). id = 카드, note = 창에 보일 알림 */
+  draft?: { id: string; values: TopicChange; note?: string }
   onClose(): void
   /** 저장했을 때 (알림 글) */
   onSaved(message: string): void
 }) {
   // Esc · 취소로 닫아도 고치던 칸이 남는다 (keptEdit.ts)
-  const scope = `topic:${rid}:${topic.id}`
-  const [title, setTitle] = useKept(scope, 'title', topic.title)
-  const [description, setDescription] = useKept(scope, 'description', topic.description ?? '')
+  const scope = `topic:${rid}:${topic.id}${draft ? `:card:${draft.id}` : ''}`
+  const [title, setTitle] = useKept(scope, 'title', draft?.values.title ?? topic.title)
+  const [description, setDescription] = useKept(scope, 'description', draft?.values.description ?? topic.description ?? '')
   const [text, setText] = useKept(scope, 'text', topic.preview?.text ?? '')
   const [color, setColor] = useKept<TopicColor | 'default'>(scope, 'color', topic.preview?.color ?? 'default')
   const [image, setImage] = useKept(scope, 'image', topic.preview?.image ?? '')
@@ -116,10 +119,11 @@ export function TopicEditDialog({ rid, topic, hash, pc, project, onClose, onSave
         <input ref={nameInput} className="td-in" value={title} onChange={(e) => setTitle(e.target.value)} data-ui="주제 이름" />
       </label>
       <label className="td-f grow">
-        <span className="td-lab"><span>{t('설명', 'Description')}</span><span className={`td-n${n.description > LIMITS.cardDescription ? ' over' : ''}`}>{n.description} / {LIMITS.cardDescription}</span></span>
+        <span className="td-lab"><span>{t('설명', 'Description')}</span><span className={`td-n${n.description > LIMITS.cardDescription ? ' over' : ''}`}>{n.description.toLocaleString('en')} / {LIMITS.cardDescription.toLocaleString('en')}</span></span>
         <ListArea className="td-in td-ta" rows={4} value={description} placeholder={t('예: 두 상태를 합치는 보조정리\n- 줄 앞에 "- "를 쓰면 글머리표 목록\n카드에는 앞 세 줄이 보입니다', 'Example: A lemma that merges two states\n- Start a line with "- " for a bulleted list\nThe card shows the first three lines')}
           onText={setDescription} data-ui="주제 설명" />
       </label>
+      {draft?.note && <p className="td-err" role="status" data-ui="제안과 달라진 칸">{draft.note}</p>}
       {error && <p className="td-err" role="alert">{error}</p>}
     </CardEditDialog>
     {pickingImage && <CardImagePicker rid={rid} project={project} pc={pc} value={image} onChange={setImage} onClose={() => setPickingImage(false)} />}

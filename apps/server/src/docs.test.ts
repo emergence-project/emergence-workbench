@@ -75,6 +75,22 @@ describe.each([
   })
 })
 
+describe('제목을 파일 이름으로 쓰는 개념노트 (id가 경로)', () => {
+  it.each(['concepts/Vertex cover', 'Algebra/Lie group'])('%s: 지우면 파일이 휴지통으로 가고, 되살리면 같은 id로 돌아온다', async (id) => {
+    const file = path.join(tmp, 'docs-library', `${id}.md`)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, `---\ntitle: ${id.split('/').pop()}\n---\nBody of the note.\n`)
+    expect((await get(LIBRARY_RID, id)).json().file).toBe(`${id}.md`)
+    const del = await app.inject({ method: 'DELETE', url: url(LIBRARY_RID, `?doc=${encodeURIComponent(id)}`) })
+    expect(del.statusCode).toBe(200)
+    expect(fs.existsSync(file)).toBe(false)
+    expect((await get(LIBRARY_RID, id)).statusCode).toBe(404)
+    const back = await app.inject({ method: 'POST', url: url(LIBRARY_RID, `/trash/${del.json().id}/restore`) })
+    expect(back.json().doc).toBe(id)
+    expect(fs.readFileSync(file, 'utf8')).toContain('Body of the note.')
+  })
+})
+
 describe('개념노트 이름 바꾸기는 제목 바꾸기(명세 58)와 같다', () => {
   const meta = async (id: string) => (await app.inject({ method: 'GET', url: `/api/concepts/${id}` })).json().meta as { title: string; aliases: string[] }
   it('옛 제목을 별칭으로 남기고, 다른 노트의 이름이면 409, 잠긴 노트는 423', async () => {

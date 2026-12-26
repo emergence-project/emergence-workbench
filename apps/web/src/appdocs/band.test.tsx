@@ -8,7 +8,7 @@ import type { AppDocs } from '../api'
 import { ABOUT_INDEX } from '../about/pages'
 import { StatusBand } from './docParts'
 import { docsModel } from './model'
-import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
+import { CALM, COMPARED, okOn, OWN, PLAIN } from './sample.fixture'
 import { ApproveButton } from './write'
 
 const S = (n: number) => `.agents/specs/${n}-x.md`
@@ -20,7 +20,7 @@ const TEXTS: Record<string, string> = {
   [S(2)]: spec(2, { ok: true, prs: '**PR.**\n- PR 1. 하나\n- PR 2. 둘\n- PR 3. 셋\n- PR 4. 넷\n\n' }),
   'docs/plain.md': '# 그냥 글\n\n본문.\n',
 }
-const read = (p: string) => (p.startsWith('.agents/specs/') ? readSpecDoc(TEXTS[p]!, { file: p, comparedText: TEXTS[p]! }) : null)
+const read = (p: string) => (p.startsWith('.agents/specs/') ? readSpecDoc(TEXTS[p]!, { file: p, comparedText: TEXTS[p]!, pressed: okOn(TEXTS[p]!, p) }) : null)
 const list: AppDocs = {
   source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks: [], prs: { at: null, error: null }, drafts: [], ...CALM,
   docs: Object.keys(TEXTS).map((p) => ({ path: p, title: { ko: p }, summary: null, updated: '2026-12-20', locked: false, spec: read(p), ...PLAIN })),
@@ -50,9 +50,15 @@ describe('상태 띠', () => {
 })
 
 describe('승인 단추', () => {
-  it('「승인 = 이대로 만들어도 됨」은 단추의 툴팁에 있다', () => {
+  it('명세의 단추는 「진행 승인」이고, 만든 뒤에 누를 것은 툴팁이 알린다', () => {
     const html = draw(<ApproveButton path={S(1)} from={undefined} hash="h" text="" onCompare={() => undefined} />)
     expect(html).toContain('data-ui="승인"')
+    expect(html).toContain('data-tip="이대로 만들어도 됨. 만든 뒤에는 「확인할 것」에서 「확인함」을 누릅니다"')
+    expect(html).toContain('>진행 승인</button>')
+  })
+  it('목표의 단추는 「승인」 그대로다', () => {
+    const html = draw(<ApproveButton path=".agents/goals/2026-12-24-vision.md" from={undefined} hash="h" text="" onCompare={() => undefined} />)
     expect(html).toContain('data-tip="승인 = 이대로 만들어도 됨"')
+    expect(html).toContain('>승인</button>')
   })
 })

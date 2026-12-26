@@ -12,6 +12,7 @@ import type { Task } from '@rw/core/contract/tasks'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner } from './agentChats.js'
 import { buildApp } from './app.js'
+import { userZoneChanges } from './taskChangeCheck.js'
 import { convertedTaskText, fitText, withoutHint } from './taskConvert.js'
 import { readSections } from './taskFormat2.js'
 import { BODY_HINT, parseTask, readTask, saveTask } from './tasks.js'
@@ -195,6 +196,42 @@ describe('옮기는 길 (C1 · C3 · C4)', () => {
         expect(goOn).toContain(`"${head}"`)
       } finally { process.env.RW_LANG = lang }
     }
+  })
+
+  it('여럿을 옮기면 멈춘 작업은 멈춤을 이어받고, 옮기는 대화의 주장 보고로 풀리지 않는다', async () => {
+    const id = '2026-10-05-paused', other = '2026-10-05-full-result'
+    fs.writeFileSync(file(id), old({ ...FULL, state: 'paused', judged: [{ at: '2026-10-06 11:02', verdict: 'pause', note: '자료를 기다림' }] }))
+    const before = fs.readFileSync(file(id)), { chat, prompt } = await open(other, id)
+    expect(prompt).toContain('stays paused')
+    const held = { kind: 'pause', at: '2026-10-06 11:02', note: '자료를 기다림' }
+    expect((await ok(convert(id, chat))).task).toMatchObject({ state: 'paused', v2: { closed: held, claims: [], status: { top: 'closed', note: 'pause', mine: false } } })
+    expect((await ok(convert(other, chat))).task.v2.closed).toBeUndefined()
+    expect(fs.readFileSync(kept(id)).equals(before)).toBe(true)
+    // 앱이 이어받은 멈춤은 바뀐 것 검사에서 사용자 구역을 고친 것으로 보지 않는다. 지어낸 닫음은 본다
+    expect(userZoneChanges(String(before), read(file(id)))).toEqual([])
+    expect(userZoneChanges(old(FULL), read(file(id)))).toEqual(['closed'])
+    const add = { claims: { add: [{ statement: '지수는 0.23이다', evidence: [] }] } }
+    const say = (c: string, more: Record<string, unknown>) => post('/task-reports', { taskId: id, chat: c, ...more }, AGENT)
+    await ok(say(chat, add))
+    expect(await task(id)).toMatchObject({ state: 'paused', v2: { closed: held, claims: [{ id: 'C-01' }], status: { top: 'closed', mine: false } } })
+    // 주장을 더하는 것만 받고, 다른 대화는 받지 않는다
+    expect((await say(chat, { ...add, summary: '새 요약' })).statusCode).toBe(409)
+    expect((await say('someone', add)).statusCode).toBe(409)
+    // 다시 열면 그 주장이 판정 대기다. 사용자가 버린 작업에는 옮긴 대화도 보고하지 못한다
+    await ok(post(`/tasks/${id}/reopen`, {}))
+    expect((await task(id)).v2?.status).toMatchObject({ top: 'judge', mine: true })
+    await ok(post(`/tasks/${id}/close`, { kind: 'drop' }))
+    expect((await say(chat, add)).statusCode).toBe(409)
+  })
+
+  it('멈춘 작업 하나만 옮기면 그 대화가 이어서 하므로 멈춤이 풀린다. 멈춘 때를 모르면 옮긴 때를 적는다', async () => {
+    const id = '2026-10-05-paused', { chat } = await open(id)
+    expect((await ok(convert(id, chat))).task).toMatchObject({ state: 'working', v2: { chat } })
+    expect((await task(id)).v2?.closed).toBeUndefined()
+    fs.writeFileSync(file('2026-10-05-bare-working'), old({ title: '짧은 일', state: 'paused', task: '한다' }))
+    await free()
+    const many = await open('2026-10-05-bare-working', '2026-10-05-proposed')
+    expect((await ok(convert('2026-10-05-bare-working', many.chat))).task.v2.closed).toMatchObject({ kind: 'pause', at: expect.stringMatching(/^\d{4}-\d\d-\d\d/) })
   })
 
   it('형식 2의 칸(chat · claims · closed · plan-by)이 든 옛 작업도 옮기고, 그 칸은 3절의 기록에 남는다', async () => {

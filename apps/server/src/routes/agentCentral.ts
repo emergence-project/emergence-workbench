@@ -7,6 +7,7 @@ import { AlarmBody, AlarmSet } from '@rw/core/contract/agentAlarm'
 import { ConfirmAnswerBody, ConfirmAskBody, ConfirmAsked } from '@rw/core/contract/agentConfirm'
 import { CentralMoveBody, CentralMoved } from '@rw/core/contract/nextAccounts'
 import { InfoAnswerBody, InfoAskBody, InfoAsked } from '@rw/core/contract/projectInfoCard'
+import { TopicAskBody, TopicAsked } from '@rw/core/contract/topicCard'
 import { EnvAnswerBody, EnvAskBody, EnvAsked } from '@rw/core/contract/envAsk'
 import type { FeedbackCardChats } from '../agentFeedbackCardChats.js'
 import { OpenForBody, SendForBody } from '../centralHelp.js'
@@ -91,6 +92,16 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/info-card', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
     userOnly(req.headers['x-rw-agent'], t('프로젝트 정보 카드의 답', 'Answering a project info card'))
     return { chat: chats.infoAnswer(req.params.id, parseBody(InfoAnswerBody, req.body)) }
+  })
+
+  /** 주제 제안 카드 (12/25 피드백 18:59, agentTopicCard.ts): topic_propose는 카드만 연다. 답은 사용자만, 저장은 답하는 화면이 주제 수정 창과 같은 길로 한다 */
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/topic', replies(TopicAsked), async (req): Promise<TopicAsked> => {
+    if (!ctx.registry) throw new WorkbenchError(404, t('프로젝트 목록이 없습니다', 'There is no project list'))
+    return chats.topicAsk(req.params.id, parseBody(TopicAskBody, req.body), ctx.registry)
+  })
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/topic-card', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    userOnly(req.headers['x-rw-agent'], t('주제 카드의 답', 'Answering a topic card'))
+    return { chat: chats.topicAnswer(req.params.id, parseBody(InfoAnswerBody, req.body)) }
   })
 
   /** 폴더 · 사이트를 청하는 카드 (명세 138, agentEnvAsk.ts): env_request는 카드만 연다. 답은 사용자만 */

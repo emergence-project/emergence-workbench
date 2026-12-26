@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { comparedSum, protectedPaths, TODO_FILE } from '@rw/core'
+import { comparedSum, DOC_PR, okKey, pressedLine, protectedPaths, readSpecDoc, TODO_FILE } from '@rw/core'
 import type { NewChatBody } from '@rw/core/contract/agentChats'
 import type { SpecClaim } from '@rw/core/contract/appSpecs'
 import { appDocsReader, type PendingDocs } from './appDocs.js'
@@ -83,6 +83,11 @@ export function fixture(files: Record<string, string> = {}) {
     g(other, 'add', '-A'); g(other, 'commit', '-qm', message); g(other, 'push', '-q', 'origin', 'main')
   }
   const onMain = (f: string) => g(origin, 'show', `main:${f}`)
+  /** main의 글에 적힌 「맞음」을 앱이 연 확인 대화의 결과로 만든다: 앱의 PR이 남기는 기록을 더해 합친다 */
+  const recorded = (f: string) => {
+    const lines = readSpecDoc(onMain(f), { file: f }).conditions.list.flatMap((c) => (c.review?.claimed ? [pressedLine(f, okKey(c.id), { sum: c.sum, date: c.review.text.slice(0, 10) })] : []))
+    mainChanged(f, `${onMain(f)}\n`, `${DOC_PR}5 보기 명세」 확인한 결과를 적음 (#7)\n\n${lines.join('\n')}`); g(root, 'fetch', '-q', 'origin')
+  }
   const st: { prs: FakePr[]; checks: string; conflict: boolean; down: boolean; calls: string[][]; failMerge: string; /** 합친 main을 받지 못한다 */ stale: boolean; /** 시험의 시계를 이만큼 앞으로 (ms) */ later: number; /** 도는 앱의 잠긴 글 목록. 없으면 main과 같다 */ running?: string[] } = { prs: [], checks: 'SUCCESS', conflict: false, down: false, calls: [], failMerge: '', stale: false, later: 0 }
   const head = (p: FakePr) => g(origin, 'rev-parse', p.branch).trim()
   const changed = (p: FakePr) => g(origin, 'diff', '--name-only', `main...${p.branch}`).split('\n').filter(Boolean)
@@ -136,6 +141,6 @@ export function fixture(files: Record<string, string> = {}) {
   const stopped: number[] = []
   const text = async (docs: { file(p: string): Promise<{ text: string | null } | null> }, p: string) => (await docs.file(p))!.text!
   const hash = async (docs: { file(p: string): Promise<{ text: string | null } | null> }, p: string) => sha256(await text(docs, p))
-  return { tmp, root, origin, base, config, st, work, claims, claim, sent, made, rows, say, answer, start, stopped, mainChanged, onMain, text, hash, g, put, clean: () => fs.rmSync(tmp, { recursive: true, force: true }) }
+  return { tmp, root, origin, base, config, st, work, claims, claim, sent, made, rows, say, answer, start, stopped, mainChanged, recorded, onMain, text, hash, g, put, clean: () => fs.rmSync(tmp, { recursive: true, force: true }) }
 }
 export type Fixture = ReturnType<typeof fixture>

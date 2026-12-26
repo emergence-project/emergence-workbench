@@ -8,6 +8,7 @@ import { Button } from './parts/Button'
 import { t } from './i18n'
 import { redrawTikz } from './FigurePreview'
 import { TexAsk } from './texStatus'
+import { TikzPreview } from './TikzCanvas'
 
 /** 앱에서 고치는 그림 원본: tikz(.tikz · .tex)와 svg */
 export const canEditSource = (f: Pick<FigureRow, 'kind'>) => f.kind === 'tikz' || f.kind === 'svg'
@@ -50,7 +51,8 @@ export function FigureSourceEdit({ fig, onSaved, onClose }: { fig: Pick<FigureRo
   }
   return <TextEditDialog title={t(`원본 수정: ${fig.file}`, `Edit source: ${fig.file}`)} ui="그림 원본 고치기" ext={ext} name={fig.name}
     load={() => figuresApi.source(fig.id)} save={save} onClose={onClose} saveLabel={t('저장', 'Save')}
-    // tikz는 아직 창 안에 미리 보기가 없다(명세 92 PR 4). 그래서 글 칸 위에 tikz 미리 보기의 묻는 줄을 둔다 (12/14 시안 2)
+    // 고치면 옆 그림이 바뀐다 (명세 92 PR 4). 저장한 그림은 dvisvgm으로 바꾸므로, 빠진 패키지를 묻는 줄은 그대로 둔다 (12/14 시안 2)
+    side={ext === 'tikz' ? (text) => <TikzPreview name={fig.name} text={text} /> : undefined}
     top={ext === 'tikz' ? <TexAsk use="tikz" onDone={redrawTikz} /> : undefined}
     hint={ext === 'tikz'
       ? t('맨 위의 이름 붙인 값만 바꿔도 그림 전체가 따라 바뀝니다. 저장하면 그림과 이 그림을 넣은 노트가 새 그림을 보입니다. 앞 내용은 git 기록에 남습니다.', 'Changing the named values at the top changes the whole figure. After saving, the figure and the notes that embed it show the new version. Earlier content stays in the git history.')

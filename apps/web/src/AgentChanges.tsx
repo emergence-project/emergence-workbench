@@ -4,7 +4,7 @@ import { agentChatsApi, APP_RID, type Chat, type ChatItem, type ChatMessageBody 
 import { plural, t } from './i18n'
 import { qk } from './queries'
 import { Delta } from './AgentChatParts'
-import { useUnsent } from './unsent'
+import { forgetKept, useKept } from './keptEdit'
 import { ComposeBox } from './parts/Conversation'
 import { Button, TextButton } from './parts/Button'
 import { go } from './router'
@@ -40,28 +40,34 @@ function useOpenFiles(chatId: string): [Set<string>, (files: string[], open: boo
   return [openFiles.get(chatId) ?? new Set(), set]
 }
 
+/** 고친 문단의 이름: 순번이 아니라 고친 때와 파일로 짓는다 (되돌리기로 앞의 고침이 빠져도 코멘트가 다른 문단으로 옮겨 가지 않게) */
+export const partKey = (e: Pick<Edit, 'at' | 'file'>, part: number) => `${e.at}|${e.file}|${part}`
+/** 코멘트를 단 문단들. 대화에서 빠진 고침의 코멘트는 세지 않는다 */
+export const notedParts = (edits: Edit[], notes: Record<string, string>) =>
+  edits.flatMap((e) => e.parts.map((p, i) => ({ file: e.file, old: p.old, new: p.new, text: (notes[partKey(e, i)] ?? '').trim() }))).filter((n) => n.text)
+
 /** 바뀐 곳: 파일마다 고친 문단(− · +), 문단을 누르면 코멘트, 모아서 에이전트에게 보내기. 승인 · 되돌리기는 수정 검토에서(파일 줄 오른쪽 「수정 검토 ›」, 10/28 21:39 정렬) */
 export function Changes({ chat, onSaved }: { chat: Chat; onSaved(m: string): void }) {
   const client = useQueryClient()
   const edits = chat.items.filter((i): i is Edit => i.kind === 'edit')
-  const [notes, setNotes] = useState<Record<string, string>>({})
+  // 적던 코멘트는 다른 칸 · 화면을 보고 와도 남고, 보내면 지운다
+  const scope = `changes:${chat.id}`
+  const [notes, setNotes] = useKept<Record<string, string>>(scope, 'notes', {})
   const [open, setOpen] = useState<string | null>(null)
-  useUnsent(Object.keys(notes).length > 0)
   const [busy, setBusy] = useState(false)
   const [fail, setFail] = useState<string | null>(null)
   const files = [...new Set(edits.map((e) => e.file))]
-  const ready = Object.entries(notes).filter(([, v]) => v.trim())
+  const ready = notedParts(edits, notes)
   const [opened, setOpened] = useOpenFiles(chat.id)
   // 코멘트를 단 파일은 접히지 않는다(쓰던 코멘트가 가려지지 않게)
-  const noted = new Set(ready.map(([k]) => edits[Number(k.split(':')[0])]?.file))
+  const noted = new Set(ready.map((n) => n.file))
   const isOpen = (f: string) => opened.has(f) || noted.has(f)
   const allOpen = files.every(isOpen)
   const send = async () => {
-    const list = ready.map(([k, v]) => { const [ei, pi] = k.split(':').map(Number); const e = edits[ei!]!; const p = e.parts[pi!]!; return { file: e.file, old: p.old, new: p.new, text: v.trim() } })
     setBusy(true); setFail(null)
     try {
-      client.setQueryData(qk.agentChat(chat.id), await agentChatsApi.send(chat.id, commentMessage(list)))
-      setNotes({}); setOpen(null)
+      client.setQueryData(qk.agentChat(chat.id), await agentChatsApi.send(chat.id, commentMessage(ready)))
+      setNotes({}); forgetKept(scope); setOpen(null)
       onSaved(t('코멘트를 에이전트에게 보냈습니다', 'Comments sent to the agent'))
     } catch (e) { setFail(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
@@ -74,7 +80,7 @@ export function Changes({ chat, onSaved }: { chat: Chat; onSaved(m: string): voi
         <TextButton data-ui="바뀐 곳 모두 펼치기" onClick={() => setOpened(files, !allOpen)}>{allOpen ? t('모두 접기', 'Collapse all') : t('모두 펼치기', 'Expand all')}</TextButton>
       </div>
       {files.map((f) => {
-        const mine = edits.map((e, ei) => ({ e, ei })).filter((x) => x.e.file === f)
+        const mine = edits.filter((e) => e.file === f)
         const on = isOpen(f)
         return (
           <div key={f} className={`ac-change-file${on ? ' open' : ''}`}>
@@ -82,12 +88,12 @@ export function Changes({ chat, onSaved }: { chat: Chat; onSaved(m: string): voi
               <button className="ac-change-head" data-ui="바뀐 파일 펼치기" aria-expanded={on} disabled={on && noted.has(f)} title={f} onClick={() => setOpened([f], !on)}>
                 <span className="tree-chev" aria-hidden><span>›</span></span>
                 <span className="mono ac-file">{f}</span>
-                <Delta added={mine.reduce((s, x) => s + x.e.added, 0)} removed={mine.reduce((s, x) => s + x.e.removed, 0)} />
+                <Delta added={mine.reduce((s, e) => s + e.added, 0)} removed={mine.reduce((s, e) => s + e.removed, 0)} />
               </button>
               {chat.rid !== APP_RID && <TextButton sm className="ac-change-review" data-ui="수정 검토로" title={t('수정 검토에서 승인 · 되돌리기', 'Approve or revert in edit review')} onClick={() => reviewOf(chat.rid, f)}>{t('수정 검토 ›', 'Edit review ›')}</TextButton>}
             </div>
-            {on && mine.map(({ e, ei }) => e.parts.map((p, pi) => {
-              const k = `${ei}:${pi}`
+            {on && mine.map((e) => e.parts.map((p, pi) => {
+              const k = partKey(e, pi)
               return (
                 <div key={k} className={`ac-diff ac-diff-part${open === k ? ' on' : ''}`}>
                   <button className="ac-diff-hit" data-ui="바뀐 곳 코멘트" aria-expanded={open === k} title={t('눌러서 코멘트', 'Click to comment')} onClick={() => setOpen(open === k ? null : k)}>
@@ -99,7 +105,7 @@ export function Changes({ chat, onSaved }: { chat: Chat; onSaved(m: string): voi
                 </div>
               )
             }))}
-            {on && mine.at(-1)?.e.reason && <span className="muted ac-hint">{mine.at(-1)!.e.reason}</span>}
+            {on && mine.at(-1)?.reason && <span className="muted ac-hint">{mine.at(-1)!.reason}</span>}
           </div>
         )
       })}

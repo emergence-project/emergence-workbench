@@ -17,12 +17,13 @@ code:
   - apps/server/src/learn.ts
   - apps/server/src/routes/learn.ts
   - apps/server/src/conceptNotes.ts
+  - apps/server/src/conceptNames.ts
   - apps/web/src/api/learn.ts
 ---
 <!-- ko -->
 - 「＋ 개념노트 만들기」는 **직접 쓰기**와 **에이전트에게 초안 맡기기** 중에서 고릅니다.
 - 초안을 맡기면 그 개념노트 기록에 확인할 할 일 하나와, 처음 막힌 곳 · 에이전트가 남긴 확인할 점을 담은 메모 하나가 남습니다.
-- 같은 이름의 개념노트가 이미 있으면 새로 만들지 않고 그 노트에 잇습니다.
+- 같은 이름(제목이나 다른 이름)의 개념노트가 이미 있으면 새로 만들지 않습니다. 직접 쓰기는 그 노트를 열고, 초안은 그 노트에 잇습니다(12/26).
 - 에이전트가 다 쓴 초안은 지식의 점검에 올라옵니다([라이브러리 점검](#/about/f-library/check)). 사용자가 읽고 맞으면 「확인함」을 누릅니다.
 ### 목적
 - 모르는 말을 만났을 때 개념노트를 처음부터 쓰기는 부담이라, 정의가 쌓이지 않습니다.
@@ -45,7 +46,7 @@ code:
 <!-- en -->
 - "＋ New concept note" lets the user choose between **Write it yourself** and **Delegate a draft to an agent**.
 - A delegated draft leaves, in that concept note's records, one to-do to check it and one memo with where the user got stuck and what the agent asks the user to check.
-- When a concept note with the same name exists, the app does not make a new one and links to that note.
+- When a concept note with the same name (title or alias) exists, the app does not make a new one. Writing it yourself opens that note, and a draft links to that note (12/26).
 - A draft the agent finished appears in the Knowledge check ([Library check](#/about/f-library/check)). The user reads it and presses "Reviewed" when it is correct.
 ### Purpose
 - Writing a concept note from the start is a burden when the user meets an unfamiliar term, so definitions do not pile up.

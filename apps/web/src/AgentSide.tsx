@@ -161,7 +161,7 @@ function TalkToCentral({ onOpened }: { onOpened(id: string): void }) {
   const [dest, setDest] = useState<SideDest>(() => store.get<SideDest>(DEST_KEY, 'central'))
   const pickDest = (d: SideDest) => { setDest(d); store.set(DEST_KEY, d) }
   const central = useChatList().data?.chats.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)
-  // 중앙을 열 때의 모델 · 노력: 입력란에서 바꾼 칸만 보내고(12/1), 나머지는 서버가 대화 종류별 설정의 중앙 줄로 정한다
+  // 중앙을 열 때의 모델 · 노력: 입력란에서 바꾼 칸만 보내고(12/1), 나머지는 서버가 대화 기본 설정의 값으로 정한다
   const [start, setStart] = useState<{ model?: string; effort?: ChatEffort }>({})
   const kinds = useStartKinds(), shownStart = kinds ? kindStart(kinds, 'central', 'claude-code') : undefined
   const acc = useNewChatAccount('claude', 'central', (v) => setStart((o) => ({ ...o, ...(v.model && { model: v.model }), ...(v.effort && { effort: v.effort }) })))

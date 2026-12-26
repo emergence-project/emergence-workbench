@@ -88,6 +88,14 @@ export function DoneCheck({ model, path, row, from }: { model: DocsModel; path: 
     : <>{t('다른 에이전트가 완료 조건을 확인하지 못했습니다', 'Another agent could not check the conditions')}: {c.error} {model.editable && <TextButton data-ui="완료의 확인 다시" disabled={busy} onClick={() => void run(() => appDocsApi.check({ kind: 'done', path }))}>{t('다시 확인', 'Check again')}</TextButton>}</>}</p>
 }
 
+/** 글에 적혀 있지만 세지 않는 「맞음」: 앱이 연 확인 대화의 기록이 없다. 사용자의 「확인함」을 세지 않을 때(위 Line)와 같은 말이다 */
+export function Uncounted({ model, path, spec }: { model: DocsModel; path: string; spec: SpecDoc }) {
+  const ids = spec.unread || spec.archived || spec.moved ? [] : spec.conditions.list.filter((c) => c.review?.claimed && !c.reviewed).map((c) => c.id)
+  if (!ids.length) return null
+  const stuck = model.writes.some((w) => w.state === 'blocked' && w.path === path && w.did.includes('review'))
+  return <p className="muted" data-ui="세지 않는 확인">{stuck ? t('확인한 결과를 적는 PR이 막혀 아직 세지 않습니다. 위에서 막힌 것을 풉니다', 'The pull request with the check results is blocked, so they do not count yet. Fix it above') : t('글에 「맞음」이 적혀 있지만 이 앱이 연 확인의 기록이 없어 세지 않습니다', 'The text says the condition holds, but there is no record of a check this app opened, so it does not count')}: {ids.join(' · ')}</p>
+}
+
 /** 근거 줄의 PR 번호와 파일을 링크로: 누르면 PR이나 그 파일이 열린다. 다른 줄은 그대로 둔다 */
 export function evidenceLinks(body: string, model: DocsModel, repo: string | null | undefined): string {
   const file = (s: string) => /^[\w.@-]+(?:\/[\w.@-]+)+\.\w+$/.test(s)

@@ -1,6 +1,9 @@
 {
   "노트 링크 메뉴": "Note link menu",
   "새 대화에 맡기기 창": "Hand over dialog",
+  "새 대화에 맡기기": "Hand to a new conversation",
+  "맡길 내용 카드": "Hand-over card",
+  "그려 보인 칸": "Rendered field",
   "지시 상태": "Instruction status",
   "판단할 지시": "Instruction to decide",
   "맡긴 일 수": "Delegated work counts",
@@ -208,5 +211,11 @@
   "기록 곳 고르기": "Choose record place",
   "할 일 입력란": "To-do input",
   "아님 취소": "Cancel not right",
-  "다르게 정하기 취소": "Cancel deciding differently"
+  "다르게 정하기 취소": "Cancel deciding differently",
+  "대화 종류별 설정": "Settings per conversation kind",
+  "기본 줄": "Default row",
+  "대화 종류 줄": "Conversation kind row",
+  "권한 상한": "Permission limit",
+  "자동 허용 기본으로": "Allow without asking: use default",
+  "자동 허용": "Allow without asking"
 }

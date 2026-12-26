@@ -9,6 +9,7 @@ import { readServerConfig, writeServerConfig } from './deviceServer.js'
 import { isChatPath, mergeLists, relayed, serverOpenPath, serverPageOpens, setLocalChats } from './routes/chatPlace.js'
 import { normalizeAgentSettings } from '@rw/core'
 import { startOf } from './agentStartTrust.js'
+import { passedPassword } from './testPassword.js'
 
 let tmp = ''
 afterEach(() => { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }) })
@@ -53,7 +54,7 @@ describe('대화를 서버에서', () => {
       const list = { chats: [full('s1', '서버 대화', '2026-11-20T10:00:00Z')], limit: 8, app: false, handOff: false }
       return new Response(JSON.stringify(String(input).includes('/api/agent-chats?') || String(input).endsWith('/api/agent-chats') ? list : { from: 'server' }), { status: 200, headers: { 'content-type': 'application/json' } })
     }
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
     const localRow = full('here1', '이 맥 대화', '2026-11-20T11:00:00Z')
     setLocalChats(app, { has: (id) => id === 'here1', list: () => [localRow as never] })
     expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json()).toMatchObject({ remote: true, server: { machine: 'studio', label: 'Mac Studio', this: false } })
@@ -103,12 +104,14 @@ describe('대화를 서버에서', () => {
     expect(calls).toHaveLength(k)
     await app.inject({ method: 'POST', url: '/api/agent-chats/s1/confirm-card', payload: { card: 'c1', answer: 'confirm' } })
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1/confirm-card')
-    // 프로젝트 정보 제안 카드의 답 (12/23 피드백 09:12)도 같다
-    const beforeInfo = calls.length
-    expect((await app.inject({ method: 'POST', url: '/api/agent-chats/s1/info-card', payload: { card: 'c1', answer: 'changed' }, headers: { 'x-rw-agent': 'claude-code' } })).statusCode).toBe(403)
-    expect(calls).toHaveLength(beforeInfo)
-    await app.inject({ method: 'POST', url: '/api/agent-chats/s1/info-card', payload: { card: 'c1', answer: 'changed' } })
-    expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1/info-card')
+    // 프로젝트 정보 제안 카드(12/23 피드백 09:12)와 주제 제안 카드(12/25 피드백 18:59)의 답도 같다
+    for (const p of ['info-card', 'topic-card']) {
+      const before = calls.length
+      expect((await app.inject({ method: 'POST', url: `/api/agent-chats/s1/${p}`, payload: { card: 'c1', answer: 'changed' }, headers: { 'x-rw-agent': 'claude-code' } })).statusCode).toBe(403)
+      expect(calls).toHaveLength(before)
+      await app.inject({ method: 'POST', url: `/api/agent-chats/s1/${p}`, payload: { card: 'c1', answer: 'changed' } })
+      expect(calls.at(-1)!.url).toBe(`https://studio.example.ts.net/api/agent-chats/s1/${p}`)
+    }
     // 서버에서 도는 대화의 것은 전처럼 넘긴다
     await app.inject({ method: 'POST', url: '/api/agent-central/help', payload: { chat: 's1', text: '도와 주세요' } })
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-central/help')
@@ -120,18 +123,18 @@ describe('대화를 서버에서', () => {
     const backup = path.join(dir, 'backup')
     const config = path.join(dir, 'config')
     // 서버를 정하지 않음: 주소 없음, 끔
-    let app = buildApp({ configDir: config, backup: { dir: backup, remote: null }, chatPlace: { socket: noSocket } })
+    let app = buildApp({ configDir: config, appPassword: passedPassword(config), backup: { dir: backup, remote: null }, chatPlace: { socket: noSocket } })
     expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json()).toEqual({ server: null, remote: false, live: false, checked: true, open: false })
     await app.close()
     // 이 컴퓨터가 서버: 넘어갈 곳이 없다
     writeServerConfig(backup, { machine: machineName(), url: 'https://here.example.ts.net' })
-    app = buildApp({ configDir: config, backup: { dir: backup, remote: null }, chatPlace: { socket: noSocket } })
+    app = buildApp({ configDir: config, appPassword: passedPassword(config), backup: { dir: backup, remote: null }, chatPlace: { socket: noSocket } })
     expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json()).toMatchObject({ remote: false, checked: true })
     expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json().url).toBeUndefined()
     await app.close()
     // 다른 컴퓨터가 서버: 첫 연결 시도 전에는 「아직 모름」, 주소도 아직 없다
     writeServerConfig(backup, { machine: 'studio', url: 'https://studio.example.ts.net' }, new Date(Date.now() + 1000))
-    app = buildApp({ configDir: config, backup: { dir: backup, remote: null }, chatPlace: { socket: noSocket } })
+    app = buildApp({ configDir: config, appPassword: passedPassword(config), backup: { dir: backup, remote: null }, chatPlace: { socket: noSocket } })
     const before = (await app.inject({ method: 'GET', url: '/api/chat-place' })).json()
     expect(before).toMatchObject({ remote: true, live: false, checked: false, open: false })
     expect(before.url).toBeUndefined()
@@ -143,7 +146,7 @@ describe('대화를 서버에서', () => {
     expect((await app.inject({ method: 'PUT', url: '/api/chat-place/open', payload: { on: true, url: 'https://evil.example' } })).statusCode).toBe(400)
     await app.close()
     // 다시 켜도 남아 있고, 끄면 키를 지운다
-    app = buildApp({ configDir: config, backup: { dir: backup, remote: null }, chatPlace: { socket: noSocket } })
+    app = buildApp({ configDir: config, appPassword: passedPassword(config), backup: { dir: backup, remote: null }, chatPlace: { socket: noSocket } })
     expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json().open).toBe(true)
     expect((await app.inject({ method: 'PUT', url: '/api/chat-place/open', payload: { on: false } })).json().open).toBe(false)
     expect(fs.readFileSync(path.join(config, 'config.yaml'), 'utf8')).not.toMatch(/openServer/)
@@ -160,7 +163,7 @@ describe('대화를 서버에서', () => {
       const socket = () => { const s: Fake = { h: {}, on(ev, fn) { s.h[ev] = fn }, close() {} }; socks.push(s); return s }
       const pages: string[] = []
       const fake: typeof fetch = async (input) => { pages.push(String(input)); return new Response('<html>', { status }) }
-      const app = buildApp({ configDir: path.join(dir, `config-${status}`), backup: { dir: backup, remote: null }, chatPlace: { socket, fetch: fake, firstConnect: 0 } })
+      const app = buildApp({ configDir: path.join(dir, `config-${status}`), appPassword: passedPassword(path.join(dir, `config-${status}`)), backup: { dir: backup, remote: null }, chatPlace: { socket, fetch: fake, firstConnect: 0 } })
       const get = async () => (await app.inject({ method: 'GET', url: '/api/chat-place' })).json()
       return { app, socks, pages, get }
     }
@@ -212,7 +215,7 @@ describe('대화를 서버에서', () => {
       return s
     }
     const fake: typeof fetch = async () => new Response('<html>', { status: 200 })
-    let app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { socket, fetch: fake, firstConnect: 0, retryMs: 10, graceMs: 400 } })
+    let app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { socket, fetch: fake, firstConnect: 0, retryMs: 10, graceMs: 400 } })
     await vi.waitFor(() => expect(socks).toHaveLength(1))
     socks[0]!.h.open!()
     socks[0]!.h.close!()
@@ -228,7 +231,7 @@ describe('대화를 서버에서', () => {
     expect(after.reconnecting).toBeUndefined()
     await app.close()
     // 소켓을 만들다 던짐: 영원히 「모름」이 아니라 닿지 않음으로 안다
-    app = buildApp({ configDir: path.join(dir, 'config-throw'), backup: { dir: backup, remote: null }, chatPlace: { socket: () => { throw new Error('잘못된 주소') }, fetch: fake, firstConnect: 0 } })
+    app = buildApp({ configDir: path.join(dir, 'config-throw'), appPassword: passedPassword(path.join(dir, 'config-throw')), backup: { dir: backup, remote: null }, chatPlace: { socket: () => { throw new Error('잘못된 주소') }, fetch: fake, firstConnect: 0 } })
     await vi.waitFor(async () => expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json()).toMatchObject({ live: false, checked: true, error: '잘못된 주소' }))
     await app.close()
   })
@@ -253,7 +256,7 @@ describe('대화를 서버에서', () => {
     let code = 200
     const seen: (string | null)[] = []
     const fake: typeof fetch = async (_input, init) => { seen.push(new Headers(init?.headers).get('x-rw-device-key')); return code === 200 ? Response.json({ open: '/__open?t=abc' }) : new Response('', { status: code }) }
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
     try {
       const go = await app.inject({ method: 'POST', url: '/api/chat-place/go' })
       expect([go.statusCode, go.json()]).toEqual([200, { url: `${url}/__open?t=abc` }])
@@ -264,11 +267,27 @@ describe('대화를 서버에서', () => {
     } finally { await app.close() }
   })
 
+  it('풀 수 없는 주소 글자(%)에도 오류를 내지 않고 넘기고, 서버의 JSON이 아닌 목록 답은 「닿지 않음」으로 바꾸지 않는다 (안정성 검토 #23)', async () => {
+    const dir = mk()
+    const backup = path.join(dir, 'backup')
+    writeServerConfig(backup, { machine: 'studio', url: 'https://studio.example.ts.net' })
+    const asked: string[] = []
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { fetch: async (u) => { asked.push(String(u)); return new Response('<html>login</html>', { status: 200, headers: { 'content-type': 'text/html' } }) }, socket: noSocket } })
+    setLocalChats(app, { has: () => false, list: () => [] })
+    try {
+      const list = await app.inject({ method: 'GET', url: '/api/agent-chats' })
+      expect([list.statusCode, list.body]).toEqual([200, '<html>login</html>'])
+      expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).json().error).toBeUndefined()
+      const bad = await app.inject({ method: 'GET', url: '/api/agent-mockups/%E0%A4%A/x' })
+      expect(bad.statusCode).toBeLessThan(500)
+    } finally { await app.close() }
+  })
+
   it('서버에 닿지 않으면 503과 까닭', async () => {
     const dir = mk()
     const backup = path.join(dir, 'backup')
     writeServerConfig(backup, { machine: 'studio', url: 'https://studio.example.ts.net' })
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { fetch: async () => { throw new Error('연결 거부') }, socket: noSocket } })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { fetch: async () => { throw new Error('연결 거부') }, socket: noSocket } })
     const r = await app.inject({ method: 'GET', url: '/api/agent-chats' })
     expect(r.statusCode).toBe(503)
     expect(r.json().error).toContain('studio')
@@ -289,7 +308,7 @@ describe('대화를 서버에서', () => {
       if (init?.method === 'PUT') server = { ...server, ...body }
       return new Response(JSON.stringify(server), { status: 200, headers: { 'content-type': 'application/json' } })
     }
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
     const got = (await app.inject({ method: 'GET', url: '/api/settings/agents' })).json()
     expect(got).toMatchObject({ feedback: 'instant', minutes: 60, place: { server: 'Mac Studio' } })
     expect(calls[0]).toMatchObject({ method: 'GET', url: 'https://studio.example.ts.net/api/settings/agents', key: secret })
@@ -314,7 +333,7 @@ describe('대화를 서버에서', () => {
       if (init?.method === 'PUT') server = { ...server, ...body, per: { ...(server.per as object), ...body.per } }
       return new Response(JSON.stringify(server), { status: 200, headers: { 'content-type': 'application/json' } })
     }
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
     const get = async () => (await app.inject({ method: 'GET', url: '/api/settings/agents' })).json()
     // 아직 묻지 않음: 이 맥 값(자동) + 서버 값(묻기)
     let s = await get()
@@ -349,7 +368,7 @@ describe('대화를 서버에서', () => {
     const server: Record<string, unknown> = { instructions: 'manual', questions: 'manual', at: '09:00', feedback: 'manual', merge: 'green', minutes: 30, per: { 'claude-code': { trust: 'auto', role: 'write', auto: { read: true, run: false, web: false } } }, review: 'off', kinds: { base: { trust: 'auto' }, project: { trust: 'auto' } } }
     let down = false
     const fake: typeof fetch = async () => { if (down) throw new Error('연결 거부'); return new Response(JSON.stringify(server), { status: 200, headers: { 'content-type': 'application/json' } }) }
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
     // 이 맥 값: 프로젝트 대화는 묻기, 그리고 서버와 맞춤을 켠다
     await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { sync: 'off', kinds: { project: { trust: 'ask' } } } })
     const mine = async () => (await app.inject({ method: 'GET', url: '/api/settings/agents', headers: { 'x-rw-device-key': 'k' } })).json()
@@ -401,7 +420,7 @@ describe('대화를 서버에서', () => {
       }
       return new Response(JSON.stringify(server), { status: 200, headers: { 'content-type': 'application/json' } })
     }
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
     const get = async () => (await app.inject({ method: 'GET', url: '/api/settings/agents' })).json()
     // 옛 서버: kinds가 없으면 서버의 Claude 시작 권한(묻기)에서 옮긴 값. 이 맥의 값(자동)을 서버 값처럼 보이지 않는다
     let s = await get()
@@ -425,7 +444,7 @@ describe('대화를 서버에서', () => {
     await app.close()
   })
 
-  it('계정: 서버를 쓰는 맥은 서버의 계정 목록 · 대화 종류별 계정을 읽고 쓰고, ?here=1은 이 맥의 목록 (12/1)', async () => {
+  it('계정: 서버를 쓰는 맥은 서버의 계정 목록 · 기본 계정을 읽고 쓰고, ?here=1은 이 맥의 목록 (12/1)', async () => {
     const dir = mk()
     const backup = path.join(dir, 'backup')
     writeServerConfig(backup, { machine: 'studio', label: 'Mac mini', url: 'https://studio.example.ts.net' })
@@ -438,7 +457,7 @@ describe('대화를 서버에서', () => {
       calls.push({ method: init?.method ?? 'GET', url: String(input), body })
       return new Response(JSON.stringify(list), { status: 200, headers: { 'content-type': 'application/json' } })
     }
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
     const got = (await app.inject({ method: 'GET', url: '/api/claude-accounts' })).json()
     expect(got).toMatchObject({ place: { server: 'Mac mini' }, roles: { central: 'a1b2c3' } })
     expect(got.accounts.map((a: { name: string }) => a.name)).toEqual(['이 컴퓨터', 'Pro'])
@@ -448,14 +467,14 @@ describe('대화를 서버에서', () => {
     const here = (await app.inject({ method: 'GET', url: '/api/claude-accounts?here=1' })).json()
     expect(here.place).toBeUndefined()
     expect(calls.length).toBe(n)
-    // 대화 종류별 계정은 서버에
-    await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'POST', url: '/api/claude-accounts/roles', payload: { role: 'feedback', id: 'a1b2c3' } })
-    expect(calls.find((c) => c.method === 'POST')).toMatchObject({ url: 'https://studio.example.ts.net/api/claude-accounts/roles', body: { role: 'feedback', id: 'a1b2c3' } })
+    // 기본 계정은 서버에
+    await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'POST', url: '/api/claude-accounts/roles', payload: { role: 'base', id: 'a1b2c3' } })
+    expect(calls.find((c) => c.method === 'POST')).toMatchObject({ url: 'https://studio.example.ts.net/api/claude-accounts/roles', body: { role: 'base', id: 'a1b2c3' } })
     // 서버에 닿지 않으면 이 맥 목록과 그 까닭
     up = false
     const away = (await app.inject({ method: 'GET', url: '/api/claude-accounts' })).json()
     expect(away.place.error).toContain('연결 거부')
-    expect((await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'POST', url: '/api/claude-accounts/roles', payload: { role: 'feedback', id: 'a1b2c3' } })).statusCode).toBe(503)
+    expect((await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'POST', url: '/api/claude-accounts/roles', payload: { role: 'base', id: 'a1b2c3' } })).statusCode).toBe(503)
     await app.close()
   })
 
@@ -463,7 +482,7 @@ describe('대화를 서버에서', () => {
     const dir = mk()
     const backup = path.join(dir, 'backup')
     writeServerConfig(backup, { machine: 'studio', url: 'https://studio.example.ts.net' })
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, chatPlace: { fetch: async () => { throw new Error('연결 거부') }, socket: noSocket } })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { fetch: async () => { throw new Error('연결 거부') }, socket: noSocket } })
     const got = (await app.inject({ method: 'GET', url: '/api/settings/agents' })).json()
     expect(got.place.server).toBe('studio')
     expect(got.place.error).toContain('연결 거부')
@@ -478,7 +497,7 @@ describe('대화를 서버에서', () => {
     const backup = path.join(dir, 'backup')
     writeServerConfig(backup, { machine: machineName(), url: 'https://me.example.ts.net' })
     const secret = readServerConfig([backup])!.secret
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, key: 'window-key', port: 4999, chatPlace: { socket: noSocket } })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, key: 'window-key', port: 4999, chatPlace: { socket: noSocket } })
     expect((await app.inject({ method: 'GET', url: '/api/chat-place' })).statusCode).toBe(401)
     expect((await app.inject({ method: 'GET', url: '/api/chat-place', headers: { 'x-rw-device-key': 'wrong-key' } })).statusCode).toBe(401)
     const ok = await app.inject({ method: 'GET', url: '/api/chat-place', headers: { 'x-rw-device-key': secret } })

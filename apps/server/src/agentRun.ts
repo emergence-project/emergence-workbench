@@ -70,6 +70,8 @@ export interface RunInput {
   onSandbox?: (on: boolean, up?: boolean, wall?: Wall, shut?: readonly string[]) => void
   /** 격리가 막은 일 하나 (envBlocked.ts): 프로그램 이름과 자리만 */
   onBlocked?: (program: string, place: string) => void
+  /** 차례마다 그 차례에 쓴 모델 (ACP 답에 적혀 있을 때만, agentAcp.ts usedModel) */
+  onModel?: OnModel
   signal: AbortSignal
 }
 
@@ -107,4 +109,6 @@ export type Turn = { prompt: string; images?: ImageIn[] }
  * usage = 계정 하나(env의 계정 폴더)의 5시간 · 주간 한도를 Claude Code에게 묻는다 (/usage, 토큰을 쓰지 않음)
  */
 export type AgentRunner = ((input: RunInput) => AsyncIterable<RunEvent>) & { models?: () => Promise<ModelChoice[]>; side?: (o: OneShot) => Promise<string>; review?: (o: OneShot) => Promise<string>; usage?: (env: Record<string, string>) => Promise<Limits | undefined> }
-/** 한 번 묻기: model · effort = 토론 자리의 모델 · 생각 수준 (없으면 실행기의 기본) */ export type OneShot = { prompt: string; cwd: string; model?: string; effort?: ChatEffort }
+/** 한 번 묻기: model · effort = 토론 자리의 모델 · 생각 수준 (없으면 실행기의 기본) */ export type OneShot = { prompt: string; cwd: string; model?: string; effort?: ChatEffort; onModel?: OnModel }
+/** 실행 프로그램이 그 답에 쓴 모델을 알린다 (12/26). 고른 값을 되돌려 보내지 않는다: 프로그램이 알리지 않으면 부르지 않는다 */
+export type OnModel = (used: { model: string; effort?: string }) => void

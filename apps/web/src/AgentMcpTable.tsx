@@ -8,7 +8,7 @@ import { agentMcpApi, type AgentMcpList, type AgentMcpServer, type McpUse } from
 import { askConfirm } from './askText'
 import { ROLE } from './ClaudeAccountsSettings'
 import { Dialog } from './parts/Dialog'
-import { HintBox } from './AgentAccountAdd'
+import { HintBox } from './parts/SetupRow'
 import { t, HERE } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'

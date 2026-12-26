@@ -9,10 +9,11 @@ goal:
   ko: 사용자는 중앙에서 여러 에이전트를 @로 불러, 각자 서로 보지 않고 답하게 한 뒤 방장이 정리하게 한다.
   en: The user calls several agents in Central with @, has each answer without seeing the others, and has the host sum up.
 summary:
-  ko: 중앙은 여럿이 말하는 방입니다. 방장(수정 권한, 지금 Claude) 말고 다른 에이전트는 답변 · 읽기만 하고, @이름 · @모두로 받는 이를 정합니다. 여럿을 부르면 각자 서로의 답을 보지 않고 답하고 방장이 마지막에 정리합니다. 실험이라 새 설치에서는 꺼져 있습니다.
-  en: Central is a room where several agents talk. Apart from the host (edit permission, now Claude), agents only answer or read, and @name or @all sets who receives. Several called agents answer without seeing each other, and the host sums up last. It is an experiment and is off on a new install.
+  ko: 중앙은 여럿이 말하는 방입니다. 방장(수정 권한, 지금 Claude) 말고 다른 에이전트는 답하거나 요약하고 앱 개선을 카드로 제안하며, @이름 · @모두로 받는 이를 정합니다. 여럿을 부르면 각자 서로의 답을 보지 않고 답하고 방장이 마지막에 정리합니다. 실험이라 새 설치에서는 꺼져 있습니다.
+  en: Central is a room where several agents talk. Apart from the host (edit permission, now Claude), agents answer or summarize and suggest app improvements as cards, and @name or @all sets who receives. Several called agents answer without seeing each other, and the host sums up last. It is an experiment and is off on a new install.
 code:
   - apps/server/src/agentRoom.ts
+  - apps/server/src/roomSuggest.ts
   - apps/server/src/mcpRoom.ts
   - apps/server/src/routes/agentRoom.ts
   - apps/web/src/CentralRoom.tsx
@@ -20,11 +21,13 @@ code:
 was: [agents/group-room]
 ---
 <!-- ko -->
-- **중앙 = 여럿이 말하는 방**(11/20): 방에 있는 에이전트와 권한이 중앙 머리 아래에 보입니다. **방장**은 **수정**(하위 대화 · 파일 · PR)을 가진 사람이고 지금은 Claude입니다. 다른 사람은 **답변**(부르면 방에서 답함) 또는 **읽기**(부르면 접힌 요약)이고, 파일은 고치지 않습니다. 처음 방은 Claude(수정)와 Codex(답변)입니다.
+- **중앙 = 여럿이 말하는 방**(11/20): 방에 있는 에이전트와 권한이 중앙 머리 아래에 보입니다. **방장**은 **수정**(하위 대화 · 파일 · PR)을 가진 사람이고 지금은 Claude입니다. 다른 사람은 **답변 · 제안**(부르면 방에서 답하고 앱 개선을 제안함) 또는 **요약**(부르면 다섯 줄까지 접힌 요약)입니다(12/26 이름을 바꿈). 둘 다 읽기 전용으로 돌아 파일과 기록을 고치지 못합니다. 처음 방은 Claude(수정)와 Codex(답변 · 제안)입니다.
+- **앱 개선 제안**(12/26): 「답변 · 제안」 참가자가 답에 앱 개선을 제안하면 중앙 대화에 피드백 카드가 뜨고, 카드에 제안한 이가 보입니다. 사용자가 「올리기」를 눌러야 피드백으로 올라갑니다([대화가 남긴 피드백](#/about/feedback/from-chat)). 참가자에게 앱 도구를 주지 않고, 앱이 답에 정한 꼴로 적힌 제안을 읽습니다. 한 답에 둘까지이고, 카드로 열지 못한 제안은 답 글에 남습니다.
 - **받는 이**: 그냥 말하면 방장만, `@Codex`처럼 부르면 그 사람만(방장은 답하지 않음), `@모두`(`@all`도 같음)면 모두가 받고 방장이 마지막에 정리합니다. 입력란에서 @를 누르면 방 사람과 「모두」가 먼저 나오고, 지금 누가 받는지가 입력란 아래에 보입니다.
 - **각자 답**: 여럿을 부르면 각자 그 말까지의 같은 대화만 보고 서로의 답을 보지 않은 채 동시에 답하고, 방장만 다 나온 뒤 모두의 답을 봅니다. 다음 차례부터는 앞 답들도 방 대화로 함께 봅니다. 서로 비판하게 하려면 [토론](#/about/ext-features/debate)을 엽니다. 방장이 아직 못 본 다른 사람의 답은 다음에 방장에게 말할 때 함께 갑니다.
-- **방장이 묻고 초대하기**: 방장도 다른 사람에게 물을 수 있고(한 번에 방 규칙의 수까지, 처음 2), 방 규칙이 허락하면 읽기 · 답변으로 초대합니다. 그때 방에 「Claude가 Gemini를 읽기로 초대 · 까닭: …」 한 줄이 남고, 사용자는 바로 내보낼 수 있습니다.
-- **참가와 권한**: 중앙의 「이 대화」 패널에서 에이전트마다 권한을 바꾸거나 내보내고, 방 규칙(방장이 초대 · 새로 들어올 때 권한 · 방장이 한 번에 부르는 수)을 정합니다. 방에는 사용자 빼고 넷까지 둡니다. 수정(방장)을 다른 에이전트에게 넘기는 것은 다음 단계입니다.
+- **방장이 묻고 초대하기**: 방장도 다른 사람에게 물을 수 있고(한 번에 방 규칙의 수까지, 처음 2), 방 규칙이 허락하면 요약이나 답변 · 제안으로 초대합니다. 그때 방에 「Claude가 Gemini를 「요약」으로 초대 · 이유: …」 한 줄이 남고, 사용자는 바로 내보낼 수 있습니다.
+- **답한 모델**(12/26): 참가자의 답마다 이름 옆에 실제로 쓴 모델과 노력이 보입니다. 그 에이전트의 실행 프로그램이 알린 것만 적습니다(Codex는 `codex exec`의 머리, Gemini는 답에 붙은 사용량). 알리지 않으면 「모델 확인 불가」라고 적고, 설정한 모델을 「설정: …」으로 따로 적습니다.
+- **참가와 권한**: 중앙의 「이 대화」 패널에서 에이전트마다 알약 둘로 권한과 모델 · 노력을 바꾸고, 내보냅니다. 고른 모델은 다음에 부를 때부터 씁니다. 방장의 모델은 중앙 입력란의 모델과 같은 값입니다. 여기서 방 규칙(방장이 초대 · 새로 들어올 때 권한 · 방장이 한 번에 부르는 수)도 정합니다. 방에는 사용자 빼고 넷까지 둡니다. 수정(방장)을 다른 에이전트에게 넘기는 것은 다음 단계입니다.
 - **실험**(12/2): 새 설치(이 컴퓨터에서 처음 켠 앱)에서는 꺼져 있어 중앙은 방장 혼자입니다. 방 사람 줄 · 참가와 권한 · 입력란 @ 메뉴의 방 사람 · `/토론` · 토론 기록이 없고, `@Codex`나 `/토론`도 보통 말로 중앙에게 갑니다. 중앙의 첫 안내에도 방 · 토론 줄이 없고 방 도구(`room_ask` · `room_invite` · `room_remove` · `debate_open`)와 방 · 토론 API도 없습니다. 그 전부터 쓰던 맥은 켜져 있습니다. 아직 플러그인이 아니라 설정 › 기능에 줄이 없고, 켜짐은 설정 파일 `plugins:`의 `group-room` 한 줄입니다([단체방 · 토론 확장](#/about/ext/group-room)).
 ### 목적
 - 한 에이전트의 답에만 기대지 않고, 같은 물음에 여러 에이전트의 생각을 따로 받습니다.
@@ -40,6 +43,7 @@ was: [agents/group-room]
 - 점검한 뒤 사용자가 단체방이 쓸모없다고 판단할 때(본체와 확장: 「점검 뒤 뗄 예정」).
 ### 지킬 것
 - 방장 말고는 파일을 고치지 않습니다.
+- 참가자의 제안은 카드까지만 갑니다. 참가자가 스스로 올리거나 승인하지 못합니다.
 - 여럿을 부르면 서로의 답을 보지 않고 답합니다. 방장만 다 나온 뒤 모두의 답을 봅니다.
 - 꺼져 있으면 방 · 토론은 화면에도, 알림에도, 에이전트의 도구와 안내에도 나타나지 않습니다.
 - 방에는 사용자 빼고 넷까지 둡니다.
@@ -52,13 +56,24 @@ was: [agents/group-room]
   - 출처: #539
 - **단체방 · 토론은 실험이라 새 설치에서 처음에 꺼 둔다.** (2026-12-02)
   - 출처: #974
+- **방 참가자도 앱 개선을 제안하고, 올리는 것은 사용자가 카드에서 정한다. 권한 이름은 요약 · 답변과 제안 · 수정으로 한다.** (2026-12-26)
+  - 까닭: 「읽기」와 「답변」은 둘 다 읽기 전용인데 이름은 도구를 쓸 수 있는 것처럼 보였고, 참가자는 앱 개선을 제안할 길이 없었습니다.
+  - 다시 볼 때: 수정(방장)을 다른 에이전트에게 넘기는 단계를 만들 때.
+  - 출처: 사용자 피드백 12/26 10:12 안 A
+  - 바꾼 것: 2026-11-20 「방 권한 이름을 읽기 · 답변 · 수정으로 한다」
+- **참가자마다 권한과 모델을 알약 둘로 고르고, 답에는 실행 프로그램이 알린 모델만 쓴 모델로 적는다.** (2026-12-26)
+  - 까닭: 방에 부른 에이전트가 어떤 모델로 답했는지 볼 수도 정할 수도 없었습니다. 설정한 모델을 쓴 모델처럼 적으면 다른 모델로 돌았을 때 알 수 없습니다.
+  - 다시 볼 때: 에이전트의 실행 프로그램이 쓴 모델을 알리는 방식이 바뀌어 「모델 확인 불가」가 늘 때.
+  - 출처: 사용자 피드백 12/26 10:12
 
 <!-- en -->
-- **Central is a room** (11/20): the agents in the room and their permissions show under Central's head. The **host** is the one with **edit** (sub-conversations, files, pull requests), now Claude. Others have **answer** (answer in the room when called) or **read** (a folded summary when called), and do not change files. A new room has Claude (edit) and Codex (answer).
+- **Central is a room** (11/20): the agents in the room and their permissions show under Central's head. The **host** is the one with **edit** (sub-conversations, files, pull requests), now Claude. Others have **answer · suggest** (answer in the room when called and suggest app improvements) or **summary** (a folded summary of up to five lines when called) (renamed 12/26). Both run read-only and cannot change files or records. A new room has Claude (edit) and Codex (answer · suggest).
+- **Suggesting app improvements** (12/26): when a member with answer · suggest suggests an app improvement in its answer, a feedback card appears in the central conversation and shows who suggested it. Only the user's "File it" files it ([Feedback left by a conversation](#/about/feedback/from-chat)). Members get no app tools; the app reads suggestions written in a set form in the answer. An answer can hold up to two, and a suggestion that cannot open as a card stays in the answer text.
 - **Recipients**: a plain message goes to the host only, `@Codex` goes only to Codex (the host does not answer), and `@모두` (or `@all`) goes to everyone, with the host answering last to sum up. Typing @ in the input lists room members and "all" first, and who will receive the message shows under the input box.
 - **Answer alone**: when several are called, each sees the same conversation up to the user's message and answers at the same time without seeing the others; only the host sees them all, once they are in. From the next turn on those answers are part of the room conversation. For critique, open a [debate](#/about/ext-features/debate). Answers the host has not seen go along the next time the user talks to the host.
-- **The host asks and invites**: the host can also ask members (as many at once as the room rule allows, 2 at first) and, if the rules let it, invite with read or answer. The room then shows "Claude invited Gemini (read) · Why: …", and the user can remove it at once.
-- **Members and permissions**: in Central's This conversation panel, change each agent's permission or remove it, and set the room rules (host may invite, permission for newcomers, how many the host calls at once). The room holds up to four besides the user. Handing edit (the host role) to another agent comes next.
+- **The host asks and invites**: the host can also ask members (as many at once as the room rule allows, 2 at first) and, if the rules let it, invite with summary or answer · suggest. The room then shows "Claude invited Gemini (Summary) · Reason: …", and the user can remove it at once.
+- **Model of an answer** (12/26): each member's answer shows, next to the name, the model and effort it really used. Only what the agent's own program reports is shown (Codex in the header of `codex exec`, Gemini in the usage attached to its answer). Without a report it says "Model unknown" and names the chosen model apart as "set to: …".
+- **Members and permissions**: in Central's This conversation panel, two pills per agent change its permission and its model and effort, and × removes it. The chosen model is used from the next call. The host's model is the same value as the model in Central's input. Here you also set the room rules (host may invite, permission for newcomers, how many the host calls at once). The room holds up to four besides the user. Handing edit (the host role) to another agent comes next.
 - **Experiment** (12/2): on a new install (the first time the app runs on a computer) it is off and Central is the host alone. There is no room members row, no Members and permissions, no room members in the @ menu, no `/debate` and no debate log, and `@Codex` or `/debate` go to Central as ordinary words. Central's first brief has no room or debate lines, and there are no room tools (`room_ask`, `room_invite`, `room_remove`, `debate_open`) or room and debate API. A Mac already in use keeps them on. It is not a plugin yet, so there is no row in Settings › Features; whether it is on is one `group-room` line in the settings file's `plugins:` ([Group room and debate extension](#/about/ext/group-room)).
 ### Purpose
 - Get several agents' views on the same question separately, instead of relying on one agent's answer.
@@ -74,6 +89,7 @@ was: [agents/group-room]
 - After its review, the user decides the group room is not worth keeping (Core and extensions: "to be split off after their review").
 ### Keep
 - Only the host changes files.
+- A member's suggestion goes no further than a card. Members cannot file or approve it themselves.
 - Several called agents answer without seeing each other's answers. Only the host sees them all, once they are in.
 - When off, room and debate show nowhere: not on screens, in notices, or in the agents' tools and briefs.
 - The room holds up to four besides the user.
@@ -86,3 +102,12 @@ was: [agents/group-room]
   - Source: #539
 - **Group room and debate are an experiment, so they start off on a new install.** (2026-12-02)
   - Source: #974
+- **Room members may suggest app improvements, and the user decides on a card what is filed. Permissions are named summary, answer · suggest and edit.** (2026-12-26)
+  - Why: "Read" and "answer" both ran read-only, but the names looked as if members could use tools, and members had no way to suggest an app improvement.
+  - Revisit when: the step that hands edit (the host role) to another agent is built.
+  - Source: the user's feedback 12/26 10:12, option A
+  - Replaces: 2026-11-20 "Room permissions are named read, answer and edit"
+- **Each member's permission and model are picked with two pills, and an answer names as used only the model its program reports.** (2026-12-26)
+  - Why: the model of an agent called into the room could be neither seen nor chosen. Showing the chosen model as the used one would hide a run on another model.
+  - Revisit when: an agent's program changes how it reports the model it used, and "Model unknown" shows more often.
+  - Source: the user's feedback 12/26 10:12

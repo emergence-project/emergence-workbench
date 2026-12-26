@@ -8,6 +8,7 @@ import { MarkIcon } from './marks'
 import { briefing, WEEK_DAYS, weekStartOf, type DayGroup, type Deadline } from './homeData'
 import { qk } from './queries'
 import { go } from './router'
+import { focusTodo } from './workRecords'
 import { t } from './i18n'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { MoreToggle, useClip } from './parts/WidgetGrid'
@@ -71,9 +72,11 @@ export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopie
         <span className="muted today-sub">{monthDay(days[0]!)} – {monthDay(days[6]!)}</span>
         <span className="sp" />
         <MoreToggle more={fit.more} cut={fit.cut} open={fit.open} ui="달력 더 보기" onToggle={fit.toggle} />
-        <IconButton aria-label={t('지난주', 'Last week')} onClick={() => shift(-1)}>‹</IconButton>
-        <TextButton onClick={() => { setStart(weekStartOf(now)); setPicked(today) }}>{t('이번 주', 'This week')}</TextButton>
-        <IconButton aria-label={t('다음 주', 'Next week')} onClick={() => shift(1)}>›</IconButton>
+        <span className="week-nav">
+          <IconButton aria-label={t('지난주', 'Last week')} onClick={() => shift(-1)}>‹</IconButton>
+          <TextButton onClick={() => { setStart(weekStartOf(now)); setPicked(today) }}>{t('이번 주', 'This week')}</TextButton>
+          <IconButton aria-label={t('다음 주', 'Next week')} onClick={() => shift(1)}>›</IconButton>
+        </span>
         <Button className={deadlines.length ? '' : 'disabled'} data-ui="마감 내보내기" aria-disabled={!deadlines.length} download
           href={deadlines.length ? `/api/deadlines.ics?rids=${rids.map(encodeURIComponent).join(',')}` : undefined}
           title={deadlines.length ? t('할 일 마감을 달력 파일(.ics)로 받습니다. 구글 캘린더 › 설정 › 가져오기 및 내보내기 › 가져오기에서 넣습니다.', 'Download to-do deadlines as a calendar file (.ics). Add it in Google Calendar › Settings › Import & export › Import.') : t('마감이 있는 할 일이 없습니다', 'No to-dos with a deadline')}
@@ -101,7 +104,7 @@ export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopie
                     : <span key={e.id} className={`week-gcal${cont ? ' cont' : ''}`} data-ui="구글 일정" title={tip}>{body}</span>
                 })}
                 {dues.map((d) => (
-                  <button key={d.key} className={`week-chip is-due c${d.color}`} onClick={() => go({ page: 'log', rid: d.rid })} title={`${d.title} · ${t('마감', 'Due')} ${d.due}`}>
+                  <button key={d.key} className={`week-chip is-due c${d.color}`} onClick={() => { focusTodo(d.todo); go({ page: 'records', rid: d.rid }) }} title={`${d.title} · ${t('마감', 'Due')} ${d.due}`}>
                     <span className="week-rt">{d.title}</span>
                     <span className="week-ev ev-due"><MarkIcon k="due" />{d.text}</span>
                   </button>

@@ -16,10 +16,15 @@
 .task-list { display: flex; flex-direction: column; min-height: 0; }
 .task-list-head, .task-list-cell { display: flex; align-items: center; min-width: 0; }
 .task-list-head { gap: var(--sp-3); }
-/* 좁으면 「보기」 상자가 준다: 내 차례 수가 …로 가려지지 않게 (12/22). 폰은 머리줄이 더 좁아 상자를 남긴다 */
-@media (min-width: 601px) {
-  .task-list-head > .records-count { flex: none; }
-  .task-list-head > .head-pick, .task-list-head > .head-pick > .mini-select { min-width: 0; }
+/* 좁으면 「보기」 상자가 준다: 내 차례 수가 …로 가려지지 않게 (12/22) */
+.task-list-head > .records-count { flex: none; }
+.task-list-head > .head-pick, .task-list-head > .head-pick > .mini-select { min-width: 0; }
+/* 폰: 수와 「보기」가 첫 줄, 표 · 카드와 정렬이 둘째 줄 (12/26: 한 줄에 두면 수가 사라지고 「보기」 상자의 오른쪽이 잘렸다) */
+@media (max-width: 600px) {
+  .task-list > .lib-head { grid-template-columns: auto minmax(0, 1fr); row-gap: var(--sp-2); height: auto; min-height: var(--head-h); padding-block: var(--sp-2); }
+  .task-list > .lib-head > .lib-head-left { grid-column: 1 / -1; }
+  .task-list > .lib-head > .lib-head-mid { grid-column: 1; justify-self: start; }
+  .task-list > .lib-head > .lib-head-right { grid-column: 2; }
 }
 .task-list-cell { gap: var(--sp-1); }
 .task-list-cell > :not(.lt-label) { flex: none; }

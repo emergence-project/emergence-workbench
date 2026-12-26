@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { devicesApi, type AccountKind, type DeviceAccountJob, type Devices } from './api'
 import { t } from './i18n'
+import { askPassword } from './appPassword'
 import { Button, TextButton } from './parts/Button'
 
 /** 로그인 중 상태 (다른 기기의 알림 · 서버의 계정 목록이 함께 쓰는 모양) */
@@ -13,9 +14,9 @@ export interface RemoteSigning { url?: string; userCode?: string; error?: string
 let watchUntil = 0
 export const watchingJobs = (): boolean => Date.now() < watchUntil
 /** 계정 일 하나를 건다 (이 컴퓨터 · 서버 · 다른 기기). device = 기기 이름 (보일 이름 아님). 서버가 없으면 서버가 오류로 알린다 */
-export const accountJob = (device: string, job: DeviceAccountJob): Promise<Devices> => {
+export const accountJob = (device: string, job: DeviceAccountJob, password?: string): Promise<Devices> => {
   watchUntil = Date.now() + 10 * 60_000
-  return devicesApi.accountJob(device, job)
+  return devicesApi.accountJob(device, job, password)
 }
 
 /** 다른 기기 · 서버 줄의 「로그인」 단추: 그 기기에 다시 로그인을 건다 */
@@ -23,7 +24,13 @@ export function RemoteLoginButton({ device, kind, id, onDone, onError }: { devic
   const [busy, setBusy] = useState(false)
   const go = async () => {
     setBusy(true)
-    try { onDone(await accountJob(device, { op: 'login', kind, id })) } catch (e) { onError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+    try {
+      await askPassword({
+        title: t('그 기기에서 로그인할까요?', 'Sign in on that device?'), ok: t('로그인', 'Sign in'), kept: t('로그인하지 않았습니다.', 'It was not signed in.'),
+        hint: t('그 기기가 로그인을 열고, 로그인 주소를 표의 그 줄에 보냅니다.', 'That device opens the sign-in and sends its link to its row in the table.'),
+        run: async (password) => onDone(await accountJob(device, { op: 'login', kind, id }, password)),
+      })
+    } catch (e) { onError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
   return <Button data-ui="다른 기기 로그인" disabled={busy} onClick={() => void go()}>{t('로그인', 'Sign in')}</Button>
 }

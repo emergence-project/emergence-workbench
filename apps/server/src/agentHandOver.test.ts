@@ -18,7 +18,7 @@ const HOUR = 3_600_000
 const LIMIT = "You've hit your 5-hour limit · resets in 2h"
 const jwt = (claims: object) => `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.x`
 /** Codex의 상한 (처음 값은 묻기). 「편집 자동」보다 좁으면 넘기지 않는다 */
-const codexLimit = (trust: string): AgentSettings => normalizeAgentSettings({ per: { codex: { trust } } })
+const codexLimit = (trust: string): AgentSettings => normalizeAgentSettings({ per: { codex: { trust }, gemini: { trust } } })
 
 /** 앱이 계정 옮기기를 물으면 바로 옮기는 중앙 (PR 2: 옮기는 것은 중앙이 정한다. 묻는 길은 agentMove.test.ts) */
 class Agreeing extends CentralChats {
@@ -152,7 +152,7 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
   })
 
   it('앞 대화나 Codex의 상한이 「편집 자동」보다 좁으면 Codex로 넘기지 않고 이유를 보인다', async () => {
-    for (const [settings, mode, why] of [[DEFAULT_AGENT_SETTINGS, 'auto', '상한'], [codexLimit('auto'), 'ask', '이 대화의 권한'], [codexLimit('auto'), 'plan', '이 대화의 권한']] as const) {
+    for (const [settings, mode, why] of [[DEFAULT_AGENT_SETTINGS, 'auto', '격리가 없는 대화의 권한'], [codexLimit('auto'), 'ask', '이 대화의 권한'], [codexLimit('auto'), 'plan', '이 대화의 권한']] as const) {
       const { chats, next } = make({ settings }); next.set(CODEX)
       const c = await limited(chats, { more: { mode, modeBy: 'pick' } })
       expect(c.handedTo).toBeUndefined()
@@ -333,7 +333,7 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
   })
 
   it('앞 대화로 돌아갈 때도 좁은 쪽 권한을 쓴다', async () => {
-    const { chats, next } = make({ settings: normalizeAgentSettings({ per: { codex: { trust: 'auto' } } }) }); next.set(CODEX)
+    const { chats, next } = make({ settings: normalizeAgentSettings({ per: { codex: { trust: 'auto' }, gemini: { trust: 'auto' } } }) }); next.set(CODEX)
     onCodex = async (i) => { await i.canUseTool('Bash', { command: 'curl -X POST https://example.com/hook' }) }
     const c = await limited(chats, { more: { alwaysKeys: [{ key: 'run:curl', label: 'curl' }] } }), r = await heir(chats, c)
     expect([c.mode, r.mode]).toEqual(['auto', 'auto'])

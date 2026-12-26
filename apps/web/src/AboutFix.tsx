@@ -61,10 +61,10 @@ export function whereOf(el: Element): string {
   return head + t(`문단 「${clip(before)}」`, `Paragraph "${clip(before)}"`)
 }
 
-/** 피드백으로 남길 글 (에이전트가 읽는다: 한국어 그대로) */
+/** 피드백으로 남길 글 (에이전트가 읽는다: 한국어 그대로). 전 · 후는 아래 단계 목록이라 피드백 화면에서도 줄이 나뉜다 */
 export function fixText(changes: FixChange[], wish: string): string {
   const lines = [`소개 글을 이렇게 고쳐 줘. (고치기 탭, 고친 곳 ${changes.length})`, '']
-  changes.forEach((c, i) => lines.push(`${i + 1}. ${c.where}`, `   전: ${c.before || '(없음)'}`, `   후: ${c.after || '(지움)'}`, ''))
+  changes.forEach((c, i) => lines.push(`${i + 1}. ${c.where}`, `   - 전: ${c.before || '(없음)'}`, `   - 후: ${c.after || '(지움)'}`, ''))
   if (wish.trim()) lines.push(`바라는 점: ${wish.trim()}`)
   return lines.join('\n').trim()
 }

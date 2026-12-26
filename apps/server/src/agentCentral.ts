@@ -136,7 +136,7 @@ export class CentralChats extends TalkChats {
     return `${digestOf(kids, c.held?.length, seen)}${this.feedbackLine()}${this.reviewLine()}`
   }
 
-  /** 사용자가 중앙에게 말한다: 중앙이 없으면 연다 (읽기만, 모델 · 노력은 입력란에서 고른 것 > 대화 종류별 설정의 중앙 줄). 붙인 것 · 지금 화면 한 줄도 함께 */
+  /** 사용자가 중앙에게 말한다: 중앙이 없으면 연다 (읽기만, 모델 · 노력은 입력란에서 고른 것 > 대화 기본 설정). 붙인 것 · 지금 화면 한 줄도 함께 */
   talk(body: string | CentralMessageBody): Chat {
     const { start, ...m } = typeof body === 'string' ? { text: body } : body
     const c = this.central()
@@ -166,7 +166,7 @@ export class CentralChats extends TalkChats {
   }
 
   /**
-   * 중앙 새로 시작 (11/30 사용자 결정): 고친 요약을 첫 말로 같은 모델의 새 중앙을 열고(계정은 옛 중앙에서 직접 골랐을 때만 잇고, 아니면 대화 종류별 계정, 12/1), 옛 중앙의 하위 대화와 자리를 기다리는 앱 고치기를
+   * 중앙 새로 시작 (11/30 사용자 결정): 고친 요약을 첫 말로 같은 모델의 새 중앙을 열고(계정은 옛 중앙에서 직접 골랐을 때만 잇고, 아니면 설정의 계정, 12/1), 옛 중앙의 하위 대화와 자리를 기다리는 앱 고치기를
    * 새 중앙으로 옮긴 뒤 옛 중앙은 보관한다(지우지 않음. 에이전트 목록의 보관함에서 다시 연다). 화면이 본 중앙(from)이 아니면 · 일하는 중이면 409
    */
   freshStart(from: string, text: string): Chat {

@@ -8,6 +8,7 @@ import { AlertSettings } from './AlertSettings'
 import { SyncSettings } from './SyncSettings'
 import { RepoSettings } from './ReposPage'
 import { BackupSettings } from './BackupSettings'
+import { StorageSettings } from './StorageSettings'
 import { PhoneSettings } from './PhoneSettings'
 import { MultiDeviceSettings } from './MultiDeviceSettings'
 import { useMultiDevice } from './multiDevice'
@@ -64,6 +65,8 @@ export const SETTINGS_PARTS = [
   { key: 'sync', label: t('동기화', 'Sync') },
   // 저장소 (12/23): 레일에서 옮긴 모든 프로젝트의 표와 앱 저장소
   { key: 'repos', label: t('저장소', 'Repositories') },
+  // 저장 공간 (명세 93의 읽기 조각): 앱이 쌓은 것의 크기
+  { key: 'storage', label: t('저장 공간', 'Storage') },
   { key: 'agents', label: t('에이전트', 'Agents') },
   // 기능 (11/27 사용자 결정 "실험 기능을 플러그인으로 설치 · 제거, 컴퓨터마다"): 내장 플러그인 설치 · 제거
   { key: 'features', label: t('기능', 'Features') },
@@ -246,6 +249,11 @@ export function SettingsPage({ ui, onChange, part, pr, item, sub, onSaved }: { u
             </section>}
 
             {/* 여러 기기로 쓰기 (12/2): 예전 기기 관리 자리. 부위 이름(data-ui)은 옛 피드백과 맞게 그대로 */}
+            {show('storage') && <section data-ui="저장 공간 묶음">
+              <SecHead><h2>{t('저장 공간', 'Storage')}</h2></SecHead>
+              <StorageSettings />
+            </section>}
+
             {show('devices') && <section data-ui="기기 관리">
               <SecHead><h2>{t('여러 기기로 쓰기', 'Use on several devices')}</h2></SecHead>
               <MultiDeviceSettings />

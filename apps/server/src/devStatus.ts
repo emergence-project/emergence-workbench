@@ -6,7 +6,7 @@ import type { AppDocSource } from '@rw/core/contract/appDocs'
 import type { DevStatusReply, DocSearch } from '@rw/core/contract/devStatus'
 import { LIVE } from './agentChatsStored.js'
 import type { AppDocsFacts, AppDocsReader } from './appDocs.js'
-import { gatherWork, type WorkGit } from './devWork.mjs'
+import { gatherWork, keepWork, type KeptWork, type WorkGit } from './devWork.mjs'
 import { git, GIT_TIMEOUT } from './git.js'
 
 const RECENT = 12
@@ -36,15 +36,15 @@ const workGit: WorkGit = async (dir, args, { env, input }) => {
   }
 }
 /** 같은 때에 여럿이 물어도 한 번만 모은다 */
-const gathering = new Map<string, Promise<GatheredWork | null>>(), memos = new Map<string, Map<string, unknown>>()
+const gathering = new Map<string, Promise<GatheredWork | null>>(), memos = new Map<string, { memo: Map<string, unknown>; kept: KeptWork }>()
 /** 이 저장소의 폴더는 읽기가 주는 할 일 파일의 자리에서 안다. 그 파일이 없는 폴더면 하는 일을 모으지 않는다 */
 export async function workOf(docs: AppDocsReader, facts: Promise<AppDocsFacts | null>, at: string): Promise<GatheredWork | null> {
   const file = (await docs.file(TODO_FILE))?.fullPath
   if (!file) return null
   const root = file.slice(0, -TODO_FILE.length - 1)
-  const memo = memos.get(root) ?? new Map<string, unknown>()
-  memos.set(root, memo)
-  const now = gathering.get(root) ?? gatherWork({ root, memo, ...places(), git: workGit, prs: facts.then((f) => f?.prs ?? []), since: Date.parse(at) - STALLED_DAYS * 86_400_000, until: Date.now() + WORK_MS })
+  const held = memos.get(root) ?? { memo: new Map<string, unknown>(), kept: keepWork() }
+  memos.set(root, held)
+  const now = gathering.get(root) ?? gatherWork({ root, ...held, ...places(), git: workGit, prs: facts.then((f) => f?.prs ?? []), since: Date.parse(at) - STALLED_DAYS * 86_400_000, until: Date.now() + WORK_MS })
     .catch((e: unknown) => { console.warn(`개발 현황: 하는 일을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`); return null })
     .finally(() => gathering.delete(root))
   gathering.set(root, now)

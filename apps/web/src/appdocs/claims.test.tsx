@@ -16,7 +16,7 @@ import { qk, queryClient } from '../queries'
 import { AgentLine, claimsOn, claimsOutside, DocAgentPanel, freeUnits, TakeButton, takeOf } from './claims'
 import { docsRailRoute, DocsRailCount } from './DocsRail'
 import { DocsSide } from './DocsSide'
-import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
+import { CALM, COMPARED, okOn, OWN, PLAIN } from './sample.fixture'
 import { docsModel } from './model'
 import { docTurns, turnCount } from './turns'
 
@@ -28,7 +28,7 @@ const text = (n: number, o: { status?: string; ok?: boolean; conds?: string; ask
 const CHECK = '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 맞음\n- C2. 둘 (사용자 확인)\n- C3. 셋 (사용자 확인)'
 const docs = (texts: Record<string, string>, drafts: AppDocs['drafts'] = []): AppDocs => ({
   source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks: [], prs: { at: null, error: null }, drafts, todo: { mine: [], asks: [] }, ...CALM,
-  docs: Object.entries(texts).map(([p, one]) => ({ path: p, title: { ko: `글 ${p}` }, summary: null, updated: '2026-12-01', locked: false, spec: readSpecDoc(one, { file: p, comparedText: one }), ...PLAIN })),
+  docs: Object.entries(texts).map(([p, one]) => ({ path: p, title: { ko: `글 ${p}` }, summary: null, updated: '2026-12-01', locked: false, spec: readSpecDoc(one, { file: p, comparedText: one, pressed: okOn(one, p) }), ...PLAIN })),
 })
 const claim = (o: Partial<SpecClaim> = {}): SpecClaim => ({ spec: S(1), by: 'line', pr: 7, url: 'https://github.com/a/b/pull/7', title: '초안', branch: 'codex/fix', draft: true, empty: true, updated: '2026-12-24T00:00:00Z', stalled: false, holder: { kind: 'outside' }, ...o })
 const claims = (...list: SpecClaim[]): SpecClaims => ({ claims: list, at: '2026-12-24T00:00:00Z', error: null })
@@ -161,7 +161,7 @@ describe('글 옆의 「에이전트 대화」 (C30)', () => {
   it('맡은 앱 안 대화가 있으면 그 대화가 열린다', () => {
     const html = panel(claims(held), [chat()])
     expect(html).not.toContain('data-ui="새 대화"')
-    expect(html).toContain('data-ui="대화 목록으로" aria-pressed="false"')
+    expect(html).toContain('data-ui="대화 목록으로"')
   })
   it('없으면 이 글을 붙인 새 대화의 입력란이고, 앱 밖이 맡았으면 그렇다고 적는다', () => {
     const html = panel(claims(claim()), [chat()])

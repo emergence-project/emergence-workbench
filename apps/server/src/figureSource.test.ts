@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { useTikzRunner } from './figures.js'
 import { app, repo, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
@@ -45,5 +46,35 @@ describe('그림 원본 고치기', () => {
     expect((await read('library/photo.png')).statusCode).toBe(400)
     expect((await put({ id: 'library/photo.png', baseHash: 'x', text: 'y' })).statusCode).toBe(400)
     expect((await read('library/none.svg')).statusCode).toBe(404)
+  })
+  it('에이전트는 라이브러리에 새 그림을 더하지 못한다 (명세 92 C7)', async () => {
+    const add = (headers: Record<string, string> = {}) => app.inject({ method: 'PUT', url: '/api/figures/upload?scope=sample-research&name=mine.tikz', headers: { 'content-type': 'application/octet-stream', ...headers }, payload: Buffer.from('\\draw (0,0) -- (1,0);') })
+    expect((await add({ 'x-rw-agent': 'claude-code' })).statusCode).toBe(403)
+    expect(fs.existsSync(path.join(repo, 'workbench', 'figures', 'mine.tikz'))).toBe(false)
+    expect((await add()).statusCode).toBe(200)
+  })
+  it('저장하기 전의 tikz 글을 그리고, 파일은 그대로다. 에이전트는 403, 오류는 원본의 줄과 함께 (명세 92 C6 · C7)', async () => {
+    const draw = (text: string, headers: Record<string, string> = {}) => app.inject({ method: 'POST', url: '/api/figures/preview', headers, payload: { text } })
+    let runs = 0
+    useTikzRunner(async (_c, _a, cwd) => {
+      runs++
+      const src = fs.readFileSync(path.join(cwd, 'fig.tex'), 'utf8')
+      if (src.includes('oops')) {
+        const at = src.split('\n').findIndex((l) => l.includes('oops')) + 1
+        fs.writeFileSync(path.join(cwd, 'fig.log'), `! Undefined control sequence.\nl.${at} \\oops\n`)
+        throw new Error('x')
+      }
+      fs.writeFileSync(path.join(cwd, 'fig.pdf'), 'PDF')
+    })
+    try {
+      expect((await draw('\\draw (0,0) -- (1,0);', { 'x-rw-agent': 'claude-code' })).statusCode).toBe(403)
+      expect(runs).toBe(0)
+      const ok = await draw('\\draw (0,0) -- (3,0);')
+      expect(ok.statusCode).toBe(200)
+      expect(ok.json()).toEqual({ pdf: Buffer.from('PDF').toString('base64'), points: [] })
+      const bad = await draw('\\draw (0,0) -- (1,0);\n\\oops')
+      expect(bad.statusCode).toBe(422)
+      expect(bad.body).toContain('원본 2번째 줄')
+    } finally { useTikzRunner(null) }
   })
 })

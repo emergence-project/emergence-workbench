@@ -23,7 +23,7 @@ import { readDragHeight } from './dragHeight'
 import { store } from './store'
 import { cachedUi } from './ui'
 import { readRecordFilter } from './workRecords'
-import { load, restoreLayout } from './Workspace'
+import { load, restoreLayout } from './workspaceLayout'
 import { KIND_FILTERS, PROJECT_STATES } from './projectProfile'
 
 /*

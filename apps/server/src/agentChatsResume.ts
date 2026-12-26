@@ -31,7 +31,7 @@ export abstract class AgentChatsResume extends AgentChatsAppPr {
       const cuts = this.cut.get(id) ?? []
       this.cut.delete(id)
       if (!c || c.state !== 'stopped' || c.archived) continue
-      c.restarts = (c.restarts ?? 0) + 1
+      if (!this.orderly.delete(id)) c.restarts = (c.restarts ?? 0) + 1
       const text = t('앱이 다시 켜졌습니다. 멈춘 데서 이어서 해 주세요.', 'The app restarted. Please continue where you stopped.')
       try {
         this.send(id, { text }, this.againPrompt(c, text, interruptedPrompt(cuts)))
