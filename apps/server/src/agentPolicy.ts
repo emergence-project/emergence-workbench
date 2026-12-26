@@ -298,7 +298,7 @@ function judgeWeb(ctx: PolicyCtx, tool: string, summary: string, url: string): V
 }
 
 /**
- * 격리 안의 명령이 새 호스트로 나가려 할 때 (11/27, agentSandbox.ts): 「웹 보기」 토글을 따르고, 꺼져 있으면 호스트마다 묻는다(「늘」은 그 호스트만).
+ * 격리 안의 명령이 새 호스트로 나가려 할 때 (11/27, agentSandbox.ts): 「웹 보기」 토글을 따르고, 꺼져 있으면 호스트마다 묻는다(「늘」은 그 토글을 켠다, 12/27. 전에 호스트만 허락한 net: 열쇠도 듣는다).
  * 명령은 판정이 이미 허락했다: 어디로 나가는지만 본다. 이 컴퓨터는 거절(12/1, 한 번 허락하면 모든 포트가 열림), 내부 네트워크의 다른 기기는 매번 묻는다
  */
 function judgeNet(ctx: PolicyCtx, raw: string): Verdict {
@@ -307,7 +307,7 @@ function judgeNet(ctx: PolicyCtx, raw: string): Verdict {
   if (LOCAL_HOST.test(host)) return { kind: 'ask', summary: t(`명령이 이 컴퓨터 · 내부 네트워크에 접속 · ${host}`, `A command connects to this computer or the local network · ${host}`), key, label: t(`내부 네트워크 · ${host}`, `Local network · ${host}`), does: 'outside', once: true }
   const closed = siteClosed(ctx, host); if (closed) return closed
   if (autoNow(ctx).web || ctx.always?.(key) || ctx.ownSite?.(host)) return { kind: 'allow' }
-  return { kind: 'ask', summary: t(`명령이 인터넷에 접속 · ${host}`, `A command connects to the internet · ${host}`), key, label: t(`인터넷 · ${host}`, `Internet · ${host}`), does: 'web' }
+  return { kind: 'ask', summary: t(`명령이 인터넷에 접속 · ${host}`, `A command connects to the internet · ${host}`), key, label: t(`인터넷 · ${host}`, `Internet · ${host}`), does: 'web', turnOn: 'web' }
 }
 const LOCAL_HOST = /^(localhost|.+\.localhost|.+\.local|127\.|0\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|\[?::1?\]?$|\[?::ffff:|\[?f[cd][0-9a-f]{0,2}:|\[?fe[89ab][0-9a-f]?:)|^[^.:]+$/
 
