@@ -10,7 +10,7 @@ import { Tag } from './parts/Tag'
 import { Button, IconButton } from './parts/Button'
 import { Icon } from './icons'
 import { afterQuestion, skipGate } from './questionSteps'
-import { ListArea } from './parts/ListArea'
+import { ComposeBox } from './parts/Conversation'
 import { forgetKept, useKept } from './keptEdit'
 import { t } from './i18n'
 
@@ -109,7 +109,7 @@ export function QuestionCard({ chat, it, onError, dock, pager }: { chat: Chat; i
                 <b className="mono">{q.options.length + 1}</b>{t('직접 쓰기', 'Write my own')}
               </button>
               {(picked[q.question] ?? []).includes(OWN) && (
-                <ListArea rows={2} autoFocus value={own[q.question] ?? ''} placeholder={t('답을 적어 주세요', 'Write your answer')} aria-label={t('직접 쓴 답', 'Your answer')} onText={(v) => setOwn((p) => ({ ...p, [q.question]: v }))} />
+                <ComposeBox focus value={own[q.question] ?? ''} placeholder={t('답을 적어 주세요', 'Write your answer')} onChange={(v) => setOwn((p) => ({ ...p, [q.question]: v }))} />
               )}
             </div></AskBox>
           </div>

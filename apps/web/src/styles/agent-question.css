@@ -12,5 +12,4 @@
 .ac-q-opt + .ac-q-opt::before { content: ''; position: absolute; top: calc(-1 * var(--sp-1) - 1px); left: var(--sp-2); right: var(--sp-2); border-top: 1px solid var(--line); }
 .ac-q-opt-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
 .ac-q-opt-text .muted { font-size: var(--fs-xs); }
-.ac-q .ac-choices textarea { margin: 0; width: 100%; box-sizing: border-box; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); font: inherit; font-size: var(--fs-sm); color: var(--text); background: var(--bg); resize: vertical; }
 .ac-q-picked { margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); display: flex; flex-direction: column; gap: 2px; }
