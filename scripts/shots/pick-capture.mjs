@@ -32,6 +32,8 @@ async function caseOf(name, run) {
   const browser = await chromium.launch(chromiumLaunch([]))
   const page = await (await browser.newContext({ viewport: { width: 1400, height: 860 }, reducedMotion: 'reduce' })).newPage()
   page.setDefaultTimeout(20000)
+  // 화면 언어를 미리 정해 둔다(input-drafts.mjs와 같게): 비어 있으면 영어로 떴다가 설정을 받은 뒤 한 번 다시 읽혀, 그 전에 연 메뉴가 사라진다 (12/27 CI)
+  await page.addInitScript(() => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* ignore */ } })
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.route((u) => /^\/api\/agent-chats\/[^/]+$/.test(u.pathname), async (route) => {
