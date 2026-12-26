@@ -83,7 +83,9 @@ export function appDocsWriter(d: WriteDeps) {
       if (note.pr) { if (!await postComment(j, note, d.commentPr, online, now(), save)) return; continue }
       // 보내지 못한 사이 그 견줌 줄이 대화의 글이나 main에 들어갔으면 보내지 않는다
       const only = () => j.state === 'told' && j.did.every((x) => x === 'compare')
-      if (only() && await isIn(j, d.docs)) {
+      const put = only() && await isIn(j, d.docs)
+      if (!store.jobs.includes(j)) return
+      if (put) {
         // 읽는 사이 사용자가 이 일에 더했으면 지우지 않고 다시 본다
         if (!only()) continue
         store.jobs = store.jobs.filter((x) => x !== j)
@@ -146,7 +148,8 @@ export function appDocsWriter(d: WriteDeps) {
     } else if (s.pressed || s.judged) {
       if (j?.state === 'told') throw notPutYet()
     } else if (!j || j.state === 'told') told = await holdingChat(cur.path, j?.chat ?? null)
-    if (!j) {
+    // 누가 맡았는지 읽는 사이 끝나 치워진 일에는 더하지 않는다: 저장되지 않는다
+    if (!j || !store.jobs.includes(j)) {
       j = newJob(place(), cur.path, cur, { locked, chat: told })
       store.jobs.push(j)
     }

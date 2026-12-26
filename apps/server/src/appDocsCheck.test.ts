@@ -229,6 +229,20 @@ describe('승인하기 전의 견줌', () => {
       f.say.deaf = false; await a.writer.pump(); await a.writer.idle()
       expect(f.sent.some((s) => s.text.includes(`답: ${DAY} · 가`))).toBe(true)
     })
+    it('맡은 이를 읽는 사이 전한 견줌이 끝나 치워져도 사용자의 답은 남는다', async () => {
+      f.claims.push(f.claim({ id: 'holder', pr: 7 }))
+      const prsOn = vi.spyOn(a.docs, 'prsOn').mockResolvedValue([{ number: 7, branch: 'claude/x', title: '' }])
+      await a.writer.compared(SPEC, undefined, 'c'.repeat(40), await f.text(a.docs, SPEC), '빠짐 — 까닭'); await settle()
+      const next = await f.text(a.docs, SPEC)
+      expect((await a.docs.list()).writes).toMatchObject([{ state: 'told', did: ['compare'] }])
+      prsOn.mockImplementationOnce(async () => {
+        f.mainChanged(SPEC, next); f.g(f.root, 'fetch', '-q', 'origin'); await a.writer.pump()
+        return [{ number: 7, branch: 'claude/x', title: '' }]
+      })
+      await a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가' }); await a.writer.idle()
+      expect((await a.docs.list()).writes).toMatchObject([{ state: 'told', did: ['answer'] }])
+      expect(f.sent.at(-1)!.text).toContain(`답: ${DAY} · 가`)
+    })
     it('넣지 않고 차례를 마쳤으면 다시 전한다', async () => {
       await round(11); commit(text().replace('goal: 없음', 'goal: 없음\nsummary: 새 요약')); state('idle')
       await round(); await round(); expect(f.sent).toHaveLength(2)
