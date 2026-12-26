@@ -54,7 +54,7 @@ code:
   - ③ 그것도 없으면 **이 컴퓨터**. 기본 계정은 처음에는 이 컴퓨터입니다. 기본 계정은 그 밖의 Claude 일(제목 짓기 · 묻기 등)도 씁니다. 추가한 계정의 쓸 곳은 앱이 정하지 않습니다(12/25 전에는 처음 추가한 계정을 중앙과 피드백 처리에 썼습니다).
 - **돈이 들 수 있는 계정은 사용자만 고릅니다**(12/25): 콘솔 계정, API 키, 추가 사용량이 켜졌거나 확인되지 않은 구독이 그런 계정입니다. 계정을 추가하고, 로그인하고, 빼고, 기본 계정과 중앙이 쓸 계정을 정하는 것은 화면에서만 됩니다. 에이전트의 요청은 거절합니다. 에이전트가 대화를 열거나 작업을 맡기거나 설정을 바꾸며 그런 계정을 지정해도 거절합니다. 추가 사용량을 10분 안에 읽지 못한 계정도 확인되지 않은 계정입니다. 앱이 저절로 고르거나 옮기는 계정에도 넣지 않습니다.
 - **에이전트는 돈이 드는 계정을 카드로 제안합니다**(12/26, 명세 140): 도구 `account_propose`가 대화에 「이 대화를 돈 드는 계정으로 바꿀까요?」 카드를 엽니다. 카드를 여는 것만으로는 계정이 바뀌지 않습니다.
-  - 카드에는 「에이전트의 설명」과 「바꿀 계정」이 있습니다. 에이전트가 적는 것은 설명뿐입니다. 지금 계정과 바꿀 계정, 이번 달 추정은 앱이 적습니다. 추정이 없는 계정은 돈이 드는 이유를 보입니다.
+  - 카드에는 에이전트의 설명 한 줄과 계정 목록이 있습니다. 맨 위가 지금 계정이고, 줄마다 요금제 · 드는 돈 · 한도를 쓴 양이 보입니다. 에이전트가 적는 것은 설명뿐입니다. 지금 계정과 바꿀 계정, 이번 달 추정은 앱이 적습니다. 추정이 없는 계정은 돈이 드는 이유를 보입니다.
   - 「이 계정으로 바꾸기」를 누르면 그 대화 하나의 계정만 바뀌고 대화가 이어집니다. 비밀번호는 묻지 않습니다. 「거절 · 이유 쓰기」의 이유는 대화에 전합니다. 멈춘 대화는 거절로 깨우지 않고 다음 말에 붙여 전합니다.
   - 사용자만 화면에서 답합니다. 중앙이 대신 답하지 못하고, 권한 「자동」이나 「늘 허락」도 이 카드를 건너뛰지 않습니다.
   - 카드가 뜬 뒤 그 계정이 없어졌거나, 로그아웃되었거나, 대화의 계정이 달라졌으면 바꾸지 않고 까닭을 알립니다.
@@ -145,7 +145,7 @@ code:
   - ③ else **this computer**. The default account starts as this computer. It also runs other Claude work (titles, questions). The app does not choose where an added account is used (before 12/25, the first added account was used for Central and Feedback).
 - **Only the user picks an account that may cost money** (12/25): a Console account, an API key, or a subscription with extra usage on or not confirmed. Adding, signing in, removing accounts, and choosing the default account and the account for Central, work only on the screen. The app refuses these requests from agents. It also refuses an agent that names such an account when it opens a conversation, hands over a task or changes settings. An account whose extra usage was not read in the last 10 minutes counts as not confirmed. The app never chooses or moves work to such an account by itself.
 - **An agent proposes a paid account with a card** (12/26, spec 140): the tool `account_propose` opens the card "Change this conversation to a paid account?" in the conversation. Opening the card does not change the account.
-  - The card has "Agent's description" and "Account to change to". The agent writes only the description. The app writes the current account, the new account and this month's estimate. An account without an estimate shows why it costs money.
+  - The card has one line with the agent's description and a list of accounts. The current account is on top, and each row shows the plan, the cost and how much of the limit is used. The agent writes only the description. The app writes the current account, the new account and this month's estimate. An account without an estimate shows why it costs money.
   - "Change to this account" changes the account of that one conversation, and the conversation continues. It does not ask for the password. The reason from "Decline with a reason" goes to the conversation. A refusal does not wake a stopped conversation; the app adds it to the next message.
   - Only the user answers, on the screen. Central cannot answer for the user, and the Auto permission and "always allow" do not skip this card.
   - If the account was removed or signed out after the card opened, or the conversation now runs on another account, the app does not change it and says why.

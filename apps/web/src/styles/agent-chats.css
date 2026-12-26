@@ -566,9 +566,21 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 /* 에이전트의 설명 상자 (12/23 시안 permit-one-press): 설명 한 문장 · 묻는 까닭 · 접힌 명령을 한 상자에 */
 .ac-told { font-size: var(--fs-sm); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
 /* 돈 드는 계정 카드의 「지금 계정 → 바꿀 계정」 한 줄 (명세 140) */
-.ac-acct { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.ac-acct .mini-select { max-width: 100%; }
-.ac-acct-cost { margin-top: var(--sp-1); font-size: var(--fs-xs); }
+/* 한 줄 = 표시 칸(지금은 에이전트 로고, 고를 것은 동그라미) · 이름과 드는 돈 · 한도 막대. 줄 사이 선은 질문 카드의 선택지와 같다 */
+.ac-acct { position: relative; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); margin: 0 calc(-1 * var(--sp-2)); border-radius: var(--r-sm); font-size: var(--fs-sm); }
+.ac-acct.pick { cursor: pointer; }
+.ac-acct.pick:hover, .ac-acct.pick.on { background: var(--bg-hover); }
+.ac-acct.pick::before { content: ''; position: absolute; top: 0; left: var(--sp-2); right: var(--sp-2); border-top: 1px solid var(--line); }
+.ac-acct.pick:is(:hover, .on)::before, .ac-acct.pick:is(:hover, .on) + .ac-acct.pick::before { border-color: transparent; }
+.ac-acct-mark { flex: none; display: inline-grid; place-items: center; width: 16px; }
+.ac-acct-mark input { appearance: none; margin: 0; cursor: inherit; }
+.ac-acct-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
+.ac-acct-text > .muted { font-size: var(--fs-xs); }
+.ac-acct-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); }
+.ac-acct-name b { font-weight: var(--fw-medium); }
+.ac-acct .acct-limit { flex: none; font-size: var(--fs-xs); }
+.ac-acct .acct-limit-num { min-width: 2.6em; text-align: right; }
+@media (max-width: 600px) { .ac-acct .acct-meter { display: none; } }
 .ac-well .ac-told ~ * { margin-top: var(--sp-1); }
 .ac-well .ac-told ~ .ac-ask-more { display: block; }
 /* 흐름 속 그 자리: 한 줄 */

@@ -764,7 +764,7 @@ try {
       // 고를 수 있는 계정: 카드의 셋과 이름을 맞춘다
       await page.route(/\/api\/claude-accounts(\?|$)/, async (route) => {
         const res = await route.fetch(), body = await res.json().catch(() => null)
-        const accounts = [{ ...card.from, login: true }, { ...card.to, usd: undefined, spend: { month: at.slice(0, 7), usd: 12.4 }, login: true }, { ...extra.to, login: true }, { id: 'a00003', name: en ? 'Lab' : '연구실', plan: 'Claude Max', login: true }]
+        const accounts = [{ ...card.from, limits: { five: { used: 100 }, week: { used: 71 } }, login: true }, { ...card.to, usd: undefined, spend: { month: at.slice(0, 7), usd: 12.4, limit: 50 }, login: true }, { ...extra.to, limits: { five: { used: 22 }, week: { used: 64 } }, login: true }, { id: 'a00003', name: en ? 'Lab' : '연구실', plan: 'Claude Max', limits: { five: { used: 8 }, week: { used: 31 } }, login: true }]
         return route.fulfill({ response: res, json: body?.accounts ? { ...body, accounts } : body })
       })
       await page.route(/\/api\/agent-chats\//, async (route) => {
@@ -994,7 +994,7 @@ try {
     if (name.includes('knowledge-map')) await page.waitForTimeout(1200)
     // 답한 피드백 카드의 접힌 줄은 대화 끝에 있다: 둘 다 보이게 끝까지 내린다
     if (name === 'agent-feedback-card-done') await page.locator('[data-ui="피드백 카드"]').last().scrollIntoViewIfNeeded().catch(() => {})
-    if (name === 'agent-account-card-pick') await page.locator('[data-ui="바꿀 계정 고르기"]').selectOption('a00003', { timeout: 10_000 }).catch(() => problems.push(`${name}: 다른 계정을 고르지 못함`))
+    if (name === 'agent-account-card-pick') await page.locator('[data-ui="바꿀 계정 줄"][data-id="a00003"]').click({ timeout: 10_000 }).catch(() => problems.push(`${name}: 다른 계정을 고르지 못함`))
     // 다른 기기 · GitHub에 로그인 (명세 140): 앱 비밀번호를 넣어야 시작한다
     if (name === 'settings-device-account-login' || name === 'settings-github-login') await page.locator('[data-ui="앱 비밀번호 칸"] input').fill('sample-only', { timeout: 10_000 }).then(() => page.keyboard.press('Enter')).catch(() => problems.push(`${name}: 앱 비밀번호를 넣지 못함`))
     if (name === 'note-select') await page.locator('.note-ask p').filter({ visible: true }).first().click({ clickCount: 3, timeout: 10_000 }).catch(() => problems.push(`${name}: 본문 글을 고르지 못함`))
