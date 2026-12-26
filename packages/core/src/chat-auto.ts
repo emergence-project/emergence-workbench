@@ -15,6 +15,7 @@ import { codeSpawns, codeTouchesOutside } from './chat-pycode.js'
 import { heredocBodiesRemoved, ownCleanupRemoved } from './chat-cleanup.js'
 import { gitOutside, looksLikePath, normalize, pathPart, pathWord, pathWords } from './chat-place.js'
 import { leading } from './chat-lead.js'
+import { heft, tempOf, tempOnly, WEIGHT } from './chat-edits.js'
 import { xargsCommands, xargsInner } from './chat-xargs.js'
 
 // 셸 글 읽기는 chat-shell.ts로 옮겼다: 여기서 가져다 쓰던 곳을 위해 그대로 내보낸다
@@ -47,9 +48,6 @@ export function autoCustom(c: { write: 'read' | 'notes'; mode: Mode; auto?: Part
   return a.read !== p.read || a.run !== p.run || a.web !== p.web
 }
 
-/** 셈: 위가 더 무겁다. 여러 명령을 이으면 가장 무거운 것 */
-const WEIGHT: Record<ChatKind, number> = { read: 0, edit: 1, run: 2, web: 3, delete: 4, outside: 5 }
-
 export const READS = new Set([
   'ls', 'cat', 'head', 'tail', 'less', 'more', 'grep', 'egrep', 'fgrep', 'rg', 'ag', 'find', 'fd', 'wc', 'sort', 'uniq', 'cut', 'tr', 'nl', 'echo', 'printf',
   'pwd', 'which', 'type', 'file', 'stat', 'du', 'df', 'diff', 'cmp', 'tree', 'jq', 'yq', 'basename', 'dirname', 'realpath', 'readlink', 'date', 'true', 'false',
@@ -76,7 +74,7 @@ const INSTALL = /^(install|i|add|remove|uninstall|update|upgrade|publish|link|gl
  * old · foreign · plain 은 이 파일 안에서만 쓴다. old = 명세 126까지의 읽기만, foreign = zsh가 아닌 셸이 읽을 수 있는 글(bash -c 의 안쪽 …), plain = 따옴표를 끝까지 읽은 것(Quotes) 없이
  */
 /** varLift = false: 값을 모르는 변수가 든 줄을 「외부」로 올리지 않는다 (서버가 「외부」가 그 변수 때문인지 가릴 때만 쓴다, 할 일 82) */
-export type Where = { cwd: string; inside(abs: string, raw?: string): boolean; home?: string; slashes?: boolean; exists?(abs: string): boolean; varLift?: boolean; keepEdit?: boolean; old?: boolean; foreign?: boolean; plain?: boolean }
+export type Where = { cwd: string; inside(abs: string, raw?: string): boolean; home?: string; slashes?: boolean; exists?(abs: string): boolean; varLift?: boolean; keepEdit?: boolean; old?: boolean; foreign?: boolean; plain?: boolean; /** holdsEdit만 쓴다: 편집을 앞에 세고, 이 자리(임시 폴더)에 쓰는 것은 편집으로 세지 않는다 */ editFirst?: (path: string) => boolean }
 
 /** 치환이 겹친 깊이의 한도: 넘으면 따라가지 않고 가장 무겁게 본다 */
 const DEPTH_MAX = 40
@@ -97,6 +95,14 @@ const bodyIsNotShell = (hd: NonNullable<ReturnType<typeof certainHeredoc>>) => (
 export function varOnlyOutside(cmd: string, o: Where): boolean {
   return commandKind(cmd, o) === 'outside' && commandKind(cmd, { ...o, varLift: false }) !== 'outside'
 }
+/**
+ * 줄 어딘가에 편집 · 삭제가 들었는가 (읽기만 하는 대화가 쓴다). 읽는 법은 commandKind와 같다.
+ * 화면과 임시 폴더에 쓰는 것은 세지 않는다: 실행의 출력을 임시 파일에 받아 보는 것은 읽기만 하는 대화도 한다
+ */
+export function holdsEdit(cmd: string, o: Where): boolean {
+  const kind = commandKind(cmd, { ...o, editFirst: tempOf(cmd) })
+  return kind === 'edit' || kind === 'delete'
+}
 const OTHER_SHELL = /(^|[\s/;|&(])(ba|da|k)?sh(?=[\s;|&)<>]|$)/
 export function commandKind(cmd0: string, o: Where, depth = 0): ChatKind {
   if (depth === 0) return perLine((forget) => {
@@ -106,7 +112,7 @@ export function commandKind(cmd0: string, o: Where, depth = 0): ChatKind {
     if ((o.keepEdit && (floor === 'edit' || floor === 'delete')) || (!/[<>!(`]|\$['{]/.test(cmd0) && sureEnd(cmd0) >= cmd0.length)) return floor
     forget()
     const kind = kindAny(cmd0, o, 0)
-    return WEIGHT[kind] > WEIGHT[floor] ? kind : floor
+    return heft(o)[kind] > heft(o)[floor] ? kind : floor
   })
   return once(`${depth}:${o.foreign ? 'x' : ''}${o.plain ? 'p' : ''}:${cmd0}`, () => kindAny(cmd0, o, depth))
 }
@@ -118,6 +124,7 @@ function kindAny(cmd0: string, o: Where, depth: number): ChatKind {
   // 방금 쓴 임시 파일을 치우는 한 꼴의 줄에서만 그 rm 을 빼고 본다 (12/1, chat-cleanup.ts). exists(실제 파일)는 서버가, 고칠 수 있는 대화에만 준다
   let cmd = (depth === 0 && o.exists ? ownCleanupRemoved(cmd0, { cwd: o.cwd, exists: o.exists }) : null) ?? cmd0
   let code: ChatKind = 'read'
+  const W = heft(o)
   for (let n = 0; depth === 0 && n < 20; n++) {
     const hd = certainHeredoc(cmd)
     if (!hd || !bodyIsNotShell(hd)) break
@@ -144,19 +151,19 @@ function kindAny(cmd0: string, o: Where, depth: number): ChatKind {
   const plain = q && !q.same ? { ...o, plain: true } : o
   let kind = kindCore(more.cmd, plain, depth, watch)
   const unknownVar = !!watch?.hit
-  if (WEIGHT[code] > WEIGHT[kind]) kind = code
+  if (W[code] > W[kind]) kind = code
   // 히어독으로도 읽어 보고 무거운 쪽을 쓴다 (본문의 따옴표가 뒤 명령을 가리는 꼴, 본문에서 펼쳐지는 $( … ))
   // (겹친 깊이마다 여러 번 읽으면 일이 곱절로 불어나므로 바깥 몇 겹에서만. 안쪽의 히어독은 바깥에서 읽을 때 함께 읽힌다)
   for (const alt of more.docs) {
     const other = kindCore(alt, plain, depth)
-    if (WEIGHT[other] > WEIGHT[kind]) kind = other
+    if (W[other] > W[kind]) kind = other
   }
   const first = kind
   // 다르게도 읽어 본다 (chat-readings.ts, 명세 126 · 127 = .agents/specs/archive/126-shell-reading.md · .agents/specs/archive/127-shell-reading-rest.md). lift 가 아니면 「편집」 · 「삭제」를 실행 · 외부로 올리지 않는다. 「삭제」는 늘 그렇다: 늘 묻는 일이고, 삭제 카드의 이름을 지킨다
   const consider = (alts: string[], lift: boolean) => {
     for (const alt of alts) {
       const other = kindCore(alt, plain, depth)
-      if (WEIGHT[other] > WEIGHT[kind] && (other === 'delete' || (kind !== 'delete' && (kind !== 'edit' || lift)))) kind = other
+      if (W[other] > W[kind] && (other === 'delete' || (kind !== 'delete' && (kind !== 'edit' || lift)))) kind = other
     }
   }
   if (o.old) consider(more.old, false)
@@ -174,7 +181,7 @@ function kindAny(cmd0: string, o: Where, depth: number): ChatKind {
       // 편집을 막는 대화(keepEdit): 읽기로만 보이던 줄에서 편집 · 삭제를 찾았거나 다 읽지 못했으면, 함께 찾은 「실행」 · 「외부」가 그것을 묻는 일로 풀지 않는다
       if (o.keepEdit && kind !== 'delete' && (kind === 'edit' || (first === 'read' && (lost || found.some((k) => k === 'edit' || k === 'delete'))))) kind = found.includes('delete') ? 'delete' : 'edit'
       else {
-        for (const other of found) if (WEIGHT[other] > WEIGHT[kind] && (kind !== 'delete' || other === 'delete')) kind = other
+        for (const other of found) if (W[other] > W[kind] && (kind !== 'delete' || other === 'delete')) kind = other
         if (lost && kind !== 'delete') kind = 'outside'
       }
     }
@@ -195,7 +202,8 @@ function kindAny(cmd0: string, o: Where, depth: number): ChatKind {
 function kindCore(cmd: string, o: Where, depth: number, watch?: VarWatch): ChatKind {
   if (depth > DEPTH_MAX) return 'outside'
   let worst: ChatKind = 'read'
-  const bump = (k: ChatKind) => { if (WEIGHT[k] > WEIGHT[worst]) worst = k }
+  const W = heft(o)
+  const bump = (k: ChatKind) => { if (W[k] > W[worst]) worst = k }
   // $( … ) · ` … ` 안의 명령도 본다 (겹친 것은 안쪽부터). 다 풀지 못하면 무엇을 돌리는지 모르니 실행으로
   const sub = substitutions(cmd, { proc: true })
   for (const part of sub.inner) bump(commandKind(part, o, depth + 1))
@@ -209,7 +217,7 @@ function kindCore(cmd: string, o: Where, depth: number, watch?: VarWatch): ChatK
   for (const seg of segments(sub.flat)) {
     const r = redirects(seg)
     // 쓰기 돌려보내기: > 파일 · 2> 파일 · &> 파일 (2>&1 · >/dev/null은 빼고)
-    for (const target of r.out) if (target !== '/dev/null') bump(touchesOutside(target, o) ? 'outside' : 'edit')
+    for (const target of r.out) if (target !== '/dev/null' && !o.editFirst?.(unmask(target))) bump(touchesOutside(target, o) ? 'outside' : 'edit')
     // 읽어 들이는 돌려보내기도 폴더 밖이면 외부 (cat < /etc/passwd)
     for (const target of r.in) if (touchesOutside(target, o)) bump('outside')
     for (const q of qualifiers(seg)) {
@@ -257,7 +265,8 @@ function wordsKind(all: string[], o: Where, depth: number, outer: number, pkg = 
 }
 function wordsKindOnce(all: string[], o: Where, depth: number, outer: number, pkg: boolean): ChatKind {
   let worst: ChatKind = 'read'
-  const bump = (k: ChatKind) => { if (WEIGHT[k] > WEIGHT[worst]) worst = k }
+  const W = heft(o)
+  const bump = (k: ChatKind) => { if (W[k] > W[worst]) worst = k }
   const lead = leading(all, pkg)
   // 꾸러미 도구(lead.wrap)는 안쪽이 읽기여도 도구가 무엇인가를 내려받거나 돌린다: 전처럼 「실행」보다 가볍게 보지 않는다 (명세 57)
   if (lead.env || lead.wrap) bump('run')
@@ -273,7 +282,7 @@ function wordsKindOnce(all: string[], o: Where, depth: number, outer: number, pk
     const plain = ew.map(unmask)
     const prog = (plain[0] ?? '').split('/').pop()!
     const args = plain.slice(1)
-    bump(kindOf(prog, args))
+    if (!(o.editFirst && tempOnly(prog, args, o.editFirst))) bump(kindOf(prog, args, W))
     // 다른 명령을 감싸 돌리는 것은 안의 명령도 본다: 실행을 자동 허용해도 삭제 · 외부는 묻게 (bash -c "rm -rf x" · find -exec rm · eval).
     // 낱말로 받은 안의 명령도 같은 길로: find -exec sh -c 'rm …' · xargs env rm · find -exec nice rm (11/25 검토)
     const inner = wrapped(prog, args)
@@ -412,15 +421,15 @@ function gitArgs(args: string[]): string[] {
   return args.slice(i)
 }
 
-function kindOf(prog: string, args: string[]): ChatKind {
+function kindOf(prog: string, args: string[], W = WEIGHT): ChatKind {
   if (prog === 'git') {
     // -C <폴더> · -c k=v 의 값은 하위 명령이 아니다: 건너뛰고 찾는다 (git -C . clean -fdx)
     const bare = gitArgs(args)
     if (bare.length !== args.length) {
-      const k = kindOf('git', bare)
+      const k = kindOf('git', bare, W)
       // -c k=v 는 pager · 편집기 같은 프로그램을 바꿔 돌릴 수 있다: 읽는 하위 명령이어도 실행으로
       const config = args.slice(0, args.length - bare.length).some((a) => a === '-c' || a.startsWith('--config-env'))
-      return config && WEIGHT[k] < WEIGHT.run ? 'run' : k
+      return config && W[k] < W.run ? 'run' : k
     }
     const sub = args.find((a) => !a.startsWith('-')) ?? ''
     if (GIT_OUTSIDE.has(sub)) return 'outside'
@@ -494,7 +503,7 @@ function kindOf(prog: string, args: string[]): ChatKind {
       seen.add(inner.length)
       const name = inner[0]!.split('/').pop()!
       if (name === 'xargs') { todo.push(inner.slice(1)); continue }
-      const k = kindOf(name, inner.slice(1)); if (WEIGHT[k] > WEIGHT[worst]) worst = k
+      const k = kindOf(name, inner.slice(1), W); if (W[k] > W[worst]) worst = k
     }
     return worst
   }
