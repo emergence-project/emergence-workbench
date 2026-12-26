@@ -37,6 +37,8 @@ export interface TreeSeen {
 let seen: { gits: Map<string, TreeGit>; cds: Set<string>; lost: boolean } | undefined
 export const treeWatching = (): boolean => !!seen
 export const noteLost = (): void => { if (seen) seen.lost = true }
+/** 이미 읽은 낱말을 다시 읽지 않을 때 부른다: 한도가 찼으면 다시 적을 때처럼 「모른다」로 둔다 */
+export const noteAgain = (): void => { if (seen && (seen.cds.size >= CDS_MAX || seen.gits.size >= GITS_MAX)) seen.lost = true }
 
 const positional = (a: string[]) => a.filter((x) => !x.startsWith('-'))
 /** 글자 그대로 적은 폴더: 변수 · 치환 · 무늬 · 중괄호 · ~다른사람 이 없다 (작은따옴표 안의 $ 를 가린 글자도 아니다) */

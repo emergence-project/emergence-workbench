@@ -98,8 +98,8 @@ export function useInbox(rid: string, take: (a: Inbound[]) => void, el?: RefObje
 }
 
 /** 지금 보는 문서: 입력란에 저절로 붙는다. 노트, 또는 작업물의 파일(kind 'file', 12/22). 이름과 경로만 가고, 에이전트는 필요할 때만 읽는다(onScreen, 12/25) */
-export interface AutoDoc { file: string; title: string; kind?: 'file' }
-export const docAttach = (d: AutoDoc): Attach => ({ kind: d.kind ?? 'note', ref: d.file, label: d.title, onScreen: true })
+export interface AutoDoc { file: string; title: string; kind?: 'file'; /** 글 대신 붙일 말 (PR 하나에 대해 물을 때) */ text?: string }
+export const docAttach = (d: AutoDoc): Attach => d.text ? { kind: 'selection', ref: d.file, label: d.title, text: d.text } : ({ kind: d.kind ?? 'note', ref: d.file, label: d.title, onScreen: true })
 
 /** 첨부 종류의 기호 (첨부 타일의 머리) */
 export const ATTACH_ICON: Record<AttachKind, ReactNode> = { note: Icon.memo, topic: Icon.card, file: Icon.clip, selection: Icon.quote, paper: Icon.paper, record: Icon.comment, connector: Icon.link, element: Icon.inspect, terminal: Icon.terminal, screen: Icon.screen }

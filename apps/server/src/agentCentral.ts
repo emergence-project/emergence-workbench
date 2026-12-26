@@ -21,6 +21,7 @@ import { due, memoBlock, pack, readMemo, TIDY_SUMMARIES, writeMemo, type Central
 import { TalkChats } from './agentTalk.js'
 import { closeAccountCards, now } from './agentChatsBase.js'
 import { pendingWait } from './agentJobs.js'
+import { lastError, loginError } from './agentLastError.js'
 import type { AccountKey } from './nextAccounts.js'
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { t } from './i18n.js'
@@ -330,6 +331,10 @@ export class CentralChats extends TalkChats {
   protected override centralKey(): AccountKey | undefined {
     const c = this.central()
     return c ? this.accountKey(c) : { kind: 'claude', id: this.deps.accounts?.claude?.forRole('central') ?? DEFAULT_ACCOUNT }
+  }
+  protected override centralBroke(asked: boolean): boolean {
+    const c = this.central(), error = c?.state === 'error' ? lastError(c.items) : undefined
+    return error !== undefined && (asked || loginError(error))
   }
   /** 한도에 걸린 대화를 다른 계정으로 옮길 수 있다 (명세 137, agentNextChats.ts): 중앙이 chat_move로 옮긴다. 중앙이 없으면 연다 */
   protected override askMove(c: Stored, to: readonly (AccountKey & { upTo: number })[], _at: number): void {

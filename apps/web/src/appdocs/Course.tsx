@@ -1,13 +1,18 @@
 import { useState } from 'react'
-import { asksWhole, branchAsks, changeJudgment, progressNow, specAsks, splitFront, writtenUnits, type ProgressNow, type SpecDoc, type SpecJudgment, type SpecQuestion } from '@rw/core'
-import type { AppDocCourse, AppDocSource, SpecClaim } from '../api'
+import { useQuery } from '@tanstack/react-query'
+import { APPROVED_SECTIONS, asksWhole, branchAsks, changeJudgment, progressNow, specAsks, splitFront, writtenUnits, type ProgressNow, type SpecDoc, type SpecJudgment, type SpecQuestion } from '@rw/core'
+import { NewChat } from '../AgentChats'
+import { APP_RID, appDocsApi, type AppDocCourse, type AppDocSource, type SpecClaim } from '../api'
+import type { AutoDoc } from '../ChatChips'
+import { Sheet } from '../phone/Sheet'
 import { flash } from '../flash'
 import { isoDay, monthDay } from '../format'
-import { t } from '../i18n'
+import { eulReul, josa, t } from '../i18n'
 import { Button, TextButton } from '../parts/Button'
 import { ObsidianMarkdown, type RenderOptions } from '../ObsidianMarkdown'
 import { ComposeBox } from '../parts/Conversation'
 import { Tag } from '../parts/Tag'
+import { qk } from '../queries'
 import { go, href } from '../router'
 import { AskOptions, useAnswer } from './Ask'
 import { Sec, sourceName } from './docParts'
@@ -55,8 +60,8 @@ export function Course({ model, path, spec, course, held, repo, file, opts, onCo
     </Sec>}
     {rows.length > 0 && <section className="info-sec" data-ui="진행"><h2>{t('진행', 'Progress')} <span className="muted" data-ui="합친 수" title={t('합친 PR / 모두', 'Merged pull requests / all')}>{merged}/{rows.length}</span>
       {asksWhole(course.units, plainAsks(asks)) && <span className="muted" data-ui="진행의 내 답을 기다림" title={t('구현 중인 PR의 것이 아닌 「정할 것」에 답하지 않았습니다', 'A question that belongs to no pull request in progress has no answer yet')}><span className="turn-dot" aria-hidden /> {STATE.turn.name}</span>}
-      {course.branches.map((b) => b.changed === null ? <Tag key={b.source.id} caution data-ui="견주지 못한 칸" title={t('맡은 브랜치가 갈라진 때의 글을 읽지 못해, 바뀐 칸이 있는지 모릅니다.', 'The text this branch started from could not be read, so it is not known whether a section changed.')}>{`${t('바뀐 칸', 'Changed in')} #${b.pr}: ${t('견주지 못함', 'not compared')}`}</Tag> : b.changed.length > 0 && <Tag key={b.source.id} caution data-ui="합치기 전에 바뀐 칸" title={t('맡은 브랜치가 승인한 칸이나 이미 있던 물음 · 판단을 바꿨습니다. 아직 합치지 않았습니다.', 'The branch working on this spec changed an approved section, or a question or decision that was already there. It is not merged yet.')}>{`${t('바뀐 칸', 'Changed in')} #${b.pr}: ${b.changed.join(' · ')}`}</Tag>)}</h2>
-      <ul className="info-list ag-plain ad-lines">{rows.map((r) => <Unit key={r.pr ?? r.units.join()} r={r} repo={repo} />)}</ul>
+      {course.branches.map((b) => <ChangedTag key={b.source.id} pr={b.pr} changed={b.changed} />)}</h2>
+      <ul className="info-list ag-plain ad-lines">{rows.map((r) => <Unit key={r.pr ?? r.units.join()} r={r} repo={repo} held={held} doc={{ file: path, title: model.card(path)?.title ?? path, kind: 'file' }} />)}</ul>
       {unsure && <p className="muted ad-public" data-ui="단위를 모르는 PR">{t('단위를 적지 않았거나 이 명세에 없는 단위를 적은 PR이 있습니다. 「기다림」인 단위를 이미 하고 있거나 끝냈을 수 있습니다.', 'Some pull requests name no unit, or a unit that is not in this spec. A unit shown as waiting may already be in progress or done.')}</p>}
     </section>}
     {(judged.length > 0 || course.lost.length > 0) && <Sec ui="에이전트가 정한 것" name={t('에이전트가 정한 것', 'Decided by agents')} n={judged.length}>
@@ -78,12 +83,40 @@ function Ask({ model, path, id, q, from, chat, opts }: { model: DocsModel; path:
   </li>
 }
 
-function Unit({ r, repo }: { r: ProgressNow; repo: string | undefined }) {
-  const s = STATE[r.state], unit = r.units.map((u) => `PR ${u}`).join(' · '), title = r.name ?? r.title
-  return <li className="info-row" data-ui="진행 줄" data-ui-item={r.state}>
+/** 합치지 않은 PR이 승인받은 칸을 바꿨다는 경고 (12/26 사용자 결정 「풀어 쓰고, 승인받은 칸이 바뀔 때만」). 물음 · 판단만 바꾼 것은 보이지 않는다 */
+function ChangedTag({ pr, changed }: { pr: number; changed: readonly string[] | null }) {
+  const names = changed?.filter((n) => APPROVED_SECTIONS.includes(n)), who = `PR #${pr}`, list = names?.join(' · ') ?? ''
+  if (!names) return <Tag caution data-ui="견주지 못한 칸" title={t('맡은 브랜치가 갈라진 때의 글을 읽지 못해, 승인받은 칸이 바뀌었는지 모릅니다.', 'The text this branch started from could not be read, so it is not known whether an approved section changed.')}>{t(`${who}${josa(who, '이')} 바꾼 칸을 확인하지 못함`, `Could not check what ${who} changes`)}</Tag>
+  if (names.length === 0) return null
+  return <Tag caution data-ui="합치기 전에 바뀐 칸" title={t('승인받은 칸을 바꾼 PR입니다. 아직 합치지 않았습니다.', 'This pull request changes an approved section. It is not merged yet.')}>{t(`${who}${josa(who, '이')} ${list}${eulReul(list)} 바꿈`, `${who} changes ${list}`)}</Tag>
+}
+
+const DID = { merged: () => t('한 일', 'Done'), open: () => t('하는 일', 'Doing'), turn: () => t('하는 일', 'Doing'), wait: () => t('할 일', 'To do') }
+function Unit({ r, repo, held, doc }: { r: ProgressNow; repo: string | undefined; held: readonly SpecClaim[]; doc: AutoDoc }) {
+  const s = STATE[r.state], unit = r.units.map((u) => `PR ${u}`).join(' · '), title = r.name ?? r.title, name = [unit, title].filter(Boolean).join(' · ')
+  const [open, setOpen] = useState(false), [ask, setAsk] = useState(false)
+  // 합친 PR의 설명은 커밋에 다 남지 않는다: 펼칠 때 GitHub에서 읽는다
+  const read = useQuery({ queryKey: qk.appDocPr(r.pr ?? 0), queryFn: () => appDocsApi.pr(r.pr ?? 0), staleTime: Infinity, retry: false, enabled: open && r.state === 'merged' && r.did.length === 0 })
+  const did = r.did.length > 0 ? r.did : read.data?.did ?? []
+  // 그 PR을 만든 대화. 없으면 그 PR을 붙여 앱 개발 대화를 새로 연다 (12/25 사용자 결정)
+  const made = r.pr === null ? undefined : held.flatMap(({ pr, holder: h }) => (pr === r.pr && h.kind === 'chat' && !h.machine ? [h.id] : []))[0]
+  const about: AutoDoc = { ...doc, title: `${doc.title} · ${r.pr === null ? name : `PR #${r.pr}`}`, text: [name, r.title, r.pr !== null && repo && `${repo}/pull/${r.pr}`, ...did.map((x) => `- ${x}`)].filter(Boolean).join('\n') }
+  return <li className="info-row ad-unit" data-ui="진행 줄" data-ui-item={r.state}>
     <span className={`g ${s.dot}`} aria-hidden />
-    <span className="now-text"><span className="ad-line-title">{[unit, title].filter(Boolean).join(' · ')}</span>{r.name && r.title && r.pr !== null && <span className="ad-line-sub">{r.title}</span>}</span>
+    <span className="now-text">
+      <button className="ad-line-title ad-unit-open" data-ui="진행 줄 펼치기" aria-expanded={open} onClick={() => setOpen(!open)}>{name} <span className="muted" aria-hidden>{open ? '⌄' : '›'}</span></button>
+      {open && <span className="ad-unit-more" data-ui="진행 줄 자세히">
+        {did.length === 0 && r.name && r.title && <span className="ad-line-sub">{r.title}</span>}
+        {did.length > 0 ? <ul className={did.length > 1 ? 'ad-unit-did' : 'ad-unit-did one'} data-ui="진행 줄의 한 일" aria-label={DID[r.state]()}>{did.map((x, i) => <li key={i}>{x}</li>)}</ul>
+          : <span className="muted">{r.pr === null ? t('명세에 이 작업의 설명이 더 없습니다.', 'The spec says nothing more about this work.') : read.isLoading ? t('PR 설명을 읽는 중…', 'Reading the pull request…') : read.isError ? t('PR 설명을 읽지 못했습니다. 다시 펼치면 다시 읽습니다.', 'Could not read the pull request. Open the row again to retry.') : t('이 PR은 바꾼 것을 따로 적지 않았습니다.', 'This pull request does not list what it changed.')}</span>}
+        {made ? <TextButton sm muted data-ui="만든 대화 열기" onClick={() => go({ page: 'agent', id: made })}>{t('만든 대화에서 묻기 ›', 'Ask in the chat that made it ›')}</TextButton>
+          : <TextButton sm muted data-ui="앱 개발 대화로 묻기" onClick={() => setAsk(true)}>{t('앱 개발 대화로 묻기 ›', 'Ask in an app chat ›')}</TextButton>}
+      </span>}
+    </span>
     <span className="muted info-row-meta">{s.name}{r.pr !== null && <> · {repo ? <TextButton href={`${repo}/pull/${r.pr}`} target="_blank" rel="noreferrer">#{r.pr}</TextButton> : `#${r.pr}`}</>}</span>
+    {ask && <Sheet head={r.pr === null ? t('이 작업으로 새 대화', 'New conversation about this work') : t('이 PR로 새 대화', 'New conversation about this pull request')} ui="PR의 새 대화" onClose={() => setAsk(false)}>
+      <NewChat rid={APP_RID} note={about} onCreated={(c) => go({ page: 'agent', id: c.id })} />
+    </Sheet>}
   </li>
 }
 

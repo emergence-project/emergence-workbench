@@ -62,12 +62,16 @@ describe('연필 (C32 · C18 · C24)', () => {
     expect([GOAL, RULE, ABOUT].map((p) => opens(p, true))).toEqual(['words', 'words', 'read'])
     expect(pencilOpens(model(listOf({ editable: false })).way(GOAL), false)).toBe('read')
   })
-  it('읽기만인 글에는 연필이 없고 이유가 「정보」에 있다', () => {
+  it('읽기만인 글에는 연필이 없고 이유가 잠금 스위치의 툴팁에 있다. 연필의 툴팁은 고치는 방식을 말한다', () => {
     const html = view(ABOUT)
     expect(button(html, '고치기')).toBeUndefined()
     expect(html).toContain(wayWords({ way: 'read', why: 'about' }))
     expect(html).toMatch(/읽기만 합니다/)
-    expect(button(view(GOAL), '고치기')).toBeDefined()
+    expect(button(view(GOAL), '고치기')).toContain('수정 · 바로 고칩니다')
+    expect(button(view(RULE), '고치기')).toContain('수정 · 바꿀 것을 말로 적어 맡깁니다')
+    // 「정보」에는 「잠금」만 있고 읽기 · 에이전트가 고칠 때 · 내가 고칠 때 줄은 없다 (12/26 사용자 결정)
+    for (const x of ['에이전트가 고칠 때', '내가 고칠 때', '앱 수정 대화']) expect(html).not.toContain(x)
+    expect(button(html, '잠금 스위치')).toMatch(/data-tip="에이전트는 (승인을 받고|묻지 않고) 고칩니다/)
   })
   it('말로 먼저인 글은 말로 적는 칸이 열리고 공개된다는 말이 있다. 답이 오면 내 말 · 바뀌는 곳 · 여파가 보이고 승인만 큰 단추다', () => {
     askEdit({ path: RULE, how: 'words' })

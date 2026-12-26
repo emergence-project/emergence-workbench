@@ -435,6 +435,7 @@ export class AgentChats extends AgentChatsResume {
   /** 테스트 · 끄기: 도는 차례를 모두 멈춘다 */
   stopAll(): void {
     this.closing = true
+    this.saveUnsaved() // 저장하지 못한 대화는 닫기 전에 한 번 더
     this.queue.length = 0
     for (const a of this.aborts.values()) a.abort(CLOSING)
   }

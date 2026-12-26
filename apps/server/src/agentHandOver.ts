@@ -15,7 +15,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { andAuto, autoOf, convKindOf, type ChatAutoValues } from '@rw/core'
-import { APP_RID, type Chat, type ChatItem, type ChatMode } from '@rw/core/contract/agentChats'
+import { APP_RID, CENTRAL_RID, type Chat, type ChatItem, type ChatMode } from '@rw/core/contract/agentChats'
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
 import { codexFolderPaid } from './agentAccounts.js'
 import { wordsOf } from './agentAnchor.js'
@@ -123,7 +123,7 @@ export abstract class HandChats extends NextChats {
   /** 같은 에이전트의 계정에 다른 에이전트의 계정을 사용자가 정한 차례대로 더한다. 앞 대화의 계정은 목록에 없어도 맨 뒤에 (돌아갈 곳). 남긴 일이 있거나 이은 차례가 오류로 멈췄으면 돌아갈 계정만 */
   protected override candidates(c: Stored): (AccountKey & { upTo: number })[] {
     const own = super.candidates(c), cur = this.accountKey(c)
-    if (!cur) return own
+    if (!cur || c.rid === CENTRAL_RID) return own // 중앙은 정한 계정이 먼저다 (agentNextChats.ts)
     const kind: NextKind = cur.kind === 'claude' ? 'codex' : 'claude', leaving = !!c.giveBack || !!c.leaveCards && !!c.left?.length
     const listed = this.next_.list(), at = (a: AccountKey) => { const i = listed.findIndex((x) => keyOfAccount(x) === keyOfAccount(a)); return i < 0 ? listed.length : i }
     const before = c.handedFrom ? this.chats.get(c.handedFrom) : undefined, home = before && this.accountKey(before)
@@ -221,12 +221,13 @@ export abstract class HandChats extends NextChats {
       if (agent === 'codex') r.leaveCards = true
       // 적는 차례: 받는 대화 → 넘긴 대화 → 첫 말. 사이에 꺼지면 handing을 보고 되돌린다 (resumeRestarted)
       r.handing = { ...(from && { from }) }
-      this.write(r)
+      // 둘 다 저장되어야 넘긴 것이다: 하나만 저장된 채 꺼지면 일을 가진 대화가 없거나 둘이 된다
+      this.write(r, true)
       delete c.pending
       c.items = c.items.map((it) => { if (it.kind !== 'user' || !it.queued) return it; const { queued: _, ...rest } = it; return rest })
       c.state = 'idle'
       this.closeWait(c, 'done')
-      this.touch(c)
+      this.write(c, true); this.touch(c)
       delete r.handing
       const text = broke ? t(`${name}가 오류로 멈춰 이 일을 돌려줬습니다. 같은 작업 폴더에서 이어서 해 주세요.`, `${name} stopped with an error and handed this back. Please continue in the same work folder.`)
         : left ? t(`${name}가 허락이 필요한 일을 남겼습니다. 같은 작업 폴더에서 이어서 해 주세요.`, `${name} left steps that need approval. Please continue in the same work folder.`)
@@ -285,7 +286,7 @@ export abstract class HandChats extends NextChats {
       this.closeWait(o, 'stopped')
       this.pass(o, c)
       if (said) c.brought = said
-      this.write(c); this.touch(o)
+      this.write(c, true); this.write(o, true); this.touch(o)
       const note = `[From the app: ${who} continued this work in the same folder and has now handed it back to you. Files changed since your last turn. Run \`git status\` and \`git log origin/main..HEAD\` before you change anything.]${said ? `\n\nWhat the user said to ${who} meanwhile:\n${said}` : ''}`
       return super.send(id, m, `${note}\n\n[The user writes:]\n${prompt ?? promptOf(m.text, m.attach, { files: true })}`)
     } catch (e) { for (const f of undo) f(); for (const x of [c, ...olds]) this.write(x); this.touch(o); throw e }
