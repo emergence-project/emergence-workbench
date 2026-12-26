@@ -3,10 +3,9 @@
 // 창을 띄우는 쪽은 ChatOpenHost.tsx (여기서 불러오면 창 → 대화 → 링크로 서로 물린다)
 import { createContext, useContext } from 'react'
 import { api, type OutputRow } from './api'
-import { AGENT_PANEL_OPEN, agentPanelKey, openChatInSidebar } from './agentPanelOpen'
+import { openChatInSidebar, setPanelChat } from './agentPanelOpen'
 import type { GalleryPicture } from './PictureGallery'
 import { go, href, type Route } from './router'
-import { store } from './store'
 
 export type OpenFromChat = (p: GalleryPicture, el: HTMLElement) => void
 /** 대화 밖이면 null: 링크는 보통 링크처럼 간다 */
@@ -53,9 +52,8 @@ export function openInTab(chat: string, p: GalleryPicture, phone: boolean): void
   const { rid, output, path } = p
   if (!rid || !(output ?? path)) return
   const route: Route = output ? { page: 'output', rid, id: output } : { page: 'file', rid, path: path ?? '' }
-  store.set(agentPanelKey(rid), chat)
-  // 이미 떠 있는 사이드바는 알림으로 바꾼다. 화면을 옮긴 뒤에야 그 프로젝트의 사이드바를 열 수 있다
-  window.dispatchEvent(new CustomEvent(AGENT_PANEL_OPEN, { detail: { rid, id: chat } }))
+  // 화면을 옮긴 뒤에야 그 프로젝트의 사이드바를 열 수 있다
+  setPanelChat(rid, chat)
   go(route)
   if (!phone) window.setTimeout(() => { if (location.hash === href(route)) openChatInSidebar(rid, chat) }, 100)
 }

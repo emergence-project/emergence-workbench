@@ -221,7 +221,13 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-chip-pop img { max-width: 100%; max-height: 220px; object-fit: contain; align-self: flex-start; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .ac-chip-pop-path { color: var(--text-3); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .ac-chip-pop-text { color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
-.ac-chip-pop-bar { display: flex; align-items: center; gap: var(--sp-3); }
+/* 고른 글에 적은 말 (12/26): 고른 글은 한 줄로 옅게, 그 아래 적은 말. 보낸 뒤에도 첨부 이름 아래 글로 */
+.ac-tile.has-note .ac-tile-open { width: calc(1.5 * var(--attach-tile-w)); }
+.ac-tile.has-note .ac-tile-name { display: block; white-space: nowrap; text-overflow: ellipsis; color: var(--text-3); }
+.ac-tile-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); line-height: 1.35; color: var(--text); }
+.ac-chip-pop-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ac-attach-note { display: grid; justify-items: start; gap: var(--sp-1); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ac-chip-pop-bar {display: flex; align-items: center; gap: var(--sp-3); }
 .ac-chip-pop-bar .sp { flex: 1; }
 .ac-chip-x { display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: var(--r-xs); background: none; color: var(--text-3); cursor: pointer; }
 .ac-chip-x:hover { background: var(--bg-hover); color: var(--text); }

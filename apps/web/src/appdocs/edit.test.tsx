@@ -118,7 +118,7 @@ describe('연필 (C32 · C18 · C24)', () => {
     expect(html).toContain('편집 보기')
   })
   it('승인한 뒤 바뀐 칸이 있는 명세는 저장이 승인이 아니라고 알린다. 바뀐 칸이 없으면 승인으로 적는다고 알린다', () => {
-    const now = spec({ approval: '2026-12-01, 사용자' }), NO = '저장해도 승인되지 않습니다', YES = '내가 읽을 것 · 목표 · 완료 조건 · 하지 않을 것 · 건드릴 영역을 직접 고쳐 저장하면 승인한 것으로'
+    const now = spec({ approval: '2026-12-01, 사용자' }), NO = '저장해도 승인되지 않습니다', YES = '승인할 내용 · 목표 · 완료 조건 · 하지 않을 것 · 건드릴 영역을 직접 고쳐 저장하면 승인한 것으로'
     const at = (approvedText: string, how: 'edit' | 'words', checks: AppDocCheck[] = []) => {
       const list = listOf({ checks }, { ...TEXT, [SPEC]: now }); askEdit({ path: SPEC, how })
       return view(SPEC, { ...list, docs: list.docs.map((d) => (d.path === SPEC ? { ...d, spec: readSpecDoc(now, { file: SPEC, approvedText }) } : d)) }, { text: now })

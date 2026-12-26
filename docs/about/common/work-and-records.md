@@ -40,7 +40,7 @@ was: [project/work-and-records]
 - 「메모 · 할 일 · 질문」 화면은 이 프로젝트의 기록을 보이고, 오른쪽 기록 패널은 지금 연 것의 기록을 보입니다. 둘은 같은 기록 카드를 씁니다.
 - 메모 화면은 질문 · 할 일 · 메모 세 칸입니다. 칸 머리에는 수와 그 종류로 바로 적는 ＋가 있습니다. 한 칸에는 여덟 개까지 보이고 나머지는 「나머지 n개」로 폅니다. 할 일은 마감이 이른 것부터 놓습니다.
 - 머릿줄 맨 왼쪽에서 노트 하나를 고르면 세 칸은 그대로이고 그 노트의 기록만 보입니다. 목록에는 기록이 있는 노트만 있고, 내 차례가 있는 노트가 위입니다. 노트를 정하지 않고 남긴 기록은 「노트 없음」입니다. 노트를 고른 동안 새 기록도 그 노트에 남습니다.
-- 두 곳의 카드는 평소에 작은 카드이고, 누르면 그 자리에서 펼쳐집니다. 노트 이름은 카드 아랫줄의 링크 칩이고, 문서 안의 자리는 「12줄」 같은 링크입니다.
+- 두 곳의 카드는 평소에 작은 카드이고, 누르면 그 자리에서 펼쳐집니다. 줄을 바꿔 쓴 기록은 첫 줄이 제목처럼 굵고 나머지는 접힙니다(12/26). 노트 이름은 카드 아랫줄의 링크 칩이고, 문서 안의 자리는 「12줄」 같은 링크입니다.
 - 기록의 차례는 칸 안에서도 오른쪽 패널에서도 사용자가 답할 것 → 위에 고정한 것 → 나머지 → 접힌 「완료 n」입니다.
 - 메모 화면에서 사용자가 답할 것은 검토 대기 문서와 에이전트가 물은 질문 · 지시입니다. 검토 대기 문서는 목록 맨 위에 있습니다. 판단할 작업은 작업 목록에 있습니다.
 - 「내 차례 n」은 하위 줄마다 따로 셉니다. 「작업」은 내 차례인 작업을, 「메모 · 할 일 · 질문」은 에이전트가 물은 기록과 검토 대기 문서를 셉니다. 「기록」을 접으면 그 줄에 두 수의 합이 보입니다. 사이드바의 기록 · 수정 검토 수를 더하면 레일의 프로젝트 수입니다.
@@ -106,7 +106,7 @@ was: [project/work-and-records]
 - The "Memos · to-dos · questions" screen shows the records of this project. The right Records panel shows the records of what is open now. Both use the same record cards.
 - The memos screen has three columns: questions, to-dos and memos. Each column head has the count and a ＋ that starts a new record of that kind. A column shows up to eight cards, and "n more" unfolds the rest. To-dos with the earliest deadline come first.
 - Select one note at the far left of the head, and the three columns stay and show only that note's records. The list has only the notes that have records, with notes on the user's turn first. Records left without a note are under "No note". While a note is selected, new records go to that note too.
-- In both places a record is a small card, and pressing it opens it in place. The note is a link chip on the bottom row, and a spot inside a document is a link such as "line 12".
+- In both places a record is a small card, and pressing it opens it in place. A record with more than one line shows its first line in bold like a title and folds the rest (12/26). The note is a link chip on the bottom row, and a spot inside a document is a link such as "line 12".
 - The order of records is the same in each column and in the right panel: what the user must answer → pinned → the rest → the folded "Done n".
 - On the memos screen, what the user must answer is the documents awaiting review and the questions and instructions that agents asked. Documents awaiting review are at the top of the list. Tasks to decide are in the list of tasks.
 - "Your turn n" is counted per sub-line. "Tasks" counts the tasks on the user's turn. "Memos · to-dos · questions" counts the records agents asked the user about and the documents awaiting review. When "Records" is folded, its line shows the sum. Records + Edit review in the sidebar add up to the project's number on the rail.

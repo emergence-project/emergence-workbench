@@ -11,7 +11,7 @@ import { agentChatsApi, CENTRAL_RID, CLAUDE_START_MODEL, devicesApi, type ChatEf
 import { readOnlyText, serverSkew } from './DeviceList'
 import { ChatLine, NewChat, PanelChat, rank, useChatList } from './AgentChats'
 import { CENTRAL_PAGE, CentralLine, ChatListError } from './CentralChat'
-import { AGENT_PANEL_OPEN, agentPanelKey, ANYWHERE } from './agentPanelOpen'
+import { agentPanelKey, ANYWHERE, usePanelOpen, usePanelShows } from './agentPanelOpen'
 import { t } from './i18n'
 import { screenLine } from './screenView'
 import { Icon } from './icons'
@@ -32,14 +32,11 @@ const RECENT = 12
 export function GlobalAgentPanel({ onSaved }: { onSaved(m: string): void }) {
   const [open, setOpenState] = useState<string | null>(() => store.get<string | null>(KEY, null, str))
   const setOpen = (v: string | null) => { setOpenState(v); store.set(KEY, v) }
-  useEffect(() => {
-    const take = (e: Event) => { if (e instanceof CustomEvent && e.detail.rid === ANYWHERE) setOpenState(String(e.detail.id)) }
-    window.addEventListener(AGENT_PANEL_OPEN, take)
-    return () => window.removeEventListener(AGENT_PANEL_OPEN, take)
-  }, [])
+  usePanelOpen(ANYWHERE, setOpenState)
   const list = useChatList().data?.chats
   const central = list?.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)
   const current = open && (!list || list.some((c) => c.id === open)) ? open : null
+  usePanelShows(ANYWHERE, current)
   const wide = (id: string) => (
     <IconButton sm data-ui="넓게 보기" data-tip={t('에이전트 화면에서 넓게 보기', 'Open wide in the agent page')} aria-label={t('넓게 보기', 'Open wide')} onClick={() => go({ page: 'agent', id })}>{Icon.widen}</IconButton>
   )

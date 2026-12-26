@@ -276,7 +276,7 @@ export function promptOf(text: string, attach?: Attach[], o: { files?: boolean }
   // Claude Code 명령은 그대로 (붙인 것을 더하면 명령의 인자가 된다)
   if (CC_COMMAND.test(text.trim())) return text.trim()
   // 글 없이 첨부만 보낸 말 (12/24 피드백): 빈 글 대신 그렇다고 알린다
-  if (!text.trim()) text = '(The user sent only the attachments, with no message.)'
+  if (!text.trim()) text = attach?.some((a) => a.note) ? '(The user wrote no separate message. What the user says is in the notes on the attachments.)' : '(The user sent only the attachments, with no message.)'
   if (!attach?.length) return text
   const how: Record<Attach['kind'], string> = {
     note: 'note (read_note)', topic: 'topic (project_status / list_notes)', file: 'file (Read)', selection: 'selected text', paper: 'paper (library)', record: 'record (read_records)', connector: 'connector (MCP server; its tools are mcp__<name>__*, use them for this)',
@@ -284,7 +284,7 @@ export function promptOf(text: string, attach?: Attach[], o: { files?: boolean }
     screen: 'the screen the user is looking at (answer about it)', upload: 'file uploaded by the user (a copy for this conversation, read only)',
   }
   const quote = (s?: string) => (s ?? '').split('\n').map((l) => `  > ${l}`).join('\n')
-  const lineOf = (a: Attach) => a.kind === 'selection' || a.kind === 'terminal' ? `- ${how[a.kind]} from ${a.ref}:\n${quote(a.text)}`
+  const lineOf = (a: Attach) => a.kind === 'selection' || a.kind === 'terminal' ? `- ${how[a.kind]} from ${a.ref}:\n${quote(a.text)}${a.note ? `\n  the user says about this text: ${a.note.split('\n').join('\n    ')}` : ''}`
     : a.kind === 'element' ? elementLines(a, o.files)
     : a.kind === 'screen' ? `- ${how.screen}: ${a.text ?? a.label} (${a.ref})`
     : a.kind === 'upload' ? `- ${how.upload}: ${a.ref}`

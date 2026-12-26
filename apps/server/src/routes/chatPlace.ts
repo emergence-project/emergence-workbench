@@ -41,7 +41,7 @@ const PASS_HEADERS = ['content-type', 'x-rw-lang', 'accept']
  * 넘길 때는 그 표시가 떨어지므로(PASS_HEADERS) 서버는 화면의 요청으로 본다: 표시가 붙어 온 요청은 넘기지 않고 여기서 거절한다.
  * 카드의 길(…-card)은 이름으로 모두 막는다. 그런 라우트를 더하고 여기에 빠뜨리면 chatPlace.test.ts가 알린다 (12/26 피드백 14:05: 폴더 요청 카드 등 여덟 길이 빠져 있었다)
  */
-const SCREEN_ONLY = /^\/api\/(?:agent-chats\/(?:main|[^/]+\/(?:[a-z]+-card|turns|work-order|open-main|main-fresh))|agent-work\/specs\/take)$/
+const SCREEN_ONLY = /^\/api\/(?:agent-chats\/(?:main|[^/]+\/(?:[a-z]+-card|answer|turns|work-order|open-main|main-fresh))|agent-work\/specs\/take)$/
 /** 읽기지만 사용자의 화면에만 주는 길 (지난 대화의 글, routes/agentChatPast.ts). 맞은 라우트의 이름으로 본다 */
 const SCREEN_READ = ['/api/agent-chats/find', '/api/agent-chats/:id/older']
 
@@ -143,15 +143,17 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
   const gap = () => (ctx.serverContract === undefined ? null : contractGap(SHARED_CONTRACT, ctx.serverContract))
 
   app.addHook('preHandler', async (req: FastifyRequest, reply: FastifyReply) => {
-    if (!isChatPath(req.url)) return
+    // 라우터가 맞춘 라우트의 무늬로도 견준다 (라우터가 다르게 읽을 주소는 앞에서 oddPath가 거절한다, hostGuard.ts)
+    const pathOnly = req.url.split('?')[0] ?? '', route = req.routeOptions.url ?? pathOnly
     const read = req.method === 'GET' || req.method === 'HEAD'
-    if (req.headers['x-rw-agent'] !== undefined && (read ? SCREEN_READ.includes(req.routeOptions.url ?? '') : SCREEN_ONLY.test(req.url.split('?')[0] ?? ''))) return reply.status(403).send({ error: t('사용자가 화면에서 직접 누르는 일입니다. 에이전트 도구로는 하지 못합니다', 'Only the user does this, on the screen. An agent tool cannot') })
+    const hits = (re: RegExp) => re.test(route) || re.test(pathOnly)
+    if (!isChatPath(route) && !isChatPath(pathOnly)) return
+    if (req.headers['x-rw-agent'] !== undefined && (read ? SCREEN_READ.includes(route) : hits(SCREEN_ONLY))) return reply.status(403).send({ error: t('사용자가 화면에서 직접 누르는 일입니다. 에이전트 도구로는 하지 못합니다', 'Only the user does this, on the screen. An agent tool cannot') })
     // 서버에 온 요청(다른 컴퓨터가 넘긴 것)은 다시 넘기지 않는다
     if (req.headers[DEVICE_KEY_HEADER] !== undefined) return
     const cfg = remote()
     if (!cfg) return
     const local = locals.get(app)
-    const pathOnly = req.url.split('?')[0] ?? ''
     // 이 컴퓨터의 대화는 이 컴퓨터에서
     const id = chatIdOf(pathOnly)
     if (id && local?.has(id)) return
@@ -168,7 +170,7 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     if (req.method === 'POST' && pathOnly === '/api/agent-chats' && req.body && typeof req.body === 'object' && 'here' in req.body && req.body.here === true) return
     // 올리는 파일(12/26)은 그 대화가 도는 컴퓨터로: 이 컴퓨터의 대화이거나 「이 맥」을 고른 새 대화면 여기서 받는다
     if (pathOnly === '/api/agent-chats/files') { const q = new URL(req.url, 'http://x').searchParams; if (q.get('here') === '1' || local?.has(q.get('chat') ?? '')) return }
-    if ((ACCOUNT_CARD.test(pathOnly) || (PICKS.test(pathOnly) && picks(req.body))) && !fromScreen(req)) return reply.status(403).send({ error: t('대화의 계정은 사용자가 화면에서만 고릅니다', 'Only you can pick the account of a conversation, on the screen') })
+    if ((hits(ACCOUNT_CARD) || (hits(PICKS) && picks(req.body))) && !fromScreen(req)) return reply.status(403).send({ error: t('대화의 계정은 사용자가 화면에서만 고릅니다', 'Only you can pick the account of a conversation, on the screen') })
     // 버전이 달라 읽기만: 고치는 요청은 서버에 보내지 않고 어느 쪽을 업데이트할지 알린다
     const g = req.method === 'GET' || req.method === 'HEAD' ? null : gap()
     if (g) return reply.status(409).send({ error: readOnlyNote(g, 'here', cfg.label ?? cfg.machine) })

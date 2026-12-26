@@ -28,7 +28,7 @@ import { Overwritten } from './AgentOverwritten'
 import { Changes } from './AgentChanges'
 import { openRecordComposer } from './RecordContext'
 import { useRecords } from './projectQueries'
-import { AGENT_PANEL_OPEN, agentPanelKey } from './agentPanelOpen'
+import { agentPanelKey, NEW_CHAT_PICK, usePanelOpen, usePanelShows } from './agentPanelOpen'
 import { ForeignBar } from './AgentForeign'
 import { PermTable } from './AgentPermTable'
 import { AppFixHint, ProjectPick, RecentChats, rememberOtherApps } from './AgentProjectPick'
@@ -221,7 +221,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
         {!!chat.draft && <li className="ac-text ac-draft" data-ui="쓰는 중인 글"><MemoText text={chat.draft} /></li>}
         {!!chat.tasks && chat.state !== 'running' && <li className="ac-note muted" data-ui="뒤에서 도는 명령" aria-live="polite"><StatusDot s="in-progress" name={t(`백그라운드 명령 ${chat.tasks}개가 도는 중 · 끝나면 이어서 합니다`, `${chat.tasks} background command${chat.tasks > 1 ? 's' : ''} running · continues when done`)} label /></li>}
         {canResume && <li className="ac-note"><Button sm data-ui="이어 하기" onClick={() => void resume()}>{t('이어 하기', 'Continue')}</Button><span className="muted ac-hint">{t('같은 대화에서 멈춘 곳부터', 'From where it stopped, in the same conversation')}</span></li>}
-      </ol><ChatQuoteMenu list={listRef} onQuote={(a) => setFill({ attach: [a], n: Date.now() })} onClaim={keepClaim} />
+      </ol><ChatQuoteMenu list={listRef} chat={chat} onQuote={(a) => setFill({ attach: [a], n: Date.now() })} onClaim={keepClaim} />
       {chat.machine ? <>{working}<ForeignBar chat={chat} /></> : chat.rid === CENTRAL_RID && chat.archived ? <OldCentralBar /> : chat.oldMain ? <OldCentralBar main={chat} /> : <div className="ac-compose">
         {behind && <Button sm className="ac-latest" data-ui="최신으로" onClick={toEnd}>{Icon.down}{t('최신으로', 'Latest')}</Button>}
         {showTodos && <TodoBar todos={todosNow(chat)} />}
@@ -250,8 +250,8 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   const [pick, setPick] = useState(() => store.get<string>('rw-agent-project', ''))
   useEffect(() => {
     const on = (e: Event) => setPick((e as CustomEvent<string>).detail)
-    window.addEventListener(PICK_EVENT, on)
-    return () => window.removeEventListener(PICK_EVENT, on)
+    window.addEventListener(NEW_CHAT_PICK, on)
+    return () => window.removeEventListener(NEW_CHAT_PICK, on)
   }, [])
   const rid = fixed ?? (projects?.some((p) => p.id === pick) || (appOk && pick === APP_RID) ? pick : projects?.[0]?.id ?? '')
   const app = rid === APP_RID
@@ -384,14 +384,6 @@ export function AgentPage({ id, onSaved, side }: { id?: string; onSaved(m: strin
   )
 }
 
-/** 새 대화를 이 프로젝트(또는 워크벤치)에서 연다: 새 대화 화면이 이미 열려 있어도 고른 것을 바꾼다 */
-const PICK_EVENT = 'rw-agent-pick'
-export function newChatIn(rid: string): void {
-  store.set('rw-agent-project', rid)
-  window.dispatchEvent(new CustomEvent(PICK_EVENT, { detail: rid }))
-  go({ page: 'agent' })
-}
-
 // ---------- 오른쪽 사이드바의 에이전트 탭 패널 ----------
 
 /** 지금 프로젝트의 대화. 머리줄(11/28): 대화가 열린 곳의 표시(12/1) · 「에이전트 대화」와 나란히 · 넓게 보기, 대화를 열면 맨 왼쪽에 목록으로 가는 뒤로(12/26). 연 대화는 그 아래 둘째 줄(제목, 묶음과 상태 · 시각)에 보이고 프로젝트마다 기억한다 */
@@ -413,15 +405,12 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
   const [open, setOpenState] = useState<string | null>(() => (start ? start.chat : store.get<string | null>(key, null, str)))
   const setOpen = (v: string | null) => { setOpenState(v); if (!start) store.set(key, v) }
   // 기록 · 수정 검토의 「대화 보기」가 이 패널에서 대화를 연다 (agentPanelOpen.ts)
-  useEffect(() => {
-    const take = (e: Event) => { const d = (e as CustomEvent<{ rid: string; id: string }>).detail; if (d.rid === rid) setOpenState(d.id) }
-    window.addEventListener(AGENT_PANEL_OPEN, take)
-    return () => window.removeEventListener(AGENT_PANEL_OPEN, take)
-  }, [rid])
+  usePanelOpen(rid, setOpenState)
   // 이 프로젝트를 함께 보는 대화(scope.also)도 목록에 (명세 59): 그런 줄에는 「함께 봄」
   const list = useChatList(rid, true).data?.chats, centralRow = useChatList().data?.chats.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)
   const known = open && (list?.some((c) => c.id === open) || open === centralRow?.id)
   const current = open && (known || !list) ? open : null
+  usePanelShows(rid, current)
   const auto: Attach | undefined = note && !(start?.knows && current === start.chat) ? docAttach(note) : undefined
   const sorted = [...(list ?? [])].filter((c) => !c.archived || c.id === current).sort((a, b) => rank(a) - rank(b) || b.updated.localeCompare(a.updated))
   // 보관한 대화는 목록 아래 접은 묶음에서 열고 되살린다 (명세 59)

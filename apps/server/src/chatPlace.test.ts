@@ -118,6 +118,16 @@ describe('대화를 서버에서', () => {
       await app.inject({ method: 'POST', url: `/api/agent-chats/s1/${p}`, payload: { card: 'c1', answer: 'changed' } })
       expect(calls.at(-1)!.url).toBe(`https://studio.example.ts.net/api/agent-chats/s1/${p}`)
     }
+    // 대화 카드의 답은 화면의 누름만 받는다. 중앙이 하위 대화의 카드에 답하는 길은 따로 있다
+    for (const answer of ['allow', 'always', 'deny']) {
+      const before = calls.length, post = (url: string, headers: Record<string, string>) => app.inject({ method: 'POST', url, payload: { ask: 'a1', answer }, headers })
+      for (const id of ['s1', 'here1']) expect((await post(`/api/agent-chats/${id}/answer`, { 'x-rw-agent': 'claude-code' })).statusCode).toBe(403)
+      expect(calls).toHaveLength(before)
+      await post('/api/agent-chats/s1/answer', {})
+      expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1/answer')
+      await post('/api/agent-central/answer', { 'x-rw-agent': 'claude-code' })
+      expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-central/answer')
+    }
     // 돈이 드는 계정 카드의 답 (명세 140): 화면의 표시가 있는 요청만 넘긴다. 표시 없는 요청도 여기서 멈춘다
     const q = calls.length, screen = { 'x-rw-screen': '1' }, card = (headers: Record<string, string>) => app.inject({ method: 'POST', url: '/api/agent-chats/s1/account-card', payload: { card: 'c1', answer: 'switch' }, headers })
     for (const h of [{}, { 'x-rw-agent': 'claude-code' }, { ...screen, 'x-rw-agent': 'claude-code' }] as Record<string, string>[]) expect((await card(h)).statusCode).toBe(403)
@@ -152,6 +162,12 @@ describe('대화를 서버에서', () => {
     // 화면의 누름은 전처럼 모두 넘긴다
     for (const g of guarded) await app.inject({ ...g, ...(g.method !== 'GET' && { payload: {} }), headers: { 'x-rw-screen': '1' } })
     expect(calls).toEqual(guarded.map((g) => g.url))
+    // 주소를 어떻게 적든 넘기지 않는다 (다르게 적은 주소는 oddPath가 400으로 거절한다)
+    const spell = (u: string) => [u.replace(/.$/, (c) => `%${c.charCodeAt(0).toString(16)}`), u.replace('/api/a', '/api/%61'), `${u}?x=1`, `${u}#x`]
+    for (const g of [...guarded, { method: 'POST' as const, url: '/api/agent-chats/s1/answer' }]) for (const url of spell(g.url)) {
+      expect((await app.inject({ method: g.method, url, payload: {}, headers: { 'x-rw-agent': 'claude-code' } })).statusCode, url).toBe(url.includes('%') ? 400 : 403)
+      expect(calls).toHaveLength(guarded.length)
+    }
     // 읽기는 막지 않는다 (같은 주소의 GET: 주 대화 새로 시작의 요약 초안)
     await app.inject({ method: 'GET', url: '/api/agent-chats/s1/main-fresh', headers: { 'x-rw-agent': 'claude-code' } })
     expect(calls.at(-1)).toBe('/api/agent-chats/s1/main-fresh')
