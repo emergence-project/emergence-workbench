@@ -20,6 +20,16 @@ export function useFeedbackChat(e: FeedbackItem) {
 }
 
 /**
+ * 맡은 대화가 아직 마치지 않아 「이대로 진행」을 누르지 못하는 까닭 (12/26 피드백 21:49). 마쳤거나 대화가 없으면 undefined.
+ * 그동안 누른 진행은 대화가 마친 뒤에야 닿고, 그 사이 보고서가 새 판이 될 수 있다. 대화에 말하는 것은 막지 않는다
+ */
+export function goHold(state: ChatRow['state'] | undefined): string | undefined {
+  if (!state || !isLive(state)) return undefined
+  return state === 'waiting' ? t('에이전트가 대화에서 답을 기다립니다. 먼저 대화에서 답해 주세요.', 'The agent is waiting for your answer in the conversation. Answer there first.')
+    : t('에이전트가 일하는 중입니다. 마치면 진행할 수 있습니다.', 'The agent is working. You can go ahead when it finishes.')
+}
+
+/**
  * 자동 처리를 켠 항목은 의견을 보내는 대신 맡은 대화와 이야기한다 (12/23 피드백 「자동 처리면 대화, 아니면 의견 보내기」): 종류 고르기가 없다.
  * 확인 전인 중앙 대화의 글은 빼고: 그 확인(진행 · 논의 · 중단)은 사용자가 화면에서만 한다 (규약 6절 0)
  */

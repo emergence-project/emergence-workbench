@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { api, type FeedbackItem, type FeedbackPickableKind } from './api'
 import { askConfirm } from './askText'
 import { isLive } from './AgentChats'
-import { AgentLine, useFeedbackAuto } from './FeedbackAgentLine'
+import { AgentLine, goHold, useFeedbackAuto, useFeedbackChat } from './FeedbackAgentLine'
 import { ClaimLine, Compose, JudgeButton } from './FeedbackAnswer'
 import { OwnTalk, TalkChatHead, useFeedbackTalkChat } from './FeedbackChat'
 import { FeedbackTalk, FIELD_NAME, handlingName, InApp, whenOf } from './FeedbackConversation'
@@ -96,12 +96,14 @@ const talkHint = (row: RowState): string => ({
 
 /** 행동 줄: 왼쪽 안내, 오른쪽 의견 보내기(아래 입력란으로) + 주 버튼. 자동 처리를 켰으면(talks) 말은 아래 대화에서 하므로 의견 보내기를 쓸 수 없다 */
 function Foot({ e, row, onReply, stale, talks }: { e: FeedbackItem; row: RowState; onReply(): void; stale?: boolean; talks: boolean }) {
+  const verdict = primaryOf(row, talks)
+  const hold = goHold(useFeedbackChat(e).chat?.state)
   return (
     <div className="fbp-foot">
-      <span className="muted fbp-foot-hint">{talks ? talkHint(row) : footHint(row)}</span>
+      <span className="muted fbp-foot-hint">{(verdict === '진행' && hold) || (talks ? talkHint(row) : footHint(row))}</span>
       <span className="sp" />
       <Button type="button" data-ui="의견 남기기" disabled={talks} title={talks ? t('자동 처리를 켜서 아래 대화에 바로 말합니다', 'Auto handling is on: talk in the conversation below') : undefined} onClick={onReply}>{t('의견 보내기', 'Send a reply')}</Button>
-      <JudgeButton e={e} verdict={primaryOf(row, talks)} stale={stale} />
+      <JudgeButton e={e} verdict={verdict} stale={stale} hold={hold} />
     </div>
   )
 }

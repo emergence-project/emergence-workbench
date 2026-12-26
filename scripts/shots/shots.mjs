@@ -485,6 +485,22 @@ try {
       if (central) await seedWork('api/agent-central/work', name)
       for (let i = 0; debate && i < 80; i++) { const c = (await (await fetch(`${base}api/agent-chats/${debate}`)).json()).chat; if (c.state === 'idle') break; await new Promise((r) => setTimeout(r, 100)) }
     }
+    if (name === 'feedback-working') {
+      // 맡은 대화가 일하는 중 (12/26): 자동 처리를 켠 앱에서 끝난 대화 하나가 그 항목을 맡아 일하는 것처럼 설정 · 목록 · 대화 응답만 바꾼다
+      await page.goto('about:blank')
+      const res = done ? null : await fetch(`${base}api/agent-chats`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-lang': options.lang }, body: JSON.stringify({ rid, text: options.lang === 'en' ? 'Draw the card' : '카드 시안을 그려 줘', scope: { kind: 'project' }, mode: 'edit' }) })
+      const id = res ? (res.ok ? (await res.json()).chat.id : '') : done
+      if (!id) problems.push(`${name}: 예제 대화를 만들지 못함`)
+      const works = (c) => (c.id === id ? { ...c, feedback: '2026-10-04 14:30 홈 › 프로젝트 카드', state: 'running' } : c)
+      await page.route(/\/api\/(settings\/agents|agent-chats)(\?|\/|$)/, async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        if (new URL(route.request().url()).pathname.endsWith('/settings/agents')) return route.fulfill({ response: res, json: { ...body, feedback: 'instant' } })
+        if (body?.chats) return route.fulfill({ response: res, json: { ...body, chats: body.chats.map(works) } })
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: works(body.chat) } : body })
+      })
+    }
     if (name === 'feedback-agent') {
       // 피드백 맡기기 (2단계 나): 수정 요청이 온 항목을 앱 고치기 대화에 맡기고, 앱 MCP가 하듯 PR 올리기와 처리 기록(feedback_answer)을 부른다
       await page.goto('about:blank')
@@ -1084,6 +1100,7 @@ try {
     // 맡길 에이전트 (12/14): 위 계정 표 · API 키가 다 그려진 뒤 절 머리부터 (먼저 내리면 위가 늘어나 밀려났다)
     if (name === 'settings-acp-agents') await page.locator('[data-ui="맡길 에이전트 줄"]').first().waitFor({ timeout: 10_000 }).then(() => page.waitForTimeout(1500)).then(() => page.locator('[data-ui="맡길 에이전트"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' }))).catch(() => problems.push(`${name}: 맡길 에이전트까지 내리지 못함`))
     if (name === 'feedback-partly-done') await page.locator('[data-ui="통과한 조건 승인"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 통과한 조건 승인까지 내리지 못함`))
+    if (name === 'feedback-working') await page.locator('.fbp-foot [data-ui="이대로 진행"]:disabled').evaluate((el) => el.scrollIntoView({ block: 'center' }), undefined, { timeout: 10_000 }).catch(() => problems.push(`${name}: 막힌 이대로 진행까지 내리지 못함`))
     if (name === 'review-talk') await page.locator('[data-ui="바뀐 곳"]').filter({ has: page.locator('[data-ui="고친 이유"]') }).first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 대화까지 내리지 못함`))
     // 이식 안내서 (11/19) · 설정 › 에이전트 › 계정 › 질문 답변용 키 (11/20, 12/1 옮김) · 계정 › 에이전트 계정 줄 (12/1): 화면 아래쪽에 있어 그 부위가 화면 가운데 오게 내린다
     // 검토 카드 (agent-review) · 질문에 답할 AI (settings-ai-pick): 앞 화면과 주소가 같아, 그 부위가 가운데 오게 내려야 제 상태가 찍힌다
