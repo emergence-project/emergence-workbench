@@ -6,9 +6,9 @@
 .ac-ask-dock > .ac-infocard > .kcard-body > * { flex: none; }
 .ac-ask-dock > .ac-infocard > .kcard-body > .ac-well { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 /* 「변경 전 | 변경 후」 (ChangeBox.tsx): 고르는 줄은 상자를 내려도 위에 남고, 두 쪽은 같은 칸에 겹쳐 높이가 그대로다 */
-.ac-change-head { position: sticky; top: calc(-1 * var(--sp-2)); z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: calc(-1 * var(--sp-2)); padding: var(--sp-2) 0; background: var(--bg); }
-.ac-change-head > .ac-well-label { min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.ac-change-head > .segmented { flex: none; }
+.ac-well > .ac-change-head { position: sticky; top: calc(-1 * var(--sp-2)); z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: calc(-1 * var(--sp-2)); padding: var(--sp-2) 0; background: var(--bg); }
+.ac-well > .ac-change-head > .ac-well-label { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.ac-well > .ac-change-head > .segmented { flex: none; }
 .ac-change { display: grid; }
 .ac-change > * { grid-area: 1 / 1; min-width: 0; }
 .ac-change > .off { visibility: hidden; }

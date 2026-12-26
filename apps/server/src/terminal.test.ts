@@ -106,6 +106,15 @@ describe('터미널 API', () => {
     expect((await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { terminalRead: 'off' } })).json().terminalRead).toBe('off')
     expect((await app.inject({ url: `/api/agent-chats/${chat}/terminal-read`, headers: host })).json()).toMatchObject({ ok: false, reason: expect.stringMatching(/설정|Settings/) })
     expect((await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { terminalRead: 'on' } })).json().terminalRead).toBeUndefined()
+    // 환경마다 (명세 138): 다른 환경을 끈 것은 이 대화에 듣지 않고, 이 환경을 끄면 에이전트의 종류와 상관없이 읽지 못한다
+    const setOff = (terminalOff: Record<string, boolean>, headers = {}) => app.inject({ method: 'PUT', url: '/api/settings/agents', headers, payload: { terminalOff } })
+    const reads = async () => (await app.inject({ url: `/api/agent-chats/${chat}/terminal-read`, headers: host })).json().ok
+    expect((await setOff({ central: true })).json()).toMatchObject({ terminalOff: ['central'], terminalRead: 'off' })
+    expect(await reads()).toBe(true)
+    expect((await setOff({ project: true })).json().terminalOff).toEqual(['central', 'project'])
+    expect(await reads()).toBe(false)
+    expect((await setOff({ project: false }, { 'x-rw-agent': 'claude' })).statusCode).toBe(403)
+    expect(await reads()).toBe(false)
     // 예제 실행기가 차례를 마칠 때까지 기다린다 (시험이 끝난 뒤 대화 파일을 쓰지 않게)
     await expect.poll(async () => (await app.inject({ url: `/api/agent-chats/${chat}` })).json().chat.state, { timeout: 10_000 }).not.toMatch(/running|queued/)
     ws.close()

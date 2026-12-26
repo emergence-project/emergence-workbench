@@ -48,8 +48,8 @@ export function writeCommonRules(before: string, body: string, today: string): s
   return `---\n${doc.toString({ lineWidth: 0 })}---\n\n${clean}\n`
 }
 
-export function registerCommonRules(app: FastifyInstance, ctx: RouteContext): void {
-  const { registry, opts } = ctx
+/** 공통 규칙을 읽고 저장하는 길: 설정 화면과, 중앙의 지침 제안 카드를 사용자가 승인했을 때(agentCentral.ts)가 함께 쓴다 */
+export function commonRulesStore({ registry, opts }: Pick<RouteContext, 'registry' | 'opts'>): { view(): Promise<C.CommonRulesView>; save(body: string, baseHash: string): Promise<C.CommonRulesSaved> } {
   const where = () => {
     const abs = commonRulesPath(registry.configDir)
     if (!abs) throw new WorkbenchError(404, t('공통 규칙을 둘 설정 폴더가 없습니다', 'There is no settings folder for the common rules'))
@@ -66,9 +66,7 @@ export function registerCommonRules(app: FastifyInstance, ctx: RouteContext): vo
     return { file: homeShort(w.abs), exists: !!text, hash: hashOf(text), unpublished, ...readCommonRules(text) }
   }
 
-  app.get('/api/settings/common-rules', replies(C.CommonRulesView), async (): Promise<C.CommonRulesView> => view())
-  app.put('/api/settings/common-rules', replies(C.CommonRulesSaved), async (req): Promise<C.CommonRulesSaved> => {
-    const { body, baseHash } = parseBody(C.CommonRulesBody, req.body)
+  const save = async (body: string, baseHash: string): Promise<C.CommonRulesSaved> => {
     if (!body.trim()) throw new WorkbenchError(400, t('빈 규칙은 저장하지 않습니다', 'Empty rules are not saved'))
     const w = where()
     // 다른 맥이나 에이전트가 올린 것을 먼저 받는다. 받지 못해도 쓰기는 하고, 올리기가 GitHub와 부딪히면 멈춘다
@@ -89,5 +87,15 @@ export function registerCommonRules(app: FastifyInstance, ctx: RouteContext): vo
       }
     }
     return { view: await view(), published }
+  }
+  return { view, save }
+}
+
+export function registerCommonRules(app: FastifyInstance, ctx: RouteContext): void {
+  const store = commonRulesStore(ctx)
+  app.get('/api/settings/common-rules', replies(C.CommonRulesView), async (): Promise<C.CommonRulesView> => store.view())
+  app.put('/api/settings/common-rules', replies(C.CommonRulesSaved), async (req): Promise<C.CommonRulesSaved> => {
+    const { body, baseHash } = parseBody(C.CommonRulesBody, req.body)
+    return store.save(body, baseHash)
   })
 }

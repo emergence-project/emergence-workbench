@@ -19,6 +19,9 @@ export const feedbackCalls = {
   /** 처리한 피드백 승인·반려(verdict: null이면 지움) */
   reviewFeedback: (key: string, verdict: FeedbackVerdict | null, note?: string) =>
     req('/api/feedback/review', send('PUT', { key, verdict, ...(note && { note }) } satisfies FeedbackReviewBody)).then((r) => json<FeedbackReviewed>(r)).then((r) => { feedbackChanged(); return r }),
+  /** 일부 반영에서 통과한 완료 조건만 승인하기 (12/26): 항목은 닫히지 않고 남은 조건이 남는다 */
+  approveFeedbackPart: (key: string) =>
+    req('/api/feedback/review', send('PUT', { key, verdict: '승인', part: true } satisfies FeedbackReviewBody)).then((r) => json<FeedbackReviewed>(r)).then((r) => { feedbackChanged(); return r }),
   /** 코멘트 남기기 (처리는 그대로) */
   commentFeedback: (key: string, note: string) =>
     req('/api/feedback/comment', send('POST', { key, note } satisfies FeedbackCommentBody)).then((r) => json<FeedbackCommented>(r)).then((r) => { feedbackChanged(); return r }),

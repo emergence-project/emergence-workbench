@@ -2,15 +2,18 @@
 // 사이드바 「대화 목록」 줄(작업물 줄 아래)로 연다. 머리줄은 목록 페이지 부품(PageHead): 왼쪽 「에이전트 대화 n」, 오른쪽 필터(대상) · 묶기와 정렬 · 보관함 · 여럿 고르기.
 // 보관함 버튼을 켜면 같은 자리에 「보관함 n」. 고르면 머리줄이 「n개 선택」과 보관(진행 중) 또는 복원 · 지우기(보관함)로 바뀐다 (작업물 쪽과 같은 고르기).
 // 예전(10/28–12/15)에는 사이드바 안에서 고르고(⋯ 「여러 개 보관」), 보관함도 사이드바 맨 아래 아이콘으로 열었다
-import { Fragment, useEffect, useState } from 'react'
-import { CENTRAL_RID, type ChatRow } from './api'
+import { Fragment, useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { agentChatsApi, CENTRAL_RID, type ChatRow } from './api'
 import { ChatLine, useBulkChats, useChatList, useProjects } from './AgentChats'
 import { GroupPick } from './AgentGroupPick'
 import { ALL, ARCHIVE_KEY, CHATS_PAGE, STATE_GROUP, STATES, stateOf, targetName, useChatTarget } from './agentChatGroups'
 import { plural, t } from './i18n'
 import { Icon } from './icons'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
+import { FindBox } from './parts/FindBox'
 import { PageHead } from './parts/PageHead'
+import { qk } from './queries'
 import { EmptyBox } from './parts/Empty'
 import { IconButton, TextButton } from './parts/Button'
 import { go } from './router'
@@ -53,6 +56,12 @@ export const AgentChatsPage = () => <main className="stage full acp" data-ui="�
 /** 프로젝트의 「에이전트 › 대화 목록」 (명세 114): 이 프로젝트의 대화만. 대화는 오른쪽 에이전트 칸에 열고, 맡은 작업이 있으면 그 상태와 「작업 열기」를 단다 */
 export const ProjectChatsPage = ({ rid }: { rid: string }) => <div className="ws-doc acp" data-ui="프로젝트 대화 목록"><ChatsPane rid={rid} /></div>
 
+/** 글자를 치는 동안은 묻지 않는다: 0.25초 멈추면 찾고, 그 앞에 다음 글자가 오면 그만둔다 */
+const typed = (signal: AbortSignal) => new Promise<void>((ok, no) => {
+  const timer = setTimeout(ok, 250)
+  signal.addEventListener('abort', () => { clearTimeout(timer); no(new DOMException('Superseded', 'AbortError')) }, { once: true })
+})
+
 function ChatsPane({ rid }: { rid?: string }) {
   const listQuery = useChatList(rid, !!rid)
   const listed = listQuery.data
@@ -92,7 +101,15 @@ function ChatsPane({ rid }: { rid?: string }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [picking])
 
-  const shown = [...list.filter((c) => c.archived === archive && inTarget(c)), ...(archive && at === ALL ? oldCentrals : [])]
+  // 찾기: 이름과 글을 함께, 보관함까지. 찾는 동안은 묶기 대신 「대화」 · 「보관함」 둘로 보인다
+  const [find, setFind] = useState(''), term = useDeferredValue(find.trim()), finding = term !== ''
+  const said = useQuery({ queryKey: qk.agentChatFind(term), queryFn: async ({ signal }) => { await typed(signal); return agentChatsApi.find(term.slice(0, 200), signal) }, enabled: finding, retry: false, staleTime: 30_000, placeholderData: keepPreviousData })
+  const hits = useMemo(() => new Map(said.data?.map((h) => [h.id, h.text])), [said.data])
+  const hitOf = (id: string) => finding ? hits.get(id) : undefined
+  const named = (c: ChatRow) => c.title.toLowerCase().includes(term.toLowerCase())
+  const found = (c: ChatRow) => named(c) || !!hitOf(c.id)
+  const shown = finding ? [...list, ...(at === ALL ? oldCentrals : [])].filter((c) => inTarget(c) && found(c))
+    : [...list.filter((c) => c.archived === archive && inTarget(c)), ...(archive && at === ALL ? oldCentrals : [])]
   const liveN = list.filter((c) => !c.archived && inTarget(c)).length
   const archivedN = list.filter((c) => c.archived && inTarget(c)).length + (at === ALL ? oldCentrals.length : 0)
 
@@ -106,11 +123,12 @@ function ChatsPane({ rid }: { rid?: string }) {
     on: picked.includes(c.id), disabled: cannot(c),
     toggle: () => setPicked(picked.includes(c.id) ? picked.filter((x) => x !== c.id) : [...picked, c.id]),
   } : undefined
-  const line = (c: ChatRow) => <ChatLine key={c.id} c={c} on={false} actions pick={pickOf(c)} withRid={rid} task={taskOf(c.id)} onOpen={() => (rid ? openChatInSidebar(rid, c.id) : go({ page: 'agent', id: c.id }))} />
+  const line = (c: ChatRow) => <ChatLine key={c.id} c={c} on={false} actions pick={pickOf(c)} withRid={rid} task={taskOf(c.id)} hit={named(c) ? undefined : hitOf(c.id)} onOpen={() => (rid ? openChatInSidebar(rid, c.id) : go({ page: 'agent', id: c.id }))} />
 
   // 묶기 · 정렬
   const order = (a: ChatRow, b: ChatRow) => (sort === 'name' ? a.title.localeCompare(b.title) : b.updated.localeCompare(a.updated))
   const groups: Group[] = ((): Group[] => {
+    if (finding) return [['find:live', t('대화', 'Conversations'), shown.filter((c) => !c.archived)], ['find:archive', t('보관함', 'Archive'), shown.filter((c) => c.archived)]]
     if (by === 'time') {
       const now = Date.now()
       const age = (c: ChatRow) => now - Date.parse(c.updated)
@@ -148,7 +166,7 @@ function ChatsPane({ rid }: { rid?: string }) {
 
   // 정리해도 될 것 (보관함만): 마지막 활동이 30일 넘은 대화. 진행 중은 앱이 7일 지난 종료 대화를 스스로 보관하므로 두지 않는다
   const monthAgo = new Date(Date.now() - 30 * DAY).toISOString()
-  const stale = archive ? pickable.filter((c) => c.updated < monthAgo).map((c) => c.id) : []
+  const stale = archive && !finding ? pickable.filter((c) => c.updated < monthAgo).map((c) => c.id) : []
   const pickedRows = picked ? shown.filter((c) => picked.includes(c.id)) : []
 
   const targetItems: MoreItem[] = targets.map((r, i) => ({ label: targetName(r, projects), radio: { group: 'target', ui: '대상 메뉴' }, checked: r === at, divider: i === 1,
@@ -161,8 +179,8 @@ function ChatsPane({ rid }: { rid?: string }) {
 
   return (
       <section className="pane">
-        <PageHead ui="대화 목록 머리줄" titleClass="acp-title" title={picked ? t(`${picked.length}개 선택`, `${picked.length} selected`)
-          : <>{archive ? t('보관함', 'Archive') : t('에이전트 대화', 'Agent conversations')} <span className="acp-n">{archive ? archivedN : liveN}</span></>}>
+        <PageHead find={!picked && <FindBox value={find} placeholder={t('대화 찾기', 'Find a conversation')} aria-label={t('대화 찾기', 'Find a conversation')} data-ui="대화 찾기" onChange={(e) => setFind(e.target.value)} />} ui="대화 목록 머리줄" titleClass="acp-title" title={picked ? t(`${picked.length}개 선택`, `${picked.length} selected`)
+          : <>{finding ? t('찾은 대화', 'Found') : archive ? t('보관함', 'Archive') : t('에이전트 대화', 'Agent conversations')} <span className="acp-n">{finding ? shown.length : archive ? archivedN : liveN}</span></>}>
           {picked ? <>
             {archive ? <>
               <IconButton sm data-ui="선택 복원" data-tip={t('복원', 'Restore')} aria-label={t('복원', 'Restore')} disabled={!picked.length || bulk.busy} onClick={() => void bulk.restore(picked).then(stopPicking)}>{Icon.revert}</IconButton>
@@ -173,7 +191,7 @@ function ChatsPane({ rid }: { rid?: string }) {
             {!rid && <MoreMenu small icon={Icon.filter} tip={t('필터 — 대상', 'Filter: place')} ui="대화 필터" on={at !== ALL} items={targetItems} />}
             <MoreMenu small icon={Icon.sort} tip={rid ? t('정렬', 'Sort') : t('묶기 · 정렬', 'Group and sort')} ui="대화 정렬" title={rid ? undefined : t('묶기', 'Group')} items={sortItems} />
             <IconButton sm on={archive} data-ui="보관함 아이콘" aria-pressed={archive} data-tip={archive ? t('보관함 닫기', 'Close archive') : t(`보관함 ${archivedN}`, `Archive ${archivedN}`)} aria-label={archive ? t('보관함 닫기', 'Close archive') : t('보관함 열기', 'Open archive')} onClick={() => setArchive(!archive)}>{Icon.archive}</IconButton>
-            <IconButton sm className="tip-end" data-ui="대화 여러 개 고르기" data-tip={t('여럿 고르기', 'Select several')} aria-label={t('여럿 고르기', 'Select several')} disabled={!pickable.length} onClick={() => setPicked([])}>{Icon.pick}</IconButton>
+            <IconButton sm className="tip-end" data-ui="대화 여러 개 고르기" data-tip={t('여럿 고르기', 'Select several')} aria-label={t('여럿 고르기', 'Select several')} disabled={!pickable.length || finding} onClick={() => setPicked([])}>{Icon.pick}</IconButton>
           </>}
         </PageHead>
         <div className="acp-body">
@@ -181,10 +199,11 @@ function ChatsPane({ rid }: { rid?: string }) {
             {t(`정리해도 될 것 ${stale.length}개 — 마지막 활동이 30일 넘음`, `${stale.length} could be cleaned up: idle for over 30 days`)}
             <TextButton sm data-ui="오래된 대화 고르기" onClick={() => setPicked(stale)}>{t('고르기', 'Select them')}</TextButton>
           </div>}
+          {finding && said.error && <p className="acp-list error-text" role="alert">{t(`제목에서만 찾았습니다. 대화 내용은 찾지 못했습니다: ${said.error.message}`, `Searched titles only. Could not search the text: ${said.error.message}`)}</p>}
           {listQuery.error && !listed ? <div className="acp-list"><EmptyBox>{t(`대화 목록을 불러오지 못했습니다: ${listQuery.error.message}`, `Could not load conversations: ${listQuery.error.message}`)}</EmptyBox></div>
             : !listed ? null
               : groups.length ? <div className="acp-list">{groups.map((g) => <Fragment key={g[0]}>{group(g)}</Fragment>)}</div>
-                : <div className="acp-list"><EmptyBox>{archive ? t('보관한 대화가 없습니다', 'Nothing archived') : at === ALL ? t('아직 대화가 없습니다', 'No conversations yet') : t(`${targetName(at, projects)}의 대화가 없습니다`, `No conversations in ${targetName(at, projects)}`)}</EmptyBox></div>}
+                : <div className="acp-list"><EmptyBox>{finding ? said.isFetching ? t('찾는 중…', 'Searching…') : t('맞는 대화가 없습니다', 'No matching conversations') : archive ? t('보관한 대화가 없습니다', 'Nothing archived') : at === ALL ? t('아직 대화가 없습니다', 'No conversations yet') : t(`${targetName(at, projects)}의 대화가 없습니다`, `No conversations in ${targetName(at, projects)}`)}</EmptyBox></div>}
         </div>
       </section>
   )

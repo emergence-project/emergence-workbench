@@ -11,7 +11,7 @@ import { runCheckBlock, type RunCheckBlock } from '@rw/core'
 import type { RunRecord, TaskStart } from '@rw/core/contract/tasks'
 import type { AskedRun } from './agentAsked.js'
 import type { AgentChats } from './agentChats.js'
-import { sharedTemp, wallsHere } from './envFolders.js'
+import { ownTemp, sharedTemp, wallsHere } from './envFolders.js'
 import { fullPrint } from './filePrint.js'
 import { isInside } from './fsutil.js'
 import { git, GIT_TIMEOUT } from './git.js'
@@ -46,11 +46,13 @@ const WHY: Record<RunCheckBlock, () => string> = {
 /**
  * 사본을 두는 자리: 검산 대화가 읽고 쓸 수 있고 명령 판정도 임시 폴더로 보는 곳.
  * - 벽이 서는 맥 (envFolders.ts wallFor): 대화들이 함께 쓰는 임시 폴더. 벽은 /private/tmp를 닫고 이 폴더만 열어, /tmp/claude에 두면 쓰기만 되고 읽지 못한다 (12/26).
+ * - 그 맥의 Codex 대화: 그 대화의 임시 폴더. 격리된 Codex에는 함께 쓰는 임시 폴더도 열지 않는다. 폴더의 이름은 codexBox.ts codexBoxFor가 wallForRun에 넘기는 것과 같아야 한다 (runCheck.test.ts가 견준다). 이미 열린 자리라 격리를 넓히지 않는다.
  * - 그 밖의 맥 · 리눅스: /tmp/claude. 격리(agentSandbox.ts)가 작업 폴더 밖에서 쓰기를 여는 곳이다. 사용자 임시 폴더(os.tmpdir(), 맥의 /var/folders/…)는 격리가 쓰기를 막는다 (12/23 시험).
  */
-function tempBase(): string {
+function tempBase(codexChat?: string): string {
   if (process.platform === 'win32') return os.tmpdir()
-  const dir = wallsHere() ? sharedTemp().replace(/^\/private/, '') : '/tmp/claude' // 명령 판정은 /tmp/… 꼴만 임시 폴더로 본다
+  const walled = wallsHere(), own = walled && codexChat ? ownTemp(`codex-${codexChat}`) : undefined
+  const dir = walled ? (own ?? sharedTemp()).replace(/^\/private/, '') : '/tmp/claude' // 명령 판정은 /tmp/… 꼴만 임시 폴더로 본다
   try {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
     const st = fs.lstatSync(dir)
@@ -59,9 +61,9 @@ function tempBase(): string {
   return os.tmpdir()
 }
 
-/** 커밋의 파일을 임시 폴더에 꺼낸다. 작업 문서와 기록은 빼고: 원래 대화의 결론과 판정이 들어 있다 */
-export async function checkout(wb: Workbench, commit: string): Promise<string> {
-  const base = fs.mkdtempSync(path.join(tempBase(), 'rw-check-'))
+/** 커밋의 파일을 임시 폴더에 꺼낸다. 작업 문서와 기록은 빼고: 원래 대화의 결론과 판정이 들어 있다. codexChat = Codex로 열 대화의 id */
+export async function checkout(wb: Workbench, commit: string, codexChat?: string): Promise<string> {
+  const base = fs.mkdtempSync(path.join(tempBase(codexChat), 'rw-check-'))
   const top = await git(wb.repo, ['rev-parse', '--show-toplevel'], { timeout: GIT_TIMEOUT.read }), prefix = await git(wb.repo, ['rev-parse', '--show-prefix'], { timeout: GIT_TIMEOUT.read })
   const copy = path.join(base, path.basename(wb.repo)), env = { GIT_INDEX_FILE: path.join(base, 'index') }
   await git(top, ['read-tree', commit], { env, timeout: GIT_TIMEOUT.clone })
@@ -134,11 +136,11 @@ export async function startRunCheck(wb: Workbench, rid: string, taskId: string, 
   const why = runCheckBlock(r, duplicates, await lostCommits(wb.repo, [r]))
   if (why || !r.commit) throw new WorkbenchError(409, WHY[why ?? 'no-commit']())
   const criterion = o.criterion?.trim() || undefined
-  const dir = await checkout(wb, r.commit), m = material(wb, taskId, runId, criterion), inputs = await inputLines(wb, dir, m)
+  const id = to.newChatId(), dir = await checkout(wb, r.commit, o.start.agent === 'codex' ? id : undefined), m = material(wb, taskId, runId, criterion), inputs = await inputLines(wb, dir, m)
   const title = tl(`독립 검산: ${m.title} ${runId}`, `Independent check: ${m.title} ${runId}`)
   const shown = tl(`작업 「${m.title}」의 실행 ${runId}을 다시 돌려 결과를 견주어 주세요.\n비교 기준: ${criterion ?? '없음 (차이만 보고)'}`, `Re-run ${runId} of the task "${m.title}" and compare the results.\nCriterion: ${criterion ?? 'none (report the difference only)'}`)
   const asked: AskedRun = { kind: 'run-check', task: taskId, run: runId, commit: r.commit, dir, ...(criterion ? { criterion } : {}) }
-  return to.create({ ...o.start, rid, text: shown, title }, { asked }, firstPrompt(wb, dir, m, inputs)).id
+  return to.create({ ...o.start, rid, text: shown, title }, { asked, id }, firstPrompt(wb, dir, m, inputs)).id
 }
 
 const isRec = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)

@@ -632,6 +632,12 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-send-text { max-height: calc(8 * 1.55em); overflow: auto; padding-top: var(--sp-2); border-top: 1px solid var(--line); font-size: var(--fs-sm); color: var(--text); }
 .ac-send-text .memo-text { margin-top: 0; }
 .ac-send-hint { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); }
+/* 지침 제안 (명세 126, AgentGuideCard.tsx): 바뀔 파일 한 줄 아래 바뀐 줄. 길면 상자 안에서 내린다 */
+.ac-guide-file { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding-bottom: var(--sp-2); font-size: var(--fs-sm); }
+.ac-guide-file > a { min-width: 0; overflow-wrap: anywhere; color: var(--text); }
+.ac-guide-diff { display: grid; gap: var(--sp-2); max-height: calc(14 * 1.55em); overflow: auto; font-size: var(--fs-sm); }
+.ac-guide-line { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ac-guide-hint { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); }
 /* 확정 카드 (명세 95, AgentConfirmCard.tsx): 저장소 · 브랜치 · PR 제목 줄 아래 설명 항목과 근거 커밋 */
 .ac-confirm-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .ac-confirm-row + .ac-confirm-row { margin-top: var(--sp-1); }
