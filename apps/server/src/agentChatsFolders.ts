@@ -36,8 +36,10 @@ export abstract class AgentChatsFolders extends AgentChatsBase {
     // 에이전트를 열 때 격리를 만들기 전에 처음 부른다: 그때의 잠금을 적어 두고 wallMoved가 견준다
     if (s) s.locked ??= this.locksOf(c, f)
     if (!f) return undefined
-    return { ...f, files: [...new Set([...f.files, ...this.feedbackPlaces(c).map(realAt)])], lent: !!app && !app.profile?.id && !!this.deps.lent?.().length, ...(app && !app.profile?.id && { kept: readProtectedList() }) }
+    return { ...f, read: [...f.read, ...this.uploadsOf(c).map(realAt)].sort(), files: [...new Set([...f.files, ...this.feedbackPlaces(c).map(realAt)])], lent: !!app && !app.profile?.id && !!this.deps.lent?.().length, ...(app && !app.profile?.id && { kept: readProtectedList() }) }
   }
+  /** 이 대화에 올린 파일의 사본 (chatUploads.ts): 이 대화에만, 읽기로 */
+  protected uploadsOf(c: Stored): string[] { const at = this.deps.uploads?.folder(c.id); return at ? [at] : [] }
   /** 이 대화의 격리가 쓰기를 막을 잠긴 지침 (guideLocks.ts): 작업 폴더와 추가한 「읽기와 수정」 폴더 */
   private locksOf(c: Stored, f: ChatFolders | undefined): string { return this.workOf(c) ? '' : [this.cwdOf(c), ...(f?.write ?? [])].flatMap(lockedGuides).join('\n') }
   /** 「이 대화만」 허락한 폴더 (agentEnvAsk.ts) */

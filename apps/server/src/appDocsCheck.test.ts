@@ -1,8 +1,10 @@
 // 말로 맡긴 고침 · 여파 · 승인하기 전의 견줌 (명세 133 PR 5)
+import fs from 'node:fs'
 import path from 'node:path'
-import { comparedSum, specCompare } from '@rw/core'
+import { comparedSum, compareDoc, specCompare } from '@rw/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sha256 } from './appDocsApproval.js'
+import { appDocsChecker } from './appDocsCheck.js'
 import { DAY, COMPARED, fixture, GOAL, SPEC, specText, type Fixture } from './appDocsWrite.fixture.js'
 
 vi.setConfig({ testTimeout: 30_000 })
@@ -187,6 +189,100 @@ describe('승인하기 전의 견줌', () => {
     const commit = f.g(f.origin, 'rev-parse', 'main').trim()
     f.mainChanged(SPEC, specText('승인 전.', { compare: `견줌: 2026-12-24 · ${commit} · 맞음` })); f.g(f.root, 'fetch', '-q', 'origin')
     expect((await spec()).state).toBe('승인 기다림')
+  })
+  describe('대화의 초안에 견줌 줄을 전할 때', () => {
+    const DRAFT = '.agents/specs/7-draft.md', state = (s: 'running' | 'idle' | 'stopped') => f.rows.set('c1', { id: 'c1', state: s, items: [] })
+    let dir: string
+    const text = () => fs.readFileSync(path.join(dir, DRAFT), 'utf8')
+    const commit = (next: string) => { f.put(dir, DRAFT, next); f.g(dir, 'add', '-A'); f.g(dir, 'commit', '-qm', '초안') }
+    /** 1분마다 도는 한 차례. 새로 켠 앱처럼 폴더를 다시 읽는다 */
+    const round = async (min = 1) => { wait(min); a = f.start(); await a.writer.pump(); await a.checker.tick(); await a.writer.idle() }
+    /** 에이전트가 전한 줄을 그대로 넣는다 */
+    const putLine = () => commit(compareDoc(text(), /^\+ (견줌:.*)$/m.exec(f.sent[0]!.text)![1]!))
+    beforeEach(async () => {
+      f.mainChanged(SPEC, specText('승인 전.', { compare: COMPARED })); f.g(f.root, 'fetch', '-q', 'origin')
+      dir = path.join(f.base, 'c1'); f.g(f.tmp, 'clone', '-q', f.origin, dir); commit(specText()); state('running')
+      await round(); f.answer('made-1', 'RESULT: 빠짐 — 까닭\nEND OF ANSWER')
+    })
+    it('전한 뒤 대화가 글의 다른 곳을 고치고 멈춰도 같은 말을 다시 보내지 않는다. 이어서 넣으면 끝난다', async () => {
+      await round(11); await round(); expect(f.sent.map((s) => s.id)).toEqual(['c1'])
+      expect(f.sent[0]!.text).toContain('같은 견줌 줄이 이미 있으면 넣지 말고')
+      commit(text().replace('goal: 없음', 'goal: 없음\nsummary: 새 요약')); state('stopped')
+      for (let i = 0; i < 3; i++) await round(11)
+      expect(f.sent).toHaveLength(1)
+      state('running'); putLine(); await round(); state('idle'); await round(11)
+      expect(f.sent).toHaveLength(1); expect((await a.docs.list()).writes).toEqual([])
+    })
+    it('멈춘 대화에 전한 견줌이 남아 있어도 사용자의 답은 막히지 않는다', async () => {
+      await round(11); commit(text().replace('차례대로', '거꾸로')); state('stopped'); await round()
+      const r = await a.writer.do({ op: 'answer', path: DRAFT, from: 'chat:c1', id: 'Q1', words: '가' }); await a.writer.idle()
+      expect(r.write).toMatchObject({ state: 'told', did: ['answer'] }); expect(f.sent.at(-1)!.text).toContain(`답: ${DAY} · 가`)
+    })
+    it('보내기 전에 글을 읽는 사이 사용자가 답을 더하면 그 답을 버리지 않는다', async () => {
+      f.say.deaf = true; await round(11); a = f.start()
+      const next = compareDoc(text(), a.writer.pending.text(DRAFT, text(), 'chat:c1').split('\n').find((l) => l.startsWith('견줌:'))!)
+      const real = a.docs.now.bind(a.docs)
+      vi.spyOn(a.docs, 'now').mockImplementationOnce(async (p, from) => {
+        await a.writer.do({ op: 'answer', path: DRAFT, from: 'chat:c1', id: 'Q1', words: '가' })
+        return { ...(await real(p, from))!, raw: next }
+      })
+      f.say.deaf = false; await a.writer.pump(); await a.writer.idle()
+      expect(f.sent.some((s) => s.text.includes(`답: ${DAY} · 가`))).toBe(true)
+    })
+    it('맡은 이를 읽는 사이 전한 견줌이 끝나 치워져도 사용자의 답은 남는다', async () => {
+      f.claims.push(f.claim({ id: 'holder', pr: 7 }))
+      const prsOn = vi.spyOn(a.docs, 'prsOn').mockResolvedValue([{ number: 7, branch: 'claude/x', title: '' }])
+      await a.writer.compared(SPEC, undefined, 'c'.repeat(40), await f.text(a.docs, SPEC), '빠짐 — 까닭'); await settle()
+      const next = await f.text(a.docs, SPEC)
+      expect((await a.docs.list()).writes).toMatchObject([{ state: 'told', did: ['compare'] }])
+      prsOn.mockImplementationOnce(async () => {
+        f.mainChanged(SPEC, next); f.g(f.root, 'fetch', '-q', 'origin'); await a.writer.pump()
+        return [{ number: 7, branch: 'claude/x', title: '' }]
+      })
+      await a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가' }); await a.writer.idle()
+      expect((await a.docs.list()).writes).toMatchObject([{ state: 'told', did: ['answer'] }])
+      expect(f.sent.at(-1)!.text).toContain(`답: ${DAY} · 가`)
+    })
+    it('전한 줄이 들어간 것을 읽는 사이 사용자가 답을 더하면 그 답을 버리지 않는다', async () => {
+      await round(11); expect(f.sent).toHaveLength(1); state('idle')
+      wait(1); a = f.start()
+      const next = compareDoc(text(), /^\+ (견줌:.*)$/m.exec(f.sent[0]!.text)![1]!), real = a.docs.now.bind(a.docs)
+      vi.spyOn(a.docs, 'now').mockImplementationOnce(async (p, from) => {
+        await a.writer.do({ op: 'answer', path: DRAFT, from: 'chat:c1', id: 'Q1', words: '가' })
+        return { ...(await real(p, from))!, raw: next }
+      })
+      state('running'); await a.writer.pump(); await a.writer.idle()
+      expect(f.sent.at(-1)!.text).toContain(`답: ${DAY} · 가`)
+      expect((await a.docs.list()).writes).toMatchObject([{ state: 'told', did: expect.arrayContaining(['answer']) }])
+    })
+    it.each([['글의 다른 곳만 고치고', true], ['아무것도 고치지 않고', false]])('%s 차례를 마쳤으면 쉬었다가 두 번까지만 다시 전한다', async (_n, moved) => {
+      await round(11); if (moved) commit(text().replace('goal: 없음', 'goal: 없음\nsummary: 새 요약'))
+      state('idle'); await round(); expect(f.sent).toHaveLength(1)
+      await round(11); expect(f.sent).toHaveLength(2)
+      for (let i = 0; i < 6; i++) await round(11)
+      expect(f.sent).toHaveLength(3); expect(f.made).toHaveLength(1)
+    })
+    it('아무것도 고치지 않은 채 멈춘 대화에는 다시 전하지 않는다', async () => {
+      await round(11); state('stopped')
+      for (let i = 0; i < 3; i++) await round(11)
+      expect(f.sent).toHaveLength(1)
+    })
+    it.each(['대화의 글', 'main'])('보내지 못한 사이 같은 줄이 %s에 들어갔으면 보내지 않는다', async (where) => {
+      f.say.deaf = true; await round(11); expect(f.sent).toHaveLength(0)
+      const next = compareDoc(text(), a.writer.pending.text(DRAFT, text(), 'chat:c1').split('\n').find((l) => l.startsWith('견줌:'))!)
+      if (where === 'main') { f.mainChanged(DRAFT, next); f.g(f.root, 'fetch', '-q', 'origin') } else commit(next)
+      f.say.deaf = false; await round(); await round(11)
+      expect(f.sent).toHaveLength(0); expect((await a.docs.list()).writes).toEqual([])
+    })
+    it('PR에 올린 글에는 아직 없어도 대화의 글에 견줌 줄이 있으면 다시 적거나 견주지 않는다', async () => {
+      await round(11); putLine(); await round()
+      const list = a.docs.list, put = vi.fn(a.writer.compared)
+      wait(11); a.writer.compared = put
+      vi.spyOn(a.docs, 'list').mockImplementation(async () => { const l = await list(); return { ...l, drafts: l.drafts.map((x) => ({ ...x, spec: x.spec && { ...x.spec, compare: null } })) } })
+      a.checker = appDocsChecker({ docs: a.docs, writer: a.writer, configDir: f.config, chats: () => undefined, accounts: () => undefined, now: () => new Date(Date.parse(`${DAY}T12:00:00`) + f.st.later) })
+      await a.checker.tick()
+      expect(put).not.toHaveBeenCalled(); expect(rows().map((r) => r.state)).toEqual(['done']); expect(f.sent).toHaveLength(1)
+    })
   })
   it('초안도 견준 뒤 바뀌면 다시 견준다', async () => {
     const dir = path.join(f.base, 'c1'), DRAFT = '.agents/specs/7-draft.md'
