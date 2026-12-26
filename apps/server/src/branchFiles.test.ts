@@ -58,6 +58,20 @@ describe('아직 합치지 않은 고친 파일', () => {
     expect((await readBranchFiles(dir))!.sort()).toEqual(['one.ts', 'two.ts'])
   })
 
+  it('열린 PR의 파일은 작업 폴더의 브랜치를 옮겨도 남고, 합친 PR의 파일은 남지 않는다 (12/27 검토)', async () => {
+    const { dir, g, commit } = second()
+    commit('second')
+    g('update-ref', 'refs/remotes/origin/work', 'work')
+    g('checkout', '-q', '-B', 'work', 'origin/main')
+    const c = chat('a', { worktree: dir, branch: 'work', changed: ['one.ts', 'two.ts'] })
+    await refreshBranchFiles(c)
+    expect(c.branchFiles).toEqual(['two.ts'])
+    c.merged = 'abc'
+    c.branchFiles = undefined
+    await refreshBranchFiles(c)
+    expect(c.branchFiles).toEqual([])
+  })
+
   it('git 폴더가 아니거나 origin/main이 없으면 읽지 않고, 대화가 고친 파일 전부로 본다', async () => {
     const dir = tmp()
     expect(await readBranchFiles(dir)).toBeUndefined()
