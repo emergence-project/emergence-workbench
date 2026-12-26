@@ -119,7 +119,7 @@ export const ARCHIVE_LATER = () => t('끝나면 보관', 'Archives when done')
 /** 목록 한 줄: 대상 표지(모서리에 상태 점) · 이름, 아래 줄에 무엇을 기다리는지(상태) · +n −n · 시각. 대상 이름은 표지의 툴팁 (12/2, 그 전에는 「전체」 보기에서 상태 글 뒤에 적었다) */
 /** withRid: 그 프로젝트의 목록에 함께 보는 대화(scope.also)로 들어온 줄이면 「함께 봄」을 단다 (명세 59) */
 /** task: 이 대화가 맡은 작업 (명세 114, 프로젝트의 대화 목록): 상태를 아래 줄에, 「작업 열기 ›」를 오른쪽에 */
-export function ChatLine({ c, on, onOpen, actions = false, pick, withRid, task }: { c: ChatRow; on: boolean; onOpen(): void; actions?: boolean; task?: TaskListRow; pick?: { on: boolean; disabled?: string; toggle(): void }; withRid?: string }) {
+export function ChatLine({ c, on, onOpen, actions = false, pick, withRid, task, hit }: { /** 찾은 말이 든 줄 (대화 찾기) */ hit?: string; c: ChatRow; on: boolean; onOpen(): void; actions?: boolean; task?: TaskListRow; pick?: { on: boolean; disabled?: string; toggle(): void }; withRid?: string }) {
   const [editing, setEditing] = useState(false)
   const { rename } = useChatActions(c.id)
   const projects = useProjects()
@@ -138,7 +138,7 @@ export function ChatLine({ c, on, onOpen, actions = false, pick, withRid, task }
         {(c.added > 0 || c.removed > 0) && <> · <Delta added={c.added} removed={c.removed} /></>}
         {` · ${relativeTime(Date.parse(c.updated))}`}
         {task && <> · {t('작업', 'Task')} <StatusDot s={task.dot} name={task.text} /> {task.text}</>}
-      </span>{c.archived && c.summary && <span className="ac-line-sum" data-ui="결과 요약">{c.summary.split('\n')[0]}</span>}
+      </span>{hit ? <span className="ac-line-sum" data-ui="찾은 줄">{hit}</span> : c.archived && c.summary && <span className="ac-line-sum" data-ui="결과 요약">{c.summary.split('\n')[0]}</span>}
       {/* 사용자 차례면 기다리는 카드의 첫 줄 (11/30 화면 결정 5 C): 위 줄 이름은 「사용자 대기」 하나, 무엇을 해야 하는지는 이 줄의 머리(허락 · 계획 · 질문) */}
       {c.waiting && !c.archived && <span className="ac-line-wait" data-ui="기다리는 것">{waitLine(c.waiting)}</span>}
     </button>
