@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { WorkBoard, WorkRow } from './api'
 import { Detail, StaleWhy, WorkSection } from './WorkNote'
-import { freshness, LOOSE_SHOWN, looseAttach, movedOrder, staleFoot, staleLines, steppedOrder, workAttach, workFold, workGroups, workShown } from './workNoteRows'
+import { freshness, LOOSE_SHOWN, looseAttach, movedOrder, staleFoot, staleLines, steppedOrder, workAttach, workFold, workSteps, workGroups, workShown } from './workNoteRows'
 
 const at = '2026-12-24T00:00:00.000Z', now = Date.parse(at) + 3 * 60_000
 const row = (id: string, more: Partial<WorkRow> = {}): WorkRow => ({ id, title: `작업 ${id}`, stage: 'todo', said: [], ...more })
@@ -65,6 +65,14 @@ describe('작업 목록 절', () => {
     expect(workFold(open, true).rest.map((r) => r.id)).toEqual(['w4'])
     // 시작 전 작업이 없으면 진행 중인 것만, 접을 것도 없다
     expect(workFold([row('w1', { stage: 'doing' })])).toMatchObject({ shown: [{ id: 'w1' }], rest: [] })
+  })
+
+  it('함께 진행 중인 작업은 한 선으로 묶고, 하나면 바로 다음 작업으로 잇는다', () => {
+    const at = (...x: ('doing' | 'todo')[]) => x.map((stage) => ({ stage }))
+    expect(workSteps(at('doing', 'doing', 'todo'), true)).toEqual(['par', 'par', 'par-end to-rest'])
+    expect(workSteps(at('doing', 'doing'), false)).toEqual(['par', 'par-end'])
+    expect(workSteps(at('doing', 'todo', 'todo'), false)).toEqual(['to-next', 'to-next', ''])
+    expect(workSteps(at('todo'), true)).toEqual(['to-rest'])
   })
 
   it('작업이 둘 이상이면 줄을 끌어 차례를 정한다. 다른 컴퓨터의 대화는 읽기만 한다', () => {

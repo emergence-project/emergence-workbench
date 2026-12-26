@@ -83,3 +83,20 @@ export function workAttach(r: WorkRow): Attach {
 export function looseAttach(s: WorkSaid): Attach {
   return { kind: 'selection', ref: t('작업 현황', 'Work status'), label: t(`정리 전 · ${clip(s.text.split('\n')[0] ?? '', 60)}`, `Not sorted · ${clip(s.text.split('\n')[0] ?? '', 60)}`).slice(0, 200), text: t(`아직 작업으로 정리하지 않은 내 말:\n${s.text}`, `My message that is not sorted into a work item yet:\n${s.text}`).slice(0, 4000) }
 }
+
+/**
+ * 줄마다 점에서 이어지는 선의 class (12/26 사용자 「병렬로 진행 중인 작업은 어떻게 표현하는거야?」).
+ * 진행 중이 둘 이상이면 왼쪽 선 하나로 묶고(par), 다음 작업이 그 선에서 이어진다(par-end). 하나면 점에서 바로 내려간다(to-next).
+ * 접힌 나머지로는 점선(to-rest)
+ */
+export function workSteps(shown: readonly { stage: WorkRow['stage'] }[], more: boolean): string[] {
+  const side = shown.filter((r) => r.stage === 'doing').length > 1, last = shown.length - 1
+  return shown.map((r, i) => {
+    const next = shown[i + 1], out: string[] = []
+    if (side && (r.stage === 'doing' || shown[i - 1]?.stage === 'doing')) out.push(r.stage === 'doing' && next ? 'par' : 'par-end')
+    else if (r.stage === 'doing' && next) out.push('to-next')
+    if (r.stage === 'todo' && next) out.push('to-next')
+    if (r.stage === 'todo' && i === last && more) out.push('to-rest')
+    return out.join(' ')
+  })
+}

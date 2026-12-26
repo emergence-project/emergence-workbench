@@ -16,7 +16,7 @@ import { t } from './i18n'
 import { TextButton } from './parts/Button'
 import { go } from './router'
 import { isSpecPath, SpecLink } from './specLink'
-import { freshness, LOOSE_SHOWN, looseAttach, movedOrder, staleFoot, staleLines, steppedOrder, WORK_STAGE, workAttach, workFold, workGroups, workShown } from './workNoteRows'
+import { freshness, LOOSE_SHOWN, looseAttach, movedOrder, staleFoot, staleLines, steppedOrder, WORK_STAGE, workAttach, workFold, workGroups, workShown, workSteps } from './workNoteRows'
 
 type Move = { drag(id: string | null): void; drop(to: string): void; step(id: string, by: -1 | 1): void; can(id: string, by: -1 | 1): boolean; from: string | null }
 
@@ -60,14 +60,14 @@ export function Detail({ r, pick, onPick, move, onAsk }: { r: WorkRow; pick(to: 
 }
 
 /** 작업 한 줄: 점 · 제목 · 단계, 아래에 설명 하나. 물어보기는 펼친 줄에 (12/26) */
-function WorkLine({ r, chat, onPick, move, readonly, step }: { r: WorkRow; chat: string; onPick?(): void; move?: Move; readonly?: boolean; /** 이 줄의 점에서 내려가는 선: next = 다음 시작 전 작업까지, rest = 접힌 나머지까지 */ step?: 'next' | 'rest' }) {
+function WorkLine({ r, chat, onPick, move, readonly, step }: { r: WorkRow; chat: string; onPick?(): void; move?: Move; readonly?: boolean; /** 이 줄의 점에서 이어지는 선 (workNoteRows.ts workSteps) */ step?: string }) {
   const [open, setOpen] = useState(false)
   const pick = (to: () => void) => () => { to(); onPick?.() }
   const stage = WORK_STAGE[r.stage], stale = r.stale?.map((s) => s.why).join(' · ')
   // 접힌 줄만 끈다: 펼친 줄의 글은 골라 복사할 수 있어야 한다
   const drag = move && !open
   return (
-    <div className={['cb-item', step && `to-${step}`, move?.from === r.id && 'lifted'].filter(Boolean).join(' ')} data-ui="작업 설명 줄" data-ui-item={r.title}
+    <div className={['cb-item', step, move?.from === r.id && 'lifted'].filter(Boolean).join(' ')} data-ui="작업 설명 줄" data-ui-item={r.title}
       {...(drag && {
         draggable: true,
         onDragStart: (e: React.DragEvent) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r.id); move.drag(r.id) },
@@ -120,7 +120,7 @@ export function WorkSection({ chat, work, onPick }: { chat: string; work: WorkBo
   const client = useQueryClient()
   const [why, setWhy] = useState(false), [more, setMore] = useState(false), [older, setOlder] = useState(false), [rest, setRest] = useState(false), [from, setFrom] = useState<string | null>(null)
   if (!workShown(work)) return null
-  const { open, done } = workGroups(work), fresh = freshness(work), fold = workFold(open, rest)
+  const { open, done } = workGroups(work), fresh = freshness(work), fold = workFold(open, rest), steps = workSteps(fold.shown, !rest && fold.rest.length > 0)
   // 정리 전인 말은 가장 새 것 몇 줄만 보이고 나머지는 접는다 (에이전트가 설명을 쓰지 않는 대화에서 이 절이 아래 절을 밀어내지 않게)
   const hidden = older ? 0 : Math.max(0, work.loose.length - LOOSE_SHOWN), ro = work.readonly
   const save = (order: string[] | undefined) => {
@@ -142,7 +142,7 @@ export function WorkSection({ chat, work, onPick }: { chat: string; work: WorkBo
           : <span className="cb-fresh" data-ui="작업 설명 최신">{fresh.text}</span>)}
       </h3>
       {why && work.stale > 0 && <StaleWhy work={work} />}
-      {fold.shown.map((r, i) => <WorkLine key={r.id} step={fold.shown[i + 1]?.stage === 'todo' ? 'next' : r.stage === 'todo' && i === fold.shown.length - 1 && !rest && fold.rest.length > 0 ? 'rest' : undefined} r={r} chat={chat} onPick={onPick} move={move} readonly={ro} />)}
+      {fold.shown.map((r, i) => <WorkLine key={r.id} step={steps[i]} r={r} chat={chat} onPick={onPick} move={move} readonly={ro} />)}
       {fold.rest.length > 0 && <TextButton sm muted className={rest ? 'cb-more' : 'cb-more to-here'} data-ui="작업 목록 나머지" aria-expanded={rest} onClick={() => setRest(!rest)}>{t(`나머지 ${fold.rest.length}개`, `${fold.rest.length} more`)} {rest ? '⌄' : '›'}</TextButton>}
       {work.loose.slice(hidden).map((s) => <LooseLine key={s.at} s={s} chat={chat} onPick={onPick} readonly={ro} />)}
       {work.loose.length > LOOSE_SHOWN && <TextButton sm muted className="cb-more" data-ui="작업 설명 정리 전 더 보기" aria-expanded={older} onClick={() => setOlder(!older)}>{t(`정리 전 ${work.loose.length - LOOSE_SHOWN}개 더`, `${work.loose.length - LOOSE_SHOWN} more not sorted`)} {older ? '⌄' : '›'}</TextButton>}
