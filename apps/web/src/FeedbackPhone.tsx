@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { feedbackChanged, req } from './api'
 import { FeedbackPage } from './FeedbackPage'
 import { flash } from './flash'
@@ -16,24 +16,31 @@ import { feedbackTurns, turnSum, useTurns } from './phone/turns'
 /** 마지막에 본 갈래: 항목을 열었다 돌아와도 그대로 (창을 다시 열면 「답할 것」부터) */
 let lastView: 'turns' | 'all' = 'turns'
 
+/**
+ * 피드백 (관리 › 피드백, 12/26 승인): 폰에서는 답할 것 | 모두, 맥에서는 「모두」의 화면 그대로. 항목을 바로 연 주소(열쇠)와 제안은 모두에서 연다.
+ * 맥의 창을 폰 폭으로 줄여도(폰을 돌려도) 보던 항목과 쓰던 글이 닫히지 않게, 두 폭이 같은 자리에 같은 화면을 그리고 「모두」로 남는다
+ */
 export function FeedbackScreen({ focus, proposals, onSaved }: { focus?: string; proposals?: string; onSaved(m: string): void }) {
-  const all = <FeedbackPage focus={focus} proposals={proposals} />
-  return usePhone() ? <PhoneFeedback opened={focus !== undefined || proposals !== undefined} all={all} onSaved={onSaved} /> : all
-}
-
-/** 폰의 피드백 (관리 › 피드백, 12/26 승인): 답할 것 | 모두. 모두는 맥과 같은 피드백 화면이다. 항목을 바로 연 주소(열쇠)와 제안은 모두에서 연다 */
-function PhoneFeedback({ opened, all, onSaved }: { opened: boolean; all: ReactNode; onSaved(m: string): void }) {
-  const [picked, setPicked] = useState(lastView)
-  const n = turnSum(feedbackTurns(useTurns().items)), view = opened ? 'all' : picked
+  const phone = usePhone(), opened = focus !== undefined || proposals !== undefined
+  const [picked, setPicked] = useState(phone ? lastView : 'all')
+  useEffect(() => { if (!phone) setPicked('all') }, [phone])
+  const view = !phone || opened ? 'all' : picked
   const pick = (v: 'turns' | 'all') => { lastView = v; setPicked(v) }
   return (
-    <div className="ph-feedback" data-ui="폰 피드백">
-      {!opened && <Segmented className="ph-seg" role="tablist" aria-label={t('보기', 'View')} data-ui="폰 피드백 보기">
-        <button role="tab" aria-selected={view === 'turns'} className={view === 'turns' ? 'on' : ''} onClick={() => pick('turns')}>{n ? t(`답할 것 ${n}`, `To answer ${n}`) : t('답할 것', 'To answer')}</button>
-        <button role="tab" aria-selected={view === 'all'} className={view === 'all' ? 'on' : ''} onClick={() => pick('all')}>{t('모두', 'All')}</button>
-      </Segmented>}
-      {view === 'turns' ? <PhoneTurns scope="feedback" onSaved={onSaved} /> : all}
+    <div className={phone ? 'ph-feedback' : 'ph-feedback is-wide'} data-ui={phone ? '폰 피드백' : undefined}>
+      {phone && !opened && <ViewPick view={view} pick={pick} />}
+      {view === 'turns' ? <PhoneTurns key="turns" scope="feedback" onSaved={onSaved} /> : <FeedbackPage key="all" focus={focus} proposals={proposals} />}
     </div>
+  )
+}
+
+function ViewPick({ view, pick }: { view: 'turns' | 'all'; pick(v: 'turns' | 'all'): void }) {
+  const n = turnSum(feedbackTurns(useTurns().items))
+  return (
+    <Segmented className="ph-seg" role="tablist" aria-label={t('보기', 'View')} data-ui="폰 피드백 보기">
+      <button role="tab" aria-selected={view === 'turns'} className={view === 'turns' ? 'on' : ''} onClick={() => pick('turns')}>{n ? t(`답할 것 ${n}`, `To answer ${n}`) : t('답할 것', 'To answer')}</button>
+      <button role="tab" aria-selected={view === 'all'} className={view === 'all' ? 'on' : ''} onClick={() => pick('all')}>{t('모두', 'All')}</button>
+    </Segmented>
   )
 }
 

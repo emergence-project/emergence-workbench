@@ -63,6 +63,10 @@
   .ph-turns .kcard-bot > * + *::before { content: none; }
   /* 글자만 있는 작은 단추 */
   [data-ui="판단할 작업"], .ag-cell-link { min-height: 36px; }
+  /* 그림 크게 보기: 단추가 커진 만큼 고르기는 한 줄로 밀어 보고 그림은 낮춰, 아래 대화의 입력란과 보내기가 창 안에 남게 한다 */
+  .gallery-box .gallery-tabs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; }
+  .gallery-box .gallery-tabs > button { flex: none; white-space: nowrap; }
+  .gallery-box.with-foot:not(.folded):has(.pc-chat) .gallery-view { --gallery-in: 24vh; }
   /* 없는 개념노트의 빈 머리줄 */
   .cn-missing > .pane > .note-toolbar { display: none; }
   .about-with-side .page-body, [data-ui="소개"] .page-body { padding: var(--sp-4) var(--sp-4) 48px; }
@@ -150,6 +154,7 @@ button.ph-line:active { background: var(--bg-hover); }
 
 /* 관리 › 피드백: 보기 단추 아래에 답할 것이나 맥과 같은 피드백 화면 */
 .ph-feedback { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.ph-feedback.is-wide { display: contents; }
 .ph-feedback > .ph-seg { flex: none; margin: var(--sp-3) var(--sp-3) 0; }
 .ph-feedback > .stage { flex: 1; min-height: 0; }
 /* 설정의 첫 화면: 맥의 왼쪽 목록을 한 화면으로. 고른 줄 표시와 제목은 폰에서 뜻이 없다. 에이전트는 하위 줄만 */
