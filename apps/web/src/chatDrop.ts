@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { ImageIn } from './api'
 
 /**
- * 에이전트 입력란에 그림 파일 끌어 놓기 (12/2 「그림 파일 드롭이 안 된다」).
+ * 에이전트 입력란에 파일 끌어 놓기 (12/2 「그림 파일 드롭이 안 된다」, 12/26부터 그림이 아닌 파일도: chatFiles.ts).
  * - 놓을 자리는 입력란만이 아니라 그 입력란이 든 대화 칸 전체(`DROP_ZONE`): 대화 줄 위에 놓아도 입력란에 붙는다 (Claude 앱처럼).
  * - dragenter도 받는다: dragover만 받으면 표준(HTML 끌어 놓기 처리 모형)과 WebKit(맥 데스크톱 앱 · Safari)은 들어올 때 놓을 자리를
  *   body로 넘기고, 글 칸(textarea)은 파일을 글로 받으려 해 첫 순간 입력란이 놓을 자리가 되지 않는다.
