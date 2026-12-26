@@ -489,7 +489,7 @@ export const DEFAULT_SCREENS = [
   // 다른 기기의 줄 (12/1 「기기별 계정을 모아 보는 한 쪽」): 기기 고르기에서 다른 기기를 고른 표 (12/8)
   ['settings-device-accounts', '#/settings/agents/accounts', '기기별 계정', ['계정 기기 고르기', '[data-ui="계정 기기 고르기 항목"] [data-ui-item="MacBook Pro"]']],
   // 다른 기기 계정 빼기 (12/2): 맥북의 더한 계정 휴지통 → 확인 창 (언제 빠지는지 · 무엇이 남는지)
-  ['settings-device-account-remove', '#/settings/agents/accounts', '확인 창', ['계정 기기 고르기', '[data-ui="계정 기기 고르기 항목"] [data-ui-item="MacBook Pro"]', '다른 기기 계정 제거']],
+  ['settings-device-account-remove', '#/settings/agents/accounts', '앱 비밀번호 확인 창', ['계정 기기 고르기', '[data-ui="계정 기기 고르기 항목"] [data-ui-item="MacBook Pro"]', '다른 기기 계정 제거']],
   // 다른 기기에 로그인하기 (12/2): 맥북의 로그인이 풀린 Codex 계정 「로그인」 → 그 줄 아래 로그인 주소와 한 번 쓰는 코드
   ['settings-device-account-login', '#/settings/agents/accounts', '다른 기기 로그인 단계', ['계정 기기 고르기', '[data-ui="계정 기기 고르기 항목"] [data-ui-item="MacBook Pro"]', '다른 기기 로그인']],
   // 기기 고르기 메뉴 (12/8 「눌렀을 때 펼치는 칸」): 켜짐 점 · 기기 이름 · 가장 높은 한도. 메뉴가 열린 채 남아 같은 쪽의 다음 그림을 가리므로 이 쪽의 맨 끝에 둔다

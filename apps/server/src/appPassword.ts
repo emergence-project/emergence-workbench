@@ -5,7 +5,9 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import type { FastifyRequest } from 'fastify'
 import { z } from 'zod'
+import type { AccountKind } from '@rw/core/contract/claudeAccounts'
 import { PASSWORD_MAX, PASSWORD_MIN, type SavedLogin } from '@rw/core/contract/appPassword'
 import type { ErrorReply } from '@rw/core/contract/error'
 import { writeAtomic } from './fsutil.js'
@@ -54,6 +56,8 @@ export class AppPassword {
   private readonly now: () => number
   /** 확인 · 정하기 · 지우기는 하나씩: 여러 요청이 한꺼번에 와도 틀린 횟수를 건너뛰지 못한다 */
   private queue: Promise<unknown> = Promise.resolve()
+  /** 이 계정을 기본으로 고르면 쓴 만큼 돈을 낼 수 있는가. 계정을 다루는 라우트가 등록한다 (appPasswordGuard.ts의 표가 읽는다) */
+  readonly costly = new Map<AccountKind, (req: FastifyRequest, id: unknown) => Promise<boolean>>()
   private readonly stores = new Map<SavedLogin['kind'], SavedStore>()
 
   /** cost · now: 시험에서 해시를 빠르게, 시각을 옮긴다 */

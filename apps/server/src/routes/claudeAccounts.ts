@@ -45,7 +45,7 @@ export function startOk(req: Pick<FastifyRequest, 'headers'>, chats: { costlyPic
 /** sample: 예제 모드 · 시험이면 이 컴퓨터의 실제 계정을 보이지 않는다 (그림 · CI 산출물에 남지 않게) */
 /** Codex 계정 (11/20 시안 4절)은 같은 모양으로 /api/codex-accounts에 */
 /** usage = 계정마다 Claude Code 사용량 묻기 (agentRunner.ts의 usageOf): 화면이 목록을 읽을 때 비었거나 오래된 한도를 뒤에서 하나씩 채우고, 채우면 화면에 알린다 (refreshLimits) */
-export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAccounts, sample: boolean, usage?: AgentRunner['usage'], changed?: () => void, chats?: { /** 대화 종류마다 다른 계정을 직접 골라 도는 열린 대화 수 */ picked(): C.ClaudeAccounts['picked']; /** 쉬는 열린 대화를 계정 규칙에 다시 맞춘다 */ sync(): void }, relay?: AccountsRelay): void {
+export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAccounts, sample: boolean, usage?: AgentRunner['usage'], changed?: () => void, chats?: { /** 대화 종류마다 다른 계정을 직접 골라 도는 열린 대화 수 */ picked(): C.ClaudeAccounts['picked']; /** 쉬는 열린 대화를 계정 규칙에 다시 맞춘다 */ sync(): void }, relay?: AccountsRelay): (req: FastifyRequest, id: unknown) => Promise<boolean> {
   // 예제 한도: 첫 계정은 반쯤, 둘째는 80%를 넘겨 주황, 셋째부터 아직 모름 (그림에 막대가 보이게)
   const LIMITS: (C.ClaudeAccountRow['limits'])[] = [
     { five: { used: 34, resetsAt: '2026-10-21T14:00:00.000Z' }, week: { used: 62, resetsAt: '2026-10-24T00:00:00.000Z' }, at: '2026-10-21T10:00:00.000Z' },
@@ -123,4 +123,12 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
   })
   app.delete<{ Params: { id: string } }>(`${base}/:id`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => { userOnly(req); return fit(relay?.remote() ? accounts.remove(req.params.id) : removeHere(accounts, req.params.id)) })
   app.addHook('onClose', async () => accounts.stopAll())
+  /** 이 계정을 고르면 쓴 만큼 돈을 낼 수 있는가 (앱 비밀번호를 묻는 표가 읽는다, appPasswordGuard.ts). 서버의 계정을 확인하지 못하면 그렇다고 본다 */
+  return async (req, id) => {
+    const cfg = remoteFor(req)
+    const list = await (cfg ? fromServer(cfg) : Promise.resolve(shown(accounts.state()))).catch(() => undefined)
+    // 「기본을 따름」은 지금의 기본 계정으로 본다
+    const a = list?.accounts.find((x) => x.id === (id === C.KIND_ACCOUNT ? list.base : id))
+    return !a || !!a.cost || (!sample && !cfg && !!accounts.paid(a.id))
+  }
 }

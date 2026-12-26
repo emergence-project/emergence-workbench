@@ -12,3 +12,8 @@ export async function asUser(app: FastifyInstance, password = TEST_PASSWORD): Pr
   await app.inject({ method: 'POST', url: '/api/app-password', headers: SCREEN, payload: { password } })
   return (o) => app.inject({ ...o, headers: { ...SCREEN, ...o.headers }, payload: { ...o.payload, [PASSWORD_FIELD]: password } })
 }
+
+/** 비밀번호를 다루지 않는 시험에서: 화면의 요청이면 언제나 맞은 것으로 본다 */
+class Passed extends AppPassword { override check(): Promise<void> { return Promise.resolve() } }
+export const passedPassword = (configDir: string): AppPassword => new Passed(configDir, { cost: 2 })
+export const withPassword = (configDir: string): { configDir: string; appPassword: AppPassword } => ({ configDir, appPassword: passedPassword(configDir) })

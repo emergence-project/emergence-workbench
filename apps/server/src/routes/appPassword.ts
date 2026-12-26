@@ -10,6 +10,7 @@ import type { ClaudeAccounts } from '../claudeAccounts.js'
 import { parseBody, replies } from '../contract.js'
 import { sameComputer } from '../hostGuard.js'
 import { t } from '../i18n.js'
+import { fromDevice } from '../serverRelay.js'
 import { WorkbenchError } from '../workbench.js'
 import { fromScreen } from './claudeAccounts.js'
 import type { RouteContext } from './context.js'
@@ -28,9 +29,9 @@ export function keepAccounts(password: AppPassword, accounts: ClaudeAccounts, re
   })
 }
 
-export function registerAppPassword(app: FastifyInstance, ctx: Pick<RouteContext, 'password' | 'registry'>): void {
+export function registerAppPassword(app: FastifyInstance, ctx: Pick<RouteContext, 'password' | 'registry' | 'opts'>): void {
   const { password, registry } = ctx
-  guardWithPassword(app, password)
+  guardWithPassword(app, password, fromDevice(ctx.opts))
   const here = (req: FastifyRequest): boolean => fromScreen(req) && sameComputer({ headers: req.headers, remoteAddress: req.socket.remoteAddress })
   const hereOnly = (req: FastifyRequest): void => {
     if (!here(req)) throw new WorkbenchError(403, t('앱 비밀번호를 새로 정하는 일은 앱이 도는 컴퓨터의 화면에서만 합니다', 'A new app password can be set only on the screen of the computer the app runs on'))
@@ -52,6 +53,8 @@ export function registerAppPassword(app: FastifyInstance, ctx: Pick<RouteContext
     await password.change(b.old, b.password)
     return view(req)
   })
+  /** 서버의 라우트가 없는 일(터미널에 로그인 명령 넣기)을 화면이 하기 전에: 비밀번호는 표의 문(appPasswordGuard.ts)이 이미 확인했다 */
+  app.post('/api/app-password/check', replies(C.AppPasswordView), async (req): Promise<C.AppPasswordView> => view(req))
   /** 잊었을 때 지울 것 */
   app.get('/api/app-password/saved', replies(C.SavedLogins), async (): Promise<C.SavedLogins> => ({ items: await password.saved() }))
   /** 잊었을 때: 저장한 로그인과 키를 지우고 처음 정하기로 돌아간다. 각 도구의 기기 기본 로그인과 연구 파일은 그대로다 */

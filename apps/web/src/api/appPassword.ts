@@ -9,6 +9,8 @@ export const passwordApi = {
   get: () => req(PATH, send('GET', undefined)).then((r) => json<AppPasswordView>(r)),
   set: (password: string) => req(PATH, send('POST', { password })).then((r) => json<AppPasswordView>(r)),
   change: (old: string, password: string) => req(PATH, send('PUT', { old, password })).then((r) => json<AppPasswordView>(r)),
+  /** 서버의 라우트가 없는 일(터미널에 로그인 명령 넣기)을 하기 전에 */
+  check: (password: string) => req(`${PATH}/check`, sendSecured('POST', {}, password)).then((r) => json<AppPasswordView>(r)),
   saved: () => req(`${PATH}/saved`).then((r) => json<SavedLogins>(r)),
   forget: () => req(`${PATH}/forget`, send('POST', {})).then((r) => json<AppPasswordView>(r)),
 }

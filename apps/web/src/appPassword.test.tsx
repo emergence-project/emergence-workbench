@@ -2,6 +2,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { accountApi } from './api/account'
+import { passwordApi } from './api/appPassword'
+import { claudeAccountsApi, codexAccountsApi } from './api/claudeAccounts'
+import { devicesApi } from './api/devices'
+import { googleApi } from './api/google'
+import { nextAccountsApi } from './api/nextAccounts'
 import { settingsCalls } from './api/settings'
 import { PasswordError } from './api/http'
 import { nextLines, PasswordField, PasswordRow, savedLabel, usePasswordInput, waitText } from './appPassword'
@@ -65,5 +71,21 @@ describe('앱 비밀번호의 화면', () => {
     expect(e).toMatchObject({ why: 'wrong' })
     expect(seen[0]?.url).not.toContain('only-for-tests')
     expect(seen[0]?.init.body).toBe('{"appPassword":"only-for-tests"}')
+  })
+
+  it('비밀번호를 묻는 일마다 화면이 몸에만 싣는다', async () => {
+    const seen: { url: string; body: unknown }[] = []
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => { seen.push({ url, body: JSON.parse(String(init.body)) }); return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }) })
+    const P = 'only-for-tests'
+    const calls: (() => Promise<unknown>)[] = [
+      () => passwordApi.check(P), () => settingsCalls.loginCodex(P), () => settingsCalls.switchCodex(P),
+      ...[claudeAccountsApi, codexAccountsApi].flatMap((a) => [() => a.add(P, '둘'), () => a.login('x', P), () => a.setLimit('x', 80, P), () => a.remove('x', P), () => a.setRole('base', 'x', P)]),
+      () => accountApi.login(P), () => accountApi.logout(P), () => nextAccountsApi.set([], P),
+      () => googleApi.setClient('a', 'b', P), () => googleApi.removeClient(P), () => googleApi.disconnect(P), () => googleApi.addCalendar(P, 'https://example.com/a.ics'), () => googleApi.removeCalendar('x', P),
+      () => devicesApi.makeServer(P), () => devicesApi.logout('x', P), () => devicesApi.removeAccount('x', 'claude', 'y', P), () => devicesApi.accountJob('x', { op: 'login', kind: 'claude', id: 'y' }, P),
+    ]
+    for (const c of calls) await c()
+    expect(seen).toHaveLength(calls.length)
+    for (const r of seen) { expect(r.body, r.url).toMatchObject({ appPassword: P }); expect(r.url).not.toContain(P) }
   })
 })
