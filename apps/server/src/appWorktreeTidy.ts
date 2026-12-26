@@ -34,22 +34,30 @@ export const REGENERABLE = /^(node_modules|dist|dist-next|dist-old|\.build|\.vit
 /** 대화의 작업 폴더에서만 더 보는 이름: 도구가 저절로 만드는 캐시 */
 const CACHES = /^(\.next|\.eslintcache|\.pytest_cache|__pycache__)$/
 
-/** 이 앱의 스크립트가 다시 만드는 자리 (저장소의 .gitignore에 있다): 예제 앱 · 화면 그림 · 내려받는 앱의 묶음 */
-export const REMADE_HERE = ['.sandbox', '.sandbox-en', '.sandbox-shots', '.sandbox-shots-en', '.sandbox-browser', 'shots', 'desktop/standalone', 'desktop/.git-build']
+/** 이 앱의 스크립트가 다시 만드는 자리 (저장소의 .gitignore에 있다): 예제 앱 · 화면 그림 · 내려받는 앱의 묶음 · 맥 앱 빌드(target은 cargo, gen은 tauri-build가 만드는 스키마) */
+export const REMADE_HERE = ['.sandbox', '.sandbox-en', '.sandbox-shots', '.sandbox-shots-en', '.sandbox-browser', 'shots', 'desktop/standalone', 'desktop/.git-build', 'desktop/src-tauri/target', 'desktop/src-tauri/gen']
+
+/** 이미 적은 줄: 10분마다 다시 보아도 같은 폴더 · 같은 까닭은 한 번만 적는다 */
+const told = new Set<string>()
 
 /**
  * 폴더를 지워도 잃는 파일이 없는가: 고친 파일 · 새 파일이 없고, 무시하는 파일은 다시 만들 수 있는 것뿐이다 (따로 남기는 mockups/는 빼고).
- * 무시하는 로그 · 계산 결과도 폴더와 함께 사라지므로 모르는 이름이 하나라도 있으면 아니다. remade: 그 앱의 스크립트가 다시 만드는 자리 (폴더 맨 위 기준)
+ * 무시하는 로그 · 계산 결과도 폴더와 함께 사라지므로 모르는 이름이 하나라도 있으면 아니다. remade: 그 앱의 스크립트가 다시 만드는 자리 (폴더 맨 위 기준).
+ * 아니면 걸린 이름을 서버 로그에 남긴다 (작업 폴더 안의 경로만)
  */
 export async function clean(dir: string, remade: readonly string[] = []): Promise<boolean> {
   // 새 파일을 숨기는 사용자 설정(status.showUntrackedFiles=no)에 기대지 않게 옵션을 적는다
-  const out = await git(dir, ['status', '--porcelain', '-z', '--untracked-files=normal', '--ignored=matching', '--', '.', ':(exclude)mockups'], { env: { GIT_OPTIONAL_LOCKS: '0' } })
-  return out.split('\0').filter(Boolean).every((l) => {
-    if (!l.startsWith('!! ')) return false
+  const out = await git(dir, ['status', '--porcelain', '-z', '--no-renames', '--untracked-files=normal', '--ignored=matching', '--', '.', ':(exclude)mockups'], { env: { GIT_OPTIONAL_LOCKS: '0' } })
+  const left = out.split('\0').filter(Boolean).filter((l) => {
+    if (!l.startsWith('!! ')) return true
     const p = l.slice(3).replace(/\/+$/, ''), name = path.basename(p)
     // 무시하는 mockups/는 위의 빼기 무늬를 지나쳐 나온다
-    return p === 'mockups' || p.startsWith('mockups/') || REGENERABLE.test(name) || CACHES.test(name) || remade.includes(p)
-  })
+    return !(p === 'mockups' || p.startsWith('mockups/') || REGENERABLE.test(name) || CACHES.test(name) || remade.includes(p))
+  }).map((l) => l.slice(3))
+  if (!left.length) return true
+  const line = `작업 폴더를 치우지 않고 둠: ${path.basename(dir)} (${left.slice(0, 5).map((p) => JSON.stringify(p)).join(', ')}${left.length > 5 ? ` 외 ${left.length - 5}개` : ''})`
+  if (!told.has(line)) { told.add(line); console.warn(line) }
+  return false
 }
 
 /** gh pr list --state all --json number,state,headRefOid */

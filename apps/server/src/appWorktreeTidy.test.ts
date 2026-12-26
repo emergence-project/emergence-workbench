@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner, RunEvent } from './agentChats.js'
 import { FeedbackChats } from './agentFeedbackTick.js'
 import { buildApp } from './app.js'
@@ -100,9 +100,9 @@ describe('작업 폴더 치우기 (실제 git)', () => {
     const a = await open()
     const ignore = path.join(a.dir, '.git', 'info', 'exclude')
     fs.mkdirSync(path.dirname(ignore), { recursive: true })
-    fs.writeFileSync(ignore, '*.log\ndist/\n.sandbox/\n/shots/\n.env.local\n')
+    fs.writeFileSync(ignore, '*.log\ndist/\n.sandbox/\n/shots/\n.env.local\ndesktop/src-tauri/target/\ndesktop/src-tauri/gen/\n')
     const put = (f: string) => { fs.mkdirSync(path.dirname(path.join(a.dir, f)), { recursive: true }); fs.writeFileSync(path.join(a.dir, f), 'x\n') }
-    for (const f of ['node_modules/p/index.js', 'apps/web/dist/a.js', '.sandbox/repo/note.md', 'shots/home.png', 'mockups/m.png']) put(f)
+    for (const f of ['node_modules/p/index.js', 'apps/web/dist/a.js', '.sandbox/repo/note.md', 'shots/home.png', 'desktop/src-tauri/target/debug/app', 'desktop/src-tauri/gen/schemas/a.json', 'mockups/m.png']) put(f)
     for (const f of ['run.log', 'logs/계산 결과.log', '.env.local', 'apps/web/shots.log']) {
       put(f)
       expect(await w.tidy!(a.dir, a.branch), f).toBe(false)
@@ -117,6 +117,19 @@ describe('작업 폴더 치우기 (실제 git)', () => {
     expect(await w.tidy!(a.dir, a.branch)).toBe(true)
     expect(fs.existsSync(a.dir)).toBe(false)
     expect(fs.existsSync(path.join(keptMockups(a.dir), 'm.png'))).toBe(true)
+  })
+
+  it('폴더를 남기면 걸린 이름을 서버 로그에 한 번만 적는다 (내용 · 폴더 밖 경로는 빼고)', async () => {
+    const a = await open()
+    fs.writeFileSync(path.join(a.dir, 'left.md'), '적지 않을 내용\n')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      for (let i = 0; i < 2; i++) expect(await w.tidy!(a.dir, a.branch)).toBe(false)
+      expect(warn.mock.calls).toEqual([[`작업 폴더를 치우지 않고 둠: ${path.basename(a.dir)} ("left.md")`]])
+      fs.writeFileSync(path.join(a.dir, 'more.md'), 'x\n')
+      expect(await w.tidy!(a.dir, a.branch)).toBe(false)
+      expect(warn).toHaveBeenCalledTimes(2)
+    } finally { warn.mockRestore() }
   })
 
   it('다른 앱의 작업 폴더에서는 이 앱의 예제 · 그림 폴더 이름을 다시 만들 수 있는 것으로 보지 않는다', async () => {
