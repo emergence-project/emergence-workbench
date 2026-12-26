@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { store } from './store'
 
 /**
@@ -38,7 +38,8 @@ function useMedia(query: string): boolean {
 export function usePhoneCloses(phone: boolean, routeKey: string, close: () => void): void {
   const latest = useRef(close)
   latest.current = close
-  useEffect(() => { if (phone) latest.current() }, [phone, routeKey])
+  // 그린 뒤가 아니라 화면이 바뀌는 그 순간에 닫는다: 늦게 닫으면 새 화면에서 바로 누른 단추가 되돌려진다
+  useLayoutEffect(() => { if (phone) latest.current() }, [phone, routeKey])
 }
 
 /**
