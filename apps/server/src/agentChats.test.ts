@@ -624,6 +624,17 @@ describe('대화 API', () => {
     expect((await row()).wait).toBeUndefined()
   })
 
+  it('계획을 승인하며 자동을 고르면 그 권한으로 이어 가고, 노트 고치기를 묻지 않는다', async () => {
+    const c = await create({ text: 'plan workbench/topics/gauge/fix/note.md', mode: 'plan' })
+    await settle(c.id, 'waiting')
+    const plan = (await get(c.id)).items.find((i: { kind: string }) => i.kind === 'ask')
+    await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/answer`, payload: { ask: plan.id, answer: 'allow', mode: 'auto' } })
+    await settle(c.id)
+    const chat = await get(c.id)
+    expect(chat.mode).toBe('auto')
+    expect(chat.items.filter((i: { kind: string }) => i.kind === 'ask')).toMatchObject([{ id: plan.id, answer: 'allow', mode: 'auto' }])
+  })
+
   it('기다리는 지시는 뺄 수 있고, 끝난 대화는 보관함에 넣고 꺼낸다 (도는 대화는 보관하지 않는다)', async () => {
     const c = await create({ text: 'wait', mode: 'edit' })
     await settle(c.id, 'running')

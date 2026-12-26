@@ -50,7 +50,7 @@ export const TRUST_NAME: Record<Trust, string> = { read: t('읽기만', 'Read on
 export const APP_HINT: Record<Trust, string> = {
   read: t('읽기만 합니다. 명령은 돌리지 않습니다', 'Reads only. Runs no commands'),
   ask: t('파일 고치기 · 명령 · PR 올리기 · PR 합치기를 하나씩 묻습니다', 'Asks before each file edit, command, opening the PR and merging it'),
-  plan: t('먼저 계획을 보입니다. 승인할 때 이어 갈 방법(수정 자동 · 하나씩 확인)을 고릅니다', 'Shows a plan first. You choose how to continue (auto-edit or confirm one by one) when you approve it'),
+  plan: t('먼저 계획을 보입니다. 승인할 때 이어 갈 방법(자동 · 수정 자동 · 하나씩 확인)을 고릅니다', 'Shows a plan first. You choose how to continue (auto, auto-edit or confirm one by one) when you approve it'),
   edit: t('작업 폴더에서 묻지 않고 고치고 시험합니다. PR을 올리고, CI가 초록이면 묻지 않고 합칩니다. 웹 · 지우기 · 밖으로 보내기 · 작업 폴더 밖 · 비밀이 든 곳은 묻습니다', 'Edits and tests in its work folder without asking. Opens the PR and merges it without asking once CI is green. Asks for the web, deleting, sending outside, anything outside the work folder and places that hold secrets'),
   auto: t('작업 폴더에서 묻지 않고 고치고 시험하며, 웹도 묻지 않습니다. PR을 올리고, CI가 초록이면 묻지 않고 합칩니다. 지우기 · 밖으로 보내기 · 작업 폴더 밖 · 돈 · 계정 · 비밀이 든 곳은 묻습니다', 'Edits and tests in its work folder and uses the web without asking. Opens the PR and merges it without asking once CI is green. Asks for deleting, sending outside, anything outside the work folder, money, accounts and places that hold secrets'),
 }
