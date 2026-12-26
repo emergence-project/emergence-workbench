@@ -1495,7 +1495,7 @@ try {
   const kept = boxed ? await page.context().storageState() : null
   if (options.sample !== 'subjects') {
     if (boxed) { await browser.close(); browser = await launch() }
-    const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: options.scale, reducedMotion: 'reduce', colorScheme: 'light' })
+    const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: options.scale, reducedMotion: 'reduce', colorScheme: screenScheme(options.theme, 'phone') })
     await phone.addInitScript((language) => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language })) } catch { /* ignore */ } }, options.lang)
     await appDocsOn(phone)
     watchErrors(phone)

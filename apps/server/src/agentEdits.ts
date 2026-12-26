@@ -227,13 +227,19 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
     : mine?.size || forced?.size !== 0 ? holdHumanEdits(st.text, next, forced && new Set([...(mine ?? []), ...forced])) : null
   if (hold?.held.length) {
     next = hold.applied
-    const reasonOf = (after: string) => req.edits.find((e) => e.reason?.trim() && after && (after.includes(e.new.trim()) || e.new.includes(after)))?.reason?.replace(/\s+/g, ' ').trim().slice(0, 300)
+    // 카드의 이유: 바꾸기 전 글과 바꾼 글이 모두 맞는 고침, 없으면(앞 고침이 만든 글을 다시 고침) 바꾼 글만 맞는 고침. 빈 글(지움)은 어느 글에나 들어 있으므로 바꾼 글만으로는 견주지 않는다
+    const near = (a: string, b: string) => a.includes(b.trim()) || b.includes(a)
+    const reasonOf = (h: { before: string; after: string }) => {
+      const given = req.edits.filter((e) => e.reason?.trim())
+      const e = given.find((x) => near(h.before, x.old) && near(h.after, x.new)) ?? given.find((x) => h.after && x.new.trim() && near(h.after, x.new))
+      return e?.reason?.replace(/\s+/g, ' ').trim().slice(0, 300)
+    }
     suggest.push((d) => {
       // 같은 문단에 다시 온 제안은 앞의 것을 갈음하되 id는 그대로 둔다 (12/1: 의견을 받은 대화가 같은 도구로 다시 써도 같은 카드가 새 글로 바뀐다)
       const same = (x: Suggestion) => x.key === key && hold.held.some((h) => h.before === x.before)
       const was = (d.suggestions ?? []).filter(same)
       d.suggestions = [...(d.suggestions ?? []).filter((x) => !same(x)),
-        ...hold.held.map((h, k) => { const reason = reasonOf(h.after); return { id: was.find((x) => x.before === h.before)?.id ?? `${Date.now().toString(36)}-${k}`, key, target: req.target, title: st.title, before: h.before, after: h.after, ...(h.section && { section: h.section }), ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) } })]
+        ...hold.held.map((h, k) => { const reason = reasonOf(h); return { id: was.find((x) => x.before === h.before)?.id ?? `${Date.now().toString(36)}-${k}`, key, target: req.target, title: st.title, before: h.before, after: h.after, ...(h.section && { section: h.section }), ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) } })]
     })
   }
   const heldCount = (hold?.held.length ?? 0) + (plan?.held.length ?? 0)

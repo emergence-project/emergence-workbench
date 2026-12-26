@@ -40,7 +40,7 @@ code:
 ### 중단 조건
 - 사용자가 사람 페이지 대신 논문 라이브러리의 저자 찾기로 충분하다고 판단할 때.
 ### 지킬 것
-- 수정 창의 값은 「저장」을 눌러야 저장됩니다. 창을 닫으면 고친 것이 남지 않습니다.
+- 수정 창의 값은 「저장」을 눌러야 저장됩니다. 저장하지 않고 창을 닫으면 고치던 값은 앱을 새로 고치기 전까지 창에만 남고, 다시 열면 이어서 고칩니다.
 - 사진은 그림 파일만 받습니다.
 ### 결정
 - **사람 수정을 주제 수정과 같은 창으로 하고, 소속을 자동완성한다.** (2026-10-18)
@@ -70,7 +70,7 @@ code:
 ### Stop when
 - The user decides that author search in the paper library is enough instead of person pages.
 ### Keep
-- Values in the edit dialog are saved only when the user presses Save. Closing the dialog keeps no change.
+- Values in the edit dialog are saved only when the user presses Save. When the user closes it without saving, the unsaved values stay only in the dialog until the app reloads, and opening it again continues the edit.
 - A photo takes only image files.
 ### Decisions
 - **Editing a person uses the same dialog as editing a topic, with affiliation autocomplete.** (2026-10-18)
