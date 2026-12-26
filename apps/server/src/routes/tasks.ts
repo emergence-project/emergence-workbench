@@ -10,7 +10,7 @@ import { otherBranch } from '../agentOverview.js'
 import { reportTask2, taskOfChat } from '../taskReport2.js'
 import { writesFormat2 } from '../taskFormat2.js'
 import { readRuns, recordReview, recordRun } from '../taskRuns.js'
-import { convertInChat, startConvert } from '../taskConvert.js'
+import { convertInChat, convertsMany, startConvert } from '../taskConvert.js'
 import { startReview, withOld } from '../proofReview.js'
 import { TaskOpinions } from '../taskOpinions.js'
 import { handOver, keepClaim, startTask } from '../taskStart.js'
@@ -108,9 +108,9 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   /** 형식 2 작업의 보고 (MCP report_task의 새 칸). taskId가 없으면 그 대화의 작업을 찾거나 만든다 */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/task-reports', replies(C.Report2Reply), async (req): Promise<C.Report2Reply> =>
   {
-    const { chat } = parseBody(C.Report2Body, req.body)
+    const { rid } = req.params, body = parseBody(C.Report2Body, req.body), { chat } = body
     if (chat && ctx.agentChats?.askedOf(chat)) throw new WorkbenchError(403, t('앱이 검산이나 점검을 시켜 연 대화는 작업 보고를 쓰지 않습니다.', 'A conversation that the app opened for a check does not write task reports: report with the tool for its job.'))
-    return withBranch(req.params.rid, reportTask2(wbOf(req.params.rid), parseBody(C.Report2Body, req.body), agentOf(req)))
+    return withBranch(rid, reportTask2(wbOf(rid), body, agentOf(req), new Date(), convertsMany(rid, body.taskId, chat, ctx.agentChats)))
   })
   /** 실행 기록 하나 덧붙이기 (MCP record_run) */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/task-runs', replies(C.RunReply), async (req): Promise<C.RunReply> =>
