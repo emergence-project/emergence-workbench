@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { compare, isSource, LINE_LIMIT, LINE_WIDTH, lowered, measure } from './check-ratchet.mjs'
+import { compare, isSource, LINE_LIMIT, LINE_NOTICE, LINE_WIDTH, lowered, measure } from './check-ratchet.mjs'
 
 test('타입 단언은 as T와 @ts-ignore를 세고, as const · 글 · 주석은 세지 않는다', () => {
   const src = [
@@ -37,9 +37,14 @@ test('기준보다 늘면 실패, 줄면 알리기만, 기준 없는 큰 새 파
   const base = { lines: { 'big.ts': 1000 }, casts: { 'big.ts': 5 } }
   assert.equal(compare({ 'big.ts': { lines: 1001, casts: 5 } }, base).problems.length, 1)
   assert.equal(compare({ 'big.ts': { lines: 1000, casts: 6 } }, base).problems.length, 1)
-  assert.deepEqual(compare({ 'big.ts': { lines: 900, casts: 4 } }, base), { problems: [], lower: ['big.ts 줄 수 1000 → 900', 'big.ts 타입 단언 5 → 4'] })
+  assert.deepEqual(compare({ 'big.ts': { lines: 900, casts: 4 } }, base), { problems: [], lower: ['big.ts 줄 수 1000 → 900', 'big.ts 타입 단언 5 → 4'], near: [] })
   assert.equal(compare({ 'new.ts': { lines: LINE_LIMIT + 1, casts: 0 } }, base).problems.length, 1)
   assert.equal(compare({ 'big.ts': { lines: 1000, casts: 5 }, 'new.ts': { lines: LINE_LIMIT, casts: 1 } }, base).problems.length, 1)
+})
+
+test('LINE_NOTICE를 넘으면 알리기만 하고 LINE_LIMIT을 넘으면 실패한다 (12/26)', () => {
+  const at = (lines) => { const r = compare({ 'a.ts': { lines, casts: 0 } }, { lines: {}, casts: {} }); return [r.near.length, r.problems.length] }
+  assert.deepEqual([LINE_NOTICE, LINE_NOTICE + 1, LINE_LIMIT, LINE_LIMIT + 1].map(at), [[0, 0], [1, 0], [1, 0], [0, 1]])
 })
 
 test('파일을 나눠 단언을 옮기면 전체가 늘지 않는 한 통과한다 (11/27)', () => {
