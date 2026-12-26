@@ -267,6 +267,7 @@ const fileList = (files: string[]) => {
  * 같은 파일을 다르게 고쳤거나, 커밋 안 한 변경이 GitHub에서 받아 바뀔 파일에 있으면 아무것도 바꾸지 않고 그 파일을 알린다.
  * 같은 파일을 고쳤어도 지금 내용이 같으면 겹침이 아니다 (12/26: 앱이 기록을 GitHub 위에 따로 얹어 올리면(pathsync.ts 2-b) 같은 내용의 커밋이 양쪽에 생긴다).
  * 그때는 커밋을 하나씩 옮기면 도중의 판끼리 부딪힐 수 있어, 옮기지 않고 합치기 커밋으로 잇는다.
+ * 올리지 않은 합치기 커밋이 이미 있을 때도 합치기 커밋으로 잇는다.
  * 커밋 안 한 다른 변경은 치우지 않고 그 자리에 둔다(rebaseAside). 합치기 전 HEAD는 BEFORE_MERGE_REF에 남긴다
  */
 async function mergeDivergedUnlocked(root: string): Promise<RepoSync> {
@@ -281,9 +282,12 @@ async function mergeDivergedUnlocked(root: string): Promise<RepoSync> {
   const [mine, theirs, differ] = await Promise.all([touchedBy('HEAD'), touchedBy('@{upstream}'), changed('HEAD', '@{upstream}')])
   const shared = [...mine].filter((p) => theirs.has(p))
   const both = shared.filter((p) => differ.has(p)).sort()
+  // 올리지 않은 합치기 커밋이 있으면(합친 뒤 올리지 못했을 때) rebase는 그것을 풀어 옛 커밋을 다시 얹으므로, 이미 푼 겹침에 또 부딪힌다
+  const joined = Number(await git(root, 'rev-list', '--merges', '--count', '@{upstream}..HEAD')) > 0
   if (both.length) {
     const f = fileList(both)
-    throw new SyncError(t(`이 컴퓨터와 GitHub가 같은 파일을 고쳐 합치지 않았습니다: ${f.ko}. 어느 쪽을 남길지 정해야 하니 터미널에서 git pull --rebase로 합쳐 주세요`, `Not merged because this computer and GitHub changed the same files: ${f.en}. Choosing which version to keep needs git pull --rebase in a terminal`))
+    const pull = `git pull ${joined ? '--no-rebase' : '--rebase'}`
+    throw new SyncError(t(`이 컴퓨터와 GitHub가 같은 파일을 고쳐 합치지 않았습니다: ${f.ko}. 어느 쪽을 남길지 정해야 하니 터미널에서 ${pull}로 합쳐 주세요`, `Not merged because this computer and GitHub changed the same files: ${f.en}. Choosing which version to keep needs ${pull} in a terminal`))
   }
   const [status, untracked] = await Promise.all([git(root, ...syncCommands.status), git(root, ...syncCommands.untracked)])
   const local = new Set([...workingChanges(status).paths, ...listFiles(untracked)])
@@ -292,7 +296,7 @@ async function mergeDivergedUnlocked(root: string): Promise<RepoSync> {
     const f = fileList(touched)
     throw new SyncError(t(`커밋 안 한 변경이 GitHub가 고친 파일에 있어 합치지 않았습니다: ${f.ko}. 먼저 커밋해 주세요`, `Not merged because uncommitted changes touch files GitHub changed: ${f.en}. Commit them first`))
   }
-  try { await rebaseAside(root, '@{upstream}', BEFORE_MERGE_REF, shared.length > 0) } catch (e) {
+  try { await rebaseAside(root, '@{upstream}', BEFORE_MERGE_REF, joined || shared.length > 0) } catch (e) {
     throw new SyncError(t(`합치지 못해 그대로 두었습니다: ${firstLine(e)}`, `Could not merge, so nothing was changed: ${firstLine(e)}`))
   }
   return syncNowUnlocked(root)
@@ -339,7 +343,7 @@ const list = (raw: string) => raw.split('\0').filter(Boolean)
  *    git이 그 파일마다 고친 것이 없는지 다시 보고, 하나라도 있으면 아무것도 쓰지 않고 거절한다.
  *
  * 멈추면 던지고, 그때는 아무것도 바뀌지 않았다. keepOld를 주면 옮기기 전 커밋을 그 ref에 남긴다.
- * join이면 1에서 rebase 대신 두 쪽을 잇는 합치기 커밋을 만든다 (양쪽에 같은 내용의 커밋이 있을 때). 나머지는 같다.
+ * join이면 1에서 rebase 대신 두 쪽을 잇는 합치기 커밋을 만든다 (양쪽에 같은 내용의 커밋이 있거나, old에 올리지 않은 합치기 커밋이 있을 때). 나머지는 같다.
  */
 export async function rebaseAside(root: string, upstream: string, keepOld?: string, join = false): Promise<void> {
   const git = (...args: string[]) => gitAt(root, args, { timeout: FAR })

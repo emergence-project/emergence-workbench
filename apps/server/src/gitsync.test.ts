@@ -297,6 +297,32 @@ describe('sync button', () => {
     expect(snapshot(mine)).toEqual(before)
   })
 
+  it('merges again after a merge commit could not be pushed and GitHub moved on in another file', async () => {
+    const { mine, remote, incoming } = syncRepo(tmp, 'sync-retry', { 'rec.md': '1\n', 'only.md': 'a\n', 'theirs.md': 'a\n', 'later.md': 'a\n' })
+    // the same record in two steps here and in one on GitHub: moving the steps one by one would conflict
+    for (const text of ['1\n2\n', '1\n2 changed\n3\n']) { fs.writeFileSync(path.join(mine, 'rec.md'), text); g(mine, 'commit', '-qam', 'Record') }
+    fs.writeFileSync(path.join(mine, 'only.md'), 'mine\n'); g(mine, 'commit', '-qam', 'Only here')
+    incoming({ 'rec.md': '1\n2 changed\n3\n', 'theirs.md': 'theirs\n' })
+    const first = g(mine, 'rev-parse', 'HEAD')
+    const hook = path.join(remote, 'hooks/pre-receive')
+    fs.mkdirSync(path.dirname(hook), { recursive: true })
+    fs.writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+    await expect(mergeDiverged(mine)).rejects.toThrow('GitHub에 올리지 못했습니다')
+    const joined = g(mine, 'rev-parse', 'HEAD')
+    expect(g(mine, 'rev-list', '--merges', '--count', '@{upstream}..HEAD')).toBe('1')
+    expect(g(mine, 'rev-parse', BEFORE_MERGE_REF)).toBe(first)
+
+    fs.rmSync(hook)
+    incoming({ 'later.md': 'later\n' })
+    expect(await mergeDiverged(mine)).toMatchObject({ ahead: 0, behind: 0, dirty: 0 })
+    const read = (f: string) => fs.readFileSync(path.join(mine, f), 'utf8')
+    expect(['rec.md', 'only.md', 'theirs.md', 'later.md'].map(read)).toEqual(['1\n2 changed\n3\n', 'mine\n', 'theirs\n', 'later\n'])
+    expect(g(remote, 'rev-parse', 'main')).toBe(g(mine, 'rev-parse', 'HEAD'))
+    // the ref holds the state before this merge, and the state before the first one is still in the history
+    expect(g(mine, 'rev-parse', BEFORE_MERGE_REF)).toBe(joined)
+    expect(g(mine, 'merge-base', first, 'HEAD')).toBe(first)
+  })
+
   it('does not bring back what one side deleted or undid after both sides held the same content', async () => {
     const { mine, remote, incoming } = syncRepo(tmp, 'sync-undone', { 'a.md': 'x\n', 'b.md': 'x\n', 'c.md': 'x\n' })
     const commit = (files: Record<string, string>) => {
