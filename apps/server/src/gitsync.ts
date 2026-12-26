@@ -253,6 +253,14 @@ async function syncNowUnlocked(root: string): Promise<RepoSync> {
 
 /** 합치기 전 HEAD를 남겨 두는 곳. 잘못 합쳤으면 터미널에서 git reset --keep refs/workbench/before-merge로 되돌린다 (--hard는 커밋 안 한 글을 지운다) */
 export const BEFORE_MERGE_REF = 'refs/workbench/before-merge'
+/** 「합치기」가 만든 커밋. 브랜치와 함께 바뀐다. 이 커밋이 GitHub에 없으면 합친 뒤 올리지 못한 것이다 */
+const MERGED_REF = 'refs/workbench/merged'
+
+/** 합친 것을 GitHub에 올리지 못한 채 남아 있는지 (12/26). 합치기와 상관없이 올리지 않은 커밋은 세지 않는다 */
+export async function mergeNotPushed(root: string): Promise<boolean> {
+  const inside = (ref: string) => git(root, 'merge-base', '--is-ancestor', MERGED_REF, ref).then(() => true, () => false)
+  return await inside('HEAD') && !await inside('@{upstream}')
+}
 
 const listFiles = (raw: string) => raw.split('\0').filter(Boolean)
 const fileList = (files: string[]) => {
@@ -342,7 +350,7 @@ const list = (raw: string) => raw.split('\0').filter(Boolean)
  * 2. 브랜치를 잠근 채(그 사이 다른 커밋이 끼지 못하게) upstream이 바꾼 파일만 사용자의 폴더에 쓴다.
  *    git이 그 파일마다 고친 것이 없는지 다시 보고, 하나라도 있으면 아무것도 쓰지 않고 거절한다.
  *
- * 멈추면 던지고, 그때는 아무것도 바뀌지 않았다. keepOld를 주면 옮기기 전 커밋을 그 ref에 남긴다.
+ * 멈추면 던지고, 그때는 아무것도 바뀌지 않았다. keepOld를 주면 옮기기 전 커밋을 그 ref에, 만든 커밋을 MERGED_REF에 남긴다.
  * join이면 1에서 rebase 대신 두 쪽을 잇는 합치기 커밋을 만든다 (양쪽에 같은 내용의 커밋이 있거나, old에 올리지 않은 합치기 커밋이 있을 때). 나머지는 같다.
  */
 export async function rebaseAside(root: string, upstream: string, keepOld?: string, join = false): Promise<void> {
@@ -360,7 +368,7 @@ export async function rebaseAside(root: string, upstream: string, keepOld?: stri
   if (stray.length) throw new Error(t(`옮긴 커밋이 이 파일의 내용을 담지 못합니다: ${stray.slice(0, 5).join(', ')}`, `The moved commits would lose content in: ${stray.slice(0, 5).join(', ')}`))
 
   await git('update-index', '-q', '--refresh').catch(() => '') // 고친 파일이 있으면 1로 끝난다. 시각만 바뀐 파일을 고친 것으로 보지 않게
-  await withRefs(root, [`update ${branch} ${next} ${old}`, ...(keepOld ? [`update ${keepOld} ${old}`] : [])], async () => {
+  await withRefs(root, [`update ${branch} ${next} ${old}`, ...(keepOld ? [`update ${keepOld} ${old}`, `update ${MERGED_REF} ${next}`] : [])], async () => {
     if (await git('symbolic-ref', '--quiet', 'HEAD') !== branch) throw new Error(t('그 사이 다른 브랜치로 바뀌었습니다', 'The branch changed in the meantime'))
     // read-tree는 고친 파일 · 새 파일은 덮지 않지만 무시하는(.gitignore) 파일은 덮는다: 그것만 여기서 본다
     const inWay = [...new Set((await changed(old, next, '--diff-filter=A')).flatMap((f) => occupant(root, f) ?? []))]

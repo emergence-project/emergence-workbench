@@ -18,14 +18,15 @@ const SHOW_PATHS = 5
  * 누르면 먼저 무엇이 커밋되고 무엇이 빠지는지(PDF 폴더 · 1MB 넘는 파일 · 안의 다른 저장소 · 비밀값으로 보이는 파일 · 맥이 남긴 파일)를 줄 아래에 종류마다 한 줄씩 보이고,
  * 「시작」을 눌러야 만든다. 「시작」은 본 미리보기의 지문(hash: 담을 파일 이름과 빼는 것, 파일 내용은 아님)을 보내고, 그사이 그것이 바뀌었으면 서버가 만들지 않아 미리보기를 다시 받아 보인다.
  * 되돌릴 수 없는 지우기가 아니라 확인 창을 쓰지 않는다 (.agents/design/design-system.md 4절 「확인」). 시작은 원격 · 올리기를 하지 않는다.
- * 라이브러리가 GitHub와 갈라졌으면(diverged) 저절로 받기가 멈춘 것을 알리고 「합치기」를 둔다 (12/26)
+ * 라이브러리가 GitHub와 갈라졌으면(diverged) 저절로 받기가 멈춘 것을 알리고 「합치기」를 둔다 (12/26).
+ * 합친 뒤 올리지 못했을 때도 서버가 diverged로 알려 그대로 남는다. 실패하면 줄의 수를 다시 읽는다(onMergeFailed)
  */
-export function LibraryGitRow({ loaded, repo, gitMissing, diverged, onStarted, onMerged }: { loaded: boolean; repo: RepoInfo | null; gitMissing: boolean; diverged: boolean; onStarted(message: string): void; onMerged(repo: LibraryRepo): void }) {
+export function LibraryGitRow({ loaded, repo, gitMissing, diverged, onStarted, onMerged, onMergeFailed }: { loaded: boolean; repo: RepoInfo | null; gitMissing: boolean; diverged: boolean; onStarted(message: string): void; onMerged(repo: LibraryRepo): void; onMergeFailed(): void }) {
   const [merging, setMerging] = useState(false)
   const [mergeError, setMergeError] = useState<string | null>(null)
   const merge = () => {
     setMerging(true); setMergeError(null)
-    conceptsApi.mergeLibrary().then(onMerged, (e: Error) => setMergeError(e.message)).finally(() => setMerging(false))
+    conceptsApi.mergeLibrary().then(onMerged, (e: Error) => { setMergeError(e.message); onMergeFailed() }).finally(() => setMerging(false))
   }
   const [open, setOpen] = useState(false)
   const [plan, setPlan] = useState<LibraryGitPlan | null>(null)

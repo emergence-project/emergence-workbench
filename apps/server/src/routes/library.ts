@@ -14,7 +14,7 @@ import { createConcept, createPaper, findStudyAsset, libraryNoteFile, readLibrar
 import { WorkbenchError, ConflictError } from '../workbench.js'
 import { setProjectConcept } from '../projectConcepts.js'
 import { checkCitations, citedKeys } from '../libraryBib.js'
-import { mergeDiverged, repoInfo, SyncError } from '../gitsync.js'
+import { mergeDiverged, mergeNotPushed, repoInfo, SyncError } from '../gitsync.js'
 import { gitUsable } from '../git.js'
 import { previewStart, startLibraryGit } from '../libraryGitStart.js'
 import { sameComputer } from '../hostGuard.js'
@@ -37,7 +37,8 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
   })
   const libraryRepo = async (lib: string): Promise<C.LibraryRepo> => {
     const repo = await repoInfo(lib)
-    const diverged = registry.librarySync !== 'folder' && repo.state === 'ok' && !!repo.ahead && !!repo.behind
+    // 합친 뒤 올리지 못했으면 받을 것이 없어도 남긴다: 「합치기」를 다시 누르면 올린다
+    const diverged = registry.librarySync !== 'folder' && repo.state === 'ok' && !!repo.ahead && (!!repo.behind || await mergeNotPushed(lib))
     return { repo, ...(diverged && { diverged }) }
   }
   /** Git 줄의 「합치기」 (12/26): 라이브러리가 GitHub와 갈라져 저절로 받기가 멈췄을 때. 조건은 프로젝트의 「합치기」와 같다 (gitsync.ts mergeDiverged) */

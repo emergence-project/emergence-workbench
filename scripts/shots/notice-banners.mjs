@@ -127,10 +127,15 @@ await caseOf('bell-count-clear-of-neighbor', async (page) => {
 // 예제 라이브러리는 GitHub에 이어져 있지 않아 저장소 답을 가로챈다. 진짜 합치기는 서버 시험(libraryGitStart.test.ts)이 본다
 await caseOf('library-diverged-line', async (page) => {
   const line = '라이브러리가 GitHub와 갈라져 자동 받기가 멈춤'
-  let diverged = true
-  const answer = () => ({ repo: { state: 'ok', branch: 'main', upstream: 'origin/main', remote: { name: 'origin', shown: 'github.com/example/library', web: null }, last: null, dirty: 0, untracked: 0, ahead: diverged ? 12 : 0, behind: diverged ? 7 : 0, fetchedAt: Date.now() }, ...(diverged && { diverged }) })
+  let ahead = 12, behind = 7
+  const answer = () => ({ repo: { state: 'ok', branch: 'main', upstream: 'origin/main', remote: { name: 'origin', shown: 'github.com/example/library', web: null }, last: null, dirty: 0, untracked: 0, ahead, behind, fetchedAt: Date.now() }, ...(ahead && { diverged: true }) })
   await page.route(`${base.origin}/api/library/repo`, (route) => route.fulfill({ json: answer() }))
-  await page.route(`${base.origin}/api/library/repo/merge`, (route) => { diverged = false; return route.fulfill({ json: answer() }) })
+  // 처음에는 합치기만 되고 올리지 못한다. 다시 누르면 올린다
+  await page.route(`${base.origin}/api/library/repo/merge`, (route) => {
+    if (behind) { behind = 0; return route.fulfill({ status: 409, json: { error: 'GitHub에 올리지 못했습니다' } }) }
+    ahead = 0
+    return route.fulfill({ json: answer() })
+  })
   await page.goto(`${base.href}#/`)
   const bell = page.locator('[data-ui="알림 종"]'), list = page.locator('[data-ui="알림 목록"]')
   await bell.click()
@@ -138,6 +143,13 @@ await caseOf('library-diverged-line', async (page) => {
   await page.screenshot({ path: `${out}/library-diverged-line.png` })
   await list.getByText(line).click()
   await page.waitForURL((u) => u.hash === '#/settings/library')
+  await page.locator('[data-ui="라이브러리 갈라짐"]').waitFor()
+  await page.locator('[data-ui="합치기"]').click()
+  await page.locator('[data-ui="라이브러리 갈라짐"]').getByText('GitHub에 올리지 못했습니다').waitFor()
+  await page.locator('[data-ui="라이브러리 Git 상태"]').getByText('받을 커밋 0개').waitFor()
+  await page.screenshot({ path: `${out}/library-merge-not-pushed.png` })
+  // 화면을 다시 열어도 안내와 「합치기」가 남는다
+  await page.reload()
   await page.locator('[data-ui="라이브러리 갈라짐"]').waitFor()
   await page.locator('[data-ui="합치기"]').click()
   await page.locator('[data-ui="라이브러리 갈라짐"]').waitFor({ state: 'detached' })

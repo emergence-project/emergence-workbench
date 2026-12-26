@@ -626,6 +626,49 @@ describe('라이브러리 Git 길 (서버)', () => {
     expect(fs.readFileSync(path.join(lib, 'note.md'), 'utf8')).toBe('mine\n')
     await a.close()
   })
+  it.each([['같은 기록이 양쪽에 있어 합치기 커밋으로 이을 때', 'note.md'], ['서로 다른 파일이라 커밋을 옮길 때', 'theirs.md']])('합친 뒤 올리기만 실패하면 안내와 「합치기」가 남고, 다시 누르면 올린다: %s', async (_, theirs) => {
+    const dir = tmp(), remote = path.join(dir, 'remote.git'), [lib, other] = [path.join(dir, 'library'), path.join(dir, 'other')]
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote])
+    const commit = (at: string, files: Record<string, string>) => {
+      for (const [f, text] of Object.entries(files)) fs.writeFileSync(path.join(at, f), text)
+      gitOut(at, 'add', '-A'); gitOut(at, 'commit', '-qm', 'Sample')
+    }
+    execFileSync('git', ['clone', '-q', remote, lib], { stdio: 'ignore' })
+    commit(lib, { 'papers.yaml': 'a\n', 'note.md': 'a\n', 'theirs.md': 'a\n' })
+    gitOut(lib, 'push', '-q', '-u', 'origin', 'HEAD:main')
+    execFileSync('git', ['clone', '-q', remote, other])
+    const url = '/api/library/repo'
+    const a = appWith(lib)
+    const state = async () => (await a.inject({ method: 'GET', url })).json()
+    commit(lib, { 'papers.yaml': 'mine\n', 'note.md': 'same\n' })
+    // 합치기와 상관없이 올리지 않은 커밋만 있으면 알리지 않는다
+    expect(await state()).toMatchObject({ repo: { ahead: 1, behind: 0 } })
+    expect((await state()).diverged).toBeUndefined()
+    commit(other, { [theirs]: 'same\n' }); gitOut(other, 'push', '-q')
+
+    const hook = path.join(remote, 'hooks', 'pre-receive')
+    fs.mkdirSync(path.dirname(hook), { recursive: true })
+    fs.writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+    const failed = await a.inject({ method: 'POST', url: `${url}/merge` })
+    expect(failed.statusCode).toBe(409)
+    expect(failed.json().error).toContain('GitHub에 올리지 못했습니다')
+    expect(await state()).toMatchObject({ diverged: true, repo: { behind: 0 } })
+    // 그 위에 커밋이 더 생겨도 남는다
+    commit(lib, { 'papers.yaml': 'more\n' })
+    expect(await state()).toMatchObject({ diverged: true, repo: { behind: 0 } })
+
+    fs.rmSync(hook)
+    const again = await a.inject({ method: 'POST', url: `${url}/merge` })
+    expect(again.statusCode).toBe(200)
+    expect(again.json()).toMatchObject({ repo: { ahead: 0, behind: 0 } })
+    expect(again.json().diverged).toBeUndefined()
+    gitOut(other, 'pull', '-q', '--ff-only')
+    expect(['papers.yaml', 'note.md', theirs].map((f) => fs.readFileSync(path.join(other, f), 'utf8'))).toEqual(['more\n', 'same\n', 'same\n'])
+    // 올린 뒤의 새 커밋은 다시 알리지 않는다
+    commit(lib, { 'papers.yaml': 'later\n' })
+    expect((await state()).diverged).toBeUndefined()
+    await a.close()
+  })
   it('다른 기기 · 프록시를 거친 요청으로는 만들지 않는다', async () => {
     const lib = library()
     const a = appWith(lib)

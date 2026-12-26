@@ -66,7 +66,8 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
             <span className="nowrap tip-end" data-tip={t('앱 설정 파일 config.yaml의 library:', 'library: in the app settings file config.yaml')}><LibraryLink /></span>
           </SetRow>
           {info?.path && <LibraryGitRow loaded={loaded} repo={repo} gitMissing={gitMissing} diverged={diverged} onStarted={(message) => { onSaved(message); void reloadRepo() }}
-            onMerged={(r) => { showRepo(r); onSaved(t('라이브러리를 GitHub와 합쳤습니다', 'Merged the library with GitHub')); void queries.invalidateQueries({ queryKey: LIBRARY_REPO_KEY }) }} />}
+            onMerged={(r) => { showRepo(r); onSaved(t('라이브러리를 GitHub와 합쳤습니다', 'Merged the library with GitHub')); void queries.invalidateQueries({ queryKey: LIBRARY_REPO_KEY }) }}
+            onMergeFailed={() => void reloadRepo()} />}
         </div>
       </section>
 
