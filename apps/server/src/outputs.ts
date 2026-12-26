@@ -166,7 +166,10 @@ export function takeUserEdit(dir: string, raw: RawOutput, note?: string): boolea
   return true
 }
 
-function previewOf(ext: string, file: string, bytes: number | null): { preview: OutputPreview; text?: string } {
+/** 글마다 주소(data-text-path)가 있는 슬라이드가 머리(앞 4KB)에 적는 표시 */
+const SLIDES = /<meta\s[^>]*name=["']hz:slide-selector["']/i
+
+function previewOf(ext: string, file: string, bytes: number | null): { preview: OutputPreview; text?: string; slides?: true } {
   if (bytes === null) return { preview: 'none' }
   if (IMAGE.has(ext)) return bytes <= 20 * 1024 * 1024 ? { preview: 'image' } : { preview: 'none' }
   const html = ext === 'html' || ext === 'htm'
@@ -175,9 +178,10 @@ function previewOf(ext: string, file: string, bytes: number | null): { preview: 
   const fd = fs.openSync(file, 'r')
   try { fs.readSync(fd, buf, 0, buf.length, 0) } finally { fs.closeSync(fd) }
   // 잘린 마지막 글자(UTF-8 중간)는 버린다
-  const text = buf.toString('utf8').replace(/�+$/, '').slice(0, 1500)
+  const head = buf.toString('utf8')
+  const text = head.replace(/�+$/, '').slice(0, 1500)
   // 웹 쪽(시안)은 화면이 틀을 띄우지 않고 앞부분의 글만 보인다: 스크립트 · 바깥 요청 없이
-  return { preview: html ? 'html' : TABLE.has(ext) ? 'table' : 'text', text }
+  return { preview: html ? 'html' : TABLE.has(ext) ? 'table' : 'text', text, ...(html && SLIDES.test(head) && { slides: true as const }) }
 }
 
 const daysSince = (at: string | undefined, now: Date) => {
@@ -315,7 +319,7 @@ export function editOutputText(wb: Workbench, id: string, body: OutputTextBody, 
   if (!byUser) throw new WorkbenchError(403, t('작업물은 사용자가 화면에서 고칩니다. 에이전트는 add_output으로 다음 판을 건넵니다', 'The user edits outputs on the screen. An agent hands over the next version with add_output'))
   const dir = folderOf(wb, id)
   const { raw, text } = load(dir)
-  if (!(OUTPUT_TEXT_EDIT as readonly string[]).includes(extOf(raw.name))) throw new WorkbenchError(400, t('앱에서 고치는 형식이 아닙니다 (md · txt · tex · tikz · svg · csv · tsv)', 'This format is not edited in the app (md, txt, tex, tikz, svg, csv, tsv)'))
+  if (!(OUTPUT_TEXT_EDIT as readonly string[]).includes(extOf(raw.name))) throw new WorkbenchError(400, t('앱에서 고치는 형식이 아닙니다 (md · txt · tex · tikz · svg · csv · tsv · html)', 'This format is not edited in the app (md, txt, tex, tikz, svg, csv, tsv, html)'))
   if (hashOf(text) !== body.baseHash) throw new ConflictError(t('읽은 뒤 작업물이 바뀌었습니다. 다시 읽고 고치세요', 'The output changed after you read it. Read it again'), hashOf(text))
   const cur = path.join(dir, raw.name)
   const last = raw.versions.at(-1)
