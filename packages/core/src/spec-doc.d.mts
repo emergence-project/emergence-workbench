@@ -101,9 +101,9 @@ export const APPROVED_SECTIONS: readonly string[]
 /** 명세의 열두 칸과 차례. 앞의 BRIEF_COUNT개가 「승인할 내용」이다 */
 export declare const REPORT_PARTS: readonly ['목표', '배경', '변경', '정할 것', '위험', '확인할 것', '작업 계획', '완료 조건', '하지 않을 것', '건드릴 영역', '참고', '승인']
 export declare const BRIEF_COUNT: number
-/** 새 양식(`## 3. 변경`처럼 정한 번호와 이름의 제목)의 글인가.lines = unfenced(본문) */
+/** 새 양식의 글인가: 맨 먼저 나오는 칸의 머리가 `## 3. 변경`처럼 정한 번호와 이름의 제목이다. lines = unfenced(본문) */
 export function isReport(lines: readonly string[]): boolean
-export function reportRanges(lines: readonly string[], name: string): [number, number][]
+export function reportRanges(lines: readonly string[], name: string | readonly string[]): [number, number][]
 export function approvalHead(lines: readonly string[]): RegExp
 export const NO_GOAL: '없음'
 export function specFrontMatter(text: string): { fields: Record<string, string>; body: string }

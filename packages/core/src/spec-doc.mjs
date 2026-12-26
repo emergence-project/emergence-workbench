@@ -12,22 +12,21 @@ export const WRITTEN_STATES = ['작성 중', '승인 기다림']
 export const APPROVED_SECTIONS = ['승인할 내용', '목표', '완료 조건', '하지 않을 것', '건드릴 영역']
 /**
  * 명세의 열두 칸과 차례 (12/26 사용자 결정). 앞의 여섯이 사용자가 읽고 승인하는 「승인할 내용」이다.
- * 새 양식은 `## 1. 목표`가 있는 글이고 칸은 `##` 제목으로만 나뉜다. 옛 명세는 「내가 읽을 것」의 네 칸과 굵은 글씨의 이름으로 적혀 있고, 그대로 읽는다
+ * 새 양식은 `## 1. 목표`로 시작하는 글이고(isReport) 칸은 `##` 제목으로만 나뉜다. 옛 명세는 「내가 읽을 것」의 네 칸과 굵은 글씨의 이름으로 적혀 있고, 그대로 읽는다
  */
 export const REPORT_PARTS = ['목표', '배경', '변경', '정할 것', '위험', '확인할 것', '작업 계획', '완료 조건', '하지 않을 것', '건드릴 영역', '참고', '승인']
 export const BRIEF_COUNT = 6
 /** 승인할 내용의 줄 수: 옛 「내가 읽을 것」과 새 양식의 여섯 칸 */
 const BRIEF_LINES = 10, REPORT_LINES = 20
-/** 정한 번호와 이름의 제목(「## 3. 변경」)이 하나라도 있으면 새 양식이다: 목표를 빠뜨려도 옛 양식으로 읽지 않는다.
- * 「내가 읽을 것」 칸이 있는 옛 명세에 그런 제목을 더해도 옛 양식이다. 주석은 화면에 보이지 않아 보지 않는다. lines = unfenced(본문) */
-export function isReport(lines) {
-  const seen = lines.join('\n').replace(/<!--[\s\S]*?-->/g, '').split('\n')
-  return !seen.some((l) => /^(?:\*\*|#{2,6}[ \t]+)내가 읽을 것(?:\.|\*\*|[ \t]|$)/.test(l)) && seen.some((l) => { const m = /^## (\d+)\.[ \t]+(.+?)[ \t]*$/.exec(l); return !!m && REPORT_PARTS[m[1] - 1] === m[2] })
-}
-/** 새 양식에서 그 칸의 [제목 줄, 끝)들. 이름을 두 번 적었으면 모두 준다: 화면이 둘 다 그 칸에 보인다 */
+const PART_HEAD = new RegExp(`^(?:\\*\\*|#{2,6}[ \\t]+(?:\\d+\\.[ \\t]*)?)(?:내가 읽을 것|${REPORT_PARTS.join('|')})(?=[.*(#\\s]|$)`)
+/** 정한 번호와 이름의 제목 (「## 3. 변경」)이면 그 번호, 아니면 0 */
+const partNumber = (l) => { const m = /^## (\d+)\.[ \t]+(.+?)[ \t]*$/.exec(l); return m && REPORT_PARTS[m[1] - 1] === m[2] ? Number(m[1]) : 0 }
+/** 맨 먼저 나오는 칸의 머리가 정한 번호와 이름의 제목이면 새 양식이다: 뒤에 다른 양식의 머리를 더해도 양식은 바뀌지 않는다. 주석은 화면에 보이지 않아 보지 않는다. lines = unfenced(본문) */
+export const isReport = (lines) => partNumber(lines.join('\n').replace(/<!--[\s\S]*?-->/g, '').split('\n').find((l) => PART_HEAD.test(l)) ?? '') > 0
+/** 새 양식에서 그 칸의 [제목 줄, 끝)들. 이름을 두 번 적었으면 모두 준다: 화면이 둘 다 그 칸에 보인다. name은 여럿이어도 된다 */
 export function reportRanges(lines, name) {
   const heads = lines.flatMap((l, i) => { const m = /^##[ \t]+(?:\d+\.[ \t]*)?(.+?)\.?[ \t]*#*$/.exec(l); return m ? [{ i, name: m[1].replace(/[ \t]*\([^)]*\)$/, '').trim() }] : [] })
-  return heads.flatMap((h, k) => (h.name === name ? [[h.i, heads[k + 1]?.i ?? lines.length]] : []))
+  return heads.flatMap((h, k) => ([name].flat().includes(h.name) ? [[h.i, heads[k + 1]?.i ?? lines.length]] : []))
 }
 export const NO_GOAL = '없음'
 const END_WORDS = ['이룸', '바뀜', '그만둠']
@@ -488,10 +487,11 @@ export function changedAfterApproval(approvedText, text) {
 /** 새 양식의 「승인할 내용」: 목표 말고 다섯 칸. 번호 있는 물음은 뺀다: 옛 명세처럼 승인한 뒤 물음을 더해도 승인한 글이 바뀐 것이 아니다 */
 const reportBrief = (body) => REPORT_PARTS.slice(1, BRIEF_COUNT).flatMap((n) => { const l = (specSection(body, n) ?? '').split('\n'); return [`[${n}]`, ...(n === '정할 것' ? withoutQuestions(l) : l)] }).join('\n')
 /** 다섯 칸의 글 (APPROVED_SECTIONS의 차례). 옛 명세의 첫 칸은 「내가 읽을 것」이다. 이 글의 해시가 승인 줄에 적혀 있다: 읽는 법을 바꾸면 승인한 명세가 승인을 잃는다.
- * 새 양식의 첫 칸은 빈칸으로 시작하는 줄을 앞에 둔다. 글의 줄은 모두 앞 빈칸을 떼므로 옛 양식으로 바꿔 쓴 글은 같은 글이 될 수 없다: 양식을 바꾸면 다시 승인을 기다린다 */
+ * 새 양식의 첫 칸은 빈칸으로 시작한다: 글의 줄은 앞 빈칸을 떼므로 옛 양식으로 바꿔 쓴 글과 같을 수 없다. 옛 글에 정한 번호의 1–6번 제목이 섞였으면 화면에 보이는 그 칸도 넣는다 */
 export function approvedParts(text) {
-  const { body } = specFrontMatter(text), report = isReport(unfenced(body))
-  return APPROVED_SECTIONS.map((n, i) => (report && !i ? ' 열두 칸\n' : '') + (i ? specSection(body, n) ?? '' : report ? reportBrief(body) : specSection(body, '내가 읽을 것') ?? '').split('\n').filter((l) => !MARK.test(l)).map((l) => l.replace(/^([-*][ \t]+)\[[ xX]\][ \t]*/, '$1').trim()).filter(Boolean).join('\n'))
+  const { body } = specFrontMatter(text), lines = unfenced(body), report = isReport(lines), mixed = lines.some((l) => partNumber(l) && partNumber(l) <= BRIEF_COUNT)
+  const first = report ? reportBrief(body) : [specSection(body, '내가 읽을 것') ?? '', ...(mixed ? reportRanges(lines, REPORT_PARTS.slice(0, BRIEF_COUNT)).map(([a, b]) => lines.slice(a, b).join('\n')) : [])].join('\n')
+  return APPROVED_SECTIONS.map((n, i) => (report && !i ? ' 열두 칸\n' : '') + (i ? specSection(body, n) ?? '' : first).split('\n').filter((l) => !MARK.test(l)).map((l) => l.replace(/^([-*][ \t]+)\[[ xX]\][ \t]*/, '$1').trim()).filter(Boolean).join('\n'))
 }
 
 /**
