@@ -66,22 +66,32 @@ describe('셸 내장 명령이 따옴표 안의 글을 식으로 계산하는 �
       `printf '%d' "$(grep -c '-r' x)"`, `printf '%d' "$(grep -c "-H" x f)"`, `printf '%d' "$(grep '-r' -c x)"`, `printf '%d' "$(grep -c ''-r x)"`, `printf '%d' "$(git rev-list --count --left-right a...b)"`, `printf '%d' "$(stat -f %z '-L')"`,
       `for o in {-r,x}; do printf '%d' "$(grep -c $o d)"; done`, `echo '-r'; printf '%d' "$(grep -c $_ d)"`,
     ], 'no')
-    verdicts([`printf '%d' "$(grep -c '^a|b' "$f")"`, `printf '%d' "$(grep -ic "a b" f)"`, `printf '%d' "$(cat f | grep -c x)"`, `printf '%d' "$(git rev-list --count HEAD)"`], 'ok')
+    verdicts([`printf '%d' "$(grep -c '^a|b' f)"`, `printf '%d' "$(grep -ic "a b" f)"`, `printf '%d' "$(cat f | grep -c x)"`], 'ok')
   })
   it('재검토 2: 따옴표 없는 치환은 한 낱말만 내는 꼴만', () => {
     verdicts(['--show-toplevel', '--git-dir', '--show-prefix', '--abbrev-ref --all', 'a..b', 'HEAD^@', 'HEAD^!', 'HEAD^-'].map((x) => `[ $(git rev-parse ${x}) = /x ]`), 'no')
-    verdicts(['[ $(git rev-parse HEAD) = a ]', '[ $(git rev-parse --abbrev-ref HEAD) = main ]', '[ $(git rev-parse --short HEAD~1) = a ]', '[ "$(git rev-parse --show-toplevel)" = /x ]'], 'ok')
+    verdicts(['[ $(git rev-parse HEAD) = a ]', '[ $(git rev-parse --abbrev-ref HEAD) = main ]', '[ $(git rev-parse --short HEAD) = a ]', '[ "$(git rev-parse --show-toplevel)" = /x ]'], 'ok')
   })
   it('재검토 3: 낱말마다 그 낱말의 치환만 본다', () => {
     verdicts([
-      `printf '%s %d\\n' "$(basename a/b)" "$(wc -l < f)"`, `echo "$(date)"; printf '%d' "$(wc -l < f)"`, `[ "$(cat a)" = b ] && [ $(ls | wc -l) -gt 3 ]`, `for f in *.md; do printf '%5d %s\\n' "$(grep -c x "$f")" "$(basename "$f")"; done`,
+      `printf '%s %d\\n' "$(basename a/b)" "$(wc -l < f)"`, `echo "$(date)"; printf '%d' "$(wc -l < f)"`, `[ "$(cat a)" = b ] && [ $(ls | wc -l) -gt 3 ]`, `for f in docs/*.md; do printf '%5d %s\\n' "$(grep -c x "$f")" "$(basename "$f")"; done`,
     ], 'ok')
     verdicts([
       `printf '%d %s\\n' "$(basename a/b)" "$(wc -l < f)"`, `echo "$(ls | wc -l)"; printf '%d' "$(cat f)"`, `echo SUBST "$(ls | wc -l)"; printf '%d' "$(cat f)"`, `printf '%s%d' SUB''ST "$(cat f)"`, `echo SUBST; printf '%d %d' "$(ls | wc -l)" "$(cat f)"`,
       `[ $(ls | wc -l) -gt 3 -a $(cat f) = a ]`,
     ], 'no')
   })
-  it('재검토 4: 반복 변수의 이름은 셸이나 다른 프로그램이 쓰지 않는 것만 (PATH 를 바꾸면 뒤 명령이 다른 프로그램이다)', () => {
+  it('셋째 검토: 겹친 치환 · 글자로 적힌 자리표가 있으면 짝을 짓지 않고 막는다', () => {
+    verdicts([
+      `printf '%d' "$(cat f; echo $(wc -l < g))"; echo SUBST`, `printf '%d' "$(cat f; echo $(wc -l < g))"`, `printf '%d' "$(echo "$(cat f)" | cat)" SUBST`, `echo SUBST; printf '%d' "$(ls | wc -l)"`, `printf '%s %d' SUB''ST "$(ls | wc -l)"`,
+    ], 'no')
+  })
+  it('셋째 검토: 파일 무늬로 받은 반복 변수는 - 로 시작하는 파일 이름일 수 있다. 앞이 정해진 무늬만', () => {
+    verdicts(['*', '?r', '[-a]r', '*.md', '{-r,x}', '~'].map((x) => `for f in ${x}; do printf '%d' "$(grep -c x "$f")"; done`), 'no')
+    verdicts([`printf '%d' "$(grep -c x "$f")"`, `for f in a; do printf '%d' "$(grep -c x "\${f#a}")"; done`], 'no')
+    verdicts(['./*', 'src/*.ts', 'a b', '/tmp/*.md', 'a*'].map((x) => `for f in ${x}; do printf '%d' "$(grep -c x "$f")"; done`), 'ok')
+  })
+  it('재검토 4:반복 변수의 이름은 셸이나 다른 프로그램이 쓰지 않는 것만 (PATH 를 바꾸면 뒤 명령이 다른 프로그램이다)', () => {
     verdicts(['PATH', 'path', 'cdpath', 'fpath', 'module_path', 'IFS', 'HOME', 'ZDOTDIR', 'GIT_EXTERNAL_DIFF', 'DYLD_INSERT_LIBRARIES', 'https_proxy', 'npm_config_registry', 'argv', 'options', '_'].map((n) => `for ${n} in /tmp/x; do ls; done`), 'no')
     verdicts(['f', 'file', 'i', 'pr', 'file2', 'my_file', 'file_path','fileName', 'N'].map((n) => `for ${n} in a b; do ls; done`), 'ok')
   })
@@ -97,7 +107,7 @@ describe('셸 내장 명령이 따옴표 안의 글을 식으로 계산하는 �
   it('보통의 printf · test · echo 는 그대로 묻지 않는다', () => {
     verdicts([
       "printf 'a\\n'", "printf '%s\\n' a b", 'printf "$HOME\\n"', "printf '%s\\n' {1..5}", "printf '%s\\n' {a,b}", "printf '%03d\\n' 7", "for i in 1 2 3; do printf '%02d\\n' $i; done", "for i in 1 2 3; do printf \"%02d\\n\" \"$i\"; done",
-      `printf '{"a":%d,"b":%d}\\n' 1 2`, `printf '%s %d\\n' "$(basename a/b)" 3`, `for f in src/*.ts; do printf '%s %d\\n' "$f" "$(wc -l < "$f")"; done`, `for f in *.md; do printf '%5d %s\\n' "$(grep -c x "$f")" "$f"; done`,
+      `printf '{"a":%d,"b":%d}\\n' 1 2`, `printf '%s %d\\n' "$(basename a/b)" 3`, `for f in src/*.ts; do printf '%s %d\\n' "$f" "$(wc -l < "$f")"; done`, `for f in ./*.md; do printf '%5d %s\\n' "$(grep -c x "$f")" "$f"; done`,
       `printf '\\033[31m%s\\033[0m\\n' "$x"`, `printf '%-20s %s\\n' a "$(git log -1 --format=%s)"`, `printf '%d\\n' "'A"`, "printf '%d%%\\n' 50", "printf '%.2f\\n' 3.14159", 'printf "%d\\n" $?',
       `printf '%d\\n' "$(ls | wc -l | tr -d ' ')"`, "printf -- '---\\n'", "printf '--- %s ---\\n' a",
       '[ -f a ]', '[ ! -f a ] && echo no', '[ -n "$x" ]', '[ "$x" = "$y" ]', '[ $a = b ]', '[ "$(git branch --show-current)" = main ]', '[ $(ls | wc -l) -gt 3 ]', 'test -d src', 'test -z "$x" -o -z "$y"', '[ -v HOME ]', '[ -t 1 ]', '[ $? -eq 0 ]', 'test $? -ne 0', '[ $1 -gt 1 ]',

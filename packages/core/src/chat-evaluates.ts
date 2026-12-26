@@ -20,37 +20,17 @@ const spreads = (w: Word) => /[*?[\]{}]/.test(w.mark.replace(/\$(?:\{\w+\}|\?)/g
 /** 적힌 글자 그대로인 낱말 */
 const literal = (w: Word) => !live(w) && !spreads(w)
 
-/** 이름만 적은 변수 (고침 · 첨자가 없다) */
-const NAMED = /\$(?:([A-Za-z\d]\w*)(?![\w:[])|\{([A-Za-z\d]\w*)\})/g
-/** 옵션이 되지 않는 낱말 하나인가: 따옴표를 벗긴 값으로 본다 ('-r' 도 옵션이다). 변수는 비어 있을 수도 있고("$x-r"), 반복 변수면 받는 낱말도 본다 */
-function plainOperand(raw: string, v: Values): boolean {
-  if (!/^(?:'[^']*'|"[^"]*"|\$\{\w+\}|[\w./$:=,+@%-])+$/.test(raw)) return false
-  // 작은따옴표 안의 $ 는 글자다
-  const open = raw.replace(/'[^']*'/g, (q) => q.replace(/\$/g, '_'))
-  if (/^-/.test(words(open.replace(NAMED, ''))[0] ?? '')) return false
-  if (/\$(?!"|$)/.test(open.replace(NAMED, ''))) return false
-  return [...open.matchAll(NAMED)].every((m) => { const name = (m[1] ?? m[2])!; return !name.startsWith('ZSH_') && (v.loops.get(name) ?? []).every((x) => !/^-|\{/.test(x)) })
-}
-/** 커밋 하나의 이름 (a..b · x^@ · x^! · x^- 는 여럿을 낸다) */
-const REVISION = String.raw`(?!\S*(?:\.\.|\^[@!-]))[\w@][\w./~^@-]*`
-const ONE_NUMBER = new RegExp(String.raw`^(?:wc -[lcmw]|git rev-list --count ${REVISION}|date ["']?\+%[sYmdHMS]["']?|id -u|nproc)$`)
-/** 출력이 수 하나뿐이라고 아는 명령 (좁은 목록) */
-function countsOnly(stage: string, v: Values): boolean {
-  if (ONE_NUMBER.test(stage)) return true
-  // 따옴표 안의 빈칸을 지키며 적힌 그대로의 낱말로 나눈다
-  const raw = [...bare(stage).matchAll(/\S+/g)].map((m) => stage.slice(m.index, m.index + m[0].length))
-  const file = /^wc -[lcmw] ?< ?(?=\S)/.exec(stage)
-  if (file) return !/\s/.test(bare(stage.slice(file[0].length))) && plainOperand(stage.slice(file[0].length), v)
-  if (/^stat -f ["']?%[zm]["']? /.test(stage)) return raw.length === 4 && plainOperand(raw[3]!, v)
-  if (raw[0] !== 'grep') return false
-  let i = 1
-  while (/^-[ciEFvwx]+$/.test(raw[i] ?? '')) i++
-  const names = raw.slice(i)
-  // 파일이 둘이면 이름도 낸다: 찾을 말과 파일 하나까지
-  return raw.slice(1, i).some((x) => x.includes('c')) && names.length > 0 && names.length <= 2 && names.every((x) => plainOperand(x, v))
-}
-/** 치환의 출력이 한 낱말이라고 아는 명령 (브랜치 이름에는 빈칸이 들 수 없다) */
-const ONE_WORD = new RegExp(String.raw`^(?:git branch --show-current|git rev-parse(?: --(?:short|verify|abbrev-ref))* ${REVISION}|uname(?: -[smr])?|whoami)$`)
+/** 수 하나만 내놓는다고 아는 명령. wc 의 파일은 돌려보내기로 받은 것만이라 이름이 옵션이 되지 않는다 */
+const ONE_NUMBER = /^(?:wc -[lcmw](?: ?< ?(?:'[^']*'|"[^"]*"|[\w./~${}-]+))?|date ["']?\+%[sYmdHMS]["']?|id -u|nproc)$/
+/** 옵션이 아니라고 아는 낱말: 따옴표 하나로 쌌거나 싸지 않은 글자 그대로의 글, 또는 "$반복변수" */
+const KNOWN = String.raw`(?:'(?:[^'-][^']*)?'|"(?:[^"$-][^"$]*)?"|[\w./][\w./:=,+@%-]*|"\$(?:\w+|\{\w+\})")`
+/** 찾을 말과 파일 하나까지: 파일이 둘이면 이름도 낸다 */
+const GREP_COUNT = new RegExp(String.raw`^grep -[iEFvwx]*c[iEFvwx]* ${KNOWN}(?: ${KNOWN})?$`)
+/** 출력이 수 하나뿐인가. 반복 변수는 받는 낱말의 첫 글자가 정해져 있을 때만: * 는 -r 이라는 파일로도 펼쳐진다 */
+const countsOnly = (stage: string, v: Values): boolean => ONE_NUMBER.test(stage) || (GREP_COUNT.test(stage)
+  && [...stage.replace(/'[^']*'/g, '').matchAll(/\$\{?(\w+)/g)].every((m) => !!v.loops.get(m[1]!)?.every((x) => /^[\w./]/.test(x))))
+/** 한 낱말만 내놓는다고 아는 명령 (브랜치 이름에는 빈칸이 들 수 없다) */
+const ONE_WORD = /^(?:git branch --show-current|git rev-parse (?:--(?:short|abbrev-ref) )?HEAD|uname(?: -[smr])?|whoami)$/
 /** 파이프의 마지막 명령. 이음 · 묶음 · 주석 · 역슬래시가 있으면 읽지 않는다 */
 function lastStage(inner: string): string | null {
   const text = inner.replace(/2>\s*\/dev\/null/g, ' ')
@@ -161,16 +141,17 @@ function testSafe(w: Word[], v: Values): boolean {
 
 /**
  * 조각 text 의 내장 명령 prog 가 인자를 식으로 계산하지 않는다고 아는가 (count = 인자 수: 조각 끝에서부터 센다). printf · test · [ 가 아니면 늘 그렇다.
- * inners = 그 조각에 든 치환 안의 글 (차례대로). 자리표와 수가 다르면 짝을 몰라 낱말마다 모두 본다
+ * inners = 그 조각에 든 치환 안의 글 (차례대로). 줄에 자리표와 같은 글자가 있어 짝을 모르면 null 이고, 안전한지 모른다
  */
-export function builtinSafe(prog: string, text: string, count: number, inners: string[], v: Values): boolean {
+export function builtinSafe(prog: string, text: string, count: number, inners: string[] | null, v: Values): boolean {
   if (prog !== 'printf' && prog !== 'test' && prog !== '[') return true
+  if (!inners) return false
   if (!count) return true
   const marks = words(bare(text)).slice(-count)
   const lives = words(text).slice(-count)
-  const paired = lives.reduce((n, x) => n + substCount(x), 0) === inners.length
+  if (lives.reduce((n, x) => n + substCount(x), 0) !== inners.length) return false
   let at = 0
-  const args = lives.map((x, i): Word => ({ text: unmask(x), live: x, mark: marks[i] ?? x, inners: paired ? inners.slice(at, (at += substCount(x))) : inners }))
+  const args = lives.map((x, i): Word => ({ text: unmask(x), live: x, mark: marks[i] ?? x, inners: inners.slice(at, (at += substCount(x))) }))
   if (prog === 'printf') return printfSafe(args, v)
   if (prog === 'test') return testSafe(args, v)
   return args.at(-1)!.text === ']' && testSafe(args.slice(0, -1), v)

@@ -503,11 +503,11 @@ export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth
   if (/>/.test(noRedirect)) return 'no'
   // 홀로 선 & (백그라운드)
   if (/(^|[^&])&([^&]|$)/.test(noRedirect.replace(/&&/g, '  '))) return 'no'
-  // 조각마다 그 조각의 치환만 준다. 줄에 자리표와 같은 글자가 있으면 짝을 몰라 모두 준다
+  // 조각마다 그 조각의 치환만 준다. 줄에 자리표와 같은 글자가 있으면 짝을 모른다(null)
   const paired = substCount(flat) === inners.length
   let at = 0
   for (const seg of segments(flat)) {
-    const segInners = paired ? inners.slice(at, (at += substCount(seg))) : inners
+    const segInners = paired ? inners.slice(at, (at += substCount(seg))) : null
     // 규칙은 진짜 글을 본다: 작은따옴표 안을 가린 채로 두면 python -c 'exec(…)' 의 exec( 가 보이지 않는다
     const text = seg.replace(HARMLESS_REDIRECT, ' ').replace(/<\s*/g, ' ')
     let w = words(text).map(unmask)
