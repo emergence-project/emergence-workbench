@@ -42,6 +42,6 @@ export function LowSetRow({ ui, item, icon, name, desc, bad, value, children }: 
  */
 export function Switch({ on, onChange, label, text, disabled, ui, tip }: { on: boolean; onChange(on: boolean): void; label?: string; text?: ReactNode; disabled?: boolean; ui?: string; /** 스위치의 뜻을 푸는 툴팁 (여러 줄) */ tip?: string }) {
   // `label`은 `text`가 있어도 그 스위치의 이름이 된다 (같은 글자 「자동」이 여럿인 줄에서 어느 줄의 것인지 알리게)
-  const button = <button type="button" role="switch" className={tip ? 'switch tip-wrap tip-start' : 'switch'} data-tip={tip} aria-checked={on} aria-label={label} disabled={disabled} data-ui={ui} onClick={() => onChange(!on)} />
+  const button = <button type="button" role="switch" className={tip ? 'switch tip-wrap' : 'switch'} data-tip={tip} aria-checked={on} aria-label={label} disabled={disabled} data-ui={ui} onClick={() => onChange(!on)} />
   return text ? <label className={`switch-field${disabled ? ' off' : ''}`}>{button}{text}</label> : button
 }
