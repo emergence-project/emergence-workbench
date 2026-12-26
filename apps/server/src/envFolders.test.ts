@@ -4,7 +4,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { envOf } from '@rw/core'
-import { bansOf, MORE, chatFoldersOf, checkFolder, foldersLost, gitFiles, hooksOf, foldersAt, holdsWall, refusal, sameAccess, scanCopies, tooWide, toolFolders, wallBrief, wallFor, wallForRun, walls, type ChatFolders } from './envFolders.js'
+import { bansOf, MORE, chatFoldersOf, checkFolder, foldersLost, gitFiles, hooksOf, foldersAt, holdsWall, ownTempPath, refusal, sameAccess, scanCopies, tooWide, toolFolders, wallBrief, wallFor, wallForRun, walls, type ChatFolders } from './envFolders.js'
 import type { AddedFolder } from './envFolderParts.js'
 import { KEEP } from './agentCache.js'
 import { setAppBox } from './appBox.js'
@@ -368,6 +368,13 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
   it('벽이 연 곳에는 닫은 곳과 같은 경로가 없다 (같은 경로면 허용이 이긴다)', () => {
     const { plan } = boxed({ folders: { read: [lib], write: [other], files: [] }, tools: [mk(home, '.elan')], temp: `/private/tmp/rw-${uid}/a` })
     expect(plan.filesystem.allowRead!.filter((d) => plan.filesystem.denyRead.includes(d))).toEqual([])
+  })
+
+  it('대화의 임시 폴더는 대화마다 다르고, 다시 열어도 같고, Claude Code가 $TMPDIR로 받는 길이다 (12/26 피드백: 길면 함께 쓰는 폴더로 돌아가 서로 덮어썼다)', () => {
+    const a = '11111111-1111-4111-8111-111111111111', b = '22222222-2222-4222-8222-222222222222'
+    expect(ownTempPath(a)).toBe(ownTempPath(a)); expect(ownTempPath(a)).not.toBe(ownTempPath(b))
+    // 44 = Claude Code가 자식 명령의 $TMPDIR로 넘기는 가장 긴 <폴더>/claude-<번호> (바이트)
+    for (const n of [501, 1001]) for (const s of [a, 'codex-c-20261226-140000-abcdef']) expect(Buffer.byteLength(`${ownTempPath(s, n)}/claude-${n}`), `${n} ${s}`).toBeLessThanOrEqual(44)
   })
 
   it.runIf(process.platform === 'darwin')('이 대화의 임시 폴더를 만들지 못하면 벽을 넓히지 않고 까닭과 함께 열지 않는다', async () => {

@@ -6,6 +6,7 @@
  * 어느 폴더를 열어야 도구가 도는지는 .agents/notes/2026-12-25-spec-138-read-walls.md에서 시험했다.
  */
 import { execFile } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -277,9 +278,16 @@ export function wallFor(o: { cwd: string; configDir: string; folders: ChatFolder
   }
 }
 
+/**
+ * 이 대화의 임시 폴더 자리. 이름은 세션 id를 줄인 10글자다: Claude Code는 <이 폴더>/claude-<사용자 번호>가 44바이트를 넘으면
+ * 알리지 않고 $TMPDIR을 모두 함께 쓰는 /tmp/claude-<사용자 번호>로 되돌린다 (소켓 경로의 한도, 2.1.291에서 읽음).
+ * 세션 id를 그대로 쓰던 때는 66바이트라 대화들이 같은 이름의 파일을 서로 덮어썼다. 사용자 번호가 다섯 자리부터면 이 이름으로도 넘는다
+ */
+export const ownTempPath = (session: string, uid?: number) => path.join(ownTemps(uid), crypto.createHash('sha256').update(session).digest('hex').slice(0, 10))
+
 /** 이 대화만의 임시 폴더를 만든다: 다른 대화의 도구 출력을 읽지 못하게. 남이 먼저 만든 자리면 쓰지 않는다 */
 export function ownTemp(session: string): string | undefined {
-  const uid = process.getuid?.(), base = ownTemps(), dir = path.join(base, session)
+  const uid = process.getuid?.(), base = ownTemps(), dir = ownTempPath(session)
   try {
     for (const d of [base, dir]) {
       try { fs.mkdirSync(d, { mode: 0o700 }) } catch (e) { if (!(e instanceof Error && 'code' in e && e.code === 'EEXIST')) throw e }
