@@ -728,7 +728,7 @@ try {
       const doneShot = name.endsWith('-done')
       const cards = doneShot
         ? [{ kind: 'feedback', at, id: 'shot-fb-1', fb, answer: 'filed', answeredAt: at, key: `2026-12-01 12:23 ${fb.target}` }, { kind: 'feedback', at, id: 'shot-fb-2', fb: other, answer: 'dropped', answeredAt: at }]
-        : [{ kind: 'feedback', at, id: 'shot-fb-1', fb }]
+        : [{ kind: 'feedback', at, id: 'shot-fb-1', fb, by: 'codex' }] // 방 참가자가 제안한 카드 (12/26)
       await page.route(/\/api\/agent-chats\//, async (route) => {
         const url = new URL(route.request().url())
         if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(central)}`)) return route.fallback()
