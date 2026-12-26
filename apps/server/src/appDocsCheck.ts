@@ -85,13 +85,18 @@ export async function told(j: Job, store: { jobs: Job[] }, d: Pick<WriteDeps, 'd
     const raw = (await d.docs.now(p, j.from ?? undefined) ?? (j.from ? await d.docs.now(p) : null))?.raw ?? null
     return { put: raw !== null && hasChange(f.before, f.after, raw), moved: raw !== f.before }
   }))
+  // 읽는 사이 사용자가 이 일에 더하거나 다른 곳이 치웠으면 아래의 판단은 앞의 일에 대한 것이다: 건드리지 않고 다음에 다시 본다
+  const mark = () => JSON.stringify([j.state, j.chat, j.files, j.notes, j.did, j.lines]), was = mark(), same = () => store.jobs.includes(j) && mark() === was
   let seen = await read(), chat: DocChat | null = null
   try { chat = d.chats?.()?.get(j.chat ?? '') ?? null } catch { /* 지운 대화 */ }
   // 합친 대화의 글은 main을 받아야 보인다. 받지 못하면 다음에 본다
   if ((!chat || chat.merged) && !seen.every((x) => x.put)) { try { await d.refresh?.() } catch { return } seen = await read() }
+  if (!same()) return
   if (seen.every((x) => x.put)) { store.jobs = store.jobs.filter((x) => x !== j); return save() }
-  const over = !chat || !!chat.merged || (!j.notes.length && !LIVE.has(chat.state) && seen.some((x) => x.moved) && (j.from !== null || !(await d.docs.prsOn(j.path)).length))
-  if (!over) return
+  // 앱이 전한 줄은 대화가 차례를 마쳤으면 글이 그대로여도 끝난 것이다. 다시 전하는 수와 쉼은 compareNext가 정한다
+  const left = seen.some((x) => x.moved) || (byApp(j) && !!j.from && chat?.state === 'idle')
+  const over = !chat || !!chat.merged || (!j.notes.length && !LIVE.has(chat.state) && left && (j.from !== null || !(await d.docs.prsOn(j.path)).length))
+  if (!over || !same()) return
   // 멈춘 대화(앱이 다시 켜짐 · 오류 · 사용자가 멈춤)는 앞에 전한 말을 이어 갈 때 읽는다. 앱이 적는 줄을 여기서 치우면 같은 말을 또 보낸다 (12/26)
   if (byApp(j) && j.from && chat && !chat.merged && chat.state !== 'idle') return
   j.state = 'changed'; j.notes = []; j.error = t('전한 대화가 이 글에 넣지 않았습니다', 'The conversation did not put it in this doc')
@@ -161,7 +166,8 @@ export function appDocsChecker(d: CheckDeps) {
       const cur = await d.docs.now(r.path, r.from ?? undefined)
       if (cur && sameCompared(r.text, cur.text) && !specApproval(cur.text).approved) await d.writer.compared(r.path, r.from ?? undefined, r.commit, r.text, r.impact ?? '')
     } catch (e) { return fail(r, t(`견준 결과를 글에 적지 못했습니다: ${e instanceof Error ? e.message : String(e)}`, `The result could not be written in the doc: ${e instanceof Error ? e.message : String(e)}`)) }
-    r.state = 'done'; r.error = null
+    // 다시 적기 전의 쉼은 견주기 시작한 때가 아니라 적은 때부터 센다
+    r.state = 'done'; r.error = null; r.at = now().toISOString()
     save()
   }
   /** 실패한 견줌을 다시: 답을 받았으면 적기만 다시 하고, 아니면 새 대화에 묻는다 */

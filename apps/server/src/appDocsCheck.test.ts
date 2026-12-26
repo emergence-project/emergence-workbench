@@ -243,9 +243,29 @@ describe('승인하기 전의 견줌', () => {
       expect((await a.docs.list()).writes).toMatchObject([{ state: 'told', did: ['answer'] }])
       expect(f.sent.at(-1)!.text).toContain(`답: ${DAY} · 가`)
     })
-    it('넣지 않고 차례를 마쳤으면 다시 전한다', async () => {
-      await round(11); commit(text().replace('goal: 없음', 'goal: 없음\nsummary: 새 요약')); state('idle')
-      await round(); await round(); expect(f.sent).toHaveLength(2)
+    it('전한 줄이 들어간 것을 읽는 사이 사용자가 답을 더하면 그 답을 버리지 않는다', async () => {
+      await round(11); expect(f.sent).toHaveLength(1); state('idle')
+      wait(1); a = f.start()
+      const next = compareDoc(text(), /^\+ (견줌:.*)$/m.exec(f.sent[0]!.text)![1]!), real = a.docs.now.bind(a.docs)
+      vi.spyOn(a.docs, 'now').mockImplementationOnce(async (p, from) => {
+        await a.writer.do({ op: 'answer', path: DRAFT, from: 'chat:c1', id: 'Q1', words: '가' })
+        return { ...(await real(p, from))!, raw: next }
+      })
+      state('running'); await a.writer.pump(); await a.writer.idle()
+      expect(f.sent.at(-1)!.text).toContain(`답: ${DAY} · 가`)
+      expect((await a.docs.list()).writes).toMatchObject([{ state: 'told', did: expect.arrayContaining(['answer']) }])
+    })
+    it.each([['글의 다른 곳만 고치고', true], ['아무것도 고치지 않고', false]])('%s 차례를 마쳤으면 쉬었다가 두 번까지만 다시 전한다', async (_n, moved) => {
+      await round(11); if (moved) commit(text().replace('goal: 없음', 'goal: 없음\nsummary: 새 요약'))
+      state('idle'); await round(); expect(f.sent).toHaveLength(1)
+      await round(11); expect(f.sent).toHaveLength(2)
+      for (let i = 0; i < 6; i++) await round(11)
+      expect(f.sent).toHaveLength(3); expect(f.made).toHaveLength(1)
+    })
+    it('아무것도 고치지 않은 채 멈춘 대화에는 다시 전하지 않는다', async () => {
+      await round(11); state('stopped')
+      for (let i = 0; i < 3; i++) await round(11)
+      expect(f.sent).toHaveLength(1)
     })
     it.each(['대화의 글', 'main'])('보내지 못한 사이 같은 줄이 %s에 들어갔으면 보내지 않는다', async (where) => {
       f.say.deaf = true; await round(11); expect(f.sent).toHaveLength(0)
