@@ -44,8 +44,9 @@ export function commentsApi(rid: string) {
     /** 질문 · 지시 아래에 이어 쓰기 (덧붙이기라 hash 없음). 사용자가 쓴 기록은 다시 대기, 에이전트가 쓴 기록은 답함 */
     reply: (target: string, id: string, text: ReplyBody['text']) =>
       req(`${t(target)}/${enc(id)}/reply`, send('POST', { text })).then((r) => json<CommentFileReply>(r)),
-    remove: (target: string, id: string, baseHash: string) =>
-      req(`${t(target)}/${enc(id)}?baseHash=${enc(baseHash)}`, { method: 'DELETE' }).then((r) => json<CommentFileReply>(r)),
+    /** answers: 답도 함께 지운다고 사용자에게 묻고 보낼 때만. 없으면 서버가 답이 달린 기록을 지우지 않는다 */
+    remove: (target: string, id: string, baseHash: string, answers = false) =>
+      req(`${t(target)}/${enc(id)}?baseHash=${enc(baseHash)}${answers ? '&answers=true' : ''}`, { method: 'DELETE' }).then((r) => json<CommentFileReply>(r)),
     /** GitHub에 아직 없는 코멘트 파일 (서버 기록 올리기, PR #22의 /records). 그 기능이 없는 서버면 null */
     unpublished: () => req(`/api/researches/${enc(rid)}/records/unpublished`).then((r) => (r.status === 404 ? null : json<UnpublishedFiles>(r).then((x) => x.files))),
     publish: () => req(`/api/researches/${enc(rid)}/records/publish`, { method: 'POST' }).then((r) => json<RecordsPublished>(r)),
