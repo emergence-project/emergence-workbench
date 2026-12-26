@@ -218,7 +218,7 @@ export interface Wall {
 }
 
 /** 대화들의 임시 폴더: Claude Code가 함께 쓰는 것 · 앱이 대화마다 두는 것의 위 폴더 (ownTemp) */
-const sharedTemp = (uid = process.getuid?.() ?? 0) => `/private/tmp/claude-${uid}`
+export const sharedTemp = (uid = process.getuid?.() ?? 0) => `/private/tmp/claude-${uid}`
 const ownTemps = (uid = process.getuid?.() ?? 0) => `/private/tmp/rw-${uid}`
 const tempsOf = () => [sharedTemp(), ownTemps()]
 /** 옮기지 못하게 할 폴더 안에서 막는 이름: 그 이름을 막으면 격리가 위 폴더들을 옮기거나 지우는 것도 막는다 (agentCache.ts KEEP과 같은 길) */

@@ -11,6 +11,7 @@ import { runCheckBlock, type RunCheckBlock } from '@rw/core'
 import type { RunRecord, TaskStart } from '@rw/core/contract/tasks'
 import type { AskedRun } from './agentAsked.js'
 import type { AgentChats } from './agentChats.js'
+import { sharedTemp, wallsHere } from './envFolders.js'
 import { fullPrint } from './filePrint.js'
 import { isInside } from './fsutil.js'
 import { git, GIT_TIMEOUT } from './git.js'
@@ -43,12 +44,13 @@ const WHY: Record<RunCheckBlock, () => string> = {
 }
 
 /**
- * 사본을 두는 자리. 맥 · 리눅스는 /tmp/claude: 격리(agentSandbox.ts)가 작업 폴더 밖에서 쓰기를 여는 곳이고 명령 판정도 임시 폴더로 본다.
- * 사용자 임시 폴더(os.tmpdir(), 맥의 /var/folders/…)는 격리가 막아 다시 돌린 명령이 결과를 쓰지 못한다 (12/23 시험).
+ * 사본을 두는 자리: 검산 대화가 읽고 쓸 수 있고 명령 판정도 임시 폴더로 보는 곳.
+ * - 벽이 서는 맥 (envFolders.ts wallFor): 대화들이 함께 쓰는 임시 폴더. 벽은 /private/tmp를 닫고 이 폴더만 열어, /tmp/claude에 두면 쓰기만 되고 읽지 못한다 (12/26).
+ * - 그 밖의 맥 · 리눅스: /tmp/claude. 격리(agentSandbox.ts)가 작업 폴더 밖에서 쓰기를 여는 곳이다. 사용자 임시 폴더(os.tmpdir(), 맥의 /var/folders/…)는 격리가 쓰기를 막는다 (12/23 시험).
  */
 function tempBase(): string {
   if (process.platform === 'win32') return os.tmpdir()
-  const dir = '/tmp/claude'
+  const dir = wallsHere() ? sharedTemp().replace(/^\/private/, '') : '/tmp/claude' // 명령 판정은 /tmp/… 꼴만 임시 폴더로 본다
   try {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
     const st = fs.lstatSync(dir)
