@@ -318,7 +318,7 @@ try {
     if (name === 'settings-device-accounts' || name === 'settings-device-account-login' || name === 'settings-ai-key-dialog' || name === 'settings-app-password-forgot') await page.goto('about:blank')
     // 앱 고치기 대화는 찍기 직전에 만들어, 앞 화면에서 받아 둔 대화 목록이 남지 않게 새로 연다
     // 중앙도: 작업 현황이 앞 화면에서 받아 둔 (하위 대화 없는) 상태로 남지 않게
-    if (name === 'agent-app' || name === 'agent-central') await page.goto('about:blank')
+    if (name === 'agent-app' || name === 'agent-central' || name === 'agent-central-work-rest') await page.goto('about:blank')
     if (name === 'settings-phone') await fetch(`${base}api/phone/on`, { method: 'POST' })
     // 기본이 아닌 첫 화면 배치 (12/5 격자 위젯): 설정에 넣고 새로 연다. 찍은 뒤 되돌린다
     if (name === 'project-layout-custom') {
@@ -1352,6 +1352,7 @@ try {
     if (name === 'home-fold2') await page.setViewportSize(options.viewport)
     if (name === 'home-memos' || name === 'home-layout-drag' || name === 'home-fold2' || name === 'home-recommend') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
     if (name === 'project-fold2' || name === 'project-wide' || name === 'agent-work-note-narrow') { await page.setViewportSize(options.viewport); await page.goto('about:blank') }
+    if (name === 'agent-central-work-rest') await page.goto('about:blank') // 펼친 목록이 다음 화면에 남지 않게
     if (name === 'project-notes-trash') {
       for (let i = 1; i <= 8; i++) fs.rmSync(path.join(researches[0].path, 'workbench', '.trash', `shots-trash-${i}`), { recursive: true, force: true })
       await page.goto('about:blank')

@@ -17,7 +17,7 @@ import { Icon } from './icons'
 import { IconButton, TextButton } from './parts/Button'
 import { go } from './router'
 import { isSpecPath, SpecLink } from './specLink'
-import { dropAt, freshness, LOOSE_SHOWN, looseAttach, movedOrder, staleFoot, staleLines, steppedOrder, WORK_STAGE, workAttach, workFold, workGroups, workShown, workSteps } from './workNoteRows'
+import { dropAt, freshness, LOOSE_SHOWN, looseAttach, movedOrder, restLabel, staleFoot, staleLines, steppedOrder, WORK_STAGE, workAttach, workFold, workGroups, workShown, workSteps } from './workNoteRows'
 
 type Move = { drag(id: string | null): void; over(id: string): void; drop(to: string): void; step(id: string, by: -1 | 1): void; can(id: string, by: -1 | 1): boolean; from: string | null; /** 놓을 자리: 이 줄의 앞이나 뒤 */ at?: { id: string; side: 'before' | 'after' } }
 
@@ -157,9 +157,9 @@ export function WorkSection({ chat, work, onPick }: { chat: string; work: WorkBo
       </h3>
       {why && work.stale > 0 && <StaleWhy work={work} />}
       {fold.shown.map((r, i) => <WorkLine key={r.id} step={steps[i]} r={r} chat={chat} onPick={onPick} move={move} readonly={ro} />)}
-      {fold.rest.length > 0 && <TextButton sm muted className={['cb-more', open[0]?.stage === 'doing' && 'under', !rest && 'to-here'].filter(Boolean).join(' ')} data-ui="작업 목록 나머지" aria-expanded={rest} onClick={() => setRest(!rest)}>{t(`나머지 ${fold.rest.length}개`, `${fold.rest.length} more`)} {rest ? '⌄' : '›'}</TextButton>}
+      {fold.rest.length > 0 && <TextButton sm muted className={['cb-more', open[0]?.stage === 'doing' && 'under', !rest && 'to-here'].filter(Boolean).join(' ')} data-ui="작업 목록 나머지" aria-expanded={rest} onClick={() => setRest(!rest)}>{restLabel(rest, t(`나머지 ${fold.rest.length}개`, `${fold.rest.length} more`))}</TextButton>}
       {work.loose.slice(hidden).map((s) => <LooseLine key={s.at} s={s} chat={chat} onPick={onPick} readonly={ro} />)}
-      {work.loose.length > LOOSE_SHOWN && <TextButton sm muted className="cb-more" data-ui="작업 설명 정리 전 더 보기" aria-expanded={older} onClick={() => setOlder(!older)}>{t(`정리 전 ${work.loose.length - LOOSE_SHOWN}개 더`, `${work.loose.length - LOOSE_SHOWN} more not sorted`)} {older ? '⌄' : '›'}</TextButton>}
+      {work.loose.length > LOOSE_SHOWN && <TextButton sm muted className="cb-more" data-ui="작업 설명 정리 전 더 보기" aria-expanded={older} onClick={() => setOlder(!older)}>{restLabel(older, t(`정리 전 ${work.loose.length - LOOSE_SHOWN}개 더`, `${work.loose.length - LOOSE_SHOWN} more not sorted`))}</TextButton>}
       {done.length > 0 && <TextButton sm muted className="cb-more" data-ui="작업 설명 완료한 요청" aria-expanded={more} onClick={() => setMore(!more)}>{t(`완료한 요청 ${done.length}`, `Finished requests ${done.length}`)} {more ? '⌄' : '›'}</TextButton>}
       {more && done.map((r) => <WorkLine key={r.id} r={r} chat={chat} onPick={onPick} readonly={ro} />)}
     </section>

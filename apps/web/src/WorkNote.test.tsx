@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { WorkBoard, WorkRow } from './api'
 import { Detail, StaleWhy, WorkSection } from './WorkNote'
-import { dropAt, freshness, LOOSE_SHOWN, looseAttach, movedOrder, staleFoot, staleLines, steppedOrder, workAttach, workFold, workSteps, workGroups, workShown } from './workNoteRows'
+import { dropAt, freshness, LOOSE_SHOWN, looseAttach, movedOrder, restLabel, staleFoot, staleLines, steppedOrder, workAttach, workFold, workSteps, workGroups, workShown } from './workNoteRows'
 
 const at = '2026-12-24T00:00:00.000Z', now = Date.parse(at) + 3 * 60_000
 const row = (id: string, more: Partial<WorkRow> = {}): WorkRow => ({ id, title: `작업 ${id}`, stage: 'todo', said: [], ...more })
@@ -63,6 +63,9 @@ describe('작업 목록 절', () => {
     const open = [row('w1', { stage: 'doing' }), row('w2'), row('w3', { stage: 'doing' }), row('w4')]
     expect(workFold(open, true).shown.map((r) => r.id)).toEqual(['w1', 'w2', 'w3', 'w4'])
     expect(workFold(open, true).rest.map((r) => r.id)).toEqual(['w4'])
+    // 펼친 뒤에는 숨은 것이 없으므로 단추가 수를 말하지 않는다 (12/26 피드백 「펼쳐도 나머지 2개야」)
+    expect(restLabel(false, '나머지 2개')).toBe('나머지 2개 ›')
+    expect(restLabel(true, '나머지 2개')).toBe('접기')
     // 시작 전 작업이 없으면 진행 중인 것만, 접을 것도 없다
     expect(workFold([row('w1', { stage: 'doing' })])).toMatchObject({ shown: [{ id: 'w1' }], rest: [] })
   })

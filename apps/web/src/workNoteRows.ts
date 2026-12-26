@@ -29,7 +29,10 @@ export function workFold(open: WorkRow[], all = false): { shown: WorkRow[]; rest
   return { shown: all ? open : first, rest: open.filter((r) => !first.includes(r)) }
 }
 
-/** 절을 보일 것이 있는가: 작업 · 정리 전인 말 · 걸린 것 */
+/** 접힌 줄을 펴고 접는 단추의 글: 접혔으면 「나머지 n개 ›」처럼 숨은 것의 수, 펼쳤으면 숨은 것이 없으므로 「접기」 */
+export const restLabel = (open: boolean, hidden: string) => open ? t('접기', 'Collapse') : `${hidden} ›`
+
+/** 절을 보일 것이 있는가:작업 · 정리 전인 말 · 걸린 것 */
 export const workShown = (w: WorkBoard | undefined): w is WorkBoard => !!w && (w.rows.length > 0 || w.loose.length > 0 || w.stale > 0)
 
 /** 머리줄의 최신 표시: 하나라도 걸리면 「반영 전 n」, 없으면 「최신 · n분 전 확인」. 확인한 적이 없고 걸린 것도 없으면 비운다 */
