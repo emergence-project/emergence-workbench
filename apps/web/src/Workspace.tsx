@@ -8,6 +8,7 @@ import { dragSideWidth, resetSideWidth, useSideWidth } from './sideWidth'
 import { paneName } from './uiNames'
 export { type Tab, tabKey, type SectionPage, isSection, tabOfRoute, closeWorkspaceTab, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, hasVisibleManuscriptEditor, fileTabDirs } from './workspaceTabs'
 import { type Tab, tabKey, isSection, tabOfRoute, routeOfTab, closeWorkspaceTab, type PaneState, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, paneOf, withPane, addTab, removeTab, setNewTabIntent, takeNewTabIntent, fileTabDirs } from './workspaceTabs'
+import { useNoteGone } from './noteGone'
 import { isNoteTab, isPdfTab } from './workspaceLayout'
 import { EmptyBox } from './parts/Empty'
 import { IconButton } from './parts/Button'
@@ -343,6 +344,8 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
     } finally { closingTabs.current.delete(attempt) }
   }
 
+  useNoteGone(rid, current, groups, setLayout, ownPdfOf)
+
   /** 탭을 다른 칸으로 옮긴다 (끌어다 놓기) */
   const move = (key: string, to: 0 | 1) => setLayout((l) => moveTab(l, key, to))
 
@@ -503,7 +506,9 @@ function Pane({ i, two, visible, pane, focused, isFocus, titleOf, uiTitleOf, kin
         </div>
         <div className="ws-body">
           {home && <div className="ws-slot">{home}</div>}
-          {!home && !pane.tabs.some((t) => tabKey(t) === pane.active) && <EmptyBox center>{t('왼쪽 사이드바에서 노트·자료를 고르면 여기에 열립니다. 옆 패널의 탭을 끌어 놓을 수도 있습니다.', 'Pick a note or material in the left sidebar to open it here. You can also drag a tab from the other pane.')}</EmptyBox>}
+          {!home && !pane.tabs.some((t) => tabKey(t) === pane.active) && <EmptyBox center>{two && i === 1 // 노트는 늘 왼쪽 패널에 연다 (openRoute)
+            ? t('노트를 보며 고른 자료 · 개념노트가 여기에 열립니다. 노트 탭은 끌어 옮깁니다.', 'Materials and concept notes you pick beside a note open here. Drag a note tab to move it.')
+            : t('왼쪽 사이드바에서 노트·자료를 고르면 여기에 열립니다. 옆 패널의 탭도 끌어 옮깁니다.', 'Pick a note or material in the left sidebar to open it here, or drag a tab over.')}</EmptyBox>}
           {/* 열린 탭은 모두 그려 두고 지금 탭만 보인다 — 편집기의 고치던 내용·PDF 스크롤이 탭을 바꿔도 남는다 */}
           {pane.tabs.map((t) => {
             const key = tabKey(t)

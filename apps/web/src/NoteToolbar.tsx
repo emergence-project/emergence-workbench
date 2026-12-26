@@ -109,9 +109,10 @@ export function NoteToolbar({ ui = '노트 도구 줄', title, status, save, sav
   )
 }
 
-/** 도구 줄로 옮겨도 이름을 저장하는 경로는 호출하는 화면에 그대로 둔다. */
-export function NoteTitleInput({ title, draft, onDraft }: { title: string; draft?: string; onDraft(v: string): void }) {
-  return <input className="note-title-input" data-ui="노트 이름" aria-label={t('노트 이름', 'Note name')} title={draft ?? title} value={draft ?? title} size={Math.max(1, (draft ?? title).length)} maxLength={120} onChange={(e) => onDraft(e.target.value)} />
+/** 도구 줄로 옮겨도 이름을 저장하는 경로는 호출하는 화면에 그대로 둔다. Enter와 Esc는 눈(「보기로」)과 같다 */
+export function NoteTitleInput({ title, draft, onDraft, onDone }: { title: string; draft?: string; onDraft(v: string): void; onDone?(): void }) {
+  return <input className="note-title-input" data-ui="노트 이름" aria-label={t('노트 이름', 'Note name')} title={draft ?? title} value={draft ?? title} size={Math.max(1, (draft ?? title).length)} maxLength={120} onChange={(e) => onDraft(e.target.value)}
+    onKeyDown={onDone && ((e) => { if ((e.key === 'Enter' || e.key === 'Escape') && !e.nativeEvent.isComposing) { e.preventDefault(); onDone() } })} />
 }
 
 /** 읽는 본문의 큰 제목. 고치는 중 제목은 도구 줄에 둔다. */

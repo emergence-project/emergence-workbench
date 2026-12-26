@@ -240,7 +240,7 @@ try {
       const input = await searchPage(page, async (route) => {
         const q = new URL(route.request().url()).searchParams.get('q')
         if (q === 'zz-no-hit') { await gate.promise; return route.fulfill({ json: { items: [] } }) }
-        return route.fulfill({ json: { items: [{ id: 'planar-graph', title: 'Planar Graph', subject: 'Mathematics' }] } })
+        return route.fulfill({ json: { items: [{ id: 'planar-graph', title: 'Planar Graph', subject: 'Mathematics', aliases: [] }] } })
       })
       await input.fill('Planar')
       await page.getByRole('option', { name: /Planar Graph/ }).waitFor()
@@ -264,11 +264,11 @@ try {
         if (q === 'old-query') {
           started.resolve()
           await gate.promise
-          await route.fulfill({ json: { items: [{ id: 'old-note', title: 'Old query note', subject: 'Mathematics' }] } })
+          await route.fulfill({ json: { items: [{ id: 'old-note', title: 'Old query note', subject: 'Mathematics', aliases: [] }] } })
           returned.resolve()
           return
         }
-        return route.fulfill({ json: { items: [{ id: 'new-note', title: 'New query note', subject: 'Mathematics' }] } })
+        return route.fulfill({ json: { items: [{ id: 'new-note', title: 'New query note', subject: 'Mathematics', aliases: [] }] } })
       })
       await input.fill('old-query')
       await started.promise

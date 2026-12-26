@@ -30,7 +30,7 @@ export function ConceptTitle({ note, disabled, rename }: { note: ConceptMd; disa
   }
   return <input className="h-title cn-title-input" data-ui="개념노트 제목" aria-label={t('개념노트 제목', 'Concept note title')} autoFocus value={text} disabled={busy}
     onChange={(e) => setText(e.target.value)} onFocus={(e) => e.target.select()} onClick={(e) => e.stopPropagation()} onBlur={() => void save()}
-    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void save() } else if (e.key === 'Escape') { e.preventDefault(); setText(null) } }} />
+    onKeyDown={(e) => { if (e.nativeEvent.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); void save() } else if (e.key === 'Escape') { e.preventDefault(); setText(null) } }} />
 }
 
 /**

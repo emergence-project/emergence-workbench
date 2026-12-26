@@ -34,8 +34,8 @@
 .ob-callout-title { font-weight: var(--fw-title); font-size: .95em; margin-bottom: 2px; text-transform: none; }
 /* 노트 블록 (명세 123, 시안 「회색 띠」): 띠와 글. 색은 하이라이트에만 쓴다 */
 .nb { margin: var(--sp-3) 0; border-radius: var(--r-md); overflow: hidden; --math-bg: color-mix(in srgb, var(--bg-hover) 40%, var(--bg)); background: var(--math-bg); }
-/* 편집기는 줄바꿈을 그대로 보이므로, 그린 블록 안에서는 끈다 */
-.cm-note-widget .nb { white-space: normal; }
+/* 편집기는 줄바꿈을 그대로 보이므로, 그린 블록에서는 끈다 (HTML 끝의 줄바꿈이 빈 줄로 보이지 않게) */
+div.cm-note-widget { display: flow-root; white-space: normal; }
 .nb-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3); background: var(--bg-hover); }
 .nb-name { min-width: 0; }
 .nb-kind { font-weight: var(--fw-strong); }
