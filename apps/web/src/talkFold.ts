@@ -18,10 +18,26 @@ type FoldBlock = { kind: string; item?: { kind: string; auto?: boolean; text?: s
 const isSay = (b: FoldBlock): boolean => b.kind === 'answer' || (b.kind === 'one' && !!b.item && ((b.item.kind === 'text' && !isMergeNotice(b.item.text ?? '')) || b.item.kind === 'error' || (b.item.kind === 'user' && !b.item.auto)))
 
 /**
- * 자동 처리를 켠 항목의 맡은 대화(12/23 15:55 피드백, 12/25): 주고받은 기록처럼 마지막 두 글만 보인다(talkStart).
- * 보이는 첫 글 앞의 줄은 모두 접고, 그 뒤의 줄(과정 · 고친 파일)은 보인다. start = 보일 첫 블록, older = 접힌 글 수
+ * 자동 처리를 켠 항목의 맡은 대화(12/23 15:55 피드백, 12/25): 주고받은 기록처럼 마지막 두 글을 보인다(talkStart).
+ * 내 마지막 말과 그 뒤의 답은 둘을 넘어도 늘 보인다 (12/26 「왜 대화가 사라진거지?」: 일하며 남긴 짧은 글 둘에 밀려 방금 한 말이 접혔다).
+ * 그 뒤 도는 차례의 짧은 글은 가장 최근 하나만 보이고, 앞의 것은 사이의 과정 줄과 함께 접는다.
+ * shown = 접었을 때 보일 블록의 차례, older = 접힌 글 수
  */
-export const chatFold = (blocks: readonly FoldBlock[]) => foldBy(blocks, isSay)
+export function chatFold(blocks: readonly FoldBlock[]): { shown: number[]; older: number } {
+  const says = blocks.flatMap((b, i) => (isSay(b) ? [i] : []))
+  const mine = says.filter((i) => blocks[i]?.item?.kind === 'user').pop() ?? -1
+  // 끝난 차례의 글은 answer 블록이라, 글 한 줄(one)로 남은 것은 도는 차례의 짧은 글이다
+  const working = says.filter((i) => i > mine && blocks[i]?.item?.kind === 'text')
+  const latest = working.pop() ?? -1
+  const counted = says.filter((i) => !working.includes(i))
+  const second = counted[talkStart(counted.length)] ?? 0
+  const first = mine < 0 ? second : Math.min(second, mine)
+  const start = says.some((i) => i < first) ? first : 0
+  // 접은 짧은 글 사이의 과정 줄도 접는다: 그 앞의 글(내 말 · 답 · 오류)부터 가장 최근 글까지
+  const before = counted.filter((i) => i < latest).pop() ?? -1
+  const shown = blocks.flatMap((_, i) => (i < start || working.includes(i) || (working.length > 0 && i > before && i < latest) ? [] : [i]))
+  return { shown, older: says.filter((i) => !shown.includes(i)).length }
+}
 
 /** 세는 글(isSay)만으로 본 접을 자리. 주고받은 기록(FeedbackTalk)도 쓴다 */
 export function foldBy<T>(rows: readonly T[], counts: (r: T) => boolean): { start: number; older: number } {
