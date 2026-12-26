@@ -11,9 +11,16 @@ import { feedbackMergeFor } from '../../feedbackMerge.js'
 import { repo, tmp, useSampleApp } from '../../testkit.js'
 import type { AgentRunner } from '../../agentChats.js'
 import { addReport, answerReport, listReports, screenReports } from './store.js'
-import { queueText, screenDue, screenPrompt, SCREENS_PER_DAY, type ScreenRun } from './screen.js'
+import { queueText, screenDue, screenPrompt, SCREENS_PER_DAY, userWrote, type ScreenRun } from './screen.js'
 
 useSampleApp()
+
+it('다시 판정의 「사용자가 썼다」에 중앙이 전한 말은 들지 않는다 (12/26)', () => {
+  const at = '2026-12-02T22:03:00.000Z', since = Date.parse('2026-12-02T22:00:00.000Z')
+  expect(userWrote([{ kind: 'user', at, relayed: true }, { kind: 'text', at }], since)).toBe(false)
+  expect(userWrote([{ kind: 'user', at }], since)).toBe(true)
+  expect(userWrote([{ kind: 'user', at }], Date.parse(at))).toBe(false)
+})
 
 const body = (o: Partial<ReportBody> = {}): ReportBody => ({
   kind: '버그', type: '수정', what: '저장 실패 알림이 두 번 뜬다', evidence: [{ kind: '재현', text: '노트를 고치고 서버를 끈 뒤 저장한다' }],

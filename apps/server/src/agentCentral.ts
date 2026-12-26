@@ -427,18 +427,16 @@ export class CentralChats extends TalkChats {
     }
   }
 
-  /** 중앙이 하위 대화에 이어 보낸다 (chat_send). 저절로 깨어난 차례에는 사용자가 다시 말할 때까지 AUTO_SEND_MAX번까지 */
+  /** 중앙이 다른 대화에 말을 보낸다 (chat_send, 12/26부터 중앙이 열지 않은 대화에도). 저절로 깨어난 차례에는 사용자가 다시 말할 때까지 대화마다 AUTO_SEND_MAX번까지 */
   sendKid(id: string, text: string, request?: string): CentralKid {
     if (request) this.checkRequest(request)
-    // 중재를 청한 대화에는 중앙이 열지 않았어도 답한다 (명세 111 C6). 보관한 대화는 되살리지 않는다
-    const asked = this.ledgerOf().help(id) && this.chats.get(id)
-    const k = asked && !asked.archived ? asked : this.kidOfCentral(id), w = this.w()
+    const k = this.sendable(id), w = this.w()
     if (w.auto) {
       const n = (w.sends.get(id) ?? 0) + 1
-      if (n > AUTO_SEND_MAX) throw new WorkbenchError(409, t(`사용자 없이 이 하위 대화에 이미 ${AUTO_SEND_MAX}번 보냈습니다. 더 보내지 말고 「지금 확인할 것」으로 사용자에게 물어보세요`, `Already sent ${AUTO_SEND_MAX} automatic messages to this sub-conversation. Do not send more; ask the user with "지금 확인할 것"`))
+      if (n > AUTO_SEND_MAX) throw new WorkbenchError(409, t(`사용자 없이 이 대화에 이미 ${AUTO_SEND_MAX}번 보냈습니다. 더 보내지 말고 「지금 확인할 것」으로 사용자에게 물어보세요`, `Already sent ${AUTO_SEND_MAX} automatic messages to this conversation. Do not send more; ask the user with "지금 확인할 것"`))
       w.sends.set(id, n)
     }
-    this.relay(k.id, text)
+    this.relay(k.id, text, k.parent === this.central()?.id)
     this.ledgerOf().helpDone(id)
     this.ledgerOf().save()
     if (request && request !== id) this.helped(request, 'taken', k)

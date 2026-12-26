@@ -2,18 +2,63 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConceptIndex } from './conceptIndex.js'
-import { storageUse } from './storageUse.js'
+import { agentCacheDir } from './agentCache.js'
+import { StorageMeter, type StoragePlaces } from './storageUse.js'
 
-let tmp: string, configDir: string, wb: string, lib: string
+let tmp: string, configDir: string, wb: string, lib: string, home: string
 beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-storage-'))
-  configDir = path.join(tmp, 'config'); wb = path.join(tmp, 'a/workbench'); lib = path.join(tmp, 'lib')
+  configDir = path.join(tmp, 'config'); wb = path.join(tmp, 'a/workbench'); lib = path.join(tmp, 'lib'); home = path.join(tmp, 'home')
+  vi.stubEnv('RW_AGENT_CACHE_DIR', ''); vi.stubEnv('XDG_CACHE_HOME', '')
 })
-afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }))
+afterEach(() => { vi.unstubAllEnvs(); fs.rmSync(tmp, { recursive: true, force: true }) })
 const put = (file: string, bytes: number) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, 'x'.repeat(bytes)) }
-const use = async () => Object.fromEntries((await storageUse({ configDir, workbenches: [wb], libraryPath: lib })).map((r) => [r.kind, [r.files, r.bytes]]))
+const places = () => ({ configDir, workbenches: [wb], libraryPath: lib, home })
+/** 다 셀 때까지 화면처럼 다시 묻는다 */
+const all = async (meter = new StorageMeter(), at: () => StoragePlaces = places) => {
+  for (;;) { const rows = await meter.use(at); if (rows.every((r) => r.counted)) return rows }
+}
+const use = async () => Object.fromEntries((await all()).map((r) => [r.kind, [r.files, r.bytes]]))
+
+describe('빠졌던 묶음 (12/26)', () => {
+  it('작업 폴더 · 꾸러미 · 대화 · 계정 · 검증 · 시안을 센다', async () => {
+    put(path.join(configDir, 'agent-worktrees/c1/node_modules/a/index.js'), 100); put(path.join(configDir, 'agent-worktrees/c2/x.ts'), 1)
+    put(path.join(agentCacheDir({ home }), 'lean/p-1/mathlib-cache/m.olean'), 40)
+    put(path.join(configDir, 'agent-chats/b.json'), 50); put(path.join(configDir, 'agent-chats/a.items.json.gz'), 30); put(path.join(configDir, 'agent-chats/a.json'), 4)
+    put(path.join(configDir, 'claude-accounts/a1/projects/s.jsonl'), 60); put(path.join(configDir, 'codex-accounts/a2/sessions/s.jsonl'), 6)
+    put(path.join(configDir, 'verification/library/k/packages/f'), 70); put(path.join(configDir, 'verification/work/w/lake/f'), 7); put(path.join(configDir, 'verification/checks.json'), 1000)
+    put(path.join(configDir, 'agent-mockups/c1/m.png'), 80)
+    expect(await use()).toMatchObject({
+      'chat-worktrees': [2, 101], 'agent-packages': [1, 40], 'open-chats': [1, 50], 'archived-chats': [2, 34], accounts: [2, 66], 'verification-work': [2, 77], 'chat-mockups': [1, 80],
+    })
+  })
+  it('서버 기록 파일을 센다', async () => {
+    put(path.join(home, 'Library/Logs/research-workspace.log'), 90)
+    expect((await use())['server-log']).toEqual([1, 90])
+  })
+  it('집 폴더를 주지 않으면(예제 모드) 설정 폴더 밖을 세지 않는다', async () => {
+    put(path.join(agentCacheDir({ home }), 'x'), 40)
+    const rows = await all(new StorageMeter(), () => ({ configDir, workbenches: [wb] }))
+    expect(rows.find((r) => r.kind === 'agent-packages')).toMatchObject({ files: 0, bytes: 0 })
+  })
+  it('계정 폴더는 따로 묶고, 읽을 수 없는 파일도 센다 (파일을 열지 않는다)', async () => {
+    const f = path.join(configDir, 'claude-accounts/a1/.credentials.json')
+    put(f, 25); fs.chmodSync(f, 0)
+    expect((await all()).find((r) => r.kind === 'accounts')).toEqual({ kind: 'accounts', group: 'account', counted: true, files: 1, bytes: 25 })
+  })
+})
+
+describe('StorageMeter', () => {
+  it('다 센 뒤 잠깐은 그 결과를 주고, 지나면 새로 센다', async () => {
+    let now = 0
+    const meter = new StorageMeter(() => now), of = async () => (await all(meter)).find((r) => r.kind === 'figure-cache')!.files
+    put(path.join(configDir, 'figure-cache/a.svg'), 1); expect(await of()).toBe(1)
+    put(path.join(configDir, 'figure-cache/b.svg'), 1); expect(await of()).toBe(1)
+    now = 60_000; expect(await of()).toBe(2)
+  })
+})
 
 describe('storageUse', () => {
   it('아무것도 없으면 모두 0', async () => {

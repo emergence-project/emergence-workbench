@@ -21,7 +21,7 @@ code: [apps/web/src/WeekCalendar.tsx, apps/server/src/routes/days.ts, apps/serve
   - **한 일** — 홈에 보이는 프로젝트의 일지에 남은 끝낸 할 일 · 메모 · 상태 바꿈, 그날 합쳐진 앱 업데이트. 기호는 ✓ 끝낸 할 일 · ⇄ 상태 바꿈 · 메모입니다.
   - **피드백** — 그날 남긴 피드백.
   - **기록** — 그날 쓴 메모 · 할 일 · 질문 · 지시. 프로젝트 이름과 함께 보입니다.
-  - **메모** — 그날 쓴 달력 메모. 누르면 달력 메모 위젯의 그 줄로 갑니다(위젯이 있을 때).
+  - **메모** — 그날 쓴 달력 메모. 누르면 메모 페이지의 그 메모가 열립니다.
   - **다시 볼 것** — 소개 › 실험에서 그날이 다시 볼 날인 줄.
 - 이 목록은 보여 주기만 합니다. 줄을 누르면 원래 자리(그 프로젝트의 일지, 설정 › 업데이트 이력의 그 줄, 피드백 화면의 그 항목, 그 기록, 소개 › 실험의 그 줄)로 가고, 고치기와 저장은 그곳에서 합니다.
 - 수와 목록은 서버가 보이는 주만 계산하고(`GET /api/days`), 새로 저장하는 파일은 없습니다. 업데이트는 앱 저장소가 있는 앱에서만, 피드백은 피드백 폴더가 있을 때만 셉니다.
@@ -54,7 +54,7 @@ code: [apps/web/src/WeekCalendar.tsx, apps/server/src/routes/days.ts, apps/serve
   - **Done** — finished to-dos, memos and status changes in the journals of the projects shown on Home, plus app updates merged that day. The symbols are ✓ finished to-do, ⇄ status change and memo.
   - **Feedback** — feedback left that day.
   - **Record** — memos, to-dos, questions and instructions written that day, shown with the project name.
-  - **Memo** — a calendar memo written that day. Clicking it shows its row in the Memos widget (when the widget is there).
+  - **Memo** — a calendar memo written that day. Clicking it opens that memo on the memos page.
   - **Revisit** — rows in About › Experiments whose review day is that day.
 - The list only shows things. Clicking a row goes to where it lives (the project's journal, that row in Settings › Update history, that item on the Feedback screen, that record, that row in About › Experiments), and the user edits and saves there.
 - The server counts only the week on screen (`GET /api/days`), and nothing new is saved. Updates are counted only in an app with its app repository, and feedback only when there is a feedback folder.

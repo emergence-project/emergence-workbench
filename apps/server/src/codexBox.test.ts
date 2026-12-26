@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { MCP_NAME } from './agentPolicy.js'
 import { sandboxFor } from './agentSandbox.js'
 import { CODEX_PROFILE, codexBoxArgs, codexBoxBrief, codexBoxed, codexBoxFor, MCP_LEFT, ownConfig, PROBE, probeHeld, remoteLogin, UNBOXED, unboxedWhy } from './codexBox.js'
+import { CLOSED_TOP } from './agentResearchWrite.js'
 import { accessAt, codexProfile, toml, type CodexProfile } from './codexProfile.js'
 import { commitable, commitInBox } from './codexCommit.js'
 import { wallBrief, wallFor } from './envFolders.js'
@@ -55,6 +56,18 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
     expect(accessAt(profileOf({ app: true }).filesystem, path.join(proj, 'workbench/x'))).toBe('write')
     const had = mk(home, 'had'); mk(had, 'WorkBench'); execFileSync('git', ['init', '-q'], { cwd: had })
     expect(profileOf({ cwd: had }).filesystem[path.join(had, 'WorkBench')]).toBe('read') // 있으면 디스크에 적힌 이름 그대로 읽기만
+  })
+  it('Claude의 쓰기 도구에 닫힌 폴더는 Codex도 읽기만 하고, 없으면 만들지 못한다', () => {
+    const at = mk(home, 'closed'); execFileSync('git', ['init', '-q'], { cwd: at })
+    const access = (o: { app?: boolean; write?: string[] } = {}) => { const f = profileOf({ cwd: at, ...o }).filesystem; return CLOSED_TOP.map((d) => accessAt(f, path.join(at, d, 'x'))) }
+    const missing = profileOf({ cwd: at }).filesystem
+    for (const d of CLOSED_TOP) expect(missing[`${at}/${d.replace(/[a-z]/g, (c) => `[${c}${c.toUpperCase()}]`)}/**`], d).toBe('deny')
+    for (const d of CLOSED_TOP) mk(at, d)
+    expect(access()).toEqual(CLOSED_TOP.map(() => 'read'))
+    expect(accessAt(profileOf({ cwd: at }).filesystem, path.join(at, 'code/sources/x'))).toBe('write') // 맨 위의 폴더만
+    expect(access({ app: true })).toEqual(CLOSED_TOP.map(() => 'write'))
+    // 추가한 「읽기와 수정」 폴더는 workbench/만 (Claude의 쓰기 도구는 거기를 아예 고치지 않는다)
+    mk(side, 'sources'); expect(accessAt(profileOf({ cwd: at, write: [side] }).filesystem, path.join(side, 'sources/x'))).toBe('write')
   })
   it('홈 밖에 둔 Codex 폴더도 닫는다', () => {
     const away = mk(tmp, 'away')

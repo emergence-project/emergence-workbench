@@ -15,6 +15,7 @@ import { LIBRARY_RID } from '@rw/core'
 import { CENTRAL_RID, DEBATE_RID } from '@rw/core/contract/agentChats'
 import { realPlace, within, writePlace } from './agentPlaces.js'
 import type { PolicyCtx, Verdict } from './agentPolicy.js'
+import { lockedDenied, lockedGuides } from './guideLocks.js'
 import { t } from './i18n.js'
 
 /** 쓰기 도구로 고치지 않는 맨 위 폴더: 앱이 맡는 곳(라이브러리의 점 폴더 포함) · 원자료 · 보존본 */
@@ -87,6 +88,8 @@ export function judgeResearchWrite(ctx: PolicyCtx, paths: string[], planTool: st
     return { kind: 'deny', reason: t(`프로젝트 폴더 밖이거나 git 내부라 고치지 않습니다: ${typed}`, `Outside the project folder or inside git's own folder: ${typed}`), message: `${typed || '(no path)'} is outside this conversation's project folder (${ctx.repo}) once links are followed, or inside a .git folder. Write code and data only inside the project folder, and never git's own files. Do not try another path to the same place.` }
   }
   const rel = at.file, file = path.join(ctx.repo, rel)
+  const locked = lockedGuides(ctx.repo).find((f) => at.all.some((x) => shutAt([f], path.join(ctx.repo, x))))
+  if (locked) return lockedDenied(ctx.repo, locked)
   const top = at.all.map(closedTop).find(Boolean)
   if (top) {
     return { kind: 'deny', reason: t(`노트 · 앱이 맡는 곳 · 원자료는 바로 고치지 않습니다: ${rel}`, `Notes, app-kept places and raw data are not edited directly: ${rel}`), message: `Not written: ${rel} is under ${top}/. ${top === 'sources' || top === 'archive' ? 'Raw data and archived copies are never changed; write a new file elsewhere in the project folder.' : APP_TOOLS} Do not write it with a shell command or through a link instead.` }

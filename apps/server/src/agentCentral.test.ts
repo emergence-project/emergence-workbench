@@ -181,9 +181,9 @@ describe('중앙과 하위 대화', () => {
     const closed = chats.closeKid(kid.id, '2 · 3절을 다듬음\n수정 검토에 있음\n남은 일 없음')
     expect(closed).toMatchObject({ archived: true, summary: expect.stringContaining('수정 검토') })
     expect(digestOf(chats.centralState().kids)).toContain('none open')
-    // 중앙이 열지 않은 대화
+    // 중앙이 열지 않은 대화: 말은 보내지만(agentCentralSend.test.ts) 닫지는 않는다
     const other = chats.create({ rid: 'chiral', text: '혼자 연 대화' })
-    expect(() => chats.sendKid(other.id, '이어')).toThrow(/하위 대화|sub-conversation/)
+    expect(() => chats.closeKid(other.id, '끝')).toThrow(/하위 대화|sub-conversation/)
     chats.stopAll()
   })
 

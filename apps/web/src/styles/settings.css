@@ -7,6 +7,9 @@
 .set-name { font-weight: var(--fw-strong); font-size: var(--fs-md); }
 .set-desc { color: var(--text-3); font-size: var(--fs-xs); margin-top: 2px; max-width: 380px; }
 .set-row .segmented { flex: none; flex-wrap: wrap; justify-content: flex-end; }
+/* 저장 공간: 맨 위 전체 크기 카드, 숫자는 한 줄로 */
+.storage-all { margin-top: var(--sp-3); }
+.set-size { white-space: nowrap; }
 /* 줄 카드 안의 묶음 머리 (대화 종류별 계정의 Claude · Codex, 11/29 결정 안 A): 머리 아래 줄과는 선을 긋지 않는다 */
 .set-group { display: flex; flex-direction: column; }
 .set-group-h { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4) 0; font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-2); }

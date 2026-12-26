@@ -264,4 +264,22 @@ describe('Claude Code 자신의 읽기 거절 (readRules)', () => {
     expect(rules.some((r) => dir.startsWith(r.slice(6).replace(/(\/\*\*)?\)$/, '')))).toBe(false)
     fs.rmSync(base, { recursive: true, force: true })
   })
+  // 12/26 피드백: 이어 연 대화는 제 기록 파일이 이미 있어, 세션 폴더의 곁으로 함께 막혔다
+  it('이어 연 대화: 제 기록 파일은 막지 않고, 다른 세션의 기록 · 로그인 파일 · 링크로 바뀐 기록은 막는다. 셸에는 열지 않는다', () => {
+    const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-rules-'))), cfg = path.join(base, 'cfg'), acc = path.join(cfg, 'claude-accounts/a1'), cwd = path.join(cfg, 'agent-worktrees/a')
+    const SID = '0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0', OTHER = '11111111-2222-4333-8444-555555555555', dir = path.join(acc, 'projects', projectSlug(cwd)!), log = path.join(dir, `${SID}.jsonl`)
+    try {
+      for (const d of [path.join(cwd, '.git'), path.join(dir, SID), path.join(dir, OTHER)]) fs.mkdirSync(d, { recursive: true })
+      for (const f of [log, path.join(dir, `${OTHER}.jsonl`), path.join(acc, '.credentials.json')]) fs.writeFileSync(f, '')
+      const plan = sandboxFor({ cwd, readable: [], app: true, appBox: true, central: false, readOnly: false, configDir: cfg, accountDir: acc, session: SID, home: base, env: {} })!
+      const rules = (session = SID) => readRules(cfg, plan, base, { cwd, session, account: acc })
+      expect(readRules(cfg, plan, base)).toContain(`Read(/${log})`)
+      expect(rules()).not.toContain(`Read(/${log})`); expect(rules()).not.toContain(`Read(/${path.join(dir, SID)})`)
+      for (const p of [path.join(dir, `${OTHER}.jsonl`), path.join(dir, OTHER), path.join(acc, '.credentials.json')]) expect(rules(), p).toContain(`Read(/${p})`)
+      expect(rules('../x')).toContain(`Read(/${log})`)
+      expect(plan.filesystem.allowRead).not.toContain(log)
+      fs.rmSync(log); fs.symlinkSync(path.join(acc, '.credentials.json'), log)
+      expect(rules()).toContain(`Read(/${acc}/.credentials.json)`); expect(rules()).toContain(`Read(/${log})`)
+    } finally { fs.rmSync(base, { recursive: true, force: true }) }
+  })
 })

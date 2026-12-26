@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner } from './agentRun.js'
 import { buildApp } from './app.js'
 import { machineName } from './backup.js'
@@ -20,8 +20,9 @@ describe('계정은 사용자만 바꾼다', () => {
   let dir: string, backup: string, app: FastifyInstance
   const call = (method: 'GET' | 'POST' | 'DELETE', url: string, headers: Record<string, string>, payload?: object) => app.inject({ method, url, headers, ...(payload && { payload }) })
   const open = (o: object = {}) => { app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), agentRunner: runner, backup: { dir: backup, remote: null }, ...o }) }
-  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-guard-')); backup = path.join(dir, 'backup'); fs.mkdirSync(backup) })
-  afterEach(async () => { await app.close(); fs.rmSync(dir, { recursive: true, force: true }) })
+  // Codex 계정을 더하면 기본 Codex 폴더의 config.toml을 복사한다: 진짜 홈의 것을 읽지 않게 가짜 폴더를 준다 (격리된 대화는 홈을 읽지 못한다)
+  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-guard-')); backup = path.join(dir, 'backup'); fs.mkdirSync(backup); vi.stubEnv('CODEX_HOME', path.join(dir, 'codex-home')) })
+  afterEach(async () => { await app.close(); vi.unstubAllEnvs(); fs.rmSync(dir, { recursive: true, force: true }) })
 
   it.each(['claude', 'codex'])('%s: 더하기 · 한도 · 로그인 · 코드 · 고르기 · 빼기는 화면에서만', async (kind) => {
     open()
