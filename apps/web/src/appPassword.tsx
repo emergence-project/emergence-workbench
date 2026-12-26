@@ -218,8 +218,8 @@ export function nextLines(items: readonly SavedLogin[]): string[] {
   const of = (next: SavedLogin['next']) => items.filter((s) => s.next === next).map((s) => (s.kind === 'codex' ? 'Codex' : 'Claude')).join(' · ')
   const paid = of('paid'), unknown = of('unknown')
   return [
-    ...(paid ? [t(`${paid} 계정으로 하던 대화는 기기 기본 로그인으로 넘어갑니다. 그 로그인은 쓴 만큼 돈이 들 수 있습니다.`, `Conversations on ${paid} accounts move to the device's default sign-in, which may cost money for each use.`)] : []),
-    ...(unknown ? [t(`${unknown} 계정으로 하던 대화는 기기 기본 로그인으로 넘어갑니다. 그 로그인에 돈이 드는지는 확인하지 못했습니다.`, `Conversations on ${unknown} accounts move to the device's default sign-in. Could not confirm whether it costs money.`)] : []),
+    ...(paid ? [t(`${paid} 대화는 기기 기본 로그인으로 넘어가고, 쓴 만큼 돈이 들 수 있습니다.`, `${paid} conversations move to the device's default sign-in, which may cost money for each use.`)] : []),
+    ...(unknown ? [t(`${unknown} 대화는 기기 기본 로그인으로 넘어가고, 돈이 드는지는 확인하지 못했습니다.`, `${unknown} conversations move to the device's default sign-in. Could not confirm whether it costs money.`)] : []),
   ]
 }
 
@@ -239,7 +239,7 @@ function Forgot({ onClose, onDone }: { onClose(): void; onDone(v: AppPasswordVie
       <Told o={{
         ...(saved.data && { items: saved.data.items.map(savedLabel) }),
         lead: t('이 컴퓨터에 저장한 로그인과 키를 지웁니다. 되돌릴 수 없습니다.', 'This removes the sign-ins and keys saved on this computer. It cannot be undone.'),
-        hint: t('연구 파일은 그대로입니다. 비밀번호를 정한 뒤 다시 로그인하고 키를 다시 넣습니다.', 'Your research files stay. After setting the password, sign in again and add the keys again.'),
+        hint: t('연구 파일은 그대로입니다.', 'Your research files stay.'),
       }} />
       {saved.data && nextLines(saved.data.items).map((s) => <p key={s} className="ask-hint" data-ui="넘어갈 로그인">{s}</p>)}
       {(err || saved.error) && <p className="error-text" role="alert">{err ?? saved.error?.message}</p>}
@@ -263,8 +263,12 @@ export function PasswordRow({ v, onOpen }: { v: AppPasswordView; onOpen(mode: Mo
   return (
     <div className="setup set-rows">
       <Row ok={v.state === 'set'} name={t('앱 비밀번호', 'App password')} sub={sub} ui="앱 비밀번호" action={can ? <Button onClick={() => onOpen(mode)}>{act}</Button> : undefined}>
-        {t('로그인 · 키 · 돈이 드는 설정을 바꿀 때 넣습니다.', 'You enter it to change sign-ins, keys and settings that cost money.')}
-        {v.state !== 'set' && ` ${can ? t('먼저 정해야 바꿀 수 있습니다.', 'Set it first.') : t('앱이 도는 컴퓨터에서 먼저 정해야 바꿀 수 있습니다.', 'Set it first on the computer the app runs on.')}`}
+        {v.state === 'lost'
+          ? <>{t('비밀번호 파일이 깨졌거나 없습니다.', 'The password file is damaged or missing.')} {can
+            ? t('새로 정하면 이 컴퓨터에 저장한 로그인과 키가 지워집니다.', 'Setting a new one removes the sign-ins and keys saved on this computer.')
+            : t('앱이 도는 컴퓨터에서 새로 정하세요.', 'Set a new one on the computer the app runs on.')}</>
+          : t('로그인 · 키 · 돈이 드는 설정을 바꿀 때 넣습니다.', 'You enter it to change sign-ins, keys and settings that cost money.')}
+        {v.state === 'none' && ` ${can ? t('먼저 정해야 바꿀 수 있습니다.', 'Set it first.') : t('앱이 도는 컴퓨터에서 먼저 정해야 바꿀 수 있습니다.', 'Set it first on the computer the app runs on.')}`}
       </Row>
     </div>
   )

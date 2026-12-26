@@ -29,6 +29,10 @@ describe('앱 비밀번호의 화면', () => {
     expect(row({ state: 'none', here: true })).toContain('비밀번호 정하기')
     expect(row({ state: 'set', here: true })).toContain('비밀번호 바꾸기')
     expect(row({ state: 'lost', here: true })).toContain('새로 정하기')
+    // 깨졌으면 까닭과, 새로 정할 때 지워지는 것을 먼저 알린다
+    expect(row({ state: 'lost', here: true })).toContain('로그인과 키가 지워집니다')
+    expect(row({ state: 'lost', here: true })).not.toContain('먼저 정해야')
+    expect(row({ state: 'lost', here: false })).toContain('앱이 도는 컴퓨터에서 새로 정하세요')
     // 폰에서는 처음 정하지 못한다
     expect(row({ state: 'none', here: false })).not.toContain('비밀번호 정하기')
     expect(row({ state: 'none', here: false })).toContain('앱이 도는 컴퓨터에서 먼저')
@@ -56,8 +60,8 @@ describe('앱 비밀번호의 화면', () => {
   it('대화가 넘어갈 로그인에 돈이 들 수 있거나 확인하지 못했을 때만 한 줄로 알린다', () => {
     const claude = { kind: 'claude' as const, count: 1, names: ['Pro'] }, codex = { kind: 'codex' as const, count: 1, names: ['Plus'] }
     expect(nextLines([claude, codex])).toEqual([])
-    expect(nextLines([{ ...claude, next: 'paid' }, codex])).toEqual(['Claude 계정으로 하던 대화는 기기 기본 로그인으로 넘어갑니다. 그 로그인은 쓴 만큼 돈이 들 수 있습니다.'])
-    expect(nextLines([{ ...claude, next: 'unknown' }, { ...codex, next: 'unknown' }])).toEqual(['Claude · Codex 계정으로 하던 대화는 기기 기본 로그인으로 넘어갑니다. 그 로그인에 돈이 드는지는 확인하지 못했습니다.'])
+    expect(nextLines([{ ...claude, next: 'paid' }, codex])).toEqual(['Claude 대화는 기기 기본 로그인으로 넘어가고, 쓴 만큼 돈이 들 수 있습니다.'])
+    expect(nextLines([{ ...claude, next: 'unknown' }, { ...codex, next: 'unknown' }])).toEqual(['Claude · Codex 대화는 기기 기본 로그인으로 넘어가고, 돈이 드는지는 확인하지 못했습니다.'])
   })
 
   it('비밀번호는 요청의 몸에만 싣고 주소에는 싣지 않으며, 거절된 까닭을 창이 읽는다', async () => {
