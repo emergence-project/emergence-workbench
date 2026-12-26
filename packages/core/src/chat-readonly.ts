@@ -8,7 +8,7 @@ import { sureEnd } from './chat-sure.js'
 import { bare, joinLines, longOpt, own, segments, substitutions, unmask, words } from './chat-shell.js'
 import { gitOutside } from './chat-place.js'
 import { printsEnvironment } from './chat-envdump.js'
-import { builtinEvaluates, loopWordEvaluates, quotedWords, subscriptEvaluates } from './chat-evaluates.js'
+import { builtinSafe, loopWordEvaluates, subscriptEvaluates } from './chat-evaluates.js'
 
 export type StateOnly = 'ok' | 'sensitive' | 'no'
 
@@ -525,8 +525,8 @@ export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth
     if (prog.includes('/') && !/^\/(usr\/)?s?bin\/[^/]+$/.test(prog)) return 'no'
     const rule = own(programs, prog.split('/').pop()!)
     if (!rule || !rule(w.slice(1))) return 'no'
-    // 내장 명령(경로 없이 적은 printf · test · [)이 따옴표 안의 글을 식으로 계산해 안의 명령을 돌리는 꼴
-    if (builtinEvaluates(prog, { args: w.slice(1), quoted: quotedWords(text).slice(-(w.length - 1) || Infinity), loops, inners })) return 'no'
+    // 내장 명령(경로 없이 적은 printf · test · [)은 따옴표 안의 글을 식으로 계산해 안의 명령을 돌릴 수 있다: 그러지 않는다고 아는 꼴만
+    if (!builtinSafe(prog, text, w.length - 1, { loops, inners })) return 'no'
     // python -c 코드 뒤의 낱말은 sys.argv일 뿐 옵션이 되지 않는다 (for f in *.json; do python3 -I -c "…" "$f"; done)
     const name = prog.split('/').pop()!, code = /^python3?$/.test(name) ? w.indexOf('-c') : -1
     if (rule !== any && !expansionsOk(name, code > 0 ? w.slice(1, code + 2) : w.slice(1), loopVars)) return 'no'

@@ -49,8 +49,20 @@ describe('셸 내장 명령이 따옴표 안의 글을 식으로 계산하는 �
     ], 'no')
   })
   it('수만 내놓는지 모르는 치환은 수 자리에서, 이름을 정하지 않은 -v 는 어디서든 묻는다 (보통의 줄 가운데 무거워진 것)', () => {
-    verdicts(['printf \'%d\\n\' "$(cat n.txt)"', 'printf "$(date) %s\\n" a', "printf -v out '%s' a"], 'no')
-    verdicts(['printf \'%s\\n\' "$(cat n.txt)"', 'printf "$(date)\\n"', 'printf "now $(date) %s\\n" a'], 'ok')
+    verdicts(['printf \'%d\\n\' "$(cat n.txt)"', 'printf "$(date) %s\\n" a', 'printf "$f: %s\\n" a', "printf -v out '%s' a", "printf '%d\\n' $x"], 'no')
+    verdicts(['printf \'%s\\n\' "$(cat n.txt)"', 'printf "$(date)\\n"'], 'ok')
+  })
+  it('독립 검토가 찾은 꼴 (12/26): 개수 세기를 흉내 낸 치환 · -- 뒤의 서식 · 역슬래시 서식 · 늘어나는 낱말', () => {
+    verdicts([
+      `printf '%d' "$(cat n.txt || wc -l)"`, `printf '%d' "$(grep -e x n.txt -e '|date +%s')"`, `printf '%d' "$(grep -ec n.txt)"`, `printf '%d' "$(grep -rc x dir)"`, `printf '%d' "$(grep -c x a b)"`, `printf '%d' "$(cat n.txt # | wc -l)"`,
+      `printf '%d' "_+$(ls | wc -l)"`, `printf '%d' "PATH=$(ls | wc -l)"; ls`,
+      `printf -- $x '%d' 'path[${T}]'`, `printf -- {%d,'path[${T}]'}`, 'printf -- $(cat f)', 'printf $(cat f)', '[ $(cat f) ]', '[ $(cat f) = a ]',
+      `for c in d; do printf "%l$c" 'path[${T}]'; done`, String.raw`printf '%\144' 'path[x]'`, String.raw`printf '%5\x64' 'path[x]'`, `printf '%s%d' $@ a 'path[${T}]'`, `printf '%s%d' "$@" a 'path[${T}]'`, "printf '%d' *", "printf '%s %d' * 1",
+      `echo 'path[${T}]'; echo "$=path[_]"`, `echo 'path[${T}]'; echo "$path[1][_]"`,
+    ], 'no')
+  })
+  it('${#x} · ${x:-0} 은 전부터 막던 펼침이라 수 자리에서도 그대로다', () => {
+    verdicts(['printf \'%d\\n\' "${#x}"', 'printf \'%d\\n\' "${x:-0}"', 'echo "${#x}"'], 'no')
   })
   it('계산하지 않는 자리의 같은 글은 그대로 묻지 않는다', () => {
     verdicts([
@@ -62,9 +74,9 @@ describe('셸 내장 명령이 따옴표 안의 글을 식으로 계산하는 �
     verdicts([
       "printf 'a\\n'", "printf '%s\\n' a b", 'printf "$HOME\\n"', "printf '%s\\n' {1..5}", "printf '%s\\n' {a,b}", "printf '%03d\\n' 7", "for i in 1 2 3; do printf '%02d\\n' $i; done", "for i in 1 2 3; do printf \"%02d\\n\" \"$i\"; done",
       `printf '{"a":%d,"b":%d}\\n' 1 2`, `printf '%s %d\\n' "$(basename a/b)" 3`, `for f in src/*.ts; do printf '%s %d\\n' "$f" "$(wc -l < "$f")"; done`, `for f in *.md; do printf '%5d %s\\n' "$(grep -c x "$f")" "$f"; done`,
-      `for f in src/*.ts; do printf "$f: %s\\n" "$(head -1 "$f")"; done`, `printf '\\033[31m%s\\033[0m\\n' "$x"`, `printf '%-20s %s\\n' a "$(git log -1 --format=%s)"`, `printf '%d\\n' "'A"`, "printf '%d%%\\n' 50", "printf '%.2f\\n' 3.14159", 'printf "%d\\n" $?',
-      `printf '%d\\n' "$(ls | wc -l | tr -d ' ')"`, "printf -- '---\\n'", "printf '--- %s ---\\n' a", "printf '%d\\n' $x",
-      '[ -f a ]', '[ ! -f a ] && echo no', '[ -n "$x" ]', '[ "$x" = "$y" ]', '[ $a = b ]', '[ "$(git branch --show-current)" = main ]', '[ $(ls | wc -l) -gt 3 ]', 'test -d src', 'test -z "$x" -o -z "$y"', '[ -v HOME ]', '[ -t 1 ]',
+      `printf '\\033[31m%s\\033[0m\\n' "$x"`, `printf '%-20s %s\\n' a "$(git log -1 --format=%s)"`, `printf '%d\\n' "'A"`, "printf '%d%%\\n' 50", "printf '%.2f\\n' 3.14159", 'printf "%d\\n" $?',
+      `printf '%d\\n' "$(ls | wc -l | tr -d ' ')"`, "printf -- '---\\n'", "printf '--- %s ---\\n' a",
+      '[ -f a ]', '[ ! -f a ] && echo no', '[ -n "$x" ]', '[ "$x" = "$y" ]', '[ $a = b ]', '[ "$(git branch --show-current)" = main ]', '[ $(ls | wc -l) -gt 3 ]', 'test -d src', 'test -z "$x" -o -z "$y"', '[ -v HOME ]', '[ -t 1 ]', '[ $? -eq 0 ]', 'test $? -ne 0', '[ $1 -gt 1 ]',
       'for f in a b; do [ -f "$f" ] && echo "$f"; done', '[ "$x" != "" ] && [ "$y" -ge 2 ]', String.raw`[ \( -n "$x" \) -a -f a ]`, 'test 1 -eq 1', '[ "$(cat a)" -eq 0 ]', 'echo "$x[1]"', 'grep "$x[0-9]" f', 'echo $path[1]',
     ], 'ok')
   })
