@@ -85,18 +85,15 @@ export function looseAttach(s: WorkSaid): Attach {
 }
 
 /**
- * 줄마다 점에서 이어지는 선의 class (12/26 사용자 「병렬로 진행 중인 작업은 어떻게 표현하는거야?」).
- * 진행 중이 둘 이상이면 왼쪽 선 하나로 묶고(par), 다음 작업이 그 선에서 이어진다(par-end). 하나면 점에서 바로 내려간다(to-next).
- * 접힌 나머지로는 점선(to-rest)
+ * 줄마다 점에서 이어지는 선의 class (12/26 사용자 「병렬로 진행 중인 작업은 어떻게 표현하는거야?」 · 「시작전은 점선으로 이어지도록 하자」).
+ * 진행 중이 둘 이상이면 왼쪽 실선 하나로 묶는다(par-start · par · par-end). 시작 전 작업으로 가는 선은 모두 점선이다:
+ * 묶은 줄에서 휘어 들어가거나(par-next), 점에서 바로 내려간다(to-next. 접힌 나머지로 갈 때도)
  */
 export function workSteps(shown: readonly { stage: WorkRow['stage'] }[], more: boolean): string[] {
-  const side = shown.filter((r) => r.stage === 'doing').length > 1, last = shown.length - 1
+  const doing = shown.filter((r) => r.stage === 'doing').length, side = doing > 1
   return shown.map((r, i) => {
-    const next = shown[i + 1], out: string[] = []
-    if (side && (r.stage === 'doing' || shown[i - 1]?.stage === 'doing')) out.push(r.stage !== 'doing' || !next ? 'par-end' : i ? 'par' : 'par-start par')
-    else if (r.stage === 'doing' && next) out.push('to-next')
-    if (r.stage === 'todo' && next) out.push('to-next')
-    if (r.stage === 'todo' && i === last && more) out.push('to-rest')
-    return out.join(' ')
+    const next = shown[i + 1]
+    if (!side || r.stage !== 'doing') return next || (more && r.stage === 'todo') ? 'to-next' : ''
+    return [i === 0 && 'par-start', next?.stage === 'doing' ? 'par' : 'par-end', next?.stage === 'todo' && 'par-next'].filter(Boolean).join(' ')
   })
 }

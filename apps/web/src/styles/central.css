@@ -47,15 +47,15 @@ button.cb-title::after { content: ''; position: absolute; inset: 0; }
 .cb-mark.held { border: 2px solid var(--s-stopped); }
 .cb-mark.idle { background: var(--s-stopped); }
 .cb-more { align-self: flex-start; margin-left: calc(10px + var(--sp-2)); }
-/* 작업 목록의 차례 (12/25 사용자 「상태 점을 얇은 선으로 이어 이후 진행할 예정임을 보여줘」, 12/26 「조금 더 부드러운 선으로」): 다음에 할 작업으로 내려가는 옅은 선을 긋는다. 접힌 나머지는 점선이 작은 점에서 끝난다 */
-.cb-sec { --cb-at: calc(var(--fs-sm) * .75); --cb-line: 1.5px solid var(--line-strong); }
-.cb-item.to-next > .cb-row::before, .cb-item.to-rest > .cb-row::before { content: ''; position: absolute; left: 4px; top: calc(var(--cb-at) + 7px); bottom: calc(-1 * var(--sp-4) - var(--cb-at) + 7px); border-left: var(--cb-line); }
-.cb-item.to-rest > .cb-row::before { border-left-style: dashed; }
-/* 함께 진행 중인 작업: 점 왼쪽의 선 하나로 묶고, 다음 작업이 그 선에서 이어진다. 점으로 들어가는 곳은 둥글게 */
+/* 작업 목록의 차례 (12/25 사용자 「상태 점을 얇은 선으로 이어 이후 진행할 예정임을 보여줘」, 12/26 「조금 더 부드러운 선으로」 · 「시작전은 점선으로」): 시작 전 작업으로 내려가는 선은 옅은 점선. 접힌 나머지는 작은 점에서 끝난다 */
+.cb-sec { --cb-at: calc(var(--fs-sm) * .75); --cb-line: 1.5px solid var(--line-strong); --cb-ahead: 1.5px dashed var(--line-strong); }
+.cb-item.to-next > .cb-row::before { content: ''; position: absolute; left: 4px; top: calc(var(--cb-at) + 7px); bottom: calc(-1 * var(--sp-4) - var(--cb-at) + 7px); border-left: var(--cb-ahead); }
+/* 함께 진행 중인 작업: 점 왼쪽의 실선 하나로 묶는다. 점으로 들어가는 곳은 둥글게. 다음 작업으로는 그 선에서 점선이 이어진다(par-next) */
 .cb-item.par > .cb-row::before { content: ''; position: absolute; left: -7px; top: calc(var(--cb-at) - 8px); bottom: calc(-1 * var(--sp-4) - var(--cb-at) + 8px); border-left: var(--cb-line); pointer-events: none; }
 .cb-item.par-start > .cb-row::before { top: calc(var(--cb-at) + 7px); }
 .cb-item.par > .cb-row::after, .cb-item.par-end > .cb-row::after { content: ''; position: absolute; box-sizing: border-box; left: -7px; top: calc(var(--cb-at) - 8px); width: 8px; height: 9px; border-left: var(--cb-line); border-bottom: var(--cb-line); border-bottom-left-radius: var(--r-md); pointer-events: none; }
 .cb-item.par-start > .cb-row::after { top: calc(var(--cb-at) - 1px); border-bottom: 0; border-top: var(--cb-line); border-radius: var(--r-md) 0 0; }
+.cb-item.par-next > .cb-row::before { content: ''; position: absolute; box-sizing: border-box; left: -7px; width: 8px; top: calc(var(--cb-at) - 5px); bottom: calc(-1 * var(--sp-4) - var(--cb-at) - 1px); border-left: var(--cb-ahead); border-bottom: var(--cb-ahead); border-bottom-left-radius: var(--r-md); pointer-events: none; }
 .cb-move { display: inline-flex; margin: calc(-1 * var(--sp-1)) 0 calc(-1 * var(--sp-1)) var(--sp-1); position: relative; z-index: 1; vertical-align: middle; }
 .cb-more.to-here { position: relative; }
 .cb-more.to-here::before { content: ''; position: absolute; left: calc(-5px - var(--sp-2) - 2px); top: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--line-strong); }

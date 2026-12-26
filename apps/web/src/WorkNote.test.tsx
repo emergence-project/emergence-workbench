@@ -69,10 +69,10 @@ describe('작업 목록 절', () => {
 
   it('함께 진행 중인 작업은 한 선으로 묶고, 하나면 바로 다음 작업으로 잇는다', () => {
     const at = (...x: ('doing' | 'todo')[]) => x.map((stage) => ({ stage }))
-    expect(workSteps(at('doing', 'doing', 'todo'), true)).toEqual(['par-start par', 'par', 'par-end to-rest'])
+    expect(workSteps(at('doing', 'doing', 'todo'), true)).toEqual(['par-start par', 'par-end par-next', 'to-next'])
     expect(workSteps(at('doing', 'doing'), false)).toEqual(['par-start par', 'par-end'])
     expect(workSteps(at('doing', 'todo', 'todo'), false)).toEqual(['to-next', 'to-next', ''])
-    expect(workSteps(at('todo'), true)).toEqual(['to-rest'])
+    expect(workSteps(at('todo'), true)).toEqual(['to-next'])
   })
 
   it('작업이 둘 이상이면 줄을 끌어 차례를 정한다. 다른 컴퓨터의 대화는 읽기만 한다', () => {
