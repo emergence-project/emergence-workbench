@@ -71,7 +71,7 @@ code: [apps/web/src/AccountPage.tsx, apps/web/src/SetupChecklist.tsx, apps/serve
   - 까닭: 시작 준비가 AI 없이도 끝나, 처음 받은 사람이 Claude 구독이 있어야 쓰는 앱으로 여기거나 대화를 열고서야 막혔다.
   - 다시 볼 때: 에이전트 없이 쓰는 사람이 많아져 AI 연결을 선택으로 돌릴 때.
   - 출처: #1218, 명세 85, 사용자 결정
-- **관리자 앱의 GitHub 로그인만 `workflow` 권한도 묻는다.** (2026-12-26)
+- **GitHub 로그인은 GitHub 저장소를 받거나 여러 컴퓨터를 맞출 때만 필요하다(2026-11-08). 관리자 앱의 GitHub 로그인만 `workflow` 권한도 묻는다.** (2026-12-26)
   - 까닭: 사용자가 CI 파일 고치기를 허락해도 앱 고치기 대화가 PR을 올리지 못해, 사용자가 터미널에서 올려야 했다.
   - 다시 볼 때: 앱의 로그인을 저장소마다 권한을 고르는 방식(GitHub App)으로 바꿀 때.
   - 출처: 피드백의 「진행」
@@ -133,7 +133,7 @@ code: [apps/web/src/AccountPage.tsx, apps/web/src/SetupChecklist.tsx, apps/serve
   - Why: Getting started could finish with no AI at all, so a newcomer took the app for one that needs a Claude subscription, or got stuck only on opening a conversation.
   - Revisit when: many people use the app without agents and the AI connection should become optional again.
   - Source: #1218, spec 85, user decision
-- **Only the admin app's GitHub sign-in also asks for the `workflow` permission.** (2026-12-26)
+- **GitHub sign-in is needed only to download GitHub repositories or to keep several computers in step (2026-11-08). Only the admin app's GitHub sign-in also asks for the `workflow` permission.** (2026-12-26)
   - Why: even when the user allowed a change to CI files, the app-fix conversation could not push its pull request, and the user had to push from a terminal.
   - Revisit when: the app's sign-in moves to one that grants permissions per repository (a GitHub App).
   - Source: the user's "Proceed" on the feedback
