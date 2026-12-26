@@ -6,7 +6,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { appWorktrees, THIS_APP } from './appWorktree.js'
 import { centralGh } from './centralGh.js'
-import { GhLimited, isGhLimit } from './ghRest.js'
+import { GhLimited, isGhLimit, orRest } from './ghRest.js'
 
 const GRAPHQL = 'GraphQL: API rate limit already exceeded for user ID 1.'
 const REST = 'gh: API rate limit exceeded for user ID 1. (HTTP 403)'
@@ -95,5 +95,19 @@ describe('GitHub 호출 한도', () => {
     const targets = [{ kind: 'app' as const, dir }]
     for (const q of [{ number: 7 }, { branch: 'claude/x' }]) expect(await centralGh(targets, { what: 'pr-checks', ...q }, f.gh)).toMatchObject({ ok: true, text: expect.stringMatching(/^Read through REST.*\ncheck\tsuccess\thttps/) })
     expect(await centralGh(targets, { what: 'pr-list' }, f.gh)).toMatchObject({ ok: false, text: expect.stringContaining('09:05') })
+  })
+
+  it('두 한도가 다른 때에 풀리면: 대신 읽는 길이 없는 호출은 그 명령이 쓴 한도의 때, 있는 호출은 먼저 풀리는 때', async () => {
+    const at = (h: number, m: number) => new Date(2026, 11, 27, h, m).getTime()
+    for (const [core, graphql] of [[at(9, 5), at(9, 40)], [at(9, 40), at(9, 5)]] as const) {
+      const gh = (stderr: string) => async (_dir: string, args: string[]) => {
+        if (args[1] === 'rate_limit') return JSON.stringify({ resources: { core: { remaining: 0, reset: core / 1000 }, graphql: { remaining: 0, reset: graphql / 1000 } } })
+        throw fail(stderr)
+      }
+      const down = (stderr: string) => () => Promise.reject(fail(stderr))
+      await expect(orRest(gh(GRAPHQL), none, down(GRAPHQL))).rejects.toMatchObject({ resetAt: graphql })
+      await expect(orRest(gh(REST), none, down(REST))).rejects.toMatchObject({ resetAt: core })
+      await expect(orRest(gh(REST), none, down(GRAPHQL), down(REST))).rejects.toMatchObject({ resetAt: at(9, 5) })
+    }
   })
 })

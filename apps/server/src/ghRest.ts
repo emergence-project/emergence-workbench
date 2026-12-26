@@ -22,19 +22,24 @@ export class GhLimited extends WorkbenchError {
   }
 }
 
-/** gh가 호출 한도 때문에 실패했나 (GraphQL · REST · 짧은 사이에 몰린 호출) */
-export function isGhLimit(e: unknown): boolean {
-  if (e instanceof GhLimited) return true
+/** gh 오류의 글. message에는 명령의 인자(브랜치 이름)도 들어 있어 stderr가 있으면 그것만 본다 */
+function errText(e: unknown): string {
   const { stderr, message } = z.object({ stderr: z.string().optional().catch(undefined), message: z.string().optional().catch(undefined) }).catch({}).parse(e)
-  return /API rate limit (?:already )?exceeded|secondary rate limit/i.test(stderr?.trim() ? stderr : message ?? '') // message에는 명령의 인자(브랜치 이름)도 들어 있다
+  return stderr?.trim() ? stderr : message ?? ''
 }
+/** gh가 호출 한도 때문에 실패했나 (GraphQL · REST · 짧은 사이에 몰린 호출) */
+export const isGhLimit = (e: unknown): boolean => e instanceof GhLimited || /API rate limit (?:already )?exceeded|secondary rate limit/i.test(errText(e))
 
 const Limit = z.object({ remaining: z.number(), reset: z.number() })
-/** 찬 한도 가운데 먼저 풀리는 때. rate_limit을 묻는 것은 한도를 쓰지 않는다 */
-async function limited(gh: Gh, dir: string): Promise<GhLimited> {
+/**
+ * 풀리는 때를 적은 오류. rate_limit을 묻는 것은 한도를 쓰지 않는다.
+ * only(대신 읽는 길이 없는 호출의 오류)가 있으면 그 명령이 쓴 한도의 때, 없으면 어느 쪽으로든 읽히므로 찬 한도 가운데 먼저 풀리는 때
+ */
+async function limited(gh: Gh, dir: string, only?: unknown): Promise<GhLimited> {
   try {
     const { resources: r } = z.object({ resources: z.object({ core: Limit, graphql: Limit }) }).parse(JSON.parse(await gh(dir, ['api', 'rate_limit'])))
-    const full = [r.core, r.graphql].filter((x) => x.remaining <= 0).map((x) => x.reset * 1000)
+    const used = only === undefined ? [r.core, r.graphql] : [/GraphQL/i.test(errText(only)) ? r.graphql : r.core]
+    const full = used.filter((x) => x.remaining <= 0).map((x) => x.reset * 1000)
     return new GhLimited(full.length ? Math.min(...full) : undefined)
   } catch { return new GhLimited() }
 }
@@ -43,7 +48,7 @@ async function limited(gh: Gh, dir: string): Promise<GhLimited> {
 export async function orRest<T>(gh: Gh, dir: string, first: () => Promise<T>, rest?: () => Promise<T>): Promise<T> {
   try { return await first() } catch (e) {
     if (!isGhLimit(e)) throw e
-    if (!rest) throw await limited(gh, dir)
+    if (!rest) throw await limited(gh, dir, e)
     try { return await rest() } catch (e2) { throw isGhLimit(e2) ? await limited(gh, dir) : e2 }
   }
 }
