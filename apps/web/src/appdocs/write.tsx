@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { docHunks, pressedInApp, sectionAt } from '@rw/core'
+import { docHunks, pressedInApp, sectionAt, writtenFiles } from '@rw/core'
 import { appDocsApi, type AppDocCheck, type AppDocWrite, type AppDocWriteBody, type AppDocWritten } from '../api'
 import { flash } from '../flash'
 import { monthDay } from '../format'
@@ -127,11 +127,14 @@ export function ChangedBar({ sections, before, now, onCompare }: { sections: str
 /** 승인한 때와 길: 「승인」 칸의 첫 줄과 마지막 고침 줄에서 읽는다 */
 export function approvalFacts(text: string, on: string | null): string {
   const fix = [...text.matchAll(/^고침: (\d{4}-\d{2}-\d{2}) · (.+?) · 사용자가 /gm)].at(-1)
-  return [on ? monthDay(on) : t('날짜 없음', 'no date'), pressedInApp(text, on) ? t('앱의 단추', 'button in the app') : t('대화의 말', 'words in a conversation'), fix && `${t('수정', 'Edited')} ${monthDay(fix[1]!)}: ${fix[2]!}`].filter(Boolean).join(' · ')
+  return [on ? monthDay(on) : t('날짜 없음', 'no date'), pressedInApp(text) ? t('앱의 단추', 'button in the app') : t('대화의 말', 'words in a conversation'), fix && `${t('수정', 'Edited')} ${monthDay(fix[1]!)}: ${fix[2]!}`].filter(Boolean).join(' · ')
 }
 
-/** 「앱에서 승인」 아래에 적는 말: 누르면 무엇이 달라지나 (specMerge.ts의 OPEN_AREAS) */
-export const againNote = () => t('명세에 적은 고위험 파일의 변경을, 검토와 검사를 통과하면 묻지 않고 합칩니다. 허락 판정과 격리 파일은 그래도 묻습니다.', 'Changes to the high-risk files listed in the spec are merged without asking once the review and checks pass. Permission and isolation files still ask.')
+/** 「앱에서 승인」 아래에 적는 말: 누르면 어느 파일이 어떻게 달라지나 (늘 묻는 것은 specMerge.ts의 OPEN_AREAS 밖이다) */
+export function againNote(text: string): string {
+  const files = writtenFiles(text).map((p) => p.replace(/^.*\//, '')).join(' · ')
+  return t(`이 명세의 고위험 파일(${files}) 변경을, 검토와 검사를 통과하면 묻지 않고 합칩니다. 허락 · 격리 · 합치기 · 비밀번호 · CI 파일은 그래도 묻습니다.`, `Changes to the high-risk files of this spec (${files}) are merged without asking once the review and checks pass. Permission, isolation, merge, password and CI files still ask.`)
+}
 
 /** 명세는 「진행 승인」, 목표는 「승인」: 화면에 보인 글과 파일이 같을 때만 듣는다. 명세의 승인은 만들기 전에 누르고, 만든 뒤에는 「확인함」이다 (12/26 사용자 결정) */
 export function ApproveButton({ path, from, hash, text, again, onCompare }: { /** 말로 승인한 명세를 앱에서 한 번 더 승인한다 */ again?: boolean; path: string; from: string | undefined; hash: string | null; text: string; onCompare(c: Compare): void }) {

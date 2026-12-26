@@ -11,13 +11,16 @@ export { approvedLine, approvedTexts, COMPARED_FROM, DOC_PR, pressedApproval, sa
 /** 「승인」을 눌러 적을 글과 그 일에 적을 것 */
 export function approveStep(cur: DocNow, spec: SpecDoc, day: string) {
   // 대화에서 말로 승인한 명세는 앱에서 한 번 더 승인할 수 있다: 카드 없이 합칠 때 앱은 여기서 누른 것만 센다 (specMerge.ts)
-  if (spec.state !== '승인 기다림' && !approvableAgain(spec, cur.text)) throw new WorkbenchError(409, t('승인을 기다리는 글이 아닙니다', 'This doc is not waiting for approval'))
+  const again = spec.state !== '승인 기다림' && !cur.source && approvableAgain(spec, cur.text)
+  if (spec.state !== '승인 기다림' && !again) throw new WorkbenchError(409, t('승인을 기다리는 글이 아닙니다', 'This doc is not waiting for approval'))
   if (!cur.commit) throw new WorkbenchError(409, t('아직 커밋하지 않은 초안입니다. 에이전트가 커밋한 뒤 다시 누르세요', 'This draft is not committed yet. Press again after the agent commits it'))
   // 승인 줄에는 승인한 글의 커밋을 적는다: 아직 합치지 않은 고침이 다섯 칸에 있으면 그 글의 커밋이 없다
   if (changedAfterApproval(cur.raw, cur.text).length) throw new WorkbenchError(409, t('고친 글을 합친 뒤에 승인할 수 있습니다', 'You can approve it after the edit is merged'))
-  return { text: approveDoc(cur.text, approvalWords(day, cur.commit, sectionsSum(cur.text))), step: {
+  return { text: approveDoc(cur.text, approvalWords(day, cur.commit, sectionsSum(cur.text), again ? spec.approvedOn : null)), step: {
     tell: approveTell(cur.commit), did: 'approve' as const, line: `${day} 앱에서 「승인」 단추를 누름`, permit: `${day} 사용자가 앱에서 「승인」 단추를 누름`,
     notes: [{ open: false, merged: true, text: approvedText(cur.path) }],
+    // 다시 하는 승인은 앱의 기록을 남기려는 것이다: 맡은 대화에 전하지 않고 앱의 PR로 바로 적는다
+    ...(again && { pressed: {} }),
   } }
 }
 /** 승인한 칸의 해시를 일에 적는다: 「승인」을 누른 글(main = 그 일의 글)이거나, 그 뒤에 사용자가 고쳐 저장한 글(own). 취소하면 지운다 */

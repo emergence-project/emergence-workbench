@@ -5,7 +5,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { approvalWords, comparedSum, isRecord, splitFront, writtenFiles } from '@rw/core'
 import type { AppDocs } from '@rw/core/contract/appDocs'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { approvedLine, savedLine, sectionsSum, sha256 } from './appDocsApproval.js'
 import { guardDocs } from './appDocsJob.js'
 import { DAY as TODAY, fixture, SPEC as MAIN_SPEC, specText } from './appDocsWrite.fixture.js'
@@ -271,6 +271,20 @@ describe('앱이 저장소와 GitHub에서 읽는 것', () => {
     expect(await files()).toEqual([FILE])
     expect(f.onMain(MAIN_SPEC)).toContain('사용자: 「승인」')
     await expect(press()).rejects.toThrow('승인을 기다리는')
+  }), 60_000)
+  it('맡은 대화의 PR이 그 명세를 고치고 있어도, 한 번 더 한 승인은 앱의 PR로 바로 남는다', () => app(async ({ f, a, settle, press, files }) => {
+    f.mainChanged(MAIN_SPEC, DRAFT.replace('승인 전.', `${TODAY} 사용자: 「승인」`)); f.g(f.root, 'fetch', '-q', 'origin')
+    f.claims.push(f.claim({ id: 'holder', pr: 7 })); vi.spyOn(a.docs, 'prsOn').mockResolvedValue([{ number: 7, branch: 'claude/x', title: '' }])
+    await press(); await settle()
+    expect(await files()).toEqual([FILE])
+  }), 60_000)
+  it('견준 결과가 없거나 틀린 명세는 말로 승인했어도 한 번 더 승인하지 못한다', () => app(async ({ f, press, files }) => {
+    for (const said of [null, '누락 있음']) {
+      const text = DRAFT.replace('승인 전.', `${TODAY} 사용자: 「승인」`)
+      f.mainChanged(MAIN_SPEC, said ? text.replace(/· 맞음\n/, `· ${said}\n`) : text.replace(/\n견줌: .*\n/, '')); f.g(f.root, 'fetch', '-q', 'origin')
+      await expect(press()).rejects.toThrow('승인을 기다리는')
+    }
+    expect(await files()).toBeNull()
   }), 60_000)
   /** 대화의 작업 폴더에만 있는 초안을 승인한다. 준 것 = 그 대화에 전한 승인 줄 */
   const NEW = '.agents/specs/6-new.md', CHAT = '20261225-1a2b3c4d'

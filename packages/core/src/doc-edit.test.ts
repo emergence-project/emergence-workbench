@@ -256,12 +256,33 @@ describe('글마다의 잠금', () => {
 })
 
 describe('앱에서 한 번 더 승인하는 명세', () => {
-  const doc = (ok: string, area = '고위험: `a/x.ts`') => `---\ngoal: 없음\n---\n# 5 보기\n\n**목표.** 하나.\n\n**건드릴 영역.** ${area}\n\n**완료 조건.**\n- [ ] C1. 하나(시험).\n\n**승인.** ${ok}\n`
-  const again = (text: string, path = '.agents/specs/5-a.md') => approvableAgain(readSpecDoc(text, { file: path }), text)
-  it('말로 승인했고 고위험 파일을 적었을 때만이다', () => {
-    expect(again(doc('2026-12-20 사용자: 「승인」'))).toBe(true)
-    expect(again(doc('2026-12-20 사용자: 「승인」', '없음'))).toBe(false)
-    expect(again(doc('승인 전.'))).toBe(false)
-    expect(again(doc(approvalWords('2026-12-20', 'a'.repeat(40))))).toBe(false)
+  const FILE = '.agents/specs/5-a.md', SAID = '2026-12-20 사용자: 「승인」'
+  const doc = (ok: string, area = '고위험: `a/x.ts`', brief = '- **변경.** 하나.\n- **정할 것.** 없음.\n- **위험.** 없음.\n- **확인할 것.** 없음.') => `---\ngoal: 없음\n---\n# 5 보기\n\n**내가 읽을 것.**\n${brief}\n\n**목표.** 하나.\n\n**건드릴 영역.** ${area}\n\n**완료 조건.**\n- [ ] C1. 하나(시험).\n\n**승인.** ${ok}\n`
+  const seen = (text: string, said = '맞음') => `${text}\n견줌: 2026-12-20 · abcdef1 · 글 \`${comparedSum(text)}\` · ${said}\n`
+  const again = (text: string, o: Partial<Parameters<typeof readSpecDoc>[1]> = {}) => approvableAgain(readSpecDoc(text, { file: FILE, ...o }), text)
+  it('말로 승인했고, 고위험 파일을 적었고, 견준 결과가 맞을 때만이다', () => {
+    expect(again(seen(doc(SAID)))).toBe(true)
+    expect(again(seen(doc(SAID, '없음')))).toBe(false)
+    expect(again(seen(doc('승인 전.')))).toBe(false)
+    expect(again(seen(doc(approvalWords('2026-12-20', 'a'.repeat(40)))))).toBe(false)
+    expect(again(doc(SAID))).toBe(false)
+    expect(again(seen(doc(SAID), '누락 있음'))).toBe(false)
+    expect(again(seen(doc(SAID)).replace('**목표.** 하나.', '**목표.** 둘.'))).toBe(false)
+    expect(again(seen(doc(SAID, undefined, '- **변경.** 하나.')))).toBe(false)
+  })
+  it('승인한 뒤 칸이 바뀐 명세는 「진행 승인」으로만 다시 승인한다', () => {
+    const text = seen(doc(SAID))
+    expect(again(text, { approvedText: text.replace('**목표.** 하나.', '**목표.** 둘.') })).toBe(false)
+  })
+  it('같은 날 취소한 앱의 승인은 누른 것으로 보지 않는다', () => {
+    const off = cancelDoc(doc(approvalWords('2026-12-20', 'a'.repeat(40))), '2026-12-20')!
+    expect(again(seen(approveDoc(off, SAID)))).toBe(true)
+  })
+  it('다시 승인해도 처음 승인한 날과 그 뒤에 합친 PR이 그대로다', () => {
+    const prs: SpecPr[] = [{ number: 40, branch: 'claude/a', state: 'merged', files: [FILE, 'a/x.ts'], claim: FILE, title: '하나', date: '2026-12-22', trusted: true }]
+    const text = seen(doc(SAID)), next = approveDoc(text, approvalWords('2026-12-26', 'b'.repeat(40), 'c'.repeat(64), '2026-12-20'))
+    const of = (x: string) => { const s = readSpecDoc(x, { file: FILE, prs, approvedText: x }); return [s.state, s.approvedOn, s.prs] }
+    expect(of(next)).toEqual(of(text)); expect(of(next)).toEqual(['진행 중', '2026-12-20', [40]])
+    expect(next).toContain(SAID); expect(approvalCommit(next)).toBe('b'.repeat(12)); expect(again(next)).toBe(false)
   })
 })

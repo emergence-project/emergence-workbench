@@ -73,7 +73,6 @@
   /* 앱 문서의 머리줄: 이름은 폰 머리줄에 있어, 남은 것(자물쇠 · 단추)이 있을 때만 줄을 둔다 */
   .about-tools > .crumb { display: none; }
   .about-tools:not(:has(> :not(.crumb):not(:empty))) { display: none; }
-  .about-tools { padding-inline: var(--sp-4); }
   .about-tools > .ad-acts { flex: 1; max-width: none; justify-content: flex-end; min-width: 0; }
   .file-tab > .scroll > .page-body, .set-page .page-body { padding: var(--sp-4) var(--sp-4) 48px; }
 

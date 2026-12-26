@@ -128,7 +128,7 @@ export function DocView({ model, path, from, at, rightOpen, onSaved }: { model: 
             : <CodeView path={path} text={file.data.text} />}
         </div>
         {reading && approvable && <PhoneActs note={t('승인 = 이대로 만들어도 됨', 'Approve = OK to build as written')}><ApproveButton path={path} from={from} hash={hash} text={text0 ?? ''} onCompare={show} /></PhoneActs>}
-        {/* 폰은 자세한 내용 안의 작은 단추 대신 여기 하나 */ reading && !compare && again && <PhoneActs note={againNote()}><ApproveButton again path={path} from={from} hash={hash} text={text0 ?? ''} onCompare={show} /></PhoneActs>}
+        {/* 폰은 자세한 내용 안의 작은 단추 대신 여기 하나 */ reading && !compare && again && <PhoneActs note={againNote(text0 ?? '')}><ApproveButton again path={path} from={from} hash={hash} text={text0 ?? ''} onCompare={show} /></PhoneActs>}
       </section>
       {talk.sheet}
       {rightOpen && <InfoOrAgent ui="앱 문서 정보" infoClass="about-rs" onSaved={onSaved} agent={agent}>
@@ -240,7 +240,7 @@ function DocFacts({ model, path, from, file, row, held, chats, kind, locked, way
       ['승인', t('승인', 'Approval'), s.approved && <span>{approvalFacts(file?.text ?? '', s.approvedOn)}{model.editable && !from && !s.archived && s.state !== '완료' && <>
         <span className="ad-approval">{!phone && approvableAgain(s, file?.text ?? '') && <ApproveButton again path={path} from={undefined} hash={file?.hash ?? null} text={file?.text ?? ''} onCompare={onCompare} />}
           <TextButton sm className="muted" data-ui="승인 취소" disabled={busy || !file?.hash} onClick={() => void cancel()}>{t('승인 취소', 'Withdraw approval')}</TextButton></span>
-        {!phone && approvableAgain(s, file?.text ?? '') && <span className="muted">{againNote()}</span>}</>}</span>],
+        {!phone && approvableAgain(s, file?.text ?? '') && <span className="muted">{againNote(file?.text ?? '')}</span>}</>}</span>],
       ['PR', 'PR', prs.length > 0 && <span>{prs.map((n, i): ReactNode => <span key={n}>{i > 0 && ' · '}{pr(n)}</span>)}</span>],
     ]} />}
     <InfoFacts label={t('기본정보', 'Basic info')} ui="기본정보" rows={[
