@@ -147,6 +147,21 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의
     expect(seen.length).toBe(3)
     expect(seen.at(-1)!.folders).toMatchObject({ read: ['/x/a'] })
   })
+  it('환경의 MCP 서버를 바꾸면 그 환경의 Claude 대화만 다시 연다. 하던 차례는 끊지 않는다', async () => {
+    chats = new AgentChats({ dir, runner, others: { codex: runner }, limit: 4, project: () => ({ repo: dir, title: 'p' }), readable: () => ['/x/b'], extraDirs: () => [], notify: () => {}, folders: (c) => sets[c.rid]! })
+    const p = await open('p'), central = await open('_central'), codex = chats.create({ rid: 'p', text: '첫째', mode: 'auto', agent: 'codex' }).id
+    for (const id of [p, central, codex]) await idle(id)
+    const say = async (id: string) => { const n = texts(id).length; chats.send(id, { text: '다음' }); await vi.waitFor(() => expect(texts(id)).toHaveLength(n + 1)); await idle(id) }
+    chats.toolsChanged(['project'])
+    await vi.waitFor(() => expect(ended).toBe(1))
+    for (const id of [central, codex]) await say(id)
+    expect(seen).toHaveLength(3)
+    await say(p); expect(seen).toHaveLength(4)
+    chats.send(p, { text: 'hold' }); await vi.waitFor(() => expect(go).toBeTruthy())
+    chats.toolsChanged(['project']); expect(ended).toBe(1)
+    go!(); await vi.waitFor(() => expect(ended).toBe(2))
+    await say(p); expect(seen).toHaveLength(5)
+  })
   it('일하는 대화: 하던 차례는 끊지 않고, 끝나면 닫아 다음 차례부터 막는다', async () => {
     const p = await open('p', 'hold')
     await vi.waitFor(() => expect(go).toBeTruthy())

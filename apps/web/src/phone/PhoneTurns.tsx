@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CENTRAL_ASK_EN, conceptOfRecord, isCentralAsk, partlyDone } from '@rw/core'
+import { approvableLines, CENTRAL_ASK_EN, conceptOfRecord, isCentralAsk, partlyDone } from '@rw/core'
 import { api, type FeedbackItem } from '../api'
 import { ApproveButton, askOpinion, Compose } from '../FeedbackAnswer'
 import { projectColor } from '../format'
@@ -113,7 +113,7 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: Exclude<TurnItem, { ki
   let label: ReactNode, state: ReactNode = null, body: ReactNode, bottom: ReactNode, kind: CardKind | undefined, buttons: ReactNode = null
   if (x.kind === 'feedback') {
     const e = x.item
-    const part = partlyDone(e)
+    const part = partlyDone(e), passed = approvableLines(e).length
     const text = askText(e) ?? (part ? `${t('일부 반영', 'Partly done')} · ${passedLabel(part)} · ${feedbackHead(e)}` : feedbackHead(e))
     label = <CardLabel icon={Icon.feedback}>{t('피드백', 'Feedback')}</CardLabel>
     state = e.kind && <Tag line>{feedbackKindName(e.kind)}</Tag>
@@ -123,9 +123,10 @@ function TurnCard({ x, onOpen, busy, act, onSaved }: { x: Exclude<TurnItem, { ki
     // 피드백 답의 종류는 지난 결정이라 셋 다 늘 보인다 (12/1 사용자 답, 채우지 않은 모양)
     buttons = <>
       <Button disabled={busy} onClick={() => onOpen(true)}>{REPLY[askOpinion(e)]}</Button>
-      {/* 일부 반영은 이미 결과를 알린 답이라 중단이 없다 (서버도 받지 않는다, 12/23) */}
-      {!partlyDone(e) && <Button disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '중단'))}>{REPLY['중단']}</Button>}
-      <Button disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '진행'))}>{REPLY['진행']}</Button>
+      {/* 일부 반영은 이미 결과를 알린 답이라 중단이 없다 (서버도 받지 않는다, 12/23). 그 자리에 통과한 조건만 승인 (12/26) */}
+      {!part && <Button disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '중단'))}>{REPLY['중단']}</Button>}
+      {passed > 0 && <Button data-ui="통과한 조건 승인" disabled={busy} onClick={() => act(() => api.approveFeedbackPart(e.key))}>{t(`${passed}개 승인`, `Approve ${passed}`)}</Button>}
+      <Button disabled={busy} onClick={() => act(() => api.reviewFeedback(e.key, '진행'))}>{part ? t(`${part.total - part.met}개 진행`, `Do ${part.total - part.met} left`) : REPLY['진행']}</Button>
     </>
   } else if (x.kind === 'record' || x.kind === 'library') {
     const { entry, file } = x.rec

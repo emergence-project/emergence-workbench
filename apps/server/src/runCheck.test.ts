@@ -13,6 +13,7 @@ import type { RunRecord, TaskMarks, TaskRuns } from '@rw/core/contract/tasks'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner, RunInput } from './agentChats.js'
 import { buildApp } from './app.js'
+import { codexBoxFor, CODEX_TESTED } from './codexBox.js'
 import { wallFor, wallsHere } from './envFolders.js'
 import { isInside } from './fsutil.js'
 import { fixture } from './testkit.js'
@@ -22,6 +23,18 @@ const got: { make?: Make } = {}
 vi.mock('./agentMcpHttp.js', async (orig) => {
   const real = await orig<typeof import('./agentMcpHttp.js')>()
   return { ...real, registerChatMcp: (app: Parameters<typeof real.registerChatMcp>[0], make: Make) => { got.make = make; return real.registerChatMcp(app, make) } }
+})
+
+/** 벽이 선 맥처럼 돌릴 때만 켠다 (CI는 리눅스): 대화의 임시 폴더는 시험 폴더 안에 만들고, Codex의 벽을 짜는 곳이 청한 이름을 적는다 */
+const mac = vi.hoisted(() => ({ on: false, dir: '', walled: [] as string[] }))
+vi.mock('./envFolders.js', async (orig) => {
+  const real = await orig<typeof import('./envFolders.js')>()
+  const over: Pick<typeof real, 'wallsHere' | 'walls' | 'ownTemp' | 'wallForRun'> = {
+    wallsHere: () => mac.on || real.wallsHere(), walls: (...a) => mac.on || real.walls(...a),
+    ownTemp: (s) => { if (!mac.on) return real.ownTemp(s); const d = path.join(mac.dir, s); fs.mkdirSync(d, { recursive: true }); return d },
+    wallForRun: async (...a) => { if (!mac.on) return real.wallForRun(...a); mac.walled.push(a[2]); return undefined },
+  }
+  return { ...real, ...over }
 })
 
 const RID = 'sample-research', R = `/api/researches/${RID}`, AGENT = { 'x-rw-agent': 'claude-code' }
@@ -190,6 +203,22 @@ describe('독립 검산 (명세 110)', () => {
     fs.writeFileSync(path.join(dir, 'results/out.csv'), 'eta\n0.99\n')
     await ok(report(chat, { result: 'no-criterion', diff: '0.76' }))
     expect((await seen()).items.filter((i) => i.now !== 'match')).toEqual([])
+  })
+
+  it.skipIf(process.platform === 'win32')('C4 벽이 선 맥의 Codex 대화는 사본을 자기 임시 폴더에 받는다 (12/26)', async () => {
+    mac.on = true; mac.dir = path.join(tmp, 'temps')
+    try {
+      const { chat, dir } = await opened(first, { start: { agent: 'codex' } })
+      expect((await chatOf(chat)).agent).toBe('codex')
+      expect(fs.readFileSync(path.join(dir, 'run.py'), 'utf8')).toBe('print(0.23)\n')
+      // Codex의 벽을 짜는 곳이 같은 이름의 임시 폴더를 연다: 이름이 어긋나면 사본을 읽지 못한다
+      const bin = path.join(tmp, 'codex'); fs.writeFileSync(bin, `#!/bin/sh\necho "codex-cli ${CODEX_TESTED}0"\n`, { mode: 0o755 })
+      await codexBoxFor({ cwd: repo, chat, write: 'notes', mode: 'edit', extraDirs: [], folders: { read: [], write: [], files: [] } }, path.join(tmp, 'config'), bin, process.env)
+      expect(mac.walled).toHaveLength(1)
+      expect(isInside(path.join(fs.realpathSync(mac.dir), mac.walled[0]!), fs.realpathSync(dir)), dir).toBe(true)
+      // Claude 대화의 자리는 그대로 (임시 폴더의 이름이 세션 id라 열기 전에는 모른다)
+      expect(isInside(mac.dir, (await opened(first)).dir)).toBe(false)
+    } finally { mac.on = false }
   })
 
   it('C4 해시가 다르거나 없는 입력은 검산 불가로 적게 알린다', async () => {

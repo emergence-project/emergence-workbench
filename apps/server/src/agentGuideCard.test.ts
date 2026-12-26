@@ -1,0 +1,132 @@
+// 지침 제안 카드 (명세 126 2단계): guide_propose는 카드를 열 뿐이고, 사용자가 승인해야 파일에 들어간다.
+// 프로젝트 대화는 제 프로젝트의 지침만, 중앙은 공통 규칙만 제안한다. 에이전트의 요청으로는 답하지 못한다
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
+import type { AgentRunner, RunEvent } from './agentChats.js'
+import { applyGuideEdits } from './agentGuideCard.js'
+import { commonRulesPath } from './agentRules.js'
+import { buildApp } from './app.js'
+import { isResearchWrite } from './mcpToolKinds.js'
+
+const tmp: string[] = []
+const apps: ReturnType<typeof buildApp>[] = []
+afterEach(async () => {
+  for (const a of apps.splice(0)) await a.close()
+  for (const d of tmp.splice(0)) fs.rmSync(d, { recursive: true, force: true })
+})
+type Card = Extract<ChatItem, { kind: 'guide' }>
+const LOCKED = '---\nstatus: accepted\nlocked: true\n---\n# 표기\n\n- 단위는 eV.\n'
+
+async function setup() {
+  const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'guidecard-'))
+  tmp.push(root)
+  const prompts: string[] = []
+  const runner: AgentRunner = async function* (o): AsyncIterable<RunEvent> {
+    prompts.push(JSON.stringify(o))
+    yield { type: 'session', id: 's1' }
+    yield { type: 'text', text: 'ok' }
+    yield { type: 'result', ok: true }
+  }
+  const configDir = path.join(root, 'config')
+  const app = buildApp({ configDir, agentRunner: runner })
+  apps.push(app)
+  const chatOf = async (id: string): Promise<Chat> => (await app.inject({ method: 'GET', url: `/api/agent-chats/${id}` })).json().chat
+  const idle = (id: string) => vi.waitFor(async () => expect((await chatOf(id)).state).toBe('idle'))
+  const project = async (title: string) => (await app.inject({ method: 'POST', url: '/api/researches/new', payload: { title, parent: root } })).json().id as string
+  const rid = await project('A'), other = await project('B')
+  const repo = (id: string) => (app.inject({ method: 'GET', url: '/api/researches' })).then((r) => (r.json().researches as { id: string; path: string }[]).find((x) => x.id === id)!.path.replace(/^~/, os.homedir()))
+  const dir = await repo(rid), agents = path.join(dir, 'AGENTS.md'), rule = path.join(dir, 'workbench/rules/notation.md')
+  fs.writeFileSync(agents, '# 지침\n\n- 그림은 PNG로 저장한다.\n- 단위를 적는다.\n')
+  fs.mkdirSync(path.dirname(rule), { recursive: true })
+  fs.writeFileSync(rule, LOCKED)
+  const made = await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid, text: '안녕', scope: { kind: 'project' } } })
+  expect(made.statusCode, made.body).toBe(200)
+  const chat = made.json().chat.id as string
+  const central = (await app.inject({ method: 'POST', url: '/api/agent-central/messages', payload: { text: '안녕' } })).json().chat.id as string
+  await idle(chat); await idle(central)
+  const propose = (payload: Record<string, unknown>) => app.inject({ method: 'POST', url: '/api/agent-central/guide/add', payload })
+  const answer = (id: string, card: string, a: 'approve' | 'reject', headers?: Record<string, string>) => app.inject({ method: 'POST', url: `/api/agent-chats/${id}/guide-card`, payload: { card, answer: a }, ...(headers && { headers }) })
+  const cards = async (id: string): Promise<Card[]> => (await chatOf(id)).items.filter((it): it is Card => it.kind === 'guide')
+  const say = async (id: string, text: string) => { expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/messages`, payload: { text } })).statusCode).toBe(200); await idle(id) }
+  return { app, configDir, rid, other, chat, central, agents, rule, propose, answer, cards, chatOf, say, prompts }
+}
+const EDIT = { old: 'PNG', new: 'PDF(벡터)' }
+
+describe('지침 제안 카드', () => {
+  it('제안은 카드를 열 뿐 파일을 바꾸지 않고, 에이전트의 승인은 거절한다. 사용자가 승인하면 들어간다 (C4)', async () => {
+    const s = await setup(), before = fs.readFileSync(s.agents, 'utf8')
+    const r = await s.propose({ chat: s.chat, file: 'AGENTS.md', edits: [EDIT, { old: '', new: '- 캡션에 스크립트를 적는다.' }], why: '그림 형식' })
+    expect(r.statusCode, r.body).toBe(200)
+    const card = r.json().card as string
+    expect((await s.propose({ chat: s.chat, file: 'AGENTS.md', edits: [EDIT, { old: '', new: '- 캡션에 스크립트를 적는다.' }] })).json().card).toBe(card)
+    expect(fs.readFileSync(s.agents, 'utf8')).toBe(before)
+    expect((await s.cards(s.chat))[0]).toMatchObject({ guide: { file: 'AGENTS.md', why: '그림 형식', parts: [{ old: '- 그림은 PNG로 저장한다.', new: '- 그림은 PDF(벡터)로 저장한다.' }, { old: '', new: '- 캡션에 스크립트를 적는다.' }] } })
+    const row = ((await s.app.inject({ method: 'GET', url: '/api/agent-chats' })).json().chats as { id: string }[]).find((c) => c.id === s.chat)
+    expect(row).toMatchObject({ asks: true, waiting: { kind: 'question', text: '지침을 바꿀까요? · AGENTS.md' } })
+
+    expect((await s.answer(s.chat, card, 'approve', { 'x-rw-agent': 'claude' })).statusCode).toBe(403)
+    expect(fs.readFileSync(s.agents, 'utf8')).toBe(before)
+    expect((await s.answer(s.chat, card, 'approve')).statusCode).toBe(200)
+    expect(fs.readFileSync(s.agents, 'utf8')).toBe('# 지침\n\n- 그림은 PDF(벡터)로 저장한다.\n- 단위를 적는다.\n- 캡션에 스크립트를 적는다.\n')
+    expect((await s.cards(s.chat))[0]).toMatchObject({ answer: 'applied' })
+    expect((await s.answer(s.chat, card, 'approve')).statusCode).toBe(409)
+  })
+
+  it('프로젝트 대화는 공통 규칙과 다른 프로젝트를, 중앙은 프로젝트 지침을 제안하지 못한다 (C5)', async () => {
+    const s = await setup()
+    expect((await s.propose({ chat: s.chat, file: 'common', edits: [EDIT] })).statusCode).toBe(403)
+    for (const file of [`../${s.other}/AGENTS.md`, 'STATUS.md', 'workbench/rules/../../AGENTS.md']) expect((await s.propose({ chat: s.chat, file, edits: [EDIT] })).statusCode, file).toBe(404)
+    expect((await s.propose({ file: 'AGENTS.md', edits: [EDIT] })).statusCode).toBe(403)
+    expect((await s.propose({ chat: s.central, file: 'AGENTS.md', edits: [EDIT] })).statusCode).toBe(403)
+    expect([...await s.cards(s.chat), ...await s.cards(s.central)]).toEqual([])
+  })
+
+  it('중앙이 낸 공통 규칙은 승인하면 설정과 같은 길로 저장된다', async () => {
+    const s = await setup(), file = commonRulesPath(s.configDir)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, '---\ntitle: 공통\nstatus: draft\n---\n\n1. 단위를 적는다.\n')
+    const r = await s.propose({ file: 'common', edits: [{ old: '', new: '2. 출처를 적는다.' }] })
+    expect(r.statusCode, r.body).toBe(200)
+    expect(fs.readFileSync(file, 'utf8')).not.toContain('출처')
+    expect((await s.answer(s.central, r.json().card, 'approve')).statusCode).toBe(200)
+    expect(fs.readFileSync(file, 'utf8')).toMatch(/status: accepted[\s\S]*1\. 단위를 적는다\.\n2\. 출처를 적는다\.\n$/)
+  })
+
+  it('잠긴 지침은 승인한 한 번만 들어가고 잠금은 남는다', async () => {
+    const s = await setup()
+    const card = (await s.propose({ chat: s.chat, file: 'workbench/rules/notation.md', edits: [{ old: 'eV', new: 'meV' }] })).json().card
+    expect((await s.cards(s.chat))[0]).toMatchObject({ guide: { locked: true } })
+    expect((await s.answer(s.chat, card, 'approve')).statusCode).toBe(200)
+    expect(fs.readFileSync(s.rule, 'utf8')).toBe(LOCKED.replace('eV', 'meV'))
+  })
+
+  it('그새 파일이 바뀌었으면 넣지 않고, 그 결과와 반려를 다음 말에 한 번 알린다', async () => {
+    const s = await setup()
+    const a = (await s.propose({ chat: s.chat, file: 'AGENTS.md', edits: [EDIT] })).json().card
+    const b = (await s.propose({ chat: s.chat, file: 'workbench/rules/notation.md', edits: [{ old: 'eV', new: 'meV' }] })).json().card
+    fs.appendFileSync(s.agents, '- 바깥에서.\n')
+    const outside = fs.readFileSync(s.agents, 'utf8')
+    expect((await s.answer(s.chat, a, 'approve')).statusCode).toBe(200)
+    expect((await s.answer(s.chat, b, 'reject')).statusCode).toBe(200)
+    expect(fs.readFileSync(s.agents, 'utf8')).toBe(outside)
+    expect(fs.readFileSync(s.rule, 'utf8')).toBe(LOCKED)
+    expect((await s.cards(s.chat)).map((c) => c.answer)).toEqual(['stale', 'rejected'])
+    s.prompts.length = 0
+    await s.say(s.chat, '이어서'); await s.say(s.chat, '또')
+    expect(s.prompts[0]).toContain('the file had changed since the proposal')
+    expect(s.prompts[0]).toContain('the user rejected it')
+    expect(s.prompts[1]).not.toContain('guidance card')
+  })
+
+  it('옛 글이 없거나 여러 번 나오거나 바뀌는 것이 없으면 거절하고, 줄바꿈이 다른 파일도 맞춘다', () => {
+    expect(() => applyGuideEdits('a\nb\n', [{ old: 'x', new: 'y' }])).toThrow(/수정 1/)
+    expect(() => applyGuideEdits('a a\n', [{ old: 'a', new: 'y' }])).toThrow(/여러 번/)
+    expect(() => applyGuideEdits('a\n', [{ old: 'a', new: 'a' }])).toThrow(/바뀌는 글/)
+    expect(applyGuideEdits('a\r\nb\r\nc\r\n', [{ old: 'a\nb', new: 'a\nd' }])).toEqual({ body: 'a\nd\nc\n', parts: [{ old: 'b', new: 'd' }] })
+  })
+
+  it('도구는 연구 쓰기가 아니라서 묻지 않고 카드를 연다', () => expect(isResearchWrite('guide_propose')).toBe(false))
+})
