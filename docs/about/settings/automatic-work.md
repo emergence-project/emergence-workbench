@@ -21,7 +21,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/
   - **지시 처리**는 예전에 기록에 남긴 지시와 에이전트가 이어 쓴 지시에 씁니다. 새 지시는 에이전트 탭 입력란에서 바로 보냅니다. 노트를 고치면 수정 검토에서 승인하고, 한 번에 하나씩 합니다.
   - 하루 한 번은 고른 시각에 모든 프로젝트에서 모아 하며, 그때 맥과 앱이 켜져 있어야 합니다.
 - 앱 저장소가 있는 맥에는 같은 카드에 **앱 피드백** 묶음이 더 있습니다.
-  - 언제 맡길지: 끔 · 누를 때 · 자동. 누를 때면 피드백 화면의 「에이전트에게 맡기기」로만 맡깁니다. 자동이면 새 차례가 생길 때 · 코멘트를 저장할 때, 남은 메모리만큼 에이전트 차례인 것을 가장 최근에 손댄 것부터 동시에 맡기고, 앞서 맡은 대화가 있으면 그 대화에 잇습니다. 피드백 머리줄의 「자동 처리」 스위치도 이 값을 바꿉니다.
+  - 언제 맡길지: 끔 · 누를 때 · 자동. 누를 때면 피드백 화면의 「에이전트에게 맡기기」로만 맡깁니다. 자동이면 새 차례가 생길 때 · 코멘트를 저장할 때, 메모리와 CPU에 여유가 있는 만큼 에이전트 차례인 것을 가장 최근에 손댄 것부터 동시에 맡기고, 앞서 맡은 대화가 있으면 그 대화에 잇습니다. 피드백 머리줄의 「자동 처리」 스위치도 이 값을 바꿉니다.
   - 언제 합칠지: CI 초록이면 · 승인한 뒤 · 늘 내가.
   - 한 차례 한도: 10 · 20 · 30 · 60분이고, 넘으면 멈춥니다. 피드백 처리 대화에만 먹고 다른 대화에는 한도가 없습니다(12/1부터 화면 글에도 적음).
   - CI가 빨강이면 실패 기록을 그 대화에 두 번까지 다시 보냅니다.
@@ -71,7 +71,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/
   - **Instructions** covers instructions left in records earlier and ones an agent continued. New instructions go straight from the Agent tab input box. Note changes wait for the user's approval in Edit review, and one runs at a time.
   - Once a day collects them from every project at the chosen time, and the Mac and the app must be running then.
 - On a Mac with the app repository the same card also has an **App feedback** group.
-  - When to hand off: Off, When I press, Automatic. When I press hands off only through Hand to agent on the Feedback screen. Automatic hands off agent's-turn items when a new turn appears or a comment is saved, as many at once as free memory allows, the most recently touched first, continuing an earlier conversation if there is one. The Auto handling switch on the Feedback header row changes this value too.
+  - When to hand off: Off, When I press, Automatic. When I press hands off only through Hand to agent on the Feedback screen. Automatic hands off agent's-turn items when a new turn appears or a comment is saved, as many at once as free memory and CPU allow, the most recently touched first, continuing an earlier conversation if there is one. The Auto handling switch on the Feedback header row changes this value too.
   - When to merge: When CI is green, After I approve, Always me.
   - Time limit per turn: 10, 20, 30 or 60 minutes; it stops past that. It applies only to feedback conversations, and other conversations have no limit (the screen says so since 12/1).
   - When CI is red, the failure log goes back to that conversation up to twice.

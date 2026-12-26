@@ -33,7 +33,9 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/agent[/<대화>]       에이전트 대화 (모든 프로젝트, 10/21)
  *   #/agent/repo/<연구>    그 프로젝트의 저장소 (GitHub와 같은지 · 동기화하기, 12/23). 옛 #/repos는 설정 › 저장소(#/settings/repos)로
  *   #/start               시작하기 (12/2 공개 배포 준비: 처음 켰을 때의 세 단계, 설정 › 앱 기본정보 「다시 보기」)
- *   #/turns               내 차례 (폰의 첫 화면, 10/31: 모든 프로젝트의 피드백 답 · 에이전트 질문 · 맡긴 일 결과 · 흐름 결정 · 수정 검토)
+ *   #/turns               내 차례 (10/31: 모든 프로젝트의 에이전트 질문 · 맡긴 일 결과 · 흐름 결정 · 수정 검토. 폰은 연구의 것만, 12/26)
+ *   #/manage              관리 (폰, 12/26: 설정과 앱 고치기)
+ *   #/shelves             라이브러리 첫 화면 (폰, 12/26: 지식 · 논문 · 작업물과 이어 보기)
  *   #/memos[/<메모>]        메모 페이지 (12/26: 홈의 달력 메모를 크게 읽고 고친다. new = 새 메모)
  *   #/review[?key=]      개념노트의 에이전트 고침 검토 (key = concept:<id>, 그 노트를 연 채). scope=<연구>는 그 프로젝트의 고침 검토 탭으로 간다
  *   #/papers              논문 라이브러리 첫 화면 (최근 더한 논문 · 점검 · 통계)
@@ -67,6 +69,9 @@ export type Route =
   /** 에이전트 대화 (10/21). id가 없으면 새 대화. project는 id 'repo'(저장소 쪽, 12/23)가 보일 프로젝트 */
   | { page: 'agent'; id?: string; project?: string }
   | { page: 'turns' }
+  /** 폰의 관리 (홈의 ⚙, 12/26)와 라이브러리 첫 화면 */
+  | { page: 'manage' }
+  | { page: 'shelves' }
   | { page: 'memos'; /** 메모 id, 새 메모는 'new' */ id?: string }
   /** 시작하기 (12/2): ① Claude 로그인 ② 폴더 고르기 ③ 질문 남기기 */
   | { page: 'start' }
@@ -201,7 +206,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'settings' && parts[1] === 'agents' && parts[2] === 'guides') return { page: 'docs', view: 'guides' }
   // 환경 하나 (명세 138): #/settings/agents/environments/<central · project · app>. 모르는 이름은 목록으로
   if (parts[0] === 'settings' && parts[1] === 'agents' && parts[2] === 'environments') return { page: 'settings', part: 'agents', sub: 'environments', ...(CHAT_ENVS.some((x) => x === parts[3]) && { item: parts[3] }) }
-  if (parts[0] === 'settings' && parts[1] === 'agents') return { page: 'settings', part: 'agents', sub: AGENT_SUBS.find((x) => x === parts[2]) ?? OLD_AGENT_SUB[parts[2] ?? ''] ?? 'accounts' }
+  if (parts[0] === 'settings' && parts[1] === 'agents') return { page: 'settings', part: 'agents', ...(parts[2] && { sub: AGENT_SUBS.find((x) => x === parts[2]) ?? OLD_AGENT_SUB[parts[2]] ?? 'accounts' }) }
   if (parts[0] === 'account' || (parts[0] === 'settings' && parts[1] === 'google')) return parts[0] === 'account' && (parts[1] === 'calendar' || parts[1] === 'elsewhere') ? { page: 'account', part: parts[1] } : { page: 'account' }
   if (parts[0] === 'settings') return parts[1] ? { page: 'settings', part: parts[1], ...(Number(parts[2]) > 0 && { pr: Number(parts[2]) }), ...(parts[1] === 'features' && parts[2] && { item: parts[2] }) } : { page: 'settings' }
   if (parts[0] === 'latex') return { page: 'settings', part: 'latex' }
@@ -210,6 +215,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'feedback' && parts[1] === 'proposals') return { page: 'feedback', proposals: true, ...(parts[2] && { report: parts[2] }) }
   if (parts[0] === 'feedback') return parts[1] ? { page: 'feedback', key: parts.slice(1).join('/') } : { page: 'feedback' }
   if (parts[0] === 'turns') return { page: 'turns' }
+  if (parts[0] === 'manage') return { page: 'manage' }
+  if (parts[0] === 'shelves') return { page: 'shelves' }
   if (parts[0] === 'memos') return parts[1] ? { page: 'memos', id: parts[1] } : { page: 'memos' }
   if (parts[0] === 'start') return { page: 'start' }
   if (parts[0] === 'register') {
@@ -283,6 +290,8 @@ export function href(r: Route): string {
     case 'feedback': return r.proposals ? `#/feedback/proposals${r.report ? '/' + e(r.report) : ''}` : `#/feedback${r.key ? '/' + e(r.key) : ''}`
     case 'account': return `#/account${r.part ? `/${r.part}` : ''}`
     case 'turns': return '#/turns'
+    case 'manage': return '#/manage'
+    case 'shelves': return '#/shelves'
     case 'memos': return `#/memos${r.id ? `/${e(r.id)}` : ''}`
     case 'start': return '#/start'
     case 'repos': return '#/settings/repos'

@@ -14,6 +14,7 @@ import { ProjectEditDialog } from './ProjectEditDialog'
 import { ProjectIntro } from './ProjectIntro'
 import { PROJECT_KIND_LABEL } from './projectProfile'
 import { locale, plural, t } from './i18n'
+import { MERGE_TIP } from './mergeTip'
 import { journalTextLabel } from './recordLabels'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { splitStatus, statusBody } from './statusBody'
@@ -361,7 +362,6 @@ export function WorkbenchUpload({ rapi }: { rapi: ResearchApi }) {
 
 /** 동기화하기 아이콘 버튼 (저장소 표의 줄에만: 에이전트 › 저장소, 설정 › 저장소 (12/23)). 도는 화살표 둘, 도는 동안 돈다 */
 const SYNC_TIP = () => t('동기화하기: GitHub를 확인하고, 새 커밋은 받고 이 컴퓨터에만 있는 커밋은 올립니다. 커밋 안 한 변경은 그대로 두고, 합쳐야 하면 멈춥니다', 'Sync: check GitHub, pull new commits and push commits only on this computer. Uncommitted changes stay as they are; stops if a merge is needed')
-const MERGE_TIP = () => t('합치기: 이 컴퓨터와 GitHub가 서로 다른 파일만 고쳤으면 이 컴퓨터의 커밋을 GitHub 커밋 뒤로 옮겨 올립니다. 같은 파일을 고쳤으면 아무것도 바꾸지 않고 그 파일을 알립니다', 'Merge: if this computer and GitHub changed different files, move this computer\'s commits after the GitHub commits and push. If they changed the same files, nothing changes and those files are listed')
 export function SyncButton({ state }: { state: RepoState }) {
   const ba = repoBehindAhead(state.repo)
   // 양쪽에 새 커밋이 있으면 동기화하기 대신 「합치기」 (11/5): 서로 다른 파일만 고쳤을 때 합쳐 올리고, 겹치면 멈추고 그 파일을 알린다

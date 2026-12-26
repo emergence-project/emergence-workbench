@@ -72,7 +72,7 @@ export function registerArchiveTool(server: McpServer, post: (url: string, paylo
   })
   server.registerTool('chat_priority', {
     title: 'Reorder waiting app tasks',
-    description: 'Move one app-fix task that waits for free memory (held; it opens when room frees, front first) to another place in that line, e.g. to the front when the user is waiting on it. Nothing is dropped. A line in your conversation shows it.',
+    description: 'Move one app-fix task that waits for free memory or CPU (held; it opens when room frees, front first) to another place in that line, e.g. to the front when the user is waiting on it. Nothing is dropped. A line in your conversation shows it.',
     inputSchema: { title: z.string().min(1).max(60).describe('The waiting task\'s title (exact, or a part that matches only one)'), to: z.number().int().min(1).optional().describe('New place, 1 = front (default)'), reason: z.string().min(1).max(300).describe('One line in Korean: why') },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async (a) => {

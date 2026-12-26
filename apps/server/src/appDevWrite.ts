@@ -4,8 +4,9 @@
  * 셸로 작업 사본의 코드를 고치는 것은 막지 않는다: 밖으로 나가는 길이 app_submit 하나라 앱에 들어가지 못한다.
  */
 import { APP_RID } from '@rw/core/contract/agentChats'
-import { git } from './git.js'
+import { git, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
+import { withRepoLock } from './repoLock.js'
 import { WorkbenchError } from './workbench.js'
 
 /** 고칠 수 있는 곳 (저장소 기준). 끝이 / 면 그 폴더 아래 전부. 잠긴 글은 이 안에 있어도 전처럼 허락을 받는다 */
@@ -40,19 +41,37 @@ export function judgeAppDev(ctx: AppDevCtx, at: { file: string; all: string[] } 
 /** 올릴 파일 가운데 목록 밖의 것. pr = 이 대화의 PR 번호: 소개 이력의 조각은 앱이 적는 그 번호의 것 하나만 안으로 본다 (다른 PR의 조각이나 다른 확장자는 밖) */
 export const outsideDocs = (files: readonly string[], pr?: number): string[] => files.filter((f) => !under(APP_DEV_PLACES, f) && (pr === undefined || f !== `${ABOUT_PIECES}${pr}.json`))
 
+/**
+ * 브랜치가 갈라져 나온 main의 커밋. root = 앱 저장소. 작업 사본의 git은 에이전트가 고칠 수 있어, 그 커밋이 main에 있는지 앱 저장소에서 확인한다.
+ * app_sync(appInstall.ts syncClone)와 같은 값이지만 병합하지 않는다: 올리기가 main을 말없이 병합하거나 충돌 표시를 커밋하면 안 된다
+ */
+export async function mainBase(root: string, dir: string): Promise<string> {
+  const MAIN = 'refs/remotes/origin/main'
+  return withRepoLock(root, async () => {
+    await git(root, ['fetch', 'origin', 'main'])
+    await git(dir, ['fetch', '--quiet', '--no-tags', '--no-recurse-submodules', '--no-write-fetch-head', root, `+${MAIN}:${MAIN}`], { timeout: GIT_TIMEOUT.clone })
+    // 병합하던 중이면 병합하는 커밋까지 품은 것으로 본다: main에서 들어온 코드는 이 대화가 고친 것이 아니다
+    const open = await git(dir, ['rev-parse', '--verify', '--quiet', 'MERGE_HEAD']).catch(() => '')
+    const base = await git(dir, ['merge-base', MAIN, 'HEAD', ...(open ? [open] : [])])
+    if (!/^[0-9a-f]{40,64}$/.test(base)) throw new Error('no common commit with main')
+    await git(root, ['merge-base', '--is-ancestor', base, MAIN])
+    return base
+  })
+}
+
 /** 이 브랜치의 열린 PR 번호를 읽는 것 (없으면 undefined). 소개 이력의 조각이 바뀌었을 때만 묻고, 읽지 못하면 올리지 않는다 */
 type OpenPr = () => Promise<number | undefined>
 
 /**
  * app_submit 바로 앞: 올릴 것(커밋할 것과 이미 커밋한 것)이 모두 명세와 문서인지 본다. 아니거나 읽지 못하면 던진다(올리지 않는다).
- * base = 브랜치가 갈라져 나온 main의 커밋을 앱 저장소에서 확인한 것 (AppWork.sync): 작업 사본의 git은 에이전트가 고칠 수 있어 그 사본의 origin/main을 믿지 않는다.
+ * base = 브랜치가 갈라져 나온 main의 커밋을 읽는 것 (mainBase). 앱 저장소를 모르면 없고, 그러면 올리지 않는다.
  * 올리기와 똑같이 git add -A 한 인덱스를 base와 견준다. 옮긴 파일은 옛 이름과 새 이름을 모두 본다(--no-renames)
  * 돌려주는 것 = 견준 base: 커밋한 뒤 푸시 바로 앞에서 checkAppDevCommit이 같은 base로 그 커밋을 다시 본다
  */
-export async function checkAppDevSubmit(dir: string, base: (() => Promise<{ base: string }>) | undefined, openPr?: OpenPr): Promise<string> {
+export async function checkAppDevSubmit(dir: string, base: (() => Promise<string>) | undefined, openPr?: OpenPr): Promise<string> {
   const { from, files } = await readable(async () => {
     if (!base) throw new Error('no base')
-    const from = (await base()).base
+    const from = await base()
     await git(dir, ['add', '-A'])
     return { from, files: await changed(dir, ['--cached', from]) }
   })

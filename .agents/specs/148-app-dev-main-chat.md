@@ -116,7 +116,7 @@ summary: "앱 개발을 맡는 주 대화를 중앙과 나란히 두어, 중앙�
   - 「건드릴 영역」에 없는 고위험 파일을 고쳐야 하면 먼저 사용자에게 묻는다. `appWorktree.ts`는 푸시 앞 재검사 자리만 허락받았다.
 - PR 1이 만든 것
   - 앱 개발 주 대화는 `rid`가 `APP_RID`이고 `main`이 참인 대화다. `appDevWrite.ts`의 `isAppMain`이 가린다. PR 2가 이 두 값으로 대화를 만들면 쓰기 제한이 바로 걸린다.
-  - 올리기 검사는 `AppWork`의 `sync`가 준 main의 커밋과 견준다. 예제 모드의 `sampleAppWork`에는 `sync`가 없어, 거기서 주 대화가 올리면 409로 거절된다.
+  - 올리기 검사는 앱 저장소에서 읽은 main의 커밋(`mainBase`)과 견준다. `AppWork`의 `sync`는 main을 병합하므로 쓰지 않는다. 예제 모드처럼 앱 저장소를 모르는 곳에서 주 대화가 올리면 409로 거절된다.
 - PR 2에서 고칠 자리
   - 만들기: `agentMainChat.ts`의 `setMain`과 `ensureMain`이 앱 대화를 거절한다.
   - 말하기: `agentTalk.ts`의 `talker`가 앱 대화의 `chat_message`를 403으로 막는다.

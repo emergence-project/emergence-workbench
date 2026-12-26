@@ -4,10 +4,14 @@ import type { AgentRunner, RunInput } from './agentRun.js'
 import { threadEnv, withThreadShare } from './threadShare.js'
 
 describe('계산 스레드 수의 처음 값 (12/23)', () => {
-  it('코어 수를 함께 도는 대화의 최대 수로 나누고, 적어도 1이다', () => {
+  it('사용자가 동시 실행 수를 고르면 코어 수를 그 수로 나누고, 적어도 1이다', () => {
     expect(threadEnv(8, 18, {})).toEqual({ OMP_NUM_THREADS: '2', VECLIB_MAXIMUM_THREADS: '2', RW_TEST_SHARE: '2' })
     expect(threadEnv(2, 18, {}).OMP_NUM_THREADS).toBe('9')
     expect(threadEnv(8, 4, {}).OMP_NUM_THREADS).toBe('1')
+  })
+
+  it('자동이면 새 대화를 시작할 때 비어 있다고 본 코어 2개다. 늘 도는 셋이 나눠 그보다 적으면 그만큼 (12/26)', () => {
+    expect([18, 12, 8, 6, 4, 2].map((n) => threadEnv(undefined, n, {}).OMP_NUM_THREADS)).toEqual(['2', '2', '2', '2', '1', '1'])
   })
 
   it('이 컴퓨터에 사용자가 정한 값은 덮지 않는다', () => {

@@ -3,7 +3,7 @@
  * 그리고 맡길 피드백 목록. 열기 전에 겹침을 보는 판정은 centralOpen.ts, 기다리는 순서 바꾸기는 agentHeld.ts에 있다.
  */
 import { agentTurnReasons, agentTurns, userTurn } from '@rw/core'
-import { APP_RID, CENTRAL_RID, type CentralFeedback, type CentralHeldOrder, type CentralPriorityBody, type CentralKid, type CentralOpenBody, type CentralOpened } from '@rw/core/contract/agentChats'
+import { APP_RID, CENTRAL_RID, type CentralFeedback, type CentralHeldOrder, type CentralPriorityBody, type CentralKid, type CentralOpenBody, type CentralOpened, type QueueWhy } from '@rw/core/contract/agentChats'
 import type { ChatBoard } from '@rw/core/contract/agentBoard'
 import type { HelpResult } from '@rw/core/contract/agentTalk'
 import { boardOf } from './agentBoard.js'
@@ -13,7 +13,7 @@ import { listAllFeedback } from './feedback.js'
 import { keysOf } from './feedbackGroups.js'
 import { isLiveClaim, readClaims } from './feedbackClaims.js'
 import { CentralBaseChats } from './agentCentralBase.js'
-import { appRoom, APP_LIVE_CAP, APP_LIVE_MIN, FRESH_MS, memLine, readMemory, roomRule, type Mem, type Room } from './appMemory.js'
+import { appRoom, APP_LIVE_MIN, FRESH_MS, memLine, queueLine, readMemory, roomRule, type Mem, type Room } from './appMemory.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { oneLine } from './agentCentralDigest.js'
@@ -22,7 +22,7 @@ import { moveHeld } from './agentHeld.js'
 import { kidOf } from './agentKid.js'
 
 export abstract class CentralOpenChats extends CentralBaseChats {
-  /** 남은 메모리 읽기 (시험은 값을 넣는다) */
+  /** 이 컴퓨터의 여유(메모리 · CPU) 읽기 (시험은 값을 넣는다) */
   memory: () => Promise<Mem> = readMemory
   private opening?: Promise<void>
   /** 중앙에 보낸 요청의 확인 · 결과 한 줄 (agentTalk.ts가 채운다) */
@@ -58,7 +58,7 @@ export abstract class CentralOpenChats extends CentralBaseChats {
   /** 화면의 작업 현황 「관리하는 대화」 (agentBoard.ts, 12/23 명세 127). 다른 컴퓨터의 대화는 줄이 없다. 중앙이 읽는 kidsOf와 따로 둔다 */
   board(id: string): ChatBoard {
     const c = this.chats.get(id)
-    if (c) return boardOf(c, this.chats.values(), this.feedbackTexts())
+    if (c) return boardOf(c, this.chats.values(), this.feedbackTexts(), this.queueWhy())
     this.getAny(id) // 없는 대화면 404
     return { kids: [] }
   }
@@ -73,8 +73,8 @@ export abstract class CentralOpenChats extends CentralBaseChats {
     return [...this.chats.values()].filter((k) => k.rid === APP_RID && LIVE.has(k.state) && !k.urgent)
   }
 
-  /** 앱 고치기를 하나 더 열 수 있는지 (남은 메모리, appMemory.ts). 메모리를 못 읽으면 최소 개수만 */
-  private async room(): Promise<{ ok: boolean; why?: 'cap' | 'memory'; live: Stored[]; mem?: Mem }> {
+  /** 앱 고치기를 하나 더 열 수 있는지 (남은 메모리와 CPU, appMemory.ts). 메모리를 못 읽으면 최소 개수만 */
+  private async room(): Promise<{ ok: boolean; why?: QueueWhy; live: Stored[]; mem?: Mem }> {
     const live = this.appLive()
     const fresh = live.filter((k) => Date.now() - new Date(k.created).getTime() < FRESH_MS).length
     const mem = await this.memory().catch(() => undefined)
@@ -82,13 +82,13 @@ export abstract class CentralOpenChats extends CentralBaseChats {
     return { ...r, live, ...(mem && { mem }) }
   }
 
-  /** 기다리게 둔 까닭 한 줄 (몇 개가 일하는지 · 남은 메모리) */
-  private roomWhy(r: { why?: 'cap' | 'memory'; live: Stored[]; mem?: Mem }): string {
+  /** 기다리게 둔 까닭 한 줄 (몇 개가 일하는지 · 남은 메모리 · CPU 사용 · 무엇이 모자란지) */
+  private roomWhy(r: { why?: QueueWhy; live: Stored[]; mem?: Mem }): string {
     const now = r.mem ? memLine(r.live.length, r.mem) : t(`앱 고치기 ${r.live.length}개 일함 · 메모리를 읽지 못함`, `${r.live.length} app conversations working · memory unknown`)
-    return r.why === 'cap' ? `${now} · ${t(`상한 ${APP_LIVE_CAP}개`, `cap ${APP_LIVE_CAP}`)}` : now
+    return r.why ? `${now} · ${queueLine(r.why)}` : now
   }
 
-  /** 메모리가 풀리거나 앱 고치기가 끝나면 기다리던 일을 차례로 열고, 연 것을 중앙 대화에 적는다 (겹쳐 부르면 앞의 것을 기다린다) */
+  /** 여유가 돌아오거나 앱 고치기가 끝나면 기다리던 일을 차례로 열고, 연 것을 중앙 대화에 적는다 (겹쳐 부르면 앞의 것을 기다린다) */
   protected openHeld(): Promise<void> {
     return (this.opening ??= this.openHeldNow().finally(() => { this.opening = undefined }))
   }

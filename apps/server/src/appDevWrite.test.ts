@@ -4,12 +4,12 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { APP_RID } from '@rw/core/contract/agentChats'
+import { APP_RID, CENTRAL_RID } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
 import type { Stored } from './agentChatsBase.js'
 import { judge, type AgentRunner, type PolicyCtx } from './agentChats.js'
 import { DEFAULT_AGENT_SETTINGS } from '@rw/core'
-import { checkAppDevCommit, checkAppDevSubmit, isAppMain, outsideDocs } from './appDevWrite.js'
+import { checkAppDevCommit, checkAppDevSubmit, isAppMain, mainBase, outsideDocs } from './appDevWrite.js'
 import { appWorktrees, sampleAppWork, type AppWork } from './appWorktree.js'
 
 const g = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).toString().trim()
@@ -53,7 +53,7 @@ describe('쓰기 도구 (C1)', () => {
 })
 
 describe('올리기 (C2)', () => {
-  const check = () => checkAppDevSubmit(dir, async () => ({ base }), async () => 9)
+  const check = () => checkAppDevSubmit(dir, async () => base, async () => 9)
 
   it('소개 이력의 폴더에서는 이 PR의 조각만 지나간다: 코드 · 다른 PR의 조각을 더하거나 고치거나 지운 것은 막는다', async () => {
     const at = 'apps/web/src/about/prs/'
@@ -62,7 +62,7 @@ describe('올리기 (C2)', () => {
     put(dir, `${at}9.json`, '[]\n')
     await expect(check()).resolves.toBe(base)
     // PR을 열기 전에는 번호가 없다: 조각도 아직 없어야 한다
-    await expect(checkAppDevSubmit(dir, async () => ({ base }))).rejects.toThrow(`${at}9.json`)
+    await expect(checkAppDevSubmit(dir, async () => base)).rejects.toThrow(`${at}9.json`)
     for (const f of ['9.ts', '9.json.ts', '9/a.json', '7.json', '8.json']) {
       put(dir, at + f, 'x\n')
       await expect(check(), f).rejects.toThrow(at + f)
@@ -102,24 +102,29 @@ describe('올리기 (C2)', () => {
   it('바뀐 파일을 읽지 못하면 올리지 않는다', async () => {
     await expect(checkAppDevSubmit(dir, undefined)).rejects.toMatchObject({ status: 409 })
     await expect(checkAppDevSubmit(dir, async () => { throw new Error('x') })).rejects.toMatchObject({ status: 409 })
-    await expect(checkAppDevSubmit(dir, async () => ({ base: '0'.repeat(40) }))).rejects.toMatchObject({ status: 409 })
+    await expect(checkAppDevSubmit(dir, async () => '0'.repeat(40))).rejects.toMatchObject({ status: 409 })
   })
 
   describe('검사와 푸시 사이 (실제 git과 원격)', () => {
     const CODE = 'apps/server/src/a.ts'
-    let tmp: string, origin: string, w: AppWork, work: { dir: string; branch: string }, opened: () => void
+    /** 다른 이가 main의 그 파일을 고쳐 올렸다 */
+    const advance = (file: string) => {
+      const other = path.join(tmp, 'other')
+      g(tmp, 'clone', '-q', origin, other); put(other, file, 'theirs\n'); g(other, 'add', '-A'); g(other, 'commit', '-qm', 'theirs'); g(other, 'push', '-q', 'origin', 'main')
+    }
+    let tmp: string, origin: string, root: string, w: AppWork, work: { dir: string; branch: string }, opened: () => void
     const onBranch = () => g(origin, 'diff', '--name-only', `main...${work.branch}`).split('\n')
     const pushedYet = () => g(origin, 'branch', '--list', work.branch) !== ''
     /** app_submit이 하는 차례 그대로: 앞의 검사 → between(뒤에서 도는 명령) → 올리기 */
     const submit = async (between: () => void, check = checkAppDevCommit) => {
-      const from = await checkAppDevSubmit(work.dir, () => w.sync!(work.dir))
+      const from = await checkAppDevSubmit(work.dir, () => mainBase(root, work.dir))
       between()
       return w.submit(work.dir, work.branch, { title: '명세', body: '', checked: (pr) => check(work.dir, from, async () => pr) })
     }
     beforeEach(async () => {
       tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-appdev-push-'))
       origin = path.join(tmp, 'origin.git'); opened = () => undefined
-      const root = path.join(tmp, 'app')
+      root = path.join(tmp, 'app')
       g(tmp, 'clone', '-q', '--bare', '-b', 'main', dir, origin); g(tmp, 'clone', '-q', origin, root)
       g(root, 'config', 'user.name', 't'); g(root, 'config', 'user.email', 't@t')
       let prs: { number: number; state: string; headRefOid: string; url: string; isCrossRepository: boolean }[] = []
@@ -163,7 +168,7 @@ describe('올리기 (C2)', () => {
       const withChat = async (use: (chats: CentralChats, c: Stored) => Promise<void>, main = true) => {
         const home = path.join(tmp, 'chats')
         const runner: AgentRunner = async function* () { yield { type: 'result', ok: true } }
-        const chats = new CentralChats({ dir: home, runner, app: w, limit: 8, project: (rid) => ({ repo: home, title: rid }), readable: () => [], extraDirs: () => [], notify: () => undefined, settings: () => DEFAULT_AGENT_SETTINGS })
+        const chats = new CentralChats({ dir: home, runner, app: w, limit: 8, project: (rid) => ({ repo: home, title: rid, ...(rid === CENTRAL_RID && { appRoot: root }) }), readable: () => [], extraDirs: () => [], notify: () => undefined, settings: () => DEFAULT_AGENT_SETTINGS })
         try {
           const { id } = chats.create({ rid: APP_RID, text: '고쳐', scope: { kind: 'app' } })
           await vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
@@ -184,6 +189,21 @@ describe('올리기 (C2)', () => {
         expect(onBranch()).toEqual([`${PIECES}5.json`, 'docs/about/agents/x.md'])
       }
 
+      // app_sync는 main을 병합한다(appSyncMerge.ts). 올리기의 검사는 견줄 커밋만 읽는다: 말없이 병합하거나 충돌 표시를 커밋하지 않는다
+      it('main이 나아가 같은 문서가 충돌해도 병합하지 않고 자기 글만 올린다', () => withChat(async (chats, c) => {
+        g(work.dir, 'add', '-A'); g(work.dir, 'commit', '-qm', 'mine')
+        advance('docs/about/agents/x.md')
+        await chats.appSubmit(c.id, { title: '명세', body: '' })
+        expect(g(origin, 'show', `${work.branch}:docs/about/agents/x.md`)).toBe('y')
+        expect(g(origin, 'rev-list', '--merges', '--count', `main..${work.branch}`)).toBe('0')
+      }))
+      it('main을 병합하던 중이면 main의 코드를 이 대화가 고친 것으로 보지 않는다', () => withChat(async (chats, c) => {
+        g(work.dir, 'add', '-A'); g(work.dir, 'commit', '-qm', 'mine')
+        advance(CODE)
+        g(work.dir, 'fetch', '-q', 'origin'); g(work.dir, 'merge', '-q', '--no-commit', 'origin/main')
+        await chats.appSubmit(c.id, { title: '명세', body: '' })
+        expect(onBranch()).toEqual([`${PIECES}5.json`, 'docs/about/agents/x.md'])
+      }))
       it('이어진다', () => withChat(again))
       it('이전 PR의 번호가 남아 있어도 이어진다', () => withChat(async (chats, c) => { c.pr = { number: 3, url: 'old' }; await again(chats, c) }))
       it('하위 대화도 전처럼 이어진다', () => withChat(again, false))
@@ -211,10 +231,12 @@ describe('올리기 (C2)', () => {
   it('app_submit은 주 대화에서만 이 검사를 거치고, 막히면 올리기를 부르지 않는다', async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-appdev-chats-'))
     const got: boolean[] = []
+    let known = true
+    g(home, 'clone', '-q', dir, 'app')
     const runner: AgentRunner = async function* (input) { got.push((await input.canUseTool('Write', { file_path: path.join(dir, 'apps/server/src/a.ts') })).allow); yield { type: 'text', text: '끝' }; yield { type: 'result', ok: true } }
     const sample = sampleAppWork(path.join(home, 'wt')), pushed: string[] = [], checks: boolean[] = []
-    const app = { ...sample, async prepare() { return { dir, branch: 'claude/app-x' } }, async sync() { return { base, installed: false, changed: [] } }, async submit(...a: Parameters<typeof sample.submit>) { pushed.push(a[2].title); checks.push(!!a[2].checked); return sample.submit(...a) } }
-    const chats = new CentralChats({ dir: home, runner, app, limit: 8, project: (rid) => ({ repo: home, title: rid }), readable: () => [], extraDirs: () => [], notify: () => undefined, settings: () => DEFAULT_AGENT_SETTINGS })
+    const app = { ...sample, async prepare() { return { dir, branch: 'claude/app-x' } }, async submit(...a: Parameters<typeof sample.submit>) { pushed.push(a[2].title); checks.push(!!a[2].checked); return sample.submit(...a) } }
+    const chats = new CentralChats({ dir: home, runner, app, limit: 8, project: (rid) => ({ repo: home, title: rid, ...(rid === CENTRAL_RID && known && { appRoot: path.join(home, 'app') }) }), readable: () => [], extraDirs: () => [], notify: () => undefined, settings: () => DEFAULT_AGENT_SETTINGS })
     try {
       const { id } = chats.create({ rid: APP_RID, text: '고쳐', scope: { kind: 'app' } })
       await vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
@@ -225,6 +247,10 @@ describe('올리기 (C2)', () => {
       await expect(chats.appSubmit(id, { title: '주', body: 'b' })).rejects.toMatchObject({ status: 400 })
       expect(pushed).toEqual(['하위'])
       put(dir, 'apps/server/src/a.ts', 'export const a = 1\n'); put(dir, '.agents/specs/1-a.md', 'a\n')
+      // 앱 저장소를 모르면(예제 모드 · 내려받은 앱) 견줄 것이 없어 올리지 않는다
+      known = false
+      await expect(chats.appSubmit(id, { title: '명세', body: 'b' })).rejects.toMatchObject({ status: 409 })
+      known = true
       await chats.appSubmit(id, { title: '명세', body: 'b' })
       expect(pushed).toEqual(['하위', '명세'])
       expect(checks).toEqual([false, true]) // 푸시 바로 앞의 재검사도 주 대화에만

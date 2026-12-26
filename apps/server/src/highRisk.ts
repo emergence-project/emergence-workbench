@@ -90,7 +90,9 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
       // 에이전트가 쓴 것만 커밋하고, 정한 파일만 올리는 곳
       'apps/server/src/agentCommit.ts', 'apps/server/src/exactCommit.ts', 'apps/server/src/codexCommit.ts', 'apps/server/src/pathsync.ts',
       // 앱 고치기 clone의 커밋을 앱 저장소로 옮기고 폴더를 지우는 곳, 되돌린 뒤 덮어 올리는 곳, 합친 작업 사본과 브랜치를 치우는 곳
-      'apps/server/src/appClone.ts', 'apps/server/src/appWorktreeRewind.ts', 'apps/server/src/centralTidy.ts'] },
+      'apps/server/src/appClone.ts', 'apps/server/src/appWorktreeRewind.ts', 'apps/server/src/centralTidy.ts',
+      // main을 clone에 병합하며, 격리가 막는 설정 · 스킬 파일을 main의 글 그대로만 쓰는 곳 (app_sync)
+      'apps/server/src/appSyncMerge.ts'] },
   // 확정 카드 (명세 95): 사용자가 고른 연구 저장소의 브랜치를 앱이 GitHub에 올리고 합친다
   { key: 'confirm', ko: '연구 저장소를 올리고 합치는 코드 · 그 시험', en: 'code that pushes and merges research repositories, and its tests', extra: true,
     paths: ['apps/server/src/repoConfirm.ts', 'apps/server/src/agentConfirmCard.ts', 'apps/server/src/repoConfirm.test.ts', 'apps/server/src/agentConfirmCard.test.ts'] },

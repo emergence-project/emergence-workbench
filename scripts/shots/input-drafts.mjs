@@ -141,6 +141,7 @@ async function appStatus(page) {
 }
 async function searchPage(page, handler) {
   await page.route(`${base.origin}/api/search/catalog`, (route) => route.fulfill({ json: { items: [], library: true } }))
+  await page.route(`${base.origin}/api/search/papers?*`, (route) => route.fulfill({ json: { items: [], total: 0 } }))
   await page.route(`${base.origin}/api/concepts/list?*`, handler)
   await page.goto(base.href)
   await page.locator('[data-ui="검색 버튼"]').click()
@@ -347,6 +348,24 @@ try {
       assert.equal(await page.locator('[data-ui="기록 더 보기"]').count(), 0)
     } finally { gate.resolve() }
   })
+  // 전체 검색에서 논문을 고르면 논문 라이브러리의 그 논문이 열린다. bib를 읽지 못하면 까닭을 보이고 다른 묶음은 그대로다 (12/26)
+  await caseOf('search-paper-opens-in-library', async (page) => {
+    await page.goto(base.href)
+    await page.locator('[data-ui="검색 버튼"]').click()
+    const input = page.getByRole('combobox', { name: '찾을 말', exact: true })
+    await input.fill('example.2004.001')
+    await page.getByRole('option', { name: /Structure of Planar Graphs/ }).waitFor()
+    assert.equal(await page.getByRole('option', { name: /Structure of Planar Graphs/ }).count(), 1, 'One paper took two rows')
+    await input.press('Enter')
+    await page.locator('[data-ui="논문 열기"]').waitFor()
+    assert.equal(new URL(page.url()).hash, '#/papers/open/doeStructurePlanar2004')
+    await page.route(`${base.origin}/api/search/papers?*`, (route) => route.fulfill({ json: { items: [{ id: 'only-note', title: '설정을 읽은 노트', authors: ['Roe'], noteOnly: true }], total: 1, error: 'references.bib를 읽지 못했습니다' } }))
+    await page.locator('[data-ui="검색 버튼"]').click()
+    await input.fill('설정')
+    await page.getByRole('option', { name: /설정을 읽은 노트.*문헌노트/ }).waitFor()
+    await page.getByText('논문은 문헌노트에서만 찾았습니다. references.bib를 읽지 못했습니다', { exact: true }).waitFor()
+    assert(await page.locator('.sr-head', { hasText: '화면' }).count() === 1, 'A broken paper list hid the other groups')
+  })
   // 변경사항 칸의 코멘트 초안은 그 대화에만 남는다. 이 사례만 예제에 대화 둘을 만든다(화면이 아니라 여기서 API로)
   await caseOf('changes-draft-stays-in-its-chat', async (page) => {
     const edited = async (text) => {
@@ -546,7 +565,7 @@ try {
     const sent = await catchWrites(page)
     const id = (await (await api.post('/api/agent-chats', { data: { rid: '_app', text: '카드 지우기 시안을 만들어 줘', mode: 'edit' } })).json()).chat.id
     await eventually(async () => (await (await api.get(`/api/agent-chats/${id}`)).json()).chat.state === 'idle', 'The sandbox app conversation did not finish')
-    let linked = false
+    let linked = false, working = false
     const patch = (url, change) => page.route(url, async (route) => {
       if (route.request().method() !== 'GET') return route.fallback()
       const res = await route.fetch()
@@ -554,7 +573,7 @@ try {
       return route.fulfill({ response: res, json: change(body) })
     })
     await patch(/\/api\/settings\/agents$/, (b) => ({ ...b, feedback: 'instant' }))
-    await patch(/\/api\/agent-chats(\?|$)/, (b) => ({ ...b, chats: b.chats.map((c) => (linked && c.id === id ? { ...c, feedback: '2026-10-04 14:30 홈 › 프로젝트 카드' } : c)) }))
+    await patch(/\/api\/agent-chats(\?|$)/, (b) => ({ ...b, chats: b.chats.map((c) => (linked && c.id === id ? { ...c, feedback: '2026-10-04 14:30 홈 › 프로젝트 카드', ...(working && { state: 'running' }) } : c)) }))
     const open = async () => {
       await page.goto('about:blank')
       await page.goto(new URL('#/feedback', base).href)
@@ -602,6 +621,16 @@ try {
     assert.equal(await page.locator('[data-ui="코멘트 입력란"]').count(), 0, 'The reply box showed beside the conversation')
     await page.locator('.fbp-foot').evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await page.screenshot({ path: `${out}/feedback-auto-talk.png` })
+    // 맡은 대화가 일하는 동안에는 이대로 진행만 누를 수 없고, 마치면 새로 고치지 않아도 다시 눌린다 (12/26 피드백 21:49)
+    const goButton = page.locator('.fbp-foot [data-ui="이대로 진행"]')
+    const relist = (/** @type {string} */ title) => api.post(`/api/agent-chats/${id}/title`, { data: { title } })
+    working = true
+    await relist('카드 지우기 시안 고치는 중')
+    await eventually(() => goButton.isDisabled(), 'Go ahead stayed enabled while the conversation worked')
+    assert.equal(await talk.locator('textarea').isEnabled(), true, 'The message box was blocked while the conversation worked')
+    working = false
+    await relist('카드 지우기 시안')
+    await eventually(() => goButton.isEnabled(), 'Go ahead stayed blocked after the conversation finished')
     // 크게 본 시안: 같은 대화가 옆에, 이대로 진행은 그림 쪽 위 줄에. 누르면 보던 시안의 이름이 적힌다
     await page.locator('[data-ui="피드백 시안"] .ac-mockup-pic').first().click()
     const box = page.locator('[data-ui="그림 크게 보기"]')

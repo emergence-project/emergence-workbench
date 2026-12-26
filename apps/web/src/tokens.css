@@ -262,3 +262,15 @@
 }
 :root[data-theme="dark"][data-accent="indigo"] { --primary: #a5b4fc; --on-primary: #111111; }
 :root[data-theme="dark"][data-accent="plum"] { --primary: #e9a8f0; --on-primary: #111111; }
+
+/* 폰의 크기 한 벌 (12/26 사용자 승인): 600px 아래의 글자와 누르는 것의 크기는 여기 한 곳에서만 정한다. 화면마다 따로 키우지 않는다.
+   누르는 것 44px(주된 단추 48 · 보조 36), 글자는 화면 이름 24 · 본문 16 · 설명 13–15 · 표지 12px. 근거: Apple HIG(누르는 자리 44pt, 본문 17pt) · WCAG 2.5.8(24px) */
+@media (max-width: 600px) {
+  :root {
+    --fs-2xs: calc(12px * var(--ui-scale)); --fs-xs: calc(13px * var(--ui-scale)); --fs-sm: calc(15px * var(--ui-scale)); --fs-md: calc(16px * var(--ui-scale));
+    --fs-lg: calc(18px * var(--ui-scale)); --fs-xl: calc(24px * var(--ui-scale));
+    --input-h-sm: calc(36px * var(--ui-scale) * var(--part-h)); --input-h: calc(44px * var(--ui-scale) * var(--part-h));
+    --input-h-lg: calc(48px * var(--ui-scale) * var(--part-h)); --input-h-xl: calc(48px * var(--ui-scale) * var(--part-h));
+    --head-h: 52px; --tag-h: 24px; --card-pad-x: 14px; --card-pad-y: 12px;
+  }
+}
