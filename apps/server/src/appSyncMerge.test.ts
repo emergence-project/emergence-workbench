@@ -128,6 +128,21 @@ describe.each([['격리 없이', false], ['격리에 든 작업 폴더', true]] 
       expect(g(dir, 'rev-parse', 'HEAD')).toBe(head)
     })
 
+    it('git에 있는 시안을 고쳐 둔 때의 안내는 커밋하라고 한다: 옮기면 지운 것으로 남아 다시 막히고, 커밋하면 풀린다', async () => {
+      main({ 'mockups/a.html': 'a\n' })
+      expect((await mergeMain(root, dir)).state).toBe('merged')
+      put(dir, { 'mockups/a.html': 'mine\n' })
+      main({ 'mockups/a.html': 'theirs\n' })
+      const r = await mergeMain(root, dir)
+      expect(r).toEqual({ state: 'dirty', files: ['mockups/a.html'] })
+      expect(mergedText(r)).toMatch(/mockups\/a\.html[\s\S]*tracks[\s\S]*commit[\s\S]*(ignores|new)[\s\S]*move/)
+      fs.renameSync(path.join(dir, 'mockups/a.html'), path.join(base, 'a.html'))
+      expect((await mergeMain(root, dir)).state).toBe('dirty')
+      fs.renameSync(path.join(base, 'a.html'), path.join(dir, 'mockups/a.html'))
+      g(dir, 'add', 'mockups/a.html'); g(dir, 'commit', '-qm', 'mine')
+      expect(await mergeMain(root, dir)).toEqual({ state: 'conflict', files: ['mockups/a.html'] })
+    })
+
     it('무시된 파일이 새 파일의 윗자리에 있거나, 새 파일의 자리에 무시된 파일이 든 폴더가 있어도 덮지 않는다', async () => {
       main({ '.gitignore': '/out/\n*.log\n' })
       expect((await mergeMain(root, dir)).state).toBe('merged')
