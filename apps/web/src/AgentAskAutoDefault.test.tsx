@@ -12,9 +12,9 @@ const draw = (s: AgentSettings, chat: { rid: string; feedback?: string; record?:
   client.setQueryData(qk.agentSettings, s)
   return renderToStaticMarkup(<QueryClientProvider client={client}><AutoDefaultLine chat={chat} /></QueryClientProvider>)
 }
-const BUTTON = /<button[^>]*>앞으로 [^<]*「맡기기」로 시작<\/button>/
+const BUTTON = /<button[^>]*>앞으로 [^<]*「자동」으로 시작<\/button>/
 
-describe('허락 카드의 「앞으로 맡기기로 시작」 줄', () => {
+describe('허락 카드의 「앞으로 자동으로 시작」 줄', () => {
   it('기본 값만 좁으면(새 설치의 처음 값) 누르는 단추가 보인다', () => {
     const html = draw(agentSettingsAtInstall({}, true), { rid: 'p' })
     expect(html).toMatch(BUTTON)
@@ -27,7 +27,7 @@ describe('허락 카드의 「앞으로 맡기기로 시작」 줄', () => {
     expect(html).toContain('href="#/settings/agents/conversation"')
     expect(html).toContain('data-ui="자동 기본 줄"')
   })
-  it('이 대화의 종류가 이미 맡기기로 시작하면 줄이 없다 (기록 줄만 좁은 옛 설정의 프로젝트 대화)', () => {
+  it('이 대화의 종류가 이미 자동으로 시작하면 줄이 없다 (기록 줄만 좁은 옛 설정의 프로젝트 대화)', () => {
     const s = normalizeAgentSettings({ kinds: { base: { trust: 'auto' }, record: { trust: 'read' } } })
     expect(draw(s, { rid: 'p' })).toBe('')
     expect(draw(s, { rid: 'p', record: { id: 'r' } })).toContain('href="#/settings/agents/conversation"')

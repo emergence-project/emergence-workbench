@@ -10,8 +10,8 @@ goal:
   ko: 사용자는 대화마다 에이전트가 묻지 않고 할 일을 정하고, 그 밖의 일은 허락 카드에서 한 번 · 늘 · 다르게 하라고 답한다.
   en: The user decides per conversation what an agent may do without asking, and answers everything else on a permission card with once, always, or do it differently.
 summary:
-  ko: 대화마다 권한(맡기기 · 계획 먼저 · 읽기만, 격리가 없는 대화에서는 묻기도)을 고르고, 읽기 · 편집 · 실행 · 웹 보기는 토글로 묻지 않게 할 수 있습니다. 삭제 · 외부에는 토글이 없고 한 번씩 묻습니다(맡기기에서 git으로 그대로 되살릴 수 있는 지우기는 묻지 않음). 꺼진 일은 허락 카드로 묻고, 계획 카드는 사용자만 답합니다.
-  en: Each conversation picks a permission (Delegate, Plan first or Read only, and Ask when it is not isolated), and reading, editing, running and web viewing can be set not to ask with toggles. Deleting and outside actions have no toggle and ask once (in Delegate, a delete that git can restore exactly does not ask). Anything switched off asks with a permission card, and only the user answers plan cards.
+  ko: 대화마다 권한(자동 · 계획 먼저 · 읽기만, 격리가 없는 대화에서는 묻기도)을 고르고, 읽기 · 편집 · 실행 · 웹 보기는 토글로 묻지 않게 할 수 있습니다. 삭제 · 외부에는 토글이 없고 한 번씩 묻습니다(자동에서 git으로 그대로 되살릴 수 있는 지우기는 묻지 않음). 꺼진 일은 허락 카드로 묻고, 계획 카드는 사용자만 답합니다.
+  en: Each conversation picks a permission (Auto, Plan first or Read only, and Ask when it is not isolated), and reading, editing, running and web viewing can be set not to ask with toggles. Deleting and outside actions have no toggle and ask once (in Auto, a delete that git can restore exactly does not ask). Anything switched off asks with a permission card, and only the user answers plan cards.
 code:
   - apps/server/src/agentPolicy.ts
   - apps/server/src/agentChatCards.ts
@@ -35,7 +35,7 @@ code:
   - packages/core/src/contract/agentConfirm.ts
 ---
 <!-- ko -->
-- **권한 이름**: 대화마다 맡기기 · 계획 먼저 · 읽기만 가운데 하나를 고르고, 격리가 없는 대화에서는 묻기도 고릅니다(12/25, 명세 138). 저장 값은 그대로라, 아래 글의 「자동」은 맡기기, 「계획」은 계획 먼저, 「읽기 전용」은 읽기만입니다. 「편집 자동」은 옛 값으로, 계획을 승인할 때의 「수정 자동」과 카드의 「늘 편집」으로만 생기고 그 대화의 메뉴 끝에 보입니다. 앱은 명령을 하는 일(읽기 · 편집 · 삭제 · 실행 · 웹 보기 · 외부)로 나누어 판정합니다([명령 판정](#/about/agents/command-verdict)).
+- **권한 이름**: 대화마다 자동 · 계획 먼저 · 읽기만 가운데 하나를 고르고, 격리가 없는 대화에서는 묻기도 고릅니다(12/25, 명세 138). 저장 값은 그대로라, 아래 글의 「계획」은 계획 먼저, 「읽기 전용」은 읽기만입니다. 「편집 자동」은 옛 값으로, 계획을 승인할 때의 「수정 자동」과 카드의 「늘 편집」으로만 생기고 그 대화의 메뉴 끝에 보입니다. 앱은 명령을 하는 일(읽기 · 편집 · 삭제 · 실행 · 웹 보기 · 외부)로 나누어 판정합니다([명령 판정](#/about/agents/command-verdict)).
 - **이 대화의 권한**(10/29 결정, #314): 평소에는 권한 이름 한 줄만 보이고, 토글은 「상세 보기」로 펼친 표에 있습니다. 권한은 하는 일로 나눕니다(10/28 결정, #298): 읽기 · 편집 · 실행 · 웹 보기는 「자동 허용」 토글로 켜면 묻지 않고, 삭제 · 외부는 토글 없이 한 번씩 묻습니다. 12/23부터 「자동」에서는 git으로 그대로 되살릴 수 있는 지우기를 묻지 않습니다(#1477, [명령 판정](#/about/agents/command-verdict)). OS 격리가 걸린 대화의 명령은 금지 목록에 있는 것 등을 빼고 묻지 않습니다(12/2, [명령의 OS 격리](#/about/promises/command-sandbox)).
 - 권한 이름을 고르면 토글이 그 기본값으로 맞춰집니다: 읽기 전용 · 계획은 읽기, 편집 자동은 읽기와 편집, 묻기는 모두 끔, 자동은 모두 켬입니다. 토글 하나를 바꾸면 이름이 「직접 정함」이 됩니다.
 - **허락 카드**: 꺼진 일을 하려 하면 허락 카드(하는 일 태그)가 뜨고 답할 때까지 기다립니다. 허락 · 계획 카드는 입력란 바로 위에 모이고, 여러 개면 하나씩 넘기며 답합니다(11/30 결정, #853). 긴 명령은 세 줄로 접히며, 대화 흐름에는 한 줄만 남습니다. 답은 1 허락 · 2 네, … 늘 · 3 거절 · 이유 쓰기(할 말을 적으면 에이전트가 그대로 읽음)입니다.
@@ -57,7 +57,7 @@ code:
   - 답한 뒤 앱이 꺼져 있었으면, 다시 켠 앱이 얼마나 늦었든 고른 일을 끝까지 합니다. 카드에 적힌 커밋 그대로일 때만입니다. 멈추려면 PR을 닫거나 브랜치에 커밋을 더합니다. PR이 아직 없으면 이 컴퓨터의 브랜치를 지워도 됩니다. 그 일을 직접 올려 합쳤다면 브랜치를 지우세요. 남아 있으면 앱이 다시 올릴 수 있습니다(12/24, 명세 132).
   - 올리는 중이거나 검사를 기다리는 대화를 보관해도 앱은 일을 끝까지 합니다. 그동안은 원문을 압축하지 않고, 끝난 뒤에 매시간 정리가 압축합니다. 보관한 대화는 결과 알림을 받지 않습니다. 결과는 카드에 남고 대화를 꺼내면 보입니다. 꺼낸 뒤에는 다음에 앱이 결과를 전합니다(12/23, 명세 131).
   - 이 수정 전에 보관하면서 압축되어 멈춘 카드는 앱을 다시 켤 때 풀어서 잇습니다. 늦었어도 끝까지 합니다(12/24, 명세 132).
-- **시작 권한**: 새 대화는 「맡기기」로 시작합니다. 종류마다 고르던 시작 권한은 없앴고, 저장된 옛 값이 더 좁으면 「묻지 않게 바꾸기」를 누를 때까지 그 값으로 시작합니다(12/25, [대화 기본 설정](#/about/settings/conversation-defaults)). 새 설치에서는 격리되어 도는 대화만 「맡기기」, 아니면 「묻기」로 시작합니다(12/26). Codex · Gemini는 **격리가 없는 대화의 권한**보다 넓게 시작하지 않습니다. 대화 안에서 바꾼 권한은 그 대화에만 먹습니다.
+- **시작 권한**: 새 대화는 「자동」으로 시작합니다. 종류마다 고르던 시작 권한은 없앴고, 저장된 옛 값이 더 좁으면 「묻지 않게 바꾸기」를 누를 때까지 그 값으로 시작합니다(12/25, [대화 기본 설정](#/about/settings/conversation-defaults)). 새 설치에서는 격리되어 도는 대화만 「자동」, 아니면 「묻기」로 시작합니다(12/26). Codex · Gemini는 **격리가 없는 대화의 권한**보다 넓게 시작하지 않습니다. 대화 안에서 바꾼 권한은 그 대화에만 먹습니다.
 - **OS 격리**(11/28 결정, #774): 연구 프로젝트 · 지식 · 중앙 대화의 명령은 운영체제가 가둡니다. 쓰기 · 읽기 · 네트워크의 벽과 이 컴퓨터로 나가지 못하는 것(12/1)은 [명령의 OS 격리](#/about/promises/command-sandbox)에 있습니다.
 ### 목적
 - 에이전트가 일하는 동안 사용자가 매번 묻는 카드에 붙잡히지 않으면서, 되돌릴 수 없는 일은 사용자가 정하게 합니다.
@@ -103,7 +103,7 @@ code:
   - 출처: #1496
 
 <!-- en -->
-- **Permission names**: each conversation picks one of Delegate, Plan first and Read only, and Ask when it is not isolated (12/25, spec 138). Saved values are unchanged, so below Auto means Delegate and Plan means Plan first. Auto edit is an earlier value: only approving a plan with auto-edit and "Always for edits" on a card produce it, and it shows at the end of that conversation's menu. The app judges commands by what they do (read, edit, delete, run, web view, outside) ([Command checks](#/about/agents/command-verdict)).
+- **Permission names**: each conversation picks one of Auto, Plan first and Read only, and Ask when it is not isolated (12/25, spec 138). Saved values are unchanged, so below Plan means Plan first. Auto edit is an earlier value: only approving a plan with auto-edit and "Always for edits" on a card produce it, and it shows at the end of that conversation's menu. The app judges commands by what they do (read, edit, delete, run, web view, outside) ([Command checks](#/about/agents/command-verdict)).
 - **This conversation's permissions** (10/29 decision, #314) normally shows only the permission name, and "Details" opens the table with the toggles. Permissions are split by what is done (10/28 decision, #298): reading, editing, running and web viewing stop asking when their "Allow automatically" toggle is on, while deleting and outside actions have no toggle and ask once. Since 12/23, Auto does not ask for a delete that git can restore exactly (#1477, [Command checks](#/about/agents/command-verdict)). Commands in a conversation under OS isolation do not ask, except those on the blocked list and similar (12/2, [OS isolation for commands](#/about/promises/command-sandbox)).
 - Picking a permission name resets the toggles to its defaults: Read only and Plan turn on reading, Auto edit reading and editing, Ask none and Auto all. Changing one toggle renames it to "Custom".
 - **Permission cards**: when the agent tries something switched off, a permission card (with a tag for what it does) shows and waits for the user's answer. Permission and plan cards gather right above the input box and are answered one at a time (11/30 decision, #853). A long command folds to three lines, and only one line stays in the conversation. The answers are 1 Allow · 2 Yes, always … · 3 Decline with a reason (what the user types is read by the agent as it is).
@@ -125,7 +125,7 @@ code:
   - When the app was off after the user answered, the restarted app finishes the chosen work, however late. It does so only for the commit shown on the card. To stop it, close the pull request or add a commit to the branch. While there is no pull request yet, deleting the branch on this computer also stops it. If you pushed and merged the work yourself, delete the branch; otherwise the app may push it again (12/24, spec 132).
   - Archiving a conversation while the app pushes or waits for checks does not stop the work. The app does not compress that conversation meanwhile; the hourly tidy compresses it after the work ends. An archived conversation gets no result message. The result stays on the card and shows when the conversation is taken out. After that, the app tells the conversation the result the next time it delivers results (12/23, spec 131).
   - A card that stopped because its conversation was archived and compressed before this fix is unpacked and continued when the app starts. It is finished however late it is (12/24, spec 132).
-- **Starting permission**: a new conversation starts at Delegate. The starting permission per conversation kind is gone; when an earlier saved value is narrower, conversations start at it until the user presses "Stop asking" (12/25, [Conversation defaults](#/about/settings/conversation-defaults)). On a new install only isolated conversations start at Delegate, and the others at Ask (12/26). Codex and Gemini never start wider than **Permission without isolation**. A permission changed inside a conversation applies to that conversation only.
+- **Starting permission**: a new conversation starts at Auto. The starting permission per conversation kind is gone; when an earlier saved value is narrower, conversations start at it until the user presses "Stop asking" (12/25, [Conversation defaults](#/about/settings/conversation-defaults)). On a new install only isolated conversations start at Auto, and the others at Ask (12/26). Codex and Gemini never start wider than **Permission without isolation**. A permission changed inside a conversation applies to that conversation only.
 - **OS isolation** (11/28 decision, #774): the operating system confines the commands of research project, knowledge and Central conversations. The walls for writing, reading and the network, and why commands cannot reach this computer (12/1), are in [OS isolation for commands](#/about/promises/command-sandbox).
 ### Purpose
 - Keep the user from being held up by a card for every step while an agent works, and still leave the steps that cannot be undone to the user.
