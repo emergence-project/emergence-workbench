@@ -14,6 +14,7 @@ import { RegisterDialog } from './RegisterDialog'
 import { setProjectColors } from './format'
 import { HomePage } from './HomePage'
 import { taskTitles } from './taskView'
+import { useAbout, useAboutNames } from './aboutLazy'
 import { prefetchLazyPages } from './lazyPages'
 import { NOTE_KIND_LABEL } from './NewNote'
 import { MaterialsNav } from './Materials'
@@ -127,6 +128,8 @@ export function App() {
   useProjectRemove(loadResearches, route) // 목록에서 제거: 프로젝트 정보 아래 칸 (projectRemove.tsx)
   // 따로 받는 화면은 첫 화면이 뜬 뒤 한가할 때 미리 받아 둔다 (lazyPages.tsx)
   useEffect(() => { prefetchLazyPages() }, [])
+  const about = useAbout(route.page === 'about' && !!route.part)
+  useAboutNames()
 
   // 요약은 화면 캐시에 프로젝트마다 둔다 (키에 프로젝트가 들어 있어 늦게 온 앞 프로젝트의 요약이 새 화면에 들어가지 않는다)
   const client = useQueryClient()
@@ -263,7 +266,7 @@ export function App() {
   /** 지금 연 노트 (연구노트 · 계산 노트) */
   const openNote = noteOfRoute(route, notes)
   setFeedbackNote(openNote && current ? `${current.title} › ${openNote.title} (${openNote.file})` : undefined)
-  const crumbs = crumbsOf({ current, rid, route, openNote, topics, library, msOfFile, summary, titles: taskTitles })
+  const crumbs = crumbsOf({ current, rid, route, openNote, topics, library, msOfFile, summary, titles: taskTitles, about: about.text })
   // 창 제목은 수식을 그릴 수 없으니 $ 표시만 뺀다
   const place = [...crumbs.map((c) => c.label), ...(openNote ? [openNote.title] : [])].map((s) => s.replace(/\$([^$]+)\$/g, '$1'))
 
