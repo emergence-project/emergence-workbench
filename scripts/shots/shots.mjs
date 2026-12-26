@@ -840,7 +840,7 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...more] } } : body })
       })
     }
-    if (name === 'agent-central-info') {
+    if (name.startsWith('agent-central-info')) {
       // 참가자의 모델 알약 (12/26): 예제에는 Codex가 없어 모델 목록만 실제와 같은 꼴로 준다
       await page.goto('about:blank')
       await page.route(/\/api\/agent-chats\/models\?agent=codex/, (route) => route.fulfill({ json: { models: [{ value: 'default', name: '기본 모델', desc: '', resolved: 'gpt-6.3-astra[high]' }, ...['low', 'medium', 'high'].map((d) => ({ value: `gpt-6.3-astra[${d}]`, name: `GPT-6.3 Astra (${d})`, desc: '' }))] } }))
@@ -1192,6 +1192,11 @@ try {
     const drawn = name.startsWith('app-link-page') ? '[data-ui="앱 연결 안내 쪽"] h1 + p' : '#root *'
     if (!(await page.locator(drawn).count())) problems.push(`${name}: 빈 화면`)
     await page.mouse.move(0, 0)
+    // 권한 알약에 마우스를 올린 모습 (12/26): 되는 일과 안 되는 일이 툴팁으로 보인다
+    if (name === 'agent-central-info-tip') {
+      await page.locator('[data-ui="방 관리 사람"][data-ui-item="Codex"] [data-ui="방 사람 권한"]').hover({ timeout: 10_000 }).catch(() => problems.push(`${name}: 권한 알약에 마우스를 올리지 못함`))
+      await page.locator('.tip-layer').filter({ visible: true }).waitFor({ timeout: 5_000 }).catch(() => problems.push(`${name}: 툴팁이 뜨지 않음`))
+    }
     await page.screenshot({ path: path.join(out, `${name}.png`) })
     // 칸보다 긴 내용 (12/6 사용자 결정 「더 보기로 통일」): 접힌 위젯은 내리지 않고, 잘린 것이 있으면 머리줄에 「더 보기」가 있다.
     // 찍은 뒤에 본다(펴면 화면이 내려가 그림이 바뀐다). 첫 「더 보기」를 눌러 펴면 그 위젯만 칸 안에서 내리고(끝에서 페이지로 넘기지 않음) 머리줄은 내리는 상자 밖이다. 다시 눌러 접는다
@@ -1307,7 +1312,7 @@ try {
     if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
-    if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-central-info' || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name.startsWith('agent-central-info') || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'repos' || name === 'agent-repo') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
