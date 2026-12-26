@@ -14,6 +14,7 @@ summary:
   en: The user picks Claude, Codex or Gemini to handle a new conversation. Codex and Gemini run the CLI installed on this computer through the common protocol (ACP) with its sign-in, and the user can add any other CLI that speaks ACP (such as agy) to use the same way. Permission cards, scope, claimed files, edit review and app tools are the same as for Claude.
 code:
   - apps/server/src/agentAcp.ts
+  - apps/server/src/childStop.ts
   - apps/server/src/codexAcp.ts
   - apps/server/src/codexCli.ts
   - apps/web/src/agentLogos.tsx
@@ -32,6 +33,7 @@ code:
 - 허락 카드 · 범위 · 잡은 파일 · 수정 검토 · 앱 도구는 Claude와 같습니다. 앱 도구(노트 고치기 등)는 에이전트가 묻지 않고 불러도 앱이 같은 규칙으로 판단합니다.
 - 맥의 Codex 대화는 환경의 폴더로 격리하고 그 안에서는 묻지 않습니다([명령의 OS 격리](#/about/promises/command-sandbox)). 격리를 확인하지 못한 Codex의 연구 대화는 읽기 전용 샌드박스에서 돌아, 파일을 쓰거나 네트워크를 쓰려면 허락을 묻습니다. 앱이 명령 하나를 막으면 Codex는 그 명령만 건너뛰고 이어 가고, 차례를 통째로 멈추려 하면 앱이 막은 까닭을 알려 이어 가게 합니다(11/9).
 - 「이 대화」의 모델 칸은 그 에이전트가 알려 준 모델 이름입니다. Codex가 모델 이름에 붙여 보내는 노력은 앱이 떼어 따로 보이고, 입력란에서도 노력으로 고릅니다(11/9).
+- Codex · Gemini가 대화를 여는 동안 2분 넘게 아무 말도 없으면 앱이 오류로 끝내고 그 프로세스를 끕니다. 일하는 차례에는 기한이 없습니다(12/26).
 - 「계획」 권한 · 되돌리기 · 탐색 하위 에이전트 · 뒤에서 도는 명령은 Claude만 됩니다(Codex · Gemini에서는 메뉴에 없음).
 - 에이전트 이름은 어디서나 Codex이고, ChatGPT는 로그인하는 계정 이름입니다.
 - **맡길 에이전트 더하기 · 삭제**(12/14): 설정 › 에이전트 › 에이전트 계정과 기기관리 아래 「맡길 에이전트」 절에 Claude · Codex · Gemini(기본 제공, 삭제 없음)와 사용자가 더한 에이전트가 줄마다 설치 · 연결과 함께 보입니다. 「＋ 에이전트 추가」 창은 앱이 아는 ACP CLI(지금은 Antigravity의 `agy acp`) 가운데 이 컴퓨터에 깔린 것만 보이고, 「추가」를 누르면 더합니다(12/17). 이름 · 명령 · 인자를 넣는 칸은 없습니다. 더한 에이전트는 새 대화와 작업 맡기기의 에이전트 메뉴 · 단체방 초대 · 토론 참가자 · @부르기(@Antigravity) · room_ask에 Codex · Gemini처럼 나옵니다. `/토론`은 방에 없는 에이전트도 @이름으로 부릅니다.
@@ -83,6 +85,7 @@ code:
 - Permission cards, scope, claimed files, edit review and app tools are the same as for Claude. When an agent calls an app tool (such as editing a note) without asking, the app still judges it by the same rules.
 - On a Mac, Codex conversations are isolated to the environment's folders and do not ask inside them ([OS isolation for commands](#/about/promises/command-sandbox)). When the isolation could not be confirmed, Codex research conversations run in a read-only sandbox and ask before writing files or using the network. When the app blocks one command, Codex skips only that command and goes on; when it tries to cancel the whole turn, the app tells it why the command was blocked so it goes on (11/9).
 - The model field of This conversation shows the model name the agent reports. The effort Codex attaches to the model name is split off and shown separately, and the user also picks it as effort in the input box (11/9).
+- When Codex or Gemini says nothing for 2 minutes while a conversation opens, the app ends it with an error and stops the process. A working turn has no such limit (12/26).
 - The Plan permission, rewind, the search sub-agent and background commands work only with Claude (the menus of Codex and Gemini do not have them).
 - The agent is called Codex everywhere; ChatGPT is the name of the account the user signs in with.
 - **Adding and deleting agents** (12/14): the "Agents to hand work to" section under Settings › Agents › Agent accounts and devices lists Claude, Codex and Gemini (built in, no delete) and the agents the user added, each with its install and connection state. "＋ Add agent" shows only the ACP CLIs the app knows (for now Antigravity's `agy acp`) that are installed on this computer, and "Add" adds one (12/17). There are no fields for a name, command or arguments. An added agent shows like Codex and Gemini in the agent menu of new conversations and of handing over a task, room invites, debate seats, @mentions (@Antigravity) and room_ask. `/debate` also calls an agent that is not in the room by @name.

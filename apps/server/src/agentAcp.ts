@@ -16,7 +16,7 @@ import { Inbox, MCP_NAME, type AgentRunner, type RunEvent, type RunInput, type T
 import { acpCommand, acpEnv, type AcpSpec } from './agentKinds.js'
 import { gitIdentityEnv } from './git.js'
 import { ensureCodexAcp } from './codexAcp.js'
-import { stopChild } from './childStop.js'
+import { stopChildSurely } from './childStop.js'
 import { eachLine } from '../codexbox/lines.mjs'
 import { codexAppGuideConfig, codexBin } from './codexCli.js'
 import type { Unboxed } from '@rw/core/contract/agentChats'
@@ -32,8 +32,14 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
 
 // ---------- JSON-RPC 한 줄씩 ----------
 
+/** 세션을 여는 요청(initialize · session/new …)에 답이 없는 채 에이전트가 이만큼 아무 말도 없으면 멈춘 것으로 본다. 오래 도는 session/prompt에는 두지 않는다 */
+const QUIET_MS = 120_000
+export class AcpQuiet extends Error {}
+
 export class AcpConnection {
   private seq = 1
+  /** 마지막으로 에이전트의 말을 받은 때 */
+  private heard = 0
   private readonly waiting = new Map<number, { ok(v: unknown): void; fail(e: Error): void }>()
   private err = ''
   private gone?: Error
@@ -46,6 +52,8 @@ export class AcpConnection {
     eachLine(proc.stdout!, (line) => this.line(line))
     proc.stderr?.on('data', (d: Buffer) => { this.err = (this.err + d.toString()).slice(-2000) })
     proc.on('error', (e) => this.end(e))
+    // 끄는 중인 에이전트에게 답을 쓰면 EPIPE가 난다: 듣는 곳이 없으면 서버가 죽는다. 끝난 까닭은 exit가 알린다
+    proc.stdin?.on('error', () => undefined)
     // 비정상 종료 알림(agentCrash.ts)에 코드와 stderr 마지막 줄을 함께 싣는다
     proc.on('exit', (code, signal) => { const err = this.err.trim().split('\n').slice(-5).join('\n'); this.end(new Error(`${t(`에이전트가 끝났습니다 (${code ?? signal})`, `The agent exited (${code ?? signal})`)}${err ? `. stderr: ${err}` : ''}`)) })
   }
@@ -61,6 +69,7 @@ export class AcpConnection {
   }
 
   private line(line: string): void {
+    this.heard = Date.now()
     let m: unknown
     try { m = JSON.parse(line) } catch { return }
     if (!isRec(m)) return
@@ -82,13 +91,25 @@ export class AcpConnection {
     else w.ok(m.result)
   }
 
-  request(method: string, params: Json): Promise<unknown> {
+  /** quietMs = 이만큼 아무 말도 없으면 AcpQuiet로 실패한다 (없으면 끝까지 기다린다) */
+  request(method: string, params: Json, quietMs?: number): Promise<unknown> {
     if (this.gone) return Promise.reject(this.gone)
     const id = this.seq++
+    let timer: NodeJS.Timeout | undefined
     return new Promise((ok, fail) => {
+      const from = Date.now()
+      const watch = (ms: number, limit: number) => {
+        timer = setTimeout(() => {
+          const left = limit - (Date.now() - Math.max(from, this.heard))
+          if (left > 0) { watch(left, limit); return }
+          this.waiting.delete(id)
+          fail(new AcpQuiet(t(`${Math.round(limit / 1000)}초 안에 답하지 않았습니다`, `No answer within ${Math.round(limit / 1000)} s`)))
+        }, ms)
+      }
+      if (quietMs) watch(quietMs, quietMs)
       this.waiting.set(id, { ok, fail })
       this.write({ id, method, params })
-    })
+    }).finally(() => clearTimeout(timer))
   }
 
   notify(method: string, params: Json): void { this.write({ method, params }) }
@@ -228,12 +249,12 @@ function modelLister(spec: AcpSpec, configDir?: string): () => Promise<ModelChoi
     const p = (async () => {
       await ready(spec, configDir)
       const proc = launch(spec, cwd, undefined, configDir)
-      const timer = setTimeout(() => stopChild(proc), 20_000)
+      const timer = setTimeout(() => stopChildSurely(proc), 20_000)
       try {
         const conn = new AcpConnection(proc, () => undefined, async () => { throw new Error('not supported') })
         await conn.request('initialize', INIT)
         return modelsOf(await conn.request('session/new', { cwd, mcpServers: [] }))
-      } finally { clearTimeout(timer); stopChild(proc) }
+      } finally { clearTimeout(timer); stopChildSurely(proc) }
     })()
     got = { at: Date.now(), list: p }
     p.catch(() => { got = undefined })
@@ -263,11 +284,12 @@ export async function acpProbe(spec: AcpSpec, configDir?: string, timeoutMs = 20
     return { state: 'ok' }
   } catch (e) {
     return { state: 'error', error: (e instanceof Error ? e.message : String(e)).slice(0, 300) }
-  } finally { if (timer) clearTimeout(timer); if (proc) stopChild(proc) }
+  } finally { if (timer) clearTimeout(timer); if (proc) stopChildSurely(proc) }
 }
 
 /** configDir: 설치 파일로 깐 앱의 Codex가 앱이 받은 codex를 찾는 곳 (agentKinds.ts의 acpCommand) */
-export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string): AgentRunner {
+export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, limits: { quietMs?: number; killMs?: number } = {}): AgentRunner {
+  const quietMs = limits.quietMs ?? QUIET_MS
   return Object.assign(async function* run(input: RunInput): AsyncIterable<RunEvent> {
     await ready(spec, configDir)
     // Codex: 환경의 범위로 격리한다 (명세 138, codexBox.ts). 앱이 고정한 연결부일 때만. 확인하지 못하면 전의 길로 열고 격리되었다고 알리지 않는다
@@ -278,7 +300,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
     if (box) {
       input.onSandbox?.(true, true, box.wall)
       let opened = false
-      try { for await (const e of open(input, box)) { opened ||= e.type === 'session'; yield e } return } catch (e) { if (opened || input.signal.aborted) throw e; why = unboxedWhy(acpError(e)) ?? 'check' }
+      try { for await (const e of open(input, box)) { opened ||= e.type === 'session'; yield e } return } catch (e) { if (opened || input.signal.aborted || e instanceof AcpQuiet) throw e; why = unboxedWhy(acpError(e)) ?? 'check' }
       // 대화가 열리지 않았다(묶음이 걸리지 않음 등). 지시는 아직 보내지 않았다: 격리가 없다고 알리고 전의 길로 한 번 다시 연다. 묻는 정도는 격리 없는 대화와 같다
       input.onSandbox?.(false, false)
     }
@@ -288,7 +310,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
   async function* open(input: RunInput, box?: CodexBox, why?: Unboxed): AsyncIterable<RunEvent> {
     const out = new Inbox<RunEvent>()
     const proc = launch(spec, input.cwd, input.env, configDir, !!input.appChat, box)
-    const kill = () => stopChild(proc)
+    const kill = () => stopChildSurely(proc, limits.killMs)
     input.signal.addEventListener('abort', kill, { once: true })
     // 종류 표시가 없는 물음(토론방의 자리 · 검토자)은 글로만 답한다: 앱 도구를 붙이지 않는다 (12/5)
     const server = !input.appChat && !input.central && !input.chat ? undefined : mcp({ ...(input.appChat && { appChat: input.appChat }), ...(input.central && { central: true }), ...(input.chat && { chat: input.chat }), gate: input.canUseTool })
@@ -350,9 +372,11 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
       throw new Error(`Method not supported: ${method}`)
     }
     const conn = new AcpConnection(proc, onNotify, onRequest)
+    /** 실패해도 이어 가는 요청: 거절은 넘기고, 답이 없으면 멈춘다 (읽기 전용으로 바꾸는 요청을 건너뛴 채 지시를 보내지 않게) */
+    const optional = (e: unknown) => { if (e instanceof AcpQuiet) throw e }
     let failure: Error | undefined
     const work = (async () => {
-      const init = rec(await conn.request('initialize', INIT))
+      const init = rec(await conn.request('initialize', INIT, quietMs))
       const caps = rec(init.agentCapabilities)
       const images = rec(caps.promptCapabilities).image === true
       const mcpServers = server && rec(caps.mcpCapabilities).http === true ? [{ type: 'http', name: MCP_NAME, url: server.url, headers: [] }] : []
@@ -360,11 +384,11 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
       let opened: unknown
       if (input.sessionId && caps.loadSession === true) {
         loading = true
-        try { opened = await conn.request('session/load', { sessionId: input.sessionId, cwd: input.cwd, mcpServers }); sessionId = input.sessionId } catch (e) { if (box && unboxedWhy(acpError(e))) throw e /* 그 밖에는 새 세션으로 */ } finally { loading = false }
+        try { opened = await conn.request('session/load', { sessionId: input.sessionId, cwd: input.cwd, mcpServers }, quietMs); sessionId = input.sessionId } catch (e) { if (e instanceof AcpQuiet || (box && unboxedWhy(acpError(e)))) throw e /* 그 밖에는 새 세션으로 */ } finally { loading = false }
       }
       const fresh = !sessionId
       if (fresh) {
-        opened = await conn.request('session/new', { cwd: input.cwd, mcpServers })
+        opened = await conn.request('session/new', { cwd: input.cwd, mcpServers }, quietMs)
         sessionId = str(rec(opened).sessionId)
         if (!sessionId) throw new Error(t('에이전트가 세션을 열지 못했습니다', 'The agent did not open a session'))
       }
@@ -373,8 +397,8 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string):
       let changed = fresh || (box?.brief ?? '') === (input.lastBox ?? '') ? undefined : box ? `[From the app, not the user] ${box.brief}` : UNBOXED_NOW
       const modes = list(rec(rec(opened).modes).availableModes).map((m) => str(rec(m).id))
       const want = spec.modeFor({ app: !!input.appChat, write: input.write }).find((m) => modes.includes(m))
-      if (want) await conn.request('session/set_mode', { sessionId, modeId: want }).catch(() => undefined)
-      if (input.model !== 'default') await conn.request('session/set_model', { sessionId, modelId: input.model }).catch(() => undefined)
+      if (want) await conn.request('session/set_mode', { sessionId, modeId: want }, quietMs).catch(optional)
+      if (input.model !== 'default') await conn.request('session/set_model', { sessionId, modelId: input.model }, quietMs).catch(optional)
       let stopping = false
       input.control?.({ interrupt: async () => { stopping = true; conn.notify('session/cancel', { sessionId }); return true } })
       // 새 세션이면 첫 지시 앞에 안내를 붙인다 (Claude는 시스템 프롬프트에 붙이는 것)
