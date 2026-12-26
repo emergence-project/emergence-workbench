@@ -35,7 +35,7 @@ code:
 - 쓰지 않을 시안은 에이전트에게 빼 달라고 하면 그 항목의 답에서 뺍니다(11/24). 원문 · 사용자의 답 · 코멘트와 전후 그림은 그대로입니다.
 - 승인 · 진행 · 재처리는 뜻이 다릅니다(11/9 · 11/10). 재처리는 기록에 반려로 남습니다.
   - 승인은 지금 결과로 끝내는 것이라 결과를 알린 답(수정 완료 · 답변 · 거절 · 나중에)에만 있고, 에이전트가 더 할 일은 없습니다.
-    - 일부 반영은 승인할 수 없습니다(12/23). 완료 조건 가운데 PR에서 통과했거나 앱에서 확인한 표시가 없는 줄이 남은 반영입니다. 상태에 「일부 반영 PR 7/9」(단계 줄에는 「일부 반영 · PR 통과 7/9」)처럼 PR에서 통과한 수가 붙고(12/25: 이 수는 ✓ 수가 아닙니다. ✓는 고침이 지금 앱에 들어 있어야 붙습니다), 날짜가 지나도 완료가 되지 않습니다. 「이대로 진행」을 누르면 에이전트가 남은 조건을 마저 하고, 필요 없는 조건은 보고서 수정에서 뺍니다. 조건이 모두 통과하면 「반영 확인」입니다. 그 전에 이미 승인한 항목은 완료 그대로입니다.
+    - 일부 반영은 항목 전체를 승인할 수 없습니다(12/23). 완료 조건 가운데 PR에서 통과했거나 앱에서 확인한 표시가 없는 줄이 남은 반영입니다. 상태에 「일부 반영 PR 7/9」(단계 줄에는 「일부 반영 · PR 통과 7/9」)처럼 PR에서 통과한 수가 붙고(12/25: 이 수는 ✓ 수가 아닙니다. ✓는 고침이 지금 앱에 들어 있어야 붙습니다), 날짜가 지나도 완료가 되지 않습니다. 「이대로 진행」을 누르면 에이전트가 남은 조건을 마저 하고, 필요 없는 조건은 보고서 수정에서 뺍니다. 「통과한 n개 승인」은 통과한 조건만 승인합니다(12/26). 기다리던 PR은 합쳐지고, 승인한 조건에는 ✓가, 나머지에는 「남음」이 붙어 항목이 열린 채로 남습니다. 조건이 모두 통과하면 「반영 확인」입니다. 그 전에 이미 승인한 항목은 완료 그대로입니다.
   - 진행은 에이전트에게 일을 시키는 것입니다. 결정을 물은 답(확인 필요 · 의견에 동의)에서는 물은 대로 만들라는 뜻이고, 결과 답에서는 결과는 맞으니 이 방향으로 더 하라는 뜻입니다. 함께 적은 글(주의점 · 범위 · 고를 안)은 그대로 따르는 지시가 되고, 끝나면 답이 「수정 완료」로 바뀝니다.
   - 재처리는 결과가 틀렸으니 다시 하라는 뜻이라 재처리 횟수로 셉니다. 진행은 세지 않습니다.
 ### 목적
@@ -71,9 +71,6 @@ code:
   - 출처: #661
 - **에이전트가 쓰지 않을 시안을 피드백 답에서 뺄 수 있다.** (2026-11-24)
   - 출처: #679
-- **처리 글의 주소를 어디서나 눌러 연다.** (2026-11-30)
-  - 까닭: 고친 이력과 크게 본 창 옆 대화에서는 눌리지 않았다.
-  - 출처: #882
 - **크게 본 창의 위 줄을 그림 쪽과 대화 쪽으로 나누고 경계선을 둔다. 판단 단추는 그림 쪽에 둔다.** (2026-12-23)
   - 까닭: 판단하는 것은 그림이고, 두 칸의 경계가 보이지 않았다.
   - 다시 볼 때: 크게 본 창의 위 줄에 단추가 더 들어올 때.
@@ -82,6 +79,10 @@ code:
   - 까닭: 조건이 남은 항목도 「반영 확인」으로 보여, 남은 일을 둔 채 닫을 수 있었다.
   - 다시 볼 때: 필요 없는 조건 때문에 닫지 못하는 항목이 쌓일 때.
   - 출처: 사용자 결정(12/23 「완료 조건이 다 체크되지 않았다면 피드백은 완료된 것이 아닌 것으로 하자」)
+- **일부 반영에서는 통과한 조건만 승인할 수 있고, 남은 조건은 그 피드백에 남는다.** (2026-12-26)
+  - 까닭: 된 부분까지 승인할 수 없어 PR이 합쳐지지 못했다.
+  - 다시 볼 때: 남은 조건을 잊은 채 오래 열려 있는 항목이 쌓일 때.
+  - 출처: 사용자 결정(12/26 「추천대로 진행」)
 
 <!-- en -->
 - Feedback is handled by the kind the user picked when they left it (fix, question, suggestion). Agents do not change the kind.
@@ -96,7 +97,7 @@ code:
 - Mockups the user will not use are taken off that item's answers when they ask the agent (11/24). The original text, the user's answers, comments and the before/after pictures stay.
 - Approve, Proceed and Revise mean different things (11/9, 11/10).
   - Approve closes the item with the current result, so it appears only on answers that report a result (Fixed, Answered, Declined, Later) and leaves the agent nothing more to do.
-    - Partly done cannot be approved (12/23). It is a fix that still has a done-when line neither passed in the pull request nor checked in the app. Its state shows how many passed in the pull request, like "Partly done PR 7/9" ("Partly done · Passed in PR 7/9" on the stage line) (12/25: this is not the number of ✓; a ✓ needs the fix to be in the running app), and it does not become done as days pass. "Go ahead" has the agent finish the rest, and Edit report removes a condition the user does not need. When every condition passes it is "Check result". Items approved before this stay done.
+    - A partly done item cannot be approved as a whole (12/23). It is a fix that still has a done-when line neither passed in the pull request nor checked in the app. Its state shows how many passed in the pull request, like "Partly done PR 7/9" ("Partly done · Passed in PR 7/9" on the stage line) (12/25: this is not the number of ✓; a ✓ needs the fix to be in the running app), and it does not become done as days pass. "Go ahead" has the agent finish the rest, and Edit report removes a condition the user does not need. "Approve n passed" approves only the conditions that passed (12/26). The waiting pull request is merged, approved conditions get a ✓, the rest say "Left", and the item stays open. When every condition passes it is "Check result". Items approved before this stay done.
   - Proceed gives the agent work. On an answer that asks the user to decide (Needs your call, Agreed) it means build it as asked; on a result answer it means the result is right, go further in this direction. Any text the user adds (cautions, scope, which option) is followed as an instruction, and the answer becomes "Fixed" when done.
   - Revise means the result is wrong, do it again, and counts as a revision. Proceed does not.
 ### Purpose
@@ -132,9 +133,6 @@ code:
   - Source: #661
 - **Mockups the agent will not use can be taken off feedback answers.** (2026-11-24)
   - Source: #679
-- **Addresses in handling text open when clicked, everywhere.** (2026-11-30)
-  - Why: they were not clickable in the fix history or beside a large picture.
-  - Source: #882
 - **The top row of the large view splits into a picture side and a conversation side with border lines, and the decision button is on the picture side.** (2026-12-23)
   - Why: what the user decides on is the picture, and the edge between the two parts did not show.
   - Revisit when: more buttons come into the top row of the large view.
@@ -143,3 +141,7 @@ code:
   - Why: items with conditions left also showed as "Check result", so they could be closed with work left.
   - Revisit when: items pile up that cannot be closed because of conditions no one needs.
   - Source: the user's decision (12/23)
+- **On a partly done item the user can approve only the conditions that passed, and the rest stay on that feedback.** (2026-12-26)
+  - Why: the finished part could not be approved either, so its pull request could not be merged.
+  - Revisit when: items with forgotten conditions stay open and pile up.
+  - Source: the user's decision (12/26)

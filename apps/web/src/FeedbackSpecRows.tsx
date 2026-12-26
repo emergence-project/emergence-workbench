@@ -1,10 +1,11 @@
 // 보고서를 작업 명세로 (12/2 PR1b, 시안 feedback-redesign 3절): 완료 조건 · 범위 · 정한 것 · 작업 정보 줄, 고치기, 새 판 알림, 옛 양식. FeedbackReport.tsx가 길어 나눴다 (순수 계산은 feedbackSpec.ts)
-import { centralConfirmation, doneLineChecked, doneLineMark, feedbackRests } from '@rw/core'
+import { centralConfirmation, doneLineChecked, doneLineMark, feedbackRests, lineApproved, partlyDone } from '@rw/core'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { FeedbackItem } from './api'
 import type { ChatRow } from './api/agentChats'
 import { confirmName, sayName, whenOf } from './FeedbackConversation'
 import { SinceReport } from './FeedbackSince'
+import { approvePartName } from './feedbackRowState'
 import { type EditField, type ReportDraft, type ReportView } from './feedbackSpec'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -51,8 +52,8 @@ export const Clash = () => <span className="error-text fbp-clash" data-ui="고�
 function decisions(e: FeedbackItem): { at: string; text: string }[] {
   const all = e.review ? [...(e.review.history ?? []), e.review] : []
   const confirm = centralConfirmation(e)
-  return all.filter((v) => v.verdict === '진행' || v.verdict === '논의' || v.verdict === '중단')
-    .map((v) => ({ at: v.at, text: `${v === confirm ? confirmName() : sayName(v.verdict)}${v.note ? ` ${t(`「${v.note.split('\n')[0]}」`, `"${v.note.split('\n')[0]}"`)}` : ''}` }))
+  return all.filter((v) => v.approved || v.verdict === '진행' || v.verdict === '논의' || v.verdict === '중단')
+    .map((v) => ({ at: v.at, text: `${v === confirm ? confirmName() : v.approved ? approvePartName(v.approved.length) : sayName(v.verdict)}${v.note ? ` ${t(`「${v.note.split('\n')[0]}」`, `"${v.note.split('\n')[0]}"`)}` : ''}` }))
 }
 
 /** 완료 조건 · 범위 · 정한 것 줄 (보는 때와 고치는 때가 같은 표) */
@@ -66,7 +67,7 @@ export function SpecRows({ e, view, draft, setDraft, conflicts }: { e: FeedbackI
     setFocus(-1)
   }, [focus])
   const said = decisions(e)
-  const approved = e.review?.verdict === '승인'
+  const part = !!partlyDone(e)
   const ed = draft
   const setDone = (done: string[], at = -1) => { if (ed) { setDraft({ ...ed, done }); setFocus(at) } }
   return <>
@@ -86,13 +87,15 @@ export function SpecRows({ e, view, draft, setDraft, conflicts }: { e: FeedbackI
             : view.done.map((d, i) => {
               // ✓ (12/13 피드백 14:03 「수행한 작업이면 체크가 되어 있어야」): 앱에서 확인함, 사용자가 승인함, PR 시험을 통과한 고침이 지금 앱에 들어 있음 셋 중 하나.
               // 일부 반영의 수 · 단계 줄과 같은 규칙 (core doneLineMark, 12/25)
-              const mark = doneLineMark(d, { approved, inApp: e.inApp })
+              const mark = doneLineMark(d, { approved: lineApproved(e, d.text), inApp: e.inApp })
               const ok = doneLineChecked(mark) ? mark as 'app' | 'approved' | 'shipped' : undefined
               const why = { app: t('앱에서 확인함', 'Checked in the app'), approved: t('승인함', 'Approved'), shipped: t('PR 시험을 통과했고 지금 앱에 들어 있음', 'Passed in the pull request and is in the app now') }
               return <li key={i} className={`fbp-done-line${ok ? ' ok' : ''}`}>
                 <span className="fbp-done-box" aria-label={ok ? why[ok] : t('아직', 'Not yet')}>{ok ? '✓' : '☐'}</span>
                 <span className="fbp-done-text"><LinkText text={d.text} /></span>
                 {d.app ? <span className="fbp-done-at" title={t('지금 앱에 들어가 앱에서 확인한 시각', 'When it was checked in the app that contains the fix')}>{whenOf(d.app)}</span>
+                  : part && mark === 'approved' ? <span className="fbp-done-pr" title={t('이 조건은 승인했습니다', 'You approved this condition')}>{why.approved}</span>
+                  : part && mark === 'none' ? <span className="fbp-done-pr" title={t('아직 하지 않은 조건입니다', 'This condition is not done yet')}>{t('남음', 'Left')}</span>
                   : d.pr && <span className="fbp-done-pr" title={ok === 'shipped' ? why.shipped : t('PR의 시험에서 통과했습니다. 변경사항이 앱에 들어가면 ✓가 붙습니다', 'Passed in the pull request. It gets a ✓ once the fix is in the app')}>{t('PR에서 통과', 'Passed in PR')}</span>}
               </li>
             })}
