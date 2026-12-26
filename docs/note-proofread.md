@@ -15,6 +15,7 @@ A request about one sentence or one paragraph comes as a record the user left at
 - If the user gave a scope (a section, a paragraph, "only the introduction"), look only at that.
 - Without one, look at the whole document.
 - If the user says "only what changed", look only at the paragraphs changed since the last push: in that repository, `git diff @{upstream} -- <file>` (`git diff HEAD -- <file>` when there is no upstream). A concept note's file is `concepts/<id>.md` in the library folder. If the folder is not a git repository, or nothing changed, say so and ask whether to do the whole document.
+- If the user says "sources only" (or "check that the citations match the papers"), do only item 3 of section 3 (claims without a source) and the source check in section 5. Do not look at wording, logic or terms.
 - Outside the scope, only read (to find contradictions). Do not change it.
 
 ## 3. What to look for
@@ -43,7 +44,43 @@ A request about one sentence or one paragraph comes as a record the user left at
 
 Write reasons and records in the language of the note.
 
-## 5. What not to do
+## 5. Source check
+
+Do this only when the user said "sources only". Compare each cited sentence with the paper itself.
+
+**Which sentences.** Only sentences that cite a paper for a fact, a number or someone else's result. A citation without a claim, such as "see [@key] for details", does not count. Go in the order of the text, at most twenty citations at a time, and put the rest in the report. A sentence that cites two papers counts as two.
+
+**For each citation.**
+
+1. Say in one line what the sentence takes from the paper (what, how much, under which condition).
+2. Read that place in the paper with `read_paper_text`. When the citation has a page, start there; otherwise pass `find` with a term or number that should be there to get the page. When `find` finds nothing, that does not mean the paper does not say it: read on in the text.
+3. Compare numbers, signs, units, conditions and the strength of the claim. Do not stop at a line of the abstract or introduction; read the place where the paper gives the result.
+4. When the library folder has a literature note (`papers/<key>.md` or `.tex`), open the file and compare it with the same place too. If you cannot open the folder, say so in the report.
+
+**Put it in one of three groups.**
+
+- **Agrees.** The paper supports the sentence as written. When the citation has no page, send an edit that adds the page with `edit_note` or `edit_concept`. When the page is wrong, send an edit that corrects it. Put the paper's phrase and page in `reason`. Do not mark it `small`: the user looks at the page and takes it.
+- **Differs.** The paper says something else, or the sentence is stronger or wider than the paper. Do not edit; leave a question on that sentence with `add_record` (as in section 4). In `text`, give the page of the paper, the quoted phrase and what differs. Quote only a phrase that `find` found. When it is not found, try a shorter unbroken phrase; if that fails too, give only the page and the difference, without a quotation.
+- **Could not check.** There is no PDF, no text could be taken from it, the content is only in an equation, figure or table that cannot be read as text, or you read to the end and did not find the place. Give the reason in the report. Never say that a sentence agrees from the abstract or from memory alone.
+
+When one paragraph has a citation that agrees and one that differs, add the page only to the one that agrees, and leave only a question on the other.
+
+"Agrees" is what you, the agent, saw. Do not write that the user checked it. Do not look for or download new papers.
+
+**How the link is written.** The link from a sentence to its source is the citation or source link in the text itself. Do not make a separate file.
+
+| | Markdown note | LaTeX |
+|---|---|---|
+| Paper | `[@key, p. 3]` | `\cite[p.~3]{key}` |
+| Our result | the source link of an approved claim, `[task title · C-05](../tasks/<task id>.md#claim=C-05&mark=…)` | the same link as one `%` comment line above the sentence |
+
+- The page is the number printed on that page of the paper. When no number is printed, count from the first page of the PDF (this is the page `read_paper_text` gives). In questions and in `reason`, give both when they differ: "p. 137 (PDF page 5)".
+- For a citation of several papers, `[@a; @b]`, the app carries only the page of the last paper into the PDF. When you add pages, split it: `[@a, p. 3] [@b, p. 5]`.
+- Copy source links that exist. Never invent a `mark`.
+
+**LaTeX manuscripts.** The app cannot attach questions or suggestions to a manuscript. Do not edit it. In the report, give the line number, the citation key, which of the three groups, the page of the paper, the phrase, and the difference or the `\cite[p.~3]{key}` to add.
+
+## 6. What not to do
 
 - **Edits that change the meaning.** If the strength, range or conclusion of a claim would change, do not edit; ask.
 - **Changing what an equation says.** Do not change expressions, signs, indices or numbers even when they look wrong; ask. Fix only a wrong sign, index or unit that another equation or definition in the same note confirms, with `small` as above.
@@ -51,12 +88,13 @@ Write reasons and records in the language of the note.
 - **Overwriting files.** Do not change note files with file-writing tools or shell commands (`sed -i` and the like). Do not edit record files directly either.
 - Rewriting the style wholesale, adding new content, reordering sections, or sending again a suggestion the user already discarded.
 
-## 6. End
+## 7. End
 
 Close your last message with a section headed "## 보고" ("## Report" when you write to the user in English):
 
 - Suggestions: n places changed (m of them kept as suggestions because the user wrote the paragraph)
 - Questions: k (one line each on what it is about)
+- Sources (when you did the source check): of n citations, a agree, b differ, c could not be checked. One line on the reason for each that could not be checked. Where a literature note differs from the paper. When citations are left after twenty, how many and from where
 - Not looked at: outside the scope, checked notes left unchanged, anything you could not read (none if nothing)
 
 If this conversation already requires a report format, put these counts inside that format.
