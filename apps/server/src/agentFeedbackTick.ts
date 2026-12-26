@@ -19,7 +19,7 @@ import { unconfirmedAnswerError, withVerdict } from './feedbackGate.js'
 import { feedbackVerdictError } from './feedbackVerdict.js'
 import { claimedElsewhere, readClaims, releaseClaims, writeClaim } from './feedbackClaims.js'
 import { checkWait } from './feedbackWaits.js'
-import { keepMerged, ownPrs, resultPr } from './feedbackResultPr.js'
+import { keepMerged, resultPr } from './feedbackResultPr.js'
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -382,9 +382,8 @@ export class FeedbackChats extends FeedbackWaitChats {
 
   /** 완료 조건의 app(✓) 앞에: 이 대화의 PR이 지금 처리의 결과(commit "#n")이고 합친 커밋이 지금 도는 앱에 들어 있는가. 아니면 까닭과 함께 던진다 */
   private async appHasPr(c: Stored, commit: string | undefined): Promise<true> {
-    // 지금 PR만이 아니라 앞서 합친 PR도 이 대화의 PR이다 (12/27): 뒤에 다른 PR을 열어도 처리한 PR에 ✓를 단다
-    const r = ownPrs(c).find((p) => commit === `#${p.number}`), pr = r?.number
-    if (!r) throw new WorkbenchError(409, t(`지금 처리의 결과(${commit ?? '없음'})가 이 대화의 PR이 아니라 app(✓)을 받지 않습니다`, `The result of this handling (${commit ?? 'none'}) is not this conversation's PR, so app (✓) is not taken`))
+    const r = resultPr(c), pr = r?.number
+    if (!pr || commit !== `#${pr}`) throw new WorkbenchError(409, t(`지금 처리의 결과(${commit ?? '없음'})가 이 대화의 PR이 아니라 app(✓)을 받지 않습니다`, `The result of this handling (${commit ?? 'none'}) is not this conversation's PR, so app (✓) is not taken`))
     if (!r.merged) throw new WorkbenchError(409, t(`PR #${pr}이 아직 합쳐지지 않아 app(✓)을 받지 않습니다`, `PR #${pr} is not merged yet, so app (✓) is not taken`))
     const v = this.deps.inApp ? await this.deps.inApp(r.merged) : undefined
     if (v === true) return true

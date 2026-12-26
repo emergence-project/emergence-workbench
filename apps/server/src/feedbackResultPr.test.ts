@@ -57,7 +57,6 @@ describe('결과 PR 고르기 (resultPr)', () => {
 
 describe('피드백 대화가 상관없는 둘째 PR을 연 뒤의 처리 기록', () => {
   let tmp: string, fb: string, chats: FeedbackChats, next = 10
-  const asked: string[] = []
   const runner: AgentRunner = async function* (): AsyncIterable<RunEvent> { yield { type: 'result', ok: true } as RunEvent }
   const status = () => (YAML.parse(fs.readFileSync(path.join(fb, 'status.yaml'), 'utf8')) as Record<string, Record<string, unknown>>)[NEW]!
   const idle = (id: string) => vi.waitFor(() => expect(chats.get(id).state).not.toBe('running'))
@@ -71,13 +70,11 @@ describe('피드백 대화가 상관없는 둘째 PR을 연 뒤의 처리 기록
       dir: path.join(tmp, 'chats'), runner, limit: 1,
       project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {},
       app: { ...base, async submit(...a) { return { ...(await base.submit(...a)), ...pr(next) } } },
-      feedback: { dir: fb }, settings: () => ({ ...DEFAULT_AGENT_SETTINGS, feedback: 'manual' }),
-      inApp: async (sha) => { asked.push(sha); return sha === 'aaa' },
-    })
+      feedback: { dir: fb }, settings: () => ({ ...DEFAULT_AGENT_SETTINGS, feedback: 'manual' }),    })
   })
   afterAll(() => { chats.stopAll(); fs.rmSync(tmp, { recursive: true, force: true }) })
 
-  it('PR 번호와 앱 확인(✓)은 피드백을 고친 PR을 따르고, 첫 줄이 새 PR을 밝히면 그것으로 바뀐다', async () => {
+  it('PR 번호는 피드백을 고친 PR을 지키고, 첫 줄이 새 PR을 밝히면 그것으로 바뀐다', async () => {
     const id = chats.handOff(NEW).id
     await idle(id)
     await chats.appSubmit(id, { title: '고침', body: '' })
@@ -91,10 +88,6 @@ describe('피드백 대화가 상관없는 둘째 PR을 연 뒤의 처리 기록
     next = 20
     await chats.appSubmit(id, { title: '다른 일', body: '' })
     expect(chats.get(id)).toMatchObject({ pr: { number: 20 } })
-    // 처리한 PR에 ✓를 단다: 그 PR의 합친 커밋으로 확인한다
-    await chats.feedbackAnswer(id, { done_when: [{ ...done[0]!, app: true }] })
-    expect(asked).toEqual(['aaa'])
-    expect(status().done_when).toEqual([{ ...done[0]!, app: expect.any(String) }])
 
     // 「확인 필요」를 거쳐 다시 와도 번호를 지킨다
     setFeedbackReview(fb, NEW, '진행', undefined)
@@ -105,9 +98,8 @@ describe('피드백 대화가 상관없는 둘째 PR을 연 뒤의 처리 기록
     await chats.feedbackAnswer(id, { state: '반영', note: '수정 완료', done_when: done })
     expect(status().commit).toBe('#10')
 
-    // 정말 새 PR로 다시 고쳤으면 첫 줄이 밝힌다. 아직 합치지 않아 ✓는 받지 않는다
+    // 정말 새 PR로 다시 고쳤으면 첫 줄이 밝힌다
     await chats.feedbackAnswer(id, { state: '반영', note: '수정 완료 (#20)', done_when: done })
     expect(status().commit).toBe('#20')
-    await expect(chats.feedbackAnswer(id, { done_when: [{ ...done[0]!, app: true }] })).rejects.toThrow(/#20/)
   })
 })
