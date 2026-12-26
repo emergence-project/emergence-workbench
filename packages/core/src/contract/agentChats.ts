@@ -142,7 +142,7 @@ export const AppSubmitBody = z.object({ title: z.string().trim().min(1).max(120)
 /** notes = 올리기 전 검사가 막지 않고 알린 것 (예: 소개 검사가 짚은 소개 절, 11/27), kept = 이미 있던 PR에 올렸지만 제목과 설명은 바꾸지 못한 까닭 (12/25) */
 export const AppSubmitted = z.object({ number: z.number(), url: z.string(), created: z.boolean(), notes: z.array(z.string()).optional(), kept: z.string().optional() }).strict()
 /** app_sync: 브랜치가 갈라져 나온 main의 커밋, 꾸러미를 새로 깔았는지, 꾸러미 목록이 main과 다른 파일, main을 병합한 결과와 그 파일 (12/26, 서버의 appSyncMerge.ts) */
-export const AppSynced = z.object({ base: z.string(), installed: z.boolean(), changed: z.array(z.string()), merge: z.object({ state: z.enum(['merged', 'already', 'conflict', 'dirty', 'guarded', 'manual']), files: z.array(z.string()) }).strict() }).strict()
+export const AppSynced = z.object({ base: z.string(), installed: z.boolean(), changed: z.array(z.string()), merge: z.object({ state: z.enum(['merged', 'already', 'conflict', 'dirty', 'guarded', 'manual']), files: z.array(z.string()), links: z.array(z.string()).optional() }).strict() }).strict()
 /** 그 PR의 CI: done = 모두 끝남, ok = 모두 통과, log = 실패한 줄과 기록 끝부분, conflict = main과 부딪혀 시험 CI가 시작하지 않음 (12/25) */
 export const AppChecks = z.object({
   pr: z.number().optional(),

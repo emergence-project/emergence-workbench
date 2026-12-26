@@ -17,14 +17,16 @@ import { readIn, removeIn, writeIn } from './gitBox.js'
 /**
  * - merged: 병합해 커밋했다 · already: 이미 main을 품고 있다
  * - conflict: files가 충돌했다. 에이전트가 풀고 커밋한다
- * - dirty: 커밋하지 않은 고침이 있어 병합하지 않았다 · guarded: 보호하는 파일(files)이 main과 다르게 합쳐져 병합하지 않았다 · manual: 옛 worktree라 병합하지 않는다
+ * - dirty: 커밋하지 않은 고침이 있어 병합하지 않았다 · manual: 옛 worktree라 병합하지 않는다
+ * - guarded: 보호하는 파일이 main과 다르게 합쳐지거나(files) 링크 · 하위 저장소라(links) 병합하지 않았다
  */
-export interface Merged { state: 'merged' | 'already' | 'conflict' | 'dirty' | 'guarded' | 'manual'; files: string[] }
+export interface Merged { state: 'merged' | 'already' | 'conflict' | 'dirty' | 'guarded' | 'manual'; files: string[]; links?: string[] }
 
 /** 격리 안의 셸이 쓰지 못하는 자리 (agentSandbox.ts와 Claude Code가 스스로 막는 곳). 넓게 잡아도 main의 글은 그대로 들어온다. 맥의 파일 이름은 대소문자를 가리지 않는다 */
 const GUARDED = /^(?:\.claude|\.agents\/skills|\.codex|\.gemini|\.vscode|\.idea)(?:\/|$)|(?:^|\/)(?:\.mcp\.json|\.gitmodules|\.gitconfig|\.ripgreprc|\.(?:bash|zsh)rc|\.(?:bash_|z)?profile)$/iu
 const MAIN = 'refs/remotes/origin/main', TEMP = 'refs/rw-sync'
-const NONE = '000000', FILE = '100644', LINK = '120000', SUB = '160000'
+const NONE = '000000', RUN = '100755', LINK = '120000', SUB = '160000'
+const modeOf = (m: string): '644' | '755' => (m === RUN ? '755' : '644')
 
 interface Change { path: string; was: string; now: string }
 
@@ -73,15 +75,14 @@ export async function mergeMain(root: string, dir: string): Promise<Merged> {
     await git(root, ['update-ref', made, to])
     const changes = await changesOf(root, head, to), guarded = changes.filter((c) => GUARDED.test(c.path))
     const ours = new Set((await changesOf(root, main, to)).map((c) => c.path))
-    const blocked = [...new Set([
-      ...guarded.filter((c) => ours.has(c.path) || c.was === LINK || (c.now !== FILE && c.now !== NONE)).map((c) => c.path),
-      ...conflicts.filter((f) => GUARDED.test(f)),
-    ])]
-    if (blocked.length) return { state: 'guarded', files: blocked }
+    const links = guarded.filter((c) => c.was === LINK || c.now === LINK || c.now === SUB).map((c) => c.path)
+    const differ = [...new Set([...guarded.map((c) => c.path).filter((f) => ours.has(f)), ...conflicts.filter((f) => GUARDED.test(f))])].filter((f) => !links.includes(f))
+    if (differ.length || links.length) return { state: 'guarded', files: differ, ...(links.length && { links }) }
 
-    const texts = new Map<string, Buffer>()
-    for (const c of guarded) if (c.now !== NONE) texts.set(c.path, await gitBuffer(root, ['cat-file', 'blob', `${main}:${c.path}`]))
-    const before = new Map(guarded.map((c) => [c.path, readIn(dir, c.path)]))
+    // 글과 함께 모드(실행 파일인가)도 그대로 쓰고, 되돌릴 때도 옛 모드로 둔다
+    const texts: { path: string; text: Buffer; mode: '644' | '755' }[] = []
+    for (const c of guarded) if (c.now !== NONE) texts.push({ path: c.path, text: await gitBuffer(root, ['cat-file', 'blob', `${main}:${c.path}`]), mode: modeOf(c.now) })
+    const before = guarded.map((c) => ({ path: c.path, text: readIn(dir, c.path), mode: modeOf(c.was) }))
     await git(dir, ['fetch', '--quiet', '--no-tags', '--no-recurse-submodules', '--no-write-fetch-head', root, `+${made}:${TEMP}`], { timeout: GIT_TIMEOUT.clone })
     // 계산하는 사이 에이전트가 커밋하거나 고쳤으면 덮지 않는다
     if (await git(dir, ['rev-parse', 'HEAD']) !== head || !(await clean(dir))) return { state: 'dirty', files: [] }
@@ -90,7 +91,7 @@ export async function mergeMain(root: string, dir: string): Promise<Merged> {
       await git(dir, ['read-tree', to])
       await removeIn(dir, changes.filter((c) => c.now === NONE && c.was !== SUB).map((c) => c.path))
       await checkout(dir, plain.filter((c) => c.now !== NONE && c.now !== SUB).map((c) => c.path))
-      for (const [f, text] of texts) await writeIn(dir, f, text)
+      for (const f of texts) await writeIn(dir, f.path, f.text, f.mode)
       if (conflicts.length) {
         const zero = '0'.repeat(head.length)
         await git(dir, ['update-index', '-z', '--index-info'], { input: [...conflicts.map((f) => `0 ${zero}\t${f}`), ...stages].map((l) => `${l}\0`).join('') })
@@ -104,7 +105,7 @@ export async function mergeMain(root: string, dir: string): Promise<Merged> {
       await git(dir, ['read-tree', head])
       await removeIn(dir, changes.filter((c) => c.was === NONE && c.now !== SUB).map((c) => c.path))
       await checkout(dir, plain.filter((c) => c.was !== NONE && c.was !== SUB).map((c) => c.path))
-      for (const [f, text] of before) if (text) await writeIn(dir, f, text)
+      for (const f of before) if (f.text) await writeIn(dir, f.path, f.text, f.mode)
       throw e
     }
     // 새로 만든 색인에는 파일 시각이 없다: 다음 git status가 느리지 않게 채운다

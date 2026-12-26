@@ -78,6 +78,21 @@ describe('작업 폴더 (실제 git)', () => {
     expect(fs.readdirSync(path.dirname(dir)).filter((n) => n.startsWith('.install-'))).toEqual([])
   })
 
+  it('충돌로 병합이 열려 있으면 병합하는 main과 견준다: main이 바꾼 꾸러미 파일을 브랜치가 바꿨다고 하지 않는다', async () => {
+    fs.writeFileSync(path.join(dir, 'README.md'), 'mine\n'); fs.writeFileSync(path.join(dir, 'apps/web/package.json'), '{"name":"mine"}\n')
+    g(dir, 'commit', '-qam', 'mine')
+    fs.writeFileSync(path.join(root, 'README.md'), 'theirs\n'); fs.writeFileSync(path.join(root, 'pnpm-lock.yaml'), 'lock: 2\n'); fs.writeFileSync(path.join(root, 'apps/web/package.json'), '{"name":"theirs"}\n')
+    g(root, 'commit', '-qam', 'third'); g(root, 'push', '-q', 'origin', 'HEAD:main')
+    const main = g(root, 'rev-parse', 'HEAD')
+    // 브랜치가 정말 바꾼 것(충돌한 것도)만, 한 번씩
+    expect(await syncClone(root, dir, install)).toEqual({ base: main, installed: true, changed: ['apps/web/package.json'], merge: { state: 'conflict', files: ['README.md', 'apps/web/package.json'] } })
+    // 풀기 전에 다시 불러도 같다
+    expect(await syncClone(root, dir, install)).toEqual({ base: main, installed: false, changed: ['apps/web/package.json'], merge: { state: 'dirty', files: [] } })
+    fs.writeFileSync(path.join(dir, 'README.md'), 'both\n'); fs.writeFileSync(path.join(dir, 'apps/web/package.json'), '{"name":"theirs"}\n')
+    g(dir, 'add', '-A'); g(dir, 'commit', '-q', '--no-edit')
+    expect(await syncClone(root, dir, install)).toEqual({ base: main, installed: false, changed: [], merge: { state: 'already', files: [] } })
+  })
+
   it('에이전트가 고친 꾸러미 목록은 깔지 않고 알리기만 한다. 앱 저장소의 main에 없는 커밋은 거절한다', async () => {
     g(dir, 'fetch', '-q', 'origin', 'main'); g(dir, 'merge', '-q', 'FETCH_HEAD')
     fs.writeFileSync(path.join(dir, 'package.json'), '{"scripts":{"preinstall":"evil"}}\n')

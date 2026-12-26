@@ -103,6 +103,36 @@ describe.each([['격리 없이', false], ['격리에 든 작업 폴더', true]] 
       expect([read(SKILL), g(dir, 'rev-parse', 'HEAD'), g(dir, 'status', '--porcelain'), refs()]).toEqual([evil.join(''), head, '', ''])
     })
 
+    it.skipIf(process.platform === 'win32')('보호하는 실행 파일은 main의 글과 모드 그대로 쓴다. 쓰다가 실패하면 모드도 되돌린다', async () => {
+      const RUN = '.claude/hooks/run.sh', OLD = '.agents/skills/a/old.sh'
+      const mode = (f: string) => fs.statSync(path.join(dir, f)).mode & 0o111
+      const both = (run: number, old: number, text: string) => { put(root, { [RUN]: text, [OLD]: text }); fs.chmodSync(path.join(root, RUN), run); fs.chmodSync(path.join(root, OLD), old); main({}) }
+      commit(dir, { 'mine.txt': 'm\n' })
+      both(0o755, 0o644, 'one\n')
+      expect(await mergeMain(root, dir)).toEqual({ state: 'merged', files: [] })
+      expect([mode(RUN) !== 0, mode(OLD), read(RUN), g(dir, 'status', '--porcelain')]).toEqual([true, 0, 'one\n', ''])
+      // 두 파일의 모드가 서로 바뀐다
+      both(0o644, 0o755, 'two\n')
+      const head = g(dir, 'rev-parse', 'HEAD'), lock = path.join(dir, '.git/refs/heads/claude/app-1.lock')
+      fs.writeFileSync(lock, '')
+      await expect(mergeMain(root, dir)).rejects.toThrow()
+      fs.rmSync(lock)
+      expect([mode(RUN) !== 0, mode(OLD), read(RUN), g(dir, 'rev-parse', 'HEAD'), g(dir, 'status', '--porcelain')]).toEqual([true, 0, 'one\n', head, ''])
+      expect((await mergeMain(root, dir)).state).toBe('merged')
+      expect([mode(RUN), mode(OLD) !== 0, read(RUN), g(dir, 'status', '--porcelain')]).toEqual([0, true, 'two\n', ''])
+    })
+
+    it.skipIf(process.platform === 'win32')('보호하는 자리의 링크는 main과 같아도 쓰지 않고, 링크라서라고 알린다', async () => {
+      fs.symlinkSync('../a.txt', path.join(root, '.claude/link'))
+      main({ [SET]: '{"v":2}\n' })
+      const r = await mergeMain(root, dir)
+      expect(r).toEqual({ state: 'guarded', files: [], links: ['.claude/link'] })
+      expect(mergedText(r)).toContain('.claude/link')
+      expect(mergedText(r)).toContain('link')
+      expect(mergedText(r)).not.toContain('differ from main')
+      expect([read(SET), g(dir, 'status', '--porcelain')]).toEqual(['{"v":1}\n', ''])
+    })
+
     it('작업 폴더의 객체를 바꿔 놓아도 설정에는 앱 저장소의 글을 쓴다', async () => {
       main({ [SET]: '{"v":2}\n' })
       const real = g(root, 'rev-parse', `HEAD:${SET}`)

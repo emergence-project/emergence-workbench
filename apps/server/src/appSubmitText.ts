@@ -5,14 +5,17 @@
 import { AppSubmitted, type AppSynced } from '@rw/core/contract/agentChats'
 
 /** app_sync의 답 가운데 main을 병합한 결과 (12/26) */
-export function mergedText({ state, files }: AppSynced['merge']): string {
+export function mergedText({ state, files, links = [] }: AppSynced['merge']): string {
   const list = files.join(', ')
   switch (state) {
     case 'merged': return 'main is merged into your branch and committed.'
     case 'already': return 'Your branch already contains main.'
     case 'conflict': return `main conflicts with your branch in: ${list}. The merge is open in your folder with conflict markers: resolve these files, run git add -A and git commit --no-edit, then call app_sync again for the packages.`
     case 'dirty': return 'main was NOT merged, because the folder has uncommitted changes or an open merge. Commit them (git add -A, git commit), then call app_sync again.'
-    case 'guarded': return `main was NOT merged and nothing in your folder changed: ${list} differ from main after the merge, and the app writes these protected files only as they are in main. Tell the user which files these are; the user has to merge them.`
+    case 'guarded': return ['main was NOT merged and nothing in your folder changed.',
+      ...(files.length ? [`These protected files differ from main after the merge, and the app writes them only as they are in main: ${list}.`] : []),
+      ...(links.length ? [`These protected paths are, or were, a symbolic link or a submodule, which the app does not write: ${links.join(', ')}.`] : []),
+      'Tell the user which files these are; the user has to merge them.'].join(' ')
     case 'manual': return 'main was NOT merged, because this is an older work folder: run git merge origin/main.'
   }
 }

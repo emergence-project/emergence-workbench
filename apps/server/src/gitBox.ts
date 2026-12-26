@@ -113,12 +113,17 @@ export async function removeIn(dir: string, files: string[]): Promise<void> {
   for (let i = 0; i < files.length; i += 500) await change(dir, at, '/bin/rm', ['-f', '--', ...files.slice(i, i + 500).map((f) => path.join(dir, f))])
 }
 
-/** 작업 폴더에 파일 하나를 쓴다 */
-export async function writeIn(dir: string, file: string, text: string | Buffer): Promise<void> {
+/** 작업 폴더에 파일 하나를 쓴다. mode를 주면 그 모드로 둔다 (있던 파일을 덮으면 옛 모드가 남는다) */
+export async function writeIn(dir: string, file: string, text: string | Buffer, mode?: '644' | '755'): Promise<void> {
   const to = path.join(dir, file), at = boxed(dir)
-  if (!at) { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, text); return }
+  if (!at) {
+    fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, text)
+    if (mode) fs.chmodSync(to, mode)
+    return
+  }
   await change(dir, at, '/bin/mkdir', ['-p', '--', path.dirname(to)])
   await change(dir, at, '/usr/bin/tee', ['--', to], { input: text })
+  if (mode) await change(dir, at, '/bin/chmod', [mode, to])
 }
 
 /**

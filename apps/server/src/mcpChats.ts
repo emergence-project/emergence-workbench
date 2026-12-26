@@ -77,7 +77,7 @@ export function registerChatTools(server: McpServer, o: {
       const r = await post(`/api/agent-chats/${chat}/app/sync`, {})
       if (!r.ok) return r.error
       const b = AppSynced.parse(r.body)
-      return text(`origin/main is up to date. ${mergedText(b.merge)} Your branch contains main up to ${b.base.slice(0, 7)}. Packages: ${b.installed ? 'installed' : 'already in place'}.${b.changed.length ? ` Your branch changes ${b.changed.join(', ')}: packages it adds are not installed here.` : ''}`)
+      return text(`origin/main is up to date. ${mergedText(b.merge)} Your folder has main up to ${b.base.slice(0, 7)}. Packages: ${b.installed ? 'installed' : 'already in place'}.${b.changed.length ? ` Your branch changes ${b.changed.join(', ')}: packages it adds are not installed here.` : ''}`)
     })
     if (get) registerGhRead(server, get, 'app')
     // 시안 카드 (11/30 사용자 결정 「시안 승인은 사용자만」, agentMockupAsk.ts): 카드를 열고 사용자가 답할 때까지 짧게 거듭 묻는다
