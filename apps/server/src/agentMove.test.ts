@@ -1,4 +1,4 @@
-// 다른 계정으로 옮기는 것은 중앙 대화가 정한다 (명세 137 PR 2, 12/25 사용자 「넘기는 것은 중앙이 하고」). 진짜 계정은 쓰지 않는다
+// 다른 계정으로 옮기는 것은 중앙 대화가 정하고 (명세 137 PR 2, 12/25 사용자 「넘기는 것은 중앙이 하고」), 중앙이 막혔을 때만 앱이 직접 옮긴다 (12/26 사용자). 진짜 계정은 쓰지 않는다
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -86,28 +86,117 @@ describe('중앙이 계정을 옮긴다', () => {
     expect(asked()).toHaveLength(MOVE_ASKS)
   })
 
-  it('중앙도 한도에 걸렸으면 깨우지 않고, 중앙이 다시 이어 간 뒤에 알린다. 중앙 자신은 다른 계정으로 옮기지 않는다', async () => {
-    const c = await central()
-    answer = () => LIMIT
-    chats.send(c, { text: '정리해 줘' })
-    await vi.waitFor(() => expect(wait(c)?.state).toBe('running'))
-    expect(() => chats.moveChat(c)).toThrow(/옮길 수 있는 계정이 아닙니다/)
-    book.setRole('base', third())
-    await limited("You've hit your 5-hour limit · resets in 4h")
-    await new Promise((r) => setTimeout(r, 40))
-    expect(asked()).toHaveLength(0)
-    expect(wait(c)!.state).toBe('running')
-    chats.tickLimits(Date.now() + 2 * HOUR + 1000)
-    await vi.waitFor(() => expect(asked()).toHaveLength(1))
-    expect(chats.get(c).account).toBe(own)
-  })
+  /** 기본 계정에서만 한도에 걸리는 대화: 다른 계정으로 옮기면 이어 간다 */
+  const hit = () => { answer = (i) => (i.central || i.env?.CLAUDE_CONFIG_DIR ? undefined : LIMIT); return chats.create({ rid: 'p', text: '계산' }).id }
 
-  it('중앙이 쓰는 계정이 돈이 들 수 있으면 중앙을 깨우지 않고 이유를 보인다', async () => {
-    await central()
-    extra(book.dirOf(own)!, 'on')
-    const id = await limited()
-    await vi.waitFor(() => expect(wait(id)!.summary).toContain('중앙에 알리지 못해 옮기지 않음'))
-    expect(asked()).toHaveLength(0)
+  describe('중앙이 막히면 앱이 직접 옮긴다 (12/26)', () => {
+    const full = (id: string) => saveClaudeLimits(book.dirOf(id)!, { at: new Date().toISOString(), week: { used: 100, resetsAt: new Date(Date.now() + 5 * HOUR).toISOString() }, extra: 'off' })
+    const moved = (id: string, to: string) => vi.waitFor(() => expect(chats.get(id)).toMatchObject({ state: 'idle', account: to, accountBy: 'kind' }))
+    const notes = (id: string) => chats.get(id).items.filter((x) => x.kind === 'user' && x.auto && x.text.includes('다른 계정으로 바꿨습니다'))
+
+    it('중앙의 계정이 한도에 걸렸으면 중앙에 묻지 않고 정한 차례의 첫 계정으로 한 번 옮긴다', async () => {
+      next.set([{ kind: 'claude', id: two, upTo: 80 }, { kind: 'claude', id: third(), upTo: 80 }])
+      await central(); full(own)
+      const id = hit()
+      await moved(id, two)
+      expect(asked()).toHaveLength(0)
+      expect(notes(id)).toHaveLength(1)
+      expect(() => chats.moveChat(id)).toThrow(/기다리는 대화가 아닙니다/)
+      expect(notes(id)).toHaveLength(1)
+    })
+
+    it('중앙의 계정이 로그아웃됐거나, 돈이 들 수 있어 중앙을 깨우지 않으면 앱이 옮긴다', async () => {
+      await central()
+      const cfg = path.join(book.dirOf(own)!, '.claude.json')
+      fs.writeFileSync(cfg, '{}')
+      await moved(hit(), two)
+      fs.writeFileSync(cfg, JSON.stringify(SUB)); extra(book.dirOf(own)!, 'on')
+      const id = hit()
+      await vi.waitFor(() => expect(wait(id)?.state).toBe('running'))
+      chats.tickLimits(Date.now() + 2 * 60_000)
+      await moved(id, two)
+      expect(asked()).toHaveLength(0)
+    })
+
+    it('부탁받은 중앙이 오류로 멈췄으면 다음에 볼 때 앱이 옮긴다', async () => {
+      await central()
+      const id = chats.create({ rid: 'p', text: '계산' }).id
+      answer = (i) => (i.central ? 'API Error: 500' : i.env?.CLAUDE_CONFIG_DIR ? undefined : LIMIT)
+      await vi.waitFor(() => expect(chats.get(chats.centralState().id!).state).toBe('error'))
+      expect(asked()).toHaveLength(1)
+      expect(chats.get(id).state).toBe('error')
+      chats.tickLimits(Date.now() + UNKNOWN_MS + 1000)
+      await moved(id, two)
+      expect(asked()).toHaveLength(1)
+    })
+
+    it('중앙의 추가 사용량이 오래된 것뿐이면 새로 읽고, 꺼져 있으면 전처럼 중앙이 옮긴다', async () => {
+      await central()
+      saveClaudeLimits(book.dirOf(own)!, { at: new Date(Date.now() - 11 * 60_000).toISOString(), extra: 'off' })
+      const id = await limited()
+      expect(chats.get(id).state).toBe('error')
+      extra(book.dirOf(own)!, 'off')
+      chats.tickLimits(Date.now() + 3 * 60_000)
+      await vi.waitFor(() => expect(asked()).toHaveLength(1))
+      expect(chats.get(id).state).toBe('error')
+    })
+
+    it('돈이 들게 된 계정으로는 옮기지 않고, 정한 계정이 없으면 지금처럼 기다린다', async () => {
+      await central(); full(own); extra(book.dirOf(two)!, 'on')
+      const id = await limited()
+      expect(wait(id)!.summary).toMatch(/둘로 옮기지 않음: 추가 사용량/)
+      next.set([])
+      const b = await limited()
+      chats.tickLimits(Date.now() + 3 * 60_000)
+      for (const x of [id, b]) { expect(chats.get(x).state).toBe('error'); expect(wait(x)!.state).toBe('running') }
+      expect(notes(id)).toHaveLength(0)
+    })
+
+    it('사용자가 멈춘 대화 · 보관한 대화 · 카드의 답을 기다리는 대화는 옮기지 않는다', async () => {
+      next.set([])
+      await central(); full(own)
+      const stopped = await limited(), archived = await limited(), card = await limited(), plain = await limited()
+      chats.stop(stopped, 'user'); chats.archive(archived, true)
+      Reflect.get(chats, 'chats').get(card).items.push({ kind: 'ask', at: new Date().toISOString(), id: 'm', tool: 'mockup', summary: 'x', mockup: { files: ['a.html'] } })
+      next.set([{ kind: 'claude', id: two, upTo: 80 }])
+      for (let n = 1; n <= 4; n++) chats.tickLimits(Date.now() + 2 * HOUR - n * 60_000)
+      const t = Date.now() + 2 * HOUR + 60_000
+      next.markFull({ kind: 'claude', id: 'default' }, t + HOUR)
+      for (let n = 0; n < 4; n++) { chats.tickLimits(t + n * 61_000); await new Promise((r) => setTimeout(r, 20)) }
+      await moved(plain, two)
+      for (const id of [stopped, archived, card]) { expect(notes(id)).toHaveLength(0); expect(chats.get(id).account ?? 'default').toBe('default') }
+    })
+
+    it('중앙 자신도 목록의 계정으로 옮기고, 그 계정까지 막히면 사용자가 정한 중앙의 계정으로 먼저 돌아간다', async () => {
+      const c = await central()
+      answer = (i) => (i.env?.CLAUDE_CONFIG_DIR === book.dirOf(own) ? LIMIT : undefined)
+      chats.send(c, { text: '정리해 줘' })
+      await moved(c, two)
+      expect(notes(c)).toHaveLength(1)
+      next.set([{ kind: 'claude', id: two, upTo: 80 }, { kind: 'claude', id: third(), upTo: 80 }])
+      const t = Date.now() + 2 * HOUR + 60_000
+      vi.useFakeTimers({ toFake: ['Date'], now: t })
+      try {
+        for (const id of [own, two, next.list()[1]!.id]) extra(book.dirOf(id)!, 'off')
+        answer = (i) => (i.env?.CLAUDE_CONFIG_DIR === book.dirOf(two) ? LIMIT : undefined)
+        chats.send(c, { text: '하나 더' })
+        await moved(c, own)
+      } finally { vi.useRealTimers() }
+    })
+
+    it('중앙이 쓸 계정을 바꾸면 옮긴 중앙도 그 계정을 따른다. 돈이 들 수 있는 계정으로는 중앙도 옮기지 않는다', async () => {
+      const c = await central()
+      answer = (i) => (i.env?.CLAUDE_CONFIG_DIR === book.dirOf(own) ? LIMIT : undefined)
+      extra(book.dirOf(two)!, 'on')
+      chats.send(c, { text: '정리해 줘' })
+      await vi.waitFor(() => expect(wait(c)?.summary).toMatch(/둘로 옮기지 않음: 추가 사용량/))
+      expect(chats.get(c)).toMatchObject({ state: 'error', account: own })
+      extra(book.dirOf(two)!, 'off')
+      chats.send(c, { text: '다시' })
+      await moved(c, two)
+      const other = third(); book.setRole('central', other); chats.syncAccounts()
+      expect(chats.get(c).account).toBe(other)
+    })
   })
 
   it('돈이 들게 된 계정으로는 중앙이 골라도 옮기지 않는다', async () => {
@@ -141,23 +230,15 @@ describe('중앙이 계정을 옮긴다', () => {
     expect(asked()).toHaveLength(0)
   })
 
-  it('중앙이 쓰는 계정에 자리가 없으면 묻지 않고 이유를 보인다 (M4)', async () => {
-    await central()
-    saveClaudeLimits(book.dirOf(own)!, { at: new Date().toISOString(), week: { used: 100 }, extra: 'off' })
-    const id = await limited()
-    await vi.waitFor(() => expect(wait(id)!.summary).toContain('중앙이 쓰는 계정도 한도에'))
-    expect(asked()).toHaveLength(0)
-  })
-
-  it('사용자는 돈이 들 수 있는 계정도 중앙에 고를 수 있고, 화면에 이유를 준다. 앱은 그 중앙에 옮기기를 부탁하지 않는다', async () => {
+  it('사용자는 돈이 들 수 있는 계정도 중앙에 고를 수 있고, 화면에 이유를 준다. 앱은 그 중앙에 부탁하지 않고 직접 옮긴다', async () => {
     extra(book.dirOf(two)!, 'on')
     const s = book.setRole('central', two)
     expect(s.roles.central).toBe(two)
     expect(s.accounts.find((a) => a.id === two)!.cost).toContain('추가 사용량')
     expect(s.accounts.find((a) => a.id === own)!.cost).toBeUndefined()
     next.set([{ kind: 'claude', id: own, upTo: 80 }])
-    const id = await limited()
-    await vi.waitFor(() => expect(wait(id)!.summary).toContain('중앙에 알리지 못해 옮기지 않음'))
+    const id = hit()
+    await vi.waitFor(() => expect(chats.get(id)).toMatchObject({ state: 'idle', account: own }))
     expect(asked()).toHaveLength(0)
   })
 
