@@ -8,7 +8,7 @@ import type { DevStatus } from '@rw/core'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { appDocsReader } from './appDocs.js'
 import { devStatus, setWorkPlaces } from './devStatus.js'
-import { gatherWork, readStatus, type WorkGit, type WorkPr } from './devWork.mjs'
+import { gatherWork, keepWork, readStatus, type WorkGit, type WorkPr } from './devWork.mjs'
 import type { RepoGh } from './repoStatus.js'
 
 const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dev-work-test-')))
@@ -178,6 +178,36 @@ describe('읽기만 한다', () => {
     outside()
     expect([...all(root), ...all(d)]).toEqual(before)
     expect(fs.readdirSync(scratch)).toEqual([])
+  })
+  it('앱이 이어서 물으면 바뀌지 않은 것은 git을 다시 돌리지 않고, 바뀐 것은 바로 보인다', async () => {
+    const a = tree('a'), b = tree('b')
+    save(a, { 'a.txt': text({ 3: '하나' }) }); save(b, { 'a.txt': text({ 3: '둘' }) }); push('claude/a'); write(b, 'b.txt', text({ 5: '아직' }))
+    const kept = keepWork(), memo = new Map<string, unknown>(), ran: string[] = []
+    const counted: WorkGit = (dir, args, o) => { ran.push(args.find((x) => !x.startsWith('-') && !x.includes('='))!); return plain(dir, args, o) }
+    const ask = async () => { ran.length = 0; const r = await gatherWork({ root, chats: chatsDir(), git: counted, prs: Promise.resolve([]), since: Date.now() - 3 * DAY, memo, kept }); expect(r).toEqual(await look()); return r! }
+    const first = await ask()
+    expect(first.pairs).toHaveLength(1)
+    await ask()
+    expect(ran.filter((x) => ['merge-tree', 'merge-base', 'diff-tree', 'commit-tree', 'log'].includes(x))).toEqual([])
+    // 커밋하지 않은 고침 · 새 커밋: 견줄 커밋의 하나는 앞서 만든 것이다
+    write(b, 'c.txt', '새것\n')
+    expect((await ask()).list.find((x) => x.branch === 'claude/b')!.files).toContain('c.txt')
+    save(a, { 'a.txt': text({ 20: '떨어진 곳' }) })
+    expect((await ask()).pairs).toEqual([])
+    // main이 옮겨 가면 임시 폴더를 새로 만든다
+    const dir = kept.open(g(root, 'rev-parse', 'main'))
+    // 물을 때마다 만든 색인은 남지 않는다
+    expect(fs.readdirSync(dir)).toEqual(['objects'])
+    squash('claude/a', 1)
+    expect(branches(await ask())).toEqual(['claude/b'])
+    const next = kept.open(g(root, 'rev-parse', 'main'))
+    expect(next).not.toBe(dir)
+    // 임시 폴더가 밖에서 지워져도 다시 만든다
+    fs.rmSync(next, { recursive: true })
+    await ask()
+    const last = kept.open(g(root, 'rev-parse', 'main'))
+    await kept.drop()
+    expect([dir, next, last].map((d) => fs.existsSync(d))).toEqual([false, false, false])
   })
   it('도중에 실패하거나 때가 지나도 나머지를 주고, 임시 폴더를 지운다', async () => {
     write(tree('ok'), 'a.txt', text({ 3: '하나' })); write(tree('bad'), 'a.txt', text({ 3: '둘' }))

@@ -6,6 +6,8 @@ export type WorkGit = (dir: string, args: string[], o: { env: Record<string, str
 export interface WorkPr { number: number; branch: string; oid?: string; trusted: boolean }
 
 export function readStatus(out: string): { head: string | null; branch: string | null; dirty: string[] }
+export interface KeptWork { known: Map<string, { code: number; out: string }>; open(main: string): string; /** 임시 폴더를 지우고 외운 답을 버린다 */ drop(): Promise<void> }
+export function keepWork(): KeptWork
 /** origin/main이 없으면 null */
 export function gatherWork(o: {
   /** 이 저장소의 맨 위 폴더 */
@@ -23,4 +25,6 @@ export function gatherWork(o: {
   until?: number
   /** 앱이 다음에 물을 때까지 들고 있는 것: 올리기만 한 브랜치와, 서로 합쳐 본 답 */
   memo?: Map<string, unknown>
+  /** 앱이 이어 쓰는 임시 폴더와 git의 답. 없으면 한 번 쓰고 지운다 */
+  kept?: KeptWork
 }): Promise<GatheredWork | null>

@@ -1,5 +1,5 @@
 import { footnoteEnd, stripHtmlComments } from '@rw/core'
-import { findMath, type MathSpan } from './conceptLiveParse'
+import { findMath, spanIndex, type MathSpan } from './conceptLiveParse'
 import { numberNote, resolveNoteRefs, type NoteFigure, type NoteNumberDetails, type NoteSourceSpan } from './noteNumbers'
 
 export interface NotePreview {
@@ -53,11 +53,11 @@ export function notePreview(src: string, codeRanges: [number, number][] = [], ti
     at = end
   }
 
-  const replaced = [...code, ...math, ...comments, ...figures, ...footnotes]
+  const replaced = spanIndex([...code, ...math, ...comments, ...figures, ...footnotes])
   const references = matches(src, /\\(?:eq|c|C|auto)?ref\{[^{}]*\}/g)
-    .filter((span) => !replaced.some((r) => overlaps(r, span)))
+    .filter((span) => !replaced.overlaps(span.from, span.to))
     .map((span) => ({ ...span, label: resolveNoteRefs(src.slice(span.from, span.to), details.labels) }))
   const labels = matches(src, /\\label\{[^{}]*\}/g)
-    .filter((span) => !replaced.some((r) => overlaps(r, span)))
+    .filter((span) => !replaced.overlaps(span.from, span.to))
   return { math, references, comments: comments.filter((c) => !code.some((r) => overlaps(r, c))), footnotes, figures, labels }
 }

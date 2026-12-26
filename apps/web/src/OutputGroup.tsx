@@ -31,7 +31,8 @@ export function OutputName({ name, tip }: { name: string; tip: string }) {
       if (el.clientWidth === width) return
       width = el.clientWidth
       const max = parseFloat(getComputedStyle(el).lineHeight) * LINES + 1
-      const over = (text: string) => { el.textContent = text; return el.scrollHeight > max }
+      // 이미 그 글이면 다시 써넣지 않는다: 써넣을 때마다 화면 배치를 다시 셈해, 카드 수백 장이면 목록이 늦게 뜬다 (12/26)
+      const over = (text: string) => { if (el.textContent !== text) el.textContent = text; return el.scrollHeight > max }
       if (!width || !over(name)) return
       let lo = 1, hi = [...name].length - 1
       while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (over(cutMiddle(name, mid))) hi = mid - 1; else lo = mid }
