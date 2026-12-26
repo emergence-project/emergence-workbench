@@ -12,7 +12,7 @@ import { qk } from './queries'
 import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { secondsName } from './WorkLog'
-import { asksMe, inBackground, shownState } from './agentSeen'
+import { asksMe, fixesMe, inBackground, shownState } from './agentSeen'
 import { openChangeFile } from './AgentChanges'
 import { InlineEdits } from './InlineEdits'
 import { useAgentEdits } from './projectQueries'
@@ -27,7 +27,7 @@ import { contextName, tokensName } from './agentTokens'
 import { UsageCard } from './AgentUsageCard'
 import { ChatBasic } from './AgentChatInfo'
 import { FreshDialog, freshBlocked, freshTip } from './CentralFresh'
-import { errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions, useProjects } from './AgentChatParts'
+import { ARCHIVE_LATER, errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions, useProjects } from './AgentChatParts'
 import { ChatMark } from './PlaceMark'
 import { ConfirmCard, ConfirmCardSpot, confirmCardPending } from './AgentConfirmCard'
 import { EnvCard, EnvCardSpot, envCardPending } from './AgentEnvCard'
@@ -86,7 +86,7 @@ export function TodoBar({ todos }: { todos: Todo[] }) {
     <div className="ac-bar ac-todo-bar" data-ui="할 일 줄">
       <button className="ac-bar-line" aria-expanded={open} onClick={() => setOpen(!open)}>
         <TodoMark s={now?.state ?? 'completed'} />
-        <span className="ac-bar-text">{todoCount(todos)}{now && ` · ${now.text}`}</span>
+        <span className="ac-bar-text">{todoCount(todos)}{now && (now.state === 'pending' ? t(` · 남음: ${now.text}`, ` · Left: ${now.text}`) : ` · ${now.text}`)}</span>
         <span className="muted">{open ? '▾' : '›'}</span>
       </button>
       {open && <TodoList todos={todos} />}
@@ -228,6 +228,14 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
   const [info, setInfo] = useState(false)
   const [fresh, setFresh] = useState(false)
   const remove = async () => { if (await actions.remove()) onDeleted() }
+  const archiveLater = async (on: boolean) => {
+    try {
+      const got = await agentChatsApi.archiveWhenDone(chat.id, on)
+      client.setQueryData(qk.agentChat(chat.id), got)
+      void client.invalidateQueries({ queryKey: qk.agentChats })
+      onSaved(got.archived ? t('보관함에 넣었습니다', 'Archived') : on ? t('일이 끝나면 보관합니다', 'Archives when the work is done') : t('끝나도 보관하지 않습니다', 'Stays in the list when done'))
+    } catch (e) { onError(errorOf(e)) }
+  }
   const archive = async (v: boolean) => {
     try {
       client.setQueryData(qk.agentChat(chat.id), await agentChatsApi.archive(chat.id, v))
@@ -242,7 +250,7 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
   // 상태는 제목 앞 점 하나 (11/30 화면 결정 2a A: 대화 목록 줄과 같은 자리, 이름은 가리키면). 차례가 끝난 대화는 점이 없고 옆의 해결 아이콘이 그 뜻
   const shown = shownState(chat)
   const projects = useProjects()
-  const mark = asksMe(chat) ? <span className="turn-dot" role="img" aria-label={tip} title={tip} />
+  const mark = asksMe(chat) || fixesMe(chat) ? <span className="turn-dot" role="img" aria-label={tip} title={tip} />
     : shown === 'running' || shown === 'waiting' || shown === 'error' ? <ChatStateMark state={shown} name={!compact && inBackground(chat) ? STATE_NAME.running : tip} /> : null
   return (<>
     <div className="ac-head" data-ui="대화 헤더">
@@ -271,7 +279,7 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
       {chat.rid === CENTRAL_RID && !compact && <CentralBoardButton narrowOnly={!!pane} />}{!compact && !chat.machine && <DebateEnd chat={chat} onError={onError} />}
       {!chat.machine && !onPane && <ReviewButton chat={chat} onError={onError} />}{tools}
       {compact && <IconButton sm on={info} data-ui="대화 기본정보 단추" data-tip={t('이 대화의 기본정보', 'Basic info of this conversation')} aria-label={t('기본정보', 'Basic info')} aria-pressed={info} onClick={() => setInfo(!info)}>{Icon.info}</IconButton>}
-      {!chat.machine && <HeadMore chat={chat} live={live} onRename={() => setRenaming(true)} onArchive={(v) => void archive(v)} onFresh={() => setFresh(true)} onRemove={() => void remove()} onRecord={onRecord} />}
+      {!chat.machine && <HeadMore chat={chat} live={live} onRename={() => setRenaming(true)} onArchive={(v) => void archive(v)} onArchiveLater={(on) => void archiveLater(on)} onFresh={() => setFresh(true)} onRemove={() => void remove()} onRecord={onRecord} />}
     </div>
     {fresh && <FreshDialog chat={chat} onClose={() => setFresh(false)} />}
     {compact && info && <div className="ac-head-info" data-ui="대화 기본정보 펼침"><ChatBasic chat={chat} /></div>}
@@ -282,14 +290,16 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
  * 대화 머리줄 ⋯. 중앙(central)은 보관 대신 「새로 시작」(12/1 사용자 결정 「중앙은 보관을 빼고 새로 시작 하나만」), 보관함의 옛 중앙은 꺼내지 않고 읽기 · 지우기만.
  * 프로젝트의 주 대화와 물러난 옛 주 대화도 같다 (12/15 사용자 「중앙 대화와 동일하게」)
  */
-function HeadMore({ chat, live, onRename, onArchive, onFresh, onRemove, onRecord }: { chat: Chat; live: boolean; onRename(): void; onArchive(v: boolean): void; onFresh(): void; onRemove(): void; onRecord?(): void }) {
+function HeadMore({ chat, live, onRename, onArchive, onArchiveLater, onFresh, onRemove, onRecord }: { chat: Chat; live: boolean; onRename(): void; onArchive(v: boolean): void; onArchiveLater(on: boolean): void; onFresh(): void; onRemove(): void; onRecord?(): void }) {
   const archived = !!chat.archived, main = !!chat.main, central = chat.rid === CENTRAL_RID || main || !!chat.oldMain, blocked = freshBlocked(chat)
   return <MoreMenu small ui="대화 더 보기" menuUi="대화 더 보기 항목" items={[
     { label: t('제목 바꾸기', 'Rename'), ui: '대화 제목 바꾸기', onClick: onRename },
     ...onRecord ? [{ label: t('기록으로 남기기', 'Keep as a record'), ui: '기록으로 남기기', onClick: onRecord }] : [],
     ...central
       ? archived ? [] : [{ label: t('새로 시작', 'Start fresh'), ui: main ? '주 대화 새로 시작 메뉴' : '중앙 새로 시작 메뉴', disabled: !!blocked, tip: blocked ?? freshTip(chat), onClick: onFresh }]
-      : [{ label: archived ? t('보관함에서 복원', 'Restore') : t('보관함에 넣기', 'Archive'), disabled: live && !archived, tip: live ? t('도는 대화는 멈춘 뒤 보관합니다', 'Stop it before archiving') : undefined, onClick: () => onArchive(!archived) }],
+      // 일하는 중이면 끝난 뒤에 보관하게 표시한다 (할 일 101)
+      : !archived && (live || inBackground(chat)) ? [{ label: chat.archiveLater ? t('끝나면 보관 취소', 'Do not archive when done') : ARCHIVE_LATER(), ui: '끝나면 보관', onClick: () => onArchiveLater(!chat.archiveLater) }]
+      : [{ label: archived ? t('보관함에서 복원', 'Restore') : t('보관함에 넣기', 'Archive'), onClick: () => onArchive(!archived) }],
     { label: t('삭제', 'Delete'), ui: '대화 지우기', danger: true, disabled: live || !archived, tip: !archived ? t('보관함에 넣은 대화만 지웁니다', 'Only archived conversations can be deleted') : undefined, onClick: onRemove },
   ]} />
 }
@@ -299,8 +309,8 @@ export function QueuedBar({ chat, onEdit, onError }: { chat: Chat; onEdit(f: Omi
   const client = useQueryClient()
   const queued = chat.items.filter((i): i is Extract<ChatItem, { kind: 'user' }> => i.kind === 'user' && !!i.queued)
   if (!queued.length) return null
-  const unqueue = async (i: number) => {
-    try { const r = await agentChatsApi.unqueue(chat.id, i); client.setQueryData(qk.agentChat(chat.id), r.chat); return r } catch (e) { onError(errorOf(e)); return null }
+  const unqueue = async (i: number, at: string) => {
+    try { const r = await agentChatsApi.unqueue(chat.id, i, at); client.setQueryData(qk.agentChat(chat.id), r.chat); return r } catch (e) { onError(errorOf(e)); return null }
   }
   return (
     <div className="ac-bar" data-ui="다음에 보냄">
@@ -308,8 +318,8 @@ export function QueuedBar({ chat, onEdit, onError }: { chat: Chat; onEdit(f: Omi
         <div key={q.at + i} className="ac-bar-line ac-queued">
           <span className="muted ac-queued-h">{t('다음에 보냄', 'Sends next')}</span>
           <span className="ac-bar-text" title={q.text}>{q.text}</span>
-          <IconButton sm data-ui="기다리는 지시 고치기" data-tip={t('입력란에서 수정', 'Edit in the input')} aria-label={t('수정', 'Edit')} onClick={async () => { const r = await unqueue(i); if (r) onEdit({ text: q.text, attach: q.attach, images: r.images }) }}>{Icon.pencil}</IconButton>
-          <IconButton sm data-ui="기다리는 지시 빼기" data-tip={t('제거', 'Remove')} aria-label={t('제거', 'Remove')} onClick={() => void unqueue(i)}>{Icon.x}</IconButton>
+          <IconButton sm data-ui="기다리는 지시 고치기" data-tip={t('입력란에서 수정', 'Edit in the input')} aria-label={t('수정', 'Edit')} onClick={async () => { const r = await unqueue(i, q.at); if (r) onEdit({ text: q.text, attach: q.attach, images: r.images }) }}>{Icon.pencil}</IconButton>
+          <IconButton sm data-ui="기다리는 지시 빼기" data-tip={t('제거', 'Remove')} aria-label={t('제거', 'Remove')} onClick={() => void unqueue(i, q.at)}>{Icon.x}</IconButton>
         </div>
       ))}
     </div>

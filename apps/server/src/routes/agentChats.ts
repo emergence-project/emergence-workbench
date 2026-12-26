@@ -281,6 +281,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   // 중앙 대화 깨우기 (11/18): 하위 대화의 PR이 합쳐졌는지 · CI가 실패했는지 1분마다
   if (appWork) repeat(app, { first: 60_000, every: 60_000, run: () => chats.tickCentral() })
   app.addHook('onClose', async () => chats.stopAll())
+  // 「끝나면 보관」으로 고른 대화 (agentArchiveLater.ts)
+  repeat(app, { first: 10_000, every: 10_000, run: async () => chats.tickArchiveLater() })
   // 한도 뒤에 이어 가기 (명세 137, agentNextChats.ts): 때가 된 대화를 잇고, 정한 만큼 쓴 맡긴 일을 다음 계정으로
   repeat(app, { first: 10_000, every: 30_000, run: async () => chats.tickLimits(Date.now(), () => broadcast({ type: 'agent-accounts', research: null })) })
   // 앱이 다시 켜질 때 돌던 대화를 이어 간다 (서버가 다 뜬 뒤 잠깐 기다렸다가)
@@ -360,7 +362,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   app.get<{ Params: { id: string; ask: string }; Querystring: { wait?: string } }>('/api/agent-chats/:id/mockup/:ask', replies(C.MockupState), async (req): Promise<C.MockupState> => chats.mockupWait(req.params.id, req.params.ask, Number(req.query.wait) || 0))
 
   /** 도는 동안 보내 기다리는 지시 하나 빼기 */
-  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/unqueue', replies(C.Unqueued), async (req): Promise<C.Unqueued> => chats.unqueue(req.params.id, parseBody(C.UnqueueBody, req.body).index))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/unqueue', replies(C.Unqueued), async (req): Promise<C.Unqueued> => { const { index, at } = parseBody(C.UnqueueBody, req.body); return chats.unqueue(req.params.id, index, at) })
 
   /** 되돌리기: 내 지시 하나와 그 뒤를 지우고 그 앞 맥락으로 (앱 고치기 대화는 파일도) */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/rewind', replies(C.Rewound), async (req): Promise<C.Rewound> => chats.rewind(req.params.id, parseBody(C.RewindBody, req.body).point))
@@ -402,7 +404,10 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     if (main && !chats.isMain(req.params.id)) throw new WorkbenchError(409, t('하위 대화는 주 대화가 되지 않습니다. 주 대화는 앱이 만듭니다', 'A sub-conversation cannot become the main conversation. The app makes the main one'))
     return { chat: chats.setMain(req.params.id, main) }
   })
-  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/archive', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.archive(req.params.id, parseBody(C.ArchiveBody, req.body).archived) }))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/archive', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    const { archived, whenDone } = parseBody(C.ArchiveBody, req.body)
+    return { chat: whenDone ? chats.archiveWhenDone(req.params.id, archived) : chats.archive(req.params.id, archived) }
+  })
 
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/stop', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.stop(req.params.id, req.headers['x-rw-agent'] === undefined ? 'user' : undefined) }))
   /** 백그라운드 일 하나만 멈추기 (작업 현황 「백그라운드」 줄의 ×) */

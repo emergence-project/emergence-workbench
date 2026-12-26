@@ -635,6 +635,15 @@ describe('대화 API', () => {
     expect(u.statusCode, u.body).toBe(200)
     expect(u.json().chat.items.some((i: { queued?: boolean }) => i.queued)).toBe(false)
     expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/unqueue`, payload: { index: 0 } })).statusCode).toBe(409)
+    // 누르는 사이 앞의 지시가 빠져 순번이 밀려도 사용자가 본 그 지시를 빼고, 이미 빠진 지시면 다른 것을 빼지 않는다 (12/26)
+    const waits = async () => (await get(c.id)).items.filter((i: { queued?: boolean }) => i.queued) as { at: string; text: string }[]
+    for (const text of ['첫째', '둘째']) { await new Promise((r) => setTimeout(r, 5)); await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text } }) }
+    const [one, two] = await waits()
+    const drop = async (index: number, at: string) => (await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/unqueue`, payload: { index, at } })).statusCode
+    expect(await drop(0, one!.at)).toBe(200)
+    expect(await drop(0, one!.at)).toBe(409)
+    expect((await waits()).map((i) => i.text)).toEqual(['둘째'])
+    expect(await drop(1, two!.at)).toBe(200)
     const before = seen.length
     gate!()
     await settle(c.id)

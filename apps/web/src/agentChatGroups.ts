@@ -10,7 +10,7 @@ import { store } from './store'
 export type ListState = 'mine' | 'live' | 'queued' | 'done'
 export const STATES: ListState[] = ['mine', 'live', 'queued', 'done']
 export const STATE_GROUP: Record<ListState, string> = { mine: t('내 차례', 'Your turn'), live: t('작업 중', 'Working'), queued: t('대기', 'Queued'), done: t('종료', 'Done') }
-/** 사용자 차례(허락 · 계획 · 오류 · 열어 보지 않은 끝) → 도는 것 → 줄 선 것 → 나머지 */
+/** 사용자 차례(허락 · 계획 · 로그인이 필요한 오류 · 열어 보지 않은 끝) → 도는 것 → 줄 선 것 → 나머지 */
 export const stateOf = (c: ChatRow): ListState => (myTurn(c) ? 'mine' : c.state === 'running' || c.state === 'waiting' || inBackground(c) ? 'live' : c.state === 'queued' ? 'queued' : 'done')
 
 /** 에이전트 화면에서 대화 id 자리에 두는 쪽 주소: #/agent/chats (대화 목록 쪽, 12/16). 작업물 받은편지함('outputs')도 여기서 함께 내보낸다 */

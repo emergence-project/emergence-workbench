@@ -11,7 +11,7 @@ import type { RecordTidy, RecordTurn } from '@rw/core/contract/comments'
 import type { RuleRow } from '@rw/core/contract/rules'
 import { api, APP_RID, CENTRAL_RID, type ChatRow, type FeedbackItem, type ProjectIssues } from './api'
 import { useChatList, stateName, waitLine } from './AgentChats'
-import { asksMe, isUnseen, useSeen } from './agentSeen'
+import { isUnseen, toAnswer, useSeen } from './agentSeen'
 import { feedbackSummary } from './feedbackFormat'
 import { projectColor, countBadge } from './format'
 import { plural, t } from './i18n'
@@ -47,6 +47,8 @@ export interface Notice {
   n?: number
   /** 같은 대화 · 같은 피드백 항목: 잇달아 온 배너를 한 장으로 겹친다 (bannerQueue.ts) */
   group?: string
+  /** 대화의 알림이면 그 대화 id: 화면에 떠 있는 대화는 배너로 알리지 않는다 */
+  chat?: string
   open?(): void
   /** 읽은 것으로 할 때 함께 할 일: 그 화면이 따로 기억하는 「본 것」에도 적는다 (네트워킹의 본 추천) */
   read?(): void
@@ -142,8 +144,8 @@ export function noticesOf({ chats = [], feedback = [], errors = [], records = []
     const place = c.rid === CENTRAL_RID ? undefined : c.rid
     if (c.shipped && c.pr) news.push({ key: `shipped:${c.id}`, kind: 'update', need: false, at: c.updated, place: APP_RID, text: `#${c.pr.number} ${c.title}`, open: () => go({ page: 'feedback', ...(c.feedback && { key: c.feedback }) }) })
     else if (c.archived) continue
-    else if (c.state === 'waiting' || c.wait || asksMe(c)) need.push({ key: `agent:${c.id}:${c.updated}`, kind: 'chat', need: true, at: c.updated, place, group: `agent:${c.id}`, text: `${t(`「${c.title}」`, `"${c.title}"`)} ${[stateName(c), waitLine(c.waiting)].filter(Boolean).join(' · ')}`, open: () => go({ page: 'agent', id: c.id }) })
-    else if (c.state === 'error' || unseen(c)) news.push({ key: `agent:${c.id}:${c.updated}`, kind: 'chat', need: false, at: c.updated, place, text: `${t(`「${c.title}」`, `"${c.title}"`)} ${c.state === 'idle' ? t('종료 · 아직 열어 보지 않음', 'Done · not opened yet') : stateName(c)}`, open: () => go({ page: 'agent', id: c.id }) })
+    else if (toAnswer(c)) need.push({ key: `agent:${c.id}:${c.updated}`, kind: 'chat', need: true, at: c.updated, place, group: `agent:${c.id}`, chat: c.id, text: `${t(`「${c.title}」`, `"${c.title}"`)} ${[stateName(c), waitLine(c.waiting)].filter(Boolean).join(' · ')}`, open: () => go({ page: 'agent', id: c.id }) })
+    else if (unseen(c)) news.push({ key: `agent:${c.id}:${c.updated}`, kind: 'chat', need: false, at: c.updated, place, text: `${t(`「${c.title}」`, `"${c.title}"`)} ${c.state === 'idle' ? t('종료 · 아직 열어 보지 않음', 'Done · not opened yet') : t('오류로 멈춤 · 아직 열어 보지 않음', 'Stopped with an error · not opened yet')}`, open: () => go({ page: 'agent', id: c.id }) })
   }
   for (const e of feedback) {
     // 결정을 묻는 답만 답할 것. 결과를 알린 답(확인만)은 소식: 종의 수가 레일 · 피드백 화면의 「결정」 수와 같다 (11/23 결정 필요 · 확인만)
