@@ -48,6 +48,7 @@ code:
   - 결과를 알린 답에는 진행 · 질문 · 논의 · 재처리(결과가 틀렸다, 기록은 반려)을 고르고, 질문이 골라진 채로 시작합니다.
   - 결정을 물은 답에는 진행 · 질문 · 논의 · 중단을 고르고, 진행이 골라진 채로 시작합니다. 대화가 남긴 글의 확인 물음에는 진행 · 논의 · 중단입니다.
   - 질문 · 재처리 · 논의는 글을 써야 보내고, 진행 · 중단은 글 없이도 보냅니다. 질문은 처리를 그대로 두고 답만 받고, 진행 · 재처리 · 논의는 에이전트가 다시 처리합니다(논의는 고치지 않고 시안 · 물음으로). 에이전트 차례에는 답을 기다립니다.
+- 레일의 「피드백」과 [앱 문서](#/about/settings/app-docs) 왼쪽 목록의 「피드백」 줄에서 엽니다. 어느 쪽으로 열어도 앱 문서의 왼쪽 목록이 함께 보입니다.
 - 레일의 주황 수와 맥 알림은 결정이 필요한 것만 셉니다. 확인만 남으면 옅은 수입니다. 맥 알림은 설정 › 알림의 「피드백 알림」에서 끕니다.
 - 지금 보이는 목록에서 여럿을 골라 공개 저장소의 버그 양식 하나에 적고, 올릴 글 전부를 보고 고친 뒤 브라우저에 엽니다(GitHub 이슈로 보내기, [관리자에게 보내기](#/about/feedback/send-to-maintainer)). 올리기 · 보내기 결과는 화면 아래 알림으로 보입니다.
 - 항목 하나의 주소는 `#/feedback/<키>`입니다(11/20). 그 주소로 오면 그 항목이 보이게 거르기를 풀고, 펼쳐서 그 자리로 내립니다. 에이전트 대화 글의 피드백 키를 누르면 이 주소로 옵니다. 표에서 줄을 펼치거나 접어도 주소가 그 항목을 따라가, 에이전트에게 가는 「지금 화면」과 붙인 부위가 보고 있는 항목을 가리킵니다. 에이전트 제안 갈래도 같습니다(12/26).
@@ -109,6 +110,7 @@ code:
   - On an answer that reports a result the user picks Proceed, Ask, Discuss or Revise (the result is wrong; saved as a revision), and it starts on Ask.
   - On an answer that asks the user to decide they pick Proceed, Ask, Discuss or Stop, and it starts on Proceed. On the check question of text a conversation left, it is Proceed, Discuss or Stop.
   - Ask, Revise and Discuss need text; Proceed and Stop can be sent without. Ask leaves the handling as it is and gets an answer only; Proceed, Revise and Discuss make the agent handle it again (Discuss replies with mockups and a question, without changes). On the agent's turn the user waits for the answer.
+- Open it from Feedback on the rail or from the Feedback row in the left list of [App docs](#/about/settings/app-docs). Either way the left list of App docs shows beside it.
 - The orange rail count and Mac notifications count only items that need a decision. When only confirmations are left, the count is faint. Turn Mac notifications off with "Feedback notifications" in Settings › Notifications.
 - The user can pick several items from the list on screen, write them into one bug form of the public repository, check and edit the whole text, and open it in the browser (Send as GitHub issue, [Sending to the maintainer](#/about/feedback/send-to-maintainer)). Results of pushing and sending show as a notice at the bottom of the screen.
 - The address of one item is `#/feedback/<key>` (11/20). Opening it clears the filters so the item shows, opens it and scrolls to it. Clicking a feedback key in an agent conversation comes here. Opening or folding a row in the table also moves the address to that item, so the current screen and the screen elements sent to an agent point to the item on screen. The Agent proposals branch works the same (12/26).

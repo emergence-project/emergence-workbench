@@ -8,7 +8,7 @@ summary: "피드백을 명세로 넘기는 길을 만들고, 앱 문서의 왼�
 
 ## 내가 읽을 것
 
-- **변경.** 큰 피드백은 명세로 넘긴다. 넘긴 피드백은 「명세로 넘김」으로 닫히고, 두 글이 서로 링크한다. 앱 문서의 왼쪽 목록에서도 피드백을 연다. 레일의 피드백 단추는 그대로 둔다.
+- **변경.** 고치는 것은 피드백으로, 새 기능은 명세로 한다. 고치는 것도 잠긴 글 · 고위험을 건드리거나, PR이 둘 이상이거나 하루를 넘기거나, 정할 것이 둘 이상이면 명세로 넘긴다. 넘긴 피드백은 「명세로 넘김」으로 닫히고, 두 글이 서로 링크한다. 앱 문서의 왼쪽 목록에서도 피드백을 연다. 레일의 피드백 단추는 그대로 둔다.
 - **정할 것.** 없음.
 - **위험.** 잠긴 글 둘을 고친다: 피드백 처리 규칙(스킬 `rw-feedback`)과 명세 규칙(`.agents/specs/README.md`). 넣을 글은 아래 「잠긴 글에 넣을 글」에 있다. 고위험 파일은 고치지 않는다. 넘긴 피드백은 내 차례에서 빠지므로, 명세가 사라지면 일을 놓칠 수 있다. 그때는 피드백이 에이전트 차례로 돌아온다.
 - **확인할 것.** 실제 피드백 하나를 명세로 넘겨 두 링크를 눌러 본다. 앱 문서의 피드백 줄을 며칠 써 보고, 레일 단추를 뺄지 정한다.
@@ -39,6 +39,7 @@ summary: "피드백을 명세로 넘기는 길을 만들고, 앱 문서의 왼�
   - 피드백 화면: 표의 상태는 「명세로 넘김 <번호>」이고 「끝남」에 든다. 보고서에는 단계 줄 대신 「명세로 넘겼습니다. 승인과 확인은 그 명세에서 합니다.」와, 명세의 제목 · 링크 · 지금 상태를 보인다.
   - 명세의 정보 칸: 「나온 피드백」 줄에 그 피드백의 링크를 보인다. 처리 기록의 `spec`에서 거꾸로 찾는다. 명세 파일에는 피드백의 글이나 키를 적지 않는다. 명세는 공개 저장소에, 피드백은 비공개 저장소에 있기 때문이다.
 - PR 2: 앱 문서의 왼쪽 목록에 피드백 줄
+  - 이 PR을 먼저 만든다. 사용자가 2026-12-26에 피드백 화면에서 왼쪽 목록의 시안으로 진행하라고 했다. PR 1은 이 명세를 승인한 뒤에 만든다.
   - 문서 홈 바로 아래에 「피드백」 줄을 둔다. 누르면 지금의 피드백 화면이 왼쪽 목록과 함께 열린다. 화면의 내용은 바꾸지 않는다.
   - 레일의 피드백 단추로 열어도 같은 화면이다. 켜지는 레일 단추는 「피드백」이다.
   - 줄의 수는 레일의 피드백 수와 같은 함수(`railCount`)로 센다. 문서 홈과 레일 「앱 문서」의 수에는 더하지 않는다. 두 레일 단추가 같은 피드백을 두 번 세지 않게 한다.
@@ -96,8 +97,8 @@ summary: "피드백을 명세로 넘기는 길을 만들고, 앱 문서의 왼�
 - 고위험: 없음.
 - 잠긴 글: `.agents/skills/rw-feedback/SKILL.md`, `.agents/specs/README.md`
 - PR 1: `packages/core/src/contract/feedback.ts`, `packages/core/src/feedback-buckets.ts`, `docs/feedback/README.md`, `docs/feedback/cases.json`, `apps/server/src/feedback.ts`, `apps/server/src/feedbackSpec.ts`, `apps/web/src/feedbackRowState.ts`, `apps/web/src/FeedbackPage.tsx`, `apps/web/src/FeedbackReport.tsx`, `apps/web/src/appdocs/DocView.tsx`, `docs/about/feedback/work-spec.md`, `docs/about/feedback/overview.md`
-- PR 2: `apps/web/src/appdocs/DocsSide.tsx`, `apps/web/src/globalPages.tsx`, `docs/about/settings/app-docs.md`, `docs/about/ext/feedback.md`
-- 앱 문서가 피드백을 부르는 새 자리가 생긴다. 피드백은 끌 수 있게 나누는 기본 확장이라, 이음매를 규칙 목록(`docs/rules/registry.json`)과 이식 안내서(`docs/ports/feedback.md`)에 적는다.
+- PR 2: `apps/web/src/appdocs/DocsSide.tsx`, `apps/web/src/globalPages.tsx`, `apps/web/src/FeedbackPage.tsx`, `docs/about/settings/app-docs.md`, `docs/about/feedback/overview.md`
+- PR 2는 이음매를 늘리지 않는다. 줄의 수를 이미 이음매인 `globalPages.tsx`가 넣어 준다. PR 1에서 앱 문서가 피드백을 부르는 새 자리가 생기면, 규칙 목록(`docs/rules/registry.json`)과 이식 안내서(`docs/ports/feedback.md`)에 적는다.
 
 **확인하지 않은 것.**
 

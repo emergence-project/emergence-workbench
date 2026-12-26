@@ -46,6 +46,7 @@ code:
 <!-- ko -->
 - 앱 문서는 레일 아래의 「앱 문서」와 설정 › 앱 기본정보의 「앱 문서」 줄에서 엽니다. 폰에서는 설정으로 들어갑니다.
 - **왼쪽 목록**은 문서 홈 · 개발 현황과 두 묶음입니다: 「잠긴 글」(목표 · 결정 기록 · 에이전트 지침)과 「에이전트가 고치는 글」(명세 · 기준 · 앱 소개 · 작업 기록). 글이 늘어도 줄은 늘지 않습니다. 머리줄의 단추로 「모든 파일」을 고르면 main의 파일 전체가 나무로 보입니다. 아직 합치지 않은 변경이 있는 글과 폴더에는 점이 붙고, 그동안 글 머리에는 파일의 경로가 보입니다.
+  - 문서 홈 바로 아래의 「피드백」 줄은 레일의 「피드백」과 같은 [피드백 화면](#/about/feedback/overview)을 이 목록과 함께 엽니다. 줄의 수는 레일의 피드백 수와 같고, 문서 홈과 레일 「앱 문서」의 수에는 더하지 않습니다. 관리자 앱이 아니어도 이 줄이 있습니다.
   - 소개 글의 「확인 전」 수는 사용자의 차례가 아니어서 왼쪽 목록에 적지 않고, 「앱 소개」 화면의 머리줄과 상자에만 보입니다.
 - **문서 홈**은 사용자의 차례를 「승인할 글」 · 「막힌 PR」 · 「정할 것」 · 「확인할 것」 · 「내가 할 일」로 나눠 모읍니다. 레일 · 왼쪽 목록 · 알림 종 · 폰의 「차례」는 같은 목록(`docTurns`)에서 셉니다. 레일의 수는 문서 홈의 수와 같습니다. 내 차례가 없으면 레일에는 수가 없습니다. 결정을 기다리는 규칙과 실험은 왼쪽 「앱 소개」 줄과 알림 종에서 셉니다.
   - 「정할 것」은 물음마다 한 줄이고, 누르면 배경과 선택지를 한 장으로 보입니다. 선택지를 고르거나 다르게 적으면 물음 아래에 답이 적히고, 그 일을 맡은 대화에 한 번 전해집니다. 맡은 대화가 없으면 새 대화를 엽니다. 앱 밖 에이전트가 맡았으면 새 대화를 열지 않습니다.
@@ -164,12 +165,16 @@ code:
 ### 지킬 것
 - 글의 정본은 GitHub의 main입니다. 작업 폴더의 고치는 중인 글은 초안으로만 보입니다.
 - 왼쪽 목록 · 영역 · 묶음은 `docs/about/index.yaml` 한 곳에서 읽습니다. 화면 코드에 이름을 적지 않습니다.
-- 관리자 앱이 아니면 앱 소개만 보입니다.
+- 관리자 앱이 아니면 앱 문서의 글은 앱 소개만 보입니다.
 - 다른 계정의 PR에서 온 글은 본문을 보이지 않고 세지 않습니다.
 - 저장 · 승인 · 답 · 확인 · 다시 열기 · 되돌리기는 화면의 사용자만 합니다. 에이전트의 요청은 거절합니다.
 - PR 하나는 고친 글만 바꿉니다. 고치지 않은 줄과 머리말은 그대로 둡니다.
 - 저장소에 대화의 링크와 이 컴퓨터의 경로를 적지 않습니다.
 ### 결정
+- **피드백을 앱 문서 안으로 조금씩 옮긴다. 첫 단계로 왼쪽 목록에 「피드백」 줄을 두고, 레일의 피드백 단추는 남긴다(명세 142).** (2026-12-26)
+  - 까닭: 앱을 고치는 글과 피드백을 한곳에서 보아 구조를 단순하게 한다. 한꺼번에 옮기지 않고 써 보며 정한다.
+  - 다시 볼 때: 피드백 줄을 레일 단추보다 자주 쓰게 될 때.
+  - 출처: 사용자 결정(시안 spec142-list)
 - **「진행」의 줄을 펼쳐 한 일을 읽고 거기서 묻는다. 「정보」에는 「잠금」만 두고, 누가 어떻게 고치는지는 툴팁으로 옮긴다. 승인받은 칸이 바뀔 때만 경고한다.** (2026-12-26)
   - 까닭: PR을 열지 않으면 무엇을 했는지 알 수 없었다. 「정보」의 설명 줄 셋은 늘 볼 필요가 없다. 물음과 판단은 화면의 다른 자리에 이미 보인다. 명세 133의 「정보」 줄과 다르고, 이 결정이 앞선다.
   - 다시 볼 때: 사용자가 「잠금」의 툴팁을 찾지 못하거나, 한 일 세 줄로 모자랄 때
@@ -206,6 +211,7 @@ code:
 <!-- en -->
 - App docs opens from App docs low on the rail and from the App docs row in Settings › About the app. On the phone it opens through Settings.
 - **The left list** holds Docs home, Development status and two groups: Locked (Goals, Decisions, Agent guides) and Agents edit (Specs, Standards, About this app, Work notes). More documents do not add rows. The header button All files shows every file of main as a tree. Files and folders with a change that is not merged yet have a dot, and meanwhile the document header shows the file path.
+  - The Feedback row right under Docs home opens the same [Feedback screen](#/about/feedback/overview) as Feedback on the rail, together with this list. Its number equals the feedback number on the rail and is not added to Docs home or to App docs on the rail. An app that is not the admin app has this row too.
   - The number of About texts not reviewed is not the user's turn, so the left list does not show it. It shows only in the header and the boxes of About this app.
 - **Docs home** gathers what waits for the user in five groups: To approve, Stuck pull requests, To decide, To check and My to-dos. The rail, the left list, the notice bell and Your turn on the phone count from the same list (`docTurns`). The number on the rail equals the number on Docs home. With nothing waiting, the rail shows no number. Rules and experiments that wait for a decision are counted on the About row on the left and in the notice bell.
   - To decide has one row per question. A click shows its background and options on one page. The user picks an option or writes another answer. The answer is written under the question and goes once to the conversation that holds the work. With none, a new conversation opens. When an agent outside the app holds the work, no new conversation opens.
@@ -324,12 +330,16 @@ code:
 ### Keep
 - The source of truth is main on GitHub. Text being edited in a work folder shows only as a draft.
 - The left list, areas and bundles are read from one place, `docs/about/index.yaml`. Screen code holds no names.
-- An app that is not the admin app shows only the About.
+- Of the documents, an app that is not the admin app shows only the About.
 - Text from another account's PR is not shown and not counted.
 - Only the user on the screen saves, approves, answers, checks, opens again and undoes. Requests from agents are refused.
 - One pull request changes only the edited document. Other lines and the front matter stay as they are.
 - Conversation links and paths of this computer are not written to the repository.
 ### Decisions
+- **Feedback moves into App docs step by step. As the first step the left list has a Feedback row, and the Feedback button on the rail stays (spec 142).** (2026-12-26)
+  - Why: seeing feedback and the documents that change the app in one place makes the structure simpler. It moves in steps, decided by using it, not all at once.
+  - Revisit when: the Feedback row is used more often than the rail button.
+  - Source: user decision (mockup spec142-list)
 - **A Progress row opens to show what was done, and the user asks from there. Info keeps only Lock, and who edits how moves to tooltips. A warning shows only when an approved section changes.** (2026-12-26)
   - Why: the user could not tell what a pull request did without opening it. Three lines of explanation in Info are not needed all the time. Questions and decisions already show elsewhere on the screen. This differs from the Info lines of spec 133, and this decision comes first.
   - Revisit when: the user does not find the tooltip of Lock, or three lines are not enough
