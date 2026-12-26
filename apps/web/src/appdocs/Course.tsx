@@ -100,10 +100,10 @@ function Unit({ r, repo, held, doc }: { r: ProgressNow; repo: string | undefined
         : <button className="ad-line-title ad-unit-open" data-ui="진행 줄 펼치기" aria-expanded={open} onClick={() => setOpen(!open)}>{name} <span className="muted" aria-hidden>{open ? '⌄' : '›'}</span></button>}
       {open && <span className="ad-unit-more" data-ui="진행 줄 자세히">
         {did.length === 0 && r.name && r.title && <span className="ad-line-sub">{r.title}</span>}
-        {did.length > 0 ? <><span className="ad-line-sub">{DID[r.state]()}</span><ul className="ad-unit-did" data-ui="진행 줄의 한 일">{did.map((x) => <li key={x}>{x}</li>)}</ul></>
+        {did.length > 0 ? <ul className={did.length > 1 ? 'ad-unit-did' : 'ad-unit-did one'} data-ui="진행 줄의 한 일" aria-label={DID[r.state]()}>{did.map((x) => <li key={x}>{x}</li>)}</ul>
           : <span className="muted">{read.isLoading ? t('PR 설명을 읽는 중…', 'Reading the pull request…') : read.isError ? t('PR 설명을 읽지 못했습니다. 다시 펼치면 다시 읽습니다.', 'Could not read the pull request. Open the row again to retry.') : t('이 PR은 바꾼 것을 따로 적지 않았습니다.', 'This pull request does not list what it changed.')}</span>}
-        {made ? <TextButton sm data-ui="만든 대화 열기" onClick={() => go({ page: 'agent', id: made })}>{t('만든 대화에서 묻기 ›', 'Ask in the chat that made it ›')}</TextButton>
-          : <TextButton sm data-ui="앱 개발 대화로 묻기" onClick={() => setAsk(true)}>{t('앱 개발 대화로 묻기 ›', 'Ask in an app chat ›')}</TextButton>}
+        {made ? <TextButton sm muted data-ui="만든 대화 열기" onClick={() => go({ page: 'agent', id: made })}>{t('만든 대화에서 묻기 ›', 'Ask in the chat that made it ›')}</TextButton>
+          : <TextButton sm muted data-ui="앱 개발 대화로 묻기" onClick={() => setAsk(true)}>{t('앱 개발 대화로 묻기 ›', 'Ask in an app chat ›')}</TextButton>}
       </span>}
     </span>
     <span className="muted info-row-meta">{s.name}{r.pr !== null && <> · {repo ? <TextButton href={`${repo}/pull/${r.pr}`} target="_blank" rel="noreferrer">#{r.pr}</TextButton> : `#${r.pr}`}</>}</span>
