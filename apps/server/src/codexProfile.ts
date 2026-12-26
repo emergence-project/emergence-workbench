@@ -16,6 +16,7 @@ import path from 'node:path'
 import { within } from './agentPlaces.js'
 import { gitDirsOf, type SandboxPlan } from './agentSandbox.js'
 import { realAt } from './envFolderParts.js'
+import { lockedGuides } from './guideLocks.js'
 import type { InnerGits } from './codexInner.js'
 import type { OpenNet } from './envNet.js'
 import type { Wall } from './envFolders.js'
@@ -68,8 +69,8 @@ export function codexProfile(plan: SandboxPlan, wall: Wall, o: { cwd: string; re
   for (const p of writes) map[p] = 'write'
   // 고치지 못할 자리는 지금 읽히는 곳만 「읽기」로 적는다: 닫힌 곳에 적으면 거꾸로 열린다
   for (const p of [...gits, ...shut]) if (accessAt(map, p) === 'write') map[p] = 'read'
-  // 이름을 이미 「읽기」로 적은 자리의 대소문자 꼴(잠긴 지침)은 무늬로 옮기지 않는다: 여기서는 무늬가 읽기까지 막아, 에이전트가 지침을 읽지 못한다
-  const readable = new Set(shut.filter((p) => map[p] === 'read').map((p) => p.toLowerCase()))
+  // 이름을 이미 「읽기」로 적은 잠긴 지침의 대소문자 꼴만은 무늬로 옮기지 않는다: 여기서는 무늬가 읽기까지 막아, 에이전트가 지침을 읽지 못한다
+  const readable = new Set((o.app ? [] : [cwd, ...wall.write]).flatMap(lockedGuides).filter((p) => accessAt(map, p) === 'read').map((p) => p.toLowerCase()))
   const globs: string[] = plan.filesystem.denyWrite.filter((p) => isGlob(p) && !p.includes(anyCase('.git')) && !gits.some((g) => p.startsWith(`${g}/`)) && !readable.has(p.replace(/\[([a-z])[A-Z]\]/g, '$1').toLowerCase()))
   for (const d of writes.filter((w) => w === cwd || wall.write.includes(w))) {
     for (const name of [...KEPT, ...(o.app ? [] : ['workbench'])]) {

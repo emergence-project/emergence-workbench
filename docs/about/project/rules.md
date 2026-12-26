@@ -31,9 +31,9 @@ mcp: [rules]
 - 앱이 모은 글은 `STATUS.md`의 규칙 절(공통 규칙 포함)과 이 프로젝트의 대화가 받는 지침 전체입니다. 읽기만 하고, 누르면 펼칩니다.
 - 지침 파일의 탭에서 연필을 누르면 원문을 고칩니다. 머리말은 보이지 않고 그대로 남습니다. 그 사이 바깥에서 파일이 바뀌었으면 저장하지 않고 알립니다. 저장하지 않은 글은 앱을 새로 고치기 전까지 남습니다.
 - 「잠그기」를 켜면 파일 머리말에 `locked: true`를 적고, 풀기 전에는 앱에서 고치지 않습니다. 고치기와 잠금은 사용자만 합니다. 에이전트의 요청은 거절합니다.
-- 프로젝트 대화는 잠긴 지침을 쓰기 도구로도 셸 명령으로도 고치지 못합니다. 격리된 대화는 OS 격리가, 격리가 없는 대화는 명령 판정이 막습니다. 거절된 에이전트는 바꿀 글을 사용자에게 보이라는 안내를 받습니다. 새로 만드는 규칙과 잠기지 않은 규칙은 막지 않습니다.
+- 프로젝트 대화는 잠긴 지침을 쓰기 도구로도 셸 명령으로도 고치지 못합니다. 격리된 대화는 OS 격리가, 격리가 없는 대화는 명령 판정이 막습니다. 거절된 에이전트는 바꿀 글을 사용자에게 보이라는 안내를 받습니다. 새로 만드는 규칙과 잠기지 않은 규칙은 막지 않습니다. 있는 지침을 읽지 못하면 잠긴 것으로 봅니다.
 - 잠그거나 풀면 격리가 없는 대화에는 바로 듣습니다. 격리된 대화의 셸에는 다음 지시부터 듣습니다(뒤에서 도는 명령이 있으면 그것이 끝난 뒤).
-- 잠금은 앱 밖 에이전트의 쓰기와, 명령 글에 그 파일이 드러나지 않는 쓰기(격리가 없는 대화에서 스크립트 파일을 돌리는 것 등)를 미리 막지 못합니다. 바뀐 것은 `agent:check`가 알립니다.
+- 확실히 막는 것은 격리입니다. 격리가 없는 대화의 셸은 명령 글을 읽어 흔한 꼴만 막습니다. 앱 밖 에이전트의 쓰기는 미리 막지 못합니다. 바뀐 것은 `agent:check`가 알립니다.
 - 공통 규칙은 설정 › 에이전트 › 공통 규칙에서 고칩니다. 지침 파일 목록의 「공통 규칙」 줄이 그리로 갑니다.
 - 지식 라이브러리(에이전트가 쓰는 이름 `_library`)는 프로젝트가 아닙니다. 그래도 지식 화면의 대화가 규칙 · 현황을 물으면(`rules` · `project_status`), 라이브러리 폴더의 `AGENTS.md` · `CLAUDE.md`와 짧은 현황(무엇인지 · 쓸 도구 · 답할 질문과 지시 · 끝나지 않은 라이브러리 작업의 수)으로 답합니다(12/2).
 ### 목적
@@ -73,9 +73,9 @@ mcp: [rules]
 - Text gathered by the app is the rule sections of `STATUS.md` (including the common rules) and the full guidance this project's conversations receive. It is read only and unfolds on click.
 - The pencil in a guidance file's tab edits the source. The front matter is not shown and stays as it is. If the file changed elsewhere in the meantime, the app does not save and says so. Unsaved text stays until the app is reloaded.
 - "Lock" writes `locked: true` in the front matter, and the app does not edit the file until it is unlocked. Only the user edits and locks. Requests from agents are refused.
-- Project conversations cannot change locked guidance, neither with the write tools nor with shell commands. The OS isolation blocks it in isolated conversations, and the command check refuses it in conversations without isolation. A refused agent is told to show the user the new text. New rules and rules that are not locked are not blocked.
+- Project conversations cannot change locked guidance, neither with the write tools nor with shell commands. The OS isolation blocks it in isolated conversations, and the command check refuses it in conversations without isolation. A refused agent is told to show the user the new text. New rules and rules that are not locked are not blocked. Guidance that exists but cannot be read counts as locked.
 - Locking or unlocking takes effect at once in conversations without isolation. In the shell of an isolated conversation it takes effect from the next instruction (after background commands finish, if any run).
-- The lock does not stop beforehand writes by agents outside the app, or writes where the command text does not show the file (such as running a script file in a conversation without isolation). `agent:check` reports such changes.
+- Only the isolation blocks for certain. In conversations without isolation the app reads the command text and refuses common forms only. The lock does not stop writes by agents outside the app beforehand. `agent:check` reports such changes.
 - The common rules are edited in Settings › Agents › Common rules. The "Common rules" row in the guidance file list goes there.
 - The knowledge library (agents call it `_library`) is not a project. But when a conversation on the knowledge screen asks for rules or status (`rules` · `project_status`), the app answers with the library folder's `AGENTS.md` · `CLAUDE.md` and a short status (what it is, which tools to use, questions and instructions to answer, the number of unfinished library tasks) (12/2).
 ### Purpose

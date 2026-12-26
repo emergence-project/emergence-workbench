@@ -84,9 +84,9 @@ export function routeFor(o: BlockedStep): { place: string; log?: string | undefi
   const at = placeIn(o.text), host = shellRefused(o.text) ? undefined : hostIn(o.text) ?? hostIn(o.command)
   const tool = APP_TOOLS[o.kind].find(([re]) => re.test(o.command))?.[1]
   const place = at ?? host ?? ''
-  // 잠긴 지침: 셸은 상대 경로만 적을 때가 많아 자리를 모른다. 그때는 오류 줄과 명령에 적힌 이름으로 본다
-  const line = `${o.text.split(/\\n|\n/).find(shellRefused) ?? ''}\n${o.command}`.toLowerCase()
-  const guide = shellRefused(o.text) ? o.locked?.find((f) => (at ? f.toLowerCase() === at.toLowerCase() : line.includes(path.basename(f).toLowerCase()))) : undefined
+  // 잠긴 지침: 셸의 오류는 상대 경로만 적을 때가 많다. 오류 줄에 그 파일이 적혔을 때만 본다
+  const words = shellRefused(o.text) ? (o.text.split(/\\n|\n/).find(shellRefused) ?? '').toLowerCase().split(/[\s'"`:]+/).map((x) => x.replace(/^(?:\.\/)+/, '')) : []
+  const guide = o.locked?.find((f) => f.toLowerCase() === (shellRefused(o.text) ? at?.toLowerCase() : '') || words.some((x) => /\w/.test(x) && (f.toLowerCase() === x || f.toLowerCase().endsWith(`/${x}`))))
   if (guide) return { place: guide, say: `The isolation refused this write. ${lockedSay(path.basename(guide))}` }
   // 라이브러리 대화와 한 가지만 시킨 대화는 project지만 confirm_ask가 없다 (12/26 피드백)
   if (tool) return { place: tool, log: tool, say: `The isolation refused this command. The app does this work itself: use the tool ${tool}. If this conversation does not have that tool, tell the user what is left to do. ${STOP}` }

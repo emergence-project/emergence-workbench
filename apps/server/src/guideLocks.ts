@@ -20,15 +20,18 @@ export function isLocked(raw: string): boolean {
   try { const v: unknown = YAML.parse(f.yaml); return !!v && typeof v === 'object' && Reflect.get(v, 'locked') === true } catch { return false }
 }
 
-/** 지금 잠긴 지침 파일의 절대 경로. 적힌 자리와 링크를 따라간 자리를 모두 준다 (CLAUDE.md가 AGENTS.md를 가리키는 링크면 둘 다) */
+/** 없어서 못 읽은 것인가. 다른 까닭으로 못 읽으면 잠긴 것으로 본다: 읽지 못하게 만들어 잠금을 풀지 못하게 */
+const gone = (e: unknown): boolean => { const code: unknown = e instanceof Error && 'code' in e ? e.code : undefined; return code === 'ENOENT' || code === 'ENOTDIR' }
+
+/** 지금 잠긴 지침 파일의 절대 경로. 적힌 자리와 링크를 따라간 자리를 모두 준다 (CLAUDE.md가 AGENTS.md를 가리키는 링크면 둘 다). 규칙 폴더를 읽지 못하면 그 폴더를 통째로 준다 */
 export function lockedGuides(repo: string): string[] {
-  let rules: string[] = []
-  try { rules = fs.readdirSync(path.join(repo, RULES)).filter((n) => n.endsWith('.md') && !n.startsWith('.')).map((n) => `${RULES}/${n}`) } catch { /* 규칙이 없는 저장소 */ }
-  const root = realAt(repo)
-  return [...new Set([...TOP_GUIDES, ...rules].flatMap((f) => {
+  const root = realAt(repo), both = (f: string) => [path.resolve(repo, f), path.join(root, f)]
+  let rules: string[] = [], shut: string[] = []
+  try { rules = fs.readdirSync(path.join(repo, RULES)).filter((n) => n.endsWith('.md') && !n.startsWith('.')).map((n) => `${RULES}/${n}`) } catch (e) { if (!gone(e)) shut = both(RULES) }
+  return [...new Set([...shut, ...[...TOP_GUIDES, ...rules].flatMap((f) => {
     const at = path.join(repo, f), real = realAt(at)
-    try { return isInside(root, real) && isLocked(fs.readFileSync(real, 'utf8')) ? [path.resolve(at), path.join(root, f), real] : [] } catch { return [] }
-  }))]
+    try { return isLocked(fs.readFileSync(at, 'utf8')) && isInside(root, real) ? [...both(f), real] : [] } catch (e) { return gone(e) ? [] : both(f) }
+  })])]
 }
 
 /** 잠긴 지침의 저장소 기준 이름 */

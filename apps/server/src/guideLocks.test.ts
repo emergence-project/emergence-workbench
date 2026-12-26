@@ -2,13 +2,13 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeEach, expect, it, describe } from 'vitest'
+import { afterAll, beforeEach, expect, it, describe, vi } from 'vitest'
 import { judge, type PolicyCtx } from './agentPolicy.js'
 import { shutAt } from './agentResearchWrite.js'
 import { sandboxFor } from './agentSandbox.js'
 import { codexProfile, accessAt } from './codexProfile.js'
 import { routeFor } from './envBlocked.js'
-import { sameAccess, wallFor } from './envFolders.js'
+import { wallFor } from './envFolders.js'
 import { lockedGuides, lockedNames } from './guideLocks.js'
 
 const made: string[] = []
@@ -51,6 +51,24 @@ describe('격리가 없는 대화', () => {
     lock('AGENTS.md', false); lock(RULE, false)
     expect([before, WRITES.filter((c) => locks(c)).length, lockedGuides(repo)]).toEqual([WRITES.length, 0, []])
   })
+  it('셸이 읽은 낱말로 본다', () => {
+    for (const c of ['echo x > AG"EN"TS.md', 'echo x > AGENTS\\.md', 'rm {AGENTS,b}.md', 'dd if=a of=AGENTS.md', 'pushd workbench && echo x > rules/notation.md', 'cd workbench; cd rules; echo x > ./notation.md', 'chmod 000 workbench/rules']) expect(locks(c), c).toBe(true)
+    for (const c of ['echo x > "AGENTS copy.md"', 'dd if=AGENTS.md of=b.md', 'cp {AGENTS,b}.md out/', 'pushd code && echo x > a.md', 'chmod +x code/run.sh']) expect(locks(c), c).toBe(false)
+  })
+  it('없으면 잠긴 것이 없고, 있는데 읽지 못하면 잠긴 것으로 본다', () => {
+    const real = { dir: fs.readdirSync, file: fs.readFileSync }, fail = (code: string) => { throw Object.assign(new Error(code), { code }) }
+    const rules = path.join(repo, 'workbench/rules'), top = path.join(repo, 'AGENTS.md')
+    let code = 'EACCES'
+    const dir = vi.spyOn(fs, 'readdirSync').mockImplementation(((p: string, ...a: []) => (p === rules ? fail(code) : real.dir(p, ...a))) as never)
+    const file = vi.spyOn(fs, 'readFileSync').mockImplementation(((p: string, ...a: []) => (p === top ? fail(code) : real.file(p, ...a))) as never)
+    try {
+      for (code of ['EACCES', 'EIO']) {
+        expect(lockedGuides(repo), code).toEqual(expect.arrayContaining([rules, top]))
+        for (const c of ['echo x > workbench/rules/new.md', 'chmod 755 workbench/rules', 'echo x > AGENTS.md']) expect(locks(c), c).toBe(true)
+      }
+      for (code of ['ENOENT', 'ENOTDIR']) expect(lockedNames(repo), code).toEqual(['AGENTS.md']) // 남은 하나는 CLAUDE.md 링크로 읽은 것
+    } finally { dir.mockRestore(); file.mockRestore() }
+  })
   it('저장소 밖을 가리키는 링크와 머리말이 없는 파일은 잠긴 지침이 아니다', () => {
     const out = path.join(tmp, 'out.md'); fs.writeFileSync(out, '---\nlocked: true\n---\n'); fs.rmSync(path.join(repo, 'AGENTS.md')); fs.symlinkSync(out, path.join(repo, 'AGENTS.md'))
     expect(lockedNames(repo)).toEqual([RULE])
@@ -79,21 +97,34 @@ describe('격리가 걸린 대화', () => {
     expect(say('echo x > AGENTS.md', 'zsh: operation not permitted: AGENTS.md')).toContain('locked guidance')
     expect(say('python3 a.py', `PermissionError: [Errno 1] Operation not permitted: '${path.join(repo, RULE)}'`)).toContain('locked guidance')
     expect(say('python3 a.py', `Operation not permitted: '${path.join(repo, '.git/hooks/x')}'`)).not.toContain('locked guidance')
+    // 명령에 이름이 있을 뿐이거나 다른 폴더의 같은 이름이면 아니다
+    expect(say('cat AGENTS.md > /x/out.txt', 'zsh: operation not permitted: /x/out.txt')).not.toContain('locked guidance')
+    expect(say('cp AGENTS.md code/', 'cp: code/AGENTS.md: Operation not permitted')).not.toContain('locked guidance')
   })
-  it('잠그거나 풀면 열어 둔 에이전트를 다시 연다', () => {
-    const f = { read: [], write: [], files: [] }
-    expect([sameAccess({ ...f, locked: ['/a'] }, f), sameAccess({ ...f, locked: [] }, f), sameAccess({ ...f, locked: ['/a'] }, { ...f, locked: ['/a'] })]).toEqual([false, true, true])
-  })
-  it('격리된 Codex도 잠긴 지침을 읽기만 한다', () => {
+  /** 맥의 격리 설정과 Codex 묶음. 추가한 「읽기와 수정」 폴더와 Lean 캐시도 함께 */
+  const codexOf = (readOnly = false) => {
     const was = Object.getOwnPropertyDescriptor(process, 'platform')!
     Object.defineProperty(process, 'platform', { ...was, value: 'darwin' })
     try {
-      const home = path.join(tmp, 'home'), temp = path.join(home, 't'); fs.mkdirSync(temp, { recursive: true })
-      const wall = wallFor({ cwd: repo, configDir: cfg(), folders: { read: [], write: [], files: [] }, tools: [], readOnly: false, gits: [], temp, home, env: {} })!
-      const p = sandboxFor({ cwd: repo, readable: [], app: false, central: false, readOnly: false, configDir: cfg(), home, env: {}, ready: true, wall })!
-      const f = codexProfile(p, wall, { cwd: repo, readOnly: false, app: false, sites: [] })!.filesystem
-      expect(['AGENTS.md', 'CLAUDE.md', RULE, 'code/AGENTS.md'].map((x) => accessAt(f, path.join(repo, x)))).toEqual(['read', 'read', 'read', 'write'])
-      expect(Object.entries(f).filter(([k, v]) => v === 'deny' && /\[aA\]\[gG\]\[eE\]\[nN\]/.test(k))).toEqual([]) // 무늬로 막으면 읽지도 못한다
+      const home = path.join(tmp, 'home'), temp = path.join(home, 't'), side = path.join(home, 'side'), leanDir = path.join(home, 'lean')
+      for (const d of [temp, leanDir, path.join(side, '.git/hooks')]) fs.mkdirSync(d, { recursive: true })
+      fs.writeFileSync(path.join(side, '.git/config'), ''); fs.writeFileSync(path.join(side, '.git/HEAD'), 'ref: refs/heads/main\n'); for (const d of ['objects', 'refs']) fs.mkdirSync(path.join(side, '.git', d), { recursive: true })
+      const wall = wallFor({ cwd: repo, configDir: cfg(), folders: { read: [], write: [side], files: [] }, tools: [], readOnly, gits: [], temp, home, env: {}, cache: leanDir })!
+      const p = sandboxFor({ cwd: repo, readable: [], app: false, central: false, readOnly, configDir: cfg(), home, env: {}, ready: true, wall, leanDir })!
+      return { side, plan: p, f: codexProfile(p, wall, { cwd: repo, readOnly, app: false, sites: [] })!.filesystem }
     } finally { Object.defineProperty(process, 'platform', was) }
+  }
+  it('격리된 Codex도 잠긴 지침을 읽기만 한다', () => {
+    const { f } = codexOf()
+    expect(['AGENTS.md', 'CLAUDE.md', RULE, 'code/AGENTS.md'].map((x) => accessAt(f, path.join(repo, x)))).toEqual(['read', 'read', 'read', 'write'])
+    for (const g of [f, codexOf(true).f]) expect(Object.entries(g).filter(([k, v]) => v === 'deny' && /\[aA\]\[gG\]\[eE\]\[nN\]/.test(k))).toEqual([]) // 무늬로 막으면 읽지도 못한다
+  })
+  it('Codex 묶음에서 빼는 무늬는 잠긴 지침의 것뿐이다: Lean 캐시와 추가한 폴더의 git 무늬는 그대로 막는다', () => {
+    const lost = () => { const { f, plan: p, side } = codexOf(); return { side, all: p.filesystem.denyWrite.filter((g) => g.includes('[')), lost: p.filesystem.denyWrite.filter((g) => g.includes('[') && !g.includes('.[gG][iI][tT]') && f[g] !== 'deny') } }
+    const on = lost(); expect(on.lost.length).toBeGreaterThan(0); expect(on.lost.every((g) => g.startsWith(repo))).toBe(true)
+    lock('AGENTS.md', false); lock(RULE, false)
+    const off = lost()
+    expect(off.lost).toEqual([])
+    expect(off.all.some((g) => g.startsWith(path.join(off.side, '.git')))).toBe(true); expect(off.all.some((g) => /\/lean\//.test(g))).toBe(true)
   })
 })
