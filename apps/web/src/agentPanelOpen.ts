@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
+import { LIBRARY_RID } from '@rw/core'
 import { openRight } from './noteScreen'
-import { go } from './router'
+import { go, parseRoute } from './router'
 import { store, str } from './store'
 
 /**
@@ -23,6 +24,8 @@ export function setPanelChat(rid: string, id: string | null) {
   window.dispatchEvent(new CustomEvent(AGENT_PANEL_OPEN))
 }
 export function openChatInSidebar(rid: string, id: string | null) {
+  // 프로젝트에서 연 개념노트 옆에는 그 프로젝트의 대화 칸이 있다 (12/26): 지식의 대화는 거기에 열리지 않으니 에이전트 화면에서 연다
+  if (id && rid === LIBRARY_RID && parseRoute(location.hash).page === 'concept') return go({ page: 'agent', id })
   setPanelChat(rid, id)
   openRight('agent')
 }

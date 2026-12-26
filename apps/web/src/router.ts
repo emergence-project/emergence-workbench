@@ -73,7 +73,7 @@ export type Route =
   /** 옛 레일의 저장소: 설정 › 저장소로 연다 (12/23). 현황과 저장소 쪽의 「저장소에서 동기화 ›」가 아직 쓴다 */
   | { page: 'repos' }
   /** 폰의 프로젝트 탭 (10/31): 목록 · 프로젝트 안(주제 · 기록 · 맡긴 일) · 주제의 노트 */
-  | { page: 'projects'; /** rid가 아닌 이름: 'rid' 있는 화면은 프로젝트 작업 화면으로 본다 (App.tsx) */ project?: string; view?: 'records' | 'tasks'; tid?: string }
+  | { page: 'projects'; /** rid가 아닌 이름: 'rid' 있는 화면은 프로젝트 작업 화면으로 본다 (App.tsx) */ project?: string; view?: 'records' | 'tasks' | 'chats'; tid?: string }
   /** 에이전트 고침 검토 (10/8). scope는 목록을 그 프로젝트(또는 library)만 */
   | { page: 'review'; key?: string; scope?: string }
   /** 거르기(filter)나 list가 있으면 목록, 없으면 첫 화면 (10/6 라이브러리 L2) */
@@ -222,7 +222,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'projects') {
     if (!parts[1]) return { page: 'projects' }
     if (parts[2] === 't' && parts[3]) return { page: 'projects', project: parts[1], tid: parts[3] }
-    if (parts[2] === 'records' || parts[2] === 'tasks') return { page: 'projects', project: parts[1], view: parts[2] }
+    if (parts[2] === 'records' || parts[2] === 'tasks' || parts[2] === 'chats') return { page: 'projects', project: parts[1], view: parts[2] }
     return { page: 'projects', project: parts[1] }
   }
   if (parts[0] === 'agent') return parts[1] ? { page: 'agent', id: parts[1], ...(parts[1] === 'repo' && parts[2] && { project: parts[2] }) } : { page: 'agent' }
