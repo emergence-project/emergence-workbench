@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, APP_RID, CENTRAL_RID, type Attach, type Chat, type ChatItem, type Todo } from './api'
 import { LIBRARY_RID } from '@rw/core'
-import { t } from './i18n'
+import { josa, t } from './i18n'
 import { Icon } from './icons'
 import { MemoText } from './memo'
 import { Mockups } from './Mockups'
@@ -187,7 +187,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     // 설정을 좁혀 이 대화의 권한도 좁힘 (12/1, 서버 agentTrustNarrow.ts): 옅은 한 줄
     case 'narrowed': return (
       <li className="ac-note muted" data-ui="권한 좁힘" title={when}>
-        {it.trust !== it.from ? t(`설정이 바뀌어 이 대화의 권한을 「${TRUST_NAME[it.trust]}」로 좁혔습니다`, `Settings changed: this conversation's permission narrowed to "${TRUST_NAME[it.trust]}"`) : t('설정이 바뀌어 이 대화의 권한을 좁혔습니다', 'Settings changed: this conversation\'s permission narrowed')}
+        {it.trust !== it.from ? t(`설정이 바뀌어 이 대화의 권한을 「${TRUST_NAME[it.trust]}」${josa(TRUST_NAME[it.trust], '로')} 좁혔습니다`, `Settings changed: this conversation's permission narrowed to "${TRUST_NAME[it.trust]}"`) : t('설정이 바뀌어 이 대화의 권한을 좁혔습니다', 'Settings changed: this conversation\'s permission narrowed')}
         {it.off?.length ? ` · ${t('자동 허용 끔', 'Auto-allow off')}: ${it.off.map((k) => AUTO_NAME[k]).join(' · ')}` : ''}
       </li>
     )

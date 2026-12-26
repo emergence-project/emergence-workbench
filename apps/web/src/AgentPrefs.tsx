@@ -24,7 +24,7 @@ import { IconButton, TextButton } from './parts/Button'
 
 type Kind = NonNullable<ReturnType<typeof useAgentKinds>>[number]
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
-/** 격리가 없는 대화의 권한으로 고를 수 있는 것 (명세 138: 맡기기 · 묻기 · 읽기만. 옛 값 「편집 자동」은 골라 둔 때만 보인다) */
+/** 격리가 없는 대화의 권한으로 고를 수 있는 것 (명세 138: 자동 · 묻기 · 읽기만. 옛 값 「편집 자동」은 골라 둔 때만 보인다) */
 const capsOf = (now: AgentTrust): AgentTrust[] => trustChoices({ claude: false, now })
 const account = (k: Kind | undefined) => [k?.email, k?.plan].filter(Boolean).join(' · ')
 

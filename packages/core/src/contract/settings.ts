@@ -94,7 +94,7 @@ export const AgentSettings = z.object({
   kinds: KindPrefs,
   /** 「묻지 않게 바꾸기」를 누른 환경 (명세 138 PR 3, agent-settings.ts kindStart). 서버와 맞춘 맥은 서버의 값 */
   free: z.array(z.enum(CHAT_ENVS)).optional(),
-  /** 새 설치에서 시작 권한을 정하지 않은 동안: 격리되면 맡기기, 아니면 묻기 (12/26, kindStart). 서버와 맞춘 맥은 서버의 값 */
+  /** 새 설치에서 시작 권한을 정하지 않은 동안: 격리되면 자동, 아니면 묻기 (12/26, kindStart). 서버와 맞춘 맥은 서버의 값 */
   start: z.literal('isolation').optional(),
   /** 하나로 합친 설정의 안내를 보았다 (명세 138). 이 컴퓨터의 값 */
   mergeSeen: z.literal(true).optional(),

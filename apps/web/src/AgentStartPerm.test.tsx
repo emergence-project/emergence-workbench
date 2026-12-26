@@ -8,8 +8,8 @@ const html = (s = DEFAULT_AGENT_SETTINGS, locked = false) => renderToStaticMarku
 const narrow = normalizeAgentSettings({ per: { 'claude-code': { trust: 'ask' } }, kinds: { base: { trust: 'auto' }, project: { trust: 'ask' }, record: { trust: 'read' } } })
 
 describe('새 대화의 권한', () => {
-  it('옛 값이 없으면 설명만 보인다: 새 대화는 맡기기', () => {
-    expect(html()).toContain('새 대화는 「맡기기」로 시작합니다')
+  it('옛 값이 없으면 설명만 보인다: 새 대화는 자동', () => {
+    expect(html()).toContain('새 대화는 「자동」으로 시작합니다')
     expect(html()).not.toContain('묻지 않게 바꾸기')
     expect(narrowEnvs(DEFAULT_AGENT_SETTINGS)).toEqual([])
   })
@@ -39,7 +39,7 @@ describe('새 대화의 권한', () => {
     expect(freeLost('project', narrow)).toContain('바꾸지 못했습니다')
     expect(freeLost('project', normalizeAgentSettings({ free: { project: true } }, narrow))).toBeNull()
   })
-  it('새 설치: 격리된 환경은 맡기기로 시작하고, 격리가 없거나 모르는 환경만 묻기 줄이 보인다', () => {
+  it('새 설치: 격리된 환경은 자동으로 시작하고, 격리가 없거나 모르는 환경만 묻기 줄이 보인다', () => {
     const fresh = agentSettingsAtInstall({ start: 'isolation' }, true)
     const kinds = { central: 'on', project: 'on', sub: 'follow', feedback: 'off', app: 'off', record: 'on', screen: 'off' } as const
     const boxed = { ...fresh, isolation: { ready: true, kinds } }
