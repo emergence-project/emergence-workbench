@@ -1066,7 +1066,8 @@ try {
       const sel = c.startsWith('[') ? c : `[data-ui="${c}"]`
       // 숨은 탭(열어 둔 다른 노트)에도 같은 부위가 있으니 보이는 것을 누른다
       const target = page.locator(sel).filter({ visible: true }).first()
-      if ((on || sel.includes('data-mode=')) && await target.evaluate((el) => el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-selected') === 'true', undefined, { timeout: 10_000 }).catch(() => false)) continue
+      // 대화 화면의 레일 단추(「… 칸 버튼」 등)는 켜진 것을 누르면 사이드바가 닫히니, 이미 켜졌으면 누르지 않는다 (12/27)
+      if (await target.evaluate((el, asked) => (asked || !!el.closest('.rail-r[data-ui="오른쪽 레일"]')) && (el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-selected') === 'true'), on || sel.includes('data-mode='), { timeout: 10_000 }).catch(() => false)) continue
       await target.click({ timeout: 10_000, force }).catch(() => problems.push(`${name}: ${sel}를 누르지 못함`))
     }
     if (name.startsWith('chat-older')) await page.locator('[data-ui="대화 줄들"]').first().evaluate((el) => { el.scrollTop = 0 }).catch(() => {})
