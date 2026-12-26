@@ -24,6 +24,7 @@ import { seedOutputTask, seedTaskList } from './task-list.mjs'
 import { seedVerification } from './verification.mjs'
 import { appDocsReply, entrustReply, specClaimsReply } from './app-docs.mjs'
 import { texPackagesShot, texShot } from './tex.mjs'
+import { showOlder } from './chat-older.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
 const CONCEPT_SUGGESTION_SHOTS = ['knowledge-suggestion', 'knowledge-suggestion-pane', 'knowledge-suggestion-review', 'knowledge-suggestion-check']
@@ -74,6 +75,11 @@ const envFoldersShot = (en, walls) => ({ home: '/Users/me', envs: [
   ] },
   { env: 'app', walls, folders: [], net: ALL_SITES, blocked: [] },
 ] })
+/** 환경의 도구 (명세 138): MCP 서버가 많을 때 */
+const envToolsShot = () => ({ canEdit: true, servers: ['airtable', 'arxiv', 'asana', 'calendar', 'crossref', 'figma', 'github', 'jupyter', 'notion', 'oeis', 'sagemath', 'zotero'].map((name, i) => {
+  const url = i % 3 === 1, envs = ['arxiv', 'crossref', 'zotero'].includes(name) ? ['project', 'app'] : name === 'github' ? ['app'] : []
+  return { name, type: url ? 'http' : 'stdio', where: url ? `mcp.${name}.org` : i % 2 ? 'uvx' : 'npx', keys: [], use: envs.length === 2 ? 'all' : envs[0] ?? 'off', envs }
+}) })
 /** 길어진 목록 (명세 138, 12/25 승인 시안): 폴더 24개와 사이트 24개 */
 const envLongShot = (en) => {
   const view = envFoldersShot(en, true)
@@ -899,6 +905,7 @@ try {
     if (name.includes('settings-env-')) {
       await page.goto('about:blank')
       await page.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: /-env-(list-)?long/.test(name) ? envLongShot(options.lang === 'en') : envFoldersShot(options.lang === 'en', !name.endsWith('-nowalls')) }))
+      if (name === 'settings-env-tools') await page.route(/\/api\/mcp-servers$/, (route) => route.fulfill({ json: envToolsShot() }))
     }
     // 그림 화면의 TeX 묻는 줄 (12/14 시안): TeX 상태와 그림 목록의 못 그린 tikz 표시를 지어낸 답으로 (예제 컴퓨터의 TeX와 상관없이 같은 그림)
     if (name === 'figures-tex-ask' || name === 'figure-tex-ask') {
@@ -979,6 +986,7 @@ try {
     if (name === 'agent-unseen') { await page.goto(base); await page.evaluate(() => localStorage.removeItem('rw-agent-seen')); await page.goto('about:blank') }
     if (name === 'agent-recent') { await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-side-agent', 'false')); await page.goto('about:blank') }
     if (name.startsWith('agent-archive') && done) { await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) }); await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"')); await page.goto('about:blank') }
+    if (name.startsWith('chat-older') && done) await showOlder(page, done, options.lang === 'en')
     const at = name.startsWith('app-link-') ? await seedAppLink(page, name, { base, lang: options.lang, root }) : name === 'settings-app-box-confirm-mac' ? macWindow(base) : base
     if (name === 'agent-overwritten' || name === 'agent-overwritten-restored') {
       try { seedWriteCopies(sandbox, researches[0], done) } catch (e) { problems.push(`${name}: 예제 사본을 넣지 못함 (${e.message})`) }
@@ -1022,6 +1030,8 @@ try {
       if ((on || sel.includes('data-mode=')) && await target.evaluate((el) => el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-selected') === 'true', undefined, { timeout: 10_000 }).catch(() => false)) continue
       await target.click({ timeout: 10_000, force }).catch(() => problems.push(`${name}: ${sel}를 누르지 못함`))
     }
+    if (name.startsWith('chat-older')) await page.locator('[data-ui="대화 줄들"]').first().evaluate((el) => { el.scrollTop = 0 }).catch(() => {})
+    if (name === 'chat-find') await page.locator('[data-ui="대화 찾기"]').first().fill(options.lang === 'en' ? 'five color' : '다섯 색', { timeout: 10_000 }).then(() => page.locator('[data-ui="찾은 줄"]').first().waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: 글에서 찾은 줄이 없음`))
     // 질문 카드: 직접 쓴 답이 있어 「보내기」가 켜진 모습
     if (name === 'agent-ask-question') await page.locator('[data-ui="질문 카드"] textarea').first().fill(options.lang === 'en' ? 'Leave it in both places' : '두 곳에 모두 남겨 주세요', { timeout: 10_000 }).catch(() => problems.push(`${name}: 직접 쓰기 칸에 적지 못함`))
     // 그림 파일을 입력란 위로 끌고 온 모습 (12/2 chatDrop.ts): 놓지 않고 찍고, 찍은 뒤 끌기를 끝내 표시를 끈다(아래 dragend)
@@ -1347,7 +1357,7 @@ try {
       await archiveDone(false)
       await page.goto('about:blank')
     }
-    if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
+    if (name.startsWith('chat-older') || name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
     if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name === 'agent-guide-card' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
@@ -1398,6 +1408,7 @@ try {
       if (name === 'phone-ai-key-dialog') await phone.route(/\/api\/app-password$/, (route) => route.fulfill({ json: { state: 'set', here: false } }))
       if (name === 'phone-next-accounts') { await phone.unroute(/\/api\/app-password$/); await phone.goto('about:blank') }
       if (name.startsWith('phone-env-')) { await phone.unroute(/\/api\/settings\/env-folders$/); await phone.goto('about:blank'); await phone.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: name.startsWith('phone-env-long') ? envLongShot(options.lang === 'en') : envFoldersShot(options.lang === 'en', true) })) }
+      if (name === 'phone-env-tools') await phone.route(/\/api\/mcp-servers$/, (route) => route.fulfill({ json: envToolsShot() }))
       if (name === 'phone-agent-handed' && done) await showHanded(phone, done)
       const at = name.startsWith('phone-app-link-') ? await seedAppLink(phone, name, { base, lang: options.lang, root }) : base
       await phone.goto(at + hash.replace('{rid}', encodeURIComponent(rid)).replace('{done}', encodeURIComponent(done)))
@@ -1406,6 +1417,7 @@ try {
       if (name === 'phone-about') await phone.locator('[data-ui="소개"]').first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 소개 화면이 뜨지 않음`))
       for (const c of [click ?? []].flat()) await phone.locator(c).filter({ visible: true }).first().click({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${c} 없음`))
       await phone.locator(`[data-ui="${ui}"]`).filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${ui} 없음`))
+      if (name === 'phone-chat-find') await phone.locator('[data-ui="대화 찾기"]').first().fill(options.lang === 'en' ? 'five color' : '다섯 색', { timeout: 10_000 }).then(() => phone.locator('[data-ui="찾은 줄"]').first().waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: 글에서 찾은 줄이 없음`))
       // 답 말풍선 (12/2 시안 E): 대화는 맨 아래(검토 카드)에서 열리니 말풍선까지 올린다
       if (name === 'phone-next-accounts') await phone.locator('[data-ui="이어서 할 계정"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 이어서 할 계정까지 내리지 못함`))
       if (name === 'phone-answer') await phone.locator('[data-ui="에이전트 답"]').filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 답 말풍선까지 올리지 못함`))

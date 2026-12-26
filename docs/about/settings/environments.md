@@ -7,12 +7,12 @@ definition: layout/settings
 component: 설정
 title: { ko: 환경, en: Environments }
 goal:
-  ko: 사용자는 격리된 대화가 묻지 않고 쓰는 폴더와 사이트를 환경마다 보고, 추가하고, 제거한다.
-  en: The user sees, adds and removes, for each environment, the folders and sites that isolated conversations use without asking.
+  ko: 사용자는 격리된 대화가 묻지 않고 쓰는 폴더와 사이트, 대화가 쓰는 도구를 환경마다 보고 고친다.
+  en: For each environment, the user sees and changes the folders and sites that isolated conversations use without asking, and the tools that conversations use.
 summary:
-  ko: 설정 › 에이전트 › 환경은 중앙 · 프로젝트와 라이브러리 · 앱 개발의 폴더와 네트워크를 정하는 쪽입니다. 환경을 누르면 앱이 정한 폴더와 내가 추가한 폴더가 보입니다. 폴더는 「읽기」나 「읽기와 수정」으로 추가하고, 추가할 수 없는 폴더는 이유를 보입니다. 네트워크는 「모든 사이트」나 「적은 사이트만」입니다. 에이전트는 필요한 폴더나 사이트를 카드로 청하고, 사용자가 답합니다.
-  en: Settings › Agents › Environments sets the folders and the network of Central, Projects and library, and App development. Pressing an environment shows the folders set by the app and the folders you added. A folder is added as Read or as Read and edit, and a folder that cannot be added shows the reason. The network is All sites or Listed sites only. An agent asks for a folder or site it needs with a card, and the user answers.
-code: [apps/web/src/EnvFolders.tsx, apps/web/src/envNames.ts, apps/server/src/envFolderMerge.ts, apps/web/src/EnvNetwork.tsx, apps/web/src/AgentEnvCard.tsx, apps/server/src/agentEnvAsk.ts, apps/server/src/envNet.ts, apps/server/src/envBlocked.ts, apps/server/src/mcpEnvAsk.ts, packages/core/src/contract/envAsk.ts, apps/server/src/routes/envFolders.ts, apps/server/src/envFolders.ts, apps/server/src/agentWallNotice.ts, packages/core/src/contract/envFolders.ts]
+  ko: 설정 › 에이전트 › 환경은 중앙 · 프로젝트와 라이브러리 · 앱 개발의 폴더, 네트워크, 도구를 정하는 쪽입니다. 환경을 누르면 앱이 정한 폴더와 내가 추가한 폴더가 보입니다. 폴더는 「읽기」나 「읽기와 수정」으로 추가하고, 추가할 수 없는 폴더는 이유를 보입니다. 네트워크는 「모든 사이트」나 「적은 사이트만」입니다. 도구는 터미널 출력 읽기와 MCP 서버를 켜고 끕니다. 에이전트는 필요한 폴더나 사이트를 카드로 청하고, 사용자가 답합니다.
+  en: Settings › Agents › Environments sets the folders, the network and the tools of Central, Projects and library, and App development. Pressing an environment shows the folders set by the app and the folders you added. A folder is added as Read or as Read and edit, and a folder that cannot be added shows the reason. The network is All sites or Listed sites only. Tools turns reading the terminal and each MCP server on or off. An agent asks for a folder or site it needs with a card, and the user answers.
+code: [apps/web/src/EnvFolders.tsx, apps/web/src/envNames.ts, apps/server/src/envFolderMerge.ts, apps/web/src/EnvNetwork.tsx, apps/web/src/EnvTools.tsx, apps/server/src/agentMcp.ts, apps/web/src/AgentEnvCard.tsx, apps/server/src/agentEnvAsk.ts, apps/server/src/envNet.ts, apps/server/src/envBlocked.ts, apps/server/src/mcpEnvAsk.ts, packages/core/src/contract/envAsk.ts, apps/server/src/routes/envFolders.ts, apps/server/src/envFolders.ts, apps/server/src/agentWallNotice.ts, packages/core/src/contract/envFolders.ts]
 ---
 <!-- ko -->
 - 환경은 셋입니다: 중앙, 프로젝트와 라이브러리, 앱 개발. 환경마다 떨어진 카드 하나입니다. 카드 위쪽은 그 환경의 색 바탕에 기호 · 이름 · 쓰는 대화이고, 아래 세 칸은 수정 · 읽기 · 네트워크입니다. 칸에는 추가한 폴더의 수와 쓰이지 않는 폴더의 수, 접속하는 사이트의 범위가 보입니다. 카드를 누르면 그 환경이 열립니다. 연 환경도 같은 색 이름표가 있는 틀 하나이고, 그 위에서 다른 환경으로 바로 옮깁니다. 주소는 `#/settings/agents/environments/<central · project · app>`입니다.
@@ -30,6 +30,11 @@ code: [apps/web/src/EnvFolders.tsx, apps/web/src/envNames.ts, apps/server/src/en
   - 「적은 사이트만」이면 목록에 없는 사이트는 묻지 않고 막고, 에이전트가 카드로 청합니다. `*.example.org`는 그 아래의 모든 이름입니다. 「패키지 관리자」를 켜면 언어와 TeX의 꾸러미를 받는 곳에도 접속합니다. 이 컴퓨터와 내부 네트워크는 목록에 넣지 못합니다.
   - 목록은 격리된 명령의 접속과 에이전트의 페이지 읽기에 듣습니다. 웹 검색과, 격리가 없는 대화의 셸 명령에는 듣지 않습니다.
   - 좁히면 쉬는 대화는 바로 닫고, 일하는 대화는 하던 차례와 뒤에서 도는 명령이 끝난 뒤 닫습니다.
+- **도구**는 이 환경의 대화가 쓰는 도구입니다. 줄을 누르면 창이 열리고, 스위치를 누르면 바로 저장됩니다. 다음 지시부터 바뀝니다.
+  - 앱 도구(노트 · 기록 · 작업)는 늘 켜져 있습니다.
+  - 「터미널 출력 읽기」는 모든 환경에서 켜진 채로 시작합니다. 끄면 그 환경의 Claude · Codex · Antigravity 대화가 모두 [터미널](#/about/agents/terminal)의 출력을 읽지 못합니다. 전에 껐으면 모든 환경에서 꺼져 있습니다.
+  - MCP 서버는 하나씩 켜고 끕니다. 중앙은 모두 꺼진 채로 시작합니다. Claude 대화에만 붙습니다. 서버를 더하고 제거하는 자리와 옛 값을 옮기는 규칙은 [대화가 쓰는 MCP 서버](#/about/reference/mcp-servers)에 있습니다.
+  - 켠 서버가 위에 오고, 도구가 여덟을 넘으면 찾기 입력란이 생깁니다.
 - **폴더 · 사이트 카드**: 에이전트가 폴더(읽기, 읽기와 수정)나 사이트를 이유와 함께 청하면 대화에 카드가 뜹니다. 에이전트는 기다리지 않고 다른 일을 이어 갑니다.
   - 「이 대화만」은 그 대화의 「늘 허락한 것」에 들어가고, 거기서 빼면 다음 차례부터 막힙니다. 「환경에 추가」는 이 쪽의 목록에 들어가고, 카드에 어느 환경인지 적혀 있습니다. 겹치는 폴더는 위와 같이 합치되, 수정할 수 있게 되는 「읽기」 폴더는 합치지 않고 둡니다. 「거절」하면 같은 것을 그 대화에서 다시 청하지 못합니다. 폴더는 그 안과 그것을 품은 폴더도 같습니다.
   - 답하면 대화가 다시 열리며 새 폴더와 사이트를 씁니다. 뒤에서 도는 명령이 있으면 끊지 않고 끝나기를 기다립니다. 그 뒤 앱이 「이제 열렸습니다」를 보내 대화를 다시 엽니다. 사용자가 멈추거나 보관한 대화는 열지 않습니다.
@@ -58,6 +63,7 @@ code: [apps/web/src/EnvFolders.tsx, apps/web/src/envNames.ts, apps/server/src/en
 ### 지킬 것
 - 격리가 걸리지 않으면 그렇다고 보입니다. 쓰이지 않는 목록을 쓰이는 것처럼 보이지 않습니다.
 - 에이전트의 도구로는 폴더와 사이트를 추가하지 못합니다. 카드로 청하기만 합니다.
+- 에이전트는 환경의 도구를 켜거나 끄지 못합니다. 옛 값을 옮기거나 읽지 못할 때 도구가 늘어나지 않습니다.
 ### 결정
 - **환경 셋의 폴더를 설정 › 에이전트 › 환경에서 정하고, 환경은 목록에서 하나씩 연다(사용자 「추천대로 승인」, 명세 138).** (2026-12-25)
   - 까닭: 폴더 목록이 길어질 수 있고 폰에서도 같은 모양이어야 한다. 환경 셋을 나란히 두는 안은 버렸다.
@@ -70,6 +76,10 @@ code: [apps/web/src/EnvFolders.tsx, apps/web/src/envNames.ts, apps/server/src/en
 - **네트워크의 처음 값은 「모든 사이트」다(사용자 「묻지 않는다」, 명세 138 Q1).** (2026-12-25)
   - 까닭: 지금 자동 대화가 공개 사이트에 묻지 않고 접속한다. 격리는 어디로 가는지만 알고 무엇을 보내는지는 모른다.
   - 다시 볼 때: 보내면 안 되는 자료를 다루는 환경이 생기면.
+  - 출처: `.agents/specs/138-environment-settings.md`.
+- **환경마다 도구를 고르고, 중앙은 MCP 서버를 모두 끈 채로 시작한다(사용자가 그림을 보고 「추천대로 진행」, 명세 138).** (2026-12-26)
+  - 까닭: 명세 138의 처음 값 표에서 중앙의 도구는 앱 도구와 터미널 읽기뿐이다. 필요하면 사용자가 켠다.
+  - 다시 볼 때: 중앙에서 쓰는 MCP 서버를 매번 켜게 되면.
   - 출처: `.agents/specs/138-environment-settings.md`.
 
 <!-- en -->
@@ -88,6 +98,11 @@ code: [apps/web/src/EnvFolders.tsx, apps/web/src/envNames.ts, apps/server/src/en
   - With Listed sites only, a site not on the list is blocked without asking, and the agent asks for it with a card. `*.example.org` means every name under it. "Package managers" also connects to the sites that serve language and TeX packages. This computer and the local network cannot be listed.
   - The list applies to connections of isolated commands and to the agent's page reading. It does not apply to web search or to shell commands of conversations without isolation.
   - When you narrow it, a resting conversation closes at once, and a working one closes after its current turn and its background commands end.
+- **Tools** are the tools that conversations of this environment use. Pressing the row opens a dialog, and each switch saves at once. A change applies from the next message.
+  - App tools (notes, records, tasks) are always on.
+  - "Read the terminal" starts on in every environment. When it is off, no Claude, Codex or Antigravity conversation of that environment can read the output of the [terminal](#/about/agents/terminal). If you had turned it off before, it is off in every environment.
+  - MCP servers are turned on or off one by one. Central starts with all of them off. They attach to Claude conversations only. Adding and removing servers, and how older values are read, are in [MCP servers conversations use](#/about/reference/mcp-servers).
+  - Servers that are on come first, and with more than eight tools a find box appears.
 - **Folder or site card**: when an agent asks for a folder (Read, or Read and edit) or a site with a reason, a card appears in the conversation. The agent does not wait and goes on with other work.
   - "This conversation only" goes into that conversation's always-allowed list; taking it out blocks it from the next turn. "Add to environment" goes into the list on this page, and the card says which environment. Overlapping folders are merged as above, except that a Read folder that would become editable stays as it is. After "Refuse", that conversation cannot ask for the same thing again; for a folder this includes folders inside it and folders that contain it.
   - After an answer the conversation reopens with the new folder or site. Background commands are not cut off: the app waits for them to end, then sends "Open now" to reopen the conversation. A conversation the user stopped or archived is not reopened.
@@ -116,6 +131,7 @@ code: [apps/web/src/EnvFolders.tsx, apps/web/src/envNames.ts, apps/server/src/en
 ### Keep
 - When isolation is not active, say so. Never show an unused list as if it were in use.
 - An agent's tools cannot add folders or sites. They only ask with a card.
+- An agent cannot turn the tools of an environment on or off. Moving older values, or failing to read them, never adds a tool.
 ### Decisions
 - **The folders of the three environments are set in Settings › Agents › Environments, and environments open one at a time from a list (user "approved as recommended", spec 138).** (2026-12-25)
   - Why: a folder list can grow long, and the phone needs the same shape. Showing the three environments side by side was dropped.
@@ -128,4 +144,8 @@ code: [apps/web/src/EnvFolders.tsx, apps/web/src/envNames.ts, apps/server/src/en
 - **The first value of the network is All sites (user "do not ask", spec 138 Q1).** (2026-12-25)
   - Why: automatic conversations already connect to public sites without asking. Isolation knows where a command connects, not what it sends.
   - Revisit when: an environment handles material that must not be sent out.
+  - Source: `.agents/specs/138-environment-settings.md`.
+- **Each environment picks its tools, and Central starts with every MCP server off (user "go ahead as recommended" after seeing the mockup, spec 138).** (2026-12-26)
+  - Why: in the table of first values in spec 138, Central has only the app tools and reading the terminal. The user turns on more when needed.
+  - Revisit when: you keep turning on MCP servers for Central.
   - Source: `.agents/specs/138-environment-settings.md`.
