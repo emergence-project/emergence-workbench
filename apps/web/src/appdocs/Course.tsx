@@ -87,7 +87,7 @@ export function CourseJudged({ model, path, spec, course, held, file, onCompare 
   </Sec>
 }
 
-/** 승인한 뒤 글이 바뀌어 다시 읽고 승인할 명세: 「승인할 내용」 위에 진행과 판단을 함께 둔다. 승인한 그대로면 「지금 어디까지」(SpecParts.tsx)가 진행을 보인다 */
+/** 승인한 뒤 글이 바뀌었거나 앱에서 한 번 더 승인할 명세: 「승인할 내용」 위에 진행과 판단을 함께 둔다. 더 승인할 것이 없으면 「지금 어디까지」(SpecParts.tsx)가 진행을 보인다 */
 export function CourseTop(p: CourseProps) {
   return <>
     {courseRows(p.spec, p.course, p.held).length > 0 && <section className="info-sec" data-ui="진행"><h2>{t('진행', 'Progress')} <ProgressMarks {...p} /></h2><ProgressRows {...p} /></section>}

@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { branchAskId, joinJudged, judgedIn, readSpecDoc, specJudgments, specProgress, type SpecPr } from '@rw/core'
+import { approvableAgain, approvalWords, branchAskId, comparedSum, joinJudged, judgedIn, readSpecDoc, specJudgments, specProgress, type SpecPr } from '@rw/core'
 import type { AppDocCourse, AppDocFile, AppDocs, SpecClaim, SpecClaims } from '../api'
 import { ABOUT_INDEX } from '../about/pages'
 import { qk } from '../queries'
@@ -63,6 +63,20 @@ describe('진행 (C16)', () => {
     expect(count(html)).toBe('1/3')
     expect(html.indexOf('data-ui="진행"')).toBeLessThan(html.indexOf('data-ui="승인할 내용"'))
     expect(html.indexOf('data-ui="진행"')).toBeGreaterThan(0)
+  })
+  it('말로 승인해 「앱에서 승인」이 남은 명세는 누르기 전에 읽을 「승인할 내용」을 펼치고, 앱에서 승인했으면 진행을 먼저 보인다', () => {
+    const of = (ok: string) => {
+      const body = text().replace('**목표.** 가.', '**내가 읽을 것.**\n- **변경.** 하나.\n- **정할 것.** 없음.\n- **위험.** 없음.\n- **확인할 것.** 없음.\n\n**목표.** 가.\n\n**건드릴 영역.** 고위험: `a/x.ts`').replace('2026-12-20 사용자: 「승인」', ok)
+      const seen = `${body}\n견줌: 2026-12-20 · abcdef1 · 글 \`${comparedSum(body)}\` · 맞음\n`, list = listOf(seen)
+      return { again: approvableAgain(list.docs[0]!.spec!, seen), html: view(list, [], seen), read: view({ ...list, editable: false }, [], seen) }
+    }
+    const said = of('2026-12-20 사용자: 「승인」'), pressed = of(approvalWords('2026-12-20', 'a'.repeat(40)))
+    expect([said.again, pressed.again]).toEqual([true, false])
+    expect(said.html).not.toContain('data-ui="지금 어디까지"')
+    expect(parts(said.html.split('data-ui="자세한 내용"')[0]!)).toEqual(['목표', '배경', '변경', '정할 것', '위험', '확인할 것'])
+    expect(said.html.match(/data-ui="진행"/g)).toHaveLength(1)
+    // 단추가 없는 앱(읽기만)에서는 더 승인할 것이 없다
+    for (const html of [pressed.html, said.read]) expect(html).toContain('data-ui="지금 어디까지"')
   })
   it('조건 끝의 확인하는 방법만 떼고, 다른 말이 섞인 괄호는 남긴다', () => {
     expect(conditionTitle('열린다 (시험 · 그림).')).toBe('열린다')

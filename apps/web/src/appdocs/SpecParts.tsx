@@ -13,16 +13,16 @@ export const PART_NAMES: Record<ReportName, string> = {
   '작업 계획': t('작업 계획', 'Work plan'), '완료 조건': t('완료 조건', 'Done when'), '하지 않을 것': t('하지 않을 것', 'Not doing'), '건드릴 영역': t('건드릴 영역', 'Areas touched'), 참고: t('참고', 'Notes'), 승인: t('승인', 'Approval'),
 }
 type Part = SpecReport['parts'][number]
-interface PartsProps { report: SpecReport; spec: SpecDoc; risk: string[]; opts: RenderOptions; /** 승인한 명세의 진행 (Course.tsx) */ course: CourseProps | null; /** 앱이 적는 것: 고위험 파일 · 견준 결과 */ facts: ReactNode }
+interface PartsProps { report: SpecReport; spec: SpecDoc; risk: string[]; opts: RenderOptions; /** 승인한 명세의 진행 (Course.tsx) */ course: CourseProps | null; /** 앱이 적는 것: 고위험 파일 · 견준 결과 */ facts: ReactNode; /** 「앱에서 승인」을 누를 수 있다: 누르기 전에 읽을 칸을 펼친다 */ again: boolean }
 
-/** 승인한 그대로인 명세: 읽을 것이 「승인할 내용」에서 진행으로 바뀐다. 승인한 뒤 글이 바뀌었으면 다시 읽고 승인해야 하므로 아니다 */
-export const isSettled = (spec: SpecDoc) => spec.approved && !spec.changedSections.length
+/** 더 승인할 것이 없는 명세: 읽을 것이 「승인할 내용」에서 진행으로 바뀐다. 승인한 뒤 글이 바뀌었거나 앱에서 한 번 더 승인할 명세는 읽고 승인해야 하므로 아니다 */
+export const isSettled = (spec: SpecDoc, again: boolean) => spec.approved && !spec.changedSections.length && !again
 
 /** 명세를 보고서처럼 보인다 (12/26 사용자 결정). 칸의 번호와 이름은 모든 명세에서 같고, 승인하기 전과 뒤에 펼쳐 두는 칸이 다르다 */
 export function SpecParts(p: PartsProps) {
   return <>
     {p.course && <CourseAsks {...p.course} />}
-    {isSettled(p.spec) ? <Settled {...p} /> : <>{p.course && <CourseTop {...p.course} />}<ToApprove {...p} /></>}
+    {isSettled(p.spec, p.again) ? <Settled {...p} /> : <>{p.course && <CourseTop {...p.course} />}<ToApprove {...p} /></>}
   </>
 }
 
