@@ -11,6 +11,7 @@ import { infoOf, noteFile, readConceptMd, writeConceptWithInfo } from './concept
 import { carryInfo, cleanInfo, holdInfo, planInfo, withInfoOf } from './agentEditsInfo.js'
 import { changedFields, infoText, isInfo, parseInfo, splitInfo, type ConceptInfo, type InfoField } from '@rw/core/contract/conceptInfo'
 import { hashOf, localDate, localTime, writeAtomic } from './fsutil.js'
+import { guideNotNote } from './guideLocks.js'
 import { t } from './i18n.js'
 import { listNotes, type NoteRow } from './noteList.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
@@ -89,7 +90,7 @@ function noteRow(io: TargetIo, t0: Extract<EditTarget, { kind: 'note' }>, fresh 
   if (!rows) { rows = listNotes(io.wbOf(t0.rid), true); io.rows?.set(t0.rid, rows) }
   // 주인 주제를 바꿔 옮겨 간 노트의 옛 경로도 같은 노트
   const row = rows.find((r) => r.file === t0.file) ?? rows.find((r) => sameNoteFile(r.file, t0.file))
-  if (!row) throw new WorkbenchError(404, t(`노트가 아님: ${t0.file} (원고 · 노트가 아닌 파일은 고치지 않음)`, `Not a note: ${t0.file} (manuscripts and other files are not changed)`))
+  if (!row) throw new WorkbenchError(404, `${t(`노트가 아님: ${t0.file} (원고 · 노트가 아닌 파일은 고치지 않음)`, `Not a note: ${t0.file} (manuscripts and other files are not changed)`)}${guideNotNote(t0.file)}`)
   return row
 }
 
