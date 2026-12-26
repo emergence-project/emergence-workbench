@@ -121,6 +121,8 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbp-foldback { flex: none; }
 /* 단계 줄: 지난 단계 ✓, 지금 굵게, 지금이 사용자 차례면 주황 ●, 두 승인 자리는 점선 밑줄 */
 .fbp-stages { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) 6px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-xs); color: var(--text-3); }
+/* 단계 이름은 칸 안에서 꺾지 않는다: 맥 앱에서 폭이 글보다 조금 좁게 잡히면 마지막 낱말이 꺾여 그 단계만 반 줄 위로 떴다 (12/26 피드백 20:00). 좁으면 단계째 다음 줄로 */
+.fbp-stages li { white-space: nowrap; }
 .fbp-stages li + li::before { content: "›"; display: inline-block; margin-right: 6px; color: var(--line-strong); text-decoration: none; }
 .fbp-stages li.st-done { color: var(--text-2); }
 .fbp-stages li.st-done::after { content: " ✓"; color: var(--s-solved); }
