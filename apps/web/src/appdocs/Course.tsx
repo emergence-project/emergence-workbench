@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { asksWhole, branchAsks, changeJudgment, progressNow, specAsks, splitFront, writtenUnits, type ProgressNow, type SpecDoc, type SpecJudgment, type SpecQuestion } from '@rw/core'
+import { APPROVED_SECTIONS, asksWhole, branchAsks, changeJudgment, progressNow, specAsks, splitFront, writtenUnits, type ProgressNow, type SpecDoc, type SpecJudgment, type SpecQuestion } from '@rw/core'
 import { NewChat } from '../AgentChats'
 import { APP_RID, appDocsApi, type AppDocCourse, type AppDocSource, type SpecClaim } from '../api'
 import type { AutoDoc } from '../ChatChips'
 import { Sheet } from '../phone/Sheet'
 import { flash } from '../flash'
 import { isoDay, monthDay } from '../format'
-import { t } from '../i18n'
+import { eulReul, josa, t } from '../i18n'
 import { Button, TextButton } from '../parts/Button'
 import { ObsidianMarkdown, type RenderOptions } from '../ObsidianMarkdown'
 import { ListArea } from '../parts/ListArea'
@@ -60,7 +60,7 @@ export function Course({ model, path, spec, course, held, repo, file, opts, onCo
     </Sec>}
     {rows.length > 0 && <section className="info-sec" data-ui="진행"><h2>{t('진행', 'Progress')} <span className="muted" data-ui="합친 수" title={t('합친 PR / 모두', 'Merged pull requests / all')}>{merged}/{rows.length}</span>
       {asksWhole(course.units, plainAsks(asks)) && <span className="muted" data-ui="진행의 내 답을 기다림" title={t('구현 중인 PR의 것이 아닌 「정할 것」에 답하지 않았습니다', 'A question that belongs to no pull request in progress has no answer yet')}><span className="turn-dot" aria-hidden /> {STATE.turn.name}</span>}
-      {course.branches.map((b) => b.changed === null ? <Tag key={b.source.id} caution data-ui="견주지 못한 칸" title={t('맡은 브랜치가 갈라진 때의 글을 읽지 못해, 바뀐 칸이 있는지 모릅니다.', 'The text this branch started from could not be read, so it is not known whether a section changed.')}>{`${t('바뀐 칸', 'Changed in')} #${b.pr}: ${t('견주지 못함', 'not compared')}`}</Tag> : b.changed.length > 0 && <Tag key={b.source.id} caution data-ui="합치기 전에 바뀐 칸" title={t('맡은 브랜치가 승인한 칸이나 이미 있던 물음 · 판단을 바꿨습니다. 아직 합치지 않았습니다.', 'The branch working on this spec changed an approved section, or a question or decision that was already there. It is not merged yet.')}>{`${t('바뀐 칸', 'Changed in')} #${b.pr}: ${b.changed.join(' · ')}`}</Tag>)}</h2>
+      {course.branches.map((b) => <ChangedTag key={b.source.id} pr={b.pr} changed={b.changed} />)}</h2>
       <ul className="info-list ag-plain ad-lines">{rows.map((r) => <Unit key={r.pr ?? r.units.join()} r={r} repo={repo} held={held} doc={{ file: path, title: model.card(path)?.title ?? path, kind: 'file' }} />)}</ul>
       {unsure && <p className="muted ad-public" data-ui="단위를 모르는 PR">{t('단위를 적지 않았거나 이 명세에 없는 단위를 적은 PR이 있습니다. 「기다림」인 단위를 이미 하고 있거나 끝냈을 수 있습니다.', 'Some pull requests name no unit, or a unit that is not in this spec. A unit shown as waiting may already be in progress or done.')}</p>}
     </section>}
@@ -81,6 +81,14 @@ function Ask({ model, path, id, q, from, chat, opts }: { model: DocsModel; path:
     <div className="ad-ask-more"><TextButton sm data-ui="물음 한 장" href={href(askRoute(id))}>{q.options.length > 0 ? t('다르게 답하기 ›', 'Answer in your own words ›') : t('답하기 ›', 'Answer ›')}</TextButton>
       {chat && <TextButton sm data-ui="물음의 대화" onClick={() => go({ page: 'agent', id: chat })}>{t('대화에서 답하기 ›', 'Answer in the conversation ›')}</TextButton>}</div>
   </li>
+}
+
+/** 합치지 않은 PR이 승인받은 칸을 바꿨다는 경고 (12/26 사용자 결정 「풀어 쓰고, 승인받은 칸이 바뀔 때만」). 물음 · 판단만 바꾼 것은 보이지 않는다 */
+function ChangedTag({ pr, changed }: { pr: number; changed: readonly string[] | null }) {
+  const names = changed?.filter((n) => APPROVED_SECTIONS.includes(n)), who = `PR #${pr}`, list = names?.join(' · ') ?? ''
+  if (!names) return <Tag caution data-ui="견주지 못한 칸" title={t('맡은 브랜치가 갈라진 때의 글을 읽지 못해, 승인받은 칸이 바뀌었는지 모릅니다.', 'The text this branch started from could not be read, so it is not known whether an approved section changed.')}>{t(`${who}${josa(who, '이')} 바꾼 칸을 확인하지 못함`, `Could not check what ${who} changes`)}</Tag>
+  if (names.length === 0) return null
+  return <Tag caution data-ui="합치기 전에 바뀐 칸" title={t('승인받은 칸을 바꾼 PR입니다. 아직 합치지 않았습니다.', 'This pull request changes an approved section. It is not merged yet.')}>{t(`${who}${josa(who, '이')} ${list}${eulReul(list)} 바꿈`, `${who} changes ${list}`)}</Tag>
 }
 
 const DID = { merged: () => t('한 일', 'Done'), open: () => t('하는 일', 'Doing'), turn: () => t('하는 일', 'Doing'), wait: () => t('할 일', 'To do') }

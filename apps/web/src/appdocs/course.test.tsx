@@ -58,12 +58,14 @@ describe('진행 (C16)', () => {
     expect(of(doc, [claim('idle')])).toEqual(['merged', 'open', 'wait'])
   })
   it('맡은 브랜치가 바꾼 칸은 합치기 전에도 「진행」 옆에 PR 번호와 함께 보인다', () => {
-    const html = view(listOf(text(), [{ ...BRANCH, changed: ['목표', '판단'] }]))
-    expect(html).toMatch(/data-ui="합치기 전에 바뀐 칸"[^>]*>[^<]*#12[^<]*목표 · 판단/)
+    const html = view(listOf(text(), [{ ...BRANCH, changed: ['목표', '완료 조건', '판단'] }]))
+    expect(html).toMatch(/data-ui="합치기 전에 바뀐 칸"[^>]*>PR #12가 목표 · 완료 조건을 바꿈</)
+    // 승인받은 칸이 아닌 물음 · 판단만 바뀌면 보이지 않는다
+    expect(view(listOf(text(), [{ ...BRANCH, changed: ['정할 것', '판단'] }]))).not.toContain('합치기 전에 바뀐 칸')
     expect(view(listOf(text(), [BRANCH]))).not.toContain('합치기 전에 바뀐 칸')
     const unknown = view(listOf(text(), [{ ...BRANCH, changed: null }]))
     expect(unknown).not.toContain('합치기 전에 바뀐 칸')
-    expect(unknown).toMatch(/data-ui="견주지 못한 칸"[^>]*>[^<]*#12[^<]*견주지 못함/)
+    expect(unknown).toMatch(/data-ui="견주지 못한 칸"[^>]*>PR #12가 바꾼 칸을 확인하지 못함</)
   })
   it('단위를 적지 않은 PR이 열려 있거나 합쳐졌으면 「기다림」인 단위와 함께 알린다', () => {
     const of = (state: SpecPr['state'], units: string[] = []) => { const list = listOf(), doc = list.docs[0]!; return view({ ...list, docs: [{ ...doc, course: { ...doc.course!, units: [{ units, name: null, title: '일', pr: 9, did: [], state }, { units: ['3'], name: '셋째', title: null, pr: null, did: [], state: 'wait' }] } }] }) }
