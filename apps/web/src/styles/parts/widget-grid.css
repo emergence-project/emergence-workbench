@@ -1,9 +1,10 @@
 /* 위젯 격자 (parts/WidgetGrid.tsx, 12/5): 가로 4칸 · 줄 높이 96px · 간격 16px 고정. 좁으면 2칸, 폰 폭이면 1칸 (@rw/core GRID_FOLD_PX와 같은 폭).
    보기에서는 틀이 없어 위젯 안의 모양이 그대로 보이고, 배치 고치기에서만 점선 틀 · 고치기 줄 · 모서리가 생긴다 */
 .wg { position: relative; min-width: 0; container-type: inline-size; }
-/* 머리 줄은 본문 위 여백에 띄워, 보기의 위젯 자리를 밀지 않는다 */
-.wg-bar { position: absolute; right: 0; bottom: 100%; margin-bottom: var(--sp-1); display: flex; align-items: center; gap: var(--sp-2); z-index: 3; }
-.wg-state { font-size: var(--fs-xs); color: var(--text-3); }
+/* 고치는 동안의 띠 (12/26 시안): 위젯 위 제 줄을 차지하고, 화면을 내려도 위에 남는다. */
+.wg-bar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-4); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4); background: var(--bg-sunken); border-radius: var(--r-lg); font-size: var(--fs-sm); }
+.wg-state { flex: none; }
+.wg-hint { flex: 1; min-width: 0; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wg-grid { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 96px; gap: 16px; } /* 디자인 예외: 격자는 고정 (12/5 결정, @rw/core GRID_GAP_PX와 같아야 끌기 계산이 맞음) */
 .wg-grid[data-cols="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); } /* 넓은 본문 (12/6, @rw/core GRID_WIDE_PX): 칸 폭을 늘리지 않고 한 칸 더 */
 .wg-grid[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }
@@ -22,16 +23,21 @@
 .wg-guides > span { background: var(--bg-hover); border-radius: var(--r-sm); opacity: .7; }
 
 /* 배치 고치기 */
-.wg.is-editing .wg-item { outline: 1.5px dashed var(--line-strong); outline-offset: 4px; border-radius: var(--r-lg); background: var(--bg); z-index: 1; }
-.wg.is-editing .wg-body { opacity: .45; pointer-events: none; }
-.wg-item.is-drag { outline-color: var(--text); outline-style: solid; z-index: 2; }
+/* 틀은 칸에 꼭 맞아 위젯 사이가 격자 간격 그대로 벌어지고, 이름 줄은 내용을 덮지 않고 그 위에 놓인다 (12/26) */
+.wg.is-editing .wg-item { border: 1px dashed var(--line-strong); border-radius: var(--r-lg); background: var(--bg); z-index: 1; }
+.wg.is-editing .wg-body { order: 1; padding: var(--sp-3) var(--sp-4) var(--sp-4); max-height: none; overflow: hidden; opacity: .45; pointer-events: none; }
+/* 4 · 5칸에서는 내용이 보던 높이를 지키고 아래만 잘린다: 이름 줄만큼 좁아져 줄이 사라지거나 「n개 더 보기」가 새로 생기지 않게 */
+.wg.is-editing .wg-grid:is([data-cols="4"], [data-cols="5"]) .wg-body { position: absolute; inset: 41px 0 auto; height: calc(100% + var(--sp-3) + var(--sp-4)); clip-path: inset(0 0 calc(48px + var(--sp-3) + var(--sp-4))); }
+/* 카드 모양 위젯은 틀 안에 상자를 또 그리지 않는다 */
+.wg.is-editing :is(.wg-body > .now, .wg-body .day-memos) { padding: 0; border-color: transparent; }
+.wg.is-editing .wg-item.is-drag { border-color: var(--text); border-style: solid; z-index: 2; }
 .wg.is-dragging { user-select: none; }
-.wg-edit { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-1) var(--sp-1) 0; background: var(--bg); border-radius: var(--r-md); box-shadow: 0 1px 0 var(--line); font-size: var(--fs-sm); }
+.wg-edit { flex: none; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
 .wg-handle { cursor: grab; touch-action: none; letter-spacing: -2px; }
 .wg.is-dragging .wg-handle { cursor: grabbing; }
 .wg-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wg-size { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.wg-corner { position: absolute; right: -6px; bottom: -6px; cursor: nwse-resize; touch-action: none; background: var(--bg); }
+.wg-corner { position: absolute; right: var(--sp-1); bottom: var(--sp-1); cursor: nwse-resize; touch-action: none; }
 .wg-none { grid-column: 1 / -1; }
 
 /* 「+ 위젯」 목록: 단추 아래 떠 있는 판 */

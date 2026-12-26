@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { firstHeading, isProtected, protectedPaths, readSpecDoc, specFrontMatter, SPEC_STATES } from '@rw/core'
+import { firstHeading, isProtected, protectedPaths, readSpecDoc, specFrontMatter, SPEC_STATES, splitFront } from '@rw/core'
 import type { AboutIndex } from '@rw/core/contract/aboutIndex'
 import { aboutAreas } from '@rw/core/contract/aboutIndex'
 import type { AppDocs, AppDraft } from '../api'
@@ -17,7 +17,7 @@ import { conditionItem } from './DocView'
 import { placeOfRoute } from './DocsSide'
 import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
 import { aboutPath, attachments, dateless, docsModel, matches, notesByMonth, sortSpecs, splitSpecs, type DocsModel, type ItemCard, type SpecRow } from './model'
-import { docText, firstLine, linkedPath, readVision, REPORT_PARTS, specReport, splitDecisions, withoutRepeats } from './text'
+import { addPiece, docText, firstLine, linkedPath, putPiece, readVision, REPORT_PARTS, specPieces, specReport, splitDecisions, withoutRepeats } from './text'
 
 // 이 저장소의 실제 글로 본다 (서버 appDocs.ts와 같은 규칙으로 읽는다). 영역의 이름과 글의 수는 적지 않는다: 글을 더해도 이 시험은 그대로다
 const ROOT = path.resolve(import.meta.dirname, '../../../..')
@@ -255,6 +255,33 @@ describe('글 한 장', () => {
       expect(lost.filter((w) => !names.has(w) && !/^\d+$/.test(w)), p).toEqual([])
       if (/^(?:\*\*|## )내가 읽을 것/m.test(body)) expect(r.parts.slice(2, 6).every((x) => x.text), p).toBe(true)
     }
+  })
+  it('칸마다 고치기: 실제 명세의 어느 칸을 고쳐도 읽는 화면의 그 칸만 바뀌고, 그대로 두면 파일이 그대로다', () => {
+    const at = (body: string) => specReport(docText(body).body).parts.map((p) => p.text ?? '')
+    for (const p of under('.agents/specs')) {
+      const { body } = splitFront(read(p)), pieces = specPieces(body), before = at(body)
+      expect([...new Set(pieces.filter((x) => x.text.trim()).map((x) => x.n))], p).toEqual(before.flatMap((x, i) => (x ? [i + 1] : [])))
+      for (const x of pieces) {
+        expect(putPiece(body, x, x.text), p).toBe(body)
+        const after = at(putPiece(body, x, `${x.text}\n\n더한 글 하나`))
+        expect(after.flatMap((t, i) => (t === before[i] ? [] : [i + 1])), `${p} ${x.n}`).toEqual([x.n])
+        expect(after[x.n - 1]).toContain('더한 글 하나')
+      }
+      // 적혀 있지 않던 칸은 제 이름으로 생기고 다른 칸은 그대로다
+      before.forEach((x, i) => { if (!x && i !== 2 && i !== 6) expect(at(addPiece(body, i + 1, '새 글\n- 줄')).flatMap((t, k) => (t === before[k] ? [] : [k + 1])), `${p} +${i + 1}`).toEqual([i + 1]) })
+    }
+  })
+  it('칸마다 고치기: 이름과 들여쓰기는 앱이 붙이고, 바뀌지 않은 줄은 그대로 둔다', () => {
+    const old = '# 제목\n\n**내가 읽을 것.**\n- **변경.** 하나\n  - 딸린 것\n- **위험.** 둘\n\n**목표.** 넷\n\n**승인.** 승인 전.\n', of = (body: string, n: number) => specPieces(body).find((p) => p.n === n)!
+    expect(of(old, 3).text).toBe('하나\n- 딸린 것')
+    expect(putPiece(old, of(old, 3), '앞줄\n하나\n- 딸린 것\n- 또')).toBe(old.replace('- **변경.** 하나\n  - 딸린 것', '- **변경.** 앞줄\n  하나\n  - 딸린 것\n  - 또'))
+    expect(putPiece(old, of(old, 3), '- 딸린 것')).toBe(old.replace('- **변경.** 하나\n  - 딸린 것', '- **변경.** - 딸린 것'))
+    expect(addPiece(old, 4, '물음')).toBe(old.replace('- **위험.**', '- **정할 것.** 물음\n- **위험.**'))
+    expect(addPiece(old, 6, '볼 것')).toBe(old.replace('둘\n', '둘\n- **확인할 것.** 볼 것\n'))
+    expect(addPiece(old, 2, '까닭')).toBe(old.replace('**승인.**', '**배경.** 까닭\n\n**승인.**'))
+    const now = '## 1. 목표\n가\n\n## 3. 변경\n\n## 12. 승인\n승인 전.\n'
+    expect(putPiece(now, of(now, 3), '나')).toBe(now.replace('## 3. 변경\n', '## 3. 변경\n\n나\n'))
+    expect(addPiece(now, 2, '까닭')).toBe(now.replace('## 3.', '## 2. 배경\n\n까닭\n\n## 3.'))
   })
   it('접힌 줄에는 표시를 뗀 첫 줄이 보인다', () => {
     expect(firstLine('### 제목\n\n- [x] **가.** [나](a.md)와 `다`\n- 라')).toBe('가. 나와 다')

@@ -9,6 +9,7 @@ import { useProjectContext } from '../agentPrompts.js'
 import fs from 'node:fs'
 import { handedAt, MCP_NAME, type AgentRunner, type OneShot } from '../agentChats.js'
 import { DebateChats } from '../agentDebate.js'
+import { ChatUploads } from '../chatUploads.js'
 import { registerAgentRoom } from './agentRoom.js'
 import { publishPaths } from '../pathsync.js'
 import { assertPrivateRemote } from '../personalRepo.js'
@@ -41,6 +42,9 @@ import { ensureCodexAcp } from '../codexAcp.js'
 import { codexAsk } from '../codexCli.js'
 import { codexUsageOf } from '../codexUsage.js'
 import { gitBoxEnv } from '../gitBox.js'
+import { realGh } from '../repoStatus.js'
+import { mergeFacts } from '../specMerge.js'
+import { shownDocs } from './appVersion.js'
 import { fieldTools, keepFor } from '../agentFieldTools.js'
 import { registerChatMcp } from '../agentMcpHttp.js'
 import { parseBody, replies } from '../contract.js'
@@ -178,8 +182,9 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   useProjectContext((rid) => { try { return projectContextBrief(registry.get(rid)) } catch { return '' } })
   const customRunners = new Map<string, AgentRunner>()
   const working = new Set<string>()
+  const uploads = new ChatUploads(path.join(registry.configDir, 'agent-uploads'))
   const chats = new DebateChats({
-    dir: path.join(registry.configDir, 'agent-chats'),
+    dir: path.join(registry.configDir, 'agent-chats'), uploads,
     runner: withMcp(headed(runner ?? claudeAgentRunner(mcpFor))),
     ...(!runner && { others: { codex: headed(Object.assign(acpAgentRunner(ACP_AGENTS.codex, chatMcp, registry.configDir), { usage: codexUsageOf(registry.configDir) })), gemini: headed(acpAgentRunner(ACP_AGENTS.gemini, chatMcp, registry.configDir)) } }),
     // 사용자가 더한 ACP 에이전트 (12/14): 그 명령 · 인자마다 실행기 하나
@@ -211,6 +216,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     },
     draft: (c, text) => broadcast({ type: 'agent-draft', research: c.rid, id: c.id, text }),
     ...(appWork && { app: appWork }),
+    ...(!runner && ctx.opts.appRepo && { mergeFacts: mergeFacts({ root: ctx.opts.appRepo.root, gh: realGh, docs: () => shownDocs(app, ctx) }) }),
     ...(appWork && others && Object.keys(others).length && { apps: others }),
     ...(ctx.opts.feedbackDir && { feedback: { dir: ctx.opts.feedbackDir, written: () => ctx.feedbackWritten?.(), ...(claims && { claims }), elsewhere: () => !!remoteServer(ctx.opts), helpers: { free: () => hubOf(ctx).free(), assign: (name, keys) => hubOf(ctx).assign(name, keys), unstarted: () => hubOf(ctx).unstarted() } } }),
     settings: () => registry.agents,
@@ -325,7 +331,12 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
 
 
   const device = fromDevice(ctx.opts)
-  app.post('/api/agent-chats', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+  /** 입력란에 올린 파일 하나 (12/26, chatUploads.ts). 보내기 직전에 올리고, 돌려준 ref를 첨부로 보낸다. chat · here는 어느 컴퓨터가 받을지 정한다 (chatPlace.ts) */
+  app.put<{ Querystring: { name?: string; chat?: string; here?: string }; Body: Buffer }>('/api/agent-chats/files', { bodyLimit: C.CHAT_FILE_MAX, ...replies(C.ChatFileUp) }, async (req): Promise<C.ChatFileUp> => uploads.add(req.query.name ?? '', Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0)))
+  /** 보내지 못해 다시 보낼 때: 전에 올린 파일(ref)을 다시 쓸 수 있는가. 올릴 때와 같은 컴퓨터가 답한다 */
+  app.get<{ Querystring: { ref?: string; chat?: string; here?: string } }>('/api/agent-chats/files', replies(C.ChatFileHave), async (req): Promise<C.ChatFileHave> => ({ have: uploads.has(req.query.ref ?? '', req.query.chat) }))
+  uploads.sweep()
+  app.post('/api/agent-chats', { bodyLimit: C.CHAT_BODY_MAX, ...replies(C.ChatOne) }, async (req): Promise<C.ChatOne> => {
     const b = parseBody(C.NewChatBody, req.body)
     // 고른 계정이 이 컴퓨터(대화가 도는 곳)에 없으면 조용히 바꾸지 않고 알린다 (12/1)
     if (!chats.hasAccount(b.agent ?? 'claude-code', b.account)) throw new WorkbenchError(404, t(`고른 계정이 ${HERE.ko}에 없습니다. 계정 목록을 다시 열어 고르세요.`, `The picked account is not on ${HERE.en}. Reopen the account list and pick again.`))
@@ -342,7 +353,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   /** 검토 (11/9 Codex, 11/23 여럿 동시): 고른 에이전트마다 읽기만 하며 고친 곳을 따로 보고 카드를 하나씩 붙인다 */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/review', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.review(req.params.id, false, parseBody(C.ReviewBody, req.body ?? {}).by) }))
 
-  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/messages', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/messages', { bodyLimit: C.CHAT_BODY_MAX, ...replies(C.ChatOne) }, async (req): Promise<C.ChatOne> => {
     const m = parseBody(C.ChatMessageBody, req.body)
     // 입력란의 /compact · /context: Codex · Gemini 대화에는 보내지 않고 입력란에 까닭을 (12/2 피드백 19:24)
     refuseCommand(chats.get(req.params.id).agent, m.text)

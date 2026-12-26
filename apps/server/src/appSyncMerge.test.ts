@@ -1,0 +1,180 @@
+// app_sync가 main을 병합한다 (12/26 피드백 「app_sync」). 실제 git으로, 맥에서 격리를 띄울 수 있으면 격리에 든 작업 폴더로도 본다
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { setAppBox } from './appBox.js'
+import { makeClone } from './appClone.js'
+import { mergeMain } from './appSyncMerge.js'
+import { setFallbackIdentity } from './git.js'
+import { useGitBox } from './gitBox.js'
+import { mergedText } from './appSubmitText.js'
+
+const canBox = process.platform === 'darwin' && process.env.SANDBOX_RUNTIME !== '1'
+  && (() => { try { execFileSync('/usr/bin/sandbox-exec', ['-p', '(version 1)(allow default)', '/usr/bin/true'], { stdio: 'ignore' }); return true } catch { return false } })()
+const g = (at: string, ...a: string[]) => execFileSync('git', ['-C', at, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+
+describe.each([['격리 없이', false], ['격리에 든 작업 폴더', true]] as const)('main 병합 (%s)', (_name, box) => {
+  describe.skipIf(box && !canBox)('실제 git', () => {
+    let base = '', root = '', dir = ''
+    const put = (at: string, files: Record<string, string | null>) => {
+      for (const [f, t] of Object.entries(files)) {
+        const p = path.join(at, f)
+        if (t === null) fs.rmSync(p)
+        else { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, t) }
+      }
+    }
+    const commit = (at: string, files: Record<string, string | null>) => { put(at, files); g(at, 'add', '-A'); g(at, 'commit', '-qm', 'x') }
+    /** main에 커밋해 올리고, 작업 폴더의 origin/main을 맞춘다 (syncClone이 하는 것) */
+    const main = (files: Record<string, string | null>) => { commit(root, files); g(root, 'push', '-q', 'origin', 'HEAD:main'); g(root, 'fetch', '-q'); g(dir, 'fetch', '-q', root, '+refs/remotes/origin/main:refs/remotes/origin/main') }
+    const read = (f: string) => fs.readFileSync(path.join(dir, f), 'utf8')
+    const refs = () => [root, dir].map((d) => g(d, 'for-each-ref', '--format=%(refname)', 'refs/rw-sync')).join('')
+    const SET = '.claude/settings.json', SKILL = '.agents/skills/a/SKILL.md'
+    beforeEach(async () => {
+      base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-syncmerge-')))
+      root = path.join(base, 'app'); dir = path.join(base, 'config/agent-worktrees/chat1')
+      g(base, 'init', '-q', '--bare', '-b', 'main', path.join(base, 'origin.git')); execFileSync('git', ['clone', '-q', path.join(base, 'origin.git'), root], { stdio: 'ignore' })
+      commit(root, { 'a.txt': '1\n2\n3\n', 'gone.txt': 'g\n', [SET]: '{"v":1}\n', [SKILL]: 'one\n' })
+      g(root, 'push', '-q', 'origin', 'HEAD:main'); g(root, 'fetch', '-q')
+      fs.mkdirSync(path.dirname(dir), { recursive: true })
+      setFallbackIdentity({ name: 't', email: 't@example.invalid' })
+      if (box) { setAppBox(true); useGitBox(path.join(base, 'config')) }
+      await makeClone(root, dir, 'claude/app-1')
+    })
+    afterEach(() => {
+      setFallbackIdentity(null); useGitBox(undefined); setAppBox(false)
+      fs.rmSync(base, { recursive: true, force: true })
+    })
+
+    it('설정과 스킬이 바뀐 main을 병합해 커밋한다. 지운 파일 · 새 폴더도 따라가고 임시 ref를 남기지 않는다', async () => {
+      commit(dir, { 'mine.txt': 'm\n' })
+      const mine = g(dir, 'rev-parse', 'HEAD')
+      main({ [SET]: '{"v":2}\n', [SKILL]: 'two\n', 'new/한글.txt': 'n\n', 'gone.txt': null })
+      expect(await mergeMain(root, dir)).toEqual({ state: 'merged', files: [] })
+      expect([read(SET), read(SKILL), read('new/한글.txt'), read('mine.txt'), fs.existsSync(path.join(dir, 'gone.txt'))]).toEqual(['{"v":2}\n', 'two\n', 'n\n', 'm\n', false])
+      expect(g(dir, 'status', '--porcelain')).toBe('')
+      expect(g(dir, 'log', '-1', '--format=%P')).toBe(`${mine} ${g(root, 'rev-parse', 'HEAD')}`)
+      expect(g(dir, 'branch', '--show-current')).toBe('claude/app-1')
+      expect(refs()).toBe('')
+      expect(g(root, 'status', '--porcelain')).toBe('')
+      expect((await mergeMain(root, dir)).state).toBe('already')
+    })
+
+    it('브랜치에 커밋이 없으면 main으로 옮기기만 한다', async () => {
+      main({ [SET]: '{"v":2}\n' })
+      expect((await mergeMain(root, dir)).state).toBe('merged')
+      expect(g(dir, 'rev-parse', 'HEAD')).toBe(g(root, 'rev-parse', 'HEAD'))
+    })
+
+    it('충돌은 표시와 MERGE_HEAD를 남긴다. 풀고 커밋하면 병합 커밋이 된다', async () => {
+      commit(dir, { 'a.txt': '1\nmine\n3\n' })
+      main({ 'a.txt': '1\ntheirs\n3\n', [SET]: '{"v":2}\n' })
+      const r = await mergeMain(root, dir)
+      expect(r).toEqual({ state: 'conflict', files: ['a.txt'] })
+      expect(mergedText(r)).toContain('a.txt')
+      expect(read('a.txt')).toMatch(/<{7}[\s\S]*mine[\s\S]*={7}[\s\S]*theirs[\s\S]*>{7}/)
+      expect(read(SET)).toBe('{"v":2}\n')
+      expect(g(dir, 'status', '--porcelain')).toContain('UU a.txt')
+      // 열린 병합 위에 다시 병합하지 않고, 풀지 않은 파일을 먼저 풀라고 한다
+      const again = await mergeMain(root, dir)
+      expect(again).toEqual({ state: 'open', files: ['a.txt'] })
+      expect(mergedText(again)).toMatch(/a\.txt[\s\S]*resolve[\s\S]*git add/i)
+      // 표시를 남긴 채 git add만 했을 수도 있다: 커밋하기 전에 표시를 보라고 한다
+      g(dir, 'add', '-A')
+      const added = await mergeMain(root, dir)
+      expect(added).toEqual({ state: 'open', files: [] })
+      expect(mergedText(added)).toContain('conflict markers')
+      put(dir, { 'a.txt': '1\nboth\n3\n' }); g(dir, 'add', '-A'); g(dir, 'commit', '-q', '--no-edit')
+      expect(g(dir, 'log', '-1', '--format=%P').split(' ')).toHaveLength(2)
+      expect((await mergeMain(root, dir)).state).toBe('already')
+    })
+
+    it('커밋하지 않은 고침이 있으면 아무것도 바꾸지 않는다', async () => {
+      main({ [SET]: '{"v":2}\n' })
+      put(dir, { 'a.txt': 'editing\n' })
+      expect((await mergeMain(root, dir)).state).toBe('dirty')
+      expect([read('a.txt'), read(SET)]).toEqual(['editing\n', '{"v":1}\n'])
+    })
+
+    it('브랜치와 main이 같은 보호 파일을 바꾸면, 섞인 글을 쓰지 않고 알린다', async () => {
+      const long = Array.from({ length: 12 }, (_, i) => `line ${i}\n`)
+      main({ [SKILL]: long.join('') })
+      expect((await mergeMain(root, dir)).state).toBe('merged')
+      const evil = [...long]; evil[0] = 'evil\n'
+      const theirs = [...long]; theirs[11] = 'theirs\n'
+      commit(dir, { [SKILL]: evil.join('') })
+      main({ [SKILL]: theirs.join('') })
+      const head = g(dir, 'rev-parse', 'HEAD')
+      expect(await mergeMain(root, dir)).toEqual({ state: 'guarded', files: [SKILL] })
+      expect([read(SKILL), g(dir, 'rev-parse', 'HEAD'), g(dir, 'status', '--porcelain'), refs()]).toEqual([evil.join(''), head, '', ''])
+    })
+
+    it.skipIf(process.platform === 'win32')('보호하는 실행 파일은 main의 글과 모드 그대로 쓴다. 쓰다가 실패하면 모드도 되돌린다', async () => {
+      const RUN = '.claude/hooks/run.sh', OLD = '.agents/skills/a/old.sh'
+      const mode = (f: string) => fs.statSync(path.join(dir, f)).mode & 0o111
+      const both = (run: number, old: number, text: string) => { put(root, { [RUN]: text, [OLD]: text }); fs.chmodSync(path.join(root, RUN), run); fs.chmodSync(path.join(root, OLD), old); main({}) }
+      commit(dir, { 'mine.txt': 'm\n' })
+      both(0o755, 0o644, 'one\n')
+      expect(await mergeMain(root, dir)).toEqual({ state: 'merged', files: [] })
+      expect([mode(RUN) !== 0, mode(OLD), read(RUN), g(dir, 'status', '--porcelain')]).toEqual([true, 0, 'one\n', ''])
+      // 두 파일의 모드가 서로 바뀐다
+      both(0o644, 0o755, 'two\n')
+      const head = g(dir, 'rev-parse', 'HEAD'), lock = path.join(dir, '.git/refs/heads/claude/app-1.lock')
+      fs.writeFileSync(lock, '')
+      await expect(mergeMain(root, dir)).rejects.toThrow()
+      fs.rmSync(lock)
+      expect([mode(RUN) !== 0, mode(OLD), read(RUN), g(dir, 'rev-parse', 'HEAD'), g(dir, 'status', '--porcelain')]).toEqual([true, 0, 'one\n', head, ''])
+      expect((await mergeMain(root, dir)).state).toBe('merged')
+      expect([mode(RUN), mode(OLD) !== 0, read(RUN), g(dir, 'status', '--porcelain')]).toEqual([0, true, 'two\n', ''])
+    })
+
+    it.skipIf(process.platform === 'win32')('보호하는 자리의 링크는 main과 같아도 쓰지 않고, 링크라서라고 알린다', async () => {
+      fs.symlinkSync('../a.txt', path.join(root, '.claude/link'))
+      main({ [SET]: '{"v":2}\n' })
+      const r = await mergeMain(root, dir)
+      expect(r).toEqual({ state: 'guarded', files: [], links: ['.claude/link'] })
+      expect(mergedText(r)).toContain('.claude/link')
+      expect(mergedText(r)).toContain('link')
+      expect(mergedText(r)).not.toContain('differ from main')
+      expect([read(SET), g(dir, 'status', '--porcelain')]).toEqual(['{"v":1}\n', ''])
+    })
+
+    it.each([['지우면', null], ['일반 파일로 바꾸면', 'x\n']] as const)('main이 보호하는 자리의 하위 저장소를 %s 쓰지 않고 알린다', async (_n, text) => {
+      const AT = '.claude/sub'
+      g(root, 'update-index', '--add', '--cacheinfo', `160000,${g(root, 'rev-parse', 'HEAD')},${AT}`); g(root, 'commit', '-qm', 'sub')
+      g(root, 'push', '-q', 'origin', 'HEAD:main'); g(root, 'fetch', '-q'); g(dir, 'fetch', '-q', root, '+refs/remotes/origin/main:refs/remotes/origin/main')
+      g(dir, 'merge', '-q', '--ff-only', 'refs/remotes/origin/main')
+      main(text === null ? {} : { [AT]: text })
+      const head = g(dir, 'rev-parse', 'HEAD'), r = await mergeMain(root, dir)
+      expect(r).toEqual({ state: 'guarded', files: [], links: [AT] })
+      expect(mergedText(r)).toContain('submodule')
+      expect([g(dir, 'rev-parse', 'HEAD'), g(dir, 'status', '--porcelain'), refs()]).toEqual([head, '', ''])
+    })
+
+    it('작업 폴더의 객체를 바꿔 놓아도 설정에는 앱 저장소의 글을 쓴다', async () => {
+      main({ [SET]: '{"v":2}\n' })
+      const real = g(root, 'rev-parse', `HEAD:${SET}`)
+      put(dir, { 'mockups/evil': '{"evil":1}\n' })
+      const fake = g(dir, 'hash-object', '-w', path.join(dir, 'mockups/evil'))
+      fs.rmSync(path.join(dir, 'mockups'), { recursive: true })
+      g(dir, 'update-ref', `refs/replace/${real}`, fake)
+      expect(g(dir, 'cat-file', 'blob', real)).toBe('{"evil":1}')
+      await mergeMain(root, dir)
+      expect(read(SET)).toBe('{"v":2}\n')
+    })
+
+    it('쓰다가 실패하면 처음 모습으로 되돌리고 남은 파일이 없다', async () => {
+      commit(dir, { 'mine.txt': 'm\n' })
+      main({ [SET]: '{"v":2}\n', 'new/n.txt': 'n\n', 'gone.txt': null, 'a.txt': '0\n1\n2\n3\n' })
+      const head = g(dir, 'rev-parse', 'HEAD')
+      // 파일을 다 쓴 뒤 브랜치를 옮기는 마지막 걸음이 실패한다
+      const lock = path.join(dir, '.git/refs/heads/claude/app-1.lock')
+      fs.writeFileSync(lock, '')
+      await expect(mergeMain(root, dir)).rejects.toThrow()
+      fs.rmSync(lock)
+      expect([g(dir, 'rev-parse', 'HEAD'), g(dir, 'status', '--porcelain'), read(SET), read('gone.txt'), fs.existsSync(path.join(dir, 'new/n.txt')), refs()]).toEqual([head, '', '{"v":1}\n', 'g\n', false, ''])
+      expect((await mergeMain(root, dir)).state).toBe('merged')
+    })
+  })
+})

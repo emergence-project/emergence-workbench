@@ -125,7 +125,7 @@ describe('앱 고치기 대화의 허락 규칙', () => {
     expect(appBriefFor({ branch: 'b', write: 'notes', feedback: true })).toContain('feedback/feedback-rules')
     expect(b).toContain('run_in_background')
     expect(b).toContain('pnpm type-check')
-    expect(b).toContain('git merge origin/main')
+    expect(b).toContain('app_sync (it merges main)')
     expect(b).toContain('ExitPlanMode')
     expect(fileEditOf('Edit', { old_string: 'a\nb', new_string: 'c' })).toEqual({ parts: [{ old: 'a\nb', new: 'c' }], added: 1, removed: 2 })
     expect(fileEditOf('Write', { content: 'x\ny' })).toMatchObject({ added: 2, removed: 0 })

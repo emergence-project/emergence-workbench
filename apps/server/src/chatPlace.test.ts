@@ -73,7 +73,19 @@ describe('대화를 서버에서', () => {
     await app.inject({ method: 'GET', url: '/api/agent-chats/here1' })
     await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: 'p', text: '이 맥에서', here: true } })
     await app.inject({ method: 'GET', url: '/api/devices' })
+    // 올리는 파일(12/26)은 그 대화가 도는 컴퓨터가 받는다
+    const file = (q: string) => app.inject({ method: 'PUT', url: `/api/agent-chats/files?name=a.csv${q}`, headers: { 'content-type': 'application/octet-stream' }, payload: Buffer.from('1,2') })
+    for (const q of ['&chat=here1', '&here=1']) expect((await file(q)).json()).toMatchObject({ name: 'a.csv', bytes: 3 })
     expect(calls).toHaveLength(2)
+    await file('&chat=s1')
+    expect(calls.at(-1)).toMatchObject({ method: 'PUT', url: 'https://studio.example.ts.net/api/agent-chats/files?name=a.csv&chat=s1' })
+    expect(Buffer.from(calls.at(-1)!.body as Uint8Array).toString()).toBe('1,2')
+    // 다시 쓸 수 있는지도 받을 컴퓨터에 묻는다: 이 컴퓨터에 올린 파일은 여기에만 있다
+    const mine = (await file('&here=1')).json().ref, before = calls.length
+    expect((await app.inject({ method: 'GET', url: `/api/agent-chats/files?ref=${encodeURIComponent(mine)}&here=1` })).json()).toEqual({ have: true })
+    expect(calls).toHaveLength(before)
+    await app.inject({ method: 'GET', url: `/api/agent-chats/files?ref=${encodeURIComponent(mine)}&chat=s1` })
+    expect(calls.at(-1)).toMatchObject({ method: 'GET', url: `https://studio.example.ts.net/api/agent-chats/files?ref=${encodeURIComponent(mine)}&chat=s1` })
     await app.inject({ method: 'GET', url: '/api/agent-chats/s1' })
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1')
     // 이 컴퓨터에서 도는 대화가 중앙에게 청하는 중재(central_help): 중앙은 서버에서 돌고 서버는 이 대화를 모른다.
@@ -112,6 +124,16 @@ describe('대화를 서버에서', () => {
       await app.inject({ method: 'POST', url: `/api/agent-chats/s1/${p}`, payload: { card: 'c1', answer: 'changed' } })
       expect(calls.at(-1)!.url).toBe(`https://studio.example.ts.net/api/agent-chats/s1/${p}`)
     }
+    // 대화 카드의 답은 화면의 누름만 받는다. 중앙이 하위 대화의 카드에 답하는 길은 따로 있다
+    for (const answer of ['allow', 'always', 'deny']) {
+      const before = calls.length, post = (url: string, headers: Record<string, string>) => app.inject({ method: 'POST', url, payload: { ask: 'a1', answer }, headers })
+      for (const id of ['s1', 'here1']) expect((await post(`/api/agent-chats/${id}/answer`, { 'x-rw-agent': 'claude-code' })).statusCode).toBe(403)
+      expect(calls).toHaveLength(before)
+      await post('/api/agent-chats/s1/answer', {})
+      expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1/answer')
+      await post('/api/agent-central/answer', { 'x-rw-agent': 'claude-code' })
+      expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-central/answer')
+    }
     // 돈이 드는 계정 카드의 답 (명세 140): 화면의 표시가 있는 요청만 넘긴다. 표시 없는 요청도 여기서 멈춘다
     const q = calls.length, screen = { 'x-rw-screen': '1' }, card = (headers: Record<string, string>) => app.inject({ method: 'POST', url: '/api/agent-chats/s1/account-card', payload: { card: 'c1', answer: 'switch' }, headers })
     for (const h of [{}, { 'x-rw-agent': 'claude-code' }, { ...screen, 'x-rw-agent': 'claude-code' }] as Record<string, string>[]) expect((await card(h)).statusCode).toBe(403)
@@ -146,6 +168,12 @@ describe('대화를 서버에서', () => {
     // 화면의 누름은 전처럼 모두 넘긴다
     for (const g of guarded) await app.inject({ ...g, ...(g.method !== 'GET' && { payload: {} }), headers: { 'x-rw-screen': '1' } })
     expect(calls).toEqual(guarded.map((g) => g.url))
+    // 주소를 어떻게 적든 넘기지 않는다 (다르게 적은 주소는 oddPath가 400으로 거절한다)
+    const spell = (u: string) => [u.replace(/.$/, (c) => `%${c.charCodeAt(0).toString(16)}`), u.replace('/api/a', '/api/%61'), `${u}?x=1`, `${u}#x`]
+    for (const g of [...guarded, { method: 'POST' as const, url: '/api/agent-chats/s1/answer' }]) for (const url of spell(g.url)) {
+      expect((await app.inject({ method: g.method, url, payload: {}, headers: { 'x-rw-agent': 'claude-code' } })).statusCode, url).toBe(url.includes('%') ? 400 : 403)
+      expect(calls).toHaveLength(guarded.length)
+    }
     // 읽기는 막지 않는다 (같은 주소의 GET: 주 대화 새로 시작의 요약 초안)
     await app.inject({ method: 'GET', url: '/api/agent-chats/s1/main-fresh', headers: { 'x-rw-agent': 'claude-code' } })
     expect(calls.at(-1)).toBe('/api/agent-chats/s1/main-fresh')

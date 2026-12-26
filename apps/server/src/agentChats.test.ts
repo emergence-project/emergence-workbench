@@ -52,6 +52,10 @@ describe('모드', () => {
     const p = promptOf('봐 줘', [{ kind: 'note', ref: 'workbench/notes/a/note.md', label: 'A' }, { kind: 'selection', ref: 'workbench/notes/a/note.md', label: '고른 글', text: '첫 줄\n둘째 줄' }])
     expect(p).toContain('note (read_note): workbench/notes/a/note.md (A)')
     expect(p).toContain('  > 둘째 줄')
+    // 고른 글에 적은 말 (12/26): 그 인용 바로 아래에 짝지어, 덩어리마다 하나씩
+    const two = promptOf('', [{ kind: 'selection', ref: 'a.md:3', label: '가', text: '가', note: '왜 그럴까?' }, { kind: 'selection', ref: 'a.md:9', label: '나', text: '나', note: '근거는?' }])
+    expect(two).toMatch(/ {2}> 가\n {2}the user says about this text: 왜 그럴까\?[\s\S]* {2}> 나\n {2}the user says about this text: 근거는\?/)
+    expect(two).toMatch(/^\(The user wrote no separate message\. What the user says is in the notes on the attachments\.\)/)
     // 앱이 붙인 지금 보는 문서 (12/25 피드백): 필요할 때만 읽기로 따로, 직접 붙인 것은 먼저 읽기로
     const open = { kind: 'note' as const, ref: 'a.md', label: 'A', onScreen: true }
     const seen = promptOf('봐 줘', [open])
@@ -243,7 +247,7 @@ describe('SDK 메시지', () => {
     expect(eventsOf({ type: 'system', subtype: 'init', session_id: 's1' })).toEqual([{ type: 'session', id: 's1' }])
     expect(eventsOf({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: 'hi' }, { type: 'tool_use', name: 'Read', input: { file_path: 'a' } }] } }))
       .toEqual([{ type: 'text', text: 'hi' }, { type: 'tool', tool: 'Read', input: { file_path: 'a' } }])
-    expect(eventsOf({ type: 'assistant', parent_tool_use_id: 'x', message: { content: [{ type: 'text', text: 'sub' }] } })).toEqual([{ type: 'text', text: 'sub', sub: true }])
+    expect(eventsOf({ type: 'assistant', parent_tool_use_id: 'x', message: { model: 'claude-fable-5-2', content: [{ type: 'text', text: 'sub' }] } })).toEqual([{ type: 'text', text: 'sub', sub: true, by: { call: 'x', model: 'claude-fable-5-2' } }])
     expect(eventsOf({ type: 'result', subtype: 'success', is_error: false, total_cost_usd: 0.1 })).toEqual([{ type: 'result', ok: true, cost: 0.1 }])
     expect(eventsOf({ type: 'result', subtype: 'error_max_turns', errors: ['too long'] })).toEqual([{ type: 'result', ok: false, error: 'too long' }])
     expect(eventsOf({ type: 'stream_event' })).toEqual([])
@@ -764,6 +768,29 @@ describe('대화 API', () => {
     const q = await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text: '이름', images: [{ type: 'image/png', data: 'aGk=', name: '스크린샷.png' }] } })
     expect(q.statusCode, q.body).toBe(200)
     expect(q.json().chat.items.at(-1)).toMatchObject({ kind: 'user', images: 1, imageNames: ['스크린샷.png'] })
+  })
+
+  it('올린 파일(12/26)은 에이전트가 읽을 경로로 지시에 실리고 연구 저장소에는 생기지 않는다. 대화를 지우면 함께 지운다', async () => {
+    const up = await app.inject({ method: 'PUT', url: `/api/agent-chats/files?name=${encodeURIComponent('논문.pdf')}`, headers: { 'content-type': 'application/octet-stream' }, payload: Buffer.from('%PDF-1') })
+    expect(up.statusCode, up.body).toBe(200)
+    const c = await create({ text: '읽어 줘', attach: [{ kind: 'upload', ref: up.json().ref, label: '논문.pdf', text: 'PDF · 6 B' }] })
+    await settle(c.id)
+    const at = /^- .*: (\/.*논문\.pdf)$/m.exec(seen.at(-1)!.prompt.normalize('NFC'))?.[1] ?? ''
+    expect(fs.readFileSync(at, 'utf8')).toBe('%PDF-1')
+    expect((await get(c.id)).items[0]).toMatchObject({ kind: 'user', attach: [{ kind: 'upload', label: '논문.pdf' }] })
+    expect(fs.readdirSync(path.join(tmp, 'sample-research'), { recursive: true }).filter((f) => String(f).normalize('NFC').endsWith('논문.pdf'))).toEqual([])
+    expect((await app.inject({ method: 'DELETE', url: `/api/agent-chats/${c.id}` })).statusCode).toBe(200)
+    expect(fs.existsSync(at)).toBe(false)
+  })
+
+  it('5MB 그림 넷을 한 번에 보낼 수 있다 (전에는 앱의 본문 한도 5MB에 걸려 413)', async () => {
+    const c = await create({ text: '그림' })
+    await settle(c.id)
+    const data = Buffer.alloc(5 * 1024 * 1024).toString('base64')
+    const r = await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text: '넷', images: Array.from({ length: 4 }, () => ({ type: 'image/png', data })) } })
+    expect(r.statusCode, r.body.slice(0, 200)).toBe(200)
+    await settle(c.id)
+    expect(seen.at(-1)!.images).toHaveLength(4)
   })
 
   it('일하는 중에 보낸 지시는 다음 차례에 읽고, 모드 · 모델은 다음 차례부터 바뀐다. 그림 · 붙인 것은 에이전트에게 간다', async () => {

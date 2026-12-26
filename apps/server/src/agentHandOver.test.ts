@@ -92,6 +92,7 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
     expect(codex[0]!.cwd).toBe(cwd)
     expect(fs.readFileSync(path.join(codex[0]!.cwd, 'half.txt'), 'utf8')).toBe('반쯤')
     expect(r).toMatchObject({ agent: 'codex', title: '판정 고치기', taken: true, pr: { number: 7 }, worktree: cwd, handedFrom: c.id })
+    expect(stored(chats, r.id).madeBy).toEqual([stored(chats, c.id).model, expect.stringMatching(/^codex:/)]) // 검토 모델을 고를 때 앞 대화의 모델도 만든 모델이다
     expect(branch).toBeUndefined() // 앞 대화는 폴더 · 브랜치 · PR을 놓는다
     expect([c.worktree, c.pr, c.taken]).toEqual([undefined, undefined, undefined])
     for (const s of ['판정 함수를 고치고 시험을 붙여 줘', 'src/judge.ts', '시험 붙이기', 'git status', '#7']) expect(codex[0]!.prompt).toContain(s)

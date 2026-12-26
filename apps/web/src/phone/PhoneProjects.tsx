@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import type { BlockStatus } from '@rw/core'
-import { api, commentsApi, notesApi, type NoteRow, type ResearchListItem } from '../api'
+import { api, commentsApi, notesApi, type NoteRow, type RecordFile, type ResearchListItem } from '../api'
 import { Card, CardTitle } from '../parts/Card'
 import { CardDescription } from '../parts/cardParts'
 import { projectColor } from '../format'
@@ -10,24 +10,26 @@ import { Icon } from '../icons'
 import { LOOSE_NOTES_LABEL, noteKindLabel } from '../noteKinds'
 import { useProjectIssues } from '../projectIssues'
 import { qk } from '../queries'
-import { recordTitleLabel } from '../recordLabels'
-import { RecordList } from '../RecordList'
-import { recordRoute } from '../recordsPanelHelpers'
+import { RecordBoard, useBoardState } from '../RecordBoard'
+import { usePanelTurnTop } from '../RecordsPanelTurns'
+import { recordRoute, SIDE_KINDS } from '../recordsPanelHelpers'
 import { go, type Route } from '../router'
 import { StatusDot } from '../parts/StatusDot'
 import { judgeOrder } from '../taskView'
-import { TaskCard } from '../WorkTasks'
+import { proposalDraft, TaskCard, TaskDialog, type TaskDraft } from '../WorkTasks'
+import { ChatLine, NewChat, rank, useChatList } from '../AgentChats'
+import { Sheet } from './Sheet'
 import { Empty } from '../parts/Empty'
 import { Segmented } from '../parts/Segmented'
-import { TextButton } from '../parts/Button'
+import { Button, TextButton } from '../parts/Button'
 import { scanTasks } from '../projectQueries'
 
 /**
  * 폰의 프로젝트 탭 (10/31 폰 시안 https://claude.ai/artifact/M7D5NatDAN9agDCJTmPpop, 2단계 "프로젝트와 노트 읽기"):
- * 프로젝트 목록 → 프로젝트 안(주제 · 기록 · 맡긴 일) → 주제의 노트 목록. 노트를 누르면 맥과 같은 노트 화면이 읽기 모양으로 열린다(styles/phone.css).
+ * 프로젝트 목록 → 프로젝트 안(주제 · 기록 · 작업 · 대화) → 주제의 노트 목록. 노트를 누르면 맥과 같은 노트 화면이 읽기 모양으로 열린다(styles/phone.css).
  * 자료는 맥 화면과 같은 캐시 키라 요청을 나눠 쓴다.
  */
-export type ProjectsView = 'topics' | 'records' | 'tasks'
+export type ProjectsView = 'topics' | 'records' | 'tasks' | 'chats'
 /** 주제 없는 노트를 모은 자리의 id */
 export const NO_TOPIC = '-'
 
@@ -115,6 +117,7 @@ const VIEWS: { key: ProjectsView; label: () => string }[] = [
   { key: 'topics', label: () => t('주제', 'Topics') },
   { key: 'records', label: () => t('기록', 'Records') },
   { key: 'tasks', label: () => t('작업', 'Tasks') },
+  { key: 'chats', label: () => t('대화', 'Chats') },
 ]
 
 function ProjectPage({ project: p, view, onSaved }: { project: ResearchListItem; view: ProjectsView; onSaved(m: string): void }) {
@@ -124,7 +127,7 @@ function ProjectPage({ project: p, view, onSaved }: { project: ResearchListItem;
       {VIEWS.map((v) => <button key={v.key} role="tab" aria-selected={view === v.key} className={view === v.key ? 'on' : ''}
         onClick={() => go({ page: 'projects', project: p.id, ...(v.key !== 'topics' && { view: v.key }) })}>{v.label()}</button>)}
     </Segmented>
-    {view === 'topics' ? <Topics rid={p.id} /> : view === 'records' ? <Records rid={p.id} /> : <Tasks rid={p.id} onSaved={onSaved} />}
+    {view === 'topics' ? <Topics rid={p.id} /> : view === 'records' ? <Records rid={p.id} /> : view === 'tasks' ? <Tasks rid={p.id} onSaved={onSaved} /> : <Chats rid={p.id} />}
   </>
 }
 
@@ -168,31 +171,49 @@ function TopicNotes({ project: p, tid }: { project: ResearchListItem; tid: strin
   </>
 }
 
-/** 기록: 자리(프로젝트 · 주제 · 노트)마다 묶어서. 줄은 맥의 기록 줄과 같은 부품이라 답 · 끝내기도 여기서 한다 */
+/** 기록: 맥의 오른쪽 기록 칸과 같은 목록(작은 카드, 필터 · 정렬 · 여럿 고르기). 카드를 누르면 그 자리에서 펼쳐 답한다 */
 function Records({ rid }: { rid: string }) {
   const query = useQuery({ queryKey: qk.records(rid), queryFn: () => commentsApi(rid).records() })
-  const files = (query.data?.files ?? []).filter((f) => f.comments.length)
+  const board = useBoardState(), top = usePanelTurnTop(rid, true)
   return <div className="ph-records">
-    {files.map((f) => (
-      <section key={f.target} className="ph-group" data-ui="폰 기록 묶음">
-        <h2>{f.target === 'project' ? t('이 프로젝트', 'This project') : recordTitleLabel(f.title)}</h2>
-        <RecordList rid={rid} file={f} filter="전체" work onGo={() => { const r = recordRoute(rid, f, () => undefined); if (r) go(r) }} />
-      </section>
-    ))}
-    {!files.length && <Empty className="ph-empty">{emptyText(query, t('아직 기록이 없습니다.', 'No records yet.'))}</Empty>}
+    <RecordBoard rid={rid} state={board} files={query.data?.files ?? NO_FILES} allKinds={SIDE_KINDS} showSource top={top} ready={!!query.data}
+      onOpen={(f) => { const r = recordRoute(rid, f, () => undefined); if (r) go(r) }} listUi="폰 기록 목록" emptyText={emptyText(query, t('아직 기록이 없습니다.', 'No records yet.'))} />
+    {!query.data && <Empty className="ph-empty">{emptyText(query, '')}</Empty>}
+  </div>
+}
+const NO_FILES: RecordFile[] = []
+
+/** 대화: 이 프로젝트의 대화 (맥의 오른쪽 에이전트 칸과 같은 줄). 주 대화가 맨 위, 새 대화는 시트에서 */
+function Chats({ rid }: { rid: string }) {
+  const query = useChatList(rid, true)
+  const [writing, setWriting] = useState(false)
+  const chats = (query.data?.chats ?? []).filter((c) => !c.archived)
+    .sort((a, b) => Number(!!b.main) - Number(!!a.main) || rank(a) - rank(b) || b.updated.localeCompare(a.updated))
+  return <div className="ph-chats">
+    <div className="ph-head"><span className="sp" />
+      <Button primary data-ui="폰 새 대화" onClick={() => setWriting(true)}>{t('＋ 새 대화', '＋ New conversation')}</Button></div>
+    <div className="ac-list" data-ui="폰 프로젝트 대화">
+      {chats.map((c) => <ChatLine key={c.id} c={c} on={false} withRid={rid} onOpen={() => go({ page: 'agent', id: c.id })} />)}
+    </div>
+    {!chats.length && <Empty className="ph-empty">{emptyText(query, t('아직 대화가 없습니다.', 'No conversations yet.'))}</Empty>}
+    {writing && <Sheet head={t('새 대화', 'New conversation')} onClose={() => setWriting(false)}>
+      <NewChat rid={rid} onCreated={(c) => { setWriting(false); go({ page: 'agent', id: c.id }) }} />
+    </Sheet>}
   </div>
 }
 
 /** 맡긴 일: 판단할 것 먼저(맥의 작업 탭과 같은 카드). 누르면 펼쳐 결과와 판단 버튼 */
 function Tasks({ rid, onSaved }: { rid: string; onSaved(m: string): void }) {
   const query = useQuery({ queryKey: qk.tasks(rid), queryFn: () => scanTasks(rid) })
-  const [open, setOpen] = useState<string | null>(null)
+  const topics = useTopics(rid).data ?? []
+  const [open, setOpen] = useState<string | null>(null), [draft, setDraft] = useState<TaskDraft | null>(null)
   const all = query.data?.tasks ?? []
   const judge = judgeOrder(all)
   const tasks = [...judge, ...all.filter((x) => !judge.includes(x)).sort((a, b) => b.mtime - a.mtime)]
   return <div className="ph-tasks">
     {tasks.map((x) => <TaskCard key={x.id} rid={rid} task={x} open={open === x.id} onToggle={() => setOpen(open === x.id ? null : x.id)} onSaved={onSaved}
-      reload={() => query.refetch()} onEditProposal={() => go({ page: 'projects', project: rid, view: 'records' })} />)}
+      reload={() => query.refetch()} onEditProposal={(x) => setDraft(proposalDraft(x))} />)}
+    {draft && <TaskDialog rid={rid} topics={topics} draft={draft} onClose={() => setDraft(null)} onSaved={onSaved} reload={() => query.refetch()} />}
     {!tasks.length && <Empty className="ph-empty">{emptyText(query, t('작업이 없습니다.', 'No tasks.'))}</Empty>}
   </div>
 }

@@ -1,31 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { useCmdEnter } from './cmdEnter'
+import { useEffect, useMemo, useRef } from 'react'
 import { commentsApi, ConflictError, type CommentEntry, type CommentFile, type NoteHighlight, type RecordFile } from './api'
-import { bumpPending, keyOf, load, patch, revealComment, usePendingTick, useSlot, type CommentTarget } from './Comments'
-import { clearRecordComposerRequest, useRecordComposerRequest } from './RecordContext'
-import { PaintPicker } from './RecordMenus'
+import { bumpPending, keyOf, load, patch, revealComment, usePendingTick, useSlot, type CommentTarget } from './commentStore'
 import { Icon } from './icons'
-import { ListArea } from './parts/ListArea'
+import { RecordComposer } from './RecordComposer'
 import { go } from './router'
-import { useHighlightColor } from './ui'
 import { classifiedRecordCount, inSideKinds, isDoneRecord, recordRoute, SIDE_KINDS, type PanelFilter } from './recordsPanelHelpers'
 import { RecordBoard, INSTRUCTION_KIND, useBoardState, type BoardKind } from './RecordBoard'
 import { flash } from './flash'
 import type { RecordPlaceOf } from './RecordList'
-import { recordWrites, useRecordActions } from './useRecordActions'
+import { useRecordActions } from './useRecordActions'
 import { setRecordsWide } from './noteScreen'
-import { calledAgent, LIBRARY_RID } from '@rw/core'
+import { LIBRARY_RID } from '@rw/core'
 import { chooseRecordFilter, chooseRecordPlace } from './workRecords'
-import { recordDrafts, attachRecordDraft, type ComposerDraft } from './recordDrafts'
 import { t } from './i18n'
-import { recordTitleLabel } from './recordLabels'
-import { uiShown } from './uiNames'
-import { RecordPointer, type PointedPart } from './RecordPointer'
 import { useRecords } from './projectQueries'
 import { RecordArchive, useArchivedReveal } from './RecordArchive'
 import { usePanelTurnTop } from './RecordsPanelTurns'
 import { Empty } from './parts/Empty'
-import { Button, IconButton, TextButton } from './parts/Button'
+import { IconButton, TextButton } from './parts/Button'
 import { Banner } from './parts/Banner'
 
 /** 넓게 보기로 넘어갈 때의 종류 필터: 하나만 골랐으면 그 종류, 아니면 전체 */
@@ -138,76 +130,4 @@ function LostHighlights({ rid, file }: { rid: string; file: CommentFile }) {
   return <details className="record-lost"><summary>{t('자리를 잃은 하이라이트', 'Highlights that lost their place')} · {file.highlights.filter((h) => h.lost).length}</summary>
     {file.highlights.filter((h) => h.lost).map((h) => <div className="record-lost-row" key={h.id}><blockquote className="record-quote" style={{ borderColor: `var(--paint-${h.color})` }}>{h.quote}</blockquote><IconButton className="tip-end" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={busy} onClick={() => void remove(h)}>{Icon.trash}</IconButton></div>)}
   </details>
-}
-
-export function RecordComposer({ rid, target, compact = false }: { rid: string; target: CommentTarget; /** 쓰지 않을 때는 한 줄 (넓은 기록 화면, 12/26): 누르거나 적던 글이 있으면 펼친다 */ compact?: boolean }) {
-  const key = keyOf(rid, target.target)
-  const defaultColor = useHighlightColor()
-  const request = useRecordComposerRequest()
-  const state = useSyncExternalStore((listener) => recordDrafts.subscribe(key, listener), () => recordDrafts.read(key, defaultColor))
-  const { draft, error } = state
-  const busy = state.pending !== null
-  const setDraft = (next: ComposerDraft) => recordDrafts.write(key, next)
-  const area = useRef<HTMLTextAreaElement>(null)
-  useEffect(() => {
-    if (busy || !request || request.rid !== rid || request.target.target !== target.target) return
-    const next = attachRecordDraft(draft, request.draft, defaultColor)
-    // 「질문」으로 연 입력란은 @claude를 먼저 적어 준다 (11/21 안 A3: 질문 = @로 부른 메모)
-    const fill = request.fill
-    setDraft(fill ? { ...next, text: fill.kind === '질문' ? (calledAgent(fill.text || next.text) ? fill.text || next.text : `@claude ${fill.text || next.text}`) : fill.text || next.text, kind: fill.kind === '할 일' ? '할 일' : '메모' } : next)
-    clearRecordComposerRequest(request.nonce)
-    area.current?.focus()
-  }, [request, rid, target.target, busy]) // eslint-disable-line react-hooks/exhaustive-deps
-  const save = async () => {
-    const ticket = recordDrafts.begin(key, defaultColor)
-    if (!ticket) return
-    const draft = ticket.draft
-    let error: string | null = null
-    try {
-      const a = draft.attachment
-      const result = await recordWrites(rid).add(target.target, { kind: draft.kind, title: target.title, source: target.source, text: draft.text,
-        ...a, ...(a.quote && { color: draft.color }) })
-      patch(key, { active: result.entry.id })
-    } catch (e) { error = (e as Error).message }
-    finally { recordDrafts.finish(key, ticket, defaultColor, error); requestAnimationFrame(() => area.current?.focus()) }
-  }
-  const a = draft.attachment
-  const [pointing, setPointing] = useState(false)
-  const pick = useCallback((p: PointedPart) => {
-    setPointing(false)
-    const current = recordDrafts.read(key, defaultColor).draft
-    recordDrafts.write(key, { ...current, attachment: { ...current.attachment, ...p } })
-    requestAnimationFrame(() => area.current?.focus())
-  }, [key, defaultColor])
-  const cancelPointing = useCallback(() => setPointing(false), [])
-  const sendKey = useCmdEnter(() => { if (draft.text.trim() && !busy) void save() })
-  // @로 에이전트를 부른 메모는 보내는 것이라 「보내기」, 그 밖은 「저장」 (10/28 피드백 22:18, 11/21 안 A3)
-  const sends = draft.kind === '메모' && !!calledAgent(draft.text)
-  const todo = draft.kind === '할 일'
-  const where = target.target === 'project' ? t('이 프로젝트', 'This project') : recordTitleLabel(target.title)
-  const [within, setWithin] = useState(false)
-  const small = compact && !within && !pointing && !busy && !error && !draft.text && !a.part && !a.quote
-  return <div className={small ? 'record-composer is-small' : 'record-composer'} data-ui="적기 칸" onFocus={() => setWithin(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setWithin(false) }} onKeyDown={sendKey.onKeyDown} onCompositionEnd={sendKey.onCompositionEnd}>
-    {pointing && <RecordPointer onPick={pick} onCancel={cancelPointing} />}
-    {a.part && <div className="record-attached"><span title={a.part}>{t('가리킨 곳', 'Pointed at')} · {uiShown(a.part)}{a.partText && ` “${a.partText}”`}</span><IconButton sm aria-label={t('가리킨 곳 제거', 'Remove pointed part')} title={t('제거', 'Remove')} disabled={busy} onClick={() => setDraft({ ...draft, attachment: { ...a, part: undefined, partText: undefined } })}>×</IconButton></div>}
-    {a.quote && <>
-      {/* 고른 글과 그 색을 한 줄로: 맨 앞 색 동그라미를 누르면 색을 바꾼다 (10/19 피드백 10:09) */}
-      <div className="record-attached"><PaintPicker color={draft.color} disabled={busy} onChange={(color) => setDraft({ ...draft, color })} /><span title={a.quote}>{t('고른 글', 'Selection')}{a.line ? t(` · ${a.line}줄`, ` · line ${a.line}`) : a.page ? t(` · ${a.page}쪽`, ` · p. ${a.page}`) : ''} “{a.quote}”</span><IconButton sm aria-label={t('고른 글 제거', 'Remove selection')} title={t('제거', 'Remove')} disabled={busy} onClick={() => setDraft({ ...draft, attachment: {} })}>×</IconButton></div>
-    </>}
-    {/* 댓글 입력란(ComposeBox)과 같은 상자와 ↑ (12/26). 가리키기 · 할 일 칩이 있어 아랫줄만 따로 그린다 */}
-    <div className="ac-composer ac-composer-sm fbp-compose">
-      <div className="ac-input">
-        <ListArea ref={area} rows={small ? 1 : 2} agents={!todo} aria-label={t('기록 입력란', 'Record input')} placeholder={`${compact && target.target !== 'project' ? t(`${where}에 남길 기록`, `A record for ${where}`) : target.target === 'project' ? t('이 프로젝트에 남길 기록', 'A record for this project') : target.target.startsWith('topic-') ? t('이 주제에 남길 기록', 'A record for this topic') : target.target.startsWith('concept-') ? t('이 개념노트에 남길 기록', 'A record for this concept note') : t('이 노트·PDF에 남길 기록', 'A record for this note or PDF')} · ${t('@로 에이전트 부르기 · 노트 찾기', '@ calls an agent or finds a note')}`} value={draft.text} disabled={busy}
-          onText={(text) => setDraft({ ...draft, text })} />
-      </div>
-      <div className="fbp-compose-row record-composer-actions" hidden={small}>
-        {/* 아랫줄 왼쪽: 가리키기와 남길 곳 (10/15 사용자 코멘트), 오른쪽: 저장 */}
-        <IconButton on={pointing} data-ui="가리키기" data-tip={t('가리키기: 이 기록이 화면 어디에 대한 것인지 고릅니다', 'Point: choose the part of the screen this record is about')} aria-label={t('가리키기', 'Point')} aria-pressed={pointing} disabled={busy} onClick={() => setPointing((v) => !v)}>{Icon.point}</IconButton>
-        {/* 종류 줄 대신 「할 일」 칩 하나 (11/21 안 A3): 켜면 할 일, 끄면 메모 */}
-        <Button sm on={todo} className="record-todo-chip" data-ui="할 일 칩" aria-pressed={todo} disabled={busy} data-tip={todo ? t('할 일로 남깁니다. 다시 누르면 메모', 'Saved as a to-do. Press again for a memo') : t('할 일로 남기기', 'Save as a to-do')} onClick={() => setDraft({ ...draft, kind: todo ? '메모' : '할 일' })}><span className="record-kind-ico" aria-hidden>{Icon.todo}</span>{t('할 일', 'To-do')}</Button>
-        <span className="record-where" data-ui="남길 곳" title={target.source}>{t('남길 곳', 'Saved to')} <b>{where}</b></span>
-        <span className="sp" /><button type="button" className="ac-send tip-end" data-ui="기록 보내기" data-tip={state.pending !== null ? (sends ? t('보내는 중…', 'Sending…') : t('저장 중…', 'Saving…')) : sends ? t('보내기 (⌘↵)', 'Send (⌘↵)') : t('저장 (⌘↵)', 'Save (⌘↵)')} aria-label={sends ? t('보내기', 'Send') : t('저장', 'Save')} disabled={busy || !draft.text.trim()} onClick={() => void save()}>{Icon.up}</button></div>
-    </div>
-    {error && <Banner danger>{error}</Banner>}
-  </div>
 }

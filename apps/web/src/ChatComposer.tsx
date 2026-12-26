@@ -14,9 +14,10 @@ import { href } from './router'
 import { useDismiss } from './useDismiss'
 import { ATTACH_NAME, AttachTile, attachKey, chatInbox, ChipPeek, ImageCard, useInbox } from './ChatChips'
 import { ElementPicker, elementAttach, PICK_TO_FEEDBACK, PickSendMenu, type Picked, type PickToFeedback } from './elementPicker'
-import { captureScreen, cropShot } from './screenCapture'
+import { capturePart } from './screenCapture'
 import { placeOf, readableHash, screenLine } from './screenView'
-import { lastRecordSelection } from './RecordContext'
+import { fileAttaches, splitFiles, uploadFiles } from './chatFiles'
+import type { UploadTo } from './api/agentChats'
 import type { ComposerRoom } from './CentralRoom'
 import { AgentLogo } from './agentLogos'
 import { ModelPick } from './ModelPick'
@@ -36,7 +37,7 @@ import type { Trust } from './chatTrust'
  */
 
 /** 입력란을 바깥에서 채울 때 (기다리는 지시 고치기). n이 바뀌면 채운다 */
-/** 바깥에서 입력란을 채울 것. text가 없으면 쓰던 글은 두고 붙일 것만 더한다 (대화에서 고른 글 「답글」) */
+/** 바깥에서 입력란을 채울 것. text가 없으면 쓰던 글은 두고 붙일 것만 더한다 (대화에서 고른 글 「대화에 첨부」) */
 export type Fill = { text?: string; n: number; attach?: Attach[]; images?: ImageIn[] }
 
 // ---------- 권한 · 모델 · 생각 깊이 ----------
@@ -108,7 +109,6 @@ export { ChatQuoteMenu } from './ChatQuote'
 
 // ---------- 입력란 ----------
 
-const MAX_IMAGE = 5 * 1024 * 1024
 function readImage(f: File): Promise<ImageIn & { name: string }> {
   return new Promise((resolve, reject) => {
     const r = new FileReader()
@@ -143,8 +143,10 @@ export function fillDraft(keep: string, text: string) {
 /** 같은 대화의 다른 입력란(그림 + 대화 창)에서 쓴 글을 이 대화의 입력란들이 다시 읽게 한다 (창을 닫을 때, PictureChat) */
 export const syncDraft = (keep: string) => window.dispatchEvent(new CustomEvent(FILL_DRAFT, { detail: keep }))
 
-export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, placeholder, fail: outerFail, fill, autoFocus, agentFixed, lead, place, room, noTrust, keep }: {
+export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, placeholder, fail: outerFail, fill, autoFocus, agentFixed, lead, place, room, noTrust, keep, upTo }: {
   rid: string
+  /** 붙인 파일을 올릴 곳 (chatFiles.ts) */
+  upTo?: UploadTo
   /** 보내지 않은 글을 둘 이름 (없으면 두지 않는다) */
   keep?: string
   /** 아래 줄 ＋ 다음에 둘 것 (새 대화의 프로젝트 고르기) */
@@ -227,7 +229,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     // 적던 글이 있으면 지우지 않고 그 뒤에 붙인다 (fillDraft와 같게, 12/22)
     if (fill.text !== undefined) { const had = text.trim(), next = `${had ? `${had}\n\n` : ''}${markdownToBullets(fill.text)}`; setText(next); setCaret(next.length) }
     // 기다리던 지시를 고칠 때 붙인 것 · 그림도 함께 돌아온다
-    if (fill.attach?.length) setAttach((a) => [...a, ...fill.attach!.filter((x) => !a.some((y) => y.kind === x.kind && y.ref === x.ref && y.text === x.text))])
+    if (fill.attach?.length) setAttach((a) => [...a, ...fill.attach!.filter((x) => !a.some((y) => attachKey(y) === attachKey(x)))])
     if (fill.images?.length) addPictures(fill.images.map((im, i) => ({ ...im, name: im.name || t(`그림 ${i + 1}`, `Image ${i + 1}`) })))
     box.current?.focus()
   }, [fill?.n]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -248,12 +250,11 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     setPicking(false)
     // 에이전트에게 가는 글은 짧게(elementAttach). 그림은 이 첨부에 딸려 한 칩으로
     const item = elementAttach(p)
-    setAttach((a) => [...a, item])
     box.current?.focus()
-    // 고르기 상자가 지워진 뒤 찍는다
+    // 고르기 상자가 지워진 뒤 찍는다. 칩은 찍은 뒤에 붙인다: 먼저 붙이면 입력란이 커져 고른 자리가 밀린다 (12/26)
     await new Promise((r) => requestAnimationFrame(() => setTimeout(r)))
-    const shot = await captureScreen()
-    const im = shot && await cropShot(shot, p.rect)
+    const im = await capturePart(p.measure)
+    setAttach((a) => [...a, item])
     if (im) addPictures([{ ...im, name: t('화면 요소', 'Screen element'), of: attachKey(item) }])
   }
 
@@ -299,25 +300,25 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   })()
   const caretMenu = useCaretMenu(menu, picks, () => setClosed(menu?.start ?? null))
 
-  const addImages = async (files: File[]) => {
-    const ok = files.filter((f) => imageType(f))
-    if (!ok.length) return false
-    if (ok.some((f) => f.size > MAX_IMAGE)) { setFail(t('그림은 한 장에 5MB까지입니다', 'Images can be up to 5 MB each')); return true }
-    const read = await Promise.all(ok.map(readImage))
-    addPictures(read)
-    return true
+  /** 이 컴퓨터의 파일 붙이기 (고르기 · 끌어 놓기 · 붙여넣기가 함께 쓴다, 12/26): 그림은 그림 카드로, 나머지는 파일 타일로 */
+  const addFiles = async (files: File[]) => {
+    if (!files.length) return
+    setFail(null)
+    const { pictures, others } = splitFiles(files)
+    try { if (pictures.length) addPictures(await Promise.all(pictures.map(readImage))) } catch (e) { setFail(e instanceof Error ? e.message : String(e)) }
+    if (!others.length) return
+    const got = await fileAttaches(others, attach.filter((a) => a.kind === 'upload').length)
+    if (got.add.length) setAttach((xs) => [...xs, ...got.add])
+    if (got.fail) setFail(got.fail)
   }
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const files = [...e.clipboardData.files]
-    if (files.some((f) => f.type.startsWith('image/'))) { e.preventDefault(); void addImages(files); return }
+    if (files.length) { e.preventDefault(); void addFiles(files); return }
     // 복사한 앱 안 링크는 이름만이 아니라 [이름](#/…)로 (12/23, chatPaste.ts), 「- 」 목록은 친 글처럼 「• 」로 (12/26)
     onListPaste(e, pastedText(e.clipboardData.getData('text/plain'), linksIn(e.clipboardData.getData('text/html')), (r) => ROUTE_NAME[r.page]))
   }
-  // 끌어 놓기 (12/2): 입력란이 든 대화 칸 어디에 놓아도 붙이기 · 붙여넣기와 같은 길(addImages)로 (chatDrop.ts)
-  const dropping = useFileDrop(root, (files) => {
-    // 그림이 아닌 파일은 조용히 사라지지 않게 알린다
-    void addImages(files).then((ok) => { if (!ok) setFail(research ? t('그림만 끌어 놓을 수 있습니다. 노트 · 파일은 @로 붙이세요', 'Only images can be dropped. Attach notes and files with @') : t('그림만 끌어 놓을 수 있습니다', 'Only images can be dropped')) })
-  })
+  // 끌어 놓기 (12/2): 입력란이 든 대화 칸 어디에 놓아도 붙이기 · 붙여넣기와 같은 길(addFiles)로 (chatDrop.ts)
+  const dropping = useFileDrop(root, (files) => void addFiles(files))
 
   const all = [...(auto && !autoOff ? [auto] : []), ...attach]
   /** rest = 바로 보내는 / 명령일 때만: 보낸 뒤 입력란에 남길 글 (명령 뒤에 적어 둔 글). 명령은 첨부를 읽지 않으므로 첨부도 보내지 않고 그 글과 함께 남긴다 */
@@ -330,7 +331,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     if (v.length > CHAT_TEXT_MAX) return setFail(t(`글이 너무 깁니다: ${v.length.toLocaleString()}자. 한 번에 ${CHAT_TEXT_MAX.toLocaleString()}자까지 보냅니다`, `The message is too long: ${v.length.toLocaleString()} characters. Up to ${CHAT_TEXT_MAX.toLocaleString()} at a time`))
     setBusy(true); setFail(null)
     try {
-      const ok = await onSubmit({ text: v, view: screenLine(), ...(kit && all.length && { attach: all }), ...(kit && images.length && { images: images.map(({ type, data, name }) => ({ type, data, name: name.slice(0, 200) })) }) })
+      const ok = await onSubmit({ text: v, view: screenLine(), ...(kit && all.length && { attach: await uploadFiles(all, upTo) }), ...(kit && images.length && { images: images.map(({ type, data, name }) => ({ type, data, name: name.slice(0, 200) })) }) })
       // 새 대화는 보내자마자 그 대화 화면으로 옮겨 가 이 입력란이 먼저 사라진다(setText가 닿지 않는다): 적던 글을 여기서 지운다
       if (ok) {
         const left = rest ?? ''
@@ -369,11 +370,11 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
 
   /** 첨부 하나: 그림 카드와 같은 높이의 타일, 누르면 위에 펼쳐 보기(그림 · 경로 · 전문), × 는 오른쪽 위 (12/25 시안 attach A. 그 전에는 한 줄 칩, 11/30 시안 1절 안 B) */
   const tile = (id: string, a: Attach, im: ImageIn | undefined, remove: () => void) => (
-    <AttachTile key={id} kind={a.kind} label={a.label} title={a.text ?? a.ref} im={im} open={openChip === id} onOpen={() => setOpenChip(openChip === id ? null : id)} onRemove={remove} />
+    <AttachTile key={id} kind={a.kind} head={a.kind === 'upload' ? a.text : undefined} label={a.label} title={a.kind === 'upload' ? a.label : a.text ?? a.ref} note={a.note} im={im} open={openChip === id} onOpen={() => setOpenChip(openChip === id ? null : id)} onRemove={remove} />
   )
   return (
     <div ref={root} className={`ac-composer${dropping ? ' drop' : ''}`} data-ui="에이전트 입력란" onKeyDown={(e) => { if (e.target !== box.current) sendKey.onKeyDown(e) }}>
-      {dropping && <div className="ac-drop-hint" data-ui="그림 놓을 곳" aria-hidden><span className="ac-drop-ico">{Icon.image}</span>{t('놓으면 그림을 붙입니다', 'Drop to attach images')}</div>}
+      {dropping && <div className="ac-drop-hint" data-ui="파일 놓을 곳" aria-hidden><span className="ac-drop-ico">{Icon.clip}</span>{t('놓으면 파일을 붙입니다', 'Drop to attach files')}</div>}
       {(all.length > 0 || images.length > 0) && (
         <div className="ac-chips ac-tiles" ref={chips}>
           {auto && !autoOff && tile('auto', auto, undefined, () => setAutoOff(true))}
@@ -404,31 +405,27 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         else window.dispatchEvent(new CustomEvent<PickToFeedback>(PICK_TO_FEEDBACK, { detail: { path: p.path, snippet: p.snippet, x: p.x, y: p.y, route: location.hash || '#/' } }))
       }} />}
       <div className="ac-compose-row">
-        {/* ＋ 메뉴 (12/2 사용자 「Claude 데스크톱처럼 단순하게」): 아이콘 · 「…추가」 이름 · 있는 단축키만. 화면 고르기는 바로 옆 핀 단추 하나로 */}
-        <PopButton ui="붙이기 버튼" tip={t('추가 — 그림 · 노트 · 명령', 'Add images, notes, commands')} label={<span className="ac-pop-ico">{Icon.plus}</span>}>
+        {/* ＋ 메뉴 (12/2 사용자 「Claude 데스크톱처럼 단순하게」): 아이콘 · 이름 · 있는 단축키만. 화면 고르기는 바로 옆 핀 단추 하나로.
+          * 세 묶음 사이에 얇은 줄 (12/26 사용자가 고른 시안 A): 파일과 앱 안의 것 · 지금 화면 · 명령. 고른 글은 그 글 옆의 「대화에 붙이기」로 붙인다 */}
+        <PopButton ui="붙이기 버튼" tip={t('추가 — 파일 · 노트 · 명령', 'Add files, notes, commands')} label={<span className="ac-pop-ico">{Icon.plus}</span>}>
           {(close) => {
-            // 마지막으로 고른 글 (노트 · 보고서와 그 밖의 모든 화면, 선택이 풀리거나 그 화면이 닫혀도 남는다, RecordContext). 없으면 흐리게
-            const sel = lastRecordSelection()
-            const where = sel && `${!sel.rid || sel.rid === rid ? '' : `${sel.rid}:`}${sel.target}${sel.line ? `:${sel.line}` : ''}`
-            const item = (ico: ReactNode, name: string, run: () => void, key?: string, off?: string, tip?: string) => (
-              <button role="menuitem" className="ac-add-item" disabled={!!off} data-tip={off ?? tip} onClick={() => { close(); run() }}>
+            const item = (ico: ReactNode, name: string, run: () => void, key?: string, divided = false) => (
+              <button role="menuitem" className={`ac-add-item${divided ? ' divided' : ''}`} onClick={() => { close(); run() }}>
                 <span className="ac-add-ico" aria-hidden>{ico}</span><span className="ac-add-name">{name}</span>{key && <span className="muted mono ac-key">{key}</span>}
               </button>
             )
             return <>
-              {item(Icon.image, t('그림 추가', 'Add images'), () => file.current?.click())}
-              {item(Icon.pdf, research ? t('노트 · 파일 추가', 'Add notes or files') : filesRid ? t('파일 추가', 'Add files') : t('커넥터 추가', 'Add a connector'), () => startToken('@'), '@')}
-              {item(Icon.command, t('명령 고르기', 'Pick a command'), () => startToken('/'), '/')}
-              {item(Icon.screen, t('지금 화면 추가', 'Add current screen'), () => addAttach({ kind: 'screen', ref: readableHash(), label: (placeOf(document.title).at(-1) ?? t('첫 화면', 'Start')).slice(0, 200), text: screenLine() }))}
-              {item(Icon.quote, t('고른 글 추가', 'Add selected text'), () => { if (sel) addAttach({ kind: 'selection', ref: where!.slice(0, 400), label: sel.quote.replace(/\s+/g, ' ').slice(0, 40), text: sel.quote.slice(0, 4000) }) },
-                undefined, sel ? undefined : t('화면에서 글을 고르면 추가할 수 있습니다', 'Select some text on a screen first'), sel ? `「${sel.quote.replace(/\s+/g, ' ').slice(0, 60)}」` : undefined)}
+              {item(Icon.clip, t('파일 · 그림 올리기', 'Upload files or images'), () => file.current?.click())}
+              {item(Icon.pdf, research ? t('노트 · 프로젝트 파일 추가', 'Add notes or project files') : filesRid ? t('파일 추가', 'Add files') : t('커넥터 추가', 'Add a connector'), () => startToken('@'), '@')}
+              {item(Icon.screen, t('지금 화면 추가', 'Add current screen'), () => addAttach({ kind: 'screen', ref: readableHash(), label: (placeOf(document.title).at(-1) ?? t('첫 화면', 'Start')).slice(0, 200), text: screenLine() }), undefined, true)}
+              {item(Icon.command, t('명령 · 스킬 고르기', 'Pick a command or skill'), () => startToken('/'), '/', true)}
             </>
           }}
         </PopButton>
         {/* 화면 고르기: 피드백 모드와 같은 핀 아이콘 하나 (11/30 시안 2절 안 A · 댓글 「대화에서 화면 요소 고르기는 지금 지도 아이콘으로」) */}
         <button type="button" className="ac-pop-btn ac-screen-pick" data-ui="화면 고르기" data-tip={t('화면 고르기 — 화면 한 곳을 골라 붙이기', 'Pick on screen: attach a part of the screen')} aria-label={t('화면 고르기', 'Pick on screen')} onClick={() => setPicking(true)}><span className="ac-pop-ico">{Icon.feedback}</span></button>
         {lead}
-        <input ref={file} type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden onChange={(e) => { void addImages([...(e.target.files ?? [])]); e.target.value = '' }} />
+        <input ref={file} type="file" multiple hidden onChange={(e) => { void addFiles([...(e.target.files ?? [])]); e.target.value = '' }} />
         {!room?.plain && <>
         {!noTrust && <>
         <PopButton ui="맡기는 정도" tip={t(`권한: ${trustName} (⇧⇥)`, `Permissions: ${trustName} (⇧⇥)`)} wide label={<><span className="ac-pop-ico" aria-hidden>{settings.custom ? Icon.settings : TRUST_ICON[settings.trust]}</span><span className="ac-pop-text">{trustName} ▾</span></>}>

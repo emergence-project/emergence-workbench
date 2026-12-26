@@ -22,6 +22,19 @@
 .menu.view-comment .btn { padding: 0 var(--sp-3); }
 .menu.view-comment .icon-btn { padding: 0; }
 .menu.view-comment .ac-send { width: 26px; padding: 0; border-radius: var(--r-pill); }
+/* 고른 글의 칸 (PickBox.tsx, 12/26): 첨부와 기록이 같은 폭 · 같은 상자. 안의 부품은 메뉴 줄이 아니라 제 크기 */
+.menu.view-comment.pick-box { width: min(360px, calc(100vw - 2 * var(--sp-2))); }
+.menu.pick-box .record-paint-pick > .record-swatch { width: var(--fs-md); height: var(--fs-md); padding: 0; border-radius: 50%; }
+.menu.pick-box .record-colors .record-swatch { width: var(--fs-lg); height: var(--fs-lg); padding: 0; border-radius: 50%; }
+.menu.pick-box .record-paint-pop { bottom: auto; top: calc(100% + var(--sp-1)); }
+.menu.pick-box .ac-pop-btn.pill { min-width: 0; padding: 0 var(--sp-2) 0 var(--sp-1); border-radius: var(--r-pill); font-size: var(--fs-xs); }
+.menu.pick-box .fbp-compose-line { padding-bottom: var(--sp-1); }
+/* 받을 대화 고르기 */
+.pick-chats { width: min(300px, calc(100vw - 4 * var(--sp-2))); max-height: 280px; overflow-y: auto; }
+.pick-chat-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-chats .muted { flex: none; font-size: var(--fs-xs); }
+.pick-chat-new { border-top: 1px solid var(--line); }
+.pick-chat-ico { flex: none; display: inline-flex; }
 .view-comment-list { display: flex; flex-direction: column; gap: var(--sp-1); max-height: 180px; margin: 0; padding: 0 0 var(--sp-2); overflow: auto; border-bottom: 1px solid var(--line); list-style: none; font-size: var(--fs-sm); }
 .view-comment-list li { display: flex; align-items: flex-start; gap: var(--sp-2); }
 .view-comment-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }

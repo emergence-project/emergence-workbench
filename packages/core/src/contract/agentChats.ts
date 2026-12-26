@@ -18,6 +18,17 @@ export const ImageIn = z.object({ type: z.enum(IMAGE_TYPES), data: z.string().ma
 export const CHAT_TEXT_MAX = 20000
 /** 한 번에 붙이는 그림 수 */
 export const CHAT_IMAGES_MAX = 4
+/** 그림을 붙인 말의 몸 한도: 그림 4장(ImageIn)과 글이 다 들어가게. 앱의 기본 한도(5MB)는 base64로 바꾼 그림 한 장도 넘는다 */
+export const CHAT_BODY_MAX = 30 * 1024 * 1024
+/** 입력란에 올리는 파일 하나의 크기와 한 번에 붙이는 수 (12/26) */
+export const CHAT_FILE_MAX = 50 * 1024 * 1024
+export const CHAT_FILES_MAX = 10
+/** PUT /agent-chats/files?name=&chat=&here=: 보내기 전에 올린 파일 하나. ref를 첨부(kind upload)에 적어 보낸다 */
+export const ChatFileUp = z.object({ ref: z.string(), name: z.string(), bytes: z.number().int() }).strict()
+export type ChatFileUp = z.infer<typeof ChatFileUp>
+/** GET /agent-chats/files?ref=&chat=&here=: 전에 올린 파일을 다시 쓸 수 있는가 (보내지 못해 다시 보낼 때) */
+export const ChatFileHave = z.object({ have: z.boolean() }).strict()
+export type ChatFileHave = z.infer<typeof ChatFileHave>
 const message = {
   /** 첨부(attach · images)가 있으면 비워도 된다 (12/24 피드백 「첨부만으로는 보내지지 않음」, hasContent) */
   text: z.string().trim().max(CHAT_TEXT_MAX),
@@ -141,8 +152,8 @@ export type FilesCommitted = z.infer<typeof FilesCommitted>
 export const AppSubmitBody = z.object({ title: z.string().trim().min(1).max(120), body: z.string().max(20000) }).strict()
 /** notes = 올리기 전 검사가 막지 않고 알린 것 (예: 소개 검사가 짚은 소개 절, 11/27), kept = 이미 있던 PR에 올렸지만 제목과 설명은 바꾸지 못한 까닭 (12/25) */
 export const AppSubmitted = z.object({ number: z.number(), url: z.string(), created: z.boolean(), notes: z.array(z.string()).optional(), kept: z.string().optional() }).strict()
-/** app_sync: 브랜치가 갈라져 나온 main의 커밋, 꾸러미를 새로 깔았는지, 꾸러미 목록이 main과 다른 파일 */
-export const AppSynced = z.object({ base: z.string(), installed: z.boolean(), changed: z.array(z.string()) }).strict()
+/** app_sync: 브랜치가 갈라져 나온 main의 커밋, 꾸러미를 새로 깔았는지, 꾸러미 목록이 main과 다른 파일, main을 병합한 결과와 그 파일 (12/26, 서버의 appSyncMerge.ts) */
+export const AppSynced = z.object({ base: z.string(), installed: z.boolean(), changed: z.array(z.string()), merge: z.object({ state: z.enum(['merged', 'already', 'conflict', 'open', 'dirty', 'guarded', 'manual']), files: z.array(z.string()), links: z.array(z.string()).optional() }).strict() }).strict()
 /** 그 PR의 CI: done = 모두 끝남, ok = 모두 통과, log = 실패한 줄과 기록 끝부분, conflict = main과 부딪혀 시험 CI가 시작하지 않음 (12/25) */
 export const AppChecks = z.object({
   pr: z.number().optional(),

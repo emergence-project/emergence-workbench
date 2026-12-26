@@ -3,7 +3,8 @@
 
 .ac-page { flex: 1; min-height: 0; display: flex; width: 100%; }
 .ac-page > .ac-chat { flex: 1; min-width: 0; }
-.ac-page > .ac-chat .ac-items > *, .ac-page > .ac-chat .ac-compose > * { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+/* 떠 있는 「최신으로」(.ac-latest)는 글자 폭이라 뺀다. :where는 우선순위를 올리지 않는다 (12/26) */
+.ac-page > .ac-chat .ac-items > *, .ac-page > .ac-chat .ac-compose > :where(:not(.ac-latest)) { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
 .ac-start { max-width: 720px; display: flex; flex-direction: column; gap: var(--sp-4); }
 .ac-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
@@ -221,7 +222,13 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-chip-pop img { max-width: 100%; max-height: 220px; object-fit: contain; align-self: flex-start; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .ac-chip-pop-path { color: var(--text-3); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .ac-chip-pop-text { color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
-.ac-chip-pop-bar { display: flex; align-items: center; gap: var(--sp-3); }
+/* 고른 글에 적은 말 (12/26): 고른 글은 한 줄로 옅게, 그 아래 적은 말. 보낸 뒤에도 첨부 이름 아래 글로 */
+.ac-tile.has-note .ac-tile-open { width: calc(1.5 * var(--attach-tile-w)); }
+.ac-tile.has-note .ac-tile-name { display: block; white-space: nowrap; text-overflow: ellipsis; color: var(--text-3); }
+.ac-tile-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); line-height: 1.35; color: var(--text); }
+.ac-chip-pop-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ac-attach-note { display: grid; justify-items: start; gap: var(--sp-1); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ac-chip-pop-bar {display: flex; align-items: center; gap: var(--sp-3); }
 .ac-chip-pop-bar .sp { flex: 1; }
 .ac-chip-x { display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: var(--r-xs); background: none; color: var(--text-3); cursor: pointer; }
 .ac-chip-x:hover { background: var(--bg-hover); color: var(--text); }
@@ -273,9 +280,9 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-key { margin-left: auto; font-size: var(--fs-xs); }
 /* ＋ 메뉴 (12/2): 아이콘 · 이름 · 있으면 단축키 한 줄씩 */
 .ac-pop-menu button.ac-add-item { align-items: center; padding-right: var(--sp-3); }
+.ac-pop-menu button.ac-add-item.divided { margin-top: 6px; border-top: 1px solid var(--line); border-radius: 0 0 var(--r-sm) var(--r-sm); padding-top: var(--sp-2); }
 .ac-add-ico { flex: none; display: inline-flex; color: var(--text-2); }
 .ac-add-ico svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.ac-add-item:disabled .ac-add-ico { color: var(--text-3); }
 .ac-add-name { white-space: nowrap; }
 /* 그림 끌어 놓기 (12/2, chatDrop.ts): 대화 칸에 그림을 끌고 들어오면 입력란 전체가 놓을 곳으로 보인다 */
 .ac-composer.drop { border-color: var(--primary); }

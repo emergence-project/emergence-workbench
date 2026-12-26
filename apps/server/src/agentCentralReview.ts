@@ -9,6 +9,7 @@
  * - 보류: 깊은 검토 중인 PR만. 검토가 끝나거나 중앙이 풀면 풀린다. 앱을 다시 켜면 검토와 함께 사라진다.
  *   보류 중에는 피드백 PR 저절로 합치기(tickFeedback)와 app_merge가 합치지 않는다.
  */
+import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { localDate } from '@rw/core'
@@ -19,16 +20,14 @@ import { appFile } from './agentPaths.js'
 import { openContext, openFiles, openOverlaps, overlapMessage, recentMerged } from './centralOpen.js'
 import { FeedbackChats } from './agentFeedbackTick.js'
 import type { CentralMemoDeps } from './agentTidy.js'
+import { takenRecord } from './appTake.js'
 import type { FileDiff } from './appWorktree.js'
+import { highRiskFiles, type Cleared, type MergeRisk } from './highRisk.js'
+import type { AgentRunner } from './agentRun.js'
 import { t } from './i18n.js'
+import { makersOf, noteMaker, noteSub, withReviewer } from './reviewerModel.js'
+import { clearedBySpec, codeBlock, DIFF_MAX, findingsOf, specBlock, verdictAsk, type HeadDiff, type MergeFacts, type ReviewMark } from './specMerge.js'
 import { WorkbenchError } from './workbench.js'
-
-/** 깊은 검토에 넘기는 바뀐 코드 길이 */
-const DIFF_MAX = 80_000
-/** 깊은 검토의 모델 (11/23: 드물게 돌리니 가장 꼼꼼한 것) */
-export const REVIEW_MODEL = 'opus'
-/** 찾은 것 한 줄: 「버그 · 파일:줄 · 무엇과 까닭」 (규칙 · 의도도 같은 꼴) */
-const FINDING = /^\s*(?:[-*]\s*)?((?:버그|규칙|의도)\s*·.+)$/
 
 /** 의도 장부 파일 (중앙 메모 옆). 없으면 빈 장부 */
 export type LedgerDeps = Omit<CentralMemoDeps, 'decisions'>
@@ -121,44 +120,48 @@ export function overlapsOf(chats: Iterable<Stored>): string[] {
 }
 
 /** 깊은 검토 1단계: 찾기 */
-export function findPrompt(diff: string, ledger: string, focus?: string): string {
+export function findPrompt(diff: string, ledger: string, o: { focus?: string | undefined; key: string; spec?: string | undefined }): string {
   return [
-    'You review one pull request of the Emergence Workbench app. You see only its changed code and the user\'s intent ledger (the user\'s own words). You are not told why the author made the changes; judge the code itself.',
+    'You review one pull request of the Emergence Workbench app. You see only its changed code, the user\'s intent ledger (the user\'s own words) and, if there is one, the approved work spec. You are not told why the author made the changes; judge the code itself.',
     'Find: bugs (wrong behavior, crashes, lost data, broken permissions), rule violations (tests missing or weakened for changed behavior, changes outside what the change is about, a ledger rule broken), and drift from the user\'s intent in the ledger.',
-    'Write one line per finding, in Korean: "버그 · file:line · what is wrong and why" (or 규칙 · …, 의도 · …). Only findings you can point to in this code. No style, no guesses. If there is nothing, write only "없음".',
-    ...(focus ? [`Look especially at: ${focus}`] : []),
+    'Write one line per finding, in Korean: "버그 · 심각 · file:line · what is wrong and why" (버그, 규칙 or 의도, then 심각 or 보통). Only findings you can point to in this code. No style, no guesses. If there is nothing, write "없음".',
+    verdictAsk(o.key),
+    ...(o.focus ? [`Look especially at: ${o.focus}`] : []),
     ledger || '[Intent ledger: empty]',
-    '[Changed code]', diff,
+    ...specBlock(o.spec), codeBlock(diff, o.key),
   ].join('\n\n')
 }
 
 /** 깊은 검토 2단계: 확인 (찾은 것을 코드에 다시 대어 본다) */
-export function confirmPrompt(diff: string, ledger: string, found: string[]): string {
+export function confirmPrompt(diff: string, ledger: string, found: string[], o: { key: string; spec?: string | undefined }): string {
   return [
     'Another reviewer listed the candidate findings below for one pull request of the Emergence Workbench app. Check each against the changed code and the user\'s intent ledger yourself.',
-    'Keep a line only if the code clearly shows it. Drop anything that is a guess, a matter of style, already handled elsewhere in the shown code, or not visible in this change. Write the kept lines unchanged, one per line, or only "없음".',
+    'Keep a line only if the code clearly shows it. Drop anything that is a guess, a matter of style, already handled elsewhere in the shown code, or not visible in this change. Write the kept lines unchanged, one per line, or "없음".',
+    verdictAsk(o.key),
     '[Candidates]', found.join('\n'),
     ledger || '[Intent ledger: empty]',
-    '[Changed code]', diff,
+    ...specBlock(o.spec), codeBlock(diff, o.key),
   ].join('\n\n')
 }
 
-/** 모델의 답에서 찾은 것 줄만 */
-export function findingsOf(answer: string): string[] {
-  return answer.split('\n').map((l) => FINDING.exec(l)?.[1]?.trim()).filter((x): x is string => !!x).slice(0, 20)
-}
-
-function diffText(files: FileDiff[]): string {
-  const s = files.map((f) => `--- ${f.file} (+${f.added} -${f.removed})\n${f.patch}`).join('\n\n')
-  return s.length > DIFF_MAX ? `${s.slice(0, DIFF_MAX)}\n… (cut)` : s
-}
+const cut = (s: string) => (s.length > DIFF_MAX ? `${s.slice(0, DIFF_MAX)}\n… (cut)` : s)
+const diffText = (files: FileDiff[]) => files.map((f) => `--- ${f.file} (+${f.added} -${f.removed})\n${f.patch}`).join('\n\n')
 
 /** 검토 하나: hold = 보류 까닭(보류 중이면), blocked = 보류 때문에 합치기를 거절했음 */
 type Review = { hold?: string; blocked?: boolean }
 
 export class ReviewChats extends FeedbackChats {
   private reviews = new Map<string, Review>()
+  /** 대화마다 마지막으로 끝난 깊은 검토 (12/26, specMerge.ts). 여기에만 둔다: 파일에 적으면 에이전트가 흉내 낼 수 있다. 앱을 다시 켜면 사라져 묻는다 */
+  private marks = new Map<string, ReviewMark>()
   constructor(deps: AgentChatsDeps, private readonly ledgerDeps?: LedgerDeps) { super(deps) }
+
+  /** 에이전트를 여는 때마다 만든 모델을 적는다: 모델을 바꾸면 새로 열려 여기로 다시 온다 */
+  protected override run(...a: Parameters<FeedbackChats['run']>): Promise<void> { noteMaker(a[0]); return super.run(...a) }
+  protected override runnerFor(c: Stored): AgentRunner {
+    const run = super.runnerFor(c)
+    return async function* (input) { for await (const e of run(input)) { noteSub(c, e); yield e } }
+  }
 
   decisions(): CentralDecisions { return { items: readLedger(this.ledgerDeps), where: this.ledgerDeps?.where ?? 'local' } }
   addDecision(b: CentralDecisionBody): CentralDecisions {
@@ -231,15 +234,17 @@ export class ReviewChats extends FeedbackChats {
     if (!ck.done) throw new WorkbenchError(409, t(`CI가 아직 끝나지 않았습니다. ${APP_CHECKS}(wait)로 기다린 뒤 다시 부르세요`, `CI has not finished. Wait with ${APP_CHECKS} (wait) and call again`))
     if (!ck.ok) throw new WorkbenchError(409, t(`CI가 실패해 합치지 않습니다. ${APP_CHECKS}로 기록을 읽고 고쳐 다시 올려 주세요`, `CI failed, so it was not merged. Read the log with ${APP_CHECKS}, fix and submit again`))
     if (w.conflicted && (await w.conflicted(c.worktree, c.branch))) {
-      throw new WorkbenchError(409, t('PR이 main과 부딪혀 합치지 못했습니다. `git fetch origin main && git merge origin/main`으로 받아 풀고, 확인한 뒤 다시 올려 주세요.', 'The PR conflicts with main, so it was not merged. Run `git fetch origin main && git merge origin/main`, resolve, check and submit again.'))
+      throw new WorkbenchError(409, t('PR이 main과 부딪혀 합치지 못했습니다. `app_sync`로 main을 병합해 충돌을 풀고 커밋한 뒤, 확인하고 다시 올려 주세요.', 'The PR conflicts with main, so it was not merged. Call `app_sync` to merge main, resolve and commit the conflicts, check and submit again.'))
     }
     // 고위험 PR은 사용자가 허락한 끝 커밋(riskOk, agentChatsRun.ts)일 때만 합쳐진다: 관문은 merge 안에 있다 (highRisk.ts mergeGuard)
     const m = await w.merge(c.worktree, c.branch, { ...(c.riskOk !== undefined && { riskOk: c.riskOk }) })
     c.merged = m.sha || 'merged'
-    delete c.riskOk
+    const { noCard } = c
+    delete c.riskOk; delete c.noCard; this.marks.delete(c.id)
     // 합쳤어도 도는 앱은 다시 시작한 뒤에야 바뀐다 (11/29): 다른 앱을 고친 대화에는 그 말을 붙이지 않는다
     c.items.push({ kind: 'text', at: new Date().toISOString(), text: c.scope.app ? t(`PR을 합쳤습니다(#${m.number}).`, `Merged PR #${m.number}.`)
       : t(`PR을 합쳤습니다(#${m.number}). 아직 도는 앱에는 없습니다: 앱이 새 버전을 받아 쓰지 않는 틈에 다시 시작합니다.`, `Merged PR #${m.number}. It is not in the running app yet: the app picks up the new version and restarts when idle.`) })
+    if (noCard) c.items.push({ kind: 'text', at: new Date().toISOString(), text: t('고위험 PR이지만 카드로 묻지 않았습니다: 앱에서 승인한 명세의 일이고, 다른 모델이 끝 커밋을 전부 검토해 심각한 문제가 없었고, 검사가 통과했습니다.', 'This high-risk pull request was merged without a card: it is work from a spec approved in the app, a different model reviewed all of the last commit and found nothing severe, and the checks passed.') })
     this.touch(c)
     return m
   }
@@ -251,6 +256,23 @@ export class ReviewChats extends FeedbackChats {
     if (!r) throw new WorkbenchError(409, t('깊은 검토 중인 대화만 보류할 수 있습니다. 먼저 chat_review를 부르세요', 'Only a conversation under deep review can be held. Call chat_review first'))
     r.hold = on ? (reason?.trim() || t('깊은 검토 중', 'under deep review')) : undefined
     return { id: c.id, held: !!r.hold }
+  }
+
+  /** 이 앱의 고위험 PR만: 다른 앱과 피드백 대화에는 맡은 명세가 없다 */
+  private factsFor(c: Stored): MergeFacts | undefined { return c.scope.app || c.feedback ? undefined : this.deps.mergeFacts }
+
+  /** 이 PR이 맡은 명세: 앱이 적은 기록에서만 읽는다. 그 기록의 브랜치와 PR이 지금의 것일 때만이고, 읽지 못하면 없는 것으로 본다 */
+  private specOf(c: Stored, pr: number): string | undefined {
+    try {
+      const r = c.worktree ? takenRecord(c.worktree) : undefined
+      return r?.branch === c.branch && r?.pr === pr && !r.theirs && (!c.entrust || c.entrust.spec === r.link?.spec) ? r.link?.spec : undefined
+    } catch { return undefined }
+  }
+
+  /** 고위험 PR을 카드 없이 합쳐도 되나 (specMerge.ts) */
+  protected override async specMerge(c: Stored, risk: MergeRisk): Promise<Cleared | undefined> {
+    const facts = this.factsFor(c)
+    return facts && clearedBySpec(risk, { spec: this.specOf(c, risk.number), mark: this.marks.get(c.id), facts })
   }
 
   /** 깊은 검토를 시작한다 (chat_review). 바로 돌아오고, 확인된 것이 있을 때만 reviewed가 중앙을 깨운다 */
@@ -266,15 +288,32 @@ export class ReviewChats extends FeedbackChats {
     // 바뀐 코드를 읽기(await) 전에 적어 둔다 (11/26): 전에는 그 사이에 한 번 더 부르면 둘 다 시작해, 먼저 끝난 쪽이 표시를 지워 보류가 일찍 풀렸다
     const r: Review = { ...(b.hold && { hold: t('깊은 검토 중', 'under deep review') }) }
     this.reviews.set(c.id, r)
-    const files = await w.diff(c.worktree).catch((e: unknown) => { this.reviews.delete(c.id); throw e })
+    this.marks.delete(c.id)
+    let local = ''
+    // PR이 있으면 그 끝 커밋의 바뀐 코드 전부를 앱 저장소에서 읽는다. 읽지 못하면 전처럼 작업 폴더의 것을 보고, 합치기의 근거로 남기지 않는다
+    const facts = this.factsFor(c), whole: HeadDiff | undefined = c.pr && (await facts?.diff(c.pr.number).catch(() => undefined))
+    const file = whole && c.pr && this.specOf(c, c.pr.number), spec = file ? await facts?.approved(file).catch(() => null) : undefined
+    const files = whole?.files ?? await w.diff(c.worktree).then((x) => { local = diffText(x); return x }).catch((e: unknown) => { this.reviews.delete(c.id); throw e })
     if (!files.length) { this.reviews.delete(c.id); throw new WorkbenchError(409, t('바뀐 코드가 없습니다', 'No changed code')) }
-    const diff = diffText(files), ledger = this.ledger(), cwd = c.worktree
-    const one = (prompt: string) => ask({ prompt, cwd, model: REVIEW_MODEL, effort: 'high' })
-    void (async () => {
-      const found = findingsOf(await one(findPrompt(diff, ledger, b.focus)))
-      return found.length ? findingsOf(await one(confirmPrompt(diff, ledger, found))) : []
-    })()
-      .then((found) => { this.reviews.delete(c.id); if (found.length || r.blocked) this.reviewed(c, found) })
+    const diff = cut(whole?.text ?? local), ledger = this.ledger(), cwd = c.worktree, models = await this.models(), pr = c.pr?.number
+    // 이어받은 브랜치에는 다른 이가 만든 커밋이 있다: 만든 모델을 모른다
+    const made = makersOf(c), mine = (() => { try { return !takenRecord(cwd)?.taken } catch { return false } })()
+    // 만든 모델과 다른 모델이 본다 (reviewerModel.ts). 드물게 돌리니 노력은 높게 (11/23)
+    void withReviewer(ask, { cwd, effort: 'high', made: { ...made, sure: made.sure && mine }, models }, async (one) => {
+      const key = randomBytes(8).toString('hex'), o = { key, spec: spec?.text }, first = findingsOf(await one(findPrompt(diff, ledger, { ...o, focus: b.focus })), key)
+      if (!first.found.length) return first
+      const { found, severe } = findingsOf(await one(confirmPrompt(diff, ledger, first.found, o)), key)
+      // 첫 단계의 심각은 확인 단계가 빼도 남는다: 합쳐도 되는지는 사용자가 카드에서 본다
+      return { found, severe: first.severe === null || severe === null ? null : Math.max(first.severe, severe) }
+    })
+      .then(({ found, severe, used, by }) => {
+        // 볼 곳을 정해 준 검토(focus)는 전부 본 것으로 세지 않는다
+        if (whole && pr !== undefined && !b.focus) this.marks.set(c.id, { pr, head: whole.head, files: whole.files, whole: whole.whole, spec: spec?.sum, severe, used, by })
+        if (by === 'same') { c.items.push({ kind: 'text', at: new Date().toISOString(), text: t(`깊은 검토: 다른 모델을 쓸 수 없어 만든 모델과 같은 모델이 봤습니다 (${used}).`, `Deep review: no other model was available, so the same model that made the change reviewed it (${used}).`) }); this.touch(c) }
+        // 명세의 고위험 PR은 깨끗해도 알린다: 카드 없이 합칠 수 있으니 그 대화가 app_merge를 부르게 (맡긴 명세는 agentEntrust.ts가 스스로 본다)
+        const next = severe !== null && !c.entrust && this.marks.has(c.id) && pr !== undefined && !!this.specOf(c, pr) && highRiskFiles(whole?.files ?? []).length > 0
+        this.reviews.delete(c.id); if (found.length || r.blocked || next) this.reviewed(c, found)
+      })
       .catch((e: Error) => { this.reviews.delete(c.id); this.reviewed(c, [], e.message) })
     return { id: c.id, files: files.length, held: !!r.hold }
   }

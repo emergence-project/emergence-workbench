@@ -50,6 +50,8 @@ export const Icon = {
   panelLeft: <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M5.5 5H9v14H5.5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="currentColor" /></svg>,
   panelRight: <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M18.5 5H15v14h3.5a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z" fill="currentColor" /></svg>,
   split: <svg viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="14" rx="1.6" /><rect x="13" y="5" width="8" height="14" rx="1.6" /></svg>,
+  /** 배치 고치기: 크기가 다른 네모 넷 (오른쪽 레일 맨 아래, 12/26) */
+  layout: <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="9" rx="1.5" /><rect x="13" y="4" width="7" height="5" rx="1.5" /><rect x="4" y="15" width="7" height="5" rx="1.5" /><rect x="13" y="11" width="7" height="9" rx="1.5" /></svg>,
   /** 메모: 접힌 귀퉁이 종이 (연필은 고치기만) */
   memo: <svg viewBox="0 0 24 24"><path d="M5 4.5h14v9.5l-5.5 5.5H5z" /><path d="M13.5 19.5V14H19M8.5 9h7M8.5 12h4" /></svg>,
   /** 가리키기: 점선 네모와 화살표 (화면 부위 고르기, 10/16). 핀은 피드백만 */
@@ -160,7 +162,7 @@ export const Icon = {
   /** 기계 검증 (명세 123): 체크가 든 방패 */
   verify: <svg viewBox="0 0 24 24"><path d="M12 3l7.5 2.8v5.4c0 4.6-3.1 8-7.5 9.8-4.4-1.8-7.5-5.2-7.5-9.8V5.8z" /><path d="M8.6 12l2.4 2.4 4.4-4.6" /></svg>,
   archive: <svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="4" rx="1" /><path d="M5 8.5v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-10M10 12.5h4" /></svg>,
-  /** 대화 입력란 ＋ 메뉴 (12/2): 명령 고르기(네모 안 /) · 지금 화면 추가(창) · 고른 글 추가(따옴표) */
+  /** 대화 입력란 ＋ 메뉴 (12/2): 명령 · 스킬 고르기(네모 안 /) · 지금 화면 추가(창). 따옴표는 고른 글 첨부 */
   command: <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M14 8l-4 8" /></svg>,
   screen: <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M3.5 9h17M6.5 7h.01M8.5 7h.01" /></svg>,
   quote: <svg viewBox="0 0 24 24"><path d="M10 7.5c-2.5.8-4 2.8-4 5.5v3.5h4V13H7.5M18 7.5c-2.5.8-4 2.8-4 5.5v3.5h4V13h-2.5" /></svg>,

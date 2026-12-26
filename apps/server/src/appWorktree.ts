@@ -22,7 +22,7 @@ import { syncClone, type Synced } from './appInstall.js'
 import { markPushed, markTheirs, rewoundLease, worktreeRestore, worktreeSnapshot } from './appWorktreeRewind.js'
 import { clean, keepMockups, keptMockups, pushed, REMADE_HERE, restoreMockups, type Gh } from './appWorktreeTidy.js'
 import { localChecks, LOCAL_CHECKS, type LocalCheck } from './appLocalChecks.js'
-import { failedFirst } from './ciLog.js'
+import { failedRun } from './ciLog.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { HIGH_RISK_AREAS, mergeGuard, prRisk, type MergeRisk, type RiskArea } from './highRisk.js'
 import { t } from './i18n.js'
@@ -75,7 +75,7 @@ export interface AppWork {
   tidy?(dir: string, branch: string, still?: () => boolean): Promise<boolean>
   /** 바뀐 것을 모두 커밋해 브랜치를 올리고, PR이 없으면 연다 */
   submit(dir: string, branch: string, o: { title: string; body: string; /** 격리 밖에서 도는 대화(Codex · Gemini): 올리기 전 검사를 앱이 돌린다 */ unboxed?: boolean }): Promise<AppPr>
-  /** 최신 main과, 브랜치가 갈라져 나온 main의 꾸러미를 작업 폴더에 넣는다 (appInstall.ts). 격리 안의 대화가 스스로 받지 못하는 것 */
+  /** 최신 main을 브랜치에 병합하고(appSyncMerge.ts), 그 main의 꾸러미를 작업 폴더에 넣는다 (appInstall.ts). 격리 안의 대화가 스스로 받지 못하는 것 */
   sync?(dir: string): Promise<Synced>
   /** 그 브랜치 PR의 CI. 실패한 것이 있으면 실패 기록 끝부분 */
   checks(dir: string, branch: string): Promise<AppChecks>
@@ -440,7 +440,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
         const v = await ghRun(at(dir), ['pr', 'view', String(pr.number), '--json', 'mergeable']).then((o) => Mergeable.parse(JSON.parse(o)).mergeable, () => undefined)
         if (v === 'CONFLICTING') {
           return { pr: pr.number, checks, done: true, ok: false, conflict: true,
-            log: `This pull request conflicts with main, so the test CI (${profile.testCheck}) did not start. Call app_sync, run git merge origin/main, resolve the conflicts, check, and call app_submit again.` }
+            log: `This pull request conflicts with main, so the test CI (${profile.testCheck}) did not start. Call app_sync to merge main, resolve and commit the conflicts, check, and call app_submit again.` }
         }
         done = false
         ok = false
@@ -448,7 +448,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       let log: string | undefined
       const failed = checks.find((c) => done && !OK.has(c.state) && c.link)
       const run = failed?.link?.match(/\/actions\/runs\/(\d+)/)?.[1]
-      if (run) log = failedFirst(await ghRun(at(dir), ['run', 'view', run, '--log-failed']).catch((e: Error) => e.message))
+      if (run) log = await failedRun((args) => ghRun(at(dir), args), run)
       return { pr: pr.number, checks, done, ok, ...(log && { log }) }
     },
     async merge(dir, branch, o) {

@@ -7,7 +7,7 @@ import { CrashScreen } from './CrashScreen'
 import { queryClient } from './queries'
 import { applyUi, cachedUi } from './ui'
 import { phoneStart } from './phoneLayout'
-import { watchPageSelection } from './RecordContext'
+import { PagePick } from './PagePick'
 import { watchTips } from './tipPlace'
 import { guardFileDrops } from './chatDrop'
 import { linkPage } from './api/http'
@@ -117,7 +117,6 @@ import './styles/app-docs.css'
 
 applyUi(cachedUi())
 phoneStart()
-watchPageSelection()
 watchTips()
 // 받는 곳이 없는 자리에 놓은 파일로 창이 넘어가지 않게 (12/2)
 guardFileDrops()
@@ -129,6 +128,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <CrashScreen><App /></CrashScreen>
+      <CrashScreen inside><PagePick /></CrashScreen>
       <UnlinkedDialog />
     </QueryClientProvider>
   </StrictMode>,
