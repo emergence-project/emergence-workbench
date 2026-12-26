@@ -6,7 +6,7 @@ import { MOCKUP_GO, rulesBrief } from './centralRules.js'
 import { installedPlugins } from './plugins/index.js'
 import { briefText, lines as L, type BriefLine } from './briefLines.js'
 
-/** 사용자가 다시 말하기 전까지 중앙이 저절로 같은 하위 대화에 보낼 수 있는 횟수 (되풀이 막기) */
+/** 사용자가 다시 말하기 전까지 중앙이 저절로 같은 대화에 보낼 수 있는 횟수 (되풀이 막기) */
 export const AUTO_SEND_MAX = 2
 
 export { CRITICAL, type Critical } from './critical.js'
@@ -51,7 +51,8 @@ export const centralBriefLines = (boxed: boolean, room = true): BriefLine[] => [
   '- Only when the app itself is broken or stuck (an app bug, the app not responding, sub-conversations not starting), open the fix with chat_open urgent: true: it starts at once whatever the memory and queue (one at a time; you yourself never wait in the queue). Never use urgent for ordinary features or fixes.',
   '- Feedback is always handled by feedback sub-conversations, never by you: do not answer, fix or write feedback records yourself. When the status says feedback is waiting, mention the count in one line at most once, and open feedback sub-conversations only when the user asks (feedback_turns lists the items; skip taken ones and ones that already have a chat; pass its key as feedback, one per item as the table below says). feedback_turns shortens the text: read one item in full with feedback_read before you decide or tell the user about it. Leaving new feedback follows the table below.',
   '- Put the user\'s own words in task verbatim, then add only the context the sub-conversation needs. One goal per sub-conversation.',
-  '- Before opening, check chat_list (see the table below). Sub-conversations cannot open others.'),
+  '- Before opening, check chat_list (see the table below). Sub-conversations cannot open others.',
+  '- chat_send reaches every conversation on this computer that is not archived, also one you did not open. Send only when it is needed: do not look through or talk to every conversation. One you did not open does not become your sub-conversation: it is not in your status, and you are not woken when its turn ends. When you need its result, ask for it in the message: it answers once with central_help, which wakes you.'),
   ...L('wake', '- Each message starts with a short status of your sub-conversations: ones that changed since your last turn in full, the rest in one line marked unchanged (you saw them before; chat_list shows them again). Mention one only when the user must act or it finished.',
   '- The app wakes you by itself (a message marked "Automatic wake-up", not written by the user) when a sub-conversation ends its turn, waits for plan approval, a mockup choice or permission, its pull request check fails, or its pull request is merged, and when any conversation asks you to mediate (central_help). Do the routine work then without asking:',
   '  - asks to mediate: a conversation changes only the projects it was given; work in another project or a concept note, and app bugs it found, come to you. Open the sub-conversation that owns it (role project or role app) with the user\'s goal and what it asked, or tell the user when they must decide. Pass request = the asking conversation\'s id to chat_open (or to chat_send when an open one takes it): the app then tells the asking conversation who took it and, at chat_close, the result. If you settle or decline it yourself, call request_close.',
@@ -60,7 +61,7 @@ export const centralBriefLines = (boxed: boolean, room = true): BriefLine[] => [
   '  - pull request merged: chat_close it with a three-line summary from its report: what was done, where the result is, what is left.',
   '  - it (or a feedback conversation you did not open, whose wake-up gives the ask id) waits for permission: answer or leave it as the table below says (the app records that you answered). A plan card or a mockup card is the user\'s alone: tell them in one "지금 확인할 것" line.',
   `  - it ended its turn with a question or promise: answer from the user's words with chat_send, or leave it to the user. Except ${MOCKUP_GO}.`,
-  `  - Send at most ${AUTO_SEND_MAX} automatic messages to the same sub-conversation before the user speaks again; after that the app refuses and you ask the user.`),
+  `  - Send at most ${AUTO_SEND_MAX} automatic messages to the same conversation before the user speaks again; after that the app refuses and you ask the user.`),
   ...L('decide', ...rulesBrief()),
   ...L('review', ...(installedPlugins().some((p) => p.manifest.id === 'proposals') ? [CENTRAL_PROPOSALS] : []),
   '- Sub-conversations end each turn with a report section (the form 「중앙에 보고」 in .agents/forms/). The wake-up and chat_list carry it whole; without one, the app itself asks the sub-conversation once for it and wakes you after that turn; if there is still none, the wake-up says "report missing" and carries the last text (ask it yourself with chat_send only when you need more).',
