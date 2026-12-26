@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { isExtMode, useRecordsTurn, useRightHidden, useRightMode, useRightSlots, type ExtMode, type RightMode } from './noteScreen'
+import { setRailFoot } from './parts/railFoot'
 import { usePluginRail } from './plugins'
 import { useReviewItems } from './ReviewPane'
 import { useReviewHere } from './suggestionView'
@@ -27,6 +28,7 @@ export function shownSlot(slots: RightMode[], chosen: RightMode): RightMode | nu
  * 왼쪽 레일은 장소를 고르고 왼쪽 사이드바 · 가운데만 바꾼다. 오른쪽 레일은 가운데에 열린 것의 면(에이전트 대화 · 정보 · 기록 · 수정 검토)을 고르고 오른쪽 사이드바만 바꾼다.
  * 수정 검토(12/1)는 지금 연 문서의 기다리는 제안 · 에이전트 고침: 있으면 주황 수, 없으면 아이콘을 흐리게 둔다.
  * 켜진 칸을 다시 누르면 사이드바가 닫힌다. 이 화면에 없는 칸은 버튼이 없다(fallback은 사이드바가 닫혀 있을 때 화면 종류로 정한 칸).
+ * 맨 아래는 사이드바가 아니라 지금 연 화면 자체를 고치는 버튼의 자리다(12/26, 첫 화면의 배치 고치기. parts/railFoot.tsx).
  * 켜진 확장은 본체 아이콘 아래 구분선 밑에 버튼 하나씩을 둔다(12/22, .agents/design/design-system.md 6절 「확장의 자리」). 프로젝트 화면(rid)과 개념노트에 있다
  */
 export function RightRail({ rid, fallback, open, onPick }: { rid?: string | null; fallback: RightMode[]; open: boolean; onPick(m: RightMode, on: boolean): void }) {
@@ -62,6 +64,7 @@ export function RightRail({ rid, fallback, open, onPick }: { rid?: string | null
           {count > 0 && <span className="rail-count" aria-label={t(`할 일 ${count}`, `To do: ${count}`)}>{count}</span>}
         </button>
       </span>)}
+      <div className="rail-foot" ref={setRailFoot} />
     </nav>
   )
 }
