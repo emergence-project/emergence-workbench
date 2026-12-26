@@ -20,7 +20,7 @@ import { TextButton } from './parts/Button'
 import { restoreFocus } from './parts/dialogFocus'
 
 /** 결과 한 줄. 누르면 to로 가거나 run을 한다 (기록은 그 자리를 열고 그 기록을 보인다) */
-interface Hit { key: string; title: string; kind: string; where?: string; icon: ReactNode; to?: Route; run?(): void; record?: boolean }
+interface Hit { key: string; title: string; kind: string; where?: string; /** 자리 뒤의 줄 번호: 자리가 길어 잘려도 늘 보인다 */ line?: string; icon: ReactNode; to?: Route; run?(): void; record?: boolean }
 
 const KIND_LABEL: Record<SearchItem['kind'], string> = {
   project: t('프로젝트', 'Project'), card: t('주제', 'Topic'), note: t('노트', 'Note'), part: t('장', 'Chapter'), statement: t('진술', 'Statement'), paper: t('문헌노트', 'Literature note'), concept: t('개념노트', 'Concept note'), person: t('사람', 'Person'),
@@ -59,7 +59,7 @@ const recordHit = (r: RecordHit): Hit => ({ record: true,
 const textHit = (h: TextHit, term: string): Hit => ({ record: true,
   key: `text:${h.rid}:${h.file}:${h.line}`, title: /\.md$/i.test(h.file) ? hitText(h.text) || h.text : h.text, icon: h.kind === 'log' ? Icon.memo : Icon.block,
   kind: h.kind === 'log' ? t('일지', 'Journal') : NOTE_KIND_LABEL[h.kind],
-  where: `${h.project} › ${h.name} · ${t(`${h.line}줄`, `line ${h.line}`)}`,
+  where: `${h.project} › ${h.name}`, line: t(`${h.line}줄`, `line ${h.line}`),
   run: () => openTextHit(h, hitWord(term, h.text)),
 })
 
@@ -253,6 +253,7 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
                       <span className="sr-icon" aria-hidden>{h.icon}</span>
                       <span className="sr-title">{h.title}</span>
                       {h.where && <span className="sr-where">{h.where}</span>}
+                      {h.line && <span className="sr-kind">{h.line}</span>}
                       {h.kind !== GROUP_KIND[g.group] && <span className="sr-kind">{h.kind}</span>}
                     </button>
                   )

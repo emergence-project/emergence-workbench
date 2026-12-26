@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { isOutside, isInside } from './fsutil.js'
+import { hashOf, isOutside, isInside } from './fsutil.js'
 import { escapeLatexText, markdownToLatex } from '@rw/core'
 import { FIGURES_META, LIBRARY_SCOPE, TIKZ_LIBS, figureFile, listFigureSources, resolveFigure, type FigureKind } from './figures.js'
 import type { Registry } from './registry.js'
@@ -93,9 +93,22 @@ export function figureEmbedResolver(registry: Registry, rid?: string): FigureEmb
         return (width) => `\\includegraphics[width=${width}]{${output}}`
       } catch { return undefined /* 없거나 읽지 못하는 원본은 기존 변환으로 둔다. */ }
     }
+    /** 노트 폴더의 svg도 라이브러리 그림처럼 PDF로 바꿔 넣는다. 이름은 내용의 해시다: 여러 노트를 묶어 내보낼 때 이름이 같은 다른 svg가 겹치지 않게 */
+    const localSvg = (name: string, abs: string): Draw | undefined => {
+      if (path.extname(abs).toLowerCase() !== '.svg') return undefined
+      inputs.add(abs)
+      try {
+        const data = fs.readFileSync(abs)
+        const pdf = `${SVG_PDF_DIR}/note/${hashOf(data.toString('utf8'))}.pdf`
+        files.set(pdf, { name: pdf, abs, data: svgToPdf(data), kind: 'pdf' })
+        return (width) => `\\includegraphics[width=${width}]{${pdf}}`
+      } catch { svg.add(name); return box(name) }
+    }
     const snippets = new Map<string, string>()
     for (const name of names) {
       const local = localFile(name, dirs, allowParent, graphicsExtensions)
+      const drawn = local && localSvg(name, local)
+      if (drawn) { snippets.set(name, drawn.box ? drawn('') : centered(drawn('0.8\\linewidth'))); continue }
       if (local) {
         // 빌드에 복사한 그림(지난 컴파일의 것도)이 같은 경로의 로컬 파일을 가리지 않게 한다.
         if (graphicsExtensions && path.normalize(name).startsWith('figure-library' + path.sep)) {
@@ -108,8 +121,8 @@ export function figureEmbedResolver(registry: Registry, rid?: string): FigureEmb
     }
     for (const target of targets) {
       // 노트 폴더의 파일이 먼저다 (같은 이름의 라이브러리 그림이 있어도).
-      if (localFile(target, dirs, allowParent, graphicsExtensions)) continue
-      const draw = library(target)
+      const local = localFile(target, dirs, allowParent, graphicsExtensions)
+      const draw = local ? localSvg(target, local) : library(target)
       if (draw) draws.set(target, draw)
     }
     return {
