@@ -851,24 +851,26 @@ describe('대화 API', () => {
 })
 
 describe('쓰는 중인 글 · 생각 · 곁 질문', () => {
+  // 느린 CI에서 vi.waitFor의 기본 1초를 넘긴 적이 있다 (12/27): 되면 바로 지나가고, 안 될 때만 더 기다린다
+  const SLOW = { timeout: 10_000 }
   it('쓰는 중인 글은 화면에만 보내고 기록하지 않으며, 생각은 접힌 줄로, 곁 질문은 에이전트를 거치지 않고 답한다', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-chat-stream-'))
     const chats = new AgentChats({ dir, runner: fake, limit: 2, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, draft: (_c, text) => drafts.push(text) })
     const c = chats.create({ rid: 'p', text: 'stream' })
-    await vi.waitFor(() => expect(drafts.at(-1)).toBe('아니요, 소수가 아닙니다'))
+    await vi.waitFor(() => expect(drafts.at(-1)).toBe('아니요, 소수가 아닙니다'), SLOW)
     expect(chats.get(c.id).draft).toBe('아니요, 소수가 아닙니다')
     expect(JSON.parse(fs.readFileSync(path.join(dir, `${c.id}.json`), 'utf8')).draft).toBeUndefined()
     const runs = seen.length
     // 곁 질문: 하던 차례 중에도 에이전트에게 보내지 않는다
     chats.side(c.id, '391은 소수야?')
-    await vi.waitFor(() => expect(chats.get(c.id).items.find((i) => i.kind === 'side')).toMatchObject({ q: '391은 소수야?', answer: '17 × 23이라 소수가 아닙니다' }))
+    await vi.waitFor(() => expect(chats.get(c.id).items.find((i) => i.kind === 'side')).toMatchObject({ q: '391은 소수야?', answer: '17 × 23이라 소수가 아닙니다' }), SLOW)
     expect(seen.length).toBe(runs)
     expect(sides.at(-1)).toContain('User: stream')
     expect(sides.at(-1)).toContain('Side question: 391은 소수야?')
     chats.side(c.id, '터져')
-    await vi.waitFor(() => expect(chats.get(c.id).items.filter((i) => i.kind === 'side').at(-1)).toMatchObject({ error: 'boom' }))
+    await vi.waitFor(() => expect(chats.get(c.id).items.filter((i) => i.kind === 'side').at(-1)).toMatchObject({ error: 'boom' }), SLOW)
     gate!()
-    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'), SLOW)
     const done = chats.get(c.id)
     expect(done.draft).toBeUndefined()
     expect(done.items.filter((i) => i.kind === 'think' || i.kind === 'text').map((i) => (i as { text: string }).text)).toEqual(['17 × 23', '아니요, 소수가 아닙니다.'])
@@ -881,10 +883,10 @@ describe('쓰는 중인 글 · 생각 · 곁 질문', () => {
     const claude = new ClaudeAccounts(path.join(dir, 'config'), { cli: () => undefined, home: path.join(dir, 'home') })
     const chats = new AgentChats({ dir, runner: fake, limit: 2, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, accounts: { claude } })
     const c = chats.create({ rid: 'p', text: 'hi' })
-    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'), SLOW)
     const runs = seen.length
     chats.send(c.id, { text: ' /usage ' })
-    await vi.waitFor(() => expect(chats.get(c.id).items.find((i) => i.kind === 'usage')).toMatchObject({ rows: [{ roles: ['central', 'feedback', 'app', 'project', 'sub', 'record'], here: true }] }))
+    await vi.waitFor(() => expect(chats.get(c.id).items.find((i) => i.kind === 'usage')).toMatchObject({ rows: [{ roles: ['central', 'feedback', 'app', 'project', 'sub', 'record'], here: true }] }), SLOW)
     expect(seen.length).toBe(runs)
     expect(chats.get(c.id).items.some((i) => i.kind === 'user' && i.text.includes('/usage'))).toBe(false)
     chats.stopAll()

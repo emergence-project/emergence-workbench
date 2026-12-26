@@ -19,8 +19,12 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
   /** 앱 고치기 대화: 바뀐 것을 커밋해 올리고 PR을 연다 (에이전트의 app_submit. 허락 판정은 judge가 이미 했다) */
   async appSubmit(id: string, b: AppSubmitBody): Promise<AppSubmitted> {
     const { c, w } = this.appOf(id)
+    const sent = new Set(c.claims)
     const pr = await w.submit(c.worktree!, c.branch!, { title: b.title, body: specBody(c, b.body), ...((c.agent ?? 'claude-code') !== 'claude-code' && !c.isolated && { unboxed: true }) })
     c.pr = { number: pr.number, url: pr.url }; startCi(c, now()); newPrRound(c)
+    // 올린 파일은 「지금 고치는 중」에서 뺀다 (12/27 피드백 「파일 잠금」): 합칠 때까지는 열린 PR(changed)이 잡고, 합치면 같은 차례가 이어져도 풀린다.
+    // 올린 뒤 다시 고치면 다시 잡는다. 빌린 프로젝트의 파일(`프로젝트:파일`)은 이 PR에 들지 않아 그대로 둔다
+    c.claims = c.claims.filter((f) => !sent.has(f) || f.includes(':'))
     this.touch(c)
     return pr
   }
