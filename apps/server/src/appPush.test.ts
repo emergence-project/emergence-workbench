@@ -22,7 +22,7 @@ describe('appPush', () => {
     expect(await appPush('/r', dir, io('https://github.com/a/b.git', false))).toEqual({ repo: 'a/b', push: false })
     expect(await appPush('/r', dir, io('https://github.com/a/b.git', new Error('offline')))).toEqual({ repo: 'a/b', push: false })
     // 다른 저장소의 지난 값은 쓰지 않고 켠다 (옛 동작)
-    expect(await appPush('/r', dir, io('https://github.com/c/d.git', new Error('offline')))).toEqual({ repo: 'c/d', push: true })
+    expect(await appPush('/r', dir, io('https://github.com/c/d.git', new Error('offline')))).toEqual({ repo: 'c/d', push: true, guess: true })
   })
 
   it('does not ask for a repository outside GitHub', async () => {

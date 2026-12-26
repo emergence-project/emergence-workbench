@@ -32,7 +32,7 @@ code:
 - 피드백 하나에 대화 하나입니다(12/2). 자동 처리 · 중앙 대화 · 직접 맡기기 모두 항목마다 대화를 하나 열고, 처리 기록이 그 항목의 보고서, 대화가 작업 기록입니다. 같은 항목에 코멘트 · 반려 · 진행이 오면 새 대화를 열지 않고 그 항목의 대화가 이어 받습니다.
   - 대화가 일하지 않고 사용자를 기다리면(허락 · 계획 카드, 또는 차례를 마치고 답을 기다림) 「쉼」이고, 쉬는 대화는 동시에 도는 대화 수에 세지 않습니다. 대화 목록에서 차례를 마친 피드백 대화는 「종료」 대신 「쉼」입니다.
   - 11/19–12/2에는 같은 화면의 수정끼리, 질문 · 제안끼리 한 대화에 묶었습니다. 그때 연 묶음 대화는 그대로 읽히고, 각 항목에는 그 대화에서 그 항목 몫만 보입니다(처리 기록이 대화를 마디로 끊음).
-  - 여러 대화는 남은 메모리만큼 동시에 돌고 나머지는 줄을 섭니다. 같은 항목은 한 대화만 맡습니다.
+  - 여러 대화는 메모리와 CPU에 여유가 있는 만큼 동시에 돌고 나머지는 줄을 섭니다. 같은 항목은 한 대화만 맡습니다.
 - 언제 맡기고 언제 합칠지는 설정 › 에이전트 › 앱 피드백에서 정합니다. 자동 처리는 피드백 화면의 「자동 처리」 스위치로도 켜고 끕니다(11/20).
   - 자동 처리를 켜 두면 피드백 · 코멘트 · 답을 저장하는 순간과 1분마다, 아무도 맡지 않은 대기 항목을 맡깁니다(가장 최근에 손댄 항목부터, 동시에 돌 수 있는 대화 수만큼). 스위치를 켜는 순간에도 쌓인 대기를 바로 맡깁니다.
   - 그 항목을 맡았던 대화가 있으면 새 대화를 열지 않고 그 대화에 이어 맡깁니다. 그 대화에서 진행 · 승인 · 반려 · 중단 · 논의를 말하면 에이전트가 화면에서 고른 것처럼 적습니다(11/20).
@@ -89,7 +89,7 @@ code:
 - One conversation per feedback item (12/2). Auto handling, the central conversation and a direct hand-off all open one conversation per item; the handling record is that item's report and the conversation is the work log. When a comment, a revise or a go-ahead comes in on the same item, its conversation picks it up instead of a new one.
   - A conversation that is not working and waits for the user (an approval or plan card, or its turn is over and it waits for their answer) is "resting", and resting conversations do not count toward the conversations running at once. In the conversation list, a feedback conversation whose turn is over shows "Idle" instead of "Done".
   - From 11/19 to 12/2, fixes on the same screen, and questions and suggestions, were bundled into one conversation. Those bundled conversations still read as before, and each item shows only its own part of that conversation (the handling records cut the conversation into parts).
-  - Conversations run at once as far as free memory allows, and the rest wait. One item goes to only one conversation.
+  - Conversations run at once as far as free memory and CPU allow, and the rest wait. One item goes to only one conversation.
 - Settings › Agents › App feedback decides when to hand off and when to merge. Auto handling can also be turned on and off with the "Auto handling" switch on the Feedback screen (11/20).
   - With auto handling on, items nobody has claimed are handed off the moment the user saves feedback, a comment or an answer, and every minute (the most recently touched item first, as many as conversations can run at once). Waiting items are also handed off right away when the user turns the switch on.
   - If a conversation already took that item, it continues there instead of a new one. When the user says Proceed, Approve, Revise, Stop or Discuss in that conversation, the agent records it as if they had chosen it on the screen (11/20).

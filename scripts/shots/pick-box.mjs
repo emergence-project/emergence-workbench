@@ -46,8 +46,8 @@ async function caseOf(name, run) {
 }
 
 /** 노트 본문에서 글 한 도막을 끌어 고른다 */
-async function pickText(page) {
-  const para = page.locator('.note-ask p', { hasText: '바꾸기 코드는' }).filter({ visible: true }).first()
+async function pickText(page, text = '바꾸기 코드는') {
+  const para = page.locator('.note-ask p', { hasText: text }).filter({ visible: true }).first()
   await para.waitFor()
   await page.waitForTimeout(500) // 노트의 글꼴 · 수식이 자리를 잡은 뒤에 끈다
   const b = await para.boundingBox()
@@ -85,6 +85,113 @@ await caseOf('pick-attach', async (page) => {
   await area.fill('다른 말')
   await area.press('Meta+Enter')
   await page.waitForFunction(() => document.querySelectorAll('[data-ui="에이전트 패널"] .ac-tile.has-note').length === 2)
+})
+
+await caseOf('pick-on-other-pages', async (page) => {
+  // 자기 메뉴가 없는 화면(소개)의 글도 고르면 「대화에 첨부」가 뜨고, 누르기 전에는 아무것도 붙지 않는다 (12/26, PagePick.tsx). 예제에는 대화가 없어 받을 대화를 하나 만든다
+  const made = await api.post('/api/agent-chats', { data: { rid, text: '고른 글을 받을 대화', scope: { kind: 'project' }, mode: 'edit' } })
+  assert(made.ok(), 'The sandbox conversation was not made')
+  // 소개의 글 한 장은 앱 고치기 대화의 칸, 피드백은 모든 곳의 대화가 보이는 칸이다: 둘 다 붙인 것이 그 화면의 입력란에 보여야 한다
+  // dy: 첫 줄 글자의 높이
+  for (const [hash, text, dy] of [['#/about/agents/chat-input', page.locator('[data-ui="소개"] li', { hasText: '입력란 하나에서 다 합니다' }), 10], ['#/feedback', page.locator('.fbp-cell-text'), 21]]) {
+    await page.goto(new URL(hash, base).href)
+    await text.first().waitFor()
+    await text.first().scrollIntoViewIfNeeded()
+    await page.waitForTimeout(500)
+    const b = await text.first().boundingBox()
+    assert(b, `The text is not on screen: ${hash}`)
+    const before = await page.locator('.ac-tile.has-note').count()
+    await page.mouse.move(b.x + 14, b.y + dy)
+    await page.mouse.down()
+    await page.mouse.move(b.x + 120, b.y + dy, { steps: 6 })
+    await page.mouse.up()
+    const menu = page.locator('[data-ui="고른 글 메뉴"]')
+    await menu.waitFor()
+    assert.deepEqual((await menu.locator('button').allInnerTexts()).map((s) => s.trim()), ['대화에 첨부'])
+    // 앱 저장소의 main을 읽지 못하는 곳(CI)에서는 두 화면이 같은 칸을 쓴다: 앞 화면에서 붙인 칩이 남아 있으므로 화면마다 다른 말로 가린다
+    const ask = `${hash}의 말이 무슨 뜻인가?`, tile = page.locator('[data-ui="에이전트 패널"] .ac-tile.has-note', { hasText: ask }).filter({ visible: true })
+    assert.equal(await page.locator('.ac-tile.has-note').count(), before, 'Something was attached before the button was pressed')
+    await menu.locator('button').click()
+    await page.locator('[data-ui="고른 글 첨부 칸"] textarea').fill(ask)
+    await page.locator('[data-ui="첨부하기"]').click()
+    await tile.waitFor()
+    await page.screenshot({ path: `${out}/pick-on-other-pages${hash.replace(/[#/]+/g, '-')}.png` })
+  }
+})
+
+// 프로젝트에서 연 개념노트의 글은 옆에 있는 그 프로젝트의 대화에 붙고, 화면을 옮기지 않는다. 어느 저장소의 글인지 앞에 적는다
+await caseOf('pick-concept', async (page) => {
+  const at = `#/r/${rid}/c/planar-graph`
+  await page.goto(new URL(at, base).href)
+  const first = await page.locator('.note-ask p').filter({ visible: true }).first().innerText()
+  await pickText(page, first.slice(0, 8))
+  await page.locator('[data-ui="대화에 첨부"]').click()
+  await page.locator('[data-ui="고른 글 첨부 칸"] textarea').fill('이 정의를 쓰나?')
+  await page.locator('[data-ui="받을 대화"]').click()
+  await page.locator('.pick-chat-new').click()
+  await page.locator('[data-ui="첨부하기"]').click()
+  const tile = page.locator('[data-ui="에이전트 패널"] [data-ui="첨부 칩"].has-note')
+  await tile.waitFor()
+  assert.match(await tile.innerText(), /이 정의를 쓰나/)
+  assert.equal(new URL(page.url()).hash, at, 'Attaching moved away from the concept note')
+  await page.screenshot({ path: `${out}/pick-concept.png` })
+})
+
+/** 노트의 문단에서 from 글의 처음부터 to 글의 끝까지 고르고 마우스를 뗀 것처럼 알린다. to가 null이면 문단을 세 번 누른다 */
+async function pickRange(page, text, to) {
+  const para = page.locator('.note-ask p', { hasText: text }).filter({ visible: true }).first()
+  await para.waitFor()
+  await page.waitForTimeout(500)
+  if (to === null) { await para.click({ clickCount: 3, position: { x: 30, y: 10 } }); return }
+  await para.evaluate((p, end) => {
+    const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT)
+    let last = null, at = 0
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const i = (n.textContent ?? '').lastIndexOf(end)
+      if (i >= 0) { last = n; at = i + end.length }
+    }
+    if (!last) throw new Error(`No text ${end} in the paragraph`)
+    getSelection()?.setBaseAndExtent(p, 0, last, at)
+    p.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+  }, to)
+}
+
+// 인용 번호까지 고르거나 문단을 세 번 눌러도(고른 범위가 다음 문단 · 수식의 처음에 닿는다) 메뉴가 뜨고, 남긴 기록은 원문의 그 자리를 가리킨다 (12/26 22:16)
+await caseOf('pick-ends', async (page, posted) => {
+  const menu = page.locator('[data-ui="고른 글 메뉴"]')
+  /** @type {[string, string | null, RegExp][]} */
+  const cases = [
+    ['차수 5인 꼭짓점', '[1]', /^차수 5인[\s\S]*다시 적는다 \[@doe2004structure\]$/],
+    ['삼각분할에서 차수의', null, /^이고, 삼각분할에서[\s\S]*갈라진다\.$/],
+    ['다시 칠한 색칠은', null, /^다시 칠한 색칠은[\s\S]*쓸 수 있다 \[@lorem1988sufficiency\]\./],
+  ]
+  for (const [text, to, quote] of cases) {
+    await page.goto('about:blank')
+    await page.goto(new URL(NOTE, base).href)
+    await pickRange(page, text, to)
+    await menu.waitFor().catch(() => { throw new Error(`No menu for ${text} → ${to ?? 'triple click'}`) })
+    if (to) await page.screenshot({ path: `${out}/pick-ends.png` })
+    await page.locator('[data-ui="기록 남기기"]').click()
+    await page.locator('[data-ui="고른 글 기록 칸"] textarea').fill('확인')
+    await page.locator('[data-ui="고른 글 기록 칸"] textarea').press('Meta+Enter')
+    await page.getByText('기록에 남김').waitFor()
+    const sent = posted.at(-1)
+    assert.match(sent.quote, quote)
+    assert(sent.line > 0, 'The record lost its place in the note')
+  }
+  // 원문에서 자리를 찾지 못하는 글(인용 번호만)은 줄 없이 보이는 글만 가리키고, 색은 칠하지 못한다
+  await page.locator('.note-ask .ob-cite', { hasText: '[1]' }).filter({ visible: true }).first().evaluate((cite) => {
+    getSelection()?.selectAllChildren(cite)
+    cite.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+  })
+  await menu.waitFor()
+  assert(await menu.locator('button[disabled]').count() > 0, 'A highlight without a place in the note is offered')
+  await page.locator('[data-ui="기록 남기기"]').click()
+  await page.locator('[data-ui="고른 글 기록 칸"] textarea').fill('번호만')
+  await page.locator('[data-ui="고른 글 기록 칸"] textarea').press('Meta+Enter')
+  for (let i = 0; i < 50 && posted.length <= cases.length; i++) await page.waitForTimeout(100)
+  assert.equal(posted.at(-1).quote, '[1]')
+  assert.equal(posted.at(-1).line, undefined)
 })
 
 await caseOf('pick-record', async (page, posted) => {

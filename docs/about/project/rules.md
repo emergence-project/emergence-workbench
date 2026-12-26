@@ -37,6 +37,7 @@ mcp: [rules, guide_propose]
 - 「잠그기」를 켜면 파일 머리말에 `locked: true`를 적고, 풀기 전에는 앱에서 고치지 않습니다. 고치기와 잠금은 사용자만 합니다. 에이전트의 요청은 거절합니다.
 - 에이전트는 지침을 바꾸자고 「지침 제안」 카드로 청합니다(`guide_propose`). 카드는 바뀔 파일과 바뀐 줄을 보이고, 사용자가 「승인」을 눌러야 파일에 들어갑니다. 「거절」하면 파일은 그대로입니다. 그 사이 파일이 바뀌었으면 넣지 않고 알립니다. 답은 사용자의 다음 말과 함께 에이전트에게 전합니다.
 - 프로젝트 대화는 그 프로젝트의 지침 파일만, 중앙 대화는 공통 규칙만 제안합니다. 잠긴 지침의 카드에는 「잠긴 지침」이 보이고, 승인하면 그 한 번만 들어가고 잠금은 남습니다.
+- 프로젝트 대화는 지침 파일을 이 카드로만 바꾸라는 안내를 받습니다. 노트 도구로 지침 파일을 열거나 고치려 하면 거절하고 이 카드를 알립니다(12/26).
 - 프로젝트 대화는 잠긴 지침을 쓰기 도구로도 셸 명령으로도 고치지 못합니다. 격리된 대화는 OS 격리가, 격리가 없는 대화는 명령 판정이 막습니다. 거절된 에이전트는 바꿀 글을 사용자에게 보이라는 안내를 받습니다. 새로 만드는 규칙과 잠기지 않은 규칙은 막지 않습니다. 있는 지침을 읽지 못하면 잠긴 것으로 봅니다.
 - 잠그거나 풀면 격리가 없는 대화에는 바로 듣습니다. 격리된 대화의 셸에는 다음 지시부터 듣습니다(뒤에서 도는 명령이 있으면 그것이 끝난 뒤).
 - 확실히 막는 것은 격리입니다. 격리가 없는 대화의 셸은 명령 글을 읽어 흔한 꼴만 막습니다. 앱 밖 에이전트의 쓰기는 미리 막지 못합니다. 바뀐 것은 `agent:check`가 알립니다.
@@ -85,6 +86,7 @@ mcp: [rules, guide_propose]
 - "Lock" writes `locked: true` in the front matter, and the app does not edit the file until it is unlocked. Only the user edits and locks. Requests from agents are refused.
 - An agent asks to change guidance with a "Guidance proposal" card (`guide_propose`). The card shows the file and the changed lines, and the text goes into the file only when the user presses "Approve". "Decline" leaves the file as it is. If the file changed in the meantime, the app does not write and says so. The answer reaches the agent with the user's next message.
 - A project's conversation proposes only that project's guidance files, and Central proposes only the common rules. The card of a locked file says "Locked guidance"; approval writes that one time only, and the lock stays.
+- Project conversations are told to change guidance files only with this card. When an agent opens or edits a guidance file with the note tools, the app refuses and points to the card (12/26).
 - Project conversations cannot change locked guidance, neither with the write tools nor with shell commands. The OS isolation blocks it in isolated conversations, and the command check refuses it in conversations without isolation. A refused agent is told to show the user the new text. New rules and rules that are not locked are not blocked. Guidance that exists but cannot be read counts as locked.
 - Locking or unlocking takes effect at once in conversations without isolation. In the shell of an isolated conversation it takes effect from the next instruction (after background commands finish, if any run).
 - Only the isolation blocks for certain. In conversations without isolation the app reads the command text and refuses common forms only. The lock does not stop writes by agents outside the app beforehand. `agent:check` reports such changes.

@@ -101,19 +101,21 @@ export interface AgentSettings {
   agent?: AgentPrefKind
   /** 개발 기간 보고 규칙을 끈 때만 'off' (12/12, 설정 › 관리자 · 개발자). 이 컴퓨터의 값 (서버로 보내지 않는다) */
   devReport?: 'off'
-  /** 에이전트가 터미널 출력을 읽는 것을 끈 때만 'off' (12/14). 이 컴퓨터의 값 */
+  /** 터미널 출력 읽기를 끈 환경 (명세 138). 없으면 모두 켬. 이 컴퓨터의 값 */
+  terminalOff?: ChatEnv[]
+  /** 앞 버전이 읽는 값 (12/14): 한 환경에서라도 껐으면 'off'. 지금은 terminalOff를 본다 */
   terminalRead?: 'off'
 }
 
 /**
  * 앱이 정하는 값 (12/2, 시안 「에이전트 설정 탭 넷」 3절, 결정 8 C 「앱이 정하는 값도 고칠 수 있게」).
- * chats = 동시에 도는 대화 수 (앱이 컴퓨터 크기로 정한 상한보다 낮추기만, 서버 appMemory.ts chatCap).
+ * chats = 사용자가 고른 동시 실행 수 (없으면 자동: 메모리와 CPU에 여유가 있는 만큼, 서버 appMemory.ts chatRoom).
  * compactCentralPct · compactOtherPct = 자동 압축 기준 (모델 컨텍스트 창 전체의 %): 중앙 대화 · 그 밖의 대화 (12/2 사용자 결정 「대화 종류별로 나눔, 퍼센트로」, 시안 i-pct).
  * 12/2 첫 판의 토큰 창 한 값 compact는 읽을 때 두 칸의 %로 옮긴다 (normalizeLimits)
  */
 export interface AgentLimits { chats?: number; compactCentralPct?: number; compactOtherPct?: number }
-/** 동시 실행 수로 고를 수 있는 가장 큰 값 (서버 appMemory.ts CHAT_MAX와 같다) */
-export const CHAT_PICK_MAX = 8
+/** 동시 실행 수로 고를 수 있는 가장 큰 값 (12/26 「상한 올리는 것 가능하게 하자」, 전에는 8). 실제로는 컴퓨터마다의 안전 상한까지만 돈다 (서버 appMemory.ts chatCap) */
+export const CHAT_PICK_MAX = 32
 /** 자동 압축 기준으로 고를 수 있는 % (모델 창 전체 기준). 지금 Claude 모델은 창이 100만이라 10% = 약 10만 토큰 */
 export const COMPACT_PCTS = [10, 15, 20, 30, 50] as const
 /**
@@ -211,7 +213,7 @@ export function normalizeAgentSettings(raw: unknown, current?: AgentSettings): A
     ...((v) => v && { sync: v })(has(SERVER_SYNCS, src.sync) ? src.sync : base.sync),
     ...((v) => v && { agent: v })(has(AGENT_PREF_KINDS, src.agent) ? src.agent : base.agent),
     ...((v) => v === 'off' && { devReport: v })(has(DEV_REPORTS, src.devReport) ? src.devReport : base.devReport),
-    ...((v) => v === 'off' && { terminalRead: v })(has(DEV_REPORTS, src.terminalRead) ? src.terminalRead : base.terminalRead),
+    ...((v) => v.length > 0 && { terminalOff: v, terminalRead: 'off' as const })(normalizeTerminal(src, current)),
   }
 }
 
@@ -234,6 +236,23 @@ function normalizeFree(raw: unknown, base: readonly ChatEnv[] | undefined): Chat
   on.delete('central')
   return CHAT_ENVS.filter((e) => on.has(e))
 }
+
+/**
+ * 터미널 출력 읽기를 끈 환경 (명세 138). 바꾸기 몸은 환경마다 끔 · 켬이고 (예: { project: true }), terminalRead는 앞 버전 화면의 스위치 하나라 모든 환경에 듣는다.
+ * 저장된 값을 읽을 때 옛 terminalRead: 'off'는 모든 환경의 끔이다. 읽지 못하는 값도 모두 끈다
+ */
+function normalizeTerminal(src: Record<string, unknown>, current: AgentSettings | undefined): ChatEnv[] {
+  const raw = src.terminalOff
+  if (!current) {
+    if (Array.isArray(raw) && raw.length) return raw.every((e) => has(CHAT_ENVS, e)) ? CHAT_ENVS.filter((e) => raw.includes(e)) : [...CHAT_ENVS]
+    return (raw === undefined || Array.isArray(raw)) && (src.terminalRead === undefined || src.terminalRead === 'on') ? [] : [...CHAT_ENVS]
+  }
+  const off = new Set<ChatEnv>(src.terminalRead === 'off' ? CHAT_ENVS : src.terminalRead === 'on' ? [] : current.terminalOff)
+  for (const [k, v] of Object.entries(rec(raw))) if (has(CHAT_ENVS, k)) { if (v === true) off.add(k); else if (v === false) off.delete(k) }
+  return CHAT_ENVS.filter((e) => off.has(e))
+}
+/** 이 환경의 대화가 터미널 출력을 읽나 */
+export const readsTerminal = (s: Pick<AgentSettings, 'terminalOff'>, env: ChatEnv): boolean => !s.terminalOff?.includes(env)
 
 /**
  * 새 대화의 시작 권한 · 모델 · 노력. 기본(base) 하나를 모든 대화가 쓴다 (명세 138 「에이전트 설정을 줄이는 표」).

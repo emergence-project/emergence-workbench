@@ -75,12 +75,14 @@ export interface RunInput {
   signal: AbortSignal
 }
 
+export interface SubBy { call: string; model?: string }
 export type RunEvent =
   /** box = 격리된 Codex 대화에 준 격리 안내. unboxed = Codex 대화를 격리하지 못한 까닭 */
   | { type: 'session'; id: string; box?: string; unboxed?: Unboxed }
-  | { type: 'text'; text: string; sub?: boolean }
+  /** by = 하위 에이전트의 것이면 그것을 띄운 도구 호출과 답한 모델 (reviewerModel.ts noteSub) */
+  | { type: 'text'; text: string; sub?: boolean; by?: SubBy }
   /** id = 그 도구 호출의 id (실행기가 주면): 결과가 오면 toolDone이 같은 id로 온다 */
-  | { type: 'tool'; tool: string; input: Record<string, unknown>; sub?: boolean; id?: string }
+  | { type: 'tool'; tool: string; input: Record<string, unknown>; sub?: boolean; id?: string; by?: SubBy }
   /** 도구 호출 하나의 결과가 돌아옴 (성공 · 실패 · 거절 모두). 앱이 다시 켜질 때 결과 없이 끊긴 명령을 가린다 (agentInterrupted.ts) */
   /** text = 결과의 글, failed = 실패나 거절 (실행기가 주면, agentBoxedLog.ts) */
   | { type: 'toolDone'; id: string; text?: string; failed?: boolean }

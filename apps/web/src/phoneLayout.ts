@@ -8,11 +8,6 @@ import { store } from './store'
  */
 export const PHONE_QUERY = '(max-width: 600px)'
 
-/** 폰으로 처음 열면 내 차례부터 (10/31 "안 A · 내 차례 먼저"). 주소가 비었을 때만: 링크로 연 화면은 그대로. 앱이 주소를 읽기 전에 부른다 */
-export function phoneStart(): void {
-  if (matches() && (!location.hash || location.hash === '#' || location.hash === '#/')) history.replaceState(history.state, '', '#/turns')
-}
-
 /** 에이전트 화면의 오른쪽 칸을 숨기는 폭 (styles/agent-chats.css의 .ac-work와 같은 값) */
 const NARROW_QUERY = '(max-width: 900px)'
 

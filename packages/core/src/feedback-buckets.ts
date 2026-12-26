@@ -168,13 +168,26 @@ export const confirmedInChat = (item: Pick<FeedbackItem, 'by' | 'source' | 'stat
   return !e.review || (reworked(e) && st.confirmed >= e.review.at)
 }
 
-export type FeedbackBucket = '확인 필요' | '대기' | '완료'
+export type FeedbackBucket = '확인 필요' | '대기' | '기다림' | '완료'
 
-/** 다음에 할 사람에 따라 모든 항목을 겹치지 않는 세 상태로 나눈다. 확인 필요 = 사용자 차례, 대기 = 에이전트 차례 */
+/**
+ * 다른 PR을 기다리는 처리 (명세 145): 처리 기록에 waits_pr이 있고, 사용자가 닫거나 되돌려 보내지 않았다. 기다리는 PR 번호를 돌려준다.
+ * 기다리는 동안은 누구의 차례도 아니다. 사용자가 새 말(코멘트 · 수정 요청 · 진행 · 논의)을 보내면 여느 항목처럼 에이전트 차례다
+ */
+export function waitingFor(item: FeedbackItem): number | undefined {
+  const e = view(item)
+  return e.status?.waits_pr && !['승인', '대기'].includes(stateOf(e)) && !unansweredComments(e).length ? e.status.waits_pr : undefined
+}
+/** 기다리던 PR이 합쳐지거나 닫혀 에이전트가 이어서 할 차례 (새 처리를 적으면 사라진다) */
+const waitOver = (e: FeedbackItem) => !!e.status?.waited_pr && !['승인', '대기'].includes(stateOf(e))
+
+/** 다음에 할 사람에 따라 모든 항목을 겹치지 않는 네 상태로 나눈다. 확인 필요 = 사용자 차례, 대기 = 에이전트 차례, 기다림 = 다른 PR을 기다림(누구의 차례도 아님) */
 export function feedbackBucket(item: FeedbackItem, now = Date.now()): FeedbackBucket {
   const e = view(item)
   // 코멘트를 남기면 답할 때까지 에이전트 차례 (승인한 항목도 승인은 그대로). 확인 전 중앙 대화의 글은 확인과 함께 읽는다
   if (unansweredComments(e).length && !centralWaiting(e)) return '대기'
+  if (waitingFor(e)) return '기다림'
+  if (waitOver(e)) return '대기'
   if (needsAnswer(e) || needsConfirm(e, now)) return e.talking ? '대기' : '확인 필요'
   const state = stateOf(e)
   if (state === '대기' || (state === '보류' && !e.status?.ask)) return '대기'
@@ -192,9 +205,9 @@ export function railCount(entries: FeedbackItem[], now = Date.now()) {
 
 /**
  * 에이전트 차례의 까닭 (규약 6절 · 에이전트 규칙 docs/feedback/agent.md). 앱마다 같은 이름을 쓴다.
- * comment 답 없는 코멘트 · rework 수정 요청 · proceed 진행 · discuss 논의 · edited 처리 뒤 고친 수정 요청 · new 새 항목 · hold 물음 없는 보류
+ * comment 답 없는 코멘트 · rework 수정 요청 · proceed 진행 · discuss 논의 · edited 처리 뒤 고친 수정 요청 · new 새 항목 · waited 기다리던 PR이 합쳐지거나 닫힘(명세 145) · hold 물음 없는 보류
  */
-export type AgentTurn = 'comment' | 'rework' | 'proceed' | 'discuss' | 'edited' | 'new' | 'hold'
+export type AgentTurn = 'comment' | 'rework' | 'proceed' | 'discuss' | 'edited' | 'new' | 'waited' | 'hold'
 
 /** 에이전트 차례(대기)인 항목의 까닭. 차례가 아니면 빈 목록 */
 export function agentTurns(item: FeedbackItem, now = Date.now()): AgentTurn[] {
@@ -204,6 +217,7 @@ export function agentTurns(item: FeedbackItem, now = Date.now()): AgentTurn[] {
   if (unansweredComments(e).length) out.push('comment')
   if (reopened(e)) out.push(answeredBack(e) ? 'edited' : e.review!.verdict === '진행' ? 'proceed' : e.review!.verdict === '논의' ? 'discuss' : 'rework')
   else if (!e.status) out.push('new')
+  else if (waitOver(e)) out.push('waited')
   else if (e.status.state === '보류' && !e.status.ask) out.push('hold')
   return out
 }
@@ -230,6 +244,11 @@ export function agentTurnReasons(e: FeedbackItem, now = Date.now(), talks = fals
       case 'discuss': return `논의 (${e.review!.at}) — 고치지 말고 시안 · 물음으로 답 (에이전트 규칙 4)`
       case 'rework': return `수정 요청 (${e.review!.at}) — 다시 처리 (에이전트 규칙 4) · revised에 miss와 lesson`
       case 'new': return `새 항목${e.kind ? ` · ${e.kind}` : ''}${fromCentral(e) ? ` · 중앙 대화가 남긴 글을 사용자가 진행으로 확인${e.review?.note ? ` (덧붙인 말: ${e.review.note})` : ''}` : ''}`
+      case 'waited': {
+        const w = e.status!.waited_pr!
+        return w.state === 'merged' ? `기다리던 PR #${w.number}이 합쳐짐 (${w.at}) — main을 받아 남은 일을 이어서 하고 새 처리로 적기`
+          : `기다리던 PR #${w.number}이 합쳐지지 않고 닫힘 (${w.at}) — 그 PR 없이 할지 보고, 정할 것이 있으면 물음으로 적기`
+      }
       case 'hold': return '보류 (물음 없음)'
     }
   })

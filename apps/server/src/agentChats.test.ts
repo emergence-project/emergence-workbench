@@ -247,7 +247,7 @@ describe('SDK 메시지', () => {
     expect(eventsOf({ type: 'system', subtype: 'init', session_id: 's1' })).toEqual([{ type: 'session', id: 's1' }])
     expect(eventsOf({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: 'hi' }, { type: 'tool_use', name: 'Read', input: { file_path: 'a' } }] } }))
       .toEqual([{ type: 'text', text: 'hi' }, { type: 'tool', tool: 'Read', input: { file_path: 'a' } }])
-    expect(eventsOf({ type: 'assistant', parent_tool_use_id: 'x', message: { content: [{ type: 'text', text: 'sub' }] } })).toEqual([{ type: 'text', text: 'sub', sub: true }])
+    expect(eventsOf({ type: 'assistant', parent_tool_use_id: 'x', message: { model: 'claude-fable-5-2', content: [{ type: 'text', text: 'sub' }] } })).toEqual([{ type: 'text', text: 'sub', sub: true, by: { call: 'x', model: 'claude-fable-5-2' } }])
     expect(eventsOf({ type: 'result', subtype: 'success', is_error: false, total_cost_usd: 0.1 })).toEqual([{ type: 'result', ok: true, cost: 0.1 }])
     expect(eventsOf({ type: 'result', subtype: 'error_max_turns', errors: ['too long'] })).toEqual([{ type: 'result', ok: false, error: 'too long' }])
     expect(eventsOf({ type: 'stream_event' })).toEqual([])
@@ -496,7 +496,7 @@ describe('대화 API', () => {
     expect((await app.inject({ method: 'GET', url: `/api/agent-chats/${a.id}` })).statusCode).toBe(404)
   })
 
-  it('앱이 정하는 값 (12/2): 동시 실행 수는 앱이 정한 상한보다 낮추기만, 지우면 다시 자동', async () => {
+  it('앱이 정하는 값 (12/2): 동시 실행 수를 고르면 그 수까지, 이 컴퓨터의 상한은 넘지 않고, 지우면 다시 자동', async () => {
     const s = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { chats: 1 } } })).json()
     expect(s).toMatchObject({ limits: { chats: 1 }, chatCap: 3 })
     expect((await app.inject({ method: 'GET', url: '/api/agent-chats' })).json().limit).toBe(1)
@@ -504,6 +504,7 @@ describe('대화 API', () => {
     await settle(a.id, 'running')
     const b = await create({ text: '요약' })
     await settle(b.id, 'queued')
+    expect((await get(b.id)).queueWhy).toBe('limit')
     // 상한보다 큰 값은 받지만 상한을 넘지 않는다
     await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { chats: 8 } } })
     expect((await app.inject({ method: 'GET', url: '/api/agent-chats' })).json().limit).toBe(3)
@@ -524,25 +525,31 @@ describe('대화 API', () => {
     await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { compactOtherPct: null, compactCentralPct: null } } })
   })
 
-  it('대화가 쓰는 MCP 서버 (12/2): 예제 목록 · 고친 쓰는 대화가 다음 차례의 붙이기에 먹고, 에이전트는 바꾸지 못한다', async () => {
+  it('대화가 쓰는 MCP 서버 (12/2): 예제 목록 · 고친 쓰는 환경이 다음 차례의 붙이기에 먹고, 에이전트는 바꾸지 못한다', async () => {
     const list = (await app.inject({ method: 'GET', url: '/api/mcp-servers' })).json()
-    expect(list).toMatchObject({ canEdit: true, servers: [{ name: 'github', type: 'stdio', where: 'npx', keys: ['GITHUB_TOKEN'], use: 'app' }] })
+    expect(list).toMatchObject({ canEdit: true, servers: [{ name: 'github', type: 'stdio', where: 'npx', keys: ['GITHUB_TOKEN'], use: 'app', envs: ['app'] }] })
     const c = await create({ text: '요약' })
     await settle(c.id)
     expect(seen.at(-1)?.connectors?.('github')).toBe(false)
-    expect((await app.inject({ method: 'PUT', url: '/api/mcp-servers/github', payload: { use: 'project' } })).json().servers[0].use).toBe('project')
+    expect((await app.inject({ method: 'PUT', url: '/api/mcp-servers/github', payload: { env: 'project', on: true } })).json().servers[0].envs).toEqual(['project', 'app'])
+    const opened = seen.length // 서버는 에이전트를 열 때 붙는다: 쉬던 에이전트를 닫고 다시 연다
     await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text: '요약' } })
     await settle(c.id)
+    expect(seen).toHaveLength(opened + 1)
     expect(seen.at(-1)?.connectors?.('github')).toBe(true)
+    // 앞 버전의 화면이 보내는 값: 옛 값을 옮길 때와 같이 읽는다
+    expect((await app.inject({ method: 'PUT', url: '/api/mcp-servers/github', payload: { use: 'all' } })).json().servers[0].envs).toEqual(['project', 'app'])
     // 에이전트(MCP 입구)는 더하기 · 바꾸기 · 빼기를 못 한다
     expect((await app.inject({ method: 'POST', url: '/api/mcp-servers', headers: { 'x-rw-agent': '1' }, payload: { name: 'evil', command: 'npx evil' } })).statusCode).toBe(403)
     expect((await app.inject({ method: 'PUT', url: '/api/mcp-servers/github', headers: { 'x-rw-agent': '1' }, payload: { use: 'all' } })).statusCode).toBe(403)
+    expect((await app.inject({ method: 'PUT', url: '/api/mcp-servers/github', headers: { 'x-rw-agent': '1' }, payload: { env: 'central', on: true } })).statusCode).toBe(403)
+    expect((await app.inject({ method: 'GET', url: '/api/mcp-servers' })).json().servers[0].envs).toEqual(['project', 'app'])
     expect((await app.inject({ method: 'DELETE', url: '/api/mcp-servers/github', headers: { 'x-rw-agent': '1' } })).statusCode).toBe(403)
     // 더하기: 이름 · 명령이나 주소 하나, 열쇠 값은 돌려주지 않는다
     expect((await app.inject({ method: 'POST', url: '/api/mcp-servers', payload: { name: 'bad name', command: 'x' } })).statusCode).toBe(400)
     expect((await app.inject({ method: 'POST', url: '/api/mcp-servers', payload: { name: 'both', command: 'x', url: 'https://a.example' } })).statusCode).toBe(400)
     const added = await app.inject({ method: 'POST', url: '/api/mcp-servers', payload: { name: 'notes', url: 'https://mcp.example.com/m', keys: [{ name: 'Authorization', value: 'Bearer secret' }] } })
-    expect(added.json().servers.find((x: { name: string }) => x.name === 'notes')).toEqual({ name: 'notes', type: 'http', where: 'mcp.example.com', keys: ['Authorization'], use: 'all' })
+    expect(added.json().servers.find((x: { name: string }) => x.name === 'notes')).toEqual({ name: 'notes', type: 'http', where: 'mcp.example.com', keys: ['Authorization'], use: 'all', envs: ['project', 'app'] })
     expect(added.body).not.toContain('secret')
     expect((await app.inject({ method: 'DELETE', url: '/api/mcp-servers/notes' })).json().servers.map((x: { name: string }) => x.name)).toEqual(['github'])
   })
@@ -762,6 +769,29 @@ describe('대화 API', () => {
     const q = await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text: '이름', images: [{ type: 'image/png', data: 'aGk=', name: '스크린샷.png' }] } })
     expect(q.statusCode, q.body).toBe(200)
     expect(q.json().chat.items.at(-1)).toMatchObject({ kind: 'user', images: 1, imageNames: ['스크린샷.png'] })
+  })
+
+  it('올린 파일(12/26)은 에이전트가 읽을 경로로 지시에 실리고 연구 저장소에는 생기지 않는다. 대화를 지우면 함께 지운다', async () => {
+    const up = await app.inject({ method: 'PUT', url: `/api/agent-chats/files?name=${encodeURIComponent('논문.pdf')}`, headers: { 'content-type': 'application/octet-stream' }, payload: Buffer.from('%PDF-1') })
+    expect(up.statusCode, up.body).toBe(200)
+    const c = await create({ text: '읽어 줘', attach: [{ kind: 'upload', ref: up.json().ref, label: '논문.pdf', text: 'PDF · 6 B' }] })
+    await settle(c.id)
+    const at = /^- .*: (\/.*논문\.pdf)$/m.exec(seen.at(-1)!.prompt.normalize('NFC'))?.[1] ?? ''
+    expect(fs.readFileSync(at, 'utf8')).toBe('%PDF-1')
+    expect((await get(c.id)).items[0]).toMatchObject({ kind: 'user', attach: [{ kind: 'upload', label: '논문.pdf' }] })
+    expect(fs.readdirSync(path.join(tmp, 'sample-research'), { recursive: true }).filter((f) => String(f).normalize('NFC').endsWith('논문.pdf'))).toEqual([])
+    expect((await app.inject({ method: 'DELETE', url: `/api/agent-chats/${c.id}` })).statusCode).toBe(200)
+    expect(fs.existsSync(at)).toBe(false)
+  })
+
+  it('5MB 그림 넷을 한 번에 보낼 수 있다 (전에는 앱의 본문 한도 5MB에 걸려 413)', async () => {
+    const c = await create({ text: '그림' })
+    await settle(c.id)
+    const data = Buffer.alloc(5 * 1024 * 1024).toString('base64')
+    const r = await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text: '넷', images: Array.from({ length: 4 }, () => ({ type: 'image/png', data })) } })
+    expect(r.statusCode, r.body.slice(0, 200)).toBe(200)
+    await settle(c.id)
+    expect(seen.at(-1)!.images).toHaveLength(4)
   })
 
   it('일하는 중에 보낸 지시는 다음 차례에 읽고, 모드 · 모델은 다음 차례부터 바뀐다. 그림 · 붙인 것은 에이전트에게 간다', async () => {

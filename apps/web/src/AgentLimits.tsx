@@ -1,5 +1,5 @@
 // 설정 › 에이전트 › 권한과 자동화 범위 › 앱이 정하는 값 (12/2, 시안 「에이전트 설정 탭 넷」 3절, 결정 8 C 「앱이 정하는 값도 고칠 수 있게」).
-// 동시 실행 수(앱이 컴퓨터 크기로 정한 상한보다 낮추기만) · 자동 압축 기준(Claude 대화가 모델 창의 이 %만큼 차면 앞 내용을 요약, 중앙 대화 · 그 밖의 대화 두 줄, 12/2 시안 i-pct).
+// 동시 실행 수(자동 = 메모리와 CPU에 여유가 있는 만큼, 고르면 그 수까지, 12/26) · 자동 압축 기준(Claude 대화가 모델 창의 이 %만큼 차면 앞 내용을 요약, 중앙 대화 · 그 밖의 대화 두 줄, 12/2 시안 i-pct).
 // 값은 설정의 limits, 서버와 맞춘 맥은 서버의 값
 import { CHAT_PICK_MAX, COMPACT_DEFAULTS, COMPACT_PCTS, MODEL_WINDOW_GUESS, compactAtOf, compactPctOf, compactWindowFor, type AgentLimits } from '@rw/core'
 import type { AgentSettingsBody } from '@rw/core/contract/settings'
@@ -31,9 +31,9 @@ export function AgentLimits() {
     <h3 className="set-h3">{t('앱이 정하는 값', 'Values the app sets')}</h3>
     <div className="set-rows" data-ui="앱이 정하는 값">
       {(s.sync === 'on' && s.place && !s.place.error || err) && <p className={`ag-group-note ${err ? 'error-text' : 'set-desc'}`}>{err ?? t(`서버(${s.place?.server})의 값입니다.`, `The server's (${s.place?.server}) values.`)}</p>}
-      <SetRow ui="동시 실행 수" name={t('동시 실행 수', 'Conversations at once')} desc={t('처음 값은 앱이 이 컴퓨터의 메모리 · 코어로 정합니다. 낮추기만 됩니다. 넘치는 대화는 줄을 섭니다.', 'The app sets the first value from this computer\'s memory and cores. You can only lower it. Extra conversations wait in line.')}>
+      <SetRow ui="동시 실행 수" name={t('동시 실행 수', 'Conversations at once')} desc={t('자동은 메모리와 CPU에 여유가 있으면 새 대화를 시작합니다. 수를 고르면 그 수까지만 돕니다. 넘치는 대화는 줄을 섭니다.', 'Automatic starts a new conversation while memory and CPU have room. If you pick a number, at most that many run. Extra conversations wait in line.')}>
         <Select className="set-select" value={chats ?? 'auto'} disabled={off} aria-label={t('동시 실행 수', 'Conversations at once')} onChange={(e) => save({ limits: { chats: e.target.value === 'auto' ? null : Number(e.target.value) } })}>
-          <option value="auto">{s.chatCap ? t(`자동 (지금 ${s.chatCap})`, `Automatic (now ${s.chatCap})`) : t('자동', 'Automatic')}</option>
+          <option value="auto">{s.chatCap ? t(`자동 (최대 ${s.chatCap})`, `Automatic (up to ${s.chatCap})`) : t('자동', 'Automatic')}</option>
           {counts.map((n) => <option key={n} value={n}>{n}</option>)}
         </Select>
       </SetRow>

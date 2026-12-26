@@ -183,7 +183,7 @@ function TalkToCentral({ onOpened }: { onOpened(id: string): void }) {
   }
   return (
     <div className="ac-side-talk" data-ui="중앙에게 말하기">
-      <Composer rid={CENTRAL_RID} keep="side:central" agentFixed noTrust lead={chip}
+      <Composer rid={CENTRAL_RID} keep="side:central" upTo={{ chat: central?.id }} agentFixed noTrust lead={chip}
         settings={central ? { trust: 'read', agent: 'claude', model: central.model, effort: central.effort, account: central.account ?? 'default', accountBy: central.accountBy ?? (central.account ? 'pick' : 'kind') } : { trust: 'read', agent: 'claude', model: start.model ?? shownStart?.model ?? CLAUDE_START_MODEL, effort: start.effort ?? shownStart?.effort ?? 'medium', ...acc.shown }}
         onSettings={(v) => { if (central) void agentChatsApi.settings(central.id, { ...(v.model && { model: v.model }), ...(v.effort && { effort: v.effort }), ...(v.account && { account: v.account }) }).then((c) => client.setQueryData(qk.agentChat(c.id), c), () => undefined); else acc.onSettings(v) }}
         onSubmit={submit} placeholder={t('중앙에게 말하기 · 붙여넣기 · 그림', 'Talk to Central · paste · images')} />

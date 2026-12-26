@@ -2,9 +2,10 @@
  * 작업 현황의 「관리하는 대화」 (12/23, 명세 127). 화면에만 준다: 중앙 에이전트에게 주는 목록(agentKid.ts kidOf · digestOf)과 깨우는 일은 그대로다.
  * 모델을 부르지 않는다. 요청 요약과 「지금」은 대화에 이미 있는 글에서 고른다.
  */
-import { CENTRAL_RID, type ChatItem } from '@rw/core/contract/agentChats'
+import { CENTRAL_RID, type ChatItem, type QueueWhy } from '@rw/core/contract/agentChats'
 import type { BoardKid, ChatBoard } from '@rw/core/contract/agentBoard'
 import { apiLimitKind } from './agentApiLimit.js'
+import { queueLine } from './appMemory.js'
 import { rowOf } from './agentChatsBase.js'
 import { LIVE, type Stored } from './agentChatsStored.js'
 import { kidReport, oneLine } from './agentCentralDigest.js'
@@ -51,14 +52,14 @@ function lastText(items: readonly ChatItem[]): string | undefined {
 }
 
 /** 「지금」: 앞에 있는 것이 이긴다 */
-function nowOf(c: Stored, row: ReturnType<typeof rowOf>, error: string | undefined, limit: { until?: string } | undefined): string | undefined {
+function nowOf(c: Stored, row: ReturnType<typeof rowOf>, error: string | undefined, limit: { until?: string } | undefined, why?: QueueWhy): string | undefined {
   if (row.waiting) return firstLine(row.waiting.text, NOW_CHARS)
   if (c.handedTo) return t(`${AGENT_NAME[c.handedTo.agent]}에 넘김`, `Handed over to ${AGENT_NAME[c.handedTo.agent]}`)
   const wait = limit && pendingWait(c)
   if (wait) return t(`사용량 한도로 멈춤. ${wait.title}`, `Stopped by the usage limit. ${wait.title}`)
   if (limit) return limit.until ? t(`사용량 한도로 멈춤. ${limit.until}에 풀립니다`, `Stopped by the usage limit. It resets at ${limit.until}`) : t('사용량 한도로 멈춤', 'Stopped by the usage limit')
   if (c.state === 'error') return firstLine(error ?? '', NOW_CHARS)
-  if (c.state === 'queued') return t('앞의 대화가 끝나면 시작합니다', 'Starts when an earlier conversation ends')
+  if (c.state === 'queued') return queueLine(why)
   if (c.state === 'idle' && c.pr && c.ci && !c.merged) {
     return c.ci === 'pending' ? t('검사 결과를 기다립니다', 'Waiting for the check results') : c.ci === 'failed' ? t('검사가 실패했습니다', 'The checks failed') : t('검사를 통과했습니다', 'The checks passed')
   }
@@ -67,8 +68,8 @@ function nowOf(c: Stored, row: ReturnType<typeof rowOf>, error: string | undefin
   return (report && firstLine(report, NOW_CHARS)?.replace(/^(결론|변경|바꾼 것|Conclusion|Changed)[:：]\s*/, '')) || lastText(c.items) || c.todos.find((x) => x.state === 'in_progress')?.text || c.summary && firstLine(c.summary, NOW_CHARS) || undefined
 }
 
-/** 화면의 한 줄. central = 중앙이 허락에 답할 수 있는 대화 (중앙의 하위 대화 · 피드백 대화) */
-export function boardKid(c: Stored, o: { central: boolean; loose?: boolean; feedback?: ReadonlyMap<string, string> }): BoardKid {
+/** 화면의 한 줄. central = 중앙이 허락에 답할 수 있는 대화 (중앙의 하위 대화 · 피드백 대화), why = 줄 선 까닭 */
+export function boardKid(c: Stored, o: { central: boolean; loose?: boolean; feedback?: ReadonlyMap<string, string>; why?: QueueWhy }): BoardKid {
   const { bundle: _b, summary: _s, report: _r, reported: _d, ...kid } = kidOf(c)
   const row = rowOf(c)
   const error = c.state === 'error' ? lastError(c.items) : undefined
@@ -78,7 +79,7 @@ export function boardKid(c: Stored, o: { central: boolean; loose?: boolean; feed
   const asked = c.feedback && o.feedback?.get(c.feedback)
   const first = c.items.find((it) => it.kind === 'user' && !it.auto)
   const brief = asked ? firstLine(asked, BRIEF_CHARS) : first?.kind === 'user' ? firstLine(first.text, BRIEF_CHARS) : undefined
-  const now = nowOf(c, row, error, limit)
+  const now = nowOf(c, row, error, limit, o.why)
   return {
     ...kid, ...(brief && brief !== c.title && { brief }), ...(now && { now }), ...(limit && { limited: true as const }),
     ...(turn && { turn: true as const }), ...(row.asks && { asks: true as const }), ...(o.loose && { loose: true as const }),
@@ -108,14 +109,14 @@ export function onePerFeedback(chats: Stored[]): Stored[] {
 /** 프로젝트의 주 대화가 연 대화인가 (agentTalk.ts openByMain: parent를 적지 않고 첫 지시의 출처와 주 대화의 줄로만 남긴다) */
 const openedBy = (c: Stored, main: string) => c.items.some((it) => it.kind === 'user' && it.from?.what === 'open' && it.from.id === main)
 
-/** 대화 하나의 작업 현황. feedback = 피드백 키마다 본문 */
-export function boardOf(c: Stored, all: Iterable<Stored>, feedback: ReadonlyMap<string, string>): ChatBoard {
+/** 대화 하나의 작업 현황. feedback = 피드백 키마다 본문, why = 줄 선 까닭 (agentChatsBase.ts queueWhy) */
+export function boardOf(c: Stored, all: Iterable<Stored>, feedback: ReadonlyMap<string, string>, why?: QueueWhy): ChatBoard {
   const central = c.rid === CENTRAL_RID
   const lines = new Set(c.items.flatMap((it) => (it.kind === 'talk' && it.what === 'open' ? [it.to.id] : [])))
   const mine = (k: Stored) => k.parent === c.id || (!!c.main && (lines.has(k.id) || openedBy(k, c.id)))
   const loose = (k: Stored) => central && !!k.feedback && !mine(k)
   const kids = onePerFeedback([...all].filter((k) => k.id !== c.id && k.rid !== CENTRAL_RID && (mine(k) || loose(k))))
-    .map((k) => boardKid(k, { central: central || !!k.feedback, loose: loose(k), feedback }))
+    .map((k) => boardKid(k, { central: central || !!k.feedback, loose: loose(k), feedback, why }))
   const held = central ? (c.held ?? []).map((h) => { const brief = firstLine(h.task, BRIEF_CHARS); return { title: h.title, ...(brief && brief !== h.title && { brief }), ...(h.at && { at: h.at }) } }) : []
   return { kids, ...(held.length && { held }) }
 }

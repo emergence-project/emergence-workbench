@@ -21,12 +21,12 @@ import { WorkbenchError } from './workbench.js'
 import { accountEnv, accountNameOf, defaultClaudeDir } from './claudeAccounts.js'
 import type { RunInput, ToolDecision, Turn } from './agentRun.js'
 import { Inbox } from './agentInbox.js'
-import { askBase, matchOf } from './agentAskRestore.js'
+import { askBase, askMetaOf, matchOf } from './agentAskRestore.js'
 import { ownOutputs } from './agentOwnOutput.js'
 import { foldersAt, WallError, walls, type Wall } from './envFolders.js'
 import { AgentChatsFolders, codexEdited, codexSession } from './agentChatsFolders.js'
 import { APP_MERGE, describeStep, FILE_WRITE_TOOLS, judge, MCP, pathOf, PLAN_TOOL, posix, str, type PolicyCtx } from './agentPolicy.js'
-import { RISK_KEY, type MergeRisk } from './highRisk.js'
+import { RISK_KEY } from './highRisk.js'
 import { unreadShape, weighCard } from './critical.js'
 import { appBriefFor, briefFor, CC_COMMAND, reviewPrompt, turnOf } from './agentPrompts.js'
 import { nameByAgent, needsTitle, TITLE_BRIEF } from './agentChatTitle.js'
@@ -170,7 +170,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         }
       } else p = this.deps.project(c.rid)
       // 앱 고치기 대화는 작업 폴더만, 피드백을 맡았으면 피드백 폴더(그림)와 개인 저장소의 공개용 자리(personalReadable)도 묻지 않고 읽는다
-      const readable = app ? this.feedbackPlaces(c) : this.deps.readable().filter((d) => d !== p.repo)
+      const readable = [...(app ? this.feedbackPlaces(c) : this.deps.readable().filter((d) => d !== p.repo)), ...this.uploadsOf(c)]
       const mode = c.mode
       // 실행기가 OS 격리를 걸었다고 알릴 때까지는 격리 밖으로 본다 (Codex · Gemini 실행기는 알리지 않는다)
       let sandboxed = false, sandboxUp = false, wall: Wall | undefined, shut: readonly string[] | undefined
@@ -208,9 +208,9 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         if (questions) return askQuestions(questions, input, from)
         // 고위험 PR의 합치기 (12/1, highRisk.ts): 판정 바로 앞에 PR이 바꾼 파일을 읽어 둔다. 파일 목록만 읽지 못하면 고위험처럼 사용자에게 묻고,
         // PR의 끝 커밋도 읽지 못하면(gh 오류) 허락할 커밋이 없으니 카드 없이 돌려보낸다 (합치지 않는다, 잠시 뒤 다시 부르게)
-        let risk: MergeRisk | undefined
+        let risk: ReturnType<NonNullable<PolicyCtx['mergeRisk']>>
         if (app?.risk && tool === `${MCP}${APP_MERGE}` && c.worktree && c.branch) {
-          try { risk = await app.risk(c.worktree, c.branch) } catch {
+          try { risk = await app.risk(c.worktree, c.branch); if (risk) risk = { ...risk, clear: await this.specMerge(c, risk) } } catch {
             this.push(c, { kind: 'blocked', at: now(), tool: APP_MERGE, reason: t('PR을 읽지 못해 합치지 않았습니다 (잠시 뒤 다시)', 'Could not read the pull request, so nothing was merged (try again in a moment)'), ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }) })
             return { allow: false, message: 'The app could not read this pull request from GitHub (gh failed), so it cannot tell whether it touches a high-risk area. Nothing was merged. Wait a moment and call app_merge again; if it keeps failing, tell the user.' }
           }
@@ -220,9 +220,9 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         const v = judge(ctx, tool, input)
         const risky = v.kind === 'ask' && v.key.startsWith(RISK_KEY)
         // 새 카드를 띄우면 앞 카드의 허락은 버린다: 이 카드에서 거절하면 허락이 남지 않는다. 다시 켜기 전의 허락도 이 호출에는 쓰지 않고 버린다 (12/1 독립 검토)
-        if (risky) { delete c.riskOk; if (c.preAllowed?.match === matchOf(tool, input)) delete c.preAllowed }
+        if (risky) { delete c.riskOk; delete c.noCard; if (c.preAllowed?.match === matchOf(tool, input)) delete c.preAllowed }
         if (v.kind === 'allow') {
-          if (v.claim) { claim(v.claim, holds(tool)); edited(tool, input, v.claim) }
+          if (risk) { c.riskOk = risk.head; c.noCard = true } if (v.claim) { claim(v.claim, holds(tool)); edited(tool, input, v.claim) }
           return { allow: true, ...(v.note && { note: v.note }) }
         }
         if (v.kind === 'deny') {
@@ -255,7 +255,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         // 다시 켜져도 카드를 남기려고 물을 때의 상태를 적어 둔다 (agentAskRestore.ts)
         const base = await askBase(p.repo, c.ci).catch(() => undefined)
         if (off()) return { allow: false, message: 'The turn was stopped.' } // 상태를 적는 동안 멈췄다 (차례가 이미 끝났을 수 있다)
-        c.askMeta = { ...c.askMeta, [id]: { match, key: v.key, label: v.label, ...(v.turnOn && { turnOn: v.turnOn }), ...(v.plan !== undefined && { plan: true as const }), ...(base && { base }) } }
+        c.askMeta = { ...c.askMeta, [id]: askMetaOf(match, v, input, base) }
         const answer = new Promise<Answer>((resolve) => {
           this.asks.set(id, resolve)
           abort.signal.addEventListener('abort', () => resolve({ answer: 'deny' }), { once: true })

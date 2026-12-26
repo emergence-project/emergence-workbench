@@ -1,0 +1,229 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { chromium, request } from 'playwright-core'
+import { chromiumLaunch } from './boxed.mjs'
+
+// 화면 고르기로 붙인 그림이 고른 자리를 담는지 (12/26 피드백 「내가 선택한 영역과 다른 곳이 캡쳐되는 것 같다」, screenCapture.ts):
+// 화면을 내려 둔 채 한 곳을 골라 붙이고, 붙은 그림을 브라우저가 찍은 같은 자리와 견준다. 위아래로 밀어 가장 잘 맞는 자리가 0이어야 한다.
+// pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/pick-capture.mjs <url> [그림 폴더]
+assert(process.argv[2], 'Usage: node scripts/shots/pick-capture.mjs <loopback-sandbox-url> [output-directory]')
+const base = new URL(process.argv[2])
+assert(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname))
+const out = path.resolve(process.argv[3] ?? 'shots/pick-capture')
+await fs.mkdir(out, { recursive: true })
+const api = await request.newContext({ baseURL: base.href })
+const registry = await (await api.get('/api/researches')).json()
+assert.equal(registry.sandbox, true, 'Requires a sandbox server')
+const rid = registry.researches[0].id
+const id = (await (await api.post('/api/agent-chats', { data: { rid, text: '그림 사례', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
+const at = (i) => new Date(Date.UTC(2026, 9, 4, 1, i)).toISOString()
+const items = Array.from({ length: 60 }, (_, i) => (i % 2
+  ? { kind: 'text', at: at(i), text: `## 답 ${i}\n\n첫 문단 ${i}: ${'긴 글 '.repeat(20 + (i % 7) * 12)}\n\n- 항목 가 ${i}\n- 항목 나 ${i}\n\n$$\\sum_{n=1}^{${i}} x_n$$\n\n| 이름 | 값 |\n|---|---|\n| 줄 ${i} | ${i * 7} |\n\n끝 문단 ${i}` }
+  : { kind: 'user', at: at(i), text: `물음 ${i}` }))
+/** 그림이 이만큼(px)까지 밀린 것은 글꼴을 옮기며 생기는 차이로 본다 */
+const SLACK = 4
+const CHIP = '[data-ui="첨부 칩"] .ac-tile-open'
+let failed = false
+
+async function caseOf(name, run) {
+  if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
+  // 격리 안의 브라우저는 창을 하나만 열 수 있어 사례마다 새로 띄운다 (boxed.mjs)
+  const browser = await chromium.launch(chromiumLaunch([]))
+  const page = await (await browser.newContext({ viewport: { width: 1400, height: 860 }, reducedMotion: 'reduce' })).newPage()
+  page.setDefaultTimeout(20000)
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.route((u) => /^\/api\/agent-chats\/[^/]+$/.test(u.pathname), async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const res = await route.fetch(), body = await res.json()
+    if (!body.chat) return route.fulfill({ response: res })
+    return route.fulfill({ response: res, json: { ...body, chat: { ...body.chat, state: 'idle', items } } })
+  })
+  try { await run(page, name); assert.deepEqual(errors, []); console.log(`PASS ${name}`) }
+  catch (e) { failed = true; await page.screenshot({ path: `${out}/${name}.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
+  finally { await browser.close().catch(() => {}) }
+}
+
+/** 칸을 가운데쯤으로 내리고, 화면 가운데에 온 글 한 덩이의 자리를 돌려준다 */
+async function scrollTo(page, inside, part) {
+  // 열린 화면이 제자리를 되찾으며 칸을 다시 옮기기도 해, 글이 보일 때까지 몇 번 내린다
+  for (let i = 0; i < 5; i++) { const p = await scrollOnce(page, inside, part); if (p) return p }
+  throw new Error('No text is on screen after the scroll')
+}
+async function scrollOnce(page, inside, part) {
+  await page.locator(inside).filter({ visible: true }).first().waitFor()
+  await page.waitForTimeout(800)
+  // 글 · 수식이 다 그려져 내릴 만큼 길어질 때까지 기다린다
+  const spot = await (await page.waitForFunction(({ inside, part }) => {
+    let box = [...document.querySelectorAll(inside)].find((e) => e.checkVisibility())
+    while (box && !(box.scrollHeight > box.clientHeight + 200 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
+    if (!box) return null
+    box.scrollTop = (box.scrollHeight - box.clientHeight) * part
+    return { top: box.scrollTop }
+  }, { inside, part })).jsonValue()
+  assert(spot?.top > 300, `Nothing to scroll here (${JSON.stringify(spot)})`)
+  await page.waitForTimeout(500)
+  const p = await page.evaluate((inside) => {
+    const mid = innerHeight / 2
+    const seen = [...document.querySelectorAll(inside)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 40 && r.height > 8 && r.top > 120 && r.bottom < innerHeight - 200)
+    const r = seen.sort((a, b) => Math.abs(a.top - mid) - Math.abs(b.top - mid))[0]
+    return r && { x: r.left + Math.min(30, r.width / 2), y: r.top + Math.min(10, r.height / 2) }
+  }, inside)
+  return p
+}
+
+/** 한 프로세스로 도는 격리 안의 브라우저는 가끔 화면 찍기에서 멈춘다: 짧게 끊어 다시 찍는다 */
+async function screenshot(page) {
+  for (let i = 0; i < 3; i++) { const png = await page.screenshot({ timeout: 4000 }).catch(() => null); if (png) return png }
+  return page.screenshot()
+}
+
+/** 그 자리의 칸을 굴린다 */
+async function scrollBy(page, at, by) { await page.mouse.move(at.x, at.y); await page.mouse.wheel(0, by); await page.waitForTimeout(400) }
+
+/** 그 자리를 골라(to가 있으면 거기까지 끌어 글을 골라) 붙이고, 붙은 그림과 화면이 위아래로 몇 px 어긋나는지 잰다 */
+async function check(page, name, spot, to, wheel = 0) {
+  if (wheel) await scrollBy(page, spot, wheel) // 견줄 사진은 다 내린 뒤의 화면
+  await page.mouse.move(2, 2)
+  // 격리 안의 브라우저는 앞서 그린 화면을 찍어 주기도 해 여러 장 찍고, 하나와 맞으면 된다
+  const pngs = []
+  for (let i = 0; i < 3; i++) { pngs.push(await screenshot(page)); await page.waitForTimeout(200) }
+  if (wheel) await scrollBy(page, spot, -wheel)
+  const before = await page.locator(CHIP).count()
+  await page.locator('[data-ui="화면 고르기"]').filter({ visible: true }).last().click()
+  await page.mouse.move(spot.x, spot.y)
+  if (to) {
+    const head = await page.evaluate(({ x, y }) => { const r = document.caretRangeFromPoint(x, y); return r?.startContainer.textContent?.slice(r.startOffset, r.startOffset + 6) }, spot)
+    await page.mouse.down()
+    await page.mouse.move(to.x, to.y, { steps: 6 })
+    if (wheel) { await scrollBy(page, to, wheel); await page.mouse.move(to.x + 1, to.y) }
+    const got = await page.evaluate(() => getSelection()?.toString().trimStart())
+    assert(head?.trim() && got?.startsWith(head.trim()), `The drag does not start where it was pressed: ${head} / ${got?.slice(0, 20)}`)
+  }
+  const box = page.locator('.fb-box').first()
+  await box.waitFor()
+  await page.waitForTimeout(200) // 상자가 옮겨 가는 움직임(.06s)이 끝난 뒤 잰다
+  const b = await box.boundingBox(), r = { x: b.x + 2, y: b.y + 2, width: b.width - 4, height: b.height - 4 } // 상자는 부위보다 2px 크다
+  const list = to && await page.locator('[data-ui="대화 줄들"]').boundingBox()
+  if (list) assert(r.y >= list.y - 1 && r.y + r.height <= list.y + list.height + 1 && r.width <= list.width, `The picked area leaves the list (${JSON.stringify({ r, list })})`)
+  if (to) await page.mouse.up()
+  else await page.mouse.click(spot.x, spot.y)
+  await page.locator('[data-ui="보낼 곳 메뉴"] [role="menuitem"]').first().click()
+  // 저절로 붙은 노트의 칩이 앞에 있을 수 있어, 하나 더 붙은 칩을 연다
+  await page.waitForFunction(([sel, n]) => document.querySelectorAll(sel).length > n, [CHIP, before])
+  await page.locator(CHIP).last().click()
+  const thumb = page.locator('[data-ui="첨부 펼침"] img').filter({ visible: true }).first()
+  await thumb.waitFor()
+  const shot = await thumb.evaluate((el) => el.src)
+  const compare = (png) => page.evaluate(async ({ shot, real, r }) => {
+    const load = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i }
+    const [a, b] = [await load(shot), await load(real)]
+    // cropShot(screenCapture.ts)과 같은 자리: 둘레 40px, 폭 800까지
+    const x = Math.max(0, Math.floor(r.x - 40)), y = Math.max(0, Math.floor(r.y - 40)), w = Math.min(innerWidth, Math.ceil(r.x + r.width + 40)) - x, h = Math.min(innerHeight, Math.ceil(r.y + r.height + 40)) - y
+    const rows = (img, sy, sh, sx, sw) => {
+      const c = document.createElement('canvas'); c.width = w; c.height = Math.round(sh === null ? h : sh)
+      const g = c.getContext('2d'); if (!g) return []
+      g.drawImage(img, sx, sy, sw, sh === null ? img.height : sh, 0, 0, w, c.height)
+      const d = g.getImageData(0, 0, w, c.height).data
+      return Array.from({ length: c.height }, (_, j) => { let s = 0; for (let i = 0; i < w; i++) s += d[(j * w + i) * 4 + 1] ?? 0; return s / w })
+    }
+    const mine = rows(a, 0, null, 0, a.width), all = rows(b, 0, innerHeight, x, w)
+    const diff = (k) => { let s = 0, n = 0; for (let j = 0; j < mine.length; j++) { const p = mine[j], q = all[y + j + k]; if (p !== undefined && q !== undefined) { s += Math.abs(p - q); n++ } } return n > mine.length * 0.7 ? s / n : Infinity }
+    let best = 0
+    for (let k = -300; k <= 300; k++) if (diff(k) < diff(best) - 0.01) best = k
+    return { best, at0: diff(0), atBest: diff(best), size: [a.width, a.height], want: [w, h], spread: Math.max(...mine) - Math.min(...mine) }
+  }, { shot, real: `data:image/png;base64,${png.toString('base64')}`, r })
+  const all = []
+  for (const png of pngs) all.push({ png, ...await compare(png) })
+  const { png, ...got } = all.sort((a, b) => a.at0 - b.at0)[0]
+  await fs.writeFile(`${out}/${name}-attached.jpg`, Buffer.from(shot.split(',')[1], 'base64'))
+  await fs.writeFile(`${out}/${name}-screen.png`, png)
+  if (process.env.RW_TEST_LOG) console.log(name, JSON.stringify(got))
+  assert(got.spread > 3, `The attached picture is empty (${JSON.stringify(got)})`)
+  assert(Math.abs(got.best) <= SLACK && got.at0 < 5, `The attached picture shows another place (${JSON.stringify(got)})`)
+}
+
+await caseOf('pick-capture-chat', async (page, name) => {
+  await page.goto(new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
+  await page.locator('[data-ui="대화 줄들"] > li').nth(50).waitFor({ state: 'attached' })
+  await check(page, name, await scrollTo(page, '[data-ui="대화 줄들"] li p', 0.5))
+})
+
+await caseOf('pick-capture-note', async (page, name) => {
+  await page.goto(new URL(`#/r/${rid}/w/${encodeURIComponent('workbench/notes/kempe-recoloring/note.md')}`, base).href)
+  await page.locator('.note-ask p').filter({ visible: true }).first().waitFor()
+  await page.locator('[data-ui="오른쪽 레일"] button[data-mode="agent"]').click()
+  await check(page, name, await scrollTo(page, '.note-ask p', 0.8))
+})
+
+// 피드백을 등록할 때 가리킨 「등록」 단추의 말풍선이 뒤 화면의 글을 덮고 찍혔다 (12/26)
+await caseOf('feedback-capture-no-tip', async (page, name) => {
+  await page.goto(new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
+  await page.locator('[data-ui="대화 줄들"] > li').nth(50).waitFor({ state: 'attached' })
+  let image = ''
+  await page.route(/\/api\/feedback$/, (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    image = route.request().postDataJSON().image
+    return route.fulfill({ status: 500, json: { error: 'Not saved in this test' } })
+  })
+  const spot = await scrollTo(page, '[data-ui="대화 줄들"] li p', 0.5)
+  await page.locator('[data-feedback-ui].fb-toggle').first().click()
+  await page.mouse.click(spot.x, spot.y)
+  await page.locator('[data-ui="보낼 곳 메뉴"] [role="menuitem"]').filter({ hasText: '피드백으로' }).click()
+  const pop = page.locator('[data-feedback-ui].fb-pop')
+  await pop.locator('textarea').fill('시험')
+  await pop.locator('.fb-kind [role="radio"]').first().click()
+  const post = pop.locator('button[data-tip="⌘↵"]')
+  await post.hover()
+  const tip = page.locator('.tip-layer')
+  await tip.waitFor()
+  const r = await tip.boundingBox(), dark = await tip.evaluate((el) => getComputedStyle(el).backgroundColor)
+  await post.click()
+  for (let i = 0; i < 80 && !image; i++) await page.waitForTimeout(250)
+  assert(image, 'The feedback was not posted with a picture')
+  await fs.writeFile(`${out}/${name}-posted.jpg`, Buffer.from(image.split(',')[1] ?? '', 'base64'))
+  // 말풍선 자리에서 말풍선 바탕색인 점의 비율: 말풍선이 찍히면 절반을 넘고, 뒤 화면의 글자만으로는 넘지 않는다
+  const part = await page.evaluate(async ({ image, r, dark }) => {
+    const img = new Image(); img.src = image; await img.decode()
+    const c = document.createElement('canvas'); c.width = Math.floor(r.width); c.height = Math.floor(r.height)
+    const g = c.getContext('2d'); if (!g) return 1
+    g.drawImage(img, -Math.round(r.x), -Math.round(r.y))
+    const [R = 0, G = 0, B = 0] = (dark.match(/[\d.]+/g) ?? []).map(Number), d = g.getImageData(0, 0, c.width, c.height).data
+    let n = 0
+    for (let i = 0; i < d.length; i += 4) if (Math.abs((d[i] ?? 0) - R) + Math.abs((d[i + 1] ?? 0) - G) + Math.abs((d[i + 2] ?? 0) - B) < 60) n++
+    return n / (d.length / 4)
+  }, { image, r, dark })
+  if (process.env.RW_TEST_LOG) console.log(name, JSON.stringify({ part, dark, r }))
+  assert(part < 0.4, `The tooltip of the post button is in the picture (${Math.round(part * 100)}%)`)
+})
+
+// 글을 끌어서 고른 그림 (12/26 반려 「드래그했는데 넓이는 맞고 시작점과 끝점이 잘못됨」): 짧게 끌기 · 끄는 채로 굴리기(시작한 글자가 그대로) ·
+// 목록을 벗어나 입력란 위에서 놓기(끝점이 목록 안에 남음)
+for (const [name, end, wheel] of /** @type {[string, number, number][]} */ ([['pick-capture-drag', 90, 0], ['pick-capture-drag-wheel', 90, 200], ['pick-capture-drag-out', 0, 0]])) {
+  await caseOf(name, async (page) => {
+    await page.goto(new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
+    await page.locator('[data-ui="대화 줄들"] > li').nth(50).waitFor({ state: 'attached' })
+    const p = await scrollTo(page, '[data-ui="대화 줄들"] li[data-at] ul li', 0.5)
+    const input = await page.locator('.ac-composer textarea').filter({ visible: true }).first().boundingBox()
+    assert(input)
+    await check(page, name, p, { x: p.x + 60, y: end ? p.y + end : input.y + 10 }, wheel)
+  })
+}
+
+// 피드백 표 안에 펼친 대화에서 끌기 (반려한 화면): 목록이 아니라 바깥 화면이 내려간다
+await caseOf('pick-capture-feedback', async (page, name) => {
+  const res = await api.post('/api/feedback/hand-off', { data: { key: '2026-10-04 10:15 사이드바 › 목차' } })
+  assert(res.ok(), `hand-off ${res.status()}`)
+  // 자동 처리를 켠 앱에서는 맡은 대화가 항목 안에 그대로 펼쳐진다
+  await page.route((u) => u.pathname === '/api/settings/agents', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const r = await route.fetch()
+    return route.fulfill({ response: r, json: { ...await r.json(), feedback: 'instant' } })
+  })
+  await page.goto(new URL(`#/feedback/${encodeURIComponent('2026-10-04 10:15 사이드바 › 목차')}`, base).href)
+  const p = await scrollTo(page, '[data-ui="대화 줄들"] li[data-at] ul li', 1)
+  await check(page, name, p, { x: p.x + 60, y: p.y + 90 })
+})
+
+process.exit(failed ? 1 : 0)

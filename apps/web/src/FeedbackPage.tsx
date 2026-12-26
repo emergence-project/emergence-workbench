@@ -8,7 +8,7 @@ import { feedbackSummary, feedbackWhen } from './feedbackFormat'
 import { FeedbackMore, InstantToggle, IssueButton } from './FeedbackSend'
 import { railCount } from './feedbackBuckets'
 import { filterFeedback, firstPick, hiddenAgentTurn, inTurn, oneTurn, sortFeedback, TYPE_KEYS, typeKey, type Sort, type SortCol, type TurnPick, type TypeKey } from './feedbackListFilter'
-import { confirmOnly, PASSED_TIP, ROW_STATES, rowState, type ChatNow, type RowState } from './feedbackRowState'
+import { confirmOnly, PASSED_TIP, ROW_STATES, rowState, waitName, type ChatNow, type RowState } from './feedbackRowState'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { countBadge } from './format'
 import { plural, t } from './i18n'
@@ -165,17 +165,18 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
 
 const STATE_NAME: Record<RowState['state'], string> = {
   '진행 승인': t('진행 승인', 'Approve to build'), '일부 반영': t('일부 반영', 'Partly done'), '반영 확인': t('반영 확인', 'Check result'), '답 확인': t('답 확인', 'Check answer'), '답 필요': t('답 필요', 'Needs your answer'),
-  '만드는 중': t('만드는 중', 'Building'), '에이전트 차례': t('에이전트 차례', 'Agent\'s turn'), 끝남: t('끝남', 'Done'),
+  '만드는 중': t('만드는 중', 'Building'), '에이전트 차례': t('에이전트 차례', 'Agent\'s turn'), 기다림: t('기다림', 'Waiting'), 끝남: t('끝남', 'Done'),
 }
-const COLS: { col: SortCol | null; name: string }[] = [
-  { col: 'when', name: t('시각', 'Time') }, { col: 'who', name: t('남긴 이', 'By') }, { col: 'state', name: t('상태', 'Status') },
-  { col: 'type', name: t('유형', 'Type') }, { col: null, name: t('피드백', 'Feedback') }, { col: 'spot', name: t('부위', 'Part') },
+/** fold = 표가 좁을 때 접는 열 (feedback.css). 줄의 td와 colgroup에도 같은 클래스를 적는다 */
+const COLS: { col: SortCol | null; name: string; fold?: string }[] = [
+  { col: 'when', name: t('시각', 'Time') }, { col: 'who', name: t('남긴 이', 'By'), fold: 'fbp-fold-narrow' }, { col: 'state', name: t('상태', 'Status') },
+  { col: 'type', name: t('유형', 'Type'), fold: 'fbp-fold-narrow' }, { col: null, name: t('피드백', 'Feedback') }, { col: 'spot', name: t('부위', 'Part'), fold: 'fbp-fold-mid' },
 ]
 
 /** 상태 칸: 사용자 차례는 주황 점 + 이름, 에이전트 차례는 점 없이 흐리게, 뒤에 흐린 #PR */
 function StateCell({ row }: { row: RowState }) {
-  return <span className={`fbp-st${row.mine ? ' mine' : row.state === '끝남' ? ' done' : ' agent'}`} title={row.stopped ? t('중단함', 'Stopped') : undefined}>
-    {row.mine && <span className={confirmOnly(row) ? 'turn-dot pale' : 'turn-dot'} role="img" aria-label={t('내 차례', 'Your turn')} />}{row.stopped ? t('중단', 'Stopped') : STATE_NAME[row.state]}{row.extra && <span className="fbp-st-x" title={row.state === '일부 반영' ? PASSED_TIP : undefined}>{row.extra}</span>}
+  return <span className={`fbp-st${row.mine ? ' mine' : row.state === '끝남' ? ' done' : ' agent'}`} title={row.stopped ? t('중단함', 'Stopped') : row.waits ? t(`PR #${row.waits}이 합쳐지면 자동으로 이어집니다`, `Carries on by itself once PR #${row.waits} is merged`) : undefined}>
+    {row.mine && <span className={confirmOnly(row) ? 'turn-dot pale' : 'turn-dot'} role="img" aria-label={t('내 차례', 'Your turn')} />}{row.stopped ? t('중단', 'Stopped') : row.waits ? waitName(row.waits) : STATE_NAME[row.state]}{row.extra && <span className="fbp-st-x" title={row.state === '일부 반영' ? PASSED_TIP : undefined}>{row.extra}</span>}
   </span>
 }
 
@@ -198,7 +199,7 @@ function FeedbackTable({ list, above, open, setOpen, empty }: { list: FeedbackIt
     // 누를 때마다: 그 열(시각은 최근 것부터) → 거꾸로 → 정렬 없음(차례 순서)
     const first = col === 'when'
     const next = () => setSort(sort?.col !== col ? { col, desc: first } : sort.desc === first ? { col, desc: !first } : null)
-    return <th key={c.name} aria-sort={sort?.col === col ? (sort.desc ? 'descending' : 'ascending') : undefined}><TextButton inherit type="button" on={sort?.col === col} className="fbp-sort" title={t('이 열로 정렬', 'Sort by this column')} onClick={next}>{c.name}{arrow}</TextButton></th>
+    return <th key={c.name} className={c.fold} aria-sort={sort?.col === col ? (sort.desc ? 'descending' : 'ascending') : undefined}><TextButton inherit type="button" on={sort?.col === col} className="fbp-sort" title={t('이 열로 정렬', 'Sort by this column')} onClick={next}>{c.name}{arrow}</TextButton></th>
   }
   const row = (e: FeedbackItem) => {
     const k = keyOf(e)
@@ -206,13 +207,13 @@ function FeedbackTable({ list, above, open, setOpen, empty }: { list: FeedbackIt
     const text = feedbackSummary(e.status?.clean ?? e.text)
     const isOpen = open === k
     return [
-      <tr key={k} className={`fbp-row${isOpen ? ' on' : ''}${r.mine ? '' : ' fbp-row-quiet'}`} data-ui="피드백 줄" data-ui-item={`${e.date} ${e.time} ${e.target}`} data-fb-key={e.key} onClick={() => setOpen(isOpen ? null : k)}>
+      <tr key={k} className={`fbp-row${isOpen ? ' on' : ''}${r.mine ? '' : ' fbp-row-quiet'}`} data-ui="피드백 줄" data-ui-item={`${e.date} ${e.time} ${e.target}`} data-fb-key={e.key} onClick={() => { if (!window.getSelection()?.toString()) setOpen(isOpen ? null : k) /* 글을 끌어 고르는 동안에는 펼치지 않는다 */ }}>
         <td className="mono fbp-when">{feedbackWhen(e.date, e.time)}</td>
-        <td className="fbp-cell fbp-who">{whoOf(e)}</td>
+        <td className="fbp-cell fbp-who fbp-fold-narrow">{whoOf(e)}</td>
         <td className="fbp-cell-state"><StateCell row={r} /></td>
-        <td className="fbp-cell">{kindName(kindOf(e))}</td>
+        <td className="fbp-cell fbp-fold-narrow">{kindName(kindOf(e))}</td>
         <td className="fbp-cell-text" title={e.status?.understood ?? text}>{text}{e.merged && <span className="muted"> +{e.merged.length}</span>}</td>
-        <td className="fbp-cell">{e.target && <Spot e={e} />}</td>
+        <td className="fbp-cell fbp-fold-mid">{e.target && <Spot e={e} />}</td>
         <td className="fbp-cell-open"><IconButton type="button" sm className="fbp-open" aria-expanded={isOpen} aria-label={`${isOpen ? t('접기', 'Collapse') : t('펼치기', 'Expand')}: ${e.date} ${e.time} ${text.slice(0, 40)}`} onClick={(ev) => { ev.stopPropagation(); setOpen(isOpen ? null : k) }}>{Icon.forward}</IconButton></td>
       </tr>,
       isOpen && <tr key={`${k}-open`} className="fbp-row-open"><td colSpan={7}><FeedbackEntry e={e} row={r} onFold={() => setOpen(null)} /></td></tr>,
@@ -220,7 +221,7 @@ function FeedbackTable({ list, above, open, setOpen, empty }: { list: FeedbackIt
   }
   return (
     <div className="fbp-table-box">{above}<table className="fbp-table" data-ui="피드백 표">
-      <colgroup><col className="c-when" /><col className="c-who" /><col className="c-state" /><col className="c-kind" /><col /><col className="c-spot" /><col className="c-open" /></colgroup>
+      <colgroup><col className="c-when" /><col className="c-who fbp-fold-narrow" /><col className="c-state" /><col className="c-kind fbp-fold-narrow" /><col /><col className="c-spot fbp-fold-mid" /><col className="c-open" /></colgroup>
       <thead><tr>{COLS.map(head)}<th><span className="sr-only">{t('자세히', 'Details')}</span></th></tr></thead>
       <tbody>
         {/* 한 겹으로 펴서 열쇠로 맞춘다: 차례가 바뀌어 줄이 옮겨 가도 펼친 보고서(보던 판 · 고치던 글)가 새로 그려지지 않게 */}

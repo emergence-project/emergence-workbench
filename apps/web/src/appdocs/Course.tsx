@@ -22,7 +22,7 @@ import { askRoute } from './turns'
 import { PublicNote, useSend, type Compare } from './write'
 
 /**
- * 승인한 명세가 구현까지 가는 동안의 것 (명세 133 PR 7, C16 · C50): 답할 「정할 것」, 「진행」, 「에이전트가 정한 것」. 「내가 읽을 것」 위에 선다.
+ * 승인한 명세가 구현까지 가는 동안의 것 (명세 133 PR 7, C16 · C50): 답할 「정할 것」, 「진행」, 「에이전트가 정한 것」. 「승인할 내용」 위에 선다.
  * 줄은 모두 서버가 PR과 글에서 읽은 것이다 (core spec-progress.mjs). 합친 수는 이 화면에만 보인다.
  */
 export interface CourseFile { text: string | null; hash: string | null }

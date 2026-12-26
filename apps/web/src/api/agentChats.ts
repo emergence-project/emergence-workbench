@@ -3,7 +3,7 @@ import { enc, json, req, send } from './http'
 import type { ConfirmAnswerBody } from '@rw/core/contract/agentConfirm'
 
 // 타입은 서버와 같은 계약에서 (packages/core/src/contract/agentChats.ts)
-import type { AcpAgentAddBody, AcpAgentFound, AcpCheck, AgentKind, AskAnswer, Chat, ChatEffort, ChatModel, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText, MainEnsured } from '@rw/core/contract/agentChats'
+import type { AcpAgentAddBody, AcpAgentFound, AcpCheck, AgentKind, AskAnswer, Chat, ChatEffort, ChatModel, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatFileHave, ChatFileUp, ChatFound, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOlder, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText, MainEnsured } from '@rw/core/contract/agentChats'
 export type { AgentKind, Reviewer, CentralKid, ChatJob, ContextBreakdown, ContextKey, ContextPart, ContextEntry, RoomMember, RoomPerm, RoomRules, RoomState, CentralMemo, CentralState, AskAnswer, Attach, AttachKind, Chat, ChatEffort, ChatItem, ChatMessageBody, ChatMode, ChatModel, ChatRow, ChatScope, ChatSettings, ChatState, ChatWrite, ImageIn, ModelChoice, NewChatBody, Todo, WorkState } from '@rw/core/contract/agentChats'
 import type { ChatBoard } from '@rw/core/contract/agentBoard'
 export type { BoardKid, ChatBoard } from '@rw/core/contract/agentBoard'
@@ -20,6 +20,9 @@ export const DEBATE_RID = '_debate'
 
 const base = '/api/agent-chats'
 const one = (r: Response) => json<ChatOne>(r).then((x) => x.chat)
+/** 파일을 올릴 곳: 이어 쓰는 대화의 id, 또는 새 대화를 이 컴퓨터에서 여는가 */
+export interface UploadTo { chat?: string; here?: boolean }
+const toOf = (to: UploadTo) => `${to.chat ? `&chat=${enc(to.chat)}` : ''}${to.here ? '&here=1' : ''}`
 /** 시안 파일 하나의 주소 (그림 · 새 창) */
 export const mockupUrl = (dir: string, file: string) => `/api/agent-mockups/${enc(dir)}/${enc(file)}`
 
@@ -29,6 +32,10 @@ export const agentChatsApi = {
   /** rid가 없으면 모든 프로젝트의 대화. also면 그 프로젝트를 함께 보는 대화(scope.also)도 (에이전트 칸, 명세 59) */
   list: (rid?: string, also = false) => req(`${base}${rid ? `?rid=${enc(rid)}${also ? '&also=1' : ''}` : ''}`).then((r) => json<ChatList>(r)),
   get: (id: string) => req(`${base}/${enc(id)}`).then(one),
+  /** 긴 대화에서 잘린 앞줄 */
+  older: (id: string) => req(`${base}/${enc(id)}/older`).then((r) => json<ChatOlder>(r)).then((x) => x.items),
+  /** 글에 그 말이 든 대화와 그 줄 (보관함까지) */
+  find: (q: string, signal?: AbortSignal) => req(`${base}/find?q=${enc(q)}`, { signal }).then((r) => json<ChatFound>(r)).then((x) => x.hits),
   /** 고를 수 있는 모델 (맥의 Claude Code가 아는 것, 못 물으면 빈 목록) */
   extras: (rid?: string) => req(`${base}/extras${rid ? `?rid=${encodeURIComponent(rid)}` : ''}`).then((r) => json<ChatExtras>(r)),
   /** 그 에이전트가 고를 수 있게 하는 모델 (agent가 없으면 Claude) */
@@ -36,6 +43,10 @@ export const agentChatsApi = {
   /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini): 깔렸는지 · 로그인 · 깔 명령 */
   agents: () => req(`${base}/agents`).then((r) => json<ChatAgents>(r)).then((x) => x.agents),
   create: (body: NewChatBody) => req(base, send('POST', body)).then(one),
+  /** 입력란에 붙인 파일 하나를 대화가 도는 컴퓨터로 올린다 (12/26, chatFiles.ts) */
+  upload: (file: File, to: UploadTo) => req(`${base}/files?name=${enc(file.name)}${toOf(to)}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: file }).then((r) => json<ChatFileUp>(r)),
+  /** 전에 올린 파일(ref)이 지금 받을 컴퓨터에 있어 다시 쓸 수 있는가 */
+  uploaded: (ref: string, to: UploadTo) => req(`${base}/files?ref=${enc(ref)}${toOf(to)}`).then((r) => json<ChatFileHave>(r)).then((x) => x.have),
   /** 맡길 에이전트 (12/14): 사람이 더하고 지우고 연결을 확인한다. found = 이 컴퓨터에서 찾은 알려진 ACP CLI */
   acpFound: () => req('/api/acp-agents/found').then((r) => json<AcpAgentFound>(r)).then((x) => x.found),
   acpAdd: (body: AcpAgentAddBody) => req('/api/acp-agents', send('POST', body)).then((r) => json<{ ok: true }>(r)),

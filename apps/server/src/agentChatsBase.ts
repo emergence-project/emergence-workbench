@@ -12,12 +12,13 @@ import { agentAsks, feedbackRests, hasPath, kindVia } from '@rw/core'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { otherRunnerOf } from './agentOthers.js'
-import { FRESH_MS } from './appMemory.js'
+import { FRESH_MS, type Room } from './appMemory.js'
 import { DEFAULT_ACCOUNT, type AccountRole } from '@rw/core/contract/claudeAccounts'
 import { accountOf, roleOf, syncAccount } from './claudeAccounts.js'
 import type { AgentRunner } from './agentRun.js'
 import { clip } from './agentPolicy.js'
 import { promptFor, turnOf } from './agentPrompts.js'
+import { appendOlder, olderFile } from './agentChatOlder.js'
 import { unpack } from './agentTidy.js'
 import { lastTouched } from './feedbackClaims.js'
 import { feedbackCloudTimezone } from './feedbackCloud.js'
@@ -31,6 +32,7 @@ import { relayPrompt } from './agentRelay.js'
 import { openCards, keptPlan, expirePermissionCards, heavyRestored, type AskItem } from './agentChatCards.js'
 import { askedRow, chatId, DRAFT_MS, IDLE_MS, LIVE, MAX_ITEMS, MAX_TEXT, now, RESTART_RESUMES, SAVE_RETRY_MS, TASKS_MS, type AgentChatsDeps, type Answer, type Session, type Stored } from './agentChatsStored.js'
 import { readJsonKeepingCorrupt, writeAtomic } from './fsutil.js'
+import type { Cleared, MergeRisk } from './highRisk.js'
 export { openCards, keptPlan }
 export * from './agentChatsStored.js'
 export { lastTouched }
@@ -138,6 +140,9 @@ export abstract class AgentChatsBase {
   protected claudeModels?: ModelChoice[]
   protected effortsFor = (model: string) => (this.claudeModels ? this.claudeModels.find((x) => x.value === model)?.efforts ?? (this.claudeModels.some((x) => x.value === model) ? [] : undefined) : undefined)
 
+  /** 고위험 PR을 카드 없이 합쳐도 되나. 검토를 하는 쪽(agentCentralReview.ts)이 답한다. 모르면 undefined: 묻는다 */
+  protected specMerge(_c: Stored, _risk: MergeRisk): Promise<Cleared | undefined> { return Promise.resolve(undefined) }
+
   /** 그 대화의 실행기 */
   protected runnerFor(c: Stored): AgentRunner { return this.otherRunner(c.agent) ?? this.deps.runner }
 
@@ -216,8 +221,16 @@ export abstract class AgentChatsBase {
       // 답 없는 피드백 · 프로젝트 제안 카드는 잘라 내지 않는다 (12/1 검토: 사용자가 답하기 전에 카드가 사라졌다). 카드는 대화마다 몇 개뿐이다(agentFeedbackCard.ts OPEN_CARDS_MAX)
       const cut = c.items.splice(0, c.items.length - MAX_ITEMS)
       const kept = cut.filter((it) => (it.kind === 'feedback' || it.kind === 'project' || it.kind === 'send' || it.kind === 'turns' || it.kind === 'confirm' || it.kind === 'info' || it.kind === 'topic' || it.kind === 'env' || it.kind === 'account' || it.kind === 'guide') && !it.answer || it.kind === 'confirm' && !it.told && (it.answer === 'confirm' || it.answer === 'pr')) // 확정하는 중이거나 결과를 아직 전하지 않은 카드도
-      if (kept.length) c.items.unshift(...kept)
-      if (cut.length > kept.length) c.trimmed = (c.trimmed ?? 0) + cut.length - kept.length
+      const gone = cut.filter((it) => !kept.includes(it)), n = c.trimmed ?? 0
+      // 잘린 줄은 옆 파일에 덧붙인다 (12/26, agentChatOlder.ts). 덧붙이지 못하면 자르지 않는다: 줄을 잃지 않고, 다음에 쓸 때 다시 한다
+      let saved = true
+      if (gone.length) try { appendOlder(olderFile(this.deps.dir, c.id), gone, n) } catch (e) {
+        saved = false
+        if (!this.olderFailed.has(c.id)) console.warn(`[chat] ${c.id}: could not save the older lines, will retry: ${e instanceof Error ? e.message : String(e)}`)
+        this.olderFailed.add(c.id)
+      }
+      c.items.unshift(...(saved ? kept : cut))
+      if (saved && gone.length) { c.olderFrom ??= n; c.trimmed = n + gone.length; this.olderFailed.delete(c.id) }
     }
     const file = this.fileOf(c.id), text = JSON.stringify({ ...c, draft: undefined, unsaved: undefined }, null, 1)
     try { writeAtomic(file, text) } catch (e) {
@@ -230,6 +243,9 @@ export abstract class AgentChatsBase {
     }
     delete c.unsaved
   }
+
+  /** 잘린 앞줄을 저장하지 못한 대화 (알림을 한 번만 남긴다) */
+  private readonly olderFailed = new Set<string>()
 
   /** 저장하지 못한 대화를 다시 쓴다. 다 저장될 때까지 SAVE_RETRY_MS마다 */
   private saveTimer?: NodeJS.Timeout
@@ -349,21 +365,31 @@ export abstract class AgentChatsBase {
     return [...this.chats.values()].filter((c) => (c.state === 'running' || c.state === 'waiting') && !this.unlimited(c) && !feedbackRests(c))
   }
 
-  /** 차례를 시작한 때 (막 시작한 대화는 메모리를 덜 쓴 것으로 보고 appMemory.ts의 PER_CHAT_GB를 미리 뺀다) */
+  /** 차례를 시작한 때 (막 시작한 대화는 아직 덜 쓴 것으로 보고 appMemory.ts의 PER_CHAT_GB · CHAT_CPUS를 미리 뺀다) */
   protected readonly startedAt = new Map<string, number>()
 
   /** 다시 시작 기다림에 줄 세우나 (12/1 「중앙 대화가 막힌다」): 중앙 · 급한 대화와 사용자가 입력란에서 보낸 말(typed)은 기다리는 동안에도 바로 시작한다.
    * 그 차례도 다시 시작이 기다리지만 기다림은 처음부터 20분까지다(restartHold.ts). 다시 시작을 건 뒤(closing)에는 모두 줄 선다 (곧 끊길 차례) */
   protected holdsBack(c: Stored, typed = false): boolean { const h = this.deps.holding?.(); return !!h && (h === 'closing' || !(typed || this.unlimited(c))) }
 
-  /** 하나 더 시작해도 되는가: 상한(limit) 안에서 남은 메모리(room). hold = 다시 시작을 기다리는 동안에는 아니다 */
-  protected canStart(hold = true): boolean {
-    if (hold && this.deps.holding?.()) return false
+  /** 지금 일하는 수와 그 가운데 막 시작한 수 (여유를 볼 때, appMemory.ts chatRoom) */
+  loadNow(): { live: number; fresh: number } {
     const live = this.counted()
-    return live.length < this.deps.limit && (!this.deps.room || this.deps.room(live.length, live.filter((c) => Date.now() - (this.startedAt.get(c.id) ?? 0) < FRESH_MS).length))
+    return { live: live.length, fresh: live.filter((c) => Date.now() - (this.startedAt.get(c.id) ?? 0) < FRESH_MS).length }
   }
 
-  /** 줄 선 대화를 자리가 나는 만큼 시작한다 (메모리가 풀리면 routes/agentChats.ts가 몇 초마다 부른다). 시작한 수 */
+  /** 하나 더 시작할 자리가 있나, 없으면 그 까닭 */
+  protected roomNow(): Room {
+    const { live, fresh } = this.loadNow()
+    return this.deps.room ? this.deps.room(live, fresh) : live < this.deps.limit ? { ok: true } : { ok: false, why: 'limit' }
+  }
+
+  /** 하나 더 시작해도 되는가. hold = 다시 시작을 기다리는 동안에는 아니다 */
+  protected canStart(hold = true): boolean {
+    return !(hold && this.deps.holding?.()) && this.roomNow().ok
+  }
+
+  /** 줄 선 대화를 자리가 나는 만큼 시작한다 (여유가 돌아오면 routes/agentChats.ts가 몇 초마다 부른다). 시작한 수 */
   drain(): number {
     let n = 0, h = this.deps.holding?.()
     // 다시 시작을 걸어 줄 선 중앙 · 급한 대화는 자리와 상관없이, 기다리는 중에 사용자가 입력란에서 보낸 차례는 자리가 나는 만큼 시작한다
@@ -531,6 +557,6 @@ export const wireOf = (c: Stored): Chat => {
   const jobs = jobsWire(c.jobs, c.items, !!c.live), checks = checksOf(c)
   // 저장하지 못하는 동안에만 보이는 줄: 대화 글에 넣지 않아 끊긴 명령 찾기 · 마지막 오류 읽기를 흐리지 않고, 저장되면 사라진다
   const unsaved: ChatItem[] = c.unsaved ? [{ kind: 'error', at: c.unsaved.at, text: t(`이 대화를 디스크에 저장하지 못했습니다. 대화는 이어지고, 앱이 저장을 다시 시도합니다. 저장되기 전에 앱이 꺼지면 그 뒤의 내용을 잃습니다 (${c.unsaved.why})`, `Could not save this conversation to disk. It goes on, and the app keeps trying to save it. If the app closes before that, what came after is lost (${c.unsaved.why})`) }] : []
-  return { ...rowOf(c), items: [...c.items.map((i) => wireItem(i, c.askMeta)), ...unsaved], always: [...(c.alwaysKeys ?? []).map((a) => a.label), ...ownLabels(c).map((x) => x.label)], todos: c.todos.map((x) => ({ ...x })), ...(c.trimmed && { trimmed: c.trimmed }), ...(jobs && { jobs }), ...(checks && { checks }) }
+  return { ...rowOf(c), items: [...c.items.map((i) => wireItem(i, c.askMeta)), ...unsaved], always: [...(c.alwaysKeys ?? []).map((a) => a.label), ...ownLabels(c).map((x) => x.label)], todos: c.todos.map((x) => ({ ...x })), ...(c.trimmed && { trimmed: c.trimmed }), ...(c.trimmed && c.olderFrom !== undefined && c.trimmed > c.olderFrom && { older: c.trimmed - c.olderFrom }), ...(jobs && { jobs }), ...(checks && { checks }) }
 }
 

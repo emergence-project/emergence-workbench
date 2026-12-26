@@ -32,6 +32,9 @@ export const CHAT_WRITE = ['read', 'notes'] as const
 // 'all' = 모든 프로젝트를 읽고, 다른 프로젝트 · 개념노트를 고칠 때는 한 번씩 묻는다 (10/31). 이제 중앙 대화와 옛 대화만 쓴다:
 // 새 대화는 project에 고른 프로젝트(also)를 더한다 (11/19 사용자 결정 "고른 프로젝트만 고치고 나머지는 읽기만"). topic · note는 옛 대화용
 export const CHAT_SCOPES = ['project', 'all', 'topic', 'note', 'app'] as const
+/** 새 차례를 시작하지 않고 줄 세운 까닭 (서버 appMemory.ts): memory · cpu = 이 컴퓨터의 여유가 모자람, limit = 사용자가 고른 동시 실행 수, cap = 이 컴퓨터의 안전 상한 */
+export const QUEUE_WHYS = ['memory', 'cpu', 'limit', 'cap'] as const
+export type QueueWhy = (typeof QUEUE_WHYS)[number]
 /** 앱 고치기 대화의 rid (연구 프로젝트 id와 겹치지 않는다) */
 export const APP_RID = '_app'
 /** Claude 대화가 처음 쓰는 모델 (11/20 사용자 "기본 모델을 두기보다 대화에서 설정하고 변경하게"). 「기본 모델」은 계정마다 달라 크레딧이 드는 모델로 풀린 적이 있다 */
@@ -82,8 +85,8 @@ export const CustomAgentId = z.templateLiteral(['x-', z.string().regex(CUSTOM_AG
 export const AgentId = z.union([z.enum(AGENT_KINDS), CustomAgentId])
 /** 생각 깊이 (xhigh · max는 그것을 받는 모델만) */
 export const CHAT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
-/** 지시에 붙이는 것: 노트 · 주제 · 파일 · 고른 글 · 문헌 · 기록 · 커넥터 · 화면 요소 (ref는 화면 주소, text는 부위 이름과 글자) · 터미널 출력 · 지금 화면 (ref는 화면 주소, text는 화면 한 줄) */
-export const ATTACH_KINDS = ['note', 'topic', 'file', 'selection', 'paper', 'record', 'connector', 'element', 'terminal', 'screen'] as const
+/** 지시에 붙이는 것: 노트 · 주제 · 파일 · 고른 글 · 문헌 · 기록 · 커넥터 · 화면 요소 (ref는 화면 주소, text는 부위 이름과 글자) · 터미널 출력 · 지금 화면 (ref는 화면 주소, text는 화면 한 줄) · 올린 파일 (ref는 서버 chatUploads.ts가 정하고, text는 종류와 크기) */
+export const ATTACH_KINDS = ['note', 'topic', 'file', 'selection', 'paper', 'record', 'connector', 'element', 'terminal', 'screen', 'upload'] as const
 export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] as const
 export const TODO_STATES = ['pending', 'in_progress', 'completed'] as const
 
@@ -413,6 +416,8 @@ export const ChatRow = z.object({
   draft: z.string().optional(),
   /** 줄 선(queued) 대화의 차례: 1 = 다음에 시작 (대화 목록 「대기」 묶음, 11/20 시안 1절) */
   queue: z.number().int().positive().optional(),
+  /** 줄 선 까닭 (12/26). 다시 시작을 기다리는 것이면 없다 */
+  queueWhy: z.enum(QUEUE_WHYS).optional(),
   /** 다른 컴퓨터에서 돌린 대화면 그 컴퓨터 이름 (개인 저장소로 받아 읽기만, 「이 맥에서 이어 하기」로 이 컴퓨터의 새 대화가 된다, 11/20) */
   machine: z.string().optional(),
   /** 서버(설정 › 기기 관리)가 있는 컴퓨터에서, 서버가 아니라 이 컴퓨터에서 도는 대화 (목록의 「이 맥」 태그, 11/20) */
@@ -424,7 +429,7 @@ export const ChatRow = z.object({
 }).strict()
 
 /** always = 이 대화에서 늘 허락한 것(보일 이름), todos = 마지막 할 일 목록 */
-/** trimmed = 오래되어 지운 앞 줄 수 (대화는 마지막 400줄만 둔다) */
+/** trimmed = 오래되어 잘린 앞 줄 수 (대화는 마지막 400줄만 둔다). older = 그 가운데 저장해 두어 펼쳐 볼 수 있는 줄 수 (12/26부터 잘린 것, GET /agent-chats/:id/older) */
 /**
  * 대화의 백그라운드 일 하나 (11/30 피드백 「백그라운드 작업이 무엇인지 보이게」, 안 A): 하위 에이전트(Agent 도구) · 뒤에서 도는 명령 · 모니터.
  * 서버가 Claude Agent SDK의 task_started · task_updated · task_progress · task_notification · background_tasks_changed에서 만든다 (apps/server/src/agentJobs.ts).
@@ -446,7 +451,7 @@ export const ChatJob = z.object({
 }).strict()
 
 /** jobs = 백그라운드 일 (오른쪽 사이드바 작업 현황 「백그라운드 n」, 시작한 차례대로) */
-export const Chat = ChatRow.extend({ items: z.array(ChatItem), always: z.array(z.string()), todos: z.array(Todo), trimmed: z.number().optional(), jobs: z.array(ChatJob).optional(), checks: ChatChecks.optional() }).strict()
+export const Chat = ChatRow.extend({ items: z.array(ChatItem), always: z.array(z.string()), todos: z.array(Todo), trimmed: z.number().optional(), older: z.number().optional(), jobs: z.array(ChatJob).optional(), checks: ChatChecks.optional() }).strict()
 
 /** GET /agent-chats?rid= */
 /** app = 이 맥에서 앱 고치기 대화를 열 수 있는지 (앱 저장소가 있을 때) */
@@ -491,6 +496,12 @@ export const ChatExtras = z.object({
 }).strict()
 /** GET /agent-chats/:id · POST 들의 응답 */
 export const ChatOne = z.object({ chat: Chat }).strict()
+/** GET /agent-chats/find?q=: 글에 그 말이 든 대화와 그 줄 (text = 찾은 말의 앞뒤 한 줄). 화면만 부른다 */
+export const ChatFindQuery = z.object({ q: z.string().trim().min(1).max(200) })
+export const ChatHit = z.object({ id: z.string(), text: z.string() }).strict()
+export const ChatFound = z.object({ hits: z.array(ChatHit) }).strict()
+/** GET /agent-chats/:id/older: 긴 대화에서 잘려 따로 저장한 앞줄. 화면만 부른다 */
+export const ChatOlder = z.object({ items: z.array(ChatItem) }).strict()
 /** GET /agent-work: 도는 대화와 잡은 파일 (화면 · MCP · STATUS가 같은 것을 본다) */
 /** DELETE /agent-chats/:id */
 export const ChatDeleted = z.object({ ok: z.literal(true) }).strict()
@@ -514,6 +525,9 @@ export type ChatJob = z.infer<typeof ChatJob>
 export type ChatList = z.infer<typeof ChatList>
 export type OtherApp = z.infer<typeof OtherApp>
 export type ChatOne = z.infer<typeof ChatOne>
+export type ChatHit = z.infer<typeof ChatHit>
+export type ChatFound = z.infer<typeof ChatFound>
+export type ChatOlder = z.infer<typeof ChatOlder>
 export type ChatDeleted = z.infer<typeof ChatDeleted>
 export type WorkState = z.infer<typeof WorkState>
 export type DebateSeat = z.infer<typeof DebateSeat>

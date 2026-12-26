@@ -16,6 +16,7 @@ summary:
 code:
   - apps/web/src/Comments.tsx
   - apps/web/src/PickBox.tsx
+  - apps/web/src/PagePick.tsx
   - apps/web/src/pickChat.ts
   - apps/web/src/pickedRange.ts
   - apps/web/src/pdfLayers.tsx
@@ -29,15 +30,17 @@ code:
 - 사용자가 글을 골라 여는 고른 글 메뉴는 노트, 편집기, PDF에서 같습니다.
   - 하이라이트 네 색은 고른 글을 칠합니다.
   - 「대화에 첨부」와 「기록」은 고른 글 아래에 같은 모양의 칸을 엽니다(12/26). 칸은 적는 만큼 커지고, 화면 높이의 절반을 넘으면 안에서 스크롤합니다.
-  - 「대화에 첨부」 칸에서 클립을 누르면 고른 글과 적은 말이 한 덩어리로 대화의 입력란에 붙습니다. 보내지는 않습니다. 받을 대화는 지금 열린 대화이고, 없으면 새 대화입니다. 칸 아래의 알약에서 이 프로젝트의 다른 대화로 바꿉니다.
+  - 「대화에 첨부」 칸에서 클립을 누르면 고른 글과 적은 말이 한 덩어리로 대화의 입력란에 붙습니다. 보내지는 않습니다. 받을 대화는 지금 열린 대화이고, 없으면 새 대화입니다. 칸 아래의 알약에서 이 프로젝트의 다른 대화로 바꿉니다. 프로젝트에서 연 개념노트의 글도 옆에 있는 그 프로젝트의 대화에 붙습니다.
   - 「기록」 칸에서는 할 일, 메모, 질문 가운데 하나로 남깁니다. `@codex`처럼 에이전트를 부르면 알약이 되고 종류가 질문이 됩니다. 남겨도 오른쪽에 열린 것은 바뀌지 않고, 「기록에 남김 · 보기」만 잠깐 보입니다.
-- 프로젝트의 대화에서 글을 골라도 「대화에 첨부」와 「기록」이 뜹니다. 「기록」은 고른 글과 적은 말을 그 대화의 링크와 함께 이 프로젝트의 기록에 남깁니다. 색은 없습니다. 라이브러리 · 중앙 · 앱 고치기 · 토론의 대화와 작업물의 글에는 「대화에 첨부」만 뜹니다.
+- 프로젝트의 대화에서 글을 골라도 「대화에 첨부」와 「기록」이 뜹니다. 「기록」은 고른 글과 적은 말을 그 대화의 링크와 함께 이 프로젝트의 기록에 남깁니다. 색은 없습니다.
+- 작업물의 글과 라이브러리 · 중앙 · 앱 고치기 · 토론의 대화에서 글을 고르면 같은 칸의 「대화에 첨부」가 뜹니다. 「기록」은 없습니다.
+  - 피드백, 소개, 앱 문서 같은 나머지 화면의 글도 같습니다(12/26). 프로젝트 밖의 화면에서는 오른쪽 사이드바에 열린 대화가 받고, 없으면 중앙 대화가 받습니다. 알약에서 다른 최근 대화로 바꿉니다. 앱 문서의 글 한 장을 연 화면에서는 앱 고치기 대화가 받습니다. 에이전트는 어느 화면의 글인지도 함께 받습니다. 입력칸, 단추, 터미널의 글에는 뜨지 않습니다.
 - 사용자는 하이라이트의 색을 바꾸고, 코멘트를 달고, 지웁니다.
 - 에이전트 대화가 질문에 답합니다. 대화는 질문한 파일을 읽습니다. 앱은 대화의 마지막 글을 기록에 답으로 적습니다. 사용자가 AI의 API 키를 설정했으면 그 AI가 한 번 답합니다.
 - 앱은 `@`로 에이전트를 부른 질문을 바로 보냅니다. 설정 › 에이전트 › 권한과 자동화 범위 › 질문 처리는 앱이 다른 질문을 보내는 때를 정합니다. 값은 「직접 부탁」, 「바로」, 「하루 한 번」입니다. 사용자는 기록 카드의 「에이전트에게 보내기」로 질문을 직접 보낼 수 있습니다. 앱 밖에서 일하는 에이전트도 답이 없는 질문에 답할 수 있습니다.
 - 앱은 프로젝트 PDF의 기록을 `workbench/comments/<대상>.md`에 저장합니다. 사용자가 카드의 쪽 번호를 누르면 앱이 PDF의 그 자리로 갑니다.
 - 에이전트 대화는 사용자가 보는 화면을 압니다. 앱은 사용자가 말을 보낼 때마다 화면 이름, 프로젝트, 노트나 파일을 대화에 함께 보냅니다. 화면이 앞과 같으면 대화는 그 줄을 읽지 않습니다. 사용자가 여러 기기를 쓰면 앱은 마지막으로 보낸 기기의 화면을 보냅니다.
-- 사용자는 대화 입력란에 지금 화면과 마지막으로 고른 글을 칩으로 붙입니다.
+- 사용자는 대화 입력란의 ＋ 메뉴에서 지금 화면을 붙입니다.
 - PDF 도구 줄 가운데의 알약 막대에는 「댓글」, 확대/축소, 「하이라이트」, 「기록」이 있습니다(12/22). 「댓글」을 켜고 글을 고르거나 빈 곳을 끌면 그 옆에 입력 칸이 열립니다.
   - 「보내기」는 쪽 번호와 고른 곳을 오른쪽 사이드바에 열린 대화로 보냅니다. 열린 대화가 없으면 새 대화를 만듭니다. 「모으기」로 붙여 둔 댓글은 다음 「보내기」에 한 번에 갑니다.
   - 댓글은 대화에만 가고 기록에 남지 않습니다. 남길 말은 「기록」으로 쓰고, 답도 논문에 남기려면 그 칸에서 「질문」을 고릅니다.
@@ -69,6 +72,7 @@ code:
   - 출처: #460
 - **고른 글 메뉴에 「질문」을 넣고, 어느 화면에서 고른 글이든 입력란에 붙인다.** (2026-11-19)
   - 출처: #469
+  - 바꾼 것: 12/26에 ＋ 메뉴의 「고른 글 추가」를 빼고, 어느 화면에서든 고른 글 옆의 「대화에 첨부」로 붙인다(피드백 12/26 19:35).
 - **메모에서 `@`로 에이전트를 부르면 그 메모는 질문이 된다.** (2026-11-21)
   - 출처: #629
 - **PDF에서도 앱의 다른 보는 곳과 같은 막대로 댓글을 보낸다. 댓글은 대화로만 가고 기록에 남기지 않는다(사용자 승인, 명세 122).** (2026-12-22)
@@ -89,15 +93,17 @@ code:
 - The selection menu that opens when the user selects text is the same in notes, the editor and PDFs.
   - The four highlight colors color the selected text.
   - "Attach to chat" and "Record" open a box of the same shape below the selected text (12/26). The box grows with the text, and scrolls inside after half the height of the screen.
-  - In the "Attach to chat" box, the clip attaches the selected text and the user's words to the input of a conversation as one piece. Nothing is sent. The conversation is the one that is open, or a new one if none is open. The pill at the bottom of the box changes it to another conversation of this project.
+  - In the "Attach to chat" box, the clip attaches the selected text and the user's words to the input of a conversation as one piece. Nothing is sent. The conversation is the one that is open, or a new one if none is open. The pill at the bottom of the box changes it to another conversation of this project. Text from a concept note opened in a project also goes to that project's conversation beside it.
   - In the "Record" box, the user leaves a to-do, a memo or a question. Calling an agent, such as `@codex`, turns into a pill and makes the record a question. What is open on the right does not change, and only "Saved to records · View" shows for a moment.
-- Selecting text in a project's conversation also offers "Attach to chat" and "Record". "Record" keeps the selected text and the user's words in the records of the project, with a link to the conversation. It has no color. Conversations of the library, Central, app fixing and debates, and text in outputs, offer only "Attach to chat".
+- Selecting text in a project's conversation also offers "Attach to chat" and "Record". "Record" keeps the selected text and the user's words in the records of the project, with a link to the conversation. It has no color.
+- Selecting text in an output, or in a conversation of the library, Central, app fixing or a debate, offers "Attach to chat" with the same box. "Record" is not there.
+  - Text on the other screens, such as Feedback, About and App docs, works the same way (12/26). On a screen outside a project, the conversation open in the right sidebar gets it, or the Central conversation if none is open. The pill changes it to another recent conversation. On a page that shows one app document, an app fix conversation gets it. The agent also gets the name of the screen that the text is from. The button does not appear for text in an input, a button or the terminal.
 - The user can change the color of a highlight, add a comment to it, and delete it.
 - An agent conversation answers the question. The conversation reads the file that the question is about. The app writes the last message of the conversation in the record as the answer. If the user sets an API key for an AI, that AI answers once.
 - The app immediately sends a question that calls an agent with `@`. Settings › Agents › Permissions and automation › Questions sets when the app sends other questions: when the user asks, right away, or once a day. The user can also send a question with "Send to agent" on the record card. Agents that work outside the app can also answer questions that have no answer.
 - The app saves the records of a project PDF in `workbench/comments/<target>.md`. Click the page number on a card to go to that place in the PDF.
 - An agent conversation knows the screen that the user sees. When the user sends a message, the app also sends the screen name, the project, and the note or file. If the screen did not change, the conversation does not read that line. If the user uses more than one device, the app sends the screen of the device that sent the last message.
-- The user attaches the current screen and the text that they last selected to the conversation input as chips.
+- The user attaches the current screen from the ＋ menu of the conversation input.
 - The pill bar in the middle of the PDF row holds "Ask", zoom, "Highlight" and "Record" (12/22). Turn on "Ask", then select text or drag over an empty spot, and an input opens beside it.
   - "Send" sends the page number and the picked place to the conversation that is open in the right sidebar. If none is open, the app starts a new one. What "Collect" keeps goes together with the next "Send".
   - What the user asks this way goes only to the conversation and is not kept as a record. Use "Record" for words to keep, and select "Question" in that box when the answer should stay with the paper.

@@ -101,8 +101,8 @@ describe('router', () => {
     expect(parseRoute('#/r/alpha/tree')).toEqual({ page: 'map', rid: 'alpha' })
     expect(parseRoute('#/latex')).toEqual({ page: 'settings', part: 'latex' })
     expect(parseRoute('#/repos')).toEqual({ page: 'settings', part: 'repos' })
-    // 설정 › 에이전트는 하위 쪽 넷 (12/1): 하위가 없는 옛 주소 · 모르는 하위는 계정으로
-    expect(parseRoute('#/settings/agents')).toEqual({ page: 'settings', part: 'agents', sub: 'accounts' })
+    // 설정 › 에이전트의 하위 쪽 (12/1): 모르는 하위는 계정으로. 하위가 없는 주소는 맥에서는 계정을, 폰에서는 하위 목록을 연다 (12/26)
+    expect(parseRoute('#/settings/agents')).toEqual({ page: 'settings', part: 'agents' })
     expect(parseRoute('#/settings/rules')).toEqual({ page: 'settings', part: 'agents', sub: 'rules' })
     expect(parseRoute('#/settings/agents/nope')).toEqual({ page: 'settings', part: 'agents', sub: 'accounts' })
     // 환경의 목록과 환경 하나 (명세 138). 모르는 이름은 목록으로
@@ -314,4 +314,12 @@ it('첫 화면을 그리는 사이에 바뀐 주소도 듣기 시작할 때 따�
     followRoute('', onRoute)()
     expect(onRoute).toHaveBeenCalledExactlyOnceWith({ page: 'feedback' })
   } finally { vi.unstubAllGlobals() }
+})
+
+it('폰 프로젝트의 네 칸은 저마다 주소가 있다 (12/26: 대화 칸을 더함)', () => {
+  for (const view of ['records', 'tasks', 'chats'] as const) {
+    expect(parseRoute(`#/projects/p/${view}`)).toEqual({ page: 'projects', project: 'p', view })
+    expect(href({ page: 'projects', project: 'p', view })).toBe(`#/projects/p/${view}`)
+  }
+  expect(parseRoute('#/projects/p')).toEqual({ page: 'projects', project: 'p' })
 })

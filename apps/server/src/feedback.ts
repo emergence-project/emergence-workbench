@@ -11,7 +11,7 @@ import { readMockups, readReplies, readRevisions } from './feedbackMockups.js'
 import { appWithStateError, carrySpec, freshAppMarks, hasSpec, newVersionAt, readReportEdit, readSpec, specToWrite, type SpecIn } from './feedbackSpec.js'
 import { unconfirmedAnswerError } from './feedbackGate.js'
 import { agentTurns, asksUser, stamp as coreStamp, withCentralAsk } from '@rw/core'
-import { FEEDBACK_KINDS, FEEDBACK_STATES, FEEDBACK_VERDICTS, type FeedbackComment, type FeedbackEntry, type FeedbackItem as FeedbackListItem, type FeedbackKind, type FeedbackMiss, type FeedbackPickableKind, type FeedbackReview, type FeedbackState, type FeedbackStatus, type FeedbackVerdict, type FeedbackVerdictEntry } from '@rw/core/contract/feedback'
+import { FEEDBACK_KINDS, FEEDBACK_STATES, FEEDBACK_VERDICTS, FeedbackStatus as FeedbackStatusShape, type FeedbackComment, type FeedbackEntry, type FeedbackItem as FeedbackListItem, type FeedbackKind, type FeedbackMiss, type FeedbackPickableKind, type FeedbackReview, type FeedbackState, type FeedbackStatus, type FeedbackVerdict, type FeedbackVerdictEntry } from '@rw/core/contract/feedback'
 export { publishFeedback, unpublishedFeedback, changedEntries, PublishError, feedbackAccount, adoptLocalFeedback } from './feedbackPublish.js'
 
 /**
@@ -329,6 +329,13 @@ export const feedbackKey = (e: { date: string; time: string; target: string; sou
 /** 채팅 미리보기 댓글을 옮겨 적은 날짜 파일이 있는 하위 폴더 */
 export const PREVIEW_DIR = 'preview'
 
+/** 기다리는 PR(waits_pr)과 끝난 기다림(waited_pr, 명세 145). 꼴이 틀린 값은 없는 것으로 본다 */
+function readWait(st: { waits_pr?: unknown; waited_pr?: unknown }): Pick<FeedbackStatus, 'waits_pr' | 'waited_pr'> {
+  const n = FeedbackStatusShape.shape.waits_pr.safeParse(st.waits_pr)
+  const over = FeedbackStatusShape.shape.waited_pr.safeParse(st.waited_pr)
+  return { ...(n.success && n.data && { waits_pr: n.data }), ...(over.success && over.data && { waited_pr: over.data }) }
+}
+
 /** status.yaml을 읽지 못하면 그 이유. 읽히면 null (피드백 화면이 경고로 보여 준다 — 깨진 파일을 조용히 무시하지 않게) */
 export function feedbackStatusError(dir: string): string | null {
   const file = path.join(dir, STATUS_FILE)
@@ -344,7 +351,7 @@ export function readFeedbackStatus(dir: string): Map<string, FeedbackStatus> {
   try { raw = yamlFile(file).raw } catch { return out }
   if (!raw || typeof raw !== 'object') return out
   for (const [key, v] of Object.entries(raw as Record<string, unknown>)) {
-    const st = v as { state?: unknown; commit?: unknown; note?: unknown; theme?: unknown; clean?: unknown; understood?: unknown; cause?: unknown; merged_into?: unknown; area?: unknown; kind?: unknown; rework?: unknown; confirmed?: unknown; ask?: unknown; revised?: unknown; handled_at?: unknown; by?: unknown; version?: unknown; pictures?: unknown; mockups?: unknown; replies?: unknown } | null
+    const st = v as { state?: unknown; commit?: unknown; note?: unknown; theme?: unknown; clean?: unknown; understood?: unknown; cause?: unknown; merged_into?: unknown; area?: unknown; kind?: unknown; rework?: unknown; confirmed?: unknown; ask?: unknown; revised?: unknown; handled_at?: unknown; by?: unknown; version?: unknown; pictures?: unknown; mockups?: unknown; replies?: unknown; waits_pr?: unknown; waited_pr?: unknown } | null
     if (!st || !FEEDBACK_STATES.includes(st.state as FeedbackState)) continue
     out.set(key, {
       state: st.state as FeedbackState,
@@ -355,6 +362,7 @@ export function readFeedbackStatus(dir: string): Map<string, FeedbackStatus> {
       ...(typeof st.understood === 'string' && { understood: st.understood }),
       ...(typeof st.cause === 'string' && { cause: st.cause }),
       ...(typeof st.merged_into === 'string' && { merged_into: st.merged_into }),
+      ...readWait(st),
       ...(typeof st.area === 'string' && { area: st.area }),
       ...(FEEDBACK_KINDS.includes(st.kind as FeedbackKind) && { kind: st.kind as FeedbackKind }),
       ...(st.rework != null && { rework: String(st.rework) }),
@@ -437,6 +445,8 @@ export interface FeedbackAnswer extends SpecIn {
   /** 붙인 시안 (feedback/ 기준, feedbackMockups.ts). state가 없으면 지금 처리에 더한다 */
   mockups?: string[]
   replies?: { to: string; note: string; mockups?: string[] }[]
+  /** 남은 일이 기다리는 다른 PR (명세 145). 열려 있는지는 부르는 쪽이 먼저 본다 (feedbackWaits.ts) */
+  waits_pr?: number
   /**
    * 명세만 보낼 때 새 app(✓) 표시를 받아도 되는가: 부르는 쪽이 그 처리의 PR이 지금 도는 앱에 들어 있음을 확인했을 때만 true (agentFeedbackTick.ts).
    * 아니면 새 app 표시는 거절한다. state와 함께 온 app은 언제나 거절한다(새 처리는 아직 앱에 들어 있을 수 없다)
@@ -484,6 +494,7 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
         note: a.note,
         ...(a.ask && { ask: a.ask }),
         ...(a.commit && { commit: a.commit }),
+        ...(a.waits_pr && { waits_pr: a.waits_pr }),
         handled_at: at,
         by,
         ...((back ?? raw?.rework) != null && { rework: back ?? raw!.rework }),
@@ -510,6 +521,19 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
       doc.setIn([key, 'replies'], doc.createNode([...before, ...replies.map((r) => ({ at, to: r.to, note: r.note, by, ...(r.mockups?.length && { mockups: r.mockups }) }))]))
     }
     return { ...(a.state && { state: a.state }), replies: replies.length }
+  })
+}
+
+/**
+ * 기다리던 PR이 합쳐지거나 닫혔다 (명세 145): 기다림을 지우고 waited_pr을 적어 에이전트 차례로 돌린다. 처리의 다른 칸은 그대로 둔다.
+ * 지금 파일이 그 PR을 기다리고 있을 때만 적는다 (읽는 사이 새 처리를 적었으면 false)
+ */
+export function endFeedbackWait(dir: string, key: string, number: number, state: 'merged' | 'closed', now = new Date()): boolean {
+  if (readFeedbackStatus(dir).get(key)?.waits_pr !== number) return false
+  return editYamlFile(dir, STATUS_FILE, (doc) => {
+    doc.deleteIn([key, 'waits_pr'])
+    doc.setIn([key, 'waited_pr'], doc.createNode({ number, state, at: stamp(now) }))
+    return true
   })
 }
 
