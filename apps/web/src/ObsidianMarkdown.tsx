@@ -38,6 +38,8 @@ export interface RenderOptions {
   image?(src: string): string | undefined
   /** 연구노트: 그림 문단이 아닌 ![설명](경로)(문장 속 그림 · 이름에 빈칸이 있는 그림)의 주소. ![[이름]]은 바꾸지 않는다 */
   picture?(src: string): string | undefined
+  /** picture와 함께: 그림만 있는 문단에 설명을 아래에 달고, 그리지 못하는 PDF는 파일 이름으로 보인다 (수정 검토의 바뀐 문단) */
+  caption?: boolean
   /** 끼워 넣은 블록의 원래 블록 (연구노트, 명세 123). 없으면 null, 아직 읽는 중이면 undefined */
   block?(ref: string): PlacedBlock | null | undefined
   /** 있는 작업물의 이름 (연구노트). 주면 글 속 작업물 경로를 이름 칩으로 그린다 (outputMention.ts) */
@@ -165,11 +167,11 @@ const decoded = (url: string) => { try { return decodeURIComponent(url) } catch 
  * ![설명](경로)를 그린다. markdown-it의 alt는 설명 속 자리표시를 그대로 두어, 되돌린 수식의 HTML이 속성을 깨뜨렸다 (12/15 피드백 21:41).
  * plain: 자리표시를 태그 없는 글로. image를 주면 주소를 그것으로 바꾸고, 그림만 있는 문단은 노트의 그림(figure.md-fig)처럼 설명을 아래에 단다.
  */
-function drawImages(tokens: Token[], { image, picture }: Pick<RenderOptions, 'image' | 'picture'>, plain: (s: string) => string): void {
+function drawImages(tokens: Token[], { image, picture, caption: under }: Pick<RenderOptions, 'image' | 'picture' | 'caption'>, plain: (s: string) => string): void {
   const draw = (img: Token) => {
     const src = String(img.attrGet('src') ?? ''), title = img.attrGet('title')
     const caption = md.renderInline(img.content.replace(/\s*\\label\{[^{}]*\}/g, ''))
-    const url = image && /\.pdf$/i.test(src) ? undefined : image ? image(src) : picture?.(decoded(src)) ?? src
+    const url = (image || under) && /\.pdf$/i.test(src) ? undefined : image ? image(src) : picture?.(decoded(src)) ?? src
     // renderInline이 이미 &lt; · &quot;로 바꾼 글이라 태그만 떼고, 자리표시의 글만 따로 바꾼다
     const alt = caption.replace(/<[^>]*>/g, '').replace(/\u0001\d+\u0001/g, (m) => esc(plain(m)))
     return { caption, html: url === undefined ? missing(decoded(src)) : `<img src="${esc(url)}" alt="${alt}"${title ? ` title="${esc(plain(title))}"` : ''}>` }
@@ -178,7 +180,7 @@ function drawImages(tokens: Token[], { image, picture }: Pick<RenderOptions, 'im
     const kids = tokens[i]!.children
     if (tokens[i]!.type !== 'inline' || !kids) continue
     const only = kids.length === 1 && kids[0]!.type === 'image' && tokens[i - 1]?.type === 'paragraph_open' ? kids[0]! : null
-    if (image && only) {
+    if ((image || under) && only) {
       const { html, caption } = draw(only)
       const content = `<figure class="md-fig">${html}${caption ? `<figcaption>${caption}</figcaption>` : ''}</figure>\n`
       tokens.splice(i - 1, 3, Object.assign(tokens[i - 1]!, { type: 'html_block', tag: '', nesting: 0, content }))
