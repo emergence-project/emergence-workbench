@@ -79,8 +79,6 @@ code:
 - **「기본 모델」을 없애고 대화는 정한 모델로 시작한다.** (2026-11-20)
   - 까닭: 계정마다 기본값이 달라 크레딧이 드는 모델로 풀려 대화가 멈춘 적이 있다.
   - 출처: #541
-- **권한 이름과 순서를 Claude의 모드 메뉴와 같게 한다.** (2026-11-26)
-  - 출처: #694
 - **그림 파일은 대화 패널 어디에 끌어 놓아도 붙고(#983), 붙인 그림은 그림 카드로 보인다.** (2026-12-02)
   - 까닭: 피드백 「그림 첨부가 너무 작다」.
   - 출처: #987
@@ -153,8 +151,6 @@ code:
 - **The "default model" is gone; conversations start on a set model.** (2026-11-20)
   - Why: defaults differ per account, and a conversation once stopped after falling back to a model that costs credits.
   - Source: #541
-- **Permission names and order match Claude's mode menu.** (2026-11-26)
-  - Source: #694
 - **An image file attaches wherever it is dropped in the conversation panel (#983), and attached images show as image cards.** (2026-12-02)
   - Why: feedback "image attachments are too small".
   - Source: #987

@@ -305,7 +305,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     if (!files.length) return
     setFail(null)
     const { pictures, others } = splitFiles(files)
-    try { if (pictures.length) addPictures(await Promise.all(pictures.map(readImage))) } catch (e) { setFail((e as Error).message) }
+    try { if (pictures.length) addPictures(await Promise.all(pictures.map(readImage))) } catch (e) { setFail(e instanceof Error ? e.message : String(e)) }
     if (!others.length) return
     const got = await fileAttaches(others, attach.filter((a) => a.kind === 'upload').length)
     if (got.add.length) setAttach((xs) => [...xs, ...got.add])
