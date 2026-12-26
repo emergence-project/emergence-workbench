@@ -81,7 +81,12 @@ describe('작업 목록 절', () => {
     const rows = [row('w1'), row('w2')]
     expect(html(board({ rows }))).toContain('draggable="true"')
     expect(html(board({ rows, readonly: true }))).not.toContain('draggable')
-    // 순서 단추는 없다: 끌거나 ⌥↑ · ⌥↓ (12/26)
+    // 시작 전 줄은 「시작 전」 글자 대신 ↑ · ↓ (12/26 사용자 결정). 하나뿐이거나 읽기만 하는 대화에는 없다
+    expect(html(board({ rows }))).toMatch(/data-ui="작업 설명 위로"/)
+    expect(html(board({ rows }))).not.toContain('시작 전</span>')
+    expect(html(board({ rows: [row('w0', { stage: 'doing' }), row('w1')] }))).not.toContain('작업 설명 위로')
+    expect(html(board({ rows, readonly: true }))).not.toContain('작업 설명 위로')
+    expect(html(board({ rows, readonly: true }))).toContain('시작 전</span>')
     expect(html(board({ rows }))).toContain('aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"')
     // 놓을 자리: 아래로 끌면 그 줄 뒤, 위로 끌면 그 줄 앞. 다른 단계로는 놓지 못한다
     const all = [row('w0', { stage: 'doing' }), ...rows]

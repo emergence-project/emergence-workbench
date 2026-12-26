@@ -29,6 +29,7 @@ button.cb-title::after { content: ''; position: absolute; inset: 0; }
 .cb-stage.turn, .cb-links { z-index: 1; }
 .cb-row:hover > button.cb-title { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 .cb-stage { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
+.cb-move { position: relative; z-index: 1; display: inline-flex; margin: calc(-1 * var(--sp-1)) calc(-1 * var(--sp-1)) calc(-1 * var(--sp-1)) var(--sp-1); vertical-align: middle; }
 .cb-stage.turn { color: var(--s-blocked); font-weight: var(--fw-medium); }
 .cb-brief, .cb-now, .cb-links { grid-column: 2 / 4; }
 .cb-brief, .cb-now { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.55; }
