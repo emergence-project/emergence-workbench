@@ -499,8 +499,9 @@ export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth
   if (/(^|[^&])&([^&]|$)/.test(noRedirect.replace(/&&/g, '  '))) return 'no'
   for (const seg of segments(flat)) {
     // 규칙은 진짜 글을 본다: 작은따옴표 안을 가린 채로 두면 python -c 'exec(…)' 의 exec( 가 보이지 않는다
-    const text = seg.replace(HARMLESS_REDIRECT, ' ').replace(/<\s*/g, ' ')
-    let w = words(text).map(unmask)
+    let w = words(seg.replace(HARMLESS_REDIRECT, ' ').replace(/<\s*/g, ' ')).map(unmask)
+    // 내장 명령(경로 없이 적은 printf · test · [)은 따옴표 안의 글을 식으로 계산해 안의 명령을 돌릴 수 있다: 그러지 않는다고 아는 꼴만
+    if (!builtinSafe(seg, HARMLESS_REDIRECT)) return 'no'
     // for 반복문 (11/20): for 이름 in 낱말…; do 명령; done. 낱말은 글자 그대로 적은 것만(-로 시작하거나 $ · $( ) 가 들면
     // 반복 변수가 옵션이 될 수 있어 막는다). do 뒤 명령은 같은 목록으로 본다
     if (w[0] === 'for') {
@@ -520,8 +521,6 @@ export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth
     if (prog.includes('/') && !/^\/(usr\/)?s?bin\/[^/]+$/.test(prog)) return 'no'
     const rule = own(programs, prog.split('/').pop()!)
     if (!rule || !rule(w.slice(1))) return 'no'
-    // 내장 명령(경로 없이 적은 printf · test · [)은 따옴표 안의 글을 식으로 계산해 안의 명령을 돌릴 수 있다: 그러지 않는다고 아는 꼴만
-    if (!builtinSafe(prog, text, w.length - 1)) return 'no'
     // python -c 코드 뒤의 낱말은 sys.argv일 뿐 옵션이 되지 않는다 (for f in *.json; do python3 -I -c "…" "$f"; done)
     const name = prog.split('/').pop()!, code = /^python3?$/.test(name) ? w.indexOf('-c') : -1
     if (rule !== any && !expansionsOk(name, code > 0 ? w.slice(1, code + 2) : w.slice(1), loopVars)) return 'no'

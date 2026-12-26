@@ -19,21 +19,19 @@ const spreads = (w: Word) => /[*?[\]{}]/.test(w.mark)
 /** 적힌 글자 그대로인 낱말 */
 const literal = (w: Word) => !EXPANDS.test(w.live) && !spreads(w)
 const number = (w: Word) => literal(w) && /^[-+]?(?:0[xX][\da-fA-F]+|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)$/.test(w.text)
-/** 늘 낱말 하나인가: 변수 · 치환은 모두 따옴표 안에 있다. "$@" · "$*" · $이름[첨자] 는 따옴표 안에서도 여럿이거나 없을 수 있다 */
-const oneWord = (w: Word) => /^\$[?#$]$/.test(w.mark) || (!EXPANDS.test(w.mark) && !spreads(w) && !/\$\{?[@*]|\$[^\s\w{]*\w+\[/.test(w.live))
+/**
+ * 따옴표 안에서 늘 낱말 하나인 변수: 이름만 적은 $이름 · ${이름} · $1 과 $? · $#. 뒤에 [ 나 :글자 가 오면 zsh 가 첨자 · 고침으로 읽는다.
+ * "$=x" · "$@" 는 따옴표 안에서도 여럿이 된다. 그런 꼴은 적지 않고 모두 모르는 꼴로 둔다
+ */
+const PLAIN_VAR = /\$(?:\w+(?!\w)|\{\w+\}|[?#](?!\w))(?!\[|:[A-Za-z&])/g
+/** 늘 낱말 하나인가: 변수 · 치환은 모두 따옴표 안에 있고($? · $# 는 수라 밖에 있어도 된다), 변수는 아는 꼴이다 */
+const oneWord = (w: Word) => /^\$[?#]$/.test(w.mark) || (!EXPANDS.test(w.mark) && !spreads(w) && !w.live.replace(PLAIN_VAR, '').includes('$'))
 
-/** 서식의 자리마다 수를 받는가. 정해진 꼴이 아닌 % 가 있으면 null (%1$d · %\144 …) */
-function slotsOf(format: string): boolean[] | null {
-  const slots: boolean[] = []
-  for (const part of format.replace(/%%/g, '').split('%').slice(1)) {
-    const m = /^[-+ #0']*(\*|\d+)?(?:\.(\*|\d*))?(?:hh|h|ll|l|L|j|z|t)?([A-Za-z])/.exec(part)
-    if (!m) return null
-    if (m[1] === '*') slots.push(true)
-    if (m[2] === '*') slots.push(true)
-    slots.push(!/[sbqc]/.test(m[3]!))
-  }
-  return slots
-}
+/** 아는 서식: 보통 글자, 역슬래시는 \n · \t · \\ 만(\u0025 는 % 가 된다), 자리는 %% 와 너비를 수로 적은 %s · 수 자리만 */
+const FORMAT = /^(?:[^%\\]|\\[nt\\]|%%|%[-+ 0]*\d*(?:\.\d+)?[sdiuxXofFeEgG])*$/
+/** 아는 서식의 자리마다 수를 받는가. 모르는 서식이면 null */
+const slotsOf = (format: string): boolean[] | null => (FORMAT.test(format)
+  ? [...format.matchAll(/%[^a-zA-Z%]*([a-zA-Z%])/g)].filter((m) => m[1] !== '%').map((m) => m[1] !== 's') : null)
 
 function printfSafe(all: Word[]): boolean {
   const from = all[0] && literal(all[0]) && all[0].text === '--' ? 1 : 0
@@ -86,11 +84,30 @@ function testSafe(w: Word[]): boolean {
   }
 }
 
-/** 조각 text 의 내장 명령 prog 가 인자를 식으로 계산하지 않는다고 아는가 (count = 인자 수: 조각 끝에서부터 센다). printf · test · [ 가 아니면 늘 그렇다 */
-export function builtinSafe(prog: string, text: string, count: number): boolean {
-  if ((prog !== 'printf' && prog !== 'test' && prog !== '[') || !count) return true
-  const marks = words(bare(text)).slice(-count)
-  const args = words(text).slice(-count).map((x, i): Word => ({ text: unmask(x), live: x, mark: marks[i] ?? x }))
+/**
+ * 조각 seg 가 printf · test · [ 이면 인자를 식으로 계산하지 않는다고 아는가. 다른 명령이면 늘 그렇다. harmless = 파일로 쓰지 않는 돌려보내기.
+ * 돌려보내기는 어디에나 끼어 낱말의 차례를 바꾼다(printf < f '%d' … · < cat printf …). 그래서 낱말에서 완전히 빼고 명령을 찾고,
+ * 입력 돌려보내기가 있는 printf · test · [ 는 받지 않는다
+ */
+export function builtinSafe(seg: string, harmless: RegExp): boolean {
+  let text = seg
+  let plain = bare(seg)
+  // 따옴표 밖의 것만 같은 길이의 빈칸으로 바꾼다 (bare 는 글의 길이를 지킨다)
+  const blank = (re: RegExp) => {
+    for (const m of plain.matchAll(re)) text = text.slice(0, m.index) + ' '.repeat(m[0].length) + text.slice(m.index + m[0].length)
+    plain = plain.replace(re, (m) => ' '.repeat(m.length))
+  }
+  blank(harmless)
+  const input = plain.includes('<')
+  blank(/\d*<\s*[^\s<>]+/g)
+  const marks = words(plain)
+  const all = words(text).map((x, i): Word => ({ text: unmask(x), live: x, mark: marks[i] ?? x }))
+  if (all[0]?.text === 'do') all.shift()
+  const prog = all[0]?.text
+  const args = all.slice(1)
+  if (prog !== 'printf' && prog !== 'test' && prog !== '[') return true
+  if (input) return false
+  if (!args.length) return true
   if (prog === 'printf') return printfSafe(args)
   if (prog === 'test') return testSafe(args)
   return args.at(-1)!.text === ']' && testSafe(args.slice(0, -1))

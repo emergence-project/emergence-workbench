@@ -93,7 +93,7 @@ describe('셸 내장 명령이 따옴표 안의 글을 식으로 계산하는 �
       `printf '%s %d' "$x" 1`, `printf '%d %s' 1 $x`, `printf '%d %s' 1 "$(date)"`, "printf '%d' {1..3}", "printf '%s %d' a* 1", "printf '%*s' $n a", "printf '%.*f' 2 $x", "for i in 1 2; do printf '%d' $i; done", `printf '%d' "$(wc -l < f)"`, 'printf "%d" $?',
       '[ "$(ls | wc -l)" -gt 0 ]', '[ $(ls | wc -l) -gt 0 ]', '[ "$n" -ge 2 ]', '[ $? -eq 0 ]', 'test 1 -eq 1 -a "$x" = a', `[ 'path[${T}]' -eq 0 ]`, '[ 1 -eq a ]',
     ], 'no')
-    verdicts(["printf '%d %s\\n' 1 a", "printf '%*d' 5 1", '[ 1 -eq 1 ]', '[ 2 -gt 1 -a -f a ]', '[ "$x" = 1 ]', '[ "$(ls | wc -l)" = 0 ]'], 'ok')
+    verdicts(["printf '%d %s\\n' 1 a",'[ 1 -eq 1 ]', '[ 2 -gt 1 -a -f a ]', '[ "$x" = 1 ]', '[ "$(ls | wc -l)" = 0 ]'], 'ok')
   })
   it('넷째 검토: test 의 따옴표 없는 변수 · 치환은 낱말이 늘 수 있어 막는다 (낱말을 쪼개는 셸에서 -v 와 그 값이 된다)', () => {
     verdicts([`for x in ' -v path[${T}]'; do [ $x ]; done`, `for x in ' -v path[${T}] -o a'; do test $x = b; done`, `echo ' -v path[${T}]'; [ \${_} ]`, '[ $(git rev-parse HEAD) = a ]', '[ $a = b ]'], 'no')
@@ -101,6 +101,27 @@ describe('셸 내장 명령이 따옴표 안의 글을 식으로 계산하는 �
   it('zsh 의 printf 는 -: 도 옵션으로 읽는다', () => {
     verdicts([`printf -:v 'path[${T}]' x`, `printf -: '%d' 'path[${T}]'`, `printf '-:v' 'path[${T}]' x`, `printf -vv '%d' 'path[${T}]'`], 'no')
     verdicts([`printf '--- %s\\n' a`, `printf '- %s\\n' "$x"`], 'ok')
+  })
+  it('다섯째 검토: 서식은 아는 역슬래시(\\n · \\t · \\\\)와 아는 자리만. \\u0025 는 % 가 된다', () => {
+    verdicts([
+      ...[String.raw`\x25d`, String.raw`\45d`, String.raw`\045d`, String.raw`\u0025d`, String.raw`\U00000025d`].map((f) => `printf '${f}' 'path[${T}]'`),
+      String.raw`printf '\u0025s' a`, "printf '%b' a", "printf '%q %c' a b", "printf '%*d' 5 1", "printf '%n' 1", "printf '%5' a", "printf '%' a",
+    ], 'no')
+    verdicts([String.raw`printf 'a\t%s\n' "$x"`, String.raw`printf '%s\\n' a`, `printf '%-20s|%5.2f|%03d%%\\n' a 1.5 7`], 'ok')
+  })
+  it('다섯째 검토: 입력 리디렉션의 파일을 서식이나 프로그램으로 읽지 않는다', () => {
+    verdicts([
+      `printf < /etc/hosts '%d' 'path[${T}]'`, `printf 0< f '%d' 'path[${T}]'`, `< cat printf '%d' 'path[${T}]'`, `<cat printf '%d' 'path[${T}]'`, `for x in a; do < cat printf '%d' 'path[${T}]'; done`, `[ < /etc/hosts -v 'path[${T}]' ]`, `< '/a b/cat' printf '%d' 'path[${T}]'`,
+      `cat < a 2>/dev/null | printf < f '%d' 'path[${T}]'`, 'printf a < f',
+    ], 'no')
+    verdicts(['wc -l < f', 'cat < f 2>/dev/null | sort', "printf '%s\\n' a 2>/dev/null", '[ -f a ] 2>/dev/null', '[ "$x" = a ] 2>&1'], 'ok')
+  })
+  it('다섯째 검토: 변수는 이름만 적은 꼴만 한 낱말이다. "$=x" 는 따옴표 안에서도 쪼갠다', () => {
+    verdicts([
+      `for x in '! -v path[${T}]'; do [ "$=x" ]; done`, `for x in '%d path[${T}]'; do printf "$=x"; done`, `for x in '%d path[${T}]'; do printf -- "$=x"; done`,
+      ...['$=x', '$~x', '$^x', '$+x', '$#x', '$x[1]', '${x}[1]', '$x:h', '$ab[1]', '$ab:h', '$a$=x', '$@', '$*', '${=x}', '${x#a}', '${x:-a}'].flatMap((v) => [`[ -n "${v}" ]`, `printf "${v}"`]),
+    ], 'no')
+    verdicts(['[ -n "$x" ]', '[ -n "a${x}b$y" ]', '[ "$1" = a ]', '[ "$?" = 0 ]', '[ "$#" = 0 ]', 'printf "$x: ${y}\\n"', `printf '%s\\n' "$=x"`], 'ok')
   })
   it('배열의 첨자에는 이름을 두지 않는다: 이름만 적어도 그 값을 식으로 계산한다', () => {
     verdicts([`for a in 'path[${T}]'; do echo "$path[a-z]"; done`, `echo 'path[${T}]'; echo "$path[_]"`, 'echo "$x[a-z]"'], 'no')
@@ -115,7 +136,7 @@ describe('셸 내장 명령이 따옴표 안의 글을 식으로 계산하는 �
   })
   it('계산하지 않는 자리의 같은 글은 그대로 묻지 않는다', () => {
     verdicts([
-      `printf '%s\\n' 'b[${D}]'`, `printf '%b %q %c %-20s' 'b[${T}]' 'b[${T}]' 'b[${T}]' 'b[${T}]'`, `printf '%%d' 'b[${T}]'`, `printf 'x[${D}]%d' 1`, `printf '%s %d' 'b[${D}]' 1`, `echo 'b[${D}]'`, `echo -v 'b[${T}]'`,
+      `printf '%s\\n' 'b[${D}]'`, `printf '%s %-20s' 'b[${T}]' 'b[${T}]'`,`printf '%%d' 'b[${T}]'`, `printf 'x[${D}]%d' 1`, `printf '%s %d' 'b[${D}]' 1`, `echo 'b[${D}]'`, `echo -v 'b[${T}]'`,
       `[ -n 'b[${D}]' ]`, `[ 'b[${T}]' = x ]`, `[ -v = 'b[${T}]' ]`, `/usr/bin/printf '%d' 'b[${D}]'`, `/bin/test -v 'b[${D}]'`, `grep -v 'b[${D}]' f`, `printf -- -v 'b[${T}]' x`,
     ], 'ok')
   })
@@ -123,7 +144,7 @@ describe('셸 내장 명령이 따옴표 안의 글을 식으로 계산하는 �
     verdicts([
       "printf 'a\\n'", "printf '%s\\n' a b", 'printf "$HOME\\n"', "printf '%s\\n' {1..5}", "printf '%s\\n' {a,b}", "printf '%03d\\n' 7", "for i in 1 2 3; do printf '%s\\n' $i; done",
       `printf '{"a":%d,"b":%d}\\n' 1 2`, `for f in src/*.ts; do printf '%s %s\\n' "$f" "$(wc -l < "$f")"; done`,
-      `printf '\\033[31m%s\\033[0m\\n' "$x"`, `printf '%-20s %s\\n' a "$(git log -1 --format=%s)"`, "printf '%d%%\\n' 50", "printf '%.2f\\n' 3.14159", "printf -- '---\\n'", "printf '--- %s ---\\n' a",
+`printf '%-20s %s\\n' a "$(git log -1 --format=%s)"`, "printf '%d%%\\n' 50", "printf '%.2f\\n' 3.14159", "printf -- '---\\n'", "printf '--- %s ---\\n' a",
       '[ -f a ]', '[ ! -f a ] && echo no', '[ -n "$x" ]', '[ "$x" = "$y" ]', '[ "$(git branch --show-current)" = main ]', 'test -d src', 'test -z "$x" -o -z "$y"', '[ -v HOME ]', '[ -t 1 ]', '[ $? = 0 ]',
       'for f in a b; do [ -f "$f" ] && echo "$f"; done', '[ "$x" != "" ] && [ "$y" = 2 ]', String.raw`[ \( -n "$x" \) -a -f a ]`, 'test 1 -eq 1', 'echo "$x[1]"', 'grep "$x[0-9]" f', 'echo $path[1]',
     ], 'ok')

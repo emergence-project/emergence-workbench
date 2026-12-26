@@ -67,8 +67,9 @@ code:
   - 읽기 전용 대화는 파일이나 git을 고치는 일이 든 줄을 막습니다(12/26). 돌린 명령의 출력은 `/tmp/…`처럼 그대로 적은 임시 폴더의 파일에 받을 수 있습니다. 그 자리를 변수(`$TMPDIR`는 됩니다)나 상대 경로로 적으면 막습니다.
   - 맡긴 일 · 일지 · 흐름 기록 도구도 쓰기로 세어, 읽기 전용 · 계획 승인 전에는 막고 묻기면 묻습니다. 앱 서버의 열쇠는 서버만 쥐고, 앱이 띄우는 git · 에이전트 · 터미널은 물려받지 않습니다.
 - **셸이 다시 계산하는 글**(12/26): zsh의 `printf`(수를 받는 자리 · `-v`)와 `test` · `[`(`-v` · `-t`), 배열의 첨자는 따옴표 안의 글도 식으로 계산하고, 그 안에 적힌 명령을 돌립니다. 그래서 중앙 대화가 묻지 않고 돌리는 「상태만 보는 명령」에는 이 명령들의 안전하다고 아는 꼴만 둡니다.
-  - `printf`는 서식이 글자 그대로여야 합니다. 글자 자리(`%s`)에는 무엇이든 되고, 수 자리(`%d` · 너비 `*`)가 하나라도 있으면 인자가 모두 글자 그대로이고 그 자리는 수 글자여야 합니다. 그래서 `printf '%d' "$(wc -l < f)"`는 묻고, `%s`로 적으면 묻지 않습니다. 변수를 바꾸는 `printf -v`와, 변수 · 치환이 든 서식에 인자를 붙인 줄(`printf "$f: %s" a`)은 뺍니다.
-  - `test` · `[`는 연산자가 글자 그대로이고, 변수와 치환은 따옴표로 싸야 합니다(`[ -n "$x" ]`). 수 비교(`-eq` · `-gt`)가 있으면 인자가 모두 글자 그대로여야 합니다. 그래서 `[ "$(ls | wc -l)" -gt 0 ]`는 묻습니다.
+  - `printf`는 서식이 글자 그대로여야 하고, 역슬래시는 `\n` · `\t` · `\\`만, 자리는 `%%` · `%s` · 수 자리만 됩니다. 글자 자리(`%s`)에는 무엇이든 되고, 수 자리(`%d` · 너비 `*`)가 하나라도 있으면 인자가 모두 글자 그대로이고 그 자리는 수 글자여야 합니다. 그래서 `printf '%d' "$(wc -l < f)"`는 묻고, `%s`로 적으면 묻지 않습니다. 변수를 바꾸는 `printf -v`와, 변수 · 치환이 든 서식에 인자를 붙인 줄(`printf "$f: %s" a`)은 뺍니다.
+  - `test` · `[`는 연산자가 글자 그대로이고, 변수와 치환은 따옴표로 싸야 합니다(`[ -n "$x" ]`). 수 비교(`-eq` · `-gt`)가 있으면 인자가 모두 글자 그대로여야 합니다. 그래서 `[ "$(ls | wc -l)" -gt 0 ]`는 묻습니다. 변수는 이름만 적은 `"$x"` · `"${x}"` 꼴만 됩니다.
+  - 입력을 파일에서 받는 `printf` · `test` · `[`(`printf … < f`)는 뺍니다. `2>/dev/null`은 됩니다.
   - 배열의 첨자는 수 · `@` · `*`만 됩니다. 이름은 그 값을 다시 계산하므로 막습니다.
   - `${#x}`는 늘 수이지만, `${ }` 안의 고침은 전부터 모두 막습니다. 이 규칙은 그대로 두었습니다. `${x:-0}`은 x의 값을 몰라 막습니다.
   - 반복문(`for f in …`)의 변수는 소문자로 시작하는 이름이나 한 글자 대문자만 됩니다. `PATH`나 zsh의 `path`처럼 셸이나 다른 프로그램이 쓰는 이름은 뒤 명령을 바꿀 수 있어 막습니다.
@@ -143,8 +144,9 @@ code:
   - Read only conversations block a line that changes files or git (12/26). The output of a command can still go to a file in the temporary folder when the path is written out, like `/tmp/…`. A path given through a variable (other than `$TMPDIR`) or as a relative path is blocked.
   - Tools for delegated tasks, the log and flow records count as writing too: blocked in Read only and before a plan is approved, asked in Ask. Only the server holds the app server's key; git, agents and terminals the app starts do not inherit it.
 - **Text the shell evaluates again** (12/26): in zsh, `printf` (number slots and `-v`), `test` and `[` (`-v` and `-t`) and array subscripts evaluate even quoted text as an expression, and run a command written inside it. So the "status-only commands", which the central conversation runs without asking, include only the forms of these commands that are known to be safe.
-  - The format of `printf` must be literal. A text slot (`%s`) takes anything. If there is any number slot (`%d` or a `*` width), every argument must be literal and that slot must hold a written number. So `printf '%d' "$(wc -l < f)"` asks, and the same line with `%s` does not. `printf -v`, which changes a variable, is out. So is a format with a variable or substitution followed by arguments (`printf "$f: %s" a`).
-  - The operators of `test` and `[` must be literal, and variables and substitutions must be quoted (`[ -n "$x" ]`). With a number comparison (`-eq`, `-gt`), every argument must be literal. So `[ "$(ls | wc -l)" -gt 0 ]` asks.
+  - The format of `printf` must be literal, with only the escapes `\n`, `\t` and `\\` and only the slots `%%`, `%s` and number slots. A text slot (`%s`) takes anything. If there is any number slot (`%d` or a `*` width), every argument must be literal and that slot must hold a written number. So `printf '%d' "$(wc -l < f)"` asks, and the same line with `%s` does not. `printf -v`, which changes a variable, is out. So is a format with a variable or substitution followed by arguments (`printf "$f: %s" a`).
+  - The operators of `test` and `[` must be literal, and variables and substitutions must be quoted (`[ -n "$x" ]`). With a number comparison (`-eq`, `-gt`), every argument must be literal. So `[ "$(ls | wc -l)" -gt 0 ]` asks. A variable must be a plain name, like `"$x"` or `"${x}"`.
+  - `printf`, `test` and `[` that read input from a file (`printf … < f`) are out. `2>/dev/null` is fine.
   - An array subscript may hold only numbers, `@` and `*`. A name is blocked because its value is evaluated again.
   - `${#x}` is always a number, but the app has always blocked every modifier inside `${ }`, and that rule stays. `${x:-0}` is blocked because the value of x is unknown.
   - The variable of a loop (`for f in …`) must be a name that starts with a lowercase letter, or one capital letter. Names that the shell or another program uses, such as `PATH` or zsh's `path`, are blocked because they can change the commands that follow.
