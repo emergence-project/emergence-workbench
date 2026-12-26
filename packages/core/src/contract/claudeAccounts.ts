@@ -16,6 +16,8 @@ export const LimitWindow = z.object({ used: z.number(), resetsAt: z.string().opt
 export const ClaudeAccountRow = z.object({
   id: z.string(),
   name: z.string(),
+  /** 기기 기본 로그인에 사용자가 이름을 붙였다 (12/26). 없으면 name은 「이 컴퓨터」이고 표는 이메일 앞부분을 보인다 */
+  named: z.literal(true).optional(),
   email: z.string().optional(),
   plan: z.string().optional(),
   login: z.boolean(),
@@ -56,6 +58,8 @@ export const ClaudeAccounts = z.object({
   place: z.object({ server: z.string(), error: z.string().optional() }).strict().optional(),
 }).strict()
 export const AddAccountBody = z.object({ name: z.string().trim().min(1).max(30), type: z.enum(['subscription', 'console']).optional(), limit: z.number().positive().max(1_000_000).optional() }).strict()
+/** 계정 이름 수정 (12/26). 기기 기본 로그인은 비우면 붙인 이름을 지운다 */
+export const RenameAccountBody = z.object({ name: z.string().trim().max(30) }).strict()
 /** 콘솔 계정의 월 한도(달러). null = 지움 */
 export const SpendLimitBody = z.object({ limit: z.number().positive().max(1_000_000).nullable() }).strict()
 export const AccountCodeBody = z.object({ code: z.string().trim().min(1).max(2000) }).strict()

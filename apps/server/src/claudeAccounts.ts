@@ -26,6 +26,8 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 import { accountKindOf, convKindOf, kindVia, type KindChat } from '@rw/core'
 import { ACCOUNT_ROLES, DEFAULT_ACCOUNT, KIND_ACCOUNT, type AccountRole, type ClaudeAccountRow, type ClaudeAccounts as State } from '@rw/core/contract/claudeAccounts'
+import { runLogout } from './accountLogout.js'
+import { moveCodexSession, moveSession } from './accountSessions.js'
 import { claudeAccount, claudePaid, codexAccount, codexPaid, type Account } from './agentAccounts.js'
 import type { UsageRow } from '@rw/core/contract/agentChats'
 import { claudeExtra, claudeExtraAt, claudeLimits, codexCredits, codexLimits, GO_FRESH_MS, saveClaudeLimits, type Limits } from './agentLimits.js'
@@ -33,13 +35,15 @@ import { claudeSpend } from './agentSpend.js'
 import { claudeEnv, claudeExecutable, setClaudeBaseDir } from './ask.js'
 import { stopChild } from './childStop.js'
 import { setLoginBook } from './claudeLogin.js'
-import { codexBin } from './codexCli.js'
+import { codexBin, forgetCodexLogin } from './codexCli.js'
 import { t } from './i18n.js'
+import { deviceAuthOf, loginUrl, plain } from './loginOutput.js'
 import { WorkbenchError } from './workbench.js'
 
 /** type console = 콘솔 계정(API 사용량 청구), limit = 사용자가 적은 월 한도(달러, 콘솔 계정만), expired = Claude 로그인이 만료됨 (12/22: 계정 폴더에 이메일이 남아 로그인된 것처럼 보인다) */
 interface SavedAccount { id: string; name: string; type?: 'console'; limit?: number; expired?: true }
-interface Saved { accounts: SavedAccount[]; roles: Partial<Record<AccountRole, string>>; base?: string; kinds?: (typeof MERGES)[number] }
+/** own = 기기 기본 로그인에 붙인 이름 (12/26). 그 이메일로 로그인한 동안만 쓴다: 다른 계정으로 바꾸면 옛 이름이 새 계정에 붙지 않게 */
+interface Saved { accounts: SavedAccount[]; roles: Partial<Record<AccountRole, string>>; base?: string; kinds?: (typeof MERGES)[number]; own?: { name: string; email: string } }
 /** 옛 계정(roles, 중앙 빼고)을 합친 상태. held = 기본 계정에 돈이 들 수 있어 옛 계정 그대로, moved = 앱이 합침, chosen = 사용자가 고름. 없으면 합칠 것 없음 */
 const MERGES = ['held', 'moved', 'chosen'] as const
 
@@ -57,47 +61,6 @@ export function claudeCli(resolve: (id: string) => string = createRequire(import
 /** 기본 계정의 설정 폴더 (세션 파일이 있는 곳) */
 export const defaultClaudeDir = (home = os.homedir()) => process.env.CLAUDE_CONFIG_DIR || path.join(home, '.claude')
 
-/** 세션 파일(projects/<폴더>/<세션>.jsonl과 같은 이름의 폴더)을 다른 계정 폴더로 복사한다. 못 찾으면 false (새 세션으로 시작) */
-export function moveSession(fromDir: string, toDir: string, sessionId: string): boolean {
-  if (!/^[\w-]+$/.test(sessionId) || path.resolve(fromDir) === path.resolve(toDir)) return path.resolve(fromDir) === path.resolve(toDir)
-  const root = path.join(fromDir, 'projects')
-  let subs: string[] = []
-  try { subs = fs.readdirSync(root) } catch { return false }
-  for (const sub of subs) {
-    const file = path.join(root, sub, `${sessionId}.jsonl`)
-    if (!fs.existsSync(file)) continue
-    const to = path.join(toDir, 'projects', sub)
-    fs.mkdirSync(to, { recursive: true })
-    fs.copyFileSync(file, path.join(to, `${sessionId}.jsonl`))
-    const side = path.join(root, sub, sessionId)
-    if (fs.existsSync(side)) fs.cpSync(side, path.join(to, sessionId), { recursive: true })
-    return true
-  }
-  return false
-}
-
-/** Codex 세션(sessions/연/월/일/rollout-…-<세션>.jsonl)을 다른 계정 폴더의 같은 자리로 복사한다. 못 찾으면 false */
-export function moveCodexSession(fromDir: string, toDir: string, sessionId: string): boolean {
-  if (path.resolve(fromDir) === path.resolve(toDir)) return true
-  if (!/^[\w-]+$/.test(sessionId)) return false
-  const root = path.join(fromDir, 'sessions')
-  const walk = (rel: string): string | undefined => {
-    let names: fs.Dirent[] = []
-    try { names = fs.readdirSync(path.join(root, rel), { withFileTypes: true }) } catch { return undefined }
-    for (const n of names) {
-      const r = path.join(rel, n.name)
-      if (n.isDirectory()) { const got = walk(r); if (got) return got }
-      else if (n.name.endsWith(`${sessionId}.jsonl`)) return r
-    }
-    return undefined
-  }
-  const rel = walk('')
-  if (!rel) return false
-  fs.mkdirSync(path.dirname(path.join(toDir, 'sessions', rel)), { recursive: true })
-  fs.copyFileSync(path.join(root, rel), path.join(toDir, 'sessions', rel))
-  return true
-}
-
 /** 에이전트마다 다른 것: 저장 파일 · 계정 폴더 · 환경 변수 · 계정 읽기 · 로그인 명령 · 세션 옮기기 · 한도 */
 export type AccountKind = 'claude' | 'codex'
 interface KindSpec {
@@ -113,19 +76,6 @@ const codexDefaultDir = (home = os.homedir()) => process.env.CODEX_HOME || path.
 const KINDS: Record<AccountKind, KindSpec> = {
   claude: { name: 'Claude Code', file: 'claude-accounts.json', folder: 'claude-accounts', envVar: 'CLAUDE_CONFIG_DIR', defaultDir: (h) => defaultClaudeDir(h), read: (h, d) => claudeAccount(h, d), login: (isConsole) => ['auth', 'login', isConsole ? '--console' : '--claudeai'], logout: ['auth', 'logout'], move: moveSession, limits: claudeLimits },
   codex: { name: 'Codex', file: 'codex-accounts.json', folder: 'codex-accounts', envVar: 'CODEX_HOME', defaultDir: codexDefaultDir, read: (h, d) => codexAccount(h, d ?? codexDefaultDir(h)), login: () => ['login'], logout: ['logout'], move: moveCodexSession, limits: codexLimits },
-}
-
-/** 로그인 출력에서 브라우저 주소 */
-export const loginUrl = (out: string) => out.match(/https:\/\/\S+oauth\S*/)?.[0]
-// eslint-disable-next-line no-control-regex
-const plain = (out: string) => out.replace(/\x1b\[[0-9;]*m/g, '')
-/** `codex login --device-auth`의 출력에서 로그인 주소와 한 번 쓰는 코드 (12/2 「다른 기기에 로그인하기」) */
-export function deviceAuthOf(out: string): { url?: string; userCode?: string } {
-  const s = plain(out)
-  // 뒤에 빈칸 · 줄바꿈이 온 것만: 출력이 조각으로 와도 잘린 값을 잡지 않게 (검토)
-  const url = s.match(/(https:\/\/auth\.openai\.com\/\S+)\s/)?.[1]
-  const userCode = s.match(/\b([A-Z0-9]{4}-[A-Z0-9]{4,6})\s/)?.[1]
-  return { ...(url && { url }), ...(userCode && { userCode }) }
 }
 
 export class ClaudeAccounts {
@@ -155,7 +105,9 @@ export class ClaudeAccounts {
     const roles: Saved['roles'] = {}
     for (const k of ACCOUNT_ROLES) if (typeof r[k] === 'string') roles[k] = r[k]
     const kinds = MERGES.find((x) => x === o.kinds)
-    return { accounts, roles, ...(typeof o.base === 'string' && { base: o.base }), ...(kinds && { kinds }) }
+    const w = o.own && typeof o.own === 'object' ? Object.fromEntries(Object.entries(o.own)) : {}
+    const own = typeof w.name === 'string' && w.name && typeof w.email === 'string' ? { name: w.name, email: w.email } : undefined
+    return { accounts, roles, ...(typeof o.base === 'string' && { base: o.base }), ...(kinds && { kinds }), ...(own && { own }) }
   }
   private save(v: Saved) {
     fs.mkdirSync(this.configDir, { recursive: true })
@@ -259,7 +211,8 @@ export class ClaudeAccounts {
       const limits = a.email && !isConsole ? this.spec.limits(home) : undefined
       const spend = isConsole ? { ...claudeSpend(home), ...(saved?.limit !== undefined && { limit: saved.limit }) } : undefined
       const cost = a.email || isConsole ? this.paid(id) : undefined
-      return { id, name, ...a, ...(cost && { cost }), login: !!a.email && !saved?.expired, ...(saved?.type && { type: saved.type }), ...(limits && { limits }), ...(spend && { spend }), ...(s && { signing: { ...(s.url && { url: s.url }), ...(s.userCode && { userCode: s.userCode }), ...(s.error && { error: s.error }) } }) }
+      const own = id === DEFAULT_ACCOUNT && a.email && v.own?.email === a.email ? v.own.name : undefined
+      return { id, name: own ?? name, ...(own && { named: true as const }), ...a, ...(cost && { cost }), login: !!a.email && !saved?.expired, ...(saved?.type && { type: saved.type }), ...(limits && { limits }), ...(spend && { spend }), ...(s && { signing: { ...(s.url && { url: s.url }), ...(s.userCode && { userCode: s.userCode }), ...(s.error && { error: s.error }) } }) }
     }
     return {
       kind: this.kind,
@@ -406,6 +359,43 @@ export class ClaudeAccounts {
     const s = this.signing.get(id)
     if (!s || s.proc.exitCode !== null || !s.proc.stdin) throw new WorkbenchError(409, t('로그인 중이 아닙니다. 「로그인」을 다시 누르세요', 'Not signing in. Press Sign in again'))
     s.proc.stdin.write(`${code.trim()}\n`)
+    return this.state()
+  }
+
+  /** 계정 이름을 바꾼다 (12/26 피드백). 로그인 · 폴더 · 번호는 그대로. 기기 기본 로그인은 빈 이름이면 붙인 이름을 지운다 */
+  rename(id: string, name: string): State {
+    const v = this.read(), to = name.trim()
+    if (id === DEFAULT_ACCOUNT) {
+      const email = this.spec.read(this.home, undefined).email
+      if (to && !email) throw new WorkbenchError(409, t('로그인한 뒤 이름을 붙일 수 있습니다', 'Sign in first, then name the account'))
+      if (to && email) v.own = { name: to, email }
+      else delete v.own
+    } else {
+      const a = v.accounts.find((x) => x.id === id)
+      if (!a) throw new WorkbenchError(404, t('없는 계정입니다', 'No such account'))
+      if (!to) throw new WorkbenchError(400, t('계정 이름을 적으세요', 'Enter an account name'))
+      a.name = to
+    }
+    this.save(v)
+    return this.state()
+  }
+
+  /**
+   * 로그아웃만 한다 (12/26 피드백): 더한 계정은 줄 · 폴더 · 세션이 남아 다시 로그인할 수 있다. 기기 기본 로그인이면 터미널의 claude · codex도 로그아웃된다
+   */
+  async logout(id: string): Promise<State> {
+    const dir = this.dirOf(id)
+    if (id !== DEFAULT_ACCOUNT && !dir) throw new WorkbenchError(404, t('없는 계정입니다', 'No such account'))
+    const cli = this.cli()
+    if (!cli) throw new WorkbenchError(409, t(`이 컴퓨터에 ${this.spec.name}가 없습니다`, `${this.spec.name} is not on this computer`))
+    const prev = this.signing.get(id)
+    if (prev) stopChild(prev.proc)
+    this.signing.delete(id)
+    const failed = await runLogout(cli, this.spec.logout, this.spec.envVar, dir)
+    if (this.kind === 'codex') forgetCodexLogin()
+    // 명령이 끝났다고 믿지 않고 로그인이 정말 빠졌는지 본다
+    if (failed || this.spec.read(this.home, dir).email) throw new WorkbenchError(502, t(`로그아웃하지 못했습니다${failed ? `: ${failed}` : ''}`, `Could not sign out${failed ? `: ${failed}` : ''}`))
+    this.mark(dir, false)
     return this.state()
   }
 

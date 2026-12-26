@@ -65,7 +65,7 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
   // 서버 › 기기에 올릴 로그인한 계정 (이름 · 요금제만, devices.ts)
   // 앱으로 더한 계정은 로그인이 풀려도 싣는다 (12/2 「다른 기기에 로그인하기」: 다른 기기 화면에서 다시 로그인을 건다). 로그인 중이면 주소 · 코드도
   if (!sample) setDeviceAccounts(accounts.kind, () => accounts.state().accounts.filter((a) => a.login || a.id !== C.DEFAULT_ACCOUNT).map((a) => ({
-    kind: accounts.kind, ...(a.id !== C.DEFAULT_ACCOUNT && { name: a.name, id: a.id }), ...(a.plan && { plan: a.plan }), ...(a.limits && { limits: a.limits }),
+    kind: accounts.kind, ...(a.id !== C.DEFAULT_ACCOUNT ? { name: a.name, id: a.id } : a.named && { name: a.name }),...(a.plan && { plan: a.plan }), ...(a.limits && { limits: a.limits }),
     ...(!a.login && { off: true as const }), ...(a.signing && { signing: { ...(a.signing.url && { url: a.signing.url.slice(0, 2000) }), ...(a.signing.userCode && { userCode: a.signing.userCode.slice(0, 40) }), ...(a.signing.error && { error: a.signing.error.slice(0, 300) }) } }),
   })))
   // 다른 기기 화면에서 건 계정 일 (12/2): 더하기 · 로그인은 다른 곳에서 로그인하는 방식(remote)으로. 기본 계정은 그 기기의 터미널에서
@@ -107,6 +107,14 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
   /** 콘솔 계정의 월 한도 (달러, null = 지움) */
   app.post<{ Params: { id: string } }>(`${base}/:id/limit`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => { userOnly(req); return shown(accounts.setLimit(req.params.id, parseBody(C.SpendLimitBody, req.body).limit)) })
   app.post<{ Params: { id: string } }>(`${base}/:id/login`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => { userOnly(req); return shown(accounts.login(req.params.id)) })
+  /** 로그아웃만 (줄은 남는다). 예제 모드에서는 하지 않는다: 기기 기본 로그인은 이 컴퓨터의 진짜 로그인이다 */
+  app.post<{ Params: { id: string } }>(`${base}/:id/logout`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => {
+    userOnly(req)
+    if (sample) throw new WorkbenchError(409, t('예제 모드에서는 로그아웃하지 않습니다', 'Signing out is off in example mode'))
+    return shown(await accounts.logout(req.params.id))
+  })
+  /** 보이는 이름만 바꾼다 (비밀번호를 묻지 않는다, appPasswordGuard.ts NOT_ASKED) */
+  app.patch<{ Params: { id: string } }>(`${base}/:id`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => { userOnly(req); return shown(accounts.rename(req.params.id, parseBody(C.RenameAccountBody, req.body).name)) })
   /** 브라우저가 코드를 보여 주면 그 코드를 넘긴다 */
   app.post<{ Params: { id: string } }>(`${base}/:id/code`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => { userOnly(req); return shown(accounts.code(req.params.id, parseBody(C.AccountCodeBody, req.body).code)) })
   app.post(`${base}/roles`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => {

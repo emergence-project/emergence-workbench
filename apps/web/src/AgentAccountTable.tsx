@@ -13,6 +13,7 @@ import { AddAccountDialog, type AddTarget } from './AgentAccountAdd'
 import { useAgentKinds } from './AgentPick'
 import { merged, ordered, readAccountOrder, saveAccountOrder } from './accountOrder'
 import { AgentLogo } from './agentLogos'
+import { askText } from './askText'
 import { passwordApi } from './api/appPassword'
 import { AppPasswordRow, askPassword, passwordReady, type AskPassword } from './appPassword'
 import { AiKeyAccounts } from './AiKeySettings'
@@ -37,6 +38,8 @@ const KINDS: AccountKind[] = ['claude', 'codex']
 const LOGO = { claude: 'claude-code', codex: 'codex' } as const
 /** 「터미널에서 로그인」이 넣는 명령 (Enter는 사람이) */
 const LOGIN_CMD: Record<AccountKind, string> = { claude: 'claude auth login', codex: 'codex login' }
+/** 계정 이름의 길이 (서버 계약 RenameAccountBody · AddAccountBody와 같은 값) */
+const NAME_MAX = 30
 const isAgent = (a: DeviceAccount): a is DeviceAccount & { kind: AccountKind } => a.kind === 'claude' || a.kind === 'codex'
 
 export function AgentAccountsPage({ onSaved }: { onSaved(message: string): void }) {
@@ -237,11 +240,11 @@ function ListRows({ kind, place, only, link, roles, move, onSaved }: { kind: Acc
   )
 }
 
-/** 계정 칸: 로고 · 이름(굵게) · 요금제 태그, 아래 이메일. 기기 기본 로그인(이 컴퓨터 계정)은 이메일 앞부분을 이름으로 */
-function AccountCell({ kind, name, plan, sub, grip }: { kind: AccountKind; name: string; plan?: string; sub?: string; grip(name: string): ReactNode }) {
+/** 계정 칸: 로고 · 이름(굵게) · 이름 수정(이 컴퓨터의 계정만, 12/26) · 요금제 태그, 아래 이메일. 기기 기본 로그인은 붙인 이름이 없으면 이메일 앞부분을 이름으로 */
+function AccountCell({ kind, name, plan, sub, grip, onRename }: { kind: AccountKind; name: string; plan?: string; sub?: string; grip(name: string): ReactNode; onRename?(): void }) {
   return (
     <td>
-      <span className="ag-name">{grip(name)}<AgentLogo agent={LOGO[kind]} /><b>{name}</b>{plan && <Tag>{plan}</Tag>}</span>
+      <span className="ag-name">{grip(name)}<AgentLogo agent={LOGO[kind]} /><b>{name}</b>{onRename && <IconButton sm data-ui="계정 이름 수정" data-tip={t('이름 수정', 'Rename')} aria-label={t(`이름 수정 — ${name}`, `Rename: ${name}`)} onClick={onRename}>{Icon.pencil}</IconButton>}{plan && <Tag>{plan}</Tag>}</span>
       {sub && <span className="ag-cell-sub">{sub}</span>}
     </td>
   )
@@ -257,6 +260,7 @@ function AccountRow({ kind, a, device, roles, server, mine, uses, link, grip, bu
   /** 서버 줄의 로그인 (12/2): 서버 컴퓨터의 이름과, 건 뒤 목록을 다시 받기 */
   remote?: { name: string; done(): void }
 }) {
+  const client = useQueryClient()
   const [code, setCode] = useState('')
   const api = ACCOUNT_API[kind]
   const base = a.id === DEFAULT_ACCOUNT
@@ -278,12 +282,34 @@ function AccountRow({ kind, a, device, roles, server, mine, uses, link, grip, bu
     if (!await secure({ danger: true, kept: t('계정은 그대로입니다.', 'The account is unchanged.'), title: t(`「${a.name}」 계정을 제거할까요?`, `Remove the account "${a.name}"?`), hint: t('이 앱에서 그 계정을 로그아웃하고 로그인 폴더를 지웁니다. 대화와 기록은 그대로이고, 그 계정을 쓰던 대화 종류는 기본 계정으로, 기본 계정이었으면 이 컴퓨터 계정으로 돕니다.', 'Signs that account out of this app and deletes its sign-in folder. Conversations and records stay; kinds of conversations that used it go back to the default account.'), ok: t('삭제', 'Delete') }, (password) => api.remove(a.id, password))) return
     onSaved(t(`「${a.name}」 계정을 제거했습니다`, `Removed "${a.name}"`))
   }
-  const name = base ? a.email?.split('@')[0] ?? t('기본 로그인', 'Default sign-in') : a.name
+  const fallback = a.email?.split('@')[0] ?? t('기본 로그인', 'Default sign-in')
+  const name = base && !a.named ? fallback : a.name
+  /** 로그아웃만 (12/26 피드백): 줄은 남아 다시 로그인할 수 있다 */
+  const logout = async () => {
+    const tool = kind === 'codex' ? 'codex' : 'claude'
+    if (!await secure({
+      danger: true, title: t(`「${name}」 계정에서 로그아웃할까요?`, `Sign out of "${name}"?`), ok: t('로그아웃', 'Sign out'), kept: t('로그인은 그대로입니다.', 'You are still signed in.'),
+      hint: `${base ? t(`${HERE.ko}의 기본 로그인을 지웁니다. 터미널의 ${tool}도 함께 로그아웃됩니다.`, `Removes the default sign-in of ${HERE.en}. ${tool} in the terminal is signed out too.`) : t('계정은 표에 남고, 「로그인」으로 다시 로그인할 수 있습니다.', 'The account stays in the table, and you can sign in again with Sign in.')} ${t('대화와 기록은 그대로입니다. 이 계정을 쓰는 대화는 다시 로그인하거나 다른 계정을 고를 때까지 답하지 못합니다.', 'Conversations and records stay. Conversations that use this account cannot answer until you sign in again or pick another account.')}`,
+    }, (password) => api.logout(a.id, password))) return
+    void client.invalidateQueries({ queryKey: qk.agentKinds })
+    if (kind === 'codex') void client.invalidateQueries({ queryKey: qk.codex })
+    onSaved(t(`「${name}」 계정에서 로그아웃했습니다`, `Signed out of "${name}"`))
+  }
+  const rename = async () => {
+    const v = await askText({
+      title: t('계정 이름 수정', 'Rename account'), label: t('계정 이름', 'Account name'), initial: name, ok: t('저장', 'Save'),
+      ...(base && { optional: true, placeholder: fallback }),
+      hint: base ? t('이 앱에 보이는 이름만 바뀝니다. 비우면 이메일 앞부분을 보입니다.', 'Only the name shown in this app changes. Leave it empty to show the part of the email before @.') : t('이 앱에 보이는 이름만 바뀝니다. 로그인은 그대로입니다.', 'Only the name shown in this app changes. The sign-in stays.'),
+      note: (x) => x.trim().length > NAME_MAX ? t(`앞의 ${NAME_MAX}자만 저장합니다.`, `Only the first ${NAME_MAX} characters are saved.`) : undefined,
+    })
+    if (v === null || v.trim() === name) return
+    onRun(() => api.rename(a.id, v.trim().slice(0, NAME_MAX)))
+  }
   const sub = [a.email ?? (a.login ? undefined : server ? t('서버에서 로그인하지 않았습니다', 'Not signed in on the server') : t('로그인하지 않았습니다', 'Not signed in')), base ? t('기기 기본 로그인', 'Default sign-in on the device') : undefined].filter(Boolean).join(' · ')
   const signing = mine && a.signing && !a.signing.error
   return (<>
     <tr data-ui={kind === 'codex' ? 'Codex 계정 줄' : 'Claude 계정 줄'} data-ui-item={name}>
-      <AccountCell kind={kind} name={name} plan={a.plan ?? (isConsole ? t('콘솔', 'Console') : undefined)} sub={sub} grip={grip} />
+      <AccountCell kind={kind} name={name} plan={a.plan ?? (isConsole ? t('콘솔', 'Console') : undefined)} sub={sub} grip={grip} {...(mine && (!base || a.login) && { onRename: () => void rename() })} />
       <td>
         {a.login && !mismatch && (a.spend ? <SpendBar s={a.spend} {...(a.type === 'console' && mine && { onLimit: setLimit })} /> : <Limits l={a.limits} kind={kind} one />)}
       </td>
@@ -298,9 +324,13 @@ function AccountRow({ kind, a, device, roles, server, mine, uses, link, grip, bu
             <RemoveOther name={a.name} device={device} now onRemove={onRemoteRemove} onSaved={onSaved} onError={onError} />
           </span>
           : <span className="muted">{t('그 기기에서', 'On that device')}</span>)
-          : base ? <ThisComputerAction kind={kind} onSaved={onSaved} onError={onError} />
+          : base ? <span className="setup-acts">
+            <ThisComputerAction kind={kind} login={a.login} onSaved={onSaved} onError={onError} />
+            {a.login && <Button data-ui="계정 로그아웃" onClick={() => void logout()}>{t('로그아웃', 'Sign out')}</Button>}
+          </span>
           : <span className="setup-acts">
             {(!a.login || mismatch || a.signing?.error) && !signing && <Button disabled={busy} onClick={login}>{t('로그인', 'Sign in')}</Button>}
+            {a.login && !signing && <Button data-ui="계정 로그아웃" onClick={() => void logout()}>{t('로그아웃', 'Sign out')}</Button>}
             <IconButton data-tip={t('계정 제거', 'Remove account')} aria-label={t('계정 제거', 'Remove account')} onClick={() => void remove()}>{Icon.trash}</IconButton>
           </span>}
       </td>
@@ -361,9 +391,10 @@ function BaseHint({ kind, login, onSaved }: { kind: AccountKind; login: boolean;
 
 /**
  * 기기 기본 로그인 줄의 단추: 「터미널에서 로그인」(앱 안 터미널에 로그인 명령을 넣기만, Enter는 사람이. 코드 블록의 「터미널에서 실행」과 같은 길 putInTerminal).
+ * 이미 로그인했으면(login) 같은 길의 이름이 「다른 계정으로」 (12/26 피드백: 「터미널에서 로그인」은 바꾸기로 보이지 않았다).
  * 터미널을 쓸 수 없는 화면이면 Claude는 안내 글, Codex는 그 전의 「다른 계정으로」. 깔리지 않았으면 깔 명령 복사
  */
-function ThisComputerAction({ kind, onSaved, onError }: { kind: AccountKind; onSaved(m: string): void; onError(m: string): void }) {
+function ThisComputerAction({ kind, login, onSaved, onError }: { kind: AccountKind; login: boolean; onSaved(m: string): void; onError(m: string): void }) {
   const client = useQueryClient()
   const terminal = useTerminalAvailable()
   const [switching, setSwitching] = useState(false)
@@ -374,11 +405,13 @@ function ThisComputerAction({ kind, onSaved, onError }: { kind: AccountKind; onS
   if (!k.installed && !k.bundled) return k.install ? <CopyCommandButton text={k.install} onSaved={onSaved} /> : null
   /** 앱 비밀번호를 확인한 뒤에만 터미널에 명령을 넣는다 (D5) */
   const inTerminal = () => {
+    const tool = kind === 'codex' ? 'Codex' : 'Claude'
     askPassword({
-      title: t(`터미널에서 ${kind === 'codex' ? 'Codex' : 'Claude'}에 로그인할까요?`, `Sign in to ${kind === 'codex' ? 'Codex' : 'Claude'} in the terminal?`), ok: t('터미널 열기', 'Open terminal'), kept: t('로그인은 그대로입니다.', 'The sign-in is unchanged.'),
-      hint: t('앱 안 터미널에 로그인 명령을 넣습니다. 확인하고 Enter를 누르세요.', 'This puts the sign-in command in the app\'s terminal. Check it, then press Enter.'), run: passwordApi.check,
+      title: login ? t(`${tool}의 기본 로그인을 다른 계정으로 바꿀까요?`, `Switch the default ${tool} sign-in to another account?`) : t(`터미널에서 ${tool}에 로그인할까요?`, `Sign in to ${tool} in the terminal?`), ok: t('터미널 열기', 'Open terminal'), kept: t('로그인은 그대로입니다.', 'The sign-in is unchanged.'),
+      hint: `${t('앱 안 터미널에 로그인 명령을 넣습니다. 확인하고 Enter를 누르세요.', 'This puts the sign-in command in the app\'s terminal. Check it, then press Enter.')}${login ? t(' 브라우저에서 새 계정으로 로그인하면 바뀝니다. 터미널에서 쓰는 계정도 함께 바뀝니다.', ' It switches once you sign in with the new account in the browser. The account the terminal uses changes too.') : ''}`, run: passwordApi.check,
     }).then((ok) => { if (ok) putInTerminal(LOGIN_CMD[kind]) }, (e: Error) => onError(e.message))
   }
+  if (terminal && login) return <Button data-ui="다른 계정으로" title={t('앱 안 터미널에 로그인 명령을 넣습니다. 확인하고 Enter를 누르세요', 'Puts the sign-in command in the app\'s terminal. Check it, then press Enter')} onClick={inTerminal}>{t('다른 계정으로', 'Switch account')}</Button>
   if (terminal) return <Button data-ui="터미널에서 로그인" title={t('앱 안 터미널에 로그인 명령을 넣습니다. 확인하고 Enter를 누르세요', 'Puts the sign-in command in the app\'s terminal. Check it, then press Enter')} onClick={inTerminal}>{t('터미널에서 로그인', 'Sign in in terminal')}</Button>
   const other = async () => {
     setSwitching(true)

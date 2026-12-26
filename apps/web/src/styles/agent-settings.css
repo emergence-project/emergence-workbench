@@ -26,7 +26,10 @@
 .ag-table .set-select { max-width: 100%; }
 .ag-accts th:nth-child(1) { width: 28%; }
 .ag-accts th:nth-child(2) { width: 34%; }
-.ag-accts th:nth-child(3) { width: 22%; }
+.ag-accts th:nth-child(3) { width: 18%; }
+/* 단추 둘(다른 계정으로 · 로그아웃)은 좁으면 두 줄로: 관리 칸이 넓어져 이메일이 끊기지 않게 (12/26) */
+.ag-accts th.ag-manage { width: 20%; }
+.ag-accts .ag-manage .setup-acts { flex-wrap: wrap; }
 /* 역할 이름은 낱말 가운데를 끊지 않는다: 영어에서 「conversatio/ns」로 갈렸다 (12/22) */
 .ag-accts td:nth-child(3) { overflow-wrap: normal; }
 .ag-next th:nth-child(1) { width: 34%; }

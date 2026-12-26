@@ -6,7 +6,10 @@ import Fastify from 'fastify'
 import { removeHere } from './accountRemove.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { saveClaudeLimits, setLimitsFile } from './agentLimits.js'
-import { accountEnv, accountOf, ClaudeAccounts, loginUrl, moveCodexSession, moveSession, startAccount, switchAccount, syncAccount } from './claudeAccounts.js'
+import { moveCodexSession, moveSession } from './accountSessions.js'
+import { setClaudeBaseDir } from './ask.js'
+import { accountEnv, accountOf, ClaudeAccounts, startAccount, switchAccount, syncAccount } from './claudeAccounts.js'
+import { loginUrl } from './loginOutput.js'
 import { registerClaudeAccounts, SCREEN_HEADER } from './routes/claudeAccounts.js'
 
 /** 계정 규칙이 보는 대화의 칸 */
@@ -455,6 +458,64 @@ describe('Claude 계정', () => {
     expect(s.roles).toEqual({ central: 'default', feedback: 'default', app: 'default', project: 'default', sub: 'default', record: 'default' })
     expect(fs.existsSync(dir)).toBe(false)
     expect(() => a.remove('default')).toThrow()
+  })
+
+  const signIn = (file: string, email: string) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify({ oauthAccount: { emailAddress: email } })) }
+
+  it('이름 수정 (12/26 피드백): 더한 계정은 이름만 바뀌고, 기기 기본 로그인에 붙인 이름은 그 이메일로 로그인한 동안만 보인다', () => {
+    const a = make()
+    const id = a.add('Pro').accounts[1]!.id
+    expect(a.rename(id, ' 연구용 ').accounts[1]).toMatchObject({ id, name: '연구용' })
+    expect(() => a.rename(id, ' ')).toThrow()
+    expect(() => a.rename('a000000', 'x')).toThrow()
+    // 로그인 전에는 붙일 계정이 없다
+    expect(() => a.rename('default', '내 계정')).toThrow()
+    const home = path.join(tmp, 'home', '.claude.json')
+    signIn(home, 'one@example.com')
+    const before = a.state().accounts[0]!
+    expect(before.named).toBeUndefined()
+    expect(a.rename('default', '내 계정').accounts[0]).toMatchObject({ name: '내 계정', named: true, email: 'one@example.com' })
+    // 다른 계정으로 로그인하면 옛 이름이 붙지 않는다
+    signIn(home, 'two@example.com')
+    expect(a.state().accounts[0]).toMatchObject({ name: before.name, email: 'two@example.com' })
+    expect(a.state().accounts[0]!.named).toBeUndefined()
+    signIn(home, 'one@example.com')
+    expect(a.rename('default', '').accounts[0]).toEqual(before)
+  })
+
+  it('로그아웃 (12/26 피드백): 더한 계정은 줄과 폴더가 남고, 기기 기본 로그인에는 폴더를 못 박지 않는다', async () => {
+    vi.stubEnv('CLAUDE_CONFIG_DIR', undefined)
+    make()
+    const log = path.join(tmp, 'log'), cli = path.join(tmp, 'claude'), home = path.join(tmp, 'home')
+    // 로그인이 든 파일을 지우고 받은 폴더를 적는 가짜 claude
+    fs.writeFileSync(cli, `#!/bin/sh\n[ "$2" = logout ] || exit 0\necho "\${CLAUDE_CONFIG_DIR-none}" >> "${log}"\nrm -f "\${CLAUDE_CONFIG_DIR-${home}}/.claude.json"\n`, { mode: 0o755 })
+    const a = new ClaudeAccounts(path.join(tmp, 'config'), { cli: () => cli, home, global: true })
+    try {
+      const id = a.add('Pro').accounts[1]!.id, dir = a.dirOf(id)!
+      signIn(path.join(dir, '.claude.json'), 'p@example.com')
+      signIn(path.join(home, '.claude.json'), 'one@example.com')
+      // 더한 계정이 기본 계정이어도 기기 기본 로그인을 로그아웃하면 그것만 빠진다
+      a.setRole('base', id)
+      expect((await a.logout('default')).accounts.map((x) => x.login)).toEqual([false, true])
+      const s = await a.logout(id)
+      expect(s.accounts.map((x) => [x.name, x.login])).toEqual([[expect.any(String), false], ['Pro', false]])
+      expect(s.base).toBe(id)
+      expect(fs.existsSync(dir)).toBe(true)
+      expect(fs.readFileSync(log, 'utf8').trim().split('\n')).toEqual(['none', dir])
+      await expect(a.logout('a000000')).rejects.toThrow()
+    } finally { setClaudeBaseDir(() => undefined) }
+  })
+
+  it('로그아웃 명령이 끝나도 로그인이 남아 있으면 못 했다고 알리고, 예제 모드에서는 하지 않는다', async () => {
+    const a = make()
+    signIn(path.join(tmp, 'home', '.claude.json'), 'one@example.com')
+    await expect(a.logout('default')).rejects.toThrow(/로그아웃하지 못했습니다/)
+    const app = Fastify()
+    const logout = vi.spyOn(a, 'logout')
+    registerClaudeAccounts(app, a, true)
+    expect((await app.inject({ method: 'POST', url: '/api/claude-accounts/default/logout', headers: { [SCREEN_HEADER]: '1' } })).statusCode).toBeGreaterThanOrEqual(400)
+    expect(logout).not.toHaveBeenCalled()
+    await app.close()
   })
 
   it('대화의 계정을 바꾸면 세션 파일을 옮겨 잇고, 일하는 중에는 막는다', () => {
