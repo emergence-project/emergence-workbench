@@ -4,6 +4,7 @@ import { hashOf, isOutside, isInside } from './fsutil.js'
 import { escapeLatexText, markdownToLatex } from '@rw/core'
 import { FIGURES_META, LIBRARY_SCOPE, TIKZ_LIBS, figureFile, listFigureSources, resolveFigure, type FigureKind } from './figures.js'
 import type { Registry } from './registry.js'
+import { realAt } from './envFolderParts.js'
 import { t } from './i18n.js'
 import { svgToPdf } from './svgPdf.js'
 
@@ -21,14 +22,17 @@ export interface FigureEmbeds {
 
 export type FigureEmbedResolver = (text: string, dirs: string[], allowParent?: boolean, graphicsExtensions?: boolean) => FigureEmbeds
 
+/** 그림은 프로젝트(와 라이브러리) 안의 파일만 쓴다. 링크는 따라가서 본다 (TeX가 읽는 폴더를 정하는 texBox.ts와 같은 기준) */
+export const figureInside = (abs: string, roots: string[]): boolean => { const real = realAt(abs); return roots.some((r) => isInside(realAt(r), real)) }
+
 /** 기존 Markdown 첨부 파일을 먼저 쓴다. 컴파일 때는 graphicx가 찾는 확장자도 살핀다. */
-function localFile(name: string, dirs: string[], allowParent: boolean, graphicsExtensions: boolean): string | undefined {
+function localFile(name: string, dirs: string[], roots: string[], allowParent: boolean, graphicsExtensions: boolean): string | undefined {
   const rel = path.normalize(name)
   if (path.isAbsolute(rel) || (!allowParent && isOutside(rel))) return undefined
   const variants = [rel, ...(graphicsExtensions && !path.extname(rel) ? ['.pdf', '.png', '.jpg', '.jpeg'].map((ext) => `${rel}${ext}`) : [])]
   for (const dir of dirs) for (const file of variants) {
     const abs = path.resolve(dir, file)
-    try { if (fs.statSync(abs).isFile()) return abs } catch { /* 다음 기존 경로를 살핀다. */ }
+    try { if (fs.statSync(abs).isFile() && figureInside(abs, roots)) return abs } catch { /* 다음 기존 경로를 살핀다. */ }
   }
   return undefined
 }
@@ -46,6 +50,7 @@ const box = (name: string): Draw => Object.assign(() => placeholder(name), { box
 /** 원본은 읽기만 하고, 생성 본문에서 쓸 경로·원본 바이트를 함께 돌려준다. */
 export function figureEmbedResolver(registry: Registry, rid?: string): FigureEmbedResolver {
   return (text, dirs, allowParent = false, graphicsExtensions = false) => {
+    const roots = [...(rid ? [registry.get(rid).repo] : []), ...(registry.libraryPath ? [registry.libraryPath] : [])]
     // 변환기가 실제로 그리는 그림만 모은다 (코드·수식·숨긴 메모는 제외).
     // ![[이름]]은 라이브러리 그림, ![캡션](대상)은 노트 폴더에 없을 때만 라이브러리 그림.
     const names = new Set<string>(), targets = new Set<string>()
@@ -65,7 +70,7 @@ export function figureEmbedResolver(registry: Registry, rid?: string): FigureEmb
         const { abs, folder, file, kind } = figureFile(registry, fig.id)
         const root = fs.realpathSync(folder.dir)
         const real = fs.realpathSync(abs)
-        if (!isInside(root, real) || !fs.statSync(real).isFile()) return undefined
+        if (!isInside(root, real) || !figureInside(real, [folder.repo]) || !fs.statSync(real).isFile()) return undefined
         const data = fs.readFileSync(real)
         const output = `figure-library/${fig.scope}/${file}`
         inputs.add(abs)
@@ -106,7 +111,7 @@ export function figureEmbedResolver(registry: Registry, rid?: string): FigureEmb
     }
     const snippets = new Map<string, string>()
     for (const name of names) {
-      const local = localFile(name, dirs, allowParent, graphicsExtensions)
+      const local = localFile(name, dirs, roots, allowParent, graphicsExtensions)
       const drawn = local && localSvg(name, local)
       if (drawn) { snippets.set(name, drawn.box ? drawn('') : centered(drawn('0.8\\linewidth'))); continue }
       if (local) {
@@ -121,7 +126,7 @@ export function figureEmbedResolver(registry: Registry, rid?: string): FigureEmb
     }
     for (const target of targets) {
       // 노트 폴더의 파일이 먼저다 (같은 이름의 라이브러리 그림이 있어도).
-      const local = localFile(target, dirs, allowParent, graphicsExtensions)
+      const local = localFile(target, dirs, roots, allowParent, graphicsExtensions)
       const draw = local ? localSvg(target, local) : library(target)
       if (draw) draws.set(target, draw)
     }

@@ -68,4 +68,18 @@ describe('내보낸 그림 경로 충돌', () => {
     expect(fs.readFileSync(path.join(library, 'figures/picture.png'))).toEqual(SHARED)
     expect(fs.readFileSync(note, 'utf8')).toBe(content)
   })
+
+  it('내보내기의 그림은 프로젝트 안의 파일만 쓴다', () => {
+    const dir = path.join(repo, 'workbench/notes/export-inside')
+    write(path.join(dir, 'note.md'), '![](mine.png)\n\n![](linked.png)\n')
+    write(path.join(dir, 'note.yaml'), 'name: Inside\n')
+    write(path.join(repo, 'export-pictures/mine.png'), LOCAL)
+    write(path.join(tmp, 'export-other/other.png'), SHARED)
+    fs.symlinkSync(path.join(repo, 'export-pictures/mine.png'), path.join(dir, 'mine.png'))
+    fs.symlinkSync(path.join(tmp, 'export-other/other.png'), path.join(dir, 'linked.png'))
+    const latex = { template: app.registry.template('article'), figures: figureEmbedResolver(app.registry, 'sample-research') }
+    const entries = zipEntries(exportNotes(app.registry.get('sample-research'), [pathKeyOf(path.relative(repo, path.join(dir, 'note.md')))], latex).zip)
+    expect(entries.get('mine.png')).toEqual(LOCAL)
+    expect(entries.has('linked.png')).toBe(false)
+  })
 })

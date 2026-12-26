@@ -13,7 +13,7 @@ function setup(name: string) {
   const library = path.join(tmp, `embeds-library-${name}`)
   const shared = path.join(library, 'figures')
   const own = path.join(repo, 'workbench', 'figures')
-  const notes = path.join(tmp, `embeds-notes-${name}`)
+  const notes = path.join(repo, `embeds-notes-${name}`)
   for (const dir of [shared, own, notes]) fs.mkdirSync(dir, { recursive: true })
   app.registry.setLibrary(library)
   return { shared, own, notes, resolve: figureEmbedResolver(app.registry, 'sample-research') }
@@ -181,6 +181,28 @@ describe('Markdown 그림 원본 모으기', () => {
     expect(embeds.inputs).not.toContain(meta)
     expect(embeds.inputs).not.toContain(outside)
     expect(embeds.preamble).toBe('')
+  })
+
+  it('그림은 프로젝트 안의 파일만 쓴다', () => {
+    const { own, notes, resolve } = setup('inside')
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20"/></svg>'
+    const other = path.join(tmp, 'embeds-other')
+    for (const dir of [other, path.join(repo, 'embeds-pictures')]) fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(other, 'a.svg'), svg)
+    fs.writeFileSync(path.join(repo, 'embeds-pictures/b.svg'), svg)
+    fs.symlinkSync(path.join(other, 'a.svg'), path.join(notes, 'linked.svg'))
+    fs.symlinkSync(other, path.join(notes, 'folder'))
+    fs.symlinkSync(path.join(repo, 'embeds-pictures/b.svg'), path.join(notes, 'mine.svg'))
+    for (const name of ['../../embeds-other/a.svg', 'linked.svg', 'folder/a.svg']) for (const parent of [true, false]) {
+      const r = resolve(`![그림](${name})\n\n![[${name}]]`, [notes], parent, parent)
+      expect([name, r.files, r.inputs, r.figure(name), r.image(name, '1cm')]).toEqual([name, [], [], undefined, undefined])
+    }
+    // 프로젝트 안이면 노트 폴더 밖의 것도, 링크로 둔 것도 그대로 쓴다
+    for (const name of ['../embeds-pictures/b.svg', 'mine.svg']) expect(resolve(`![[${name}]]`, [notes], true, true).figure(name)).toContain('figure-library-svg/note/')
+    // 프로젝트의 그림 폴더가 통째로 밖을 가리키는 링크여도 같다
+    fs.renameSync(own, `${own}-kept`)
+    fs.symlinkSync(other, own)
+    try { expect(resolve('![[a.svg]]', [notes]).files).toEqual([]) } finally { fs.unlinkSync(own); fs.renameSync(`${own}-kept`, own) }
   })
 
   it('빌드 하위 폴더나 파일의 심볼릭 링크를 따라 밖에 쓰지 않는다', () => {

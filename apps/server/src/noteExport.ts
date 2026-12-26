@@ -9,7 +9,7 @@ import { innerBody, NOTE_MACROS } from './noteBody.js'
 import { collectTexFiles, slugOf } from './noteCopy.js'
 import { WorkbenchError, type Workbench } from './workbench.js'
 import { makeZip, type ZipEntry } from './zip.js'
-import type { FigureEmbedResolver, FigureEmbeds } from './figureEmbeds.js'
+import { figureInside, type FigureEmbedResolver, type FigureEmbeds } from './figureEmbeds.js'
 import { withBlocks } from './noteBlocks.js'
 import { t as tl } from './i18n.js'
 
@@ -47,12 +47,12 @@ export function quietTitles(body: string): string {
   }).join('\n')
 }
 
-/** Markdown 노트가 부르는 그림 (노트 폴더 기준, 있는 것만) */
-function markdownAssets(text: string, dir: string): string[] {
+/** Markdown 노트가 부르는 그림 (노트 폴더 기준, 있는 것만). 프로젝트 안의 파일만 쓴다 */
+function markdownAssets(text: string, dir: string, repo: string): string[] {
   const out: string[] = []
   for (const m of text.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)|!\[\[([^\]|]+)/g)) {
     const rel = path.normalize((m[1] ?? m[2]!).trim())
-    if (!isOutside(rel) && !path.isAbsolute(rel) && fs.existsSync(path.join(dir, rel)) && fs.statSync(path.join(dir, rel)).isFile()) out.push(rel)
+    if (!isOutside(rel) && !path.isAbsolute(rel) && fs.existsSync(path.join(dir, rel)) && fs.statSync(path.join(dir, rel)).isFile() && figureInside(path.join(dir, rel), [repo])) out.push(rel)
   }
   return out
 }
@@ -61,7 +61,7 @@ function markdownAssets(text: string, dir: string): string[] {
 const latexBody = (m: ExportSource, text: string, figures?: FigureEmbeds) => (m.format === 'md' ? markdownToLatex(text, { figure: figures?.figure, image: figures?.image }) : innerBody(text))
 
 /** 라이브러리 출력 경로와 겹치는 로컬 그림만 묶음 안에서 옮긴다. 원문·원본은 그대로 둔다. */
-function exportBody(m: ExportSource, text: string, files: string[], dir: string, prefix: string, figures?: FigureEmbeds): { body: string; renamed: Map<string, string> } {
+function exportBody(m: ExportSource, text: string, files: string[], dir: string, repo: string, prefix: string, figures?: FigureEmbeds): { body: string; renamed: Map<string, string> } {
   const renamed = new Map<string, string>()
   if (m.format !== 'md' || !figures?.files.length) return { body: latexBody(m, text, figures), renamed }
   const paths = new Map<string, string>()
@@ -71,7 +71,7 @@ function exportBody(m: ExportSource, text: string, files: string[], dir: string,
   }
   let assets = 'note-assets'
   for (let n = 2; files.some((f) => overlaps(f, assets)); n++) assets = `note-assets-${n}`
-  for (const ref of markdownAssets(text, dir)) {
+  for (const ref of markdownAssets(text, dir, repo)) {
     if (!figures.files.some((f) => overlaps(ref, f.name))) continue
     const file = ref
     if (!files.includes(file)) continue
@@ -108,7 +108,7 @@ function filesOf(m: ExportSource, wb: Workbench): { mainAbs: string; text: strin
   const source = fs.readFileSync(mainAbs, 'utf8')
   // 끼워 넣은 블록은 원래 노트의 글로 (명세 123)
   const text = m.format === 'md' ? withBlocks(wb, mainAbs, source) : source
-  const { files, skipped } = m.format === 'md' ? { files: new Set([path.basename(mainAbs), ...markdownAssets(text, path.dirname(mainAbs))]), skipped: [] } : collectTexFiles(mainAbs)
+  const { files, skipped } = m.format === 'md' ? { files: new Set([path.basename(mainAbs), ...markdownAssets(text, path.dirname(mainAbs), wb.repo)]), skipped: [] } : collectTexFiles(mainAbs)
   const dir = path.dirname(mainAbs)
   // 같은 폴더의 .bib는 \bibliography 없이도 빌드에 쓰일 수 있어 함께 둔다 (연구노트 복사와 같게)
   for (const f of fs.readdirSync(dir)) if (f.endsWith('.bib')) files.add(f)
@@ -176,7 +176,7 @@ function exportSources(wb: Workbench, picked: ExportSource[], latex: ExportLatex
       for (const f of files) entries.push({ name: `${prefix}${f}`, data: fs.readFileSync(path.join(dir, f)) })
     } else {
       const figures = figuresFor(m, text, dir)
-      const { body, renamed } = exportBody(m, text, files, dir, prefix, figures)
+      const { body, renamed } = exportBody(m, text, files, dir, repo, prefix, figures)
       collectFigures(figures)
       const own = fs.existsSync(path.join(dir, NOTE_MACROS))
       if (own && !files.includes(NOTE_MACROS)) files.push(NOTE_MACROS)
@@ -212,7 +212,7 @@ function exportSources(wb: Workbench, picked: ExportSource[], latex: ExportLatex
       used.add(slug)
       const mainRel = path.basename(mainAbs)
       const figures = figuresFor(m, text, path.dirname(mainAbs))
-      const { body, renamed } = exportBody(m, text, files, path.dirname(mainAbs), '', figures)
+      const { body, renamed } = exportBody(m, text, files, path.dirname(mainAbs), repo, '', figures)
       collectFigures(figures)
       entries.push({ name: `notes/${slug}/body.tex`, data: `% ${m.name} (${m.main})\n${quietTitles(body)}` })
       if (fs.existsSync(path.join(path.dirname(mainAbs), NOTE_MACROS))) {
