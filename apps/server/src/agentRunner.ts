@@ -62,7 +62,7 @@ const inputOf = (u: Usage) => (u.input_tokens ?? 0) + (u.cache_read_input_tokens
 export const AUTO_COMPACT_WINDOW: number = compactWindowFor(COMPACT_DEFAULTS.other)
 
 type Sdk = {
-  type: string; uuid?: string; user_message_uuid?: string; user_message_uuids?: string[]; subtype?: string; session_id?: string; message?: { content?: unknown }; parent_tool_use_id?: string | null; is_error?: boolean
+  type: string; uuid?: string; user_message_uuid?: string; user_message_uuids?: string[]; subtype?: string; session_id?: string; message?: { content?: unknown; model?: string }; parent_tool_use_id?: string | null; is_error?: boolean
   total_cost_usd?: number; duration_ms?: number; errors?: string[]; result?: string; usage?: Usage; modelUsage?: Record<string, { contextWindow?: number }>
   event?: { type?: string; delta?: { type?: string; text?: string } }
   rate_limit_info?: unknown; status?: string | null; compact_metadata?: { trigger?: string; pre_tokens?: number; post_tokens?: number }; tasks?: { ambient?: boolean }[]
@@ -86,13 +86,13 @@ export function eventsOf(m: Sdk, context?: number, compactWindow = AUTO_COMPACT_
   // 뒤에서 도는 명령 · 하위 에이전트 (ambient = 사용자가 볼 일이 아닌 것은 세지 않는다)
   if (m.type === 'system' && m.subtype === 'background_tasks_changed' && Array.isArray(m.tasks)) return [{ type: 'tasks', count: m.tasks.filter((x) => !x.ambient).length }]
   if (m.type === 'assistant') {
-    const sub = m.parent_tool_use_id ? true : undefined
+    const sub = m.parent_tool_use_id ? { sub: true, by: { call: m.parent_tool_use_id, ...(m.message?.model && !m.message.model.startsWith('<') && { model: m.message.model }) } } : undefined
     const blocks = Array.isArray(m.message?.content) ? (m.message!.content as Block[]) : []
     const out: RunEvent[] = []
     for (const b of blocks) {
-      if (b.type === 'text' && b.text) out.push({ type: 'text', text: b.text, ...(sub && { sub }) })
+      if (b.type === 'text' && b.text) out.push({ type: 'text', text: b.text, ...sub })
       else if (b.type === 'thinking' && b.thinking?.trim() && !sub) out.push({ type: 'think', text: b.thinking })
-      else if (b.type === 'tool_use' && b.name) out.push({ type: 'tool', tool: b.name, input: (b.input && typeof b.input === 'object' ? b.input : {}) as Record<string, unknown>, ...(sub && { sub }), ...(b.id && { id: b.id }) })
+      else if (b.type === 'tool_use' && b.name) out.push({ type: 'tool', tool: b.name, input: (b.input && typeof b.input === 'object' ? b.input : {}) as Record<string, unknown>, ...sub, ...(b.id && { id: b.id }) })
     }
     return out
   }

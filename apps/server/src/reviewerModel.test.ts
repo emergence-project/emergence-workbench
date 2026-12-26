@@ -1,7 +1,7 @@
 // 깊은 검토의 모델 (12/26): 만든 모델과 다른 모델이 본다. 없거나 한도면 다음 모델, 모두 없으면 같은 모델이 보고 그렇게 적는다
 import { describe, expect, it } from 'vitest'
 import type { OneShot } from './agentRun.js'
-import { familyOf, makersOf, noteMaker, withReviewer, type MadeBy } from './reviewerModel.js'
+import { familyOf, makersOf, noteMaker, noteSub, passMakers, withReviewer, type MadeBy } from './reviewerModel.js'
 
 const chat = (o: Partial<MadeBy & { agent: string; model: string; items: { kind: string }[] }> = {}) => ({ agent: 'claude-code', model: 'opus', items: [{ kind: 'user' }], ...o })
 const LIMIT = 'You\'ve hit your weekly limit · resets 3pm'
@@ -76,5 +76,29 @@ describe('검토 모델', () => {
     expect(makersOf(chat()).sure).toBe(false)
     expect(makersOf(chat({ agent: 'my-acp', madeBy: ['my-acp:default'] })).sure).toBe(false)
     expect(familyOf('octopus')).toBeUndefined()
+  })
+
+  it('하위 에이전트: 정한 모델이나 답한 모델을 적고, 둘 다 모르면 모름이다', () => {
+    const c = chat({ madeBy: ['opus'] }), agent = (id: string, input = {}) => ({ type: 'tool' as const, tool: 'Agent', input, id })
+    noteSub(c, agent('a', { model: 'sonnet' }))
+    expect(makersOf(c)).toEqual({ families: new Set(['opus', 'sonnet']), sure: true })
+    noteSub(c, agent('b')); noteSub(c, agent('opus-c'))
+    expect(makersOf(c).sure).toBe(false)
+    noteSub(c, { type: 'text', text: 'x', sub: true, by: { call: 'b', model: 'claude-fable-5-2' } })
+    noteSub(c, { type: 'tool', tool: 'Read', input: {}, sub: true, by: { call: 'opus-c', model: 'claude-opus-5-6' } })
+    expect(makersOf(c)).toEqual({ families: new Set(['opus', 'sonnet', 'fable']), sure: true })
+    noteSub(c, { type: 'text', text: 'x', sub: true, by: { call: 'd' } })
+    expect(c.madeBy).toHaveLength(4)
+  })
+  it('일을 이으면 앞 대화의 모델을 합치고, 앞 대화에 기록이 없으면 모름이다', () => {
+    const to = chat({ madeBy: ['fable'] })
+    passMakers({ madeBy: ['opus'] }, to)
+    expect(to.madeBy).toEqual(['opus', 'fable'])
+    const next = chat(); passMakers(to, next); noteMaker(next)
+    expect(makersOf(next)).toEqual({ families: new Set(['opus', 'fable']), sure: true })
+    const old = chat(); passMakers({}, old); noteMaker(old)
+    expect(makersOf(old).sure).toBe(false)
+    const back = chat({ items: [{ kind: 'text' }] }); passMakers({ madeBy: ['opus'] }, back)
+    expect(makersOf(back).sure).toBe(false)
   })
 })

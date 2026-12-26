@@ -6,7 +6,7 @@
  */
 import type { ChatEffort, ModelChoice } from '@rw/core/contract/agentChats'
 import { limitOf } from './agentBoard.js'
-import type { OneShot } from './agentRun.js'
+import type { OneShot, RunEvent } from './agentRun.js'
 
 const FAMILIES = ['opus', 'fable', 'sonnet', 'haiku'] as const
 export type Family = (typeof FAMILIES)[number]
@@ -21,16 +21,27 @@ export const familyOf = (model: string): Family | undefined => FAMILIES.find((f)
 /** 앱이 대화에 적어 두는, 그 대화를 돌린 모델들 (agentChatsStored.ts Stored). 이 기록을 들이기 전의 차례가 있으면 UNKNOWN이 함께 있다 */
 export interface MadeBy { madeBy?: string[] }
 const UNKNOWN = '?'
+const add = (c: MadeBy, name: string) => { if (!c.madeBy?.includes(name)) c.madeBy = [...(c.madeBy ?? []), name] }
 export function noteMaker(c: MadeBy & { agent: string; model: string; items: readonly { kind: string }[] }): void {
   const seen = c.madeBy ?? (c.items.some((i) => i.kind !== 'user') ? [UNKNOWN] : [])
   const now = c.agent === 'claude-code' ? c.model : `${c.agent}:${c.model}`
   c.madeBy = seen.includes(now) ? seen : [...seen, now]
 }
+/** 하위 에이전트의 모델: 띄울 때 정한 모델, 없으면 그 답이 알린 모델. 답이 오기 전에는 「?호출」이라 모름이다 */
+export function noteSub(c: MadeBy, e: RunEvent): void {
+  if (e.type !== 'tool' && e.type !== 'text') return
+  if (e.by?.model) { c.madeBy = c.madeBy?.filter((x) => x !== `${UNKNOWN}${e.by!.call}`); add(c, e.by.model) }
+  if (e.type === 'tool' && (e.tool === 'Agent' || e.tool === 'Task')) add(c, typeof e.input.model === 'string' ? e.input.model : `${UNKNOWN}${e.id ?? ''}`)
+}
+/** 일을 이은 대화에 앞 대화를 돌린 모델을 더한다. 앞 대화에 기록이 없으면 모름이다 */
+export function passMakers(from: MadeBy, to: MadeBy & { items: readonly { kind: string }[] }): void {
+  to.madeBy = [...new Set([...(from.madeBy ?? [UNKNOWN]), ...(to.madeBy ?? (to.items.some((i) => i.kind !== 'user') ? [UNKNOWN] : []))])]
+}
 /** 만든 갈래들. sure = 모두 안다. Codex · Gemini는 Claude와 다른 모델이라 갈래 없이 안다 */
 export function makersOf(c: MadeBy & { agent: string; model: string }): { families: Set<Family>; sure: boolean } {
   const names = c.madeBy?.length ? c.madeBy : [UNKNOWN, c.agent === 'claude-code' ? c.model : `${c.agent}:${c.model}`]
-  const families = new Set(names.flatMap((n) => familyOf(n) ?? []))
-  return { families, sure: names.every((n) => familyOf(n) !== undefined || /^(?:codex|gemini):/.test(n)) }
+  const families = new Set(names.filter((n) => !n.startsWith(UNKNOWN)).flatMap((n) => familyOf(n) ?? []))
+  return { families, sure: names.every((n) => (!n.startsWith(UNKNOWN) && familyOf(n) !== undefined) || /^(?:codex|gemini):/.test(n)) }
 }
 
 /** 그 모델을 쓸 수 없다는 오류인가: 한도이거나 없는 모델. 그 밖의 오류는 모델을 바꿔도 같다 */
