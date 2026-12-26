@@ -6,6 +6,7 @@
 #   use_node22  찾은 폴더를 PATH 맨 앞에 둔다. 못 찾으면 PATH를 그대로 두고 1
 #               그래도 pnpm이 PATH에 없으면 그 node의 실제 폴더를 뒤에 더한다: Homebrew node@22는 /opt/homebrew/bin에 node 링크만 있고
 #               Corepack의 pnpm은 node@22/bin에만 있을 수 있다 (12/13, 서비스의 업데이트가 spawn pnpm ENOENT로 실패)
+#   use_rust    cargo를 PATH에서 찾게 한다: ~/.cargo/bin → 지금 PATH → Homebrew의 rustup. Homebrew는 rustup의 cargo를 /opt/homebrew/bin에 두지 않는다 (12/27). 없으면 1
 #   base_path   PATH를 사용자 폴더 → Homebrew · TeX → 시스템 폴더 차례로 고친다(겹친 것은 처음 하나만). launchd처럼 짧은 PATH에서도 Homebrew가 시스템 git 등보다 먼저
 
 ko() {
@@ -34,6 +35,17 @@ use_node22() {
   real="${${:-$d/node}:A:h}"
   command -v pnpm >/dev/null || { [ -x "$real/pnpm" ] && export PATH="$PATH:$real"; }
   return 0
+}
+
+use_rust() {
+  local d
+  # RW_RUST_FALLBACK: PATH 뒤에 볼 Homebrew 자리. 시험이 이 맥의 실제 rustup을 보지 않게 비운다
+  [ -x "$HOME/.cargo/bin/cargo" ] && export PATH="$HOME/.cargo/bin:$PATH"
+  command -v cargo >/dev/null && return 0
+  for d in ${=RW_RUST_FALLBACK-/opt/homebrew/opt/rustup/bin /usr/local/opt/rustup/bin}; do
+    [ -x "$d/cargo" ] && { export PATH="$d:$PATH"; return 0 }
+  done
+  return 1
 }
 
 base_path() { local -a mine sys=(/usr/bin /bin /usr/sbin /sbin); local d

@@ -170,9 +170,13 @@ describe('service.sh 격리 켜기', { skip: noZsh }, () => {
 
 /**
  * 임시 HOME 안에 가짜 앱 폴더를 만들어 install.sh를 돌린다. service.sh · make-app.sh는 가짜 스크립트이고,
- * pnpm · node · open · sleep · uname은 가짜 함수다. serviceExit는 service.sh의 하위 명령마다 끝 코드
+ * pnpm · node · open · sleep · uname은 가짜 함수다. serviceExit는 service.sh의 하위 명령마다 끝 코드.
+ * brewRust = Homebrew의 rustup 자리에 cargo가 있을 때 가짜 make-desktop.sh의 끝 코드, null = Rust가 없음. 주지 않으면 창 단계를 뺀다(--no-desktop)
+ * @param {Record<string, number>} serviceExit
+ * @param {string} [lang]
+ * @param {number | null} [brewRust]
  */
-function runInstall(serviceExit, lang = 'ko_KR.UTF-8') {
+function runInstall(serviceExit, lang = 'ko_KR.UTF-8', brewRust) {
   const root = tmp()
   const repo = path.join(root, 'app')
   fs.mkdirSync(path.join(repo, 'scripts'), { recursive: true })
@@ -182,6 +186,9 @@ function runInstall(serviceExit, lang = 'ko_KR.UTF-8') {
   const cases = Object.entries(serviceExit).map(([k, v]) => `  ${k}) exit ${v} ;;`).join('\n')
   fs.writeFileSync(path.join(repo, 'scripts/service.sh'), `echo "service $1" >> ${JSON.stringify(log)}\ncase "$1" in\n${cases}\nesac\n`)
   fs.writeFileSync(path.join(repo, 'scripts/make-app.sh'), `echo "make-app" >> ${JSON.stringify(log)}\n`)
+  fs.writeFileSync(path.join(repo, 'scripts/make-desktop.sh'), `echo "make-desktop" >> ${JSON.stringify(log)}\nexit ${brewRust ?? 0}\n`)
+  const keg = path.join(root, 'rustup-bin')
+  if (typeof brewRust === 'number') { fs.mkdirSync(keg); fs.writeFileSync(path.join(keg, 'cargo'), '#!/bin/sh\n', { mode: 0o755 }) }
   const script = `
 calls=${JSON.stringify(log)}
 uname() { echo Darwin }
@@ -189,9 +196,9 @@ node() { case "$1" in -e) printf 22 ;; -v) echo v22 ;; esac }
 pnpm() { echo "pnpm $*" >> "$calls"; [ "$1" = -v ] && echo 12; return 0 }
 open() { echo "open" >> "$calls" }
 sleep() { echo "sleep $1" >> "$calls" }
-source ${JSON.stringify(path.join(repo, 'scripts/install.sh'))} --no-dock --no-agents --no-desktop
+source ${JSON.stringify(path.join(repo, 'scripts/install.sh'))} --no-dock --no-agents${brewRust === undefined ? ' --no-desktop' : ''}
 `
-  const r = spawnSync('/bin/zsh', ['-c', script], { encoding: 'utf8', env: { HOME: root, PATH: '/usr/bin:/bin', LANG: lang } })
+  const r = spawnSync('/bin/zsh', ['-c', script], { encoding: 'utf8', env: { HOME: root, PATH: '/usr/bin:/bin', LANG: lang, RW_RUST_FALLBACK: keg } })
   const calls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []
   return { ...r, calls, repo }
 }
@@ -227,6 +234,26 @@ source ${JSON.stringify(path.join(r.repo, 'scripts/install.sh'))} --no-dock --no
     assert.notEqual(again.status, 0, again.stdout + again.stderr)
     assert.match(again.stdout, /설치가 「4\. 앱」 단계에서 멈췄습니다/)
     assert.match(again.stdout, /✓ 서비스 등록/)
+  })
+})
+
+describe('install.sh 앱 창 단계', { skip: noZsh }, () => {
+  it('Homebrew의 rustup에만 cargo가 있어도 Tauri 창을 만든다', () => {
+    const r = runInstall({ install: 0 }, undefined, 0)
+    assert.equal(r.status, 0, r.stdout + r.stderr)
+    assert.deepEqual(r.calls.filter((c) => c.startsWith('make-')), ['make-desktop'])
+    assert.match(r.stdout, /✓ 앱 \(Tauri 창/)
+  })
+  it('창을 만들지 못하면 그것만 알리고, Rust가 없다고 하지 않는다', () => {
+    const r = runInstall({ install: 0 }, undefined, 1)
+    assert.deepEqual(r.calls.filter((c) => c.startsWith('make-')), ['make-desktop', 'make-app'])
+    assert.match(r.stdout, /! Tauri 창을 만들지 못해 실행기를 씀/)
+    assert.doesNotMatch(r.stdout, /Rust가 없음/)
+  })
+  it('Rust가 없으면 실행기를 만들고 Rust가 없다고 알린다', () => {
+    const r = runInstall({ install: 0 }, undefined, null)
+    assert.deepEqual(r.calls.filter((c) => c.startsWith('make-')), ['make-app'])
+    assert.match(r.stdout, /– Tauri 창 \(Rust가 없음/)
   })
 })
 
@@ -286,6 +313,15 @@ describe('common.sh', { skip: noZsh }, () => {
     const [first, second] = r.stdout.trim().split('\n')
     assert.equal(first, `code=0 ${fs.realpathSync(path.join(r.root, 'keg'))}/pnpm`, r.stderr)
     assert.ok(second?.startsWith(path.join(r.root, 'linked') + ':'), second)
+  })
+
+  it('use_rust: ~/.cargo/bin이 먼저, 그다음 PATH, 둘 다 없을 때만 Homebrew의 rustup 자리를 쓴다', () => {
+    const put = (...dirs) => dirs.map((d) => `mkdir -p "$HOME/${d}" && printf "#!/bin/sh\\n" > "$HOME/${d}/cargo" && chmod +x "$HOME/${d}/cargo"`).join('; ')
+    const run = (...dirs) => { const r = runCommon(`${put(...dirs)}; RW_RUST_FALLBACK="$HOME/none $HOME/keg"; use_rust; echo "$? $(command -v cargo)"`, { path: ['bin'] }); return r.stdout.trim().replace(`${r.root}/`, '') }
+    assert.equal(run('.cargo/bin', 'bin', 'keg'), '0 .cargo/bin/cargo')
+    assert.equal(run('bin', 'keg'), '0 bin/cargo')
+    assert.equal(run('keg'), '0 keg/cargo')
+    assert.equal(run('other'), '1')
   })
 
   it('base_path는 사용자 PATH를 앞에 두고 Homebrew · 시스템 폴더를 한 번씩만 뒤에 붙인다', () => {
