@@ -137,7 +137,7 @@ export function problemChecker(repo: string, add: Add) {
         const dir = path.join(repo, 'workbench', PROBLEMS_DIR, pid)
         const used = fs.readdirSync(dir).filter((f) => f.endsWith('.yaml') && f !== PROBLEM_FILE && !f.startsWith('.'))
           .filter((f) => parseAttempt(f.slice(0, -5), fs.readFileSync(path.join(dir, f), 'utf8'))?.worker).length
-        if (used > p.limit) add('problem-work', list[0]!, `시작한 시도가 ${used}개로 한도 ${p.limit}을 넘습니다. 넘겨 시작한 시도는 후보로 되돌리고 방향 보고를 냅니다(direction_report · pnpm agent:problem … direction).`, `${used} attempts were started, over the limit of ${p.limit}. Set the extra attempt back to a candidate and file a direction report (direction_report · pnpm agent:problem … direction).`)
+        if (used > p.limit) add('problem-work', list[0]!, `시작한 시도가 ${used}개로 한도 ${p.limit}을 넘습니다. 흐름은 이제 읽기만 합니다: 흐름 파일의 변경을 되돌리고, 이 일은 작업의 보고에 적으세요(report_task).`, `${used} attempts were started, over the limit of ${p.limit}. Flows are read-only now: undo the change to the flow files and put this work in a task report (report_task).`)
       }
     },
   }
