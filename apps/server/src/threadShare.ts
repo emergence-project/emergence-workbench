@@ -9,15 +9,17 @@ import os from 'node:os'
 import type { AgentRunner, RunInput } from './agentRun.js'
 
 const THREAD_VARS = ['OMP_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS']
+/** 이 앱의 시험(vitest)이 읽는 몫 (12/26, scripts/test-workers.ts). vitest는 위의 두 값을 따르지 않는다 */
+const TEST_VAR = 'RW_TEST_SHARE'
 
 export function threadEnv(limit: number, cpus = os.availableParallelism(), own: NodeJS.ProcessEnv = process.env): Record<string, string> {
   const share = String(Math.max(1, Math.floor(cpus / Math.max(1, limit))))
-  return Object.fromEntries(THREAD_VARS.filter((k) => !own[k]).map((k) => [k, share]))
+  return Object.fromEntries([...THREAD_VARS.filter((k) => !own[k]), TEST_VAR].map((k) => [k, share]))
 }
 
 /** 프로젝트 대화에 주는 한 줄: 처음 값을 알아야 코어가 비었을 때 올릴 수 있다 */
 function threadBrief(env: Record<string, string>): string {
-  const set = Object.entries(env).map(([k, v]) => `${k}=${v}`).join(' ')
+  const set = THREAD_VARS.filter((k) => env[k]).map((k) => `${k}=${env[k]}`).join(' ')
   return set && `\nYour shell starts with ${set}: this conversation's share of the CPU cores, because other conversations may compute at the same time. For a heavy run, check the load first (uptime) and set a higher value on that command only when cores are idle. Tools that ignore these variables (multiprocessing, Julia threads, JAX) need the same limit set by hand.`
 }
 

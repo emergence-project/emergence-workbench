@@ -9,9 +9,11 @@ import { EditViewPick, type EditView } from '../NoteToolbar'
 import type { RenderOptions } from '../ObsidianMarkdown'
 import { Button, TextButton } from '../parts/Button'
 import { PaneHead } from '../parts/PageHead'
+import { Segmented } from '../parts/Segmented'
 import { qk } from '../queries'
 import { go } from '../router'
 import { DocCrumb, LockMark, Sec } from './docParts'
+import { SpecEdit } from './SpecEdit'
 import { discardDraft, docDraft, dropDraft, keepDraft, type DocDraft } from './drafts'
 import type { DocsModel, SpecRow } from './model'
 import { posOf } from './text'
@@ -42,6 +44,8 @@ export function DocEdit({ model, path, title, file, row, line, opts, onClose }: 
 }) {
   const [placed, setPlaced] = useState<Placed & { n: number; hash: string; at: number }>(() => { const p = placeDraft(file.text, docDraft(path)); return { ...p, n: 0, hash: file.hash, at: line ? posOf(p.body.replace(/\r/g, ''), line) : 0 } })
   const [body, setBody] = useState(placed.body), [view, setView] = useState<EditView>('live'), [diff, setDiff] = useState(false), [kept, setKept] = useState(true)
+  // 읽는 화면이 열두 칸으로 보이는 명세는 고칠 때도 같은 칸으로 연다 (DocView의 report와 같은 글)
+  const bySpec = row?.spec?.kind === 'spec' && !row.spec.design, [whole, setWhole] = useState(false), parts = bySpec && !whole
   const asked = useRef(docDraft(path)?.asked), [, redraw] = useState(0)
   const { busy, run, write } = useSend(), client = useQueryClient()
   const way = model.way(path, row?.spec), direct = way?.way === 'direct', ask = file.locked && !direct
@@ -70,7 +74,11 @@ export function DocEdit({ model, path, title, file, row, line, opts, onClose }: 
     <section className="pane file-tab">
       <PaneHead className="about-tools ad-edit-head" ui="편집 머리줄">
         <DocCrumb model={model} path={path} title={title} />{file.locked && <LockMark />}
-        {!diff && <EditViewPick view={view} onView={setView} />}
+        {!diff && bySpec && <Segmented small role="radiogroup" aria-label={t('수정할 범위', 'What to edit')} data-ui="수정할 범위">
+          <button className={whole ? '' : 'on'} role="radio" aria-checked={!whole} title={t('읽는 화면과 같은 칸으로 보고 칸마다 고칩니다', 'The same parts as the reading view, edited one at a time')} onClick={() => setWhole(false)}>{t('칸별로', 'By part')}</button>
+          <button className={whole ? 'on' : ''} role="radio" aria-checked={whole} title={t('파일에 적힌 차례 그대로 온 글을 고칩니다', 'The whole file, in the order it is written')} onClick={() => setWhole(true)}>{t('전체 글', 'Whole doc')}</button>
+        </Segmented>}
+        {!diff && !parts && <EditViewPick view={view} onView={setView} />}
         <span className="ad-acts" data-ui="글에 하는 일">
           {changed && <span className="muted ad-kept" data-ui="남겨 둠" role="status">{kept ? t('고치는 중 · 이 컴퓨터에 남겨 둠', 'Editing · kept on this computer') : t('이 컴퓨터에 남기지 못함', 'Could not be kept on this computer')}</span>}
           <Button sm data-ui="고치기 취소" disabled={busy} onClick={() => { discardDraft(path); onClose() }}>{t('취소', 'Cancel')}</Button>
@@ -94,6 +102,7 @@ export function DocEdit({ model, path, title, file, row, line, opts, onClose }: 
         <Changes from={placed.base} to={next} />
         {placed.missed.length > 0 && <Sec ui="얹지 못한 곳" name={t('얹지 못한 내 글', 'My text that could not be placed')} n={placed.missed.length}>{placed.missed.map((h, n) => <div key={n} className="kcard-diff ad-hunk">{h.add.map((l, i) => <RawLine key={i} text={l} />)}</div>)}</Sec>}
       </article></div>
+        : parts ? <SpecEdit key={placed.n} title={title} body={body} line={placed.n ? undefined : line} opts={opts} onBody={edit} onSave={() => void save()} />
         : <ConceptEditor key={placed.n} initial={body} options={opts} editView={view} at={placed.at} label={t('글의 본문', 'Doc text')} hint={t('본문을 적습니다.', 'Write the text.')} onChange={edit} onSave={() => void save()} onCancel={(dirty) => { if (!dirty && !changed) onClose() }} />}
     </section>
   </main>
