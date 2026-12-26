@@ -190,7 +190,7 @@ export function MockupCard({ chat, it, onError, dock, pager }: CardProps) {
   return (
     <AskFrame dock={dock} kind="plan" done={false} ui="시안 카드" className="ac-mockup-card"
       top={<AskHead kind="question" q={m.q ?? t('어느 시안으로 만들까요?', 'Which mockup should it build?')} pager={pager} />}>
-      {m.files.length > 0 && <AskBox label={t('시안', 'Mockup')}><Mockups text={m.files.map((f) => `mockups/${f}.png`).join(' ')} chat={chat.id} /></AskBox>}
+      {m.files.length > 0 && <AskBox label={m.files.length > 1 ? t(`시안 ${m.files.length}개`, `${m.files.length} mockups`) : t('시안', 'Mockup')}><Mockups text={m.files.map((f) => `mockups/${f}.png`).join(' ')} chat={chat.id} /></AskBox>}
       <div className="muted ac-hint ac-choices-q">{t('이 카드는 사용자만 답합니다', 'Only you can answer this card')}</div>
       <Choices busy={busy}
         choices={m.options.length > 1
