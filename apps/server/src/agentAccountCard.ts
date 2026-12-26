@@ -23,7 +23,7 @@ const plainLine = (s: string) => s.replace(/\p{C}+/gu, ' ').replace(/\s+/g, ' ')
 /** 에이전트에게 전하는 답 */
 function accountNote(it: AccountCard): string {
   if (it.answer === 'switched') return `[Automatic message from the app] The user approved the account card: this conversation now runs on the account "${it.to.name}", which can cost money as it is used. Continue the work that waited for it.`
-  return `The user refused to change this conversation to the account "${it.to.name}".${it.note ? ` The user's reason: ${it.note}` : ''} Do not propose it again unless the user asks.`
+  return `The user refused to change this conversation to the account "${it.to.name}".${it.note ? ` The user's reason: "${it.note}".` : ''} Do not propose it again unless the user asks.`
 }
 
 export abstract class AccountCardChats extends EnvAskChats {
@@ -36,7 +36,7 @@ export abstract class AccountCardChats extends EnvAskChats {
   accountAsk(id: string, b: AccountAskBody): AccountAsked {
     if (b.chat !== undefined && b.chat !== id) throw new WorkbenchError(403, t('다른 대화의 계정은 중앙 대화만 제안합니다', 'Only the central conversation can propose an account for another conversation. Leave out chat to propose it for this one'))
     const c = this.must(id), rows = this.rowsFor(c), cur = this.accountKey(c)
-    if (!rows || !cur || c.machine || c.archived || c.handedTo || c.asked) throw new WorkbenchError(409, t('이 대화에는 계정을 제안할 수 없습니다', 'An account cannot be proposed for this conversation'))
+    if (!rows || !cur || c.machine || c.archived || c.handedTo || c.asked || c.retired || c.debate) throw new WorkbenchError(409, t('이 대화에는 계정을 제안할 수 없습니다', 'An account cannot be proposed for this conversation'))
     const want = b.account.toLowerCase(), byId = rows.filter((a) => a.id === b.account), hits = byId.length ? byId : rows.filter((a) => a.name.toLowerCase() === want)
     const to = hits[0]
     if (!to || hits.length > 1) return { say: `Not proposed: ${to ? 'more than one account has this name; use the id' : 'there is no such account'}. Accounts of this agent: ${rows.map((a) => `${a.name} (${a.id}${a.login ? '' : ', signed out'})`).join(', ')}.` }
@@ -44,10 +44,12 @@ export abstract class AccountCardChats extends EnvAskChats {
     if (!to.login) return { say: `Not proposed: "${to.name}" is signed out. Only the user can sign in, in Settings › Agents.` }
     const cost = this.costlyPick(id, to.id)
     if (!cost) return { say: `Not proposed: "${to.name}" does not cost extra money, so it needs no card. The user can pick it on the model button of the input box; Central can move a conversation that waits for a usage limit with chat_move.` }
+    const why = clip(plainLine(b.why), ACCOUNT_WHY_MAX)
+    if (!why) return { say: 'Not proposed: why has no readable text. Say in one or two sentences why the account is needed.' }
     const open = cardsOf(c).filter((x) => !x.answer)
     for (const x of open) { x.answer = 'withdrawn'; x.answeredAt = now() }
     const card: AccountCard = {
-      kind: 'account', at: now(), id: crypto.randomBytes(6).toString('hex'), why: clip(plainLine(b.why), ACCOUNT_WHY_MAX),
+      kind: 'account', at: now(), id: crypto.randomBytes(6).toString('hex'), why,
       from: { id: cur.id, name: rows.find((a) => a.id === cur.id)?.name ?? cur.id }, to: { id: to.id, name: to.name, cost, ...(to.spend && { usd: to.spend.usd }) },
     }
     c.items.push(card)

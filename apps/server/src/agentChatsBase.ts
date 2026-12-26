@@ -468,6 +468,10 @@ export const ownLabels = (c: Pick<Stored, 'own'>): { label: string; place: strin
   ...(c.own?.folders ?? []).map((f) => ({ place: f.path, label: `${f.access === 'read' ? t('폴더 읽기', 'Read folder') : t('폴더 읽기와 수정', 'Read and edit folder')} · ${f.path}` })),
   ...(c.own?.sites ?? []).map((s) => ({ place: s, label: t(`사이트 · ${s}`, `Site · ${s}`) })),
 ]
+/** 물러나 읽기만 하는 대화의 답하지 않은 계정 카드를 닫는다 (agentAccountCard.ts): 꺼낼 수 없어 답할 길이 없다. 저장은 부르는 쪽이 */
+export function closeAccountCards(c: Stored): void {
+  c.items = c.items.map((it) => it.kind === 'account' && !it.answer ? { ...it, answer: 'withdrawn', answeredAt: now() } : it)
+}
 export const wireOf = (c: Stored): Chat => {
   const jobs = jobsWire(c.jobs, c.items, !!c.live), checks = checksOf(c)
   return { ...rowOf(c), items: c.items.map((i) => wireItem(i, c.askMeta)), always: [...(c.alwaysKeys ?? []).map((a) => a.label), ...ownLabels(c).map((x) => x.label)], todos: c.todos.map((x) => ({ ...x })), ...(c.trimmed && { trimmed: c.trimmed }), ...(jobs && { jobs }), ...(checks && { checks }) }

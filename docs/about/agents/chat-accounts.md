@@ -118,6 +118,7 @@ code:
   - 출처: 사용자 결정(명세 138 Q3, 12/26)
 - **에이전트는 돈이 드는 계정을 카드로 제안하기만 하고, 사용자가 화면에서 승인할 때만 그 대화 하나의 계정이 바뀐다. 비밀번호는 묻지 않는다.** (2026-12-26)
   - 까닭: 전에는 거절만 받아, 한도에 걸린 일을 이어 가려면 사용자가 계정을 직접 찾아 바꿔야 했다.
+  - 다시 볼 때: 승인한 뒤에도 같은 까닭의 카드가 자주 다시 떠, 누르는 일이 번거로울 때.
   - 출처: 사용자 결정(명세 140 「고침」, 12/26)
 - **대화가 도는 컴퓨터의 값을 쓰고 화면도 그 값을 보인다. 서버를 쓰는 맥은 서버의 계정 · 한도와 대화 종류별 계정, 이 컴퓨터의 계정, 다른 기기의 계정을 한 쪽에 보인다(시안 E8eUvtr1hE7hxxUf9vXzQz 4절).** (2026-12-01)
   - 까닭: 피드백 「에이전트 관리 방침을 고치는 방식이 너무 많다」.
@@ -206,6 +207,7 @@ code:
   - Source: the user's decision (spec 138 Q3, 12/26)
 - **An agent only proposes a paid account with a card, and the account of that one conversation changes only when the user approves it on the screen. The password is not asked.** (2026-12-26)
   - Why: before, the agent was only refused, so the user had to find and change the account to continue work that hit a limit.
+  - Revisit when: cards for the same reason keep coming back after an approval, and pressing them becomes a burden.
   - Source: the user's decision (spec 140, 12/26)
 - **Use the values of the computer the conversation runs on, and show those. A Mac that uses a server shows the server's accounts, limits and per-kind accounts, this computer's accounts and other devices' accounts on one page (mockup E8eUvtr1hE7hxxUf9vXzQz section 4).** (2026-12-01)
   - Why: feedback "too many ways to change how agents are managed".

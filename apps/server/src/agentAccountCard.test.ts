@@ -200,4 +200,21 @@ describe('돈이 드는 계정으로 바꾸자는 카드', () => {
     for (const h of AGENTS) { const r = await call(at, h, { account: console_ }); expect(r.code).toBe(403); expect(r.body.error).toContain('사용자가 화면에서만'); expect(r.body.error).toContain('account_propose') }
     expect((await call(at, TOOL, { account: plain })).code).toBe(200); expect((await chatOf(id)).account).toBe(plain)
   })
+
+  it('읽을 글이 없는 설명은 카드 없이 돌려주고, 거절 이유는 따옴표로 묶어 전한다', async () => {
+    const id = await chat(), r = await ask(id, console_, '\u200b\u200e')
+    expect(r.card).toBeUndefined(); expect(r.say).toContain('no readable text'); expect(await cards(id)).toEqual([])
+    const { card } = await ask(id)
+    expect((await call(`/api/agent-chats/${id}/account-card`, USER, { card, answer: 'refuse', note: '내일 하세요' })).code).toBe(200)
+    await vi.waitFor(() => expect(seen).toHaveLength(2)); expect(seen[1]!.prompt).toContain('The user\'s reason: "내일 하세요". Do not propose')
+  })
+
+  it('중앙을 새로 시작하면 옛 중앙의 답하지 않은 카드를 닫고, 옛 중앙에는 새로 제안하지 못한다', async () => {
+    const made = await call('/api/agent-central/messages', USER, { text: '안녕' }); expect(made.code, JSON.stringify(made.body)).toBe(200)
+    const old: string = made.body.chat.id; await state(old, 'idle')
+    expect((await call('/api/agent-central/account-ask', TOOL, { account: console_, why: '이유' })).body.card).toBeDefined()
+    const next = await call('/api/agent-central/fresh', USER, { from: old, text: '이어서' }); expect(next.code, JSON.stringify(next.body)).toBe(200)
+    expect((await cards(old)).map((x) => x.answer)).toEqual(['withdrawn'])
+    expect((await call('/api/agent-central/account-ask', TOOL, { account: console_, why: '이유', chat: old })).code).toBe(409)
+  })
 })
