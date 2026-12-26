@@ -954,7 +954,7 @@ try {
     if (name.startsWith('settings-storage')) {
       // 저장 공간 (12/26): 예제 모드에는 쌓인 것이 거의 없어 지어낸 크기를 넣는다. -counting은 파일이 많은 묶음을 아직 세는 때
       const MB = 1024 * 1024, late = name.endsWith('-counting') ? ['agent-packages', 'verification-work', 'chat-worktrees'] : []
-      const rows = /** @type {[string, string, number, number][]} */ ([['agent-packages', 'cache', 98_204, 6042], ['verification-work', 'cache', 5120, 310], ['chat-worktrees', 'kept', 279_540, 7680], ['open-chats', 'kept', 312, 186], ['chat-mockups', 'kept', 140, 58.3],
+      const rows = /** @type {[string, string, number, number][]} */ ([['agent-packages', 'cache', 98_204, 6042], ['verification-work', 'cache', 5120, 310], ['chat-worktrees', 'kept', 279_540, 7680], ['open-chats', 'kept', 312, 186], ['chat-uploads', 'kept', 23, 74.1], ['chat-mockups', 'kept', 140, 58.3],
         ['archived-chats', 'kept', 84, 21.4], ['server-log', 'kept', 1, 12.7], ['note-trash', 'kept', 6, 1.2], ['accounts', 'account', 1930, 702]])
         .map(([kind, group, files, mb]) => (late.includes(kind) ? { kind, group, counted: false, files: 0, bytes: 0 } : { kind, group, counted: true, files, bytes: Math.round(mb * MB) }))
       await page.goto('about:blank')
@@ -1040,6 +1040,8 @@ try {
     if (name === 'agent-drop') await page.locator('[data-ui="에이전트 입력란"] textarea').first().evaluate((el) => { const d = new DataTransfer(); d.items.add(new File([''], 'drop.png', { type: 'image/png' })); for (const type of ['dragenter', 'dragover']) el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: d })) }).catch(() => problems.push(`${name}: 끌기를 보내지 못함`))
     // 그림 첨부 카드: 화면 그림처럼 그린 PNG를 입력란에 놓는다 (chatDrop.ts의 drop)
     if (name === 'agent-image-chip') await page.locator('[data-ui="에이전트 입력란"] textarea').first().evaluate(async (el) => { const c = Object.assign(document.createElement('canvas'), { width: 480, height: 300 }); const g = c.getContext('2d'); if (!g) return; g.fillStyle = '#f4f4f2'; g.fillRect(0, 0, 480, 300); g.fillStyle = '#ffffff'; g.fillRect(24, 24, 432, 252); g.fillStyle = '#3b6fd8'; g.fillRect(48, 52, 180, 14); g.fillStyle = '#c9c9c4'; for (let y = 88; y < 250; y += 26) g.fillRect(48, y, 120 + ((y * 7) % 260), 10); const blob = await new Promise((ok) => c.toBlob(ok, 'image/png')); const d = new DataTransfer(); d.items.add(new File([blob], '스크린샷 2026-12-02 오후 6.58.44.png', { type: 'image/png' })); for (const type of ['dragenter', 'dragover', 'drop']) el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: d })) }).catch(() => problems.push(`${name}: 그림을 놓지 못함`))
+    // 파일 첨부 타일 (12/26 chatFiles.ts): PDF와 CSV를 함께 놓는다
+    if (name === 'agent-file-chip') await page.locator('[data-ui="에이전트 입력란"] textarea').first().evaluate((el) => { const d = new DataTransfer(); d.items.add(new File([new Uint8Array(2_400_000)], 'spin-wave-dispersion.pdf', { type: 'application/pdf' })); d.items.add(new File([new Uint8Array(18_000)], 'measured-peaks.csv', { type: 'text/csv' })); for (const type of ['dragenter', 'dragover', 'drop']) el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: d })) }).catch(() => problems.push(`${name}: 파일을 놓지 못함`))
     // 지식 지도는 점 모양 그림을 늦게 읽어 다시 그린다 (WebGL)
     if (name.includes('knowledge-map')) await page.waitForTimeout(1200)
     // 답한 피드백 카드의 접힌 줄은 대화 끝에 있다: 둘 다 보이게 끝까지 내린다
@@ -1402,6 +1404,7 @@ try {
     if (name === 'agent-recent') { await page.evaluate(() => localStorage.removeItem('rw-side-agent')); await page.goto('about:blank') }
     if (name === 'agent-drop') await page.evaluate(() => window.dispatchEvent(new Event('dragend')))
     // 붙인 그림이 새 대화 초안으로 남아 뒤 화면에 찍히지 않게 뺀다
+    if (name === 'agent-file-chip') for (let i = 0; i < 2; i++) await page.locator('[data-ui="첨부 칩"] .ac-thumb-x').filter({ visible: true }).first().click({ timeout: 5_000 }).catch(() => problems.push(`${name}: 파일을 빼지 못함`))
     if (name === 'agent-image-chip') await page.locator('[data-ui="첨부 칩"] .ac-thumb-x').filter({ visible: true }).first().click({ timeout: 5_000 }).catch(() => problems.push(`${name}: 그림을 빼지 못함`))
     if (name.startsWith('agent-archive')) { if (done) await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: false }) }); await page.evaluate(() => localStorage.removeItem('rw-agent-filter')); await page.goto('about:blank') }
     // 고르는 중인 목록이 같은 주소의 뒤 화면(agent-background)에 남지 않게 새 문서로

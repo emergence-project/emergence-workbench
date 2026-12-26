@@ -87,6 +87,38 @@ await caseOf('pick-attach', async (page) => {
   await page.waitForFunction(() => document.querySelectorAll('[data-ui="에이전트 패널"] .ac-tile.has-note').length === 2)
 })
 
+await caseOf('pick-on-other-pages', async (page) => {
+  // 자기 메뉴가 없는 화면(소개)의 글도 고르면 「대화에 첨부」가 뜨고, 누르기 전에는 아무것도 붙지 않는다 (12/26, PagePick.tsx). 예제에는 대화가 없어 받을 대화를 하나 만든다
+  const made = await api.post('/api/agent-chats', { data: { rid, text: '고른 글을 받을 대화', scope: { kind: 'project' }, mode: 'edit' } })
+  assert(made.ok(), 'The sandbox conversation was not made')
+  // 소개의 글 한 장은 앱 고치기 대화의 칸, 피드백은 모든 곳의 대화가 보이는 칸이다: 둘 다 붙인 것이 그 화면의 입력란에 보여야 한다
+  // dy: 첫 줄 글자의 높이
+  for (const [hash, text, dy] of [['#/about/agents/chat-input', page.locator('[data-ui="소개"] li', { hasText: '입력란 하나에서 다 합니다' }), 10], ['#/feedback', page.locator('.fbp-cell-text'), 21]]) {
+    await page.goto(new URL(hash, base).href)
+    await text.first().waitFor()
+    await text.first().scrollIntoViewIfNeeded()
+    await page.waitForTimeout(500)
+    const b = await text.first().boundingBox()
+    assert(b, `The text is not on screen: ${hash}`)
+    const before = await page.locator('.ac-tile.has-note').count()
+    await page.mouse.move(b.x + 14, b.y + dy)
+    await page.mouse.down()
+    await page.mouse.move(b.x + 120, b.y + dy, { steps: 6 })
+    await page.mouse.up()
+    const menu = page.locator('[data-ui="고른 글 메뉴"]')
+    await menu.waitFor()
+    assert.deepEqual((await menu.locator('button').allInnerTexts()).map((s) => s.trim()), ['대화에 첨부'])
+    // 앱 저장소의 main을 읽지 못하는 곳(CI)에서는 두 화면이 같은 칸을 쓴다: 앞 화면에서 붙인 칩이 남아 있으므로 화면마다 다른 말로 가린다
+    const ask = `${hash}의 말이 무슨 뜻인가?`, tile = page.locator('[data-ui="에이전트 패널"] .ac-tile.has-note', { hasText: ask }).filter({ visible: true })
+    assert.equal(await page.locator('.ac-tile.has-note').count(), before, 'Something was attached before the button was pressed')
+    await menu.locator('button').click()
+    await page.locator('[data-ui="고른 글 첨부 칸"] textarea').fill(ask)
+    await page.locator('[data-ui="첨부하기"]').click()
+    await tile.waitFor()
+    await page.screenshot({ path: `${out}/pick-on-other-pages${hash.replace(/[#/]+/g, '-')}.png` })
+  }
+})
+
 // 프로젝트에서 연 개념노트의 글은 옆에 있는 그 프로젝트의 대화에 붙고, 화면을 옮기지 않는다. 어느 저장소의 글인지 앞에 적는다
 await caseOf('pick-concept', async (page) => {
   const at = `#/r/${rid}/c/planar-graph`
