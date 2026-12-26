@@ -16,7 +16,7 @@ import { appBriefFor, briefFor } from './agentPrompts.js'
 import { centralBrief } from './centralBrief.js'
 import { MORE } from './envFolders.js'
 import { createMcpServer } from './mcp.js'
-import { CONFIRM_BRIEF, LIBRARY_PUSH_BRIEF, SAFETY, SAFETY_APP } from './mcpInstructions.js'
+import { CONFIRM_BRIEF, GUIDE_BRIEF, LIBRARY_PUSH_BRIEF, SAFETY, SAFETY_APP } from './mcpInstructions.js'
 import type { McpOptions } from './mcpOptions.js'
 import { registeredTools } from './mcpResearchWrites.js'
 import { DELETE_PATHS_BRIEF } from './researchBrief.js'
@@ -95,6 +95,14 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
     expect(instructions(project)).toContain(CONFIRM_BRIEF); expect(instructions(project)).not.toContain(LIBRARY_PUSH_BRIEF)
     for (const have of [names(lib), await shown(LIBRARY_RID)]) { expect(have.filter((n) => cards.includes(n))).toEqual([]); expect(have).toContain('chat_message') }
     expect(instructions(lib)).toContain(LIBRARY_PUSH_BRIEF); expect(instructions(lib)).not.toContain('confirm_ask')
+  })
+
+  // 12/26 피드백: 안내가 카드를 말하지 않아 에이전트가 규칙의 고친 글을 대화에 적고, 사용자가 손으로 붙여야 했다
+  it('지침 파일은 guide_propose로 바꾸라고 프로젝트 대화에만 알린다', async () => {
+    expect(instructions(server('trial'))).toContain(GUIDE_BRIEF)
+    expect(await rulesOf({ chat: 'c' })).toContain(GUIDE_BRIEF)
+    expect(instructions(server(LIBRARY_RID))).not.toContain('guide_propose')
+    for (const o of [{ chat: 'c', library: true }, { chat: 'c', asked: 'run-check' as const }, { outside: true }]) expect(await rulesOf(o)).not.toContain('guide_propose')
   })
 
   it('C3 특정 유형 도구의 안내는 쓰는 프로젝트의 대화에만 있다', () => {

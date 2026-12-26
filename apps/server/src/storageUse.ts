@@ -5,6 +5,7 @@ import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { STORAGE_KINDS, StorageKind, type StorageRow } from '@rw/core/contract/storage'
 import { agentCacheDir } from './agentCache.js'
+import { OLDER_EXT } from './agentChatOlder.js'
 import { COMMENTS_DIR } from './comments.js'
 import { ConceptIndex } from './conceptIndex.js'
 import { countFolders, type Counting } from './folderSizes.js'
@@ -26,9 +27,9 @@ const names = async (dir: string) => fsp.readdir(dir, { withFileTypes: true }).c
 /** 에이전트 대화의 파일을 둘로 가른다. 보관하며 원문을 압축한 대화(agentTidy.ts)는 압축 파일이 있는 대화의 두 파일이다 */
 async function chatFiles(dir: string): Promise<{ packed: string[]; open: string[] }> {
   const all = (await names(dir)).map((e) => e.name)
-  const packed = new Set(all.filter((n) => n.endsWith('.items.json.gz')).flatMap((n) => [n, n.replace(/\.items\.json\.gz$/, '.json')]))
+  const packed = new Set(all.filter((n) => n.endsWith('.items.json.gz')).flatMap((n) => { const id = n.replace(/\.items\.json\.gz$/, ''); return [n, `${id}.json`, `${id}${OLDER_EXT}`] }))
   const at = (n: string) => path.join(dir, n)
-  return { packed: [...packed].map(at), open: all.filter((n) => !packed.has(n)).map(at) }
+  return { packed: all.filter((n) => packed.has(n)).map(at), open: all.filter((n) => !packed.has(n)).map(at) }
 }
 
 /** git 밖 작업물(폴더에 .gitignore)의 옛 판. 가장 새 판의 사본은 지금 판이라 세지 않는다 */
