@@ -83,7 +83,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   id: string
   auto?: Attach
   head?: boolean
-  /** 피드백 화면(자동 처리를 켠 항목, 12/25): 마지막 두 글만 보이고 앞은 「이전 n개 ›」로 접는다. 답할 카드 · 입력란은 접지 않는다 */
+  /** 피드백 화면(자동 처리를 켠 항목, 12/25): 마지막 두 글과 내 마지막 말부터의 답만 보이고 나머지는 「이전 n개 ›」로 접는다(chatFold). 답할 카드 · 입력란은 접지 않는다 */
   fold?: boolean
   /** 그림 + 대화(PictureChat): 바깥에서 붙일 것(모은 댓글) · 보낸 뒤 · 처음 맞출 줄(data-pic 값) */
   fillIn?: Fill
@@ -207,7 +207,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
       <ol ref={listRef} className="ac-items" data-ui="대화 줄들" role="log" onScroll={onScroll}>
         {!(fold && !unfolded && view?.older) && <PastHead chat={chat} open={past} error={pastError} onToggle={togglePast} />}
         {fold && !!view?.older && <OlderToggle n={view.older} open={unfolded} onToggle={() => setUnfolded((v) => !v)} />}
-        {fold && !unfolded ? view?.lines.slice(view.start) : view?.lines}
+        {fold && !unfolded ? view?.shown.map((i) => view.lines[i]) : view?.lines}
         {!!chat.draft && <li className="ac-text ac-draft" data-ui="쓰는 중인 글"><MemoText text={chat.draft} /></li>}
         {!!chat.tasks && chat.state !== 'running' && <li className="ac-note muted" data-ui="뒤에서 도는 명령" aria-live="polite"><StatusDot s="in-progress" name={t(`백그라운드 명령 ${chat.tasks}개가 도는 중 · 끝나면 이어서 합니다`, `${chat.tasks} background command${chat.tasks > 1 ? 's' : ''} running · continues when done`)} label /></li>}
         {canResume && <li className="ac-note"><Button sm data-ui="이어 하기" onClick={() => void resume()}>{t('이어 하기', 'Continue')}</Button><span className="muted ac-hint">{t('같은 대화에서 멈춘 곳부터', 'From where it stopped, in the same conversation')}</span></li>}

@@ -5,13 +5,13 @@ import { threadEnv, withThreadShare } from './threadShare.js'
 
 describe('계산 스레드 수의 처음 값 (12/23)', () => {
   it('코어 수를 함께 도는 대화의 최대 수로 나누고, 적어도 1이다', () => {
-    expect(threadEnv(8, 18, {})).toEqual({ OMP_NUM_THREADS: '2', VECLIB_MAXIMUM_THREADS: '2' })
+    expect(threadEnv(8, 18, {})).toEqual({ OMP_NUM_THREADS: '2', VECLIB_MAXIMUM_THREADS: '2', RW_TEST_SHARE: '2' })
     expect(threadEnv(2, 18, {}).OMP_NUM_THREADS).toBe('9')
     expect(threadEnv(8, 4, {}).OMP_NUM_THREADS).toBe('1')
   })
 
   it('이 컴퓨터에 사용자가 정한 값은 덮지 않는다', () => {
-    expect(threadEnv(8, 18, { OMP_NUM_THREADS: '12' })).toEqual({ VECLIB_MAXIMUM_THREADS: '2' })
+    expect(threadEnv(8, 18, { OMP_NUM_THREADS: '12' })).toEqual({ VECLIB_MAXIMUM_THREADS: '2', RW_TEST_SHARE: '2' })
   })
 
   it('모든 대화의 환경에 들어가고, 프로젝트 대화만 안내를 받는다. 실행기의 다른 기능은 남는다', () => {
@@ -27,6 +27,7 @@ describe('계산 스레드 수의 처음 값 (12/23)', () => {
     expect(seen.map((s) => s.env?.OMP_NUM_THREADS)).toEqual(['9', '9', '9'])
     expect(seen[0]!.env).toMatchObject({ CLAUDE_CONFIG_DIR: '/c', VECLIB_MAXIMUM_THREADS: '9' })
     expect(seen[0]!.brief).toContain('OMP_NUM_THREADS=9')
+    expect(seen[0]!.brief).not.toContain('RW_TEST_SHARE') // 이 앱의 시험만 읽는 값이라 프로젝트 대화에는 알리지 않는다
     expect(seen.slice(1).map((s) => s.brief)).toEqual(['B', 'B'])
   })
 
