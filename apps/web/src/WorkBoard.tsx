@@ -18,6 +18,7 @@ import { TextButton } from './parts/Button'
 import { Tag } from './parts/Tag'
 import { go } from './router'
 import { SpecLink } from './specLink'
+import { restLabel } from './workNoteRows'
 
 /** 시각 · 정체를 1분마다 다시 센다 */
 function useMinute() {
@@ -118,7 +119,7 @@ export function KidsSection({ chat, rows, onPick }: { chat: string; rows: BoardR
     <section className="cb-sec" data-ui="작업 현황 관리하는 대화">
       <h3>{t('관리하는 대화', 'Managed conversations')} <span className="muted">{kids.length}</span></h3>
       {(all ? kids : few).map((r) => <Row key={r.key} r={r} chat={chat} onPick={onPick} />)}
-      {rest > 0 && <TextButton sm muted className="cb-more" data-ui="작업 현황 나머지 대화" aria-expanded={all} onClick={() => setAll(!all)}>{t(`나머지 ${rest}개`, `${rest} more`)} {all ? '⌄' : '›'}</TextButton>}
+      {rest > 0 && <TextButton sm muted className="cb-more" data-ui="작업 현황 나머지 대화" aria-expanded={all} onClick={() => setAll(!all)}>{restLabel(all, t(`나머지 ${rest}개`, `${rest} more`))}</TextButton>}
       {done.length > 0 && <TextButton sm muted className="cb-more" data-ui="작업 현황 오늘 완료" aria-expanded={more} onClick={() => setMore(!more)}>{t(`오늘 완료 ${done.length}`, `Done today ${done.length}`)} {more ? '⌄' : '›'}</TextButton>}
       {more && done.map((r) => <Row key={r.key} r={r} chat={chat} onPick={onPick} />)}
     </section>

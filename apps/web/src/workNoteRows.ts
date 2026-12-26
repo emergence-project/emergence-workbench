@@ -29,6 +29,9 @@ export function workFold(open: WorkRow[], all = false): { shown: WorkRow[]; rest
   return { shown: all ? open : first, rest: open.filter((r) => !first.includes(r)) }
 }
 
+/** 접힌 줄을 펴고 접는 단추의 글: 접혔으면 「나머지 n개 ›」처럼 숨은 것의 수, 펼쳤으면 숨은 것이 없으므로 「접기 ⌄」 (「내 말」을 펼친 단추와 같은 글) */
+export const restLabel = (open: boolean, hidden: string) => open ? t('접기 ⌄', 'Hide ⌄'): `${hidden} ›`
+
 /** 절을 보일 것이 있는가: 작업 · 정리 전인 말 · 걸린 것 */
 export const workShown = (w: WorkBoard | undefined): w is WorkBoard => !!w && (w.rows.length > 0 || w.loose.length > 0 || w.stale > 0)
 
