@@ -56,7 +56,7 @@ export function RecordList({ rid, file, filter, status, onGo, items: suppliedIte
   /** 여럿 선택 중 (11/28): 줄마다 체크 상자를 보이고 행동은 숨긴다 */
   pick?: { has(c: CommentEntry): boolean; toggle(c: CommentEntry): void }
   /** 할 일에 딸린 내 차례 질문을 할 일 아래 대화에서 빼고 「에이전트 질문 n · 위에서 답하기」로만 (목록 맨 위에 카드로 따로 두는 RecordBoard, 11/29) */
-  liftTurns?: boolean
+  liftTurns?: boolean | 'asked'
   /** 펼친 카드를 한 줄로 접기 (넓은 기록 화면, 12/26). 있으면 상단줄 끝에 접기 단추가 있고, 카드를 눌러도 접는다 */
   onFold?(c: CommentEntry): void
   /** 노트별 칸 안의 카드: 칸 머리에 노트 이름이 있어 카드에는 적지 않는다 (12/26) */
@@ -303,13 +303,14 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
       </div>
     </SendBox> : <div className={`kcard-text record-body${c.by ? ' is-asked' : ''}`}>{kind === '할 일' ? <TodoText text={recordDue(c) ? stripDue(c.body) : c.body} full={!!onFold} /> : <MemoText text={c.body} />}</div>}
     {/* 답이 달린 메모도 답을 보인다 (12/14 피드백 15:09): 답이 있으면 지우기 · 고치기가 잠기는데, 답이 안 보이면 왜 잠겼는지 알 수 없다 */}
-    {(talk || said.length > 0) && <RecordThread answers={said} open={open} onOpen={setOpen} full={!!onFold} fresh={hasNewAnswer(c)} chat={live ? chat : undefined} waiting={asking_} />}
-    {(talk || kind === '할 일') && !journal && !edit && <RecordTask rid={rid} target={file.target} record={c} live={live} />}
+    {(talk || said.length > 0) && <RecordThread answers={said} open={open} onOpen={setOpen} full={!!onFold} fresh={talk && hasNewAnswer(c)} chat={live ? chat : undefined} waiting={asking_} />}
+    {talk && !journal && !edit && <RecordTask rid={rid} target={file.target} record={c} live={live} />}
     {editsOpen && chat && <InlineEdits rid={rid} files={chat.changed} cards={false} />}
     {canReply && replying && onReply && <RecordReply keep={`${rid}:${c.id}`} busy={busy} asked={Boolean(c.by)} onReply={async (text) => { const ok = await onReply(text); if (ok) setReplying(false); return ok }}
       onCancel={() => setReplying(false)} />}
     {todoTalk && (todoTalk.records.length > 0 || talkOpen) && <TodoTalk records={todoTalk.records} busy={busy} actions={todoTalk}
       onSend={async (k, text) => { const ok = await todoTalk.send(k, text); if (ok) setTalkOpen(false); return ok }} onCancel={todoTalk.records.length ? undefined : () => setTalkOpen(false)} />}
+    {kind === '할 일' && !journal && !edit && <RecordTask rid={rid} target={file.target} record={c} live={live} />}
   </Card></RepoPathContext.Provider>
 }
 

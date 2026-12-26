@@ -20,6 +20,9 @@
 /* ── 넓은 기록 화면 (12/26 사용자 「화면 전체를 가독성 좋고 조작이 편하게」): 한 줄 목록, 누르면 그 자리에서 카드 ── */
 .record-head .lib-head-left { display: flex; align-items: center; gap: var(--sp-2); overflow-x: auto; }
 .record-head .segmented, .record-head .lib-head-left > .btn { flex: none; }
+/* 좁은 창에서도 「모든 노트」는 다 보인다 */
+.record-head .ac-pop-btn.pill .ac-pick-name { min-width: min(5em, max-content); }
+.record-head .ac-pop { flex: none; max-width: 50%; }
 .record-head .n { color: var(--text-3); font-variant-numeric: tabular-nums; }
 .record-head .n.turn { color: var(--s-blocked); font-weight: var(--fw-strong); }
 /* 종류별 세 칸 (12/26): 옅은 바탕의 칸 안에 작은 카드. 가운데가 좁으면 위아래로 */
@@ -46,18 +49,26 @@
 .record-tile-text > * { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .record-tile-text > b { font-weight: var(--fw-medium); }
 .record-tile-text > span { color: var(--text-3); }
-.record-tile-m { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); color: var(--text-3); font-size: var(--fs-xs); }
+.record-tile-m { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; white-space: nowrap; color: var(--text-3); font-size: var(--fs-xs); }
+.record-tile-m > * { flex: none; }
 .record-tile-m > .tag { margin: 0; }
+.record-tile-m > .record-place-chip { flex: 0 1 auto; }
+.record-tile-m > .record-tile-when { margin-left: auto; }
+/* 답의 결론: 두 줄까지. 접힌 기록 카드(오른쪽 칸)의 한 줄도 같은 값 */
+.record-tile .kcard-thread { margin-top: 0; }
+.kcard-thread-line:has(> .record-tile-end) { align-items: flex-start; text-align: left; }
+.kcard-thread-line:has(> .record-tile-end) > :not(.record-tile-end) { flex: none; }
+.record-tile-end { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.record-thread-n { color: var(--text-3); white-space: nowrap; }
+.record-pick-place > .ac-pick-name { flex: 1; min-width: 0; }
+.record-pick-place > .turn-dot { flex: none; align-self: center; }
 .record-tile-m > .turn { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--s-blocked); font-weight: var(--fw-strong); }
 .record-tile-m > .turn::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .record-place-chip { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .record-tile-m > .record-place-chip { position: relative; z-index: 1; }
-.record-tile-kind { display: inline-flex; align-items: center; gap: 2px; }
 /* 칸에서 펼친 카드의 하단줄도 작은 카드처럼 점 없이 띄운다: 좁은 칸에서 줄이 바뀌면 점이 줄 머리에 남는다 */
 .record-cols .record-row > .kcard-bot { gap: 0 var(--sp-2); }
 .record-cols .record-row > .kcard-bot > * + *::before { content: none; }
-/* 노트별: 칸마다 기록 수가 달라 높이를 맞추지 않는다 */
-.record-cols.by-place { align-items: start; }
 .records-list.wide > .record-flat { gap: var(--sp-3); }
 .records-list.wide .record-done-fold[open] > summary { margin-bottom: 0; }
 .record-items { display: flex; flex-direction: column; border-top: 1px solid var(--line); }

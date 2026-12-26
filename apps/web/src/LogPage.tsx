@@ -23,7 +23,6 @@ const NO_FILES: RecordFile[] = []
 const WIDE_KINDS: readonly BoardKind[] = [...SIDE_KINDS, INSTRUCTION_KIND]
 /** 다른 화면이 골라서 여는 종류 하나 → 「보기」 값. 전체 · 모르는 값은 모두 */
 const viewOf = (kind: string | null): RecordView => { const found = WIDE_KINDS.find((k) => k === kind); return found ? `kind:${found}` : 'all' }
-const placeView = (): RecordView | null => { const place = peekRecordPlace(); return place ? `place:${place}` : null }
 const forgetKinds = () => store.remove(WORK_FILTER_KEY.records)
 
 /**
@@ -36,20 +35,19 @@ export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
   firstPartOf(target: string): string | undefined; onOpenPdf(file: RecordFile): boolean
 }) {
   // 오른쪽 사이드바의 넓게 보기 · 할 일 목록 › · 첫 화면 할 일이 고른 곳이나 종류로 연다 (한 번만 읽고 지운다)
-  const board = useBoardState(() => placeView() ?? viewOf(readRecordFilter()))
-  const { setView, setDoneOpen, setUnfolded } = board
-  const [aim, setAim] = useState<string | null>(null)
+  const board = useBoardState(() => viewOf(readRecordFilter()), peekRecordPlace)
+  const { setView, setPlace, setDoneOpen, setUnfolded } = board
   useEffect(() => { forgetKinds(); clearRecordPlace() }, [])
   useEffect(() => {
     const kinds = (e: Event) => { setView(viewOf((e as CustomEvent<string>).detail)); forgetKinds() }
-    const place = () => { const next = placeView(); if (next) setView(next); clearRecordPlace() }
+    const place = () => { const next = peekRecordPlace(); if (next) { setView('all'); setPlace(next) } clearRecordPlace() }
     window.addEventListener(WORK_FILTER_EVENT, kinds)
     window.addEventListener(RECORD_PLACE_EVENT, place)
     return () => { window.removeEventListener(WORK_FILTER_EVENT, kinds); window.removeEventListener(RECORD_PLACE_EVENT, place) }
-  }, [setView])
+  }, [setView, setPlace])
   // 검색에서 고른 보관 기록 (11/29): 「보관」은 거르지 않을 때만 보이므로 보기를 푼다
   const archivedWant = useArchivedReveal()
-  useEffect(() => { if (archivedWant && archivedWant.rid === rid) setView('all') }, [archivedWant, rid, setView])
+  useEffect(() => { if (archivedWant && archivedWant.rid === rid) { setView('all'); setPlace(null) } }, [archivedWant, rid, setView, setPlace])
   const recordsQuery = useRecords(rid)
   const files = recordsQuery.data?.files ?? NO_FILES
   const recordsLoaded = recordsQuery.isFetched && !recordsQuery.isFetching
@@ -59,10 +57,10 @@ export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
   // 첫 화면 「할 일」 위젯이나 오른쪽 기록 칸에서 누른 할 일: 그 카드를 골라(테두리) 그 자리로 내려간다
   const [focusTodo, setFocusTodo] = useState<string | null>(() => peekTodoFocus())
   useEffect(() => {
-    const take = () => { const key = peekTodoFocus(); if (key) { setView(viewOf(readRecordFilter())); forgetKinds(); setFocusTodo(key) } }
+    const take = () => { const key = peekTodoFocus(); if (key) { setPlace(null); setView(viewOf(readRecordFilter())); forgetKinds(); setFocusTodo(key) } }
     window.addEventListener(TODO_FOCUS_EVENT, take)
     return () => window.removeEventListener(TODO_FOCUS_EVENT, take)
-  }, [setView])
+  }, [setView, setPlace])
   useEffect(() => {
     if (!focusTodo || !recordsLoaded) return
     const cut = focusTodo.lastIndexOf('/'), target = focusTodo.slice(0, cut), id = focusTodo.slice(cut + 1)
@@ -83,17 +81,10 @@ export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
   }
   const project = useProjectInfo(rid).data ?? null
   const reviews = project?.reviews.filter((r) => awaitsUserReview(r.status)) ?? []
-  // 남길 곳: 「보기」에서 고른 곳, 아니면 이 프로젝트
-  const place = board.view.startsWith('place:') ? board.view.slice(6) : null
-  const placeFile = isRecordPlace(files, place) ? files.find((f) => f.target === place) : undefined
-  // 노트별 칸의 ＋로 고른 노트 (거르지 않을 때)
-  const aimFile = isRecordPlace(files, aim) ? files.find((f) => f.target === aim) : undefined, into = placeFile ?? (place ? undefined : aimFile)
+  // 남길 곳: 머릿줄에서 고른 노트, 아니면 이 프로젝트
+  const into = isRecordPlace(files, board.place) ? files.find((f) => f.target === board.place) : undefined
   const target = into ? { target: into.target, title: into.title, source: into.source } : { target: 'project', title: summary.research.title }
-  const add = (kind: SideKind, file?: RecordFile) => {
-    setAim(file?.target ?? null)
-    const to = file && file.target !== 'project' ? { target: file.target, title: file.title, source: file.source } : placeFile ? target : { target: 'project', title: summary.research.title }
-    requestRecordComposer(rid, to, undefined, { kind, text: '' })
-  }
+  const add = (kind: SideKind) => requestRecordComposer(rid, target, undefined, { kind, text: '' })
   return (
     <div className="ws-doc" data-ui="기록 화면">
       <section className="pane records-panel records-page">
