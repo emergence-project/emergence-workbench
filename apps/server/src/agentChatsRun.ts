@@ -170,7 +170,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         }
       } else p = this.deps.project(c.rid)
       // 앱 고치기 대화는 작업 폴더만, 피드백을 맡았으면 피드백 폴더(그림)와 개인 저장소의 공개용 자리(personalReadable)도 묻지 않고 읽는다
-      const readable = app ? this.feedbackPlaces(c) : this.deps.readable().filter((d) => d !== p.repo)
+      const readable = [...(app ? this.feedbackPlaces(c) : this.deps.readable().filter((d) => d !== p.repo)), ...this.uploadsOf(c)]
       const mode = c.mode
       // 실행기가 OS 격리를 걸었다고 알릴 때까지는 격리 밖으로 본다 (Codex · Gemini 실행기는 알리지 않는다)
       let sandboxed = false, sandboxUp = false, wall: Wall | undefined, shut: readonly string[] | undefined

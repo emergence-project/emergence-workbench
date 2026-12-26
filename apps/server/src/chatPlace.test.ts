@@ -73,7 +73,19 @@ describe('대화를 서버에서', () => {
     await app.inject({ method: 'GET', url: '/api/agent-chats/here1' })
     await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: 'p', text: '이 맥에서', here: true } })
     await app.inject({ method: 'GET', url: '/api/devices' })
+    // 올리는 파일(12/26)은 그 대화가 도는 컴퓨터가 받는다
+    const file = (q: string) => app.inject({ method: 'PUT', url: `/api/agent-chats/files?name=a.csv${q}`, headers: { 'content-type': 'application/octet-stream' }, payload: Buffer.from('1,2') })
+    for (const q of ['&chat=here1', '&here=1']) expect((await file(q)).json()).toMatchObject({ name: 'a.csv', bytes: 3 })
     expect(calls).toHaveLength(2)
+    await file('&chat=s1')
+    expect(calls.at(-1)).toMatchObject({ method: 'PUT', url: 'https://studio.example.ts.net/api/agent-chats/files?name=a.csv&chat=s1' })
+    expect(Buffer.from(calls.at(-1)!.body as Uint8Array).toString()).toBe('1,2')
+    // 다시 쓸 수 있는지도 받을 컴퓨터에 묻는다: 이 컴퓨터에 올린 파일은 여기에만 있다
+    const mine = (await file('&here=1')).json().ref, before = calls.length
+    expect((await app.inject({ method: 'GET', url: `/api/agent-chats/files?ref=${encodeURIComponent(mine)}&here=1` })).json()).toEqual({ have: true })
+    expect(calls).toHaveLength(before)
+    await app.inject({ method: 'GET', url: `/api/agent-chats/files?ref=${encodeURIComponent(mine)}&chat=s1` })
+    expect(calls.at(-1)).toMatchObject({ method: 'GET', url: `https://studio.example.ts.net/api/agent-chats/files?ref=${encodeURIComponent(mine)}&chat=s1` })
     await app.inject({ method: 'GET', url: '/api/agent-chats/s1' })
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1')
     // 이 컴퓨터에서 도는 대화가 중앙에게 청하는 중재(central_help): 중앙은 서버에서 돌고 서버는 이 대화를 모른다.

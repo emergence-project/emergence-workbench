@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium, request } from 'playwright-core'
+import { caseBrowser } from './boxed.mjs'
 
 // Browser regressions; every write from the page is intercepted. Only the conversation cases (changes draft, say box) create sandbox conversations through the API.
 // pnpm test:browser (browser-check.mjs) builds, starts a fresh sandbox and runs this; CI runs it on every PR.
@@ -22,7 +23,7 @@ const tasksPath = `/api/researches/${encodeURIComponent(rid)}/tasks`
 const source = await (await api.get(tasksPath)).json()
 const original = source.tasks.find((t) => t.id === taskId)
 assert(original && original.asks.length >= 2, 'Requires the two-question sandbox task')
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+const browser = await caseBrowser(chromium)
 const checks = []
 const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 function deferred() { let resolve = /** @type {(value?: unknown) => void} */ (() => {}); const promise = new Promise((r) => { resolve = r }); return { promise, resolve } }
@@ -1584,13 +1585,13 @@ try {
     assert.deepEqual(decided[0], { id: 'sample-2', take: true })
   })
 
-  // 새 대화 입력란: 「명령 고르기」가 적던 글을 지우지 않고, 붙인 것도 글처럼 다른 화면을 보고 와도 남는다 (12/26)
+  // 새 대화 입력란: 「명령 · 스킬 고르기」가 적던 글을 지우지 않고, 붙인 것도 글처럼 다른 화면을 보고 와도 남는다 (12/26)
   await caseOf('chat-composer-keeps-text-and-attachments', async (page) => {
     await page.goto(`${base.href}#/agent`)
     const composer = page.locator('[data-ui="에이전트 입력란"]'), box = composer.locator('textarea')
     await box.fill('적던 지시')
     await composer.locator('[data-ui="붙이기 버튼"]').click()
-    await page.getByRole('menuitem', { name: '명령 고르기' }).click()
+    await page.getByRole('menuitem', { name: '명령 · 스킬 고르기' }).click()
     await page.locator('[data-ui="명령 메뉴"] [role="option"]').first().click()
     const text = await box.inputValue()
     assert(text.endsWith('\n\n적던 지시') && !text.startsWith('/'), `Picking a command dropped the text: ${text}`)
@@ -1619,7 +1620,7 @@ try {
     await composer.locator('[data-ui="붙이기 버튼"]').click()
     await page.getByRole('menuitem', { name: '지금 화면 추가' }).click()
     await composer.locator('[data-ui="붙이기 버튼"]').click()
-    await page.getByRole('menuitem', { name: '명령 고르기' }).click()
+    await page.getByRole('menuitem', { name: '명령 · 스킬 고르기' }).click()
     await page.locator('[data-ui="명령 메뉴"] [role="option"]', { hasText: '/compact' }).click()
     await eventually(async () => await box.inputValue() === '이 화면을 봐 줘', 'The text after the command was lost')
     assert.equal(sent.length, 1)
