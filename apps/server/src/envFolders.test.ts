@@ -7,6 +7,8 @@ import { envOf } from '@rw/core'
 import { bansOf, MORE, chatFoldersOf, checkFolder, foldersLost, gitFiles, hooksOf, foldersAt, holdsWall, refusal, sameAccess, scanCopies, tooWide, toolFolders, wallBrief, wallFor, wallForRun, walls, type ChatFolders } from './envFolders.js'
 import type { AddedFolder } from './envFolderParts.js'
 import { KEEP } from './agentCache.js'
+import { setAppBox } from './appBox.js'
+import { GIT_WRAPPER } from './gitBox.js'
 import { homeDenied, readRules, sandboxFor, type SandboxInput } from './agentSandbox.js'
 import { judge, type PolicyCtx } from './agentPolicy.js'
 
@@ -386,7 +388,20 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
     expect(wall.opened).toContain(ig); expect(wall.opened.some((d) => under(d, cfg) || under(d, path.join(home, '.ssh')))).toBe(false)
   })
 
-  it('격리를 띄우지 못하거나 맥이 아니면 벽이 없고, 격리 설정과 판정이 전과 같다 (C8)', () => {
+  it('떼어 낸 앱 작업 폴더의 벽은 PATH 맨 앞의 git 파일 하나만 더 열고, 도는 앱의 다른 곳은 열지 않는다', () => {
+    const at = (cwd: string) => wallFor({ cwd, configDir: cfg, home, env: {}, folders: { read: [], write: [], files: [] }, tools: [], readOnly: false, platform: 'darwin', uid })!
+    const tree = mk(home, 'nest13/tree'); fs.writeFileSync(path.join(tree, '.git'), 'gitdir: /none\n')
+    const off = at(proj).opened
+    setAppBox(true)
+    try {
+      expect(at(proj).opened.filter((p) => !off.includes(p)).sort()).toEqual([...GIT_WRAPPER].sort())
+      expect(at(proj).allowWrite).toEqual([]); expect(at(proj).open).not.toEqual(expect.arrayContaining(GIT_WRAPPER))
+      expect(at(tree).opened).not.toEqual(expect.arrayContaining(GIT_WRAPPER)) // worktree 대화는 격리 밖이라 그 git을 쓰지 않는다
+    } finally { setAppBox(false) }
+    expect(GIT_WRAPPER.every((p) => fs.statSync(p).isFile())).toBe(true)
+  })
+
+  it('격리를 띄우지 못하거나 맥이 아니면 벽이 없고,격리 설정과 판정이 전과 같다 (C8)', () => {
     const base = { cwd: proj, configDir: cfg, home, env: {}, folders: { read: [lib], write: [other], files: [] }, tools: [], readOnly: false, uid }
     expect(wallFor({ ...base, platform: 'linux' })).toBeUndefined()
     expect(wallFor({ ...base, platform: 'darwin', folders: undefined })).toBeUndefined()
