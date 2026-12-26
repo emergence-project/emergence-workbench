@@ -21,12 +21,11 @@ import { FeedbackChats } from './agentFeedbackTick.js'
 import type { CentralMemoDeps } from './agentTidy.js'
 import type { FileDiff } from './appWorktree.js'
 import { t } from './i18n.js'
+import { makersOf, noteMaker, withReviewer } from './reviewerModel.js'
 import { WorkbenchError } from './workbench.js'
 
 /** 깊은 검토에 넘기는 바뀐 코드 길이 */
 const DIFF_MAX = 80_000
-/** 깊은 검토의 모델 (11/23: 드물게 돌리니 가장 꼼꼼한 것) */
-export const REVIEW_MODEL = 'opus'
 /** 찾은 것 한 줄: 「버그 · 파일:줄 · 무엇과 까닭」 (규칙 · 의도도 같은 꼴) */
 const FINDING = /^\s*(?:[-*]\s*)?((?:버그|규칙|의도)\s*·.+)$/
 
@@ -160,6 +159,9 @@ export class ReviewChats extends FeedbackChats {
   private reviews = new Map<string, Review>()
   constructor(deps: AgentChatsDeps, private readonly ledgerDeps?: LedgerDeps) { super(deps) }
 
+  /** 에이전트를 여는 때마다 만든 모델을 적는다: 모델을 바꾸면 새로 열려 여기로 다시 온다 */
+  protected override run(...a: Parameters<FeedbackChats['run']>): Promise<void> { noteMaker(a[0]); return super.run(...a) }
+
   decisions(): CentralDecisions { return { items: readLedger(this.ledgerDeps), where: this.ledgerDeps?.where ?? 'local' } }
   addDecision(b: CentralDecisionBody): CentralDecisions {
     if (!this.ledgerDeps) throw new WorkbenchError(404, t('이 컴퓨터에는 의도 장부가 없습니다', 'There is no intent ledger on this computer'))
@@ -268,13 +270,16 @@ export class ReviewChats extends FeedbackChats {
     this.reviews.set(c.id, r)
     const files = await w.diff(c.worktree).catch((e: unknown) => { this.reviews.delete(c.id); throw e })
     if (!files.length) { this.reviews.delete(c.id); throw new WorkbenchError(409, t('바뀐 코드가 없습니다', 'No changed code')) }
-    const diff = diffText(files), ledger = this.ledger(), cwd = c.worktree
-    const one = (prompt: string) => ask({ prompt, cwd, model: REVIEW_MODEL, effort: 'high' })
-    void (async () => {
+    const diff = diffText(files), ledger = this.ledger(), cwd = c.worktree, models = await this.models()
+    // 만든 모델과 다른 모델이 본다 (reviewerModel.ts). 드물게 돌리니 노력은 높게 (11/23)
+    void withReviewer(ask, { cwd, effort: 'high', made: makersOf(c), models }, async (one) => {
       const found = findingsOf(await one(findPrompt(diff, ledger, b.focus)))
-      return found.length ? findingsOf(await one(confirmPrompt(diff, ledger, found))) : []
-    })()
-      .then((found) => { this.reviews.delete(c.id); if (found.length || r.blocked) this.reviewed(c, found) })
+      return { found: found.length ? findingsOf(await one(confirmPrompt(diff, ledger, found))) : [] }
+    })
+      .then(({ found, used, by }) => {
+        if (by === 'same') { c.items.push({ kind: 'text', at: new Date().toISOString(), text: t(`깊은 검토: 다른 모델을 쓸 수 없어 만든 모델과 같은 모델이 봤습니다 (${used}).`, `Deep review: no other model was available, so the same model that made the change reviewed it (${used}).`) }); this.touch(c) }
+        this.reviews.delete(c.id); if (found.length || r.blocked) this.reviewed(c, found)
+      })
       .catch((e: Error) => { this.reviews.delete(c.id); this.reviewed(c, [], e.message) })
     return { id: c.id, files: files.length, held: !!r.hold }
   }

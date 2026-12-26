@@ -14,12 +14,13 @@ summary:
   en: Each time Central wakes, it compares a sub-conversation's report, the changed files and the intent ledger (the user's decisions in their own words) for conflicts, contradictions, wrong decisions and drift. When the area is risky or changes overlap, a fresh reviewer finds and confirms issues in that pull request, which is held meanwhile.
 code:
   - apps/server/src/agentCentralReview.ts
+  - apps/server/src/reviewerModel.ts
 ---
 <!-- ko -->
 - **의도 장부**: 사용자가 정한 결정을 말 그대로 날짜 · 출처 대화와 함께 적은 것입니다. 지우지 않고, 바뀐 결정에는 「대체됨」을 붙입니다.
 - **중앙의 검토**(11/23): 중앙은 깨어날 때마다 하위 대화의 보고 · 바뀐 파일 · 의도 장부를 견주어 충돌 · 모순 · 잘못된 결정 · 예전 뜻에서 벗어남을 봅니다. 이상이 없으면 아무것도 남기지 않습니다.
 - **겹침**: 열린 앱 고치기 대화들이 같은 파일을 바꾸면 중앙의 요약에 「겹침」 줄이 붙습니다.
-- **깊은 검토**: 사용자가 청하거나, 중앙이 의심하거나, 권한 · 지우기 · 합치기 규칙처럼 위험한 곳이거나, 겹칠 때만 새 검토자가 그 PR의 바뀐 코드와 장부만 보고 찾고 → 확인합니다. 확인된 것만 중앙에게 옵니다. 버그 · 규칙 어김은 중앙이 하위 대화에 고칠 것을 보내고, 뜻에서 벗어남은 사용자에게 묻습니다. 검토하는 동안 그 PR은 **보류**되어 합쳐지지 않습니다.
+- **깊은 검토**: 사용자가 청하거나, 중앙이 의심하거나, 권한 · 지우기 · 합치기 규칙처럼 위험한 곳이거나, 겹칠 때만 새 검토자가 그 PR의 바뀐 코드와 장부만 보고 찾고 → 확인합니다. 확인된 것만 중앙에게 옵니다. 버그 · 규칙 어김은 중앙이 하위 대화에 고칠 것을 보내고, 뜻에서 벗어남은 사용자에게 묻습니다. 검토하는 동안 그 PR은 **보류**되어 합쳐지지 않습니다. 검토자는 그 PR을 만든 모델과 다른 모델입니다(12/26). 다른 모델이 없거나 한도가 찼으면 만든 모델과 같은 모델이 보고, 그 대화에 그렇게 적습니다.
 ### 목적
 - 여러 하위 대화가 따로 일해도, 서로 부딪히거나 사용자가 예전에 정한 것을 거스르는 변경이 조용히 합쳐지지 않게 합니다.
 ### 의도
@@ -47,7 +48,7 @@ code:
 - **Intent ledger**: the user's decisions in their own words, with the date and the conversation they came from. Nothing is deleted; a changed decision marks the old one "superseded".
 - **Central's review** (11/23): each time Central wakes, it compares the sub-conversation's report, the changed files and the intent ledger for conflicts, contradictions, wrong decisions and drift from what the user wanted before. When nothing is wrong it leaves nothing.
 - **Overlap**: when open app fixes change the same files, Central's summary gets an "overlap" line.
-- **Deep review**: only when the user asks, Central suspects something, the area is risky (permissions, deleting, merge rules) or changes overlap, a fresh reviewer that sees only that pull request's changes and the ledger finds, then confirms. Only confirmed findings reach Central. For bugs and rule breaks Central sends the fix to the sub-conversation; for drift it asks the user. During the review that pull request is **held** and not merged.
+- **Deep review**: only when the user asks, Central suspects something, the area is risky (permissions, deleting, merge rules) or changes overlap, a fresh reviewer that sees only that pull request's changes and the ledger finds, then confirms. Only confirmed findings reach Central. For bugs and rule breaks Central sends the fix to the sub-conversation; for drift it asks the user. During the review that pull request is **held** and not merged. The reviewer is a different model from the one that made the pull request (12/26). When no other model is there or all are at their limit, the same model reviews it and the conversation says so.
 ### Purpose
 - Keep changes that collide with each other, or go against what the user decided before, from merging quietly while several sub-conversations work apart.
 ### Intent

@@ -176,6 +176,7 @@ async function sideAnswer(o: OneShot): Promise<string> {
   let answer = ''
   try {
     for await (const m of q) {
+      if (m.type === 'assistant' && !m.message.model.startsWith('<')) o.onModel?.({ model: m.message.model })
       const r = m as { type: string; subtype?: string; result?: string; is_error?: boolean; errors?: string[] }
       if (r.type !== 'result') continue
       if (r.subtype !== 'success' || r.is_error) throw new Error(r.errors?.join('\n') || r.result || r.subtype || 'failed')
