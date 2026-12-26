@@ -1740,6 +1740,43 @@ try {
     await eventually(async () => sent.length === 2, 'An untouched card did not create the task')
     assert.deepEqual(sent[1], { card: 'other', answer: 'create' })
   })
+
+  // 다른 창 · 기기에서 답한 카드의 고침은 같은 제목의 다음 카드로 이어지지 않는다 (PR 1754 재검토): 이 대화를 보는 동안, 다른 화면을 보는 동안
+  for (const away of [false, true]) await caseOf(`task-card-answered-elsewhere-${away ? 'away' : 'here'}`, async (page) => {
+    const id = (await (await api.post('/api/agent-chats', { data: { rid, text: '다른 곳에서 답한 카드', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
+    const url = `${base.origin}/api/agent-chats/${encodeURIComponent(id)}`
+    const card = (/** @type {string} */ n) => ({ kind: 'newtask', at: '2026-12-26T19:15:00', id: n, rid, project: '예제', draft: { title: '색칠 바꾸기', task: `${n} 내용`, why: `${n} 이유` } })
+    let items = /** @type {Record<string, unknown>[]} */ ([card('first')])
+    const sent = []
+    const body = async () => { const b = await (await api.get(`/api/agent-chats/${encodeURIComponent(id)}`)).json(); return { ...b, chat: { ...b.chat, items: [...b.chat.items, ...items] } } }
+    await page.route(url, async (route) => route.fulfill({ json: await body() }))
+    await page.route(`${url}/task-card`, async (route) => {
+      sent.push(route.request().postDataJSON())
+      items = items.map((x) => x.answer ? x : { ...x, answer: 'created', task: taskId })
+      await route.fulfill({ json: await body() })
+    })
+    const touch = (/** @type {string} */ title) => api.post(`/api/agent-chats/${encodeURIComponent(id)}/title`, { data: { title } })
+    const at = `#/agent/${encodeURIComponent(id)}`, go = (/** @type {string} */ hash) => page.evaluate((h) => { location.hash = h }, hash)
+    await page.goto(`${base.href}${at}`)
+    const dialog = page.locator('[data-ui="작업 고쳐서 만들기 창"]'), make = page.locator('[data-ui="작업 만들기 버튼"]'), well = page.locator('[data-ui="제안한 작업"]')
+    await page.locator('[data-ui="작업 고치기 버튼"]').click()
+    await dialog.locator('[data-field="why"] textarea').fill('끝난 카드의 옛 고침')
+    await dialog.getByRole('button', { name: '취소' }).click()
+    await dialog.waitFor({ state: 'detached' })
+    if (away) { await go('#/'); await well.waitFor({ state: 'detached' }) }
+    // 다른 기기가 first를 거절하고(보는 동안) 또는 새 카드가 대신한 second를 만든 뒤(보지 않는 동안) 같은 제목의 새 카드가 온다
+    items = away ? [{ ...card('first'), answer: 'withdrawn' }, { ...card('second'), answer: 'created', task: taskId }] : [{ ...card('first'), answer: 'dropped' }]
+    await touch('다른 기기가 답함')
+    if (!away) await well.waitFor({ state: 'detached' })
+    items = [...items, card('last')]
+    await touch('새 카드')
+    if (away) await go(at)
+    await well.getByText('last 내용').waitFor()
+    await make.click()
+    await eventually(async () => sent.length === 1 || await dialog.count() > 0, 'Create did nothing')
+    assert.equal(await dialog.count(), 0, 'Create opened the old text of an answered card')
+    assert.deepEqual(sent, [{ card: 'last', answer: 'create' }])
+  })
 } finally { await browser.close(); await api.dispose() }
 await fs.writeFile(`${out}/results.json`, JSON.stringify({ base: base.href, checks }, null, 2))
 assert(checks.length, 'No selected test case')

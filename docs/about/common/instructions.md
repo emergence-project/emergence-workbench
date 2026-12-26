@@ -120,7 +120,7 @@ was: [project/instructions]
     - 「만들기」는 작업만 만들고 대화를 열지 않습니다. 맡은 대화와 보고가 없는 새 형식 작업은 「시작 전」으로 보입니다.
     - 카드에는 제목 · 내용 · 이유가 늘 보입니다. 지금까지 한 것 · 완료 조건 · 하지 않을 것 · 남길 결과 · 참고 자료는 에이전트가 채웠거나 물을 때만 보입니다.
     - 에이전트는 모르는 것을 지어내지 않고 카드에 묻습니다(둘까지). 물음을 누르면 「작업 고쳐서 만들기」 창이 그 칸에서 열립니다. 답하지 않은 물음은 작업 문서에 「아직 모르는 것」으로 남습니다.
-    - 창을 닫아도 고친 글은 남습니다. 고친 글이 있으면 카드의 「만들기」는 그 글이 담긴 창을 엽니다. 에이전트가 같은 제목의 새 카드를 내면 고친 칸은 새 카드로 이어지고, 손대지 않은 칸만 새 글이 됩니다.
+    - 창을 닫아도 고친 글은 남습니다. 고친 글이 있으면 카드의 「만들기」는 그 글이 담긴 창을 엽니다. 에이전트가 같은 제목의 새 카드를 내면 고친 칸은 새 카드로 이어지고, 손대지 않은 칸만 새 글이 됩니다. 카드에 답하면 어느 기기에서 답했든 고친 글은 끝나고, 같은 제목의 다음 카드로 이어지지 않습니다.
     - 참고 자료가 없는 파일 · 개념 · 논문을 가리키면 카드가 열리지 않고 에이전트가 까닭을 받습니다.
     - 카드로 만든 새 형식 작업의 계획은 사용자가 확인한 것으로 적습니다. `task-format: 2`를 켜지 않은 저장소에서는 옛 형식의 작업으로 만듭니다.
   - 담당 대화가 없는 작업(12/26): 맡은 대화가 없거나 보관 · 삭제되었으면 작업 문서에 「주 대화에 말하기」가 보이고, 보관한 대화면 「대화 복원」도 보입니다. 누르면 에이전트 칸에 프로젝트의 주 대화가 열립니다. 사용자는 할 말만 적고, 주 대화가 직접 하거나 하위 대화에 넘깁니다.
@@ -228,7 +228,7 @@ was: [project/instructions]
     - "Create" only creates the task and opens no conversation. A new-format task with no conversation and no report shows as "Not started".
     - The card always shows the title, the task and the reason. What was done so far, the done condition, what not to do, the result to leave and the references show only when the agent filled them in or asks about them.
     - The agent does not make up what it does not know; it asks on the card (two questions at most). Clicking a question opens the "Edit and create the task" window at that field. A question left unanswered stays in the task document under "아직 모르는 것" (not known yet).
-    - Closing the window keeps the edited text. When there is edited text, "Create" on the card opens the window with it. When the agent opens a new card with the same title, the edited fields carry over to it and only the untouched fields take the new text.
+    - Closing the window keeps the edited text. When there is edited text, "Create" on the card opens the window with it. When the agent opens a new card with the same title, the edited fields carry over to it and only the untouched fields take the new text. Answering the card, on any device, ends the edited text: it does not carry over to a later card with the same title.
     - When a reference points to a file, concept or paper that does not exist, no card opens and the agent gets the reason.
     - The plan of a new-format task created from a card is recorded as confirmed by the user. In a repository without `task-format: 2`, the card creates an old-format task.
   - A task that no conversation holds (12/26): when it has none, or the conversation is archived or deleted, the task document shows "Tell the main conversation", and for an archived conversation also "Restore conversation". The button opens the project's main conversation in the Agent pane. You write only what you want; the main conversation does the work itself or hands it to a sub-conversation.

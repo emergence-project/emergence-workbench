@@ -25,14 +25,27 @@ export type { TaskCardItem }
 export const taskCardPending = (it: ChatItem): it is TaskCardItem => it.kind === 'newtask' && !it.answer
 
 /**
- * 화면에서 카드를 가리키는 이름. 답을 기다리는 작업 카드는 제목마다 하나이고, 같은 제목의 새 카드가 옛 카드를 대신한다(서버 taskAsk).
- * 그래서 번호가 아니라 제목으로 이어, 대신해도 열린 「수정」 창과 적던 글이 남는다
+ * 화면에서 카드를 가리키는 이름: 같은 제목의 새 카드가 옛 카드를 대신하면(서버 taskAsk, withdrawn) 그 줄기의 첫 카드 번호다.
+ * 그래서 대신해도 열린 「수정」 창과 적던 글이 남고, 답한 카드에서 줄기가 끊겨 그 고침은 같은 제목의 다음 카드로 이어지지 않는다.
+ * 대화의 줄만 보고 정하므로 답이 어디서 언제 끝났든 같다
  */
-export const taskCardKey = (it: TaskCardItem) => `newtask:${it.draft.title}`
+export function taskCardRoot(items: readonly ChatItem[], it: TaskCardItem): string {
+  let root: string | undefined
+  for (const x of items) {
+    if (x.kind !== 'newtask' || x.draft.title !== it.draft.title) continue
+    if (x.id === it.id) break
+    root = x.answer === 'withdrawn' ? root ?? x.id : undefined
+  }
+  return root ?? it.id
+}
 /** 새 카드가 대신한 카드면 그 새 카드의 번호 */
 export function taskCardAfter(items: readonly ChatItem[], id: string | null): string | undefined {
   const old = items.find((x): x is TaskCardItem => x.kind === 'newtask' && x.id === id && x.answer === 'withdrawn')
-  return old && items.filter(taskCardPending).find((x) => x.draft.title === old.draft.title)?.id
+  return old && items.filter(taskCardPending).find((x) => taskCardRoot(items, x) === taskCardRoot(items, old))?.id
+}
+/** 만들었거나 만들지 않기로 한 카드의 남은 고침을 지운다. 다른 창 · 기기에서 답했으면 이 창은 여기서야 안다 (AgentAskDock.tsx가 대화를 받을 때마다) */
+export function pruneTaskEdits(chat: Chat): void {
+  for (const x of chat.items) if (x.kind === 'newtask' && (x.answer === 'created' || x.answer === 'dropped')) forgetKept(askScope(chat.id, taskCardRoot(chat.items, x)))
 }
 
 const ASKS = () => t('작업을 만들까요?', 'Create this task?')
@@ -56,7 +69,7 @@ const doneLabel = (it: TaskCardItem) =>
 
 export function TaskCard({ chat, it, dock, pager }: { chat: Chat; it: TaskCardItem; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()
-  const scope = askScope(chat.id, taskCardKey(it))
+  const scope = askScope(chat.id, taskCardRoot(chat.items, it))
   const [busy, setBusy] = useState(false)
   const [fail, setFail] = useState('')
   /** 「수정」 창을 열었으면 커서를 둘 칸 */

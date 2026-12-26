@@ -19,7 +19,7 @@ import { ProjectCard, projectCardPending, type ProjectCardItem } from './AgentPr
 import { QuestionCard } from './AgentQuestionCard'
 import { SendCard, sendCardPending, type SendCardItem } from './AgentSendCard'
 import { TurnsCard, turnsCardPending, type TurnsCardItem } from './AgentTalk'
-import { TaskCard, taskCardAfter, taskCardKey, taskCardPending, type TaskCardItem } from './AgentTaskCard'
+import { pruneTaskEdits, TaskCard, taskCardAfter, taskCardPending, taskCardRoot, type TaskCardItem } from './AgentTaskCard'
 import { TopicCard, topicCardPending, type TopicCardItem } from './AgentTopicCard'
 import { CardPager } from './parts/Card'
 
@@ -36,8 +36,8 @@ export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): voi
     return () => window.removeEventListener(ASK_FOCUS, on)
   }, [])
   useEffect(() => setAt(null), [chat.id])
-  // 더는 답할 카드가 아닌 피드백 카드의 초안을 지운다 (다른 창에서 답함 등)
-  useEffect(() => pruneFeedbackDrafts(chat), [chat])
+  // 더는 답할 카드가 아닌 피드백 · 작업 카드의 고침을 지운다 (다른 창에서 답함 등)
+  useEffect(() => { pruneFeedbackDrafts(chat); pruneTaskEdits(chat) }, [chat])
   // 고른 카드에 답해 목록에서 빠지면 다음(없으면 첫) 카드. 새 카드가 대신한 작업 카드면 그 새 카드
   const want = taskCardAfter(chat.items, at) ?? at
   const i = Math.max(0, pending.findIndex((x) => x.id === want))
@@ -59,7 +59,7 @@ export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): voi
         : it.kind === 'info' ? <InfoCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.kind === 'guide' ? <GuideCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.kind === 'topic' ? <TopicCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
-        : it.kind === 'newtask' ? <TaskCard key={`${chat.id}:${taskCardKey(it)}`} chat={chat} it={it} dock pager={pager} />
+        : it.kind === 'newtask' ? <TaskCard key={taskCardRoot(chat.items, it)} chat={chat} it={it} dock pager={pager} />
         : it.kind === 'env' ? <EnvCard key={it.id} chat={chat} it={it} dock pager={pager} />
         : it.kind === 'account' ? <AccountCard key={it.id} chat={chat} it={it} dock pager={pager} />
         : it.questions ? <QuestionCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
