@@ -23,6 +23,7 @@ code:
   - apps/web/src/feedbackJump.ts
   - apps/web/src/feedbackNotify.ts
   - packages/core/src/feedback-buckets.ts
+  - apps/server/src/feedbackTalking.ts
   - apps/web/src/api/feedback.ts
   - apps/web/src/feedbackBuckets.ts
   - apps/web/src/feedbackFocus.tsx
@@ -30,15 +31,16 @@ code:
   - apps/web/src/feedbackFormat.ts
 ---
 <!-- ko -->
-- 차례는 모두 · 내 차례 · 에이전트 차례 · 끝남 가운데 하나를 고릅니다. 모두는 끝남을 뺀 것입니다. 처음 열면 내 차례가 있을 때 내 차례, 없으면 모두가 골라져 있고, 화면을 떠나면 처음으로 돌아갑니다. 유형(수정 · 질문 · 제안)으로도 거릅니다.
+- 차례는 모두 · 내 차례 · 에이전트 차례 · 끝남 가운데 하나를 고릅니다. 모두는 끝남을 뺀 것입니다. 처음 열면 내 차례가 있을 때 내 차례, 없으면 모두가 골라져 있고, 화면을 떠나면 처음으로 돌아갑니다. 방금 남긴 피드백은 에이전트 차례라 「내 차례」에 없으므로, 표 위 한 줄이 에이전트 차례의 수와 가장 최근 시각을 알리고 그 차례로 갑니다(12/26). 유형(수정 · 질문 · 제안)으로도 거릅니다.
 - 정렬하지 않으면 차례 순서(내 차례 → 에이전트 차례 → 끝남, 그 안에서 최근 것부터)입니다. 열 머리를 누르면 그 열로 정렬하고, 다시 누르면 거꾸로, 세 번째는 차례 순서로 돌아갑니다.
 - 상태는 사용자가 할 일을 말합니다.
   - 사용자 차례: 진행 승인(만들지 묻는 답) · 반영 확인(고쳐서 반영함) · 답 확인(답변 · 거절 · 나중에) · 답 필요(물음이 붙은 답, 대화가 남긴 글의 확인 물음).
   - 에이전트 차례: 만드는 중(맡은 대화가 일하는 중) · 에이전트 차례. 그리고 끝남(중단으로 끝났으면 「중단」).
-  - 차례 계산은 레일의 수 · 기록 패널 · `pnpm agent:feedback`과 같습니다. 화면은 저장한 기록을 바꾸지 않습니다.
+  - 맡은 대화에서 답하면 그 대화가 일하는 동안 에이전트 차례입니다. 새 처리 없이 마치면 다시 사용자 차례입니다.
+  - 차례 계산은 레일의 수 · 기록 패널 · `pnpm agent:feedback`과 같습니다(대화가 일하는 동안의 셈은 화면에만 있습니다). 화면은 저장한 기록을 바꾸지 않습니다.
 - 목록의 줄에서는 승인 · 재처리를 하지 않습니다. 줄을 펼쳐 보고서와 대화를 읽고 답합니다(한 번에 한 항목).
 - 대화는 주고받은 글(처리 · 답 · 사용자의 답 · 질문)과 그 항목을 맡은 에이전트 대화의 글을 시각순 한 줄기로 보입니다. 처리에서 바뀐 칸 · 반영 커밋 · 도구 단계는 접혀 있습니다. 사용자의 글은 관리자가 답하기 전까지 고치고, 마지막 답은 되돌립니다.
-  - 처음에는 마지막 두 글만 보이고(12/23), 위의 글은 「이전 n개 ›」로 펼치고 「이전 n개 접기」로 다시 접습니다. 글이 둘 이하면 접지 않습니다. 자동 처리를 켠 항목의 맡은 대화도 같은 줄로 접습니다(12/25). 지시 · 답 · 오류만 글로 세고 과정 · 고친 파일 줄은 그 사이에 붙어 함께 접히며, 답할 카드와 입력란은 접지 않습니다. 대화 화면과 크게 보기 창은 접지 않으니, 전문은 펼치거나 「대화 화면에서 열기」로 봅니다.
+  - 처음에는 마지막 두 글만 보이고(12/23), 위의 글은 「이전 n개 ›」로 펼치고 「이전 n개 접기」로 다시 접습니다. 글이 둘 이하면 접지 않습니다. 자동 처리를 켠 항목의 맡은 대화도 같은 줄로 접습니다(12/25). 지시 · 답 · 오류만 글로 세고 과정 · 고친 파일 줄 · PR을 합쳤다는 앱 알림(12/26)은 그 사이에 붙어 함께 접히며, 답할 카드와 입력란은 접지 않습니다. 대화 화면과 크게 보기 창은 접지 않으니, 전문은 펼치거나 「대화 화면에서 열기」로 봅니다.
 - 자동 처리를 켰는지에 따라 대화와 의견 보내기로 갈립니다(12/23).
   - 켜면 보고서 아래가 그 항목을 맡은 에이전트 대화 그대로입니다(여느 대화와 같은 모양 · 입력란). 종류를 고르지 않고 말하고, 대화가 아직 없으면 첫 글이 대화를 엽니다. 만들 내용이 바뀌면 에이전트가 보고서를 새 판으로 고칩니다. 「의견 보내기」는 쓸 수 없고, 「이대로 진행」은 결정을 묻는 답 모두에 있습니다. 피드백 화면에서 주고받은 옛 기록은 대화 위에 접혀 있습니다.
   - 끄면 「의견」 칸에서 종류를 골라 보내고, 에이전트는 맡긴 뒤에 읽습니다. 사용자가 아직 확인하지 않은 중앙 대화의 글은 켜져 있어도 이 칸입니다.
@@ -48,7 +50,7 @@ code:
   - 질문 · 재처리 · 논의는 글을 써야 보내고, 진행 · 중단은 글 없이도 보냅니다. 질문은 처리를 그대로 두고 답만 받고, 진행 · 재처리 · 논의는 에이전트가 다시 처리합니다(논의는 고치지 않고 시안 · 물음으로). 에이전트 차례에는 답을 기다립니다.
 - 레일의 주황 수와 맥 알림은 결정이 필요한 것만 셉니다. 확인만 남으면 옅은 수입니다. 맥 알림은 설정 › 알림의 「피드백 알림」에서 끕니다.
 - 지금 보이는 목록에서 여럿을 골라 공개 저장소의 버그 양식 하나에 적고, 올릴 글 전부를 보고 고친 뒤 브라우저에 엽니다(GitHub 이슈로 보내기, [관리자에게 보내기](#/about/feedback/send-to-maintainer)). 올리기 · 보내기 결과는 화면 아래 알림으로 보입니다.
-- 항목 하나의 주소는 `#/feedback/<키>`입니다(11/20). 그 주소로 오면 그 항목이 보이게 거르기를 풀고, 펼쳐서 그 자리로 내립니다. 에이전트 대화 글의 피드백 키를 누르면 이 주소로 옵니다.
+- 항목 하나의 주소는 `#/feedback/<키>`입니다(11/20). 그 주소로 오면 그 항목이 보이게 거르기를 풀고, 펼쳐서 그 자리로 내립니다. 에이전트 대화 글의 피드백 키를 누르면 이 주소로 옵니다. 표에서 줄을 펼치거나 접어도 주소가 그 항목을 따라가, 에이전트에게 가는 「지금 화면」과 붙인 부위가 보고 있는 항목을 가리킵니다. 에이전트 제안 갈래도 같습니다(12/26).
 - 끝난 항목은 차례에서 「끝남」을 고르면 보입니다.
 - 중앙 대화에 요청할 일과 피드백으로 남길 일은 [앱에서 맡기는 대화](#/about/agents/agent-conversations)의 「중앙 대화와 피드백 가르기」가 나눕니다.
 ### 목적
@@ -90,12 +92,13 @@ code:
   - 출처: 사용자 결정(12/23 「좋아 이대로 하자」)
 
 <!-- en -->
-- Pick one turn: All, Your turn, Agent's turn or Done. All leaves out Done. When the user opens the page, Your turn is picked if there is any, otherwise All, and leaving the page resets it. The user can also filter by kind (fix, question, suggestion).
+- Pick one turn: All, Your turn, Agent's turn or Done. All leaves out Done. When the user opens the page, Your turn is picked if there is any, otherwise All, and leaving the page resets it. Feedback just left is on the agent's turn and so not under Your turn: one line above the table says how many items are on the agent's turn and when the latest was left, and goes to that turn (12/26). The user can also filter by kind (fix, question, suggestion).
 - Unsorted, rows follow the turn order (the user's turn → agent's turn → done, newest first within each). Click a column head to sort by it, again to reverse, and a third time to go back to the turn order.
 - The status says what the user needs to do.
   - Your turn: Approve to build (an answer asking whether to build), Check result (fixed and applied), Check answer (answered, declined, later), Needs your answer (an answer with a question, or the check question on text a conversation left).
   - Agent's turn: Building (the conversation that took it is working) and Agent's turn. And Done ("Stopped" if the user stopped it).
-  - The turn rules are the same as the rail count, the records panel and `pnpm agent:feedback`. The screen does not change the saved records.
+  - Once the user answers in the conversation that took the item, it is the agent's turn while that conversation works. If it ends without a new answer, it is the user's turn again.
+  - The turn rules are the same as the rail count, the records panel and `pnpm agent:feedback` (counting a working conversation applies only on screen). The screen does not change the saved records.
 - The user does not approve or redo from a list row. Open the row, read the report and the conversation, and answer there (one item at a time).
 - The conversation shows the replies (handling, answers, the user's answers, questions) and the messages of the agent conversation that took the item as one thread in time order. Fields changed by a handling, the applied commit and tool steps are folded. The user can edit their own message until the maintainer answers, and undo their last answer.
   - At first only the last two messages show (12/23). "n earlier messages ›" opens the ones above and "Collapse n earlier messages" folds them again. Two messages or fewer are not folded. The handling conversation of an item with auto handling on folds with the same line (12/25). Only instructions, answers and errors count as messages; process and edited-file lines fold with them, and cards waiting for an answer and the input never fold. The conversation screen and the enlarged view do not fold, so the whole conversation is there by expanding or with "Open in conversations".
@@ -108,7 +111,7 @@ code:
   - Ask, Revise and Discuss need text; Proceed and Stop can be sent without. Ask leaves the handling as it is and gets an answer only; Proceed, Revise and Discuss make the agent handle it again (Discuss replies with mockups and a question, without changes). On the agent's turn the user waits for the answer.
 - The orange rail count and Mac notifications count only items that need a decision. When only confirmations are left, the count is faint. Turn Mac notifications off with "Feedback notifications" in Settings › Notifications.
 - The user can pick several items from the list on screen, write them into one bug form of the public repository, check and edit the whole text, and open it in the browser (Send as GitHub issue, [Sending to the maintainer](#/about/feedback/send-to-maintainer)). Results of pushing and sending show as a notice at the bottom of the screen.
-- The address of one item is `#/feedback/<key>` (11/20). Opening it clears the filters so the item shows, opens it and scrolls to it. Clicking a feedback key in an agent conversation comes here.
+- The address of one item is `#/feedback/<key>` (11/20). Opening it clears the filters so the item shows, opens it and scrolls to it. Clicking a feedback key in an agent conversation comes here. Opening or folding a row in the table also moves the address to that item, so the current screen and the screen elements sent to an agent point to the item on screen. The Agent proposals branch works the same (12/26).
 - To see finished items, pick Done among the turns.
 - What to ask the central conversation and what to leave as feedback is in "Central or feedback" of [Conversations started from the app](#/about/agents/agent-conversations).
 ### Purpose

@@ -23,7 +23,7 @@ import { qk } from '../queries'
 import { go, href } from '../router'
 import { AreaTags, ConditionBar, DocCrumb, Fold, LockMark, repoFor, Sec, sourceName, SourceLink, StateTags, StatusBand, UnreadBar, useChats } from './docParts'
 import { AgentLine, AgentLines, claimsOn, DocTalkButton, freeUnits, TakeButton, useAppChats, useDocAgent, useSpecClaims } from './claims'
-import { CheckList, DoneCheck, evidenceLinks } from './CheckList'
+import { CheckList, DoneCheck, evidenceLinks, Uncounted } from './CheckList'
 import { Course } from './Course'
 import { LockSteps, LockSwitch } from './LockSwitch'
 import { canReopen, Reopen } from './Reopen'
@@ -161,6 +161,7 @@ function Body({ model, path, from, at, title, body, row, risk, held, chats, act,
         {spec && <AgentLine claims={held} chats={chats} />}{act}</div>}
       {spec && <CheckList model={model} path={path} spec={spec} from={from} at={at} />}
       <DoneCheck model={model} path={path} row={row} from={from} />
+      {spec && !from && <Uncounted model={model} path={path} spec={spec} />}
       {row && canReopen(model, row, from) && <Reopen path={path} row={row} />}
       {course}
       {own !== null && spec ? <OwnFirst key={path} own={own} rest={linked} chars={rest.length} spec={spec} risk={risk} opts={opts} recheck={<Recheck model={model} path={path} from={from} row={row} />} /> : <>{folds && <p><QuoteFold on={quotes} set={setQuotes} /></p>}<ObsidianMarkdown text={folds && !quotes ? plain : linked} options={opts} /></>}

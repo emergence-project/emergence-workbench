@@ -1,5 +1,6 @@
 /* 질문 카드 (12/13, AgentQuestionCard.tsx): AskUserQuestion의 질문마다 머리 태그 · 질문 글 · 번호 붙은 선택지(이름 + 옅은 설명) · 직접 쓰기 */
 .ac-q { display: flex; flex-direction: column; gap: var(--sp-1); }
+.ac-q-keys { display: grid; gap: var(--sp-1); outline: none; }
 .ac-q + .ac-q { padding-top: var(--sp-2); border-top: 1px solid var(--line); }
 .ac-q-head { display: flex; align-items: baseline; gap: var(--sp-2); flex-wrap: wrap; }
 .ac-q-text { font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text); }
@@ -11,5 +12,5 @@
 .ac-q-opt + .ac-q-opt::before { content: ''; position: absolute; top: calc(-1 * var(--sp-1) - 1px); left: var(--sp-2); right: var(--sp-2); border-top: 1px solid var(--line); }
 .ac-q-opt-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
 .ac-q-opt-text .muted { font-size: var(--fs-xs); }
-.ac-q .ac-choices textarea { width: 100%; box-sizing: border-box; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); font: inherit; font-size: var(--fs-sm); color: var(--text); background: var(--bg); resize: vertical; }
+.ac-q .ac-choices textarea { margin: 0; width: 100%; box-sizing: border-box; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); font: inherit; font-size: var(--fs-sm); color: var(--text); background: var(--bg); resize: vertical; }
 .ac-q-picked { margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); display: flex; flex-direction: column; gap: 2px; }

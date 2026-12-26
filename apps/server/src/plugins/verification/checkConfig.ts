@@ -104,7 +104,7 @@ export function leanHash(repo: string, lean: string): string {
 }
 
 /** 링크를 거치는 경로를 열지 않는다: 저장소 밖의 파일(열쇠 등)이 사본에 들어가지 않게. 맥은 O_NOFOLLOW_ANY라 중간 폴더의 링크도 커널이 여는 순간에 거절한다 (검사는 맥에서만 돈다) */
-const NO_LINKS = process.platform === 'darwin' ? 0x2000_0000 : fs.constants.O_NOFOLLOW
+export const NO_LINKS = process.platform === 'darwin' ? 0x2000_0000 : fs.constants.O_NOFOLLOW
 /**
  * 돌릴 것(설정 · 도구 · Lean 코드)을 빈 폴더 to로 옮긴다.
  * 에이전트가 고칠 수 있는 저장소에서 바로 돌리지 않는 까닭: 지문을 본 뒤 바꾸었다가 되돌리면 알 수 없다. 지문은 옮긴 뒤 사본에서 본다

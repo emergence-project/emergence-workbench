@@ -21,7 +21,7 @@ const withKinds = (kinds: unknown, base = DEFAULT_AGENT_SETTINGS): AgentSettings
 const codex = (b: NewChatBody): NewChatBody => ({ ...b, agent: 'codex' })
 
 describe('시작 권한 · 모델 · 노력의 표', () => {
-  it('처음 설정: 중앙은 고정 읽기만, 나머지 Claude 자동 · 중앙 · 피드백은 Opus, 노력 보통 (main과 같음)', () => {
+  it('처음 설정: 중앙은 고정 읽기만, 나머지 Claude 자동 · 모두 Opus, 노력 보통 (main과 같음)', () => {
     const got = Object.fromEntries(CONV_KINDS.map((k) => [k, startOf(BODY[k], k, DEFAULT_AGENT_SETTINGS)]))
     expect(got.central).toEqual({ write: 'read', mode: 'edit', modeBy: 'kind', model: 'opus', effort: 'medium', modelBy: 'kind' })
     for (const k of ['project', 'sub', 'feedback', 'app', 'record'] as const) expect(got[k], k).toMatchObject({ write: 'notes', mode: 'auto', modeBy: 'kind', model: 'opus', effort: 'medium', modelBy: 'kind' })
@@ -38,14 +38,13 @@ describe('시작 권한 · 모델 · 노력의 표', () => {
     // 옛 설치는 그 전 처음 값 그대로
     expect(agentSettingsAtInstall(undefined, false)).toEqual(DEFAULT_AGENT_SETTINGS)
   })
-  it('종류 값 > 기본 줄: 고르지 않은 종류는 기본 줄을 따른다', () => {
+  it('모델 · 노력은 기본 하나, 시작 권한은 옛 종류 값 > 기본 (명세 138)', () => {
     const s = withKinds({ base: { trust: 'edit', model: 'sonnet', effort: 'low' }, project: { trust: 'ask' }, app: { model: 'haiku', effort: 'high' } })
     expect(startOf(BODY.project, 'project', s)).toMatchObject({ mode: 'ask', model: 'sonnet', effort: 'low' })
-    expect(startOf(BODY.app, 'app', s)).toMatchObject({ mode: 'edit', model: 'haiku', effort: 'high' })
+    expect(startOf(BODY.app, 'app', s)).toMatchObject({ mode: 'edit', model: 'sonnet', effort: 'low' })
     expect(startOf(BODY.sub, 'sub', s)).toMatchObject({ mode: 'edit', model: 'sonnet', effort: 'low' })
-    // 중앙 · 피드백은 처음 값이 Opus라 기본 줄의 모델을 따르지 않는다. 노력은 그 줄의 노력이 없으면 기본 줄
-    expect(startOf(BODY.feedback, 'feedback', s)).toMatchObject({ mode: 'edit', model: 'opus', effort: 'low' })
-    expect(startOf(BODY.central, 'central', s)).toMatchObject({ write: 'read', mode: 'edit', model: 'opus' })
+    expect(startOf(BODY.feedback, 'feedback', s)).toMatchObject({ mode: 'edit', model: 'sonnet', effort: 'low' })
+    expect(startOf(BODY.central, 'central', s)).toMatchObject({ write: 'read', mode: 'edit', model: 'sonnet' })
   })
   it('직접 고른 칸만 앞선다 (보내지 않은 칸은 종류 값)', () => {
     const s = withKinds({ base: { trust: 'ask', model: 'sonnet' } })
@@ -67,14 +66,17 @@ describe('시작 권한 · 모델 · 노력의 표', () => {
     for (const k of ['project', 'sub', 'feedback'] as const) expect(startOf(codex(BODY[k]), k, s), k).toMatchObject({ write: 'notes', mode: 'ask', model: 'default', effort: 'medium', modelBy: 'kind' })
     expect(startOf(codex(BODY.app), 'app', s)).toMatchObject({ mode: 'ask' })
     expect(startOf(codex(BODY.record), 'record', s)).toMatchObject({ write: 'read', mode: 'ask', auto: { read: false, run: false, web: false } })
-    const wide = normalizeAgentSettings({ per: { codex: { trust: 'auto' } }, kinds: { base: { trust: 'edit' } } })
+    const wide = normalizeAgentSettings({ per: { codex: { trust: 'auto' }, gemini: { trust: 'auto' } }, kinds: { base: { trust: 'edit' } } })
     expect(startOf(codex(BODY.project), 'project', wide)).toMatchObject({ mode: 'edit' })
+    // 격리가 없는 대화의 권한은 하나: 옛 두 칸이 다르면 좁은 쪽
+    expect(startOf(codex(BODY.project), 'project', normalizeAgentSettings({ per: { codex: { trust: 'auto' } } }))).toMatchObject({ mode: 'ask' })
     // 직접 고른 것은 상한과 상관없이 그대로
     expect(startOf(codex({ ...BODY.project, mode: 'auto' }), 'project', s)).toMatchObject({ mode: 'auto', modeBy: 'pick' })
   })
-  it('에이전트 자동 허용은 시작 권한이 그 에이전트 권한과 같을 때만', () => {
-    const s = normalizeAgentSettings({ per: { 'claude-code': { trust: 'edit', auto: { read: true, run: true, web: false } } } })
-    expect(startOf(BODY.project, 'project', s)).toMatchObject({ mode: 'edit', auto: { read: true, run: true, web: false } })
+  it('고친 자동 허용은 시작 권한이 그 에이전트 권한과 같을 때만, 기본값보다 좁은 칸만 듣는다', () => {
+    const s = normalizeAgentSettings({ per: { 'claude-code': { trust: 'edit', auto: { read: false, run: true, web: false } } } })
+    // 실행은 편집 자동의 기본값보다 넓다: 듣지 않는다. 읽기는 좁다: 듣는다
+    expect(startOf(BODY.project, 'project', s)).toMatchObject({ mode: 'edit', auto: { read: false, run: false, web: false } })
     expect(startOf(BODY.project, 'project', withKinds({ project: { trust: 'ask' } }, s)).auto).toBeUndefined()
   })
   it('설정을 받지 않는 곳(시험)은 예전 기본: 고치기 자동 수락', () => {
@@ -126,17 +128,17 @@ describe('옛 설정 옮기기: 권한이 넓어지는 대화가 없다 (쓰기 
     const s = old('read', 'ask')
     expect(startOf(codex(BODY.project), 'project', s)).toMatchObject({ write: 'read', mode: 'ask', auto: { read: false, run: false, web: false } })
   })
-  it('피드백 검수는 저장된 kinds가 있어도, 줄 · 요청이 넓혀도 늘 읽기만이고 모델은 Opus (12/2 검토)', () => {
+  it('피드백 검수는 저장된 kinds가 있어도, 줄 · 요청이 넓혀도 늘 읽기만이고, 모델은 기본을 따른다 (12/2 검토, 명세 138)', () => {
     const saved = normalizeAgentSettings({ per: { 'claude-code': { trust: 'auto' } }, kinds: { base: { trust: 'auto', model: 'sonnet' }, central: { model: 'opus' } } })
-    expect(startOf(BODY.screen, 'screen', saved)).toMatchObject({ write: 'read', model: 'opus' })
+    expect(startOf(BODY.screen, 'screen', saved)).toMatchObject({ write: 'read', model: 'sonnet' })
     const widened = normalizeAgentSettings({ kinds: { base: { trust: 'auto' }, screen: { trust: 'auto', model: 'opus' } } })
     expect(startOf({ ...BODY.screen, write: 'notes', mode: 'auto' }, 'screen', widened)).toMatchObject({ write: 'read', model: 'opus' })
     expect(startOf(codex(BODY.screen), 'screen', widened).write).toBe('read')
   })
-  it('중앙 · 피드백은 Opus로, 다른 줄은 기본을 따르는 처음 값', () => {
-    expect(old('ask').kinds).toEqual({ base: { trust: 'ask' }, central: { model: 'opus' }, project: {}, sub: {}, feedback: { model: 'opus' }, screen: { trust: 'read', model: 'opus' }, app: {}, record: {} })
+  it('모든 줄이 기본을 따르는 처음 값, 검수만 읽기만', () => {
+    expect(old('ask').kinds).toEqual({ base: { trust: 'ask' }, central: {}, project: {}, sub: {}, feedback: {}, screen: { trust: 'read' }, app: {}, record: {} })
   })
-  it('저장한 kinds를 다시 읽어도 지운 칸(중앙 · 피드백의 모델)을 Opus로 되살리지 않는다', () => {
+  it('저장한 kinds를 다시 읽어도 지운 칸을 되살리지 않는다', () => {
     const saved = normalizeAgentSettings({ kinds: { central: { model: null }, feedback: { model: null } } }, old('auto'))
     expect(saved.kinds.central).toEqual({})
     const reread = normalizeAgentSettings(JSON.parse(JSON.stringify(saved)))
@@ -168,9 +170,9 @@ describe('읽기만에는 넓히는 자동 허용을 넣지 않는다 (직접 �
 describe('종류에서 온 노력은 그 모델이 받는 것으로', () => {
   const HAIKU: ChatEffort[] = ['low', 'medium'], OPUS: ChatEffort[] = ['low', 'medium', 'high', 'xhigh', 'max']
   const efforts = (m: string) => (m === 'haiku' ? HAIKU : m === 'opus' ? OPUS : undefined)
-  it('그 줄의 모델을 고르고 노력은 기본값이면, 기본 줄의 노력이 그 모델에 없을 때 보통으로', () => {
-    const s = withKinds({ base: { trust: 'auto', effort: 'max' }, app: { model: 'haiku' } })
-    expect(startOf(BODY.app, 'app', s, efforts)).toMatchObject({ model: 'haiku', effort: 'medium' })
+  it('기본의 노력이 그 모델에 없으면 보통으로', () => {
+    const s = withKinds({ base: { trust: 'auto', effort: 'max' } }), haiku = withKinds({ base: { trust: 'auto', model: 'haiku', effort: 'max' } })
+    expect(startOf(BODY.app, 'app', haiku, efforts)).toMatchObject({ model: 'haiku', effort: 'medium' })
     expect(startOf(BODY.project, 'project', s, efforts)).toMatchObject({ model: 'opus', effort: 'max' })
     // 목록에 없는 모델은 기본 셋, 목록을 모르면 그대로
     expect(fitKindEffort('sonnet', 'xhigh', efforts)).toBe('medium')
@@ -187,7 +189,7 @@ describe('「묻지 않게 바꾸기」를 누른 환경 (명세 138 PR 3)', () 
     expect(startOf(BODY.project, 'project', narrow)).toMatchObject({ write: 'notes', mode: 'ask', modeBy: 'kind' })
     expect(startOf(BODY.app, 'app', narrow)).toMatchObject({ write: 'read', modeBy: 'kind' })
   })
-  it('누른 환경의 새 대화는 맡기기로 시작하고, 다른 환경은 옛 값 그대로다', () => {
+  it('누른 환경의 새 대화는 자동으로 시작하고, 다른 환경은 옛 값 그대로다', () => {
     for (const k of ['project', 'sub', 'record'] as const) expect(startOf(BODY[k], k, freed), k).toMatchObject({ write: 'notes', mode: 'auto', modeBy: 'kind' })
     expect(startOf(BODY.app, 'app', freed)).toMatchObject({ write: 'read', modeBy: 'kind' })
     expect(startOf(BODY.feedback, 'feedback', freed)).toMatchObject({ write: 'notes', mode: 'ask' })

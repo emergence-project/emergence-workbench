@@ -94,7 +94,7 @@ describe('축마다 좁아진 칸만, 넓히지 않는다 (표)', () => {
 
   it('에이전트에게 가는 안내 한 줄', () => {
     expect(pendingAfter(chatOf('central', 'claude-code', settingsOf('auto'), 'kind'), settingsOf('auto'), settingsOf('ask'))).toBeUndefined()
-    expect(narrowNote({ trust: 'ask', from: 'auto', off: ['run', 'web'] })).toContain('「맡기기」에서 「묻기」로')
+    expect(narrowNote({ trust: 'ask', from: 'auto', off: ['run', 'web'] })).toContain('「자동」에서 「묻기」로')
     expect(narrowNote({ trust: 'ask', from: 'auto', off: ['run', 'web'] })).toContain('실행 · 웹 보기')
   })
 })
@@ -255,7 +255,7 @@ describe('설정이 바뀐 때', () => {
     await vi.waitFor(() => expect(h.seen).toHaveLength(2))
     expect(h.turns).toHaveLength(1) // 옛 세션은 이 지시를 받지 않았다
     expect(h.seen[1]).toMatchObject({ write: 'notes', mode: 'ask' })
-    expect(h.seen[1]!.prompt).toContain('「맡기기」에서 「묻기」로')
+    expect(h.seen[1]!.prompt).toContain('「자동」에서 「묻기」로')
     await h.idle(c.id)
     h.chats.send(c.id, { text: '또' })
     await vi.waitFor(() => expect(h.turns).toHaveLength(2))
@@ -403,7 +403,7 @@ describe('설정이 바뀐 때', () => {
     h.chats.send(c.id, { text: '다시' })
     await vi.waitFor(() => expect([...h.seen.map((x) => x.prompt), ...h.turns].join('\n')).toContain('다시'))
     await h.idle(c.id)
-    expect([...h.seen.map((x) => x.prompt), ...h.turns].filter((x) => x.includes('「맡기기」에서 「묻기」로'))).toHaveLength(1)
+    expect([...h.seen.map((x) => x.prompt), ...h.turns].filter((x) => x.includes('「자동」에서 「묻기」로'))).toHaveLength(1)
     await h.done()
   })
 

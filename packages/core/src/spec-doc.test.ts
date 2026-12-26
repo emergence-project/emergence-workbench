@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { specLinkOf } from './contract/agentWork.js'
-import { branchAgent, changedAfterApproval, linkSpecPrs, readSpecDoc, specApproval, type SpecPr } from './spec-doc.mjs'
+import { branchAgent, changedAfterApproval, linkSpecPrs, readSpecDoc, specApproval, okKey, type SpecPr } from './spec-doc.mjs'
 import { realFrom } from './spec-evidence.mjs'
 
 const file = '.agents/specs/200-sample.md'
@@ -29,10 +29,12 @@ ${o.extra ?? ''}
 `
 const pr = (p: Partial<SpecPr> = {}): SpecPr => ({ number: 7, branch: 'claude/app-1a2b3c4d', state: 'open', files: [file, 'apps/server/src/app.ts'], ...p })
 const state = (text: string, prs: SpecPr[] = [], f = file) => readSpecDoc(text, { file: f, prs, comparedText: text }).state
-/** 글에 적힌 「확인함」을 모두 앱에서 누른 때의 상태 */
+/** 글에 적힌 「맞음」을 모두 앱이 연 확인 대화가 적은 때의 기록 */
+const okOn = (text: string) => Object.fromEntries(readSpecDoc(text, { file }).conditions.list.flatMap((c) => (c.review?.claimed ? [[okKey(c.id), { sum: c.sum, date: c.review.text.slice(0, 10) }]] : [])))
+/** 글에 적힌 「확인함」과 「맞음」을 모두 앱이 기록한 때의 상태 */
 const pressedState = (text: string, prs: SpecPr[] = []) => {
   const pressed = Object.fromEntries(readSpecDoc(text, { file }).conditions.list.flatMap((c) => (c.claimed ? [[c.id, { sum: c.sum, date: c.claimed }]] : [])))
-  return readSpecDoc(text, { file, prs, pressed }).state
+  return readSpecDoc(text, { file, prs, pressed: { ...okOn(text), ...pressed } }).state
 }
 const built = '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 맞음\n'
 
@@ -57,9 +59,10 @@ describe('상태 여섯', () => {
   })
   it('사용자 확인만 남으면 확인 기다림, 모두 지나고 열린 PR이 없으면 완료다', () => {
     const left = doc({ conditions: `${built}- C2. 둘 (사용자 확인)` }), done = doc({ conditions: `${built}- [x] C2. 둘 (사용자 확인)\n  - 확인함: 2026-12-22` })
-    expect(readSpecDoc(left, { file })).toMatchObject({ state: '확인 기다림', checks: [{ id: 'C2', text: '둘 (사용자 확인)' }], conditions: { total: 2, done: 1 } })
+    expect(readSpecDoc(left, { file, pressed: okOn(left) })).toMatchObject({ state: '확인 기다림', checks: [{ id: 'C2', text: '둘 (사용자 확인)' }], conditions: { total: 2, done: 1 } })
     expect(pressedState(done)).toBe('완료')
-    expect(state(done), '앱에서 누른 기록이 없는 「확인함」').toBe('확인 기다림')
+    expect(readSpecDoc(done, { file, pressed: okOn(done) }).state, '앱에서 누른 기록이 없는 「확인함」').toBe('확인 기다림')
+    expect(state(left), '앱의 기록이 없는 「맞음」').toBe('진행 중')
     expect(pressedState(done, [pr()])).toBe('진행 중')
     expect(pressedState(done.replace('[x] C2', 'C2')), '다시 연 조건').toBe('진행 중')
     expect(pressedState(done.replace('확인함: 2026-12-22', '아님: 2026-12-22 · 색이 다르다'))).toBe('진행 중')

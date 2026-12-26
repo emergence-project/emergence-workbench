@@ -39,7 +39,7 @@ describe('중앙이 계정을 옮긴다', () => {
     // 중앙은 일하는 계정(기본)과 다른 계정에 둔다
     own = third('중앙용'); book.setRole('central', own)
     two = book.add('둘').accounts.at(-1)!.id; fs.writeFileSync(path.join(book.dirOf(two)!, '.claude.json'), JSON.stringify(SUB)); extra(book.dirOf(two)!, 'off')
-    book.setRole('project', 'default')
+    book.setRole('base', 'default')
     next = new NextAccounts(path.join(dir, 'next.json'), { claude: book }); next.set([{ kind: 'claude', id: two, upTo: 80 }])
     chats = make()
   })
@@ -92,7 +92,7 @@ describe('중앙이 계정을 옮긴다', () => {
     chats.send(c, { text: '정리해 줘' })
     await vi.waitFor(() => expect(wait(c)?.state).toBe('running'))
     expect(() => chats.moveChat(c)).toThrow(/옮길 수 있는 계정이 아닙니다/)
-    book.setRole('project', third())
+    book.setRole('base', third())
     await limited("You've hit your 5-hour limit · resets in 4h")
     await new Promise((r) => setTimeout(r, 40))
     expect(asked()).toHaveLength(0)

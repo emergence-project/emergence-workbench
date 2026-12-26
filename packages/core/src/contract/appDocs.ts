@@ -27,7 +27,7 @@ export const AppDocSpec: z.ZodType<SpecDoc> = z.object({
   conditions: z.object({
     list: z.array(z.object({
       id: z.string(), text: z.string(), methods: z.array(z.enum(['시험', '그림', '사용자 확인'])), checked: z.boolean(), evidence: nullable,
-      review: z.object({ ok: z.boolean(), text: z.string() }).strict().nullable(), confirmed: nullable, claimed: nullable, rejected: nullable,
+      review: z.object({ ok: z.boolean(), text: z.string(), claimed: z.literal(true).optional() }).strict().nullable(), confirmed: nullable, claimed: nullable, rejected: nullable,
       how: z.object({ text: z.string(), to: nullable, draft: z.boolean() }).strict().nullable(), sum: z.string(),
       user: z.boolean(), built: z.boolean(), reviewed: z.boolean(), done: z.boolean(), held: z.array(z.string()).optional(), gone: z.literal(true).optional(),
     }).strict()),

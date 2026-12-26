@@ -1,5 +1,5 @@
 // 에이전트 계정(Claude · Codex)의 함께 쓰는 것: 목록 읽기 · 대화의 계정 · 대화 종류 이름 · 한도 막대 (11/16 사용자 "pro 계정을 주로 답변용으로", 11/20 Codex도).
-// 화면은 설정 › 에이전트 › 계정과 기기관리의 기기별 계정 표(AgentAccountTable.tsx, 12/1 시안 「에이전트 설정 탭 넷」)와 대화 기본 설정의 대화 종류별 계정(AgentAccountRoles.tsx)
+// 화면은 설정 › 에이전트 › 계정과 기기관리의 기기별 계정 표(AgentAccountTable.tsx, 12/1 시안 「에이전트 설정 탭 넷」)와 대화 기본 설정의 기본 계정(AgentDefaults.tsx)
 import { useQuery } from '@tanstack/react-query'
 import { claudeAccountsApi, codexAccountsApi, type AccountKind, type AccountRole, type ClaudeAccountRow, type ClaudeAccounts, type LimitWindow } from './api'
 import type { ConvKind } from '@rw/core'
@@ -49,10 +49,10 @@ export function useChatAccount(c: { agent: string; account?: string; machine?: s
   return on ? q.data?.accounts.find((a) => a.id === (c.account ?? DEFAULT_ACCOUNT)) : undefined
 }
 
-/** 그 계정이 쓰이는 곳 (읽기만): 기본 · 중앙 · … 고르기는 같은 쪽의 「대화 종류별 계정」 */
+/** 그 계정이 쓰이는 곳 (읽기만): 기본 · 중앙. 기본을 따르는 종류는 적지 않는다 (옛 계정을 그대로 쓰는 동안만 그 종류도 보인다, 명세 138) */
 export const usesOf = (s: ClaudeAccounts, id: string) => [
   ...(s.base === id ? [t('기본', 'Default')] : []),
-  ...ACCOUNT_ROLES.filter((r) => (s.roles[r] ?? s.base) === id).map((r) => ROLE[r]()[0]),
+  ...ACCOUNT_ROLES.filter((r) => !s.unset?.includes(r) && (s.roles[r] ?? s.base) === id).map((r) => ROLE[r]()[0]),
 ]
 
 /** 한도 막대 하나: 쓴 % · 80%를 넘으면 주의 색 */

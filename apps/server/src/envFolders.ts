@@ -17,9 +17,11 @@ import { sandboxReady } from './agentIsolation.js'
 import { realAt, wallRoots, type AddedFolder, type EnvFolders } from './envFolderParts.js'
 import type { RunInput } from './agentRun.js'
 import { gitDirsOf, homeDenied } from './agentSandbox.js'
-import { boxedClone } from './appBox.js'
+import { appBoxOn, boxedClone } from './appBox.js'
+import { isClone } from './appClone.js'
 import { isInside } from './fsutil.js'
 import { git } from './git.js'
+import { GIT_WRAPPER } from './gitBox.js'
 import { t } from './i18n.js'
 import { processTexEnv, withTinyTex } from './texTools.js'
 import { WorkbenchError } from './workbench.js'
@@ -263,10 +265,12 @@ export function wallFor(o: { cwd: string; configDir: string; folders: ChatFolder
   // 대화들의 뿌리가 이 대화가 쓰는 폴더 안에 있으면, 내용은 두고 그 폴더를 옮기거나 바꿔 놓는 것만 막는다. 이 대화의 임시 폴더도 같다
   const pins = [...new Set([...[cwd, ...(folders.roots ?? [])].filter((d) => [...(o.readOnly ? [] : [cwd]), ...write].some((w) => below(d, w))), ...(o.temp ? [o.temp] : [])])].map((d) => path.join(d, PIN))
   const gits = GIT_FILES.map((f) => path.join(home, f)), temps = [shared, ...(o.temp ? [o.temp] : [])]
+  // 떼어 낸 앱 작업 폴더의 대화는 PATH 맨 앞이 도는 앱의 boxbin이다 (gitBoxEnv). 도는 앱의 폴더는 닫은 채 그 git 파일 하나만 셸에 읽기로 연다
+  const wrapper = appBoxOn(o.platform) && isClone(cwd) ? GIT_WRAPPER.filter(kept) : []
   const logins = gitLogins(home, o.env), shutLogins = logins.flatMap((p) => [p, path.join(path.dirname(p), path.basename(p).replace(/[a-z]/gi, (c) => `[${c.toLowerCase()}${c.toUpperCase()}]`))])
   return {
     closed: [...wallRoots(home), `${shared}/-*`, ...shutLogins],
-    opened: [...new Set([...shell, ...cache, ...gits, ...gits.map(real).filter(kept), ...(o.gits ?? []).filter(kept), ...temps, XCRUN])].filter((p) => !logins.some((x) => x.toLowerCase() === p.toLowerCase())),
+    opened: [...new Set([...shell, ...cache, ...gits, ...gits.map(real).filter(kept), ...(o.gits ?? []).filter(kept), ...wrapper, ...temps, XCRUN])].filter((p) => !logins.some((x) => x.toLowerCase() === p.toLowerCase())),
     allowWrite: [...write, ...(o.temp ? [o.temp] : [])], denyWrite: [...seen.filter((d) => !isInside(cwd, d)), ...pins, ...shutLogins],
     // 차례를 늘 같게: Claude Code가 이 경로들을 자기 프롬프트에 적어, 차례가 바뀌면 캐시가 깨진다
     dirs: [...[...new Set([...seen.filter(isDir), ...write])].sort(), ...cache, ...temps], rules: [`Read(/${shared}/-*)`, `Read(/${shared}/-*/**)`, ...logins.map((p) => `Read(/${p})`)], open: [...shell, ...cache, ...folders.files, ...temps], write, ...(o.temp && { temp: o.temp }),

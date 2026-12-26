@@ -39,9 +39,15 @@ export const FileCommit = z.object({
   path: z.string(),
   /** 블록 하나의 이력일 때 (명세 123): 그 커밋이 그 블록에서 바꾼 것 */
   change: FileChange.optional(),
+  /** 에이전트가 작은 실수를 바로 고친 커밋 (명세 136 5): 고친 이유들. reverted = 버전 기록에서 되돌렸다 */
+  fix: z.object({ reasons: z.array(z.string()), reverted: z.boolean().optional() }).strict().optional(),
 }).strict()
 
 export const FileHistory = z.object({ commits: z.array(FileCommit) }).strict()
+
+/** POST /researches/:rid/history/revert: 작은 고침 하나 되돌리기 (사용자만) */
+export const FixRevertBody = z.object({ path: z.string(), commit: z.string().regex(/^[0-9a-f]{7,40}$/i) }).strict()
+export const FixReverted = z.object({ ok: z.literal(true), hash: z.string() }).strict()
 
 export const FileVersions = z.object({
   before: z.string(),
@@ -69,4 +75,5 @@ export type FileChangePlace = z.infer<typeof FileChangePlace>
 export type FileCommit = z.infer<typeof FileCommit>
 export type FileLastChange = z.infer<typeof FileLastChange>
 export type FileHistory = z.infer<typeof FileHistory>
+export type FixReverted = z.infer<typeof FixReverted>
 export type FileVersions = z.infer<typeof FileVersions>

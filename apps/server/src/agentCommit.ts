@@ -5,6 +5,7 @@
 // 커밋하는 내용은 에이전트가 쓴 순간의 글이다. 커밋을 기다리는 사이 사람이 그 파일에 쓴 글은 커밋하지 않은 고침으로 남는다 (exactCommit.ts).
 // 올리기는 기록 올리기와 같은 길(pathsync.ts: 그 파일만, GitHub 최신 위에, 이 컴퓨터의 브랜치를 옮겨 저절로 받기가 막히지 않게).
 import { commitExact } from './exactCommit.js'
+import { FIX_REVERT, SMALL_FIX } from './fileHistory.js'
 import { offDefaultBranch } from './gitsync.js'
 import { locate, locateFile, publishPaths, type PathPublishResult } from './pathsync.js'
 import type { FileWrite } from './writeLog.js'
@@ -38,14 +39,18 @@ function publishWrites(top: string, writes: FileWrite[], messageOf: (rels: strin
   })
 }
 
-/** 에이전트가 쓴 것을 에이전트 이름으로 커밋해 올린다. summary는 커밋하는 경로를 받아 만들 수도 있다 (routes/agentFileCommits.ts) */
-export function commitAgentWrite(top: string, writes: FileWrite[], agent: string | undefined, summary?: string | ((rels: string[]) => string)): Promise<PathPublishResult> {
+/** 에이전트가 쓴 것을 에이전트 이름으로 커밋해 올린다. fixes = 바로 고친 작은 실수의 이유 (버전 기록이 읽는다, agentSmallFix.ts). summary는 커밋하는 경로를 받아 만들 수도 있다 (routes/agentFileCommits.ts) */
+export function commitAgentWrite(top: string, writes: FileWrite[], agent: string | undefined, summary?: string | ((rels: string[]) => string), fixes: string[] = []): Promise<PathPublishResult> {
   const author = agentAuthor(agent)
   return publishWrites(top, writes, (rels) => {
     const what = (typeof summary === 'function' ? summary(rels) : summary)?.replace(/\s+/g, ' ').trim().slice(0, 72)
-    return `${author.name}: ${what || `edit ${path.basename(rels[0] ?? '')}`}`
+    return `${author.name}: ${what || `edit ${path.basename(rels[0] ?? '')}`}${fixes.length ? `\n\n${fixes.map((x) => `${SMALL_FIX}: ${x.replace(/\s+/g, ' ').trim()}`).join('\n')}` : ''}`
   }, author)
 }
+
+/** 버전 기록에서 되돌린 작은 고침 (commit): 내 이름으로 커밋한다 */
+export const commitFixRevert = (top: string, writes: FileWrite[], commit: string): Promise<PathPublishResult> =>
+  publishWrites(top, writes, (rels) => `작은 고침 되돌리기: ${path.basename(path.dirname(rels[0] ?? '')) || path.basename(rels[0] ?? '')}\n\n${FIX_REVERT}: ${commit}`)
 
 /**
  * 받은 제안(11/16 시안 2절 ②)은 내 이름으로 커밋하고 그 에이전트를 Co-Authored-By로 함께 적는다.

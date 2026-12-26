@@ -3,7 +3,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
 import { usePaperFetcher } from './paperAdd.js'
-import { useS2Wait } from './peoplePapers.js'
+import { moveOldIds, photoFile, photoStamp, useS2Wait } from './peoplePapers.js'
 import { app, repo, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
@@ -36,6 +36,58 @@ describe('네트워킹 (사람과 노트 참고 문헌의 논문)', () => {
     expect((await app.inject({ method: 'PUT', url: '/api/network/people', payload: { people: 'x' } })).statusCode).toBe(400)
   })
 
+  it('같은 이름의 사람이 둘이 되는 저장은 거절하고 아무도 잃지 않는다', async () => {
+    const put = (people: object[]) => app.inject({ method: 'PUT', url: '/api/network/people', payload: { people } })
+    await put([{ name: 'Bea Sample', note: '먼저 있던 사람' }, { name: 'Cy Advisor' }])
+    expect((await put([{ name: 'Bea Sample', note: '먼저 있던 사람' }, { name: 'bea  sample' }])).statusCode).toBe(409)
+    const { people } = (await app.inject({ method: 'GET', url: '/api/network' })).json()
+    expect(people.filter((p: { added: boolean }) => p.added).map((p: { name: string }) => p.name).sort()).toEqual(['Bea Sample', 'Cy Advisor'])
+  })
+
+  it('이름을 고치면 사진이 새 이름의 사람을 따라간다', async () => {
+    await app.inject({ method: 'PUT', url: '/api/network/people', payload: { people: [{ name: 'Cy Advisor' }] } })
+    await app.inject({ method: 'PUT', url: '/api/network/people/cy-advisor/photo', payload: { data: `data:image/jpeg;base64,${Buffer.from('jpg').toString('base64')}` } })
+    await app.inject({ method: 'PUT', url: '/api/network/people', payload: { people: [{ name: 'Cyrus Advisor' }], renamed: { from: 'cy-advisor', to: 'cyrus-advisor' } } })
+    expect((await app.inject({ method: 'GET', url: '/api/network/people/cyrus-advisor' })).json().person.photo).toBeGreaterThan(0)
+    expect((await app.inject({ method: 'GET', url: '/api/network/people/cy-advisor/photo' })).statusCode).toBe(404)
+  })
+
+  it('뺀 사람의 사진이 남은 이름으로 고쳐도 제 사진이 따라간다', async () => {
+    const put = (people: object[], renamed?: object) => app.inject({ method: 'PUT', url: '/api/network/people', payload: { people, renamed } })
+    const photo = (id: string, bytes: string) => app.inject({ method: 'PUT', url: `/api/network/people/${id}/photo`, payload: { data: `data:image/jpeg;base64,${Buffer.from(bytes).toString('base64')}` } })
+    await put([{ name: 'Gone Person' }, { name: 'Dee Kept' }])
+    await photo('gone-person', 'gone')
+    await photo('dee-kept', 'dee')
+    await put([{ name: 'Dee Kept' }])
+    await put([{ name: 'Gone Person' }], { from: 'dee-kept', to: 'gone-person' })
+    expect((await app.inject({ method: 'GET', url: '/api/network/people/gone-person/photo' })).body).toBe('dee')
+  })
+
+  it('옛 id로 저장한 사진은 그 id를 쓰던 사람이 하나일 때만 새 id로 옮긴다', () => {
+    const hong = { id: '홍길동', name: '홍길동' }, li = { id: 'u674eu96f7', name: '李雷' }
+    const withPhoto = (name: string) => { const dir = path.join(tmp, name); fs.mkdirSync(path.join(dir, 'people'), { recursive: true }); fs.writeFileSync(photoFile(dir, 'person'), 'jpg'); return dir }
+    const two = withPhoto('old-ids-two'), one = withPhoto('old-ids-one')
+    moveOldIds(two, [hong, li])
+    expect(photoStamp(two, 'person')).toBeGreaterThan(0)
+    moveOldIds(one, [hong, { id: 'ada-e-example', name: 'Ada E. Example' }])
+    expect(photoStamp(one, 'person')).toBeUndefined()
+    expect(photoStamp(one, hong.id)).toBeGreaterThan(0)
+  })
+
+  it('다시 켤 때는 옮기지 않아, 뺀 사람의 사진이 나중에 더한 사람에게 붙지 않는다', async () => {
+    const configDir = path.join(tmp, 'config'), marker = path.join(configDir, 'people', '.ids-moved')
+    expect(fs.existsSync(marker)).toBe(true)
+    fs.writeFileSync(photoFile(configDir, 'a'), 'jpg') // 뺀 사람 "A"의 사진
+    await app.inject({ method: 'PUT', url: '/api/network/people', payload: { people: [{ name: '李 A' }] } })
+    const again = buildApp({ configDir })
+    try {
+      const { people } = (await again.inject({ method: 'GET', url: '/api/network' })).json()
+      const li = people.find((p: { name: string }) => p.name === '李 A')
+      expect(li).toBeTruthy()
+      expect(li.photo).toBeUndefined()
+    } finally { await again.close() }
+  })
+
   it('등록 추천은 bib에서 아는 것(편 수, 다른 이름, 최근 논문, 있는 곳)만 주고, 사람 페이지는 함께 쓴 사람을 준다', async () => {
     fs.writeFileSync(path.join(repo, 'refs.bib'), [
       '@article{a, title = {First}, author = {Tester, Theo and Collaborator, Ben}, year = {2019}}',
@@ -50,6 +102,20 @@ describe('네트워킹 (사람과 노트 참고 문헌의 논문)', () => {
     const page = (await app.inject({ method: 'GET', url: '/api/network/people/theo-tester' })).json()
     expect(page.person).toMatchObject({ affiliations: ['Example University'], orgs: ['Example University'], email: 'k@x.jp' })
     expect(page.coauthors).toEqual([{ id: 'ben-collaborator', name: 'Ben Collaborator', count: 1 }])
+  })
+
+  it('같은 논문은 DOI · arXiv · 제목 가운데 하나만 같아도 한 편으로 세고, 한글 제목의 다른 논문은 합치지 않는다', async () => {
+    fs.writeFileSync(path.join(repo, 'refs.bib'), [
+      '@article{a, title = {Same Work}, author = {Tester, Theo}, year = {2019}, doi = {10.1/a}}',
+      '@article{b, title = {Same work, published}, author = {Tester, Theo}, year = {2020}, doi = {10.1/A}, eprint = {2001.00001}}',
+      '@article{c, title = {same-work}, author = {Tester, Theo}, year = {2021}}',
+      '@article{d, title = {격자의 색칠}, author = {Tester, Theo}, year = {2022}}',
+      '@article{e, title = {평면 그래프}, author = {Tester, Theo}, year = {2023}}',
+      '',
+    ].join('\n'))
+    await app.inject({ method: 'PUT', url: '/api/network/people', payload: { people: [{ name: 'Theo Tester' }] } })
+    const page = (await app.inject({ method: 'GET', url: '/api/network/people/theo-tester' })).json()
+    expect(page.papers.map((p: { key: string }) => p.key)).toEqual(['e', 'd', 'a'])
   })
 })
 

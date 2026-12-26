@@ -60,7 +60,7 @@ describe('프로젝트 정보 제안 카드', () => {
 
   it('시작일과 「레일에 보이기」, 지금과 같은 값, 저장이 받지 않을 값은 거절하고 카드를 열지 않는다', async () => {
     const s = await setup()
-    for (const bad of [{ started: '2026-01-01' }, { rail: true }, { question: '새 설명', started: '2026-01-01' }, {}, { title: '스핀파' }, { title: ' ' }, { title: '가'.repeat(81) }, { question: '가'.repeat(601) }, { state: 'gone' }, { image: '../out.png' }, { fields: ['가'.repeat(61)] }]) {
+    for (const bad of [{ started: '2026-01-01' }, { rail: true }, { question: '새 설명', started: '2026-01-01' }, {}, { title: '스핀파' }, { title: ' ' }, { title: '가'.repeat(81) }, { question: '가'.repeat(1001) }, { state: 'gone' }, { image: '../out.png' }, { fields: ['가'.repeat(61)] }]) {
       expect((await s.ask(bad)).statusCode, JSON.stringify(bad)).toBe(400)
     }
     expect(await s.cards()).toEqual([])

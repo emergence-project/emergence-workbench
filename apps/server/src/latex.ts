@@ -4,6 +4,7 @@ import path from 'node:path'
 import { buildLibraryNoteMainTex, buildSettingTex, parseLatexErrors, type LatexTemplate } from '@rw/core'
 import { placeTemplateFiles } from './latexFiles.js'
 import { t } from './i18n.js'
+import { bibOutside, boxFailed, boxFailedText, texBox, withOutside } from './texBox.js'
 import type { CompileResult } from '@rw/core/contract/research'
 
 export type Engine = 'xelatex' | 'lualatex' | 'pdflatex'
@@ -31,17 +32,22 @@ export function compileLibraryNote(library: string, preambles: string[], note: s
     const args = [`-${engine}`, '-interaction=nonstopmode', '-file-line-error', '-f', ...(bib ? ['-bibtex'] : ['-e', '$max_repeat=1']), 'main.tex']
     const logPath = path.join(buildDir, 'main.log')
     const readLog = () => (fs.existsSync(logPath) ? fs.readFileSync(logPath, 'utf8') : '')
-    let exitCode = await runLatexmk(buildDir, args)
+    let exitCode = await runLatexmk(buildDir, args, false, [library])
     let log = readLog()
     if (exitCode !== -1 && NEEDS_RERUN.test(log)) {
-      exitCode = await runLatexmk(buildDir, args, true)
+      exitCode = await runLatexmk(buildDir, args, true, [library])
       log = readLog()
     }
+    const work = [buildDir, library]
+    // 격리를 띄우지 못했으면 남아 있는 로그는 지난 컴파일의 것이다
+    if (boxFailed(exitCode)) log = ''
     const problems = parseLatexErrors(log, buildDir).map((p) => ({
       ...p,
       file: p.file.startsWith(library + path.sep) ? path.relative(library, p.file) : p.file,
+      message: withOutside(p.message, buildDir, work),
       inBlock: p.file === note,
     }))
+    if (!boxFailed(exitCode)) for (const message of bibOutside(path.join(buildDir, 'main'), buildDir, work)) problems.push({ file: path.relative(library, note), line: 0, message, inBlock: false })
     const pdf = path.join(buildDir, 'main.pdf')
     const hasPdf = isCompletePdf(pdf)
     const fresh = hasPdf && fs.statSync(pdf).mtimeMs >= started - 1000
@@ -74,7 +80,7 @@ export const compileStopped = (ms: number): string => {
 export function judgeCompile(r: { hasPdf: boolean; fresh: boolean; exitCode: number; problems: CompileResult['problems'] }): { ok: boolean; problems: CompileResult['problems'] } {
   const upToDate = r.hasPdf && !r.fresh && r.exitCode === 0
   if (r.fresh || upToDate || r.problems.length > 0) return { ok: r.problems.length === 0, problems: r.problems }
-  const message = r.exitCode === -1 ? noLatexmk() : r.exitCode === COMPILE_STOPPED ? compileStopped(COMPILE_TIMEOUT_MS) : t('PDF를 새로 만들지 못했습니다. 로그를 확인하세요.', 'Could not build a new PDF. Check the log.')
+  const message = r.exitCode === -1 ? noLatexmk() : boxFailed(r.exitCode) ? boxFailedText() : r.exitCode === COMPILE_STOPPED ? compileStopped(COMPILE_TIMEOUT_MS) : t('PDF를 새로 만들지 못했습니다. 로그를 확인하세요.', 'Could not build a new PDF. Check the log.')
   return { ok: false, problems: [{ file: 'main.tex', line: 0, message, inBlock: false }] }
 }
 
@@ -96,18 +102,21 @@ export function isCompletePdf(file: string): boolean {
 
 const NEEDS_RERUN = /Rerun to get (?:cross-references|citations) right|Label\(s\) may have changed/
 
-export function runLatexmk(dir: string, args: string[], force = false): Promise<number> {
+/** latexmk를 돌리고 종료 코드를 준다. readable = 읽어도 되는 폴더 (texBox.ts) */
+export async function spawnLatexmk(args: string[], cwd: string, readable: string[], env: NodeJS.ProcessEnv = {}, timeout = COMPILE_TIMEOUT_MS): Promise<number> {
+  const box = await texBox('latexmk', args, readable)
   return new Promise<number>((resolve) => {
-    // force: 원고가 그대로여도 latexmk가 건너뛰지 않게 한다 (-g)
-    // -norc: 빌드 폴더는 앱이 만드는 곳이다. 받은(clone) 저장소가 거기에 넣어 둔 latexmkrc(Perl 코드)를 읽지 않는다
-    const child = spawn('latexmk', ['-norc', ...(force ? ['-g'] : []), ...args], {
-      cwd: dir,
-      env: { ...process.env, max_print_line: '10000' },
-      stdio: 'ignore',
-    })
+    const child = spawn(box.file, box.args, { cwd, env: { ...box.env, max_print_line: '10000', ...env }, stdio: 'ignore' })
     let stopped = false
-    const timer = setTimeout(() => { stopped = true; child.kill('SIGKILL') }, COMPILE_TIMEOUT_MS)
+    const timer = setTimeout(() => { stopped = true; child.kill('SIGKILL') }, timeout)
     child.on('close', (code) => { clearTimeout(timer); resolve(stopped ? COMPILE_STOPPED : code ?? -1) })
     child.on('error', () => { clearTimeout(timer); resolve(-1) })
   })
+}
+
+/** 빌드 폴더(dir)에서 컴파일한다. readable = 그 밖에 읽어도 되는 폴더 */
+export function runLatexmk(dir: string, args: string[], force = false, readable: string[] = []): Promise<number> {
+  // force: 원고가 그대로여도 latexmk가 건너뛰지 않게 한다 (-g)
+  // -norc: 빌드 폴더는 앱이 만드는 곳이다. 받은(clone) 저장소가 거기에 넣어 둔 latexmkrc(Perl 코드)를 읽지 않는다
+  return spawnLatexmk(['-norc', ...(force ? ['-g'] : []), ...args], dir, [dir, ...readable])
 }

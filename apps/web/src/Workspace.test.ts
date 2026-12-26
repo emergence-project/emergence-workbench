@@ -3,7 +3,9 @@ import fs from 'node:fs'
 import { AutosaveGroup } from './autosave'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Workspace, closeWorkspaceTab, fileTabDirs, homeShown, leaveHome, moveTab, applyWorkspaceOpenRequest, hasVisibleManuscriptEditor, manuscriptPdfTab, openRoute, pairRoutePdf, restoreLayout, retargetNoteTabs, routePdf, showBeside, tabKey, toggleSplit, workspaceVisibility, type Layout, type Tab } from './Workspace'
+import { Workspace, closeWorkspaceTab, fileTabDirs, homeShown, leaveHome, moveTab, applyWorkspaceOpenRequest, hasVisibleManuscriptEditor, manuscriptPdfTab, openRoute, pairRoutePdf, retargetNoteTabs, routePdf, showBeside, tabKey, toggleSplit, workspaceVisibility, type Layout, type Tab } from './Workspace'
+import { changeLayout, restoreLayout } from './workspaceLayout'
+import { dropWorkspaceTabs } from './workspaceTabs'
 import type { ManuscriptInfo } from './api'
 
 const layout = (): Layout => ({
@@ -13,6 +15,23 @@ const layout = (): Layout => ({
   ], focus: 0, split: true, ctx: false, frac: 0.5, ctxWidth: 300,
 })
 const msOfFile = (file: string) => ({ 'a.tex': '', 'b.tex': 'b' })[file]
+
+describe('the right sidebar of a project when the window was narrow', () => {
+  const close = (l: Layout) => (l.ctx ? { ...l, ctx: false } : l)
+  it('stays open for the wide window when the phone width closes its own', () => {
+    let s = { layout: { ...layout(), ctx: true }, phoneCtx: false }
+    s = changeLayout(s, close, true)
+    expect(s).toMatchObject({ layout: { ctx: true }, phoneCtx: false })
+    s = changeLayout(s, (l) => ({ ...l, ctx: !l.ctx, focus: 1 }), true)
+    expect(s).toMatchObject({ layout: { ctx: true, focus: 1 }, phoneCtx: true })
+    expect(changeLayout(s, close, true)).toMatchObject({ layout: { ctx: true }, phoneCtx: false })
+  })
+  it('is the remembered one in the wide window', () => {
+    const s = { layout: { ...layout(), ctx: true }, phoneCtx: false }
+    expect(changeLayout(s, close, false).layout.ctx).toBe(false)
+    expect(changeLayout(s, (l) => l, false)).toBe(s)
+  })
+})
 
 describe('folder names on file tabs with the same name', () => {
   const dirs = (...tabs: (string | Tab)[]) => Object.fromEntries(fileTabDirs(tabs.map((x) => (typeof x === 'string' ? { k: 'file', path: x } : x))))
@@ -33,6 +52,18 @@ describe('folder names on file tabs with the same name', () => {
 
   it('ignores the same file open in both panes, and tabs that are not files', () => {
     expect(dirs('a/note.md', 'a/note.md', { k: 'part', file: 'b/note.md' })).toEqual({})
+  })
+})
+
+describe('deleting a note', () => {
+  it('closes the note and its PDF, and goes to the next open note', () => {
+    const { layout: l, route } = dropWorkspaceTabs(layout(), ['part:a.tex', 'mspdf'], 'research')
+    expect(l.panes[0]).toEqual({ tabs: [{ k: 'part', file: 'b.tex' }], active: 'part:b.tex' })
+    expect(l.panes[1].tabs).toEqual([{ k: 'mspdf', ms: 'b' }])
+    expect(route).toEqual({ page: 'part', rid: 'research', file: 'b.tex' })
+  })
+  it('stays on the screen when the deleted note was in the background', () => {
+    expect(dropWorkspaceTabs(layout(), ['part:b.tex'], 'research').route).toBeNull()
   })
 })
 

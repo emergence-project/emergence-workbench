@@ -44,9 +44,9 @@ describe.skipIf(process.platform === 'win32')('격리 설정', () => {
     for (const d of s.filesystem.denyRead.filter((p) => p.startsWith('/h/') && p !== '/h/.claude')) expect(touchesSecret(d), d).toBe(true)
     expect(s.filesystem.denyRead).toEqual(expect.arrayContaining(['/h/.npmrc', '/h/.pypirc', '/h/.config/gcloud', '/h/.azure', '/h/.cargo/credentials.toml', '/h/.vault-token',
       '/h/.config/op', '/h/.zsh_history', '/h/.bash_history', '/h/.zsh_sessions', '/h/Library/Application Support/Google/Chrome', '/h/Library/Application Support/Firefox',
-      '/h/Library/Safari', '/h/Library/Containers/com.apple.Safari', '/h/Library/Cookies', '/h/.docker/config.json', '/h/.netrc', '/h/.git-credentials', '/h/.kube']))
+      '/h/Library/Safari', '/h/Library/Containers/com.apple.Safari', '/h/Library/Cookies', '/h/.docker/config.json', '/h/.netrc', '/h/.git-credentials', '/h/.config/git/credentials', '/h/.kube']))
     // 보통 일에 쓰는 곳은 열어 둔다: 셸 설정 · git 설정 · 꾸러미 캐시 · 홈 Library 자체
-    for (const p of ['/h/.zshrc', '/h/.gitconfig', '/h/.npm', '/h/Library', '/h/Library/pnpm', '/h/Library/Application Support', '/h/.cargo', '/h/.config']) expect(s.filesystem.denyRead).not.toContain(p)
+    for (const p of ['/h/.zshrc', '/h/.gitconfig', '/h/.config/git', '/h/.config/git/config', '/h/.npm', '/h/Library', '/h/Library/pnpm', '/h/Library/Application Support', '/h/.cargo', '/h/.config']) expect(s.filesystem.denyRead).not.toContain(p)
     expect(s.failIfUnavailable).toBe(false)
     expect(sandboxFor(base({ ready: true }))!.failIfUnavailable).toBe(true)
     // 정하지 않으면 이 컴퓨터의 sandboxReady 와 같다 (boxedBash 를 쓰는 조건과 한 값)

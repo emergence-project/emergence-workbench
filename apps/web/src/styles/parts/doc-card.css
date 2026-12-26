@@ -7,7 +7,8 @@
 .doc-pv-text { margin: 0; font-size: var(--fs-2xs); line-height: 1.5; color: var(--text-2); opacity: .7; white-space: pre-line; overflow-wrap: anywhere; word-break: keep-all; }
 .doc-pv-math .katex { font-size: 1.05em; }
 /* 그린 문서(11/30 「렌더링 된 모습으로」): 읽기 화면의 글(.ob-md)을 칸 폭 ÷ 비율의 종이에 그린 뒤 --doc-pv-scale로 줄인다. 칸 높이에 끼치지 않게 띄워 둔다 */
-.doc-pv.doc { padding: 0; }
+/* 화면 밖에 있는 칸은 안을 그리지 않는다: 카드 백여 장의 수식 수만 개를 한꺼번에 배치하면 목록이 늦게 뜬다. 칸 높이가 정해져 있어 자리와 모양은 같다 (12/26) */
+.doc-pv.doc { padding: 0; content-visibility: auto; }
 .doc-pv-sheet.ob-md { position: absolute; top: 0; left: 0; width: calc(100% / var(--doc-pv-scale)); box-sizing: border-box; padding: var(--sp-4) var(--sp-5) 0; transform: scale(var(--doc-pv-scale)); transform-origin: 0 0; color: var(--text-2); opacity: .85; }
 .doc-pv-sheet.ob-md > :first-child { margin-top: 0; }
 .doc-pv-sheet.ob-md .katex-display { overflow: hidden; }

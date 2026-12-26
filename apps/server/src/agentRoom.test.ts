@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { mentionsOf, ROOM_DEFAULT, RoomChats, routeOf } from './agentRoom.js'
+import type { OnModel } from './agentRun.js'
 import { DebateChats } from './agentDebate.js'
 import { tallyOf, verdictOf } from '@rw/core'
 
@@ -55,7 +56,7 @@ describe('중앙 방', () => {
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
     chats.send(c.id, { text: '다음 일' })
     await vi.waitFor(() => expect(turns).toHaveLength(2))
-    expect(turns[1]).toContain('[Room members: Claude edit (host), you · Codex talk')
+    expect(turns[1]).toContain('[Room members: Claude edit (host), you · Codex answer and suggest')
     expect(review).not.toHaveBeenCalled()
     expect(chats.centralState().room?.host).toBe('claude-code')
   })
@@ -234,7 +235,7 @@ describe('중앙 방', () => {
     const c = chats.talk('시작')
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
     expect(() => chats.invite('gemini', 'host', 'talk')).toThrow(/까닭/)
-    expect(() => chats.invite('gemini', 'host', 'edit', '검토')).toThrow(/읽기 · 답변까지/)
+    expect(() => chats.invite('gemini', 'host', 'edit', '검토')).toThrow(/「요약」과 「답변 · 제안」만/)
     chats.invite('gemini', 'host', 'read', '그림 검토에 강함')
     expect(chats.roomState().members.find((m) => m.agent === 'gemini')).toMatchObject({ perm: 'read', by: 'host', reason: '그림 검토에 강함' })
     expect(chats.get(c.id).items.at(-1)).toMatchObject({ kind: 'room', act: 'invite', agent: 'gemini', by: 'host' })
@@ -249,6 +250,30 @@ describe('중앙 방', () => {
     // 다시 켜도 그대로, 대화 파일로 읽지 않는다
     const again = new RoomChats({ dir: path.join(dir, 'chats'), runner: fake, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {} })
     expect(again.roomState().rules.callMax).toBe(1)
+  })
+
+  it('참가자의 모델 (12/26): 고른 모델 · 노력으로 부르고 다시 켜도 남는다. 답에는 알린 모델과 설정을 따로 적고, 알리지 않으면 설정만', async () => {
+    const { chats, dir, review } = make()
+    const c = chats.talk('시작')
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    const last = () => chats.get(c.id).items.at(-1)
+    await chats.hostAsk('codex', '하나')
+    expect(review.mock.lastCall![0]).not.toHaveProperty('model')
+    expect(last()).toMatchObject({ kind: 'member', set: { model: 'default' } })
+    expect(last()).not.toHaveProperty('used')
+    chats.setModel('codex', { model: 'gpt-b[high]' })
+    chats.setModel('codex', { effort: 'low' })
+    // 방 소식 줄은 남기지 않는다
+    expect(last()).toMatchObject({ kind: 'member' })
+    review.mockImplementation(async (o: { prompt: string; onModel?: OnModel }) => { o.onModel?.({ model: 'gpt-a', effort: 'medium' }); return '답' })
+    await chats.hostAsk('codex', '둘')
+    expect(review.mock.lastCall![0]).toMatchObject({ model: 'gpt-b[high]', effort: 'low' })
+    // 설정과 다른 모델로 돌았으면 둘 다 그대로 남는다
+    expect(last()).toMatchObject({ used: { model: 'gpt-a', effort: 'medium' }, set: { model: 'gpt-b[high]', effort: 'low' } })
+    expect(make(dir).chats.roomState().members[1]).toMatchObject({ agent: 'codex', model: 'gpt-b[high]', effort: 'low' })
+    expect(chats.setModel('codex', { model: 'default' }).members[1]).not.toHaveProperty('model')
+    expect(() => chats.setModel('claude-code', { model: 'opus' })).toThrow(/중앙 대화/)
+    expect(() => chats.setModel('gemini', { model: 'x' })).toThrow(/방에 없습니다/)
   })
 
   it('방장이 묻기 (room_ask): 답을 돌려주고 방에도 남긴다. 읽기만 사람은 접힌 요약, 한 번에 callMax까지', async () => {
@@ -269,6 +294,66 @@ describe('중앙 방', () => {
     chats.send(c.id, { text: '계속' })
     await vi.waitFor(() => expect(turns).toHaveLength(2))
     expect(turns[1]).not.toContain('answered in the room')
+  })
+
+  describe('앱 개선 제안 (12/26)', () => {
+    const block = (kind: string, target: string, text: string) => `\`\`\`app-feedback\nkind: ${kind}\ntarget: ${target}\ntext: ${text}\n\`\`\``
+    const start = async (answer: string, feedback = true) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-room-fb-')), files = path.join(dir, 'feedback')
+      dirs.push(dir)
+      fs.mkdirSync(files)
+      const review = vi.fn(async (o: { prompt: string }) => { asked.push(o.prompt); return answer })
+      const chats = new RoomChats({ dir: path.join(dir, 'chats'), runner: fake, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, review, ...(feedback && { feedback: { dir: files } }) })
+      const c = chats.talk('시작')
+      await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+      const cards = () => chats.get(c.id).items.filter((x) => x.kind === 'feedback')
+      const said = () => chats.get(c.id).items.flatMap((x) => (x.kind === 'member' ? [x.text] : [])).at(-1)
+      return { chats, c, files, review, cards, said }
+    }
+
+    it('「답변 · 제안」 참가자의 제안은 그 이름이 붙은 카드가 되고, 사용자가 올리기 전에는 파일에 아무것도 없다', async () => {
+      const r = await start(`하나 제안합니다.\n\n${block('제안', '중앙 대화 › 방 사람 줄', '누가 답하는지 안 보인다.\n이름 옆에 적는다.')}`)
+      expect(await r.chats.hostAsk('codex', '불편한 점?')).toBe('하나 제안합니다.')
+      expect(asked.at(-1)).toContain('```app-feedback')
+      expect(r.cards()).toMatchObject([{ by: 'codex', fb: { kind: '제안', target: '중앙 대화 › 방 사람 줄', text: '누가 답하는지 안 보인다.\n이름 옆에 적는다.' } }])
+      expect(r.cards()[0]).not.toHaveProperty('answer')
+      expect(fs.readdirSync(r.files)).toEqual([])
+      // 방장은 누가 제안했는지 안다
+      r.chats.send(r.c.id, { text: '계속' })
+      await vi.waitFor(() => expect(turns).toHaveLength(2))
+      expect(turns[1]).toContain('(suggested by Codex): the user has not answered yet')
+    })
+
+    it('「요약」 참가자와 피드백 폴더가 없는 앱에서는 안내도 카드도 없고, 글은 그대로 보인다', async () => {
+      const answer = block('제안', '홈', '줄인다')
+      const a = await start(answer)
+      a.chats.setPerm('codex', 'read')
+      expect(await a.chats.hostAsk('codex', '?')).toBe(answer)
+      const b = await start(answer, false)
+      expect(await b.chats.hostAsk('codex', '?')).toBe(answer)
+      expect([...a.cards(), ...b.cards()]).toEqual([])
+      expect(asked.join('\n')).not.toContain('app-feedback')
+    })
+
+    it('답하는 사이 권한을 「요약」으로 낮추면 카드를 열지 않는다', async () => {
+      const r = await start('')
+      r.review.mockImplementationOnce(async () => { r.chats.setPerm('codex', 'read'); return block('제안', '홈', '줄인다') })
+      await r.chats.hostAsk('codex', '?')
+      expect(r.cards()).toEqual([])
+    })
+
+    it('꼴이 틀린 칸과 셋째 칸은 글에 남고, 카드를 못 열면 까닭과 제안을 글에 남긴다', async () => {
+      const wrong = block('칭찬', '홈', '좋다')
+      const r = await start([wrong, block('수정', '홈', '하나'), block('질문', '홈', '둘'), block('제안', '홈', '셋')].join('\n\n'))
+      await r.chats.hostAsk('codex', '?')
+      expect(r.cards().map((x) => x.fb.text)).toEqual(['하나', '둘'])
+      expect(r.said()).toContain(wrong)
+      expect(r.said()).toContain('셋')
+      const s = await start(block('수정', '홈 #2', '겹치는 위치'))
+      await s.chats.hostAsk('codex', '?')
+      expect(s.cards()).toEqual([])
+      expect(s.said()).toMatch(/제안을 카드로 열지 못했습니다[\s\S]*겹치는 위치/)
+    })
   })
 
   it('단체방 · 토론이 꺼져 있으면(12/2 새 설치) 방장 혼자: 방 상태 · 방 안내 · 방 사람 목록이 없고, @이름 · /토론도 방장에게 간다', async () => {

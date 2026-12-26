@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { LIBRARY_RID } from '@rw/core'
 import * as C from '@rw/core/contract/search'
 import { replies } from '../contract.js'
-import { searchCatalog } from '../search.js'
+import { searchCatalog, withLibraryPapers } from '../search.js'
 import { searchRecords, type RecordPlace } from '../recordSearch.js'
 import { forgetRecordsOutside } from '../commentsRead.js'
 import { forgetTextOutside, searchText, type TextPlace } from '../textSearch.js'
@@ -12,7 +12,11 @@ import type { RouteContext } from './context.js'
 export function registerSearch(app: FastifyInstance, ctx: RouteContext): void {
   const { registry, recordsRoot } = ctx
   /** 검색 창을 열 때 한 번: 고를 수 있는 것의 이름 목록. 찾기는 화면에서 바로 한다 (개념노트 본문은 /api/concepts/list?q=, 기록은 아래 /api/search/records) */
-  app.get('/api/search/catalog', replies(C.SearchCatalog), async (): Promise<C.SearchCatalog> => ({ items: searchCatalog(registry, (await ctx.libraryReads.library()).notes), library: !!registry.libraryPath }))
+  // papers=1이면 references.bib의 논문도 (MCP search_library). 읽지 못하면 빈 목록이 아니라 오류로 답한다
+  app.get<{ Querystring: { papers?: unknown } }>('/api/search/catalog', replies(C.SearchCatalog), async (req): Promise<C.SearchCatalog> => {
+    const items = searchCatalog(registry, (await ctx.libraryReads.library()).notes)
+    return { items: req.query.papers === '1' ? withLibraryPapers(items, registry.libraryPath) : items, library: !!registry.libraryPath }
+  })
   /**
    * 기록 찾기 (11/29 「기록이 많아져도」): 모든 프로젝트와 지식 라이브러리의 기록 글 · 인용 · 답. archived=1이면 보관한 기록도.
    * 기록은 수천 개가 될 수 있어 목록(catalog)에 넣지 않고 찾을 때마다 여기서 찾는다(바뀐 파일만 다시 읽는 캐시 위에서)

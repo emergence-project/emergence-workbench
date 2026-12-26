@@ -138,7 +138,7 @@ export const DEFAULT_SCREENS = [
   // 피드백 모드로 고침 대화를 누른 모습 (11/23 15:21): 위치가 「작업 화면 › 패널 › …」(예전에는 사이드바로 보였다)
   ['feedback-mode-pane', '#/r/{rid}/edits', '[data-feedback-ui].fb-pop', ['묻기 버튼', '[data-feedback-ui].fb-toggle', '![data-ui="고침 대화"]', '[data-ui="보낼 곳 메뉴"] [role="menuitem"]']],
   // 피드백 (12/2 「이대로 만들기」): 처음은 차례 칩 「내 차례」. 맨 위 내 차례 항목을 펼쳐 보고서와 대화를 찍는다 (fixtures/sandbox-feedback).
-  // 같은 주소의 다음 화면들은 앞 화면의 차례 칩 · 펼친 줄을 이어받으니, 다른 차례의 줄을 누를 때는 칩에서 그 차례를 먼저 고른다 (모두 1 · 내 차례 2 · 에이전트 차례 3 · 끝남 4)
+  // 같은 주소의 다음 화면들은 앞 화면의 차례 칩을 이어받으니(펼친 줄은 접힌다, 12/26), 다른 차례의 줄을 누를 때는 칩에서 그 차례를 먼저 고른다 (모두 1 · 내 차례 2 · 에이전트 차례 3 · 끝남 4)
   ['feedback', '#/feedback', '주고받은 기록', ['[data-ui="피드백 줄"]:not([data-ui-item^="2026-11-30 09:12"])']],
   // 중앙 대화가 사용자의 말로 남긴 항목 (11/30): 「중앙 대화가 남김」 태그와 앱이 묻는 확인 물음, 진행 · 논의 · 중단 입력란
   ['feedback-central', '#/feedback', '물음', ['[data-ui="피드백 줄"][data-ui-item^="2026-11-30 09:12"]']],
@@ -147,8 +147,7 @@ export const DEFAULT_SCREENS = [
   // 전후 그림 크게 보기 (10/13): 그림이 있는 항목을 펼쳐 전 그림을 누른 모습. 11/23부터 시안과 한 창: 위 줄에 전 · 후 · 시안, 오른쪽에 대화와 답 칸
   ['feedback-gallery', '#/feedback', '전후 그림', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 09:30"]', '[data-ui="전후 그림"] button']],
   // 고친 이력을 편 모습 (11/30 피드백 「외부 링크도 정상작동하게」): 지난 처리 글의 주소(https://…)가 링크로 보인다.
-  // 앞 화면(feedback-gallery)이 펼쳐 둔 항목에서 크게 보기만 닫고(shots.mjs의 Escape) 이어 간다: 줄을 다시 누르면 접힌다
-  ['feedback-revised', '#/feedback', '고친 이력', '[data-ui="고친 이력"] > summary'],
+  ['feedback-revised', '#/feedback', '고친 이력', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 09:30"]', '[data-ui="고친 이력"] > summary']],
   // 보고서 = 작업 명세 (12/2 PR1b): 완료 조건 · 범위 · 작업 정보를 쓴 진행 승인 보고서를 연필로 고치는 모습(같은 표에서 밑줄 친 칸)
   ['feedback-spec-edit', '#/feedback', '고치는 중 안내', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 16:00"]', '보고서 수정']],
   // 만드는 중: 완료 조건 일부가 「PR에서 통과」, 사용자가 고친 값(「내가 고침」)과 대화의 「수정 · 보고서를 고침」 변경사항
@@ -178,6 +177,8 @@ export const DEFAULT_SCREENS = [
   ['agent-changes', '#/agent/{done}', '바뀐 곳', '변경사항 칸 버튼'],
   // 앱 고치기 대화 (2단계 10/21): 작업 폴더에서 파일 하나를 고치고 PR을 연 대화 (shots.mjs, {appchat})
   ['agent-app', '#/agent/{appchat}', '대화 헤더'],
+  // 끝난 차례의 고친 파일: 답 아래 「ㄴ 변경사항 n ›」을 펼친 모습 (12/26)
+  ['agent-app-edits', '#/agent/{appchat}', '차례의 변경사항', ['[data-ui="차례의 변경사항"] .kcard-thread-line']],
   // 콘솔 계정으로 도는 앱 고치기 대화의 「이 대화」 칸 (11/30): 기본정보의 콘솔 지출 막대 · 「API로 청구됨」
   ['agent-app-console', '#/agent/{appchat}', '콘솔 지출', '이 대화 칸 버튼'],
   // 크게 본 시안 옆의 그 대화 (11/23 피드백 "아티팩트처럼 바로 지시", 12/18 그림 + 대화): 예제 실행기가 남긴 시안을 눌러 연 모습. 오른쪽에 대화 그대로, 그림 위에 알약 막대
@@ -221,10 +222,16 @@ export const DEFAULT_SCREENS = [
   ['agent-confirm-card', '#/agent/{done}', '확정할 것'],
   ['agent-confirm-public', '#/agent/{done}', '확정할 것'],
   ['agent-confirm-done', '#/agent/{done}', '확정 카드'],
-  // 프로젝트 정보 제안 카드 (12/23 피드백 09:12): 바꿀 칸만 지금 → 바꿈 · 「수정」이 연 수정 창(제안한 값) · 답한 뒤의 줄 (shots.mjs)
+  // 프로젝트 정보 제안 카드 (12/23 피드백 09:12, 12/26 변경 전 | 변경 후): 바꿀 칸 · 「수정」이 연 수정 창(제안한 값) · 답한 뒤의 줄 (shots.mjs)
   ['agent-info-card', '#/agent/{done}', '바꿀 프로젝트 정보'],
   ['agent-info-edit', '#/agent/{done}', '프로젝트 고치기 칸', ['프로젝트 정보 수정하기 버튼']],
   ['agent-info-done', '#/agent/{done}', '프로젝트 정보 카드'],
+  // 주제 제안 카드 (12/25 피드백 18:59): 변경 후 · 변경 전 · 설명 1,000자 · 「수정」이 연 주제 수정 창(제안한 값) · 답한 뒤의 줄 (shots.mjs)
+  ['agent-topic-card', '#/agent/{done}', '바꿀 주제'],
+  ['agent-topic-before', '#/agent/{done}', '바꿀 주제', ['변경 전 보기']],
+  ['agent-topic-long', '#/agent/{done}', '바꿀 주제'],
+  ['agent-topic-edit', '#/agent/{done}', '주제 설명', ['주제 수정하기 버튼']],
+  ['agent-topic-done', '#/agent/{done}', '주제 제안 카드'],
   // 폴더 · 사이트를 청하는 카드 (명세 138): 폴더 · 사이트 · 답한 뒤의 줄 (shots.mjs)
   ['agent-env-folder', '#/agent/{done}', '청한 폴더나 사이트'],
   ['agent-env-site', '#/agent/{done}', '청한 폴더나 사이트'],
@@ -485,7 +492,7 @@ export const DEFAULT_SCREENS = [
   // 다른 기기의 줄 (12/1 「기기별 계정을 모아 보는 한 쪽」): 기기 고르기에서 다른 기기를 고른 표 (12/8)
   ['settings-device-accounts', '#/settings/agents/accounts', '기기별 계정', ['계정 기기 고르기', '[data-ui="계정 기기 고르기 항목"] [data-ui-item="MacBook Pro"]']],
   // 다른 기기 계정 빼기 (12/2): 맥북의 더한 계정 휴지통 → 확인 창 (언제 빠지는지 · 무엇이 남는지)
-  ['settings-device-account-remove', '#/settings/agents/accounts', '확인 창', ['계정 기기 고르기', '[data-ui="계정 기기 고르기 항목"] [data-ui-item="MacBook Pro"]', '다른 기기 계정 제거']],
+  ['settings-device-account-remove', '#/settings/agents/accounts', '앱 비밀번호 확인 창', ['계정 기기 고르기', '[data-ui="계정 기기 고르기 항목"] [data-ui-item="MacBook Pro"]', '다른 기기 계정 제거']],
   // 다른 기기에 로그인하기 (12/2): 맥북의 로그인이 풀린 Codex 계정 「로그인」 → 그 줄 아래 로그인 주소와 한 번 쓰는 코드
   ['settings-device-account-login', '#/settings/agents/accounts', '다른 기기 로그인 단계', ['계정 기기 고르기', '[data-ui="계정 기기 고르기 항목"] [data-ui-item="MacBook Pro"]', '다른 기기 로그인']],
   // 기기 고르기 메뉴 (12/8 「눌렀을 때 펼치는 칸」): 켜짐 점 · 기기 이름 · 가장 높은 한도. 메뉴가 열린 채 남아 같은 쪽의 다음 그림을 가리므로 이 쪽의 맨 끝에 둔다
@@ -493,9 +500,10 @@ export const DEFAULT_SCREENS = [
   // 계정과 기기관리 › API 키 (옛 질문 답변용 키, 부위 이름은 그대로): 맨 위 「질문에 답할 AI」, 키 넣기는 창
   ['settings-ai-keys', '#/settings/agents/accounts', 'AI API 키'],
   ['settings-ai-key-dialog', '#/settings/agents/accounts', 'AI 키 넣기 창', ['[data-ui="Gemini API 키 줄"] [data-ui="키 넣기"]']],
-  // 대화 기본 설정: 정하는 차례 · 대화 종류별 설정 표 하나 (12/1: 줄 = 기본 · 중앙 · 프로젝트 · 하위 · 피드백 · 앱 고치기 · 기록, 칸 = 계정 · 시작 권한 · 모델 · 노력 · 격리 · 직접 고른 대화.
-  // 프로젝트 줄에 「1개 ›」, shots.mjs가 찍기 전에 끝난 대화의 계정을 고른다) · 중앙
-  ['settings-agent-account-roles', '#/settings/agents/conversation', '대화 종류별 설정'],
+  // 앱 비밀번호 (명세 140): 키 창의 비밀번호 칸은 위 그림에, 잊었을 때의 창은 여기서. 예제의 비밀번호는 shots.mjs가 시작할 때 정한다
+  ['settings-app-password-forgot', '#/settings/agents/accounts', '앱 비밀번호 잊었을 때 창', ['[data-ui="Claude API 키 줄"] [data-ui="키 넣기"]', '[data-ui="앱 비밀번호 칸"] .a']],
+  // 대화 기본 설정: 계정 · 모델 · 노력의 기본값 하나 (12/26, 명세 138). 「다른 계정을 직접 고른 대화」에 「1개 ›」, shots.mjs가 찍기 전에 끝난 대화의 계정을 고른다
+  ['settings-agent-account-roles', '#/settings/agents/conversation', '대화 기본값'],
   // 앱 개발 대화의 격리 (명세 134): 표 아래 한 줄의 「격리 켜기」 · 일하는 대화가 있어 누를 수 없음 · 누르면 묻는 창 · 켠 뒤 「격리됨」. 상태는 shots.mjs가 지어낸 답으로 바꾼다
   ['settings-app-box', '#/settings/agents/conversation', '격리 켜기'],
   ['settings-app-box-busy', '#/settings/agents/conversation', '격리 켜기'],
@@ -527,7 +535,7 @@ export const DEFAULT_SCREENS = [
   ['settings-central-memo', '#/settings/agents/conversation', '중앙 메모'],
   // 권한과 자동화 범위: 대화의 권한(글, 명세 138 PR 3에서 권한 단계 표를 없앰) · 늘 묻는 것 · 에이전트 목록 · 자동으로 하는 일(질문 · 지시 처리, 자동 검토와 검토자, 앱 피드백) · 알림 · 앱이 정하는 값
   ['settings-agent-permissions', '#/settings/agents/permissions', '대화의 권한'],
-  // 새 대화의 권한 (명세 138 PR 3): 새 대화는 맡기기로 시작하고, 옛 값이 좁은 환경에는 「묻지 않게 바꾸기」가 보인다
+  // 새 대화의 권한 (명세 138 PR 3): 새 대화는 자동으로 시작하고, 옛 값이 좁은 환경에는 「묻지 않게 바꾸기」가 보인다
   ['settings-start-perm', '#/settings/agents/conversation', '새 대화의 권한'],
   ['settings-agent-always-ask', '#/settings/agents/permissions', '늘 묻는 것'],
   ['settings-agent-list', '#/settings/agents/permissions', '대화 에이전트 묶음'],
@@ -685,8 +693,6 @@ export const DEFAULT_SCREENS = [
   ['task-doc-more', '#/r/{rid}/k/{doc:judge}', '주장 카드', '[data-ui="주장 카드"] .tk-more button'],
   ['task-doc-run', '#/r/{rid}/k/{doc:judge}', '주장 카드', '실행 칩'],
   ['task-doc-end', '#/r/{rid}/k/{doc:end}', '끝낼 조건 확인'],
-  // 맡은 대화가 없는 작업을 맡기기 전에 보고 고치는 카드 (12/23 피드백)
-  ['task-doc-hand-over', '#/r/{rid}/k/{doc:end}', '맡길 내용 카드', '새 대화에 맡기기'],
   ['task-doc-closed', '#/r/{rid}/k/{doc:closed}', '닫은 작업'],
   ['task-doc-plan', '#/r/{rid}/k/{doc:plan}', '1절 미확인'],
   ['task-doc-plan-edit', '#/r/{rid}/k/{doc:plan}', '1절 미확인', '[data-ui="목표 · 끝낼 조건 · 계획"] .sec-head .a'],
@@ -696,6 +702,8 @@ export const DEFAULT_SCREENS = [
   // 「작업 추가」 창 (명세 108 C5): 다섯 칸과 아래 줄의 고르기
   ['task-doc-add', '#/r/{rid}/tasks', '[role="dialog"]', '작업 추가'],
   ['task-doc-agent', '#/r/{rid}/k/{doc:judge}', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
+  // 맡은 대화가 없는 작업: 에이전트 칸에 주 대화가 열린다 (12/26 피드백). 주 대화를 처음 여므로(shots.mjs) 작업 문서의 맨 끝
+  ['task-doc-ask-main', '#/r/{rid}/k/{doc:end}', '대화 목록으로', '주 대화에 말하기'],
   // 기계 검증의 모아 보는 화면 (명세 123, 시안-16): 할 일만 · 모두 · 맞는 것 없음. 노트와 작업을 넣고 확장을 켜므로 맨 끝 (verification.mjs)
   ['verification-todo', '#/r/{rid}/verification', '블록 줄'],
   ['verification-all', '#/r/{rid}/verification', '블록 줄', '[data-ui="상태 고르기"]=all'],
@@ -748,6 +756,8 @@ export const PHONE_SCREENS = [
   ['phone-env-project', '#/settings/agents/environments/project', '추가한 폴더'],
   ['phone-env-long', '#/settings/agents/environments/project', '폴더 찾기'],
   ['phone-env-long-sites', '#/settings/agents/environments/project', '사이트 이름', '[data-ui="네트워크 줄"]'],
+  // 폰의 키 창 (명세 140): 앱 비밀번호를 새로 정하는 일은 컴퓨터에서만 하므로 링크 대신 글
+  ['phone-ai-key-dialog', '#/settings/agents/accounts', '앱 비밀번호 칸', '[data-ui="Gemini API 키 줄"] [data-ui="키 넣기"]'],
   ['phone-next-accounts', '#/settings/agents/accounts', '이어서 할 계정'],
   // 폰에서 앱 문서로 들어가는 길: 설정 › 앱 기본정보의 줄 (명세 133)
   ['phone-docs-entry', '#/settings/update', '앱 문서 열기'],

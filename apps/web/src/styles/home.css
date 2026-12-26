@@ -5,6 +5,7 @@
 .today-sub { font-size: var(--fs-sm); }
 .week .sec-head { flex-wrap: wrap; }
 .week .sec-head h2 { white-space: nowrap; }
+.week-nav { display: inline-flex; align-items: center; gap: var(--sp-2); white-space: nowrap; } /* 좁아도 ‹ 이번 주 › 는 한 줄 */
 
 .due { display: inline-block; font-size: var(--fs-xs); border-radius: var(--r-xs); padding: 0 6px; margin-left: var(--sp-2); white-space: nowrap; background: var(--bg-sunken); color: var(--text-3); }
 
@@ -95,7 +96,13 @@ button.week-dh { width: 100%; text-align: left; }
 .pcard.over { outline: 2px dashed var(--line-strong); outline-offset: 2px; }
 @media (max-width: 860px) {
   .hp-row { grid-template-columns: 40px minmax(0, 1fr) 90px; }
-  .hp-fields { display: none; }
+  .hp-fields, .hp-th > :nth-child(3) { display: none; } /* 분야 칸은 머리와 줄을 함께 뺀다 (머리만 남으면 「최근 작업」이 둘째 줄로 밀린다) */
+}
+/* 폰: 위젯 높이 안에 프로젝트 줄이 들어가고 이름이 읽히게 표 머리와 최근 작업을 뺀다. 끌어서 순서 바꾸기는 손가락으로 되지 않아 그 안내도 뺀다 */
+@media (max-width: 600px) {
+  .hp-row.hp-th, .hp-row > .hp-time, .hp-legend > .hp-drag { display: none; }
+  .hp-row { grid-template-columns: 40px minmax(0, 1fr); padding-block: var(--sp-2); }
+  .hp-rows { border-top: 0; }
 }
 
 

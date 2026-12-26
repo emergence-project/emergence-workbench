@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
-import { charCount, parseCardFigureRef } from '@rw/core'
+import { charCount, parseCardFigureRef, TOPIC_DESCRIPTION_MAX } from '@rw/core'
 import { hashOf, writeAtomic, isInside } from './fsutil.js'
 import { tracked } from './writeLog.js'
 import { ConflictError, TOPIC_YAML, WorkbenchError, type Workbench } from './workbench.js'
@@ -47,8 +47,6 @@ export type { Topic, TopicColor, TopicPreview } from '@rw/core/contract/research
 export const TITLE_MAX = 80
 /** 노트 설명 (노트 머리말) */
 export const DESCRIPTION_MAX = 200
-/** 주제 설명: 프로젝트 설명과 같은 300자 (10/10 고치기 창 통일) */
-export const TOPIC_DESCRIPTION_MAX = 300
 export const PREVIEW_TEXT_MAX = 30
 const IMAGE = /\.(png|jpe?g|gif|svg|webp)$/i
 
@@ -65,16 +63,16 @@ export function cleanDescription(v: unknown): string {
   return v.replace(/\r\n?/g, '\n').split('\n').map((l) => l.replace(/[ \t ]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim()
 }
 
-/** 설명 줄 수 한도: 노트 머리말(맨 위 80줄 안에서 찾는다)에 들어가므로 */
+/** 노트 설명의 줄 수 한도: 노트 머리말(맨 위 80줄 안에서 찾는다)에 들어가므로. 주제 설명에는 없다 (12/25 피드백 19:01) */
 export const DESCRIPTION_MAX_LINES = 20
 
-/** 설명을 받을 때: 글이 아니거나 max자(노트 200, 주제 300)·20줄을 넘으면 거절 */
-export function takeDescription(v: unknown, max = DESCRIPTION_MAX): string {
+/** 설명을 받을 때: 글이 아니거나 max자나 maxLines줄을 넘으면 거절. 기본은 노트의 한도 */
+export function takeDescription(v: unknown, max = DESCRIPTION_MAX, maxLines = DESCRIPTION_MAX_LINES): string {
   if (typeof v !== 'string') throw new WorkbenchError(400, tx('description은 글이어야 함', 'description must be text'))
   const d = cleanDescription(v)
   if (charCount(d) > max) throw new WorkbenchError(400, tx(`설명은 ${max}자까지 (지금 ${charCount(d)}자)`, `The description can have up to ${max} characters (now ${charCount(d)})`))
   const lines = d ? d.split('\n').length : 0
-  if (lines > DESCRIPTION_MAX_LINES) throw new WorkbenchError(400, tx(`설명은 ${DESCRIPTION_MAX_LINES}줄까지 (지금 ${lines}줄)`, `The description can have up to ${DESCRIPTION_MAX_LINES} lines (now ${lines})`))
+  if (lines > maxLines) throw new WorkbenchError(400, tx(`설명은 ${maxLines}줄까지 (지금 ${lines}줄)`, `The description can have up to ${maxLines} lines (now ${lines})`))
   return d
 }
 
@@ -356,7 +354,7 @@ function applyPatch(t: Topic, patch: TopicPatch): Topic {
     next.title = title
   }
   if (patch.description !== undefined && patch.description !== null) {
-    const d = takeDescription(patch.description, TOPIC_DESCRIPTION_MAX)
+    const d = takeDescription(patch.description, TOPIC_DESCRIPTION_MAX, Infinity)
     if (d) next.description = d; else delete next.description
   } else if (patch.description === null) delete next.description
   for (const k of ['star', 'done'] as const) {
@@ -426,4 +424,20 @@ export function topicImageFile(wb: Workbench, id: string): string {
   const real = fs.realpathSync(abs)
   if (!isInside(repo, real) || !fs.statSync(real).isFile()) throw new WorkbenchError(403, tx('저장소 밖의 그림', 'The picture is outside the repository'))
   return real
+}
+
+/** 제안한 이름과 설명(topic_propose)을 저장할 꼴로 다듬는다. patchTopic이 받지 않을 값은 400 */
+export function tidyTopicText(p: { title?: string; description?: string }): { title?: string; description?: string } {
+  const out: { title?: string; description?: string } = {}
+  if (p.title !== undefined) {
+    out.title = p.title.replace(/\s+/g, ' ').trim()
+    if (!out.title) throw new WorkbenchError(400, tx('주제 이름이 비어 있음', 'title is empty'))
+    if (charCount(out.title) > TITLE_MAX) throw new WorkbenchError(400, tx(`주제 이름은 ${TITLE_MAX}자까지`, `title is ${charCount(out.title)} characters; the limit is ${TITLE_MAX}`))
+  }
+  if (p.description !== undefined) {
+    out.description = cleanDescription(p.description)
+    const n = charCount(out.description)
+    if (n > TOPIC_DESCRIPTION_MAX) throw new WorkbenchError(400, tx(`설명은 ${TOPIC_DESCRIPTION_MAX}자까지 (지금 ${n}자)`, `description is ${n} characters; the limit is ${TOPIC_DESCRIPTION_MAX}`))
+  }
+  return out
 }

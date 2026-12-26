@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { buildDevStatus, devStatusText, openTodos, readTodo, TODO_FILE, todoAsks } from '../../packages/core/src/dev-status.mjs'
-import { readSpecDoc } from '../../packages/core/src/spec-doc.mjs'
+import { okKey, readSpecDoc } from '../../packages/core/src/spec-doc.mjs'
 import { joinJudged, judgedIn, specJudgments, specProgress } from '../../packages/core/src/spec-progress.mjs'
 import { LIST_FILE, protectedPaths } from '../ci/protected.mjs'
 
@@ -129,7 +129,9 @@ export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}
     if (text === null) return { status: 404, json: { error: en ? 'No such doc' : '글을 찾지 못했습니다' } }
     return { json: { path: p, from: url.searchParams.get('from'), text, hash: sha(text), approved: null, size: text.length, updated: updatedOf(p), locked: LOCKS.some((l) => (l.endsWith('/') ? p.startsWith(l) : p === l)), fullPath: `/sample/app/${p}` } }
   }
-  const specOf = (p) => (/^\.agents\/(goals|specs)\//.test(p) && !p.endsWith('README.md') ? readSpecDoc(files[p], { file: p, comparedText: files[p], prs, updated: updatedOf(p) }) : null)
+  // 예제의 「맞음」은 모두 앱이 연 확인 대화가 적은 것이다
+  const okOn = (p) => Object.fromEntries(readSpecDoc(files[p], { file: p }).conditions.list.flatMap((c) => (c.review?.claimed ? [[okKey(c.id), { sum: c.sum, date: c.review.text.slice(0, 10) }]] : [])))
+  const specOf = (p) => (/^\.agents\/(goals|specs)\//.test(p) && !p.endsWith('README.md') ? readSpecDoc(files[p], { file: p, comparedText: files[p], prs, updated: updatedOf(p), pressed: okOn(p) }) : null)
   const courseOf = (/** @type {string} */ p, /** @type {ReturnType<typeof specOf>} */ s) => (s?.kind === 'spec' && s.approved ? { units: specProgress(files[p], { file: p, prs, approvedOn: s.approvedOn, left: s.state !== '완료' && s.state !== '확인 기다림' }), judgments: specJudgments(files[p], joinJudged(judgedIn('', files[p]))), lost: p.includes('/12-') ? ['J3'] : [], branches: p.includes('/12-') ? branches : [] } : null)
   const fm = (p, k) => new RegExp(`^${k}: (.+)$`, 'm').exec(files[p])?.[1]
   if (admin && (at === 'status' || at === 'search')) {

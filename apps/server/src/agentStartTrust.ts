@@ -3,9 +3,10 @@
 // 대화 종류는 한 판별(convKindOf: 중앙 > 피드백 처리 > 기록 > 하위 > 앱 고치기 > 프로젝트). Codex · Gemini는 그 에이전트의 상한과 축마다 좁은 쪽(kindStart).
 // 만들 때 정한다. 설정을 넓혀도 열린 대화의 권한은 그대로다(도는 대화의 권한이 저절로 넓어지지 않게). 좁히면 종류를 따르는 열린 대화도 좁아진다(agentTrustNarrow.ts, 12/1).
 // 판정(agentPolicy.ts)은 바꾸지 않는다. 대화에 넣는 처음 값과 그 출처(modeBy · modelBy)만 여기서 정한다.
-import { andAuto, kindStart, presetAuto, SCREEN_MODEL, type AgentSettings, type ConvKind } from '@rw/core'
+import { andAuto, kindStart, presetAuto, type AgentSettings, type ConvKind } from '@rw/core'
 import { startModel } from '@rw/core/contract/agentChats'
 import type { ChatEffort, NewChatBody } from '@rw/core/contract/agentChats'
+import { startsIsolated } from './agentIsolation.js'
 
 type By = 'pick' | 'kind'
 export interface Start extends Pick<NewChatBody, 'write' | 'mode' | 'auto'> { modeBy: By; model: string; effort: ChatEffort; modelBy: By }
@@ -36,18 +37,18 @@ export function fitKindEffort(model: string, effort: ChatEffort, effortsFor?: (m
 
 /**
  * 만들 때 쓸 write · mode · auto와 model · effort, 그리고 그 출처.
- * - 중앙: 시작 권한은 고정(읽기만 · 고치기 자동 수락, 요청 값은 무시). 모델 · 노력은 직접 고른 것 > 중앙 줄
+ * - 중앙: 시작 권한은 고정(읽기만 · 고치기 자동 수락, 요청 값은 무시). 모델 · 노력은 직접 고른 것 > 기본
  * - 직접 고름: b.mode가 있거나, 기록이 아닌 대화에서 write를 read로 보냄(입력란의 「읽기만」). 읽기만의 mode는 종류의 값에서
  * - 종류를 따름: kindStart의 한 벌. 만드는 쪽이 write를 read로 정한 기록의 질문은 넓히지 않는다(「질문은 늘 읽기만」)
  * - write read인 대화에는 넓히는 자동 허용을 넣지 않는다(직접 고름이든 아니든, main과 같음). 종류의 자동 허용이 읽기만의 기본값보다 좁으면 그 좁은 값만 둔다
+ * isolated = 그 대화가 격리되어 도나: 새 설치에서 시작 권한을 정하지 않은 동안만 본다 (kindStart).
  * effortsFor = 그 모델이 받는 노력 (실행기가 아는 모델 목록). settings가 없으면(시험 등) 예전 기본: 고치기 자동 수락, 모델은 그 에이전트의 처음 모델
  */
-export function startOf(b: NewChatBody, kind: ConvKind, settings?: AgentSettings, effortsFor?: (model: string) => ChatEffort[] | undefined): Start {
+export function startOf(b: NewChatBody, kind: ConvKind, settings?: AgentSettings, effortsFor?: (model: string) => ChatEffort[] | undefined, isolated: (kind: ConvKind, rid: string) => boolean = startsIsolated): Start {
   const agent = b.agent ?? 'claude-code'
-  const ks = settings && kindStart(settings, kind, agent, b.rid)
+  const ks = settings && kindStart(settings, kind, agent, b.rid, !!settings.start && agent === 'claude-code' && isolated(kind, b.rid))
   const modelBy: By = b.model !== undefined || b.effort !== undefined ? 'pick' : 'kind'
-  // 피드백 검수(12/2)는 그 줄에 모델이 없으면 Opus(SCREEN_MODEL) (기본 줄을 따르지 않는다: 보고한 대화와 다른 눈)
-  const model = startModel(agent, b.model ?? (kind === 'screen' && agent === 'claude-code' ? settings?.kinds.screen?.model ?? SCREEN_MODEL : ks?.model))
+  const model = startModel(agent, b.model ?? ks?.model)
   const effort = b.effort ?? (ks?.effort ? fitKindEffort(model, ks.effort, effortsFor) : 'medium')
   const m = { model, effort, modelBy }
   // 중앙은 늘 읽기만 · 고치기 자동 수락(중앙 규칙, agentCentral.ts가 정한 값): 요청이 다른 값을 보내도 만들기에서 굳힌다 (12/1 검토)

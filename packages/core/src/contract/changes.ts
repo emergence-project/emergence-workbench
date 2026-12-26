@@ -35,6 +35,8 @@ export const Changes = z.object({
   /** 기준 시각 (ISO): 이 뒤에 바뀐 것 */
   since: z.string(),
   items: z.array(ChangeItem),
+  /** 폴더가 git 저장소가 아니거나 git이 읽지 못했다: items가 비어도 「바뀐 것 없음」이 아니다 */
+  noGit: z.literal(true).optional(),
   /** 에이전트가 이 프로젝트의 변경사항을 마지막으로 받은 때 (MCP changes_since). 받은 적 없으면 null */
   agents: z.object({ claude: z.string().nullable(), codex: z.string().nullable() }).strict(),
 }).strict()

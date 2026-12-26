@@ -2,8 +2,8 @@ import { markdown } from '@codemirror/lang-markdown'
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { describe, expect, it } from 'vitest'
-import { livePreview, notePreviewFacet, overlapsMath } from './conceptLive'
-import { findMath } from './conceptLiveParse'
+import { livePreview, notePreviewFacet, unquoted } from './conceptLive'
+import { findMath, spanIndex } from './conceptLiveParse'
 
 function bulletLabels(doc: string, anchor = doc.length) {
   const state = EditorState.create({ doc, selection: { anchor }, extensions: [markdown(), livePreview()] })
@@ -62,9 +62,9 @@ function previewDecorations(doc: string, note = false, anchor = doc.length) {
 describe('math and emphasis preview', () => {
   it('detects emphasis that begins, ends, or encloses math, but not adjacent text', () => {
     const math = findMath('$a_b$ text $c_d$')
-    expect(overlapsMath(2, 13, math)).toBe(true)
-    expect(overlapsMath(0, 15, math)).toBe(true)
-    expect(overlapsMath(5, 10, math)).toBe(false)
+    expect(spanIndex(math).overlaps(2, 13)).toBe(true)
+    expect(spanIndex(math).overlaps(0, 15)).toBe(true)
+    expect(spanIndex(math).overlaps(5, 10)).toBe(false)
   })
 
   it.each([false, true])('does not italicize text between inline math (note=%s)', (note) => {
@@ -114,6 +114,23 @@ End`
     expect(html).toContain('그림 1.')
     expect(d.some((x) => !x.cls && !x.widget && doc.slice(x.from, x.to).includes('<!--'))).toBe(true)
     expect(d.filter((x) => x.widget?.tex)).toHaveLength(0)
+  })
+
+  it('takes the quote marks out of an equation in an open block, and keeps a relation that starts a line', () => {
+    expect(previewDecorations('> [!lemma] A\n> text\n> $$\n> a\n> > b\n> $$\n\n> [!lemma] B', true, 5).find((x) => x.widget?.tex)?.widget?.tex).toBe('a\n> b')
+    expect(unquoted('a\n> b', '')).toBe('a\n> b')
+    expect(unquoted('> a\n> > b', '> > ')).toBe('a\nb')
+  })
+
+  it('folds the whole line of a comment that stands alone, and only the comment within a line', () => {
+    const doc = 'Text\n<!-- rw-claim: x3f9a -->\n\na <!-- memo --> b\n\nEnd'
+    const state = EditorState.create({ doc, selection: { anchor: doc.length }, extensions: [markdown(), notePreviewFacet.of({ options: {} }), livePreview()] })
+    const hidden: [string, boolean][] = []
+    for (const decorations of state.facet(EditorView.decorations)) {
+      if (typeof decorations === 'function') continue
+      decorations.between(0, doc.length, (from, to, d) => { if (doc.startsWith('<!--', from)) hidden.push([doc.slice(from, to), d.spec.block === true]) })
+    }
+    expect(hidden).toEqual([['<!-- rw-claim: x3f9a -->', true], ['<!-- memo -->', false]])
   })
 
   it('draws a picture whose path has a space or parentheses when it is wrapped in <…>', () => {

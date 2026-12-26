@@ -20,7 +20,9 @@ import { setGitBox } from './git.js'
 
 const BIN = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'boxbin')
 const real = (p: string) => { try { return fs.realpathSync.native(p) } catch { return path.resolve(p) } }
-const q = (s: string) => `"${s.replace(/[\\"]/g, '\\$&')}"`
+/** 그 git 스크립트 하나 (적힌 자리와 실제 자리). 에이전트의 명령도 PATH에서 이것을 먼저 만나므로 대화의 벽이 이 파일은 읽게 연다 (envFolders.ts wallFor). 닫혀 있으면 sh · node가 부르는 git이 거기서 멈춘다 */
+export const GIT_WRAPPER = [...new Set([path.join(BIN, 'git'), real(path.join(BIN, 'git'))])]
+const q= (s: string) => `"${s.replace(/[\\"]/g, '\\$&')}"`
 const under = (p: string) => `(subpath ${q(p)})`
 
 /** 제 .git에서 쓰지 못하는 자리 (agentSandbox.ts GIT_KEPT와 같은 까닭). 맥의 파일 이름은 대소문자를 가리지 않는다 */
@@ -56,7 +58,7 @@ export function netError(e: unknown): Error {
 /** 격리 규칙 글. net = GitHub와 주고받는 git. shell = 앱 저장소에서 받는 fetch: git이 보내는 쪽 git을 sh로 띄운다. run = git 말고 돌릴 명령 하나. also = 함께 쓸 폴더. wall = 대화의 벽: 읽기도 그 대화가 읽는 곳만 (codexCommit.ts) */
 export function gitProfile(dir: string, configDir: string, o: { net?: boolean; shell?: boolean; run?: string; also?: string; wall?: { closed: string[]; opened: string[] } } = {}): string {
   const at = real(dir), git = gitHere(), home = os.homedir()
-  const login = LOGIN.map((p) => path.join(home, p)), secret = homeDenied().filter((p) => !o.net || !login.includes(p))
+  const login = LOGIN.map((p) => path.join(home, p)), secret = homeDenied().filter((p) => !o.net || !login.some((l) => p === l || p.startsWith(l + path.sep)))
   const open = [at, ...(o.also ? [real(o.also)] : [])]
   return ['(version 1)', '(allow default)', '(deny file-write*)',
     `(allow file-write* ${open.map(under).join(' ')} (literal "/dev/null"))`,

@@ -21,11 +21,12 @@ code:
   - apps/server/src/agentChats.ts
   - apps/server/src/agentChatsView.ts
   - apps/server/src/agentChatsResume.ts
+  - apps/server/src/parentLink.ts
   - apps/web/src/AgentAskRestored.tsx
 ---
 <!-- ko -->
-- 앱이 다시 켜지면(새 버전 · 다시 시작) 돌던 대화는 잠깐 멈췄다가 같은 대화로 저절로 이어 갑니다. 대화에 「앱이 다시 켜졌습니다. 멈춘 데서 이어서 해 주세요.」가 남고, 이어 가는 말에는 멈춘 차례의 마지막 지시가 함께 붙습니다(11/23). 그때 돌던 명령은 [다시 켜질 때 끊긴 명령](#/about/agents/interrupted-commands)으로 남습니다.
-- 줄 서 있던 대화는 받은 지시 그대로 다시 줄을 섭니다. 줄에 서 있는 동안은 몇 번 다시 켜져도 지시를 지닌 채 줄에 남습니다. 끝난 대화는 깨우지 않습니다. 실제로 돌던 차례가 끝나기 전에 두 번 이어 갔으면 멈춤 그대로 두니, 이어서 지시하면 다시 시작합니다.
+- 앱이 다시 켜지면(새 버전 · 다시 시작) 돌던 대화는 잠깐 멈췄다가 같은 대화로 저절로 이어 갑니다. 대화에 「앱이 다시 켜졌습니다. 멈춘 데서 이어서 해 주세요.」가 남고, 이어 가는 말에는 멈춘 차례의 마지막 지시가 함께 붙습니다(11/23). 그때 돌던 명령은 [다시 켜질 때 끊긴 명령](#/about/agents/interrupted-commands)으로 남습니다. 앱이 정리하고 닫혀도(서비스 재시작 · 앱 끄기 · 터미널의 Ctrl-C), 갑자기 꺼져도 같습니다. 사용자가 멈춘 대화는 멈추는 도중에 꺼졌어도 이어 가지 않고, 쉬던 대화는 쉬던 그대로입니다(12/26).
+- 줄 서 있던 대화는 받은 지시 그대로 다시 줄을 섭니다. 줄에 서 있는 동안은 몇 번 다시 켜져도 지시를 지닌 채 줄에 남습니다. 끝난 대화는 깨우지 않습니다. 실제로 돌던 차례가 끝나기 전에 두 번 이어 갔으면 멈춤 그대로 두니, 이어서 지시하면 다시 시작합니다. 앱이 정리하고 닫힌 뒤에 이어 간 것은 이 두 번에 세지 않습니다(12/26).
 - 화면만 바뀐 새 버전은 다시 시작하지 않으므로 대화가 끊기지 않습니다(11/19).
 - **새 버전을 기다리는 동안**(11/29, 12/1): 새 버전으로 다시 시작하는 것은 일하는 에이전트 대화(중앙 포함)가 끝날 때까지 20분까지 기다리고, 그동안 설정 › 앱 기본정보와 레일에 「업데이트 대기 중」이 보입니다. 「지금 다시 시작」을 누르면 바로 다시 시작하고, 다시 켜진 뒤 그 대화를 잇습니다.
   - 기다리는 동안 앱이 저절로 여는 차례(중앙이 연 하위 대화 · 피드백 대화 · 중앙이 전한 말 · 보고 부탁)는 「대기」로 줄을 섭니다. 중앙(깨우기 포함)과 사용자가 입력란에서 보낸 말(줄 선 대화에 보내면 줄 선 차례와 함께)은 바로 시작합니다(12/1 피드백). 뒤에서 명령이 도는 대화에 보낸 지시도 그대로 넘깁니다.
@@ -85,8 +86,8 @@ code:
   - 출처: #1393, 사용자 요청
 
 <!-- en -->
-- When the app restarts (new version or restart), running conversations stop for a moment and then continue the same conversation by themselves. The conversation shows "The app restarted. Please continue where you stopped.", and the continue message carries the last instruction of the stopped turn (11/23). Commands running at that moment remain as [Commands cut off by a restart](#/about/agents/interrupted-commands).
-- A queued conversation queues again with the message it was given. While queued, it keeps its message through any number of restarts. A finished conversation is not woken. A conversation whose running turn already continued twice before finishing stays stopped; send another message and it starts again.
+- When the app restarts (new version or restart), running conversations stop for a moment and then continue the same conversation by themselves. The conversation shows "The app restarted. Please continue where you stopped.", and the continue message carries the last instruction of the stopped turn (11/23). Commands running at that moment remain as [Commands cut off by a restart](#/about/agents/interrupted-commands). This is the same whether the app closes in order (service restart, quitting the app, Ctrl-C in the terminal) or goes down suddenly. A conversation the user stopped does not continue, even when the app went off while it was still stopping, and an idle one stays idle (12/26).
+- A queued conversation queues again with the message it was given. While queued, it keeps its message through any number of restarts. A finished conversation is not woken. A conversation whose running turn already continued twice before finishing stays stopped; send another message and it starts again. Continuing after the app closed in order does not count toward the two (12/26).
 - A new version that only changes screens does not restart, so conversations are not cut off (11/19).
 - **While a new version waits** (11/29, 12/1): restarting into a new version waits up to 20 minutes for working agent conversations (Central included) to finish, and meanwhile Settings › About this app and the rail show "Update waiting". "Restart now" restarts at once, and the conversations carry on after it.
   - While it waits, turns the app opens by itself (sub-conversations opened by Central, feedback conversations, messages passed on by Central, report requests) queue as "Queued". Central (wake-ups included) and what the user sends from an input box (sent to a queued conversation, it goes with the queued turn) start at once (12/1 feedback). A message to a conversation with a background command running also goes through.

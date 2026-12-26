@@ -11,7 +11,7 @@ const C1 = '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-24 ·
 const ready = (conditions = `${C1}\n- C2. 둘 (사용자 확인)\n- C3. 셋 (사용자 확인)`, end = '') => `${specText('2026-12-24 사용자: 「승인」').replace('- C1. 하나 (시험)', () => conditions)}${end}`
 const DONE = `${C1}\n- [x] C2. 둘 (사용자 확인)\n  - 확인함: 2026-12-24 · 앱에서 「확인함」 단추를 누름`
 let f: Fixture, a: ReturnType<Fixture['start']>
-beforeEach(() => { f = fixture({ [SPEC]: ready() }); a = f.start() })
+beforeEach(() => { f = fixture({ [SPEC]: ready() }); f.recorded(SPEC); a = f.start() })
 afterEach(async () => { await a.writer.idle(); f.clean() })
 const settle = async () => { await a.writer.pump(); await a.writer.idle() }
 const fetch = () => f.g(f.root, 'fetch', '-q', 'origin')
@@ -115,7 +115,7 @@ describe('막힌 PR과 맡긴 PR의 「확인함」', () => {
   it('앱만 적는 제목과 기록은 다른 PR에 적지 못한다. 그 일을 맡은 대화는 제 기록과 제목을 쓸 수 있다', async () => {
     const w = await blocked(), pr = f.st.prs[0]!, submit = vi.spyOn(f.work, 'submit').mockResolvedValue({ number: 1, url: '', created: false }), line = pr.body.split('\n').find((l) => l.startsWith('사용자가 확인한'))!
     const send = (branch: string, title: string, body = '') => guard().submit(path.join(f.base, w.id), branch, { title, body })
-    for (const [title, body] of [[pr.title, ''], [` ${pr.title}`, ''], ['고침', `가\r\n  ${line}\r\n나`], ['고침', `거둔 확인: \`${SPEC}\` · C2`], ['고침', `사용자가 저장한 칸: \`${SPEC}\` · \`a\``]] as const) await expect(send('claude/x', title, body), title + body).rejects.toThrow('앱만 적는')
+    for (const [title, body] of [[pr.title, ''], [` ${pr.title}`, ''], ['고침', `가\r\n  ${line}\r\n나`], ['고침', `거둔 확인: \`${SPEC}\` · C2`], ['고침', `맞음으로 확인된 조건: \`${SPEC}\` · C1 · \`${'a'.repeat(14)}\` · ${DAY}`], ['고침', `사용자가 저장한 칸: \`${SPEC}\` · \`a\``]] as const) await expect(send('claude/x', title, body), title + body).rejects.toThrow('앱만 적는')
     await expect(send(pr.branch, pr.title, line.replace('C2', 'C3'))).rejects.toThrow('앱만 적는')
     expect(submit).not.toHaveBeenCalled()
     await send(pr.branch, pr.title, pr.body); await send(pr.branch, '검사를 고침'); await send('claude/x', '앱 문서 화면을 고침', '「사용자가 확인한 조건」 줄을 설명함')
@@ -130,7 +130,7 @@ describe('막힌 PR과 맡긴 PR의 「확인함」', () => {
     expect(changed!.mine!.text).toContain('거꾸로')
   })
   it('확인 대화가 어긋남을 찾으면 앞서 누른 「확인함」도 거둔다', async () => {
-    main(ready('- [x] C1. 하나 (시험 · 사용자 확인)\n  - 근거: #8\n  - 확인: 2026-12-24 · 맞음\n- C2. 둘 (사용자 확인)'))
+    main(ready('- [x] C1. 하나 (시험 · 사용자 확인)\n  - 근거: #8\n  - 확인: 2026-12-24 · 맞음\n- C2. 둘 (사용자 확인)')); f.recorded(SPEC)
     await press('confirm', 'C1'); await settle(); expect(await ids()).toEqual(['C2'])
     const { id, sum } = await pick('C1'), confirmed = f.onMain(SPEC)
     await a.writer.reviewed(SPEC, () => true, [{ id, sum, ok: false, text: '그림이 옛것' }], []); await settle()
@@ -171,6 +171,13 @@ describe('「아님」과 「다시 고르기」', () => {
     await settle(); main(ready(`${DONE.replaceAll('2026-12-24 · 앱', `${DAY} · 앱`)}\n- C3. 셋 (사용자 확인)`))
     expect(await ids()).toEqual(['C2', 'C3'])
   })
+})
+
+it('「아님」을 누르면 그 조건의 「맞음」의 기록도 거둔다: 옛 줄을 되살려도 앱이 다시 확인한다', async () => {
+  const both = ready('- [x] C1. 하나 (시험 · 사용자 확인)\n  - 근거: #8\n  - 확인: 2026-12-24 · 맞음')
+  main(both); f.recorded(SPEC); expect(await ids()).toEqual(['C1'])
+  await reject('C1'); await settle(); fetch(); expect(f.st.prs[0]!.body).toContain(`거둔 맞음: \`${SPEC}\` · C1`)
+  main(both); expect(await spec()).toMatchObject({ state: '진행 중', checks: [], conditions: { list: [{ rejected: null, reviewed: false, review: { claimed: true } }] } })
 })
 
 describe('「다시 열기」 (C23)', () => {

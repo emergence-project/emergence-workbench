@@ -178,12 +178,12 @@ export function tutorialOf(raw: unknown): { tutorial?: TutorialSaved } {
 export const CONFIG_HEADER = '# research-workspace 앱 설정 — 이 컴퓨터에만 해당한다.\n'
 
 /**
- * 새 설치 표식을 적는다 (12/2 공개 배포 준비): 이 컴퓨터에 설정 파일도 에이전트 대화 폴더도 없으면(앱을 처음 켬) firstRun만 적은 설정 파일을 만든다.
+ * 새 설치 표식을 적는다 (12/2 공개 배포 준비): 이 컴퓨터에 설정 파일도 에이전트 대화 폴더도 없으면(앱을 처음 켬) firstRun과 시작 권한의 표식(agents.start, 12/26: 격리되면 맡기기 · 아니면 묻기)만 적은 설정 파일을 만든다.
  * 하나라도 있으면 그 전부터 쓰던 설치라 아무것도 쓰지 않는다(실험 기능이 지금처럼 켜져 있다). 실사용 서버가 켤 때 한 번 부른다(server.ts, 예제 모드는 빼고). 만들었으면 true
  */
 export function markFirstRun(configDir: string, now = new Date()): boolean {
   if (fs.existsSync(path.join(configDir, 'config.yaml')) || fs.existsSync(path.join(configDir, 'agent-chats'))) return false
   fs.mkdirSync(configDir, { recursive: true })
-  writeYaml(path.join(configDir, 'config.yaml'), { firstRun: now.toISOString() }, { header: CONFIG_HEADER })
+  writeYaml(path.join(configDir, 'config.yaml'), { firstRun: now.toISOString(), agents: { start: 'isolation' } }, { header: CONFIG_HEADER })
   return true
 }

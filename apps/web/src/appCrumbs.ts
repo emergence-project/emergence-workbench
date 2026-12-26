@@ -1,8 +1,8 @@
 /** 상단바의 위치 표시 (App.tsx에서 나눔) */
 import { t } from './i18n'
-import { ABOUT_INDEX } from './about/pages'
+import { ABOUT_INDEX } from './about/aboutIndex'
 import { sectionAnchor } from './about/places'
-import { aboutRoute, partOf } from './aboutContent'
+import type { AboutText } from './aboutLazy'
 import { aboutPath } from './appdocs/model'
 import { GLOBAL_PAGES } from './globalPages'
 import { LOOSE_NOTES_LABEL, LOOSE_NOTES_UI, LOOSE_TOPIC_ID } from './noteKinds'
@@ -26,7 +26,7 @@ export const PAGE_LABEL: Partial<Record<Route['page'], string>> = {
  * 제목줄의 위치 표시 (10/5 시안 "상단바" 1번 나): 노트는 "프로젝트 › 주 주제"까지, 이름마다 그 화면으로.
  * 노트 이름은 탭 · 나무 · 본문 제목이 보이고, 파일 경로는 오른쪽 사이드바 맨 아래에 있다
  */
-export function crumbsOf({ current, rid, route, openNote, topics, library, msOfFile, summary, titles }: {
+export function crumbsOf({ current, rid, route, openNote, topics, library, msOfFile, summary, titles, about }: {
   current?: { title: string; path: string }
   rid?: string | null
   route: Route
@@ -36,6 +36,8 @@ export function crumbsOf({ current, rid, route, openNote, topics, library, msOfF
   msOfFile(file: string): ManuscriptInfo | null
   summary: ResearchSummary | null
   titles: typeof taskTitles
+  /** 소개 글 (따로 받는다: 받기 전에는 쪽 이름을 적지 않는다) */
+  about?: AboutText
 }): Crumb[] {
 return current && rid
   ? [{ label: current.title, to: { page: 'overview' as const, rid }, title: t(`${current.path} — 첫 화면으로`, `${current.path}: go to the start page`) }, ...(openNote ? ((): Crumb[] => {
@@ -57,13 +59,13 @@ return current && rid
       : route.page === 'statement' ? [{ label: t('진술', 'Statement') }, { label: (() => { const x = summary?.statements.find((y) => y.id === route.sid); return x ? shortLabel(x) : route.sid })() }]
         : [{ label: PAGE_LABEL[route.page] ?? t('첫 화면', 'Start') }])]
   : route.page === 'kmap' ? [{ label: PAGE_LABEL.library!, to: { page: 'library' as const } }, { label: PAGE_LABEL.kmap! }]
-  : route.page === 'about' && route.part ? [{ label: PAGE_LABEL.docs!, to: { page: 'docs' as const } }, ...aboutCrumb(route.part, route.anchor)]
+  : route.page === 'about' && route.part ? [{ label: PAGE_LABEL.docs!, to: { page: 'docs' as const } }, ...(about ? aboutCrumb(about, route.part, route.anchor) : [])]
   : route.page === 'about' ? [{ label: PAGE_LABEL.docs! }]
   : [{ label: PAGE_LABEL[route.page] ?? 'Emergence Workbench' }]
 }
 
 /** 소개의 쪽 이름. 앱 문서의 다른 탭(에이전트 지침 · 기준)이 맡은 글이면 쪽 이름이 그 자리와 달라 적지 않는다 (명세 133) */
-function aboutCrumb(partIn: string, anchorIn: string | undefined): Crumb[] {
+function aboutCrumb({ aboutRoute, partOf }: AboutText, partIn: string, anchorIn: string | undefined): Crumb[] {
   const { part, anchor } = aboutRoute(partIn, anchorIn), p = partOf(part), key = (p.sections?.find((s, i) => sectionAnchor(s, i) === anchor) ?? p.sections?.[0])?.key
   return key && ABOUT_INDEX.tabs.some((x) => x.groups?.some((g) => g.items.includes(aboutPath(key)))) ? [] : [{ label: p.title }]
 }

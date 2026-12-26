@@ -5,6 +5,7 @@ import { hashOf } from './fsutil.js'
 import { isCompletePdf, runLatexmk, type Engine } from './latex.js'
 import { placeTemplateFiles, templateFilePath } from './latexFiles.js'
 import { t as tx } from './i18n.js'
+import { boxFailed, boxFailedText, withOutside } from './texBox.js'
 
 /**
  * 서식 미리보기 (설정 › LaTeX › 서식 카드, 10/4 19:30 "라이브러리 카드를 만들고, 미리보기로 만들어").
@@ -59,9 +60,10 @@ export function templatePreview(configDir: string, t: LatexTemplate, engine: Eng
     placeTemplateFiles(t, dir)
     const code = await runLatexmk(dir, [`-${engine}`, '-interaction=nonstopmode', '-f', '-e', '$max_repeat=2', 'main.tex'])
     if (code === -1 && !fs.existsSync(path.join(dir, 'main.log'))) return { ok: false, error: tx('TeX(latexmk)이 없어 미리보기를 만들지 못했습니다', 'Could not make the preview: TeX (latexmk) is not installed') }
+    if (boxFailed(code)) return { ok: false, error: boxFailedText() }
     if (!isCompletePdf(pdf)) {
       const log = fs.existsSync(path.join(dir, 'main.log')) ? fs.readFileSync(path.join(dir, 'main.log'), 'utf8') : ''
-      return { ok: false, error: /^! (.*)$/m.exec(log)?.[1] ?? tx('컴파일하지 못했습니다', 'Could not compile') }
+      return { ok: false, error: withOutside(/^! (.*)$/m.exec(log)?.[1] ?? '', dir, [dir]) || tx('컴파일하지 못했습니다', 'Could not compile') }
     }
     fs.writeFileSync(stamp, key)
     return { ok: true, pdf }

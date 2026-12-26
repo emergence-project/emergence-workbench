@@ -163,7 +163,7 @@ export function feedbackBucket(item: FeedbackItem, now = Date.now()): FeedbackBu
   const e = view(item)
   // 코멘트를 남기면 답할 때까지 에이전트 차례 (승인한 항목도 승인은 그대로). 확인 전 중앙 대화의 글은 확인과 함께 읽는다
   if (unansweredComments(e).length && !centralWaiting(e)) return '대기'
-  if (needsAnswer(e) || needsConfirm(e, now)) return '확인 필요'
+  if (needsAnswer(e) || needsConfirm(e, now)) return e.talking ? '대기' : '확인 필요'
   const state = stateOf(e)
   if (state === '대기' || (state === '보류' && !e.status?.ask)) return '대기'
   return '완료'

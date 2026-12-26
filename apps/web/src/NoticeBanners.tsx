@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Notice } from './NoticeBell'
 import { appInView, delayBanners, dismissBanner, emptyBanners, expireBanners, nextBanners, type Banner } from './bannerQueue'
+import { isOnScreen } from './agentSeen'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { IconButton } from './parts/Button'
@@ -25,7 +26,7 @@ export function NoticeBanners({ notices, ready, hidden, line }: {
   const [state, setState] = useState(emptyBanners)
   const banners = state.banners
   // 알림이 바뀌면 새 답할 것을 배너로. 창을 보고 있지 않거나 목록이 열려 있으면 본 것으로만 적는다
-  useEffect(() => { setState((s) => nextBanners(s, notices, { ready, inView: appInView() && !hidden, now: Date.now() })) }, [notices, ready, hidden])
+  useEffect(() => { setState((s) => nextBanners(s, notices, { ready, inView: appInView() && !hidden, now: Date.now(), onScreen: (n) => !!n.chat && isOnScreen(n.chat) })) }, [notices, ready, hidden])
   // 목록을 열면 떠 있던 배너를 거둔다
   useEffect(() => { if (hidden) setState((s) => (s.banners.length ? { ...s, banners: [] } : s)) }, [hidden])
   // 가리키거나 초점이 안에 있는 동안 멈춘다: 멈춘 때

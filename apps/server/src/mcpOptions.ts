@@ -26,8 +26,13 @@ export interface McpOptions {
   commits?: boolean
   /** 프로젝트의 주 대화 (chat_open을 더한다, 명세 111) */
   main?: boolean
-  /** 노트 쓰기 도구를 뺀다 (명세 112) */
+  /** 노트와 개념노트를 쓰는 도구를 뺀다 · 개념노트를 쓰는 도구만 뺀다 (agentNoteTools.ts) */
   notesOff?: boolean
+  conceptsOff?: boolean
+  /** 지식 라이브러리의 대화: 프로젝트 대화만 여는 카드의 도구(confirm_ask · project_info_propose)를 뺀다 */
+  library?: boolean
+  /** 공부 계획이 없어 study_chapter를 뺀다 (agentFieldTools.ts) */
+  studyOff?: boolean
   outside?: boolean
   screen?: boolean
   account?: string

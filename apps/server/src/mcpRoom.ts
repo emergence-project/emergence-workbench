@@ -16,7 +16,7 @@ const agent = AgentId.describe('claude-code = Claude, codex = Codex, gemini = Ge
 export function registerRoomTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>): void {
   server.registerTool('room_ask', {
     title: 'Ask a room member',
-    description: 'Ask one member of the central room (another agent the user invited, e.g. Codex) a question and get its answer: a second opinion, a review of a plan, a check of your reasoning. It reads only and sees the recent room conversation; its answer also shows in the room. Members with read-only permission give a short folded summary. You may have only as many asks running at once as the room rules allow.',
+    description: 'Ask one member of the central room (another agent the user invited, e.g. Codex) a question and get its answer: a second opinion, a review of a plan, a check of your reasoning. It reads only and sees the recent room conversation; its answer also shows in the room. Members with the summary permission give a short folded summary. Members with the answer-and-suggest permission may also suggest an app improvement: it opens a feedback card that only the user files. You may have only as many asks running at once as the room rules allow.',
     inputSchema: { agent, question: z.string().max(8000).describe('What to ask, with the context it needs') },
     annotations: write,
   }, async (a) => {
@@ -25,8 +25,8 @@ export function registerRoomTools(server: McpServer, post: (url: string, payload
   })
   server.registerTool('room_invite', {
     title: 'Invite to the room',
-    description: 'Invite another agent into the central room when the user\'s work would clearly benefit from it (for example Codex to review). Only read (read-only) or talk permission; the edit permission stays with the user to grant. Give a one-line reason in Korean: the user sees it and can remove the agent. Refused when the room rules do not let you invite.',
-    inputSchema: { agent, perm: z.enum(['read', 'talk']).describe('read = folded summary when called, talk = answers when called'), reason: z.string().max(200).describe('One line in Korean: why this agent helps now') },
+    description: 'Invite another agent into the central room when the user\'s work would clearly benefit from it (for example Codex to review). Only read (summary) or talk (answer and suggest) permission; the edit permission stays with the user to grant. Give a one-line reason in Korean: the user sees it and can remove the agent. Refused when the room rules do not let you invite.',
+    inputSchema: { agent, perm: z.enum(['read', 'talk']).describe('read = folded summary when called, talk = answers when called and may suggest app improvements as cards'), reason: z.string().max(200).describe('One line in Korean: why this agent helps now') },
     annotations: write,
   }, async (a) => { const r = await post('/api/agent-room/host/invite', a); return r.ok ? text('Invited') : r.error })
   server.registerTool('room_remove', {

@@ -36,6 +36,7 @@ import { Empty } from './parts/Empty'
 import { foldCount, MoreToggle, useWidgetGrow, WidgetGrid } from './parts/WidgetGrid'
 import { projectDefs } from './projectLayout'
 import { JudgeWidget, keyOf, NowPanel, NowRow, OutputsWidget, RecordsWidget, ReviewsWidget, type NowGroupSpec } from './OverviewWidgets'
+import { editNotes, editNoteSub } from './turnCounts'
 import { usePluginHomeWidgets } from './plugins'
 import { Tag, TagButton } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
@@ -98,10 +99,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
   const reviews = project?.reviews.filter((r) => awaitsUserReview(r.status)) ?? []
   // 에이전트 고침 (10/8): 검토할 노트와 확인된 노트 고치기 요청. 「확인할 것」 위젯에 한 줄씩, 누르면 고침 검토 화면
   const editList = useAgentEdits(rid).data
-  const edits = editList ? [
-    ...editList.attempts.map((a) => ({ key: a.key, title: a.title, sub: a.summary ? t(`수정 요청 · ${a.summary}`, `Edit request: ${a.summary}`) : t('수정 요청 · 그 대화에서 허락하면 고칩니다', 'Edit request: the agent edits once you agree in that conversation'), attempt: true })),
-    ...editList.reviews.map((r) => ({ key: r.key, title: r.title, sub: t(`변경사항 ${r.changes}`, `${r.changes} changed`), attempt: false })),
-  ] : []
+  const edits = editNotes(editList)
   // 할 일 끝내기 (10/19): 기록 파일의 지금 hash를 받아 끝냄으로. 기록 탭에서 다시 열 수 있어 확인은 묻지 않는다
   const [finishing, setFinishing] = useState<string | null>(null)
   const finish = (todo: OpenTodo) => {
@@ -129,11 +127,11 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
       )),
     },
     {
-      key: 'edits', title: t('에이전트 고침', 'Agent edits'), short: t('고침', 'Edits'), count: edits.length, turn: t('변경사항마다 승인 · 되돌리기 · 수정', 'Approve, revert or edit each change'), ui: '에이전트 고침', onMore: () => go({ page: 'edits', rid }),
+      key: 'edits', title: t('수정 검토', 'Edit review'), short: t('수정', 'Edits'), count: edits.length, turn: t('변경사항마다 승인 · 되돌리기 · 수정', 'Approve, revert or edit each change'), ui: '에이전트 고침', onMore: () => go({ page: 'edits', rid }),
       rows: edits.map((e) => (tag?: string) => (
-        <NowRow tag={tag} key={`${e.attempt ? 'a' : 'r'}-${e.key}`} ui="에이전트 고침 줄" item={e.title}
-          title={e.title} full={`${e.title}\n${e.sub}`} sub={e.sub}
-          onOpen={() => go({ page: 'edits', rid, ...(!e.attempt && { key: e.key }) })} />
+        <NowRow tag={tag} key={e.key} ui="에이전트 고침 줄" item={e.title}
+          title={e.title} full={`${e.title}\n${editNoteSub(e)}`} sub={editNoteSub(e)}
+          onOpen={() => go({ page: 'edits', rid, ...(!!e.changes && { key: e.key }) })} />
       )),
     },
     {
@@ -164,9 +162,11 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
       const place = todoPlace(todo)
       return (
         <NowRow key={todoKey(todo)} ui="할 일 항목" item={text}
-          mark={<input type="checkbox" className="now-mark now-done" data-ui="할 일 완료 칸" aria-label={t(`완료 — ${text}`, `Mark done: ${text}`)} title={t('완료', 'Mark done')}
-            checked={finishing === todoKey(todo)} disabled={finishing !== null}
-            onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} onChange={() => finish(todo)} />}
+          mark={<label className="now-mark now-done" onClick={(event) => event.stopPropagation()}>
+            <input type="checkbox" data-ui="할 일 완료 칸" aria-label={t(`완료 — ${text}`, `Mark done: ${text}`)} title={t('완료', 'Mark done')}
+              checked={finishing === todoKey(todo)} disabled={finishing !== null}
+              onKeyDown={(event) => event.stopPropagation()} onChange={() => finish(todo)} />
+          </label>}
           title={<MemoText text={nowTitle(text)} />} full={text} onOpen={goTodo}
           sub={place && <TextButton muted onClick={(event) => { event.stopPropagation(); openTodoPlace(rid, todo) }} onKeyDown={(event) => event.stopPropagation()}>{place}</TextButton>}
           end={due && <span className={`due${due < today ? ' late' : ''}`}>{monthDay(due, true)}</span>} />
@@ -198,7 +198,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
     ),
     judge: () => <JudgeWidget rid={rid} />,
     // 확인할 것 (12/6): 묶음 고르기 줄은 묶음이 둘 이상일 때만 (셋 이하 선택이면 한 줄 선택 칸, 넷이면 고르기 상자, NowPanel)
-    work: () => <NowPanel title={t('확인할 것', 'To check')} tip={t('검토 대기 · 에이전트 고침 · 멈춤, 사용자 차례부터 (10/15)', 'Awaiting review, agent edits, blocked; your turn first')} ui="지금" id="blocked"
+    work: () => <NowPanel title={t('확인할 것', 'To check')} tip={t('검토 대기 · 수정 검토 · 멈춤, 사용자 차례부터 (10/15)', 'Awaiting review, edit review, blocked; your turn first')} ui="지금" id="blocked"
       allUi="확인할 것 모두 보기" groups={checkShown} fitKey={keyOf(checkShown)} onAll={openCheck} filters={checkGroups.length > 1} count={checkTotal} error={error} />,
     todo: () => <NowPanel title={t('할 일', 'To-do')} ui="할 일 패널" titleUi="할 일 전체 버튼" allUi="할 일 모두 보기"
       groups={[todoGroup]} fitKey={keyOf([todoGroup])} onAll={openTodos} filters={false} count={todos.length} />,

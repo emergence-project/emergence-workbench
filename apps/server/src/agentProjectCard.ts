@@ -70,7 +70,7 @@ export function answerProjectCard(c: Stored, b: ProjectCardAnswerBody, at = new 
 export const firstTask = (p: ProjectCardText): string =>
   [`The user just created this project from your proposal in the central conversation: "${p.title}".`,
     p.goal ? `Goal (the user's own words on the card): ${p.goal}` : 'No goal sentence was given.',
-    'Read the project status, then propose the first topics and notes to the user, and ask before writing large content. new_topic makes a topic; making a note needs the user to turn on "Allow note writing" for this conversation.'].join('\n')
+    'Read the project status, then propose the first topics and notes to the user, and ask before writing large content. new_topic makes a topic, new_note a note.'].join('\n')
 
 const BOOT = Date.now()
 /** 중앙에게 알리는 카드 소식 (feedbackCardNote와 같은 꼴): 답을 기다리는 카드는 늘, 답이 난 카드는 한 번씩 */

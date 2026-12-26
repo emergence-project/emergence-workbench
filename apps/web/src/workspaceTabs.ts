@@ -91,6 +91,14 @@ export function closeWorkspaceTab(layout: Layout, key: string, rid: string, grou
   return { layout: next, route }
 }
 
+/** 지운 노트의 탭들(노트와 그 PDF)을 한 번에 닫는다. 저장은 지우기 전에 마쳤으므로 기다리지 않는다 */
+export function dropWorkspaceTabs(layout: Layout, keys: readonly string[], rid: string, groups?: Map<string, AutosaveGroup>): { layout: Layout; route: Route | null } {
+  return keys.reduce<{ layout: Layout; route: Route | null }>((at, key) => {
+    const next = closeWorkspaceTab(at.layout, key, rid, groups)
+    return { layout: next.layout, route: next.route ?? at.route }
+  }, { layout, route: null })
+}
+
 export interface PaneState { tabs: Tab[]; active: string | null }
 export interface Layout {
   panes: [PaneState, PaneState]

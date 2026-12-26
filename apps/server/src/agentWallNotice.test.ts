@@ -63,7 +63,7 @@ describe.skipIf(process.platform === 'win32')('막힌 답의 한 줄 (명세 138
     const say = (kind: 'app' | 'central' | 'project', command: string, error: string, o: string[][] = []) => call(wallHooks(cwd, [lib], { kind, onBlocked: (...x) => o.push(x) }).after, { ...base, hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: { command }, error })
     const far = 'cat: /far/a.md: Operation not permitted'
     for (const [kind, command, tool] of [['app', 'git push origin x', 'app_submit'], ['app', 'cd /w && gh pr merge 1', 'app_merge'], ['central', 'gh pr list', 'gh_read'], ['project', 'git push', 'confirm_ask']] as const) {
-      const r = await say(kind, command, far); expect(r, command).toContain(tool); expect(r, command).not.toContain('env_request')
+      const r = await say(kind, command, far); expect(r, command).toContain(tool); expect(r, command).toContain('does not have that tool, tell the user'); expect(r, command).not.toContain('env_request')
     }
     // 로그인 파일이 가려져 실패한 push도 앱 도구로 잇는다. 그 밖의 로그인 실패에는 붙이지 않는다
     const login = "fatal: could not read Username for 'https://github.com': terminal prompts disabled"

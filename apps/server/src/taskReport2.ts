@@ -25,7 +25,7 @@ const TITLE_MAX = 80
 
 /** 닫은 작업의 보고를 거절하는 말 (명세 102 절 5 · 7) */
 export const closedError = () => new WorkbenchError(409, tl('사용자가 닫음: 닫은 작업에는 보고하지 않습니다. 다시 여는 것은 사용자만 합니다. 실행 기록(record_run)은 받습니다.', 'Closed by the user: a closed task takes no report. Only the user reopens it. Run records (record_run) are still accepted.'))
-const notHolder = (id: string) => new WorkbenchError(409, tl(`${id}은(는) 다른 대화가 맡은 작업입니다. 보고는 맡은 대화만 합니다. 실행 기록(record_run)은 이 대화에서도 남길 수 있습니다. 넘기는 것은 사용자가 작업 문서의 「새 대화에 맡기기」로 합니다.`, `Another conversation holds ${id}, and only that one reports on it. You can still log runs with record_run. Handing a task over is the user's: "Hand to a new conversation" in the task document.`))
+const notHolder = (id: string) => new WorkbenchError(409, tl(`${id}은(는) 다른 대화가 맡은 작업입니다. 보고는 맡은 대화만 합니다. 실행 기록(record_run)은 이 대화에서도 남길 수 있습니다. 맡은 대화를 보관했으면 프로젝트의 주 대화가 보고하거나 하위 대화에 넘깁니다.`, `Another conversation holds ${id}, and only that one reports on it. You can still log runs with record_run. When the conversation that holds it is archived, the project's main conversation reports on it or hands it to a sub-conversation.`))
 const oldFormatError = (id: string) => new WorkbenchError(409, tl(`${id}은(는) 옛 형식 작업입니다. 옛 형식은 report_task의 kind(proposal · result)로 보고합니다.`, `${id} is an old-format task. Report on it with kind (proposal or result) of report_task.`))
 /** 앱 안 대화(chat)에는 add_task가 없다 (mcpTasks.ts): 그 대화가 할 수 있는 길만 말한다 */
 const switchError = (chat?: string) => new WorkbenchError(409, `${tl('이 저장소는 작업 형식 2로 쓰기를 켜지 않았습니다. 켜는 것은 사용자가 합니다: workbench/research.yaml에 `task-format: 2` 한 줄을 더합니다.', 'This repository has not turned on writing task format 2. The user turns it on by adding the line `task-format: 2` to workbench/research.yaml.')} ${chat
@@ -264,17 +264,24 @@ function checkBase(t: Task & { v2: NonNullable<Task['v2']> }, body: Report): Use
   return z.length ? z : undefined
 }
 
-/** 형식 2 작업의 보고. by = 부른 에이전트 이름 (MCP 입구의 x-rw-agent) */
-export function reportTask2(wb: Workbench, body: Report, by: string | undefined, now = new Date()): C.Report2Reply {
+/** 주장을 더하기만 하는 보고인가 */
+const onlyAddsClaims = (b: Report) => !!b.claims?.add?.length && !b.claims.update?.length && [b.plan, b.summary, b.process, b.issues, b.next, b.outputs].every((x) => x === undefined)
+
+/**
+ * 형식 2 작업의 보고. by = 부른 에이전트 이름 (MCP 입구의 x-rw-agent).
+ * converting = 여러 작업을 옮기는 대화의 보고 (taskConvert.ts convertsMany): 멈춘 채로 옮긴 작업에 주장을 더하는 것만 받는다. 멈춤은 그대로다.
+ * standIn = 맡은 대화가 보관 · 삭제된 작업에 주 대화가 대신 보고한다 (12/26). 주 대화를 맡은 대화로 적지는 않는다: 주 대화는 여러 작업에 보고하고, 어느 작업인지는 늘 taskId가 정한다
+ */
+export function reportTask2(wb: Workbench, body: Report, by: string | undefined, now = new Date(), converting = false, standIn = false): C.Report2Reply {
   const reply = (id: string, claimIds: string[], userChanged?: UserZone[], read = true) => {
     return { taskId: id, hash: hashWithoutOpinions(readFormat2(wb, id), body.baseHash, read), claimIds, ...(userChanged ? { userChanged } : {}) }
   }
   const existing = body.taskId ? readFormat2(wb, body.taskId) : body.chat ? taskOfChat(wb, body.chat) : undefined
   if (existing) {
     const t = readFormat2(wb, existing.id)
-    if (t.v2.closed) throw closedError()
+    if (t.v2.closed && !(converting && t.v2.closed.kind === 'pause' && onlyAddsClaims(body))) throw closedError()
     // 담당만 쓰기 (명세 102 절 7): 다른 대화가 맡은 작업에는 보고하지 못한다. 실행 기록(record_run)은 막지 않는다
-    if (body.chat && t.v2.chat && t.v2.chat !== body.chat) throw notHolder(t.id)
+    if (body.chat && t.v2.chat && t.v2.chat !== body.chat && !standIn) throw notHolder(t.id)
     const userChanged = checkBase(t, body)
     needOpinionsRead(t, body.baseHash, [...(body.claims?.update ?? []).map((u) => u.id), ...(body.claims?.add ?? []).flatMap((a) => a.replaces ?? [])])
     let claimIds: string[] = []

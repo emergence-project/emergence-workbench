@@ -19,4 +19,12 @@ describe('서버와 맞춤: 묻지 않게 바꾼 환경', () => {
     const old = { per: mine.per, review: mine.review, kinds: mine.kinds }
     expect(normalizeAgentSettings(mirrorBody(old), mine).free).toBeUndefined()
   })
+  it('새 설치의 시작 권한 표식(start)도 서버의 값이다: 서버에 없으면 이 맥에서도 지운다', () => {
+    const fresh = normalizeAgentSettings({ start: 'isolation' }, DEFAULT_AGENT_SETTINGS)
+    const theirs = { per: fresh.per, review: fresh.review, kinds: fresh.kinds }
+    expect(sameShared(fresh, theirs)).toBe(false)
+    expect(normalizeAgentSettings(mirrorBody(theirs), fresh).start).toBeUndefined()
+    expect(normalizeAgentSettings(mirrorBody({ ...theirs, start: 'isolation' }), DEFAULT_AGENT_SETTINGS).start).toBe('isolation')
+    expect(splitFeedback({ start: null, mergeSeen: true }, true)).toEqual({ shared: { start: null }, rest: { mergeSeen: true } })
+  })
 })

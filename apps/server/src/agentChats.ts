@@ -14,14 +14,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { APP_RID, startModel } from '@rw/core/contract/agentChats'
-import type { AskAnswer, Attach, Chat, ChatItem, ChatMode, ChatRow, ChatSettings, HandedTask, ImageIn, NewChatBody, Todo } from '@rw/core/contract/agentChats'
+import type { AskAnswer, Attach, Chat, ChatItem, ChatMode, ChatRow, ChatSettings, ImageIn, NewChatBody, Todo } from '@rw/core/contract/agentChats'
 export { appEnv } from './appWorktree.js'
 import { autoCustom, autoOf, convKindOf, heavySentence, heavyTyped } from '@rw/core'
 import { startOf } from './agentStartTrust.js'
 import { AUTO_CELLS, keepOn } from './agentTrustNarrow.js'
 import { expirePermissionCards } from './agentChatCards.js'
 import { nothingChanged, restoredPrompt } from './agentAskRestore.js'
-import { noteToolsOn, setNoteTools } from './agentNoteTools.js'
+import { noteToolsOff } from './agentNoteTools.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { startAccount, switchAccount } from './claudeAccounts.js'
@@ -37,7 +37,7 @@ export { editOf, fileEditOf, partsOfPatch, todosOf } from './agentItems.js'
 import { packFile } from './agentTidy.js'
 export { handedAt, IDLE_MS, INTERRUPT_MS, LIVE, lastTouched, TASKS_MS, rowOf, type AgentChatsDeps, type Stored } from './agentChatsBase.js'
 export { inList } from './agentChatsList.js'
-import { INTERRUPT_MS, LIVE, type SendBody, type Session, type Stored, keyOf, now, rowOf, userItem, wireOf } from './agentChatsBase.js'
+import { CLOSING, INTERRUPT_MS, LIVE, type SendBody, type Session, type Stored, keyOf, now, rowOf, userItem, wireOf } from './agentChatsBase.js'
 import { answerQuestions } from './agentChatsRun.js'
 import { AgentChatsResume } from './agentChatsResume.js'
 
@@ -46,7 +46,7 @@ const USAGE_COMMAND = /^\/usage$/
 type AnswerMore = { note?: string; mode?: ChatMode; typed?: string | undefined; pressed?: true } // typed: 무거운 카드에 친 문장, pressed: 화면에서 누름
 
 export class AgentChats extends AgentChatsResume {
-  create(b: NewChatBody, link: { /** 첫 지시와 함께 맡긴 작업 (taskStart.ts) */ task?: HandedTask; feedback?: string; bundle?: string[]; record?: { target: string; id: string }; parent?: string; urgent?: boolean; typed?: boolean; screen?: boolean; hold?: boolean; asked?: import('./agentAsked.js').Asked; converts?: string[]; /** 명세를 맡으며 먼저 연 작업 폴더와 PR (agentTake.ts) */ opened?: { id: string; dir: string; branch: string; pr?: { number: number; url: string }; diffSeen: Record<string, string> } } = {}, prompt?: string): Chat {
+  create(b: NewChatBody, link: { feedback?: string; bundle?: string[]; record?: { target: string; id: string }; parent?: string; urgent?: boolean; typed?: boolean; screen?: boolean; hold?: boolean; asked?: import('./agentAsked.js').Asked; converts?: string[]; /** 명세를 맡으며 먼저 연 작업 폴더와 PR (agentTake.ts) */ opened?: { id: string; dir: string; branch: string; pr?: { number: number; url: string }; diffSeen: Record<string, string> } } = {}, prompt?: string): Chat {
     const app = b.rid === APP_RID
     if (app && !this.deps.app) throw new WorkbenchError(404, t(`${HERE.ko}에는 앱 저장소가 없어 앱 고치기 대화를 열 수 없습니다`, `No app repository on ${HERE.en}, so app conversations are not available`))
     const other = app ? b.scope?.app : undefined
@@ -60,7 +60,7 @@ export class AgentChats extends AgentChatsResume {
     if ((scope.kind === 'topic' || scope.kind === 'note') && !scope.target) throw new WorkbenchError(400, t('주제 · 노트 범위에는 대상이 필요합니다', 'A topic or note scope needs a target'))
     if (scope.target && (scope.target.includes('..') || path.isAbsolute(scope.target))) throw new WorkbenchError(400, t('범위 대상이 맞지 않음', 'Invalid scope target'))
     const at = now()
-    // 시작 권한 · 모델 · 노력: 직접 고른 것 > 설정 › 대화 종류별 설정 > 코드 기본 (12/1, agentStartTrust.ts)
+    // 시작 권한 · 모델 · 노력: 직접 고른 것 > 설정 › 대화 기본 설정 > 코드 기본 (12/1, agentStartTrust.ts)
     const st = startOf(b, convKindOf({ rid: b.rid, ...link }), this.deps.settings?.(), this.claudeModels && this.effortsFor)
     const c: Stored = {
       id: link.opened?.id ?? this.newChatId(new Date(at)),
@@ -92,8 +92,6 @@ export class AgentChats extends AgentChatsResume {
     this.chats.set(c.id, c)
     // 중앙이 연 하위 대화의 첫 지시는 중앙의 말이다 (11/30 「중앙이 전함」, agentRelay.ts). 피드백 대화의 첫 지시는 앱이 쓴 피드백 안내라 빼고
     if (!link.hold) this.start(c, link.parent && !link.feedback ? { ...b, relayed: true } : link.typed ? { ...b, typed: true } : b, prompt) // hold: 만들어만 둔다 (주 대화)
-    const first = link.task && c.items.find((x) => x.kind === 'user')
-    if (first?.kind === 'user') { first.task = link.task; this.touch(c) }
     return wireOf(c)
   }
 
@@ -108,7 +106,7 @@ export class AgentChats extends AgentChatsResume {
     const c = this.must(id), s = this.sessions.get(id)
     // 보관한 대화에 보내면 보관에서 꺼낸다: 꺼내지 않으면 답을 기다려도 「내 차례」 · 알림에 보이지 않는다 (12/22)
     if (c.archived) c.archived = false
-    // 쉬던 대화의 새 차례: 계정 규칙을 다시 맞춘다 (대화 종류별 계정이 그사이 바뀌었으면 아래 keyOf가 달라져 에이전트를 다시 연다, 12/1)
+    // 쉬던 대화의 새 차례: 계정 규칙을 다시 맞춘다 (설정의 계정이 그사이 바뀌었으면 아래 keyOf가 달라져 에이전트를 다시 연다, 12/1)
     if (this.settled(c)) { this.fitAccount(c); this.fitTrust(c) } // 시작 권한도 같은 때 (좁아졌으면 낮춤: write · mode가 바뀌면 keyOf가 달라져 다시 연다)
     // 가지 않은 시안 카드의 답(멈춤으로 거둔 것 등)은 이 지시와 함께 꼭 한 번 (열어 둔 에이전트로 가는 길도, agentMockupAsk.ts). 명령은 앞에 붙이지 않고 따로 새 말로
     const base = promptFor(c, m, prompt), command = CC_COMMAND.test(base.trim()), left = command ? [] : takeMockupAnswers(c)
@@ -177,18 +175,10 @@ export class AgentChats extends AgentChatsResume {
     return wireOf(c)
   }
 
-  /** 「노트 쓰기 허용」 (명세 112, agentNoteTools.ts): 다음 차례부터 */
-  noteTools(id: string, on: boolean): Chat {
-    const c = this.must(id)
-    setNoteTools(c, on)
-    this.touch(c)
-    return wireOf(c)
-  }
-
-  /** 이 대화에 노트 쓰기 도구를 빼고 주는가. 모르는 대화도 빼는 쪽 (routes/agentChats.ts mcpFor) */
-  notesOff(id: string): boolean {
+  /** 이 대화에서 뺄 노트 쓰기 도구. 모르는 대화는 모두 뺀다 (routes/agentChats.ts mcpFor) */
+  noteToolsOff(id: string): { notesOff: boolean; conceptsOff: boolean } {
     const c = this.chats.get(id)
-    return !c || !noteToolsOn(c)
+    return c ? noteToolsOff(c) : { notesOff: true, conceptsOff: true }
   }
 
   /** 늘 허락한 것 하나 빼기 */
@@ -270,15 +260,17 @@ export class AgentChats extends AgentChatsResume {
   }
 
   /** 도는 동안 보내 기다리는 지시 하나 빼기 (고쳐 쓰려면 빼고 다시 보낸다) */
-  unqueue(id: string, index: number): { chat: Chat; images?: ImageIn[] } {
+  unqueue(id: string, seen: number, at?: string): { chat: Chat; images?: ImageIn[] } {
     const c = this.must(id)
     const pending = c.pending ?? []
-    if (index >= pending.length) throw new WorkbenchError(409, t('이미 읽었거나 없는 지시입니다', 'This message was already read or does not exist'))
+    const waits = c.items.filter((it) => it.kind === 'user' && it.queued)
+    // 같은 때 보낸 지시가 둘이면 본 순번의 것
+    const index = at === undefined || waits[seen]?.at === at ? seen : waits.findIndex((it) => it.at === at)
+    if (index < 0 || index >= pending.length) throw new WorkbenchError(409, t('이미 읽었거나 없는 지시입니다', 'This message was already read or does not exist'))
     const [gone] = pending.splice(index, 1)
     undeliverDropped(c, gone?.prompt) // 뺀 지시에 실려 있던 시안 카드의 답은 다시 가지 않은 것으로
-    let n = -1
-    const at = c.items.findIndex((it) => it.kind === 'user' && it.queued && ++n === index)
-    if (at >= 0) c.items.splice(at, 1)
+    const row = c.items.indexOf(waits[index]!)
+    if (row >= 0) c.items.splice(row, 1)
     this.touch(c)
     return { chat: wireOf(c), ...(gone?.images?.length && { images: gone.images }) }
   }
@@ -359,9 +351,9 @@ export class AgentChats extends AgentChatsResume {
     const s = this.sessions.get(id)
     if (s?.interrupt && LIVE.has(c.state) && !(c.pending ?? []).length) {
       void this.interrupt(c, s)
-      return wireOf(c)
-    }
-    this.aborts.get(id)?.abort()
+    } else this.aborts.get(id)?.abort()
+    // 차례가 마무리되기 전에 앱이 꺼져도 사용자가 멈춘 것으로 남게 바로 적는다
+    if (c.stoppedBy) this.write(c)
     return wireOf(c)
   }
 
@@ -442,6 +434,6 @@ export class AgentChats extends AgentChatsResume {
   stopAll(): void {
     this.closing = true
     this.queue.length = 0
-    for (const a of this.aborts.values()) a.abort()
+    for (const a of this.aborts.values()) a.abort(CLOSING)
   }
 }

@@ -20,7 +20,7 @@ import { describePr, dropTaken, openPrs, openTaken, readyToMerge, takenRecord, w
 import { dropClone, handOver, isClone, makeClone, sweepHalves } from './appClone.js'
 import { syncClone, type Synced } from './appInstall.js'
 import { markPushed, markTheirs, rewoundLease, worktreeRestore, worktreeSnapshot } from './appWorktreeRewind.js'
-import { clean, keepMockups, keptMockups, pushed, restoreMockups, type Gh } from './appWorktreeTidy.js'
+import { clean, keepMockups, keptMockups, pushed, REMADE_HERE, restoreMockups, type Gh } from './appWorktreeTidy.js'
 import { localChecks, LOCAL_CHECKS, type LocalCheck } from './appLocalChecks.js'
 import { failedFirst } from './ciLog.js'
 import { git, GIT_TIMEOUT } from './git.js'
@@ -145,6 +145,7 @@ export interface AppProfile {
    * pull_request_target 검사(protected)만 통과로 남고, app_checks가 done · ok로 답했다. 없으면 보지 않는다
    */
   testCheck?: string
+  remade?: readonly string[] // 무시된 것 가운데 그 앱의 스크립트가 다시 만드는 자리 (appWorktreeTidy.ts clean)
   /** 동시에 여는 그 앱의 대화 수 (일하는 중 · PR이 합쳐지지 않은 것). 러너가 하나인 앱은 적게 */
   maxChats?: number
   /** 고친 PR을 사용자 승인 없이 합치지 않는 고위험 영역 (highRisk.ts). 없으면 그 앱에는 관문이 없다 */
@@ -162,7 +163,7 @@ export function ciCovers(file: string, rules: string[]): boolean {
   return hit
 }
 // 소개 조각을 적는다: 12/9 고정을 12/12에 풀었다 (명세 26)
-export const THIS_APP: AppProfile = { name: 'Emergence Workbench', checks: LOCAL_CHECKS, about: true, shotsWorkflow: 'ci.yml', testCheck: 'check', highRisk: HIGH_RISK_AREAS, ciPaths: ['**', '!*.md', '!docs/', 'fixtures/', 'templates/', 'docs/about/', 'docs/rules/', 'docs/ports/', 'docs/names.yaml', 'docs/guides/', ...['agent-mcp', 'install-mac', 'install-windows', 'mac-setup'].flatMap((n) => [`docs/${n}.md`, `docs/${n}.ko.md`]), 'docs/repo-format.md', 'apps/web/src/about/', 'AGENTS.md', 'CLAUDE.md', '.claude/skills/', '.agents/skills/', '.agents/rules/', '.agents/decisions.md', '.agents/README.md', '.agents/specs/', '.agents/goals/', '.agents/todo.md', '.agents/forms/'] }
+export const THIS_APP: AppProfile = { name: 'Emergence Workbench', checks: LOCAL_CHECKS, about: true, shotsWorkflow: 'ci.yml', testCheck: 'check', highRisk: HIGH_RISK_AREAS, remade: REMADE_HERE, ciPaths: ['**', '!*.md', '!docs/', 'fixtures/', 'templates/', 'docs/about/', 'docs/rules/', 'docs/ports/', 'docs/names.yaml', 'docs/guides/', ...['agent-mcp', 'install-mac', 'install-windows', 'mac-setup'].flatMap((n) => [`docs/${n}.md`, `docs/${n}.ko.md`]), 'docs/repo-format.md', 'apps/web/src/about/', 'AGENTS.md', 'CLAUDE.md', '.claude/skills/', '.agents/skills/', '.agents/rules/', '.agents/decisions.md', '.agents/README.md', '.agents/specs/', '.agents/goals/', '.agents/todo.md', '.agents/forms/'] }
 
 /** 저장소 주소를 견줄 꼴로: https · ssh · scp 꼴의 같은 저장소가 같은 글이 된다 (host/owner/repo, 소문자, 끝의 .git · / 없음) */
 export function originKey(url: string): string {
@@ -278,16 +279,16 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
     const one = HeadPrs.parse(JSON.parse(await ghRun(at(dir), ['pr', 'list', '--state', 'open', '--head', branch, '--json', 'number,url,isCrossRepository']))).find((p) => !p.isCrossRepository)
     return one && { number: one.number, url: one.url }
   }
-  // 앱 저장소(root)를 바꾸는 git은 저장소 잠금 안에서: 앱 업데이트(appupdate.ts)와 겹치면 index.lock · 브랜치가 엉킨다 (안정성 검토 #1)
+  // 앱 저장소(root)를 바꾸는 git은 저장소 잠금 안에서: 앱 업데이트와 겹치면 엉킨다 (안정성 검토 #1). remove · dropBranch도 이 안에서 부른다
   const atRoot = <T>(f: () => Promise<T>): Promise<T> => withRepoLock(root, f)
-  const remove = (dir: string) => atRoot(async () => {
+  const remove = async (dir: string) => {
     if (isClone(dir)) return dropClone(dir)
     await git(root, ['worktree', 'remove', '--force', dir]).catch(() => undefined)
     fs.rmSync(dir, { recursive: true, force: true })
     await git(root, ['worktree', 'prune']).catch(() => undefined)
-  })
+  }
   const headIn = (dir: string) => (fs.existsSync(path.join(dir, '.git')) ? git(dir, ['rev-parse', 'HEAD'], { timeout: GIT_TIMEOUT.read }).catch(() => '') : Promise.resolve(''))
-  const dropBranch = (branch: string) => atRoot(() => git(root, ['branch', '-D', branch]).catch(() => undefined))
+  const dropBranch = (branch: string) => git(root, ['branch', '-D', branch]).catch(() => undefined)
   const headOf = async (dir: string, number: number): Promise<{ title: string; head: string; risk?: MergeRisk }> => {
     const v = JSON.parse(await ghRun(at(dir), ['pr', 'view', String(number), '--json', 'title,headRefOid'])) as { title: string; headRefOid: string }
     return { title: v.title, head: v.headRefOid }
@@ -336,28 +337,27 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       // clone은 지우면 커밋도 사라진다: 다른 곳에 없는 것은 앱 저장소로 옮긴다. 옮기지 못하면 지우지 않는다
       const clone = isClone(dir)
       if (clone) await atRoot(() => handOver(root, dir, nameLeft(dir, branch), safe && head ? [head] : []))
-      await remove(dir)
+      await atRoot(async () => { await remove(dir); if (safe && branch && !clone) await dropBranch(branch) })
       dropTaken(dir)
       fs.rmSync(keptMockups(dir), { recursive: true, force: true })
-      if (safe && branch && !clone) await dropBranch(branch)
     },
     async tidy(dir, branch, still = () => true) {
       const head = await headIn(dir)
-      if (tidying.has(dir) || !head || !(await clean(dir)) || !(await pushed(root, dir, branch, ghRun))) return false
-      if (isClone(dir)) await atRoot(() => handOver(root, dir, nameLeft(dir, branch), [head]))
-      // 잠금을 기다리는 사이 한 차례가 돌았으면 그대로 둔다 (12/22 독립 검토)
-      if (await headIn(dir) !== head || !(await clean(dir)) || !still()) return false
-      // 여기부터는 사이에 끼어들 수 없다: still을 물은 같은 차례에 시안을 옮기고 치우는 중으로 적는다 (prepare가 기다린다)
-      const clone = isClone(dir)
-      const work = (async () => {
+      if (tidying.has(dir) || !head || !(await clean(dir, profile.remade)) || !(await pushed(root, dir, branch, ghRun))) return false
+      // 마지막 확인과 지우기를 한 잠금 안에서: 확인한 뒤에 잠금을 기다리면 그 사이 쓴 글까지 지운다 (안정성 검토 #11)
+      return atRoot(async () => {
+        const clone = isClone(dir)
+        if (clone) await handOver(root, dir, nameLeft(dir, branch), [head])
+        // 잠금을 기다리는 사이 한 차례가 돌았으면 둔다 (12/22 독립 검토). 파일을 보는 사이 한 커밋도 걸리게 커밋은 뒤에 본다
+        if (!(await clean(dir, profile.remade)) || await headIn(dir) !== head || !still()) return false
+        // 여기부터는 사이에 끼어들 수 없다: still을 물은 같은 차례에 시안을 옮기고 치우는 중으로 적는다 (prepare가 기다린다)
         keepMockups(dir)
-        await remove(dir)
-        dropTaken(dir)
+        const work = remove(dir).then(() => dropTaken(dir))
+        tidying.set(dir, work.catch(() => undefined))
+        try { await work } finally { tidying.delete(dir) }
         if (!clone) await dropBranch(branch)
-      })()
-      tidying.set(dir, work.catch(() => undefined))
-      try { await work } finally { tidying.delete(dir) }
-      return true
+        return true
+      })
     },
     async submit(dir, branch, o) {
       await git(dir, ['add', '-A'])

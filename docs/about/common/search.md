@@ -15,6 +15,7 @@ summary:
 code:
   - apps/web/src/Search.tsx
   - apps/web/src/searchMatch.ts
+  - apps/web/src/settingsSearch.ts
   - apps/web/src/aboutSearch.ts
   - apps/server/src/routes/search.ts
   - apps/server/src/search.ts
@@ -24,14 +25,15 @@ code:
 ---
 <!-- ko -->
 - 검색은 어느 화면에서나 엽니다. 글을 쓰는 중이 아닐 때 「/」 키도 검색을 엽니다. 「/」는 지식 첫 화면에서는 그 화면의 찾기 입력란으로 갑니다.
-- 한 창에서 묶어 찾는 것: 등록한 모든 프로젝트의 카드 · 원고 · 장 · 노트 · 진술 이름, 개념노트(이름 · 다른 이름 · 본문), 문헌노트, 네트워킹의 사람, 앱 화면, 이 소개의 글. 소개 글에서는 용어 이름과 같은 정의 줄이 맨 앞입니다.
+- 한 창에서 묶어 찾는 것: 등록한 모든 프로젝트의 카드 · 원고 · 장 · 노트 · 진술 이름, 개념노트(이름 · 다른 이름 · 본문), 문헌노트, 네트워킹의 사람, 앱 화면, 이 소개의 글, 노트 · 원고 · 일지 본문의 줄. 소개 글에서는 용어 이름과 같은 정의 줄이 맨 앞입니다.
 - 기록: 모든 프로젝트와 지식 라이브러리의 메모 · 할 일 · 질문 · 지시를 그 글 · 인용 · 답으로 찾아 「기록」 묶음에 보입니다. 줄에는 맞은 글 한 줄, 곳(프로젝트 › 노트), 종류가 적힙니다.
   - 기록을 누르면 그 기록이 있는 곳(노트 · 주제 · 진술 · 작업 · PDF, 개념노트는 지식, 프로젝트 · 원고 기록은 기록 화면에서 그곳을 고른 채)으로 가서 오른쪽 기록 패널을 열고 그 기록을 보입니다.
   - 보관한 기록은 처음에는 찾지 않습니다. 「보관 포함」을 켜면 함께 찾고, 종류 옆에 「보관」이 붙습니다. 켜지 않았는데 보관에서 맞은 것이 있으면 「보관 포함」이 그 수를 알립니다.
   - 보관한 기록을 누르면 기록 패널의 「보관」을 펼쳐 그 줄을 보입니다. 종류 필터가 걸려 있으면 풉니다.
   - 「보관 포함」을 켜면 보일 자리의 1/3은 보관한 기록 몫으로 남겨, 지금 기록이 많이 맞아도 보관한 기록이 보입니다.
   - 처음에는 6개를 보이고, 더 맞은 것이 있으면 「n개 더 보기」로 30개까지 펼칩니다. 그 뒤로는 수만 보입니다. 다른 것이 맞지 않은 채 기록을 찾는 동안에는 「기록 찾는 중…」이 보입니다.
-- 일지 글, 원고 · 노트 본문, 논문 · 작업물 라이브러리, 작업 보고서는 아직 찾지 않습니다.
+- 앱 화면에는 설정의 쪽도 듭니다. 쪽 이름(백업)이나 그 쪽에서 정하는 것(테마)을 적으면 「화면」 묶음에서 그 설정을 바로 엽니다.
+- 논문 · 작업물 라이브러리, 작업 보고서는 아직 찾지 않습니다.
 - 지식 첫 화면 맨 위의 찾기 입력란은 **개념노트**(이름 · 다른 이름이 맞는 노트, 이름이 같으면 먼저)와 **본문**(낱말이 모두 든 줄)을 묶어 보이고, 엔터는 첫 노트를 엽니다. 개념노트를 찾는 다른 길은 [개념노트 찾기](#/about/f-library/finding)에 있습니다.
 ### 목적
 - 노트 · 기록 · 개념노트 · 사람이 여러 프로젝트와 라이브러리에 흩어져 있어, 어디에 두었는지 모르면 다시 찾기 어렵습니다.
@@ -60,14 +62,15 @@ code:
 
 <!-- en -->
 - Search opens from any screen. The "/" key opens it too when the user is not typing. On the Knowledge home, "/" goes to that screen's search box instead.
-- What one dialog finds together: the names of cards, manuscripts, chapters, notes and statements in all registered projects, concept notes (name, other names and body), literature notes, people in Networking, app screens, and the text of this About. In About text, a definition line whose name matches comes first.
+- What one dialog finds together: the names of cards, manuscripts, chapters, notes and statements in all registered projects, concept notes (name, other names and body), literature notes, people in Networking, app screens, the text of this About, and lines in the bodies of notes, manuscripts and journals. In About text, a definition line whose name matches comes first.
 - Records: memos, to-dos, questions and instructions in all projects and the knowledge library are found by their text, quote and answers, and shown under "Records". A row shows the matching line, the place (project › note) and the kind.
   - A click on a record goes where it lives (the note, topic, statement, task or PDF; Knowledge for concept notes; the Records screen with that place picked for project and manuscript records), opens the Records panel on the right and shows that record.
   - Archived records are not searched at first. With "Include archived" on, they are found too, and their kind reads "Archived". When it is off and archived records match, "Include archived" tells the user how many.
   - A click on an archived record opens "Archive" in the Records panel at that row. A kind filter there is cleared.
   - With "Include archived" on, a third of the shown rows is kept for archived records, so they show even when many current records match.
   - Six rows show at first; when more match, "Show n more" opens up to 30, and after that only the count shows. While records are searched and nothing else matched, "Searching records…" shows.
-- Journal text, manuscript and note bodies, the paper and output libraries, and task reports are not searched yet.
+- App screens include the settings pages. Type a page name (Backup) or what is set there (theme), and the "Screens" group opens that page directly.
+- The paper and output libraries and task reports are not searched yet.
 - The search box at the top of the Knowledge home shows **Concept notes** (notes whose name or other name matches, exact names first) and **In the text** (lines that contain every word) together, and Enter opens the first note. Other ways to find concept notes are in [Finding concept notes](#/about/f-library/finding).
 ### Purpose
 - Notes, records, concept notes and people are spread across many projects and libraries, so they are hard to find again when the user does not know where they put them.

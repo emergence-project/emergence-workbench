@@ -5,12 +5,23 @@ import { parseRoute } from './router'
 /** 제목줄 위치 표시의 이름들 (프로젝트 › 주제 › 노트 …): App.tsx가 창 제목에 거꾸로 둔 것 */
 export const placeOf = (title: string) => title.replace(/ — Emergence Workbench$/, '').split(' ‹ ').reverse().filter((x) => x && x !== 'Emergence Workbench')
 
-/** 화면 이름 · 프로젝트 id · 노트나 파일 경로 (주소) */
+const VIEW_MAX = 400
+
+/**
+ * 에이전트에게 보내는 주소: 한글을 %EA…로 적지 않고 글자로 (12/26). 한 글자가 아홉 자로 늘어 긴 피드백 키가 400자에서 잘렸다.
+ * parseRoute로 다시 읽으면 같은 곳이다 (%2F · %25는 그대로 둔다)
+ */
+export function readableHash(hash = location.hash): string {
+  try { return decodeURI(hash.replace(/%25/g, '%2525')).slice(0, VIEW_MAX) || '#/' } catch { return hash.slice(0, VIEW_MAX) }
+}
+
+/** 화면 이름 · 프로젝트 id · 노트나 파일 경로 (주소). 길면 주소가 아니라 앞의 이름을 줄인다 */
 export function screenLine(hash = location.hash, title = document.title): string {
   const r = parseRoute(hash)
   const place = placeOf(title)
   const rid = 'rid' in r ? r.rid : undefined
   const file = r.page === 'part' ? r.file : r.page === 'file' ? r.path : r.page === 'doc' ? r.name : undefined
   const name = place.join(' › ') || r.page
-  return `${[name, rid && `project ${rid}`, file].filter(Boolean).join(' · ')} (${hash || '#/'})`.slice(0, 400)
+  const at = ` (${readableHash(hash)})`
+  return `${[name, rid && `project ${rid}`, file].filter(Boolean).join(' · ').slice(0, Math.max(0, VIEW_MAX - at.length))}${at}`.slice(0, VIEW_MAX)
 }

@@ -8,16 +8,19 @@ import { go, type Route } from './router'
 import { rank } from './searchMatch'
 import { resultsForQuery, type QueryResults } from './queryResults'
 import { josa, t } from './i18n'
-import { aboutIndex, definitionsFirst } from './aboutSearch'
+import { useAbout } from './aboutLazy'
+import { useAdmin } from './admin'
+import { useMultiDevice } from './multiDevice'
+import { settingsScreens } from './settingsSearch'
 import { openRecord } from './openRecord'
-import { openTextHit } from './openTextHit'
+import { hitText, hitWord, namedBy, openConceptHit, openTextHit } from './openTextHit'
 import { kindLabel, recordTitleLabel } from './recordLabels'
 import { Empty } from './parts/Empty'
 import { TextButton } from './parts/Button'
 import { restoreFocus } from './parts/dialogFocus'
 
 /** 결과 한 줄. 누르면 to로 가거나 run을 한다 (기록은 그 자리를 열고 그 기록을 보인다) */
-interface Hit { key: string; title: string; kind: string; where?: string; icon: ReactNode; to?: Route; run?(): void; record?: boolean }
+interface Hit { key: string; title: string; kind: string; where?: string; /** 자리 뒤의 줄 번호: 자리가 길어 잘려도 늘 보인다 */ line?: string; icon: ReactNode; to?: Route; run?(): void; record?: boolean }
 
 const KIND_LABEL: Record<SearchItem['kind'], string> = {
   project: t('프로젝트', 'Project'), card: t('주제', 'Topic'), note: t('노트', 'Note'), part: t('장', 'Chapter'), statement: t('진술', 'Statement'), paper: t('문헌노트', 'Literature note'), concept: t('개념노트', 'Concept note'), person: t('사람', 'Person'),
@@ -53,11 +56,18 @@ const recordHit = (r: RecordHit): Hit => ({ record: true,
   run: () => openRecord(r),
 })
 /** 본문 한 줄 (명세 87 PR 3): 맞은 줄을 제목으로, 프로젝트 › 노트 · 줄 번호를 자리로. 누르면 그 노트의 그 줄로 */
-const textHit = (h: TextHit, word: string): Hit => ({ record: true,
-  key: `text:${h.rid}:${h.file}:${h.line}`, title: h.text, icon: h.kind === 'log' ? Icon.memo : Icon.block,
+const textHit = (h: TextHit, term: string): Hit => ({ record: true,
+  key: `text:${h.rid}:${h.file}:${h.line}`, title: /\.md$/i.test(h.file) ? hitText(h.text) || h.text : h.text, icon: h.kind === 'log' ? Icon.memo : Icon.block,
   kind: h.kind === 'log' ? t('일지', 'Journal') : NOTE_KIND_LABEL[h.kind],
-  where: `${h.project} › ${h.name} · ${t(`${h.line}줄`, `line ${h.line}`)}`,
-  run: () => openTextHit(h, word),
+  where: `${h.project} › ${h.name}`, line: t(`${h.line}줄`, `line ${h.line}`),
+  run: () => openTextHit(h, hitWord(term, h.text)),
+})
+
+/** 개념노트 한 줄. 이름이 아니라 본문에서 맞았으면(line) 그 줄을 보이고, 누르면 그 줄로 간다 */
+type ConceptFound = ConceptRow & { line?: { line: number; text: string } }
+const conceptHit = (c: ConceptFound, term: string): Hit => ({
+  key: `md:${c.id}`, title: c.title, kind: KIND_LABEL.concept, where: [c.subject, c.line && hitText(c.line.text)].filter(Boolean).join(' · ') || undefined, icon: Icon.concept, to: { page: 'library', topic: c.id },
+  ...(c.line && { run: () => openConceptHit(c.id, c.line!, term) }),
 })
 
 /**
@@ -72,7 +82,7 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
   const [failed, setFailed] = useState(false)
   /** 공유 라이브러리가 있어 개념노트 색인을 찾을 수 있는지 (목록을 받기 전에는 모름) */
   const [library, setLibrary] = useState(false)
-  const [conceptSearch, setConceptSearch] = useState<QueryResults<ConceptRow>>({ query: '', status: 'idle', items: [] })
+  const [conceptSearch, setConceptSearch] = useState<QueryResults<ConceptFound>>({ query: '', status: 'idle', items: [] })
   const concepts = resultsForQuery(conceptSearch, q.trim(), library)
   // 기록은 서버에서 찾는다 (목록에 넣으면 수천 개일 때 커진다). 보관한 기록은 「보관 포함」을 켰을 때만 (11/29)
   const [withArchive, setWithArchive] = useState(false)
@@ -102,7 +112,10 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
     setConceptSearch({ query: term, status: 'pending', items: [] })
     let alive = true
     const timer = window.setTimeout(() => {
-      conceptsApi.list({ q: term, limit: 6, showEmpty: true }).then((r) => { if (alive) setConceptSearch({ query: term, status: 'ready', items: r.items }) }).catch(() => { if (alive) setConceptSearch({ query: term, status: 'error', items: [] }) })
+      Promise.all([conceptsApi.list({ q: term, limit: 6, showEmpty: true }), conceptsApi.search(term, 20).catch(() => [])]).then(([r, body]) => {
+        const items = r.items.map((c): ConceptFound => ({ ...c, ...(!namedBy(c, term) && { line: body.find((b) => b.id === c.id)?.hits[0] }) }))
+        if (alive) setConceptSearch({ query: term, status: 'ready', items })
+      }).catch(() => { if (alive) setConceptSearch({ query: term, status: 'error', items: [] }) })
     }, 120)
     return () => { alive = false; window.clearTimeout(timer) }
   }, [q, library])
@@ -134,6 +147,10 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
     return () => { alive = false; window.clearTimeout(timer) }
   }, [q])
 
+  const multi = useMultiDevice(), admin = useAdmin()
+  // 소개 글은 검색을 열 때 받는다 (aboutLazy.ts)
+  const about = useAbout(), aboutMissing = !about.text && !!q.trim()
+
   const libRid = rid ?? catalog?.find((x) => x.kind === 'project')?.rid ?? null
   const groups = useMemo(() => {
     const term = q.trim()
@@ -163,25 +180,27 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
       add('프로젝트', items.filter((x) => x.kind === 'project').map(toHit).filter((h): h is Hit => !!h))
       return out
     }
-    add('화면', rank(pages, term, (p) => [p.title, p.where], 4))
+    // 설정의 쪽은 적기 시작하면 찾는다 (빈 창의 목록은 레일의 화면만)
+    const settings = settingsScreens(multi, admin).map((x): Hit => ({ ...x, kind: SCREEN, icon: Icon.settings }))
+    add('화면', rank([...pages, ...settings], term, (p) => [p.title, p.where], 6))
     for (const group of GROUPS.slice(1)) {
       if (group === '소개') {
         // 소개 글 (10/30 16:51): 글이 찾는 말로 시작하는 줄(용어 정의)이 앞에
-        add(group, definitionsFirst(rank(aboutIndex(), term, (a) => [a.text], 200), term).slice(0, 5).map((a): Hit => ({ key: a.key, title: a.text.length > 90 ? `${a.text.slice(0, 90)}…` : a.text, kind: t('소개', 'About'), where: a.where, icon: Icon.info, to: a.to })))
+        if (about.text) add(group, about.text.definitionsFirst(rank(about.text.aboutIndex(), term, (a) => [a.text], 200), term).slice(0, 5).map((a): Hit => ({ key: a.key, title: a.text.length > 90 ? `${a.text.slice(0, 90)}…` : a.text, kind: t('소개', 'About'), where: a.where, icon: Icon.info, to: a.to })))
         continue
       }
       if (group === '기록') { add(group, records.items.map(recordHit)); continue }
-      if (group === '본문') { add(group, texts.items.map((h) => textHit(h, term.split(/\s+/)[0]!))); continue }
+      if (group === '본문') { add(group, texts.items.map((h) => textHit(h, term))); continue }
       const of = items.filter((x) => GROUP_OF[x.kind] === group)
       const hits = rank(of, term, text, group === '노트' ? 8 : 5).map(toHit).filter((h): h is Hit => !!h)
       if (group === '개념노트') {
-        hits.unshift(...concepts.items.map((c): Hit => ({ key: `md:${c.id}`, title: c.title, kind: KIND_LABEL.concept, where: c.subject || undefined, icon: Icon.concept, to: { page: 'library', topic: c.id } })))
+        hits.unshift(...concepts.items.map((c) => conceptHit(c, term)))
         hits.splice(6)
       }
       add(group, hits)
     }
     return out
-  }, [q, catalog, concepts.items, records.items, texts.items, libRid])
+  }, [q, catalog, concepts.items, records.items, texts.items, libRid, multi, admin, about.text])
 
   const flat = groups.flatMap((g) => g.hits)
   const sel = Math.min(active, Math.max(0, flat.length - 1))
@@ -219,7 +238,7 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
         </div>
         <div className="sr-list" id="sr-list" role="listbox" ref={listRef}>
           {catalog === null ? <Empty className="sr-empty">{t('불러오는 중…', 'Loading…')}</Empty>
-            : !flat.length && concepts.status !== 'pending' && concepts.status !== 'error' && records.status !== 'pending' && texts.status !== 'pending' ? <Empty className="sr-empty">{q.trim() ? t(`"${q.trim()}"${josa(q, '과')} 맞는 것이 없습니다`, `Nothing matches "${q.trim()}"`) : t('찾을 말을 적으세요', 'Type something to search')}</Empty>
+            : !flat.length && concepts.status !== 'pending' && concepts.status !== 'error' && records.status !== 'pending' && texts.status !== 'pending' && !aboutMissing ? <Empty className="sr-empty">{q.trim() ? t(`"${q.trim()}"${josa(q, '과')} 맞는 것이 없습니다`, `Nothing matches "${q.trim()}"`) : t('찾을 말을 적으세요', 'Type something to search')}</Empty>
             : groups.map((g) => (
               <div key={g.group} className="sr-group">
                 <div className="sr-head">{GROUP_NAME[g.group]}
@@ -237,6 +256,7 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
                       <span className="sr-icon" aria-hidden>{h.icon}</span>
                       <span className="sr-title">{h.title}</span>
                       {h.where && <span className="sr-where">{h.where}</span>}
+                      {h.line && <span className="sr-kind">{h.line}</span>}
                       {h.kind !== GROUP_KIND[g.group] && <span className="sr-kind">{h.kind}</span>}
                     </button>
                   )
@@ -248,6 +268,8 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
           {records.status === 'pending' && concepts.status !== 'pending' && !flat.length && <Empty className="sr-empty">{t('기록 찾는 중…', 'Searching records…')}</Empty>}
           {concepts.status === 'pending' && <Empty className="sr-empty">{t('개념노트 찾는 중…', 'Searching concept notes…')}</Empty>}
           {concepts.status === 'error' && <Empty className="sr-empty">{t('개념노트를 찾지 못했습니다. 찾을 말을 다시 적어 주세요', 'Could not search concept notes. Try typing again')}</Empty>}
+          {aboutMissing && !about.failed && <Empty className="sr-empty">{t('소개 찾는 중…', 'Searching About…')}</Empty>}
+          {about.failed && <Empty className="sr-empty">{t('소개를 불러오지 못했습니다. 새로 고친 뒤 다시 찾아 주세요', 'Could not load the About text. Reload, then search again')}</Empty>}
           {failed && <Empty className="sr-empty">{t('프로젝트 노트 목록을 읽지 못했습니다. 개념노트와 화면만 찾습니다', 'Could not read project notes. Searching only concept notes and screens')}</Empty>}
         </div>
         <div className="sr-foot"><span><kbd>↑</kbd><kbd>↓</kbd> {t('고르기', 'Select')}</span><span><kbd>Enter</kbd> {t('열기', 'Open')}</span><span><kbd>Esc</kbd> {t('닫기', 'Close')}</span><span><kbd>/</kbd> {t('어디서나 검색 열기', 'Open search anywhere')}</span></div>

@@ -146,6 +146,8 @@ function prepareComment(target: string, input: AppComment, now: Date, before: st
 /** 코멘트 하나를 파일 끝에 덧붙인다. 파일이 없으면 머리와 함께 만든다 */
 export function addComment(root: string, target: string, input: AppComment, now = new Date()): { entry: CommentEntry; hash: string } {
   const file = commentsFile(root, target)
+  // 링크를 따라가 저장소 밖 파일에 덧붙이지 않는다 (남이 만든 저장소의 `<대상>.md → ~/.zshrc`, fsutil.ts writeAtomic과 같은 까닭)
+  if (fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) throw new WorkbenchError(409, t(`기록 파일이 링크라 쓰지 않았습니다: ${path.basename(file)}`, `The record file is a link, so nothing was written: ${path.basename(file)}`))
   const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
   const { chunk, id } = prepareComment(target, input, now, before)
   // 덧붙이기만 한다: 그사이 에이전트가 덧붙인 답이 있어도 덮어쓰지 않는다

@@ -54,15 +54,16 @@ const isNew = (known: Map<string, number>, n: Notice) => (n.n === undefined ? !k
 /**
  * 알림 목록이 바뀌었을 때의 다음 상태. 순수 함수: 테스트에서 부른다.
  * ready: 알림의 큰 자료(대화 · 피드백 · 기록 · 프로젝트의 수)를 다 받았는가. 받기 전에는 아무것도 띄우지 않는다.
+ * onScreen: 그 답할 것이 이미 화면에 떠 있는가(연 대화의 카드). 그러면 띄우지 않는다: 맥의 메시지처럼 보고 있는 대화는 배너가 가리기만 한다.
  * inView: 앱 창을 보고 있는가. 아니면 새것은 본 것으로만 적는다(맥 알림이 알린다).
  */
-export function nextBanners(state: BannerState, notices: Notice[], { ready, inView, now }: { ready: boolean; inView: boolean; now: number }): BannerState {
+export function nextBanners(state: BannerState, notices: Notice[], { ready, inView, now, onScreen = () => false }: { ready: boolean; inView: boolean; now: number; onScreen?(n: Notice): boolean }): BannerState {
   if (!ready) return state
   const need = notices.filter((n) => n.need)
   const first = state.known === null
   const known = new Map(state.known ?? [])
   const warmUntil = first ? now + BANNER_WARMUP : state.warmUntil
-  const fresh = first || now < warmUntil || !inView ? [] : need.filter((n) => isNew(known, n))
+  const fresh = first || now < warmUntil || !inView ? [] : need.filter((n) => isNew(known, n) && !onScreen(n))
   // 본 것 적기: 수로 아는 것은 지금 수(사라졌으면 0, 다시 생기면 또 알린다). 열쇠로 아는 것은 지우지 않는다(잠깐 빠졌다 돌아와도 다시 띄우지 않게)
   for (const [k] of known) if (k.startsWith('#')) known.set(k, 0)
   for (const n of need) known.set(slot(n), n.n ?? 1)
