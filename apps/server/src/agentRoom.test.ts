@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { mentionsOf, ROOM_DEFAULT, RoomChats, routeOf } from './agentRoom.js'
+import type { OnModel } from './agentRun.js'
 import { DebateChats } from './agentDebate.js'
 import { tallyOf, verdictOf } from '@rw/core'
 
@@ -249,6 +250,30 @@ describe('중앙 방', () => {
     // 다시 켜도 그대로, 대화 파일로 읽지 않는다
     const again = new RoomChats({ dir: path.join(dir, 'chats'), runner: fake, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {} })
     expect(again.roomState().rules.callMax).toBe(1)
+  })
+
+  it('참가자의 모델 (12/26): 고른 모델 · 노력으로 부르고 다시 켜도 남는다. 답에는 알린 모델과 설정을 따로 적고, 알리지 않으면 설정만', async () => {
+    const { chats, dir, review } = make()
+    const c = chats.talk('시작')
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    const last = () => chats.get(c.id).items.at(-1)
+    await chats.hostAsk('codex', '하나')
+    expect(review.mock.lastCall![0]).not.toHaveProperty('model')
+    expect(last()).toMatchObject({ kind: 'member', set: { model: 'default' } })
+    expect(last()).not.toHaveProperty('used')
+    chats.setModel('codex', { model: 'gpt-b[high]' })
+    chats.setModel('codex', { effort: 'low' })
+    // 방 소식 줄은 남기지 않는다
+    expect(last()).toMatchObject({ kind: 'member' })
+    review.mockImplementation(async (o: { prompt: string; onModel?: OnModel }) => { o.onModel?.({ model: 'gpt-a', effort: 'medium' }); return '답' })
+    await chats.hostAsk('codex', '둘')
+    expect(review.mock.lastCall![0]).toMatchObject({ model: 'gpt-b[high]', effort: 'low' })
+    // 설정과 다른 모델로 돌았으면 둘 다 그대로 남는다
+    expect(last()).toMatchObject({ used: { model: 'gpt-a', effort: 'medium' }, set: { model: 'gpt-b[high]', effort: 'low' } })
+    expect(make(dir).chats.roomState().members[1]).toMatchObject({ agent: 'codex', model: 'gpt-b[high]', effort: 'low' })
+    expect(chats.setModel('codex', { model: 'default' }).members[1]).not.toHaveProperty('model')
+    expect(() => chats.setModel('claude-code', { model: 'opus' })).toThrow(/중앙 대화/)
+    expect(() => chats.setModel('gemini', { model: 'x' })).toThrow(/방에 없습니다/)
   })
 
   it('방장이 묻기 (room_ask): 답을 돌려주고 방에도 남긴다. 읽기만 사람은 접힌 요약, 한 번에 callMax까지', async () => {

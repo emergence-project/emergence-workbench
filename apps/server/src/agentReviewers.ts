@@ -5,7 +5,7 @@
  */
 import { roomName } from '@rw/core'
 import type { ChatEffort, ChatItem, Reviewer } from '@rw/core/contract/agentChats'
-import type { AgentRunner, OneShot } from './agentRun.js'
+import type { AgentRunner, OneShot, OnModel } from './agentRun.js'
 import { clip } from './agentPolicy.js'
 import { t } from './i18n.js'
 
@@ -13,9 +13,9 @@ export type Ask = (prompt: string, cwd: string) => Promise<string>
 export const reviewerName = (a: Reviewer) => roomName(a)
 
 /** 한 번 묻고 답 글만 받는다: ACP 실행기(Codex · Gemini)를 읽기만으로 돌린다 */
-export async function readOnlyAsk(run: AgentRunner, prompt: string, cwd: string, pick: { model?: string; effort?: ChatEffort } = {}): Promise<string> {
+export async function readOnlyAsk(run: AgentRunner, prompt: string, cwd: string, pick: { model?: string; effort?: ChatEffort; onModel?: OnModel } = {}): Promise<string> {
   const ac = new AbortController(), out: string[] = []
-  for await (const e of run({ prompt, mode: 'edit', model: pick.model ?? 'default', effort: pick.effort ?? 'medium', cwd, extraDirs: [], brief: '', write: 'read', signal: ac.signal, canUseTool: async () => ({ allow: false, message: 'Read only: answer in text.' }) })) {
+  for await (const e of run({ prompt, mode: 'edit', model: pick.model ?? 'default', effort: pick.effort ?? 'medium', cwd, extraDirs: [], brief: '', write: 'read', signal: ac.signal, ...(pick.onModel && { onModel: pick.onModel }), canUseTool: async () => ({ allow: false, message: 'Read only: answer in text.' }) })) {
     if (e.type === 'text' && !e.sub) out.push(e.text)
     if (e.type === 'result' && !e.ok && e.error && !out.length) throw new Error(e.error)
   }

@@ -318,7 +318,7 @@ export function WorkColumn({ id, onSaved, tab = 'info', tabs }: { id: string; on
       {/* 기본정보부터 중요한 것 순 (11/30 시안 chat-screen 1절 안 C · 댓글): 기본정보 → 참가와 권한 → 사용 중인 파일 → 하위 에이전트 → 모델 · 컨텍스트.
           참가와 권한은 대화 종류마다: 중앙은 방 사람과 권한 · 초대, 토론은 참가 에이전트와 토론 설정 (3절 안 C) */}
       <ChatBasic chat={chat} />
-      {central ? <RoomManage /> : debate ? <DebatePanel chat={chat} /> : <>
+      {central ? <RoomManage chat={chat} /> : debate ? <DebatePanel chat={chat} /> : <>
       {/* 권한은 이름 한 줄만, 토글은 「상세 보기」로 펼쳐서 (10/28 21:19 수정 요청) */}
       <section data-ui="이 대화의 허락">
         <h3>{t('이 대화의 권한', 'Permissions here')}</h3>

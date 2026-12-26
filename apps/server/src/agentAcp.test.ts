@@ -116,7 +116,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', async (
   update(sid, { sessionUpdate: 'tool_call_update', toolCallId: 't2', status: 'in_progress' })
   update(sid, { sessionUpdate: 'tool_call_update', toolCallId: 't2', status: 'completed' })
   update(sid, { sessionUpdate: 'plan', entries: [{ content: 'read', status: 'completed' }] })
-  reply({ stopReason: 'end_turn', usage: { inputTokens: 12, outputTokens: 3 } })
+  reply({ stopReason: 'end_turn', usage: { inputTokens: 12, outputTokens: 3 }, ...(text.includes('QUOTA') && { _meta: { quota: { model_usage: [{ model: 'g-pro' }, { model: 'g-flash' }] } } }) })
 })
 `
 
@@ -166,6 +166,15 @@ describe('ACP 실행기 (가짜 에이전트)', () => {
     expect(log.find((m) => m.method === 'session/set_mode')!.params).toEqual({ sessionId: 's-new', modeId: 'read-only' })
     expect(JSON.stringify(log.find((m) => m.method === 'session/prompt')!.params.prompt)).toContain('BRIEF')
     expect(closed).toBe(true)
+  })
+
+  it('쓴 모델은 답에 적혀 있을 때만 알린다 (12/26): 세션의 지금 모델(설정)로 대신하지 않는다', async () => {
+    const seen: unknown[] = [], run = acpAgentRunner(ACP_AGENTS.codex, () => undefined)
+    const onModel = (x: unknown) => { seen.push(x) }
+    await collect(run(input({ model: 'm1', onModel })))
+    expect(seen).toEqual([])
+    await collect(run(input({ prompt: 'QUOTA', onModel })))
+    expect(seen).toEqual([{ model: 'g-pro, g-flash' }])
   })
 
   it('앱 MCP는 종류 표시가 있는 대화에만 붙고, 중앙 표시를 넘긴다: 토론방의 자리 · 검토자는 받지 않는다 (12/5)', async () => {
