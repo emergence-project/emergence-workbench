@@ -59,7 +59,7 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 | `list_outputs` | 프로젝트의 작업물(`workbench/outputs/<날짜>-<이름>/`: 대화가 사용자에게 건넨, 노트와 원고를 뺀 파일): id · 파일 · 종류 · 상태(기다림 · 확인 · 쓰임 · 보관. 쓰임은 그 파일을 가리키는 노트 · 흐름 시도에서 계산) · 판 · 쓰인 곳 | `GET …/:rid/outputs` |
 | `add_output` | 만든 파일(계산 결과 · 데이터 · 그림 · 보고서 · 시안)을 대화 글 속 경로로만 남기지 않고 프로젝트의 작업물로 건넨다 `{ path, name?, description?, kind?, note? }`. 앱이 `workbench/outputs/<날짜>-<이름>/`에 두고(저장소 안의 파일은 커밋 전이어도 원본을 두고 복사, 임시 폴더의 파일은 옮김) `output.yaml`을 써서 기다림으로 보인다. 같은 대화 · 같은 이름이면 새 판. 10MB가 넘으면 git에서 뺀다. 보관 · 삭제는 사용자만(에이전트는 403). 형식: `docs/repo-format.md` §17 | `POST …/:rid/outputs` |
 | `add_journal` | 오늘 일지에 메모 한 줄 `{ text, target? }`(한 일과 고친 파일). `workbench/log/<날짜>.md`를 직접 쓰지 않는다 | `POST …/:rid/journal` |
-| `search_library` | 개념노트 · 논문 찾기 (이름 · 다른 이름 · 저자 · 연도 · arXiv 번호). 개념노트는 본문으로도 찾고, 맞은 줄마다 `hits`(본문 줄 번호 · 그 줄의 절 제목 · 줄 글)를 붙인다. 노트 전체 대신 그 절만 보면 된다. 50개까지이고, 더 있으면 JSON 뒤 끝줄에 알린다 | `GET /api/search/catalog`, `GET /api/concepts/search` |
+| `search_library` | 개념노트 · 논문(`references.bib`와 문헌노트) 찾기 (이름 · 다른 이름 · bib 키 · 저자 · 연도 · arXiv 번호 · DOI). 대소문자 · 악센트를 가리지 않고, 개념노트를 먼저 준다. 개념노트는 본문으로도 찾고, 맞은 줄마다 `hits`(본문 줄 번호 · 그 줄의 절 제목 · 줄 글)를 붙인다. 노트 전체 대신 그 절만 보면 된다. 50개까지이고, 더 있으면 JSON 뒤 끝줄에 알린다. `[]`는 맞는 것이 없다는 뜻이고, 목록을 읽지 못하면 오류를 준다 | `GET /api/search/catalog?papers=1`, `GET /api/concepts/search` |
 | `read_concept` | 개념노트 머리말 · 본문 · hash와 확인 상태(ok · changed · none) | `GET /api/concepts/:id` |
 | `read_paper_text` | bib 키로 논문 PDF의 글을 `[page n]` 쪽 머리와 함께, 한 번에 6만 자까지. `from` · `to`로 쪽을 고르고, 일찍 끊기면 이어 읽을 쪽을 알린다. PDF가 없는 키는 까닭을 돌려준다(명세 87) | `GET /api/papers/:key/text` |
 | `search_text` | 모든 프로젝트의 노트 · 계산 노트 · 원고(md · tex) · 일지 본문에서 낱말이 모두 든 줄을 찾는다. 대소문자 · 악센트를 가리지 않고, 맞은 줄마다 프로젝트 · 파일 · 줄 번호와 앞뒤 한 줄을 준다(명세 87) | `GET /api/search/text` |
