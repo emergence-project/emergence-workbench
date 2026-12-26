@@ -4,12 +4,13 @@
 import { changedChars } from '@rw/core'
 import type { EditTarget } from '@rw/core/contract/agentEdits'
 import { splitInfo } from '@rw/core/contract/conceptInfo'
-import { applyEdits, syncPending, keepForReview, pendingAgentBlocks, readTarget, targetKey, wantedInfo, writeTarget, type AgentEditStore, type TargetIo, type WriteRequest } from './agentEdits.js'
+import { applyEdits, syncPending, keepForReview, pendingAgentBlocks, readTarget, targetKey, writeTarget, type AgentEditStore, type TargetIo, type WriteRequest } from './agentEdits.js'
 import { diffBlocks, sectionAt, splitBlocks } from './agentEditsDiff.js'
 import { takeInto } from './agentSuggest.js'
 import { splitFrontmatter } from './conceptNotes.js'
 import { t } from './i18n.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
+import { wantedInfo } from './agentEdits.js'
 
 export type NoteEdit = WriteRequest['edits'][number]
 /** 바로 고친 문단 하나. user = 사용자의 문단이었다 (수정 검토에 올려도 그 뒤의 큰 고침은 제안이 된다) */
