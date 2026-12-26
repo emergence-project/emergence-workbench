@@ -18,10 +18,14 @@ import type { FeedbackListItem } from './feedback.js'
  * 맡은 쪽이 끝내지 못하고 사라져도 항목이 묶이지 않게 맡음은 CLAIM_TTL_MS 뒤 풀린다(11/9 사용자 "맡은 스레드를 잃어버리면").
  * 같은 이름으로 다시 맡으면 시각이 새로 적혀 늘어난다. 피드백 화면에 맡음과 풀리는 때가 보이고 「맡음 풀기」로 바로 풀 수 있다.
  */
-/** 피드백 하나에서 사용자 쪽 마지막 일(남김 · 답 · 코멘트 · 고친 글)의 시각 (이 컴퓨터 시간대). 맡은 일을 두 번 맡지 않게 */
-export function lastTouched(e: Pick<FeedbackListItem, 'date' | 'time' | 'review' | 'comments'>): number {
+/**
+ * 피드백 하나에서 새 차례를 만든 마지막 일(남김 · 답 · 코멘트 · 고친 글, 기다리던 PR이 끝남)의 시각 (이 컴퓨터 시간대). 맡은 일을 두 번 맡지 않게.
+ * 기다리던 PR이 끝난 시각은 앱이 적고 바로 그 대화를 깨우므로 1분 앞으로 센다: 같은 분에 맡은 것을 아직 맡지 않은 것으로 보면, 앱을 다시 켰을 때 두 번 깨운다 (명세 145)
+ */
+export function lastTouched(e: Pick<FeedbackListItem, 'date' | 'time' | 'review' | 'comments'> & { status?: Pick<NonNullable<FeedbackListItem['status']>, 'waited_pr'> }): number {
   const at = [`${e.date}T${e.time}`, e.review?.at, e.review?.edited, ...(e.comments ?? []).flatMap((c) => [c.at, c.edited])]
-  return Math.max(...at.filter((x): x is string => !!x).map((x) => new Date(x).getTime()).filter((n) => !Number.isNaN(n)))
+  const over = e.status?.waited_pr && new Date(e.status.waited_pr.at).getTime() - 60_000
+  return Math.max(...[...at.filter((x): x is string => !!x).map((x) => new Date(x).getTime()), over ?? NaN].filter((n) => !Number.isNaN(n)))
 }
 
 export const HANDOFF_FILE = 'handoff.yaml'

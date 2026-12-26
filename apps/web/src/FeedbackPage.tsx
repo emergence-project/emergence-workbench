@@ -8,7 +8,7 @@ import { feedbackSummary, feedbackWhen } from './feedbackFormat'
 import { FeedbackMore, InstantToggle, IssueButton } from './FeedbackSend'
 import { railCount } from './feedbackBuckets'
 import { filterFeedback, firstPick, hiddenAgentTurn, inTurn, oneTurn, sortFeedback, TYPE_KEYS, typeKey, type Sort, type SortCol, type TurnPick, type TypeKey } from './feedbackListFilter'
-import { confirmOnly, PASSED_TIP, ROW_STATES, rowState, type ChatNow, type RowState } from './feedbackRowState'
+import { confirmOnly, PASSED_TIP, ROW_STATES, rowState, waitName, type ChatNow, type RowState } from './feedbackRowState'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { countBadge } from './format'
 import { plural, t } from './i18n'
@@ -165,7 +165,7 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
 
 const STATE_NAME: Record<RowState['state'], string> = {
   '진행 승인': t('진행 승인', 'Approve to build'), '일부 반영': t('일부 반영', 'Partly done'), '반영 확인': t('반영 확인', 'Check result'), '답 확인': t('답 확인', 'Check answer'), '답 필요': t('답 필요', 'Needs your answer'),
-  '만드는 중': t('만드는 중', 'Building'), '에이전트 차례': t('에이전트 차례', 'Agent\'s turn'), 끝남: t('끝남', 'Done'),
+  '만드는 중': t('만드는 중', 'Building'), '에이전트 차례': t('에이전트 차례', 'Agent\'s turn'), 기다림: t('기다림', 'Waiting'), 끝남: t('끝남', 'Done'),
 }
 /** fold = 표가 좁을 때 접는 열 (feedback.css). 줄의 td와 colgroup에도 같은 클래스를 적는다 */
 const COLS: { col: SortCol | null; name: string; fold?: string }[] = [
@@ -175,8 +175,8 @@ const COLS: { col: SortCol | null; name: string; fold?: string }[] = [
 
 /** 상태 칸: 사용자 차례는 주황 점 + 이름, 에이전트 차례는 점 없이 흐리게, 뒤에 흐린 #PR */
 function StateCell({ row }: { row: RowState }) {
-  return <span className={`fbp-st${row.mine ? ' mine' : row.state === '끝남' ? ' done' : ' agent'}`} title={row.stopped ? t('중단함', 'Stopped') : undefined}>
-    {row.mine && <span className={confirmOnly(row) ? 'turn-dot pale' : 'turn-dot'} role="img" aria-label={t('내 차례', 'Your turn')} />}{row.stopped ? t('중단', 'Stopped') : STATE_NAME[row.state]}{row.extra && <span className="fbp-st-x" title={row.state === '일부 반영' ? PASSED_TIP : undefined}>{row.extra}</span>}
+  return <span className={`fbp-st${row.mine ? ' mine' : row.state === '끝남' ? ' done' : ' agent'}`} title={row.stopped ? t('중단함', 'Stopped') : row.waits ? t(`PR #${row.waits}이 합쳐지면 자동으로 이어집니다`, `Carries on by itself once PR #${row.waits} is merged`) : undefined}>
+    {row.mine && <span className={confirmOnly(row) ? 'turn-dot pale' : 'turn-dot'} role="img" aria-label={t('내 차례', 'Your turn')} />}{row.stopped ? t('중단', 'Stopped') : row.waits ? waitName(row.waits) : STATE_NAME[row.state]}{row.extra && <span className="fbp-st-x" title={row.state === '일부 반영' ? PASSED_TIP : undefined}>{row.extra}</span>}
   </span>
 }
 
