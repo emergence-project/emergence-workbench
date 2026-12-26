@@ -545,7 +545,7 @@ try {
     const sent = await catchWrites(page)
     const id = (await (await api.post('/api/agent-chats', { data: { rid: '_app', text: '카드 지우기 시안을 만들어 줘', mode: 'edit' } })).json()).chat.id
     await eventually(async () => (await (await api.get(`/api/agent-chats/${id}`)).json()).chat.state === 'idle', 'The sandbox app conversation did not finish')
-    let linked = false
+    let linked = false, working = false
     const patch = (url, change) => page.route(url, async (route) => {
       if (route.request().method() !== 'GET') return route.fallback()
       const res = await route.fetch()
@@ -553,7 +553,7 @@ try {
       return route.fulfill({ response: res, json: change(body) })
     })
     await patch(/\/api\/settings\/agents$/, (b) => ({ ...b, feedback: 'instant' }))
-    await patch(/\/api\/agent-chats(\?|$)/, (b) => ({ ...b, chats: b.chats.map((c) => (linked && c.id === id ? { ...c, feedback: '2026-10-04 14:30 홈 › 프로젝트 카드' } : c)) }))
+    await patch(/\/api\/agent-chats(\?|$)/, (b) => ({ ...b, chats: b.chats.map((c) => (linked && c.id === id ? { ...c, feedback: '2026-10-04 14:30 홈 › 프로젝트 카드', ...(working && { state: 'running' }) } : c)) }))
     const open = async () => {
       await page.goto('about:blank')
       await page.goto(new URL('#/feedback', base).href)
@@ -601,6 +601,16 @@ try {
     assert.equal(await page.locator('[data-ui="코멘트 입력란"]').count(), 0, 'The reply box showed beside the conversation')
     await page.locator('.fbp-foot').evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await page.screenshot({ path: `${out}/feedback-auto-talk.png` })
+    // 맡은 대화가 일하는 동안에는 이대로 진행만 누를 수 없고, 마치면 새로 고치지 않아도 다시 눌린다 (12/26 피드백 21:49)
+    const goButton = page.locator('.fbp-foot [data-ui="이대로 진행"]')
+    const relist = (/** @type {string} */ title) => api.post(`/api/agent-chats/${id}/title`, { data: { title } })
+    working = true
+    await relist('카드 지우기 시안 고치는 중')
+    await eventually(() => goButton.isDisabled(), 'Go ahead stayed enabled while the conversation worked')
+    assert.equal(await talk.locator('textarea').isEnabled(), true, 'The message box was blocked while the conversation worked')
+    working = false
+    await relist('카드 지우기 시안')
+    await eventually(() => goButton.isEnabled(), 'Go ahead stayed blocked after the conversation finished')
     // 크게 본 시안: 같은 대화가 옆에, 이대로 진행은 그림 쪽 위 줄에. 누르면 보던 시안의 이름이 적힌다
     await page.locator('[data-ui="피드백 시안"] .ac-mockup-pic').first().click()
     const box = page.locator('[data-ui="그림 크게 보기"]')
