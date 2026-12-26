@@ -19,6 +19,7 @@ import { unconfirmedAnswerError, withVerdict } from './feedbackGate.js'
 import { feedbackVerdictError } from './feedbackVerdict.js'
 import { claimedElsewhere, readClaims, releaseClaims, writeClaim } from './feedbackClaims.js'
 import { checkWait } from './feedbackWaits.js'
+import { keepMerged, ownPrs, resultPr } from './feedbackResultPr.js'
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -29,12 +30,6 @@ const FEEDBACK_PICTURE = new RegExp(`^pictures/${MOCKUP_FILE}$`, 'u')
 const now = () => new Date().toISOString()
 /** 바뀐 파일 목록을 읽지 못했을 때 알리기 전에 조용히 다시 읽는 횟수 (1분마다 한 번) */
 const UNREAD_RETRIES = 2
-
-/** 처리 기록이 결과로 적는 PR (12/25): 지금 연 PR(합쳤으면 그 커밋과), 없으면 다시 맡기 전에 합친 PR. merged = 합친 커밋 ('merged' = 커밋을 모름) */
-export function resultPr(c: Pick<Stored, 'pr' | 'merged' | 'lastMerged'>): { number: number; merged?: string } | undefined {
-  if (c.pr) return { number: c.pr.number, ...(c.merged && { merged: c.merged }) }
-  return c.lastMerged && { number: c.lastMerged.pr.number, merged: c.lastMerged.sha || 'merged' }
-}
 
 export class FeedbackChats extends FeedbackWaitChats {
   /** 피드백 그림 창에서 붙인 그림 (12/23): 화면은 피드백 폴더 기준 경로만 알므로, 에이전트가 읽을 수 있게 그 폴더째로 바꾼다 */
@@ -294,7 +289,7 @@ export class FeedbackChats extends FeedbackWaitChats {
       const merged = earlier.merged ? { ...(earlier.pr && { pr: earlier.pr.number }), ...(earlier.branch && { branch: earlier.branch }) } : undefined
       // 합친 PR은 끝난 일: 새 PR · CI를 처음부터 본다. 합친 PR은 lastMerged로 남긴다: 새 PR 없이 처리 기록을 적으면 그 PR이 결과다 (12/25)
       if (merged) {
-        if (earlier.pr) earlier.lastMerged = { pr: { ...earlier.pr }, sha: earlier.merged === 'merged' ? '' : earlier.merged! }
+        keepMerged(earlier)
         delete earlier.merged; delete earlier.shipped; delete earlier.pr; delete earlier.ciSeen; delete earlier.ciRetries
       }
       earlier.archived = false
@@ -342,8 +337,8 @@ export class FeedbackChats extends FeedbackWaitChats {
     // 명세만 보내며 새 app(✓)을 달면: 이 대화의 PR이 지금 처리의 결과이고, 합쳐져 지금 도는 앱에 들어 있음을 앱이 확인한 때만 받는다 (12/2 검토)
     const appChecked = !b.state && freshAppMarks(e.status?.done_when, b.done_when) ? await this.appHasPr(c, e.status?.commit) : false
     let pictures: string[] | undefined
-    // 이 처리의 PR: 새로 연 PR, 없으면 다시 맡기 전에 합친 PR (12/25)
-    const done = resultPr(c)
+    // 이 처리의 PR: 답의 첫 줄이 밝힌 것, 이미 적힌 합친 PR, 지금 PR 차례 (feedbackResultPr.ts)
+    const done = resultPr(c, e.status, b.note)
     if (b.after) {
       if (!this.deps.app || !c.worktree || !c.branch || !done) throw new WorkbenchError(409, t('PR을 연 뒤에 고친 뒤 그림을 받을 수 있습니다', 'Open the PR before asking for the after picture'))
       const png = await this.deps.app.shot(c.worktree, c.branch, b.after)
@@ -384,8 +379,9 @@ export class FeedbackChats extends FeedbackWaitChats {
 
   /** 완료 조건의 app(✓) 앞에: 이 대화의 PR이 지금 처리의 결과(commit "#n")이고 합친 커밋이 지금 도는 앱에 들어 있는가. 아니면 까닭과 함께 던진다 */
   private async appHasPr(c: Stored, commit: string | undefined): Promise<true> {
-    const r = resultPr(c), pr = r?.number
-    if (!pr || commit !== `#${pr}`) throw new WorkbenchError(409, t(`지금 처리의 결과(${commit ?? '없음'})가 이 대화의 PR이 아니라 app(✓)을 받지 않습니다`, `The result of this handling (${commit ?? 'none'}) is not this conversation's PR, so app (✓) is not taken`))
+    // 지금 PR만이 아니라 앞서 합친 PR도 이 대화의 PR이다 (12/27): 뒤에 다른 PR을 열어도 처리한 PR에 ✓를 단다
+    const r = ownPrs(c).find((p) => commit === `#${p.number}`), pr = r?.number
+    if (!r) throw new WorkbenchError(409, t(`지금 처리의 결과(${commit ?? '없음'})가 이 대화의 PR이 아니라 app(✓)을 받지 않습니다`, `The result of this handling (${commit ?? 'none'}) is not this conversation's PR, so app (✓) is not taken`))
     if (!r.merged) throw new WorkbenchError(409, t(`PR #${pr}이 아직 합쳐지지 않아 app(✓)을 받지 않습니다`, `PR #${pr} is not merged yet, so app (✓) is not taken`))
     const v = this.deps.inApp ? await this.deps.inApp(r.merged) : undefined
     if (v === true) return true

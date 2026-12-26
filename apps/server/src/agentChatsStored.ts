@@ -53,6 +53,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
    * (전에는 합친 PR을 지워, 처리 기록을 적기 전에 합쳐지면 고친 뒤 그림 · PR 번호 · 앱 확인을 적을 수 없었다)
    */
   lastMerged?: { pr: { number: number; url: string }; sha: string }
+  /** 피드백 대화: lastMerged보다 먼저 합친 PR (오래된 것부터, feedbackResultPr.ts) */ olderMerged?: { pr: { number: number; url: string }; sha: string }[]
   /** 피드백 대화: CI가 빨개 실패 기록을 다시 보낸 횟수와 마지막으로 본 실패 (같은 실패를 두 번 보내지 않게) */
   ciRetries?: number
   ciSeen?: string
