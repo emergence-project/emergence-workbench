@@ -76,7 +76,7 @@ describe('고위험 영역 목록', () => {
     const want = {
       wall: [...src('appBox', 'appKey', 'agentIsolation', 'envFolderParts', 'envFolders', 'envNet', 'routes/envFolders', 'agentEnvAsk', 'codexBox', 'codexProfile', 'codexInner', 'texBox', 'plugins/verification/checkBox'), 'apps/server/codexbox/shim.mjs', 'scripts/service.sh'],
       money: src('agentAccounts', 'agentLimits', 'claudeAccounts', 'routes/claudeAccounts', 'accountRemove', 'nextAccounts', 'routes/nextAccounts', 'agentNextChats', 'agentEntrust', 'entrust', 'routes/entrust', 'agentAccountCard'),
-      git: [...src('git', 'gitBox', 'agentCommit', 'exactCommit', 'codexCommit', 'pathsync', 'appClone', 'appWorktreeRewind', 'centralTidy'), 'apps/server/boxbin/git'],
+      git: [...src('git', 'gitBox', 'agentCommit', 'exactCommit', 'codexCommit', 'pathsync', 'appClone', 'appWorktreeRewind', 'centralTidy', 'appSyncMerge'), 'apps/server/boxbin/git'],
     }
     for (const [key, files] of Object.entries(want)) for (const f of files) expect(riskAreaOf(f)?.key, f).toBe(key)
     // 이름이 바뀌거나 옮겨지면 여기서 떨어진다: 목록에 남은 옛 이름은 아무것도 막지 못한다

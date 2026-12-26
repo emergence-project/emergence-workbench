@@ -23,6 +23,8 @@ import { writeOn } from './writes'
 import { askRoute, todoRoute } from './turns'
 import { atTime } from './docTime'
 import { EntrustSec } from './Entrust'
+import { useScreenBar } from '../phone/screen'
+import { usePhone } from '../phoneLayout'
 
 /** 개발 현황 · 할 일 · 물음 한 장 (명세 133 PR 2b). 줄은 모두 서버가 준 개발 현황(core dev-status.mjs)에서 온다: 에이전트가 받는 글과 같은 줄이다. 답 · 했음 · 할 일 더하기는 앱이 그 글에 적는다 (PR 5) */
 export const useDevStatus = () => useQuery({ queryKey: qk.appDocsStatus, queryFn: appDocsApi.status, staleTime: 30_000 })
@@ -100,6 +102,7 @@ const Failed = ({ query }: { query: { error: Error; refetch(): unknown } }) => <
 
 /** 탭 아래의 화면 하나: 위에 돌아가는 길을 둔다 */
 function Page({ model, up, name, title, sub, children }: { model: DocsModel; up: string; name: string; title: ReactNode; sub: ReactNode; children: ReactNode }) {
+  useScreenBar(usePhone() ? { title: name } : null)
   return <main className="stage full" data-ui="앱 문서">
     <section className="pane file-tab">
       <PaneHead className="about-tools" ui="머리줄"><span className="crumb"><TextButton href={href(up === STATUS_TAB ? { page: 'docs', view: up } : { page: 'docs' })}>{model.tab(up)?.name}</TextButton> / <b>{name}</b></span></PaneHead>

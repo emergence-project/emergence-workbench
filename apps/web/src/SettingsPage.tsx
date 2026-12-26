@@ -32,6 +32,7 @@ import { PartsSample } from './PartsSample'
 import { AdminDevSettings } from './AdminDevSettings'
 import { useAdmin } from './admin'
 import { SecHead } from './parts/PageHead'
+import { usePhone } from './phoneLayout'
 
 /**
  * 설정: 화면 모양을 바꾼다. 바꾸면 바로 입혀지고 앱 설정 파일(config.yaml의 ui:)에 저장된다.
@@ -90,6 +91,10 @@ export const ADVANCED_PARTS = [
   { key: 'phone', label: t('폰에서 보기', 'On your phone') },
 ] as const
 
+/** 설정 묶음(에이전트는 하위 줄)의 이름: 폰의 머리줄 */
+export const settingsName = (part: string, sub: AgentSub | undefined, multi: boolean): string =>
+  (part === 'agents' && sub ? AGENT_SUB_NAME[sub](multi) : undefined) ?? [...SETTINGS_PARTS, ...ADVANCED_PARTS].find((p) => p.key === partOf(part, multi))?.label ?? t('설정', 'Settings')
+
 /** 옛 편집기 · PDF 폴더 주소와 라이브러리 하위 절도 해당 설정 묶음으로 연다. 고급은 첫 하위 줄로, 여러 기기로 쓰기가 꺼져 있으면 폰에서 보기도 그 쪽으로 */
 const partOf = (part: string | undefined, multi: boolean) => {
   if (part === 'editor') return 'latex'
@@ -112,6 +117,7 @@ const SET_TOC = 'settings-side'
 export function SettingsSide({ part, item, sub }: { part?: string; item?: string; sub?: AgentSub }) {
   const multi = useMultiDevice()
   const admin = useAdmin()
+  const phone = usePhone()
   const cur = partOf(part, multi)
   const plugins = useQuery({ queryKey: qk.plugins, queryFn: pluginsCalls.plugins, staleTime: Infinity, enabled: cur === 'features' })
   const features = plugins.data?.plugins
@@ -146,7 +152,7 @@ export function SettingsSide({ part, item, sub }: { part?: string; item?: string
     <SideTabs label={t('설정', 'Settings')}>
       <div className="set-side" data-ui="설정 목록">
         {SETTINGS_PARTS.filter((p) => admin || p.key !== 'admin').map((p) => p.key === 'agents'
-          ? group(p.key, p.label, () => go({ page: 'settings', part: p.key, sub: AGENT_SUBS[0] }),
+          ? group(p.key, p.label, () => go({ page: 'settings', part: p.key, ...(!phone && { sub: AGENT_SUBS[0] }) }),
             [...AGENT_SUBS.map((k) => ({ key: k, label: AGENT_SUB_NAME[k](multi), on: cur === p.key && (sub ?? AGENT_SUBS[0]) === k, open: () => go({ page: 'settings', part: p.key, sub: k }) })), { key: 'guides', label: t('지침은 앱 문서에서 ›', 'Guides are in App docs ›'), on: false, open: () => go({ page: 'docs', view: 'guides' }) }])
           : p.key === 'advanced'
           ? group(p.key, p.label, () => go({ page: 'settings', part: ADVANCED_PARTS[0].key }),

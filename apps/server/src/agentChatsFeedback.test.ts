@@ -276,7 +276,7 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     await chats.tickFeedback()
     await idle(id)
     expect(merged).toEqual([])
-    expect(prompts.at(-1)).toContain('git merge origin/main')
+    expect(prompts.at(-1)).toContain('`app_sync`로 main을 병합')
     expect(mineOf(id)).toEqual(mine)
     const m = prompts.length
     await chats.tickFeedback()
@@ -530,7 +530,7 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     const before = merged.length
     await chats.tickFeedback()
     await idle(id)
-    expect(prompts.at(-1)).toContain('git merge origin/main')
+    expect(prompts.at(-1)).toContain('`app_sync`로 main을 병합')
     expect(prompts.at(-1)).not.toContain('CI가 실패')
     expect((chats as unknown as { chats: Map<string, { ciRetries?: number }> }).chats.get(id)!.ciRetries ?? 0).toBe(0)
     const n = prompts.length
