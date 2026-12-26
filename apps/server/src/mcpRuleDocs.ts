@@ -41,6 +41,6 @@ export function moreRules(concepts: string): string {
   return ['# More rules (read only when your work touches them)', '',
     `- part: "tasks" · delegated tasks (workbench/tasks/*.md: done condition, result format, approval) · ${size(tasksDoc())}`,
     `- part: "concepts" · concept notes in the shared library (sources, format, what not to invent) · ${size(concepts)}`,
-    `- part: "proofread" · proofreading a note or concept note when the user asks (what to look for, edits as suggestions, questions as records, the closing report) · ${size(proofreadDoc())}`,
+    `- part: "proofread" · proofreading a note or concept note when the user asks (what to look for, checking cited sentences against the papers, edits as suggestions, questions as records, the closing report) · ${size(proofreadDoc())}`,
     `- part: "forms" · the fields of a report to the user or the central conversation, a pull request, a spec, a research report · ${size(formsDoc())}`].join('\n')
 }
