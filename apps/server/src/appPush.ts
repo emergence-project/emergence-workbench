@@ -9,7 +9,12 @@ import { promisify } from 'node:util'
 const exec = promisify(execFile)
 
 /** repo = owner/name, push = 올릴 수 있는가. GitHub 저장소가 아니면 null (묻지 않고 켠다) */
-export interface AppPush { repo: string; push: boolean }
+export interface AppPush {
+  repo: string
+  push: boolean
+  /** 묻지 못했고 지난 값도 없어 켜기만 한 것 (확인한 권한이 아니다) */
+  guess?: true
+}
 
 /** origin 주소에서 owner/name (github.com만) */
 export function githubSlug(url: string): string | null {
@@ -51,6 +56,6 @@ export async function appPush(root: string, configDir: string, io: AppPushIO = r
       const last = JSON.parse(fs.readFileSync(file, 'utf8')) as { repo?: unknown; push?: unknown }
       if (last.repo === repo && typeof last.push === 'boolean') return { repo, push: last.push }
     } catch { /* 지난 값 없음 */ }
-    return { repo, push: true }
+    return { repo, push: true, guess: true }
   }
 }

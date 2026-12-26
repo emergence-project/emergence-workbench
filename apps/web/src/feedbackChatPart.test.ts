@@ -103,5 +103,12 @@ describe('sinceReport', () => {
     for (const notice of notices) {
       expect(sinceReport([user('맡김'), answer(A), text('맺음말'), user(notice), at(text('고치는 중입니다'), '2026-12-23T02:00:00Z')], A), notice).toBeUndefined()
     }
+    // 「합치기 요청」가 보내는 글 (명세 145, feedbackWaits.ts mergeAskText)
+    const prepare = fs.readFileSync(new URL('../../server/src/feedbackWaits.ts', import.meta.url), 'utf8').split('\n').map((l) => /^ {2}`((?:다른 피드백이 PR|Another feedback item).*)`[,)]/.exec(l)?.[1]).filter((s) => s !== undefined)
+    expect(prepare).toHaveLength(2)
+    for (const s of prepare) {
+      const sent = s.replaceAll('${number}', '234').replaceAll('\\n', '\n')
+      expect(sinceReport([user('맡김'), answer(A), text('맺음말'), user(sent), at(text('준비하는 중입니다'), '2026-12-23T02:00:00Z')], A), sent).toBeUndefined()
+    }
   })
 })

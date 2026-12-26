@@ -4,11 +4,29 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { isClone, REWOUND } from './appClone.js'
-import { git, GIT_TIMEOUT } from './git.js'
+import { appGithubToken, git, GIT_TIMEOUT } from './git.js'
 import { removeIn } from './gitBox.js'
 import { t } from './i18n.js'
 import type { Snap } from './appWorktree.js'
 import { WorkbenchError } from './workbench.js'
+
+/**
+ * GitHub가 CI 파일이 든 올리기를 workflow 권한이 없다고 거절했으면 사용자가 할 일을 적은 오류, 다른 까닭이면 null (12/26 피드백).
+ * appLogin = 앱 안에서 GitHub로 로그인했나 (githubAccount.ts. 아니면 이 컴퓨터의 gh 로그인으로 올린다)
+ */
+export function workflowRefused(e: unknown, appLogin: boolean): WorkbenchError | null {
+  const text = e instanceof Error ? e.message : String(e)
+  if (!/refusing to allow .{1,80} to create or update workflow .{1,300} without .?workflow.? scope/.test(text)) return null
+  const todo = appLogin
+    ? t('사용자가 할 일: 계정 › GitHub 로그인에서 로그아웃한 뒤 다시 로그인합니다. 그래도 거절되면 앱을 다시 시작한 뒤 한 번 더 로그인합니다(앱은 켤 때 관리자 앱인지 확인합니다).', 'The user does this: in Account › GitHub sign-in, sign out and sign in again. If it is still refused, restart the app and sign in once more (the app checks at start whether it is an admin app).')
+    : t('사용자가 할 일: 터미널에서 gh auth refresh -h github.com -s workflow를 실행합니다.', 'The user does this: run gh auth refresh -h github.com -s workflow in a terminal.')
+  return new WorkbenchError(403, `${t('GitHub가 올리기를 거절했습니다: 이 컴퓨터의 GitHub 로그인에 CI 파일(.github/workflows/)을 고치는 workflow 권한이 없습니다.', 'GitHub refused the push: the GitHub sign-in on this computer lacks the workflow permission, which changing CI files (.github/workflows/) needs.')} ${todo} ${t('커밋은 작업 폴더에 남아 있습니다. 그 뒤 app_submit을 다시 부르세요.', 'The commit is kept in the work folder. Call app_submit again after that.')}`)
+}
+
+/** 작업 폴더의 커밋을 그 대화의 브랜치로 올린다. commit = 올릴 커밋 (검사한 커밋만 올릴 때) */
+export const pushWork = async (dir: string, branch: string, commit = 'HEAD'): Promise<string> =>
+  git(dir, ['push', ...await rewoundLease(dir, branch), 'origin', `${commit}:refs/heads/${branch}`])
+    .catch((e: unknown) => { throw workflowRefused(e, !!appGithubToken()) ?? e })
 
 /** 따로 둔 색인 파일로 git을 부른다 (작업 폴더의 색인은 건드리지 않는다) */
 async function withIndex<T>(dir: string, f: (env: Record<string, string>) => Promise<T>): Promise<T> {

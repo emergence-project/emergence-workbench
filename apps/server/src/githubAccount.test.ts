@@ -4,7 +4,8 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
 import { getFallbackIdentity, gitRun, setFallbackIdentity, setGithubToken } from './git.js'
-import { GithubAccount, noreplyEmail } from './githubAccount.js'
+import { workflowRefused } from './appWorktreeRewind.js'
+import { GithubAccount, githubScope, noreplyEmail } from './githubAccount.js'
 import { memorySecretStore } from './secretStore.js'
 import { SCREEN, passedPassword } from './testPassword.js'
 
@@ -82,6 +83,29 @@ describe('GithubAccount', () => {
     expect(fs.existsSync(path.join(dir, 'account.json'))).toBe(false)
     expect(await header()).toBeNull()
     expect(getFallbackIdentity()).toEqual({ name: 'pc-user', email: 'pc-user@this-pc' })
+  })
+
+  // 12/26 피드백: CI 파일을 고친 PR이 workflow 권한이 없어 올라가지 않았다
+  it('asks for the workflow permission only in an app that GitHub confirmed can push to the app repository', async () => {
+    const scopeAsked = async (o: Parameters<typeof githubScope>[0]) => {
+      const { f, asked } = fakeGitHub([{ access_token: 'gho_friend' }])
+      const account = new GithubAccount(dir, memorySecretStore(), f, () => undefined, instant().sleep, githubScope(o))
+      await account.start()
+      await account.settled()
+      return new URLSearchParams(asked[0]!.body).get('scope')
+    }
+    expect(await scopeAsked({ appPush: { push: true } })).toBe('repo workflow')
+    expect(await scopeAsked({ appPush: { push: true, guess: true } })).toBe('repo')
+    expect(await scopeAsked({ appPush: { push: false } })).toBe('repo')
+    expect(await scopeAsked({ outside: true, appPush: { push: true } })).toBe('repo')
+    expect(await scopeAsked({ appPush: null })).toBe('repo')
+  })
+
+  it('tells the user what to do when GitHub refuses a CI file, and leaves other refusals alone', () => {
+    const said = (who: string) => new Error(`Command failed: git push\n ! [remote rejected] HEAD -> x (refusing to allow ${who} to create or update workflow \`.github/workflows/ci.yml\` without \`workflow\` scope)`)
+    expect(workflowRefused(said('an OAuth App'), true)?.message).toMatch(/로그아웃한 뒤 다시 로그인/)
+    expect(workflowRefused(said('a Personal Access Token'), false)?.message).toMatch(/gh auth refresh/)
+    expect(workflowRefused(new Error(' ! [rejected] HEAD -> x (non-fast-forward)'), true)).toBeNull()
   })
 
   it('leaves a git name the user set alone', async () => {

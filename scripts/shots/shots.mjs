@@ -201,6 +201,7 @@ try {
   /** 대화 안 작업물 카드 그림을 위해 건넨 작업물 (찍은 뒤 지운다) */
   let shotOutputs = []
   let appchat = ''
+  let feedbackHanded = false
   let central = ''
   /** 작업 문서 화면의 작업 id들 (task-docs.mjs) */
   let taskDocs = null
@@ -502,7 +503,8 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: works(body.chat) } : body })
       })
     }
-    if (name === 'feedback-agent') {
+    if (name === 'feedback-agent' || (name === 'feedback-wait' && !feedbackHanded)) {
+      feedbackHanded = true
       // 피드백 맡기기 (2단계 나): 수정 요청이 온 항목을 앱 고치기 대화에 맡기고, 앱 MCP가 하듯 PR 올리기와 처리 기록(feedback_answer)을 부른다
       await page.goto('about:blank')
       const json = { 'content-type': 'application/json', 'x-rw-lang': options.lang }
@@ -526,6 +528,18 @@ try {
         }) })
         if (!r.ok) problems.push(`${name}: 처리 기록을 적지 못함 (${r.status})`)
       }
+    }
+    if (name === 'feedback-wait') {
+      const en = options.lang === 'en'
+      const r = await fetch(`${base}api/agent-feedback/answer`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-lang': options.lang }, body: JSON.stringify({
+        key: '2026-10-04 13:05 노트 화면 › 본문', me: 'shots', state: '확인 필요', waits_pr: 234,
+        note: en ? 'Needs review\nThe card order uses the same drag code as PR #234, so it is built after that merges.' : '확인 필요\n카드 순서는 PR #234의 끌기 코드를 함께 쓰므로, 그 PR이 합쳐진 뒤에 만든다.',
+        understood: en ? 'Change the order of cards by dragging.' : '카드 순서를 끌어서 바꾼다.',
+        done_when: [{ text: en ? 'Dragging a card changes its order.' : '카드를 끌면 순서가 바뀐다.' }],
+        scope: { change: [en ? 'Order of note cards' : '노트 카드의 순서'], keep: [en ? 'Look of the cards' : '카드의 모양'] },
+      }) })
+      if (!r.ok) problems.push(`${name}: 처리 기록을 적지 못함 (${r.status} ${await r.text()})`)
+      await page.goto('about:blank')
     }
     if (name === 'agent-beside' || name === 'agent-panel-chat' || name.endsWith('agent-panel-working') || name === 'agent-panel-answer' || name === 'agent-panel-review' || name.startsWith('agent-panel-suggestion')) {
       // 나란히: 새 문서로 열어 패널을 닫힌 채 시작하고, 끝난 대화를 연 채로
@@ -1108,6 +1122,7 @@ try {
     if (name === 'about-parts-states') await page.locator('[data-ui="상태별 모양"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 상태별 모양까지 내리지 못함`))
     // 맡길 에이전트 (12/14): 위 계정 표 · API 키가 다 그려진 뒤 절 머리부터 (먼저 내리면 위가 늘어나 밀려났다)
     if (name === 'settings-acp-agents') await page.locator('[data-ui="맡길 에이전트 줄"]').first().waitFor({ timeout: 10_000 }).then(() => page.waitForTimeout(1500)).then(() => page.locator('[data-ui="맡길 에이전트"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' }))).catch(() => problems.push(`${name}: 맡길 에이전트까지 내리지 못함`))
+    if (name === 'feedback-wait') await page.locator('[data-ui="합치기 요청"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => problems.push(`${name}: 합치기 요청 단추까지 내리지 못함`))
     if (name === 'feedback-partly-done') await page.locator('[data-ui="통과한 조건 승인"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 통과한 조건 승인까지 내리지 못함`))
     if (name === 'feedback-working') await page.locator('.fbp-foot [data-ui="이대로 진행"]:disabled').evaluate((el) => el.scrollIntoView({ block: 'center' }), undefined, { timeout: 10_000 }).catch(() => problems.push(`${name}: 막힌 이대로 진행까지 내리지 못함`))
     if (name === 'review-talk') await page.locator('[data-ui="바뀐 곳"]').filter({ has: page.locator('[data-ui="고친 이유"]') }).first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 대화까지 내리지 못함`))
