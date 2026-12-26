@@ -56,7 +56,7 @@ export function renderRightPane({ rid, summary, route, version, current, layout,
       : t?.k === 'task' ? <TaskInfo key={t.task} rid={rid} id={t.task} project={current?.title ?? summary.research.title} topics={topics} />
       : null
   // 개념노트의 기록은 라이브러리 기록 파일 (.workbench/comments/concept-<id>.md, 10/18): 프로젝트 기록과 같은 패널
-  const agent = cmd ? agentPanelOf(LIBRARY_RID, undefined, LIBRARY_RID) : docTask ? <TaskAgentPanel rid={rid} task={docTask.task} canWrite={docTask.canWrite} onSaved={flash} onBeside={openChatBeside} recordTarget={{ target: 'project', title: summary.research.title }} /> : agentPanelOf(rid, ct ?? { target: 'project', title: summary.research.title })
+  const agent = cmd ? agentPanelOf(LIBRARY_RID, undefined, LIBRARY_RID) : docTask ? <TaskAgentPanel rid={rid} task={docTask} onSaved={flash} onBeside={openChatBeside} recordTarget={{ target: 'project', title: summary.research.title }} /> : agentPanelOf(rid, ct ?? { target: 'project', title: summary.research.title })
   return <RightSidebar info={info} agent={agent} terminalRid={rid} ext={cmd ? { rid: LIBRARY_RID, file: cmd } : { rid, ...(t?.k === 'part' && { file: t.file }) }}
     records={cmd ? <ConceptRecordsPanel key={cmd} id={cmd} title={library?.notes.find((n) => n.kind === 'concept' && n.id === cmd)?.title ?? cmd} /> : <RecordsPanel key={`${rid}|${ct?.target ?? 'project'}`} rid={rid}
       target={ct ?? { target: 'project', title: summary.research.title }}

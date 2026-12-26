@@ -14,7 +14,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { APP_RID, startModel } from '@rw/core/contract/agentChats'
-import type { AskAnswer, Attach, Chat, ChatItem, ChatMode, ChatRow, ChatSettings, HandedTask, ImageIn, NewChatBody, Todo } from '@rw/core/contract/agentChats'
+import type { AskAnswer, Attach, Chat, ChatItem, ChatMode, ChatRow, ChatSettings, ImageIn, NewChatBody, Todo } from '@rw/core/contract/agentChats'
 export { appEnv } from './appWorktree.js'
 import { autoCustom, autoOf, convKindOf, heavySentence, heavyTyped } from '@rw/core'
 import { startOf } from './agentStartTrust.js'
@@ -46,7 +46,7 @@ const USAGE_COMMAND = /^\/usage$/
 type AnswerMore = { note?: string; mode?: ChatMode; typed?: string | undefined; pressed?: true } // typed: 무거운 카드에 친 문장, pressed: 화면에서 누름
 
 export class AgentChats extends AgentChatsResume {
-  create(b: NewChatBody, link: { /** 첫 지시와 함께 맡긴 작업 (taskStart.ts) */ task?: HandedTask; feedback?: string; bundle?: string[]; record?: { target: string; id: string }; parent?: string; urgent?: boolean; typed?: boolean; screen?: boolean; hold?: boolean; asked?: import('./agentAsked.js').Asked; converts?: string[]; /** 명세를 맡으며 먼저 연 작업 폴더와 PR (agentTake.ts) */ opened?: { id: string; dir: string; branch: string; pr?: { number: number; url: string }; diffSeen: Record<string, string> } } = {}, prompt?: string): Chat {
+  create(b: NewChatBody, link: { feedback?: string; bundle?: string[]; record?: { target: string; id: string }; parent?: string; urgent?: boolean; typed?: boolean; screen?: boolean; hold?: boolean; asked?: import('./agentAsked.js').Asked; converts?: string[]; /** 명세를 맡으며 먼저 연 작업 폴더와 PR (agentTake.ts) */ opened?: { id: string; dir: string; branch: string; pr?: { number: number; url: string }; diffSeen: Record<string, string> } } = {}, prompt?: string): Chat {
     const app = b.rid === APP_RID
     if (app && !this.deps.app) throw new WorkbenchError(404, t(`${HERE.ko}에는 앱 저장소가 없어 앱 고치기 대화를 열 수 없습니다`, `No app repository on ${HERE.en}, so app conversations are not available`))
     const other = app ? b.scope?.app : undefined
@@ -92,8 +92,6 @@ export class AgentChats extends AgentChatsResume {
     this.chats.set(c.id, c)
     // 중앙이 연 하위 대화의 첫 지시는 중앙의 말이다 (11/30 「중앙이 전함」, agentRelay.ts). 피드백 대화의 첫 지시는 앱이 쓴 피드백 안내라 빼고
     if (!link.hold) this.start(c, link.parent && !link.feedback ? { ...b, relayed: true } : link.typed ? { ...b, typed: true } : b, prompt) // hold: 만들어만 둔다 (주 대화)
-    const first = link.task && c.items.find((x) => x.kind === 'user')
-    if (first?.kind === 'user') { first.task = link.task; this.touch(c) }
     return wireOf(c)
   }
 

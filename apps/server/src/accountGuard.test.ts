@@ -69,7 +69,7 @@ describe('계정은 사용자만 바꾼다', () => {
     const repo = path.join(dir, 'sample-research'); fs.cpSync(fixture, repo, { recursive: true }); fs.mkdirSync(path.join(repo, '.git'), { recursive: true })
     expect((await call('POST', '/api/researches', USER, { path: repo })).statusCode).toBe(200)
     const R = '/api/researches/sample-research', start = { account: id }
-    const urls: [string, object][] = [['tasks', { title: '일', task: '계산', start }], ['tasks/x/hand-over', { start }], ['tasks/x/next', { i: 1, action: 'start', edit: { start }, baseHash: 'h' }], ['task-converts', { tasks: ['x'], start }]]
+    const urls: [string, object][] = [['tasks', { title: '일', task: '계산', start }], ['tasks/x/next', { i: 1, action: 'start', edit: { start }, baseHash: 'h' }], ['task-converts', { tasks: ['x'], start }]]
     for (const h of AGENTS) {
       for (const [u, body] of urls) expect((await call('POST', `${R}/${u}`, h, body)).statusCode, u).toBe(403)
       expect((await app.inject({ method: 'PUT', url: '/api/next-accounts', headers: h, payload: { list: [] } })).statusCode).toBe(403)

@@ -18,7 +18,7 @@ import { PHONE_SCREENS, selectScreens } from './screens.mjs'
 import { sampleDir } from './sample-dir.mjs'
 import { clearAgentEdits, seedAgentEdits, seedEditTalk } from './agent-edits.mjs'
 import { seedChanges, seedBlockHistory, seedNoteHistory } from './changes.mjs'
-import { endTaskDocs, seedTaskDocs } from './task-docs.mjs'
+import { endTaskDocs, openMain, seedTaskDocs } from './task-docs.mjs'
 import { seedOutputTask, seedTaskList } from './task-list.mjs'
 import { seedVerification } from './verification.mjs'
 import { appDocsReply, entrustReply, specClaimsReply } from './app-docs.mjs'
@@ -247,6 +247,7 @@ try {
     if (name.startsWith('note-blocks') || wasBlocks) await page.goto('about:blank')
     wasBlocks = name.startsWith('note-blocks')
     if (/^task-doc/.test(name)) {
+      if (name === 'task-doc-ask-main') try { await openMain(base, rid) } catch (e) { problems.push(`${name}: 주 대화를 열지 못함 (${e.message})`) }
       if (name === 'task-doc-judge') await page.evaluate((id) => localStorage.removeItem(`rw-ws-${id}`), rid).catch(() => {})
       await page.goto('about:blank')
     }

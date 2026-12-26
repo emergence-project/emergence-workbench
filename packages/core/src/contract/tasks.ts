@@ -227,17 +227,6 @@ export const NewTaskBody = z.object({
   /** 이 질문 · 지시 기록에서 전환한다: 원문을 1절에 인용하고 기록에 작업 경로를 적는다 (형식 2, 사용자만) */
   record: z.object({ target: z.string().min(1), id: z.string().min(1) }).strict().optional(),
 })
-/**
- * POST tasks/:id/hand-over: 새 대화에 맡기기. say = 새 대화의 첫 말 (그 대화에만 남는다).
- * plan(1절) · references는 카드에서 고쳤을 때만 보낸다: 작업 문서에도 저장한다. plan을 보내면 baseHash(읽은 reportHash)가 있어야 한다
- */
-export const HandOverBody = z.object({
-  start: TaskStart,
-  say: z.string().max(20_000).optional(),
-  plan: z.string().max(200_000).optional(),
-  references: z.array(z.string().trim().min(1).max(1000)).max(100).optional(),
-  baseHash: baseHash.optional(),
-}).strict().refine((b) => b.plan === undefined || b.baseHash !== undefined, 'plan needs baseHash')
 /** POST claims-from-chat: 대화의 답에서 고른 문장을 주장으로. at = 그 답의 시각 */
 export const KeepClaimBody = z.object({ chat: z.string().min(1), at: z.string().min(1), statement: z.string().min(1).max(4000) }).strict()
 export const ClaimKept = z.object({ task: Task, claim: z.string() }).strict()
@@ -482,7 +471,7 @@ export const ClaimMarks = z.object({
   /** 실행이 적어 둔 해시와 지금 파일이 다른 것 (실행 뒤에 바뀐 파일). 판정과 상관없이 알리는 주의이고 판정을 막지 않는다 */
   drift: z.array(z.object({ run: z.string(), text: z.string() }).strict()).optional(),
 }).strict()
-/** 의견 전달: waiting = 모으는 중이거나 대화의 차례가 끝나기를 기다림 · no-chat = 받을 대화가 없음(맡은 대화 없음 · 보관 · 끝남) · stopped = 사용자가 멈춘 대화라 깨우지 않음 · none = 보낼 의견이 없음 · unsent = 보내지 못한 의견이 남음 */
+/** 의견 전달: waiting = 모으는 중이거나 대화의 차례가 끝나기를 기다림 · no-chat = 받을 대화가 없음(맡은 대화도 프로젝트의 주 대화도 받지 못함) · stopped = 사용자가 멈춘 대화라 깨우지 않음 · none = 보낼 의견이 없음 · unsent = 보내지 못한 의견이 남음 */
 export const OPINION_DELIVERY = ['none', 'waiting', 'unsent', 'no-chat', 'stopped'] as const
 /** GET tasks/:id/marks. status는 지문까지 본 상태다(GET tasks/:id의 status는 지문을 보지 않는다) */
 export const TaskMarks = z.object({ hash: z.string(), status: TaskStatus, claims: z.array(ClaimMarks), delivery: z.enum(OPINION_DELIVERY) }).strict()
@@ -559,7 +548,6 @@ export type TaskNextDone = z.infer<typeof TaskNextDone>
 /** 보내는 쪽(화면) 모양. 서버가 받은 뒤의 모양은 z.output */
 export type NewTaskBody = z.input<typeof NewTaskBody>
 export type TaskStart = z.infer<typeof TaskStart>
-export type HandOverBody = z.input<typeof HandOverBody>
 export type KeepClaimBody = z.input<typeof KeepClaimBody>
 export type ClaimKept = z.infer<typeof ClaimKept>
 export type JudgeBody = z.input<typeof JudgeBody>
