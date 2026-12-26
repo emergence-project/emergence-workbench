@@ -42,7 +42,7 @@ code:
 - 줄을 누르면 그 화면으로 가서 처리합니다. 「모두 읽음」은 소식만 읽음으로 바꿉니다. 새 추천 소식을 읽으면 레일 네트워킹의 파란 점도 함께 꺼집니다.
 - 레일 버튼의 주황 수는 그곳의 답할 것 수이고, 가리키면 무엇을 세는지 나옵니다.
   - 프로젝트는 판단할 작업 · 수정 검토(에이전트 고침) · 에이전트가 물은 기록(사용자의 답을 기다리는 기록)의 합입니다. 흐름은 읽기만 해서 세지 않습니다(12/23). 레일에 다 들어가지 않아 숨은 프로젝트의 수는 「+n」에 합쳐 보입니다.
-  - GitHub와 다른 프로젝트 수는 레일에 없고 종에만 있습니다. 줄을 누르면 설정 › 저장소로 갑니다(12/23).
+  - GitHub와 다른 프로젝트 수는 레일에 없고 종에만 있습니다. 줄을 누르면 설정 › 저장소로 갑니다(12/23). 라이브러리가 GitHub와 갈라졌거나 합친 커밋을 올리지 못해 자동 받기가 멈춘 것도 종에만 있고, 누르면 설정 › 라이브러리 관리로 갑니다. 막힌 자동 업데이트 줄처럼 답할 것 맨 위에 고정됩니다(12/26).
   - 소개는 결정을 기다리는 규칙 · 실험, 지식은 답을 기다리는 기록과 점검할 개념노트, 그림은 그림으로 못 바꾼 tikz입니다. 소개에 주황으로 셀 것이 없으면 확인 전인 절 수가 옅은 수로 보이고, 이 수는 종의 수에 들지 않습니다.
   - 수가 99를 넘으면 「99+」로 보입니다.
   - 피드백은 확인 필요입니다. 확인이 필요한 것은 없고 아직 GitHub에 등록하지 않은 피드백만 있으면 수 대신 주황 점입니다.
@@ -125,7 +125,7 @@ code:
 - A click on a line goes to that screen, and the user handles it there. "Mark all read" marks only news as read. Reading the suggestion news also clears the blue dot on Networking on the rail.
 - An orange count on a rail button is the number of things to answer there. Hover to see what it counts.
   - A project counts tasks to decide, edit reviews (agent edits), and agent questions (records that wait for the user's answer). Flows are read-only and are not counted (12/23). Projects hidden because the rail is too short add their counts to "+n".
-  - The count of projects that differ from GitHub is not on the rail, only in the bell. Its line opens Settings › Repositories (12/23).
+  - The count of projects that differ from GitHub is not on the rail, only in the bell. Its line opens Settings › Repositories (12/23). A library whose automatic pulls stopped, because it has diverged from GitHub or its merged commits could not be pushed, is also only in the bell; its line opens Settings › Library settings and is pinned to the top of the items to answer, like a blocked automatic update (12/26).
   - About counts rules and experiments that wait for a decision, Knowledge counts records that wait for the user's answer and concept notes to check, and Figures counts tikz that could not become a figure. When About has nothing orange to count, it shows the number of sections not reviewed as a pale count, which is not part of the bell's count.
   - A count over 99 shows as "99+".
   - Feedback counts Needs review. When nothing needs review but some feedback is not yet registered on GitHub, it shows an orange dot instead of a count.
