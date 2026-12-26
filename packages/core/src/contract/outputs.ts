@@ -82,6 +82,8 @@ export const OutputRow = z.object({
   preview: z.enum(OUTPUT_PREVIEWS),
   /** 글 · 표 미리보기의 앞부분 */
   text: z.string().optional(),
+  /** 글마다 주소가 있는 HTML 슬라이드: 작업물 탭에서 글을 보던 자리에서 고친다 (12/27) */
+  slides: z.literal(true).optional(),
   /** output.yaml의 hash (고칠 때 baseHash로) */
   hash: z.string(),
 }).strict()
@@ -123,8 +125,8 @@ export const OutputPatchBody = z.object({
   state: z.enum(OUTPUT_STORED).optional(),
   description: z.string().max(500).optional(),
 })
-/** 앱 안 편집기로 고치는 글 작업물의 확장자 (명세 92) */
-export const OUTPUT_TEXT_EDIT = ['md', 'txt', 'tex', 'tikz', 'svg', 'csv', 'tsv'] as const
+/** 앱 안 편집기로 고치는 글 작업물의 확장자 (명세 92). html은 화면이 슬라이드(OutputRow.slides)일 때만 고친다 (12/27) */
+export const OUTPUT_TEXT_EDIT = ['md', 'txt', 'tex', 'tikz', 'svg', 'csv', 'tsv', 'html', 'htm'] as const
 /** PUT /researches/:rid/outputs/:oid/text: 지금 판을 앱에서 고쳐 「나」의 새 판으로 (사용자만, 명세 92) */
 export const OutputTextBody = z.object({ baseHash: z.string(), text: z.string(), /** 이 판의 한 줄 (끌어 고친 것을 적는다, 명세 122) */ note: z.string().max(200).optional() })
 /** POST /researches/:rid/outputs/:oid/drawing: tikz 작업물을 그린다. text = 저장하기 전의 글 (사용자만), v = 앞 판 */
