@@ -28,13 +28,20 @@ summary: "규칙 화면에서 프로젝트의 지침 파일을 모두 보고 고
    - 자리: `agentPolicy.ts` · `agentSandbox.ts`.
 
 **완료 조건.**
-- C1. 규칙 쪽 첫 화면에 `workbench/rules/`의 파일이 모두 보인다(시험 · 그림).
-- C2. 사용자가 고친 글이 파일에 저장된다. 바깥에서 먼저 바뀐 파일은 덮어쓰지 않는다(시험).
-- C3. 잠긴 파일은 화면에서도 고쳐지지 않는다. 에이전트의 잠금 풀기 요청은 거절한다(시험).
-- C4. 에이전트의 제안은 승인 전에 파일을 바꾸지 않는다. 에이전트의 승인 요청은 거절한다(시험).
-- C5. 프로젝트 대화는 다른 프로젝트와 공통 규칙을 제안하지 못한다. 중앙 대화는 프로젝트 지침을 제안하지 못한다(시험).
-- C6. 격리가 켜진 대화와 꺼진 대화 모두에서 잠긴 지침을 쓰는 셸 명령이 막힌다(시험). 판정 차이를 main과 견준다.
-- C7. 소개 › 규칙과 `docs/repo-format.md` §13을 PR마다 맞춘다. `pnpm type-check` · `pnpm test` · `pnpm shots`가 통과한다.
+- [x] C1. 규칙 쪽 첫 화면에 `workbench/rules/`의 파일이 모두 보인다(시험 · 그림).
+  - 근거: #1491 · `apps/server/src/guideFiles.test.ts` · 2026-12-27에 main에서 `pnpm shots`의 그림 `info-agents`를 찍어 보았다. 예제의 지침 파일 두 개가 모두 보인다.
+- [x] C2. 사용자가 고친 글이 파일에 저장된다. 바깥에서 먼저 바뀐 파일은 덮어쓰지 않는다(시험).
+  - 근거: #1491 · `apps/server/src/guideFiles.test.ts`
+- [x] C3. 잠긴 파일은 화면에서도 고쳐지지 않는다. 에이전트의 잠금 풀기 요청은 거절한다(시험).
+  - 근거: #1491 · `apps/server/src/guideFiles.test.ts`
+- [x] C4. 에이전트의 제안은 승인 전에 파일을 바꾸지 않는다. 에이전트의 승인 요청은 거절한다(시험).
+  - 근거: #1648 · `apps/server/src/agentGuideCard.test.ts`
+- [x] C5. 프로젝트 대화는 다른 프로젝트와 공통 규칙을 제안하지 못한다. 중앙 대화는 프로젝트 지침을 제안하지 못한다(시험).
+  - 근거: #1648 · `apps/server/src/agentGuideCard.test.ts`
+- [x] C6. 격리가 켜진 대화와 꺼진 대화 모두에서 잠긴 지침을 쓰는 셸 명령이 막힌다(시험). 판정 차이를 main과 견준다.
+  - 근거: #1729 (main과 271,215칸을 견줬고 가벼워진 칸이 없다) · `apps/server/src/guideLocks.test.ts`
+- [x] C7. 소개 › 규칙과 `docs/repo-format.md` §13을 PR마다 맞춘다. `pnpm type-check` · `pnpm test` · `pnpm shots`가 통과한다.
+  - 근거: #1729 (CI의 `check`와 `shots`가 통과했다) · `docs/repo-format.md`
 
 **하지 않을 것.**
 - 지침 파일을 옮기거나 이름을 바꾸지 않는다.

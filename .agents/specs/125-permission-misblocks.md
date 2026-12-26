@@ -20,13 +20,20 @@ summary: "허락 카드가 막는 까닭을 맞게 말하고, 해롭지 않은 �
 
 **완료 조건.**
 
-- C1. 앱 고치기 대화의 읽기 카드는 「이 대화의 작업 폴더 밖 읽기」라고 말한다. 다른 대화의 문구는 그대로다.
-- C2. 같은 요청에 대한 판정(묻기 · 허락)은 두 대화 모두 고치기 전과 같다.
-- C3. 임시 폴더 안의 `workbench/`에 쓰는 명령(`cp` · `mkdir` · `>`)은 「workbench/ 쓰기」로 막히지 않는다.
-- C4. 다음은 전처럼 막힌다: 저장소의 `workbench/`, 상대 경로 `workbench/`, `..`나 모르는 변수가 든 경로, 임시 폴더에서 저장소를 가리키는 링크, 같은 줄에서 그런 링크를 만드는 명령.
-- C5. 판정이 바뀐 명령을 main과 견준 표가 PR 1에 있다. 표의 바뀐 줄은 모두 C3에 든다.
+- [x] C1. 앱 고치기 대화의 읽기 카드는 「이 대화의 작업 폴더 밖 읽기」라고 말한다. 다른 대화의 문구는 그대로다.
+  - 근거: #1440 · `apps/server/src/agentPolicy.misblocks.test.ts`
+- [x] C2. 같은 요청에 대한 판정(묻기 · 허락)은 두 대화 모두 고치기 전과 같다.
+  - 근거: #1440 · `apps/server/src/agentPolicy.misblocks.test.ts`. 읽기 판정에서 바뀐 것은 카드의 문구뿐이다.
+- [x] C3. 임시 폴더 안의 `workbench/`에 쓰는 명령(`cp` · `mkdir` · `>`)은 「workbench/ 쓰기」로 막히지 않는다.
+  - 근거: #1440 · #1739 · `packages/core/src/chat-bypass.test.ts` · `apps/server/src/agentPolicy.misblocks.test.ts`
+- [x] C4. 다음은 전처럼 막힌다: 저장소의 `workbench/`, 상대 경로 `workbench/`, `..`나 모르는 변수가 든 경로, 임시 폴더에서 저장소를 가리키는 링크, 같은 줄에서 그런 링크를 만드는 명령.
+  - 근거: #1440 · #1739 · `packages/core/src/chat-bypass.test.ts` · `apps/server/src/agentPolicy.misblocks.test.ts`
+- [x] C5. 판정이 바뀐 명령을 main과 견준 표가 PR 1에 있다. 표의 바뀐 줄은 모두 C3에 든다.
+  - 근거: #1440 (명령 5,351개와 읽기 90개를 대화 다섯 가지로 견준 표. 바뀐 55개는 모두 임시 폴더의 `workbench/` 쓰기다) · #1739 (10,040줄)
 - C6. PR 2: 새 프로젝트의 격리된 셸에서 `lake update`가 끝난다. 저장소에는 꾸러미 파일이 남지 않는다.
-- C7. 다른 모델의 독립 검토가 PR마다 있다. `pnpm type-check`와 `pnpm test`가 통과한다.
+  - 남음: #1500의 첫 판을 같은 격리 설정의 Claude Code로만 확인했다. 합친 판을 앱의 대화에서 본 기록이 없다.
+- [x] C7. 다른 모델의 독립 검토가 PR마다 있다. `pnpm type-check`와 `pnpm test`가 통과한다.
+  - 근거: #1440 · #1500 · #1739 (PR마다 Fable의 독립 검토가 있고 「높음」이 없다. CI의 `check`가 통과했다)
 
 **하지 않을 것.**
 
