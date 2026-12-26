@@ -1038,6 +1038,7 @@ try {
     // 세 번 누르기는 다음 수식 · 인용까지 골라 원문 자리를 찾지 못하는 문단이 있다: 한 줄을 끌어 고른다
     // 앞 그림에서 골라 둔 글 위를 다시 끌면 고르기가 아니라 글 옮기기가 되므로 먼저 비운다
     if (name.startsWith('note-select')) await page.locator('.note-ask p', { hasText: '차수의 합은' }).filter({ visible: true }).first().boundingBox({ timeout: 10_000 }).then(async (b) => {
+      if (!b) throw new Error('hidden')
       await page.keyboard.press('Escape')
       await page.evaluate(() => getSelection()?.removeAllRanges())
       await page.mouse.move(b.x + 2, b.y + b.height / 2)
