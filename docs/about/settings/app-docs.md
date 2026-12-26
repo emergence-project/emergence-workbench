@@ -121,6 +121,7 @@ code:
   - 이미 바뀐 칸이 있거나 저장한 글에 다른 사람의 고침이 섞이면, 저장은 들어가지만 승인이 아닙니다. 「진행 승인」을 따로 누릅니다.
   - 대화에서 말로 한 승인은 2026-12-25부터 그 승인 줄이 main에 들어온 글과 견줍니다. 그 앞의 승인은 견주지 않습니다.
   - 맡은 대화에는 승인이 main에 들어간 뒤에 알립니다. 대화에서 말로 한 승인도 그 승인 줄이 main에 들어오면, 그 명세를 맡아 기다리던 대화에 한 번 알립니다.
+  - 사용자가 「승인」을 누른 것은 앱이 연 PR에 칸의 해시와 함께 기록합니다. 대화의 초안에 한 승인은 그 대화의 PR이 합쳐진 뒤, 누른 때와 칸이 같으면 앱이 PR을 따로 열어 기록합니다. [카드 없이 합치기](#/about/agents/central-rules)는 이 기록만 봅니다.
   - 「승인 취소」는 정보의 속성에 있습니다. 취소한 명세의 PR은 앱이 합치지 않습니다.
   - 앱 밖 에이전트가 낸 초안은 단추로 승인하지 않고 그 에이전트에게 말합니다.
 - **완료의 확인**은 명세의 맨 위 「확인할 것」에서 합니다. 「사용자 확인」을 붙인 조건이 여기와 내 차례에 함께 나옵니다.
@@ -294,6 +295,7 @@ code:
   - When a section had already changed, or someone else's change is mixed into the saved text, the save goes in but is not an approval. The user presses Approve to build separately.
   - From 2026-12-25 an approval given in a conversation is compared with the text at the main commit that brought in the approval line. Earlier approvals are not compared.
   - The conversation in charge is told after the approval is on main. An approval given in a conversation is also told once to the conversation that holds the spec and waits, when its approval line reaches main.
+  - A press of Approve is recorded, with a hash of the sections, in the pull request the app opens. For an approval of a draft in a conversation, the app opens a pull request for the record after that conversation's pull request is merged, if the sections are the same as at the press. [Merging without a card](#/about/agents/central-rules) reads only this record.
   - Cancel approval is in the properties of the info panel. The app does not merge pull requests of a cancelled spec.
   - A draft from an agent outside the app is not approved by button. The user tells that agent.
 - **Checking completion** is done under To check at the top of a spec. Conditions marked 「사용자 확인」 (user check) appear there and in the user's turn.

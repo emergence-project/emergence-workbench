@@ -32,6 +32,7 @@ import { relayPrompt } from './agentRelay.js'
 import { openCards, keptPlan, expirePermissionCards, heavyRestored, type AskItem } from './agentChatCards.js'
 import { askedRow, chatId, DRAFT_MS, IDLE_MS, LIVE, MAX_ITEMS, MAX_TEXT, now, RESTART_RESUMES, SAVE_RETRY_MS, TASKS_MS, type AgentChatsDeps, type Answer, type Session, type Stored } from './agentChatsStored.js'
 import { readJsonKeepingCorrupt, writeAtomic } from './fsutil.js'
+import type { Cleared, MergeRisk } from './highRisk.js'
 export { openCards, keptPlan }
 export * from './agentChatsStored.js'
 export { lastTouched }
@@ -138,6 +139,9 @@ export abstract class AgentChatsBase {
   /** 마지막으로 받은 Claude 모델 목록 (새 대화의 종류 노력을 그 모델에 맞출 때, agentStartTrust.ts fitKindEffort) */
   protected claudeModels?: ModelChoice[]
   protected effortsFor = (model: string) => (this.claudeModels ? this.claudeModels.find((x) => x.value === model)?.efforts ?? (this.claudeModels.some((x) => x.value === model) ? [] : undefined) : undefined)
+
+  /** 고위험 PR을 카드 없이 합쳐도 되나. 검토를 하는 쪽(agentCentralReview.ts)이 답한다. 모르면 undefined: 묻는다 */
+  protected specMerge(_c: Stored, _risk: MergeRisk): Promise<Cleared | undefined> { return Promise.resolve(undefined) }
 
   /** 그 대화의 실행기 */
   protected runnerFor(c: Stored): AgentRunner { return this.otherRunner(c.agent) ?? this.deps.runner }

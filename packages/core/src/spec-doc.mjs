@@ -203,8 +203,8 @@ export const isHeld = (key) => !!heldOf(key)
 /** 글에서 없어진 조건(sum = 기록의 해시)을 사용자가 없애도 된다고 누른 기록의 해시: 그 조건을 다시 적으면 맞지 않는다 */
 export const goneSum = (sum) => sumOf(`없어짐\n${sum}`)
 const RECORDS = [['사용자가 확인한 조건', '거둔 확인'], ['맞음으로 확인된 조건', '거둔 맞음'], ['확인 못 함으로 남은 조건', '거둔 확인 못 함']] // 적은 것 · 거둔 것
-/** 앱만 적는 줄: 위의 기록과 사용자가 저장한 칸(서버 approvedText.mjs savedLine) · 사용자가 바꾼 판단(spec-progress.mjs judgedLines) */
-export const isRecord = (line) => [...RECORDS.flat(), '사용자가 저장한 칸', '사용자가 바꾼 판단'].some((x) => line.trim().startsWith(`${x}: \``))
+/** 앱만 적는 줄: 위의 기록과 사용자가 저장한 칸 · 승인한 칸(서버 approvedText.mjs savedLine · approvedLine) · 사용자가 바꾼 판단(spec-progress.mjs judgedLines) */
+export const isRecord = (line) => [...RECORDS.flat(), '사용자가 저장한 칸', '사용자가 승인한 칸', '사용자가 바꾼 판단'].some((x) => line.trim().startsWith(`${x}: \``))
 export const PRESSED_GREP = ['--fixed-strings', ...RECORDS.flat().map((x) => `--grep=${x}: \``)] // git log에서 그 기록이 있는 커밋을 찾는 말
 const plainPath = (file) => file.replace('/archive/', '/')
 /**

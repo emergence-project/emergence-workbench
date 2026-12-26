@@ -10,7 +10,7 @@ import type { SpecClaims } from '@rw/core/contract/appSpecs'
 import { z } from 'zod'
 import { writePlace } from './agentPlaces.js'
 import type { DocNow } from './appDocs.js'
-import { DOC_PR, savedLine, sha256 } from './appDocsApproval.js'
+import { approvedLine, DOC_PR, savedLine, sha256 } from './approvedText.mjs'
 import type { AppWork } from './appWorktree.js'
 import { gitBuffer, git, GIT_TIMEOUT } from './git.js'
 import type { Gh } from './appWorktreeTidy.js'
@@ -35,6 +35,8 @@ export const Job = z.object({
   landed: z.boolean().default(false),
   /** 다섯 칸이 승인한 글에서 사용자의 저장만큼만 달라진 글들: PR에 그 칸의 해시를 적는다 (appDocsApproval.ts savedLine). 다른 것이 섞이면 뺀다 */
   saved: z.array(z.string()).default([]),
+  /** 사용자가 「승인」을 누른 글들과 그때 다섯 칸의 해시(누른 뒤 사용자가 고쳐 저장했으면 그 글의 것): PR에 적는다 (appDocsApproval.ts approvedLine). 남의 고침이 섞이면 해시가 맞지 않아 세지 않는다 */
+  approved: z.record(z.string(), z.string()).default({}),
   /** 사용자가 화면에서 누른 「확인함」(조건의 글의 해시와 날짜)과 거둔 것(null): PR에 적어야 확인으로 센다 (core pressedLine) */
   pressed: z.record(z.string(), z.object({ sum: z.string(), date: z.string() }).nullable()).default({}),
   /** 사용자가 화면에서 글을 저장해 다르게 정한 판단(그 글의 판단 번호 → 말의 해시와 날짜)과 거둔 것(null). 그 저장에서만 적는다: 글에서 짐작하면 에이전트가 낸 글의 줄도 사용자의 말이 된다 (core judgedLines) */
@@ -47,7 +49,7 @@ export const Job = z.object({
   since: z.string().default(''), looked: z.string().default(''), stopped: z.boolean().default(false),
 })
 export type Job = z.infer<typeof Job>
-export const Store = z.object({ jobs: z.array(Job), /** 할 일 · 답을 맡은 대화: 할 일 id나 글의 경로 → 대화 id */ takes: z.record(z.string(), z.string()), /** 명세 → main에서 마지막으로 본 승인 줄. 대화에서 말로 한 승인을 한 번만 알리는 데 쓴다 (appDocsWrite.ts spoken). 없으면 아직 본 적이 없다 */ approved: z.record(z.string(), z.string()).optional() })
+export const Store = z.object({ jobs: z.array(Job), /** 할 일 · 답을 맡은 대화: 할 일 id나 글의 경로 → 대화 id */ takes: z.record(z.string(), z.string()), /** 명세 → main에서 마지막으로 본 승인 줄. 대화에서 말로 한 승인을 한 번만 알리는 데 쓴다 (appDocsWrite.ts spoken). 없으면 아직 본 적이 없다 */ approved: z.record(z.string(), z.string()).optional(), /** 대화의 초안에 한 승인: 글 → 누른 때 다섯 칸의 해시. 그 글이 main에 들어오면 앱이 기록을 적고 지운다 (appDocsWrite.ts recordTold) */ told: z.record(z.string(), z.string()).optional() })
 export type Did = Job['did'][number]
 /** 앱 문서가 보는 대화의 칸 */
 export type DocChat = Pick<Chat, 'id' | 'state' | 'items' | 'merged'>
@@ -62,7 +64,7 @@ export interface DocChats {
 export const jobTitle = (cur: DocNow): string => (cur.doc ? (typeof cur.doc.title === 'string' ? cur.doc.title : cur.doc.title.ko) : cur.path)
 /** 새로 한 일 하나. cur = 이름을 가져올 글 */
 export const newJob = (at: Pick<Job, 'id' | 'dir' | 'branch' | 'at'>, p: string, cur: DocNow | null, o: { locked: boolean; chat: string | null }): Job => ({
-  ...at, path: p, from: cur?.source?.id ?? null, title: cur ? jobTitle(cur) : p, locked: o.locked, files: {}, state: 'queued', did: [], lines: [], permits: [], notes: [], pushed: null, pr: null, error: null, chat: o.chat, landed: false, saved: [], pressed: {}, judged: {}, opened: null, lock: null, since: '', looked: '', stopped: false,
+  ...at, path: p, from: cur?.source?.id ?? null, title: cur ? jobTitle(cur) : p, locked: o.locked, files: {}, state: 'queued', did: [], lines: [], permits: [], notes: [], pushed: null, pr: null, error: null, chat: o.chat, landed: false, saved: [], approved: {}, pressed: {}, judged: {}, opened: null, lock: null, since: '', looked: '', stopped: false,
 })
 
 /** 앱이 견준 결과나 확인한 결과를 적는 일: 사용자가 한 것이 아니라 잃을 말이 없다 */
@@ -382,10 +384,11 @@ export const handText = (j: Job, n: number) => (j.state === 'briefing'
 /** PR 설명의 한 줄에 넣을 사용자의 말: 주석이나 사람을 부르는 말이 되지 않게 */
 export const quoted = (s: string) => oneLineWords(s).replace(/[<>`]/g, '').replace(/@/g, '(at)').slice(0, 1000)
 
-/** 합친 커밋에 남아야 세는 기록의 줄: 누른 확인과 거둔 확인, 저장한 칸의 해시, 다르게 정한 판단. 사용자가 누르거나 저장한 때 일에 적어 둔 것만 낸다 */
+/** 합친 커밋에 남아야 세는 기록의 줄: 누른 확인과 거둔 확인, 저장한 칸과 승인한 칸의 해시, 다르게 정한 판단. 사용자가 누르거나 저장한 때 일에 적어 둔 것만 낸다 */
 export const recordsOf = (j: Job): string[] => [
   ...Object.entries(j.pressed).map(([id, p]) => pressedLine(j.path, id, p)),
   ...j.saved.flatMap((p) => { const f = j.files[p]; return f ? [savedLine(p, f.after)] : [] }),
+  ...Object.entries(j.approved).map(([p, sum]) => approvedLine(p, sum)),
   ...judgedLines(j.path, j.judged),
 ]
 /** 사용자의 저장(undone = 되돌리기)에서 적을 기록. 없으면 false. 기록이 없던 말을 사용자의 말로 만들지 않는다 (core judgedIn) */
@@ -431,7 +434,7 @@ export const titleOf = (j: Job): string => {
 export function guardDocs(work: AppWork, held: (branch: string) => Promise<string | null>, keep: (branch: string) => Keep | undefined): AppWork {
   return { ...work, async submit(dir, branch, o) {
     const own = keep(branch), bad = !own && o.title.trimStart().startsWith(DOC_PR) ? o.title.trim() : `${o.title}\n${o.body}`.split(/\r?\n/).map((l) => l.trim()).find((l) => isRecord(l) && !own?.records.includes(l))
-    if (bad) throw new WorkbenchError(400, t(`앱만 적는 제목이나 기록이 있어 올리지 않았습니다: ${bad.slice(0, 200)}\n「앱 문서: 「」로 시작하는 제목과 「사용자가 확인한 조건」 · 「거둔 확인」 · 「맞음으로 확인된 조건」 · 「거둔 맞음」 · 「확인 못 함으로 남은 조건」 · 「거둔 확인 못 함」 · 「사용자가 저장한 칸」 · 「사용자가 바꾼 판단」 줄은 사용자가 앱에서 누른 것과 앱이 연 확인의 결과를 적는 자리입니다. 제목과 설명에서 빼고 다시 app_submit 하세요`, `Nothing was pushed, because the title or body has words only the app writes: ${bad.slice(0, 200)}\nA title that starts with "앱 문서: 「" and lines that start with "사용자가 확인한 조건", "거둔 확인", "맞음으로 확인된 조건", "거둔 맞음", "확인 못 함으로 남은 조건", "거둔 확인 못 함", "사용자가 저장한 칸" or "사용자가 바꾼 판단" record what the user pressed in the app and the results of the checks the app opened. Remove them and call app_submit again`))
+    if (bad) throw new WorkbenchError(400, t(`앱만 적는 제목이나 기록이 있어 올리지 않았습니다: ${bad.slice(0, 200)}\n「앱 문서: 「」로 시작하는 제목과 「사용자가 확인한 조건」 · 「거둔 확인」 · 「맞음으로 확인된 조건」 · 「거둔 맞음」 · 「확인 못 함으로 남은 조건」 · 「거둔 확인 못 함」 · 「사용자가 저장한 칸」 · 「사용자가 승인한 칸」 · 「사용자가 바꾼 판단」 줄은 사용자가 앱에서 누른 것과 앱이 연 확인의 결과를 적는 자리입니다. 제목과 설명에서 빼고 다시 app_submit 하세요`, `Nothing was pushed, because the title or body has words only the app writes: ${bad.slice(0, 200)}\nA title that starts with "앱 문서: 「" and lines that start with "사용자가 확인한 조건", "거둔 확인", "맞음으로 확인된 조건", "거둔 맞음", "확인 못 함으로 남은 조건", "거둔 확인 못 함", "사용자가 저장한 칸", "사용자가 승인한 칸" or "사용자가 바꾼 판단" record what the user pressed in the app and the results of the checks the app opened. Remove them and call app_submit again`))
     return work.submit(dir, branch, o)
   }, async merge(dir, branch, o) {
     const p = await held(branch)
