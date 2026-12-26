@@ -207,7 +207,7 @@ export class AgentChats extends AgentChatsResume {
     const resolve = this.asks.get(ask)
     if (it && !it.answer && !resolve && it.restored) return this.answerRestored(c, it, a, { ...more, typed })
     if (!it || it.answer || !resolve) throw new WorkbenchError(409, t('이미 답했거나 없는 허락 요청입니다', 'This request was already answered or does not exist'))
-    if (more.mode === 'plan') throw new WorkbenchError(400, t('계획을 승인하면 묻기 · 편집 자동 가운데 하나로 이어 갑니다', 'After approving a plan, continue with Ask or Auto edit'))
+    if (more.mode === 'plan') throw new WorkbenchError(400, t('계획을 승인하면 자동 · 편집 자동 · 묻기 가운데 하나로 이어 갑니다', 'After approving a plan, continue with Auto, Auto edit or Ask'))
     it.answer = a
     if (typed) it.typed = typed
     if (a === 'deny' && more.note) it.note = clip(more.note, 2000)
@@ -227,7 +227,7 @@ export class AgentChats extends AgentChatsResume {
    * 허락이면 글자까지 같은 호출 하나만 다음 차례에서 묻지 않고 통과시킨다(preAllowed). 다른 호출이면 새 카드로 다시 묻는다
    */
   private answerRestored(c: Stored, it: Extract<ChatItem, { kind: 'ask' }>, a: AskAnswer, more: AnswerMore): Chat {
-    if (more.mode === 'plan') throw new WorkbenchError(400, t('계획을 승인하면 묻기 · 편집 자동 가운데 하나로 이어 갑니다', 'After approving a plan, continue with Ask or Auto edit'))
+    if (more.mode === 'plan') throw new WorkbenchError(400, t('계획을 승인하면 자동 · 편집 자동 · 묻기 가운데 하나로 이어 갑니다', 'After approving a plan, continue with Auto, Auto edit or Ask'))
     if (LIVE.has(c.state)) throw new WorkbenchError(409, t('대화가 이미 다시 일하고 있습니다. 새 카드에 답해 주세요', 'The conversation is working again. Answer the new card'))
     const meta = c.askMeta?.[it.id]
     // 이어 가지 못하면(send가 던지면) 카드와 설정을 답하기 전으로 되돌린다

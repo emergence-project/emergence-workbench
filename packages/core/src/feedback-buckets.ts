@@ -65,7 +65,7 @@ const answeredBack = (e: Pick<FeedbackItem, 'status' | 'review'>) =>
   !!e.review && !!e.status && (e.status.rework === e.review.at || (!!e.status.handled_at && e.status.handled_at > e.review.at))
 /** 다시 처리해서 사용자가 새 답을 승인·반려할 차례: 최신이 반려(진행)이고 에이전트가 그것을 다시 처리했다 (answeredBack) */
 export const reworked = (e: Pick<FeedbackItem, 'status' | 'review'>) =>
-  !!e.review && sendsBack(e.review.verdict) && answeredBack(e)
+  !!e.review && (sendsBack(e.review.verdict) || !!e.review.approved) && answeredBack(e)
 
 /**
  * 반려한 처리는 에이전트가 다시 처리할 때(answeredBack)까지 대기로 본다.
@@ -84,10 +84,10 @@ export const asksUser = (e: Pick<FeedbackItem, 'status'>) => {
   const st = e.status
   return !!st && (st.state === '확인 필요' || st.state === '동의' || ((st.state === '보류' || st.state === '답변') && !!st.ask))
 }
-/** 사용자가 승인 · 중단했거나 에이전트가 승인으로 기록한 항목은 끝난 것으로 본다(승인). */
+/** 일부 반영에서 통과한 조건만 승인한 것(review.approved, 12/26)은 항목을 닫지 않는다: 남은 조건이 있는 일부 반영 그대로다. 사용자가 승인 · 중단했거나 에이전트가 승인으로 기록한 항목은 끝난 것으로 본다(승인). */
 export const stateOf = (item: FeedbackItem): FeedbackState | '대기' => {
   const e = view(item)
-  return reopened(e) ? '대기' : (e.review?.verdict === '승인' || e.review?.verdict === '중단') && e.status ? '승인' : e.status?.state ?? '대기'
+  return reopened(e) ? '대기' : ((e.review?.verdict === '승인' && !e.review.approved) || e.review?.verdict === '중단') && e.status ? '승인' : e.status?.state ?? '대기'
 }
 
 const CONFIRM_DAYS = 7
@@ -126,6 +126,18 @@ export function partlyDone(e: Pick<FeedbackItem, 'status'>): { met: number; tota
   const met = done.filter((d) => doneLineMark(d) !== 'none').length
   return met < done.length ? { met, total: done.length } : undefined
 }
+/**
+ * 일부 반영에서 사용자가 승인한 완료 조건인가 (12/26). 항목 전체를 승인했으면 모든 조건이 그렇다.
+ * 진행으로 남은 것을 시킨 뒤에도 승인한 조건은 그대로 보인다. 재처리(반려)를 보내면 그 전의 승인은 세지 않는다
+ */
+export function lineApproved(e: Pick<FeedbackItem, 'review'>, text: string): boolean {
+  if (e.review?.verdict === '승인' && !e.review.approved) return true
+  const all = e.review ? [...(e.review.history ?? []), e.review] : []
+  return all.slice(all.map((v) => v.verdict).lastIndexOf('반려') + 1).some((v) => v.approved?.includes(text))
+}
+/** 일부 반영에서 지금 승인할 수 있는 조건: 통과했고 아직 승인하지 않은 줄. 일부 반영이 아니면 빈 목록 */
+export const approvableLines = (e: Pick<FeedbackItem, 'status' | 'review'>): string[] =>
+  partlyDone(e) ? e.status!.done_when!.filter((d) => doneLineMark(d) !== 'none' && !lineApproved(e, d.text)).map((d) => d.text) : []
 /**
  * 답할 것: 에이전트가 결정을 물은 항목 (확인 필요 · 동의 · 물음이 붙은 보류 · 답변)과 일부만 된 반영 (남은 조건을 이어서 할지, partlyDone).
  * 일부만 된 반영은 날짜가 지나도 완료가 되지 않는다. 사용자가 이미 승인한 것은 끝난 것 그대로다

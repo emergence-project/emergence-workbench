@@ -11,6 +11,7 @@ import { foldBy, isMergeNotice } from './talkFold'
 import type { ChatLine } from './FeedbackChat'
 import { plural, t } from './i18n'
 import { editChanges, type EditChange } from './feedbackSpec'
+import { approvePartName } from './feedbackRowState'
 import { feedbackLabel as label, REPLY } from './feedbackTags'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
@@ -72,7 +73,7 @@ function bubblesOf(e: FeedbackItem, steps: ThreadStep[], lines: ChatLine[], user
         out.push({ time: last, at, me: true, ui: '보고서를 고친 글', name, tag: t('수정', 'Revise'), text: t('보고서를 고침', 'Edited the report'), changes: editChanges(e, c).map(changeOf), step: { s, i } })
         return
       }
-      out.push({ time: last, at, me: true, ui: '사용자 글', name, tag: s.kind === '진행' && at && at === confirm?.at ? confirmName() : sayName(s.kind), text: s.note && <MemoText text={s.note} />, changes: [], step: { s, i } })
+      out.push({ time: last, at, me: true, ui: '사용자 글', name, tag: s.kind === '진행' && at && at === confirm?.at ? confirmName() : 'approved' in s && s.approved ? approvePartName(s.approved.length) : sayName(s.kind), text: s.note && <MemoText text={s.note} />, changes: [], step: { s, i } })
       return
     }
     const handling = s.kind === '처리' || s.kind === '다시 처리'
