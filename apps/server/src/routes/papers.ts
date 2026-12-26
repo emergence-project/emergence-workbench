@@ -82,7 +82,7 @@ export function registerPapers(app: FastifyInstance, ctx: RouteContext): void {
   /** PDF 본문 글 (명세 87 PR 2, MCP read_paper_text): 쪽 머리와 함께 6만 자까지. ?find=구절이면 글 대신 그 구절이 있는 쪽 (명세 144). 열었다고 적지 않는다 */
   app.get<{ Params: { key: string }; Querystring: { from?: string; to?: string; find?: string } }>('/api/papers/:key/text', replies(C.PaperText), async (req): Promise<C.PaperText> => {
     const n = (v?: string) => (v && /^\d+$/.test(v) ? Number(v) : undefined)
-    return paperText(registry, req.params.key, n(req.query.from), n(req.query.to), req.query.find)
+    return paperText(registry, req.params.key, n(req.query.from), n(req.query.to), req.query.find === undefined ? undefined : String(req.query.find))
   })
   /** 설정 › 라이브러리 관리 › 논문. 첫 화면과 같은 cloudOf 분류를 쓴다. */
   const folders = (): C.PaperFolders => {

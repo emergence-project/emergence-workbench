@@ -83,6 +83,22 @@ describe('paper text', () => {
       expect(find(['f(x)=a.c [1]'], 'f(x)=a.c [1]').total).toBe(1)
     })
 
+    it('나뉜 낱말 · 이은 낱말 · 수의 가운데에서 시작하거나 끝나는 구절은 찾은 것으로 하지 않는다', () => {
+      for (const [page, q] of [
+        ['This is an un-\nstable phase.', 'stable phase'], ['a non-linear response', 'linear response'], ['the magnet-\nization here', 'the magnet'],
+        ['the spin-1/2 chain', 'spin-1'], ['with S = 1/2 moments', 'S = 1'], ['gap is −0.53 meV', '0.53 meV'], ['errors below 10−9.', 'errors below 10'],
+      ] as const) expect([q, find([page], q).total]).toEqual([q, 0])
+      expect(find(['This is un-', 'stable phase.'], 'stable phase').total).toBe(0)
+      // 낱말째로 옮기면 찾는다
+      expect(find(['an un-\nstable phase, spin-1/2 chain'], 'unstable phase, spin-1/2 chain').total).toBe(1)
+      expect(find(['a non-Abelian phase'], 'non-\nAbelian phase').total).toBe(1)
+    })
+
+    it('긴 한국어 구절도 찾는다', () => {
+      const long = '바닥상태의 얽힘 엔트로피는 경계의 길이에 비례한다 '.repeat(40).slice(0, 995).trim()
+      expect(find([`앞 글. ${long.replace(/얽힘/g, '얽\n힘')} 뒤 글`], long).total).toBe(1)
+    })
+
     it('쪽을 넘는 구절은 두 쪽을 함께 알리고, 많으면 앞의 다섯만 준다', () => {
       expect(find(['the ground', 'state is unique'], 'ground state').hits).toEqual([{ page: 1, endPage: 2, before: 'the ', match: 'ground state', after: ' is unique' }])
       const many = find(['spin '.repeat(9)], 'spin')
@@ -92,6 +108,7 @@ describe('paper text', () => {
 
     it('글을 뽑지 못한 쪽을 「찾지 못함」과 가른다', () => {
       expect(find(['a', ' ', 'b'], 'zzz').noText).toEqual([2])
+      expect(find(['the ground', '', 'state is unique'], 'ground state').total).toBe(0)
       expect(() => find(['', ''], 'a')).toThrow(/No text|글을 뽑지/)
       expect(() => find(['a', ''], 'a', 2, 2)).toThrow(/No text|글을 뽑지/)
       expect(() => find(['a'], '  ')).toThrow(/empty|비어/)
