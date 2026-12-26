@@ -178,14 +178,16 @@ function AnswerModel({ it }: { it: MemberAnswer }) {
   return <span className="muted" data-ui="답한 모델" title={it.used ? t(`${text} (${roomName(it.by)} 실행 프로그램이 알린 모델)`, `${text} (as reported by the ${roomName(it.by)} program)`) : text}>{text}</span>
 }
 
+/** 답을 부를 때의 권한 (12/26): 지금 권한이 아니라 답에 남은 것으로 읽는다. 참가자의 권한은 요약 · 답변과 제안 둘뿐이고, 요약으로 부른 답에만 fold가 남는다.
+ * 수정을 다른 에이전트에게 넘기게 되면 답에 권한을 따로 남겨야 한다 */
+export const answerPerm = (it: Pick<MemberAnswer, 'fold'>): RoomPerm => it.fold ? 'read' : 'talk'
+
 /** 방 사람의 답 (사용자가 @로 불렀거나 방장이 물었을 때). 읽기만 사람은 접힌 요약 */
-export function MemberItem({ it }: { it: Extract<ChatItem, { kind: 'member' }> }) {
-  const room = useRoom()
-  const perm = room?.members.find((m) => m.agent === it.by)?.perm
+export function MemberItem({ it }: { it: MemberAnswer }) {
   const body = it.text ? <MemoText text={it.text} /> : it.error ? <span className="error-text">! {it.error}</span> : <span className="muted">{t('답하는 중…', 'Answering…')}</span>
   return (
     <li className="room-member" data-ui="방 사람 답" title={new Date(it.at).toLocaleString()}>
-      <div className="room-member-h"><Who agent={it.by} perm={perm} />{(it.text || it.used) && <AnswerModel it={it} />}{it.from === 'host' && <span className="muted">{t('방장이 물음', 'Asked by the host')}{it.q ? ` · ${it.q.split('\n')[0]}` : ''}</span>}
+      <div className="room-member-h"><Who agent={it.by} perm={answerPerm(it)} />{(it.text || it.used) && <AnswerModel it={it} />}{it.from === 'host' && <span className="muted">{t('방장이 물음', 'Asked by the host')}{it.q ? ` · ${it.q.split('\n')[0]}` : ''}</span>}
         {it.prev && it.verdict && <span className="verdict-stance" data-ui="입장 바꿈">{t(`입장 바꿈 · 앞 차례 ${V_NAME[it.prev]} → ${V_NAME[it.verdict]}`, `Changed stance · ${V_NAME[it.prev]} → ${V_NAME[it.verdict]}`)}</span>}
         {it.verdict && <span className="verdict-chip" data-ui="판정">{t('판정', 'Verdict')} · {V_NAME[it.verdict]}</span>}</div>
       {it.fold && it.text ? <details><summary className="muted">{t('요약 펼치기', 'Show summary')}</summary>{body}</details> : body}
