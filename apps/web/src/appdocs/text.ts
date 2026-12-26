@@ -1,4 +1,4 @@
-import { ideaApproved, isReport, REPORT_PARTS, specFrontMatter, specSection, unfenced } from '@rw/core'
+import { docHunks, ideaApproved, isReport, REPORT_PARTS, specFrontMatter, specSection, unfenced } from '@rw/core'
 
 /** 앱 문서의 글 한 장을 화면에 맞게 나눈다 (명세 133). 파일의 글은 바꾸지 않고, 보이는 자리만 정한다 */
 
@@ -53,25 +53,14 @@ const isPart = (name: string): name is ReportName => (REPORT_PARTS as readonly s
  * 새 양식은 `## 1. 목표`로 시작하고 `##`에서만 나눈다. 옛 명세는 굵은 글씨의 이름(`**목표.**`)에서도 나눈다
  */
 export function specReport(body: string): SpecReport {
-  const seen = unfenced(body), fresh = isReport(seen)
-  const blocks: { name: string | null; heading: boolean; lines: string[] }[] = [{ name: null, heading: false, lines: [] }]
-  const known = (name: string) => isPart(base(name)) || base(name) in OLD_NAMES || base(name) === OWN || base(name) === AGENTS
-  body.split(/\r?\n/).forEach((raw, i) => {
-    const l = seen[i]!, cur = blocks.at(-1)!
-    const h = /^(#{2,6})[ \t]+(?:\d+\.[ \t]*)?(.+?)\.?[ \t]*#*$/.exec(l), b = fresh ? null : /^\*\*([^*]+?)(?:\.\*\*|\*\*(?=[ \t]*$))[ \t]*(.*)$/.exec(l)
-    if (h && (h[1] === '##' || (!fresh && (!cur.heading || known(h[2]!))))) blocks.push({ name: h[2]!, heading: true, lines: [] })
-    // 이름 모를 굵은 글씨가 ## 칸 안에 있으면 그 칸의 글이다
-    else if (b && (!cur.heading || known(b[1]!))) blocks.push({ name: b[1]!, heading: false, lines: b[2] ? [b[2]] : [] })
-    else cur.lines.push(raw)
-  })
-  const got = new Map<ReportName, string[]>(), extra: string[] = []
+  const { fresh, blocks } = specBlocks(body), got = new Map<ReportName, string[]>(), extra: string[] = []
   const add = (name: ReportName, text: string) => { if (text.trim()) got.set(name, [...(got.get(name) ?? []), text.trim()]) }
   for (const { name, lines } of blocks) {
     const text = lines.join('\n').trim(), key = name === null ? null : base(name)
     if (key === null || key === AGENTS) add('참고', text)
-    else if (key === OWN && !fresh) for (const [part, words] of briefParts(lines)) add(part, words)
+    else if (key === OWN && !fresh) for (const x of briefParts(lines)) add(x.name, briefText(x.lines))
     else {
-      const to = fresh ? undefined : OLD_NAMES[key], part = to ?? (isPart(key) ? key : null), more = name!.slice(key.length).trim()
+      const part = partOf(key, fresh), more = name!.slice(key.length).trim()
       if (part) { add(part, more ? `${more}\n\n${text}` : text); continue }
       extra.push(name!)
       add('참고', `### ${name}\n\n${mapLines(text, (l) => (/^#{3,5}[ \t]/.test(l) ? `#${l}` : l))}`)
@@ -81,18 +70,101 @@ export function specReport(body: string): SpecReport {
   if (!got.has('변경') && got.has('작업 계획')) { got.set('변경', got.get('작업 계획')!); got.delete('작업 계획') }
   return { parts: REPORT_PARTS.map((name, i) => ({ n: i + 1, name, text: got.get(name)?.join('\n\n') ?? null })), extra }
 }
+const partOf = (key: string, fresh: boolean): ReportName | null => (fresh ? undefined : OLD_NAMES[key]) ?? (isPart(key) ? key : null)
+/** 이름마다 나눈 덩어리. at = 이름이 적힌 줄(첫 덩어리는 -1), inline = 그 줄에 글도 이어 적혀 있어 lines의 첫 줄이 그 줄의 나머지다 */
+interface Block { name: string | null; heading: boolean; at: number; inline: boolean; lines: string[] }
+function specBlocks(body: string): { fresh: boolean; blocks: Block[] } {
+  const seen = unfenced(body), fresh = isReport(seen)
+  const blocks: Block[] = [{ name: null, heading: false, at: -1, inline: false, lines: [] }]
+  const known = (name: string) => isPart(base(name)) || base(name) in OLD_NAMES || base(name) === OWN || base(name) === AGENTS
+  body.split(/\r?\n/).forEach((raw, i) => {
+    const l = seen[i]!, cur = blocks.at(-1)!
+    const h = /^(#{2,6})[ \t]+(?:\d+\.[ \t]*)?(.+?)\.?[ \t]*#*$/.exec(l), b = fresh ? null : /^\*\*([^*]+?)(?:\.\*\*|\*\*(?=[ \t]*$))[ \t]*(.*)$/.exec(l)
+    if (h && (h[1] === '##' || (!fresh && (!cur.heading || known(h[2]!))))) blocks.push({ name: h[2]!, heading: true, at: i, inline: false, lines: [] })
+    // 이름 모를 굵은 글씨가 ## 칸 안에 있으면 그 칸의 글이다
+    else if (b && (!cur.heading || known(b[1]!))) blocks.push({ name: b[1]!, heading: false, at: i, inline: !!b[2], lines: b[2] ? [b[2]] : [] })
+    else cur.lines.push(raw)
+  })
+  return { fresh, blocks }
+}
 /** 칸 이름 뒤의 괄호(「완료 조건 (12/24)」)를 뺀 이름 */
 function base(name: string): string { return name.replace(/[ \t]*\([^)]*\)$/, '').trim() }
 /** 「내가 읽을 것」의 네 칸. 이름 없는 줄은 앞 칸의 글이다 */
-function briefParts(lines: string[]): [ReportName, string][] {
-  const out: [ReportName, string[]][] = [['변경', []]]
-  for (const l of lines) {
+function briefParts(lines: string[]): { name: ReportName; at: number; lines: string[] }[] {
+  const out: { name: ReportName; at: number; lines: string[] }[] = [{ name: '변경', at: -1, lines: [] }]
+  lines.forEach((l, at) => {
     const m = /^(?:[-*][ \t]+)?\*\*(변경|정할 것|위험|확인할 것)\.\*\*[ \t]*(.*)$/.exec(l), name = REPORT_PARTS.find((x) => x === m?.[1])
-    if (m && name) out.push([name, [m[2]!]])
-    else out.at(-1)![1].push(l)
+    if (m && name) out.push({ name, at, lines: [m[2]!] })
+    else out.at(-1)!.lines.push(l)
+  })
+  return out
+}
+/** 줄머리를 떼었으니 그 아래의 들여 쓴 줄을 한 단 당긴다 */
+const outdent = (l: string) => l.replace(/^ {2}/, '')
+/** 읽는 화면의 글: 첫 줄 뒤에 빈 줄이 있어야 목록으로 보인다 */
+const briefText = ([first = '', ...rest]: string[]) => `${first}\n${rest.some((l) => l.trim()) ? '\n' : ''}${rest.map(outdent).join('\n')}`
+
+// ---------- 칸마다 고치기 ----------
+/**
+ * 칸 하나에 든 파일의 글 한 토막: 본문의 [from, to) 줄. 고친 글은 이 줄에만 들어간다 (putPiece).
+ * head = 첫 줄에서 뗀 이름(「- **변경.** 」), brief = 「내가 읽을 것」의 글이라 둘째 줄부터 두 칸 들여 쓴다, title = 「참고」에 모은 칸의 제목
+ */
+export interface SpecPiece { n: number; from: number; to: number; head: string; brief: boolean; title: string | null; text: string }
+/** 명세의 글을 칸마다의 토막으로. 읽는 화면(specReport)과 같은 덩어리에서 나누어 자리가 어긋나지 않는다 */
+export function specPieces(body: string): SpecPiece[] {
+  const raw = body.split(/\r?\n/), { fresh, blocks } = specBlocks(body), out: SpecPiece[] = []
+  const add = (name: ReportName, first: number, lines: string[], inline: boolean, brief: boolean, title: string | null) => {
+    let from = first, to = first + lines.length
+    const shown = lines.map((l, i) => (brief && i > 0 ? outdent(l) : l))
+    while (to > from + (inline ? 1 : 0) && !raw[to - 1]!.trim()) { to--; shown.pop() }
+    if (!inline) while (from < to && !raw[from]!.trim()) { from++; shown.shift() }
+    out.push({ n: REPORT_PARTS.indexOf(name) + 1, from, to, head: inline ? raw[from]!.slice(0, raw[from]!.length - lines[0]!.length) : '', brief, title, text: shown.join('\n') })
   }
-  // 줄머리를 떼었으니 그 아래의 들여 쓴 줄을 한 단 당긴다. 앞에 빈 줄이 있어야 목록으로 보인다
-  return out.map(([name, [first = '', ...rest]]) => [name, `${first}\n${rest.some((l) => l.trim()) ? '\n' : ''}${rest.map((l) => l.replace(/^ {2}/, '')).join('\n')}`])
+  for (const { name, at, inline, lines } of blocks) {
+    const first = inline ? at : at + 1, key = name === null ? null : base(name)
+    if (key === null || key === AGENTS) {
+      // 글의 제목과 숨은 말은 칸의 글이 아니다
+      let skip = 0, hidden = false
+      for (; skip < lines.length; skip++) { const l = lines[skip]!.trim(); if (hidden || l.startsWith('<!--')) hidden = !l.includes('-->'); else if (l && !(key === null && /^#[ \t]/.test(l))) break }
+      if (skip < lines.length) add('참고', first + skip, lines.slice(skip), false, false, null)
+    } else if (key === OWN && !fresh) {
+      for (const x of briefParts(lines)) if (x.at >= 0 || x.lines.some((l) => l.trim())) add(x.name, first + Math.max(x.at, 0), x.lines, x.at >= 0, x.at >= 0, null)
+    } else { const part = partOf(key, fresh); add(part ?? '참고', first, lines, inline, false, part ? null : name) }
+  }
+  if (!out.some((p) => p.n === 3 && p.text.trim())) for (const p of out) if (p.n === 7) p.n = 3
+  return out.sort((a, b) => a.n - b.n || a.from - b.from)
+}
+/** 토막의 글을 바꾼 온 본문. 다른 줄과, 토막 안에서 바뀌지 않은 줄은 그대로다 */
+export function putPiece(body: string, p: SpecPiece, text: string): string {
+  const raw = body.split(/\r?\n/), old = raw.slice(p.from, p.to), next = text.replace(/\r/g, '').split('\n'), kept = new Map<number, string>()
+  let a = 0, b = 0
+  for (const h of [...docHunks(p.text, next.join('\n')), { at: old.length, to: next.length, del: [], add: [] }]) {
+    while (a < h.at && b < h.to) kept.set(b++, old[a++]!)
+    a = h.at + h.del.length; b = h.to + h.add.length
+  }
+  const write = (l: string, i: number) => (i === 0 ? p.head + l : p.brief && l.trim() ? `  ${l}` : l)
+  // 첫 줄이던 줄이 내려가거나 다른 줄이 첫 줄이 되면 이름과 들여쓰기를 다시 붙인다
+  const lines = next.map((l, i) => (i > 0 && p.head && kept.get(i) === old[0] ? write(l, i) : i === 0 && p.head ? write(l, 0) : kept.get(i) ?? write(l, i)))
+  // 이름만 있는 칸에 처음 적을 때는 이름 줄과 다음 칸 사이를 띄운다
+  if (p.from === p.to && text.trim()) { if (raw[p.from - 1]?.trim()) lines.unshift(''); if (raw[p.from]?.trim()) lines.push('') }
+  return [...raw.slice(0, p.from), ...(p.from === p.to && !text.trim() ? [] : lines), ...raw.slice(p.to)].join('\n')
+}
+/** 적혀 있지 않은 칸을 그 글의 양식대로 제 차례에 더한 본문 */
+export function addPiece(body: string, n: number, text: string): string {
+  const name = REPORT_PARTS[n - 1]!, raw = body.split(/\r?\n/), { fresh, blocks } = specBlocks(body), said = text.replace(/\r/g, '').trim()
+  const put = (at: number, lines: string[]) => [...raw.slice(0, at), ...lines, ...raw.slice(at)].join('\n')
+  const own = blocks.find((b) => b.name !== null && base(b.name) === OWN)
+  if (!fresh && own && n >= 3 && n <= 6) {
+    const parts = briefParts(own.lines), next = parts.find((p) => p.at >= 0 && REPORT_PARTS.indexOf(p.name) + 1 > n)
+    let at = own.at + 1 + (next ? next.at : own.lines.length)
+    if (!next) while (at > own.at + 1 && !raw[at - 1]!.trim()) at--
+    return put(at, [...(at === own.at + 1 ? [''] : []), ...`- **${name}.** ${said}`.split('\n').map((l, i) => (i && l.trim() ? `  ${l}` : l))])
+  }
+  const next = blocks.find((b) => { const part = b.name === null ? null : partOf(base(b.name), fresh); return !!part && REPORT_PARTS.indexOf(part) + 1 > n })
+  let end = raw.length
+  while (end > 0 && !raw[end - 1]!.trim()) end--
+  const lines = fresh ? [`## ${n}. ${name}`, '', ...said.split('\n')] : `**${name}.** ${said}`.split('\n')
+  return next ? put(next.at, [...lines, '']) : put(end, ['', ...lines])
 }
 /** 접힌 줄에 보이는 첫 줄 */
 export const firstLine = (text: string): string => {

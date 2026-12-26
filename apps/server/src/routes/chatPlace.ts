@@ -21,8 +21,8 @@ import type { RouteContext } from './context.js'
 
 /** 서버로 넘기는 경로: 에이전트 대화 · 중앙 · 방 · 토론 · 지금 도는 일 · 대화가 만든 시안 (토론이 빠져 있어 서버의 토론을 끝내거나 설정하면 이 컴퓨터가 받아 「대화가 없음」이 됐다, 11/21) */
 export const CHAT_PREFIXES = ['/api/agent-chats', '/api/agent-central', '/api/agent-room', '/api/agent-debate', '/api/agent-work', '/api/agent-mockups']
-/** 서버로 넘기는 낱 경로: 피드백을 에이전트에게 맡기기 (맡기는 것은 서버 한 곳에서, 11/20), 앱 밖 에이전트의 피드백 맡기 · 처리 기록 (맡은 대화를 아는 서버에서, 12/1) · 맡음 풀기 (12/8) */
-export const CHAT_PATHS = ['/api/feedback/hand-off', '/api/agent-feedback/take', '/api/agent-feedback/answer', '/api/agent-feedback/release']
+/** 서버로 넘기는 낱 경로: 피드백을 에이전트에게 맡기기 (맡기는 것은 서버 한 곳에서, 11/20), 앱 밖 에이전트의 피드백 맡기 · 처리 기록 (맡은 대화를 아는 서버에서, 12/1) · 맡음 풀기 (12/8), 피드백이 기다리는 PR과 그 대화에 합치기 요청 (명세 145) */
+export const CHAT_PATHS = ['/api/feedback/hand-off', '/api/feedback/wait', '/api/feedback/wait/request', '/api/agent-feedback/take', '/api/agent-feedback/answer', '/api/agent-feedback/release']
 /** 서버 알림 가운데 대화 알림만 모양을 확인해 꺼낸다 */
 export function relayed(v: unknown): WorkbenchEvent | null {
   if (!v || typeof v !== 'object') return null
@@ -41,7 +41,7 @@ const PASS_HEADERS = ['content-type', 'x-rw-lang', 'accept']
  * 넘길 때는 그 표시가 떨어지므로(PASS_HEADERS) 서버는 화면의 요청으로 본다: 표시가 붙어 온 요청은 넘기지 않고 여기서 거절한다.
  * 카드의 길(…-card)은 이름으로 모두 막는다. 그런 라우트를 더하고 여기에 빠뜨리면 chatPlace.test.ts가 알린다 (12/26 피드백 14:05: 폴더 요청 카드 등 여덟 길이 빠져 있었다)
  */
-const SCREEN_ONLY = /^\/api\/(?:agent-chats\/(?:main|[^/]+\/(?:[a-z]+-card|answer|turns|work-order|open-main|main-fresh))|agent-work\/specs\/take)$/
+const SCREEN_ONLY = /^\/api\/(?:agent-chats\/(?:main|[^/]+\/(?:[a-z]+-card|answer|turns|work-order|open-main|main-fresh))|agent-work\/specs\/take|feedback\/wait\/request)$/
 /** 읽기지만 사용자의 화면에만 주는 길 (지난 대화의 글, routes/agentChatPast.ts). 맞은 라우트의 이름으로 본다 */
 const SCREEN_READ = ['/api/agent-chats/find', '/api/agent-chats/:id/older']
 
@@ -74,7 +74,7 @@ function chatIdOf(url: string): string | null {
   if (!m?.[1]) return null
   let id = m[1]
   try { id = decodeURIComponent(id) } catch { /* 풀 수 없는 글자(%)가 든 주소: 이 컴퓨터의 대화일 수 없으니 적힌 그대로 본다 */ }
-  return !['agents', 'models', 'extras', 'host', 'find'].includes(id) ? id : null
+  return !['agents', 'models', 'extras', 'host', 'find', 'files'].includes(id) ? id : null
 }
 
 /** 서버 목록에 이 컴퓨터의 대화를 「이 맥」으로 더한다. 서버가 개인 저장소로 받은 이 컴퓨터의 대화(읽기만)는 빼서 두 번 보이지 않게 */
@@ -168,6 +168,8 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     if (req.method === 'POST' && pathOnly === '/api/agent-central/feedback/add' && localChatIn(req.body, local)) return
     // 새 대화에서 「이 맥」을 고른 것
     if (req.method === 'POST' && pathOnly === '/api/agent-chats' && req.body && typeof req.body === 'object' && 'here' in req.body && req.body.here === true) return
+    // 올리는 파일(12/26)은 그 대화가 도는 컴퓨터로: 이 컴퓨터의 대화이거나 「이 맥」을 고른 새 대화면 여기서 받는다
+    if (pathOnly === '/api/agent-chats/files') { const q = new URL(req.url, 'http://x').searchParams; if (q.get('here') === '1' || local?.has(q.get('chat') ?? '')) return }
     if ((hits(ACCOUNT_CARD) || (hits(PICKS) && picks(req.body))) && !fromScreen(req)) return reply.status(403).send({ error: t('대화의 계정은 사용자가 화면에서만 고릅니다', 'Only you can pick the account of a conversation, on the screen') })
     // 버전이 달라 읽기만: 고치는 요청은 서버에 보내지 않고 어느 쪽을 업데이트할지 알린다
     const g = req.method === 'GET' || req.method === 'HEAD' ? null : gap()

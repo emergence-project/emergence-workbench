@@ -496,7 +496,7 @@ describe('대화 API', () => {
     expect((await app.inject({ method: 'GET', url: `/api/agent-chats/${a.id}` })).statusCode).toBe(404)
   })
 
-  it('앱이 정하는 값 (12/2): 동시 실행 수는 앱이 정한 상한보다 낮추기만, 지우면 다시 자동', async () => {
+  it('앱이 정하는 값 (12/2): 동시 실행 수를 고르면 그 수까지, 이 컴퓨터의 상한은 넘지 않고, 지우면 다시 자동', async () => {
     const s = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { chats: 1 } } })).json()
     expect(s).toMatchObject({ limits: { chats: 1 }, chatCap: 3 })
     expect((await app.inject({ method: 'GET', url: '/api/agent-chats' })).json().limit).toBe(1)
@@ -504,6 +504,7 @@ describe('대화 API', () => {
     await settle(a.id, 'running')
     const b = await create({ text: '요약' })
     await settle(b.id, 'queued')
+    expect((await get(b.id)).queueWhy).toBe('limit')
     // 상한보다 큰 값은 받지만 상한을 넘지 않는다
     await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { chats: 8 } } })
     expect((await app.inject({ method: 'GET', url: '/api/agent-chats' })).json().limit).toBe(3)
@@ -768,6 +769,29 @@ describe('대화 API', () => {
     const q = await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text: '이름', images: [{ type: 'image/png', data: 'aGk=', name: '스크린샷.png' }] } })
     expect(q.statusCode, q.body).toBe(200)
     expect(q.json().chat.items.at(-1)).toMatchObject({ kind: 'user', images: 1, imageNames: ['스크린샷.png'] })
+  })
+
+  it('올린 파일(12/26)은 에이전트가 읽을 경로로 지시에 실리고 연구 저장소에는 생기지 않는다. 대화를 지우면 함께 지운다', async () => {
+    const up = await app.inject({ method: 'PUT', url: `/api/agent-chats/files?name=${encodeURIComponent('논문.pdf')}`, headers: { 'content-type': 'application/octet-stream' }, payload: Buffer.from('%PDF-1') })
+    expect(up.statusCode, up.body).toBe(200)
+    const c = await create({ text: '읽어 줘', attach: [{ kind: 'upload', ref: up.json().ref, label: '논문.pdf', text: 'PDF · 6 B' }] })
+    await settle(c.id)
+    const at = /^- .*: (\/.*논문\.pdf)$/m.exec(seen.at(-1)!.prompt.normalize('NFC'))?.[1] ?? ''
+    expect(fs.readFileSync(at, 'utf8')).toBe('%PDF-1')
+    expect((await get(c.id)).items[0]).toMatchObject({ kind: 'user', attach: [{ kind: 'upload', label: '논문.pdf' }] })
+    expect(fs.readdirSync(path.join(tmp, 'sample-research'), { recursive: true }).filter((f) => String(f).normalize('NFC').endsWith('논문.pdf'))).toEqual([])
+    expect((await app.inject({ method: 'DELETE', url: `/api/agent-chats/${c.id}` })).statusCode).toBe(200)
+    expect(fs.existsSync(at)).toBe(false)
+  })
+
+  it('5MB 그림 넷을 한 번에 보낼 수 있다 (전에는 앱의 본문 한도 5MB에 걸려 413)', async () => {
+    const c = await create({ text: '그림' })
+    await settle(c.id)
+    const data = Buffer.alloc(5 * 1024 * 1024).toString('base64')
+    const r = await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text: '넷', images: Array.from({ length: 4 }, () => ({ type: 'image/png', data })) } })
+    expect(r.statusCode, r.body.slice(0, 200)).toBe(200)
+    await settle(c.id)
+    expect(seen.at(-1)!.images).toHaveLength(4)
   })
 
   it('일하는 중에 보낸 지시는 다음 차례에 읽고, 모드 · 모델은 다음 차례부터 바뀐다. 그림 · 붙인 것은 에이전트에게 간다', async () => {

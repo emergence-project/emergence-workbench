@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, request } from 'playwright-core'
+import { caseBrowser } from './boxed.mjs'
 
 // Tab-close regression (PR1): closing a tab while its save has failed (500), conflicts (409) or is still in flight
 // must keep the tab and the unsaved text. The three cases run on a note and on a concept note, then two cases
@@ -65,7 +66,7 @@ async function writeConcept(body, baseHash) {
   return res.json()
 }
 const originalConcept = await readConcept()
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+const browser = await caseBrowser(chromium)
 const checks = []
 
 function deferred() {

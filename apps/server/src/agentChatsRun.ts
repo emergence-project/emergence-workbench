@@ -21,7 +21,7 @@ import { WorkbenchError } from './workbench.js'
 import { accountEnv, accountNameOf, defaultClaudeDir } from './claudeAccounts.js'
 import type { RunInput, ToolDecision, Turn } from './agentRun.js'
 import { Inbox } from './agentInbox.js'
-import { askBase, matchOf } from './agentAskRestore.js'
+import { askBase, askMetaOf, matchOf } from './agentAskRestore.js'
 import { ownOutputs } from './agentOwnOutput.js'
 import { foldersAt, WallError, walls, type Wall } from './envFolders.js'
 import { AgentChatsFolders, codexEdited, codexSession } from './agentChatsFolders.js'
@@ -170,7 +170,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         }
       } else p = this.deps.project(c.rid)
       // 앱 고치기 대화는 작업 폴더만, 피드백을 맡았으면 피드백 폴더(그림)와 개인 저장소의 공개용 자리(personalReadable)도 묻지 않고 읽는다
-      const readable = app ? this.feedbackPlaces(c) : this.deps.readable().filter((d) => d !== p.repo)
+      const readable = [...(app ? this.feedbackPlaces(c) : this.deps.readable().filter((d) => d !== p.repo)), ...this.uploadsOf(c)]
       const mode = c.mode
       // 실행기가 OS 격리를 걸었다고 알릴 때까지는 격리 밖으로 본다 (Codex · Gemini 실행기는 알리지 않는다)
       let sandboxed = false, sandboxUp = false, wall: Wall | undefined, shut: readonly string[] | undefined
@@ -255,7 +255,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         // 다시 켜져도 카드를 남기려고 물을 때의 상태를 적어 둔다 (agentAskRestore.ts)
         const base = await askBase(p.repo, c.ci).catch(() => undefined)
         if (off()) return { allow: false, message: 'The turn was stopped.' } // 상태를 적는 동안 멈췄다 (차례가 이미 끝났을 수 있다)
-        c.askMeta = { ...c.askMeta, [id]: { match, key: v.key, label: v.label, ...(v.turnOn && { turnOn: v.turnOn }), ...(v.plan !== undefined && { plan: true as const }), ...(base && { base }) } }
+        c.askMeta = { ...c.askMeta, [id]: askMetaOf(match, v, input, base) }
         const answer = new Promise<Answer>((resolve) => {
           this.asks.set(id, resolve)
           abort.signal.addEventListener('abort', () => resolve({ answer: 'deny' }), { once: true })

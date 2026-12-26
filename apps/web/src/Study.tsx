@@ -4,6 +4,8 @@ import type { StudyCheckBody } from '@rw/core/contract/study'
 import { Dialog } from './parts/Dialog'
 import { Icon } from './icons'
 import { go } from './router'
+import { usePhone } from './phoneLayout'
+import { useScreenBar } from './phone/screen'
 import { pushRecent } from './conceptRecent'
 import { shown, t } from './i18n'
 import { forgetKept, useKept } from './keptEdit'
@@ -58,10 +60,11 @@ export function StudyPage({ book, onSaved }: { book?: string; onSaved(msg: strin
 }
 
 function BookList({ onAdd }: { onAdd(): void }) {
-  const { books, enabled } = useStudyBooks()
+  const { books, enabled } = useStudyBooks(), phone = usePhone()
   return (
     <section className="st-sec" data-ui="책 · 강의 목록">
-      <h2 className="st-h">{t('공부', 'Study')}<span className="sp" />
+      {/* 폰은 화면 이름이 머리줄에 있다 */}
+      <h2 className="st-h">{!phone && t('공부', 'Study')}<span className="sp" />
         {enabled && <Button data-ui="책 · 강의 더하기" onClick={onAdd}>＋ {t('책 · 강의', 'Book or lecture')}</Button>}</h2>
       <p className="st-hint">{t('책 · 강의마다 장의 진도와 그 장에서 정리한 개념노트를 봅니다. 정리는 개념노트에 쌓입니다.', 'See the progress of each chapter of a book or lecture and the concept notes written from it. What you write goes into concept notes.')}</p>
       {!enabled && <Empty>{t('지식 라이브러리를 정하면 쓸 수 있습니다.', 'Available once a knowledge library is set.')}</Empty>}
@@ -80,6 +83,7 @@ function BookList({ onAdd }: { onAdd(): void }) {
 
 function BookView({ id, onSaved }: { id: string; onSaved(msg: string): void }) {
   const [book, setBook] = useState<StudyBook | null>(null)
+  useScreenBar(usePhone() && book ? { title: book.title } : null)
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)

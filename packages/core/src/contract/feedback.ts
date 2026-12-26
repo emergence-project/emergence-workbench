@@ -97,6 +97,12 @@ export const FeedbackStatus = z.object({
   understood: z.string().optional(),
   cause: z.string().optional(),
   merged_into: z.string().optional(),
+  /**
+   * 남은 일이 기다리는 다른 PR의 번호 (명세 145). 있는 동안은 사용자 차례도 에이전트 차례도 아니다 (feedback-buckets.ts waitingFor).
+   * 그 PR이 합쳐지거나 닫히면 앱이 이 칸을 지우고 waited_pr을 적어 에이전트 차례로 돌린다. 새 처리를 적으면 둘 다 사라진다
+   */
+  waits_pr: z.number().int().positive().optional(),
+  waited_pr: z.object({ number: z.number().int().positive(), state: z.enum(['merged', 'closed']), at: z.string() }).strict().optional(),
   area: z.string().optional(),
   /** 에이전트가 가린 종류. 있으면 날짜 파일의 종류 대신 쓴다 */
   kind: kind.optional(),
@@ -118,6 +124,18 @@ export const FeedbackStatus = z.object({
   replies: z.array(FeedbackReply).optional(),
   ...specFields,
 }).strict()
+
+/**
+ * GET /feedback/wait: 이 피드백이 기다리는 PR의 지금 (명세 145).
+ * risk = 고위험이라 사용자의 허락이 있어야 합쳐짐. chat = 그 PR을 만든 이 컴퓨터의 대화(없으면 앱 밖에서 만든 PR). sent = 지금 커밋에 합치기 준비를 이미 맡김
+ */
+export const FeedbackWait = z.object({
+  number: z.number(), title: z.string(), url: z.string(), state: z.enum(['open', 'merged', 'closed']),
+  ci: z.enum(['passed', 'failed', 'pending', 'none']), risk: z.boolean(),
+  chat: z.object({ id: z.string(), title: z.string() }).strict().optional(), sent: z.boolean(),
+}).strict()
+/** POST /feedback/wait/request: 그 PR을 만든 대화에 합칠 준비를 맡긴다 (사용자가 화면에서만) */
+export const FeedbackWaitBody = z.object({ key: z.string().min(1) }).strict()
 
 /** 승인·반려 한 번. approved = 일부 반영에서 승인한 완료 조건의 글 (12/26): 이 칸이 있는 승인은 그 조건만 승인하고 항목은 닫지 않는다 */
 export const FeedbackVerdictEntry = z.object({ verdict: z.enum(FEEDBACK_VERDICTS), at: z.string(), note: z.string().optional(), edited: z.string().optional(), approved: z.array(z.string()).optional() }).strict()
@@ -268,6 +286,8 @@ export type FeedbackReportEdit = z.infer<typeof FeedbackReportEdit>
 export type FeedbackReportEditBody = z.input<typeof FeedbackReportEditBody>
 export type FeedbackReply = z.infer<typeof FeedbackReply>
 export type FeedbackStatus = z.infer<typeof FeedbackStatus>
+export type FeedbackWait = z.infer<typeof FeedbackWait>
+export type FeedbackWaitBody = z.infer<typeof FeedbackWaitBody>
 export type FeedbackVerdictEntry = z.infer<typeof FeedbackVerdictEntry>
 export type FeedbackReview = z.infer<typeof FeedbackReview>
 export type FeedbackComment = z.infer<typeof FeedbackComment>

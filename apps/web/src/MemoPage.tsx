@@ -14,6 +14,7 @@ import { Tag } from './parts/Tag'
 import { useNarrow } from './phoneLayout'
 import { go } from './router'
 import { keepMemoDraft, memoDrafts, NEW_MEMO, useMemos } from './useMemos'
+import { usePhone } from './phoneLayout'
 
 /**
  * 메모 페이지 (12/26 사용자 결정 「메모 페이지로 하자」, #/memos[/<메모>]): 홈의 달력 메모를 크게 읽고 고친다.
@@ -22,7 +23,7 @@ import { keepMemoDraft, memoDrafts, NEW_MEMO, useMemos } from './useMemos'
  */
 export function MemoPage({ id }: { id?: string }) {
   const memos = useMemos()
-  const narrow = useNarrow()
+  const narrow = useNarrow(), phone = usePhone()
   const list = () => go({ page: 'memos' })
   const { data } = memos
   if (!data) return <main className="stage full" data-ui="메모 화면"><section className="pane"><p className="muted memo-page-note">{memos.error ? memos.error.message : t('불러오는 중…', 'Loading…')}</p></section></main>
@@ -33,7 +34,7 @@ export function MemoPage({ id }: { id?: string }) {
   // 넓은 화면에서 고른 것이 없으면 가장 최근 메모를 보인다
   const at = id ?? (narrow ? undefined : open[0]?.id)
   const picked = data.memos.find((m) => m.id === at)
-  const back = narrow && <IconButton sm data-ui="메모 목록으로" aria-label={t('메모 목록으로', 'Back to memos')} title={t('메모 목록으로', 'Back to memos')} onClick={list}>{Icon.back}</IconButton>
+  const back = narrow && !phone && <IconButton sm data-ui="메모 목록으로" aria-label={t('메모 목록으로', 'Back to memos')} title={t('메모 목록으로', 'Back to memos')} onClick={list}>{Icon.back}</IconButton>
 
   const row = (m: Memo) => {
     const tags = memoTags(m.text)

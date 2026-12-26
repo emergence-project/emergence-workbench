@@ -18,7 +18,7 @@ import { registerCentralTidyTools } from './mcpCentralTidy.js'
 import { AppSynced, CentralHelped } from '@rw/core/contract/agentChats'
 import { HELP_FAILED, helpReply, REQUEST } from './centralHelp.js'
 import { cleanTitle, TITLE_RULE, TITLE_TOOL } from './agentChatTitle.js'
-import { submittedText } from './appSubmitText.js'
+import { mergedText, submittedText } from './appSubmitText.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
@@ -70,14 +70,14 @@ export function registerChatTools(server: McpServer, o: {
     }, async ({ wait }) => call(`/api/agent-chats/${chat}/app/checks${wait ? `?wait=${wait}` : ''}`))
     server.registerTool('app_sync', {
       title: 'Bring main and packages',
-      description: 'Bring the latest main of the app repository into this clone (origin/main) and install the packages that main\'s lockfile names, at the point your branch left main. It does not merge: run git merge origin/main yourself, then call app_sync again if pnpm-lock.yaml changed. It never installs packages you added to package.json; adding a dependency is the user\'s decision.',
+      description: 'Bring the latest main of the app repository into this clone, merge it into your branch and install the packages that main\'s lockfile names. Commit your changes first: with uncommitted changes it brings origin/main but does not merge. Do not run git merge yourself: your shell cannot write some files that main changes (.claude/, .agents/skills/). On a conflict it leaves the merge open with conflict markers and names the files: resolve them, run git add and git commit, then call app_sync again for the packages. It never installs packages you added to package.json; adding a dependency is the user\'s decision.',
       inputSchema: {},
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     }, async () => {
       const r = await post(`/api/agent-chats/${chat}/app/sync`, {})
       if (!r.ok) return r.error
       const b = AppSynced.parse(r.body)
-      return text(`origin/main is up to date; your branch left main at ${b.base.slice(0, 7)}. Packages: ${b.installed ? 'installed' : 'already in place'}.${b.changed.length ? ` Your branch changes ${b.changed.join(', ')}: packages it adds are not installed here.` : ''}`)
+      return text(`origin/main is up to date. ${mergedText(b.merge)} Your folder has main up to ${b.base.slice(0, 7)}. Packages: ${b.installed ? 'installed' : 'already in place'}.${b.changed.length ? ` Your branch changes ${b.changed.join(', ')}: packages it adds are not installed here.` : ''}`)
     })
     if (get) registerGhRead(server, get, 'app')
     // 시안 카드 (11/30 사용자 결정 「시안 승인은 사용자만」, agentMockupAsk.ts): 카드를 열고 사용자가 답할 때까지 짧게 거듭 묻는다
@@ -113,6 +113,7 @@ export function registerChatTools(server: McpServer, o: {
         cause: z.string().optional().describe('Cause'),
         clean: z.string().optional().describe('The feedback text, grammatically corrected'),
         ask: z.string().optional().describe('One sentence the user must decide'),
+        waits_pr: z.number().int().positive().optional().describe('Another conversation\'s open pull request the rest of this item waits for (with state and note, without ask). While it is open the item is nobody\'s turn; when it is merged or closed the app wakes the conversation that handled this item'),
         miss: z.enum(FEEDBACK_MISSES).optional().describe('When redoing a revision request: why the previous handling was sent back'),
         lesson: z.string().optional().describe('When redoing: one line on what to do differently next time'),
         after: z.string().optional().describe('Screen picture name from scripts/shots/screens.mjs, after CI is green'),
@@ -222,7 +223,7 @@ export function registerChatTools(server: McpServer, o: {
 
   // 중앙 대화에서만 (11/16 "중앙 에이전트"): 하위 대화 열기 · 이어 보내기 · 닫기 · 목록
   if (opts.central) {
-    const APP_HELD = 'not enough free memory for another app conversation, so the app holds it and opens it by itself when memory frees or one ends. Do not open it again.'
+    const APP_HELD = 'not enough free memory or CPU for another app conversation, so the app holds it and opens it by itself when there is room or one ends. Do not open it again.'
     const kidLine = (k: { id: string; title: string; state: string; pr?: { number: number } }) => `${k.id} · "${k.title}" · ${k.state}${k.pr ? ` · PR #${k.pr.number}` : ''}`
     const kidCall = async (url: string, body: unknown, verb: string): Promise<Text> => {
       const r = await post(url, body)
@@ -275,7 +276,7 @@ export function registerChatTools(server: McpServer, o: {
     })
     server.registerTool('chat_open', {
       title: 'Open sub-conversation',
-      description: 'Hand work to a new sub-conversation. role app = fix or build in the app repository (own work folder and pull request; pass app = an id from chat_list apps, e.g. qcad, to fix that other app instead of this one; opened while memory is free, otherwise held and opened by the app when memory frees; urgent: true opens one at once for an app bug or a stuck app). role project = write or edit in one research project (pass project; edits go to the user\'s edit review). role feedback = handle app feedback (pass feedback = one key: one sub-conversation per feedback item; refused if another computer or the cloud routine claimed it). task = the user\'s words verbatim plus the context needed. For role app pass files = the repository files you expect it to change: the app refuses when an open conversation or a pull request merged in the last 3 days changed them (ask the user, then call again with overlapOk: true), and adds the About sections and ledger entries for them to its first message. It starts working right away.',
+      description: 'Hand work to a new sub-conversation. role app = fix or build in the app repository (own work folder and pull request; pass app = an id from chat_list apps, e.g. qcad, to fix that other app instead of this one; opened while memory and CPU are free, otherwise held and opened by the app when there is room; urgent: true opens one at once for an app bug or a stuck app). role project = write or edit in one research project (pass project; edits go to the user\'s edit review). role feedback = handle app feedback (pass feedback = one key: one sub-conversation per feedback item; refused if another computer or the cloud routine claimed it). task = the user\'s words verbatim plus the context needed. For role app pass files = the repository files you expect it to change: the app refuses when an open conversation or a pull request merged in the last 3 days changed them (ask the user, then call again with overlapOk: true), and adds the About sections and ledger entries for them to its first message. It starts working right away.',
       inputSchema: {
         role: z.enum(['app', 'project', 'feedback']), request: z.string().optional().describe(REQUEST),
         title: z.string().max(60).describe(`The title the user sees in the conversation list: ${TITLE_RULE}`),
@@ -436,6 +437,7 @@ function registerFeedbackTools(server: McpServer, o: Parameters<typeof registerC
       cause: z.string().optional().describe('Cause'),
       clean: z.string().optional().describe('The feedback text, grammatically corrected'),
       ask: z.string().optional().describe('One sentence the user must decide'),
+      waits_pr: z.number().int().positive().optional().describe('Another conversation\'s open pull request the rest of this item waits for (with state and note, without ask). While it is open the item is nobody\'s turn; when it is merged or closed the app wakes the conversation that handled this item'),
       miss: z.enum(FEEDBACK_MISSES).optional().describe('When redoing a revision request: why the previous handling was sent back'),
       lesson: z.string().optional().describe('When redoing: one line on what to do differently next time'),
       pr: z.number().int().positive().optional().describe('Pull request number of the fix (with 반영)'),

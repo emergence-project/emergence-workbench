@@ -5,7 +5,7 @@ import { ObsidianMarkdown, type RenderOptions } from '../ObsidianMarkdown'
 import { Fold } from './docParts'
 import { firstLine, type ReportName, type SpecReport } from './text'
 
-const NAMES: Record<ReportName, string> = {
+export const PART_NAMES: Record<ReportName, string> = {
   목표: t('목표', 'Goal'), 배경: t('배경', 'Background'), 변경: t('변경', 'Change'), '정할 것': t('정할 것', 'To decide'), 위험: t('위험', 'Risk'), '확인할 것': t('확인할 것', 'To check'),
   '작업 계획': t('작업 계획', 'Work plan'), '완료 조건': t('완료 조건', 'Done when'), '하지 않을 것': t('하지 않을 것', 'Not doing'), '건드릴 영역': t('건드릴 영역', 'Areas touched'), 참고: t('참고', 'Notes'), 승인: t('승인', 'Approval'),
 }
@@ -25,7 +25,7 @@ export function SpecParts({ report, spec, risk, opts, facts }: { report: SpecRep
     <section className="ad-parts" data-ui="승인할 내용">
       <p className="ad-parts-name">{t('승인할 내용', 'What you approve')}{spec.approved && <span data-ui="승인할 내용의 승인">{t('승인함', 'Approved')}</span>}</p>
       {brief.map((p) => <div key={p.n} className="ad-part" data-ui="명세의 칸" data-ui-item={p.name}>
-        <h2><span className="ad-part-n">{p.n}</span>{NAMES[p.name]}</h2>
+        <h2><span className="ad-part-n">{p.n}</span>{PART_NAMES[p.name]}</h2>
         <div className="ad-part-text">{p.text === null ? <p className="muted">{t('적혀 있지 않음', 'Not written')}</p> : <ObsidianMarkdown text={p.text} options={opts} />}</div>
       </div>)}
       {facts}
@@ -34,7 +34,7 @@ export function SpecParts({ report, spec, risk, opts, facts }: { report: SpecRep
       <p className="ad-parts-name">{t('자세한 내용', 'Details')}<Fold on={all} set={(on) => setOpen(new Set(on ? detail.map((p) => p.n) : []))} /></p>
       {detail.map((p) => <div key={p.n} className="ad-part-fold" data-ui="명세의 칸" data-ui-item={p.name}>
         <button className="ad-part-row" data-ui="칸 펼치기" aria-expanded={open.has(p.n)} onClick={() => flip(p.n)}>
-          <span className="ad-part-title"><span className="ad-part-n">{p.n}</span>{NAMES[p.name]}</span><span className="ad-part-hint">{!open.has(p.n) && hint(p.name, p.text!)}</span><span className="muted" aria-hidden>{open.has(p.n) ? '▴' : '▾'}</span>
+          <span className="ad-part-title"><span className="ad-part-n">{p.n}</span>{PART_NAMES[p.name]}</span><span className="ad-part-hint">{!open.has(p.n) && hint(p.name, p.text!)}</span><span className="muted" aria-hidden>{open.has(p.n) ? '▴' : '▾'}</span>
         </button>
         {open.has(p.n) && <div className="ad-part-text"><ObsidianMarkdown text={p.text!} options={opts} /></div>}
       </div>)}

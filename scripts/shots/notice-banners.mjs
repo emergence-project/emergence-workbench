@@ -2,11 +2,12 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium, request } from 'playwright-core'
+import { caseBrowser } from './boxed.mjs'
 
 // 앱 안 새 알림 배너 (11/30 화면 결정 3 D, NoticeBanners.tsx): 새 답할 것이 생기면 알림 종 아래에 배너가 뜨고, 약 5초 뒤 사라지고(가리키면 멈춤),
 // 사라져도 종 목록에 남고, 누르면 그곳으로 간다. 다른 앱일 때 뜨지 않는 것은 단위 시험(bannerQueue.test.ts)이 본다.
 // 새 답할 것은 화면이 받는 「답을 기다리는 에이전트 기록」(/api/record-turns)에 끼워 넣고 서버 알림(tasks)을 흉내 내어 만든다. 쓰기 요청은 모두 막는다.
-// 종의 긴 수(99+)가 옆 단추에 덮이지 않는 것도 본다 (12/7).
+// 종의 긴 수(99+)가 옆 단추에 덮이지 않는 것도 본다 (12/7). 라이브러리가 갈라졌다는 줄도 본다 (12/26).
 // pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/notice-banners.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/notice-banners.mjs <loopback-sandbox-url> [output-directory]')
 const base = new URL(process.argv[2])
@@ -18,7 +19,7 @@ const api = await request.newContext({ baseURL: base.href })
 const registry = await (await api.get('/api/researches')).json()
 assert.equal(registry.sandbox, true, 'Requires a sandbox server')
 const rid = registry.researches[0].id
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+const browser = await caseBrowser(chromium)
 const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 /** 앱을 연 뒤 이만큼은 늦게 온 자료로 보고 띄우지 않는다 (bannerQueue.ts BANNER_WARMUP + 여유) */
 const WARMUP_MS = 11_000
@@ -121,6 +122,81 @@ await caseOf('bell-count-clear-of-neighbor', async (page) => {
   assert(n.x > bell.x + bell.width / 2 && n.x < bell.x + bell.width, `The count left edge ${n.x} is not on the bell's right half (${bell.x}–${bell.x + bell.width})`)
   assert(n.y < bell.y + bell.height / 2, 'The count is not on the bell top')
   assert(n.x + n.width <= next.x, `The count (right ${n.x + n.width}) runs under the feedback button (left ${next.x})`)
+})
+
+// 라이브러리가 GitHub와 갈라지면 종에 한 줄이 있고, 누르면 설정 › 라이브러리 관리로 가고, 「합치기」가 끝나면 그 줄이 없어진다 (12/26).
+// 합쳤지만 올리지 못했으면 종의 줄 · 안내 · 단추가 갈라짐이 아니라 「올리기」를 말한다.
+// 예제 라이브러리는 GitHub에 이어져 있지 않아 저장소 답을 가로챈다. 진짜 합치기는 서버 시험(libraryGitStart.test.ts)이 본다
+await caseOf('library-diverged-line', async (page) => {
+  const line = '라이브러리가 GitHub와 갈라져 자동 받기가 멈춤', pushLine = '라이브러리의 합친 커밋을 GitHub에 올리지 못해 자동 받기가 멈춤'
+  let ahead = 12, behind = 7
+  const answer = () => ({ repo: { state: 'ok', branch: 'main', upstream: 'origin/main', remote: { name: 'origin', shown: 'github.com/example/library', web: null }, last: null, dirty: 0, untracked: 0, ahead, behind, fetchedAt: Date.now() }, ...(ahead && (behind ? { diverged: true } : { notPushed: true })) })
+  await page.route(`${base.origin}/api/library/repo`, (route) => route.fulfill({ json: answer() }))
+  // 처음에는 합치기만 되고 올리지 못한다. 다시 누르면 올린다
+  await page.route(`${base.origin}/api/library/repo/merge`, (route) => {
+    if (behind) { behind = 0; return route.fulfill({ status: 409, json: { error: 'GitHub에 올리지 못했습니다' } }) }
+    ahead = 0
+    return route.fulfill({ json: answer() })
+  })
+  await page.goto(`${base.href}#/`)
+  const bell = page.locator('[data-ui="알림 종"]'), list = page.locator('[data-ui="알림 목록"]')
+  await bell.click()
+  await list.getByText(line).waitFor()
+  await page.screenshot({ path: `${out}/library-diverged-line.png` })
+  await list.getByText(line).click()
+  await page.waitForURL((u) => u.hash === '#/settings/library')
+  await page.locator('[data-ui="라이브러리 갈라짐"]').waitFor()
+  // 서버와 끊겨 합치기도 다시 읽기도 실패하면 까닭을 보이고, 안내와 「합치기」는 그대로 둔다
+  const cut = (route) => route.abort()
+  await page.route(`${base.origin}/api/library/repo`, cut)
+  await page.route(`${base.origin}/api/library/repo/merge`, cut)
+  const reread = page.waitForEvent('requestfailed', (r) => r.method() === 'GET' && r.url() === `${base.origin}/api/library/repo`)
+  await page.locator('[data-ui="합치기"]').click()
+  await reread
+  await delay(300)
+  assert.equal(await page.locator('[data-ui="라이브러리 갈라짐"] .banner').count(), 2, 'The notice or the reason went away when the status could not be read again')
+  assert(await page.locator('[data-ui="합치기"]').isEnabled(), 'Merge went away when the status could not be read again')
+  await page.unroute(`${base.origin}/api/library/repo`, cut)
+  await page.unroute(`${base.origin}/api/library/repo/merge`, cut)
+  await page.locator('[data-ui="합치기"]').click()
+  await page.locator('[data-ui="라이브러리 갈라짐"]').getByText('GitHub에 올리지 못했습니다').waitFor()
+  await page.locator('[data-ui="라이브러리 Git 상태"]').getByText('받을 커밋 0개').waitFor()
+  await page.locator('[data-ui="라이브러리 갈라짐"]').getByText('합친 커밋을 아직 GitHub에 올리지 못해').waitFor()
+  assert.equal(await page.locator('[data-ui="합치기"]').count(), 0, 'Merge stayed although the commits are already merged')
+  await page.screenshot({ path: `${out}/library-merge-not-pushed.png` })
+  // 새로 고치지 않아도 종이 Git 줄과 같은 상태를 말한다
+  await bell.click()
+  await list.getByText(pushLine).waitFor()
+  assert.equal(await list.getByText(line).count(), 0, 'The bell still says that the library diverged before a reload')
+  // 화면을 다시 열어도 안내와 「올리기」가 남고, 종도 올리지 못했다고 말한다
+  await page.reload()
+  await page.locator('[data-ui="올리기"]').waitFor()
+  await bell.click()
+  await list.getByText(pushLine).waitFor()
+  assert.equal(await list.getByText(line).count(), 0, 'The bell still says that the library diverged')
+  await page.screenshot({ path: `${out}/library-not-pushed-line.png` })
+  await list.getByText(pushLine).click()
+  await page.locator('[data-ui="올리기"]').click()
+  await page.locator('[data-ui="라이브러리 갈라짐"]').waitFor({ state: 'detached' })
+  await bell.click()
+  await list.waitFor()
+  await list.getByText(pushLine).waitFor({ state: 'detached' })
+  assert.equal(await list.getByText(line).count(), 0, 'The bell line came back after the push')
+})
+
+// 합치기가 실패했는데 다시 읽은 상태는 갈라짐도 올리지 못함도 아니면(그사이 받을 것이 없어져 올리기만 하다 실패함), 단추는 없어져도 까닭은 남는다 (12/26)
+await caseOf('library-merge-reason', async (page) => {
+  let behind = 7
+  await page.route(`${base.origin}/api/library/repo`, (route) => route.fulfill({ json: { repo: { state: 'ok', branch: 'main', upstream: 'origin/main', remote: { name: 'origin', shown: 'github.com/example/library', web: null }, last: null, dirty: 0, untracked: 0, ahead: 12, behind, fetchedAt: Date.now() }, ...(behind && { diverged: true }) } }))
+  await page.route(`${base.origin}/api/library/repo/merge`, (route) => { behind = 0; return route.fulfill({ status: 409, json: { error: 'GitHub에 올리지 못했습니다' } }) })
+  await page.goto(`${base.href}#/settings/library`)
+  await page.locator('[data-ui="합치기"]').click()
+  const row = page.locator('[data-ui="라이브러리 Git 상태"]')
+  await row.getByText('받을 커밋 0개').waitFor()
+  await page.locator('[data-ui="합치기"]').waitFor({ state: 'detached' })
+  assert.equal(await row.locator('.banner').count(), 1, 'The reason the merge failed is gone, so it looks like it worked')
+  await row.getByText('GitHub에 올리지 못했습니다').waitFor()
+  await page.screenshot({ path: `${out}/library-merge-reason.png` })
 })
 
 await browser.close()

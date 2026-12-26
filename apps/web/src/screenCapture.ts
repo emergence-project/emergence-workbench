@@ -1,8 +1,9 @@
 /**
  * 화면 그림 (피드백 모드의 코멘트, 대화에 붙이는 화면 요소). 에이전트는 글만으로는 사용자 화면을 볼 수 없어서 함께 남긴다.
- * 피드백 모드와 고르기 막대처럼 앱 위에 잠시 뜬 창(OWN_UI)은 빼고 찍는다
+ * 피드백 모드와 고르기 막대처럼 앱 위에 잠시 뜬 창(OWN_UI)은 빼고 찍는다.
+ * 말풍선(.tip-layer, tipPlace.ts)도 뺀다: body에 따로 떠서, 가리킨 「등록」 단추의 말풍선이 뒤 화면의 글을 덮고 찍혔다 (12/26)
  */
-const OWN_UI = '[data-feedback-ui], [data-picker-ui]'
+const OWN_UI = '[data-feedback-ui], [data-picker-ui], .tip-layer'
 
 /**
  * 코멘트를 남기는 순간의 화면 그림 (JPEG). 에이전트는 글만으로는 사용자 화면을 볼 수 없어서 함께 남긴다.

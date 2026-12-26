@@ -37,6 +37,7 @@ code:
   - 비용과 실패: 하루 3번까지, 도는 검수가 있으면 겹쳐 열지 않고, 대기 수로 여는 검수는 앞 검수 1시간 뒤부터, 검수가 오류로 끝나면 1시간 쉽니다. 다른 컴퓨터를 서버로 쓰면 이 컴퓨터는 저절로 열지 않습니다.
 - **사용자:** 피드백 화면의 「에이전트 제안」 갈래에서 검수가 올린 보고를 보고서로 읽습니다. 「승인 · 피드백으로」로 받으면 피드백 원문에 그 유형의 항목 하나가 생기고 남긴 이는 「에이전트」입니다. 그 뒤는 여느 피드백과 같습니다.
   - 「거절」할 수 있습니다. 검수가 거른 것은 한 줄 요약(합침은 합친 곳, 거름은 기준과 첫 까닭)과 함께 보이고 「복원」으로 올립니다(사용자가 거절한 것은 복원하지 않습니다). 까닭 전체는 보고서의 「검수」 칸에 있습니다.
+  - 표가 좁으면 「분야」 · 「유형」부터, 더 좁으면 「중요도」 · 「긴급성」까지 접습니다. 「내용」은 늘 보이고, 접힌 칸은 펼친 보고서에 있습니다(12/26).
   - 「의견 보내기」의 글은 검수 대화에 바로 보내지 않고 쌓았다가 다음 검수가 모아 읽습니다. 올린 것이 있으면 알림 종에 한 줄이 뜨고, 누르면 에이전트 제안 갈래(`#/feedback/proposals`)가 열립니다.
 - **검수가 틀렸을 때**(12/2): 「복원」은 거른 것을 곧바로 올림으로 되돌리고, 다음 검수가 그것을 참고합니다. 검수 대화에서 「그 판정이 틀렸다」고 말하면 그 검수자가 보고를 다시 확인해 `feedback_screen`으로 다시 판정합니다.
   - 다시 판정은 그 대화가 내린 판정만, 사용자가 그 대화에 글을 쓴 뒤에만, 사용자가 받기 · 거절 · 복원하기 전까지 됩니다. 다시 판정한 보고는 검수 칸에 「다시 판정 (전: 합침)」이 붙습니다.
@@ -96,6 +97,7 @@ code:
   - Cost and failure: at most three a day; never two at once; one opened by the waiting count only an hour after the previous; an hour's pause after one ends in an error. When another computer is the server, this one does not open it by itself.
 - **The user:** reads the reports the screening raised in the "Agent proposals" branch of the Feedback screen. "Accept · to feedback" adds one item of that type to the feedback file, left by "Agent"; from there it is ordinary feedback.
   - The user can reject a report. Reports the screening dropped show with a one-line summary (where it was merged, or the criterion and first reason of a drop), and "Restore" raises them (a report the user rejected is not restored). The full reasons are in the Screening row of the report.
+  - A narrow table folds Area and Type first, and Importance and Urgency when it is narrower still. Report always shows, and the folded values are in the opened report (12/26).
   - A reply is not sent to the screening at once; the next screening reads them together. While some are raised, the bell shows one line that opens the Agent proposals branch (`#/feedback/proposals`).
 - **When the screening is wrong** (12/2): "Restore" raises a dropped report at once, and the next screening takes it into account. Or tell the screening conversation that a verdict was wrong: that screener checks the report again and judges it again with `feedback_screen`.
   - It can judge again only its own verdicts, only after the user wrote in that conversation, and only before they accept, reject or restore the report. A report judged again shows "judged again (was Merged)" in its Screening row.

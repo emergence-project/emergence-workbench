@@ -7,7 +7,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { applyPatches, docHunks, docWay, privateIn, readPatches, sameCompared, specApproval, withBody, type SpecDoc } from '@rw/core'
+import { applyPatches, compareDoc, comparedSum, docHunks, docWay, hasChange, oneLineWords, privateIn, readPatches, sameCompared, specApproval, specCompare, withBody, type SpecDoc } from '@rw/core'
 import { APP_RID } from '@rw/core/contract/agentChats'
 import { AppDocCheck, type AppDocCheckBody, type AppDocs } from '@rw/core/contract/appDocs'
 import { z } from 'zod'
@@ -15,8 +15,8 @@ import { LIVE } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow } from './appDocs.js'
 import { sha256 } from './appDocsApproval.js'
 import { askedOf, doneKey, donePrompt, nextDone, readDone } from './appDocsDone.js'
-import { COMPARED_TITLE, messageOf, REVIEWED_TITLE } from './appDocsJob.js'
-import type { AppDocsWriter, DocChats } from './appDocsWrite.js'
+import { byApp, COMPARED_TITLE, messageOf, quoted, REVIEWED_TITLE, type Job } from './appDocsJob.js'
+import type { AppDocsWriter, DocChat, DocChats, WriteDeps } from './appDocsWrite.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -59,6 +59,49 @@ const comparePrompt = (p: string, commit: string) => `Check the spec ${p} before
 Read the whole spec. Compare 「승인할 내용」 with the rest of the text: is anything the user must know missing from it or different from it (what changes, decisions, risks, high-risk or protected files, what the user must check, a condition in 완료 조건 that asks for more or less than it says, an exclusion in 하지 않을 것 that the user would not expect)?
 ${RULES(' after the result line')}
 The result line is exactly one of these: "RESULT: 맞음" when nothing is missing or different, or "RESULT: 빠짐 — <what is missing or different, one short sentence>".`
+
+// ---------- 견준 결과를 적고 전하기 (appDocsWrite.ts가 부른다) ----------
+/** 견준 결과를 적은 글. 같은 결과가 이미 적혀 있으면 null: 날짜만 다른 줄을 다시 적거나 전하지 않는다 */
+export function compareStep(text: string, commit: string, result: string, day: string) {
+  const said = oneLineWords(result).slice(0, 300).trim(), sum = comparedSum(text), had = specCompare(text)
+  if (had?.commit === commit && had.sum === sum && had.text === said) return null
+  return { text: compareDoc(text, `견줌: ${day} · ${commit} · 글 \`${sum}\` · ${said}`), step: {
+    did: 'compare' as const, line: `${day} 견준 결과: ${quoted(result).slice(0, 300)}`, permit: `${day} 승인하기 전에 견준 결과만 앱이 적음`,
+    // 대화가 늦게 읽으면 그 줄이 이미 있을 수 있다. 견줌 줄은 글에 하나다
+    tell: t('글에 같은 견줌 줄이 이미 있으면 넣지 말고, 다른 견줌 줄이 있으면 이 줄로 바꿔 주세요.', 'If the doc already has the same 견줌 line, do not add it again. If it has a different 견줌 line, replace that line with this one.'),
+  } }
+}
+/** 이 일의 고침이 대화의 글이나 main에 이미 있다 */
+export async function isIn(j: Job, docs: Pick<AppDocsReader, 'now'>): Promise<boolean> {
+  for (const from of new Set([j.from ?? undefined, undefined])) {
+    const has = await Promise.all(Object.entries(j.files).map(async ([p, f]) => { const raw = (await docs.now(p, from))?.raw; return raw !== undefined && hasChange(f.before, f.after, raw) }))
+    if (has.every(Boolean)) return true
+  }
+  return false
+}
+/** 대화에 전한 말: 그 대화가 글에 넣었으면 끝난 일이고, 넣지 않은 채 끝났거나 대화가 없어졌으면 사용자에게 돌려준다. 말없이 버리지 않는다 */
+export async function told(j: Job, store: { jobs: Job[] }, d: Pick<WriteDeps, 'docs' | 'chats' | 'refresh'>, save: () => void): Promise<void> {
+  const read = () => Promise.all(Object.entries(j.files).map(async ([p, f]) => {
+    const raw = (await d.docs.now(p, j.from ?? undefined) ?? (j.from ? await d.docs.now(p) : null))?.raw ?? null
+    return { put: raw !== null && hasChange(f.before, f.after, raw), moved: raw !== f.before }
+  }))
+  // 읽는 사이 사용자가 이 일에 더하거나 다른 곳이 치웠으면 아래의 판단은 앞의 일에 대한 것이다: 건드리지 않고 다음에 다시 본다
+  const mark = () => JSON.stringify([j.state, j.chat, j.files, j.notes, j.did, j.lines]), was = mark(), same = () => store.jobs.includes(j) && mark() === was
+  let seen = await read(), chat: DocChat | null = null
+  try { chat = d.chats?.()?.get(j.chat ?? '') ?? null } catch { /* 지운 대화 */ }
+  // 합친 대화의 글은 main을 받아야 보인다. 받지 못하면 다음에 본다
+  if ((!chat || chat.merged) && !seen.every((x) => x.put)) { try { await d.refresh?.() } catch { return } seen = await read() }
+  if (!same()) return
+  if (seen.every((x) => x.put)) { store.jobs = store.jobs.filter((x) => x !== j); return save() }
+  // 앱이 전한 줄은 대화가 차례를 마쳤으면 글이 그대로여도 끝난 것이다. 다시 전하는 수와 쉼은 compareNext가 정한다
+  const left = seen.some((x) => x.moved) || (byApp(j) && !!j.from && chat?.state === 'idle')
+  const over = !chat || !!chat.merged || (!j.notes.length && !LIVE.has(chat.state) && left && (j.from !== null || !(await d.docs.prsOn(j.path)).length))
+  if (!over || !same()) return
+  // 멈춘 대화(앱이 다시 켜짐 · 오류 · 사용자가 멈춤)는 앞에 전한 말을 이어 갈 때 읽는다. 앱이 적는 줄을 여기서 치우면 같은 말을 또 보낸다 (12/26)
+  if (byApp(j) && j.from && chat && !chat.merged && chat.state !== 'idle') return
+  j.state = 'changed'; j.notes = []; j.error = t('전한 대화가 이 글에 넣지 않았습니다', 'The conversation did not put it in this doc')
+  save()
+}
 
 export interface CheckDeps {
   docs: Pick<AppDocsReader, 'now' | 'list' | 'prsOn' | 'stamp'>
@@ -123,7 +166,8 @@ export function appDocsChecker(d: CheckDeps) {
       const cur = await d.docs.now(r.path, r.from ?? undefined)
       if (cur && sameCompared(r.text, cur.text) && !specApproval(cur.text).approved) await d.writer.compared(r.path, r.from ?? undefined, r.commit, r.text, r.impact ?? '')
     } catch (e) { return fail(r, t(`견준 결과를 글에 적지 못했습니다: ${e instanceof Error ? e.message : String(e)}`, `The result could not be written in the doc: ${e instanceof Error ? e.message : String(e)}`)) }
-    r.state = 'done'; r.error = null
+    // 다시 적기 전의 쉼은 견주기 시작한 때가 아니라 적은 때부터 센다
+    r.state = 'done'; r.error = null; r.at = now().toISOString()
     save()
   }
   /** 실패한 견줌을 다시: 답을 받았으면 적기만 다시 하고, 아니면 새 대화에 묻는다 */
@@ -296,7 +340,8 @@ export function appDocsChecker(d: CheckDeps) {
     for (const x of rows) {
       if (!x.spec || x.spec.kind !== 'spec' || !x.spec.asks || x.spec.gaps.length || (x.spec.compare && !x.spec.compare.stale)) continue
       const cur = await d.docs.now(x.path, x.from)
-      if (!cur?.commit) continue
+      // 목록의 초안은 PR에 올린 글이 먼저다: 대화의 작업 폴더에는 아직 올리지 않은 견줌 줄이 있을 수 있다
+      if (!cur?.commit || specCompare(cur.text)?.sum === comparedSum(cur.text)) continue
       const had = compareRow(x.path, cur.text)
       if (had) {
         // 답이 있는데 맞는 견줌 줄이 글에 없다: 적는 중이 아니면 그 일이 치워진 것이라 적기만 다시 한다

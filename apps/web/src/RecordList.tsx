@@ -28,6 +28,7 @@ import { Card, CardActions, CardAct, CardLabel, CardThread, CardTurn, type CardK
 import { AgentTag, UserTag } from './parts/NameTag'
 import { RecordReply, RecordThread, unsentReplies } from './RecordThread'
 import { draftMap } from './unsent'
+import { usePhone } from './phoneLayout'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
@@ -182,6 +183,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
   const talk = isTalkKind(kind)
   const done = c.state === '끝냄'
   // 답하기 입력란은 상단줄 오른쪽 ↩로 연다 (11/28: 내 차례 카드도 접어 둔다). 적던 답이 있으면 열어 둔다
+  const phone = usePhone()
   const [replying, setReplying] = useState(() => unsentReplies.has(`${rid}:${c.id}`))
   // 펼친 카드는 댓글 끝에 입력란이 늘 있다 (12/26 사용자 「댓글을 이어서 작성하고 싶으면?」). 상단줄 ↩는 접힌 목록에만
   const writing = onFold ? !onPick && !edit : replying
@@ -254,8 +256,8 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
         {[showSource && (file.target === 'project' ? t('이 프로젝트', 'This project') : recordTitleLabel(file.title)), hasPlace && spot].filter(Boolean).join(' · ')}</button>}
     {/* 오른쪽: 차례를 끝내는 행동 둘까지와 ⋯. 여럿 선택 · 고치는 중에는 숨긴다 */}
     {!onPick && !edit && <CardActions data-ui="고치기·지우기">
-      {(canReply || canAsk) && !replying && !onFold && <CardAct icon={Icon.reply} label={canAsk ? t('에이전트에게 묻기', 'Ask the agent') : t('답하기', 'Reply')} data-ui="답하기" disabled={busy} onClick={() => setReplying(true)} />}
-      {(talk || kind === '할 일') && <CardAct icon={done ? Icon.reopen : Icon.check} label={closeLabel} data-ui="기록 완료" disabled={busy} onClick={() => void onState(done ? '대기' : '끝냄')} />}
+      {!phone && (canReply || canAsk) && !replying && !onFold && <CardAct icon={Icon.reply} label={canAsk ? t('에이전트에게 묻기', 'Ask the agent') : t('답하기', 'Reply')} data-ui="답하기" disabled={busy} onClick={() => setReplying(true)} />}
+      {!phone && (talk || kind === '할 일') && <CardAct icon={done ? Icon.reopen : Icon.check} label={closeLabel} data-ui="기록 완료" disabled={busy} onClick={() => void onState(done ? '대기' : '끝냄')} />}
       <MoreMenu small items={moreItems} disabled={busy} />
       {onFold && <IconButton sm data-ui="기록 접기" className="tip-end record-fold" data-tip={t('접기', 'Collapse')} aria-label={t('접기', 'Collapse')} aria-expanded onClick={onFold}>{Icon.caret}</IconButton>}
     </CardActions>}
@@ -277,6 +279,11 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {chat && chat.changed.length > 0 && <TextButton data-ui="수정 검토에서 보기" aria-expanded={editsOpen} onClick={() => setEditsOpen(!editsOpen)}>{editsOpen ? t('고친 곳 접기', 'Hide changes') : t('고친 곳 검토 ›', 'Review changes ›')}</TextButton>}
     {/* 대화 보기 (10/28 시안): 기록에는 결과만, 풀어 쓴 대화는 오른쪽 사이드바 에이전트 칸에서 연다 */}
     {chat && <TextButton data-ui="대화 보기" onClick={() => openChatInSidebar(rid, chat.id)}>{t('대화 보기', 'View conversation')} ›</TextButton>}
+    {/* 폰은 카드의 단추를 카드 맨 아래 줄에, 이름과 함께 둔다 (12/26): 위 줄의 작은 그림 단추는 누르기 어렵다 */}
+    {phone && !onPick && !edit && <div className="ph-btns" data-ui="폰 기록 단추">
+      {(canReply || canAsk) && !replying && !onFold && <Button data-ui="답하기" disabled={busy} onClick={() => setReplying(true)}>{canAsk ? t('에이전트에게 묻기', 'Ask the agent') : t('답하기', 'Reply')}</Button>}
+      {(talk || kind === '할 일') && <Button data-ui="기록 완료" disabled={busy} onClick={() => void onState(done ? '대기' : '끝냄')}>{closeLabel}</Button>}
+    </div>}
   </>
   return <RepoPathContext.Provider value={paths}><div className="record-unit"><Card ref={row} kind={CARD_KIND[kind] ?? 'memo'} on={active} link={opensTodo} wide={work && !onFold} data-ui="기록 줄" data-ui-item={c.id}
     className={`record-row${turn ? ' turn' : ''}${done ? ' done' : ''}${c.split ? ' split' : ''}`} top={top} bottom={bottom}
