@@ -37,10 +37,10 @@ export function relayed(v: unknown): WorkbenchEvent | null {
 /** 넘길 때 함께 보내는 머리 */
 const PASS_HEADERS = ['content-type', 'x-rw-lang', 'accept']
 /**
- * 사용자가 화면에서 눌러야만 하는 길 (피드백 카드 12/1 · 확정 카드 · 프로젝트 정보 카드 12/23에 답하기, routes/agentCentral.ts · 명세 맡기기, routes/appSpecs.ts): 그 라우트는 MCP 입구의 표시(x-rw-agent)가 붙은 요청을 거절한다.
+ * 사용자가 화면에서 눌러야만 하는 길 (피드백 카드 12/1 · 확정 카드 · 프로젝트 정보 카드 12/23 · 주제 카드 12/26에 답하기, routes/agentCentral.ts · 명세 맡기기, routes/appSpecs.ts): 그 라우트는 MCP 입구의 표시(x-rw-agent)가 붙은 요청을 거절한다.
  * 넘길 때는 그 표시가 떨어지므로(PASS_HEADERS) 서버는 화면의 요청으로 본다: 표시가 붙어 온 요청은 넘기지 않고 여기서 거절한다
  */
-const SCREEN_ONLY = /^\/api\/(?:agent-chats\/[^/]+\/(?:feedback|confirm|info)-card|agent-work\/specs\/take)$/
+const SCREEN_ONLY = /^\/api\/(?:agent-chats\/[^/]+\/(?:feedback|confirm|info|topic)-card|agent-work\/specs\/take)$/
 
 /**
  * 대화의 계정을 지정할 수 있는 길. 돈이 들 수 있는 계정은 사용자만 고르는데(12/25), 서버의 계정이 그런지는 여기서 모르고 서버는 넘긴 요청의 표시를 보지 못한다:

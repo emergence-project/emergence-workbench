@@ -54,11 +54,20 @@ export function infoNote(it: InfoCard): string {
   return `${head}: the user changed the project info${it.edited ? ' after editing your values; read project_status for the values now' : ' as you proposed'}.`
 }
 
+/** 답한 제안 카드 하나와 그 답을 전하는 글. told를 적어 한 번만 전한다 */
+export interface Answered { card: { answer?: string; told?: true }; note: () => string }
+
 export abstract class InfoChats extends EntrustedChats {
+  /** 제안 카드를 열 수 있는 대화: 이 컴퓨터의 연구 프로젝트 대화만 */
+  protected mustProject(id: string, refusal: string): Stored {
+    const c = this.must(id)
+    if ([APP_RID, CENTRAL_RID, DEBATE_RID, LIBRARY_RID].includes(c.rid) || c.asked || c.machine) throw new WorkbenchError(403, refusal)
+    return c
+  }
+
   /** project_info_propose: 카드를 연다. 아무것도 바꾸지 않는다 */
   infoAsk(id: string, b: InfoAskBody, registry: Registry): InfoAsked {
-    const c = this.must(id)
-    if ([APP_RID, CENTRAL_RID, DEBATE_RID, LIBRARY_RID].includes(c.rid) || c.asked || c.machine) throw new WorkbenchError(403, t('프로젝트 대화만 프로젝트 정보를 제안할 수 있습니다', 'Only a conversation of a research project can propose project info'))
+    const c = this.mustProject(id, t('프로젝트 대화만 프로젝트 정보를 제안할 수 있습니다', 'Only a conversation of a research project can propose project info'))
     const listed = registry.list().find((r) => r.id === c.rid)
     if (!listed) throw new WorkbenchError(404, t('프로젝트를 찾지 못했습니다', 'The project was not found'))
     const research = registry.get(c.rid).readResearch(), cur = infoValues(research, listed)
@@ -86,13 +95,16 @@ export abstract class InfoChats extends EntrustedChats {
     return wireOf(c)
   }
 
+  /** 답을 다음 말로 전하는 카드들. 주제 카드(agentTopicCard.ts)가 제 카드를 더한다 */
+  protected answered(c: Stored): Answered[] { return cardsOf(c).map((card) => ({ card, note: () => infoNote(card) })) }
+
   /** 아직 전하지 않은 답을 다음 말 앞에 붙인다 */
   override send(id: string, m: SendBody, prompt?: string): Chat {
     const c = this.must(id)
-    const notes = CC_COMMAND.test(m.text.trim()) || m.text.trim() === '/usage' ? [] : cardsOf(c).filter((x) => !x.told && (x.answer === 'changed' || x.answer === 'dropped'))
+    const notes = CC_COMMAND.test(m.text.trim()) || m.text.trim() === '/usage' ? [] : this.answered(c).filter(({ card: x }) => !x.told && (x.answer === 'changed' || x.answer === 'dropped'))
     if (!notes.length) return super.send(id, m, prompt)
-    for (const x of notes) x.told = true
+    for (const x of notes) x.card.told = true
     const next = prompt === undefined && !m.relayed ? '[The user writes:]' : '[End of the automatic message. The next message starts here:]'
-    try { return super.send(id, m, `[Automatic message from the app, not from the user]\n${notes.map(infoNote).join('\n')}\n\n${next}\n${prompt ?? promptOf(m.text, m.attach)}`) } catch (e) { for (const x of notes) delete x.told; throw e }
+    try { return super.send(id, m, `[Automatic message from the app, not from the user]\n${notes.map((x) => x.note()).join('\n')}\n\n${next}\n${prompt ?? promptOf(m.text, m.attach)}`) } catch (e) { for (const x of notes) delete x.card.told; throw e }
   }
 }

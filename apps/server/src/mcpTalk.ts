@@ -6,6 +6,7 @@ import { ALARM_MAX_MIN, ALARM_MIN_MIN, AlarmSet } from '@rw/core/contract/agentA
 import { ConfirmAsked } from '@rw/core/contract/agentConfirm'
 import { FilesCommitted } from '@rw/core/contract/agentChats'
 import { InfoAsked, InfoPatch } from '@rw/core/contract/projectInfoCard'
+import { TopicAsked, TopicChange } from '@rw/core/contract/topicCard'
 import type { Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
@@ -94,8 +95,28 @@ function registerConfirmTool(server: McpServer, post: (url: string, payload: unk
   })
 }
 
+/** 이미 있는 주제의 이름과 설명을 바꾸자고 묻는 카드 (12/25 피드백 18:59, agentTopicCard.ts). 카드만 연다 */
+function registerTopicTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  server.registerTool('topic_propose', {
+    title: 'Propose a topic change',
+    description: 'Propose a new name or description for one existing topic of this project, for example when its notes no longer match the description. It only opens a card in this conversation that shows the text before and after; nothing changes until the user presses Change on the card. The user can also edit your values first, or refuse. This is the only way for you to change an existing topic: do not edit workbench/research.yaml for it. The preview, star and done mark of a topic cannot be proposed, and a topic cannot be deleted. Read the topic ids and values now with project_status first. End your turn after the call: the answer comes with the user\'s next message. A new call for the same topic replaces its unanswered card, so send every field you want changed; cards of other topics stay.',
+    inputSchema: {
+      topic: z.string().max(200).describe('Id of the topic'),
+      changes: TopicChange.describe('Only the fields to change, with their whole new value. title: one line, up to 80 characters. description: up to 1000 characters; $…$ is math; empty removes it'),
+      why: z.string().max(300).describe('One sentence the user reads on the card: why change it now. In the language of the conversation'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async (a) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/topic`, a)
+    if (!r.ok) return r.error
+    const b = TopicAsked.parse(r.body)
+    return text(`Card opened${b.replaced ? ', replacing the earlier unanswered one for this topic' : ''} for the topic "${b.title}": ${b.fields.join(', ')}. Nothing is changed yet. Tell the user in one line and end your turn.`)
+  })
+}
+
 /** 프로젝트 정보를 바꾸자고 묻는 카드 (12/23 피드백 09:12, agentInfoCard.ts): 프로젝트의 주 대화와 하위 대화. 카드만 연다 */
 function registerInfoTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  registerTopicTool(server, post, chat)
   server.registerTool('project_info_propose', {
     title: 'Propose project info',
     description: 'Propose a change to this project\'s info, for example when its goal, scope or stage no longer matches the description. It only opens a card in this conversation that shows the changed fields; nothing changes until the user presses Change on the card. The user can also edit your values first, or refuse. This is the only way for you to change project info: do not edit workbench/research.yaml for it. The start date and "Show in the rail" cannot be proposed. Read the values now with project_status first. End your turn after the call: the answer comes with the user\'s next message. A new call replaces the unanswered card, so send every field you want changed.',
