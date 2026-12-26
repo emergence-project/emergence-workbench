@@ -57,7 +57,7 @@ const inputOf = (u: Usage) => (u.input_tokens ?? 0) + (u.cache_read_input_tokens
  * 12만이면 Claude Code가 응답 몫을 남겨 9만 남짓에서 줄여, 그림 몇 장 본 대화도 금방 요약돼 20만으로 올린다 (11/23 사용자 결정).
  * 앞 내용은 캐시 읽기(기본 값의 0.05배)라 20만을 다 채워도 한 요청에 약 $0.04 (Opus 5.5).
  * 12/2부터 설정 › 에이전트 › 권한과 자동화 범위 › 앱이 정하는 값에서 대화 종류별(중앙 · 그 밖) 모델 창의 %로 고른다 (RunInput.compactWindow, agentCompact.ts).
- * 대화가 값을 넘기지 않으면 그 밖의 대화의 처음 값(30%, 100만 창이면 33.3만)
+ * 대화가 값을 넘기지 않으면 그 밖의 대화의 처음 값(40%, 100만 창이면 43.3만)
  */
 export const AUTO_COMPACT_WINDOW: number = compactWindowFor(COMPACT_DEFAULTS.other)
 
