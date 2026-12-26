@@ -32,7 +32,7 @@ export function SpecEdit({ title, body, line, opts, onBody, onSave }: { title: s
   const editPiece = (n: number, i: number) => start(`${n}-${i}`, (base) => { const p: SpecPiece | undefined = specPieces(base).filter((x) => x.n === n)[i]; return p ? { text: p.text, put: (s) => putPiece(base, p, s) } : { text: '', put: (s) => (s.trim() ? addPiece(base, n, s) : base) } })
   const editor = (o: Open, name: string) => <div className="ad-part-edit" data-ui="칸 편집기">
     <ConceptEditor key={o.key} initial={o.text} options={opts} editView="live" label={name} hint={t('이 칸의 글을 적습니다.', 'Write this part.')} onChange={(s) => onBody(o.put(s))} onSave={onSave} onCancel={() => setOpen(null)} />
-    <div className="ad-btns"><Button sm data-ui="칸 수정 끝내기" onClick={() => setOpen(null)}>{t('편집 완료', 'Done')}</Button></div>
+    <div className="ad-btns"><Button sm data-ui="칸 수정 끝내기" onClick={() => setOpen(null)}>{t('수정 완료', 'Done')}</Button></div>
   </div>
   const pencil = (key: string, name: string, run: () => void) => open?.key !== key && <IconButton sm data-ui="칸 고치기" className="tip-end" data-tip={t('이 칸 수정', 'Edit this part')} aria-label={`${name} · ${t('수정', 'Edit')}`} onClick={run}>{Icon.pencil}</IconButton>
   const part = (n: number) => {
