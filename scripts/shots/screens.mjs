@@ -164,6 +164,8 @@ export const DEFAULT_SCREENS = [
   // 에이전트 제안 (12/2): 가운데 갈래 「에이전트 제안」, 올림 칩에서 맨 위 보고를 펼친 보고서와 대화, 그리고 거름 칩에서 고른 거른 것(줄마다 까닭 · 복원) (fixtures/sandbox-feedback/reports · screening)
   ['feedback-proposals', '#/feedback', '에이전트 보고서', ['[data-ui="피드백 갈래"] [role="radio"]:nth-child(2)', '[data-ui="제안 줄"]']],
   ['feedback-proposals-dropped', '#/feedback', '복원', ['[data-ui="피드백 갈래"] [role="radio"]:nth-child(2)', '제안 검수', '[data-ui="제안 검수 고르기"] [role="menuitemradio"]:nth-child(4)']],
+  // 좁은 폭의 제안 표 (12/26): 「분야」 · 「유형」을 접고 「내용」은 남는다. 창 폭과 접은 칸 검사는 shots.mjs
+  ['feedback-proposals-narrow', '#/feedback', '복원', ['[data-ui="피드백 갈래"] [role="radio"]:nth-child(2)', '제안 검수', '[data-ui="제안 검수 고르기"] [role="menuitemradio"]:nth-child(4)']],
   // 에이전트 대화 (10/21): 예제 실행기(agentSample.ts)가 계획 승인을 묻는 대화(계획 먼저)를 찍기 전에 만든다 (shots.mjs, {chat}). 오른쪽 사이드바 자리의 패널은 상단바 반짝이
   ['agent', '#/agent/{chat}', '계획 카드'],
   // 오른쪽 사이드바 세 칸 (11/30 「구조 통일」): 보통 대화의 작업 현황 (할 일 단계 · 답할 카드)
