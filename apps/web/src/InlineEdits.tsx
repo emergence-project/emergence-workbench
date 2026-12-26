@@ -5,6 +5,7 @@ import { BundleHead, keptLine, useBundles } from './EditBundles'
 import { hunkKeys, useHunkDraft, useSettledDrafts } from './hunkEdit'
 import { LeftDrafts } from './LeftDrafts'
 import { useConceptRender } from './conceptRender'
+import { useEditRender } from './editRender'
 import { onlySpacing, paintDiff } from './diffPaint'
 import { LIBRARY_SCOPE, SuggestionCard } from './SuggestionReview'
 import { claimLinks, LIBRARY_RID } from '@rw/core'
@@ -65,7 +66,7 @@ export function InlineReview({ row, rid }: { row: EditReviewRow; rid: string }) 
   const [rv, setRv] = useState<EditReview | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [fail, setFail] = useState<string | null>(null)
-  const render = useConceptRender(rid)
+  const render = useEditRender(row.target, useConceptRender(rid))
   const load = () => { agentEditsApi.review(k).then((r) => setRv(r.review)).catch((e: Error) => setFail(e.message)) }
   useEffect(load, [k, row.updated, row.changes])
   const bundles = useBundles(rv)
