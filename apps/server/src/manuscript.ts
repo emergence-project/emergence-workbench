@@ -14,11 +14,11 @@ import { readNoteMeta, type NoteMeta } from './noteMeta.js'
 import { assertRealInside, isMarkdownNote, WorkbenchError, type NoteKind, type SaveResult, type Workbench } from './workbench.js'
 import { withBlocks } from './noteBlocks.js'
 import { t } from './i18n.js'
+import { notPart } from './guideLocks.js'
 import { bibOutside, boxFailed, boxFailedText, leftOut, withOutside } from './texBox.js'
 import { addHighlightQuads, noteRecordMarks, XDVIPDFMX_PLAIN, type RecordScope } from './pdfRecords.js'
 import type { ManuscriptPart } from '@rw/core/contract/research'
 import { NOTE_ASSET } from '@rw/core/contract/notes'
-export type { ManuscriptPart }
 
 /**
  * 원고: 프로젝트가 이미 가진 LaTeX 원고(research.yaml의 sources.manuscript, 예: docs/model/main.tex).
@@ -195,7 +195,7 @@ function partOf(wb: Workbench, file: string): { abs: string; key: string } {
     const now = [info.main, ...info.parts.map((p) => p.file)].find((f) => sameNoteFile(f, file))
     if (now) return { abs: path.join(wb.repo, now), key: info.key }
   }
-  throw new WorkbenchError(400, t(`원고에 속한 파일이 아님: ${file}`, `Not a file of the manuscript: ${file}`))
+  throw new WorkbenchError(400, notPart(file))
 }
 const partFile = (wb: Workbench, file: string) => partOf(wb, file).abs
 
@@ -217,7 +217,7 @@ export function noteAsset(wb: Workbench, file: string, name: string, outputs?: s
 
 export function readPart(wb: Workbench, file: string): { content: string; hash: string } {
   // 링크를 따라간 실제 파일도 연구 저장소 안이어야 한다 (보안 검토 L1)
-  const content = fs.readFileSync(assertRealInside(wb.repo, partFile(wb, file), t(`원고에 속한 파일이 아님: ${file}`, `Not a file of the manuscript: ${file}`)), 'utf8')
+  const content = fs.readFileSync(assertRealInside(wb.repo, partFile(wb, file), notPart(file)), 'utf8')
   return { content, hash: hashOf(content) }
 }
 

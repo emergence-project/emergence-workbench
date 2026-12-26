@@ -6,7 +6,7 @@ import crypto from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
 import { CENTRAL_RID, type ChatMode, type ChatScope, type ChatWrite } from '@rw/core/contract/agentChats'
-import { autoOf, commandKind, heredocBodiesRemoved, LIBRARY_RID, neverBypass, writesFiles, runProgram, runPrograms, stateOnlyCommand, touchesSecret, unreadLabel, unreadWhy, varOnlyOutside, type ChatAutoValues, type ChatKind } from '@rw/core'
+import { autoOf, commandKind, heredocBodiesRemoved, holdsEdit, LIBRARY_RID, neverBypass, writesFiles, runProgram, runPrograms, stateOnlyCommand, touchesSecret, unreadLabel, unreadWhy, varOnlyOutside, type ChatAutoValues, type ChatKind } from '@rw/core'
 import { appTreeGit } from './agentAppTree.js'
 import { judgeAdded, judgeLent, lentRead, writePaths, type LentCtx } from './agentLent.js'
 import { protectedAsk, type ProtectedCtx } from './protectedList.js'
@@ -420,19 +420,21 @@ function judgeCommand(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
 }
 /** 방금 쓴 임시 파일을 치우는 rm 을 빼고 볼지 (chat-cleanup.ts): 읽기 전용 대화에서는 빼지 않는다. 빼면 줄이 「실행」이 되어 편집 · 삭제 막기를 지나간다 (12/1 검토) */
 const fresh = (ctx: PolicyCtx) => (ctx.write === 'read' ? {} : { exists })
+const readOnlyDeny = (more = ''): Verdict => ({ kind: 'deny', reason: t('읽기만 하는 대화라 고치지 않습니다', 'This conversation is read-only'), message: 'This conversation is read-only: do not change, move or delete files. Tell the user what you would change instead.' + more })
 function commandCore(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
   const gated = ctx.mode === 'plan' && !ctx.planOk
-  const does = commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: placer([ctx.repo, ...ctx.readable]), slashes: true, keepEdit: ctx.write === 'read' || gated, ...fresh(ctx) }) // keepEdit: 막던 편집이 묻기로 풀리지 않게 (명세 127(.agents/specs/archive/127-shell-reading-rest.md))
-  const auto = ctx.auto?.() ?? autoOf({ write: ctx.write, mode: ctx.mode }), what = clip(cmd, 80)
+  const where = { cwd: ctx.repo, home: os.homedir(), inside: placer([ctx.repo, ...ctx.readable]), slashes: true, keepEdit: ctx.write === 'read' || gated, ...fresh(ctx) } // keepEdit: 막던 편집이 묻기로 풀리지 않게 (명세 127(.agents/specs/archive/127-shell-reading-rest.md))
+  const does = commandKind(cmd, where), auto = ctx.auto?.() ?? autoOf({ write: ctx.write, mode: ctx.mode }), what = clip(cmd, 80)
   if (ctx.mode === 'auto' && ctx.write !== 'read') return autoCore(ctx, cmd, summary)
   // 읽기 전용: 새 자리와 주고받는 git 가운데 저장소를 바꾸는 것(설정 쓰기 · 원격 정하기 · 받기)은 그 git 때문에 밖이 되어도 전처럼 막는다 (11/27 검토)
-  if (ctx.write === 'read' && does === 'outside' && GIT_REPO_WRITE.test(cmd) && commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true }) === 'outside') return { kind: 'deny', reason: t('읽기만 하는 대화라 고치지 않습니다', 'This conversation is read-only'), message: 'This conversation is read-only: do not change, move or delete files. Tell the user what you would change instead.' }
+  if (ctx.write === 'read' && does === 'outside' && GIT_REPO_WRITE.test(cmd) && commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true }) === 'outside') return readOnlyDeny()
+  if (ctx.write === 'read' && does !== 'read' && holdsEdit(cmd, where)) return readOnlyDeny(' This line changes files or git: run the rest without that part. To keep its output, write it to a path spelled out under /tmp.')
   if (does === 'read') {
     if (auto.read) return { kind: 'allow' }
     return { kind: 'ask', summary, key: 'read', label: t('읽기', 'Read'), does, turnOn: 'read' }
   }
   if (does === 'edit' || does === 'delete') {
-    if (ctx.write === 'read') return { kind: 'deny', reason: t('읽기만 하는 대화라 고치지 않습니다', 'This conversation is read-only'), message: 'This conversation is read-only: do not change, move or delete files. Tell the user what you would change instead.' }
+    if (ctx.write === 'read') return readOnlyDeny()
     if (gated) return { kind: 'deny', reason: t('계획을 승인하기 전이라 고치지 않습니다', 'Not changed before the plan is approved'), message: `Plan first: do not change anything yet. When your plan is ready, call ${PLAN_TOOL} with the plan; the user approves it in the app, then you can make the changes.` }
     if (does === 'delete') return { kind: 'ask', summary, key: `delete:${cmd}`, label: t(`삭제 · ${what}`, `Delete · ${what}`), does, once: true }
     // 편집 자동 수락이 묻지 않고 맡는 편집은 git 내부(.git: 훅 · 설정은 git이 실행한다) 밖만 (11/27 보안 검토). 링크로 밖을 가리키는 곳은 위의 does 가 이미 밖이다

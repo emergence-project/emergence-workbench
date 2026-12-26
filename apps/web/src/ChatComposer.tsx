@@ -36,7 +36,7 @@ import type { Trust } from './chatTrust'
  */
 
 /** 입력란을 바깥에서 채울 때 (기다리는 지시 고치기). n이 바뀌면 채운다 */
-/** 바깥에서 입력란을 채울 것. text가 없으면 쓰던 글은 두고 붙일 것만 더한다 (대화에서 고른 글 「답글」) */
+/** 바깥에서 입력란을 채울 것. text가 없으면 쓰던 글은 두고 붙일 것만 더한다 (대화에서 고른 글 「대화에 첨부」) */
 export type Fill = { text?: string; n: number; attach?: Attach[]; images?: ImageIn[] }
 
 // ---------- 권한 · 모델 · 생각 깊이 ----------
@@ -227,7 +227,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     // 적던 글이 있으면 지우지 않고 그 뒤에 붙인다 (fillDraft와 같게, 12/22)
     if (fill.text !== undefined) { const had = text.trim(), next = `${had ? `${had}\n\n` : ''}${markdownToBullets(fill.text)}`; setText(next); setCaret(next.length) }
     // 기다리던 지시를 고칠 때 붙인 것 · 그림도 함께 돌아온다
-    if (fill.attach?.length) setAttach((a) => [...a, ...fill.attach!.filter((x) => !a.some((y) => y.kind === x.kind && y.ref === x.ref && y.text === x.text))])
+    if (fill.attach?.length) setAttach((a) => [...a, ...fill.attach!.filter((x) => !a.some((y) => attachKey(y) === attachKey(x)))])
     if (fill.images?.length) addPictures(fill.images.map((im, i) => ({ ...im, name: im.name || t(`그림 ${i + 1}`, `Image ${i + 1}`) })))
     box.current?.focus()
   }, [fill?.n]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -369,7 +369,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
 
   /** 첨부 하나: 그림 카드와 같은 높이의 타일, 누르면 위에 펼쳐 보기(그림 · 경로 · 전문), × 는 오른쪽 위 (12/25 시안 attach A. 그 전에는 한 줄 칩, 11/30 시안 1절 안 B) */
   const tile = (id: string, a: Attach, im: ImageIn | undefined, remove: () => void) => (
-    <AttachTile key={id} kind={a.kind} label={a.label} title={a.text ?? a.ref} im={im} open={openChip === id} onOpen={() => setOpenChip(openChip === id ? null : id)} onRemove={remove} />
+    <AttachTile key={id} kind={a.kind} label={a.label} title={a.text ?? a.ref} note={a.note} im={im} open={openChip === id} onOpen={() => setOpenChip(openChip === id ? null : id)} onRemove={remove} />
   )
   return (
     <div ref={root} className={`ac-composer${dropping ? ' drop' : ''}`} data-ui="에이전트 입력란" onKeyDown={(e) => { if (e.target !== box.current) sendKey.onKeyDown(e) }}>

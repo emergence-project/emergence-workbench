@@ -43,7 +43,7 @@ export const SYMBOL_GROUPS_KO = (g: { icons: Record<'pencil' | 'trash' | 'play' 
       { mark: g.icons.update, name: '받기', meaning: '새 버전을 받아 앱을 다시 시작 (흔한 다운로드 기호, 주황 점과 함께)', where: '레일 아래, 새 버전이 있을 때' },
       { mark: g.icons.comment, name: '코멘트 · 기록', meaning: '연구 내용(노트·PDF)에 말 남기기. 말풍선은 기록 묶음의 그림입니다', where: '오른쪽 레일, 왼쪽 사이드바 기록, 기록 탭' },
       { mark: g.icons.memo, name: '메모', meaning: '기록 종류: 프로젝트나 노트 옆에 적어 두는 것 (M 키)', where: '기록 줄 맨 앞, 기록 종류 고르기, 달력' },
-      { mark: g.icons.todo, name: '할 일', meaning: '기록 종류: 할 것. 목록 모양(12/1, 그 전에는 빈 체크 상자). 끝내기는 카드 상단줄 오른쪽 ✓', where: '기록 카드 상단줄의 이름 앞, 입력란의 할 일 칩' },
+      { mark: g.icons.todo, name: '할 일', meaning: '기록 종류: 할 것. 목록 모양(12/1, 그 전에는 빈 체크 상자). 끝내기는 카드 상단줄 오른쪽 ✓', where: '기록 카드 상단줄의 이름 앞, 기록 종류 고르기' },
       { mark: g.icons.ask, name: '질문', meaning: '기록 종류: 묻는 것 (말풍선 안 ?)', where: '기록 줄 맨 앞, 기록 종류 고르기' },
       { mark: g.icons.send, name: '지시', meaning: '기록 종류: 에이전트에게 보내는 일 (종이비행기)', where: '기록 줄 맨 앞, 기록 종류 고르기' },
       { mark: g.icons.feedback, name: '피드백', meaning: '앱 화면의 이 자리에 남긴 말 (피드백 모드, 피드백 모아 보기)', where: '상단바, 레일' },
