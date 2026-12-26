@@ -170,6 +170,31 @@ describe('GitHub에 묻는 횟수와 실패', () => {
   })
 })
 
+describe('합친 PR의 한 일', () => {
+  const body = JSON.stringify({ body: '이유: 가\n\n변경: 목록을 나눠 읽는다.\n\n검증: 나' })
+  it('합친 PR의 설명에서 읽고, 한 번 읽은 것은 다시 묻지 않는다. 합치지 않은 번호는 GitHub에 묻지도 않는다', async () => {
+    const calls: string[][] = [], r = admin(async (_d, args) => { calls.push(args); return body })
+    expect(await r.didOf(2)).toEqual(['목록을 나눠 읽는다.'])
+    expect(await r.didOf(2)).toEqual(['목록을 나눠 읽는다.'])
+    expect(calls).toEqual([['pr', 'view', '2', '--json', 'body']])
+    expect(await r.didOf(99)).toBeNull()
+    expect(calls).toHaveLength(1)
+  })
+  it('읽지 못하면 실패를 알리고, 다음에 다시 읽는다', async () => {
+    let down = true
+    const r = admin(async () => { if (down) throw new Error('offline'); return body })
+    await expect(r.didOf(2)).rejects.toThrow('offline')
+    down = false
+    expect(await r.didOf(2)).toEqual(['목록을 나눠 읽는다.'])
+  })
+  it('관리자 앱이 아니거나 GitHub를 쓰지 못하면 주지 않는다', async () => {
+    const calls: string[][] = []
+    expect(await appDocsReader({ root, admin: false, chats, gh: fakeGh(() => [], calls) }).didOf(2)).toBeNull()
+    expect(await admin().didOf(2)).toBeNull()
+    expect(calls).toEqual([])
+  })
+})
+
 describe('관리자 앱이 아닌 앱', () => {
   it('git이 있어도 앱 소개만 준다', async () => {
     const calls: string[][] = [], r = appDocsReader({ root, admin: false, chats, gh: fakeGh(() => [], calls) })
@@ -203,6 +228,9 @@ describe('서버 길', () => {
       expect((await get(`/api/app-docs/file?path=${encodeURIComponent(SPEC)}`)).json()).toMatchObject({ path: SPEC, from: null, text: expect.stringContaining('5 main의 명세') })
       for (const p of ['..%2Foutside%2FAGENTS.md', '%2Fetc%2Fhosts', 'secret.txt']) expect((await get(`/api/app-docs/file?path=${p}`)).statusCode, p).toBe(404)
       expect((await get('/api/app-docs/file')).statusCode).toBe(400)
+      // PR 번호는 양의 정수만 받고, 합친 PR이 아니면 404다
+      for (const n of ['0', '-1', 'x', '1.5', '2%20--web']) expect((await get(`/api/app-docs/pr?number=${n}`)).statusCode, n).toBe(400)
+      expect((await get('/api/app-docs/pr?number=99')).statusCode).toBe(404)
       for (const method of ['POST', 'PUT', 'DELETE'] as const) expect((await app.inject({ method, url: '/api/app-docs/file' })).statusCode).toBe(404)
       // 열기: 읽기가 주지 않는 파일은 열지 않는다
       for (const p of ['../outside/AGENTS.md', '/etc/hosts', 'secret.txt']) expect((await app.inject({ method: 'POST', url: '/api/app-docs/open', payload: { path: p } })).statusCode, p).toBe(404)

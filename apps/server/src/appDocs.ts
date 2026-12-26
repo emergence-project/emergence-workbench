@@ -14,6 +14,7 @@ import { z } from 'zod'
 import { ABOUT_MD_DIRS, branchAgent, branchOnly, changedAfterApproval, ciOf, docTabOf, firstHeading, frontMatter, historyRow, isProtected, joinJudged, JUDGED_GREP, linkSpecPrs, lostJudgments, nameStatus, prDid, openTodos, PRESSED_GREP, PROTECTED_LIST_FILE, protectedPaths, readJudged, readPressed, readSpecDoc, readTodo, realFrom, repoWeb, sameSpec, specApproval, specHistory, specJudgments, specLines, specLinkOf, specProgress, TODO_FILE, todoAsks, touchesSecret, type HistoryRow, type JudgedOn, type PressedOn, type RealEvidence, type SpecDoc, type SpecPr, type StatusPr } from '@rw/core'
 import type { AppDoc, AppDocCheck, AppDocCourse, AppDocFile, AppDocs, AppDocSource, AppDocsTree, AppDocWrite, AppDraft } from '@rw/core/contract/appDocs'
 import { seenTexts, sha256 } from './appDocsApproval.js'
+import { didReader } from './appDocsDid.js'
 import { isInside } from './fsutil.js'
 import { git, gitBuffer, GIT_TIMEOUT } from './git.js'
 import { highRiskFiles } from './highRisk.js'
@@ -411,17 +412,8 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
     return last ? iso(last) : null
   }
 
-  const dids = new Map<number, Promise<string[]>>()
   const reader: AppDocsReader = {
-    async didOf(number) {
-      const m = admin ? await mainNow() : null
-      if (!gh || !m?.merged.some((p) => p.number === number)) return null
-      const had = dids.get(number) ?? gh(root, ['pr', 'view', String(number), '--json', 'body']).then((s) => prDid(z.object({ body: z.string() }).parse(JSON.parse(s)).body))
-      dids.set(number, had)
-      // 읽지 못한 것은 남기지 않는다: 다음에 펼치면 다시 읽는다
-      had.catch(() => dids.delete(number))
-      return had
-    },
+    didOf: didReader(gh, root, async () => (admin ? await mainNow() : null)?.merged.map((p) => p.number) ?? []),
     async facts() {
       const m = admin ? await mainNow() : null
       if (!m) return null
