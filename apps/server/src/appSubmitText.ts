@@ -2,7 +2,26 @@
  * app_submit의 답 글 (mcpChats.ts에서 나눔, 12/25 피드백 「app_submit」): 이미 있는 PR에 올렸을 때 「Updated PR」이라고만 해
  * 제목과 설명도 바뀐 것으로 읽혔다. 이제 바꿨는지, 바꾸지 못했으면 그 까닭(kept)을 적는다
  */
-import { AppSubmitted } from '@rw/core/contract/agentChats'
+import { AppSubmitted, type AppSynced } from '@rw/core/contract/agentChats'
+
+/** app_sync의 답 가운데 main을 병합한 결과 (12/26) */
+export function mergedText({ state, files, links = [] }: AppSynced['merge']): string {
+  const list = files.join(', ')
+  switch (state) {
+    case 'merged': return 'main is merged into your branch and committed.'
+    case 'already': return 'Your branch already contains main.'
+    case 'conflict': return `main conflicts with your branch in: ${list}. The merge is open in your folder with conflict markers: resolve these files, run git add -A and git commit --no-edit, then call app_sync again for the packages.`
+    case 'open': return files.length
+      ? `Nothing was merged now, because an earlier merge is still open with unresolved conflicts in: ${list}. Do not commit yet: first resolve these files and remove the conflict markers, then run git add -A and git commit --no-edit, and call app_sync again.`
+      : 'Nothing was merged now, because an earlier merge is still open. No file is marked as unresolved: check that no conflict markers (<<<<<<<) are left in the files, then run git add -A and git commit --no-edit, and call app_sync again.'
+    case 'dirty': return 'main was NOT merged, because the folder has uncommitted changes. Commit them (git add -A, git commit), then call app_sync again.'
+    case 'guarded': return ['main was NOT merged and nothing in your folder changed.',
+      ...(files.length ? [`These protected files differ from main after the merge, and the app writes them only as they are in main: ${list}.`] : []),
+      ...(links.length ? [`These protected paths are, or were, a symbolic link or a submodule, which the app does not write: ${links.join(', ')}.`] : []),
+      'Tell the user which files these are; the user has to merge them.'].join(' ')
+    case 'manual': return 'main was NOT merged, because this is an older work folder: run git merge origin/main.'
+  }
+}
 
 export function submittedText(body: unknown): string {
   const b = AppSubmitted.parse(body)

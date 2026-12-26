@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
-import { chromiumLaunch } from './boxed.mjs'
+import { caseBrowser } from './boxed.mjs'
 import { openMain, seedTaskDocs } from './task-docs.mjs'
 
 // 작업 문서(명세 107)에서 누르고 적는 차례를 진짜 서버(예제 모드)에 대고 본다: 1절 확인 · 고치기 · 부딪힘, 판정 넷과 이유, 완료 조건 확인, 닫기 · 다시 열기.
@@ -38,7 +38,7 @@ const seen = (await (await fetch(`${R}/tasks/${mail.task}/marks`)).json()).claim
 await post(`${R}/tasks/${mail.task}/claims/C-01/verdict`, { verdict: 'send-back', reason: '표도 붙여 주세요', seen })
 const gathered = Date.now() + 10_500
 
-const browser = await chromium.launch(chromiumLaunch([]))
+const browser = await caseBrowser(chromium)
 const checks = []
 async function eventually(fn, message) {
   for (let i = 0; i < 100; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 50)) }
