@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent, type Ref, type SyntheticEvent, type TextareaHTMLAttributes } from 'react'
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type FocusEvent, type KeyboardEvent, type Ref, type SyntheticEvent, type TextareaHTMLAttributes } from 'react'
 import { flushSync } from 'react-dom'
 import { bulletsToMarkdown, markdownToBullets } from '@rw/core'
-import { onListKey } from '../listInput'
+import { onListKey, onListPaste } from '../listInput'
 import { hereRid, useRefMenu } from '../RefMenu'
 import { refLink } from '../refText'
 import { SendArea } from './SendArea'
@@ -11,7 +11,7 @@ import { SendArea } from './SendArea'
  * 줄 맨 앞의 「- 」 · 「* 」는 글머리 「• 」로 보이고, • 줄에서 Enter는 다음 •, 빈 •에서 Enter는 목록 끝, Tab · Shift+Tab은 들여쓰기 · 내어쓰기.
  * 부르는 쪽의 값(value · setValue)은 늘 마크다운(「- 」)이다: •는 이 입력란 안에서만 보이므로 저장 · 보내기 · 초안(draftMap)은 고치지 않아도 된다.
  * 바깥에서 온 글(되살린 초안, 고치기로 연 저장된 글)의 줄 맨 앞 「- 」도 「• 」로 보인다(12/1 피드백 「- 가 바뀌지 않고 아랫줄에 반복」: 전에는 「- 」 그대로 보여 Enter마다 「- 」가 이어졌다).
- * 한글 조합 중에는 바꾸지 않는다(onListKey).
+ * 붙여 넣은 글의 「- 」도 「• 」로 보인다(12/26, onListPaste). 한글 조합 중에는 바꾸지 않는다(onListKey).
  */
 export function useListText(value: string, setValue: (v: string) => void) {
   // 보이는 글(• 포함). 바깥 값이 이 글의 마크다운과 다르면(보낸 뒤 비우기, 초안 되살리기, 받아 온 글) 바깥 값을 • 로 바꿔 보인다
@@ -23,6 +23,7 @@ export function useListText(value: string, setValue: (v: string) => void) {
     value: display, set,
     onChange: (e: ChangeEvent<HTMLTextAreaElement>) => set(e.target.value),
     onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => onListKey(e, set, { bullets: true }),
+    onPaste: (e: ClipboardEvent<HTMLTextAreaElement>) => onListPaste(e),
   }
 }
 
@@ -43,10 +44,12 @@ function fitHeight(el: HTMLTextAreaElement): void {
  * @ · [[를 치면 노트 · 개념노트 · 문헌 · 파일을 찾는 목록이 뜨고, 고른 것은 글 속 링크로 들어간다 (12/23 사용자 결정 「기본 설정으로」).
  * grow: 높이를 글에 맞춘다 (12/2 피드백 「편집할 때 itemize/enumerate가 깨진다」: 저장된 글을 고치기로 열면 세 줄 상자에 갇혀 번호 · 글머리 목록이 보이지 않았다)
  */
-export function ListArea({ value, onText, onKeyDown, onSelect, onBlur, onSend, grow, rid, ref, ...rest }: AreaProps & {
+export function ListArea({ value, onText, onKeyDown, onSelect, onBlur, onPaste, onSend, grow, rid, agents, ref, ...rest }: AreaProps & {
   value: string; onText(v: string): void; onSend?(): void; grow?: boolean
   /** 참조를 찾을 프로젝트. 없으면 지금 화면의 프로젝트 */
   rid?: string
+  /** 여기 적은 @claude가 에이전트를 부르는가: @ 목록의 맨 위에 에이전트를 둔다 */
+  agents?: boolean
 }) {
   const list = useListText(value, onText)
   const own = useRef<HTMLTextAreaElement | null>(null)
@@ -62,12 +65,13 @@ export function ListArea({ value, onText, onKeyDown, onSelect, onBlur, onSend, g
     const link = refLink(x, rid ?? hereRid())
     flushSync(() => list.set(el.value.slice(0, at.start) + link + el.value.slice(at.end)))
     el.setSelectionRange(at.start + link.length, at.start + link.length)
-  }, rid)
+  }, rid, agents)
   const area = {
     ...rest, ref: setRef, value: list.value,
     onChange: (e: ChangeEvent<HTMLTextAreaElement>) => { list.onChange(e); refs.sync() },
     onSelect: (e: SyntheticEvent<HTMLTextAreaElement>) => { onSelect?.(e); refs.sync() },
     onBlur: (e: FocusEvent<HTMLTextAreaElement>) => { refs.close(); onBlur?.(e) },
+    onPaste: (e: ClipboardEvent<HTMLTextAreaElement>) => { onPaste?.(e); list.onPaste(e) },
     onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => { if (refs.key(e)) return; onKeyDown?.(e); if (!e.defaultPrevented) list.onKeyDown(e) },
   }
   return <>{onSend ? <SendArea {...area} onSend={onSend} /> : <textarea {...area} />}{refs.menu}</>

@@ -212,6 +212,7 @@ groups:
           - settings/latex
           - settings/sync
           - settings/backup
+          - settings/storage
           - settings/updates
           - settings/multi-device
           - settings/phone

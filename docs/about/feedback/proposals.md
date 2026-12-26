@@ -33,7 +33,7 @@ code:
   - 검수 대화는 기다리는 보고를 오래된 것부터 30건씩 읽습니다. 남은 것이 있으면 판정한 뒤 다시 읽습니다. 그 검수에서 보류한 것은 다음 검수가 봅니다.
   - 12/25 전의 판정은 옛 기준 번호로 적혀 있어, 앱이 지금 번호로 바꿔 보여 줍니다.
   - 판정마다 근거를 번호 목록으로 보고서의 「검수」 칸에 남기고, 올림은 한 번에 다섯 건까지입니다.
-  - 대화 종류 「피드백 검수」의 처음 값은 읽기만 · Opus이고(Fable은 고위험 PR 같은 중요한 검수에만 씁니다, 12/2 사용자 결정), 계정은 앱 고치기의 계정을 따릅니다.
+  - 대화 종류 「피드백 검수」의 권한은 읽기만이고, 계정 · 모델 · 노력은 대화 기본 설정의 기본값을 따릅니다(12/26).
   - 비용과 실패: 하루 3번까지, 도는 검수가 있으면 겹쳐 열지 않고, 대기 수로 여는 검수는 앞 검수 1시간 뒤부터, 검수가 오류로 끝나면 1시간 쉽니다. 다른 컴퓨터를 서버로 쓰면 이 컴퓨터는 저절로 열지 않습니다.
 - **사용자:** 피드백 화면의 「에이전트 제안」 갈래에서 검수가 올린 보고를 보고서로 읽습니다. 「승인 · 피드백으로」로 받으면 피드백 원문에 그 유형의 항목 하나가 생기고 남긴 이는 「에이전트」입니다. 그 뒤는 여느 피드백과 같습니다.
   - 「거절」할 수 있습니다. 검수가 거른 것은 한 줄 요약(합침은 합친 곳, 거름은 기준과 첫 까닭)과 함께 보이고 「복원」으로 올립니다(사용자가 거절한 것은 복원하지 않습니다). 까닭 전체는 보고서의 「검수」 칸에 있습니다.
@@ -92,7 +92,7 @@ code:
   - The screening reads the waiting reports 30 at a time, the oldest first. When more wait, it judges those and reads again. What it held is left to the next screening.
   - Verdicts from before 12/25 were written with the old criterion numbers; the app shows them as the current numbers.
   - Each verdict leaves its reasons as a numbered list in the report's Screening row, and at most five are raised per screening.
-  - The conversation kind "Feedback screening" starts read only with Opus (Fable is kept for important reviews such as high-risk pull requests, a 12/2 user decision) and uses the App fixes account.
+  - The conversation kind "Feedback screening" is read only, and its account, model and effort follow Conversation defaults (12/26).
   - Cost and failure: at most three a day; never two at once; one opened by the waiting count only an hour after the previous; an hour's pause after one ends in an error. When another computer is the server, this one does not open it by itself.
 - **The user:** reads the reports the screening raised in the "Agent proposals" branch of the Feedback screen. "Accept · to feedback" adds one item of that type to the feedback file, left by "Agent"; from there it is ordinary feedback.
   - The user can reject a report. Reports the screening dropped show with a one-line summary (where it was merged, or the criterion and first reason of a drop), and "Restore" raises them (a report the user rejected is not restored). The full reasons are in the Screening row of the report.

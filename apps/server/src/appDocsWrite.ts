@@ -544,9 +544,9 @@ export function appDocsWriter(d: WriteDeps) {
     }),
     /** 확인 대화의 결과를 적는다 (appDocsDone.ts). same = 확인할 때 본 글과 지금 글이 같은가 */
     reviewed: (p: string, same: (cur: DocNow) => boolean, results: readonly Reviewed[], tries: readonly Tried[]) => queue(async () => {
-      const cur = await need(p), text = same(cur) ? reviewSpec(cur.text, results, tries, today()) : null
+      const day = today(), cur = await need(p), text = same(cur) ? reviewSpec(cur.text, results, tries, day) : null
       if (text === null) throw missing()
-      return text === cur.text ? { write: null, changed: null } : put(cur, text, reviewStep(cur, results, tries, today()))
+      return text === cur.text ? { write: null, changed: null } : put(cur, text, reviewStep(cur, results, tries, day))
     }),
     choose: (b: AppDocWriteAct) => queue(() => choose(b)),
     takeTodo: (id: string) => queue(() => takeTodo(id)),

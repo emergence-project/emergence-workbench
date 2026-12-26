@@ -221,7 +221,7 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
             <summary>{t(`같은 지적 ${e.merged.length}건을 이 항목으로 합침`, `Merged ${plural(e.merged.length, 'duplicate')} into this item`)} · {e.merged.map((m) => `${m.date.slice(5)} ${m.time}`).join(', ')}</summary>
             {e.merged.map((m) => (
               <div key={`${m.source ?? ''} ${m.date} ${m.time} ${m.n}`} className="fbp-merged-one">
-                <span className="muted">{m.date.slice(5)} {m.time} · {m.source ? `${m.source} · ` : ''}{shown(m.kind)} · {uiShown(m.target)}</span>
+                <span className="muted">{m.date.slice(5)} {m.time} · {m.source ? `${m.source} · ` : ''}{kindName(m.kind)} · {uiShown(m.target)}</span>
                 <MemoText text={m.text} />
               </div>
             ))}
@@ -320,7 +320,7 @@ export function FeedbackText({ e, locked, bubble, onChanged }: { e: Pick<Feedbac
   return (
     <div className="fbp-text">
       <ListArea className="fbp-input" grow autoFocus value={draft} onText={setDraft} onSend={() => { if (draft.trim()) save(draft) }}
-        onKeyDown={(ev) => { if (ev.key === 'Escape') cancel() }} />
+        onKeyDown={(ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); cancel() } }} />
       <span className="fbp-edit on">
         <SegmentedInline small className="fbp-kind" role="radiogroup" aria-label={t('유형', 'Type')} data-ui="피드백 유형 고르기">
           {PICKABLE.map((k) => <button key={k} type="button" role="radio" className={kind === k ? 'on' : ''} aria-checked={kind === k} onClick={() => setKind(k)}>{kindName(k)}</button>)}

@@ -17,6 +17,8 @@ export type AskText = {
   hint?: string
   /** 확인 버튼 말 (기본 "확인") */
   ok?: string
+  /** 비워도 되는 글(이유 · 메모). 없으면 빈칸일 때 확인 버튼을 끈다 */
+  optional?: boolean
   /** 적은 글을 보고 칸 아래에 덧붙일 알림 (예: 같은 이름이 이미 있음). 막지는 않는다 */
   note?: (value: string) => string | undefined
 }
@@ -36,6 +38,22 @@ export type AskConfirm = {
   ok: string
   /** 되돌릴 수 없는 일: 확인 버튼을 빨간 테두리로 하고, 처음 누를 곳을 취소에 둔다 (Enter로 바로 지우지 않게) */
   danger?: boolean
+}
+
+/**
+ * 화면이 바뀌면 창을 닫는다 (뒤로 · 폰의 밀어서 뒤로): 앱 틀에 있는 창은 화면과 함께 없어지지 않아 다음 화면을 덮은 채 남는다.
+ * 연 뒤에 주소가 달라졌을 때만 닫는다: 주소를 막 바꾸고 연 창은 늦게 오는 hashchange에 닫히지 않게
+ */
+export function closeOnNavigate(hash: () => string, close: () => void, win: EventTarget): () => void {
+  const at = hash()
+  const on = () => { if (hash() !== at) close() }
+  win.addEventListener('hashchange', on)
+  return () => win.removeEventListener('hashchange', on)
+}
+export function useCloseOnNavigate(open: boolean, close: () => void) {
+  const last = useRef(close)
+  useEffect(() => { last.current = close })
+  useEffect(() => open ? closeOnNavigate(() => location.hash, () => last.current(), window) : undefined, [open])
 }
 
 type Pending = (AskText & { confirm?: false; resolve(v: string | null): void })
@@ -60,8 +78,9 @@ export function askConfirm(opts: AskConfirm): Promise<boolean> {
 export function AskTextHost() {
   const [p, setP] = useState<Pending | null>(null)
   useEffect(() => { show = setP; return () => { show = null } }, [])
+  const done = (v: string | null) => { setP(null); p?.resolve(v) }
+  useCloseOnNavigate(!!p, () => done(null))
   if (!p) return null
-  const done = (v: string | null) => { setP(null); p.resolve(v) }
   if (p.confirm) return <ConfirmDialog key={p.title} p={p} done={done} />
   return <AskTextDialog key={p.title + (p.initial ?? '')} p={p} done={done} />
 }
@@ -81,17 +100,18 @@ function ConfirmDialog({ p, done }: { p: AskConfirm; done(v: string | null): voi
   )
 }
 
-function AskTextDialog({ p, done }: { p: AskText; done(v: string | null): void }) {
+export function AskTextDialog({ p, done }: { p: AskText; done(v: string | null): void }) {
   const [value, setValue] = useState(p.initial ?? '')
   const input = useRef<HTMLInputElement>(null)
+  const empty = !p.optional && !value.trim()
   useEffect(() => { input.current?.focus(); input.current?.select() }, [])
   const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); done(value) }
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); if (!empty) done(value) }
   }
   return (
     <Dialog ui="입력" title={p.title} onClose={() => done(null)} footer={<>
       <Button onClick={() => done(null)}>{t('취소', 'Cancel')}</Button>
-      <Button primary onClick={() => done(value)}>{p.ok ?? t('확인', 'OK')}</Button>
+      <Button primary disabled={empty} onClick={() => done(value)}>{p.ok ?? t('확인', 'OK')}</Button>
     </>}>
       <label className="field">{p.label && <span>{p.label}</span>}
         <input ref={input} value={value} placeholder={p.placeholder} onChange={(e) => setValue(e.target.value)} onKeyDown={onKey} />

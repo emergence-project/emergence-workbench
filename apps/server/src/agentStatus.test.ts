@@ -286,7 +286,7 @@ describe('에이전트 맥락 요약', () => {
     const st = agentWrite(io, store, { target, baseHash: (fileHash(wb, target.file)), edits: [{ old: '원래 글', new: '고친 글' }], agent: 'codex' })
     expect(st.ok).toBe(true)
     const solved = { ...target, file: 'workbench/calc/solved/note.md' }
-    agentWrite(io, store, { target: solved, baseHash: fileHash(wb, solved.file), edits: [{ old: '확인한 글', new: '고침' }], agent: 'claude-code' })
+    store.update((d) => { d.attempts.push({ key: 'solved', target: solved, title: 'solved', at: '2026-10-10T00:00:00Z', agent: 'claude-code' }) }) // 명세 136 전에 남은 시도
     store.update((d) => {
       d.pending[0]!.since = new Date(2026, 9, 10, 12, 30).toISOString()
       d.pending[0]!.agents = ['codex', 'claude-code']

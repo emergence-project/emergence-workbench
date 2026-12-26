@@ -1,11 +1,10 @@
-import { isConceptId } from '@rw/core'
 import type { LibraryInfo } from './api'
 import { ConceptNoteView } from './ConceptNotes'
 import { LibraryNote } from './Library'
 import { MissingConcept } from './MissingConcept'
+import { isTexConcept } from './topicOf'
 import { t } from './i18n'
 import { EmptyBox } from './parts/Empty'
-
 
 /**
  * 프로젝트 안의 개념노트 탭 (App.tsx renderTab). Markdown 개념노트는 읽기 화면(2026-10-04 재설계), 옛 LaTeX 노트는 예전 편집기.
@@ -15,12 +14,11 @@ import { EmptyBox } from './parts/Empty'
 export function ProjectConceptTab({ id, library, rid, project, tocOwner, onChanged, onSaved }: {
   id: string; library: LibraryInfo | null; rid: string; project: string; tocOwner: string | null; onChanged(): void; onSaved(msg: string): void
 }) {
-  const format = (x: string) => library?.notes.find((n) => n.kind === 'concept' && n.id === x)?.format
-  const note = (x: string) => format(x) === 'md' || (library && format(x) === undefined)
-    ? <ConceptNoteView key={`md/${x}`} id={x} info={library} rid={rid} project={project} side="external" tocOwner={tocOwner} onChanged={onChanged} onSaved={onSaved} />
-    : <LibraryNote key={`concept/${x}`} kind="concept" id={x} info={library} rid={rid} project={project} onChanged={onChanged} onSaved={onSaved} />
-  if (library && !library.notes.some((n) => n.kind === 'concept' && n.id === id)) return <MissingConcept key={`missing/${id}`} name={id} info={library} rid={rid} onChanged={onChanged} renderNote={note} />
-  // 파일 id가 될 수 없는 이름(빈칸 등)은 라이브러리 목록을 받을 때까지 기다린다: 예전 편집기가 그 이름으로 읽다 400을 내지 않게
-  if (!library && !isConceptId(id)) return <div className="ws-doc"><section className="pane"><EmptyBox center>{t('읽는 중…', 'Loading…')}</EmptyBox></section></div>
+  const note = (x: string) => isTexConcept(library, x)
+    ? <LibraryNote key={`concept/${x}`} kind="concept" id={x} info={library} rid={rid} project={project} onChanged={onChanged} onSaved={onSaved} />
+    : <ConceptNoteView key={`md/${x}`} id={x} info={library} rid={rid} project={project} side="external" tocOwner={tocOwner} onChanged={onChanged} onSaved={onSaved} />
+  // 라이브러리 목록을 받아야 어느 편집기인지 안다: 그 전에 예전 편집기를 띄우면 Markdown 노트를 LaTeX로 읽고 컴파일하려 든다
+  if (!library) return <div className="ws-doc"><section className="pane"><EmptyBox center>{t('읽는 중…', 'Loading…')}</EmptyBox></section></div>
+  if (!library.notes.some((n) => n.kind === 'concept' && n.id === id)) return <MissingConcept key={`missing/${id}`} name={id} info={library} rid={rid} onChanged={onChanged} renderNote={note} />
   return note(id)
 }

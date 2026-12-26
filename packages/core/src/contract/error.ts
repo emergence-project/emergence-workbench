@@ -10,7 +10,7 @@ export const ErrorReply = z.object({
   error: z.string(),
   /** 409(ConflictError): 지금 파일의 hash. 화면은 이것으로 다시 읽고 고른다 */
   currentHash: z.string().optional(),
-  /** 428(POST /api/agent-edits/write, 확인된 노트): 시도를 지울 때 쓰는 대상 키 */
-  key: z.string().optional(),
+  /** 앱 비밀번호가 없거나 틀려 거절함 (명세 140): unset = 아직 정하지 않음, lost = 정한 비밀번호를 확인할 수 없음, missing = 넣지 않음. until = 다시 넣을 수 있는 때 */
+  password: z.object({ why: z.enum(['unset', 'lost', 'missing', 'wrong', 'wait']), until: z.string().optional() }).strict().optional(),
 }).strict()
 export type ErrorReply = z.infer<typeof ErrorReply>

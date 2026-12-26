@@ -9,7 +9,7 @@
  */
 import path from 'node:path'
 import { APP_RID, CENTRAL_RID, type Chat, type ChatItem, type ChatMessageBody } from '@rw/core/contract/agentChats'
-import { TALK_TURNS, TALK_WAIT_MIN, type HelpResult, type KidOpened, type TalkBlocked, type TalkBody, type TalkFrom, type Talked, type TalkLine, type TurnsAnswerBody, type TurnsCard } from '@rw/core/contract/agentTalk'
+import { TALK_TURNS, TALK_WAIT_MIN, type HelpResult, type KidOpenBody, type KidOpened, type TalkBlocked, type TalkBody, type TalkFrom, type Talked, type TalkLine, type TurnsAnswerBody, type TurnsCard } from '@rw/core/contract/agentTalk'
 import { LIVE, promptOf, type Stored } from './agentChats.js'
 import { waitCard, wireOf, type SendBody } from './agentChatsBase.js'
 import { oneLine } from './agentCentralDigest.js'
@@ -34,7 +34,12 @@ export function talkPrompt(p: TalkPost): string {
 }
 const openPrompt = (main: Stored, task: string) => `[Work handed over by the project's main conversation ${main.id} "${main.title}"] ${NOT_USER} Do the work here. When it is done, send the result to ${main.id} with chat_message (kind: tell), result first. You cannot open conversations yourself.\n\n${task}`
 
+/** 주 대화가 하위 대화에 넘길 작업 (taskStart.ts kidTask). shown = 말풍선에 더 보일 글, held = 연 대화를 맡은 대화로 적는다 */
+export interface KidTask { title: string; shown?: string; prompt: string; held(chat: string, agent: string): void }
+
 export abstract class TalkChats extends AskedChats {
+  /** 넘길 작업을 읽고 넘길 수 있는지 본다 (routes/agentChats.ts가 채운다: 이 층은 작업 파일을 모른다) */
+  kidTask?: (rid: string, taskId: string) => KidTask
   /** 받는 대화의 차례가 끝난 뒤 모은 말을 전하기까지 (중앙의 깨우기와 같은 10초, 시험은 줄인다) */
   talkMs = 10_000
   // 부모 생성자가 touch를 부를 수 있어 처음 쓸 때 만든다
@@ -152,20 +157,29 @@ export abstract class TalkChats extends AskedChats {
     return ok
   }
 
-  /** 주 대화의 chat_open:그 대화의 프로젝트에 하위 대화를 연다. 하위 대화는 열지 못한다 (세 층이 생기지 않게) */
-  openByMain(id: string, b: { title: string; task: string }): KidOpened {
+  /**
+   * 주 대화의 chat_open: 그 대화의 프로젝트에 하위 대화를 연다. 하위 대화는 열지 못한다 (세 층이 생기지 않게).
+   * taskId면 있는 작업을 넘긴다 (12/26): 연 대화가 그 작업을 맡고, 목표 · 완료 조건 · 계획 · 참고 자료는 작업 파일에서 읽는다
+   */
+  openByMain(id: string, b: KidOpenBody): KidOpened {
     const c = this.talker(id), l = this.ledgerOf()
     if (!c.main) throw new WorkbenchError(403, t('프로젝트의 주 대화만 대화를 엽니다', 'Only the main conversation of a project opens conversations'))
+    // 넘기지 못할 작업이면 예산을 쓰기 전에 거절한다
+    const task = b.taskId ? this.kidTask?.(c.rid, b.taskId) : undefined
+    if (b.taskId && !task) throw new WorkbenchError(409, t('이 앱에서는 작업을 넘길 수 없습니다', 'Tasks cannot be handed over in this app'))
+    const title = b.title ?? task?.title ?? '', words = b.task ?? ''
     const root = l.root(c.id)
-    if (!l.reserve(root, 1)) { this.limited(c, root, { from: c.id, title: b.title, text: b.task }); return { result: 'limit', title: b.title } }
+    if (!l.reserve(root, 1)) { this.limited(c, root, { from: c.id, title, text: words, ...(b.taskId && { taskId: b.taskId }) }); return { result: 'limit', title } }
+    const prompt = task ? [task.prompt, ...(words ? [`The main conversation adds:\n\n${words}`] : [])].join('\n\n') : words
     let made: Chat
-    try { made = this.create({ rid: c.rid, text: b.task, title: b.title, scope: { kind: 'project' }, write: 'notes' }, {}, openPrompt(c, b.task)) } catch (e) { l.refund(root, 1); throw e }
+    try { made = this.create({ rid: c.rid, text: [words, task?.shown].filter(Boolean).join('\n\n') || title, title, scope: { kind: 'project' }, write: 'notes' }, {}, openPrompt(c, prompt)) } catch (e) { l.refund(root, 1); throw e }
+    task?.held(made.id, made.agent)
     const kid = this.must(made.id), first = kid.items.find((it): it is UserItem => it.kind === 'user')
     if (first) { first.relayed = true; first.from = { id: c.id, title: c.title, what: 'open' }; delete first.point }
     l.join(kid.id, root)
     l.save()
     this.touch(kid)
-    this.talkLine(c, kid, 'open', b.task, { id: `t-${c.items.length}` })
+    this.talkLine(c, kid, 'open', words || title, { id: `t-${c.items.length}` })
     return { result: 'opened', id: kid.id, title: kid.title }
   }
 
@@ -179,7 +193,7 @@ export abstract class TalkChats extends AskedChats {
     if (at.id !== root) { l.join(at.id, at.id); l.renew(at.id); l.reserve(at.id, TALK_TURNS); l.save() }
     const open = at.items.find((x): x is TurnsCard => x.kind === 'turns' && !x.answer)
     if (!open) at.items.push({ kind: 'turns', at: new Date().toISOString(), id: `turns-${Date.now().toString(36)}-${at.items.length}`, blocked: [b] })
-    else if (!open.blocked.some((x) => x.from === b.from && x.to === b.to && x.text === b.text)) open.blocked.push(b)
+    else if (!open.blocked.some((x) => x.from === b.from && x.to === b.to && x.text === b.text && x.taskId === b.taskId)) open.blocked.push(b)
     this.touch(at)
   }
 
@@ -197,7 +211,7 @@ export abstract class TalkChats extends AskedChats {
       const from = this.chats.get(x.from)
       if (!from || this.gone(from)) continue
       // 그사이 사용자가 그 대화에 말했으면 그 대화는 제 예산을 쓴다
-      try { if (x.to) this.message(x.from, { kind: 'ask', to: x.to, text: x.text }); else this.openByMain(x.from, { title: x.title, task: x.text }) } catch { /* 하나가 안 되어도 나머지는 보낸다 */ }
+      try { if (x.to) this.message(x.from, { kind: 'ask', to: x.to, text: x.text }); else this.openByMain(x.from, { title: x.title, task: x.text, ...(x.taskId && { taskId: x.taskId }) }) } catch { /* 하나가 안 되어도 나머지는 보낸다 */ }
     }
     return wireOf(c)
   }

@@ -124,7 +124,8 @@ export async function gitRun(args: string[], o: GitOptions = {}): Promise<string
   if (o.input === undefined) return (await exec(r.file, r.args, opts).catch(short(r))).stdout
   return new Promise<string>((resolve, reject) => {
     const p = execFile(r.file, r.args, opts, (e, out) => (e ? reject(e) : resolve(out)))
-    p.stdin!.end(o.input)
+    p.stdin?.on('error', () => {}) // git이 입력을 다 읽기 전에 끝나면 EPIPE: 까닭은 위의 결과에 있다 (gitBox.ts와 같음)
+    p.stdin?.end(o.input)
   }).catch(short(r))
 }
 

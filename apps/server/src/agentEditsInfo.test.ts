@@ -190,17 +190,18 @@ describe('개념노트 정보의 에이전트 고침', () => {
     expect((await write({ edits: [{ old: 'First.', new: 'One.', reason: '고침' }] })).json()).toMatchObject({ suggested: 1 })
   })
 
-  it('잠긴 노트는 바뀌지 않고, 확인한 노트는 허락을 받아야 바뀐다', async () => {
+  it('잠긴 노트와 확인한 노트는 바뀌지 않고 제안으로 남는다', async () => {
     put('loss', 'title: Loss function\nlocked: true')
     const locked = text()
-    expect((await write({ info: { aliases: ['cost'] } })).statusCode).toBe(423)
+    expect((await write({ info: { aliases: ['cost'] } })).json()).toMatchObject({ suggested: 1 })
     expect(text()).toBe(locked)
     put('loss', 'title: Loss function')
     await app.inject({ method: 'PATCH', url: '/api/researches/_library/docs/head', payload: { doc: 'loss', patch: { review: 'ok' }, baseHash: (await get('/api/concepts/loss')).hash } })
     expect((await get('/api/concepts/loss')).checked).toBe('ok')
-    expect((await write({ info: { aliases: ['cost'] } })).statusCode).toBe(428)
+    expect((await write({ info: { aliases: ['cost'] } })).json()).toMatchObject({ suggested: 1 })
     expect((await meta()).aliases).toEqual([])
-    expect((await write({ info: { aliases: ['cost'] }, approved: true })).statusCode).toBe(200)
+    const [s] = (await get('/api/agent-edits/suggestions?scope=concept:loss')).suggestions
+    expect((await app.inject({ method: 'POST', url: '/api/agent-edits/suggestions', payload: { id: s.id, take: true } })).statusCode).toBe(200)
     expect((await meta()).aliases).toEqual(['cost'])
   })
 

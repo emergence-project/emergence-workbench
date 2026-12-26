@@ -5,7 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Chat, ChatItem, FeedbackItem } from './api'
-import { OwnTalk } from './FeedbackChat'
+import { OwnTalk, type ChatLine } from './FeedbackChat'
+import { FeedbackTalk } from './FeedbackConversation'
 import { Viewer } from './FeedbackViewer'
 import { qk } from './queries'
 
@@ -60,4 +61,15 @@ describe('피드백 화면의 대화와 크게 보기의 대화', () => {
       expect(all.slice(all.length - shown.length)).toEqual(shown)
     })
   }
+  it('합침 알림 뒤에 질문하면 앞의 답과 그 질문이 보인다. 자동 처리를 켠 대화와 끈 대화가 같다 (12/26)', () => {
+    vi.stubGlobal('document', { activeElement: null })
+    const talk = [['user', '첫 말'], ['text', '첫 답'], ['text', 'Merged PR #9. The app picks up the new version and restarts when idle.'], ['user', '질문']] as const
+    const own = wrap(chatOf(talk.map(([kind, text], i) => ({ kind, at: at(i), text })) as ChatItem[]), <OwnTalk e={e} chat={chatOf([]) as never} />)
+    const off = renderToStaticMarkup(<FeedbackTalk e={e} chatLines={talk.map(([kind, text], i) => ({ kind: kind === 'user' ? 'me' : 'text', at: at(i), text })) as ChatLine[]} />)
+    for (const html of [own, off]) {
+      expect(folded(html)).toBe(1)
+      expect(html).not.toContain('첫 말')
+      for (const s of ['첫 답', 'Merged PR #9', '질문']) expect(html).toContain(s)
+    }
+  })
 })

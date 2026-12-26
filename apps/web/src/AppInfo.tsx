@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { appFoldersApi, req, type AppFolders, type AppInfo as Info, type BundledBuild } from './api'
-import { aboutChangesOf } from './aboutContent'
+import { useAbout, type AboutText } from './aboutLazy'
 import { Dialog } from './parts/Dialog'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -20,6 +20,8 @@ import { Button, IconButton, TextButton } from './parts/Button'
 export function AppInfo({ update, pr: focus }: { update?: ReactNode; pr?: number }) {
   const row = useRef<HTMLTableRowElement>(null)
   const [info, setInfo] = useState<Info | null | undefined>(undefined)
+  // 소개 글은 이력이 있을 때만 받는다 (설치 파일로 깐 앱에는 이력이 없다)
+  const about = useAbout(!!info?.history.length)
   const [bundled, setBundled] = useState<BundledBuild | null>(null)
   /** 펼친 줄 (커밋) */
   const [open, setOpen] = useState<Set<string>>(new Set())
@@ -52,6 +54,7 @@ export function AppInfo({ update, pr: focus }: { update?: ReactNode; pr?: number
       {info && info.history.length > 0 && (
         <>
           <h3 className="app-info-h" data-toc="3">{t('업데이트 이력', 'Update history')}</h3>
+          {about.failed && <p className="muted">{t('소개를 불러오지 못해 「소개」 칸이 비어 있습니다. 새로 고쳐 주세요.', 'Could not load the About text, so the About column is empty. Reload to try again.')}</p>}
           {/* 줄마다 한 줄 높이, 넘치면 "…". 줄을 누르면 그 아래에 전문 (11/9 09:15 진행) */}
           <table className="app-history" data-ui="버전 이력">
             <colgroup><col className="app-history-pr" /><col /><col className="app-history-about" /><col className="app-history-time" /></colgroup>
@@ -69,14 +72,14 @@ export function AppInfo({ update, pr: focus }: { update?: ReactNode; pr?: number
                       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle() } }}>
                       <td className="muted" data-tip={h.pr ? t(`커밋 ${h.commit}`, `Commit ${h.commit}`) : undefined}>{h.pr ? pr(h.pr) : <code>{h.commit}</code>}</td>
                       <td>{h.title}</td>
-                      <td><AboutCell pr={h.pr} same={h.aboutSame} /></td>
+                      <td><AboutCell about={about} pr={h.pr} same={h.aboutSame} /></td>
                       <td className="muted app-history-num">{h.time}</td>
                     </tr>
                     {shown && (
                       <tr className="app-history-more" data-ui="업데이트 자세히">
                         <td colSpan={4}>
                           <div>{h.title}</div>
-                          <div className="muted">{t('소개', 'About')}: <AboutCell pr={h.pr} same={h.aboutSame} /></div>
+                          <div className="muted">{t('소개', 'About')}: <AboutCell about={about} pr={h.pr} same={h.aboutSame} /></div>
                         </td>
                       </tr>
                     )}
@@ -103,8 +106,9 @@ export function BundledVersion({ b }: { b: BundledBuild }) {
   return <><b>{b.version}</b> · {t('설치 파일로 깐 앱', 'Installed from an installer')} · <span className="muted">{date} · {commit}</span></>
 }
 
-function AboutCell({ pr, same }: { pr?: number; same?: string }) {
-  const refs = pr ? aboutChangesOf(pr) : []
+function AboutCell({ about, pr, same }: { about: { text?: AboutText; failed: boolean }; pr?: number; same?: string }) {
+  if (pr && !about.text && !about.failed) return <span className="muted">{t('읽는 중…', 'Loading…')}</span>
+  const refs = pr && about.text ? about.text.aboutChangesOf(pr) : []
   if (refs.length) return <>{refs.map((x, i) => <span key={i}>{i > 0 && ' · '}<TextButton href={href({ page: 'about', part: x.part, ...(x.anchor && { anchor: x.anchor }) })}>{x.label}</TextButton></span>)}</>
   if (same !== undefined) return <span className="muted" title={same || undefined}>{t('그대로', 'Unchanged')}{same && ` — ${same}`}</span>
   return null

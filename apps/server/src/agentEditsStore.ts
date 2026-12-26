@@ -24,6 +24,8 @@ export interface PendingEdit {
    * 정보 조각의 글이 아니라 칸으로 적는다: 글로 적으면 다른 칸이 바뀔 때 글이 달라져 보호가 풀린다 (12/23의 첫 기록은 yours에 조각 글 전체)
    */
   yoursInfo?: InfoField[]
+  /** 작은 실수를 바로 고친 사용자의 문단 (고친 뒤의 글, agentSmallFix.ts). 되돌릴 수 있지만, 그 문단의 큰 고침은 그대로 제안이 된다 */
+  small?: string[]
   /** 첫 고침 · 마지막 고침 시각 (ISO) */
   since: string
   updated: string
@@ -75,6 +77,12 @@ export class AgentEditStore {
     fn(d)
     this.write(d)
     return d
+  }
+  /** 프로젝트마다 사용자가 정할 노트 수: 검토 · 제안 · 예전 쓰기 시도가 있는 노트를 하나씩 (확인한 노트의 고침은 제안으로만 남는다, 명세 136 5) */
+  byProject(): Record<string, number> {
+    const d = this.read(), out: Record<string, number> = {}
+    for (const { target: x } of new Map([...d.pending, ...d.attempts, ...(d.suggestions ?? [])].map((e) => [e.key, e])).values()) if (x.kind === 'note') out[x.rid] = (out[x.rid] ?? 0) + 1
+    return out
   }
   pending(key: string): PendingEdit | undefined { return this.read().pending.find((p) => p.key === key) }
 }

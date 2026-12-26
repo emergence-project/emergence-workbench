@@ -22,13 +22,13 @@ export const spendHigh = (a: ClaudeAccountRow): boolean => (spendPct(a.spend) ??
 const usd = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2))
 
 /** 이번 달 추정 $12.40 / $500 막대. onLimit이 있으면 연필로 월 한도를 고친다 (더한 콘솔 계정만) */
-export function SpendBar({ s, onLimit }: { s: Spend; onLimit?(limit: number | null): void }) {
+export function SpendBar({ s, onLimit }: { s: Spend; /** 저장했으면 true (취소하면 false: 고치던 칸이 남는다) */ onLimit?(limit: number | null): Promise<boolean> }) {
   const [editing, setEditing] = useState(false)
   const [v, setV] = useState('')
   const pct = spendPct(s)
   const n = Number(v)
   const ok = v.trim() === '' || (Number.isFinite(n) && n > 0 && n <= 1_000_000)
-  const save = () => { if (!ok) return; onLimit?.(v.trim() === '' ? null : n); setEditing(false) }
+  const save = () => { if (ok) void onLimit?.(v.trim() === '' ? null : n).then((done) => { if (done) setEditing(false) }) }
   const name = t('이번 달 추정', 'This month (est.)')
   return (
     <span className="acct-limits acct-spend" data-ui="콘솔 지출">

@@ -41,6 +41,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 격리된 Codex 대화에 마지막으로 준 격리 안내 (codexBox.ts). 다시 이을 때 달라졌으면 알린다. 격리 없이 열면 지운다 */
   box?: string
   archived?: boolean
+  /** 일이 끝나면 보관 (agentArchiveLater.ts) */ archiveLater?: boolean
   /** 보관하며 압축해 둔 원문 줄 수 (agentTidy.ts): 열면 다시 푼다 */ packed?: number
   /** 압축해 둔 원문에 도는 확정 카드가 있는가 (packed일 때만 뜻이 있다, 명세 131). 칸이 없으면 모르는 옛 줄: 켤 때 압축 파일을 한 번 읽어 적는다 (agentConfirmCard.ts) */ packedConfirm?: boolean
   /** 마지막으로 지시에 붙인 사용자 화면 한 줄 (promptFor: 바뀔 때만 다시 붙인다) */ view?: string
@@ -68,7 +69,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 다시 켠 뒤 남은 카드에 허락한 호출: 글자까지 같은 호출 하나만 묻지 않고 통과한다 (차례가 끝나면 지움) */
   preAllowed?: { match: string; key?: string; typed?: true }
   /** 앱이 다시 켜져 저절로 이어 간 횟수 (차례가 잘 끝나면 지운다. 같은 대화가 재시작마다 되풀이되지 않게) */
-  restarts?: number; /** 마지막 차례를 사용자가 멈춤 (agentChatsRun.ts stoppedByUser) */ stoppedBy?: 'user' | undefined
+  restarts?: number; /** 마지막 차례를 사용자가 멈춤 (agentChatsRun.ts stoppedByUser) */ stoppedBy?: 'user' | undefined; /** 앱이 닫히며 끊긴 차례의 상태: 다시 켜지면 돌던 대화로 보고 이어 간다 (agentChatsBase.ts end) */ atClose?: 'running' | 'waiting'
   /** 줄 서서 기다리는 차례 (앱이 다시 켜져도 사용자의 지시가 사라지지 않게 파일에 둔다, 11/19) · 중앙이 급히 연 앱 고치기 (줄 · 메모리와 상관없이 연다) */
   turn?: { prompt: string; images?: ImageIn[] }; urgent?: boolean
   /** 기록 대화: 마지막으로 넘긴 기록 글의 수 (같은 글을 두 번 넘기지 않게), 지금 차례가 기록에서 왔는지 (끝나면 답을 기록에 적는다) */
@@ -131,7 +132,7 @@ export const CHECK_EVERY_MS = 20_000
 export const TASKS_MS = 60 * 60_000
 /** 폴더를 잃은 에이전트를 뒤의 명령이 끝난 뒤 닫기까지: 결과를 알리는 차례가 바로 이어지면 그 차례 뒤에 닫는다 */
 export const STALE_MS = 5_000
-export const keyOf = (c: Pick<Stored, 'mode' | 'model' | 'effort' | 'write' | 'account' | 'noteTools'>) => `${c.mode}|${c.model}|${c.effort}|${c.write}|${c.account ?? ''}|${c.noteTools ? 'notes' : ''}`
+export const keyOf = (c: Pick<Stored, 'mode' | 'model' | 'effort' | 'write' | 'account'>) => `${c.mode}|${c.model}|${c.effort}|${c.write}|${c.account ?? ''}`
 
 /** 카드에 받은 답 (거절의 할 말, 계획 승인 뒤 맡기는 정도) */
 export type Answer = { answer: AskAnswer; note?: string; mode?: ChatMode; answers?: Record<string, string> }

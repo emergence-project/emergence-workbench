@@ -4,6 +4,7 @@
  * - 수식(KaTeX) · 그림 · 넣은 파일은 한 덩어리: 조금이라도 바뀌면 통째로 칠한다(그림은 테두리).
  * - 절반 넘게 바뀐 문단은 칠하지 않는다 (낱말마다 칠하면 오히려 읽기 어렵다).
  */
+import { changedFlags } from '@rw/core'
 
 /** 비교 단위 하나: 글 조각(어느 글 노드의 [start, end)) 또는 덩어리(수식 · 그림) */
 export interface Atom { key: string; node?: Text; start?: number; end?: number; el?: Element }
@@ -19,22 +20,6 @@ export function wordsOf(text: string): { start: number; end: number; key: string
   }
   for (const m of text.matchAll(/[\p{L}\p{N}]+|\S/gu)) out.push({ start: m.index!, end: m.index! + m[0].length, key: m[0] })
   return out
-}
-
-/** 두 열의 바뀐 자리 (가장 긴 공통 부분열 밖). 너무 길면 null (칠하지 않는다) */
-export function changedFlags(a: string[], b: string[]): { a: boolean[]; b: boolean[] } | null {
-  const n = a.length, m = b.length
-  if (n * m > 4_000_000) return null
-  const L: Uint32Array[] = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1))
-  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i]![j] = a[i] === b[j] ? L[i + 1]![j + 1]! + 1 : Math.max(L[i + 1]![j]!, L[i]![j + 1]!)
-  const fa = new Array<boolean>(n).fill(true), fb = new Array<boolean>(m).fill(true)
-  let i = 0, j = 0
-  while (i < n && j < m) {
-    if (a[i] === b[j]) { fa[i] = false; fb[j] = false; i++; j++ }
-    else if (L[i + 1]![j]! >= L[i]![j + 1]!) i++
-    else j++
-  }
-  return { a: fa, b: fb }
 }
 
 /** 칠할지: 양쪽 다 낱말이 있고, 어느 쪽도 절반 넘게 바뀌지 않았을 때 */
@@ -105,11 +90,11 @@ function paintAtoms(atoms: Atom[], changed: boolean[], cls: string) {
   }
 }
 
-/** 전 · 후 칸의 그린 글을 비교해 칠한다. 칠한 것이 있으면 true */
-export function paintDiff(base: Element, current: Element): boolean {
+/** 전 · 후 칸의 그린 글을 비교해 칠한다. 칠한 것이 있으면 true. always: 절반 넘게 바뀌어도 칠한다 (이름처럼 짧은 값) */
+export function paintDiff(base: Element, current: Element, always = false): boolean {
   const a = atomsOf(base), b = atomsOf(current)
   const flags = changedFlags(a.map((x) => x.key), b.map((x) => x.key))
-  if (!flags || !worthPainting(flags)) return false
+  if (!flags || !(always || worthPainting(flags))) return false
   paintAtoms(a, flags.a, 'ae-del')
   paintAtoms(b, flags.b, 'ae-ins')
   return true

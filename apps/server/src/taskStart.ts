@@ -1,26 +1,27 @@
 // 사용자가 만드는 작업을 새 대화에 맡기는 길 (명세 108 PR 2, 설계는 명세 102 절 3 · 7).
-// - 작업 추가 · 4절 「새 작업으로」 · 기록에서 전환은 같은 길(createTask의 open)이고, 「새 대화에 맡기기」는 있는 작업에 새 대화를 붙인다.
+// - 작업 추가 · 4절 「새 작업으로」 · 기록에서 전환은 같은 길(createTask의 open)이고, 있는 작업은 주 대화가 하위 대화에 넘긴다(kidTask).
 // - 대화는 작업 파일이 있는 이 컴퓨터에서 연다: 의견을 받는 대화도 이 컴퓨터의 것만이다(taskOpinions.ts).
 // - 함수는 모두 동기다: 대화 열기와 파일 쓰기 사이에 다른 요청이 끼지 않아 「프로젝트 + 대화」마다 작업이 하나다. await를 넣지 않는다.
 import fs from 'node:fs'
 import YAML from 'yaml'
-import type { z } from 'zod'
-import { convertedTask, convertedText, frontMatter, planHasEnd, sourceRecordText } from '@rw/core'
-import type { HandedTask } from '@rw/core/contract/agentChats'
-import type { HandOverBody, Task, TaskStart } from '@rw/core/contract/tasks'
+import { convertedTask, convertedText, frontMatter, sourceRecordText } from '@rw/core'
+import type { ChatRow } from '@rw/core/contract/agentChats'
+import type { Task, TaskStart } from '@rw/core/contract/tasks'
 import type { AgentChats } from './agentChats.js'
+import type { KidTask } from './agentTalk.js'
 import { LIVE } from './agentChatsBase.js'
 import { appendAnswer } from './ask.js'
 import { isAgentKind, readComments } from './commentsRead.js'
 import { writeAtomic } from './fsutil.js'
 import { t as tl } from './i18n.js'
 import { writesFormat2 } from './taskFormat2.js'
+import { holderOf } from './taskHolder.js'
 import { opinionsMessage } from './taskOpinions.js'
 import { draftFormat2, nextClaimId, readFormat2, taskOfChat } from './taskReport2.js'
 import { unsentOpinions } from './taskUnsent.js'
-import { editedText, markSent, sameZones } from './taskVerdict.js'
+import { editedText, markSent } from './taskVerdict.js'
 import type { FirstClaim, OpenedTask } from './taskNew2.js'
-import { createTask, readTask, saveTask, stamp, taskPath, type NewTask } from './tasks.js'
+import { createTask, readTask, saveTask, taskPath, type NewTask } from './tasks.js'
 import { WorkbenchError, type Workbench } from './workbench.js'
 
 const TEXT_MAX = 20_000
@@ -32,18 +33,24 @@ const refHelp = (refs: readonly string[]) => [
   ...(refs.some((r) => r.startsWith('[@')) ? ['[@key] = a paper in the library, by its bib key (read_paper_text)'] : []),
 ].map((x) => `\n${x}`).join('')
 
-/** 새 대화가 받을 첫 말: 보이는 글은 카드의 할 말(say)이고 작업 추가처럼 할 말이 없는 길은 1절이다. 에이전트에게는 어느 작업을 맡았는지까지(도구 안내처럼 영어) */
-function firstMessage(t: OpenedTask, more = '', say?: string): { shown: string; prompt: string } {
+/** 작업을 맡은 대화가 지킬 것: 기록 · 보고, 1절을 누가 썼는지에 따라 다른 것 */
+const rulesOf = (planBy: OpenedTask['planBy']) => [
+  'Log each calculation, formal check or build with record_run, and report with report_task.',
+  ...(planBy === 'none' ? ['The user left the done condition open. Before the main work, propose it once with report_task plan (goal, endCondition, plan), then wait for the user to confirm. The app keeps what the user wrote and adds your done condition and plan under it.'] : []),
+  ...(planBy === 'user' ? ['Section 1 is locked: the user wrote it. Put your own working plan in section 3 (process).'] : []),
+]
+
+/** 작업과 함께 연 대화가 받을 첫 말: 보이는 글은 1절이고, 에이전트에게는 어느 작업을 맡았는지까지(도구 안내처럼 영어) */
+function firstMessage(t: OpenedTask, more = ''): { shown: string; prompt: string } {
   const prompt = [
-    `The user handed task ${t.id} ("${t.title}") to this conversation. You hold it now: one conversation, one task, and the task document is the report.${say ? ` The user says:\n\n${say}\n\n` : ' '}Section 1 of the task:`,
+    `The user handed task ${t.id} ("${t.title}") to this conversation. You hold it now: one conversation, one task, and the task document is the report. Section 1 of the task:`,
     t.plan || '(empty)',
     ...(t.references.length ? [`References to read first:\n${t.references.map((r) => `- ${r}`).join('\n')}${refHelp(t.references)}`] : []),
-    'Start with read_task (no id needed). Log each calculation, formal check or build with record_run, and report with report_task.',
-    ...(t.planBy === 'none' ? ['The user left the done condition open. Before the main work, propose it once with report_task plan (goal, endCondition, plan), then wait for the user to confirm. The app keeps what the user wrote and adds your done condition and plan under it.'] : []),
-    ...(t.planBy === 'user' ? ['Section 1 is locked: the user wrote it. Put your own working plan in section 3 (process).'] : []),
+    'Start with read_task (no id needed).',
+    ...rulesOf(t.planBy),
     ...(more ? [more] : []),
   ].join('\n\n')
-  return { shown: ((say === undefined ? t.plan : say) || t.title).slice(0, TEXT_MAX), prompt }
+  return { shown: (t.plan || t.title).slice(0, TEXT_MAX), prompt }
 }
 
 const chatsOr = (chats: AgentChats | undefined): AgentChats => {
@@ -54,12 +61,12 @@ const chatsOr = (chats: AgentChats | undefined): AgentChats => {
 /** 대화를 여는 프로젝트. 라이브러리의 작업은 코드가 있는 짝 저장소에서 열고 라이브러리도 함께 고친다(also) */
 type ChatAt = string | { rid: string; also: string[] }
 /** 사용자가 프로젝트에서 여는 보통 새 대화와 같은 길로 연다. 제목은 작업 제목이다 */
-function openChat(chats: AgentChats | undefined, at: ChatAt, start: TaskStart, t: OpenedTask, more?: string, card?: { say: string; handed: HandedTask }): string {
+function openChat(chats: AgentChats | undefined, at: ChatAt, start: TaskStart, t: OpenedTask, more?: string): string {
   const live = chatsOr(chats)
   if (!live.hasAccount(start.agent ?? 'claude-code', start.account)) throw new WorkbenchError(404, tl('고른 계정이 이 컴퓨터에 없습니다. 계정을 다시 고르세요.', 'The picked account is not on this computer. Pick one again.'))
-  const m = firstMessage(t, more, card?.say)
+  const m = firstMessage(t, more)
   const { rid, also } = typeof at === 'string' ? { rid: at, also: undefined } : at
-  return live.create({ rid, text: m.shown, title: t.title, ...(also && { scope: { kind: 'project' as const, also } }), ...start }, card ? { task: card.handed } : {}, m.prompt).id
+  return live.create({ rid, text: m.shown, title: t.title, ...(also && { scope: { kind: 'project' as const, also } }), ...start }, {}, m.prompt).id
 }
 
 /** 작업 추가 · 4절 「새 작업으로」 · 기록에서 전환이 함께 쓰는 만들기 */
@@ -83,33 +90,28 @@ export function startTask(wb: Workbench, at: ChatAt, input: NewTask, chats: Agen
 }
 
 /**
- * 「새 대화에 맡기기」: 맡은 대화가 없거나 보관 · 삭제된 작업에 새 대화를 붙이고, 전달하지 못한 의견을 함께 보낸다.
- * 카드에서 고친 1절 · 참고 자료는 새 대화의 첫 말과 작업 문서에 같은 글로 들어간다. 글은 대화를 열기 전에 검사한다.
- * 고친 1절은 사용자가 쓴 것으로 잠근다(savePlan과 같다). 다만 비어 있던 완료 조건을 그대로 비우면 잠그지 않는다: 에이전트가 한 번 제안한다(작업 추가와 같다)
+ * 주 대화가 하위 대화에 넘기는 작업 (12/26): 맡은 대화가 없거나 보관 · 삭제된 작업만. 연 대화가 맡은 대화가 되고, 전달하지 못한 의견을 함께 받는다.
+ * 목표 · 완료 조건 · 계획 · 참고 자료는 첫 말에 옮겨 적지 않는다: 하위 대화가 작업 파일에서 읽는다. 넘길 수 있는지는 대화를 열기 전에 본다
  */
-export function handOver(wb: Workbench, rid: string, id: string, body: z.output<typeof HandOverBody>, chats: AgentChats | undefined, now = new Date()): Task {
-  const { start, say, references } = body
+export function kidTask(wb: Workbench, rid: string, id: string, rows: readonly ChatRow[]): KidTask {
   const t = readFormat2(wb, id)
   if (!writesFormat2(wb)) throw new WorkbenchError(409, tl('이 저장소는 작업 형식 2로 쓰기를 켜지 않았습니다.', 'This repository has not turned on writing task format 2.'))
-  if (t.v2.closed) throw new WorkbenchError(409, tl('닫은 작업입니다. 다시 연 뒤에 맡기세요.', 'This task is closed. Reopen it before handing it over.'))
-  const holder = t.v2.chat ? chatsOr(chats).list().find((c) => c.id === t.v2.chat && c.rid === rid && !c.archived) : undefined
-  if (holder) throw new WorkbenchError(409, tl(`이미 맡은 대화가 있습니다: ${holder.title}. 그 대화를 보관한 뒤에 넘길 수 있습니다.`, `A conversation already holds this task: ${holder.title}. Archive it before handing the task over.`))
-  if (body.plan !== undefined) sameZones(t, body.baseHash ?? '', [1])
-  const plan = body.plan?.trim() ?? t.v2.sections?.plan ?? ''
-  const planBy = body.plan === undefined ? t.v2.planBy : t.v2.planBy === 'none' && !planHasEnd(plan) ? 'none' : 'user'
-  const write = (content: string, chat: string) => editedText(content, (doc) => {
-    doc.set('chat', chat)
-    doc.set('agent', start.agent ?? 'claude-code')
-    if (references) { if (references.length) doc.set('references', doc.createNode(references)); else doc.delete('references') }
-    if (body.plan !== undefined && planBy === 'user') { doc.set('plan-by', 'user'); doc.set('plan-confirmed-at', stamp(now)) }
-  }, body.plan === undefined ? undefined : { n: 1, text: plan })
-  write(fs.readFileSync(taskPath(wb, id), 'utf8'), '')
-  const opinions = unsentOpinions(t)
-  const refs = references ?? t.references
-  const handed: HandedTask = { id, title: t.title, plan, references: [...refs], ...(opinions.length && { opinions: opinions.map((o) => ({ id: o.id, text: o.reason })) }) }
-  const chat = openChat(chats, rid, start, { id, title: t.title, plan, planBy, references: refs }, opinions.length ? opinionsMessage(t, opinions).prompt : undefined, { say: say?.trim() ?? '', handed })
-  const task = saveTask(wb, t, (content) => write(content, chat))
-  return opinions.length ? markSent(wb, id, opinions.map((o) => o.id), now) : task
+  if (t.v2.closed) throw new WorkbenchError(409, tl('사용자가 닫은 작업입니다. 다시 여는 것은 사용자만 합니다.', 'The user closed this task. Only the user reopens it.'))
+  const holder = holderOf(rows, rid, t)
+  if (holder?.main) throw new WorkbenchError(409, tl('이 작업은 주 대화가 맡고 있습니다. 넘기지 말고 여기서 하세요.', 'The main conversation holds this task. Do it here instead of handing it over.'))
+  if (holder) throw new WorkbenchError(409, tl(`이미 맡은 대화가 있습니다: ${holder.title} (${holder.id}). 새로 넘기지 말고 그 대화에 말하세요.`, `A conversation already holds this task: ${holder.id} "${holder.title}". Do not hand it over again; ask that conversation with chat_message.`))
+  const write = (content: string, chat: string, agent: string) => editedText(content, (doc) => { doc.set('chat', chat); doc.set('agent', agent) })
+  write(fs.readFileSync(taskPath(wb, id), 'utf8'), '', '')
+  const opinions = unsentOpinions(t), told = opinions.length ? opinionsMessage(t, opinions) : undefined
+  const prompt = [
+    `You hold task ${id} ("${t.title}") now: one conversation, one task, and the task document is the report. Start with read_task (no id needed): the goal, done condition, plan and references are there.${refHelp(t.references)}`,
+    ...rulesOf(t.v2.planBy),
+    ...(told ? [told.prompt] : []),
+  ].join('\n\n')
+  return {
+    title: t.title, prompt, ...(told && { shown: told.shown }),
+    held: (chat, agent) => { saveTask(wb, t, (content) => write(content, chat, agent)); if (told) markSent(wb, id, opinions.map((o) => o.id)) },
+  }
 }
 
 function editFrontText(content: string, change: (doc: YAML.Document) => void): string {

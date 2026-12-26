@@ -1,11 +1,12 @@
 import type { UiSettings } from '@rw/core'
 import { useEffect, useState } from 'react'
 import { api, googleApi, req, type GoogleStatus, type GoogleSync, type SyncedResearch } from './api'
+import { askPassword } from './appPassword'
 import { CalendarFeedSettings } from './CalendarFeedSettings'
 import { flash } from './flash'
 import { parseGoogleClient } from './googleClient'
 import { t, plural, locale, HERE } from './i18n'
-import { Button } from './parts/Button'
+import { Button, TextButton } from './parts/Button'
 import { SetRow } from './parts/SetRow'
 
 /**
@@ -46,7 +47,10 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
     : <p className="muted">{t('구글 연결 상태를 읽는 중…', 'Checking Google connection…')}</p>
 
   const saveClient = (cid = id, csecret = secret) => run(async () => {
-    await googleApi.setClient(cid, csecret)
+    if (!await askPassword({
+      title: t('구글 클라이언트를 저장할까요?', 'Save the Google client?'), ok: t('저장', 'Save'), kept: t('클라이언트는 저장하지 않았습니다.', 'The client was not saved.'),
+      hint: t('이 컴퓨터의 구글 로그인을 이 클라이언트로 합니다.', 'Google sign-in on this computer will use this client.'), run: (password) => googleApi.setClient(cid, csecret, password),
+    })) return
     setEditClient(false); setId(''); setSecret('')
     return t('클라이언트 ID를 저장했습니다. 이제 구글에 연결하세요.', 'Saved the client ID. Now connect to Google.')
   })
@@ -62,10 +66,18 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
     if (!file) return
     void file.text().then((text) => { if (!fromJson(text)) setErr(t('구글 클라이언트 JSON이 아닙니다. Google Cloud에서 "JSON 다운로드"로 받은 파일을 고르세요.', 'Not a Google client JSON. Pick the file from "Download JSON" in Google Cloud.')) })
   }
-  const connect = () => { googleApi.connect().catch((e: Error) => setErr(e.message)) }
+  const connect = () => {
+    setErr(null)
+    askPassword({
+      title: t('구글에 연결할까요?', 'Connect to Google?'), ok: t('연결', 'Connect'), kept: t('연결하지 않았습니다.', 'It was not connected.'),
+      hint: t('구글의 로그인 화면으로 이동합니다.', 'You go to the Google sign-in page.'), run: (password) => googleApi.connect(password),
+    }).catch((e: Error) => setErr(e.message))
+  }
   const clientForm = editClient || (!st.mock && !st.configured)
   const removeClient = () => run(async () => {
-    await googleApi.removeClient()
+    if (!await askPassword({
+      title: t('직접 만든 클라이언트를 제거할까요?', 'Remove your own client?'), ok: t('제거', 'Remove'), danger: true, kept: t('클라이언트는 그대로입니다.', 'The client is unchanged.'), run: (password) => googleApi.removeClient(password),
+    })) return
     return t('직접 만든 클라이언트를 제거했습니다. 앱에 든 공용 클라이언트로 연결합니다.', 'Removed your own client. The app\'s built-in client is used to connect.')
   })
 
@@ -110,7 +122,14 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
               {st.connected && !st.expired && !st.name && <span>{t(' 이름 · 사진을 채우려면 연결을 끊고 다시 연결해 이름 · 사진 권한을 허용해 주세요.', ' To fill your name and photo, disconnect and connect again to allow name and photo access.')}</span>}</>}>
           {st.connected && st.expired && <Button primary data-ui="구글 다시 연결" onClick={connect}>{t('다시 연결', 'Reconnect')}</Button>}
           {st.connected
-            ? <Button disabled={busy} onClick={() => void run(async () => { await googleApi.disconnect(); setSync(null); return t('연결을 끊었습니다.', 'Disconnected.') })}>{t('연결 끊기', 'Disconnect')}</Button>
+            ? <Button disabled={busy} onClick={() => void run(async () => { 
+              if (!await askPassword({
+                title: t('구글 연결을 끊을까요?', 'Disconnect Google?'), ok: t('연결 끊기', 'Disconnect'), danger: true, kept: t('구글 연결은 그대로입니다.', 'Google is still connected.'),
+                hint: t('이 컴퓨터에 저장한 구글 로그인을 지웁니다.', 'This removes the Google sign-in saved on this computer.'), run: (password) => googleApi.disconnect(password),
+              })) return
+              setSync(null)
+              return t('연결을 끊었습니다.', 'Disconnected.')
+            })}>{t('연결 끊기', 'Disconnect')}</Button>
             : <Button primary disabled={!st.configured} onClick={connect}>{t('구글에 연결', 'Connect to Google')}</Button>}
         </SetRow>
 
@@ -168,10 +187,10 @@ function ClientHelp({ open }: { open: boolean }) {
     <details className="g-help" data-ui="클라이언트 만드는 법" open={open}>
       <summary>{t('구글 클라이언트 ID 만드는 법 (처음 한 번, 5분)', 'How to create a Google client ID (once, 5 minutes)')}</summary>
       <ol>
-        <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">{t('새 프로젝트 만들기', 'Create a new project')}</a>{t(' (이름 예: research-workspace).', ' (for example research-workspace).')}</li>
-        <li><a href="https://console.cloud.google.com/flows/enableapi?apiid=drive.googleapis.com" target="_blank" rel="noreferrer">{t('드라이브 API 켜기', 'Enable the Drive API')}</a>{t(' (캘린더 API는 쓰지 않습니다).', ' (the Calendar API is not used).')}</li>
-        <li><a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noreferrer">{t('동의 화면 정하기', 'Set up the consent screen')}</a>{t(': 사용자 유형 ', ': user type ')}<b>{t('외부', 'External')}</b>{t(', 앱 이름, 그리고 대상 › 테스트 사용자에 내 구글 주소.', ', an app name, and your Google address under Audience › Test users.')}</li>
-        <li><a href="https://console.cloud.google.com/auth/clients/create" target="_blank" rel="noreferrer">{t('클라이언트 만들기', 'Create a client')}</a>{t(': 애플리케이션 유형 ', ': application type ')}<b>{t('데스크톱 앱', 'Desktop app')}</b>{t(' → 만든 뒤 ', ' → after creating, ')}<b>{t('JSON 다운로드', 'Download JSON')}</b>.</li>
+        <li><TextButton href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">{t('새 프로젝트 만들기', 'Create a new project')}</TextButton>{t(' (이름 예: research-workspace).', ' (for example research-workspace).')}</li>
+        <li><TextButton href="https://console.cloud.google.com/flows/enableapi?apiid=drive.googleapis.com" target="_blank" rel="noreferrer">{t('드라이브 API 켜기', 'Enable the Drive API')}</TextButton>{t(' (캘린더 API는 쓰지 않습니다).', ' (the Calendar API is not used).')}</li>
+        <li><TextButton href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noreferrer">{t('동의 화면 정하기', 'Set up the consent screen')}</TextButton>{t(': 사용자 유형 ', ': user type ')}<b>{t('외부', 'External')}</b>{t(', 앱 이름, 그리고 대상 › 테스트 사용자에 내 구글 주소.', ', an app name, and your Google address under Audience › Test users.')}</li>
+        <li><TextButton href="https://console.cloud.google.com/auth/clients/create" target="_blank" rel="noreferrer">{t('클라이언트 만들기', 'Create a client')}</TextButton>{t(': 애플리케이션 유형 ', ': application type ')}<b>{t('데스크톱 앱', 'Desktop app')}</b>{t(' → 만든 뒤 ', ' → after creating, ')}<b>{t('JSON 다운로드', 'Download JSON')}</b>.</li>
         <li>{t(`받은 파일을 위의 "받은 JSON 파일 고르기"로 고르면 끝입니다. ${HERE.ko}의 ~/.config/research-workspace/google.yaml에만 저장됩니다.`, `Choose that file with "Choose the downloaded JSON file" above and you are done. It is saved only in ~/.config/research-workspace/google.yaml on ${HERE.en}.`)}</li>
       </ol>
     </details>

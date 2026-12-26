@@ -5,15 +5,15 @@
 import type { Chat } from '@rw/core/contract/agentChats'
 import { isInfo } from '@rw/core/contract/conceptInfo'
 import { LIVE, type AgentChats } from './agentChats.js'
-import { noteToolsOn } from './agentNoteTools.js'
+import { noteToolsOff } from './agentNoteTools.js'
 import type { Suggestion } from './agentSuggest.js'
 import { t } from './i18n.js'
 
-/** 의견을 받을 대화: 제안에 적힌 대화가 이 컴퓨터에 있고, 보관하지 않았고, 노트를 고칠 수 있을 때만(「노트 쓰기 허용」을 끈 프로젝트 대화는 아니다, 명세 112). 아니면 null (한 번짜리 실행으로) */
+/** 의견을 받을 대화: 제안에 적힌 대화가 이 컴퓨터에 있고, 보관하지 않았고, 노트를 고칠 수 있을 때만(「읽기만」 대화는 아니다). 아니면 null (한 번짜리 실행으로) */
 export function opinionChat(chats: AgentChats | undefined, s: Pick<Suggestion, 'chat'>): { id: string; rid: string } | null {
   if (!s.chat || !chats) return null
   const c = chats.list().find((x) => x.id === s.chat)
-  return c && !c.archived && c.write !== 'read' && noteToolsOn(c) ? { id: c.id, rid: c.rid } : null
+  return c && !c.archived && !noteToolsOff(c).notesOff ? { id: c.id, rid: c.rid } : null
 }
 
 /** 대화에 보일 글(shown)과 에이전트에게 넘길 글(prompt). 넘기는 글은 도구 안내처럼 영어다 */

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { PluginSidebarRows, usePluginTurns } from './plugins'
-import { turnParts, turnTip } from './turnCounts'
+import { editNoteCount, turnParts, turnTip } from './turnCounts'
 import { type ManuscriptInfo, type NoteRow, type ProjectKind, type ResearchApi, type Topic } from './api'
 import { Icon } from './icons'
 import { openPart } from './Manuscript'
@@ -83,9 +83,9 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
     return d.bib.filter((e) => e.file && !lib.has(e.key)).length + d.files.filter((f) => !f.bibKey && !isOwnWriting(f.name)).length
   })()
 
-  // 고침 검토 (10/14): 이 프로젝트에서 검토할 노트 수 + 확인된 노트 고치기 요청 수
+  // 고침 검토 (10/14): 이 프로젝트에서 검토할 노트 수 (고친 곳 · 수정 요청 · 제안)
   const edits = useAgentEdits(rid).data
-  const editCount = edits ? edits.reviews.length + edits.attempts.length : 0
+  const editCount = editNoteCount(edits)
   // 확장이 내는 차례 (plugins/index.tsx useTurns). 흐름이 읽기 전용이 된 뒤(명세 113) 내는 확장이 없어 0이다
   const pluginTurns = usePluginTurns(rid)
   const judgeCount = pluginTurns.reduce((n, x) => n + x.count, 0)
@@ -202,7 +202,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
         <div className="side-label">{t('문서', 'Documents')}</div>
         <div className="side-quick" data-ui="문서 묶음">
           <button className={`nav side-row${route.page === 'edits' ? ' on' : ''}`} aria-current={route.page === 'edits' ? 'page' : undefined} data-ui="고침 검토 블록" title={t('에이전트가 고친 노트를 변경사항마다 검토', 'Review each change agents made to notes')} onClick={() => go({ page: 'edits', rid })}>
-            <span className="q-ico" aria-hidden>{Icon.review}</span><span className="label">{t('수정 검토', 'Edit review')}</span>{editCount ? <span className="rail-count" title={t(`검토할 노트와 수정 요청 ${editCount}개`, `${editCount} to review (notes and edit requests)`)}>{editCount}</span> : null}</button>
+            <span className="q-ico" aria-hidden>{Icon.review}</span><span className="label">{t('수정 검토', 'Edit review')}</span>{editCount ? <span className="rail-count" title={t(`검토할 노트 ${editCount}개 (변경사항 · 수정 요청 · 내 문단에 대한 제안)`, `${plural(editCount, 'note')} to review (changes, edit requests, suggestions on your paragraphs)`)}>{editCount}</span> : null}</button>
           <button className={`nav side-row${manuscriptSelected ? ' on' : ''}`} data-ui="원고 묶음" aria-current={manuscriptSelected ? 'page' : undefined} aria-expanded={isOpen('papers')} title={papers.length ? t('원고 화면 — 원고와 그 장', 'Manuscript screen: manuscripts and their chapters') : t('원고 화면 — 원고가 없습니다. 거기서 원고를 정합니다', 'Manuscript screen: no manuscript yet. Set one up there')}
             onClick={() => {
               // 원고 화면을 열고 원고 목록을 펼친다. 이미 원고 화면이면 목록만 여닫는다 (10/5 4단계: 첫 화면의 원고 칸을 여기로).

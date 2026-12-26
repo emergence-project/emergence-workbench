@@ -10,6 +10,7 @@ import { machineName } from './backup.js'
 import { readServerConfig, writeServerConfig } from './deviceServer.js'
 import { contractHeader } from './sharedContract.js'
 import { fixture } from './testkit.js'
+import { passedPassword } from './testPassword.js'
 
 const USER = { 'x-rw-screen': '1' }, AGENTS: Record<string, string>[] = [{}, { 'x-rw-agent': 'claude-code' }, { ...USER, 'x-rw-agent': 'claude-code' }]
 const runner: AgentRunner = async function* () { yield { type: 'result', ok: true } }
@@ -18,7 +19,7 @@ const noSocket = () => ({ on: () => {}, close: () => {} })
 describe('계정은 사용자만 바꾼다', () => {
   let dir: string, backup: string, app: FastifyInstance
   const call = (method: 'GET' | 'POST' | 'DELETE', url: string, headers: Record<string, string>, payload?: object) => app.inject({ method, url, headers, ...(payload && { payload }) })
-  const open = (o: object = {}) => { app = buildApp({ configDir: path.join(dir, 'config'), agentRunner: runner, backup: { dir: backup, remote: null }, ...o }) }
+  const open = (o: object = {}) => { app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), agentRunner: runner, backup: { dir: backup, remote: null }, ...o }) }
   beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-guard-')); backup = path.join(dir, 'backup'); fs.mkdirSync(backup) })
   afterEach(async () => { await app.close(); fs.rmSync(dir, { recursive: true, force: true }) })
 
@@ -37,6 +38,13 @@ describe('계정은 사용자만 바꾼다', () => {
     expect(s.accounts).toHaveLength(2)
     expect(s.roles.central).toBe('default')
     expect((await call('POST', `${base}/roles`, USER, { role: 'central', id })).json().roles.central).toBe(id)
+  })
+
+  it('새 설치의 시작 권한 표식과 바뀐 설정의 안내도 에이전트 도구로는 바꾸지 못한다', async () => {
+    open()
+    const put = (payload: object, headers = {}) => app.inject({ method: 'PUT', url: '/api/settings/agents', headers, payload })
+    for (const body of [{ start: 'isolation' }, { start: null }, { mergeSeen: true }]) expect((await put(body, { 'x-rw-agent': 'claude-code' })).statusCode).toBe(403)
+    expect((await put({ mergeSeen: true })).json().mergeSeen).toBe(true)
   })
 
   it('대화를 열거나 계정을 바꿀 때: 콘솔 계정은 사용자만 지정한다', async () => {
@@ -62,7 +70,7 @@ describe('계정은 사용자만 바꾼다', () => {
     const repo = path.join(dir, 'sample-research'); fs.cpSync(fixture, repo, { recursive: true }); fs.mkdirSync(path.join(repo, '.git'), { recursive: true })
     expect((await call('POST', '/api/researches', USER, { path: repo })).statusCode).toBe(200)
     const R = '/api/researches/sample-research', start = { account: id }
-    const urls: [string, object][] = [['tasks', { title: '일', task: '계산', start }], ['tasks/x/hand-over', { start }], ['tasks/x/next', { i: 1, action: 'start', edit: { start }, baseHash: 'h' }], ['task-converts', { tasks: ['x'], start }]]
+    const urls: [string, object][] = [['tasks', { title: '일', task: '계산', start }], ['tasks/x/next', { i: 1, action: 'start', edit: { start }, baseHash: 'h' }], ['task-converts', { tasks: ['x'], start }]]
     for (const h of AGENTS) {
       for (const [u, body] of urls) expect((await call('POST', `${R}/${u}`, h, body)).statusCode, u).toBe(403)
       expect((await app.inject({ method: 'PUT', url: '/api/next-accounts', headers: h, payload: { list: [] } })).statusCode).toBe(403)
@@ -77,7 +85,7 @@ describe('계정은 사용자만 바꾼다', () => {
     writeServerConfig(backup, { machine: machineName(), url: 'https://studio.example.ts.net' })
     open()
     const id: string = (await call('POST', '/api/claude-accounts', USER, { name: '둘' })).json().accounts[1].id
-    const pick = (key: string) => call('POST', '/api/claude-accounts/roles', { 'x-rw-device-key': key, ...contractHeader() }, { role: 'app', id }).then((r) => r.statusCode)
+    const pick = (key: string) => call('POST', '/api/claude-accounts/roles', { 'x-rw-device-key': key, ...contractHeader() }, { role: 'base', id }).then((r) => r.statusCode)
     expect(await pick('wrong')).toBe(403)
     expect(await pick(readServerConfig([backup])!.secret)).toBe(200)
   })
@@ -89,7 +97,7 @@ describe('계정은 사용자만 바꾼다', () => {
     const fake: typeof fetch = async (input, init) => { if (init?.method === 'POST') sent.push(new URL(String(input)).pathname); return new Response(JSON.stringify(list), { status: 200, headers: { 'content-type': 'application/json' } }) }
     open({ chatPlace: { fetch: fake, socket: noSocket } })
     const all = async (h: Record<string, string>) => (await Promise.all([
-      call('POST', '/api/claude-accounts/roles', h, { role: 'app', id: 'a1b2c3' }), call('POST', '/api/agent-chats', h, { rid: 'p', text: 'x', account: 'a1b2c3' }),
+      call('POST', '/api/claude-accounts/roles', h, { role: 'base', id: 'a1b2c3' }), call('POST', '/api/agent-chats', h, { rid: 'p', text: 'x', account: 'a1b2c3' }),
       call('POST', '/api/agent-chats/c1/settings', h, { account: 'a1b2c3' }), call('POST', '/api/agent-central/messages', h, { text: 'x', start: { account: 'a1b2c3' } }),
       call('POST', '/api/agent-work/specs/take', h, { spec: '.agents/specs/1-s.md', account: 'a1b2c3' }),
     ])).map((r) => r.statusCode)

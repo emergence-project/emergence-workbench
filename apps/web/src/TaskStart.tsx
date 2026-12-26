@@ -25,7 +25,7 @@ import { draftMap } from './unsent'
 
 /**
  * 사용자가 작업을 만들어 새 대화에 맡기는 창과 단추 (명세 108 PR 2, 형식 2를 켠 저장소만).
- * 「작업 추가」 · 4절 「새 작업으로 ›」 · 기록의 「작업으로 전환 ›」이 같은 창(TaskStartDialog)이고, 있는 작업은 「새 대화에 맡기기」 카드(TaskHandOver.tsx)다.
+ * 「작업 추가」 · 4절 「새 작업으로 ›」 · 기록의 「작업으로 전환 ›」이 같은 창(TaskStartDialog)이고, 있는 작업은 주 대화가 하위 대화에 넘긴다(서버 taskStart.ts kidTask).
  */
 
 /** 맡기는 창들이 함께 쓰는 고르기 (블록 맡기기 plugins/verification/HandOver.tsx도). first = 작업 머리말의 agent. 대화는 작업 파일이 있는 이 컴퓨터에서 열리니 이 컴퓨터의 설정을 보인다 */
@@ -34,7 +34,7 @@ export function useStart(rid: string, first?: string): { pick: ReactNode; start:
   const acc = useNewChatAccount(settings.agent, 'project', change)
   return {
     pick: <ModelPick settings={{ ...settings, ...acc.shown }} rid={rid} onSettings={acc.onSettings} />,
-    // 고른 칸만 보낸다: 나머지는 서버가 대화 종류별 설정에서 정한다 (새 대화와 같다)
+    // 고른 칸만 보낸다: 나머지는 서버가 대화 기본 설정에서 정한다 (새 대화와 같다)
     start: { agent: agentOf(settings.agent), ...(picked.model && { model: picked.model }), ...(picked.effort && { effort: picked.effort }), ...(acc.picked && { account: acc.picked }) },
   }
 }

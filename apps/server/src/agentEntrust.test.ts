@@ -158,7 +158,7 @@ describe('계정 (H1 · H2 · M2)', () => {
     fs.mkdirSync(path.join(dir, 'home')); fs.writeFileSync(path.join(dir, 'home', '.claude.json'), JSON.stringify(SUB))
     book = new ClaudeAccounts(path.join(dir, 'config'), { cli: () => '/usr/bin/true', home: path.join(dir, 'home') })
     two = book.add('둘').accounts.at(-1)!.id; fs.writeFileSync(path.join(book.dirOf(two)!, '.claude.json'), JSON.stringify(SUB))
-    book.setRole('app', 'default')
+    book.setRole('base', 'default')
     next = new NextAccounts(path.join(dir, 'next.json'), { claude: book })
     const asks: AgentRunner = Object.assign((...a: Parameters<AgentRunner>) => flow(...a), { usage: async () => { reads++; return answer() } })
     many = new CentralChats({ dir: path.join(dir, 'many'), runner: asks, limit: 8, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, settings: () => DEFAULT_AGENT_SETTINGS, accounts: { claude: book }, next })
@@ -212,9 +212,9 @@ describe('계정 (H1 · H2 · M2)', () => {
 
   it('완료를 확인하는 대화를 열기 전에 앱 고치기 대화의 계정을 본다: 켜졌거나 모르는 추가 사용량 · 콘솔은 돈이 드는 쪽이고, 모르면 새로 읽는다', async () => {
     extra(home(), 'off'); expect(many.doneCheck.paid()).toBeUndefined()
-    book.setRole('app', two); extra(book.dirOf(two)!, 'on')
+    book.setRole('base', two); extra(book.dirOf(two)!, 'on')
     expect(many.doneCheck.paid()).toEqual({ why: expect.stringContaining('추가 사용량') })
-    book.setRole('app', 'default'); extra(home(), 'off', 10, 11 * 60_000)
+    book.setRole('base', 'default'); extra(home(), 'off', 10, 11 * 60_000)
     answer = () => ({ at: new Date().toISOString(), week: { used: 10 }, extra: 'off' })
     expect(many.doneCheck.paid()).toMatchObject({ asking: true })
     await vi.waitFor(() => expect(many.doneCheck.paid()).toBeUndefined())

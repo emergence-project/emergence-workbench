@@ -29,7 +29,7 @@ function mine(wb: Workbench, id: string): Task2 {
 /** 머리말을 고치고, text가 있으면 그 절의 글을 바꾼다. 다른 절의 바이트는 그대로다 */
 const edit = (wb: Workbench, t: Task2, change: (doc: YAML.Document) => void, section?: { n: 1 | 5; text: string }): Task => saveTask(wb, t, (content) => editedText(content, change, section))
 
-/** edit가 쓸 글. 「새 대화에 맡기기」는 대화를 열기 전에 이것으로 먼저 검사한다 (taskStart.ts) */
+/** edit가 쓸 글. 하위 대화에 넘기기는 대화를 열기 전에 이것으로 먼저 검사한다 (taskStart.ts) */
 export function editedText(content: string, change: (doc: YAML.Document) => void, section?: { n: 1 | 5; text: string }): string {
   const m = frontMatter(content)
   if (!m) throw new WorkbenchError(409, tl('머리말이 없는 파일입니다.', 'The file has no front matter.'))

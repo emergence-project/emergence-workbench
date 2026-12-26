@@ -6,6 +6,7 @@ import { buildApp } from './app.js'
 import { CalendarFeeds, fetchLike, mockIcalFetch, normalizeFeedUrl, SAMPLE_FEED_URL } from './calendarFeeds.js'
 import { localDate } from './fsutil.js'
 import { memorySecretStore, type SecretStore } from './secretStore.js'
+import { SCREEN, passedPassword } from './testPassword.js'
 
 // 달력 주소 (11/30): 주소는 보안 저장소에만, 화면 · 파일 · 오류 글에는 이름 · 호스트만. 주소는 모두 지어낸 시험 값
 const GOOD = 'https://calendar.google.com/calendar/ical/test%40example.com/private-secret-token-1234/basic.ics'
@@ -24,11 +25,11 @@ beforeAll(() => {
   answer = () => new Response(ICS, { status: 200 })
   const fake = fetchLike(async (input) => { calls.push(String(input)); return answer() })
   const configDir = path.join(tmp, 'config')
-  app = buildApp({ configDir, calendars: new CalendarFeeds(configDir, secrets, fake) })
+  app = buildApp({ configDir, appPassword: passedPassword(configDir), calendars: new CalendarFeeds(configDir, secrets, fake) })
 })
 afterAll(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }) })
 
-const add = (url: string, label?: string) => app.inject({ method: 'POST', url: '/api/google/calendars', payload: { url, ...(label && { label }) } })
+const add = (url: string, label?: string) => app.inject({ method: 'POST', url: '/api/google/calendars', headers: SCREEN, payload: { url, ...(label && { label }) } })
 
 describe('달력 주소', () => {
   it('https · webcal 주소만 받는다', () => {
@@ -127,10 +128,10 @@ describe('달력 주소', () => {
 
   it('제거하면 보안 저장소의 주소도 지운다', async () => {
     const [c] = (await app.inject({ url: '/api/google/calendars' })).json().calendars
-    const res = await app.inject({ method: 'DELETE', url: `/api/google/calendars/${c.id}` })
+    const res = await app.inject({ method: 'DELETE', url: `/api/google/calendars/${c.id}`, headers: SCREEN })
     expect(res.json()).toEqual({ calendars: [] })
     expect(await secrets.get(`calendar-feed-${c.id}`)).toBeNull()
-    expect((await app.inject({ method: 'DELETE', url: `/api/google/calendars/${c.id}` })).statusCode).toBe(404)
+    expect((await app.inject({ method: 'DELETE', url: `/api/google/calendars/${c.id}`, headers: SCREEN })).statusCode).toBe(404)
   })
 
   it('예제 모드의 가짜 달력: 이번 주의 매주 회의 · 종일 일정', async () => {

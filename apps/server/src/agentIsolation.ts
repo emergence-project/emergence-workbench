@@ -3,7 +3,7 @@
 // 격리를 넣는 판단은 agentSandbox.ts의 sandboxForRun이 한다: 앱 고치기 대화(피드백 처리 · 화면 대화 포함)는 스위치를 켰을 때만 넣는다 (appBox.ts, 명세 58). 이 표는 그것을 보일 뿐이다
 import fs from 'node:fs'
 import path from 'node:path'
-import type { ConvKind } from '@rw/core'
+import { kindIsolated, type ConvKind } from '@rw/core'
 import { Isolation } from '@rw/core/contract/settings'
 import { appBoxOn } from './appBox.js'
 import { t } from './i18n.js'
@@ -28,7 +28,10 @@ export function sandboxReady(env: NodeJS.ProcessEnv = process.env, platform: Nod
 }
 
 /** 이 컴퓨터의 격리 칸 값 */
-export const isolationHere = (): Isolation => ({ ...sandboxReady(), kinds: { ...KIND_ISOLATION, ...(appBoxOn() && { sub: 'on', feedback: 'on', screen: 'on', app: 'on' }) } })
+export const isolationHere = (): Isolation => ({ ...sandboxReady(), ...(process.platform === 'linux' && { unproven: true as const }), kinds: { ...KIND_ISOLATION, ...(appBoxOn() && { sub: 'on', feedback: 'on', screen: 'on', app: 'on' }) } })
+
+/** 이 컴퓨터에서 여는 그 종류의 Claude 대화가 격리되어 도나 (새 설치의 시작 권한, agentStartTrust.ts) */
+export const startsIsolated = (kind: ConvKind, rid: string): boolean => kindIsolated(isolationHere(), kind, rid)
 
 /** 서버가 보낸 설정 응답의 격리 칸 (옛 서버는 없음) */
 export function isolationFrom(raw: unknown): Isolation | undefined {

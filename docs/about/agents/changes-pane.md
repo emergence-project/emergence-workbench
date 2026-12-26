@@ -53,7 +53,7 @@ code:
   - 변경사항은 보통 대화가 고친 파일과 그 아래 다른 에이전트의 검토, 중앙이 하위 대화가 바꾼 것(PR · +n −n, 누르면 그 대화)이고, 토론에는 없습니다.
   - 중앙은 패널을 따로 기억하고, 처음에는 작업 현황입니다. 「이 대화」 패널은 [그 절](#/about/agents/this-conversation)에 적었습니다.
 - **파일마다 접기**(11/24): 변경사항은 처음에 파일마다 한 줄(파일 · +n −n)로 접혀 있고, 누르면 그 파일만 펼쳐집니다. 파일이 하나여도 같고, 「모두 펼치기」로 한꺼번에 엽니다. 펼친 파일은 그 대화에서 기억하고, 대화 줄의 「변경사항 보기」는 그 파일을 펼쳐 둡니다. 코멘트를 단 파일은 접히지 않습니다.
-- 펼친 파일은 고친 문단마다 − · +를 보이고, 문단을 눌러 코멘트를 달아 「에이전트에게 보내기」로 한꺼번에 보냅니다. 승인 · 되돌리기는 그 파일의 「수정 검토 ›」에서 합니다.
+- 펼친 파일은 고친 문단마다 − · +를 보이고, 문단을 눌러 코멘트를 달아 「에이전트에게 보내기」로 한꺼번에 보냅니다. 적던 코멘트는 다른 패널이나 대화를 보고 와도 남습니다(12/26). 승인 · 되돌리기는 그 파일의 「수정 검토 ›」에서 합니다.
 - 패널의 폭은 끌어서 바꾸고, 정한 폭은 다음에도 그대로입니다(11/19).
 ### 목적
 - 대화를 따라 읽지 않고도 그 대화가 무엇을 하고 있고 무엇을 고쳤는지 봅니다.
@@ -124,7 +124,7 @@ code:
   - Changes holds, for an ordinary conversation, the edited files with reviews by other agents below; for Central, what its sub-conversations changed (PR · +n −n, click to open that conversation); a debate has none.
   - Central remembers its panel separately and starts on Work status. The This conversation panel is described in [its section](#/about/agents/this-conversation).
 - **Folded per file** (11/24): Changes start folded to one line per file (file · +n −n), and clicking one opens only that file. The same holds with one file, and "Expand all" opens them together. Opened files are remembered per conversation, and "See changes" on a conversation line opens that file. A file with comments stays open.
-- An opened file shows − and + per changed paragraph; click a paragraph to comment, and "Send to agent" sends all comments at once. Approve and revert happen in "Edit review ›" for that file.
+- An opened file shows − and + per changed paragraph; click a paragraph to comment, and "Send to agent" sends all comments at once. Comments not sent yet stay when the user looks at another panel or conversation and comes back (12/26). Approve and revert happen in "Edit review ›" for that file.
 - Drag to change the width of the panel; the width stays next time (11/19).
 ### Purpose
 - See what a conversation is doing and what it changed without reading through it.

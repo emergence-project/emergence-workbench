@@ -1,13 +1,15 @@
 // 「의견 보내기」의 의견을 담당 대화에 넣는다 (명세 107 C7, 규칙은 명세 102 절 7 · 8).
 // - 10초 동안 모아 한 번에 보낸다(중앙의 묶음과 같은 값). 대화가 일하는 중이면 차례가 끝난 뒤에 보낸다.
-// - 대화에 넣는 데 성공했을 때만 sent-at을 적는다. 받을 대화가 없거나(맡은 대화 없음 · 보관 · 끝남) 사용자가 멈춰 두었으면 깨우지 않고, 새 대화를 열지 않는다.
+// - 맡은 대화가 없거나 보관 · 삭제되었으면 프로젝트의 주 대화가 받는다 (12/26).
+// - 대화에 넣는 데 성공했을 때만 sent-at을 적는다. 받을 대화가 없거나 사용자가 멈춰 두었으면 깨우지 않고, 새 대화를 열지 않는다.
 // - 기다리는 것은 메모리에만 둔다: 앱이 다시 켜지면 sent-at이 없는 의견은 「의견 전달 못 함」으로 남고, 사용자가 다시 보낸다.
-import { LIBRARY_RID } from '@rw/core'
+import type { ChatRow } from '@rw/core/contract/agentChats'
 import type { OpinionDelivery, Task } from '@rw/core/contract/tasks'
 import type { AgentChats } from './agentChats.js'
 import { LIVE } from './agentChatsBase.js'
 import { t as tl } from './i18n.js'
 import { writesFormat2 } from './taskFormat2.js'
+import { holderOf, mainOf } from './taskHolder.js'
 import { unsentOpinions } from './taskUnsent.js'
 import { markSent } from './taskVerdict.js'
 import { readTask } from './tasks.js'
@@ -15,11 +17,12 @@ import type { Workbench } from './workbench.js'
 
 export const OPINION_BUNDLE_MS = 10_000
 
-/** 대화에 보일 글과 에이전트에게 넘길 글(도구 안내처럼 영어) */
-export function opinionsMessage(t: Task, opinions: ReturnType<typeof unsentOpinions>): { shown: string; prompt: string } {
+/** 대화에 보일 글과 에이전트에게 넘길 글(도구 안내처럼 영어). toMain = 맡은 대화가 없어 주 대화가 받는다 */
+export function opinionsMessage(t: Task, opinions: ReturnType<typeof unsentOpinions>, toMain = false): { shown: string; prompt: string } {
   const shown = [tl(`의견 보내기 (${t.title})`, `Comments (${t.title})`), ...opinions.map((o) => `${o.id}: ${o.reason}`)].join('\n\n').slice(0, 20_000)
   const prompt = [
-    `The user read your report on task ${t.id} and sent back ${opinions.length === 1 ? 'one claim' : `${opinions.length} claims`} with comments.`,
+    `The user read ${toMain ? 'the' : 'your'} report on task ${t.id} and sent back ${opinions.length === 1 ? 'one claim' : `${opinions.length} claims`} with comments.`,
+    ...(toMain ? [`No conversation holds this task, so you get the comments as the project's main conversation. Do short work here, and pass id ${t.id} to read_task and taskId ${t.id} to report_task and record_run. For longer work, hand the task to a sub-conversation: chat_open with taskId ${t.id}.`] : []),
     ...opinions.map((o) => `${o.id}: ${o.statement}\nThe user's comment:\n${o.reason}`),
     'Read the task again with read_task (keep reportHash), do what the comments ask, and report with report_task: revise each claim with claims.update, or answer it with a new claim (claims.add with replaces). Only the user judges claims.',
   ].join('\n\n')
@@ -28,13 +31,12 @@ export function opinionsMessage(t: Task, opinions: ReturnType<typeof unsentOpini
 
 export class TaskOpinions {
   private timers = new Map<string, NodeJS.Timeout>()
-  constructor(private readonly chats: () => Pick<AgentChats, 'list' | 'send' | 'stoppedByUser'> | undefined, private readonly wbOf: (rid: string) => Workbench, private readonly bundleMs = OPINION_BUNDLE_MS) {}
+  constructor(private readonly chats: () => (Pick<AgentChats, 'send' | 'stoppedByUser'> & { listAll(): ChatRow[] }) | undefined, private readonly wbOf: (rid: string) => Workbench, private readonly bundleMs = OPINION_BUNDLE_MS) {}
 
-  /** 의견을 받을 대화: 이 컴퓨터의 이 프로젝트 대화이고 보관하지 않은 것만 */
+  /** 의견을 받을 대화: 맡은 대화, 없으면 주 대화. 다른 컴퓨터의 대화가 맡고 있으면 이 컴퓨터에서는 보내지 못한다 */
   private receiver(rid: string, t: Task) {
-    const row = t.v2?.chat ? this.chats()?.list().find((c) => c.id === t.v2?.chat) : undefined
-    // 라이브러리의 작업은 짝 저장소의 대화가 맡는다 (taskStart.ts ChatAt)
-    return row && (row.rid === rid || (rid === LIBRARY_RID && row.scope.also?.includes(rid))) && !row.archived ? row : undefined
+    const rows = this.chats()?.listAll() ?? [], holder = holderOf(rows, rid, t)
+    return holder?.machine ? undefined : holder ?? mainOf(rows, rid)
   }
 
   /** 지금 이 작업의 의견이 어디까지 갔나 */
@@ -68,7 +70,7 @@ export class TaskOpinions {
       if (!opinions.length || !chat || !writesFormat2(wb)) return
       if (this.chats()?.stoppedByUser(chat.id)) return
       if (LIVE.has(chat.state)) { this.queue(rid, id); return }
-      const m = opinionsMessage(t, opinions)
+      const m = opinionsMessage(t, opinions, chat.id !== t.v2?.chat)
       this.chats()?.send(chat.id, { text: m.shown }, m.prompt)
       markSent(wb, id, opinions.map((o) => o.id))
     } catch (e) { console.warn(`task opinions not delivered: ${id}: ${e instanceof Error ? e.message : String(e)}`) }

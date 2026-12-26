@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { req, type AppStatus, type WorkbenchEvent } from './api'
+import { json } from './api/http'
 import type { NewRelease } from '@rw/core/contract/app'
 import { anyPending } from './autosave'
 import { anyUnsent } from './unsent'
@@ -65,8 +66,9 @@ const restartedSince = (s: AppStatus | null) => !!s && loadedStart !== null && s
 /** 이 창을 저절로 새로 고치면 잃는 것: 저장하지 않은 고침, 보내지 않은 글(입력란의 초안은 메모리에만 있다, 11/26) */
 const holdsWork = () => anyPending() || anyUnsent()
 
+interface AppAnswer { enabled?: boolean; status?: AppStatus; bundled?: unknown; release?: NewRelease | null }
 /** 받은 상태를 적는다. 다른 창(또는 쉴 때)이 앱을 다시 시작했으면 새 코드로 화면을 다시 읽는다. 잃을 것이 있으면 미루고, 그 창은 「새 화면 · 새로 고침」으로 남는다 */
-function applyStatus(b: { enabled?: boolean; status?: AppStatus; bundled?: unknown; release?: NewRelease | null }): boolean {
+function applyStatus(b: AppAnswer): boolean {
   if (state.status && b.status && startedOf(b.status) !== startedOf(state.status) && !holdsWork()) { location.reload(); return false }
   if (b.status && loaded === null) { loaded = b.status.running; loadedStart = startedOf(b.status) }
   set({ enabled: !!b.enabled, status: b.status ?? null, bundled: !!b.bundled, release: b.release ?? null })
@@ -82,7 +84,7 @@ export async function checkAppUpdate(): Promise<void> {
   lastCheck = Date.now()
   set({ phase: 'checking', error: null })
   try {
-    applyStatus(await (await req('/api/app/status?fetch=1')).json())
+    applyStatus(await req('/api/app/status?fetch=1').then(json<AppAnswer>))
   } catch (e) { set({ error: (e as Error).message }) } finally { set({ phase: 'idle' }) }
 }
 
@@ -97,7 +99,7 @@ export function appUpdateEvent(e: WorkbenchEvent): boolean {
 /** 서버의 알림(app)이나 에이전트 대화가 바뀔 때: GitHub는 다시 확인하지 않고 상태만 다시 읽는다 (다시 시작 대기 중인 대화 수 등) */
 async function refreshAppStatus(onlyWaiting = false): Promise<void> {
   if (state.phase !== 'idle' || !state.enabled || onlyWaiting && state.status?.waitingAgents === undefined) return
-  try { applyStatus(await (await req('/api/app/status')).json()) } catch { /* 다음 확인에서 */ }
+  try { applyStatus(await req('/api/app/status').then(json<AppAnswer>)) } catch { /* 다음 확인에서 */ }
 }
 
 /** 다시 켜지기를 기다리는 시간. 컴퓨터가 바쁘면 서버가 다시 켜지는 데 몇 분이 걸린다 (12/13 맥미니: 다른 시험이 도는 동안 4분, 2분에서 「켜지지 않았습니다」가 먼저 떴다) */
@@ -260,7 +262,7 @@ export function AppUpdateRail() {
     let first: number | undefined
     if (lastCheck === 0) {
       lastCheck = Date.now()
-      void req('/api/app/status').then((r) => r.json()).then(applyStatus, () => undefined)
+      void req('/api/app/status').then(json<AppAnswer>).then(applyStatus, () => undefined)
       first = window.setTimeout(() => { first = undefined; void checkAppUpdate() }, FIRST_FETCH_MS)
     }
     const timer = setInterval(() => void checkAppUpdate(), POLL_MS)

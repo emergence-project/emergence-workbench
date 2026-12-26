@@ -50,14 +50,16 @@ ${rules('')}`
 export interface DoneRow { id: string; path: string; state: AppDocCheck['state']; key: string }
 /**
  * 이제 확인을 열 명세 하나. 같은 글에 이미 연 것이 있으면 열지 않는다.
- * wait = 열린 PR이 닫히거나 GitHub를 읽을 때까지 기다리는 것이 있다, lost = 확인을 마쳤지만 결과가 글에 남지 않은 줄
+ * wait = 열린 PR이 닫히거나 결과를 적는 PR이 합쳐지거나 GitHub를 읽을 때까지 기다리는 것이 있다, lost = 확인을 마쳤지만 결과가 글에 남지 않은 줄
  */
-export function nextDone(list: Pick<AppDocs, 'docs' | 'prs'>, rows: readonly DoneRow[]): { open: { path: string; spec: SpecDoc }[]; wait: boolean; lost: string[] } {
+export function nextDone(list: Pick<AppDocs, 'docs' | 'prs' | 'writes'>, rows: readonly DoneRow[]): { open: { path: string; spec: SpecDoc }[]; wait: boolean; lost: string[] } {
   const open: { path: string; spec: SpecDoc }[] = [], lost: string[] = []
   let wait = false
   for (const { path, spec } of list.docs) {
     if (!spec) continue
     if (!toReview(spec).length) { wait ||= spec.agents.length > 0 && toReview({ ...spec, agents: [] }).length > 0; continue }
+    // 확인한 결과를 적는 PR이 막혀 아직 세지 않는 것이다: 풀리거나 버릴 때까지 다시 확인하지 않는다
+    if (list.writes.some((w) => w.path === path && w.did.includes('review') && w.state !== 'merged' && w.state !== 'changed')) { wait = true; continue }
     const had = rows.find((r) => r.path === path && r.key === reviewKey(spec))
     if (had?.state === 'done') lost.push(had.id)
     else if (!had) open.push({ path, spec })

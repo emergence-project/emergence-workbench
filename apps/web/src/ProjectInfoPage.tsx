@@ -21,7 +21,7 @@ import { useAgentStatus, useJournal, useRepoInfo, useTopicsOverview } from './pr
 import { useMyTurn } from './myTurn'
 import { openRecordEntry } from './openRecord'
 import { usePluginTurns } from './plugins'
-import { recordLine } from './workRecords'
+import { journalRoute, recordLine } from './workRecords'
 import { StatusDot } from './parts/StatusDot'
 import { StarIcon } from './marks'
 import { taskLine, TASK_DOT, TASK_GROUPS, TASK_STATE_LABEL } from './taskView'
@@ -218,7 +218,7 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
       </section>}
 
       <section className="info-sec" data-ui="작업 수">
-        <h2>{t('작업', 'Tasks')} <span className="muted">{tasks ? tasks.length : '…'}</span>{toWork}</h2>
+        <h2>{t('작업', 'Tasks')} <span className="muted">{tasks ? tasks.length : '…'}</span><TextButton sm className="info-more" onClick={() => go({ page: 'tasks', rid })}>{t('작업 ›', 'Tasks ›')}</TextButton></h2>
         {tasks && (tasks.length
           ? <p className="info-line">{TASK_GROUPS.map((g) => ({ g, n: tasks.filter((x) => (g.states as readonly string[]).includes(x.state)).length })).filter((x) => x.n > 0).map((x) => <span key={x.g.title}>{x.g.title} <b>{x.n}</b></span>)}</p>
           : <p className="muted">{t('작업이 없습니다', 'No tasks')}</p>)}
@@ -242,11 +242,11 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
       </section>
 
       <section className="info-sec" data-ui="최근 기록">
-        <h2>{t('최근 기록', 'Recent journal')} <span className="muted">{t(`${RECENT_DAYS}일`, `${RECENT_DAYS} days`)}</span><TextButton sm className="info-more" onClick={() => go({ page: 'log', rid })}>{t('작업 일지 ›', 'Journal ›')}</TextButton></h2>
+        <h2>{t('최근 기록', 'Recent journal')} <span className="muted">{t(`${RECENT_DAYS}일`, `${RECENT_DAYS} days`)}</span></h2>
         {!loaded && !entries.length ? <p className="muted">{t('읽는 중…', 'Loading…')}</p> : journalError && !entries.length ? <p className="muted">{t(`일지를 읽지 못했습니다: ${journalError}`, `Could not read the journal: ${journalError}`)}</p> : !recent.length ? <p className="muted">{t('최근 기록이 없습니다', 'No recent entries')}</p> : (
           <ul className="info-list">
-            {/* 누르면 기록 화면의 작업 일지를 펼친다 (명세 59) */}
-            {recent.map((e) => <li key={`${e.date}-${e.index}`}><button className="info-row" data-ui="최근 기록 줄" onClick={() => go({ page: 'log', rid })}><span className="info-row-title">{journalTextLabel(e.text.split('\n')[0]!)}</span><span className="muted info-row-meta">{monthDay(e.date, true)} {e.time}</span></button></li>)}
+            {/* 누르면 그날의 일지 파일을 연다 */}
+            {recent.map((e) => <li key={`${e.date}-${e.index}`}><button className="info-row" data-ui="최근 기록 줄" onClick={() => go(journalRoute(rid, e.date))}><span className="info-row-title">{journalTextLabel(e.text.split('\n')[0]!)}</span><span className="muted info-row-meta">{monthDay(e.date, true)} {e.time}</span></button></li>)}
           </ul>
         )}
       </section>

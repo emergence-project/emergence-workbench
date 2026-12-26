@@ -77,3 +77,13 @@ export const bulletsToMarkdown = (text: string): string => text.replace(/^(\s*)�
  * 「* 」는 바꾸지 않는다: 보낼 때 「- 」로 돌아가 사용자가 쓴 기호가 바뀌므로. bulletsToMarkdown(markdownToBullets(x))는 x 그대로다(줄 맨 앞에 「• 」를 손으로 쓴 글만 빼고)
  */
 export const markdownToBullets = (text: string): string => text.replace(/^(\s*)- /gm, '$1• ')
+
+/**
+ * 붙여 넣는 글의 목록도 「• 」로 (12/26 사용자 결정). before = 입력란에서 커서 앞의 글.
+ * 줄 가운데에 붙이면 첫 줄은 목록 줄이 되지 않으므로 그대로 둔다: 바꾸면 되돌릴 때 「- 」로 돌아가지 못하고 •가 저장된다
+ */
+export function pastedBullets(before: string, text: string): string {
+  if (/^[^\S\n]*$/.test(before.slice(before.lastIndexOf('\n') + 1))) return markdownToBullets(text)
+  const nl = text.indexOf('\n')
+  return nl === -1 ? text : text.slice(0, nl + 1) + markdownToBullets(text.slice(nl + 1))
+}

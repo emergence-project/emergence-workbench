@@ -1,7 +1,9 @@
 // tikz 작업물 편집의 그림 쪽 (명세 122): 고친 글을 바로 다시 그리고, 이름 붙인 자리를 끌면 원본의 그 숫자만 바꾼다
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+// 라이브러리의 tikz 그림은 같은 그림을 보기만 한다 (TikzPreview, 명세 92 PR 4)
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { moveTikzPoint } from '@rw/core'
-import { outputsApi, type OutputRow } from './api'
+import type { OutputDrawing } from '@rw/core/contract/outputs'
+import { figuresApi, outputsApi, type OutputRow } from './api'
 import { dragTo, drawTikz, handlesOf, type DrawnTikz, type Handle } from './tikzDrawing'
 import { t } from './i18n'
 
@@ -10,24 +12,40 @@ const WAIT = 350
 /** 화살표 키 한 번에 옮기는 만큼 (⇧는 열 배) */
 const STEP = 0.05
 
-export function TikzCanvas({ rid, o, text, onMove }: { rid: string; o: OutputRow; text: string; onMove(name: string, next: string): void }) {
+/** 글을 멈추면 다시 그린 그림. 오류가 나면 앞 그림을 두고 까닭을 함께 준다. draw는 바뀌지 않는 함수여야 한다 */
+function useDrawnTikz(text: string, draw: (text: string) => Promise<OutputDrawing>) {
   const [pic, setPic] = useState<(DrawnTikz & { from: string }) | null>(null)
   const [err, setErr] = useState<string | null>(null)
-  const [drag, setDrag] = useState<{ name: string; dl: number; dt: number } | null>(null)
-  const start = useRef<{ x: number; y: number; w: number; h: number } | null>(null)
   const first = useRef(true)
   useEffect(() => {
     let live = true
-    const draw = async () => {
+    const work = async () => {
       try {
-        const next = await drawTikz(await outputsApi(rid).drawing(o.id, { text }))
+        const next = await drawTikz(await draw(text))
         if (live) { setPic({ ...next, from: text }); setErr(null) }
       } catch (e) { if (live) setErr(e instanceof Error ? e.message : String(e)) }
     }
-    const wait = window.setTimeout(() => void draw(), first.current ? 0 : WAIT)
+    const wait = window.setTimeout(() => void work(), first.current ? 0 : WAIT)
     first.current = false
     return () => { live = false; window.clearTimeout(wait) }
-  }, [rid, o.id, text])
+  }, [draw, text])
+  return { pic, err }
+}
+
+/** 보기만 하는 미리 보기: 라이브러리 그림의 원본 수정 창 */
+export function TikzPreview({ name, text }: { name: string; text: string }) {
+  const { pic, err } = useDrawnTikz(text, figuresApi.preview)
+  return <div className="text-edit-pv tikz-pv" data-ui="그림 원본 고치기 미리 보기">
+    {pic ? <div className="tikz-pic" style={{ width: `min(100%, ${pic.width}px)` }}><img src={pic.src} alt={name} draggable={false} /></div>
+      : !err && <p className="muted">{t('그리는 중…', 'Drawing…')}</p>}
+    {err && <p className="err tikz-note" role="alert">{err}</p>}
+  </div>
+}
+
+export function TikzCanvas({ rid, o, text, onMove }: { rid: string; o: OutputRow; text: string; onMove(name: string, next: string): void }) {
+  const { pic, err } = useDrawnTikz(text, useCallback((v: string) => outputsApi(rid).drawing(o.id, { text: v }), [rid, o.id]))
+  const [drag, setDrag] = useState<{ name: string; dl: number; dt: number } | null>(null)
+  const start = useRef<{ x: number; y: number; w: number; h: number } | null>(null)
 
   const put = (h: Handle, x: number, y: number) => { const next = moveTikzPoint(text, h.name, x, y); if (next !== text) onMove(h.name, next) }
   const down = (h: Handle) => (e: PointerEvent<HTMLButtonElement>) => {

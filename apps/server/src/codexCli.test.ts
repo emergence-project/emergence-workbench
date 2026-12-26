@@ -5,9 +5,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
+import { asUser, fastPassword } from './testPassword.js'
 import { readAiKey } from './aiKey.js'
 import { questionRunner } from './ask.js'
-import { accessibleCodexModel, codexAsk, codexStatus, codexTriple, installCodex, ownCodexBin, REGISTRY, unsupportedModel, versionOf } from './codexCli.js'
+import { accessibleCodexModel, codexAsk, codexStatus, codexTriple, codexUsed, installCodex, ownCodexBin, REGISTRY, unsupportedModel, versionOf } from './codexCli.js'
 
 const tmps: string[] = []
 const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-codex-')); tmps.push(d); return d }
@@ -85,10 +86,34 @@ echo "$*" > "$out"
     const cwd = tmp()
     expect(await codexAsk(tmp(), cwd, 'q', undefined, { model: 'gpt-5.2-codex', effort: 'high' })).toContain('-m gpt-5.2-codex -c model_reasoning_effort="high"')
     expect(await codexAsk(tmp(), cwd, 'q', undefined, { model: 'gpt-5.2-codex/low', effort: 'high' })).toContain('-m gpt-5.2-codex -c model_reasoning_effort="low"')
+    // 12월부터의 대괄호 꼴과, 모델에 붙어 온 깊이(max · ultra)는 그대로 (12/26)
+    expect(await codexAsk(tmp(), cwd, 'q', undefined, { model: 'gpt-6.3-astra[ultra]', effort: 'low' })).toContain('-m gpt-6.3-astra -c model_reasoning_effort="ultra"')
     expect(await codexAsk(tmp(), cwd, 'q', undefined, { effort: 'max' })).toMatch(/^exec .* -c model_reasoning_effort="xhigh" --cd/)
     const plain = await codexAsk(tmp(), cwd, 'q', undefined, { model: 'default' })
     expect(plain).not.toContain('-m ')
     expect(plain).not.toContain('model_reasoning_effort')
+  })
+
+  it('codex가 stderr 머리에 적은 모델 · 노력을 알린다 (12/26): 뒤에 글이 길어도 머리만, 머리가 없으면 알리지 않는다', async () => {
+    const head = 'OpenAI Codex v0.170.0\n--------\nworkdir: /w\nmodel: gpt-6.3-astra\nprovider: openai\nreasoning effort: high\nreasoning summaries: none\n--------\nuser\nmodel: fake\n'
+    expect(codexUsed(`2026 ERROR x\n${head}`)).toEqual({ model: 'gpt-6.3-astra', effort: 'high' })
+    expect(codexUsed('user\nmodel: fake\n')).toBeUndefined()
+    const bin = path.join(tmp(), 'codex')
+    const script = (err: string) => fs.writeFileSync(bin, `#!/bin/sh
+out=""; prev=""
+for a in "$@"; do [ "$prev" = "--output-last-message" ] && out="$a"; prev="$a"; done
+cat > /dev/null
+printf '${err.replaceAll('\n', '\\n')}' >&2
+head -c 20000 /dev/zero | tr '\\0' x >&2
+echo ok > "$out"
+`, { mode: 0o755 })
+    process.env.RW_CODEX_BIN = bin
+    const seen: unknown[] = [], onModel = (x: unknown) => { seen.push(x) }
+    script(head)
+    await codexAsk(tmp(), tmp(), 'q', undefined, { onModel })
+    script('no head\n')
+    await codexAsk(tmp(), tmp(), 'q', undefined, { onModel })
+    expect(seen).toEqual([{ model: 'gpt-6.3-astra', effort: 'high' }])
   })
 
   // 12/1 피드백 「기록을 에이전트에게 보낼 수 없음」: codex의 기본 모델을 이 ChatGPT 요금제가 못 쓰면 codex가 오류 JSON을 내고 끝났다
@@ -143,11 +168,12 @@ exit 1
 
   it('Codex를 받고 로그인해야 ChatGPT를 고를 수 있고, 고르면 질문이 Codex로 간다', async () => {
     const configDir = tmp()
-    const app = buildApp({ configDir })
+    const app = buildApp({ configDir, appPassword: fastPassword(configDir) })
+    const user = await asUser(app)
     try {
       process.env.PATH = '/nonexistent'
       expect((await app.inject({ method: 'PUT', url: '/api/settings/ai-key/use', payload: { provider: 'chatgpt' } })).statusCode).toBe(409)
-      expect((await app.inject({ method: 'PUT', url: '/api/settings/ai-key', payload: { provider: 'chatgpt', key: 'abcdefghij' } })).statusCode).toBe(400)
+      expect((await user({ method: 'PUT', url: '/api/settings/ai-key', payload: { provider: 'chatgpt', key: 'abcdefghij' } })).statusCode).toBe(400)
       process.env.RW_CODEX_BIN = fakeCodex()
       expect((await app.inject({ method: 'GET', url: '/api/settings/codex' })).json()).toMatchObject({ installed: true, login: true })
       const put = await app.inject({ method: 'PUT', url: '/api/settings/ai-key/use', payload: { provider: 'chatgpt' } })

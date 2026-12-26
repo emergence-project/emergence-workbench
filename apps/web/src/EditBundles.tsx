@@ -53,7 +53,7 @@ export function BundleHead({ x, small, busy, onAct }: { x: OpenBundle; small?: b
         <MoreMenu small={!!small} disabled={busy} items={[
           ...(small && chat ? [{ label: show, lead: <span className="ico">{Icon.bot}</span>, ui: '대화 보기', onClick: openChat }] : []),
           ...(record ? [{ label: t('기록 보기', 'Show the record'), lead: <span className="ico">{Icon.comment}</span>, ui: '기록 보기', onClick: () => { chooseRecordFilter('전체'); chooseRecordPlace(record.target); openRight('records') } }] : []),
-          { label: t('되돌리기', 'Revert'), lead: <span className="ico">{Icon.revert}</span>, ui: '되돌리기 버튼', tip: t('이 묶음의 변경사항을 모두 수정 전 글로', 'Put back the text from before the edits, for this whole group'), onClick: () => onAct(b, 'revert') },
+          { label: t('묶음 되돌리기', 'Revert group'), note: t(`변경사항 ${hunks.length}`, `${hunks.length} changed`), lead: <span className="ico">{Icon.revert}</span>, ui: '되돌리기 버튼', tip: t('이 묶음의 변경사항을 모두 수정 전 글로', 'Put back the text from before the edits, for this whole group'), onClick: () => onAct(b, 'revert') },
         ]} />
         {open && <Button sm={!!small} data-ui="승인 버튼" disabled={busy} data-tip={t('이 묶음의 변경사항을 모두 승인합니다 (파일은 그대로)', 'Approve every change in this group (the file stays as it is)')} onClick={() => onAct(b, 'accept')}>{Icon.approve}{t('승인', 'Approve')}</Button>}
       </span>

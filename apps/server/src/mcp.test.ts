@@ -285,21 +285,23 @@ describe('MCP 입구 (읽기)', () => {
     expect((await c.callTool({ name: 'add_record', arguments: { project: rid, kind: '메모', text: 'x' } })).isError).toBe(true)
   })
 
-  it('edit_note는 앱 서버의 에이전트 쓰기로 보내고, 확인된 노트 거절을 그대로 전한다', async () => {
+  it('edit_note는 앱 서버의 에이전트 쓰기로 보내고, 작은 고침 · 제안의 수와 서버의 거절을 전한다', async () => {
     const sent: unknown[] = []
     const fake = (async (input: string | URL, init?: RequestInit) => {
       sent.push({ url: String(input), body: JSON.parse(String(init?.body)) })
       return sent.length === 1
-        ? new Response(JSON.stringify({ ok: true, hash: 'h2', changes: 1 }), { status: 200 })
-        : new Response(JSON.stringify({ error: 'Ask the user ... approved: true' }), { status: 428 })
+        ? new Response(JSON.stringify({ ok: true, hash: 'h2', changes: 1, fixed: 1, suggested: 1 }), { status: 200 })
+        : new Response(JSON.stringify({ error: 'changed elsewhere' }), { status: 409 })
     }) as typeof fetch
     const c = await connect(fake)
-    const ok = await c.callTool({ name: 'edit_note', arguments: { project: 'p1', file: 'workbench/notes/a/note.md', baseHash: 'h1', edits: [{ old: 'a', new: 'b', reason: '오타' }], summary: 'fix' } })
+    const ok = await c.callTool({ name: 'edit_note', arguments: { project: 'p1', file: 'workbench/notes/a/note.md', baseHash: 'h1', edits: [{ old: 'a', new: 'b', reason: '오타', small: true }], summary: 'fix' } })
     expect(textOf(ok)).toContain('New hash: h2')
-    expect(sent[0]).toEqual({ url: 'http://127.0.0.1:1/api/agent-edits/write', body: { target: { kind: 'note', rid: 'p1', file: 'workbench/notes/a/note.md' }, baseHash: 'h1', edits: [{ old: 'a', new: 'b', reason: '오타' }], summary: 'fix', agent: 'test' } })
+    expect(textOf(ok)).toMatch(/1 small fix\(es\) written.*do not mention them.*1 edit\(s\) were NOT written.*once, at the end/)
+    expect(textOf(ok)).toContain('a small fix went beyond one paragraph or 30 changed characters. Do not send them again')
+    expect(sent[0]).toEqual({ url: 'http://127.0.0.1:1/api/agent-edits/write', body: { target: { kind: 'note', rid: 'p1', file: 'workbench/notes/a/note.md' }, baseHash: 'h1', edits: [{ old: 'a', new: 'b', reason: '오타', small: true }], summary: 'fix', agent: 'test' } })
     const refused = await c.callTool({ name: 'edit_concept', arguments: { id: 'x', baseHash: 'h', edits: [{ old: 'a', new: 'b', reason: '오타' }] } })
     expect(refused.isError).toBe(true)
-    expect(textOf(refused)).toContain('428')
+    expect(textOf(refused)).toContain('409')
   })
 
   it('edit_concept의 info는 칸과 이유를 나눠 보내고, 빈 부름과 title과 함께 온 것은 보내지 않는다', async () => {
@@ -380,7 +382,8 @@ describe('MCP 입구 (읽기)', () => {
       }
       expect(doc).toContain('git diff @{upstream}')
       expect(doc).toContain('## 보고')
-      expect(doc).toContain('approved: true')
+      expect(doc).toContain('small: true')
+      expect(doc).not.toContain('approved: true')
       expect(doc).toContain('concept-<id>')
     }
     // 연결할 때의 안내에도 한 줄
@@ -581,9 +584,10 @@ describe('MCP 입구 (읽기)', () => {
     }) as typeof fetch
     const c = await connect(fake)
     const all = JSON.parse(textOf(await c.callTool({ name: 'search_library', arguments: { query: 'discharging rules' } }))) as { id: string; hits?: unknown[] }[]
-    expect(all.map((i) => i.id)).toEqual(['euler-characteristic', 'exampleDischargingRules2022', 'fct'])
+    // 개념노트가 먼저: 논문이 많아도 50개에서 밀려나지 않는다
+    expect(all.map((i) => i.id)).toEqual(['euler-characteristic', 'fct', 'exampleDischargingRules2022'])
     expect(all[0]!.hits).toEqual(body[0]!.hits)
-    expect(all[2]).toEqual({ kind: 'concept', ...body[1] })
+    expect(all[1]).toEqual({ kind: 'concept', ...body[1] })
     urls.length = 0
     const papers = JSON.parse(textOf(await c.callTool({ name: 'search_library', arguments: { query: 'discharging 2022', kind: 'paper' } }))) as { id: string }[]
     expect(papers.map((i) => i.id)).toEqual(['exampleDischargingRules2022'])

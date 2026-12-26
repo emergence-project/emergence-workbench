@@ -64,6 +64,10 @@ describe('고위험 영역 목록', () => {
     for (const f of ['packages/core/src/spec-progress.mjs', 'packages/core/src/spec-progress.d.mts', 'apps/server/src/appDocsCourse.test.ts']) expect(riskAreaOf(f)?.key, f).toBe('gate')
   })
 
+  it('앱 비밀번호와 그것을 묻는 일의 표도 막는다 (명세 140)', () => {
+    for (const f of ['apps/server/src/appPassword.ts', 'apps/server/src/appPasswordGuard.ts', 'apps/server/src/routes/appPassword.ts', 'apps/server/src/appPassword.test.ts', 'apps/server/src/appPasswordGuard.test.ts']) expect(riskAreaOf(f)?.key, f).toBe('password')
+  })
+
   it('소개의 목록과 코드의 목록이 같다: 줄 수 · 경로가 어느 쪽에도 빠지지 않는다 (앱이 더 막는 줄은 따로)', () => {
     const own = HIGH_RISK_AREAS.filter((a) => !a.extra)
     expect(lines).toHaveLength(own.length)

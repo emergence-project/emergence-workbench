@@ -2,6 +2,7 @@
 // 그리고 new_note가 함께 쓰는 노트 주제 정하기. 화면의 주제 만들기 · 노트 머리말 고치기와 같은 API만 부른다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
+import { TOPIC_DESCRIPTION_MAX } from '@rw/core'
 import type { Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
@@ -31,7 +32,7 @@ export function registerTopicTools(server: McpServer, o: {
   server.registerTool('new_topic', {
     title: 'Create topic', annotations: w,
     description: 'Create a topic in a project (a group of notes, shown on the project\'s topic board). Returns its id; put notes in it with new_note topics or note_topics.',
-    inputSchema: { project, title: z.string().trim().min(1).max(80).describe('Topic name the user sees'), description: z.string().trim().max(300).optional().describe('One line on what the topic is about') },
+    inputSchema: { project, title: z.string().trim().min(1).max(80).describe('Topic name the user sees'), description: z.string().trim().optional().describe(`What the topic is about: one line first, then "- " list lines when it needs more. Up to ${TOPIC_DESCRIPTION_MAX} characters (math counts visible characters)`) },
   }, async ({ project: rid, title, description }) => {
     const list = await read(`/api/researches/${enc(rid)}/topics`)
     if (!list.ok) return list.error

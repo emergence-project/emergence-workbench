@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { confirmCondition, readSpecDoc, reviewSpec, toReview } from '@rw/core'
+import { confirmCondition, okKey, readSpecDoc, reviewSpec, toReview } from '@rw/core'
 import type { AppDoc, AppDocCheck, AppDocWrite } from '@rw/core/contract/appDocs'
 import { Entrust, type EntrustChats, type UnitLook } from './entrust.js'
 
@@ -28,11 +28,14 @@ const facts = async () => {
 const make = () => new Entrust({ file: path.join(dir, 'e.json'), chats: () => port, now: () => at, mainCi: async () => 'ok', docs: facts, fresh: facts })
 const minutes = async (n: number) => { for (let i = 0; i < n; i++) { at += MIN; await runner.tick() } }
 const check = (o: Partial<AppDocCheck>): AppDocCheck => ({ id: 'k', kind: 'done', path: SPEC, state: 'running', chat: 'k', at: '', words: null, hash: null, files: [], impact: null, error: null, ...o })
-/** 앱 문서의 확인 대화가 답했다: 결과가 글에 적힌다 */
+/** 앱이 연 확인 대화가 맞다고 답한 기록 */
+const passed = (...list: { id: string; sum: string }[]) => { for (const c of list) pressed[okKey(c.id)] = { sum: c.sum, date: '2026-01-05' } }
+/** 앱 문서의 확인 대화가 답했다: 결과가 글에 적히고 기록이 남는다 */
 const answer = (...bad: [string, string][]) => {
   const due = toReview(readSpecDoc(text, { file: SPEC, pressed }))
   expect(due.length).toBeGreaterThan(0)
   text = reviewSpec(text, due.map((c) => { const no = bad.find(([id]) => id === c.id); return { id: c.id, sum: c.sum, ok: !no, text: no?.[1] ?? '' } }), [], '2026-01-05')!
+  passed(...due.filter((c) => !bad.some(([id]) => id === c.id)))
   checks = [check({ state: 'done' })]
 }
 const opened = () => [...chats.values()].map((c) => c.unit)
@@ -108,14 +111,14 @@ describe('완료 조건의 확인', () => {
     expect(opened()).toEqual(['PR 1'])
     expect(await report()).toMatchObject({ why: '사용자 확인 1개만 남음', checked: [{ state: 'user', ok: 1, user: 1 }] })
     const c = readSpecDoc(text, { file: SPEC }).conditions.list[1]!
-    text = confirmCondition(text, c, '2026-01-06')!; pressed = { C2: { sum: c.sum, date: '2026-01-06' } }
+    text = confirmCondition(text, c, '2026-01-06')!; pressed = { ...pressed, C2: { sum: c.sum, date: '2026-01-06' } }
     expect(readSpecDoc(text, { file: SPEC, pressed }).state).toBe('완료')
   })
 
   it('「확인 못 함」은 고치려고 대화를 열지 않고 이유와 함께 사용자의 확인으로 남긴다', async () => {
     await begin(); await land()
     const [one, second] = readSpecDoc(text, { file: SPEC }).conditions.list
-    text = reviewSpec(text, [{ ...one!, ok: true, text: '' }], [{ ...second!, text: '', unsure: '실제 휴대폰이 필요함' }], '2026-01-05')!; checks = [check({ state: 'done' })]; await minutes(30)
+    text = reviewSpec(text, [{ ...one!, ok: true, text: '' }], [{ ...second!, text: '', unsure: '실제 휴대폰이 필요함' }], '2026-01-05')!; passed(one!); checks = [check({ state: 'done' })]; await minutes(30)
     expect(opened()).toEqual(['PR 1'])
     expect(await report()).toMatchObject({ why: '사용자 확인 1개만 남음', checked: [{ state: 'user', ok: 1, short: [], unread: [], unsure: [{ id: 'C2', why: '실제 휴대폰이 필요함' }], user: 1 }] })
   })
