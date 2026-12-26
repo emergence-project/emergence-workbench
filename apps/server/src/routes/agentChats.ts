@@ -326,7 +326,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     if (!process.env.VITEST) void ensureCodexAcp(registry.configDir)
     const agents = agentsHere(undefined, registry.configDir)
     // 예제 모드 · 시험(실행기를 넣은 앱)은 이 컴퓨터의 실제 계정을 보이지 않는다: 그림 · CI 산출물에 남지 않게 예제 계정으로
-    return { agents: runner ? agents.map(({ email: _e, plan: _p, ...a }) => (a.id === 'claude-code' && a.installed ? { ...a, login: true, email: 'name@example.com', plan: 'Max' } : a)) : agents.map((a) => (a.id === 'claude-code' && a.installed ? { ...a, ...claudeLogin(accounts.state().accounts.map((x) => x.login)) } : a)) }
+    // Claude는 이 컴퓨터에 없어도 있는 것으로: 계정 목록의 예제가 로그인한 Claude라, 없다고 하면 한 줄에서 어긋난다 (12/27)
+    return { agents: runner ? agents.map(({ email: _e, plan: _p, ...a }) => (a.id === 'claude-code' ? { ...a, installed: true, login: true, email: 'name@example.com', plan: 'Max' } : a)) : agents.map((a) => (a.id === 'claude-code' && a.installed ? { ...a, ...claudeLogin(accounts.state().accounts.map((x) => x.login)) } : a)) }
   })
 
 

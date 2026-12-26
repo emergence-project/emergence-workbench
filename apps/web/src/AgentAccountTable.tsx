@@ -332,9 +332,9 @@ function AccountRow({ kind, a, back, device, roles, server, mine, uses, link, gr
             <RemoveOther name={a.name} device={device} now onRemove={onRemoteRemove} onSaved={onSaved} onError={onError} />
           </span>
           : <span className="muted">{t('그 기기에서', 'On that device')}</span>)
-          : base ? <span className="setup-acts">
-            <ThisComputerAction kind={kind} login={a.login} onSaved={onSaved} onError={onError} />
+          : base ? <span className="setup-acts ag-acts-base">
             {a.login && <Button data-ui="계정 로그아웃" onClick={() => void logout()}>{t('로그아웃', 'Sign out')}</Button>}
+            <ThisComputerAction kind={kind} login={a.login} onSaved={onSaved} onError={onError} />
           </span>
           : <span className="setup-acts">
             {(!a.login || mismatch || a.signing?.error) && !signing && <Button disabled={busy} onClick={login}>{t('로그인', 'Sign in')}</Button>}
@@ -419,7 +419,7 @@ function ThisComputerAction({ kind, login, onSaved, onError }: { kind: AccountKi
       hint: `${t('앱 안 터미널에 로그인 명령을 넣습니다. 확인하고 Enter를 누르세요.', 'This puts the sign-in command in the app\'s terminal. Check it, then press Enter.')}${login ? t(' 브라우저에서 새 계정으로 로그인하면 바뀝니다. 터미널에서 쓰는 계정도 함께 바뀝니다.', ' It switches once you sign in with the new account in the browser. The account the terminal uses changes too.') : ''}`, run: passwordApi.check,
     }).then((ok) => { if (ok) putInTerminal(LOGIN_CMD[kind]) }, (e: Error) => onError(e.message))
   }
-  if (terminal && login) return <Button data-ui="다른 계정으로" title={t('앱 안 터미널에 로그인 명령을 넣습니다. 확인하고 Enter를 누르세요', 'Puts the sign-in command in the app\'s terminal. Check it, then press Enter')} onClick={inTerminal}>{t('다른 계정으로', 'Switch account')}</Button>
+  if (terminal && login) return <TextButton sm data-ui="다른 계정으로" title={t('앱 안 터미널에 로그인 명령을 넣습니다. 확인하고 Enter를 누르세요', 'Puts the sign-in command in the app\'s terminal. Check it, then press Enter')} onClick={inTerminal}>{t('다른 계정으로 ›', 'Switch account ›')}</TextButton>
   if (terminal) return <Button data-ui="터미널에서 로그인" title={t('앱 안 터미널에 로그인 명령을 넣습니다. 확인하고 Enter를 누르세요', 'Puts the sign-in command in the app\'s terminal. Check it, then press Enter')} onClick={inTerminal}>{t('터미널에서 로그인', 'Sign in in terminal')}</Button>
   const other = async () => {
     setSwitching(true)
@@ -433,7 +433,7 @@ function ThisComputerAction({ kind, login, onSaved, onError }: { kind: AccountKi
     } catch (e) { onError(e instanceof Error ? e.message : String(e)) } finally { setSwitching(false) }
   }
   return kind === 'codex'
-    ? <Button data-ui="다른 계정으로" disabled={switching} onClick={() => void other()}>{t('다른 계정으로', 'Switch account')}</Button>
+    ? <TextButton sm data-ui="다른 계정으로" disabled={switching} onClick={() => void other()}>{t('다른 계정으로 ›', 'Switch account ›')}</TextButton>
     : <span className="muted ap-hint">{t('터미널에서 claude auth login', 'Run claude auth login in a terminal')}</span>
 }
 
