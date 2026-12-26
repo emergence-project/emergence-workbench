@@ -917,6 +917,15 @@ try {
         return route.fulfill({ response: res, json: { ...body, rows, answerable: true } })
       })
     }
+    if (name.startsWith('settings-storage')) {
+      // 저장 공간 (12/26): 예제 모드에는 쌓인 것이 거의 없어 지어낸 크기를 넣는다. -counting은 파일이 많은 묶음을 아직 세는 때
+      const MB = 1024 * 1024, late = name.endsWith('-counting') ? ['agent-packages', 'verification-work', 'chat-worktrees'] : []
+      const rows = [['agent-packages', 'cache', 98_204, 6042], ['verification-work', 'cache', 5120, 310], ['chat-worktrees', 'kept', 279_540, 7680], ['open-chats', 'kept', 312, 186], ['chat-mockups', 'kept', 140, 58.3],
+        ['archived-chats', 'kept', 84, 21.4], ['server-log', 'kept', 1, 12.7], ['note-trash', 'kept', 6, 1.2], ['accounts', 'account', 1930, 702]]
+        .map(([kind, group, files, mb]) => (late.includes(kind) ? { kind, group, counted: false, files: 0, bytes: 0 } : { kind, group, counted: true, files, bytes: Math.round(mb * MB) }))
+      await page.goto('about:blank')
+      await page.route(`${base}api/storage`, (route) => route.fulfill({ json: { rows } }))
+    }
     if (name === 'notice-update-blocked' || name === 'settings-update-blocked') {
       // 막힌 자동 업데이트 (12/1 막힘 알림): 받을 것이 있는데 고친 파일이 이틀 넘게 막고 있는 상태를 가로채 보인다
       const files = ['docs/specs/draft-plugin.md', 'apps/web/src/Draft.tsx', 'apps/web/src/styles/draft.css', 'docs/notes.md', 'scripts/try.mjs']
