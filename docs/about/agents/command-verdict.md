@@ -26,6 +26,7 @@ code:
   - packages/core/src/chat-gh.ts
   - packages/core/src/chat-known.ts
   - packages/core/src/chat-loopback.ts
+  - packages/core/src/chat-once.ts
   - packages/core/src/chat-place.ts
   - packages/core/src/chat-pycode.ts
   - packages/core/src/chat-readings.ts
