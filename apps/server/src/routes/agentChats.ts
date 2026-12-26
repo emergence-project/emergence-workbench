@@ -17,6 +17,7 @@ import { registerAgentBoard } from './agentBoard.js'
 import { registerAppSpecs } from './appSpecs.js'
 import { registerChatOutside } from './agentChatOutside.js'
 import { pickOk, registerClaudeAccounts } from './claudeAccounts.js'
+import { keepAccounts } from './appPassword.js'
 import { registerNextAccounts } from './nextAccounts.js'
 import { NextAccounts } from '../nextAccounts.js'
 import { ClaudeAccounts, claudeCli } from '../claudeAccounts.js'
@@ -483,9 +484,11 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const fitted = (kind: 'claude' | 'codex') => ({ picked: () => chats.pickedAccounts(kind), sync: () => chats.syncAccounts() })
   // 서버를 쓰는 맥은 계정 목록 · 대화 종류별 계정을 서버의 것으로 (12/1)
   const relay = { remote: () => remoteServer(ctx.opts), fetch: ctx.opts.chatPlace?.fetch ?? fetch, device }
-  registerClaudeAccounts(app, accounts, !!runner, runner ? undefined : chats.usageReader(), () => broadcast({ type: 'agent-accounts', research: null }), fitted('claude'), relay)
-  registerClaudeAccounts(app, codexAccounts, !!runner, runner ? undefined : codexUsageOf(registry.configDir), () => broadcast({ type: 'agent-accounts', research: null }), fitted('codex'), relay)
+  const costly = registerClaudeAccounts(app, accounts, !!runner, runner ? undefined : chats.usageReader(), () => broadcast({ type: 'agent-accounts', research: null }), fitted('claude'), relay)
+  const codexCostly = registerClaudeAccounts(app, codexAccounts, !!runner, runner ? undefined : codexUsageOf(registry.configDir), () => broadcast({ type: 'agent-accounts', research: null }), fitted('codex'), relay)
   registerNextAccounts(app, next, relay)
+  ctx.password.costly.set('claude', costly).set('codex', codexCostly)
+  for (const a of [accounts, codexAccounts]) keepAccounts(ctx.password, a, () => chats.syncAccounts())
   registerAgentMcp(app, mcpStore, relay)
   // 켤 때 한 번: 12/1 전에 만든 대화와 꺼진 사이 바뀐 설정을 계정 규칙에 맞춘다 (시작 권한은 설정을 저장할 때만 좁힌다, agentTrustNarrow.ts)
   chats.syncAccounts()

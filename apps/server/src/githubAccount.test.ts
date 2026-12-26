@@ -6,6 +6,7 @@ import { buildApp } from './app.js'
 import { getFallbackIdentity, gitRun, setFallbackIdentity, setGithubToken } from './git.js'
 import { GithubAccount, noreplyEmail } from './githubAccount.js'
 import { memorySecretStore } from './secretStore.js'
+import { SCREEN, passedPassword } from './testPassword.js'
 
 let dir: string
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-account-')) })
@@ -161,10 +162,10 @@ describe('/api/account', () => {
   it('signs in from the settings screen and creates the personal repository with that key', async () => {
     const { f } = fakeGitHub([{ access_token: 'gho_friend' }])
     const account = new GithubAccount(path.join(dir, 'config'), memorySecretStore(), f, () => undefined, instant().sleep)
-    const app = buildApp({ configDir: path.join(dir, 'config'), account })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), account })
     try {
       expect((await app.inject({ method: 'GET', url: '/api/account' })).json()).toEqual({ github: null, pending: null, sync: null })
-      const started = await app.inject({ method: 'POST', url: '/api/account/login' })
+      const started = await app.inject({ method: 'POST', url: '/api/account/login', headers: SCREEN })
       expect(started.statusCode).toBe(200)
       expect(started.json().pending.userCode).toBe('ABCD-1234')
       await account.settled()
@@ -172,7 +173,7 @@ describe('/api/account', () => {
       const made = await app.inject({ method: 'POST', url: '/api/setup/personal/create', payload: { name: 'workbench-home' } })
       expect(made.statusCode).toBe(200)
       expect(made.json().personal.remote).toBe('https://github.com/friend/workbench-home')
-      const out = await app.inject({ method: 'POST', url: '/api/account/logout' })
+      const out = await app.inject({ method: 'POST', url: '/api/account/logout', headers: SCREEN })
       expect(out.json()).toEqual({ github: null, pending: null, sync: null })
     } finally {
       await app.close()
@@ -182,9 +183,9 @@ describe('/api/account', () => {
   it('reports a GitHub outage as 502 with a plain reason', async () => {
     const down: typeof fetch = async () => { throw new Error('offline') }
     const account = new GithubAccount(path.join(dir, 'config'), memorySecretStore(), down, () => undefined, instant().sleep)
-    const app = buildApp({ configDir: path.join(dir, 'config'), account })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), account })
     try {
-      const res = await app.inject({ method: 'POST', url: '/api/account/login' })
+      const res = await app.inject({ method: 'POST', url: '/api/account/login', headers: SCREEN })
       expect(res.statusCode).toBe(502)
       expect(res.json().error).toContain('인터넷')
     } finally {

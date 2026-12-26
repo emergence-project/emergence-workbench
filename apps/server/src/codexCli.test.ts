@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
+import { asUser, fastPassword } from './testPassword.js'
 import { readAiKey } from './aiKey.js'
 import { questionRunner } from './ask.js'
 import { accessibleCodexModel, codexAsk, codexStatus, codexTriple, codexUsed, installCodex, ownCodexBin, REGISTRY, unsupportedModel, versionOf } from './codexCli.js'
@@ -167,11 +168,12 @@ exit 1
 
   it('Codex를 받고 로그인해야 ChatGPT를 고를 수 있고, 고르면 질문이 Codex로 간다', async () => {
     const configDir = tmp()
-    const app = buildApp({ configDir })
+    const app = buildApp({ configDir, appPassword: fastPassword(configDir) })
+    const user = await asUser(app)
     try {
       process.env.PATH = '/nonexistent'
       expect((await app.inject({ method: 'PUT', url: '/api/settings/ai-key/use', payload: { provider: 'chatgpt' } })).statusCode).toBe(409)
-      expect((await app.inject({ method: 'PUT', url: '/api/settings/ai-key', payload: { provider: 'chatgpt', key: 'abcdefghij' } })).statusCode).toBe(400)
+      expect((await user({ method: 'PUT', url: '/api/settings/ai-key', payload: { provider: 'chatgpt', key: 'abcdefghij' } })).statusCode).toBe(400)
       process.env.RW_CODEX_BIN = fakeCodex()
       expect((await app.inject({ method: 'GET', url: '/api/settings/codex' })).json()).toMatchObject({ installed: true, login: true })
       const put = await app.inject({ method: 'PUT', url: '/api/settings/ai-key/use', payload: { provider: 'chatgpt' } })

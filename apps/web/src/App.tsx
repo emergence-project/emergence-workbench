@@ -7,6 +7,7 @@ import { AGENT_OPEN, CENTRAL_PAGE, useAgentNotify } from './AgentChats'
 import { AppUpdateRail, appUpdateEvent } from './AppUpdate'
 import { AgentSideBody, useTerminalAvailable } from './AgentSide'
 import { FeedbackMode } from './FeedbackMode'
+import { AppPasswordHost } from './appPassword'
 import { AskTextHost, useCloseOnNavigate } from './askText'
 import { TutorialHost } from './tutorialGuide'
 import { GLOBAL_PAGES, globalPageOf, PhoneTabs } from './globalPages'
@@ -414,6 +415,7 @@ export function App() {
       {feedback && <FeedbackMode onClose={closeFeedback} onSaved={flash} initial={feedbackAt} />}
       {search && <SearchOverlay rid={rid} onClose={closeSearch} />}
       <AskTextHost />
+      <AppPasswordHost />
       <TutorialHost />
       <Toast toast={toast} onClose={closeToast} />
       {(dialog === 'register' || regDraft) && (

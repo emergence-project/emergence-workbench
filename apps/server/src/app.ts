@@ -25,6 +25,8 @@ import { registerResearches } from './routes/researches.js'
 import { registerSettings } from './routes/settings.js'
 import { registerAppFolders } from './routes/appFolders.js'
 import { registerAppBox } from './routes/appBox.js'
+import { AppPassword, PasswordRefused } from './appPassword.js'
+import { registerAppPassword } from './routes/appPassword.js'
 import { registerAppVersion } from './routes/appVersion.js'
 import { registerCentralRepos } from './routes/centralRepos.js'
 import { registerCentralTidy } from './routes/centralTidy.js'
@@ -195,6 +197,8 @@ export interface AppOptions {
   /** 맥에만 있는 workbench/의 백업 (실사용만): 앱이 쓰는 백업 저장소 사본 폴더, GitHub 주소, 저절로 올리는 간격(ms) */
   /** remote가 비어 있으면 설정의 개인 저장소를 맞출 때마다 읽는다 (설치판: 로그인한 뒤에 정한다) */
   backup?: { dir: string; remote: string | null; intervalMs?: number; settings?: string }
+  /** 앱 비밀번호 (기본: 설정 폴더. 테스트에서 해시를 빠르게) */
+  appPassword?: AppPassword
   /** 폰에서 보기 (기본: 이 맥의 Tailscale. 예제 모드는 가짜, 테스트에서 바꿈) */
   phone?: Phone
   /** 대화를 서버로 넘길 때 쓰는 연결 (시험에서 바꾼다, routes/chatPlace.ts) */
@@ -378,6 +382,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   app.setErrorHandler((err, _req, reply) => {
     // 409에는 지금 파일의 hash를 붙인다(ConflictError): 라우트마다 감싸지 않아도 화면이 다시 읽고 고를 수 있다
     if (err instanceof ConflictError) return reply.status(409).send({ error: err.message, currentHash: err.currentHash } satisfies ErrorReply)
+    if (err instanceof PasswordRefused) return reply.status(err.status).send({ error: err.message, password: err.password } satisfies ErrorReply)
     if (err instanceof WorkbenchError) return reply.status(err.status).send({ error: err.message } satisfies ErrorReply)
     // 바깥 서버(arXiv 등)에 닿지 못한 것은 서버 버그가 아니다: "fetch failed" 대신 읽을 수 있는 말로
     if (isUnreachable(err)) return reply.status(502).send({ error: unreachableMessage(err) } satisfies ErrorReply)
@@ -472,10 +477,12 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   // 앱 안의 GitHub 로그인 (githubAccount.ts): 저장한 계정이 있으면 켤 때 git에 건다
   const account = opts.account ?? new GithubAccount(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir), opts.sandbox ? sampleGithubFetch() : fetch, () => broadcast({ type: 'account', research: null }))
   if (!opts.account && !opts.sandbox) void account.load().catch((e: unknown) => console.warn(`GitHub 로그인을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`))
-  const ctx: RouteContext = { registry, opts, broadcast, clients, wbOf, taskWbOf, ensureWatch, watchers, repoPath, recordsRoot, conceptIndex, libraryReads, account }
+  const password = opts.appPassword ?? new AppPassword(opts.configDir)
+  const ctx: RouteContext = { registry, opts, broadcast, clients, wbOf, taskWbOf, ensureWatch, watchers, repoPath, recordsRoot, conceptIndex, libraryReads, account, password }
+  registerApiIndex(app, ctx) // 맨 앞: 뒤에 등록되는 경로를 모아 GET /api로 보여 준다
+  registerAppPassword(app, ctx) // 다른 문(preHandler)보다 먼저: 앱 비밀번호를 확인하고 요청 몸에서 뺀다
   // 대화를 서버에서 (3단계): 대화 라우트보다 먼저 걸어, 서버로 정한 컴퓨터가 있으면 대화 요청을 그리로 넘긴다
   registerChatPlace(app, ctx, opts.chatPlace)
-  registerApiIndex(app, ctx) // 맨 앞: 뒤에 등록되는 경로를 모아 GET /api로 보여 준다
   registerAgentFileCommits(app, ctx) // 에이전트가 MCP로 만든 파일을 커밋해 올린다 (훅만, 경로 없음)
   registerResearches(app, ctx)
   registerDeadlines(app, ctx)

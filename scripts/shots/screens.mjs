@@ -489,7 +489,7 @@ export const DEFAULT_SCREENS = [
   // 다른 기기의 줄 (12/1 「기기별 계정을 모아 보는 한 쪽」): 기기 고르기에서 다른 기기를 고른 표 (12/8)
   ['settings-device-accounts', '#/settings/agents/accounts', '기기별 계정', ['계정 기기 고르기', '[data-ui="계정 기기 고르기 항목"] [data-ui-item="MacBook Pro"]']],
   // 다른 기기 계정 빼기 (12/2): 맥북의 더한 계정 휴지통 → 확인 창 (언제 빠지는지 · 무엇이 남는지)
-  ['settings-device-account-remove', '#/settings/agents/accounts', '확인 창', ['계정 기기 고르기', '[data-ui="계정 기기 고르기 항목"] [data-ui-item="MacBook Pro"]', '다른 기기 계정 제거']],
+  ['settings-device-account-remove', '#/settings/agents/accounts', '앱 비밀번호 확인 창', ['계정 기기 고르기', '[data-ui="계정 기기 고르기 항목"] [data-ui-item="MacBook Pro"]', '다른 기기 계정 제거']],
   // 다른 기기에 로그인하기 (12/2): 맥북의 로그인이 풀린 Codex 계정 「로그인」 → 그 줄 아래 로그인 주소와 한 번 쓰는 코드
   ['settings-device-account-login', '#/settings/agents/accounts', '다른 기기 로그인 단계', ['계정 기기 고르기', '[data-ui="계정 기기 고르기 항목"] [data-ui-item="MacBook Pro"]', '다른 기기 로그인']],
   // 기기 고르기 메뉴 (12/8 「눌렀을 때 펼치는 칸」): 켜짐 점 · 기기 이름 · 가장 높은 한도. 메뉴가 열린 채 남아 같은 쪽의 다음 그림을 가리므로 이 쪽의 맨 끝에 둔다
@@ -497,6 +497,8 @@ export const DEFAULT_SCREENS = [
   // 계정과 기기관리 › API 키 (옛 질문 답변용 키, 부위 이름은 그대로): 맨 위 「질문에 답할 AI」, 키 넣기는 창
   ['settings-ai-keys', '#/settings/agents/accounts', 'AI API 키'],
   ['settings-ai-key-dialog', '#/settings/agents/accounts', 'AI 키 넣기 창', ['[data-ui="Gemini API 키 줄"] [data-ui="키 넣기"]']],
+  // 앱 비밀번호 (명세 140): 키 창의 비밀번호 칸은 위 그림에, 잊었을 때의 창은 여기서. 예제의 비밀번호는 shots.mjs가 시작할 때 정한다
+  ['settings-app-password-forgot', '#/settings/agents/accounts', '앱 비밀번호 잊었을 때 창', ['[data-ui="Claude API 키 줄"] [data-ui="키 넣기"]', '[data-ui="앱 비밀번호 칸"] .a']],
   // 대화 기본 설정: 계정 · 모델 · 노력의 기본값 하나 (12/26, 명세 138). 「다른 계정을 직접 고른 대화」에 「1개 ›」, shots.mjs가 찍기 전에 끝난 대화의 계정을 고른다
   ['settings-agent-account-roles', '#/settings/agents/conversation', '대화 기본값'],
   // 앱 개발 대화의 격리 (명세 134): 표 아래 한 줄의 「격리 켜기」 · 일하는 대화가 있어 누를 수 없음 · 누르면 묻는 창 · 켠 뒤 「격리됨」. 상태는 shots.mjs가 지어낸 답으로 바꾼다
@@ -751,6 +753,8 @@ export const PHONE_SCREENS = [
   ['phone-env-project', '#/settings/agents/environments/project', '추가한 폴더'],
   ['phone-env-long', '#/settings/agents/environments/project', '폴더 찾기'],
   ['phone-env-long-sites', '#/settings/agents/environments/project', '사이트 이름', '[data-ui="네트워크 줄"]'],
+  // 폰의 키 창 (명세 140): 앱 비밀번호를 새로 정하는 일은 컴퓨터에서만 하므로 링크 대신 글
+  ['phone-ai-key-dialog', '#/settings/agents/accounts', '앱 비밀번호 칸', '[data-ui="Gemini API 키 줄"] [data-ui="키 넣기"]'],
   ['phone-next-accounts', '#/settings/agents/accounts', '이어서 할 계정'],
   // 폰에서 앱 문서로 들어가는 길: 설정 › 앱 기본정보의 줄 (명세 133)
   ['phone-docs-entry', '#/settings/update', '앱 문서 열기'],

@@ -10,6 +10,7 @@ import { machineName } from './backup.js'
 import { readServerConfig, writeServerConfig } from './deviceServer.js'
 import { contractHeader } from './sharedContract.js'
 import { fixture } from './testkit.js'
+import { passedPassword } from './testPassword.js'
 
 const USER = { 'x-rw-screen': '1' }, AGENTS: Record<string, string>[] = [{}, { 'x-rw-agent': 'claude-code' }, { ...USER, 'x-rw-agent': 'claude-code' }]
 const runner: AgentRunner = async function* () { yield { type: 'result', ok: true } }
@@ -18,7 +19,7 @@ const noSocket = () => ({ on: () => {}, close: () => {} })
 describe('계정은 사용자만 바꾼다', () => {
   let dir: string, backup: string, app: FastifyInstance
   const call = (method: 'GET' | 'POST' | 'DELETE', url: string, headers: Record<string, string>, payload?: object) => app.inject({ method, url, headers, ...(payload && { payload }) })
-  const open = (o: object = {}) => { app = buildApp({ configDir: path.join(dir, 'config'), agentRunner: runner, backup: { dir: backup, remote: null }, ...o }) }
+  const open = (o: object = {}) => { app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), agentRunner: runner, backup: { dir: backup, remote: null }, ...o }) }
   beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-guard-')); backup = path.join(dir, 'backup'); fs.mkdirSync(backup) })
   afterEach(async () => { await app.close(); fs.rmSync(dir, { recursive: true, force: true }) })
 
