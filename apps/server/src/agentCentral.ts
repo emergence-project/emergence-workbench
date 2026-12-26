@@ -12,6 +12,7 @@
  *   중앙은 일상 일(CI 고치기 · 닫기 · 크리티컬하지 않은 허락)은 스스로 하고, CRITICAL만 사용자에게 「지금 확인할 것」으로 남긴다.
  *   아직 보내지 않은 깨우기는 중앙 대화 파일(wakes)에 두어, 앱이 다시 켜지면 되살려 보낸다 (12/5: 전에는 사라져 중재 요청을 잃었다).
  */
+import { codeSpan } from '@rw/core'
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
 import { APP_RID, CENTRAL_RID, type CentralAnswerBody, type CentralMemo, type CentralKid, type CentralState, type CentralFreshDraft, type CentralHelped, type Chat, type CentralMessageBody, type ChatMessageBody } from '@rw/core/contract/agentChats'
 import type { RequestCloseBody, RequestClosed } from '@rw/core/contract/agentTalk'
@@ -32,6 +33,7 @@ export { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, type Critical } from './central
 import { digestOf, kidReport, kidSig } from './agentCentralDigest.js'
 import { RECHECK_MS } from './agentCi.js'
 import { lastCrash } from './agentCrash.js'
+import { clip } from './agentPolicy.js'
 import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
 import { keepWakes, loudWakes, restoreWakes, wakeTextOf, wakesOf, type Wake, type WakeState } from './agentCentralWake.js'
 import { compactions, freshDraft } from './centralFresh.js'
@@ -468,7 +470,8 @@ export class CentralChats extends TalkChats {
     this.touch(k)
     // 중앙 대화에도 무엇에 어떻게 답했는지 기록으로 남긴다
     const c = this.central()!
-    const what = a.summary.slice(0, 120)
+    // 명령은 원문 그대로 코드로: 글로 두면 $…$가 수식으로, 대화 번호가 링크로 바뀌어 무엇을 허락했는지 읽을 수 없다 (12/27 피드백 01:44)
+    const what = codeSpan(clip(a.summary, 120))
     const yes = b.answer === 'allow'
     c.items.push({ kind: 'text', at: new Date().toISOString(), text: t(`자동: 「${k.title}」의 ${what} → ${yes ? '허락' : '거절'}`, `Automatic: ${yes ? 'allowed' : 'declined'} ${what} in "${k.title}"`) })
     this.touch(c)

@@ -1,6 +1,6 @@
 // 중앙을 저절로 깨우기 (11/18): 하위 대화가 끝나거나 · 허락을 기다리거나 · CI가 실패하거나 · PR이 합쳐지면 앱이 중앙을 깨우고,
 // 중앙은 크리티컬하지 않은 허락에 스스로 답한다 (사용자 "허락이 크리티컬한 것이 아니면 자동이면 좋을 것 같아")
-import { DEFAULT_AGENT_SETTINGS } from '@rw/core'
+import { DEFAULT_AGENT_SETTINGS, parseInline } from '@rw/core'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -34,7 +34,7 @@ describe('중앙을 저절로 깨우기', () => {
       const d = await input.canUseTool('WebFetch', { url: 'https://example.com/doc', prompt: '읽기' })
       yield { type: 'text', text: d.allow ? 'ran' : 'declined' }
     } else if (input.prompt.includes('[odd]')) {
-      const d = await input.canUseTool('Mystery', { what: 'x' })
+      const d = await input.canUseTool('Mystery', { what: `cat \${TMPDIR:-/tmp}/a $f/tc \`date\` ${'x'.repeat(120)}` })
       yield { type: 'text', text: d.allow ? 'ran' : 'declined' }
     } else if (input.prompt.includes('[rm]')) {
       const d = await input.canUseTool('Bash', { command: 'rm out.txt' })
@@ -276,7 +276,13 @@ describe('중앙을 저절로 깨우기', () => {
     chats.answerKid({ id: run.id, ask: runAsk.id, answer: 'allow' })
     await vi.waitFor(() => expect(chats.get(run.id).state).toBe('idle'))
     expect(chats.get(run.id).items.find((i) => i.kind === 'ask')).toMatchObject({ answer: 'allow', by: 'central' })
-    expect(chats.get(chats.get(run.id).parent!).items).toContainEqual(expect.objectContaining({ kind: 'text', text: expect.stringMatching(/자동: 「돌리기」의 .* → 허락/) }))
+    // 명령은 $ · 백틱이 들어 있어도 원문 그대로 코드 하나로 읽히고, 자른 끝에 …가 붙는다 (12/27 피드백 01:44)
+    const line = chats.get(chats.get(run.id).parent!).items.find((i) => i.kind === 'text' && i.text.startsWith('자동: 「돌리기」'))
+    expect(parseInline(line?.kind === 'text' ? line.text : '')).toEqual([
+      { kind: 'text', text: '자동: 「돌리기」의 ' },
+      { kind: 'code', text: expect.stringMatching(/^Mystery · .*cat \$\{TMPDIR:-\/tmp\}\/a \$f\/tc `date` x+…$/) },
+      { kind: 'text', text: ' → 허락' },
+    ])
     expect(chats.get(run.id).items).toContainEqual(expect.objectContaining({ kind: 'text', text: 'ran' }))
     expect(() => chats.answerKid({ id: run.id, ask: runAsk.id, answer: 'allow' })).toThrow(/이미|already/)
     chats.stopAll()
