@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { settingsCalls } from './api/settings'
 import { PasswordError } from './api/http'
-import { PasswordField, PasswordRow, savedLabel, usePasswordInput, waitText } from './appPassword'
+import { nextLines, PasswordField, PasswordRow, savedLabel, usePasswordInput, waitText } from './appPassword'
 import { qk } from './queries'
 
 const plain = (html: string) => html.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|')
@@ -45,6 +45,13 @@ describe('앱 비밀번호의 화면', () => {
   it('지울 것을 갈래마다 한 줄로 적는다', () => {
     expect(savedLabel({ kind: 'claude', count: 2, names: ['Pro', '콘솔'] })).toEqual({ label: 'Claude 계정 2개', meta: 'Pro · 콘솔' })
     expect(savedLabel({ kind: 'google', count: 1, names: ['a@example.com'] }).label).toBe('구글 로그인')
+  })
+
+  it('대화가 넘어갈 로그인에 돈이 들 수 있거나 확인하지 못했을 때만 한 줄로 알린다', () => {
+    const claude = { kind: 'claude' as const, count: 1, names: ['Pro'] }, codex = { kind: 'codex' as const, count: 1, names: ['Plus'] }
+    expect(nextLines([claude, codex])).toEqual([])
+    expect(nextLines([{ ...claude, next: 'paid' }, codex])).toEqual(['Claude 계정으로 하던 대화는 기기 기본 로그인으로 넘어갑니다. 그 로그인은 쓴 만큼 돈이 들 수 있습니다.'])
+    expect(nextLines([{ ...claude, next: 'unknown' }, { ...codex, next: 'unknown' }])).toEqual(['Claude · Codex 계정으로 하던 대화는 기기 기본 로그인으로 넘어갑니다. 그 로그인에 돈이 드는지는 확인하지 못했습니다.'])
   })
 
   it('비밀번호는 요청의 몸에만 싣고 주소에는 싣지 않으며, 거절된 까닭을 창이 읽는다', async () => {

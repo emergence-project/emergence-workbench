@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
 import { Google, GOOGLE_SCOPES, mockGoogleFetch, publicGoogleClient, PUBLIC_CLIENT_FILE } from './google.js'
 import { publicRemote } from './routes/google.js'
@@ -139,6 +139,22 @@ describe('구글 연결', () => {
     await app.inject({ method: 'POST', url: '/api/google/disconnect' })
     expect(fs.existsSync(path.join(tmp, 'config/google-token.json'))).toBe(false)
     expect((await app.inject({ url: '/api/google/events?from=2026-10-01&to=2026-10-07' })).json()).toEqual({ feeds: 0, events: [] })
+  })
+})
+
+describe('연결 끊기의 해지 요청', () => {
+  it('구글이 답하지 않아도 제한 시간 뒤에 이 컴퓨터의 토큰을 지운다', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-revoke-')), file = path.join(dir, 'google-token.json')
+    const late = new AbortController(), timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(late.signal)
+    try {
+      fs.writeFileSync(file, JSON.stringify({ access_token: 'test-access', refresh_token: 'test-refresh', expires_at: 0 }))
+      const silent = ((_url: string, init?: RequestInit) => new Promise((_ok, fail) => { init?.signal?.addEventListener('abort', () => fail(new Error('timeout'))) })) as typeof fetch
+      const done = new Google(dir, silent).disconnect()
+      expect(timeout).toHaveBeenCalledOnce()
+      late.abort()
+      await done
+      expect(fs.existsSync(file)).toBe(false)
+    } finally { timeout.mockRestore(); fs.rmSync(dir, { recursive: true, force: true }) }
   })
 })
 

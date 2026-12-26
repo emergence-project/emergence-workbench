@@ -21,7 +21,7 @@ code: [apps/web/src/appPassword.tsx, apps/server/src/appPassword.ts, apps/server
   - 정하지 않았으면 그 일을 누를 때 정하는 창이 먼저 뜹니다. 여덟 자 이상으로, 앱이 도는 컴퓨터의 화면에서만 정합니다. 바꾸기는 지금 비밀번호를 넣고 합니다.
   - 비밀번호는 컴퓨터마다 따로입니다. 앱은 비밀번호 대신 확인용 값(소금을 친 scrypt 해시)만 이 컴퓨터의 설정 폴더(`secrets/app-password.json`)에 둡니다.
   - 다섯 번 틀리면 1분을 기다립니다. 더 틀리면 2 · 4 · 8 · 10분으로 늘고 10분을 넘지 않습니다. 앱을 다시 켜도 이어집니다.
-  - 잊었으면 비밀번호 칸의 **잊었을 때**에서 새로 정합니다. 먼저 이 컴퓨터에 저장한 로그인과 키(앱에 더한 Claude · Codex 계정, API 키, 구글 로그인, GitHub 로그인)를 지웁니다. 지울 것은 창에 보입니다. 기기 기본 로그인과 연구 파일은 그대로입니다. 폰과 다른 컴퓨터에서는 하지 못합니다.
+  - 잊었으면 비밀번호 칸의 **잊었을 때**에서 새로 정합니다. 먼저 이 컴퓨터에 저장한 로그인과 키(앱에 더한 Claude · Codex 계정, API 키, 구글 로그인)를 지웁니다. 지울 것은 창에 보입니다. 대화가 넘어갈 기기 기본 로그인에 돈이 들 수 있거나 드는지 확인하지 못했으면 그것도 보입니다. 기기 기본 로그인, GitHub 로그인, 연구 파일은 그대로입니다. 폰과 다른 컴퓨터에서는 하지 못합니다.
   - 에이전트가 이 일을 부르면 앱은 하지 않고 이 화면의 링크를 돌려줍니다.
 - **기기별 계정**은 표 하나(계정 | 한도 | 역할 | 관리)이고, 줄 하나가 한 기기에 로그인한 계정 하나입니다(12/1, 그 전에는 서버 · 이 컴퓨터 · 다른 기기 · Claude · Codex로 나뉜 절 여럿).
   - 제목 줄 오른쪽의 기기 고르기를 눌러 펼친 메뉴에서 기기 하나를 고르면 그 기기의 계정만 보입니다(12/8). 단추는 고른 기기의 켜짐 점과 이름이고, 메뉴의 줄마다 켜짐 점 · 기기 이름 · 그 기기 계정들의 가장 높은 한도 %가 있으며, 80%를 넘으면 주의 색입니다. 처음은 지금 대화가 도는 기기(서버, 서버가 없으면 이 컴퓨터)이고, 고른 것은 기억하지 않습니다.
@@ -91,7 +91,7 @@ code: [apps/web/src/appPassword.tsx, apps/server/src/appPassword.ts, apps/server
   - If no password is set, pressing one of those opens the dialog to set it first. It needs at least eight characters and can be set only on the screen of the computer the app runs on. Changing it asks for the current password.
   - Each computer has its own password. The app keeps no password, only a value to check it with (a salted scrypt hash), in this computer's settings folder (`secrets/app-password.json`).
   - After five wrong tries you wait 1 minute. Further wrong tries raise the wait to 2, 4, 8 and 10 minutes, never more. The wait continues after the app restarts.
-  - If you forget it, set a new one from **Forgot it** next to the password field. This first removes the sign-ins and keys saved on this computer (the Claude and Codex accounts added to the app, API keys, the Google sign-in and the GitHub sign-in). The dialog lists what is removed. The device's default sign-ins and your research files stay. It cannot be done from a phone or another computer.
+  - If you forget it, set a new one from **Forgot it** next to the password field. This first removes the sign-ins and keys saved on this computer (the Claude and Codex accounts added to the app, API keys and the Google sign-in). The dialog lists what is removed. It also says when the device's default sign-in, which conversations move to, may cost money or could not be checked. The device's default sign-ins, the GitHub sign-in and your research files stay. It cannot be done from a phone or another computer.
   - When an agent calls one of these, the app does not do it and returns the link to this screen.
 - This page has three sections: **Accounts per device**, **API keys** and **Agents to hand work to**. Agents to hand work to (12/14) shows the agents you can call in conversations and the group room with their install and connection state on this computer, and adds and deletes ACP agents ([Codex and Gemini conversations](#/about/agents/other-agents)).
   - On a computer with Use on several devices off (the default on a new install, 12/2), the page is called **Agent accounts** and its first section **Accounts on This computer**. The same table has no device picker, no rows for other devices and no adding to another device.

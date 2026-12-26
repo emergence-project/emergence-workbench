@@ -210,8 +210,18 @@ export function savedLabel(s: SavedLogin): { label: string; meta: string } {
   const label = s.kind === 'claude' ? t(`Claude 계정 ${n}개`, `Claude accounts: ${n}`)
     : s.kind === 'codex' ? t(`Codex 계정 ${n}개`, `Codex accounts: ${n}`)
     : s.kind === 'key' ? t(`API 키 ${n}개`, `API keys: ${n}`)
-    : s.kind === 'google' ? t('구글 로그인', 'Google sign-in') : t('GitHub 로그인', 'GitHub sign-in')
+    : t('구글 로그인', 'Google sign-in')
   return { label, meta: s.names.join(' · ') }
+}
+
+/** 지우면 대화가 넘어가는 기기 기본 로그인에 돈이 들 수 있을 때의 줄. 확인하지 못했으면 그렇다고 적는다 */
+export function nextLines(items: readonly SavedLogin[]): string[] {
+  const of = (next: SavedLogin['next']) => items.filter((s) => s.next === next).map((s) => (s.kind === 'codex' ? 'Codex' : 'Claude')).join(' · ')
+  const paid = of('paid'), unknown = of('unknown')
+  return [
+    ...(paid ? [t(`${paid} 계정으로 하던 대화는 기기 기본 로그인으로 넘어갑니다. 그 로그인은 쓴 만큼 돈이 들 수 있습니다.`, `Conversations on ${paid} accounts move to the device's default sign-in, which may cost money for each use.`)] : []),
+    ...(unknown ? [t(`${unknown} 계정으로 하던 대화는 기기 기본 로그인으로 넘어갑니다. 그 로그인에 돈이 드는지는 확인하지 못했습니다.`, `Conversations on ${unknown} accounts move to the device's default sign-in. Could not confirm whether it costs money.`)] : []),
+  ]
 }
 
 function Forgot({ onClose, onDone }: { onClose(): void; onDone(v: AppPasswordView): void }) {
@@ -232,6 +242,7 @@ function Forgot({ onClose, onDone }: { onClose(): void; onDone(v: AppPasswordVie
         lead: t('이 컴퓨터에 저장한 로그인과 키를 지웁니다. 되돌릴 수 없습니다.', 'This removes the sign-ins and keys saved on this computer. It cannot be undone.'),
         hint: t('연구 파일은 그대로입니다. 비밀번호를 정한 뒤 다시 로그인하고 키를 다시 넣습니다.', 'Your research files stay. After setting the password, sign in again and add the keys again.'),
       }} />
+      {saved.data && nextLines(saved.data.items).map((s) => <p key={s} className="ask-hint" data-ui="넘어갈 로그인">{s}</p>)}
       {(err || saved.error) && <p className="error-text" role="alert">{err ?? saved.error?.message}</p>}
     </Dialog>
   )

@@ -5,6 +5,8 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
 import { AppPassword, FREE_TRIES, MAX_WAIT_MS, PasswordRefused } from './appPassword.js'
+import { ClaudeAccounts } from './claudeAccounts.js'
+import { keepAccounts } from './routes/appPassword.js'
 import { readAiKeys, saveAiKey } from './aiKey.js'
 import { asUser, fastPassword, SCREEN, TEST_PASSWORD } from './testPassword.js'
 
@@ -70,7 +72,7 @@ describe('앱 비밀번호의 저장과 확인', () => {
       fs.writeFileSync(hashFile(dir), bad)
       expect(p.view().state, bad).toBe('lost')
       expect(await why(p.check(TEST_PASSWORD)), bad).toBe('lost')
-      await expect(p.set('another-password')).rejects.toMatchObject({ status: 409 })
+      await expect(p.set('another-password')).rejects.toMatchObject({ status: 409, message: expect.stringContaining('「잊었을 때」') })
     }
     fs.rmSync(hashFile(dir))
     expect(fastPassword(dir).view().state).toBe('lost')
@@ -172,6 +174,45 @@ describe('정하기와 잊었을 때의 라우트', () => {
       expect(fs.readFileSync(path.join(configDir, 'other.yaml'), 'utf8')).toBe('a: 1\n')
       expect((await app.inject({ method: 'POST', url: '/api/app-password', headers: SCREEN, payload: { password: 'another-password' } })).json()).toMatchObject({ state: 'set' })
     } finally { await app.close() }
+  })
+
+  it('GitHub 로그인은 지울 것에 넣지 않는다 (D4)', async () => {
+    const configDir = tmp()
+    fs.mkdirSync(path.join(configDir, 'secrets'), { recursive: true })
+    const before = path.join(configDir, 'secrets', 'github-test.json')
+    fs.writeFileSync(before, '{}')
+    const password = fastPassword(configDir)
+    const keeps = vi.spyOn(password, 'keeps')
+    const app = buildApp({ configDir, appPassword: password })
+    try {
+      expect(new Set(keeps.mock.calls.map(([kind]) => kind))).toEqual(new Set(['claude', 'codex', 'key', 'google']))
+      await asUser(app)
+      await password.forget()
+      expect(fs.existsSync(before)).toBe(true)
+    } finally { await app.close() }
+  })
+
+  it('더한 계정을 지우면 넘어갈 기기 기본 로그인에 돈이 들 수 있는지, 확인하지 못했는지 알리고 지우기는 막지 않는다', async () => {
+    const configDir = tmp(), home = tmp(), p = fastPassword(configDir)
+    fs.writeFileSync(path.join(configDir, 'claude-accounts.json'), JSON.stringify({ accounts: [{ id: 'a111111', name: 'Pro' }], roles: {}, base: 'a111111' }))
+    const accounts = new ClaudeAccounts(configDir, { home, cli: () => undefined }), removed = vi.fn()
+    const login = (more: object) => fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'a@example.com', organizationType: 'claude_max', billingType: 'stripe_subscription', ...more } }))
+    keepAccounts(p, accounts, removed)
+    await p.set(TEST_PASSWORD)
+    const next = async () => (await p.saved()).map((s) => s.next)
+    expect(await next()).toEqual(['unknown'])
+    login({})
+    expect(await next()).toEqual(['unknown'])
+    login({ hasExtraUsageEnabled: true })
+    expect(await next()).toEqual(['paid'])
+    const paid = vi.spyOn(accounts, 'paid').mockReturnValue(undefined)
+    expect(await next()).toEqual([undefined])
+    paid.mockImplementation((_id, within) => { if (within === Infinity) throw new Error('unreadable'); return undefined })
+    expect(await next()).toEqual(['unknown'])
+    paid.mockRestore()
+    await p.forget()
+    expect(accounts.state().accounts.filter((a) => a.id === 'a111111')).toEqual([])
+    expect(removed).toHaveBeenCalled()
   })
 
   it('하나라도 지우지 못하면 비밀번호를 지우지 않는다', async () => {

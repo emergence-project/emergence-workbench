@@ -72,6 +72,17 @@ export function codexAccount(home = os.homedir(), dir = process.env.CODEX_HOME |
   return { ...(email && { email }), ...(plan && { plan }) }
 }
 
+/** 돈이 드는지 확인하지 못했을 때의 이유 (claudePaid · codexPaid가 준다) */
+const UNSURE = {
+  login: () => t('API 키나 다른 로그인이 설정되어 있어 구독으로 도는지 확인할 수 없습니다', 'An API key or another sign-in is configured, so it is not certain that the subscription is used'),
+  plan: () => t('구독 계정인지 확인하지 못했습니다', 'Could not confirm that this is a subscription'),
+  extra: () => t('추가 사용량이 꺼져 있는지 확인하지 못했습니다. 사용량을 읽으면 다시 봅니다', 'Could not confirm that extra usage is off. It is checked again when the usage is read'),
+  codexPlan: () => t('한도에 닿으면 멈추는 요금제인지 확인하지 못했습니다', 'Could not confirm that this plan stops at its limit'),
+  credits: () => t('크레딧이 없는지 확인하지 못했습니다. 사용량을 읽으면 다시 봅니다', 'Could not confirm that it has no credits. It is checked again when the usage is read'),
+}
+/** 그 이유가 「돈이 든다」가 아니라 「확인하지 못함」인가 (명세 140 「잊었을 때」의 창이 갈라 보인다) */
+export const paidUnsure = (why: string): boolean => Object.values(UNSURE).some((f) => f() === why)
+
 /**
  * 쓴 만큼 돈을 낼 수 있는 계정인가 (명세 137, 이어서 할 계정에 넣기 앞과 저절로 잇기 앞에 본다. 지금 쓰는 계정으로 이을 때도 같다). 돌려주는 글 = 넣지 못하는 이유, undefined = 구독으로만 돈다.
  * 확인하지 못하면 이유를 준다. 토큰 · 키의 값은 읽지 않고 있는지만 본다. dir = 그 계정의 폴더 (기기 기본 로그인이면 없음)
@@ -82,12 +93,12 @@ export function codexAccount(home = os.homedir(), dir = process.env.CODEX_HOME |
 export function claudePaid(o: { home?: string; dir?: string; env?: NodeJS.ProcessEnv; extra?: 'on' | 'off' | 'none' } = {}): string | undefined {
   const env = o.env ?? process.env, home = o.home ?? os.homedir(), dir = o.dir ?? env.CLAUDE_CONFIG_DIR
   const settings = readJson(path.join(dir || path.join(home, '.claude'), 'settings.json')), inSettings = obj(settings.env)
-  if (settings.apiKeyHelper || CLAUDE_ENV_LOGIN.some((k) => !!env[k] || !!inSettings[k])) return t('API 키나 다른 로그인이 설정되어 있어 구독으로 도는지 확인할 수 없습니다', 'An API key or another sign-in is configured, so it is not certain that the subscription is used')
+  if (settings.apiKeyHelper || CLAUDE_ENV_LOGIN.some((k) => !!env[k] || !!inSettings[k])) return UNSURE.login()
   const acct = obj(readJson(dir ? path.join(dir, '.claude.json') : path.join(home, '.claude.json')).oauthAccount), billing = claudeBilling(acct)
   if (billing === 'console') return t('쓴 만큼 돈을 내는 콘솔 계정입니다', 'This is a Console account billed by usage')
-  if (billing !== 'subscription') return t('구독 계정인지 확인하지 못했습니다', 'Could not confirm that this is a subscription')
+  if (billing !== 'subscription') return UNSURE.plan()
   if (o.extra === 'on' || acct.hasExtraUsageEnabled === true) return t('추가 사용량이 켜져 있어 한도를 넘으면 돈이 듭니다', 'Extra usage is on, so going over the limit costs money')
-  if (o.extra !== 'off') return t('추가 사용량이 꺼져 있는지 확인하지 못했습니다. 사용량을 읽으면 다시 봅니다', 'Could not confirm that extra usage is off. It is checked again when the usage is read')
+  if (o.extra !== 'off') return UNSURE.extra()
   return undefined
 }
 
@@ -110,8 +121,8 @@ export function codexPaid(dir: string, o: { env?: NodeJS.ProcessEnv; credits?: b
   const elsewhere = codexElsewhere(path.join(dir, 'config.toml'))
   if (elsewhere) return elsewhere
   const plan = str(obj(jwtClaims(obj(auth.tokens).id_token)['https://api.openai.com/auth']).chatgpt_plan_type)
-  if (!plan || !CODEX_PLANS.has(plan.toLowerCase())) return t('한도에 닿으면 멈추는 요금제인지 확인하지 못했습니다', 'Could not confirm that this plan stops at its limit')
+  if (!plan || !CODEX_PLANS.has(plan.toLowerCase())) return UNSURE.codexPlan()
   if (o.credits) return t('크레딧이 남아 있어 한도를 넘으면 크레딧을 씁니다', 'It has credits, which are spent after the limit')
-  if (o.credits !== false) return t('크레딧이 없는지 확인하지 못했습니다. 사용량을 읽으면 다시 봅니다', 'Could not confirm that it has no credits. It is checked again when the usage is read')
+  if (o.credits !== false) return UNSURE.credits()
   return undefined
 }

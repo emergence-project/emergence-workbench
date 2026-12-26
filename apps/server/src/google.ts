@@ -32,6 +32,8 @@ export const GOOGLE_SCOPES = [
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
 const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 const REVOKE_URL = 'https://oauth2.googleapis.com/revoke'
+/** 구글이 로그인을 거두었다고 답하기를 기다리는 시간 */
+const REVOKE_MS = 10_000
 const USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo'
 const DRIVE = 'https://www.googleapis.com/drive/v3'
 const DRIVE_UPLOAD = 'https://www.googleapis.com/upload/drive/v3'
@@ -274,7 +276,7 @@ export class Google {
   async disconnect(): Promise<void> {
     const t = this.tokens()
     if (t && !this.mock) {
-      try { await this.fetchImpl(`${REVOKE_URL}?token=${encodeURIComponent(t.refresh_token ?? t.access_token)}`, { method: 'POST' }) } catch { /* 지우기는 계속 */ }
+      try { await this.fetchImpl(`${REVOKE_URL}?token=${encodeURIComponent(t.refresh_token ?? t.access_token)}`, { method: 'POST', signal: AbortSignal.timeout(REVOKE_MS) }) } catch { /* 답이 없거나 늦어도 지우기는 계속 */ }
     }
     fs.rmSync(this.tokenFile, { force: true })
   }

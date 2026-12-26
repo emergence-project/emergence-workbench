@@ -23,7 +23,7 @@ export const PASSWORD_ROUTES: Readonly<Record<string, Guarded>> = {
   'PUT /api/settings/ai-key': {},
   'DELETE /api/settings/ai-key/:provider': {},
   // 쓴 만큼 돈을 내는 키를 고를 때만. 요금제 안에서 답하는 것(ChatGPT · 이 컴퓨터의 Claude)으로 바꾸는 데는 묻지 않는다
-  'PUT /api/settings/ai-key/use': { when: (b) => b.provider === 'claude' || b.provider === 'gemini' },
+  'PUT /api/settings/ai-key/use': { when: (b) => b.provider !== 'chatgpt' && b.provider !== null },
 }
 
 /** 요청 몸에서 비밀번호를 꺼내고 지운다: 라우트 · 넘기는 요청 · 오류 글이 비밀번호를 보지 못한다 */

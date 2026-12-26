@@ -55,6 +55,14 @@ describe('앱 비밀번호를 묻는 일의 표', () => {
     }
   })
 
+  it('돈이 들지 않는다고 아는 쪽이 아니면 모르는 제공자에도 묻는다', async () => {
+    await asUser(app)
+    for (const provider of ['claude', 'gemini', 'later-provider', undefined]) {
+      const r = await app.inject({ method: 'PUT', url: '/api/settings/ai-key/use', headers: SCREEN, payload: { provider } })
+      expect(why(r), provider).toBe('missing')
+    }
+  })
+
   it('돈이 들지 않는 쪽으로 고르는 데는 묻지 않는다 (C7)', async () => {
     for (const [route, b] of Object.entries(BODIES)) {
       const [method, url] = route.split(' ')

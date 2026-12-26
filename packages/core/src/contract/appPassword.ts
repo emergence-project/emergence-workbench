@@ -17,8 +17,11 @@ export type AppPasswordView = z.infer<typeof AppPasswordView>
 export const AppPasswordSetBody = z.object({ password: z.string() }).strict()
 export const AppPasswordChangeBody = z.object({ old: z.string(), password: z.string() }).strict()
 
-/** 잊었을 때 지우는 것 한 갈래: 수와, 알아볼 이름(요금제 · 회사) */
-export const SavedLogin = z.object({ kind: z.enum(['claude', 'codex', 'key', 'google', 'github']), count: z.number().int().positive(), names: z.array(z.string()) }).strict()
+/**
+ * 잊었을 때 지우는 것 한 갈래: 수와, 알아볼 이름(요금제 · 회사).
+ * next = 지우면 대화가 넘어가는 기기 기본 로그인에 돈이 들 수 있음(paid) · 드는지 확인하지 못함(unknown). 없으면 구독으로만 돈다
+ */
+export const SavedLogin = z.object({ kind: z.enum(['claude', 'codex', 'key', 'google']), count: z.number().int().positive(), names: z.array(z.string()), next: z.enum(['paid', 'unknown']).optional() }).strict()
 export type SavedLogin = z.infer<typeof SavedLogin>
 export const SavedLogins = z.object({ items: z.array(SavedLogin) }).strict()
 export type SavedLogins = z.infer<typeof SavedLogins>

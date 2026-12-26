@@ -134,7 +134,7 @@ export function AiPickRow({ onSaved }: { onSaved(message: string): void }) {
   })
   /** 쓴 만큼 돈을 내는 키를 고를 때만 앱 비밀번호를 묻는다 */
   const choosePaid = async (p: Provider | null) => {
-    if (p !== 'claude' && p !== 'gemini') { pick.mutate(p); return }
+    if (p === null || p === 'chatgpt') { pick.mutate(p); return }
     setErr(null)
     try {
       if (await askPassword({

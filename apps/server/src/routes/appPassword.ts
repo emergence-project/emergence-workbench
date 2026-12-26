@@ -2,6 +2,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import * as C from '@rw/core/contract/appPassword'
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
+import { paidUnsure } from '../agentAccounts.js'
 import { readAiKeys, removeAiKey } from '../aiKey.js'
 import type { AppPassword } from '../appPassword.js'
 import { guardWithPassword } from '../appPasswordGuard.js'
@@ -15,17 +16,20 @@ import type { RouteContext } from './context.js'
 
 const KEY_NAMES = { claude: 'Claude', gemini: 'Gemini' } as const
 
-/** 앱에 더한 Claude · Codex 계정도 잊었을 때 지운다. 기기 기본 로그인은 각 도구의 것이라 둔다 (명세 140 D4) */
+/** 앱에 더한 Claude · Codex 계정도 잊었을 때 지운다. 기기 기본 로그인은 각 도구의 것이라 두고, 대화는 그 로그인으로 넘어간다 (명세 140 D4) */
 export function keepAccounts(password: AppPassword, accounts: ClaudeAccounts, removed: () => void): void {
   const added = () => accounts.state().accounts.filter((a) => a.id !== DEFAULT_ACCOUNT)
   password.keeps(accounts.kind, {
     names: () => added().map((a) => (a.type === 'console' ? t('콘솔', 'Console') : a.plan ?? a.name)),
+    next: () => {
+      try { const why = accounts.paid(DEFAULT_ACCOUNT, Infinity); return why === undefined ? undefined : paidUnsure(why) ? 'unknown' : 'paid' } catch { return 'unknown' }
+    },
     wipe: () => { try { for (const a of added()) accounts.remove(a.id) } finally { removed() } },
   })
 }
 
-export function registerAppPassword(app: FastifyInstance, ctx: Pick<RouteContext, 'password' | 'registry' | 'account'>): void {
-  const { password, registry, account } = ctx
+export function registerAppPassword(app: FastifyInstance, ctx: Pick<RouteContext, 'password' | 'registry'>): void {
+  const { password, registry } = ctx
   guardWithPassword(app, password)
   const here = (req: FastifyRequest): boolean => fromScreen(req) && sameComputer({ headers: req.headers, remoteAddress: req.socket.remoteAddress })
   const hereOnly = (req: FastifyRequest): void => {
@@ -35,14 +39,6 @@ export function registerAppPassword(app: FastifyInstance, ctx: Pick<RouteContext
 
   const keyKinds = () => (['claude', 'gemini'] as const).filter((p) => readAiKeys(registry.configDir).keys[p])
   password.keeps('key', { names: () => keyKinds().map((p) => KEY_NAMES[p]), wipe: () => { for (const p of keyKinds()) removeAiKey(registry.configDir, p) } })
-  // 로그아웃이 중간에 실패하면 계정은 이미 비어 보인다: 다음에 다시 한다
-  let unfinished = false
-  password.keeps('github', { names: () => (account.account ? [account.account.login] : []), wipe: async () => {
-    if (!account.account && !unfinished) { account.cancel(); return }
-    unfinished = true
-    await account.logout()
-    unfinished = false
-  } })
 
   app.get('/api/app-password', replies(C.AppPasswordView), async (req): Promise<C.AppPasswordView> => view(req))
   app.post('/api/app-password', replies(C.AppPasswordView), async (req): Promise<C.AppPasswordView> => {

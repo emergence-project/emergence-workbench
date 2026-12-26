@@ -23,7 +23,7 @@ export const MAX_WAIT_MS = 10 * 60_000
 const waitFor = (failed: number): number => (failed < FREE_TRIES ? 0 : Math.min(MAX_WAIT_MS, 60_000 * 2 ** Math.min(failed - FREE_TRIES, 10)))
 
 /** 잊었을 때의 창에 보이는 차례 */
-const ORDER: readonly SavedLogin['kind'][] = ['claude', 'codex', 'key', 'google', 'github']
+const ORDER: readonly SavedLogin['kind'][] = ['claude', 'codex', 'key', 'google']
 
 const base64 = (bytes: number) => z.string().refine((s) => Buffer.from(s, 'base64').length === bytes)
 const Stored = z.object({
@@ -40,7 +40,7 @@ export class PasswordRefused extends WorkbenchError {
 }
 
 /** 잊었을 때 지우는 것 한 갈래: 앱에 저장한 로그인이나 키. 다루는 라우트가 자기 것을 등록한다 */
-export interface SavedStore { names(): Promise<string[]> | string[]; wipe(): Promise<unknown> | unknown }
+export interface SavedStore { names(): Promise<string[]> | string[]; wipe(): Promise<unknown> | unknown; next?(): SavedLogin['next'] }
 
 const digest = (password: string, salt: Buffer, n: number): Promise<Buffer> => new Promise((ok, fail) => {
   // 같은 글자가 입력기마다 다른 꼴(조합형 · 완성형)로 와도 같은 비밀번호로 본다
@@ -74,7 +74,9 @@ export class AppPassword {
   /** 처음 정하기. 정한 적이 있으면 거절한다 */
   set(password: string): Promise<void> {
     return this.serial(async () => {
-      if (this.read() !== 'none') throw new WorkbenchError(409, t('앱 비밀번호를 이미 정했습니다', 'The app password is already set'))
+      const s = this.read()
+      if (s === 'lost') throw new WorkbenchError(409, t('정해 둔 앱 비밀번호를 확인할 수 없습니다. 「잊었을 때」에서 새로 정하세요', 'The saved app password cannot be checked. Set a new one from “Forgot it”'))
+      if (s !== 'none') throw new WorkbenchError(409, t('앱 비밀번호를 이미 정했습니다', 'The app password is already set'))
       await this.save(password)
     })
   }
@@ -95,7 +97,12 @@ export class AppPassword {
 
   async saved(): Promise<SavedLogin[]> {
     const out: SavedLogin[] = []
-    for (const kind of ORDER) { const names = await this.stores.get(kind)?.names() ?? []; if (names.length) out.push({ kind, count: names.length, names }) }
+    for (const kind of ORDER) {
+      const names = await this.stores.get(kind)?.names() ?? []
+      if (!names.length) continue
+      const next = this.stores.get(kind)?.next?.()
+      out.push({ kind, count: names.length, names, ...(next && { next }) })
+    }
     return out
   }
 
