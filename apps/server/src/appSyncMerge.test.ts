@@ -95,6 +95,32 @@ describe.each([['격리 없이', false], ['격리에 든 작업 폴더', true]] 
       put(dir, { 'a.txt': 'editing\n' })
       expect((await mergeMain(root, dir)).state).toBe('dirty')
       expect([read('a.txt'), read(SET)]).toEqual(['editing\n', '{"v":1}\n'])
+      g(dir, 'checkout', '-q', '--', 'a.txt')
+      put(dir, { 'sub/new.txt': 'new\n' })
+      expect((await mergeMain(root, dir)).state).toBe('dirty')
+    })
+
+    it('git이 무시하는 파일과 Claude Code의 임시 폴더는 고침이 아니다: 병합하고 그대로 둔다', async () => {
+      main({ '.gitignore': '/out/\n*.log\n' })
+      expect((await mergeMain(root, dir)).state).toBe('merged')
+      const kept = { 'out/result.txt': 'r\n', 'run.log': 'l\n', '.claude/.cc-writes/a': 'x', 'sub/.claude/.cc-writes/b': 'x' }
+      put(dir, kept)
+      main({ [SET]: '{"v":2}\n' })
+      expect(await mergeMain(root, dir)).toEqual({ state: 'merged', files: [] })
+      expect(read(SET)).toBe('{"v":2}\n')
+      for (const [f, t] of Object.entries(kept)) expect(read(f)).toBe(t)
+    })
+
+    it('main의 새 파일이 무시된 파일을 덮게 되면 병합하지 않고 그 이름을 알린다', async () => {
+      main({ '.gitignore': '/out/\n*.log\n' })
+      expect((await mergeMain(root, dir)).state).toBe('merged')
+      put(dir, { 'out/result.txt': 'mine\n', 'run.log': 'mine\n' })
+      put(root, { 'out/result.txt': 'theirs\n', 'out/other.txt': 'theirs\n', 'run.log': 'theirs\n' }); g(root, 'add', '-f', 'out', 'run.log')
+      main({ [SET]: '{"v":2}\n' })
+      const r = await mergeMain(root, dir)
+      expect({ ...r, files: [...r.files].sort() }).toEqual({ state: 'dirty', files: ['out/result.txt', 'run.log'] })
+      expect(mergedText(r)).toMatch(/run\.log[\s\S]*move/)
+      expect([read('out/result.txt'), read('run.log'), read(SET), refs()]).toEqual(['mine\n', 'mine\n', '{"v":1}\n', ''])
     })
 
     it('브랜치와 main이 같은 보호 파일을 바꾸면, 섞인 글을 쓰지 않고 알린다', async () => {

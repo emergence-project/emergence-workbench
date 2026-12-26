@@ -8,9 +8,9 @@
  * 충돌하면 `git merge`가 멈춘 것과 같은 모습(충돌 표시 · MERGE_HEAD)으로 두어 에이전트가 풀고 커밋한다. 쓰다가 실패하면 처음 모습으로 되돌린다.
  */
 import { randomBytes } from 'node:crypto'
+import fs from 'node:fs'
 import path from 'node:path'
 import { isClone } from './appClone.js'
-import { clean } from './appWorktreeTidy.js'
 import { git, gitBuffer, GIT_TIMEOUT, sendBoxed } from './git.js'
 import { readIn, removeIn, writeIn } from './gitBox.js'
 
@@ -18,7 +18,7 @@ import { readIn, removeIn, writeIn } from './gitBox.js'
  * - merged: 병합해 커밋했다 · already: 이미 main을 품고 있다
  * - conflict: files가 충돌했다. 에이전트가 풀고 커밋한다
  * - open: 앞의 병합이 아직 열려 있다. files는 풀지 않은 파일
- * - dirty: 커밋하지 않은 고침이 있어 병합하지 않았다 · manual: 옛 worktree라 병합하지 않는다
+ * - dirty: 커밋하지 않은 고침이 있거나, main의 새 파일이 무시된 파일(files)을 덮게 되어 병합하지 않았다 · manual: 옛 worktree라 병합하지 않는다
  * - guarded: 보호하는 파일이 main과 다르게 합쳐지거나(files) 링크 · 하위 저장소라(links) 병합하지 않았다
  */
 export interface Merged { state: 'merged' | 'already' | 'conflict' | 'open' | 'dirty' | 'guarded' | 'manual'; files: string[]; links?: string[] }
@@ -54,6 +54,20 @@ async function mergeTree(root: string, head: string): Promise<{ tree: string; st
   return { tree, stages }
 }
 
+/**
+ * 커밋하지 않은 고침이 있는가. 무시하는 파일은 세지 않는다: 폴더를 지워도 되는지 보는 clean()은 세므로 여기 쓰면 Claude Code가 늘 만드는 `.claude/.cc-writes/` 때문에 병합하지 못한다 (12/27).
+ * 그 임시 폴더는 무시 설정이 없는 컴퓨터에서도 세지 않는다
+ */
+async function edited(dir: string): Promise<boolean> {
+  return !!(await git(dir, ['status', '--porcelain', '--no-renames', '--untracked-files=normal', '--', '.', ':(exclude)mockups', ':(exclude,glob)**/.claude/.cc-writes/**'], { env: { GIT_OPTIONAL_LOCKS: '0' } }))
+}
+
+/** 새로 들어올 파일이 덮을, 무시된 파일 (git에 없어 되돌릴 수 없다) */
+async function covered(dir: string, added: string[]): Promise<string[]> {
+  const kept = (await git(dir, ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'])).split('\0').filter(Boolean)
+  return added.filter((f) => kept.some((k) => k === f || k.startsWith(`${f}/`) || (k.endsWith('/') && f.startsWith(k))) && fs.lstatSync(path.join(dir, f), { throwIfNoEntry: false }))
+}
+
 const checkout = (dir: string, files: string[]) => (files.length ? git(dir, ['checkout-index', '-f', '-z', '--stdin'], { input: files.map((f) => `${f}\0`).join('') }) : undefined)
 
 /** clone의 origin/main은 부르는 쪽(syncClone)이 앱 저장소의 것으로 맞춰 둔다. 앱 저장소의 잠금 안에서 부른다 */
@@ -71,7 +85,7 @@ export async function mergeMain(root: string, dir: string): Promise<Merged> {
       const left = (await git(dir, ['ls-files', '--unmerged', '-z'])).split('\0').filter(Boolean)
       return { state: 'open', files: [...new Set(left.map((s) => s.slice(s.indexOf('\t') + 1)))] }
     }
-    if (!(await clean(dir))) return { state: 'dirty', files: [] }
+    if (await edited(dir)) return { state: 'dirty', files: [] }
 
     const { tree, stages } = await mergeTree(root, head)
     const conflicts = [...new Set(stages.map((s) => s.slice(s.indexOf('\t') + 1)))]
@@ -90,7 +104,9 @@ export async function mergeMain(root: string, dir: string): Promise<Merged> {
     const before = guarded.map((c) => ({ path: c.path, text: readIn(dir, c.path), mode: modeOf(c.was) }))
     await git(dir, ['fetch', '--quiet', '--no-tags', '--no-recurse-submodules', '--no-write-fetch-head', root, `+${made}:${TEMP}`], { timeout: GIT_TIMEOUT.clone })
     // 계산하는 사이 에이전트가 커밋하거나 고쳤으면 덮지 않는다
-    if (await git(dir, ['rev-parse', 'HEAD']) !== head || !(await clean(dir))) return { state: 'dirty', files: [] }
+    if (await git(dir, ['rev-parse', 'HEAD']) !== head || await edited(dir)) return { state: 'dirty', files: [] }
+    const over = await covered(dir, changes.filter((c) => c.was === NONE && c.now !== SUB).map((c) => c.path))
+    if (over.length) return { state: 'dirty', files: over }
     const plain = changes.filter((c) => !GUARDED.test(c.path))
     try {
       await git(dir, ['read-tree', to])
