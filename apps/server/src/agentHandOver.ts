@@ -221,12 +221,13 @@ export abstract class HandChats extends NextChats {
       if (agent === 'codex') r.leaveCards = true
       // 적는 차례: 받는 대화 → 넘긴 대화 → 첫 말. 사이에 꺼지면 handing을 보고 되돌린다 (resumeRestarted)
       r.handing = { ...(from && { from }) }
-      this.write(r)
+      // 둘 다 저장되어야 넘긴 것이다: 하나만 저장된 채 꺼지면 일을 가진 대화가 없거나 둘이 된다
+      this.write(r, true)
       delete c.pending
       c.items = c.items.map((it) => { if (it.kind !== 'user' || !it.queued) return it; const { queued: _, ...rest } = it; return rest })
       c.state = 'idle'
       this.closeWait(c, 'done')
-      this.touch(c)
+      this.write(c, true); this.touch(c)
       delete r.handing
       const text = broke ? t(`${name}가 오류로 멈춰 이 일을 돌려줬습니다. 같은 작업 폴더에서 이어서 해 주세요.`, `${name} stopped with an error and handed this back. Please continue in the same work folder.`)
         : left ? t(`${name}가 허락이 필요한 일을 남겼습니다. 같은 작업 폴더에서 이어서 해 주세요.`, `${name} left steps that need approval. Please continue in the same work folder.`)
@@ -285,7 +286,7 @@ export abstract class HandChats extends NextChats {
       this.closeWait(o, 'stopped')
       this.pass(o, c)
       if (said) c.brought = said
-      this.write(c); this.touch(o)
+      this.write(c, true); this.write(o, true); this.touch(o)
       const note = `[From the app: ${who} continued this work in the same folder and has now handed it back to you. Files changed since your last turn. Run \`git status\` and \`git log origin/main..HEAD\` before you change anything.]${said ? `\n\nWhat the user said to ${who} meanwhile:\n${said}` : ''}`
       return super.send(id, m, `${note}\n\n[The user writes:]\n${prompt ?? promptOf(m.text, m.attach, { files: true })}`)
     } catch (e) { for (const f of undo) f(); for (const x of [c, ...olds]) this.write(x); this.touch(o); throw e }

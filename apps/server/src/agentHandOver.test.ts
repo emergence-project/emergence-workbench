@@ -436,4 +436,22 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
     chats.tickLimits()
     expect((await heir(chats, c)).worktree).toBe(at)
   })
+
+  it('저장하지 못하면 넘기지 않고, 쓸 수 있게 되면 넘긴다 (12/26)', async () => {
+    const { chats, next } = make()
+    const c = await limited(chats), at = c.worktree, folder = path.join(dir, 'chats')
+    next.set(CODEX)
+    c.jobs = c.jobs!.map((j) => (j.limit ? { ...j, limit: { at: new Date(0).toISOString() } } : j))
+    fs.chmodSync(folder, 0o555)
+    try {
+      chats.tickLimits()
+      await vi.waitFor(() => expect(wait(c)!.limit!.fails).toBe(1))
+      expect(c).toMatchObject({ worktree: at, pr: { number: 7 } })
+      expect(c.handedTo).toBeUndefined()
+      expect(all(chats)).toHaveLength(1)
+      expect(codex).toHaveLength(0)
+    } finally { fs.chmodSync(folder, 0o755) }
+    chats.tickLimits()
+    expect((await heir(chats, c)).worktree).toBe(at)
+  })
 })
