@@ -21,7 +21,7 @@ const clipLine = (l: string) => (l.length > LINE_MAX ? `${l.slice(0, LINE_MAX)}â
  */
 export function timedOut(summary: string): string {
   return [...summary.matchAll(/The job has exceeded the maximum execution time of (\S+)\s*\n\s*(.+?): \.github#\d+/g)]
-    .map((m) => `Timed out: ${m[2]} was stopped at its time limit (${m[1]}). GitHub stopped the job; this alone does not show that a test failed. The cause is a slow runner or a step that hangs.`)
+    .map((m) => `Timed out: ${m[2]} was stopped at its time limit (${m[1]}). GitHub stopped the job; this alone does not show that a test failed. The cause may be a slow runner, a step that hangs, or a change that made the job slower.`)
     .join('\n')
 }
 
