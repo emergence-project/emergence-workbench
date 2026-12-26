@@ -133,7 +133,7 @@ describe('대화를 서버에서', () => {
         return m && isChatPath(m[2]!) && /\b(?:userOnly|screenOnly)\(req|x-rw-agent'\] !== undefined\) throw/.test(part) ? [{ method: m[1]!.toUpperCase() as 'GET' | 'POST', url: m[2]!.replace(/:\w+/g, 's1') }] : []
       }))
     // 모으기가 헛돌지 않는지: 쓰는 꼴이 다른 길을 하나씩
-    expect(guarded.map((g) => g.url)).toEqual(expect.arrayContaining(['/api/agent-chats/s1/env-card', '/api/agent-chats/s1/feedback-card', '/api/agent-chats/s1/account-card', '/api/agent-chats/s1/work-order', '/api/agent-chats/main', '/api/agent-work/specs/take', '/api/agent-chats/find']))
+    expect(guarded.map((g) => g.url)).toEqual(expect.arrayContaining(['/api/agent-chats/s1/env-card', '/api/agent-chats/s1/feedback-card', '/api/agent-chats/s1/account-card', '/api/agent-chats/s1/work-order', '/api/agent-chats/main', '/api/agent-work/specs/take', '/api/agent-chats/find', '/api/agent-chats/s1/older']))
 
     const dir = mk()
     const backup = path.join(dir, 'backup')

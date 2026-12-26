@@ -23,6 +23,7 @@ import { agentAsks } from '@rw/core'
 import { LIVE, rowOf, type Stored } from './agentChats.js'
 import { inList } from './agentChatsList.js'
 import { findChats } from './agentChatFind.js'
+import { olderFile, readOlder } from './agentChatOlder.js'
 import { MockupChats } from './agentMockupChats.js'
 import { packFile } from './agentTidy.js'
 import { RELAY_HEAD, readTalkHead, talkHead, speaker } from './agentRelay.js'
@@ -261,9 +262,15 @@ export class SharedChats extends MockupChats {
 
   /** 글에서 찾기 (agentChatFind.ts): 보관함까지, here가 아니면 다른 컴퓨터의 대화까지. 최근에 쓴 대화부터 */
   findSaid(q: string, { here = false, stopped }: { here?: boolean; stopped?: () => boolean } = {}): Promise<ChatHit[]> {
-    const mine = [...this.chats.values()].map((c) => ({ id: c.id, updated: c.updated, items: c.items, ...(c.packed && { packed: packFile(this.deps.dir, c.id) }) }))
+    const mine = [...this.chats.values()].map((c) => ({ id: c.id, updated: c.updated, items: c.items, ...(c.packed && { packed: packFile(this.deps.dir, c.id) }), ...(c.olderFrom !== undefined && { older: olderFile(this.deps.dir, c.id) }) }))
     const others = here ? [] : otherMachineChats(this.shareDir).filter((f) => !this.chats.has(f.row.id)).map((f) => ({ id: f.row.id, updated: f.row.updated, items: f.items }))
     return findChats(q, [...mine, ...others].sort((a, b) => b.updated.localeCompare(a.updated)), stopped)
+  }
+
+  /** 긴 대화에서 잘려 따로 저장한 앞줄 (agentChatOlder.ts). 이 컴퓨터의 대화만 */
+  async olderItems(id: string): Promise<ChatItem[]> {
+    if (!this.chats.has(id)) throw new WorkbenchError(404, t(`대화가 없음: ${id}`, `No such conversation: ${id}`))
+    return readOlder(olderFile(this.deps.dir, id))
   }
 
   private foreign(id: string): ForeignChat | undefined {

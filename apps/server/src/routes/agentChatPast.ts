@@ -13,4 +13,9 @@ export function registerAgentChatPast(app: FastifyInstance, chats: SharedChats):
     if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('지난 대화에서 찾기는 사용자가 화면에서 합니다', 'Only the user searches past conversations, on the screen'))
     return { hits: await chats.findSaid(parseBody(C.ChatFindQuery, req.query).q, { stopped: () => reply.raw.destroyed }) }
   })
+  /** 마지막 400줄 앞의 줄: 「이전 n개」를 누를 때만 받는다 */
+  app.get<{ Params: { id: string } }>('/api/agent-chats/:id/older', replies(C.ChatOlder), async (req): Promise<C.ChatOlder> => {
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('대화의 앞부분은 사용자가 화면에서 봅니다', 'Only the user opens the earlier part of a conversation, on the screen'))
+    return { items: await chats.olderItems(req.params.id) }
+  })
 }

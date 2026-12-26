@@ -553,6 +553,9 @@ export const DEFAULT_SCREENS = [
   ['agent-account', '#/agent/{done}', '계정 직접 고르기', ['모델 고르기']],
   // 대화 찾기 (12/26): 제목과 대화의 글을 함께, 보관함까지 (찾는 말은 shots.mjs가 넣는다)
   ['chat-find', '#/agent/chats', '대화 찾기'],
+  // 긴 대화에서 잘린 앞줄 (12/26): 접은 것과 편 것 (chat-older.mjs)
+  ['chat-older', '#/agent/{done}', '이전 주고받음'],
+  ['chat-older-open', '#/agent/{done}', '이전 주고받음', ['이전 주고받음']],
   // 중앙 메모 (11/16): 사용자가 정한 오래 갈 사실, 중앙이 새 대화를 열 때 읽는다 (예제는 설정 폴더의 메모). 아래 줄은 소개 「중앙이 하는 것과 남기는 것」 링크
   ['settings-central-memo', '#/settings/agents/conversation', '중앙 메모'],
   // 권한과 자동화 범위: 대화의 권한(글, 명세 138 PR 3에서 권한 단계 표를 없앰) · 늘 묻는 것 · 에이전트 목록 · 자동으로 하는 일(질문 · 지시 처리, 자동 검토와 검토자, 앱 피드백) · 알림 · 앱이 정하는 값

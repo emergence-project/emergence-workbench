@@ -8,13 +8,14 @@ import fs from 'node:fs/promises'
 import { promisify } from 'node:util'
 import zlib from 'node:zlib'
 import type { ChatHit, ChatItem } from '@rw/core/contract/agentChats'
+import { readOlder } from './agentChatOlder.js'
 
 const gunzip = promisify(zlib.gunzip)
 /** 찾은 줄에 보이는 앞뒤 글자 수 */
 const BEFORE = 30, AFTER = 90
 
-/** 찾을 대화 하나. 줄이 메모리에 있거나(items), 보관하며 압축한 파일에 있다(packed) */
-export interface FindIn { id: string; items: readonly ChatItem[]; packed?: string }
+/** 찾을 대화 하나. 줄이 메모리에 있거나(items), 보관하며 압축한 파일에 있다(packed). older = 긴 대화에서 잘린 앞줄의 파일 */
+export interface FindIn { id: string; items: readonly ChatItem[]; packed?: string; older?: string }
 
 /** 그 줄에서 사람이 읽는 말 (없으면 빈 글) */
 export function said(it: ChatItem): string {
@@ -53,8 +54,8 @@ export async function findChats(q: string, chats: readonly FindIn[], stopped: ()
   for (const c of chats) {
     await new Promise<void>((r) => { setImmediate(r) })
     if (stopped()) break
-    const text = findLine(c.packed ? await packedItems(c.packed) : c.items, needle)
-    if (text !== undefined) hits.push({ id: c.id, text })
+    const text = findLine(c.packed ? await packedItems(c.packed) : c.items, needle) ?? (c.older && findLine(await readOlder(c.older).catch(() => []), needle))
+    if (text) hits.push({ id: c.id, text })
   }
   return hits
 }

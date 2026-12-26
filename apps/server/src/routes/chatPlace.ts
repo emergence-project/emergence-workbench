@@ -43,7 +43,7 @@ const PASS_HEADERS = ['content-type', 'x-rw-lang', 'accept']
  */
 const SCREEN_ONLY = /^\/api\/(?:agent-chats\/(?:main|[^/]+\/(?:[a-z]+-card|turns|work-order|open-main|main-fresh))|agent-work\/specs\/take)$/
 /** 읽기지만 사용자의 화면에만 주는 길 (지난 대화의 글, routes/agentChatPast.ts). 맞은 라우트의 이름으로 본다 */
-const SCREEN_READ = ['/api/agent-chats/find']
+const SCREEN_READ = ['/api/agent-chats/find', '/api/agent-chats/:id/older']
 
 /**
  * 대화의 계정을 지정할 수 있는 길. 돈이 들 수 있는 계정은 사용자만 고르는데(12/25), 서버의 계정이 그런지는 여기서 모르고 서버는 넘긴 요청의 표시를 보지 못한다:
