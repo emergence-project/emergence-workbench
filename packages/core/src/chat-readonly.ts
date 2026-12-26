@@ -8,7 +8,7 @@ import { sureEnd } from './chat-sure.js'
 import { bare, joinLines, longOpt, own, segments, substitutions, unmask, words } from './chat-shell.js'
 import { gitOutside } from './chat-place.js'
 import { printsEnvironment } from './chat-envdump.js'
-import { builtinSafe, loopNameSafe, loopWordEvaluates, subscriptEvaluates, substCount } from './chat-evaluates.js'
+import { builtinSafe, loopNameSafe, subscriptEvaluates } from './chat-evaluates.js'
 
 export type StateOnly = 'ok' | 'sensitive' | 'no'
 
@@ -470,7 +470,7 @@ const HASHES = /^\s*git\s+(merge-base(\s+--(octopus|fork-point|all))*|rev-parse(
 const FETCH_PROGRAMS: Record<string, Rule> = { ...PROGRAMS, git: gitRule(GIT_FETCH) }
 
 /** fetch: 중앙용. 상태 보기에 더해 git fetch 까지 ok (12/1: 커밋 · 푸시 · PR · 합치기는 뺐다) */
-export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth = 0, outer: Map<string, string[]> = new Map()): StateOnly {
+export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth = 0): StateOnly {
   if (depth > 2) return 'no'
   const cmd = joinLines(raw)
   const programs = o.fetch ? FETCH_PROGRAMS : PROGRAMS
@@ -485,14 +485,8 @@ export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth
   // $( … ) · ` … `: 안쪽도 같은 목록으로 보고, 자리표 낱말로 바꾼다 (겹친 것은 안쪽부터, 다 풀지 못하면 막는다)
   const { inner: inners, flat, left } = substitutions(cmd)
   if (left || subscriptEvaluates(flat)) return 'no'
-  // 반복 변수마다 줄 전체에서 받는 낱말들: 치환 안의 명령도 바깥 반복문의 값을 본다
-  const loops = new Map(outer)
-  for (const seg of segments(flat)) {
-    const w = words(seg).map(unmask)
-    if (w[0] === 'for' && w[1]) loops.set(w[1], [...(loops.get(w[1]) ?? []), ...w.slice(3)])
-  }
   for (const part of inners) {
-    const inner = stateOnlyCommand(part, o, depth + 1, loops)
+    const inner = stateOnlyCommand(part, o, depth + 1)
     if (inner === 'no') return 'no'
     if (inner === 'sensitive') worst = 'sensitive'
   }
@@ -503,11 +497,7 @@ export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth
   if (/>/.test(noRedirect)) return 'no'
   // 홀로 선 & (백그라운드)
   if (/(^|[^&])&([^&]|$)/.test(noRedirect.replace(/&&/g, '  '))) return 'no'
-  // 조각마다 그 조각의 치환만 준다. 줄에 자리표와 같은 글자가 있으면 짝을 모른다(null)
-  const paired = substCount(flat) === inners.length
-  let at = 0
   for (const seg of segments(flat)) {
-    const segInners = paired ? inners.slice(at, (at += substCount(seg))) : null
     // 규칙은 진짜 글을 본다: 작은따옴표 안을 가린 채로 두면 python -c 'exec(…)' 의 exec( 가 보이지 않는다
     const text = seg.replace(HARMLESS_REDIRECT, ' ').replace(/<\s*/g, ' ')
     let w = words(text).map(unmask)
@@ -515,7 +505,7 @@ export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth
     // 반복 변수가 옵션이 될 수 있어 막는다). do 뒤 명령은 같은 목록으로 본다
     if (w[0] === 'for') {
       // 이름은 셸 · 다른 프로그램이 쓰지 않는 것만: for PATH in … 은 뒤 명령을 다른 프로그램으로 바꾼다
-      if (!loopNameSafe(w[1] ?? '') || w[2] !== 'in' || w.slice(3).some((x) => x.startsWith('-') || /\$|SUBST/.test(x) || loopWordEvaluates(x))) return 'no'
+      if (!loopNameSafe(w[1] ?? '') || w[2] !== 'in' || w.slice(3).some((x) => x.startsWith('-') || /\$|SUBST/.test(x))) return 'no'
       if (w.some((x) => SECRET.test(x))) worst = 'sensitive'
       if (w.slice(3).every((x) => SIMPLE_WORD.test(x))) loopVars.add(w[1]!)
       else loopVars.delete(w[1]!)
@@ -531,7 +521,7 @@ export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth
     const rule = own(programs, prog.split('/').pop()!)
     if (!rule || !rule(w.slice(1))) return 'no'
     // 내장 명령(경로 없이 적은 printf · test · [)은 따옴표 안의 글을 식으로 계산해 안의 명령을 돌릴 수 있다: 그러지 않는다고 아는 꼴만
-    if (!builtinSafe(prog, text, w.length - 1, segInners, { loops })) return 'no'
+    if (!builtinSafe(prog, text, w.length - 1)) return 'no'
     // python -c 코드 뒤의 낱말은 sys.argv일 뿐 옵션이 되지 않는다 (for f in *.json; do python3 -I -c "…" "$f"; done)
     const name = prog.split('/').pop()!, code = /^python3?$/.test(name) ? w.indexOf('-c') : -1
     if (rule !== any && !expansionsOk(name, code > 0 ? w.slice(1, code + 2) : w.slice(1), loopVars)) return 'no'
