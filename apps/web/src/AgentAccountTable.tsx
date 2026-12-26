@@ -231,7 +231,7 @@ function ListRows({ kind, place, only, link, roles, move, onSaved }: { kind: Acc
   return (
     <tbody data-ui={kind === 'codex' ? 'Codex 계정' : 'Claude 계정'} className={move.lifted ? 'lifted' : undefined} onDragOver={move.onOver}>
       {s.accounts.filter((a) => a.id === only).map((a) => (
-        <AccountRow key={a.id} kind={kind} a={a} device={device} roles={roles} server={place === 'server'} mine={place !== 'server'}
+        <AccountRow key={a.id} kind={kind} a={a} back={!!s.old && !s.old.held && s.base === a.id} device={device} roles={roles} server={place === 'server'} mine={place !== 'server'}
           uses={place === 'here' ? [t(`「${HERE.ko}」 대화`, `"${HERE.En}" conversations`)] : usesOf(s, a.id)} link={link} grip={move.grip}
           busy={run.isPending} onRun={(f) => run.mutate(f)} onPut={(v) => { setErr(null); client.setQueryData(accountKey(kind, place === 'here'), v) }} onSaved={onSaved} onError={setErr} {...(place === 'server' && { onRemoteRemove: fromServer(a), ...(serverDevice && { remote: { name: serverDevice.name, done: () => void client.invalidateQueries({ queryKey: accountKey(kind, false) }) } }) })} />
       ))}
@@ -250,8 +250,10 @@ function AccountCell({ kind, name, plan, sub, grip, onRename }: { kind: AccountK
   )
 }
 
-function AccountRow({ kind, a, device, roles, server, mine, uses, link, grip, busy, onRun, onPut, onSaved, onError, onRemoteRemove, remote }: {
+function AccountRow({ kind, a, back, device, roles, server, mine, uses, link, grip, busy, onRun, onPut, onSaved, onError, onRemoteRemove, remote }: {
   kind: AccountKind; a: ClaudeAccountRow; device: string
+  /** 로그아웃하면 전에 종류마다 고른 계정으로 돌아가는 기본 계정 (claudeAccounts.ts merged) */
+  back: boolean
   /** 역할 칸을 보임 (12/8: 지금 대화가 도는 기기만) */
   roles: boolean; server: boolean; mine: boolean; uses: string[]; link: boolean; grip(name: string): ReactNode
   busy: boolean; onRun(f: () => Promise<ClaudeAccounts>): void; onPut(v: ClaudeAccounts): void; onSaved(m: string): void; onError(m: string): void
@@ -289,8 +291,14 @@ function AccountRow({ kind, a, device, roles, server, mine, uses, link, grip, bu
     const tool = kind === 'codex' ? 'codex' : 'claude'
     if (!await secure({
       danger: true, title: t(`「${name}」 계정에서 로그아웃할까요?`, `Sign out of "${name}"?`), ok: t('로그아웃', 'Sign out'), kept: t('로그인은 그대로입니다.', 'You are still signed in.'),
-      hint: `${base ? t(`${HERE.ko}의 기본 로그인을 지웁니다. 터미널의 ${tool}도 함께 로그아웃됩니다.`, `Removes the default sign-in of ${HERE.en}. ${tool} in the terminal is signed out too.`) : t('계정은 표에 남고, 「로그인」으로 다시 로그인할 수 있습니다.', 'The account stays in the table, and you can sign in again with Sign in.')} ${t('대화와 기록은 그대로입니다. 이 계정을 쓰는 대화는 다시 로그인하거나 다른 계정을 고를 때까지 답하지 못합니다.', 'Conversations and records stay. Conversations that use this account cannot answer until you sign in again or pick another account.')}`,
-    }, (password) => api.logout(a.id, password))) return
+      hint: `${base ? t(`${HERE.ko}의 기본 로그인을 지웁니다. 터미널의 ${tool}도 함께 로그아웃됩니다.`, `Removes the default sign-in of ${HERE.en}. ${tool} in the terminal is signed out too.`) : t('계정은 표에 남고, 「로그인」으로 다시 로그인할 수 있습니다.', 'The account stays in the table, and you can sign in again with Sign in.')} ${back
+        ? t('대화와 기록은 그대로입니다. 전에 대화 종류마다 고른 계정이 있어, 그 종류의 대화는 그 계정으로 돕니다. 콘솔 계정이면 쓴 만큼 돈이 듭니다.', 'Conversations and records stay. You picked accounts per kind of conversation before, so those kinds go back to them. A Console account bills by usage.')
+        : t('대화와 기록은 그대로입니다. 이 계정을 쓰는 대화는 다시 로그인하거나 다른 계정을 고를 때까지 답하지 못합니다.', 'Conversations and records stay. Conversations that use this account cannot answer until you sign in again or pick another account.')}`,
+    }, (password) => api.logout(a.id, password))) {
+      // 못 했다고 답했어도 로그인이 일부 빠졌을 수 있다: 줄을 다시 읽는다
+      void client.invalidateQueries({ queryKey: accountKey(kind) })
+      return
+    }
     void client.invalidateQueries({ queryKey: qk.agentKinds })
     if (kind === 'codex') void client.invalidateQueries({ queryKey: qk.codex })
     onSaved(t(`「${name}」 계정에서 로그아웃했습니다`, `Signed out of "${name}"`))

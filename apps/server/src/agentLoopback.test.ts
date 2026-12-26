@@ -60,7 +60,8 @@ describe('명령 판정', () => {
     expect(Object.keys(ClaudeAccounts.shape.old.unwrap().shape).sort()).toEqual(['held', 'roles'])
     // 11/30 콘솔 계정: type(더한 종류) · billing(구독 · 콘솔) · spend(이번 달 추정 달러 · 적은 한도). 키 · 토큰 · 조직 id는 싣지 않는다
     // 12/25 cost: 돈이 들 수 있는 이유의 정해진 말 한 줄
-    expect(Object.keys(ClaudeAccountRow.shape).sort()).toEqual(['billing', 'cost', 'email', 'id', 'limits', 'login', 'name', 'plan', 'signing', 'spend', 'type'])
+    // 12/26 named: 기본 로그인에 사용자가 이름을 붙였는지 (true뿐. 붙인 이름은 전부터 있던 name으로 나간다)
+    expect(Object.keys(ClaudeAccountRow.shape).sort()).toEqual(['billing', 'cost', 'email', 'id', 'limits', 'login', 'name', 'named', 'plan', 'signing', 'spend', 'type'])
     // 12/2 userCode: 다른 기기에서 건 Codex 기기 코드 로그인의 한 번 쓰는 코드. 사용자가 로그인 페이지에 넣는 것이고, 읽어도 토큰을 얻지 못한다 (토큰은 그 기기로만 간다)
     expect(Object.keys(ClaudeAccountRow.shape.signing.unwrap().shape).sort()).toEqual(['error', 'url', 'userCode'])
     expect(Object.keys(ClaudeAccountRow.shape.spend.unwrap().shape).sort()).toEqual(['limit', 'month', 'usd'])

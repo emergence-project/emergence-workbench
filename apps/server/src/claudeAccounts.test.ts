@@ -9,6 +9,8 @@ import { saveClaudeLimits, setLimitsFile } from './agentLimits.js'
 import { moveCodexSession, moveSession } from './accountSessions.js'
 import { setClaudeBaseDir } from './ask.js'
 import { accountEnv, accountOf, ClaudeAccounts, startAccount, switchAccount, syncAccount } from './claudeAccounts.js'
+import { DeviceHub } from './deviceServer.js'
+import { deviceAccounts } from './devices.js'
 import { loginUrl } from './loginOutput.js'
 import { registerClaudeAccounts, SCREEN_HEADER } from './routes/claudeAccounts.js'
 
@@ -481,6 +483,23 @@ describe('Claude 계정', () => {
     expect(a.state().accounts[0]!.named).toBeUndefined()
     signIn(home, 'one@example.com')
     expect(a.rename('default', '').accounts[0]).toEqual(before)
+  })
+
+  it('기본 로그인에 붙인 이름은 기기 알림에 싣지 않는다: 실으면 걸어 둔 기기 로그아웃이 끝나지 않는다 (12/26 독립 검토)', async () => {
+    const a = make()
+    signIn(path.join(tmp, 'home', '.claude.json'), 'one@example.com')
+    a.rename('default', '내 계정')
+    const app = Fastify()
+    registerClaudeAccounts(app, a, false)
+    const beat = () => ({ name: 'mac-b', os: 'x', seen: '', accounts: deviceAccounts().filter((x) => x.kind === 'claude') })
+    expect(beat().accounts).toHaveLength(1)
+    expect(beat().accounts[0]).not.toHaveProperty('name')
+    const hub = new DeviceHub()
+    hub.beat(beat())
+    hub.requestLogout('mac-b')
+    expect(hub.beat(beat()).logout).toBe(true)
+    expect(hub.beat(beat()).logout).toBe(false)
+    await app.close()
   })
 
   it('로그아웃 (12/26 피드백): 더한 계정은 줄과 폴더가 남고, 기기 기본 로그인에는 폴더를 못 박지 않는다', async () => {
