@@ -131,11 +131,23 @@ function anchored(hunks: Hunk[], base: string[], cur: string[]): Span[] {
   return out
 }
 
+/**
+ * 글이 든 자리. 여러 곳이면 문단 전체가 같은 곳만, 그래도 여럿이면 그 절 안의 것만 본다: 「## 증명」이 「## 증명 (B)」에도 들어 있어
+ * 승인할 수 없는 제안이 됐다 (12/27). 하나로 좁혀지지 않으면 -1
+ */
+function placeOf(text: string, before: string, section: string | undefined): number {
+  let all: number[] = []
+  for (let at = before ? text.indexOf(before) : -1; at >= 0; at = text.indexOf(before, at + 1)) all.push(at)
+  if (all.length > 1) all = all.filter((at) => /(?:^|\n[ \t]*\r?\n|^---\r?\n[\s\S]*\n---[ \t]*\r?\n)$/.test(text.slice(0, at)) && /^[ \t]*(?:$|\r?\n[ \t]*(?:\r?\n|$))/.test(text.slice(at + before.length)))
+  if (all.length > 1) all = all.filter((at) => sectionAt(text.slice(0, at)) === section)
+  return all.length === 1 ? all[0]! : -1
+}
+
 /** 제안을 받는다: 지금 글에서 before를 꼭 한 곳 찾아 after로 바꾼 글. 못 찾으면(그사이 고침) null */
-export function takeInto(text: string, s: Pick<Suggestion, 'before' | 'after'>): string | null {
+export function takeInto(text: string, s: Pick<Suggestion, 'before' | 'after' | 'section'>): string | null {
   if (isInfo(s.before)) return takeInfo(text, s)
-  const at = text.indexOf(s.before)
-  if (at < 0 || text.indexOf(s.before, at + 1) >= 0) return null
+  const at = placeOf(text, s.before, s.section)
+  if (at < 0) return null
   if (s.after) return text.slice(0, at) + s.after + text.slice(at + s.before.length)
   // 지우는 제안: 뒤따르는 빈 줄도 함께
   const end = at + s.before.length

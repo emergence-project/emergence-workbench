@@ -494,6 +494,8 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     const target: EditTarget = id ? { kind: 'concept', id } : { kind: 'note', rid, file }
     const c = (await fileHistory(root, file)).commits.find((x) => x.hash === b.commit || x.short === b.commit)
     if (!c?.fix) throw new WorkbenchError(404, t('작은 고침의 기록이 아닙니다', 'That commit is not a small fix'))
+    // 되돌린 글에 고친 글이 다시 들어 있으면(「끝..」 → 「끝.」) 두 번째 되돌리기가 글을 또 바꾼다
+    if (c.fix.reverted) throw new WorkbenchError(409, t('이미 되돌린 고침입니다', 'This fix is already reverted'))
     const v = await fileVersions(root, file, c.hash)
     const top = opts.agentCommits === false ? null : await repoTopOf(targetFileOrNull(target), baseOf(target))
     const { result: hash, writes } = collectWrites(() => revertSmall(io(), target, v.before, v.after))

@@ -48,5 +48,12 @@ describe('내 문단은 제안으로 (11/16 시안 2절 ②)', () => {
     expect(takeInto('a\n\n내 문단.\n\nb\n', { before: '내 문단.', after: '고친 문단.' })).toBe('a\n\n고친 문단.\n\nb\n')
     expect(takeInto('a\n\n내 문단.\n\nb\n', { before: '내 문단.', after: '' })).toBe('a\n\nb\n')
     expect(takeInto('a\n\n다른 글.\n', { before: '내 문단.', after: 'x' })).toBeNull()
+    // 같은 글이 다른 문단 속에도 있으면 문단 전체가 같은 곳, 같은 문단이 또 있으면 그 절 안의 것 (12/27)
+    const add = { before: '## 증명', after: '## 증명\n\n준비.' }
+    expect(takeInto('# N\n\n## 증명\n\nA.\n\n## 증명 (B)\n\nB.\n', add)).toBe('# N\n\n## 증명\n\n준비.\n\nA.\n\n## 증명 (B)\n\nB.\n')
+    const two = '# N\n\n## A\n\n끝.\n\n## B\n\n끝.\n'
+    expect(takeInto(two, { before: '끝.', after: '끝!', section: 'B' })).toBe('# N\n\n## A\n\n끝.\n\n## B\n\n끝!\n')
+    expect(takeInto(two, { before: '끝.', after: '끝!' })).toBeNull()
+    expect(takeInto('끝.\n\n끝.\n', { before: '끝.', after: '끝!' })).toBeNull()
   })
 })

@@ -60,6 +60,7 @@ describe('내 문단의 작은 고침', () => {
     fs.mkdirSync(path.join(mac, 'workbench'), { recursive: true }); fs.writeFileSync(path.join(mac, 'workbench/research.yaml'), 'title: T\n')
     for (const n of ['a', 'b', 'c', 'd', 'many', 'bare', 'long', 'reasons']) put(n, TEXT)
     put('solved', TEXT); put('locked', TEXT)
+    put('twice', '# N\n\n## A\n\nWe are done..\n\n## B\n\nWe are done.\n')
     fs.writeFileSync(path.join(mac, 'workbench/notes/solved/note.yaml'), 'state: done\n'); fs.writeFileSync(path.join(mac, 'workbench/notes/locked/note.yaml'), 'locked: true\n')
     g(mac, 'add', '.'); g(mac, 'commit', '-qm', 'init'); g(mac, 'push', '-q', '-u', 'origin', 'main')
     fs.mkdirSync(path.join(tmp, 'config')); fs.writeFileSync(path.join(tmp, 'config/config.yaml'), `researches:\n  - id: p\n    path: ${mac}\n`)
@@ -93,6 +94,16 @@ describe('내 문단의 작은 고침', () => {
     expect(after[0]!.authors).toMatchObject([{ name: 'Researcher' }])
     expect(after[1]!.fix).toEqual({ reasons: ['철자'], reverted: true })
     expect((await revert('a', c!.hash)).statusCode).toBe(409)
+  })
+
+  it('고친 글과 같은 문단이 다른 절에 있어도 되돌리고, 두 번 되돌려도 글을 또 바꾸지 않는다', async () => {
+    const twice = text('twice')
+    await write('twice', [{ old: 'done..', new: 'done.', small: true, reason: '마침표' }]); await settled('twice', 2)
+    const [c] = await history('twice')
+    expect((await revert('twice', c!.hash)).statusCode).toBe(200)
+    expect(text('twice')).toBe(twice)
+    expect((await revert('twice', c!.hash)).statusCode).toBe(409)
+    expect(text('twice')).toBe(twice)
   })
 
   it('작은 고침이 든 뒤에도 내 문단이라 큰 고침은 제안이 된다', async () => {
