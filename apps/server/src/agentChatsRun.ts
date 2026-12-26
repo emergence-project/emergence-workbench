@@ -284,7 +284,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
           else if (v.turnOn) c.auto = { ...autoOf({ write: c.write, mode: ctx.mode, ...(c.auto && { auto: c.auto }) }), [v.turnOn]: true }
           else c.alwaysKeys = [...(c.alwaysKeys ?? []), { key: v.key, label: v.label }]
         }
-        this.answered(c)
+        this.runAfterAnswer(c)
         if (a !== 'deny') {
           if (v.plan !== undefined) {
             ctx.planOk = true
@@ -318,7 +318,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         if (this.closing) return { allow: false, message: 'The app is restarting. Ask again in words after it is back.' }
         const it = c.items.find((x) => x.kind === 'ask' && x.id === id)
         if (it && it.kind === 'ask' && !it.answer) { it.answer = got.answer; if (abort.signal.aborted) it.expired = true }
-        this.answered(c); this.touch(c)
+        this.runAfterAnswer(c); this.touch(c)
         if (got.answer === 'deny' || !got.answers) return { allow: false, message: closedMessage(got.note) }
         return { allow: true, input: { ...input, answers: toolAnswers(questions, got.answers) } }
       }

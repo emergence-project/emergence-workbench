@@ -383,7 +383,7 @@ export abstract class AgentChatsBase {
   }
 
   /** 카드 하나에 답이 왔다: 나란히 연 다른 카드가 아직 답을 기다리면 대화도 기다리는 채로 둔다 */
-  protected answered(c: Stored): void {
+  protected runAfterAnswer(c: Stored): void {
     if (c.state === 'waiting' && !c.items.some((it) => it.kind === 'ask' && !it.answer && this.asks.has(it.id))) c.state = 'running'
   }
 
