@@ -27,6 +27,7 @@ describe('다른 PR을 기다리는 피드백', () => {
     dir: path.join(tmp, 'chats'), runner, limit: 3, project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {},
     app: { ...sampleAppWork(path.join(tmp, 'wt')), async prMerged() { return undefined }, async merge() { merges++; return { number: 234, sha: 'abc1234def' } } },
     feedback: { dir: fb, elsewhere: () => elsewhere }, settings: () => settings,
+    prInApp: async (n) => n === 1704, prOnMain: async (n) => n === 1704, prOnGithub: async () => 'none',
   }), { waitPrs: { async read(number: number) { reads++; if (down) throw new Error('gh down'); return { ...pr, number } }, async risky() { return true } } })
   /** 기다리던 항목으로 간 글만 (저절로 맡기기는 예제의 다른 항목도 집는다) */
   const woke = () => told.filter((x) => x.includes(NEW))
@@ -76,6 +77,20 @@ describe('다른 PR을 기다리는 피드백', () => {
     await chats.appSubmit(id, { title: '이 대화의 PR', body: '' })
     await expect(chats.feedbackAnswer(id, wait)).rejects.toThrow(/이 대화의 PR/)
     expect(fs.readFileSync(file, 'utf8')).toBe(before)
+  })
+
+  it('일부는 다른 대화의 PR이 고쳤고 나머지는 또 다른 PR을 기다리면 둘 다 적고, 하나라도 맞지 않으면 아무것도 적지 않는다', async () => {
+    const id = chats.handOff(NEW).id
+    await idle(id)
+    const file = path.join(fb, 'status.yaml'), before = fs.readFileSync(file, 'utf8')
+    const both = { state: '반영' as const, note: '수정 완료 (#1704)\n#234가 합쳐진 뒤에 나머지를 한다.', pr: 1704, waits_pr: 234 }
+    await expect(chats.feedbackAnswer(id, { ...both, pr: 9999 })).rejects.toThrow(/#9999/)
+    pr = { ...pr, state: 'closed' }
+    await expect(chats.feedbackAnswer(id, both)).rejects.toThrow(/#234/)
+    expect(fs.readFileSync(file, 'utf8')).toBe(before)
+    pr = { ...pr, state: 'open' }
+    await chats.feedbackAnswer(id, both)
+    expect(item().status).toMatchObject({ state: '반영', commit: '#1704', waits_pr: 234 })
   })
 
   it('기다리는 동안 누구의 차례도 아니고 대화를 깨우지 않는다. 코멘트를 보내면 에이전트 차례 (C2, C8)', async () => {
