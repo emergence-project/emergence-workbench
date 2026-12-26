@@ -173,6 +173,8 @@ export function describeStep(ctx: Pick<PolicyCtx, 'rid' | 'scope' | 'repo'>, too
 // git과 하위 명령 사이의 전역 옵션(-C <폴더> · -c k=v · --no-pager)을 건너뛴다: `git -C . push`가 비켜 가지 않게
 // 옵션 한 낱말은 한 가지로만 읽힌다(-C · -c 뒤 낱말은 값, 그 밖의 -x · --x 는 옵션): 여러 갈래로 읽히면 옵션 수만큼 곱절로 되짚어 서버가 멈춘다 (11/30 검토, critical.ts 의 합치기와 같은 꼴)
 export const APP_OWNED = /\bgit(?:\s+(?:-[Cc]\s+\S+|-(?![Cc](?:\s|$))-?[A-Za-z0-9][\w-]*(?:=\S+)?))*\s+(push|worktree)\b|\bgh\s+(pr|release|repo|workflow|api)\b|\bservice:|\bapp:box\b|\blaunchctl\b/
+// 격리와 읽기 벽이 함께 선 대화(맥)에서 낱말로 막는 것은 이것뿐이다 (12/26): 올리기는 격리가 로그인 정보를 가려 실패하지만, 도는 앱의 서비스까지 막는지는 확인하지 않았다
+const APP_SERVICE = /\bservice:|\bapp:box\b|\blaunchctl\b/
 
 /**
  * 중앙 대화 (11/16 "중앙 에이전트"): 읽기와 하위 대화 열기 · 보내기 · 닫기만. 고치기 · 명령 · 기록 쓰기는 막고,
@@ -249,7 +251,7 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
   if (tool === 'Bash') {
     const cmd = str(input.command)
     // cat 이 받는 확실한 히어독의 본문(메모에 든 글)은 명령이 아니다 (11/26): 빼고 본다. python 본문은 빼지 않는다 (코드가 그 글을 돌릴 수 있다)
-    if (APP_OWNED.test(heredocBodiesRemoved(cmd))) {
+    if ((ctx.sandboxed?.() && ctx.sandboxUp?.() && ctx.wall?.() ? APP_SERVICE : APP_OWNED).test(heredocBodiesRemoved(cmd))) {
       return {
         kind: 'deny',
         reason: t('올리기 · PR · 합치기와 앱 서비스는 앱이 맡습니다', 'Pushing, PRs, merging and the app service are left to the app'),

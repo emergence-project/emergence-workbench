@@ -84,12 +84,22 @@ describe('(라) 격리가 걸리지 않은 대화는 전과 같다', () => {
 
 const appOf = (mode: ChatMode, o: { write?: ChatWrite; planOk?: boolean } = {}): PolicyCtx => ({ ...ctxOf({ mode, ...o }), rid: '_app', scope: { kind: 'app' } })
 describe('격리가 걸린 앱 고치기 대화 (명세 58)', () => {
-  const boxed = (['ask', 'edit', 'auto'] as const).map((mode) => ({ ...appOf(mode), ...up }))
+  const walled = { ...up, wall: () => ({ open: ['/w/p'], write: ['/w/p'], denyWrite: [] }) }
+  const boxed = (['ask', 'edit', 'auto'] as const).map((mode) => ({ ...appOf(mode), ...walled }))
   it('폴더 안의 명령과 이 컴퓨터의 포트로 가는 curl은 어느 단계든 묻지 않는다', () => {
     for (const ctx of boxed) for (const c of ['python3 run.py', 'pnpm test', 'rm -rf build', 'node -e "1"', 'git commit -m x', 'git rebase origin/main', 'curl -s http://127.0.0.1:8200/']) expect(bash(ctx, c).kind, `${ctx.mode} ${c}`).toBe('allow')
   })
-  it('올리기 · PR · 앱 서비스 · 격리 스위치와 금지 목록은 여전히 거절한다', () => {
-    for (const ctx of boxed) for (const c of ['git push origin x', 'gh pr merge 1', 'pnpm service:restart', 'pnpm app:box off', 'git worktree add ../x', ...NEVER.slice(0, 3)]) expect(bash(ctx, c).kind, `${ctx.mode} ${c}`).toBe('deny')
+  it('앱 서비스 · 격리 스위치와 금지 목록은 여전히 거절한다', () => {
+    for (const ctx of boxed) for (const c of ['pnpm service:restart', 'pnpm app:box off', 'launchctl list', ...NEVER]) expect(bash(ctx, c).kind, `${ctx.mode} ${c}`).toBe('deny')
+  })
+  // 12/26: 낱말만 보면 올리지 않는 명령까지 거절했다. 올리기는 격리가 막는다 (로그인 정보를 읽지 못해 실패)
+  const PUSH_WORDS = ['grep -rn "git push" docs', 'rg "gh pr merge" .agents', 'git log --grep="git push"', 'git commit -m "docs: git push fails in the sandbox"', 'echo "gh pr create"', `python3 - <<'E'\nprint("git push origin x")\nE`, 'git push origin x', 'gh pr merge 1', 'git worktree list']
+  it('올리기 · PR 낱말이 든 명령은 거절하지 않는다', () => {
+    for (const ctx of [...boxed, { ...appOf('plan', { planOk: true }), ...walled }]) for (const c of PUSH_WORDS) expect(bash(ctx, c).kind, `${ctx.mode} ${c}`).toBe('allow')
+  })
+  it('격리가 걸리지 않았거나 읽기 벽이 없거나(리눅스) 읽기 전용 · 계획 승인 전이면 그 낱말은 전처럼 거절한다', () => {
+    const ctxs = (['ask', 'edit', 'auto'] as const).flatMap((mode) => [{}, up, { ...walled, sandboxUp: () => false }, { sandboxed: () => true, sandboxUp: () => false }, { sandboxed: () => false, sandboxUp: () => true }].map((x) => ({ ...appOf(mode), ...x })))
+    for (const ctx of [...ctxs, { ...appOf('auto', { write: 'read' }), ...walled }, { ...appOf('plan'), ...walled }]) for (const c of PUSH_WORDS) expect(bash(ctx, c).kind, `${ctx.mode} ${c}`).toBe('deny')
   })
   it('읽기 전용 · 계획 승인 전은 여전히 거절한다. app_sync도 같다', () => {
     const sync = (ctx: PolicyCtx) => judge(ctx, 'mcp__workbench__app_sync', {}).kind

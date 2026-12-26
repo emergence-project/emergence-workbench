@@ -67,7 +67,12 @@ describe.skipIf(process.platform === 'win32')('막힌 답의 한 줄 (명세 138
     }
     // 로그인 파일이 가려져 실패한 push도 앱 도구로 잇는다. 그 밖의 로그인 실패에는 붙이지 않는다
     const login = "fatal: could not read Username for 'https://github.com': terminal prompts disabled"
-    expect(await say('app', 'git push origin x', login)).toContain('app_submit'); expect(await say('project', 'git clone https://github.com/a/b', login)).toBeUndefined()
+    expect(await say('app', 'git push origin x', login)).toContain('app_submit')
+    expect(await say('app', 'git push git@github.com:a/b x', 'git@github.com: Permission denied (publickey).')).toContain('app_submit')
+    // gh는 설정 파일을 읽지 못해 끝난다: 그 폴더를 청하지 않고 앱 도구로 잇는다
+    const gh = 'open /far/.config/gh/config.yml: operation not permitted'
+    for (const [c, tool] of [['gh pr create --fill', 'app_submit'], ['gh api repos/a/b', 'gh_read']] as const) { const r = await say('app', c, gh); expect(r, c).toContain(tool); expect(r, c).not.toContain('env_request') }
+    expect(await say('project', 'git clone https://github.com/a/b', login)).toBeUndefined()
     expect(await say('project', 'cat /far/a.md', far)).toMatch(/refused \/far\/a\.md.*want "read"/)
     expect(await say('project', 'touch x', `touch: ${lib}/x: Operation not permitted`)).toMatch(/want "write" \(/)
     const own = await say('project', 'x', `${cwd}/.git/hooks/a: Operation not permitted`); expect(own).toContain('tell the user'); expect(own).not.toContain('env_request')
