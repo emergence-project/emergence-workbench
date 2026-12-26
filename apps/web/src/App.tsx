@@ -30,6 +30,7 @@ import { useFormat2Task } from './taskSide'
 import { useTaskScan } from './projectQueries'
 import { CHATS_PAGE, OUTPUTS_PAGE, REPO_PAGE } from './agentChatGroups'
 import { TopBar } from './TopBar'
+import { NewFeedbackSheet } from './FeedbackPhone'
 import { PhoneBar } from './phone/PhoneBar'
 import { PhoneHome } from './phone/PhoneHome'
 import { crumbsOf, msKeyOfPdfTab, tabTitle } from './appCrumbs'
@@ -332,8 +333,8 @@ export function App() {
           {t('개발용 예제 모드 — 설정과 연구는 저장소 안 .sandbox/ 복사본입니다. 내 연구로 쓰려면 터미널에서 ', 'Sample mode for development: settings and projects are copies in .sandbox/ inside the repository. To use it for your own projects, run ')}<code>zsh scripts/install.sh</code>{t('을 한 번 하고 주소 :5174를 여세요.', ' once in the terminal and open port :5174.')}
         </div>
       )}
-      {phone ? <PhoneBar route={route} crumbs={openNote ? [...crumbs, { label: openNote.title.replace(/\$([^$]+)\$/g, '$1') }] : crumbs} heading={!pageH1} left={(!!rid && !globalPage) || !!globalSide} onLeft={() => setSideOpen(true)}
-        right={rightAble} onRight={pressRight} onSearch={() => setSearch(true)} /> : <TopBar crumbs={crumbs} heading={!pageH1} home={route.page === 'home'} leftToggle={(!!rid && !globalPage) || !!globalSide} sideOpen={sideOpen} onSide={() => setSideOpen((v) => !v)}
+      {phone ? <PhoneBar route={route} crumbs={openNote ? [...crumbs, { label: openNote.title.replace(/\$([^$]+)\$/g, '$1') }] : crumbs} heading={!pageH1} left={(!!rid && !globalPage) || (!!globalSide && !(route.page === 'settings' && !route.part))} onLeft={() => setSideOpen(true)}
+        right={rightAble} onRight={pressRight} onSearch={() => setSearch(true)} newFeedback={(close) => <NewFeedbackSheet onClose={close} />} /> : <TopBar crumbs={crumbs} heading={!pageH1} home={route.page === 'home'} leftToggle={(!!rid && !globalPage) || !!globalSide} sideOpen={sideOpen} onSide={() => setSideOpen((v) => !v)}
         rightToggle={rightAble}
         rightOpen={rightOpenNow} onRight={pressRight} search={search} onSearch={() => setSearch(true)}
         feedback={feedback} onFeedback={() => { clearFeedbackAt(); setFeedback((v) => !v) }} />}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api'
 import { chatTitles } from '../AgentChats'
@@ -15,7 +15,6 @@ import { ServerLink } from '../ServerLink'
 import type { Crumb } from '../TopBar'
 import { PhoneLine } from './lines'
 import { MakeSheet } from './MakeSheet'
-import { NewFeedbackSheet } from './PhoneFeedback'
 import { goBack, isRoot, routeProject, tabOf, useScreenBarNow, type TabKey } from './screen'
 import { afterSheet, Sheet } from './Sheet'
 import { isAppNotice } from './turns'
@@ -31,7 +30,7 @@ export const homeDate = (now = new Date()): string =>
  * 탭의 첫 화면: 큰 이름 · 검색 · ＋ (홈만 ⚙). 안쪽 화면: 뒤로 · 이름 · ⋯. 관리의 오른쪽은 검색, 피드백의 오른쪽은 ＋(새 피드백)이다.
  * 그 화면만의 일은 모두 ⋯ 시트에 있다: 화면이 주는 줄(screen.ts useScreenBar) · 목록 · 자세한 내용 · 메모 남기기.
  */
-export function PhoneBar({ route, crumbs, heading, left, onLeft, right, onRight, onSearch }: {
+export function PhoneBar({ route, crumbs, heading, left, onLeft, right, onRight, onSearch, newFeedback }: {
   route: Route; crumbs: Crumb[]
   /** 화면에 h1이 없으면 이름을 제목으로 알린다 */
   heading: boolean
@@ -39,6 +38,8 @@ export function PhoneBar({ route, crumbs, heading, left, onLeft, right, onRight,
   left: boolean; onLeft(): void
   right: boolean; onRight(): void
   onSearch(): void
+  /** 관리 › 피드백의 ＋가 여는 시트. 피드백은 끌 수 있는 기능이라 App이 넘긴다 */
+  newFeedback(close: () => void): ReactNode
 }) {
   const [open, setOpen] = useState<'make' | 'more' | 'memo' | 'feedback' | null>(null)
   const { title, items } = useScreenBarNow()
@@ -63,14 +64,14 @@ export function PhoneBar({ route, crumbs, heading, left, onLeft, right, onRight,
       {root ? <>
         {search}
         <IconButton data-ui="새로 만들기" aria-label={t('새로 만들기', 'Create')} onClick={() => setOpen('make')}>{Icon.plus}</IconButton>
-        {tab === 'home' && <IconButton data-ui="관리 열기" aria-label={t('관리 — 설정과 앱 고치기', 'Manage: settings and app fixes')} onClick={() => go({ page: 'manage' })}>{Icon.settings}</IconButton>}
+        {tab === 'home' && <IconButton data-ui="관리 열기" aria-label={t('관리 — 설정과 앱 수정', 'Manage: settings and app fixes')} onClick={() => go({ page: 'manage' })}>{Icon.settings}</IconButton>}
       </> : route.page === 'manage' ? search
         : route.page === 'feedback' ? <IconButton data-ui="새 피드백" aria-label={t('새 피드백', 'New feedback')} onClick={() => setOpen('feedback')}>{Icon.plus}</IconButton>
         : <IconButton data-ui="폰 더 보기" aria-label={t('더 보기', 'More')} aria-haspopup="dialog" onClick={() => setOpen('more')}>{Icon.more}</IconButton>}
       <Banners />
       {open === 'make' && <MakeSheet rid={routeProject(route)} onClose={() => setOpen(null)} />}
       {open === 'memo' && <MakeSheet rid={routeProject(route)} first="메모" onClose={() => setOpen(null)} />}
-      {open === 'feedback' && <NewFeedbackSheet onClose={() => setOpen(null)} />}
+      {open === 'feedback' && newFeedback(() => setOpen(null))}
       {open === 'more' && <Sheet head={name} ui="더 보기 시트" onClose={() => setOpen(null)}>
         <div className="ph-menu">
           {more.map((x, i) => <PhoneLine key={x.id ?? `${i}-${x.label}`} plain ui={x.ui ?? '더 보기 줄'} icon={x.lead} title={x.label} sub={x.desc} danger={x.danger} disabled={x.disabled}
@@ -84,7 +85,7 @@ export function PhoneBar({ route, crumbs, heading, left, onLeft, right, onRight,
 
 /** 프로젝트 · 주제 · 대화의 이름: 위치 표시(appCrumbs)에는 없다 */
 function useInnerName(r: Route): string | undefined {
-  const rid = r.page === 'projects' ? r.project : undefined, tid = r.page === 'projects' ? r.tid : undefined
+  const rid = r.page === 'projects' ? r.project : r.page === 'overview' ? r.rid : undefined, tid = r.page === 'projects' ? r.tid : undefined
   const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches(), enabled: !!rid }).data?.researches
   const topics = useQuery({ queryKey: qk.topics(rid ?? ''), queryFn: () => api.research(rid!).topics(), enabled: !!rid && !!tid }).data
   if (tid) return tid === '-' ? LOOSE_NOTES_LABEL : topics?.find((x) => x.id === tid)?.title ?? tid

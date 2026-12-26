@@ -6,7 +6,6 @@ import { t } from '../i18n'
 import { Icon } from '../icons'
 import { memoTitle } from '../memoTitle'
 import { noticeKindName, useNoticeSeen, useNotices } from '../NoticeBell'
-import { TextButton } from '../parts/Button'
 import { qk } from '../queries'
 import { go } from '../router'
 import { useMemos } from '../useMemos'
@@ -79,7 +78,7 @@ function News() {
   if (!news.length) return null
   return (
     <section className="ph-lines" data-ui="폰 소식">
-      <div className="ph-lines-head"><h2>{t('소식', 'News')}</h2><TextButton className="ph-all" data-ui="소식 모두 읽음" onClick={() => mark(news)}>{t('모두 읽음', 'Mark all read')}</TextButton></div>
+      <div className="ph-lines-head"><h2>{t('소식', 'News')}</h2><button type="button" className="ph-all" data-ui="소식 모두 읽음" onClick={() => mark(news)}>{t('모두 읽음', 'Mark all read')}</button></div>
       <div className="ph-lines-box">
         {news.slice(0, NEWS).map((n) => <PhoneLine key={n.key} ui="폰 소식 줄" title={n.text} sub={[n.place && placeName(n.place), noticeKindName(n)].filter(Boolean).join(' · ')} onClick={() => { mark([n]); n.open?.() }} />)}
       </div>

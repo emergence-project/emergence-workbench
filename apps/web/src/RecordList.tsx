@@ -279,6 +279,11 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {chat && chat.changed.length > 0 && <TextButton data-ui="수정 검토에서 보기" aria-expanded={editsOpen} onClick={() => setEditsOpen(!editsOpen)}>{editsOpen ? t('고친 곳 접기', 'Hide changes') : t('고친 곳 검토 ›', 'Review changes ›')}</TextButton>}
     {/* 대화 보기 (10/28 시안): 기록에는 결과만, 풀어 쓴 대화는 오른쪽 사이드바 에이전트 칸에서 연다 */}
     {chat && <TextButton data-ui="대화 보기" onClick={() => openChatInSidebar(rid, chat.id)}>{t('대화 보기', 'View conversation')} ›</TextButton>}
+    {/* 폰은 카드의 단추를 카드 맨 아래 줄에, 이름과 함께 둔다 (12/26): 위 줄의 작은 그림 단추는 누르기 어렵다 */}
+    {phone && !onPick && !edit && <div className="ph-btns" data-ui="폰 기록 단추">
+      {(canReply || canAsk) && !replying && !onFold && <Button data-ui="답하기" disabled={busy} onClick={() => setReplying(true)}>{canAsk ? t('에이전트에게 묻기', 'Ask the agent') : t('답하기', 'Reply')}</Button>}
+      {(talk || kind === '할 일') && <Button data-ui="기록 완료" disabled={busy} onClick={() => void onState(done ? '대기' : '끝냄')}>{closeLabel}</Button>}
+    </div>}
   </>
   return <RepoPathContext.Provider value={paths}><div className="record-unit"><Card ref={row} kind={CARD_KIND[kind] ?? 'memo'} on={active} link={opensTodo} wide={work && !onFold} data-ui="기록 줄" data-ui-item={c.id}
     className={`record-row${turn ? ' turn' : ''}${done ? ' done' : ''}${c.split ? ' split' : ''}`} top={top} bottom={bottom}
@@ -306,11 +311,6 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     </SendBox> : <div className={`kcard-text record-body${c.by ? ' is-asked' : ''}`}>{kind === '할 일' ? <TodoText text={recordDue(c) ? stripDue(c.body) : c.body} full={!!onFold} /> : c.by ? <MemoText text={c.body} /> : <SaidText text={c.body} full={!!onFold} />}</div>}
     {talk && !journal && !edit && <RecordTask rid={rid} target={file.target} record={c} live={live} />}
     {editsOpen && chat && <InlineEdits rid={rid} files={chat.changed} cards={false} />}
-    {/* 폰은 카드의 단추를 카드 맨 아래 줄에, 이름과 함께 둔다 (12/26): 위 줄의 작은 그림 단추는 누르기 어렵다 */}
-    {phone && !onPick && !edit && <div className="ph-btns" data-ui="폰 기록 단추">
-      {(canReply || canAsk) && !replying && !onFold && <Button data-ui="답하기" disabled={busy} onClick={() => setReplying(true)}>{canAsk ? t('에이전트에게 묻기', 'Ask the agent') : t('답하기', 'Reply')}</Button>}
-      {(talk || kind === '할 일') && <Button data-ui="기록 완료" disabled={busy} onClick={() => void onState(done ? '대기' : '끝냄')}>{closeLabel}</Button>}
-    </div>}
     {kind === '할 일' && !journal && !edit && <RecordTask rid={rid} target={file.target} record={c} live={live} />}
   </Card>
     {/* 주고받은 글과 답하기 입력란은 카드 상자 바깥에 (12/26 사용자 「ㄴ로 달리는 댓글은 카드 바깥이 낫지 않아?」): 상자는 내가 남긴 것, 그 아래는 받은 답 */}

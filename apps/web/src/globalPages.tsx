@@ -30,7 +30,7 @@ import { SettingsSide } from './SettingsPage'
 import { TutorialPage } from './Tutorial'
 import { AgentScreen } from './phone/PhoneChats'
 import { PhoneProjects } from './phone/PhoneProjects'
-import { FeedbackScreen } from './phone/PhoneFeedback'
+import { FeedbackScreen } from './FeedbackPhone'
 import { PhoneManage, SettingsScreen } from './phone/PhoneManage'
 import { PhoneShelves } from './phone/PhoneShelves'
 import { PhoneTurns } from './phone/PhoneTurns'
@@ -150,7 +150,7 @@ export const GLOBAL_PAGES: {
   { page: 'turns', label: '내 차례', name: t('내 차례', 'Your turn'), aria: t('내 차례', 'Your turn'), tip: t('내 차례 — 모든 프로젝트에서 나를 기다리는 것', 'Your turn: what is waiting for you in every project'), icon: Icon.flag, rail: 'none',
     render: (p) => <PhoneTurns onSaved={p.onSaved} /> },
   // 폰의 관리와 라이브러리 첫 화면 (12/26 사용자 승인): 띠 버튼 없이 홈의 ⚙와 아래 탭에서 연다
-  { page: 'manage', label: '관리', name: t('관리', 'Manage'), aria: t('관리', 'Manage'), tip: t('관리 — 설정과 앱 고치기', 'Manage: settings and app fixes'), icon: Icon.settings, rail: 'none',
+  { page: 'manage', label: '관리', name: t('관리', 'Manage'), aria: t('관리', 'Manage'), tip: t('관리 — 설정과 앱 수정', 'Manage: settings and app fixes'), icon: Icon.settings, rail: 'none',
     render: () => <PhoneManage /> },
   { page: 'shelves', label: '라이브러리', name: t('라이브러리', 'Library'), aria: t('라이브러리', 'Library'), tip: t('라이브러리 — 지식 · 논문 · 작업물', 'Library: knowledge, papers and outputs'), icon: Icon.library, rail: 'none',
     render: () => <PhoneShelves /> },
