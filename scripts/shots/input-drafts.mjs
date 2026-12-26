@@ -947,6 +947,29 @@ try {
     await paste(chat, '- 하나\n- 둘')
     assert.equal(await chat.inputValue(), '• 하나\n• 둘', 'A pasted "- " list did not show as bullets in the conversation input')
   })
+  // 주제 설명은 여섯 줄까지 보이고 「더 보기」로 모두 편다 (12/26). 짧은 설명에는 단추가 없고, 다른 주제에 다녀오면 다시 접힌다
+  await caseOf('topic-description-folds-at-six-lines', async (page) => {
+    const open = (/** @type {string} */ topic) => page.evaluate((hash) => { location.hash = hash }, `#/r/${encodeURIComponent(rid)}/t/${topic}`)
+    const desc = page.locator('[data-ui="주제 설명"]')
+    const more = page.locator('[data-ui="설명 더 보기"]')
+    const size = () => desc.locator('.clamp').evaluate((el) => {
+      const body = el.querySelector('p, li') ?? el
+      return { shown: el.clientHeight, full: el.scrollHeight, line: parseFloat(getComputedStyle(body).lineHeight) }
+    })
+    await page.goto(`${base.href}#/r/${encodeURIComponent(rid)}/t/coloring`)
+    await more.waitFor()
+    const folded = await size()
+    assert.ok(folded.full > folded.shown + 1, 'The long topic description was not folded')
+    assert.equal(Math.round(folded.shown / folded.line), 6, `The folded topic description does not show six lines: ${JSON.stringify(folded)}`)
+    await more.click()
+    await eventually(async () => { const now = await size(); return now.shown >= folded.full - 1 && now.full <= now.shown + 1 }, '「더 보기」 did not show the whole topic description')
+    assert.match(await more.innerText(), /접기/, 'The opened topic description has no fold button')
+    await open('kempe')
+    await desc.getByText('색 바꾸기와 Kempe 사슬').waitFor()
+    assert.equal(await more.count(), 0, 'A short topic description has a 「더 보기」 button')
+    await open('coloring')
+    await eventually(async () => (await more.count()) === 1 && (await size()).shown === folded.shown, 'The topic description stayed open after visiting another topic')
+  })
   // 표에서 펼친 피드백이 주소에 남는다 (12/26): 링크로 연 항목의 주소에 머물러, 에이전트에게 가는 「지금 화면」이 다른 항목을 가리켰다
   await caseOf('feedback-address-follows-open-row', async (page) => {
     await page.goto(`${base.href}#/feedback`)

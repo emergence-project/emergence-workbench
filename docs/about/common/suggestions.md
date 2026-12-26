@@ -27,7 +27,7 @@ was: [project/suggestions]
 ---
 <!-- ko -->
 - 에이전트가 앱(MCP · 수정 요청)을 거쳐 노트를 고칠 때, 사용자가 쓴 문단은 바로 바꾸지 않고 제안으로 남깁니다. 사용자가 쓴 문단은 git 기록에서 마지막으로 고친 이가 사용자인 문단이고, 아직 올리지 않은 글도 듭니다. 에이전트가 쓴 문단은 바로 고치고 수정 검토 표에 오릅니다.
-- 작은 실수(오타 · 띄어쓰기 · 깨진 링크와 번호, 같은 노트의 다른 식이나 정의로 확인되는 부호 · 첨자 · 단위)는 사용자의 문단이어도 바로 고치고 [버전 기록](#/about/notes/note-history)에 이유를 남깁니다(12/26, 명세 136). 고친 뒤에도 사용자의 문단입니다. 작다고 한 고침이 한 문단을 넘으면 제안으로 남습니다.
+- 작은 실수(오타 · 띄어쓰기 · 깨진 링크와 번호, 같은 노트의 다른 식이나 정의로 확인되는 부호 · 첨자 · 단위)는 사용자의 문단이어도 바로 고치고 [버전 기록](#/about/notes/note-history)에 이유를 남깁니다(12/26, 명세 136). 고친 뒤에도 사용자의 문단입니다. 작다고 한 고침이 한 문단을 넘거나 바뀐 글자(지운 글자와 더한 글자의 합)가 30자를 넘으면 제안으로 남습니다.
 - 사용자가 확인한 노트와 잠긴 노트에서는 새 문단과 작은 실수까지 모두 제안으로 남습니다. 잠긴 노트의 제안은 잠금을 푼 뒤 승인합니다. 새 문단의 제안은 앞 문단과 함께 보입니다.
 - 제안은 노트 본문에서 고칠 문단의 하이라이트와 「제안 n」 태그로만 보입니다. 누르면 오른쪽 레일의 「수정 검토」 패널이 그 노트의 제안을 판단 카드로 차례대로 보이고, 누른 제안의 카드로 갑니다.
 - 레일의 수정 검토에는 지금 문서에서 정할 것의 수가 주황으로 붙습니다. 이 패널에는 그 문서의 제안과, 에이전트가 이미 고쳐 승인을 기다리는 곳이 함께 보입니다.
@@ -111,7 +111,7 @@ was: [project/suggestions]
 
 <!-- en -->
 - When an agent changes a note through the app (MCP or a change request), a paragraph the user wrote does not change at once. The change stays as a suggestion. A paragraph the user wrote is one whose last editor in git history is the user, and text not yet pushed counts too. A paragraph an agent wrote changes at once and goes to the edit review table.
-- A small mistake (a typo, spacing, a broken link or number, or a sign, index or unit that another equation or definition in the same note confirms) is fixed at once, also in a paragraph the user wrote, and the reason stays in the [version history](#/about/notes/note-history) (12/26, spec 136). The paragraph still counts as the user's. A "small" fix that goes beyond one paragraph stays as a suggestion.
+- A small mistake (a typo, spacing, a broken link or number, or a sign, index or unit that another equation or definition in the same note confirms) is fixed at once, also in a paragraph the user wrote, and the reason stays in the [version history](#/about/notes/note-history) (12/26, spec 136). The paragraph still counts as the user's. A "small" fix that goes beyond one paragraph, or changes more than 30 characters (removed plus added), stays as a suggestion.
 - In a note the user has reviewed or locked, every change stays as a suggestion, new paragraphs and small mistakes included. Unlock a locked note before approving. A suggestion for a new paragraph shows together with the paragraph before it.
 - A suggestion shows in the note body only as a highlight on the paragraph to change and a "Suggestion n" tag. Click it and the "Edit review" panel of the right rail shows the suggestions of that note as decision cards in order, and goes to the card the user clicked.
 - Edit review on the rail has an orange count of what to decide in the open document. The panel shows the suggestions of that document together with the places an agent already changed that wait for approval.

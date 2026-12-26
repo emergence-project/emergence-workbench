@@ -52,6 +52,8 @@
   /* 이름 칸을 낱말 하나 폭으로: 좁은 화면에서 값이 반 폭으로 꺾이지 않게 */
   .app-info .props { grid-template-columns: 64px minmax(0, 1fr); column-gap: var(--sp-3); }
   .set-row > div:first-child { flex: 1 1 160px; min-width: 0; }
+  /* 크기를 견주는 줄: 설명 길이에 따라 오른쪽과 아래로 갈리지 않게 늘 아래에 */
+  .set-row:has(> .set-size) > div:first-child { flex-basis: 100%; }
   /* 점이 붙은 줄(연결)의 오른쪽 값이 버튼 묶음이면 이름이 한 글자씩 세로로 끊겼다(질문에 답할 AI, 11/29). 그 줄은 값을 이름 아래로 */
   .setup-row:has(> .setup-act .segmented) { grid-template-columns: 12px minmax(0, 1fr); }
   .setup-row:has(> .setup-act .segmented) > .setup-act { grid-column: 2; }

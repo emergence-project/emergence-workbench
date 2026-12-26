@@ -11,6 +11,7 @@ const HOLDS: Record<string, string> = {
   update: t('버전 · 업데이트 · 시작하기', 'Version, updates and first steps'),
   backup: t('마지막 백업 · 지금 백업', 'Last backup and Back up now'),
   repos: t('프로젝트와 앱의 저장소', 'Repositories of projects and the app'),
+  storage: t('캐시 · 컴파일 결과 · 오래된 대화의 크기', 'Size of caches, compiled files and old conversations'),
   features: t('기능 켜고 끄기', 'Turn features on or off'),
   library: t('저장 위치 · 논문 PDF 폴더', 'Where files are kept, and the paper PDF folder'),
   screen: t('언어 · 테마(다크) · 글자 크기 · 밀도 · 색 · 버튼 모양', 'Language, theme (dark), font size, density, colors and button look'),

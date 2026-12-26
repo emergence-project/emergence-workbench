@@ -6,7 +6,8 @@ import { LinkText, MemoText } from './memo'
 import { ListArea } from './parts/ListArea'
 import { CardThread } from './parts/Card'
 import { FeedbackMockups } from './FeedbackViewer'
-import { feedbackConversation, latestReply, lockedBefore, talkStart, type ThreadStep } from './feedbackThread'
+import { feedbackConversation, latestReply, lockedBefore, type ThreadStep } from './feedbackThread'
+import { foldBy, isMergeNotice } from './talkFold'
 import type { ChatLine } from './FeedbackChat'
 import { plural, t } from './i18n'
 import { editChanges, type EditChange } from './feedbackSpec'
@@ -44,8 +45,8 @@ export const handlingName = (state: string | undefined): string => (state === '�
 
 /** 말풍선 밖 아래 「ㄴ 변경사항」 줄의 한 칸 (기록 카드와 같은 부품 .kcard-thread) */
 interface Change { name: string; text: ReactNode }
-/** 대화 한 줄기의 말풍선 하나: 주고받은 글(처리 기록 · 답) 또는 맡은 대화의 글 */
-interface Bubble { time: number; at?: string; me: boolean; ui: string; name: string; tag?: string; text?: ReactNode; extra?: ReactNode; changes: Change[]; step?: { s: ThreadStep; i: number } }
+/** 대화 한 줄기의 말풍선 하나: 주고받은 글(처리 기록 · 답) 또는 맡은 대화의 글. notice = 앱의 합침 알림(접을 때 글로 세지 않는다) */
+interface Bubble { notice?: boolean; time: number; at?: string; me: boolean; ui: string; name: string; tag?: string; text?: ReactNode; extra?: ReactNode; changes: Change[]; step?: { s: ThreadStep; i: number } }
 
 const timeOf = (at: string | undefined, last: number) => (at ? new Date(at).getTime() || last : last)
 
@@ -92,7 +93,7 @@ function bubblesOf(e: FeedbackItem, steps: ThreadStep[], lines: ChatLine[], user
     const time = new Date(l.at).getTime() || last
     if (l.kind === 'steps') {
       out.push({ time, at: l.at, me: false, ui: '', name: '', changes: [{ name: l.answer !== undefined ? t('기록', 'Recorded') : t(`도구 ${l.n}번`, `${l.n} tool use${l.n > 1 ? 's' : ''}`), text: l.answer ?? l.last }] })
-    } else out.push({ time, at: l.at, me: l.kind === 'me', ui: l.kind === 'me' ? '사용자 글' : '에이전트 글', name: l.kind === 'me' ? t('나', 'Me') : 'Claude', text: l.kind === 'error' ? <span className="error-text">{l.text}</span> : <MemoText text={l.text} />, changes: [] })
+    } else out.push({ time, at: l.at, me: l.kind === 'me', ui: l.kind === 'me' ? '사용자 글' : '에이전트 글', name: l.kind === 'me' ? t('나', 'Me') : 'Claude', text: l.kind === 'error' ? <span className="error-text">{l.text}</span> : <MemoText text={l.text} />, changes: [], notice: l.kind !== 'me' && isMergeNotice(l.text) })
   }
   out.sort((a, b) => a.time - b.time)
   // 도구 단계만인 줄은 앞 말풍선의 「변경사항」으로 붙인다 (앞이 없으면 혼자 남는다)
@@ -132,7 +133,7 @@ function Changes({ list }: { list: Change[] }) {
 
 /**
  * 대화 (12/2 시안 3절): 보고서 아래 한 줄기. 내 글은 오른쪽 말풍선(.ac-me), 에이전트 · 관리자 글은 왼쪽 테두리 말풍선, 위에 작은 「이름 · 시각」.
- * 마지막 두 글만 보이고 위는 「이전 n개 ›」로 펼치고 접는다(talkStart). 내 글은 관리자가 답하기 전까지 연필로 고치고, 마지막 답은 되돌린다
+ * 마지막 두 글만 보이고 위는 「이전 n개 ›」로 펼치고 접는다(foldBy). 내 글은 관리자가 답하기 전까지 연필로 고치고, 마지막 답은 되돌린다
  */
 export function FeedbackTalk({ e, chatLines: lines = [], chatWaiting }: { e: FeedbackItem; chatLines?: ChatLine[]; chatWaiting?: boolean }) {
   const user = useContext(Account)
@@ -143,8 +144,8 @@ export function FeedbackTalk({ e, chatLines: lines = [], chatWaiting }: { e: Fee
   if (!bubbles.length && !waiting) return null
   const locked = lockedBefore(steps)
   const lastMine = steps.map((s) => s.who === '나').lastIndexOf(true)
-  const older = talkStart(bubbles.length)
-  const hidden = all ? 0 : older
+  const { start, older } = foldBy(bubbles, (b) => !b.notice)
+  const hidden = all ? 0 : start
   return (
     <ol className="fbt-list" data-ui="주고받은 기록">
       {older > 0 && <OlderToggle n={older} open={all} onToggle={() => setAll((v) => !v)} />}
