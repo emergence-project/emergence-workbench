@@ -11,6 +11,7 @@ import { sha256 } from './appDocsApproval.js'
 import { appDocsChecker } from './appDocsCheck.js'
 import { appDocsWriter, type AppDocsWriter, type DocChat, type DocChats } from './appDocsWrite.js'
 import { appWorktrees, THIS_APP } from './appWorktree.js'
+import type { OneComputer } from './oneComputer.js'
 
 export const DAY = '2026-12-25', SPEC = '.agents/specs/5-main.md', GOAL = '.agents/goals/2026-12-24-vision.md', RULES = '.agents/rules/development.md', TODO = TODO_FILE
 const g = (dir: string, ...a: string[]) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
@@ -98,7 +99,7 @@ export function fixture(files: Record<string, string> = {}) {
     const isBranch = (p: FakePr) => { try { head(p); return true } catch { return false } }
     for (const p of st.prs) if (p.state === 'open' && !isBranch(p)) p.state = 'closed'
     if (args[0] === 'api') { const p = st.prs.find((x) => x.number === Number(/pulls\/(\d+)\//.exec(args.join(' '))?.[1]))!; return changed(p).map((f) => JSON.stringify([f, null])).join('\n') }
-    if (args[1] === 'list') { const p = st.prs.filter((x) => (!args.includes('--head') || x.branch === after('--head')) && x.state === after('--state')); return JSON.stringify(p.map((x) => ({ number: x.number, url: `https://example.com/pull/${x.number}`, isCrossRepository: false, mergeCommit: x.sha ? { oid: x.sha } : null, title: x.title, body: x.body, headRefName: x.branch, isDraft: false, updatedAt: DAY, files: [] }))) }
+    if (args[1] === 'list') { const p = st.prs.filter((x) => (!args.includes('--head') || x.branch === after('--head')) && x.state === after('--state')); return JSON.stringify(p.map((x) => ({ number: x.number, url: `https://example.com/pull/${x.number}`, isCrossRepository: false, mergeCommit: x.sha ? { oid: x.sha } : null, title: x.title, body: x.body, headRefName: x.branch, isDraft: false, updatedAt: DAY, files: x.state === 'open' ? changed(x).map((p) => ({ path: p })) : [] }))) }
     if (args[1] === 'create') { st.prs.push({ number: 100 + st.prs.length, branch: after('--head'), title: after('--title'), body: after('--body'), state: 'open' }); return '' }
     const p = st.prs.find((x) => x.number === Number(args[2]))!
     if (args[1] === 'checks') return JSON.stringify([{ name: 'check', state: st.checks }])
@@ -128,19 +129,26 @@ export function fixture(files: Record<string, string> = {}) {
     if (o.id && !rows.has(o.id)) rows.set(o.id, { id: o.id, state: 'idle', items: [] })
     return { spec: o.spec ?? SPEC, by: 'line', pr: o.pr, url: '', title: '', branch: 'x', draft: true, empty: false, updated: DAY, stalled: false, holder: o.id ? { kind: 'chat', id: o.id, title: '', state: 'idle', live: false } : { kind: 'outside' } }
   }
-  /** 이 서버가 다시 켜진 것처럼 새로 만든다 */
-  const start = () => {
+  /** 같은 GitHub를 쓰는 다른 컴퓨터: 설정 폴더와 앱 저장소의 사본이 따로다. 대화는 한 곳에 센다 */
+  const computer = (name: string) => {
+    const root = path.join(tmp, `${name}-app`), config = path.join(tmp, `${name}-config`), base = path.join(config, 'agent-worktrees')
+    g(tmp, 'clone', '-q', origin, root); g(root, 'config', 'user.name', 't'); g(root, 'config', 'user.email', 't@t')
+    return { root, config, base, work: appWorktrees(root, base, undefined, { ...THIS_APP, checks: [] }, gh) }
+  }
+  /** 이 서버가 다시 켜진 것처럼 새로 만든다. at = 다른 컴퓨터, claims = 저절로 여는 일을 한 컴퓨터만 (oneComputer.ts) */
+  const start = (at: { root: string; config: string; base: string; work: typeof work } = { root, config, base, work }, claims?: OneComputer) => {
+    const { root, config, base, work } = at
     let writer: AppDocsWriter | undefined, checker: ReturnType<typeof appDocsChecker> | undefined
     const pending: PendingDocs = { text: (p, x, from) => writer?.pending.text(p, x, from) ?? x, saved: (p, from) => writer?.pending.saved(p, from) ?? null, marks: (p) => writer?.pending.marks(p) ?? { pressed: {}, opened: null }, writes: () => writer?.pending.writes() ?? [], checks: () => checker?.rows() ?? [] }
     const docs = appDocsReader({ root, admin: true, chats: base, pending, now: () => 0, running: () => { try { return st.running ?? protectedPaths(onMain(RULES)) } catch { return null } } })
     const now = () => new Date(Date.parse(`${DAY}T12:00:00`) + st.later)
     writer = appDocsWriter({ docs, work, configDir: config, chats: () => chats, now, online: async () => !st.down, refresh: async () => { if (st.down || st.stale) throw new Error('offline'); g(root, 'fetch', '-q', 'origin') }, stopPr: async (n) => { stopped.push(n) } })
-    checker = appDocsChecker({ docs, writer, configDir: config, chats: () => chats, accounts: () => undefined, now })
+    checker = appDocsChecker({ docs, writer, configDir: config, chats: () => chats, accounts: () => undefined, now, ...(claims && { claims }) })
     return { docs, writer, checker }
   }
   const stopped: number[] = []
   const text = async (docs: { file(p: string): Promise<{ text: string | null } | null> }, p: string) => (await docs.file(p))!.text!
   const hash = async (docs: { file(p: string): Promise<{ text: string | null } | null> }, p: string) => sha256(await text(docs, p))
-  return { tmp, root, origin, base, config, st, work, claims, claim, sent, made, rows, say, answer, start, stopped, mainChanged, recorded, onMain, text, hash, g, put, clean: () => fs.rmSync(tmp, { recursive: true, force: true }) }
+  return { tmp, root, origin, base, config, st, work, claims, claim, sent, made, rows, say, answer, start, computer, stopped, mainChanged, recorded, onMain, text, hash, g, put, clean: () => fs.rmSync(tmp, { recursive: true, force: true }) }
 }
 export type Fixture = ReturnType<typeof fixture>

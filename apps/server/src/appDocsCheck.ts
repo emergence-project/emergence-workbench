@@ -7,7 +7,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { applyPatches, compareDoc, comparedSum, docHunks, docWay, hasChange, oneLineWords, privateIn, readPatches, sameCompared, specApproval, specCompare, withBody, type SpecDoc } from '@rw/core'
+import { applyPatches, compareDoc, comparedSum, DOC_PR, docHunks, docWay, hasChange, oneLineWords, privateIn, readPatches, sameCompared, specApproval, specCompare, withBody, type SpecDoc } from '@rw/core'
 import { APP_RID } from '@rw/core/contract/agentChats'
 import { AppDocCheck, type AppDocCheckBody, type AppDocs } from '@rw/core/contract/appDocs'
 import { z } from 'zod'
@@ -15,9 +15,12 @@ import { LIVE } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow } from './appDocs.js'
 import { sha256 } from './appDocsApproval.js'
 import { askedOf, doneKey, donePrompt, nextDone, readDone } from './appDocsDone.js'
-import { byApp, COMPARED_TITLE, messageOf, quoted, REVIEWED_TITLE, type Job } from './appDocsJob.js'
+import { byApp, COMPARED_TITLE, mainText, messageOf, quoted, REVIEWED_TITLE, textAt, type Job } from './appDocsJob.js'
 import type { AppDocsWriter, DocChat, DocChats, WriteDeps } from './appDocsWrite.js'
+import type { AppWork } from './appWorktree.js'
+import { git, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
+import type { OneComputer } from './oneComputer.js'
 import { WorkbenchError } from './workbench.js'
 
 const Picked = z.object({ id: z.string(), sum: z.string() })
@@ -71,6 +74,27 @@ export function compareStep(text: string, commit: string, result: string, day: s
     tell: t('글에 같은 견줌 줄이 이미 있으면 넣지 말고, 다른 견줌 줄이 있으면 이 줄로 바꿔 주세요.', 'If the doc already has the same 견줌 line, do not add it again. If it has a different 견줌 line, replace that line with this one.'),
   } }
 }
+/**
+ * 앱이 견주거나 확인한 결과를 올리기 직전에 GitHub를 다시 본다: 다른 컴퓨터가 같은 글로 한 같은 일을 이미 올렸으면 true.
+ * 옛 글에서 갈라진 PR은 같은 일이 아니다: 그 뒤에 바뀐 글의 새 결과를 막지 않는다.
+ * main에 합친 확인은 여기서 보지 않는다: 그 조건의 줄이 달라져 onto가 얹지 못한다 (「어긋남」을 다른 「맞음」이 덮지 못한다)
+ */
+export async function alreadyUp(work: AppWork, dir: string, j: Job): Promise<boolean> {
+  if (!byApp(j)) return false
+  // 작업 폴더를 만드는 사이 합쳐졌을 수 있다
+  await git(dir, ['fetch', 'origin', 'main'])
+  const was = j.files[j.path]!.before, main = await mainText(dir, j.path), compared = j.did.includes('compare'), done = (text: string) => specCompare(text)?.sum === comparedSum(text)
+  const yes = (where: string) => { console.warn(`앱 문서: 같은 결과가 이미 있어 올리지 않았습니다 (${where}): ${j.path}`); return byApp(j) }
+  // 처음 본 글에 이미 있던 견줌은 사용자가 다시 시킨 것이다
+  if (compared && main !== null && done(main) && !done(was) && sameCompared(main, was)) return yes('main')
+  for (const p of await work.openPrs?.() ?? []) {
+    if (p.branch === j.branch || !p.files.includes(j.path) || !p.title.startsWith(DOC_PR) || !p.title.trimEnd().endsWith(compared ? COMPARED_TITLE : REVIEWED_TITLE)) continue
+    await git(dir, ['fetch', 'origin', `refs/heads/${p.branch}`])
+    const base = await git(dir, ['merge-base', 'refs/remotes/origin/main', 'FETCH_HEAD'], { timeout: GIT_TIMEOUT.read }), text = await textAt(dir, base, j.path)
+    if (text !== null && (text === was || text === main)) return yes(`#${p.number}`)
+  }
+  return false
+}
 /** 이 일의 고침이 대화의 글이나 main에 이미 있다 */
 export async function isIn(j: Job, docs: Pick<AppDocsReader, 'now'>): Promise<boolean> {
   for (const from of new Set([j.from ?? undefined, undefined])) {
@@ -115,7 +139,14 @@ export interface CheckDeps {
   accounts: () => { paid(): { why: string; asking?: true } | undefined; rest(chat: string): 'wait' | { why: string } | undefined } | undefined
   changed?: () => void
   now?: () => Date
+  /** 저절로 여는 확인과 견줌을 한 컴퓨터만 (oneComputer.ts). 없으면 이 컴퓨터만 쓰는 것으로 본다 */
+  claims?: OneComputer
 }
+
+/** 맡음의 키: 글마다 하나. 글의 내용은 넣지 않는다: main을 받은 때가 달라 두 컴퓨터가 본 내용이 다를 수 있다 */
+const claimKey = (kind: 'done' | 'compare', p: string) => `앱 문서 ${kind === 'done' ? '완료 확인' : '승인 전 견줌'} ${p}`
+/** 그 일의 맡음. 대화의 초안은 그 대화가 있는 컴퓨터만 보므로 맡지 않는다 */
+const claimOf = (r: Pick<Row, 'kind' | 'path' | 'from'>): string | null => (r.kind === 'done' || (r.kind === 'compare' && r.from === null) ? claimKey(r.kind, r.path) : null)
 
 export function appDocsChecker(d: CheckDeps) {
   const file = path.join(d.configDir, 'app-docs-checks.json'), now = d.now ?? (() => new Date())
@@ -147,6 +178,19 @@ export function appDocsChecker(d: CheckDeps) {
     const no = d.accounts()?.paid(), at = now().getTime()
     if (!no?.asking) { delete since.at; return no }
     return at - (since.at ??= at) < PAUSE ? 'wait' as const : no
+  }
+  /** 저절로 열기 전에 맡는다. null = 이 컴퓨터가 연다, 때 = 열지 않고 그때 다시 본다 */
+  const notMine = async (key: string | null): Promise<{ other: boolean; at: number } | null> => {
+    const who = key && d.claims ? await d.claims.take(key) : 'mine', at = now().getTime()
+    return who === 'mine' ? null : { other: who === 'other', at: who === 'wait' ? at : at + (who === 'other' ? OTHERS : PAUSE) }
+  }
+  /** 이 컴퓨터가 해내지 못한 일의 맡음: 다음 차례에 풀어 다른 컴퓨터가 이어받게 한다 */
+  const freed = new Set<string>()
+  const letOthers = (r: Pick<Row, 'kind' | 'path' | 'from'>) => { const key = claimOf(r); if (key) freed.add(key) }
+  async function keepClaims(): Promise<void> {
+    if (!d.claims) return
+    for (const key of freed) { freed.delete(key); await d.claims.release(key) }
+    for (const r of store.rows) { const key = r.state === 'running' ? claimOf(r) : null; if (key) await d.claims.keep(key) }
   }
   const refused = (why: string) => t(`돈이 들 수 있어 확인하는 대화를 열지 않음: ${why}`, `The check was not opened, because it could cost money: ${why}`).slice(0, 1000)
   const need = async (p: string): Promise<DocNow> => {
@@ -190,6 +234,9 @@ export function appDocsChecker(d: CheckDeps) {
     return wire(next)
   }
 
+  /** 다른 컴퓨터의 앱이 그 글의 결과를 적는 PR을 열어 두었나 */
+  const othersPr = async (p: string, title: string) => (await d.docs.prsOn(p)).some((x) => x.title.endsWith(title))
+
   // ---------- 완료의 확인 ----------
   const doneRows = () => store.rows.filter((r) => r.kind === 'done')
   const lookAgain = (r: Row) => r.state === 'failed' && r.unread && r.tries > 0
@@ -212,7 +259,7 @@ export function appDocsChecker(d: CheckDeps) {
   const doneRefuse = (p: string, spec: SpecDoc, why: string, asking: boolean) => {
     const asked = askedOf(spec), key = doneKey(spec, asked), again = doneRows().some((x) => x.path === p && x.key === key && lookAgain(x))
     const r = rowOf({ kind: 'done', path: p, state: 'failed', asked, key, unread: asking && !again, error: refused(why) })
-    store.rows.push(r); onlyDone(r)
+    store.rows.push(r); onlyDone(r); letOthers(r)
   }
   /** 확인한 결과를 글에 적는다. 그사이 조건이나 근거가 바뀌었으면 적지 않는다: 새 글로 다시 확인한다 */
   async function recordDone(r: Row): Promise<void> {
@@ -241,15 +288,22 @@ export function appDocsChecker(d: CheckDeps) {
   /** 근거가 다 붙은 명세 하나의 확인을 연다. 돈이 들 수 있는 계정이면 열지 않고 이유를 남긴다. 모르면 PAUSE까지 새로 읽고, 그래도 모르면 돈이 드는 쪽으로 본다 */
   async function doneNext(list: AppDocs): Promise<number> {
     const { open, wait, lost } = nextDone(list, doneRows().filter((r) => !lookAgain(r))), later = now().getTime() + OTHERS
-    for (const r of doneRows().filter((x) => lost.includes(x.id))) fail(r, t('확인한 결과가 글에 남지 않았습니다', 'The result of the check did not stay in the doc'))
     let wake = wait ? later : Infinity
+    for (const r of doneRows().filter((x) => lost.includes(x.id))) {
+      // 다른 컴퓨터가 같은 확인을 먼저 올려 이 컴퓨터는 올리지 않았다: 그 PR이 합쳐지거나 닫힐 때까지 기다린다
+      if (await othersPr(r.path, REVIEWED_TITLE)) wake = later
+      else fail(r, t('확인한 결과가 글에 남지 않았습니다', 'The result of the check did not stay in the doc'))
+    }
     if (doneRows().filter((r) => r.state === 'running').length >= AUTO_AT_ONCE) return wake
     for (const x of open) {
       // 다른 컴퓨터의 앱이 확인한 결과를 이미 올렸다
-      if ((await d.docs.prsOn(x.path)).some((p) => p.title.endsWith(REVIEWED_TITLE))) { wake = later; continue }
+      if (await othersPr(x.path, REVIEWED_TITLE)) { wake = later; continue }
       const no = paidNow(reading)
       if (no === 'wait') return now().getTime()
       if (no) { doneRefuse(x.path, x.spec, no.why, !!no.asking); continue }
+      const held = await notMine(claimKey('done', x.path))
+      if (held?.other) { wake = Math.min(wake, held.at); continue }
+      if (held) return held.at
       doneAsk(x.path, x.spec, list.commit ?? '', false)
       break
     }
@@ -280,7 +334,7 @@ export function appDocsChecker(d: CheckDeps) {
     // 나눠 말했을 수 있다: 마지막 사용자 말 뒤의 글을 모두 잇는다
     return texts.length ? texts.join('\n') : chat.state === 'idle' ? undefined : null
   }
-  const fail = (r: Row, why: string) => { r.state = 'failed'; r.error = why.slice(0, 1000); if (r.kind === 'compare' || r.kind === 'done') r.at = now().toISOString(); save() }
+  const fail = (r: Row, why: string) => { r.state = 'failed'; r.error = why.slice(0, 1000); if (r.kind === 'compare' || r.kind === 'done') r.at = now().toISOString(); save(); if (r.kind === 'done' || r.tries >= RETRIES) letOthers(r) }
 
   async function read(r: Row): Promise<void> {
     // 한도에 걸려 끊긴 확인은 실패가 아니다: 풀리면 앱이 이어 가고(agentNextChats.ts, 되풀이 한도도 거기 있다), 이은 뒤의 답을 읽는다
@@ -329,7 +383,7 @@ export function appDocsChecker(d: CheckDeps) {
   /** 돈이 들 수 있어 저절로 열지 않은 견줌: 대화 없이 이유만 남긴다. 실패한 견줌처럼 쉬었다 RETRIES까지만 다시 보고, 사용자가 누르면 연다 */
   const compareRefuse = (o: Pick<Row, 'path' | 'from' | 'commit' | 'text' | 'tries'>, why: string, had?: Row) => {
     store.rows = [...store.rows.filter((x) => x !== had), rowOf({ kind: 'compare', path: o.path, from: o.from, commit: o.commit, text: o.text, tries: o.tries, state: 'failed', error: refused(why) })]
-    save()
+    save(); letOthers({ kind: 'compare', path: o.path, from: o.from })
   }
   /** 승인을 청한 명세 가운데 견주지 않았거나 견준 뒤 바뀐 것. 같은 글을 두 번 견주지 않는다. 바뀐 것이 없어도 다시 볼 때를 준다 (없으면 Infinity) */
   async function compareNext(list: AppDocs): Promise<number> {
@@ -350,18 +404,26 @@ export function appDocsChecker(d: CheckDeps) {
         if ((had.state !== 'failed' && !lost) || had.tries >= RETRIES) continue
         const at = Date.parse(had.at) + PAUSE
         if (now().getTime() < at) { wake = Math.min(wake, at); continue }
+        // 다른 컴퓨터가 같은 견줌을 먼저 올려 이 컴퓨터는 올리지 않았다
+        if (lost && !x.from && await othersPr(x.path, COMPARED_TITLE)) { wake = Math.min(wake, now().getTime() + OTHERS); continue }
         // 답을 이미 받아 적기만 하는 것은 대화를 열지 않는다
         const no = had.impact === null ? paidNow(readingCompare) : undefined
         if (no === 'wait') return now().getTime()
         if (no) { compareRefuse({ ...had, tries: had.tries + 1 }, no.why, had); wake = Math.min(wake, now().getTime() + PAUSE); continue }
+        const held = had.impact === null ? await notMine(claimOf(had)) : null
+        if (held?.other) { wake = Math.min(wake, held.at); continue }
+        if (held) return held.at
         await again(had, had.tries + 1)
         return wake
       }
       // 다른 컴퓨터의 앱이 견준 결과를 이미 올렸다
-      if ((await d.docs.prsOn(x.path)).some((p) => p.title.endsWith(COMPARED_TITLE))) { wake = Math.min(wake, now().getTime() + OTHERS); continue }
+      if (await othersPr(x.path, COMPARED_TITLE)) { wake = Math.min(wake, now().getTime() + OTHERS); continue }
       const o = { path: x.path, from: x.from ?? null, commit: cur.commit, text: cur.text, tries: 0 }, no = paidNow(readingCompare)
       if (no === 'wait') return now().getTime()
       if (no) { compareRefuse(o, no.why); wake = Math.min(wake, now().getTime() + PAUSE); continue }
+      const held = await notMine(x.from ? null : claimKey('compare', x.path))
+      if (held?.other) { wake = Math.min(wake, held.at); continue }
+      if (held) return held.at
       compareAsk(o)
       return wake
     }
@@ -385,7 +447,7 @@ export function appDocsChecker(d: CheckDeps) {
   const collect = () => (running ??= (async () => { for (const r of store.rows.filter((x) => x.state === 'running')) await read(r).catch((e: unknown) => console.warn(`앱 문서: 에이전트의 답을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`)) })().finally(() => { running = undefined }))
   return {
     start, collect,
-    tick: async () => { await collect(); readAgain(); await openIfChanged() },
+    tick: async () => { await collect(); readAgain(); await keepClaims(); await openIfChanged() },
     rows: () => store.rows.map(wire),
     /** 사용자가 결과를 승인했다 */
     async approve(id: string) {
