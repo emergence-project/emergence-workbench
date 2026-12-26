@@ -9,15 +9,16 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { addTodo, approvalWords, approveDoc, approveIdea, cancelDoc, changedAfterApproval, compareDoc, comparedSum, doneTodo, hasChange,
-  mergeDoc, newPrivate, oneLineWords, PROTECTED_LIST_FILE, readTodo, reviewSpec, sameCompared, sameSpec, TODO_FILE, withBody, type Reviewed, type Tried,
+import { addTodo, approvalWords, approveDoc, approveIdea, cancelDoc, changedAfterApproval, doneTodo, hasChange,
+  mergeDoc, newPrivate, PROTECTED_LIST_FILE, readTodo, reviewSpec, sameCompared, sameSpec, TODO_FILE, withBody, type Reviewed, type Tried,
 } from '@rw/core'
 import { APP_RID } from '@rw/core/contract/agentChats'
 import type { AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { z } from 'zod'
-import { alreadyMerged, answerStep, approvedFile, approvedText, approveTell, bodyOf, byApp, byComment, cancelText, canUndo, chatOnBranch, closePr, commentNote, commentTold, commentWait, postComment, digest, directStep, dropText, editable, front, handText, hasDir, holderIn, isDue, Job, judgedBy, judgedOn, keepIn, keepOf, lockAgain, lockFiles, lockHead, lockJob, LOOK_GAP, mainText, messageOf, mineOf, missing, newJob, notFitting, notPublic, notPutYet, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, readStore, sameHead, SETTINGS_FILE, sinceOf, specOf, stale, STOP, stoppedWhy, strayFiles, taken, tellSpoken, tellText, titleOf, todosIn, wasPushed, wireOf, words, writeOut, type Did, type DocChat, type DocChats, type Note } from './appDocsJob.js'
+import { alreadyMerged, answerStep, approvedFile, approvedText, approveTell, bodyOf, byApp, byComment, cancelText, canUndo, chatOnBranch, closePr, commentNote, commentTold, commentWait, postComment, digest, directStep, dropText, editable, front, handText, hasDir, holderIn, isDue, Job, judgedBy, judgedOn, keepIn, keepOf, lockAgain, lockFiles, lockHead, lockJob, LOOK_GAP, mainText, messageOf, mineOf, missing, newJob, notFitting, notPublic, notPutYet, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, readStore, sameHead, SETTINGS_FILE, sinceOf, specOf, stale, STOP, stoppedWhy, strayFiles, taken, tellSpoken, tellText, titleOf, todosIn, wasPushed, wireOf, words, writeOut, type Did, type DocChats, type Note } from './appDocsJob.js'
 import { isMark, marksOn, markStep, reviewStep } from './appDocsMarks.js'
-import { chatId, LIVE } from './agentChatsStored.js'
+import { compareStep, isIn, told } from './appDocsCheck.js'
+import { chatId } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow, PendingDocs } from './appDocs.js'
 import { sectionsSum, sha256 } from './appDocsApproval.js'
 import { appBranch, type AppWork } from './appWorktree.js'
@@ -80,6 +81,14 @@ export function appDocsWriter(d: WriteDeps) {
     for (let note = ready(j); note && chats; note = ready(j)) {
       // 앱 밖 에이전트의 PR에 남기는 답: 연결이 없으면 둔다. 댓글의 표시로 두 번 달지 않으므로 단 뒤에 지운다
       if (note.pr) { if (!await postComment(j, note, d.commentPr, online, now(), save)) return; continue }
+      // 보내지 못한 사이 그 견줌 줄이 대화의 글이나 main에 들어갔으면 보내지 않는다
+      const only = () => j.state === 'told' && j.did.every((x) => x === 'compare')
+      if (only() && await isIn(j, d.docs)) {
+        // 읽는 사이 사용자가 이 일에 더했으면 지우지 않고 다시 본다
+        if (!only()) continue
+        store.jobs = store.jobs.filter((x) => x !== j)
+        return save()
+      }
       const key = j.path === TODO_FILE ? null : j.path
       // 전하기로 한 대화가 정해져 있으면 그 대화에만 보낸다: 그사이 맡은 이가 바뀌어도 말이 사라지지 않는다
       const to = j.state === 'told' ? j.chat : j.from?.startsWith('chat:') ? j.from.slice(5) : null
@@ -188,6 +197,8 @@ export function appDocsWriter(d: WriteDeps) {
       const raw = overlay(store.jobs, p, p === cur.path ? cur.raw : (await need(p)).raw, j.from, j), has = raw === f.after || hasChange(f.before, f.after, raw)
       put &&= has
       if (has || raw === f.before || ((j.state !== 'told' || byComment(j)) && onto(j, f, raw) !== null)) { under.set(p, raw); continue }
+      // 앱이 전한 견줌 줄은 글이 바뀌면 쓸모가 없다: 새로 한 일을 막지 않게 치운다
+      if (j.state === 'told' && byApp(j)) { store.jobs = store.jobs.filter((x) => x !== j); return undefined }
       if (j.state === 'told') { if (!byComment(j)) throw notPutYet(); delete j.files[p]; continue }
       if (byApp(j)) { j.state = 'changed'; j.since = now().toISOString(); j.looked = ''; j.stopped = false; return undefined } // 앱이 적던 견줌과 확인한 결과는 pump가 치운다
       j.state = 'changed'; j.notes = []; j.error = t('앞에 저장한 것이 그새 바뀐 main의 글과 같은 줄을 고쳐 합칠 수 없습니다', 'The earlier change edits the same lines as the changed doc on main, so it cannot be merged')
@@ -367,23 +378,6 @@ export function appDocsWriter(d: WriteDeps) {
     return finish(j)
   }
 
-  /** 대화에 전한 말: 그 대화가 글에 넣었으면 끝난 일이고, 넣지 않은 채 끝났거나 대화가 없어졌으면 사용자에게 돌려준다. 말없이 버리지 않는다 */
-  async function told(j: Job): Promise<void> {
-    const read = () => Promise.all(Object.entries(j.files).map(async ([p, f]) => {
-      const raw = (await d.docs.now(p, j.from ?? undefined) ?? (j.from ? await d.docs.now(p) : null))?.raw ?? null
-      return { put: raw !== null && hasChange(f.before, f.after, raw), moved: raw !== f.before }
-    }))
-    if (byComment(j)) return commentTold(j, store, d.docs, save)
-    let seen = await read(), chat: DocChat | null = null
-    try { chat = d.chats?.()?.get(j.chat ?? '') ?? null } catch { /* 지운 대화 */ }
-    // 합친 대화의 글은 main을 받아야 보인다. 받지 못하면 다음에 본다
-    if ((!chat || chat.merged) && !seen.every((x) => x.put)) { try { await d.refresh?.() } catch { return } seen = await read() }
-    if (seen.every((x) => x.put)) { store.jobs = store.jobs.filter((x) => x !== j); return save() }
-    const over = !chat || !!chat.merged || (!j.notes.length && !LIVE.has(chat.state) && seen.some((x) => x.moved) && (j.from !== null || !(await d.docs.prsOn(j.path)).length))
-    if (!over) return
-    j.state = 'changed'; j.notes = []; j.error = t('전한 대화가 이 글에 넣지 않았습니다', 'The conversation did not put it in this doc')
-    save()
-  }
   /** PR을 본다. 오래 걸리면 사이를 벌리고, 이레가 지나면 그만 보고 알린다 */
   async function look(j: Job): Promise<void> {
     if (!isDue(j, now().getTime())) return
@@ -417,11 +411,12 @@ export function appDocsWriter(d: WriteDeps) {
       return letGo(j)
     }
     if (j.notes.length) await deliver(j).catch((e: unknown) => { console.warn(`앱 문서: 대화에 전하지 못했습니다: ${messageOf(e)}`) })
+    if (!store.jobs.includes(j)) return
     if (j.state === 'merged') return j.landed || !up ? undefined : land(j)
     if (j.state === 'told') {
       if (!isDue(j, now().getTime())) return
       j.looked = now().toISOString()
-      return told(j)
+      return byComment(j) ? commentTold(j, store, d.docs, save) : told(j, store, d, save)
     }
     if (!up) { if (j.state === 'opening') { j.state = 'queued'; save() } return }
     // 고쳤다가 앞의 글로 되돌려 보낼 것이 없다
@@ -540,7 +535,8 @@ export function appDocsWriter(d: WriteDeps) {
     compared: (p: string, from: string | undefined, commit: string, seen: string, result: string) => queue(async () => {
       const cur = await need(p, from)
       if (!sameCompared(seen, cur.text)) throw missing()
-      return put(cur, compareDoc(cur.text, `견줌: ${today()} · ${commit} · 글 \`${comparedSum(seen)}\` · ${oneLineWords(result).slice(0, 300)}`), { did: 'compare', line: `${today()} 견준 결과: ${quoted(result).slice(0, 300)}`, permit: `${today()} 승인하기 전에 견준 결과만 앱이 적음` })
+      const next = compareStep(cur.text, commit, result, today())
+      return next ? put(cur, next.text, next.step) : { write: null, changed: null }
     }),
     /** 확인 대화의 결과를 적는다 (appDocsDone.ts). same = 확인할 때 본 글과 지금 글이 같은가 */
     reviewed: (p: string, same: (cur: DocNow) => boolean, results: readonly Reviewed[], tries: readonly Tried[]) => queue(async () => {
