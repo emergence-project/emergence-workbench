@@ -440,6 +440,11 @@ export class AgentChats extends AgentChatsResume {
     this.closing = true
     this.saveUnsaved() // 저장하지 못한 대화는 닫기 전에 한 번 더
     this.queue.length = 0
-    for (const a of this.aborts.values()) a.abort(CLOSING)
+    // 에이전트가 닫히기 전에 서버가 먼저 꺼질 수 있다: 스스로 닫는다는 것을 기다리지 않고 파일에 적는다. 안 적으면 다시 켤 때 이어 간 횟수에 센다 (12/27)
+    for (const [id, a] of this.aborts) {
+      const c = this.chats.get(id)
+      if (c && LIVE.has(c.state) && !this.sessions.get(id)?.stopping) { c.atClose = c.state === 'waiting' ? 'waiting' : 'running'; this.write(c) }
+      a.abort(CLOSING)
+    }
   }
 }

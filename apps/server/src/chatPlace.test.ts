@@ -100,6 +100,12 @@ describe('대화를 서버에서', () => {
     expect(calls).toHaveLength(n)
     await app.inject({ method: 'POST', url: '/api/agent-central/feedback/add', payload: { chat: 's1', kind: '수정', target: '피드백', text: '카드' } })
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-central/feedback/add')
+    // 지침 제안 카드(guide_propose)도 같다 (12/27)
+    const before126 = calls.length, guide = { file: 'AGENTS.md', edits: [{ old: '', new: '- 규칙' }], why: '까닭' }
+    await app.inject({ method: 'POST', url: '/api/agent-central/guide/add', payload: { chat: 'here1', ...guide } })
+    expect(calls).toHaveLength(before126)
+    await app.inject({ method: 'POST', url: '/api/agent-central/guide/add', payload: { chat: 's1', ...guide } })
+    expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-central/guide/add')
     // 피드백 카드의 답 (12/1): 화면의 누름은 넘기고, MCP 입구의 표시가 붙은 요청은 넘기지 않고 거절한다 (넘기면 표시가 떨어져 서버가 화면의 요청으로 본다)
     const m = calls.length
     // 명세 맡기기도 같다 (명세 133 PR 4)

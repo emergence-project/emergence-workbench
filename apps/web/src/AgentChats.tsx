@@ -80,10 +80,12 @@ export { AGENT_OPEN, sendToAgent } from './ChatChips'
 export { CENTRAL_PAGE } from './CentralChat'
 
 /** 대화 하나: 머리, 주고받은 줄, 입력란 위의 할 일 · 다음에 보냄, 입력란 (auto = 지금 보는 노트) */
-export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges, tools, onBack, onDeleted, onSaved, fillIn, onSent, at }: {
+export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges, tools, onBack, onDeleted, onSaved, fillIn, onSent, at, shown }: {
   id: string
   auto?: Attach
   head?: boolean
+  /** 화면에 보이는가 (없으면 보인다): 뒤에 있는 탭의 대화는 false */
+  shown?: boolean
   /** 피드백 화면(자동 처리를 켠 항목, 12/25): 마지막 두 글과 내 마지막 말부터의 답만 보이고 나머지는 「이전 n개 ›」로 접는다(chatFold). 답할 카드 · 입력란은 접지 않는다 */
   fold?: boolean
   /** 그림 + 대화(PictureChat): 바깥에서 붙일 것(모은 댓글) · 보낸 뒤 · 처음 맞출 줄(data-pic 값) */
@@ -115,7 +117,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   const saving = useRef({ chain: Promise.resolve(), n: 0 })
   // 대화는 마지막 400줄만 두어 줄 수가 그대로일 수 있다: 바뀐 시각으로 본다
   const changed = chat?.updated
-  useMarkSeen(id, changed)
+  useMarkSeen(id, changed, shown)
   const [unfolded, setUnfolded] = useState(false)
   const { items, past, togglePast, pastError } = usePastItems(id, chat)
   useEffect(() => { setOver({}); setUnfolded(false) }, [id])
@@ -523,6 +525,6 @@ export function PanelChat({ id, auto, onBack, onDeleted, onSaved, tools, recordT
 }
 
 /** 노트 옆 패널의 대화 탭: 머리 · 대화 · 입력란 (지금 보는 노트가 저절로 붙는다) */
-export function ChatTab({ id, auto, onSaved }: { id: string; auto?: Attach; onSaved(m: string): void }) {
-  return <div className="ac-tab"><ChatView id={id} auto={auto} onDeleted={() => onSaved(t('대화를 지웠습니다. 탭을 닫으세요', 'Conversation deleted. Close the tab'))} onSaved={onSaved} /></div>
+export function ChatTab({ id, auto, shown, onSaved }: { id: string; auto?: Attach; shown?: boolean; onSaved(m: string): void }) {
+  return <div className="ac-tab"><ChatView id={id} auto={auto} shown={shown} onDeleted={() => onSaved(t('대화를 지웠습니다. 탭을 닫으세요', 'Conversation deleted. Close the tab'))} onSaved={onSaved} /></div>
 }
