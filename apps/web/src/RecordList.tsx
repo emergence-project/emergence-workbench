@@ -270,7 +270,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {/* 대화 보기 (10/28 시안): 기록에는 결과만, 풀어 쓴 대화는 오른쪽 사이드바 에이전트 칸에서 연다 */}
     {chat && <TextButton data-ui="대화 보기" onClick={() => openChatInSidebar(rid, chat.id)}>{t('대화 보기', 'View conversation')} ›</TextButton>}
   </>
-  return <RepoPathContext.Provider value={paths}><Card ref={row} kind={CARD_KIND[kind] ?? 'memo'} on={active} link={opensTodo} wide={work} data-ui="기록 줄" data-ui-item={c.id}
+  return <RepoPathContext.Provider value={paths}><Card ref={row} kind={CARD_KIND[kind] ?? 'memo'} on={active} link={opensTodo} wide={work && !onFold} data-ui="기록 줄" data-ui-item={c.id}
     className={`record-row${turn ? ' turn' : ''}${done ? ' done' : ''}${c.split ? ' split' : ''}`} top={top} bottom={bottom}
     onClick={(e) => {
       const at = e.target as Element

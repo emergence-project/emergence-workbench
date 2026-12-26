@@ -55,9 +55,13 @@ export function watchPageSelection() {
 }
 /** Keep the quote until a sidebar that was closed has mounted and consumed it. */
 export function openRecordComposer(rid: string, target: RecordDraftTarget, draft?: RecordDraft, fill?: RecordComposerRequest['fill']) {
+  requestRecordComposer(rid, target, draft, fill)
+  openRight('records')
+}
+/** 이미 떠 있는 입력란에 채운다. 오른쪽 칸은 열지 않는다 (넓은 기록 화면의 칸마다 ＋, 12/26) */
+export function requestRecordComposer(rid: string, target: RecordDraftTarget, draft?: RecordDraft, fill?: RecordComposerRequest['fill']) {
   composerRequest = { rid, target, draft: draft ?? selections.get(`${rid}|${target.target}`) ?? {}, nonce: ++requestNonce, ...(fill && { fill }) }
   requestListeners.forEach((listener) => listener())
-  openRight('records')
 }
 export function clearRecordComposerRequest(nonce: number) {
   if (composerRequest?.nonce !== nonce) return

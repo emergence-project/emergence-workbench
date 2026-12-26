@@ -9,7 +9,7 @@ import { IconButton } from './parts/Button'
 import { Tag } from './parts/Tag'
 import { RECORD_KIND_ICON } from './recordKindIcon'
 import { kindLabel, recordTitleLabel } from './recordLabels'
-import { isDoneRecord, isTalkKind, isUserTurnRecord, recordDue, recordKind, recordWhen, todoParts, todoTalks } from './recordsPanelHelpers'
+import { isDoneRecord, isTalkKind, recordDue, recordKind, recordWhen, todoParts, todoTalks } from './recordsPanelHelpers'
 
 /** 한 줄에 보일 글: 제목(할 일은 첫 줄 · 첫 문장, 그 밖은 첫 줄)과 이어지는 글. 고른 글만 있는 기록은 그 글 */
 export function lineParts(c: CommentEntry): { title: string; rest: string } {
@@ -58,6 +58,3 @@ export function RecordLine({ rid, file, c, source, working, picked, busy, onPick
     {!onPick && <IconButton sm muted disabled={busy} data-ui="기록 완료" data-tip={done ? t('다시 열기', 'Reopen') : t('완료', 'Close')} aria-label={done ? t(`${title} 다시 열기`, `Reopen ${title}`) : t(`${title} 완료`, `Close ${title}`)} onClick={onDone}>{done ? Icon.reopen : Icon.check}</IconButton>}
   </div>
 }
-
-/** 줄 대신 카드로 보일 기록인가: 내 차례는 답할 것이라 늘 카드, 그 밖은 펼친 것만 */
-export const showsCard = (c: CommentEntry, unfolded: boolean) => unfolded || (!isDoneRecord(c) && isUserTurnRecord(c))

@@ -5,9 +5,8 @@ import { Button } from './parts/Button'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { PageHead } from './parts/PageHead'
 import { Segmented } from './parts/Segmented'
-import type { BoardState, RecordView } from './RecordBoard'
+import type { BoardKind, BoardState, RecordView } from './RecordBoard'
 import { kindLabel, recordTitleLabel } from './recordLabels'
-import { SIDE_KINDS } from './recordsPanelHelpers'
 import type { RecordPlace } from './workRecords'
 
 /** 필터 메뉴의 넷 (명세 108 C4). 수가 0이면 두지 않는다 */
@@ -19,16 +18,16 @@ const MORE: [RecordView, string, string][] = [
 ]
 
 /**
- * 메모 · 할 일 · 질문 화면의 머릿줄 (12/26): 자주 고르는 것(모두 · 내 차례 · 종류)은 수와 함께 탭으로 꺼내고, 나머지 거르기와 묶기는 오른쪽 기록 칸과 같은 아이콘 메뉴에 둔다.
+ * 메모 · 할 일 · 질문 화면의 머릿줄 (12/26): 모두 · 내 차례는 수와 함께 탭으로, 나머지 거르기는 오른쪽 기록 칸과 같은 아이콘 메뉴에 둔다. 종류는 아래 세 칸이 보인다.
  * 메뉴에서 고른 거르기는 탭 옆에 이름과 ×로 보인다
  */
 export function RecordHead({ state, view, total, turns, count, places, doneCount, children }: {
   state: BoardState; view: RecordView; total: number; turns: number; count(v: RecordView): number; places: RecordPlace[]; doneCount: number; children: ReactNode
 }) {
   const { setView } = state, all = () => setView('all')
-  const tabs: [RecordView, string, number][] = [['all', t('모두', 'All'), total], ['turn', t('내 차례', 'Your turn'), turns], ...SIDE_KINDS.map((k): [RecordView, string, number] => [`kind:${k}`, kindLabel(k), count(`kind:${k}`)])]
+  const tabs: [RecordView, string, number][] = [['all', t('모두', 'All'), total], ['turn', t('내 차례', 'Your turn'), turns]]
   const place = view.startsWith('place:') ? places.find((p) => `place:${p.target}` === view) : undefined
-  const more = MORE.find(([v]) => v === view), named = tabs.some(([v]) => v === view) ? null : place ? recordTitleLabel(place.title) : more ? t(more[1], more[2]) : view === 'kind:지시' ? kindLabel('지시') : null
+  const more = MORE.find(([v]) => v === view), named = tabs.some(([v]) => v === view) ? null : place ? recordTitleLabel(place.title) : more ? t(more[1], more[2]) : view.startsWith('kind:') ? kindLabel(view.slice(5) as BoardKind) : null
   const items: MoreItem[] = [
     ...MORE.map(([v, ko, en]) => ({ v, label: t(ko, en), n: count(v) })).filter((x) => x.n > 0 || x.v === view)
       .map((x): MoreItem => ({ label: x.label, note: String(x.n), checked: view === x.v, radio: { group: t('필터', 'Filter') }, onClick: () => setView(view === x.v ? 'all' : x.v) })),
@@ -42,7 +41,6 @@ export function RecordHead({ state, view, total, turns, count, places, doneCount
     {named && <Button sm data-ui="필터 풀기" aria-label={t(`${named} 필터 풀기`, `Clear filter: ${named}`)} onClick={all}>{named}{Icon.x}</Button>}
   </>}>
     <MoreMenu small icon={Icon.filter} tip={t('필터', 'Filter')} ui="기록 필터" on={!!named} items={items} />
-    <MoreMenu small icon={Icon.sort} tip={t('묶기', 'Group')} ui="기록 묶기" on={state.group !== 'doc'} items={([['doc', t('문서별', 'By document'), '문서별 묶기'], ['new', t('최근 것 먼저', 'Newest first'), '최근 것 먼저']] as const).map(([g, label, ui]) => ({ label, ui, checked: state.group === g, radio: { group: t('묶기', 'Group') }, onClick: () => state.setGroup(g) }))} />
     {children}
   </PageHead>
 }

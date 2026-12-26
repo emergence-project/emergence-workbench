@@ -9,7 +9,8 @@ import { t } from './i18n'
 import { askConfirm } from './askText'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { RecordList, type RecordPlaceOf } from './RecordList'
-import { RecordLine, showsCard } from './RecordLine'
+import { RecordLine } from './RecordLine'
+import { RecordColumn, RecordTile } from './RecordColumns'
 import { RecordHead } from './RecordHead'
 import { RECORD_KIND_ICON } from './recordKindIcon'
 import { cardClass, CardLabel } from './parts/Card'
@@ -26,11 +27,12 @@ import { IconButton } from './parts/Button'
 export const INSTRUCTION_KIND = '지시'
 export type BoardKind = SideKind | typeof INSTRUCTION_KIND
 /**
- * 넓은 메모 화면이 보일 것 (명세 108 C4, 12/26 머릿줄로 꺼냄 RecordHead.tsx): 모두 · 내 차례 · 종류 하나는 머릿줄 탭, 나머지 넷과 곳 하나는 필터 메뉴.
- * 곳은 기록 대상 id다. 묶기는 문서별(기본) · 최근 것 먼저
+ * 넓은 메모 화면이 보일 것 (명세 108 C4, 12/26 머릿줄로 꺼냄 RecordHead.tsx): 모두 · 내 차례는 머릿줄 탭, 나머지 넷과 곳 하나는 필터 메뉴. 종류는 세 칸으로 나란히 보이고, 다른 화면이 종류 하나로 열면 그 칸만 보인다.
+ * 곳은 기록 대상 id다
  */
 export type RecordView = 'all' | 'turn' | 'fresh' | 'working' | 'due' | 'old' | `kind:${BoardKind}` | `place:${string}`
-export type RecordGroup = 'doc' | 'new'
+/** 넓은 화면의 칸 차례: 답을 기다리는 질문, 마감이 있는 할 일, 메모 */
+const COLUMNS: readonly SideKind[] = ['질문', '할 일', '메모']
 /** 7일 넘게 열린 질문: 닫지 않은 질문 · 지시 가운데 적은 지 7일이 지난 것 */
 const OLD_DAYS = 7
 export function matchView({ file, c }: RecordAt, view: RecordView, working: (r: RecordAt) => boolean, now = new Date()): boolean {
@@ -57,18 +59,15 @@ export function useBoardState(first?: () => RecordView) {
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set())
   // 여럿 선택: null이면 끔
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null)
-  // 보기 · 묶기 · 접은 묶음 (넓은 화면만, 머릿줄)
+  // 보기 (넓은 화면만, 머릿줄)
   const [view, setView] = useState<RecordView>(first ?? 'all')
-  const [group, setGroup] = useState<RecordGroup>('doc')
-  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set())
-  return { kinds, setKinds, order, setOrder, doneOpen, setDoneOpen, unfolded, setUnfolded, picked, setPicked, view, setView, group, setGroup, folded, setFolded }
+  return { kinds, setKinds, order, setOrder, doneOpen, setDoneOpen, unfolded, setUnfolded, picked, setPicked, view, setView }
 }
 export type BoardState = ReturnType<typeof useBoardState>
 
 /**
  * 기록 목록 (11/28 결정 「목록 하나」): 내가 답할 것, 고정한 것, 나머지, 맨 아래 접힌 완료.
- * 오른쪽 사이드바 기록 칸은 둘째 줄(수 · 필터 · 정렬 · 선택)과 한 목록, 넓은 메모 화면(wide, 명세 108)은 목록 페이지 머릿줄(PageHead: 수 · 보기 · 묶기 · 선택)과 문서별 묶음이다.
- * 묶음 머리는 「완료」 접기 줄(record-done-fold)을 그대로 쓴다
+ * 오른쪽 사이드바 기록 칸은 둘째 줄(수 · 필터 · 정렬 · 선택)과 한 목록, 넓은 메모 화면(wide, 명세 108)은 목록 페이지 머릿줄(PageHead: 보기 · 필터 · 선택)과 종류별 세 칸(RecordColumns)이다
  */
 /**
  * 필터의 「곳」으로 쓸 수 있는 곳인가: 메모 · 할 일 · 질문 기록이 있는 곳 (하이라이트만 있는 노트는 아님).
@@ -77,10 +76,12 @@ export type BoardState = ReturnType<typeof useBoardState>
 export const isRecordPlace = (files: RecordFile[], place: string | null): place is string =>
   !!place && files.some((f) => f.target === place && f.comments.some((c) => sideKindOf(c) !== null))
 
-export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, onOpen, wide = false, top, between, head, footer, ready, listUi, emptyText }: {
+export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, onOpen, wide = false, onAdd, top, between, head, footer, ready, listUi, emptyText }: {
   rid: string; state: BoardState; files: RecordFile[]; allKinds: readonly BoardKind[]; showSource: boolean
   placeOf?: RecordPlaceOf; onOpen(file: RecordFile, c?: CommentEntry): void
   wide?: boolean
+  /** 넓은 화면의 칸마다 ＋: 그 종류로 입력란을 연다 */
+  onAdd?(kind: SideKind): void
   /** 맨 위 묶음 (검토 대기 문서): 거르지 않을 때만. turns = 그 가운데 내 차례 수 (없으면 count 전부, 명세 59) */
   top?: { node: ReactNode; count: number; turns?: number } | null
   between?: ReactNode; head?: ReactNode
@@ -103,7 +104,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   useEffect(() => { if (ready && place && !isRecordPlace(files, place)) setView('all') }, [ready, place, files, setView])
   const view: RecordView = wide && !(place && !isRecordPlace(files, place)) ? state.view : 'all'
   // 마감 있는 할 일은 마감이 이른 것부터
-  const order = wide ? view === 'due' || view === 'kind:할 일' ? 'due' : 'new' : state.order
+  const order = wide ? view === 'due' ? 'due' : 'new' : state.order
   const everything = useMemo(() => flatRecords(files, new Set(allKinds), 'new', kindOf), [files, allKinds, kindOf])
   const sorted = useMemo(() => flatRecords(files, wide ? new Set(allKinds) : kinds, order, kindOf), [files, wide, allKinds, kinds, order, kindOf])
   const viewed = (rows: RecordAt[]) => view === 'all' ? rows : rows.filter((r) => matchView(r, view, working))
@@ -127,29 +128,30 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
       return next
     }),
   } : null
-  const runs = (rows: RecordAt[], source = showSource) => recordRuns(rows).map((run) =>
-    <RecordList key={`${run.file.target}|${run.items[0]!.id}`} rid={rid} file={run.file} filter="전체" items={run.items} work={wide} showSource={source} placeOf={placeOf} onGo={(c) => onOpen(run.file, c)}
+  const runs = (rows: RecordAt[]) => recordRuns(rows).map((run) =>
+    <RecordList key={`${run.file.target}|${run.items[0]!.id}`} rid={rid} file={run.file} filter="전체" items={run.items} showSource={showSource} placeOf={placeOf} onGo={(c) => onOpen(run.file, c)}
       pick={pick ? { has: pick.has(run.file), toggle: pick.toggle(run.file) } : undefined} liftTurns />)
   const unfold = (r: RecordAt, on: boolean) => setUnfolded((v) => { const k = pickKey(r.file.target, r.c.id); if (v.has(k) === on) return v; const next = new Set(v); if (on) next.add(k); else next.delete(k); return next })
   // 한 줄에서 바로 완료 · 다시 열기 (12/26)
   const quick = useRecordActions(rid, { report: 'flash' })
-  /** 넓은 화면의 목록: 한 줄씩, 펼친 것과 내 차례는 카드로 */
-  const lines = (rows: RecordAt[], source: boolean) => <div className="record-items">{rows.map((r) => {
+  const close = (r: RecordAt) => void quick.run(r.file.target, (w) => w.setState(r.file.target, r.c.id, isDoneRecord(r.c) ? '대기' : '끝냄', r.file.hash))
+  const card = (r: RecordAt) => <RecordList key={pickKey(r.file.target, r.c.id)} rid={rid} file={r.file} filter="전체" items={[r.c]} work showSource placeOf={placeOf} onGo={(c) => onOpen(r.file, c)} liftTurns onFold={() => unfold(r, false)} />
+  /** 넓은 화면의 완료: 한 줄씩, 펼친 것은 카드로 */
+  const lines = (rows: RecordAt[]) => <div className="record-items">{rows.map((r) => {
     const k = pickKey(r.file.target, r.c.id)
-    if (!pick && showsCard(r.c, unfolded.has(k))) return <RecordList key={k} rid={rid} file={r.file} filter="전체" items={[r.c]} work showSource placeOf={placeOf} onGo={(c) => onOpen(r.file, c)} liftTurns onFold={unfolded.has(k) ? () => unfold(r, false) : undefined} />
-    return <RecordLine key={k} rid={rid} file={r.file} c={r.c} source={source} working={working(r)} busy={quick.busy} picked={picked?.has(k)} onPick={pick ? () => pick.toggle(r.file)(r.c) : undefined}
-      onOpen={() => unfold(r, true)} onDone={() => void quick.run(r.file.target, (w) => w.setState(r.file.target, r.c.id, isDoneRecord(r.c) ? '대기' : '끝냄', r.file.hash))} />
+    if (!pick && unfolded.has(k)) return card(r)
+    return <RecordLine key={k} rid={rid} file={r.file} c={r.c} source working={working(r)} busy={quick.busy} picked={picked?.has(k)} onPick={pick ? () => pick.toggle(r.file)(r.c) : undefined} onOpen={() => unfold(r, true)} onDone={() => close(r)} />
   })}</div>
-  const list = (rows: RecordAt[], source = showSource) => wide ? lines(rows, source) : <div className="record-flat">{runs(rows, source)}</div>
-  /** 문서별 묶음 (명세 108 C4): 곳의 차례는 프로젝트 · 주제 · 노트 · 원고 · 그 밖, 묶음 안은 고정 · 최근 것. 내 차례는 묶음 위에 따로 (12/26) */
-  const groups = () => placesOf({ open: [...pinnedRows, ...restRows], done: [] }).map((p) => {
-    const open = !state.folded.has(p.target), rows = flat.open.filter((r) => r.file.target === p.target && !isUserTurnRecord(r.c))
-    return <details key={p.target} className="record-done-fold" data-ui="기록 묶음" data-ui-item={p.title} open={open}
-      onToggle={(e) => { const now = e.currentTarget.open; state.setFolded((v) => { if (v.has(p.target) === !now) return v; const next = new Set(v); if (now) next.delete(p.target); else next.add(p.target); return next }) }}>
-      <summary>{recordTitleLabel(p.title)} <span className="n">{p.count}</span></summary>
-      {open && list(rows, false)}
-    </details>
-  })
+  const list = (rows: RecordAt[]) => wide ? lines(rows) : <div className="record-flat">{runs(rows)}</div>
+  /** 종류별 세 칸 (12/26): 질문 · 할 일 · 메모를 나란히. 칸 안은 내 차례 · 고정 · 최근 것, 할 일은 마감이 이른 것부터. 고르거나 거른 때는 빈 칸을 뺀다 */
+  const columns = () => {
+    const cols = COLUMNS.map((kind) => ({ kind, rows: kind === '할 일' ? viewed(flatRecords(files, new Set([kind]), 'due', kindOf).open) : flat.open.filter((r) => matchView(r, `kind:${kind}`, working)) })).filter((x) => x.rows.length || view === 'all' || view === `kind:${x.kind}`)
+    return <div className={`record-cols n${cols.length}`} data-ui="기록 세 칸">{cols.map((x) => <RecordColumn key={x.kind} {...x} isOpen={(r) => unfolded.has(pickKey(r.file.target, r.c.id))} onAdd={() => onAdd?.(x.kind)} render={(r) => {
+      const k = pickKey(r.file.target, r.c.id)
+      if (!pick && unfolded.has(k)) return card(r)
+      return <RecordTile key={k} rid={rid} r={r} working={working(r)} busy={quick.busy} picked={picked?.has(k)} onPick={pick ? () => pick.toggle(r.file)(r.c) : undefined} onOpen={() => unfold(r, true)} onDone={() => close(r)} />
+    }} />)}</div>
+  }
   // 여럿을 한꺼번에 (11/28): 화면이 본 판의 hash로 시작해, 쓸 때마다 돌려받은 hash를 이어 쓴다. 그사이 바깥에서 바뀐 파일은 거기서 멈추고 다시 읽는다
   const bulk = useRecordActions(rid, { report: 'flash' })
   const pickedRows = picked ? [...everything.open, ...everything.done].filter((r) => picked.has(pickKey(r.file.target, r.c.id))) : []
@@ -212,17 +214,14 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
       {/* 내 차례 · 고정 · 나머지를 따로 이어 붙인다: 할 일에 딸린 내 차례 질문이 그 할 일과 한 덩어리가 되면 할 일 아래로 숨는다 */}
       {shownCount > 0 && <div className="record-flat">
         {above?.node}
-        {!wide ? <>{runs(turnRows)}{runs(pinnedRows)}{runs(restRows)}</> : <>
-          {turnRows.length > 0 && <section data-ui="기록 내 차례"><h3 className="record-group-h">{t('내 차례', 'Your turn')} <span className="n">{turnRows.length}</span></h3>{list(turnRows, true)}</section>}
-          {state.group === 'doc' ? groups() : pinnedRows.length + restRows.length > 0 && <section><h3 className="record-group-h">{t('최근 것', 'Recent')} <span className="n">{pinnedRows.length + restRows.length}</span></h3>{list([...pinnedRows, ...restRows], true)}</section>}
-        </>}
+        {!wide ? <>{runs(turnRows)}{runs(pinnedRows)}{runs(restRows)}</> : columns()}
       </div>}
       {ready && !shownCount && <Empty className="records-empty">{filtered ? t('고른 기록이 없습니다.', 'No records match.') : doneCount ? t('남은 기록이 없습니다.', 'No open records.') : emptyText}</Empty>}
       {/* 완료한 것은 맨 아래에 접어 둔다 (11/21 시안 코멘트) */}
       {doneCount > 0 && <details className="record-done-fold" data-ui="완료한 기록" open={doneOpen} onToggle={(e) => setDoneOpen(e.currentTarget.open)}>
         <summary>{t('완료', 'Done')} <span className="n">{doneCount}</span></summary>
         {/* 한 줄 카드 (11/28 틀 ③): 끝난 것은 훑기만 하므로 종류 · 본문 한 줄 · 시각. 누르면 그 줄만 카드로 펼친다 (여럿 선택 중에는 카드로) */}
-        {doneOpen && wide && list(flat.done, true)}
+        {doneOpen && wide && list(flat.done)}
         {doneOpen && !wide && flat.done.map((r) => {
           const k = pickKey(r.file.target, r.c.id)
           if (pick || unfolded.has(k)) return <div key={k}>{list([r])}</div>

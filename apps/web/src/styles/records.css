@@ -22,17 +22,39 @@
 .record-head .segmented, .record-head .lib-head-left > .btn { flex: none; }
 .record-head .n { color: var(--text-3); font-variant-numeric: tabular-nums; }
 .record-head .n.turn { color: var(--s-blocked); font-weight: var(--fw-strong); }
-/* 좁은 가운데: 탭이 잘리지 않게 내 차례 밖의 수를 뺀다 */
-@container (max-width: 640px) { .record-head .n:not(.turn) { display: none; } .record-head .segmented button { padding-inline: var(--sp-1); } }
-.record-group-h { margin: 0; padding: var(--sp-1); color: var(--text-3); font-size: var(--fs-xs); font-weight: var(--fw-normal); }
-.record-group-h .n { font-variant-numeric: tabular-nums; }
+/* 종류별 세 칸 (12/26): 옅은 바탕의 칸 안에 작은 카드. 가운데가 좁으면 위아래로 */
+.record-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
+.record-cols.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.record-cols.n1 { grid-template-columns: minmax(0, 1fr); }
+@container (max-width: 760px) { .record-cols, .record-cols.n2 { grid-template-columns: minmax(0, 1fr); } }
+.record-col, .record-col-rest { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.record-col-rest[hidden] { display: none; }
+.record-col { padding: var(--sp-2); border-radius: var(--r-lg); background: var(--bg-sunken); }
+.record-col > .kcard, .record-col-rest > .kcard { margin: 0; background: var(--bg); }
+.record-col > .a { align-self: flex-start; padding: var(--sp-1); }
+.record-col-h { display: flex; align-items: center; gap: var(--sp-1); margin: 0; padding-left: var(--sp-1); font-size: var(--fs-sm); font-weight: var(--fw-strong); }
+.record-col-h .n { color: var(--text-3); font-weight: var(--fw-normal); font-variant-numeric: tabular-nums; }
+.record-col-h > .icon-btn { margin-left: auto; }
+.record-col-none { margin: 0; padding: var(--sp-1); color: var(--text-3); font-size: var(--fs-xs); }
+.kcard.record-tile { position: relative; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3); }
+.kcard.record-tile.on { background: var(--bg-hover); }
+.record-tile-top { display: flex; align-items: flex-start; gap: var(--sp-2); }
+.record-tile-text { flex: 1; min-width: 0; text-align: left; font-size: var(--fs-sm); }
+/* 카드 어디를 눌러도 펼친다. 체크 상자와 완료는 그 위에 */
+.record-tile-text::after { content: ''; position: absolute; inset: 0; }
+.record-tile .record-pick, .record-tile .icon-btn { position: relative; z-index: 1; }
+.record-tile-text > * { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.record-tile-text > b { font-weight: var(--fw-medium); }
+.record-tile-text > span { color: var(--text-3); }
+.record-tile-m { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); color: var(--text-3); font-size: var(--fs-xs); }
+.record-tile-m > .tag { margin: 0; }
+.record-tile-m > .turn { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--s-blocked); font-weight: var(--fw-strong); }
+.record-tile-m > .turn::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.record-tile-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .records-list.wide > .record-flat { gap: var(--sp-3); }
 .records-list.wide .record-done-fold[open] > summary { margin-bottom: 0; }
 .record-items { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
 .record-items > .kcard { margin: var(--sp-2) 0; }
-.record-items:has(> .kcard:first-child) { border-top: 0; }
-.record-items > .kcard:first-child { margin-top: 0; }
-.record-items > .kcard + .kcard { margin-top: 0; }
 .record-item { position: relative; display: flex; align-items: center; gap: var(--sp-2); min-height: 40px; padding: 0 var(--sp-1); border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
 .record-item:hover, .record-item.on { background: var(--bg-hover); }
 .record-item > * { flex: none; }

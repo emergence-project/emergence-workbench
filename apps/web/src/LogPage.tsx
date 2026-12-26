@@ -6,6 +6,7 @@ import { revealComment } from './Comments'
 import { isDoneRecord, recordRoute, SIDE_KINDS } from './recordsPanelHelpers'
 import { isRecordPlace, pickKey, RecordBoard, INSTRUCTION_KIND, useBoardState, type BoardKind, type RecordView } from './RecordBoard'
 import { RecordComposer } from './RecordsPanel'
+import { requestRecordComposer } from './RecordContext'
 import { go } from './router'
 import { clearRecordPlace, clearTodoFocus, peekRecordPlace, peekTodoFocus, readRecordFilter, RECORD_PLACE_EVENT, TODO_FOCUS_EVENT, WORK_FILTER_EVENT, WORK_FILTER_KEY } from './workRecords'
 import { useProjectInfo, useRecords } from './projectQueries'
@@ -26,7 +27,7 @@ const placeView = (): RecordView | null => { const place = peekRecordPlace(); re
 const forgetKinds = () => store.remove(WORK_FILTER_KEY.records)
 
 /**
- * 메모 · 할 일 · 질문 화면 (명세 108 C4): 왼쪽 목차 「기록」의 하위 줄이 연다. 오른쪽 기록 칸과 같은 기록 카드를 문서별로 묶거나 최근 것부터 한 목록으로 보인다(RecordBoard wide).
+ * 메모 · 할 일 · 질문 화면 (명세 108 C4): 왼쪽 목차 「기록」의 하위 줄이 연다. 질문 · 할 일 · 메모를 세 칸에 나란히 보이고(RecordBoard wide, RecordColumns), 누르면 오른쪽 기록 칸과 같은 기록 카드로 펼친다.
  * 작업(workbench/tasks)은 하위 줄 「작업」의 목록(TaskListPage)에 있다. 작업 일지 영역은 화면에서 뺐고 파일(workbench/log)과 서버 길은 그대로다.
  * 옛 주소(#/…/todo, #/…/log)도 이 화면을 연다.
  */
@@ -36,7 +37,7 @@ export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
 }) {
   // 오른쪽 사이드바의 넓게 보기 · 할 일 목록 › · 첫 화면 할 일이 고른 곳이나 종류로 연다 (한 번만 읽고 지운다)
   const board = useBoardState(() => placeView() ?? viewOf(readRecordFilter()))
-  const { setView, setFolded, setDoneOpen, setUnfolded } = board
+  const { setView, setDoneOpen, setUnfolded } = board
   useEffect(() => { forgetKinds(); clearRecordPlace() }, [])
   useEffect(() => {
     const kinds = (e: Event) => { setView(viewOf((e as CustomEvent<string>).detail)); forgetKinds() }
@@ -57,10 +58,10 @@ export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
   // 첫 화면 「할 일」 위젯이나 오른쪽 기록 칸에서 누른 할 일: 그 카드를 골라(테두리) 그 자리로 내려간다
   const [focusTodo, setFocusTodo] = useState<string | null>(() => peekTodoFocus())
   useEffect(() => {
-    const take = () => { const key = peekTodoFocus(); if (key) { setView(viewOf(readRecordFilter())); setFolded(new Set()); forgetKinds(); setFocusTodo(key) } }
+    const take = () => { const key = peekTodoFocus(); if (key) { setView(viewOf(readRecordFilter())); forgetKinds(); setFocusTodo(key) } }
     window.addEventListener(TODO_FOCUS_EVENT, take)
     return () => window.removeEventListener(TODO_FOCUS_EVENT, take)
-  }, [setView, setFolded])
+  }, [setView])
   useEffect(() => {
     if (!focusTodo || !recordsLoaded) return
     const cut = focusTodo.lastIndexOf('/'), target = focusTodo.slice(0, cut), id = focusTodo.slice(cut + 1)
@@ -89,7 +90,7 @@ export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
     <div className="ws-doc" data-ui="기록 화면">
       <section className="pane records-panel records-page">
         {/* 안 올린 기록 줄은 머릿줄 아래에: 저장할 때마다 30초쯤 보였다 사라져도 머릿줄은 그 자리에 있다 */}
-        <RecordBoard rid={rid} state={board} files={files} allKinds={WIDE_KINDS} showSource wide onOpen={openRecord} listUi="작업 기록 목록"
+        <RecordBoard rid={rid} state={board} files={files} allKinds={WIDE_KINDS} showSource wide onOpen={openRecord} onAdd={(kind) => requestRecordComposer(rid, target, undefined, { kind, text: '' })} listUi="작업 기록 목록"
           between={<PendingRecords rid={rid} />}
           top={reviews.length ? { count: reviews.length, node: <Reviews rid={rid} list={reviews} /> } : null}
           ready={recordsShown && !recordsError}
