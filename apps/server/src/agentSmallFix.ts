@@ -5,7 +5,7 @@ import { changedChars } from '@rw/core'
 import type { EditTarget } from '@rw/core/contract/agentEdits'
 import { splitInfo } from '@rw/core/contract/conceptInfo'
 import { applyEdits, syncPending, keepForReview, pendingAgentBlocks, readTarget, targetKey, writeTarget, type AgentEditStore, type TargetIo, type WriteRequest } from './agentEdits.js'
-import { diffBlocks, splitBlocks } from './agentEditsDiff.js'
+import { diffBlocks, sectionAt, splitBlocks } from './agentEditsDiff.js'
 import { takeInto } from './agentSuggest.js'
 import { splitFrontmatter } from './conceptNotes.js'
 import { t } from './i18n.js'
@@ -90,7 +90,7 @@ export function revertSmall(io: TargetIo, target: EditTarget, before: string, af
   const st = readTarget(io, target)
   const [a, b] = [before, after].map((x) => splitBlocks(splitFrontmatter(x).body)) as [string[], string[]]
   let text: string | null = st.text
-  for (const h of diffBlocks(a, b)) text = text !== null && h.base && h.current ? takeInto(text, { before: h.current, after: h.base }) : null
+  for (const h of diffBlocks(a, b)) text = text !== null && h.base && h.current ? takeInto(text, { before: h.current, after: h.base, section: sectionAt(b.slice(0, h.c0).join('')) }) : null
   if (text === null || text === st.text) throw new WorkbenchError(409, t('그 뒤에 이 문단이 바뀌어 되돌리지 못했습니다. 본문에서 고쳐 주세요', 'Not reverted: this paragraph changed after the fix. Edit it in the note'))
   return writeTarget(io, target, text, st.hash)
 }
