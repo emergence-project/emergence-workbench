@@ -7,7 +7,7 @@
 //   - chat-drop.mjs: 에이전트 입력란에 그림 파일을 끌어 놓으면 놓을 곳이 보이고 그림 칩이 붙는지, 대화 칸 밖에 놓으면 아무 일이 없는지 (12/2). 피드백 모드의 「열린 대화에 붙이기」가 프로젝트 밖 화면에서도 열린 입력란에 붙는지 (12/2)
 //   - chat-scroll.mjs: 대화를 열면 마지막으로 보던 자리(처음이면 맨 아래)에서 시작하는지. 늦게 뜬 그림 · 숨은 칸 · 새로 고침에서도 (12/26). 「최신으로」가 글자 폭으로 가운데에 있는지 (12/26)
 //   - pick-box.mjs: 노트에서 고른 글을 대화에 첨부하면 적은 말과 한 덩어리로 붙고, 기록은 @codex가 알약이 되며 열린 대화를 바꾸지 않고 남는지. 인용 번호까지 고르거나 문단을 세 번 눌러도 메뉴가 뜨는지 (12/26)
-//   - pick-capture.mjs: 화면을 내려 둔 채 화면 고르기로 붙인 그림이 고른 자리를 담는지 (대화와 노트, 12/26)
+//   - pick-capture.mjs: 화면을 내려 둔 채 화면 고르기로 붙인 그림이 고른 자리를 담는지 (대화와 노트, 12/26). 피드백 그림에 단추의 말풍선이 찍히지 않는지 (12/26)
 //   - question-card.mjs:질문 카드의 긴 묻는 말이 카드 안에서 줄을 바꾸고, 긴 선택지의 번호가 이름과 같은 줄에 남고, 선택지 사이에 선이 있는지 (12/22). 보내기 · 건너뛰기가 다음 질문으로 넘기고 답한 것만 보내는지, 머리줄의 ×가 닫는지 (12/23)
 //   - model-menu.mjs: 모델 메뉴가 갈래마다 최신 하나만 보이고, 계정 팝업이 단추 위에 떠 그것만 닫히는지 (12/23)
 //   - room-members.mjs: 중앙 방 참가자의 권한 · 모델 알약이 나란하고, 고르면 방에 남고, 방장의 모델이 입력란과 같은지 (12/26)
@@ -21,6 +21,7 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { boxedServerEnv, isBoxed, launcherEnv, serverArgs } from './boxed.mjs'
 import { sampleDir } from './sample-dir.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -42,9 +43,9 @@ if (await fetch(base).then(() => true, () => false)) {
 if (!process.env.SHOTS_SKIP_BUILD && await run('pnpm', ['--filter', '@rw/web', 'build']) !== 0) process.exit(1)
 const sandbox = sampleDir(root, 'browser')
 fs.rmSync(sandbox, { recursive: true, force: true })
-const server = spawn(path.join(root, 'apps/server/node_modules/.bin/tsx'), ['apps/server/src/server.ts'], {
+const server = spawn(process.execPath, serverArgs(root), {
   cwd: root, stdio: ['ignore', 'inherit', 'inherit'],
-  env: { ...process.env, RW_SANDBOX: '1', RW_SANDBOX_DIR: sandbox, RW_STATIC: '1', RW_PORT: String(port) },
+  env: { ...process.env, ...launcherEnv(root), ...boxedServerEnv(isBoxed()),RW_SANDBOX: '1', RW_SANDBOX_DIR: sandbox, RW_STATIC: '1', RW_PORT: String(port) },
 })
 let code = 1
 try {

@@ -70,6 +70,7 @@ async function targetsOf(at: StoragePlaces): Promise<Record<StorageKind, string[
     'broken-edits': (await names(edits)).filter((e) => e.name.includes('.broken-')).map((e) => path.join(edits, e.name)),
     'app-trash': inConfig('trash'),
     'open-chats': chats.open,
+    'chat-uploads': inConfig('agent-uploads'),
     'chat-mockups': inConfig('agent-mockups'),
     'server-log': at.home ? [path.join(at.home, SERVICE_LOG)] : [],
     accounts: inConfig('claude-accounts', 'codex-accounts'),

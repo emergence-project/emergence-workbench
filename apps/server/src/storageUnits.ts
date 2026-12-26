@@ -19,11 +19,9 @@ import { MIGRATED_DIR } from './paperNotesMigrate.js'
 import { realBelow } from './realBelow.js'
 import type { Registry } from './registry.js'
 import { names, oldIndexes, oldVersions } from './storageUse.js'
+import { REMOVING } from './wipe.js'
 import type { Workbench } from './workbench.js'
 import { readYaml } from './yamlFile.js'
-
-/** 지우는 동안의 이름의 앞. 앱이 도중에 꺼져 남으면 다음 목록에 다시 나온다 */
-export const REMOVING = '.removing-'
 
 /** 정리가 에이전트 대화에 묻는 것 (agentChatsView.ts) */
 export interface TidyChats {

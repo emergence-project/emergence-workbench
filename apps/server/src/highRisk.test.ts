@@ -76,7 +76,7 @@ describe('고위험 영역 목록', () => {
     const want = {
       wall: [...src('appBox', 'appKey', 'agentIsolation', 'envFolderParts', 'envFolders', 'envNet', 'routes/envFolders', 'agentEnvAsk', 'codexBox', 'codexProfile', 'codexInner', 'texBox', 'plugins/verification/checkBox'), 'apps/server/codexbox/shim.mjs', 'scripts/service.sh'],
       money: src('agentAccounts', 'agentLimits', 'claudeAccounts', 'routes/claudeAccounts', 'accountRemove', 'nextAccounts', 'routes/nextAccounts', 'agentNextChats', 'agentEntrust', 'entrust', 'routes/entrust', 'agentAccountCard'),
-      git: [...src('git', 'gitBox', 'agentCommit', 'exactCommit', 'codexCommit', 'pathsync', 'appClone', 'appWorktreeRewind', 'centralTidy'), 'apps/server/boxbin/git'],
+      git: [...src('git', 'gitBox', 'agentCommit', 'exactCommit', 'codexCommit', 'pathsync', 'appClone', 'appWorktreeRewind', 'centralTidy', 'appSyncMerge'), 'apps/server/boxbin/git'],
     }
     for (const [key, files] of Object.entries(want)) for (const f of files) expect(riskAreaOf(f)?.key, f).toBe(key)
     // 이름이 바뀌거나 옮겨지면 여기서 떨어진다: 목록에 남은 옛 이름은 아무것도 막지 못한다
@@ -120,6 +120,10 @@ describe('고위험 영역 목록', () => {
 
   it('보호 목록의 정본(.agents/rules/development.md)을 고친 PR은 고위험이다 (12/7 독립 검토)', () => {
     expect(highRiskFiles(['.agents/rules/development.md', '.agents/rules/working.md'])).toEqual(['.agents/rules/development.md'])
+  })
+  it('저장 공간을 정리하며 지우는 코드와 그 문은 고위험이다 (명세 93)', () => {
+    const files = ['storageUnits', 'storageTidy', 'appTrash', 'wipe', 'realBelow', 'inUse', 'routes/storage', 'storageTidy.test', 'appTrash.test', 'storageTidyRemake.test'].map((n) => `apps/server/src/${n}.ts`)
+    for (const f of files) expect(riskAreaOf(f)?.key, f).toBe('tidy')
   })
   it('이번 사례(#932: agentPolicy.ts · chat-auto.ts · chat-cleanup.ts)는 고위험으로 판별된다', () => {
     const files = ['apps/server/src/agentPolicy.cleanup.test.ts', 'apps/server/src/agentPolicy.ts', 'apps/server/src/fsutil.ts', 'apps/web/src/about/prs/932.json', 'packages/core/src/chat-auto.ts', 'packages/core/src/chat-cleanup.ts', 'packages/core/src/index.ts']

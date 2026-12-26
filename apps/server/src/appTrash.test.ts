@@ -54,6 +54,49 @@ it('다른 디스크로 복사하지 못하면 원본은 그대로다', async ()
   expect(await t.list()).toEqual([])
 })
 
+/** 폴더를 지우다 파일 하나만 지우고 멈춘다. 처음 한 번만 (wipe는 실패하면 다시 해 보므로 두 번) */
+function halfRemove(times = 2) {
+  const rm = fs.promises.rm.bind(fs.promises)
+  let left = times
+  return vi.spyOn(fs.promises, 'rm').mockImplementation(async (p, o) => {
+    if (left-- <= 0) return rm(p, o)
+    fs.rmSync(path.join(String(p), 'a'), { force: true })
+    throw new Error('EACCES')
+  })
+}
+
+it('다른 디스크에서 원본을 일부만 지우고 멈춰도 원래 자리는 비고, 온전한 사본을 되살린다', async () => {
+  const t = make(otherDisk), dir = path.join(home, 'd'); put(path.join(dir, 'a'), 'A'); put(path.join(dir, 'b'), 'B')
+  halfRemove()
+  const id = await t.put({ kind, name: 'd', paths: [dir] })
+  expect(fs.existsSync(dir)).toBe(false)
+  // 떼어 낸 것은 다음에 목록을 읽을 때 치운다
+  expect(fs.readdirSync(home)).toHaveLength(1)
+  expect(await t.list()).toHaveLength(1)
+  expect(fs.readdirSync(home)).toEqual([])
+  await t.restore(id, anywhere)
+  expect(['a', 'b'].map((f) => fs.readFileSync(path.join(dir, f), 'utf8'))).toEqual(['A', 'B'])
+})
+
+it('다른 디스크로 되살린 뒤 휴지통의 원본을 일부만 지우고 멈춰도 되살린 것은 온전하고, 휴지통은 다음에 빈다', async () => {
+  const t = make(otherDisk), dir = path.join(home, 'd'); put(path.join(dir, 'a'), 'A'); put(path.join(dir, 'b'), 'B')
+  const id = await t.put({ kind, name: 'd', paths: [dir] })
+  halfRemove(4)
+  await t.restore(id, anywhere)
+  expect(['a', 'b'].map((f) => fs.readFileSync(path.join(dir, f), 'utf8'))).toEqual(['A', 'B'])
+  expect(await t.list()).toEqual([])
+  expect(fs.readdirSync(t.root)).toEqual([])
+})
+
+it('다른 디스크에서 원본을 떼어 내지 못하면 사본을 치우고 원본을 그대로 둔다', async () => {
+  const t = make(otherDisk), dir = path.join(home, 'd'); put(path.join(dir, 'a'), 'A')
+  const rename = fs.renameSync
+  vi.spyOn(fs, 'renameSync').mockImplementation((a, b) => { if (String(a) === dir) throw new Error('EPERM'); rename(a, b) })
+  await expect(t.put({ kind, name: 'd', paths: [dir] })).rejects.toThrow('EPERM')
+  expect(fs.readFileSync(path.join(dir, 'a'), 'utf8')).toBe('A')
+  expect(await t.list()).toEqual([])
+})
+
 it('기록만 쓰고 꺼졌으면 항목을 치우고, 일부만 옮기고 꺼졌으면 되살릴 수 있다', async () => {
   const t = make(), a = path.join(home, 'a'), b = path.join(home, 'b')
   const id = '20261226T000000-00000001', half = '20261226T000000-00000002'

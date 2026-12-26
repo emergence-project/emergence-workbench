@@ -7,7 +7,7 @@ import { ArchiveMove } from './comments.js'
 /** 서버는 이 차례로 센다: 파일이 많은 묶음을 뒤에 두어, 나머지가 먼저 보이게 */
 export const StorageKind = z.enum([
   'latex-build', 'figure-cache', 'library-build', 'template-previews', 'old-index', 'archived-chats', 'output-versions', 'note-trash', 'moved-records', 'broken-edits',
-  'app-trash', 'open-chats', 'chat-mockups', 'server-log', 'accounts', 'verification-work', 'agent-packages', 'chat-worktrees',
+  'app-trash', 'open-chats', 'chat-uploads', 'chat-mockups', 'server-log', 'accounts', 'verification-work', 'agent-packages', 'chat-worktrees',
 ])
 export type StorageKind = z.infer<typeof StorageKind>
 
@@ -17,7 +17,7 @@ export type StorageGroup = z.infer<typeof StorageGroup>
 export const STORAGE_KINDS: Record<StorageKind, StorageGroup> = {
   'latex-build': 'cache', 'figure-cache': 'cache', 'library-build': 'cache', 'template-previews': 'cache', 'old-index': 'cache',
   'archived-chats': 'kept', 'output-versions': 'kept', 'note-trash': 'kept', 'moved-records': 'kept', 'broken-edits': 'kept', 'app-trash': 'kept',
-  'open-chats': 'kept', 'chat-mockups': 'kept', 'server-log': 'kept', accounts: 'account',
+  'open-chats': 'kept', 'chat-uploads': 'kept', 'chat-mockups': 'kept', 'server-log': 'kept', accounts: 'account',
   // 작업 폴더에는 올리지 않은 고침이 있을 수 있다
   'verification-work': 'cache', 'agent-packages': 'cache', 'chat-worktrees': 'kept',
 }
@@ -43,7 +43,7 @@ export type StorageUse = z.infer<typeof StorageUse>
 export const TidyWay = z.enum(['delete', 'trash', 'archive'])
 export type TidyWay = z.infer<typeof TidyWay>
 /**
- * 정리할 수 있는 묶음. 여기 없는 묶음은 크기만 보인다: 열린 대화 · 남겨 둔 시안 · 대화의 작업 폴더(올리지 않은 고침이 있을 수 있다) ·
+ * 정리할 수 있는 묶음. 여기 없는 묶음은 크기만 보인다: 열린 대화 · 대화에 올린 파일 · 남겨 둔 시안 · 대화의 작업 폴더(올리지 않은 고침이 있을 수 있다) ·
  * 계정 폴더(로그인 정보) · 서버 기록 파일(도는 서버가 늘 쓰는 중이다)
  */
 export const TidyKind = z.enum([

@@ -3,9 +3,10 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { chromium, request } from 'playwright-core'
+import { caseBrowser } from './boxed.mjs'
 
-// 에이전트 입력란에 그림 파일 끌어 놓기 (12/2 「그림 파일 드롭이 안 된다」, chatDrop.ts): 끌고 들어오면 입력란이 놓을 곳으로 보이고,
-// 놓으면 붙여넣기 · 「그림 추가」와 같은 그림 카드(정사각 작은 그림, 12/2)가 붙는다. 입력란이 든 대화 칸 어디에 놓아도 붙고, 그 밖에 놓으면 아무 일이 없다(창이 그 파일로 넘어가지 않음).
+// 에이전트 입력란에 파일 끌어 놓기 (12/2 「그림 파일 드롭이 안 된다」, chatDrop.ts): 끌고 들어오면 입력란이 놓을 곳으로 보이고,
+// 놓으면 붙여넣기 · 「파일 · 그림 올리기」와 같은 그림 카드(정사각 작은 그림, 12/2)나 파일 타일(12/26)이 붙는다. 입력란이 든 대화 칸 어디에 놓아도 붙고, 그 밖에 놓으면 아무 일이 없다(창이 그 파일로 넘어가지 않음).
 // 끌기는 브라우저의 실제 끌어 놓기 처리를 거치게 CDP Input.dispatchDragEvent로 파일 경로를 실어 보낸다(합성 DOM 사건은 dragenter · 놓을 자리 판단을 건너뛴다).
 // 피드백 모드의 「열린 대화에 붙이기」(12/2 피드백 20:15): 프로젝트 밖 화면(저장소)에서도 오른쪽 사이드바에 열린 입력란에 화면 요소 칩이 붙고, 열린 입력란이 없으면 흐리다(openChats.ts).
 // 쓰기 요청은 모두 막는다. 대화 하나만 예제 서버 API로 만든다(input-drafts.mjs의 대화 사례와 같게).
@@ -20,7 +21,7 @@ const api = await request.newContext({ baseURL: base.href })
 const registry = await (await api.get('/api/researches')).json()
 assert.equal(registry.sandbox, true, 'Requires a sandbox server')
 const rid = registry.researches[0].id
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+const browser = await caseBrowser(chromium)
 // 끌어 올 파일: 1×1 PNG 하나와 글 파일 하나 (실행마다 임시 폴더, 끝나면 지운다)
 const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'rw-chat-drop-'))
 const png = path.join(tmp, 'drop-shot.png')
@@ -62,10 +63,10 @@ await caseOf('drop-png-on-input', async (page, context) => {
   await box.locator('textarea').waitFor()
   const drop = await dragFile(page, context, png, await middle(box.locator('textarea')), { hold: true })
   // 끄는 동안 입력란이 놓을 곳으로 보인다
-  await box.locator('[data-ui="그림 놓을 곳"]').waitFor()
+  await box.locator('[data-ui="파일 놓을 곳"]').waitFor()
   await drop?.()
   await box.locator('[data-ui="첨부 칩"] img').waitFor()
-  assert.equal(await box.locator('[data-ui="그림 놓을 곳"]').count(), 0, 'The drop target stayed after the drop')
+  assert.equal(await box.locator('[data-ui="파일 놓을 곳"]').count(), 0, 'The drop target stayed after the drop')
   // 그림 첨부는 작은 그림 카드이고 이름은 툴팁 · 읽기 이름에 있다 (12/2 「그림 첨부가 너무 작다」)
   assert.match(await box.locator('[data-ui="첨부 칩"] .ac-thumb-open').getAttribute('aria-label') ?? '', /drop-shot\.png/, 'The image card does not name the dropped file')
   assert((await box.locator('[data-ui="첨부 칩"] img').boundingBox())?.height >= 48, 'The image card is too small to see')
@@ -93,16 +94,43 @@ await caseOf('drop-outside-does-nothing', async (page, context) => {
   await page.waitForTimeout(300)
   assert.equal(page.url(), before, 'The window left the app for the dropped file')
   assert.equal(await box.locator('[data-ui="첨부 칩"]').count(), 0, 'A drop outside the conversation attached the file')
-  assert.equal(await box.locator('[data-ui="그림 놓을 곳"]').count(), 0)
+  assert.equal(await box.locator('[data-ui="파일 놓을 곳"]').count(), 0)
 })
 
-await caseOf('drop-text-file-says-why', async (page, context) => {
+await caseOf('drop-text-file-attaches-a-tile', async (page, context) => {
+  // 그림이 아닌 파일은 종류 · 크기와 이름이 보이는 타일로 (12/26). 고르기 · 붙여넣기도 같은 타일이고, 그림과 함께 골라도 저마다의 모양이다
+  await page.goto(new URL('#/agent', base).href)
+  const box = composer(page), chips = box.locator('[data-ui="첨부 칩"]')
+  await box.locator('textarea').waitFor()
+  await dragFile(page, context, txt, await middle(box.locator('textarea')))
+  await chips.filter({ hasText: 'notes.txt' }).filter({ hasText: 'TXT · ' }).waitFor()
+  assert.equal(await box.locator('textarea').inputValue(), '', 'The file was dropped into the text instead of attached')
+  await box.locator('input[type="file"]').setInputFiles([png, txt])
+  await chips.locator('img').waitFor()
+  await box.locator('textarea').evaluate((el) => { const d = new DataTransfer(); d.items.add(new File(['1,2'], 'pasted.csv', { type: 'text/csv' })); el.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: d })) })
+  await chips.filter({ hasText: 'pasted.csv' }).waitFor()
+  assert.deepEqual([await chips.count(), await chips.filter({ hasText: 'notes.txt' }).count()], [4, 2])
+})
+
+await caseOf('eleventh-file-says-why', async (page) => {
   await page.goto(new URL('#/agent', base).href)
   const box = composer(page)
   await box.locator('textarea').waitFor()
-  await dragFile(page, context, txt, await middle(box.locator('textarea')))
-  await page.locator('.ac-hint.error-text', { hasText: '그림만 끌어 놓을 수 있습니다' }).waitFor()
-  assert.equal(await box.locator('[data-ui="첨부 칩"]').count(), 0)
+  await box.locator('input[type="file"]').setInputFiles(Array.from({ length: 11 }, (_, i) => ({ name: `f${i}.csv`, mimeType: 'text/csv', buffer: Buffer.from('1') })))
+  await page.locator('.ac-hint.error-text', { hasText: '10개까지' }).waitFor()
+  assert.equal(await box.locator('[data-ui="첨부 칩"]').count(), 10)
+})
+
+await caseOf('plus-menu-groups', async (page) => {
+  // ＋ 메뉴 (12/26 시안 A): 세 묶음 · 얇은 줄 둘, 「고른 글 추가」는 없다. 화면 고르기 핀은 바로 옆에 그대로
+  await page.goto(new URL('#/agent', base).href)
+  const box = composer(page)
+  await box.locator('[data-ui="붙이기 버튼"]').click()
+  const items = page.locator('.ac-add-item')
+  await items.first().waitFor()
+  assert.deepEqual(await items.locator('.ac-add-name').allInnerTexts(), ['파일 · 그림 올리기', '노트 · 프로젝트 파일 추가', '지금 화면 추가', '명령 · 스킬 고르기'])
+  assert.deepEqual(await items.evaluateAll((els) => els.map((e) => getComputedStyle(e).borderTopWidth !== '0px')), [false, false, true, true])
+  assert.equal(await box.locator('[data-ui="화면 고르기"]').count(), 1)
 })
 
 await caseOf('pick-attach-on-global-page', async (page) => {
