@@ -40,8 +40,13 @@ export function snippetOf(el: Element): string {
 
 /** text = 가리킨 글(부위 안의 글 한 덩이나 끌어 고른 글). 있으면 이름표에 함께 보인다 */
 export interface PickHover { rect: DOMRect; path: string; text?: string }
-/** 누른 부위: 이름, 글자, 누른 자리, 그 순간의 상자 */
-export interface Picked { path: string; snippet: string; x: number; y: number; rect: DOMRect }
+/** 누른 부위: 이름, 글자, 누른 자리, 부위의 지금 상자(measure: 보낼 곳을 고르는 사이 화면이 움직여도 그 부위를 찍는다) */
+export interface Picked { path: string; snippet: string; x: number; y: number; measure(): DOMRect }
+/** 부위의 지금 상자. 그 사이 사라졌으면 누른 순간의 상자 */
+function measureOf(now: () => DOMRect): () => DOMRect {
+  const first = now()
+  return () => { const r = now(); return r.width * r.height > 0 ? r : first }
+}
 
 const BLOCKED = ['dblclick'] as const
 const STOPPED = ['pointerdown', 'pointerup'] as const
@@ -149,9 +154,8 @@ export function usePickElement(o: { skip: string; bodyClass: string; onPick(p: P
       down = null; dragged = null
       if (!d || own(e)) return
       swallowClick = true
-      const r = d.range.getBoundingClientRect()
       const ui = (d.range.commonAncestorContainer instanceof Element ? d.range.commonAncestorContainer : d.range.commonAncestorContainer.parentElement)?.closest('[data-ui]')
-      latest.current.onPick({ path: ui ? uiPath(ui) : '', snippet: clip(d.text, 120), x: e.clientX, y: e.clientY, rect: r })
+      latest.current.onPick({ path: ui ? uiPath(ui) : '', snippet: clip(d.text, 120), x: e.clientX, y: e.clientY, measure: measureOf(() => d.range.getBoundingClientRect()) })
     }
     const click = (e: MouseEvent) => {
       if (own(e)) return
@@ -160,7 +164,7 @@ export function usePickElement(o: { skip: string; bodyClass: string; onPick(p: P
       const t = pickTarget(raw(e))
       // 누른 부위에 상자를 둔다: hold인 동안 다른 부위를 눌러도 상자가 따라간다 (12/4 피드백 「남길 때 노란 박스가 사라짐」)
       if (t) show(t)
-      if (t) latest.current.onPick({ path: uiPath(t.ui), snippet: snippetOf(t.box), x: e.clientX, y: e.clientY, rect: rectOf(t.box) })
+      if (t) latest.current.onPick({ path: uiPath(t.ui), snippet: snippetOf(t.box), x: e.clientX, y: e.clientY, measure: measureOf(() => rectOf(t.box)) })
     }
     const refresh = () => { const el = hoverEl.current; if (el) setHover((h) => (h ? { ...h, rect: rectOf(el) } : h)) }
     const key = (e: KeyboardEvent) => {
