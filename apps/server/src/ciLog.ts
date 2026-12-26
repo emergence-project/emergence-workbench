@@ -1,12 +1,12 @@
 /**
  * 실패한 CI 기록을 한도 안으로 줄인다 (12/25 피드백 「app_checks · gh_read run-log」): 끝부분만 남기면 실패한 시험 이름이 잘려 나갔다
  * (실행 하나의 --log-failed가 50만 자를 넘고, 끝에는 「실패: 패키지 테스트」 같은 요약만 남았다).
- * 실패를 알리는 줄(FAIL · ✗ · × · AssertionError · …Error · ##[error])과 그 앞뒤 몇 줄을 먼저 싣고, 남는 자리에 끝부분을 붙인다.
+ * 실패를 알리는 줄(FAIL · not ok · ✗ · × · AssertionError · …Error · ##[error])과 그 앞뒤 몇 줄을 먼저 싣고, 남는 자리에 끝부분을 붙인다.
  * 쓰는 곳: app_checks의 log(appWorktree.ts checks, 피드백 대화에 저절로 다시 보내는 글도 이것), 중앙 gh_read run-log(centralGh.ts)
  */
 
-/** 실패를 알리는 줄. Error는 TypeError · AssertionError처럼 이름 끝에 붙은 것까지 (대소문자를 가린다: "0 errors"는 아니다) */
-const FAILING = /\bFAIL(?:ED)?\b|✗|×|✖|AssertionError|[A-Za-z]*Error\b|##\[error\]|\bERR!/u
+/** 실패를 알리는 줄. Error는 TypeError · AssertionError처럼 이름 끝에 붙은 것까지 (대소문자를 가린다: "0 errors"는 아니다). not ok 3은 CI의 node --test가 실패한 시험의 이름을 적는 줄 (12/27) */
+const FAILING = /\bFAIL(?:ED)?\b|\bnot ok \d+|✗|×|✖|AssertionError|[A-Za-z]*Error\b|##\[error\]|\bERR!/u
 /** 실패한 줄 앞뒤로 함께 싣는 줄 수 */
 const AROUND = 3
 /** 한 줄의 최대 길이 (줄인 번들 같은 긴 줄이 자리를 다 쓰지 않게) */
