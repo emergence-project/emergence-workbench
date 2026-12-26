@@ -56,6 +56,8 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   ciSeen?: string
   /** 앱 고치기 대화: 마지막으로 본 작업 폴더의 바뀐 줄 수 (파일 → "더한/뺀"). 명령으로 고친 파일을 찾으려고 */
   diffSeen?: Record<string, string>
+  /** 앱 고치기 대화: 지금 브랜치에서 아직 합치지 않은 고친 파일 (branchFiles.ts). 겹침 · 파일 잠금이 본다. 없으면 changed로 본다 */
+  branchFiles?: string[]
   /** 되돌릴 자리: 차례를 시작한 내 지시(point)마다 그 앞 대화의 끝과 작업 폴더 */
   points?: Record<string, Point>
   /** 주 에이전트의 마지막 메시지 (다음 지시의 되돌릴 자리) */

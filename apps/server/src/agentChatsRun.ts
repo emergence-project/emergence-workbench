@@ -185,7 +185,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
       ctx.own = ownOutputs(() => (c.agent === 'claude-code' && c.sessionId ? { configDir: accountEnv(this.deps.accounts, c).CLAUDE_CONFIG_DIR || defaultClaudeDir(), session: c.sessionId } : undefined))
       const claim = (file?: string, hold = false) => {
         if (!file) return
-        for (const list of hold ? [c.claims] : [c.claims, c.changed]) if (!list.includes(file)) list.push(file)
+        for (const list of hold ? [c.claims] : [c.claims, c.changed, ...(c.branchFiles ? [c.branchFiles] : [])]) if (!list.includes(file)) list.push(file)
       }
       const holds = (tool: string) => !app && codeWrite(c.rid, tool)
       const edited = (tool: string, input: Record<string, unknown>, at?: string) => {

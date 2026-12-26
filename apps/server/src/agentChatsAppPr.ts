@@ -3,6 +3,7 @@ import type { AppChecks, AppSubmitBody, AppSubmitted, AppSynced } from '@rw/core
 import { SPEC_PATH, specLinkOf, withSpecLine } from '@rw/core/contract/agentWork'
 import { specHeld } from './agentWork.js'
 import { newPrRound, notStarted, type AppWork } from './appWorktree.js'
+import { refreshBranchFiles } from './branchFiles.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { CHECK_EVERY_MS, now, rowOf, type Stored } from './agentChatsBase.js'
@@ -21,6 +22,8 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
     const { c, w } = this.appOf(id)
     const pr = await w.submit(c.worktree!, c.branch!, { title: b.title, body: specBody(c, b.body), ...((c.agent ?? 'claude-code') !== 'claude-code' && !c.isolated && { unboxed: true }) })
     c.pr = { number: pr.number, url: pr.url }; startCi(c, now()); newPrRound(c)
+    this.touch(c) // PR 번호를 먼저 적는다: 아래에서 main을 받는 사이 앱이 꺼져도 남게
+    await refreshBranchFiles(c, { fetch: true })
     this.touch(c)
     return pr
   }

@@ -66,7 +66,7 @@ export interface HandFields {
 /** 작업 폴더 안의 고치기를 묻지 않는 권한 */
 const AUTO_MODES: ReadonlySet<ChatMode> = new Set(['edit', 'auto'])
 /** 일과 함께 옮기는 칸 */
-const WORK = ['worktree', 'branch', 'pr', 'ci', 'ciSince', 'ciFailed', 'ciSeen', 'ciRetries', 'merged', 'shipped', 'feedback', 'bundle', 'handed', 'taken', 'entrust', 'diffSeen', 'snap', 'work', 'stuck', 'boxed'] as const
+const WORK = ['worktree', 'branch', 'pr', 'ci', 'ciSince', 'ciFailed', 'ciSeen', 'ciRetries', 'merged', 'shipped', 'feedback', 'bundle', 'handed', 'taken', 'entrust', 'diffSeen', 'branchFiles', 'snap', 'work', 'stuck', 'boxed'] as const
 const LEFT_MAX = 20
 const FILES_MAX = 60
 const LAST_MAX = 4000
