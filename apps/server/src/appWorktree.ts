@@ -23,6 +23,7 @@ import { markPushed, markTheirs, pushWork, worktreeRestore, worktreeSnapshot } f
 import { clean, keepMockups, keptMockups, pushed, REMADE_HERE, restoreMockups, type Gh } from './appWorktreeTidy.js'
 import { localChecks, LOCAL_CHECKS, type LocalCheck } from './appLocalChecks.js'
 import { failedRun } from './ciLog.js'
+import { orRest, restChecks, restMergeable, restPrs } from './ghRest.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { HIGH_RISK_AREAS, mergeGuard, prRisk, type MergeRisk, type RiskArea } from './highRisk.js'
 import { t } from './i18n.js'
@@ -276,7 +277,8 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
   const at = (dir: string) => (fs.existsSync(dir) && !boxedClone(dir) ? dir : root)
   const prOf = async (dir: string, branch: string): Promise<{ number: number; url: string } | undefined> => {
     // gh의 --head는 이름만 본다: fork의 같은 이름 브랜치에서 연 PR은 이 대화의 것이 아니다
-    const one = HeadPrs.parse(JSON.parse(await ghRun(at(dir), ['pr', 'list', '--state', 'open', '--head', branch, '--json', 'number,url,isCrossRepository']))).find((p) => !p.isCrossRepository)
+    const d = at(dir), prs = await orRest(ghRun, d, async () => HeadPrs.parse(JSON.parse(await ghRun(d, ['pr', 'list', '--state', 'open', '--head', branch, '--json', 'number,url,isCrossRepository']))), () => restPrs(ghRun, d, branch))
+    const one = prs.find((p) => !p.isCrossRepository)
     return one && { number: one.number, url: one.url }
   }
   // 앱 저장소(root)를 바꾸는 git은 저장소 잠금 안에서: 앱 업데이트와 겹치면 엉킨다 (안정성 검토 #1). remove · dropBranch도 이 안에서 부른다
@@ -419,12 +421,9 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
     async checks(dir, branch) {
       const pr = await prOf(dir, branch)
       if (!pr) return { checks: [], done: false, ok: false }
-      let rows: CheckRow[] = []
-      try {
-        rows = JSON.parse(await ghRun(at(dir), ['pr', 'checks', String(pr.number), '--json', 'name,state,link'])) as CheckRow[]
-      } catch (e) {
-        rows = checkRowsOfError(e)
-      }
+      // GraphQL 호출 한도가 찼으면 REST로 읽는다 (12/27 피드백, ghRest.ts): 전에는 한도가 풀릴 때까지 모든 대화의 app_checks가 500이었다
+      const d = at(dir)
+      const rows = await orRest(ghRun, d, () => ghRun(d, ['pr', 'checks', String(pr.number), '--json', 'name,state,link']).then((o) => JSON.parse(o) as CheckRow[], checkRowsOfError), () => restChecks(ghRun, d, pr.number))
       // CI가 돌지 않는 PR (바뀐 파일이 모두 워크플로 경로 밖): 빠른 검사를 지났으니 건너뜀 한 줄로 끝난 것으로 본다
       const outside = async () => {
         if (!profile.ciPaths) return false
@@ -437,7 +436,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       let ok = done && checks.every((c) => OK.has(c.state))
       // 나온 검사가 모두 통과했어도(또는 아직 없어도) 시험 검사가 없으면 통과가 아니다 (12/25): main과 부딪혔으면 그렇다고 알리고(풀어야 CI가 시작한다), 아니면 CI가 아직 시작하지 않은 것으로 본다
       if (profile.testCheck && (ok || !checks.length) && !checks.some((c) => c.name === profile.testCheck) && !(ok && await outside())) {
-        const v = await ghRun(at(dir), ['pr', 'view', String(pr.number), '--json', 'mergeable']).then((o) => Mergeable.parse(JSON.parse(o)).mergeable, () => undefined)
+        const v = await orRest(ghRun, d, async () => Mergeable.parse(JSON.parse(await ghRun(d, ['pr', 'view', String(pr.number), '--json', 'mergeable']))).mergeable, () => restMergeable(ghRun, d, pr.number)).catch(() => undefined)
         if (v === 'CONFLICTING') {
           return { pr: pr.number, checks, done: true, ok: false, conflict: true,
             log: `This pull request conflicts with main, so the test CI (${profile.testCheck}) did not start. Call app_sync to merge main, resolve and commit the conflicts, check, and call app_submit again.` }
