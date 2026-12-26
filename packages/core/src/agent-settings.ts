@@ -101,7 +101,9 @@ export interface AgentSettings {
   agent?: AgentPrefKind
   /** 개발 기간 보고 규칙을 끈 때만 'off' (12/12, 설정 › 관리자 · 개발자). 이 컴퓨터의 값 (서버로 보내지 않는다) */
   devReport?: 'off'
-  /** 에이전트가 터미널 출력을 읽는 것을 끈 때만 'off' (12/14). 이 컴퓨터의 값 */
+  /** 터미널 출력 읽기를 끈 환경 (명세 138). 없으면 모두 켬. 이 컴퓨터의 값 */
+  terminalOff?: ChatEnv[]
+  /** 앞 버전이 읽는 값 (12/14): 한 환경에서라도 껐으면 'off'. 지금은 terminalOff를 본다 */
   terminalRead?: 'off'
 }
 
@@ -211,7 +213,7 @@ export function normalizeAgentSettings(raw: unknown, current?: AgentSettings): A
     ...((v) => v && { sync: v })(has(SERVER_SYNCS, src.sync) ? src.sync : base.sync),
     ...((v) => v && { agent: v })(has(AGENT_PREF_KINDS, src.agent) ? src.agent : base.agent),
     ...((v) => v === 'off' && { devReport: v })(has(DEV_REPORTS, src.devReport) ? src.devReport : base.devReport),
-    ...((v) => v === 'off' && { terminalRead: v })(has(DEV_REPORTS, src.terminalRead) ? src.terminalRead : base.terminalRead),
+    ...((v) => v.length > 0 && { terminalOff: v, terminalRead: 'off' as const })(normalizeTerminal(src, current)),
   }
 }
 
@@ -234,6 +236,23 @@ function normalizeFree(raw: unknown, base: readonly ChatEnv[] | undefined): Chat
   on.delete('central')
   return CHAT_ENVS.filter((e) => on.has(e))
 }
+
+/**
+ * 터미널 출력 읽기를 끈 환경 (명세 138). 바꾸기 몸은 환경마다 끔 · 켬이고 (예: { project: true }), terminalRead는 앞 버전 화면의 스위치 하나라 모든 환경에 듣는다.
+ * 저장된 값을 읽을 때 옛 terminalRead: 'off'는 모든 환경의 끔이다. 읽지 못하는 값도 모두 끈다
+ */
+function normalizeTerminal(src: Record<string, unknown>, current: AgentSettings | undefined): ChatEnv[] {
+  const raw = src.terminalOff
+  if (!current) {
+    if (Array.isArray(raw) && raw.length) return raw.every((e) => has(CHAT_ENVS, e)) ? CHAT_ENVS.filter((e) => raw.includes(e)) : [...CHAT_ENVS]
+    return (raw === undefined || Array.isArray(raw)) && (src.terminalRead === undefined || src.terminalRead === 'on') ? [] : [...CHAT_ENVS]
+  }
+  const off = new Set<ChatEnv>(src.terminalRead === 'off' ? CHAT_ENVS : src.terminalRead === 'on' ? [] : current.terminalOff)
+  for (const [k, v] of Object.entries(rec(raw))) if (has(CHAT_ENVS, k)) { if (v === true) off.add(k); else if (v === false) off.delete(k) }
+  return CHAT_ENVS.filter((e) => off.has(e))
+}
+/** 이 환경의 대화가 터미널 출력을 읽나 */
+export const readsTerminal = (s: Pick<AgentSettings, 'terminalOff'>, env: ChatEnv): boolean => !s.terminalOff?.includes(env)
 
 /**
  * 새 대화의 시작 권한 · 모델 · 노력. 기본(base) 하나를 모든 대화가 쓴다 (명세 138 「에이전트 설정을 줄이는 표」).

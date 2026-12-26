@@ -22,6 +22,6 @@ export function unconfirmedAnswerError(item: FeedbackItem, a: { state?: string }
 /** 그 판정을 적은 뒤의 항목 (차례 계산용: 적기 전에 문지기를 미리 본다). setFeedbackReview가 적는 모양과 같다 */
 export function withVerdict<T extends FeedbackItem>(item: T, verdict: FeedbackVerdict, note: string | undefined, now: Date): T {
   const b = item.review
-  const history = b ? [...(b.history ?? []), { verdict: b.verdict, at: b.at, ...(b.note && { note: b.note }), ...(b.edited && { edited: b.edited }) }] : []
+  const history = b ? [...(b.history ?? []), { verdict: b.verdict, at: b.at, ...(b.note && { note: b.note }), ...(b.edited && { edited: b.edited }), ...(b.approved && { approved: b.approved }) }] : []
   return { ...item, review: { verdict, at: stamp('t', now), ...(note?.trim() && { note: note.trim() }), ...(history.length && { history }) } }
 }

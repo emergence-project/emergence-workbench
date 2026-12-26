@@ -134,7 +134,7 @@ function PlanText({ text }: { text: string }) {
   </>
 }
 
-/** 계획 먼저: 에이전트가 보인 계획. 승인할 때 이어 갈 맡기는 정도(편집 자동 · 묻기)를 함께 고른다 */
+/** 계획 먼저: 에이전트가 보인 계획. 승인할 때 이어 갈 권한을 함께 고르고, 첫 답은 자동이다 (12/26 사용자 결정) */
 export function PlanCard({ chat, it, onError, dock, pager }: CardProps) {
   const { busy, answer } = useAnswer(chat, it.id, onError)
   const done = !!it.answer
@@ -154,10 +154,11 @@ export function PlanCard({ chat, it, onError, dock, pager }: CardProps) {
       {it.note && <div className="muted ac-hint">{t('한 말', 'Said')}: {it.note}</div>}
       {!done && <RestoredLine it={it} />}
       {!done && <>
-        <div className="muted ac-hint ac-choices-q">{t('이 카드는 사용자만 답합니다 · 명령은 승인 뒤에도 묻습니다', 'Only you can answer this card · Commands still ask after approval')}</div>
+        <div className="muted ac-hint ac-choices-q">{t('이 카드는 사용자만 답합니다 · 자동이어도 삭제 · 외부 전송은 묻습니다', 'Only you can answer this card · Auto still asks before deleting or sending outside')}</div>
         <Choices busy={busy}
           choices={[
             // 앱 고치기 대화는 노트가 아니라 작업 폴더의 파일을 고친다
+            { label: t('허락 · 자동', 'Allow, auto'), ui: '계획 승인 자동 버튼', run: () => void answer('allow', { mode: 'auto' }) },
             { label: t('허락 · 수정 자동', 'Allow, auto-edit'), ui: '계획 승인 버튼', run: () => void answer('allow', { mode: 'edit' }) },
             { label: t('허락 · 하나씩 확인', 'Allow, confirm one by one'), ui: '계획 승인 묻기 버튼', run: () => void answer('allow', { mode: 'ask' }) },
           ]}

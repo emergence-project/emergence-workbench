@@ -80,10 +80,6 @@ function AgentAuto() {
         </Select>
       </SetRow>}
       <AutoReview s={s} save={save} />
-      {/* 터미널 출력 읽기 (12/14 피드백 19:34 2단계 안 A): 처음은 켬. 끄면 대화의 에이전트가 오른쪽 사이드바 터미널의 최근 출력을 읽지 못한다 */}
-      <SetRow ui="터미널 출력 읽기" name={t('터미널 출력 읽기', 'Read the terminal')} desc={t('대화의 에이전트가 그 프로젝트 터미널의 최근 출력을 묻지 않고 읽습니다. 열쇠 · 토큰 꼴은 가리고, 대화에 읽은 줄 수가 남습니다.', 'Agents in a conversation read the latest output of that project\'s terminal without asking. Keys and tokens are masked, and the conversation shows how many lines were read.')}>
-        <Switch on={s.terminalRead !== 'off'} label={t('터미널 출력 읽기', 'Read the terminal')} onChange={(on) => save({ terminalRead: on ? 'on' : 'off' })} />
-      </SetRow>
       <AppFeedback s={s} save={save} />
     </div>}
   </>)
