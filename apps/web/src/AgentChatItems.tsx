@@ -34,6 +34,7 @@ import { AccountCard, AccountCardSpot, accountCardPending } from './AgentAccount
 import { EnvCard, EnvCardSpot, envCardPending } from './AgentEnvCard'
 import { InfoCard, InfoCardSpot, infoCardPending } from './AgentInfoCard'
 import { FeedbackCard,FeedbackCardSpot, feedbackCardPending } from './AgentFeedbackCard'
+import { GuideCard, GuideCardSpot, guideCardPending } from './AgentGuideCard'
 import { ProjectCard, ProjectCardSpot, projectCardPending } from './AgentProjectCard'
 import { SendCard, SendCardSpot, sendCardPending } from './AgentSendCard'
 import { TalkHead, TalkNote, TurnsCard, TurnsCardSpot, turnsCardPending } from './AgentTalk'
@@ -168,6 +169,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'env': return docked && envCardPending(it) ? <EnvCardSpot it={it} /> : <EnvCard chat={chat} it={it} />
     case 'account': return docked && accountCardPending(it) ? <AccountCardSpot it={it} /> : <AccountCard chat={chat} it={it} />
     case 'info': return docked && infoCardPending(it) ? <InfoCardSpot it={it} /> : <InfoCard chat={chat} it={it} onError={onError} />
+    case 'guide': return docked && guideCardPending(it) ? <GuideCardSpot it={it} /> : <GuideCard chat={chat} it={it} onError={onError} />
     case 'topic': return docked && topicCardPending(it) ? <TopicCardSpot it={it} /> : <TopicCard chat={chat} it={it} onError={onError} />
     case 'todos': return null
     case 'edit': return it.small ? <SmallEditLine chat={chat} it={it} onChanges={onChanges} /> : <EditLine chat={chat} it={it} onChanges={onChanges} />

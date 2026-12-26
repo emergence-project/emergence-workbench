@@ -85,7 +85,7 @@ function ChatArea({ chat, projects, topics }: { chat: Chat; projects?: { id: str
     : chat.rid === LIBRARY_RID ? t('개념노트를 고칩니다 · 연구 프로젝트는 읽기만', 'Edits concept notes · research projects are read-only')
       : s.kind === 'all' ? t('이 프로젝트 밖은 고칠 때마다 묻습니다', 'Asks each time before changing outside this project')
         : s.kind === 'project' ? t('다른 프로젝트와 개념노트는 읽기만', 'Other projects and concept notes are read-only')
-          : t('이 범위 밖은 읽기만 (다른 프로젝트 · 개념노트 포함)', 'Read-only outside this scope (other projects and concept notes too)')
+          : t('노트는 이 범위만, 코드는 이 프로젝트 안에서 · 다른 프로젝트와 개념노트는 읽기만', 'Notes only in this scope, code inside this project · other projects and concept notes are read-only')
   return <><dt>{t('담당 영역', 'Works in')}</dt><dd data-ui="대화 담당 영역"><span className="ac-info-area">{where}</span><span className="muted ac-info-sub">{rest}</span></dd></>
 }
 

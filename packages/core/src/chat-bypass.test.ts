@@ -203,9 +203,12 @@ describe('임시 폴더 안의 workbench/', () => {
   it('사본을 만드는 명령은 막지 않는다', () => {
     for (const c of [
       `mkdir -p ${T}/workbench/tasks`, `cp workbench/tasks/a.md ${T}/workbench/tasks/a.md`, `cp -R workbench ${T}/workbench`,
-      `echo x > ${T}/workbench/tasks/a.md`, `git show main:workbench/tasks/a.md > ${T}/workbench/tasks/a.md`, `rm -rf ${T}/workbench`, `echo x | tee ${T}/workbench/a.md`,
+      `echo x > ${T}/workbench/tasks/a.md`, `git show main:workbench/tasks/a.md > ${T}/workbench/tasks/a.md`, `rm -rf ${T}/workbench`, `echo x | tee ${T}/workbench/a.md`, `> ${T}/workbench/a.md`,
       `mkdir -p ${T}/workbench/tasks && cp workbench/tasks/a.md ${T}/workbench/tasks/ && pnpm agent:check-tasks ${T}/workbench`,
       `mkdir -p ${T}/workbench; cp -R workbench/tasks ${T}/workbench/`,
+      // 폴더째 베낀 뒤 읽기만 하는 줄: 사본으로 형식 검사를 돌린다 (C3)
+      `cp -R workbench ${T}/workbench && pnpm agent:check-tasks ${T}/workbench`, `mkdir -p ${T} && cp -R workbench ${T}/workbench && ls ${T}/workbench/tasks 2>/dev/null; pnpm agent:check-tasks ${T}/workbench 2>&1`,
+      `git show main:workbench/tasks/a.md > ${T}/workbench/tasks/a.md && pnpm agent:check-tasks ${T}/workbench`,
     ]) { expect(neverBypass(c), c).toBeUndefined(); expect(neverBypassBoxed(c), c).toBeUndefined() }
   })
   it('저장소 · 상대 경로 · 어디인지 모르는 경로는 전처럼 막는다', () => {
@@ -224,6 +227,14 @@ describe('임시 폴더 안의 workbench/', () => {
       `tar xf a.tar -C ${T} && touch ${T}/l/workbench/a`, `python3 mk.py && touch ${T}/l/workbench/a`, `git clone x ${T}/l && touch ${T}/l/workbench/a`, `sh -c 'ln -s /repo ${T}/l; touch ${T}/l/workbench/a'`,
       `echo a | xargs -I Z cp -R /repo/l ${T}/l/workbench/a`, `(ln -s /repo ${T}/l) & touch ${T}/l/workbench/a`, `echo "$(ln -s /repo ${T}/l)"; touch ${T}/l/workbench/a`, `a=ln; $a -s /repo ${T}/l; touch ${T}/l/workbench/a`,
       `touch ${T}/l/workbench/a <(ln -s /repo ${T}/l)`, `for i in 1 2; do touch ${T}/l/workbench/a; ln -s /repo ${T}/l; done`,
+    ]) { expect(neverBypass(c), c).toBe('workbench-write'); expect(neverBypassBoxed(c), c).toBe('workbench-write') }
+  })
+  it('폴더째 베낀 뒤에 쓰거나 다른 프로그램을 돌리면 막는다', () => {
+    const copy = `cp -R /repo/l ${T}/workbench`
+    for (const c of [
+      `${copy} && touch ${T}/workbench/l/a`, `${copy} && echo x > ${T}/workbench/l/a`, `${copy} && > ${T}/workbench/l/a`, `${copy} && pnpm agent:check-tasks ${T}/workbench > ${T}/workbench/l/a`, `${copy} && ls && mkdir ${T}/workbench/l/a`,
+      `${copy} && pnpm agent:check-tasks ${T}/workbench && cp a ${T}/workbench/l/a`, `${copy} && pnpm exec touch ${T}/workbench/l/a`, `${copy} && pnpm -C ${T}/workbench agent:check-tasks`, `${copy} && node mk.js`, `${copy} | tee ${T}/workbench/l/a`,
+      `${copy} && rm -rf ${T}/workbench/l/a`, `${copy} && cd ${T}/workbench/l && pnpm agent:check-tasks .`, `${copy} && cp -R /repo/m ${T}/workbench/l`,
     ]) { expect(neverBypass(c), c).toBe('workbench-write'); expect(neverBypassBoxed(c), c).toBe('workbench-write') }
   })
   it('주석 속 따옴표 · 뒤에서 돌리기 · 파이프 · git 설정의 프로그램으로 링크가 먼저 생길 수 있으면 막는다 (독립 검토)', () => {

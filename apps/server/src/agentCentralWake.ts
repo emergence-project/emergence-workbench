@@ -101,7 +101,7 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
         ko.push(`「${k.title}」 깊은 검토 ${e.log ? '실패' : e.text ? '찾음' : '이상 없음'}`)
         if (e.log) lines.push(`deep review failed: ${cut(e.log, 500)}. The hold is released.`)
         else if (e.text) lines.push(`deep review confirmed (hold released):\n${e.text}`, `버그/규칙: chat_send the fix to it. 의도: ask the user ("지금 확인할 것"), never block it yourself.`)
-        else lines.push('deep review found nothing; the hold is released. Its app_merge was refused during the hold: chat_send it one line to call app_merge again.')
+        else lines.push('deep review found nothing; the hold is released. If its app_merge was refused during the hold, or its pull request is high-risk work of a spec, chat_send it one line to call app_merge again (the app decides whether that opens a card).')
       } else if (e.kind === 'risk') {
         // 고위험 PR은 앱이 저절로 합치지 않는다 (12/1, highRisk.ts): 중앙이 독립 검토와 브리핑을 맡고, 합치기는 사용자가 허락 카드에서 허락한 app_merge만
         if (e.log === 'unread') {
@@ -111,7 +111,7 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
           continue
         }
         ko.push(`「${k.title}」 고위험 PR: 검토 · 승인 대기`)
-        lines.push(`its pull request touches a high-risk area (${e.text ?? ''}), so the app did not merge it by itself and never will. Follow the "Merging a pull request" row: start chat_review (hold: true), then brief the user in four points ("지금 확인할 것"). After the user approves in their own words, chat_send it to call app_merge: that call opens a card only the user answers, and the app merges only the commit allowed there.`)
+        lines.push(`its pull request touches a high-risk area (${e.text ?? ''}), so the app did not merge it by itself and never will. Follow the "Merging a pull request" row: start chat_review (hold: true, no focus), then brief the user in four points ("지금 확인할 것"). After the user approves in their own words, chat_send it to call app_merge: that call opens a card only the user answers, and the app merges only the commit allowed there.`)
       } else if (e.kind === 'ci') {
         ko.push(`「${k.title}」 CI 실패`)
         lines.push(`pull request check failed. Log tail:\n${tail(e.log ?? '', LOG_TAIL)}`)

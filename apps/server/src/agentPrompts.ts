@@ -111,7 +111,7 @@ export function appBriefLines(o: Omit<AppBrief, 'other'>): BriefLine[] {
     ...(o.screen ? [] : L('work', WORK_BRIEF)),
     // 시안 (11/19): 대화 화면이 mockups/ 경로를 찾아 그림과 새 창 링크로 보인다 (routes/agentMockups.ts, 화면 Mockups.tsx)
     ...L('check', 'Put screen mockups in mockups/ of this folder (not committed) as <name>.png, plus <name>.html with its css and pictures inline if you made one, and write their absolute path (…/agent-worktrees/<this folder>/mockups/<name>.png) in your text and report: the app shows the picture under that text and links the html.',
-    'Check your own work before submitting: `pnpm type-check`, `pnpm test` (or the one test file you touched, e.g. `pnpm --filter @rw/server exec vitest run src/<file>.test.ts`), and for screen changes `pnpm shots` and look at the pictures in shots/ yourself (SHOTS_PORT is already set for this conversation, and SHOTS_SCALE=1 keeps them half size). Every picture you read stays in this conversation and fills its context: open only the screens your change touches, once each, and do not read the same picture again; to compare many screens, hand it to a subagent that returns what it saw. Fix what fails before submitting.'),
+    'Check your own work before submitting: `pnpm type-check` and the tests of what you changed (e.g. `pnpm --filter @rw/server exec vitest run src/<file>.test.ts`). Leave the full `pnpm test` to CI (conversations share this CPU). CI is Linux: also run here the tests of what only this computer shows (isolation, service, paths). For screen changes run `pnpm shots` and look at the pictures in shots/ yourself (SHOTS_PORT is already set for this conversation, and SHOTS_SCALE=1 keeps them half size). Every picture you read stays in this conversation and fills its context: open only the screens your change touches, once each, and do not read the same picture again; to compare many screens, hand it to a subagent that returns what it saw. Fix what fails before submitting.'),
     ...L('check', `Do not push, open or merge PRs with git or gh yourself and do not touch the running app service: when the change is ready, call ${APP_SUBMIT} with a one-line Korean PR title and a body that follows the PR template; the app commits, pushes this conversation's own branch and opens or updates its pull request (other open PRs do not block it). GitHub CI then runs again. Call ${APP_CHECKS} with wait (minutes) to wait for the result; if a check fails, read the log, fix and call ${APP_SUBMIT} again. If the app says the branch conflicts with main, run \`git fetch origin main && git merge origin/main\`, resolve, check again and submit.`),
     // 앱 고치기와 연구 작업은 섞지 않는다 (명세 111 C7)
     ...L('scope', 'Do not create research tasks or claims from this conversation: it leaves only its pull request link.'),
@@ -142,7 +142,7 @@ export function appBriefLines(o: Omit<AppBrief, 'other'>): BriefLine[] {
 }
 
 /** 격리 안에서 도는 앱 고치기 대화의 안내 (명세 58). 위 줄들과 다르면 이 줄이 맞다 */
-const appBoxBrief = (other?: boolean): string => `Your commands run inside an OS sandbox, so the app does not stop to ask about them. This replaces what is said above where they differ. You can write only this folder and $TMPDIR (use mktemp -d "$TMPDIR/x.XXXXXX"), and local ports are open for tests and pictures. pnpm install, gh, git push and git repositories nested in this folder do not work here: packages and the latest main come from ${APP_SYNC}, ${other ? '' : 'GitHub is read with gh_read, '}and a new dependency is for the user to decide. ${APP_SUBMIT} does not run the checks for you: run pnpm type-check, the tests and ${other ? 'the checks this app\'s guidance names' : 'node scripts/ci/check-about.mjs, check-ports.mjs and check-ratchet.mjs'} before it. When something is blocked, do not try to get around it: use the tool named here or tell the user.`
+const appBoxBrief = (other?: boolean): string => `Your commands run inside an OS sandbox, so the app does not stop to ask about them. This replaces what is said above where they differ. You can write only this folder and $TMPDIR (use mktemp -d "$TMPDIR/x.XXXXXX"), and local ports are open for tests and pictures. pnpm install, gh, git push and git repositories nested in this folder do not work here: packages and the latest main come from ${APP_SYNC}, ${other ? '' : 'GitHub is read with gh_read, '}and a new dependency is for the user to decide. ${APP_SUBMIT} does not run the checks for you: run pnpm type-check, the tests${other ? '' : ' of what you changed'} and ${other ? 'the checks this app\'s guidance names' : 'node scripts/ci/check-about.mjs, check-ports.mjs and check-ratchet.mjs'} before it. When something is blocked, do not try to get around it: use the tool named here or tell the user.`
 
 /**
  * 다른 앱을 고치는 대화의 안내 (11/20, 퀀텀캐드): 올리기 · CI · 합치기 도구와 막는 명령은 같고,
@@ -276,7 +276,7 @@ export function promptOf(text: string, attach?: Attach[], o: { files?: boolean }
   // Claude Code 명령은 그대로 (붙인 것을 더하면 명령의 인자가 된다)
   if (CC_COMMAND.test(text.trim())) return text.trim()
   // 글 없이 첨부만 보낸 말 (12/24 피드백): 빈 글 대신 그렇다고 알린다
-  if (!text.trim()) text = '(The user sent only the attachments, with no message.)'
+  if (!text.trim()) text = attach?.some((a) => a.note) ? '(The user wrote no separate message. What the user says is in the notes on the attachments.)' : '(The user sent only the attachments, with no message.)'
   if (!attach?.length) return text
   const how: Record<Attach['kind'], string> = {
     note: 'note (read_note)', topic: 'topic (project_status / list_notes)', file: 'file (Read)', selection: 'selected text', paper: 'paper (library)', record: 'record (read_records)', connector: 'connector (MCP server; its tools are mcp__<name>__*, use them for this)',
@@ -284,7 +284,7 @@ export function promptOf(text: string, attach?: Attach[], o: { files?: boolean }
     screen: 'the screen the user is looking at (answer about it)',
   }
   const quote = (s?: string) => (s ?? '').split('\n').map((l) => `  > ${l}`).join('\n')
-  const lineOf = (a: Attach) => a.kind === 'selection' || a.kind === 'terminal' ? `- ${how[a.kind]} from ${a.ref}:\n${quote(a.text)}`
+  const lineOf = (a: Attach) => a.kind === 'selection' || a.kind === 'terminal' ? `- ${how[a.kind]} from ${a.ref}:\n${quote(a.text)}${a.note ? `\n  the user says about this text: ${a.note.split('\n').join('\n    ')}` : ''}`
     : a.kind === 'element' ? elementLines(a, o.files)
     : a.kind === 'screen' ? `- ${how.screen}: ${a.text ?? a.label} (${a.ref})`
     : `- ${how[a.kind]}: ${a.ref}${a.label && a.label !== a.ref ? ` (${a.label})` : ''}${a.kind === 'file' && a.text ? `\n  marked by the user: ${a.text}` : ''}`

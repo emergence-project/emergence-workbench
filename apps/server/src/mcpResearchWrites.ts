@@ -31,6 +31,7 @@ function hideTools(server: McpServer, names: readonly string[]): void {
  * - work_note: 대화가 제 작업 설명을 적는다 (명세 127 PR 2, agentWork.ts). 대화 기록만 고친다
  * - confirm_ask: 확정 카드를 열 뿐이다 (명세 95, agentConfirmCard.ts). 사용자가 답해야 앱이 올린다. 읽기 전용 대화는 서버가 거절한다
  * - project_info_propose: 프로젝트 정보 제안 카드를 열 뿐이다 (12/23, agentInfoCard.ts). 사용자가 카드에서 바꾸기를 눌러야 저장된다
+ * - guide_propose: 지침을 바꿀 글을 카드로 낸다 (명세 126, agentGuideCard.ts). 파일은 사용자가 카드에서 승인해야 바뀐다
  * - topic_propose: 주제 제안 카드를 열 뿐이다 (12/26, agentTopicCard.ts). 사용자가 카드에서 바꾸기를 눌러야 저장된다
  * - env_request: 폴더 · 사이트를 청하는 카드를 열 뿐이다 (명세 138, agentEnvAsk.ts). 사용자가 답해야 열린다
  * - account_propose: 돈이 드는 계정으로 바꾸자는 카드를 열 뿐이다 (명세 140, agentAccountCard.ts). 사용자가 화면에서 답해야 바뀐다
@@ -41,7 +42,7 @@ export const NOT_RESEARCH_WRITES: ReadonlySet<string> = new Set([
   'chat_open', 'chat_send', 'memo_write', 'chat_answer', 'chat_close', 'chat_archive', 'chat_unarchive', 'chat_priority', 'chat_move', 'chat_review',
   'room_ask', 'room_invite', 'room_remove', 'debate_open', 'pr_hold', 'decision_add', 'central_help', 'feedback_add', 'project_propose', 'project_send', 'feedback_revise',
   'repos_tidy', 'repos_pull', 'feedback_report', 'feedback_screen', 'chat_title', 'feedback_release', 'chat_message', 'request_close',
-  'wake_later', 'confirm_ask', 'project_info_propose', 'topic_propose', 'work_note', 'env_request', 'account_propose',
+  'wake_later', 'confirm_ask', 'project_info_propose', 'guide_propose', 'topic_propose', 'work_note', 'env_request', 'account_propose',
 ])
 
 export type ToolKind = 'read' | 'write' | 'unmarked'

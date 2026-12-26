@@ -3,7 +3,7 @@ import type { RecordSelection } from './RecordContext'
 import { readRecordSelection } from './recordMarks'
 
 /**
- * Watch text selections inside `box` (read view, `.ob-md`) and report them as source anchors.
+ * Watch text selections inside `box` (read view, `.ob-md`, and the conclusion line of a task report) and report them as source anchors.
  * The editor (`.cn-edit`) and the record menus report their own selections, so they are skipped.
  * Shared by research-note records (Comments.tsx) and concept-note memos (ConceptRecords.tsx).
  */
@@ -18,10 +18,12 @@ export function useRecordSelection(box: RefObject<HTMLElement | null>, source: s
       clearTimeout(timer)
       timer = setTimeout(() => {
         const s = window.getSelection()
-        if (!s || !box.current || !box.current.contains(s.anchorNode) || !box.current.contains(s.focusNode)) { report.current(null); return }
-        const element = s.anchorNode instanceof Element ? s.anchorNode : s.anchorNode?.parentElement
-        if (element?.closest('.cn-edit')) return
-        const root = element?.closest<HTMLElement>('.ob-md')
+        if (!s?.rangeCount || !box.current) { report.current(null); return }
+        // 고른 범위의 처음이 든 글: 마지막 문단을 세 번 누르면 끝은 노트 밖의 다음 칸에 닿는다
+        const start = s.getRangeAt(0).startContainer
+        const element = start instanceof Element ? start : start.parentElement
+        if (box.current.contains(start) && element?.closest('.cn-edit')) return
+        const root = element?.closest<HTMLElement>('.ob-md, .tk-rep-concl')
         report.current(root && box.current.contains(root) ? readRecordSelection(root, s, source, contentOffset) : null)
       }, 0)
     }

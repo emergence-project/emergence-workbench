@@ -53,13 +53,17 @@ export function rowState(e: FeedbackItem, chat?: ChatNow, now = Date.now()): Row
 export const passedLabel = (part: { met: number; total: number }): string => `${t('PR 통과', 'Passed in PR')} ${part.met}/${part.total}`
 export const PASSED_TIP = t('PR에서 통과한 완료 조건 수입니다. 줄의 ✓는 변경사항이 지금 앱에 들어 있어야 붙습니다', 'Done conditions that passed in the pull request. A line gets ✓ only once the fix is in the running app')
 
+/** 일부 반영의 두 버튼 이름 (12/26): 피드백 화면 · 크게 본 창 · 폰이 함께 쓴다 */
+export const approvePartName = (n: number) => t(`통과한 ${n}개 승인`, `Approve ${n} passed`)
+export const restName = (n: number) => t(`남은 ${n}개 진행`, `Go ahead with ${n} left`)
+
 /**
  * 단계 줄에서 지난 단계에 ✓를 붙이나. 「앱에 반영」(3)은 고침이 지금 앱에 들어 있을 때(inApp === true)나 사용자가 승인했을 때만:
  * 완료 조건 줄의 ✓와 같은 규칙 (core doneLineMark의 shipped · approved, 12/25). 업데이트 전이면 ✓ 없이 남는다
  */
 export function stageDone(e: Pick<FeedbackItem, 'inApp' | 'review'>, stage: Stage, i: number): boolean {
   if (i >= stage.now) return false
-  return i !== APP_STAGE || e.inApp === true || e.review?.verdict === '승인'
+  return i !== APP_STAGE || e.inApp === true || (e.review?.verdict === '승인' && !e.review.approved)
 }
 export const APP_STAGE = 3
 
@@ -103,7 +107,7 @@ export const confirmOnly = (row: RowState): boolean => row.state === '반영 확
 
 /**
  * 행동 줄과 크게 본 창 위 줄의 주 버튼: 진행 승인 · 일부 반영 = 이대로 진행(진행), 반영 확인 · 답 확인 = 확인 · 닫기(승인). 그 밖은 없음.
- * 일부 반영은 완료 조건이 남아 닫지 못하고, 진행하면 에이전트가 남은 것을 마저 한다 (12/23).
+ * 일부 반영은 완료 조건이 남아 닫지 못하고, 진행하면 에이전트가 남은 것을 마저 한다 (12/23). 통과한 조건만 승인하는 버튼은 그 옆에 있다 (JudgeButton, 12/26).
  * talks(자동 처리를 켬): 답은 대화에서 하므로 답 필요에도 이대로 진행을 둔다 (12/23)
  */
 export function primaryOf(row: RowState, talks = false): '진행' | '승인' | null {

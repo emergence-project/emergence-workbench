@@ -14,7 +14,7 @@ import { href } from './router'
 import { useDismiss } from './useDismiss'
 import { ATTACH_NAME, AttachTile, attachKey, chatInbox, ChipPeek, ImageCard, useInbox } from './ChatChips'
 import { ElementPicker, elementAttach, PICK_TO_FEEDBACK, PickSendMenu, type Picked, type PickToFeedback } from './elementPicker'
-import { captureScreen, cropShot } from './screenCapture'
+import { capturePart } from './screenCapture'
 import { placeOf, readableHash, screenLine } from './screenView'
 import { lastRecordSelection } from './RecordContext'
 import type { ComposerRoom } from './CentralRoom'
@@ -36,7 +36,7 @@ import type { Trust } from './chatTrust'
  */
 
 /** 입력란을 바깥에서 채울 때 (기다리는 지시 고치기). n이 바뀌면 채운다 */
-/** 바깥에서 입력란을 채울 것. text가 없으면 쓰던 글은 두고 붙일 것만 더한다 (대화에서 고른 글 「답글」) */
+/** 바깥에서 입력란을 채울 것. text가 없으면 쓰던 글은 두고 붙일 것만 더한다 (대화에서 고른 글 「대화에 첨부」) */
 export type Fill = { text?: string; n: number; attach?: Attach[]; images?: ImageIn[] }
 
 // ---------- 권한 · 모델 · 생각 깊이 ----------
@@ -50,7 +50,7 @@ export const TRUST_NAME: Record<Trust, string> = { read: t('읽기만', 'Read on
 export const APP_HINT: Record<Trust, string> = {
   read: t('읽기만 합니다. 명령은 돌리지 않습니다', 'Reads only. Runs no commands'),
   ask: t('파일 고치기 · 명령 · PR 올리기 · PR 합치기를 하나씩 묻습니다', 'Asks before each file edit, command, opening the PR and merging it'),
-  plan: t('먼저 계획을 보입니다. 승인할 때 이어 갈 방법(수정 자동 · 하나씩 확인)을 고릅니다', 'Shows a plan first. You choose how to continue (auto-edit or confirm one by one) when you approve it'),
+  plan: t('먼저 계획을 보입니다. 승인할 때 이어 갈 방법(자동 · 수정 자동 · 하나씩 확인)을 고릅니다', 'Shows a plan first. You choose how to continue (auto, auto-edit or confirm one by one) when you approve it'),
   edit: t('작업 폴더에서 묻지 않고 고치고 시험합니다. PR을 올리고, CI가 초록이면 묻지 않고 합칩니다. 웹 · 지우기 · 밖으로 보내기 · 작업 폴더 밖 · 비밀이 든 곳은 묻습니다', 'Edits and tests in its work folder without asking. Opens the PR and merges it without asking once CI is green. Asks for the web, deleting, sending outside, anything outside the work folder and places that hold secrets'),
   auto: t('작업 폴더에서 묻지 않고 고치고 시험하며, 웹도 묻지 않습니다. PR을 올리고, CI가 초록이면 묻지 않고 합칩니다. 지우기 · 밖으로 보내기 · 작업 폴더 밖 · 돈 · 계정 · 비밀이 든 곳은 묻습니다', 'Edits and tests in its work folder and uses the web without asking. Opens the PR and merges it without asking once CI is green. Asks for deleting, sending outside, anything outside the work folder, money, accounts and places that hold secrets'),
 }
@@ -227,7 +227,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     // 적던 글이 있으면 지우지 않고 그 뒤에 붙인다 (fillDraft와 같게, 12/22)
     if (fill.text !== undefined) { const had = text.trim(), next = `${had ? `${had}\n\n` : ''}${markdownToBullets(fill.text)}`; setText(next); setCaret(next.length) }
     // 기다리던 지시를 고칠 때 붙인 것 · 그림도 함께 돌아온다
-    if (fill.attach?.length) setAttach((a) => [...a, ...fill.attach!.filter((x) => !a.some((y) => y.kind === x.kind && y.ref === x.ref && y.text === x.text))])
+    if (fill.attach?.length) setAttach((a) => [...a, ...fill.attach!.filter((x) => !a.some((y) => attachKey(y) === attachKey(x)))])
     if (fill.images?.length) addPictures(fill.images.map((im, i) => ({ ...im, name: im.name || t(`그림 ${i + 1}`, `Image ${i + 1}`) })))
     box.current?.focus()
   }, [fill?.n]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -248,12 +248,11 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     setPicking(false)
     // 에이전트에게 가는 글은 짧게(elementAttach). 그림은 이 첨부에 딸려 한 칩으로
     const item = elementAttach(p)
-    setAttach((a) => [...a, item])
     box.current?.focus()
-    // 고르기 상자가 지워진 뒤 찍는다
+    // 고르기 상자가 지워진 뒤 찍는다. 칩은 찍은 뒤에 붙인다: 먼저 붙이면 입력란이 커져 고른 자리가 밀린다 (12/26)
     await new Promise((r) => requestAnimationFrame(() => setTimeout(r)))
-    const shot = await captureScreen()
-    const im = shot && await cropShot(shot, p.rect)
+    const im = await capturePart(p.measure)
+    setAttach((a) => [...a, item])
     if (im) addPictures([{ ...im, name: t('화면 요소', 'Screen element'), of: attachKey(item) }])
   }
 
@@ -369,7 +368,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
 
   /** 첨부 하나: 그림 카드와 같은 높이의 타일, 누르면 위에 펼쳐 보기(그림 · 경로 · 전문), × 는 오른쪽 위 (12/25 시안 attach A. 그 전에는 한 줄 칩, 11/30 시안 1절 안 B) */
   const tile = (id: string, a: Attach, im: ImageIn | undefined, remove: () => void) => (
-    <AttachTile key={id} kind={a.kind} label={a.label} title={a.text ?? a.ref} im={im} open={openChip === id} onOpen={() => setOpenChip(openChip === id ? null : id)} onRemove={remove} />
+    <AttachTile key={id} kind={a.kind} label={a.label} title={a.text ?? a.ref} note={a.note} im={im} open={openChip === id} onOpen={() => setOpenChip(openChip === id ? null : id)} onRemove={remove} />
   )
   return (
     <div ref={root} className={`ac-composer${dropping ? ' drop' : ''}`} data-ui="에이전트 입력란" onKeyDown={(e) => { if (e.target !== box.current) sendKey.onKeyDown(e) }}>

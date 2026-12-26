@@ -26,7 +26,7 @@ import { ownOutputs } from './agentOwnOutput.js'
 import { foldersAt, WallError, walls, type Wall } from './envFolders.js'
 import { AgentChatsFolders, codexEdited, codexSession } from './agentChatsFolders.js'
 import { APP_MERGE, describeStep, FILE_WRITE_TOOLS, judge, MCP, pathOf, PLAN_TOOL, posix, str, type PolicyCtx } from './agentPolicy.js'
-import { RISK_KEY, type MergeRisk } from './highRisk.js'
+import { RISK_KEY } from './highRisk.js'
 import { unreadShape, weighCard } from './critical.js'
 import { appBriefFor, briefFor, CC_COMMAND, reviewPrompt, turnOf } from './agentPrompts.js'
 import { nameByAgent, needsTitle, TITLE_BRIEF } from './agentChatTitle.js'
@@ -208,9 +208,9 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         if (questions) return askQuestions(questions, input, from)
         // 고위험 PR의 합치기 (12/1, highRisk.ts): 판정 바로 앞에 PR이 바꾼 파일을 읽어 둔다. 파일 목록만 읽지 못하면 고위험처럼 사용자에게 묻고,
         // PR의 끝 커밋도 읽지 못하면(gh 오류) 허락할 커밋이 없으니 카드 없이 돌려보낸다 (합치지 않는다, 잠시 뒤 다시 부르게)
-        let risk: MergeRisk | undefined
+        let risk: ReturnType<NonNullable<PolicyCtx['mergeRisk']>>
         if (app?.risk && tool === `${MCP}${APP_MERGE}` && c.worktree && c.branch) {
-          try { risk = await app.risk(c.worktree, c.branch) } catch {
+          try { risk = await app.risk(c.worktree, c.branch); if (risk) risk = { ...risk, clear: await this.specMerge(c, risk) } } catch {
             this.push(c, { kind: 'blocked', at: now(), tool: APP_MERGE, reason: t('PR을 읽지 못해 합치지 않았습니다 (잠시 뒤 다시)', 'Could not read the pull request, so nothing was merged (try again in a moment)'), ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }) })
             return { allow: false, message: 'The app could not read this pull request from GitHub (gh failed), so it cannot tell whether it touches a high-risk area. Nothing was merged. Wait a moment and call app_merge again; if it keeps failing, tell the user.' }
           }
@@ -220,9 +220,9 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         const v = judge(ctx, tool, input)
         const risky = v.kind === 'ask' && v.key.startsWith(RISK_KEY)
         // 새 카드를 띄우면 앞 카드의 허락은 버린다: 이 카드에서 거절하면 허락이 남지 않는다. 다시 켜기 전의 허락도 이 호출에는 쓰지 않고 버린다 (12/1 독립 검토)
-        if (risky) { delete c.riskOk; if (c.preAllowed?.match === matchOf(tool, input)) delete c.preAllowed }
+        if (risky) { delete c.riskOk; delete c.noCard; if (c.preAllowed?.match === matchOf(tool, input)) delete c.preAllowed }
         if (v.kind === 'allow') {
-          if (v.claim) { claim(v.claim, holds(tool)); edited(tool, input, v.claim) }
+          if (risk) { c.riskOk = risk.head; c.noCard = true } if (v.claim) { claim(v.claim, holds(tool)); edited(tool, input, v.claim) }
           return { allow: true, ...(v.note && { note: v.note }) }
         }
         if (v.kind === 'deny') {

@@ -14,6 +14,7 @@ summary:
   en: Every conversation's right sidebar has the same three panels (This conversation, Work status, Changes); only their contents differ by kind of conversation. Changes are folded per file, and the user comments on changed paragraphs of an opened file and send the comments to the agent at once.
 code:
   - apps/web/src/AgentChanges.tsx
+  - apps/web/src/AgentOverwritten.tsx
   - apps/web/src/AgentSidePanes.tsx
   - apps/web/src/agentPaneTab.ts
   - apps/server/src/agentChanges.ts
@@ -32,7 +33,7 @@ code:
   - 작업 현황은 보통 대화가 내 차례(답할 카드) · 작업 목록 · 할 일 · 승인한 계획 · 관리하는 대화 · [백그라운드 일](#/about/agents/background-work), 중앙이 [내 차례 · 작업 목록 · 관리하는 대화](#/about/agents/central-conversation), 토론이 단계와 판정입니다. 관리하는 대화는 그 대화가 연 대화이고, 프로젝트의 주 대화는 제가 연 대화를 여기서 봅니다(12/23). 없는 절은 숨깁니다. 폰처럼 패널을 둘 자리가 없는 폭에서는 대화 머리의 단추가 작업 현황을 시트로 엽니다(12/24).
   - **작업 목록**(12/24, 명세 127. 12/25 「작업 설명」에서 이름을 바꿈): 그 대화가 직접 하는 일의 목록입니다. 에이전트가 도구 `work_note`로 적고, 앱은 요약을 만들려고 모델을 따로 부르지 않습니다.
     - 진행 중인 작업은 모두 보이고, 시작 전 작업은 사용자가 정한 차례의 첫 하나만 보입니다. 나머지 시작 전 작업은 「나머지 n개 ›」에 접고, 펼치면 끝나지 않은 작업이 모두 차례대로 보입니다(12/25). 머리줄의 수는 끝나지 않은 작업 모두입니다.
-    - 줄마다 제목 · 단계(진행 중 · 완료, 시작 전은 속이 빈 점) · 요청 요약 · 지금 하는 일이 있습니다. 줄을 누르면 그 작업이 나온 내 말(원문과 시각) · 바꿀 것 · 완료 조건 · 건드릴 영역 · 둔 곳이 펼쳐집니다. 요약이 맞는지는 사용자가 내 말과 견주어 봅니다. 앱은 뜻을 판정하지 않습니다.
+    - 줄마다 제목 · 단계(진행 중 · 완료, 시작 전은 속이 빈 점) · 요청 요약 · 지금 하는 일이 있습니다. 줄을 누르면 그 작업이 나온 내 말(원문과 시각) · 바꿀 것 · 완료 조건 · 건드릴 영역 · 둔 곳이 펼쳐집니다. 요약이 맞는지는 사용자가 내 말과 견주어 봅니다. 앱은 뜻을 판정하지 않습니다. 내 말은 「n개 보기 ›」 한 줄로 접혀 있고, 누르면 원문이 모두 보입니다. 글 없이 첨부만 보낸 말은 여기서 빼고 세지 않습니다(12/26).
     - 원본은 하나입니다. 명세 · 작업 노트 · 피드백 · PR · 할 일이 있는 작업은 요약과 링크만 두고, 바꿀 것 · 완료 조건 · 건드릴 영역은 그 원본에 둡니다. 명세 · 할 일 · 피드백에서 시작한 대화는 앱이 첫 작업에 그 링크를 채웁니다. 명세 링크는 앱 문서에서 그 글을 엽니다.
     - 머리줄은 최신 검사 넷의 결과입니다. 하나라도 걸리면 「반영 전 n ›」(누르면 까닭), 없으면 「최신 · n분 전 확인」입니다. 앱은 화면을 읽을 때 검사합니다.
       1. 어느 작업에도 들지 않은 내 말. 원문 그대로 「정리 전」 줄로도 보입니다. 「응」 같은 말은 에이전트가 「작업 아님」으로 적습니다.
@@ -55,6 +56,7 @@ code:
   - 중앙은 패널을 따로 기억하고, 처음에는 작업 현황입니다. 「이 대화」 패널은 [그 절](#/about/agents/this-conversation)에 적었습니다.
 - **파일마다 접기**(11/24): 변경사항은 처음에 파일마다 한 줄(파일 · +n −n)로 접혀 있고, 누르면 그 파일만 펼쳐집니다. 파일이 하나여도 같고, 「모두 펼치기」로 한꺼번에 엽니다. 펼친 파일은 그 대화에서 기억하고, 대화 줄의 「변경사항 보기」는 그 파일을 펼쳐 둡니다. 코멘트를 단 파일은 접히지 않습니다.
 - 펼친 파일은 고친 문단마다 − · +를 보이고, 문단을 눌러 코멘트를 달아 「에이전트에게 보내기」로 한꺼번에 보냅니다. 적던 코멘트는 다른 패널이나 대화를 보고 와도 남습니다(12/26). 승인 · 되돌리기는 그 파일의 「수정 검토 ›」에서 합니다.
+- **덮어쓴 파일**(12/26): 프로젝트 대화가 커밋하지 않은 파일을 덮어썼으면 파일마다 「복원」이 보입니다. 누르면 덮어쓰기 전 내용으로 바뀌고, 알림의 「되돌리기」나 목록의 「복원 전」 줄로 다시 돌아갑니다. 지금 내용이 이미 커밋에 있으면 사본을 남기지 않으므로 git으로 되돌립니다. 사본의 규칙은 [맡기는 대화](#/about/agents/agent-conversations)에 있습니다.
 - 패널의 폭은 끌어서 바꾸고, 정한 폭은 다음에도 그대로입니다(11/19).
 ### 목적
 - 대화를 따라 읽지 않고도 그 대화가 무엇을 하고 있고 무엇을 고쳤는지 봅니다.
@@ -103,13 +105,18 @@ code:
   - 다시 볼 때: 접힌 대화 때문에 사용자가 진행을 놓치면
   - 출처: 12/26 사용자 결정
 
+- **작업 목록의 펼친 줄에서 「내 말」을 「n개 보기 ›」로 접는다.** (2026-12-26)
+  - 까닭: 짧은 답이 여럿 이어지면 완료 조건을 밀어낸다. 요약과 견주어 볼 때만 편다.
+  - 다시 볼 때: 접힌 탓에 잘못 이해한 요약을 사용자가 놓치면
+  - 출처: 12/26 사용자 결정
+
 <!-- en -->
 - Editing a note leaves one line in the conversation (file · +n −n), and the edits gather in that conversation's Changes panel. In a conversation inside a project, "Review edits ›" on a note-edit line opens the changes in place for review.
 - **The same three panels** (11/30): every conversation has This conversation, Work status and Changes; only the contents differ by kind of conversation.
   - Work status holds, for an ordinary conversation, Your turn (cards to answer), the work list, to-dos, the approved plan, managed conversations and [Background work](#/about/agents/background-work); for Central, [Your turn, the work list and Managed conversations](#/about/agents/central-conversation); for a debate, the steps and verdicts. Managed conversations are those this conversation opened, so a project's main conversation follows the ones it opened here (12/23). A section with nothing in it hides. Where there is no room for the panel, as on a phone, a button in the conversation header opens Work status as a sheet (12/24).
   - **Work list** (12/24, spec 127; renamed from Work description on 12/25): the list of what this conversation does itself. The agent writes it with the `work_note` tool, and the app calls no model to make a summary.
     - Every item in progress shows, and of the items not started only the first in the user's order. The other items not started fold under "n more ›"; opening it shows every unfinished item in order (12/25). The count in the header covers every unfinished item.
-    - Each row has a title, a stage (Working or Done; work that has not started shows a hollow dot), a summary of the request and what it does now. Clicking a row opens the messages it came from (the user's own words and the time), what changes, the done condition, the areas it touches and where the work is. The user compares the summary with their own words; the app does not judge the meaning.
+    - Each row has a title, a stage (Working or Done; work that has not started shows a hollow dot), a summary of the request and what it does now. Clicking a row opens the messages it came from (the user's own words and the time), what changes, the done condition, the areas it touches and where the work is. The user compares the summary with their own words; the app does not judge the meaning. The user's words fold to one line, "Show n ›", and a click shows them all. A message sent with only an attachment and no text is left out here and not counted (12/26).
     - There is one source. A work item with a spec, task note, feedback item, pull request or to-do keeps only the summary and the links; what changes, the done condition and the areas stay in that source. When a conversation starts from a spec, a to-do or a feedback item, the app fills that link in the first work item. A spec link opens the document in App docs.
     - The header shows the result of four freshness checks: "n not reflected ›" when any of them finds something (click for the reasons), otherwise "Up to date · checked n min ago". The app checks when the screen is read.
       1. A message of the user that is in no work item. It also shows as a "Not sorted" row in the user's own words. The agent marks a message such as "yes" as not work.
@@ -132,6 +139,7 @@ code:
   - Central remembers its panel separately and starts on Work status. The This conversation panel is described in [its section](#/about/agents/this-conversation).
 - **Folded per file** (11/24): Changes start folded to one line per file (file · +n −n), and clicking one opens only that file. The same holds with one file, and "Expand all" opens them together. Opened files are remembered per conversation, and "See changes" on a conversation line opens that file. A file with comments stays open.
 - An opened file shows − and + per changed paragraph; click a paragraph to comment, and "Send to agent" sends all comments at once. Comments not sent yet stay when the user looks at another panel or conversation and comes back (12/26). Approve and revert happen in "Edit review ›" for that file.
+- **Overwritten files** (12/26): when a project conversation overwrote a file that was not committed, the panel shows "Restore" for each file. It brings back the text from before the overwrite; "Undo" on the notice or the "before restore" row goes back again. If the current text is already committed the app keeps no copy, so use git to go back. The rules for the copies are in [Conversations started from the app](#/about/agents/agent-conversations).
 - Drag to change the width of the panel; the width stays next time (11/19).
 ### Purpose
 - See what a conversation is doing and what it changed without reading through it.
@@ -178,4 +186,9 @@ code:
 - **A line joins the dots of the work list, work not started is indented, and ↑ · ↓ on the row change the order. Managed conversations show up to three rows and fold the rest, with the box icon of their place in front.** (2026-12-26)
   - Why: the user tells work that runs side by side from what comes next without reading words. Many managed conversations made the list long. Ask is in the opened row, not on every row.
   - Revisit when: the user misses progress because a conversation is folded
+  - Source: 12/26 user decision
+
+- **In an opened work list row, "My words" folds to "Show n ›".** (2026-12-26)
+  - Why: several short answers in a row push the done condition down. The user opens them only to compare them with the summary.
+  - Revisit when: the user misses a misunderstood summary because the words are folded
   - Source: 12/26 user decision
