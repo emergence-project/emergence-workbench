@@ -36,6 +36,7 @@ code:
   - 대화 종류 「피드백 검수」의 권한은 읽기만이고, 계정 · 모델 · 노력은 대화 기본 설정의 기본값을 따릅니다(12/26).
   - 비용과 실패: 하루 3번까지, 도는 검수가 있으면 겹쳐 열지 않고, 대기 수로 여는 검수는 앞 검수 1시간 뒤부터, 검수가 오류로 끝나면 1시간 쉽니다. 다른 컴퓨터를 서버로 쓰면 이 컴퓨터는 저절로 열지 않습니다.
 - **사용자:** 피드백 화면의 「에이전트 제안」 갈래에서 검수가 올린 보고를 보고서로 읽습니다. 「승인 · 피드백으로」로 받으면 피드백 원문에 그 유형의 항목 하나가 생기고 남긴 이는 「에이전트」입니다. 그 뒤는 여느 피드백과 같습니다.
+  - 받을 때 앱은 GitHub의 새 답을 먼저 받아 옵니다. 다른 컴퓨터에서 이미 받은 보고면 새 피드백을 만들지 않고 처음 만든 피드백을 잇습니다. 새 답을 이 컴퓨터에 합치지 못했으면 이미 받은 보고라고 알립니다. GitHub에 닿지 못하면 이 컴퓨터의 기록만 보고 받습니다(12/27).
   - 「거절」할 수 있습니다. 검수가 거른 것은 한 줄 요약(합침은 합친 곳, 거름은 기준과 첫 까닭)과 함께 보이고 「복원」으로 올립니다(사용자가 거절한 것은 복원하지 않습니다). 까닭 전체는 보고서의 「검수」 칸에 있습니다.
   - 표가 좁으면 「분야」 · 「유형」부터, 더 좁으면 「중요도」 · 「긴급성」까지 접습니다. 「내용」은 늘 보이고, 접힌 칸은 펼친 보고서에 있습니다(12/26).
   - 「의견 보내기」의 글은 검수 대화에 바로 보내지 않고 쌓았다가 다음 검수가 모아 읽습니다. 올린 것이 있으면 알림 종에 한 줄이 뜨고, 누르면 에이전트 제안 갈래(`#/feedback/proposals`)가 열립니다.
@@ -96,6 +97,7 @@ code:
   - The conversation kind "Feedback screening" is read only, and its account, model and effort follow Conversation defaults (12/26).
   - Cost and failure: at most three a day; never two at once; one opened by the waiting count only an hour after the previous; an hour's pause after one ends in an error. When another computer is the server, this one does not open it by itself.
 - **The user:** reads the reports the screening raised in the "Agent proposals" branch of the Feedback screen. "Accept · to feedback" adds one item of that type to the feedback file, left by "Agent"; from there it is ordinary feedback.
+  - On accepting, the app first gets the new answers from GitHub. If another computer already accepted the report, it makes no new feedback and links the first one. If the new answers could not be merged on this computer, it says the report is already accepted. If GitHub cannot be reached, it accepts from this computer's records alone (12/27).
   - The user can reject a report. Reports the screening dropped show with a one-line summary (where it was merged, or the criterion and first reason of a drop), and "Restore" raises them (a report the user rejected is not restored). The full reasons are in the Screening row of the report.
   - A narrow table folds Area and Type first, and Importance and Urgency when it is narrower still. Report always shows, and the folded values are in the opened report (12/26).
   - A reply is not sent to the screening at once; the next screening reads them together. While some are raised, the bell shows one line that opens the Agent proposals branch (`#/feedback/proposals`).
