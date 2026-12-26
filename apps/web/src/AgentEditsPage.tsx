@@ -332,10 +332,10 @@ function HunkRow({ rv, h, onGoto, picked, expanded, busy, render, raw, talks, ta
           return <div className="ae-tg" role="cell"><IconButton type="button" sm className="ae-expand tip-start" data-ui="펼치기 버튼" aria-expanded={expanded} aria-disabled={!hasContext}
             data-tip={tip} aria-label={tip} onClick={hasContext ? onToggle : undefined}>{expanded ? Icon.collapse : Icon.expand}</IconButton></div>
         })()}
-        <div className="ae-cell base" role="cell" ref={baseRef}>
+        <div className="ae-cell base" role="cell" data-label={t('전', 'Before')} ref={baseRef}>
           {info && !raw ? <InfoText text={h.base} other={h.current} side="del" /> : h.base ? <HunkText key={`${k}:${h.base}`} text={h.base} render={render} /> : <p className="ae-none">{t('새 문단', 'New paragraph')}</p>}
         </div>
-        <div className="ae-cell" role="cell">
+        <div className="ae-cell" role="cell" data-label={t('후', 'After')}>
           {/* 이유 줄은 칠하지 않게 바뀐 글만 감싼다 */}
           <div ref={editing === null ? curRef : undefined}>
             {info && editing !== null ? <InfoEdit value={editing} onChange={edit.write} />

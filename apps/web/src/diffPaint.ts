@@ -90,11 +90,11 @@ function paintAtoms(atoms: Atom[], changed: boolean[], cls: string) {
   }
 }
 
-/** 전 · 후 칸의 그린 글을 비교해 칠한다. 칠한 것이 있으면 true */
-export function paintDiff(base: Element, current: Element): boolean {
+/** 전 · 후 칸의 그린 글을 비교해 칠한다. 칠한 것이 있으면 true. always: 절반 넘게 바뀌어도 칠한다 (이름처럼 짧은 값) */
+export function paintDiff(base: Element, current: Element, always = false): boolean {
   const a = atomsOf(base), b = atomsOf(current)
   const flags = changedFlags(a.map((x) => x.key), b.map((x) => x.key))
-  if (!flags || !worthPainting(flags)) return false
+  if (!flags || !(always || worthPainting(flags))) return false
   paintAtoms(a, flags.a, 'ae-del')
   paintAtoms(b, flags.b, 'ae-ins')
   return true

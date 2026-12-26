@@ -277,7 +277,15 @@ describe('C11 맡은 대화', () => {
       expect(h).not.toContain('ac-new-dock')
     }
   })
-  it('어느 대화를 열지는 맡은 대화의 상태와 주 대화로 정한다. 다른 컴퓨터의 대화는 그곳에서 일하므로 맡은 대화 그대로다', () => {
+  it('맡은 대화를 보관했으면 의견을 모으는 동안에도 본문에 「대화 복원」과 「주 대화에 말하기」가 한 번씩 있다', () => {
+    const t = task({ claims: [claim({ verdict: 'send-back', reason: '표도' })] })
+    for (const delivery of ['no-chat', 'waiting', 'unsent', 'none'] as const) {
+      const h = wrap(<TaskDoc rid="r" task={t} v2={t.v2} canWrite topics={[]} onSaved={() => {}} tocOwner={null} />,
+        (q) => { chats([row({ id: 'c-1', archived: true }), MAIN])(q); q.setQueryData(qk.taskRuns('r', 't'), RUNS); q.setQueryData(qk.taskMarks('r', 't', 'h'), marks(t, { delivery })) })
+      expect([delivery, count(h, 'data-ui="대화 복원"'), count(h, 'data-ui="주 대화에 말하기"')]).toEqual([delivery, 1, 1])
+    }
+  })
+  it('어느 대화를 열지는 맡은 대화의 상태와 주 대화로 정한다.다른 컴퓨터의 대화는 그곳에서 일하므로 맡은 대화 그대로다', () => {
     const at = (x: object) => row(x) as unknown as ChatRow
     expect([holderGone(undefined, undefined), holderGone('c-1', undefined), holderGone('c-1', at({ id: 'c-1', archived: true })), holderGone('c-1', at({ id: 'c-1' })), holderGone('c-1', at({ id: 'c-1', archived: true, machine: 'other' }))]).toEqual([true, true, true, false, false])
     expect(taskMain([at({ id: 'c-1' }), at(MAIN)], 'r')?.id).toBe('c-main')

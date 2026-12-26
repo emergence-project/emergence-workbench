@@ -155,12 +155,12 @@ describe('새 설치에서 꺼진 실험은 흔적이 없다', () => {
   })
 })
 
-// 새 설치의 Claude 시작 권한 (2026-12-26 사용자 결정): 격리되어 도는 대화는 「맡기기」, 아니면 「묻기」.
+// 새 설치의 Claude 시작 권한 (2026-12-26 사용자 결정): 격리되어 도는 대화는 「자동」, 아니면 「묻기」.
 // 그 전 새 설치(12/13 ~ 12/25, start 표식 없음)와 옛 설치(firstRun 없음), 저장한 값은 그대로
 describe('새 설치의 시작 권한', () => {
   const start = (a: AgentSettings, rid: string, isolated: boolean, agent: 'claude-code' | 'codex' = 'claude-code') =>
     startOf({ rid, text: 'x', agent }, convKindOf({ rid }), a, undefined, () => isolated).mode
-  it('새 설치는 격리되어 도는 대화가 맡기기, 아니면 묻기, Codex · Gemini는 그대로 묻기', () => {
+  it('새 설치는 격리되어 도는 대화가 자동, 아니면 묻기, Codex · Gemini는 그대로 묻기', () => {
     const d = dir('agents-new')
     expect(markFirstRun(d)).toBe(true)
     const a = new Registry(d).agents
@@ -181,7 +181,7 @@ describe('새 설치의 시작 권한', () => {
     expect(b.start).toBeUndefined()
     expect(start(b, 'p', true)).toBe('ask')
   })
-  it('12/13 ~ 12/25에 처음 켠 설치는 격리와 상관없이 그대로다: 여는 대화는 묻기, 앱이 여는 대화는 맡기기', () => {
+  it('12/13 ~ 12/25에 처음 켠 설치는 격리와 상관없이 그대로다: 여는 대화는 묻기, 앱이 여는 대화는 자동', () => {
     const d = dir('agents-fresh')
     fs.mkdirSync(d, { recursive: true })
     fs.writeFileSync(path.join(d, 'config.yaml'), 'firstRun: 2026-12-20T00:00:00.000Z\n')

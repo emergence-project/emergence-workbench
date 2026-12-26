@@ -220,10 +220,16 @@ export const DEFAULT_SCREENS = [
   ['agent-confirm-card', '#/agent/{done}', '확정할 것'],
   ['agent-confirm-public', '#/agent/{done}', '확정할 것'],
   ['agent-confirm-done', '#/agent/{done}', '확정 카드'],
-  // 프로젝트 정보 제안 카드 (12/23 피드백 09:12): 바꿀 칸만 지금 → 바꿈 · 「수정」이 연 수정 창(제안한 값) · 답한 뒤의 줄 (shots.mjs)
+  // 프로젝트 정보 제안 카드 (12/23 피드백 09:12, 12/26 변경 전 | 변경 후): 바꿀 칸 · 「수정」이 연 수정 창(제안한 값) · 답한 뒤의 줄 (shots.mjs)
   ['agent-info-card', '#/agent/{done}', '바꿀 프로젝트 정보'],
   ['agent-info-edit', '#/agent/{done}', '프로젝트 고치기 칸', ['프로젝트 정보 수정하기 버튼']],
   ['agent-info-done', '#/agent/{done}', '프로젝트 정보 카드'],
+  // 주제 제안 카드 (12/25 피드백 18:59): 변경 후 · 변경 전 · 설명 1,000자 · 「수정」이 연 주제 수정 창(제안한 값) · 답한 뒤의 줄 (shots.mjs)
+  ['agent-topic-card', '#/agent/{done}', '바꿀 주제'],
+  ['agent-topic-before', '#/agent/{done}', '바꿀 주제', ['변경 전 보기']],
+  ['agent-topic-long', '#/agent/{done}', '바꿀 주제'],
+  ['agent-topic-edit', '#/agent/{done}', '주제 설명', ['주제 수정하기 버튼']],
+  ['agent-topic-done', '#/agent/{done}', '주제 제안 카드'],
   // 폴더 · 사이트를 청하는 카드 (명세 138): 폴더 · 사이트 · 답한 뒤의 줄 (shots.mjs)
   ['agent-env-folder', '#/agent/{done}', '청한 폴더나 사이트'],
   ['agent-env-site', '#/agent/{done}', '청한 폴더나 사이트'],
@@ -524,7 +530,7 @@ export const DEFAULT_SCREENS = [
   ['settings-central-memo', '#/settings/agents/conversation', '중앙 메모'],
   // 권한과 자동화 범위: 대화의 권한(글, 명세 138 PR 3에서 권한 단계 표를 없앰) · 늘 묻는 것 · 에이전트 목록 · 자동으로 하는 일(질문 · 지시 처리, 자동 검토와 검토자, 앱 피드백) · 알림 · 앱이 정하는 값
   ['settings-agent-permissions', '#/settings/agents/permissions', '대화의 권한'],
-  // 새 대화의 권한 (명세 138 PR 3): 새 대화는 맡기기로 시작하고, 옛 값이 좁은 환경에는 「묻지 않게 바꾸기」가 보인다
+  // 새 대화의 권한 (명세 138 PR 3): 새 대화는 자동으로 시작하고, 옛 값이 좁은 환경에는 「묻지 않게 바꾸기」가 보인다
   ['settings-start-perm', '#/settings/agents/conversation', '새 대화의 권한'],
   ['settings-agent-always-ask', '#/settings/agents/permissions', '늘 묻는 것'],
   ['settings-agent-list', '#/settings/agents/permissions', '대화 에이전트 묶음'],

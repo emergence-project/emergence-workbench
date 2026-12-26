@@ -300,12 +300,12 @@ export const CentralKid = z.object({
 }).strict()
 // ---------- 중앙 방 (11/20 사용자 결정, 시안 https://claude.ai/artifact/1e4G2p1cQjgVNSSAZ9RFHr) ----------
 
-/** 방의 권한: read 읽기만(부르면 접힌 요약) · talk 발언(부르면 답함) · edit 수정(하위 대화 · 파일 · PR, 한 명 = 방장) */
+/** 방의 권한: read 요약(부르면 접힌 요약) · talk 답변과 제안(부르면 답하고 앱 개선을 피드백 카드로 제안, 12/26) · edit 수정(하위 대화 · 파일 · PR, 한 명 = 방장) */
 export const ROOM_PERMS = ['read', 'talk', 'edit'] as const
 /** 사용자 말고 방에 둘 수 있는 수 (§7-3). 서버가 초대를 막고, 화면이 초대 버튼과 「나 빼고 n명까지」 글에 쓴다 */
 export const ROOM_MAX = 4
 export const RoomMember = z.object({ agent: AgentId, perm: z.enum(ROOM_PERMS), by: z.enum(['user', 'host']), reason: z.string().optional(), at: z.string() }).strict()
-/** 방 규칙: hostInvite = 방장이 초대해도 됨(읽기만 · 발언까지), defaultPerm = 새로 들어올 때 권한, callMax = 방장이 한 번에 부르는 수.
+/** 방 규칙: hostInvite = 방장이 초대해도 됨(read · talk까지), defaultPerm = 새로 들어올 때 권한, callMax = 방장이 한 번에 부르는 수.
  *  @모두는 늘 서로의 답을 가린 채 동시에 답한다(독립). 서로 비판하는 일은 토론 대화가 맡는다 (11/20 「토론 + 정해진 4단계」가 「독립 | 토론」 고르기를 바꿈) */
 export const RoomRules = z.object({ hostInvite: z.boolean(), defaultPerm: z.enum(['read', 'talk']), callMax: z.number().int().min(1).max(3) }).strict()
 /** 토론 대화의 기록에 남는 방식: independent = 중앙의 @모두(비판 없음), debate = 토론 대화 */

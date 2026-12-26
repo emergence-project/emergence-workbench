@@ -82,12 +82,12 @@ export interface AgentSettings {
   /** 대화 종류마다 새 대화의 시작 권한 · 모델 · 노력 (12/1, agent-kinds.ts). 서버 값 (서버와 맞춘 맥은 서버에 적힘) */
   kinds: KindPrefs
   /**
-   * 「묻지 않게 바꾸기」를 누른 환경 (명세 138 PR 3). 그 환경의 새 대화는 옛 시작 권한(kinds의 trust)을 따르지 않고 「맡기기」로 시작한다.
+   * 「묻지 않게 바꾸기」를 누른 환경 (명세 138 PR 3). 그 환경의 새 대화는 옛 시작 권한(kinds의 trust)을 따르지 않고 「자동」으로 시작한다.
    * 옛 값은 지우지 않는다: 앞 버전은 이 칸을 모르고 kinds를 그대로 읽는다. 서버 값 (서버와 맞춘 맥은 서버에 적힘)
    */
   free?: ChatEnv[]
   /**
-   * 새 설치의 표식 (12/26 사용자 결정): 사용자가 시작 권한을 정하지 않은 동안, 격리되어 도는 새 대화는 「맡기기」, 아니면 「묻기」로 시작한다 (kindStart).
+   * 새 설치의 표식 (12/26 사용자 결정): 사용자가 시작 권한을 정하지 않은 동안, 격리되어 도는 새 대화는 「자동」, 아니면 「묻기」로 시작한다 (kindStart).
    * 처음 켤 때 한 번 적고(registryConfig.ts markFirstRun), 사용자가 시작 권한을 저장하면 지운다. 저장된 kinds · per는 「묻기」라, 이 칸을 모르는 앞 버전은 좁은 쪽으로 읽는다. 서버 값
    */
   start?: 'isolation'
@@ -328,10 +328,10 @@ export type StartSettings = Pick<AgentSettings, 'kinds' | 'per' | 'free' | 'star
 
 /**
  * 그 종류의 새 대화가 시작할 값 (설정만 보고. 직접 고른 것은 만드는 쪽이 앞세운다, apps/server/src/agentStartTrust.ts).
- * 권한 (명세 138 PR 3): 종류마다 고르던 시작 권한은 설정에서 없앴다. 새 대화는 「맡기기」(auto)로 시작한다.
+ * 권한 (명세 138 PR 3): 종류마다 고르던 시작 권한은 설정에서 없앴다. 새 대화는 「자동」(auto)로 시작한다.
  * 다만 옛 설정에 더 좁은 값이 있으면 그 값을 그대로 따른다(옮긴 뒤 넓어지는 대화가 없게): 그 줄 → 기본 줄의 이름.
- * 새 설치(start)에서 사용자가 정한 것이 없으면, 격리되어 도는 대화(isolated)는 「맡기기」, 아니거나 모르면 「묻기」다 (12/26 사용자 결정).
- * 사용자가 그 환경에서 「묻지 않게 바꾸기」를 눌렀으면(free) 옛 값을 따르지 않고 「맡기기」다. rid = 하위 대화의 환경을 가를 때 (없으면 옛 값을 따른다).
+ * 새 설치(start)에서 사용자가 정한 것이 없으면, 격리되어 도는 대화(isolated)는 「자동」, 아니거나 모르면 「묻기」다 (12/26 사용자 결정).
+ * 사용자가 그 환경에서 「묻지 않게 바꾸기」를 눌렀으면(free) 옛 값을 따르지 않고 「자동」이다. rid = 하위 대화의 환경을 가를 때 (없으면 옛 값을 따른다).
  * Claude는 그 이름이 Claude 에이전트 권한과 같으면 거기서 고친 자동 허용을 쓴다. 기본값보다 좁은 칸만 듣는다.
  * Codex · Gemini는 격리가 없는 대화의 권한(outsideCap)과 축마다 좁은 쪽, 사용자가 더한 에이전트는 「묻기」와, 계획은 묻기로. 중앙 · 피드백 검수는 고정 「읽기만」.
  * auto는 권한 이름의 기본값과 다를 때만 싣는다. model · effort: Claude만, 기본 하나
@@ -373,7 +373,7 @@ export function droppedPicks(s: Pick<AgentSettings, 'kinds' | 'per'>, first: str
 }
 
 /**
- * 대화의 입력란에서 고르는 권한 (명세 138 Q2 「셋만 남기기」): 맡기기(auto) · 계획 먼저(plan) · 읽기만(read).
+ * 대화의 입력란에서 고르는 권한 (명세 138 Q2 「셋만 남기기」): 자동(auto) · 계획 먼저(plan) · 읽기만(read).
  * 격리가 없는 대화에는 「묻기」(ask)가 함께 보인다. 격리되었는지 모르면(isolated가 true가 아님) 없는 것으로 본다. 계획은 Claude만.
  * 옛 값(편집 자동, 격리된 대화의 묻기)은 저장된 그대로 읽힌다: 지금 값(now)이 목록에 없으면 끝에 붙여 보인다. 고르지 않으면 그 값으로 돈다
  */
@@ -384,7 +384,7 @@ export function trustChoices(o: { isolated?: boolean; claude: boolean; now?: Age
 }
 
 /**
- * 옛 설정 때문에 「맡기기」보다 좁게 시작하는 종류 (명세 138 「옛 설정을 옮긴다」): 환경마다 Claude 대화의 종류와 그 시작 권한.
+ * 옛 설정 때문에 「자동」보다 좁게 시작하는 종류 (명세 138 「옛 설정을 옮긴다」): 환경마다 Claude 대화의 종류와 그 시작 권한.
  * 화면이 「묻지 않게 바꾸기」를 보일 환경을 정한다. 「묻지 않게 바꾸기」를 누른 환경과 중앙(늘 읽기만)은 비어 있다
  */
 export function narrowStarts(s: StartSettings, iso?: Parameters<typeof kindIsolated>[0]): Record<Exclude<ChatEnv, 'central'>, { kind: ConvKind; trust: AgentTrust }[]> {
@@ -396,7 +396,7 @@ export function narrowStarts(s: StartSettings, iso?: Parameters<typeof kindIsola
 
 /**
  * 허락 카드 아래의 한 줄이 그 대화에서 하는 일 (명세 138 PR 3 검토): 'free' = 눌러서 그 환경을 푼다, 'settings' = 풀지 않고 대화 기본 설정으로 보낸다, 없음 = 줄이 없다.
- * 줄은 이 대화의 종류가 「맡기기」보다 좁게 시작할 때만 보인다(같은 환경의 다른 종류만 좁으면 보이지 않는다).
+ * 줄은 이 대화의 종류가 「자동」보다 좁게 시작할 때만 보인다(같은 환경의 다른 종류만 좁으면 보이지 않는다).
  * 카드의 줄에는 어느 종류가 바뀌는지 보이지 않으므로, 그 환경에 종류마다 따로 고른 좁은 값(kinds의 그 줄 trust)이 있으면 카드에서 풀지 않는다:
  * 이 PR 전의 같은 줄도 기본 줄만 바꾸고 따로 고른 줄은 그대로 두었다. 그런 환경은 종류와 옛 값을 적어 보이는 설정 화면의 「묻지 않게 바꾸기」로 푼다
  */
@@ -424,9 +424,9 @@ function normalizePrefs(raw: unknown, base: Record<AgentPrefKind, AgentPref>): R
 
 /**
  * 새 설치(설정 파일의 firstRun 표식)의 처음 시작 권한. Claude 시작 권한을 저장했으면 그대로 읽는다.
- * - 12/26부터 처음 켠 설치(start 표식): 격리되어 도는 대화는 「맡기기」, 아니면 「묻기」 (kindStart). 저장된 값은 「묻기」라 앞 버전은 좁게 읽는다
- * - 12/13 ~ 12/25에 처음 켠 설치(표식 없음): 그때 값 그대로. 사용자가 여는 대화는 「묻기」, 앱이 여는 대화(앱 고치기 · 피드백 처리 · 중앙의 하위 대화)는 「맡기기」
- * - firstRun이 없는 옛 설치: 그 전 처음 값(DEFAULT_AGENT_SETTINGS, 「맡기기」). 이미 쓰던 맥이 업데이트로 바뀌지 않게
+ * - 12/26부터 처음 켠 설치(start 표식): 격리되어 도는 대화는 「자동」, 아니면 「묻기」 (kindStart). 저장된 값은 「묻기」라 앞 버전은 좁게 읽는다
+ * - 12/13 ~ 12/25에 처음 켠 설치(표식 없음): 그때 값 그대로. 사용자가 여는 대화는 「묻기」, 앱이 여는 대화(앱 고치기 · 피드백 처리 · 중앙의 하위 대화)는 「자동」
+ * - firstRun이 없는 옛 설치: 그 전 처음 값(DEFAULT_AGENT_SETTINGS, 「자동」). 이미 쓰던 맥이 업데이트로 바뀌지 않게
  */
 export function agentSettingsAtInstall(raw: unknown, newInstall: boolean): AgentSettings {
   const src = rec(raw), claude = rec(rec(src.per)['claude-code'])

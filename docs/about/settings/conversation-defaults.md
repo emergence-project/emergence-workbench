@@ -16,10 +16,10 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
 ---
 <!-- ko -->
 - 이 쪽은 새 대화의 권한 · 정하는 차례(그 대화에서 직접 고름 › 기본) · 계정 · 모델 · 노력 · 앱 개발 대화의 격리 · 중앙입니다. 종류마다 고르던 표는 12/26에 기본값 하나로 합쳤습니다.
-- **새 대화의 권한**(12/25, 명세 138): 새 대화는 「맡기기」로 시작합니다. 새 설치에서는 다릅니다(아래). 대화의 입력란에서 「계획 먼저」 · 「읽기만」으로 바꿉니다. 격리가 없는 대화에서는 「묻기」도 고릅니다. 중앙 대화는 늘 읽기만 합니다. 종류마다 고르던 시작 권한은 없앴습니다.
-  - **새 설치**(12/26부터 처음 켠 설치): 격리되어 도는 새 대화는 「맡기기」, 격리가 없거나 격리를 확인하지 못한 새 대화는 「묻기」로 시작합니다. 묻기로 시작하는 환경에는 종류와 단추 「묻지 않게 바꾸기」가 보입니다. 이미 쓰던 설치와 사용자가 저장한 권한은 그대로입니다.
-  - 저장된 옛 값이 「맡기기」보다 좁은 환경은 전처럼 시작합니다. 그 환경의 줄에 어느 종류가 무엇으로 시작하는지와 단추 「묻지 않게 바꾸기」가 보입니다. 누르면 그 환경의 새 대화가 「맡기기」로 시작합니다. 누르기 전에는 아무것도 넓어지지 않습니다.
-  - 누른 환경의 줄에는 전에 고른 값과 단추 「전에 고른 대로 되돌리기」가 보입니다. 누르면 그 환경이 다시 옛 값으로 시작합니다. 옛 값이 「맡기기」보다 좁지 않은 환경에는 줄이 없습니다.
+- **새 대화의 권한**(12/25, 명세 138): 새 대화는 「자동」으로 시작합니다. 새 설치에서는 다릅니다(아래). 대화의 입력란에서 「계획 먼저」 · 「읽기만」으로 바꿉니다. 격리가 없는 대화에서는 「묻기」도 고릅니다. 중앙 대화는 늘 읽기만 합니다. 종류마다 고르던 시작 권한은 없앴습니다.
+  - **새 설치**(12/26부터 처음 켠 설치): 격리되어 도는 새 대화는 「자동」, 격리가 없거나 격리를 확인하지 못한 새 대화는 「묻기」로 시작합니다. 묻기로 시작하는 환경에는 종류와 단추 「묻지 않게 바꾸기」가 보입니다. 이미 쓰던 설치와 사용자가 저장한 권한은 그대로입니다.
+  - 저장된 옛 값이 「자동」보다 좁은 환경은 전처럼 시작합니다. 그 환경의 줄에 어느 종류가 무엇으로 시작하는지와 단추 「묻지 않게 바꾸기」가 보입니다. 누르면 그 환경의 새 대화가 「자동」으로 시작합니다. 누르기 전에는 아무것도 넓어지지 않습니다.
+  - 누른 환경의 줄에는 전에 고른 값과 단추 「전에 고른 대로 되돌리기」가 보입니다. 누르면 그 환경이 다시 옛 값으로 시작합니다. 옛 값이 「자동」보다 좁지 않은 환경에는 줄이 없습니다.
   - 「서버와 맞춤」을 켠 맥의 서버가 옛 버전이면 「묻지 않게 바꾸기」가 저장되지 않습니다. 이때 화면이 서버의 앱을 업데이트하라고 알립니다.
   - 옛 값은 지우지 않습니다. 누른 환경만 따로 적어, 앞 버전의 앱으로 돌아가면 옛 값 그대로 읽힙니다. 에이전트는 이 단추를 누르지 못합니다.
   - 눌러도 그대로인 것: 중앙 · 피드백 검수 · 기록의 질문은 읽기만 하고, Codex · Gemini는 「격리가 없는 대화의 권한」을 넘지 않습니다.
@@ -77,7 +77,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
 - 서버가 이 칸을 모르는 옛 버전이면 이 컴퓨터는 서버 설정을 읽기만 합니다.
 ### 결정
 - **시작 권한 · 모델 · 노력은 대화 종류마다 고르고, 설정 값이 모든 종류 대화의 기본이며 그 대화에서 직접 고른 것만 예외다(사용자 결정, 같은 날 시안 「에이전트 설정 탭 넷」 2절).** (2026-12-01)
-- **종류마다 고르던 시작 권한을 없애고 새 대화는 「맡기기」로 시작한다. 옛 값이 더 좁은 환경은 사용자가 「묻지 않게 바꾸기」를 누를 때까지 전처럼 시작한다(명세 138 Q2 · 「옛 설정을 옮긴다」).** (2026-12-25)
+- **종류마다 고르던 시작 권한을 없애고 새 대화는 「자동」으로 시작한다. 옛 값이 더 좁은 환경은 사용자가 「묻지 않게 바꾸기」를 누를 때까지 전처럼 시작한다(명세 138 Q2 · 「옛 설정을 옮긴다」).** (2026-12-25)
   - 까닭: 환경의 폴더가 범위를 정하므로 종류 일곱에 권한을 따로 고를 까닭이 없다. 옮기면서 권한이 넓어지면 안 되므로 옛 값은 지우지 않고 그대로 따른다.
   - 다시 볼 때: 한 환경 안에서 종류마다 다른 권한이 필요하다는 말이 나올 때.
   - 출처: 사용자 결정(명세 138 Q2 「셋만 남기기」, 12/25)
@@ -85,7 +85,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
   - 까닭: 종류 여덟에 칸이 32개였고, 대화마다 달라질 수 있는 것은 대화에서 고르면 된다. 설정을 옮기는 일이 사용자 모르게 돈을 쓰게 하면 안 된다.
   - 다시 볼 때: 종류마다 다른 모델을 쓰고 싶어 대화마다 바꾸는 일이 잦을 때.
   - 출처: 사용자 결정(명세 138 Q3, 12/25 · 12/26)
-- **새 설치의 새 대화는 격리되어 돌면 「맡기기」, 아니면 「묻기」로 시작한다.** (2026-12-26)
+- **새 설치의 새 대화는 격리되어 돌면 「자동」, 아니면 「묻기」로 시작한다.** (2026-12-26)
   - 까닭: 격리된 대화는 환경의 폴더 밖을 고치지 못해 묻지 않아도 된다. 격리가 없으면 허락 카드가 막는 일을 맡는다.
   - 다시 볼 때: 처음 쓰는 사람이 묻기 카드가 너무 많거나 적다고 할 때.
   - 출처: 사용자 결정(12/26)
@@ -104,10 +104,10 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
 
 <!-- en -->
 - This page has Permission of new conversations, Which value wins (picked in that conversation › default), Account, model and effort, Isolation for app development, and Central. The table per conversation kind became one default on 12/26.
-- **Permission of new conversations** (12/25, spec 138): a new conversation starts at Delegate, except on a new install (below). The user changes it to Plan first or Read only in the conversation's input box. A conversation that is not isolated also offers Ask. The central conversation always reads only. The starting permission per conversation kind is gone.
-  - **New install** (first opened on 12/26 or later): a new conversation that runs isolated starts at Delegate. One that is not isolated, or whose isolation is not confirmed, starts at Ask. An environment that starts at Ask shows the kinds and a button, "Stop asking". Existing installs and a permission the user saved stay as they are.
-  - An environment whose earlier saved value is narrower than Delegate starts as before. Its row says which kinds start at what and has a button, "Stop asking". Pressing it makes new conversations of that environment start at Delegate. Nothing gets wider before the user presses it.
-  - The row of an environment where the user pressed it shows the values chosen before and a button, "Start as chosen before". Pressing it makes that environment start at the earlier values again. An environment whose earlier values are not narrower than Delegate has no row.
+- **Permission of new conversations** (12/25, spec 138): a new conversation starts at Auto, except on a new install (below). The user changes it to Plan first or Read only in the conversation's input box. A conversation that is not isolated also offers Ask. The central conversation always reads only. The starting permission per conversation kind is gone.
+  - **New install** (first opened on 12/26 or later): a new conversation that runs isolated starts at Auto. One that is not isolated, or whose isolation is not confirmed, starts at Ask. An environment that starts at Ask shows the kinds and a button, "Stop asking". Existing installs and a permission the user saved stay as they are.
+  - An environment whose earlier saved value is narrower than Auto starts as before. Its row says which kinds start at what and has a button, "Stop asking". Pressing it makes new conversations of that environment start at Auto. Nothing gets wider before the user presses it.
+  - The row of an environment where the user pressed it shows the values chosen before and a button, "Start as chosen before". Pressing it makes that environment start at the earlier values again. An environment whose earlier values are not narrower than Auto has no row.
   - When the server of a Mac with Match the server on runs an earlier version, "Stop asking" is not saved. The page then tells the user to update the app on the server.
   - Earlier values are not erased. Only the environments the user pressed are recorded separately, so an earlier version of the app reads the earlier values as they were. An agent cannot press this button.
   - What stays the same after pressing: Central, Feedback screening and record questions read only, and Codex and Gemini never go past "Permission without isolation".
@@ -165,7 +165,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
 - If the server is an older version without these fields, this computer only reads the server's settings.
 ### Decisions
 - **Starting permission, model and effort are chosen per conversation kind; the setting is the default for every kind and only what was picked in that conversation differs (user decision, mockup "four agent settings tabs" section 2 the same day).** (2026-12-01)
-- **The starting permission per conversation kind is removed and new conversations start at Delegate. An environment whose earlier value is narrower starts as before until the user presses "Stop asking" (spec 138 Q2 and "Move the earlier settings").** (2026-12-25)
+- **The starting permission per conversation kind is removed and new conversations start at Auto. An environment whose earlier value is narrower starts as before until the user presses "Stop asking" (spec 138 Q2 and "Move the earlier settings").** (2026-12-25)
   - Why: the folders of the environment set the range, so there is no reason to pick a permission for each of seven kinds. Moving the settings must not widen anything, so earlier values are kept and still followed.
   - Revisit when: someone needs different permissions for kinds within one environment.
   - Source: the user's decision (spec 138 Q2, keep three; 12/25)
@@ -173,7 +173,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
   - Why: eight kinds had 32 cells, and what can differ per conversation can be picked there. Moving settings must not spend money without the user knowing.
   - Revisit when: people often change the model in each conversation because they want one per kind.
   - Source: the user's decision (spec 138 Q3; 12/25 and 12/26)
-- **On a new install, a new conversation starts at Delegate when it runs isolated and at Ask otherwise.** (2026-12-26)
+- **On a new install, a new conversation starts at Auto when it runs isolated and at Ask otherwise.** (2026-12-26)
   - Why: an isolated conversation cannot edit outside its environment's folders, so it need not ask. Without isolation, the permission cards do that work.
   - Revisit when: first-time users say there are too many or too few cards.
   - Source: the user's decision (12/26)

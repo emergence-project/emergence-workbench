@@ -20,12 +20,10 @@ import { IconButton, TextButton } from './parts/Button'
 import { Tag } from './parts/Tag'
 
 const AGENTS: AgentKind[] = ['claude-code', 'codex', 'gemini']
-export const PERM_NAME: Record<RoomPerm, string> = { read: t('읽기', 'Read'), talk: t('답변', 'Answer'), edit: t('수정', 'Edit') }
-/** 권한 이름 뒤 조사 (읽기로 · 답변으로 · 수정으로) */
-const ro = (p?: RoomPerm) => (p === 'read' ? '로' : '으로')
+export const PERM_NAME: Record<RoomPerm, string> = { read: t('요약', 'Summary'), talk: t('답변 · 제안', 'Answer · suggest'), edit: t('수정', 'Edit') }
 const PERM_TIP: Record<RoomPerm, string> = {
-  read: t('부르면 접힌 요약만 냅니다', 'Gives a folded summary when called'),
-  talk: t('부르면 방에서 답합니다. 파일은 고치지 않습니다', 'Answers in the room when called. Does not change files'),
+  read: t('부르면 다섯 줄까지 접어서 답합니다. 앱 개선은 제안하지 못합니다', 'Answers in up to five folded lines when called. Cannot suggest app improvements'),
+  talk: t('부르면 방에서 답하고, 앱 개선을 카드로 제안합니다. 올리는 것은 내가 정합니다. 파일과 기록은 고치지 못합니다', 'Answers in the room when called and suggests app improvements as cards. You decide what is filed. Cannot change files or records'),
   edit: t('방장: 하위 대화 · 파일 · PR을 맡습니다', 'Host: runs sub-conversations, files and pull requests'),
 }
 /** 판정 (2단계 11/20, 시안 https://claude.ai/artifact/R88teWLKuf7DgokaYQA61n) */
@@ -98,10 +96,10 @@ export function RoomStrip() {
   )
 }
 
-export function Seg<T extends string | number>({ value, options, name, onPick, ui, disabled }: { value: T; options: { v: T; label: ReactNode; off?: string }[]; name: string; onPick(v: T): void; ui: string; disabled?: string }) {
+export function Seg<T extends string | number>({ value, options, name, onPick, ui, disabled }: { value: T; options: { v: T; label: ReactNode; off?: string; /** 마우스를 올리면 보이는 설명 */ tip?: string }[]; name: string; onPick(v: T): void; ui: string; disabled?: string }) {
   return (
     <Segmented small role="radiogroup" aria-label={name} data-ui={ui} title={disabled}>
-      {options.map((o) => <button key={o.v} role="radio" aria-checked={value === o.v} className={value === o.v ? 'on' : ''} disabled={!!disabled || !!o.off} title={o.off} onClick={() => value !== o.v && onPick(o.v)}>{o.label}</button>)}
+      {options.map((o) => <button key={o.v} role="radio" aria-checked={value === o.v} className={value === o.v ? 'on' : ''} disabled={!!disabled || !!o.off} title={o.off ?? o.tip} onClick={() => value !== o.v && onPick(o.v)}>{o.label}</button>)}
     </Segmented>
   )
 }
@@ -126,7 +124,7 @@ export function RoomManage() {
             <div key={m.agent} className="room-row" data-ui="방 관리 사람" data-ui-item={roomName(m.agent)} title={sub(m, host)}>
               <Who agent={m.agent} host={host} />
               <Seg value={m.perm} name={t('권한', 'Permission')} ui="방 사람 권한" disabled={host ? NEXT_STEP : undefined} onPick={(p) => void change(() => agentChatsApi.roomPerm(m.agent, p))}
-                options={perms.map((p) => ({ v: p, label: <>{p === 'edit' && Icon.pencil}{PERM_NAME[p]}</>, ...(p === 'edit' && !host && { off: NEXT_STEP }) }))} />
+                options={perms.map((p) => ({ v: p, label: <>{p === 'edit' && Icon.pencil}{PERM_NAME[p]}</>, ...(!host && { tip: PERM_TIP[p] }), ...(p === 'edit' && !host && { off: NEXT_STEP }) }))} />
               {host ? <span className="room-x" /> : <IconButton sm className="room-x" data-ui="방에서 내보내기" data-tip={t('방에서 내보내기', 'Remove from the room')} aria-label={t('방에서 내보내기', 'Remove from the room')} onClick={() => void change(() => agentChatsApi.roomRemove(m.agent))}>{Icon.x}</IconButton>}
               {m.by === 'host' && m.reason && <span className="muted room-sub">{t('방장이 초대', 'Invited by the host')} · {m.reason}</span>}
             </div>
@@ -135,8 +133,8 @@ export function RoomManage() {
       </div>
       <InviteMenu room={room} onError={setFail} />
       <div className="room-rules" data-ui="방 규칙">
-        <label className="room-rule"><span>{t('방장이 초대 (읽기 · 답변까지)', 'Host may invite (read, answer)')}</span><input type="checkbox" checked={room.rules.hostInvite} onChange={(e) => void change(() => agentChatsApi.roomRules({ hostInvite: e.target.checked }))} /></label>
-        <div className="room-rule"><span>{t('새로 들어올 때 권한', 'Permission for newcomers')}</span><Seg value={room.rules.defaultPerm} name={t('새로 들어올 때 권한', 'Permission for newcomers')} ui="방 기본 권한" onPick={(p) => void change(() => agentChatsApi.roomRules({ defaultPerm: p }))} options={(['read', 'talk'] as const).map((p) => ({ v: p, label: PERM_NAME[p] }))} /></div>
+        <label className="room-rule"><span>{t('방장이 초대 (요약 · 답변 · 제안까지)', 'Host may invite (summary, answer · suggest)')}</span><input type="checkbox" checked={room.rules.hostInvite} onChange={(e) => void change(() => agentChatsApi.roomRules({ hostInvite: e.target.checked }))} /></label>
+        <div className="room-rule"><span>{t('새로 들어올 때 권한', 'Permission for newcomers')}</span><Seg value={room.rules.defaultPerm} name={t('새로 들어올 때 권한', 'Permission for newcomers')} ui="방 기본 권한" onPick={(p) => void change(() => agentChatsApi.roomRules({ defaultPerm: p }))} options={(['read', 'talk'] as const).map((p) => ({ v: p, label: PERM_NAME[p], tip: PERM_TIP[p] }))} /></div>
         <div className="room-rule"><span>{t('방장이 한 번에 부르는 수', 'Host calls at once')}</span><Seg value={room.rules.callMax} name={t('방장이 한 번에 부르는 수', 'Host calls at once')} ui="방장 부르기 한도" onPick={(n) => void change(() => agentChatsApi.roomRules({ callMax: n }))} options={[1, 2, 3].map((n) => ({ v: n, label: String(n) }))} /></div>
       </div>
       {fail && <span className="error-text ac-hint">{fail}</span>}
@@ -165,9 +163,9 @@ export function RoomItem({ it }: { it: Extract<ChatItem, { kind: 'room' }> }) {
   const change = useRoomChange()
   const actor = it.by === 'host' ? (room ? roomName(room.host) : t('방장', 'Host')) : t('내가', 'I')
   const who = it.agent ? roomName(it.agent) : ''
-  const what = it.act === 'invite' ? t(`${who}를 ${PERM_NAME[it.perm ?? 'talk']}${ro(it.perm)} 초대`, `invited ${who} (${PERM_NAME[it.perm ?? 'talk']})`)
+  const what = it.act === 'invite' ? t(`${who}를 「${PERM_NAME[it.perm ?? 'talk']}」으로 초대`, `invited ${who} (${PERM_NAME[it.perm ?? 'talk']})`)
     : it.act === 'remove' ? t(`${who}를 내보냄`, `removed ${who}`)
-      : it.act === 'perm' ? t(`${who}의 권한을 ${PERM_NAME[it.perm ?? 'talk']}${ro(it.perm)}`, `set ${who} to ${PERM_NAME[it.perm ?? 'talk']}`)
+      : it.act === 'perm' ? t(`${who}의 권한을 「${PERM_NAME[it.perm ?? 'talk']}」으로`, `set ${who} to ${PERM_NAME[it.perm ?? 'talk']}`)
         : t('방 규칙을 바꿈', 'changed the room rules')
   const removable = it.by === 'host' && it.act === 'invite' && it.agent && room?.members.some((m) => m.agent === it.agent && m.by === 'host')
   return (

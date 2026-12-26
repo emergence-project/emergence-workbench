@@ -42,10 +42,10 @@ export type Fill = { text?: string; n: number; attach?: Attach[]; images?: Image
 // ---------- 권한 · 모델 · 생각 깊이 ----------
 
 /**
- * 권한의 이름 (명세 138 Q2 「셋만 남기기」): 맡기기 · 계획 먼저 · 읽기만, 격리가 없는 대화에는 묻기. 저장 값은 그대로다(auto · plan · read · ask).
+ * 권한의 이름 (명세 138 Q2 「셋만 남기기」): 자동 · 계획 먼저 · 읽기만, 격리가 없는 대화에는 묻기. 저장 값은 그대로다(auto · plan · read · ask).
  * 「편집 자동」은 옛 값이다: 메뉴에 없고, 그 값으로 도는 대화에서만 보인다. 메뉴의 차례는 @rw/core trustChoices
  */
-export const TRUST_NAME: Record<Trust, string> = { read: t('읽기만', 'Read only'), ask: t('묻기', 'Ask'), plan: t('계획 먼저', 'Plan first'), edit: t('편집 자동', 'Auto edit'), auto: t('맡기기', 'Delegate') }
+export const TRUST_NAME: Record<Trust, string> = { read: t('읽기만', 'Read only'), ask: t('묻기', 'Ask'), plan: t('계획 먼저', 'Plan first'), edit: t('편집 자동', 'Auto edit'), auto: t('자동', 'Auto') }
 /** 앱 고치기 대화의 권한 설명 (판정 agentPolicy.ts judgeApp과 같게, 12/8 다시 맞춤): 작업 폴더에서 고치고 시험하며, 올리기 · 합치기는 앱이 한다 */
 export const APP_HINT: Record<Trust, string> = {
   read: t('읽기만 합니다. 명령은 돌리지 않습니다', 'Reads only. Runs no commands'),
