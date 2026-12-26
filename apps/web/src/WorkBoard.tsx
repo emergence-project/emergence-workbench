@@ -7,15 +7,14 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { agentChatsApi, type Chat, type ChatItem } from './api'
 import { dockPending } from './AgentAskDock'
-import { useChatList } from './AgentChatParts'
+import { ChatLineMark, useChatList, useProjects } from './AgentChatParts'
 import { ASK_FOCUS } from './AgentAskFrame'
 import { BoardAsk } from './CentralBoardAsk'
-import { boardCounts, boardKey, boardRows, rowAttach, STALL_MIN, type BoardRow } from './centralBoard'
+import { kidsShown, boardCounts, boardKey, boardRows, rowAttach, STALL_MIN, type BoardRow } from './centralBoard'
 import { sendToChat } from './ChatChips'
 import { relativeTime } from './format'
 import { t } from './i18n'
-import { Icon } from './icons'
-import { IconButton, TextButton } from './parts/Button'
+import { TextButton } from './parts/Button'
 import { Tag } from './parts/Tag'
 import { go } from './router'
 import { SpecLink } from './specLink'
@@ -42,25 +41,25 @@ export const hasTurn = (chat: Chat) => dockCards(chat.items).length > 0
 const toDock = (id: string) => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: id }))
 
 /** 줄의 링크: 옅은 글로 오른쪽에. 대화 열기가 맨 오른쪽 */
-function RowLinks({ r, pick, onPick }: { r: BoardRow; pick(to: () => void): () => void; onPick?(): void }) {
+function RowLinks({ r, pick, onPick, onAsk }: { r: BoardRow; pick(to: () => void): () => void; onPick?(): void; onAsk(): void }) {
   const spec = useChatList().data?.chats.find((c) => c.id === r.id)?.spec
-  if (!r.id) return null
   return (
     <span className="cb-links" data-ui="작업 현황 줄 링크">
       {spec && <SpecLink path={spec} onPick={onPick} />}
       {r.pr && <TextButton sm muted data-ui="대화 PR" href={r.pr.url} target="_blank" rel="noreferrer">PR #{r.pr.number} ›</TextButton>}
       {r.feedback && <TextButton sm muted data-ui="작업 현황 피드백 보고서" onClick={pick(() => go({ page: 'feedback', key: r.feedback! }))}>{t('피드백 보고서 ›', 'Feedback report ›')}</TextButton>}
       {r.task && <TextButton sm muted data-ui="작업 현황 작업 노트" onClick={pick(() => go({ page: 'task', rid: r.task!.rid, task: r.task!.id }))}>{t('작업 노트 ›', 'Task note ›')}</TextButton>}
-      <TextButton sm strong data-ui="작업 현황 대화 열기" onClick={pick(() => go({ page: 'agent', id: r.id! }))}>{t('대화 열기 ›', 'Open conversation ›')}</TextButton>
+      <TextButton sm muted data-ui="작업 현황 물어보기" onClick={onAsk}>{t('물어보기 ›', 'Ask ›')}</TextButton>
+      {r.id && <TextButton sm strong data-ui="작업 현황 대화 열기" onClick={pick(() => go({ page: 'agent', id: r.id! }))}>{t('대화 열기 ›', 'Open conversation ›')}</TextButton>}
     </span>
   )
 }
 
-/** 줄 하나. 내 차례의 줄은 누르면 그 대화로 가고, 관리하는 대화의 줄은 누르면 링크를 펼친다 */
+/** 줄 하나. 맨 앞은 대화 목록과 같은 대상 표지와 모서리 점(12/26). 내 차례의 줄은 누르면 그 대화로 가고, 관리하는 대화의 줄은 누르면 링크를 펼친다 */
 function Row({ r, chat, onPick }: { r: BoardRow; chat: string; onPick?(): void }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(false), projects = useProjects()
   const pick = (to: () => void) => () => { to(); onPick?.() }
-  const turn = r.group === 'turn'
+  const turn = r.group === 'turn', goes = turn && !!r.id
   const show = pick(() => go({ page: 'agent', id: r.id! }))
   // 물어보기: 그 일을 맡은 대화의 입력란에 붙인다. 아직 대화가 없으면 이 대화의 입력란에. 보내지는 않는다
   const ask = pick(() => { const to = r.id ?? chat; if (r.id) go({ page: 'agent', id: r.id }); sendToChat(to, rowAttach(r)) })
@@ -68,18 +67,16 @@ function Row({ r, chat, onPick }: { r: BoardRow; chat: string; onPick?(): void }
   return (
     <div className="cb-item" data-ui="작업 현황 줄" data-ui-item={r.title}>
       <div className="cb-row">
-        <span className={`cb-mark ${r.mark}`} role="img" aria-label={r.stage} />
-        {r.id
-          ? <button className="cb-title" data-ui="작업 현황 줄 열기" title={r.title} {...(!turn && { 'aria-expanded': open })} onClick={turn ? show : () => setOpen(!open)}>{r.title}</button>
-          : <span className="cb-title" title={r.title}>{r.title}</span>}
+        <ChatLineMark rid={r.rid} projects={projects} dot={<span className={`cb-mark ${r.mark}`} role="img" aria-label={r.stage} />} />
+        <button className="cb-title" data-ui="작업 현황 줄 열기" title={[r.title, r.brief].filter(Boolean).join('\n')} {...(!goes && { 'aria-expanded': open })} onClick={goes ? show : () => setOpen(!open)}>{r.title}</button>
         {turn && !r.ask
           ? <span className="cb-stage turn"><TextButton inherit onClick={show}>{r.stage}</TextButton></span>
           : <span className={turn ? 'cb-stage turn' : 'cb-stage'} title={r.stalled === undefined ? undefined : t(`${r.stalled}분 동안 움직임이 없습니다 (진행 중 ${STALL_MIN.run}분 · 검사 ${STALL_MIN.ci}분 · 합칠 준비 ${STALL_MIN.ready}분이 넘으면 정체)`, `No progress for ${r.stalled} min (stalled after ${STALL_MIN.run} min working, ${STALL_MIN.ci} min in checks, ${STALL_MIN.ready} min ready to merge)`)}>{r.stage}{time}</span>}
-        <IconButton sm muted className="cb-ask-btn tip-end" data-ui="작업 현황 물어보기" data-tip={t('이 작업에 대해 물어보기', 'Ask about this task')} aria-label={t(`물어보기: ${r.title}`, `Ask about ${r.title}`)} onClick={ask}>{Icon.spark}</IconButton>
-        {r.brief && <span className="cb-brief">{r.brief}</span>}
+        {/* 관리하는 대화의 줄은 지금 하는 일 한 줄만, 요청은 펼친 줄에 (12/25) */}
+        {r.brief && (r.group !== 'kids' || open || !r.now) && <span className="cb-brief">{r.brief}</span>}
         {r.now && !(turn && (r.ask || r.brief)) && <span className="cb-now">{r.now}</span>}
         {r.noReport && <span className="cb-now"><Tag title={t('보고 없이 끝나 앱이 한 번 다시 부탁했지만 이번에도 보고가 없습니다', 'It ended without a report; the app asked once more and still got none')}>{t('보고 없음', 'No report')}</Tag></span>}
-        {open && <RowLinks r={r} pick={pick} onPick={onPick} />}
+        {open && <RowLinks r={r} pick={pick} onPick={onPick} onAsk={ask} />}
       </div>
       {/* 허락을 기다리는 줄 (12/1): 줄 아래에 그 대화의 허락 카드를 펼쳐 여기서 바로 답한다 */}
       {r.id && r.ask && <BoardAsk chat={r.id} ask={r.ask} board={chat} />}
@@ -113,13 +110,15 @@ export function TurnSection({ chat, rows, onPick }: { chat: Chat; rows: BoardRow
 
 /** 관리하는 대화: 멈춤 → 진행 중 → 검사 중 → 시작 전, 오늘 끝난 것은 접어 맨 아래. 없으면 숨긴다 */
 export function KidsSection({ chat, rows, onPick }: { chat: string; rows: BoardRow[]; onPick?(): void }) {
-  const [more, setMore] = useState(false)
+  const [more, setMore] = useState(false), [all, setAll] = useState(false)
   const kids = rows.filter((r) => r.group === 'kids'), done = rows.filter((r) => r.group === 'done')
   if (!kids.length && !done.length) return null
+  const few = kidsShown(kids), rest = kids.length - few.length
   return (
     <section className="cb-sec" data-ui="작업 현황 관리하는 대화">
       <h3>{t('관리하는 대화', 'Managed conversations')} <span className="muted">{kids.length}</span></h3>
-      {kids.map((r) => <Row key={r.key} r={r} chat={chat} onPick={onPick} />)}
+      {(all ? kids : few).map((r) => <Row key={r.key} r={r} chat={chat} onPick={onPick} />)}
+      {rest > 0 && <TextButton sm muted className="cb-more" data-ui="작업 현황 나머지 대화" aria-expanded={all} onClick={() => setAll(!all)}>{t(`나머지 ${rest}개`, `${rest} more`)} {all ? '⌄' : '›'}</TextButton>}
       {done.length > 0 && <TextButton sm muted className="cb-more" data-ui="작업 현황 오늘 완료" aria-expanded={more} onClick={() => setMore(!more)}>{t(`오늘 완료 ${done.length}`, `Done today ${done.length}`)} {more ? '⌄' : '›'}</TextButton>}
       {more && done.map((r) => <Row key={r.key} r={r} chat={chat} onPick={onPick} />)}
     </section>

@@ -67,7 +67,11 @@
 .kcard-quote { margin: 0 0 var(--sp-1); padding-left: var(--sp-2); border-left: 2px solid var(--card-quote-line); color: var(--text-3); font-size: var(--fs-sm); white-space: pre-wrap; max-height: 4.5em; overflow: auto; }
 .kcard[data-kind="ask"] .kcard-text.is-asked { font-weight: var(--card-ask-fw); }
 .kcard[data-kind="memo"] .kcard-text { color: var(--card-memo-c); font-size: var(--card-memo-fs); line-height: 1.6; }
-.kcard[data-kind="todo"] .kcard-text { font-weight: var(--card-todo-fw); }
+/* 할 일의 종류 이름은 옅게: 굵은 제목과 다투지 않는다 */
+.kcard[data-kind="todo"] .kcard-name { font-weight: var(--t-meta-fw); color: var(--t-meta-c); }
+/* 할 일: 첫 줄이 제목(굵게), 둘째 줄부터 본문(보통 굵기 · 옅게) (12/25 사용자 결정) */
+.kcard[data-kind="todo"] .kcard-text .record-todo-title { display: block; font-weight: var(--card-todo-fw); }
+.kcard[data-kind="todo"] .kcard-text .record-todo-rest { display: block; margin-top: var(--sp-1); color: var(--text-2); }
 .kcard[data-kind="task"] .kcard-title { font-weight: var(--fw-strong); }
 .kcard-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px var(--sp-3); margin: var(--sp-1) 0 0; font-size: var(--fs-sm); }
 .kcard-kv > div { display: contents; }

@@ -64,6 +64,25 @@ describe('고위험 영역 목록', () => {
     for (const f of ['packages/core/src/spec-progress.mjs', 'packages/core/src/spec-progress.d.mts', 'apps/server/src/appDocsCourse.test.ts']) expect(riskAreaOf(f)?.key, f).toBe('gate')
   })
 
+  it('앱 비밀번호와 그것을 묻는 일의 표도 막는다 (명세 140)', () => {
+    for (const f of ['apps/server/src/appPassword.ts', 'apps/server/src/appPasswordGuard.ts', 'apps/server/src/routes/appPassword.ts', 'apps/server/src/appPassword.test.ts', 'apps/server/src/appPasswordGuard.test.ts']) expect(riskAreaOf(f)?.key, f).toBe('password')
+  })
+
+  it('격리 벽 · 돈 한도 · git을 다루는 파일도 막는다 (12/26). 넣은 파일은 실제로 있다', () => {
+    const at = (key: string) => HIGH_RISK_AREAS.find((a) => a.key === key)!.paths
+    const src = (...names: string[]) => names.map((n) => `apps/server/src/${n}.ts`)
+    const want = {
+      wall: [...src('appBox', 'appKey', 'agentIsolation', 'envFolderParts', 'envFolders', 'envNet', 'routes/envFolders', 'agentEnvAsk', 'codexBox', 'codexProfile', 'codexInner', 'texBox', 'plugins/verification/checkBox'), 'apps/server/codexbox/shim.mjs', 'scripts/service.sh'],
+      money: src('agentAccounts', 'agentLimits', 'claudeAccounts', 'routes/claudeAccounts', 'accountRemove', 'nextAccounts', 'routes/nextAccounts', 'agentNextChats', 'agentEntrust', 'entrust', 'routes/entrust', 'agentAccountCard'),
+      git: [...src('git', 'gitBox', 'agentCommit', 'exactCommit', 'codexCommit', 'pathsync', 'appClone', 'appWorktreeRewind', 'centralTidy'), 'apps/server/boxbin/git'],
+    }
+    for (const [key, files] of Object.entries(want)) for (const f of files) expect(riskAreaOf(f)?.key, f).toBe(key)
+    // 이름이 바뀌거나 옮겨지면 여기서 떨어진다: 목록에 남은 옛 이름은 아무것도 막지 못한다
+    for (const p of Object.keys(want).flatMap(at)) expect(fs.existsSync(fileURLToPath(new URL(`../../../${p}`, import.meta.url))), p).toBe(true)
+    // 벽 · 계정을 받아 쓰거나 보이기만 하는 파일과 넓은 라우트는 넣지 않는다
+    for (const f of src('agentSpend', 'routes/agentChats', 'agentRunner', 'gitBox.test', 'repoStatus')) expect(riskAreaOf(f), f).toBeUndefined()
+  })
+
   it('소개의 목록과 코드의 목록이 같다: 줄 수 · 경로가 어느 쪽에도 빠지지 않는다 (앱이 더 막는 줄은 따로)', () => {
     const own = HIGH_RISK_AREAS.filter((a) => !a.extra)
     expect(lines).toHaveLength(own.length)

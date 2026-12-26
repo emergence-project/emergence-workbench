@@ -56,12 +56,14 @@ export function targetOfTab(t: Tab | undefined, titleOf: (t: Tab) => string): Co
  * rid 자리는 개념노트 기록과 같은 LIBRARY_RID이고, 화면 부품(PDF · 오른쪽 기록 칸)은 연구노트 PDF와 같다.
  */
 export const libraryPaperTarget = (key: string, title: string): CommentTarget => ({ target: paperRecordTarget(key), title, source: `${key}.pdf` })
+/** 라이브러리 알림의 파일이 개념노트 · 논문의 기록 파일이면 그 대상 (concept-<id> · paper-<키>) */
+export const libraryRecordOf = (file: string): string | null => /^\.?workbench\/comments\/((?:concept|paper)-[^/]+)\.md$/.exec(file)?.[1] ?? null
 interface Backend {
   read(target: string): Promise<CommentFile>
   add(target: string, c: NewComment & { kind: CommentKind; pageHeight?: number }): Promise<string>
   setState(target: string, id: string, state: CommentState, baseHash: string): Promise<CommentFile>
   answer(target: string, id: string): Promise<CommentFile>
-  remove(target: string, id: string, baseHash: string): Promise<CommentFile>
+  remove(target: string, id: string, baseHash: string, answers?: boolean): Promise<CommentFile>
 }
 export function backend(rid: string): Backend {
   const api = commentsApi(rid)
@@ -114,7 +116,8 @@ export function useSlot(rid: string, target: string, read = true): Slot {
     listeners.set(key, set)
     return () => { set.delete(f) }
   }, [key])
-  const slot = useSyncExternalStore(subscribe, () => slots.get(key) ?? EMPTY)
+  const get = () => slots.get(key) ?? EMPTY
+  const slot = useSyncExternalStore(subscribe, get, get)
   useEffect(() => { if (read) void load(rid, target) }, [rid, target, read])
   return slot
 }

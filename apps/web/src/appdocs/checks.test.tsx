@@ -1,4 +1,4 @@
-// 완료의 확인 화면 (명세 133 PR 2c): 확인 항목 · 다시 열기 · 실패한 확인. 파일에 적는 쪽은 서버 appDocsMarks.test.ts · appDocsDone.test.ts
+// 완료의 확인 화면 (명세 133 PR 2c): 확인할 것 · 다시 열기 · 실패한 확인. 파일에 적는 쪽은 서버 appDocsMarks.test.ts · appDocsDone.test.ts
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,7 +10,7 @@ import { evidenceLinks, userChecks } from './CheckList'
 import { DocView } from './DocView'
 import { docsModel } from './model'
 import { canReopen } from './Reopen'
-import { CALM, PLAIN } from './sample.fixture'
+import { CALM, okOn, PLAIN } from './sample.fixture'
 import { docTurns, turnCount } from './turns'
 import { moving, writeOn } from './writes'
 
@@ -22,9 +22,9 @@ const text = (user: string, o: { end?: string; c1?: string } = {}) => `---\narea
 const ASK = '- [ ] C2. 글이 읽기 쉽다 (사용자 확인)\n'
 const prs: SpecPr[] = [{ number: 7, branch: 'claude/x', state: 'merged', files: [SPEC], date: '2026-12-10', trusted: true }]
 const pressed = (t: string, id: string) => ({ [id]: { sum: readSpecDoc(t, { file: SPEC }).conditions.list.find((c) => c.id === id)!.sum, date: DAY } })
-const listOf = (body: string, o: Partial<AppDocs> = {}, at = SPEC, by: PressedOn | null = {}): AppDocs => ({
+const listOf = (body: string, o: Partial<AppDocs> = {}, at = SPEC, by: PressedOn | null = {}, ok = okOn(body, at)): AppDocs => ({
   source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks: [], prs: { at: null, error: null }, drafts: [], todo: { mine: [], asks: [] }, ...CALM,
-  docs: [{ path: at, title: { ko: '글' }, summary: null, updated: '2026-12-01', locked: false, spec: readSpecDoc(body, { file: at, prs, pressed: by }), ...PLAIN }], ...o,
+  docs: [{ path: at, title: { ko: '글' }, summary: null, updated: '2026-12-01', locked: false, spec: readSpecDoc(body, { file: at, prs, pressed: by && { ...ok, ...by } }), ...PLAIN }], ...o,
 })
 const model = (list: AppDocs) => docsModel({ list, index: ABOUT_INDEX, about: [], lang: 'ko' })
 const failed = (o: Partial<AppDocCheck> = {}): AppDocCheck => ({ id: 'k1', kind: 'done', path: SPEC, state: 'failed', chat: null, at: '2026-12-24T00:00:00Z', words: null, hash: null, files: [], impact: null, error: '대화가 끊겼습니다', ...o })
@@ -41,7 +41,7 @@ const view = (body: string, list = listOf(body), path = SPEC) => {
 }
 const has = (html: string, ui: string) => html.includes(`data-ui="${ui}"`)
 
-describe('확인 항목 (C25 · C34)', () => {
+describe('확인할 것 (C25 · C34)', () => {
   it('내 차례의 줄은 남은 첫 조건으로 가고, 여럿이어도 그 줄이 펴져 보인다', () => {
     const two = text(`${ASK}- [ ] C3. 단추가 보인다 (사용자 확인)\n`), list = listOf(two)
     const to = docTurns(list).find((x) => x.kind === 'check')!.to
@@ -117,6 +117,15 @@ describe('완료의 확인과 다시 열기 (C23 · C48)', () => {
     expect(['이룸', '#12', '그만둠', '바뀜'].map((w) => can(listOf(text('', { end: `\n끝: 2026-12-08 · ${w}\n` }), {}, old), old))).toEqual([true, true, false, false])
     const again = reopenSpec(done, [readSpecDoc(done, { file: SPEC }).conditions.list[0]!], DAY)!
     expect(listOf(again).docs[0]!.spec!.state).toBe('진행 중')
+  })
+  it('글에만 적힌 「맞음」은 세지 않고, 그렇다고 알린다. 결과를 적는 PR이 막힌 것이면 막혔다고 알린다', () => {
+    const body = text(''), bare = (o: Partial<AppDocs> = {}, by: PressedOn | null = {}) => listOf(body, o, SPEC, by, {}), html = view(body, bare())
+    expect(bare().docs[0]!.spec!.state).toBe('진행 중'); expect(html).toMatch(/data-ui="세지 않는 확인">[^<]*「맞음」[^<]*세지 않습니다[^<]*C1</)
+    const w: AppDocWrite = { id: 'w', path: SPEC, files: [SPEC], state: 'blocked', did: ['review'], locked: false, highRisk: false, pr: null, error: null, chat: null, at: new Date().toISOString(), undo: false }, stuck = '아직 세지 않습니다'
+    expect([html.includes(stuck), view(body, bare({ writes: [w] })).includes(stuck)]).toEqual([false, true])
+    // 기록이 있거나, 기록을 읽지 못했거나, 끝난 글이면 알리지 않는다
+    const old = '.agents/specs/archive/1-x.md'
+    expect([view(body), view(body, bare({}, null)), view(body, listOf(body, {}, old, {}, {}), old)].map((x) => has(x, '세지 않는 확인'))).toEqual([false, false, false])
   })
   it('앱이 확인한 결과를 적는 PR은 막혔을 때만 글 위에 보인다', () => {
     const w = (state: AppDocWrite['state']): AppDocWrite => ({ id: 'w', path: SPEC, files: [SPEC], state, did: ['review'], locked: false, highRisk: false, pr: null, error: null, chat: null, at: new Date().toISOString(), undo: false })

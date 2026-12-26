@@ -115,7 +115,10 @@ export function ChatUsage({ chat }: { chat: Chat }) {
   useTakeSection(CONTEXT_SECTION, () => ref.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
   const billed = !!useChatAccount(chat)?.spend
   const results = chat.items.filter((i): i is Extract<ChatItem, { kind: 'result' }> => i.kind === 'result')
-  const cost = costOf(results)
+  // 오래된 줄이 잘린 대화(trimmed)는 남은 첫 차례 앞의 누적값부터 (서버 mcpCentralRead.ts와 같은 셈)
+  const [first] = results
+  const before = chat.trimmed && first?.cost !== undefined && first.spent !== undefined ? Math.max(0, first.cost - first.spent) : 0
+  const cost = before + costOf(results)
   const secs = results.reduce((s, r) => s + (r.seconds ?? 0), 0)
   const tokens = results.reduce((s, r) => s + (r.tokens ? r.tokens.in + r.tokens.out : 0), 0)
   return (

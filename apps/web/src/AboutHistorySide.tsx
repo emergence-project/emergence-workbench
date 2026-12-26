@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Card, CardAct, CardActions, cardClass, CardLabel, CardNum, CardTitle, CardTurn } from './parts/Card'
 import { useSeen } from './DocCard'
-import { ListArea } from './parts/ListArea'
+import { ComposeBox } from './parts/Conversation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AboutPart } from './aboutContent'
 import { sectionAnchor } from './about/places'
@@ -23,7 +23,7 @@ import { Button, IconButton, TextButton } from './parts/Button'
  * 카드나 「전후 보기 ›」를 누르면 본문이 그 절로 가고 그 업데이트가 바꾼 문장에 하이라이트가 붙으며, 본문줄이 요약 전체(전 · 후)로 펼쳐진다.
  * 확인 전 카드만 바로 보이고, 확인한 것은 맨 아래 「확인한 것 n」에 업데이트마다 한 줄로 접는다 (12/22 피드백 18:14).
  * 그 전(11/20 시안 3절 안 C – 11/30)에는 첫 줄에 #번호 · 날짜 · 절과 글 단추 승인 · 의견 보내기, 다음 줄에 제목 전문이었다.
- * 예전(11/16–11/19)에는 본문 위 「이 쪽의 확인 항목」 상자와 업데이트마다 한 줄인 목록이 같은 업데이트를 두 번 보였다.
+ * 예전(11/16–11/19)에는 본문 위 「이 쪽의 확인할 것」 상자와 업데이트마다 한 줄인 목록이 같은 업데이트를 두 번 보였다.
  */
 export interface HistoryRow { n: number; sec: number; date: string; title: string; ok?: string; todo: boolean; ask?: string }
 
@@ -257,7 +257,7 @@ interface FixProps { draft: FixAt | null; sent: ReadonlySet<string>; toggle(at: 
 
 /**
  * 창 대신 그 자리 바로 아래에 펼치는 고칠 점 칸 (11/20 피드백 「문장 단위로 … 바로 아래에 펼쳐지면서」, 시안 about-hist-inline-comment).
- * 상자는 기록 카드의 답 입력란과 같은 작은 입력란 .ac-composer.ac-composer-sm (12/1 가-2b).
+ * 상자는 댓글 입력란 부품 ComposeBox (12/26).
  * ⌘↵ 보내기 · Esc 닫기. 카드를 누르면 접히므로 칸 안의 누름은 카드로 올리지 않는다.
  */
 function FixBox({ quote, label, onSend, onClose }: { quote?: string; label: string; onSend(v: string): Promise<void>; onClose(): void }) {
@@ -265,13 +265,9 @@ function FixBox({ quote, label, onSend, onClose }: { quote?: string; label: stri
   const [busy, setBusy] = useState(false)
   const go = async () => { if (!v.trim() || busy) return; setBusy(true); try { await onSend(v.trim()) } finally { setBusy(false) } }
   return (
-    <div className="ac-composer ac-composer-sm fbp-compose record-reply about-hist-box" data-ui="고칠 점 칸" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      {quote && <div className="kcard-quote">{quote}</div>}
-      <div className="ac-input"><ListArea rows={2} autoFocus aria-label={label} placeholder={quote ? t('이 문장에 의견', 'Comment on this sentence') : label} value={v} onText={setV} onSend={() => void go()}
-        onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose() } }} /></div>
-      {/* 카드 안 단추는 채우지 않은 모양 (12/1) */}
-      <div className="fbp-compose-row"><span className="sp" /><Button sm data-tip={t('취소 (Esc)', 'Cancel (Esc)')} onClick={onClose}>{t('취소', 'Cancel')}</Button>
-        <Button sm data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} disabled={!v.trim() || busy} onClick={() => void go()}>{t('보내기', 'Send')}</Button></div>
+    <div className="record-reply about-hist-box" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <ComposeBox ui="고칠 점 칸" focus value={v} onChange={setV} onCancel={onClose} placeholder={quote ? t('이 문장에 의견', 'Comment on this sentence') : label} chips={quote && <div className="kcard-quote">{quote}</div>}
+        send={{ onSend: () => void go(), disabled: !v.trim() || busy }} />
     </div>
   )
 }

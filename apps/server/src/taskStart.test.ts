@@ -100,50 +100,83 @@ describe('C5 · 작업을 만들고 새 대화에 맡긴다', () => {
 })
 
 describe('C6 · 담당 대화', () => {
-  it('맡은 대화가 없는 작업을 새 대화에 맡기고, 전달하지 못한 의견을 함께 보낸다', async () => {
-    const { taskId } = await good(post('/task-reports', { title: 'Outside', summary: 's', claims: { add: [{ statement: '지수는 0.23', evidence: [] }] } }, AGENT))
+  /** 프로젝트의 주 대화 (12/26): 화면처럼 만들고, 열어서 기본 점검을 마친 뒤 돌려준다 */
+  const mainChat = async () => {
+    await app.inject({ method: 'POST', url: '/api/agent-chats/main', payload: { rid: RID } })
+    const chat = (await app.inject({ method: 'GET', url: '/api/agent-chats' })).json().chats.find((c: { main?: boolean }) => c.main)
+    await app.inject({ method: 'POST', url: `/api/agent-chats/${chat.id}/open-main`, payload: {} })
+    await idle(chat.id)
+    return chat.id as string
+  }
+  const kid = (main: string, body: Record<string, unknown>) => app.inject({ method: 'POST', url: `/api/agent-chats/${main}/kids`, headers: AGENT, payload: body })
+  const archive = (id: string) => app.inject({ method: 'POST', url: `/api/agent-chats/${id}/archive`, payload: { archived: true } })
+
+  it('주 대화가 작업을 정해 하위 대화를 열면 그 대화가 작업을 맡고, 못 보낸 의견을 함께 받는다', async () => {
+    const { taskId } = await good(post('/task-reports', { title: 'Outside', summary: 's', plan: { goal: '작업 파일의 목표', endCondition: ['e'], plan: 'p' }, claims: { add: [{ statement: '지수는 0.23', evidence: [] }] } }, AGENT))
     const seen = (await app.inject({ method: 'GET', url: `${R}/tasks/${taskId}/marks` })).json().claims[0].seen
     await good(post(`/tasks/${taskId}/claims/C-01/verdict`, { verdict: 'send-back', reason: '오차를 적어 줘', seen }))
-    expect((await post(`/tasks/${taskId}/hand-over`, { start: START }, AGENT)).statusCode).toBe(403)
-    const { task } = await good(post(`/tasks/${taskId}/hand-over`, { start: START }))
-    expect(task.v2.chat).toBeTruthy()
-    expect(task.v2.claims[0].sentAt).toBeTruthy()
-    await idle(task.v2.chat)
-    expect(prompts.at(-1)).toContain('오차를 적어 줘')
-    // 맡은 대화가 살아 있으면 넘기지 않는다
-    expect((await post(`/tasks/${taskId}/hand-over`, { start: START })).statusCode).toBe(409)
-    await app.inject({ method: 'POST', url: `/api/agent-chats/${task.v2.chat}/archive`, payload: { archived: true } })
-    const again = await good(post(`/tasks/${taskId}/hand-over`, { start: START }))
-    expect(again.task.v2.chat).not.toBe(task.v2.chat)
-  })
-  it('카드에서 고친 할 말 · 1절 · 참고 자료가 새 대화의 첫 말과 작업 문서에 같이 들어간다', async () => {
-    const { taskId } = await good(post('/task-reports', { title: 'Card', summary: 's', plan: { goal: '옛 목표', endCondition: ['옛 조건'], plan: '옛 계획' } }, AGENT))
-    const was = await read(taskId), old = was.v2!.reportHash
-    const plan = '### 목표\n\n새 목표\n\n### 완료 조건\n\n- 표를 낸다'
-    const refs = ['workbench/notes/a/note.md', '[[평면 그래프]]', '[@heawood1890]']
-    // 절을 깨는 글 · 낡은 baseHash는 대화를 열기 전에 거절한다
+    const main = await mainChat()
+    const r = await kid(main, { taskId, task: '표부터 해 줘' })
+    expect(r.statusCode, r.body).toBe(200)
+    expect(r.json()).toMatchObject({ result: 'opened', title: 'Outside' })
+    const id = r.json().id as string, { v2 } = await read(taskId)
+    expect(v2).toMatchObject({ chat: id, planBy: 'agent' })
+    expect(v2!.claims[0]!.sentAt).toBeTruthy()
+    await idle(id)
+    const said = prompts.find((p) => p.includes('표부터 해 줘'))!
+    for (const x of [taskId, 'read_task', '오차를 적어 줘']) expect(said).toContain(x)
+    // 1절은 옮겨 적지 않는다: 하위 대화가 작업 파일에서 읽는다
+    expect(said).not.toContain('작업 파일의 목표')
+    const [first] = (await chatOf(id)).items
+    expect(first).toMatchObject({ kind: 'user' })
+    expect(first!.text).toContain('표부터 해 줘')
+    expect(first).not.toHaveProperty('task')
+    // 맡은 대화가 일할 수 있으면 넘기지 않고, 주 대화도 보고하지 못한다
     const n = await chatCount()
-    expect((await post(`/tasks/${taskId}/hand-over`, { start: START, plan: 'x\n## 2. 꾸민 절', baseHash: old })).statusCode).toBe(400)
-    expect((await post(`/tasks/${taskId}/hand-over`, { start: START, plan, baseHash: 'a.b.c.d' })).statusCode).toBe(409)
-    expect((await post(`/tasks/${taskId}/hand-over`, { start: START, plan })).statusCode).toBe(400)
+    const no = await kid(main, { taskId })
+    expect(no.statusCode).toBe(409)
+    expect(no.json().error).toContain(id)
     expect(await chatCount()).toBe(n)
-    const { task } = await good(post(`/tasks/${taskId}/hand-over`, { start: START, say: '- 표부터 해 줘', plan, references: refs, baseHash: old }))
-    expect(task).toMatchObject({ references: refs, v2: { planBy: 'user', sections: { plan, summary: 's' } } })
-    await idle(task.v2.chat)
-    for (const x of ['- 표부터 해 줘', plan, '- [[평면 그래프]]', 'read_concept', 'read_paper_text', 'Section 1 is locked']) expect(prompts.at(-1)).toContain(x)
-    expect(prompts.at(-1)).not.toContain('옛 목표')
-    const [first] = (await chatOf(task.v2.chat)).items
-    expect(first).toMatchObject({ kind: 'user', text: '- 표부터 해 줘', task: { id: taskId, title: 'Card', plan, references: refs } })
+    expect((await post('/task-reports', { chat: main, taskId, process: 'x' }, AGENT)).statusCode).toBe(409)
+    // 맡은 대화를 보관하면 덧붙일 말 없이도 넘긴다: 말풍선은 작업 제목이다
+    await archive(id)
+    const again = (await kid(main, { taskId })).json().id as string
+    expect(again).not.toBe(id)
+    expect((await read(taskId)).v2!.chat).toBe(again)
+    expect((await chatOf(again)).items[0]!.text).toBe('Outside')
   })
-  it('고치지 않고 맡기면 1절의 확인 상태가 그대로이고, 완료 조건을 비운 채 목표만 고치면 에이전트가 제안할 수 있다', async () => {
-    const a = (await good(post('/task-reports', { title: 'Keep', summary: 's', plan: { goal: 'g', endCondition: ['e'], plan: 'p' } }, AGENT))).taskId
-    const kept = await good(post(`/tasks/${a}/hand-over`, { start: START, say: '시작해 줘' }))
-    expect(kept.task.v2).toMatchObject({ planBy: 'agent' })
-    const b = (await good(post('/tasks', { title: 'Open end', task: '재기' }))).task
-    const open = await good(post(`/tasks/${b.id}/hand-over`, { start: START, plan: '### 목표\n\n다시 재기', baseHash: b.v2.reportHash }))
-    expect(open.task.v2).toMatchObject({ planBy: 'none', sections: { plan: '### 목표\n\n다시 재기' } })
-    await idle(open.task.v2.chat)
-    expect(prompts.at(-1)).toContain('left the done condition open')
+  it('넘기지 못하는 작업이면 대화를 열지 않는다. 하위 대화는 작업을 넘기지 못한다', async () => {
+    const main = await mainChat(), other = await openChat()
+    const { taskId } = await good(post('/task-reports', { title: 'Closed one', summary: 's' }, AGENT))
+    await good(post(`/tasks/${taskId}/close`, { kind: 'done' }))
+    const n = await chatCount()
+    expect((await kid(main, { taskId })).statusCode).toBe(409)
+    expect((await kid(main, { taskId: '2026-01-01-none' })).statusCode).toBe(404)
+    expect((await kid(main, { task: '제목 없음' })).statusCode).toBe(400)
+    expect((await kid(other, { taskId })).statusCode).toBe(403)
+    expect(await chatCount()).toBe(n)
+  })
+  it('완료 조건을 비운 작업을 넘기면 하위 대화에 먼저 제안하라고 한다', async () => {
+    const main = await mainChat()
+    const { task } = await good(post('/tasks', { title: 'Open end kid', task: '재기' }))
+    const { id } = (await kid(main, { taskId: task.id })).json()
+    await idle(id)
+    expect(prompts.find((p) => p.includes('Open end kid'))).toContain('left the done condition open')
+  })
+  it('주 대화는 맡은 대화가 없거나 보관된 작업에 taskId로 보고하고, 두 작업의 보고가 섞이지 않는다', async () => {
+    const main = await mainChat(), owner = await openChat()
+    const a = (await good(post('/task-reports', { title: 'Free', summary: 'a' }, AGENT))).taskId as string
+    const b = (await good(post('/task-reports', { chat: owner, title: 'Held', summary: 'b' }, AGENT))).taskId as string
+    const report = (taskId: string, process: string) => post('/task-reports', { chat: main, taskId, process }, AGENT)
+    expect((await report(b, '이르다')).statusCode).toBe(409)
+    await archive(owner)
+    await good(report(a, 'A의 과정')); await good(report(b, 'B의 과정'))
+    const [x, y] = [await read(a), await read(b)]
+    expect([x.v2!.sections!.process, y.v2!.sections!.process]).toEqual(['A의 과정', 'B의 과정'])
+    // 주 대화는 맡은 대화로 적히지 않는다
+    expect([x.v2!.chat, y.v2!.chat]).toEqual([undefined, owner])
+    // 주 대화가 아닌 대화는 보관된 대화의 작업에도 보고하지 못한다
+    expect((await post('/task-reports', { chat: await openChat(), taskId: b, issues: 'x' }, AGENT)).statusCode).toBe(409)
   })
   it('담당이 아닌 대화의 보고는 거절하고 실행 기록은 받는다', async () => {
     const { taskId } = await good(post('/task-reports', { chat: 'c-owner', title: 'Owned', summary: 's' }, AGENT))
@@ -171,6 +204,20 @@ describe('C7 · 주장으로 남기기', () => {
 })
 
 describe('C8 · 기록을 작업으로 전환', () => {
+  it('할 일: 원문을 1절에 인용하고 링크를 붙이되 할 일은 열린 채로 둔다. 다시 전환하면 있는 작업을 연다', async () => {
+    const { entry } = addComment(root(), 'project', { kind: '할 일', title: '프로젝트', text: '6×4 결과를 표로 정리' })
+    const body = { title: '표 정리', task: '6×4 결과를 표로 정리', record: { target: 'project', id: entry.id }, start: START }
+    const a = await good(post('/tasks', body))
+    expect(a.task.v2.sections.plan).toContain('> 6×4 결과를 표로 정리')
+    const rec = readComments(root(), 'project').comments.find((c) => c.id === entry.id)!
+    expect(rec).toMatchObject({ kind: '할 일', state: '대기', body: '6×4 결과를 표로 정리' })
+    expect(rec.answers.at(-1)!.body).toContain(`workbench/tasks/${a.task.id}.md`)
+    expect(await good(post('/tasks', body))).toMatchObject({ already: true, task: { id: a.task.id } })
+  })
+  it('메모는 전환하지 않는다', async () => {
+    const { entry } = addComment(root(), 'project', { kind: '메모', title: '프로젝트', text: '적어 둔 것' })
+    expect((await post('/tasks', { title: 'x', task: 'x', record: { target: 'project', id: entry.id }, start: START })).statusCode).toBe(404)
+  })
   for (const kind of ['지시', '질문'] as const) it(`${kind}: 원문을 1절에 인용하고, 기록에 링크를 붙이고, 에이전트가 할 목록에서 뺀다. 다시 전환하면 있는 작업을 연다`, async () => {
     const { entry } = addComment(root(), 'project', { kind, title: '프로젝트', text: '6×4 결과를 표로 정리해 줘' })
     appendAnswer(root(), 'project', entry.id, 'claude', '무엇을 기준으로 할까요?')

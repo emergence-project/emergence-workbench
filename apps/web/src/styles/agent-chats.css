@@ -100,9 +100,6 @@
 .ac-choice:focus-visible, .ac-choice.on { background: var(--bg-hover); outline: none; }
 .ac-choice:disabled { color: var(--text-3); cursor: default; }
 .ac-choice:disabled:hover { background: none; }
-.kcard-opts > .ac-say-box:hover { background: none; }
-.ac-say-box { display: flex; flex-direction: column; gap: var(--sp-1); padding-left: calc(var(--sp-2) + var(--card-ico)); }
-.ac-say-box textarea { width: 100%; box-sizing: border-box; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); font: inherit; font-size: var(--fs-sm); color: var(--text); background: var(--bg); resize: vertical; }
 /* 무거운 허락 (12/9 할 일 31, 12/15 새 틀): 안내 줄 · 복사 칸(문장, 오른쪽 끝 복사 단추) · 부드러운 입력란. 「허락」은 단추 줄에 */
 .ac-heavy { display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-2); }
 .ac-heavy-copy { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--input-h); padding: 0 var(--sp-1) 0 var(--sp-3); border-radius: var(--r-sm); background: var(--bg-sunken); }
@@ -124,11 +121,11 @@
 .ac-card .ac-src { color: var(--text-3); }
 .ac-why { font-size: var(--fs-sm); }
 .ac-well { min-width: 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); }
+.ac-diff-part > .fbp-compose-wrap { padding: var(--sp-1); background: var(--bg-side); }
 .ac-well-label { margin-bottom: var(--sp-1); font-size: var(--fs-xs); }
 .ac-well .ac-ask-sum, .ac-well .ac-plan-box { padding: 0; background: none; }
 .ac-answers { margin-top: var(--sp-2); }
 .ac-answers:focus { outline: none; }
-.ac-answers .ac-say-box { padding-left: 0; }
 .ac-answer-row { flex-wrap: wrap; }
 /* 폴더 한 줄: 기호 · 이름 · 옅은 경로 · 태그 (나무로 펼치지 않는다) */
 .ac-folder { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
@@ -273,11 +270,6 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-pop-check svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ac-pop-what { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .ac-pop-what .muted { font-size: var(--fs-xs); white-space: normal; }
-/* 권한 메뉴 맨 아래의 켬 · 끔 (「노트 쓰기 허용」, 명세 112): 줄 전체를 누르고, 오른쪽 스위치는 그 값을 보인다 */
-.ac-pop-menu button.ac-pop-switch { align-items: center; margin-top: var(--sp-1); border-top: 1px solid var(--line); border-top-left-radius: 0; border-top-right-radius: 0; padding-top: var(--sp-2); }
-.ac-pop-switch .switch { margin-left: auto; }
-.ac-pop-switch[aria-checked='true']:not(:disabled) .switch { background: var(--primary); }
-.ac-pop-switch[aria-checked='true']:not(:disabled) .switch::after { left: 14px; background: var(--on-primary); }
 .ac-key { margin-left: auto; font-size: var(--fs-xs); }
 /* ＋ 메뉴 (12/2): 아이콘 · 이름 · 있으면 단축키 한 줄씩 */
 .ac-pop-menu button.ac-add-item { align-items: center; padding-right: var(--sp-3); }
@@ -345,7 +337,6 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-diff-hit { display: flex; flex-direction: column; padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
 .ac-diff-part .ac-diff-old, .ac-diff-part .ac-diff-new { border-radius: 0; }
 .ac-diff-note { padding: var(--sp-1) var(--sp-2); border-top: 1px solid var(--line); background: var(--bg-side); font-family: inherit; font-size: var(--fs-xs); color: var(--text); }
-.ac-diff-input { box-sizing: border-box; width: 100%; padding: var(--sp-1) var(--sp-2); border: 0; border-top: 1px solid var(--line); font: inherit; font-family: system-ui, sans-serif; font-size: var(--fs-xs); color: var(--text); background: var(--bg-side); resize: vertical; outline: none; }
 /* 오른쪽 사이드바 머리줄 (WorkAside.tsx의 SideTabs, 11/29 안 A): 높이 · 이름 · 보기 단추는 소개 오른쪽 칸과 같은 .rs-head.rs-name · .side-head-views (frame.css).
    여기서는 칸 위쪽 끝에 붙어 스크롤해도 남게 하고, 칸의 안쪽 여백을 넘어 경계선이 끝까지 가게만 한다 */
 .ac-side-tabs { position: sticky; top: calc(-1 * var(--sp-3)); z-index: 1; margin: calc(-1 * var(--sp-3)) calc(-1 * var(--sp-3)) 0; background: var(--bg); }
@@ -570,6 +561,22 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-ask-more { align-self: flex-start; }
 /* 에이전트의 설명 상자 (12/23 시안 permit-one-press): 설명 한 문장 · 묻는 까닭 · 접힌 명령을 한 상자에 */
 .ac-told { font-size: var(--fs-sm); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+/* 돈 드는 계정 카드의 「지금 계정 → 바꿀 계정」 한 줄 (명세 140) */
+/* 한 줄 = 표시 칸(지금은 에이전트 로고, 고를 것은 동그라미) · 이름과 드는 돈 · 한도 막대. 줄 사이 선은 질문 카드의 선택지와 같다 */
+.ac-acct { position: relative; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); margin: 0 calc(-1 * var(--sp-2)); border-radius: var(--r-sm); font-size: var(--fs-sm); }
+.ac-acct.pick { cursor: pointer; }
+.ac-acct.pick:hover, .ac-acct.pick.on { background: var(--bg-hover); }
+.ac-acct.pick::before { content: ''; position: absolute; top: 0; left: var(--sp-2); right: var(--sp-2); border-top: 1px solid var(--line); }
+.ac-acct.pick:is(:hover, .on)::before, .ac-acct.pick:is(:hover, .on) + .ac-acct.pick::before { border-color: transparent; }
+.ac-acct-mark { flex: none; display: inline-grid; place-items: center; width: 16px; }
+.ac-acct-mark input { appearance: none; margin: 0; cursor: inherit; }
+.ac-acct-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
+.ac-acct-text > .muted { font-size: var(--fs-xs); }
+.ac-acct-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); }
+.ac-acct-name b { font-weight: var(--fw-medium); }
+.ac-acct .acct-limit { flex: none; font-size: var(--fs-xs); }
+.ac-acct .acct-limit-num { min-width: 2.6em; text-align: right; }
+@media (max-width: 600px) { .ac-acct .acct-meter { display: none; } }
 .ac-well .ac-told ~ * { margin-top: var(--sp-1); }
 .ac-well .ac-told ~ .ac-ask-more { display: block; }
 /* 흐름 속 그 자리: 한 줄 */
@@ -638,8 +645,6 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-confirm-items { list-style: none; display: grid; gap: var(--sp-1); max-height: calc(8 * 1.55em); overflow: auto; margin: var(--sp-2) 0 0; padding: var(--sp-2) 0 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
 .ac-confirm-items li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
 .ac-confirm-items .mono { flex: none; font-size: var(--fs-xs); }
-/* 프로젝트 정보 제안 카드 (12/23, AgentInfoCard.tsx): 바꿀 칸마다 지금 → 바꿈. 설명은 위아래로, 길면 그 안에서 내린다 */
+/* 프로젝트 정보 제안 카드의 짧은 값 (12/23, AgentInfoCard.tsx) */
 .ac-info-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1); font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.ac-info-text { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--sp-1) var(--sp-2); max-height: calc(12 * 1.55em); overflow: auto; font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.ac-info-text .memo-text { margin-top: 0; }
 .ac-info-warn { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); }

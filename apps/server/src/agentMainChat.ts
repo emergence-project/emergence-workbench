@@ -6,7 +6,7 @@
 import { LIBRARY_RID } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type CentralFreshDraft, type Chat, type NewChatBody } from '@rw/core/contract/agentChats'
 import type { ProjectState } from '@rw/core/contract/research'
-import { LIVE, wireOf, type Stored } from './agentChatsBase.js'
+import { closeAccountCards, LIVE, wireOf, type Stored } from './agentChatsBase.js'
 import { mainDraft } from './mainFresh.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -41,7 +41,8 @@ const MAIN_TEXT = '이 프로젝트의 주 대화입니다. 프로젝트 기본 
 const MAIN_ROLE = 'You are this project\'s main conversation: responsible for managing this project, as the central conversation manages the app (setup, basic upkeep, checking how the other conversations of this project are doing).'
 const MAIN_RULES = [
   'Keep durable facts in the project files (records, to-dos, decisions), not only in this conversation: archiving this conversation must lose nothing.',
-  'You do not open, answer for, or change other conversations. Do not decide research directions or topic value; the user does.',
+  'The user asks you about any task of this project. Do short work yourself: read_task, then report_task and record_run with its taskId when no conversation holds the task. For longer work, open a sub-conversation with chat_open; for an existing task that no conversation holds, pass its taskId and do not copy what the task file says.',
+  'You do not answer for or change other conversations. Do not decide research directions or topic value; the user does.',
 ]
 export const MAIN_TASK = [
   MAIN_ROLE,
@@ -129,6 +130,7 @@ export function freshMainDraft(h: MainHost, id: string): CentralFreshDraft {
  */
 export function freshMain(h: MainHost, id: string, text: string): Chat {
   const c = freshable(h, id)
+  closeAccountCards(c) // 보관하면 원문을 압축하므로 그 앞에서
   h.archive(id, true)
   const old = h.must(id)
   delete old.main

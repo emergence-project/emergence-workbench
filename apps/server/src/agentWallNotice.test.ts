@@ -9,10 +9,11 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Wall } from './envFolders.js'
 import type { RunEvent } from './agentRun.js'
 
-const seen = vi.hoisted(() => ({ options: undefined as Options | undefined, cache: undefined as string | undefined, wall: undefined as Wall | undefined, up: true, text: '', failed: true }))
+const seen = vi.hoisted(() => ({ init: undefined as string | undefined,options: undefined as Options | undefined, cache: undefined as string | undefined, wall: undefined as Wall | undefined, up: true, text: '', failed: true }))
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({
   query: (o: { options?: Options }) => (seen.options = o.options, {
     async *[Symbol.asyncIterator]() {
+      if (seen.init) yield { type: 'system', subtype: 'init', session_id: seen.init }
       yield { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'x', content: seen.text, is_error: seen.failed }] } }
       yield { type: 'result', subtype: 'success', is_error: false, duration_ms: 1, usage: {}, modelUsage: {} }
     },
@@ -32,7 +33,7 @@ describe.skipIf(process.platform === 'win32')('막힌 답의 한 줄 (명세 138
   for (const d of [cwd, lib, path.join(tmp, 'config')]) fs.mkdirSync(d)
   afterAll(() => { vi.unstubAllEnvs(); fs.rmSync(tmp, { recursive: true, force: true }) })
   // 격리된 대화에서 돌려도 같게: 밖에서 물려받은 임시 폴더를 지운다
-  beforeEach(() => { vi.stubEnv('CLAUDE_CODE_TMPDIR', undefined); vi.stubEnv('RW_CONFIG_DIR', path.join(tmp, 'config')); vi.stubEnv('RW_AGENT_CACHE_DIR', path.join(tmp, 'cache')); Object.assign(seen, { options: undefined, cache: undefined, wall: undefined, up: true, failed: true, text: 'cat: /x: Operation not permitted' }) })
+  beforeEach(() => { vi.stubEnv('CLAUDE_CODE_TMPDIR', undefined); vi.stubEnv('RW_CONFIG_DIR', path.join(tmp, 'config')); vi.stubEnv('RW_AGENT_CACHE_DIR', path.join(tmp, 'cache')); Object.assign(seen, { init: undefined, options: undefined, cache: undefined, wall: undefined, up: true, failed: true, text: 'cat: /x: Operation not permitted' }) })
 
   const base = { session_id: 's', transcript_path: '', cwd, tool_use_id: 'x' }
   const call = async (m: HookCallbackMatcher, h: HookInput) => {
@@ -51,6 +52,24 @@ describe.skipIf(process.platform === 'win32')('막힌 답의 한 줄 (명세 138
     const r = await before.hooks[0]!({ ...base, hook_event_name: 'PreToolUse', tool_name: 'Read', tool_input: { file_path: '/x' } }, 'x', { signal: new AbortController().signal })
     expect(JSON.stringify(r)).not.toContain('permissionDecision')
   })
+  // 12/26 피드백: 실제로는 읽히는데 「막혔다」고 알려, 에이전트가 제 도구 출력과 기록을 읽지 않고 같은 명령을 다시 돌렸다
+  it('읽기 도구: 이 대화의 도구 출력과 기록에는 막혔다고 알리지 않고 장부에도 세지 않는다. 다른 세션의 것에는 알린다', async () => {
+    const acct = path.join(tmp, 'acct'), SID = '0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0', OTHER = '11111111-2222-4333-8444-555555555555', at = path.join(acct, 'projects/-w-p')
+    for (const s of [SID, OTHER]) { fs.mkdirSync(path.join(at, s, 'tool-results'), { recursive: true }); fs.writeFileSync(path.join(at, `${s}.jsonl`), '') }
+    seen.wall = wall
+    const told: string[][] = []
+    await run({ sessionId: SID, env: { CLAUDE_CONFIG_DIR: acct }, onBlocked: (...x: string[]) => { told.push(x) } })
+    const ask = (tool_name: string, tool_input: object) => call(seen.options!.hooks!.PreToolUse![0]!, { ...base, hook_event_name: 'PreToolUse', tool_name, tool_input })
+    expect(await ask('Read', { file_path: path.join(at, SID, 'tool-results/a.txt') })).toBeUndefined()
+    expect(await ask('Grep', { pattern: 'x', path: path.join(at, `${SID}.jsonl`) })).toBeUndefined()
+    expect(told).toEqual([])
+    for (const p of [path.join(at, `${OTHER}.jsonl`), path.join(at, OTHER, 'tool-results/a.txt'), path.join(acct, '.credentials.json')]) expect(await ask('Read', { file_path: p }), p).toContain('env_request')
+    // /clear 뒤: init이 알린 새 세션을 따른다
+    seen.init = OTHER
+    await run({ sessionId: SID, env: { CLAUDE_CONFIG_DIR: acct } })
+    expect(await ask('Read', { file_path: path.join(at, `${OTHER}.jsonl`) })).toBeUndefined()
+    expect(await ask('Read', { file_path: path.join(at, `${SID}.jsonl`) })).toContain('env_request')
+  })
   it('셸: 실패한 답이 격리가 막은 것일 때만 알리고, 성공한 명령과 다른 실패에는 알리지 않는다', async () => {
     const { after } = wallHooks(cwd, [lib])
     const done = (text: string) => call(after, { ...base, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: {}, tool_response: { stdout: text, stderr: '' } })
@@ -63,7 +82,7 @@ describe.skipIf(process.platform === 'win32')('막힌 답의 한 줄 (명세 138
     const say = (kind: 'app' | 'central' | 'project', command: string, error: string, o: string[][] = []) => call(wallHooks(cwd, [lib], { kind, onBlocked: (...x) => o.push(x) }).after, { ...base, hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: { command }, error })
     const far = 'cat: /far/a.md: Operation not permitted'
     for (const [kind, command, tool] of [['app', 'git push origin x', 'app_submit'], ['app', 'cd /w && gh pr merge 1', 'app_merge'], ['central', 'gh pr list', 'gh_read'], ['project', 'git push', 'confirm_ask']] as const) {
-      const r = await say(kind, command, far); expect(r, command).toContain(tool); expect(r, command).not.toContain('env_request')
+      const r = await say(kind, command, far); expect(r, command).toContain(tool); expect(r, command).toContain('does not have that tool, tell the user'); expect(r, command).not.toContain('env_request')
     }
     // 로그인 파일이 가려져 실패한 push도 앱 도구로 잇는다. 그 밖의 로그인 실패에는 붙이지 않는다
     const login = "fatal: could not read Username for 'https://github.com': terminal prompts disabled"

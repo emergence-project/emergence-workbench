@@ -36,7 +36,7 @@ import { useDocs } from './appdocs/useDocs'
  * 머리줄 시계를 켜면 「이력」: 이 쪽을 고친 (절, 업데이트) 표로 줄마다 확인을 받고, 줄을 누르면 그 절로 가서 그 업데이트가 바꾼 문장에 하이라이트를 붙인다.
  * 머리줄 연필을 켜면 「수정」: 본문의 한 곳을 눌러 고친 글을 담아 보낸다(AboutFix.tsx). 둘 다 켜고 끄는 단추라 다시 누르면 기본정보로 돌아온다.
  * 확인 전인 절은 절 제목 옆 무채색 「확인 전 ›」, 왼쪽 목록 줄 끝의 옅은 주황 점, 머리줄 「소개」 옆 옅은 수(모든 쪽의 합)로 보인다
- * (본문 위 확인 항목 상자는 11/20에 없앰. 줄마다의 「확인 n」 알약은 11/29 사용자 결정 「머리줄에 합만, 줄에는 점」으로 바꿈).
+ * (본문 위 확인할 것 상자는 11/20에 없앰. 줄마다의 「확인 n」 알약은 11/29 사용자 결정 「머리줄에 합만, 줄에는 점」으로 바꿈).
  * 모두 누르면 버전 기록을 켜고 그 절의 가장 최근 확인 전 줄을 고른다 (11/20 피드백 08:54 「클릭하면 오른쪽 사이드바가 뜨거나 알려 줘야」). 기본정보의 「버전 기록 ›」도 같은 길.
  */
 const REVIEW_EVENT = 'rw-about-review'
@@ -269,11 +269,11 @@ function CardBody({ card }: { card: NonNullable<AboutSection['card']> }) {
       {card.features && card.features.length > 0 && (
         <div className="about-card-field" data-ui="기능 표"><h3 data-toc="2">{t('기능', 'Features')}</h3>
           <table className="about-card-table"><thead><tr><th>{t('기능', 'Feature')}</th><th>{t('목표', 'Goal')}</th><th>{t('상태', 'Status')}</th><th>{t('단계', 'Tier')}</th></tr></thead>
-            <tbody>{byToc(card.features).map((f) => <tr key={f.key}><td><a href={href(f.key)}>{f.title}</a></td><td>{f.goal}</td><td>{f.status}</td><td>{f.tier}</td></tr>)}</tbody></table>
+            <tbody>{byToc(card.features).map((f) => <tr key={f.key}><td><TextButton strong href={href(f.key)}>{f.title}</TextButton></td><td>{f.goal}</td><td>{f.status}</td><td>{f.tier}</td></tr>)}</tbody></table>
         </div>
       )}
       {card.extensions && card.extensions.length > 0 && (
-        <p className="about-card-ext" data-ui="붙는 확장"><b>{t('붙는 확장', 'Extensions')}</b> {byToc(card.extensions).map((x, n) => <span key={x.key}>{n > 0 && ' · '}<a href={href(x.key)}>{x.title}</a></span>)}</p>
+        <p className="about-card-ext" data-ui="붙는 확장"><b>{t('붙는 확장', 'Extensions')}</b> {byToc(card.extensions).map((x, n) => <span key={x.key}>{n > 0 && ' · '}<TextButton href={href(x.key)}>{x.title}</TextButton></span>)}</p>
       )}
     </div>
   )

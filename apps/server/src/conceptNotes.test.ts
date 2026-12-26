@@ -131,8 +131,11 @@ describe('개념노트 API', () => {
     expect(n.body).toBe('# Kempe recoloring\n\n## Definition\n\n## Properties\n\n1. \n\n**Proof.** ∎\n\n## Examples\n')
     expect(n.unfinished).toEqual(['제목·틀뿐'])
     expect((await app.inject({ url: `/api/concepts/${encodeURIComponent(c.id)}/memo` })).json().exists).toBe(false)
-    // 같은 제목이면 뒤에 2 (옵시디언과 같이)
-    expect((await app.inject({ method: 'POST', url: '/api/library/concepts', payload: { title: 'Kempe recoloring' } })).json().id).toBe('concepts/Kempe recoloring 2')
+    // 같은 이름(대소문자 · 빈칸만 다른 것 포함)이면 또 만들지 않고 그 노트를 준다: 빈 노트가 같은 이름의 링크를 가로채지 않게
+    for (const title of ['Kempe recoloring', '  kempe  Recoloring ']) {
+      expect((await app.inject({ method: 'POST', url: '/api/library/concepts', payload: { title } })).json()).toEqual({ id: c.id, existed: true })
+    }
+    expect(fs.readdirSync(path.join(tmp, 'library/concepts')).filter((f) => /^kempe recoloring/i.test(f))).toEqual(['Kempe recoloring.md'])
   })
 
   it('읽기, 기호 모음, 사용자 확인', async () => {

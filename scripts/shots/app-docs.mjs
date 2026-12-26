@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { buildDevStatus, devStatusText, openTodos, readTodo, TODO_FILE, todoAsks } from '../../packages/core/src/dev-status.mjs'
-import { readSpecDoc } from '../../packages/core/src/spec-doc.mjs'
+import { okKey, readSpecDoc } from '../../packages/core/src/spec-doc.mjs'
 import { joinJudged, judgedIn, specJudgments, specProgress } from '../../packages/core/src/spec-progress.mjs'
 import { LIST_FILE, protectedPaths } from '../ci/protected.mjs'
 
@@ -42,7 +42,7 @@ function sample(en) {
     '.agents/goals/2026-12-10-clear-turns.md': goal({ area: [5], short: w('내 차례', 'My turn'), title: w('내 차례를 놓치지 않는다', 'Never miss my turn'), state: '초안. 승인 전.', text: w('기다리는 일이 한곳에 모인다.', 'Everything waiting for me is in one place.') }),
     '.agents/specs/11-empty-states.md': spec({ n: 11, area: [2, 4], goal: '2026-12-01-fast-lists', ok: '2026-12-10', title: w('빈 화면마다 다음에 할 일을 적는다', 'Every empty screen says what to do next'), text: w('빈 화면에서 멈추지 않는다.', 'Nobody gets stuck on an empty screen.'), conds: [[w('빈 화면 여섯이 모두 다음 일을 적는다(그림).', 'All six empty screens name the next step (picture).'), true, done], [w('글이 읽기 쉽다(사용자 확인).', 'The text reads well (사용자 확인).'), false, [w('- 해 보기: 빈 목록을 열면 다음에 할 일이 한 문장으로 보인다 · 화면 `#/library`', '- 해 보기: Open an empty list. One sentence says what to do next · 화면 `#/library`'), '- 근거: #40 · `sample/empty.test.ts`']]] }),
     '.agents/specs/12-split-list.md': spec({ n: 12, area: [0, 3, 7], goal: '2026-12-01-fast-lists', ok: '2026-12-12', title: w('긴 목록을 나눠 읽고, 화면에 보이는 만큼만 그린다', 'Read long lists in parts and draw only what is on screen'), text: w('긴 목록을 여는 시간을 줄인다.', 'Long lists open faster.'),
-      units: w(['목록을 나눠 읽기', '보이는 줄만 그리기', '빈 목록의 이유', '영어 화면 맞추기'], ['Read the list in parts', 'Draw only the rows on screen', 'Why a list is empty', 'Match the English screen']),
+      units: w(['목록을 나눠 읽기', '보이는 줄만 그리기', '빈 목록의 이유. 빈 화면마다 비어 있는 까닭과 다음에 할 일을 한 줄씩 적는다.', '영어 화면 맞추기'], ['Read the list in parts', 'Draw only the rows on screen', 'Why a list is empty. Each empty screen says why, and what to do next.', 'Match the English screen']),
       judged: `- J1. ${w('명세는 줄마다 높이가 다르다고 하고, 결정 D1은 목록을 한 가지 모양으로 보인다고 한다.', 'The spec lets row heights differ, but decision D1 says lists share one shape.')}\n  - 판단: ${w('줄 높이를 하나로 맞춘다.', 'Use one row height.')}\n  - 근거: [${w('결정 기록', 'Decision log')}](../decisions.md)\n- J2. ${w('명세의 색 넷이 결정 D2의 셋과 다르다.', 'The four colors of the spec differ from the three of decision D2.')}\n  - 판단: ${w('셋만 쓴다.', 'Use only three.')}\n  - 근거: [${w('결정 기록', 'Decision log')}](../decisions.md)\n  - 바꿈: 2026-12-23 · ${w('멈춤만 회색으로 하나 더 쓴다', 'Add gray for stopped only')}`, conds: [[w('천 줄 목록이 1초 안에 열린다(시험).', 'A thousand rows open within a second (test).'), true, done], [w('스크롤이 끊기지 않는다(시험).', 'Scrolling is smooth (test).'), true, done], [w('빈 목록이 까닭을 보인다(그림).', 'An empty list says why (picture).')], [w('영어 화면에서도 같다(그림).', 'The English screen matches (picture).')]] }),
     // 맡은 이가 없는 승인한 명세와, 앱 밖 에이전트가 멈춘 명세 (PR 4)
     '.agents/specs/14-list-export.md': spec({ n: 14, area: [3], asks: ask(1, w('표를 어떤 파일로 받을까요?', 'Which file type should the table use?'), w('받은 표를 다른 앱에서 바로 여는 사람이 많다.', 'Most people open the table in another app.'), [['CSV', w('어느 앱에서나 열린다. 글자 모양은 빠진다.', 'Opens anywhere. Loses text styles.')], ['XLSX', w('글자 모양이 남는다. 만드는 데 더 걸린다.', 'Keeps text styles. Takes longer to make.')]]), goal: '2026-12-01-fast-lists', ok: '2026-12-18', title: w('목록을 표로 내보낸다', 'Export a list as a table'), text: w('보이는 목록을 그대로 표로 받는다.', 'Get the list on screen as a table.'), conds: [[w('받은 표의 줄 수가 목록과 같다(시험).', 'The table has as many rows as the list (test).')]] }),
@@ -56,8 +56,8 @@ function sample(en) {
     'docs/names.yaml': 'names: []\n', 'docs/file-format.md': `# ${w('파일 형식', 'File formats')}\n`, 'docs/install-macos.md': `# ${w('맥에 설치하기', 'Install on macOS')}\n`,
   }
   /** @type {import('../../packages/core/src/spec-doc.mjs').SpecPr[]} */
-  const prs = [{ number: 41, branch: 'claude/app-1a2b3c4d', state: 'open', files: ['.agents/specs/12-split-list.md', 'apps/web/src/main.tsx'], claim: '.agents/specs/12-split-list.md', title: w('보이는 줄만 그리게 함', 'Draw only the rows on screen'), body: '명세: .agents/specs/12-split-list.md · PR 2', trusted: true },
-    { number: 39, branch: '', state: 'merged', files: ['apps/web/src/router.ts'], claim: '.agents/specs/12-split-list.md', title: w('목록을 나눠 읽게 함 (명세 12 PR 1) (#39)', 'Read lists in parts (명세 12 PR 1) (#39)'), date: '2026-12-22' },
+  const prs = [{ number: 41, branch: 'claude/app-1a2b3c4d', state: 'open', files: ['.agents/specs/12-split-list.md', 'apps/web/src/main.tsx'], claim: '.agents/specs/12-split-list.md', title: w('보이는 줄만 그리게 함', 'Draw only the rows on screen'), body: '명세: .agents/specs/12-split-list.md · PR 2', did: w(['화면에 보이는 줄과 앞뒤 스무 줄만 그린다.', '빠르게 넘겨도 빈 줄이 보이지 않게 자리를 미리 잡는다.'], ['Draw only the rows on screen and twenty on each side.', 'Keep room for rows so fast scrolling shows no gaps.']), trusted: true },
+    { number: 39, branch: '', state: 'merged', files: ['apps/web/src/router.ts'], claim: '.agents/specs/12-split-list.md', title: w('목록을 나눠 읽게 함 (명세 12 PR 1) (#39)', 'Read lists in parts (명세 12 PR 1) (#39)'), did: w(['목록을 한 번에 100줄씩 읽는다.', '끝에 닿기 전에 다음 100줄을 미리 읽는다.', '1,000줄 목록이 열리는 시간이 0.8초에서 0.1초로 줄었다.'], ['Read a list 100 rows at a time.', 'Read the next 100 before the end is reached.', 'A list of 1,000 rows opens in 0.1 s instead of 0.8 s.']), date: '2026-12-22' },
     { number: 44, branch: 'codex/list-keys', state: 'open', files: [], claim: '.agents/specs/15-list-keys.md', title: '15', trusted: true }]
   // 맡은 대화가 물었지만 아직 합치지 않은 물음 (PR 7)
   /** @type {import('../../packages/core/src/contract/appDocs.js').AppDocCourse['branches']} */
@@ -119,7 +119,7 @@ function writesOf(screen, files, en) {
 /** /api/app-docs*의 답. admin이 거짓이면 관리자 앱이 아닌 앱처럼 소개만 준다 */
 export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}) {
   const { files, prs, branches } = sample(en), paths = Object.keys(files)
-  // 다른 에이전트가 「확인 못 함」으로 답해 확인 항목에 온 조건 (명세 137)
+  // 다른 에이전트가 「확인 못 함」으로 답해 확인할 것에 온 조건 (명세 137)
   if (screen.includes('-check-unsure')) { const p = '.agents/specs/11-empty-states.md'; files[p] = files[p].replace(/- 확인: 2026-12-20 · 맞음/, () => `- 확인: 2026-12-24 · 확인 못 함 · ${en ? 'It needs a look at the screens on a real phone' : '실제 휴대폰에서 화면을 눈으로 봐야 함'} · 앱이 연 확인 대화\n  - 해 보기 (초안): ${en ? 'Open an empty list on the phone. The next step fits in the screen' : '휴대폰에서 빈 목록을 열면 다음에 할 일이 화면 안에 다 보인다'} · 화면 \`#/library\``) }
   const at = url.pathname.replace(/^\/api\/app-docs\/?/, '')
   if (at === 'tree') return admin ? { json: { commit: 'a'.repeat(40), files: [...paths, ...others].sort() } } : { status: 404, json: { error: 'none' } }
@@ -129,7 +129,9 @@ export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}
     if (text === null) return { status: 404, json: { error: en ? 'No such doc' : '글을 찾지 못했습니다' } }
     return { json: { path: p, from: url.searchParams.get('from'), text, hash: sha(text), approved: null, size: text.length, updated: updatedOf(p), locked: LOCKS.some((l) => (l.endsWith('/') ? p.startsWith(l) : p === l)), fullPath: `/sample/app/${p}` } }
   }
-  const specOf = (p) => (/^\.agents\/(goals|specs)\//.test(p) && !p.endsWith('README.md') ? readSpecDoc(files[p], { file: p, comparedText: files[p], prs, updated: updatedOf(p) }) : null)
+  // 예제의 「맞음」은 모두 앱이 연 확인 대화가 적은 것이다
+  const okOn = (p) => Object.fromEntries(readSpecDoc(files[p], { file: p }).conditions.list.flatMap((c) => (c.review?.claimed ? [[okKey(c.id), { sum: c.sum, date: c.review.text.slice(0, 10) }]] : [])))
+  const specOf = (p) => (/^\.agents\/(goals|specs)\//.test(p) && !p.endsWith('README.md') ? readSpecDoc(files[p], { file: p, comparedText: files[p], prs, updated: updatedOf(p), pressed: okOn(p) }) : null)
   const courseOf = (/** @type {string} */ p, /** @type {ReturnType<typeof specOf>} */ s) => (s?.kind === 'spec' && s.approved ? { units: specProgress(files[p], { file: p, prs, approvedOn: s.approvedOn, left: s.state !== '완료' && s.state !== '확인 기다림' }), judgments: specJudgments(files[p], joinJudged(judgedIn('', files[p]))), lost: p.includes('/12-') ? ['J3'] : [], branches: p.includes('/12-') ? branches : [] } : null)
   const fm = (p, k) => new RegExp(`^${k}: (.+)$`, 'm').exec(files[p])?.[1]
   if (admin && (at === 'status' || at === 'search')) {

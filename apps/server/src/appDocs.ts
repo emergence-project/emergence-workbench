@@ -11,9 +11,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
 import { z } from 'zod'
-import { ABOUT_MD_DIRS, branchAgent, branchOnly, changedAfterApproval, ciOf, docTabOf, firstHeading, frontMatter, historyRow, isProtected, joinJudged, JUDGED_GREP, linkSpecPrs, lostJudgments, nameStatus, openTodos, PRESSED_GREP, PROTECTED_LIST_FILE, protectedPaths, readJudged, readPressed, readSpecDoc, readTodo, realFrom, repoWeb, sameSpec, specApproval, specHistory, specJudgments, specLines, specLinkOf, specProgress, TODO_FILE, todoAsks, touchesSecret, type HistoryRow, type JudgedOn, type PressedOn, type RealEvidence, type SpecDoc, type SpecPr, type StatusPr } from '@rw/core'
+import { ABOUT_MD_DIRS, branchAgent, branchOnly, changedAfterApproval, ciOf, docTabOf, firstHeading, frontMatter, historyRow, isProtected, joinJudged, JUDGED_GREP, linkSpecPrs, lostJudgments, nameStatus, prDid, openTodos, PRESSED_GREP, PROTECTED_LIST_FILE, protectedPaths, readJudged, readPressed, readSpecDoc, readTodo, realFrom, repoWeb, sameSpec, specApproval, specHistory, specJudgments, specLines, specLinkOf, specProgress, TODO_FILE, todoAsks, touchesSecret, type HistoryRow, type JudgedOn, type PressedOn, type RealEvidence, type SpecDoc, type SpecPr, type StatusPr } from '@rw/core'
 import type { AppDoc, AppDocCheck, AppDocCourse, AppDocFile, AppDocs, AppDocSource, AppDocsTree, AppDocWrite, AppDraft } from '@rw/core/contract/appDocs'
 import { seenTexts, sha256 } from './appDocsApproval.js'
+import { didReader } from './appDocsDid.js'
 import { isInside } from './fsutil.js'
 import { git, gitBuffer, GIT_TIMEOUT } from './git.js'
 import { highRiskFiles } from './highRisk.js'
@@ -92,9 +93,33 @@ const riskOf = (spec: SpecDoc | null, locks: string[] | null): string[] => (spec
 /** 승인한 명세의 진행과 판단. 다 만든 명세에는 PR이 없는 단위를 「기다림」으로 보이지 않는다 */
 const courseOf = (spec: SpecDoc | null, text: string, prs: SpecPr[], branches: AppDocCourse['branches'], judged?: JudgedOn): AppDocCourse | null => (spec?.kind === 'spec' && spec.approved && !spec.design
   ? { units: specProgress(text, { file: spec.file, prs, approvedOn: spec.approvedOn, left: !spec.archived && spec.state !== '완료' && spec.state !== '확인 기다림' }), judgments: specJudgments(text, judged), lost: lostJudgments(text, judged ?? {}), branches } : null)
-const docOf = (file: string, text: string, o: { updated: string | null; locked: boolean; prs?: SpecPr[]; seen?: Seen; locks?: string[] | null; branches?: AppDocCourse['branches']; pressed?: PressedOn | null; opened?: string | null; judged?: JudgedOn; /** main의 글: 근거가 진짜인지 본다 */ real?: RealEvidence }): AppDoc => {
+interface DocIn { updated: string | null; locked: boolean; prs?: SpecPr[]; seen?: Seen; locks?: string[] | null; branches?: AppDocCourse['branches']; pressed?: PressedOn | null; opened?: string | null; judged?: JudgedOn; /** main의 글: 근거가 진짜인지 본다 */ real?: RealEvidence }
+const docOf = (file: string, text: string, o: DocIn): AppDoc => {
   const spec: SpecDoc | null = isSpecOrGoal(file) ? readSpecDoc(text, { file: o.opened ?? file, prs: o.prs ?? [], updated: o.updated, pressed: o.pressed, real: o.real, ...o.seen }) : null
   return { path: file, ...(spec ? { title: { ko: spec.title }, summary: spec.summary ? { ko: spec.summary } : null } : headOf(file, text)), updated: o.updated, locked: o.locked, highRisk: highRiskFiles([file]).length > 0, spec, course: courseOf(spec, text, o.prs ?? [], o.branches ?? [], o.judged), risk: riskOf(spec, o.locks ?? null), chars: text.length }
+}
+
+/**
+ * 글마다 지난번에 읽은 결과. docOf는 받은 것만 보므로, 받은 것이 모두 같으면 그 결과를 다시 준다 (12/26: 목록을 부를 때마다 글 300장을 다시 읽어 0.15초씩 서버가 멈췄다).
+ * 긴 글은 그대로, 나머지는 적은 글로 견준다: null(기록을 읽지 못함)과 없음을 다르게 본다. 결과는 여럿이 함께 쓰니 고치지 않는다
+ */
+export function docMemo(make: typeof docOf = docOf): typeof docOf {
+  const had = new Map<string, { same: unknown[]; doc: AppDoc }>()
+  return (file, text, o) => {
+    const { seen, real, ...rest } = o
+    const same = [text, seen?.approvedText, seen?.comparedText, real, ...Object.entries(rest).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}:${JSON.stringify(v)}`)]
+    const was = had.get(file)
+    if (was && was.same.length === same.length && was.same.every((x, i) => x === same[i])) return was.doc
+    const doc = make(file, text, o)
+    had.set(file, { same, doc })
+    return doc
+  }
+}
+/** 명세마다 그 명세를 고쳤거나 가리키는 PR만. 고르는 규칙은 core specPrs이고, 여기서는 그 규칙에 들 수 없는 PR을 미리 뺀다: 명세마다 PR 1,600개를 훑지 않게 */
+export function prsBySpec(prs: readonly SpecPr[]): (file: string) => SpecPr[] {
+  const key = (f: string) => f.replace('/archive/', '/'), by = new Map<string, SpecPr[]>()
+  for (const p of prs) for (const k of new Set([...(p.claim ? [p.claim] : []), ...(p.specs ?? []), ...p.files.filter((f) => f.startsWith('.agents/specs/'))].map(key))) by.set(k, [...(by.get(k) ?? []), p])
+  return (file) => by.get(key(file)) ?? []
 }
 
 /** 개발 현황과 검색이 쓰는 것 (devStatus.ts). list와 같은 때에 모은 것이라 명세의 상태와 수가 목록과 같다 */
@@ -112,6 +137,8 @@ export interface AppDocsFacts {
   recent: string[]
 }
 export interface AppDocsReader {
+  /** main에 합친 PR의 한 일을 GitHub의 설명에서 읽는다. 합친 PR이 아니면 null. 읽은 것은 다시 묻지 않는다 */
+  didOf(number: number): Promise<string[] | null>
   /** 관리자 앱이 아니면 null */
   facts(): Promise<AppDocsFacts | null>
   /** 화면에 보이는 글의 원문 (검색) */
@@ -133,6 +160,7 @@ export interface AppDocsReader {
 
 /** root = 앱 저장소(내려받은 앱은 앱 폴더), work = 앱이 도는 폴더와 따로 둔 작업 폴더(registry.workFolder), chats = 앱 고치기 대화의 작업 폴더들이 있는 곳, gh = 열린 PR을 읽는 길 (없으면 PR을 읽지 않는다) */
 export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pending, running }: { root: string; admin: boolean; work?: () => string | undefined; chats?: string; gh?: RepoGh; now?: () => number; pending?: PendingDocs; /** 도는 앱의 잠긴 글 목록 (protectedList.ts readProtectedList). 앱 안 에이전트는 이것으로 막는다 */ running?: () => readonly string[] | null }): AppDocsReader {
+  const readDoc = docMemo()
   let main: Promise<Main> | undefined, mainAt = '', rereadAt = Infinity
 
   /** 이 폴더가 앱 저장소의 맨 위일 때만 git을 쓴다: 앱을 푼 곳이 우연히 남의 저장소 안이면 그 저장소를 읽지 않는다 */
@@ -158,7 +186,7 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
       const [head = '', body = '', rest = ''] = block.split('\x02'), { files, adds } = nameStatus(rest)
       const [date = '', id = '', title = ''] = head.split('\t'), n = /\(#(\d+)\)$/.exec(title)?.[1]
       for (const f of files) if (!updated.has(f)) updated.set(f, date)
-      if (n) merged.push({ number: Number(n), title, body: specLines(body), branch: '', state: 'merged', date, files, adds })
+      if (n) merged.push({ number: Number(n), title, body: specLines(body), did: prDid(body), branch: '', state: 'merged', date, files, adds })
       commits.push(historyRow(id, title, rest))
     }
     let locks: string[] | null = null
@@ -385,6 +413,7 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
   }
 
   const reader: AppDocsReader = {
+    didOf: didReader(gh, root, async () => (admin ? await mainNow() : null)?.merged.map((p) => p.number) ?? []),
     async facts() {
       const m = admin ? await mainNow() : null
       if (!m) return null
@@ -406,19 +435,19 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
         return { source: 'bundle', admin: false, commit: null, fetchedAt: null, locks: [], docs, drafts: [], todo: { mine: [], asks: [] }, prs: { at: null, error: null }, editable: false, writes: [], checks: [] }
       }
       await freshPrs()
-      const linked = admin ? linkSpecPrs<SpecPr>([...openPrs(m), ...m.merged], [...m.blobs.keys()].filter((p) => p.startsWith('.agents/specs/') && isSpecOrGoal(p)), m.texts) : []
+      const linked = prsBySpec(admin ? linkSpecPrs<SpecPr>([...openPrs(m), ...m.merged], [...m.blobs.keys()].filter((p) => p.startsWith('.agents/specs/') && isSpecOrGoal(p)), m.texts) : [])
       const found = await drafts(m), held = await copies(m), applied = running && { locks: running() }
       const docs = await Promise.all([...m.texts].filter(([p]) => open(p)).map(async ([p, main]) => {
         const text = shown(p, main), seen = text === main || !isSpecOrGoal(p) ? m.seen.get(p) : await seenNow(p, text, m.updated.get(p) ?? null), marks = admin ? pending?.marks(p) : undefined, pressed = m.pressed(p)
         const locked = lockedIn(m, p), lockLater = !!applied && admin && lockedBy(applied.locks, p) !== locked
-        return { ...docOf(p, text, { updated: m.updated.get(p) ?? null, locked, prs: linked, locks: m.locks, branches: branchesOf(held.get(p) ?? [], text), pressed: pressed && { ...pressed, ...marks?.pressed }, opened: marks?.opened ?? null, judged: judgedOf(m, p), real: m.real, ...(seen && { seen }) }), ...(lockLater && { lockLater }) }
+        return { ...readDoc(p, text, { updated: m.updated.get(p) ?? null, locked, prs: linked(p), locks: m.locks, branches: branchesOf(held.get(p) ?? [], text), pressed: pressed && { ...pressed, ...marks?.pressed }, opened: marks?.opened ?? null, judged: judgedOf(m, p), real: m.real, ...(seen && { seen }) }), ...(lockLater && { lockLater }) }
       }))
       // 같은 초안이 여러 곳에 있으면 한 줄로 모은다: 믿는 PR의 글(다른 컴퓨터에서도 같다)이 먼저다. 남의 PR은 모으지 않는다
       const rows = new Map<string, AppDraft>()
       for (const d of found.sort((a, b) => Number(b.text !== null) - Number(a.text !== null))) {
         const key = d.trusted ? d.path : `${d.source.id}\0${d.path}`, had = rows.get(key)
         if (had) { had.sources.push(d.source); continue }
-        const spec = d.text === null ? null : readSpecDoc(shown(d.path, d.text, d.source.id), { file: d.path, prs: linked, updated: d.updated?.slice(0, 10) ?? null })
+        const spec = d.text === null ? null : readSpecDoc(shown(d.path, d.text, d.source.id), { file: d.path, prs: linked(d.path), updated: d.updated?.slice(0, 10) ?? null })
         rows.set(key, { path: d.path, title: spec?.title ?? d.title, trusted: d.trusted, updated: d.updated, spec, risk: riskOf(spec, m.locks), sources: [d.source] })
       }
       const todos = openTodos(readTodo(admin ? shown(TODO_FILE, m.texts.get(TODO_FILE) ?? '') : ''), [...docs, ...rows.values()].flatMap((d) => (d.spec ? [d.spec] : [])))

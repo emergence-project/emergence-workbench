@@ -1,5 +1,8 @@
 // 검사 명령 (명세 123 C5 · C7): 허락하지 않았거나 바뀐 명령은 돌지 않고, 「증명됨」은 앱이 돌린 결과에서만 나온다
+import { execFile, spawn } from 'node:child_process'
 import fs from 'node:fs'
+import http from 'node:http'
+import os from 'node:os'
 import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { LeanReport } from '@rw/core/contract/verification'
@@ -7,10 +10,12 @@ import { makeRepo, tmp, useSampleApp } from '../../testkit.js'
 import { approveCheck, checkStatus, LEAN_RESULT, leanByLabel, lendEdit, lentPlaces, revokeCheck, runCheck, settle, stopCheck, type CheckAt } from './check.js'
 import { copyForRun, readCheck } from './checkConfig.js'
 import { makeCheckFolder } from './checkSetup.js'
-import { boxBlocked, macBox, type Box } from './checkBox.js'
+import { boxBlocked, checkProfile, macBox, type Box, type BoxInput } from './checkBox.js'
 
 useSampleApp()
 
+/** 껍데기(/usr/bin/python3)가 아닌 진짜 파이썬 */
+const PYTHON = '/Library/Developer/CommandLineTools/usr/bin/python3'
 const NO_BOX: Box = () => ({ file: '/usr/bin/env', args: [] })
 let at: CheckAt, n = 0
 const put = (rel: string, text: string) => { const f = path.join(at.repo, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text) }
@@ -175,6 +180,17 @@ describe('저장소에서 바로 돌리지 않는다', () => {
     put('tools/more.sh', 'x')
     expect(leanByLabel(at).get('aa111')!.stale).toBe(true)
   })
+  it.each([
+    ['임시 폴더를 바깥 폴더의 링크로', (o: string) => `rm -rf "$TMPDIR"; ln -s '${o}' "$TMPDIR"`],
+    ['결과를 바깥 파일의 하드 링크로', (o: string) => `ln '${o}/report.json' "$RW_CHECK_OUT"`],
+  ])('바깥 파일을 결과로 읽지 않는다: %s 바꾼 때', async (_name, swap) => {
+    const outside = path.join(tmp, `report-${n}`)
+    fs.mkdirSync(outside); fs.writeFileSync(path.join(outside, 'report.json'), JSON.stringify({ version: 1, items: [item] }))
+    tool(swap(outside)); approve(); await run()
+    expect(status().last!.error).toContain('링크')
+    expect(fs.existsSync(path.join(at.repo, LEAN_RESULT))).toBe(false)
+    expect(fs.existsSync(path.join(outside, 'report.json'))).toBe(true)
+  })
   it('결과 폴더가 링크면 밖에 쓰지 않는다', async () => {
     const outside = path.join(tmp, `result-${n}`)
     fs.mkdirSync(outside); fs.symlinkSync(outside, path.join(at.repo, 'workbench/verification'))
@@ -259,7 +275,52 @@ describe('도는 동안', () => {
   })
 })
 
+describe('격리의 글', () => {
+  it('검사도 받기도 홈 · 다른 디스크 · 임시 폴더를 닫고 read에 적은 곳만 연다', () => {
+    const o = { tree: '/t', writable: ['/t/w'], configDir: '/c', read: ['/elan'] }
+    for (const text of [checkProfile(o), checkProfile({ ...o, net: true })]) {
+      const [closed, open] = ['deny', 'allow'].map((k) => text.split('\n').find((l) => l.startsWith(`(${k} file-read-data `))!)
+      for (const p of ['/c', fs.realpathSync(process.env.HOME!), '/Users', '/Volumes', '/private/tmp', '/private/var/tmp', '/private/var/folders']) expect(closed).toContain(`(subpath "${p}")`)
+      expect(open).toBe('(allow file-read-data (subpath "/t") (subpath "/t/w") (subpath "/elan"))')
+      expect(text).toContain('(deny file-link)\n') // 쓰는 자리만 다시 연다
+      expect(text).toContain('(allow file-link (subpath "/t/w"))')
+    }
+  })
+})
+
 describe.skipIf(!!boxBlocked() || process.env.SANDBOX_RUNTIME === '1')('격리', () => {
+  const inBox = async (o: Partial<BoxInput>, command: string[]) => {
+    const { file, args } = macBox({ tree: tmp, writable: [], configDir: at.configDir, read: [], ...o })
+    return await new Promise<{ ok: boolean; said: string }>((done) => { execFile(file, [...args, ...command], { timeout: 10_000 }, (e, out, err) => done({ ok: !e, said: out + err })) })
+  }
+  it('앱 설정이 아닌 사용자의 파일도 읽지 못하고, 바깥 파일을 하드 링크로 고치지 못한다', async () => {
+    const other = path.join(tmp, `other-${n}`)
+    fs.writeFileSync(other, 'private-text')
+    tool(`cat '${other}'; ln '${other}' "$TMPDIR/l" && echo changed > "$TMPDIR/l"; ln lean/Demo.lean lean/.lake/l; touch "$TMPDIR/a" && ln "$TMPDIR/a" "$TMPDIR/b" && echo own-link-ok; exit 1`)
+    approve(); await run({ box: macBox })
+    expect(status().last!.error).toContain('own-link-ok')
+    expect(status().last!.error).not.toContain('private-text')
+    expect(fs.readFileSync(other, 'utf8')).toBe('private-text')
+  }, 20_000)
+  it('받기의 격리도 이 컴퓨터의 서버에 자기 주소로 붙지 못한다', async () => {
+    const own = Object.values(os.networkInterfaces()).flat().filter((i) => i?.family === 'IPv4').map((i) => i!.address)
+    const server = http.createServer((_q, r) => r.end('reached')).listen(0, '0.0.0.0')
+    await new Promise((r) => server.once('listening', r))
+    const at0 = server.address(), port = at0 && typeof at0 === 'object' ? at0.port : 0
+    try { for (const ip of own) expect((await inBox({ net: true }, ['/usr/bin/curl', '-sS', '-m', '3', `http://${ip}:${port}`])).said, ip).not.toContain('reached') } finally { server.close() }
+  }, 30_000)
+  it.skipIf(!fs.existsSync(PYTHON))('다른 프로세스의 환경 변수를 읽지 못한다', async () => {
+    const other = spawn(PYTHON, ['-c', 'import time; time.sleep(20)'], { env: { DECOY: 'other-process-secret' }, stdio: 'ignore' })
+    const look = ['-I', '-c', 'import ctypes,sys; l=ctypes.CDLL(None); m=(ctypes.c_int*3)(1,49,int(sys.argv[1])); n=ctypes.c_size_t(1<<20); b=ctypes.create_string_buffer(1<<20); r=l.sysctl(m,3,b,ctypes.byref(n),None,0); print("ran", b.raw[:n.value].decode("latin1") if r==0 else r)', String(other.pid)]
+    try {
+      await new Promise((r) => setTimeout(r, 500))
+      const free = await new Promise<string>((done) => { execFile(PYTHON, look, (_e, out) => done(out)) })
+      expect(free).toContain('other-process-secret')
+      const { said } = await inBox({}, [PYTHON, ...look])
+      expect(said).toContain('ran')
+      expect(said).not.toContain('other-process-secret')
+    } finally { other.kill() }
+  }, 20_000)
   it('사본의 .lake와 임시 폴더에만 쓰고, 인터넷 · 앱 설정 · 다른 프로그램에게 시키는 길은 막힌다', async () => {
     fs.mkdirSync(at.configDir, { recursive: true }); fs.writeFileSync(path.join(at.configDir, 'secret'), 'hidden-value')
     const paths = ['lean/Demo.lean', 'tools/new', path.join(at.repo, 'escaped'), path.join(at.configDir, 'verification/checks.json')]

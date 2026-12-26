@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { req, type AppStatus, type WorkbenchEvent } from './api'
+import { json } from './api/http'
 import type { NewRelease } from '@rw/core/contract/app'
 import { anyPending } from './autosave'
 import { anyUnsent } from './unsent'
@@ -58,6 +59,10 @@ let loadedStart: string | null = null
 
 /** 서버 프로세스가 켜질 때의 커밋 (옛 서버는 started가 없어 running) */
 const startedOf = (s: AppStatus) => s.started ?? s.running
+/** 끝나지 않았던 설치 · 빌드가 같은 커밋에서 끝났는지 (12/26). 커밋이 그대로라 started · running으로는 알 수 없다 */
+export const finishedSince = (old: AppStatus, now: AppStatus) => !!old.unfinished && !now.unfinished && now.head === now.running && now.running === old.running
+/** 그 사이에 새 버전이 반영됐는지: 서버가 새 커밋으로 다시 켜졌거나, 끝나지 않았던 것이 끝났다 */
+const appliedSince = (old: AppStatus, now: AppStatus) => startedOf(now) !== startedOf(old) || finishedSince(old, now)
 /** 서버가 다시 켜지지 않은 채 화면만 새 버전으로 바뀌었는지: 새로 고치면 보인다 */
 export const newScreen = (s: AppStatus | null) => !!s && loaded !== null && s.running !== loaded
 /** 이 창을 읽은 뒤 서버가 다시 켜졌는지 (적던 글이 있어 새로 고침을 미룬 창) */
@@ -65,9 +70,13 @@ const restartedSince = (s: AppStatus | null) => !!s && loadedStart !== null && s
 /** 이 창을 저절로 새로 고치면 잃는 것: 저장하지 않은 고침, 보내지 않은 글(입력란의 초안은 메모리에만 있다, 11/26) */
 const holdsWork = () => anyPending() || anyUnsent()
 
+interface AppAnswer { enabled?: boolean; status?: AppStatus; bundled?: unknown; release?: NewRelease | null }
 /** 받은 상태를 적는다. 다른 창(또는 쉴 때)이 앱을 다시 시작했으면 새 코드로 화면을 다시 읽는다. 잃을 것이 있으면 미루고, 그 창은 「새 화면 · 새로 고침」으로 남는다 */
-function applyStatus(b: { enabled?: boolean; status?: AppStatus; bundled?: unknown; release?: NewRelease | null }): boolean {
-  if (state.status && b.status && startedOf(b.status) !== startedOf(state.status) && !holdsWork()) { location.reload(); return false }
+function applyStatus(b: AppAnswer): boolean {
+  if (state.status && b.status && appliedSince(state.status, b.status)) {
+    if (!holdsWork()) { location.reload(); return false }
+    if (finishedSince(state.status, b.status)) loaded = '' // 커밋은 그대로라 저절로 달라 보이지 않는다: 미룬 창에 「새 화면 · 새로 고침」을 남긴다
+  }
   if (b.status && loaded === null) { loaded = b.status.running; loadedStart = startedOf(b.status) }
   set({ enabled: !!b.enabled, status: b.status ?? null, bundled: !!b.bundled, release: b.release ?? null })
   if (newScreen(state.status) && document.visibilityState === 'hidden') reloadScreen()
@@ -82,7 +91,7 @@ export async function checkAppUpdate(): Promise<void> {
   lastCheck = Date.now()
   set({ phase: 'checking', error: null })
   try {
-    applyStatus(await (await req('/api/app/status?fetch=1')).json())
+    applyStatus(await req('/api/app/status?fetch=1').then(json<AppAnswer>))
   } catch (e) { set({ error: (e as Error).message }) } finally { set({ phase: 'idle' }) }
 }
 
@@ -97,7 +106,7 @@ export function appUpdateEvent(e: WorkbenchEvent): boolean {
 /** 서버의 알림(app)이나 에이전트 대화가 바뀔 때: GitHub는 다시 확인하지 않고 상태만 다시 읽는다 (다시 시작 대기 중인 대화 수 등) */
 async function refreshAppStatus(onlyWaiting = false): Promise<void> {
   if (state.phase !== 'idle' || !state.enabled || onlyWaiting && state.status?.waitingAgents === undefined) return
-  try { applyStatus(await (await req('/api/app/status')).json()) } catch { /* 다음 확인에서 */ }
+  try { applyStatus(await req('/api/app/status').then(json<AppAnswer>)) } catch { /* 다음 확인에서 */ }
 }
 
 /** 다시 켜지기를 기다리는 시간. 컴퓨터가 바쁘면 서버가 다시 켜지는 데 몇 분이 걸린다 (12/13 맥미니: 다른 시험이 도는 동안 4분, 2분에서 「켜지지 않았습니다」가 먼저 떴다) */
@@ -110,7 +119,7 @@ async function waitForRestart(old: AppStatus): Promise<boolean> {
     await new Promise((r) => setTimeout(r, 1000))
     try {
       const s = await (await req('/api/app/status')).json()
-      if (s.status && startedOf(s.status) !== startedOf(old)) { if (anyUnsent()) { set({ phase: 'idle', message: null }); applyStatus(s) } else location.reload(); return true }
+      if (s.status && appliedSince(old, s.status)) { if (anyUnsent()) { set({ phase: 'idle', message: null }); applyStatus(s) } else location.reload(); return true }
     } catch { /* 다시 시작하는 중 */ }
   }
   return false
@@ -153,7 +162,7 @@ export async function runAppUpdate(): Promise<void> {
     set({ message: b.message })
     // 화면만 바뀐 새 버전: 서버는 그대로 돌고, 이 창만 새로 읽으면 된다
     if (b.swapped) { set({ phase: 'idle' }); applyStatus({ enabled: true, status: b.status }); reloadScreen(); return }
-    if (!b.restarting) { set({ status: b.status, phase: 'idle', failed: b.status && b.status.head !== b.status.running ? b.message : null }); return }
+    if (!b.restarting) { set({ status: b.status, phase: 'idle', failed: b.status && hasNew(b.status) ? b.message : null }); return }
     set({ phase: 'restarting' })
     if (!(await waitForRestart(status))) await fail(RESTART_TIMEOUT)
   } catch (e) {
@@ -197,7 +206,7 @@ export interface PendingRestart {
 }
 const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 export function pendingRestart(s: AppStatus | null, phase: Phase = 'idle', now = Date.now()): PendingRestart | null {
-  if (!s || s.behind > 0 || s.head === s.running || !s.prepared) return null
+  if (!s || !notApplied(s) || !s.prepared) return null
   const prs = [...new Set(s.incoming.flatMap((c) => { const m = /\(#(\d+)\)\s*$/.exec(c); return m ? [Number(m[1])] : [] }))]
   const r: PendingRestart = { head: s.head, prs, busy: phase !== 'idle' }
   const n = s.waitingAgents
@@ -238,9 +247,11 @@ export async function restartFromNotice(): Promise<void> {
   if (state.failed) flash(state.failed, { label: t('설정에서 보기', 'Open Settings'), run: () => go({ page: 'settings', part: 'update' }) }, { error: true })
 }
 
-/** 받을 새 버전이 있거나, 받았지만 아직 다시 시작하지 않은 상태 */
-const hasNew = (s: AppStatus | null) => !!s && (s.behind > 0 || s.head !== s.running)
-const canUpdate = (s: AppStatus | null) => !!s && !s.blocked && !s.fetchError && hasNew(s)
+/** 받았지만 아직 반영되지 않았다: 다시 시작하지 않았거나, 설치 · 빌드가 끝나지 않은 채 다시 켜졌다 */
+const notApplied = (s: AppStatus) => s.behind === 0 && (s.head !== s.running || !!s.unfinished)
+/** 받을 새 버전이 있거나, 받았지만 아직 반영되지 않은 상태 */
+const hasNew = (s: AppStatus | null) => !!s && (s.behind > 0 || notApplied(s))
+export const canUpdate= (s: AppStatus | null) => !!s && !s.blocked && !s.fetchError && hasNew(s)
 
 /**
  * 왼쪽 띠의 설정 버튼에 붙는 표시: 새 버전이 있을 때 (10/4 18:16 피드백 "다른 요소들도 확인할 변동이 있다면 알림을").
@@ -260,7 +271,7 @@ export function AppUpdateRail() {
     let first: number | undefined
     if (lastCheck === 0) {
       lastCheck = Date.now()
-      void req('/api/app/status').then((r) => r.json()).then(applyStatus, () => undefined)
+      void req('/api/app/status').then(json<AppAnswer>).then(applyStatus, () => undefined)
       first = window.setTimeout(() => { first = undefined; void checkAppUpdate() }, FIRST_FETCH_MS)
     }
     const timer = setInterval(() => void checkAppUpdate(), POLL_MS)
@@ -350,7 +361,7 @@ export function AppUpdate() {
   if (enabled === false && bundled && release) return <p className="set-desc" data-ui="앱 업데이트 안내"><b>{t(`새 버전 v${release.version}${josa(release.version, '이')} 있습니다. `, `Version v${release.version} is available. `)}</b><TextButton href={release.download ?? release.url} target="_blank" rel="noreferrer">{t('설치 파일 받기', 'Download the installer')}</TextButton>{t(' → 받은 파일을 실행하면 바뀝니다(설정과 프로젝트는 그대로).', ' → run it to update (settings and projects stay).')}</p>
   if (enabled === false && bundled) return <p className="set-desc" data-ui="앱 업데이트 안내">{t('새 버전이 나오면 레일에 알림이 뜹니다. ', 'A notice appears in the left rail when a new version is out. ')}{t('설치 파일로 깐 앱은 스스로 업데이트하지 않습니다. 새 버전은 ', 'An app installed from an installer does not update itself. Download the new version from ')}<TextButton href={RELEASES} target="_blank" rel="noreferrer">{t('릴리스 쪽', 'the releases page')}</TextButton>{t('에서 설치 파일을 받아 다시 설치합니다(설정과 프로젝트는 그대로).', ' and install it again (settings and projects stay).')}</p>
   if (enabled === false) return <p className="set-desc" data-ui="앱 업데이트 안내">{t('개발용 예제 모드에서는 앱 업데이트를 쓰지 않습니다.', 'App updates are off in sample mode for development.')}</p>
-  const pending = status && status.behind === 0 && status.head !== status.running
+  const pending = status && notApplied(status)
   const busy = phase !== 'idle'
   const since = status?.blocked ? stuckSinceLine(status) : null
   const by = status?.blockedBy

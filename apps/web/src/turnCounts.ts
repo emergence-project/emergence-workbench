@@ -1,8 +1,9 @@
 /**
  * 프로젝트의 내 차례 수 (11/26 "수가 서로 다른 곳"): 한 가지는 사이드바의 한 줄에서만 센다.
- * 「기록」 = 에이전트가 물은 기록 + 판단할 작업(+ 검토 문서), flow = 확장이 내는 차례(지금은 0),「수정 검토」 = 검토할 노트.
+ * 「기록」 = 에이전트가 물은 기록 + 판단할 작업(+ 검토 문서), flow = 확장이 내는 차례(지금은 0),「수정 검토」 = 검토할 노트(제안만 있는 노트도).
  * 줄의 합(total)이 레일의 프로젝트 배지(서버 research-issues의 counts, 검토할 문서 포함 12/12) · 기록 화면의 탭 「내 차례」와 같다. 남은 할 일은 내가 적은 일이라 여기에 넣지 않는다
  */
+import type { EditList } from '@rw/core/contract/agentEdits'
 import { plural, t } from './i18n'
 
 /**
@@ -11,6 +12,31 @@ import { plural, t } from './i18n'
  */
 export function myTurnCount({ ask, task, review = 0 }: { ask: number; task: number; review?: number }): number {
   return ask + task + review
+}
+
+/** 검토할 것이 있는 노트를 하나씩: 고친 곳 · 수정 요청 · 내 문단에 대한 제안이 함께 있어도 한 줄. 사이드바의 수와 홈의 위젯이 같이 쓴다 */
+export function editNotes(list: Pick<EditList, 'reviews' | 'attempts' | 'suggestions'> | undefined) {
+  const notes = new Map<string, { key: string; title: string; changes: number; attempts: number; suggestions: number; summary?: string }>()
+  const at = (x: { key: string; title: string }) => {
+    const found = notes.get(x.key) ?? { key: x.key, title: x.title, changes: 0, attempts: 0, suggestions: 0 }
+    notes.set(x.key, found)
+    return found
+  }
+  for (const r of list?.reviews ?? []) at(r).changes += r.changes
+  for (const a of list?.attempts ?? []) { const n = at(a); n.attempts++; n.summary = a.summary ?? n.summary }
+  for (const s of list?.suggestions ?? []) at(s).suggestions++
+  return [...notes.values()]
+}
+export type EditNote = ReturnType<typeof editNotes>[number]
+/** 노트 줄의 둘째 줄: 「변경사항 3 · 제안 2 · 수정 요청 · <에이전트가 적은 요약>」 */
+export const editNoteSub = (n: EditNote) => [
+  n.changes ? t(`변경사항 ${n.changes}`, `${n.changes} changed`) : '',
+  n.suggestions ? t(`제안 ${n.suggestions}`, plural(n.suggestions, 'suggestion')) : '',
+  n.attempts ? n.summary ? t(`수정 요청 · ${n.summary}`, `Edit request: ${n.summary}`) : t('수정 요청', 'Edit request') : '',
+].filter(Boolean).join(' · ')
+/** 「수정 검토」의 수: 검토할 것이 있는 노트 수 (서버 research-issues와 같은 셈) */
+export function editNoteCount(list: Parameters<typeof editNotes>[0]): number {
+  return editNotes(list).length
 }
 
 /** tasks · memo: 「기록」의 하위 줄 「작업」 · 「메모 · 할 일 · 질문」의 배지 (명세 108). 접으면 부모 줄이 합계 records를 보인다. 검토할 문서는 메모 화면 맨 위에 있어 memo에 든다 */

@@ -6,6 +6,7 @@
  * 어느 폴더를 열어야 도구가 도는지는 .agents/notes/2026-12-25-spec-138-read-walls.md에서 시험했다.
  */
 import { execFile } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -17,9 +18,11 @@ import { sandboxReady } from './agentIsolation.js'
 import { realAt, wallRoots, type AddedFolder, type EnvFolders } from './envFolderParts.js'
 import type { RunInput } from './agentRun.js'
 import { gitDirsOf, homeDenied } from './agentSandbox.js'
-import { boxedClone } from './appBox.js'
+import { appBoxOn, boxedClone } from './appBox.js'
+import { isClone } from './appClone.js'
 import { isInside } from './fsutil.js'
 import { git } from './git.js'
+import { GIT_WRAPPER } from './gitBox.js'
 import { t } from './i18n.js'
 import { processTexEnv, withTinyTex } from './texTools.js'
 import { WorkbenchError } from './workbench.js'
@@ -216,7 +219,7 @@ export interface Wall {
 }
 
 /** 대화들의 임시 폴더: Claude Code가 함께 쓰는 것 · 앱이 대화마다 두는 것의 위 폴더 (ownTemp) */
-const sharedTemp = (uid = process.getuid?.() ?? 0) => `/private/tmp/claude-${uid}`
+export const sharedTemp = (uid = process.getuid?.() ?? 0) => `/private/tmp/claude-${uid}`
 const ownTemps = (uid = process.getuid?.() ?? 0) => `/private/tmp/rw-${uid}`
 const tempsOf = () => [sharedTemp(), ownTemps()]
 /** 옮기지 못하게 할 폴더 안에서 막는 이름: 그 이름을 막으면 격리가 위 폴더들을 옮기거나 지우는 것도 막는다 (agentCache.ts KEEP과 같은 길) */
@@ -263,19 +266,28 @@ export function wallFor(o: { cwd: string; configDir: string; folders: ChatFolder
   // 대화들의 뿌리가 이 대화가 쓰는 폴더 안에 있으면, 내용은 두고 그 폴더를 옮기거나 바꿔 놓는 것만 막는다. 이 대화의 임시 폴더도 같다
   const pins = [...new Set([...[cwd, ...(folders.roots ?? [])].filter((d) => [...(o.readOnly ? [] : [cwd]), ...write].some((w) => below(d, w))), ...(o.temp ? [o.temp] : [])])].map((d) => path.join(d, PIN))
   const gits = GIT_FILES.map((f) => path.join(home, f)), temps = [shared, ...(o.temp ? [o.temp] : [])]
+  // 떼어 낸 앱 작업 폴더의 대화는 PATH 맨 앞이 도는 앱의 boxbin이다 (gitBoxEnv). 도는 앱의 폴더는 닫은 채 그 git 파일 하나만 셸에 읽기로 연다
+  const wrapper = appBoxOn(o.platform) && isClone(cwd) ? GIT_WRAPPER.filter(kept) : []
   const logins = gitLogins(home, o.env), shutLogins = logins.flatMap((p) => [p, path.join(path.dirname(p), path.basename(p).replace(/[a-z]/gi, (c) => `[${c.toLowerCase()}${c.toUpperCase()}]`))])
   return {
     closed: [...wallRoots(home), `${shared}/-*`, ...shutLogins],
-    opened: [...new Set([...shell, ...cache, ...gits, ...gits.map(real).filter(kept), ...(o.gits ?? []).filter(kept), ...temps, XCRUN])].filter((p) => !logins.some((x) => x.toLowerCase() === p.toLowerCase())),
+    opened: [...new Set([...shell, ...cache, ...gits, ...gits.map(real).filter(kept), ...(o.gits ?? []).filter(kept), ...wrapper, ...temps, XCRUN])].filter((p) => !logins.some((x) => x.toLowerCase() === p.toLowerCase())),
     allowWrite: [...write, ...(o.temp ? [o.temp] : [])], denyWrite: [...seen.filter((d) => !isInside(cwd, d)), ...pins, ...shutLogins],
     // 차례를 늘 같게: Claude Code가 이 경로들을 자기 프롬프트에 적어, 차례가 바뀌면 캐시가 깨진다
     dirs: [...[...new Set([...seen.filter(isDir), ...write])].sort(), ...cache, ...temps], rules: [`Read(/${shared}/-*)`, `Read(/${shared}/-*/**)`, ...logins.map((p) => `Read(/${p})`)], open: [...shell, ...cache, ...folders.files, ...temps], write, ...(o.temp && { temp: o.temp }),
   }
 }
 
+/**
+ * 이 대화의 임시 폴더 자리. 이름은 세션 id를 줄인 10글자다: Claude Code는 <이 폴더>/claude-<사용자 번호>가 44바이트를 넘으면
+ * 알리지 않고 $TMPDIR을 모두 함께 쓰는 /tmp/claude-<사용자 번호>로 되돌린다 (소켓 경로의 한도, 2.1.291에서 읽음).
+ * 세션 id를 그대로 쓰던 때는 67바이트라 대화들이 같은 이름의 파일을 서로 덮어썼다. 사용자 번호가 다섯 자리부터면 이 이름으로도 넘는다
+ */
+export const ownTempPath = (session: string, uid?: number) => path.join(ownTemps(uid), crypto.createHash('sha256').update(session).digest('hex').slice(0, 10))
+
 /** 이 대화만의 임시 폴더를 만든다: 다른 대화의 도구 출력을 읽지 못하게. 남이 먼저 만든 자리면 쓰지 않는다 */
 export function ownTemp(session: string): string | undefined {
-  const uid = process.getuid?.(), base = ownTemps(), dir = path.join(base, session)
+  const uid = process.getuid?.(), base = ownTemps(), dir = ownTempPath(session)
   try {
     for (const d of [base, dir]) {
       try { fs.mkdirSync(d, { mode: 0o700 }) } catch (e) { if (!(e instanceof Error && 'code' in e && e.code === 'EEXIST')) throw e }

@@ -4,7 +4,7 @@ import { LIBRARY_RID } from '@rw/core'
 import { api, conceptsApi, notesApi } from './api'
 import { t } from './i18n'
 import { qk } from './queries'
-import { refAt, refKindName, type RefAt, type RefItem } from './refText'
+import { agentRefs, refAt, refKindName, type RefAt, type RefItem } from './refText'
 import { parseRoute } from './router'
 
 type Field = HTMLTextAreaElement | HTMLInputElement
@@ -49,8 +49,8 @@ function useRefSearch(query: string, rid: string | undefined): RefItem[] {
  * 입력란 바로 아래(자리가 없으면 위)의 목록. 화면 맨 위 층(popover)에 띄운다: 창 · 스크롤 칸 안의 입력란에서도 잘리지 않고, 밖을 누른 것으로 세지 않는다.
  * 맞는 것이 없으면 그리지 않는다
  */
-function RefMenu({ field, query, rid, handle, onPick }: { field: RefObject<Field | null>; query: string; rid?: string; handle: RefObject<Handle | null>; onPick(x: RefItem): void }) {
-  const items = useRefSearch(query, rid)
+function RefMenu({ field, query, agents, rid, handle, onPick }: { field: RefObject<Field | null>; query: string; agents: RefItem[]; rid?: string; handle: RefObject<Handle | null>; onPick(x: RefItem): void }) {
+  const found = useRefSearch(query, rid), items = [...agents, ...found]
   const [hi, setHi] = useState(0)
   const at = Math.min(hi, Math.max(0, items.length - 1))
   useEffect(() => setHi(0), [query])
@@ -90,9 +90,10 @@ function RefMenu({ field, query, rid, handle, onPick }: { field: RefObject<Field
 
 /**
  * 입력란 하나에 @ · [[ 참조를 붙인다. onPick은 고른 것과 바꿀 자리를 받는다.
+ * agents: @로 에이전트를 부르는 입력란이면 에이전트를 맨 위에 둔다 (에이전트 입력란의 방 사람과 같은 차례)
  * 입력란의 글 · 커서가 바뀔 때 sync, 떠날 때 close를 부르고, 키는 key가 먼저 받는다(처리했으면 true)
  */
-export function useRefMenu(field: RefObject<Field | null>, onPick: (x: RefItem, at: RefAt) => void, rid?: string): { sync(): void; close(): void; key(e: KeyboardEvent): boolean; menu: ReactNode } {
+export function useRefMenu(field: RefObject<Field | null>, onPick: (x: RefItem, at: RefAt) => void, rid?: string, agents?: boolean): { sync(): void; close(): void; key(e: KeyboardEvent): boolean; menu: ReactNode } {
   const [at, setAt] = useState<RefAt | null>(null)
   // Esc로 닫은 자리: 그 낱말을 이어 적는 동안 다시 열지 않는다
   const shut = useRef<number | null>(null)
@@ -129,5 +130,5 @@ export function useRefMenu(field: RefObject<Field | null>, onPick: (x: RefItem, 
     e.stopPropagation()
     return true
   }
-  return { sync, close, key, menu: at && <RefMenu field={field} query={at.query} rid={rid ?? hereRid()} handle={handle} onPick={pick} /> }
+  return { sync, close, key, menu: at && <RefMenu field={field} query={at.query} agents={agents ? agentRefs(field.current?.value.slice(at.start, at.end) ?? '') : []} rid={rid ?? hereRid()} handle={handle} onPick={pick} /> }
 }

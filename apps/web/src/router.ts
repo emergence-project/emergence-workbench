@@ -20,7 +20,7 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/r/<연구>/w/<파일>    원고의 장·부록 (research.yaml sources.manuscript)
  *   #/about[/<쪽>]        이 앱 소개 (쪽마다 한 주제: 한눈에, 홈, 프로젝트, 노트 …)
  *   #/docs[/<탭>[/<묶음>]]  앱 문서의 첫 화면 · 탭 · 묶음 (명세 133)
- *   #/docs/doc/<경로>[?from=<초안의 자리>][&at=<조건 번호>]  앱 문서의 글이나 파일 하나 (at = 보일 확인 항목)
+ *   #/docs/doc/<경로>[?from=<초안의 자리>][&at=<조건 번호>]  앱 문서의 글이나 파일 하나 (at = 보일 확인할 것)
  *   #/docs/area/<영역>[?tab=<탭>]  영역 하나의 목표와 명세
  *   #/settings[/<부분>[/<PR>]] 설정 (update/<PR>: 업데이트 이력의 그 줄, features/<id>: 그 기능의 상세) (왼쪽 사이드바로 부분을 고른다. latex = LaTeX 서식, 예전 #/latex도 여기로)
  *   #/settings/agents/<하위> 설정 › 에이전트의 하위 쪽 (12/1 시안 「에이전트 설정 탭 넷」: accounts 계정과 기기관리 · conversation 대화 기본 설정 · permissions 권한과 자동화 범위 · tools 도구와 연결).
@@ -34,7 +34,8 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/agent/repo/<연구>    그 프로젝트의 저장소 (GitHub와 같은지 · 동기화하기, 12/23). 옛 #/repos는 설정 › 저장소(#/settings/repos)로
  *   #/start               시작하기 (12/2 공개 배포 준비: 처음 켰을 때의 세 단계, 설정 › 앱 기본정보 「다시 보기」)
  *   #/turns               내 차례 (폰의 첫 화면, 10/31: 모든 프로젝트의 피드백 답 · 에이전트 질문 · 맡긴 일 결과 · 흐름 결정 · 수정 검토)
- *   #/review[?key=]       개념노트의 에이전트 고침 검토 (key = concept:<id>, 그 노트를 연 채). scope=<연구>는 그 프로젝트의 고침 검토 탭으로 간다
+ *   #/memos[/<메모>]        메모 페이지 (12/26: 홈의 달력 메모를 크게 읽고 고친다. new = 새 메모)
+ *   #/review[?key=]      개념노트의 에이전트 고침 검토 (key = concept:<id>, 그 노트를 연 채). scope=<연구>는 그 프로젝트의 고침 검토 탭으로 간다
  *   #/papers              논문 라이브러리 첫 화면 (최근 더한 논문 · 점검 · 통계)
  *   #/papers/list         논문 목록 (표 · 카드)
  *   #/papers/<거르기>       논문 목록을 거른 채 (comments · waiting · none · project:<연구> …)
@@ -66,6 +67,7 @@ export type Route =
   /** 에이전트 대화 (10/21). id가 없으면 새 대화. project는 id 'repo'(저장소 쪽, 12/23)가 보일 프로젝트 */
   | { page: 'agent'; id?: string; project?: string }
   | { page: 'turns' }
+  | { page: 'memos'; /** 메모 id, 새 메모는 'new' */ id?: string }
   /** 시작하기 (12/2): ① Claude 로그인 ② 폴더 고르기 ③ 질문 남기기 */
   | { page: 'start' }
   /** 옛 레일의 저장소: 설정 › 저장소로 연다 (12/23). 현황과 저장소 쪽의 「저장소에서 동기화 ›」가 아직 쓴다 */
@@ -208,6 +210,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'feedback' && parts[1] === 'proposals') return { page: 'feedback', proposals: true, ...(parts[2] && { report: parts[2] }) }
   if (parts[0] === 'feedback') return parts[1] ? { page: 'feedback', key: parts.slice(1).join('/') } : { page: 'feedback' }
   if (parts[0] === 'turns') return { page: 'turns' }
+  if (parts[0] === 'memos') return parts[1] ? { page: 'memos', id: parts[1] } : { page: 'memos' }
   if (parts[0] === 'start') return { page: 'start' }
   if (parts[0] === 'register') {
     const q = new URLSearchParams(query), cut = (k: string, n: number) => q.get(k)?.trim().slice(0, n) || undefined
@@ -280,6 +283,7 @@ export function href(r: Route): string {
     case 'feedback': return r.proposals ? `#/feedback/proposals${r.report ? '/' + e(r.report) : ''}` : `#/feedback${r.key ? '/' + e(r.key) : ''}`
     case 'account': return `#/account${r.part ? `/${r.part}` : ''}`
     case 'turns': return '#/turns'
+    case 'memos': return `#/memos${r.id ? `/${e(r.id)}` : ''}`
     case 'start': return '#/start'
     case 'repos': return '#/settings/repos'
     case 'projects': return `#/projects${r.project ? `/${e(r.project)}${r.tid ? `/t/${e(r.tid)}` : r.view ? `/${r.view}` : ''}` : ''}`
@@ -411,9 +415,17 @@ export function linkAgain(e: MouseEvent): void {
   window.dispatchEvent(new CustomEvent(ROUTE_AGAIN))
 }
 
+/** seen(화면을 그릴 때 읽은 주소)에서 벌써 바뀌었으면 바로 알리고, 그 뒤 바뀔 때마다 알린다 */
+export function followRoute(seen: string, onRoute: (route: Route) => void): () => void {
+  if (location.hash !== seen) onRoute(parseRoute(location.hash))
+  return subscribeRoute(onRoute)
+}
+
 export function useRoute(): Route {
-  const [route, setRoute] = useState(() => parseRoute(location.hash))
-  useEffect(() => subscribeRoute(setRoute), [])
+  // 첫 화면을 그리는 사이에 바뀐 주소(시작하자마자 누른 알림 · 뒤로 가기)는 아직 듣는 곳이 없어 놓친다: 듣기 시작할 때 처음 읽은 주소와 견준다
+  const [[first, start]] = useState(() => [location.hash, parseRoute(location.hash)] as const)
+  const [route, setRoute] = useState<Route>(start)
+  useEffect(() => followRoute(first, setRoute), [first])
   useEffect(() => { document.addEventListener('click', linkAgain); return () => document.removeEventListener('click', linkAgain) }, [])
   return route
 }

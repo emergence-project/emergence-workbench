@@ -4,6 +4,7 @@ import { t } from './i18n'
 import { FindBox } from './parts/FindBox'
 import { Group } from './PaperFind'
 import { pushRecent } from './conceptRecent'
+import { hitText, namedBy, openConceptHit } from './openTextHit'
 import { go } from './router'
 import { shortSubject } from './knowledgeRecent'
 
@@ -43,10 +44,14 @@ export function KnowledgeFind() {
   }, [open])
 
   const now = found?.q === q ? found : null
-  const named = new Set(now?.names.map((n) => n.id))
-  // 이름으로 이미 나온 노트는 본문 묶음에서 뺀다
-  const body = (now?.body ?? []).filter((b) => b.hits.length > 0 && !named.has(b.id)).slice(0, EACH)
-  const openNote = (id: string) => { setOpen(false); setValue(''); pushRecent(id); go({ page: 'library', topic: id }) }
+  const inText = (now?.body ?? []).filter((b) => b.hits.length > 0)
+  // 목록은 본문에서만 맞은 노트도 준다: 그런 노트는 본문 묶음에 맞은 줄과 함께 보인다. 이름이 맞은 노트가 먼저 오므로, 섞여 있으면 이름이 맞은 노트는 이것이 전부다
+  const names = (now?.names ?? []).filter((n) => namedBy(n, q) || !inText.some((b) => b.id === n.id))
+  const named = new Set(names.map((n) => n.id))
+  const total = names.length < (now?.names.length ?? 0) ? names.length : now?.total ?? 0
+  const body = inText.filter((b) => !named.has(b.id)).slice(0, EACH)
+  /** 본문에서 찾은 노트(hit)는 그 줄로 연다 */
+  const openNote = (id: string, hit?: Hit['hits'][number]) => { setOpen(false); setValue(''); pushRecent(id); if (hit) openConceptHit(id, hit, q); else go({ page: 'library', topic: id }) }
 
   return (
     <div className="pf kf" ref={box} data-ui="지식 찾기">
@@ -54,13 +59,13 @@ export function KnowledgeFind() {
         onChange={(e) => { setValue(e.target.value); setOpen(true) }} onFocus={() => setOpen(true)}
         onKeyDown={(e) => {
           if (e.key === 'Escape') { setOpen(false); input.current?.blur() }
-          if (e.key === 'Enter' && !e.nativeEvent.isComposing) { const first = now?.names[0] ?? body[0]; if (first) { e.preventDefault(); openNote(first.id) } }
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) { const name = names[0], text = body[0]; if (name) { e.preventDefault(); openNote(name.id) } else if (text) { e.preventDefault(); openNote(text.id, text.hits[0]) } }
         }} />
       {open && ready && (
         <div className="pf-pop" data-ui="찾기 결과">
           {!now ? <p className="pf-wait">{t('찾는 중…', 'Searching…')}</p> : <>
-            <Group title={t('개념노트', 'Concept notes')} n={now.total}>
-              {now.names.map((n) => (
+            <Group title={t('개념노트', 'Concept notes')} n={total}>
+              {names.map((n) => (
                 <button key={n.id} className="pf-row" onClick={() => openNote(n.id)}>
                   <span className="pf-title">{n.title}</span>
                   <span className="pf-meta">{[shortSubject(n.subject), n.aliases.length ? n.aliases.slice(0, 3).join(', ') : ''].filter(Boolean).join(' · ')}</span>
@@ -69,9 +74,9 @@ export function KnowledgeFind() {
             </Group>
             <Group title={t('본문', 'In the text')} n={body.length}>
               {body.map((b) => (
-                <button key={b.id} className="pf-row" onClick={() => openNote(b.id)}>
+                <button key={b.id} className="pf-row" onClick={() => openNote(b.id, b.hits[0])}>
                   <span className="pf-title">{b.title}{b.hits[0]?.heading ? ` › ${b.hits[0].heading}` : ''}</span>
-                  <span className="pf-meta">{b.hits[0]?.text ?? ''}</span>
+                  <span className="pf-meta">{hitText(b.hits[0]?.text ?? '')}</span>
                 </button>
               ))}
             </Group>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findCites, findMath, findWikiLinks, slashQuery } from './conceptLiveParse'
+import { findCites, findMath, findWikiLinks, slashQuery, spanIndex } from './conceptLiveParse'
 
 describe('개념노트 편집기 자리 찾기', () => {
   it('수식: 블록과 줄 안, 글자 달러와 코드는 빼고', () => {
@@ -25,5 +25,22 @@ describe('개념노트 편집기 자리 찾기', () => {
     expect(slashQuery('text /정')).toBe('정')
     expect(slashQuery('a/b')).toBeNull()
     expect(slashQuery('http://x')).toBeNull()
+  })
+})
+
+describe('겹치는 자리 찾기', () => {
+  it('모든 자리를 하나씩 훑은 것과 답이 같다 (겹치거나 품은 자리, 길이 0도)', () => {
+    let seed = 7
+    const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n }
+    for (let round = 0; round < 60; round++) {
+      const spans = Array.from({ length: rnd(8) }, () => { const from = rnd(30); return { from, to: from + rnd(9) } }), index = spanIndex(spans)
+      for (let from = 0; from < 32; from++) {
+        expect(index.at(from)).toBe(spans.some((s) => from >= s.from && from < s.to))
+        for (let to = from; to < 34; to++) {
+          expect(index.overlaps(from, to)).toBe(spans.some((s) => from < s.to && to > s.from))
+          expect(index.holds(from, to)).toBe(spans.some((s) => from >= s.from && to <= s.to))
+        }
+      }
+    }
   })
 })

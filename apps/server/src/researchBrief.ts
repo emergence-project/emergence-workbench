@@ -2,8 +2,7 @@
  * 프로젝트 · 라이브러리 대화를 열 때의 줄 (명세 136): 모든 연구에 맞는 최소한만. 격리가 켜져 있으면 지침까지 합쳐 5,000자를 넘지 않는다 (researchGuide.test.ts).
  * 도구를 쓰는 법은 그 도구의 설명이 정본이라 여기서는 언제 부르는지만 적는다. 뺀 문장이 남은 곳: .agents/notes/2026-12-25-research-guide-cut.md
  */
-import { alwaysAskBrief, hasNoteSwitch, LIBRARY_RID } from '@rw/core'
-import { NOTE_TOOLS_BRIEF } from './agentNoteTools.js'
+import { alwaysAskBrief, LIBRARY_RID } from '@rw/core'
 import { isProjectChat } from './agentResearchWrite.js'
 import type { Brief } from './agentPrompts.js'
 import { sandboxBrief } from './agentSandbox.js'
@@ -17,6 +16,10 @@ export const FILE_WRITES_BRIEF = 'Edit code and data with Write and Edit.'
  * 환경 변수로 늘 켜지 않는다: pip 24.1까지는 그 값을 보면 어떤 명령도 시작하지 못한다. 파이썬을 쓰는 프로젝트에만 준다 (Lake 문단처럼)
  */
 export const PIP_CERT_BRIEF = 'pip 24.2+ cannot check certificates in this sandbox: add --use-deprecated=legacy-certs, or use uv. Never turn the check off.'
+
+/** 허락 카드의 「n개 삭제」 버튼은 지울 것을 다 읽은 명령에만 뜬다. 셸이 앞 차례의 cd를 기억하므로 앱은 상대 경로가 어디인지 모른다 (할 일 99).
+ * 격리가 걸린 대화는 셸을 묻지 않으므로 받지 않는다 (5,000자를 넘지 않게) */
+export const DELETE_PATHS_BRIEF = 'Delete with absolute paths, or start the line with cd /absolute/path &&, so the approval card can list what goes.'
 
 /** 다른 대화와 함께 쓰는 조각. agentPrompts.ts가 넘긴다: 값을 거기서 불러오면 두 파일이 서로 물린다 (importCycles.test.ts) */
 export interface SharedParts {
@@ -42,20 +45,20 @@ export function researchLines(o: Brief, p: SharedParts): BriefLine[] {
   // 격리가 걸린 프로젝트 대화는 폴더 안의 코드와 자료를 쓰기 도구로 고친다 (명세 136 바꿀 것 3, 판정은 agentResearchWrite.ts)
   const fileWrites = boxed && isProjectChat(o.rid) && process.env.RW_AGENT_SANDBOX !== '0'
   // 고른 프로젝트만 고치고, 그 밖의 프로젝트 · 개념노트 · 앱 버그는 중앙 대화에 넘긴다 (11/19 사용자 결정)
-  const outside = `Everything outside it is read-only${o.rid === LIBRARY_RID ? '' : ', concept notes too'}: read there only when the work needs it. For a change there, or a bug in the app, call ${p.helpTool} once and go on with your work. If it is refused, tell the user.`
+  // 주제나 노트로 좁힌 대화: 노트는 그 범위만, 코드와 자료는 이 프로젝트 저장소 어디나 (12/26 사용자). 판정은 전부터 그랬고(agentResearchWrite.ts는 범위를 보지 않는다) 이 줄이 막고 있었다
+  const narrow = (o.scope.kind === 'topic' || o.scope.kind === 'note') && o.write !== 'read'
+  const outside = `${narrow ? 'Edit notes only there; code and data may be changed anywhere in this repository. Other projects and concept notes are read-only' : `Everything outside it is read-only${o.rid === LIBRARY_RID ? '' : ', concept notes too'}`}: read there only when the work needs it. For a change there, or a bug in the app, call ${p.helpTool} once and go on with your work. If it is refused, tell the user.`
   return [
     ...L('scope', `You are working inside Emergence Workbench on the project "${o.title}" (project id ${o.rid}). The current folder is its repository.`,
       `Scope: ${p.scope}. ${o.scope.kind === 'all' ? 'Read any project when the work needs it. Changing another project or a concept note asks the user each time; change only what the work needs there.' : outside}`,
       o.write === 'read'
         ? `This conversation is read-only: do not change notes, records or files.${boxed ? '' : ' Commands that change files are blocked; reading and running commands follow the user\'s permission switches (the app may ask).'}`
-        : `Write notes and records only with the workbench MCP tools; the user reviews each changed paragraph. ${fileWrites ? `${FILE_WRITES_BRIEF}${o.python && process.platform === 'darwin' ? ` ${PIP_CERT_BRIEF}` : ''}` : 'The file editing tools are blocked.'}${boxed ? '' : ' Commands follow the user\'s permission switches: deleting and anything outside the project folders (git push, installs, downloads) always asks.'}`),
+        : `Write notes and records only with the workbench MCP tools; the user reviews each changed paragraph. ${fileWrites ? `${FILE_WRITES_BRIEF}${o.python && process.platform === 'darwin' ? ` ${PIP_CERT_BRIEF}` : ''}` : 'The file editing tools are blocked.'}${boxed ? '' : ` Commands follow the user's permission switches: deleting and anything outside the project folders (git push, installs, downloads) always asks. ${DELETE_PATHS_BRIEF}`}`),
     ...L('work', o.guide
       ? `Follow the standing guidance at the end.${p.claude ? '' : ' Start with project_status, and read more only when needed.'}`
       : `Start with the workbench MCP tools: rules (project ${o.rid}) and project_status; keep reads short and read more only when needed.`),
     // 그 프로젝트의 노트 · 논문 · 개념노트 이름 (명세 87 PR 1, projectContext.ts): 묻지 않아도 무엇이 있는지 안다
     ...L('notes', ...p.context),
-    // 앱이 한 가지만 시켜 연 대화(asked)에는 켤 스위치가 듣지 않는다 (agentNoteTools.ts noteToolsOn)
-    ...(o.write !== 'read' && !o.asked && hasNoteSwitch(o) ? L('scope', NOTE_TOOLS_BRIEF) : []),
     // 늘 묻는 것 (12/1, 설정 › 권한과 자동화 범위와 같은 자료): 막힐 시도로 토큰을 쓰지 않게 미리 알린다
     ...(o.write === 'read' || boxed ? [] : L('scope', alwaysAskBrief())),
     // 격리가 걸린 Claude 대화 (12/2, agentSandbox.ts): 묻지 않고 돈다 · 막히면 다시 하지 말 것 · 절대 금지를 한 줄로

@@ -97,7 +97,7 @@ describe('Markdown 그림 라이브러리 컴파일 준비', () => {
     const url = `${R}/manuscript/compile?ms=${f.key}&tpl=article`
     const result = await app.inject({ method: 'POST', url })
     expect(result.statusCode).toBe(200)
-    expect(result.json()).toMatchObject({ ok: true, pdfState: 'current' })
+    expect(result.json()).toMatchObject({ ok: true, pdfState: 'current', template: 'article' })
     assertBuilt(f, id, 'rw-note-body.tex', 'rw-wrap-main.tex')
     expect(fake.calls.at(-1)?.cwd).toBe(path.dirname(f.note))
     expect(fake.calls.at(-1)?.env.TEXINPUTS).toBe(`${f.out}:${path.dirname(f.note)}:`)

@@ -4,7 +4,7 @@ import { appDocsApi, type AppDocCheck, type AppDocWriteBody } from '../api'
 import { flash } from '../flash'
 import { t } from '../i18n'
 import { Button, TextButton } from '../parts/Button'
-import { ListArea } from '../parts/ListArea'
+import { ComposeBox } from '../parts/Conversation'
 import { Tag } from '../parts/Tag'
 import { go, href } from '../router'
 import { Fold, Sec } from './docParts'
@@ -34,12 +34,12 @@ export function userChecks(spec: SpecDoc | null | undefined): { left: SpecCondit
   return { left: list.filter((c) => ids.has(c.id)), picked: list.filter((c) => !ids.has(c.id) && (c.confirmed || c.rejected)) }
 }
 
-/** 확인 항목: 제목 바로 아래. 하나면 펴 두고, 여럿이거나 다 골랐으면 접는다. at = 내 차례에서 누른 조건: 펴서 그 줄이 보이게 한다 (명세 133의 「누르면 그 조건으로 간다」) */
+/** 확인할 것: 제목 바로 아래. 하나면 펴 두고, 여럿이거나 다 골랐으면 접는다. at = 내 차례에서 누른 조건: 펴서 그 줄이 보이게 한다 (명세 133의 「누르면 그 조건으로 간다」) */
 export function CheckList({ model, path, spec, from, at }: { model: DocsModel; path: string; spec: SpecDoc; from: string | undefined; at?: string }) {
   const { left, picked } = userChecks(spec), [on, set] = useState(left.length === 1 || left.some((c) => c.id === at))
   if (!left.length && !picked.length) return null
   const can = model.editable && !from
-  return <Sec ui="확인 항목" name={<>{left.length > 0 && <span className="turn-dot" aria-hidden />} {t('확인 항목', 'To check')}</>} n={left.length} act={<Fold on={on} set={set} />}>
+  return <Sec ui="확인 항목" name={<>{left.length > 0 && <span className="turn-dot" aria-hidden />} {t('확인할 것', 'To check')}</>} n={left.length} act={<Fold on={on} set={set} />}>
     {on && <ul className="info-list ag-plain">{[...left, ...picked].map((c) => <Line key={`${c.id}:${c.sum}`} model={model} path={path} c={c} can={can} here={c.id === at} />)}</ul>}
   </Sec>
 }
@@ -60,14 +60,13 @@ function Line({ model, path, c, can, here }: { model: DocsModel; path: string; c
     {c.claimed && !picked && <div className="ad-line-sub" data-ui="세지 않는 확인">{stuck ? t('누른 「확인함」의 PR이 막혀 아직 세지 않습니다. 위에서 막힌 것을 풀거나 다시 누릅니다', 'The pull request with your check is blocked, so it does not count yet. Fix it above or press again') : t('글에 「확인함」이 적혀 있지만 이 앱에서 누른 기록이 없어 세지 않습니다', 'The text says it is checked, but there is no record of the button in this app, so it does not count')}</div>}
     {picked && <div className="ad-line-sub" data-ui="고른 것">{c.confirmed ? `${t('확인함', 'Checked')} · ${c.confirmed}` : `${t('아님', 'Not right')}: ${c.rejected}`}</div>}
     {no && <>
-      <ListArea className="cr-edit" data-ui="아님 이유" aria-label={t('무엇이 다른지', 'What is different')} placeholder={t('무엇이 다른지 한 줄', 'What is different, in one line')} rows={2} value={words} onText={setWords} onSend={() => void reject()} autoFocus />
+      <ComposeBox focus fieldUi="아님 이유" value={words} onChange={setWords} placeholder={t('무엇이 다른지 한 줄', 'What is different, in one line')} onCancel={() => setNo(false)} send={{ onSend: () => void reject(), disabled: busy || !words.trim(), ui: '아님 보내기' }} />
       <PublicNote />
     </>}
     <div className="ad-btns">
       {c.how?.to && <Button sm data-ui="해 볼 화면" href={c.how.to}>{t('화면 열기', 'Open the screen')}</Button>}
       {can && (picked ? <Button sm data-ui="다시 고르기" disabled={busy} onClick={() => void mark({ op: 'repick', ...pick }, t('고르기 전으로 되돌렸습니다', 'Your choice was taken back'))}>{t('다시 고르기', 'Choose again')}</Button>
-        : no ? <><Button sm data-ui="아님 취소" onClick={() => setNo(false)}>{t('취소', 'Cancel')}</Button><Button sm primary data-ui="아님 보내기" disabled={busy || !words.trim()} onClick={() => void reject()}>{t('보내기', 'Send')}</Button></>
-        : <><Button sm data-ui="아님" disabled={busy} onClick={() => setNo(true)}>{t('아님', 'Not right')}</Button><Button sm data-ui="확인함" disabled={busy} onClick={() => void mark({ op: 'confirm', ...pick }, t('확인함으로 적었습니다', 'Written as checked'))}>{t('확인함', 'Checked')}</Button></>)}
+        : !no && <><Button sm data-ui="아님" disabled={busy} onClick={() => setNo(true)}>{t('아님', 'Not right')}</Button><Button sm data-ui="확인함" disabled={busy} onClick={() => void mark({ op: 'confirm', ...pick }, t('확인함으로 적었습니다', 'Written as checked'))}>{t('확인함', 'Checked')}</Button></>)}
     </div>
   </li>
 }
@@ -87,6 +86,14 @@ export function DoneCheck({ model, path, row, from }: { model: DocsModel; path: 
   if (!c || c.state === 'done' || from || !toReview(row?.spec).length) return null
   return <p className="muted" data-ui="완료의 확인">{c.state === 'running' ? <>{t('다른 에이전트가 완료 조건을 확인하는 중입니다', 'Another agent is checking the conditions')} <Talk c={c} /></>
     : <>{t('다른 에이전트가 완료 조건을 확인하지 못했습니다', 'Another agent could not check the conditions')}: {c.error} {model.editable && <TextButton data-ui="완료의 확인 다시" disabled={busy} onClick={() => void run(() => appDocsApi.check({ kind: 'done', path }))}>{t('다시 확인', 'Check again')}</TextButton>}</>}</p>
+}
+
+/** 글에 적혀 있지만 세지 않는 「맞음」: 앱이 연 확인 대화의 기록이 없다. 사용자의 「확인함」을 세지 않을 때(위 Line)와 같은 말이다 */
+export function Uncounted({ model, path, spec }: { model: DocsModel; path: string; spec: SpecDoc }) {
+  const ids = spec.unread || spec.archived || spec.moved ? [] : spec.conditions.list.filter((c) => c.review?.claimed && !c.reviewed).map((c) => c.id)
+  if (!ids.length) return null
+  const stuck = model.writes.some((w) => w.state === 'blocked' && w.path === path && w.did.includes('review'))
+  return <p className="muted" data-ui="세지 않는 확인">{stuck ? t('확인한 결과를 적는 PR이 막혀 아직 세지 않습니다. 위에서 막힌 것을 풉니다', 'The pull request with the check results is blocked, so they do not count yet. Fix it above') : t('글에 「맞음」이 적혀 있지만 이 앱이 연 확인의 기록이 없어 세지 않습니다', 'The text says the condition holds, but there is no record of a check this app opened, so it does not count')}: {ids.join(' · ')}</p>
 }
 
 /** 근거 줄의 PR 번호와 파일을 링크로: 누르면 PR이나 그 파일이 열린다. 다른 줄은 그대로 둔다 */

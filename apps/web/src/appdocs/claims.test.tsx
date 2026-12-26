@@ -16,7 +16,7 @@ import { qk, queryClient } from '../queries'
 import { AgentLine, claimsOn, claimsOutside, DocAgentPanel, freeUnits, TakeButton, takeOf } from './claims'
 import { docsRailRoute, DocsRailCount } from './DocsRail'
 import { DocsSide } from './DocsSide'
-import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
+import { CALM, COMPARED, okOn, OWN, PLAIN } from './sample.fixture'
 import { docsModel } from './model'
 import { docTurns, turnCount } from './turns'
 
@@ -28,7 +28,7 @@ const text = (n: number, o: { status?: string; ok?: boolean; conds?: string; ask
 const CHECK = '- [x] C1. 하나 (시험)\n  - 근거: #8\n  - 확인: 2026-12-21 · 맞음\n- C2. 둘 (사용자 확인)\n- C3. 셋 (사용자 확인)'
 const docs = (texts: Record<string, string>, drafts: AppDocs['drafts'] = []): AppDocs => ({
   source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks: [], prs: { at: null, error: null }, drafts, todo: { mine: [], asks: [] }, ...CALM,
-  docs: Object.entries(texts).map(([p, one]) => ({ path: p, title: { ko: `글 ${p}` }, summary: null, updated: '2026-12-01', locked: false, spec: readSpecDoc(one, { file: p, comparedText: one }), ...PLAIN })),
+  docs: Object.entries(texts).map(([p, one]) => ({ path: p, title: { ko: `글 ${p}` }, summary: null, updated: '2026-12-01', locked: false, spec: readSpecDoc(one, { file: p, comparedText: one, pressed: okOn(one, p) }), ...PLAIN })),
 })
 const claim = (o: Partial<SpecClaim> = {}): SpecClaim => ({ spec: S(1), by: 'line', pr: 7, url: 'https://github.com/a/b/pull/7', title: '초안', branch: 'codex/fix', draft: true, empty: true, updated: '2026-12-24T00:00:00Z', stalled: false, holder: { kind: 'outside' }, ...o })
 const claims = (...list: SpecClaim[]): SpecClaims => ({ claims: list, at: '2026-12-24T00:00:00Z', error: null })
@@ -42,7 +42,7 @@ const row = (one: string, p = S(1)) => docsModel({ list: docs({ [p]: one }), ind
 
 describe('앱 문서의 내 차례 (C7)', () => {
   const list = { ...docs({ [S(1)]: text(1, { status: '승인 기다림' }), [S(2)]: text(2, { ok: true, conds: CHECK }), [S(3)]: text(3, { ok: true, ask: '- Q1. 무엇으로 할까?\n- Q2. 언제 할까?\n  - 답: 내일' }), [S(4)]: text(4, { ok: true }) }), todo: { mine: [{ id: '손으로 할 일', title: '손으로 할 일' }], asks: [{ id: '72#Q1', title: '언제 옮길까?', todo: '옮기기' }] } }
-  it('승인할 글 · 정할 것 · 확인 항목 · 내가 할 일을 저마다 세고, 다른 계정의 PR과 설치한 앱은 세지 않는다', () => {
+  it('승인할 글 · 정할 것 · 확인할 것 · 내가 할 일을 저마다 세고, 다른 계정의 PR과 설치한 앱은 세지 않는다', () => {
     expect(docTurns(list).map((x) => [x.kind, x.path, x.n])).toEqual([['approve', S(1), 1], ['ask', S(3), 1], ['ask', TODO_FILE, 1], ['check', S(2), 2], ['mine', TODO_FILE, 1]])
     const theirs = { path: S(9), title: 'PR', trusted: false, updated: null, spec: null, risk: [], sources: [{ id: 'pr:9', kind: 'pr' as const, name: 'x', pr: 9, url: null }] }
     expect(docTurns({ ...list, drafts: [theirs] })).toHaveLength(5)
@@ -125,7 +125,7 @@ describe('맡은 에이전트 (C38)', () => {
     for (const c of [undefined, { ...claims(), at: null }, { ...claims(), error: 'x' }]) expect(takeOf(ok, c)).toBeNull()
   })
   it('조각이 남았으면 다른 조각에 열린 PR이 있어도 맡기고, 둘 이상이면 고른다. 조각을 적지 않은 PR은 명세 전체를 맡은 것이다', () => {
-    const ok = row(text(1, { ok: true })), course = { units: [{ units: ['1'], name: '앞', title: null, pr: 7, state: 'open' as const }, { units: ['2a'], name: '가운데', title: null, pr: null, state: 'wait' as const }, { units: ['3'], name: null, title: null, pr: null, state: 'wait' as const }] } // 서버가 주는 조각 id는 「2a」 꼴이고, PR의 `명세:` 줄과 맡은 일은 「PR 2a」 꼴이다
+    const ok = row(text(1, { ok: true })), course = { units: [{ units: ['1'], name: '앞', title: null, pr: 7, did: [], state: 'open' as const }, { units: ['2a'], name: '가운데', title: null, pr: null, did: [], state: 'wait' as const }, { units: ['3'], name: null, title: null, pr: null, did: [], state: 'wait' as const }] } // 서버가 주는 조각 id는 「2a」 꼴이고, PR의 `명세:` 줄과 맡은 일은 「PR 2a」 꼴이다
     const free = freeUnits(course)
     expect(free.map((u) => u.id)).toEqual(['PR 2a', 'PR 3'])
     expect(takeOf(ok, claims(claim({ unit: 'PR 1' })), free)).toEqual({ kind: 'take', units: free })
@@ -161,7 +161,7 @@ describe('글 옆의 「에이전트 대화」 (C30)', () => {
   it('맡은 앱 안 대화가 있으면 그 대화가 열린다', () => {
     const html = panel(claims(held), [chat()])
     expect(html).not.toContain('data-ui="새 대화"')
-    expect(html).toContain('data-ui="대화 목록으로" aria-pressed="false"')
+    expect(html).toContain('data-ui="대화 목록으로"')
   })
   it('없으면 이 글을 붙인 새 대화의 입력란이고, 앱 밖이 맡았으면 그렇다고 적는다', () => {
     const html = panel(claims(claim()), [chat()])

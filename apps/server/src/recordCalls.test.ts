@@ -28,7 +28,7 @@ describe('메모에서 @로 부르기', () => {
   let a: ReturnType<typeof buildApp>
   let rid: string
   let R: string
-  const chats = async () => (await a.inject({ method: 'GET', url: `/api/agent-chats?rid=${rid}` })).json().chats as { id: string; agent?: string; write: string; needsEdit?: boolean; noteTools?: boolean; record?: { id: string } }[]
+  const chats = async () => (await a.inject({ method: 'GET', url: `/api/agent-chats?rid=${rid}` })).json().chats as { id: string; agent?: string; write: string; needsEdit?: boolean; record?: { id: string } }[]
   const record = async (id: string) => (await a.inject({ method: 'GET', url: R })).json().comments.find((c: { id: string }) => c.id === id)
   const add = async (text: string, kind = '메모', more: object = {}) => (await a.inject({ method: 'POST', url: R, payload: { kind, title: '프로젝트', text, ...more } })).json().entry as { id: string; kind: string }
 
@@ -90,14 +90,11 @@ describe('메모에서 @로 부르기', () => {
     expect((await record(e.id)).answers[0].body).toBe('2절 증명을 세 단계로 풀어 쓰면 됩니다.')
     const chat = () => chats().then((cs) => cs.find((c) => c.record?.id === e.id)!)
     expect(await chat()).toMatchObject({ write: 'read', needsEdit: true })
-    expect((await chat()).noteTools).toBeUndefined()
     expect((await a.inject({ method: 'POST', url: `${R}/${e.id}/fix` })).statusCode).toBe(200)
     await vi.waitFor(async () => expect((await record(e.id)).answers).toHaveLength(2))
     expect((await record(e.id)).answers[1].body).toContain('결론: 고쳤습니다')
     const after = await chat()
     expect(after.write).toBe('notes')
-    // 누른 것이 그 대화의 「노트 쓰기 허용」이다 (명세 112)
-    expect(after.noteTools).toBe(true)
     expect(after.needsEdit).toBeUndefined()
     // 고칠 답이 없는 기록에는 누를 수 없다
     const plain = await add('@claude projED가 뭐야?')

@@ -17,8 +17,10 @@ export function charCount(s: string): number {
   return n
 }
 
-/** 프로젝트 설명(기본 소개)의 글자 수 한도 (12/23 피드백 09:12: 목표 · 범위 · 지금 단계가 들어가게 300 → 600). 주제 설명은 300 그대로 */
-export const PROJECT_DESCRIPTION_MAX = 600
+/** 프로젝트 설명(기본 소개)의 글자 수 한도 (12/23 피드백 09:12: 300 → 600, 12/25 피드백 19:01: 1,000). 에이전트가 읽는 프로젝트 현황에 전문이 들어가므로 한도를 둔다 */
+export const PROJECT_DESCRIPTION_MAX = 1000
+/** 주제 설명의 글자 수 한도: 프로젝트 설명과 같다 (12/25 피드백 19:01, 전에는 300) */
+export const TOPIC_DESCRIPTION_MAX = PROJECT_DESCRIPTION_MAX
 
 const LINK_NAME = new RegExp(String.raw`\[([^\]\n]+)\]\(${LINK_ADDR}\)`, 'g')
 

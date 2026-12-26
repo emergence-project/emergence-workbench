@@ -16,7 +16,7 @@ export const doneKey = (s: SpecDoc, a: Asked): string => (a.review.length ? revi
 const MAX_LINE = 300, UNSURE = '확인 못 함'
 /**
  * 답의 줄: 「C1: 맞음」 · 「C2: 어긋남 — 이유」 · 「C3: 확인 못 함 — 이유」 · 「TRY C3: 해 볼 것」. 물은 조건의 결과가 하나라도 빠졌으면 null이다: 일부만 읽고 완료로 만들지 않는다.
- * 이유가 없는 「확인 못 함」은 답으로 받지 않는다. 받은 것은 맞음도 어긋남도 아니므로 results가 아니라 tries에 담는다: 맡은 대화에 어긋났다고 알리지 않고, 사용자의 확인 항목이 된다
+ * 이유가 없는 「확인 못 함」은 답으로 받지 않는다. 받은 것은 맞음도 어긋남도 아니므로 results가 아니라 tries에 담는다: 맡은 대화에 어긋났다고 알리지 않고, 사용자의 확인할 것이 된다
  */
 export function readDone(answer: string, asked: Asked): { results: Reviewed[]; tries: Tried[] } | null {
   const said = new Map([...answer.matchAll(/^[ \t*`-]*(C\d+[a-z]?)[*`]*:[ \t*`]*(맞음|어긋남|확인 못 함)(?![가-힣])(.*)$/gm)].map((m) => [m[1]!, { said: m[2]!, text: oneLineWords(m[3]!.replace(/^[\s—–:*`-]+/, '')).slice(0, MAX_LINE) }]))
@@ -50,14 +50,16 @@ ${rules('')}`
 export interface DoneRow { id: string; path: string; state: AppDocCheck['state']; key: string }
 /**
  * 이제 확인을 열 명세 하나. 같은 글에 이미 연 것이 있으면 열지 않는다.
- * wait = 열린 PR이 닫히거나 GitHub를 읽을 때까지 기다리는 것이 있다, lost = 확인을 마쳤지만 결과가 글에 남지 않은 줄
+ * wait = 열린 PR이 닫히거나 결과를 적는 PR이 합쳐지거나 GitHub를 읽을 때까지 기다리는 것이 있다, lost = 확인을 마쳤지만 결과가 글에 남지 않은 줄
  */
-export function nextDone(list: Pick<AppDocs, 'docs' | 'prs'>, rows: readonly DoneRow[]): { open: { path: string; spec: SpecDoc }[]; wait: boolean; lost: string[] } {
+export function nextDone(list: Pick<AppDocs, 'docs' | 'prs' | 'writes'>, rows: readonly DoneRow[]): { open: { path: string; spec: SpecDoc }[]; wait: boolean; lost: string[] } {
   const open: { path: string; spec: SpecDoc }[] = [], lost: string[] = []
   let wait = false
   for (const { path, spec } of list.docs) {
     if (!spec) continue
     if (!toReview(spec).length) { wait ||= spec.agents.length > 0 && toReview({ ...spec, agents: [] }).length > 0; continue }
+    // 확인한 결과를 적는 PR이 막혀 아직 세지 않는 것이다: 풀리거나 버릴 때까지 다시 확인하지 않는다
+    if (list.writes.some((w) => w.path === path && w.did.includes('review') && w.state !== 'merged' && w.state !== 'changed')) { wait = true; continue }
     const had = rows.find((r) => r.path === path && r.key === reviewKey(spec))
     if (had?.state === 'done') lost.push(had.id)
     else if (!had) open.push({ path, spec })

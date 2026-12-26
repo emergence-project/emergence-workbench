@@ -2,7 +2,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { agentEditsApi, type EditAction, type EditHunk, type EditReview, type EditReviewRow, type EditTarget } from './api'
 import { BundleHead, keptLine, useBundles } from './EditBundles'
+import { hunkKeys, useHunkDraft, useSettledDrafts } from './hunkEdit'
+import { LeftDrafts } from './LeftDrafts'
 import { useConceptRender } from './conceptRender'
+import { useEditRender } from './editRender'
 import { onlySpacing, paintDiff } from './diffPaint'
 import { LIBRARY_SCOPE, SuggestionCard } from './SuggestionReview'
 import { claimLinks, LIBRARY_RID } from '@rw/core'
@@ -40,19 +43,20 @@ export function InlineEdits({ rid, files, cards = true, archived = false }: { ri
   const rows = reviews?.filter((r) => mine(targetFile(r.target))) ?? []
   const held = edits?.suggestions.filter((s) => mine(targetFile(s.target))) ?? []
   if (!reviews) return <p className="muted ie-empty">…</p>
+  const left = <LeftDrafts match={(tg) => (tg.kind === 'concept' ? rid === LIBRARY_RID : tg.rid === rid) && mine(targetFile(tg))} open={reviews.map((r) => r.key)} />
   const first = held[0]
   const openHeld = () => {
     if (!first) return
     go(first.target.kind === 'note' ? { page: 'part', rid, file: first.target.file } : { page: 'library', topic: first.target.id })
     openSuggestionReview(first.id)
   }
-  if (held.length) return <div className="ie" data-ui="기록 안 수정 검토">{rows.map((r) => <InlineReview key={r.key} row={r} rid={rid} />)}{cards && !archived
+  if (held.length) return <div className="ie" data-ui="기록 안 수정 검토">{left}{rows.map((r) => <InlineReview key={r.key} row={r} rid={rid} />)}{cards && !archived
     ? held.map((s) => <SuggestionCard key={s.id} s={s} rid={rid} options={options} />)
     : cards
-      ? <p className="muted ie-held" data-ui="대화 안 제안 안내">{t(`내 문단에 대한 제안 ${held.length}개가 기다립니다.`, `Waiting: ${plural(held.length, 'suggestion')} on your paragraphs.`)} <TextButton type="button" data-ui="대화 안 제안 열기" onClick={openHeld}>{t('수정 검토에서 보기', 'Open in edit review')} ›</TextButton></p>
-      : <p className="muted ie-held" data-ui="기록 안 제안 안내">{t(`내 문단에 대한 제안 ${held.length}개가 기다립니다.`, `Waiting: ${plural(held.length, 'suggestion')} on your paragraphs.`)} <TextButton type="button" onClick={() => go({ page: 'edits', rid })}>{t('수정 검토에서 보기', 'Open in edit review')} ›</TextButton></p>}</div>
-  if (!rows.length) return <p className="muted ie-empty">{t('검토할 고친 곳이 없습니다 (모두 승인했거나 되돌림).', 'No changes left to review (all approved or reverted).')}</p>
-  return <div className="ie" data-ui="기록 안 수정 검토">{rows.map((r) => <InlineReview key={r.key} row={r} rid={rid} />)}</div>
+      ? <p className="muted ie-held" data-ui="대화 안 제안 안내">{t(`제안 ${held.length}개가 기다립니다.`, `Waiting: ${plural(held.length, 'suggestion')}.`)} <TextButton type="button" data-ui="대화 안 제안 열기" onClick={openHeld}>{t('수정 검토에서 보기', 'Open in edit review')} ›</TextButton></p>
+      : <p className="muted ie-held" data-ui="기록 안 제안 안내">{t(`제안 ${held.length}개가 기다립니다.`, `Waiting: ${plural(held.length, 'suggestion')}.`)} <TextButton type="button" onClick={() => go({ page: 'edits', rid })}>{t('수정 검토에서 보기', 'Open in edit review')} ›</TextButton></p>}</div>
+  if (!rows.length) return <>{left}<p className="muted ie-empty">{t('검토할 고친 곳이 없습니다 (모두 승인했거나 되돌림).', 'No changes left to review (all approved or reverted).')}</p></>
+  return <div className="ie" data-ui="기록 안 수정 검토">{left}{rows.map((r) => <InlineReview key={r.key} row={r} rid={rid} />)}</div>
 }
 
 /** 노트 하나의 작은 검토. 목록의 줄(row)이 바뀌면(다른 자리에서 승인 · 새 고침) 다시 읽는다 */
@@ -62,10 +66,12 @@ export function InlineReview({ row, rid }: { row: EditReviewRow; rid: string }) 
   const [rv, setRv] = useState<EditReview | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [fail, setFail] = useState<string | null>(null)
-  const render = useConceptRender(rid)
+  const render = useEditRender(row.target, useConceptRender(rid))
   const load = () => { agentEditsApi.review(k).then((r) => setRv(r.review)).catch((e: Error) => setFail(e.message)) }
   useEffect(load, [k, row.updated, row.changes])
   const bundles = useBundles(rv)
+  const hunks = rv?.hunks ?? [], scopes = hunkKeys(hunks), scopeOf = (h: EditHunk) => scopes[hunks.findIndex((x) => x.id === h.id)] ?? h.id
+  useSettledDrafts(k, rv)
   const run = async (decide: (rv: EditReview) => Promise<{ review: EditReview | null; kept?: number }>): Promise<boolean> => {
     if (!rv) return false
     setBusy(true); setFail(null)
@@ -97,7 +103,7 @@ export function InlineReview({ row, rid }: { row: EditReviewRow; rid: string }) 
       {bundles.map((x) => (
         <section key={x.b.id} className="ie-bundle">
           <BundleHead x={x} small busy={busy} onAct={(b, action) => void run((v) => agentEditsApi.decideBundle(k, v.hash, b.id, action))} />
-          {x.open && x.hunks.map((h) => <InlineHunk key={h.id} rid={rid} h={h} busy={busy} render={rv.target.kind === 'concept' || (rv.target.kind === 'note' && rv.target.file.endsWith('.md')) ? render : undefined} onAct={act} />)}
+          {x.open && x.hunks.map((h) => <InlineHunk key={scopeOf(h)} rv={rv} rid={rid} h={h} busy={busy} render={rv.target.kind === 'concept' || (rv.target.kind === 'note' && rv.target.file.endsWith('.md')) ? render : undefined} onAct={act} />)}
         </section>
       ))}
     </div>
@@ -109,8 +115,8 @@ function Text({ text, render }: { text: string; render?: RenderOptions }) {
 }
 
 /** 바뀐 곳 하나: 든 절 · 전(옅게) · 후, 오른쪽 위 아이콘 고치기 · 되돌리기 · 승인 */
-function InlineHunk({ rid, h, busy, render, onAct }: { rid: string; h: EditHunk; busy: boolean; render?: RenderOptions; onAct(h: EditHunk, a: EditAction, text?: string): Promise<boolean> }) {
-  const [editing, setEditing] = useState<string | null>(null)
+function InlineHunk({ rv, rid, h, busy, render, onAct }: { rv: EditReview; rid: string; h: EditHunk; busy: boolean; render?: RenderOptions; onAct(h: EditHunk, a: EditAction, text?: string): Promise<boolean> }) {
+  const edit = useHunkDraft(rv, h, 'edit'), editing = edit.text
   const [epoch, setEpoch] = useState(0)
   /** 문단이 아니라 개념노트의 정보(머리말 네 칸)가 바뀐 곳 (12/23) */
   const info = isInfo(h.current)
@@ -119,7 +125,7 @@ function InlineHunk({ rid, h, busy, render, onAct }: { rid: string; h: EditHunk;
   useLayoutEffect(() => {
     if (baseRef.current && curRef.current && h.base && h.current && !info) paintDiff(baseRef.current, curRef.current)
   }, [h.base, h.current, render, editing === null, epoch]) // eslint-disable-line react-hooks/exhaustive-deps
-  const close = () => { setEditing(null); setEpoch((n) => n + 1) }
+  const close = () => { edit.close(); setEpoch((n) => n + 1) }
   const sources = rid === LIBRARY_RID ? [] : claimLinks(h.current)
   return (
     <div className="ie-hunk" data-ui="기록 안 바뀐 곳">
@@ -127,7 +133,7 @@ function InlineHunk({ rid, h, busy, render, onAct }: { rid: string; h: EditHunk;
         <span className="ie-sec muted" title={h.section}>{h.section?.split(' › ').pop() ?? t('제목 앞', 'Before the first heading')}</span>
         <span className="sp" />
         {editing === null && <>
-          <IconButton sm disabled={busy} data-ui="고치기 버튼" data-tip={t('수정', 'Edit')} aria-label={t('수정', 'Edit')} onClick={() => setEditing(h.current)}>{Icon.pencil}</IconButton>
+          <IconButton sm disabled={busy} data-ui="고치기 버튼" data-tip={t('수정', 'Edit')} aria-label={t('수정', 'Edit')} onClick={() => edit.write(h.current)}>{Icon.pencil}</IconButton>
           <IconButton sm disabled={busy} data-ui="되돌리기 버튼" data-tip={t('되돌리기', 'Revert')} aria-label={t('되돌리기: 이 부분만 수정 전 글로', 'Revert: put back the text from before the edit, for this part only')} onClick={() => void onAct(h, 'revert')}>{Icon.revert}</IconButton>
           <IconButton sm disabled={busy} data-ui="승인 버튼" data-tip={t('승인', 'Approve')} aria-label={t('승인: 이 고침을 받아들입니다 (파일은 그대로)', 'Approve: accept this edit (the file stays as it is)')} onClick={() => void onAct(h, 'accept')}>{Icon.approve}</IconButton>
         </>}
@@ -138,8 +144,9 @@ function InlineHunk({ rid, h, busy, render, onAct }: { rid: string; h: EditHunk;
       </div>
       <div className="ie-cur">
         {editing !== null ? <>
-          {info ? <InfoEdit value={h.current} onChange={setEditing} />
-            : <textarea className="ae-edit" aria-label={t('고칠 글', 'Text to edit')} value={editing} rows={Math.min(12, Math.max(3, editing.split('\n').length + 1))} onChange={(e) => setEditing(e.target.value)} autoFocus />}
+          {info ? <InfoEdit value={editing} onChange={edit.write} />
+            : <textarea className="ae-edit" aria-label={t('고칠 글', 'Text to edit')} value={editing} readOnly={busy} rows={Math.min(12, Math.max(3, editing.split('\n').length + 1))} onChange={(e) => edit.write(e.target.value)} autoFocus />}
+          {edit.moved && <><p className="error-text" role="alert">{t('적는 사이 이 문단이 바뀌었습니다. 저장하면 아래의 지금 글을 덮어씁니다.', 'This paragraph changed while you were writing. Saving overwrites the current text below.')}</p>{h.current ? <Text text={h.current} render={render} /> : <p className="ae-none">{t('지운 문단', 'Removed paragraph')}</p>}</>}
           <div className="ie-edit-acts">
             <Button sm disabled={busy} onClick={close}>{t('취소', 'Cancel')}</Button>
             <Button sm primary disabled={busy} onClick={() => void onAct(h, 'edit', editing).then((ok) => { if (ok) close() })}>{t('저장', 'Save')}</Button>

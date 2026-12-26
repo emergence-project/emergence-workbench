@@ -399,7 +399,7 @@ const cdIntoTokenDir = (words: string[], text: string) =>
  * 아래 SECRET(읽기 도구 · 격리 밖 명령이 한 번 묻는다)이 함께 쓴다. 12/2 공개 전 보안 검토: 꾸러미 · 클라우드 토큰, 셸 기록, 브라우저 쿠키를 더했다
  */
 export const HOME_SECRETS: readonly string[] = [
-  '.ssh', '.gnupg', '.aws', '.config/gh', '.netrc', '.git-credentials', '.docker/config.json', '.kube', '.claude/.credentials.json', '.claude.json', '.claude.json.backup', 'Library/Keychains',
+  '.ssh', '.gnupg', '.aws', '.config/gh', '.netrc', '.git-credentials', '.config/git/credentials', '.docker/config.json', '.kube', '.claude/.credentials.json', '.claude.json', '.claude.json.backup', 'Library/Keychains',
   '.npmrc', '.pypirc', '.cargo/credentials', '.cargo/credentials.toml', '.gem/credentials', '.local/share/gem/credentials', '.config/gcloud', '.azure', '.vault-token', '.config/op',
   '.zsh_history', '.bash_history', '.zsh_sessions', '.python_history', '.local/share/fish/fish_history',
   'Library/Application Support/Google/Chrome', 'Library/Application Support/Google/Chrome Canary', 'Library/Application Support/BraveSoftware',

@@ -28,7 +28,7 @@ const Kid = z.object({ kid: z.object({ id: z.string(), title: z.string(), state:
 /** 이 대화가 무엇인지(opts)에 따라 도구를 더한다. post · call은 mcp.ts가 앱 서버로 보낸다 */
 export function registerChatTools(server: McpServer, o: {
   /** groupRoom = 단체방 · 토론 도구를 낸다(없으면 이 컴퓨터의 설정), plugins = 켜진 플러그인 (12/2: 꺼진 실험은 도구 · 설명 어디에도 보이지 않게) */
-  opts: { appChat?: string; chat?: string; central?: boolean; naming?: boolean; main?: boolean; commits?: boolean; outside?: boolean; groupRoom?: boolean; plugins?: readonly ServerPlugin[] }
+  opts: { appChat?: string; chat?: string; central?: boolean; naming?: boolean; main?: boolean; commits?: boolean; library?: boolean; outside?: boolean; groupRoom?: boolean; plugins?: readonly ServerPlugin[] }
   post: (url: string, payload: unknown) => Promise<Reply>
   get?: (url: string) => Promise<Reply>
   call: (url: string, shape?: (body: never) => unknown) => Promise<Text>
@@ -146,7 +146,7 @@ export function registerChatTools(server: McpServer, o: {
     const chat = opts.chat
     server.registerTool('central_help', {
       title: 'Ask the central conversation',
-      description: 'Ask the central conversation to mediate when the work needs something this conversation cannot do: a change in a project it may not change or in a concept note (those are read-only here), or a bug in the app itself. Say what should change, where and why, in a few lines. Call it once per request. If there is no central conversation, the app opens one with your request. The reply says whether the central conversation got it, whether it is idle (woken in a few seconds), working or waiting for the user, and what is ahead of your request. The central conversation opens the conversation that owns the work or asks the user; it answers in this conversation only if this is one of its sub-conversations. Do not send the same request again and do not wait for an answer: keep doing the rest of your own work.',
+      description: 'Ask the central conversation to mediate when the work needs something this conversation cannot do: a change in a project it may not change or in a concept note (those are read-only here), or a bug in the app itself. Say what should change, where and why, in a few lines. Call it once per request. If there is no central conversation, the app opens one with your request. The reply says whether the central conversation got it, whether it is idle (woken in a few seconds), working or waiting for the user, and what is ahead of your request. The central conversation opens the conversation that owns the work or asks the user; when an answer is enough, it answers in this conversation. Also use it, once, when a message from the central conversation asks this conversation for a result and this is not one of its sub-conversations. Do not send the same request again and do not wait for an answer: keep doing the rest of your own work.',
       inputSchema: { text: z.string().max(4000).describe('What should change, where and why') },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     }, async ({ text: s }) => {
@@ -155,7 +155,7 @@ export function registerChatTools(server: McpServer, o: {
       return r.ok ? text(helpReply(CentralHelped.parse(r.body))) : { ...r.error, content: [...r.error.content, { type: 'text', text: HELP_FAILED }] }
     })
     // 같은 프로젝트의 지난 대화 읽기 (명세 87 PR 2). 앱 고치기 · 피드백 대화는 위에서 모든 대화를 읽는다
-    if (!opts.appChat) { if (get) registerProjectChatTools(server, get, ro, chat); registerTalkTools(server, post, chat, !!opts.main, opts.commits) }
+    if (!opts.appChat) { if (get) registerProjectChatTools(server, get, ro, chat); registerTalkTools(server, post, chat, !!opts.main, opts.commits, opts.library) }
     registerWakeTool(server, post, chat)
   }
 
@@ -294,9 +294,9 @@ export function registerChatTools(server: McpServer, o: {
       return text(b.kid ? `Opened: ${kidLine(b.kid)}` : `Held (#${b.held ?? 0}): ${APP_HELD}`)
     })
     server.registerTool('chat_send', {
-      title: 'Send to sub-conversation',
-      description: 'Send a message to one of your sub-conversations (change direction, add what the user said, ask for a report). A working one reads it in its current turn. It arrives marked as relayed by you (「중앙이 전함」), not as the user\'s own words, and never counts as the user\'s answer to a plan or mockup card.',
-      inputSchema: { id: z.string().describe('Sub-conversation id from chat_list'), text: z.string(), request: z.string().optional().describe(REQUEST) },
+      title: 'Send to a conversation',
+      description: 'Send a message to any conversation on this computer that is not archived, yours or not (change direction, add what the user said, ask for a report). Send only when it is needed. A working one reads it in its current turn; a stopped or idle one goes on with it. It arrives marked as relayed by you (「중앙이 전함」), not as the user\'s own words, and never counts as the user\'s answer to a card or approval of a merge. One you did not open does not become your sub-conversation and does not wake you when its turn ends: ask in the message for a result when you need one.',
+      inputSchema: { id: z.string().describe('Conversation id (chat_list; all: true for ones you did not open)'), text: z.string(), request: z.string().optional().describe(REQUEST) },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     }, async (a) => kidCall('/api/agent-central/send', a, 'Sent'))
     server.registerTool('memo_write', {

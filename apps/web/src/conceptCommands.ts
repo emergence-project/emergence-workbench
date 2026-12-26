@@ -95,6 +95,15 @@ export const citeSource = (rid?: string) => async (ctx: CompletionContext): Prom
 /** 연구노트에서 ![[ 뒤는 블록을 찾는 자리라 개념노트를 섞지 않는다 */
 const notEmbed = (ctx: CompletionContext) => (ctx.matchBefore(/!\[\[[^\]\n]*/) ? null : linkSource(ctx))
 
+/**
+ * 끼워 넣은 블록은 한 줄에 혼자 있을 때만 그 글을 보인다. 문장 가운데에서 골랐으면 앞뒤 글과 문단을 나눈다.
+ * before · after = 그 줄에서 `![[`의 앞과 찾던 말의 뒤. 목록 · 인용 표시만 있는 앞은 그대로 둔다. cut · skip = 앞 · 뒤에서 지울 빈칸의 수
+ */
+export function embedAlone(before: string, after: string): { lead: string; cut: number; tail: string; skip: number } {
+  const text = !/^\s*(?:[-*+>]\s*|\d+[.)]\s+)*$/.test(before), rest = after.trim() !== ''
+  return { lead: text ? '\n\n' : '', cut: text ? before.length - before.trimEnd().length : 0, tail: rest ? '\n\n' : '', skip: after.length - (rest ? after.trimStart().length : 0) }
+}
+
 /** ![[ 뒤: 같은 프로젝트의 다른 노트에 있는 블록. 이름표가 없으면 고를 때 그 노트에 붙인다 */
 const blockSource = (rid: string, doc: string) => async (ctx: CompletionContext): Promise<CompletionResult | null> => {
   const m = ctx.matchBefore(/!\[\[[^\]\n]*/)
@@ -115,7 +124,10 @@ const blockSource = (rid: string, doc: string) => async (ctx: CompletionContext)
           if (view.state.sliceDoc(from - 3, to) !== typed) return
           const close = view.state.sliceDoc(to, to + 2) === ']]' ? 2 : 0
           const ref = blockRefTo({ ...b, label }, doc)
-          view.dispatch({ changes: { from, to: to + close, insert: `${ref}]]` }, selection: { anchor: from + ref.length + 2 } })
+const start = from - 3, end = to + close, line = view.state.doc.lineAt(from)
+          const alone = embedAlone(view.state.sliceDoc(line.from, start), view.state.sliceDoc(end, line.to))
+          const put = `${alone.lead}![[${ref}]]`
+          view.dispatch({ changes: { from: start - alone.cut, to: end + alone.skip, insert: put + alone.tail }, selection: { anchor: start - alone.cut + put.length } })
         })().catch((e: Error) => flash(e.message, undefined, { error: true }))
       },
     })),

@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChatRow } from './api'
-import { isUnseenIn, myTurn, seenWith, type Seen } from './agentSeen'
+import { isUnseenIn, isWatching, myTurn, putOnScreen, seenWith, toAnswer, todosNow, type Seen } from './agentSeen'
+import { newlyAsks } from './chatSound'
 
 const base: Seen = { since: '2026-11-16T00:00:00Z', ids: {} }
 const chat = (o: Partial<{ id: string; state: 'idle' | 'running' | 'waiting' | 'queued' | 'stopped' | 'error'; archived: boolean; updated: string; tasks: number; unopened: boolean }> = {}) =>
@@ -14,6 +15,7 @@ describe('확인하지 않은 대화', () => {
   it('끝난 대화만: 일하는 중 · 백그라운드 명령이 도는 중 · 멈춤 · 보관은 세지 않는다', () => {
     expect(isUnseenIn(base, chat({ state: 'running' }))).toBe(false)
     expect(isUnseenIn(base, chat({ state: 'stopped' }))).toBe(false)
+    expect(isUnseenIn(base, chat({ state: 'error' }))).toBe(true) // 오류로 멈춘 것도 끝난 것: 열어 보기 전까지
     expect(isUnseenIn(base, chat({ archived: true }))).toBe(false)
     expect(isUnseenIn(base, chat({ tasks: 1 }))).toBe(false)
     expect(isUnseenIn(base, chat({ unopened: true }))).toBe(false) // 열어 보지 않은 주 대화는 시작 전
@@ -31,8 +33,51 @@ describe('확인하지 않은 대화', () => {
 
 describe('내 차례인 대화 (레일의 수)', () => {
   const row = (o: Partial<ChatRow>) => ({ id: 'a', state: 'running', archived: false, updated: '2026-11-16T01:00:00Z', ...o }) as ChatRow
-  it('오류로 멈춘 대화는 내 차례지만, 보관하면 세지 않는다 (보관함에 둔 오류 대화가 레일 수에 남던 것)', () => {
-    expect(myTurn(row({ state: 'error' }))).toBe(true)
-    expect(myTurn(row({ state: 'error', archived: true }))).toBe(false)
+  it('오류는 사용자가 로그인해야 풀리는 것만 풀릴 때까지 내 차례다. 보관하면 세지 않는다 (할 일 104)', () => {
+    const at = '2026-11-16T00:00:00Z' // 처음 쓰는 날보다 앞이라 이미 열어 본 대화
+    expect(myTurn(row({ state: 'error', fix: 'login', updated: at }))).toBe(true)
+    expect(toAnswer(row({ state: 'error', fix: 'login', updated: at }))).toBe(true)
+    expect(myTurn(row({ state: 'error', fix: 'login', archived: true }))).toBe(false)
+    expect(myTurn(row({ state: 'error', updated: at }))).toBe(false)
+    expect(toAnswer(row({ state: 'error' }))).toBe(false)
+  })
+})
+
+describe('끝난 대화의 할 일 (12/26)', () => {
+  const todos = [{ text: '읽기', state: 'completed' as const }, { text: '계산', state: 'in_progress' as const }]
+  const states = (c: Parameters<typeof todosNow>[0]) => todosNow(c).map((x) => x.state)
+  it('끝나거나 멈춘 대화에는 하는 중인 단계가 없다', () => {
+    for (const state of ['idle', 'stopped', 'error'] as const) expect(states({ state, todos })).toEqual(['completed', 'pending'])
+  })
+  it('도는 대화, 답을 기다리는 대화, 백그라운드 명령이 도는 대화는 그대로', () => {
+    expect(states({ state: 'running', todos })).toEqual(['completed', 'in_progress'])
+    expect(states({ state: 'stopped', wait: 'ask', todos } as never)).toEqual(['completed', 'in_progress'])
+    expect(states({ state: 'idle', tasks: 1, todos })).toEqual(['completed', 'in_progress'])
+  })
+})
+
+describe('보고 있는 대화는 소리를 내지 않는다', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+  const look = (visibilityState: string, focus: boolean) => vi.stubGlobal('document', { visibilityState, hasFocus: () => focus })
+  const fresh = () => newlyAsks(new Map([['a', false], ['b', false]]), new Map([['a', true], ['b', true]]), isWatching)
+  it('앱 창을 보고 있고 그 대화가 화면에 떠 있을 때만 뺀다', () => {
+    const off = putOnScreen('a')
+    look('visible', true)
+    expect(fresh()).toEqual(['b'])
+    look('visible', false) // 다른 앱이 앞
+    expect(fresh()).toEqual(['a', 'b'])
+    look('hidden', true) // 다른 탭 · 최소화
+    expect(fresh()).toEqual(['a', 'b'])
+    look('visible', true)
+    off() // 다른 화면으로 옮김
+    expect(fresh()).toEqual(['a', 'b'])
+  })
+  it('두 곳에 떠 있으면 한 곳을 닫아도 보고 있는 것이다', () => {
+    look('visible', true)
+    const one = putOnScreen('a'), two = putOnScreen('a')
+    one()
+    expect(isWatching('a')).toBe(true)
+    two()
+    expect(isWatching('a')).toBe(false)
   })
 })

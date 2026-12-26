@@ -1,12 +1,13 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { LIBRARY_RID, taskTurn } from '@rw/core'
-import { api, commentsApi, tasksApi, type FeedbackItem, type ResearchListItem, type Task } from '../api'
+import { api, commentsApi, type FeedbackItem, type ResearchListItem, type Task } from '../api'
 import { userTurn } from '../feedbackBuckets'
 import { t } from '../i18n'
 import { needCount, useNotices, type Notice } from '../NoticeBell'
 import { qk } from '../queries'
 import { judgeOrder } from '../taskView'
 import { userTurnRecords, type FlatRecord } from '../workRecords'
+import { scanTasks } from '../projectQueries'
 
 /**
  * 폰의 내 차례 (10/31 사용자 결정 "안 A · 내 차례 먼저", 시안 https://claude.ai/artifact/M7D5NatDAN9agDCJTmPpop):
@@ -48,7 +49,7 @@ export function useTurns(): { items: TurnItem[]; /** 답할 것의 수: 알림 �
   // 수정 검토 · 흐름 결정의 수: 레일 · 홈과 같은 자료 (useProjectIssues)
   const issues = useQuery({ queryKey: qk.researchIssues, queryFn: () => api.researchIssues(), enabled: projects.length > 0 })
   const records = useQueries({ queries: projects.map((r) => ({ queryKey: qk.records(r.id), queryFn: () => commentsApi(r.id).records() })) })
-  const tasks = useQueries({ queries: projects.map((r) => ({ queryKey: qk.tasks(r.id), queryFn: () => tasksApi(r.id).scan() })) })
+  const tasks = useQueries({ queries: projects.map((r) => ({ queryKey: qk.tasks(r.id), queryFn: () => scanTasks(r.id) })) })
   // 라이브러리를 정하지 않은 새 설치에서는 묻지 않는다 (12/2 깨끗한 설치 점검: 404를 「읽지 못함」 오류로 띄웠다)
   const libraryPath = useQuery({ queryKey: qk.library, queryFn: () => api.library() }).data?.path
   const library = useQuery({ queryKey: qk.records(LIBRARY_RID), queryFn: () => commentsApi(LIBRARY_RID).records(), enabled: !!libraryPath })

@@ -12,11 +12,23 @@ import { repoSkills } from './agentExtras.js'
 import { worktreeDiff } from './appWorktree.js'
 import { copyMockups } from './feedbackMockups.js'
 import { git, setFallbackIdentity } from './git.js'
-import { gitBoxEnv, gitProfile, moveIn, netError, removeIn, useGitBox, writeIn } from './gitBox.js'
+import { GIT_WRAPPER, gitBoxEnv, gitHere, gitProfile, moveIn, netError, removeIn, useGitBox, writeIn } from './gitBox.js'
+import { wallFor } from './envFolders.js'
 
 // 실제 맥 격리로 본다. 이 시험이 이미 격리 안에서 돌면(격리를 겹쳐 띄울 수 없다) 건너뛴다
 const canBox = process.platform === 'darwin' && process.env.SANDBOX_RUNTIME !== '1'
   && (() => { try { execFileSync('/usr/bin/sandbox-exec', ['-p', '(version 1)(allow default)', '/usr/bin/true'], { stdio: 'ignore' }); return true } catch { return false } })()
+
+describe('git의 로그인 파일 (격리 규칙 글)', () => {
+  const read = (o: { net?: boolean }) => gitProfile(os.tmpdir(), path.join(os.tmpdir(), 'rw-config'), o).split('\n').find((l) => l.startsWith('(deny file-read-data') && l.includes('.aws'))!
+  it('GitHub와 주고받을 때만 로그인 파일을 읽고, 다른 열쇠는 늘 닫는다', () => {
+    for (const p of ['.git-credentials', '.config/git/credentials', '.netrc', '.ssh']) {
+      expect(read({}), p).toContain(path.join(os.homedir(), p))
+      expect(read({ net: true }), p).not.toContain(path.join(os.homedir(), p))
+    }
+    for (const p of ['.aws', '.npmrc', '.config/gcloud']) expect(read({ net: true }), p).toContain(path.join(os.homedir(), p))
+  })
+})
 
 describe.runIf(canBox)('격리에 든 작업 폴더의 git (gitBox)', () => {
   let base = '', root = '', dir = '', config = '', mark = ''
@@ -50,14 +62,18 @@ describe.runIf(canBox)('격리에 든 작업 폴더의 git (gitBox)', () => {
   }
   const ran = () => fs.existsSync(mark) || fs.existsSync(path.join(dir, 'ran-inside'))
 
-  it('하위 저장소에 심은 프로그램을 돌리지 않는다 (격리가 없으면 돈다)', async () => {
+  it('하위 저장소에 심은 프로그램을 돌리지 않는다 (앱을 거치지 않은 git이면 돈다)', async () => {
     plant()
     await git(dir, ['status', '--porcelain']).catch(() => '')
     await git(dir, ['add', '-A']).catch(() => '')
     await worktreeSnapshot(dir).catch(() => undefined)
     expect(ran()).toBe(false)
+    // 격리가 없어도 앱의 git은 하위 저장소 안에서 돌지 않는다 (git.ts stayOut)
     useGitBox(undefined)
-    await git(dir, ['status', '--porcelain']).catch(() => '')
+    await git(dir, ['status', '--porcelain'])
+    expect(ran()).toBe(false)
+    // 대조: 심은 프로그램은 보통 git이면 돈다
+    plain(dir, 'status', '--porcelain')
     expect(ran()).toBe(true)
   })
 
@@ -165,6 +181,24 @@ describe.runIf(canBox)('격리에 든 작업 폴더의 git (gitBox)', () => {
     try { execFileSync('git', ['status', '--porcelain'], { cwd: dir, env, stdio: 'ignore' }) } catch { /* 하위 저장소를 읽지 못해 실패해도 된다 */ }
     expect(ran()).toBe(false)
     expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: dir, env, encoding: 'utf8' }).trim()).toBe('a')
+  })
+
+  it('대화의 벽 안에서 sh와 node가 부르는 git도 돈다 (12/26: 벽이 그 스크립트를 닫아 올리기 전 검사가 멈췄다)', () => {
+    const wall = wallFor({ cwd: dir, configDir: config, folders: { read: [], write: [], files: [] }, tools: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], readOnly: false })!
+    const all = (ps: string[]) => ps.filter((p) => !p.includes('*')).map((p) => `(subpath ${JSON.stringify(p)})`).join(' ')
+    const profile = `(version 1)(allow default)(deny file-read-data ${all(wall.closed)})(allow file-read-data ${all(wall.opened)})`
+    const run = (...argv: string[]) => execFileSync('/usr/bin/sandbox-exec', ['-p', profile, ...argv], { cwd: dir, env: { ...process.env, ...gitBoxEnv(dir), SANDBOX_RUNTIME: '1' }, encoding: 'utf8' }).trim()
+    expect(run('/bin/sh', '-c', 'git log -1 --format=%s')).toBe('a')
+    expect(run(process.execPath, '-e', "process.stdout.write(require('node:child_process').execFileSync('git', ['log', '-1', '--format=%s']))")).toBe('a')
+  })
+})
+
+// 격리를 띄우지 못하는 곳(CI · 격리된 대화)에서도 돈다
+describe.skipIf(process.platform === 'win32')('PATH 맨 앞의 git 스크립트', () => {
+  it('이미 격리 안이면 sh와 node에서 불러도 보통 git으로 돈다', () => {
+    const env = { ...process.env, PATH: `${path.dirname(GIT_WRAPPER[0]!)}:${process.env.PATH ?? ''}`, SANDBOX_RUNTIME: '1', RW_GIT_REAL: gitHere().git, RW_GIT_BOX: '' }
+    for (const argv of [['/bin/sh', '-c', 'git --version'], [process.execPath, '-e', "process.stdout.write(require('node:child_process').execFileSync('git', ['--version']))"]])
+      expect(execFileSync(argv[0]!, argv.slice(1), { env, encoding: 'utf8' })).toMatch(/^git version /)
   })
 })
 

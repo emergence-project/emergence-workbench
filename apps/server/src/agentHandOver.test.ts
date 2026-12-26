@@ -18,7 +18,7 @@ const HOUR = 3_600_000
 const LIMIT = "You've hit your 5-hour limit · resets in 2h"
 const jwt = (claims: object) => `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.x`
 /** Codex의 상한 (처음 값은 묻기). 「편집 자동」보다 좁으면 넘기지 않는다 */
-const codexLimit = (trust: string): AgentSettings => normalizeAgentSettings({ per: { codex: { trust } } })
+const codexLimit = (trust: string): AgentSettings => normalizeAgentSettings({ per: { codex: { trust }, gemini: { trust } } })
 
 /** 앱이 계정 옮기기를 물으면 바로 옮기는 중앙 (PR 2: 옮기는 것은 중앙이 정한다. 묻는 길은 agentMove.test.ts) */
 class Agreeing extends CentralChats {
@@ -142,9 +142,9 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
     expect([r.alwaysKeys, r.riskOk, c.riskOk]).toEqual([undefined, undefined, undefined])
     const own = { folders: [{ path: '/far', access: 'read' as const }], sites: ['example.org'] }
     const m = make(); m.next.set(CODEX)
-    const w = await limited(m.chats, { more: { own, refused: [{ want: 'read', place: '/no' }], items: [{ kind: 'env', at: '', id: 'k', want: 'read', place: '/far/b', why: 'x' }] } }), to = await heir(m.chats, w)
+    const w = await limited(m.chats, { more: { own, refused: [{ want: 'read', place: '/no' }], items: [{ kind: 'env', at: '', id: 'k', want: 'read', place: '/far/b', why: 'x' }, { kind: 'account', at: '', id: 'm', why: 'x', from: { id: 'default', name: 'a' }, to: { id: 'b', name: 'b', cost: 'c' } }] } }), to = await heir(m.chats, w)
     // 「이 대화만」 허락한 것은 옮기지 않고 거절은 옮긴다. 답하지 않은 폴더 카드는 닫는다 (명세 138)
-    expect(to.own).toBeUndefined(); expect(to.refused).toEqual([{ want: 'read', place: '/no' }]); expect(w.items.find((x) => x.kind === 'env')).toMatchObject({ answer: 'withdrawn' })
+    expect(to.own).toBeUndefined(); expect(to.refused).toEqual([{ want: 'read', place: '/no' }]); for (const k of ['env', 'account']) expect(w.items.find((x) => x.kind === k), k).toMatchObject({ answer: 'withdrawn' })
     const strict = make({ settings: codexLimit('edit') }); strict.next.set(CODEX)
     const d = await limited(strict.chats), s = await heir(strict.chats, d)
     expect(d.mode).toBe('auto')
@@ -152,7 +152,7 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
   })
 
   it('앞 대화나 Codex의 상한이 「편집 자동」보다 좁으면 Codex로 넘기지 않고 이유를 보인다', async () => {
-    for (const [settings, mode, why] of [[DEFAULT_AGENT_SETTINGS, 'auto', '상한'], [codexLimit('auto'), 'ask', '이 대화의 권한'], [codexLimit('auto'), 'plan', '이 대화의 권한']] as const) {
+    for (const [settings, mode, why] of [[DEFAULT_AGENT_SETTINGS, 'auto', '격리가 없는 대화의 권한'], [codexLimit('auto'), 'ask', '이 대화의 권한'], [codexLimit('auto'), 'plan', '이 대화의 권한']] as const) {
       const { chats, next } = make({ settings }); next.set(CODEX)
       const c = await limited(chats, { more: { mode, modeBy: 'pick' } })
       expect(c.handedTo).toBeUndefined()
@@ -198,6 +198,24 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
     two.chats.send(s.id, { text: '이건?', typed: true } as SendBody)
     await vi.waitFor(() => expect(s.state).toBe('error'))
     expect(wait(s)).toBeUndefined()
+  })
+
+  it('중앙이 막히면 앱이 목록의 Codex로 직접 넘기고, 오류로 멈춘 일은 앞 에이전트의 계정이 목록에 있을 때만 직접 돌려준다', async () => {
+    const book = new ClaudeAccounts(path.join(dir, 'config'), { cli: () => '/usr/bin/true', home: path.join(dir, 'home') }), central = book.dirOf(book.forRole('central')!)!
+    saveClaudeLimits(central, { at: new Date().toISOString(), week: { used: 100, resetsAt: new Date(Date.now() + 9 * HOUR).toISOString() }, extra: 'off' })
+    const asks = vi.spyOn(Agreeing.prototype as unknown as { askMove: () => void }, 'askMove')
+    for (const listed of [true, false]) {
+      claude = []; codex = []
+      const { chats, next } = make(); next.set(listed ? [...CODEX, { kind: 'claude', id: 'default', upTo: 80 }] : CODEX)
+      onCodex = async () => 'stream disconnected before completion'
+      const c = await limited(chats), r = await heir(chats, c)
+      expect([codex.length, r.giveBack]).toEqual([1, true])
+      for (let n = 0; n < 4; n++) { chats.tickLimits(Date.now() + 2 * HOUR + (n + 1) * 60_000); await new Promise((f) => setTimeout(f, 20)) }
+      if (listed) { await vi.waitFor(() => expect(claude).toHaveLength(2)); expect(claude[1]!.cwd).toBe(codex[0]!.cwd) }
+      else { expect(claude).toHaveLength(1); expect(wait(r)).toBeTruthy(); expect(r.worktree).toBeTruthy() }
+    }
+    expect(asks).not.toHaveBeenCalled()
+    asks.mockRestore()
   })
 
   // 세션이 없는 대화는 저절로 이어 가지 않는다 (agentChatsBase.ts): 「이어 하기」나 다음 말에 붙는다
@@ -333,7 +351,7 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
   })
 
   it('앞 대화로 돌아갈 때도 좁은 쪽 권한을 쓴다', async () => {
-    const { chats, next } = make({ settings: normalizeAgentSettings({ per: { codex: { trust: 'auto' } } }) }); next.set(CODEX)
+    const { chats, next } = make({ settings: normalizeAgentSettings({ per: { codex: { trust: 'auto' }, gemini: { trust: 'auto' } } }) }); next.set(CODEX)
     onCodex = async (i) => { await i.canUseTool('Bash', { command: 'curl -X POST https://example.com/hook' }) }
     const c = await limited(chats, { more: { alwaysKeys: [{ key: 'run:curl', label: 'curl' }] } }), r = await heir(chats, c)
     expect([c.mode, r.mode]).toEqual(['auto', 'auto'])
@@ -433,6 +451,24 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
     // 지운 새 대화도 화면에 알린다 (목록에 남지 않게): 마지막 알림 때는 이미 없다
     expect(notified.filter((x) => x.id !== c.id).at(-1)).toMatchObject({ here: false })
     begin.mockRestore()
+    chats.tickLimits()
+    expect((await heir(chats, c)).worktree).toBe(at)
+  })
+
+  it('저장하지 못하면 넘기지 않고, 쓸 수 있게 되면 넘긴다 (12/26)', async () => {
+    const { chats, next } = make()
+    const c = await limited(chats), at = c.worktree, folder = path.join(dir, 'chats')
+    next.set(CODEX)
+    c.jobs = c.jobs!.map((j) => (j.limit ? { ...j, limit: { at: new Date(0).toISOString() } } : j))
+    fs.chmodSync(folder, 0o555)
+    try {
+      chats.tickLimits()
+      await vi.waitFor(() => expect(wait(c)!.limit!.fails).toBe(1))
+      expect(c).toMatchObject({ worktree: at, pr: { number: 7 } })
+      expect(c.handedTo).toBeUndefined()
+      expect(all(chats)).toHaveLength(1)
+      expect(codex).toHaveLength(0)
+    } finally { fs.chmodSync(folder, 0o755) }
     chats.tickLimits()
     expect((await heir(chats, c)).worktree).toBe(at)
   })

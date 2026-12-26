@@ -9,13 +9,16 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import YAML from 'yaml'
-import { convKindOf, estimateTokens, FORMS_DIR, FORMS_INDEX, frontMatter, inAppGuide, stripFrontMatter, type AgentSettings, type GuideFile } from '@rw/core'
-import { APP_RID, CENTRAL_RID, type ChatScope, type NewChatBody } from '@rw/core/contract/agentChats'
+import { convKindOf, estimateTokens, FORMS_DIR, FORMS_INDEX, frontMatter, inAppGuide, LIBRARY_RID, stripFrontMatter, type AgentSettings, type GuideFile } from '@rw/core'
+import { APP_RID, CENTRAL_RID, type ChatScope, type ChatWrite, type NewChatBody } from '@rw/core/contract/agentChats'
 import { AGENT_ENVS, type AgentEnv, type AgentEnvironment, type AgentHook, type BriefWhen, type EnvFile, type GuideDoc, type GuideDocs } from '@rw/core/contract/agentEnvironments'
 import { readAboutEntries } from './aboutFiles.js'
+import { projectTools } from './agentCache.js'
 import { repoSkills, skillsIn, userSkills } from './agentExtras.js'
+import type { fieldTools } from './agentFieldTools.js'
 import { formDocs, formsText } from './agentForms.js'
 import { ADMIN_FILES, guideParts } from './agentGuide.js'
+import { noteToolsOff } from './agentNoteTools.js'
 import { appFile } from './agentPaths.js'
 import { appBriefLines, briefLines, withGuide } from './agentPrompts.js'
 import { startOf } from './agentStartTrust.js'
@@ -24,6 +27,7 @@ import { centralBriefLines } from './centralBrief.js'
 import { wallBrief, type ChatFolders } from './envFolders.js'
 import { t } from './i18n.js'
 import { createMcpServer } from './mcp.js'
+import type { McpOptions } from './mcpOptions.js'
 import { registeredTools } from './mcpResearchWrites.js'
 
 const exec = promisify(execFile)
@@ -45,6 +49,8 @@ export interface EnvOpts {
   appBoxed: boolean
   /** 프로젝트 환경: 무엇을 연 대화인가 */
   project?: { id: string; title: string; repo: string }
+  /** 그 프로젝트가 쓰는 특정 유형 도구 (agentFieldTools.ts fieldTools) */
+  fieldTools?: ReturnType<typeof fieldTools>
   /** 앱 고치기 대화의 브랜치. 대화마다 다르다 */
   branch?: string
   agent?: NewChatBody['agent']
@@ -58,11 +64,11 @@ const SOME_BRANCH = 'claude/app-…'
 const NONE = '…'
 
 type InApp = Exclude<AgentEnv, 'outside'>
-export interface Received { system: string; first?: string; lines: BriefLine[]; files: { layer: 'app' | 'user' | 'repo' | 'forms'; file: GuideFile }[]; situations: BriefWhen[] }
+export interface Received { system: string; first?: string; /** 그 대화가 고칠 수 있나 */ write: ChatWrite; lines: BriefLine[]; files: { layer: 'app' | 'user' | 'repo' | 'forms'; file: GuideFile }[]; situations: BriefWhen[] }
 
 const whens = (all: readonly BriefLine[]): BriefWhen[] => [...new Set(all.flatMap((l) => l.when ?? []))]
 
-/** 그 환경의 새 대화가 받는 글. 사용자가 권한을 따로 고르지 않은 대화다 (설정 › 대화 종류별 설정을 따른다) */
+/** 그 환경의 새 대화가 받는 글. 사용자가 권한을 따로 고르지 않은 대화다 (설정 › 대화 기본 설정을 따른다) */
 export function received(env: InApp, o: EnvOpts): Received {
   const kind = env === 'app' ? 'app' : env === 'central' ? 'central' : 'project'
   const rid = env === 'app' ? APP_RID : env === 'central' ? CENTRAL_RID : o.project?.id ?? NONE
@@ -76,14 +82,14 @@ export function received(env: InApp, o: EnvOpts): Received {
   if (env === 'app') {
     const base = { ...reads, branch: o.branch ?? SOME_BRANCH, boxed: o.appBoxed && claude, write: start.write ?? 'notes', mode, agent: o.agent, ...guided }
     const all = appBriefLines(base)
-    return { system: withGuide(all, guided.guide), lines: all, files, situations: [...whens(appBriefLines({ ...base, feedback: true, parent: true, mode: 'plan' })), 'title'] }
+    return { system: withGuide(all, guided.guide), write: base.write, lines: all, files, situations: [...whens(appBriefLines({ ...base, feedback: true, parent: true, mode: 'plan' })), 'title'] }
   }
-  const base = { ...reads, rid, title: env === 'central' ? t('중앙', 'Central') : o.project?.title ?? NONE, scope, write: start.write ?? 'notes', mode, others: [], agent: o.agent, boxed: o.boxed, ...guided }
+  const base = { ...reads, rid, title: env === 'central' ? t('중앙', 'Central') : o.project?.title ?? NONE, scope, write: start.write ?? 'notes', mode, others: [], agent: o.agent, boxed: o.boxed, ...(env === 'project' && o.project && projectTools(o.project.repo, '')), ...guided }
   const all = briefLines(base)
   const system = withGuide(all, guided.guide)
-  if (env === 'project') return { system, lines: all, files, situations: [...whens(briefLines({ ...base, parent: true, mode: 'plan', others: [{ title: '-', claims: ['-'] }] })), 'title'] }
+  if (env === 'project') return { system, write: base.write, lines: all, files, situations: [...whens(briefLines({ ...base, parent: true, mode: 'plan', others: [{ title: '-', claims: ['-'] }] })), 'title'] }
   const first = centralBriefLines(o.boxed, o.room)
-  return { system, first: briefText(first), lines: [...all.map((l) => ({ ...l, group: 'common' as const })), ...first], files, situations: ['memo', 'kids'] }
+  return { system, write: base.write, first: briefText(first), lines: [...all.map((l) => ({ ...l, group: 'common' as const })), ...first], files, situations: ['memo', 'kids'] }
 }
 
 /** 글의 제목: 머리말 title → 첫 제목(#) → 파일 이름. 화면에 글의 이름을 따로 적지 않는다 (명세 133 C20) */
@@ -121,10 +127,10 @@ export async function changedOnMain(root: string, files: readonly string[]): Pro
 }
 
 const HOOKS: Record<InApp, AgentHook[]> = { central: [], project: ['anchor'], app: ['anchor', 'about', 'allowed'] }
-/** 그 환경의 대화에 여는 앱 MCP (routes/agentChats.ts mcpFor와 같은 값): 노트 쓰기 도구는 사용자가 켠 대화만 받는다 */
-const MCP: Record<AgentEnv, NonNullable<Parameters<typeof createMcpServer>[0]>> = { central: { central: true }, project: { chat: 'env', notesOff: true }, app: { appChat: 'env', chat: 'env' }, outside: { outside: true } }
-const toolsOf = (env: AgentEnv, room?: boolean): string[] =>
-  registeredTools(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', groupRoom: room, ...MCP[env] })).filter((x) => x.on).map((x) => x.name)
+/** 그 환경의 대화에 여는 앱 MCP (routes/agentChats.ts mcpFor와 같은 값) */
+const MCP: Record<AgentEnv, McpOptions> = { central: { central: true }, project: { chat: 'env' }, app: { appChat: 'env', chat: 'env' }, outside: { outside: true } }
+const toolsOf = (env: AgentEnv, room?: boolean, research?: McpOptions): string[] =>
+  registeredTools(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', groupRoom: room, ...MCP[env], ...research })).filter((x) => x.on).map((x) => x.name)
 
 /** 앱 밖 에이전트의 글이 있는 폴더 */
 const workRoot = (o: EnvOpts): string => (o.work && fs.existsSync(path.join(o.work, '.agents', 'rules')) ? o.work : o.root ?? appFile(''))
@@ -160,7 +166,8 @@ export async function agentEnvironment(id: AgentEnv, o: EnvOpts): Promise<AgentE
     id, project: id === 'project' && o.project ? { id: o.project.id, title: o.project.title } : null,
     files: [...files, ...(id === 'app' ? repo.map((s): EnvFile => ({ path: skillFile(s.id), title: s.id, layer: 'skill', text: null, changed: false })) : [])],
     lines: got.lines.map(({ group, text }) => ({ group, text })), texts, chars: [...whole].length, tokens: estimateTokens(whole),
-    situations: got.situations, skills: { user: user.map(skillView), repo: repo.map(skillView) }, hooks: HOOKS[id], tools: toolsOf(id, o.room), boxed: id === 'app' ? o.appBoxed : o.boxed,
+    situations: got.situations, skills: { user: user.map(skillView), repo: repo.map(skillView) }, hooks: HOOKS[id],
+    tools: toolsOf(id, o.room, id === 'project' ? { library: o.project?.id === LIBRARY_RID, ...noteToolsOff({ rid: o.project?.id ?? NONE, write: got.write, scope: { kind: 'project' } }), ...o.fieldTools } : undefined), boxed: id === 'app' ? o.appBoxed : o.boxed,
   }
 }
 

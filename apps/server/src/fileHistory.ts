@@ -18,6 +18,10 @@ export function coAuthors(body: string): { name: string; email: string }[] {
   return [...body.matchAll(/^co-authored-by:\s*(.+?)\s*<([^>]*)>\s*$/gim)].map((m) => ({ name: m[1]!, email: m[2]! }))
 }
 
+/** 작은 실수를 바로 고친 커밋의 표시와 이유 · 그것을 되돌린 커밋의 표시 (커밋 글의 끝 줄, 명세 136 5) */
+export const SMALL_FIX = 'Small-Fix', FIX_REVERT = 'Small-Fix-Reverts'
+const trailers = (body: string, name: string) => [...body.matchAll(new RegExp(`^${name}: *(.*)$`, 'gm'))].map((m) => m[1]!.trim())
+
 const SEP = '\u001e'
 
 /** 사람 목록에서 같은 이름은 한 번만, 에이전트인지 붙여 */
@@ -152,7 +156,7 @@ export async function fileHistory(root: string, rel: string, block?: BlockMark):
   let prefix = ''
   try { const at = await locate(root); prefix = at.rel ? `${at.rel}/` : '' } catch { return { commits: [] } }
   const out = await git(root, ['log', '--follow', `-n${MAX}`, `--format=${SEP}%H%x09%h%x09%cI%x09%an%x09%ae%x09%s%x09%b%x00`, '--name-only', '--', rel], { timeout: GIT_TIMEOUT.remote }).catch(() => '')
-  const commits: FileCommit[] = []
+  const commits: FileCommit[] = [], undone = new Set<string>()
   for (const chunk of out.split(SEP)) {
     if (!chunk.trim()) continue
     const [head = '', names = ''] = chunk.split('\0')
@@ -161,7 +165,9 @@ export async function fileHistory(root: string, rel: string, block?: BlockMark):
     const file = names.split('\n').map((s) => s.trim()).find(Boolean) ?? ''
     const path = file.startsWith(prefix) ? file.slice(prefix.length) : file
     const authors = authorsOf([{ name: name ?? '', email: email ?? '' }, ...coAuthors(body.join('\t'))])
-    commits.push({ hash, short: short ?? hash.slice(0, 7), at, subject: subject ?? '', authors, path: path || rel })
+    const text = body.join('\t'), reasons = trailers(text, SMALL_FIX)
+    for (const h of trailers(text, FIX_REVERT)) undone.add(h) // 최근이 위라 되돌린 커밋이 먼저 나온다
+    commits.push({ hash, short: short ?? hash.slice(0, 7), at, subject: subject ?? '', authors, path: path || rel, ...(reasons.length && { fix: { reasons: reasons.filter(Boolean), ...(undone.has(hash) && { reverted: true }) } }) })
   }
   return { commits }
 }

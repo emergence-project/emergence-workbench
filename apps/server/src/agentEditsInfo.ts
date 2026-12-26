@@ -46,6 +46,12 @@ export function planInfo(head: string, want: Partial<ConceptInfo>, p?: Pick<Pend
   return { write, held }
 }
 
+/** 확인한 노트 · 잠긴 노트: 바뀌는 칸을 모두 제안으로 둔다 (명세 136 5) */
+export const holdInfo = (head: string, want: Partial<ConceptInfo>): ReturnType<typeof planInfo> => {
+  const now = parseInfo(head)!
+  return { write: now, held: changedFields(now, { ...now, ...want }).map((field) => ({ field, values: want[field]! })) }
+}
+
 /** 12/23 전에 적은 개념노트 기록(본문만)에 지금 정보를 채운다: 그때는 에이전트가 정보를 고치지 못했으므로 지금 정보가 기준판이다. 채울 것이 없으면 받은 것 그대로 */
 export function withInfoOf<T extends Pick<PendingEdit, 'base' | 'after'>>(p: T, current: string): T {
   if (!isInfo(current) || isInfo(p.base)) return p

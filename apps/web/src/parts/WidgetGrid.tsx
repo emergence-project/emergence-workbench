@@ -388,13 +388,10 @@ export function useClip(items: string, extra?: string, reset?: string): Clip {
       // 펼쳤을 때는 숨기지 않고 넘는 수만 센다 (펼친 상자는 내려 있을 수 있어 내린 만큼 더해 잰다)
       const lift = open ? el.scrollTop : 0
       const mark = (sel: string) => {
-        let n = 0
-        for (const k of el.querySelectorAll<HTMLElement>(sel)) {
-          const over = k.getClientRects().length > 0 && k.getBoundingClientRect().bottom + lift > bottom
-          k.toggleAttribute('data-cut', !open && over)
-          if (over) n++
-        }
-        return n
+        // 모두 잰 뒤에 표시한다: 하나 재고 하나 바꾸면 항목마다 화면 배치를 다시 셈한다 (12/26)
+        const all = [...el.querySelectorAll<HTMLElement>(sel)].map((k) => ({ k, over: k.getClientRects().length > 0 && k.getBoundingClientRect().bottom + lift > bottom }))
+        for (const { k, over } of all) k.toggleAttribute('data-cut', !open && over)
+        return all.filter((x) => x.over).length
       }
       const more = mark(items)
       if (extra) mark(extra)

@@ -123,7 +123,9 @@ export interface Tried extends Pick { text: string; unsure?: string }
 /** 결과를 적는다: 맞으면 `확인:` 줄, 어긋나면 `[x]`와 앞선 「확인함」도 지운다. 해 볼 방법의 초안은 방법이 없는 조건에만 적는다 */
 export function reviewSpec(text: string, results: readonly Reviewed[], tries: readonly Tried[], day: string): string | null {
   let out: string | null = text
-  for (const r of results) out = out && mark(out, r, { x: r.ok ? null : false, drop: r.ok ? ['확인'] : ['확인', '확인함'], add: [`확인: ${day} · ${r.ok ? '맞음' : `어긋남 · ${oneLineWords(r.text).replace(/·/g, ',')}`} · 앱이 연 확인 대화`] })
+  // 똑같은 「맞음」이 이미 적혀 있으면(에이전트가 적어 둔 것) 말을 조금 달리 적는다: 바뀐 글이 없으면 PR도 기록도 남지 않는다 (confirmAgain과 같다)
+  const again = (r: Reviewed) => (out && conditionIn(out, r)?.review?.text === `${day} · 맞음 · 앱이 연 확인 대화` ? ' · 다시 적음' : '')
+  for (const r of results) out = out && mark(out, r, { x: r.ok ? null : false, drop: r.ok ? ['확인'] : ['확인', '확인함'], add: [`확인: ${day} · ${r.ok ? '맞음' : `어긋남 · ${oneLineWords(r.text).replace(/·/g, ',')}`} · 앱이 연 확인 대화${r.ok ? again(r) : ''}`] })
   // 확인 못 함: [x]와 근거는 두고, 앞선 「확인함」은 지운다. 사용자가 이 답을 보고 다시 눌러야 채워진다
   for (const x of tries) if (out && x.unsure) out = mark(out, x, { x: null, drop: ['확인', '확인함'], add: [`확인: ${day} · 확인 못 함 · ${oneLineWords(x.unsure).replace(/·/g, ',')} · 앱이 연 확인 대화`] })
   for (const x of tries) if (out && x.text && !conditionIn(out, x)?.how) out = mark(out, x, { x: null, drop: [], add: [`해 보기 (초안): ${oneLineWords(x.text)}`] })
@@ -136,9 +138,9 @@ export function toReview(s: SpecDoc | null | undefined): SpecCondition[] {
   const all = s.conditions.list
   return all.every((c) => c.built && !c.rejected) ? all.filter((c) => !c.reviewed) : []
 }
-/** 다른 에이전트가 「확인 못 함」으로 답해 사용자의 확인 항목이 된 조건의 이유. 아니면 null (판정은 spec-doc.mjs readConditions). 앱의 기록만 남고 그 줄이 글에 없으면 그렇다고 적는다 */
-export const unsureOf = (c: SpecCondition): string | null => (c.user && c.reviewed && c.review && !c.review.ok && /· 확인 못 함 · ([^·]+) ·/.exec(c.review.text)?.[1] || (c.held ? '이유가 글에서 지워짐' : null))
+/** 다른 에이전트가 「확인 못 함」으로 답해 사용자의 확인할 것이 된 조건의 이유. 아니면 null (판정은 spec-doc.mjs readConditions). 앱의 기록만 남고 그 줄이 글에 없으면 그렇다고 적는다 */
+export const unsureOf = (c: SpecCondition): string | null => (c.user && c.reviewed && c.review && !c.review.ok && !c.review.claimed && /· 확인 못 함 · ([^·]+) ·/.exec(c.review.text)?.[1] || (c.held ? '이유가 글에서 지워짐' : null))
 /** 사용자가 확인할 것 가운데 해 보는 방법이 없는 조건 */
 export const withoutTry = (s: SpecDoc | null | undefined): SpecCondition[] => (s && !s.archived && !s.unread ? s.conditions.list.filter((c) => c.user && !c.confirmed && !c.how) : [])
-/** 확인하는 글이 같은가: 조건 · 근거 · 앞의 확인과 그 일을 한 PR */
-export const reviewKey = (s: SpecDoc): string => JSON.stringify([s.conditions.list.map((c) => [c.id, c.sum, c.checked, c.evidence, c.review?.text ?? null]), [...s.prs].sort((a, b) => a - b)])
+/** 확인하는 글이 같은가: 조건 · 근거 · 앞의 확인과 그 일을 한 PR. 세지 않는 「맞음」은 없는 것과 같다: 그 줄을 적거나 고쳐 같은 확인을 또 열지 못하게 */
+export const reviewKey = (s: SpecDoc): string => JSON.stringify([s.conditions.list.map((c) => [c.id, c.sum, c.checked, c.evidence, c.review?.claimed ? null : c.review?.text ?? null]), [...s.prs].sort((a, b) => a - b)])

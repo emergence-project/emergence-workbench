@@ -42,7 +42,7 @@ describe('사용자가 더한 ACP 에이전트 (12/14)', () => {
     expect(AgentId.safeParse('x-Antigravity').success).toBe(true)
     expect(AgentId.safeParse('x-a b').success).toBe(false)
     expect(AgentId.safeParse('agy').success).toBe(false)
-    // 「작업을 새 대화에 맡기기」도 대화 입력란과 같은 고르기를 쓴다
+    // 「작업 추가」도 대화 입력란과 같은 고르기를 쓴다
     expect(TaskStart.safeParse({ agent: 'x-Antigravity' }).success).toBe(true)
     expect(AcpAgentAddBody.safeParse({ name: 'Antigravity', command: 'rm', args: ['-rf'] }).success).toBe(false)
     const cfg = path.join(dir, 'names')

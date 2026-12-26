@@ -10,10 +10,11 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { Chat } from '@rw/core/contract/agentChats'
 import type { RunRecord, TaskMarks, TaskRuns } from '@rw/core/contract/tasks'
-import { hasNoteSwitch } from '@rw/core'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner, RunInput } from './agentChats.js'
 import { buildApp } from './app.js'
+import { wallFor, wallsHere } from './envFolders.js'
+import { isInside } from './fsutil.js'
 import { fixture } from './testkit.js'
 
 type Make = (appChat?: string, central?: boolean, chat?: string) => McpServer
@@ -124,16 +125,13 @@ describe('독립 검산 (명세 110)', () => {
     expect((await check(first, {}, AGENT)).statusCode).toBe(403)
   })
 
-  it('C2 도구는 record_run · wake_later · chat_title과 읽기만 남고, 노트 쓰기 스위치가 없다', async () => {
+  it('C2 도구는 record_run · wake_later · chat_title과 읽기만 남고', async () => {
     const { chat } = await opened(first), c = await client(chat), tools = (await c.listTools()).tools
     expect(tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name).filter((x) => !['wake_later', 'chat_title'].includes(x))).toEqual(['record_run'])
     expect(tools.map((t) => t.name)).not.toContain('list_tasks')
     expect(c.getInstructions()).not.toContain('report_task')
     const row = await chatOf(chat)
     expect(row.asked).toEqual({ kind: 'run-check', task: taskId, run: first })
-    expect(hasNoteSwitch(row)).toBe(false)
-    expect(briefs.get(chat)).not.toContain('노트 쓰기 허용') // 켤 수 없는 스위치를 켜 달라고 하지 않는다 (명세 136)
-    expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${chat}/note-tools`, payload: { on: true } })).statusCode).toBeGreaterThanOrEqual(400)
   })
 
   it('C2 다른 대상 · 보고 · 다른 칸의 기록을 거절한다', async () => {
@@ -175,7 +173,12 @@ describe('독립 검산 (명세 110)', () => {
     const before = shot()
     const { chat, dir, prompt } = await opened(first)
     expect(shot()).toEqual(before)
-    if (process.platform !== 'win32') expect(dir).toMatch(/^\/tmp\/claude\/rw-check-/) // 격리가 쓰기를 여는 자리
+    // 검산 대화가 읽고 쓰는 자리: 벽이 서면 벽이 여는 폴더 안, 아니면 격리가 쓰기를 여는 /tmp/claude
+    if (wallsHere()) {
+      const wall = wallFor({ cwd: repo, configDir: path.join(tmp, 'config'), folders: { read: [], write: [], files: [] }, tools: [], readOnly: false })!
+      for (const open of [wall.dirs, wall.opened]) expect(open.some((d) => isInside(d, fs.realpathSync(dir))), dir).toBe(true)
+      expect(dir).toMatch(/^\/tmp\//) // 명령 판정이 임시 폴더로 보는 꼴
+    } else if (process.platform !== 'win32') expect(dir).toMatch(/^\/tmp\/claude\/rw-check-/)
     expect(fs.readFileSync(path.join(dir, 'run.py'), 'utf8')).toBe('print(0.23)\n')
     expect(fs.readFileSync(path.join(dir, '한글 폴더/입력.csv'), 'utf8')).toBe('1\n')
     expect(fs.existsSync(path.join(dir, 'workbench/tasks'))).toBe(false)

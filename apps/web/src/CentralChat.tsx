@@ -54,10 +54,10 @@ export function CentralLine({ row, on, onOpen }: { row?: ChatRow; on: boolean; o
  */
 export function CentralStart() {
   const client = useQueryClient()
-  // 모델 · 노력: 입력란에서 바꾼 칸만 보내고(12/1 검토), 나머지는 서버가 대화 종류별 설정의 중앙 줄로 정한다 (사이드바 입력란 AgentSide.tsx와 같음)
+  // 모델 · 노력: 입력란에서 바꾼 칸만 보내고(12/1 검토), 나머지는 서버가 대화 기본 설정의 값으로 정한다 (사이드바 입력란 AgentSide.tsx와 같음)
   const [start, setStart] = useState<{ model?: string; effort?: ChatEffort }>({})
   const kinds = useStartKinds(), shown = kinds ? kindStart(kinds, 'central', 'claude-code') : undefined
-  // 계정: 고르지 않으면 중앙의 계정(설정 › 대화 종류별 계정)을 따르고, 고른 것만 보낸다 (12/1: 전에는 고르지 않으면 「이 컴퓨터」로 보였다)
+  // 계정: 고르지 않으면 중앙의 계정(설정 › 중앙이 쓸 계정)을 따르고, 고른 것만 보낸다 (12/1: 전에는 고르지 않으면 「이 컴퓨터」로 보였다)
   const acc = useNewChatAccount('claude', 'central', (s) => setStart((o) => ({ ...o, ...(s.model && { model: s.model }), ...(s.effort && { effort: s.effort }) })))
   const submit = async (m: ChatMessageBody) => {
     if (m.images?.length) throw new Error(t('중앙의 첫 말에는 그림을 붙일 수 없습니다. 연 뒤에 붙이세요', 'Images can be attached after Central opens'))

@@ -35,6 +35,7 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
 - **다시 켜기 기록.** 새 버전이 준비됐는데 다시 켜지 않은 까닭(열린 창 · 쓰는 중 · 일하는 대화 · 처리 중인 일), 기다림의 시작과 끝, 다시 켠 때와 그 계기를 시각과 함께 서비스 로그(`pnpm service:logs`)에 한 줄씩 남깁니다. 같은 까닭은 바뀔 때만 적습니다.
 - 「지금 다시 시작」으로 바로 다시 시작할 수도 있습니다. 돌던 대화는 다시 켜진 뒤 이어 가고, 뒤에서 돌던 계산은 끝납니다.
 - 저절로 다시 시작하는 것도 「지금 다시 시작」처럼 새 버전의 화면 빌드가 준비된 뒤에만 합니다. 받았는데 빌드가 아직이면 「새 버전 없음」이 아니라 빌드가 준비되지 않았다고 알립니다.
+- **끝나지 않은 업데이트.** 설치와 빌드가 모두 끝난 마지막 커밋을 앱 저장소의 git 폴더에 적어 둡니다. 설치나 빌드가 실패한 채 앱이 다시 켜지면 「최신입니다」 대신 「받은 새 버전이 아직 반영되지 않았습니다」를 보이고, 업데이트를 누르거나 다음 자동 확인 때 다시 합니다. 의존성을 새로 깔았으면 앱을 다시 켜고, 아니면 화면만 바꿔 끼웁니다. 기록이 없는 설치도 한 번 다시 설치하고 빌드합니다.
 - 받아 빌드해 둔 새 버전이 다시 켜지기를 기다리는 동안에는 설정을 열지 않아도 알림 종 › 새 소식에 「새 버전이 준비됐습니다 · #n」 줄과 「지금 다시 켜기」가 있습니다.
 - **막힘 알림.** 앱 폴더에 피드백 밖의 고친 파일이 남아 있거나 올리지 않은 커밋이 코드를 바꾸면, 자동 업데이트는 받지 않고 멈춥니다.
   - 앱이 읽지 않는 파일(`docs/` · `.agents/goals/` · `.agents/specs/` · `.agents/decisions.md` · 맨 위의 `.md` · `.github/`)을 고쳐 둔 것은 막지 않습니다. 받을 새 버전이 같은 파일을 고칠 때만 덮어쓰지 않으려고 멈춥니다. 고친 파일은 그대로 남고 GitHub에 올라가지 않습니다.
@@ -119,6 +120,7 @@ code: [apps/server/src/appupdate.ts, apps/server/src/releaseCheck.ts, apps/serve
 - **Restart log.** When a new version is ready but the app does not restart, the reason (an open window, recent use, working conversations, work in progress), the start and end of a wait, and each restart with what set it off are written one line each, with the time, to the service log (`pnpm service:logs`). The same reason is written again only when it changes.
 - "Restart now" restarts at once. Running conversations continue after the restart, and background computations end.
 - Like "Restart now", an automatic restart happens only after the new version's screen build is ready. If the pull is done but the build is not, the app says the build is not ready, not "No new version".
+- **An unfinished update.** The last commit whose install and build both finished is kept in the git folder of the app repository. If the app restarts after a failed install or build, it shows "The pulled version is not applied yet" instead of "Up to date", and runs both again when the user presses Update or at the next automatic check. If dependencies were installed, the app restarts; otherwise only the screen is swapped in. An installation without this record also installs and builds once more.
 - While a built new version waits for a restart, the notice bell › News has a "New version ready · #n" row and "Restart now", without opening Settings.
 - **Blocked-update notice.** If the app folder has edited files outside feedback, or unpushed commits that change code, automatic updates do not pull and stop.
   - Edited files the app does not read (`docs/`, `.agents/goals/`, `.agents/specs/`, `.agents/decisions.md`, top-level `.md`, `.github/`) do not block it. Only when the incoming version changes the same file does it stop, so as not to overwrite it. The edited files stay as they are and are not pushed to GitHub.

@@ -31,7 +31,9 @@ import { Button, IconButton, TextButton } from './parts/Button'
  */
 export function RightSidebar({ info, records, agent, terminalRid, ext, ownSlots = true }: {
   /** 열린 것의 정보. null이면 정보 칸이 없다(레일에 버튼도 없다) */
-  info: ReactNode | null; records: ReactNode; agent?: ReactNode; terminalRid?: string
+  info: ReactNode | null
+  /** null이면 기록 칸이 없다: 가운데가 넓은 기록 화면이라 같은 목록이 둘이 된다 (12/26) */
+  records: ReactNode | null; agent?: ReactNode; terminalRid?: string
   /** 확장의 칸이 받는 것: 프로젝트와 지금 연 노트. 없으면 확장의 칸이 없다 */
   ext?: { rid: string; file?: string }
   /** false면 칸 목록을 바깥 화면이 알린다(사이드바가 닫혀 있어도 레일이 그 화면의 칸을 보이게) */
@@ -44,11 +46,12 @@ export function RightSidebar({ info, records, agent, terminalRid, ext, ownSlots 
   // 에이전트 · 터미널 탭이 없는 사이드바(개념노트 화면 안 등)에서는 정보를 보인다
   const exts = usePluginRailModes(!!ext)
   const wanted = (isExtMode(chosen) && !exts.includes(chosen)) || (chosen === 'agent' && !agent) || (chosen === 'terminal' && !terminal) || (chosen === 'review' && !review) ? 'info' : chosen
-  const mode = wanted === 'info' && info === null ? 'records' : wanted
+  const bare = wanted === 'info' && info === null ? 'records' : wanted
+  const mode = bare === 'records' && records === null ? 'agent' : bare
   const [termOpened, setTermOpened] = useState(false)
   useEffect(() => { if (mode === 'terminal') setTermOpened(true) }, [mode])
   // 터미널은 레일에 두지 않는다(11/23: 터미널은 에이전트 대화 창 안). 코드 블록 「터미널에서 실행」(openRight)만 이 칸을 연다
-  const modes: RightMode[] = [...(info === null ? [] : ['info' as const]), 'records', ...(review ? ['review' as const] : []), ...(agent ? ['agent' as const] : []), ...exts]
+  const modes: RightMode[] = [...(info === null ? [] : ['info' as const]), ...(records === null ? [] : ['records' as const]), ...(review ? ['review' as const] : []), ...(agent ? ['agent' as const] : []), ...exts]
   useRightSlotsOwner(ownSlots ? modes : null)
   const tools = useInfoTools()
   const history = useNoteHistory()

@@ -1,7 +1,8 @@
 // 질문 카드 (12/13 사용자 「(가) 방법」, 피드백 12/10 09:52 「AskUserQuestion이 도구 코드 그대로 보임」): 에이전트가 AskUserQuestion으로 물으면
 // 허락 카드의 코드 상자 대신 질문 · 선택지 단추를 보인다. 고른 답은 도구의 답으로 에이전트에게 간다 (서버 agentQuestions.ts). 사용자만 답한다
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { Chat } from './api'
+import { useCmdEnter } from './cmdEnter'
 import { askScope, useAnswer, AskFrame, type Ask } from './AgentAskFrame'
 import { CardLabel, CardPager } from './parts/Card'
 import { AskBox, AskHead } from './AgentAskParts'
@@ -9,7 +10,7 @@ import { Tag } from './parts/Tag'
 import { Button, IconButton } from './parts/Button'
 import { Icon } from './icons'
 import { afterQuestion, skipGate } from './questionSteps'
-import { ListArea } from './parts/ListArea'
+import { ComposeBox } from './parts/Conversation'
 import { forgetKept, useKept } from './keptEdit'
 import { t } from './i18n'
 
@@ -68,6 +69,18 @@ export function QuestionCard({ chat, it, onError, dock, pager }: { chat: Chat; i
     setPicked((p) => ({ ...p, [here]: [] }))
     finish(skips)
   }
+  // 키보드: 번호 키는 그 번호의 선택지, ⌘↵는 보내기 (허락 카드의 Choices와 같게). 입력 중이 아니면 카드에 초점을 두어 바로 받는다
+  const keys = useRef<HTMLDivElement>(null)
+  useEffect(() => { const a = document.activeElement; if (!done && (!a || a === document.body)) keys.current?.focus({ preventScroll: true }) }, [done, at])
+  const sendKey = useCmdEnter(() => { if (!busy) send() })
+  const onKey = (e: KeyboardEvent) => {
+    const q = shown[0]
+    if (sendKey.onKeyDown(e) || !q || busy || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.nativeEvent.isComposing || e.target instanceof HTMLTextAreaElement) return
+    const n = Number(e.key)
+    if (n < 1 || n > q.options.length + 1 || !Number.isInteger(n)) return
+    e.preventDefault()
+    pick(q, q.options[n - 1]?.label ?? OWN)
+  }
   const close = <IconButton sm data-ui="질문 닫기" data-tip={t('답하지 않고 닫기', 'Close without answering')} aria-label={t('답하지 않고 닫기', 'Close without answering')} disabled={busy} onClick={() => void answer('deny')}>{Icon.x}</IconButton>
   return (
     <AskFrame dock={dock} kind="permit" done={done} ui="질문 카드" className="ac-ask ac-question"
@@ -77,7 +90,7 @@ export function QuestionCard({ chat, it, onError, dock, pager }: { chat: Chat; i
       </> : <AskHead kind="question" q={shown[0]?.question ?? t('질문', 'Question')} pager={<>{pager}{close}</>} />}>
       {done
         ? it.picked && <ul className="ac-q-picked" data-ui="고른 답">{qs.map((q) => <li key={q.question}><span className="muted">{q.header ?? q.question}</span> {it.picked?.[q.question] ?? <span className="muted">{t('건너뜀', 'Skipped')}</span>}</li>)}</ul>
-        : <>{shown.map((q) => (
+        : <div ref={keys} className="ac-q-keys" tabIndex={-1} onKeyDown={onKey} onCompositionEnd={sendKey.onCompositionEnd}>{shown.map((q) => (
           <div key={q.question} className="ac-q" data-ui="질문">
             {/* 묻는 말은 머리줄에. 여기는 그 질문의 머리표 · 여럿 고르기 · 넘기기만 */}
             {(q.header || q.multi || paged) && <div className="ac-q-head">{q.header && <Tag>{q.header}</Tag>}{q.multi && <span className="muted ac-q-multi">{t('여럿 고르기', 'Pick any')}</span>}
@@ -96,19 +109,17 @@ export function QuestionCard({ chat, it, onError, dock, pager }: { chat: Chat; i
                 <b className="mono">{q.options.length + 1}</b>{t('직접 쓰기', 'Write my own')}
               </button>
               {(picked[q.question] ?? []).includes(OWN) && (
-                <ListArea rows={2} autoFocus value={own[q.question] ?? ''} placeholder={t('답을 적어 주세요', 'Write your answer')} aria-label={t('직접 쓴 답', 'Your answer')} onText={(v) => setOwn((p) => ({ ...p, [q.question]: v }))} />
+                <ComposeBox focus value={own[q.question] ?? ''} placeholder={t('답을 적어 주세요', 'Write your answer')} onChange={(v) => setOwn((p) => ({ ...p, [q.question]: v }))} />
               )}
             </div></AskBox>
           </div>
-        ))}</>}
-      {it.note && <div className="muted ac-hint">{t('한 말', 'Said')}: {it.note}</div>}
-      {!done && (
+        ))}
         <div className="ac-card-row ac-answers">
           <span className="sp" />
           <Button data-ui="질문 건너뛰기" disabled={busy} onClick={skip}>{t('건너뛰기', 'Skip')}</Button>
-          {(!quick || (picked[here] ?? []).includes(OWN)) && <Button primary data-ui="질문 답 보내기" disabled={busy || !valueOf(here)} onClick={send}>{t('보내기', 'Send')}</Button>}
-        </div>
-      )}
+          {(!quick || (picked[here] ?? []).includes(OWN)) && <Button primary data-ui="질문 답 보내기" data-tip="⌘↵" disabled={busy || !valueOf(here)} onClick={send}>{t('보내기', 'Send')}</Button>}
+        </div></div>}
+      {it.note && <div className="muted ac-hint">{t('한 말', 'Said')}: {it.note}</div>}
     </AskFrame>
   )
 }

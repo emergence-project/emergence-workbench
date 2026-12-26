@@ -1,4 +1,4 @@
-// 프로젝트 첫 화면의 줄 목록 위젯 (결과 판정 · 확인 항목 · 할 일 · 기록 · 수정 검토 · 작업물, 흐름은 흐름 플러그인 plugins/flow). 격자와 배치는 parts/WidgetGrid.tsx, 화면은 OverviewPage.tsx
+// 프로젝트 첫 화면의 줄 목록 위젯 (결과 판정 · 확인할 것 · 할 일 · 기록 · 수정 검토 · 작업물, 흐름은 흐름 플러그인 plugins/flow). 격자와 배치는 parts/WidgetGrid.tsx, 화면은 OverviewPage.tsx
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from './i18n'
 import { go } from './router'
@@ -16,9 +16,16 @@ import { useTasks } from './WorkTasks'
 import { StatusDot } from './parts/StatusDot'
 import { monthDay } from './format'
 import { SecHead } from './parts/PageHead'
+import { editNotes, editNoteSub } from './turnCounts'
 
-/** 줄 목록 위젯의 한 묶음. rows는 줄을 그리는 함수: "전체"에서는 묶음 이름을 줄 오른쪽 태그로 넘긴다. onMore는 그 묶음의 화면(확인 항목의 「모두 보기」가 묶음 하나일 때 간다) */
+/** 줄 목록 위젯의 한 묶음. rows는 줄을 그리는 함수: "전체"에서는 묶음 이름을 줄 오른쪽 태그로 넘긴다. onMore는 그 묶음의 화면(확인할 것의 「모두 보기」가 묶음 하나일 때 간다) */
 export interface NowGroupSpec { key: string; title: string; short?: string; count: number; turn?: string; ui: string; onMore?(): void; rows: ((tag?: string) => ReactNode)[]; empty?: string }
+
+/** 줄마다의 아래 끝(bottoms, 위에서부터)으로 상자 아래 끝(end) 안에 드는 줄 수를 센다. 적어도 한 줄은 보인다 */
+export function rowsThatFit(bottoms: number[], end: number): number {
+  const over = bottoms.findIndex((b) => b > end)
+  return Math.max(1, over < 0 ? bottoms.length : over)
+}
 
 /**
  * 줄 목록 패널 (첫 화면의 한 위젯에서 시작, 12/5 위젯마다 씀): 위에 태그(전체 · 묶음마다 이름과 수)를 두고 고른 것의 목록만 보인다. 전체는 사용자 차례부터
@@ -30,7 +37,7 @@ export function NowPanel({ title, tip, ui, id, groups, fitKey, onAll, allUi, tit
   /** 「모두 보기 ›」 · 제목 단추의 부위 이름 */
   allUi: string; titleUi?: string
   error?: string | null
-  /** 묶음 고르기 줄 (확인 항목은 묶음이 둘 이상일 때만, 12/6) */
+  /** 묶음 고르기 줄 (확인할 것은 묶음이 둘 이상일 때만, 12/6) */
   filters?: boolean
   /** 제목 옆 옅은 수. onMore가 있으면 내 차례 수라 주황 알약 */
   count?: number
@@ -60,11 +67,13 @@ export function NowPanel({ title, tip, ui, id, groups, fitKey, onAll, allUi, tit
       return
     }
     if (n <= 1) return
-    // 목록이 목록 상자(칸 안 남은 높이로 줄어든다) 아래 끝을 넘으면 한 줄 덜
-    const wrap = el.querySelector('.now-list-wrap')
-    const list = wrap?.querySelector('.now-list')?.getBoundingClientRect()
-    const over = wrap && list ? list.bottom > wrap.getBoundingClientRect().bottom + 1 : el.scrollHeight > el.clientHeight + 1
-    if (over) setFit({ key, n: n - 1 })
+    // 목록이 목록 상자(칸 안 남은 높이로 줄어든다) 아래 끝을 넘으면 들어가는 줄만. 한 번에 센다: 한 줄씩 줄이며 다시 그리면
+    // 50줄 넘게 넘칠 때 React가 끝없는 되풀이로 보고 화면을 멈춘다 (12/26)
+    const wrap = el.querySelector('.now-list-wrap'), list = wrap?.querySelector('.now-list')
+    if (!wrap || !list) return
+    const end = wrap.getBoundingClientRect().bottom + 1
+    if (list.getBoundingClientRect().bottom <= end) return
+    setFit({ key, n: Math.min(n - 1, rowsThatFit([...list.children].map((row) => row.getBoundingClientRect().bottom), end)) })
   }, [n, key, open])
   useEffect(() => {
     const el = ref.current
@@ -184,14 +193,11 @@ export function RecordsWidget({ rid }: { rid: string }) {
 export function ReviewsWidget({ rid }: { rid: string }) {
   const list = useAgentEdits(rid).data
   const open = (key?: string) => go({ page: 'edits', rid, ...(key && { key }) })
-  const items = list ? [
-    ...list.attempts.map((a) => ({ key: `a-${a.key}`, title: a.title, sub: t('수정 요청', 'Edit request'), go: () => open() })),
-    ...list.reviews.map((r) => ({ key: `r-${r.key}`, title: r.title, sub: t(`변경사항 ${r.changes}`, `${r.changes} changed`), go: () => open(r.key) })),
-  ] : []
+  const items = editNotes(list)
   const group: NowGroupSpec = {
     key: 'edits', title: t('수정 검토', 'Edit review'), count: items.length, ui: '검토할 고침',
-    empty: list ? t('검토할 고침이 없습니다.', 'Nothing to review.') : t('읽는 중…', 'Loading…'),
-    rows: items.map((e) => () => <NowRow key={e.key} ui="검토할 고침 줄" item={e.title} title={e.title} sub={e.sub} full={`${e.title}\n${e.sub}`} onOpen={e.go} />),
+    empty: list ? t('검토할 수정이 없습니다.', 'Nothing to review.') : t('읽는 중…', 'Loading…'),
+    rows: items.map((e) => () => <NowRow key={e.key} ui="검토할 고침 줄" item={e.title} title={e.title} sub={editNoteSub(e)} full={`${e.title}\n${editNoteSub(e)}`} onOpen={() => open(e.changes ? e.key : undefined)} />),
   }
   return <NowPanel title={t('수정 검토', 'Edit review')} ui="수정 검토 패널" allUi="수정 검토 모두 보기" groups={[group]} fitKey={keyOf([group])} onAll={() => open()} filters={false} count={items.length} />
 }

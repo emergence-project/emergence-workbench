@@ -4,6 +4,7 @@ import { api, type ProjectInfo, type RepoTree, type ResearchApi } from './api'
 import { FileTree, meaningOf } from './FileTree'
 import { flash } from './flash'
 import { openAppLabel, t } from './i18n'
+import { fileSize } from './fileSize'
 import { takeRepoWant, useRepoPage, useRepoWant, useSideShown } from './noteScreen'
 import { RepoBrief, RepoDetails, useRepoState } from './ProjectInfoPage'
 import { useProjectInfo } from './projectQueries'
@@ -23,13 +24,12 @@ import { PaneHead } from './parts/PageHead'
  * 읽기만 한다(고치기 · 옮기기 · 지우기 없음). "탭으로 열기"는 작업 화면의 읽기 전용 파일 탭으로 연다.
  */
 
-const kb = (size: number) => (size < 1024 ? `${size} B` : size < 1024 * 1024 ? `${(size / 1024).toFixed(1)} KB` : `${(size / 1024 / 1024).toFixed(1)} MB`)
-
 /** 처음 고를 파일: README, 없으면 research.yaml */
 const firstPick = (files: RepoTree['files']) =>
   files.find((f) => /^readme\.md$/i.test(f.path))?.path ?? files.find((f) => f.path === 'workbench/research.yaml')?.path ?? null
 
 const TABS_KEY = (rid: string) => `rw-repo-tabs-${rid}`
+const PICKED_KEY = (rid: string) => `rw-repo-tab-${rid}`
 
 export function FilesPage({ rid, rapi, root, version }: { rid: string; rapi: ResearchApi; root: string; version: number }) {
   const tree = useQuery({ queryKey: qk.repoTree(rid), queryFn: () => api.research(rid).repoTree(), refetchOnMount: 'always' })
@@ -37,9 +37,9 @@ export function FilesPage({ rid, rapi, root, version }: { rid: string; rapi: Res
   const repo = useRepoState(rapi, version)
   const [more, setMore] = useState(false)
   const side = useSideShown()
-  // 연 파일 탭 (VS Code처럼). 프로젝트마다 기억한다
+  // 연 파일 탭과 보던 탭 (VS Code처럼). 프로젝트마다 기억한다
   const [tabs, setTabs] = useState<string[]>(() => store.get<string[]>(TABS_KEY(rid), [], strings))
-  const [picked, setPicked] = useState<string | null>(() => tabs[0] ?? null)
+  const [picked, setPicked] = useState<string | null>(() => store.get<string | null>(PICKED_KEY(rid), null, (v) => (typeof v === 'string' ? v : undefined)))
 
   const data = tree.data
   // 저장소에 없는 파일의 탭은 지우고, 처음이면 README(없으면 research.yaml)를 연다
@@ -54,6 +54,7 @@ export function FilesPage({ rid, rapi, root, version }: { rid: string; rapi: Res
   }, [data])
   useEffect(() => store.set(TABS_KEY(rid), tabs), [rid, tabs])
   const current = picked && tabs.includes(picked) ? picked : tabs[0] ?? null
+  useEffect(() => { if (current) store.set(PICKED_KEY(rid), current) }, [rid, current])
   useRepoPage(rid, current)
   const openFile = (path: string) => { setTabs((prev) => (prev.includes(path) ? prev : [...prev, path])); setPicked(path) }
   // 왼쪽 파일 나무에서 누른 파일
@@ -111,7 +112,7 @@ function PreviewFile({ rid, path, size, sources }: { rid: string; path: string; 
   return (
     <section className="fv-preview file-tab" data-ui="파일 미리 보기">
       <div className="fv-head" data-ui="미리 보기 머리줄">
-        <span className="crumb fv-path" title={path}><b>{path}</b>{size !== undefined && <span className="muted"> · {kb(size)}</span>}</span>
+        <span className="crumb fv-path" title={path}><b>{path}</b>{size !== undefined && <span className="muted"> · {fileSize(size)}</span>}</span>
         <span className="sp" />
         {target && <Button sm onClick={() => go(target.to!)}>{t(`${target.label}에서 보기`, `View in ${target.label}`)}</Button>}
         <Button sm onClick={() => go({ page: 'file', rid, path })}>{t('탭으로 열기', 'Open in a tab')}</Button>

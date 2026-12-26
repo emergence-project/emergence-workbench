@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { changedFlags, onlySpacing, rangesOf, wordsOf, worthPainting } from './diffPaint'
+import { changedFlags } from '@rw/core'
+import { onlySpacing, rangesOf, wordsOf, worthPainting } from './diffPaint'
 
 const flagsOf = (a: string, b: string) => changedFlags(wordsOf(a).map((w) => w.key), wordsOf(b).map((w) => w.key))!
 

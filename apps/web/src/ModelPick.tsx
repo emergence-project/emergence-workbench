@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import type { AgentKind, ChatEffort } from './api'
+import type { AgentKind, ChatEffort, ModelChoice } from './api'
 import type { Settings } from './ChatComposer'
 import { AGENT_KINDS, AgentChip, agentName, agentSwitch, effortsOf, familyName, familyOf, fitEffort, modelFamilies, pickFamily, readyAgent, useAgentKinds, useComposerAccount, useModels, type ModelFamily } from './AgentPick'
 import { latestModels } from './modelLines'
@@ -61,7 +61,27 @@ export function ModelPick({ settings, rid, fixed, onSettings }: { settings: Sett
   )
 }
 
-export function ModelMenu({ settings, account, fixed, onSettings, close }: { settings: Settings; account: Account; fixed?: boolean; onSettings: Pick; close(): void }) {
+/** 방 참가자 한 명의 모델 · 노력 알약 (12/26, CentralRoom.tsx 「참가와 권한」): 에이전트는 그 줄이 정하므로 로고 · 계정 없이 모델 · 노력만 보이고 고른다 */
+export function MemberModelPick({ settings, onSettings }: { settings: Settings; onSettings: Pick }) {
+  const { models, fam, now } = useEfforts(settings)
+  const model = familyName(settings.model, models)
+  // 목록을 아직 모르는 모델이면 노력을 지어내지 않는다 (이름에 깊이가 붙어 보인다)
+  const what = now && fam.family ? `${model} · ${now}` : model
+  return (
+    <PopButton pill down ui="방 사람 모델" tip={t(`모델 · 노력: ${what}`, `Model · effort: ${what}`)} label={<><span className="ac-pop-text">{what}</span><span aria-hidden>▾</span></>}>
+      {(close) => <ModelMenu settings={settings} account={undefined} noAgent onSettings={onSettings} close={close} />}
+    </PopButton>
+  )
+}
+
+/** 모델 id와 노력을 한 줄로: 「GPT-6.3 Astra · 노력 높음」. 노력은 따로 온 것이 먼저, 없으면 id 뒤의 깊이 */
+export function modelLine(value: string, effort: string | undefined, models: ModelChoice[]): string {
+  const depth = effort ?? (value === 'default' ? '' : familyOf(value, models).suffix)
+  return familyName(value, models) + (depth ? ` · ${effortLabel(depth)}` : '')
+}
+
+/** noAgent = 에이전트 단 없이 (에이전트가 이미 정해진 방 참가자) */
+export function ModelMenu({ settings, account, fixed, noAgent, onSettings, close }: { settings: Settings; account: Account; fixed?: boolean; noAgent?: boolean; onSettings: Pick; close(): void }) {
   const { models, fam, list } = useEfforts(settings)
   const kinds = useAgentKinds()
   const now = agentOf(settings.agent)
@@ -92,8 +112,8 @@ export function ModelMenu({ settings, account, fixed, onSettings, close }: { set
   const picked = account?.follows ? undefined : account?.accounts.find((x) => x.id === account.id)
   const to = href(fix?.to ?? { page: 'settings', part: 'agents', sub: 'accounts' })
   return <>
-    <div className="mp-cols">
-      <div role="group" aria-label={t('에이전트', 'Agent')}>
+    <div className={`mp-cols${noAgent ? ' two' : ''}`}>
+      {!noAgent && <div role="group" aria-label={t('에이전트', 'Agent')}>
         <div className="ac-pop-h">{t('에이전트', 'Agent')}</div>
         {/* 서버가 알려 준 목록대로: 에이전트가 늘면 이 단만 길어진다 */}
         {(kinds?.map((k) => k.id) ?? AGENT_KINDS).map((a) => {
@@ -101,7 +121,7 @@ export function ModelMenu({ settings, account, fixed, onSettings, close }: { set
           return <Choice key={a} ui="에이전트 고르기" on={now === a} disabled={fixed && now !== a} onClick={() => pickAgent(a)}><AgentChip agent={a} />{w && <span className="ac-key mp-why">{TROUBLE_NAME[w]}</span>}</Choice>
         })}
         {fixed && <div className="muted ac-pop-note">{t('다른 에이전트는 새 대화에서', 'Pick another agent in a new conversation')}</div>}
-      </div>
+      </div>}
       <div role="group" aria-label={t('모델', 'Model')}>
         <div className="ac-pop-h">{t('모델', 'Model')}</div>
         {latest.map(modelRow)}

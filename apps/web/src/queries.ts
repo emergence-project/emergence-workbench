@@ -148,6 +148,7 @@ export const qk = {
   appDocsSearch: (q: string) => ['app-docs', 'search', q] as const,
   appDocsTree: ['app-docs', 'tree'] as const,
   appDocReach: (path: string) => ['app-docs', 'reach', path] as const,
+  appDocPr: (number: number) => ['app-doc-pr', number] as const,
   /** 명세를 맡은 에이전트 (명세 133, 서버 agentTake.ts) */
   specClaims: ['spec-claims'] as const,
   appDocFile: (path: string, from?: string) => ['app-docs', 'file', path, from ?? ''] as const,
@@ -161,6 +162,8 @@ export const qk = {
   researchIssues: ['research-issues'] as const,
   /** 설정 › 기능: 이 컴퓨터의 플러그인 설치 상태 (plugins/index.tsx) */
   plugins: ['plugins'] as const,
+  /** 앱이 쌓은 것의 크기 (설정 › 저장 공간) */
+  storage: ['storage'] as const,
   /** 시작하기의 진행 (Tutorial.tsx · tutorialGuide.tsx) */
   tutorial: ['tutorial'] as const,
   /** 답을 기다리는 에이전트 기록 (알림 종). researchIssues 아래 키라 그 키를 다시 받을 때 함께 받는다 */
@@ -192,6 +195,8 @@ export const qk = {
   texPackages: ['tex', 'packages'] as const,
   /** 설정 › 에이전트 › AI 키 (AgentSettings.tsx) */
   aiKey: ['settings', 'ai-key'] as const,
+  appPassword: ['app-password'] as const,
+  savedLogins: ['app-password', 'saved'] as const,
   codex: ['settings', 'codex'] as const,
   /** GitHub 로그인으로 읽은 저장소 목록 (계정, 홈의 시작 준비, 프로젝트 등록) */
   githubRepos: ['github-repos'] as const,
@@ -214,7 +219,7 @@ export function invalidationKeys(e: WorkbenchEvent): QueryKey[] {
   // 개인 저장소에서 새 처리 기록을 받으면 피드백 화면 · 레일의 수 (11/4: 앱을 다시 시작해야 보였다)
   if (e.type === 'feedback') return [qk.feedback, qk.days]
   if (e.type === 'account') return [qk.account, qk.setup, qk.githubRepos]
-  // 계정 목록의 한도를 뒤에서 채움 (11/30): 설정 › 에이전트 › 에이전트 계정과 기기관리 · 대화 종류별 계정이 다시 받는다
+  // 계정 목록의 한도를 뒤에서 채움 (11/30): 설정 › 에이전트 › 에이전트 계정과 기기관리 · 대화 기본 설정이 다시 받는다
   if (e.type === 'agent-accounts') return [qk.claudeAccounts, qk.codexAccounts, qk.nextAccounts]
   // 앱 업데이트 상태는 AppUpdate.tsx가 따로 다시 확인한다 (App.tsx)
   if (e.type === 'app') return []
