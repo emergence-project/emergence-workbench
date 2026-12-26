@@ -144,7 +144,7 @@ export const GLOBAL_PAGES: {
   { page: 'turns', label: '내 차례', name: t('내 차례', 'Your turn'), aria: t('내 차례', 'Your turn'), tip: t('내 차례 — 모든 프로젝트에서 나를 기다리는 것', 'Your turn: what is waiting for you in every project'), icon: Icon.flag, rail: 'none',
     render: (p) => <PhoneTurns onSaved={p.onSaved} /> },
   // 메모 페이지 (12/26 사용자 결정 「메모 페이지로 하자」): 띠 버튼 없이 홈의 달력 메모에서 연다
-  { page: 'memos', label: '메모', name: t('메모', 'Memos'), aria: t('메모', 'Memos'), tip: t('메모 — 프로젝트에 속하지 않는 메모를 읽고 고치기', 'Memos: read and edit memos that belong to no project'), icon: Icon.memo, rail: 'none',
+  { page: 'memos', label: '메모', name: t('메모', 'Memos'), aria: t('메모', 'Memos'), tip: t('메모 — 프로젝트에 속하지 않는 메모를 읽고 수정', 'Memos: read and edit memos that belong to no project'), icon: Icon.memo, rail: 'none',
     render: (p) => <MemoPage id={p.route.page === 'memos' ? p.route.id : undefined} /> },
   // 폰의 프로젝트 탭 (10/31 2단계 "프로젝트와 노트 읽기"): 띠 버튼 없이 폰 아래 탭에서 연다
   { page: 'projects', label: '프로젝트', name: t('프로젝트', 'Projects'), aria: t('프로젝트', 'Projects'), tip: t('프로젝트 — 주제 · 기록 · 흐름', 'Projects: topics, records and flows'), icon: Icon.research, rail: 'none',
