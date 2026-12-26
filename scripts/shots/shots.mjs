@@ -525,7 +525,8 @@ try {
       // 끝난 대화가 명령을 돌리며 3분째 조용한 것처럼: 그 대화 응답만 바꾼다
       const ago = (sec) => new Date(Date.now() - sec * 1000).toISOString()
       const step = { kind: 'step', at: ago(185), tool: 'Bash', summary: 'python3 code/check_kempe.py --max-degree 5', done: false }
-      const busy = (c) => ({ ...c, state: 'running', live: true, since: ago(264), updated: ago(185), items: [...c.items, step] })
+      const since = ago(264), updated = ago(185) // 다시 읽어도 걸린 시간이 되돌아가지 않게 한 번만 정한다
+      const busy = (c) => ({ ...c, state: 'running', live: true, since, updated, items: [...c.items, step] })
       await page.route(/\/api\/agent-chats\//, async (route) => {
         const url = new URL(route.request().url())
         if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
@@ -956,6 +957,29 @@ try {
         return r.height > 0 && r.top >= list.getBoundingClientRect().bottom - 0.5 && r.bottom <= box.getBoundingClientRect().top + 0.5 ? '' : '「작업 중」 줄이 대화와 입력란 사이에 없음'
       })
       if (why) problems.push(`${name}: ${why}`)
+      // 걸린 시간이 1초마다 는다: 3.5초 동안 보인 글을 모은다 (타이머가 조금 밀려 1초를 건너뛰는 것은 한 번까지)
+      const seen = await page.evaluate(async () => {
+        const out = []
+        for (const end = performance.now() + 3500; performance.now() < end; await new Promise((done) => setTimeout(done, 50))) {
+          const text = document.querySelector('.ac-working-took')?.textContent ?? ''
+          if (out.at(-1) !== text) out.push(text)
+        }
+        return out
+      })
+      const secs = seen.map((x) => { const [m = 0, sec = 0] = (x.match(/\d+/g) ?? []).map(Number); return m * 60 + sec })
+      const steps = secs.slice(1).map((x, i) => x - (secs[i] ?? 0))
+      if (steps.length < 3 || steps.some((d) => d < 1 || d > 2) || steps.filter((d) => d === 2).length > 1) problems.push(`${name}: 걸린 시간이 1초마다 바뀌지 않음 (${seen.join(' → ')})`)
+      // 점은 깜박이고, 움직임 줄이기에서는 멈춘다 (찍기 전에 넣은 애니메이션 끄기 스타일은 재는 동안만 끈다)
+      const pulse = () => page.evaluate(() => { const dot = document.querySelector('.ac-working .g'); return dot ? getComputedStyle(dot).animationName : '점 없음' })
+      const freeze = (on) => page.evaluate((on) => { for (const x of document.querySelectorAll('style')) if (x.textContent?.includes('animation:none!important') && x.sheet) x.sheet.disabled = !on }, on)
+      await freeze(false)
+      const still = await pulse()
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      const moving = await pulse()
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await freeze(true)
+      if (still !== 'none' || moving !== 'ac-working-pulse') problems.push(`${name}: 점의 깜박임이 틀림 (움직임 줄이기 ${still}, 보통 ${moving})`)
+      console.log(`  작업 중 줄: ${seen.join(' → ')} · 점 ${still} / ${moving}`)
     }
     // 편 「지운 노트」는 노트 위젯 안에서 내려 마지막 「복원」까지 닿아야 한다 (12/7: 숨은 노트가 없으면 「더 보기」도 스크롤도 없어 잘렸다)
     if (name === 'project-notes-trash') {
