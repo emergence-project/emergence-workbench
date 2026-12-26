@@ -287,8 +287,7 @@ export function promptOf(text: string, attach?: Attach[], o: { files?: boolean }
   const lineOf = (a: Attach) => a.kind === 'selection' || a.kind === 'terminal' ? `- ${how[a.kind]} from ${a.ref}:\n${quote(a.text)}${a.note ? `\n  the user says about this text: ${a.note.split('\n').join('\n    ')}` : ''}`
     : a.kind === 'element' ? elementLines(a, o.files)
     : a.kind === 'screen' ? `- ${how.screen}: ${a.text ?? a.label} (${a.ref})`
-    : a.kind === 'upload' ? `- ${how.upload}: ${a.ref}`
-    : `- ${how[a.kind]}: ${a.ref}${a.label && a.label !== a.ref ? ` (${a.label})` : ''}${a.kind === 'file' && a.text ? `\n  marked by the user: ${a.text}` : ''}`
+    : `- ${how[a.kind]}: ${a.ref}${a.kind !== 'upload' && a.label && a.label !== a.ref ? ` (${a.label})` : ''}${a.kind === 'file' && a.text ? `\n  marked by the user: ${a.text}` : ''}`
   // 앱이 붙인 지금 보는 문서는 필요할 때만 읽게 따로 알린다 (12/25 피드백). 사용자가 같은 문서를 직접도 붙였으면 직접 붙인 쪽만
   const picked = attach.filter((a) => !a.onScreen)
   const open = attach.filter((a) => a.onScreen && !picked.some((p) => p.kind === a.kind && p.ref === a.ref))
