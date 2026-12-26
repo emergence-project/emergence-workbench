@@ -40,7 +40,8 @@ export function ComposeBox({ value, onChange, placeholder, error, waiting, lead,
   value: string; onChange(v: string): void; placeholder: string; error?: string | null; waiting?: string; lead?: ReactNode; start?: ReactNode; focus?: boolean
   /** 글 칸 위 붙인 것 칩 (그림 + 대화의 찍은 위치, 에이전트 입력란과 같은 자리) */
   chips?: ReactNode
-  send?: { onSend(): void; disabled: boolean; tip?: string; ui?: string }; onCancel?(): void; children?: ReactNode
+  /** icon: 보내지 않고 붙이기만 하는 단추면 ↑ 대신 그 기호 (고른 글의 「첨부」) */
+  send?: { onSend(): void; disabled: boolean; tip?: string; ui?: string; icon?: ReactNode }; onCancel?(): void; children?: ReactNode
   /** 상자와 글 칸의 부위 이름 (data-ui) */
   ui?: string; fieldUi?: string; maxLength?: number; disabled?: boolean
 }) {
@@ -57,7 +58,7 @@ export function ComposeBox({ value, onChange, placeholder, error, waiting, lead,
   // 버튼으로 옮겨 간 뒤의 ⌘↵는 버튼이 받는다. 글 칸의 키는 바깥 카드(접기 · 목록 단축키)로 올리지 않는다
   const end = <>
     {onCancel && <IconButton sm muted className="tip-end" data-ui="입력란 닫기" data-tip={t('취소 (Esc)', 'Cancel (Esc)')} aria-label={t('취소', 'Cancel')} onClick={onCancel}>{Icon.x}</IconButton>}
-    {send && <button type="button" className="ac-send tip-end" data-ui={send.ui} disabled={send.disabled} data-tip={send.tip ?? t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={send.tip?.replace(/ \(.*\)$/, '') ?? t('보내기', 'Send')} onClick={send.onSend}>{Icon.up}</button>}
+    {send && <button type="button" className="ac-send tip-end" data-ui={send.ui} disabled={send.disabled} data-tip={send.tip ?? t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={send.tip?.replace(/ \(.*\)$/, '') ?? t('보내기', 'Send')} onClick={send.onSend}>{send.icon ?? Icon.up}</button>}
   </>
   return (
     <div className="fbp-compose-wrap">

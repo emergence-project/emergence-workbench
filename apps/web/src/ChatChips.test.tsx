@@ -21,6 +21,11 @@ describe('입력란의 첨부 타일 (12/25 시안 attach A)', () => {
     expect(html).not.toContain('ac-tile-ico')
     expect(html).toContain('ac-tile on')
   })
+  it('고른 글에 적은 말이 있으면 고른 글 아래에 함께 보인다 (12/26)', () => {
+    const html = renderToStaticMarkup(<AttachTile kind="selection" label="고른 문장" title="고른 문장" note="왜 그럴까?" open={false} onOpen={() => {}} onRemove={() => {}} />)
+    expect(html).toContain('ac-tile has-note')
+    expect(html).toMatch(/ac-tile-name">고른 문장<\/span><span class="ac-tile-note">왜 그럴까\?</)
+  })
   it('글 타일과 그림 카드는 같은 첨부 칩 이름이고 같은 × 단추를 쓴다', () => {
     const tile = renderToStaticMarkup(<AttachTile kind="note" label="노트" title="a.md" open={false} onOpen={() => {}} onRemove={() => {}} />)
     const card = renderToStaticMarkup(<ImageCard im={{ ...im, name: '그림' }} open={false} onOpen={() => {}} onRemove={() => {}} />)

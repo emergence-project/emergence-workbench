@@ -5,7 +5,9 @@ import { commentsApi, ConflictError, type CommentFile, type PaintColor, type Not
 import { PdfView, type PdfMark, type PdfPaint, type PdfSelection } from './PdfView'
 import { Icon } from './icons'
 import type { LearnFrom } from './api'
-import { RecordContext, openRecordComposer, setRecordSelectionDraft, type RecordDraft, type RecordSelection } from './RecordContext'
+import { PickActions, PickBox, type Picking } from './PickBox'
+import { placeOfPick } from './pickedRange'
+import { RecordContext, openRecordComposer, setRecordSelectionDraft, type RecordSelection } from './RecordContext'
 import { PaintDots, RecordMenu } from './RecordMenus'
 import { useHighlightColor } from './ui'
 import { useRecordSelection } from './recordSelection'
@@ -42,15 +44,11 @@ export function CommentablePdf({ rid, target, url, file, to, highlight, onPick, 
   const reveal = revealed?.page ? { page: revealed.page, y: revealed.rects[0]?.[1] ?? 0, nonce: slot.reveal!.nonce } : null
   // 라이브러리 논문: 글을 고르지 않고 남긴 기록은 쪽이 아니라 논문 전체에 대한 것
   const library = rid === LIBRARY_RID
-  const show = (draft: RecordDraft = {}, question = false) => {
-    openRecordComposer(rid, target, draft, question ? { text: '', kind: '질문' } : undefined)
-  }
-  const open = (page: number, sel: PdfSelection | null, question = false) => show({
-    page: sel?.page ?? (library ? undefined : page),
-    ...(sel && { rects: sel.rects, pageHeight: sel.pageHeight, quote: sel.text, color }),
-  }, question)
-  const paint = usePaint(rid, target, owner, (h) => show({
-    page: h.page, rects: h.rects, pageHeight: h.pageHeight, quote: h.quote, color: h.color,
+  // 고른 글의 칸 (12/26): 메뉴와 막대의 「기록」이 같은 칸을 고른 글 아래에 연다. 고른 글이 없으면 오른쪽 기록 입력란으로 쪽(논문이면 전체)에 남긴다
+  const [picking, setPicking] = useState<Picking | null>(null)
+  const pick = (mode: Picking['mode'], sel: PdfSelection, button: Element) => setPicking({ mode, place: placeOfPick(cornerOf(button)), draft: { page: sel.page, rects: sel.rects, pageHeight: sel.pageHeight, quote: sel.text, color } })
+  const paint = usePaint(rid, target, owner, (h, button) => setPicking({
+    mode: 'record', place: { at: cornerBox(button) }, draft: { page: h.page, rects: h.rects, pageHeight: h.pageHeight, quote: h.quote, color: h.color },
   }))
   // 이 PDF 기록 중 내 차례 수: 오른쪽 레일 기록 버튼의 주황 배지 (11/30 시안 코멘트 안 A, 머리줄의 「전체 · 답 기다림」 단추를 뺌)
   useRecordsTurnOwner(comments.filter(isUserTurnRecord).length)
@@ -64,25 +62,29 @@ export function CommentablePdf({ rid, target, url, file, to, highlight, onPick, 
           onClick={() => { if (sel) { void paint.add(sel, color); clearSel() } }}>
           <span className="ico">{Icon.highlight}</span><span className="pdf-dot" style={{ background: `linear-gradient(var(--paint-${color}), var(--paint-${color})), var(--paper)` }} /> <span className="pdf-tool-label">{t('하이라이트', 'Highlight')}</span>
         </PillButton>
-        <PillButton ui="코멘트 단추" tip={sel ? t('고른 글에 코멘트', 'Comment on the selected text') : library ? t('논문 전체에 코멘트 — 글을 끌어 고르면 그 부분에', 'Comment on the whole paper. Select text to comment on that part') : t(`${page}쪽에 코멘트 — 글을 끌어 고르면 그 부분에`, `Comment on page ${page}. Select text to comment on that part`)}
-          onClick={() => { open(page, sel); clearSel() }}><span className="ico">{Icon.comment}</span> <span className="pdf-tool-label">{t('코멘트', 'Comment')}</span></PillButton>
+        <PillButton ui="코멘트 단추" tip={sel ? t('고른 글에 기록 남기기', 'Leave a record on the selected text') : library ? t('논문 전체에 기록 남기기 — 글을 끌어 고르면 그 부분에', 'Leave a record on the whole paper. Select text to record on that part') : t(`${page}쪽에 기록 남기기 — 글을 끌어 고르면 그 부분에`, `Leave a record on page ${page}. Select text to record on that part`)}
+          onClick={(e) => { if (sel) { pick('record', sel, e.currentTarget); clearSel() } else openRecordComposer(rid, target, library ? {} : { page }) }}><span className="ico">{Icon.comment}</span> <span className="pdf-tool-label">{t('기록', 'Record')}</span></PillButton>
       </>}
       selectionMenu={(sel, clear) => <>
         <PaintDots color={color} disabled={paint.busy} onChange={(c) => { void paint.add(sel, c); clear() }} />
         <span className="record-separator" />
-        <button onClick={() => { open(sel.page, sel); clear() }}><span className="ico">{Icon.comment}</span> {t('코멘트', 'Comment')}</button>
-        <button data-ui="고른 글 질문" title={t('고른 글에 대해 에이전트에게 묻습니다 (메모도 함께 쓸 수 있습니다)', 'Ask the agent about the selected text (you can add a note too)')} onClick={() => { open(sel.page, sel, true); clear() }}>? {t('질문', 'Question')}</button>
+        <PickActions onAttach={(button) => { pick('attach', sel, button); clear() }} onRecord={(button) => { pick('record', sel, button); clear() }} />
       </>} />
     <CommentBox c={ask} />
+    {picking && <PickBox rid={rid} target={target} picking={picking} onClose={() => setPicking(null)} />}
   </>
 }
+
+/** 메뉴(없으면 단추)의 왼쪽 위: 고른 글이 풀렸을 때 칸이 뜰 자리 */
+const cornerOf = (button: Element) => { const r = (button.closest('.record-menu') ?? button).getBoundingClientRect(); return { x: r.left, y: r.top } }
+const cornerBox = (button: Element) => { const { x, y } = cornerOf(button); return { left: x, right: x, top: y, bottom: y } }
 
 // ---------- PDF 하이라이트 (노트 결과 · 논문) ----------
 
 type PdfHighlight = NoteHighlight & { page: number; pageHeight?: number }
 
 /** 본문 파일은 건드리지 않고 대상의 기록 파일에 쪽·사각형·색을 저장한다. */
-function usePaint(rid: string, target: CommentTarget, owner: { current: HTMLElement | null }, onComment: (h: PdfHighlight) => void) {
+function usePaint(rid: string, target: CommentTarget, owner: { current: HTMLElement | null }, onRecord: (h: PdfHighlight, button: Element) => void) {
   const key = keyOf(rid, target.target)
   const slot = useSlot(rid, target.target)
   const file = slot.file
@@ -137,7 +139,7 @@ function usePaint(rid: string, target: CommentTarget, owner: { current: HTMLElem
     const h = highlights.find((x) => x.id === p.id)
     if (!h) {
       const comment = file?.comments.find((entry) => entry.id === p.id)
-      return comment ? <button onClick={() => { close(); patch(key, { active: comment.id }); openRecordsSidebar() }}><span className="ico">{Icon.comment}</span> {t('코멘트 보기', 'View comment')}</button> : null
+      return comment ? <button onClick={() => { close(); patch(key, { active: comment.id }); openRecordsSidebar() }}><span className="ico">{Icon.comment}</span> {t('기록 보기', 'View record')}</button> : null
     }
     return <>
       <PaintDots color={h.color} action="바꾸기" disabled={busy} onChange={(color) => {
@@ -145,7 +147,7 @@ function usePaint(rid: string, target: CommentTarget, owner: { current: HTMLElem
         if (color !== h.color && file) void mutate(() => commentsApi(rid).update(target.target, h.id, { color, baseHash: file.hash }))
       }} />
       <span className="record-separator" />
-      <button onClick={() => { close(); onComment(h) }}><span className="ico">{Icon.comment}</span> {t('코멘트 달기', 'Add comment')}</button>
+      <PickActions onRecord={(button) => { onRecord(h, button); close() }} />
       <button aria-label={t('삭제', 'Delete')} title={t('삭제', 'Delete')} disabled={busy || !file} onClick={() => {
         close()
         active.current = true
@@ -172,6 +174,7 @@ function NoteRecords({ rid, target, source, contentOffset, found, children }: { 
   const color = useHighlightColor()
   const [sel, setSel] = useState<RecordSelection | null>(null)
   const [active, setActive] = useState<{ id: string; x: number; y: number } | null>(null)
+  const [picking, setPicking] = useState<Picking | null>(null)
   const { busy, run } = useRecordActions(rid, { report: 'flash', conflict: t('그사이 기록이 바뀌어 다시 읽었습니다. 한 번 더 눌러 주세요.', 'The records changed in the meantime and were reloaded. Please click once more.') })
   const highlights = [...(slot.file?.highlights ?? []), ...quotedRecordHighlights(slot.file?.comments ?? [])]
   const revealed = slot.reveal && slot.file?.comments.find((record) => record.id === slot.reveal!.id)
@@ -179,16 +182,23 @@ function NoteRecords({ rid, target, source, contentOffset, found, children }: { 
   // 본문 찾기로 연 줄: 기록 열기와 같은 길로 칠한다. 둘 다 있으면 나중에 연 것
   const foundAnchor = useMemo(() => found && textRevealAnchor(source, found.line, found.word), [found, source])
   const reveal = foundAnchor && found && !(recordReveal && recordReveal.nonce > found.nonce) ? { id: TEXT_HIT_ID, ...foundAnchor, nonce: found.nonce } : recordReveal
+  // 본문에 자리가 없는 글(보고서의 결론 문장)은 줄 없이 그 글만
+  const draftOf = (s: RecordSelection) => ({ quote: s.quote, ...(s.line && { line: s.line, prefix: s.prefix, suffix: s.suffix }), color, part: s.part, partText: s.partText })
   useEffect(() => {
-    setRecordSelectionDraft(rid, target.target, sel && { quote: sel.quote, line: sel.line, prefix: sel.prefix, suffix: sel.suffix, color, part: sel.part, partText: sel.partText })
+    setRecordSelectionDraft(rid, target.target, sel && draftOf(sel))
     return () => setRecordSelectionDraft(rid, target.target, null)
-  }, [rid, target.target, sel, color])
+  }, [rid, target.target, sel, color]) // eslint-disable-line react-hooks/exhaustive-deps -- draftOf는 sel과 color만 본다
   const selected = highlights.find((h) => h.id === active?.id)
   useRecordSelection(box, source, contentOffset, (selection) => { setSel(selection); if (selection) setActive(null) })
   const done = () => { setSel(null); window.getSelection()?.removeAllRanges() }
+  const pick = (mode: Picking['mode']) => {
+    if (!sel) return
+    setPicking({ mode, place: placeOfPick(sel), draft: draftOf(sel) })
+    done()
+  }
   const write = (operation: (w: RecordWrites) => Promise<void>) => run(target.target, operation)
   const add = (paint: PaintColor) => {
-    if (!sel) return
+    if (!sel?.line) return
     const { quote, line, prefix, suffix } = sel
     void write(async (w) => {
       await w.add(target.target, { kind: '하이라이트', title: target.title, source: target.source, color: paint, quote, line, prefix, suffix, text: '' })
@@ -225,20 +235,18 @@ function NoteRecords({ rid, target, source, contentOffset, found, children }: { 
       {children}
       {sel && (
         <RecordMenu anchor={sel} owner={box.current} onClose={() => setSel(null)} onDefault={() => add(color)}>
-          <PaintDots color={color} onChange={add} disabled={busy} />
+          <PaintDots color={color} onChange={add} disabled={busy || !sel.line} />
           <span className="record-menu-sep" />
-          {/* 코멘트는 종류(메모 · 할 일 · 질문 · 지시)를 적기 칸에서 고르고 (10/30 17:06 안 A), 질문은 PDF 메뉴처럼 적기 칸을 질문으로 연다 (11/19 01:00). 보내기 전에 적는 것은 같다 */}
-          <button disabled={busy} onClick={() => { openRecordComposer(rid, target, { quote: sel.quote, line: sel.line, prefix: sel.prefix, suffix: sel.suffix, color, part: sel.part, partText: sel.partText }); done() }}><span className="ico">{Icon.comment}</span> {t('코멘트', 'Comment')}</button>
-          <button disabled={busy} data-ui="고른 글 질문" title={t('고른 글에 대해 에이전트에게 묻습니다', 'Ask the agent about the selected text')}
-            onClick={() => { openRecordComposer(rid, target, { quote: sel.quote, line: sel.line, prefix: sel.prefix, suffix: sel.suffix, color, part: sel.part, partText: sel.partText }, { text: '', kind: '질문' }); done() }}>? {t('질문', 'Question')}</button>
+          <PickActions disabled={busy} onAttach={() => pick('attach')} onRecord={() => pick('record')} />
         </RecordMenu>
       )}
       {active && selected && <RecordMenu anchor={active} highlight owner={box.current} onClose={() => setActive(null)}>
         <PaintDots color={selected.color} action="바꾸기" disabled={busy} onChange={(paint) => { if (paint !== selected.color && slot.file) void write(async (w) => { await w.update(target.target, selected.id, { color: paint, baseHash: slot.file!.hash }) }) }} />
         <span className="record-menu-sep" />
-        <button disabled={busy} onClick={() => { openRecordComposer(rid, target, { quote: selected.quote, line: selected.line, prefix: selected.prefix, suffix: selected.suffix, color: selected.color }); setActive(null) }}><span className="ico">{Icon.comment}</span> {t('코멘트 달기', 'Add comment')}</button>
+        <PickActions disabled={busy} onRecord={() => { setPicking({ mode: 'record', place: placeOfPick(active), draft: { quote: selected.quote, line: selected.line, prefix: selected.prefix, suffix: selected.suffix, color: selected.color } }); setActive(null) }} />
         <button disabled={busy} aria-label={t('삭제', 'Delete')} title={t('삭제', 'Delete')} onClick={remove}><span className="ico">{Icon.trash}</span></button>
       </RecordMenu>}
+      {picking && <PickBox rid={rid} target={target} picking={picking} onClose={() => setPicking(null)} />}
     </div></RecordContext.Provider>
   )
 }
