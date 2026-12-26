@@ -240,6 +240,15 @@ export function modelsOf(r: unknown): ModelChoice[] {
   return got.length ? [{ value: 'default', name: t('기본 모델', 'Default model'), desc: '', ...(cur && { resolved: cur }) }, ...got.map((x) => ({ ...x, ...(x.value === cur && { resolved: cur }) }))] : []
 }
 
+/**
+ * session/prompt 응답에 적힌, 그 차례에 실제로 토큰을 쓴 모델 (12/26). Gemini CLI가 _meta.quota.model_usage로 알린다(한도에 걸려 다른 모델로 바뀐 것까지).
+ * 세션의 currentModelId는 설정일 뿐이라 쓰지 않는다. 여럿이면 모두, 적혀 있지 않으면 undefined (화면은 「모델 확인 불가」)
+ */
+export function usedModel(r: unknown): string | undefined {
+  const names = list(rec(rec(rec(r)._meta).quota).model_usage).map((x) => str(rec(x).model)).filter(Boolean)
+  return names.length ? [...new Set(names)].join(', ').slice(0, 200) : undefined
+}
+
 /** 고를 수 있는 모델: 에이전트를 띄워 세션 하나를 열어 보고 닫는다 (지시를 보내지 않으니 토큰을 쓰지 않는다). 30분 기억 */
 function modelLister(spec: AcpSpec, configDir?: string): () => Promise<ModelChoice[]> {
   let got: { at: number; list: Promise<ModelChoice[]> } | undefined
@@ -418,6 +427,8 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
           r = rec(await conn.request('session/prompt', { sessionId, prompt: [{ type: 'text', text: `The app did not run that command: ${why}\nContinue the task without it.` }] }))
         }
         flush()
+        const used = usedModel(r)
+        if (used) input.onModel?.({ model: used })
         const reason = str(r.stopReason)
         const usage = rec(r.usage)
         const tokens = typeof usage.inputTokens === 'number' ? { in: usage.inputTokens, out: typeof usage.outputTokens === 'number' ? usage.outputTokens : 0 } : undefined

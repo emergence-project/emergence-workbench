@@ -15,6 +15,7 @@ import path from 'node:path'
 import { CENTRAL_RID, DEBATE_DEFAULT, ROOM_MAX, RoomState as RoomStateSchema, VerdictEntry as VerdictEntrySchema, type AgentKind, type VerdictEntry, type Chat, type ChatItem, type ChatMessageBody, type CentralState, type DebateSeat, type RoomMember, type RoomPerm, type RoomRules, type RoomState } from '@rw/core/contract/agentChats'
 import { clip, LIVE, type AgentChatsDeps, type Stored } from './agentChats.js'
 import { readOnlyAsk } from './agentReviewers.js'
+import type { OnModel } from './agentRun.js'
 import type { CentralChats } from './agentCentral.js'
 import { openFeedbackCard } from './agentFeedbackCard.js'
 import { FeedbackCardChats } from './agentFeedbackCardChats.js'
@@ -147,6 +148,18 @@ export class RoomChats extends FeedbackCardChats {
     return this.changed({ act: 'perm', agent, perm, prev, by: 'user' })
   }
 
+  /** 참가자의 모델 · 노력 (사용자만, 12/26): 다음에 부를 때부터 쓴다. 방 소식은 남기지 않는다. 방장의 모델은 중앙 대화의 설정 하나만 정본이라 여기 두지 않는다 */
+  setModel(agent: AgentKind, pick: Pick<RoomMember, 'model' | 'effort'>): RoomState {
+    const m = this.member(agent)
+    if (agent === this.saved.host) throw new WorkbenchError(409, t('방장의 모델은 중앙 대화의 모델 설정에서 바꿉니다', "The host's model is set in the central conversation"))
+    Object.assign(m, pick)
+    if (m.model === 'default') delete m.model
+    this.save()
+    const c = this.central()
+    if (c) this.touch(c)
+    return this.roomState()
+  }
+
   /** 내보내기 (사용자: 방장 말고 누구나, 방장: 자기가 초대한 사람만) */
   removeMember(agent: AgentKind, by: 'user' | 'host'): RoomState {
     const m = this.member(agent)
@@ -178,13 +191,14 @@ export class RoomChats extends FeedbackCardChats {
 
   /** 방 사람 하나에게 묻고 답을 방에 남긴다 */
   protected async ask(c: Stored, m: RoomMember, q: string, from: 'user' | 'host', seen: Pick<Stored, 'items'> = c): Promise<Member> {
-    const it: Member = { kind: 'member', at: now(), by: m.agent, ...(from === 'host' && { q: clip(q, 2000), from: 'host' }), ...(m.perm === 'read' && { fold: true }) }
+    const set = { model: m.model ?? 'default', ...(m.effort && { effort: m.effort }) }
+    const it: Member = { kind: 'member', at: now(), by: m.agent, ...(from === 'host' && { q: clip(q, 2000), from: 'host' }), ...(m.perm === 'read' && { fold: true }), set }
     c.items.push(it)
     this.asking.set(m.agent, (this.asking.get(m.agent) ?? 0) + 1)
     this.touch(c)
     const t0 = Date.now()
     try {
-      const answer = (await this.oneShot(m.agent, memberPrompt(seen, m, this.saved.host, q, from, this.maySuggest(m)))).trim()
+      const answer = (await this.oneShot(m.agent, memberPrompt(seen, m, this.saved.host, q, from, this.maySuggest(m)), set, (used) => { it.used = used })).trim()
       // 답하는 사이 사용자가 권한을 낮췄으면 카드를 열지 않는다: 지금 권한으로 다시 본다
       it.text = clip((this.maySuggest(m) ? this.suggest(c, m.agent, answer) : answer) || t('(답이 비었습니다)', '(empty answer)'), 8000)
       const v = verdictOf(it.text)
@@ -214,12 +228,12 @@ export class RoomChats extends FeedbackCardChats {
     return lines.join('\n\n') || (found.length ? t('앱 개선을 카드로 제안했습니다', 'Suggested an app improvement as a card') : '')
   }
 
-  /** 한 번 묻고 답 글을 받는다: Codex는 읽기만 하는 codex exec(검토와 같은 것), Gemini는 그 실행기를 읽기만으로. 예제 · 시험은 곁 질문 실행기 */
-  protected async oneShot(agent: AgentKind, prompt: string, seat?: Omit<DebateSeat, 'agent'>): Promise<string> {
-    const cwd = this.deps.project(CENTRAL_RID).repo, pick = { ...(seat?.model && seat.model !== 'default' && { model: seat.model }), ...(seat?.effort && { effort: seat.effort }) }
+  /** 한 번 묻고 답 글을 받는다: Codex는 읽기만 하는 codex exec(검토와 같은 것), Gemini는 그 실행기를 읽기만으로. 예제 · 시험은 곁 질문 실행기. onModel = 실행 프로그램이 알린 모델 */
+  protected async oneShot(agent: AgentKind, prompt: string, seat?: Omit<DebateSeat, 'agent'>, onModel?: OnModel): Promise<string> {
+    const cwd = this.deps.project(CENTRAL_RID).repo, pick = { ...(seat?.model && seat.model !== 'default' && { model: seat.model }), ...(seat?.effort && { effort: seat.effort }), ...(onModel && { onModel }) }
     if (agent === 'codex' && this.deps.review) return this.deps.review({ prompt, cwd, ...pick })
     const run = this.otherRunner(agent)
-    if (run) return readOnlyAsk(run, prompt, cwd, { ...(seat?.model && { model: seat.model }), ...(seat?.effort && { effort: seat.effort }) })
+    if (run) return readOnlyAsk(run, prompt, cwd, pick)
     const side = this.deps.runner.side
     if (!side) throw new WorkbenchError(404, t(`여기서는 ${nameOf(agent)}에게 물을 수 없습니다`, `${nameOf(agent)} cannot be asked here`))
     // 토론 자리(seat)의 「기본 모델」은 그 에이전트의 기본 모델: 모델을 빼면 곁 질문의 작은 모델(haiku)로 돌아 정리가 haiku로 됐다 (11/28)

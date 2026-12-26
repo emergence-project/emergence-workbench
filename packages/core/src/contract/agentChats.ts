@@ -304,7 +304,8 @@ export const CentralKid = z.object({
 export const ROOM_PERMS = ['read', 'talk', 'edit'] as const
 /** 사용자 말고 방에 둘 수 있는 수 (§7-3). 서버가 초대를 막고, 화면이 초대 버튼과 「나 빼고 n명까지」 글에 쓴다 */
 export const ROOM_MAX = 4
-export const RoomMember = z.object({ agent: AgentId, perm: z.enum(ROOM_PERMS), by: z.enum(['user', 'host']), reason: z.string().optional(), at: z.string() }).strict()
+/** model · effort = 방에서 부를 때 쓰는 모델 · 노력 (없으면 그 에이전트의 기본, 12/26). 방장의 값은 여기가 아니라 중앙 대화의 설정이다 */
+export const RoomMember = z.object({ agent: AgentId, perm: z.enum(ROOM_PERMS), by: z.enum(['user', 'host']), reason: z.string().optional(), at: z.string(), model: ChatModel.optional(), effort: z.enum(CHAT_EFFORTS).optional() }).strict()
 /** 방 규칙: hostInvite = 방장이 초대해도 됨(read · talk까지), defaultPerm = 새로 들어올 때 권한, callMax = 방장이 한 번에 부르는 수.
  *  @모두는 늘 서로의 답을 가린 채 동시에 답한다(독립). 서로 비판하는 일은 토론 대화가 맡는다 (11/20 「토론 + 정해진 4단계」가 「독립 | 토론」 고르기를 바꿈) */
 export const RoomRules = z.object({ hostInvite: z.boolean(), defaultPerm: z.enum(['read', 'talk']), callMax: z.number().int().min(1).max(3) }).strict()
@@ -332,7 +333,9 @@ export const DebateOpened = z.object({ id: z.string() }).strict()
 export const DebateSettingsBody = z.object({ rounds: z.number().int().min(0).max(2).optional(), skip: z.boolean().optional(), seats: z.array(DebateSeat).min(2).max(4).optional(), judge: DebateSeat.optional() }).strict()
 export const RoomInviteBody = z.object({ agent: AgentId, perm: z.enum(ROOM_PERMS).optional(), reason: z.string().trim().max(200).optional() }).strict()
 export const RoomPermBody = z.object({ agent: AgentId, perm: z.enum(ROOM_PERMS) }).strict()
-export const RoomAgentBody = z.object({ agent: AgentId }).strict()
+/** POST /agent-room/model: 참가자의 모델 · 노력 (보낸 칸만 바꾼다. model default = 그 에이전트의 기본) */
+export const RoomModelBody = z.object({ agent: AgentId, model: ChatModel.optional(), effort: z.enum(CHAT_EFFORTS).optional() }).strict()
+export const RoomAgentBody =z.object({ agent: AgentId }).strict()
 export const RoomRulesBody = RoomRules.partial().strict()
 /** POST /agent-room/host/ask: 방장이 방 사람 하나에게 묻는다 (room_ask) */
 export const RoomAskBody = z.object({ agent: AgentId, question: z.string().trim().min(1).max(8000) }).strict()
