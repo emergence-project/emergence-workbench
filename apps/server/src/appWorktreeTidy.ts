@@ -1,7 +1,7 @@
 /**
  * 끝난 앱 고치기 대화의 작업 폴더 치우기 (2026-11-25 사용자 결정 "작업 폴더 치우기"): 작업 폴더는 대화를 지울 때만 치워서,
  * PR을 합치거나 대화를 보관한 뒤에도 폴더(대부분 node_modules)와 브랜치가 쌓였다.
- * - 치워도 되는지는 대화의 표시(합쳐짐 · 보관)가 아니라 작업 폴더의 git에서 본다: 올리지 않은 고침이 없고(clean),
+ * - 치워도 되는지는 대화의 표시(합쳐짐 · 보관)가 아니라 작업 폴더의 git에서 본다: 올리지 않은 고침도, 다시 만들 수 없는 무시된 파일도 없고(clean),
  *   커밋이 모두 main이나 끝난 PR에 있다(pushed). 같은 브랜치로 PR을 다시 연 대화는 "합쳐짐"이어도 남는다.
  * - 시안(mockups/, git에 없다)은 치우기 전에 앱 설정 폴더로 옮겨 대화 화면이 계속 보여 주고, 작업 폴더를 다시 만들면 되돌려 놓는다.
  */
@@ -29,9 +29,27 @@ export const keepMockups = (dir: string): void => moveInto(path.join(dir, 'mocku
 /** 작업 폴더를 다시 만든 뒤: 남겨 둔 시안을 mockups/로 되돌린다 (에이전트가 앞 시안을 이어 고치게) */
 export const restoreMockups = (dir: string): void => moveInto(keptMockups(dir), path.join(dir, 'mockups'))
 
-/** 올리지 않은 고침이 없는가: 고친 파일 · 새 파일 (무시하는 파일과, 따로 남기는 mockups/는 빼고) */
-export async function clean(dir: string): Promise<boolean> {
-  return (await git(dir, ['status', '--porcelain', '--', '.', ':(exclude)mockups'], { env: { GIT_OPTIONAL_LOCKS: '0' } })) === ''
+/** 무시된 것 가운데 어느 저장소에서든 다시 만들 수 있다고 알려진 이름 (마지막 마디로 본다): 의존성과 빌드 산출물뿐인 좁은 목록 (centralTidy.ts도 쓴다) */
+export const REGENERABLE = /^(node_modules|dist|dist-next|dist-old|\.build|\.vite|\.turbo|\.DS_Store|[^/]+\.tsbuildinfo)$/
+/** 대화의 작업 폴더에서만 더 보는 이름: 도구가 저절로 만드는 캐시 */
+const CACHES = /^(\.next|\.eslintcache|\.pytest_cache|__pycache__)$/
+
+/** 이 앱의 스크립트가 다시 만드는 자리 (저장소의 .gitignore에 있다): 예제 앱 · 화면 그림 · 내려받는 앱의 묶음 */
+export const REMADE_HERE = ['.sandbox', '.sandbox-en', '.sandbox-shots', '.sandbox-shots-en', '.sandbox-browser', 'shots', 'desktop/standalone', 'desktop/.git-build']
+
+/**
+ * 폴더를 지워도 잃는 파일이 없는가: 고친 파일 · 새 파일이 없고, 무시하는 파일은 다시 만들 수 있는 것뿐이다 (따로 남기는 mockups/는 빼고).
+ * 무시하는 로그 · 계산 결과도 폴더와 함께 사라지므로 모르는 이름이 하나라도 있으면 아니다. remade: 그 앱의 스크립트가 다시 만드는 자리 (폴더 맨 위 기준)
+ */
+export async function clean(dir: string, remade: readonly string[] = []): Promise<boolean> {
+  // 새 파일을 숨기는 사용자 설정(status.showUntrackedFiles=no)에 기대지 않게 옵션을 적는다
+  const out = await git(dir, ['status', '--porcelain', '-z', '--untracked-files=normal', '--ignored=matching', '--', '.', ':(exclude)mockups'], { env: { GIT_OPTIONAL_LOCKS: '0' } })
+  return out.split('\0').filter(Boolean).every((l) => {
+    if (!l.startsWith('!! ')) return false
+    const p = l.slice(3).replace(/\/+$/, ''), name = path.basename(p)
+    // 무시하는 mockups/는 위의 빼기 무늬를 지나쳐 나온다
+    return p === 'mockups' || p.startsWith('mockups/') || REGENERABLE.test(name) || CACHES.test(name) || remade.includes(p)
+  })
 }
 
 /** gh pr list --state all --json number,state,headRefOid */

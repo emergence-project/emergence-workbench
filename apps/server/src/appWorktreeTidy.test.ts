@@ -10,6 +10,7 @@ import { buildApp } from './app.js'
 import { appWorktrees, sampleAppWork, type AppWork } from './appWorktree.js'
 import { keptMockups } from './appWorktreeTidy.js'
 import { copyMockups } from './feedbackMockups.js'
+import { withRepoLock } from './repoLock.js'
 
 const g = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).toString().trim()
 
@@ -93,6 +94,53 @@ describe('작업 폴더 치우기 (실제 git)', () => {
     expect(g(a.dir, 'status', '--porcelain')).toContain('mockups/')
     expect(await w.tidy!(a.dir, a.branch)).toBe(true)
     expect(fs.readFileSync(path.join(keptMockups(a.dir), 'b.html'), 'utf8')).toBe('<p>b</p>')
+  })
+
+  it('git이 무시하는 파일이 있으면 두고, 다시 만들 수 있는 것(의존성 · 빌드 · 예제 앱 · 화면 그림)만 있으면 치운다', async () => {
+    const a = await open()
+    const ignore = path.join(a.dir, '.git', 'info', 'exclude')
+    fs.mkdirSync(path.dirname(ignore), { recursive: true })
+    fs.writeFileSync(ignore, '*.log\ndist/\n.sandbox/\n/shots/\n.env.local\n')
+    const put = (f: string) => { fs.mkdirSync(path.dirname(path.join(a.dir, f)), { recursive: true }); fs.writeFileSync(path.join(a.dir, f), 'x\n') }
+    for (const f of ['node_modules/p/index.js', 'apps/web/dist/a.js', '.sandbox/repo/note.md', 'shots/home.png', 'mockups/m.png']) put(f)
+    for (const f of ['run.log', 'logs/계산 결과.log', '.env.local', 'apps/web/shots.log']) {
+      put(f)
+      expect(await w.tidy!(a.dir, a.branch), f).toBe(false)
+      expect(fs.readFileSync(path.join(a.dir, f), 'utf8')).toBe('x\n')
+      fs.rmSync(path.join(a.dir, f))
+    }
+    // 새 파일을 숨기는 git 설정이 있어도 새 파일을 본다
+    g(a.dir, 'config', 'status.showUntrackedFiles', 'no')
+    put('new.md')
+    expect(await w.tidy!(a.dir, a.branch)).toBe(false)
+    fs.rmSync(path.join(a.dir, 'new.md'))
+    expect(await w.tidy!(a.dir, a.branch)).toBe(true)
+    expect(fs.existsSync(a.dir)).toBe(false)
+    expect(fs.existsSync(path.join(keptMockups(a.dir), 'm.png'))).toBe(true)
+  })
+
+  it('다른 앱의 작업 폴더에서는 이 앱의 예제 · 그림 폴더 이름을 다시 만들 수 있는 것으로 보지 않는다', async () => {
+    const other = appWorktrees(root, path.join(tmp, 'other-config', 'agent-worktrees'), undefined, { name: 'Other', checks: [], about: false }, async () => '[]')
+    const a = await other.prepare('2026-11-25-other001')
+    fs.mkdirSync(path.join(a.dir, '.git', 'info'), { recursive: true })
+    fs.writeFileSync(path.join(a.dir, '.git', 'info', 'exclude'), '/shots/\n')
+    fs.mkdirSync(path.join(a.dir, 'shots'))
+    fs.writeFileSync(path.join(a.dir, 'shots', 'data.csv'), '1\n')
+    expect(await other.tidy!(a.dir, a.branch)).toBe(false)
+    expect(fs.existsSync(path.join(a.dir, 'shots', 'data.csv'))).toBe(true)
+  })
+
+  it('마지막 확인과 지우기 사이에 앱 저장소의 다른 일이 끼어들지 않는다', async () => {
+    const a = await open()
+    // 확인을 마친 때에 다른 일이 저장소 줄에 선다. 그 일이 도는 동안 작업 폴더에 글이 생긴다
+    let wrote = false, turn: Promise<void> | undefined
+    const still = () => {
+      turn = withRepoLock(root, async () => { if (fs.existsSync(a.dir)) { fs.writeFileSync(path.join(a.dir, 'late.md'), '늦게 쓴 글\n'); wrote = true } })
+      return true
+    }
+    expect(await w.tidy!(a.dir, a.branch, still)).toBe(true)
+    await turn
+    expect(wrote).toBe(false)
   })
 
   it('커밋이 있으면 끝난 PR에 다 들어 있을 때만 치운다: PR이 없거나 열려 있거나 그 뒤에 더 커밋했으면 둔다', async () => {
