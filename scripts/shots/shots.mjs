@@ -961,8 +961,8 @@ try {
     if (name.includes('knowledge-map')) await page.waitForTimeout(1200)
     // 답한 피드백 카드의 접힌 줄은 대화 끝에 있다: 둘 다 보이게 끝까지 내린다
     if (name === 'agent-feedback-card-done') await page.locator('[data-ui="피드백 카드"]').last().scrollIntoViewIfNeeded().catch(() => {})
-    // 다른 기기에 로그인 (명세 140): 앱 비밀번호를 넣어야 그 기기에 건다
-    if (name === 'settings-device-account-login') await page.locator('[data-ui="앱 비밀번호 칸"] input').fill('sample-only', { timeout: 10_000 }).then(() => page.keyboard.press('Enter')).catch(() => problems.push(`${name}: 앱 비밀번호를 넣지 못함`))
+    // 다른 기기 · GitHub에 로그인 (명세 140): 앱 비밀번호를 넣어야 시작한다
+    if (name === 'settings-device-account-login' || name === 'settings-github-login') await page.locator('[data-ui="앱 비밀번호 칸"] input').fill('sample-only', { timeout: 10_000 }).then(() => page.keyboard.press('Enter')).catch(() => problems.push(`${name}: 앱 비밀번호를 넣지 못함`))
     if (name === 'note-select') await page.locator('.note-ask p').filter({ visible: true }).first().click({ clickCount: 3, timeout: 10_000 }).catch(() => problems.push(`${name}: 본문 글을 고르지 못함`))
     const uiSel = ui && (/^[[.]/.test(ui) ? ui : `[data-ui="${ui}"]`)
     if (uiSel) await page.locator(uiSel).filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${uiSel} 없음`))
