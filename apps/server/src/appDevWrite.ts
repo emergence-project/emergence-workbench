@@ -1,0 +1,65 @@
+/**
+ * 앱 개발 주 대화의 쓰기 제한 (명세 148 PR 1): 명세와 문서만 고치고, 코드는 하위 대화가 쓴다.
+ * 두 겹이다. ① 파일 쓰기 도구는 목록 밖이면 거절한다(agentPolicy.ts judgeApp). ② app_submit은 올릴 것에 목록 밖의 파일이 있으면 올리지 않는다(agentChatsAppPr.ts).
+ * 셸로 작업 사본의 코드를 고치는 것은 막지 않는다: 밖으로 나가는 길이 app_submit 하나라 앱에 들어가지 못한다.
+ */
+import { APP_RID } from '@rw/core/contract/agentChats'
+import { git } from './git.js'
+import { t } from './i18n.js'
+import { WorkbenchError } from './workbench.js'
+
+/** 고칠 수 있는 곳 (저장소 기준). 끝이 / 면 그 폴더 아래 전부. 잠긴 글은 이 안에 있어도 전처럼 허락을 받는다 */
+export const APP_DEV_PLACES: readonly string[] = ['.agents/specs/', '.agents/notes/', '.agents/todo.md', 'docs/about/']
+/** 시안의 자리: 쓰기는 되고, git이 무시하는 곳이라 올리지는 않는다 */
+const DRAFTS = 'mockups/'
+/** 소개 이력의 조각: app_submit이 스스로 적어 올린다 (에이전트의 도구로는 고치지 못한다) */
+const ABOUT_PIECES = 'apps/web/src/about/prs/'
+
+const under = (places: readonly string[], file: string) => places.some((p) => (p.endsWith('/') ? file.startsWith(p) && file.length > p.length : file === p))
+
+/** 앱 개발 주 대화인가 */
+export const isAppMain = (c: AppDevCtx): boolean => c.rid === APP_RID && !!c.main
+
+/** 판정이 보는 것 (PolicyCtx의 일부). main = 주 대화인가 */
+export interface AppDevCtx { rid: string; main?: boolean }
+
+/**
+ * 쓰기 도구의 판정: 앱 개발 주 대화가 목록 밖을 고치면 거절, 아니면 undefined(그 뒤의 판정을 그대로 거친다).
+ * at = 적힌 이름과 실제로 써질 자리의 이름 모두 (agentPlaces.ts writePlace): 하나라도 밖이거나 작업 폴더 밖(null)이면 거절한다. shown = 보일 경로
+ */
+export function judgeAppDev(ctx: AppDevCtx, at: { file: string; all: string[] } | null, shown: string) {
+  if (!isAppMain(ctx) || (at && at.all.every((f) => under([...APP_DEV_PLACES, DRAFTS], f)))) return undefined
+  const file = at?.file ?? shown
+  return {
+    kind: 'deny' as const,
+    reason: t(`앱 개발 주 대화는 명세와 문서만 고칩니다: ${file}`, `The app development main conversation edits only specs and documents: ${file}`),
+    message: `This conversation edits only ${APP_DEV_PLACES.join(', ')} and ${DRAFTS} of the app repository, not ${file}. Code is written by a sub-conversation: hand this change to one. Do not write the file from the shell instead: app_submit refuses files outside these places.`,
+  }
+}
+
+/** 올릴 파일 가운데 목록 밖의 것 */
+export const outsideDocs = (files: readonly string[]): string[] => files.filter((f) => !under([...APP_DEV_PLACES, ABOUT_PIECES], f))
+
+/**
+ * app_submit 바로 앞: 올릴 것(커밋할 것과 이미 커밋한 것)이 모두 명세와 문서인지 본다. 아니거나 읽지 못하면 던진다(올리지 않는다).
+ * base = 브랜치가 갈라져 나온 main의 커밋을 앱 저장소에서 확인한 것 (AppWork.sync): 작업 사본의 git은 에이전트가 고칠 수 있어 그 사본의 origin/main을 믿지 않는다.
+ * 올리기와 똑같이 git add -A 한 인덱스를 base와 견준다. 옮긴 파일은 옛 이름과 새 이름을 모두 본다(--no-renames)
+ */
+export async function checkAppDevSubmit(dir: string, base: (() => Promise<{ base: string }>) | undefined): Promise<void> {
+  let files: string[]
+  try {
+    if (!base) throw new Error('no base')
+    const from = (await base()).base
+    await git(dir, ['add', '-A'])
+    files = (await git(dir, ['--no-replace-objects', 'diff', '--cached', '--name-only', '--no-renames', '--no-ext-diff', '--ignore-submodules=none', '-z', from])).split('\0').filter(Boolean)
+  } catch {
+    throw new WorkbenchError(409, t('바뀐 파일을 읽지 못해 올리지 않았습니다. 잠시 뒤 다시 app_submit 하세요', 'The changed files could not be read, so nothing was pushed. Call app_submit again in a moment'))
+  }
+  const bad = outsideDocs(files)
+  if (!bad.length) return
+  const shown = bad.slice(0, 20).join('\n') + (bad.length > 20 ? `\n… +${bad.length - 20}` : '')
+  throw new WorkbenchError(400, t(
+    `앱 개발 주 대화는 명세와 문서만 올립니다. 아래 파일을 main의 모습으로 되돌리고, 코드는 하위 대화에 맡기세요\n\n${shown}`,
+    `The app development main conversation submits only specs and documents. Put these files back as they are on main, and hand the code to a sub-conversation\n\n${shown}`,
+  ))
+}

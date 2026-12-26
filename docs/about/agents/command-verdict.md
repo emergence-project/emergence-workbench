@@ -14,6 +14,7 @@ summary:
   en: The app sorts commands into read, edit, delete, run, web view and outside. Only commands it read fully pass without asking, and paths are checked both as written and by where they really point. The check reads text, so it cannot stop every form; OS isolation stops the rest.
 code:
   - apps/server/src/agentPolicy.ts
+  - apps/server/src/appDevWrite.ts
   - apps/server/src/restorableDelete.ts
   - apps/server/src/agentPlaces.ts
   - apps/server/src/agentOutside.ts
@@ -62,6 +63,7 @@ code:
 - **경로는 글자와 실제 자리 둘 다로 봅니다**(11/27 보안 검토): 앱은 명령의 경로를 적힌 글자로도, 이 컴퓨터의 파일로도 보고 둘 다 안이어야 안으로 칩니다. 프로젝트 안의 링크는 따라갑니다(링크가 홈의 열쇠나 다른 폴더를 가리키면 그곳으로, 대상이 없는 링크는 밖으로 봅니다).
   - 「편집 자동」은 git 내부(`.git`, 훅과 설정은 git이 실행합니다)를 건드리는 명령을 「git 내부」로 한 번 묻습니다: `.git/…`을 적은 경로, 그곳을 가리키는 링크, `.g*`처럼 맞을 수 있는 무늬, `cd "$(git rev-parse --git-dir)"`. 실행을 켠 대화와 자동 모드 · 앱 고치기 대화도 그렇습니다.
   - 앱 고치기 대화의 파일 쓰기 도구도 실제로 써질 자리로 봅니다(12/22). 링크를 따라간 자리가 작업 폴더 밖이거나, 대상이 없는 링크이거나, 경로에 `.git` 폴더가 있으면(`.GIT` 같은 대소문자 · 하위 폴더의 `.git` 포함) 묻지 않고 막습니다. 보호 경로와 다른 대화가 고친 파일도 그 자리의 실제 파일 이름으로 견줍니다.
+  - 앱 개발 주 대화의 쓰기 제한(12/26 사용자 결정, 명세 148): 앱 개발을 맡는 주 대화는 명세(`.agents/specs/`) · 작업 기록(`.agents/notes/`) · 할 일(`.agents/todo.md`) · 소개(`docs/about/`)와 시안(`mockups/`)만 고칩니다. 그 밖의 파일을 쓰기 도구로 고치면 막고, 올리기(`app_submit`)도 그 밖의 파일이 있거나 바뀐 파일을 읽지 못하면 올리지 않습니다. 셸로 자기 작업 사본의 코드를 고치는 것은 막지 않지만, 그 코드는 올라가지 못합니다. 이 주 대화는 아직 열리지 않습니다: 명세의 다음 PR이 만듭니다.
   - 정해 둔 원격 이름이 아닌 주소와 주고받기(`git fetch https://…` · `git ls-remote …` · `git remote show <주소>`), 원격 주소 정하기(`git remote add` · `set-url`), 이 저장소의 git 설정 쓰기(`git config core.hooksPath …`)는 「외부」입니다. 주소에 읽은 글을 실어 보내거나 git이 돌릴 프로그램을 바꿀 수 있어서입니다(읽기 전용 대화에서는 막습니다).
   - 읽기 전용 대화는 파일이나 git을 고치는 일이 든 줄을 막습니다(12/26). 돌린 명령의 출력은 `/tmp/…`처럼 그대로 적은 임시 폴더의 파일에 받을 수 있습니다. 그 자리를 변수(`$TMPDIR`는 됩니다)나 상대 경로로 적으면 막습니다.
   - 맡긴 일 · 일지 · 흐름 기록 도구도 쓰기로 세어, 읽기 전용 · 계획 승인 전에는 막고 묻기면 묻습니다. 앱 서버의 열쇠는 서버만 쥐고, 앱이 띄우는 git · 에이전트 · 터미널은 물려받지 않습니다.
@@ -132,6 +134,7 @@ code:
 - **Paths are checked as written and where they really point** (11/27 security review): the app looks at a command's paths both as written text and as files on this computer, and counts them inside only when both are inside. Links inside the project are followed (a link to keys in the home folder or to another folder counts as that place; a link to nothing counts as outside).
   - "Auto edit" asks once, as "git internals", before commands that touch git internals (`.git`; git runs its hooks and settings): a path naming `.git/…`, a link pointing there, a pattern that could match it like `.g*`, and `cd "$(git rev-parse --git-dir)"`. So do conversations with running allowed, Auto and app fixes.
   - The file write tools of app-fix conversations are judged by the place that would really be written (12/22). The app blocks, without asking, a path that leaves the work folder once links are followed, a link to nothing, and any path with a `.git` folder in it (`.GIT` in any letter case and a `.git` in a subfolder too). Protected paths and files another conversation changed are compared by that real file name.
+  - Write limit of the app development main conversation (12/26, the user's decision, spec 148): the main conversation for app development edits only specs (`.agents/specs/`), work notes (`.agents/notes/`), the to-do list (`.agents/todo.md`), About (`docs/about/`) and mockups (`mockups/`). The app blocks its file write tools anywhere else, and `app_submit` pushes nothing when another file is in the change or the changed files cannot be read. Changing code in its own work copy from the shell is not blocked, but that code cannot be submitted. This conversation does not open yet: the next pull request of the spec creates it.
   - Talking to an address that is not a set remote name (`git fetch https://…`, `git ls-remote …`, `git remote show <address>`), setting a remote address (`git remote add`, `set-url`) and writing this repository's git settings (`git config core.hooksPath …`) count as "outside": they can carry text that was read out in an address or change the program git runs (Read only conversations block them).
   - Read only conversations block a line that changes files or git (12/26). The output of a command can still go to a file in the temporary folder when the path is written out, like `/tmp/…`. A path given through a variable (other than `$TMPDIR`) or as a relative path is blocked.
   - Tools for delegated tasks, the log and flow records count as writing too: blocked in Read only and before a plan is approved, asked in Ask. Only the server holds the app server's key; git, agents and terminals the app starts do not inherit it.
