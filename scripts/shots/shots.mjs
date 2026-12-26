@@ -12,6 +12,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, webkit } from 'playwright-core'
 import { asMacWindow, expectedRefusal, macWindow, seedAppLink } from './app-link.mjs'
+import { dropWriteCopies, seedWriteCopies } from './write-copies.mjs'
 import { boxedServerEnv, chromiumLaunch, isBoxed, serverArgs } from './boxed.mjs'
 import { parseShotOptions, screenScheme, SHOTS_HELP } from './options.mjs'
 import { PHONE_SCREENS, selectScreens } from './screens.mjs'
@@ -979,6 +980,10 @@ try {
     if (name === 'agent-recent') { await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-side-agent', 'false')); await page.goto('about:blank') }
     if (name.startsWith('agent-archive') && done) { await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) }); await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"')); await page.goto('about:blank') }
     const at = name.startsWith('app-link-') ? await seedAppLink(page, name, { base, lang: options.lang, root }) : name === 'settings-app-box-confirm-mac' ? macWindow(base) : base
+    if (name === 'agent-overwritten' || name === 'agent-overwritten-restored') {
+      try { seedWriteCopies(sandbox, researches[0], done) } catch (e) { problems.push(`${name}: 예제 사본을 넣지 못함 (${e.message})`) }
+      await page.goto('about:blank')
+    }
     await page.goto(at + hash.replace(/\{doc:(\w+)\}/, (_, k) => encodeURIComponent(taskDocs?.[k] ?? '')).replace('{rid}', encodeURIComponent(rid)).replace('{chat}', encodeURIComponent(chat)).replace('{done}', encodeURIComponent(done)).replace('{appchat}', encodeURIComponent(appchat)).replace('{central}', encodeURIComponent(central)).replace('{debate}', encodeURIComponent(debate)).replace('{kidapp}', encodeURIComponent(kidapp)).replace('{kidplan}', encodeURIComponent(kidplan)))
     await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' })
     await page.waitForLoadState('networkidle')
@@ -1042,6 +1047,7 @@ try {
     if (name === 'about-parts-states') await page.locator('[data-ui="상태별 모양"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 상태별 모양까지 내리지 못함`))
     // 맡길 에이전트 (12/14): 위 계정 표 · API 키가 다 그려진 뒤 절 머리부터 (먼저 내리면 위가 늘어나 밀려났다)
     if (name === 'settings-acp-agents') await page.locator('[data-ui="맡길 에이전트 줄"]').first().waitFor({ timeout: 10_000 }).then(() => page.waitForTimeout(1500)).then(() => page.locator('[data-ui="맡길 에이전트"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' }))).catch(() => problems.push(`${name}: 맡길 에이전트까지 내리지 못함`))
+    if (name === 'feedback-partly-done') await page.locator('[data-ui="통과한 조건 승인"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 통과한 조건 승인까지 내리지 못함`))
     if (name === 'review-talk') await page.locator('[data-ui="바뀐 곳"]').filter({ has: page.locator('[data-ui="고친 이유"]') }).first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 대화까지 내리지 못함`))
     // 이식 안내서 (11/19) · 설정 › 에이전트 › 계정 › 질문 답변용 키 (11/20, 12/1 옮김) · 계정 › 에이전트 계정 줄 (12/1): 화면 아래쪽에 있어 그 부위가 화면 가운데 오게 내린다
     // 검토 카드 (agent-review) · 질문에 답할 AI (settings-ai-pick): 앞 화면과 주소가 같아, 그 부위가 가운데 오게 내려야 제 상태가 찍힌다
@@ -1356,6 +1362,9 @@ try {
       shotOutputs = []
     }
     if (name === 'outputs-delete') dropOutputTask()
+    if (name.startsWith('agent-overwritten')) { dropWriteCopies(sandbox, researches[0]); await page.goto('about:blank') }
+    // 누른 승인을 되돌린다 (뒤 화면의 피드백이 예제 그대로이게)
+    if (name === 'feedback-partly-approved') await fetch(`${base}api/feedback/review`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: '2026-10-04 09:45 홈 › 최근 파일', verdict: null }) })
     if (name === 'agent-recent') { await page.evaluate(() => localStorage.removeItem('rw-side-agent')); await page.goto('about:blank') }
     if (name === 'agent-drop') await page.evaluate(() => window.dispatchEvent(new Event('dragend')))
     // 붙인 그림이 새 대화 초안으로 남아 뒤 화면에 찍히지 않게 뺀다

@@ -196,9 +196,9 @@ export const feedbackAsks = (st: FeedbackStatus | undefined): boolean => asksUse
 export const REVIEW_FILE = 'reviews.yaml'
 
 const verdictEntry = (v: unknown): FeedbackVerdictEntry | null => {
-  const r = v as { verdict?: unknown; at?: unknown; note?: unknown; edited?: unknown } | null
+  const r = v as { verdict?: unknown; at?: unknown; note?: unknown; edited?: unknown; approved?: unknown } | null
   if (!r || typeof r !== 'object' || !FEEDBACK_VERDICTS.includes(r.verdict as FeedbackVerdict) || r.at == null) return null
-  return { verdict: r.verdict as FeedbackVerdict, at: String(r.at), ...(typeof r.note === 'string' && r.note.trim() && { note: r.note }), ...(r.edited != null && { edited: String(r.edited) }) }
+  return { verdict: r.verdict as FeedbackVerdict, at: String(r.at), ...(typeof r.note === 'string' && r.note.trim() && { note: r.note }), ...(r.edited != null && { edited: String(r.edited) }), ...(Array.isArray(r.approved) && r.approved.length && { approved: r.approved.map(String) }) }
 }
 const commentEntry = (v: unknown): FeedbackComment | null => {
   const r = v as { at?: unknown; note?: unknown; edited?: unknown; edit?: unknown } | null
@@ -301,10 +301,11 @@ export function readFeedbackReviews(dir: string): Map<string, FeedbackReview> {
 
 /**
  * 승인·반려를 적는다(verdict). 그 전의 것은 history 끝에 옮겨 남긴다.
+ * approved = 일부 반영에서 승인한 조건 (이 칸이 있으면 항목을 닫지 않는다, 12/26).
  * null이면 마지막 것만 취소한다: history가 있으면 그 마지막이 다시 최신이 되고, 없으면 항목을 지운다.
  * YAML로 읽고 써서 다른 항목은 그대로 둔다.
  */
-export function setFeedbackReview(dir: string, key: string, verdict: FeedbackVerdict | null, note?: string, now = new Date()): FeedbackReview | null {
+export function setFeedbackReview(dir: string, key: string, verdict: FeedbackVerdict | null, note?: string, now = new Date(), approved?: string[]): FeedbackReview | null {
   const before = readFeedbackReviews(dir).get(key)
   // 코멘트는 승인·반려를 바꾸거나 되돌려도 그대로 남긴다: 파일의 코멘트 노드를 그대로 옮겨 단다 (읽은 값으로 다시 쓰면 모르는 칸이 지워진다, 12/2 검토)
   const write = (review: FeedbackReview | null) => editReviewFile(dir, (doc) => {
@@ -321,8 +322,8 @@ export function setFeedbackReview(dir: string, key: string, verdict: FeedbackVer
     const prev = history.pop()
     return write(prev ? { ...prev, ...(history.length && { history }) } : null)
   }
-  const history = before ? [...(before.history ?? []), { verdict: before.verdict, at: before.at, ...(before.note && { note: before.note }), ...(before.edited && { edited: before.edited }) }] : []
-  return write({ verdict, at: stamp(now), ...(note?.trim() && { note: note.trim() }), ...(history.length && { history }) })
+  const history = before ? [...(before.history ?? []), { verdict: before.verdict, at: before.at, ...(before.note && { note: before.note }), ...(before.edited && { edited: before.edited }), ...(before.approved && { approved: before.approved }) }] : []
+  return write({ verdict, at: stamp(now), ...(note?.trim() && { note: note.trim() }), ...(approved?.length && { approved }), ...(history.length && { history }) })
 }
 export const feedbackKey = (e: { date: string; time: string; target: string; source?: string }) => `${e.source ? `${e.source} ` : ''}${e.date} ${e.time} ${e.target}`
 /** 채팅 미리보기 댓글을 옮겨 적은 날짜 파일이 있는 하위 폴더 */
