@@ -55,7 +55,7 @@ describe('슬라이드의 저장', () => {
     const big = DECK.replace('</body>', () => `<img src="data:image/png;base64,${'A'.repeat(6 * 1024 * 1024)}"></body>`)
     const o = await add('big.html', big), text = big.replace('>글<', '>고친 글<')
     expect((await put(o, { baseHash: o.hash, text }, { 'x-rw-agent': 'claude-code' })).statusCode).toBe(403)
-    const r = await put(o, { baseHash: o.hash, text, note: '슬라이드에서 고침: 글' })
+    const r = await put(o, { baseHash: o.hash, text, note: '슬라이드에서 수정:글' })
     expect(r.statusCode).toBe(200)
     expect(r.json<{ output: Row }>().output.versions.map((v) => [v.n, v.by])).toEqual([[1, 'claude-code'], [2, 'me']])
     const dir = path.join(repo, 'workbench/outputs', o.id)

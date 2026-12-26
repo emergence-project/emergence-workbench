@@ -51,7 +51,7 @@ export async function readNow(api: Api, id: string): Promise<Base> {
 export const movedNote = (names: string[], slides = false) => {
   if (!names.length) return undefined
   const list = names.join(' · ')
-  return (slides ? t(`슬라이드에서 고침: ${list}`, `Edited on the slides: ${list}`) : t(`그림에서 바꿈: ${list}`, `Edited on the figure: ${names.join(', ')}`)).slice(0, 200)
+  return (slides ? t(`슬라이드에서 수정:${list}`, `Edited on the slides: ${list}`) : t(`그림에서 바꿈: ${list}`, `Edited on the figure: ${names.join(', ')}`)).slice(0, 200)
 }
 
 /**
