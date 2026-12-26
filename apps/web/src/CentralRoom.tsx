@@ -78,7 +78,7 @@ function InviteMenu({ room, onError }: { room: RoomState; onError(m: string): vo
     <span className="ac-pop" ref={box}>
       <TextButton sm className="room-invite" data-ui="방 초대" aria-expanded={open} onClick={() => setOpen(!open)}>{Icon.plus}{t('초대', 'Invite')}</TextButton>
       {open && <Popover anchor={box} onClose={() => setOpen(false)} align="start" role="menu" data-ui="방 초대 메뉴">
-        {left.map((a) => <button key={a} role="menuitem" onClick={() => { setOpen(false); void change(() => agentChatsApi.roomInvite(a)) }}><Who agent={a} /> <span className="muted">{PERM_NAME[room.rules.defaultPerm]}</span></button>)}
+        {left.map((a) => <button key={a} role="menuitem" onClick={() => { setOpen(false); void change(() => agentChatsApi.roomInvite(a)) }}><Who agent={a} /> <span className="muted" title={PERM_TIP[room.rules.defaultPerm]}>{PERM_NAME[room.rules.defaultPerm]}</span></button>)}
       </Popover>}
     </span>
   )
@@ -109,11 +109,11 @@ export function Seg<T extends string | number>({ value, options, name, onPick, u
 
 const sub = (m: RoomMember, host: boolean) => host ? t('방장', 'Host') : m.by === 'host' ? t(`방장이 초대${m.reason ? ` · ${m.reason}` : ''}`, `Invited by the host${m.reason ? ` · ${m.reason}` : ''}`) : t('내가 초대', 'Invited by you')
 
-/** 권한 알약 (12/26 「권한이랑 모델 둘 다 알약으로」): 누르면 설명이 붙은 메뉴. off = 바꿀 수 없는 까닭(방장) */
+/** 권한 알약 (12/26 「권한이랑 모델 둘 다 알약으로」): 마우스를 올리면 지금 권한으로 되는 일, 누르면 설명이 붙은 메뉴. off = 바꿀 수 없는 까닭(방장) */
 function PermPick({ value, options, name, ui, off, onPick }: { value: RoomPerm; options: readonly RoomPerm[]; name: string; ui: string; off?: string; onPick(p: RoomPerm): void }) {
-  if (off) return <button className="ac-pop-btn pill" data-ui={ui} disabled title={off}><span className="ac-pop-text">{PERM_NAME[value]}</span></button>
+  if (off) return <button className="ac-pop-btn pill" data-ui={ui} disabled title={`${PERM_TIP[value]}. ${off}`}><span className="ac-pop-text">{PERM_NAME[value]}</span></button>
   return (
-    <PopButton pill down wide ui={ui} tip={`${name}: ${PERM_NAME[value]}`} label={<><span className="ac-pop-text">{PERM_NAME[value]}</span><span aria-hidden>▾</span></>}>
+    <PopButton pill down wide longTip ui={ui} tip={`${name}: ${PERM_NAME[value]}. ${PERM_TIP[value]}`} label={<><span className="ac-pop-text">{PERM_NAME[value]}</span><span aria-hidden>▾</span></>}>
       {(close) => options.map((p) => (
         <button key={p} role="menuitemradio" aria-checked={value === p} className={value === p ? 'on' : ''} disabled={p === 'edit'} onClick={() => { close(); if (p !== value) onPick(p) }}>
           <span className="ac-pop-check" aria-hidden>{value === p ? Icon.check : null}</span>
