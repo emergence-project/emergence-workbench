@@ -124,7 +124,7 @@ export function searchPapers(notes: LibraryNote[], lib: string | undefined, q: s
     bib = bibItemsOf(lib)
   } catch (e) {
     // 파일 시스템의 오류 글에는 이 컴퓨터의 경로가 들어 있어 부호만 보인다
-    const code = (e as NodeJS.ErrnoException).code
+    const code = e instanceof Error && 'code' in e ? e.code : undefined
     error = e instanceof WorkbenchError ? e.message : t(`references.bib를 읽지 못했습니다${code ? ` (${code})` : ''}`, `Could not read references.bib${code ? ` (${code})` : ''}`)
   }
   const found: { x: SearchItem; score: number }[] = []
