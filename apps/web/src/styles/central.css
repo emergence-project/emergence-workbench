@@ -21,20 +21,20 @@
 .cb-sec.cb-sec > h3, .ac-work h3.cb-h { font-size: var(--t-group-fs); font-weight: var(--t-group-fw); color: var(--t-group-c); }
 .cb-sec.cb-sec > h3 { margin: 0 0 calc(-1 * var(--sp-2)); display: flex; align-items: center; gap: 6px; }
 .cb-item { display: flex; flex-direction: column; min-width: 0; }
-.cb-row { position: relative; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 18px; column-gap: var(--sp-2); row-gap: 2px; align-items: center; min-width: 0; font-size: var(--fs-xs); }
+.cb-row { position: relative; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; column-gap: var(--sp-2); row-gap: 2px; align-items: center; min-width: 0; font-size: var(--fs-xs); }
 .cb-title { min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-medium); line-height: 1.5; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 줄 어디를 눌러도 이름을 누른 것과 같다. 다른 버튼은 그 위에 */
 button.cb-title { cursor: pointer; }
 button.cb-title::after { content: ''; position: absolute; inset: 0; }
-.cb-stage.turn, .cb-ask-btn, .cb-links { z-index: 1; }
+.cb-stage.turn, .cb-links { z-index: 1; }
 .cb-row:hover > button.cb-title { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 .cb-stage { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 .cb-stage.turn { color: var(--s-blocked); font-weight: var(--fw-medium); }
-.cb-ask-btn { justify-self: center; margin: calc(-1 * var(--sp-1)) 0; }
-.cb-brief, .cb-now, .cb-links { grid-column: 2 / 5; }
+.cb-brief, .cb-now, .cb-links { grid-column: 2 / 4; }
 .cb-brief, .cb-now { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.55; }
-.cb-brief { color: var(--text-3); }
-.cb-now { color: var(--text); }
+/* 접힌 줄은 이름만 진하고 설명은 모두 같은 옅기. 펼쳐 둘이 함께 보이면 요청을 더 옅게 (12/26) */
+.cb-brief, .cb-now { color: var(--text-2); }
+.cb-title[aria-expanded='true'] ~ .cb-brief { color: var(--text-3); }
 .cb-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-1) var(--sp-4); margin-top: var(--sp-1); }
 /* 상태 표시: 점 = 그 자리에 있음, 고리 = 남이(CI · 자리) 기다림. 파랑 진행 · 청록 합침 · 주황 사용자 · 노랑 멈춤 · 회색 쉼 */
 .cb-mark { width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; justify-self: center; }
@@ -48,16 +48,16 @@ button.cb-title::after { content: ''; position: absolute; inset: 0; }
 .cb-mark.idle { background: var(--s-stopped); }
 .cb-more { align-self: flex-start; margin-left: calc(10px + var(--sp-2)); }
 /* 작업 목록의 차례 (12/25 사용자 「상태 점을 얇은 선으로 이어 이후 진행할 예정임을 보여줘」): 다음에 할 작업으로 내려가는 선만 긋는다. 함께 도는 진행 중끼리는 잇지 않는다. 접힌 나머지는 점선이 작은 점에서 끝난다 */
-.cb-item.to-next > .cb-row::before, .cb-item.to-rest > .cb-row::before { content: ''; position: absolute; left: 4px; top: calc(var(--fs-sm) * .75 + 7px); bottom: calc(-1 * var(--sp-4) - var(--fs-sm) * .75 + 7px); border-left: 2px solid var(--card-thread-line); }
-.cb-item.to-rest > .cb-row::before { border-left-style: dotted; }
+.cb-item.to-next > .cb-row::before, .cb-item.to-rest > .cb-row::before { content: ''; position: absolute; left: 4.5px; top: calc(var(--fs-sm) * .75 + 7px); bottom: calc(-1 * var(--sp-4) - var(--fs-sm) * .75 + 7px); border-left: 1px solid var(--card-thread-line); }
+.cb-item.to-rest > .cb-row::before { border-left-style: dashed; }
 .cb-more.to-here { position: relative; }
-.cb-more.to-here::before { content: ''; position: absolute; left: calc(-5px - var(--sp-2) - 3px); top: calc(50% - 3px); width: 6px; height: 6px; border-radius: 50%; background: var(--card-thread-line); }
+.cb-more.to-here::before { content: ''; position: absolute; left: calc(-5px - var(--sp-2) - 2px); top: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--card-thread-line); }
 /* 「작업 목록」 절 (12/24 명세 127 PR 2, 12/25 이름을 바꿈, WorkNote.tsx): 줄은 위와 같은 틀. 머리줄 오른쪽에 「반영 전 n ›」 또는 「최신 · n분 전 확인」, 펼친 줄은 이름 · 글 두 열 */
 .cb-fresh { margin-left: auto; font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-3); white-space: nowrap; }
 .cb-fresh.stale, .cb-stage.stale { color: var(--text); }
 .cb-fresh.stale::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: var(--sp-1); border-radius: 50%; background: var(--s-caution-dot); vertical-align: middle; }
 .cb-why { margin: 0; padding: 0 0 0 calc(10px + var(--sp-2)); list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); line-height: 1.55; overflow-wrap: anywhere; }
-.cb-detail { grid-column: 2 / 5; position: relative; z-index: 1; display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-1); min-width: 0; }
+.cb-detail { grid-column: 2 / 4; position: relative; z-index: 1; display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-1); min-width: 0; }
 .cb-detail > .cb-links { grid-column: auto; margin-top: 0; }
 .cb-facts { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--sp-2); line-height: 1.55; }
 .cb-facts > dt { color: var(--text-3); white-space: nowrap; }

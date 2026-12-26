@@ -13,8 +13,7 @@ import { sendToChat } from './ChatChips'
 import { flash } from './flash'
 import { relativeTime } from './format'
 import { t } from './i18n'
-import { Icon } from './icons'
-import { IconButton, TextButton } from './parts/Button'
+import { TextButton } from './parts/Button'
 import { go } from './router'
 import { isSpecPath, SpecLink } from './specLink'
 import { freshness, LOOSE_SHOWN, looseAttach, movedOrder, staleFoot, staleLines, steppedOrder, WORK_STAGE, workAttach, workFold, workGroups, workShown } from './workNoteRows'
@@ -35,7 +34,7 @@ function Said({ said }: { said: WorkSaid[] }) {
 }
 
 /** 펼친 줄: 원본(명세 · 작업 노트 · 피드백 · PR)이 있으면 변경 · 완료 조건 · 건드릴 영역은 그 원본에 있어 여기 없다 (서버가 뺀다) */
-export function Detail({ r, pick, onPick, move }: { r: WorkRow; pick(to: () => void): () => void; onPick?(): void; move?: Move }) {
+export function Detail({ r, pick, onPick, move, onAsk }: { r: WorkRow; pick(to: () => void): () => void; onPick?(): void; move?: Move; onAsk?(): void }) {
   return (
     <div className="cb-detail" data-ui="작업 설명 자세히">
       <dl className="cb-facts">
@@ -54,12 +53,13 @@ export function Detail({ r, pick, onPick, move }: { r: WorkRow; pick(to: () => v
           : <span className="muted">PR #{r.pr.number}</span>)}
         {r.feedback && <TextButton sm muted data-ui="작업 현황 피드백 보고서" onClick={pick(() => go({ page: 'feedback', key: r.feedback! }))}>{t('피드백 보고서 ›', 'Feedback report ›')}</TextButton>}
         {r.task && <TextButton sm muted data-ui="작업 현황 작업 노트" onClick={pick(() => go({ page: 'task', rid: r.task!.rid, task: r.task!.id }))}>{t('작업 노트 ›', 'Task note ›')}</TextButton>}
+        {onAsk && <TextButton sm strong data-ui="작업 현황 물어보기" onClick={onAsk}>{t('물어보기 ›', 'Ask ›')}</TextButton>}
       </span>
     </div>
   )
 }
 
-/** 작업 한 줄: 점 · 제목 · 단계 · 물어보기, 아래에 요청 요약과 지금 */
+/** 작업 한 줄: 점 · 제목 · 단계, 아래에 설명 하나. 물어보기는 펼친 줄에 (12/26) */
 function WorkLine({ r, chat, onPick, move, readonly, step }: { r: WorkRow; chat: string; onPick?(): void; move?: Move; readonly?: boolean; /** 이 줄의 점에서 내려가는 선: next = 다음 시작 전 작업까지, rest = 접힌 나머지까지 */ step?: 'next' | 'rest' }) {
   const [open, setOpen] = useState(false)
   const pick = (to: () => void) => () => { to(); onPick?.() }
@@ -78,12 +78,10 @@ function WorkLine({ r, chat, onPick, move, readonly, step }: { r: WorkRow; chat:
         <span className={`cb-mark ${stage.mark}`} role="img" aria-label={stage.name()} />
         <button className="cb-title" data-ui="작업 설명 줄 펼치기" title={[r.title, r.brief].filter(Boolean).join('\n')} aria-expanded={open} onClick={() => setOpen(!open)}>{r.title}</button>
         <span className={stale ? 'cb-stage stale' : 'cb-stage'} title={stale}>{stage.name()}{stale ? t(' · 반영 전', ' · not reflected') : ''}</span>
-        {!readonly && <IconButton sm muted className="cb-ask-btn tip-end" data-ui="작업 현황 물어보기" data-tip={t('이 작업에 대해 물어보기', 'Ask about this work item')} aria-label={t(`물어보기: ${r.title}`, `Ask about ${r.title}`)}
-          onClick={pick(() => { void sendToChat(chat, workAttach(r)) })}>{Icon.spark}</IconButton>}
         {/* 접힌 줄의 설명은 하나만: 진행 중은 지금 하는 일, 그 밖은 요청 (12/26) */}
         {r.brief && (open || !r.now || r.stage === 'done') && <span className="cb-brief">{r.brief}</span>}
         {r.now && r.stage !== 'done' && <span className="cb-now">{r.now}</span>}
-        {open && <Detail r={r} pick={pick} onPick={onPick} move={move} />}
+        {open && <Detail r={r} pick={pick} onPick={onPick} move={move} onAsk={readonly ? undefined : pick(() => { void sendToChat(chat, workAttach(r)) })} />}
       </div>
     </div>
   )
@@ -98,8 +96,7 @@ function LooseLine({ s, chat, onPick, readonly }: { s: WorkSaid; chat: string; o
         <span className="cb-mark held" role="img" aria-label={t('정리 전', 'Not sorted')} />
         <button className={open ? 'cb-title cb-loose open' : 'cb-title cb-loose'} data-ui="작업 설명 정리 전 펼치기" aria-expanded={open} onClick={() => setOpen(!open)}>{s.text}</button>
         <span className="cb-stage">{t('정리 전', 'Not sorted')} · {relativeTime(Date.parse(s.at))}</span>
-        {!readonly && <IconButton sm muted className="cb-ask-btn tip-end" data-ui="작업 현황 물어보기" data-tip={t('이 말에 대해 물어보기', 'Ask about this message')} aria-label={t('이 말에 대해 물어보기', 'Ask about this message')}
-          onClick={() => { void sendToChat(chat, looseAttach(s)); onPick?.() }}>{Icon.spark}</IconButton>}
+        {open && !readonly && <span className="cb-links"><TextButton sm strong data-ui="작업 현황 물어보기" onClick={() => { void sendToChat(chat, looseAttach(s)); onPick?.() }}>{t('물어보기 ›', 'Ask ›')}</TextButton></span>}
       </div>
     </div>
   )

@@ -71,9 +71,11 @@ describe('작업 목록 절', () => {
     const rows = [row('w1'), row('w2')]
     expect(html(board({ rows }))).toContain('draggable="true"')
     expect(html(board({ rows, readonly: true }))).not.toContain('draggable')
-    // 다른 컴퓨터의 대화에는 입력란이 없다: 물어보기 버튼도 없다
-    expect(html(board({ rows, loose: [{ at, text: '말' }] }))).toContain('data-ui="작업 현황 물어보기"')
-    expect(html(board({ rows, loose: [{ at, text: '말' }], readonly: true }))).not.toContain('작업 현황 물어보기')
+    // 물어보기는 펼친 줄에만 있다 (12/26). 입력란이 없는 다른 컴퓨터의 대화는 onAsk를 받지 않아 단추도 없다
+    expect(html(board({ rows }))).not.toContain('작업 현황 물어보기')
+    const pick = (to: () => void) => to
+    expect(renderToStaticMarkup(<Detail r={row('w1')} pick={pick} onAsk={() => {}} />)).toContain('data-ui="작업 현황 물어보기"')
+    expect(renderToStaticMarkup(<Detail r={row('w1')} pick={pick} />)).not.toContain('작업 현황 물어보기')
   })
 
   it('펼친 줄: 내 말(원문) · 변경 · 완료 조건 · 건드릴 영역 · 위치와 링크. 원본이 있는 줄에는 변경이 없다', () => {

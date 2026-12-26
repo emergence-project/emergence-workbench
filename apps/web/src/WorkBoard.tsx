@@ -14,8 +14,7 @@ import { kidsShown, boardCounts, boardKey, boardRows, rowAttach, STALL_MIN, type
 import { sendToChat } from './ChatChips'
 import { relativeTime } from './format'
 import { t } from './i18n'
-import { Icon } from './icons'
-import { IconButton, TextButton } from './parts/Button'
+import { TextButton } from './parts/Button'
 import { Tag } from './parts/Tag'
 import { go } from './router'
 import { SpecLink } from './specLink'
@@ -42,16 +41,16 @@ export const hasTurn = (chat: Chat) => dockCards(chat.items).length > 0
 const toDock = (id: string) => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: id }))
 
 /** 줄의 링크: 옅은 글로 오른쪽에. 대화 열기가 맨 오른쪽 */
-function RowLinks({ r, pick, onPick }: { r: BoardRow; pick(to: () => void): () => void; onPick?(): void }) {
+function RowLinks({ r, pick, onPick, onAsk }: { r: BoardRow; pick(to: () => void): () => void; onPick?(): void; onAsk(): void }) {
   const spec = useChatList().data?.chats.find((c) => c.id === r.id)?.spec
-  if (!r.id) return null
   return (
     <span className="cb-links" data-ui="작업 현황 줄 링크">
       {spec && <SpecLink path={spec} onPick={onPick} />}
       {r.pr && <TextButton sm muted data-ui="대화 PR" href={r.pr.url} target="_blank" rel="noreferrer">PR #{r.pr.number} ›</TextButton>}
       {r.feedback && <TextButton sm muted data-ui="작업 현황 피드백 보고서" onClick={pick(() => go({ page: 'feedback', key: r.feedback! }))}>{t('피드백 보고서 ›', 'Feedback report ›')}</TextButton>}
       {r.task && <TextButton sm muted data-ui="작업 현황 작업 노트" onClick={pick(() => go({ page: 'task', rid: r.task!.rid, task: r.task!.id }))}>{t('작업 노트 ›', 'Task note ›')}</TextButton>}
-      <TextButton sm strong data-ui="작업 현황 대화 열기" onClick={pick(() => go({ page: 'agent', id: r.id! }))}>{t('대화 열기 ›', 'Open conversation ›')}</TextButton>
+      <TextButton sm muted data-ui="작업 현황 물어보기" onClick={onAsk}>{t('물어보기 ›', 'Ask ›')}</TextButton>
+      {r.id && <TextButton sm strong data-ui="작업 현황 대화 열기" onClick={pick(() => go({ page: 'agent', id: r.id! }))}>{t('대화 열기 ›', 'Open conversation ›')}</TextButton>}
     </span>
   )
 }
@@ -60,7 +59,7 @@ function RowLinks({ r, pick, onPick }: { r: BoardRow; pick(to: () => void): () =
 function Row({ r, chat, onPick }: { r: BoardRow; chat: string; onPick?(): void }) {
   const [open, setOpen] = useState(false)
   const pick = (to: () => void) => () => { to(); onPick?.() }
-  const turn = r.group === 'turn'
+  const turn = r.group === 'turn', goes = turn && !!r.id
   const show = pick(() => go({ page: 'agent', id: r.id! }))
   // 물어보기: 그 일을 맡은 대화의 입력란에 붙인다. 아직 대화가 없으면 이 대화의 입력란에. 보내지는 않는다
   const ask = pick(() => { const to = r.id ?? chat; if (r.id) go({ page: 'agent', id: r.id }); sendToChat(to, rowAttach(r)) })
@@ -69,18 +68,15 @@ function Row({ r, chat, onPick }: { r: BoardRow; chat: string; onPick?(): void }
     <div className="cb-item" data-ui="작업 현황 줄" data-ui-item={r.title}>
       <div className="cb-row">
         <span className={`cb-mark ${r.mark}`} role="img" aria-label={r.stage} />
-        {r.id
-          ? <button className="cb-title" data-ui="작업 현황 줄 열기" title={[r.title, r.brief].filter(Boolean).join('\n')} {...(!turn && { 'aria-expanded': open })} onClick={turn ? show : () => setOpen(!open)}>{r.title}</button>
-          : <span className="cb-title" title={r.title}>{r.title}</span>}
+        <button className="cb-title" data-ui="작업 현황 줄 열기" title={[r.title, r.brief].filter(Boolean).join('\n')} {...(!goes && { 'aria-expanded': open })} onClick={goes ? show : () => setOpen(!open)}>{r.title}</button>
         {turn && !r.ask
           ? <span className="cb-stage turn"><TextButton inherit onClick={show}>{r.stage}</TextButton></span>
           : <span className={turn ? 'cb-stage turn' : 'cb-stage'} title={r.stalled === undefined ? undefined : t(`${r.stalled}분 동안 움직임이 없습니다 (진행 중 ${STALL_MIN.run}분 · 검사 ${STALL_MIN.ci}분 · 합칠 준비 ${STALL_MIN.ready}분이 넘으면 정체)`, `No progress for ${r.stalled} min (stalled after ${STALL_MIN.run} min working, ${STALL_MIN.ci} min in checks, ${STALL_MIN.ready} min ready to merge)`)}>{r.stage}{time}</span>}
-        <IconButton sm muted className="cb-ask-btn tip-end" data-ui="작업 현황 물어보기" data-tip={t('이 작업에 대해 물어보기', 'Ask about this task')} aria-label={t(`물어보기: ${r.title}`, `Ask about ${r.title}`)} onClick={ask}>{Icon.spark}</IconButton>
         {/* 관리하는 대화의 줄은 지금 하는 일 한 줄만, 요청은 펼친 줄에 (12/25) */}
         {r.brief && (r.group !== 'kids' || open || !r.now) && <span className="cb-brief">{r.brief}</span>}
         {r.now && !(turn && (r.ask || r.brief)) && <span className="cb-now">{r.now}</span>}
         {r.noReport && <span className="cb-now"><Tag title={t('보고 없이 끝나 앱이 한 번 다시 부탁했지만 이번에도 보고가 없습니다', 'It ended without a report; the app asked once more and still got none')}>{t('보고 없음', 'No report')}</Tag></span>}
-        {open && <RowLinks r={r} pick={pick} onPick={onPick} />}
+        {open && <RowLinks r={r} pick={pick} onPick={onPick} onAsk={ask} />}
       </div>
       {/* 허락을 기다리는 줄 (12/1): 줄 아래에 그 대화의 허락 카드를 펼쳐 여기서 바로 답한다 */}
       {r.id && r.ask && <BoardAsk chat={r.id} ask={r.ask} board={chat} />}
