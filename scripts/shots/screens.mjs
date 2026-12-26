@@ -198,9 +198,8 @@ export const DEFAULT_SCREENS = [
   // 크게 본 피드백 시안 (11/23 피드백 "논의는 오른쪽에 그림은 왼쪽"): (앞 화면과 주소가 달라야 새로 열린다) 결정을 묻는 항목의 시안을 눌러 「논의」 글칸을 연 모습. 전후 그림과 같은 창
   // 12/18 그림 + 대화부터 논의 글칸은 늘 열려 있고(↑ = 논의), 그림 위 알약 막대의 「댓글」을 켠 모습
   ['feedback-mockup-decide', '#/feedback', '시안 결정', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]', '[data-ui="피드백 시안"] .ac-mockup-pic', '[data-ui="그림 크게 보기"] [data-ui="댓글"]']],
-  // 오른쪽 사이드바 머리줄의 「>_」로 그 자리를 터미널로 바꾼 모습 (11/19 B1, 11/23부터 사이드바 안)
-  // 11/30 「구조 통일」부터 터미널은 머리줄 ⋯ 안
-  ['agent-terminal', '#/agent/{done}', '터미널 칸', ['사이드바 더 보기', '터미널 버튼']],
+  // 오른쪽 레일의 「>_」로 오른쪽 사이드바를 터미널로 바꾼 모습 (11/19 B1, 12/27부터 레일)
+  ['agent-terminal', '#/agent/{done}', '터미널 칸', '터미널 버튼'],
   // Codex 검토 카드 (11/9): 끝난 대화에 붙은 검토 (shots.mjs가 검토를 부른다).
   // 앞 화면(agent-terminal)과 주소가 같아 터미널 칸이 남으므로 「이 대화」 칸으로 돌아오고, 카드가 보이게 내린다 (shots.mjs)
   ['agent-review', '#/agent/{done}', '검토 카드', '이 대화 칸 버튼'],
@@ -325,7 +324,7 @@ export const DEFAULT_SCREENS = [
   ['agent-context', '#/agent/{done}', '컨텍스트 항목별', '+이 대화 칸 버튼'],
   // Codex 대화는 쓴 양 / 창과 막대 하나만 (ACP usage_update뿐). 같은 대화를 Codex 대화처럼 바꿔 찍는다 (shots.mjs)
   ['agent-codex-context', '#/agent/{done}', '컨텍스트 막대', '+이 대화 칸 버튼'],
-  ['agent-central-more', '#/agent/{central}', '토론 기록 칸 버튼', '사이드바 더 보기'],
+  ['agent-central-more', '#/agent/{central}', '토론 기록 칸 버튼', '토론 기록 칸 버튼'],
   // 중앙 대화 머리줄 ⋯ (12/1 사용자 결정): 보관 대신 「새로 시작」 하나 (제목 바꾸기 · 새로 시작 · 삭제)
   ['agent-central-menu', '#/agent/{central}', '대화 더 보기 항목', '대화 더 보기'],
   ['agent-central-changes', '#/agent/{central}', '[data-ui="작업 상태"]', '변경사항 칸 버튼'],

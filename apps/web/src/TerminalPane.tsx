@@ -50,7 +50,7 @@ function parse(raw: unknown): TerminalOutput | null {
 /** 셸 하나. 열 때(다시 열기 포함)의 rid 폴더에서 연다: 프로젝트는 그 저장소, 중앙은 앱 저장소, 없거나 못 찾으면 홈 (서버 folderFor).
  *  rid가 바뀌어도 열린 셸은 그대로 둔다(사용자가 cd한 것을 바꾸지 않는다). 그때 「터미널에서 실행」은 넣기만 하고 열린 폴더를 알린다.
  *  attach면 고른 출력을 그 프로젝트 대화에 붙인다 */
-export function TerminalPane({ rid, attach: canAttach = false, title = false, tools }: { rid?: string; attach?: boolean; title?: boolean; tools?: ReactNode }) {
+export function TerminalPane({ rid, attach: canAttach = false, tools }: { rid?: string; attach?: boolean; tools?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const ridRef = useRef(rid)
   ridRef.current = rid
@@ -126,7 +126,6 @@ export function TerminalPane({ rid, attach: canAttach = false, title = false, to
   return (
     <div className="term" data-ui="터미널">
       <div className="term-bar">
-        {title && <span className="term-title">{t('터미널', 'Terminal')}</span>}
         <span className="term-where mono" title={state.k === 'open' ? state.cwd : undefined}>
           {state.k === 'open' ? `${t(HERE.ko, HERE.en)} · ${folderName(state.cwd)}` : state.k === 'connecting' ? t('여는 중…', 'Starting…') : ''}
         </span>

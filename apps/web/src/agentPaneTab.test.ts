@@ -1,13 +1,13 @@
 import { expect, test } from 'vitest'
 import { paneTabIn, paneTabsFor } from './agentPaneTab'
 
-test('every conversation has the same three views; central adds the debate log under ⋯', () => {
-  expect(paneTabsFor({ central: false, debate: false })).toEqual({ main: ['info', 'work', 'changes'], more: [], off: [] })
-  expect(paneTabsFor({ central: true, debate: false })).toEqual({ main: ['info', 'work', 'changes'], more: ['log'], off: [] })
+test('every conversation has the same three views; central adds the debate log after them', () => {
+  expect(paneTabsFor({ central: false, debate: false })).toEqual({ views: ['info', 'work', 'changes'], off: [] })
+  expect(paneTabsFor({ central: true, debate: false })).toEqual({ views: ['info', 'work', 'changes', 'log'], off: [] })
   // 토론 대화는 고치지 않아 변경사항이 흐리다
   expect(paneTabsFor({ central: false, debate: true }).off).toEqual(['changes'])
   // 단체방 · 토론이 꺼져 있으면(12/2 새 설치) 중앙에도 토론 기록이 없다
-  expect(paneTabsFor({ central: true, debate: false, room: false }).more).toEqual([])
+  expect(paneTabsFor({ central: true, debate: false, room: false }).views).toEqual(['info', 'work', 'changes'])
   expect(paneTabIn('log', paneTabsFor({ central: true, debate: false, room: false }))).toBe('info')
 })
 
