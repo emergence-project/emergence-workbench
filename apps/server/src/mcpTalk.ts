@@ -112,10 +112,10 @@ function registerInfoTool(server: McpServer, post: (url: string, payload: unknow
   })
 }
 
-export function registerTalkTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string, main: boolean, commits = false): void {
+export function registerTalkTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string, main: boolean, commits = false, library = false): void {
   if (commits) registerCommitTool(server, post, chat)
-  registerConfirmTool(server, post, chat)
-  registerInfoTool(server, post, chat)
+  // 라이브러리 대화가 부르면 서버가 늘 거절하는 카드 둘 (agentConfirmCard.ts · agentInfoCard.ts)
+  if (!library) { registerConfirmTool(server, post, chat); registerInfoTool(server, post, chat) }
   const base = `/api/agent-chats/${encodeURIComponent(chat)}`
   const annotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
   server.registerTool('chat_message', {

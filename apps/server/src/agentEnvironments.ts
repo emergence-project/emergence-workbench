@@ -9,7 +9,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import YAML from 'yaml'
-import { convKindOf, estimateTokens, FORMS_DIR, FORMS_INDEX, frontMatter, inAppGuide, stripFrontMatter, type AgentSettings, type GuideFile } from '@rw/core'
+import { convKindOf, estimateTokens, FORMS_DIR, FORMS_INDEX, frontMatter, inAppGuide, LIBRARY_RID, stripFrontMatter, type AgentSettings, type GuideFile } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type ChatScope, type ChatWrite, type NewChatBody } from '@rw/core/contract/agentChats'
 import { AGENT_ENVS, type AgentEnv, type AgentEnvironment, type AgentHook, type BriefWhen, type EnvFile, type GuideDoc, type GuideDocs } from '@rw/core/contract/agentEnvironments'
 import { readAboutEntries } from './aboutFiles.js'
@@ -167,7 +167,7 @@ export async function agentEnvironment(id: AgentEnv, o: EnvOpts): Promise<AgentE
     files: [...files, ...(id === 'app' ? repo.map((s): EnvFile => ({ path: skillFile(s.id), title: s.id, layer: 'skill', text: null, changed: false })) : [])],
     lines: got.lines.map(({ group, text }) => ({ group, text })), texts, chars: [...whole].length, tokens: estimateTokens(whole),
     situations: got.situations, skills: { user: user.map(skillView), repo: repo.map(skillView) }, hooks: HOOKS[id],
-    tools: toolsOf(id, o.room, id === 'project' ? { ...noteToolsOff({ rid: o.project?.id ?? NONE, write: got.write, scope: { kind: 'project' } }), ...o.fieldTools } : undefined), boxed: id === 'app' ? o.appBoxed : o.boxed,
+    tools: toolsOf(id, o.room, id === 'project' ? { library: o.project?.id === LIBRARY_RID, ...noteToolsOff({ rid: o.project?.id ?? NONE, write: got.write, scope: { kind: 'project' } }), ...o.fieldTools } : undefined), boxed: id === 'app' ? o.appBoxed : o.boxed,
   }
 }
 
