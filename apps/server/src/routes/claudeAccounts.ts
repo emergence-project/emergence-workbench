@@ -34,7 +34,7 @@ export function userOnly(req: Pick<FastifyRequest, 'headers'>, relay?: Pick<Acco
 
 /** 대화의 계정을 지정하는 요청: 쓴 만큼 돈을 낼 수 있는 계정(why)은 사용자만 고른다. 에이전트 도구로는 어떤 대화도 그런 계정으로 열거나 바꾸지 못한다 */
 export function pickOk(req: Pick<FastifyRequest, 'headers'>, why: string | undefined, device?: AccountsRelay['device']): void {
-  if (why && !byUser(req, { ...(device && { device }) })) throw new WorkbenchError(403, t(`이 계정은 사용자가 화면에서만 고릅니다: ${why}`, `Only you can pick this account, on the screen: ${why}`))
+  if (why && !byUser(req, { ...(device && { device }) })) throw new WorkbenchError(403, t(`이 계정은 사용자가 화면에서만 고릅니다: ${why}. 에이전트는 대화를 연 뒤 도구 account_propose로 이 계정을 제안할 수 있습니다.`, `Only you can pick this account, on the screen: ${why}. An agent can propose it with the tool account_propose once the conversation is open.`))
 }
 
 /** 작업 · 블록을 맡기며 여는 새 대화(core TaskStart)의 계정도 같은 기준으로. 계정을 지정하지 않았으면 보지 않는다 */

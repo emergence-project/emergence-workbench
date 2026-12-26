@@ -95,13 +95,13 @@ export abstract class InfoChats extends EntrustedChats {
     return wireOf(c)
   }
 
-  /** 답을 다음 말로 전하는 카드들. 주제 카드(agentTopicCard.ts)가 제 카드를 더한다 */
+  /** 답을 다음 말로 전하는 카드들. 주제 카드(agentTopicCard.ts)와 계정 카드(agentAccountCard.ts)가 제 카드를 더한다 */
   protected answered(c: Stored): Answered[] { return cardsOf(c).map((card) => ({ card, note: () => infoNote(card) })) }
 
   /** 아직 전하지 않은 답을 다음 말 앞에 붙인다 */
   override send(id: string, m: SendBody, prompt?: string): Chat {
     const c = this.must(id)
-    const notes = CC_COMMAND.test(m.text.trim()) || m.text.trim() === '/usage' ? [] : this.answered(c).filter(({ card: x }) => !x.told && (x.answer === 'changed' || x.answer === 'dropped'))
+    const notes = CC_COMMAND.test(m.text.trim()) || m.text.trim() === '/usage' ? [] : this.answered(c).filter(({ card: x }) => !x.told && (x.answer === 'changed' || x.answer === 'dropped' || x.answer === 'refused'))
     if (!notes.length) return super.send(id, m, prompt)
     for (const x of notes) x.card.told = true
     const next = prompt === undefined && !m.relayed ? '[The user writes:]' : '[End of the automatic message. The next message starts here:]'

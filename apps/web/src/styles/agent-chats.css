@@ -565,6 +565,8 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-ask-more { align-self: flex-start; }
 /* 에이전트의 설명 상자 (12/23 시안 permit-one-press): 설명 한 문장 · 묻는 까닭 · 접힌 명령을 한 상자에 */
 .ac-told { font-size: var(--fs-sm); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+/* 돈 드는 계정 카드의 「지금 계정 → 바꿀 계정」 한 줄 (명세 140) */
+.ac-acct { font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .ac-well .ac-told ~ * { margin-top: var(--sp-1); }
 .ac-well .ac-told ~ .ac-ask-more { display: block; }
 /* 흐름 속 그 자리: 한 줄 */

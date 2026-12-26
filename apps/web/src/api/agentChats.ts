@@ -88,6 +88,8 @@ export const agentChatsApi = {
   confirmCard: (id: string, card: string, answer: ConfirmAnswerBody['answer'], more: { typed?: string; note?: string } = {}) => req(`${base}/${enc(id)}/confirm-card`, send('POST', { card, answer, ...more })).then(one),
   /** 프로젝트 정보 제안 카드에 답한다 (12/23). changed = 화면이 저장을 마친 뒤, edited = 수정 창에서 제안과 다르게 저장 */
   envCard: (id: string, card: string, answer: 'chat' | 'always' | 'denied') => req(`${base}/${enc(id)}/env-card`, send('POST', { card, answer })).then(one),
+  /** 돈이 드는 계정 카드에 답한다 (명세 140). note = 거절 이유 */
+  accountCard: (id: string, card: string, answer: 'switch' | 'refuse', note?: string) => req(`${base}/${enc(id)}/account-card`, send('POST', { card, answer, ...(note && { note }) })).then(one),
   infoCard: (id: string, card: string, answer: 'changed' | 'drop', edited = false) => req(`${base}/${enc(id)}/info-card`, send('POST', { card, answer, ...(edited && { edited }) })).then(one),
   /** 주제 제안 카드에 답한다 (12/26). 뜻은 infoCard와 같다 */
   topicCard: (id: string, card: string, answer: 'changed' | 'drop', edited = false) => req(`${base}/${enc(id)}/topic-card`, send('POST', { card, answer, ...(edited && { edited }) })).then(one),

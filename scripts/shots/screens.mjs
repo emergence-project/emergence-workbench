@@ -236,6 +236,10 @@ export const DEFAULT_SCREENS = [
   ['agent-env-folder', '#/agent/{done}', '청한 폴더나 사이트'],
   ['agent-env-site', '#/agent/{done}', '청한 폴더나 사이트'],
   ['agent-env-done', '#/agent/{done}', '폴더 · 사이트 카드'],
+  // 돈이 드는 계정으로 바꾸자는 카드 (명세 140)
+  ['agent-account-card', '#/agent/{done}', '바꿀 계정'],
+  ['agent-account-card-extra', '#/agent/{done}', '바꿀 계정'],
+  ['agent-account-card-done', '#/agent/{done}', '돈 드는 계정 카드'],
   // 새 대화의 프로젝트 고르기 (11/8 14:16 제안): 입력란 아래 알약 버튼의 메뉴(찾기 · 여럿 고르는 프로젝트 목록 · 고칠 곳 안내, 11/19)
   ['agent-new', '#/agent', '대화 프로젝트 고르기 항목', ['대화 프로젝트 고르기']],
   // 권한 메뉴 (11/26): Claude의 모드 메뉴와 같은 순서 (자동 · 묻기 · 편집 자동 · 계획, 그다음 읽기 전용. 이름은 12/1 「단계 하나를 고르게」로 바꿈)
