@@ -39,8 +39,10 @@ const PASS_HEADERS = ['content-type', 'x-rw-lang', 'accept']
 /**
  * 사용자가 화면에서 눌러야만 하는 길 (피드백 카드 12/1 · 확정 카드 · 프로젝트 정보 카드 12/23 · 주제 카드 12/26에 답하기, routes/agentCentral.ts · 명세 맡기기, routes/appSpecs.ts): 그 라우트는 MCP 입구의 표시(x-rw-agent)가 붙은 요청을 거절한다.
  * 넘길 때는 그 표시가 떨어지므로(PASS_HEADERS) 서버는 화면의 요청으로 본다: 표시가 붙어 온 요청은 넘기지 않고 여기서 거절한다
+ * 설정 카드(명세 139)는 화면의 머리까지 있어야 넘긴다 (SETTING_CARD): 받는 서버는 기기 열쇠만 보고 사용자의 답으로 믿는다
  */
-const SCREEN_ONLY = /^\/api\/(?:agent-chats\/[^/]+\/(?:feedback|confirm|info|topic)-card|agent-work\/specs\/take)$/
+const SETTING_CARD = /^\/api\/agent-chats\/[^/]+\/setting-card$/
+const SCREEN_ONLY =/^\/api\/(?:agent-chats\/[^/]+\/(?:feedback|confirm|info|topic|setting)-card|agent-work\/specs\/take)$/
 
 /**
  * 대화의 계정을 지정할 수 있는 길. 돈이 들 수 있는 계정은 사용자만 고르는데(12/25), 서버의 계정이 그런지는 여기서 모르고 서버는 넘긴 요청의 표시를 보지 못한다:
@@ -161,6 +163,7 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     // 새 대화에서 「이 맥」을 고른 것
     if (req.method === 'POST' && pathOnly === '/api/agent-chats' && req.body && typeof req.body === 'object' && 'here' in req.body && req.body.here === true) return
     if (PICKS.test(pathOnly) && picks(req.body) && !fromScreen(req)) return reply.status(403).send({ error: t('대화의 계정은 사용자가 화면에서만 고릅니다', 'Only you can pick the account of a conversation, on the screen') })
+    if (SETTING_CARD.test(pathOnly) && !fromScreen(req)) return reply.status(403).send({ error: t('설정 카드는 사용자가 그 대화의 카드에서 직접 답합니다', 'Only the user answers a settings card, on the card in that conversation') })
     // 버전이 달라 읽기만: 고치는 요청은 서버에 보내지 않고 어느 쪽을 업데이트할지 알린다
     const g = req.method === 'GET' || req.method === 'HEAD' ? null : gap()
     if (g) return reply.status(409).send({ error: readOnlyNote(g, 'here', cfg.label ?? cfg.machine) })

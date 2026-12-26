@@ -35,6 +35,7 @@ import { InfoCard, InfoCardSpot, infoCardPending } from './AgentInfoCard'
 import { FeedbackCard,FeedbackCardSpot, feedbackCardPending } from './AgentFeedbackCard'
 import { ProjectCard, ProjectCardSpot, projectCardPending } from './AgentProjectCard'
 import { SendCard, SendCardSpot, sendCardPending } from './AgentSendCard'
+import { SettingCard, SettingCardSpot, settingCardPending } from './AgentSettingCard'
 import { TalkHead, TalkNote, TurnsCard, TurnsCardSpot, turnsCardPending } from './AgentTalk'
 import { TopicCard, TopicCardSpot, topicCardPending } from './AgentTopicCard'
 import { Tag } from './parts/Tag'
@@ -167,6 +168,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'env': return docked && envCardPending(it) ? <EnvCardSpot it={it} /> : <EnvCard chat={chat} it={it} />
     case 'info': return docked && infoCardPending(it) ? <InfoCardSpot it={it} /> : <InfoCard chat={chat} it={it} onError={onError} />
     case 'topic': return docked && topicCardPending(it) ? <TopicCardSpot it={it} /> : <TopicCard chat={chat} it={it} onError={onError} />
+    case 'setting': return docked && settingCardPending(it) ? <SettingCardSpot it={it} /> : <SettingCard chat={chat} it={it} onError={onError} />
     case 'todos': return null
     case 'edit': return it.small ? <SmallEditLine chat={chat} it={it} onChanges={onChanges} /> : <EditLine chat={chat} it={it} onChanges={onChanges} />
     case 'blocked': return <li className="ac-note" data-ui="막은 일"><span className="ac-tool mono">{it.tool}</span><span>{t('막음', 'Blocked')} · {it.reason}</span></li>

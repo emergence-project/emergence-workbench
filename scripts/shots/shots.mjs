@@ -708,6 +708,33 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
       })
     }
+    if (name.startsWith('agent-setting-') && done) {
+      // 설정 제안 카드 (명세 139): 위와 같이 대화 응답만 바꾸고, 계정 목록도 예시로 바꾼다. 저장하는 요청은 막는다
+      await page.goto('about:blank')
+      const at = new Date().toISOString(), en = options.lang === 'en', same = (s) => ({ ko: s, en: s })
+      const acct = (id, title, five, week, more = {}) => ({ id, name: title, login: true, ...(five !== undefined && { limits: { at, five: { used: five }, week: { used: week } } }), ...more })
+      const names = en ? ['Lab subscription', 'My subscription', 'Console account', 'Spare subscription'] : ['연구실 구독', '개인 구독', '콘솔 계정', '예비 구독']
+      const cost = en ? 'a Console account is billed for what you use' : '콘솔 계정은 쓴 만큼 요금을 냅니다'
+      const accounts = [acct('default', names[0], 62, 91), acct('a1', names[1], 8, 23), acct('a2', names[2], undefined, undefined, { type: 'console', billing: 'console', cost, spend: { month: at.slice(0, 7), usd: 12, limit: 50 } }), acct('a3', names[3], 40, 55)]
+      const list = { kind: 'claude', accounts, base: name === 'agent-setting-moved' ? 'a3' : 'default', roles: { central: 'default' }, unset: ['central'], cli: true }
+      const now = { value: 'default', label: same(names[0]) }
+      const card = {
+        kind: 'setting', at, id: 'shot-setting-1', setting: 'claude-default-account', name: { ko: 'Claude 기본 계정', en: 'Claude default account' }, now, next: { value: 'a1', label: same(names[1]) }, warns: [],
+        why: en ? 'The weekly limit of the account in use is at 91%, so today\'s work may stop before it ends.' : '지금 계정의 이번 주 한도가 91%라, 오늘 맡긴 일이 끝나기 전에 멈출 수 있습니다.',
+      }
+      const costly = { ...card, next: { value: 'a2', label: same(names[2]) }, warns: [{ ko: `돈이 들 수 있습니다: ${cost}`, en: `This may cost money: ${cost}` }], screen: true, why: en ? 'Both subscription accounts reached their limits.' : '구독 계정 둘이 모두 한도에 걸렸습니다.' }
+      const screenOnly = { kind: 'setting', at, id: 'shot-setting-1', setting: 'agent-sign-in', name: { ko: '에이전트 계정 추가 · 로그인 · 제거', en: 'Adding, signing in and removing agent accounts' }, warns: [], screen: true, why: en ? 'The lab subscription is signed out, so conversations cannot run on it.' : '연구실 구독의 로그인이 풀려 대화를 열지 못합니다.' }
+      const cards = name === 'agent-setting-done' ? [{ ...card, id: 'shot-setting-a', answer: 'changed' }, { ...card, id: 'shot-setting-b', answer: 'dropped' }, { ...screenOnly, id: 'shot-setting-c', answer: 'opened' }]
+        : [name === 'agent-setting-cost' ? costly : name === 'agent-setting-screen' ? screenOnly : card]
+      await page.route(/\/api\/claude-accounts/, (route) => route.request().method() === 'GET' ? route.fulfill({ json: list }) : route.abort())
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
+      })
+    }
     if (name.startsWith('agent-topic-') && done) {
       // 주제 제안 카드 (12/25 피드백 18:59): 위와 같이 대화 응답만 바꾼다. 「수정」(edit)은 실제 주제의 값으로 견주므로 지금 값을 그대로 둔다
       await page.goto('about:blank')
@@ -1277,7 +1304,7 @@ try {
       await page.goto('about:blank')
     }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
-    if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-setting-') || name.startsWith('agent-env-')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-central-info' || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }

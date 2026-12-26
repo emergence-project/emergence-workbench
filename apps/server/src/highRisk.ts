@@ -56,6 +56,9 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
   // 확정 카드 (명세 95): 사용자가 고른 연구 저장소의 브랜치를 앱이 GitHub에 올리고 합친다
   { key: 'confirm', ko: '연구 저장소를 올리고 합치는 코드 · 그 시험', en: 'code that pushes and merges research repositories, and its tests', extra: true,
     paths: ['apps/server/src/repoConfirm.ts', 'apps/server/src/agentConfirmCard.ts', 'apps/server/src/repoConfirm.test.ts', 'apps/server/src/agentConfirmCard.test.ts'] },
+  // 설정 제안 카드 (명세 139): 카드의 답이 사용자의 것인지 가리고, 무엇을 어디에 저장하는지 정한다
+  { key: 'setting', ko: '설정 제안 카드와 그 목록 · 그 시험', en: 'the settings proposal card, its list of settings, and its tests', extra: true,
+    paths: ['packages/core/src/setting-list.ts', 'apps/server/src/agentSettingCard.ts', 'apps/server/src/routes/agentSettingCard.ts', 'apps/server/src/agentSettingCard.test.ts'] },
 ]
 
 /** 안내 글 (중앙의 표 합치기 줄 · 하위 대화 몫, centralRules.ts) */

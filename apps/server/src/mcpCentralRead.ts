@@ -64,6 +64,7 @@ function itemLine(i: ChatItem, last: boolean): string | undefined {
     case 'confirm': return `confirm card ${i.id} (user only) ${i.answer ?? 'WAITING'}${i.state ? ` ${i.state}` : ''}: ${i.repo.slug} ${i.branch} → ${i.base}${i.pr ? ` · PR #${i.pr.number}` : ''}${i.why ? ` · ${flat(i.why, 200)}` : ''}`
     case 'info': return `project info card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} · ${Object.keys(i.next).join(', ')} · ${flat(i.why, 200)}`
     case 'topic': return `topic card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} › ${flat(i.now.title, 80)} (${i.topic}) · ${Object.keys(i.next).join(', ')} · ${flat(i.why, 200)}`
+    case 'setting': return `settings card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.setting}${i.next ? ` → ${flat(i.next.label.en, 80)}` : ''}${i.screen ? ' (opens the settings screen)' : ''} · ${flat(i.why, 200)}`
     case 'env': return `folder or site request card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.want} ${flat(i.place, 200)} · ${flat(i.why, 200)}`
     case 'todos': return `todos ${i.todos.filter((x) => x.state === 'completed').length}/${i.todos.length}`
     case 'edit': return `edit ${i.file} +${i.added} −${i.removed}${i.via ? ' (by command)' : ''}`

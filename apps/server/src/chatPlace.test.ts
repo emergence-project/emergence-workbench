@@ -112,6 +112,14 @@ describe('대화를 서버에서', () => {
       await app.inject({ method: 'POST', url: `/api/agent-chats/s1/${p}`, payload: { card: 'c1', answer: 'changed' } })
       expect(calls.at(-1)!.url).toBe(`https://studio.example.ts.net/api/agent-chats/s1/${p}`)
     }
+    // 설정 제안 카드(명세 139)의 답은 화면의 머리가 없으면 넘기지 않는다: 받는 서버는 기기 열쇠만 보고 사용자의 답으로 믿는다
+    for (const headers of [{ 'x-rw-agent': 'claude-code' }, { 'x-rw-agent': 'claude-code', 'x-rw-screen': '1' }, {}]) {
+      const before = calls.length
+      expect((await app.inject({ method: 'POST', url: '/api/agent-chats/s1/setting-card', payload: { card: 'c1', answer: 'changed' }, headers })).statusCode).toBe(403)
+      expect(calls).toHaveLength(before)
+    }
+    await app.inject({ method: 'POST', url: '/api/agent-chats/s1/setting-card', payload: { card: 'c1', answer: 'changed' }, headers: { 'x-rw-screen': '1' } })
+    expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1/setting-card')
     // 서버에서 도는 대화의 것은 전처럼 넘긴다
     await app.inject({ method: 'POST', url: '/api/agent-central/help', payload: { chat: 's1', text: '도와 주세요' } })
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-central/help')

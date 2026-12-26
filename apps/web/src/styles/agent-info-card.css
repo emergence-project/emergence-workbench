@@ -15,4 +15,6 @@
 .ac-change-name { font-size: var(--t-side-fs); font-weight: var(--t-side-fw); color: var(--t-side-c); overflow-wrap: anywhere; }
 .ac-change-text { margin-top: var(--sp-1); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .ac-change-text .memo-text { margin-top: 0; }
-.ac-change-fields { grid-template-columns: max-content minmax(0, 1fr); align-items: start; margin-top: var(--sp-2); }
+/* 설정 제안 카드(AgentSettingCard.tsx)의 추가 설명 안 경고: 한 줄을 다 쓴다 */
+.ac-set-warn { flex-basis: 100%; display: flex; gap: var(--sp-1); color: var(--s-caution); font-weight: var(--fw-medium); }
+.ac-change-fields {grid-template-columns: max-content minmax(0, 1fr); align-items: start; margin-top: var(--sp-2); }

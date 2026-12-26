@@ -230,6 +230,12 @@ export const DEFAULT_SCREENS = [
   ['agent-topic-long', '#/agent/{done}', '바꿀 주제'],
   ['agent-topic-edit', '#/agent/{done}', '주제 설명', ['주제 수정하기 버튼']],
   ['agent-topic-done', '#/agent/{done}', '주제 제안 카드'],
+  // 설정 제안 카드 (명세 139): 승인 · 돈이 들 수 있는 계정(설정 열기만) · 제안한 뒤 바뀜 · 화면만 여는 설정 · 답한 뒤의 줄 (shots.mjs)
+  ['agent-setting-card', '#/agent/{done}', '변경할 설정'],
+  ['agent-setting-cost', '#/agent/{done}', '변경할 설정'],
+  ['agent-setting-moved', '#/agent/{done}', '설정 카드 경고', ['설정 승인 버튼']],
+  ['agent-setting-screen', '#/agent/{done}', '변경할 설정'],
+  ['agent-setting-done', '#/agent/{done}', '설정 제안 카드'],
   // 폴더 · 사이트를 청하는 카드 (명세 138): 폴더 · 사이트 · 답한 뒤의 줄 (shots.mjs)
   ['agent-env-folder', '#/agent/{done}', '청한 폴더나 사이트'],
   ['agent-env-site', '#/agent/{done}', '청한 폴더나 사이트'],

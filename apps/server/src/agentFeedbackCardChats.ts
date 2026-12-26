@@ -3,12 +3,15 @@
  * agentCentral.ts가 줄 수 한도에 닿아 있어 MockupChats처럼 따로 둔다
  */
 import type { CentralFreshDraft, Chat, ChatMessageBody, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardReviseBody, FeedbackCardText, ProjectCardAnswerBody, ProjectCardAskBody, SendCardAnswerBody, SendCardAskBody, SendToProjectBody, SendToProjectDone } from '@rw/core/contract/agentChats'
+import type { SettingAnswerBody, SettingAskBody, SettingAsked, SettingRows } from '@rw/core/contract/agentSettingCard'
 import { CentralChats } from './agentCentral.js'
 import { ensureMain, freshMain, freshMainDraft, followState, MAIN_TASK, isOldMain, openMain, setMain, unshelve, yieldMain, type MainHost } from './agentMainChat.js'
-import { rowOf, wireOf, type SendBody } from './agentChatsBase.js'
+import { rowOf, wireOf, type SendBody, type Stored } from './agentChatsBase.js'
 import { answerFeedbackCard, feedbackCardNote, openFeedbackCard, openFeedbackCards, reviseFeedbackCard, type FeedbackCard } from './agentFeedbackCard.js'
 import { answerProjectCard, firstTask, openProjectCard, openProjectCards, projectCardNote, tidyProject } from './agentProjectCard.js'
 import { answerSendCard, openSendCard, openSendCards, sendCardNote, sendTask, sendText, sendTitle, tidySend } from './agentSendCard.js'
+import { answerSettingCard, draftSettingCard, openSettingCard, openSettingCards, settingCards, settingNote, settingRows, type ReadSource } from './agentSettingCard.js'
+import type { Answered } from './agentInfoCard.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -119,6 +122,30 @@ export class FeedbackCardChats extends CentralChats {
     return { kid: kid.id }
   }
 
+  /** setting_list (명세 139) */
+  settingList(read: ReadSource): Promise<SettingRows> { return settingRows(read) }
+
+  /** setting_propose (명세 139): 중앙 대화에 설정 제안 카드를 연다. 아무것도 바꾸지 않는다 */
+  async settingCardAsk(b: SettingAskBody, read: ReadSource): Promise<SettingAsked> {
+    const card = await draftSettingCard(b, read), c = this.central()
+    if (!c) throw new WorkbenchError(409, t('중앙 대화가 없습니다', 'There is no central conversation'))
+    const { opened, ...asked } = openSettingCard(c, card)
+    if (opened) this.touch(c)
+    return asked
+  }
+
+  /** 사용자가 설정 카드에 답한다 (화면의 길만, routes/agentSettingCard.ts) */
+  async settingCardAnswer(id: string, b: SettingAnswerBody, read: ReadSource): Promise<Chat> {
+    const c = this.must(id)
+    await answerSettingCard(c, b, read)
+    this.touch(c)
+    return wireOf(c)
+  }
+
+  protected override answered(c: Stored): Answered[] {
+    return [...super.answered(c), ...settingCards(c).map((card) => ({ card, note: () => settingNote(card) }))]
+  }
+
   /** 프로젝트의 주 대화 (agentMainChat.ts, 12/15 사용자): 정하기 · 프로젝트를 처음 열 때 만들기 */
   setMain(id: string, main: boolean): Chat { return setMain(this.mainHost, id, main) }
   ensureMain(rid: string): Chat | undefined { return ensureMain(this.mainHost, rid) }
@@ -157,7 +184,7 @@ export class FeedbackCardChats extends CentralChats {
     const made = super.freshStart(from, text)
     // 옛 중앙은 보관되며 줄이 압축될 수 있다: must로 풀어 읽는다
     const old = this.chats.has(from) ? this.must(from) : undefined, c = this.chats.get(made.id)
-    const open = old && c && old !== c ? [...openFeedbackCards(old.items), ...openProjectCards(old.items), ...openSendCards(old.items)] : []
+    const open = old && c && old !== c ? [...openFeedbackCards(old.items), ...openProjectCards(old.items), ...openSendCards(old.items), ...openSettingCards(old.items)] : []
     if (!old || !c || !open.length) return made
     old.items = old.items.filter((it) => !open.some((x) => x === it))
     c.items.push(...open)

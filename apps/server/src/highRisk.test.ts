@@ -64,6 +64,10 @@ describe('고위험 영역 목록', () => {
     for (const f of ['packages/core/src/spec-progress.mjs', 'packages/core/src/spec-progress.d.mts', 'apps/server/src/appDocsCourse.test.ts']) expect(riskAreaOf(f)?.key, f).toBe('gate')
   })
 
+  it('설정 제안 카드와 그 목록도 막는다 (명세 139)', () => {
+    for (const f of ['packages/core/src/setting-list.ts', 'apps/server/src/agentSettingCard.ts', 'apps/server/src/routes/agentSettingCard.ts', 'apps/server/src/agentSettingCard.test.ts']) expect(riskAreaOf(f)?.key, f).toBe('setting')
+  })
+
   it('앱 비밀번호와 그것을 묻는 일의 표도 막는다 (명세 140)', () => {
     for (const f of ['apps/server/src/appPassword.ts', 'apps/server/src/appPasswordGuard.ts', 'apps/server/src/routes/appPassword.ts', 'apps/server/src/appPassword.test.ts', 'apps/server/src/appPasswordGuard.test.ts']) expect(riskAreaOf(f)?.key, f).toBe('password')
   })
