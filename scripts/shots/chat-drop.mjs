@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { chromium, request } from 'playwright-core'
+import { caseBrowser } from './boxed.mjs'
 
 // 에이전트 입력란에 파일 끌어 놓기 (12/2 「그림 파일 드롭이 안 된다」, chatDrop.ts): 끌고 들어오면 입력란이 놓을 곳으로 보이고,
 // 놓으면 붙여넣기 · 「파일 · 그림 올리기」와 같은 그림 카드(정사각 작은 그림, 12/2)나 파일 타일(12/26)이 붙는다. 입력란이 든 대화 칸 어디에 놓아도 붙고, 그 밖에 놓으면 아무 일이 없다(창이 그 파일로 넘어가지 않음).
@@ -20,7 +21,7 @@ const api = await request.newContext({ baseURL: base.href })
 const registry = await (await api.get('/api/researches')).json()
 assert.equal(registry.sandbox, true, 'Requires a sandbox server')
 const rid = registry.researches[0].id
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+const browser = await caseBrowser(chromium)
 // 끌어 올 파일: 1×1 PNG 하나와 글 파일 하나 (실행마다 임시 폴더, 끝나면 지운다)
 const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'rw-chat-drop-'))
 const png = path.join(tmp, 'drop-shot.png')

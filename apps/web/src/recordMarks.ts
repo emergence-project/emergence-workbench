@@ -45,23 +45,51 @@ function visibleText(root: HTMLElement): { text: string; points: (TextPoint | nu
   return { text: chars.join(''), points }
 }
 
-/** Read mode/split preview selection. Quotes always come from source, never HTML textContent. */
+/** The part of `range` inside `node` has text. A triple click ends at the start of the next block, which it does not select. */
+function selectsTextOf(range: Range, node: Element): boolean {
+  if (!range.intersectsNode(node)) return false
+  const part = document.createRange()
+  part.selectNodeContents(node)
+  if (part.comparePoint(range.startContainer, range.startOffset) === 0) part.setStart(range.startContainer, range.startOffset)
+  if (part.comparePoint(range.endContainer, range.endOffset) === 0) part.setEnd(range.endContainer, range.endOffset)
+  return !!part.toString().trim()
+}
+
+/**
+ * Read mode/split preview selection. The quote comes from source, never HTML textContent.
+ * When its place in the source is not found (or the text is not in the source at all, as a report's conclusion line),
+ * the selection keeps the visible text alone, with line 0 = no place, so the menu still opens.
+ */
 export function readRecordSelection(root: HTMLElement, selection: Selection, source: string, contentOffset = 0): RecordSelection | null {
   if (!selection.rangeCount || selection.isCollapsed) return null
-  const range = selection.getRangeAt(0)
-  if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) return null
+  const range = selection.getRangeAt(0).cloneRange()
+  if (!root.contains(range.startContainer)) return null
+  if (!root.contains(range.endContainer)) {
+    // A triple click on the last paragraph ends at the start of what follows the note
+    const over = range.cloneRange()
+    over.setStart(root, root.childNodes.length)
+    if (over.toString().trim()) return null
+    range.setEnd(root, root.childNodes.length)
+  }
   const visible = visibleText(root)
   let from = -1, to = -1
+  const touched = new Map<Element, boolean>()
   visible.points.forEach((point, index) => {
     if (!point) return
     // Any touched formula is taken whole; text characters must lie inside the selection.
-    if (point.node instanceof Text ? range.comparePoint(point.node, point.from) !== 0 || range.comparePoint(point.node, point.to) !== 0 : !range.intersectsNode(point.node)) return
+    if (point.node instanceof Text) {
+      if (range.comparePoint(point.node, point.from) !== 0 || range.comparePoint(point.node, point.to) !== 0) return
+    } else {
+      if (!touched.has(point.node)) touched.set(point.node, selectsTextOf(range, point.node))
+      if (!touched.get(point.node)) return
+    }
     if (from < 0) from = index
     to = index + 1
   })
   if (from < 0) return null
   const raw = sourceRangeFromRendered(source, visible.text, { from, to }, contentOffset)
-  const anchor = raw && selectionAnchor(source, raw.from, raw.to)
+  const quote = visible.text.slice(from, to).trim()
+  const anchor = (raw && selectionAnchor(source, raw.from, raw.to)) ?? (quote ? { quote, line: 0, prefix: '', suffix: '' } : null)
   if (!anchor) return null
   const rect = range.getBoundingClientRect()
   // 캡션을 고르면 그 그림에 대한 기록: 가리킨 곳에 「그림」과 파일 이름을 함께 남긴다 (11/8 16:03 피드백, 11/13 진행)

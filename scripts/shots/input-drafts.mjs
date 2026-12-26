@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium, request } from 'playwright-core'
+import { caseBrowser } from './boxed.mjs'
 
 // Browser regressions; every write from the page is intercepted. Only the conversation cases (changes draft, say box) create sandbox conversations through the API.
 // pnpm test:browser (browser-check.mjs) builds, starts a fresh sandbox and runs this; CI runs it on every PR.
@@ -22,7 +23,7 @@ const tasksPath = `/api/researches/${encodeURIComponent(rid)}/tasks`
 const source = await (await api.get(tasksPath)).json()
 const original = source.tasks.find((t) => t.id === taskId)
 assert(original && original.asks.length >= 2, 'Requires the two-question sandbox task')
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+const browser = await caseBrowser(chromium)
 const checks = []
 const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 function deferred() { let resolve = /** @type {(value?: unknown) => void} */ (() => {}); const promise = new Promise((r) => { resolve = r }); return { promise, resolve } }
