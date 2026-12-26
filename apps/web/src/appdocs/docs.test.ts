@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { firstHeading, isProtected, protectedPaths, readSpecDoc, REPORT_PARTS, specFrontMatter, SPEC_STATES } from '@rw/core'
+import { changedAfterApproval, firstHeading, isProtected, protectedPaths, readSpecDoc, REPORT_PARTS, specFrontMatter, specSection, SPEC_STATES } from '@rw/core'
 import type { AboutIndex } from '@rw/core/contract/aboutIndex'
 import { aboutAreas } from '@rw/core/contract/aboutIndex'
 import type { AppDocs, AppDraft } from '../api'
@@ -243,6 +243,27 @@ describe('글 한 장', () => {
     // 새 양식은 ##에서만 나눈다
     const now = specReport('## 1. 목표\n가\n\n## 2. 배경\n나\n\n## 3. 변경\n**목표.** 굵은 글\n\n## 7. 작업 계획\n- PR 1: 다\n\n## 11. 참고\n### 견준 방식\n라')
     expect(at(now)).toMatchObject({ 목표: '가', 배경: '나', 변경: '**목표.** 굵은 글', '작업 계획': '- PR 1: 다', 참고: '### 견준 방식\n라' })
+  })
+  it('새 양식의 「내가 읽을 것」은 「참고」로 가고, 1–6번 칸은 승인 판정이 보는 글과 같다', () => {
+    const own = '- **변경.** 숨긴 변경\n- **정할 것.** 없음.\n- **위험.** 숨긴 위험\n- **확인할 것.** 숨긴 그림'
+    const brief = ['목표', '배경', '변경', '정할 것', '위험', '확인할 것'], fresh = `# 200 보기\n\n${REPORT_PARTS.map((n, i) => `## ${i + 1}. ${n}\n\n${n}의 글 하나.\n\n- ${n}의 글 둘.`).join('\n\n')}`
+    const at = (t: string) => { const r = specReport(docText(t).body); return { ...Object.fromEntries(r.parts.map((p) => [p.name, p.text ?? ''])), extra: r.extra } as Record<string, string> & { extra: string[] } }
+    const put = (t: string, more: string) => t.replace('\n\n## 12. 승인', `\n\n${more}\n\n## 12. 승인`)
+    // 제목이면 참고의 작은 제목으로, 굵은 글씨면 참고의 글 그대로
+    const headed = put(fresh, `## 내가 읽을 것\n\n${own}`), bold = put(fresh, `**내가 읽을 것.**\n${own}`)
+    expect(at(headed).extra).toEqual(['내가 읽을 것'])
+    expect(at(headed)['참고']).toContain(`### 내가 읽을 것\n\n${own}`)
+    expect(at(bold)['참고']).toContain(`**내가 읽을 것.**\n${own}`)
+    // 같은 칸을 두 번 적어도 화면과 승인 판정(core)이 같은 글을 본다
+    const twice = put(fresh, '## 5. 위험\n\n더한 위험')
+    for (const t of [fresh, headed, bold, twice, read('.agents/specs/146-spec-report-form.md')]) for (const n of brief) expect(at(t)[n], n).toBe(specSection(specFrontMatter(t).body, n))
+    expect(at(twice)['위험']).toContain('더한 위험')
+    for (const t of [fresh, headed, bold]) {
+      for (const n of brief) { const next = t.replace(`${n}의 글 하나.`, '바뀐 글.'); expect(at(next)[n], n).toContain('바뀐 글.'); expect(changedAfterApproval(t, next), n).toEqual([n === '목표' ? '목표' : '승인할 내용']) }
+      expect(changedAfterApproval(t, t.replace('참고의 글 하나.', '바뀐 글.'))).toEqual([])
+    }
+    // 옛 양식은 전과 같이 네 칸으로 나눈다
+    for (const head of ['**내가 읽을 것.**', '## 내가 읽을 것']) expect(at(`${head}\n${own}\n\n**목표.** 가`)).toMatchObject({ 목표: '가', 변경: '숨긴 변경', '정할 것': '없음.', 위험: '숨긴 위험', '확인할 것': '숨긴 그림', 참고: '', extra: [] })
   })
   it('실제 명세는 칸으로 나눠도 낱말을 잃지 않고, 옛 양식의 넷은 앞의 여섯 칸에 있다', () => {
     const words = (s: string) => s.replace(/[*#`.()\s-]+/g, ' ').split(' ').filter(Boolean).sort()
