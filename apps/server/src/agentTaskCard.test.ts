@@ -2,12 +2,15 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
 import type { TaskCard } from '@rw/core/contract/taskCard'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { TASK_CARDS_MAX } from './agentTaskCard.js'
 import { buildApp } from './app.js'
+import { createMcpServer } from './mcp.js'
 
 const tmp: string[] = [], apps: ReturnType<typeof buildApp>[] = [], seen: RunInput[] = []
 afterEach(async () => {
@@ -199,5 +202,38 @@ describe('작업 제안 카드에 답하기', () => {
     expect(first).toContain('chose not to create it')
     expect(first).toContain('다음은?')
     expect(await s.say('또?')).not.toContain('Task card')
+  })
+})
+
+// 지침은 도구 설명에 있다 (이미 열린 주 대화에도 닿게). 여기서는 주 대화가 받는 글만 본다: 에이전트가 실제로 따르는지는 재지 않는다
+describe('주 대화가 받는 작업 제안의 지침', () => {
+  const guide = async (o: { main?: boolean; library?: boolean }) => {
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    await createMcpServer({ baseUrl: 'http://127.0.0.1:1', account: '', chat: 'c-1', ...o }).connect(a)
+    const c = new Client({ name: 'test', version: '0' })
+    await c.connect(b)
+    const tools = (await c.listTools()).tools
+    await c.close()
+    return { names: tools.map((t) => t.name), text: tools.find((t) => t.name === 'task_propose')?.description }
+  }
+
+  it('주 대화에만 있다', async () => {
+    expect((await guide({ main: true })).text).toBeTruthy()
+    expect((await guide({})).text).toBeUndefined()
+    expect((await guide({ main: true, library: true })).text).toBeUndefined()
+  })
+
+  it('카드를 내기 전에 작업 목록을 보고, 비슷한 작업은 카드 대신 링크로 알리고 묻게 한다', async () => {
+    const { names, text } = await guide({ main: true })
+    expect(names).toContain('list_tasks')
+    expect(text).toMatch(/Before the first call, read list_tasks\. If a similar task exists, open no card for that one: name the existing task with a link and its state, and ask the user/)
+  })
+
+  it('여섯 가지를 먼저 찾아보게 하고, 모르는 것은 지어내지 않고 묻게 한다', async () => {
+    const { text } = await guide({ main: true })
+    const look = text!.slice(text!.indexOf('Look these up in the project'), text!.indexOf('Write only what you know'))
+    for (const field of ['why', 'sofar', 'refs', 'end', 'limits', 'output']) expect(look).toContain(`(${field})`)
+    expect(text).toContain('Never invent a value to fill a field.')
+    expect(text).toMatch(/When something you do not know would change the work, put it in asks/)
   })
 })
