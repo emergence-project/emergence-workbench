@@ -8,6 +8,10 @@ export const Icon = {
   tree: <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2" /><circle cx="6" cy="19" r="2" /><circle cx="18" cy="19" r="2" /><path d="M12 7v4M12 11c-6 0-6 3-6 6M12 11c6 0 6 3 6 6" /></svg>,
   /** 연구(프로젝트): 플라스크 (10/16 아이콘 검토). Git 갈래 `branch`와 따로 둔다 */
   research: <svg viewBox="0 0 24 24"><path d="M14 3v5.5l5.6 9.8A1.8 1.8 0 0 1 18 21H6a1.8 1.8 0 0 1-1.6-2.7L10 8.5V3" /><path d="M6.8 15h10.4M8.5 3h7" /></svg>,
+  /** 공부 (학사모) · 일정 · 개발 현황 (12/26 폰) */
+  study: <svg viewBox="0 0 24 24"><path d="M12 5L2.5 9.5 12 14l9.5-4.5zM6.5 11.5V16c1.5 1.5 3.5 2.2 5.5 2.2s4-.7 5.5-2.2v-4.5M21.5 9.5V15" /></svg>,
+  calendar: <svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14" rx="2" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" /></svg>,
+  bars: <svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6" /></svg>,
   library: <svg viewBox="0 0 24 24"><path d="M5 4.5h4v15H5zM10 4.5h4v15h-4z" /><path d="M15.5 5.2l3.6-1 3.4 14.5-3.6 1z" transform="translate(-2 0.5)" /></svg>,
   search: <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></svg>,
   /** 돋보기 안 체크: 다른 에이전트의 검토 (11/23 시안 side-icons-review-changes 안 가) */

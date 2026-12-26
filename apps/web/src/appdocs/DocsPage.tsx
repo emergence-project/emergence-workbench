@@ -19,7 +19,7 @@ import { qk } from '../queries'
 import { go, href, type Route } from '../router'
 import { BundleBox, Boxes, bundleBox, DocBox, Fold, LockMark, Meter, Sec, sourceName, SpecBox, SpecLine, StateTags, stateName, UnreadBar, useChats } from './docParts'
 import { AgentGroups, agentGroups } from './AgentGroups'
-import { claimKey, DocTalkButton, useAppChats, useSpecClaims } from './claims'
+import { claimKey, useDocTalk, useAppChats, useSpecClaims } from './claims'
 import { DocView, docLinks, QuoteFold, Reading } from './DocView'
 import { DocsHome } from './DocsHome'
 import { atTime } from './docTime'
@@ -29,12 +29,21 @@ import { docText, readVision, type Vision } from './text'
 import { askEdit } from './drafts'
 import { useDocs } from './useDocs'
 import { useSend } from './write'
+import { useScreenBar } from '../phone/screen'
+import { Icon } from '../icons'
 
 type DocsRoute = Extract<Route, { page: 'docs' }>
 /** 화면이 저마다 다른 탭. 그 밖의 탭은 index.yaml의 모양(묶음 · 글 하나 · 폴더)대로 그린다 */
 const GOALS = 'goals', SPECS = 'specs'
 /** 에이전트가 받는 지침을 설명하는 소개의 글 */
 const GUIDES_ABOUT = 'agents/agent-guides'
+
+/** 폰: 이름과 「에이전트와 대화하기」는 머리줄과 ⋯에 있다. 화면마다 훅의 수가 달라지지 않게 따로 둔다 */
+function DocsBar({ title, talk, claims, chats }: { title: string; talk: boolean; claims: ReturnType<typeof useSpecClaims>; chats: ReturnType<typeof useChats> }) {
+  const at = useDocTalk({ file: TODO_FILE, title: t('할 일', 'To-dos'), kind: 'file' }, claims, chats)
+  useScreenBar({ title, items: [talk && { label: t('에이전트와 대화하기', 'Talk with an agent'), ui: '글의 대화', lead: Icon.sparkList, onClick: at.start }] })
+  return <>{at.sheet}</>
+}
 
 /** 앱 문서 (명세 133): 앱 개발의 글을 한자리에서 읽고, 글을 열어 고치고 승인한다 */
 export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; rightOpen: boolean; onSaved(m: string): void }) {
@@ -65,9 +74,9 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
         <PaneHead className="about-tools" ui="머리줄">
           <span className="crumb">{area ? route.tab && up(route.tab) : (guide || bundle || page) && up(view)}<b>{title}</b></span>
           {(bundle?.locked || guide?.kind === 'locks' || (!route.id && tab?.locked)) && <LockMark />}
-          {(view === ABOUT_TAB || (phone && talks && view === STATUS_TAB)) && <span className="ad-acts" data-ui="글에 하는 일">{view === ABOUT_TAB ? <AboutHeadCount current={undefined} />
-            : <DocTalkButton doc={{ file: TODO_FILE, title: t('할 일', 'To-dos'), kind: 'file' }} claims={claims} chats={chats} />}</span>}
+          {view === ABOUT_TAB && <span className="ad-acts" data-ui="글에 하는 일"><AboutHeadCount current={undefined} /></span>}
         </PaneHead>
+        {phone && <DocsBar title={title} talk={!!talks && view === STATUS_TAB} claims={claims} chats={chats} />}
         {list?.prs.error && <div className="file-notice" data-ui="받지 못함"><span title={list.prs.error}>{list.fetchedAt ? t(`GitHub에 닿지 못해 ${atTime(list.fetchedAt)}에 받은 글을 보입니다.`, `GitHub cannot be reached; showing the docs received ${atTime(list.fetchedAt)}.`) : t('GitHub에 닿지 못해 마지막으로 받은 글을 보입니다.', 'GitHub cannot be reached; showing the docs received last.')}{model.editable && ` ${t('승인과 저장은 이 컴퓨터에 두었다가 연결되면 보냅니다.', 'Approvals and saves are kept on this computer and sent when the connection is back.')}`}</span><TextButton data-ui="다시 받기" onClick={() => void query.refetch()}>{t('다시 받기', 'Fetch again')}</TextButton></div>}
         {list?.docs.some((x) => x.spec?.unread) && <UnreadBar />}
         <div className="scroll">

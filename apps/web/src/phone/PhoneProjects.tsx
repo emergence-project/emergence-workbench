@@ -13,15 +13,15 @@ import { qk } from '../queries'
 import { RecordBoard, useBoardState } from '../RecordBoard'
 import { usePanelTurnTop } from '../RecordsPanelTurns'
 import { recordRoute, SIDE_KINDS } from '../recordsPanelHelpers'
-import { go, type Route } from '../router'
+import { go } from '../router'
 import { StatusDot } from '../parts/StatusDot'
 import { judgeOrder } from '../taskView'
 import { proposalDraft, TaskCard, TaskDialog, type TaskDraft } from '../WorkTasks'
-import { ChatLine, NewChat, rank, useChatList } from '../AgentChats'
-import { Sheet } from './Sheet'
+import { ChatLine, rank, useChatList } from '../AgentChats'
+import { useScreenBar } from './screen'
+import { MakeSheet, type MakeStep } from './MakeSheet'
 import { Empty } from '../parts/Empty'
 import { Segmented } from '../parts/Segmented'
-import { Button, TextButton } from '../parts/Button'
 import { scanTasks } from '../projectQueries'
 
 /**
@@ -64,11 +64,6 @@ export function PhoneProjects({ rid, view = 'topics', tid, onSaved }: { rid?: st
   )
 }
 
-function Swatch({ r }: { r: ResearchListItem }) {
-  const style: Record<string, string> = { background: projectColor(r.id, r.color) }
-  return <span className="ph-swatch" style={style} aria-hidden />
-}
-
 const STATUS_ORDER: BlockStatus[] = ['in-progress', 'blocked', 'solved', 'stopped']
 
 /** 상태마다 노트 수: 색 점과 수 (0은 빼고) */
@@ -95,22 +90,10 @@ function ProjectList({ projects, empty }: { projects: ResearchListItem[]; empty:
       bottom={ns.length > 0 && <><span>{t(`노트 ${ns.length}`, plural(ns.length, 'note'))}</span><StatusCounts notes={ns} /></>} />
   }
   return <>
-    <h1 className="sr-only">{t('프로젝트', 'Projects')}</h1>
     {active.map(card)}
     {others.length > 0 && <section className="ph-group"><h2>{t('멈춘 · 끝난 프로젝트', 'Paused and done')}</h2>{others.map(card)}</section>}
     {!shown.length && <Empty className="ph-empty">{empty}</Empty>}
   </>
-}
-
-/** 위쪽 머리: 뒤로(한 단계 위) · 이름 */
-function Head({ back, backLabel, title, children }: { back: Route; backLabel: string; title: ReactNode; children?: ReactNode }) {
-  return (
-    <div className="ph-nav">
-      <TextButton className="ph-back" onClick={() => go(back)}>{Icon.back}{backLabel}</TextButton>
-      <h1>{title}</h1>
-      {children}
-    </div>
-  )
 }
 
 const VIEWS: { key: ProjectsView; label: () => string }[] = [
@@ -121,8 +104,15 @@ const VIEWS: { key: ProjectsView; label: () => string }[] = [
 ]
 
 function ProjectPage({ project: p, view, onSaved }: { project: ResearchListItem; view: ProjectsView; onSaved(m: string): void }) {
+  // 만들기는 ⋯에 둔다: 안쪽 화면의 머리줄 오른쪽은 ⋯ 하나다. 메모 남기기는 어디에나 있어 머리줄이 더한다
+  const [making, setMaking] = useState<MakeStep | null>(null)
+  useScreenBar({ items: [
+    { label: t('새 대화', 'New conversation'), ui: '폰 새 대화', lead: Icon.sparkList, onClick: () => setMaking('대화') },
+    { label: t('할 일 더하기', 'Add a to-do'), ui: '폰 새 할 일', lead: Icon.todo, onClick: () => setMaking('할 일') },
+    { label: t('질문하기', 'Ask a question'), ui: '폰 새 질문', lead: Icon.ask, onClick: () => setMaking('질문') },
+  ] })
   return <>
-    <Head back={{ page: 'projects' }} backLabel={t('프로젝트', 'Projects')} title={<><Swatch r={p} />{p.title}</>} />
+    {making && <MakeSheet rid={p.id} first={making} onClose={() => setMaking(null)} />}
     <Segmented className="ph-seg" role="tablist" aria-label={t('보기', 'View')} data-ui="폰 프로젝트 보기">
       {VIEWS.map((v) => <button key={v.key} role="tab" aria-selected={view === v.key} className={view === v.key ? 'on' : ''}
         onClick={() => go({ page: 'projects', project: p.id, ...(v.key !== 'topics' && { view: v.key }) })}>{v.label()}</button>)}
@@ -159,7 +149,6 @@ function TopicNotes({ project: p, tid }: { project: ResearchListItem; tid: strin
   const query = useNotes(p.id)
   const notes = (query.data ?? []).filter((n) => tid === NO_TOPIC ? !n.topics.length : n.topics.includes(tid))
   return <>
-    <Head back={{ page: 'projects', project: p.id }} backLabel={p.title} title={tid === NO_TOPIC ? LOOSE_NOTES_LABEL : topic?.title ?? tid} />
     {topic?.description && <CardDescription text={topic.description} lines={3} className="ph-desc" />}
     <div className="ph-list">
       {notes.map((n) => (
@@ -183,22 +172,16 @@ function Records({ rid }: { rid: string }) {
 }
 const NO_FILES: RecordFile[] = []
 
-/** 대화: 이 프로젝트의 대화 (맥의 오른쪽 에이전트 칸과 같은 줄). 주 대화가 맨 위, 새 대화는 시트에서 */
+/** 대화: 이 프로젝트의 대화 (맥의 오른쪽 에이전트 칸과 같은 줄). 주 대화가 맨 위, 새 대화는 머리줄의 ⋯에서 */
 function Chats({ rid }: { rid: string }) {
   const query = useChatList(rid, true)
-  const [writing, setWriting] = useState(false)
   const chats = (query.data?.chats ?? []).filter((c) => !c.archived)
     .sort((a, b) => Number(!!b.main) - Number(!!a.main) || rank(a) - rank(b) || b.updated.localeCompare(a.updated))
   return <div className="ph-chats">
-    <div className="ph-head"><span className="sp" />
-      <Button primary data-ui="폰 새 대화" onClick={() => setWriting(true)}>{t('＋ 새 대화', '＋ New conversation')}</Button></div>
     <div className="ac-list" data-ui="폰 프로젝트 대화">
       {chats.map((c) => <ChatLine key={c.id} c={c} on={false} withRid={rid} onOpen={() => go({ page: 'agent', id: c.id })} />)}
     </div>
     {!chats.length && <Empty className="ph-empty">{emptyText(query, t('아직 대화가 없습니다.', 'No conversations yet.'))}</Empty>}
-    {writing && <Sheet head={t('새 대화', 'New conversation')} onClose={() => setWriting(false)}>
-      <NewChat rid={rid} onCreated={(c) => { setWriting(false); go({ page: 'agent', id: c.id }) }} />
-    </Sheet>}
   </div>
 }
 
