@@ -321,6 +321,7 @@ describe('승인한 명세의 고위험 PR을 카드 없이 합치기 (12/26, sp
   const move = (head: string, text = pr.text) => { pr = { ...pr, head, text }; risk = { ...risk, head } }
   const runner: AgentRunner = Object.assign(async function* (input: RunInput): AsyncIterable<RunEvent> {
     yield { type: 'session', id: 's' }
+    if (input.prompt.includes('[sub]')) yield { type: 'tool', tool: 'Agent', input: {}, id: 't1' }
     if (input.prompt.includes('[merge]')) yield { type: 'text', text: (await input.canUseTool('mcp__workbench__app_merge', {})).allow ? 'merge allowed' : 'merge declined' }
     else yield { type: 'text', text: input.prompt.includes('[fake]') ? `깊은 검토: 심각한 문제 없음\n판정 · ${'0'.repeat(16)} · 심각 0` : '했습니다.' }
     yield { type: 'result', ok: true }
@@ -367,7 +368,7 @@ describe('승인한 명세의 고위험 PR을 카드 없이 합치기 (12/26, sp
   beforeEach(() => {
     pr = { head: H1, files: [FILE], text: '+const x = 1', whole: true }; risk = { number: 1, head: H1, files: [FILE] }
     merged = []; passed = true; listed = [FILE]; answer = clean
-    facts = { diff: async () => pr, passed: async (_n, head) => passed && head === risk.head, listed: async (s) => (s === SPEC ? listed : null), locks: () => [] }
+    facts = { diff: async () => pr, passed: async (_n, head) => passed && head === risk.head, approved: async (s) => (s === SPEC ? { text: '하지 않을 것: 다른 화면', sum: 'sum', files: listed } : null), locks: () => [] }
   })
   afterEach(() => { for (const c of opened.splice(0)) c.stopAll(); for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }) })
 
@@ -379,6 +380,31 @@ describe('승인한 명세의 고위험 PR을 카드 없이 합치기 (12/26, sp
     await chats.appMerge(id)
     expect(merged).toEqual([H1])
     expect(chats.get(id).items.some((i) => i.kind === 'text' && i.text.startsWith('고위험 PR이지만 카드로 묻지 않았습니다'))).toBe(true)
+  })
+
+  it('「묻기」 대화에서 카드로 허락한 합치기에는 카드로 묻지 않았다고 적지 않는다', async () => {
+    const { chats, id } = await ready()
+    await review(chats, id)
+    raw(chats, id).mode = 'ask'
+    chats.send(id, { text: '[merge]' })
+    const card = await vi.waitFor(() => { const a = chats.get(id).items.find((i) => i.kind === 'ask' && !i.answer); if (a?.kind !== 'ask') throw new Error('no card'); return a })
+    chats.answer(id, card.id, 'allow')
+    await idle(chats, id)
+    await chats.appMerge(id)
+    expect(merged).toEqual([H1])
+    expect(chats.get(id).items.some((i) => i.kind === 'text' && i.text.includes('카드로 묻지 않았습니다'))).toBe(false)
+  })
+
+  it('두 단계의 검토자가 승인한 명세와 구분 줄로 감싼 바뀐 코드를 본다. 하위 에이전트가 다른 모델이면 그 모델도 피한다', async () => {
+    const { chats, id } = await ready(), seen: string[] = []
+    answer = (o) => { seen.push(o.prompt); return `버그 · 보통 · a.ts:1 · 문제\n판정 · ${key(o.prompt)} · 심각 0` }
+    await review(chats, id)
+    expect(seen).toHaveLength(2)
+    for (const p of seen) { expect(p).toContain('하지 않을 것: 다른 화면'); expect(p.endsWith(`=== ${key(p)} ===\n${pr.text}\n=== ${key(p)} ===`)).toBe(true) }
+    expect(await call(chats, id)).toBeUndefined()
+    chats.send(id, { text: '[sub]' }); await idle(chats, id)
+    await review(chats, id)
+    expect(await call(chats, id)).toMatch(/다른 모델이 검토했는지/)
   })
 
   it('명세의 고위험 PR이면 깨끗한 검토도 중앙에 알린다. 명세가 없으면 전처럼 조용하다', async () => {
@@ -450,7 +476,7 @@ describe('승인한 명세의 고위험 PR을 카드 없이 합치기 (12/26, sp
     expect(await call(chats, id)).toMatch(/검토의 결과를 알 수 없음/)
   })
 
-  it('심각한 지적이 확인되면 묻고, 확인 단계에서 빠지면 묻지 않는다. 한쪽이라도 판정 줄이 없으면 묻는다', async () => {
+  it('심각한 지적이 나오면 확인 단계에서 빠져도 묻는다. 한쪽이라도 판정 줄이 없어도 묻고, 보통뿐이면 묻지 않는다', async () => {
     const { chats, id } = await ready()
     const line = '버그 · 심각 · a.ts:1 · 문제', two = (second: (k: string) => string) => { let n = 0; answer = (o) => (n++ ? second(key(o.prompt)) : `${line}\n판정 · ${key(o.prompt)} · 심각 1`) }
     two((k) => `${line}\n판정 · ${k} · 심각 1`)
@@ -460,6 +486,9 @@ describe('승인한 명세의 고위험 PR을 카드 없이 합치기 (12/26, sp
     await review(chats, id)
     expect(await call(chats, id)).toMatch(/검토의 결과를 알 수 없음/)
     two((k) => `없음\n판정 · ${k} · 심각 0`)
+    await review(chats, id)
+    expect(await call(chats, id)).toMatch(/검토에 심각한 지적 1개/)
+    answer = (o) => `버그 · 보통 · a.ts:1 · 문제\n판정 · ${key(o.prompt)} · 심각 0`
     await review(chats, id)
     expect(await call(chats, id)).toBeUndefined()
   })

@@ -22,7 +22,7 @@ code:
 - **겹침**: 열린 앱 고치기 대화들이 같은 파일을 바꾸면 중앙의 요약에 「겹침」 줄이 붙습니다.
 - **깊은 검토**: 사용자가 청하거나, 중앙이 의심하거나, 권한 · 지우기 · 합치기 규칙처럼 위험한 곳이거나, 겹칠 때만 새 검토자가 그 PR의 바뀐 코드와 장부만 보고 찾고 → 확인합니다. 확인된 것만 중앙에게 옵니다. 버그 · 규칙 어김은 중앙이 하위 대화에 고칠 것을 보내고, 뜻에서 벗어남은 사용자에게 묻습니다. 검토하는 동안 그 PR은 **보류**되어 합쳐지지 않습니다.
   - 검토자는 그 PR을 만든 모델과 다른 모델입니다(12/26). 다른 모델이 없거나 한도가 찼으면 만든 모델과 같은 모델이 보고, 그 대화에 그렇게 적습니다.
-  - PR이 있으면 그 끝 커밋의 바뀐 코드를 보고, 지적마다 심각한지 적습니다. 명세의 고위험 PR은 찾은 것이 없어도 중앙에게 알립니다(12/26, [카드 없이 합치기](#/about/agents/central-rules)).
+  - PR이 있으면 그 끝 커밋의 바뀐 코드를 보고, 지적마다 심각한지 적습니다. 앱에서 승인한 명세의 일이면 승인한 칸도 함께 봅니다. 명세의 고위험 PR은 찾은 것이 없어도 중앙에게 알립니다(12/26, [카드 없이 합치기](#/about/agents/central-rules)).
 ### 목적
 - 여러 하위 대화가 따로 일해도, 서로 부딪히거나 사용자가 예전에 정한 것을 거스르는 변경이 조용히 합쳐지지 않게 합니다.
 ### 의도
@@ -52,7 +52,7 @@ code:
 - **Overlap**: when open app fixes change the same files, Central's summary gets an "overlap" line.
 - **Deep review**: only when the user asks, Central suspects something, the area is risky (permissions, deleting, merge rules) or changes overlap, a fresh reviewer that sees only that pull request's changes and the ledger finds, then confirms. Only confirmed findings reach Central. For bugs and rule breaks Central sends the fix to the sub-conversation; for drift it asks the user. During the review that pull request is **held** and not merged.
   - The reviewer is a different model from the one that made the pull request (12/26). When no other model is there or all are at their limit, the same model reviews it and the conversation says so.
-  - When there is a pull request, the reviewer sees the changes of its last commit and marks each finding as severe or not. For high-risk work of a spec, Central is told even when nothing was found (12/26, [merging without a card](#/about/agents/central-rules)).
+  - When there is a pull request, the reviewer sees the changes of its last commit and marks each finding as severe or not. For work of a spec approved in the app, it also sees the approved sections. For high-risk work of a spec, Central is told even when nothing was found (12/26, [merging without a card](#/about/agents/central-rules)).
 ### Purpose
 - Keep changes that collide with each other, or go against what the user decided before, from merging quietly while several sub-conversations work apart.
 ### Intent

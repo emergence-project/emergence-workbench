@@ -178,7 +178,8 @@ export const mergeAsk = <V extends { bypass?: string }>(v: V): V | (V & { once: 
   (v.bypass !== undefined && prMergeCommand(v.bypass) ? { ...v, once: true, critical: 'merge' } : v)
 
 /** 대화에 적어 두는 것 (agentChatsBase.ts Stored): riskOk = 사용자가 app_merge 허락 카드에서 허락했거나 앱이 승인한 명세의 일로 확인한(specMerge.ts) 끝 커밋, riskSeen = 저절로 합치지 않는다고 알린 끝 커밋 (같은 것을 두 번 알리지 않게) */
-export interface RiskMarks { riskOk?: string; riskSeen?: string }
+/** noCard = riskOk를 카드 없이 정했다 */
+export interface RiskMarks { riskOk?: string; noCard?: true; riskSeen?: string }
 
 /** 관문: 고위험 PR은 사용자가 허락한 커밋(ok)이 지금 끝 커밋일 때만 지나간다 */
 export function mergeGuard(risk: MergeRisk | undefined, ok?: string): void {

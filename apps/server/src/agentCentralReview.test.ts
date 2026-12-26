@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CentralChats, CENTRAL_BRIEF } from './agentCentral.js'
-import { addLedger, endedFile, findingsOf, ledgerText, overlapsOf, readLedger } from './agentCentralReview.js'
+import { addLedger, endedFile, ledgerText, overlapsOf, readLedger } from './agentCentralReview.js'
 import { z } from 'zod'
 import type { AgentRunner, RunEvent, RunInput, Stored } from './agentChats.js'
 import { CentralDecisionBody } from '@rw/core/contract/agentChats'
@@ -77,11 +77,6 @@ describe('겹침 · 장부 · 찾은 것 줄', () => {
     fs.writeFileSync(d.file, JSON.stringify({ items: [...raw.items, { n: 4, words: '옛 버전이 더함', date: '2026-12-01', source: 's' }] }))
     expect(readLedger(d).map((x) => [x.n, !!x.ended, x.ends])).toEqual([[1, true, undefined], [2, false, undefined], [3, false, 1], [4, false, undefined]])
     expect(freshDraft({ kids: [], decisions: readLedger(d), feedback: [], held: [], started: '2026-11-30T00:00:00Z', compacted: 0 })).not.toContain('묶어서')
-  })
-
-  it('모델의 답에서 「버그 · 규칙 · 의도」 줄만 고른다. 「없음」은 빈 목록', () => {
-    expect(findingsOf('없음')).toEqual([])
-    expect(findingsOf('검토했습니다.\n- 버그 · a.ts:3 · 빈 목록에서 터짐\n의도 · b.ts:1 · 지우기를 연다\n그 밖에 좋음')).toEqual(['버그 · a.ts:3 · 빈 목록에서 터짐', '의도 · b.ts:1 · 지우기를 연다'])
   })
 
   it('중앙의 지침: 가벼운 검토는 늘, 이상 없으면 말하지 않고, 깊은 검토는 조건이 있을 때만, 보류된 PR은 어떤 길로도 합치지 않는다', () => {

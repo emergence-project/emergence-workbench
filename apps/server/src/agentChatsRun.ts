@@ -220,9 +220,9 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         const v = judge(ctx, tool, input)
         const risky = v.kind === 'ask' && v.key.startsWith(RISK_KEY)
         // 새 카드를 띄우면 앞 카드의 허락은 버린다: 이 카드에서 거절하면 허락이 남지 않는다. 다시 켜기 전의 허락도 이 호출에는 쓰지 않고 버린다 (12/1 독립 검토)
-        if (risky) { delete c.riskOk; if (c.preAllowed?.match === matchOf(tool, input)) delete c.preAllowed }
+        if (risky) { delete c.riskOk; delete c.noCard; if (c.preAllowed?.match === matchOf(tool, input)) delete c.preAllowed }
         if (v.kind === 'allow') {
-          if (risk) c.riskOk = risk.head; if (v.claim) { claim(v.claim, holds(tool)); edited(tool, input, v.claim) }
+          if (risk) { c.riskOk = risk.head; c.noCard = true } if (v.claim) { claim(v.claim, holds(tool)); edited(tool, input, v.claim) }
           return { allow: true, ...(v.note && { note: v.note }) }
         }
         if (v.kind === 'deny') {

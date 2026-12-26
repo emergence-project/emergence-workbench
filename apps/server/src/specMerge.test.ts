@@ -3,22 +3,24 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { approvalWords } from '@rw/core'
+import { approvalWords, comparedSum, isRecord } from '@rw/core'
 import type { AppDocs } from '@rw/core/contract/appDocs'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { sectionsSum } from './appDocsApproval.js'
-import { fixture, SPEC as MAIN_SPEC } from './appDocsWrite.fixture.js'
+import { approvedLine, savedLine, sectionsSum, sha256 } from './appDocsApproval.js'
+import { guardDocs } from './appDocsJob.js'
+import { DAY as TODAY, fixture, SPEC as MAIN_SPEC, specText } from './appDocsWrite.fixture.js'
 import { HIGH_RISK_AREAS, riskCard, type MergeRisk } from './highRisk.js'
-import { clearedBySpec, DIFF_MAX, mergeFacts, severeOf, verdictAsk, writtenFiles, type MergeFacts, type ReviewMark } from './specMerge.js'
+import { clearedBySpec, codeBlock, DIFF_MAX, findingsOf, mergeFacts, specBlock, verdictAsk, writtenFiles, type MergeFacts, type ReviewMark } from './specMerge.js'
 
 const H1 = '1'.repeat(40), H2 = '2'.repeat(40), SPEC = '.agents/specs/5-sample.md'
 const FILE = 'apps/server/src/secretStore.ts'
 const RISK: MergeRisk = { number: 7, head: H1, files: [FILE] }
-const MARK: ReviewMark = { pr: 7, head: H1, files: [FILE, 'apps/web/src/A.tsx'], whole: true, severe: 0, used: 'claude-fable-5-2', by: 'other' }
-const FACTS: MergeFacts = { diff: async () => { throw new Error('unused') }, passed: async () => true, listed: async () => [FILE], locks: () => ['docs/about/'] }
+const MARK: ReviewMark = { pr: 7, head: H1, files: [FILE, 'apps/web/src/A.tsx'], whole: true, spec: 'sum', severe: 0, used: 'claude-fable-5-2', by: 'other' }
+const FACTS: MergeFacts = { diff: async () => { throw new Error('unused') }, passed: async () => true, approved: async () => ({ text: '목표: 하나', sum: 'sum', files: [FILE] }), locks: () => ['docs/about/'] }
 const down = async () => { throw new Error('down') }
 
 describe('카드 없이 합치는 조건', () => {
+  const files = (...f: string[]) => ({ approved: async () => ({ text: '', sum: 'sum', files: f }) })
   const decide = (o: { risk?: Partial<MergeRisk>; mark?: Partial<ReviewMark> | null; spec?: string | null; facts?: Partial<MergeFacts> } = {}) =>
     clearedBySpec({ ...RISK, ...o.risk }, { spec: o.spec === null ? undefined : o.spec ?? SPEC, mark: o.mark === null ? undefined : { ...MARK, ...o.mark }, facts: { ...FACTS, ...o.facts } })
 
@@ -46,11 +48,13 @@ describe('카드 없이 합치는 조건', () => {
     ['모델을 모르는 검토', { mark: { by: 'unknown' } }, /다른 모델이 검토했는지/],
     ['잠긴 글 목록을 읽지 못함', { facts: { locks: () => null } }, /잠긴 글 목록을 읽지 못함/],
     ['잠긴 글을 고침', { mark: { files: [FILE, 'docs/about/x.md'] } }, /잠긴 글을 고침: docs\/about\/x\.md/],
-    ['승인한 그대로가 아닌 명세', { facts: { listed: async () => null } }, /승인한 그대로인 명세인지/],
-    ['명세에 적지 않은 고위험 파일', { facts: { listed: async () => ['apps/web/src/A.tsx'] } }, /적지 않은 고위험 파일: apps\/server\/src\/secretStore\.ts/],
+    ['승인한 그대로가 아닌 명세', { facts: { approved: async () => null } }, /승인한 그대로이고 끝나지 않은/],
+    ['검토가 명세를 함께 보지 않음', { mark: { spec: undefined } }, /승인한 명세를 함께 보지 않음/],
+    ['검토 뒤 명세를 다시 승인함', { mark: { spec: 'old' } }, /승인한 명세를 함께 보지 않음/],
+    ['명세에 적지 않은 고위험 파일', { facts: files('apps/web/src/A.tsx') }, /적지 않은 고위험 파일: apps\/server\/src\/secretStore\.ts/],
     ['검토가 본 파일에만 있는 고위험 파일', { mark: { files: [FILE, 'apps/server/src/gitsync.ts'] } }, /적지 않은 고위험 파일: apps\/server\/src\/gitsync\.ts/],
     ['검사가 통과하지 않음', { facts: { passed: async () => false } }, /모두 통과하지 않음/],
-    ['명세를 읽지 못함', { facts: { listed: down } }, /읽지 못함/],
+    ['명세를 읽지 못함', { facts: { approved: down } }, /읽지 못함/],
     ['검사를 읽지 못함', { facts: { passed: down } }, /읽지 못함/],
   ]
   it.each(cases)('묻는다: %s', async (_name, o, why) => {
@@ -67,18 +71,18 @@ describe('카드 없이 합치는 조건', () => {
     expect(asks).toHaveLength(7)
     for (const f of asks.flatMap((a) => a.paths.map((p) => p.replace('*', 'x') + (p.endsWith('/') ? 'x.mjs' : '')))) {
       const all = [FILE, f]
-      expect((await decide({ risk: { files: all }, mark: { files: all }, facts: { listed: async () => all } })).why, f).toMatch(/늘 묻는 파일/)
-      expect((await decide({ mark: { files: all }, facts: { listed: async () => all } })).why, f).toMatch(/늘 묻는 파일/)
+      expect((await decide({ risk: { files: all }, mark: { files: all }, facts: files(...all) })).why, f).toMatch(/늘 묻는 파일/)
+      expect((await decide({ mark: { files: all }, facts: files(...all) })).why, f).toMatch(/늘 묻는 파일/)
     }
   })
 })
 
-describe('검토의 판정 줄', () => {
-  const K = 'abcd1234'
-  it('정한 꼴이고 수가 맞을 때만 읽는다', () => {
-    expect(severeOf(`없음\n판정 · ${K} · 심각 0`, K)).toBe(0)
-    expect(severeOf(`판정 · ${K} · 심각 0\n`, K)).toBe(0)
-    expect(severeOf(`- 버그 · 보통 · a.ts:1 · 문제\n버그 · 심각 · b.ts:2 · 문제\n\n판정 · ${K} · 심각 1`, K)).toBe(1)
+describe('검토자의 답', () => {
+  const K = 'abcd1234', severe = (answer: string) => findingsOf(answer, K).severe
+  it('정한 꼴이고 수가 맞을 때만 심각한 수를 읽는다', () => {
+    expect(severe(`없음\n판정 · ${K} · 심각 0`)).toBe(0)
+    expect(severe(`판정 · ${K} · 심각 0\n`)).toBe(0)
+    expect(findingsOf(`- 버그 · 보통 · a.ts:1 · 문제\n버그 · 심각 · b.ts:2 · 문제\n\n판정 · ${K} · 심각 1`, K)).toEqual({ found: ['버그 · 보통 · a.ts:1 · 문제', '버그 · 심각 · b.ts:2 · 문제'], severe: 1 })
     expect(verdictAsk(K)).toContain(`판정 · ${K} · 심각 N`)
   })
   it.each([
@@ -86,19 +90,27 @@ describe('검토의 판정 줄', () => {
     ['심각한지 적지 않은 지적', `버그 · a.ts:1 · 문제\n판정 · ${K} · 심각 0`], ['다른 열쇠', '없음\n판정 · 00000000 · 심각 0'], ['열쇠 없음', '없음\n판정 · 심각 0'],
     ['마지막 줄이 아님', `판정 · ${K} · 심각 0\n그런데 문제가 있습니다`], ['다른 말이 섞임', `다 보지 못했습니다\n판정 · ${K} · 심각 0`],
     ['판정이 둘', `판정 · ${K} · 심각 2\n판정 · ${K} · 심각 0`], ['없음과 지적', `없음\n버그 · 보통 · a.ts:1 · 문제\n판정 · ${K} · 심각 0`],
-  ])('어긋나면 모름: %s', (_n, answer) => { expect(severeOf(answer, K)).toBeNull() })
+    ['한도만큼 많은 지적', `${'버그 · 보통 · a.ts:1 · 문제\n'.repeat(20)}판정 · ${K} · 심각 0`],
+  ])('어긋나면 모름: %s', (_n, answer) => { expect(severe(answer)).toBeNull() })
+  it('꼴이 어긋나도 지적은 버리지 않는다', () => {
+    expect(findingsOf('검토했습니다.\n- 버그 · a.ts:3 · 빈 목록에서 터짐\n의도 · b.ts:1 · 지우기를 연다\n그 밖에 좋음', K).found).toEqual(['버그 · a.ts:3 · 빈 목록에서 터짐', '의도 · b.ts:1 · 지우기를 연다'])
+    expect(findingsOf('없음', K).found).toEqual([])
+  })
+  it('바뀐 코드는 그 검토의 구분 줄 사이에 넣고, 명세는 있을 때만 넣는다', () => {
+    expect(codeBlock('+a', K).split('\n').slice(1)).toEqual([`=== ${K} ===`, '+a', `=== ${K} ===`])
+    expect(specBlock()).toEqual([])
+    expect(specBlock('목표: 하나')[0]).toMatch(/의도 · 심각\]\n목표: 하나$/)
+  })
 })
 
-describe('「건드릴 영역」에 고친다고 적은 파일', () => {
-  const read = (area: string, paths: string[]) => writtenFiles(`# 5. 보기\n\n**건드릴 영역.**\n${area}\n\n**확인하지 않은 것.**\n- \`a/z.ts\`\n`, [...paths, 'a/z.ts'])
-  it('전체 경로를 적은 파일만이고, 폴더는 세지 않는다', () => {
-    expect(read('- 고위험: `a/x.ts` · `a/y.ts`(판정)\n- 자리: `a/dir/`', ['a/x.ts', 'a/y.ts', 'a/dir/'])).toEqual(['a/x.ts', 'a/y.ts'])
-  })
-  it('고치지 않는다거나 묻겠다고 적은 줄과 그 아래 목록의 파일은 뺀다. 다른 줄에 또 적혀 있어도 뺀다', () => {
-    expect(read('- 자리: `a/x.ts`\n- 고위험: 없음. `a/y.ts`는 고치지 않는다', ['a/x.ts', 'a/y.ts'])).toEqual(['a/x.ts'])
-    expect(read('- 닿으면 멈추고 사용자에게 묻는다:\n  - `a/y.ts`\n- `a/x.ts`', ['a/x.ts', 'a/y.ts'])).toEqual(['a/x.ts'])
-    expect(read('- `a/x.ts` · `a/y.ts`\n- `a/y.ts`는 고치지 않는다', ['a/x.ts', 'a/y.ts'])).toEqual(['a/x.ts'])
-  })
+describe('「건드릴 영역」의 「고위험:」 줄에 적은 파일', () => {
+  const read = (area: string) => writtenFiles(`# 5. 보기\n\n**건드릴 영역.** ${area}\n\n**확인하지 않은 것.**\n- 고위험: \`a/z.ts\`\n`)
+  it.each([
+    ['한 줄', '고위험: `a/x.ts`', ['a/x.ts']], ['목록 · 가운뎃점 · 쉼표', '\n- 고위험: `a/x.ts` · `a/y.ts`, `a/w.ts`.\n- 화면: `b/x.tsx`', ['a/x.ts', 'a/y.ts', 'a/w.ts']],
+    ['두 줄', '\n- 고위험: `a/x.ts`\n- 고위험: `a/y.ts`', ['a/x.ts', 'a/y.ts']], ['폴더는 세지 않음', '고위험: `a/x.ts` · `a/dir/`', ['a/x.ts']],
+    ['그 말로 시작하지 않는 줄', '\n- 자리: `a/x.ts`\n- 고위험 파일 `a/y.ts`', []], ['다른 말이 있는 줄', '\n- 고위험: `a/x.ts`는 그대로 둔다\n- 고위험: 없음. `a/y.ts`', []],
+    ['괄호의 말', '고위험: `a/x.ts`(그대로)', []], ['아래 목록', '\n- 고위험:\n  - `a/x.ts`', []], ['없음', '고위험: 없음', []],
+  ])('%s', (_n, area, want) => { expect(read(area)).toEqual(want) })
 })
 
 describe('앱이 저장소와 GitHub에서 읽는 것', () => {
@@ -107,7 +119,7 @@ describe('앱이 저장소와 GitHub에서 읽는 것', () => {
   const put = (f: string, s: string | Buffer) => { fs.mkdirSync(path.dirname(path.join(work, f)), { recursive: true }); fs.writeFileSync(path.join(work, f), s) }
   const commit = (m: string) => { g(work, 'add', '-A'); g(work, 'commit', '-qm', m); return g(work, 'rev-parse', 'HEAD') }
   const main = (m: string) => { const sha = commit(m); g(work, 'push', '-q', 'origin', 'HEAD:main'); return sha }
-  let view: Record<string, unknown>, shown: { approved: boolean; changedSections: string[] }
+  let view: Record<string, unknown>, shown: { kind: string; approved: boolean; changedSections: string[]; state: string; archived: boolean; design: boolean }
   const run = (name: string, o: object = {}) => ({ name, status: 'COMPLETED', conclusion: 'SUCCESS', startedAt: '2026-12-26T01:00:00Z', ...o })
   const facts = () => mergeFacts({ root, gh: async () => JSON.stringify(view), docs: async () => ({ docs: [{ path: SPEC, spec: shown }] }) as unknown as AppDocs, locks: () => [] })
   beforeEach(() => {
@@ -118,7 +130,7 @@ describe('앱이 저장소와 GitHub에서 읽는 것', () => {
     put('a.txt', 'one\n'); main('first')
     execFileSync('git', ['clone', '-q', origin, root])
     view = { state: 'OPEN', baseRefName: 'main', headRefOid: H1, isCrossRepository: false, statusCheckRollup: ['check', 'shots', 'protected'].map((n) => run(n)) }
-    shown = { approved: true, changedSections: [] }
+    shown = { kind: 'spec', approved: true, changedSections: [], state: '승인함', archived: false, design: false }
   })
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
 
@@ -164,54 +176,149 @@ describe('앱이 저장소와 GitHub에서 읽는 것', () => {
 
   const text = (approval = '승인 전', area = `- 고위험: \`${FILE}\``) => `# 5. 보기 명세\n\n**내가 읽을 것.**\n- 바뀌는 것: 하나\n\n**문제.** 하나\n\n**방법.** 차례대로\n\n**완료 조건.**\n- C1. 하나\n\n**건드릴 영역.**\n${area}\n\n**승인.** ${approval}\n`
   const DAY = '2026-12-26'
+  const TITLE = '앱 문서: 「5 보기 명세」 승인함'
   /** 앱의 「승인」 단추가 연 PR이 합쳐진 것 */
-  const press = (o: { title?: string; line?: string } = {}) => {
-    put(SPEC, text()); const was = main('spec')
-    put(SPEC, text(approvalWords(DAY, was, sectionsSum(text()))))
-    main(`${o.title ?? '앱 문서: 「5 보기 명세」 승인함'} (#9)\n\n${o.line ?? `- ${DAY} 앱에서 「승인」 단추를 누름`}`)
+  const press = (o: { title?: string; line?: string; area?: string; was?: string } = {}) => {
+    put(SPEC, text('승인 전', o.area)); const was = main('spec'), sum = sectionsSum(text('승인 전', o.area))
+    put(SPEC, text(approvalWords(DAY, was, sum), o.area))
+    main(`${o.title ?? TITLE} (#9)\n\n- ${DAY} 앱에서 「승인」 단추를 누름\n\n${o.line ?? approvedLine(SPEC, sum)}`)
   }
-  it('명세: 앱의 「승인」 단추로 승인한 그대로면 적은 파일을 준다', async () => {
+  const now = () => fs.readFileSync(path.join(work, SPEC), 'utf8')
+  const files = async () => (await facts().approved(SPEC))?.files ?? null
+  const wider = (s: string) => s.replace(`\`${FILE}\``, `\`${FILE}\` · \`apps/server/src/gitsync.ts\``)
+
+  it('사용자가 누른 기록이 앱의 커밋에 있고 그 뒤 칸이 그대로면 파일과 승인한 칸을 준다. 방법이 바뀐 것은 괜찮다', async () => {
     press()
-    expect(await facts().listed(SPEC)).toEqual([FILE])
+    expect(await facts().approved(SPEC)).toMatchObject({ files: [FILE], sum: sectionsSum(now()), text: expect.stringContaining('완료 조건: - C1. 하나') })
+    put(SPEC, now().replace('차례대로', '거꾸로')); main('method')
+    expect(await files()).toEqual([FILE])
+    expect((await facts().approved(SPEC))!.text).not.toContain('거꾸로')
   })
-  it('앱이 실제로 연 승인 PR의 커밋을 읽는다 (appDocsWrite.ts)', async () => {
-    const f = fixture(), a = f.start()
+  it.each([
+    ['앱의 제목이 아닌 커밋의 기록', { title: '명세 5를 더함' }], ['기록이 없음', { line: '' }], ['다른 글의 기록', { line: approvedLine('.agents/specs/6-other.md', sectionsSum(text())) }],
+    ['다른 칸의 기록', { line: approvedLine(SPEC, sectionsSum(text('승인 전', '- 고위험: `a/x.ts`'))) }], ['저장한 기록뿐', { line: savedLine(SPEC, text()) }],
+  ])('세지 않는다: %s', async (_n, o) => { press(o); expect(await files()).toBeNull() })
+  it('승인 줄은 근거로 읽지 않는다: 줄에 무엇을 더 적어도 그 뒤 칸이 바뀌었으면 묻는다', async () => {
+    press()
+    const line = /\*\*승인\.\*\* (.*)/.exec(now())![1]!, next = wider(now())
+    put(SPEC, next.replace(line, `${approvalWords(DAY, g(work, 'rev-parse', 'HEAD'), sectionsSum(next))} ${line}`)); main('명세를 고침 (#10)')
+    expect(await files()).toBeNull()
+  })
+  it('승인한 뒤 바꿨으면 묻고, 앞의 글로 되돌려도 다시 승인할 때까지 묻는다', async () => {
+    press()
+    const was = now()
+    put(SPEC, wider(was)); main('wider'); expect(await files()).toBeNull()
+    put(SPEC, was); main('back'); expect(await files()).toBeNull()
+    press(); expect(await files()).toEqual([FILE])
+  })
+  it('승인을 취소한 뒤 승인 줄을 다시 적어도 앞의 기록은 쓰지 않는다', async () => {
+    press()
+    const was = now()
+    put(SPEC, text()); main('앱 문서: 「5 보기 명세」 승인을 취소함 (#10)'); expect(await files()).toBeNull()
+    put(SPEC, was); main('again'); expect(await files()).toBeNull()
+  })
+  it('이름을 바꾸거나 지운 글은 묻는다', async () => {
+    press()
+    const to = '.agents/specs/7-moved.md'
+    g(work, 'mv', SPEC, to); main('move')
+    const at = mergeFacts({ root, gh: async () => '', docs: async () => ({ docs: [{ path: to, spec: shown }] }) as unknown as AppDocs })
+    expect(await at.approved(to)).toBeNull()
+    expect(await files()).toBeNull()
+  })
+  it('승인한 뒤 사용자가 앱에서 고쳐 저장한 것은 승인으로 잇는다. 그 사이에 남이 바꾼 것이 있으면 묻는다', async () => {
+    press()
+    const next = wider(now()), saved = `앱 문서: 「5 보기 명세」 고침 (#10)\n\n${savedLine(SPEC, next)}`
+    put(SPEC, next); main(saved)
+    expect(await files()).toEqual([FILE, 'apps/server/src/gitsync.ts'])
+    press(); put(SPEC, now().replace('C1. 하나', 'C1. 둘')); main('other')
+    const last = wider(now())
+    put(SPEC, last); main(`앱 문서: 「5 보기 명세」 고침 (#11)\n\n${savedLine(SPEC, last)}`)
+    expect(await files()).toBeNull()
+  })
+  it('화면에서 승인 전 · 바뀐 칸 · 완료 · 보관이거나 앱 문서에 없으면 묻는다', async () => {
+    press()
+    const ok = shown
+    for (const o of [{ approved: false }, { changedSections: ['완료 조건'] }, { state: '완료' }, { archived: true }, { design: true }, { kind: 'goal' }]) { shown = { ...ok, ...o }; expect(await files(), JSON.stringify(o)).toBeNull() }
+    expect(await facts().approved('.agents/specs/6-other.md')).toBeNull()
+  })
+
+  // 앱 문서의 실제 길 (appDocsWrite.ts)로 처음부터 끝까지
+  const READY = specText('승인 전.').replace(/\*\*건드릴 영역\.\*\* .*/, `**건드릴 영역.** 고위험: \`${FILE}\``)
+  const DRAFT = READY.replace('\n**승인.**\n\n승인 전.\n', `\n**승인.**\n\n승인 전.\n\n견줌: 2026-12-24 · ${'b'.repeat(40)} · 글 \`${comparedSum(READY)}\` · 맞음\n`)
+  const app = async (run: (o: { f: ReturnType<typeof fixture>; a: ReturnType<ReturnType<typeof fixture>['start']>; settle: () => Promise<void>; press: () => Promise<unknown>; files: () => Promise<string[] | null> }) => Promise<void>) => {
+    const f = fixture({ [MAIN_SPEC]: DRAFT }), a = f.start()
+    const settle = async () => { await a.writer.idle(); await a.writer.pump(); await a.writer.idle(); f.g(f.root, 'fetch', '-q', 'origin') }
+    const read = mergeFacts({ root: f.root, gh: async () => '', docs: () => a.docs.list() })
     try {
-      await a.writer.do({ op: 'approve', path: MAIN_SPEC, hash: await f.hash(a.docs, MAIN_SPEC) })
-      await a.writer.pump(); await a.writer.idle()
-      expect(f.onMain(MAIN_SPEC)).toContain('앱에서 「승인」 단추를 누름')
-      const read = mergeFacts({ root: f.root, gh: async () => '', docs: async () => ({ docs: [{ path: MAIN_SPEC, spec: shown }] }) as unknown as AppDocs })
-      expect(await read.listed(MAIN_SPEC)).toContain('apps/server/src/highRisk.ts')
+      await run({ f, a, settle, files: async () => (await read.approved(MAIN_SPEC))?.files ?? null, press: async () => a.writer.do({ op: 'approve', path: MAIN_SPEC, hash: await f.hash(a.docs, MAIN_SPEC) }) })
     } finally { await a.writer.idle(); f.clean() }
-  }, 30_000)
-  it('승인 줄을 에이전트가 글에 적었으면(앱이 연 PR이 아니면) 승인으로 세지 않는다', async () => {
-    press({ title: '명세 5를 더함' })
-    expect(await facts().listed(SPEC)).toBeNull()
-  })
-  it('앱이 연 PR이라도 승인한 일이 아니면 세지 않는다', async () => {
-    press({ line: `- ${DAY} 글을 직접 고침` })
-    expect(await facts().listed(SPEC)).toBeNull()
-  })
-  it('대화의 말로 한 승인은 에이전트가 옮겨 적은 것이라 세지 않는다', async () => {
-    put(SPEC, text(`${DAY}, 사용자: 「승인」.`)); main('spec')
-    expect(await facts().listed(SPEC)).toBeNull()
-  })
-  it('승인한 뒤 「건드릴 영역」이 바뀌었거나 승인 전이거나 명세가 없으면 세지 않는다', async () => {
-    press()
-    const now = fs.readFileSync(path.join(work, SPEC), 'utf8')
-    put(SPEC, now.replace(`\`${FILE}\``, `\`${FILE}\` · \`apps/server/src/gitsync.ts\``)); main('wider')
-    expect(await facts().listed(SPEC)).toBeNull()
-    put(SPEC, text()); main('withdrawn')
-    expect(await facts().listed(SPEC)).toBeNull()
-    fs.rmSync(path.join(work, SPEC)); main('gone')
-    expect(await facts().listed(SPEC)).toBeNull()
-  })
-  it('아직 합치지 않은 승인 취소 · 고침이 화면에 얹혀 있으면 세지 않는다', async () => {
-    press()
-    shown = { approved: false, changedSections: [] }
-    expect(await facts().listed(SPEC)).toBeNull()
-    shown = { approved: true, changedSections: ['완료 조건'] }
-    expect(await facts().listed(SPEC)).toBeNull()
-    expect(await facts().listed('.agents/specs/6-other.md')).toBeNull()
-  })
+  }
+  it('「승인」을 누르면 앱이 연 PR로 기록이 남아 조건이 채워지고, 취소하면 묻고, 다시 누르면 채워진다', () => app(async ({ f, a, settle, press, files }) => {
+    expect(await files()).toBeNull()
+    await press(); await settle()
+    expect(await files()).toEqual([FILE])
+    await a.writer.do({ op: 'cancel', path: MAIN_SPEC, hash: await f.hash(a.docs, MAIN_SPEC) })
+    expect(await files()).toBeNull()
+    await settle(); expect(await files()).toBeNull()
+    await press(); await settle(); expect(await files()).toEqual([FILE])
+  }), 60_000)
+  it('말로 승인해 에이전트가 줄을 적은 명세는 묻는다. 「승인」은 이미 승인한 글이라 누르지 못하고, 취소한 뒤 다시 누르면 채워진다', () => app(async ({ f, a, settle, press, files }) => {
+    f.mainChanged(MAIN_SPEC, DRAFT.replace('승인 전.', `${TODAY} 사용자: 「승인」`)); f.g(f.root, 'fetch', '-q', 'origin')
+    expect((await a.docs.now(MAIN_SPEC))!.doc!.spec!.state).toBe('승인함')
+    expect(await files()).toBeNull()
+    await expect(press()).rejects.toThrow('승인을 기다리는')
+    await a.writer.do({ op: 'cancel', path: MAIN_SPEC, hash: await f.hash(a.docs, MAIN_SPEC) }); await settle()
+    await press(); await settle()
+    expect(await files()).toEqual([FILE])
+  }), 60_000)
+  /** 대화의 작업 폴더에만 있는 초안을 승인한다. 준 것 = 그 대화에 전한 승인 줄 */
+  const NEW = '.agents/specs/6-new.md', CHAT = '20261225-1a2b3c4d'
+  const told = async (f: ReturnType<typeof fixture>, a: ReturnType<ReturnType<typeof fixture>['start']>, settle: () => Promise<void>) => {
+    const dir = path.join(f.base, CHAT), from = `chat:${CHAT}`
+    f.g(f.tmp, 'clone', '-q', f.origin, dir); f.put(dir, NEW, DRAFT); f.g(dir, 'add', '-A'); f.g(dir, 'commit', '-qm', 'draft')
+    f.rows.set(CHAT, { id: CHAT, state: 'idle', items: [] })
+    const cur = (await a.docs.now(NEW, from))!
+    expect((await a.writer.do({ op: 'approve', path: NEW, from, hash: sha256(cur.text) })).write).toMatchObject({ state: 'told', chat: CHAT })
+    await settle()
+    return /\d{4}-\d{2}-\d{2} 앱에서 「승인」 단추를 누름 · 글 `[0-9a-f]+` · 칸 `[0-9a-f]+`\./.exec(f.sent.at(-1)!.text)![0]
+  }
+  const newFiles = async (f: ReturnType<typeof fixture>, a: ReturnType<ReturnType<typeof fixture>['start']>) => (await mergeFacts({ root: f.root, gh: async () => '', docs: () => a.docs.list() }).approved(NEW))?.files ?? null
+  it('대화의 초안에 한 승인: 그 대화의 PR이 합쳐지면 앱이 누른 때의 해시로 기록을 한 번 남겨 채워진다', () => app(async ({ f, a, settle }) => {
+    const line = await told(f, a, settle)
+    await a.writer.spoken(); await settle(); expect(f.st.prs).toHaveLength(0)
+    f.mainChanged(NEW, DRAFT.replace('승인 전.', line), '명세 6 (#55)'); f.g(f.root, 'fetch', '-q', 'origin'); f.rows.set(CHAT, { id: CHAT, state: 'idle', items: [], merged: 'x' })
+    await settle(); expect(await newFiles(f, a)).toBeNull()
+    // 앱을 다시 켜도 남아 있다
+    const b = f.start()
+    await b.writer.spoken(); for (let i = 0; i < 2; i++) { await b.writer.idle(); await b.writer.pump() } f.g(f.root, 'fetch', '-q', 'origin')
+    expect(await newFiles(f, b)).toEqual([FILE])
+    expect((await b.docs.now(NEW))!.doc!.spec!.state).toBe('승인함')
+    await b.writer.spoken(); await b.writer.idle(); expect(f.st.prs).toHaveLength(1)
+  }), 60_000)
+  it('대화의 초안에 한 승인: 합쳐진 글의 칸이 누른 때와 다르거나, 그 뒤 승인을 취소했으면 기록하지 않는다', () => app(async ({ f, a, settle }) => {
+    const line = await told(f, a, settle), other = wider(DRAFT)
+    f.mainChanged(NEW, other.replace('승인 전.', approvalWords(TODAY, 'c'.repeat(12), sectionsSum(other))), '명세 6 (#55)'); f.g(f.root, 'fetch', '-q', 'origin')
+    await settle(); await a.writer.spoken(); await settle()
+    expect(f.st.prs).toHaveLength(0); expect(await newFiles(f, a)).toBeNull()
+    await a.writer.do({ op: 'cancel', path: NEW, hash: await f.hash(a.docs, NEW) }); await settle()
+    const n = f.st.prs.length
+    f.mainChanged(NEW, DRAFT.replace('승인 전.', line), '명세 6 (#56)'); f.g(f.root, 'fetch', '-q', 'origin')
+    await settle(); await a.writer.spoken(); await settle()
+    expect(f.st.prs).toHaveLength(n); expect(await newFiles(f, a)).toBeNull()
+  }), 60_000)
+  it('맡긴 앱 문서의 PR을 합칠 때 설명에 더 적힌 기록은 빠지고, 앱의 일에 있는 기록만 남는다', () => app(async ({ f, a, settle, press, files }) => {
+    f.st.checks = 'PENDING'; await press(); await a.writer.idle()
+    const p = f.st.prs.at(-1)!, more = wider(DRAFT), extra = approvedLine(MAIN_SPEC, sectionsSum(more))
+    expect(isRecord(extra)).toBe(true)
+    const dir = fs.mkdtempSync(path.join(f.tmp, 'agent-')); f.g(f.tmp, 'clone', '-q', f.origin, dir); f.g(dir, 'checkout', '-q', p.branch)
+    f.put(dir, MAIN_SPEC, wider(fs.readFileSync(path.join(dir, MAIN_SPEC), 'utf8'))); f.g(dir, 'commit', '-qam', 'more'); f.g(dir, 'push', '-q', 'origin', p.branch); f.g(f.root, 'fetch', '-q', 'origin')
+    p.body += `\n${extra}`
+    const guarded = guardDocs(f.work, async () => null, a.writer.keep)
+    await expect(guarded.submit(dir, p.branch, { title: p.title, body: p.body })).rejects.toThrow('앱만 적는')
+    await guarded.merge(dir, p.branch); f.g(f.root, 'fetch', '-q', 'origin')
+    expect(f.onMain(MAIN_SPEC)).toContain('gitsync.ts')
+    expect(f.g(f.origin, 'log', '-1', '--format=%B', 'main')).not.toContain(extra)
+    expect(await files()).toBeNull()
+    await settle()
+  }), 60_000)
 })

@@ -23,16 +23,11 @@ import type { CentralMemoDeps } from './agentTidy.js'
 import { takenRecord } from './appTake.js'
 import type { FileDiff } from './appWorktree.js'
 import { highRiskFiles, type Cleared, type MergeRisk } from './highRisk.js'
+import type { AgentRunner } from './agentRun.js'
 import { t } from './i18n.js'
-import { makersOf, noteMaker, withReviewer } from './reviewerModel.js'
-import { clearedBySpec, DIFF_MAX, severeOf, verdictAsk, type HeadDiff, type MergeFacts, type ReviewMark } from './specMerge.js'
+import { makersOf, noteMaker, noteSub, withReviewer } from './reviewerModel.js'
+import { clearedBySpec, codeBlock, DIFF_MAX, findingsOf, specBlock, verdictAsk, type HeadDiff, type MergeFacts, type ReviewMark } from './specMerge.js'
 import { WorkbenchError } from './workbench.js'
-
-/** 찾은 것 한 줄: 「버그 · 파일:줄 · 무엇과 까닭」 (규칙 · 의도도 같은 꼴) */
-const FINDING = /^\s*(?:[-*]\s*)?((?:버그|규칙|의도)\s*·.+)$/
-
-/** 한 번에 받는 지적의 수 */
-const FOUND_MAX = 20
 
 /** 의도 장부 파일 (중앙 메모 옆). 없으면 빈 장부 */
 export type LedgerDeps = Omit<CentralMemoDeps, 'decisions'>
@@ -125,33 +120,28 @@ export function overlapsOf(chats: Iterable<Stored>): string[] {
 }
 
 /** 깊은 검토 1단계: 찾기 */
-export function findPrompt(diff: string, ledger: string, focus?: string, key = ''): string {
+export function findPrompt(diff: string, ledger: string, o: { focus?: string | undefined; key: string; spec?: string | undefined }): string {
   return [
-    'You review one pull request of the Emergence Workbench app. You see only its changed code and the user\'s intent ledger (the user\'s own words). You are not told why the author made the changes; judge the code itself.',
+    'You review one pull request of the Emergence Workbench app. You see only its changed code, the user\'s intent ledger (the user\'s own words) and, if there is one, the approved work spec. You are not told why the author made the changes; judge the code itself.',
     'Find: bugs (wrong behavior, crashes, lost data, broken permissions), rule violations (tests missing or weakened for changed behavior, changes outside what the change is about, a ledger rule broken), and drift from the user\'s intent in the ledger.',
-    'Write one line per finding, in Korean: "버그 · file:line · what is wrong and why" (or 규칙 · …, 의도 · …). Only findings you can point to in this code. No style, no guesses. If there is nothing, write "없음".',
-    verdictAsk(key),
-    ...(focus ? [`Look especially at: ${focus}`] : []),
+    'Write one line per finding, in Korean: "버그 · 심각 · file:line · what is wrong and why" (버그, 규칙 or 의도, then 심각 or 보통). Only findings you can point to in this code. No style, no guesses. If there is nothing, write "없음".',
+    verdictAsk(o.key),
+    ...(o.focus ? [`Look especially at: ${o.focus}`] : []),
     ledger || '[Intent ledger: empty]',
-    '[Changed code]', diff,
+    ...specBlock(o.spec), codeBlock(diff, o.key),
   ].join('\n\n')
 }
 
 /** 깊은 검토 2단계: 확인 (찾은 것을 코드에 다시 대어 본다) */
-export function confirmPrompt(diff: string, ledger: string, found: string[], key = ''): string {
+export function confirmPrompt(diff: string, ledger: string, found: string[], o: { key: string; spec?: string | undefined }): string {
   return [
     'Another reviewer listed the candidate findings below for one pull request of the Emergence Workbench app. Check each against the changed code and the user\'s intent ledger yourself.',
     'Keep a line only if the code clearly shows it. Drop anything that is a guess, a matter of style, already handled elsewhere in the shown code, or not visible in this change. Write the kept lines unchanged, one per line, or "없음".',
-    verdictAsk(key),
+    verdictAsk(o.key),
     '[Candidates]', found.join('\n'),
     ledger || '[Intent ledger: empty]',
-    '[Changed code]', diff,
+    ...specBlock(o.spec), codeBlock(diff, o.key),
   ].join('\n\n')
-}
-
-/** 모델의 답에서 찾은 것 줄만 */
-export function findingsOf(answer: string): string[] {
-  return answer.split('\n').map((l) => FINDING.exec(l)?.[1]?.trim()).filter((x): x is string => !!x).slice(0, FOUND_MAX)
 }
 
 const cut = (s: string) => (s.length > DIFF_MAX ? `${s.slice(0, DIFF_MAX)}\n… (cut)` : s)
@@ -164,12 +154,14 @@ export class ReviewChats extends FeedbackChats {
   private reviews = new Map<string, Review>()
   /** 대화마다 마지막으로 끝난 깊은 검토 (12/26, specMerge.ts). 여기에만 둔다: 파일에 적으면 에이전트가 흉내 낼 수 있다. 앱을 다시 켜면 사라져 묻는다 */
   private marks = new Map<string, ReviewMark>()
-  /** 카드 없이 합쳐도 된다고 본 끝 커밋: 합친 뒤 대화에 그렇게 적는다 */
-  private noCard = new Map<string, string>()
   constructor(deps: AgentChatsDeps, private readonly ledgerDeps?: LedgerDeps) { super(deps) }
 
   /** 에이전트를 여는 때마다 만든 모델을 적는다: 모델을 바꾸면 새로 열려 여기로 다시 온다 */
   protected override run(...a: Parameters<FeedbackChats['run']>): Promise<void> { noteMaker(a[0]); return super.run(...a) }
+  protected override runnerFor(c: Stored): AgentRunner {
+    const run = super.runnerFor(c)
+    return async function* (input) { for await (const e of run(input)) { noteSub(c, e); yield e } }
+  }
 
   decisions(): CentralDecisions { return { items: readLedger(this.ledgerDeps), where: this.ledgerDeps?.where ?? 'local' } }
   addDecision(b: CentralDecisionBody): CentralDecisions {
@@ -247,8 +239,8 @@ export class ReviewChats extends FeedbackChats {
     // 고위험 PR은 사용자가 허락한 끝 커밋(riskOk, agentChatsRun.ts)일 때만 합쳐진다: 관문은 merge 안에 있다 (highRisk.ts mergeGuard)
     const m = await w.merge(c.worktree, c.branch, { ...(c.riskOk !== undefined && { riskOk: c.riskOk }) })
     c.merged = m.sha || 'merged'
-    const noCard = c.riskOk !== undefined && this.noCard.get(c.id) === c.riskOk
-    delete c.riskOk; this.noCard.delete(c.id); this.marks.delete(c.id)
+    const { noCard } = c
+    delete c.riskOk; delete c.noCard; this.marks.delete(c.id)
     // 합쳤어도 도는 앱은 다시 시작한 뒤에야 바뀐다 (11/29): 다른 앱을 고친 대화에는 그 말을 붙이지 않는다
     c.items.push({ kind: 'text', at: new Date().toISOString(), text: c.scope.app ? t(`PR을 합쳤습니다(#${m.number}).`, `Merged PR #${m.number}.`)
       : t(`PR을 합쳤습니다(#${m.number}). 아직 도는 앱에는 없습니다: 앱이 새 버전을 받아 쓰지 않는 틈에 다시 시작합니다.`, `Merged PR #${m.number}. It is not in the running app yet: the app picks up the new version and restarts when idle.`) })
@@ -279,12 +271,8 @@ export class ReviewChats extends FeedbackChats {
 
   /** 고위험 PR을 카드 없이 합쳐도 되나 (specMerge.ts) */
   protected override async specMerge(c: Stored, risk: MergeRisk): Promise<Cleared | undefined> {
-    this.noCard.delete(c.id)
     const facts = this.factsFor(c)
-    if (!facts) return undefined
-    const v = await clearedBySpec(risk, { spec: this.specOf(c, risk.number), mark: this.marks.get(c.id), facts })
-    if (v.head) this.noCard.set(c.id, v.head)
-    return v
+    return facts && clearedBySpec(risk, { spec: this.specOf(c, risk.number), mark: this.marks.get(c.id), facts })
   }
 
   /** 깊은 검토를 시작한다 (chat_review). 바로 돌아오고, 확인된 것이 있을 때만 reviewed가 중앙을 깨운다 */
@@ -303,7 +291,8 @@ export class ReviewChats extends FeedbackChats {
     this.marks.delete(c.id)
     let local = ''
     // PR이 있으면 그 끝 커밋의 바뀐 코드 전부를 앱 저장소에서 읽는다. 읽지 못하면 전처럼 작업 폴더의 것을 보고, 합치기의 근거로 남기지 않는다
-    const whole: HeadDiff | undefined = c.pr && (await this.factsFor(c)?.diff(c.pr.number).catch(() => undefined))
+    const facts = this.factsFor(c), whole: HeadDiff | undefined = c.pr && (await facts?.diff(c.pr.number).catch(() => undefined))
+    const file = whole && c.pr && this.specOf(c, c.pr.number), spec = file ? await facts?.approved(file).catch(() => null) : undefined
     const files = whole?.files ?? await w.diff(c.worktree).then((x) => { local = diffText(x); return x }).catch((e: unknown) => { this.reviews.delete(c.id); throw e })
     if (!files.length) { this.reviews.delete(c.id); throw new WorkbenchError(409, t('바뀐 코드가 없습니다', 'No changed code')) }
     const diff = cut(whole?.text ?? local), ledger = this.ledger(), cwd = c.worktree, models = await this.models(), pr = c.pr?.number
@@ -311,17 +300,18 @@ export class ReviewChats extends FeedbackChats {
     const made = makersOf(c), mine = (() => { try { return !takenRecord(cwd)?.taken } catch { return false } })()
     // 만든 모델과 다른 모델이 본다 (reviewerModel.ts). 드물게 돌리니 노력은 높게 (11/23)
     void withReviewer(ask, { cwd, effort: 'high', made: { ...made, sure: made.sure && mine }, models }, async (one) => {
-      const key = randomBytes(8).toString('hex'), first = await one(findPrompt(diff, ledger, b.focus, key)), found = findingsOf(first), n = severeOf(first, key)
-      if (!found.length) return { found, severe: n }
-      const second = await one(confirmPrompt(diff, ledger, found, key)), kept = severeOf(second, key)
-      return { found: findingsOf(second), severe: n === null || found.length >= FOUND_MAX ? null : kept }
+      const key = randomBytes(8).toString('hex'), o = { key, spec: spec?.text }, first = findingsOf(await one(findPrompt(diff, ledger, { ...o, focus: b.focus })), key)
+      if (!first.found.length) return first
+      const { found, severe } = findingsOf(await one(confirmPrompt(diff, ledger, first.found, o)), key)
+      // 첫 단계의 심각은 확인 단계가 빼도 남는다: 합쳐도 되는지는 사용자가 카드에서 본다
+      return { found, severe: first.severe === null || severe === null ? null : Math.max(first.severe, severe) }
     })
       .then(({ found, severe, used, by }) => {
         // 볼 곳을 정해 준 검토(focus)는 전부 본 것으로 세지 않는다
-        if (whole && pr !== undefined && !b.focus) this.marks.set(c.id, { pr, head: whole.head, files: whole.files, whole: whole.whole, severe, used, by })
+        if (whole && pr !== undefined && !b.focus) this.marks.set(c.id, { pr, head: whole.head, files: whole.files, whole: whole.whole, spec: spec?.sum, severe, used, by })
         if (by === 'same') { c.items.push({ kind: 'text', at: new Date().toISOString(), text: t(`깊은 검토: 다른 모델을 쓸 수 없어 만든 모델과 같은 모델이 봤습니다 (${used}).`, `Deep review: no other model was available, so the same model that made the change reviewed it (${used}).`) }); this.touch(c) }
         // 명세의 고위험 PR은 깨끗해도 알린다: 카드 없이 합칠 수 있으니 그 대화가 app_merge를 부르게 (맡긴 명세는 agentEntrust.ts가 스스로 본다)
-        const next = severe === 0 && !c.entrust && this.marks.has(c.id) && pr !== undefined && !!this.specOf(c, pr) && highRiskFiles(whole?.files ?? []).length > 0
+        const next = severe !== null && !c.entrust && this.marks.has(c.id) && pr !== undefined && !!this.specOf(c, pr) && highRiskFiles(whole?.files ?? []).length > 0
         this.reviews.delete(c.id); if (found.length || r.blocked || next) this.reviewed(c, found)
       })
       .catch((e: Error) => { this.reviews.delete(c.id); this.reviewed(c, [], e.message) })
