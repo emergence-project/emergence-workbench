@@ -59,7 +59,6 @@ code: [apps/web/src/AccountPage.tsx, apps/web/src/SetupChecklist.tsx, apps/serve
 - **GitHub 로그인을 앱 안에서 코드로 하고 열쇠는 이 컴퓨터의 보안 저장소에 둔다.** (2026-10-30)
 - **GitHub 로그인을 꼭 할 것에서 선택으로 옮긴다.** (2026-10-31)
   - 출처: #341
-- **GitHub 로그인은 GitHub 저장소를 받거나 여러 컴퓨터를 맞출 때만 필요하다.** (2026-11-08)
 - **개인 저장소를 정하면 바로 받아 오고, 커밋 이름을 GitHub 계정으로 채운다.** (2026-11-19)
   - 출처: #467
 - **계정을 레일의 설정 톱니 위 계정 단추가 여는 한 페이지로 둔다.** (2026-11-19)
@@ -122,7 +121,6 @@ code: [apps/web/src/AccountPage.tsx, apps/web/src/SetupChecklist.tsx, apps/serve
 - **GitHub sign-in happens inside the app with a code, and the key is kept in this computer's secure storage.** (2026-10-30)
 - **GitHub sign-in moves from required to optional.** (2026-10-31)
   - Source: #341
-- **GitHub sign-in is needed only to download GitHub repositories or to keep several computers in step.** (2026-11-08)
 - **Setting the personal repository pulls it at once, and the commit name can be filled from the GitHub account.** (2026-11-19)
   - Source: #467
 - **The account is one page opened by the account button above the Settings gear on the rail.** (2026-11-19)
