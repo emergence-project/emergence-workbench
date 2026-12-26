@@ -5,7 +5,7 @@ import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { AgentRunner } from './agentChats.js'
 import { buildApp } from './app.js'
-import { aboutSameNote, appIssuesUrl, buildReason, isNetworkError, nextBuildOf, notApp, parseSubject, promoteNextBuild, webOnlyPaths, webRemote } from './appupdate.js'
+import { aboutSameNote, appIssuesUrl, buildReason, isNetworkError, nextBuildOf, notApp, parseSubject, promoteNextBuild, readyOf, recordReady, updateApp, webOnlyPaths, webRemote } from './appupdate.js'
 import { fixture, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
@@ -70,6 +70,7 @@ describe('앱 업데이트', () => {
     fs.writeFileSync(path.join(mac, 'feedback/2026-10-01.md'), '# 피드백\n')
     g(mac, 'add', '.'); g(mac, 'commit', '-qm', 'v1'); g(mac, 'push', '-q', '-u', 'origin', 'main')
     const running = g(mac, 'rev-parse', 'HEAD')
+    await recordReady(mac, running)
     g(cloud, 'pull', '-q')
 
     const calls: string[] = []
@@ -173,6 +174,7 @@ describe('앱 업데이트', () => {
     fs.writeFileSync(path.join(mac, 'app.ts'), 'v1\n'); fs.writeFileSync(path.join(mac, '.gitignore'), 'apps/web/dist-next/\n')
     g(mac, 'add', '.'); g(mac, 'commit', '-qm', 'v1'); g(mac, 'push', '-q', '-u', 'origin', 'main')
     const running = g(mac, 'rev-parse', 'HEAD')
+    await recordReady(mac, running)
     g(cloud, 'pull', '-q'); fs.writeFileSync(path.join(cloud, 'app.ts'), 'v2\n'); g(cloud, 'commit', '-qam', 'v2'); g(cloud, 'push', '-q')
 
     const calls: string[] = []
@@ -189,7 +191,6 @@ describe('앱 업데이트', () => {
     // 받을 것만 있고 빌드해 둔 것이 없으면 다시 시작하지 않는다
     expect((await restart()).statusCode).toBe(409)
 
-    const { updateApp } = await import('./appupdate.js')
     const r = await updateApp(mac, running, steps, { restart: false })
     expect(r.restarting).toBe(false)
     expect(calls).toEqual(['build'])
@@ -236,8 +237,10 @@ describe('앱 업데이트', () => {
 
     // 새 커밋으로 켜지면 미리 빌드한 화면을 dist로 바꿔 단다. 다른 커밋이면 그대로 둔다
     fs.mkdirSync(path.join(mac, 'apps/web/dist'), { recursive: true }); fs.writeFileSync(path.join(mac, 'apps/web/dist/index.html'), 'v1')
-    expect(promoteNextBuild(mac, running)).toBe(false)
-    expect(promoteNextBuild(mac, head)).toBe(true)
+    expect(await promoteNextBuild(mac, running)).toBe(false)
+    expect(await readyOf(mac)).toBe(running)
+    expect(await promoteNextBuild(mac, head)).toBe(true)
+    expect(await readyOf(mac)).toBe(head)
     expect(fs.readFileSync(path.join(mac, 'apps/web/dist/index.html'), 'utf8')).toBe('v2')
     expect(fs.existsSync(path.join(mac, 'apps/web/dist-next'))).toBe(false)
     expect(fs.existsSync(path.join(mac, 'apps/web/dist/.commit'))).toBe(false)
@@ -259,6 +262,7 @@ describe('앱 업데이트', () => {
     fs.writeFileSync(path.join(mac, '.gitignore'), 'apps/web/dist/\napps/web/dist-next/\n')
     g(mac, 'add', '.'); g(mac, 'commit', '-qm', 'v1'); g(mac, 'push', '-q', '-u', 'origin', 'main')
     const running = g(mac, 'rev-parse', 'HEAD')
+    await recordReady(mac, running)
     fs.mkdirSync(path.join(mac, 'apps/web/dist/assets'), { recursive: true })
     fs.writeFileSync(path.join(mac, 'apps/web/dist/index.html'), 'v1'); fs.writeFileSync(path.join(mac, 'apps/web/dist/assets/a-old.js'), 'old')
     g(cloud, 'pull', '-q'); fs.writeFileSync(path.join(cloud, 'apps/web/src/App.tsx'), 'v2\n'); g(cloud, 'commit', '-qam', 'Screen only'); g(cloud, 'push', '-q')
@@ -333,6 +337,106 @@ describe('앱 업데이트', () => {
     expect(unbuilt.json().error).toContain('빌드가 아직')
     expect(calls).toEqual([])
     await Promise.all([ua.close(), ub.close(), uc.close()])
+  })
+})
+
+describe('설치나 빌드가 실패한 뒤 앱이 다시 켜졌을 때 (12/26 피드백)', () => {
+  const g = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd }).toString().trim()
+  /** v1이 도는 앱과, GitHub에 올라온 v2 (deps면 의존성도 바뀜). fail에 적은 단계는 실패한다 */
+  async function broken(name: string, deps: boolean) {
+    const remote = path.join(tmp, `${name}-remote.git`), mac = path.join(tmp, `${name}-mac`), cloud = path.join(tmp, `${name}-cloud`)
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote])
+    for (const d of [mac, cloud]) { execFileSync('git', ['clone', '-q', remote, d], { stdio: 'ignore' }); g(d, 'config', 'user.name', 't'); g(d, 'config', 'user.email', 't@t') }
+    fs.mkdirSync(path.join(mac, 'apps/web/dist'), { recursive: true })
+    fs.writeFileSync(path.join(mac, '.gitignore'), 'apps/web/dist/\napps/web/dist-next/\n'); fs.writeFileSync(path.join(mac, 'app.ts'), 'v1\n'); fs.writeFileSync(path.join(mac, 'package.json'), '{}\n')
+    fs.writeFileSync(path.join(mac, 'apps/web/dist/index.html'), 'v1')
+    g(mac, 'add', '.'); g(mac, 'commit', '-qm', 'v1'); g(mac, 'push', '-q', '-u', 'origin', 'main')
+    const push = (file: string, text: string) => { g(cloud, 'pull', '-q'); fs.writeFileSync(path.join(cloud, file), text); g(cloud, 'add', '.'); g(cloud, 'commit', '-qm', file); g(cloud, 'push', '-q') }
+    push('app.ts', 'v2\n')
+    if (deps) push('package.json', '{"dependencies":{"x":"1"}}\n')
+    const calls: string[] = []
+    const fail = { step: '' }
+    const run = (step: string) => { calls.push(step); if (fail.step === step) throw new Error(`${step} 실패`) }
+    const steps = {
+      install: async () => run('install'),
+      build: async (root: string) => { run('build'); fs.mkdirSync(path.join(root, 'apps/web/dist-next'), { recursive: true }); fs.writeFileSync(path.join(root, 'apps/web/dist-next/index.html'), 'new') },
+      restart: () => { calls.push('restart'); return true }, canRestart: () => true,
+    }
+    const head = () => g(mac, 'rev-parse', 'HEAD')
+    const update = async (running: string) => { calls.length = 0; return updateApp(mac, running, steps) }
+    /** 앱이 다시 켜질 때 server.ts가 하는 일: 지금 커밋을 읽고, 빌드해 둔 화면이 있으면 바꿔 단다 */
+    const boot = async () => { await promoteNextBuild(mac, head()); return head() }
+    const screen = () => fs.readFileSync(path.join(mac, 'apps/web/dist/index.html'), 'utf8')
+    return { mac, push, calls, fail, steps, head, update, boot, screen }
+  }
+
+  it.each(['install', 'build'])('%s 실패: 업데이트를 누르면 설치와 빌드를 다시 하고, 둘 다 끝난 뒤에만 「이미 최신입니다」', async (step) => {
+    const a = await broken(`left-${step}`, true)
+    const v1 = a.head()
+    await recordReady(a.mac, v1)
+    a.fail.step = step
+    await expect(a.update(v1)).rejects.toThrow('실패했습니다')
+    expect(a.head()).not.toBe(v1)
+
+    // 다시 켜졌다: 도는 커밋은 새것이지만 화면은 옛것이다
+    const v2 = await a.boot()
+    expect(a.screen()).toBe('v1')
+    const ua = buildApp({ configDir: path.join(tmp, `config-left-${step}`), appRepo: { root: a.mac, running: v2, steps: a.steps } })
+    const status = async () => (await ua.inject({ method: 'GET', url: '/api/app/status' })).json().status
+    expect(await status()).toMatchObject({ behind: 0, running: v2, head: v2, unfinished: true, prepared: false })
+    // 아직도 실패하면 최신이라고 하지 않는다
+    await expect(a.update(v2)).rejects.toThrow('실패했습니다')
+    expect(a.calls).toEqual(step === 'install' ? ['install'] : ['install', 'build'])
+    a.fail.step = ''
+    expect(await a.update(v2)).toMatchObject({ restarting: true })
+    expect(a.calls).toEqual(['install', 'build', 'restart'])
+    expect(await status()).toMatchObject({ unfinished: true, prepared: true })
+
+    expect(await a.boot()).toBe(v2)
+    expect(a.screen()).toBe('new')
+    expect(await a.update(v2)).toMatchObject({ restarting: false, message: '이미 최신입니다' })
+    expect(a.calls).toEqual([])
+    expect((await status()).unfinished).toBeUndefined()
+    await ua.close()
+  })
+
+  it('의존성이 그대로인 빌드 실패는 다시 켜지 않고 화면만 바꿔 끼운다', async () => {
+    const a = await broken('left-screen', false)
+    await recordReady(a.mac, a.head())
+    a.fail.step = 'build'
+    await expect(a.update(a.head())).rejects.toThrow('빌드에 실패')
+    a.fail.step = ''
+    const v2 = await a.boot()
+    expect(await a.update(v2)).toMatchObject({ restarting: false, swapped: true })
+    expect(a.calls).toEqual(['build'])
+    expect(a.screen()).toBe('new')
+    expect(await a.update(v2)).toMatchObject({ message: '이미 최신입니다' })
+  })
+
+  it('설치가 실패한 채 다시 켜진 뒤 의존성이 그대로인 새 버전이 와도 설치를 빠뜨리지 않는다', async () => {
+    const a = await broken('left-next', true)
+    const v1 = a.head()
+    await recordReady(a.mac, v1)
+    a.fail.step = 'install'
+    await expect(a.update(v1)).rejects.toThrow('실패했습니다')
+    a.fail.step = ''
+    const v2 = await a.boot()
+    a.push('app.ts', 'v3\n')
+    await a.update(v2)
+    expect(a.calls).toEqual(['install', 'build', 'restart'])
+  })
+
+  it('기록이 없는 기존 설치: 새 버전이 있어도 없어도 설치와 빌드를 한 번 하고 최신이 된다', async () => {
+    for (const newer of [true, false]) {
+      const a = await broken(`left-old-${newer}`, false)
+      if (!newer) g(a.mac, 'pull', '-q')
+      expect(await readyOf(a.mac)).toBeNull()
+      expect(await a.update(a.head())).toMatchObject({ restarting: true })
+      expect(a.calls).toEqual(['install', 'build', 'restart'])
+      const now = await a.boot()
+      expect(await a.update(now)).toMatchObject({ message: '이미 최신입니다' })
+      expect(g(a.mac, 'status', '--porcelain')).toBe('')
+    }
   })
 })
 

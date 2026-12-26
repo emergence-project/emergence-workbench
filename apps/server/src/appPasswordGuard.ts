@@ -81,6 +81,10 @@ export const NOT_ASKED: Readonly<Record<string, string>> = {
   'POST /api/researches/:rid/verification/promote': IN_CHAT,
   'POST /api/researches/:rid/verification/meaning/start': IN_CHAT,
   'POST /api/researches/:rid/verification/hand-over': IN_CHAT,
+  // 돈이 드는 계정을 제안하는 카드 (agentAccountCard.ts)
+  'POST /api/agent-chats/:id/account-ask': '카드만 연다. 계정은 바꾸지 않는다',
+  'POST /api/agent-central/account-ask': '카드만 연다. 계정은 바꾸지 않는다',
+  'POST /api/agent-chats/:id/account-card': `${IN_CHAT}. 카드의 답은 사용자의 화면에서만 받는다`,
   'POST /api/agent-central/move': '한도를 기다리는 대화를 사용자가 정해 둔 다음 계정으로 옮긴다. 돈이 드는지는 서버가 다시 본다',
   'POST /api/app-password': '비밀번호를 처음 정하는 곳. 앱이 도는 컴퓨터의 화면에서만',
   'PUT /api/app-password': '지금 비밀번호를 함께 받아 확인한다',

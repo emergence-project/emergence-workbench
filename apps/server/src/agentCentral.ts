@@ -19,7 +19,7 @@ import { LIVE, promptOf, rowOf, type AgentChatsDeps, type Stored } from './agent
 import { CC_COMMAND, endSummaryPrompt } from './agentPrompts.js'
 import { due, memoBlock, pack, readMemo, TIDY_SUMMARIES, writeMemo, type CentralMemoDeps } from './agentTidy.js'
 import { TalkChats } from './agentTalk.js'
-import { now } from './agentChatsBase.js'
+import { closeAccountCards, now } from './agentChatsBase.js'
 import { pendingWait } from './agentJobs.js'
 import type { AccountKey } from './nextAccounts.js'
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
@@ -179,15 +179,16 @@ export class CentralChats extends TalkChats {
     const c = this.must(made.id)
     // 옮기다 실패하면 하위 대화 · 앱 고치기 자리를 옛 중앙으로 되돌리고 새 중앙은 물러난 것으로 보관한다(지우지 않음): 옛 중앙이 그대로 중앙이라 다시 해 볼 수 있다 (11/30 검토)
     const moved: Stored[] = []
-    const held = old.held
+    const held = old.held, items = old.items
     try {
       this.adopt(old, c, moved)
+      closeAccountCards(old) // 보관하면 원문을 압축하므로 그 앞에서
       this.archive(old.id, true)
       if (old.wakes) { old.wakes = undefined; this.write(old) } // 남은 깨우기는 새 중앙의 파일로 (12/5)
       this.saveWakes()
     } catch (e) {
       for (const k of moved) { k.parent = old.id; try { this.write(k); this.deps.notify(rowOf(k)) } catch { /* 다음 저장에서 */ } }
-      old.held = held; old.retired = undefined; c.held = undefined; c.retired = old.id
+      old.held = held; if (!old.packed) old.items = items; old.retired = undefined; c.held = undefined; c.retired = old.id
       try { this.write(old); this.archive(c.id, true) } catch { /* 이미 실패한 길 */ }
       throw e
     }

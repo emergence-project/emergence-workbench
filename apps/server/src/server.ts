@@ -319,7 +319,7 @@ if (process.env.RW_STATIC === '1') {
   const dist = path.join(repoRoot, 'apps/web/dist')
   // 자동 업데이트가 이 커밋으로 미리 빌드해 둔 화면이 있으면 바꿔 단다 (appupdate.ts)
   try {
-    if (running && promoteNextBuild(repoRoot, running)) console.log('미리 빌드한 화면으로 바꿨습니다 (apps/web/dist-next → dist)')
+    if (running && await promoteNextBuild(repoRoot, running)) console.log('미리 빌드한 화면으로 바꿨습니다 (apps/web/dist-next → dist)')
   } catch (e) { console.error(`미리 빌드한 화면을 바꿔 달지 못했습니다: ${(e as Error).message}`) }
   if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error(`화면이 빌드되지 않았습니다: ${dist} — pnpm build 먼저`)
   serveStatic(app, dist)

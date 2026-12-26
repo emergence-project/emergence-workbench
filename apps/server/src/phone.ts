@@ -5,7 +5,8 @@
  * 들어온 요청을 127.0.0.1로 전해 준다. Tailscale은 내 계정의 기기끼리만 이어지므로 바깥 인터넷에는 열리지 않는다.
  * 전해 줄 때 Host는 그 ts.net 이름 그대로이고, 보낸 사람의 Tailscale 계정을 `Tailscale-User-Login` 머리에 붙인다.
  * 그래서 hostGuard는 그 이름을 이 맥의 이름일 때만, 그리고 그 머리가 이 맥의 계정일 때만 받는다(phoneRequestOk).
- * Tailscale의 serve 설정은 tailscaled가 기억하므로 맥을 다시 켜도 그대로다. 서버는 시작할 때 상태를 한 번 읽어 이름을 안다.
+ * Tailscale의 serve 설정은 tailscaled가 기억하므로 맥을 다시 켜도 그대로다. 서버는 시작할 때 상태를 읽어 이름을 알고,
+ * Tailscale이 아직 준비되지 않았으면 준비될 때까지 다시 읽는다(readPhoneUntilReady, 12/26).
  */
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -91,6 +92,40 @@ export function samplePhone(): Phone {
   const host = 'example-mac.tail0000.ts.net'
   const st = (): PhoneStatus => ({ installed: true, running: true, on, host, login: 'me@example.com', url: on ? `https://${host}` : null })
   return { status: async () => st(), on: async () => { on = true; return st() }, off: async () => { on = false; return st() } }
+}
+
+/** 다시 읽는 간격: 처음 5초, 그 뒤 두 배씩 늘려 1분까지 */
+const FIRST_GAP_MS = 5_000
+const MAX_GAP_MS = 60_000
+/** 이어졌는데 폰에서 보기가 꺼진 것으로 읽힐 때 더 읽는 횟수 */
+const OFF_REREADS = 3
+
+/**
+ * 서버가 켜질 때 폰에서 보기 상태를 읽는다. Tailscale이 앱보다 늦게 켜지면 준비될 때까지 간격을 두고 다시 읽는다 (12/26).
+ * - 끝: 폰에서 보기가 켜져 있고 이 맥의 계정까지 알았을 때, 또는 Tailscale이 없을 때.
+ * - 이어졌는데 꺼진 것으로 읽히면 몇 번 더 읽고 끝낸다: serve 설정을 읽지 못한 때도 꺼진 것으로 보인다. 정말 꺼져 있었으면 켤 때 그 자리에서 기억한다.
+ * - 계정을 모르면 phoneRequestOk가 보낸 사람을 견줄 수 없으므로, 그때는 켜진 것으로 기억하지 않고 다시 읽는다.
+ * - 읽는 사이에 설정 화면이 새 상태를 적었으면(seen이 바뀜) 그보다 옛것일 수 있는 이 결과는 버린다.
+ * 돌려주는 함수를 부르면 멈춘다.
+ */
+export function readPhoneUntilReady(read: () => Promise<PhoneStatus>, remember: (s: PhoneStatus) => void, seen: () => unknown): () => void {
+  let timer: NodeJS.Timeout | undefined
+  let stopped = false
+  let offReads = 0
+  const attempt = async (gap: number): Promise<void> => {
+    const before = seen()
+    const st = await read().catch(() => null)
+    if (stopped) return
+    if (st && seen() === before) {
+      const known = st.running && !!st.login
+      remember(known ? st : { ...st, on: false, url: null })
+      if (!st.installed || (known && (st.on || ++offReads > OFF_REREADS))) return
+    }
+    timer = setTimeout(() => void attempt(Math.min(gap * 2, MAX_GAP_MS)), gap)
+    timer.unref()
+  }
+  void attempt(FIRST_GAP_MS)
+  return () => { stopped = true; clearTimeout(timer) }
 }
 
 /**

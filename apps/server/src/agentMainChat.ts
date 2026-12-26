@@ -6,7 +6,7 @@
 import { LIBRARY_RID } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type CentralFreshDraft, type Chat, type NewChatBody } from '@rw/core/contract/agentChats'
 import type { ProjectState } from '@rw/core/contract/research'
-import { LIVE, wireOf, type Stored } from './agentChatsBase.js'
+import { closeAccountCards, LIVE, wireOf, type Stored } from './agentChatsBase.js'
 import { mainDraft } from './mainFresh.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -130,6 +130,7 @@ export function freshMainDraft(h: MainHost, id: string): CentralFreshDraft {
  */
 export function freshMain(h: MainHost, id: string, text: string): Chat {
   const c = freshable(h, id)
+  closeAccountCards(c) // 보관하면 원문을 압축하므로 그 앞에서
   h.archive(id, true)
   const old = h.must(id)
   delete old.main

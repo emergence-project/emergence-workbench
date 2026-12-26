@@ -40,7 +40,6 @@
 .gallery-foot:not(:has(.pc-chat)) { padding: var(--sp-2) var(--sp-3) var(--sp-3); }
 .gallery-note { flex: none; font-size: var(--fs-xs); }
 .gallery-foot { display: flex; flex-direction: column; min-height: 0; overflow: auto; }
-.gallery-foot .fbp-mockup-decide-row { flex-wrap: wrap; }
 /* 대화를 접으면 (11/23 피드백): 그림이 창 폭을 쓰고 오른쪽 끝에 말풍선 · 글 수 띠만. 띠를 누르면 다시 펼친다 */
 .gallery-box.with-foot.folded { grid-template-columns: minmax(0, 1fr) auto 32px; }
 .gallery-box.folded > .gallery-view { grid-column: 1 / 3; }
