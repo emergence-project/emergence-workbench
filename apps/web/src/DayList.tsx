@@ -45,21 +45,10 @@ function rowOf(i: DayItem, date: string): { text: ReactNode; where: string; open
       const h = i.hit
       return { text: h.text || t('(빈 기록)', '(empty record)'), where: [kindLabel(h.kind), h.project, h.target === 'project' ? undefined : recordTitleLabel(h.place)].filter(Boolean).join(' · '), open: () => openRecord(h) }
     }
-    // 메모는 달력 아래 메모 목록의 그 줄로 (끝낸 것은 접힌 「끝냄」을 연다)
-    case 'memo': return { text: i.text, where: i.done ? t('끝냄', 'Done') : '', open: () => showMemo(i.id) }
+    // 메모는 메모 페이지의 그 메모로 (12/26)
+    case 'memo': return { text: i.text, where: i.done ? t('끝냄', 'Done') : '', open: () => go({ page: 'memos', id: i.id }) }
     case 'review': return { text: i.rule, where: i.kind === 'experiment' ? t('소개 › 실험', 'About › Experiments') : t('소개 › 규칙', 'About › Rules'), open: () => openRuleEntry(i) }
   }
-}
-
-/** 메모 목록의 그 줄을 보인다 (접힌 「끝냄」 안이면 연다) */
-function showMemo(id: string): void {
-  const el = document.getElementById(`memo-${id}`)
-  if (!el) return
-  const fold = el.closest('details')
-  if (fold) fold.open = true
-  el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  el.classList.add('flash-on')
-  window.setTimeout(() => el.classList.remove('flash-on'), 1600)
 }
 
 export function DayList({ day, weekday }: { day: DayDigest; weekday: string }) {

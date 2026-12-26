@@ -41,7 +41,7 @@ export function PhoneMemo({ route }: { route: Route }) {
  * 대화에는 입력란이 있고 설정에는 기록할 곳이 없다. 기록 · 할 일 · 일지는 맨 아래 저장 버튼을 가렸다 (11/29).
  * 차례 · 작업 문서 · 수정 검토 · 흐름은 카드의 승인 단추를, 앱 문서의 물음 한 장은 「답하기」를 가렸다 (12/22 · 12/25)
  */
-const NO_FLOAT: ReadonlySet<Route['page']> = new Set<Route['page']>(['agent', 'settings', 'records', 'todo', 'log', 'turns', 'task', 'edits', 'review', 'problems'])
+const NO_FLOAT: ReadonlySet<Route['page']> = new Set<Route['page']>(['agent', 'settings', 'records', 'todo', 'log', 'turns', 'task', 'edits', 'review', 'problems', 'memos'])
 export const memoFloats = (r: Pick<Route, 'page'> & { view?: string }): boolean => !NO_FLOAT.has(r.page) && !(r.page === 'docs' && r.view === 'ask')
 
 /** 「차례」 머리의 ＋ 메모: 떠 있으면 카드의 승인 단추를 가려, 대화 탭의 ＋ 새 대화처럼 머리줄에 둔다 (12/22) */
