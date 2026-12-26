@@ -15,7 +15,7 @@ import { RecordHead } from './RecordHead'
 import { RECORD_KIND_ICON } from './recordKindIcon'
 import { cardClass, CardLabel } from './parts/Card'
 import { useRecordActions, type RecordWrites } from './useRecordActions'
-import { flatRecords, hasNewAnswer, isDoneRecord, isTalkKind, isUserTurnRecord, turnsIn, foldedTurns, recordDue, recordKind, recordRuns, recordWhen, SIDE_KINDS, sideKindOf, wideKindOf, type RecordAt, type SideKind, type SideOrder } from './recordsPanelHelpers'
+import { flatRecords, hasNewAnswer, isDoneRecord, isTalkKind, isUserTurnRecord, turnsIn, foldedTurns, recordDue, recordKind, recordWhen, SIDE_KINDS, sideKindOf, wideKindOf, type RecordAt, type SideKind, type SideOrder } from './recordsPanelHelpers'
 import { kindLabel, recordTitleLabel } from './recordLabels'
 import { placesOf } from './workRecords'
 import { qk } from './queries'
@@ -79,6 +79,9 @@ export type BoardState = ReturnType<typeof useBoardState>
 export const isRecordPlace = (files: RecordFile[], place: string | null): place is string =>
   !!place && files.some((f) => f.target === place && f.comments.some((c) => sideKindOf(c) !== null))
 
+/** 문서 안의 자리: 절 이름 · 줄 · 쪽 */
+const spotOf = (c: CommentEntry, placeOf?: RecordPlaceOf) => c.lost || !(c.line || c.page) ? undefined : placeOf?.(c)?.label ?? (c.page ? t(`${c.page}쪽`, `p. ${c.page}`) : t(`${c.line}줄`, `line ${c.line}`))
+
 export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, onOpen, wide = false, onAdd, top, between, head, footer, ready, listUi, emptyText }: {
   rid: string; state: BoardState; files: RecordFile[]; allKinds: readonly BoardKind[]; showSource: boolean
   placeOf?: RecordPlaceOf; onOpen(file: RecordFile, c?: CommentEntry): void
@@ -99,7 +102,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   const kindOf = wide ? wideKindOf : sideKindOf
   // 일하는 중인 기록 (기록 카드의 「답변 중…」과 같은 셈, RecordList)
   useAskTick()
-  const chats = useQuery({ queryKey: qk.agentChatList(rid), queryFn: () => agentChatsApi.list(rid), enabled: wide }).data?.chats
+  const chats = useQuery({ queryKey: qk.agentChatList(rid), queryFn: () => agentChatsApi.list(rid) }).data?.chats
   const working = ({ file, c }: RecordAt) => asking.has(askKey(rid, file.target, c.id)) || liveChat(chats?.find((x) => x.record?.target === file.target && x.record.id === c.id))
   const { setPlace } = state
   // 받은 목록에 없는 곳은 모든 노트로 본다
@@ -110,20 +113,20 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   const shownFiles = useMemo(() => place ? files.filter((f) => f.target === place) : files, [files, place])
   // 마감 있는 할 일은 마감이 이른 것부터
   const order = wide ? view === 'due' ? 'due' : 'new' : state.order
-  const everything = useMemo(() => flatRecords(shownFiles, new Set(allKinds), 'new', kindOf, wide), [shownFiles, allKinds, kindOf, wide])
+  const everything = useMemo(() => flatRecords(shownFiles, new Set(allKinds), 'new', kindOf, true), [shownFiles, allKinds, kindOf])
   const allPlaces = useMemo(() => wide ? placesOf(flatRecords(files, new Set(allKinds), 'new', kindOf, true)) : [], [wide, files, allKinds, kindOf])
-  const sorted = useMemo(() => flatRecords(shownFiles, wide ? new Set(allKinds) : kinds, order, kindOf, wide), [shownFiles, wide, allKinds, kinds, order, kindOf])
+  const sorted = useMemo(() => flatRecords(shownFiles, wide ? new Set(allKinds) : kinds, order, kindOf, true), [shownFiles, wide, allKinds, kinds, order, kindOf])
   const viewed = (rows: RecordAt[]) => view === 'all' ? rows : rows.filter((r) => matchView(r, view, working))
   const flat = { open: viewed(sorted.open), done: viewed(sorted.done) }
   const filtered = wide ? view !== 'all' : allKinds.some((k) => !kinds.has(k))
   const above = top && top.count > 0 && !place && (!filtered || view === 'turn') ? top : null
-  const turnRows = flat.open.filter((r) => isUserTurnRecord(r.c))
+  const turnRows = flat.open.filter((r) => turnsIn(r) > 0)
   // 고정한 것은 내 차례 바로 다음에 (flatRecords가 이미 내 차례 · 고정 · 나머지 차례로 둔다)
-  const pinnedRows = flat.open.filter((r) => !isUserTurnRecord(r.c) && r.c.pinned)
-  const restRows = flat.open.filter((r) => !isUserTurnRecord(r.c) && !r.c.pinned)
+  const pinnedRows = flat.open.filter((r) => !turnsIn(r) && r.c.pinned)
+  const restRows = flat.open.filter((r) => !turnsIn(r) && !r.c.pinned)
   // 「내 차례 n」은 사이드바의 주황 수와 같게 (명세 59): 에이전트가 물은 기록 + 맨 위 묶음의 내 차례. 넓은 화면의 머릿줄은 거르기와 상관없이 전체를 센다
   const counted = wide ? everything.open : flat.open, countedTop = wide && !place ? top : above
-  const turns = counted.reduce((n, r) => n + (wide ? turnsIn(r) : Number(isUserTurnRecord(r.c))), 0) + (countedTop ? countedTop.turns ?? countedTop.count : 0)
+  const turns = counted.reduce((n, r) => n + turnsIn(r), 0) + (countedTop ? countedTop.turns ?? countedTop.count : 0)
   const openCount = counted.length + (countedTop?.count ?? 0)
   const shownCount = flat.open.length + (above?.count ?? 0)
   const pick = picked ? {
@@ -134,21 +137,17 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
       return next
     }),
   } : null
-  const runs = (rows: RecordAt[]) => recordRuns(rows).map((run) =>
-    <RecordList key={`${run.file.target}|${run.items[0]!.id}`} rid={rid} file={run.file} filter="전체" items={run.items} showSource={showSource} placeOf={placeOf} onGo={(c) => onOpen(run.file, c)}
-      pick={pick ? { has: pick.has(run.file), toggle: pick.toggle(run.file) } : undefined} liftTurns />)
   const unfold = (r: RecordAt, on: boolean) => setUnfolded((v) => { const k = pickKey(r.file.target, r.c.id); if (v.has(k) === on) return v; const next = new Set(v); if (on) next.add(k); else next.delete(k); return next })
   // 한 줄에서 바로 완료 · 다시 열기 (12/26)
   const quick = useRecordActions(rid, { report: 'flash' })
   const close = (r: RecordAt) => void quick.run(r.file.target, (w) => w.setState(r.file.target, r.c.id, isDoneRecord(r.c) ? '대기' : '끝냄', r.file.hash))
-  const card = (r: RecordAt) => <RecordList key={pickKey(r.file.target, r.c.id)} rid={rid} file={r.file} filter="전체" items={[r.c]} work showSource placeOf={placeOf} onGo={(c) => onOpen(r.file, c)} liftTurns="asked" onFold={() => unfold(r, false)} byPlace={!!place} />
+  const card = (r: RecordAt) => <RecordList key={pickKey(r.file.target, r.c.id)} rid={rid} file={r.file} filter="전체" items={[r.c]} work={wide} showSource={wide || showSource} placeOf={placeOf} onGo={(c) => onOpen(r.file, c)} liftTurns="asked" onFold={() => unfold(r, false)} byPlace={wide ? !!place : !showSource} />
   /** 넓은 화면의 완료: 한 줄씩, 펼친 것은 카드로 */
   const lines = (rows: RecordAt[]) => <div className="record-items">{rows.map((r) => {
     const k = pickKey(r.file.target, r.c.id)
     if (!pick && unfolded.has(k)) return card(r)
     return <RecordLine key={k} rid={rid} file={r.file} c={r.c} source working={working(r)} busy={quick.busy} picked={picked?.has(k)} onPick={pick ? () => pick.toggle(r.file)(r.c) : undefined} onOpen={() => unfold(r, true)} onDone={() => close(r)} />
   })}</div>
-  const list = (rows: RecordAt[]) => wide ? lines(rows) : <div className="record-flat">{runs(rows)}</div>
   /** 종류별 세 칸 (12/26): 질문 · 할 일 · 메모를 나란히. 칸 안은 내 차례 · 고정 · 최근 것, 할 일은 마감이 이른 것부터. 노트를 고르거나 걸러도 칸은 제자리에 있고, 종류 하나로 열 때만 그 칸만 보인다 */
   const columns = () => {
     const cols = COLUMNS.map((kind) => ({ kind, rows: kind === '할 일' ? viewed(flatRecords(shownFiles, new Set([kind]), 'due', kindOf).open) : flat.open.filter((r) => matchView(r, `kind:${kind}`, working)) })).filter((x) => !view.startsWith('kind:') || x.rows.length || view === `kind:${x.kind}`)
@@ -158,7 +157,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   const tile = (r: RecordAt) => {
     const k = pickKey(r.file.target, r.c.id)
     if (!pick && unfolded.has(k)) return card(r)
-    return <RecordTile key={k} rid={rid} r={r} byPlace={!!place} working={working(r)} busy={quick.busy} picked={picked?.has(k)} onPick={pick ? () => pick.toggle(r.file)(r.c) : undefined} onOpen={() => unfold(r, true)} onDone={() => close(r)} onGo={() => onOpen(r.file, r.c)} />
+    return <RecordTile key={k} rid={rid} r={r} mark={!wide} spot={spotOf(r.c, placeOf)} byPlace={wide ? !!place : !showSource} working={working(r)} busy={quick.busy} picked={picked?.has(k)} onPick={pick ? () => pick.toggle(r.file)(r.c) : undefined} onOpen={() => unfold(r, true)} onDone={() => close(r)} onGo={() => onOpen(r.file, r.c)} />
   }
   // 여럿을 한꺼번에 (11/28): 화면이 본 판의 hash로 시작해, 쓸 때마다 돌려받은 hash를 이어 쓴다. 그사이 바깥에서 바뀐 파일은 거기서 멈추고 다시 읽는다
   const bulk = useRecordActions(rid, { report: 'flash' })
@@ -222,17 +221,17 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
       {/* 내 차례 · 고정 · 나머지를 따로 이어 붙인다: 할 일에 딸린 내 차례 질문이 그 할 일과 한 덩어리가 되면 할 일 아래로 숨는다 */}
       {(shownCount > 0 || !!place) && <div className="record-flat">
         {above?.node}
-        {!wide ? <>{runs(turnRows)}{runs(pinnedRows)}{runs(restRows)}</> : columns()}
+        {!wide ? <>{[...turnRows, ...pinnedRows, ...restRows].map(tile)}</> : columns()}
       </div>}
       {ready && !shownCount && !place && <Empty className="records-empty">{filtered ? t('고른 기록이 없습니다.', 'No records match.') : doneCount ? t('남은 기록이 없습니다.', 'No open records.') : emptyText}</Empty>}
       {/* 완료한 것은 맨 아래에 접어 둔다 (11/21 시안 코멘트) */}
       {doneCount > 0 && <details className="record-done-fold" data-ui="완료한 기록" open={doneOpen} onToggle={(e) => setDoneOpen(e.currentTarget.open)}>
         <summary>{t('완료', 'Done')} <span className="n">{doneCount}</span></summary>
         {/* 한 줄 카드 (11/28 틀 ③): 끝난 것은 훑기만 하므로 종류 · 본문 한 줄 · 시각. 누르면 그 줄만 카드로 펼친다 (여럿 선택 중에는 카드로) */}
-        {doneOpen && wide && list(flat.done)}
+        {doneOpen && wide && lines(flat.done)}
         {doneOpen && !wide && flat.done.map((r) => {
           const k = pickKey(r.file.target, r.c.id)
-          if (pick || unfolded.has(k)) return <div key={k}>{list([r])}</div>
+          if (pick || unfolded.has(k)) return tile(r)
           const kind = sideKindOf(r.c), at = recordWhen(r.c.id)
           return <button key={k} type="button" className={cardClass({ line: true, link: true, className: 'record-line' })} data-ui="한 줄 기록" data-ui-item={r.c.body.slice(0, 20)} data-tip={t('펼치기', 'Expand')}
             onClick={() => setUnfolded((v) => new Set(v).add(k))}>

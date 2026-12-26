@@ -16,8 +16,8 @@ import { lastConclusion, recordKind, recordWhen, turnsIn, type RecordAt, type Si
 const FIRST = 8
 
 /** 칸 속 작은 카드 (12/26): 제목 두 줄 · 본문 두 줄 · 곳과 날짜. 누르면 그 자리에서 기록 카드로 펼친다 */
-export function RecordTile({ rid, r, byPlace = false, working, busy, picked, onPick, onOpen, onDone, onGo }: {
-  rid: string; r: RecordAt; /** 노트 하나를 골랐다: 이름이 머릿줄에 있어 칩을 두지 않는다 */ byPlace?: boolean; onGo(): void; working: boolean; busy: boolean; picked?: boolean; onPick?(): void; onOpen(): void; onDone(): void
+export function RecordTile({ rid, r, byPlace = false, mark = false, spot, working, busy, picked, onPick, onOpen, onDone, onGo }: {
+  rid: string; r: RecordAt; /** 노트 하나를 골랐다: 이름이 머릿줄에 있어 칩을 두지 않는다 */ byPlace?: boolean; /** 칸 머리가 없는 목록(오른쪽 사이드바): 제목 앞에 종류 아이콘 */ mark?: boolean; /** 문서 안의 자리. 누르면 그 자리로 간다 */ spot?: string; onGo(): void; working: boolean; busy: boolean; picked?: boolean; onPick?(): void; onOpen(): void; onDone(): void
 }) {
   const { file, c } = r
   // 다른 화면이 이 기록을 가리키면(알림 · 검색 · 오른쪽 칸) 펼쳐 보인다
@@ -28,11 +28,13 @@ export function RecordTile({ rid, r, byPlace = false, working, busy, picked, onP
   return <div className={cardClass({ link: true, className: `record-tile${picked ? ' on' : ''}` })} data-ui="작은 기록 카드" data-ui-item={c.id}>
     <div className="record-tile-top">
       {onPick && <input type="checkbox" className="record-pick" data-ui="기록 선택" aria-label={t(`${title} 선택`, `Select ${title}`)} checked={picked ?? false} onChange={onPick} />}
+      {mark && <span className="record-item-kind" title={kindLabel(kind)} role="img" aria-label={kindLabel(kind)}>{RECORD_KIND_ICON[kind] ?? Icon.memo}</span>}
       <button type="button" className="record-tile-text" data-ui="기록 펼치기" aria-expanded={onPick ? undefined : false} onClick={onPick ?? onOpen}>
         <b>{title}</b>{rest && <span>{rest}</span>}
       </button>
       {!onPick && <IconButton sm muted disabled={busy} data-ui="기록 완료" data-tip={t('완료', 'Close')} aria-label={t(`${title} 완료`, `Close ${title}`)} onClick={onDone}>{Icon.check}</IconButton>}
     </div>
+    {c.quote && c.body.trim() && <blockquote className="kcard-quote record-tile-quote" style={c.color ? { borderColor: `var(--paint-${c.color})` } : undefined}>{c.quote}</blockquote>}
     {/* 에이전트의 답 (12/26 사용자 「결론 한 줄, 과정은 접기」): 결론만 보이고, 주고받은 글은 카드를 펼치면 다 보인다 */}
     {(working || last) && <CardThread data-ui="답 결론">
       <span className={`kcard-thread-line record-tile-say${working ? ' is-wait' : ''}`}><span className="name-tag">{agentFace(last?.by ?? 'claude-code').kind && <AgentLogo agent={agentFace(last?.by ?? 'claude-code').kind!} />}</span>
@@ -44,6 +46,7 @@ export function RecordTile({ rid, r, byPlace = false, working, busy, picked, onP
       {kind === '할 일' && <TodoDue c={c} done={false} />}
       {c.pinned && <span>{t('고정됨', 'Pinned')}</span>}
       {!byPlace && file.target !== 'project' && <RecordPlaceChip file={file} onOpen={onGo} />}
+      {spot && (byPlace || file.target === 'project') && <TextButton sm data-ui="그 자리로 가기" data-tip={t('그 자리로 가기', 'Go to the spot')} onClick={onGo}>{spot}</TextButton>}
       {!!last && last.count > 1 && <span>{t(`답변 ${last.count}`, `${last.count} answers`)}</span>}
       <span className="record-tile-when" title={when.title}>{when.label}</span>
     </div>

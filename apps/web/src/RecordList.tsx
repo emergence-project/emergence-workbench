@@ -15,7 +15,6 @@ import { ListArea } from './parts/ListArea'
 import { go } from './router'
 import { filterByStatus, filterRecords, hasNewAnswer, isAgentAskTurn, isTalkKind, recordDue, recordKind, recordWhen, rebaseRecordEdit, sortRecords, todoParts, todoTalks, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
 import { kindLabel, recordTitleLabel, stateLabel } from './recordLabels'
-import { SayCard } from './parts/Conversation'
 import { t } from './i18n'
 import { uiShown } from './uiNames'
 import { focusTodo, todoKey } from './workRecords'
@@ -25,7 +24,7 @@ import { qk } from './queries'
 import { liveChat } from './recordChat'
 import { openChatInSidebar } from './agentPanelOpen'
 import { InlineEdits } from './InlineEdits'
-import { Card, CardActions, CardAct, CardLabel, CardTurn, type CardKind } from './parts/Card'
+import { Card, CardActions, CardAct, CardLabel, CardThread, CardTurn, type CardKind } from './parts/Card'
 import { AgentTag, UserTag } from './parts/NameTag'
 import { RecordReply, RecordThread, unsentReplies } from './RecordThread'
 import { draftMap } from './unsent'
@@ -165,7 +164,6 @@ export interface RecordRowProps {
  * 좁은 기록 칸과 넓은 기록 화면(work)이 같은 자리이고, 넓으면 주요 행동에 이름이 붙는다
  */
 export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo, onFold, byPlace = false, onState, onPin, picked, onPick, onEdit, onDelete, onReply, rid, file, work = false, showSource = work, dateLabel, journal = false, place, talk: todoTalk, todoText, chat }: RecordRowProps) {
-  const [talkOpen, setTalkOpen] = useState(false)
   const row = useRef<HTMLElement>(null)
   useEffect(() => { if (active) row.current?.scrollIntoView({ block: 'nearest' }) }, [active])
   const editKey = `${rid}:${file.target}:${c.id}`
@@ -191,6 +189,8 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
   // 대화가 일하는 동안은 답하기를 숨긴다 (멈추기는 「답변 중…」 줄의 멈추기)
   const live = liveChat(chat)
   const canReply = Boolean(onReply) && talk && !done && !live && !unanswered
+  // 할 일도 질문처럼 ↩로 에이전트에게 묻는다 (12/26). 답을 기다리는 동안에는 숨긴다
+  const canAsk = !!todoTalk && !done && !talkWaits(todoTalk.records)
   // 고칠 때 종류 바꾸기 (10/21): 내가 쓰고 답이 없는 메모 · 할 일 · 질문 · 지시만. 할 일 · 바뀐 곳에 이은 질문과 일지 줄은 그대로
   const kindEditable = !journal && !c.by && c.answers.length === 0 && !c.todo && !c.edit && (editKinds(kind) as readonly string[]).includes(kind)
   const [editKind, setEditKind] = useState<CommentKind>(() => unsavedEdits.get(editKey)?.kind ?? kind as CommentKind)
@@ -231,7 +231,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
   // 지식 라이브러리에는 기록 화면이 없고, 여럿 선택 · 고치는 중에는 화면을 옮기지 않는다
   const inTodoList = kind === '할 일' && !work && rid !== LIBRARY_RID
   const openTodo = () => { focusTodo(todoKey({ target: file.target, id: c.id })); go({ page: 'records', rid }) }
-  const opensTodo = inTodoList && !onPick && !edit
+  const opensTodo = inTodoList && !onPick && !edit && !onFold
   const closeLabel = done ? t('다시 열기', 'Reopen') : t('완료', 'Close')
   const goTip = place ? `${t('그 자리로 가기', 'Go to the spot')} · ${place.tip}` : t('그 자리로 가기', 'Go to the spot')
   const spot = place?.label ?? (c.page ? t(`${c.page}쪽`, `p. ${c.page}`) : t(`${c.line}줄`, `line ${c.line}`))
@@ -252,7 +252,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
         {[showSource && (file.target === 'project' ? t('이 프로젝트', 'This project') : recordTitleLabel(file.title)), hasPlace && spot].filter(Boolean).join(' · ')}</button>}
     {/* 오른쪽: 차례를 끝내는 행동 둘까지와 ⋯. 여럿 선택 · 고치는 중에는 숨긴다 */}
     {!onPick && !edit && <CardActions data-ui="고치기·지우기">
-      {canReply && !replying && <CardAct icon={Icon.reply} label={t('답하기', 'Reply')} data-ui="답하기" disabled={busy} onClick={() => setReplying(true)} />}
+      {(canReply || canAsk) && !replying && <CardAct icon={Icon.reply} label={canAsk ? t('에이전트에게 묻기', 'Ask the agent') : t('답하기', 'Reply')} data-ui="답하기" disabled={busy} onClick={() => setReplying(true)} />}
       {(talk || kind === '할 일') && <CardAct icon={done ? Icon.reopen : Icon.check} label={closeLabel} data-ui="기록 완료" disabled={busy} onClick={() => void onState(done ? '대기' : '끝냄')} />}
       <MoreMenu small items={moreItems} disabled={busy} />
       {onFold && <IconButton sm data-ui="기록 접기" className="tip-end record-fold" data-tip={t('접기', 'Collapse')} aria-label={t('접기', 'Collapse')} aria-expanded onClick={onFold}>{Icon.caret}</IconButton>}
@@ -271,8 +271,6 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {journal && <span>{t('일지', 'Journal')}</span>}{c.split && <Tag>{t('나눔', 'Split')}</Tag>}
     {talk && !turn && (work || c.state) && <span>{work ? stateLabel(c.state ?? (c.answers.length ? '답함' : '대기')) : c.state === '대기' ? t('에이전트 대기', 'Waiting for agent') : stateLabel(c.state!)}</span>}
     {!!todoTalk?.lifted && <span data-ui="위로 올린 질문">{t(`내 차례 ${todoTalk.lifted} · 위에서 답하기`, `${todoTalk.lifted} for you · answer above`)}</span>}
-    {todoTalk && (todoTalk.records.length > 0 ? <span>{talkSummary(todoTalk.records)}</span>
-      : <TextButton data-ui="에이전트에게" aria-expanded={talkOpen} onClick={() => setTalkOpen((v) => !v)}>{t('에이전트에게', 'Ask the agent')} ›</TextButton>)}
     {/* 이 기록의 대화가 노트를 고쳤으면 고친 곳을 이 자리에 펼친다 (10/28 정정: 페이지를 옮기지 않고, 넓게 볼 때만 수정 검토로) */}
     {chat && chat.changed.length > 0 && <TextButton data-ui="수정 검토에서 보기" aria-expanded={editsOpen} onClick={() => setEditsOpen(!editsOpen)}>{editsOpen ? t('고친 곳 접기', 'Hide changes') : t('고친 곳 검토 ›', 'Review changes ›')}</TextButton>}
     {/* 대화 보기 (10/28 시안): 기록에는 결과만, 풀어 쓴 대화는 오른쪽 사이드바 에이전트 칸에서 연다 */}
@@ -283,10 +281,10 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     onClick={(e) => {
       const at = e.target as Element
       if (at.closest('button, input, textarea, a, summary')) return
-      if (onFold) { if (!at.closest('.todo-talk, .record-thread') && !window.getSelection()?.toString()) onFold() }
+      if (onFold) { if (!at.closest('.kcard-thread') && !window.getSelection()?.toString()) onFold() }
       else if (!opensTodo) onGo()
       // 할 일 아래 대화를 읽거나 글을 끌어 고르는 동안에는 화면을 옮기지 않는다
-      else if (!at.closest('.todo-talk') && !window.getSelection()?.toString()) openTodo()
+      else if (!at.closest('.kcard-thread') && !window.getSelection()?.toString()) openTodo()
     }}>
     {todoText && <div className="record-part" title={todoText}>{Icon.todo}<span>{t('할 일', 'To-do')} “{todoText.split('\n')[0]}”</span></div>}
     {c.part && <div className="record-part" title={c.part}>{Icon.point}<span>{uiShown(c.part)}{c.partText && ` “${c.partText}”`}</span></div>}
@@ -308,61 +306,41 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {editsOpen && chat && <InlineEdits rid={rid} files={chat.changed} cards={false} />}
     {canReply && replying && onReply && <RecordReply keep={`${rid}:${c.id}`} busy={busy} asked={Boolean(c.by)} onReply={async (text) => { const ok = await onReply(text); if (ok) setReplying(false); return ok }}
       onCancel={() => setReplying(false)} />}
-    {todoTalk && (todoTalk.records.length > 0 || talkOpen) && <TodoTalk records={todoTalk.records} busy={busy} actions={todoTalk}
-      onSend={async (k, text) => { const ok = await todoTalk.send(k, text); if (ok) setTalkOpen(false); return ok }} onCancel={todoTalk.records.length ? undefined : () => setTalkOpen(false)} />}
+    {!!todoTalk?.records.length && <TodoTalk records={todoTalk.records} busy={busy} actions={todoTalk} />}
+    {canAsk && replying && <RecordReply keep={`${rid}:${c.id}`} busy={busy} asked={false} label={todoTalk.records.length ? undefined : t('이 할 일에 대해 에이전트에게 묻기', 'Ask the agent about this to-do')}
+      onReply={async (text) => { const last = todoTalk.records.at(-1), ok = await todoTalk.send(last?.kind === '지시' && last.state !== '끝냄' ? '지시' : '질문', text); if (ok) setReplying(false); return ok }} onCancel={() => setReplying(false)} />}
     {kind === '할 일' && !journal && !edit && <RecordTask rid={rid} target={file.target} record={c} live={live} />}
   </Card></RepoPathContext.Provider>
 }
 
-/** 할 일 아래 줄의 대화 요약: "· 지시 1 · 에이전트 대기" */
-function talkSummary(records: CommentEntry[]): string {
-  const counts = (['질문', '지시'] as const).map((k) => [k, records.filter((r) => r.kind === k).length] as const).filter(([, n]) => n > 0)
-  const last = records.at(-1)!
-  const waiting = last.state === '대기' && !last.by
-  return `· ${[...counts.map(([k, n]) => `${kindLabel(k)} ${n}`), waiting ? t('에이전트 대기', 'Waiting for agent') : stateLabel(last.state ?? '답함')].join(' · ')}`
-}
-
-/**
- * 할 일에 대해 에이전트에게 묻기 · 맡기기 (10/19 결정, 시안 2절 "채팅 모양"): 이은 질문 · 지시를 기록 대화와 같은 말풍선으로
- * (내 글 오른쪽, 에이전트 글 왼쪽), 아래 입력란의 오른쪽 아래 버튼이 종류다. 에이전트가 답하기 전에는 기다림 한 줄.
- */
 interface TodoTalkActions {
   asking(r: CommentEntry): boolean; onAsk(r: CommentEntry): void
   onState(r: CommentEntry, state: '대기' | '끝냄'): Promise<boolean>; onDelete(r: CommentEntry): Promise<void>
 }
 
-function TodoTalk({ records, busy, actions, onSend, onCancel }: { records: CommentEntry[]; busy: boolean; actions: TodoTalkActions; onSend(kind: '질문' | '지시', text: string): Promise<boolean>; onCancel?(): void }) {
-  const [text, setText] = useState('')
-  const last = records.at(-1)
-  const lastWord = last?.answers.at(-1)
-  const waiting = !!last && last.state === '대기' && !last.by && (!lastWord || lastWord.by === USER_ANSWER_BY)
-  const send = async (kind: '질문' | '지시') => { if (text.trim() && !busy && await onSend(kind, text.trim())) setText('') }
-  const label = records.length ? t('이어서 묻거나 덧붙이기', 'Ask more or add to it') : t('이 할 일에 대해 에이전트에게 묻기', 'Ask the agent about this to-do')
-  return <div className="todo-talk" data-ui="할 일 대화">
-    {records.length > 0 && <ul className="fbp-thread">
-      {records.flatMap((r) => [
-        <SayCard key={r.id} me ui="사용자 글" name={t('사용자', 'User')} tag={kindLabel(recordKind(r))} when={recordWhen(r.id).label}
-          end={<span className="record-actions" data-ui="고치기·지우기">
-            {r.state !== '끝냄' && <IconButton sm muted data-ui="에이전트에게 보내기" data-tip={actions.asking(r) ? t('Claude가 답을 쓰는 중…', 'Claude is writing an answer…') : t('에이전트에게 보내기', 'Send to agent')} aria-label={t('에이전트에게 보내기', 'Send to agent')} disabled={busy || actions.asking(r)} onClick={() => actions.onAsk(r)}>{Icon.spark}</IconButton>}
-            <IconButton sm muted data-tip={r.state === '끝냄' ? t('다시 열기', 'Reopen') : t('완료', 'Close')} aria-label={r.state === '끝냄' ? t('다시 열기', 'Reopen') : t('완료', 'Close')} disabled={busy} onClick={() => void actions.onState(r, r.state === '끝냄' ? '대기' : '끝냄')}>{r.state === '끝냄' ? Icon.reopen : Icon.check}</IconButton>
-            {r.answers.length === 0 && <IconButton sm muted className="tip-end" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={busy} onClick={() => void actions.onDelete(r)}>{Icon.trash}</IconButton>}
-          </span>}><MemoText text={r.body} /></SayCard>,
-        ...r.answers.map((a, i) => a.by === '앱' ? <li key={`${r.id}-${i}`} className="fbp-say-wait muted">{a.body}</li>
-          : <SayCard key={`${r.id}-${i}`} me={a.by === USER_ANSWER_BY} ui={a.by === USER_ANSWER_BY ? '사용자 글' : '에이전트 글'} name={a.by === USER_ANSWER_BY ? t('사용자', 'User') : <AgentTag by={a.by} />} when={a.at}>
-            <MemoText text={a.body} />
-          </SayCard>),
-      ])}
-    </ul>}
-    {waiting ? <p className="fbp-say-wait muted">{t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer')}</p>
-      : <div className="ac-composer ac-composer-sm fbp-compose record-reply" data-ui="할 일 입력란">
-        <div className="ac-input"><ListArea rows={2} value={text} disabled={busy} aria-label={label} placeholder={label} autoFocus={!records.length} onText={setText} /></div>
-        <div className="fbp-compose-row"><span className="sp" />
-          {onCancel && <Button sm disabled={busy} onClick={onCancel}>{t('취소', 'Cancel')}</Button>}
-          {/* 지시 버튼은 뺐다 (11/21 안 A): 맡길 일은 에이전트 입력란에서. 예전에 이은 지시는 위 대화에 그대로 보인다 */}
-          <Button sm className="tip-end" disabled={busy || !text.trim()} data-tip={t('에이전트가 읽고 답합니다. 맡길 일은 에이전트 탭에서 보냅니다', 'The agent reads and answers. Hand work over in the Agent tab')} onClick={() => void send(last?.kind === '지시' && last.state !== '끝냄' ? '지시' : '질문')}>{t('보내기', 'Send')}</Button>
-        </div>
-      </div>}
+/** 마지막 말이 내 것이라 에이전트의 답을 기다린다 */
+function talkWaits(records: CommentEntry[]): boolean {
+  const last = records.at(-1), word = last?.answers.at(-1)
+  return !!last && last.state === '대기' && !last.by && (!word || word.by === USER_ANSWER_BY)
+}
+
+/** 할 일에 대해 주고받은 글 (10/19). 질문 카드의 딸린 답과 같은 「ㄴ」자 선이다 (12/26 사용자 「댓글 방식을 유사하게」, 말풍선을 바꿈) */
+function TodoTalk({ records, busy, actions }: { records: CommentEntry[]; busy: boolean; actions: TodoTalkActions }) {
+  const say = (key: string, mine: boolean, by: string, when: string, text: string, r: CommentEntry, end?: ReactNode) => <div key={key} className="kcard-thread-say" data-ui={mine ? '사용자 글' : '에이전트 글'}>
+    <div className="kcard-thread-head">{!mine && r.answers.at(-1)?.body === text && hasNewAnswer(r) && <span className="turn-dot" role="img" aria-label={t('새 답', 'New answer')} />}{mine ? <UserTag /> : <AgentTag by={by} />}<span className="kcard-when">{when}</span>{end}</div>
+    <MemoText text={text} />
   </div>
+  return <CardThread data-ui="할 일 대화">
+    {records.flatMap((r) => [
+      say(r.id, !r.by, r.by ?? '', recordWhen(r.id).label, r.body, r, <span className="record-actions" data-ui="고치기·지우기">
+        {r.state !== '끝냄' && !r.answers.length && <IconButton sm muted data-ui="에이전트에게 보내기" data-tip={actions.asking(r) ? t('Claude가 답을 쓰는 중…', 'Claude is writing an answer…') : t('에이전트에게 보내기', 'Send to agent')} aria-label={t('에이전트에게 보내기', 'Send to agent')} disabled={busy || actions.asking(r)} onClick={() => actions.onAsk(r)}>{Icon.spark}</IconButton>}
+        <IconButton sm muted data-tip={r.state === '끝냄' ? t('질문 다시 열기', 'Reopen the question') : t('질문 완료', 'Close the question')} aria-label={r.state === '끝냄' ? t('질문 다시 열기', 'Reopen the question') : t('질문 완료', 'Close the question')} disabled={busy} onClick={() => void actions.onState(r, r.state === '끝냄' ? '대기' : '끝냄')}>{r.state === '끝냄' ? Icon.reopen : Icon.check}</IconButton>
+        {r.answers.length === 0 && <IconButton sm muted className="tip-end" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={busy} onClick={() => void actions.onDelete(r)}>{Icon.trash}</IconButton>}
+      </span>),
+      ...r.answers.map((a, i) => a.by === '앱' ? <div key={`${r.id}-${i}`} className="kcard-thread-line is-wait">{a.body}</div> : say(`${r.id}-${i}`, a.by === USER_ANSWER_BY, a.by, a.at, a.body, r)),
+    ])}
+    {talkWaits(records) && <div className="kcard-thread-line is-wait">{t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer')}</div>}
+  </CardThread>
 }
 
 /** 할 일의 글: 첫 줄이 제목(굵게), 둘째 줄부터 본문 (12/25 사용자 결정 「제목 칸을 따로 두지 않고 첫 줄을 제목으로」) */

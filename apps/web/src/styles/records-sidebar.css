@@ -103,8 +103,7 @@ input.record-pick { flex: none; margin: 0 var(--sp-1) 0 0; }
 .record-composer { container-type: inline-size; }
 @container (max-width: 316px) { .record-composer .segmented .record-kind-ico { display: none; } }
 /* 할 일 아래 대화 (10/19 "할 일에 에이전트에게"): 기록 대화와 같은 말풍선, 아래 입력란 */
-.todo-talk { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-2); }
-.todo-talk .record-actions { display: inline-flex; align-items: center; flex: none; }
+.kcard-thread-head > .record-actions { display: inline-flex; align-items: center; flex: none; margin-left: auto; }
 .record-stop-sq { display: block; width: 9px; height: 9px; border-radius: 2px; background: currentColor; }
 
 /* 입력란의 「할 일」 칩 (11/21 안 A3): 종류 줄 대신 켜고 끄는 버튼 하나. 켜면 선택 표시 */

@@ -54,6 +54,9 @@
 .record-tile-m > .tag { margin: 0; }
 .record-tile-m > .record-place-chip { flex: 0 1 auto; }
 .record-tile-m > .record-tile-when { margin-left: auto; }
+.record-tile-m > .a { position: relative; z-index: 1; }
+.record-tile-top > .record-item-kind { flex: none; margin-top: 2px; }
+.record-tile-quote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; margin: 0; }
 /* 답의 결론: 두 줄까지. 접힌 기록 카드(오른쪽 칸)의 한 줄도 같은 값 */
 .record-tile .kcard-thread { margin-top: 0; }
 .kcard-thread-line:has(> .record-tile-end) { align-items: flex-start; text-align: left; }
@@ -67,8 +70,8 @@
 .record-place-chip { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .record-tile-m > .record-place-chip { position: relative; z-index: 1; }
 /* 칸에서 펼친 카드의 하단줄도 작은 카드처럼 점 없이 띄운다: 좁은 칸에서 줄이 바뀌면 점이 줄 머리에 남는다 */
-.record-cols .record-row > .kcard-bot { gap: 0 var(--sp-2); }
-.record-cols .record-row > .kcard-bot > * + *::before { content: none; }
+:is(.record-cols, .record-flat) .record-row > .kcard-bot { gap: 0 var(--sp-2); }
+:is(.record-cols, .record-flat) .record-row > .kcard-bot > * + *::before { content: none; }
 .records-list.wide > .record-flat { gap: var(--sp-3); }
 .records-list.wide .record-done-fold[open] > summary { margin-bottom: 0; }
 .record-items { display: flex; flex-direction: column; border-top: 1px solid var(--line); }

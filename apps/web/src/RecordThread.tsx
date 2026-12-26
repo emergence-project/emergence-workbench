@@ -106,13 +106,13 @@ export function AnswerBody({ answer }: { answer: Answer }) {
 export const unsentReplies = draftMap<string>()
 
 /** 질문 · 지시 아래 답하기 (10/15, 10/21 "이어 쓰기"에서 이름 바꿈). 에이전트가 물은 것이면 답이 되어 답함, 내가 쓴 것이면 다시 에이전트 차례 */
-export function RecordReply({ keep, busy, asked, onReply, onCancel }: { keep: string; busy: boolean; asked: boolean; onReply(text: string): Promise<boolean>; onCancel?(): void }) {
+export function RecordReply({ keep, busy, asked, label: named, onReply, onCancel }: { keep: string; busy: boolean; asked: boolean; /** 처음 묻는 자리(할 일)의 이름 */ label?: string; onReply(text: string): Promise<boolean>; onCancel?(): void }) {
   const [text, setText] = useState(() => unsentReplies.get(keep) ?? '')
   useEffect(() => { if (text) unsentReplies.set(keep, text); else unsentReplies.delete(keep) }, [keep, text])
   // 보내면 이 칸이 먼저 사라져(답하기 접힘 · 내 차례 풀림) setText가 닿지 않는다: 적던 글을 여기서 지운다
   const send = async () => { if (text.trim() && !busy && await onReply(text.trim())) { unsentReplies.delete(keep); setText('') } }
   const sendKey = useCmdEnter(() => void send())
-  const label = asked ? t('에이전트에게 답하기', 'Answer the agent') : t('이어서 묻거나 덧붙이기', 'Ask more or add to it')
+  const label = named ?? (asked ? t('에이전트에게 답하기', 'Answer the agent') : t('이어서 묻거나 덧붙이기', 'Ask more or add to it'))
   return <div className="ac-composer ac-composer-sm fbp-compose record-reply" data-ui="이어 쓰기" onKeyDown={sendKey.onKeyDown} onCompositionEnd={sendKey.onCompositionEnd}>
     <div className="ac-input"><ListArea rows={2} value={text} disabled={busy} aria-label={label} placeholder={label} onText={setText} /></div>
     {/* 카드 안 단추는 채우지 않은 모양 (12/1) */}

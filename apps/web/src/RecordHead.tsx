@@ -5,7 +5,7 @@ import { Button, IconButton } from './parts/Button'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { PageHead } from './parts/PageHead'
 import { Segmented } from './parts/Segmented'
-import type { BoardKind, BoardState, RecordView } from './RecordBoard'
+import type { BoardState, RecordView } from './RecordBoard'
 import { kindLabel } from './recordLabels'
 import { RecordPlacePick } from './RecordPlacePick'
 import type { RecordPlace } from './workRecords'
@@ -27,7 +27,7 @@ export function RecordHead({ state, view, total, turns, count, place, places, on
 }) {
   const { setView } = state, all = () => setView('all')
   const tabs: [RecordView, string, number][] = [['all', t('모두', 'All'), total], ['turn', t('내 차례', 'Your turn'), turns]]
-  const more = MORE.find(([v]) => v === view), named = tabs.some(([v]) => v === view) ? null : more ? t(more[1], more[2]) : view.startsWith('kind:') ? kindLabel(view.slice(5) as BoardKind) : null
+  const more = MORE.find(([v]) => v === view), named = tabs.some(([v]) => v === view) ? null : more ? t(more[1], more[2]) : view.startsWith('kind:') ? kindLabel(view.slice(5)) : null
   const items: MoreItem[] = [
     ...MORE.map(([v, ko, en]) => ({ v, label: t(ko, en), n: count(v) })).filter((x) => x.n > 0 || x.v === view)
       .map((x): MoreItem => ({ label: x.label, note: String(x.n), checked: view === x.v, radio: { group: t('필터', 'Filter') }, onClick: () => setView(view === x.v ? 'all' : x.v) })),

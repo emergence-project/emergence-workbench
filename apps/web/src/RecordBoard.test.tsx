@@ -21,7 +21,7 @@ const files = [
 ]
 function Board({ view, place, list = files, wide = true }: { view?: RecordView; place?: string; list?: RecordFile[]; wide?: boolean }) {
   const state = useBoardState(view && (() => view), () => place ?? null)
-  return <RecordBoard rid="sample" state={state} files={list} allKinds={[...SIDE_KINDS, ...(wide ? [INSTRUCTION_KIND] as const : [])]} showSource wide={wide} onOpen={() => undefined} listUi="작업 기록 목록" ready emptyText="아직 기록이 없습니다." />
+  return <RecordBoard rid="sample" state={state} files={list} allKinds={[...SIDE_KINDS, ...(wide ? [INSTRUCTION_KIND] as const : [])]} showSource={wide} wide={wide} onOpen={() => undefined} listUi="작업 기록 목록" ready emptyText="아직 기록이 없습니다." />
 }
 const html = (p: Parameters<typeof Board>[0] = {}) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><Board {...p} /></QueryClientProvider>)
 
@@ -63,6 +63,16 @@ describe('메모 · 할 일 · 질문 화면 (명세 108 C4)', () => {
     expect(h).toMatch(/내 차례 <span class="n turn">1</)
     const asked = html({ list: [file('project', '연구', [todo, ask('c-20261003-0900', { todo: todo.id, by: 'claude' })])] })
     expect(asked.match(/data-ui="작은 기록 카드"/g)).toHaveLength(2)
+  })
+  it('오른쪽 사이드바도 같은 작은 카드다: 종류 아이콘 · 결론 한 문장 · 문서 안의 자리', () => {
+    const h = html({ wide: false, list: [file('note-a', '노트 가', [ask('c-20261002-0900', { line: 12, quote: '고른 글', state: '답함', answers: [{ by: 'claude', at: '2026-10-02 09:00', body: '두 장이면 충분합니다. 과정은 길다.' }] })])] })
+    expect(h.match(/data-ui="작은 기록 카드"/g)).toHaveLength(1)
+    expect(h).not.toContain('data-ui="기록 줄"')
+    expect(h).toContain('두 장이면 충분합니다.')
+    expect(h).not.toContain('과정은 길다')
+    expect(h).toContain('고른 글')
+    expect(h).toMatch(/data-ui="그 자리로 가기"[^>]*>12줄</)
+    expect(h).toMatch(/record-item-kind" title="질문"/)
   })
   it('노트 고르기 차례: 내 차례가 있는 곳, 열린 기록이 있는 곳, 최근 것', () => {
     const p = (target: string, count: number, turn: number, latest: string) => ({ target, title: target, kind: 'note' as const, count, turn, latest })
