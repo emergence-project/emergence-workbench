@@ -25,20 +25,27 @@ export function feedbackMergeFor(file: string): TextMerge | undefined {
 const CONFLICT = Symbol('conflict')
 type Merged = unknown | typeof CONFLICT
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+/** 견줄 때 쓰는 글: 칸의 차례만 다른 값은 같은 글이 된다 (목록의 차례는 뜻이 있어 그대로) */
+const keyOf = (v: unknown) => JSON.stringify(v, (_k, x: unknown) => (isMap(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x))
+const same = (a: unknown, b: unknown) => keyOf(a) === keyOf(b)
+/** 적은 때의 차례 (뒤가 나중이면 음수). 시간대 · 초 표기가 섞여도 실제 때로 견준다. 읽지 못하는 때는 읽히는 것보다 앞, 둘 다 못 읽으면 글자 차례 */
+function byTime(a: string, b: string): number {
+  const [x, y] = [Date.parse(a), Date.parse(b)]
+  if (Number.isNaN(x) && Number.isNaN(y)) return a < b ? -1 : a > b ? 1 : 0
+  return Number.isNaN(x) ? -1 : Number.isNaN(y) ? 1 : x - y
+}
 
 function merge3(b: unknown, o: unknown, th: unknown): Merged {
   if (same(o, th)) return o
   if (same(b, o)) return th
   if (same(b, th)) return o
   if (Array.isArray(o) && Array.isArray(th) && (b === undefined || Array.isArray(b))) {
-    const key = (x: unknown) => JSON.stringify(x)
-    const base = new Set((b as unknown[] | undefined ?? []).map(key))
-    const mine = new Set(o.map(key))
-    const theirs = new Set(th.map(key))
+    const base = new Set((b as unknown[] | undefined ?? []).map(keyOf))
+    const mine = new Set(o.map(keyOf))
+    const theirs = new Set(th.map(keyOf))
     // 양쪽에 남은 것과 이쪽이 더한 것은 이쪽 차례대로, 저쪽이 더한 것은 끝에. 한쪽이 지운 것은 뺀다
-    return [...o.filter((x) => theirs.has(key(x)) || !base.has(key(x))), ...th.filter((x) => !mine.has(key(x)) && !base.has(key(x)))]
+    return [...o.filter((x) => theirs.has(keyOf(x)) || !base.has(keyOf(x))), ...th.filter((x) => !mine.has(keyOf(x)) && !base.has(keyOf(x)))]
   }
   if (isMap(o) && isMap(th) && (b === undefined || isMap(b))) {
     const out: Record<string, unknown> = {}
@@ -71,7 +78,7 @@ function earlierClaim(o: unknown, th: unknown): unknown {
 function keepBothVerdicts(o: unknown, th: unknown): unknown {
   if (!isMap(o) || !isMap(th)) return o ?? th
   const when = (v: Record<string, unknown>) => String(v.edited ?? v.at ?? '')
-  const [now, other] = when(th) > when(o) ? [th, o] : [o, th]
+  const [now, other] = byTime(when(o), when(th)) < 0 ? [th, o] : [o, th]
   const { history: h1, comments: c1, ...latest } = now
   const { history: h2, comments: c2, ...older } = other
   const list = (v: unknown) => (Array.isArray(v) ? v : [])
@@ -79,7 +86,7 @@ function keepBothVerdicts(o: unknown, th: unknown): unknown {
   const history = union(...list(h1), ...list(h2), ...(isMap(older) && older.verdict !== undefined ? [older] : []))
     .filter((x) => !same(x, latest))
     .map((x, i) => ({ x, i, at: isMap(x) ? String(x.at ?? '') : '' }))
-    .sort((p, q) => p.at.localeCompare(q.at) || p.i - q.i)
+    .sort((p, q) => byTime(p.at, q.at) || p.i - q.i)
     .map((p) => p.x)
   const comments = union(...list(c1), ...list(c2))
   return { ...latest, ...(history.length && { history }), ...(comments.length && { comments }) }
