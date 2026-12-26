@@ -149,9 +149,8 @@ const real = (p: string) => { try { return fs.realpathSync.native(p) } catch { r
 const ls = (d: string) => { try { return fs.readdirSync(d) } catch { return [] } }
 
 /**
- * cwd가 정말 그 본체의 worktree면 두 git 폴더의 실제 경로, 아니면 undefined. cwd의 .git 파일은 에이전트가 꾸밀 수 있어 그 말만 믿지 않는다 (12/27 피드백):
- * 제 git 폴더가 본체의 worktrees/ 바로 아래에 있고, 거기 적힌 gitdir이 이 작업 폴더의 .git을 되가리켜야 한다.
- * 작업 폴더 안에 꾸민 본체와, 다른 저장소로 건너가는 objects · refs · logs 링크도 받지 않는다
+ * cwd가 정말 그 본체의 worktree면 두 git 폴더의 실제 경로, 아니면 undefined (12/27 피드백). 작업 폴더의 .git 파일만 보지 않고 본체의 기록과 견준다:
+ * 제 git 폴더가 본체의 worktrees/ 바로 아래에 있고, 거기 적힌 gitdir이 이 작업 폴더의 .git을 되가리켜야 한다. 본체는 작업 폴더 밖에 있고 objects · refs · logs가 링크가 아니어야 한다
  */
 function worktreeDirs(cwd: string, dirs: { gitDir?: string; commonDir?: string }): { gitDir: string; commonDir: string } | undefined {
   if (!dirs.gitDir || !dirs.commonDir || !gitNotDir(cwd, 'file')) return undefined
