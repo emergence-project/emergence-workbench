@@ -2,7 +2,7 @@
  * 앱 문서에서 사용자가 고치고 승인하고 답할 때 글을 바꾸는 함수 (명세 133 PR 5). 글을 받아 글을 돌려준다: 파일 · git · 네트워크를 쓰지 않는다.
  * 건드리지 않은 줄은 바이트까지 그대로다. 줄 끝(CRLF)도 그 글의 것을 따른다. 서버(appDocsWrite.ts)와 화면이 함께 쓴다.
  */
-import { APPROVED_SECTIONS, changedAfterApproval, specApproval, specFrontMatter, unfenced, type SpecDoc } from './spec-doc.mjs'
+import { approvalHead, APPROVED_SECTIONS, changedAfterApproval, isReport, REPORT_PARTS, reportRanges, specApproval, specFrontMatter, unfenced, type SpecDoc } from './spec-doc.mjs'
 import { readTodo, TODO_FILE } from './dev-status.mjs'
 import { foldPath, protectedPaths } from './chat-protected.js'
 import { askRulesFor, denyWritePaths, FIXED_PROTECTED, okProtectedPath, protectedGroups } from './protected-edit.js'
@@ -136,7 +136,9 @@ function edit(text: string, f: (seen: string[], raw: string[]) => boolean): stri
   return f(unfenced(body), raw) ? front + raw.join(eol) : null
 }
 const PENDING = /^(\s*)(?:승인 전|미승인|아직[^.]*)\.?(?:\s*\d{4}-\d{2}-\d{2} 앱에서 승인을 취소함\.?)?\s*/
-const headAt = (seen: string[]) => seen.findIndex((l) => /^\*\*승인\.\*\*|^## 승인[ \t]*$/.test(l))
+const headAt = (seen: string[]) => { const head = approvalHead(seen); return seen.findIndex((l) => head.test(l)) }
+/** 「승인」 칸이 없는 글의 끝에 그 칸을 만든다 */
+const addApproval = (seen: string[], raw: string[], words: string, ...more: string[]) => { while (raw.length && !raw.at(-1)!.trim()) raw.pop(); raw.push('', ...(isReport(seen) ? ['## 12. 승인', '', words] : [`**승인.** ${words}`]), ...more, '') }
 /** 「승인」 칸의 첫 글이 있는 줄 (견줌 줄과 괄호뿐인 설명은 지나친다) */
 const firstIn = (seen: string[], at: number) => seen.findIndex((l, i) => i > at && !!l.trim() && !/^[-*_(\s]*견줌:/.test(l) && !/^\([^()]*\)$/.test(l.trim()))
 
@@ -146,7 +148,7 @@ export const approvalWords = (day: string, commit: string, sum?: string) => `${d
 export function approveDoc(text: string, words: string): string {
   return edit(text, (seen, raw) => {
     const at = headAt(seen)
-    if (at < 0) { while (raw.length && !raw.at(-1)!.trim()) raw.pop(); raw.push('', `**승인.** ${words}`, ''); return true }
+    if (at < 0) { addApproval(seen, raw, words); return true }
     const inline = raw[at]!.startsWith('## ') ? null : raw[at]!.slice('**승인.**'.length)
     if (inline?.trim()) {
       const rest = PENDING.test(inline) ? inline.replace(PENDING, '').trim() : null
@@ -178,14 +180,14 @@ export function compareDoc(text: string, line: string): string {
     const old = seen.findIndex((l) => /^[-*\s]*견줌:/.test(l))
     if (old >= 0) { raw[old] = line; return true }
     const at = headAt(seen)
-    if (at < 0) { while (raw.length && !raw.at(-1)!.trim()) raw.pop(); raw.push('', '**승인.** 승인 전.', '', line, ''); return true }
+    if (at < 0) { addApproval(seen, raw, '승인 전.', '', line); return true }
     const inline = /^\*\*승인\.\*\*\s*\S/.test(raw[at]!), first = inline ? at : firstIn(seen, at)
     raw.splice((first >= 0 ? first : at) + 1, 0, '', line)
     return true
   })!
 }
 
-/** 물음 하나 아래에 답을 적는다. 이미 답했거나 물음이 없으면 null. id = Q1, 번호 없는 물음(「내가 읽을 것」의 그 칸)은 Q */
+/** 물음 하나 아래에 답을 적는다. 이미 답했거나 물음이 없으면 null. id = Q1, 번호 없는 물음(「승인할 내용」의 「정할 것」)은 Q */
 function answerIn(seen: string[], raw: string[], from: number, to: number, id: string, words: string): boolean {
   const q = id === 'Q' ? /^(\s*)[-*][ \t]+\*\*정할 것\.\*\*/ : new RegExp(`^(\\s*)[-*][ \\t]+(?:\\*\\*)?${id}\\.`)
   const at = seen.findIndex((l, i) => i >= from && i < to && q.test(l))
@@ -202,7 +204,15 @@ function answerIn(seen: string[], raw: string[], from: number, to: number, id: s
   raw.splice(last + 1, 0, `${pad}  - 답: ${words}`)
   return true
 }
+/** 새 양식의 번호 없는 물음: 「정할 것」 칸 전체가 물음 하나라 칸의 끝에 답을 적는다 */
+function answerPart(seen: string[], raw: string[], [from, to]: [number, number], words: string): boolean {
+  const lines = seen.slice(from + 1, to), last = lines.findLastIndex((l) => l.trim())
+  if (last < 0 || lines.some((l) => /^\s*[-*][ \t]+(?:답:[ \t]*\S|(?:\*\*)?Q\d+\.)/.test(l))) return false
+  raw.splice(from + last + 2, 0, `  - 답: ${words}`)
+  return true
+}
 const rangeOf = (seen: string[], name: string): [number, number] | null => {
+  if (isReport(seen) && REPORT_PARTS.some((x) => x === name)) return reportRanges(seen, name)[0] ?? null
   const at = seen.findIndex((l) => new RegExp(`^(?:\\*\\*${name}(?:\\s*\\([^)]*\\))?\\.?\\*\\*|#{2,6}[ \\t]+(?:\\d+\\.[ \\t]*)?${name}[ \\t]*$)`).test(l))
   if (at < 0) return null
   const end = seen.findIndex((l, i) => i > at && /^(?:\*\*[^*]+\.\*\*|#{1,6}[ \t])/.test(l))
@@ -211,7 +221,8 @@ const rangeOf = (seen: string[], name: string): [number, number] | null => {
 /** 명세 · 목표의 물음에 답을 적는다 */
 export const answerSpec = (text: string, id: string, day: string, words: string): string | null => edit(text, (seen, raw) => {
   if (!/^Q\d*$/.test(id)) return false
-  const at = rangeOf(seen, id === 'Q' ? '내가 읽을 것' : '정할 것')
+  const report = isReport(seen), at = rangeOf(seen, id === 'Q' && !report ? '내가 읽을 것' : '정할 것')
+  if (at && report && id === 'Q') return answerPart(seen, raw, at, `${day} · ${oneLineWords(words)}`)
   return !!at && answerIn(seen, raw, at[0], at[1], id, `${day} · ${oneLineWords(words)}`)
 })
 

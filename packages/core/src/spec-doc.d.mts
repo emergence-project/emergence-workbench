@@ -81,7 +81,7 @@ export interface SpecDoc {
   asks: boolean
   /** 다른 에이전트가 견준 결과. stale = 견준 뒤 글이 바뀌었다 */
   compare: { date: string; commit: string; ok: boolean; text: string; stale: boolean } | null
-  /** 승인을 청하기 전에 채울 것: 「내가 읽을 것」에 없는 칸, 열 줄이 넘으면 'long' */
+  /** 승인을 청하기 전에 채울 것: 「승인할 내용」에 없는 칸, 줄이 넘으면(새 양식 스물, 옛 명세 열) 'long' */
   gaps: string[]
   end: { date: string | null; word: string | null; text: string } | null
   moved: { date: string; left: string[] } | null
@@ -98,6 +98,13 @@ export interface SpecDoc {
 export const SPEC_STATES: readonly ['작성 중', '승인 기다림', '승인함', '진행 중', '확인 기다림', '완료']
 export const WRITTEN_STATES: readonly SpecState[]
 export const APPROVED_SECTIONS: readonly string[]
+/** 명세의 열두 칸과 차례. 앞의 BRIEF_COUNT개가 「승인할 내용」이다 */
+export declare const REPORT_PARTS: readonly ['목표', '배경', '변경', '정할 것', '위험', '확인할 것', '작업 계획', '완료 조건', '하지 않을 것', '건드릴 영역', '참고', '승인']
+export declare const BRIEF_COUNT: number
+/** 새 양식(`## 1. 목표`)의 글인가. lines = unfenced(본문) */
+export function isReport(lines: readonly string[]): boolean
+export function reportRanges(lines: readonly string[], name: string): [number, number][]
+export function approvalHead(lines: readonly string[]): RegExp
 export const NO_GOAL: '없음'
 export function specFrontMatter(text: string): { fields: Record<string, string>; body: string }
 export function specSection(body: string, name: string): string | null
@@ -149,5 +156,5 @@ export interface SpecHistory { renamed(file: string, id?: string): boolean; next
 export function specHistory(files: Iterable<string>, commits: readonly HistoryRow[]): SpecHistory
 export function changedAfterApproval(approvedText: string, text: string): string[]
 export function readSpecDoc(text: string, o: { file: string; prs?: readonly SpecPr[]; approvedText?: string | null; comparedText?: string | null; updated?: string | null; pressed?: PressedOn | null; /** main의 글에서 근거가 진짜인지 보는 것 (spec-evidence.mjs realFrom). 없으면 근거의 꼴만 본다 */ real?: { points(v: string, file: string): boolean } | null }): SpecDoc
-/** 「내가 읽을 것」의 네 칸 이름 */
+/** 옛 「내가 읽을 것」의 네 칸 이름 */
 export declare const BRIEF_PARTS: readonly string[]

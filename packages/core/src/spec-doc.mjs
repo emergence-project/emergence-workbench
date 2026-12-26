@@ -9,9 +9,22 @@ export const SPEC_STATES = ['작성 중', '승인 기다림', '승인함', '진�
 /** 머리말 status에 적는 말. 나머지 넷은 본문과 PR에서 읽는다 */
 export const WRITTEN_STATES = ['작성 중', '승인 기다림']
 /** 승인한 뒤 바뀌면 다시 승인받는 칸 */
-export const APPROVED_SECTIONS = ['내가 읽을 것', '목표', '완료 조건', '하지 않을 것', '건드릴 영역']
-/** 「내가 읽을 것」의 줄 수 */
-const BRIEF_LINES = 10
+export const APPROVED_SECTIONS = ['승인할 내용', '목표', '완료 조건', '하지 않을 것', '건드릴 영역']
+/**
+ * 명세의 열두 칸과 차례 (12/26 사용자 결정). 앞의 여섯이 사용자가 읽고 승인하는 「승인할 내용」이다.
+ * 새 양식은 `## 1. 목표`가 있는 글이고 칸은 `##` 제목으로만 나뉜다. 옛 명세는 「내가 읽을 것」의 네 칸과 굵은 글씨의 이름으로 적혀 있고, 그대로 읽는다
+ */
+export const REPORT_PARTS = ['목표', '배경', '변경', '정할 것', '위험', '확인할 것', '작업 계획', '완료 조건', '하지 않을 것', '건드릴 영역', '참고', '승인']
+export const BRIEF_COUNT = 6
+/** 승인할 내용의 줄 수: 옛 「내가 읽을 것」과 새 양식의 여섯 칸 */
+const BRIEF_LINES = 10, REPORT_LINES = 20
+/** lines = unfenced(본문) */
+export const isReport = (lines) => lines.some((l) => /^## 1\.[ \t]+목표[ \t]*$/.test(l))
+/** 새 양식에서 그 칸의 [제목 줄, 끝)들. 이름을 두 번 적었으면 모두 준다: 화면이 둘 다 그 칸에 보인다 */
+export function reportRanges(lines, name) {
+  const heads = lines.flatMap((l, i) => { const m = /^##[ \t]+(?:\d+\.[ \t]*)?(.+?)\.?[ \t]*#*$/.exec(l); return m ? [{ i, name: m[1].replace(/[ \t]*\([^)]*\)$/, '').trim() }] : [] })
+  return heads.flatMap((h, k) => (h.name === name ? [[h.i, heads[k + 1]?.i ?? lines.length]] : []))
+}
 export const NO_GOAL = '없음'
 const END_WORDS = ['이룸', '바뀜', '그만둠']
 /** PR 하나가 명세 파일을 이보다 많이 고치면 그 명세들의 일이 아니라 글 전체를 손본 것이다 (머리말을 한 번에 적은 PR 등) */
@@ -63,9 +76,15 @@ export function unfenced(body) {
 
 const plain = (s) => s.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]*)`/g, '$1').replace(/\s+/g, ' ').trim()
 
-/** 칸 하나의 글: 「**이름.** …」이면 다음 굵은 머리나 제목까지, 「## 이름」이면 같은 수준의 다음 제목까지. 없으면 null */
+/** 글 끝의 이력 줄은 어느 칸의 글도 아니다 */
+const HISTORY = /^(?:끝|고침|옮김):/
+/** 칸 하나의 글: 「**이름.** …」이면 다음 굵은 머리나 제목까지, 「## 이름」이면 같은 수준의 다음 제목까지. 새 양식의 열두 칸은 `##` 제목만 칸이다: 화면에 다른 칸의 글로 보이는 줄을 읽지 않게. 없으면 null */
 export function specSection(body, name) {
   const all = unfenced(body)
+  if (REPORT_PARTS.includes(name) && isReport(all)) {
+    const at = reportRanges(all, name)
+    return at.length ? at.map(([a, b]) => all.slice(a + 1, b).filter((l) => !HISTORY.test(l)).join('\n').trim()).join('\n\n').trim() : null
+  }
   const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const bold = new RegExp(`^\\*\\*${esc}(?:\\s*\\([^)]*\\))?\\.?\\*\\*[ \\t]*(.*)$`)
   const head = new RegExp(`^(#{2,6})[ \\t]+(?:\\d+\\.[ \\t]*)?${esc}(?:\\s*\\([^)]*\\))?\\.?[ \\t]*$`)
@@ -77,8 +96,7 @@ export function specSection(body, name) {
       const next = /^(#{1,6})[ \t]/.exec(l)
       if (next && (b || next[1].length <= h[1].length)) break
       if (b && /^\*\*[^*]+\.\*\*/.test(l)) break
-      // 글 끝의 이력 줄은 어느 칸의 글도 아니다
-      if (/^(?:끝|고침|옮김):/.test(l)) continue
+      if (HISTORY.test(l)) continue
       out.push(l)
     }
     return out.join('\n').trim()
@@ -97,14 +115,21 @@ function dateIn(s, updated) {
   return `${day <= last[0].slice(5) ? last[1] : Number(last[1]) - 1}-${day}`
 }
 
+/** 「승인」 칸의 머리: 옛 글은 「**승인.**」이나 「## 승인」, 새 양식은 「## 12. 승인」(번호는 없어도 된다)뿐이다. lines = unfenced(본문) */
+export const approvalHead = (lines) => (isReport(lines) ? /^## (?:12\.[ \t]+)?승인[ \t]*$/ : /^(?:\*\*승인\.\*\*|## 승인[ \t]*$)/)
+/** 그 머리 뒤의 글 전체. 칸이 없으면 null */
+function afterApproval(body) {
+  const all = unfenced(body), head = approvalHead(all), at = all.findIndex((l) => head.test(l))
+  return at < 0 ? null : [all[at].replace(head, ''), ...all.slice(at + 1)].join('\n')
+}
+
 /**
- * 승인: 「**승인.**」이나 「## 승인」 뒤 첫 글에 승인한 날짜가 있고 「승인 전」 · 「미승인」 · 「아직」으로 시작하지 않는다.
+ * 승인: 「승인」 칸의 머리 뒤 첫 글에 승인한 날짜가 있고 「승인 전」 · 「미승인」 · 「아직」으로 시작하지 않는다.
  * 날짜가 없으면 승인 전으로 본다: 모르는 말을 승인으로 보이지 않게. 「견줌:」 줄은 다른 에이전트가 견준 결과라 승인으로 읽지 않는다
  * 줄 전체가 괄호인 설명은 건너뛴다(날짜가 있거나 승인 전이라는 말이면 읽는다).
  */
 export function specApproval(text, updated = null) {
-  const body = unfenced(specFrontMatter(text).body).join('\n')
-  const after = /^(?:\*\*승인\.\*\*|## 승인[ \t]*$)([\s\S]*)/m.exec(body)?.[1] ?? ''
+  const after = afterApproval(specFrontMatter(text).body) ?? ''
   const first = after.split('\n').map((l) => l.trim())
     .find((l) => l && !/^[-*_(\s]*견줌:/.test(l) && !(/^\([^()]*\)$/.test(l) && !/\d{1,2}\/\d{1,2}|\d{4}-\d{2}|승인 전|미승인|아직/.test(l))) ?? ''
   const ok = /\d{4}-\d{2}-\d{2}|\b\d{1,2}\/\d{1,2}\b/.test(first) && !/^(?:#|\*\*(?!\d)|[-*_(\s]*(?:승인 전|미승인|아직))/.test(first)
@@ -114,7 +139,7 @@ export function specApproval(text, updated = null) {
 /** 「승인」 칸의 첫 승인 줄. 승인 전이면 빈 글 */
 export function approvalLine(text) {
   if (!specApproval(text).approved) return ''
-  const after = /^(?:\*\*승인\.\*\*|## 승인[ \t]*$)([\s\S]*)/m.exec(unfenced(specFrontMatter(text).body).join('\n'))?.[1] ?? ''
+  const after = afterApproval(specFrontMatter(text).body) ?? ''
   return after.split('\n').find((l) => /\d/.test(l) && !/^[-*_(\s]*견줌:/.test(l)) ?? ''
 }
 /** 승인한 글의 커밋: 승인 줄에 적은 「글 `커밋`」. 이것이 있어야 승인한 뒤 다섯 칸이 바뀌었는지 견준다. 승인 전이거나 적지 않았으면 null */
@@ -123,14 +148,14 @@ export const approvalCommit = (text) => /글 `([0-9a-f]{7,64})`/.exec(approvalLi
 export const approvalSum = (text) => /칸 `([0-9a-f]{12,64})`/.exec(approvalLine(text))?.[1] ?? null
 
 const compareLines = (text) => unfenced(specFrontMatter(text).body).filter((l) => /^[-*\s]*견줌:/.test(l))
-/** 다른 에이전트가 「내가 읽을 것」과 자세한 글을 견준 마지막 결과: `견줌: 날짜 · 커밋 · 글 해시 · 결과`(해시가 없는 옛 줄도 읽는다). 「맞음」으로 시작해야 통과다 */
+/** 다른 에이전트가 「승인할 내용」과 자세한 글을 견준 마지막 결과: `견줌: 날짜 · 커밋 · 글 해시 · 결과`(해시가 없는 옛 줄도 읽는다). 「맞음」으로 시작해야 통과다 */
 export function specCompare(text) {
   const m = compareLines(text).map((l) => /^[-*\s]*견줌:[ \t]*(\d{4}-\d{2}-\d{2})[ \t]*·[ \t]*`?([0-9a-f]{7,64})`?[ \t]*·[ \t]*(?:글[ \t]+`([0-9a-f]{14})`[ \t]*·[ \t]*)?(.+?)[ \t]*$/.exec(l)).filter(Boolean).at(-1)
   return m ? { date: m[1], commit: m[2], sum: m[3] ?? null, ok: /^맞음(?:[\s.·(]|$)/.test(m[4]), text: m[4] } : null
 }
 /** 견준 글: 「승인」 칸 · 답 · 근거처럼 뒤에 적히는 줄은 뺀다 */
 function comparedPart(text) {
-  const body = specFrontMatter(text).body, cut = body.search(/^(?:\*\*승인\.\*\*|## 승인[ \t]*$)/m)
+  const body = specFrontMatter(text).body, cut = body.search(new RegExp(approvalHead(unfenced(body)).source, 'm'))
   return (cut < 0 ? body : body.slice(0, cut)).split('\n').filter((l) => l.trim() && !MARK.test(l)).map((l) => l.replace(/\[[ xX]\][ \t]*/, '').trim()).join('\n')
 }
 export const sameCompared = (a, b) => comparedPart(a) === comparedPart(b)
@@ -146,7 +171,7 @@ export function sumOf(words) {
 /** 사용자와 앱만 적는 글: 「승인」 칸 전체와 `견줌:` · `고침:` 줄, 「판단」의 `바꿈:` 줄. 에이전트가 낸 글이 이것을 바꾸었는지 본다 */
 export function approvalMarks(text) {
   const { body } = specFrontMatter(text)
-  const part = /^(?:\*\*승인\.\*\*|## 승인[ \t]*$)([\s\S]*)/m.exec(unfenced(body).join('\n'))?.[1].split(/^(?:\*\*[^*\n]+\.\*\*|#{1,6}[ \t])/m)[0].trim() ?? null
+  const part = afterApproval(body)?.split(/^(?:\*\*[^*\n]+\.\*\*|#{1,6}[ \t])/m)[0].trim() ?? null
   return JSON.stringify([approvalLine(text), part, compareLines(text), unfenced(body).filter((l) => /^[-*\s]*(?:고침|바꿈):/.test(l))])
 }
 
@@ -315,10 +340,12 @@ function readConditions(section, left, pressed, approvedOn, file, real = null) {
   return { list, unnumbered: list.length ? 0 : unnumbered }
 }
 
-/** 「내가 읽을 것」의 네 칸 이름 */
+/** 옛 「내가 읽을 것」의 네 칸 이름 */
 export const BRIEF_PARTS = ['변경', '정할 것', '위험', '확인할 것']
-/** 「내가 읽을 것」의 네 칸 */
-function readBrief(section) {
+/** 「승인할 내용」의 변경 · 정할 것 · 위험 · 확인할 것. 목표와 배경은 gaps에서만 본다 */
+function readBrief(body) {
+  if (isReport(unfenced(body))) { const [change, decide, risk, check] = BRIEF_PARTS.map((n) => specSection(body, n)); return { change, decide, risk, check } }
+  const section = specSection(body, '내가 읽을 것')
   if (section === null) return null
   const brief = { change: null, decide: null, risk: null, check: null }
   const key = { 변경: 'change', '정할 것': 'decide', 위험: 'risk', '확인할 것': 'check' }
@@ -351,7 +378,28 @@ export function questionLines(text) {
   return out
 }
 
-/** 「정할 것」의 물음. 번호 줄이 없으면 「내가 읽을 것」의 그 칸이 물음 하나다 */
+/** 번호 있는 물음과 그 아래에 들여 쓴 줄을 뺀 줄들 */
+function withoutQuestions(lines) {
+  let inside = false
+  return lines.filter((l) => {
+    if (/^[-*][ \t]+(?:\*\*)?Q\d+\./.test(l)) inside = true
+    else if (/^\S/.test(l)) inside = false
+    return !inside
+  })
+}
+/** 승인을 청하기 전에 채울 칸. 새 양식은 여섯 칸, 옛 명세는 「내가 읽을 것」의 네 칸이다. 줄이 넘으면 'long' (새 양식에서 물음 아래의 배경 · 선택 · 답은 세지 않는다) */
+function briefGaps(body, brief) {
+  const count = (lines) => lines.filter((l) => l.trim()).length
+  if (isReport(unfenced(body))) {
+    const parts = REPORT_PARTS.slice(0, BRIEF_COUNT).map((n) => [n, specSection(body, n)])
+    const long = parts.reduce((k, [n, v]) => k + count((v ?? '').split('\n').filter((l) => n !== '정할 것' || !/^\s+(?:[-*][ \t]+)?(?:배경|선택|답):/.test(l))), 0) > REPORT_LINES
+    return [...parts.filter(([, v]) => !v).map(([n]) => n), ...(long ? ['long'] : [])]
+  }
+  const old = [brief?.change, brief?.decide, brief?.risk, brief?.check]
+  return [...BRIEF_PARTS.filter((_, i) => !old[i]), ...(count((specSection(body, '내가 읽을 것') ?? '').split('\n')) > BRIEF_LINES ? ['long'] : [])]
+}
+
+/** 「정할 것」의 물음. 번호 줄이 없으면 「승인할 내용」의 그 칸이 물음 하나다 */
 function readQuestions(section, brief) {
   const out = questionLines(section ?? ''), given = /^\s*[-*][ \t]+답:[ \t]*(.+)$/m.exec(brief?.decide ?? '')?.[1].trim() ?? null
   const asked = brief?.decide?.replace(/^\s*[-*][ \t]+답:.*$/gm, '').trim()
@@ -486,10 +534,12 @@ export function changedAfterApproval(approvedText, text) {
   const a = approvedParts(approvedText), b = approvedParts(text)
   return APPROVED_SECTIONS.filter((_, i) => a[i] !== b[i])
 }
-/** 다섯 칸의 글 (APPROVED_SECTIONS의 차례) */
+/** 새 양식의 「승인할 내용」: 목표 말고 다섯 칸. 번호 있는 물음은 뺀다: 옛 명세처럼 승인한 뒤 물음을 더해도 승인한 글이 바뀐 것이 아니다 */
+const reportBrief = (body) => REPORT_PARTS.slice(1, BRIEF_COUNT).flatMap((n) => { const l = (specSection(body, n) ?? '').split('\n'); return [`[${n}]`, ...(n === '정할 것' ? withoutQuestions(l) : l)] }).join('\n')
+/** 다섯 칸의 글 (APPROVED_SECTIONS의 차례). 옛 명세의 첫 칸은 「내가 읽을 것」이다. 이 글의 해시가 승인 줄에 적혀 있다: 읽는 법을 바꾸면 승인한 명세가 승인을 잃는다 */
 export function approvedParts(text) {
-  const { body } = specFrontMatter(text)
-  return APPROVED_SECTIONS.map((n) => (specSection(body, n) ?? '').split('\n').filter((l) => !MARK.test(l)).map((l) => l.replace(/^([-*][ \t]+)\[[ xX]\][ \t]*/, '$1').trim()).filter(Boolean).join('\n'))
+  const { body } = specFrontMatter(text), report = isReport(unfenced(body))
+  return APPROVED_SECTIONS.map((n, i) => (i ? specSection(body, n) ?? '' : report ? reportBrief(body) : specSection(body, '내가 읽을 것') ?? '').split('\n').filter((l) => !MARK.test(l)).map((l) => l.replace(/^([-*][ \t]+)\[[ xX]\][ \t]*/, '$1').trim()).filter(Boolean).join('\n'))
 }
 
 /**
@@ -508,7 +558,7 @@ export function readSpecDoc(text, { file, prs = [], approvedText = null, compare
   const bodyGoal = all.map((l) => /^(?:\*\*)?상위 목표(?:\*\*)?:(?:\*\*)?[ \t]*(.+)$/.exec(l)?.[1]).find(Boolean)
   const linked = bodyGoal && /\]\(([^)\s]+\.md)\)|`([^`]+\.md)`/.exec(bodyGoal)
   const { approved, date } = specApproval(text, updated)
-  const brief = readBrief(specSection(body, '내가 읽을 것'))
+  const brief = readBrief(body)
   const endLine = [...all].reverse().map((l) => /^끝:[ \t]*(.+)$/.exec(l)?.[1]).find(Boolean) ?? null
   const end = endLine && { date: ISO.exec(endLine)?.[0] ?? null, word: END_WORDS.find((w) => new RegExp(`(?:^|·)\\s*${w}(?=\\s|·|$|[(,.])`).test(endLine)) ?? null, text: plain(endLine) }
   // 옛 명세를 한 번 옮긴 줄: 「옮김: 날짜 · 사용자 확인만 남음 · C9 · C14」
@@ -526,11 +576,10 @@ export function readSpecDoc(text, { file, prs = [], approvedText = null, compare
   // 사용자가 「아님」이라 한 조건이나, 다시 열어 [x]를 지운 조건이 있으면 다시 만드는 중이다
   const allBuilt = tryable && !conditions.some((c) => c.rejected || (c.confirmed && !c.checked))
 
-  // 명세는 「내가 읽을 것」의 네 칸이 있고 다른 에이전트가 자세한 글과 견준 뒤에만 「승인 기다림」이 된다. 목표는 견줄 것이 없다
+  // 명세는 「승인할 내용」의 칸이 모두 있고 다른 에이전트가 자세한 글과 견준 뒤에만 「승인 기다림」이 된다. 목표는 견줄 것이 없다
   const compared = specCompare(text), compare = compared && { date: compared.date, commit: compared.commit, ok: compared.ok, text: compared.text,
     stale: compared.sum ? compared.sum !== comparedSum(text) : comparedText === null || !sameCompared(comparedText, text) }
-  const briefText = specSection(body, '내가 읽을 것')
-  const gaps = kind === 'goal' ? [] : [...[['변경', brief?.change], ['정할 것', brief?.decide], ['위험', brief?.risk], ['확인할 것', brief?.check]].filter(([, v]) => !v).map(([n]) => n), ...((briefText ?? '').split('\n').filter((l) => l.trim()).length > BRIEF_LINES ? ['long'] : [])]
+  const gaps = kind === 'goal' ? [] : briefGaps(body, brief)
   const asks = !approved && !archived && !design && fields.status === '승인 기다림'
   const ready = kind === 'goal' || (!gaps.length && !!compare?.ok && !compare.stale)
 

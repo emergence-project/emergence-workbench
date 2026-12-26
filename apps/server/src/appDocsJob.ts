@@ -169,7 +169,7 @@ export const tellText = (line: string, files: { path: string; before: string; af
   return `${t(`사용자가 앱 문서에서 이 글에 한 일입니다: ${line}`, `The user did this to the doc in App docs: ${line}`)}\n${t(`이 대화가 고치고 있는 ${names}에 아래 줄을 그대로 넣어 주세요. 다른 줄은 바꾸지 않습니다.`, `Please put the lines below into ${names}, which this conversation is editing. Change no other line.`)}${more ? `\n${more}` : ''}\n\n\`\`\`diff\n${diff}\n\`\`\``
 }
 /** 승인 줄에 붙는 조건: 그 대화의 PR이 합쳐져야 승인이고, 다섯 칸은 승인한 글과 같아야 한다 */
-export const approveTell = (commit: string) => t(`이 줄은 이 대화의 PR이 합쳐지기 전에는 승인이 아닙니다. 「내가 읽을 것」 · 목표 · 완료 조건 · 하지 않을 것 · 건드릴 영역이 커밋 \`${commit.slice(0, 12)}\`의 글과 다르면 이 줄을 넣지 말고 사용자에게 알려 주세요.`, `This line is not an approval until your pull request is merged. If "For me to read", the goal, conditions, exclusions or areas differ from the text at commit \`${commit.slice(0, 12)}\`, do not put it in; tell the user.`)
+export const approveTell = (commit: string) => t(`이 줄은 이 대화의 PR이 합쳐지기 전에는 승인이 아닙니다. 「승인할 내용」(1–6번 칸, 옛 명세는 「내가 읽을 것」) · 목표 · 완료 조건 · 하지 않을 것 · 건드릴 영역이 커밋 \`${commit.slice(0, 12)}\`의 글과 다르면 이 줄을 넣지 말고 사용자에게 알려 주세요.`, `This line is not an approval until your pull request is merged. If "What you approve" (parts 1–6; 「내가 읽을 것」 in older specs), the goal, conditions, exclusions or areas differ from the text at commit \`${commit.slice(0, 12)}\`, do not put it in; tell the user.`)
 /** 전한 줄을 사용자가 버렸다 */
 export const dropText = (j: Job) => t(`사용자가 앞서 앱 문서에서 전한 줄을 버렸습니다: ${j.lines.at(-1)}. 아직 ${Object.keys(j.files).join(', ')}에 넣지 않았으면 넣지 마세요.`, `The user discarded the lines sent from App docs: ${j.lines.at(-1)}. If you have not put them into ${Object.keys(j.files).join(', ')} yet, do not.`)
 /** 맡은 대화에 알리는 말: 직접 고침 · 답 · 승인 · 승인 취소 */
