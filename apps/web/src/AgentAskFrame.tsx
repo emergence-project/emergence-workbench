@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, type AskAnswer, type Chat, type ChatItem, type ChatMode } from './api'
-import { useCmdEnter } from './cmdEnter'
 import { forgetKept, useKept } from './keptEdit'
 import { t } from './i18n'
 import { qk } from './queries'
@@ -29,7 +28,6 @@ export function Choices({ choices, say, busy }: { choices: Choice[]; say?: { lab
     if (!a || a === document.body) group.current?.focus({ preventScroll: true })
   }, [])
   const all: Choice[] = [...choices, ...(say ? [{ label: say.label, ui: '다르게 말하기', run: () => setSaying(true), left: true }] : [])]
-  const sayKey = useCmdEnter(() => say?.send(note.trim()))
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (saying || e.metaKey || e.ctrlKey || e.altKey) return
     const n = Number(e.key)
