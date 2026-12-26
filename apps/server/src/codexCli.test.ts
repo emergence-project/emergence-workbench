@@ -92,6 +92,8 @@ echo "$*" > "$out"
     const plain = await codexAsk(tmp(), cwd, 'q', undefined, { model: 'default' })
     expect(plain).not.toContain('-m ')
     expect(plain).not.toContain('model_reasoning_effort')
+    // 방 참가자 · 검토 · 토론의 Codex는 늘 읽기 전용이다: 파일과 기록을 고치지 못한다 (12/26 피드백 「참가자 권한」)
+    expect(plain).toMatch(/^exec .*--sandbox read-only /)
   })
 
   it('codex가 stderr 머리에 적은 모델 · 노력을 알린다 (12/26): 뒤에 글이 길어도 머리만, 머리가 없으면 알리지 않는다', async () => {

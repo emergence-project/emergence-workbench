@@ -296,6 +296,8 @@ export const DEFAULT_SCREENS = [
   ['agent-kid-plan', '#/agent/{kidplan}', '중앙이 전함'],
   // 중앙의 「이 대화」: 기본정보 · 방 사람과 권한(에이전트 관리) · 모델 · 컨텍스트, 그리고 ⋯ 안의 토론 기록
   ['agent-central-info', '#/agent/{central}', '에이전트 관리', '이 대화 칸 버튼'],
+  // 같은 화면에서 Codex의 권한 알약에 마우스를 올린 모습 (12/26, shots.mjs)
+  ['agent-central-info-tip', '#/agent/{central}', '에이전트 관리', '이 대화 칸 버튼'],
   // 중앙 새로 시작 (11/30): 「이 대화」 › 모델 · 컨텍스트의 「새로 시작」을 눌러 연 넘길 요약 창 (찍은 뒤 Esc로 닫는다, shots.mjs)
   ['agent-central-fresh', '#/agent/{central}', '[data-ui="넘길 요약"]:not([disabled])', ['이 대화 칸 버튼', '중앙 새로 시작']],
   // 중앙이 길어졌다는 띠 (11/30): 요약 2번 · 142k / 167k인 것처럼 중앙 응답을 바꾸고(shots.mjs), 띠의 「컨텍스트 보기 ›」로 「이 대화」의 모델 · 컨텍스트를 연 모습
@@ -370,6 +372,7 @@ export const DEFAULT_SCREENS = [
   ['docs-standards', '#/docs/standards', '글 상자'],
   ['docs-notes', '#/docs/notes', '달'],
   ['docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트가 읽을 것'],
+  ['docs-spec-unit', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트가 읽을 것', ['진행 줄 펼치기', '[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]']],
   ['docs-spec-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 항목'],
   // 완료의 확인 (명세 133 PR 2c): 「아님」의 이유를 적는 칸, 완료한 명세를 다시 여는 조건
   ['docs-spec-no', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '아님 이유', '[data-ui="아님"]'],

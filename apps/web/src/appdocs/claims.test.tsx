@@ -125,7 +125,7 @@ describe('맡은 에이전트 (C38)', () => {
     for (const c of [undefined, { ...claims(), at: null }, { ...claims(), error: 'x' }]) expect(takeOf(ok, c)).toBeNull()
   })
   it('조각이 남았으면 다른 조각에 열린 PR이 있어도 맡기고, 둘 이상이면 고른다. 조각을 적지 않은 PR은 명세 전체를 맡은 것이다', () => {
-    const ok = row(text(1, { ok: true })), course = { units: [{ units: ['1'], name: '앞', title: null, pr: 7, state: 'open' as const }, { units: ['2a'], name: '가운데', title: null, pr: null, state: 'wait' as const }, { units: ['3'], name: null, title: null, pr: null, state: 'wait' as const }] } // 서버가 주는 조각 id는 「2a」 꼴이고, PR의 `명세:` 줄과 맡은 일은 「PR 2a」 꼴이다
+    const ok = row(text(1, { ok: true })), course = { units: [{ units: ['1'], name: '앞', title: null, pr: 7, did: [], state: 'open' as const }, { units: ['2a'], name: '가운데', title: null, pr: null, did: [], state: 'wait' as const }, { units: ['3'], name: null, title: null, pr: null, did: [], state: 'wait' as const }] } // 서버가 주는 조각 id는 「2a」 꼴이고, PR의 `명세:` 줄과 맡은 일은 「PR 2a」 꼴이다
     const free = freeUnits(course)
     expect(free.map((u) => u.id)).toEqual(['PR 2a', 'PR 3'])
     expect(takeOf(ok, claims(claim({ unit: 'PR 1' })), free)).toEqual({ kind: 'take', units: free })

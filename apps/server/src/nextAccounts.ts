@@ -57,6 +57,8 @@ export class NextAccounts {
     if (this.o.sample) return this.metered(a) ? t('쓴 만큼 돈을 내는 콘솔 계정입니다', 'This is a Console account billed by usage') : undefined
     return this.book?.[a.kind]?.paid(a.id, within)
   }
+  /** 로그인이 풀렸거나 이 컴퓨터에 없는 계정인가 */
+  signedOut(a: AccountKey): boolean { return !this.row(a)?.login }
   /** 이 계정에서 한도로 멈춘 대화를 같은 계정으로 저절로 잇지 않는 이유 (종류나 추가 사용량을 모름 · 켜짐). 로그인은 보지 않는다 */
   whyOwn(a: AccountKey): string | undefined {
     if (!this.row(a)) return t('이 컴퓨터에 없는 계정입니다', 'This account is not on this computer')

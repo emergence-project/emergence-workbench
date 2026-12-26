@@ -11,9 +11,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
 import { z } from 'zod'
-import { ABOUT_MD_DIRS, branchAgent, branchOnly, changedAfterApproval, ciOf, docTabOf, firstHeading, frontMatter, historyRow, isProtected, joinJudged, JUDGED_GREP, linkSpecPrs, lostJudgments, nameStatus, openTodos, PRESSED_GREP, PROTECTED_LIST_FILE, protectedPaths, readJudged, readPressed, readSpecDoc, readTodo, realFrom, repoWeb, sameSpec, specApproval, specHistory, specJudgments, specLines, specLinkOf, specProgress, TODO_FILE, todoAsks, touchesSecret, type HistoryRow, type JudgedOn, type PressedOn, type RealEvidence, type SpecDoc, type SpecPr, type StatusPr } from '@rw/core'
+import { ABOUT_MD_DIRS, branchAgent, branchOnly, changedAfterApproval, ciOf, docTabOf, firstHeading, frontMatter, historyRow, isProtected, joinJudged, JUDGED_GREP, linkSpecPrs, lostJudgments, nameStatus, prDid, openTodos, PRESSED_GREP, PROTECTED_LIST_FILE, protectedPaths, readJudged, readPressed, readSpecDoc, readTodo, realFrom, repoWeb, sameSpec, specApproval, specHistory, specJudgments, specLines, specLinkOf, specProgress, TODO_FILE, todoAsks, touchesSecret, type HistoryRow, type JudgedOn, type PressedOn, type RealEvidence, type SpecDoc, type SpecPr, type StatusPr } from '@rw/core'
 import type { AppDoc, AppDocCheck, AppDocCourse, AppDocFile, AppDocs, AppDocSource, AppDocsTree, AppDocWrite, AppDraft } from '@rw/core/contract/appDocs'
 import { seenTexts, sha256 } from './appDocsApproval.js'
+import { didReader } from './appDocsDid.js'
 import { isInside } from './fsutil.js'
 import { git, gitBuffer, GIT_TIMEOUT } from './git.js'
 import { highRiskFiles } from './highRisk.js'
@@ -136,6 +137,8 @@ export interface AppDocsFacts {
   recent: string[]
 }
 export interface AppDocsReader {
+  /** main에 합친 PR의 한 일을 GitHub의 설명에서 읽는다. 합친 PR이 아니면 null. 읽은 것은 다시 묻지 않는다 */
+  didOf(number: number): Promise<string[] | null>
   /** 관리자 앱이 아니면 null */
   facts(): Promise<AppDocsFacts | null>
   /** 화면에 보이는 글의 원문 (검색) */
@@ -183,7 +186,7 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
       const [head = '', body = '', rest = ''] = block.split('\x02'), { files, adds } = nameStatus(rest)
       const [date = '', id = '', title = ''] = head.split('\t'), n = /\(#(\d+)\)$/.exec(title)?.[1]
       for (const f of files) if (!updated.has(f)) updated.set(f, date)
-      if (n) merged.push({ number: Number(n), title, body: specLines(body), branch: '', state: 'merged', date, files, adds })
+      if (n) merged.push({ number: Number(n), title, body: specLines(body), did: prDid(body), branch: '', state: 'merged', date, files, adds })
       commits.push(historyRow(id, title, rest))
     }
     let locks: string[] | null = null
@@ -410,6 +413,7 @@ export function appDocsReader({ root, admin, work, chats, gh, now = Date.now, pe
   }
 
   const reader: AppDocsReader = {
+    didOf: didReader(gh, root, async () => (admin ? await mainNow() : null)?.merged.map((p) => p.number) ?? []),
     async facts() {
       const m = admin ? await mainNow() : null
       if (!m) return null

@@ -195,6 +195,25 @@ describe('중앙 방', () => {
     expect(turns[1]).toContain('without seeing the others')
   })
 
+  it('참가자는 권한이 무엇이든 읽기 전용으로 돈다: Codex는 읽기 전용 실행(review)으로, 다른 에이전트는 write가 read인 실행으로', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-room-ro-')), wrote: (string | undefined)[] = []
+    dirs.push(dir)
+    const gemini = async function* (input: RunInput): AsyncGenerator<RunEvent> { wrote.push(input.write); yield { type: 'text', text: 'Gemini 답' }; yield { type: 'result', ok: true } }
+    const review = vi.fn(async () => 'Codex 답')
+    const chats = new RoomChats({ dir: path.join(dir, 'chats'), runner: fake, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, review, others: { gemini } })
+    const c = chats.talk('시작')
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    chats.invite('gemini', 'user', 'talk')
+    for (const perm of ['read', 'talk'] as const) {
+      chats.setPerm('gemini', perm)
+      chats.setPerm('codex', perm)
+      expect(await chats.hostAsk('gemini', '?')).toBe('Gemini 답')
+      expect(await chats.hostAsk('codex', '?')).toBe('Codex 답')
+    }
+    expect(wrote).toEqual(['read', 'read'])
+    expect(review).toHaveBeenCalledTimes(2)
+  })
+
   it('판정: 첫 줄 「판정: …」을 읽어 칩으로, 여럿을 부른 차례는 판정 기록에 남고 사용자가 뒤집힘을 표시한다', async () => {
     expect(verdictOf('판정: 맞음 — 식이 따라 나옴')).toBe('yes')
     expect(verdictOf('**판정:** 틀림 — 부등호')).toBe('no')

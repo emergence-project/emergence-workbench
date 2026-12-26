@@ -19,6 +19,7 @@ code:
   - apps/web/src/parts/PathMenu.tsx
   - apps/web/src/styles/app-docs.css
   - apps/server/src/appDocs.ts
+  - apps/server/src/appDocsDid.ts
   - apps/server/src/appDocsWrite.ts
   - apps/server/src/appDocsJob.ts
   - apps/server/src/appDocsApproval.ts
@@ -86,14 +87,16 @@ code:
   - 상태가 있는 글(명세 · 목표)은 머리줄 바로 아래 한 줄 띠에 왼쪽에 지금 상태, 오른쪽에 완료 조건이 있으면 「완료 조건 n/m」을 보입니다. 단위(PR)의 진행 수와 설명 글은 띠에 두지 않고, 닫지 않습니다. 상태가 없는 글에는 띠가 없습니다.
 - **승인한 명세**는 제목 아래, 「내가 읽을 것」 위에 구현의 진행을 보입니다.
   - 「진행」은 단위(PR)마다 기다림 · 구현 중 · 내 답을 기다림 · 합침을 보이고, 제목 옆에 `1/6`처럼 합친 수를 적습니다. 수는 PR에서 세고 글에 적지 않습니다. 명세 목록과 문서 홈에는 보이지 않습니다.
-  - 맡은 브랜치가 승인한 칸이나 이미 있던 물음 · 판단을 바꾸면, 합치기 전에도 「진행」 옆에 PR 번호와 바뀐 칸의 이름을 보입니다. 브랜치가 갈라진 때의 글을 읽지 못하면 「견주지 못함」으로 보입니다.
+  - 「진행」의 줄을 누르면 그 PR이 한 일을 세 줄까지 보입니다. 앱이 PR 설명의 「변경」에서 읽고, 요약을 새로 만들지 않습니다. 아직 PR이 없는 줄은 명세가 그 단위에 적은 할 일을 보이고, 적은 것이 없으면 그렇다고 말합니다.
+  - 펼친 줄에서 물을 수 있습니다. 그 PR을 만든 대화가 있으면 그 대화를 열고, 없으면 PR의 주소와 한 일을 붙인 앱 개발 대화를 새로 엽니다. 보내기 전까지 아무것도 보내지 않습니다.
+  - 맡은 브랜치가 승인받은 칸을 바꾸면, 합치기 전에도 「진행」 옆에 「PR #41이 완료 조건을 바꿈」처럼 보입니다. 물음이나 판단만 바꾼 것은 보이지 않습니다. 브랜치가 갈라진 때의 글을 읽지 못하면 「PR #41이 바꾼 칸을 확인하지 못함」으로 보입니다.
   - 합친 PR은 제목이 그 명세를 말하거나, 그 명세 파일을 고쳤거나, 명세의 단위 줄에 번호가 적혀 있을 때 셉니다. 커밋의 본문만으로는 세지 않고, 제목과 본문이 다른 명세를 말하면 제목을 따릅니다. 그 명세를 말하지 않고 다른 명세를 새로 더한 합친 PR도 세지 않습니다.
   - 열린 PR이나 합친 PR이 단위를 적지 않았거나 명세에 없는 단위를 적었으면 어느 단위인지 짐작하지 않고 그렇다고 알립니다.
   - 구현 중인 단위의 것이 아닌 물음에 답하지 않았으면 「내 답을 기다림」을 「진행」 제목 옆에 한 번만 보입니다.
   - 명세가 다른 글과 부딪히면 에이전트가 앱 문서를 근거로 정하고 그 명세의 「판단」 칸에 적습니다. 화면은 「에이전트가 정한 것」으로 부딪힌 것 · 판단 · 근거 글의 링크를 보입니다. 링크가 없으면 없다고 적습니다.
   - 「다르게 정하기」로 바꾸면 사용자의 말이 그 판단 아래에 적히고, 맡은 대화가 한 번 받습니다. 맡은 앱 안 대화가 없으면 알림은 가지 않습니다. 아직 합치지 않은 판단은 그 대화에서 말합니다. 화면에서 정한 기록이 없는 「바꿈」 줄은 사용자의 말로 보이지 않고 기록이 없다고 적습니다. 기록은 사용자가 화면에서 저장하거나 되돌린 때만 만듭니다. 사용자가 거둔 말을 에이전트가 똑같이 다시 적어도 사용자의 말로 보이지 않습니다. 에이전트가 낸 글이 「바꿈」 줄을 더하거나 옮기거나 지우면 승인되지 않습니다. 앱에서 정한 말이 나중에 글에서 빠지면 어느 판단인지 알립니다.
   - 에이전트가 정하지 못한 것은 「정할 것」으로 제목 바로 아래에 보이고, 그 자리에서 선택지를 골라 답합니다. 맡은 대화가 아직 합치지 않은 물음도 문서 홈과 개발 현황에 한 번 보입니다.
-- **고치기**는 글 머리의 연필로 합니다. 글마다 길이 셋 가운데 하나이고, 정보의 「내가 고칠 때」에 보입니다.
+- **고치기**는 글 머리의 연필로 합니다. 글마다 길이 셋 가운데 하나이고, 연필의 툴팁에 보입니다. 연필이 없는 글은 「잠금」 스위치의 툴팁이 까닭을 말합니다.
   - 직접: 목표와 결정 기록입니다. 노트와 같은 편집기가 읽던 자리에서 열립니다.
   - 말로 먼저: 명세 · 기준 · 에이전트 지침과 만 자가 넘는 글입니다. 바꿀 것을 말로 적으면 에이전트가 파일을 바꾸지 않고 고친 글과 여파를 보이고, 사용자가 「승인」을 눌러야 들어갑니다. 직접 고칠 수도 있습니다. 지침에 관한 소개 글 넷도 이 길입니다. 바꿀 것을 적는 화면에는 그 글을 받는 에이전트의 환경이 이름으로 보입니다. 그 글을 가리키는 파일도 이름으로 보이고(30개까지, 넘으면 수), 누르면 그 파일이 열립니다.
   - 읽기만: 완료한 명세 · 앱 소개 · 작업 기록과 앱이 모아 만드는 글입니다. 연필이 없습니다.
@@ -135,7 +138,7 @@ code:
   - 맡은 이가 없는 승인한 명세에는 「에이전트에게 맡기기」가 있고, 사흘 멈춘 명세에만 「이어받기」가 있습니다. 명세에 조각이 적혀 있으면 PR이 없는 조각을 맡기고, 그런 조각이 둘 이상이면 고릅니다(처음 것이 기본). 다른 조각에 열린 PR이 있어도 남은 조각은 맡길 수 있습니다. 조각을 적지 않은 PR이 있으면 명세 전체를 맡은 것으로 봅니다. 누가 맡았는지 모르면(GitHub에 닿지 않을 때) 둘 다 보이지 않습니다.
   - 글 옆의 「에이전트 대화」는 맡은 대화를 엽니다. 맡은 대화가 없으면 이 글을 붙인 새 대화의 입력란을 엽니다. 앱 밖이 맡았으면 그렇다고 알리고 PR로 잇습니다. 폰에서는 글 머리의 「대화」가 같은 일을 합니다.
 - **자물쇠**는 에이전트가 사용자의 승인을 받아야 고칠 수 있는 글입니다. 잠긴 글 목록(`.agents/rules/development.md`)에서 읽고, 목록을 읽지 못하면 모두 잠긴 것으로 보입니다.
-- **「잠금」 스위치**는 글의 「정보」에 있고, 글 하나를 잠그거나 풉니다. 앱 소개의 글에도 있습니다.
+- **「잠금」 스위치**는 글의 「정보」에 있고, 글 하나를 잠그거나 풉니다. 앱 소개의 글에도 있습니다. 앱 문서에서는 스위치에 마우스를 올리면 에이전트가 승인을 받고 고치는지, 묻지 않고 고치는지 보입니다.
   - 누르면 앱이 잠긴 글 목록에 그 글을 넣거나 빼는 PR을 엽니다. 목록은 한 줄만 바뀝니다. 목록에서 만드는 Claude Code 설정(`.claude/settings.json`)도 함께 맞춥니다.
   - 잠그는 PR은 검사가 통과하면 자동으로 합쳐집니다. 푸는 PR은 앱이 합치지 않습니다. 사용자가 GitHub에서 직접 합칩니다.
   - 합쳐질 때까지 스위치는 그대로이고 「바뀌는 중」이 보입니다. 풀기가 GitHub의 합치기를 기다리는 동안에는 글을 열 때마다 그 PR을 한 번 봅니다. 막히면 이유와 「다시 시도」가 보입니다. 다시 시도하면 앞의 PR을 닫고 지금의 목록에서 새로 엽니다.
@@ -167,6 +170,10 @@ code:
 - PR 하나는 고친 글만 바꿉니다. 고치지 않은 줄과 머리말은 그대로 둡니다.
 - 저장소에 대화의 링크와 이 컴퓨터의 경로를 적지 않습니다.
 ### 결정
+- **「진행」의 줄을 펼쳐 한 일을 읽고 거기서 묻는다. 「정보」에는 「잠금」만 두고, 누가 어떻게 고치는지는 툴팁으로 옮긴다. 승인받은 칸이 바뀔 때만 경고한다.** (2026-12-26)
+  - 까닭: PR을 열지 않으면 무엇을 했는지 알 수 없었다. 「정보」의 설명 줄 셋은 늘 볼 필요가 없다. 물음과 판단은 화면의 다른 자리에 이미 보인다. 명세 133의 「정보」 줄과 다르고, 이 결정이 앞선다.
+  - 다시 볼 때: 사용자가 「잠금」의 툴팁을 찾지 못하거나, 한 일 세 줄로 모자랄 때
+  - 출처: 사용자 결정
 - **글 머리줄에 「묻기」 단추를 더하지 않고, 상태와 완료 조건은 그 아래 한 줄 띠에 지금 값만 보인다. 「승인」의 뜻은 툴팁에 둔다.** (2026-12-25)
   - 까닭: 상태와 완료 조건이 오른쪽 정보 칸에만 있어 칸을 닫으면 보이지 않았다. 머리줄에 「묻기」 단추를 더하는 대신 오른쪽 레일의 에이전트 칸을 쓴다.
   - 다시 볼 때: 띠가 다른 알림 줄과 겹쳐 글 위가 붐빌 때.
@@ -240,14 +247,16 @@ code:
   - A document with a status (specs and goals) shows a one-line band right under the header: the current status on the left and, when it has conditions, "Conditions n/m" on the right. The band holds no progress count of the parts (pull requests) and no explanation, and it cannot be closed. A document without a status has no band.
 - **An approved spec** shows how its work is going under the title, above "For me to read".
   - Progress shows each unit (pull request) as waiting, in progress, waiting for your answer or merged, with the merged count beside the heading, such as `1/6`. The count comes from pull requests and is not written in the document. The spec list and Docs home do not show it.
-  - When the branch working on the spec changes an approved section, or a question or decision that was already there, the pull request number and the section names show beside Progress before it is merged. When the text the branch started from cannot be read, it shows as not compared.
+  - Clicking a Progress row shows up to three lines of what that pull request did. The app reads them from the "변경" part of the pull request text and does not write a new summary. A row with no pull request yet shows the work the spec lists for that unit, or says that the spec has nothing more.
+  - The user can ask from an opened row. If a conversation made the pull request, the app opens it. If not, the app opens a new app development conversation with the address of the pull request and what it did attached. Nothing is sent until the user sends it.
+  - When the branch working on the spec changes an approved section, Progress says so before it is merged, such as "PR #41 changes 완료 조건". A change to a question or decision alone is not shown. When the text the branch started from cannot be read, it says that the change could not be checked.
   - A merged pull request counts when its title names the spec, it changed the spec file, or a unit line in the spec has its number. The commit body alone does not count, and when the title and the body name different specs the title decides. A merged pull request that adds another spec without naming this one does not count either.
   - When an open or merged pull request names no unit, or a unit that is not in the spec, the app does not guess and says so.
   - When a question that belongs to no unit in progress has no answer yet, Waiting for your answer shows once, beside the Progress heading.
   - When a spec conflicts with another document, an agent decides from the app documents and writes it in the 판단 section of that spec. The screen shows what conflicted, the decision and links to the documents it rests on under Decided by agents. A missing link is shown as missing.
   - Decide differently writes the user's words under that decision, and the conversation in charge gets them once. With no conversation in the app in charge, no one is told. A decision that is not merged yet is changed in its conversation. A 바꿈 line with no record from this screen is not shown as the user's words; the screen says there is no record. A record is made only when the user saves or undoes on the screen. Words the user took back are not shown as the user's when an agent writes them again. Text from an agent that adds, moves or removes a 바꿈 line cannot be approved. When words decided in the app later go missing from the document, the screen names the decision.
   - What agents could not decide shows as To decide right under the title, and the user answers there by picking an option. A question a conversation has not merged yet also shows once on Docs home and in Development status.
-- **Editing** starts from the pencil in the document header. Each document has one of three ways, shown in the info panel.
+- **Editing** starts from the pencil in the document header. Each document has one of three ways, shown in the tooltip of the pencil. For a document with no pencil, the tooltip of the Lock switch says why.
   - Direct: goals and decisions. The same editor as notes opens where the user was reading.
   - Words first: specs, standards, agent guides and documents over ten thousand characters. The user writes what to change, and an agent shows the rewritten text and its impact without changing files. It goes in only when the user presses Approve. Direct editing is also possible. The four About documents on the guides use this way too. The screen for writing the change names the agent environments that receive the document. It also names the files that mention the document (up to 30, then a number), and a click opens the file.
   - Read only: finished specs, the About, work notes and texts the app gathers. They have no pencil.
@@ -289,7 +298,7 @@ code:
   - An approved spec that nobody holds has "Give to an agent". Only a spec stalled for three days has "Take over". When the spec lists parts, the button gives a part that has no pull request, and the user picks when two or more are left (the first is the default). Parts that are left can be given while another part has an open pull request. A pull request that names no part counts as holding the whole spec. When the app does not know who holds it (GitHub cannot be reached), neither shows.
   - "Agent conversation" beside a document opens the conversation that holds it. With none, it opens the input of a new conversation with the document attached. When an agent outside the app holds it, the panel says so and links to the PR. On the phone, Chat in the document header does the same.
 - **A lock** marks a document an agent may edit only with the user's approval. It is read from the locked list (`.agents/rules/development.md`). If the list cannot be read, everything shows as locked.
-- **The Lock switch** is in the Info of a document and locks or unlocks that one document. Documents of About this app have it too.
+- **The Lock switch** is in the Info of a document and locks or unlocks that one document. Documents of About this app have it too. In App docs, hovering over the switch shows whether agents need approval to edit the document.
   - Pressing it opens a pull request that adds the document to the locked list or removes it. One line of the list changes. The Claude Code settings made from the list (`.claude/settings.json`) are updated with it.
   - A pull request that locks is merged by itself when the checks pass. The app does not merge a pull request that unlocks. The user merges it on GitHub.
   - Until the merge the switch stays as it is and shows Changing. While an unlock waits for the merge on GitHub, opening the document checks the pull request once. When it is blocked, the reason and Try again are shown. Try again closes the earlier pull request and opens a new one from the list as it is now.
@@ -321,6 +330,10 @@ code:
 - One pull request changes only the edited document. Other lines and the front matter stay as they are.
 - Conversation links and paths of this computer are not written to the repository.
 ### Decisions
+- **A Progress row opens to show what was done, and the user asks from there. Info keeps only Lock, and who edits how moves to tooltips. A warning shows only when an approved section changes.** (2026-12-26)
+  - Why: the user could not tell what a pull request did without opening it. Three lines of explanation in Info are not needed all the time. Questions and decisions already show elsewhere on the screen. This differs from the Info lines of spec 133, and this decision comes first.
+  - Revisit when: the user does not find the tooltip of Lock, or three lines are not enough
+  - Source: decided by the user
 - **The document header gets no Ask button; status and conditions show as current values in a one-line band under it. What Approve means goes in its tooltip.** (2026-12-25)
   - Why: status and conditions were only in the info panel on the right, so closing the panel hid them. Instead of an Ask button in the header, the agent pane on the right rail is used.
   - Revisit when: the band crowds the top of the document together with other notice lines.
