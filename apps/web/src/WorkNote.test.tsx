@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { WorkBoard, WorkRow } from './api'
-import { Detail, StaleWhy, WorkSection } from './WorkNote'
+import { Detail, MoveButtons, StaleWhy, WorkSection } from './WorkNote'
 import { freshness, LOOSE_SHOWN, looseAttach, movedOrder, staleFoot, staleLines, steppedOrder, workAttach, workFold, workSteps, workGroups, workShown } from './workNoteRows'
 
 const at = '2026-12-24T00:00:00.000Z', now = Date.parse(at) + 3 * 60_000
@@ -69,8 +69,8 @@ describe('작업 목록 절', () => {
 
   it('함께 진행 중인 작업은 한 선으로 묶고, 하나면 바로 다음 작업으로 잇는다', () => {
     const at = (...x: ('doing' | 'todo')[]) => x.map((stage) => ({ stage }))
-    expect(workSteps(at('doing', 'doing', 'todo'), true)).toEqual(['par', 'par', 'par-end to-rest'])
-    expect(workSteps(at('doing', 'doing'), false)).toEqual(['par', 'par-end'])
+    expect(workSteps(at('doing', 'doing', 'todo'), true)).toEqual(['par-start par', 'par', 'par-end to-rest'])
+    expect(workSteps(at('doing', 'doing'), false)).toEqual(['par-start par', 'par-end'])
     expect(workSteps(at('doing', 'todo', 'todo'), false)).toEqual(['to-next', 'to-next', ''])
     expect(workSteps(at('todo'), true)).toEqual(['to-rest'])
   })
@@ -96,10 +96,10 @@ describe('작업 목록 절', () => {
     expect(linked).not.toContain('변경')
     // 주소를 모르는 PR은 글자만
     expect(renderToStaticMarkup(<Detail pick={pick} r={row('w3', { pr: { number: 9 } })} />)).not.toContain('href')
-    // 차례를 옮길 수 있는 줄에만 「위로 · 아래로」
-    const moved = renderToStaticMarkup(<Detail pick={pick} r={row('w1')} move={{ from: null, drag: () => {}, drop: () => {}, step: () => {}, can: (_id, by) => by === 1 }} />)
-    expect(moved).toContain('data-ui="작업 설명 아래로"')
-    expect(moved).not.toContain('data-ui="작업 설명 위로"')
+    // 순서 조정은 아이콘 둘. 옮길 수 없는 쪽은 숨기지 않고 끈다
+    const moved = renderToStaticMarkup(<MoveButtons r={row('w1')} move={{ from: null, drag: () => {}, drop: () => {}, step: () => {}, can: (_id, by) => by === 1 }} />)
+    expect(moved).toMatch(/<button[^>]*disabled=""[^>]*data-ui="작업 설명 위로"|<button[^>]*data-ui="작업 설명 위로"[^>]*disabled=""/)
+    expect(moved.match(/disabled=""/g)).toHaveLength(1)
   })
 
   it('까닭 목록의 끝줄은 실제와 같다: 설명을 쓴 적이 없는 대화에는 앱이 알리지 않는다고 말한다', () => {

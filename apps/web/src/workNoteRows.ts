@@ -93,7 +93,7 @@ export function workSteps(shown: readonly { stage: WorkRow['stage'] }[], more: b
   const side = shown.filter((r) => r.stage === 'doing').length > 1, last = shown.length - 1
   return shown.map((r, i) => {
     const next = shown[i + 1], out: string[] = []
-    if (side && (r.stage === 'doing' || shown[i - 1]?.stage === 'doing')) out.push(r.stage === 'doing' && next ? 'par' : 'par-end')
+    if (side && (r.stage === 'doing' || shown[i - 1]?.stage === 'doing')) out.push(r.stage !== 'doing' || !next ? 'par-end' : i ? 'par' : 'par-start par')
     else if (r.stage === 'doing' && next) out.push('to-next')
     if (r.stage === 'todo' && next) out.push('to-next')
     if (r.stage === 'todo' && i === last && more) out.push('to-rest')

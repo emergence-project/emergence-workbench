@@ -45,7 +45,7 @@ code:
     - 이 기능 전에 한 말은 세지 않습니다. 대화마다 이 기능을 처음 쓴 때부터 셉니다.
     - 걸린 것은 앱이 다음에 보내는 말 뒤에 짧은 목록으로 붙입니다. 이것 때문에 대화를 깨우지 않습니다. 도는 차례에 섞이거나 줄 서는 말에는 붙이지 않습니다.
     - 에이전트가 `work_note`를 한 번도 부르지 않은 대화에는 이 목록을 붙이지 않고, 화면의 「반영 전 n」으로만 보입니다. 펼친 까닭의 끝줄이 그렇게 말합니다(「앱이 자동으로 알리지 않으니, 정리해 달라고 직접 말해 주세요」). 이 기능 전에 세션을 연 대화는 여는 안내를 받지 못했으므로, 앱이 그 안내를 다음 말 뒤에 한 번 붙입니다.
-    - 차례는 사용자가 정합니다: 줄을 끌거나, 펼친 줄의 「위로」 · 「아래로」. 에이전트는 그 차례를 바꾸지 못하고 다음 말에서 한 번 읽습니다. 끝난 작업은 「완료한 요청 n ›」으로 접습니다.
+    - 차례는 사용자가 정합니다: 줄을 끌거나, 「나머지 n개 ›」를 펼친 뒤 시작 전 작업 오른쪽의 위로 · 아래로 아이콘을 누릅니다. 에이전트는 그 차례를 바꾸지 못하고 다음 말에서 한 번 읽습니다. 끝난 작업은 「완료한 요청 n ›」으로 접습니다.
     - 줄 오른쪽의 물어보기는 그 작업이나 그 말을 이 대화의 입력란에 붙입니다. 보내지는 않습니다.
     - 작업 목록은 대화 파일의 글 목록 밖에 있어 글이 400개를 넘어 잘려도 남습니다. 한 작업에 잇는 내 말은 마지막 30개만 두고, 뺀 말은 정리된 것으로 남깁니다. 다른 버전의 앱이 적어 읽지 못하는 목록은 덮어쓰지 않습니다.
     - 다른 컴퓨터에도 함께 갑니다. 원래 컴퓨터가 올릴 때 계산한 줄과 걸린 수를 그대로 보이고, 받는 컴퓨터는 다시 세지 않습니다. 다른 컴퓨터의 대화는 읽기만 합니다: 차례를 바꾸지 못하고 물어보기도 없습니다.
@@ -116,7 +116,7 @@ code:
     - Messages from before this feature are not counted. Each conversation counts from when it first used the feature.
     - The app appends what the checks found as a short list after the next message it sends. It does not wake a conversation for it. A message that joins a running turn or waits in the queue gets no list.
     - A conversation whose agent never called `work_note` gets no list; it shows only as "n not reflected" on the screen, and the last line of the opened reasons says so ("The app does not remind it, so ask it to sort these yourself"). A conversation whose session was opened before this feature did not get the opening guide, so the app appends that guide once after the next message.
-    - The user sets the order: drag a row, or use "Move up" and "Move down" in an opened row. The agent cannot change that order and reads it once with the next message. Finished work folds under "Finished requests n ›".
+    - The user sets the order: drag a row, or open "n more ›" and press the move-up and move-down icons at the right of a row not started. The agent cannot change that order and reads it once with the next message. Finished work folds under "Finished requests n ›".
     - Ask at the right of a row attaches that work item or that message to this conversation's input. It does not send anything.
     - The list is kept in the conversation file outside the item list, so it survives the cut at 400 items. A work item keeps the last 30 messages linked to it; an older one is dropped and stays sorted. A list that another version of the app wrote and this one cannot read is not overwritten.
     - It goes to the other computer. The rows and the count are the ones the original computer worked out when it uploaded; the receiving computer does not count again. A conversation from another computer is read-only: its order cannot be changed and it has no Ask.

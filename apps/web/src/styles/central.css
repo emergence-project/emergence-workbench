@@ -47,14 +47,18 @@ button.cb-title::after { content: ''; position: absolute; inset: 0; }
 .cb-mark.held { border: 2px solid var(--s-stopped); }
 .cb-mark.idle { background: var(--s-stopped); }
 .cb-more { align-self: flex-start; margin-left: calc(10px + var(--sp-2)); }
-/* 작업 목록의 차례 (12/25 사용자 「상태 점을 얇은 선으로 이어 이후 진행할 예정임을 보여줘」): 다음에 할 작업으로 내려가는 선을 긋는다. 접힌 나머지는 점선이 작은 점에서 끝난다 */
-.cb-item.to-next > .cb-row::before, .cb-item.to-rest > .cb-row::before { content: ''; position: absolute; left: 4.5px; top: calc(var(--fs-sm) * .75 + 7px); bottom: calc(-1 * var(--sp-4) - var(--fs-sm) * .75 + 7px); border-left: 1px solid var(--card-thread-line); }
+/* 작업 목록의 차례 (12/25 사용자 「상태 점을 얇은 선으로 이어 이후 진행할 예정임을 보여줘」, 12/26 「조금 더 부드러운 선으로」): 다음에 할 작업으로 내려가는 옅은 선을 긋는다. 접힌 나머지는 점선이 작은 점에서 끝난다 */
+.cb-sec { --cb-at: calc(var(--fs-sm) * .75); --cb-line: 1.5px solid var(--line-strong); }
+.cb-item.to-next > .cb-row::before, .cb-item.to-rest > .cb-row::before { content: ''; position: absolute; left: 4px; top: calc(var(--cb-at) + 7px); bottom: calc(-1 * var(--sp-4) - var(--cb-at) + 7px); border-left: var(--cb-line); }
 .cb-item.to-rest > .cb-row::before { border-left-style: dashed; }
-/* 함께 진행 중인 작업: 점 왼쪽의 선 하나로 묶고, 다음 작업이 그 선에서 이어진다 */
-.cb-item.par > .cb-row::after, .cb-item.par-end > .cb-row::after { content: ''; position: absolute; left: -5px; width: 5px; top: calc(var(--fs-sm) * .75); border-top: 1px solid var(--card-thread-line); }
-.cb-item.par > .cb-row::after { bottom: calc(-1 * var(--sp-4) - var(--fs-sm) * .75); border-left: 1px solid var(--card-thread-line); pointer-events: none; }
+/* 함께 진행 중인 작업: 점 왼쪽의 선 하나로 묶고, 다음 작업이 그 선에서 이어진다. 점으로 들어가는 곳은 둥글게 */
+.cb-item.par > .cb-row::before { content: ''; position: absolute; left: -7px; top: calc(var(--cb-at) - 8px); bottom: calc(-1 * var(--sp-4) - var(--cb-at) + 8px); border-left: var(--cb-line); pointer-events: none; }
+.cb-item.par-start > .cb-row::before { top: calc(var(--cb-at) + 7px); }
+.cb-item.par > .cb-row::after, .cb-item.par-end > .cb-row::after { content: ''; position: absolute; box-sizing: border-box; left: -7px; top: calc(var(--cb-at) - 8px); width: 8px; height: 9px; border-left: var(--cb-line); border-bottom: var(--cb-line); border-bottom-left-radius: var(--r-md); pointer-events: none; }
+.cb-item.par-start > .cb-row::after { top: calc(var(--cb-at) - 1px); border-bottom: 0; border-top: var(--cb-line); border-radius: var(--r-md) 0 0; }
+.cb-move { display: inline-flex; margin: calc(-1 * var(--sp-1)) 0 calc(-1 * var(--sp-1)) var(--sp-1); position: relative; z-index: 1; vertical-align: middle; }
 .cb-more.to-here { position: relative; }
-.cb-more.to-here::before { content: ''; position: absolute; left: calc(-5px - var(--sp-2) - 2px); top: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--card-thread-line); }
+.cb-more.to-here::before { content: ''; position: absolute; left: calc(-5px - var(--sp-2) - 2px); top: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--line-strong); }
 /* 「작업 목록」 절 (12/24 명세 127 PR 2, 12/25 이름을 바꿈, WorkNote.tsx): 줄은 위와 같은 틀. 머리줄 오른쪽에 「반영 전 n ›」 또는 「최신 · n분 전 확인」, 펼친 줄은 이름 · 글 두 열 */
 .cb-fresh { margin-left: auto; font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-3); white-space: nowrap; }
 .cb-fresh.stale, .cb-stage.stale { color: var(--text); }
