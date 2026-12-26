@@ -1047,7 +1047,7 @@ try {
     if (name === 'agent-account-card-pick') await page.locator('[data-ui="바꿀 계정 줄"][data-id="a00003"]').click({ timeout: 10_000 }).catch(() => problems.push(`${name}: 다른 계정을 고르지 못함`))
     // 다른 기기 · GitHub에 로그인 (명세 140): 앱 비밀번호를 넣어야 시작한다
     if (name === 'settings-device-account-login' || name === 'settings-github-login') await page.locator('[data-ui="앱 비밀번호 칸"] input').fill('sample-only', { timeout: 10_000 }).then(() => page.keyboard.press('Enter')).catch(() => problems.push(`${name}: 앱 비밀번호를 넣지 못함`))
-    // 세 번 누르기는 다음 수식 · 인용까지 골라 원문 자리를 찾지 못하는 문단이 있다: 한 줄을 끌어 고른다
+    // note-select는 문단을 세 번 누른다(고른 끝이 다음 수식에 닿아도 메뉴가 뜨는지, 12/26). 나머지는 한 줄을 끌어 고른다
     // 수식 · 옆 패널이 늦게 와 본문이 다시 놓이므로, 화면에 보이게 내리고 자리가 멈춘 뒤에 끈다
     if (name.startsWith('note-select')) await (async () => {
       const para = page.locator('.note-ask p', { hasText: /차수의 합은|degree sum/ }).filter({ visible: true }).first()
@@ -1061,6 +1061,7 @@ try {
         b = now
       }
       if (!b) throw new Error('hidden')
+      if (name === 'note-select') { await page.mouse.click(b.x + 30, b.y + 10, { clickCount: 3 }); return }
       await page.mouse.move(b.x + 2, b.y + 10)
       await page.mouse.down()
       await page.mouse.move(b.x + 180, b.y + 10, { steps: 6 })
