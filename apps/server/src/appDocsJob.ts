@@ -483,6 +483,7 @@ export function directStep(cur: DocNow, next: string, did: 'save' | 'front', day
 export function answerStep(cur: DocNow, b: { path: string; id: string; todo?: string | undefined; words: string }, day: string) {
   const spec = specOf(cur)
   const said = words(b.words), text = b.path === TODO_FILE ? b.todo === undefined ? null : answerTodo(cur.text, b.todo, b.id, day, said) : spec && !spec.archived ? answerSpec(cur.text, b.id, day, said) : null
+  if (text === null && b.path !== TODO_FILE && spec && !spec.archived && spec.questions.filter((x) => x.id === b.id).length > 1) throw new WorkbenchError(409, t(`같은 번호의 물음이 둘이라 답을 적지 않았습니다: ${b.id}. 맡은 대화에 번호를 나눠 달라고 말해 주세요`, `Two questions share the number ${b.id}, so the answer was not written. Ask the conversation to number them apart`))
   if (text === null) throw missing()
   const todo = b.todo === undefined ? undefined : todosIn(cur.text).find((x) => x.id === b.todo)
   const q = (b.path === TODO_FILE ? todo?.questions.find((x) => x.id === b.id) : spec?.questions.find((x) => (x.id ?? 'Q') === b.id))?.text ?? b.id

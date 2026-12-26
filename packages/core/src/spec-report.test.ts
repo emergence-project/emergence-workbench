@@ -90,6 +90,23 @@ describe('새 양식의 승인', () => {
     expect(changedAfterApproval(plain, said)).toEqual([])
     expect([answerSpec(said, 'Q', day, '빨강'), answerSpec(doc(), 'Q', day, '가')]).toEqual([null, null])
   })
+  it('「정할 것」이 두 번 나오면 그 물음이 든 칸에 답을 적는다 (PR 2 깊은 검토)', () => {
+    const twice = (v: string) => doc({ 참고: `글\n\n## 4. 정할 것\n\n${v}` })
+    const two = twice('- Q2. 둘째 칸의 물음?\n  - 선택: 나'), said = answerSpec(two, 'Q2', day, '나')!
+    expect(read(two).questions.map((q) => q.id)).toEqual(['Q1', 'Q2'])
+    expect(read(said).questions).toMatchObject([{ id: 'Q1', answer: null }, { id: 'Q2', answer: `${day} · 나` }])
+    expect(read(answerSpec(said, 'Q1', day, '가')!).questions).toMatchObject([{ answer: `${day} · 가` }, { answer: `${day} · 나` }])
+    // 번호 없는 물음은 두 칸을 합친 하나다: 답도 한 번만
+    const plain = doc({ '정할 것': '색을 정한다.', 참고: '글\n\n## 4. 정할 것\n\n크기도 정한다.' }), one = answerSpec(plain, 'Q', day, '파랑')!
+    expect(read(one).questions).toMatchObject([{ id: null, answer: `${day} · 파랑` }])
+    expect(answerSpec(one, 'Q', day, '빨강')).toBeNull()
+    // 두 칸에 같은 번호가 있으면 어느 물음의 답인지 모른다: 다른 물음에 적지 않는다
+    expect(answerSpec(twice('- Q1. 번호가 같은 물음?'), 'Q1', day, '가')).toBeNull()
+  })
+  it('「완료 조건」이 두 번 나오면 그 조건이 든 칸에 확인을 적는다 (PR 2 깊은 검토)', () => {
+    const two = doc({ 참고: '글\n\n## 8. 완료 조건\n\n- C3. 셋 (사용자 확인)' }), c = read(two).conditions.list.find((x) => x.id === 'C3')!
+    expect(confirmCondition(two, c, day)).toContain(`- [x] C3. 셋 (사용자 확인)\n  - 확인함: ${day}`)
+  })
   it('사용자가 조건을 확인하면 「8. 완료 조건」의 그 줄에 적는다', () => {
     const c = read(doc()).conditions.list[1]!
     expect(confirmCondition(doc(), c, day)).toContain(`- [x] C2. 둘 (사용자 확인)\n  - 확인함: ${day}`)

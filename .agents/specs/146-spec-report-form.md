@@ -1,4 +1,5 @@
 ---
+status: 승인 기다림
 area: 앱 문서
 goal: 2026-12-24-vision
 summary: "모든 명세를 목표와 배경부터 시작하는 열두 칸의 보고서 양식 하나로 쓰고 읽습니다."
@@ -55,7 +56,7 @@ summary: "모든 명세를 목표와 배경부터 시작하는 열두 칸의 보
 
 ## 10. 건드릴 영역
 
-- 고위험: `packages/core/src/spec-doc.mjs`, `packages/core/src/spec-doc.d.mts`, `packages/core/src/spec-progress.mjs`, `packages/core/src/spec-progress.d.mts`, `packages/core/src/doc-edit.ts`, `apps/server/src/appDocsCheck.ts`, `apps/server/src/appDocsJob.ts`
+- 고위험: `packages/core/src/spec-doc.mjs`, `packages/core/src/spec-doc.d.mts`, `packages/core/src/spec-progress.mjs`, `packages/core/src/spec-progress.d.mts`, `packages/core/src/doc-edit.ts`, `packages/core/src/doc-check.ts`, `apps/server/src/appDocsCheck.ts`, `apps/server/src/appDocsJob.ts`
 - 잠긴 글: `.agents/forms/spec.md`, `.agents/forms/field-names.md`, `.agents/specs/README.md`
 - 화면과 설명: `apps/web/src/appdocs/`, `docs/about/settings/app-docs.md`, `packages/core/src/forms.ts`, `docs/names.yaml`, `scripts/dev-status-gather.mjs`
 
@@ -65,4 +66,9 @@ summary: "모든 명세를 목표와 배경부터 시작하는 열두 칸의 보
 
 ## 12. 승인
 
-2026-12-26, 사용자가 피드백의 시안과 잠긴 글에 넣을 글을 보고 대화에서 「그렇게 변경해..」라고 했다. 명세 규칙의 두 줄은 따로 보고 「추천대로 진행하자.」라고 했다.
+승인 전.
+
+이 명세의 1–6번 칸을 보고 한 승인은 아직 없다. 지금까지 사용자가 한 말은 다음 둘이다.
+
+- 「그렇게 변경해..」: 피드백 보고서의 시안과 잠긴 글에 넣을 글을 보고 한 말.
+- 「추천대로 진행하자.」: 명세 규칙에서 고칠 두 줄의 앞뒤 글을 보고 한 말.
