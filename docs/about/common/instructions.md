@@ -75,6 +75,7 @@ was: [project/instructions]
 - 작업 목록: 왼쪽 목차 「기록」의 하위 줄 「작업」이 작업 파일을 모두 보입니다. 보기는 카드(처음)와 표이고, 카드에는 문서 본문의 앞부분이 보입니다. 목록의 항목을 누르면 보고서가 열립니다. 상태는 상태 글 앞의 점 하나와 줄이지 않은 글로 보입니다.
 - 작업 목록의 차례는 내 차례(재확인 필요 → 판정 대기 → 의견 전달 못 함 → 완료 조건 확인 대기) → 에이전트 차례 → 멈춘 것 → 접힌 「끝남 · 닫음 n」 → 읽지 못하는 파일입니다. 같은 상태 안에서는 최근 고친 것이 먼저입니다. 정렬을 바꿔도 「끝남 · 닫음」과 읽지 못하는 파일의 자리는 그대로입니다.
 - 작업 목록의 「내 차례 n」은 작업 단위로 셉니다. 작업마다 상태 글에 주장 수를 붙입니다(예: 「재확인 필요 1 · 판정 대기 2」). 「보기」에서 내 차례 · 상태 하나 · 주제 하나를 고릅니다.
+- 작업을 열었다 목록으로 돌아오면 보기 · 고른 것 · 정렬 · 접기 · 스크롤이 그대로입니다. 앱을 새로 열면 처음 모양입니다.
 - 기계 검증에서 블록을 맡겨 생긴 주장은 첫 보고가 올 때까지 「첫 보고 대기」이고, 내 차례로 세지 않습니다.
 - 담당 대화가 일하는 중이거나 오류로 멈추면 카드에 작은 표시가 보입니다. 이 표시는 내 차례 수에 넣지 않습니다. 형식 2가 아닌 작업에는 「옛 형식」 태그가 있습니다.
 - 작업 목록은 파일만 읽어 상태를 계산합니다. 근거가 바뀌었는지는 작업을 열 때 견주므로, 목록에는 「재확인 필요」가 아직 보이지 않습니다.
@@ -173,6 +174,7 @@ was: [project/instructions]
 - The order of the list is the user's turn (needs recheck → awaiting verdict → comment not delivered → awaiting criteria check) → the agent's turn → paused → the folded "Finished · Closed n" → files the app cannot read. Within one status the most recently edited comes first. Changing the sort keeps "Finished · Closed" and the unreadable files in their places.
 - A claim made by handing over a block (Machine verification) is "Awaiting first report" until the first report, and does not count as the user's turn.
 - "Your turn n" in the list counts tasks, and the status text of each task carries the number of claims (for example "Needs recheck 1 · Awaiting verdict 2"). "Show" selects the user's turn, one status or one topic.
+- When the user opens a task and comes back to the list, the view, the filter, the sort, the unfolded part and the scroll position are as they were. Reopening the app starts from the default view.
 - When the conversation that does the task is working or has stopped with an error, the card shows a small mark. It is not counted as the user's turn. A task that is not format 2 has an "Old format" tag.
 - The list computes the status from the files alone. Whether evidence changed is compared when the user opens a task, so "Needs recheck" does not show in the list yet.
 - The decision history says "Comment sent · text". The phone's Your turn and project screens still use the old decision card.

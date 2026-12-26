@@ -48,7 +48,7 @@ code:
   - 피드백은 확인 필요입니다. 확인이 필요한 것은 없고 아직 GitHub에 등록하지 않은 피드백만 있으면 수 대신 주황 점입니다.
   - 에이전트의 주황 수는 답할 대화만입니다. 사용자가 로그인해야 풀리는 오류로 멈춘 대화도 답할 대화입니다. 끝났거나 그 밖의 오류로 멈췄는데 열어 보지 않은 대화만 있으면 파란 점이고, 열어 보면 사라집니다.
   - 네트워킹의 아직 보지 않은 등록 추천은 소식이라 수 없이 파란 점입니다. 네트워킹을 열거나 알림 종에서 그 소식을 읽으면 사라집니다.
-- 프로젝트 왼쪽 사이드바의 주황 수: 기록은 에이전트가 물어 사용자의 답을 기다리는 기록과 판단할 작업, 수정 검토는 검토할 노트입니다. 오른쪽 레일의 수정 검토는 그 문서에서 정하기를 기다리는 제안 · 에이전트 고침의 수이고, 없으면 흐립니다. 사이드바에서 다른 보기를 보는 동안 가려진 사용자 차례 수는 머리줄에 보입니다.
+- 프로젝트 왼쪽 사이드바의 주황 수: 기록은 에이전트가 물어 사용자의 답을 기다리는 기록과 판단할 작업, 수정 검토는 검토할 노트(내 문단에 대한 제안만 있는 노트도 하나로 셈)입니다. 오른쪽 레일의 수정 검토는 그 문서에서 정하기를 기다리는 제안 · 에이전트 고침의 수이고, 없으면 흐립니다. 사이드바에서 다른 보기를 보는 동안 가려진 사용자 차례 수는 머리줄에 보입니다.
 - 새 버전이 나오면 레일에 새 버전 버튼이 생기고, 볼 것이 있으면 주황 점이 붙습니다. 바로 받을 수 있으면 누르면 받아서 앱을 다시 시작하고, 받기 전에 확인할 것이 있으면 설정 › 앱 기본정보 › 업데이트로 갑니다.
 - **새 알림 배너.** 앱 창을 보고 있는 동안 답할 것이 새로 생기면 맥 알림처럼 배너가 뜹니다.
   - 새것이 맨 위에 나타나고 앞 것은 아래로 밀리며, 한 장씩 약 5초 뒤 저절로 사라집니다. 가리키는 동안은 멈춥니다. 장 수에 제한은 없습니다.
@@ -131,7 +131,7 @@ code:
   - Feedback counts Needs review. When nothing needs review but some feedback is not yet registered on GitHub, it shows an orange dot instead of a count.
   - The orange count on Agents is only conversations to answer. A conversation stopped on an error that only the user's sign-in clears is also one to answer. When only conversations that finished or stopped on another error and are not opened yet remain, it shows a blue dot, which goes away when the user opens them.
   - Suggested people on Networking that the user has not seen yet are news, so they show a blue dot without a count. It goes away when the user opens Networking or read that news in the bell.
-- Orange counts in a project's left sidebar: Records counts agent questions that wait for the user's answer and tasks to decide, and Edit review counts notes to review. Edit review on the right rail counts the suggestions and agent edits that wait on that document, and it is dimmed when there are none. While the sidebar shows another view, user's-turn counts hidden by it show in the header row.
+- Orange counts in a project's left sidebar: Records counts agent questions that wait for the user's answer and tasks to decide, and Edit review counts notes to review (a note with only suggestions on the user's paragraphs counts as one too). Edit review on the right rail counts the suggestions and agent edits that wait on that document, and it is dimmed when there are none. While the sidebar shows another view, user's-turn counts hidden by it show in the header row.
 - When a new version is out, a New version button appears on the rail, with an orange dot when there is something to look at. If the app can update at once, a click updates and restarts it; if something needs a check first, it opens Settings › About the app › Update.
 - **New notice banners.** While the user looks at the app window, each new thing to answer shows a banner like a Mac notification.
   - The newest appears on top and earlier ones move down; they go away one at a time after about 5 seconds. They stay while the user hovers. There is no limit on how many stack up.

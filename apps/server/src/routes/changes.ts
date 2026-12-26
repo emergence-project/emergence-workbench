@@ -60,6 +60,8 @@ export function registerChanges(app: FastifyInstance, ctx: RouteContext): void {
     const seen = seenOf(registry.configDir, rid)
     const since = isoOf(parseBody(C.ChangesReadBody, req.body ?? {}).since) ?? baselineOf(seen, viewer, now.getTime())
     const r = await changesSince(wb, since)
+    // 셀 수 없었으면 기준을 옮기지 않는다: 다음에 그동안의 것을 받게
+    if (r.noGit) return { ...r, agents: agentsOf(seen) }
     markSeen(registry.configDir, rid, viewer, now)
     return { ...r, agents: agentsOf({ ...seen, [viewer]: now.toISOString() }) }
   })

@@ -49,6 +49,9 @@
 .ae-md .ob-md { font-size: var(--fs-sm); line-height: 1.55; color: inherit; }
 .ae-md .ob-md > :first-child { margin-top: 0; }
 .ae-md .ob-md > :last-child { margin-bottom: 0; }
+.ae-left { flex: none; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+.ae-left .banner { flex-wrap: wrap; }
+.ae-left .ae-text { padding: var(--sp-2) var(--sp-4); }
 .ae-none { margin: 0; color: var(--text-3); font-size: var(--fs-sm); font-style: italic; }
 .ae-text + .ae-none { margin-top: var(--sp-1); font-size: var(--fs-xs); }
 /* 「정보」 변경사항 (12/23, ConceptInfoDiff.tsx): 개념노트 머리말의 바뀐 칸마다 이름과 값. 한쪽에만 있는 값을 칠한다 */

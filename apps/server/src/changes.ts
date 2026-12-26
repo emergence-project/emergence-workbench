@@ -54,14 +54,23 @@ const strip = (file: string, prefix: string) => (prefix && file.startsWith(prefi
 
 interface Touch { file: string; status: string; from?: string; author: string; at: string; uncommitted: boolean }
 
-/** 기준 뒤 커밋의 파일들 (HEAD와 upstream). 저장소가 아니거나 git이 실패하면 빈 목록 */
+/** 커밋이 하나도 없는 새 저장소인가. HEAD를 읽지 못하는데 브랜치 파일이 있으면 깨진 것이라 던진다 (전원이 끊기면 빈 파일로 남는다) */
+async function noCommits(repo: string): Promise<boolean> {
+  try { await git(repo, ['rev-parse', '--verify', '-q', 'HEAD'], { timeout: GIT_TIMEOUT.read }); return false } catch (e) {
+    if (!(e instanceof Error && 'code' in e && e.code === 1)) throw e
+    const ref = await git(repo, ['symbolic-ref', '-q', 'HEAD'], { timeout: GIT_TIMEOUT.read })
+    const file = await git(repo, ['rev-parse', '--git-path', ref.trim()], { timeout: GIT_TIMEOUT.read })
+    if (fs.existsSync(path.resolve(repo, file.trim()))) throw e
+    return true
+  }
+}
+
+/** 기준 뒤 커밋의 파일들 (HEAD와 upstream). git이 실패하거나 시간이 넘으면 던진다: 빈 목록으로 보이지 않게 */
 async function committed(repo: string, since: string, prefix: string): Promise<Touch[]> {
+  if (await noCommits(repo)) return []
   const refs = ['HEAD']
   try { refs.push(await git(repo, ['rev-parse', '--abbrev-ref', '@{u}'], { timeout: GIT_TIMEOUT.read })) } catch { /* upstream 없음 */ }
-  let out: string
-  try {
-    out = await git(repo, ['log', ...refs, `--since=${since}`, `-n${MAX_COMMITS}`, '--name-status', '-M', '--no-merges', '--format=%x1e%an%x1f%aI', '--', '.'], { timeout: GIT_TIMEOUT.read })
-  } catch { return [] }
+  const out = await git(repo, ['log', ...refs, `--since=${since}`, `-n${MAX_COMMITS}`, '--name-status', '-M', '--no-merges', '--format=%x1e%an%x1f%aI', '--', '.'], { timeout: GIT_TIMEOUT.read })
   const touches: Touch[] = []
   for (const chunk of out.split('\x1e').slice(1)) {
     const [head = '', ...lines] = chunk.split('\n')
@@ -77,10 +86,9 @@ async function committed(repo: string, since: string, prefix: string): Promise<T
   return touches
 }
 
-/** 이 맥에서 커밋하지 않은 것 가운데 파일 시각이 기준 뒤인 것 */
+/** 이 맥에서 커밋하지 않은 것 가운데 파일 시각이 기준 뒤인 것. git이 실패하면 던진다 */
 async function uncommitted(repo: string, since: string, me: string, prefix: string): Promise<Touch[]> {
-  let out: string
-  try { out = await git(repo, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--', '.'], { timeout: GIT_TIMEOUT.read }) } catch { return [] }
+  const out = await git(repo, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--', '.'], { timeout: GIT_TIMEOUT.read })
   const parts = out.split('\0')
   const touches: Touch[] = []
   for (let i = 0; i < parts.length; i++) {
@@ -91,8 +99,9 @@ async function uncommitted(repo: string, since: string, me: string, prefix: stri
     const from = renamed ? strip(parts[++i] ?? '', prefix) : undefined
     const status = xy === '??' ? 'A' : xy.includes('D') ? 'D' : renamed ? 'R' : xy.includes('A') ? 'A' : 'M'
     // 지운 파일은 시각이 없어 그 폴더의 시각을 쓴다
+    // 이름만 바꾸면 고친 시각(mtime)은 그대로라, 바꾼 때는 ctime으로 본다
     let ms: number
-    try { ms = fs.statSync(path.join(repo, status === 'D' ? path.dirname(file) : file)).mtimeMs } catch { continue }
+    try { const st = fs.statSync(path.join(repo, status === 'D' ? path.dirname(file) : file)); ms = renamed ? Math.max(st.mtimeMs, st.ctimeMs) : st.mtimeMs } catch { continue }
     if (ms <= Date.parse(since)) continue
     touches.push({ file, ...(from && { from }), status, author: me, at: new Date(ms).toISOString(), uncommitted: true })
   }
@@ -114,7 +123,9 @@ export function classify(file: string, wbRel: string): { kind: ChangeKind; id: s
   if ((top === 'notes' || top === 'calc') && a && p.length >= 3) return { kind: 'note', id: a }
   // 흐름 폴더의 흐름 파일과 시도 파일은 그 흐름 하나로 모은다 (휴지통은 다른 파일로)
   if (top === 'problems' && a && b && p.length === 3 && !/^[._]/.test(a) && /\.ya?ml$/.test(b)) return { kind: 'problem', id: a }
-  if (top === 'tasks' && a && p.length === 2 && a.endsWith('.md')) return { kind: 'task', id: a.slice(0, -3) }
+  // 실행 기록(<작업>.runs.jsonl)은 그 작업의 줄로 모은다
+  const task = top === 'tasks' && a && p.length === 2 ? /^(.+?)(?:\.md|\.runs\.jsonl)$/.exec(a)?.[1] : undefined
+  if (task) return { kind: 'task', id: task }
   if (top === 'comments' && a) return { kind: 'record', id: p.slice(1).join('/').replace(/\.(md|ya?ml)$/, '') }
   return { kind: 'file', id: file }
 }
@@ -156,23 +167,44 @@ function namer(wb: Workbench): { name: (kind: ChangeKind, id: string) => string;
   return { name, main: (id) => noteNames().get(id)?.main }
 }
 
-const actionOf = (ts: Touch[]): ChangeAction => {
-  const byTime = [...ts].sort((a, b) => a.at.localeCompare(b.at))
-  if (byTime.at(-1)!.status === 'D') return 'deleted'
-  if (byTime[0]!.status === 'A') return 'created'
-  if (byTime.some((x) => x.status === 'R')) return 'moved'
+const actionOf = (kind: ChangeKind, all: Touch[]): ChangeAction => {
+  // 작업의 동작은 작업 파일이 정한다: 실행 기록만 생기거나 지워졌으면 작업을 고친 것이다
+  const ts = kind === 'task' ? all.filter((x) => x.file.endsWith('.md')) : all
+  if (!ts.length) return 'edited'
+  // 최근 것이 앞 (followRenames의 차례)
+  if (ts[0]!.status === 'D') return 'deleted'
+  if (ts.at(-1)!.status === 'A') return 'created'
+  if (ts.some((x) => x.status === 'R')) return 'moved'
   return 'edited'
 }
 
-export interface ChangesResult { machine: string; since: string; items: ChangeItem[] }
+/**
+ * 이름을 바꾼 파일의 앞선 변경을 새 이름으로 모은다: 이제 없는 옛 이름이 「새로 만듦」 줄로 남지 않게. 바꾼 뒤 옛 이름으로 다시 만든 파일은 그대로 둔다.
+ * 최근 것이 앞에 온다. 커밋하지 않은 것(now)은 파일 시각과 관계없이 커밋보다 나중이고, 지금 있는 이름이라 저희끼리는 옮기지 않는다
+ */
+function followRenames(now: Touch[], commits: Touch[]): Touch[] {
+  // 같은 때면 git이 준 차례(최근 것이 앞)
+  const recent = (ts: Touch[]) => [...ts].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  const names = new Map(now.flatMap((x) => (x.from ? [[x.from, x.file] as const] : [])))
+  return [...recent(now), ...recent(commits).map((x) => {
+    const file = names.get(x.file) ?? x.file
+    if (x.from) { names.delete(x.file); names.set(x.from, file) }
+    return file === x.file ? x : { ...x, file }
+  })]
+}
+
+export interface ChangesResult { machine: string; since: string; items: ChangeItem[]; noGit?: true }
 
 /** 기준 뒤 변경사항. 같은 것(노트 하나 · 점 하나 …)은 한 줄로 묶고 마지막에 바뀐 순서로 */
 export async function changesSince(wb: Workbench, since: string, me = machineName()): Promise<ChangesResult> {
   const repo = wb.repo
   const wbRel = path.relative(repo, wb.root).split(path.sep).join('/')
-  let prefix = ''
-  try { prefix = await git(repo, ['rev-parse', '--show-prefix'], { timeout: GIT_TIMEOUT.read }) } catch { /* 저장소가 아니면 아래도 빈 목록 */ }
-  const touches = [...await committed(repo, since, prefix), ...await uncommitted(repo, since, me, prefix)]
+  let touches: Touch[]
+  // 저장소가 아니거나 git이 실패하면(시간이 넘어도) 바뀐 것을 알 수 없다: 「변경사항이 없습니다」로 보이지 않게 따로 알린다
+  try {
+    const prefix = await git(repo, ['rev-parse', '--show-prefix'], { timeout: GIT_TIMEOUT.read })
+    touches = followRenames(await uncommitted(repo, since, me, prefix), await committed(repo, since, prefix))
+  } catch { return { machine: me, since, items: [], noGit: true } }
   const groups = new Map<string, { kind: ChangeKind; id: string; ts: Touch[] }>()
   for (const x of touches) {
     const c = classify(x.file, wbRel)
@@ -187,7 +219,7 @@ export async function changesSince(wb: Workbench, since: string, me = machineNam
     const times = ts.map((x) => x.at).sort()
     const authors = [...new Set([...ts].sort((a, b) => b.at.localeCompare(a.at)).map((x) => x.author))]
     return {
-      kind, id, name: name(kind, id), action: kind === 'note' && !file && ts.some((x) => x.file.includes('/.trash/') || x.file.startsWith('.trash/')) ? 'deleted' : actionOf(ts),
+      kind, id, name: name(kind, id), action: kind === 'note' && !file && ts.some((x) => x.file.includes('/.trash/') || x.file.startsWith('.trash/')) ? 'deleted' : actionOf(kind, ts),
       authors, first: times[0]!, last: times.at(-1)!,
       uncommitted: ts.some((x) => x.uncommitted),
       files: [...new Set(ts.map((x) => x.file))].slice(0, 20),
