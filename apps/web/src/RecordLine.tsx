@@ -14,12 +14,15 @@ import { RECORD_KIND_ICON } from './recordKindIcon'
 import { kindLabel, recordTitleLabel } from './recordLabels'
 import { isDoneRecord, isTalkKind, recordDue, recordKind, recordWhen, todoParts, todoTalks } from './recordsPanelHelpers'
 
+/** 접힌 카드의 글: 카드 전체가 펼치는 버튼이라 링크를 그리지 않는다. 앱 안 · 웹 링크의 원문([이름](주소)) 대신 이름만 한 줄로 */
+export const previewText = (s: string) => s.replace(/(?<!!)\[([^\]\n]+)\]\((?:#\/|https?:\/\/)[^\s)]*\)/g, '$1').replace(/\s+/g, ' ').trim()
+
 /** 한 줄에 보일 글: 제목(할 일은 첫 줄 · 첫 문장, 그 밖은 첫 줄)과 이어지는 글. 고른 글만 있는 기록은 그 글 */
 export function lineParts(c: CommentEntry): { title: string; rest: string; /** 부른 에이전트 (글 앞의 @codex 자리에 알약으로, 12/26) */ agent?: AgentKind } {
   const call = c.by || recordKind(c) === '할 일' ? null : leadAgent(c.body)
   const text = (recordDue(c) ? stripDue(c.body) : call?.rest ?? c.body).trim() || c.quote?.trim() || ''
-  const flat = (s: string) => s.replace(/\s+/g, ' ').trim(), { title, rest } = todoParts(text)
-  return { title: flat(title), rest: flat(rest), ...(call && { agent: call.agent }) }
+  const { title, rest } = todoParts(text)
+  return { title: previewText(title), rest: previewText(rest),...(call && { agent: call.agent }) }
 }
 
 /** 기록의 글에서 부른 에이전트: 입력란의 알약과 같은 모양, 누르지는 않는다. 카드와 한 줄이 같이 쓴다 (12/26) */
