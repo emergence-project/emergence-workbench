@@ -56,6 +56,8 @@
   .fbp-table .fbp-row > :nth-child(1) { grid-area: 2 / 2; }
   .fbp-table .fbp-row > :nth-child(7) { grid-area: 1 / 3 / 3 / 4; }
 
+  /* 대화 화면: 제목은 폰 머리줄에 있다. 자리는 남겨 단추가 오른쪽에 있게 */
+  [data-ui="에이전트"] > .pane .ac-head .ac-title { visibility: hidden; }
   /* 카드 아래 줄이 두 줄이 되면 「·」가 줄 앞에 남는다: 폰은 간격으로만 가른다 */
   .ph-turns .kcard-bot { column-gap: var(--sp-2); }
   .ph-turns .kcard-bot > * + *::before { content: none; }
@@ -128,7 +130,7 @@ button.ph-line:active { background: var(--bg-hover); }
 .ph-line-text { flex: 1; min-width: 0; display: grid; }
 .ph-line-text > b { font-size: var(--fs-md); font-weight: var(--fw-medium); line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ph-line-text > small { font-size: var(--fs-xs); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ph-line-end { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--turn-text, var(--turn)); }
+.ph-line-end { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--s-blocked-text, var(--s-blocked)); }
 .ph-line-end.pale { color: var(--text-2); }
 .ph-line-end svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; }
 .ph-line-go { flex: none; color: var(--text-3); }
@@ -152,7 +154,7 @@ button.ph-line:active { background: var(--bg-hover); }
 .ph-feedback > .stage { flex: 1; min-height: 0; }
 /* 설정의 첫 화면: 맥의 왼쪽 목록을 한 화면으로. 고른 줄 표시와 제목은 폰에서 뜻이 없다. 에이전트는 하위 줄만 */
 .ph-settings { overflow-y: auto; padding: var(--sp-2) var(--sp-3) var(--sp-5); }
-.ph-settings .side-head { display: none; }
+.ph-settings .side-tabbar.side-head { display: none; }
 .ph-settings .nav { min-height: 48px; font-size: var(--fs-md); border-radius: 0; border-bottom: 1px solid var(--line); }
 .ph-settings .nav.on { background: none; font-weight: inherit; }
 .ph-settings.is-agents .set-side > :not(:has([aria-expanded='true'])), .ph-settings.is-agents .set-side-group > .nav { display: none; }

@@ -101,7 +101,7 @@ describe('router', () => {
     expect(parseRoute('#/r/alpha/tree')).toEqual({ page: 'map', rid: 'alpha' })
     expect(parseRoute('#/latex')).toEqual({ page: 'settings', part: 'latex' })
     expect(parseRoute('#/repos')).toEqual({ page: 'settings', part: 'repos' })
-    // 설정 › 에이전트는 하위 쪽 넷 (12/1): 하위가 없는 옛 주소 · 모르는 하위는 계정으로
+    // 설정 › 에이전트의 하위 쪽 (12/1): 모르는 하위는 계정으로. 하위가 없는 주소는 맥에서는 계정을, 폰에서는 하위 목록을 연다 (12/26)
     expect(parseRoute('#/settings/agents')).toEqual({ page: 'settings', part: 'agents' })
     expect(parseRoute('#/settings/rules')).toEqual({ page: 'settings', part: 'agents', sub: 'rules' })
     expect(parseRoute('#/settings/agents/nope')).toEqual({ page: 'settings', part: 'agents', sub: 'accounts' })
