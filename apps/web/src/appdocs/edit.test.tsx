@@ -117,6 +117,14 @@ describe('연필 (C32 · C18 · C24)', () => {
     expect(button(html, '글 저장')).toMatch(/disabled/)
     expect(html).toContain('편집 보기')
   })
+  it('명세를 직접 고치면 읽는 화면과 같은 칸이 보이고 칸마다 연필이 있다. 승인 칸에는 없다', () => {
+    askEdit({ path: SPEC, how: 'edit' })
+    const html = view(SPEC), parts = html.split('data-ui="명세의 칸"').slice(1)
+    expect(parts.map((x) => /data-ui-item="([^"]+)"/.exec(x)?.[1])).toEqual(['목표', '배경', '변경', '정할 것', '위험', '확인할 것', '완료 조건', '승인'])
+    expect(parts.map((x) => x.includes('data-ui="칸 고치기"'))).toEqual([true, true, true, true, true, true, true, false])
+    expect(html).toContain('data-ui="수정할 범위"')
+    expect(html).not.toContain('편집 보기')
+  })
   it('승인한 뒤 바뀐 칸이 있는 명세는 저장이 승인이 아니라고 알린다. 바뀐 칸이 없으면 승인으로 적는다고 알린다', () => {
     const now = spec({ approval: '2026-12-01, 사용자' }), NO = '저장해도 승인되지 않습니다', YES = '승인할 내용 · 목표 · 완료 조건 · 하지 않을 것 · 건드릴 영역을 직접 고쳐 저장하면 승인한 것으로'
     const at = (approvedText: string, how: 'edit' | 'words', checks: AppDocCheck[] = []) => {
