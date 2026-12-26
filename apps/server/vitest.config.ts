@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config'
+import { testWorkers } from '../../scripts/test-workers.ts'
 
 // 파일 감시 테스트(app · libraryWatch · libraryReadIndex · todos)는 package.json test가 다른 테스트 뒤에 하나씩 돌린다:
 // 맥에서 여러 파일이 함께 돌면 감시 알림이 가끔 빠진다(리눅스 CI와 따로 돌릴 때는 늘 통과, 10/20 점검).
@@ -7,8 +8,10 @@ import { defineConfig } from 'vitest/config'
 // stderr에 쌓여 진짜 실패를 가린다. 테스트에서만 끈다(GIT_CONFIG_COUNT는 사용자 설정보다 앞선다).
 // 테스트가 만드는 임시 폴더는 실행마다 전용 폴더 하나에 모아, 끝나면 통째로 지운다 (scripts/ci/test-tmp.mjs, 11/26):
 // 실행이 중간에 죽어 파일마다의 afterAll 이 돌지 않아도 다음 실행이 치운다.
-export default defineConfig({
+// 앱 안 대화가 돌리는 시험은 일꾼 수를 줄인다: 여러 대화의 시험이 겹쳐 CPU가 다 찼다 (scripts/test-workers.ts, 12/26).
+export default defineConfig(async () => ({
   test: {
+    ...(await testWorkers()),
     globalSetup: ['../../scripts/ci/test-tmp.mjs'],
     // GitHub 공개 여부를 바깥에 묻지 않게 (src/testSetup.ts)
     setupFiles: ['./src/testSetup.ts'],
@@ -16,4 +19,4 @@ export default defineConfig({
     testTimeout: 20_000,
     hookTimeout: 20_000,
   },
-})
+}))
