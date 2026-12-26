@@ -1,4 +1,4 @@
-// 바뀐 것 검사 가운데 흐름 (질문 · 주장 · 시도) (docs/repo-format.md §15 · §16). 앱 · MCP · `pnpm agent:problem`은 이 규칙을 쓸 때 막는다.
+// 바뀐 것 검사 가운데 흐름 (질문 · 주장 · 시도) (docs/repo-format.md §15 · §16). 쓰던 때에는 앱이 쓸 때 막았다. 지금 흐름은 읽기만 한다 (명세 113).
 // 여기서는 파일을 직접 고친 변경에서 같은 규칙을 찾는다: 사용자만 하는 것, 판정 규칙, 일하는 규칙.
 import fs from 'node:fs'
 import path from 'node:path'
