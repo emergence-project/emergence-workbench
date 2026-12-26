@@ -296,6 +296,7 @@ describe('prDid', () => {
   it('그 말로 시작하는 문장은 칸이 아니고, 굵은 글씨로 시작하는 목록 줄은 내용이다', () => {
     expect(prDid('* Delete the branch\n\nAfter a merge the remote branch is deleted only if it still points at the\nmerged commit.')).toEqual([])
     expect(prDid('- 한 일 달력: 새 화면')).toEqual([])
+    expect(prDid('- 변경사항: 보통 대화는 고친 파일\n- 하나')).toEqual([])
     expect(prDid('변경:\n- **목록**을 나눔\n- 둘\n\n**검증**\n- 셋')).toEqual(['목록을 나눔', '둘'])
     expect(prDid('## 변경 사항\n- 하나')).toEqual(['하나'])
   })
