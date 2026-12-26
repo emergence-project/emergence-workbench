@@ -396,7 +396,7 @@ function PaperOpen({ paper, data, ctx, rightOpen, onSaved }: { paper: PaperRow; 
         <PaneHead ui="머리줄">
           <span className="crumb"><TextButton onClick={() => go({ page: 'shelf' })}>{t('논문', 'Papers')}</TextButton> › <b title={titleText(paper.title)}><PaperTitle title={paper.title} /></b></span>
           <span className="sp" />
-          <span className="muted">{paper.pdf.where === 'cloud' ? t('클라우드 (여는 동안 받아 옵니다)', 'Cloud (downloads while opening)') : t(`${HERE.ko}에 있음`, `On ${HERE.en}`)}</span>
+          <span className="muted">{paper.pdf.where === 'none' ? t('PDF 없음', 'No PDF') : paper.pdf.where === 'cloud' ?t('클라우드 (여는 동안 받아 옵니다)', 'Cloud (downloads while opening)') : t(`${HERE.ko}에 있음`, `On ${HERE.en}`)}</span>
           <PaperOutLinks eprint={paper.eprint} doi={paper.doi} />
         </PaneHead>
         <CommentablePdf rid={LIBRARY_RID} target={target} url={paper.pdf.where === 'none' ? null : papersApi.pdfUrl(paper.key)} file={{ ref: paper.key, name: paper.title, paper: true, read: true }} to={to} highlight={NO_BOXES} onPick={() => undefined} remember={paper.key} sideToc={`paper:${paper.key}`} />

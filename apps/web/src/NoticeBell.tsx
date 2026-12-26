@@ -238,17 +238,38 @@ export function NoticePlace({ id, projects }: { id: string; projects?: { id: str
   return <span className="tb-bell-where">{PLACE_ICON[id] ? <span className="tb-bell-pi" aria-hidden>{PLACE_ICON[id]}</span> : <i className="tb-bell-pc" style={{ background: projectColor(id) }} aria-hidden />}<span>{placeNameOf(id, projects)}</span></span>
 }
 
+/** 한 줄의 곳 · 종류 · 시각, 그 아래 글: 종 목록의 줄과 배너(맥 · 폰)가 같이 쓴다. 고정 압정은 목록에서만 (배너는 한 장씩이라 차례가 없다) */
+export function NoticeText({ n, inList = false }: { n: Notice; inList?: boolean }) {
+  const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches
+  return <>
+    <span className="tb-bell-kind">
+      {n.place && <NoticePlace id={n.place} projects={projects} />}
+      <Tag danger={n.kind === 'error'}>{noticeKindName(n)}</Tag>
+      {inList && n.pin && <span className="tb-bell-pi" role="img" data-tip={t('맨 위에 고정', 'Pinned to the top')} aria-label={t('맨 위에 고정', 'Pinned to the top')}>{Icon.pin}</span>}
+      {n.at && <span className="tb-bell-at">{clock(n.at)}</span>}
+    </span>
+    <span className="tb-bell-text" title={n.text}>{n.text}</span>
+    {n.sub && <span className="tb-bell-sub" data-tip={n.subTip}>{n.sub}</span>}
+  </>
+}
+
+/** 읽은 소식의 기억: 종과 폰 홈의 「소식」이 같은 것을 쓴다 */
+export function useNoticeSeen(projects?: { id: string; title: string }[]) {
+  const [seen, setSeen] = useState<string[]>(() => [...store.get<string[]>(SEEN, [], strings), ...store.get<string[]>(OLD_SHIPPED_SEEN, [], strings).map((id) => `shipped:${id}`)])
+  const mark = (items: Notice[]) => { for (const n of items) n.read?.(); const next = [...new Set([...seen, ...items.map((n) => n.key)])].slice(-1000); store.set(SEEN, next); setSeen(next) }
+  return { seen, mark, unread: (list: Notice[]) => unread(list, seen), placeName: (id: string) => placeNameOf(id, projects) }
+}
+
 export function NoticeBell() {
   const { notices: every, ready } = useNotices()
   const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches
-  const [seen, setSeen] = useState<string[]>(() => [...store.get<string[]>(SEEN, [], strings), ...store.get<string[]>(OLD_SHIPPED_SEEN, [], strings).map((id) => `shipped:${id}`)])
+  const { seen, mark, placeName } = useNoticeSeen(projects)
   const [open, setOpen] = useState(false)
   const [more, setMore] = useState({ need: false, news: false })
   const [picked, setPicked] = useState<string>(() => store.get<string>(PLACE, ''))
   const box = useRef<HTMLSpanElement>(null)
   // 읽은 소식은 목록에서 빠진다
   const all = useMemo(() => unread(every, seen), [every, seen])
-  const placeName = (id: string) => placeNameOf(id, projects)
   // 읽지 않은 소식 (끝날 때까지 남는 소식은 읽은 뒤에도 목록에 남지만 새것은 아니다)
   const fresh = (n: Notice) => !n.need && !seen.includes(n.key)
   // 고를 곳은 알림이 있는 곳만: 앱 개발 · 지식 라이브러리 먼저가 아니라 답할 것이 많은 곳부터
@@ -261,26 +282,14 @@ export function NoticeBell() {
   const list = place ? all.filter((n) => n.place === place) : all
   const count = needCount(all)
   const unreadNews = all.filter(fresh)
-  const mark = (items: Notice[]) => { for (const n of items) n.read?.(); const next = [...new Set([...seen, ...items.map((n) => n.key)])].slice(-1000); store.set(SEEN, next); setSeen(next) }
   const page = sectionsOf(list, more)
   const label = count ? t(`알림 · 답할 것 ${count}`, `Notifications, ${count} to answer`) : unreadNews.length ? t(`알림 · 새 소식 ${unreadNews.length}`, `Notifications, ${unreadNews.length} new`) : t('알림', 'Notifications')
-  /** 곳 · 종류 · 시각, 그 아래 글: 목록의 줄과 배너가 같이 쓴다. 고정 압정은 목록에서만 (배너는 한 장씩이라 차례가 없다) */
-  const line = (n: Notice, inList = false) => <>
-    <span className="tb-bell-kind">
-      {n.place && <NoticePlace id={n.place} projects={projects} />}
-      <Tag danger={n.kind === 'error'}>{noticeKindName(n)}</Tag>
-      {inList && n.pin && <span className="tb-bell-pi" role="img" data-tip={t('맨 위에 고정', 'Pinned to the top')} aria-label={t('맨 위에 고정', 'Pinned to the top')}>{Icon.pin}</span>}
-      {n.at && <span className="tb-bell-at">{clock(n.at)}</span>}
-    </span>
-    <span className="tb-bell-text" title={n.text}>{n.text}</span>
-    {n.sub && <span className="tb-bell-sub" data-tip={n.subTip}>{n.sub}</span>}
-  </>
   const row = (n: Notice) => {
     const item = (
       <button key={n.key} role="menuitem" className={`tb-bell-item${n.need ? ' need' : fresh(n) ? ' unread' : ''}${n.act ? ' has-act' : ''}`}
         onClick={() => { if (!n.need) mark([n]); if (n.open) { setOpen(false); n.open() } }}>
         {n.need ? <span className="turn-dot" role="img" aria-label={t('답할 것', 'To answer')} /> : <span className="tb-bell-dot" role="img" aria-label={fresh(n) ? t('새 소식', 'New') : t('읽은 소식', 'Read')} />}
-        {line(n, true)}
+        <NoticeText n={n} inList />
       </button>
     )
     if (!n.act) return item
@@ -302,7 +311,7 @@ export function NoticeBell() {
       </IconButton>
       {/* 수는 단추 뒤에 둔다: 길어진 만큼 자리를 차지해 옆 단추에 덮이지 않게 (notice-bell.css) */}
       {count > 0 && <span className="rail-count tb-bell-n" aria-hidden>{countBadge(count).children}</span>}
-      <NoticeBanners notices={every} ready={ready} hidden={open} line={line} />
+      <NoticeBanners notices={every} ready={ready} hidden={open} line={(n) => <NoticeText n={n} />} />
       {open && (
         <Popover anchor={box} onClose={() => setOpen(false)} className="tb-bell-menu" role="menu" data-ui="알림 목록">
           <div className="tb-bell-head">

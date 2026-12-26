@@ -14,7 +14,7 @@ import { createConcept, createPaper, findStudyAsset, libraryNoteFile, readLibrar
 import { WorkbenchError, ConflictError } from '../workbench.js'
 import { setProjectConcept } from '../projectConcepts.js'
 import { checkCitations, citedKeys } from '../libraryBib.js'
-import { repoInfo } from '../gitsync.js'
+import { mergeDiverged, mergeNotPushed, repoInfo, SyncError } from '../gitsync.js'
 import { gitUsable } from '../git.js'
 import { previewStart, startLibraryGit } from '../libraryGitStart.js'
 import { sameComputer } from '../hostGuard.js'
@@ -33,7 +33,25 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
   app.get('/api/library/repo', replies(C.LibraryRepo), async (): Promise<C.LibraryRepo> => {
     if (!registry.libraryPath || !fs.existsSync(registry.libraryPath)) return { repo: null }
     if (!await gitUsable()) return { repo: { state: 'none' }, gitMissing: true }
-    return { repo: await repoInfo(registry.libraryPath) }
+    return libraryRepo(registry.libraryPath)
+  })
+  const libraryRepo = async (lib: string): Promise<C.LibraryRepo> => {
+    const repo = await repoInfo(lib)
+    if (registry.librarySync === 'folder' || repo.state !== 'ok' || !repo.ahead) return { repo }
+    if (repo.behind) return { repo, diverged: true }
+    // 합친 뒤 올리지 못했으면 받을 것이 없어도 알린다: 같은 요청(merge)을 다시 보내면 올린다
+    return { repo, ...(await mergeNotPushed(lib) && { notPushed: true }) }
+  }
+  /** Git 줄의 「합치기」 (12/26): 라이브러리가 GitHub와 갈라져 저절로 받기가 멈췄을 때. 조건은 프로젝트의 「합치기」와 같다 (gitsync.ts mergeDiverged) */
+  app.post('/api/library/repo/merge', replies(C.LibraryRepo), async (): Promise<C.LibraryRepo> => {
+    const lib = registry.libraryPath
+    if (!lib || !fs.existsSync(lib)) throw new WorkbenchError(404, t('라이브러리 폴더가 없습니다.', 'There is no library folder.'))
+    if (registry.librarySync === 'folder') throw new WorkbenchError(409, t('동기화 폴더가 맞추는 라이브러리라 GitHub와 합치지 않습니다.', 'A sync folder keeps this library in step, so it is not merged with GitHub.'))
+    try { await mergeDiverged(lib) } catch (e) {
+      if (e instanceof SyncError) throw new WorkbenchError(409, e.message)
+      throw e
+    }
+    return libraryRepo(lib)
   })
   /** 「git 저장소로 시작」 미리보기: 무엇이 커밋되고 무엇이 빠지는지. 라이브러리에는 쓰지 않는다 (12/1) */
   app.get('/api/library/repo/start', replies(C.LibraryGitPlan), async (): Promise<C.LibraryGitPlan> => previewStart(registry.libraryPath, { pdfFolders: registry.pdfFoldersSet }))

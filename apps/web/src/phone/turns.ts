@@ -1,9 +1,10 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { LIBRARY_RID, taskTurn } from '@rw/core'
-import { api, commentsApi, type FeedbackItem, type ResearchListItem, type Task } from '../api'
+import { api, APP_RID, commentsApi, type FeedbackItem, type ResearchListItem, type Task } from '../api'
 import { userTurn } from '../feedbackBuckets'
 import { t } from '../i18n'
 import { needCount, useNotices, type Notice } from '../NoticeBell'
+import { APP_SELF } from '../noticeCounts'
 import { qk } from '../queries'
 import { judgeOrder } from '../taskView'
 import { userTurnRecords, type FlatRecord } from '../workRecords'
@@ -39,6 +40,14 @@ export const noticeTurns = (notices: Notice[]): TurnItem[] =>
 /** 카드들이 뜻하는 답할 것의 수: 확인만은 빼고, 한 장이 여럿이면 그 수만큼 (종의 needCount와 같다) */
 export const turnSum = (items: TurnItem[]): number =>
   items.reduce((sum, x) => sum + (isConfirm(x) ? 0 : x.kind === 'notice' ? x.notice.n ?? 1 : x.kind === 'flow' || x.kind === 'edits' ? x.n : 1), 0)
+
+/** 앱의 일인가: 피드백 · 앱 문서 · 앱 고치기 대화 · 새 버전. 폰의 앞자리(홈 · 하단바의 수)에는 두지 않고 관리에 둔다 (12/26 「앱을 위한 앱이 되면 안 됨」) */
+export const isAppNotice = (n: Notice): boolean => n.kind === 'feedback' || n.place === APP_RID || n.place === APP_SELF
+const isApp = (x: TurnItem): boolean => x.kind === 'feedback' || (x.kind === 'notice' && isAppNotice(x.notice))
+/** 연구에서 답할 것: 폰의 홈과 하단바의 수 */
+export const researchTurns = (items: TurnItem[]): TurnItem[] => items.filter((x) => !isApp(x))
+/** 관리 › 피드백에서 답할 것: 피드백과 앱 고치기 대화. 앱 문서의 것은 앱 문서 화면이 보인다 */
+export const feedbackTurns = (items: TurnItem[]): TurnItem[] => items.filter((x) => isApp(x) && !(x.kind === 'notice' && x.notice.kind === 'doc'))
 
 export function useTurns(): { items: TurnItem[]; /** 답할 것의 수: 알림 종의 수와 같은 셈 */ count: number; loading: boolean; projects: ResearchListItem[]; failed: string[] } {
   const list = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() })

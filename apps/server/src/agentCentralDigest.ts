@@ -66,7 +66,7 @@ export const kidSig = (k: CentralKid) => JSON.stringify([k.state, k.wait, k.ask?
  */
 export function digestOf(kids: CentralKid[], held = 0, seen?: ReadonlyMap<string, string>): string {
   const open = kids.filter((k) => !k.archived)
-  const wait = held ? `\n[Held app tasks waiting for free memory: ${held}; the app opens them]` : ''
+  const wait = held ? `\n[Held app tasks waiting for free memory or CPU:${held}; the app opens them]` : ''
   if (!open.length) return `[Sub-conversations: none open]${wait}`
   const same = seen ? open.filter((k) => seen.get(k.id) === kidSig(k)).length : 0
   return [same ? '[Sub-conversations; "unchanged" = same as your last turn]' : '[Sub-conversations]', ...open.map((k) => {

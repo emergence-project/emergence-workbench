@@ -1,0 +1,101 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { api } from '../api'
+import { chatTitles } from '../AgentChats'
+import { t } from '../i18n'
+import { Icon } from '../icons'
+import { NoticeBanners } from '../NoticeBanners'
+import { NoticeText, useNotices } from '../NoticeBell'
+import { LOOSE_NOTES_LABEL } from '../noteKinds'
+import { IconButton } from '../parts/Button'
+import type { MoreItem } from '../parts/MoreMenu'
+import { qk } from '../queries'
+import { go, type Route } from '../router'
+import { ServerLink } from '../ServerLink'
+import type { Crumb } from '../TopBar'
+import { PhoneLine } from './lines'
+import { MakeSheet } from './MakeSheet'
+import { goBack, isRoot, routeProject, tabOf, useScreenBarNow, type TabKey } from './screen'
+import { afterSheet, Sheet } from './Sheet'
+import { isAppNotice } from './turns'
+
+const ROOT_NAME: Record<Exclude<TabKey, 'home'>, string> = { projects: t('프로젝트', 'Projects'), agent: t('에이전트', 'Agents'), library: t('라이브러리', 'Library'), study: t('공부', 'Study') }
+
+/** 홈의 이름 자리: 「12월 26일 토」 */
+export const homeDate = (now = new Date()): string =>
+  t(`${now.getMonth() + 1}월 ${now.getDate()}일 ${'일월화수목금토'[now.getDay()]}`, now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))
+
+/**
+ * 폰의 머리줄 (12/26 사용자 승인). 두 가지뿐이다.
+ * 탭의 첫 화면: 큰 이름 · 검색 · ＋ (홈만 ⚙). 안쪽 화면: 뒤로 · 이름 · ⋯. 관리의 오른쪽은 검색, 피드백의 오른쪽은 ＋(새 피드백)이다.
+ * 그 화면만의 일은 모두 ⋯ 시트에 있다: 화면이 주는 줄(screen.ts useScreenBar) · 목록 · 자세한 내용 · 메모 남기기.
+ */
+export function PhoneBar({ route, crumbs, heading, left, onLeft, right, onRight, onSearch, newFeedback }: {
+  route: Route; crumbs: Crumb[]
+  /** 화면에 h1이 없으면 이름을 제목으로 알린다 */
+  heading: boolean
+  /** 왼쪽 목록 · 오른쪽 자세한 내용이 있는 화면인가: 있으면 ⋯에 줄이 생긴다 */
+  left: boolean; onLeft(): void
+  right: boolean; onRight(): void
+  onSearch(): void
+  /** 관리 › 피드백의 ＋가 여는 시트. 피드백은 끌 수 있는 기능이라 App이 넘긴다 */
+  newFeedback(close: () => void): ReactNode
+}) {
+  const [open, setOpen] = useState<'make' | 'more' | 'memo' | 'feedback' | null>(null)
+  const { title, items } = useScreenBarNow()
+  const root = isRoot(route), tab = tabOf(route)
+  const inner = useInnerName(route)
+  const name = !root ? title ?? inner ?? crumbs.at(-1)?.label ?? '' : tab === 'home' ? homeDate() : ROOT_NAME[tab]
+  // 다른 화면으로 가면 시트를 닫는다
+  const at = JSON.stringify(route)
+  useEffect(() => setOpen(null), [at])
+  const heads = heading || root ? { role: 'heading', 'aria-level': 1 } as const : {}
+  const search = <IconButton data-ui="검색 버튼" aria-label={t('검색 — 모든 프로젝트와 라이브러리', 'Search all projects and the library')} onClick={onSearch}>{Icon.search}</IconButton>
+  const more: MoreItem[] = [
+    ...items,
+    ...(left ? [{ label: t('목록', 'List'), ui: '사이드바 켜고 끄기', lead: Icon.list, onClick: onLeft }] : []),
+    ...(right ? [{ label: t('자세한 내용', 'Details'), ui: '맥락 칸 켜고 끄기', lead: Icon.info, onClick: onRight }] : []),
+  ]
+  return (
+    <header className={`titlebar ph-bar${root ? ' is-root' : ''}`} data-ui="제목줄">
+      {!root && <IconButton data-ui="뒤로" aria-label={t('뒤로', 'Back')} onClick={() => goBack(route)}>{Icon.back}</IconButton>}
+      <b className="ph-bar-name" data-ui="위치 표시" title={name} {...heads}>{name}</b>
+      <ServerLink />
+      {root ? <>
+        {search}
+        <IconButton data-ui="새로 만들기" aria-label={t('새로 만들기', 'Create')} onClick={() => setOpen('make')}>{Icon.plus}</IconButton>
+        {tab === 'home' && <IconButton data-ui="관리 열기" aria-label={t('관리 — 설정과 앱 수정', 'Manage: settings and app fixes')} onClick={() => go({ page: 'manage' })}>{Icon.settings}</IconButton>}
+      </> : route.page === 'manage' ? search
+        : route.page === 'feedback' ? <IconButton data-ui="새 피드백" aria-label={t('새 피드백', 'New feedback')} onClick={() => setOpen('feedback')}>{Icon.plus}</IconButton>
+        : <IconButton data-ui="폰 더 보기" aria-label={t('더 보기', 'More')} aria-haspopup="dialog" onClick={() => setOpen('more')}>{Icon.more}</IconButton>}
+      <Banners />
+      {open === 'make' && <MakeSheet rid={routeProject(route)} onClose={() => setOpen(null)} />}
+      {open === 'memo' && <MakeSheet rid={routeProject(route)} first="메모" onClose={() => setOpen(null)} />}
+      {open === 'feedback' && newFeedback(() => setOpen(null))}
+      {open === 'more' && <Sheet head={name} ui="더 보기 시트" onClose={() => setOpen(null)}>
+        <div className="ph-menu">
+          {more.map((x, i) => <PhoneLine key={x.id ?? `${i}-${x.label}`} plain ui={x.ui ?? '더 보기 줄'} icon={x.lead} title={x.label} sub={x.desc} danger={x.danger} disabled={x.disabled}
+            end={x.checked ? Icon.check : undefined} onClick={() => { setOpen(null); afterSheet(x.onClick) }} />)}
+          <PhoneLine plain ui="메모 남기기" icon={Icon.memo} title={t('메모 남기기', 'Write a memo')} onClick={() => { setOpen(null); afterSheet(() => setOpen('memo')) }} />
+        </div>
+      </Sheet>}
+    </header>
+  )
+}
+
+/** 프로젝트 · 주제 · 대화의 이름: 위치 표시(appCrumbs)에는 없다 */
+function useInnerName(r: Route): string | undefined {
+  const rid = r.page === 'projects' ? r.project : r.page === 'overview' ? r.rid : undefined, tid = r.page === 'projects' ? r.tid : undefined
+  const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches(), enabled: !!rid }).data?.researches
+  const topics = useQuery({ queryKey: qk.topics(rid ?? ''), queryFn: () => api.research(rid!).topics(), enabled: !!rid && !!tid }).data
+  if (tid) return tid === '-' ? LOOSE_NOTES_LABEL : topics?.find((x) => x.id === tid)?.title ?? tid
+  if (rid) return projects?.find((x) => x.id === rid)?.title
+  return r.page === 'agent' && r.id ? chatTitles.get(r.id) : undefined
+}
+
+/** 새로 온 답할 것의 배너: 폰에는 알림 종이 없어 머리줄이 띄운다. 연구의 것만 (12/26: 앱의 일은 앞자리에 두지 않는다) */
+function Banners() {
+  const { notices, ready } = useNotices()
+  const mine = useMemo(() => notices.filter((n) => !isAppNotice(n)), [notices])
+  return <NoticeBanners notices={mine} ready={ready} hidden={false} line={(n) => <NoticeText n={n} />} />
+}

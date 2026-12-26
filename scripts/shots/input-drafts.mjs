@@ -141,6 +141,7 @@ async function appStatus(page) {
 }
 async function searchPage(page, handler) {
   await page.route(`${base.origin}/api/search/catalog`, (route) => route.fulfill({ json: { items: [], library: true } }))
+  await page.route(`${base.origin}/api/search/papers?*`, (route) => route.fulfill({ json: { items: [], total: 0 } }))
   await page.route(`${base.origin}/api/concepts/list?*`, handler)
   await page.goto(base.href)
   await page.locator('[data-ui="검색 버튼"]').click()
@@ -346,6 +347,24 @@ try {
       await page.getByRole('option', { name: /More record 8/ }).waitFor()
       assert.equal(await page.locator('[data-ui="기록 더 보기"]').count(), 0)
     } finally { gate.resolve() }
+  })
+  // 전체 검색에서 논문을 고르면 논문 라이브러리의 그 논문이 열린다. bib를 읽지 못하면 까닭을 보이고 다른 묶음은 그대로다 (12/26)
+  await caseOf('search-paper-opens-in-library', async (page) => {
+    await page.goto(base.href)
+    await page.locator('[data-ui="검색 버튼"]').click()
+    const input = page.getByRole('combobox', { name: '찾을 말', exact: true })
+    await input.fill('example.2004.001')
+    await page.getByRole('option', { name: /Structure of Planar Graphs/ }).waitFor()
+    assert.equal(await page.getByRole('option', { name: /Structure of Planar Graphs/ }).count(), 1, 'One paper took two rows')
+    await input.press('Enter')
+    await page.locator('[data-ui="논문 열기"]').waitFor()
+    assert.equal(new URL(page.url()).hash, '#/papers/open/doeStructurePlanar2004')
+    await page.route(`${base.origin}/api/search/papers?*`, (route) => route.fulfill({ json: { items: [{ id: 'only-note', title: '설정을 읽은 노트', authors: ['Roe'], noteOnly: true }], total: 1, error: 'references.bib를 읽지 못했습니다' } }))
+    await page.locator('[data-ui="검색 버튼"]').click()
+    await input.fill('설정')
+    await page.getByRole('option', { name: /설정을 읽은 노트.*문헌노트/ }).waitFor()
+    await page.getByText('논문은 문헌노트에서만 찾았습니다. references.bib를 읽지 못했습니다', { exact: true }).waitFor()
+    assert(await page.locator('.sr-head', { hasText: '화면' }).count() === 1, 'A broken paper list hid the other groups')
   })
   // 변경사항 칸의 코멘트 초안은 그 대화에만 남는다. 이 사례만 예제에 대화 둘을 만든다(화면이 아니라 여기서 API로)
   await caseOf('changes-draft-stays-in-its-chat', async (page) => {

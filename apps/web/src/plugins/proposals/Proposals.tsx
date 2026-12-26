@@ -100,9 +100,9 @@ export function ProposalsPage({ branches, focus }: { branches: ReactNode; focus?
             {q.data && !q.data.on && <p className="muted">{t('보고를 둘 피드백 폴더가 없습니다.', 'There is no feedback folder for reports.')}</p>}
             {q.data?.on && (
               <div className="fbp-table-box"><table className="fbp-table" data-ui="에이전트 제안 표">
-                <colgroup><col className="c-when" /><col className="c-who" /><col className="c-kind c-type" /><col className="c-kind c-level" /><col className="c-kind c-urgency" /><col /><col className="c-kind c-screen" /><col className="c-open" /></colgroup>
+                <colgroup><col className="c-when" /><col className="c-who fbp-fold-mid" /><col className="c-kind c-type fbp-fold-mid" /><col className="c-kind c-level fbp-fold-narrow" /><col className="c-kind c-urgency fbp-fold-narrow" /><col /><col className="c-kind c-screen" /><col className="c-open" /></colgroup>
                 <thead><tr>
-                  <th>{t('시각', 'Time')}</th><th>{t('분야', 'Area')}</th><th>{t('유형', 'Type')}</th><th>{t('중요도', 'Importance')}</th><th>{t('긴급성', 'Urgency')}</th><th>{t('내용', 'Report')}</th><th>{t('검수', 'Screening')}</th><th><span className="sr-only">{t('자세히', 'Details')}</span></th>
+                  <th>{t('시각', 'Time')}</th><th className="fbp-fold-mid">{t('분야', 'Area')}</th><th className="fbp-fold-mid">{t('유형', 'Type')}</th><th className="fbp-fold-narrow">{t('중요도', 'Importance')}</th><th className="fbp-fold-narrow">{t('긴급성', 'Urgency')}</th><th>{t('내용', 'Report')}</th><th>{t('검수', 'Screening')}</th><th><span className="sr-only">{t('자세히', 'Details')}</span></th>
                 </tr></thead>
                 <tbody>
                   {rows.length ? rows.flatMap((r) => ReportRow({ r, open: open === r.id, setOpen })) : <tr className="fbp-empty-row"><td colSpan={8}><div className="fbp-empty" data-ui="제안 없음">{pick === '올림' ? t('올라온 제안이 없습니다', 'No raised proposals') : t('고른 검수 · 분야 · 유형의 제안이 없습니다', 'No proposals for this screening, area and type')}</div></td></tr>}
@@ -138,10 +138,10 @@ function ReportRow({ r, open, setOpen }: { r: Report; open: boolean; setOpen(id:
   return [
     <tr key={r.id} className={`fbp-row${open ? ' on' : ''}${r.state === '올림' ? '' : ' fbp-row-quiet'}`} data-ui="제안 줄" data-ui-item={r.id} onClick={() => setOpen(open ? null : r.id)}>
       <td className="mono fbp-when">{when(r.at)}</td>
-      <td className="fbp-cell">{KIND_NAME[r.kind]}</td>
-      <td className="fbp-cell">{TYPE_NAME[type]}</td>
-      <td className="fbp-cell">{importance === '높음' ? <b>{LEVEL_NAME[importance]}</b> : LEVEL_NAME[importance]}</td>
-      <td className="fbp-cell">{URGENCY_NAME[urgency]}</td>
+      <td className="fbp-cell fbp-fold-mid">{KIND_NAME[r.kind]}</td>
+      <td className="fbp-cell fbp-fold-mid">{TYPE_NAME[type]}</td>
+      <td className="fbp-cell fbp-fold-narrow">{importance === '높음' ? <b>{LEVEL_NAME[importance]}</b> : LEVEL_NAME[importance]}</td>
+      <td className="fbp-cell fbp-fold-narrow">{URGENCY_NAME[urgency]}</td>
       <td className="fbp-cell-text" title={r.what}>{r.what}{dropped && r.screen && <WhyLine r={r} />}</td>
       <td className="fbp-cell-state"><ScreenState r={r} /></td>
       <td className="fbp-cell-open">{dropped && !r.rejected ? <Restore r={r} /> : <IconButton type="button" sm className="fbp-open" aria-expanded={open} aria-label={`${open ? t('접기', 'Collapse') : t('펼치기', 'Expand')}: ${r.what.slice(0, 40)}`} onClick={(ev) => { ev.stopPropagation(); setOpen(open ? null : r.id) }}>{Icon.forward}</IconButton>}</td>
