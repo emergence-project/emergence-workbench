@@ -10,7 +10,7 @@ import { t } from './i18n.js'
 import { ciOf, realGh } from './repoStatus.js'
 import { WorkbenchError } from './workbench.js'
 
-export type WaitPr = Pick<FeedbackWait, 'number' | 'title' | 'url' | 'state' | 'ci'> & { /** 끝 커밋 */ head: string }
+export type WaitPr = Pick<FeedbackWait, 'number' | 'title' | 'url' | 'state' | 'ci'> & { /** 끝 커밋 */ head: string; /** 합쳐지거나 닫힌 때 (ISO) */ ended?: string }
 /** 앱 저장소의 PR 읽기. 읽지 못하면 던진다 */
 export interface WaitPrs {
   read(number: number): Promise<WaitPr>
@@ -19,15 +19,16 @@ export interface WaitPrs {
 }
 
 const View = z.object({
-  number: z.number(), title: z.string(), url: z.string(), state: z.enum(['OPEN', 'MERGED', 'CLOSED']), headRefOid: z.string().min(1),
+  number: z.number(), title: z.string(), url: z.string(), state: z.enum(['OPEN', 'MERGED', 'CLOSED']), headRefOid: z.string().min(1), mergedAt: z.string().nullable().optional(), closedAt: z.string().nullable().optional(),
   statusCheckRollup: z.array(z.object({ status: z.string().optional(), conclusion: z.string().nullable().optional(), state: z.string().optional() }).passthrough()).nullable().optional(),
 })
 const STATE = { OPEN: 'open', MERGED: 'merged', CLOSED: 'closed' } as const
 
 export const ghWaitPrs = (root: string, gh = realGh): WaitPrs => ({
   async read(number) {
-    const v = View.parse(JSON.parse(await gh(root, ['pr', 'view', String(number), '--json', 'number,title,url,state,headRefOid,statusCheckRollup'])))
-    return { number: v.number, title: v.title, url: v.url, state: STATE[v.state], ci: ciOf(v.statusCheckRollup ?? []), head: v.headRefOid }
+    const v = View.parse(JSON.parse(await gh(root, ['pr', 'view', String(number), '--json', 'number,title,url,state,headRefOid,statusCheckRollup,mergedAt,closedAt'])))
+    const ended = v.mergedAt ?? v.closedAt
+    return { number: v.number, title: v.title, url: v.url, state: STATE[v.state], ci: ciOf(v.statusCheckRollup ?? []), head: v.headRefOid, ...(ended && { ended }) }
   },
   async risky(number) { return !!(await prRisk(gh, root, number, HIGH_RISK_AREAS)).risk },
 })
