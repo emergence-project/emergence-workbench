@@ -297,6 +297,7 @@ describe('MCP 입구 (읽기)', () => {
     const ok = await c.callTool({ name: 'edit_note', arguments: { project: 'p1', file: 'workbench/notes/a/note.md', baseHash: 'h1', edits: [{ old: 'a', new: 'b', reason: '오타', small: true }], summary: 'fix' } })
     expect(textOf(ok)).toContain('New hash: h2')
     expect(textOf(ok)).toMatch(/1 small fix\(es\) written.*do not mention them.*1 edit\(s\) were NOT written.*once, at the end/)
+    expect(textOf(ok)).toContain('a small fix went beyond one paragraph or 30 changed characters. Do not send them again')
     expect(sent[0]).toEqual({ url: 'http://127.0.0.1:1/api/agent-edits/write', body: { target: { kind: 'note', rid: 'p1', file: 'workbench/notes/a/note.md' }, baseHash: 'h1', edits: [{ old: 'a', new: 'b', reason: '오타', small: true }], summary: 'fix', agent: 'test' } })
     const refused = await c.callTool({ name: 'edit_concept', arguments: { id: 'x', baseHash: 'h', edits: [{ old: 'a', new: 'b', reason: '오타' }] } })
     expect(refused.isError).toBe(true)

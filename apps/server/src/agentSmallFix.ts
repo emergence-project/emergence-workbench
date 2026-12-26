@@ -1,6 +1,7 @@
 // 노트의 작은 실수는 바로 고친다 (명세 136 5): 오타 · 띄어쓰기 · 깨진 링크처럼 에이전트가 small로 고른 고침은 내 문단이어도 파일에 쓰고,
-// 커밋에 이유(Small-Fix)를 남겨 버전 기록에서 본다. 되돌리기도 거기서 한다. 앱은 한 문단 안의 고침인지와 확인 · 잠금만 본다.
+// 커밋에 이유(Small-Fix)를 남겨 버전 기록에서 본다. 되돌리기도 거기서 한다. 앱은 한 문단 안의 고침인지, 바뀐 글자가 SMALL_CHARS까지인지와 확인 · 잠금만 본다.
 // 커밋하지 못한 고침(git 밖 · 올리지 않은 고침이 섞인 파일)은 버전 기록에 남지 않으므로 수정 검토에 올린다 (reviewFixes).
+import { changedChars } from '@rw/core'
 import type { EditTarget } from '@rw/core/contract/agentEdits'
 import { splitInfo } from '@rw/core/contract/conceptInfo'
 import { applyEdits, syncPending, keepForReview, pendingAgentBlocks, readTarget, targetKey, writeTarget, type AgentEditStore, type TargetIo, type WriteRequest } from './agentEdits.js'
@@ -14,19 +15,22 @@ export type NoteEdit = WriteRequest['edits'][number]
 /** 바로 고친 문단 하나. user = 사용자의 문단이었다 (수정 검토에 올려도 그 뒤의 큰 고침은 제안이 된다) */
 export interface SmallFix { before: string; after: string; reason: string; user: boolean }
 
+/** 작은 고침 하나가 바꿀 수 있는 글자 수 (지운 글자 + 더한 글자). 넘으면 제안이 된다 (사용자 결정 12/26) */
+export const SMALL_CHARS = 30
+
 const oneLine = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim().slice(0, 300)
 
-/** 이 고침이 한 문단 안에서 끝나면 그 문단의 앞뒤 글. 문단을 더하거나 지우거나 합치거나, 머리말을 고치면 null */
+/** 이 고침이 한 문단 안에서 SMALL_CHARS까지만 바꾸면 그 문단의 앞뒤 글. 문단을 더하거나 지우거나 합치거나, 머리말을 고치면 null */
 function within(text: string, e: NoteEdit): { text: string; before: string; after: string } | null {
   const next = applyEdits(text, [e])
   const base = splitBlocks(text), cur = splitBlocks(next)
   const hunks = diffBlocks(base, cur), h = hunks[0]
   if (!h || hunks.length !== 1 || base.length !== cur.length || h.b1 - h.b0 !== 1 || h.c1 - h.c0 !== 1 || !h.base || !h.current) return null
-  return h.b0 === 0 && /^---\r?\n/.test(base[0]!) ? null : { text: next, before: h.base, after: h.current }
+  return (h.b0 === 0 && /^---\r?\n/.test(base[0]!)) || changedChars(h.base, h.current) > SMALL_CHARS ? null : { text: next, before: h.base, after: h.current }
 }
 
 /**
- * 작은 고침만 먼저 가린다. rest = 보통 길로 갈 나머지. 한 문단을 넘은 작은 고침은 hold를 붙여 제안으로 보낸다.
+ * 작은 고침만 먼저 가린다. rest = 보통 길로 갈 나머지. 한 문단이나 SMALL_CHARS를 넘은 작은 고침은 hold를 붙여 제안으로 보낸다.
  * agent = 수정 검토를 기다리는 에이전트 문단: 거기의 작은 고침은 그 검토에 함께 보이도록 보통 길로 보낸다
  */
 export function splitSmall(body: string, edits: NoteEdit[], agent: ReadonlySet<string>, mine: ReadonlySet<string> | null | undefined): { text: string; fixes: SmallFix[]; rest: NoteEdit[] } {

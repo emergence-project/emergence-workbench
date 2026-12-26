@@ -20,6 +20,15 @@ describe('작은 고침 가르기', () => {
     expect(r.fixes).toEqual([{ before: 'The degre is at most 3.', after: 'The degree is at most 3.', reason: '오타', user: true }])
     expect(r.rest.map((x) => x.hold)).toEqual([true, true])
   })
+  it('바뀐 글자(지운 글자 + 더한 글자)가 30자까지면 바로 쓰고, 넘으면 제안으로 보낸다. 바뀌지 않은 앞뒤 글은 세지 않는다', () => {
+    const last = 'The last paragraph.', add = (n: number) => e(last, `The last${'x'.repeat(n)} paragraph.`)
+    expect(splitSmall(TEXT, [add(30)], new Set(), new Set())).toMatchObject({ fixes: [{ before: last }], rest: [] })
+    expect(splitSmall(TEXT, [add(31)], new Set(), new Set())).toMatchObject({ text: TEXT, fixes: [], rest: [{ hold: true }] })
+    // 한 글자를 바꾸면 둘로 센다: 16자를 바꾸면 32자
+    expect(splitSmall('0123456789abcdef.\n', [e('0123456789abcdef', '가나다라마바사아자차카타파하거너')], new Set(), new Set()).rest).toMatchObject([{ hold: true }])
+    // 함께 보낸 작은 고침은 그대로 바로 쓴다
+    expect(splitSmall(TEXT, [e('degre ', 'degree '), add(31)], new Set(), new Set())).toMatchObject({ text: TEXT.replace('degre ', 'degree '), rest: [{ hold: true }] })
+  })
   it('머리말은 바로 고치지 않고, 검토를 기다리는 에이전트 문단과 작다고 하지 않은 고침은 보통 길로 간다', () => {
     expect(splitSmall('---\nstatus: draft\n---\n\nA.\n', [e('draft', 'solved')], new Set(), new Set())).toMatchObject({ fixes: [], rest: [{ hold: true }] })
     const r = splitSmall(TEXT, [e('last', 'final'), e('So', 'Then', false)], new Set(['The last paragraph.']), new Set())
@@ -49,7 +58,7 @@ describe('내 문단의 작은 고침', () => {
     execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote]); execFileSync('git', ['clone', '-q', remote, mac], { stdio: 'ignore' })
     g(mac, 'config', 'user.name', 'Researcher'); g(mac, 'config', 'user.email', 'me@example.com')
     fs.mkdirSync(path.join(mac, 'workbench'), { recursive: true }); fs.writeFileSync(path.join(mac, 'workbench/research.yaml'), 'title: T\n')
-    for (const n of ['a', 'b', 'c', 'd', 'many', 'bare']) put(n, TEXT)
+    for (const n of ['a', 'b', 'c', 'd', 'many', 'bare', 'long']) put(n, TEXT)
     put('solved', TEXT); put('locked', TEXT)
     fs.writeFileSync(path.join(mac, 'workbench/notes/solved/note.yaml'), 'state: done\n'); fs.writeFileSync(path.join(mac, 'workbench/notes/locked/note.yaml'), 'locked: true\n')
     g(mac, 'add', '.'); g(mac, 'commit', '-qm', 'init'); g(mac, 'push', '-q', '-u', 'origin', 'main')
@@ -95,6 +104,12 @@ describe('내 문단의 작은 고침', () => {
     expect((await write('d', [small, { old: 'at most 3', new: 'at most 4', reason: '조건' }])).json()).toMatchObject({ fixed: 1, suggested: 1 })
     expect(text('d')).toBe(TEXT.replace('degre ', 'degree '))
     expect(await mineIn('d')).toMatchObject([{ before: 'The degree is at most 3.', after: 'The degree is at most 4.' }])
+  })
+
+  it('30자를 넘게 바꾸는 작은 고침은 파일을 두고 제안으로 남는다', async () => {
+    expect((await write('long', [{ ...small, old: 'is at most 3', new: 'is at least 4 whenever the graph is connected' }])).json()).toMatchObject({ suggested: 1, changes: 0 })
+    expect(text('long')).toBe(TEXT)
+    expect(await mineIn('long')).toHaveLength(1)
   })
 
   it('커밋할 수 없으면 수정 검토에 이유와 함께 올리고, 그 문단은 여전히 내 문단이다', async () => {
