@@ -63,6 +63,12 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
   const view = (): C.Reports => {
     const d = ctx.opts.feedbackDir
     const reports = d ? listReports(d) : []
+    // 두 번 받은 보고: 뒤의 피드백은 처음 항목에 붙어 목록에 없을 수 있다 (feedbackSameReport.ts). 「피드백 열기」가 목록에 있는 항목을 열게 한다
+    const twice = reports.filter((r) => (r.answers ?? []).filter((a) => a.key).length > 1)
+    if (d && twice.length) {
+      const keys = new Set(listAllFeedback(d).map((e) => e.key))
+      for (const r of twice) if (r.key && !keys.has(r.key)) r.key = r.answers?.find((a) => a.key && keys.has(a.key))?.key ?? r.key
+    }
     const running = runs().find((r) => r.live)?.id
     return { on: !!d, reports, waiting: unscreened(reports).length, next: SCREEN_AT, ...(running && { running }) }
   }
