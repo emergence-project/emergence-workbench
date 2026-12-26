@@ -94,10 +94,12 @@ export function findingsOf(answer: string, key: string): { found: string[]; seve
   return { found: found.slice(0, FOUND_MAX), severe: said?.[1] === key && Number(said[2]) === n && whole && marks.every(Boolean) && found.length < FOUND_MAX ? n : null }
 }
 
-/** 「건드릴 영역」의 「고위험:」 줄에 전체 경로로 적은 파일. 줄에 파일과 쉼표 · 가운뎃점 말고 다른 말이 있으면 그 줄은 세지 않는다: 고친다는 뜻인지 앱이 풀이하지 않는다 */
+/** 「건드릴 영역」의 「고위험:」 줄에 전체 경로로 적은 파일. 줄에 파일과 쉼표 · 가운뎃점 말고 다른 말이 있으면 그 줄은 세지 않는다: 고친다는 뜻인지 앱이 풀이하지 않는다. 다른 줄에 딸린 줄(들여쓴 줄)도, 화면에서 가려질 수 있는 HTML이 든 글도 세지 않는다 */
 export function writtenFiles(text: string): string[] {
-  return (specSection(specFrontMatter(text).body, '건드릴 영역') ?? '').split('\n').flatMap((l) => {
-    const list = /^\s*(?:[-*]\s+)?고위험:((?:[\s,·]*`[^`\s*]+`)+)\s*\.?\s*$/.exec(l)?.[1] ?? ''
+  const { body } = specFrontMatter(text), area = specSection(body, '건드릴 영역') ?? ''
+  if (body.includes('<!--') || /<[a-z/]/i.test(area)) return []
+  return area.split('\n').flatMap((l) => {
+    const list = /^ ?(?:[-*]\s+)?고위험:((?:[\s,·]*`[^`\s*]+`)+)\s*\.?\s*$/.exec(l)?.[1] ?? ''
     return [...list.matchAll(/`([^`]+)`/g)].map((m) => m[1]!).filter((p) => !p.endsWith('/'))
   })
 }

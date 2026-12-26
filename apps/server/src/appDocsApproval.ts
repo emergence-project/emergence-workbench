@@ -28,9 +28,18 @@ export function approvedOn(j: Job, f: { path: string; after: string }, did: Did,
  * 대화의 초안에 한 승인(Store.told)은 그 대화의 PR로 들어와 앱의 기록이 없다. main의 다섯 칸이 누른 때 적어 둔 해시(sum)와 같고 승인한 글이면, 앱의 PR로 기록을 남긴다.
  * 승인 줄의 커밋도 합치며 사라진 초안의 것에서 main의 것으로 바꾼다. 아직 아니면 null
  */
-export function toldStep(cur: DocNow, sum: string, day: string) {
+function toldStep(cur: DocNow, sum: string, day: string) {
   const line = approvalLine(cur.text), old = approvalCommit(cur.text)
   if (!old || cur.commit.startsWith(old) || cur.raw !== cur.text || !approvedAsIs(specOf(cur)) || sectionsSum(cur.text) !== sum) return null
   const said = `${day} 대화의 초안에서 누른 「승인」을 기록함`
   return { text: cur.text.replace(line, () => line.replace(old, cur.commit.slice(0, 12))), step: { did: 'approve' as const, line: said, permit: said, pressed: {} } }
+}
+/** 초안에 한 승인을 하나씩 기록한다. 하나가 안 되면 남겨 두고 다음 것을 한다 */
+export async function recordTold(told: Record<string, string>, now: (p: string) => Promise<DocNow | null>, put: (cur: DocNow, next: string, step: NonNullable<ReturnType<typeof toldStep>>['step']) => Promise<unknown>, day: string): Promise<void> {
+  for (const [p, sum] of Object.entries(told)) {
+    try {
+      const cur = await now(p), got = cur && toldStep(cur, sum, day)
+      if (got) await put(cur, got.text, got.step)
+    } catch (e) { console.warn(`앱 문서: 초안에서 누른 「승인」을 아직 기록하지 못했습니다 (${p})`, e) }
+  }
 }

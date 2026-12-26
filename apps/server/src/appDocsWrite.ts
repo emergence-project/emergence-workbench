@@ -19,7 +19,7 @@ import { alreadyMerged, answerStep, approvedFile, bodyOf, byApp, byComment, canc
 import { isMark, marksOn, markStep, reviewStep } from './appDocsMarks.js'
 import { chatId, LIVE } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow, PendingDocs } from './appDocs.js'
-import { approvedOn, approveStep, sectionsSum, sha256, toldStep } from './appDocsApproval.js'
+import { approvedOn, approveStep, recordTold, sectionsSum, sha256 } from './appDocsApproval.js'
 import { appBranch, type AppWork } from './appWorktree.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
@@ -161,7 +161,8 @@ export function appDocsWriter(d: WriteDeps) {
     j.lines.push(s.line)
     if (s.permit && (locked || s.did === 'words')) j.permits.push(s.permit)
     j.error = null
-    if (s.did === 'approve' || s.did === 'cancel') delete store.told?.[cur.path]
+    // 누른 뒤 다섯 칸이 또 바뀌면 그 승인은 사용자의 마지막 뜻이 아니다: 버리고, 합칠 때 묻는다
+    if (s.did === 'approve' || s.did === 'cancel' || store.told?.[cur.path] !== sectionsSum(next)) delete store.told?.[cur.path]
     if (told) {
       if (s.did === 'approve') (store.told ??= {})[cur.path] = sectionsSum(next)
       // 맡은 대화가 바뀌었으면 새 대화는 앞의 것을 모른다: 앞에 한 일까지 전한다
@@ -558,10 +559,7 @@ export function appDocsWriter(d: WriteDeps) {
     },
     /** 대화에서 말로 한 승인을 맡은 대화에 한 번 알리고(appDocsJob.ts tellSpoken), 초안에 한 승인을 기록한다. main을 볼 때마다 부른다 */
     spoken: () => tellSpoken(store, save, d.chats?.(), d.docs, holderOf).finally(() => queue(async () => {
-      for (const [p, sum] of Object.entries(store.told ?? {})) {
-        const cur = await d.docs.now(p), got = cur && toldStep(cur, sum, today())
-        if (got) await put(cur, got.text, got.step)
-      }
+      await recordTold(store.told ?? {}, d.docs.now, put, today())
     })),
     /** 시험: 보내는 일이 끝날 때까지 */
     idle: async () => { await turn; while (running) await running },

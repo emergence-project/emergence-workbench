@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { approvalWords, comparedSum, isRecord } from '@rw/core'
+import { approvalWords, comparedSum, isRecord, splitFront } from '@rw/core'
 import type { AppDocs } from '@rw/core/contract/appDocs'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { approvedLine, savedLine, sectionsSum, sha256 } from './appDocsApproval.js'
@@ -110,6 +110,7 @@ describe('「건드릴 영역」의 「고위험:」 줄에 적은 파일', () =
     ['두 줄', '\n- 고위험: `a/x.ts`\n- 고위험: `a/y.ts`', ['a/x.ts', 'a/y.ts']], ['폴더는 세지 않음', '고위험: `a/x.ts` · `a/dir/`', ['a/x.ts']],
     ['그 말로 시작하지 않는 줄', '\n- 자리: `a/x.ts`\n- 고위험 파일 `a/y.ts`', []], ['다른 말이 있는 줄', '\n- 고위험: `a/x.ts`는 그대로 둔다\n- 고위험: 없음. `a/y.ts`', []],
     ['괄호의 말', '고위험: `a/x.ts`(그대로)', []], ['아래 목록', '\n- 고위험:\n  - `a/x.ts`', []], ['없음', '고위험: 없음', []],
+    ['주석에 숨긴 줄', '\n<!--\n- 고위험: `a/x.ts`\n-->', []], ['접힌 HTML', '\n<details>\n\n- 고위험: `a/x.ts`\n\n</details>', []], ['다른 줄에 딸린 줄', '\n- 고치지 않는다:\n  - 고위험: `a/x.ts`', []],
   ])('%s', (_n, area, want) => { expect(read(area)).toEqual(want) })
 })
 
@@ -303,6 +304,17 @@ describe('앱이 저장소와 GitHub에서 읽는 것', () => {
     await a.writer.do({ op: 'cancel', path: NEW, hash: await f.hash(a.docs, NEW) }); await settle()
     const n = f.st.prs.length
     f.mainChanged(NEW, DRAFT.replace('승인 전.', line), '명세 6 (#56)'); f.g(f.root, 'fetch', '-q', 'origin')
+    await settle(); await a.writer.spoken(); await settle()
+    expect(f.st.prs).toHaveLength(n); expect(await newFiles(f, a)).toBeNull()
+  }), 60_000)
+  it('대화의 초안에 한 승인: 기록하기 전에 사용자가 칸을 고쳐 저장했으면, 누른 때의 글로 되돌아가도 기록하지 않는다', () => app(async ({ f, a, settle }) => {
+    const line = await told(f, a, settle), old = DRAFT.replace('승인 전.', line)
+    f.mainChanged(NEW, old, '명세 6 (#55)'); f.g(f.root, 'fetch', '-q', 'origin'); f.rows.set(CHAT, { id: CHAT, state: 'idle', items: [], merged: 'x' })
+    await settle()
+    const cur = (await a.docs.now(NEW))!
+    await a.writer.do({ op: 'save', path: NEW, hash: sha256(cur.text), body: splitFront(wider(cur.text)).body }); await settle()
+    const n = f.st.prs.length
+    f.mainChanged(NEW, old, '되돌림 (#57)'); f.g(f.root, 'fetch', '-q', 'origin')
     await settle(); await a.writer.spoken(); await settle()
     expect(f.st.prs).toHaveLength(n); expect(await newFiles(f, a)).toBeNull()
   }), 60_000)
