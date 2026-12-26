@@ -33,6 +33,7 @@ import { FeedbackCard,FeedbackCardSpot, feedbackCardPending } from './AgentFeedb
 import { ProjectCard, ProjectCardSpot, projectCardPending } from './AgentProjectCard'
 import { SendCard, SendCardSpot, sendCardPending } from './AgentSendCard'
 import { TalkHead, TalkNote, TurnsCard, TurnsCardSpot, turnsCardPending } from './AgentTalk'
+import { TopicCard, TopicCardSpot, topicCardPending } from './AgentTopicCard'
 import { Tag } from './parts/Tag'
 import { WorkLink } from './specLink'
 import { QuestionCard } from './AgentQuestionCard'
@@ -156,6 +157,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'confirm': return docked && confirmCardPending(it) ? <ConfirmCardSpot it={it} /> : <ConfirmCard chat={chat} it={it} onError={onError} />
     case 'env': return docked && envCardPending(it) ? <EnvCardSpot it={it} /> : <EnvCard chat={chat} it={it} />
     case 'info': return docked && infoCardPending(it) ? <InfoCardSpot it={it} /> : <InfoCard chat={chat} it={it} onError={onError} />
+    case 'topic': return docked && topicCardPending(it) ? <TopicCardSpot it={it} /> : <TopicCard chat={chat} it={it} onError={onError} />
     case 'todos': return null
     case 'edit': return <EditLine chat={chat} it={it} onChanges={onChanges} />
     case 'blocked': return <li className="ac-note" data-ui="막은 일"><span className="ac-tool mono">{it.tool}</span><span>{t('막음', 'Blocked')} · {it.reason}</span></li>

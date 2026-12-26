@@ -698,6 +698,32 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
       })
     }
+    if (name.startsWith('agent-topic-') && done) {
+      // 주제 제안 카드 (12/25 피드백 18:59): 위와 같이 대화 응답만 바꾼다. 「수정」(edit)은 실제 주제의 값으로 견주므로 지금 값을 그대로 둔다
+      await page.goto('about:blank')
+      const at = new Date().toISOString(), en = options.lang === 'en'
+      const project = (await fetch(`${base}api/researches/${encodeURIComponent(rid)}`).then((r) => r.json())).research.title
+      const topic = (await fetch(`${base}api/researches/${encodeURIComponent(rid)}/topics/overview`).then((r) => r.json())).topics[0]
+      const kept = en
+        ? 'Notes on colouring planar maps with four colours. Two neighbouring regions need different colours, and regions that meet at one point are not neighbours. From $n = 13$ regions on, a reducible configuration turns the map into a smaller one.'
+        : '평면 지도를 네 색으로 칠하는 문제를 모읍니다. 이웃한 두 나라는 다른 색이어야 하고, 한 점에서만 만나는 나라는 이웃으로 보지 않습니다. 나라가 $n = 13$개부터는 줄일 수 있는 배치를 찾아 더 작은 지도로 바꿉니다.'
+      const added = en ? 'Every map with $n \\le 12$ regions was checked by computer, and the list of maps is kept here.' : '나라가 $n \\le 12$개인 지도는 모두 컴퓨터로 확인했고, 확인한 지도의 목록을 함께 둡니다.'
+      const now = name === 'agent-topic-edit' ? { title: topic.title, description: topic.description ?? '' } : { title: topic.title, description: `${kept} ${en ? 'Historical proofs are kept here too.' : '역사적인 풀이도 함께 둡니다.'}` }
+      const long = [...`${kept}\n- ${added}\n${`${added.replace(/\$[^$]*\$/, '12')} `.repeat(40)}`].slice(0, 1000).join('')
+      const card = {
+        kind: 'topic', at, id: 'shot-topic-1', rid, project, topic: topic.id, now,
+        why: en ? 'Notes checked by computer joined this topic, so the name and description should match.' : '컴퓨터로 확인한 노트가 이 주제에 들어와 이름과 설명을 맞춥니다.',
+        next: { title: `${topic.title}${en ? ' and checks' : '와 계산 확인'}`, description: name === 'agent-topic-long' ? long : `${kept} ${added}` },
+      }
+      const cards = name !== 'agent-topic-done' ? [card] : [{ ...card, id: 'shot-topic-a', answer: 'changed', edited: true }, { ...card, id: 'shot-topic-b', answer: 'dropped' }]
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
+      })
+    }
     if (name.startsWith('agent-env-') && done) {
       // 폴더 · 사이트를 청하는 카드 (명세 138): 끝난 대화에 카드가 있는 것처럼 대화 응답만 바꾼다 (done = 답한 뒤의 세 줄)
       await page.goto('about:blank')
@@ -1211,7 +1237,7 @@ try {
       await page.goto('about:blank')
     }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
-    if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-env-')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }

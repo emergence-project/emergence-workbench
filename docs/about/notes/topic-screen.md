@@ -33,6 +33,12 @@ code:
   - apps/server/src/topics.ts
   - apps/server/src/routes/topics.ts
   - apps/web/src/topicNotes.ts
+  - apps/web/src/AgentTopicCard.tsx
+  - apps/web/src/ChangeBox.tsx
+  - apps/web/src/topicCard.ts
+  - apps/server/src/agentTopicCard.ts
+  - packages/core/src/contract/topicCard.ts
+  - packages/core/src/contract/topicCardValues.ts
 ---
 <!-- ko -->
 - 사용자가 주제 이름을 누르면 앱이 주제 화면을 엽니다. 이 주제의 노트가 노트 카드로 있습니다. 노트 하나가 여러 주제에 들면 그 노트는 모든 주제 화면에 카드로 보입니다.
@@ -50,6 +56,13 @@ code:
   - 주제의 노트 성격은 노트들의 성격을 모은 「자동」으로만 보입니다. 노트의 성격은 그 노트의 오른쪽 사이드바에서 고릅니다.
   - Esc는 취소하고 ⌘↵는 저장합니다.
   - 다른 곳에서 `research.yaml`이 바뀌었으면 앱은 저장하지 않고 알립니다.
+- 에이전트는 이미 있는 주제의 이름과 설명을 바꾸자고 제안합니다(12/26, 도구 `topic_propose`). 그 대화에 「주제를 바꿀까요?」 카드가 열립니다.
+  - 카드는 「변경 전 | 변경 후」로 한쪽씩 보이고, 처음에는 변경 후를 보입니다. 빠지는 글은 분홍, 새 글은 초록으로 칠합니다. 절반 넘게 바뀐 설명은 칠하지 않습니다. 긴 설명은 자르지 않고 상자 안에서 내려 봅니다.
+  - 「바꾸기」를 누르면 앱이 제안한 칸만 저장합니다. 「수정」은 제안한 값으로 채운 「주제 수정」 창을 엽니다. 「바꾸지 않기」는 카드를 닫습니다. 누르기 전에는 아무 값도 바뀌지 않습니다.
+  - 카드가 열린 뒤 그 칸이 다른 곳에서 바뀌었으면 저장하지 않고 바뀐 칸을 알립니다.
+  - 같은 주제의 새 제안은 답하지 않은 옛 카드를 대신합니다. 다른 주제의 카드는 그대로 있습니다.
+  - 카드 미리보기 글 · 그림 · 바탕색 · 즐겨찾기와 주제 삭제는 제안할 수 없습니다. 중앙 대화는 이 카드를 열지 못합니다.
+  - 사용자의 답은 대화를 깨우지 않고, 다음에 보내는 말과 함께 에이전트에게 갑니다.
 - 「주제 없는 노트」는 주제를 정하지 않은 노트를 성격과 관계없이 모은 화면이고, 주제 화면과 같습니다. 주제가 하나도 없는 프로젝트에서도, 폰에서도 같은 이름입니다(12/23). 노트의 오른쪽 사이드바에서 주제를 고르면 그 노트는 그 주제로 갑니다.
 ### 목적
 - 한 소주제에 딸린 노트를 한곳에서 보고 묶고 싶습니다.
@@ -67,6 +80,7 @@ code:
 - 노트 지정은 그 노트의 원래 주제와 주 주제를 바꾸지 않습니다.
 - 다른 곳에서 `research.yaml`이 바뀌었으면 덮어쓰지 않고 알립니다.
 - 노트 카드는 지식 · 논문 첫 화면과 같은 문서 카드를 씁니다.
+- 주제 제안 카드는 사용자만 답합니다. 에이전트와 중앙은 답하지 못합니다.
 ### 결정
 - **노트 성격에 「이론」을 더한다.** (2026-10-28)
   - 출처: #285
@@ -74,6 +88,10 @@ code:
   - 출처: #280
 - **노트 카드는 지식 첫 화면과 논문 첫 화면과 같은 문서 카드를 쓴다.** (2026-11-30)
   - 출처: #864
+- **에이전트는 주제의 이름과 설명을 바로 고치지 않고 카드로 제안한다. 카드는 「변경 전 | 변경 후」로 보인다(시안 topic-card-a2).** (2026-12-26)
+  - 까닭: 주제 설명은 사용자가 노트를 묶는 기준이라, 바뀐 글을 사용자가 보고 정한다.
+  - 다시 볼 때: 사용자가 제안을 늘 그대로 받아 카드가 번거로울 때.
+  - 출처: 사용자 피드백 12/25 18:59
 - **문서 카드 미리보기는 원문 글자 대신 문서를 열었을 때의 모습으로 보인다.** (2026-11-30)
   - 출처: #881
 
@@ -93,6 +111,13 @@ code:
   - The note kind of the topic shows only as "Auto", which collects the kinds of its notes. Select the kind of a note in the right sidebar of that note.
   - Esc cancels and ⌘↵ saves.
   - If `research.yaml` changed in another place, the app does not save and tells the user.
+- An agent proposes a new name or description for an existing topic (12/26, tool `topic_propose`). A "Change this topic?" card opens in that conversation.
+  - The card shows one side at a time with "Before | After" and opens on After. Removed text is pink and new text is green. A description that changed by more than half is not painted. A long description is not cut; it scrolls inside the box.
+  - "Change" saves only the proposed fields. "Edit" opens the Edit topic dialog filled with the proposed values. "Do not change" closes the card. Nothing changes before the user clicks.
+  - If one of those fields changed elsewhere after the card opened, the app saves nothing and names the changed fields.
+  - A new proposal for the same topic replaces its unanswered card. Cards of other topics stay.
+  - The card preview text, image, background color, star and deletion cannot be proposed. The Central conversation cannot open this card.
+  - The user's answer does not wake the conversation. The agent gets it with the next message.
 - "Notes without a topic" collects the notes that have no topic, whatever their kind, and it is the same as a topic screen. The name is the same in a project with no topics and on a phone (12/23). When the user selects a topic in the right sidebar of a note, the note moves to that topic.
 ### Purpose
 - The user wants to see and group the notes of one subtopic in one place.
@@ -110,6 +135,7 @@ code:
 - Assigning a note does not change its original topics or its main topic.
 - When `research.yaml` changed in another place, do not overwrite it; tell the user.
 - Note cards use the same document card as the Knowledge and Papers homes.
+- Only the user answers topic change cards. Agents and Central cannot.
 ### Decisions
 - **Add the note kind "Theory".** (2026-10-28)
   - Source: #285
@@ -117,5 +143,9 @@ code:
   - Source: #280
 - **Note cards use the same document card as the Knowledge and Papers homes.** (2026-11-30)
   - Source: #864
+- **An agent does not edit the name or description of a topic directly but proposes it on a card. The card shows "Before | After" (mockup topic-card-a2).** (2026-12-26)
+  - Why: the topic description is how the user groups notes, so the user sees and decides each change.
+  - Revisit when: the user accepts every proposal unchanged and the card is only in the way.
+  - Source: user feedback 12/25 18:59
 - **The preview of a document card shows the document as it looks when open, not its source text.** (2026-11-30)
   - Source: #881

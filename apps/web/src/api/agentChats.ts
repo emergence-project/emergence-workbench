@@ -89,6 +89,8 @@ export const agentChatsApi = {
   /** 프로젝트 정보 제안 카드에 답한다 (12/23). changed = 화면이 저장을 마친 뒤, edited = 수정 창에서 제안과 다르게 저장 */
   envCard: (id: string, card: string, answer: 'chat' | 'always' | 'denied') => req(`${base}/${enc(id)}/env-card`, send('POST', { card, answer })).then(one),
   infoCard: (id: string, card: string, answer: 'changed' | 'drop', edited = false) => req(`${base}/${enc(id)}/info-card`, send('POST', { card, answer, ...(edited && { edited }) })).then(one),
+  /** 주제 제안 카드에 답한다 (12/26). 뜻은 infoCard와 같다 */
+  topicCard: (id: string, card: string, answer: 'changed' | 'drop', edited = false) => req(`${base}/${enc(id)}/topic-card`, send('POST', { card, answer, ...(edited && { edited }) })).then(one),
   /** 도는 동안 보내 기다리는 지시 하나 빼기 */
   unqueue: (id: string, index: number) => req(`${base}/${enc(id)}/unqueue`, send('POST', { index })).then((r) => json<Unqueued>(r)),
   /** 되돌리기: 내 지시(point) 하나와 그 뒤를 지운다. 지운 지시의 글이 돌아온다 */

@@ -427,3 +427,19 @@ export function topicImageFile(wb: Workbench, id: string): string {
   if (!isInside(repo, real) || !fs.statSync(real).isFile()) throw new WorkbenchError(403, tx('저장소 밖의 그림', 'The picture is outside the repository'))
   return real
 }
+
+/** 제안한 이름과 설명(topic_propose)을 저장할 꼴로 다듬는다. patchTopic이 받지 않을 값은 400 */
+export function tidyTopicText(p: { title?: string; description?: string }): { title?: string; description?: string } {
+  const out: { title?: string; description?: string } = {}
+  if (p.title !== undefined) {
+    out.title = p.title.replace(/\s+/g, ' ').trim()
+    if (!out.title) throw new WorkbenchError(400, tx('주제 이름이 비어 있음', 'title is empty'))
+    if (charCount(out.title) > TITLE_MAX) throw new WorkbenchError(400, tx(`주제 이름은 ${TITLE_MAX}자까지`, `title is ${charCount(out.title)} characters; the limit is ${TITLE_MAX}`))
+  }
+  if (p.description !== undefined) {
+    out.description = cleanDescription(p.description)
+    const n = charCount(out.description)
+    if (n > TOPIC_DESCRIPTION_MAX) throw new WorkbenchError(400, tx(`설명은 ${TOPIC_DESCRIPTION_MAX}자까지 (지금 ${n}자)`, `description is ${n} characters; the limit is ${TOPIC_DESCRIPTION_MAX}`))
+  }
+  return out
+}

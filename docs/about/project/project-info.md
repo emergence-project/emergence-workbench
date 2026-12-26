@@ -27,6 +27,7 @@ code:
   - apps/web/src/CardEditDialog.tsx
   - apps/web/src/api/research.ts
   - apps/web/src/AgentInfoCard.tsx
+  - apps/web/src/ChangeBox.tsx
   - apps/web/src/infoCard.ts
   - apps/server/src/agentInfoCard.ts
   - packages/core/src/contract/projectInfoCard.ts
@@ -43,7 +44,7 @@ code:
   - 색은 레일 버튼과 홈 카드에 쓰입니다. 「자동」이면 다른 프로젝트와 겹치지 않는 색을 고릅니다.
   - 「레일에 보이기」를 켜면 멈춤 · 완료인 프로젝트도 레일에 보입니다. 진행 중인 프로젝트는 늘 보이고, 꺼도 열어 둔 동안은 보입니다.
   - 업무 프로젝트의 노트만 노트 성격 「설계」를 고릅니다.
-- 에이전트는 프로젝트 정보 수정을 제안합니다(12/23, 도구 `project_info_propose`). 그 대화에 「프로젝트 정보를 바꿀까요?」 카드가 열리고, 카드는 바꿀 칸만 지금 값과 새 값으로 보입니다.
+- 에이전트는 프로젝트 정보 수정을 제안합니다(12/23, 도구 `project_info_propose`). 그 대화에 「프로젝트 정보를 바꿀까요?」 카드가 열리고, 카드는 이름과 바꿀 칸을 「변경 전 | 변경 후」로 보이고, 빠지는 글은 분홍, 새 글은 초록으로 칠합니다(12/26). 처음에는 변경 후를 보입니다.
   - 「바꾸기」를 누르면 앱이 그 칸만 저장합니다. 「수정」은 제안한 값으로 채운 프로젝트 수정 창을 엽니다. 「바꾸지 않기」는 카드를 닫습니다. 누르기 전에는 아무 값도 바뀌지 않습니다.
   - 카드가 열린 뒤 그 칸이 다른 곳에서 바뀌었으면 저장하지 않고 바뀐 칸을 알립니다.
   - 시작일과 「레일에 보이기」는 제안할 수 없습니다. 중앙 대화는 이 카드를 열지 못합니다.
@@ -93,7 +94,7 @@ code:
   - The color is used for the rail button and the Home card. "Auto" picks a color no other project uses.
   - With "Show in the rail" on, a paused or finished project also shows on the rail. A project in progress always shows, and with it off a project still shows while it is open.
   - Only notes in Work projects can choose the note kind "Design".
-- An agent proposes changes to the project info (12/23, tool `project_info_propose`). A "Change the project info?" card opens in that conversation and shows only the fields to change, with the current and the new value.
+- An agent proposes changes to the project info (12/23, tool `project_info_propose`). A "Change the project info?" card opens in that conversation. It shows the name and the fields to change with "Before | After", with removed text in pink and new text in green (12/26). It opens on After.
   - "Change" saves only those fields. "Edit" opens the Edit project dialog filled with the proposed values. "Do not change" closes the card. Nothing changes before the user clicks.
   - If one of those fields changed elsewhere after the card opened, the app saves nothing and names the changed fields.
   - The start date and "Show in the rail" cannot be proposed. The Central conversation cannot open this card.
