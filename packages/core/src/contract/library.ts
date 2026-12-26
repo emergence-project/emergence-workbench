@@ -56,8 +56,8 @@ export const LibraryInfo = z.object({
   usedBy: z.record(z.string(), z.array(LibraryUse)),
   study: z.string().nullable(),
 }).strict()
-/** GET /library/repo: 라이브러리 폴더의 Git 상태 (폴더가 없으면 null). gitMissing: 이 컴퓨터에서 git을 쓸 수 없어 git을 부르지 않았다 (12/1). diverged: 이 컴퓨터와 GitHub 양쪽에 새 커밋이 있어 저절로 받기가 멈췄거나, 「합치기」가 합친 것을 아직 GitHub에 올리지 못했다 (12/26. 동기화 폴더가 맞추는 라이브러리는 아님). POST /library/repo/merge의 답도 같다 */
-export const LibraryRepo = z.object({ repo: RepoInfo.nullable(), gitMissing: z.boolean().optional(), diverged: z.boolean().optional() }).strict()
+/** GET /library/repo: 라이브러리 폴더의 Git 상태 (폴더가 없으면 null). gitMissing: 이 컴퓨터에서 git을 쓸 수 없어 git을 부르지 않았다 (12/1). diverged: 이 컴퓨터와 GitHub 양쪽에 새 커밋이 있어 저절로 받기가 멈췄다. notPushed: 받을 것은 없지만 「합치기」가 합친 것을 아직 GitHub에 올리지 못했다. 둘은 함께 오지 않고, 동기화 폴더가 맞추는 라이브러리에는 없다 (12/26). POST /library/repo/merge의 답도 같다 */
+export const LibraryRepo = z.object({ repo: RepoInfo.nullable(), gitMissing: z.boolean().optional(), diverged: z.boolean().optional(), notPushed: z.boolean().optional() }).strict()
 /**
  * GET /library/repo/start: 「git 저장소로 시작」의 미리보기 (12/1). hash: 계획의 지문(담을 파일 이름 · 빼는 것 · 더할 줄. 파일 내용은 들지 않는다. 「시작」이 그대로 보낸다), files: 첫 커밋에 드는 파일 수,
  * 빼는 것은 pdfDirs(라이브러리 안 PDF 폴더)와 그 안 파일 수 pdfs · big(1MB 넘는 파일) · repos(안의 다른 git 저장소) · secrets(비밀값으로 보이는 이름) · junk(.DS_Store · ._* 수),

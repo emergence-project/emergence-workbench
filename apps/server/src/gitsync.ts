@@ -286,8 +286,18 @@ async function mergeDivergedUnlocked(root: string): Promise<RepoSync> {
   const base = (await git(root, 'merge-base', 'HEAD', '@{upstream}')).trim()
   const changed = async (from: string, to: string) => new Set(listFiles(await git(root, 'diff', '--name-only', '--no-renames', '-z', from, to)))
   // 그쪽 커밋이 한 번이라도 건드린 파일. 처음과 끝만 견주면, 같은 내용의 커밋이 양쪽에 생긴 뒤 한쪽이 지우거나 되돌린 것이 「안 바꿈」으로 보여 합치기가 되살린다 (12/26 독립 검토)
-  const touchedBy = async (to: string) => new Set([...await changed(base, to), ...listFiles(await git(root, 'log', '-c', '--format=', '--name-only', '--no-renames', '-z', `${base}..${to}`))])
+  const touchedIn = async (...commits: string[]) => listFiles(await git(root, 'log', '-c', '--format=', '--name-only', '--no-renames', '-z', ...commits))
+  const touchedBy = async (to: string) => new Set([...await changed(base, to), ...await touchedIn(`${base}..${to}`)])
   const [mine, theirs, differ] = await Promise.all([touchedBy('HEAD'), touchedBy('@{upstream}'), changed('HEAD', '@{upstream}')])
+  // 합친 뒤 올리지 못했으면 이 컴퓨터에는 base와 합치기 전의 커밋(before)도 남아 있다. 그때 GitHub도 건드렸고 지금 base와 같은 파일은
+  // 두 쪽이 이미 같다고 본 것이라 이 컴퓨터가 고친 것으로 세지 않는다. 합친 뒤에 건드린 파일과 이 컴퓨터만 건드린 파일은 그대로 센다
+  const commits = async (...range: string[]) => (await git(root, 'rev-list', ...range)).split('\n').filter(Boolean)
+  const after = await commits('--ancestry-path', `${base}..HEAD`)
+  const before = (await commits(`${base}..HEAD`)).filter((c) => !after.includes(c))
+  if (before.length) {
+    const still = new Set([...await changed(base, 'HEAD'), ...(after.length ? await touchedIn('--no-walk', ...after) : [])])
+    for (const p of await touchedIn(base, '--not', ...before)) if (!still.has(p)) mine.delete(p)
+  }
   const shared = [...mine].filter((p) => theirs.has(p))
   const both = shared.filter((p) => differ.has(p)).sort()
   // 올리지 않은 합치기 커밋이 있으면(합친 뒤 올리지 못했을 때) rebase는 그것을 풀어 옛 커밋을 다시 얹으므로, 이미 푼 겹침에 또 부딪힌다

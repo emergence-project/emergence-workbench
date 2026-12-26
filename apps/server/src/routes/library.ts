@@ -37,9 +37,10 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
   })
   const libraryRepo = async (lib: string): Promise<C.LibraryRepo> => {
     const repo = await repoInfo(lib)
-    // 합친 뒤 올리지 못했으면 받을 것이 없어도 남긴다: 「합치기」를 다시 누르면 올린다
-    const diverged = registry.librarySync !== 'folder' && repo.state === 'ok' && !!repo.ahead && (!!repo.behind || await mergeNotPushed(lib))
-    return { repo, ...(diverged && { diverged }) }
+    if (registry.librarySync === 'folder' || repo.state !== 'ok' || !repo.ahead) return { repo }
+    if (repo.behind) return { repo, diverged: true }
+    // 합친 뒤 올리지 못했으면 받을 것이 없어도 알린다: 같은 요청(merge)을 다시 보내면 올린다
+    return { repo, ...(await mergeNotPushed(lib) && { notPushed: true }) }
   }
   /** Git 줄의 「합치기」 (12/26): 라이브러리가 GitHub와 갈라져 저절로 받기가 멈췄을 때. 조건은 프로젝트의 「합치기」와 같다 (gitsync.ts mergeDiverged) */
   app.post('/api/library/repo/merge', replies(C.LibraryRepo), async (): Promise<C.LibraryRepo> => {

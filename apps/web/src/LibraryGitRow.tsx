@@ -10,6 +10,9 @@ import type { LibraryRepo } from '@rw/core/contract/library'
 /** 알림 종이 라이브러리가 갈라졌는지 묻는 요청 (noticeCounts.ts). 합치면 다시 읽는다 */
 export const LIBRARY_REPO_KEY = ['notice-counts', 'library-repo'] as const
 
+/** 저절로 받기가 멈춘 까닭: 양쪽에 새 커밋이 있음 · 합쳤지만 GitHub에 올리지 못함 */
+export type LibraryStopped = 'diverged' | 'notPushed' | null
+
 /** 펼친 계획에서 종류마다 경로를 하나씩 보이는 수 (나머지는 「외 n개」) */
 const SHOW_PATHS = 5
 
@@ -18,10 +21,10 @@ const SHOW_PATHS = 5
  * 누르면 먼저 무엇이 커밋되고 무엇이 빠지는지(PDF 폴더 · 1MB 넘는 파일 · 안의 다른 저장소 · 비밀값으로 보이는 파일 · 맥이 남긴 파일)를 줄 아래에 종류마다 한 줄씩 보이고,
  * 「시작」을 눌러야 만든다. 「시작」은 본 미리보기의 지문(hash: 담을 파일 이름과 빼는 것, 파일 내용은 아님)을 보내고, 그사이 그것이 바뀌었으면 서버가 만들지 않아 미리보기를 다시 받아 보인다.
  * 되돌릴 수 없는 지우기가 아니라 확인 창을 쓰지 않는다 (.agents/design/design-system.md 4절 「확인」). 시작은 원격 · 올리기를 하지 않는다.
- * 라이브러리가 GitHub와 갈라졌으면(diverged) 저절로 받기가 멈춘 것을 알리고 「합치기」를 둔다 (12/26).
- * 합친 뒤 올리지 못했을 때도 서버가 diverged로 알려 그대로 남는다. 실패하면 줄의 수를 다시 읽는다(onMergeFailed)
+ * 저절로 받기가 멈췄으면(stopped) 까닭을 알리고 단추를 둔다 (12/26): GitHub와 갈라졌으면 「합치기」, 합쳤지만 올리지 못했으면 「올리기」.
+ * 두 단추는 같은 요청을 보낸다: 받을 것이 없으면 서버가 올리기만 한다. 실패하면 줄의 수를 다시 읽는다(onMergeFailed)
  */
-export function LibraryGitRow({ loaded, repo, gitMissing, diverged, onStarted, onMerged, onMergeFailed }: { loaded: boolean; repo: RepoInfo | null; gitMissing: boolean; diverged: boolean; onStarted(message: string): void; onMerged(repo: LibraryRepo): void; onMergeFailed(): void }) {
+export function LibraryGitRow({ loaded, repo, gitMissing, stopped, onStarted, onMerged, onMergeFailed }: { loaded: boolean; repo: RepoInfo | null; gitMissing: boolean; stopped: LibraryStopped; onStarted(message: string): void; onMerged(repo: LibraryRepo): void; onMergeFailed(): void }) {
   const [merging, setMerging] = useState(false)
   const [mergeError, setMergeError] = useState<string | null>(null)
   const merge = () => {
@@ -75,15 +78,18 @@ export function LibraryGitRow({ loaded, repo, gitMissing, diverged, onStarted, o
       </div>
     </div>
   )
-  const split = diverged && (
+  const push = stopped === 'notPushed'
+  const split = stopped && (
     <div className="library-git-plan" data-ui="라이브러리 갈라짐">
-      <Banner>{t('이 컴퓨터와 GitHub에 서로 다른 커밋이 있어 자동 받기가 멈췄습니다. 「합치기」를 누르면 다시 받습니다.', 'This computer and GitHub have different commits, so automatic pulls stopped. Press "Merge" to resume them.')}</Banner>
+      <Banner>{push ? t('합친 커밋을 아직 GitHub에 올리지 못해 자동 받기가 멈췄습니다. 「올리기」를 누르면 올리고 다시 받습니다.', 'The merged commits are not on GitHub yet, so automatic pulls stopped. Press "Push" to push them and resume.')
+        : t('이 컴퓨터와 GitHub에 서로 다른 커밋이 있어 자동 받기가 멈췄습니다. 「합치기」를 누르면 다시 받습니다.', 'This computer and GitHub have different commits, so automatic pulls stopped. Press "Merge" to resume them.')}</Banner>
       {mergeError && <Banner danger>{mergeError}</Banner>}
     </div>
   )
   return (
     <SetRow ui="라이브러리 Git 상태" name="Git" desc={!loaded ? t('Git 상태를 확인하는 중…', 'Checking Git status…') : <GitState repo={repo} />} note={panel || split || undefined}>
-      {diverged && <Button className="nowrap" data-ui="합치기" title={MERGE_TIP()} disabled={merging} onClick={merge}>{merging ? t('합치는 중…', 'Merging…') : t('합치기', 'Merge')}</Button>}
+      {stopped === 'diverged' && <Button className="nowrap" data-ui="합치기" title={MERGE_TIP()} disabled={merging} onClick={merge}>{merging ? t('합치는 중…', 'Merging…') : t('합치기', 'Merge')}</Button>}
+      {push && <Button className="nowrap" data-ui="올리기" title={t('올리기: 합친 커밋을 GitHub에 올립니다. 그사이 GitHub에 새 커밋이 생겼으면 합쳐서 올립니다', 'Push: push the merged commits to GitHub. If GitHub has new commits by then, they are merged first')} disabled={merging} onClick={merge}>{merging ? t('올리는 중…', 'Pushing…') : t('올리기', 'Push')}</Button>}
       {loaded && gitMissing && <span className="muted nowrap">{t('이 컴퓨터에 git이 없음', 'No Git on this computer')}</span>}
       {loaded && canStart && !open && <Button className="nowrap" data-ui="git 저장소로 시작" onClick={() => check()}>{t('git 저장소로 시작', 'Start Git repository')}</Button>}
     </SetRow>

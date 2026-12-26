@@ -23,7 +23,7 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
 - 라이브러리 폴더가 git 저장소가 아니면 Git 줄에 「에이전트가 있던 문단을 고치면 제안으로 옵니다」를 함께 적습니다(12/1).
 - 이 컴퓨터와 GitHub 양쪽에 새 커밋이 있으면 라이브러리의 자동 받기가 멈춥니다. 그때 Git 줄에 멈췄다는 안내와 **합치기**가 보이고, 알림 종에도 한 줄이 뜹니다(12/26).
   - 합치기는 양쪽 커밋을 합쳐 GitHub에 올립니다. 같은 파일을 다르게 고쳤으면 아무것도 바꾸지 않고 그 파일을 알립니다. 조건은 프로젝트의 「합치기」와 같습니다([저장소와 동기화](#/about/project/sync)).
-  - 합친 뒤 GitHub에 올리지 못했으면 안내 · 합치기 · 알림 종의 줄이 그대로 남습니다. 합치기를 다시 누르면 올립니다. 합치기와 상관없이 올리지 않은 커밋만 있을 때는 알리지 않습니다.
+  - 합친 뒤 GitHub에 올리지 못했으면 안내와 알림 종의 줄이 그 까닭으로 바뀌고, 단추는 **올리기**가 됩니다. 올리기를 누르면 합친 커밋을 올립니다. 합치기와 상관없이 올리지 않은 커밋만 있을 때는 알리지 않습니다.
   - 동기화 폴더가 맞추는 라이브러리에는 보이지 않습니다.
 - git 저장소가 아닐 때 **git 저장소로 시작**을 누르면 무엇을 커밋하는지가 펼쳐집니다.
   - 커밋할 파일 수.
@@ -47,7 +47,7 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
 - 사용자는 미리보기를 보고 라이브러리를 로컬 git 저장소로 시작한다.
 - 사용자는 PDF 폴더를 더하고 지운다.
 ### 범위 밖
-- 원격 저장소를 만들지 않습니다. 올리는 것은 갈라졌을 때 사용자가 누르는 「합치기」뿐입니다.
+- 원격 저장소를 만들지 않습니다. 올리는 것은 사용자가 누르는 「합치기」(갈라졌을 때)와 「올리기」(합친 것을 올리지 못했을 때)뿐입니다.
 - 사진 · 스캔 폴더 연결은 아직 없습니다.
 ### 중단 조건
 - 사용자가 라이브러리를 git 밖에서만 다루는 편이 낫다고 판단할 때.
@@ -71,7 +71,7 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
 - When the library folder is not a git repository, the Git row also says "Agent edits to existing paragraphs come as suggestions" (12/1).
 - When this computer and GitHub both have new commits, automatic pulls of the library stop. The Git row then shows a notice and **Merge**, and the bell shows one line (12/26).
   - Merge combines the commits of both sides and pushes to GitHub. If the two sides changed the same file differently, nothing changes and those files are listed. The conditions are the same as "Merge" for a project ([Repositories and sync](#/about/project/sync)).
-  - If the merged commits could not be pushed to GitHub, the notice, Merge and the bell line stay. Pressing Merge again pushes them. Unpushed commits that did not come from a merge show no notice.
+  - If the merged commits could not be pushed to GitHub, the notice and the bell line give that reason instead, and the button becomes **Push**. Push pushes the merged commits. Unpushed commits that did not come from a merge show no notice.
   - It does not show for a library that a sync folder keeps in step.
 - When the folder is not a Git repository, **Start Git repository** shows what will be committed.
   - The file count.
@@ -95,7 +95,7 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
 - The user sees the preview and starts the library as a local git repository.
 - The user adds and removes PDF folders.
 ### Out of scope
-- No remote repository is made. The only push is "Merge", which the user presses when the two sides have diverged.
+- No remote repository is made. The only pushes are "Merge" (when the two sides have diverged) and "Push" (when merged commits could not be pushed), and only when the user presses them.
 - Linking photo and scan folders does not exist yet.
 ### Stop when
 - The user decides it is better to keep the library outside git only.

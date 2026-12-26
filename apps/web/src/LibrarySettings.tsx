@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { LibraryRepo } from '@rw/core/contract/library'
 import { api, conceptsApi, figuresApi, type FigureBrief, type LibraryInfo, type RepoInfo } from './api'
-import { LIBRARY_REPO_KEY, LibraryGitRow } from './LibraryGitRow'
+import { LIBRARY_REPO_KEY, LibraryGitRow, type LibraryStopped } from './LibraryGitRow'
 import { PdfFolderSettings } from './PdfFolderSettings'
 import { plural, t } from './i18n'
 import { LibraryLink } from './LibraryLink'
@@ -29,9 +29,9 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
   const [loaded, setLoaded] = useState(false)
   const [foldersLoaded, setFoldersLoaded] = useState(false)
   const onFoldersReady = useCallback(() => setFoldersLoaded(true), [])
-  const [diverged, setDiverged] = useState(false)
-  const showRepo = useCallback((r: LibraryRepo) => { setRepo(r.repo); setGitMissing(!!r.gitMissing); setDiverged(!!r.diverged) }, [])
-  const reloadRepo = useCallback(() => conceptsApi.libraryRepoState().then(showRepo, () => { setRepo(null); setDiverged(false) }), [showRepo])
+  const [stopped, setStopped] = useState<LibraryStopped>(null)
+  const showRepo = useCallback((r: LibraryRepo) => { setRepo(r.repo); setGitMissing(!!r.gitMissing); setStopped(r.diverged ? 'diverged' : r.notPushed ? 'notPushed' : null) }, [])
+  const reloadRepo = useCallback(() => conceptsApi.libraryRepoState().then(showRepo, () => { setRepo(null); setStopped(null) }), [showRepo])
   const queries = useQueryClient()
   useEffect(() => {
     let active = true
@@ -65,9 +65,9 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
               : !loaded ? t('라이브러리를 읽는 중…', 'Reading the library…') : info ? t('라이브러리 폴더가 연결되지 않았습니다.', 'No library folder is linked.') : t('라이브러리 경로를 확인할 수 없습니다.', 'Could not find the library path.')}>
             <span className="nowrap tip-end" data-tip={t('앱 설정 파일 config.yaml의 library:', 'library: in the app settings file config.yaml')}><LibraryLink /></span>
           </SetRow>
-          {info?.path && <LibraryGitRow loaded={loaded} repo={repo} gitMissing={gitMissing} diverged={diverged} onStarted={(message) => { onSaved(message); void reloadRepo() }}
-            onMerged={(r) => { showRepo(r); onSaved(t('라이브러리를 GitHub와 합쳤습니다', 'Merged the library with GitHub')); void queries.invalidateQueries({ queryKey: LIBRARY_REPO_KEY }) }}
-            onMergeFailed={() => void reloadRepo()} />}
+          {info?.path && <LibraryGitRow loaded={loaded} repo={repo} gitMissing={gitMissing} stopped={stopped} onStarted={(message) => { onSaved(message); void reloadRepo() }}
+            onMerged={(r) => { showRepo(r); onSaved(stopped === 'notPushed' ? t('라이브러리를 GitHub에 올렸습니다', 'Pushed the library to GitHub') : t('라이브러리를 GitHub와 합쳤습니다', 'Merged the library with GitHub')); void queries.invalidateQueries({ queryKey: LIBRARY_REPO_KEY }) }}
+            onMergeFailed={() => void conceptsApi.libraryRepoState().then(showRepo, () => { /* 다시 읽지 못하면 앞의 안내와 단추를 그대로 둔다 */ })} />}
         </div>
       </section>
 
