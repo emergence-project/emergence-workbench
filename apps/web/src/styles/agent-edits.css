@@ -85,11 +85,6 @@ img.ae-del, canvas.ae-del { background: none; outline: 3px solid var(--paint-pin
 .ae-ctx > div { grid-column: 2 / 4; padding: var(--sp-1) var(--sp-3); border-left: 1px solid var(--line); }
 .ae-ctx .ae-text, .ae-ctx .ae-md .ob-md { font-size: var(--fs-xs); }
 
-@media (max-width: 760px) {
-  .ae-head, .ae-hunk, .ae-ctx { grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) 72px; }
-  .ae-acts { flex-direction: column; align-items: flex-end; }
-}
-
 /* 바뀐 곳에서 묻기 (10/14 시안): 검토 칸은 묻기 · ⋯ · 승인, 고치기 · 되돌리기는 ⋯ 메뉴. 이유 한 줄은 후 칸 아래에 옅게.
    누르면 줄 아래에 대화(피드백과 같은 부품 Conversation.tsx)가 표 폭 그대로 열린다 */
 .ae-reason { grid-column: 2 / -1; margin: 0; padding: var(--sp-1) var(--sp-3); border-top: 1px dashed var(--line); border-left: 1px solid var(--line); color: var(--text-3); font-size: var(--fs-xs); line-height: 1.45; }
@@ -98,6 +93,21 @@ img.ae-del, canvas.ae-del { background: none; outline: 3px solid var(--paint-pin
 /* 에이전트 차례는 회색 알약, 사용자 차례는 .rail-count 주황 알약 */
 .ae-talk-n:not(.rail-count) { min-width: 14px; height: 14px; padding: 0 3px; border-radius: var(--r-pill); background: var(--bg-sunken); color: var(--text-2); font-size: var(--fs-2xs); line-height: 14px; text-align: center; }
 .ae-talk { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3) var(--sp-3) calc(34px + var(--sp-3)); border-bottom: 1px solid var(--line); background: var(--bg); cursor: default; } /* 흰 바탕: 내 말풍선 .ac-me(--bg-sunken)가 보이게 (11/30, 전 --bg-side) */
+
+/* 폰 폭: 전을 위, 후를 아래로 쌓아 글과 고치는 칸이 폭을 다 쓴다. 머리 줄 대신 칸마다 「전」 · 「후」 이름, 펼치기와 검토 단추는 맨 아래 한 줄 */
+@media (max-width: 767px) {
+  .ae-head { display: none; }
+  .ae-head + .ae-sec-head { border-top: 1px solid var(--line-strong); }
+  .ae-hunk { grid-template-columns: auto minmax(0, 1fr); border-bottom-color: var(--line-strong); }
+  .ae-ctx { grid-template-columns: minmax(0, 1fr); }
+  .ae-hunk > .ae-cell[data-label], .ae-hunk > .ae-reason, .ae-ctx > div { grid-column: 1 / -1; border-left: 0; }
+  .ae-cell[data-label]::before { content: attr(data-label); display: block; color: var(--text-3); font-size: var(--fs-xs); }
+  .ae-cell[data-label] + .ae-cell[data-label] { border-top: 1px solid var(--line); }
+  .ae-hunk > .ae-reason { order: 1; }
+  .ae-hunk > .ae-tg, .ae-hunk > .ae-acts { order: 2; align-items: center; border-left: 0; }
+  .ae-hunk > .ae-tg { display: flex; padding: 0 0 0 var(--sp-2); }
+  .ae-talk { padding-left: var(--sp-3); }
+}
 /* 위 표: 검토할 노트 (10/19 결정 "수정 검토 두 표") */
 .ae-notes-wrap { container-type: inline-size; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .ae-notes-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
