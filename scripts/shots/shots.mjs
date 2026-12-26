@@ -342,6 +342,14 @@ try {
       // 앞 화면(home-calendar)이 받아 둔 목록이 남지 않게 새로 연다
       await page.goto('about:blank')
     }
+    if (name === 'memos-page') {
+      const text = options.lang === 'en'
+        ? 'Topics for the group meeting #seminar #talk\n\n- Decide the order of talks for next week\n- Book the room: Tuesday afternoon is taken, so ask about Thursday morning\n- Show the new coloring proof from the winter school in ten minutes\n\nReuse the last slides. Two figures need to be redrawn.'
+        : '그룹 미팅에서 이야기할 것 #세미나 #발표\n\n- 다음 주 발표 순서를 정한다\n- 세미나실 예약: 화요일 오후는 이미 찼다. 목요일 오전을 물어본다\n- 겨울 학교에서 들은 색칠 문제의 새 증명을 10분 안에 소개한다\n\n발표 자료는 지난번 것을 고쳐 쓴다. 그림 두 장은 새로 그려야 한다.'
+      const res = await fetch(`${base}api/memos`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) })
+      if (!res.ok) problems.push(`${name}: 예제 메모를 넣지 못함 (${res.status})`)
+      await page.goto('about:blank')
+    }
     if (hash.includes('{chat}') && !chat) {
       // 허락을 기다리는 대화 하나 (예제 실행기가 "계산"을 보면 명령을 묻는다)
       const res = await fetch(`${base}api/agent-chats`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-lang': options.lang }, body: JSON.stringify({ rid, text: options.lang === 'en' ? 'Rerun the check computation in the Kempe note' : '켐페 노트의 확인 계산을 다시 돌려 줘', scope: { kind: 'project' }, mode: 'plan' }) })

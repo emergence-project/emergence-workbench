@@ -4,7 +4,7 @@ import path from 'node:path'
 import { chromium, request } from 'playwright-core'
 import { chromiumLaunch } from './boxed.mjs'
 
-// 중앙 「이 대화」의 참가와 권한 (피드백 12/26): 권한 · 모델 알약의 높이와 자리가 줄마다 같은지, 고르면 서버의 방에 남는지,
+// 중앙 「이 대화」의 참가와 권한 (피드백 12/26): 권한 · 모델 알약의 높이와 자리가 줄마다 같은지(높이는 작은 고르기 상자), 잘린 모델 이름이 툴팁에 다 보이는지, 「새로 들어올 때 권한」도 같은 알약인지, 고르면 서버의 방에 남는지,
 // 방장의 모델이 입력란의 모델과 같은 값인지, 방장의 권한은 눌리지 않는지, 권한을 바꿔도 지난 답의 권한 표시가 그대로인지. 예제 서버의 방을 바꾼다.
 // pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/room-members.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/room-members.mjs <loopback-sandbox-url> [output-directory]')
@@ -43,6 +43,25 @@ if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === name) {
     for (const pill of [perm, model]) assert.deepEqual(await size(pill('Claude')), await size(pill('Codex')), 'The pills of two members do not line up')
     assert.equal((await size(perm('Codex'))).height, (await size(model('Codex'))).height, 'The two pills differ in height')
     assert(await perm('Claude').isDisabled(), 'The permission of the host can be changed')
+    // 높이는 작은 고르기 상자의 값(--input-h-sm)이다
+    const small = await page.evaluate(() => { const el = document.body.appendChild(document.createElement('div')); el.style.height = 'var(--input-h-sm)'; const h = el.getBoundingClientRect().height; el.remove(); return h })
+    assert(small > 0 && Math.abs((await size(model('Codex'))).height - small) < 0.5, 'The pills are not as high as a small select')
+
+    // 잘린 모델 이름은 가리키면 전체가 보인다
+    await eventually(() => model('Codex').locator('.ac-pop-text').evaluate((el) => el.scrollWidth > el.clientWidth), 'The long model name is not cut, so this case checks nothing')
+    await model('Codex').hover()
+    const tip = page.locator('.tip-layer')
+    await tip.waitFor()
+    const full = await model('Codex').locator('.ac-pop-text').textContent()
+    assert(full && (await tip.innerText()).includes(full), 'The tooltip does not show the whole model name')
+
+    // 「새로 들어올 때 권한」도 같은 알약이고, 고르면 방 규칙이 바뀐다
+    const fresh = page.locator('[data-ui="방 기본 권한"]')
+    const look = (pill) => pill.evaluate((el) => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return { width: r.width, height: r.height, radius: s.borderRadius, border: s.borderWidth, font: s.fontSize } })
+    assert.deepEqual(await look(fresh), await look(perm('Codex')), 'The pill for newcomers differs from the permission pill')
+    await fresh.click()
+    await page.locator('[data-ui="방 기본 권한 항목"]').getByRole('menuitemradio', { name: '요약' }).click()
+    await eventually(async () => (await (await api.get('/api/agent-room')).json()).rules.defaultPerm === 'read' && (await fresh.innerText()).includes('요약'), 'The permission for newcomers did not change')
 
     // 답 머리줄의 권한은 부를 때의 것이다 (피드백 12/26 13:37): 권한을 바꾸거나 내보내도 지난 답은 그대로
     const heads = page.locator('[data-ui="방 사람 답"] .room-perm')

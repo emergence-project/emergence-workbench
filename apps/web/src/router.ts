@@ -34,7 +34,8 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/agent/repo/<연구>    그 프로젝트의 저장소 (GitHub와 같은지 · 동기화하기, 12/23). 옛 #/repos는 설정 › 저장소(#/settings/repos)로
  *   #/start               시작하기 (12/2 공개 배포 준비: 처음 켰을 때의 세 단계, 설정 › 앱 기본정보 「다시 보기」)
  *   #/turns               내 차례 (폰의 첫 화면, 10/31: 모든 프로젝트의 피드백 답 · 에이전트 질문 · 맡긴 일 결과 · 흐름 결정 · 수정 검토)
- *   #/review[?key=]       개념노트의 에이전트 고침 검토 (key = concept:<id>, 그 노트를 연 채). scope=<연구>는 그 프로젝트의 고침 검토 탭으로 간다
+ *   #/memos[/<메모>]        메모 페이지 (12/26: 홈의 달력 메모를 크게 읽고 고친다. new = 새 메모)
+ *   #/review[?key=]      개념노트의 에이전트 고침 검토 (key = concept:<id>, 그 노트를 연 채). scope=<연구>는 그 프로젝트의 고침 검토 탭으로 간다
  *   #/papers              논문 라이브러리 첫 화면 (최근 더한 논문 · 점검 · 통계)
  *   #/papers/list         논문 목록 (표 · 카드)
  *   #/papers/<거르기>       논문 목록을 거른 채 (comments · waiting · none · project:<연구> …)
@@ -66,6 +67,7 @@ export type Route =
   /** 에이전트 대화 (10/21). id가 없으면 새 대화. project는 id 'repo'(저장소 쪽, 12/23)가 보일 프로젝트 */
   | { page: 'agent'; id?: string; project?: string }
   | { page: 'turns' }
+  | { page: 'memos'; /** 메모 id, 새 메모는 'new' */ id?: string }
   /** 시작하기 (12/2): ① Claude 로그인 ② 폴더 고르기 ③ 질문 남기기 */
   | { page: 'start' }
   /** 옛 레일의 저장소: 설정 › 저장소로 연다 (12/23). 현황과 저장소 쪽의 「저장소에서 동기화 ›」가 아직 쓴다 */
@@ -208,6 +210,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'feedback' && parts[1] === 'proposals') return { page: 'feedback', proposals: true, ...(parts[2] && { report: parts[2] }) }
   if (parts[0] === 'feedback') return parts[1] ? { page: 'feedback', key: parts.slice(1).join('/') } : { page: 'feedback' }
   if (parts[0] === 'turns') return { page: 'turns' }
+  if (parts[0] === 'memos') return parts[1] ? { page: 'memos', id: parts[1] } : { page: 'memos' }
   if (parts[0] === 'start') return { page: 'start' }
   if (parts[0] === 'register') {
     const q = new URLSearchParams(query), cut = (k: string, n: number) => q.get(k)?.trim().slice(0, n) || undefined
@@ -280,6 +283,7 @@ export function href(r: Route): string {
     case 'feedback': return r.proposals ? `#/feedback/proposals${r.report ? '/' + e(r.report) : ''}` : `#/feedback${r.key ? '/' + e(r.key) : ''}`
     case 'account': return `#/account${r.part ? `/${r.part}` : ''}`
     case 'turns': return '#/turns'
+    case 'memos': return `#/memos${r.id ? `/${e(r.id)}` : ''}`
     case 'start': return '#/start'
     case 'repos': return '#/settings/repos'
     case 'projects': return `#/projects${r.project ? `/${e(r.project)}${r.tid ? `/t/${e(r.tid)}` : r.view ? `/${r.view}` : ''}` : ''}`
