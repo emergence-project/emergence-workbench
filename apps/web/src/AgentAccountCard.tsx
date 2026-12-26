@@ -8,7 +8,7 @@ import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { AccountCard as AccountCardItem } from '@rw/core/contract/accountCard'
 import { agentChatsApi, type Chat, type ChatItem, type ClaudeAccountRow } from './api'
-import { ASK_FOCUS, askScope, AskFrame, Choices } from './AgentAskFrame'
+import { askScope, AskFrame, Choices, SpotLine } from './AgentAskFrame'
 import { AgentLogo } from './agentLogos'
 import { AskBox, AskHead, AskWhy } from './AgentAskParts'
 import { errorOf } from './AgentChatParts'
@@ -41,18 +41,7 @@ const choiceOf = (a: ClaudeAccountRow) => ({ id: a.id, name: a.name, ...(a.plan 
 const ask = (paid = true) => paid ? t('이 대화를 돈 드는 계정으로 바꿀까요?', 'Change this conversation to a paid account?') : t('이 대화의 계정을 바꿀까요?', 'Change the account of this conversation?')
 const DONE = { switched: () => t('계정을 바꿈', 'Account changed'), refused: () => t('거절함', 'Refused'), withdrawn: () => t('답하기 전에 닫힘', 'Closed before an answer') }
 
-/** 흐름 속 답할 카드의 자리: 한 줄, 누르면 입력란 위 카드로 */
-export function AccountCardSpot({ it }: { it: AccountCardItem }) {
-  return (
-    <li className="ac-ask-spot" data-ui="답할 카드 자리">
-      <button className="ac-bar-line" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: it.id }))}>
-        <span className="turn-dot" aria-hidden />
-        <span className="ac-bar-text">{ask()} · {it.to.name}</span>
-        <span className="muted">{t('아래 카드에서 답하기 ↓', 'Answer in the card below ↓')}</span>
-      </button>
-    </li>
-  )
-}
+export const AccountCardSpot = ({ it }: { it: AccountCardItem }) => <SpotLine id={it.id}>{ask()} · {it.to.name}</SpotLine>
 
 export function AccountCard({ chat, it, dock, pager }: { chat: Chat; it: AccountCardItem; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()

@@ -19,7 +19,7 @@ import { qk } from './queries'
 import { href } from './router'
 import { draftMap } from './unsent'
 import { errorOf } from './AgentChatParts'
-import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
+import { AskFrame, Choices, SpotLine } from './AgentAskFrame'
 import { Card, CardLabel } from './parts/Card'
 import { Icon } from './icons'
 import { AskHead } from './AgentAskParts'
@@ -47,18 +47,7 @@ export function pruneFeedbackDrafts(chat: Pick<Chat, 'id' | 'items'>): void {
   for (const k of [...drafts.keys()]) if (k.startsWith(`${chat.id}|`) && !open.has(k)) drafts.delete(k)
 }
 
-/** 흐름 속 답할 카드의 자리: 한 줄, 누르면 입력란 위 카드로 */
-export function FeedbackCardSpot({ it }: { it: FeedbackCardItem }) {
-  return (
-    <li className="ac-ask-spot" data-ui="답할 카드 자리">
-      <button className="ac-bar-line" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: it.id }))}>
-        <span className="turn-dot" aria-hidden />
-        <span className="ac-bar-text">{t('피드백으로 올릴까요?', 'File as feedback?')} · {it.fb.target}</span>
-        <span className="muted">{t('아래 카드에서 답하기 ↓', 'Answer in the card below ↓')}</span>
-      </button>
-    </li>
-  )
-}
+export const FeedbackCardSpot = ({ it }: { it: FeedbackCardItem }) => <SpotLine id={it.id}>{t('피드백으로 올릴까요?', 'File as feedback?')} · {it.fb.target}</SpotLine>
 
 export function FeedbackCard({ chat, it, onError, dock, pager }: { chat: Chat; it: FeedbackCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()

@@ -9,7 +9,7 @@ import { confirmTarget, type ConfirmAnswerBody, type ConfirmCard as ConfirmCardI
 import { agentChatsApi, type Chat, type ChatItem } from './api'
 import { errorOf } from './AgentChatParts'
 import { heavyReady, HeavyType } from './AgentAskHeavy'
-import { ASK_FOCUS, askScope, AskFrame, Choices } from './AgentAskFrame'
+import { askScope, AskFrame, Choices, SpotLine } from './AgentAskFrame'
 import { AskBox, AskHead } from './AgentAskParts'
 import { t } from './i18n'
 import { forgetKept } from './keptEdit'
@@ -25,18 +25,7 @@ const ASKS = () => t('확정할까요?', 'Confirm this?')
 const way = (it: ConfirmCardItem) => `${it.branch} → ${it.base}`
 const shas = (list: string[], n = list.length) => `${list.slice(0, 4).map((c) => c.slice(0, 7)).join(' · ')}${n > 4 ? t(` 외 ${n - 4}개`, ` and ${n - 4} more`) : ''}`
 
-/** 흐름 속 답할 카드의 자리: 한 줄, 누르면 입력란 위 카드로 */
-export function ConfirmCardSpot({ it }: { it: ConfirmCardItem }) {
-  return (
-    <li className="ac-ask-spot" data-ui="답할 카드 자리">
-      <button className="ac-bar-line" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: it.id }))}>
-        <span className="turn-dot" aria-hidden />
-        <span className="ac-bar-text">{ASKS()} · {it.repo.name} · {it.branch}</span>
-        <span className="muted">{t('아래 카드에서 답하기 ↓', 'Answer in the card below ↓')}</span>
-      </button>
-    </li>
-  )
-}
+export const ConfirmCardSpot = ({ it }: { it: ConfirmCardItem }) => <SpotLine id={it.id}>{ASKS()} · {it.repo.name} · {it.branch}</SpotLine>
 
 /** 답한 뒤의 이름 */
 function doneName(it: ConfirmCardItem): string {

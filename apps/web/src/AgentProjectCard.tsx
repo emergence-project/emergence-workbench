@@ -14,7 +14,7 @@ import { t } from './i18n'
 import { qk } from './queries'
 import { href } from './router'
 import { errorOf } from './AgentChatParts'
-import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
+import { AskFrame, Choices, SpotLine } from './AgentAskFrame'
 import { CardActions, CardLabel } from './parts/Card'
 import { TextButton } from './parts/Button'
 import { AskBox, AskHead, FolderLine } from './AgentAskParts'
@@ -27,18 +27,7 @@ type Draft = ProjectCardItem['proj']
 /** 아직 답할 프로젝트 제안 카드 */
 export const projectCardPending = (it: ChatItem): it is ProjectCardItem => it.kind === 'project' && !it.answer
 
-/** 흐름 속 답할 카드의 자리: 한 줄, 누르면 입력란 위 카드로 (FeedbackCardSpot과 같은 꼴) */
-export function ProjectCardSpot({ it }: { it: ProjectCardItem }) {
-  return (
-    <li className="ac-ask-spot" data-ui="답할 카드 자리">
-      <button className="ac-bar-line" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: it.id }))}>
-        <span className="turn-dot" aria-hidden />
-        <span className="ac-bar-text">{t('프로젝트를 만들까요?', 'Create this project?')} · {it.proj.title}</span>
-        <span className="muted">{t('아래 카드에서 답하기 ↓', 'Answer in the card below ↓')}</span>
-      </button>
-    </li>
-  )
-}
+export const ProjectCardSpot = ({ it }: { it: ProjectCardItem }) => <SpotLine id={it.id}>{t('프로젝트를 만들까요?', 'Create this project?')} · {it.proj.title}</SpotLine>
 
 /** 내용 상자: 만들 프로젝트를 홈 목록의 한 줄 모양 그대로, 그 아래 새로 생길 폴더 한 줄 */
 function Preview({ p }: { p: Draft }) {

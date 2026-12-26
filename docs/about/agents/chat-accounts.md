@@ -52,7 +52,7 @@ code:
   - ① 그 대화에서 **직접 고른 계정**(「이 컴퓨터」를 고른 것도)
   - ② 없으면 설정의 **기본 계정**(설정 › 에이전트 › 대화 기본 설정, 12/26). 중앙 대화는 **중앙이 쓸 계정**(에이전트 계정과 기기관리)을 먼저 따릅니다. 종류마다 고르던 계정은 기본 하나로 합쳤습니다. 기본 계정에 돈이 들 수 있거나 확인하지 못했으면 앱이 합치지 않고, 사용자가 기본 계정을 고를 때까지 종류마다 전에 고른 계정을 씁니다.
   - ③ 그것도 없으면 **이 컴퓨터**. 기본 계정은 처음에는 이 컴퓨터입니다. 기본 계정은 그 밖의 Claude 일(제목 짓기 · 묻기 등)도 씁니다. 추가한 계정의 쓸 곳은 앱이 정하지 않습니다(12/25 전에는 처음 추가한 계정을 중앙과 피드백 처리에 썼습니다).
-- **돈이 들 수 있는 계정은 사용자만 고릅니다**(12/25): 콘솔 계정, API 키, 추가 사용량이 켜졌거나 확인되지 않은 구독이 그런 계정입니다. 계정을 추가하고, 로그인하고, 빼고, 기본 계정과 중앙이 쓸 계정을 정하는 것은 화면에서만 됩니다. 에이전트의 요청은 거절합니다. 에이전트가 대화를 열거나 작업을 맡기거나 설정을 바꾸며 그런 계정을 지정해도 거절합니다. 추가 사용량을 10분 안에 읽지 못한 계정도 확인되지 않은 계정입니다. 앱이 저절로 고르거나 옮기는 계정에도 넣지 않습니다.
+- **돈이 들 수 있는 계정은 사용자만 고릅니다**(12/25): 콘솔 계정, API 키, 추가 사용량이 켜졌거나 확인되지 않은 구독이 그런 계정입니다. 계정을 추가하고, 로그인하고, 빼는 것은 화면에서만 됩니다. 기본 계정과 중앙이 쓸 계정은 화면에서 정하거나, 중앙이 제안한 설정 카드에서 사용자가 승인해 정합니다(12/26, 명세 139, [중앙 대화](#/about/agents/central-conversation)). 그런 계정이면 설정 카드에도 「설정 열기」만 있어, 설정 화면에서 앱 비밀번호를 넣어야 정해집니다. 에이전트의 직접 요청은 거절합니다. 에이전트가 대화를 열거나 작업을 맡기거나 설정을 바꾸며 그런 계정을 지정해도 거절합니다. 추가 사용량을 10분 안에 읽지 못한 계정도 확인되지 않은 계정입니다. 앱이 저절로 고르거나 옮기는 계정에도 넣지 않습니다.
 - **에이전트는 돈이 드는 계정을 카드로 제안합니다**(12/26, 명세 140): 도구 `account_propose`가 대화에 「이 대화를 돈 드는 계정으로 바꿀까요?」 카드를 엽니다. 카드를 여는 것만으로는 계정이 바뀌지 않습니다.
   - 카드에는 에이전트의 설명 한 줄과 계정 목록이 있습니다. 맨 위가 지금 계정이고, 줄마다 요금제 · 드는 돈 · 한도를 쓴 양이 보입니다. 에이전트가 적는 것은 설명뿐입니다. 지금 계정과 바꿀 계정, 이번 달 추정은 앱이 적습니다. 추정이 없는 계정은 돈이 드는 이유를 보입니다.
   - 「이 계정으로 바꾸기」를 누르면 그 대화 하나의 계정만 바뀌고 대화가 이어집니다. 비밀번호는 묻지 않습니다. 「거절 · 이유 쓰기」의 이유는 대화에 전합니다. 멈춘 대화는 거절로 깨우지 않고 다음 말에 붙여 전합니다.
@@ -126,10 +126,8 @@ code:
 - **대화가 도는 컴퓨터의 값을 쓰고 화면도 그 값을 보인다. 서버를 쓰는 맥은 서버의 계정 · 한도와 대화 종류별 계정, 이 컴퓨터의 계정, 다른 기기의 계정을 한 쪽에 보인다(시안 E8eUvtr1hE7hxxUf9vXzQz 4절).** (2026-12-01)
   - 까닭: 피드백 「에이전트 관리 방침을 고치는 방식이 너무 많다」.
   - 출처: #917
-- **다른 기기 계정은 로그아웃과 같은 길로 뺀다(서버에 걸어 두고 그 기기의 다음 알림 답으로, 빠진 것을 볼 때까지 다시 보냄). 로그인은 목표로 남긴다.** (2026-12-02)
-  - 출처: #951
-- **다른 기기에 로그인하기: 추가 창의 기기 고르기와 줄의 「로그인」으로 걸고, 주소를 이 화면으로 받아 여기서 로그인하며(Claude 코드 붙여 넣기, Codex 기기 코드), 로그인 중에는 5초마다 알린다. 로그인이 풀린 계정도 표에 보인다.** (2026-12-02)
-  - 출처: #953
+- **다른 기기 계정은 로그아웃과 같은 길로 뺀다(서버에 걸어 두고 그 기기의 다음 알림 답으로, 빠진 것을 볼 때까지 다시 보냄). 다른 기기의 로그인은 추가 창의 기기 고르기와 줄의 「로그인」으로 걸고, 주소를 이 화면으로 받아 여기서 로그인하며(Claude 코드 붙여 넣기, Codex 기기 코드), 로그인 중에는 5초마다 알린다. 로그인이 풀린 계정도 표에 보인다.** (2026-12-02)
+  - 출처: #951, #953
 - **Claude가 5시간 값을 주지 않은 계정은 막대를 숨기지 않고 「5시간 — Claude가 알려 주지 않음」 한 줄로 보인다. 값을 받는 법은 그대로다.** (2026-12-02)
   - 까닭: 피드백 「5시간 막대가 왜 없나」, 앱이 숨긴 것과 구별되게.
   - 출처: #998
@@ -137,6 +135,10 @@ code:
   - 까닭: 한도로 멈춘 대화는 사람이 다시 말해야 이어져, 밤이면 아침까지 멈췄다. 옮기는 것은 중앙이 하고, 중앙이 막혔을 때만 앱이 직접 한다(12/26): 중앙도 함께 막히면 옮길 주체가 없었다.
   - 다시 볼 때: Codex 대화에 격리가 생기면 격리를 켠 작업 폴더도 넘긴다.
   - 출처: 명세 137, 사용자 결정
+- **중앙은 설정 변경을 카드로 제안만 하고, 사용자가 카드에서 누르면 바뀐다. 돈이 들 수 있는 계정은 카드가 위험을 보이고 설정 화면만 연다.** (2026-12-26)
+  - 까닭: 설정 화면을 찾아가지 않고 대화에서 읽고 한 번 눌러 바꾼다. 돈이 드는 선택의 앱 비밀번호(명세 140)는 그대로 둔다.
+  - 다시 볼 때: 카드로 바꾼 설정을 사용자가 되돌리는 일이 잦을 때.
+  - 출처: 명세 139, 사용자 결정
 <!-- en -->
 - **Adding accounts** (11/16): in the **Accounts per device** table of Settings › Agents › Agent accounts and devices (one row = one account on one device, 12/1 mockup "four agent settings tabs"), the ＋ Add account dialog at the bottom takes a kind (Claude subscription · Claude Console · Codex) and a name and opens the browser; sign in once and the app keeps that sign-in in a folder of its own, so it does not ask again (if the browser shows a code, enter it on that row). The default sign-in row is the account signed in to Claude Code on this computer (claude in the terminal); if it is not installed it shows the install command, and if nobody is signed in it shows how to sign in.
   - **Codex accounts** work the same way (11/20): sign in with ChatGPT in the browser (no code); each account has its own folder and gets a copy of this computer's Codex settings (config.toml). The default sign-in row also has "Switch account".
@@ -144,7 +146,7 @@ code:
   - ① the account **picked in that conversation** (picking This computer counts)
   - ② else the **default account** in Settings (Settings › Agents › Conversation defaults, 12/26). The central conversation first follows the **Account for Central** (Agent accounts and devices). The accounts chosen per kind became one default. When the default account may cost money, or that could not be confirmed, the app does not merge them, and each kind keeps the account chosen before until the user picks a default account.
   - ③ else **this computer**. The default account starts as this computer. It also runs other Claude work (titles, questions). The app does not choose where an added account is used (before 12/25, the first added account was used for Central and Feedback).
-- **Only the user picks an account that may cost money** (12/25): a Console account, an API key, or a subscription with extra usage on or not confirmed. Adding, signing in, removing accounts, and choosing the default account and the account for Central, work only on the screen. The app refuses these requests from agents. It also refuses an agent that names such an account when it opens a conversation, hands over a task or changes settings. An account whose extra usage was not read in the last 10 minutes counts as not confirmed. The app never chooses or moves work to such an account by itself.
+- **Only the user picks an account that may cost money** (12/25): a Console account, an API key, or a subscription with extra usage on or not confirmed. Adding, signing in and removing accounts work only on the screen. The user sets the default account and the account for Central on the screen, or approves a settings card that Central proposes (12/26, spec 139, [Central conversation](#/about/agents/central-conversation)). For an account that may cost money the settings card has only "Open settings", so it still takes the app password on the settings screen. The app refuses direct requests from agents. It also refuses an agent that names such an account when it opens a conversation, hands over a task or changes settings. An account whose extra usage was not read in the last 10 minutes counts as not confirmed. The app never chooses or moves work to such an account by itself.
 - **An agent proposes a paid account with a card** (12/26, spec 140): the tool `account_propose` opens the card "Change this conversation to a paid account?" in the conversation. Opening the card does not change the account.
   - The card has one line with the agent's description and a list of accounts. The current account is on top, and each row shows the plan, the cost and how much of the limit is used. The agent writes only the description. The app writes the current account, the new account and this month's estimate. An account without an estimate shows why it costs money.
   - "Change to this account" changes the account of that one conversation, and the conversation continues. It does not ask for the password. The reason from "Decline with a reason" goes to the conversation. A refusal does not wake a stopped conversation; the app adds it to the next message.
@@ -218,10 +220,8 @@ code:
 - **Use the values of the computer the conversation runs on, and show those. A Mac that uses a server shows the server's accounts, limits and per-kind accounts, this computer's accounts and other devices' accounts on one page (mockup E8eUvtr1hE7hxxUf9vXzQz section 4).** (2026-12-01)
   - Why: feedback "too many ways to change how agents are managed".
   - Source: #917
-- **Accounts on other devices are removed the same way as sign-out (queued on the server, delivered in that device's next check-in reply, resent until the account is gone). Signing in there remains the goal.** (2026-12-02)
-  - Source: #951
-- **Signing in on another device: started from the device picker in the add dialog or "Sign in" in the row; the link comes to this page and the user signs in here (Claude: paste the code, Codex: device code), with 5-second reports while signing in. Signed-out accounts show in the table too.** (2026-12-02)
-  - Source: #953
+- **Accounts on other devices are removed the same way as sign-out (queued on the server, delivered in that device's next check-in reply, resent until the account is gone). Signing in on another device is started from the device picker in the add dialog or "Sign in" in the row; the link comes to this page and the user signs in here (Claude: paste the code, Codex: device code), with 5-second reports while signing in. Signed-out accounts show in the table too.** (2026-12-02)
+  - Source: #951, #953
 - **For an account where Claude gives no 5-hour value, the line "5 hours — not reported by Claude" shows instead of hiding the bar. How the values are read is unchanged.** (2026-12-02)
   - Why: feedback "why is the 5-hour bar missing", and so it is not mistaken for the app hiding it.
   - Source: #998
@@ -229,3 +229,7 @@ code:
   - Why: a conversation stopped by a limit needed a person to write again, so at night it stood still until morning. Central moves the work, and the app does it only when Central is blocked (12/26): before that, nothing could move work when Central was blocked too.
   - Revisit when: Codex conversations get a sandbox; then work in sandboxed folders can be handed over too.
   - Source: spec 137, user decision
+- **Central only proposes a settings change on a card, and it changes when the user presses the card. For an account that may cost money, the card shows the risk and only opens the settings screen.** (2026-12-26)
+  - Why: the user reads and changes a setting in the conversation without looking for the screen. The app password for a choice that costs money (spec 140) stays.
+  - Revisit when: the user often changes back a setting changed on a card.
+  - Source: spec 139, user decision

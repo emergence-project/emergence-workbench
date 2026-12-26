@@ -48,8 +48,8 @@ const SCREEN_ONLY = /^\/api\/(?:agent-chats\/(?:main|[^/]+\/(?:[a-z]+-card|turns
  * 화면의 요청이 아니면 계정을 지정한 채로 넘기지 않는다
  */
 const PICKS = /^\/api\/(?:agent-chats(?:\/[^/]+\/settings)?|agent-central\/messages|agent-work\/specs\/take)$/
-/** 돈이 드는 계정 카드의 답 (명세 140): 계정을 바꾸는 일이라 위와 같이 화면의 요청만 넘긴다. 표시 없는 요청도 여기서 거절한다 */
-const ACCOUNT_CARD = /^\/api\/agent-chats\/[^/]+\/account-card$/
+/** 돈이 드는 계정 카드(명세 140)와 설정 제안 카드(명세 139)의 답: 받는 서버는 기기 열쇠만 보고 사용자의 답으로 믿으니 화면의 요청만 넘긴다. 표시 없는 요청도 여기서 거절한다 */
+const SCREEN_CARD = /^\/api\/agent-chats\/[^/]+\/(?:account|setting)-card$/
 const picks = (b: unknown): boolean => !!b && typeof b === 'object' && (('account' in b && b.account !== undefined) || ('start' in b && picks(b.start)))
 
 export const isChatPath = (url: string): boolean => {
@@ -163,7 +163,8 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     if (req.method === 'POST' && pathOnly === '/api/agent-central/feedback/add' && localChatIn(req.body, local)) return
     // 새 대화에서 「이 맥」을 고른 것
     if (req.method === 'POST' && pathOnly === '/api/agent-chats' && req.body && typeof req.body === 'object' && 'here' in req.body && req.body.here === true) return
-    if ((ACCOUNT_CARD.test(pathOnly) || (PICKS.test(pathOnly) && picks(req.body))) && !fromScreen(req)) return reply.status(403).send({ error: t('대화의 계정은 사용자가 화면에서만 고릅니다', 'Only you can pick the account of a conversation, on the screen') })
+    if (SCREEN_CARD.test(pathOnly) && !fromScreen(req)) return reply.status(403).send({ error: t('이 카드는 사용자가 그 대화의 카드에서 직접 답합니다', 'Only the user answers this card, on the card in that conversation') })
+    if (PICKS.test(pathOnly) && picks(req.body) && !fromScreen(req)) return reply.status(403).send({ error: t('대화의 계정은 사용자가 화면에서만 고릅니다', 'Only you can pick the account of a conversation, on the screen') })
     // 버전이 달라 읽기만: 고치는 요청은 서버에 보내지 않고 어느 쪽을 업데이트할지 알린다
     const g = req.method === 'GET' || req.method === 'HEAD' ? null : gap()
     if (g) return reply.status(409).send({ error: readOnlyNote(g, 'here', cfg.label ?? cfg.machine) })

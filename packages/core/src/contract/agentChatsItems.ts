@@ -6,6 +6,7 @@ import { GuideCard } from './agentGuideCard.js'
 import { InfoCard } from './projectInfoCard.js'
 import { TopicCard } from './topicCard.js'
 import { EnvCard } from './envAsk.js'
+import { SettingCard } from './agentSettingCard.js'
 import { AccountCard } from './accountCard.js'
 import { ChatChecks } from './agentCi.js'
 import { ACCOUNT_ROLES, ClaudeAccountRow } from './claudeAccounts.js'
@@ -225,6 +226,8 @@ export const ChatItem = z.discriminatedUnion('kind', [
   InfoCard,
   /** 주제 제안 카드 「주제를 바꿀까요?」 (12/26, contract/topicCard.ts) */
   TopicCard,
+  /** 설정 제안 카드 「설정을 변경할까요?」 (명세 139, contract/agentSettingCard.ts) */
+  SettingCard,
   /** 폴더 · 사이트를 청하는 카드 (명세 138, contract/envAsk.ts) */
   EnvCard,
   /** 돈이 드는 계정으로 바꾸자는 카드 (명세 140, contract/accountCard.ts) */

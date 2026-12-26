@@ -23,6 +23,9 @@ describe('중앙 대화의 도구', () => {
     expect(appChat).not.toContain('project_propose')
     expect(appChat).not.toContain('project_send')
     expect(appChat).toContain('terminal_read')
+    // 설정 제안 (명세 139)도 중앙만
+    expect(central).toEqual(expect.arrayContaining(['setting_list', 'setting_propose']))
+    expect(appChat.filter((x) => x.startsWith('setting_'))).toEqual([])
   })
 
   it('중앙의 terminal_read는 지금 중앙 대화의 id로 읽고, 중앙 대화가 없으면 읽지 못했다고 답한다', async () => {

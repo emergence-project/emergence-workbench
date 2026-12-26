@@ -1,6 +1,7 @@
 // ---------- 에이전트 대화 (10/21): 서버 routes/agentChats.ts. 대화는 앱 설정 폴더에 있다 ----------
 import { enc, json, req, send } from './http'
 import type { ConfirmAnswerBody } from '@rw/core/contract/agentConfirm'
+import type { SettingAnswerBody } from '@rw/core/contract/agentSettingCard'
 
 // 타입은 서버와 같은 계약에서 (packages/core/src/contract/agentChats.ts)
 import type { AcpAgentAddBody, AcpAgentFound, AcpCheck, AgentKind, AskAnswer, Chat, ChatEffort, ChatModel, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText, MainEnsured } from '@rw/core/contract/agentChats'
@@ -91,6 +92,8 @@ export const agentChatsApi = {
   /** 돈이 드는 계정 카드에 답한다 (명세 140). note = 거절 이유, account = 제안과 다른 계정 */
   accountCard: (id: string, card: string, answer: 'switch' | 'refuse' | 'cancel', more: { note?: string; account?: string } = {}) => req(`${base}/${enc(id)}/account-card`, send('POST', { card, answer, ...more })).then(one),
   infoCard: (id: string, card: string, answer: 'changed' | 'drop', edited = false) => req(`${base}/${enc(id)}/info-card`, send('POST', { card, answer, ...(edited && { edited }) })).then(one),
+  /** 설정 제안 카드에 답한다 (명세 139). changed = 화면이 저장을 마친 뒤(before = 바꾸기 바로 전의 값), opened = 설정 화면을 엶 */
+  settingCard: (id: string, card: string, answer: SettingAnswerBody['answer'], before?: SettingAnswerBody['before']) => req(`${base}/${enc(id)}/setting-card`, send('POST', { card, answer, ...(before && { before }) })).then(one),
   /** 주제 제안 카드에 답한다 (12/26). 뜻은 infoCard와 같다 */
   topicCard: (id: string, card: string, answer: 'changed' | 'drop', edited = false) => req(`${base}/${enc(id)}/topic-card`, send('POST', { card, answer, ...(edited && { edited }) })).then(one),
   /** 도는 동안 보내 기다리는 지시 하나 빼기 */

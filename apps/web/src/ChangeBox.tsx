@@ -58,13 +58,13 @@ export function ChangeBox({ label, ui, before, after }: { label: string; ui: str
   )
 }
 
-/** 제안 카드의 답하기: 한 번에 하나, 저장이 부딪히면 카드에 알리고 나머지 오류는 대화에 알린다 */
-export function useProposal(chat: Chat, card: string, send: (answer: 'changed' | 'drop', edited: boolean) => Promise<Chat>, onError: (m: string) => void) {
+/** 제안 카드의 답하기: 한 번에 하나, 저장이 부딪히면 카드에 알리고 나머지 오류는 대화에 알린다. settle = 보낸 답의 새 대화를 화면에 넣는다 */
+export function useCardRun(chat: Chat, card: string, onError: (m: string) => void) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [warn, setWarn] = useState('')
-  const tell = async (answer: 'changed' | 'drop', edited = false) => {
-    client.setQueryData(qk.agentChat(chat.id), await send(answer, edited))
+  const settle = async (sent: Promise<Chat>) => {
+    client.setQueryData(qk.agentChat(chat.id), await sent)
     forgetKept(askScope(chat.id, card))
   }
   const run = (work: () => Promise<void>) => {
@@ -74,5 +74,11 @@ export function useProposal(chat: Chat, card: string, send: (answer: 'changed' |
       else onError(errorOf(e))
     }).finally(() => setBusy(false))
   }
-  return { client, busy, warn, setWarn, run, tell }
+  return { client, busy, warn, setWarn, run, settle }
+}
+
+/** 고칠 칸을 담은 제안 카드(프로젝트 정보 · 주제)의 답하기 */
+export function useProposal(chat: Chat, card: string, send: (answer: 'changed' | 'drop', edited: boolean) => Promise<Chat>, onError: (m: string) => void) {
+  const { settle, ...rest } = useCardRun(chat, card, onError)
+  return { ...rest, tell: (answer: 'changed' | 'drop', edited = false) => settle(send(answer, edited)) }
 }

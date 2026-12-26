@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { TALK_TURNS, TALK_WAIT_MIN, type HelpResult, type TalkFrom, type TalkLine, type TurnsCard as TurnsCardItem } from '@rw/core/contract/agentTalk'
 import { agentChatsApi, type Chat, type ChatItem } from './api'
 import { hm } from './AgentAskCards'
-import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
+import { AskFrame, Choices, SpotLine } from './AgentAskFrame'
 import { AskBox, AskHead, AskWhy } from './AgentAskParts'
 import { errorOf } from './AgentChatParts'
 import { t } from './i18n'
@@ -58,18 +58,7 @@ function HelpNote({ it, what }: { it: TalkLine; what: HelpResult }) {
 
 const ASKS = () => t('대화끼리 더 주고받게 할까요?', 'Let the conversations go on?')
 
-/** 흐름 속 답할 카드의 자리: 한 줄, 누르면 입력란 위 카드로 */
-export function TurnsCardSpot({ it }: { it: TurnsCardItem }) {
-  return (
-    <li className="ac-ask-spot" data-ui="답할 카드 자리">
-      <button className="ac-bar-line" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: it.id }))}>
-        <span className="turn-dot" aria-hidden />
-        <span className="ac-bar-text">{ASKS()}</span>
-        <span className="muted">{t('아래 카드에서 답하기 ↓', 'Answer in the card below ↓')}</span>
-      </button>
-    </li>
-  )
-}
+export const TurnsCardSpot = ({ it }: { it: TurnsCardItem }) => <SpotLine id={it.id}>{ASKS()}</SpotLine>
 
 export function TurnsCard({ chat, it, onError, dock, pager }: { chat: Chat; it: TurnsCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()

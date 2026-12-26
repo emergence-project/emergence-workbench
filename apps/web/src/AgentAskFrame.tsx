@@ -75,6 +75,19 @@ export const askPending = (it: ChatItem): it is Ask => it.kind === 'ask' && !it.
 /** 흐름 속 그 자리 줄을 누르면 입력란 위 카드를 그 카드로 넘긴다 */
 export const ASK_FOCUS = 'rw-ask-focus'
 
+/** 흐름 속 답할 카드의 자리: 한 줄(children), 누르면 입력란 위 카드로. 답할 카드가 모두 함께 쓴다 */
+export function SpotLine({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <li className="ac-ask-spot" data-ui="답할 카드 자리">
+      <button className="ac-bar-line" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: id }))}>
+        <span className="turn-dot" aria-hidden />
+        <span className="ac-bar-text">{children}</span>
+        <span className="muted">{t('아래 카드에서 답하기 ↓', 'Answer in the card below ↓')}</span>
+      </button>
+    </li>
+  )
+}
+
 /** 카드 자리: 대화 줄(li) 또는 입력란 위 답할 카드(div, AgentAskDock.tsx). pager는 상단줄 끝 자리의 「‹ 1 / 3 ›」 */
 export interface CardProps { chat: Chat; it: Ask; onError(m: string): void; dock?: boolean; pager?: ReactNode }
 

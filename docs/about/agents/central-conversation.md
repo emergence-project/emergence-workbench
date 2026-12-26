@@ -19,6 +19,13 @@ code:
   - apps/web/src/AgentSendCard.tsx
   - apps/server/src/agentProjectCard.ts
   - apps/web/src/AgentProjectCard.tsx
+  - packages/core/src/setting-list.ts
+  - packages/core/src/contract/agentSettingCard.ts
+  - apps/server/src/agentSettingCard.ts
+  - apps/server/src/mcpSettings.ts
+  - apps/server/src/routes/agentSettingCard.ts
+  - apps/web/src/AgentSettingCard.tsx
+  - apps/web/src/settingCard.ts
   - apps/server/src/agentCentral.ts
   - apps/server/src/agentCentralOpen.ts
   - apps/server/src/agentCentralBase.ts
@@ -33,7 +40,7 @@ code:
   - apps/web/src/centralBoard.ts
   - apps/web/src/WorkBoard.tsx
   - apps/server/src/agentBoard.ts
-mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close]
+mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, setting_list, setting_propose]
 ---
 <!-- ko -->
 - **중앙**(11/16): 에이전트 목록 맨 위의 「중앙」은 맥에 하나인 대화입니다. 중앙 줄에는 맡긴 일 가운데 내 차례인 것이 「결정 n · 멈춤 n」으로 보입니다(결정 = 허락 · 계획 · 시안처럼 사용자의 답을 기다림, 멈춤 = 오류 · 멈춤 · 차례 끝남 · 정체, 0인 쪽은 숨김, 11/24).
@@ -42,6 +49,12 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close]
 - **피드백은 하위 대화가**(11/16): 피드백은 늘 피드백 하위 대화가 처리합니다. 중앙은 에이전트 차례인 피드백이 쌓였으면 그 수만 한 줄로 알렸다가, 사용자가 말하면 항목마다 하위 대화를 엽니다. 중앙은 한 항목 전문을 읽고, 청하면 사용자의 말 그대로 피드백 카드를 엽니다. 사용자가 카드의 「올리기」를 누르면 피드백에 남고, 그것이 처리해도 된다는 확인입니다(12/1).
 - **새 프로젝트는 카드로**(12/14): 중앙은 새 프로젝트를 제안할 때 경로와 입력값을 글로 안내하지 않고 프로젝트 제안 카드(제목 · 만들 곳 · 목표)를 엽니다. 사용자가 「만들기」를 누르면 홈의 「＋ 프로젝트 등록 › 새로 만들기」와 같은 길로 만들어지고, 앱이 그 프로젝트의 대화를 열어 제안을 넘깁니다. 카드는 만들 프로젝트를 홈 목록의 한 줄 모양과 새 폴더 한 줄(이름 · 옅은 경로 · 새 폴더 태그)로 보이고, 「수정」은 등록 창을 이 제안으로 채워 엽니다(12/15). 끝난 조건은 두지 않습니다(12/15).
 - **프로젝트로 보내기**(12/15): 대화에서 나온 일이 다른 프로젝트의 것이면, 중앙은 거기서 기록하지 않고 보내기 카드(`project_send`, 「제안」 갈래)를 엽니다. 카드에는 받을 프로젝트(홈 목록 한 줄), 받을 대화, 넘길 글이 보입니다. 받을 대화는 사용자가 카드에서 고릅니다(그 프로젝트의 열린 대화 또는 새 대화, 기본은 새 대화). 「보내기」를 누르면 앱이 고른 대화에 글을 넘기거나, 새 대화를 열어 첫 지시로 넘깁니다. 기록(메모 · 할 일 · 결정)이 필요하면 받은 대화가 만듭니다. 「수정」은 받을 프로젝트와 글을 고치는 창을 엽니다. 사용자가 보내고 싶으면 「프로젝트로 보내자」고 말하고, 에이전트가 카드를 띄웁니다. 카드에 답하는 것은 사용자만 합니다(에이전트 도구로는 거절).
+- **설정 변경은 카드로**(12/26, 명세 139): 중앙은 앱의 설정 변경을 설정 제안 카드(`setting_propose`, 「제안」 갈래)로 제안합니다. 제안은 아무것도 바꾸지 않습니다.
+  - 카드에는 변경 대상 · 변경 전 · 변경 후 · 추가 설명과 그 설정 화면의 링크가 보입니다. 계정이면 남은 한도도 보입니다. 돈이 들 수 있는 것 같은 위험은 추가 설명에 ⚠와 함께 적습니다.
+  - 「승인」을 누르면 설정 화면과 같은 길로 저장합니다. 「거절」을 누르면 그대로입니다. 제안한 뒤 값이 다른 곳에서 바뀌었으면 저장하지 않고 바뀐 값을 보입니다. 사용자가 다시 승인하면 저장합니다.
+  - 계정 추가 · 로그인 · 제거, 이어서 할 계정, 앱 비밀번호가 드는 계정은 「설정 열기」만 있습니다.
+  - 지금 카드로 바꾸는 설정은 Claude 기본 계정, Codex 기본 계정, 중앙이 쓸 계정 셋입니다. 나머지 설정은 중앙이 설정 화면의 자리를 알려 줍니다.
+  - 카드에는 사용자만 답합니다. 에이전트의 요청, `chat_answer`, 다른 대화의 말은 답이 되지 않습니다.
 - **공통 규칙은 카드로 제안**(12/23): 중앙은 공통 규칙을 고치지 않고 「지침 제안」 카드(`guide_propose`)를 엽니다. 사용자가 「승인」을 눌러야 들어갑니다. 한 프로젝트의 지침은 그 프로젝트의 대화가 제안합니다([규칙](#/about/project)).
 - **중앙의 명령**: 중앙은 파일을 고치지 못합니다. OS 격리가 걸린 중앙의 명령은 묻지 않고 돌되 `gh`와 `git fetch`는 거절합니다([명령의 OS 격리](#/about/promises/command-sandbox)). 격리가 없는 컴퓨터에서는 상태를 보는 명령(git fetch 포함)만 묻지 않고 돌립니다.
   - 격리가 없는 컴퓨터에서 git · gh 쓰기(커밋 · 브랜치 · 푸시 · PR 열기 · 합치기)는 어느 저장소에서든 허락 카드로 묻고(12/1 「중앙은 읽고 나누고 전하기만」), 합쳐진 작업 사본 치우기와 main 받기는 앱이 확인하고 대신 하는 정리 도구로 합니다([중앙이 하는 것과 남기는 것](#/about/agents/central-rules)).
@@ -136,6 +149,12 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close]
 - **Feedback goes to sub-conversations** (11/16): feedback is always handled by feedback sub-conversations. Central only says in one line how many feedback items are the agent's turn, and opens a sub-conversation per item when the user asks. Central reads one item in full and, when asked, opens a feedback card in the user's own words. Pressing File it on the card leaves the item in Feedback and also confirms that it may be handled (12/1).
 - **New projects by card** (12/14): to propose a new project, central opens a project card (title · location · goal) instead of telling the user where to click and what to type. Pressing Create makes it the same way as Register project › Start new on Home, and the app opens a conversation in that project with the proposal. The card shows the project as its row on the Home list and the new folder as one line (name · light path · New folder tag), and Edit opens the Register window filled with the proposal (12/15). No done condition is set (12/15).
 - **Send to a project** (12/15): when something in a conversation belongs to another project, central does not record it there; it opens a send card (`project_send`, a Proposal). The card shows the receiving project (its Home list row), the receiving conversation and the text. The user picks the receiving conversation on the card (an open conversation of that project, or a new one by default). Send passes the text into the picked conversation, or opens a new conversation with it as the first instruction. If something should be kept (memo, to-do, decision), the receiving conversation records it. Edit opens a window to change the project and the text. To send something, the user asks for it and the agent opens the card. Only the user answers the card (agent tools are refused).
+- **Settings changes by card** (12/26, spec 139): central proposes a change to an app setting with a settings card (`setting_propose`, a Proposal). A proposal changes nothing.
+  - The card shows Setting, Before, After and Details, with a link to that settings screen. For an account it also shows the limits. A risk, such as a possible cost, is in Details with ⚠.
+  - Approve saves it the same way as the settings screen. Refuse leaves it as it is. If the value changed elsewhere after the proposal, nothing is saved and the card shows the new value; the user approves again to save.
+  - Adding, signing in and removing accounts, the accounts to continue on, and an account that needs the app password have only "Open settings".
+  - For now three settings change on a card: the Claude default account, the Codex default account and the account for Central. For the rest, central tells the user where the setting is.
+  - Only the user answers the card. A request from an agent, `chat_answer` or a message from another conversation is not an answer.
 - **Common rules are proposed by card** (12/23): Central does not edit the common rules; it opens a "Guidance proposal" card (`guide_propose`), and the text goes in only when the user presses Approve. Guidance of one project is proposed by a conversation of that project ([Rules](#/about/project)).
 - **Central's commands**: Central cannot edit files. Inside OS isolation its commands run without asking, but `gh` and `git fetch` are refused ([OS isolation for commands](#/about/promises/command-sandbox)). On a computer without isolation, only commands that look at state (git fetch included) run without asking.
   - On a computer without isolation, git and gh writes (commit, branch, push, open a pull request, merge) ask with a permission card in any repository (12/1 "Central reads, hands out and passes on"), and removing merged work copies and pulling main go through tidy tools that the app checks and runs ([What Central does and leaves](#/about/agents/central-rules)).

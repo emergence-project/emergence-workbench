@@ -5,12 +5,15 @@
 import { CENTRAL_RID } from '@rw/core/contract/agentChats'
 import type { GuideCardAnswerBody, GuideCardAskBody } from '@rw/core/contract/agentGuideCard'
 import type { CentralFreshDraft, Chat, ChatMessageBody, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardReviseBody, FeedbackCardText, ProjectCardAnswerBody, ProjectCardAskBody, SendCardAnswerBody, SendCardAskBody, SendToProjectBody, SendToProjectDone } from '@rw/core/contract/agentChats'
+import type { SettingAnswerBody, SettingAskBody, SettingAsked, SettingRows } from '@rw/core/contract/agentSettingCard'
 import { CentralChats } from './agentCentral.js'
 import { ensureMain, freshMain, freshMainDraft, followState, MAIN_TASK, isOldMain, openMain, setMain, unshelve, yieldMain, type MainHost } from './agentMainChat.js'
-import { rowOf, wireOf, type SendBody } from './agentChatsBase.js'
+import { rowOf, wireOf, type SendBody, type Stored } from './agentChatsBase.js'
 import { answerFeedbackCard, feedbackCardNote, openFeedbackCard, openFeedbackCards, reviseFeedbackCard, type FeedbackCard } from './agentFeedbackCard.js'
 import { answerProjectCard, firstTask, openProjectCard, openProjectCards, projectCardNote, tidyProject } from './agentProjectCard.js'
 import { answerSendCard, openSendCard, openSendCards, sendCardNote, sendTask, sendText, sendTitle, tidySend } from './agentSendCard.js'
+import { answerSettingCard, draftSettingCard, openSettingCard, openSettingCards, settingCards, settingNote, settingRows, type ReadSource } from './agentSettingCard.js'
+import type { Answered } from './agentInfoCard.js'
 import { applyGuideEdits, guideCardNote, guideCardOf, guideScope, openGuideCard, openGuideCards, type GuideDoor } from './agentGuideCard.js'
 import { LIVE, promptOf } from './agentChats.js'
 import { CC_COMMAND } from './agentPrompts.js'
@@ -126,6 +129,30 @@ export class FeedbackCardChats extends CentralChats {
     return { kid: kid.id }
   }
 
+  /** setting_list (명세 139) */
+  settingList(read: ReadSource): Promise<SettingRows> { return settingRows(read) }
+
+  /** setting_propose (명세 139): 중앙 대화에 설정 제안 카드를 연다. 아무것도 바꾸지 않는다 */
+  async settingCardAsk(b: SettingAskBody, read: ReadSource): Promise<SettingAsked> {
+    const card = await draftSettingCard(b, read), c = this.central()
+    if (!c) throw new WorkbenchError(409, t('중앙 대화가 없습니다', 'There is no central conversation'))
+    const { opened, ...asked } = openSettingCard(c, card)
+    if (opened) this.touch(c)
+    return asked
+  }
+
+  /** 사용자가 설정 카드에 답한다 (화면의 길만, routes/agentSettingCard.ts) */
+  async settingCardAnswer(id: string, b: SettingAnswerBody, read: ReadSource): Promise<Chat> {
+    const c = this.must(id)
+    await answerSettingCard(c, b, read)
+    this.touch(c)
+    return wireOf(c)
+  }
+
+  protected override answered(c: Stored): Answered[] {
+    return [...super.answered(c), ...settingCards(c).map((card) => ({ card, note: () => settingNote(card) }))]
+  }
+
   /** guide_propose (명세 126): 지침 제안 카드를 연다. 파일은 그대로다. chat이 없으면 중앙(공통 규칙) */
   async guideCardAsk(b: GuideCardAskBody, door: GuideDoor): Promise<FeedbackCardAsked> {
     const c = b.chat ? this.must(b.chat) : this.central()
@@ -210,7 +237,7 @@ export class FeedbackCardChats extends CentralChats {
     const made = super.freshStart(from, text)
     // 옛 중앙은 보관되며 줄이 압축될 수 있다: must로 풀어 읽는다
     const old = this.chats.has(from) ? this.must(from) : undefined, c = this.chats.get(made.id)
-    const open = old && c && old !== c ? [...openFeedbackCards(old.items), ...openProjectCards(old.items), ...openSendCards(old.items), ...openGuideCards(old.items)] : []
+    const open = old && c && old !== c ? [...openFeedbackCards(old.items), ...openProjectCards(old.items), ...openSendCards(old.items), ...openSettingCards(old.items), ...openGuideCards(old.items)] : []
     if (!old || !c || !open.length) return made
     old.items = old.items.filter((it) => !open.some((x) => x === it))
     c.items.push(...open)

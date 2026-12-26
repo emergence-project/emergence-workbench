@@ -20,6 +20,7 @@ import { registerChatOutside } from './agentChatOutside.js'
 import { pickOk, registerClaudeAccounts } from './claudeAccounts.js'
 import { keepAccounts } from './appPassword.js'
 import { registerNextAccounts } from './nextAccounts.js'
+import { registerSettingCard } from './agentSettingCard.js'
 import { NextAccounts } from '../nextAccounts.js'
 import { ClaudeAccounts, claudeCli } from '../claudeAccounts.js'
 import { claudeLogin } from '../agentAccounts.js'
@@ -489,6 +490,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const costly = registerClaudeAccounts(app, accounts, !!runner, runner ? undefined : chats.usageReader(), () => broadcast({ type: 'agent-accounts', research: null }), fitted('claude'), relay)
   const codexCostly = registerClaudeAccounts(app, codexAccounts, !!runner, runner ? undefined : codexUsageOf(registry.configDir), () => broadcast({ type: 'agent-accounts', research: null }), fitted('codex'), relay)
   registerNextAccounts(app, next, relay)
+  registerSettingCard(app, chats, ctx, relay)
   ctx.password.costly.set('claude', costly).set('codex', codexCostly)
   for (const a of [accounts, codexAccounts]) keepAccounts(ctx.password, a, () => chats.syncAccounts())
   registerAgentMcp(app, mcpStore, relay)

@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { envOf } from '@rw/core'
 import type { EnvAnswerBody, EnvCard as EnvCardItem } from '@rw/core/contract/envAsk'
 import { agentChatsApi, type Chat, type ChatItem } from './api'
-import { ASK_FOCUS, askScope, AskFrame, Choices } from './AgentAskFrame'
+import { askScope, AskFrame, Choices, SpotLine } from './AgentAskFrame'
 import { errorOf } from './AgentChatParts'
 import { AskBox, AskHead, AskWhy, FolderLine } from './AgentAskParts'
 import { ENV_NAMES } from './envNames'
@@ -29,18 +29,7 @@ const BOX: Record<EnvCardItem['want'], string> = { read: t('읽기', 'Read'), wr
 const DONE = { chat: t('이 대화만 허락함', 'Allowed in this conversation'), always: t('환경에 추가함', 'Added to the environment'), denied: t('거절함', 'Refused'), withdrawn: t('다른 대화가 이어받아 닫음', 'Closed: another conversation took over') }
 const nameOf = (it: EnvCardItem) => (it.want === 'site' ? it.place : it.place.split('/').filter(Boolean).pop() ?? it.place)
 
-/** 흐름 속 답할 카드의 자리: 한 줄, 누르면 입력란 위 카드로 */
-export function EnvCardSpot({ it }: { it: EnvCardItem }) {
-  return (
-    <li className="ac-ask-spot" data-ui="답할 카드 자리">
-      <button className="ac-bar-line" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: it.id }))}>
-        <span className="turn-dot" aria-hidden />
-        <span className="ac-bar-text">{ASKS[it.want]} · {nameOf(it)}</span>
-        <span className="muted">{t('아래 카드에서 답하기 ↓', 'Answer in the card below ↓')}</span>
-      </button>
-    </li>
-  )
-}
+export const EnvCardSpot = ({ it }: { it: EnvCardItem }) => <SpotLine id={it.id}>{ASKS[it.want]} · {nameOf(it)}</SpotLine>
 
 export function EnvCard({ chat, it, dock, pager }: { chat: Chat; it: EnvCardItem; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()

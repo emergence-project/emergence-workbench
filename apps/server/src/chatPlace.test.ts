@@ -112,6 +112,14 @@ describe('대화를 서버에서', () => {
       await app.inject({ method: 'POST', url: `/api/agent-chats/s1/${p}`, payload: { card: 'c1', answer: 'changed' } })
       expect(calls.at(-1)!.url).toBe(`https://studio.example.ts.net/api/agent-chats/s1/${p}`)
     }
+    // 설정 제안 카드(명세 139)의 답은 화면의 머리가 없으면 넘기지 않는다: 받는 서버는 기기 열쇠만 보고 사용자의 답으로 믿는다
+    for (const headers of [{ 'x-rw-agent': 'claude-code' }, { 'x-rw-agent': 'claude-code', 'x-rw-screen': '1' }, {}]) {
+      const before = calls.length
+      expect((await app.inject({ method: 'POST', url: '/api/agent-chats/s1/setting-card', payload: { card: 'c1', answer: 'changed' }, headers })).statusCode).toBe(403)
+      expect(calls).toHaveLength(before)
+    }
+    await app.inject({ method: 'POST', url: '/api/agent-chats/s1/setting-card', payload: { card: 'c1', answer: 'changed' }, headers: { 'x-rw-screen': '1' } })
+    expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1/setting-card')
     // 돈이 드는 계정 카드의 답 (명세 140): 화면의 표시가 있는 요청만 넘긴다. 표시 없는 요청도 여기서 멈춘다
     const q = calls.length, screen = { 'x-rw-screen': '1' }, card = (headers: Record<string, string>) => app.inject({ method: 'POST', url: '/api/agent-chats/s1/account-card', payload: { card: 'c1', answer: 'switch' }, headers })
     for (const h of [{}, { 'x-rw-agent': 'claude-code' }, { ...screen, 'x-rw-agent': 'claude-code' }] as Record<string, string>[]) expect((await card(h)).statusCode).toBe(403)
