@@ -28,14 +28,34 @@ export function placeOf(lines: readonly ChatPlace[]): ChatPlace | null {
 const linesOf = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>(':scope > li[data-at]')]
 const topIn = (el: HTMLElement, li: HTMLElement) => li.getBoundingClientRect().top - el.getBoundingClientRect().top
 const nearEnd = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight < NEAR
-/** 위쪽 줄이 길어질 때 보던 줄을 브라우저가 스스로 지키지 않는다 (맥 앱 창의 WebKit은 판에 따라 없다) */
-const holdsItself = () => globalThis.CSS?.supports?.('overflow-anchor', 'auto') !== false
+/**
+ * 칸의 위 끝에 걸친 요소들: 줄(li)부터 그 안의 문단까지. 긴 답은 줄 하나가 화면보다 길어 안쪽까지 본다.
+ * 다시 그려져 안쪽 요소가 없어지면 바깥 것으로 지킨다. 떠 있는 요소(sticky · absolute)는 글과 함께 움직이지 않아 뺀다
+ */
+function edgeOf(el: HTMLElement): { at: Element; top: number }[] {
+  const path: { at: Element; top: number }[] = []
+  const edge = el.getBoundingClientRect().top
+  let inside: Element[] = linesOf(el)
+  while (inside.length) {
+    const next = inside.find((x) => {
+      const r = x.getBoundingClientRect()
+      return r.height > 0 && r.bottom > edge && ['static', 'relative'].includes(getComputedStyle(x).position)
+    })
+    if (!next) break
+    const top = next.getBoundingClientRect().top - edge
+    path.push({ at: next, top })
+    if (top >= 0) break
+    inside = [...next.children]
+  }
+  return path
+}
 
 /**
  * 대화 줄들(ref)의 스크롤.
  * - 열 때: aim이 고른 줄(그림 링크가 있던 줄) → 보던 줄 → 맨 아래
  * - 사용자가 움직이거나 누르기 전까지는 줄의 크기가 바뀔 때마다 다시 맞춘다: 그림 · 시안은 늦게 뜨고, 숨은 칸에서는 높이가 0이라 한 번 맞추는 것으로는 위쪽에 남는다
- * - 그 뒤에는 맨 아래를 볼 때만 새 줄을 따라간다. behind면 「최신으로」를 보인다. 보던 줄은 브라우저가 지키고, 못 하는 브라우저에서만 여기서 지킨다
+ * - 그 뒤에는 맨 아래를 볼 때만 새 줄을 따라간다. behind면 「최신으로」를 보인다. 위쪽이 길어져도 보던 줄은 여기서 지킨다.
+ *   브라우저의 기능(overflow-anchor)은 끈다: 맥 앱 창의 WebKit은 있다고 답하면서 스크롤한 뒤에는 지키지 않는다 (12/27에 재 봄)
  * lines = 그린 줄들(바뀌면 새 줄을 잰다), changed = 대화가 바뀐 시각
  */
 export function useChatPlace(ref: RefObject<HTMLElement | null>, { id, lines, changed, aim }: { id: string; lines: unknown; changed?: string; aim?(el: HTMLElement): HTMLElement | null | undefined }) {
@@ -54,8 +74,6 @@ export function useChatPlace(ref: RefObject<HTMLElement | null>, { id, lines, ch
   const align = () => {
     const el = ref.current
     if (!el || !el.clientHeight) return
-    // 맞추는 동안에는 브라우저가 스스로 자리를 옮기지 않게 한다: 그 스크롤 사건이 사용자가 움직인 것으로 읽힌다
-    el.style.setProperty('overflow-anchor', 'none')
     const aimed = aimRef.current?.(el)
     const line = aimed ? null : place.current && linesOf(el).find((l) => l.dataset.at === place.current?.at)
     if (aimed) el.scrollTop += topIn(el, aimed) - (el.clientHeight - aimed.offsetHeight) / 2
@@ -65,23 +83,21 @@ export function useChatPlace(ref: RefObject<HTMLElement | null>, { id, lines, ch
     atEnd.current = nearEnd(el)
     setBehind(!atEnd.current)
   }
-  /** 사용자가 움직인 뒤 보던 줄. 브라우저가 스스로 지키지 않을 때만 쓴다. data-at은 겹칠 수 있어 요소로 기억한다 */
-  const seen = useRef<{ li: HTMLElement; top: number } | null>(null)
-  const look = (el: HTMLElement) => {
-    if (holdsItself()) return
-    const lines = linesOf(el).map((li) => ({ li, top: topIn(el, li) }))
-    seen.current = lines.filter((l) => l.top <= 0).pop() ?? lines[0] ?? null
-  }
+  /** 사용자가 움직인 뒤 보던 곳과 그때의 전체 높이. data-at은 겹칠 수 있어 요소로 기억한다 */
+  const seen = useRef<{ path: { at: Element; top: number }[]; height: number }>({ path: [], height: 0 })
+  const look = (el: HTMLElement) => { seen.current = { path: edgeOf(el), height: el.scrollHeight } }
   const hold = () => {
-    const el = ref.current, s = seen.current
-    if (!el || !el.clientHeight || !s || s.li.parentElement !== el || holdsItself()) return
-    const moved = topIn(el, s.li) - s.top
+    const el = ref.current
+    if (!el || !el.clientHeight) return
+    seen.current.height = el.scrollHeight
+    const s = seen.current.path.filter((x) => el.contains(x.at)).pop()
+    if (!s) return
+    const moved = s.at.getBoundingClientRect().top - el.getBoundingClientRect().top - s.top
     if (Math.abs(moved) >= 1) el.scrollTop += moved
   }
   const settled = () => {
     if (settling.current && ref.current) look(ref.current)
     settling.current = false
-    ref.current?.style.removeProperty('overflow-anchor')
   }
   const alignRef = useRef(align)
   alignRef.current = align
@@ -97,6 +113,7 @@ export function useChatPlace(ref: RefObject<HTMLElement | null>, { id, lines, ch
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
+    el.style.setProperty('overflow-anchor', 'none')
     if (settling.current) alignRef.current()
     else if (atEnd.current) { el.scrollTop = el.scrollHeight; look(el) }
     else setBehind(true)
@@ -129,6 +146,8 @@ export function useChatPlace(ref: RefObject<HTMLElement | null>, { id, lines, ch
   const onScroll = () => {
     const el = ref.current
     if (!el || !el.clientHeight || (settling.current && Math.abs(el.scrollTop - mine.current) < 2)) return
+    // 줄이 짧아져 브라우저가 맨 아래로 당긴 것은 사용자가 내린 것이 아니다: 보던 줄로 되돌린다
+    if (!settling.current && !atEnd.current && el.scrollHeight < seen.current.height && nearEnd(el)) return hold()
     settled()
     atEnd.current = nearEnd(el)
     if (atEnd.current) setBehind(false)
