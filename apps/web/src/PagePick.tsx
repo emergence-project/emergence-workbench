@@ -1,13 +1,14 @@
 // 자기 메뉴가 없는 화면(피드백 · 소개 · 앱 문서 · 기록 …)에서 고른 글의 「대화에 첨부」 (12/26 피드백 19:35).
 // 노트 · 보고서 · 편집기 · PDF(Comments.tsx · PdfView.tsx), 작업물의 글(OutputBody.tsx), 에이전트의 답(ChatQuote.tsx)은 자기 메뉴를 띄우므로 뺀다
 import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { LIBRARY_RID } from '@rw/core'
-import { useAdmin } from './admin'
 import { useChatList } from './AgentChatParts'
-import { APP_RID, CENTRAL_RID } from './api'
+import { APP_RID, appDocsApi, CENTRAL_RID } from './api'
 import { AttachBox, PickActions } from './PickBox'
 import { appDocOpen, usePickChat } from './pickChat'
 import { placeOfPick, type Place } from './pickedRange'
+import { qk } from './queries'
 import { RecordMenu } from './RecordMenus'
 import { parseRoute, type Route } from './router'
 import { screenLine } from './screenView'
@@ -59,8 +60,9 @@ export function PagePick() {
 
 type Opened = { pick: PagePicked; place: Place }
 function PagePickAt({ got, open, setGot, setOpen }: { got: PagePicked | null; open: Opened | null; setGot(v: PagePicked | null): void; setOpen(v: Opened | null): void }) {
-  const admin = useAdmin(), app = useChatList().data?.app
-  const rid = pagePickRid(parseRoute(location.hash), admin && !!app)
+  // 앱 문서 옆 패널과 같은 값으로 가린다(appdocs/claims.tsx useDocAgent). 다르면 고른 글이 보이지 않는 입력칸에 붙는다
+  const admin = useQuery({ queryKey: qk.appDocs, queryFn: appDocsApi.list, enabled: false }).data?.admin, app = useChatList().data?.app
+  const rid = pagePickRid(parseRoute(location.hash), !!admin && !!app)
   if (open) return <AttachBox rid={rid} place={open.place} quote={open.pick.text} source={() => open.pick.from} onClose={() => setOpen(null)} />
   if (!got) return null
   return <PageMenu key={rid} rid={rid} pick={got} onClose={() => setGot(null)} onAttach={() => {
