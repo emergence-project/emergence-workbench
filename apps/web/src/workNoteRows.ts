@@ -85,15 +85,11 @@ export function looseAttach(s: WorkSaid): Attach {
 }
 
 /**
- * 줄마다 점에서 이어지는 선의 class (12/26 사용자 「병렬로 진행 중인 작업은 어떻게 표현하는거야?」 · 「시작전은 점선으로 이어지도록 하자」).
- * 진행 중이 둘 이상이면 왼쪽 실선 하나로 묶는다(par-start · par · par-end). 시작 전 작업으로 가는 선은 모두 점선이다:
- * 묶은 줄에서 휘어 들어가거나(par-next), 점에서 바로 내려간다(to-next. 접힌 나머지로 갈 때도)
+ * 줄마다 점에서 이어지는 선의 class (12/26 사용자 「진행 중인 것은 직선으로 잇고, 진행 예정인 것은 들여쓰기로 "ㄴ"자로」).
+ * down = 다음 줄로 내려가는 직선, under = 들여 쓰고 「ㄴ」자로 들어오는 시작 전 작업. 진행 중인 작업이 없으면 들일 곳이 없어 선도 없다.
+ * more = 뒤에 접힌 나머지가 있다
  */
 export function workSteps(shown: readonly { stage: WorkRow['stage'] }[], more: boolean): string[] {
-  const doing = shown.filter((r) => r.stage === 'doing').length, side = doing > 1
-  return shown.map((r, i) => {
-    const next = shown[i + 1]
-    if (!side || r.stage !== 'doing') return next || (more && r.stage === 'todo') ? 'to-next' : ''
-    return [i === 0 && 'par-start', next?.stage === 'doing' ? 'par' : 'par-end', next?.stage === 'todo' && 'par-next'].filter(Boolean).join(' ')
-  })
+  if (shown[0]?.stage !== 'doing') return shown.map(() => '')
+  return shown.map((r, i) => [r.stage === 'todo' && 'under', (i < shown.length - 1 || (more && r.stage === 'todo')) && 'down'].filter(Boolean).join(' '))
 }
