@@ -139,4 +139,45 @@ await caseOf('pick-capture-note', async (page, name) => {
   await check(page, name, await scrollTo(page, '.note-ask p', 0.8))
 })
 
+// 피드백을 등록할 때 가리킨 「등록」 단추의 말풍선이 뒤 화면의 글을 덮고 찍혔다 (12/26)
+await caseOf('feedback-capture-no-tip', async (page, name) => {
+  await page.goto(new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
+  await page.locator('[data-ui="대화 줄들"] > li').nth(50).waitFor({ state: 'attached' })
+  let image = ''
+  await page.route(/\/api\/feedback$/, (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    image = route.request().postDataJSON().image
+    return route.fulfill({ status: 500, json: { error: 'Not saved in this test' } })
+  })
+  const spot = await scrollTo(page, '[data-ui="대화 줄들"] li p', 0.5)
+  await page.locator('[data-feedback-ui].fb-toggle').first().click()
+  await page.mouse.click(spot.x, spot.y)
+  await page.locator('[data-ui="보낼 곳 메뉴"] [role="menuitem"]').filter({ hasText: '피드백으로' }).click()
+  const pop = page.locator('[data-feedback-ui].fb-pop')
+  await pop.locator('textarea').fill('시험')
+  await pop.locator('.fb-kind [role="radio"]').first().click()
+  const post = pop.locator('button[data-tip="⌘↵"]')
+  await post.hover()
+  const tip = page.locator('.tip-layer')
+  await tip.waitFor()
+  const r = await tip.boundingBox(), dark = await tip.evaluate((el) => getComputedStyle(el).backgroundColor)
+  await post.click()
+  for (let i = 0; i < 80 && !image; i++) await page.waitForTimeout(250)
+  assert(image, 'The feedback was not posted with a picture')
+  await fs.writeFile(`${out}/${name}-posted.jpg`, Buffer.from(image.split(',')[1] ?? '', 'base64'))
+  // 말풍선 자리에서 말풍선 바탕색인 점의 비율: 말풍선이 찍히면 절반을 넘고, 뒤 화면의 글자만으로는 넘지 않는다
+  const part = await page.evaluate(async ({ image, r, dark }) => {
+    const img = new Image(); img.src = image; await img.decode()
+    const c = document.createElement('canvas'); c.width = Math.floor(r.width); c.height = Math.floor(r.height)
+    const g = c.getContext('2d'); if (!g) return 1
+    g.drawImage(img, -Math.round(r.x), -Math.round(r.y))
+    const [R = 0, G = 0, B = 0] = (dark.match(/[\d.]+/g) ?? []).map(Number), d = g.getImageData(0, 0, c.width, c.height).data
+    let n = 0
+    for (let i = 0; i < d.length; i += 4) if (Math.abs((d[i] ?? 0) - R) + Math.abs((d[i + 1] ?? 0) - G) + Math.abs((d[i + 2] ?? 0) - B) < 60) n++
+    return n / (d.length / 4)
+  }, { image, r, dark })
+  if (process.env.RW_TEST_LOG) console.log(name, JSON.stringify({ part, dark, r }))
+  assert(part < 0.4, `The tooltip of the post button is in the picture (${Math.round(part * 100)}%)`)
+})
+
 process.exit(failed ? 1 : 0)
