@@ -1,5 +1,5 @@
 // ---------- 앱 문서 (명세 133, 서버 routes/appDocs.ts) ----------
-import type { AppDocActed, AppDocChat, AppDocCheck, AppDocCheckBody, AppDocFile, AppDocOk, AppDocOpen, AppDocReach, AppDocs as Served, AppDocsTree, AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
+import type { AppDocActed, AppDocChat, AppDocCheck, AppDocCheckBody, AppDocFile, AppDocOk, AppDocOpen, AppDocPrDid, AppDocReach, AppDocs as Served, AppDocsTree, AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { DevStatusReply, DocSearch } from '@rw/core/contract/devStatus'
 import { entrustApi } from './entrust'
 import { enc, json, req, send } from './http'
@@ -22,6 +22,7 @@ export const appDocsApi = {
   tree: () => req('/api/app-docs/tree').then((r) => json<AppDocsTree>(r)),
   file: (path: string, from?: string) => req(`/api/app-docs/file?path=${enc(path)}${from ? `&from=${enc(from)}` : ''}`).then((r) => json<AppDocFile>(r)),
   status: () => req('/api/app-docs/status').then((r) => json<DevStatusReply>(r)),
+  pr: (number: number) => req(`/api/app-docs/pr?number=${number}`).then((r) => json<AppDocPrDid>(r)),
   search: (q: string) => req(`/api/app-docs/search?q=${enc(q)}`).then((r) => json<DocSearch>(r)),
   write: (b: AppDocWriteBody) => req('/api/app-docs/write', screen(send('POST', b))).then((r) => json<AppDocWritten>(r)),
   act: (id: string, act: AppDocWriteAct['act']) => req('/api/app-docs/write/act', screen(send('POST', { id, act } satisfies AppDocWriteAct))).then((r) => json<AppDocActed>(r)),
