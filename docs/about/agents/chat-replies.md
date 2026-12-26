@@ -30,6 +30,7 @@ code:
   - apps/server/src/agentItems.ts
   - apps/server/src/agentRelay.ts
   - apps/web/src/CodeBlock.tsx
+  - apps/web/src/chatPlace.ts
 ---
 <!-- ko -->
 - **한 차례에 답 하나**(12/2): 한 차례가 끝나면 마지막 도구 뒤의 글을 모두 카드 하나에 묶습니다. 카드에는 늘 「복사」(카드의 원문 Markdown, 폰에서도)와 「이번 차례 끝 · 시간 · 컨텍스트」가 따릅니다. 그 앞 도구 사이에 쓴 짧은 글은 「과정」 줄 안에 「중간 보고」로 접히고, 과정 요약에 「중간 보고 n」이 붙습니다. 아직 도는 차례의 글은 쓰는 대로 보이다가 차례가 끝나면 묶입니다.
@@ -46,6 +47,7 @@ code:
 - **피드백 처리 기록 줄**(11/23): 어느 피드백(시각 · 화면 › 부분)인지와 상태가 적혀, 피드백 화면이 묶음 대화를 항목별로 나눠 보입니다.
 - 할 일은 지금 하는 일 한 줄로 보이고, 누르면 목록이 펼쳐집니다. 대화가 끝나거나 멈추면 하는 중이던 단계도 「남음」으로 보입니다(12/26). 계획과 사용자의 지시도 복사할 수 있습니다.
 - 위로 올려 읽는 동안에는 새 줄이 와도 그 자리에 있고, 「↓ 최신으로」로 내려갑니다.
+- **마지막으로 보던 자리**(12/26): 대화를 다시 열면 마지막으로 보던 자리에서 시작합니다. 맨 아래까지 본 대화와 처음 여는 대화는 맨 아래에서, 위로 올려 읽던 대화는 읽던 줄에서 열리고 「↓ 최신으로」가 보입니다. 수식이나 그림이 늦게 떠서 줄이 길어져도 그 자리를 지킵니다. 앱을 새로 고쳐도 남고, 이 브라우저에만 최근 100개 대화까지 둡니다. 대화에서 그림을 눌러 크게 보면 옆 대화는 그 그림이 있던 줄에서 시작합니다.
 ### 목적
 - 긴 차례에서도 에이전트의 결론을 바로 찾고, 답에 나온 대화 · 피드백 · PR · 파일로 바로 갑니다.
 ### 의도
@@ -112,6 +114,7 @@ code:
 - **Feedback handling lines** (11/23) name the feedback (time · screen › part) and its state, so the Feedback page can split a bundled conversation by item.
 - To-dos show as one line, the current one, and open to the full list. When the conversation ends or stops, a step that was in progress shows as "Left" (12/26). Plans and the user's messages can be copied too.
 - While the user scrolls up to read, new lines do not move them, and "↓ Latest" takes them down.
+- **Last place read** (12/26): a conversation reopens where the user last was. One read to the end, or opened for the first time, opens at the end. One left while scrolled up opens at the line being read, with "↓ Latest" shown. The place holds when math or pictures load late and lines grow. It survives a reload and is kept in this browser only, for the latest 100 conversations. When a picture in a conversation is opened large, the conversation beside it starts at the line with that picture.
 ### Purpose
 - Find the agent's conclusion at once even in a long turn, and go straight to the conversations, feedback, pull requests and files an answer names.
 ### Intent
