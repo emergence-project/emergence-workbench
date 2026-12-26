@@ -758,7 +758,7 @@ export const PHONE_SCREENS = [
   ['phone-tasks', '#/projects/{rid}/tasks', '폰 프로젝트 보기'],
   // 폰의 프로젝트 화면 (12/26): 기록은 맥의 작은 카드, 「고쳐서 승인」 창, 이 프로젝트의 대화
   ['phone-records', '#/projects/{rid}/records', '폰 기록 목록'],
-  ['phone-approve', '#/projects/{rid}/tasks', '맡기기 창', ['[data-ui="판단 카드"] >> nth=1', '[data-ui="고쳐서 승인"]']],
+  ['phone-approve', '#/projects/{rid}/tasks', '맡기기 창', ['[data-ui="판단 카드"][data-ui-item^="2026-10-07-five"]', '[data-ui="고쳐서 승인"]']],
   ['phone-project-chats', '#/projects/{rid}/chats', '폰 프로젝트 대화'],
   ['phone-chats', '#/agent', '폰 대화 목록'],
   ['phone-chat', '#/agent/{done}', '지시 보내기'],
