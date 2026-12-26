@@ -36,7 +36,7 @@ was: [project/record-input]
 - 글 앞에 "10/20까지 —"처럼 날짜를 쓰면 마감이 됩니다.
 - 입력란은 이 프로젝트에 남깁니다. 필터에서 곳을 골랐으면 그곳에 남깁니다. 할 일 · 메모 · 질문 · 지시는 모두 기록(`workbench/comments/`)에 남습니다.
 - 할 일 카드마다 붙은 곳(노트 · 주제)이 적힙니다. 빠른 메모(M 키)의 할 일도 기록에 남습니다.
-- 고른 글 메뉴의 「기록」은 고른 글 바로 아래에 같은 입력란을 엽니다(12/26).
+- 고른 글 메뉴의 「기록」은 고른 글 바로 아래에 같은 입력란을 엽니다(12/26). 프로젝트의 대화에서 고른 글은 이 프로젝트에 남고, 글 끝에 그 대화의 링크가 붙습니다.
 - 기록 입력란과 종류 필터에는 「지시」가 없습니다. 맡길 일은 에이전트 입력란에 쓰고, 지금 연 노트가 자동으로 붙습니다.
 - 예전에 남긴 지시는 오른쪽 기록 패널 필터의 「질문」과 함께 보이고, 「대화 보기」로 그 대화를 엽니다. 자동 분류도 메모 · 할 일 · 질문으로만 나누고, 할 일 아래 입력란은 묻기만 합니다.
 - 소개의 다른 절에 나오는 기록의 지시는 예전 기록과, 에이전트가 MCP로 남긴 지시입니다. 보고서로 받을 큰 일은 작업으로 맡깁니다.
@@ -85,7 +85,7 @@ was: [project/record-input]
 - Start the text with a date such as "10/20까지 —" (by 10/20) to set a deadline.
 - The input saves to this project, or to the place selected in the filter. To-dos, memos, questions and instructions all go in the records (`workbench/comments/`).
 - Each to-do card names where it belongs (a note, a topic). To-dos from the quick memo (M key) also go in the records.
-- "Record" in the selection menu opens the same input right below the selected text (12/26).
+- "Record" in the selection menu opens the same input right below the selected text (12/26). Text selected in a project's conversation is kept in the project, with a link to that conversation at the end.
 - The record input and the kind filter have no "Instruction". Write work to hand over in the agent input. The open note is attached by itself.
 - Instructions left earlier show with "Question" in the filter of the right Records panel, and "See conversation" opens their conversation. Auto-sort only uses memo, to-do and question, and the input under a to-do only asks.
 - Record instructions in other sections of this About are earlier records and instructions that agents left over MCP. Bigger work that needs a report goes to a task.

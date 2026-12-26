@@ -18,7 +18,7 @@ import { RecordComposer } from './RecordComposer'
 import type { RecordDraft } from './RecordContext'
 import { recordDrafts } from './recordDrafts'
 
-/** 고른 글로 할 수 있는 두 가지. 작업물 · 에이전트의 답은 첨부만, 이미 칠한 글은 기록만 */
+/** 고른 글로 할 수 있는 두 가지. 작업물과 프로젝트 밖의 대화는 첨부만, 이미 칠한 글은 기록만 */
 export function PickActions({ disabled, onAttach, onRecord }: { disabled?: boolean; onAttach?(button: Element): void; onRecord?(button: Element): void }) {
   return <>
     {onAttach && <button type="button" data-ui="대화에 첨부" disabled={disabled} title={t('할 말을 적어 에이전트 대화의 입력란에 붙입니다. 보내지는 않습니다', 'Write a note and attach it to an agent conversation. Nothing is sent yet')} onClick={(e) => onAttach(e.currentTarget)}><span className="ico">{Icon.spark}</span> {t('대화에 첨부', 'Attach to chat')}</button>}
@@ -81,14 +81,17 @@ export function AttachBox({ place, quote, source, rid, here, onAttach, onClose }
   </PickPopover>
 }
 
-/** 고른 글을 기록으로 남기는 칸. 남기면 닫고, 오른쪽에 무엇이 열려 있든 그대로 둔다 */
-function RecordBox({ place, rid, target, draft, onClose }: { place: Place; rid: string; target: CommentTarget; draft: RecordDraft; onClose(): void }) {
+/**
+ * 고른 글을 기록으로 남기는 칸. 남기면 닫고, 오른쪽에 무엇이 열려 있든 그대로 둔다.
+ * origin: 대화에서 고른 글이면 그 대화의 링크 (RecordComposer가 기록의 끝에 붙인다). onView: 「보기」가 오른쪽 기록 칸 대신 여는 곳
+ */
+export function RecordBox({ place, rid, target, draft, origin, onView, onClose }: { place: Place; rid: string; target: CommentTarget; draft: RecordDraft; origin?: string; onView?(id: string): void; onClose(): void }) {
   const saved = (id: string) => {
     onClose()
-    flash(t('기록에 남김', 'Saved to records'), { label: t('보기', 'View'), run: () => { patch(keyOf(rid, target.target), { active: id }); openRecordsSidebar() } })
+    flash(t('기록에 남김', 'Saved to records'), { label: t('보기', 'View'), run: () => { if (onView) return onView(id); patch(keyOf(rid, target.target), { active: id }); openRecordsSidebar() } })
   }
   return <PickPopover place={place} label={t('기록 남기기', 'Leave a record')} onClose={onClose}>
-    <RecordComposer rid={rid} target={target} pick={draft} onSaved={saved} />
+    <RecordComposer rid={rid} target={target} pick={draft} origin={origin} onSaved={saved} />
   </PickPopover>
 }
 

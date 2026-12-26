@@ -59,11 +59,12 @@ function AgentPill({ agent, onPick, onWidth }: { agent: AgentKind; onPick(a: Age
 }
 
 /**
- * pick: 고른 글 아래에 뜬 칸 (12/26). 쓰던 글은 오른쪽 입력란과 따로 두고, 가리키기와 남길 곳은 보이지 않는다. 남기면 onSaved
+ * pick: 고른 글 아래에 뜬 칸 (12/26). 쓰던 글은 오른쪽 입력란과 따로 두고, 가리키기와 남길 곳은 보이지 않는다. 남기면 onSaved.
+ * origin: 대화에서 고른 글이면 그 대화의 링크. 기록의 끝에 붙이고, 대화의 글은 칠하지 않으므로 색을 고르지도 남기지도 않는다
  */
-export function RecordComposer({ rid, target, compact = false, pick, onSaved }: {
+export function RecordComposer({ rid, target, compact = false, pick, origin, onSaved }: {
   rid: string; target: CommentTarget; /** 쓰지 않을 때는 한 줄 (넓은 기록 화면, 12/26): 누르거나 적던 글이 있으면 펼친다 */ compact?: boolean
-  pick?: RecordDraft; onSaved?(id: string): void
+  pick?: RecordDraft; origin?: string; onSaved?(id: string): void
 }) {
   const slot = keyOf(rid, target.target), key = pick ? `${slot}#pick` : slot
   const defaultColor = useHighlightColor()
@@ -112,8 +113,8 @@ export function RecordComposer({ rid, target, compact = false, pick, onSaved }: 
     try {
       const a = draft.attachment
       // 부른 글은 메모로 보낸다: 서버가 글의 @에이전트를 읽어 질문으로 바꾸고 그 에이전트에게 바로 넘긴다. 부르지 않은 질문은 질문으로 남기만 한다
-      const result = await recordWrites(rid).add(target.target, { kind: readSaid(draft).agent ? '메모' : draft.kind, title: target.title, source: target.source, text: draft.text,
-        ...a, ...(a.quote && { color: draft.color }) })
+      const result = await recordWrites(rid).add(target.target, { kind: readSaid(draft).agent ? '메모' : draft.kind, title: target.title, source: target.source, text: origin ? `${draft.text.trimEnd()}\n\n${origin}` : draft.text,
+        ...a, ...(a.quote && !origin && { color: draft.color }) })
       patch(slot, { active: result.entry.id })
       saved = result.entry.id
     } catch (e) { error = (e as Error).message }
@@ -143,7 +144,7 @@ export function RecordComposer({ rid, target, compact = false, pick, onSaved }: 
     {pointing && <RecordPointer onPick={onPoint} onCancel={cancelPointing} />}
     {a.part && <div className="record-attached"><span title={a.part}>{t('가리킨 곳', 'Pointed at')} · {uiShown(a.part)}{a.partText && ` “${a.partText}”`}</span>{!pick && <IconButton sm aria-label={t('가리킨 곳 제거', 'Remove pointed part')} title={t('제거', 'Remove')} disabled={busy} onClick={() => setDraft({ ...draft, attachment: { ...a, part: undefined, partText: undefined } })}>×</IconButton>}</div>}
     {/* 고른 글과 그 색을 한 줄로: 맨 앞 색 동그라미를 누르면 색을 바꾼다 (10/19 피드백 10:09) */}
-    {a.quote && <div className="record-attached"><PaintPicker color={draft.color} disabled={busy} onChange={(color) => setDraft({ ...draft, color })} /><span title={a.quote}>{pick ? a.quote : <>{t('고른 글', 'Selection')}{a.line ? t(` · ${a.line}줄`, ` · line ${a.line}`) : a.page ? t(` · ${a.page}쪽`, ` · p. ${a.page}`) : ''} “{a.quote}”</>}</span>
+    {a.quote && <div className="record-attached">{!origin && <PaintPicker color={draft.color} disabled={busy} onChange={(color) => setDraft({ ...draft, color })} />}<span title={a.quote}>{pick ? a.quote : <>{t('고른 글', 'Selection')}{a.line ? t(` · ${a.line}줄`, ` · line ${a.line}`) : a.page ? t(` · ${a.page}쪽`, ` · p. ${a.page}`) : ''} “{a.quote}”</>}</span>
       {!pick && <IconButton sm aria-label={t('고른 글 제거', 'Remove selection')} title={t('제거', 'Remove')} disabled={busy} onClick={() => setDraft({ ...draft, attachment: {} })}>×</IconButton>}</div>}
     {/* 댓글 입력란(ComposeBox)과 같은 상자와 ↑ (12/26). 종류 줄과 에이전트 알약이 있어 따로 그린다 */}
     <div className="ac-composer ac-composer-sm fbp-compose">

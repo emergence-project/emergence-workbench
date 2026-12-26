@@ -32,7 +32,8 @@ code:
   - 「대화에 첨부」와 「기록」은 고른 글 아래에 같은 모양의 칸을 엽니다(12/26). 칸은 적는 만큼 커지고, 화면 높이의 절반을 넘으면 안에서 스크롤합니다.
   - 「대화에 첨부」 칸에서 클립을 누르면 고른 글과 적은 말이 한 덩어리로 대화의 입력란에 붙습니다. 보내지는 않습니다. 받을 대화는 지금 열린 대화이고, 없으면 새 대화입니다. 칸 아래의 알약에서 이 프로젝트의 다른 대화로 바꿉니다. 프로젝트에서 연 개념노트의 글도 옆에 있는 그 프로젝트의 대화에 붙습니다.
   - 「기록」 칸에서는 할 일, 메모, 질문 가운데 하나로 남깁니다. `@codex`처럼 에이전트를 부르면 알약이 되고 종류가 질문이 됩니다. 남겨도 오른쪽에 열린 것은 바뀌지 않고, 「기록에 남김 · 보기」만 잠깐 보입니다.
-- 작업물의 글과 에이전트의 답을 고르면 같은 칸의 「대화에 첨부」가 뜹니다. 「기록」은 없습니다.
+- 프로젝트의 대화에서 글을 골라도 「대화에 첨부」와 「기록」이 뜹니다. 「기록」은 고른 글과 적은 말을 그 대화의 링크와 함께 이 프로젝트의 기록에 남깁니다. 색은 없습니다.
+- 작업물의 글과 라이브러리 · 중앙 · 앱 고치기 · 토론의 대화에서 글을 고르면 같은 칸의 「대화에 첨부」가 뜹니다. 「기록」은 없습니다.
   - 피드백, 소개, 앱 문서 같은 나머지 화면의 글도 같습니다(12/26). 프로젝트 밖의 화면에서는 오른쪽 사이드바에 열린 대화가 받고, 없으면 중앙 대화가 받습니다. 알약에서 다른 최근 대화로 바꿉니다. 앱 문서의 글 한 장을 연 화면에서는 앱 고치기 대화가 받습니다. 에이전트는 어느 화면의 글인지도 함께 받습니다. 입력칸, 단추, 터미널의 글에는 뜨지 않습니다.
 - 사용자는 하이라이트의 색을 바꾸고, 코멘트를 달고, 지웁니다.
 - 에이전트 대화가 질문에 답합니다. 대화는 질문한 파일을 읽습니다. 앱은 대화의 마지막 글을 기록에 답으로 적습니다. 사용자가 AI의 API 키를 설정했으면 그 AI가 한 번 답합니다.
@@ -82,6 +83,10 @@ code:
   - 까닭: 같은 글을 골라도 화면마다 단추와 적는 곳이 달랐고, 대화로 갈지 기록에 남을지 누르기 전에 알 수 없었다. 버린 안: 칸 안의 체크로 고르기(어디로 갈지 보내기 직전에야 보인다).
   - 다시 볼 때: 사용자가 첨부한 뒤 대화에서 보내기를 자주 잊을 때.
   - 출처: 피드백 12/26 18:31
+- **프로젝트의 대화에서 고른 글도 「기록」으로 남긴다. 프로젝트 밖의 대화에는 두지 않는다(사용자 승인).** (2026-12-26)
+  - 까닭: 같은 글 고르기가 대화에서만 달랐다. 프로젝트 밖의 대화에는 기록을 둘 곳이 없다. 버린 안: 그런 대화의 글을 달력의 메모로 남기기(쓸 일이 드문데 새로 만들 것이 많다).
+  - 다시 볼 때: 프로젝트 밖의 대화에서도 글을 남기고 싶을 때.
+  - 출처: 피드백 12/26 18:31
 
 <!-- en -->
 - If two panes are on and the user opens a reference, a statement or a concept note while they write a note, the app shows it in the side pane.
@@ -90,7 +95,8 @@ code:
   - "Attach to chat" and "Record" open a box of the same shape below the selected text (12/26). The box grows with the text, and scrolls inside after half the height of the screen.
   - In the "Attach to chat" box, the clip attaches the selected text and the user's words to the input of a conversation as one piece. Nothing is sent. The conversation is the one that is open, or a new one if none is open. The pill at the bottom of the box changes it to another conversation of this project. Text from a concept note opened in a project also goes to that project's conversation beside it.
   - In the "Record" box, the user leaves a to-do, a memo or a question. Calling an agent, such as `@codex`, turns into a pill and makes the record a question. What is open on the right does not change, and only "Saved to records · View" shows for a moment.
-- Selecting text in an output or in an agent's answer offers "Attach to chat" with the same box. "Record" is not there.
+- Selecting text in a project's conversation also offers "Attach to chat" and "Record". "Record" keeps the selected text and the user's words in the records of the project, with a link to the conversation. It has no color.
+- Selecting text in an output, or in a conversation of the library, Central, app fixing or a debate, offers "Attach to chat" with the same box. "Record" is not there.
   - Text on the other screens, such as Feedback, About and App docs, works the same way (12/26). On a screen outside a project, the conversation open in the right sidebar gets it, or the Central conversation if none is open. The pill changes it to another recent conversation. On a page that shows one app document, an app fix conversation gets it. The agent also gets the name of the screen that the text is from. The button does not appear for text in an input, a button or the terminal.
 - The user can change the color of a highlight, add a comment to it, and delete it.
 - An agent conversation answers the question. The conversation reads the file that the question is about. The app writes the last message of the conversation in the record as the answer. If the user sets an API key for an AI, that AI answers once.
@@ -138,4 +144,8 @@ code:
 - **Selected text has two actions, "Attach to chat" and "Record", and both are written in the same box below the text. "Comment" and "Question" merge into "Record" (approved by the user, mockup C-7).** (2026-12-26)
   - Why: the buttons and the place to write differed from screen to screen, and the user could not tell beforehand whether the words went to a conversation or to the records. Rejected: a check box inside one box (the destination shows only right before sending).
   - Revisit when: the user often forgets to send after attaching.
+  - Source: feedback 12/26 18:31
+- **Text selected in a project's conversation can also be kept with "Record". Conversations outside a project do not have it (approved by the user).** (2026-12-26)
+  - Why: selecting text worked differently only in conversations. A conversation outside a project has no place for records. Rejected: keeping such text as a calendar memo (rarely needed, and much to build).
+  - Revisit when: the user wants to keep text from conversations outside a project.
   - Source: feedback 12/26 18:31
