@@ -15,6 +15,7 @@ import { assertPrivateRemote } from '../personalRepo.js'
 import { registerAgentCentral } from './agentCentral.js'
 import { registerAgentBoard } from './agentBoard.js'
 import { registerAgentGuideCard } from './agentGuideCard.js'
+import { registerAgentTaskCard } from './agentTaskCard.js'
 import { registerAppSpecs } from './appSpecs.js'
 import { registerChatOutside } from './agentChatOutside.js'
 import { pickOk, registerClaudeAccounts } from './claudeAccounts.js'
@@ -486,6 +487,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   registerAgentCentral(app, chats, ctx, device)
   registerAgentBoard(app, chats, ctx)
   registerAgentGuideCard(app, chats, ctx)
+  registerAgentTaskCard(app, chats, ctx)
   registerAppSpecs(app, chats, device)
   registerChatOutside(app, chats, { sandbox: ctx.opts.sandbox })
   registerAgentRoom(app, chats)

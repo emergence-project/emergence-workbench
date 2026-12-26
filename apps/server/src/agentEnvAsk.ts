@@ -14,7 +14,7 @@ import { LIVE, now, wireOf, type Session, type Stored } from './agentChatsBase.j
 import { OPEN_CARDS_MAX } from './agentFeedbackCard.js'
 import { within } from './agentPlaces.js'
 import { ownComputer } from './agentSandbox.js'
-import { TopicCardChats } from './agentTopicCard.js'
+import { TaskCardChats } from './agentTaskCard.js'
 import { realAt, type AddedFolder } from './envFolderParts.js'
 import { listedFor, siteListed, siteOf } from './envNet.js'
 import { t } from './i18n.js'
@@ -48,7 +48,7 @@ const shown = (it: EnvCard) => {
   return `${it.answer === 'denied' ? t('거절함', 'Refused') : it.answer === 'chat' ? t('이 대화만 허락함', 'Allowed in this conversation') : t('환경에 추가함', 'Added to the environment')} · ${what} · ${it.place}`
 }
 
-export abstract class EnvAskChats extends TopicCardChats {
+export abstract class EnvAskChats extends TaskCardChats {
   /** env_request: 카드를 연다. 열 것이 없으면 까닭을 돌려준다 */
   async envAsk(id: string, b: EnvAskBody): Promise<EnvAsked> {
     const c = this.must(id), d = this.deps.env, env = envOf(c.rid)

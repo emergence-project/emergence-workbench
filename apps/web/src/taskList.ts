@@ -1,6 +1,7 @@
 import { taskTurn, type BlockStatus } from '@rw/core'
 import type { Task } from './api/tasks'
 import { t } from './i18n'
+import { NOT_STARTED, notStarted } from './taskFacts'
 import { TASK_STATE_LABEL } from './taskView'
 
 /**
@@ -51,6 +52,8 @@ export function taskListRow(task: Task): TaskListRow {
     const state = OLD_STATE[task.state], turn = taskTurn(task)
     return { task, state, text: turn === 'confirm' ? t('확인만', 'Confirm only') : TASK_STATE_LABEL[task.state], dot: DOT[state], turn: turn === 'decide' ? 'mine' : turn, cautions: 0 }
   }
+  // 묶음과 차례는 에이전트 차례 그대로 두고, 글과 점만 바꾼다
+  if (notStarted(s, task.v2?.chat)) return { task, state: s.top, text: NOT_STARTED, dot: DOT.held, turn: null, cautions: 0 }
   const reasons = s.reasons.map((r) => r.kind === 'plan-confirm' ? t('1절 확인', 'Confirm section 1') : r.kind === 'end-confirm' ? t('완료 조건 확인', 'Confirm the done condition') : `${TASK_LIST_LABEL[r.kind]} ${r.count}`)
   const note = s.note && NOTE[s.note]
   const text = reasons.length ? reasons.join(' · ') : s.top === 'held' ? note ?? TASK_LIST_LABEL.held : [TASK_LIST_LABEL[s.top], note].filter(Boolean).join(' · ')

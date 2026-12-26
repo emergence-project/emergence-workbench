@@ -242,6 +242,11 @@ export const DEFAULT_SCREENS = [
   ['agent-topic-long', '#/agent/{done}', '바꿀 주제'],
   ['agent-topic-edit', '#/agent/{done}', '주제 설명', ['주제 수정하기 버튼']],
   ['agent-topic-done', '#/agent/{done}', '주제 제안 카드'],
+  // 작업 제안 카드 (12/26 피드백 19:15): 물음이 있는 카드 · 가장 짧은 카드 · 물음을 눌러 연 「수정」 창(커서가 그 칸에) · 답한 뒤의 줄 (shots.mjs)
+  ['agent-task-card', '#/agent/{done}', '제안한 작업'],
+  ['agent-task-short', '#/agent/{done}', '제안한 작업'],
+  ['agent-task-edit', '#/agent/{done}', '작업 칸의 물음', ['작업 물음에 답하기']],
+  ['agent-task-done', '#/agent/{done}', '작업 제안 카드'],
   // 폴더 · 사이트를 청하는 카드 (명세 138): 폴더 · 사이트 · 답한 뒤의 줄 (shots.mjs)
   ['agent-env-folder', '#/agent/{done}', '청한 폴더나 사이트'],
   ['agent-env-site', '#/agent/{done}', '청한 폴더나 사이트'],

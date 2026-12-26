@@ -11,16 +11,25 @@ import { draftMap } from './unsent'
 const kept = draftMap<{ base: string; value: string }>()
 const keyOf = (scope: string, field: string) => `${scope}\u0000${field}`
 
-/** useState 자리에 쓴다. scope는 고치는 대상(예: `topic:<프로젝트>:<주제>`), field는 칸 이름 */
-export function useKept<T>(scope: string, field: string, initial: T): [T, Dispatch<SetStateAction<T>>] {
+/**
+ * useState 자리에 쓴다. scope는 고치는 대상(예: `topic:<프로젝트>:<주제>`), field는 칸 이름.
+ * carry를 주면 바깥에서 값이 바뀌어도 고침을 버리지 않는다: (옛 값, 고친 값, 새 값)을 합친 값으로 잇는다. 창이 열린 동안에도 그렇다
+ */
+export function useKept<T>(scope: string, field: string, initial: T, carry?: (from: T, mine: T, next: T) => T): [T, Dispatch<SetStateAction<T>>] {
   const key = keyOf(scope, field)
   const base = JSON.stringify(initial)
   const [value, setValue] = useState<T>(() => {
     const k = kept.get(key)
     if (k && k.base === base) return JSON.parse(k.value)
+    if (k && carry) return carry(JSON.parse(k.base), JSON.parse(k.value), initial)
     kept.delete(key)
     return initial
   })
+  const [from, setFrom] = useState(base)
+  if (carry && from !== base) {
+    setFrom(base)
+    setValue(carry(JSON.parse(from), value, initial))
+  }
   // 고친 값이 바뀔 때만 적는다 (저장 뒤 지운 것을 다시 그릴 때 되살리지 않게)
   useEffect(() => {
     const now = JSON.stringify(value)
@@ -30,6 +39,9 @@ export function useKept<T>(scope: string, field: string, initial: T): [T, Dispat
   }, [key, value])
   return [value, setValue]
 }
+
+/** 그 대상에 저장하지 않은 고침이 남아 있나 */
+export const hasKept = (scope: string): boolean => [...kept.keys()].some((k) => k.startsWith(`${scope}\u0000`))
 
 /** 저장했으면 그 대상의 고침을 모두 지운다 */
 export function forgetKept(scope: string): void {

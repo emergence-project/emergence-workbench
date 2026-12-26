@@ -62,7 +62,14 @@ code:
   - apps/web/src/TurnGroup.tsx
   - packages/core/src/task-turn.ts
   - apps/web/src/taskAnswerNotes.ts
-mcp: [list_tasks, read_task, add_task, report_task, record_run, checkpoint_task]
+  - apps/server/src/agentTaskCard.ts
+  - apps/server/src/routes/agentTaskCard.ts
+  - packages/core/src/contract/taskCard.ts
+  - packages/core/src/task-ref.ts
+  - apps/web/src/AgentTaskCard.tsx
+  - apps/web/src/AgentTaskEdit.tsx
+  - apps/web/src/taskCardFields.ts
+mcp: [list_tasks, read_task, add_task, task_propose, report_task, record_run, checkpoint_task]
 figure: TaskFlowFigure
 was: [project/instructions]
 ---
@@ -109,6 +116,13 @@ was: [project/instructions]
 - 형식 2를 켠 저장소에서 작업 만들고 맡기기: 작업 목록의 「＋ 작업 추가」 · 4절 남은 일의 「새 작업으로 ›」 · 내가 쓴 질문과 옛 지시 기록의 「작업으로 전환 ›」이 같은 창을 엽니다. 칸은 제목 · 주제 · 목표 · 완료 조건 · 참고 자료이고, 아래 줄에서 대화 입력란과 같은 고르기로 에이전트 · 모델 · 계정 · 노력을 고릅니다. 「만들고 맡기기」를 누르면 앱이 작업 파일을 만들고 이 컴퓨터에 새 대화를 열어 1절을 첫 말로 보냅니다. 완료 조건을 비우면 에이전트가 완료 조건과 계획을 한 번 제안하고, 사용자가 적은 목표는 그대로 둡니다.
   - 전환한 기록: 1절에 원문을 인용하고, 기록에 작업 링크와 「전환함 · 자동 처리 멈춤」을 붙입니다. 작업 문서의 1절에는 「원래 기록 ›」이 있어 그 기록으로 갑니다(1절의 출처 줄에서 읽으므로 그 줄을 지우면 없어집니다). 같은 기록을 다시 전환하면 있는 작업을 엽니다. 답하기 · 완료는 그대로입니다.
   - 노트에 반영: 승인했고 근거가 그대로인 주장에 있습니다. 사용자가 Markdown 노트와 절을 고르면 앱이 주장마다 문단 하나(주장 문장 · 조건 · 출처 링크)를 그 절 끝에 넣습니다. 에이전트를 부르지 않고, 있는 문단은 바꾸지 않습니다. 쓰기 직전에 주장과 노트가 화면에서 본 것과 다르면 아무것도 쓰지 않습니다. 넣은 문단은 [수정 검토](#/about/common/edits)에 올라갑니다. 카드는 그 주장이 든 노트를 보이고, 다시 승인해 버전이 달라지면 노트의 문단도 다시 반영할지 묻습니다. 「⋯」의 「출처 링크 복사」로 얻은 링크를 손으로 쓴 글 뒤에 붙여도 똑같이 셉니다.
+  - 주 대화의 작업 제안(12/26, 도구 `task_propose`): 프로젝트의 주 대화는 작업 하나에 「작업을 만들까요?」 카드 하나를 냅니다. 답은 사용자만 합니다.
+    - 「만들기」는 작업만 만들고 대화를 열지 않습니다. 맡은 대화와 보고가 없는 새 형식 작업은 「시작 전」으로 보입니다.
+    - 카드에는 제목 · 내용 · 이유가 늘 보입니다. 지금까지 한 것 · 완료 조건 · 하지 않을 것 · 남길 결과 · 참고 자료는 에이전트가 채웠거나 물을 때만 보입니다.
+    - 에이전트는 모르는 것을 지어내지 않고 카드에 묻습니다(둘까지). 물음을 누르면 「작업 고쳐서 만들기」 창이 그 칸에서 열립니다. 답하지 않은 물음은 작업 문서에 「아직 모르는 것」으로 남습니다.
+    - 창을 닫아도 고친 글은 남습니다. 고친 글이 있으면 카드의 「만들기」는 그 글이 담긴 창을 엽니다. 에이전트가 같은 제목의 새 카드를 내면 고친 칸은 새 카드로 이어지고, 손대지 않은 칸만 새 글이 됩니다. 카드에 답하면 어느 기기에서 답했든 고친 글은 끝나고, 같은 제목의 다음 카드로 이어지지 않습니다.
+    - 참고 자료가 없는 파일 · 개념 · 논문을 가리키면 카드가 열리지 않고 에이전트가 까닭을 받습니다.
+    - 카드로 만든 새 형식 작업의 계획은 사용자가 확인한 것으로 적습니다. `task-format: 2`를 켜지 않은 저장소에서는 옛 형식의 작업으로 만듭니다.
   - 담당 대화가 없는 작업(12/26): 맡은 대화가 없거나 보관 · 삭제되었으면 작업 문서에 「주 대화에 말하기」가 보이고, 보관한 대화면 「대화 복원」도 보입니다. 누르면 에이전트 칸에 프로젝트의 주 대화가 열립니다. 사용자는 할 말만 적고, 주 대화가 직접 하거나 하위 대화에 넘깁니다.
     - 직접 할 때: 주 대화는 보고(`report_task`)와 실행 기록(`record_run`)에 작업 번호(`taskId`)를 적습니다. 주 대화는 그 작업을 맡은 대화가 되지 않습니다.
     - 넘길 때: 주 대화가 `chat_open`에 작업 번호와 덧붙일 말만 보냅니다. 연 하위 대화가 작업을 맡은 대화가 되고, 전달하지 못한 의견을 함께 받습니다. 목표 · 완료 조건 · 계획 · 참고 자료는 하위 대화가 작업 파일에서 읽습니다. 이미 맡은 대화가 일할 수 있는 작업은 서버가 넘기지 않습니다. 다른 컴퓨터의 대화가 맡은 작업도 그렇습니다.
@@ -136,6 +150,10 @@ was: [project/instructions]
 - 「지금」 줄은 결과를 보고하면 지워집니다.
 - 앱은 모르는 형식이거나 머리말에 오류가 있는 작업 파일에 쓰지 않습니다.
 ### 결정
+- **주 대화는 작업 하나를 카드 하나로 제안하고, 사용자가 만들면 작업만 생긴다. 일은 시작하지 않는다.** (2026-12-26)
+  - 까닭: 다음 할 일을 작업으로 남기려 해도 주 대화에는 길이 없었고, 하위 대화를 열면 일이 바로 시작됐습니다. 작업은 종류가 다양해 제목 · 내용 말고는 칸을 강제하지 않습니다.
+  - 다시 볼 때: 카드로 만든 작업이 시작되지 않고 쌓이거나, 사용자가 카드를 거의 매번 고쳐서 만들 때.
+  - 출처: 피드백 2026-12-26 19:15
 - **작업 문서 옆에서도 프로젝트의 대화를 쓴다. 전에는 작업을 맡은 대화 하나만 보였다.** (2026-12-26)
   - 까닭: 사용자가 결론과 근거를 읽다가 내용을 바로 물을 수 있어야 합니다.
   - 다시 볼 때: 작업에 줄 의견을 다른 대화에 적어 맡은 대화에 닿지 않는 일이 잦을 때.
@@ -154,8 +172,6 @@ was: [project/instructions]
   - 출처: #868, 사용자 결정 「안 A」
 - **보고서 본문 맨 위에는 판단에 쓰는 세 줄만 두고, 나머지는 정보 패널에 둔다.** (2026-11-30)
   - 출처: #830
-- **한국어 제목의 지시 파일 이름이 겹치지 않게 하고, `add_task`가 영어 이름 `slug`를 받는다.** (2026-12-02)
-  - 출처: #976
 - **모르는 형식이거나 머리말에 오류가 있는 작업 파일은 사라지지 않고 읽기 전용으로 남으며, 앱은 그 파일에 쓰지 않는다. 그 전에는 오류가 하나라도 있으면 목록에서 사라졌다.** (2026-12-18)
   - 까닭: 작업 형식 2를 쓰기 시작하면 옛 판의 앱이 새 형식 파일을 숨기거나 옛 모양으로 덮어쓸 수 있다. 오류가 있는 작업이 목록에서 사라지면 사용자가 그 작업을 찾지 못한다.
   - 다시 볼 때: 앱이 작업 형식 2를 읽고 쓰게 될 때(명세 106), 읽기 전용으로 둘 범위를 다시 정한다.
@@ -208,6 +224,13 @@ was: [project/instructions]
 - Creating and handing over a task in a repository with format 2: "+ Add task" in the task list, "Start as a new task ›" on remaining work in section 4, and "Turn into a task ›" on a question you wrote or an old instruction record all open the same dialog. It has title, topic, goal, done condition and references, and its bottom row has the same picker as the conversation input for agent, model, account and effort. "Create and hand over" makes the task file, opens a new conversation on this computer and sends section 1 as its first message. If you leave the done condition empty, the agent proposes a done condition and a plan once, and the goal you wrote stays as it is.
   - A record turned into a task: section 1 quotes the original text, and the record gets a link to the task and "Turned into a task · automatic handling stopped". Turning the same record again opens the existing task. Replying and completing work as before.
   - Put in a note: available on a claim that is approved and whose evidence has not changed. Choose a Markdown note and a section, and the app adds one paragraph per claim (statement, condition, source link) at the end of that section. It calls no agent and changes no existing paragraph. If the claim or the note differs from what the screen showed right before writing, nothing is written. The paragraphs go to [Edit review](#/about/common/edits). The card shows the notes that hold the claim, and when a new approval changes its version, it asks whether to update the paragraph too. A link from "Copy source link" in the "⋯" menu counts the same when you paste it after your own text.
+  - Tasks proposed by the main conversation (12/26, tool `task_propose`): the project's main conversation opens one "Create this task?" card per task. Only the user answers.
+    - "Create" only creates the task and opens no conversation. A new-format task with no conversation and no report shows as "Not started".
+    - The card always shows the title, the task and the reason. What was done so far, the done condition, what not to do, the result to leave and the references show only when the agent filled them in or asks about them.
+    - The agent does not make up what it does not know; it asks on the card (two questions at most). Clicking a question opens the "Edit and create the task" window at that field. A question left unanswered stays in the task document under "아직 모르는 것" (not known yet).
+    - Closing the window keeps the edited text. When there is edited text, "Create" on the card opens the window with it. When the agent opens a new card with the same title, the edited fields carry over to it and only the untouched fields take the new text. Answering the card, on any device, ends the edited text: it does not carry over to a later card with the same title.
+    - When a reference points to a file, concept or paper that does not exist, no card opens and the agent gets the reason.
+    - The plan of a new-format task created from a card is recorded as confirmed by the user. In a repository without `task-format: 2`, the card creates an old-format task.
   - A task that no conversation holds (12/26): when it has none, or the conversation is archived or deleted, the task document shows "Tell the main conversation", and for an archived conversation also "Restore conversation". The button opens the project's main conversation in the Agent pane. You write only what you want; the main conversation does the work itself or hands it to a sub-conversation.
     - Doing it itself: the main conversation passes the task id (`taskId`) with its report (`report_task`) and run records (`record_run`). It does not become the conversation that holds the task.
     - Handing it over: the main conversation sends `chat_open` only the task id and what it adds. The sub-conversation it opens holds the task and gets the comments that were not delivered. It reads the goal, done condition, plan and references from the task file. The server does not hand over a task whose conversation can still work, including one on another computer.
@@ -235,6 +258,10 @@ was: [project/instructions]
 - The "Now" line is removed when the result is reported.
 - The app does not write a task file with an unknown format or front matter errors.
 ### Decisions
+- **The main conversation proposes one task per card, and when the user creates it, only the task is made. No work starts.** (2026-12-26)
+  - Why: the main conversation had no way to leave the next steps as tasks, and opening a sub-conversation started the work at once. Tasks vary a lot, so only the title and the task itself are required.
+  - Revisit when: tasks created from cards pile up without being started, or the user edits almost every card before creating.
+  - Source: feedback 2026-12-26 19:15
 - **The project's conversations are available beside a task document too. Before, only the conversation that holds the task showed.** (2026-12-26)
   - Why: the user has to be able to ask about the content while reading the conclusion and its evidence.
   - Revisit when: comments meant for the task often go to another conversation and do not reach the one that holds it.
@@ -253,8 +280,6 @@ was: [project/instructions]
   - Source: #868, the user's decision "option A"
 - **The top of the report body keeps only the three rows the user decides with, and the rest goes to the Info panel.** (2026-11-30)
   - Source: #830
-- **Instruction file names from Korean titles do not collide, and `add_task` takes an English name, `slug`.** (2026-12-02)
-  - Source: #976
 - **A task file with an unknown format or front matter errors no longer disappears: it stays read-only, and the app does not write it. Before, one error removed the task from the list.** (2026-12-18)
   - Why: once task format 2 is written, an older version of the app could hide a new-format file or overwrite it in the old shape. When a task with an error disappears from the list, the user cannot find it.
   - Revisit when: the app reads and writes task format 2 (spec 106); decide again what stays read-only.

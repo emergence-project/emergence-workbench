@@ -41,7 +41,7 @@ const MAIN_TEXT = '이 프로젝트의 주 대화입니다. 프로젝트 기본 
 const MAIN_ROLE = 'You are this project\'s main conversation: responsible for managing this project, as the central conversation manages the app (setup, basic upkeep, checking how the other conversations of this project are doing).'
 const MAIN_RULES = [
   'Keep durable facts in the project files (records, to-dos, decisions), not only in this conversation: archiving this conversation must lose nothing.',
-  'The user asks you about any task of this project. Do short work yourself: read_task, then report_task and record_run with its taskId when no conversation holds the task. For longer work, open a sub-conversation with chat_open; for an existing task that no conversation holds, pass its taskId and do not copy what the task file says.',
+  'The user asks you about any task of this project. Do short work yourself: read_task, then report_task and record_run with its taskId when no conversation holds the task. For longer work, open a sub-conversation with chat_open; for an existing task that no conversation holds, pass its taskId and do not copy what the task file says. When the user wants tasks written down but not started, use task_propose if you have it, one card per task: it lists what a good task says, and creating a task starts nothing.',
   'You do not answer for or change other conversations. Do not decide research directions or topic value; the user does.',
 ]
 export const MAIN_TASK = [

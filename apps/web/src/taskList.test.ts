@@ -7,7 +7,7 @@ const tasks = [
   v2Task('closed', { top: 'closed', note: 'pause' }, 800),
   v2Task('done', { top: 'done' }, 10),
   v2Task('held', { top: 'held', note: 'paused-claims' }, 700),
-  v2Task('agent', { top: 'agent', note: 'first-report' }, 600),
+  v2Task('agent', { top: 'agent', note: 'first-report' }, 600, {}, 'chat-1'),
   v2Task('confirm', { top: 'confirm', reasons: [{ kind: 'plan-confirm', count: 1 }] }, 500),
   v2Task('undelivered', { top: 'undelivered', reasons: [{ kind: 'undelivered', count: 1 }] }, 400),
   v2Task('judge-old', { top: 'judge', reasons: [{ kind: 'judge', count: 12 }] }, 100),
@@ -44,6 +44,11 @@ describe('작업 목록의 상태 글 · 내 차례', () => {
     expect(row('held').text).toBe('멈춘 주장 있음')
     expect(row('closed').text).toBe('닫음 · 멈춤')
     expect(row('broken').turn).toBeNull()
+  })
+  it('맡은 대화도 첫 보고도 없으면 「시작 전」이다 (12/26). 자리와 차례는 그대로다', () => {
+    const r = taskListRow(v2Task('new', { top: 'agent', note: 'first-report' }, 1))
+    expect(r).toMatchObject({ text: '시작 전', state: 'agent', dot: 'stopped', turn: null })
+    expect(taskListRow(v2Task('again', { top: 'agent', note: 'rereport' }, 1)).text).toBe('에이전트 차례 · 재보고 대기')
   })
   it('주의는 주장마다 한 번만 세고 차례로 세지 않는다', () => {
     expect(row('judge-new').cautions).toBe(2)
