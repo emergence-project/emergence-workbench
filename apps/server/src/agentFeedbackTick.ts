@@ -21,6 +21,7 @@ import { claimedElsewhere, readClaims, releaseClaims, writeClaim } from './feedb
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
+import { fixedByPr, prInAppOrThrow } from './feedbackFixedBy.js'
 import { appWithStateError, freshAppMarks, pickSpec } from './feedbackSpec.js'
 
 /** 화면이 아는 피드백 그림 경로 (feedback/ 기준) */
@@ -336,12 +337,14 @@ export class FeedbackChats extends SharedChats {
       if (held) throw new WorkbenchError(400, held)
       return e
     }
-    const e = check()
     // state와 함께 온 app(✓)은 시안 복사 · 그림 · 판정을 쓰기 전에 거절한다 (12/2 재검토)
     const appBad = appWithStateError(b)
     if (appBad) throw new WorkbenchError(400, appBad)
     // 기록에 없는 제 PR이 그 답의 승인으로 합쳐지지 않게 (12/26 독립 검토)
     if (b.pr && c.pr && !c.merged && b.pr !== c.pr.number) throw new WorkbenchError(409, t(`이 대화의 PR #${c.pr.number}이 아직 합쳐지지 않아 다른 PR을 결과로 적지 않습니다`, `This conversation's own PR #${c.pr.number} is not merged yet, so another PR is not recorded as the result`))
+    // 다른 대화의 PR은 합쳐졌는지 확인하고 적는다. GitHub을 기다린 뒤에 항목을 읽는다 (feedbackFixedBy.ts)
+    const later = b.pr && b.pr !== resultPr(c)?.number && await fixedByPr(this.deps, b.pr) === 'later' ? b.pr : undefined
+    const e = check()
     // 명세만 보내며 새 app(✓)을 달면: 지금 처리의 결과인 PR이 합쳐져 지금 도는 앱에 들어 있음을 앱이 확인한 때만 받는다 (12/2 검토)
     const appChecked = !b.state && freshAppMarks(e.status?.done_when, b.done_when) ? await this.appHasPr(c, e.status?.commit) : false
     let pictures: string[] | undefined
@@ -381,13 +384,13 @@ export class FeedbackChats extends SharedChats {
     })
     fb.written?.()
     this.touch(c)
-    return { key, ...(r.state && { state: r.state }), ...(b.verdict && { verdict: b.verdict }), ...(pictures && { pictures }), replies: r.replies }
+    return { key, ...(r.state && { state: r.state }), ...(b.verdict && { verdict: b.verdict }), ...(pictures && { pictures }), ...(later && { later }), replies: r.replies }
   }
 
   /** 완료 조건의 app(✓) 앞에: 지금 처리의 결과(commit "#n")가 지금 도는 앱에 있는가. 이 대화의 PR은 합친 커밋으로, 다른 대화의 PR은 번호로 본다 (12/26) */
   private async appHasPr(c: Stored, commit: string | undefined): Promise<true> {
     const r = resultPr(c), pr = r?.number
-    if (!r || commit !== `#${pr}`) return this.outsidePrInApp(commit)
+    if (!r || commit !== `#${pr}`) return prInAppOrThrow(this.deps, commit)
     if (!r.merged) throw new WorkbenchError(409, t(`PR #${pr}이 아직 합쳐지지 않아 app(✓)을 받지 않습니다`, `PR #${pr} is not merged yet, so app (✓) is not taken`))
     const v = this.deps.inApp ? await this.deps.inApp(r.merged) : undefined
     if (v === true) return true
@@ -473,7 +476,7 @@ export class FeedbackChats extends SharedChats {
     const fresh = !b.state && freshAppMarks(e0.status?.done_when, b.done_when)
     // 새 ✓는 app: true로만 받는다 (앱이 지금 시각을 적는다): 있던 것과 다른 시각 글은 앞당겨 적는 것이라 거절 (12/2 검토)
     if (fresh && (b.done_when ?? []).some((d) => typeof d.app === 'string' && !(e0.status?.done_when ?? []).some((o) => o.text === d.text.trim() && o.app === d.app))) throw new WorkbenchError(400, t('새 app(✓)은 true로 보내세요 (앱이 지금 시각을 적습니다). 있던 ✓는 그 시각 그대로 보냅니다', 'Send a new app (✓) as true (the app writes the current time). Send an existing ✓ with its time unchanged'))
-    const appChecked = fresh ? await this.outsidePrInApp(e0.status?.commit) : false
+    const appChecked = fresh ? await prInAppOrThrow(this.deps, e0.status?.commit) : false
     // 반영 뒤(사용자 차례)에는 맡지 않고 ✓만 단다: 완료 조건의 글 · 차례 · pr 표시와 있던 ✓는 그대로, 새 app만 더한 것만 받는다
     if (appChecked && !agentTurns(e0).length) return this.outsideMarks(fb, e0.status?.commit, b)
     await this.takeFeedback(b.key, b.me)
@@ -498,17 +501,6 @@ export class FeedbackChats extends SharedChats {
     }, b.me)
     fb.written?.()
     return { key: b.key, ...(r.state && { state: r.state }), replies: r.replies }
-  }
-
-  /** 앱 밖 처리와 다른 대화의 PR이 고친 처리의 app(✓) 앞에: 지금 처리의 결과가 PR 번호(#n)이고 그 PR이 합쳐져 지금 도는 앱에 들어 있는가. 아니면 까닭과 함께 던진다 */
-  private async outsidePrInApp(commit: string | undefined): Promise<true> {
-    const m = /^#(\d+)$/.exec(commit ?? '')
-    if (!m) throw new WorkbenchError(409, t(`지금 처리의 결과(${commit ?? '없음'})가 PR 번호(#n)가 아니라 app(✓)을 받지 않습니다. 반영을 pr과 함께 다시 적으세요`, `The result of this handling (${commit ?? 'none'}) is not a PR number (#n), so app (✓) is not taken. Record 반영 again with pr`))
-    const v = this.deps.prInApp ? await this.deps.prInApp(Number(m[1])) : undefined
-    if (v === true) return true
-    throw new WorkbenchError(409, v === false
-      ? t(`지금 도는 앱에 PR ${commit}이 아직 없습니다. 합쳐서 앱이 업데이트된 뒤 앱에서 확인하고 다시 보내세요`, `The running app does not contain PR ${commit} yet. Once it is merged and the app updated, check it in the app and send again`)
-      : t('지금 도는 앱 버전에 이 PR이 들어 있는지 확인할 수 없어 app(✓)을 받지 않습니다', 'Cannot check whether the running app version contains this PR, so app (✓) is not taken'))
   }
 
   /** 사용자 차례(반영 뒤)에 앱 밖 에이전트가 ✓만 단다: 다른 칸은 받지 않고, 완료 조건은 글 · 차례 · pr 표시와 있던 app 시각이 그대로여야 한다 */

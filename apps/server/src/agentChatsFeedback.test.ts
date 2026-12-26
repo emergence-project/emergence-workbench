@@ -14,6 +14,7 @@ import { FeedbackAnswerBody } from '@rw/core/contract/agentChats'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
 import { addFeedbackComment, appendFeedback, listAllFeedback, writeFeedbackAnswer } from './feedback.js'
 import { readClaims } from './feedbackClaims.js'
+import type { PrOnGithub } from './feedbackFixedBy.js'
 import { writeFeedbackCloud } from './feedbackCloud.js'
 
 const FIX = path.resolve(import.meta.dirname, '../../../fixtures/sandbox-feedback')
@@ -204,6 +205,7 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
   const merged: string[] = []
   let inApp: boolean | undefined
   let prInApp: boolean | undefined
+  let onGithub: PrOnGithub | undefined
   let conflicted = false
   let userMerged: string | undefined
   let settings: AgentSettings = { ...DEFAULT_AGENT_SETTINGS }
@@ -233,7 +235,9 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     chats = new CentralChats({
       dir: path.join(tmp, 'chats'), runner, limit: 2,
       project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {},
-      app: work, feedback: { dir: fb }, settings: () => settings, inApp: async () => inApp, prInApp: async () => prInApp,
+      app: work, feedback: { dir: fb }, settings: () => settings, inApp: async (sha) => sha === 'notyet' ? false : inApp, prInApp: async () => prInApp,
+      // 합친 커밋 notyet은 아직 도는 앱에 없다
+      prOnGithub: async () => { if (!onGithub) throw new Error('gh down'); return onGithub },
     })
   })
   afterAll(() => {
@@ -330,8 +334,22 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     expect(statusOf(fb)[REWORK]).toEqual(before)
     stored.merged = sha
     // 제 PR이 합쳐졌으면 보낸 번호가 앞선다
-    await chats.feedbackAnswer(c.id, { state: '반영', note: '수정 완료 (#1704)', pr: 1704, done_when: [{ text: '목차가 보인다.', pr: true }] })
+    const say = () => chats.feedbackAnswer(c.id, { state: '반영', note: '수정 완료 (#1704)', pr: 1704, done_when: [{ text: '목차가 보인다.', pr: true }] })
+    prInApp = false
+    // 합쳐지지 않은 PR · 없는 번호 · 읽지 못한 것은 적지 않는다: 적으면 ✓를 끝내 달 수 없다
+    for (const v of ['none', { state: 'OPEN', base: 'main' }, { state: 'CLOSED', base: 'main' }, undefined] as const) {
+      onGithub = v
+      await expect(say()).rejects.toThrow(/#1704/)
+      expect(statusOf(fb)[REWORK]).toEqual(before)
+    }
+    // 합쳐졌지만 도는 앱에 없으면 적고, 앱에 들어온 뒤 확인하라고 알린다 (later)
+    onGithub = { state: 'MERGED', base: 'main', sha: 'notyet' }
+    expect(await say()).toMatchObject({ state: '반영', later: 1704 })
     expect(statusOf(fb)[REWORK]).toMatchObject({ state: '반영', commit: '#1704' })
+    // 도는 앱에 있으면 GitHub을 읽지 못해도 적고, 기다릴 것이 없다
+    onGithub = undefined
+    prInApp = true
+    expect(await say()).not.toHaveProperty('later')
     // 이 대화의 PR이 앱에 있는 것(inApp)으로는 받지 않는다
     expect(inApp).toBe(true)
     prInApp = false
