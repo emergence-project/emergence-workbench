@@ -10,6 +10,7 @@ import { takeInto } from './agentSuggest.js'
 import { splitFrontmatter } from './conceptNotes.js'
 import { t } from './i18n.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
+import { wantedInfo } from './agentEdits.js'
 
 export type NoteEdit = WriteRequest['edits'][number]
 /** 바로 고친 문단 하나. user = 사용자의 문단이었다 (수정 검토에 올려도 그 뒤의 큰 고침은 제안이 된다) */
@@ -61,6 +62,7 @@ export function writeSmall(io: TargetIo, store: AgentEditStore, req: WriteReques
   if (st.confirmed || st.locked) return null
   if (st.hash !== req.baseHash) throw new ConflictError(t('다른 곳에서 파일이 바뀌어 쓰지 않았음. 다시 읽어 주세요', 'Not written: the file was changed elsewhere. Read it again'), st.hash)
   const { head, body } = splitInfo(st.text)
+  wantedInfo(io, head, req.info) // 함께 보낸 정보가 틀렸으면 쓰기 전에 거절한다
   const key = targetKey(req.target)
   const { text, fixes, rest } = splitSmall(body, req.edits, pendingAgentBlocks(st.text, syncPending(store, key, st.text)), req.mine)
   if (!fixes.length) return { hash: st.hash, fixes, rest }

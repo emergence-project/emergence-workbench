@@ -53,21 +53,27 @@ export async function humanBlocks(abs: string, body?: string, base = path.dirnam
   const { top, rel } = at
   // 작은 실수를 바로 고친 커밋(agentSmallFix.ts)은 건너뛰고 그 앞에 쓴 사람을 본다: 오타를 고쳤다고 내 문단이 에이전트 문단이 되지 않게
   const small = (await git(top, ['log', '--format=%H', `--grep=^${SMALL_FIX}:`]).catch(() => '')).split('\n').filter(Boolean)
-  const out = await git(top, ['blame', '--line-porcelain', ...small.flatMap((h) => ['--ignore-rev', h]), '--', rel]).catch(() => '')
+  const blame = (...opts: string[]) => git(top, ['blame', ...opts, '--line-porcelain', ...small.flatMap((h) => ['--ignore-rev', h]), '--', rel]).catch(() => '')
+  // 빈칸만 바뀐 줄은 앞의 주인도 본다(-w): 끝에 줄바꿈이 없던 내 마지막 문단 뒤에 에이전트가 문단을 더하면, git은 줄바꿈이 붙은 내 줄을 에이전트가 쓴 것으로 본다 (12/27)
+  const [out, loose] = await Promise.all([blame(), blame('-w')])
   if (!out) return null
   // 줄마다 커밋. 커밋마다 사람인지 (작성자 + 본문의 Co-Authored-By)
-  const lineCommit: string[] = []
   const author = new Map<string, { name: string; mail: string }>()
-  let cur = ''
-  for (const l of out.split('\n')) {
-    const head = l.match(/^([0-9a-f]{40}) \d+ \d+/)
-    if (head) { cur = head[1]!; continue }
-    if (l.startsWith('author ')) author.set(cur, { name: l.slice(7), mail: author.get(cur)?.mail ?? '' })
-    else if (l.startsWith('author-mail ')) author.set(cur, { name: author.get(cur)?.name ?? '', mail: l.slice(12).replace(/^<|>$/g, '') })
-    else if (l.startsWith('\t')) lineCommit.push(cur)
+  const commitsOf = (blamed: string): string[] => {
+    const lines: string[] = []
+    let cur = ''
+    for (const l of blamed.split('\n')) {
+      const head = l.match(/^([0-9a-f]{40}) \d+ \d+/)
+      if (head) { cur = head[1]!; continue }
+      if (l.startsWith('author ')) author.set(cur, { name: l.slice(7), mail: author.get(cur)?.mail ?? '' })
+      else if (l.startsWith('author-mail ')) author.set(cur, { name: author.get(cur)?.name ?? '', mail: l.slice(12).replace(/^<|>$/g, '') })
+      else if (l.startsWith('\t')) lines.push(cur)
+    }
+    return lines
   }
+  const lineCommit = commitsOf(out), looseCommit = commitsOf(loose)
   const fixes = new Set(small)
-  const commits = [...new Set(lineCommit)].filter((h) => !/^0+$/.test(h))
+  const commits = [...new Set([...lineCommit, ...looseCommit])].filter((h) => !/^0+$/.test(h))
   if (!commits.length) return null
   const bodies = new Map<string, string>()
   const log = await git(top, ['show', '-s', '--format=%x1e%H%x09%b', ...commits]).catch(() => '')
@@ -91,7 +97,8 @@ export async function humanBlocks(abs: string, body?: string, base = path.dirnam
   for (const b of splitBlocks(part)) {
     const n = (b.match(/\n/g) ?? []).length + (b.endsWith('\n') ? 0 : 1)
     const lines = b.split('\n')
-    if (b.trim() && lineCommit.slice(line, line + n).some((h, k) => lines[k]?.trim() && isHuman(h))) mine.add(b.trim())
+    const human = (at: string[]) => at.slice(line, line + n).some((h, k) => lines[k]?.trim() && isHuman(h))
+    if (b.trim() && (human(lineCommit) || human(looseCommit))) mine.add(b.trim())
     line += n
   }
   return mine
