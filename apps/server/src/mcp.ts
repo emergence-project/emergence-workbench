@@ -25,6 +25,7 @@ import { researchSafety, SAFETY, SAFETY_APP, instructionsFor } from './mcpInstru
 import type { McpOptions } from './mcpOptions.js'
 import { hideForChat } from './mcpResearchWrites.js'
 import { registerEnvAsk } from './mcpEnvAsk.js'
+import { registerAccountCard } from './mcpAccountCard.js'
 import { hideForAsked } from './agentAskedTools.js'
 import { KEY_HEADER, serverTarget } from './appKey.js'
 import type { Changes } from '@rw/core/contract/changes'
@@ -487,8 +488,8 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   registerConceptEdit(server, { post: (u, p) => post(base, f, u, p), write, w, agentOf, chat: opts.chat ?? opts.appChat })
 
   registerChatTools(server, { opts: { ...opts, plugins }, post: (url, payload) => post(base, f, url, payload), get: (url) => get(base, f, url), call, ro })
-  // 작업 설명 work_note (12/24 명세 127 PR 2) · 폴더 청하기 env_request (명세 138): 중앙과 앱 안 대화에. wake_later처럼 대화 기록만 고친다
-  for (const register of [registerWorkFor, registerEnvAsk]) register(server, (url, payload) => post(base, f, url, payload), opts)
+  // 작업 설명 work_note (12/24 명세 127 PR 2) · 폴더 청하기 env_request (명세 138) · 돈이 드는 계정 제안 account_propose (명세 140): 중앙과 앱 안 대화에. wake_later처럼 대화 기록만 고친다
+  for (const register of [registerWorkFor, registerEnvAsk, registerAccountCard]) register(server, (url, payload) => post(base, f, url, payload), opts)
   // 대화 종류마다 필요한 도구만 (12/5): 판정이 늘 막는 연구 쓰기 도구는 목록에도 없다
   hideForChat(server, { research: !!(opts.appChat || opts.central), notes: !!opts.notesOff, concepts: !!opts.conceptsOff, study: !!opts.studyOff })
   if (opts.asked) hideForAsked(server, opts.asked)

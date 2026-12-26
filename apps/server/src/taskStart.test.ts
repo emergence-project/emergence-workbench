@@ -204,6 +204,20 @@ describe('C7 · 주장으로 남기기', () => {
 })
 
 describe('C8 · 기록을 작업으로 전환', () => {
+  it('할 일: 원문을 1절에 인용하고 링크를 붙이되 할 일은 열린 채로 둔다. 다시 전환하면 있는 작업을 연다', async () => {
+    const { entry } = addComment(root(), 'project', { kind: '할 일', title: '프로젝트', text: '6×4 결과를 표로 정리' })
+    const body = { title: '표 정리', task: '6×4 결과를 표로 정리', record: { target: 'project', id: entry.id }, start: START }
+    const a = await good(post('/tasks', body))
+    expect(a.task.v2.sections.plan).toContain('> 6×4 결과를 표로 정리')
+    const rec = readComments(root(), 'project').comments.find((c) => c.id === entry.id)!
+    expect(rec).toMatchObject({ kind: '할 일', state: '대기', body: '6×4 결과를 표로 정리' })
+    expect(rec.answers.at(-1)!.body).toContain(`workbench/tasks/${a.task.id}.md`)
+    expect(await good(post('/tasks', body))).toMatchObject({ already: true, task: { id: a.task.id } })
+  })
+  it('메모는 전환하지 않는다', async () => {
+    const { entry } = addComment(root(), 'project', { kind: '메모', title: '프로젝트', text: '적어 둔 것' })
+    expect((await post('/tasks', { title: 'x', task: 'x', record: { target: 'project', id: entry.id }, start: START })).statusCode).toBe(404)
+  })
   for (const kind of ['지시', '질문'] as const) it(`${kind}: 원문을 1절에 인용하고, 기록에 링크를 붙이고, 에이전트가 할 목록에서 뺀다. 다시 전환하면 있는 작업을 연다`, async () => {
     const { entry } = addComment(root(), 'project', { kind, title: '프로젝트', text: '6×4 결과를 표로 정리해 줘' })
     appendAnswer(root(), 'project', entry.id, 'claude', '무엇을 기준으로 할까요?')

@@ -100,9 +100,6 @@
 .ac-choice:focus-visible, .ac-choice.on { background: var(--bg-hover); outline: none; }
 .ac-choice:disabled { color: var(--text-3); cursor: default; }
 .ac-choice:disabled:hover { background: none; }
-.kcard-opts > .ac-say-box:hover { background: none; }
-.ac-say-box { display: flex; flex-direction: column; gap: var(--sp-1); padding-left: calc(var(--sp-2) + var(--card-ico)); }
-.ac-say-box textarea { width: 100%; box-sizing: border-box; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); font: inherit; font-size: var(--fs-sm); color: var(--text); background: var(--bg); resize: vertical; }
 /* 무거운 허락 (12/9 할 일 31, 12/15 새 틀): 안내 줄 · 복사 칸(문장, 오른쪽 끝 복사 단추) · 부드러운 입력란. 「허락」은 단추 줄에 */
 .ac-heavy { display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-2); }
 .ac-heavy-copy { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--input-h); padding: 0 var(--sp-1) 0 var(--sp-3); border-radius: var(--r-sm); background: var(--bg-sunken); }
@@ -124,11 +121,11 @@
 .ac-card .ac-src { color: var(--text-3); }
 .ac-why { font-size: var(--fs-sm); }
 .ac-well { min-width: 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); }
+.ac-diff-part > .fbp-compose-wrap { padding: var(--sp-1); background: var(--bg-side); }
 .ac-well-label { margin-bottom: var(--sp-1); font-size: var(--fs-xs); }
 .ac-well .ac-ask-sum, .ac-well .ac-plan-box { padding: 0; background: none; }
 .ac-answers { margin-top: var(--sp-2); }
 .ac-answers:focus { outline: none; }
-.ac-answers .ac-say-box { padding-left: 0; }
 .ac-answer-row { flex-wrap: wrap; }
 /* 폴더 한 줄: 기호 · 이름 · 옅은 경로 · 태그 (나무로 펼치지 않는다) */
 .ac-folder { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
@@ -340,7 +337,6 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-diff-hit { display: flex; flex-direction: column; padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
 .ac-diff-part .ac-diff-old, .ac-diff-part .ac-diff-new { border-radius: 0; }
 .ac-diff-note { padding: var(--sp-1) var(--sp-2); border-top: 1px solid var(--line); background: var(--bg-side); font-family: inherit; font-size: var(--fs-xs); color: var(--text); }
-.ac-diff-input { box-sizing: border-box; width: 100%; padding: var(--sp-1) var(--sp-2); border: 0; border-top: 1px solid var(--line); font: inherit; font-family: system-ui, sans-serif; font-size: var(--fs-xs); color: var(--text); background: var(--bg-side); resize: vertical; outline: none; }
 /* 오른쪽 사이드바 머리줄 (WorkAside.tsx의 SideTabs, 11/29 안 A): 높이 · 이름 · 보기 단추는 소개 오른쪽 칸과 같은 .rs-head.rs-name · .side-head-views (frame.css).
    여기서는 칸 위쪽 끝에 붙어 스크롤해도 남게 하고, 칸의 안쪽 여백을 넘어 경계선이 끝까지 가게만 한다 */
 .ac-side-tabs { position: sticky; top: calc(-1 * var(--sp-3)); z-index: 1; margin: calc(-1 * var(--sp-3)) calc(-1 * var(--sp-3)) 0; background: var(--bg); }
@@ -565,6 +561,22 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-ask-more { align-self: flex-start; }
 /* 에이전트의 설명 상자 (12/23 시안 permit-one-press): 설명 한 문장 · 묻는 까닭 · 접힌 명령을 한 상자에 */
 .ac-told { font-size: var(--fs-sm); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+/* 돈 드는 계정 카드의 「지금 계정 → 바꿀 계정」 한 줄 (명세 140) */
+/* 한 줄 = 표시 칸(지금은 에이전트 로고, 고를 것은 동그라미) · 이름과 드는 돈 · 한도 막대. 줄 사이 선은 질문 카드의 선택지와 같다 */
+.ac-acct { position: relative; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); margin: 0 calc(-1 * var(--sp-2)); border-radius: var(--r-sm); font-size: var(--fs-sm); }
+.ac-acct.pick { cursor: pointer; }
+.ac-acct.pick:hover, .ac-acct.pick.on { background: var(--bg-hover); }
+.ac-acct.pick::before { content: ''; position: absolute; top: 0; left: var(--sp-2); right: var(--sp-2); border-top: 1px solid var(--line); }
+.ac-acct.pick:is(:hover, .on)::before, .ac-acct.pick:is(:hover, .on) + .ac-acct.pick::before { border-color: transparent; }
+.ac-acct-mark { flex: none; display: inline-grid; place-items: center; width: 16px; }
+.ac-acct-mark input { appearance: none; margin: 0; cursor: inherit; }
+.ac-acct-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
+.ac-acct-text > .muted { font-size: var(--fs-xs); }
+.ac-acct-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); }
+.ac-acct-name b { font-weight: var(--fw-medium); }
+.ac-acct .acct-limit { flex: none; font-size: var(--fs-xs); }
+.ac-acct .acct-limit-num { min-width: 2.6em; text-align: right; }
+@media (max-width: 600px) { .ac-acct .acct-meter { display: none; } }
 .ac-well .ac-told ~ * { margin-top: var(--sp-1); }
 .ac-well .ac-told ~ .ac-ask-more { display: block; }
 /* 흐름 속 그 자리: 한 줄 */

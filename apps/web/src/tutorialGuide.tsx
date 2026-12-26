@@ -257,7 +257,7 @@ function AskGuide({ route, tut }: { route: Route; tut: TutorialView }) {
     </>
   }
   return <>
-    <GuideMark selectors={typing ? ['[data-ui="적기 칸"] .record-composer-actions .btn.primary'] : ['[data-ui="고른 글 질문"]']} tip={typing ? t('눌러 보내기', 'Press to send') : undefined} />
+    <GuideMark selectors={typing ? ['[data-ui="적기 칸"] .record-composer-actions .ac-send'] : ['[data-ui="고른 글 질문"]']} tip={typing ? t('눌러 보내기', 'Press to send') : undefined} />
     <GuideCard at={2} title={t('질문 남기기', 'Leave a question')} onSkip={skip}>
       {typing
         ? t('노트에서 고른 글이 입력란에 붙었습니다. @claude 뒤에 물을 것을 적고 보내기를 누르세요. 에이전트가 받아 답합니다.', 'The selected text is attached to the input. Write your question after @claude and press Send. The agent takes it and answers.')
