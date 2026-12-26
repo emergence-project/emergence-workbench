@@ -40,6 +40,9 @@ export class FeedbackChats extends FeedbackWaitChats {
     return super.send(id, { ...m, attach: m.attach.map((a) => (a.kind === 'file' && FEEDBACK_PICTURE.test(a.ref) ? { ...a, ref: path.join(dir, a.ref) } : a)) }, prompt)
   }
 
+  /** 새 PR을 올려도 앞서 합친 PR을 잊지 않는다: 처리 기록의 결과 PR이다 (feedbackResultPr.ts) */
+  protected override beforePr(c: Stored, next: number): void { if (c.feedback) keepMerged(c, next) }
+
   /** 중앙이 깊은 검토 동안 보류한 PR이면 그 까닭 (agentCentralReview.ts): 저절로 합치지 않는다 */
   protected held(_id: string): string | undefined { return undefined }
 
