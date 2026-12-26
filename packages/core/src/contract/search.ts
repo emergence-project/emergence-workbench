@@ -54,6 +54,26 @@ export const RecordHit = z.object({
 /** total: 맞은 기록 수(보이는 것은 앞의 몇 개), archived: 보관을 빼고 찾을 때 보관에서 맞은 수 */
 export const RecordSearch = z.object({ items: z.array(RecordHit), total: z.number(), archived: z.number() }).strict()
 
+/**
+ * 찾은 논문 하나 (GET /search/papers). references.bib의 논문과 문헌노트를 한 줄로 합친 것이다. 논문은 수천 편이 될 수 있어 기록처럼 찾을 때마다 서버에서 찾는다.
+ */
+export const LibraryPaperHit = z.object({
+  /** bib 키 (noteOnly면 문헌노트 id) */
+  id: z.string(),
+  title: z.string(),
+  /** 저자의 성 */
+  authors: z.array(z.string()),
+  year: z.string().optional(),
+  eprint: z.string().optional(),
+  /** references.bib에 없고 문헌노트만 있다: 논문 라이브러리가 아니라 문헌노트를 연다 */
+  noteOnly: z.literal(true).optional(),
+}).strict()
+
+/** total: 맞은 논문 수(보이는 것은 앞의 몇 개). error: references.bib를 읽지 못한 까닭 (이때 items는 문헌노트만) */
+export const LibraryPaperSearch = z.object({ items: z.array(LibraryPaperHit), total: z.number(), error: z.string().optional() }).strict()
+
+export type LibraryPaperHit = z.infer<typeof LibraryPaperHit>
+export type LibraryPaperSearch = z.infer<typeof LibraryPaperSearch>
 export type SearchItem = z.infer<typeof SearchItem>
 export type RecordHit = z.infer<typeof RecordHit>
 export type RecordSearch = z.infer<typeof RecordSearch>
