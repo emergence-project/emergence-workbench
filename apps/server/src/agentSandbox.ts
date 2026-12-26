@@ -93,6 +93,14 @@ export function ownComputer(raw: string, o: { names?: string[]; addresses?: stri
   return (o.names ?? appHostNames()).some((n) => canonHost(n) === h)
 }
 
+/** 이 컴퓨터나 내부 네트워크의 이름 · 주소 */
+export const LOCAL_HOST = /^(localhost|.+\.localhost|.+\.local|127\.|0\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|\[?::1?\]?$|\[?::ffff:|\[?f[cd][0-9a-f]{0,2}:|\[?fe[89ab][0-9a-f]?:)|^[^.:]+$/
+/** 페이지 주소가 이 컴퓨터나 내부 네트워크의 것이면 그 호스트 (judgeWeb) */
+export function nearHost(url: string): string | undefined {
+  let host: string
+  try { host = new URL(url).hostname.toLowerCase().replace(/\.$/, '') } catch { return undefined }
+  return ownComputer(host) || LOCAL_HOST.test(host) ? host : undefined
+}
 /** 이 컴퓨터(ownComputer)로 나가는 네트워크 물음의 거절 (judgeNet) */
 export function ownComputerDenied(host: string): Verdict {
   return {

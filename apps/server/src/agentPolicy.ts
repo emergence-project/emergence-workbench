@@ -18,7 +18,7 @@ import { lockedWrite } from './agentLockedWrite.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
 import { commandCritical, lineCritical } from './critical.js'
 import { siteClosed, type NetCtx } from './envNet.js'
-import { boxedBash, neverVerdict, ownComputer, ownComputerDenied, SANDBOX_NET_TOOL } from './agentSandbox.js'
+import { boxedBash, LOCAL_HOST, nearHost, neverVerdict, ownComputer, ownComputerDenied, SANDBOX_NET_TOOL } from './agentSandbox.js'
 import { withRealPlaces } from './agentTemp.js'
 import { appTreeDenied, centralDenied, centralNoWrites } from './centralGuide.js'
 import { exists, isInside } from './fsutil.js'
@@ -290,15 +290,17 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
 /** 지금 자동 허용 값 (하나씩 바꾼 것 또는 권한 이름의 기본값) */
 const autoNow = (ctx: PolicyCtx) => ctx.auto?.() ?? autoOf({ write: ctx.write, mode: ctx.mode })
 
-/** 웹 검색 · 페이지 읽기: 「웹 보기」가 켜져 있으면 묻지 않는다 (자동 모드는 켜져 있다) */
+/** 웹 검색 · 페이지 읽기: 「웹 보기」가 켜져 있으면 묻지 않는다 (자동 모드는 켜져 있다). 이 컴퓨터 · 내부 네트워크의 페이지는 매번 묻는다 (12/27 검토) */
 function judgeWeb(ctx: PolicyCtx, tool: string, summary: string, url: string): Verdict {
   const closed = tool === 'WebFetch' && siteClosed(ctx, url); if (closed) return closed
+  const near = tool === 'WebFetch' ? nearHost(url) : undefined
+  if (near) return { kind: 'ask', summary: `${tool} · ${summary}`, key: `net:${near}`, label: t(`내부 네트워크 · ${near}`, `Local network · ${near}`), does: 'outside', once: true }
   if (autoNow(ctx).web) return { kind: 'allow' }
   return { kind: 'ask', summary: `${tool} · ${summary}`, key: tool, label: t('웹 보기', 'Web'), does: 'web', turnOn: 'web' }
 }
 
 /**
- * 격리 안의 명령이 새 호스트로 나가려 할 때 (11/27, agentSandbox.ts): 「웹 보기」 토글을 따르고, 꺼져 있으면 호스트마다 묻는다(「늘」은 그 호스트만).
+ * 격리 안의 명령이 새 호스트로 나가려 할 때 (11/27, agentSandbox.ts): 「웹 보기」 토글을 따르고, 꺼져 있으면 호스트마다 묻는다(「늘」은 그 토글을 켠다, 12/27. 전에 호스트만 허락한 net: 열쇠도 듣는다).
  * 명령은 판정이 이미 허락했다: 어디로 나가는지만 본다. 이 컴퓨터는 거절(12/1, 한 번 허락하면 모든 포트가 열림), 내부 네트워크의 다른 기기는 매번 묻는다
  */
 function judgeNet(ctx: PolicyCtx, raw: string): Verdict {
@@ -307,10 +309,8 @@ function judgeNet(ctx: PolicyCtx, raw: string): Verdict {
   if (LOCAL_HOST.test(host)) return { kind: 'ask', summary: t(`명령이 이 컴퓨터 · 내부 네트워크에 접속 · ${host}`, `A command connects to this computer or the local network · ${host}`), key, label: t(`내부 네트워크 · ${host}`, `Local network · ${host}`), does: 'outside', once: true }
   const closed = siteClosed(ctx, host); if (closed) return closed
   if (autoNow(ctx).web || ctx.always?.(key) || ctx.ownSite?.(host)) return { kind: 'allow' }
-  return { kind: 'ask', summary: t(`명령이 인터넷에 접속 · ${host}`, `A command connects to the internet · ${host}`), key, label: t(`인터넷 · ${host}`, `Internet · ${host}`), does: 'web' }
+  return { kind: 'ask', summary: t(`명령이 인터넷에 접속 · ${host}`, `A command connects to the internet · ${host}`), key, label: t(`인터넷 · ${host}`, `Internet · ${host}`), does: 'web', turnOn: 'web' }
 }
-const LOCAL_HOST = /^(localhost|.+\.localhost|.+\.local|127\.|0\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|\[?::1?\]?$|\[?::ffff:|\[?f[cd][0-9a-f]{0,2}:|\[?fe[89ab][0-9a-f]?:)|^[^.:]+$/
-
 /** 도구 한 번을 허락할지: allow · ask(허락 카드) · deny(막고 이유). 임시 폴더 꼴의 경로는 링크를 따라간 실제 자리로도 본다 (12/1, agentTemp.ts) */
 export function judge(ctx: PolicyCtx, tool: string, input: Record<string, unknown>): Verdict {
   return withRealPlaces(() => { const v = judgeTool(ctx, tool, input); return tool === 'Bash' ? unreadUserOnly(ctx, str(input.command), v) : v })
