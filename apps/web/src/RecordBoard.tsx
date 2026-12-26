@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { unsentReplies } from './RecordThread'
 import { agentChatsApi, type CommentEntry, type CommentFile, type RecordFile } from './api'
 import { asking, askKey, useAskTick } from './Comments'
 import { isoDay, recordDay } from './format'
@@ -121,6 +122,11 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   const filtered = wide ? view !== 'all' : allKinds.some((k) => !kinds.has(k))
   const above = top && top.count > 0 && !place && (!filtered || view === 'turn') ? top : null
   const turnRows = flat.open.filter((r) => turnsIn(r) > 0)
+  // 적던 답이 남은 카드는 펼친 채로 연다: 접힌 카드에는 입력란이 없어 적던 글이 숨는다 (12/26)
+  useEffect(() => {
+    const kept = files.flatMap((f) => f.comments.filter((c) => unsentReplies.has(`${rid}:${c.id}`)).map((c) => pickKey(f.target, c.id)))
+    if (kept.length) setUnfolded((v) => kept.every((k) => v.has(k)) ? v : new Set([...v, ...kept]))
+  }, [ready, rid]) // eslint-disable-line react-hooks/exhaustive-deps
   // 고정한 것은 내 차례 바로 다음에 (flatRecords가 이미 내 차례 · 고정 · 나머지 차례로 둔다)
   const pinnedRows = flat.open.filter((r) => !turnsIn(r) && r.c.pinned)
   const restRows = flat.open.filter((r) => !turnsIn(r) && !r.c.pinned)
