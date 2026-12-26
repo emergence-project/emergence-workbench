@@ -24,6 +24,7 @@ import { cacheEnv, leanDirFor } from './agentCache.js'
 import { gitBoxEnv } from './gitBox.js'
 import { wallForRun } from './envFolders.js'
 import { wallHooks, wallLine } from './agentWallNotice.js'
+import { claudeSettings } from './planNotice.js'
 import { ownOutputs } from './agentOwnOutput.js'
 import { defaultClaudeDir } from './claudeAccounts.js'
 import { shellRefused } from './envBlocked.js'
@@ -283,7 +284,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         cwd: input.cwd,
         additionalDirectories: wall?.dirs ?? input.extraDirs,
         // 연구 프로젝트의 검증 코드를 고치는 대화(lent)에는 넣지 않는다: 그 자리는 차례 중에도 꺼질 수 있어 앱의 판정이 부를 때마다 본다
-        ...(wall && !input.lent && { settings: { permissions: { blockReadsOutsideWorkingDirectories: true } } }),
+        // 격리에 든 앱 고치기 대화는 계획 파일을 작업 폴더에 둔다 (12/27, planNotice.ts PLANS_DIR)
+        ...claudeSettings(!!wall && !input.lent, !!input.appChat && !!sandbox),
         // 연구 대화의 명령은 OS 격리 안에서 돈다 (11/27, agentSandbox.ts): 판정이 놓친 명령도 작업 폴더 밖을 쓰거나 비밀을 읽지 못한다
         ...(sandbox && { sandbox }),
         ...(input.sessionId ? { resume: input.sessionId } : { sessionId: session }),
