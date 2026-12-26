@@ -53,15 +53,17 @@ Do this only when the user said "sources only". Compare each cited sentence with
 **For each citation.**
 
 1. Say in one line what the sentence takes from the paper (what, how much, under which condition).
-2. Read that place in the paper with `read_paper_text`. When the citation has a page, start there; otherwise pass `find` with a term or number that should be there to get the page. When `find` finds nothing, that does not mean the paper does not say it: read on in the text.
+2. Read that place in the paper with `read_paper_text`. Pass `find` with a term or number that should be there to get the page. A page in a citation is usually the printed number, while the pages of `read_paper_text` count from the first page of the PDF. Look at the number printed on a page you read, match the two, and then read that page. For a number beyond the end of the PDF the app returns the last page. When `find` finds nothing, that does not mean the paper does not say it: read on in the text.
 3. Compare numbers, signs, units, conditions and the strength of the claim. Do not stop at a line of the abstract or introduction; read the place where the paper gives the result.
 4. When the library folder has a literature note (`papers/<key>.md` or `.tex`), open the file and compare it with the same place too. If you cannot open the folder, say so in the report.
 
 **Put it in one of three groups.**
 
-- **Agrees.** The paper supports the sentence as written. When the citation has no page, send an edit that adds the page with `edit_note` or `edit_concept`. When the page is wrong, send an edit that corrects it. Put the paper's phrase and page in `reason`. Do not mark it `small`: the user looks at the page and takes it.
-- **Differs.** The paper says something else, or the sentence is stronger or wider than the paper. Do not edit; leave a question on that sentence with `add_record` (as in section 4). In `text`, give the page of the paper, the quoted phrase and what differs. Quote only a phrase that `find` found. When it is not found, try a shorter unbroken phrase; if that fails too, give only the page and the difference, without a quotation.
+- **Agrees.** The paper supports the sentence as written. When the citation has no page, send an edit that adds the page with `edit_note` or `edit_concept`. Put the paper's phrase and page in `reason`. Do not mark it `small`: in a paragraph the user wrote it stays a suggestion, and in a paragraph an agent wrote it goes to the edit review, where the user sees it. Do not change a page that is already there. When it does not seem to match the place you read, leave a question on that sentence: the user may have given the journal's page while the PDF in the library is the arXiv version.
+- **Differs.** The paper says something else, or the sentence is stronger or wider than the paper. Do not edit; leave a question on that sentence with `add_record` (as in section 4). In `text`, give the page of the paper, the quoted phrase and what differs.
 - **Could not check.** There is no PDF, no text could be taken from it, the content is only in an equation, figure or table that cannot be read as text, or you read to the end and did not find the place. Give the reason in the report. Never say that a sentence agrees from the abstract or from memory alone.
+
+**Quoted phrases.** Wherever you quote the paper (`reason`, a question, the report), quote only a phrase that `find` found. When it is not found, try a shorter unbroken phrase. If that fails too, give only the page and what you saw, without a quotation.
 
 When one paragraph has a citation that agrees and one that differs, add the page only to the one that agrees, and leave only a question on the other.
 
@@ -78,7 +80,7 @@ When one paragraph has a citation that agrees and one that differs, add the page
 - For a citation of several papers, `[@a; @b]`, the app carries only the page of the last paper into the PDF. When you add pages, split it: `[@a, p. 3] [@b, p. 5]`.
 - Copy source links that exist. Never invent a `mark`.
 
-**LaTeX manuscripts.** The app cannot attach questions or suggestions to a manuscript. Do not edit it. In the report, give the line number, the citation key, which of the three groups, the page of the paper, the phrase, and the difference or the `\cite[p.~3]{key}` to add.
+**LaTeX manuscripts.** The app cannot attach questions or suggestions to a manuscript. Do not edit it. In the report, give the line number, the citation key, which of the three groups, the page of the paper, the phrase, and the difference or the `\cite[p.~3]{key}` to add. A note written in LaTeX (`main.tex`) cannot hold question records either, so put what you would ask in the report in the same form.
 
 ## 6. What not to do
 
