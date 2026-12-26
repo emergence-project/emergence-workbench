@@ -14,7 +14,8 @@ import { promisify } from 'node:util'
 import { z } from 'zod'
 import { keptWords, type Keep } from './appDocsJob.js'
 import { boxedClone } from './appBox.js'
-import { readIn, writeIn } from './gitBox.js'
+import { writeIn } from './gitBox.js'
+import { worktreeDiff } from './worktreeDiff.js'
 import { writePlace } from './agentPlaces.js'
 import { describePr, dropTaken, openPrs, openTaken, readyToMerge, takenRecord, writeTaken, type OpenAsk, type Opened, type OpenPr } from './appTake.js'
 import { dropClone, handOver, isClone, makeClone, sweepHalves } from './appClone.js'
@@ -41,7 +42,8 @@ export interface AppCheck { name: string; state: string; link?: string }
 /** conflict = PR이 main과 부딪혀 시험 CI(pull_request)가 시작하지 않았다 (12/25) */
 export interface AppChecks { pr?: number; checks: AppCheck[]; done: boolean; ok: boolean; log?: string; conflict?: true }
 /** 작업 폴더에서 main 갈래 이후 바뀐 파일 하나 (올린 것 · 올리지 않은 것 · 새 파일 모두). patch = 그 파일의 git diff (줄임) */
-export interface FileDiff { file: string; added: number; removed: number; patch: string }
+/** cut = patch에 바뀐 코드가 전부 있지 않다 (한도에서 자름 · 글이 아님 · 읽지 못함) */
+export interface FileDiff { file: string; added: number; removed: number; patch: string; cut?: true }
 /** 작업 폴더 한 때의 모습 (되돌리기): 그때 파일 전부의 git tree와 HEAD */
 export interface Snap { tree: string; head: string }
 
@@ -96,8 +98,8 @@ export interface AppWork {
   shot(dir: string, branch: string, name: string): Promise<Buffer | null>
   /** 개인 저장소 사본의 폴더 (피드백 대화가 공개용 자리를 묻지 않고 읽는다, personalReadable). 12/4 D3 전에는 그 안의 개인 규칙 파일이었다 */
   personal?: string
-  /** 작업 폴더에서 바뀐 파일 (명령으로 고친 것도 대화에 보이려고) */
-  diff?(dir: string): Promise<FileDiff[]>
+  /** 작업 폴더에서 바뀐 파일 (명령으로 고친 것도 대화에 보이려고). max = 파일마다 읽을 글자 수 (깊은 검토는 크게 준다) */
+  diff?(dir: string, max?: number): Promise<FileDiff[]>
   /** 작업 폴더의 지금 모습을 찍어 둔다 (무시하는 파일은 빼고 새 파일은 넣는다) */
   snapshot?(dir: string): Promise<Snap>
   /** 찍어 둔 모습으로 파일과 브랜치를 되돌린다 (되돌리기 전의 모습은 refs/rewound에 남긴다). 바뀐 파일 수를 돌려준다 */
@@ -503,31 +505,6 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       } catch { return null } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
     },
   }
-}
-
-const MAX_PATCH = 6000
-/** 글까지 읽어 보일 새 파일의 수: 넘으면 이름만 (하나씩 읽는 동안 서버가 멈추지 않게) */
-const MAX_NEW = 200
-
-/** 작업 폴더의 바뀐 파일: main과 갈라진 곳부터 지금 파일까지 (커밋 · 올리지 않은 것 · 새 파일) */
-export async function worktreeDiff(dir: string): Promise<FileDiff[]> {
-  const base = (await git(dir, ['merge-base', 'HEAD', 'origin/main']).catch(() => 'HEAD')).trim() || 'HEAD'
-  const out: FileDiff[] = []
-  for (const line of (await git(dir, ['diff', '--numstat', base])).split('\n')) {
-    const m = line.match(/^(\S+)\t(\S+)\t(.+)$/)
-    if (!m) continue
-    const file = m[3]!
-    const patch = (await git(dir, ['diff', base, '--', file]).catch(() => '')).slice(0, MAX_PATCH)
-    out.push({ file, added: Number(m[1]) || 0, removed: Number(m[2]) || 0, patch })
-  }
-  for (const [i, file] of (await git(dir, ['ls-files', '--others', '--exclude-standard'])).split('\n').filter(Boolean).entries()) {
-    if (i >= MAX_NEW) { out.push({ file, added: 0, removed: 0, patch: '' }); continue }
-    const text = readIn(dir, file)?.toString('utf8').slice(0, MAX_PATCH)
-    if (text === undefined || text.includes('\0')) continue
-    const lines = text.split('\n')
-    out.push({ file, added: lines.length, removed: 0, patch: `@@ -0,0 +1,${lines.length} @@\n${lines.map((l) => `+${l}`).join('\n')}` })
-  }
-  return out
 }
 
 /** 예제 모드 · 테스트: git · gh 없이 빈 폴더와 정해 둔 PR */

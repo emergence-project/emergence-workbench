@@ -11,7 +11,7 @@ type State = 'wait' | 'open' | 'merged'
 interface Spec { units: Record<string, State>; paths?: string[]; asks?: string[]; judged?: string[] }
 interface Look extends Partial<Omit<UnitLook, 'chat'>> { spec: string; unit: string }
 
-let dir: string, at: number, specs: Record<number, Spec>, chats: Map<string, Look>, said: [string, string][], quiet: [string, string | undefined][], reviews: Map<string, { running: boolean; found: string[]; error?: string }>
+let dir: string, at: number, specs: Record<number, Spec>, chats: Map<string, Look>, said: [string, string][], quiet: [string, string | undefined][], reviews: Map<string, { running: boolean; found: string[]; error?: string; unseen?: string[] }>
 let bad: { approved?: boolean; changedSections?: string[]; state?: string }, github: boolean, main: 'ok' | 'fail' | 'unknown', account: ReturnType<EntrustChats['account']>, risk: 'yes' | 'no' | 'unread', openFails: number, runner: Entrust, used: number, marks: Map<string, string>, paid: Map<string | undefined, { why: string; asking?: true }>, sayFails: number, refreshed: unknown[], released: string[], all: number, reads: number
 const opened = () => [...chats.values()].map((c) => `${c.spec.match(/\d+/)![0]} ${c.unit}`)
 const port: EntrustChats = {
@@ -484,8 +484,8 @@ describe('합치기', () => {
     expect(said).toHaveLength(1)
     expect(said[0]![1]).toContain('src/a.ts:3 틀림')
     set('c1', { head: 'b' }); await minutes(1)
-    reviews.set('c1', { running: false, found: [] }); await minutes(1)
-    expect((await run()).left).toMatchObject([{ kind: 'merge', pr: 7, why: expect.stringContaining('지적 없음') }])
+    reviews.set('c1', { running: false, found: [], unseen: ['big.ts'] }); await minutes(1)
+    expect((await run()).left).toMatchObject([{ kind: 'merge', pr: 7, why: expect.stringContaining('지적 없음 · 검토자가 전부 보지 못한 파일: big.ts') }])
     expect(opened()).toEqual(['1 PR 1', '2 PR 1'])
   })
 

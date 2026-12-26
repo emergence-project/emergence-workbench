@@ -90,8 +90,8 @@ export interface EntrustChats {
   say(chat: string, line: string, prompt: string): void
   risk(chat: string): Promise<'yes' | 'no' | 'unread'>
   review(chat: string): Promise<void>
-  /** 마지막 검토. 앱이 다시 켜지면 모른다 */
-  reviewed(chat: string): { running: boolean; found: string[]; error?: string } | undefined
+  /** 마지막 검토. 앱이 다시 켜지면 모른다. unseen = 검토자가 전부 보지 못한 파일 */
+  reviewed(chat: string): { running: boolean; found: string[]; error?: string; unseen?: readonly string[] } | undefined
   /** 도는 검토가 사용자의 합치기를 막지 않게 보류를 푼다. 없으면 아무것도 하지 않는다 */
   release(chat: string): void
   /** 상태 파일을 잃었다: 맡긴 조각의 대화마다 이어 가기와 확인 예약을 지운다 */
@@ -414,7 +414,8 @@ export class Entrust {
   /** 고위험 조각: 독립 검토를 하고, 지적은 고치게 하고, 합치기는 사용자에게 남긴다 */
   private async risky(run: Run, d: Doing, l: UnitLook, chats: EntrustChats, waited: (state: string) => number): Promise<void> {
     const head = l.head ?? '', r = d.review, same = r?.head === head, got = same ? chats.reviewed(d.chat) : undefined
-    const merge = (ko: string, en: string) => this.leave(run, d, 'merge', t(`고위험 파일을 고쳐 합치기는 사용자가 함 · ${ko}`, `It changes high-risk files, so you merge it · ${en}`))
+    const miss = got?.unseen?.length ? got.unseen.slice(0, 3).join(', ') + (got.unseen.length > 3 ? ' …' : '') : ''
+    const merge = (ko: string, en: string) => this.leave(run, d, 'merge', t(`고위험 파일을 고쳐 합치기는 사용자가 함 · ${ko}${miss && ` · 검토자가 전부 보지 못한 파일: ${miss}`}`, `It changes high-risk files, so you merge it · ${en}${miss && ` · files the reviewer did not see in full: ${miss}`}`))
     if (got?.running) { if (waited('review') >= LIMITS.rest) merge('독립 검토가 끝나지 않음', 'the independent review did not finish'); return }
     delete d.since
     if (r && got) {

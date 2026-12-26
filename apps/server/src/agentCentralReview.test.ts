@@ -11,7 +11,8 @@ import type { AgentRunner, RunEvent, RunInput, Stored } from './agentChats.js'
 import { CentralDecisionBody } from '@rw/core/contract/agentChats'
 import { freshDraft } from './centralFresh.js'
 import type { OneShot } from './agentRun.js'
-import { sampleAppWork, type AppWork } from './appWorktree.js'
+import { sampleAppWork, type AppWork, type FileDiff } from './appWorktree.js'
+import type { MergeFacts } from './specMerge.js'
 
 const GB = 1024 ** 3
 
@@ -102,12 +103,12 @@ describe('깊은 검토와 보류', () => {
     yield { type: 'text', text: '고쳤습니다' }
     yield { type: 'result', ok: true }
   } as (input: RunInput) => AsyncIterable<RunEvent>, { side: async (o: OneShot) => { asked.push(o.prompt); models.push(o.model); await gate; const no = down.has(o.model ?? ''); if (no) throw new Error('You\'ve hit your weekly limit'); o.onModel?.({ model: `claude-${o.model}-5` }); return answers.shift() ?? '없음' } })
-  const make = async () => {
+  const make = async (o: { local?: FileDiff[]; mergeFacts?: MergeFacts } = {}) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-review-'))
     dirs.push(dir)
     const base = sampleAppWork(path.join(dir, 'wt'))
-    const app: AppWork = { ...base, async diff() { return [{ file: 'apps/server/src/a.ts', added: 1, removed: 0, patch: '+const x = 1' }] } }
-    const chats = new CentralChats({ dir: path.join(dir, 'chats'), runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app },
+    const app: AppWork = { ...base, async diff() { return o.local ?? [{ file: 'apps/server/src/a.ts', added: 1, removed: 0, patch: '+const x = 1' }] } }
+    const chats = new CentralChats({ dir: path.join(dir, 'chats'), runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app, ...(o.mergeFacts && { mergeFacts: o.mergeFacts }) },
       { file: path.join(dir, 'memo.md'), where: 'local', decisions: { file: path.join(dir, 'decisions.json'), where: 'local' } })
     chats.wakeMs = 5
     chats.memory = async () => ({ free: 0.9, total: 32 * GB })
@@ -180,6 +181,34 @@ describe('깊은 검토와 보류', () => {
     expect(asked[1]).toContain('규칙 · a.ts:1 · 추측')
     expect(centralPrompts().at(-1)).not.toContain('추측')
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    chats.stopAll()
+  })
+
+  // 12/27 피드백: 피드백 대화의 검토는 파일마다 앞 6,000자만 보고, 잘린 것을 아무도 몰랐다
+  it('피드백 대화도 PR 끝 커밋의 바뀐 코드를 전부 본다. 카드 없이 합치는 근거로는 남기지 않는다', async () => {
+    const text = `diff --git a/big.ts b/big.ts\n--- a/big.ts\n+++ b/big.ts\n@@ -1 +1 @@\n${'+line\n'.repeat(3000)}+the last line\n`
+    const mergeFacts: MergeFacts = { diff: async () => ({ head: 'a'.repeat(40), files: ['big.ts'], text, whole: true }), passed: async () => true, approved: async () => null, locks: () => [] }
+    const { chats, kid } = await make({ mergeFacts })
+    await chats.appSubmit(kid.id, { title: '고침', body: '' })
+    const inner = chats as unknown as { chats: Map<string, Stored>; marks: Map<string, unknown>; reviews: Map<string, unknown> }
+    Object.assign(inner.chats.get(kid.id)!, { feedback: '2026-12-27 08:14 화면' })
+    const n = centralPrompts().length
+    await chats.startReview({ id: kid.id })
+    await vi.waitFor(() => expect(inner.reviews.size).toBe(0))
+    expect(asked[0]).toContain('+the last line')
+    expect(asked[0]).not.toContain('Not shown in full')
+    expect(inner.marks.size).toBe(0)
+    await new Promise((r) => setTimeout(r, 50))
+    expect(centralPrompts()).toHaveLength(n)
+    chats.stopAll()
+  })
+
+  it('검토자가 전부 보지 못한 파일이 있으면 찾은 것이 없어도 그 이름을 검토자와 중앙에 알린다', async () => {
+    const { chats, kid } = await make({ local: [{ file: 'cut.ts', added: 9, removed: 0, patch: '+a', cut: true }, { file: 'ok.ts', added: 1, removed: 0, patch: '+b' }] })
+    await chats.startReview({ id: kid.id })
+    await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain('did NOT see all of the changed code of: cut.ts.'))
+    expect(asked).toHaveLength(1)
+    expect(asked[0]).toMatch(/Not shown in full[^\n]*\ncut\.ts\n/)
     chats.stopAll()
   })
 
