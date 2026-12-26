@@ -268,6 +268,139 @@ describe('sync button', () => {
     expect(g(mine, 'rev-parse', BEFORE_MERGE_REF)).toBe(old)
   })
 
+  it('merges when both sides hold the same content for the shared files (records pushed on top of GitHub)', async () => {
+    const { mine, remote, incoming } = syncRepo(tmp, 'sync-twins', { 'rec.md': '1\n', 'only.md': 'a\n', 'theirs.md': 'a\n', 'old/x.md': 'x\n' })
+    // this computer: an unpushed commit, a moved folder, then the record in two steps
+    fs.writeFileSync(path.join(mine, 'only.md'), 'mine\n')
+    fs.renameSync(path.join(mine, 'old'), path.join(mine, 'new'))
+    g(mine, 'add', '-A'); g(mine, 'commit', '-qm', 'Unpushed')
+    for (const text of ['1\n2\n', '1\n2 changed\n3\n']) { fs.writeFileSync(path.join(mine, 'rec.md'), text); g(mine, 'commit', '-qam', 'Record') }
+    // GitHub: the same record as one commit, a file of its own, and a new file in the folder moved here
+    incoming({ 'rec.md': '1\n2 changed\n3\n', 'theirs.md': 'theirs\n', 'old/y.md': 'y\n' })
+    const read = (f: string) => fs.readFileSync(path.join(mine, f), 'utf8')
+    // the shared file is written again but not committed: merging does not need to change it, so it stays
+    fs.writeFileSync(path.join(mine, 'rec.md'), 'typing\n')
+    const old = g(mine, 'rev-parse', 'HEAD')
+    expect(await mergeDiverged(mine)).toMatchObject({ ahead: 0, behind: 0, dirty: 1 })
+    expect([read('rec.md'), read('only.md'), read('theirs.md'), read('new/x.md'), read('old/y.md')]).toEqual(['typing\n', 'mine\n', 'theirs\n', 'x\n', 'y\n'])
+    expect(fs.existsSync(path.join(mine, 'old/x.md'))).toBe(false)
+    expect(g(mine, 'show', 'HEAD:rec.md')).toBe('1\n2 changed\n3')
+    expect(execFileSync('git', ['-C', remote, 'rev-parse', 'main'], { encoding: 'utf8' }).trim()).toBe(g(mine, 'rev-parse', 'HEAD'))
+    expect(g(mine, 'rev-parse', BEFORE_MERGE_REF)).toBe(old)
+
+    // one shared file is the same, another differs: nothing changes
+    for (const f of ['rec.md', 'only.md']) fs.writeFileSync(path.join(mine, f), 'again\n')
+    g(mine, 'commit', '-qam', 'Again')
+    incoming({ 'rec.md': 'again\n', 'only.md': 'other\n' })
+    const before = snapshot(mine)
+    await expect(mergeDiverged(mine)).rejects.toThrow('같은 파일을 고쳐 합치지 않았습니다: only.md')
+    expect(snapshot(mine)).toEqual(before)
+  })
+
+  it('merges again after a merge commit could not be pushed and GitHub moved on in another file', async () => {
+    const { mine, remote, incoming } = syncRepo(tmp, 'sync-retry', { 'rec.md': '1\n', 'only.md': 'a\n', 'theirs.md': 'a\n', 'later.md': 'a\n' })
+    // the same record in two steps here and in one on GitHub: moving the steps one by one would conflict
+    for (const text of ['1\n2\n', '1\n2 changed\n3\n']) { fs.writeFileSync(path.join(mine, 'rec.md'), text); g(mine, 'commit', '-qam', 'Record') }
+    fs.writeFileSync(path.join(mine, 'only.md'), 'mine\n'); g(mine, 'commit', '-qam', 'Only here')
+    incoming({ 'rec.md': '1\n2 changed\n3\n', 'theirs.md': 'theirs\n' })
+    const first = g(mine, 'rev-parse', 'HEAD')
+    const hook = path.join(remote, 'hooks/pre-receive')
+    fs.mkdirSync(path.dirname(hook), { recursive: true })
+    fs.writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+    await expect(mergeDiverged(mine)).rejects.toThrow('GitHub에 올리지 못했습니다')
+    const joined = g(mine, 'rev-parse', 'HEAD')
+    expect(g(mine, 'rev-list', '--merges', '--count', '@{upstream}..HEAD')).toBe('1')
+    expect(g(mine, 'rev-parse', BEFORE_MERGE_REF)).toBe(first)
+
+    fs.rmSync(hook)
+    incoming({ 'later.md': 'later\n' })
+    expect(await mergeDiverged(mine)).toMatchObject({ ahead: 0, behind: 0, dirty: 0 })
+    const read = (f: string) => fs.readFileSync(path.join(mine, f), 'utf8')
+    expect(['rec.md', 'only.md', 'theirs.md', 'later.md'].map(read)).toEqual(['1\n2 changed\n3\n', 'mine\n', 'theirs\n', 'later\n'])
+    expect(g(remote, 'rev-parse', 'main')).toBe(g(mine, 'rev-parse', 'HEAD'))
+    // the ref holds the state before this merge, and the state before the first one is still in the history
+    expect(g(mine, 'rev-parse', BEFORE_MERGE_REF)).toBe(joined)
+    expect(g(mine, 'merge-base', first, 'HEAD')).toBe(first)
+  })
+
+  it('after a merge that could not be pushed, takes a later GitHub edit of a file both sides had agreed on, and still refuses real clashes', async () => {
+    // rec.md: the same on both sides · undone.md: changed and put back here · only.md: changed here. Then a merge commit that stays on this computer
+    const setup = async (name: string) => {
+      const { mine, remote, incoming } = syncRepo(tmp, `sync-agreed-${name}`, { 'rec.md': '1\n', 'undone.md': 'x\n', 'only.md': 'a\n', 'theirs.md': 'a\n' })
+      const commit = (files: Record<string, string>) => {
+        for (const [f, text] of Object.entries(files)) fs.writeFileSync(path.join(mine, f), text)
+        g(mine, 'commit', '-qam', 'Here')
+      }
+      commit({ 'rec.md': '1\n2\n', 'undone.md': 'y\n' })
+      commit({ 'rec.md': '1\n2\n3\n', 'undone.md': 'x\n', 'only.md': 'mine\n' })
+      incoming({ 'rec.md': '1\n2\n3\n', 'theirs.md': 'theirs\n' })
+      const hook = path.join(remote, 'hooks/pre-receive')
+      fs.mkdirSync(path.dirname(hook), { recursive: true })
+      fs.writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+      await expect(mergeDiverged(mine)).rejects.toThrow('GitHub에 올리지 못했습니다')
+      fs.rmSync(hook)
+      const refused = async (file: string) => {
+        const before = snapshot(mine)
+        await expect(mergeDiverged(mine)).rejects.toThrow(`같은 파일을 고쳐 합치지 않았습니다: ${file}. `)
+        expect(snapshot(mine)).toEqual(before)
+      }
+      return { mine, remote, incoming, commit, refused, joined: g(mine, 'rev-parse', 'HEAD') }
+    }
+
+    const ok = await setup('ok')
+    ok.incoming({ 'rec.md': '1\n2\n3\n4\n' })
+    expect(await mergeDiverged(ok.mine)).toMatchObject({ ahead: 0, behind: 0, dirty: 0 })
+    const read = (f: string) => fs.readFileSync(path.join(ok.mine, f), 'utf8')
+    expect(['rec.md', 'undone.md', 'only.md', 'theirs.md'].map(read)).toEqual(['1\n2\n3\n4\n', 'x\n', 'mine\n', 'theirs\n'])
+    expect(g(ok.remote, 'rev-parse', 'main')).toBe(g(ok.mine, 'rev-parse', 'HEAD'))
+    expect(g(ok.mine, 'rev-parse', BEFORE_MERGE_REF)).toBe(ok.joined)
+
+    // agreed on, then both sides change it; putting it back here is a change of its own too
+    const both = await setup('both')
+    both.incoming({ 'rec.md': '1\n2\n3\n4\n' })
+    both.commit({ 'rec.md': '1\n2\n3\nhere\n' })
+    await both.refused('rec.md')
+    both.commit({ 'rec.md': '1\n2\n3\n' })
+    await both.refused('rec.md')
+    // changed only here before the merge
+    const only = await setup('only')
+    only.incoming({ 'only.md': 'theirs\n' })
+    await only.refused('only.md')
+    // put back here before the merge, and GitHub had not touched it by then: the sides never agreed on it
+    const undone = await setup('undone')
+    undone.incoming({ 'undone.md': 'y\n' })
+    await undone.refused('undone.md')
+  })
+
+  it('does not bring back what one side deleted or undid after both sides held the same content', async () => {
+    const { mine, remote, incoming } = syncRepo(tmp, 'sync-undone', { 'a.md': 'x\n', 'b.md': 'x\n', 'c.md': 'x\n' })
+    const commit = (files: Record<string, string>) => {
+      for (const [f, text] of Object.entries(files)) fs.writeFileSync(path.join(mine, f), text)
+      g(mine, 'add', '-A'); g(mine, 'commit', '-qm', 'Here')
+    }
+    const refused = async (file: string) => {
+      const before = snapshot(mine), there = g(remote, 'rev-parse', 'main')
+      await expect(mergeDiverged(mine)).rejects.toThrow(`같은 파일을 고쳐 합치지 않았습니다: ${file}`)
+      expect(snapshot(mine)).toEqual(before)
+      expect(g(remote, 'rev-parse', 'main')).toBe(there)
+    }
+    // the same edit on both sides (c.md stays the same, so the sides do share a file), then GitHub puts a.md back
+    commit({ 'a.md': 'y\n', 'c.md': 'y\n' })
+    incoming({ 'a.md': 'y\n', 'c.md': 'y\n' })
+    incoming({ 'a.md': 'x\n' })
+    await refused('a.md')
+    // agreeing on a.md settles it; now this computer undoes b.md, which GitHub still has
+    commit({ 'a.md': 'x\n', 'b.md': 'y\n' })
+    incoming({ 'b.md': 'y\n' })
+    commit({ 'b.md': 'x\n' })
+    await refused('b.md')
+    // a new note on both sides, deleted here: it is not brought back
+    commit({ 'b.md': 'y\n', 'new.md': 'n\n' })
+    incoming({ 'new.md': 'n\n' })
+    fs.rmSync(path.join(mine, 'new.md')); g(mine, 'commit', '-qam', 'Delete')
+    await refused('new.md')
+  })
+
   it('switches back to main only when nothing would be lost', async () => {
     const { mine } = syncRepo(tmp, 'to-main', { 'a.md': 'a\n' })
     g(mine, 'switch', '-qc', 'claude/work')
