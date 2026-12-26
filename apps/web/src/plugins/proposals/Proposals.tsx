@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { levelOf, REPORT_ID } from '@rw/core/plugins/proposals'
 import { CENTRAL_REPORTER, REPORT_KINDS, REPORT_TYPES, type EvidenceKind, type ReportAnswer, type ReportKind, type ReportLevel, type ReportState, type ReportType, type ReportUrgency, type Screened, type ScreenVerdict } from '@rw/core/contract/proposals'
 import { ComposeBox } from '../../parts/Conversation'
-import { showFeedbackAt } from '../../feedbackFocus'
+import { showFeedbackAt, useFeedbackMoves } from '../../feedbackFocus'
 import { flash } from '../../flash'
 import { t } from '../../i18n'
 import { Icon } from '../../icons'
@@ -54,6 +54,11 @@ export function ProposalsPage({ branches, focus }: { branches: ReactNode; focus?
   const aimed = focus ? list.find((x) => x.id === focus) : undefined
   // 주소가 바뀌거나 처음 읽었을 때만: 목록을 다시 읽을 때마다 하면 사용자가 그 뒤에 펼친 제안이 닫힌다
   useEffect(() => { if (aimed) { setPicked(aimed.state); setOpen(aimed.id) } }, [focus, !!aimed]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 펼친 것은 주소에만 적어 focus가 그대로다: 처음 연 제안으로 돌아가는 「합칠 곳」 링크는 여기서 듣는다 (사용자 피드백과 같게, 12/27)
+  useFeedbackMoves((at) => {
+    const r = at.report ? list.find((x) => x.id === at.report) : undefined
+    if (r) { setPicked(r.state); setOpen(r.id) }
+  })
   // 펼친 제안을 주소에도 (사용자 피드백 표와 같게, 12/26)
   useEffect(() => showFeedbackAt({ proposals: true, report: open ?? undefined }), [open])
   const client = useQueryClient()
