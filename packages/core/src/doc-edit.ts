@@ -6,6 +6,7 @@ import { approvalLine, APPROVED_SECTIONS, changedAfterApproval, specApproval, sp
 import { readTodo, TODO_FILE } from './dev-status.mjs'
 import { foldPath, protectedPaths } from './chat-protected.js'
 import { askRulesFor, denyWritePaths, FIXED_PROTECTED, okProtectedPath, protectedGroups } from './protected-edit.js'
+import { approvalHead, isReport, REPORT_PARTS, reportRanges } from './spec-doc.mjs'
 
 // ---------- 고치는 방식 ----------
 /** 직접 고치는 글의 길이 한도. 넘으면 말로 먼저 고친다 */
@@ -130,13 +131,15 @@ export const privateIn = (s: string): string | null => PRIVATE.exec(s)?.[0] ?? n
 export const newPrivate = (before: string, after: string): string | null => docHunks(before, after).flatMap((h) => h.add).map(privateIn).find((x) => x !== null) ?? null
 
 /** 줄을 고르는 일은 울타리 밖만 보고, 바꾸는 일은 원문의 줄에 한다 */
-export { edit as editLines, rangeOf as sectionRange }
+export { edit as editLines, rangesOf as sectionRanges }
 function edit(text: string, f: (seen: string[], raw: string[]) => boolean): string | null {
   const { front, body } = splitFront(text), eol = eolOf(text), raw = body.split(/\r?\n/)
   return f(unfenced(body), raw) ? front + raw.join(eol) : null
 }
 const PENDING = /^(\s*)(?:승인 전|미승인|아직[^.]*)\.?(?:\s*\d{4}-\d{2}-\d{2} 앱에서 승인을 취소함\.?)?\s*/
-const headAt = (seen: string[]) => seen.findIndex((l) => /^\*\*승인\.\*\*|^## 승인[ \t]*$/.test(l))
+const headAt = (seen: string[]) => { const head = approvalHead(seen); return seen.findIndex((l) => head.test(l)) }
+/** 「승인」 칸이 없는 글의 끝에 그 칸을 만든다 */
+const addApproval = (seen: string[], raw: string[], words: string, ...more: string[]) => { while (raw.length && !raw.at(-1)!.trim()) raw.pop(); raw.push('', ...(isReport(seen) ? ['## 12. 승인', '', words] : [`**승인.** ${words}`]), ...more, '') }
 /** 「승인」 칸의 첫 글이 있는 줄 (견줌 줄과 괄호뿐인 설명은 지나친다) */
 const firstIn = (seen: string[], at: number) => seen.findIndex((l, i) => i > at && !!l.trim() && !/^[-*_(\s]*견줌:/.test(l) && !/^\([^()]*\)$/.test(l.trim()))
 
@@ -164,7 +167,7 @@ export const approvableAgain = (spec: SpecDoc, text: string): boolean =>
 export function approveDoc(text: string, words: string): string {
   return edit(text, (seen, raw) => {
     const at = headAt(seen)
-    if (at < 0) { while (raw.length && !raw.at(-1)!.trim()) raw.pop(); raw.push('', `**승인.** ${words}`, ''); return true }
+    if (at < 0) { addApproval(seen, raw, words); return true }
     const inline = raw[at]!.startsWith('## ') ? null : raw[at]!.slice('**승인.**'.length)
     if (inline?.trim()) {
       const rest = PENDING.test(inline) ? inline.replace(PENDING, '').trim() : null
@@ -196,14 +199,14 @@ export function compareDoc(text: string, line: string): string {
     const old = seen.findIndex((l) => /^[-*\s]*견줌:/.test(l))
     if (old >= 0) { raw[old] = line; return true }
     const at = headAt(seen)
-    if (at < 0) { while (raw.length && !raw.at(-1)!.trim()) raw.pop(); raw.push('', '**승인.** 승인 전.', '', line, ''); return true }
+    if (at < 0) { addApproval(seen, raw, '승인 전.', '', line); return true }
     const inline = /^\*\*승인\.\*\*\s*\S/.test(raw[at]!), first = inline ? at : firstIn(seen, at)
     raw.splice((first >= 0 ? first : at) + 1, 0, '', line)
     return true
   })!
 }
 
-/** 물음 하나 아래에 답을 적는다. 이미 답했거나 물음이 없으면 null. id = Q1, 번호 없는 물음(「내가 읽을 것」의 그 칸)은 Q */
+/** 물음 하나 아래에 답을 적는다. 이미 답했거나 물음이 없으면 null. id = Q1, 번호 없는 물음(「승인할 내용」의 「정할 것」)은 Q */
 function answerIn(seen: string[], raw: string[], from: number, to: number, id: string, words: string): boolean {
   const q = id === 'Q' ? /^(\s*)[-*][ \t]+\*\*정할 것\.\*\*/ : new RegExp(`^(\\s*)[-*][ \\t]+(?:\\*\\*)?${id}\\.`)
   const at = seen.findIndex((l, i) => i >= from && i < to && q.test(l))
@@ -220,17 +223,28 @@ function answerIn(seen: string[], raw: string[], from: number, to: number, id: s
   raw.splice(last + 1, 0, `${pad}  - 답: ${words}`)
   return true
 }
-const rangeOf = (seen: string[], name: string): [number, number] | null => {
-  const at = seen.findIndex((l) => new RegExp(`^(?:\\*\\*${name}(?:\\s*\\([^)]*\\))?\\.?\\*\\*|#{2,6}[ \\t]+(?:\\d+\\.[ \\t]*)?${name}[ \\t]*$)`).test(l))
-  if (at < 0) return null
-  const end = seen.findIndex((l, i) => i > at && /^(?:\*\*[^*]+\.\*\*|#{1,6}[ \t])/.test(l))
-  return [at, end < 0 ? seen.length : end]
+/** 새 양식의 번호 없는 물음: 「정할 것」 칸 전체(두 번 적었으면 둘 다)가 물음 하나라 글이 있는 마지막 줄 아래에 답을 적는다 */
+function answerPart(seen: string[], raw: string[], parts: [number, number][], words: string): boolean {
+  const at = parts.flatMap(([from, to]) => seen.slice(from + 1, to).flatMap((l, i) => (l.trim() ? [from + 1 + i] : [])))
+  if (!at.length || at.some((i) => /^\s*[-*][ \t]+(?:답:[ \t]*\S|(?:\*\*)?Q\d+\.)/.test(seen[i]!))) return false
+  raw.splice(at.at(-1)! + 1, 0, `  - 답: ${words}`)
+  return true
 }
-/** 명세 · 목표의 물음에 답을 적는다 */
+/** 그 이름의 칸들 [머리 줄, 끝). 새 양식은 같은 이름을 두 번 적으면 읽는 쪽(specSection)이 둘 다 읽으므로 모두 준다. 옛 양식은 첫 칸 하나다 */
+const rangesOf = (seen: string[], name: string): [number, number][] => {
+  if (isReport(seen) && REPORT_PARTS.some((x) => x === name)) return reportRanges(seen, name)
+  const at = seen.findIndex((l) => new RegExp(`^(?:\\*\\*${name}(?:\\s*\\([^)]*\\))?\\.?\\*\\*|#{2,6}[ \\t]+(?:\\d+\\.[ \\t]*)?${name}[ \\t]*$)`).test(l))
+  if (at < 0) return []
+  const end = seen.findIndex((l, i) => i > at && /^(?:\*\*[^*]+\.\*\*|#{1,6}[ \t])/.test(l))
+  return [[at, end < 0 ? seen.length : end]]
+}
+/** 명세 · 목표의 물음에 답을 적는다. 두 칸에 같은 번호의 물음이 있으면 어느 것의 답인지 몰라 null이다 */
 export const answerSpec = (text: string, id: string, day: string, words: string): string | null => edit(text, (seen, raw) => {
   if (!/^Q\d*$/.test(id)) return false
-  const at = rangeOf(seen, id === 'Q' ? '내가 읽을 것' : '정할 것')
-  return !!at && answerIn(seen, raw, at[0], at[1], id, `${day} · ${oneLineWords(words)}`)
+  const report = isReport(seen), parts = rangesOf(seen, id === 'Q' && !report ? '내가 읽을 것' : '정할 것'), said = `${day} · ${oneLineWords(words)}`
+  if (report && id === 'Q') return answerPart(seen, raw, parts, said)
+  const own = report ? parts.filter(([a, b]) => seen.slice(a, b).some((l) => new RegExp(`^[-*][ \\t]+(?:\\*\\*)?${id}\\.`).test(l))) : parts
+  return own.length === 1 && answerIn(seen, raw, own[0]![0], own[0]![1], id, said)
 })
 
 // ---------- 할 일 파일 ----------
@@ -278,7 +292,7 @@ export const addTodo = (text: string, words: string): string | null => edit(text
 const IDEA = /^\d+\.\s+\*\*(.+?)\.?\*\*/
 /** 그 줄에 승인한 날짜를 적는다. 이미 승인했거나 없거나, 화면에 보인 줄(line)과 다르면 null */
 export const approveIdea = (text: string, title: string, line: string, day: string): string | null => edit(text, (seen, raw) => {
-  const r = rangeOf(seen, '비전에 더할 것')
+  const r = rangesOf(seen, '비전에 더할 것')[0]
   const at = r ? seen.findIndex((l, i) => i > r[0] && i < r[1] && IDEA.exec(l)?.[1] === title) : -1
   if (at < 0 || ideaApproved(raw[at]!) || raw[at]!.trimEnd() !== line.trimEnd()) return false
   raw[at] = `${raw[at]!.trimEnd()} (승인: ${day})`

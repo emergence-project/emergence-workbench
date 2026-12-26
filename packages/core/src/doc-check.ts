@@ -2,7 +2,7 @@
  * 완료의 확인에서 글을 바꾸는 함수 (명세 133 PR 2c): 사용자의 「확인함」 · 「아님」 · 「다시 고르기」 · 「다시 열기」와, 앱이 연 확인 대화의 결과.
  * 글을 받아 글을 돌려준다. 조건은 번호와 글의 해시(sum)로 고른다: 그새 조건의 글이 바뀌었거나 같은 번호가 둘이면 null이다. 다른 줄은 바이트까지 그대로다.
  */
-import { conditionLine, editLines, oneLineWords, sectionRange } from './doc-edit.js'
+import { conditionLine, editLines, oneLineWords, sectionRanges } from './doc-edit.js'
 import { readSpecDoc, type SpecCondition, type SpecDoc } from './spec-doc.mjs'
 
 /** 화면에서 고른 조건 */
@@ -18,9 +18,9 @@ export function conditionIn(text: string, { id, sum }: Pick): SpecCondition | nu
 
 /** 조건 줄과 그 아래 딸린 줄의 자리 [처음, 끝) */
 function blockOf(seen: string[], raw: string[], id: string): [number, number] | null {
-  const at = sectionRange(seen, '완료 조건')
-  const i = at ? seen.findIndex((l, n) => n >= at[0] && n < at[1] && conditionLine(l)?.[2] === id) : -1
-  if (!at || i < 0) return null
+  const has = (l: string) => conditionLine(l)?.[2] === id, at = sectionRanges(seen, '완료 조건').find(([a, b]) => seen.slice(a, b).some(has))
+  if (!at) return null
+  const i = seen.findIndex((l, n) => n >= at[0] && has(l))
   let last = i
   for (let n = i + 1; n < at[1] && !/^\S/.test(seen[n]!); n++) if (raw[n]!.trim()) last = n
   return [i, last + 1]

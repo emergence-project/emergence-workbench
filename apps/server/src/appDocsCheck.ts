@@ -55,8 +55,8 @@ const impactPrompt = (p: string, diff: string) => `The user is editing the locke
 ${diff}
 Read the document, the files that point to it and .agents/decisions.md. Tell the user what this change affects: other documents that must change with it, and decisions it conflicts with. Write the line "IMPACT:" and then short plain sentences. Write that there is none when there is none.
 ${RULES('')}`
-const comparePrompt = (p: string, commit: string) => `Check the spec ${p} before the user approves it (text at commit ${commit || 'of the draft'}). The user reads only the section 「내가 읽을 것」 and approves only that. You did not write this spec.
-Read the whole spec. Compare the section 「내가 읽을 것」 with the rest of the text: is anything the user must know missing from it or different from it (what changes, decisions, risks, high-risk or protected files, what the user must check)?
+const comparePrompt = (p: string, commit: string) => `Check the spec ${p} before the user approves it (text at commit ${commit || 'of the draft'}). The user reads only 「승인할 내용」 and approves only that: the sections 1 to 6 (목표, 배경, 변경, 정할 것, 위험, 확인할 것). In a spec in the older form it is the section 「내가 읽을 것」. You did not write this spec.
+Read the whole spec. Compare 「승인할 내용」 with the rest of the text: is anything the user must know missing from it or different from it (what changes, decisions, risks, high-risk or protected files, what the user must check, a condition in 완료 조건 that asks for more or less than it says, an exclusion in 하지 않을 것 that the user would not expect)?
 ${RULES(' after the result line')}
 The result line is exactly one of these: "RESULT: 맞음" when nothing is missing or different, or "RESULT: 빠짐 — <what is missing or different, one short sentence>".`
 

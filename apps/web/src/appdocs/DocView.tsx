@@ -201,7 +201,7 @@ function OwnFacts({ spec, risk, recheck }: { spec: SpecDoc; risk: string[]; rech
   return <>
     <ul className="info-list ag-plain ad-lines ad-own">
       {risk.length > 0 && fact('건드리는 고위험 파일', t(`건드리는 고위험 · 잠긴 파일 ${risk.length}`, `High-risk or locked files it touches: ${risk.length}`), `${risk.join(' · ')} · ${t('앱이 적음', 'listed by the app')}`)}
-      {spec.gaps.length > 0 && fact('빠진 칸', t('아직 비어 있는 칸', 'Parts still missing'), spec.gaps.join(' · '))}
+      {spec.gaps.length > 0 && fact('빠진 칸', t('아직 비어 있는 칸', 'Parts still missing'), spec.gaps.map((g) => (g === 'long' ? t('승인할 내용이 정한 줄 수보다 김', 'What you approve is longer than allowed') : g)).join(' · '))}
       {!c || c.stale ? fact('견준 결과', c ? t('견준 뒤 글이 바뀜', 'The text changed after the comparison') : t('아직 다른 에이전트가 견주지 않음', 'Not compared by another agent yet'), t('승인을 청하기 전에, 쓰지 않은 에이전트가 자세한 글과 견줍니다', 'Before asking for approval, an agent that did not write it compares this with the details'))
         : fact('견준 결과', c.ok ? t('누락 없음', 'Nothing missing') : t('누락 있음', 'Something is missing'), `${c.ok ? '' : `${c.text} · `}${t('쓰지 않은 에이전트가 자세한 글과 견줌', 'Compared with the details by an agent that did not write it')} · ${monthDay(c.date)}`)}
     </ul>
