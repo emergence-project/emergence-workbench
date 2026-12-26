@@ -12,7 +12,7 @@ import { AboutPage, AgentEditsPage, DocsPage, DocsSide, Lazy } from './lazyPages
 import { KnowledgeList } from './KnowledgeList'
 import { ConceptSide } from './ConceptNotes'
 import { StudyPage } from './Study'
-import { FeedbackPage, FeedbackRailCount } from './FeedbackPage'
+import { FeedbackPage, FeedbackRailCount, FeedbackTurnCount } from './FeedbackPage'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { KnowledgeMapPage, LibraryPage } from './Library'
@@ -51,6 +51,9 @@ export interface GlobalPageProps {
   sideOpen: boolean
   onSide(): void
 }
+
+/** 앱 문서 · 앱 소개 · 피드백이 함께 쓰는 왼쪽 목록 */
+const docsSide = (route: Route) => <Lazy><DocsSide route={route} feedbackCount={<FeedbackTurnCount />} /></Lazy>
 
 /**
  * 프로젝트에 속하지 않는 화면 (홈 말고). 왼쪽 띠 버튼, 제목줄 위치 표시, 본문이 모두 이 목록에서 나온다.
@@ -150,6 +153,8 @@ export const GLOBAL_PAGES: {
   { page: 'projects', label: '프로젝트', name: t('프로젝트', 'Projects'), aria: t('프로젝트', 'Projects'), tip: t('프로젝트 — 주제 · 기록 · 흐름', 'Projects: topics, records and flows'), icon: Icon.research, rail: 'none',
     render: (p) => p.route.page === 'projects' ? <PhoneProjects rid={p.route.project} view={p.route.view} tid={p.route.tid} onSaved={p.onSaved} /> : null },
   { page: 'feedback', label: '피드백', name: t('피드백', 'Feedback'), aria: t('피드백 모아 보기', 'All feedback'), tip: t('피드백 모아 보기 — 반영 여부', 'All feedback and whether it was applied'), icon: Icon.feedback, rail: 'bottom', render: (p) => <FeedbackPage focus={p.route.page === 'feedback' ? p.route.key : undefined} proposals={p.route.page === 'feedback' && p.route.proposals ? p.route.report ?? '' : undefined} />,
+    // 앱 문서의 왼쪽 목록과 함께 연다 (12/26 명세 142: 피드백을 앱 문서로 조금씩 옮기는 첫 단계). 레일 단추는 그대로다
+    side: (p) => docsSide(p.route),
     badge: () => <FeedbackRailCount /> },
   // 개념노트의 에이전트 고침 검토 (10/8): 띠 버튼 없이 지식 첫 화면 점검에서 연다. 연구노트의 고침은 프로젝트의 고침 검토 화면(10/14)
   { page: 'review', label: '고침 검토', name: t('수정 검토', 'Edit review'), aria: t('개념노트 수정 검토', 'Review concept note edits'), tip: t('개념노트 수정 검토', 'Review concept note edits'), icon: Icon.review, rail: 'none',
@@ -161,13 +166,13 @@ export const GLOBAL_PAGES: {
   { page: 'docs', label: '앱 문서', name: t('앱 문서', 'App docs'), aria: t('앱 문서', 'App docs'), tip: t('앱 문서 — 소개 · 할 일 · 명세 · 지침', 'App docs: about, to-dos, specs and guides'), icon: Icon.manuscript, rail: 'bottom',
     render: (p) => (p.route.page === 'docs' ? <Lazy><DocsPage route={p.route} rightOpen={p.rightOpen} onSaved={p.onSaved} /></Lazy> : null),
     right: (r) => r.page === 'docs' && (r.view === 'doc' || ABOUT_INDEX.tabs.some((x) => x.id === r.view && !!x.file)),
-    side: (p) => <Lazy><DocsSide route={p.route} /></Lazy>,
+    side: (p) => docsSide(p.route),
     badge: () => <DocsRailCount />, railTo: docsRailRoute },
   { page: 'about', label: '소개', name: t('앱 소개', 'About'), aria: t('이 앱 소개', 'About'), tip: t('이 앱 소개', 'About'), icon: Icon.info, rail: 'none', under: 'docs',
     render: (p) => <Lazy>{p.route.page === 'about' && p.route.part ? <AboutPage part={p.route.part} anchor={p.route.anchor} rightOpen={p.rightOpen} onSaved={p.onSaved} /> : <DocsPage route={ABOUT_FIRST} rightOpen={p.rightOpen} onSaved={p.onSaved} />}</Lazy>,
     // 이력 · 수정은 앱의 오른쪽 사이드바 한 칸 (11/24 피드백: 에이전트 사이드바와 둘이 함께 열리던 것을 하나로)
     right: (r) => r.page === 'about' && !!r.part,
-    side: (p) => <Lazy><DocsSide route={p.route} /></Lazy> },
+    side: (p) => docsSide(p.route) },
   // 계정 (11/19 사용자 "설정 톱니 위에 두고, 계정 페이지는 유일한 페이지로"): GitHub · 동기화 · 구글처럼 내 작업 정보를 한 페이지에서.
   // 에이전트 계정(Claude · Codex · 질문 답변용 키)은 설정 › 에이전트 › 계정 (12/1 사용자 결정), 여기에는 그리로 가는 줄 하나. 사이드바는 머리줄과 목차만 (목록 없음)
   { page: 'account', label: '계정', name: t('계정', 'Account'), aria: t('계정', 'Account'), tip: t('계정 — GitHub · 구글 연결', 'Account: GitHub and Google'), icon: <AccountRailIcon />, rail: 'bottom',

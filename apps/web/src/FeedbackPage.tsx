@@ -265,6 +265,14 @@ export function FeedbackRailCount() {
   return <span {...countBadge(n!.ask || n!.confirm, !n!.ask)} data-ui="내 차례 수" title={`${t('피드백', 'Feedback')}\n${why}`} />
 }
 
+/** 앱 문서 왼쪽 목록의 「피드백」 줄에 붙는 수 (명세 142). 레일과 같은 자료를 같은 함수로 센다. 다시 받는 일은 늘 떠 있는 레일이 맡아 여기서는 읽기만 한다 */
+export function FeedbackTurnCount() {
+  const all = useQuery({ queryKey: qk.feedbackAll, queryFn: () => api.feedbackAll() })
+  const n = all.data ? railCount(all.data.entries) : null
+  if (!n || !(n.ask + n.confirm)) return null
+  return <span {...countBadge(n.ask || n.confirm, !n.ask)} title={t(`확인 필요 — 결정 ${n.ask} · 확인 ${n.confirm}`, `Needs review: decide ${n.ask} · confirm ${n.confirm}`)} />
+}
+
 /**
  * 피드백 › 피드백 등록 (10/8 피드백: "GitHub에 올리기" 대신): 이 맥에서 남겼지만 아직 GitHub에 없는 피드백만 올려 클라우드의 Claude가 읽게 한다.
  * GitHub에 새 버전이 있어도 앱 코드는 받지 않고 피드백만 그 위에 얹는다.
