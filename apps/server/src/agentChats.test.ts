@@ -883,9 +883,10 @@ describe('앱이 다시 켜지면', () => {
     const chat = (id: string, more: object) => fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ id, rid: 'p', title: id, agent: 'claude-code', scope: { kind: 'project' }, write: 'notes', state: 'stopped', claims: [], changed: [], items: [], todos: [], created: at, updated: at, ...more }))
     chat('by-user', { stoppedBy: 'user' })
     chat('by-app', {})
-    chat('was-running', { state: 'running', stoppedBy: 'user' })
+    chat('was-running', { state: 'running' })
+    chat('was-stopping', { state: 'running', stoppedBy: 'user' }) // 멈추고 마무리되기 전에 앱이 꺼졌다
     const chats = new AgentChats({ dir, runner: fake, limit: 2, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {} })
-    expect(['by-user', 'by-app', 'was-running', 'none'].map((id) => chats.stoppedByUser(id))).toEqual([true, false, false, false])
+    expect(['by-user', 'by-app', 'was-running', 'was-stopping', 'none'].map((id) => chats.stoppedByUser(id))).toEqual([true, false, false, true, false])
     expect(chats.get('by-user')).not.toHaveProperty('stoppedBy')
     fs.rmSync(dir, { recursive: true, force: true })
   })

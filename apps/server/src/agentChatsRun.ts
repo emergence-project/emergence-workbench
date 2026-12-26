@@ -200,7 +200,9 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         this.push(c, { kind: 'edit', at: now(), file: str(input.file), ...editOf(input) })
       }
       const others = [...this.chats.values()].filter((o) => o.id !== c.id && o.rid === c.rid && LIVE.has(o.state))
+      const off = () => abort.signal.aborted || session.stopping || this.closing // 멈추거나 닫는 중: 허락도 카드도 내지 않는다
       const canUseTool = async (tool: string, input: Record<string, unknown>, from?: { job?: string; call?: string }): Promise<ToolDecision> => {
+        if (off()) return { allow: false, message: 'The turn was stopped.' }
         // 질문 카드 (12/13 피드백 12/10 09:52 「(가)」): AskUserQuestion은 무엇을 바꾸지 않고 사용자에게 묻기만 하므로 허락 판정 대신 질문 카드로 묻고, 고른 답을 도구 입력의 answers로 돌려준다
         const questions = tool === ASK_TOOL ? questionsOf(input) : undefined
         if (questions) return askQuestions(questions, input, from)
@@ -212,6 +214,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
             this.push(c, { kind: 'blocked', at: now(), tool: APP_MERGE, reason: t('PR을 읽지 못해 합치지 않았습니다 (잠시 뒤 다시)', 'Could not read the pull request, so nothing was merged (try again in a moment)'), ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }) })
             return { allow: false, message: 'The app could not read this pull request from GitHub (gh failed), so it cannot tell whether it touches a high-risk area. Nothing was merged. Wait a moment and call app_merge again; if it keeps failing, tell the user.' }
           }
+          if (off()) return { allow: false, message: 'The turn was stopped.' } // PR을 읽는 동안 멈췄다
         }
         ctx.mergeRisk = () => risk
         const v = judge(ctx, tool, input)
@@ -251,8 +254,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         const id = crypto.randomBytes(6).toString('hex')
         // 다시 켜져도 카드를 남기려고 물을 때의 상태를 적어 둔다 (agentAskRestore.ts)
         const base = await askBase(p.repo, c.ci).catch(() => undefined)
-        // 상태를 적는 동안 멈춤 · 한도 · 닫기가 왔으면 카드를 띄우지 않는다 (그 사이 차례가 이미 끝났을 수 있다)
-        if (abort.signal.aborted || this.closing) return { allow: false, message: 'The turn was stopped.' }
+        if (off()) return { allow: false, message: 'The turn was stopped.' } // 상태를 적는 동안 멈췄다 (차례가 이미 끝났을 수 있다)
         c.askMeta = { ...c.askMeta, [id]: { match, key: v.key, label: v.label, ...(v.turnOn && { turnOn: v.turnOn }), ...(v.plan !== undefined && { plan: true as const }), ...(base && { base }) } }
         const answer = new Promise<Answer>((resolve) => {
           this.asks.set(id, resolve)
@@ -282,7 +284,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
           else if (v.turnOn) c.auto = { ...autoOf({ write: c.write, mode: ctx.mode, ...(c.auto && { auto: c.auto }) }), [v.turnOn]: true }
           else c.alwaysKeys = [...(c.alwaysKeys ?? []), { key: v.key, label: v.label }]
         }
-        if (c.state === 'waiting') c.state = 'running'
+        this.runAfterAnswer(c)
         if (a !== 'deny') {
           if (v.plan !== undefined) {
             ctx.planOk = true
@@ -303,7 +305,6 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         return a === 'deny' ? { allow: false, message: got.note ? `${who} declined this and said what to do instead: ${got.note}` : `${who} declined this. Do not try it again in another way; continue without it or ask the user.` } : { allow: true, ...(note && { note }) }
       }
       const askQuestions = async (questions: AskQuestion[], input: Record<string, unknown>, from?: { job?: string; call?: string }): Promise<ToolDecision> => {
-        if (abort.signal.aborted || this.closing) return { allow: false, message: 'The turn was stopped.' }
         const id = crypto.randomBytes(6).toString('hex')
         const answer = new Promise<Answer>((resolve) => {
           this.asks.set(id, resolve)
@@ -317,8 +318,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         if (this.closing) return { allow: false, message: 'The app is restarting. Ask again in words after it is back.' }
         const it = c.items.find((x) => x.kind === 'ask' && x.id === id)
         if (it && it.kind === 'ask' && !it.answer) { it.answer = got.answer; if (abort.signal.aborted) it.expired = true }
-        if (c.state === 'waiting') c.state = 'running'
-        this.touch(c)
+        this.runAfterAnswer(c); this.touch(c)
         if (got.answer === 'deny' || !got.answers) return { allow: false, message: closedMessage(got.note) }
         return { allow: true, input: { ...input, answers: toolAnswers(questions, got.answers) } }
       }
@@ -457,7 +457,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
       }
       delete c.preAllowed // 다시 켠 뒤 허락한 호출은 이어 간 그 차례에서만 (result 없이 끝나도)
       const was: string = c.state // 사용자가 멈춘 대화는 닫힌 뒤에 깨우지 않는다
-      this.finish(c, ended)
+      this.end(c, session, abort.signal, ended)
       if (was !== 'stopped' && ended === 'idle') this.afterClose(c, session)
     }
   }

@@ -1,9 +1,10 @@
 // 내려받는 앱이 켠 서버는 앱과 함께 끝난다: 앱이 쥔 표준 입력이 닫히면 한 번 끝낸다 (12/16)
 import { spawn } from 'node:child_process'
+import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
-import { exitWithParent } from './parentLink.js'
+import { exitOnSignal, exitWithParent } from './parentLink.js'
 
 describe('앱과 함께 끝나기', () => {
   it('앱 쪽 파이프가 닫히면 한 번만 끝낸다', async () => {
@@ -44,5 +45,15 @@ describe('앱과 함께 끝나기', () => {
       if (p.exitCode === null) p.kill('SIGKILL')
       if (pid && alive()) process.kill(pid, 'SIGKILL')
     }
+  })
+})
+
+describe('종료 신호로 끝나기 (안정성 검토 #10)', () => {
+  it('신호가 여러 번 와도 한 번만 끝낸다', () => {
+    const from = new EventEmitter(), stop = vi.fn()
+    exitOnSignal(from, stop)
+    expect(stop).not.toHaveBeenCalled()
+    from.emit('SIGINT'); from.emit('SIGTERM'); from.emit('SIGINT')
+    expect(stop).toHaveBeenCalledTimes(1)
   })
 })

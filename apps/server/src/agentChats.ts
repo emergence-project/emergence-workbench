@@ -37,7 +37,7 @@ export { editOf, fileEditOf, partsOfPatch, todosOf } from './agentItems.js'
 import { packFile } from './agentTidy.js'
 export { handedAt, IDLE_MS, INTERRUPT_MS, LIVE, lastTouched, TASKS_MS, rowOf, type AgentChatsDeps, type Stored } from './agentChatsBase.js'
 export { inList } from './agentChatsList.js'
-import { INTERRUPT_MS, LIVE, type SendBody, type Session, type Stored, keyOf, now, rowOf, userItem, wireOf } from './agentChatsBase.js'
+import { CLOSING, INTERRUPT_MS, LIVE, type SendBody, type Session, type Stored, keyOf, now, rowOf, userItem, wireOf } from './agentChatsBase.js'
 import { answerQuestions } from './agentChatsRun.js'
 import { AgentChatsResume } from './agentChatsResume.js'
 
@@ -351,9 +351,9 @@ export class AgentChats extends AgentChatsResume {
     const s = this.sessions.get(id)
     if (s?.interrupt && LIVE.has(c.state) && !(c.pending ?? []).length) {
       void this.interrupt(c, s)
-      return wireOf(c)
-    }
-    this.aborts.get(id)?.abort()
+    } else this.aborts.get(id)?.abort()
+    // 차례가 마무리되기 전에 앱이 꺼져도 사용자가 멈춘 것으로 남게 바로 적는다
+    if (c.stoppedBy) this.write(c)
     return wireOf(c)
   }
 
@@ -434,6 +434,6 @@ export class AgentChats extends AgentChatsResume {
   stopAll(): void {
     this.closing = true
     this.queue.length = 0
-    for (const a of this.aborts.values()) a.abort()
+    for (const a of this.aborts.values()) a.abort(CLOSING)
   }
 }

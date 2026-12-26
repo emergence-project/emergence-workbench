@@ -49,6 +49,9 @@ export function gitIgnored(dir: string, file: string): boolean {
   } catch { return false }
 }
 
+/** 앱이 닫히며 끊은 신호의 까닭 (stopAll): 사용자의 멈춤 · 한도와 가른다 */
+export const CLOSING = new DOMException('The app is closing', 'AbortError')
+
 /** 대화 상태와 줄 · 차례 돌리기 (agentChats.ts에서 나눔). 차례 하나를 돌리는 run은 AgentChatsRun에 있다. */
 export abstract class AgentChatsBase {
   protected readonly chats = new Map<string, Stored>()
@@ -61,6 +64,8 @@ export abstract class AgentChatsBase {
   protected readonly draftTimers = new Map<string, NodeJS.Timeout>()
   /** 앱이 다시 켜질 때 돌고 있어 저절로 이어 갈 대화 (resumeRestarted) */
   protected readonly restarted: string[] = []
+  /** 그 가운데 앱이 스스로 닫히며 끊은 대화: 이어 간 횟수(restarts)에 세지 않는다 (앱을 쓰러뜨린 대화가 아니다) */
+  protected readonly orderly = new Set<string>()
   /** 그 가운데 명령이 끊긴 대화: 이어 가는 말에 붙일 끊긴 명령 (agentInterrupted.ts) */
   protected readonly cut = new Map<string, { tool: string; command: string }[]>()
   /** 앱이 닫히는 중 (stopAll): 기다리던 카드를 거절로 닫지 않고 남긴다 (다시 켜진 뒤 그대로 띄움, 11/28) */
@@ -87,17 +92,20 @@ export abstract class AgentChatsBase {
         c.jobs = endJobs(c.jobs, now()) // 앱이 다시 켜지면 돌던 백그라운드 일은 함께 끝났다
         for (const it of c.items) if ((it.kind === 'side' && it.answer === undefined || (it.kind === 'review' || it.kind === 'member') && it.text === undefined) && !it.error) it.error = t('앱이 다시 켜져 답하지 못했습니다', 'Not answered because the app restarted')
         // 줄 선 대화는 저장해 둔 차례로 다시 줄을 선다 (예전엔 "이어서"만 받아 사용자의 새 지시를 잃고 "이미 답했다"고 끝났다, 11/19)
+        const was = LIVE.has(c.state) ? c.state : c.atClose // 앱이 다시 켜지면 돌던 차례는 이어지지 않는다 (atClose = 앱이 스스로 닫히며 끊은 차례)
+        if (c.atClose && !LIVE.has(c.state)) this.orderly.add(c.id)
+        delete c.atClose
+        const byUser = c.stoppedBy === 'user' // 사용자가 멈춘 뒤 마무리되기 전에 꺼졌다: 멈춤 그대로 둔다 (새 차례는 이 표시를 지우고 시작한다)
         if (c.state === 'queued' && c.turn) this.queue.push({ id: c.id, ...c.turn })
-        else if (LIVE.has(c.state)) {
-          const was = c.state // 앱이 다시 켜지면 돌던 차례는 이어지지 않는다
+        else if (was) {
           // 차례를 저장하기 전에 줄 선 대화: 마지막 지시를 다음에 함께 읽는다
           const u = was === 'queued' ? [...c.items].reverse().find((it) => it.kind === 'user') : undefined
           if (u?.kind === 'user') (c.pending ??= []).push({ prompt: u.relayed ? relayPrompt(u.text) : u.text }) // 중앙이 전한 말은 그 머리 그대로
-          c.state = 'stopped'; c.claims = []; delete c.stoppedBy
+          c.state = 'stopped'; c.claims = []
           // 일하던 대화만 저절로 이어 간다 (10/30). 사용자 답을 기다리던 대화는 깨우지 않는다 (11/19). 차례를 저장하기 전에 줄 선 대화는 세션이 없어도 그 지시로
-          const again = was !== 'waiting' && (!!c.sessionId || !!u) && !c.archived && (c.restarts ?? 0) < RESTART_RESUMES
+          const again = !byUser && was !== 'waiting' && (!!c.sessionId || !!u) && !c.archived && (c.restarts ?? 0) < RESTART_RESUMES
           if (again) this.restarted.push(c.id)
-          if (again) expirePermissionCards(c) // 저절로 이어 가면 옛 허락 카드는 닫는다 (12/7)
+          if (again || byUser) expirePermissionCards(c) // 저절로 이어 가면 옛 허락 카드는 닫는다 (12/7)
           // 물을 때 적어 둔 것이 있는 카드는 남기고(다시 켠 뒤 답하면 이어 감, 11/28), 없는 옛 카드만 거절로 닫는다. 도는 동안 보낸 지시는 그대로 두었다가 다음 지시와 함께 읽는다
           const kept = this.keepAsks(c)
           // 돌던 명령은 결과 없이 끊겼다: 명령마다 옅은 한 줄, 저절로 이어 가면 그 말에 안내를 붙인다 (agentInterrupted.ts).
@@ -110,7 +118,7 @@ export abstract class AgentChatsBase {
             : kept ? t('앱이 다시 켜져 멈췄습니다. 위 카드에 답하면 같은 대화로 이어 갑니다', 'Stopped because the app restarted. Answer the card above to continue the same conversation')
               : t('앱이 다시 켜져 멈췄습니다. 이어서 지시하면 다시 시작합니다', 'Stopped because the app restarted. Send a message to continue') })
           this.write(c)
-        } else if (!c.archived && this.keepAsks(c)) this.write(c) // 닫히며 멈춤으로 적힌 대화(stopAll)의 남은 카드
+        } else if (!c.archived && this.keepAsks(c)) this.write(c) // 도는 차례 없이 닫힌 대화의 남은 카드
         this.chats.set(c.id, c)
       } catch { /* 형식이 맞지 않는 대화는 건너뛴다 */ }
     }
@@ -372,6 +380,19 @@ export abstract class AgentChatsBase {
     }
     this.touch(c)
     this.next()
+  }
+
+  /** 카드 하나에 답이 왔다: 나란히 연 다른 카드가 아직 답을 기다리면 대화도 기다리는 채로 둔다 */
+  protected runAfterAnswer(c: Stored): void {
+    if (c.state === 'waiting' && !c.items.some((it) => it.kind === 'ask' && !it.answer && this.asks.has(it.id))) c.state = 'running'
+  }
+
+  /** 에이전트가 닫힌 뒤: 앱이 닫히며 끊은 것이면 돌던 차례는 다시 켤 때 이어 가게 적어 두고, 쉬던 대화는 쉬던 그대로 둔다 (멈춤은 사용자 · 한도의 것) */
+  protected end(c: Stored, s: Session, signal: AbortSignal, ended: 'idle' | 'stopped' | 'error'): void {
+    if (signal.reason !== CLOSING || s.stopping) { this.finish(c, ended); return }
+    if (LIVE.has(c.state)) { c.atClose = c.state === 'waiting' ? 'waiting' : 'running'; c.state = 'stopped' }
+    c.claims = []
+    this.touch(c)
   }
 
   /** 자리가 비었으면 줄 선 대화 하나를 시작한다 (줄 선 대화를 멈춘 때처럼 자리가 비지 않았으면 시작하지 않는다) */

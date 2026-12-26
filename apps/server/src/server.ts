@@ -28,7 +28,8 @@ import { appBoxAsked, freshKeyForBox, setAppBox } from './appBox.js'
 import { useGitBox } from './gitBox.js'
 import { BUSY_RESTART_GAP_MS } from './restartHold.js'
 import { appPush } from './appPush.js'
-import { exitWithParent } from './parentLink.js'
+import { stopOwned } from './childStop.js'
+import { exitOnSignal, exitWithParent } from './parentLink.js'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const port = Number(process.env.RW_PORT ?? 8130)
@@ -326,13 +327,17 @@ if (process.env.RW_STATIC === '1') {
 
 // 이 컴퓨터 안에서만 접속을 받는다.
 await app.listen({ host: '127.0.0.1', port })
+const quit = (why: string): void => {
+  console.log(why)
+  // 닫히지 않는 요청이 있어도 끝낸다. launchd는 종료 신호 5초쯤 뒤에 강제로 끄므로 그보다 먼저
+  setTimeout(() => process.exit(0), 4000).unref()
+  void app.close().finally(() => stopOwned(1500)).finally(() => process.exit(0))
+}
+// 서비스 재시작 · 터미널의 Ctrl-C: 대화와 파일 쓰기를 정리하고 끝낸다 (parentLink.ts)
+exitOnSignal(process, () => quit('종료 신호를 받아 서버를 끝냅니다'))
 // 내려받는 앱이 켠 서버: 앱이 어떻게 끝나든(종료 신호 · 강제 종료 포함) 앱이 쥔 표준 입력이 닫히면 함께 끝난다 (parentLink.ts)
 if (process.env.RW_EXIT_WITH_PARENT === '1') {
-  exitWithParent(process.stdin, () => {
-    console.log('앱이 끝나 서버도 끝냅니다')
-    setTimeout(() => process.exit(0), 5000).unref()
-    void app.close().finally(() => process.exit(0))
-  })
+  exitWithParent(process.stdin, () => quit('앱이 끝나 서버도 끝냅니다'))
 }
 // 앱 밖에서 등록한 에이전트의 MCP 입구가 이번 포트와 열쇠를 찾게 한다 (mcp.ts serverTarget)
 // 저장소에서 다른 포트로 잠깐 켠 둘째 서버는 적지 않는다: 끄고 나면 MCP 입구가 죽은 포트를 부른다
