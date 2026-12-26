@@ -108,6 +108,9 @@ async function alignSvg(url: string, boxes: Map<Element, DOMRect>): Promise<stri
     const place = body.parentElement!, clone = doc.adoptNode(body)
     doc.body.append(clone)
     await doc.fonts.ready
+    // 표 줄의 높이는 줄(tr)에만 남긴다. 칸에도 적혀 있으면 WebKit은 글줄(baseline)을 맞추려고 칸을 내린 만큼을 그 높이에 더해,
+    // 여백 없이 접힌 칸이 있는 표의 줄이 37px에서 55px로 늘고 줄 끝의 단추와 어긋났다 (12/27)
+    for (const cell of clone.querySelectorAll<HTMLElement>('td, th')) if (cell.style.display === 'table-cell' && cell.parentElement?.style.display === 'table-row') cell.style.height = 'auto'
     // 옮긴 요소가 안의 fixed 요소의 기준이 되기도 해, 더 옮길 것이 없을 때까지 (많아야 세 번)
     for (let i = 0; i < 3 && alignClone(document.body, clone, boxes); i++);
     place.append(svg.ownerDocument.adoptNode(clone))

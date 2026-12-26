@@ -157,17 +157,14 @@ await caseOf('pick-capture-note', async (page, name) => {
   await check(page, name, await scrollTo(page, '.note-ask p', 0.8))
 })
 
-// 피드백을 등록할 때 가리킨 「등록」 단추의 말풍선이 뒤 화면의 글을 덮고 찍혔다 (12/26)
-await caseOf('feedback-capture-no-tip', async (page, name) => {
-  await page.goto(new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
-  await page.locator('[data-ui="대화 줄들"] > li').nth(50).waitFor({ state: 'attached' })
+/** 그 자리에 피드백 창을 열어 등록할 준비까지 한다. post는 등록 단추, posted()는 눌러서 함께 보낸 그림 (저장하지는 않는다) */
+async function feedbackAt(page, name, spot) {
   let image = ''
   await page.route(/\/api\/feedback$/, (route) => {
     if (route.request().method() !== 'POST') return route.fallback()
     image = route.request().postDataJSON().image
     return route.fulfill({ status: 500, json: { error: 'Not saved in this test' } })
   })
-  const spot = await scrollTo(page, '[data-ui="대화 줄들"] li p', 0.5)
   await page.locator('[data-feedback-ui].fb-toggle').first().click()
   await page.mouse.click(spot.x, spot.y)
   await page.locator('[data-ui="보낼 곳 메뉴"] [role="menuitem"]').filter({ hasText: '피드백으로' }).click()
@@ -175,14 +172,25 @@ await caseOf('feedback-capture-no-tip', async (page, name) => {
   await pop.locator('textarea').fill('시험')
   await pop.locator('.fb-kind [role="radio"]').first().click()
   const post = pop.locator('button[data-tip="⌘↵"]')
+  return { post, async posted() {
+    await post.click()
+    for (let i = 0; i < 80 && !image; i++) await page.waitForTimeout(250)
+    assert(image, 'The feedback was not posted with a picture')
+    await fs.writeFile(`${out}/${name}-posted.jpg`, Buffer.from(image.split(',')[1] ?? '', 'base64'))
+    return image
+  } }
+}
+
+// 피드백을 등록할 때 가리킨 「등록」 단추의 말풍선이 뒤 화면의 글을 덮고 찍혔다 (12/26)
+await caseOf('feedback-capture-no-tip', async (page, name) => {
+  await page.goto(new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
+  await page.locator('[data-ui="대화 줄들"] > li').nth(50).waitFor({ state: 'attached' })
+  const { post, posted } = await feedbackAt(page, name, await scrollTo(page, '[data-ui="대화 줄들"] li p', 0.5))
   await post.hover()
   const tip = page.locator('.tip-layer')
   await tip.waitFor()
   const r = await tip.boundingBox(), dark = await tip.evaluate((el) => getComputedStyle(el).backgroundColor)
-  await post.click()
-  for (let i = 0; i < 80 && !image; i++) await page.waitForTimeout(250)
-  assert(image, 'The feedback was not posted with a picture')
-  await fs.writeFile(`${out}/${name}-posted.jpg`, Buffer.from(image.split(',')[1] ?? '', 'base64'))
+  const image = await posted()
   // 말풍선 자리에서 말풍선 바탕색인 점의 비율: 말풍선이 찍히면 절반을 넘고, 뒤 화면의 글자만으로는 넘지 않는다
   const part = await page.evaluate(async ({ image, r, dark }) => {
     const img = new Image(); img.src = image; await img.decode()
@@ -196,6 +204,46 @@ await caseOf('feedback-capture-no-tip', async (page, name) => {
   }, { image, r, dark })
   if (process.env.RW_TEST_LOG) console.log(name, JSON.stringify({ part, dark, r }))
   assert(part < 0.4, `The tooltip of the post button is in the picture (${Math.round(part * 100)}%)`)
+})
+
+// 표의 줄이 실제보다 높게 찍혀 줄 끝의 단추와 어긋났다 (12/27): 칸이 접히는 좁은 폭에서 그림 속 줄의 자리 · 높이를 화면과 견준다.
+// 늘어난 것은 WebKit뿐이고 이 검사는 크롬으로 돌아서, 그 원인인 칸의 높이가 그림에 남지 않았는지도 본다
+await caseOf('feedback-capture-table', async (page, name) => {
+  await page.setViewportSize({ width: 1000, height: 860 })
+  await page.addInitScript(() => {
+    const real = XMLSerializer.prototype.serializeToString
+    XMLSerializer.prototype.serializeToString = function (node) { const s = real.call(this, node); if (s.includes('foreignObject')) document.documentElement.dataset.shot = s; return s }
+  })
+  await page.goto(new URL('#/feedback', base).href)
+  await page.locator('[data-ui="피드백 갈래"] [role="radio"]').nth(1).click()
+  await page.locator('[data-ui="제안 검수"]').first().click()
+  await page.locator('[data-ui="제안 검수 고르기"] [role="menuitemradio"]').nth(3).click()
+  await page.locator('[data-ui="제안 줄"]').nth(2).waitFor()
+  await page.waitForTimeout(500)
+  const head = await page.locator('[data-ui="에이전트 제안 표"] thead').boundingBox()
+  assert(head)
+  const { posted } = await feedbackAt(page, name, { x: head.x + 60, y: head.y + 10 })
+  await posted()
+  const got = await page.evaluate(async () => {
+    const rows = (root) => [...root.querySelectorAll('table[data-ui="에이전트 제안 표"] tr')].map((tr) => { const r = tr.getBoundingClientRect(); return { top: r.top, height: r.height } })
+    const real = rows(document)
+    const frame = document.createElement('iframe')
+    frame.style.cssText = `position:fixed;left:0;top:0;width:${innerWidth}px;height:${innerHeight}px;border:0`
+    document.documentElement.append(frame)
+    const doc = frame.contentDocument
+    if (!doc) return null
+    doc.open(); doc.write('<!doctype html><body style="margin:0"></body>'); doc.close()
+    const body = new DOMParser().parseFromString(document.documentElement.dataset.shot ?? '', 'image/svg+xml').querySelector('foreignObject > *')
+    if (!body) return null
+    doc.body.append(doc.adoptNode(body))
+    await doc.fonts.ready
+    return { real, shot: rows(doc), sized: [...doc.querySelectorAll('td, th')].filter((c) => c instanceof (doc.defaultView ?? window).HTMLElement && c.style.height !== 'auto').length }
+  })
+  assert(got && got.real.length > 3, 'No table in the picture')
+  if (process.env.RW_TEST_LOG) console.log(name, JSON.stringify(got))
+  assert.equal(got.shot.length, got.real.length)
+  got.real.forEach((r, i) => assert(Math.abs(r.top - (got.shot[i]?.top ?? NaN)) < 1.5 && Math.abs(r.height - (got.shot[i]?.height ?? NaN)) < 1.5, `Row ${i} of the picture is at another place (${JSON.stringify({ screen: r, picture: got.shot[i] })})`))
+  assert.equal(got.sized, 0, 'Table cells keep a fixed height in the picture: WebKit adds the baseline shift to it')
 })
 
 // 글을 끌어서 고른 그림 (12/26 반려 「드래그했는데 넓이는 맞고 시작점과 끝점이 잘못됨」): 짧게 끌기 · 끄는 채로 굴리기(시작한 글자가 그대로) ·
