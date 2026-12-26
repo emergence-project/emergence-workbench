@@ -27,6 +27,7 @@ vi.mock('./agentSpend.js', () => ({ noteClaudeSpend: () => undefined }))
 
 const { claudeAgentRunner } = await import('./agentRunner.js')
 const { wallHooks } = await import('./agentWallNotice.js')
+const { PLANS_DIR } = await import('./planNotice.js')
 
 describe.skipIf(process.platform === 'win32')('막힌 답의 한 줄 (명세 138)', () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-notice-'))), cwd = path.join(tmp, 'p'), lib = path.join(tmp, 'lib')
@@ -181,5 +182,13 @@ describe.skipIf(process.platform === 'win32')('막힌 답의 한 줄 (명세 138
     const app = (await run({ appChat: 'c' })).o.hooks
     expect(Object.keys(app ?? {})).toEqual(['PostToolUse'])
     expect(app?.PostToolUse?.map((m) => m.matcher)).toEqual(['Read|Edit|Write|MultiEdit', 'Write|Edit|MultiEdit|NotebookEdit|ExitPlanMode'])
+  })
+  // 12/27 피드백: 계정 폴더의 plans/는 읽기 거절 규칙에 막혀 계획을 쓰지 못했고, 계획 카드가 비었다
+  it('격리에 든 앱 고치기 대화만 계획 파일을 작업 폴더의 git이 무시하는 자리에 둔다', async () => {
+    expect((await run({ appChat: 'c' })).o.settings).toEqual({ plansDirectory: PLANS_DIR })
+    seen.wall = wall
+    expect((await run({ appChat: 'c' })).o.settings).toEqual({ permissions: { blockReadsOutsideWorkingDirectories: true }, plansDirectory: PLANS_DIR })
+    expect((await run()).o.settings).not.toHaveProperty('plansDirectory')
+    expect(fs.readFileSync(new URL('../../../.gitignore', import.meta.url), 'utf8').split('\n')).toContain(`/${PLANS_DIR}/`)
   })
 })
