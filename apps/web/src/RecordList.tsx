@@ -361,5 +361,8 @@ function TodoDue({ c, done }: { c: CommentEntry; done: boolean }) {
 /** 할 일의 글: 첫 줄이 제목(굵게), 둘째 줄부터 본문 (12/25 사용자 결정 「제목 칸을 따로 두지 않고 첫 줄을 제목으로」) */
 function TodoText({ text }: { text: string }) {
   const { title, rest } = todoParts(text)
-  return <Clamp lines={5} slack={2} ui="할 일 더 보기"><span className="record-todo-title">{title}</span>{rest && <span className="record-todo-rest"><MemoText text={rest} /></span>}</Clamp>
+  return <>
+    <span className="record-todo-title">{title}</span>
+    {rest && <div className="record-todo-rest"><Clamp lines={3} slack={2} ui="할 일 더 보기"><MemoText text={rest} /></Clamp></div>}
+  </>
 }
