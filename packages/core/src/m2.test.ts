@@ -255,6 +255,19 @@ describe('메모 마크다운', () => {
     ])
     expect(parseMemo('```\n> 코드 안\n```')).toEqual([{ kind: 'pre', lang: '', text: '> 코드 안' }])
   })
+  it('굵은 글 안의 코드 · 수식에 든 *는 굵은 글을 끊지 않는다 (12/27 피드백 01:02)', () => {
+    for (const inside of ['파일 `*.ts` 모두', '온도 $T^*$ 값', '온도 \\(T^*\\) 값', '`a*b` 와 $x*y$'])
+      expect(parseInline(`앞 **${inside}** 뒤`)).toEqual([{ kind: 'text', text: '앞 ' }, { kind: 'bold', text: inside }, { kind: 'text', text: ' 뒤' }])
+    // Two bold parts on one line stay two, also with code, money or an unpaired mark in them
+    for (const [a, b] of [['`a`', '`b`'], ['$5', '$6'], ['$x$', '$y$'], ['a \\(', 'b \\)']])
+      expect(parseInline(`**${a}** 와 **${b}**`)).toEqual([{ kind: 'bold', text: a }, { kind: 'text', text: ' 와 ' }, { kind: 'bold', text: b }])
+    expect(parseInline('2 * 3 * 4')).toEqual([{ kind: 'text', text: '2 * 3 * 4' }])
+  })
+  it('닫지 않은 굵은 글이 길어도 읽기가 멈추지 않는다', () => {
+    const start = performance.now()
+    parseInline('**' + '`a` $x$ \\(y\\) '.repeat(400))
+    expect(performance.now() - start).toBeLessThan(1000)
+  })
   it('링크: [이름](#/…) · 웹 주소 · 상대 경로만, 그 밖은 글 그대로 (12/2 피드백)', () => {
     expect(parseInline('정리표: [이동표](#/r/demo/task/x) 끝')).toEqual([{ kind: 'text', text: '정리표: ' }, { kind: 'link', text: '이동표', href: '#/r/demo/task/x' }, { kind: 'text', text: ' 끝' }])
     expect(parseInline('[`a.md`](workbench/a.md)')).toEqual([{ kind: 'link', text: '`a.md`', href: 'workbench/a.md' }])
