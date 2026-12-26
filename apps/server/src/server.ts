@@ -26,9 +26,14 @@ import { serveStatic } from './static.js'
 import { ensureServerKey, writeServerInfo } from './appKey.js'
 import { appBoxAsked, freshKeyForBox, setAppBox } from './appBox.js'
 import { useGitBox } from './gitBox.js'
+import { startSteps } from './startSteps.js'
 import { BUSY_RESTART_GAP_MS } from './restartHold.js'
 import { appPush } from './appPush.js'
 import { exitWithParent } from './parentLink.js'
+
+// 켤 때 단계마다 걸린 시간 (켜진 뒤 로그 한 줄)
+const steps = startSteps()
+steps.done('코드 읽기')
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const port = Number(process.env.RW_PORT ?? 8130)
@@ -217,11 +222,13 @@ const bundled: { commit?: string; builtAt?: string; version?: string } | null = 
 // 개인 저장소 (personalRepo.ts): 저장소에서 돌리는 실사용 앱만. 앱 설정·workbench 백업·피드백을 둔다.
 // 설치판은 개인 저장소 사본을 받지 않는다: 피드백은 GitHub 이슈나 피드백 파일로 보내고(routes/feedback.ts, 12/12에 중계를 지움),
 // 앱 설정 · 프로젝트 목록은 로그인한 계정의 계정 저장소와 백업이 맞춘다(accountSync.ts, 11/8)
+steps.done('설정 준비')
 const personal = process.env.RW_SANDBOX !== '1' && !bundled ? await personalRemote(configDir) : null
 const personalDir = path.join(configDir, 'personal')
 if (personal) {
   try { await ensurePersonalClone(personalDir, personal); await pullPersonal(personalDir) } catch (e) { console.warn(`개인 저장소(${personal})를 받지 못했습니다: ${(e as Error).message.split('\n')[0]}`) }
 }
+steps.done('개인 저장소 받기')
 // 앱 피드백: 실사용은 개인 저장소 사본의 feedback/ (RW_FEEDBACK_DIR로 바꿈), 개발용 예제 모드는 .sandbox/feedback/
 // 개인 저장소를 정하지 않았으면 이 컴퓨터의 설정 폴더에만 쌓고 올리지 않는다
 const feedbackDir = process.env.RW_SANDBOX === '1' ? path.join(sandboxRoot, 'feedback') : process.env.RW_FEEDBACK_DIR ?? (personal ? path.join(personalDir, 'feedback') : path.join(configDir, 'feedback'))
@@ -308,7 +315,9 @@ for (const name of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN']) {
 }
 // 앱 고치기는 앱 저장소에 올릴 권한이 있는 관리자 앱에서만 (appPush.ts, 12/12). 바깥 앱이면 묻지 않는다
 const outside = process.env.RW_SANDBOX !== '1' && !personal && !process.env.RW_FEEDBACK_DIR
+steps.done('피드백 · 계정 준비')
 const push = appRepo && !outside ? await appPush(repoRoot, configDir) : null
+steps.done('올릴 권한 확인')
 const app = buildApp({ configDir, google, ...(calendars && { calendars }), ...(process.env.RW_SANDBOX === '1' && { agentRunner: sampleAgentRunner, agentApp: sampleAppWork(path.join(configDir, 'agent-worktrees'), path.join(feedbackDir, 'pictures')) }), watch: true, sandbox: process.env.RW_SANDBOX === '1', ...(process.env.RW_SANDBOX === '1' && running && { aboutRepo: { root: repoRoot, running } }), feedbackDir, feedbackPublish: process.env.RW_SANDBOX !== '1' && (!!personal || !!process.env.RW_FEEDBACK_DIR), feedbackAutoPublishMs: 30_000, outside, appPush: push, feedbackSync: personal && !process.env.RW_FEEDBACK_DIR ? () => pullPersonal(personalDir) : undefined, personalDir: personal ? personalDir : undefined, appRepo, appAutoUpdate: { everyMs: 10 * 60_000, idleMs: 5 * 60_000, busyGapMs: BUSY_RESTART_GAP_MS }, researchAutoPullMs: process.env.RW_SANDBOX === '1' ? undefined : 10 * 60_000, peoplePapersMs: process.env.RW_SANDBOX === '1' ? undefined : 6 * 60 * 60_000, recordsAutoPublishMs: process.env.RW_SANDBOX === '1' ? undefined : 30_000, appVersion: (running ?? bundled?.commit)?.slice(0, 7), ...(bundled && { bundled: { commit: bundled.commit ?? '', builtAt: bundled.builtAt ?? '', ...(bundled.version && { version: bundled.version }) } }), backup, port, ...(serverKey && { key: serverKey }), ...(keyMode && { keyMode }) })
 // 예제 달력은 앱을 만든 뒤에 넣는다: 달력 이름(X-WR-CALNAME)이 설정의 화면 언어를 따르게
 if (calendars && !builtInGoogle && !calendars.count) await calendars.add(SAMPLE_FEED_URL)
@@ -334,6 +343,8 @@ if (process.env.RW_EXIT_WITH_PARENT === '1') {
     void app.close().finally(() => process.exit(0))
   })
 }
+steps.done('앱 만들고 열기')
+console.log(steps.line())
 // 앱 밖에서 등록한 에이전트의 MCP 입구가 이번 포트와 열쇠를 찾게 한다 (mcp.ts serverTarget)
 // 저장소에서 다른 포트로 잠깐 켠 둘째 서버는 적지 않는다: 끄고 나면 MCP 입구가 죽은 포트를 부른다
 if (serverKey && (!keepKey || port === 5174)) {
