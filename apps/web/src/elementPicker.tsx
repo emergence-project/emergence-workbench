@@ -72,6 +72,23 @@ export function rectOf(el: Element): DOMRect {
   return new DOMRect(left, top, Math.max(...kids.map((k) => k.right)) - left, Math.max(...kids.map((k) => k.bottom)) - top)
 }
 
+/** 상자에서 화면에 보이는 부분: 스크롤 칸에 가려진 곳을 잘라 낸다 (긴 답이나 끄는 사이 스크롤된 글). 다 가려졌으면 그대로 */
+export function shownPart(r: DOMRect, from: Element | null): DOMRect {
+  let { left, top, right, bottom } = r
+  for (let el = from; el && el !== document.body; el = el.parentElement) {
+    const cs = getComputedStyle(el)
+    if (cs.overflow !== 'visible' && !/^(inline|contents)$/.test(cs.display)) {
+      const c = el.getBoundingClientRect()
+      left = Math.max(left, c.left); top = Math.max(top, c.top); right = Math.min(right, c.right); bottom = Math.min(bottom, c.bottom)
+    }
+    if (cs.position === 'fixed') break
+  }
+  return right > left && bottom > top ? new DOMRect(left, top, right - left, bottom - top) : r
+}
+const boxOf = (el: Element) => shownPart(rectOf(el), el.parentElement)
+const elementOf = (n: Node) => (n instanceof Element ? n : n.parentElement)
+const rangeBox = (r: Range) => shownPart(r.getBoundingClientRect(), elementOf(r.commonAncestorContainer))
+
 /** 가리킨 곳: 부위(이름이 되는 data-ui)와 상자를 그릴 요소. 부위가 크면 그 안의 글 한 덩이에 상자를 그린다 */
 export function pickTarget(raw: Element | null): { ui: Element; box: Element } | null {
   const ui = raw?.closest('[data-ui]')
@@ -84,11 +101,23 @@ export function pickTarget(raw: Element | null): { ui: Element; box: Element } |
   return c.width * c.height > 0 && c.width * c.height <= innerWidth * innerHeight * HUGE ? { ui, box: chunk } : { ui, box: ui }
 }
 
-/** 두 점 사이의 글을 고른다 (피드백 모드는 누르기를 막아 브라우저가 글을 고르지 못하므로 직접 고른다) */
-function rangeBetween(a: { x: number; y: number }, b: { x: number; y: number }): Range | null {
-  const at = (p: { x: number; y: number }) => document.caretRangeFromPoint?.(p.x, p.y) ?? null
-  const ra = at(a), rb = at(b)
-  if (!ra || !rb) return null
+/** 화면의 한 점에 있는 글자 자리 */
+const caretAt = (p: { x: number; y: number }) => document.caretRangeFromPoint?.(p.x, p.y) ?? null
+
+/** 끄는 점을 시작한 스크롤 칸 안으로 묶는다: 목록 밖(입력란 · 옆 칸)으로 나가면 끝점이 그 칸의 글자로 튀어 사이의 글이 모두 골라졌다 (12/26 반려) */
+function insideScroller(from: Element | null, p: { x: number; y: number }): { x: number; y: number } {
+  let box = from
+  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+  if (!box) return p
+  const r = box.getBoundingClientRect()
+  return { x: Math.min(Math.max(p.x, r.left + 2), r.left + box.clientWidth - 2), y: Math.min(Math.max(p.y, r.top + 2), r.top + box.clientHeight - 2) }
+}
+
+/** 누른 글자부터 지금 점까지의 글을 고른다. 시작은 좌표가 아니라 글자로 기억한다: 끄는 사이 스크롤돼도 시작점이 그대로다 (12/26 반려) (피드백 모드는 누르기를 막아 브라우저가 글을 고르지 못하므로 직접 고른다) */
+function rangeBetween(ra: Range | null, b: { x: number; y: number }, skip: string): Range | null {
+  const rb = ra && caretAt(insideScroller(elementOf(ra.startContainer), b))
+  // 화면 위에 뜬 자기 창(입력란 등)에 닿으면 지난 범위를 그대로 둔다
+  if (!ra || !rb || elementOf(rb.startContainer)?.closest(skip)) return null
   const r = document.createRange()
   const backward = ra.compareBoundaryPoints(Range.START_TO_START, rb) > 0
   const [s, e] = backward ? [rb, ra] : [ra, rb]
@@ -112,24 +141,30 @@ export function usePickElement(o: { skip: string; bodyClass: string; onPick(p: P
     const raw = (e: Event) => (e.target instanceof Element ? e.target : null)
     const show = (t: { ui: Element; box: Element } | null) => {
       hoverEl.current = t?.box ?? null
-      setHover(t ? { rect: rectOf(t.box), path: uiPath(t.ui), ...(t.box !== t.ui && { text: snippetOf(t.box) }) } : null)
+      setHover(t ? { rect: boxOf(t.box), path: uiPath(t.ui), ...(t.box !== t.ui && { text: snippetOf(t.box) }) } : null)
     }
     // 끌어서 글 고르기 (12/13 피드백 14:03 「텍스트도 선택할 수 있게」): 누른 자리에서 4px 넘게 끌면 그 사이 글을 고르고, 놓으면 그 글로 고른다
-    let down: { x: number; y: number } | null = null
+    let down: { x: number; y: number; caret: Range | null } | null = null
+    let last = { x: 0, y: 0 }
     let dragged: { range: Range; text: string } | null = null
     let swallowClick = false
+    const drag = () => {
+      const range = rangeBetween(down?.caret ?? null, last, skip)
+      const text = range?.toString().replace(/\s+/g, ' ').trim() ?? ''
+      if (!range || !text) return
+      dragged = { range, text }
+      const sel = getSelection()
+      // 복사본을 준다: 선택에 넣은 범위는 메뉴를 누르거나 입력란으로 갈 때 브라우저가 시작 · 끝을 바꾼다 (12/26 반려)
+      sel?.removeAllRanges(); sel?.addRange(range.cloneRange())
+      const ui = elementOf(range.commonAncestorContainer)?.closest('[data-ui]')
+      hoverEl.current = null
+      setHover({ rect: rangeBox(range), path: ui ? uiPath(ui) : '', text: clip(text, 120) })
+    }
     const move = (e: MouseEvent) => {
       if (down && e.buttons & 1) {
         if (!dragged && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 4) return
-        const range = rangeBetween(down, { x: e.clientX, y: e.clientY })
-        const text = range?.toString().replace(/\s+/g, ' ').trim() ?? ''
-        if (!range || !text) return
-        dragged = { range, text }
-        const sel = getSelection()
-        sel?.removeAllRanges(); sel?.addRange(range)
-        const ui = (range.commonAncestorContainer instanceof Element ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement)?.closest('[data-ui]')
-        hoverEl.current = null
-        setHover({ rect: range.getBoundingClientRect(), path: ui ? uiPath(ui) : '', text: clip(text, 120) })
+        last = { x: e.clientX, y: e.clientY }
+        drag()
         return
       }
       if (latest.current.hold?.()) return
@@ -145,17 +180,18 @@ export function usePickElement(o: { skip: string; bodyClass: string; onPick(p: P
       if (own(e)) return
       block(e)
       if (e.button !== 0) return
-      down = { x: e.clientX, y: e.clientY }; dragged = null
+      swallowClick = false
+      down = { x: e.clientX, y: e.clientY, caret: caretAt({ x: e.clientX, y: e.clientY }) }; dragged = null
       getSelection()?.removeAllRanges()
     }
     const release = (e: MouseEvent) => {
       block(e)
       const d = dragged
       down = null; dragged = null
-      if (!d || own(e)) return
+      if (!d) return // 고르지 않는 자기 창(입력란 등) 위에서 놓아도 끌어 고른 글로 끝낸다
       swallowClick = true
-      const ui = (d.range.commonAncestorContainer instanceof Element ? d.range.commonAncestorContainer : d.range.commonAncestorContainer.parentElement)?.closest('[data-ui]')
-      latest.current.onPick({ path: ui ? uiPath(ui) : '', snippet: clip(d.text, 120), x: e.clientX, y: e.clientY, measure: measureOf(() => d.range.getBoundingClientRect()) })
+      const ui = elementOf(d.range.commonAncestorContainer)?.closest('[data-ui]')
+      latest.current.onPick({ path: ui ? uiPath(ui) : '', snippet: clip(d.text, 120), x: e.clientX, y: e.clientY, measure: measureOf(() => rangeBox(d.range)) })
     }
     const click = (e: MouseEvent) => {
       if (own(e)) return
@@ -164,9 +200,13 @@ export function usePickElement(o: { skip: string; bodyClass: string; onPick(p: P
       const t = pickTarget(raw(e))
       // 누른 부위에 상자를 둔다: hold인 동안 다른 부위를 눌러도 상자가 따라간다 (12/4 피드백 「남길 때 노란 박스가 사라짐」)
       if (t) show(t)
-      if (t) latest.current.onPick({ path: uiPath(t.ui), snippet: snippetOf(t.box), x: e.clientX, y: e.clientY, measure: measureOf(() => rectOf(t.box)) })
+      if (t) latest.current.onPick({ path: uiPath(t.ui), snippet: snippetOf(t.box), x: e.clientX, y: e.clientY, measure: measureOf(() => boxOf(t.box)) })
     }
-    const refresh = () => { const el = hoverEl.current; if (el) setHover((h) => (h ? { ...h, rect: rectOf(el) } : h)) }
+    const refresh = () => {
+      if (down && dragged) return drag() // 끄는 채로 스크롤하면 끝점만 따라간다
+      const el = hoverEl.current
+      if (el) setHover((h) => (h ? { ...h, rect: boxOf(el) } : h))
+    }
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       if (latest.current.ownEscape && e.target instanceof Element && e.target.closest(latest.current.ownEscape)) return

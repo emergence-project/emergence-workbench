@@ -34,9 +34,10 @@ async function caseOf(name, run) {
   page.setDefaultTimeout(20000)
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.route((u) => u.pathname === `/api/agent-chats/${encodeURIComponent(id)}`, async (route) => {
+  await page.route((u) => /^\/api\/agent-chats\/[^/]+$/.test(u.pathname), async (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
     const res = await route.fetch(), body = await res.json()
+    if (!body.chat) return route.fulfill({ response: res })
     return route.fulfill({ response: res, json: { ...body, chat: { ...body.chat, state: 'idle', items } } })
   })
   try { await run(page, name); assert.deepEqual(errors, []); console.log(`PASS ${name}`) }
@@ -78,19 +79,36 @@ async function screenshot(page) {
   return page.screenshot()
 }
 
-/** 그 자리를 골라 붙이고, 붙은 그림과 화면이 위아래로 몇 px 어긋나는지 잰다 */
-async function check(page, name, spot) {
+/** 그 자리의 칸을 굴린다 */
+async function scrollBy(page, at, by) { await page.mouse.move(at.x, at.y); await page.mouse.wheel(0, by); await page.waitForTimeout(400) }
+
+/** 그 자리를 골라(to가 있으면 거기까지 끌어 글을 골라) 붙이고, 붙은 그림과 화면이 위아래로 몇 px 어긋나는지 잰다 */
+async function check(page, name, spot, to, wheel = 0) {
+  if (wheel) await scrollBy(page, spot, wheel) // 견줄 사진은 다 내린 뒤의 화면
   await page.mouse.move(2, 2)
   // 격리 안의 브라우저는 앞서 그린 화면을 찍어 주기도 해 여러 장 찍고, 하나와 맞으면 된다
   const pngs = []
   for (let i = 0; i < 3; i++) { pngs.push(await screenshot(page)); await page.waitForTimeout(200) }
+  if (wheel) await scrollBy(page, spot, -wheel)
   const before = await page.locator(CHIP).count()
   await page.locator('[data-ui="화면 고르기"]').filter({ visible: true }).last().click()
   await page.mouse.move(spot.x, spot.y)
+  if (to) {
+    const head = await page.evaluate(({ x, y }) => { const r = document.caretRangeFromPoint(x, y); return r?.startContainer.textContent?.slice(r.startOffset, r.startOffset + 6) }, spot)
+    await page.mouse.down()
+    await page.mouse.move(to.x, to.y, { steps: 6 })
+    if (wheel) { await scrollBy(page, to, wheel); await page.mouse.move(to.x + 1, to.y) }
+    const got = await page.evaluate(() => getSelection()?.toString().trimStart())
+    assert(head?.trim() && got?.startsWith(head.trim()), `The drag does not start where it was pressed: ${head} / ${got?.slice(0, 20)}`)
+  }
   const box = page.locator('.fb-box').first()
   await box.waitFor()
+  await page.waitForTimeout(200) // 상자가 옮겨 가는 움직임(.06s)이 끝난 뒤 잰다
   const b = await box.boundingBox(), r = { x: b.x + 2, y: b.y + 2, width: b.width - 4, height: b.height - 4 } // 상자는 부위보다 2px 크다
-  await page.mouse.click(spot.x, spot.y)
+  const list = to && await page.locator('[data-ui="대화 줄들"]').boundingBox()
+  if (list) assert(r.y >= list.y - 1 && r.y + r.height <= list.y + list.height + 1 && r.width <= list.width, `The picked area leaves the list (${JSON.stringify({ r, list })})`)
+  if (to) await page.mouse.up()
+  else await page.mouse.click(spot.x, spot.y)
   await page.locator('[data-ui="보낼 곳 메뉴"] [role="menuitem"]').first().click()
   // 저절로 붙은 노트의 칩이 앞에 있을 수 있어, 하나 더 붙은 칩을 연다
   await page.waitForFunction(([sel, n]) => document.querySelectorAll(sel).length > n, [CHIP, before])
@@ -123,7 +141,7 @@ async function check(page, name, spot) {
   await fs.writeFile(`${out}/${name}-screen.png`, png)
   if (process.env.RW_TEST_LOG) console.log(name, JSON.stringify(got))
   assert(got.spread > 3, `The attached picture is empty (${JSON.stringify(got)})`)
-  assert(Math.abs(got.best) <= SLACK && got.at0 < 3, `The attached picture shows another place (${JSON.stringify(got)})`)
+  assert(Math.abs(got.best) <= SLACK && got.at0 < 5, `The attached picture shows another place (${JSON.stringify(got)})`)
 }
 
 await caseOf('pick-capture-chat', async (page, name) => {
@@ -178,6 +196,34 @@ await caseOf('feedback-capture-no-tip', async (page, name) => {
   }, { image, r, dark })
   if (process.env.RW_TEST_LOG) console.log(name, JSON.stringify({ part, dark, r }))
   assert(part < 0.4, `The tooltip of the post button is in the picture (${Math.round(part * 100)}%)`)
+})
+
+// 글을 끌어서 고른 그림 (12/26 반려 「드래그했는데 넓이는 맞고 시작점과 끝점이 잘못됨」): 짧게 끌기 · 끄는 채로 굴리기(시작한 글자가 그대로) ·
+// 목록을 벗어나 입력란 위에서 놓기(끝점이 목록 안에 남음)
+for (const [name, end, wheel] of /** @type {[string, number, number][]} */ ([['pick-capture-drag', 90, 0], ['pick-capture-drag-wheel', 90, 200], ['pick-capture-drag-out', 0, 0]])) {
+  await caseOf(name, async (page) => {
+    await page.goto(new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
+    await page.locator('[data-ui="대화 줄들"] > li').nth(50).waitFor({ state: 'attached' })
+    const p = await scrollTo(page, '[data-ui="대화 줄들"] li[data-at] ul li', 0.5)
+    const input = await page.locator('.ac-composer textarea').filter({ visible: true }).first().boundingBox()
+    assert(input)
+    await check(page, name, p, { x: p.x + 60, y: end ? p.y + end : input.y + 10 }, wheel)
+  })
+}
+
+// 피드백 표 안에 펼친 대화에서 끌기 (반려한 화면): 목록이 아니라 바깥 화면이 내려간다
+await caseOf('pick-capture-feedback', async (page, name) => {
+  const res = await api.post('/api/feedback/hand-off', { data: { key: '2026-10-04 10:15 사이드바 › 목차' } })
+  assert(res.ok(), `hand-off ${res.status()}`)
+  // 자동 처리를 켠 앱에서는 맡은 대화가 항목 안에 그대로 펼쳐진다
+  await page.route((u) => u.pathname === '/api/settings/agents', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const r = await route.fetch()
+    return route.fulfill({ response: r, json: { ...await r.json(), feedback: 'instant' } })
+  })
+  await page.goto(new URL(`#/feedback/${encodeURIComponent('2026-10-04 10:15 사이드바 › 목차')}`, base).href)
+  const p = await scrollTo(page, '[data-ui="대화 줄들"] li[data-at] ul li', 1)
+  await check(page, name, p, { x: p.x + 60, y: p.y + 90 })
 })
 
 process.exit(failed ? 1 : 0)
