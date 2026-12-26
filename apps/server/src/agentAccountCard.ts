@@ -4,14 +4,14 @@
  * - 카드의 계정 · 금액 · 돈이 드는 이유는 서버가 정한다. 에이전트의 글은 why 하나이고, 줄을 잇고 잘라서 둔다.
  * - 답할 때 계정을 다시 본다: 없어졌거나, 로그아웃되었거나, 대화의 계정이 달라졌으면 바꾸지 않고 까닭을 알린다. 카드는 열린 채 둔다.
  * - 사용자는 카드에서 제안과 다른 계정을 고를 수 있다 (12/26). 고를 수 있는 것은 입력란과 같다: 그 에이전트의 로그인한 계정.
- * - 일하는 중에 누르면 카드에 적어 두고(later) 차례가 끝나면 바꾼다. 그 전에는 거둘 수 있다. 그때 못 바꾸면 까닭(fail)을 적어 카드를 다시 연다.
+ * - 일하는 중에 누르면 카드에 적어 두고(later) 차례가 끝나면 바꾼다. 그 전에는 거둘 수 있다. 그때 못 바꾸거나, 그 전에 보관하거나 앱이 다시 켜지면 까닭(fail)을 적어 카드를 다시 연다.
  * - 멈춘 대화(한도를 기다리는 대화 등)는 거절로 깨우지 않는다. 거절은 다음 말 앞에 한 번 붙여 전한다 (agentInfoCard.ts answered).
  */
 import crypto from 'node:crypto'
 import type { Chat } from '@rw/core/contract/agentChats'
 import { ACCOUNT_WHY_MAX, type AccountAnswerBody, type AccountAskBody, type AccountAsked, type AccountCard } from '@rw/core/contract/accountCard'
 import type { ClaudeAccountRow } from '@rw/core/contract/claudeAccounts'
-import { LIVE, now, wireOf, type Session, type Stored } from './agentChatsBase.js'
+import { LIVE, now, reopenAccountCards, wireOf, type Session, type Stored } from './agentChatsBase.js'
 import { EnvAskChats } from './agentEnvAsk.js'
 import type { Answered } from './agentInfoCard.js'
 import { clip } from './agentPolicy.js'
@@ -146,13 +146,22 @@ export abstract class AccountCardChats extends EnvAskChats {
     }
   }
   protected override finish(c: Stored, state: 'idle' | 'stopped' | 'error'): void { super.finish(c, state); queueMicrotask(() => this.runLater(c)) }
-  protected override turnEnd(c: Stored, s: Session, state: 'idle' | 'stopped' = 'idle'): void { super.turnEnd(c, s, state); queueMicrotask(() => this.runLater(c)) }
+  /** 아직 읽지 않은 말이 있으면 같은 세션에서 이어 돈다: 그 말이 끝난 뒤에 바꾼다 */
+  protected override turnEnd(c: Stored, s: Session, state: 'idle' | 'stopped' = 'idle'): void {
+    super.turnEnd(c, s, state)
+    queueMicrotask(() => { if (!s.inbox.size && !s.unread?.().length) this.runLater(c) })
+  }
+  override archive(id: string, archived: boolean): Chat {
+    const c = this.must(id)
+    if (archived && !LIVE.has(c.state)) reopenAccountCards(c, t('대화를 보관해 계정을 바꾸지 않았습니다. 바꾸려면 다시 누르세요', 'Not changed: the conversation was archived. Press the button again to change the account'))
+    return super.archive(id, archived)
+  }
 
   /** 카드를 연 뒤에도 그대로인가. 아니면 까닭을 던진다 */
   private stillFits(c: Stored, it: AccountCard, id: string): ClaudeAccountRow {
     const no = (ko: string, en: string) => new WorkbenchError(409, t(ko, en))
-    const a = this.rowsFor(c)?.find((x) => x.id === id), name = it.later?.id === id ? it.later.name : it.to.name
-    if (!a) throw no(`「${name}」 계정이 없어져 바꾸지 않았습니다`, `Not changed: the account "${name}" no longer exists`)
+    const a = this.rowsFor(c)?.find((x) => x.id === id), name = it.later?.id === id ? it.later.name : id === it.to.id ? it.to.name : undefined
+    if (!a) throw name ? no(`「${name}」 계정이 없어져 바꾸지 않았습니다`, `Not changed: the account "${name}" no longer exists`) : no('고른 계정이 없어져 바꾸지 않았습니다', 'Not changed: the account you picked no longer exists')
     if (!a.login) throw no(`「${a.name}」 계정이 로그아웃되어 바꾸지 않았습니다. 다시 로그인한 뒤 누르세요`, `Not changed: "${a.name}" is signed out. Sign in again, then press the button`)
     if (this.accountKey(c)?.id !== it.from.id) throw no(`카드를 연 뒤 이 대화의 계정이 「${it.from.name}」에서 바뀌어 바꾸지 않았습니다. 이 카드는 거절하고, 필요하면 입력란에서 계정을 고르세요`, `Not changed: this conversation no longer runs on "${it.from.name}". Refuse this card, and pick the account in the input box if you want it`)
     if (a.id === it.from.id) throw no(`이 대화는 이미 「${a.name}」 계정으로 돕니다`, `This conversation already runs on "${a.name}"`)

@@ -59,7 +59,7 @@ code:
   - 사용자만 화면에서 답합니다. 중앙이 대신 답하지 못하고, 권한 「자동」이나 「늘 허락」도 이 카드를 건너뛰지 않습니다.
   - 카드가 뜬 뒤 그 계정이 없어졌거나, 로그아웃되었거나, 대화의 계정이 달라졌으면 바꾸지 않고 까닭을 알립니다.
   - 바꿀 계정은 제안한 것이 골라져 있고, 사용자가 같은 에이전트의 로그인한 다른 계정으로 바꿔 고를 수 있습니다.
-  - 일하는 중에 누르면 차례가 끝난 뒤 저절로 바뀝니다. 그 전에는 「취소」로 거둡니다. 사용자가 대화를 멈췄으면 계정만 바꾸고 다시 일하게 하지 않습니다.
+  - 일하는 중에 누르면 차례가 끝난 뒤 저절로 바뀝니다. 그 전에는 「취소」로 거둡니다. 사용자가 대화를 멈췄으면 계정만 바꾸고 다시 일하게 하지 않습니다. 그 전에 대화를 보관하거나 앱이 다시 켜지면 바꾸지 않고 카드를 다시 엽니다.
   - 대화는 자기 계정만 제안합니다. 중앙은 다른 대화의 계정도 제안하고, 카드는 그 대화에 뜹니다. 한도에 걸린 대화는 스스로 제안할 수 없기 때문입니다. 한 대화에 이 카드는 하나만 열리고, 새 제안이 옛 카드를 대신합니다.
 - **고르지 않은 열린 대화는 설정을 따라갑니다**(12/1): 기본 계정을 바꾸면, 계정을 직접 고르지 않은 열린 대화가 **다음 차례부터** 그 계정으로 돕니다(쉬는 대화는 표시가 바로 바뀝니다). 도는 차례의 계정은 중간에 바뀌지 않고, 뒤에서 명령이 도는 대화는 그 명령이 끝난 뒤의 차례부터입니다. 계정이 바뀌면 그 대화의 기록 파일을 새 계정 폴더로 옮겨 앞 내용을 잇습니다.
 - **지금 도는 계정**: 계정이 둘 이상이면 입력란의 모델 단추에 「Opus · Pro」처럼 계정 이름이 늘 붙습니다(좁은 패널 · 폰에서는 모델 이름이 숨고 로고 옆에 계정 이름만 남습니다). 「이 대화」 기본정보의 계정 칸에도 있습니다.
@@ -150,7 +150,7 @@ code:
   - Only the user answers, on the screen. Central cannot answer for the user, and the Auto permission and "always allow" do not skip this card.
   - If the account was removed or signed out after the card opened, or the conversation now runs on another account, the app does not change it and says why.
   - The proposed account is selected, and the user can pick another signed-in account of the same agent.
-  - If the button is pressed while the conversation works, the account changes by itself after the turn ends. "Cancel" takes it back before then. If the user stopped the conversation, only the account changes and the work does not restart.
+  - If the button is pressed while the conversation works, the account changes by itself after the turn ends. "Cancel" takes it back before then. If the user stopped the conversation, only the account changes and the work does not restart. If the conversation is archived or the app restarts before then, nothing changes and the card opens again.
   - A conversation proposes only its own account. Central can also propose one for another conversation, and the card opens there, because a conversation stopped at a limit cannot propose for itself. One conversation has one open card of this kind; a new proposal replaces it.
 - **Open conversations the user did not pick for follow the setting** (12/1): when the user changes the default account, open conversations without a picked account run on it **from their next turn** (an idle conversation shows the change at once). A running turn never changes account mid-turn, and a conversation with a command still running in the background follows from the turn after that command ends. When the account changes, the conversation's record file is copied into the new account's folder so it carries on.
 - **The account in use**: with two or more accounts, the model button of the input box always carries the account name, like "Opus · Pro" (a narrow panel or a phone hides the model name and keeps the account name next to the logo). It is also in the Account field of This conversation's basics.

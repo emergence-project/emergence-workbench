@@ -119,6 +119,7 @@ export abstract class AgentChatsBase {
               : t('앱이 다시 켜져 멈췄습니다. 이어서 지시하면 다시 시작합니다', 'Stopped because the app restarted. Send a message to continue') })
           this.write(c)
         } else if (!c.archived && this.keepAsks(c)) this.write(c) // 도는 차례 없이 닫힌 대화의 남은 카드
+        reopenAccountCards(c, t('앱이 다시 켜져 계정을 바꾸지 않았습니다. 바꾸려면 다시 누르세요', 'Not changed: the app restarted. Press the button again to change the account'))
         this.chats.set(c.id, c)
       } catch { /* 형식이 맞지 않는 대화는 건너뛴다 */ }
     }
@@ -471,6 +472,10 @@ export const ownLabels = (c: Pick<Stored, 'own'>): { label: string; place: strin
 /** 물러나 읽기만 하는 대화의 답하지 않은 계정 카드를 닫는다 (agentAccountCard.ts): 꺼낼 수 없어 답할 길이 없다. 저장은 부르는 쪽이 */
 export function closeAccountCards(c: Stored): void {
   c.items = c.items.map((it) => it.kind === 'account' && !it.answer ? { ...it, answer: 'withdrawn', answeredAt: now() } : it)
+}
+/** 차례가 끝나면 바꾸기로 한 계정 카드를 다시 연다 (앱이 다시 켜짐 · 보관): 한참 뒤의 차례 끝에 사용자 모르게 바뀌지 않게 한다 */
+export function reopenAccountCards(c: Stored, why: string): void {
+  if (!c.packed) for (const it of c.items) if (it.kind === 'account' && !it.answer && it.later) { delete it.later; it.fail = why }
 }
 export const wireOf = (c: Stored): Chat => {
   const jobs = jobsWire(c.jobs, c.items, !!c.live), checks = checksOf(c)

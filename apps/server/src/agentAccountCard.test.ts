@@ -30,8 +30,10 @@ describe('돈이 드는 계정으로 바꾸자는 카드', () => {
     yield { type: 'session', id: `s${seen.length}` }
     if (fail) { yield { type: 'result', ok: false, error: fail }; return }
     if (input.prompt.includes('[hold]')) await new Promise<void>((r) => { free = r; input.signal.addEventListener('abort', () => r()) })
+    if (input.prompt.includes('[tasks]')) yield { type: 'tasks', count: 1 }
     yield { type: 'text', text: 'ok' }
     yield { type: 'result', ok: true }
+    if (input.prompt.includes('[tasks]') && input.inbox) for await (const _ of input.inbox) yield { type: 'result', ok: true }
   }
   const config = () => path.join(dir, 'config'), dirOf = (id: string) => path.join(config(), 'claude-accounts', id)
   const open = () => { app = buildApp({ configDir: config(), appPassword: passedPassword(config()), agentRunner: runner }) }
@@ -248,6 +250,24 @@ describe('돈이 드는 계정으로 바꾸자는 카드', () => {
     expect((await chatOf(id)).account).toBeUndefined(); expect((await cards(id))[0]!.answer).toBeUndefined()
     await hold(id); await reply(id, { card, answer: 'switch' }); fs.writeFileSync(path.join(dirOf(console_), '.claude.json'), '{}'); free!(); await state(id, 'idle')
     await vi.waitFor(async () => expect((await cards(id))[0]!.fail).toContain('로그아웃')); expect((await cards(id))[0]!.later).toBeUndefined(); expect((await chatOf(id)).account).toBeUndefined()
+  })
+
+  it('차례가 끝나기 전에 앱이 다시 켜지거나 대화를 보관하면 바꾸지 않고 카드를 다시 연다', async () => {
+    const id = await chat(), { card } = await ask(id)
+    await hold(id); await reply(id, { card, answer: 'switch' }); await app.close()
+    // 앱이 갑자기 꺼진 것처럼, 바꾸기로 한 표시가 파일에 남아 있는 것을 확인한다
+    const kept = fs.readdirSync(config(), { recursive: true, encoding: 'utf8' }).filter((f) => f.includes(id) && f.endsWith('.json')).map((f) => fs.readFileSync(path.join(config(), f), 'utf8')).join('')
+    expect(kept).toContain('"later"'); open()
+    expect((await cards(id))[0]).toMatchObject({ fail: expect.stringContaining('다시 켜져') }); expect((await cards(id))[0]!.later).toBeUndefined()
+    await call(`/api/agent-chats/${id}/messages`, USER, { text: '이어서' }); await state(id, 'idle'); expect((await chatOf(id)).account).toBeUndefined()
+
+    // 뒤에서 명령만 도는 대화: 보관은 되지만 계정은 아직 바꿀 수 없다
+    const two = await chat('[tasks]'), second = await ask(two)
+    expect((await reply(two, { card: second.card, answer: 'switch' })).code).toBe(200); expect((await cards(two))[0]!.later).toBeDefined()
+    const box = (archived: boolean) => call(`/api/agent-chats/${two}/archive`, USER, { archived })
+    expect((await box(true)).code).toBe(200); expect((await box(false)).code).toBe(200)
+    expect((await cards(two))[0]).toMatchObject({ fail: expect.stringContaining('보관해') }); expect((await cards(two))[0]!.later).toBeUndefined()
+    await call(`/api/agent-chats/${two}/messages`, USER, { text: '이어서' }); await state(two, 'idle'); expect((await chatOf(two)).account).toBeUndefined()
   })
 
   it('기다리는 동안 사용자가 대화를 멈추면 계정만 바꾸고 다시 일하게 하지 않는다. 다음 말에 한 번 알린다', async () => {
