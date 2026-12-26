@@ -351,9 +351,9 @@ export class AgentChats extends AgentChatsResume {
     const s = this.sessions.get(id)
     if (s?.interrupt && LIVE.has(c.state) && !(c.pending ?? []).length) {
       void this.interrupt(c, s)
-      return wireOf(c)
-    }
-    this.aborts.get(id)?.abort()
+    } else this.aborts.get(id)?.abort()
+    // 차례가 마무리되기 전에 앱이 꺼져도 사용자가 멈춘 것으로 남게 바로 적는다
+    if (c.stoppedBy) this.write(c)
     return wireOf(c)
   }
 

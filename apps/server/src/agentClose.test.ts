@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AgentChats, type RunEvent, type RunInput } from './agentChats.js'
+import { AgentChats, type RunEvent, type RunInput, type ToolDecision } from './agentChats.js'
 
 const dirs: string[] = []
 const made: AgentChats[] = []
@@ -26,8 +26,8 @@ const runner = (interrupt?: () => Promise<boolean>) => async function* (input: R
   yield { type: 'result', ok: true }
   await aborted
 }
-function open(dir: string, interrupt?: () => Promise<boolean>): AgentChats {
-  const c = new AgentChats({ dir, runner: runner(interrupt), limit: 5, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {} })
+function open(dir: string, interrupt?: () => Promise<boolean>, run: (i: RunInput) => AsyncIterable<RunEvent> = runner(interrupt)): AgentChats {
+  const c = new AgentChats({ dir, runner: run, limit: 5, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {} })
   made.push(c)
   return c
 }
@@ -59,5 +59,81 @@ describe('앱이 스스로 닫힐 때', () => {
       expect(again.resumeRestarted()).toBe(0)
       expect(again.stoppedByUser(id)).toBe(true)
     }
+  })
+  it('사용자가 멈춘 것은 바로 파일에 남는다: 마무리되기 전에 앱이 꺼져도 다시 켤 때 이어 가지 않는다', async () => {
+    const never = () => new Promise<never>(() => undefined)
+    // 멈추는 신호도 닫는 신호도 듣지 않는 에이전트. 끊는 부름이 있는 것과 없는 것
+    for (const stoppable of [true, false]) {
+      const dir = temp()
+      const deaf = async function* (input: RunInput): AsyncIterable<RunEvent> {
+        if (stoppable) input.control?.({ interrupt: never })
+        yield { type: 'session', id: 's1' }
+        yield { type: 'tool', tool: 'Bash', input: { command: 'python long.py' }, id: 't1' }
+        await never()
+      }
+      const first = open(dir, undefined, deaf)
+      const id = first.create({ rid: 'p', text: 'work' }).id
+      await vi.waitFor(() => expect(first.get(id).items.some((i) => i.kind === 'step')).toBe(true))
+      first.stop(id, 'user')
+      first.stopAll()
+      const again = open(dir, undefined, deaf) // 기다리지 않고 바로 다시 켠다
+      expect(again.resumeRestarted()).toBe(0)
+      expect(again.stoppedByUser(id)).toBe(true)
+    }
+  })
+  it('스스로 닫힌 뒤 이어 간 것은 횟수에 세지 않는다: 여러 번 다시 켜도 이어 간다', async () => {
+    const dir = temp()
+    let chats = open(dir)
+    const id = chats.create({ rid: 'p', text: 'work please' }).id
+    const stay = async function* (input: RunInput): AsyncIterable<RunEvent> { yield* runner()({ ...input, prompt: 'work' }) }
+    for (let n = 0; n < 4; n++) {
+      await vi.waitFor(() => expect(chats.get(id).items.at(-1)?.kind).toBe('step'))
+      await close(chats)
+      chats = open(dir, undefined, stay)
+      expect(chats.resumeRestarted(), `${n}`).toBe(1)
+    }
+  })
+})
+
+describe('멈추는 중인 차례', () => {
+  it('늦게 온 부름은 전에 늘 허락한 것도 거절하고, 허락 카드도 질문 카드도 띄우지 않는다', async () => {
+    const dir = temp()
+    let go = () => {}
+    const gate = new Promise<void>((ok) => { go = ok })
+    const got: ToolDecision[] = []
+    const chats = open(dir, undefined, async function* (input) {
+      input.control?.({ interrupt: () => new Promise<never>(() => undefined) })
+      yield { type: 'session', id: 's1' }
+      got.push(await input.canUseTool('Bash', { command: 'python a.py' }))
+      await gate
+      for (const [tool, args] of [['Bash', { command: 'python b.py' }], ['Bash', { command: 'curl https://example.com' }], ['AskUserQuestion', { questions: [{ question: 'Which?', header: 'Pick', options: [{ label: 'A', description: '' }, { label: 'B', description: '' }], multiSelect: false }] }]] as const) got.push(await input.canUseTool(tool, args))
+      await new Promise<never>(() => undefined)
+    })
+    const id = chats.create({ rid: 'p', text: 'go' }).id
+    const cards = () => chats.get(id).items.flatMap((i) => (i.kind === 'ask' && !i.answer ? [i.id] : []))
+    await vi.waitFor(() => expect(cards()).toHaveLength(1))
+    chats.answer(id, cards()[0]!, 'always')
+    await vi.waitFor(() => expect(got.map((d) => d.allow)).toEqual([true]))
+    chats.stop(id, 'user')
+    go()
+    await vi.waitFor(() => expect(got.map((d) => d.allow)).toEqual([true, false, false, false]))
+    expect(cards()).toEqual([])
+  })
+  it('카드의 상태를 적는 동안 멈추면 그 카드를 띄우지 않는다', async () => {
+    const dir = temp()
+    let d: ToolDecision | undefined, asked = false
+    const chats = open(dir, undefined, async function* (input) {
+      input.control?.({ interrupt: () => new Promise<never>(() => undefined) })
+      yield { type: 'session', id: 's1' }
+      const p = input.canUseTool('Bash', { command: 'python a.py' })
+      asked = true
+      d = await p
+      await new Promise<never>(() => undefined)
+    })
+    const id = chats.create({ rid: 'p', text: 'go' }).id
+    while (!asked) await Promise.resolve()
+    chats.stop(id, 'user')
+    await vi.waitFor(() => expect(d?.allow).toBe(false))
+    expect(chats.get(id).items.some((i) => i.kind === 'ask')).toBe(false)
   })
 })
