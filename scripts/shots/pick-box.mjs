@@ -263,6 +263,22 @@ await caseOf('pick-chat', async (page, posted) => {
   assert(posted[0].quote, 'The selected text is missing')
   assert.equal(posted[0].color, undefined)
   assert(posted[0].text.startsWith('차수 6도 확인\n\n[') && posted[0].text.endsWith(`](#/agent/${id})`), posted[0].text)
+  // 가로챈 그 글을 예제에 실제로 남기고, 기록 화면의 카드에서 링크를 누르면 그 대화가 열린다
+  const kept = await api.post(`/api/researches/${rid}/comments/project`, { data: posted[0] })
+  assert(kept.ok(), 'The sandbox record was not saved')
+  await page.goto(new URL(`#/r/${rid}/records`, base).href)
+  // 접힌 카드는 링크의 이름만 보이고, 누르면 펼쳐져 링크를 누를 수 있다
+  const tile = page.locator('[data-ui="작은 기록 카드"]', { hasText: '차수 6도 확인' }).filter({ visible: true })
+  await tile.waitFor()
+  assert.doesNotMatch(await tile.innerText(), /#\/agent\//, 'The folded card shows the raw link')
+  await page.screenshot({ path: `${out}/pick-chat-tile.png` })
+  await tile.locator('[data-ui="기록 펼치기"]').click()
+  const link = page.locator('[data-ui="기록 줄"]', { hasText: '차수 6도 확인' }).filter({ visible: true }).locator('a', { hasText: '대화 · ' })
+  await link.waitFor()
+  await page.screenshot({ path: `${out}/pick-chat-card.png` })
+  await link.click()
+  await page.waitForURL((url) => url.hash === `#/agent/${id}`)
+  await page.locator('[data-ui="에이전트 답"]').filter({ visible: true }).first().waitFor()
 })
 
 process.exit(failed ? 1 : 0)

@@ -121,6 +121,10 @@ describe('한 줄 기록', () => {
     expect(lineParts(entry('c-20261012-0900', { kind: '할 일', body: '10/20까지 — 그림 다시 그리기\n번호를\n맞춘다' }))).toEqual({ title: '그림 다시 그리기', rest: '번호를 맞춘다' })
     expect(lineParts(entry('c-20261012-0900', { body: '', quote: '고른 글' }))).toEqual({ title: '고른 글', rest: '' })
   })
+  it('접힌 카드는 링크의 원문 대신 이름만 보이고, 링크가 아닌 대괄호와 괄호는 그대로 둔다', () => {
+    expect(lineParts(entry('c-20261012-0900', { body: '차수 6도 확인\n\n[대화 · 확인 계산](#/agent/2026-12-27-a1) · [논문](https://example.org/a)' }))).toEqual({ title: '차수 6도 확인', rest: '대화 · 확인 계산 · 논문' })
+    expect(lineParts(entry('c-20261012-0900', { body: '$[A](x)$ [@doe2004]' })).title).toBe('$[A](x)$ [@doe2004]')
+  })
 })
 
 describe('메모 화면의 보기', () => {
