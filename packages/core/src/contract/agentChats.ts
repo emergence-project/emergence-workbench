@@ -200,6 +200,8 @@ export const FeedbackAnswerBody = z.object({
   miss: z.enum(FEEDBACK_MISSES).optional(),
   lesson: z.string().trim().max(500).optional(),
   after: z.string().regex(/^[\w-]+$/).max(80).optional(),
+  /** 다른 대화의 PR이 이미 고쳤을 때 그 PR 번호 (12/26): state 반영과 함께만, after 없이. 이 대화의 PR 대신 commit "#n"으로 적는다 */
+  pr: z.number().int().positive().optional(),
   mockups: MockupNames.optional(),
   replies: z.array(z.object({ to: z.string().min(1), note: z.string().trim().min(1).max(4000), mockups: MockupNames.optional() }).strict()).max(20).optional(),
   /** 쓰지 않게 된 시안을 이 항목의 피드백 답(지금 · revised · replies)에서 뗀다 (11/24). 그림 · 원문 · 판정 · 코멘트는 그대로 */
@@ -208,7 +210,9 @@ export const FeedbackAnswerBody = z.object({
   verdictNote: z.string().trim().max(4000).optional(),
   ...SpecArgs,
 }).strict().refine((b) => b.state ? !!b.note : !!b.replies?.length || !!b.mockups?.length || !!b.dropMockups?.length || !!b.verdict || specSent(b), { message: 'state needs note; without state send replies, mockups, dropMockups, verdict or spec fields (done_when, scope, target, verify)' })
-export const FeedbackAnswered = z.object({ key: z.string(), state: z.string().optional(), verdict: z.string().optional(), pictures: z.array(z.string()).optional(), replies: z.number() }).strict()
+  .refine((b) => !b.pr || (b.state === '반영' && !b.after), { message: 'pr goes only with state 반영 and without after (after is a picture of this conversation\'s own pull request)' })
+/** later = 결과로 적은 다른 대화의 PR 번호: 합쳐졌지만 도는 앱에 아직 없어, 앱에 들어온 뒤에야 app(✓)을 받는다 (12/26) */
+export const FeedbackAnswered = z.object({ key: z.string(), state: z.string().optional(), verdict: z.string().optional(), pictures: z.array(z.string()).optional(), later: z.number().optional(),replies: z.number() }).strict()
 /**
  * 앱 밖 에이전트(pnpm mcp로 붙은 터미널 세션 등)의 피드백 처리 (12/1 사용자 결정 「자주 쓰는 피드백 일은 셸 명령 대신 MCP 도구로」).
  * 대화에 묶이지 않아 key가 꼭 있고, me = 맡는 이름(handoff.yaml, pnpm agent:feedback --me와 같은 이름). 판정 · 시안 · 고친 뒤 그림은

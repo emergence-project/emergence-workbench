@@ -116,6 +116,7 @@ export function registerChatTools(server: McpServer, o: {
         miss: z.enum(FEEDBACK_MISSES).optional().describe('When redoing a revision request: why the previous handling was sent back'),
         lesson: z.string().optional().describe('When redoing: one line on what to do differently next time'),
         after: z.string().optional().describe('Screen picture name from scripts/shots/screens.mjs, after CI is green'),
+        pr: z.number().int().positive().optional().describe('Only with 반영 and without after, when a pull request of another conversation already fixed this: its number (default: this conversation\'s own pull request). It must be merged into main; the app checks and otherwise refuses with the reason. Once that pull request is in the running app, app (✓) marks are taken'),
         mockups: z.array(z.string()).optional().describe('Mockup names in mockups/ of this folder to attach to the handling (e.g. ["nav-tabs"])'),
         replies: z.array(z.object({ to: z.string(), note: z.string(), mockups: z.array(z.string()).optional() })).optional().describe('Answers to unanswered comments, each with optional mockups'), dropMockups: z.array(z.string()).optional().describe('Names of attached mockups to take off this item\'s answers (e.g. ["agent-side-views"]), only when the user asks'),
         verdict: z.enum(FEEDBACK_VERDICTS).optional().describe('The user\'s verdict said in this conversation (never your own judgement)'),
@@ -126,8 +127,8 @@ export function registerChatTools(server: McpServer, o: {
     }, async (a) => {
       const r = await post(`/api/agent-chats/${chat}/feedback/answer`, a)
       if (!r.ok) return r.error
-      const b = z.object({ state: z.string().optional(), verdict: z.string().optional(), pictures: z.array(z.string()).optional(), replies: z.number() }).parse(r.body)
-      return text(`Recorded${b.verdict ? ` the user's ${b.verdict}` : ''}${b.state ? ` ${b.state}` : ''}${b.pictures ? ` with pictures ${b.pictures.join(', ')}` : ''}${b.replies ? `, ${b.replies} replies` : ''}. The feedback screen shows it now.`)
+      const b = z.object({ state: z.string().optional(), verdict: z.string().optional(), pictures: z.array(z.string()).optional(), later: z.number().optional(), replies: z.number() }).parse(r.body)
+      return text(`Recorded${b.verdict ? ` the user's ${b.verdict}` : ''}${b.state ? ` ${b.state}` : ''}${b.pictures ? ` with pictures ${b.pictures.join(', ')}` : ''}${b.replies ? `, ${b.replies} replies` : ''}. The feedback screen shows it now.${b.later ? ` 「앱에 들어온 뒤 확인」: PR #${b.later} is merged but the running app does not contain it yet. app (✓) is refused until the app updates, so do not send it now or retry. Tell the user this and end your turn; check in the app and send app after the update.` : ''}`)
     })
     // 12/2 (12/1 21:57 피드백 「허락 카드」 ①): 앱 고치기 · 피드백 대화도 다른 대화를 셸(curl) 없이 읽는다. 연구 프로젝트 대화는 같은 프로젝트만 (아래 registerProjectChatTools)
     if (get) {

@@ -1,4 +1,23 @@
-import { git } from './git.js'
+import { z } from 'zod'
+import { git, GIT_TIMEOUT } from './git.js'
+import { withRepoLock } from './repoLock.js'
+import type { RepoGh } from './repoStatus.js'
+
+/** GitHub에서 읽은 PR 하나. none = 그 번호의 PR이 없다 */
+export type PrOnGithub = { state: 'OPEN' | 'CLOSED' | 'MERGED'; base: string; sha?: string } | 'none'
+const View = z.object({ state: z.enum(['OPEN', 'CLOSED', 'MERGED']), baseRefName: z.string(), mergeCommit: z.object({ oid: z.string() }).nullish() })
+
+/** 앱 저장소의 PR 하나를 번호로 읽는다 (12/26). 읽지 못하면(연결 · 로그인) 던진다: 「없음」과 섞지 않는다 */
+export const prReader = (gh: RepoGh, root: string) => async (pr: number): Promise<PrOnGithub> => {
+  try {
+    const v = View.parse(JSON.parse(await gh(root, ['pr', 'view', String(pr), '--json', 'state,baseRefName,mergeCommit'])))
+    return { state: v.state, base: v.baseRefName, ...(v.mergeCommit && { sha: v.mergeCommit.oid }) }
+  } catch (e) {
+    const err: unknown = e && typeof e === 'object' ? Reflect.get(e, 'stderr') : undefined
+    if (/Could not resolve to a PullRequest/i.test(`${typeof err === 'string' ? err : ''}\n${e instanceof Error ? e.message : ''}`)) return 'none'
+    throw e
+  }
+}
 
 /**
  * 피드백의 반영 커밋이 지금 돌고 있는 앱에 들어 있는가 (10/4 피드백 "반영했는지 안 했는지 어떻게 봐?").
@@ -50,5 +69,14 @@ export function prChecker(root: string, running: string | (() => string), ttlMs 
       }
       return cached.prs.has(pr)
     } catch { return undefined }
+  }
+}
+
+/** PR 번호가 지금 main에 들어 있는가 (12/26): main을 새로 받아 prChecker로 본다. 도는 앱에 아직 없는 되돌림도 보인다. 받지 못하면 undefined */
+export function mainPrChecker(root: string): (pr: number) => Promise<boolean | undefined> {
+  const has = prChecker(root, 'refs/remotes/origin/main', 0)
+  return async (pr) => {
+    try { await withRepoLock(root, () => git(root, ['fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main'], { timeout: GIT_TIMEOUT.remote })) } catch { return undefined }
+    return has(pr)
   }
 }
