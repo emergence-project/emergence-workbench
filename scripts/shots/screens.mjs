@@ -833,6 +833,7 @@ export const PHONE_SCREENS = [
   ['phone-docs-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '글의 새 대화', ['[data-ui="폰 더 보기"]', '[data-ui="글의 대화"]']],
   ['phone-chat-work', '#/agent/{done}', '작업 현황 시트', '[data-ui="작업 현황 시트 버튼"]'],
   ['phone-docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '자세한 내용'],
+  ['phone-docs-approve-again', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '앱에서 승인'],
   ['phone-docs-spec-parts', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '자세한 내용', '[data-ui="명세의 칸"][data-ui-item="완료 조건"] [data-ui="칸 펼치기"]'],
   ['phone-docs-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '아님 이유', '[data-ui="아님"]'],
   ['phone-docs-spec-course', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '다르게 정할 말', ['[data-ui="에이전트의 판단"] summary', '[data-ui="다르게 정하기"]']],

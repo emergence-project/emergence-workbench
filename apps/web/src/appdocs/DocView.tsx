@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import type { DocWayWhy, SpecCondition, SpecDoc } from '@rw/core'
+import { approvableAgain, type DocWayWhy, type SpecCondition, type SpecDoc } from '@rw/core'
 import { GuideDecisions } from '../AgentEnvironments'
 import { InfoOrAgent } from '../AgentSide'
 import { APP_RID, appDocsApi, type AppDocFile, type ChatRow, type SpecClaim } from '../api'
@@ -38,7 +38,7 @@ import { OneFile } from './OneFile'
 import { SpecParts } from './SpecParts'
 import { GUIDES_TAB, type DocsModel, type SpecRow } from './model'
 import { cutQuotes, docText, linkedPath, specReport, withoutRepeats } from './text'
-import { ApproveButton, approvalFacts, Changes, ChangedBar, DraftBar, useSend, WordsBar, WriteBar, type Compare } from './write'
+import { againNote, ApproveButton, approvalFacts, Changes, ChangedBar, DraftBar, useSend, WordsBar, WriteBar, type Compare } from './write'
 import { checkOn, writeOn } from './writes'
 
 /** 글 속의 상대 링크를 앱 문서의 주소로 바꾼다. 바깥 주소와 쪽 안 자리는 그대로 둔다 */
@@ -97,6 +97,7 @@ export function DocView({ model, path, from, at, rightOpen, onSaved }: { model: 
   if (mode === 'words' && canEdit && !from) return <DocWords key={said?.id ?? ''} model={model} path={path} title={title} locked={locked} check={said?.state === 'running' ? undefined : said} phone={phone} onDirect={() => setMode('edit')} onClose={closeWords} onCompare={show} />
   // 앱이 쓰는 대화의 초안과 main의 글만 단추로 승인한다. 앱 밖의 초안은 그 에이전트가 쓰고 있어 앱이 적지 않는다
   const approvable = model.editable && row?.state === '승인 기다림' && row.trusted && (!from || source?.kind === 'chat')
+  const again = model.editable && !from && !!row?.spec && row.trusted !== false && text0 !== null && approvableAgain(row.spec, text0)
   const changed = row?.spec?.changedSections ?? [], lock = model.lock(path)
   return (
     <main className={`stage full${rightOpen ? ' about-with-side' : ''}`} data-ui="앱 문서 글">
@@ -127,6 +128,7 @@ export function DocView({ model, path, from, at, rightOpen, onSaved }: { model: 
             : <CodeView path={path} text={file.data.text} />}
         </div>
         {reading && approvable && <PhoneActs note={t('승인 = 이대로 만들어도 됨', 'Approve = OK to build as written')}><ApproveButton path={path} from={from} hash={hash} text={text0 ?? ''} onCompare={show} /></PhoneActs>}
+        {/* 폰은 자세한 내용 안의 작은 단추 대신 여기 하나 */ reading && !compare && again && <PhoneActs note={againNote(text0 ?? '')}><ApproveButton again path={path} from={from} hash={hash} text={text0 ?? ''} onCompare={show} /></PhoneActs>}
       </section>
       {talk.sheet}
       {rightOpen && <InfoOrAgent ui="앱 문서 정보" infoClass="about-rs" onSaved={onSaved} agent={agent}>
@@ -220,7 +222,7 @@ function DocFacts({ model, path, from, file, row, held, chats, kind, locked, way
   const pr = (n: number) => (repo ? <TextButton key={n} href={`${repo}/pull/${n}`} target="_blank" rel="noreferrer">#{n}</TextButton> : <span key={n}>#{n}</span>)
   const goal = row && model.goalOf(row.goal), prs = [...new Set([...(s?.prs ?? []), ...held.map((x) => x.pr)])]
   const updated = file?.updated ?? row?.updated
-  const [fields, setFields] = useState(false), { busy, write } = useSend()
+  const [fields, setFields] = useState(false), { busy, write } = useSend(), phone = usePhone()
   const mayEdit = !from && !!way && way.way !== 'read' && !!file?.text && !!file.hash
   const cancel = async () => {
     const r = file?.hash && await write({ op: 'cancel', path, hash: file.hash })
@@ -235,7 +237,10 @@ function DocFacts({ model, path, from, file, row, held, chats, kind, locked, way
       ['상위 목표', t('상위 목표', 'Goal'), s.kind === 'spec' && (goal ? <TextButton className={`app-link ${fileChipClass(goal.path)}`} href={href(goal.to)} title={goal.title}><FileMark path={goal.path} />{goal.short}</TextButton> : none)],
       ['맡은 에이전트', t('맡은 에이전트', 'Agent'), held.length ? <AgentLines claims={held} chats={chats} /> : none],
       ['완료 조건', t('완료 조건', 'Conditions'), s.kind === 'spec' && c && (c.countable ? `${c.done}/${c.total}` : c.unnumbered ? <ConditionBar spec={s} /> : none)],
-      ['승인', t('승인', 'Approval'), s.approved && <span>{approvalFacts(file?.text ?? '', s.approvedOn)}{model.editable && !from && !s.archived && s.state !== '완료' && <><br /><TextButton sm className="muted" data-ui="승인 취소" disabled={busy || !file?.hash} onClick={() => void cancel()}>{t('승인 취소', 'Withdraw approval')}</TextButton></>}</span>],
+      ['승인', t('승인', 'Approval'), s.approved && <span>{approvalFacts(file?.text ?? '', s.approvedOn)}{model.editable && !from && !s.archived && s.state !== '완료' && <>
+        <span className="ad-approval">{!phone && approvableAgain(s, file?.text ?? '') && <ApproveButton again path={path} from={undefined} hash={file?.hash ?? null} text={file?.text ?? ''} onCompare={onCompare} />}
+          <TextButton sm className="muted" data-ui="승인 취소" disabled={busy || !file?.hash} onClick={() => void cancel()}>{t('승인 취소', 'Withdraw approval')}</TextButton></span>
+        {!phone && approvableAgain(s, file?.text ?? '') && <span className="muted">{againNote(file?.text ?? '')}</span>}</>}</span>],
       ['PR', 'PR', prs.length > 0 && <span>{prs.map((n, i): ReactNode => <span key={n}>{i > 0 && ' · '}{pr(n)}</span>)}</span>],
     ]} />}
     <InfoFacts label={t('기본정보', 'Basic info')} ui="기본정보" rows={[

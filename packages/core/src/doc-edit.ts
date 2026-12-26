@@ -2,7 +2,7 @@
  * 앱 문서에서 사용자가 고치고 승인하고 답할 때 글을 바꾸는 함수 (명세 133 PR 5). 글을 받아 글을 돌려준다: 파일 · git · 네트워크를 쓰지 않는다.
  * 건드리지 않은 줄은 바이트까지 그대로다. 줄 끝(CRLF)도 그 글의 것을 따른다. 서버(appDocsWrite.ts)와 화면이 함께 쓴다.
  */
-import { APPROVED_SECTIONS, changedAfterApproval, specApproval, specFrontMatter, unfenced, type SpecDoc } from './spec-doc.mjs'
+import { approvalLine, APPROVED_SECTIONS, changedAfterApproval, specApproval, specFrontMatter, specSection, unfenced, type SpecDoc } from './spec-doc.mjs'
 import { readTodo, TODO_FILE } from './dev-status.mjs'
 import { foldPath, protectedPaths } from './chat-protected.js'
 import { askRulesFor, denyWritePaths, FIXED_PROTECTED, okProtectedPath, protectedGroups } from './protected-edit.js'
@@ -140,8 +140,26 @@ const headAt = (seen: string[]) => seen.findIndex((l) => /^\*\*승인\.\*\*|^## 
 /** 「승인」 칸의 첫 글이 있는 줄 (견줌 줄과 괄호뿐인 설명은 지나친다) */
 const firstIn = (seen: string[], at: number) => seen.findIndex((l, i) => i > at && !!l.trim() && !/^[-*_(\s]*견줌:/.test(l) && !/^\([^()]*\)$/.test(l.trim()))
 
-/** 단추로 한 승인을 적는 말. sum = 그때 다섯 칸의 해시 */
-export const approvalWords = (day: string, commit: string, sum?: string) => `${day} 앱에서 「승인」 단추를 누름 · 글 \`${commit.slice(0, 12)}\`${sum ? ` · 칸 \`${sum.slice(0, 12)}\`` : ''}.`
+/** 단추로 한 승인을 적는 말. sum = 그때 다섯 칸의 해시. first = 대화에서 먼저 승인한 날: 맨 앞에 두어야 승인한 날이 그대로여서 그 뒤에 합친 PR이 진행에서 빠지지 않는다 */
+export const approvalWords = (day: string, commit: string, sum?: string, first?: string | null) => `${first ? `${first} 대화에서 승인 · ` : ''}${day} 앱에서 「승인」 단추를 누름 · 글 \`${commit.slice(0, 12)}\`${sum ? ` · 칸 \`${sum.slice(0, 12)}\`` : ''}.`
+/** 앱의 「승인」 단추로 한 승인인가: 지금의 승인 줄만 본다 (취소한 승인은 그 아래에 남아 있다) */
+export const pressedInApp = (text: string): boolean => /\d{4}-\d{2}-\d{2} 앱에서 「승인」 단추를 누름/.test(approvalLine(text))
+/** 「건드릴 영역」의 「고위험:」 줄에 전체 경로로 적은 파일. 줄에 파일과 쉼표 · 가운뎃점 말고 다른 말이 있으면 그 줄은 세지 않는다: 고친다는 뜻인지 앱이 풀이하지 않는다. 다른 줄에 딸린 줄(들여쓴 줄)도, 화면에서 가려질 수 있는 HTML이 든 글도 세지 않는다 */
+export function writtenFiles(text: string): string[] {
+  const { body } = specFrontMatter(text), area = specSection(body, '건드릴 영역') ?? ''
+  if (body.includes('<!--') || /<[a-z/]/i.test(area)) return []
+  return area.split('\n').flatMap((l) => {
+    const list = /^ ?(?:[-*]\s+)?고위험:((?:[\s,·]*`[^`\s*]+`)+)\s*\.?\s*$/.exec(l)?.[1] ?? ''
+    return [...list.matchAll(/`([^`]+)`/g)].map((m) => m[1]!).filter((p) => !p.endsWith('/'))
+  })
+}
+/**
+ * 앱에서 한 번 더 승인하면 달라지는 명세인가: 대화에서 말로 승인했고, 고위험 파일을 적었다. 카드 없이 합칠 때 앱은 앱에서 누른 승인만 센다 (12/26 사용자 결정).
+ * 처음 승인과 같은 것을 본다: 「내가 읽을 것」이 다 있고, 다른 에이전트가 지금의 글과 견준 결과가 「맞음」이다. 승인한 뒤 칸이 바뀐 명세는 「진행 승인」으로 다시 승인한다
+ */
+export const approvableAgain = (spec: SpecDoc, text: string): boolean =>
+  spec.kind === 'spec' && !spec.design && spec.approved && !spec.archived && spec.state !== '완료' && !spec.changedSections.length
+  && !spec.gaps.length && !!spec.compare?.ok && !spec.compare.stale && !pressedInApp(text) && writtenFiles(text).length > 0
 /** 「승인」 칸의 첫 줄에 승인을 적는다. 앞의 승인과 사용자의 말은 그 아래에 남긴다. 칸이 없으면 글 끝에 만든다 */
 export function approveDoc(text: string, words: string): string {
   return edit(text, (seen, raw) => {

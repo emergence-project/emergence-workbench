@@ -63,13 +63,14 @@ export function approvedTexts({ main, read, blobAt }) {
 
 /**
  * main의 지금 다섯 칸이 사용자가 앱에서 승인한 그대로인가. main에서 그 글을 바꾼 커밋을 지금부터 거슬러, 앱의 커밋에 적은 승인의 기록까지 간다.
- * 그 사이의 글이 모두 승인한 글이고 다섯 칸이 같아야 한다: 취소했거나, 바꿨다 되돌렸거나, 이름을 바꿨거나, 하나라도 읽지 못하면 아니다. 사용자의 저장은 그 앞의 글로 잇는다
+ * 그 사이의 글이 모두 승인한 글이고 다섯 칸이 같아야 한다: 취소했거나, 바꿨다 되돌렸거나, 이름을 바꿨거나, 하나라도 읽지 못하면 아니다. 사용자의 저장은 그 앞의 글로 잇는다.
+ * 승인 줄도 지금과 같아야 한다: 말로 승인한 명세는 앱에서 한 승인을 되돌려도 승인한 글이라, 줄이 달라야 되돌린 것을 안다
  */
 export async function pressedApproval({ main, read, blobAt }, file) {
-  let sum = null
+  let sum = null, line = null
   for (const one of (await read(['log', '--first-parent', '--format=%x01%H%x00%B', main, '--', file])).split('\x01').slice(1)) {
     const [sha = '', message = ''] = one.split('\0'), text = await blobAt(sha, file)
-    if (text === null || !specApproval(text).approved || (sum ??= sectionsSum(text)) !== sectionsSum(text)) return false
+    if (text === null || !specApproval(text).approved || (sum ??= sectionsSum(text)) !== sectionsSum(text) || (line ??= approvalLine(text)) !== approvalLine(text)) return false
     const lines = message.startsWith(DOC_PR) ? message.split(/\r?\n/) : []
     if (lines.includes(approvedLine(file, sum))) return true
     if (lines.includes(savedLine(file, text))) sum = null
