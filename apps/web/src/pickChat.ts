@@ -12,10 +12,9 @@ import { holderGone, taskMain } from './taskHolder'
 
 /** 화면의 에이전트 칸(panel, 에이전트 화면은 칸 대신 대화가 가운데라 null)과 대화를 찾을 프로젝트(rid) */
 export interface ChatPlace { panel: string | null; rid: string }
-/** rid: 고른 글이 든 곳의 프로젝트. concept: 개념노트의 글 (프로젝트 안에서 열어도 에이전트 칸은 지식의 것이다) */
-export function chatPlace(route: Route, rid: string, concept = false): ChatPlace {
+/** rid: 고른 글이 든 곳의 프로젝트. 프로젝트 안에서 연 개념노트의 글은 옆 칸에 있는 그 프로젝트의 대화로 간다 (12/26) */
+export function chatPlace(route: Route, rid: string): ChatPlace {
   if (route.page === 'agent') return { panel: null, rid }
-  if (concept) return { panel: LIBRARY_RID, rid: LIBRARY_RID }
   if ('rid' in route && route.rid) return { panel: route.rid, rid: route.rid }
   return rid === LIBRARY_RID ? { panel: LIBRARY_RID, rid } : { panel: ANYWHERE, rid }
 }
@@ -28,8 +27,8 @@ export function chatChoices(rows: readonly ChatRow[], rid: string, open: string 
 }
 
 /** here: 고른 글이 든 대화 (에이전트의 답을 골랐을 때) */
-export function usePickChat(rid: string, { concept, here }: { concept?: boolean; here?: string } = {}) {
-  const route = parseRoute(location.hash), place = chatPlace(route, rid, concept)
+export function usePickChat(rid: string, { here }: { here?: string } = {}) {
+  const route = parseRoute(location.hash), place = chatPlace(route, rid)
   const rows = useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list() }).data?.chats
   // 작업 문서의 칸은 맡은 대화(없으면 주 대화)부터 연다 (taskSide.tsx)
   const task = useTaskScan(place.rid, route.page === 'task').data?.tasks.find((x) => route.page === 'task' && x.id === route.task)
@@ -40,7 +39,7 @@ export function usePickChat(rid: string, { concept, here }: { concept?: boolean;
   // 새 대화 입력란이 없는 곳: 중앙 · 토론, 그리고 칸 밖에서 여는 지식의 대화
   const canNew = place.rid !== CENTRAL_RID && place.rid !== DEBATE_RID && !(place.rid === LIBRARY_RID && place.panel !== LIBRARY_RID)
   return {
-    ...choices, canNew, loading: !rows,
+    ...choices, canNew, loading: !rows, /** 새 대화가 열리는 곳 */ rid: place.rid,
     /** to가 null이면 새 대화의 입력란에 붙인다. 보내지는 않는다 */
     attach(to: string | null, a: Attach) {
       sendToChat(to ?? `new:${place.rid}`, a)

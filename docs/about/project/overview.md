@@ -36,7 +36,7 @@ mcp: [project_status, overview]
 - 현황판은 칸 크기가 고정된 위젯 격자입니다(12/5). 위젯 크기는 칸 × 줄입니다.
   - 본문이 넓으면(카드 다섯 장이 들어가는 폭) 칸을 늘리지 않고 5칸으로 폅니다. 사이드바를 접어도 카드 크기가 비슷하게 남습니다. 5칸으로 펴는 화면은 프로젝트 현황판뿐입니다.
   - 본문이 좁으면 2칸으로 접고, 폰 폭이면 배치 차례대로 한 줄에 하나씩 쌓습니다. 접은 화면에서 위젯 높이는 내용 높이이되 제 줄 수를 넘지 않습니다(12/6).
-- 사용자는 「배치 고치기」로 위젯을 옮기고 크기를 바꿉니다. 위젯은 칸에 맞춰 붙고, 겹치면 아래 위젯을 밀어 내린 뒤 위로 끌어올려 빈 줄을 남기지 않습니다. 최소 크기보다 작게는 줄지 않습니다. 키보드로도 옮기고 크기를 바꿉니다. 「기본으로」는 코드의 기본 배치로 돌리고, 「+ 위젯」은 숨긴 위젯을 맨 아래에 더합니다. 바꿀 때마다 저장합니다.
+- 사용자는 오른쪽 레일 맨 아래의 「배치 고치기」로 위젯을 옮기고 크기를 바꿉니다. 고치는 동안 위젯 위에 「배치 고치는 중」 띠가 있고, 화면을 내려도 위에 남습니다. 위젯은 칸에 맞춰 붙고, 겹치면 아래 위젯을 밀어 내린 뒤 위로 끌어올려 빈 줄을 남기지 않습니다. 최소 크기보다 작게는 줄지 않습니다. 키보드로도 옮기고 크기를 바꿉니다. 띠의 「기본 배치로」는 코드의 기본 배치로 돌리고, 「+ 위젯 추가」는 숨긴 위젯을 맨 아래에 더합니다. 바꿀 때마다 저장합니다.
   - 폰 폭에서는 배치를 고치지 않습니다. 2칸으로 접힌 화면에서는 고치는 동안만 4칸으로 펼칩니다. 5칸 화면에서는 5칸 배치를 고칩니다.
 - 배치는 이 컴퓨터의 설정 `config.yaml`의 `ui.layouts`에 화면 종류마다 하나 남습니다. 프로젝트 현황판은 `project`, 그 5칸 배치는 `projectWide`입니다(12/6). 12/6부터 지식 · 논문 · 작업물 라이브러리 첫 화면(`knowledge` · `papers` · `figures`)과 앱 홈(`home`)도 같은 곳에 남습니다.
   - 배치가 없으면 기본 배치입니다. 배치를 저장할 때 앱은 그 버전이 아는 위젯 목록도 `ui.layoutKnown`에 함께 적습니다(12/8 #1133). 저장한 배치에 없는 위젯 가운데 그 목록에 있던 것은 사용자가 뺀 것이라 숨기고, 그 목록에 없던 것(저장한 뒤 새 버전이 더한 위젯)은 기본 자리에 저절로 더합니다. 앱이 모르는 위젯 id는 읽을 때 버립니다.
@@ -60,7 +60,7 @@ mcp: [project_status, overview]
 ### 중단 조건
 - 사용자가 배치를 고치지 않고 기본 배치만 쓴다면, 배치 고치기를 줄일지 다시 정합니다.
 ### 지킬 것
-- 배치는 이 컴퓨터의 설정에 화면 종류마다 하나 남깁니다. 5칸 배치와 4칸 배치는 따로 남아, 한쪽을 고쳐도 다른 쪽은 그대로이고 「기본으로」도 지금 칸 수의 배치만 돌립니다.
+- 배치는 이 컴퓨터의 설정에 화면 종류마다 하나 남깁니다. 5칸 배치와 4칸 배치는 따로 남아, 한쪽을 고쳐도 다른 쪽은 그대로이고 「기본 배치로」도 지금 칸 수의 배치만 돌립니다.
 - 앱이 모르는 위젯 id는 읽을 때 버립니다.
 - 만들기 명령은 카드 자리를 차지하지 않습니다. 주제나 노트가 하나도 없을 때만 빈 칸에 첫 카드를 만드는 칸을 둡니다.
 ### 결정
@@ -90,7 +90,7 @@ mcp: [project_status, overview]
 - The dashboard is a widget grid with a fixed cell size (12/5). A widget's size is columns × rows.
   - When the body is wide (wide enough for five cards), the grid opens to 5 columns instead of widening its cells. Cards keep about the same size when the user closes a sidebar. Only the project dashboard opens to 5 columns.
   - When the body is narrow, the grid folds to 2 columns, and at phone width widgets stack one per row in layout order. On a folded screen each widget is as tall as its content but no taller than its rows (12/6).
-- With "Edit layout" the user moves and resizes widgets. Widgets snap to cells; an overlapped widget is pushed down and then everything moves up, so no empty rows are left. A widget does not get smaller than its minimum size. The user can also move and resize with the keyboard. "Default" goes back to the built-in layout, and "+ Widget" adds a hidden widget at the bottom. Every change is saved.
+- With "Edit layout" at the bottom of the right rail the user moves and resizes widgets. While editing, an "Editing layout" bar sits above the widgets and stays at the top when the user scrolls. Widgets snap to cells; an overlapped widget is pushed down and then everything moves up, so no empty rows are left. A widget does not get smaller than its minimum size. The user can also move and resize with the keyboard. On the bar, "Default layout" goes back to the built-in layout, and "+ Add widget" adds a hidden widget at the bottom. Every change is saved.
   - At phone width the user cannot edit the layout. On a screen folded to 2 columns, the grid shows 4 columns while the user edits. On a 5-column screen the user edits the 5-column layout.
 - The layout is kept per screen kind in `ui.layouts` of this computer's `config.yaml`. The project dashboard is `project`, and its 5-column layout is `projectWide` (12/6). From 12/6 the Knowledge, Papers and Outputs library homes (`knowledge` · `papers` · `figures`) and the app Home (`home`) are kept in the same place.
   - With no layout the default is used. When it saves a layout, the app also writes the widgets that version knows to `ui.layoutKnown` (12/8, #1133). A widget missing from the saved layout that was on that list was removed by the user and stays hidden; one that was not on it (added by a newer version after the save) is added at its default place. Widget ids the app does not know are dropped when read.
@@ -114,7 +114,7 @@ mcp: [project_status, overview]
 ### Stop when
 - If the user never edits the layout and uses only the default, decide again whether to reduce layout editing.
 ### Keep
-- Keep one layout per screen kind in this computer's settings. The 5-column and 4-column layouts are kept apart, so editing one leaves the other as it was, and "Default" resets only the current one.
+- Keep one layout per screen kind in this computer's settings. The 5-column and 4-column layouts are kept apart, so editing one leaves the other as it was, and "Default layout" resets only the current one.
 - Drop widget ids the app does not know when they are read.
 - Create commands do not take a card slot. Only when there are no topics or no notes is the empty space a card that creates the first one.
 ### Decisions

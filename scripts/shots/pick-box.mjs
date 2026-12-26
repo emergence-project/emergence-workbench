@@ -46,8 +46,8 @@ async function caseOf(name, run) {
 }
 
 /** 노트 본문에서 글 한 도막을 끌어 고른다 */
-async function pickText(page) {
-  const para = page.locator('.note-ask p', { hasText: '바꾸기 코드는' }).filter({ visible: true }).first()
+async function pickText(page, text = '바꾸기 코드는') {
+  const para = page.locator('.note-ask p', { hasText: text }).filter({ visible: true }).first()
   await para.waitFor()
   await page.waitForTimeout(500) // 노트의 글꼴 · 수식이 자리를 잡은 뒤에 끈다
   const b = await para.boundingBox()
@@ -85,6 +85,24 @@ await caseOf('pick-attach', async (page) => {
   await area.fill('다른 말')
   await area.press('Meta+Enter')
   await page.waitForFunction(() => document.querySelectorAll('[data-ui="에이전트 패널"] .ac-tile.has-note').length === 2)
+})
+
+// 프로젝트에서 연 개념노트의 글은 옆에 있는 그 프로젝트의 대화에 붙고, 화면을 옮기지 않는다. 어느 저장소의 글인지 앞에 적는다
+await caseOf('pick-concept', async (page) => {
+  const at = `#/r/${rid}/c/planar-graph`
+  await page.goto(new URL(at, base).href)
+  const first = await page.locator('.note-ask p').filter({ visible: true }).first().innerText()
+  await pickText(page, first.slice(0, 8))
+  await page.locator('[data-ui="대화에 첨부"]').click()
+  await page.locator('[data-ui="고른 글 첨부 칸"] textarea').fill('이 정의를 쓰나?')
+  await page.locator('[data-ui="받을 대화"]').click()
+  await page.locator('.pick-chat-new').click()
+  await page.locator('[data-ui="첨부하기"]').click()
+  const tile = page.locator('[data-ui="에이전트 패널"] [data-ui="첨부 칩"].has-note')
+  await tile.waitFor()
+  assert.match(await tile.innerText(), /이 정의를 쓰나/)
+  assert.equal(new URL(page.url()).hash, at, 'Attaching moved away from the concept note')
+  await page.screenshot({ path: `${out}/pick-concept.png` })
 })
 
 await caseOf('pick-record', async (page, posted) => {

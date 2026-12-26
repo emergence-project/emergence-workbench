@@ -29,7 +29,7 @@ code:
 - 사용자가 글을 골라 여는 고른 글 메뉴는 노트, 편집기, PDF에서 같습니다.
   - 하이라이트 네 색은 고른 글을 칠합니다.
   - 「대화에 첨부」와 「기록」은 고른 글 아래에 같은 모양의 칸을 엽니다(12/26). 칸은 적는 만큼 커지고, 화면 높이의 절반을 넘으면 안에서 스크롤합니다.
-  - 「대화에 첨부」 칸에서 클립을 누르면 고른 글과 적은 말이 한 덩어리로 대화의 입력란에 붙습니다. 보내지는 않습니다. 받을 대화는 지금 열린 대화이고, 없으면 새 대화입니다. 칸 아래의 알약에서 이 프로젝트의 다른 대화로 바꿉니다.
+  - 「대화에 첨부」 칸에서 클립을 누르면 고른 글과 적은 말이 한 덩어리로 대화의 입력란에 붙습니다. 보내지는 않습니다. 받을 대화는 지금 열린 대화이고, 없으면 새 대화입니다. 칸 아래의 알약에서 이 프로젝트의 다른 대화로 바꿉니다. 프로젝트에서 연 개념노트의 글도 옆에 있는 그 프로젝트의 대화에 붙습니다.
   - 「기록」 칸에서는 할 일, 메모, 질문 가운데 하나로 남깁니다. `@codex`처럼 에이전트를 부르면 알약이 되고 종류가 질문이 됩니다. 남겨도 오른쪽에 열린 것은 바뀌지 않고, 「기록에 남김 · 보기」만 잠깐 보입니다.
 - 작업물의 글과 에이전트의 답을 고르면 같은 칸의 「대화에 첨부」가 뜹니다. 「기록」은 없습니다.
 - 사용자는 하이라이트의 색을 바꾸고, 코멘트를 달고, 지웁니다.
@@ -85,7 +85,7 @@ code:
 - The selection menu that opens when the user selects text is the same in notes, the editor and PDFs.
   - The four highlight colors color the selected text.
   - "Attach to chat" and "Record" open a box of the same shape below the selected text (12/26). The box grows with the text, and scrolls inside after half the height of the screen.
-  - In the "Attach to chat" box, the clip attaches the selected text and the user's words to the input of a conversation as one piece. Nothing is sent. The conversation is the one that is open, or a new one if none is open. The pill at the bottom of the box changes it to another conversation of this project.
+  - In the "Attach to chat" box, the clip attaches the selected text and the user's words to the input of a conversation as one piece. Nothing is sent. The conversation is the one that is open, or a new one if none is open. The pill at the bottom of the box changes it to another conversation of this project. Text from a concept note opened in a project also goes to that project's conversation beside it.
   - In the "Record" box, the user leaves a to-do, a memo or a question. Calling an agent, such as `@codex`, turns into a pill and makes the record a question. What is open on the right does not change, and only "Saved to records · View" shows for a moment.
 - Selecting text in an output or in an agent's answer offers "Attach to chat" with the same box. "Record" is not there.
 - The user can change the color of a highlight, add a comment to it, and delete it.
