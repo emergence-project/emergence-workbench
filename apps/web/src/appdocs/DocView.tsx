@@ -7,7 +7,7 @@ import { APP_RID, appDocsApi, type AppDocFile, type ChatRow, type SpecClaim } fr
 import { openChatInSidebar } from '../agentPanelOpen'
 import { CodeView } from '../CodeView'
 import { InfoFacts } from '../DocInfo'
-import { FileIcon } from '../fileIcons'
+import { fileChipClass, FileIcon, FileMark } from '../fileIcons'
 import { Icon } from '../icons'
 import { flash } from '../flash'
 import { EntrustButton } from './Entrust'
@@ -21,7 +21,7 @@ import { Tag } from '../parts/Tag'
 import { usePhone } from '../phoneLayout'
 import { qk } from '../queries'
 import { go, href } from '../router'
-import { AreaTags, ConditionBar, DocCrumb, Fold, LockMark, repoFor, Sec, sourceName, SourceLink, StateTags, StatusBand, UnreadBar, useChats } from './docParts'
+import { AreaTags, ConditionBar, DocCrumb, LockMark, repoFor, sourceName, SourceLink, StateTags, StatusBand, UnreadBar, useChats } from './docParts'
 import { AgentLine, AgentLines, claimsOn, DocTalkButton, freeUnits, TakeButton, useAppChats, useDocAgent, useSpecClaims } from './claims'
 import { CheckList, DoneCheck, evidenceLinks, Uncounted } from './CheckList'
 import { Course } from './Course'
@@ -33,8 +33,9 @@ import { DocWords } from './DocWords'
 import { doneAsking, editAsked, takeBack, useDrafts } from './drafts'
 import { FrontForm } from './FrontForm'
 import { OneFile } from './OneFile'
+import { SpecParts } from './SpecParts'
 import { GUIDES_TAB, type DocsModel, type SpecRow } from './model'
-import { charCount, cutQuotes, docText, linkedPath, splitOwn, withoutRepeats } from './text'
+import { cutQuotes, docText, linkedPath, specReport, withoutRepeats } from './text'
 import { ApproveButton, approvalFacts, Changes, ChangedBar, DraftBar, useSend, WordsBar, WriteBar, type Compare } from './write'
 import { checkOn, writeOn } from './writes'
 
@@ -98,7 +99,7 @@ export function DocView({ model, path, from, at, rightOpen, onSaved }: { model: 
           {talks && <span className="ad-acts" data-ui="글에 하는 일"><TakeButton row={row} claims={claims} units={freeUnits(row && model.course(row.path))} onTaken={onTaken} />{!phone && <EntrustButton model={model} row={row} />}{phone && <DocTalkButton doc={attached} claims={claims} chats={chats} />}</span>}
           {(approvable || (model.editable && (canEdit || (from && isDoc)))) && <span className={`ad-acts${talks ? ' is-next' : ''}`} data-ui="고치기와 승인">
             {approvable && <ApproveButton path={path} from={from} hash={hash} text={text0 ?? ''} onCompare={show} />}
-            {canEdit && row?.trusted !== false && <IconButton data-ui="고치기" data-tip={t('수정', 'Edit')} aria-label={t('수정', 'Edit')} disabled={text0 === null} onClick={edit}>{Icon.pencil}</IconButton>}</span>}
+            {canEdit && row?.trusted !== false && <IconButton data-ui="고치기" className="tip-wrap tip-end" data-tip={`${t('수정', 'Edit')} · ${from ? t('쓰고 있는 대화에서 말합니다', 'Say it in the conversation that writes it') : wayWords(way)}`} aria-label={t('수정', 'Edit')} disabled={text0 === null} onClick={edit}>{Icon.pencil}</IconButton>}</span>}
         </PaneHead>
         <StatusBand row={row} />
         {from && row && <div className="file-notice" data-ui="초안 알림"><span>{t('아직 합치지 않은 초안입니다', 'This is a draft that is not merged yet')}</span>{row.sources.map((s) => <SourceLink key={s.id} source={s} />)}{model.editable && row.state === '승인 기다림' && !approvable && <span>{t('승인은 그 에이전트에게 말합니다', 'Tell that agent that you approve')}</span>}</div>}
@@ -149,14 +150,15 @@ export function conditionItem(spec: SpecDoc | null | undefined): RenderOptions['
 function Body({ model, path, from, at, title, body, row, risk, held, chats, act, course }: { act: ReactNode; course: ReactNode; from: string | undefined; at: string | undefined; risk: string[]; held: SpecClaim[]; model: DocsModel; path: string; title: string; body: string; row: SpecRow | undefined; chats: ChatRow[] | undefined }) {
   const spec = row?.spec, opts = useMemo<RenderOptions>(() => ({ href: docLinks(model, path), image: () => undefined, item: conditionItem(spec) }), [model, path, spec])
   const repo = repoFor(model, held, chats)
-  const { own, rest } = useMemo(() => (spec ? splitOwn(withoutRepeats(body)) : { own: null, rest: body }), [spec, body])
-  const linked = useMemo(() => (spec ? evidenceLinks(rest, model, repo) : rest), [spec, rest, model, repo])
+  const linked = useMemo(() => (spec ? evidenceLinks(withoutRepeats(body), model, repo) : body), [spec, body, model, repo])
+  // 목표와 「설계 참고」는 명세의 칸으로 쓴 글이 아니다
+  const report = useMemo(() => (spec?.kind === 'spec' && !spec.design ? specReport(linked) : null), [spec, linked])
   const card = model.card(path), about = model.pairedAbout(path)
   // 비전의 글: 사용자의 말은 원문이라 길다. 접어 두고 누르면 보인다
   const plain = useMemo(() => cutQuotes(linked), [linked]), [quotes, setQuotes] = useState(false), folds = path === model.raw(model.placeOf(path)?.tab ?? '')?.head && plain !== linked
   return (
     <article className="page-body about ad-doc" data-ui="앱 문서 본문">
-      <header><h1 className="h-title">{title}{card?.untranslated && <> <Tag line dim>{t('번역 전', 'Not translated')}</Tag></>}</h1></header>
+      <header><h1 className="h-title">{title}{card?.untranslated && <> <Tag line dim>{t('번역 전', 'Not translated')}</Tag></>}</h1>{report && spec?.summary && <p className="h-sub" data-ui="한 줄 설명">{spec.summary}</p>}</header>
       {/* 상태와 완료 조건은 머리줄 아래 띠(StatusBand)에 있다 */ row && <div className="ad-prop" data-ui="속성 줄"><AreaTags model={model} area={row.area} tab={row.spec?.kind === 'goal' ? 'goals' : 'specs'} /><GoalLink model={model} row={row} />
         {spec && <AgentLine claims={held} chats={chats} />}{act}</div>}
       {spec && <CheckList model={model} path={path} spec={spec} from={from} at={at} />}
@@ -164,7 +166,7 @@ function Body({ model, path, from, at, title, body, row, risk, held, chats, act,
       {spec && !from && <Uncounted model={model} path={path} spec={spec} />}
       {row && canReopen(model, row, from) && <Reopen path={path} row={row} />}
       {course}
-      {own !== null && spec ? <OwnFirst key={path} own={own} rest={linked} chars={rest.length} spec={spec} risk={risk} opts={opts} recheck={<Recheck model={model} path={path} from={from} row={row} />} /> : <>{folds && <p><QuoteFold on={quotes} set={setQuotes} /></p>}<ObsidianMarkdown text={folds && !quotes ? plain : linked} options={opts} /></>}
+      {report && spec ? <SpecParts key={path} report={report} spec={spec} risk={risk} opts={opts} facts={!spec.archived && <OwnFacts spec={spec} risk={risk} recheck={<Recheck model={model} path={path} from={from} row={row} />} />} /> : <>{folds && <p><QuoteFold on={quotes} set={setQuotes} /></p>}<ObsidianMarkdown text={folds && !quotes ? plain : linked} options={opts} /></>}
       {about && <GuideDecisions about={about} />}
     </article>
   )
@@ -172,16 +174,6 @@ function Body({ model, path, from, at, title, body, row, risk, held, chats, act,
 
 /** 접어 둔 사용자의 말 (비전 글과 목표 탭의 맨 위) */
 export const QuoteFold = ({ on, set }: { on: boolean; set(v: boolean): void }) => <TextButton sm className="muted" aria-expanded={on} data-ui="내 말 원문" onClick={() => set(!on)}>{on ? t('내 말 원문 접기 ▴', 'Hide my words ▴') : t('내 말 원문 보기 ▾', 'Show my words ▾')}</TextButton>
-
-/** 「내가 읽을 것」이 먼저고 「에이전트가 읽을 것」은 접는다. 승인한 뒤에는 「내가 읽을 것」을 접고 나머지를 편다 */
-function OwnFirst({ own, rest, chars, spec, risk, opts, recheck }: { recheck: ReactNode; own: string; rest: string; /** 링크를 더하기 전의 글자 수 */ chars: number; spec: SpecDoc; risk: string[]; opts: RenderOptions }) {
-  const approved = spec.approved
-  const [mine, setMine] = useState(!approved), [agents, setAgents] = useState(approved)
-  return <>
-    <Sec ui="내가 읽을 것" name={t('내가 읽을 것', 'For me to read')} act={approved && <><span className="muted" data-ui="내가 읽을 것의 승인">{t('승인함', 'Approved')}</span><Fold on={mine} set={setMine} /></>}>{mine && <><ObsidianMarkdown text={own} options={opts} />{spec.kind === 'spec' && !spec.archived && <OwnFacts spec={spec} risk={risk} recheck={recheck} />}</>}</Sec>
-    <Sec ui="에이전트가 읽을 것" name={<>{t('에이전트가 읽을 것', 'For agents to read')} <span className="muted">{charCount(chars, lang)}</span></>} act={<Fold on={agents} set={setAgents} />}>{agents && <ObsidianMarkdown text={rest} options={opts} />}</Sec>
-  </>
-}
 
 /** 앱이 적는 것: 건드리는 고위험 · 잠긴 파일과, 쓰지 않은 에이전트가 자세한 글과 견준 결과 */
 /** 견줌이 끝나지 못했거나 「누락 있음」이면 사용자가 다시 시킨다. 처음의 견줌은 앱이 스스로 연다 */
@@ -225,12 +217,12 @@ function DocFacts({ model, path, from, file, row, held, chats, kind, locked, way
     if (r && r.changed) onCompare({ from: file.text ?? '', to: r.changed.text, note: t('화면을 연 뒤 글이 바뀌어 취소하지 않았습니다. 변경사항을 읽고 다시 누릅니다.', 'The doc changed after you opened it, so the approval was not withdrawn. Read the changes and press again.') })
     else if (r) flash(t('승인을 취소했습니다', 'Approval withdrawn'))
   }
-  return <div className="note-info about-info" data-ui="앱 문서 정보">
+  return <div className="note-info about-info ad-info" data-ui="앱 문서 정보">
     {row && s && fields && mayEdit ? <FrontForm key={file.hash} model={model} path={path} file={file} spec={s} onClose={() => setFields(false)} /> : row && s && <InfoFacts label={t('속성', 'Properties')} ui="속성"
       act={mayEdit && <IconButton sm data-ui="속성 고치기" className="tip-end" data-tip={t('속성 수정', 'Edit properties')} aria-label={t('속성 수정', 'Edit properties')} onClick={() => setFields(true)}>{Icon.pencil}</IconButton>} rows={[
       ['상태', t('상태', 'Status'), (row.state || s.end) && <StateTags row={row} />],
       ['영역', t('영역', 'Areas'), row.area.length > 0 ? <AreaTags model={model} area={row.area} tab={s.kind === 'goal' ? 'goals' : 'specs'} /> : none],
-      ['상위 목표', t('상위 목표', 'Goal'), s.kind === 'spec' && (goal ? <TextButton href={href(goal.to)} title={goal.title}>{goal.short} ›</TextButton> : none)],
+      ['상위 목표', t('상위 목표', 'Goal'), s.kind === 'spec' && (goal ? <TextButton className={`app-link ${fileChipClass(goal.path)}`} href={href(goal.to)} title={goal.title}><FileMark path={goal.path} />{goal.short}</TextButton> : none)],
       ['맡은 에이전트', t('맡은 에이전트', 'Agent'), held.length ? <AgentLines claims={held} chats={chats} /> : none],
       ['완료 조건', t('완료 조건', 'Conditions'), s.kind === 'spec' && c && (c.countable ? `${c.done}/${c.total}` : c.unnumbered ? <ConditionBar spec={s} /> : none)],
       ['승인', t('승인', 'Approval'), s.approved && <span>{approvalFacts(file?.text ?? '', s.approvedOn)}{model.editable && !from && !s.archived && s.state !== '완료' && <><br /><TextButton sm className="muted" data-ui="승인 취소" disabled={busy || !file?.hash} onClick={() => void cancel()}>{t('승인 취소', 'Withdraw approval')}</TextButton></>}</span>],
@@ -241,13 +233,7 @@ function DocFacts({ model, path, from, file, row, held, chats, kind, locked, way
       ['출처', t('출처', 'Source'), row?.sources.length ? row.sources.map((x) => <SourceLink key={x.id} source={x} />) : model.admin ? 'main' : t('앱에 든 글', 'Bundled with the app')],
       ['파일', t('파일', 'File'), <PathValue key="path" path={path} from={from} />],
       ['고친 때', t('고친 때', 'Last changed'), updated && <span title={updated}>{monthDay(updated)}</span>],
-      ['읽기', t('읽기', 'Read by'), model.admin && t('사용자 · 앱 수정 대화 · 앱 밖 에이전트', 'You, app repair chats, and agents outside the app')],
-      ['잠금', t('잠금', 'Lock'), lock && <LockSwitch path={path} lock={lock} />],
-      ['에이전트가 고칠 때', t('에이전트가 고칠 때', 'When an agent edits'), model.admin && (locked
-        ? <span>{t('승인을 받고 고칩니다', 'Needs your approval')} · <TextButton href={href({ page: 'docs', view: GUIDES_TAB, id: 'locks' })}>{t('잠긴 글 목록에 있음 ›', 'On the locked list ›')}</TextButton></span>
-        : s?.approved && s.kind === 'spec' ? t('방법과 차례는 바로 고칩니다. 내가 읽을 것 · 목표 · 완료 조건 · 하지 않을 것 · 건드릴 영역을 바꾸면 다시 승인받습니다', 'May change the method and order. Changing "For me to read", the goal, conditions, exclusions or areas needs approval again')
-        : t('묻지 않고 고칩니다', 'Edits without asking'))],
-      ['내가 고칠 때', t('내가 고칠 때', 'When I edit'), way && (from ? t('쓰고 있는 대화에서 말합니다', 'Say it in the conversation that writes it') : wayWords(way))],
+      ['잠금', t('잠금', 'Lock'), lock && <LockSwitch path={path} lock={lock} tip={editWords(locked, s ?? undefined, way)} />],
     ]} />
   </div>
 }
@@ -256,10 +242,17 @@ const WHY: Record<DocWayWhy, string> = {
   about: t('앱이 하는 일을 적은 글이라 직접 고치면 사실과 어긋나기 쉽습니다', 'It describes what the app does, so a direct edit can make it wrong'), note: t('지난 일을 적은 기록입니다', 'It is a record of past work'), done: t('완료한 명세입니다', 'The spec is done'),
   gathered: t('앱이 모으거나 다른 화면에서 고치는 글입니다', 'The app gathers it, or you change it on another screen'), long: t('만 자가 넘는 글입니다', 'It is longer than 10,000 characters'), file: t('글이 아닌 파일입니다', 'It is not a document'),
 }
-/** 「내가 고칠 때」 한 줄: 방식과 까닭 */
+/** 잠금 스위치의 툴팁: 에이전트가 고칠 때와, 연필이 없는 글이면 내가 고칠 수 없는 까닭 (12/26 사용자 결정: 「정보」에는 「잠금」만 두고 설명은 툴팁으로) */
+export const editWords = (locked: boolean, spec: SpecDoc | undefined, way: ReturnType<DocsModel['way']>): string => {
+  const agent = locked ? t('에이전트는 승인을 받고 고칩니다', 'Agents need your approval to edit')
+    : spec?.approved && spec.kind === 'spec' ? t('에이전트는 방법과 차례를 바로 고칩니다. 승인할 내용 · 목표 · 완료 조건 · 하지 않을 것 · 건드릴 영역을 바꾸면 다시 승인받습니다', 'Agents may change the method and order. Changing "What you approve", the goal, conditions, exclusions or areas needs approval again')
+    : t('에이전트는 묻지 않고 고칩니다', 'Agents edit without asking')
+  return way?.way === 'read' ? `${agent}. ${t('나는', 'For you:')} ${wayWords(way)}` : agent
+}
+/** 내가 고치는 방식과 까닭: 연필의 툴팁, 읽기만인 글은 잠금 스위치의 툴팁 */
 export const wayWords = (w: NonNullable<ReturnType<DocsModel['way']>>): string => {
   const why = w.why && WHY[w.why]
-  return w.way === 'direct' ? t('연필을 누르면 바로 고칩니다', 'The pencil opens the editor') : w.way === 'words' ? `${t('바꿀 것을 말로 적어 맡깁니다', 'Say what to change and an agent drafts it')}${why ? `. ${why}` : ''}` : `${t('읽기만 합니다', 'Read only')}. ${why ?? ''}. ${t('틀린 곳은 「에이전트 대화」에서 말합니다', 'Report mistakes in the agent conversation')}`
+  return w.way === 'direct' ? t('바로 고칩니다', 'opens the editor') : w.way === 'words' ? `${t('바꿀 것을 말로 적어 맡깁니다', 'Say what to change and an agent drafts it')}${why ? `. ${why}` : ''}` : `${t('읽기만 합니다', 'Read only')}. ${why ?? ''}. ${t('틀린 곳은 「에이전트 대화」에서 말합니다', 'Report mistakes in the agent conversation')}`
 }
 
 function PathValue({ path, from }: { path: string; from?: string }) {

@@ -9,6 +9,17 @@ describe('네트워킹의 사람', () => {
     expect(personId('Ada E. Example')).toBe('ada-e-example')
   })
 
+  it('한글 · 한자 · 가나 · 키릴 이름도 저마다 다른 id를 받아, 둘째 사람이 목록에서 빠지지 않는다', () => {
+    expect(personId('홍길동')).toBe('홍길동')
+    expect(personId('홍길동'.normalize('NFD'))).toBe('홍길동')
+    expect(personId('Bjørn Example')).toBe('bj-rn-example')
+    const names = ['홍길동', '성춘향', '李雷', '韩梅梅', 'さくら', 'ざくろ', 'Иван Пример', 'Анна Пример', '李 A', '王 A']
+    expect(new Set(names.map(personId)).size).toBe(names.length)
+    // 사진 파일 이름(peoplePapers.ts photoFile)이 받는 글자만 쓴다
+    for (const n of names) expect(personId(n)).toMatch(/^[a-z0-9가-힣-]+$/)
+    expect(normalizePeople(names.map((name) => ({ name })))).toHaveLength(names.length)
+  })
+
   it('bib author 줄에서 저자를 찾는다 (성이 같고 첫 글자가 같을 때만)', () => {
     const ada = { name: 'Ada E. Example' }
     expect(isAuthorOf(ada, 'Sample, Bea and Example, Ada E.')).toBe(true)

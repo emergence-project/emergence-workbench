@@ -5,6 +5,7 @@ import {
 } from '@rw/core'
 import { Icon } from '../icons'
 import { t } from '../i18n'
+import { useLayoutEditor } from '../layoutEdit'
 import { useDismiss } from '../useDismiss'
 import { Button, IconButton, TextButton } from './Button'
 import { MoreMenu, type MoreItem } from './MoreMenu'
@@ -265,25 +266,20 @@ export function WidgetGrid({ defs, layout: layout4, known: known4, onLayout: onL
     if (!v) { v = { id, set: grow }; growKeys.current.set(id, v) }
     return v
   }
-  const canEdit = cols !== 1
+  const toggleEditing = () => { flush(); setEditing((v) => !v) }
+  useLayoutEditor(cols !== 1, editing, toggleEditing)
   return (
     <div className={`wg${editing ? ' is-editing' : ''}${drag ? ' is-dragging' : ''}${className ? ` ${className}` : ''}`} data-ui={ui}>
-      <div className="wg-bar" data-ui="배치 머리">
-        {editing ? <>
-          <span className="wg-state">{t('배치 고치는 중', 'Editing layout')}</span>
-          {wide && <span className="wg-state">{full === GRID_WIDE_COLS ? t('· 넓은 화면 5칸', '· wide, 5 columns') : t('· 4칸', '· 4 columns')}</span>}
-          <TextButton sm data-ui="배치 기본으로" disabled={!layout} title={wide ? t('지금 보이는 배치(4칸 또는 넓은 화면 5칸)를 처음 모습으로', 'Back to the default for the layout on screen (4 columns or wide 5 columns)') : t('이 화면 종류의 배치를 처음 모습으로', 'Back to the default layout for this kind of screen')}
-            onClick={() => { pending.current = null; if (save.current) clearTimeout(save.current); setDraft(null); onLayout(undefined) }}>{t('기본으로', 'Default')}</TextButton>
+      {/* 고치는 동안만 보이는 띠 (12/26 사용자 승인 시안): 위젯 위 제 줄에 두고, 내려도 위에 남는다. 켜는 단추는 오른쪽 레일 맨 아래 (RightRail.tsx) */}
+      {editing && <div className="wg-bar" data-ui="배치 머리">
+          <b className="wg-state">{full === GRID_WIDE_COLS ? t('배치 고치는 중 · 넓은 화면 5칸', 'Editing layout · wide, 5 columns') : t('배치 고치는 중', 'Editing layout')}</b>
+          <span className="wg-hint">{t('위젯을 끌어 옮기고, 모서리로 크기를 바꿉니다. 바꾸면 바로 저장됩니다.', 'Drag a widget to move it and its corner to resize it. Changes are saved right away.')}</span>
+          <Button data-ui="배치 기본으로" disabled={!layout} title={wide ? t('지금 보이는 배치(4칸 또는 넓은 화면 5칸)를 처음 모습으로', 'Back to the default for the layout on screen (4 columns or wide 5 columns)') : t('이 화면 종류의 배치를 처음 모습으로', 'Back to the default layout for this kind of screen')}
+            onClick={() => { pending.current = null; if (save.current) clearTimeout(save.current); setDraft(null); onLayout(undefined) }}>{t('기본 배치로', 'Default layout')}</Button>
           <AddWidget hidden={hidden} cols={full} onAdd={(d) => { const { size, at } = shapeFor(d, full); commit(addWidget(list, { id: d.id, x: at?.x ?? 0, y: 0, w: size.w, h: size.h })) }} />
           {/* 「완료」 (12/13 피드백): 배치는 바꿀 때마다 저장되므로 「저장」이 아니고, 고치기만 마친다 */}
-          <Button sm primary data-ui="배치 끝내기" onClick={() => { flush(); setEditing(false) }}>{t('완료', 'Done')}</Button>
-        </> : canEdit && (
-          <TextButton sm muted data-ui="배치 고치기" title={wide
-            ? t('위젯을 옮기고 크기를 바꾸고 빼거나 더합니다. 같은 종류의 모든 화면에 함께 쓰이고, 4칸과 넓은 화면 5칸의 배치는 따로 남습니다', 'Move, resize, remove or add widgets. Applies to every screen of this kind; the 4-column and wide 5-column layouts are kept apart')
-            : t('위젯을 옮기고 크기를 바꾸고 빼거나 더합니다. 같은 종류의 모든 화면에 함께 쓰입니다', 'Move, resize, remove or add widgets. Applies to every screen of this kind')}
-            onClick={() => setEditing(true)}>{t('배치 고치기', 'Edit layout')}</TextButton>
-        )}
-      </div>
+          <Button primary data-ui="배치 끝내기" onClick={toggleEditing}>{t('완료', 'Done')}</Button>
+      </div>}
       <div ref={box} className="wg-grid" data-cols={view} style={view >= GRID_COLS ? { gridTemplateRows: rowTracks(shown, rows, (id) => !!defOf(id).fit, editing, grown) } : undefined}
         onPointerMove={dragTo} onPointerUp={endDrag} onPointerCancel={cancelDrag}>
         {drag && <div className="wg-guides" aria-hidden style={{ gridRow: `1 / span ${rows + 1}` }}>{Array.from({ length: (rows + 1) * full }, (_, i) => <span key={i} />)}</div>}
@@ -314,7 +310,7 @@ export function WidgetGrid({ defs, layout: layout4, known: known4, onLayout: onL
             </section>
           )
         })}
-        {shown.length === 0 && <Empty className="wg-none">{t('위젯이 없습니다. 「배치 고치기」 › 「+ 위젯」으로 더합니다.', 'No widgets. Add one with Edit layout › + Widget.')}</Empty>}
+        {shown.length === 0 && <Empty className="wg-none">{t('위젯이 없습니다. 「배치 고치기」 › 「+ 위젯 추가」로 더합니다.', 'No widgets. Add one with Edit layout › + Add widget.')}</Empty>}
       </div>
     </div>
   )
@@ -327,7 +323,7 @@ function AddWidget({ hidden, cols, onAdd }: { hidden: readonly WidgetDef[]; cols
   useDismiss(open, ref, () => setOpen(false))
   return (
     <span className="wg-add" ref={ref}>
-      <Button sm on={open} data-ui="위젯 더하기" aria-expanded={open} onClick={() => setOpen(!open)}>{t('+ 위젯', '+ Widget')}</Button>
+      <Button on={open} data-ui="위젯 더하기" aria-expanded={open} onClick={() => setOpen(!open)}>{t('+ 위젯 추가', '+ Add widget')}</Button>
       {open && <div className="wg-add-panel" data-ui="위젯 더하기 목록">
         <p className="wg-add-head">{t('이 화면에서 뺀 위젯과 아직 두지 않은 위젯', 'Widgets removed from or not yet on this screen')}</p>
         {hidden.length === 0 ? <Empty>{t('더할 위젯이 없습니다.', 'Nothing to add.')}</Empty> : hidden.map((d) => (
@@ -388,13 +384,10 @@ export function useClip(items: string, extra?: string, reset?: string): Clip {
       // 펼쳤을 때는 숨기지 않고 넘는 수만 센다 (펼친 상자는 내려 있을 수 있어 내린 만큼 더해 잰다)
       const lift = open ? el.scrollTop : 0
       const mark = (sel: string) => {
-        let n = 0
-        for (const k of el.querySelectorAll<HTMLElement>(sel)) {
-          const over = k.getClientRects().length > 0 && k.getBoundingClientRect().bottom + lift > bottom
-          k.toggleAttribute('data-cut', !open && over)
-          if (over) n++
-        }
-        return n
+        // 모두 잰 뒤에 표시한다: 하나 재고 하나 바꾸면 항목마다 화면 배치를 다시 셈한다 (12/26)
+        const all = [...el.querySelectorAll<HTMLElement>(sel)].map((k) => ({ k, over: k.getClientRects().length > 0 && k.getBoundingClientRect().bottom + lift > bottom }))
+        for (const { k, over } of all) k.toggleAttribute('data-cut', !open && over)
+        return all.filter((x) => x.over).length
       }
       const more = mark(items)
       if (extra) mark(extra)

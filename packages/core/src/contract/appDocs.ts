@@ -140,6 +140,10 @@ export const REACH_NAMES = 30
 /** 그 글을 받는 에이전트(없으면 빈 목록)와 그 글을 가리키는 파일의 수, 그 가운데 앞의 것들의 경로 */
 export const AppDocReach = z.object({ agents: z.number().int(), files: z.number().int(), names: z.array(z.string()).max(REACH_NAMES) }).strict()
 export type AppDocReach = z.infer<typeof AppDocReach>
+/** 합친 PR 하나의 한 일: 커밋에 남지 않은 설명을 GitHub에서 읽은 것 (prDid) */
+export const AppDocPrQuery = z.object({ number: z.coerce.number().int().positive() }).strict()
+export const AppDocPrDid = z.object({ did: z.array(z.string()) }).strict()
+export type AppDocPrDid = z.infer<typeof AppDocPrDid>
 /** 할 일을 맡은 대화 */
 export const AppDocTodoTake = z.object({ todo: z.string().min(1).max(500) }).strict()
 export const AppDocChat = z.object({ chat: z.string() }).strict()
@@ -160,7 +164,7 @@ export type AppDocSource = z.infer<typeof AppDocSource>
 /** 승인한 명세가 구현까지 가는 동안의 것 (명세 133 PR 7, core spec-progress.mjs) */
 export const AppDocCourse = z.object({
   /** 「진행」의 줄: PR마다 하나, 아직 PR이 없는 단위마다 하나 */
-  units: z.array(z.object({ units: z.array(z.string()), name: nullable, title: nullable, pr: z.number().int().nullable(), state: z.enum(['wait', 'open', 'merged']) }).strict()),
+  units: z.array(z.object({ units: z.array(z.string()), name: nullable, title: nullable, pr: z.number().int().nullable(), did: z.array(z.string()), state: z.enum(['wait', 'open', 'merged']) }).strict()),
   judgments: z.array(Judgment),
   /** 사용자가 앱에서 정한 말이 글에서 빠진 판단의 번호 */
   lost: z.array(z.string()),

@@ -1,6 +1,6 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import type { AppStatus } from './api'
-import { holdsNewTurns, pendingRestart, pendingText, waitingLine } from './AppUpdate'
+import { canUpdate, checkAppUpdate, finishedSince, holdsNewTurns, pendingRestart, pendingText, waitingLine } from './AppUpdate'
 
 test('the waiting line says how many conversations and by when at the latest', () => {
   const until = new Date(2026, 10, 29, 9, 5).toISOString()
@@ -37,6 +37,18 @@ test('a pulled and built version waiting to restart is pending; screen-only swap
   expect(pendingRestart(status(), 'restarting')?.busy).toBe(true)
 })
 
+test('an update whose install or build did not finish can be pressed again after a restart, and its end on the same commit is noticed', () => {
+  const left = status({ running: 'bbb', prepared: false, unfinished: true })
+  expect(canUpdate(left)).toBe(true)
+  expect(canUpdate(status({ running: 'bbb', prepared: false }))).toBe(false)
+  // built again and waiting for the restart: the bell shows it as well
+  expect(pendingRestart({ ...left, prepared: true })).not.toBeNull()
+  expect(finishedSince(left, status({ running: 'bbb', prepared: false }))).toBe(true)
+  // a newer commit was pulled meanwhile: not finished, only replaced
+  expect(finishedSince(left, status({ running: 'bbb', head: 'ccc', prepared: false }))).toBe(false)
+  expect(finishedSince(left, left)).toBe(false)
+})
+
 test('the pending line says which PRs and, while waiting, why and by when', () => {
   expect(pendingText([821, 815])).toBe('새 버전이 준비됐습니다 · #821 외 1개')
   expect(pendingText([821])).toBe('새 버전이 준비됐습니다 · #821')
@@ -48,4 +60,15 @@ test('the pending line says which PRs and, while waiting, why and by when', () =
   expect(pendingRestart(status({ waitingAgents: 0 }), 'idle', before)?.waiting).toBe('곧 다시 켭니다')
   // 기다리지 않을 때(쉬는 동안 저절로 다시 켬)는 아랫줄이 없다
   expect(pendingRestart(status(), 'idle', before)?.waiting).toBeUndefined()
+})
+
+test('an error answer does not turn update checks off: the next check asks again (stability review #25)', async () => {
+  const answers = [new Response(JSON.stringify({ error: 'busy' }), { status: 500 }), new Response(JSON.stringify({ enabled: true, status: status() }), { status: 200 })]
+  const asked = vi.fn(async () => answers.shift()!)
+  vi.stubGlobal('fetch', asked)
+  try {
+    await checkAppUpdate()
+    await checkAppUpdate()
+    expect(asked).toHaveBeenCalledTimes(2)
+  } finally { vi.unstubAllGlobals() }
 })

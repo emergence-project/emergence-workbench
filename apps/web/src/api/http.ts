@@ -1,3 +1,4 @@
+import type { ErrorReply } from '@rw/core/contract/error'
 import { UNLINKED_HEADER } from '@rw/core/contract/phone'
 import { lang, onWindows, t } from '../i18n'
 import { store } from '../store'
@@ -5,6 +6,11 @@ import { store } from '../store'
 
 export class ConflictError extends Error {
   constructor(readonly currentHash: string) { super(t('다른 곳에서 파일이 바뀌었음', 'The file was changed elsewhere')) }
+}
+
+/** 앱 비밀번호가 없거나 틀려 서버가 하지 않은 것 (명세 140, 서버 appPassword.ts). 화면이 까닭으로 창을 고른다 */
+export class PasswordError extends Error {
+  constructor(readonly why: NonNullable<ErrorReply['password']>['why'], readonly until: string | undefined, message: string) { super(message) }
 }
 
 declare global {
@@ -122,8 +128,9 @@ export async function req(input: string, init?: RequestInit): Promise<Response> 
  */
 export async function json<T>(res: Response): Promise<T> {
   const body: unknown = await res.json().catch(() => undefined)
-  const got = typeof body === 'object' && body !== null ? body as { currentHash?: string; error?: string } : {}
+  const got = typeof body === 'object' && body !== null ? body as Partial<ErrorReply> : {}
   if (res.status === 409 && got.currentHash !== undefined) throw new ConflictError(got.currentHash)
+  if (!res.ok && got.password) throw new PasswordError(got.password.why, got.password.until, got.error ?? '')
   if (!res.ok) throw new Error(got.error ?? t(`요청 실패 (${res.status})`, `Request failed (${res.status})`))
   if (body === undefined) throw new Error(t('서버의 답을 끝까지 받지 못했습니다. 다시 해 보세요.', 'The server\'s answer did not arrive in full. Try again.'))
   return body as T

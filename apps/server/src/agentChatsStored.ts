@@ -15,7 +15,8 @@ import type { Wake } from './agentCentralWake.js'
 import type { ChatFolders, Wall } from './envFolders.js'
 import type { AddedFolder } from './envFolderParts.js'
 
-export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs' | 'asked' | 'handedTo'> & import('./agentHandOver.js').HandFields & import('./highRisk.js').RiskMarks & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
+export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs' | 'asked' | 'handedTo'> & import('./agentHandOver.js').HandFields & import('./highRisk.js').RiskMarks & import('./reviewerModel.js').MadeBy & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
+  /** 잘린 앞줄을 저장하기 시작했을 때의 trimmed (agentChatOlder.ts): 그 앞의 줄은 저장하지 않아 되살리지 못한다 */ olderFrom?: number
   /** 백그라운드 일 (하위 에이전트 · 뒤에서 도는 명령, agentJobs.ts). 화면에는 jobsWire로 */
   jobs?: StoredJob[]
   /** 작업 설명 (명세 127 PR 2, contract/agentWork.ts WorkNote · agentWork.ts): 대화 글 목록 밖이라 글이 잘려도 남는다. 읽을 때 모양을 확인한다 (noteOf) */ work?: unknown
@@ -41,6 +42,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 격리된 Codex 대화에 마지막으로 준 격리 안내 (codexBox.ts). 다시 이을 때 달라졌으면 알린다. 격리 없이 열면 지운다 */
   box?: string
   archived?: boolean
+  /** 일이 끝나면 보관 (agentArchiveLater.ts) */ archiveLater?: boolean
   /** 보관하며 압축해 둔 원문 줄 수 (agentTidy.ts): 열면 다시 푼다 */ packed?: number
   /** 압축해 둔 원문에 도는 확정 카드가 있는가 (packed일 때만 뜻이 있다, 명세 131). 칸이 없으면 모르는 옛 줄: 켤 때 압축 파일을 한 번 읽어 적는다 (agentConfirmCard.ts) */ packedConfirm?: boolean
   /** 마지막으로 지시에 붙인 사용자 화면 한 줄 (promptFor: 바뀔 때만 다시 붙인다) */ view?: string
@@ -55,6 +57,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   ciSeen?: string
   /** 앱 고치기 대화: 마지막으로 본 작업 폴더의 바뀐 줄 수 (파일 → "더한/뺀"). 명령으로 고친 파일을 찾으려고 */
   diffSeen?: Record<string, string>
+  /** 디스크에 쓰지 못했다 (처음 실패한 때와 까닭, agentChatsBase.ts write). 메모리에만 두고 파일에는 적지 않는다 */ unsaved?: { at: string; why: string }
   /** 되돌릴 자리: 차례를 시작한 내 지시(point)마다 그 앞 대화의 끝과 작업 폴더 */
   points?: Record<string, Point>
   /** 주 에이전트의 마지막 메시지 (다음 지시의 되돌릴 자리) */
@@ -68,7 +71,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 다시 켠 뒤 남은 카드에 허락한 호출: 글자까지 같은 호출 하나만 묻지 않고 통과한다 (차례가 끝나면 지움) */
   preAllowed?: { match: string; key?: string; typed?: true }
   /** 앱이 다시 켜져 저절로 이어 간 횟수 (차례가 잘 끝나면 지운다. 같은 대화가 재시작마다 되풀이되지 않게) */
-  restarts?: number; /** 마지막 차례를 사용자가 멈춤 (agentChatsRun.ts stoppedByUser) */ stoppedBy?: 'user' | undefined
+  restarts?: number; /** 마지막 차례를 사용자가 멈춤 (agentChatsRun.ts stoppedByUser) */ stoppedBy?: 'user' | undefined; /** 앱이 닫히며 끊긴 차례의 상태: 다시 켜지면 돌던 대화로 보고 이어 간다 (agentChatsBase.ts end) */ atClose?: 'running' | 'waiting'
   /** 줄 서서 기다리는 차례 (앱이 다시 켜져도 사용자의 지시가 사라지지 않게 파일에 둔다, 11/19) · 중앙이 급히 연 앱 고치기 (줄 · 메모리와 상관없이 연다) */
   turn?: { prompt: string; images?: ImageIn[] }; urgent?: boolean
   /** 기록 대화: 마지막으로 넘긴 기록 글의 수 (같은 글을 두 번 넘기지 않게), 지금 차례가 기록에서 왔는지 (끝나면 답을 기록에 적는다) */
@@ -80,6 +83,8 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   retired?: string
   /** 중앙 대화: 아직 보내지 않은 깨우기 (하위 대화 id → 까닭들, agentCentral.ts). 앱이 다시 켜져도 중재 요청 · 차례 끝 알림이 사라지지 않게 파일에 둔다 (12/5) */
   wakes?: Record<string, Wake[]>
+  /** 중앙의 하위 대화: 하위 에이전트가 도는 채 보고 없이 차례가 끝나, 보고 부탁과 중앙 깨우기를 미뤄 둠 (agentKidReport.ts ReportLater) */
+  reportLater?: true
   ci?: ChatChecks['state'] // PR 검사 (올리면 pending. 중앙의 하위 대화는 tickCentral, 그 밖은 tickCi가 1분마다 고친다. agentCi.ts)
   /** 마지막으로 올린 시각 · 떨어진 검사 (화면에는 checksOf로) */
   ciSince?: string; ciFailed?: ChatChecks['failed']
@@ -109,6 +114,8 @@ export interface Session {
   stopTask?: (id: string) => Promise<void>
   /** 환경의 벽(명세 138)을 세운 대화가 연 때의 폴더. 바뀌면 다음 지시 전에 닫고 다시 열고, 폴더를 뺐으면(stale) 하던 차례와 뒤에서 도는 명령이 끝난 뒤 닫는다 */
   folders?: ChatFolders & { lent: boolean }; stale?: true
+  /** 열 때 잠겨 있던 지침 (agentChatsFolders.ts locksOf). 격리는 열 때의 목록으로 막으니, 바뀌면 다음 지시 전에 닫고 다시 연다 */
+  locked?: string
   /** 격리된 Codex 대화를 열 때의 네트워크 (envNet.ts openNet의 글). 바뀌면 다음 지시 전에 닫고 다시 연다 */
   codexNet?: string
   /** 그 대화의 벽: 앱이 대신 커밋하는 git도 이만큼만 읽는다 (codexCommit.ts) */
@@ -126,6 +133,8 @@ export const INTERRUPT_MS = 15_000
 export const IDLE_MS = 10 * 60_000
 /** 쓰는 중인 글을 화면에 보내는 간격 */
 export const DRAFT_MS = 300
+/** 저장하지 못한 대화를 다시 쓰는 간격 */
+export const SAVE_RETRY_MS = 5_000
 /** app_checks가 기다리는 동안 CI를 다시 보는 간격 */
 export const CHECK_EVERY_MS = 20_000
 export const TASKS_MS = 60 * 60_000
@@ -181,6 +190,8 @@ export interface AgentChatsDeps extends OtherRunners {
   notify: (chat: ChatRow) => void
   /** 쓰는 중인 글을 화면에 (대화 파일은 쓰지 않는다) */
   draft?: (chat: Pick<ChatRow, 'id' | 'rid'>, text: string) => void
+  /** 고위험 PR을 카드 없이 합쳐도 되는지 앱이 스스로 읽는 것 (specMerge.ts). 없으면 늘 묻는다 */
+  mergeFacts?: import('./specMerge.js').MergeFacts
   /** 앱 고치기 대화의 작업 폴더와 PR (앱 저장소가 있는 맥에서만) */
   app?: AppWork
   /** 앱 고치기 대화가 고칠 수 있는 다른 앱 (id → 작업 폴더와 PR, 11/20. 12/8부터 설정 파일 other-apps.yaml에 적은 것, appWorktree.ts otherApps) */

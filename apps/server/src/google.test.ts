@@ -1,11 +1,12 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
 import { Google, GOOGLE_SCOPES, mockGoogleFetch, publicGoogleClient, PUBLIC_CLIENT_FILE } from './google.js'
 import { publicRemote } from './routes/google.js'
 import { mergeGoogleAuthor } from './googleProfile.js'
+import { SCREEN, passedPassword } from './testPassword.js'
 
 // 진짜 구글 코드 경로(로그인 주소, 토큰 교환, 드라이브)를 가짜 fetch로 돈다. 달력 주소는 calendarFeeds.test.ts
 let tmp: string
@@ -17,12 +18,12 @@ beforeAll(() => {
   tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-google-'))
   fake = mockGoogleFetch()
   const configDir = path.join(tmp, 'config')
-  app = buildApp({ configDir, google: new Google(configDir, fake) })
+  app = buildApp({ configDir, appPassword: passedPassword(configDir), google: new Google(configDir, fake) })
 })
 afterAll(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }) })
 
 async function connect() {
-  const go = await app.inject({ method: 'POST', url: '/api/google/connect', headers: host, payload: { return: '/#/' } })
+  const go = await app.inject({ method: 'POST', url: '/api/google/connect', headers: { ...SCREEN, ...host }, payload: { return: '/#/' } })
   expect(go.statusCode).toBe(200)
   const url = new URL(go.json<{ url: string }>().url)
   const state = url.searchParams.get('state')!
@@ -34,23 +35,23 @@ async function connect() {
 describe('구글 연결', () => {
   it('클라이언트 ID가 없으면 연결하지 않는다', async () => {
     expect((await app.inject({ url: '/api/google' })).json()).toMatchObject({ configured: false, builtIn: false, connected: false })
-    expect((await app.inject({ method: 'POST', url: '/api/google/connect', headers: host, payload: {} })).statusCode).toBe(409)
+    expect((await app.inject({ method: 'POST', url: '/api/google/connect', headers: { ...SCREEN, ...host }, payload: {} })).statusCode).toBe(409)
   })
 
   it('클라이언트 ID 모양을 확인하고, 비밀번호는 화면에 돌려주지 않는다', async () => {
-    expect((await app.inject({ method: 'PUT', url: '/api/google/client', payload: { clientId: 'nope', clientSecret: 'x'.repeat(20) } })).statusCode).toBe(400)
-    const res = await app.inject({ method: 'PUT', url: '/api/google/client', payload: { clientId: '123-abc.apps.googleusercontent.com', clientSecret: 'GOCSPX-secret-value' } })
+    expect((await app.inject({ method: 'PUT', url: '/api/google/client', headers: SCREEN, payload: { clientId: 'nope', clientSecret: 'x'.repeat(20) } })).statusCode).toBe(400)
+    const res = await app.inject({ method: 'PUT', url: '/api/google/client', headers: SCREEN, payload: { clientId: '123-abc.apps.googleusercontent.com', clientSecret: 'GOCSPX-secret-value' } })
     expect(res.statusCode).toBe(200)
     expect(JSON.stringify(res.json())).not.toContain('GOCSPX')
     expect((fs.statSync(path.join(tmp, 'config/google.yaml')).mode & 0o777)).toBe(0o600)
   })
 
   it('이 컴퓨터 밖의 주소로는 로그인을 시작하지 않는다 (주소 확인이 먼저 막는다)', async () => {
-    expect((await app.inject({ method: 'POST', url: '/api/google/connect', headers: { host: 'evil.example.com' }, payload: {} })).statusCode).toBe(403)
+    expect((await app.inject({ method: 'POST', url: '/api/google/connect', headers: { ...SCREEN, host: 'evil.example.com' }, payload: {} })).statusCode).toBe(403)
   })
 
   it('구글 로그인 주소에 PKCE와 민감하지 않은 권한만 담는다 (11/30: 달력은 iCal 주소로)', async () => {
-    const go = await app.inject({ method: 'POST', url: '/api/google/connect', headers: host, payload: {} })
+    const go = await app.inject({ method: 'POST', url: '/api/google/connect', headers: { ...SCREEN, ...host }, payload: {} })
     const url = new URL(go.json<{ url: string }>().url)
     expect(url.origin).toBe('https://accounts.google.com')
     expect(url.searchParams.get('redirect_uri')).toBe('http://127.0.0.1:8130/api/google/callback')
@@ -67,7 +68,7 @@ describe('구글 연결', () => {
 
   it('로그인 뒤 돌아갈 주소는 이 앱 안의 경로만 받는다 (/\\evil.com 같은 바깥 주소는 설정으로)', async () => {
     for (const [ret, expected] of [['/\\evil.com', '/#/settings'], ['//evil.com', '/#/settings'], ['/#/home', '/#/home']] as const) {
-      const go = await app.inject({ method: 'POST', url: '/api/google/connect', headers: host, payload: { return: ret } })
+      const go = await app.inject({ method: 'POST', url: '/api/google/connect', headers: { ...SCREEN, ...host }, payload: { return: ret } })
       const state = new URL(go.json<{ url: string }>().url).searchParams.get('state')!
       const back = await app.inject({ url: `/api/google/callback?code=abc&state=${state}`, headers: host })
       expect(back.headers.location).toBe(expected)
@@ -136,9 +137,25 @@ describe('구글 연결', () => {
   })
 
   it('연결을 끊으면 토큰을 지운다', async () => {
-    await app.inject({ method: 'POST', url: '/api/google/disconnect' })
+    await app.inject({ method: 'POST', url: '/api/google/disconnect', headers: SCREEN })
     expect(fs.existsSync(path.join(tmp, 'config/google-token.json'))).toBe(false)
     expect((await app.inject({ url: '/api/google/events?from=2026-10-01&to=2026-10-07' })).json()).toEqual({ feeds: 0, events: [] })
+  })
+})
+
+describe('연결 끊기의 해지 요청', () => {
+  it('구글이 답하지 않아도 제한 시간 뒤에 이 컴퓨터의 토큰을 지운다', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-revoke-')), file = path.join(dir, 'google-token.json')
+    const late = new AbortController(), timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(late.signal)
+    try {
+      fs.writeFileSync(file, JSON.stringify({ access_token: 'test-access', refresh_token: 'test-refresh', expires_at: 0 }))
+      const silent = ((_url: string, init?: RequestInit) => new Promise((_ok, fail) => { init?.signal?.addEventListener('abort', () => fail(new Error('timeout'))) })) as typeof fetch
+      const done = new Google(dir, silent).disconnect()
+      expect(timeout).toHaveBeenCalledOnce()
+      late.abort()
+      await done
+      expect(fs.existsSync(file)).toBe(false)
+    } finally { timeout.mockRestore(); fs.rmSync(dir, { recursive: true, force: true }) }
   })
 })
 
@@ -153,7 +170,7 @@ describe('만료된 구글 로그인 (10/20 점검)', () => {
     }) as typeof fetch)
     g.setClient('123-abc.apps.googleusercontent.com', 'secret-123456')
     fs.writeFileSync(path.join(configDir, 'google-token.json'), JSON.stringify({ access_token: 'old', refresh_token: 'r', expires_at: 1, email: 'me@example.com' }))
-    const a = buildApp({ configDir, google: g })
+    const a = buildApp({ configDir, appPassword: passedPassword(configDir), google: g })
     try {
       const sync = await a.inject({ url: '/api/google/sync' })
       expect(sync.statusCode).toBe(401)
@@ -210,9 +227,9 @@ describe('공용 구글 클라이언트', () => {
       if (String(input).startsWith('https://oauth2.googleapis.com/token')) used.push(new URLSearchParams(String(init?.body)).get('client_id') ?? '')
       return base(input, init)
     }) as typeof fetch
-    const a = buildApp({ configDir, google: new Google(configDir, f, false, BUILT_IN) })
+    const a = buildApp({ configDir, appPassword: passedPassword(configDir), google: new Google(configDir, f, false, BUILT_IN) })
     const connect = async () => {
-      const go = await a.inject({ method: 'POST', url: '/api/google/connect', headers: host, payload: {} })
+      const go = await a.inject({ method: 'POST', url: '/api/google/connect', headers: { ...SCREEN, ...host }, payload: {} })
       const url = new URL(go.json<{ url: string }>().url)
       expect((await a.inject({ url: `/api/google/callback?code=abc&state=${url.searchParams.get('state')}`, headers: host })).statusCode).toBe(302)
       return url.searchParams.get('client_id')
@@ -242,12 +259,12 @@ describe('공용 구글 클라이언트', () => {
   it('직접 만든 클라이언트가 공용보다 먼저이고, 제거하면 공용으로 돌아간다', async () => {
     const { a, connect } = setup('public-and-own')
     try {
-      const put = await a.inject({ method: 'PUT', url: '/api/google/client', payload: OWN })
+      const put = await a.inject({ method: 'PUT', url: '/api/google/client', headers: SCREEN, payload: OWN })
       expect(put.json()).toMatchObject({ configured: true, builtIn: true, clientId: OWN.clientId })
       expect(put.body).not.toContain(OWN.clientSecret)
       expect(put.body).not.toContain(BUILT_IN.clientId)
       expect(await connect()).toBe(OWN.clientId)
-      const del = await a.inject({ method: 'DELETE', url: '/api/google/client' })
+      const del = await a.inject({ method: 'DELETE', url: '/api/google/client', headers: SCREEN })
       expect(del.statusCode).toBe(200)
       expect(del.json()).toMatchObject({ configured: true, builtIn: true })
       expect(del.json().clientId).toBeUndefined()
@@ -262,7 +279,7 @@ describe('공용 구글 클라이언트', () => {
     const { configDir, used, a, connect } = setup('public-refresh')
     try {
       await connect()
-      expect((await a.inject({ method: 'PUT', url: '/api/google/client', payload: OWN })).statusCode).toBe(200)
+      expect((await a.inject({ method: 'PUT', url: '/api/google/client', headers: SCREEN, payload: OWN })).statusCode).toBe(200)
       const tokenFile = path.join(configDir, 'google-token.json')
       fs.writeFileSync(tokenFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(tokenFile, 'utf8')), expires_at: 1 }))
       expect((await a.inject({ url: '/api/google/sync' })).statusCode).toBe(200)
@@ -274,7 +291,7 @@ describe('공용 구글 클라이언트', () => {
     const configDir = path.join(tmp, 'gone-client')
     fs.mkdirSync(configDir, { recursive: true })
     fs.writeFileSync(path.join(configDir, 'google-token.json'), JSON.stringify({ access_token: 'old', refresh_token: 'r', expires_at: 1, client: 'removed-test.apps.googleusercontent.com' }))
-    const a = buildApp({ configDir, google: new Google(configDir, mockGoogleFetch(), false, BUILT_IN) })
+    const a = buildApp({ configDir, appPassword: passedPassword(configDir), google: new Google(configDir, mockGoogleFetch(), false, BUILT_IN) })
     try {
       expect((await a.inject({ url: '/api/google/sync' })).statusCode).toBe(401)
       expect((await a.inject({ url: '/api/google' })).json()).toMatchObject({ connected: true, expired: true })

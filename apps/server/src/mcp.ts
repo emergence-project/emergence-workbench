@@ -10,9 +10,11 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { LIBRARY_RID, conceptBaseName, conceptFileOf, conceptRecordTarget, noteRecordTarget } from '@rw/core'
 import { recordRows } from './recordRows.js'
+import { fold } from './recordSearch.js'
 import { registerTaskTools } from './mcpTasks.js'
 import { AppVersionReply } from '@rw/core/contract/app'
 import { registerChatTools } from './mcpChats.js'
+import { registerGuideFor } from './mcpGuide.js'
 import { registerWorkFor } from './mcpWork.js'
 import { registerTextReads, unsummarizedLine } from './mcpTextReads.js'
 import { EDIT_SUMMARY, NOTE_EDITS, registerConceptEdit, writtenText, type EditArgs } from './mcpConceptEdit.js'
@@ -24,6 +26,7 @@ import { researchSafety, SAFETY, SAFETY_APP, instructionsFor } from './mcpInstru
 import type { McpOptions } from './mcpOptions.js'
 import { hideForChat } from './mcpResearchWrites.js'
 import { registerEnvAsk } from './mcpEnvAsk.js'
+import { registerAccountCard } from './mcpAccountCard.js'
 import { hideForAsked } from './agentAskedTools.js'
 import { KEY_HEADER, serverTarget } from './appKey.js'
 import type { Changes } from '@rw/core/contract/changes'
@@ -31,7 +34,6 @@ import type { PaperText as PaperTextShape } from '@rw/core/contract/papers'
 import { changesText } from './mcpChanges.js'
 import { registerTopicTools } from './mcpTopics.js'
 import { formsDoc, moreRules, PART_HELP, proofreadDoc, RULE_PARTS, tasksDoc } from './mcpRuleDocs.js'
-
 
 export { SAFETY, instructionsFor, INSTRUCTIONS } from './mcpInstructions.js'
 
@@ -409,28 +411,31 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
 
   server.registerTool('search_library', {
     title: 'Search library',
-    description: 'Find concept notes and papers in the shared library by name, alias, author, year or arXiv id. Concept notes are also found by their text: those come with hits (body line number, the heading it falls under, the line), so you can read just that part of read_concept.',
+    description: 'Find concept notes and papers (references.bib and literature notes) in the shared library by name, alias, bib key, author, year, arXiv id or DOI. Concept notes come first. [] means nothing matches; a list that cannot be read is an error. Concept notes are also found by their text: those come with hits (body line number, the heading it falls under, the line), so you can read just that part of read_concept.',
     inputSchema: {
       query: z.string().min(1).describe('Words to find; every word must match'),
       kind: z.enum(['concept', 'paper']).optional().describe('Only concept notes or only papers'),
     },
     annotations: ro,
   }, async ({ query, kind }) => {
-    const r = await get(base, f, '/api/search/catalog')
+    // 논문은 references.bib에서도 찾는다. 목록 하나라도 읽지 못하면 오류로 답한다: 빈 목록은 「없음」으로 읽힌다 (12/26 피드백)
+    const r = await get(base, f, `/api/search/catalog${kind === 'concept' ? '' : '?papers=1'}`)
     if (!r.ok) return r.error
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-    const items: (Partial<SearchItem> & { hits?: Hit[] })[] = (r.body as { items: SearchItem[] }).items
-      .filter((i) => (kind ? i.kind === kind : i.kind === 'concept' || i.kind === 'paper'))
-      .filter((i) => { const hay = `${i.id} ${i.title} ${i.also ?? ''}`.toLowerCase(); return words.every((w) => hay.includes(w)) })
-      .map((i) => pick(i, ['kind', 'id', 'title', 'also']))
+    const words = fold(query).split(/\s+/).filter(Boolean)
+    const found = (r.body as { items: SearchItem[] }).items
+      .filter((i) => { const hay = fold(`${i.id} ${i.title} ${i.also ?? ''}`); return words.every((w) => hay.includes(w)) })
+    const of = (k: string): (Partial<SearchItem> & { hits?: Hit[] })[] => (kind && kind !== k ? [] : found.filter((i) => i.kind === k).map((i) => pick(i, ['kind', 'id', 'title', 'also'])))
+    const concepts = of('concept')
     // 개념노트는 본문으로도 찾는다. 이름으로 찾은 노트에는 맞은 줄을 붙이고, 본문으로만 찾은 노트는 뒤에 더한다
     if (kind !== 'paper') {
       const body = await get(base, f, `/api/concepts/search?q=${enc(query)}&limit=30`)
-      if (body.ok) for (const b of (body.body as { items: { id: string; title: string; hits: Hit[] }[] }).items ?? []) {
-        const have = items.find((i) => i.kind === 'concept' && i.id === b.id)
-        if (have) { if (b.hits?.length) have.hits = b.hits } else items.push({ kind: 'concept', id: b.id, title: b.title, ...(b.hits?.length ? { hits: b.hits } : {}) })
+      if (!body.ok) return body.error
+      for (const b of (body.body as { items: { id: string; title: string; hits: Hit[] }[] }).items ?? []) {
+        const have = concepts.find((i) => i.id === b.id)
+        if (have) { if (b.hits?.length) have.hits = b.hits } else concepts.push({ kind: 'concept', id: b.id, title: b.title, ...(b.hits?.length ? { hits: b.hits } : {}) })
       }
     }
+    const items = [...concepts, ...of('paper')] // 개념노트 먼저: 논문이 많아도 50개에서 밀려나지 않게
     const more = items.length > 50 ? `\n… at least ${items.length - 50} more (add words to query, or pass kind, to narrow)` : ''
     return text(JSON.stringify(items.slice(0, 50), null, 1) + more) // 본문 찾기도 30개까지라 「적어도」다
   })
@@ -483,8 +488,8 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   registerConceptEdit(server, { post: (u, p) => post(base, f, u, p), write, w, agentOf, chat: opts.chat ?? opts.appChat })
 
   registerChatTools(server, { opts: { ...opts, plugins }, post: (url, payload) => post(base, f, url, payload), get: (url) => get(base, f, url), call, ro })
-  // 작업 설명 work_note (12/24 명세 127 PR 2) · 폴더 청하기 env_request (명세 138): 중앙과 앱 안 대화에. wake_later처럼 대화 기록만 고친다
-  for (const register of [registerWorkFor, registerEnvAsk]) register(server, (url, payload) => post(base, f, url, payload), opts)
+  // 작업 설명 work_note (12/24 명세 127 PR 2) · 폴더 청하기 env_request (명세 138) · 돈이 드는 계정 제안 account_propose (명세 140) · 지침 제안 guide_propose (명세 126): 중앙과 앱 안 대화에. wake_later처럼 대화 기록만 고친다
+  for (const register of [registerWorkFor, registerEnvAsk, registerAccountCard, registerGuideFor]) register(server, (url, payload) => post(base, f, url, payload), opts)
   // 대화 종류마다 필요한 도구만 (12/5): 판정이 늘 막는 연구 쓰기 도구는 목록에도 없다
   hideForChat(server, { research: !!(opts.appChat || opts.central), notes: !!opts.notesOff, concepts: !!opts.conceptsOff, study: !!opts.studyOff })
   if (opts.asked) hideForAsked(server, opts.asked)

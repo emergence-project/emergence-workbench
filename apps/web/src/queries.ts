@@ -76,6 +76,8 @@ export const qk = {
   /** 변경사항 (프로젝트 정보 › 변경사항 · 홈 카드의 수): 저장소의 거의 모든 파일에서 뽑으므로 현황처럼 그 프로젝트의 알림마다 다시 받는다 */
   changes: (rid: string) => ['project', rid, 'changes'] as const,
   changesCount: (rid: string) => ['project', rid, 'changes', 'count'] as const,
+  /** 에이전트가 덮어쓰기 전의 사본: 변경사항 키 아래에 두어 파일이 바뀌면 함께 */
+  writeCopies: (rid: string) => ['project', rid, 'changes', 'copies'] as const,
   /** 주제 카드와 그 수: 주제 키 아래에 두어 주제를 다시 받을 때 함께 */
   topicsOverview: (rid: string) => ['project', rid, 'topics', 'overview'] as const,
   /** 지운 노트: 노트 키 아래에 두어 노트를 다시 받을 때 함께 */
@@ -108,6 +110,10 @@ export const qk = {
   /** 중앙 대화와 하위 대화 (목록 키 아래라 대화가 바뀌면 함께 다시 받는다) */
   agentCentral: ['agent-chats', 'list', 'central'] as const,
   agentChat: (id: string) => ['agent-chats', 'one', id] as const,
+  /** 긴 대화에서 잘린 앞줄. n(잘린 수)이 늘 때만 다시 받는다 */
+  agentChatOlder: (id: string, n: number) => ['agent-chat-older', id, n] as const,
+  /** 지난 대화의 글에서 찾기. agent-chats 아래가 아니다: 도는 대화의 알림마다 모든 대화를 다시 뒤지지 않게 */
+  agentChatFind: (q: string) => ['agent-chat-find', q] as const,
   /** 대화 작업 폴더의 시안 파일 (11/19). agent-chats 아래라 대화 알림 때 함께 다시 받는다 */
   agentMockups: (dir: string) => ['agent-chats', 'mockups', dir] as const,
   agentWork: ['agent-work'] as const,
@@ -148,6 +154,7 @@ export const qk = {
   appDocsSearch: (q: string) => ['app-docs', 'search', q] as const,
   appDocsTree: ['app-docs', 'tree'] as const,
   appDocReach: (path: string) => ['app-docs', 'reach', path] as const,
+  appDocPr: (number: number) => ['app-doc-pr', number] as const,
   /** 명세를 맡은 에이전트 (명세 133, 서버 agentTake.ts) */
   specClaims: ['spec-claims'] as const,
   appDocFile: (path: string, from?: string) => ['app-docs', 'file', path, from ?? ''] as const,
@@ -161,6 +168,8 @@ export const qk = {
   researchIssues: ['research-issues'] as const,
   /** 설정 › 기능: 이 컴퓨터의 플러그인 설치 상태 (plugins/index.tsx) */
   plugins: ['plugins'] as const,
+  /** 앱이 쌓은 것의 크기 (설정 › 저장 공간) */
+  storage: ['storage'] as const,
   /** 시작하기의 진행 (Tutorial.tsx · tutorialGuide.tsx) */
   tutorial: ['tutorial'] as const,
   /** 답을 기다리는 에이전트 기록 (알림 종). researchIssues 아래 키라 그 키를 다시 받을 때 함께 받는다 */
@@ -192,6 +201,8 @@ export const qk = {
   texPackages: ['tex', 'packages'] as const,
   /** 설정 › 에이전트 › AI 키 (AgentSettings.tsx) */
   aiKey: ['settings', 'ai-key'] as const,
+  appPassword: ['app-password'] as const,
+  savedLogins: ['app-password', 'saved'] as const,
   codex: ['settings', 'codex'] as const,
   /** GitHub 로그인으로 읽은 저장소 목록 (계정, 홈의 시작 준비, 프로젝트 등록) */
   githubRepos: ['github-repos'] as const,

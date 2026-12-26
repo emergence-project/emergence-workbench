@@ -38,14 +38,14 @@ export function registerFigures(app: FastifyInstance, ctx: RouteContext): void {
   })
   /** 그림 하나. tikz는 SVG로 바꿔서 (맥의 TeX가 있어야), ?source=1이면 원본 글 */
   app.get<{ Querystring: { id?: string; source?: string } }>('/api/figures/file', async (req, reply) => {
-    const { abs, kind } = figureFile(registry, req.query.id)
+    const { abs, folder, kind } = figureFile(registry, req.query.id)
     reply.header('cache-control', 'no-cache')
     // SVG를 주소로 바로 열어도 그 안의 스크립트는 돌지 않게
     reply.header('content-security-policy', "script-src 'none'")
     if (kind === 'tikz') {
       if (req.query.source === '1') return reply.type('text/plain; charset=utf-8').send(fs.readFileSync(abs, 'utf8'))
       try {
-        const svg = await tikzSvg(registry.configDir, abs, tikzSetupOf(registry))
+        const svg = await tikzSvg(registry.configDir, abs, tikzSetupOf(registry, folder.repo))
         // 옵시디언이 보는 사본 <이름>.tikz.svg (명세 86-7)
         writeTikzCopy(abs, svg)
         return reply.type(TYPES.svg).send(fs.createReadStream(svg))

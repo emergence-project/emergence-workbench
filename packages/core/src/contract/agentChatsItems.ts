@@ -2,8 +2,11 @@
 import { z } from 'zod'
 import { TalkFrom, TalkLine, TurnsCard } from './agentTalk.js'
 import { ConfirmCard } from './agentConfirm.js'
+import { GuideCard } from './agentGuideCard.js'
 import { InfoCard } from './projectInfoCard.js'
+import { TopicCard } from './topicCard.js'
 import { EnvCard } from './envAsk.js'
+import { AccountCard } from './accountCard.js'
 import { ChatChecks } from './agentCi.js'
 import { ACCOUNT_ROLES, ClaudeAccountRow } from './claudeAccounts.js'
 import { ContextBreakdown } from './agentContext.js'
@@ -100,11 +103,13 @@ export const Attach = z.object({
   ref: z.string().max(400),
   label: z.string().max(200),
   text: z.string().max(4000).optional(),
+  /** 고른 글에 딸린 사용자의 말 (12/26 「대화에 첨부」): 고른 글과 한 덩어리로 간다 */
+  note: z.string().max(4000).optional(),
   /** 사용자가 고르지 않고 앱이 붙인 지금 보는 문서: 에이전트에게 필요할 때만 읽으라고 알린다 (12/25) */
   onScreen: z.boolean().optional(),
 }).strict()
 
-/** 「새 대화에 맡기기」로 보낸 작업 내용 (첫 지시에만, 서버가 붙인다): 그때 보낸 1절 · 참고 자료 · 전달하지 못했던 의견. 화면은 접힌 카드로 */
+/** 맡길 내용 카드(12/23–12/26)로 보낸 작업 내용 (지난 대화의 첫 지시에만 남아 있다. 새로 붙이지 않는다): 그때 보낸 1절 · 참고 자료 · 전달하지 못했던 의견. 화면은 접힌 카드로 */
 export const HandedTask = z.object({ id: z.string(), title: z.string(), plan: z.string(), references: z.array(z.string()), opinions: z.array(z.object({ id: z.string(), text: z.string() }).strict()).optional() }).strict()
 export type HandedTask = z.infer<typeof HandedTask>
 
@@ -199,7 +204,7 @@ export const ChatItem = z.discriminatedUnion('kind', [
    * 답하기 전에는 목록 줄(ChatRow)에 새 값을 싣지 않고 있는 칸으로 알린다: asks = true와 waiting { kind: question } (옛 버전 기기의 화면 · 목록 합치기가 모르는 값에 깨지지 않게, 서버 agentChatsBase.ts rowOf).
    * answer가 없으면 기다리는 중이고 피드백 파일에는 아무것도 없다. filed = 사용자가 「올리기」를 누름(key = 올라간 항목의 키, edited = 고쳐서 올림, fb는 올라간 글), dropped = 올리지 않음
    */
-  z.object({ kind: z.literal('feedback'), at: z.string(), id: z.string(), fb: FeedbackCardText, answer: z.enum(['filed', 'dropped', 'withdrawn']).optional(), answeredAt: z.string().optional(), key: z.string().optional(), edited: z.boolean().optional(), revised: z.boolean().optional() }).strict(),
+  z.object({ kind: z.literal('feedback'), at: z.string(), id: z.string(), fb: FeedbackCardText, answer: z.enum(['filed', 'dropped', 'withdrawn']).optional(), answeredAt: z.string().optional(), key: z.string().optional(), edited: z.boolean().optional(), revised: z.boolean().optional(), /** 카드를 제안한 방 참가자 (12/26, 서버 roomSuggest.ts). 없으면 그 대화의 에이전트 */ by: AgentId.optional() }).strict(),
   /**
    * 프로젝트 제안 카드 (12/14 피드백 14:38, 서버 agentProjectCard.ts): 중앙이 project_propose로 연다. 사용자만 답한다.
    * made = 만들기(rid = 만든 프로젝트, kid = 이어서 연 프로젝트 대화, edited = 고쳐서 만듦), dropped = 만들지 않기, withdrawn = 중앙이 거둠
@@ -216,10 +221,16 @@ export const ChatItem = z.discriminatedUnion('kind', [
   TurnsCard,
   /** 확정 카드 「확정할까요?」 (명세 95, contract/agentConfirm.ts) */
   ConfirmCard,
+  /** 지침 제안 카드 「지침을 바꿀까요?」 (명세 126, contract/agentGuideCard.ts) */
+  GuideCard,
   /** 프로젝트 정보 제안 카드 「프로젝트 정보를 바꿀까요?」 (12/23, contract/projectInfoCard.ts) */
   InfoCard,
+  /** 주제 제안 카드 「주제를 바꿀까요?」 (12/26, contract/topicCard.ts) */
+  TopicCard,
   /** 폴더 · 사이트를 청하는 카드 (명세 138, contract/envAsk.ts) */
   EnvCard,
+  /** 돈이 드는 계정으로 바꾸자는 카드 (명세 140, contract/accountCard.ts) */
+  AccountCard,
   /** 할 일 목록 (한 차례에 하나, 바뀌면 그 자리에서 고친다) */
   z.object({ kind: z.literal('todos'), at: z.string(), todos: z.array(Todo) }).strict(),
   /**
@@ -274,6 +285,8 @@ export const ChatItem = z.discriminatedUnion('kind', [
    * q = 방장이 물은 말 (from host), fold = 읽기만 사람의 접힌 요약. text가 없고 error도 없으면 답하는 중
    */
   z.object({ kind: z.literal('member'), at: z.string(), by: AgentId, q: z.string().optional(), from: z.literal('host').optional(), fold: z.boolean().optional(), text: z.string().optional(), error: z.string().optional(), seconds: z.number().optional(), verdict: z.enum(ROOM_VERDICTS).optional(), prev: z.enum(ROOM_VERDICTS).optional(),
+    /** 이 답의 모델 (12/26): used = 실행 프로그램이 알린 것(알리지 않으면 없음), set = 부를 때의 설정(기본 모델이면 default). 옛 답은 둘 다 없다 */
+    used: z.object({ model: z.string(), effort: z.string().optional() }).strict().optional(), set: z.object({ model: ChatModel, effort: z.enum(CHAT_EFFORTS).optional() }).strict().optional(),
     /** 토론 대화에서만 (11/20 「토론 · Debate」): stage = 단계, label = 이름을 가린 이름(A · B …), bare = 새 근거 없이 판정을 바꿈, votes · changed = 정리 줄의 마지막 판정들과 입장을 바꾼 수 */
     stage: z.enum(DEBATE_STAGES).optional(), round: z.number().int().optional(), label: z.string().optional(), bare: z.boolean().optional(), votes: z.array(z.enum(ROOM_VERDICTS)).optional(), changed: z.number().int().optional() }).strict(),
   /** 방이 바뀜: 초대 · 내보내기 · 권한 · 방 규칙. by = 사용자 · 방장, reason = 방장이 초대한 까닭 한 줄 */
@@ -353,6 +366,8 @@ export const ChatRow = z.object({
   waiting: z.object({ kind: z.enum(['ask', 'plan', 'mockup', 'question']), text: z.string() }).strict().optional(),
   /** 보관함에 넣은 대화 (목록에서 숨김, 지우지 않음) */
   archived: z.boolean(),
+  /** 일하는 중에 「끝나면 보관」으로 고른 대화 (할 일 101). 다른 컴퓨터에 올리는 줄에서는 뺀다 */
+  archiveLater: z.boolean().optional(),
   /** 프로젝트의 주 대화 (12/15 사용자): 프로젝트마다 하나, 이름은 프로젝트 이름. 목록 맨 위에 고정하고 저절로 보관하지 않으며, 보내기 카드가 기본으로 받는다 */
   main: z.boolean().optional(),
   /** 아직 열어 보지 않은 주 대화 (12/15 사용자 「주 대화를 처음 열 때」): 앱이 만들어만 두고, 사용자가 처음 열면 기본 점검을 시작한다 */
@@ -391,6 +406,8 @@ export const ChatRow = z.object({
   tasks: z.number().optional(),
   /** 끝난 차례의 마지막 글이 사용자에게 묻는 말: 답할 때까지 내 차례(답 기다림)이고 저절로 보관하지 않는다 (11/24, chat-asks.ts) */
   asks: z.boolean().optional(),
+  /** 오류로 멈춘 대화를 사용자가 직접 풀어야 하면 무엇을: login = 로그인 (할 일 104). 이것만 내 차례로 센다. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
+  fix: z.enum(['login']).optional(),
   compacting: z.boolean().optional(),
   /** 에이전트가 지금 쓰는 중인 글 (다 쓰면 대화 줄이 되고 지워진다. 기록에는 남기지 않는다) */
   draft: z.string().optional(),
@@ -407,7 +424,7 @@ export const ChatRow = z.object({
 }).strict()
 
 /** always = 이 대화에서 늘 허락한 것(보일 이름), todos = 마지막 할 일 목록 */
-/** trimmed = 오래되어 지운 앞 줄 수 (대화는 마지막 400줄만 둔다) */
+/** trimmed = 오래되어 잘린 앞 줄 수 (대화는 마지막 400줄만 둔다). older = 그 가운데 저장해 두어 펼쳐 볼 수 있는 줄 수 (12/26부터 잘린 것, GET /agent-chats/:id/older) */
 /**
  * 대화의 백그라운드 일 하나 (11/30 피드백 「백그라운드 작업이 무엇인지 보이게」, 안 A): 하위 에이전트(Agent 도구) · 뒤에서 도는 명령 · 모니터.
  * 서버가 Claude Agent SDK의 task_started · task_updated · task_progress · task_notification · background_tasks_changed에서 만든다 (apps/server/src/agentJobs.ts).
@@ -429,7 +446,7 @@ export const ChatJob = z.object({
 }).strict()
 
 /** jobs = 백그라운드 일 (오른쪽 사이드바 작업 현황 「백그라운드 n」, 시작한 차례대로) */
-export const Chat = ChatRow.extend({ items: z.array(ChatItem), always: z.array(z.string()), todos: z.array(Todo), trimmed: z.number().optional(), jobs: z.array(ChatJob).optional(), checks: ChatChecks.optional() }).strict()
+export const Chat = ChatRow.extend({ items: z.array(ChatItem), always: z.array(z.string()), todos: z.array(Todo), trimmed: z.number().optional(), older: z.number().optional(), jobs: z.array(ChatJob).optional(), checks: ChatChecks.optional() }).strict()
 
 /** GET /agent-chats?rid= */
 /** app = 이 맥에서 앱 고치기 대화를 열 수 있는지 (앱 저장소가 있을 때) */
@@ -474,6 +491,12 @@ export const ChatExtras = z.object({
 }).strict()
 /** GET /agent-chats/:id · POST 들의 응답 */
 export const ChatOne = z.object({ chat: Chat }).strict()
+/** GET /agent-chats/find?q=: 글에 그 말이 든 대화와 그 줄 (text = 찾은 말의 앞뒤 한 줄). 화면만 부른다 */
+export const ChatFindQuery = z.object({ q: z.string().trim().min(1).max(200) })
+export const ChatHit = z.object({ id: z.string(), text: z.string() }).strict()
+export const ChatFound = z.object({ hits: z.array(ChatHit) }).strict()
+/** GET /agent-chats/:id/older: 긴 대화에서 잘려 따로 저장한 앞줄. 화면만 부른다 */
+export const ChatOlder = z.object({ items: z.array(ChatItem) }).strict()
 /** GET /agent-work: 도는 대화와 잡은 파일 (화면 · MCP · STATUS가 같은 것을 본다) */
 /** DELETE /agent-chats/:id */
 export const ChatDeleted = z.object({ ok: z.literal(true) }).strict()
@@ -497,6 +520,9 @@ export type ChatJob = z.infer<typeof ChatJob>
 export type ChatList = z.infer<typeof ChatList>
 export type OtherApp = z.infer<typeof OtherApp>
 export type ChatOne = z.infer<typeof ChatOne>
+export type ChatHit = z.infer<typeof ChatHit>
+export type ChatFound = z.infer<typeof ChatFound>
+export type ChatOlder = z.infer<typeof ChatOlder>
 export type ChatDeleted = z.infer<typeof ChatDeleted>
 export type WorkState = z.infer<typeof WorkState>
 export type DebateSeat = z.infer<typeof DebateSeat>

@@ -77,6 +77,11 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
     if (!r) throw new WorkbenchError(404, t('개발 현황에 없는 갈래 이름입니다', 'No such section in the dev status'))
     return r
   })
+  app.get('/api/app-docs/pr', replies(C.AppDocPrDid), async (req): Promise<C.AppDocPrDid> => {
+    const did = await docs.didOf(parseBody(C.AppDocPrQuery, req.query).number)
+    if (!did) throw new WorkbenchError(404, t('합친 PR이 아닙니다', 'Not a merged pull request'))
+    return { did }
+  })
   app.get('/api/app-docs/search', replies(DocSearch), async (req): Promise<DocSearch> => searchDocs(docs, parseBody(DocSearchQuery, req.query).q))
   // 여는 것은 위의 읽기가 주는 파일뿐이다: 받은 경로로 디스크를 열지 않는다
   app.post('/api/app-docs/open', replies(C.AppDocOk), async (req): Promise<C.AppDocOk> => {

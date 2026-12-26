@@ -18,10 +18,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
-import { CENTRAL_RID, ChatItem, ChatRow, type CentralArchived, type Chat } from '@rw/core/contract/agentChats'
+import { CENTRAL_RID, ChatItem, ChatRow, type CentralArchived, type Chat, type ChatHit } from '@rw/core/contract/agentChats'
 import { agentAsks } from '@rw/core'
 import { LIVE, rowOf, type Stored } from './agentChats.js'
 import { inList } from './agentChatsList.js'
+import { findChats } from './agentChatFind.js'
+import { olderFile, readOlder } from './agentChatOlder.js'
 import { MockupChats } from './agentMockupChats.js'
 import { packFile } from './agentTidy.js'
 import { RELAY_HEAD, readTalkHead, talkHead, speaker } from './agentRelay.js'
@@ -122,7 +124,7 @@ function readForeign(file: string, machine: string): ForeignChat | null {
   if (!row.success) return null
   const items = Array.isArray(raw.items) ? raw.items.flatMap((x) => { const r = ChatItem.safeParse(x); return r.success ? [relayedFromShare(r.data)] : [] }) : []
   // 이 컴퓨터에서는 돌지 않는다: 보관함에서 읽기만 (상태는 끝남으로, 잡은 파일 · 차례 표시 · 수정 검토로 가는 고친 파일 목록은 뺀다)
-  const { live: _l, tasks: _t, compacting: _c, draft: _d, queue: _q, since: _s, wait: _w, waiting: _wt, ...rest } = row.data
+  const { live: _l, tasks: _t, compacting: _c, draft: _d, queue: _q, since: _s, wait: _w, waiting: _wt, fix: _f, archiveLater: _al, ...rest } = row.data
   return { machine, row: { ...rest, state: 'idle', claims: [], changed: [], archived: true, machine }, items, archived: row.data.archived, ...('workBoard' in raw && raw.workBoard !== undefined && { workBoard: raw.workBoard }) }
 }
 
@@ -162,7 +164,7 @@ export class SharedChats extends MockupChats {
     const out: Record<string, string> = {}
     for (const c of this.chats.values()) {
       // 기다리는 카드(wait · waiting)는 올리지 않는다: 읽는 쪽이 버리는 칸이고, 새 값(시안 mockup)이 옛 버전에서 줄 전체를 못 읽게 한다 (11/30)
-      const { wait: _w, waiting: _wt, isolated: _i, unboxed: _u, asked: _a, handedTo: _h, ...row } = rowOf(c)
+      const { wait: _w, waiting: _wt, isolated: _i, unboxed: _u, asked: _a, handedTo: _h, fix: _f, archiveLater: _l, ...row } = rowOf(c)
       // 작업 설명은 row · items 곁의 새 칸(workBoard)으로 올린다: 옛 버전은 row와 items만 읽어 이 칸을 그냥 지나친다 (명세 127 PR 2)
       const workBoard = this.sharedWork(c)
       out[c.id] = JSON.stringify({ row: { ...row, state: LIVE.has(row.state) ? 'idle' : row.state }, items: shareItems(itemsOf(this.deps.dir, c)), ...(workBoard && { workBoard }) })
@@ -256,6 +258,19 @@ export class SharedChats extends MockupChats {
     const mine = this.list(rid, also)
     const here = new Set(mine.map((c) => c.id))
     return [...mine, ...otherMachineChats(this.shareDir).filter((f) => !here.has(f.row.id) && inList(f.row, rid, also)).map((f) => f.row)]
+  }
+
+  /** 글에서 찾기 (agentChatFind.ts): 보관함까지, here가 아니면 다른 컴퓨터의 대화까지. 최근에 쓴 대화부터 */
+  findSaid(q: string, { here = false, stopped }: { here?: boolean; stopped?: () => boolean } = {}): Promise<ChatHit[]> {
+    const mine = [...this.chats.values()].map((c) => ({ id: c.id, updated: c.updated, items: c.items, ...(c.packed && { packed: packFile(this.deps.dir, c.id) }), ...(c.olderFrom !== undefined && { older: olderFile(this.deps.dir, c.id) }) }))
+    const others = here ? [] : otherMachineChats(this.shareDir).filter((f) => !this.chats.has(f.row.id)).map((f) => ({ id: f.row.id, updated: f.row.updated, items: f.items }))
+    return findChats(q, [...mine, ...others].sort((a, b) => b.updated.localeCompare(a.updated)), stopped)
+  }
+
+  /** 긴 대화에서 잘려 따로 저장한 앞줄 (agentChatOlder.ts). 이 컴퓨터의 대화만 */
+  async olderItems(id: string): Promise<ChatItem[]> {
+    if (!this.chats.has(id)) throw new WorkbenchError(404, t(`대화가 없음: ${id}`, `No such conversation: ${id}`))
+    return readOlder(olderFile(this.deps.dir, id))
   }
 
   private foreign(id: string): ForeignChat | undefined {

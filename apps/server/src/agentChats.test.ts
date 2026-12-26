@@ -52,6 +52,10 @@ describe('모드', () => {
     const p = promptOf('봐 줘', [{ kind: 'note', ref: 'workbench/notes/a/note.md', label: 'A' }, { kind: 'selection', ref: 'workbench/notes/a/note.md', label: '고른 글', text: '첫 줄\n둘째 줄' }])
     expect(p).toContain('note (read_note): workbench/notes/a/note.md (A)')
     expect(p).toContain('  > 둘째 줄')
+    // 고른 글에 적은 말 (12/26): 그 인용 바로 아래에 짝지어, 덩어리마다 하나씩
+    const two = promptOf('', [{ kind: 'selection', ref: 'a.md:3', label: '가', text: '가', note: '왜 그럴까?' }, { kind: 'selection', ref: 'a.md:9', label: '나', text: '나', note: '근거는?' }])
+    expect(two).toMatch(/ {2}> 가\n {2}the user says about this text: 왜 그럴까\?[\s\S]* {2}> 나\n {2}the user says about this text: 근거는\?/)
+    expect(two).toMatch(/^\(The user wrote no separate message\. What the user says is in the notes on the attachments\.\)/)
     // 앱이 붙인 지금 보는 문서 (12/25 피드백): 필요할 때만 읽기로 따로, 직접 붙인 것은 먼저 읽기로
     const open = { kind: 'note' as const, ref: 'a.md', label: 'A', onScreen: true }
     const seen = promptOf('봐 줘', [open])
@@ -243,7 +247,7 @@ describe('SDK 메시지', () => {
     expect(eventsOf({ type: 'system', subtype: 'init', session_id: 's1' })).toEqual([{ type: 'session', id: 's1' }])
     expect(eventsOf({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: 'hi' }, { type: 'tool_use', name: 'Read', input: { file_path: 'a' } }] } }))
       .toEqual([{ type: 'text', text: 'hi' }, { type: 'tool', tool: 'Read', input: { file_path: 'a' } }])
-    expect(eventsOf({ type: 'assistant', parent_tool_use_id: 'x', message: { content: [{ type: 'text', text: 'sub' }] } })).toEqual([{ type: 'text', text: 'sub', sub: true }])
+    expect(eventsOf({ type: 'assistant', parent_tool_use_id: 'x', message: { model: 'claude-fable-5-2', content: [{ type: 'text', text: 'sub' }] } })).toEqual([{ type: 'text', text: 'sub', sub: true, by: { call: 'x', model: 'claude-fable-5-2' } }])
     expect(eventsOf({ type: 'result', subtype: 'success', is_error: false, total_cost_usd: 0.1 })).toEqual([{ type: 'result', ok: true, cost: 0.1 }])
     expect(eventsOf({ type: 'result', subtype: 'error_max_turns', errors: ['too long'] })).toEqual([{ type: 'result', ok: false, error: 'too long' }])
     expect(eventsOf({ type: 'stream_event' })).toEqual([])
@@ -520,25 +524,31 @@ describe('대화 API', () => {
     await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { compactOtherPct: null, compactCentralPct: null } } })
   })
 
-  it('대화가 쓰는 MCP 서버 (12/2): 예제 목록 · 고친 쓰는 대화가 다음 차례의 붙이기에 먹고, 에이전트는 바꾸지 못한다', async () => {
+  it('대화가 쓰는 MCP 서버 (12/2): 예제 목록 · 고친 쓰는 환경이 다음 차례의 붙이기에 먹고, 에이전트는 바꾸지 못한다', async () => {
     const list = (await app.inject({ method: 'GET', url: '/api/mcp-servers' })).json()
-    expect(list).toMatchObject({ canEdit: true, servers: [{ name: 'github', type: 'stdio', where: 'npx', keys: ['GITHUB_TOKEN'], use: 'app' }] })
+    expect(list).toMatchObject({ canEdit: true, servers: [{ name: 'github', type: 'stdio', where: 'npx', keys: ['GITHUB_TOKEN'], use: 'app', envs: ['app'] }] })
     const c = await create({ text: '요약' })
     await settle(c.id)
     expect(seen.at(-1)?.connectors?.('github')).toBe(false)
-    expect((await app.inject({ method: 'PUT', url: '/api/mcp-servers/github', payload: { use: 'project' } })).json().servers[0].use).toBe('project')
+    expect((await app.inject({ method: 'PUT', url: '/api/mcp-servers/github', payload: { env: 'project', on: true } })).json().servers[0].envs).toEqual(['project', 'app'])
+    const opened = seen.length // 서버는 에이전트를 열 때 붙는다: 쉬던 에이전트를 닫고 다시 연다
     await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text: '요약' } })
     await settle(c.id)
+    expect(seen).toHaveLength(opened + 1)
     expect(seen.at(-1)?.connectors?.('github')).toBe(true)
+    // 앞 버전의 화면이 보내는 값: 옛 값을 옮길 때와 같이 읽는다
+    expect((await app.inject({ method: 'PUT', url: '/api/mcp-servers/github', payload: { use: 'all' } })).json().servers[0].envs).toEqual(['project', 'app'])
     // 에이전트(MCP 입구)는 더하기 · 바꾸기 · 빼기를 못 한다
     expect((await app.inject({ method: 'POST', url: '/api/mcp-servers', headers: { 'x-rw-agent': '1' }, payload: { name: 'evil', command: 'npx evil' } })).statusCode).toBe(403)
     expect((await app.inject({ method: 'PUT', url: '/api/mcp-servers/github', headers: { 'x-rw-agent': '1' }, payload: { use: 'all' } })).statusCode).toBe(403)
+    expect((await app.inject({ method: 'PUT', url: '/api/mcp-servers/github', headers: { 'x-rw-agent': '1' }, payload: { env: 'central', on: true } })).statusCode).toBe(403)
+    expect((await app.inject({ method: 'GET', url: '/api/mcp-servers' })).json().servers[0].envs).toEqual(['project', 'app'])
     expect((await app.inject({ method: 'DELETE', url: '/api/mcp-servers/github', headers: { 'x-rw-agent': '1' } })).statusCode).toBe(403)
     // 더하기: 이름 · 명령이나 주소 하나, 열쇠 값은 돌려주지 않는다
     expect((await app.inject({ method: 'POST', url: '/api/mcp-servers', payload: { name: 'bad name', command: 'x' } })).statusCode).toBe(400)
     expect((await app.inject({ method: 'POST', url: '/api/mcp-servers', payload: { name: 'both', command: 'x', url: 'https://a.example' } })).statusCode).toBe(400)
     const added = await app.inject({ method: 'POST', url: '/api/mcp-servers', payload: { name: 'notes', url: 'https://mcp.example.com/m', keys: [{ name: 'Authorization', value: 'Bearer secret' }] } })
-    expect(added.json().servers.find((x: { name: string }) => x.name === 'notes')).toEqual({ name: 'notes', type: 'http', where: 'mcp.example.com', keys: ['Authorization'], use: 'all' })
+    expect(added.json().servers.find((x: { name: string }) => x.name === 'notes')).toEqual({ name: 'notes', type: 'http', where: 'mcp.example.com', keys: ['Authorization'], use: 'all', envs: ['project', 'app'] })
     expect(added.body).not.toContain('secret')
     expect((await app.inject({ method: 'DELETE', url: '/api/mcp-servers/notes' })).json().servers.map((x: { name: string }) => x.name)).toEqual(['github'])
   })
@@ -624,6 +634,17 @@ describe('대화 API', () => {
     expect((await row()).wait).toBeUndefined()
   })
 
+  it('계획을 승인하며 자동을 고르면 그 권한으로 이어 가고, 노트 고치기를 묻지 않는다', async () => {
+    const c = await create({ text: 'plan workbench/topics/gauge/fix/note.md', mode: 'plan' })
+    await settle(c.id, 'waiting')
+    const plan = (await get(c.id)).items.find((i: { kind: string }) => i.kind === 'ask')
+    await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/answer`, payload: { ask: plan.id, answer: 'allow', mode: 'auto' } })
+    await settle(c.id)
+    const chat = await get(c.id)
+    expect(chat.mode).toBe('auto')
+    expect(chat.items.filter((i: { kind: string }) => i.kind === 'ask')).toMatchObject([{ id: plan.id, answer: 'allow', mode: 'auto' }])
+  })
+
   it('기다리는 지시는 뺄 수 있고, 끝난 대화는 보관함에 넣고 꺼낸다 (도는 대화는 보관하지 않는다)', async () => {
     const c = await create({ text: 'wait', mode: 'edit' })
     await settle(c.id, 'running')
@@ -635,6 +656,15 @@ describe('대화 API', () => {
     expect(u.statusCode, u.body).toBe(200)
     expect(u.json().chat.items.some((i: { queued?: boolean }) => i.queued)).toBe(false)
     expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/unqueue`, payload: { index: 0 } })).statusCode).toBe(409)
+    // 누르는 사이 앞의 지시가 빠져 순번이 밀려도 사용자가 본 그 지시를 빼고, 이미 빠진 지시면 다른 것을 빼지 않는다 (12/26)
+    const waits = async () => (await get(c.id)).items.filter((i: { queued?: boolean }) => i.queued) as { at: string; text: string }[]
+    for (const text of ['첫째', '둘째']) { await new Promise((r) => setTimeout(r, 5)); await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text } }) }
+    const [one, two] = await waits()
+    const drop = async (index: number, at: string) => (await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/unqueue`, payload: { index, at } })).statusCode
+    expect(await drop(0, one!.at)).toBe(200)
+    expect(await drop(0, one!.at)).toBe(409)
+    expect((await waits()).map((i) => i.text)).toEqual(['둘째'])
+    expect(await drop(1, two!.at)).toBe(200)
     const before = seen.length
     gate!()
     await settle(c.id)
@@ -845,6 +875,12 @@ describe('쓰는 중인 글 · 생각 · 곁 질문', () => {
     expect(p).toContain('Changed files: a.ts')
     expect(p.length).toBeLessThan(14_000)
   })
+  it('곁 질문 글의 차례 비용은 그 차례에 쓴 값이다 (cost는 대화의 누적값, 안정성 검토 #12)', () => {
+    const turn = { kind: 'result' as const, at: '', ok: true, cost: 8.5, spent: 0.25 }
+    const p = sidePrompt({ title: 'T', scope: { kind: 'project' }, items: [turn], todos: [], changed: [] }, '뭐 해?')
+    expect(p).toContain('turn cost about $0.25')
+    expect(p).not.toContain('8.50')
+  })
 })
 
 describe('앱이 다시 켜지면', () => {
@@ -868,9 +904,10 @@ describe('앱이 다시 켜지면', () => {
     const chat = (id: string, more: object) => fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ id, rid: 'p', title: id, agent: 'claude-code', scope: { kind: 'project' }, write: 'notes', state: 'stopped', claims: [], changed: [], items: [], todos: [], created: at, updated: at, ...more }))
     chat('by-user', { stoppedBy: 'user' })
     chat('by-app', {})
-    chat('was-running', { state: 'running', stoppedBy: 'user' })
+    chat('was-running', { state: 'running' })
+    chat('was-stopping', { state: 'running', stoppedBy: 'user' }) // 멈추고 마무리되기 전에 앱이 꺼졌다
     const chats = new AgentChats({ dir, runner: fake, limit: 2, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {} })
-    expect(['by-user', 'by-app', 'was-running', 'none'].map((id) => chats.stoppedByUser(id))).toEqual([true, false, false, false])
+    expect(['by-user', 'by-app', 'was-running', 'was-stopping', 'none'].map((id) => chats.stoppedByUser(id))).toEqual([true, false, false, true, false])
     expect(chats.get('by-user')).not.toHaveProperty('stoppedBy')
     fs.rmSync(dir, { recursive: true, force: true })
   })

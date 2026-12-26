@@ -31,6 +31,13 @@ describe('임시 폴더 안의 workbench/ (실제 링크)', () => {
     expect(judge(boxed, 'Bash', { command: `mkdir -p ${dir}/out/workbench/tasks` })).toMatchObject({ kind: 'deny', reason: expect.stringContaining('workbench/') })
     expect(judge(boxed, 'Bash', { command: `mkdir -p ${dir}/out/plain/tasks` }).kind).toBe('allow')
   })
+  it('사본을 만들고 형식 검사를 돌리는 한 줄은 막지 않고, 링크나 .. 로 연구 저장소에 닿으면 막는다 (C3 · C4)', () => {
+    const line = (at: string) => `cp -R workbench ${at}/workbench && pnpm agent:check-tasks ${at}/workbench`
+    expect(judge(boxed, 'Bash', { command: line(`${dir}/copy`) }).kind).toBe('allow')
+    for (const at of [`${dir}/out`, `${dir}/copy/../out`, `${dir}/../../../../../../w/wt`, '/w/wt', '.', '$TMPDIR/copy']) {
+      expect(judge(boxed, 'Bash', { command: line(at) }), at).toMatchObject({ kind: 'deny', reason: expect.stringContaining('workbench/') })
+    }
+  })
   it('$TMPDIR 로 적은 줄은 전처럼 막고, 실제 경로로 적으라고 알린다. 다른 막힘에는 그 말이 없다', () => {
     const hint = 'with that literal path instead of $TMPDIR'
     const deny = (command: string) => {

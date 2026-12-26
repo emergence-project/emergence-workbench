@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { api, type FeedbackItem } from './api'
 import { ComposeBox } from './parts/Conversation'
 import { asksUser, feedbackBucket, stateOf } from './feedbackBuckets'
-import { centralUnconfirmed, confirmedInChat, isCentralAsk, partlyDone } from '@rw/core'
+import { approvableLines, centralUnconfirmed, confirmedInChat, isCentralAsk, partlyDone } from '@rw/core'
 import { t } from './i18n'
 import { useFeedbackAuto } from './FeedbackAgentLine'
+import { approvePartName, restName } from './feedbackRowState'
 import { REPLY, REPLY_MEANING } from './feedbackTags'
 import { Icon } from './icons'
 import { fillDraft } from './ChatComposer'
@@ -55,21 +56,28 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
 /**
  * 주 버튼 하나 (primaryOf): 이대로 진행 · 확인 · 닫기. 보고서의 행동 줄과 크게 본 창의 위 줄이 함께 쓴다.
  * 승인은 결과를 알린 답에만 (확인 전인 중앙 대화의 글 · 대화에서 함께 끝낸 처리는 빼고, 12/1).
+ * 일부 반영이면 버튼이 무엇에 하는지 수로 말한다 (12/26): 「통과한 2개 승인」은 그 조건만 승인하고, 「남은 1개 진행」은 나머지를 시킨다.
  * stale: 보던 판보다 새 판이 있으면 그 판을 보기 전에는 누르지 못한다. note: 진행과 함께 적을 말 (크게 본 시안의 이름)
  */
 export function JudgeButton({ e, verdict, stale, note }: { e: FeedbackItem; verdict: '진행' | '승인' | null; stale?: boolean; note?: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   if (!verdict || (verdict === '승인' && (!answerable(e) || centralUnconfirmed(e) || confirmedInChat(e)))) return null
-  const send = () => {
+  const run = (send: Promise<unknown>) => {
     setBusy(true)
-    api.reviewFeedback(e.key, verdict, note).then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false))
+    send.then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false))
   }
+  const send = () => run(api.reviewFeedback(e.key, verdict, note))
   const go = verdict === '진행'
+  const part = go ? partlyDone(e) : undefined
+  const passed = part ? approvableLines(e).length : 0
+  const old = stale ? t('새 판을 먼저 보세요', 'See the new version first') : undefined
   return <>
     {error && <span className="error-text">{error}</span>}
+    {passed > 0 && <Button type="button" data-ui="통과한 조건 승인" disabled={busy || stale} title={old ?? t('통과한 조건만 승인합니다. 남은 조건은 이 피드백에 남습니다', 'Approve only the conditions that passed. The rest stay on this feedback')}
+      onClick={() => run(api.approveFeedbackPart(e.key))}>{approvePartName(passed)}</Button>}
     <Button type="button" primary data-ui={go ? '이대로 진행' : '처리 승인'} disabled={busy || stale} onClick={send}
-      title={stale ? t('새 판을 먼저 보세요', 'See the new version first') : go ? t('이 보고서대로 만들게 합니다', 'Have it built as this report says') : t('이 처리를 그대로 끝냅니다', 'Accept this handling as is')}>{go ? t('이대로 진행', 'Go ahead') : t('확인 · 닫기', 'Confirm · close')}</Button>
+      title={old ?? (go ? t('이 보고서대로 만들게 합니다', 'Have it built as this report says') : t('이 처리를 그대로 끝냅니다', 'Accept this handling as is'))}>{part ? restName(part.total - part.met) : go ? t('이대로 진행', 'Go ahead') : t('확인 · 닫기', 'Confirm · close')}</Button>
   </>
 }
 
@@ -149,7 +157,7 @@ export function Compose({ e, focus, start, prefix, approve, pill, marks }: { e: 
   )
   return (
     <ComposeBox value={text} onChange={setText} placeholder={pill && !talks ? t(`${PILL_NAME[choice]} · ${NEEDS_TEXT.includes(choice) ? '적어 주세요' : '덧붙일 말 (선택)'}`, `${PILL_NAME[choice]} · ${NEEDS_TEXT.includes(choice) ? 'write it here' : 'anything to add (optional)'}`) : hint}
-      error={error} focus={focus} rows={pill ? 1 : undefined} chips={<MarkChips kit={marks} />}
+      error={error} focus={focus} chips={<MarkChips kit={marks} />}
       start={pick || (approve && <ApproveButton e={e} inline />)}
       send={{ onSend: send, disabled: busy || !canSend, tip: canSend ? undefined : t('글을 적어야 보낼 수 있습니다', 'Write a reply to send') }}
       waiting={feedbackBucket(e) === '대기' ? (pill ? t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer') : t('관리자의 답을 기다립니다', 'Waiting for the maintainer to answer')) : undefined}

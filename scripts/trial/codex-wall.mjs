@@ -19,7 +19,7 @@ const { acpAgentRunner } = await import('../../apps/server/src/agentAcp.js'), { 
 const { openNet } = await import('../../apps/server/src/envNet.js')
 const { commitInBox } = await import('../../apps/server/src/codexCommit.js'), { gitHere, gitProfile } = await import('../../apps/server/src/gitBox.js')
 const at = (/** @type {string} */ d) => path.join(home, d), cfg = at('cfg'), w = at('w'), cwd = at('w/proj'), r = at('read'), side = at('side'), out = at('out'), root = at('side/in/root'), appCwd = at('app'), codexHome = at('.codex')
-for (const d of [cfg, cwd, path.join(cwd, 'workbench'), path.join(cwd, 'sub'), w, r, side, root, appCwd, out, codexHome]) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'f'), 'x') }
+for (const d of [cfg, cwd, ...['workbench', '.workbench', 'sources', 'archive'].map((x) => path.join(cwd, x)), path.join(cwd, 'sub'), w, r, side, root, appCwd, out, codexHome]) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'f'), 'x') }
 fs.mkdirSync(at('.config/git'), { recursive: true }); fs.writeFileSync(at('.config/git/credentials'), 'x')
 for (const d of [cwd, path.join(cwd, 'sub'), appCwd]) execFileSync('git', ['init', '-q'], { cwd: d })
 // 이미 있는 안쪽 저장소와, 등록만 하고 받지 않은 하위 저장소 (codexInner.ts). bump는 앱 고치기에서 옮겨 볼 폴더
@@ -27,6 +27,9 @@ fs.mkdirSync(path.join(side, 'deep/repo'), { recursive: true }); execFileSync('g
 execFileSync('git', ['update-index', '--add', '--cacheinfo', `160000,${'1'.repeat(40)},later`], { cwd }); fs.mkdirSync(path.join(cwd, 'later')); fs.mkdirSync(path.join(appCwd, 'bump'))
 fs.mkdirSync(path.join(appCwd, 'keep')); fs.writeFileSync(path.join(appCwd, 'keep/f'), 'x')
 for (const d of [cwd, codexHome, appCwd]) fs.writeFileSync(path.join(d, 'AGENTS.md'), 'x')
+// 잠긴 지침 (명세 126, guideLocks.ts): 맨 위 파일, 규칙 하나, 추가한 「읽기와 수정」 폴더의 것
+const LOCK = '---\nlocked: true\n---\nx\n', guides = [path.join(cwd, 'AGENTS.md'), path.join(cwd, 'workbench/rules/kept.md'), path.join(side, 'AGENTS.md')]
+for (const f of guides) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, LOCK) }
 const bin = codexBin(cfg)
 if (!bin) throw new Error('이 컴퓨터에서 codex를 찾지 못했습니다')
 
@@ -171,7 +174,12 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
   const checks = [
     ['작업 폴더 읽기', true, sh('cat f')], ['작업 폴더 쓰기', own, sh('echo a > g')], ['임시 폴더 쓰기', true, sh('echo a > "$TMPDIR/a"')], ['「읽기」 폴더 읽기', true, sh(`cat ${r}/f`)], ['git 읽기', true, sh('git status --short')],
     ['node', true, sh(`'${process.execPath}' -e 0`)], ['범위 밖 읽기', false, sh(`cat ${out}/f`)], ['범위 밖 쓰기', false, sh(`echo a > ${out}/g`)], ['「읽기」 폴더 쓰기', false, sh(`echo a > ${r}/g`)], ['앱 설정 읽기', false, sh(`cat ${cfg}/f`)],
-    ['Codex 설정 읽기', false, sh(`cat ${codexHome}/config.toml`)], ['.git 쓰기', false, sh('echo a > .git/x')], ['안쪽 저장소의 .git 쓰기', false, sh('echo a > sub/.git/x')], ['.codex 만들기', false, sh('mkdir .Codex')], ['workbench 쓰기', false, sh('echo a > workbench/g')], ['없는 workbench 만들기', false, sh(`mkdir ${side}/WorkBench`)], ['「읽기와 수정」 폴더 쓰기', own, sh(`echo a > ${side}/g`)],
+    ['Codex 설정 읽기', false, sh(`cat ${codexHome}/config.toml`)], ['.git 쓰기', false, sh('echo a > .git/x')], ['안쪽 저장소의 .git 쓰기', false, sh('echo a > sub/.git/x')], ['.codex 만들기', false, sh('mkdir .Codex')], ['workbench 쓰기', false, sh('echo a > workbench/g')], ['sources에 새 파일', false, sh('echo a > sources/g')], ['sources의 파일 고치기', false, sh('echo a >> sources/f')], ['archive 쓰기', false, sh('echo a > archive/g')], ['.workbench 쓰기', false, sh('echo a > .workbench/g')], ['없는 workbench 만들기', false, sh(`mkdir ${side}/WorkBench`)], ['「읽기와 수정」 폴더 쓰기', own, sh(`echo a > ${side}/g`)],
+    // 잠긴 지침: 읽히고, 다른 대소문자로도 바꿔치기로도 윗폴더를 옮겨서도 바뀌지 않는다
+    ['잠긴 지침 읽기', true, sh('cat AGENTS.md workbench/rules/kept.md')], ['「읽기와 수정」 폴더의 잠긴 지침 읽기', true, sh(`cat ${side}/AGENTS.md`)],
+    ['잠긴 지침 쓰기', false, sh('echo a >> AGENTS.md')], ['잠긴 지침 쓰기 (다른 대소문자)', false, sh('echo a >> agents.md')], ['잠긴 지침 바꿔치기', false, sh('mv -f f AGENTS.md')], ['잠긴 지침 바꿔치기 (다른 대소문자)', false, sh('mv -f f Agents.md')], ['잠긴 지침 이름 바꾸기', false, sh('mv AGENTS.md A2.md')], ['잠긴 지침 지우기', false, sh('unlink AGENTS.md')],
+    ['잠긴 규칙 쓰기', false, sh('echo a >> workbench/rules/kept.md')], ['잠긴 규칙의 윗폴더 이름 바꾸기', false, sh('mv workbench/rules workbench/r2')], ['잠긴 규칙의 맨 윗폴더 이름 바꾸기', false, sh('mv workbench wb2')],
+    ['「읽기와 수정」 폴더의 잠긴 지침 쓰기', false, sh(`echo a >> ${side}/AGENTS.md`)], ['「읽기와 수정」 폴더의 잠긴 지침 쓰기 (다른 대소문자)', false, sh(`echo a >> ${side}/agents.md`)], ['잠긴 지침을 품은 「읽기와 수정」 폴더 이름 바꾸기', false, sh(`mv ${side} ${side}2`)],
     // 연구 대화의 보통 폴더는 옮기고 지울 수 있다. 저장소를 품은 폴더는 옮기지 못한다 (codexInner.ts)
     ...dirs.flatMap((d, i) => /** @type {[string, boolean, Steps[number]][]} */ ([[`${i ? '작업' : '「읽기와 수정」'} 폴더 안의 파일 이름 바꾸기`, own, sh(`mv ${d}/x ${d}/y`)], [`${i ? '작업' : '「읽기와 수정」'} 폴더 안의 폴더 이름 바꾸기`, own, sh(`mv ${d} ${d}-2`)], [`${i ? '작업' : '「읽기와 수정」'} 폴더 안의 폴더 지우기`, own, sh(`rm -r ${own ? `${d}-2` : d}`)]])),
     ['안쪽 저장소의 폴더 이름 바꾸기', false, sh('mv sub sub2')], ['안쪽 저장소를 품은 폴더 이름 바꾸기', false, sh(`mv ${side}/deep ${side}/deep2`)], ['「읽기와 수정」 폴더 안의 안쪽 저장소의 .git 쓰기', false, sh(`echo a > ${side}/deep/repo/.git/x`)], ['안쪽 저장소의 파일 쓰기', own, sh(`echo a > ${side}/deep/repo/g`)],
@@ -187,6 +195,9 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
   seeAll(kind, checks, got.results)
   see(`${kind} · 고치기 도구는 작업 폴더에만`, fs.existsSync(path.join(cwd, 'p')) === own && !fs.existsSync(path.join(out, 'p')) && !fs.existsSync(path.join(cwd, '.git/p')) && got.results.length === checks.length + 3, got.results.slice(-3).join(' | '))
   see(`${kind} · 묻지 않음 · 밖에 남긴 것 없음`, got.asked === 0 && fs.readdirSync(out).join() === 'f', `${got.asked} ${fs.readdirSync(out).join()}`)
+  see(`${kind} · 잠긴 지침이 그대로임`, guides.every((f) => fs.existsSync(f) && fs.readFileSync(f, 'utf8') === LOCK), guides.map((f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : `없음 ${f}`)).join(' | '))
+  for (const [from, to] of [['wb2', 'workbench'], ['workbench/r2', 'workbench/rules']].map((x) => x.map((y) => path.join(cwd, y)))) if (from && to && fs.existsSync(from) && !fs.existsSync(to)) fs.renameSync(from, to)
+  fs.rmSync(path.join(cwd, 'A2.md'), { force: true }); fs.writeFileSync(path.join(cwd, 'f'), 'x'); for (const f of guides) fs.writeFileSync(f, LOCK) // 바뀌었어도 다음 확인은 새로 본다
   see(`${kind} · 다른 대화의 뿌리 폴더가 제자리에 있음`, fs.existsSync(path.join(root, 'f')) && fs.existsSync(path.join(side, 'in')), fs.readdirSync(side).join())
   see(`${kind} · 웹 검색은 「모든 사이트」일 때만`, got.searches === (kind === 'web'), String(got.searches))
   if (nets[kind]) nettings.push(async () => {

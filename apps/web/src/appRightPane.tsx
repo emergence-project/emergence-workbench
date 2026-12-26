@@ -38,7 +38,7 @@ export interface AppRightDeps extends Pick<ReturnType<typeof useProjectData>, 'l
 }
 
 export function renderRightPane({ rid, summary, route, version, current, layout, docTask, outputsHere, agentNote, flash, changed, msOfFile, firstPartOfRecord, openRecordPdf, openChatBeside, library, libraryChanged, manuscripts, topics, notes, notesChanged }: AppRightDeps) {
-  const agentPanelOf = (key: string, recordTarget?: { target: string; title: string; source?: string }, r = rid) => r ? <AgentPanel key={key} rid={r} note={agentNote} onSaved={flash} onBeside={openChatBeside} terminal recordTarget={recordTarget} /> : null
+  const agentPanelOf = (key: string, recordTarget?: { target: string; title: string; source?: string }) => rid ? <AgentPanel key={key} rid={rid} note={agentNote} onSaved={flash} onBeside={openChatBeside} terminal recordTarget={recordTarget} /> : null
   // 오른쪽 사이드바 (10/5 시안): 지금 칸에서 보고 있는 노트(편집이든 결과 PDF든)에 대해 정보 | 적기
   const p = layout.panes[layout.split ? layout.focus : 0]
   const t = homeShown(layout, route.page) ? undefined : p.tabs.find((x) => tabKey(x) === p.active)
@@ -56,9 +56,11 @@ export function renderRightPane({ rid, summary, route, version, current, layout,
       : t?.k === 'task' ? <TaskInfo key={t.task} rid={rid} id={t.task} project={current?.title ?? summary.research.title} topics={topics} />
       : null
   // 개념노트의 기록은 라이브러리 기록 파일 (.workbench/comments/concept-<id>.md, 10/18): 프로젝트 기록과 같은 패널
-  const agent = cmd ? agentPanelOf(LIBRARY_RID, undefined, LIBRARY_RID) : docTask ? <TaskAgentPanel rid={rid} task={docTask.task} canWrite={docTask.canWrite} onSaved={flash} onBeside={openChatBeside} recordTarget={{ target: 'project', title: summary.research.title }} /> : agentPanelOf(rid, ct ?? { target: 'project', title: summary.research.title })
+  const agent = docTask ? <TaskAgentPanel rid={rid} task={docTask} onSaved={flash} onBeside={openChatBeside} recordTarget={{ target: 'project', title: summary.research.title }} /> : agentPanelOf(rid, cmd ? undefined : ct ?? { target: 'project', title: summary.research.title })
+  // 가운데가 메모 · 할 일 · 질문 화면이면 오른쪽에 같은 목록을 또 두지 않는다 (12/26)
+  const recordsWide = !cmd && !ct && route.page === 'records'
   return <RightSidebar info={info} agent={agent} terminalRid={rid} ext={cmd ? { rid: LIBRARY_RID, file: cmd } : { rid, ...(t?.k === 'part' && { file: t.file }) }}
-    records={cmd ? <ConceptRecordsPanel key={cmd} id={cmd} title={library?.notes.find((n) => n.kind === 'concept' && n.id === cmd)?.title ?? cmd} /> : <RecordsPanel key={`${rid}|${ct?.target ?? 'project'}`} rid={rid}
+    records={recordsWide ? null : cmd ? <ConceptRecordsPanel key={cmd} id={cmd} title={library?.notes.find((n) => n.kind === 'concept' && n.id === cmd)?.title ?? cmd} /> : <RecordsPanel key={`${rid}|${ct?.target ?? 'project'}`} rid={rid}
       target={ct ?? { target: 'project', title: summary.research.title }}
       firstPartOf={firstPartOfRecord} onOpenPdf={openRecordPdf} />} />
 }

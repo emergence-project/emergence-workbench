@@ -33,6 +33,8 @@ export function registerGoogle(app: FastifyInstance, ctx: RouteContext, google: 
   setDeviceLogout('google', async () => { if (google.status().connected) { await google.disconnect(); lastPush = null } })
   setDeviceAccounts('google', () => { const s = google.status(); return s.connected && !s.mock ? [{ kind: 'google' }] : [] })
   const { registry } = ctx
+  // 앱 비밀번호를 잊었을 때 지우는 것 (명세 140 D4)
+  ctx.password.keeps('google', { names: () => { const s = google.status(); return s.connected ? [s.email ?? 'Google'] : [] }, wipe: async () => { if (google.status().connected) { await google.disconnect(); lastPush = null } } })
 
   const snapshot = async (): Promise<SyncedSettings> => ({
     version: 1,

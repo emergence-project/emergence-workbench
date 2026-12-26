@@ -5,7 +5,7 @@ title: { ko: 코드 지도와 검사, en: Code map and checks }
 summary:
   ko: 새 화면 · API · 저절로 도는 일을 어느 파일에 더하는지, 검사와 CI가 무엇을 보는지입니다.
   en: Which file a new screen, API or background job goes in, and what the checks and CI look at.
-code: [apps/server/src/app.ts, apps/server/src/routes/context.ts, apps/server/src/routes/apiIndex.ts, apps/server/src/scheduler.ts, apps/server/src/fsutil.ts, apps/server/src/git.ts, apps/server/src/testkit.ts, apps/web/src/router.ts, apps/web/src/queries.ts, apps/web/src/globalPages.tsx, apps/web/src/api/http.ts, apps/web/src/api.ts, apps/web/src/i18n.ts, apps/web/src/uiNames*.json, apps/web/src/autosave.ts, apps/web/src/unsent.ts, apps/web/src/main.tsx, apps/server/src/workbench.ts, apps/server/src/projectReadCache.ts, apps/server/src/readCache.ts, apps/server/src/yamlFile.ts, apps/server/src/watcher.ts, apps/server/src/eventSockets.ts, apps/server/src/netError.ts, apps/server/src/i18n.ts, packages/core/src/i18n.ts, packages/core/src/time.ts, packages/core/src/front-matter.ts, packages/core/src/index.ts, apps/server/src/server.ts, apps/server/src/static.ts, apps/server/src/testSetup.ts, apps/web/src/App.tsx, apps/web/src/appTabs.tsx, apps/web/src/appRightPane.tsx, apps/web/src/useRailOrder.ts, apps/web/src/useFlashToast.ts, apps/web/src/usePageH1.ts, apps/web/src/appHooks.ts, apps/web/src/lazyPages.tsx, apps/web/src/store.ts, apps/web/src/projectData.ts, apps/web/src/projectQueries.ts, apps/web/src/queryResults.ts, apps/web/src/format.ts, apps/web/src/polyfills.ts, apps/web/src/CrashScreen.tsx, apps/web/src/uiNames.ts]
+code: [apps/server/src/app.ts, apps/server/src/routes/context.ts, apps/server/src/routes/apiIndex.ts, apps/server/src/scheduler.ts, apps/server/src/fsutil.ts, apps/server/src/git.ts, apps/server/src/testkit.ts, apps/web/src/router.ts, apps/web/src/queries.ts, apps/web/src/globalPages.tsx, apps/web/src/lazyPages.tsx, apps/web/src/aboutLazy.ts, apps/web/src/api/http.ts, apps/web/src/api.ts, apps/web/src/i18n.ts, apps/web/src/uiNames*.json, apps/web/src/autosave.ts, apps/web/src/unsent.ts, apps/web/src/main.tsx, apps/server/src/workbench.ts, apps/server/src/projectReadCache.ts, apps/server/src/readCache.ts, apps/server/src/yamlFile.ts, apps/server/src/watcher.ts, apps/server/src/eventSockets.ts, apps/server/src/netError.ts, apps/server/src/i18n.ts, packages/core/src/i18n.ts, packages/core/src/time.ts, packages/core/src/front-matter.ts, packages/core/src/index.ts, apps/server/src/server.ts, apps/server/src/static.ts, apps/server/src/testSetup.ts, apps/web/src/App.tsx, apps/web/src/appTabs.tsx, apps/web/src/appRightPane.tsx, apps/web/src/useRailOrder.ts, apps/web/src/useFlashToast.ts, apps/web/src/usePageH1.ts, apps/web/src/appHooks.ts, apps/web/src/lazyPages.tsx, apps/web/src/store.ts, apps/web/src/projectData.ts, apps/web/src/projectQueries.ts, apps/web/src/queryResults.ts, apps/web/src/format.ts, apps/web/src/polyfills.ts, apps/web/src/CrashScreen.tsx, apps/web/src/uiNames.ts]
 ---
 <!-- ko -->
 - 여러 대화가 동시에 고쳐도 덜 부딪히게 나눈 자리입니다. 기능마다의 파일은 그 기능의 절에 있습니다.
@@ -24,6 +24,7 @@ code: [apps/server/src/app.ts, apps/server/src/routes/context.ts, apps/server/sr
   - 상단바 · 레일 · 패널은 `App.tsx`, 프로젝트 사이드바는 `Sidebar.tsx`, 둘이 함께 읽는 자료는 `projectData.ts`의 `useProjectData`입니다.
   - 서버 자료는 화면 캐시(`queries.ts`)에 키로 두고, 파일 알림은 `invalidationKeys` 표가 고른 키만 다시 받습니다. 새 화면은 `useQuery`와 그 표에 한 줄을 씁니다. 아직 옮기지 않은 화면만 `version`(`App.tsx`)으로 다시 받습니다.
   - 프로젝트에 속하지 않는 화면(지식 · 피드백 · 앱 문서 · 설정)은 `globalPages.tsx` 목록에 더합니다. 주소와 화면은 `router.ts`, 프로젝트 안의 탭은 `Workspace.tsx`의 `Tab`과 `appTabs.tsx`의 `renderAppTab`에 더합니다.
+  - 소개와 규칙의 글은 커서 첫 화면이 받지 않습니다. 앱 문서 화면은 `lazyPages.tsx`로, 전체 검색처럼 그 글을 쓰는 다른 곳은 `aboutLazy.ts`로 쓸 때 받습니다.
   - 서버 호출은 `api/<갈래>.ts`에 두고 `api.ts`에 `export *` 한 줄을 더합니다. 공통 도우미는 `api/http.ts`입니다. 화면의 순수 함수 테스트는 `src/*.test.ts`(vitest)입니다.
   - 스타일은 `tokens.css`와 `styles/<화면>.css`입니다. `main.tsx`의 import 차례가 우선순위라, 새 화면은 자기 파일을 맨 아래에 더하고 남의 화면 파일은 고치지 않습니다. 여러 화면이 쓰는 부품은 `styles/parts/`에 둡니다.
   - 화면 글은 `t('한국어', 'English')`로 씁니다(서버는 `apps/server/src/i18n.ts`). 저장 값은 한국어 그대로 두고 보여 줄 때만 `shown()`을 씁니다. 영어 예제는 `pnpm dev:en` · `pnpm shots --lang en`과 `fixtures/en/`입니다. 연구 파일에 쓰는 글(일지 머리, STATUS.md, 코멘트 파일)은 읽는 코드가 한국어로 찾으므로 아직 한국어입니다.
@@ -44,7 +45,6 @@ code: [apps/server/src/app.ts, apps/server/src/routes/context.ts, apps/server/sr
   - `pnpm agent:status <폴더>`: 지금 상태(할 일 · 맡긴 일 · 질문 · 검토 대기 · 최근 기록). `--section <절>`, `--full`, `--all`
   - `pnpm agent:check <폴더>`: 직접 고친 파일의 형식과 공통 규칙이 막는 변경을 검사(읽기만)
   - `pnpm agent:records <폴더>` · `pnpm agent:answer <폴더> <대상> <id> "<답>"`: 기록 보기와 답하기. `--unanswered` · `--replied` · `--unsorted`
-  - `pnpm agent:problem <폴더> …`: 흐름의 주장과 시도를 읽고 씀
   - `pnpm agent:feedback <피드백 폴더> --me <이름>`: 피드백의 에이전트 차례를 보고 맡음(`--peek`은 보기만)
 - **에이전트가 만든 명령 돌리기.** 실제로 돌려 보는 검증은 [생성한 명령 돌리기](#/about/building/generated-commands)를 따릅니다.
 <!-- en -->
@@ -64,6 +64,7 @@ code: [apps/server/src/app.ts, apps/server/src/routes/context.ts, apps/server/sr
   - The top bar, rail and panels are in `App.tsx`, the project sidebar in `Sidebar.tsx`, and the data both read in `useProjectData` of `projectData.ts`.
   - Server data sits in the screen cache (`queries.ts`) under keys, and a file notice refetches only the keys the `invalidationKeys` table picks. A new screen adds `useQuery` and one line to that table. Only screens not yet moved still refetch through `version` (`App.tsx`).
   - Screens outside a project (Knowledge, Feedback, App docs, Settings) are added to the list in `globalPages.tsx`. Addresses and screens are in `router.ts`; tabs inside a project are added to `Tab` in `Workspace.tsx` and `renderAppTab` in `appTabs.tsx`.
+  - The text of the About and the rules is large, so the first screen does not load it. The App docs screens load it through `lazyPages.tsx`, and other places that use it, such as global search, load it through `aboutLazy.ts` when needed.
   - Server calls go in `api/<area>.ts`, with one `export *` line in `api.ts`. Shared helpers are in `api/http.ts`. Pure-function tests for the screens are `src/*.test.ts` (vitest).
   - Styles are `tokens.css` and `styles/<screen>.css`. The import order in `main.tsx` is the priority, so a new screen adds its own file at the bottom and does not edit another screen's file. Parts shared by several screens go in `styles/parts/`.
   - Screen text is written as `t('Korean', 'English')` (the server uses `apps/server/src/i18n.ts`). Stored values stay in Korean and are shown with `shown()`. The English sample is `pnpm dev:en` and `pnpm shots --lang en` with `fixtures/en/`. Text written into research files (journal headers, STATUS.md, comment files) is still Korean, because the code that reads it looks for Korean.
@@ -84,6 +85,5 @@ code: [apps/server/src/app.ts, apps/server/src/routes/context.ts, apps/server/sr
   - `pnpm agent:status <folder>`: the current state (to-dos, delegated tasks, questions, reviews waiting, recent records). `--section <name>`, `--full`, `--all`
   - `pnpm agent:check <folder>`: checks the format of files edited by hand and changes the shared rules block (read-only)
   - `pnpm agent:records <folder>` and `pnpm agent:answer <folder> <target> <id> "<answer>"`: view and answer records. `--unanswered`, `--replied`, `--unsorted`
-  - `pnpm agent:problem <folder> …`: reads and writes a flow's claims and attempts
   - `pnpm agent:feedback <feedback folder> --me <name>`: shows and takes the agent's turn in feedback (`--peek` only looks)
 - **Running commands an agent generated.** Checks that really run them follow [Running generated commands](#/about/building/generated-commands).

@@ -5,6 +5,7 @@
  * - `.git`은 읽기만 한다. 커밋은 앱의 도구가 한다 (codexCommit.ts). 그래서 worktree의 본체도 쓰기로 열지 않는다.
  * - 작업 폴더 안의 다른 `.git`은 읽지도 못한다 (로그인이 적혀 있을 수 있다).
  * - 연구 저장소의 `workbench/`는 읽기만 한다. Claude 대화는 명령 글의 판정이 막던 것이다 (core NEVER workbench-write).
+ * - 저장소 맨 위의 나머지 닫힌 폴더(agentResearchWrite.ts CLOSED_TOP)도 읽기만 한다. Claude는 쓰기 도구에만 닫는데, Codex의 묶음은 고치기와 셸을 가르지 못해 셸도 쓰지 못한다.
  * - 작업 폴더를 품은 「읽기와 수정」 폴더는 읽기만 한다. 무늬로는 이 대화의 저장소만 빼고 막을 수 없다.
  * - 앱 고치기의 보호 경로는 읽기만 한다. 격리된 Codex의 고치기는 묻지 않아, 보호 경로의 카드도 뜨지 않는다.
  * - 안쪽 `.git`은 연구 대화에서 대화를 열 때 찾아 하나씩 막는다 (codexInner.ts, 12/25 사용자). 앱 고치기 대화와, 다 찾지 못한 대화는 무늬로 막는다: 새 안쪽 저장소도 막지만, Codex가 무늬에 맞을 수 있는 폴더를 모두 묶어 폴더의 이름을 바꾸거나 폴더를 지우지 못한다 (파일은 된다).
@@ -14,8 +15,10 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { within } from './agentPlaces.js'
+import { CLOSED_TOP } from './agentResearchWrite.js'
 import { gitDirsOf, type SandboxPlan } from './agentSandbox.js'
 import { realAt } from './envFolderParts.js'
+import { lockedGuides } from './guideLocks.js'
 import type { InnerGits } from './codexInner.js'
 import type { OpenNet } from './envNet.js'
 import type { Wall } from './envFolders.js'
@@ -68,9 +71,11 @@ export function codexProfile(plan: SandboxPlan, wall: Wall, o: { cwd: string; re
   for (const p of writes) map[p] = 'write'
   // 고치지 못할 자리는 지금 읽히는 곳만 「읽기」로 적는다: 닫힌 곳에 적으면 거꾸로 열린다
   for (const p of [...gits, ...shut]) if (accessAt(map, p) === 'write') map[p] = 'read'
-  const globs: string[] = plan.filesystem.denyWrite.filter((p) => isGlob(p) && !p.includes(anyCase('.git')) && !gits.some((g) => p.startsWith(`${g}/`)))
+  // 이름을 이미 「읽기」로 적은 잠긴 지침의 대소문자 꼴만은 무늬로 옮기지 않는다: 여기서는 무늬가 읽기까지 막아, 에이전트가 지침을 읽지 못한다
+  const readable = new Set((o.app ? [] : [cwd, ...wall.write]).flatMap(lockedGuides).filter((p) => accessAt(map, p) === 'read').map((p) => p.toLowerCase()))
+  const globs: string[] = plan.filesystem.denyWrite.filter((p) => isGlob(p) && !p.includes(anyCase('.git')) && !gits.some((g) => p.startsWith(`${g}/`)) && !readable.has(p.replace(/\[([a-z])[A-Z]\]/g, '$1').toLowerCase()))
   for (const d of writes.filter((w) => w === cwd || wall.write.includes(w))) {
-    for (const name of [...KEPT, ...(o.app ? [] : ['workbench'])]) {
+    for (const name of [...KEPT, ...(o.app ? [] : d === cwd ? CLOSED_TOP : ['workbench'])]) {
       const at = named(d, name)
       if (at.length) for (const p of at) map[p] = 'read'
       else globs.push(path.join(d, anyCase(name)), `${path.join(d, anyCase(name))}/**`) // 맥의 파일 이름은 대소문자를 가리지 않는다: 없는 이름은 모든 꼴을 막는다

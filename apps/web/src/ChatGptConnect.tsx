@@ -2,6 +2,7 @@ import type { CodexStatus } from '@rw/core/contract/settings'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import { askPassword } from './appPassword'
 import { AgentLogo } from './agentLogos'
 import { t } from './i18n'
 import { qk } from './queries'
@@ -35,8 +36,18 @@ export function ChatGptConnect({ onDone }: { onDone(): void }) {
   })
   const client = useQueryClient()
   const start = useMutation({
-    mutationFn: (step: 'install' | 'login') => step === 'install' ? api.installCodex() : api.loginCodex(),
-    onSuccess: (s) => client.setQueryData(qk.codex, s),
+    // 받기에는 묻지 않고, 로그인을 시작할 때 앱 비밀번호를 묻는다. 취소하면 거기서 멈춘다
+    mutationFn: async (step: 'install' | 'login') => {
+      if (step === 'install') return api.installCodex()
+      let s: CodexStatus | undefined
+      await askPassword({
+        title: t('ChatGPT로 로그인할까요?', 'Sign in with ChatGPT?'), ok: t('로그인', 'Sign in'), kept: t('로그인하지 않았습니다.', 'You were not signed in.'),
+        hint: t('브라우저가 열리면 ChatGPT 계정으로 로그인합니다.', 'When the browser opens, sign in with your ChatGPT account.'),
+        run: async (password) => { s = await api.loginCodex(password) },
+      })
+      return s
+    },
+    onSuccess: (s) => { if (s) client.setQueryData(qk.codex, s); else setGoing(false) },
     onError: () => setGoing(false),
   })
   const s = status.data

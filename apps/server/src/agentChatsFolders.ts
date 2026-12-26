@@ -12,6 +12,7 @@ import { envOf, type ChatEnv } from '@rw/core'
 import { realAt, type AddedFolder } from './envFolderParts.js'
 import { commitInBox } from './codexCommit.js'
 import { openNet, type OpenNet } from './envNet.js'
+import { lockedGuides } from './guideLocks.js'
 import { readProtectedList } from './protectedList.js'
 import { WorkbenchError } from './workbench.js'
 import { foldersLost, holdsWall, sameAccess, wallBrief, type ChatFolders, type Wall } from './envFolders.js'
@@ -31,10 +32,14 @@ export function codexEdited(repo: string, tool: string, input: Record<string, un
 export abstract class AgentChatsFolders extends AgentChatsBase {
   /** 이 대화의 환경이 정한 폴더 (명세 138). 앱 개발 대화가 피드백을 맡았으면 그 그림과 개인 저장소의 공개용 자리도 파일 도구로 읽는다 (셸은 닫힌 채). 바깥 자리를 고칠 수 있는지(lent)도 함께 */
   protected foldersOf(c: Stored): (ChatFolders & { lent: boolean }) | undefined {
-    const f = this.deps.folders?.(c, { mine: this.ownFolders([c]), all: this.ownFolders() }), app = this.workOf(c)
+    const f = this.deps.folders?.(c, { mine: this.ownFolders([c]), all: this.ownFolders() }), app = this.workOf(c), s = this.sessions.get(c.id)
+    // 에이전트를 열 때 격리를 만들기 전에 처음 부른다: 그때의 잠금을 적어 두고 wallMoved가 견준다
+    if (s) s.locked ??= this.locksOf(c, f)
     if (!f) return undefined
     return { ...f, files: [...new Set([...f.files, ...this.feedbackPlaces(c).map(realAt)])], lent: !!app && !app.profile?.id && !!this.deps.lent?.().length, ...(app && !app.profile?.id && { kept: readProtectedList() }) }
   }
+  /** 이 대화의 격리가 쓰기를 막을 잠긴 지침 (guideLocks.ts): 작업 폴더와 추가한 「읽기와 수정」 폴더 */
+  private locksOf(c: Stored, f: ChatFolders | undefined): string { return this.workOf(c) ? '' : [this.cwdOf(c), ...(f?.write ?? [])].flatMap(lockedGuides).join('\n') }
   /** 「이 대화만」 허락한 폴더 (agentEnvAsk.ts) */
   ownFolders(of: Iterable<Stored> = this.chats.values()): AddedFolder[] { return [...of].flatMap((c) => c.archived ? [] : c.own?.folders ?? []) }
   /** 피드백을 맡은 앱 개발 대화가 묻지 않고 읽는 곳: 피드백 폴더(그림)와 개인 저장소의 공개용 자리 (personalReadable) */
@@ -59,7 +64,9 @@ export abstract class AgentChatsFolders extends AgentChatsBase {
   /** 환경이 바뀌어 에이전트를 다시 열어야 하는가. Codex의 접속은 열 때 정해져, 그것이 바뀌어도 다시 연다 */
   protected wallMoved(c: Stored, s: Session): boolean {
     if (s.codexNet !== undefined && s.codexNet !== JSON.stringify(this.openNetOf(c))) return true
-    const now = s.folders && this.foldersOf(c)
+    // 잠긴 지침은 벽이 없는 격리(리눅스)에서도 견준다. 격리가 없으면 명령마다 다시 읽어 다시 열 것이 없다
+    const now = (s.folders || c.isolated) && this.foldersOf(c)
+    if (c.isolated && s.locked !== undefined && s.locked !== this.locksOf(c, now || undefined)) return true
     return !!s.stale || (!!s.folders && !(now && sameAccess(s.folders, now) && s.folders.lent === now.lent))
   }
   /** 뒤에서 명령이 도는가: 에이전트를 닫으면 그 명령이 끊긴다 */
@@ -96,6 +103,10 @@ export abstract class AgentChatsFolders extends AgentChatsBase {
   /** 환경의 네트워크를 좁힌 뒤: 격리는 한 번 연 사이트를 에이전트가 닫힐 때까지 열어 두므로, 그 환경의 에이전트를 닫는다 */
   netNarrowed(env: ChatEnv): void {
     for (const [id, s] of this.sessions) { const c = this.chats.get(id); if (c && envOf(c.rid) === env) { this.narrowedNote(c); this.shut(c, s) } }
+  }
+  /** 환경의 MCP 서버가 바뀐 뒤 (agentMcp.ts): 서버는 에이전트를 열 때 붙으므로, 그 환경의 Claude 에이전트를 닫아 다음 지시에 다시 연다. 다른 에이전트에는 붙지 않는다 */
+  toolsChanged(envs: readonly ChatEnv[]): void {
+    for (const [id, s] of this.sessions) { const c = this.chats.get(id); if (c && (!c.agent || c.agent === 'claude-code') && envs.includes(envOf(c.rid))) this.shut(c, s) }
   }
   /** 「늘 허락한 것」에서 「이 대화만」 허락한 폴더나 사이트를 뺀다 */
   protected dropOwn(c: Stored, label: string): void {

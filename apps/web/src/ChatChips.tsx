@@ -7,8 +7,8 @@ import { uiShown } from './uiNames'
 import { addOpenChat } from './openChats'
 import { TextButton } from './parts/Button'
 
-/** 입력란에 붙인 첨부 하나의 열쇠 (딸린 그림을 찾고 칩을 펼칠 때) */
-export const attachKey = (a: Attach) => `${a.kind}\u0000${a.ref}\u0000${a.text ?? a.label}`
+/** 입력란에 붙인 첨부 하나의 열쇠 (딸린 그림을 찾고 칩을 펼칠 때). 같은 글에 다른 말을 적어 붙이면 다른 첨부다 */
+export const attachKey = (a: Attach) => `${a.kind}\u0000${a.ref}\u0000${a.text ?? a.label}${a.note ? `\u0000${a.note}` : ''}`
 
 /** 펼친 첨부 칩: 그림 · 경로 · 전문과 「그림 빼기 · 첨부 지우기」 (11/30 시안 1절 안 B) */
 export function ChipPeek({ id, auto, attach, images, onDropImage, onRemove }: {
@@ -23,6 +23,7 @@ export function ChipPeek({ id, auto, attach, images, onDropImage, onRemove }: {
       {im && <img src={`data:${im.type};base64,${im.data}`} alt={im.name} />}
       {a && <div className="ac-chip-pop-path">{a.kind === 'element' ? uiShown(head ?? a.label) : a.ref}</div>}
       {a && (a.kind === 'element' ? rest.join('\n') : a.text) && <div className="ac-chip-pop-text">{a.kind === 'element' ? rest.join('\n') : a.text}</div>}
+      {a?.note && <div className="ac-chip-pop-text ac-chip-pop-note">{a.note}</div>}
       <div className="ac-chip-pop-bar"><span className="sp" />
         {a && im && <TextButton type="button" onClick={() => onDropImage(attachKey(a))}>{t('그림 제거', 'Remove picture')}</TextButton>}
         <TextButton type="button" onClick={onRemove}>{t('첨부 제거', 'Remove attachment')}</TextButton>
@@ -45,18 +46,20 @@ export function ImageCard({ im, open, onOpen, onRemove }: { im: ImageIn & { name
 }
 
 /** 글 첨부 타일 (12/25 사용자가 고른 시안 attach A): 그림 카드와 같은 높이(--attach-thumb)의 타일 하나에 종류 기호 · 종류 이름, 그 아래 이름 두 줄.
- * 딸린 그림(화면 요소)이 있으면 종류 기호 자리에 작은 그림. × 는 그림 카드처럼 오른쪽 위. 누르면 위에 펼쳐 보기(ChipPeek) */
-export function AttachTile({ kind, label, title, im, open, onOpen, onRemove }: {
-  kind: AttachKind; label: string; title: string; im?: ImageIn; open: boolean; onOpen(): void; onRemove(): void
+ * 딸린 그림(화면 요소)이 있으면 종류 기호 자리에 작은 그림. × 는 그림 카드처럼 오른쪽 위. 누르면 위에 펼쳐 보기(ChipPeek).
+ * note: 고른 글에 적은 말 (12/26). 고른 글은 한 줄로 흐리게, 그 아래 적은 말 */
+export function AttachTile({ kind, label, title, note, im, open, onOpen, onRemove }: {
+  kind: AttachKind; label: string; title: string; note?: string; im?: ImageIn; open: boolean; onOpen(): void; onRemove(): void
 }) {
   return (
-    <span className={`ac-tile${open ? ' on' : ''}`} data-ui="첨부 칩">
+    <span className={`ac-tile${note ? ' has-note' : ''}${open ? ' on' : ''}`} data-ui="첨부 칩">
       <button type="button" className="ac-tile-open" title={title} aria-label={`${ATTACH_NAME[kind]} · ${label}`} aria-expanded={open} onClick={onOpen}>
         <span className="ac-tile-head">
           {im ? <img className="ac-tile-pic" src={`data:${im.type};base64,${im.data}`} alt="" /> : <span className="ac-tile-ico" aria-hidden>{ATTACH_ICON[kind]}</span>}
           <span className="ac-tile-kind">{ATTACH_NAME[kind]}</span>
         </span>
         <span className="ac-tile-name">{label}</span>
+        {note && <span className="ac-tile-note">{note}</span>}
       </button>
       <button type="button" className="ac-thumb-x" aria-label={t('제거', 'Remove')} onClick={onRemove}>{Icon.x}</button>
     </span>
@@ -98,8 +101,8 @@ export function useInbox(rid: string, take: (a: Inbound[]) => void, el?: RefObje
 }
 
 /** 지금 보는 문서: 입력란에 저절로 붙는다. 노트, 또는 작업물의 파일(kind 'file', 12/22). 이름과 경로만 가고, 에이전트는 필요할 때만 읽는다(onScreen, 12/25) */
-export interface AutoDoc { file: string; title: string; kind?: 'file' }
-export const docAttach = (d: AutoDoc): Attach => ({ kind: d.kind ?? 'note', ref: d.file, label: d.title, onScreen: true })
+export interface AutoDoc { file: string; title: string; kind?: 'file'; /** 글 대신 붙일 말 (PR 하나에 대해 물을 때) */ text?: string }
+export const docAttach = (d: AutoDoc): Attach => d.text ? { kind: 'selection', ref: d.file, label: d.title, text: d.text } : ({ kind: d.kind ?? 'note', ref: d.file, label: d.title, onScreen: true })
 
 /** 첨부 종류의 기호 (첨부 타일의 머리) */
 export const ATTACH_ICON: Record<AttachKind, ReactNode> = { note: Icon.memo, topic: Icon.card, file: Icon.clip, selection: Icon.quote, paper: Icon.paper, record: Icon.comment, connector: Icon.link, element: Icon.inspect, terminal: Icon.terminal, screen: Icon.screen }

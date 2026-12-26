@@ -20,7 +20,9 @@ import { setGitBox } from './git.js'
 
 const BIN = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'boxbin')
 const real = (p: string) => { try { return fs.realpathSync.native(p) } catch { return path.resolve(p) } }
-const q = (s: string) => `"${s.replace(/[\\"]/g, '\\$&')}"`
+/** 그 git 스크립트 하나 (적힌 자리와 실제 자리). 에이전트의 명령도 PATH에서 이것을 먼저 만나므로 대화의 벽이 이 파일은 읽게 연다 (envFolders.ts wallFor). 닫혀 있으면 sh · node가 부르는 git이 거기서 멈춘다 */
+export const GIT_WRAPPER = [...new Set([path.join(BIN, 'git'), real(path.join(BIN, 'git'))])]
+const q= (s: string) => `"${s.replace(/[\\"]/g, '\\$&')}"`
 const under = (p: string) => `(subpath ${q(p)})`
 
 /** 제 .git에서 쓰지 못하는 자리 (agentSandbox.ts GIT_KEPT와 같은 까닭). 맥의 파일 이름은 대소문자를 가리지 않는다 */

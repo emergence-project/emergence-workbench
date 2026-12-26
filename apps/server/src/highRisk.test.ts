@@ -50,6 +50,8 @@ describe('고위험 영역 목록', () => {
 
   it('합치기 코드에서 나눈 맡기 코드와 그 시험도 관문의 파일이다 (명세 133 PR 4)', () => {
     for (const f of ['apps/server/src/appTake.ts', 'apps/server/src/appTake.test.ts']) expect(riskAreaOf(f)?.key, f).toBe('gate')
+    // 카드 없이 합치는 판단과 검토의 모델 (12/26)
+    for (const f of ['specMerge', 'reviewerModel']) for (const x of ['.ts', '.test.ts']) expect(riskAreaOf(`apps/server/src/${f}${x}`)?.key, f + x).toBe('gate')
   })
 
   it('앱 문서의 글을 PR로 만들어 합치는 코드와 그 시험도 관문의 파일이다 (명세 133 PR 5)', () => {
@@ -62,6 +64,25 @@ describe('고위험 영역 목록', () => {
 
   it('다르게 정한 판단이 사용자의 말인지 가리는 코드도 관문의 파일이다 (명세 133 PR 7)', () => {
     for (const f of ['packages/core/src/spec-progress.mjs', 'packages/core/src/spec-progress.d.mts', 'apps/server/src/appDocsCourse.test.ts']) expect(riskAreaOf(f)?.key, f).toBe('gate')
+  })
+
+  it('앱 비밀번호와 그것을 묻는 일의 표도 막는다 (명세 140)', () => {
+    for (const f of ['apps/server/src/appPassword.ts', 'apps/server/src/appPasswordGuard.ts', 'apps/server/src/routes/appPassword.ts', 'apps/server/src/appPassword.test.ts', 'apps/server/src/appPasswordGuard.test.ts']) expect(riskAreaOf(f)?.key, f).toBe('password')
+  })
+
+  it('격리 벽 · 돈 한도 · git을 다루는 파일도 막는다 (12/26). 넣은 파일은 실제로 있다', () => {
+    const at = (key: string) => HIGH_RISK_AREAS.find((a) => a.key === key)!.paths
+    const src = (...names: string[]) => names.map((n) => `apps/server/src/${n}.ts`)
+    const want = {
+      wall: [...src('appBox', 'appKey', 'agentIsolation', 'envFolderParts', 'envFolders', 'envNet', 'routes/envFolders', 'agentEnvAsk', 'codexBox', 'codexProfile', 'codexInner', 'texBox', 'plugins/verification/checkBox'), 'apps/server/codexbox/shim.mjs', 'scripts/service.sh'],
+      money: src('agentAccounts', 'agentLimits', 'claudeAccounts', 'routes/claudeAccounts', 'accountRemove', 'nextAccounts', 'routes/nextAccounts', 'agentNextChats', 'agentEntrust', 'entrust', 'routes/entrust', 'agentAccountCard'),
+      git: [...src('git', 'gitBox', 'agentCommit', 'exactCommit', 'codexCommit', 'pathsync', 'appClone', 'appWorktreeRewind', 'centralTidy', 'appSyncMerge'), 'apps/server/boxbin/git'],
+    }
+    for (const [key, files] of Object.entries(want)) for (const f of files) expect(riskAreaOf(f)?.key, f).toBe(key)
+    // 이름이 바뀌거나 옮겨지면 여기서 떨어진다: 목록에 남은 옛 이름은 아무것도 막지 못한다
+    for (const p of Object.keys(want).flatMap(at)) expect(fs.existsSync(fileURLToPath(new URL(`../../../${p}`, import.meta.url))), p).toBe(true)
+    // 벽 · 계정을 받아 쓰거나 보이기만 하는 파일과 넓은 라우트는 넣지 않는다
+    for (const f of src('agentSpend', 'routes/agentChats', 'agentRunner', 'gitBox.test', 'repoStatus')) expect(riskAreaOf(f), f).toBeUndefined()
   })
 
   it('소개의 목록과 코드의 목록이 같다: 줄 수 · 경로가 어느 쪽에도 빠지지 않는다 (앱이 더 막는 줄은 따로)', () => {
@@ -235,6 +256,24 @@ describe('app_merge 판정 (main과 견준 표: 무거워지기만 한다)', () 
     // 다른 도구의 판정은 까닭이 있어도 바뀌지 않는다
     for (const tool of ['app_submit', 'app_checks', 'feedback_answer']) for (const mode of MODES) {
       expect(judge(ctx({ mode, mergeRisk: () => risk }), `${W}${tool}`, {}), `${tool} ${mode}`).toEqual(judge(ctx({ mode }), `${W}${tool}`, {}))
+    }
+  })
+
+  it('가벼워진 칸은 하나다 (12/26): 확인한 커밋이 바로 이 끝 커밋이고 전에 카드로 묻던 자동 · 편집 · 계획 뒤. 그 밖은 판정도 카드의 무게도 전과 같다', () => {
+    const lighter: string[] = []
+    const reads = { 읽음: risk, '못 읽음': { ...risk, unread: true as const }, '커밋 모름': { ...risk, head: '' } }
+    const clears = { 없음: undefined, 묻음: { why: '검토가 없음' }, '다른 커밋': { head: 'f'.repeat(40) }, 맞음: { head: HEAD }, '빈 커밋': { head: '' } }
+    for (const [r, one] of Object.entries(reads)) for (const [k, clear] of Object.entries(clears)) for (const mode of MODES) for (const write of ['notes', 'read'] as const) for (const planOk of [false, true]) {
+      const before = judge(ctx({ mode, write, planOk, mergeRisk: () => one }), `${W}app_merge`, {})
+      const v = judge(ctx({ mode, write, planOk, mergeRisk: () => ({ ...one, clear }) }), `${W}app_merge`, {})
+      if (v.kind === 'allow') { expect(before.kind).toBe('ask'); lighter.push([r, k, mode, write, planOk].join(' ')); continue }
+      if (v.kind === 'ask' && before.kind === 'ask') expect({ ...v, summary: v.summary.split(' · 카드로 묻는 까닭')[0] }).toEqual(before)
+      else expect(v).toEqual(before)
+    }
+    expect(lighter).toEqual(['읽음 맞음 plan notes true', '읽음 맞음 edit notes false', '읽음 맞음 edit notes true', '읽음 맞음 auto notes false', '읽음 맞음 auto notes true'])
+    // 다른 도구에는 쓰지 못한다
+    for (const [tool, input] of [['Bash', { command: 'gh pr merge 7 --squash' }], [`${W}app_submit`, {}]] as const) for (const mode of MODES) {
+      expect(judge(ctx({ mode, mergeRisk: () => ({ ...risk, clear: { head: HEAD } }) }), tool, input)).toEqual(judge(ctx({ mode }), tool, input))
     }
   })
 

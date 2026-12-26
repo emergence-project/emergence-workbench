@@ -60,7 +60,8 @@ export function ChangesPage({ rid }: { rid: string }) {
   const q = useQuery({ queryKey: [...qk.changes(rid), since ?? 'mine'], queryFn: () => changesApi(rid).list(since) })
   const data: Changes | undefined = q.data
   useEffect(() => {
-    if (!data || since) return
+    // 셀 수 없었으면 기준을 옮기지 않는다: 다시 읽을 수 있을 때 그동안의 것이 보이게
+    if (!data || data.noGit || since) return
     setSince(data.since)
     void changesApi(rid).seen().then(() => client.invalidateQueries({ queryKey: qk.changesCount(rid) })).catch(() => { /* 기준을 못 옮기면 다음에 다시 보일 뿐 */ })
   }, [data, since, rid, client])
@@ -71,7 +72,7 @@ export function ChangesPage({ rid }: { rid: string }) {
       <section className="info-sec" data-ui="변경사항 표">
         <p className="chg-bar muted">
           {data ? <>
-            <span>{t(`내가 본 ${changeTime(data.since)} 뒤로 ${data.items.length}개`, `${data.items.length} since you looked at ${changeTime(data.since)}`)}</span>
+            <span>{data.noGit ? t(`내가 본 때 ${changeTime(data.since)}`, `You looked at ${changeTime(data.since)}`) : t(`내가 본 ${changeTime(data.since)} 뒤로 ${data.items.length}개`, `${data.items.length} since you looked at ${changeTime(data.since)}`)}</span>
             <span title={t(`커밋하지 않은 것은 ${HERE.ko} 것만 보입니다`, `Only ${HERE.en}'s uncommitted edits are shown`)}>{t(`${HERE.ko}: ${data.machine}`, `${HERE.En}: ${data.machine}`)}</span>
             <span>{t('✓ 봄 ○ 아직', '✓ seen ○ not yet')}</span>
           </> : q.error ? <span className="error-text">{t(`읽지 못했습니다 — ${(q.error as Error).message}`, `Could not read: ${(q.error as Error).message}`)}</span> : t('읽는 중…', 'Loading…')}
@@ -104,7 +105,7 @@ export function ChangesPage({ rid }: { rid: string }) {
               </tbody>
             </table>
           </div>
-        ) : <p className="muted">{t('변경사항이 없습니다', 'Nothing changed')}</p>)}
+        ) : <p className="muted">{data.noGit ? t('프로젝트 폴더가 git 저장소가 아니거나 git이 읽지 못해 변경사항을 알 수 없습니다', 'Changes are unknown: the project folder is not a git repository, or git could not read it') : t('변경사항이 없습니다', 'Nothing changed')}</p>)}
       </section>
     </InfoShell>
   )

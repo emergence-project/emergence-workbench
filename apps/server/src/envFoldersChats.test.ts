@@ -100,6 +100,22 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의
     walled = false; const bare = codex(); await idle(bare)
     expect((await ask(bare, 'site', 'x.org')).say).toContain('No need to ask'); expect((await ask(bare, 'read', '/x/new')).say).toContain('no folder list')
   })
+  it('잠긴 지침이 바뀌면 벽이 없는 격리의 에이전트도 다음 지시 때 다시 열고, 격리가 없으면 그대로 잇는다 (명세 126)', async () => {
+    const side = path.join(dir, 'side'), LOCK = '---\nlocked: true\n---\n'; fs.mkdirSync(side)
+    sets.p = { read: [], write: [side], files: [] }
+    let on = true
+    const bare: AgentRunner = async function* (input) { if (on) input.onSandbox?.(true, true); walled = false; yield* runner(input) }
+    chats = new AgentChats({ dir, runner: bare, limit: 4, project: () => ({ repo: dir, title: 'p' }), readable: () => ['/x/b'], extraDirs: () => [], notify: () => {}, folders: (c) => sets[c.rid]! })
+    const say = async (id: string, n: number) => { chats.send(id, { text: `${n}째` }); await vi.waitFor(() => expect(texts(id)).toHaveLength(n)); await idle(id) }
+    const id = await open('p'); await idle(id)
+    await say(id, 2); expect(seen).toHaveLength(1)
+    fs.writeFileSync(path.join(dir, 'AGENTS.md'), LOCK); await say(id, 3); expect(seen).toHaveLength(2)
+    await say(id, 4); expect(seen).toHaveLength(2)
+    fs.writeFileSync(path.join(side, 'AGENTS.md'), LOCK); await say(id, 5); expect(seen).toHaveLength(3) // 추가한 「읽기와 수정」 폴더
+    fs.writeFileSync(path.join(dir, 'AGENTS.md'), 'x'); await say(id, 6); expect(seen).toHaveLength(4)
+    on = false; const free = await open('p'); await idle(free); const n = seen.length
+    fs.writeFileSync(path.join(dir, 'AGENTS.md'), LOCK); await say(free, 2); expect(seen).toHaveLength(n)
+  })
   it('commit_files: 다른 대화가 고치는 중인 파일은 거절하고, 이 대화가 고친 기록이 없는 파일은 답에 적는다 (PR 4)', async () => {
     chats = new AgentChats({ dir, runner, others: { codex: runner }, limit: 4, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, folders: (c) => sets[c.rid]! })
     execFileSync('git', ['init', '-q'], { cwd: dir })
@@ -130,6 +146,21 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의
     await vi.waitFor(() => { expect(texts(p)).toEqual(['read', 'refused']); expect(texts(other)).toEqual(['read', 'read']) })
     expect(seen.length).toBe(3)
     expect(seen.at(-1)!.folders).toMatchObject({ read: ['/x/a'] })
+  })
+  it('환경의 MCP 서버를 바꾸면 그 환경의 Claude 대화만 다시 연다. 하던 차례는 끊지 않는다', async () => {
+    chats = new AgentChats({ dir, runner, others: { codex: runner }, limit: 4, project: () => ({ repo: dir, title: 'p' }), readable: () => ['/x/b'], extraDirs: () => [], notify: () => {}, folders: (c) => sets[c.rid]! })
+    const p = await open('p'), central = await open('_central'), codex = chats.create({ rid: 'p', text: '첫째', mode: 'auto', agent: 'codex' }).id
+    for (const id of [p, central, codex]) await idle(id)
+    const say = async (id: string) => { const n = texts(id).length; chats.send(id, { text: '다음' }); await vi.waitFor(() => expect(texts(id)).toHaveLength(n + 1)); await idle(id) }
+    chats.toolsChanged(['project'])
+    await vi.waitFor(() => expect(ended).toBe(1))
+    for (const id of [central, codex]) await say(id)
+    expect(seen).toHaveLength(3)
+    await say(p); expect(seen).toHaveLength(4)
+    chats.send(p, { text: 'hold' }); await vi.waitFor(() => expect(go).toBeTruthy())
+    chats.toolsChanged(['project']); expect(ended).toBe(1)
+    go!(); await vi.waitFor(() => expect(ended).toBe(2))
+    await say(p); expect(seen).toHaveLength(5)
   })
   it('일하는 대화: 하던 차례는 끊지 않고, 끝나면 닫아 다음 차례부터 막는다', async () => {
     const p = await open('p', 'hold')

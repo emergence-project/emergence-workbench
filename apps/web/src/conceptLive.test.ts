@@ -2,8 +2,8 @@ import { markdown } from '@codemirror/lang-markdown'
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { describe, expect, it } from 'vitest'
-import { livePreview, notePreviewFacet, overlapsMath, unquoted } from './conceptLive'
-import { findMath } from './conceptLiveParse'
+import { livePreview, notePreviewFacet, unquoted } from './conceptLive'
+import { findMath, spanIndex } from './conceptLiveParse'
 
 function bulletLabels(doc: string, anchor = doc.length) {
   const state = EditorState.create({ doc, selection: { anchor }, extensions: [markdown(), livePreview()] })
@@ -62,9 +62,9 @@ function previewDecorations(doc: string, note = false, anchor = doc.length) {
 describe('math and emphasis preview', () => {
   it('detects emphasis that begins, ends, or encloses math, but not adjacent text', () => {
     const math = findMath('$a_b$ text $c_d$')
-    expect(overlapsMath(2, 13, math)).toBe(true)
-    expect(overlapsMath(0, 15, math)).toBe(true)
-    expect(overlapsMath(5, 10, math)).toBe(false)
+    expect(spanIndex(math).overlaps(2, 13)).toBe(true)
+    expect(spanIndex(math).overlaps(0, 15)).toBe(true)
+    expect(spanIndex(math).overlaps(5, 10)).toBe(false)
   })
 
   it.each([false, true])('does not italicize text between inline math (note=%s)', (note) => {

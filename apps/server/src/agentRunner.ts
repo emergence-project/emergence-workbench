@@ -24,6 +24,8 @@ import { cacheEnv, leanDirFor } from './agentCache.js'
 import { gitBoxEnv } from './gitBox.js'
 import { wallForRun } from './envFolders.js'
 import { wallHooks, wallLine } from './agentWallNotice.js'
+import { ownOutputs } from './agentOwnOutput.js'
+import { defaultClaudeDir } from './claudeAccounts.js'
 import { shellRefused } from './envBlocked.js'
 import { claudeEnv, claudeExecutable, claudeRevision } from './ask.js'
 import { skillsPluginDir, userConnectors } from './agentExtras.js'
@@ -60,7 +62,7 @@ const inputOf = (u: Usage) => (u.input_tokens ?? 0) + (u.cache_read_input_tokens
 export const AUTO_COMPACT_WINDOW: number = compactWindowFor(COMPACT_DEFAULTS.other)
 
 type Sdk = {
-  type: string; uuid?: string; user_message_uuid?: string; user_message_uuids?: string[]; subtype?: string; session_id?: string; message?: { content?: unknown }; parent_tool_use_id?: string | null; is_error?: boolean
+  type: string; uuid?: string; user_message_uuid?: string; user_message_uuids?: string[]; subtype?: string; session_id?: string; message?: { content?: unknown; model?: string }; parent_tool_use_id?: string | null; is_error?: boolean
   total_cost_usd?: number; duration_ms?: number; errors?: string[]; result?: string; usage?: Usage; modelUsage?: Record<string, { contextWindow?: number }>
   event?: { type?: string; delta?: { type?: string; text?: string } }
   rate_limit_info?: unknown; status?: string | null; compact_metadata?: { trigger?: string; pre_tokens?: number; post_tokens?: number }; tasks?: { ambient?: boolean }[]
@@ -84,13 +86,13 @@ export function eventsOf(m: Sdk, context?: number, compactWindow = AUTO_COMPACT_
   // 뒤에서 도는 명령 · 하위 에이전트 (ambient = 사용자가 볼 일이 아닌 것은 세지 않는다)
   if (m.type === 'system' && m.subtype === 'background_tasks_changed' && Array.isArray(m.tasks)) return [{ type: 'tasks', count: m.tasks.filter((x) => !x.ambient).length }]
   if (m.type === 'assistant') {
-    const sub = m.parent_tool_use_id ? true : undefined
+    const sub = m.parent_tool_use_id ? { sub: true, by: { call: m.parent_tool_use_id, ...(m.message?.model && !m.message.model.startsWith('<') && { model: m.message.model }) } } : undefined
     const blocks = Array.isArray(m.message?.content) ? (m.message!.content as Block[]) : []
     const out: RunEvent[] = []
     for (const b of blocks) {
-      if (b.type === 'text' && b.text) out.push({ type: 'text', text: b.text, ...(sub && { sub }) })
+      if (b.type === 'text' && b.text) out.push({ type: 'text', text: b.text, ...sub })
       else if (b.type === 'thinking' && b.thinking?.trim() && !sub) out.push({ type: 'think', text: b.thinking })
-      else if (b.type === 'tool_use' && b.name) out.push({ type: 'tool', tool: b.name, input: (b.input && typeof b.input === 'object' ? b.input : {}) as Record<string, unknown>, ...(sub && { sub }), ...(b.id && { id: b.id }) })
+      else if (b.type === 'tool_use' && b.name) out.push({ type: 'tool', tool: b.name, input: (b.input && typeof b.input === 'object' ? b.input : {}) as Record<string, unknown>, ...sub, ...(b.id && { id: b.id }) })
     }
     return out
   }
@@ -174,6 +176,7 @@ async function sideAnswer(o: OneShot): Promise<string> {
   let answer = ''
   try {
     for await (const m of q) {
+      if (m.type === 'assistant' && !m.message.model.startsWith('<')) o.onModel?.({ model: m.message.model })
       const r = m as { type: string; subtype?: string; result?: string; is_error?: boolean; errors?: string[] }
       if (r.type !== 'result') continue
       if (r.subtype !== 'success' || r.is_error) throw new Error(r.errors?.join('\n') || r.result || r.subtype || 'failed')
@@ -263,6 +266,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     input.signal.addEventListener('abort', () => { abortController.abort(); done() }, { once: true })
     // 새 세션 · 되돌려 가른 세션의 id 는 앱이 정해 넘긴다 (12/2): 격리가 이 대화의 기록 폴더만 읽기를 열려면 시작 전에 알아야 한다. 이어 열면 그 세션 그대로
     const session = input.sessionId && !input.resumeAt ? input.sessionId : crypto.randomUUID()
+    // 지금 세션: /clear 뒤에는 같은 프로세스에서 새 세션이 된다 (init이 알린다)
+    let live: string = session
     // 쓰는 연구 대화의 Lean 꾸러미 폴더 (12/23 명세 125, agentCache.ts)
     const leanDir = input.appChat || input.central || input.write === 'read' ? undefined : leanDirFor(input.cwd, defaultConfigDir())
     const planned = await wallForRun(input, defaultConfigDir(), session, leanDir)
@@ -271,7 +276,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     const wall = sandbox?.failIfUnavailable ? planned : undefined
     // 넷째 값: 이 격리가 쓰기를 막는 자리. 쓰기 도구의 판정이 같은 목록으로 막는다 (agentResearchWrite.ts)
     input.onSandbox?.(!!sandbox, !!sandbox?.failIfUnavailable, wall, sandbox?.filesystem.denyWrite)
-    const notice = wall && wallHooks(input.cwd, wall.open, { kind: input.appChat ? 'app' : input.central ? 'central' : 'project', ...(input.onBlocked && { onBlocked: input.onBlocked }) })
+    const notice = wall && wallHooks(input.cwd, wall.open, { kind: input.appChat ? 'app' : input.central ? 'central' : 'project', own: ownOutputs(() => ({ configDir: input.env?.CLAUDE_CONFIG_DIR || defaultClaudeDir(), session: live })),...(input.onBlocked && { onBlocked: input.onBlocked }) })
     const q = query({
       prompt: prompt(),
       options: {
@@ -291,7 +296,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         mcpServers: { ...Object.fromEntries(Object.entries(userConnectors(MCP_NAME)).filter(([n]) => input.connectors?.(n) ?? true)) as Record<string, McpServerConfig>, [MCP_NAME]: { type: 'sdk', name: MCP_NAME, instance: mcpFor(input.appChat, input.central, input.chat) } },
         ...(() => { const dir = skillsPluginDir(undefined, input.skillsRepo); return dir ? { plugins: [{ type: 'local' as const, path: dir }], skills: 'all' as const } : {} })(),
         // 파일 쓰기 도구: 앱 고치기 대화와, 격리가 실제로 걸린 쓰는 프로젝트 대화에만 준다 (명세 136). 고칠 자리는 앱의 판정이 정한다 (agentResearchWrite.ts)
-        disallowedTools: [...(input.appChat || (input.fileWrites && !input.central && input.write !== 'read' && sandbox?.failIfUnavailable) ? [] : FILE_WRITE_TOOLS), ...readRules(defaultConfigDir(), input.appChat ? sandbox : undefined), ...(wall?.rules ?? [])],
+        disallowedTools: [...(input.appChat || (input.fileWrites && !input.central && input.write !== 'read' && sandbox?.failIfUnavailable) ? [] : FILE_WRITE_TOOLS), ...readRules(defaultConfigDir(), input.appChat ? sandbox : undefined, undefined, { cwd: input.cwd, session, account: input.env?.CLAUDE_CONFIG_DIR }), ...(wall?.rules ?? [])],
         allowedTools: SEARCH_TOOLS_ON,
         systemPrompt: { type: 'preset', preset: 'claude_code', append: input.brief },
         // 계획 먼저: SDK의 계획 모드로 시작하고, ExitPlanMode(계획 카드)를 허락하면 SDK가 보통 모드로 돌아온다. 고치기 허락은 늘 앱이 정한다
@@ -348,6 +353,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     let slashContext: ContextBreakdown | undefined
     try {
       for await (const m of q) {
+        if (m.type === 'system' && m.subtype === 'init' && m.session_id) live = m.session_id
         const msg = m as Parameters<typeof eventsOf>[0] & { message?: { usage?: Usage }; context_usage?: unknown; error?: unknown }
         // 계정마다 한도 (11/20 시안 4절): 이 계정 폴더의 값으로 적어 둔다 (설정 › 에이전트 › 에이전트 계정과 기기관리)
         if (msg.type === 'rate_limit_event') noteClaudeLimit(input.env?.CLAUDE_CONFIG_DIR, msg.rate_limit_info)

@@ -7,6 +7,7 @@ import { AGENT_OPEN, CENTRAL_PAGE, useAgentNotify } from './AgentChats'
 import { AppUpdateRail, appUpdateEvent } from './AppUpdate'
 import { AgentSideBody, useTerminalAvailable } from './AgentSide'
 import { FeedbackMode } from './FeedbackMode'
+import { AppPasswordHost } from './appPassword'
 import { AskTextHost, useCloseOnNavigate } from './askText'
 import { TutorialHost } from './tutorialGuide'
 import { GLOBAL_PAGES, globalPageOf, PhoneTabs } from './globalPages'
@@ -14,10 +15,12 @@ import { RegisterDialog } from './RegisterDialog'
 import { setProjectColors } from './format'
 import { HomePage } from './HomePage'
 import { taskTitles } from './taskView'
+import { useAbout, useAboutNames } from './aboutLazy'
 import { prefetchLazyPages } from './lazyPages'
 import { NOTE_KIND_LABEL } from './NewNote'
 import { MaterialsNav } from './Materials'
 import { commentsChanged, manuscriptTarget, OPEN_CONTEXT } from './Comments'
+import { libraryRecordOf } from './commentStore'
 import { figuresMaybeChanged } from './figureEmbed'
 import { QuickMemo } from './memo'
 import { OPEN_RIGHT, rightHiddenNow, setRightMode, useRightMode, type RightMode } from './noteScreen'
@@ -126,6 +129,8 @@ export function App() {
   useProjectRemove(loadResearches, route) // 목록에서 제거: 프로젝트 정보 아래 칸 (projectRemove.tsx)
   // 따로 받는 화면은 첫 화면이 뜬 뒤 한가할 때 미리 받아 둔다 (lazyPages.tsx)
   useEffect(() => { prefetchLazyPages() }, [])
+  const about = useAbout(route.page === 'about' && !!route.part)
+  useAboutNames()
 
   // 요약은 화면 캐시에 프로젝트마다 둔다 (키에 프로젝트가 들어 있어 늦게 온 앞 프로젝트의 요약이 새 화면에 들어가지 않는다)
   const client = useQueryClient()
@@ -198,8 +203,8 @@ export function App() {
     // 공용 라이브러리(개념노트·그림·논문)는 어느 프로젝트의 것도 아니다: 지금 화면을 잠깐 모았다가 다시 읽는다
     if (e.type === 'library') {
       // 개념노트 · 논문 기록 파일(.workbench/comments/concept-<id>.md · paper-<키>.md)이 바뀌면 열린 기록 패널 · 본문 · PDF 칠도 다시 읽는다
-      const record = e.part === 'records' && /^workbench\/comments\/((?:concept|paper)-[^/]+)\.md$/.exec(e.file)
-      if (record) commentsChanged(LIBRARY_RID, record[1]!)
+      const record = e.part === 'records' && libraryRecordOf(e.file)
+      if (record) commentsChanged(LIBRARY_RID, record)
       bumpHome(); return
     }
     if (e.type === 'comments') commentsChanged(e.research, e.target)
@@ -240,7 +245,7 @@ export function App() {
   // 맡긴 일 보고서도 정보 칸이 있다 (11/30 8c, TaskInfo.tsx). 작업물 화면은 고른 작업물의 정보 (12/2 「작업물 · Outputs」)
   const outputsHere = homeShown(layout, route.page) && route.page === 'outputs'
   const infoHere = outputsHere || focusTab?.k === 'output' || (focusTab?.k === 'part' ? notes.some((n) => n.file === focusTab.file) : focusTab?.k === 'task' || (focusTab?.k === 'concept' && library?.notes.find((n) => n.kind === 'concept' && n.id === focusTab.id)?.format === 'md'))
-  const rightFallback: RightMode[] = agentSideAble ? ['agent'] : globalPage ? ['info', 'agent'] : infoHere ? ['agent', 'info', 'records'] : ['agent', 'records']
+  const rightFallback: RightMode[] = agentSideAble ? ['agent'] : globalPage ? ['info', 'agent'] : infoHere ? ['agent', 'info', 'records'] : route.page === 'records' ? ['agent'] : ['agent', 'records']
   const pickRight = (m: RightMode, on: boolean) => {
     if (on) { toggleRight(); return }
     setRightMode(m)
@@ -262,7 +267,7 @@ export function App() {
   /** 지금 연 노트 (연구노트 · 계산 노트) */
   const openNote = noteOfRoute(route, notes)
   setFeedbackNote(openNote && current ? `${current.title} › ${openNote.title} (${openNote.file})` : undefined)
-  const crumbs = crumbsOf({ current, rid, route, openNote, topics, library, msOfFile, summary, titles: taskTitles })
+  const crumbs = crumbsOf({ current, rid, route, openNote, topics, library, msOfFile, summary, titles: taskTitles, about: about.text })
   // 창 제목은 수식을 그릴 수 없으니 $ 표시만 뺀다
   const place = [...crumbs.map((c) => c.label), ...(openNote ? [openNote.title] : [])].map((s) => s.replace(/\$([^$]+)\$/g, '$1'))
 
@@ -410,6 +415,7 @@ export function App() {
       {feedback && <FeedbackMode onClose={closeFeedback} onSaved={flash} initial={feedbackAt} />}
       {search && <SearchOverlay rid={rid} onClose={closeSearch} />}
       <AskTextHost />
+      <AppPasswordHost />
       <TutorialHost />
       <Toast toast={toast} onClose={closeToast} />
       {(dialog === 'register' || regDraft) && (

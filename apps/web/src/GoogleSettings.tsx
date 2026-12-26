@@ -1,6 +1,7 @@
 import type { UiSettings } from '@rw/core'
 import { useEffect, useState } from 'react'
 import { api, googleApi, req, type GoogleStatus, type GoogleSync, type SyncedResearch } from './api'
+import { askPassword } from './appPassword'
 import { CalendarFeedSettings } from './CalendarFeedSettings'
 import { flash } from './flash'
 import { parseGoogleClient } from './googleClient'
@@ -46,7 +47,10 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
     : <p className="muted">{t('구글 연결 상태를 읽는 중…', 'Checking Google connection…')}</p>
 
   const saveClient = (cid = id, csecret = secret) => run(async () => {
-    await googleApi.setClient(cid, csecret)
+    if (!await askPassword({
+      title: t('구글 클라이언트를 저장할까요?', 'Save the Google client?'), ok: t('저장', 'Save'), kept: t('클라이언트는 저장하지 않았습니다.', 'The client was not saved.'),
+      hint: t('이 컴퓨터의 구글 로그인을 이 클라이언트로 합니다.', 'Google sign-in on this computer will use this client.'), run: (password) => googleApi.setClient(cid, csecret, password),
+    })) return
     setEditClient(false); setId(''); setSecret('')
     return t('클라이언트 ID를 저장했습니다. 이제 구글에 연결하세요.', 'Saved the client ID. Now connect to Google.')
   })
@@ -62,10 +66,18 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
     if (!file) return
     void file.text().then((text) => { if (!fromJson(text)) setErr(t('구글 클라이언트 JSON이 아닙니다. Google Cloud에서 "JSON 다운로드"로 받은 파일을 고르세요.', 'Not a Google client JSON. Pick the file from "Download JSON" in Google Cloud.')) })
   }
-  const connect = () => { googleApi.connect().catch((e: Error) => setErr(e.message)) }
+  const connect = () => {
+    setErr(null)
+    askPassword({
+      title: t('구글에 연결할까요?', 'Connect to Google?'), ok: t('연결', 'Connect'), kept: t('연결하지 않았습니다.', 'It was not connected.'),
+      hint: t('구글의 로그인 화면으로 이동합니다.', 'You go to the Google sign-in page.'), run: (password) => googleApi.connect(password),
+    }).catch((e: Error) => setErr(e.message))
+  }
   const clientForm = editClient || (!st.mock && !st.configured)
   const removeClient = () => run(async () => {
-    await googleApi.removeClient()
+    if (!await askPassword({
+      title: t('직접 만든 클라이언트를 제거할까요?', 'Remove your own client?'), ok: t('제거', 'Remove'), danger: true, kept: t('클라이언트는 그대로입니다.', 'The client is unchanged.'), run: (password) => googleApi.removeClient(password),
+    })) return
     return t('직접 만든 클라이언트를 제거했습니다. 앱에 든 공용 클라이언트로 연결합니다.', 'Removed your own client. The app\'s built-in client is used to connect.')
   })
 
@@ -110,7 +122,14 @@ export function GoogleSettings({ onUiRestored }: { onUiRestored(ui: UiSettings):
               {st.connected && !st.expired && !st.name && <span>{t(' 이름 · 사진을 채우려면 연결을 끊고 다시 연결해 이름 · 사진 권한을 허용해 주세요.', ' To fill your name and photo, disconnect and connect again to allow name and photo access.')}</span>}</>}>
           {st.connected && st.expired && <Button primary data-ui="구글 다시 연결" onClick={connect}>{t('다시 연결', 'Reconnect')}</Button>}
           {st.connected
-            ? <Button disabled={busy} onClick={() => void run(async () => { await googleApi.disconnect(); setSync(null); return t('연결을 끊었습니다.', 'Disconnected.') })}>{t('연결 끊기', 'Disconnect')}</Button>
+            ? <Button disabled={busy} onClick={() => void run(async () => { 
+              if (!await askPassword({
+                title: t('구글 연결을 끊을까요?', 'Disconnect Google?'), ok: t('연결 끊기', 'Disconnect'), danger: true, kept: t('구글 연결은 그대로입니다.', 'Google is still connected.'),
+                hint: t('이 컴퓨터에 저장한 구글 로그인을 지웁니다.', 'This removes the Google sign-in saved on this computer.'), run: (password) => googleApi.disconnect(password),
+              })) return
+              setSync(null)
+              return t('연결을 끊었습니다.', 'Disconnected.')
+            })}>{t('연결 끊기', 'Disconnect')}</Button>
             : <Button primary disabled={!st.configured} onClick={connect}>{t('구글에 연결', 'Connect to Google')}</Button>}
         </SetRow>
 

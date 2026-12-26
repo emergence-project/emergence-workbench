@@ -189,7 +189,7 @@ describe('「묻지 않게 바꾸기」를 누른 환경 (명세 138 PR 3)', () 
     expect(startOf(BODY.project, 'project', narrow)).toMatchObject({ write: 'notes', mode: 'ask', modeBy: 'kind' })
     expect(startOf(BODY.app, 'app', narrow)).toMatchObject({ write: 'read', modeBy: 'kind' })
   })
-  it('누른 환경의 새 대화는 맡기기로 시작하고, 다른 환경은 옛 값 그대로다', () => {
+  it('누른 환경의 새 대화는 자동으로 시작하고, 다른 환경은 옛 값 그대로다', () => {
     for (const k of ['project', 'sub', 'record'] as const) expect(startOf(BODY[k], k, freed), k).toMatchObject({ write: 'notes', mode: 'auto', modeBy: 'kind' })
     expect(startOf(BODY.app, 'app', freed)).toMatchObject({ write: 'read', modeBy: 'kind' })
     expect(startOf(BODY.feedback, 'feedback', freed)).toMatchObject({ write: 'notes', mode: 'ask' })

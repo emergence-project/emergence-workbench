@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useState, type ReactNode } from 'react'
+import { askPassword, type AskPassword } from './appPassword'
 import { accountApi, githubRepos, googleApi, req, setupApi, type AccountSyncView, type AccountView, type AgentKind, type GitHubRepoItem, type GitHubRepoList, type PersonView, type SetupView } from './api'
 import { Card, CardLabel, CardTurn } from './parts/Card'
 import { Dialog } from './parts/Dialog'
@@ -13,6 +14,7 @@ import { useMultiDevice } from './multiDevice'
 import { qk } from './queries'
 import { go, href } from './router'
 import type { UiSettings } from '@rw/core'
+import { SetupRow as Row } from './parts/SetupRow'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { TexSettingsLink, texSummary, useTex, useTexPackages } from './texStatus'
 import { agentName, useAgentKinds } from './AgentPick'
@@ -63,22 +65,6 @@ const LEFT = ['하나가', '둘이', '셋이', '넷이']
 
 /** 설정 › 에이전트의 MCP 연결 줄 수: Claude 앱 · Claude Code · Codex (AgentSettings.tsx, 11/8 Claude 앱을 더함) */
 export const AGENT_ROWS = 3
-
-const Dot = ({ ok, optional }: { ok: boolean; optional?: boolean }) =>
-  <span className={`g ${ok ? 'solved' : optional ? 'stopped' : 'blocked'}`} role="img" aria-label={ok ? t('됨', 'Done') : optional ? t('선택', 'Optional') : t('할 차례', 'To do')} title={ok ? t('됨', 'Done') : optional ? t('선택: 쓰고 싶을 때만', 'Optional: only if you want it') : t('할 차례', 'To do')} />
-
-export function Row({ ok, optional, name, sub, children, action, ui }: { ok: boolean; optional?: boolean; name: string; sub?: ReactNode; children: ReactNode; action?: ReactNode; ui: string }) {
-  return (
-    <div className="setup-row" data-ui={ui}>
-      <Dot ok={ok} optional={optional && !ok} />
-      <div className="setup-main">
-        <div className="set-name">{name}{sub && <small className="setup-sub">{sub}</small>}</div>
-        <div className="setup-desc">{children}</div>
-      </div>
-      {action && <div className="setup-act">{action}</div>}
-    </div>
-  )
-}
 
 const Edit = ({ label, onClick }: { label: string; onClick(): void }) =>
   <IconButton data-tip={label} aria-label={label} onClick={onClick}>{Icon.pencil}</IconButton>
@@ -243,6 +229,10 @@ function GitHubRow({ list, error, onCheck, checking, onSaved }: { list?: GitHubR
     setBusy(true)
     void call().then((v) => { client.setQueryData(qk.account, v); if (done) onSaved(done) }, (e: Error) => onSaved(e.message)).finally(() => setBusy(false))
   }
+  /** 로그인 · 로그아웃은 앱 비밀번호를 넣고 (명세 140) */
+  const secure = (o: Pick<AskPassword, 'title' | 'hint' | 'ok' | 'danger' | 'kept'>, call: (password: string) => Promise<AccountView>, done?: string) => {
+    askPassword({ ...o, run: async (password) => { client.setQueryData(qk.account, await call(password)) } }).then((ok) => { if (ok && done) onSaved(done) }, (e: Error) => onSaved(e.message))
+  }
   const owner = a?.github?.login ?? (list?.ok ? mostCommon(list.repos.map((r) => r.owner)) : '')
   const via = a?.github ? t('앱에서 로그인', 'signed in in the app') : list?.ok ? ({ gh: t('gh 로그인', 'gh login'), git: t('키체인의 git 로그인', 'git login in the keychain'), account: t('앱에서 로그인', 'signed in in the app'), sample: t('예제 목록', 'Sample list') })[list.source] : ''
   const ok = !!a?.github || !!list?.ok
@@ -255,10 +245,16 @@ function GitHubRow({ list, error, onCheck, checking, onSaved }: { list?: GitHubR
           <Button disabled={busy} onClick={() => act(accountApi.cancel)}>{t('취소', 'Cancel')}</Button>
         </>
         : a?.github
-          ? <Button disabled={busy} data-ui="GitHub 로그아웃" onClick={() => act(accountApi.logout, t('GitHub에서 로그아웃했습니다', 'Signed out of GitHub'))}>{t('로그아웃', 'Sign out')}</Button>
+          ? <Button disabled={busy} data-ui="GitHub 로그아웃" onClick={() => secure({
+            title: t('GitHub에서 로그아웃할까요?', 'Sign out of GitHub?'), ok: t('로그아웃', 'Sign out'), danger: true, kept: t('로그인은 그대로입니다.', 'You are still signed in.'),
+            hint: t('이 컴퓨터에 저장한 GitHub 로그인을 지웁니다. 저장소와 파일은 그대로입니다.', 'This removes the GitHub sign-in saved on this computer. Repositories and files stay.'),
+          }, accountApi.logout, t('GitHub에서 로그아웃했습니다', 'Signed out of GitHub'))}>{t('로그아웃', 'Sign out')}</Button>
           : <>
             {list?.ok && <Button disabled={checking} onClick={onCheck}>{t('다시 확인', 'Check again')}</Button>}
-            <Button primary={!list?.ok} disabled={busy || !a} data-ui="GitHub로 로그인" onClick={() => act(accountApi.login)}>{t('GitHub로 로그인', 'Sign in with GitHub')}</Button>
+            <Button primary={!list?.ok} disabled={busy || !a} data-ui="GitHub로 로그인" onClick={() => secure({
+              title: t('GitHub로 로그인할까요?', 'Sign in with GitHub?'), ok: t('로그인', 'Sign in'), kept: t('로그인하지 않았습니다.', 'You were not signed in.'),
+              hint: t('이 줄에 코드가 나옵니다. 그 코드를 GitHub 쪽에 넣고 승인합니다.', 'A code shows in this row. Enter it on GitHub and approve.'),
+            }, accountApi.login)}>{t('GitHub로 로그인', 'Sign in with GitHub')}</Button>
           </>}>
       {pending
         ? <span data-ui="GitHub 로그인 코드">

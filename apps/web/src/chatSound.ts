@@ -14,9 +14,9 @@ const START_WAIT = 1000
 export const soundOn = () => store.get<boolean>(KEY, false)
 export const setSoundOn = (v: boolean) => store.set(KEY, v)
 
-/** 새로 답할 것이 된 대화들. before: 지난번 목록의 대화 → 답할 것이었나 (처음 보는 대화는 알림처럼 세지 않는다) */
-export const newlyAsks = (before: ReadonlyMap<string, boolean>, now: ReadonlyMap<string, boolean>): string[] =>
-  [...now].filter(([id, asks]) => asks && before.get(id) === false).map(([id]) => id)
+/** 새로 답할 것이 된 대화들. before: 지난번 목록의 대화 → 답할 것이었나 (처음 보는 대화는 알림처럼 세지 않는다). watching: 사용자가 지금 보고 있는 대화는 카드가 눈앞에 떠서 뺀다 (12/26) */
+export const newlyAsks = (before: ReadonlyMap<string, boolean>, now: ReadonlyMap<string, boolean>, watching: (id: string) => boolean = () => false): string[] =>
+  [...now].filter(([id, asks]) => asks && before.get(id) === false && !watching(id)).map(([id]) => id)
 
 /** 방금(GAP 안) 낸 소리가 있는가. 시계가 뒤로 간 값은 보지 않는다 */
 export const justPlayed = (last: number, now: number) => now >= last && now - last < GAP

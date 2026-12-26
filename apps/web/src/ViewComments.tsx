@@ -10,7 +10,7 @@ import { circled } from './pictureMarks'
 import { Button, IconButton } from './parts/Button'
 import type { PillComment } from './parts/PillBar'
 import { Popover } from './parts/Popover'
-import { ListArea } from './parts/ListArea'
+import { ComposeBox } from './parts/Conversation'
 import { COMMENTS_MAX, commentMessage, nextN, readKept, writeKept, type CommentFile, type Spot, type ViewComment } from './viewSpots'
 
 /** 댓글을 받는 곳. name = 「대화 이름」 또는 「새 대화」 */
@@ -97,13 +97,10 @@ export function CommentBox({ c }: { c: ViewComments }) {
         {c.kept.map((k) => <li key={k.n}><b>{circled(k.n)}</b><span title={k.spot?.where}>{k.note}</span>
           <IconButton sm muted aria-label={t(`${circled(k.n)} 댓글 제거`, `Remove ${circled(k.n)}`)} onClick={() => c.drop(k.n)}>{Icon.x}</IconButton></li>)}
       </ul>}
-      <ListArea rows={3} autoFocus maxLength={2000} value={c.note} aria-label={label} placeholder={c.read ? t('무엇을 물을까요?', 'What do you want to ask?') : c.open.spot ? t('여기를 어떻게 고칠까요?', 'What should change here?') : t('무엇을 고칠까요?', 'What should change?')}
-        onText={c.setNote} onSend={() => void c.send()} />
-      <div className="view-comment-foot">
-        <span className="muted" title={c.to.name}>{t(`${c.to.name}에 보냄`, `To ${c.to.name}`)}</span>
-        <Button sm type="button" data-ui="댓글 모으기" disabled={!c.note.trim() || c.busy || c.full} data-tip={t('붙여 두고 다음 곳을 고릅니다', 'Keep it and pick the next place')} onClick={c.keep}>{t('모으기', 'Collect')}</Button>
-        <Button sm primary type="button" data-ui="댓글 보내기" disabled={!n || c.busy} onClick={() => void c.send()}>{n > 1 ? t(`${n}개 보내기`, `Send ${n}`) : t('보내기', 'Send')}</Button>
-      </div>
+      <ComposeBox focus maxLength={2000} value={c.note} onChange={c.setNote} placeholder={c.read ? t('무엇을 물을까요?', 'What do you want to ask?') : c.open.spot ? t('여기를 어떻게 고칠까요?', 'What should change here?') : t('무엇을 고칠까요?', 'What should change?')}
+        start={<><Button sm type="button" data-ui="댓글 모으기" disabled={!c.note.trim() || c.busy || c.full} data-tip={t('붙여 두고 다음 곳을 고릅니다', 'Keep it and pick the next place')} onClick={c.keep}>{t('모으기', 'Collect')}</Button>
+          <span className="muted view-comment-to" title={c.to.name}>{t(`${c.to.name}에 보냄`, `To ${c.to.name}`)}</span></>}
+        send={{ onSend: () => void c.send(), disabled: !n || c.busy, ui: '댓글 보내기', tip: n > 1 ? t(`${n}개 보내기 (⌘↵)`, `Send ${n} (⌘↵)`) : undefined }} />
     </Popover>
   )
 }

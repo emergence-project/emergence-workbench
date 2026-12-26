@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CommentEntry } from './api/comments'
-import { isAgentAskTurn } from './recordsPanelHelpers'
+import { isAgentAskTurn, todoParts } from './recordsPanelHelpers'
 import { inSideKinds, flatRecords, todoTalks, recordRuns, classifiedRecordCount, filterRecords, recordDate, recordPdfTab, recordRoute, rebaseRecordEdit, isUserTurnRecord, filterByStatus, sortRecords, recordWhen, wideKindOf } from './recordsPanelHelpers'
 import { normalizeRightMode } from './noteScreen'
 const entry = (kind: CommentEntry['kind'], rest: Partial<CommentEntry> = {}): CommentEntry => ({ id: 'c-20261006-1200', kind, body: 'text', where: '전체', rects: [], state: null, answers: [], ...rest })
@@ -141,5 +141,14 @@ describe('넓은 기록 화면의 종류 (11/30 안 A: 맡긴 일을 기록 종�
     expect(inSideKinds({ kind: '지시' }, new Set(['질문']), wideKindOf)).toBe(false)
     expect(flatRecords(files, new Set(['질문']), 'new', wideKindOf).open.map((r) => r.c.kind)).toEqual(['질문'])
     expect(flatRecords(files, new Set(['지시']), 'new', wideKindOf).open.map((r) => r.c.kind)).toEqual(['지시'])
+  })
+})
+
+describe('todoParts', () => {
+  it('splits the first line as the title', () => {
+    expect(todoParts('제목\n\n본문 한 줄\n둘째 줄')).toEqual({ title: '제목', rest: '본문 한 줄\n둘째 줄' })
+    const long = '그림 3을 다시 그린다. ' + '바깥 면의 꼭짓점 번호가 본문과 다르다. '.repeat(4).trim()
+    expect(todoParts(long)).toEqual({ title: '그림 3을 다시 그린다', rest: long.slice(13).trim() })
+    expect(todoParts('  한 줄뿐  ')).toEqual({ title: '한 줄뿐', rest: '' })
   })
 })

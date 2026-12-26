@@ -6,6 +6,7 @@ import { localDate, localTime, writeAtomic } from './fsutil.js'
 import { importedDayFiles } from './feedbackBundle.js'
 import { CENTRAL_LINE, CHAT_LINE, dayBlocks, META_LABELS, reportLine } from './feedbackDay.js'
 import { t } from './i18n.js'
+import { fileCache } from './readCache.js'
 import { readMockups, readReplies, readRevisions } from './feedbackMockups.js'
 import { appWithStateError, carrySpec, freshAppMarks, hasSpec, newVersionAt, readReportEdit, readSpec, specToWrite, type SpecIn } from './feedbackSpec.js'
 import { unconfirmedAnswerError } from './feedbackGate.js'
@@ -195,9 +196,9 @@ export const feedbackAsks = (st: FeedbackStatus | undefined): boolean => asksUse
 export const REVIEW_FILE = 'reviews.yaml'
 
 const verdictEntry = (v: unknown): FeedbackVerdictEntry | null => {
-  const r = v as { verdict?: unknown; at?: unknown; note?: unknown; edited?: unknown } | null
+  const r = v as { verdict?: unknown; at?: unknown; note?: unknown; edited?: unknown; approved?: unknown } | null
   if (!r || typeof r !== 'object' || !FEEDBACK_VERDICTS.includes(r.verdict as FeedbackVerdict) || r.at == null) return null
-  return { verdict: r.verdict as FeedbackVerdict, at: String(r.at), ...(typeof r.note === 'string' && r.note.trim() && { note: r.note }), ...(r.edited != null && { edited: String(r.edited) }) }
+  return { verdict: r.verdict as FeedbackVerdict, at: String(r.at), ...(typeof r.note === 'string' && r.note.trim() && { note: r.note }), ...(r.edited != null && { edited: String(r.edited) }), ...(Array.isArray(r.approved) && r.approved.length && { approved: r.approved.map(String) }) }
 }
 const commentEntry = (v: unknown): FeedbackComment | null => {
   const r = v as { at?: unknown; note?: unknown; edited?: unknown; edit?: unknown } | null
@@ -206,10 +207,20 @@ const commentEntry = (v: unknown): FeedbackComment | null => {
   return { at: String(r.at), note: r.note, ...(r.edited != null && { edited: String(r.edited) }), ...(edit && { edit }) }
 }
 
+const firstLine = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0]!
+/**
+ * 읽은 YAML 값. 화면마다 부르는 목록이 바뀌지 않은 파일을 다시 풀지 않게 기억한다 (12/26: 항목 700개에서 목록 한 번에 0.15초, 그동안 서버가 멈췄다).
+ * 값은 여럿이 함께 쓰니 고치지 않는다: 아래의 read…가 항목마다 새 객체를 만든다. 막 바뀐 파일은 기억하지 않는다(settle)
+ */
+const yamlFile = fileCache((text): { raw?: unknown; error?: string } => {
+  try { return { raw: YAML.parse(text) } } catch (e) { return { error: firstLine(e) } }
+}, { settle: true })
+const dayFile = fileCache((text, file) => parseFeedback(text, path.basename(file, '.md')), { settle: true })
+
 function readReviewFile(dir: string): Record<string, unknown> {
   const file = path.join(dir, REVIEW_FILE)
   if (!fs.existsSync(file)) return {}
-  try { const raw = YAML.parse(fs.readFileSync(file, 'utf8')); return raw && typeof raw === 'object' ? raw as Record<string, unknown> : {} } catch { return {} }
+  try { const { raw } = yamlFile(file); return raw && typeof raw === 'object' ? raw as Record<string, unknown> : {} } catch { return {} }
 }
 
 /** 항목마다 코멘트 (시각순) */
@@ -290,10 +301,11 @@ export function readFeedbackReviews(dir: string): Map<string, FeedbackReview> {
 
 /**
  * 승인·반려를 적는다(verdict). 그 전의 것은 history 끝에 옮겨 남긴다.
+ * approved = 일부 반영에서 승인한 조건 (이 칸이 있으면 항목을 닫지 않는다, 12/26).
  * null이면 마지막 것만 취소한다: history가 있으면 그 마지막이 다시 최신이 되고, 없으면 항목을 지운다.
  * YAML로 읽고 써서 다른 항목은 그대로 둔다.
  */
-export function setFeedbackReview(dir: string, key: string, verdict: FeedbackVerdict | null, note?: string, now = new Date()): FeedbackReview | null {
+export function setFeedbackReview(dir: string, key: string, verdict: FeedbackVerdict | null, note?: string, now = new Date(), approved?: string[]): FeedbackReview | null {
   const before = readFeedbackReviews(dir).get(key)
   // 코멘트는 승인·반려를 바꾸거나 되돌려도 그대로 남긴다: 파일의 코멘트 노드를 그대로 옮겨 단다 (읽은 값으로 다시 쓰면 모르는 칸이 지워진다, 12/2 검토)
   const write = (review: FeedbackReview | null) => editReviewFile(dir, (doc) => {
@@ -310,8 +322,8 @@ export function setFeedbackReview(dir: string, key: string, verdict: FeedbackVer
     const prev = history.pop()
     return write(prev ? { ...prev, ...(history.length && { history }) } : null)
   }
-  const history = before ? [...(before.history ?? []), { verdict: before.verdict, at: before.at, ...(before.note && { note: before.note }), ...(before.edited && { edited: before.edited }) }] : []
-  return write({ verdict, at: stamp(now), ...(note?.trim() && { note: note.trim() }), ...(history.length && { history }) })
+  const history = before ? [...(before.history ?? []), { verdict: before.verdict, at: before.at, ...(before.note && { note: before.note }), ...(before.edited && { edited: before.edited }), ...(before.approved && { approved: before.approved }) }] : []
+  return write({ verdict, at: stamp(now), ...(note?.trim() && { note: note.trim() }), ...(approved?.length && { approved }), ...(history.length && { history }) })
 }
 export const feedbackKey = (e: { date: string; time: string; target: string; source?: string }) => `${e.source ? `${e.source} ` : ''}${e.date} ${e.time} ${e.target}`
 /** 채팅 미리보기 댓글을 옮겨 적은 날짜 파일이 있는 하위 폴더 */
@@ -321,7 +333,7 @@ export const PREVIEW_DIR = 'preview'
 export function feedbackStatusError(dir: string): string | null {
   const file = path.join(dir, STATUS_FILE)
   if (!fs.existsSync(file)) return null
-  try { YAML.parse(fs.readFileSync(file, 'utf8')); return null } catch (e) { return (e as Error).message.split('\n')[0]! }
+  try { return yamlFile(file).error ?? null } catch (e) { return firstLine(e) }
 }
 
 export function readFeedbackStatus(dir: string): Map<string, FeedbackStatus> {
@@ -329,7 +341,7 @@ export function readFeedbackStatus(dir: string): Map<string, FeedbackStatus> {
   const out = new Map<string, FeedbackStatus>()
   if (!fs.existsSync(file)) return out
   let raw: unknown
-  try { raw = YAML.parse(fs.readFileSync(file, 'utf8')) } catch { return out }
+  try { raw = yamlFile(file).raw } catch { return out }
   if (!raw || typeof raw !== 'object') return out
   for (const [key, v] of Object.entries(raw as Record<string, unknown>)) {
     const st = v as { state?: unknown; commit?: unknown; note?: unknown; theme?: unknown; clean?: unknown; understood?: unknown; cause?: unknown; merged_into?: unknown; area?: unknown; kind?: unknown; rework?: unknown; confirmed?: unknown; ask?: unknown; revised?: unknown; handled_at?: unknown; by?: unknown; version?: unknown; pictures?: unknown; mockups?: unknown; replies?: unknown } | null
@@ -374,14 +386,14 @@ export function listAllFeedback(dir: string): FeedbackListItem[] {
   const reviews = readFeedbackReviews(dir)
   const comments = readFeedbackComments(dir)
   const dated = (d: string) => fs.existsSync(d) ? fs.readdirSync(d).filter((f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f)) : []
-  const files: { file: string; date: string; source?: string; sender?: string }[] = [
-    ...dated(dir).map((f) => ({ file: path.join(dir, f), date: f.slice(0, 10), source: undefined })),
-    ...dated(path.join(dir, PREVIEW_DIR)).map((f) => ({ file: path.join(dir, PREVIEW_DIR, f), date: f.slice(0, 10), source: '미리보기' })), ...importedDayFiles(dir),
+  const files: { file: string; source?: string; sender?: string }[] = [
+    ...dated(dir).map((f) => ({ file: path.join(dir, f), source: undefined })),
+    ...dated(path.join(dir, PREVIEW_DIR)).map((f) => ({ file: path.join(dir, PREVIEW_DIR, f), source: '미리보기' })), ...importedDayFiles(dir),
   ]
-  const all = files.flatMap(({ file, date, source, sender }) => {
+  const all = files.flatMap(({ file, source, sender }) => {
     // 같은 분에 같은 부위로 남긴 코멘트가 또 있으면 뒤의 것부터 " #2", " #3"
     const seen = new Map<string, number>()
-    return parseFeedback(fs.readFileSync(file, 'utf8'), date).map((p) => {
+    return dayFile(file).map((p) => {
       const e: FeedbackEntry = source ? { ...p, source, ...(sender && sender !== source && { sender }) } : p
       const base = feedbackKey(e)
       const n = (seen.get(base) ?? 0) + 1

@@ -22,6 +22,9 @@ import { NOT_DELETED, reloadMenuItem, useDocTools } from './docTools'
 import { ReviewMark } from './noteInfoParts'
 import { CompileSettings, ExportLink, groupOf, savedLatexChoice } from './NoteExport'
 import { MarkdownNoteBody } from './MarkdownNote'
+import { useNoteSuggestions } from './NoteSuggestions'
+import { linesOf } from './suggestionText'
+import { takeSpot, useReviewTargetOwner, useSuggestionReview } from './suggestionView'
 import { BLOCK_CHANGED } from './BlockMenu'
 import { NOTE_KIND_LABEL } from './NewNote'
 import { reread, useFileEvents } from './autosave'
@@ -32,7 +35,7 @@ import { noteGone } from './noteGone'
 import { josa, plural, revealLabel, t } from './i18n'
 import { flash } from './flash'
 import { Button } from './parts/Button'
-import { TexMissingAsk } from './texStatus'
+import { TexMissingAsk, templateUse } from './texStatus'
 import { Banner } from './parts/Banner'
 import { PaneHead } from './parts/PageHead'
 
@@ -269,8 +272,8 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
         {problems.length > 0 && (
           <div className="problems"><div className="problems-head">{t(`PDF 오류 ${problems.length}`, `PDF errors ${problems.length}`)}</div>
             {problems.slice(0, 8).map((p, i) => <div key={i} className="problem"><span>{p.message}</span></div>)}
-            {/* 노트 PDF 서식이 쓰는 패키지가 빠졌으면 한 번에 묻는다 (12/14 시안 3) */}
-            <TexMissingAsk message={problems.map((p) => p.message).join('\n')} use="note" onRetry={() => void compile()} onSaved={onSaved} />
+            {/* 고른 서식이 쓰는 패키지가 빠졌으면 한 번에 묻는다 (12/14 시안 3) */}
+            <TexMissingAsk message={problems.map((p) => p.message).join('\n')} use={templateUse(ms.result)} onRetry={() => void compile()} onSaved={onSaved} />
           </div>
         )}
         {text !== null && <MarkdownNoteBody rid={rid} text={text} rapi={rapi} kind="note" file={file} target={noteTarget(file, info?.name)} editing={editing}
@@ -358,6 +361,19 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 기록 열기(nonce)가 바뀔 때만 그 자리로 간다
   }, [recordSlot.reveal?.nonce, file, loaded])
 
+  // 오른쪽 「수정 검토」 칸이 볼 문서 (12/8 사용자 결정, 할 일 38): 고른 칸에 보이는 노트만 알린다 (MarkdownNote.tsx와 같게). 원고의 장은 노트가 아니라 수정 검토가 없다
+  const reviewDoc = useMemo(() => (row?.file === file && tocOwner ? { scope: rid, file } : null), [row?.file, file, tocOwner, rid])
+  useReviewTargetOwner(reviewDoc)
+  // 제안 카드의 「노트에서 이 자리로」: 바꿀 문단의 줄로
+  const suggestions = useNoteSuggestions(rid, reviewDoc?.file)
+  const { spot } = useSuggestionReview()
+  useEffect(() => {
+    if (!spot || loaded === null) return
+    const id = takeSpot(suggestions.map((s) => s.id))
+    const at = id && linesOf(saver.text, suggestions.find((s) => s.id === id)?.before ?? '')
+    if (at) editor.current?.revealLines(at.from, at.to)
+  }, [spot, suggestions, loaded, saver])
+
   // 절 목차: \section 줄. 커서가 든 절이 지금 절 (편집기는 늘 고치는 중이라 커서를 따라간다)
   const sections = useMemo(() => latexSections(loaded === null ? '' : content.current), [loaded, state]) // eslint-disable-line react-hooks/exhaustive-deps
   const jump = useCallback((i: number) => { const sec = sections[i]; if (sec) editor.current?.revealLines(sec.line, sec.line) }, [sections])
@@ -400,7 +416,7 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
           <div className="problems"><div className="problems-head">{t(`이 장의 오류 ${problems.length}`, `Errors in this chapter ${problems.length}`)}</div>
             {problems.map((p, i) => <button key={i} className="problem" onClick={() => editor.current?.revealLines(p.line, p.line)}><span className="where">{t(`${p.line}줄`, `line ${p.line}`)}</span><span>{p.message}</span></button>)}
             {/* 오류 줄은 단추라 묻는 줄을 그 안에 두지 않는다: 누락 파일 오류가 있으면 목록 아래에 한 번 (명세 84, 12/12 고친 시안) */}
-            <TexMissingAsk message={problems.map((p) => p.message).join('\n')} use="note" onRetry={() => void compile()} onSaved={onSaved} />
+            <TexMissingAsk message={problems.map((p) => p.message).join('\n')} use={templateUse(ms.result)} onRetry={() => void compile()} onSaved={onSaved} />
           </div>
         )}
         {loaded !== null && <CitedPapers rid={rid} rapi={rapi} text={content.current} file={file} docked library={library} onSaved={onSaved} onLibraryChanged={onLibraryChanged} onReveal={(n) => editor.current?.revealLines(n, n)} />}

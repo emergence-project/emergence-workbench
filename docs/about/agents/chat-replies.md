@@ -30,6 +30,7 @@ code:
   - apps/server/src/agentItems.ts
   - apps/server/src/agentRelay.ts
   - apps/web/src/CodeBlock.tsx
+  - apps/web/src/chatPlace.ts
 ---
 <!-- ko -->
 - **한 차례에 답 하나**(12/2): 한 차례가 끝나면 마지막 도구 뒤의 글을 모두 카드 하나에 묶습니다. 카드에는 늘 「복사」(카드의 원문 Markdown, 폰에서도)와 「이번 차례 끝 · 시간 · 컨텍스트」가 따릅니다. 그 앞 도구 사이에 쓴 짧은 글은 「과정」 줄 안에 「중간 보고」로 접히고, 과정 요약에 「중간 보고 n」이 붙습니다. 아직 도는 차례의 글은 쓰는 대로 보이다가 차례가 끝나면 묶입니다.
@@ -44,8 +45,9 @@ code:
 - 링크는 코드 글씨가 아니라 갈 곳의 색 칩이고, 앞에 갈 화면의 작은 기호가 붙어 코드와 갈립니다(12/2 기호, 12/22 색 칩). 비슷한 일을 하는 곳은 같은 색입니다: 대화 · 피드백은 보라, 원고 · 개념노트 · 문헌노트 · 논문 · 자료 · 작업물은 초록, 지시 · 기록 · 흐름은 호박, 그 밖의 앱 화면(소개 · 설정 등)은 무채색 칩입니다. 기호는 작업 화면 탭의 것과 같습니다(대화 반짝이, 피드백, 원고, 개념노트, 문헌노트, 파일, 지시, 기록, 흐름, 그 밖 →). 웹 주소와 GitHub PR처럼 앱 밖으로 가는 링크는 칩이 아니라 파랑 밑줄 글이고 끝에 ↗ 기호가 하나 붙습니다. 웹 링크의 이름에 PR 번호 · 대화 id · 피드백 키 · 주소가 있어도 그 글은 따로 링크가 되지 않고, 누르면 링크에 적힌 주소로 갑니다(12/23).
 - **파일 칩**(12/23): 대화와 기록의 글 속 저장소 파일은 노트 본문과 같은 흰 칩입니다. 파일 종류 기호와 파일 이름만 보이고, 가리키면 전체 경로가 보입니다. 색은 기호에만 있습니다: 코드 · 설정 청록, 문서 초록, 자료 · 그림 자주, 그 밖 무채색. 긴 이름은 …으로 줄고 확장자는 남습니다. 한 글에 이름이 같은 파일이 둘이면 위 폴더가 붙습니다. 줄 번호와 사람이 붙인 링크 이름은 그대로 보입니다. 앞 폴더를 줄여 적은 경로(`routes/a.ts`)도 이름이 같은 파일이 하나뿐이면 칩이 되고, 가리키면 전체 경로가 보입니다. 줄여 적은 경로에는 「옮김」이 붙지 않습니다. 칩은 바로 앞의 여는 괄호와 같은 줄에 있습니다.
 - **피드백 처리 기록 줄**(11/23): 어느 피드백(시각 · 화면 › 부분)인지와 상태가 적혀, 피드백 화면이 묶음 대화를 항목별로 나눠 보입니다.
-- 할 일은 지금 하는 일 한 줄로 보이고, 누르면 목록이 펼쳐집니다. 계획과 사용자의 지시도 복사할 수 있습니다.
+- 할 일은 지금 하는 일 한 줄로 보이고, 누르면 목록이 펼쳐집니다. 대화가 끝나거나 멈추면 하는 중이던 단계도 「남음」으로 보입니다(12/26). 계획과 사용자의 지시도 복사할 수 있습니다.
 - 위로 올려 읽는 동안에는 새 줄이 와도 그 자리에 있고, 「↓ 최신으로」로 내려갑니다.
+- **마지막으로 보던 자리**(12/26): 대화를 다시 열면 마지막으로 보던 자리에서 시작합니다. 맨 아래까지 본 대화와 처음 여는 대화는 맨 아래에서, 위로 올려 읽던 대화는 읽던 줄에서 열리고 「↓ 최신으로」가 보입니다. 수식이나 그림이 늦게 떠서 줄이 길어져도 그 자리를 지킵니다. 앱을 새로 고쳐도 남고, 이 브라우저에만 최근 100개 대화까지 둡니다. 대화에서 그림을 눌러 크게 보면 옆 대화는 그 그림이 있던 줄에서 시작합니다.
 ### 목적
 - 긴 차례에서도 에이전트의 결론을 바로 찾고, 답에 나온 대화 · 피드백 · PR · 파일로 바로 갑니다.
 ### 의도
@@ -110,8 +112,9 @@ code:
 - Links are colored chips for where they go, not code type, with a small mark of the target page in front, so they are told apart from code (12/2 marks, 12/22 color chips). Places that do similar work share a color: conversations and feedback are violet; manuscripts, concept notes, literature notes, papers, materials and outputs are green; instructions, records and flows are amber; other app pages (About, Settings and so on) are neutral chips. The marks are the same as on workspace tabs (sparkle for conversations, feedback, manuscript, concept note, literature note, file, instruction, record, flow, → for others). Links that leave the app, such as web addresses and GitHub pull requests, are blue underlined text with one ↗ mark at the end instead of chips. A PR number, conversation id, feedback key or address inside the name of a web link does not become a link of its own; clicking goes to the address written in the link (12/23).
 - **File chips** (12/23): a repository file in conversation or record text is the same white chip as in a note body. It shows only the file type mark and the file name, and hovering shows the full path. Only the mark has color: teal for code and settings, green for documents, magenta for data and pictures, neutral for the rest. A long name is shortened with … and keeps its extension. When two files in one text have the same name, the parent folder is added. Line numbers and link names a person wrote show as they are. A path with its leading folders left out (`routes/a.ts`) also becomes a chip when only one file has that name, and hovering shows the full path. Such a path does not get "Moved". A chip stays on the same line as the opening bracket right before it.
 - **Feedback handling lines** (11/23) name the feedback (time · screen › part) and its state, so the Feedback page can split a bundled conversation by item.
-- To-dos show as one line, the current one, and open to the full list. Plans and the user's messages can be copied too.
+- To-dos show as one line, the current one, and open to the full list. When the conversation ends or stops, a step that was in progress shows as "Left" (12/26). Plans and the user's messages can be copied too.
 - While the user scrolls up to read, new lines do not move them, and "↓ Latest" takes them down.
+- **Last place read** (12/26): a conversation reopens where the user last was. One read to the end, or opened for the first time, opens at the end. One left while scrolled up opens at the line being read, with "↓ Latest" shown. The place holds when math or pictures load late and lines grow. It survives a reload and is kept in this browser only, for the latest 100 conversations. When a picture in a conversation is opened large, the conversation beside it starts at the line with that picture.
 ### Purpose
 - Find the agent's conclusion at once even in a long turn, and go straight to the conversations, feedback, pull requests and files an answer names.
 ### Intent

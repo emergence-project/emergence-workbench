@@ -4,6 +4,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { agentChatsApi, api, tutorialApi, type TutorialView } from './api'
+import { openRecordsSidebar } from './commentStore'
 import { flash } from './flash'
 import { t } from './i18n'
 import { qk, queryClient } from './queries'
@@ -235,7 +236,10 @@ function AskGuide({ route, tut }: { route: Route; tut: TutorialView }) {
   useEffect(() => { if (ask && !ask.answer && since === null) setSince(Date.now()) }, [ask, since])
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => { if (!ask || ask.answer) return; const h = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(h) }, [ask])
-  const typing = useRect(['[data-ui="적기 칸"] .record-attached'])
+  // 「기록」 칸이 열렸나, 거기서 「질문」을 골라 에이전트 알약이 붙었나 (12/26)
+  const boxed = useRect(['[data-ui="고른 글 기록 칸"]']), called = useRect(['[data-ui="고른 글 기록 칸"] .record-agent-pill'])
+  // 남긴 질문과 답은 오른쪽 기록에 보인다
+  useEffect(() => { if (rid && ask?.id) openRecordsSidebar() }, [rid, ask?.id])
   if (!rid || !('rid' in route) || route.rid !== rid) return null
   const finish = async () => {
     try { client.setQueryData(qk.tutorial, await tutorialApi.state('done')); back() } catch (e) { flash(e instanceof Error ? e.message : String(e)) }
@@ -257,11 +261,12 @@ function AskGuide({ route, tut }: { route: Route; tut: TutorialView }) {
     </>
   }
   return <>
-    <GuideMark selectors={typing ? ['[data-ui="적기 칸"] .record-composer-actions .btn.primary'] : ['[data-ui="고른 글 질문"]']} tip={typing ? t('눌러 보내기', 'Press to send') : undefined} />
+    <GuideMark selectors={called ? ['[data-ui="고른 글 기록 칸"] .record-composer-actions .ac-send'] : boxed ? ['[data-ui="고른 글 기록 칸"] [data-ui="기록 종류 고르기"] button:last-child'] : ['[data-ui="기록 남기기"]']} tip={called ? t('눌러 보내기', 'Press to send') : undefined} />
     <GuideCard at={2} title={t('질문 남기기', 'Leave a question')} onSkip={skip}>
-      {typing
-        ? t('노트에서 고른 글이 입력란에 붙었습니다. @claude 뒤에 물을 것을 적고 보내기를 누르세요. 에이전트가 받아 답합니다.', 'The selected text is attached to the input. Write your question after @claude and press Send. The agent takes it and answers.')
-        : t('노트에서 궁금한 글을 끌어 고른 뒤, 뜨는 메뉴의 「질문」을 누르세요.', 'Select some text you are curious about in the note, then press Question in the menu that appears.')}
+      {called
+        ? t('에이전트가 붙었습니다. 물을 것을 적고 보내기를 누르세요. 에이전트가 받아 답합니다.', 'The agent is attached. Write your question and press Send. The agent takes it and answers.')
+        : boxed ? t('「질문」을 누르세요. 부를 에이전트가 글 앞에 붙습니다.', 'Press Question. The agent to call is attached in front of your text.')
+        : t('노트에서 궁금한 글을 끌어 고른 뒤, 뜨는 메뉴의 「기록」을 누르세요.', 'Select some text you are curious about in the note, then press Record in the menu that appears.')}
     </GuideCard>
   </>
 }

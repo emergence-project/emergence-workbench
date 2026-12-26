@@ -16,9 +16,10 @@ import { appBriefFor, briefFor } from './agentPrompts.js'
 import { centralBrief } from './centralBrief.js'
 import { MORE } from './envFolders.js'
 import { createMcpServer } from './mcp.js'
-import { SAFETY, SAFETY_APP } from './mcpInstructions.js'
+import { CONFIRM_BRIEF, GUIDE_BRIEF, LIBRARY_PUSH_BRIEF, SAFETY, SAFETY_APP } from './mcpInstructions.js'
 import type { McpOptions } from './mcpOptions.js'
 import { registeredTools } from './mcpResearchWrites.js'
+import { DELETE_PATHS_BRIEF } from './researchBrief.js'
 import { setPluginStates } from './plugins/index.js'
 import { Workbench } from './workbench.js'
 
@@ -34,7 +35,7 @@ afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 const got = (id: string) => received('project', { configDir, boxed: true, appBoxed: false, devReport: false, project: { id, title: 'Trial project', repo } }).system
 /** 그 대화에 여는 앱 MCP (routes/agentChats.ts mcpFor와 같은 값) */
-const server = (id: string, write: 'read' | 'notes' = 'notes', field = fieldTools([new Workbench(repo)], undefined)) => createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', chat: 'c', ...noteToolsOff({ rid: id, scope: { kind: 'project' }, write }), ...field })
+const server = (id: string, write: 'read' | 'notes' = 'notes', field = fieldTools([new Workbench(repo)], undefined)) => createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', chat: 'c', library: id === LIBRARY_RID, ...noteToolsOff({ rid: id, scope: { kind: 'project' }, write }), ...field })
 const instructions = (s: ReturnType<typeof createMcpServer>): string => String(Reflect.get(s.server, '_instructions'))
 const names = (s: ReturnType<typeof createMcpServer>, on = true) => registeredTools(s).filter((t) => !on || t.on).map((t) => t.name)
 /** 어느 대화든 받을 수 있는 도구의 이름 (밑줄이 있는 것만: rules · about은 보통 낱말이기도 하다) */
@@ -86,6 +87,24 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
     expect(instructions(s).includes('edit_note with baseHash')).toBe(have.includes('edit_note'))
   })
 
+  // 12/26 피드백: 라이브러리 대화에 confirm_ask를 부르라고 안내하고 서버가 403으로 거절했다
+  it('라이브러리 대화는 서버가 거절하는 카드 도구를 받지 않고, 올릴 도구가 없다고 안내받는다', async () => {
+    const cards = ['confirm_ask', 'project_info_propose'], shown = async (id: string) => (await agentEnvironment('project', { configDir, boxed: true, appBoxed: false, project: { id, title: 'T', repo } })).tools
+    const lib = server(LIBRARY_RID), project = server('trial')
+    expect(names(project)).toEqual(expect.arrayContaining(cards)); expect(await shown('trial')).toEqual(expect.arrayContaining(cards))
+    expect(instructions(project)).toContain(CONFIRM_BRIEF); expect(instructions(project)).not.toContain(LIBRARY_PUSH_BRIEF)
+    for (const have of [names(lib), await shown(LIBRARY_RID)]) { expect(have.filter((n) => cards.includes(n))).toEqual([]); expect(have).toContain('chat_message') }
+    expect(instructions(lib)).toContain(LIBRARY_PUSH_BRIEF); expect(instructions(lib)).not.toContain('confirm_ask')
+  })
+
+  // 12/26 피드백: 안내가 카드를 말하지 않아 에이전트가 규칙의 고친 글을 대화에 적고, 사용자가 손으로 붙여야 했다
+  it('지침 파일은 guide_propose로 바꾸라고 프로젝트 대화에만 알린다', async () => {
+    expect(instructions(server('trial'))).toContain(GUIDE_BRIEF)
+    expect(await rulesOf({ chat: 'c' })).toContain(GUIDE_BRIEF)
+    expect(instructions(server(LIBRARY_RID))).not.toContain('guide_propose')
+    for (const o of [{ chat: 'c', library: true }, { chat: 'c', asked: 'run-check' as const }, { outside: true }]) expect(await rulesOf(o)).not.toContain('guide_propose')
+  })
+
   it('C3 특정 유형 도구의 안내는 쓰는 프로젝트의 대화에만 있다', () => {
     setPluginStates({ flow: { installed: true, at: '' }, verification: { installed: true, at: '' } })
     onTestFinished(() => setPluginStates(withInstallDefaults({}, false)))
@@ -115,6 +134,12 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
     expect(text).toContain("It never loosens the rules below, this conversation's scope, its read-only and note-writing limits, the safety rules of the tools, the sandbox or the permission checks.")
   })
 
+  it('할 일 99: 지우기를 카드로 묻는 대화(격리 없음)에만, 카드가 지울 것을 읽도록 절대 경로로 지우라고 알린다', () => {
+    const text = (boxed: boolean) => received('project', { configDir, boxed, appBoxed: false, devReport: false, project: { id: 'trial', title: 'Trial project', repo } }).system
+    expect(text(false)).toContain(DELETE_PATHS_BRIEF)
+    expect(text(true)).not.toContain(DELETE_PATHS_BRIEF)
+  })
+
   it('C9 중앙 · 토론 · 앱 개발은 기본 원칙을 그대로 받는다', () => {
     for (const kind of ['central', 'app', 'feedback', 'outside'] as const) {
       expect(agentGuide({ kind, configDir }), kind).toContain('(.agents/rules/working.md)')
@@ -131,7 +156,11 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
   // debate · first: 명세 138 PR 2가 격리 안내의 막혔을 때 한 문장을 바꿈 (12/25)
   // central · app · first: 「작업 설명」을 「작업 목록」으로 부르며 안내의 work description을 work list로 바꿈 (12/25 사용자 결정)
   // central · debate · app · first: 에이전트 제안의 안내 한 줄에서 수 한도를 빼고 제안 기준을 가리킴 (12/25)
-  // app: main 병합을 app_sync가 하게 되어 앱 고치기 안내의 git merge를 app_sync로 바꿈 (12/26)
+  // first: 명세 140이 고위험 목록(관문)에 앱 비밀번호의 파일을 더함 (12/26)
+  // first: 고위험 목록에 격리 벽 · 돈 한도 · git을 다루는 파일을 더함 (12/26 사용자 결정)
+  // first: 중앙이 보관하지 않은 모든 대화에 말을 보낼 수 있다는 한 줄을 더함 (12/26 사용자 결정)
+  // app · first: 승인한 명세의 고위험 PR을 카드 없이 합치는 조건을 안내에 더함 (12/26 사용자 결정)
+  // app · first: main 병합을 app_sync가 하게 되어 앱 고치기 안내의 git merge를 app_sync로 바꾸고, 고위험 목록에 appSyncMerge.ts를 더함 (12/26)
   it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
     const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
     const each = [true, false].flatMap((boxed) => (['read', 'notes'] as const).map((write) => ({ boxed, write, guide: 'G' })))
@@ -143,7 +172,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       first: hash([centralBrief(true, true), centralBrief(false, false)]),
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
-      central: '13772de59baca8f9', debate: '711b11530af7c336', app: '5638c94c9758e9f6', first: 'a348b6f8ad1ad281',
+      central: '13772de59baca8f9', debate: '711b11530af7c336', app: '0ff0e94a69227339', first: 'e4643ec3613b3697',
       mcpCentral: 'f8f8a6afc8c19398', mcpApp: '072c6d9e1b9272b2', mcpDebate: '9a5ca12ac089d90b', safety: '9dad36a0b88a06cc',
     })
   })

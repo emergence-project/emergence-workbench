@@ -132,7 +132,6 @@ describe('중앙에 청하기와 중앙 보관 빼기', () => {
     await idle(chats, c.id)
     const other = chats.create({ rid: 'chiral', text: '혼자 하는 일' })
     await idle(chats, other.id)
-    expect(() => chats.sendKid(other.id, '먼저')).toThrow(/하위 대화|sub-conversation/) // 청하지 않은 대화에는 보내지 못한다
     chats.help(other.id, '3절도 고쳐야 함')
     chats.help(other.id, '3절도 고쳐야 함')
     await vi.waitFor(() => expect(centralPrompts().some((x) => x.includes('chat_send reaches it'))).toBe(true))

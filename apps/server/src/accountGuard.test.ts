@@ -3,13 +3,14 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner } from './agentRun.js'
 import { buildApp } from './app.js'
 import { machineName } from './backup.js'
 import { readServerConfig, writeServerConfig } from './deviceServer.js'
 import { contractHeader } from './sharedContract.js'
 import { fixture } from './testkit.js'
+import { passedPassword } from './testPassword.js'
 
 const USER = { 'x-rw-screen': '1' }, AGENTS: Record<string, string>[] = [{}, { 'x-rw-agent': 'claude-code' }, { ...USER, 'x-rw-agent': 'claude-code' }]
 const runner: AgentRunner = async function* () { yield { type: 'result', ok: true } }
@@ -18,9 +19,10 @@ const noSocket = () => ({ on: () => {}, close: () => {} })
 describe('계정은 사용자만 바꾼다', () => {
   let dir: string, backup: string, app: FastifyInstance
   const call = (method: 'GET' | 'POST' | 'DELETE', url: string, headers: Record<string, string>, payload?: object) => app.inject({ method, url, headers, ...(payload && { payload }) })
-  const open = (o: object = {}) => { app = buildApp({ configDir: path.join(dir, 'config'), agentRunner: runner, backup: { dir: backup, remote: null }, ...o }) }
-  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-guard-')); backup = path.join(dir, 'backup'); fs.mkdirSync(backup) })
-  afterEach(async () => { await app.close(); fs.rmSync(dir, { recursive: true, force: true }) })
+  const open = (o: object = {}) => { app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), agentRunner: runner, backup: { dir: backup, remote: null }, ...o }) }
+  // Codex 계정을 더하면 기본 Codex 폴더의 config.toml을 복사한다: 진짜 홈의 것을 읽지 않게 가짜 폴더를 준다 (격리된 대화는 홈을 읽지 못한다)
+  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-guard-')); backup = path.join(dir, 'backup'); fs.mkdirSync(backup); vi.stubEnv('CODEX_HOME', path.join(dir, 'codex-home')) })
+  afterEach(async () => { await app.close(); vi.unstubAllEnvs(); fs.rmSync(dir, { recursive: true, force: true }) })
 
   it.each(['claude', 'codex'])('%s: 더하기 · 한도 · 로그인 · 코드 · 고르기 · 빼기는 화면에서만', async (kind) => {
     open()
@@ -69,7 +71,7 @@ describe('계정은 사용자만 바꾼다', () => {
     const repo = path.join(dir, 'sample-research'); fs.cpSync(fixture, repo, { recursive: true }); fs.mkdirSync(path.join(repo, '.git'), { recursive: true })
     expect((await call('POST', '/api/researches', USER, { path: repo })).statusCode).toBe(200)
     const R = '/api/researches/sample-research', start = { account: id }
-    const urls: [string, object][] = [['tasks', { title: '일', task: '계산', start }], ['tasks/x/hand-over', { start }], ['tasks/x/next', { i: 1, action: 'start', edit: { start }, baseHash: 'h' }], ['task-converts', { tasks: ['x'], start }]]
+    const urls: [string, object][] = [['tasks', { title: '일', task: '계산', start }], ['tasks/x/next', { i: 1, action: 'start', edit: { start }, baseHash: 'h' }], ['task-converts', { tasks: ['x'], start }]]
     for (const h of AGENTS) {
       for (const [u, body] of urls) expect((await call('POST', `${R}/${u}`, h, body)).statusCode, u).toBe(403)
       expect((await app.inject({ method: 'PUT', url: '/api/next-accounts', headers: h, payload: { list: [] } })).statusCode).toBe(403)

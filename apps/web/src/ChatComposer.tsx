@@ -4,7 +4,7 @@ import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, t
 import { useCmdEnter } from './cmdEnter'
 import { bulletsToMarkdown, markdownToBullets, trustChoices } from '@rw/core'
 import { CHAT_IMAGES_MAX, CHAT_TEXT_MAX } from '@rw/core/contract/agentChats'
-import { onListKey } from './listInput'
+import { onListKey, onListPaste } from './listInput'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { isAppFiles } from './appFiles'
@@ -15,7 +15,7 @@ import { useDismiss } from './useDismiss'
 import { ATTACH_NAME, AttachTile, attachKey, chatInbox, ChipPeek, ImageCard, useInbox } from './ChatChips'
 import { ElementPicker, elementAttach, PICK_TO_FEEDBACK, PickSendMenu, type Picked, type PickToFeedback } from './elementPicker'
 import { captureScreen, cropShot } from './screenCapture'
-import { placeOf, screenLine } from './screenView'
+import { placeOf, readableHash, screenLine } from './screenView'
 import { lastRecordSelection } from './RecordContext'
 import type { ComposerRoom } from './CentralRoom'
 import { AgentLogo } from './agentLogos'
@@ -36,21 +36,21 @@ import type { Trust } from './chatTrust'
  */
 
 /** 입력란을 바깥에서 채울 때 (기다리는 지시 고치기). n이 바뀌면 채운다 */
-/** 바깥에서 입력란을 채울 것. text가 없으면 쓰던 글은 두고 붙일 것만 더한다 (대화에서 고른 글 「답글」) */
+/** 바깥에서 입력란을 채울 것. text가 없으면 쓰던 글은 두고 붙일 것만 더한다 (대화에서 고른 글 「대화에 첨부」) */
 export type Fill = { text?: string; n: number; attach?: Attach[]; images?: ImageIn[] }
 
 // ---------- 권한 · 모델 · 생각 깊이 ----------
 
 /**
- * 권한의 이름 (명세 138 Q2 「셋만 남기기」): 맡기기 · 계획 먼저 · 읽기만, 격리가 없는 대화에는 묻기. 저장 값은 그대로다(auto · plan · read · ask).
+ * 권한의 이름 (명세 138 Q2 「셋만 남기기」): 자동 · 계획 먼저 · 읽기만, 격리가 없는 대화에는 묻기. 저장 값은 그대로다(auto · plan · read · ask).
  * 「편집 자동」은 옛 값이다: 메뉴에 없고, 그 값으로 도는 대화에서만 보인다. 메뉴의 차례는 @rw/core trustChoices
  */
-export const TRUST_NAME: Record<Trust, string> = { read: t('읽기만', 'Read only'), ask: t('묻기', 'Ask'), plan: t('계획 먼저', 'Plan first'), edit: t('편집 자동', 'Auto edit'), auto: t('맡기기', 'Delegate') }
+export const TRUST_NAME: Record<Trust, string> = { read: t('읽기만', 'Read only'), ask: t('묻기', 'Ask'), plan: t('계획 먼저', 'Plan first'), edit: t('편집 자동', 'Auto edit'), auto: t('자동', 'Auto') }
 /** 앱 고치기 대화의 권한 설명 (판정 agentPolicy.ts judgeApp과 같게, 12/8 다시 맞춤): 작업 폴더에서 고치고 시험하며, 올리기 · 합치기는 앱이 한다 */
 export const APP_HINT: Record<Trust, string> = {
   read: t('읽기만 합니다. 명령은 돌리지 않습니다', 'Reads only. Runs no commands'),
   ask: t('파일 고치기 · 명령 · PR 올리기 · PR 합치기를 하나씩 묻습니다', 'Asks before each file edit, command, opening the PR and merging it'),
-  plan: t('먼저 계획을 보입니다. 승인할 때 이어 갈 방법(수정 자동 · 하나씩 확인)을 고릅니다', 'Shows a plan first. You choose how to continue (auto-edit or confirm one by one) when you approve it'),
+  plan: t('먼저 계획을 보입니다. 승인할 때 이어 갈 방법(자동 · 수정 자동 · 하나씩 확인)을 고릅니다', 'Shows a plan first. You choose how to continue (auto, auto-edit or confirm one by one) when you approve it'),
   edit: t('작업 폴더에서 묻지 않고 고치고 시험합니다. PR을 올리고, CI가 초록이면 묻지 않고 합칩니다. 웹 · 지우기 · 밖으로 보내기 · 작업 폴더 밖 · 비밀이 든 곳은 묻습니다', 'Edits and tests in its work folder without asking. Opens the PR and merges it without asking once CI is green. Asks for the web, deleting, sending outside, anything outside the work folder and places that hold secrets'),
   auto: t('작업 폴더에서 묻지 않고 고치고 시험하며, 웹도 묻지 않습니다. PR을 올리고, CI가 초록이면 묻지 않고 합칩니다. 지우기 · 밖으로 보내기 · 작업 폴더 밖 · 돈 · 계정 · 비밀이 든 곳은 묻습니다', 'Edits and tests in its work folder and uses the web without asking. Opens the PR and merges it without asking once CI is green. Asks for deleting, sending outside, anything outside the work folder, money, accounts and places that hold secrets'),
 }
@@ -125,6 +125,10 @@ function readImage(f: File): Promise<ImageIn & { name: string }> {
  */
 /** 보내지 않은 글: 다른 화면을 보고 와도 남게 입력란마다(대화 · 새 대화의 프로젝트) 하나, 보내면 지운다 (화면을 새로 열면 없어진다) */
 const unsent = draftMap<string>()
+/** 붙인 그림. of = 이 그림이 딸린 첨부(화면 요소)의 열쇠: 그 첨부와 한 칩으로 보인다 (11/30 시안 1절 안 B) */
+type Picture = ImageIn & { name: string; of?: string }
+/** 보내지 않은 첨부: 글과 같은 이름(keep)으로 함께 남고 함께 지워진다. 글이 「①」 · 「이 그림」으로 가리키는 것이 빠지지 않게 */
+const unsentKit = draftMap<{ attach: Attach[]; images: Picture[] }>()
 const FILL_DRAFT = 'rw:chat-fill-draft'
 /**
  * 다른 대화의 입력란에 글을 넣는다 (검토 카드의 받을 대화 고르기, 12/1). keep = 그 입력란의 이름(대화 id).
@@ -167,28 +171,33 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
 }) {
   const [text, setText] = useState(() => (keep && unsent.get(keep)) || '')
   const [caret, setCaret] = useState(text.length)
+  const [attach, setAttach] = useState<Attach[]>(() => (keep && unsentKit.get(keep)?.attach) || [])
+  const [images, setImages] = useState<Picture[]>(() => (keep && unsentKit.get(keep)?.images) || [])
   const kept = useRef(keep)
+  /** 두었던 글과 첨부를 이 입력란에 놓는다 */
+  const load = () => {
+    const v = (keep && unsent.get(keep)) || '', kit = keep ? unsentKit.get(keep) : undefined
+    setText(v); setCaret(v.length); setAttach(kit?.attach ?? []); setImages(kit?.images ?? []); setOpenChip(null)
+  }
   useEffect(() => {
-    // 같은 입력란이 다른 대화로 바뀌면 그 대화의 글로 바꾼다 (앞 대화의 글은 이미 두었다)
-    if (kept.current !== keep) { kept.current = keep; const v = (keep && unsent.get(keep)) || ''; setText(v); setCaret(v.length); return }
+    // 같은 입력란이 다른 대화로 바뀌면 그 대화의 글과 첨부로 바꾼다 (앞 대화의 것은 이미 두었다)
+    if (kept.current !== keep) { kept.current = keep; load(); return }
     if (!keep) return
     if (text.trim()) unsent.set(keep, text); else unsent.delete(keep)
-  }, [keep, text])
+    if (attach.length || images.length) unsentKit.set(keep, { attach, images }); else unsentKit.delete(keep)
+  }, [keep, text, attach, images]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     // 없으면 빈 글: 다른 입력란에서 보내 지운 글 (syncDraft)
-    const take = (e: Event) => { const v = keep && e instanceof CustomEvent && e.detail === keep ? unsent.get(keep) ?? '' : undefined; if (v !== undefined) { setText(v); setCaret(v.length) } }
+    const take = (e: Event) => { if (keep && e instanceof CustomEvent && e.detail === keep) load() }
     window.addEventListener(FILL_DRAFT, take)
     return () => window.removeEventListener(FILL_DRAFT, take)
-  }, [keep])
-  const [attach, setAttach] = useState<Attach[]>([])
-  // of = 이 그림이 딸린 첨부(화면 요소)의 열쇠: 그 첨부와 한 칩으로 보인다 (11/30 시안 1절 안 B)
-  const [images, setImages] = useState<(ImageIn & { name: string; of?: string })[]>([])
+  }, [keep]) // eslint-disable-line react-hooks/exhaustive-deps
   // 눌러서 펼친 칩 (auto · a:<첨부 열쇠> · i:<그림 차례>)
   const [openChip, setOpenChip] = useState<string | null>(null)
   const chips = useRef<HTMLDivElement>(null)
   useDismiss(openChip !== null, chips, () => setOpenChip(null))
   /** 그림을 더한다. 한 번에 보내는 수를 넘으면 조용히 버리지 않고 알린다 (12/22) */
-  const addPictures = (more: (ImageIn & { name: string; of?: string })[]) => {
+  const addPictures = (more: Picture[]) => {
     if (images.length + more.length > CHAT_IMAGES_MAX) setFail(t(`그림은 한 번에 ${CHAT_IMAGES_MAX}장까지입니다. 나머지는 붙이지 않았습니다`, `Up to ${CHAT_IMAGES_MAX} images at a time. The rest were not attached`))
     setImages((xs) => [...xs, ...more].slice(0, CHAT_IMAGES_MAX))
   }
@@ -218,7 +227,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     // 적던 글이 있으면 지우지 않고 그 뒤에 붙인다 (fillDraft와 같게, 12/22)
     if (fill.text !== undefined) { const had = text.trim(), next = `${had ? `${had}\n\n` : ''}${markdownToBullets(fill.text)}`; setText(next); setCaret(next.length) }
     // 기다리던 지시를 고칠 때 붙인 것 · 그림도 함께 돌아온다
-    if (fill.attach?.length) setAttach((a) => [...a, ...fill.attach!.filter((x) => !a.some((y) => y.kind === x.kind && y.ref === x.ref && y.text === x.text))])
+    if (fill.attach?.length) setAttach((a) => [...a, ...fill.attach!.filter((x) => !a.some((y) => attachKey(y) === attachKey(x)))])
     if (fill.images?.length) addPictures(fill.images.map((im, i) => ({ ...im, name: im.name || t(`그림 ${i + 1}`, `Image ${i + 1}`) })))
     box.current?.focus()
   }, [fill?.n]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -241,12 +250,11 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     const item = elementAttach(p)
     setAttach((a) => [...a, item])
     box.current?.focus()
-    if (images.length >= 4) return
     // 고르기 상자가 지워진 뒤 찍는다
     await new Promise((r) => requestAnimationFrame(() => setTimeout(r)))
     const shot = await captureScreen()
     const im = shot && await cropShot(shot, p.rect)
-    if (im) setImages((xs) => [...xs, { ...im, name: t('화면 요소', 'Screen element'), of: attachKey(item) }].slice(0, 4))
+    if (im) addPictures([{ ...im, name: t('화면 요소', 'Screen element'), of: attachKey(item) }])
   }
 
   const focusAt = (at: number) => requestAnimationFrame(() => { box.current?.focus(); box.current?.setSelectionRange(at, at) })
@@ -265,9 +273,11 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     const q = menu.query.toLowerCase()
     if (menu.kind === '/') {
       // 고르면 메뉴를 닫는다 (/compact처럼 글이 명령 그대로면 메뉴가 다시 맞아 열려 있었다)
-      const fill = (v: string) => { setText(v); setCaret(v.length); setClosed(menu.start); requestAnimationFrame(() => box.current?.focus()) }
+      // 명령 뒤에 적어 둔 글은 지우지 않고 명령 글 뒤에 둔다 (＋ 메뉴의 「명령 고르기」는 적던 글 앞에 / 를 넣는다)
+      const rest = text.slice(caret).trimStart()
+      const fill = (v: string) => { const at = v.length, next = rest ? `${v}${/\s$/.test(v) ? '' : '\n\n'}${rest}` : v; setText(next); setCaret(at); setClosed(menu.start); focusAt(at) }
       const cmds = [...(room?.commands ?? []), ...COMMANDS].filter((c) => c.cmd.slice(1).toLowerCase().startsWith(q) || c.label.toLowerCase().includes(q))
-        .map((c) => ({ key: c.cmd, label: c.cmd, meta: c.label, run: () => { fill(c.text); if (c.send) void submit(c.text) } }))
+        .map((c) => ({ key: c.cmd, label: c.cmd, meta: c.label, run: () => { fill(c.text); if (c.send) void submit(c.text, rest) } }))
       // 스킬: 고르면 그 스킬을 쓰라는 글로 시작한다 (에이전트가 Skill 도구로 읽는다)
       const skills = (extras?.skills ?? []).filter((s) => s.name.toLowerCase().includes(q) || s.description.toLowerCase().includes(q))
         .map((s) => ({ key: `s:${s.name}`, label: s.name, meta: `${s.repo ? t('저장소 스킬', 'Repository skill') : t('스킬', 'Skill')}${s.description ? ` · ${s.description}` : ''}`, run: () => fill(t(`「${s.name}」 스킬로 `, `Using the ${s.name} skill, `)) }))
@@ -297,13 +307,11 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     addPictures(read)
     return true
   }
-  const onPaste = (e: ClipboardEvent) => {
+  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const files = [...e.clipboardData.files]
     if (files.some((f) => f.type.startsWith('image/'))) { e.preventDefault(); void addImages(files); return }
-    // 복사한 앱 안 링크는 이름만이 아니라 [이름](#/…)로 (12/23, chatPaste.ts). insertText라 ⌘Z로 되돌린다
-    const plain = e.clipboardData.getData('text/plain')
-    const value = pastedText(plain, linksIn(e.clipboardData.getData('text/html')), (r) => ROUTE_NAME[r.page])
-    if (value !== plain && document.execCommand('insertText', false, value)) e.preventDefault()
+    // 복사한 앱 안 링크는 이름만이 아니라 [이름](#/…)로 (12/23, chatPaste.ts), 「- 」 목록은 친 글처럼 「• 」로 (12/26)
+    onListPaste(e, pastedText(e.clipboardData.getData('text/plain'), linksIn(e.clipboardData.getData('text/html')), (r) => ROUTE_NAME[r.page]))
   }
   // 끌어 놓기 (12/2): 입력란이 든 대화 칸 어디에 놓아도 붙이기 · 붙여넣기와 같은 길(addImages)로 (chatDrop.ts)
   const dropping = useFileDrop(root, (files) => {
@@ -312,7 +320,9 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   })
 
   const all = [...(auto && !autoOff ? [auto] : []), ...attach]
-  const submit = async (value = text) => {
+  /** rest = 바로 보내는 / 명령일 때만: 보낸 뒤 입력란에 남길 글 (명령 뒤에 적어 둔 글). 명령은 첨부를 읽지 않으므로 첨부도 보내지 않고 그 글과 함께 남긴다 */
+  const submit = async (value = text, rest?: string) => {
+    const kit = rest === undefined
     // 화면에서만 「• 」로 보인 글머리는 마크다운 「- 」로 보낸다
     const v = bulletsToMarkdown(value.trim())
     // 글이 없어도 첨부가 있으면 보낸다 (12/24 피드백 「첨부만으로는 보내지지 않음」)
@@ -320,9 +330,14 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     if (v.length > CHAT_TEXT_MAX) return setFail(t(`글이 너무 깁니다: ${v.length.toLocaleString()}자. 한 번에 ${CHAT_TEXT_MAX.toLocaleString()}자까지 보냅니다`, `The message is too long: ${v.length.toLocaleString()} characters. Up to ${CHAT_TEXT_MAX.toLocaleString()} at a time`))
     setBusy(true); setFail(null)
     try {
-      const ok = await onSubmit({ text: v, view: screenLine(), ...(all.length && { attach: all }), ...(images.length && { images: images.map(({ type, data, name }) => ({ type, data, name: name.slice(0, 200) })) }) })
+      const ok = await onSubmit({ text: v, view: screenLine(), ...(kit && all.length && { attach: all }), ...(kit && images.length && { images: images.map(({ type, data, name }) => ({ type, data, name: name.slice(0, 200) })) }) })
       // 새 대화는 보내자마자 그 대화 화면으로 옮겨 가 이 입력란이 먼저 사라진다(setText가 닿지 않는다): 적던 글을 여기서 지운다
-      if (ok) { if (keep) unsent.delete(keep); setText(''); setCaret(0); setAttach([]); setImages([]); setOpenChip(null) }
+      if (ok) {
+        const left = rest ?? ''
+        if (keep) { if (left) unsent.set(keep, left); else unsent.delete(keep); if (kit) unsentKit.delete(keep) }
+        setText(left); setCaret(left.length); setOpenChip(null)
+        if (kit) { setAttach([]); setImages([]) }
+      }
     } catch (e) { setFail((e as Error).message) } finally { setBusy(false) }
   }
   const trusts = trustChoices({ isolated: settings.isolated, claude: isClaude(settings.agent), now: settings.trust })
@@ -338,7 +353,8 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   }
   // 입력란 밖(모델 · 권한 고르기 등)으로 옮겨 간 뒤에도 ⌘↵로 보낸다 (11/19 피드백 09:04). 입력란 안은 onKey가 받는다
   const startToken = (ch: '@' | '/') => {
-    if (ch === '/') { setText('/'); setCaret(1); setClosed(null); focusAt(1); return }
+    // / 명령은 맨 앞에서만 읽힌다: 적던 글은 지우지 않고 그 앞에 넣는다
+    if (ch === '/') { setText(text.trim() ? `/ ${text}` : '/'); setCaret(1); setClosed(null); focusAt(1); return }
     const at = box.current?.selectionStart ?? text.length
     const pre = text.slice(0, at)
     const insert = `${pre && !/\s$/.test(pre) ? ' ' : ''}@`
@@ -353,7 +369,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
 
   /** 첨부 하나: 그림 카드와 같은 높이의 타일, 누르면 위에 펼쳐 보기(그림 · 경로 · 전문), × 는 오른쪽 위 (12/25 시안 attach A. 그 전에는 한 줄 칩, 11/30 시안 1절 안 B) */
   const tile = (id: string, a: Attach, im: ImageIn | undefined, remove: () => void) => (
-    <AttachTile key={id} kind={a.kind} label={a.label} title={a.text ?? a.ref} im={im} open={openChip === id} onOpen={() => setOpenChip(openChip === id ? null : id)} onRemove={remove} />
+    <AttachTile key={id} kind={a.kind} label={a.label} title={a.text ?? a.ref} note={a.note} im={im} open={openChip === id} onOpen={() => setOpenChip(openChip === id ? null : id)} onRemove={remove} />
   )
   return (
     <div ref={root} className={`ac-composer${dropping ? ' drop' : ''}`} data-ui="에이전트 입력란" onKeyDown={(e) => { if (e.target !== box.current) sendKey.onKeyDown(e) }}>
@@ -394,8 +410,8 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
             // 마지막으로 고른 글 (노트 · 보고서와 그 밖의 모든 화면, 선택이 풀리거나 그 화면이 닫혀도 남는다, RecordContext). 없으면 흐리게
             const sel = lastRecordSelection()
             const where = sel && `${!sel.rid || sel.rid === rid ? '' : `${sel.rid}:`}${sel.target}${sel.line ? `:${sel.line}` : ''}`
-            const item = (ico: ReactNode, name: string, run: () => void, key?: string, off?: string) => (
-              <button role="menuitem" className="ac-add-item" disabled={!!off} data-tip={off} onClick={() => { close(); run() }}>
+            const item = (ico: ReactNode, name: string, run: () => void, key?: string, off?: string, tip?: string) => (
+              <button role="menuitem" className="ac-add-item" disabled={!!off} data-tip={off ?? tip} onClick={() => { close(); run() }}>
                 <span className="ac-add-ico" aria-hidden>{ico}</span><span className="ac-add-name">{name}</span>{key && <span className="muted mono ac-key">{key}</span>}
               </button>
             )
@@ -403,9 +419,9 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
               {item(Icon.image, t('그림 추가', 'Add images'), () => file.current?.click())}
               {item(Icon.pdf, research ? t('노트 · 파일 추가', 'Add notes or files') : filesRid ? t('파일 추가', 'Add files') : t('커넥터 추가', 'Add a connector'), () => startToken('@'), '@')}
               {item(Icon.command, t('명령 고르기', 'Pick a command'), () => startToken('/'), '/')}
-              {item(Icon.screen, t('지금 화면 추가', 'Add current screen'), () => addAttach({ kind: 'screen', ref: (location.hash || '#/').slice(0, 400), label: (placeOf(document.title).at(-1) ?? t('첫 화면', 'Start')).slice(0, 200), text: screenLine() }))}
+              {item(Icon.screen, t('지금 화면 추가', 'Add current screen'), () => addAttach({ kind: 'screen', ref: readableHash(), label: (placeOf(document.title).at(-1) ?? t('첫 화면', 'Start')).slice(0, 200), text: screenLine() }))}
               {item(Icon.quote, t('고른 글 추가', 'Add selected text'), () => { if (sel) addAttach({ kind: 'selection', ref: where!.slice(0, 400), label: sel.quote.replace(/\s+/g, ' ').slice(0, 40), text: sel.quote.slice(0, 4000) }) },
-                undefined, sel ? undefined : t('화면에서 글을 고르면 추가할 수 있습니다', 'Select some text on a screen first'))}
+                undefined, sel ? undefined : t('화면에서 글을 고르면 추가할 수 있습니다', 'Select some text on a screen first'), sel ? `「${sel.quote.replace(/\s+/g, ' ').slice(0, 60)}」` : undefined)}
             </>
           }}
         </PopButton>

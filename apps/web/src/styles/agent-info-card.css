@@ -1,10 +1,18 @@
-/* 프로젝트 정보 제안 카드의 배치 (12/23, AgentInfoCard.tsx). 값의 글자는 agent-chats.css의 .ac-info-*.
- * 길면 내용 상자 하나만 내리고 단추 줄은 늘 보인다. 지금 설명은 네 줄까지라 바뀔 설명이 바로 보인다 */
+/* 바꾸자는 제안 카드의 배치: 프로젝트 정보 (12/23, AgentInfoCard.tsx) · 주제 (12/26, AgentTopicCard.tsx). 폴더 · 사이트 카드도 같은 배치를 쓴다.
+ * 길면 내용 상자 하나만 내리고 단추 줄은 늘 보인다 */
 .ac-ask-dock > .ac-infocard { display: flex; flex-direction: column; overflow: hidden; }
 .ac-ask-dock > .ac-infocard > .kcard-top { flex: none; }
 .ac-ask-dock > .ac-infocard > .kcard-body { display: flex; flex-direction: column; min-height: 0; }
 .ac-ask-dock > .ac-infocard > .kcard-body > * { flex: none; }
 .ac-ask-dock > .ac-infocard > .kcard-body > .ac-well { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.ac-infocard .pp-fields { align-items: start; }
-.ac-infocard .ac-info-text { max-height: none; overflow: visible; }
-.ac-info-now { max-height: calc(4 * 1.55em); overflow-y: auto; }
+/* 「변경 전 | 변경 후」 (ChangeBox.tsx): 고르는 줄은 상자를 내려도 위에 남고, 두 쪽은 같은 칸에 겹쳐 높이가 그대로다 */
+.ac-well > .ac-change-head { position: sticky; top: calc(-1 * var(--sp-2)); z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: calc(-1 * var(--sp-2)); padding: var(--sp-2) 0; background: var(--bg); }
+.ac-well > .ac-change-head > .ac-well-label { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.ac-well > .ac-change-head > .segmented { flex: none; }
+.ac-change { display: grid; }
+.ac-change > * { grid-area: 1 / 1; min-width: 0; }
+.ac-change > .off { visibility: hidden; }
+.ac-change-name { font-size: var(--t-side-fs); font-weight: var(--t-side-fw); color: var(--t-side-c); overflow-wrap: anywhere; }
+.ac-change-text { margin-top: var(--sp-1); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ac-change-text .memo-text { margin-top: 0; }
+.ac-change-fields { grid-template-columns: max-content minmax(0, 1fr); align-items: start; margin-top: var(--sp-2); }

@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { EditTarget } from './api'
 import { openRight } from './noteScreen'
+import { go, type Route } from './router'
 
 /**
  * 오른쪽 레일의 「수정 검토」 칸 (12/1 사용자 결정 「정보 = 지금 상태와 지난 이력, 기록 = 대화, 아직 정하지 않은 고침은 따로」, 시안 11절 나).
@@ -27,9 +28,11 @@ interface State {
   /** 누른 제안: 칸이 그 카드로 가고 본문의 칠이 진해진다 */
   focus: string | null
   nonce: number
+  /** 카드에서 「노트에서 이 자리로」를 누른 제안. at = 누른 때: 본문이 뜨지 못한 채(고치는 중 등) 오래된 것은 쓰지 않는다 */
+  spot: { id: string; at: number } | null
 }
 
-let state: State = { target: null, order: [], focus: null, nonce: 0 }
+let state: State = { target: null, order: [], focus: null, nonce: 0, spot: null }
 const listeners = new Set<() => void>()
 const set = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach((f) => f()) }
 const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f) } }
@@ -59,4 +62,23 @@ export function retractReviewOrder(order: string[]) { if (order.length && sameOr
 export function openSuggestionReview(focus: string) {
   set({ focus, nonce: state.nonce + 1 })
   openRight('review')
+}
+
+export function routeOfTarget(tg: EditTarget): Route {
+  if (tg.kind === 'concept') return { page: 'library', topic: tg.id }
+  return { page: 'part', rid: tg.rid, file: tg.file }
+}
+
+/** 카드에서 본문으로 (12/2 할 일 38): 그 문서가 열려 있지 않으면 열고, 본문이 그 문단으로 간다 */
+export function showSuggestionSpot(id: string, e: EditTarget) {
+  set({ focus: id, spot: { id, at: Date.now() } })
+  if (!state.target || !inReviewTarget(state.target, e)) go(routeOfTarget(e))
+}
+const SPOT_MS = 8000
+/** 본문이 부른다: 이 본문의 제안을 눌렀으면 그 id를 한 번 받는다 */
+export function takeSpot(ids: readonly string[]): string | null {
+  const s = state.spot
+  if (!s || !ids.includes(s.id)) return null
+  set({ spot: null })
+  return Date.now() - s.at < SPOT_MS ? s.id : null
 }

@@ -1,22 +1,20 @@
 /**
  * 프로젝트 정보 제안 카드 「프로젝트 정보를 바꿀까요?」 (12/23 피드백 09:12, 사용자 승인 시안 project-edit-propose, 서버 agentInfoCard.ts).
- * 프로젝트 대화가 project_info_propose로 연다. 바꿀 칸만 「지금 → 바꿈」으로 보인다: 1 바꾸기 · 2 수정 · 3 바꾸지 않기. 에이전트와 중앙은 답하지 못한다.
+ * 프로젝트 대화가 project_info_propose로 연다. 바꿀 칸을 「변경 전 | 변경 후」로 보인다(ChangeBox.tsx, 12/26): 1 바꾸기 · 2 수정 · 3 바꾸지 않기. 에이전트와 중앙은 답하지 못한다.
  * 저장은 누른 뒤 이 화면이 프로젝트 수정 창과 같은 길로 한다(infoCard.ts). 카드가 열린 뒤 다른 곳에서 바뀐 칸이 있으면 쓰지 않고 카드에 알린다.
  */
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { useQueryClient } from '@tanstack/react-query'
 import type { InfoCard as InfoCardItem, InfoPatch } from '@rw/core/contract/projectInfoCard'
 import { infoFieldsOf, infoLeft, infoMoved, type InfoField } from '@rw/core/contract/projectInfoValues'
-import { agentChatsApi, api, ConflictError, type Chat, type ChatItem, type ResearchListItem, type ResearchSummary } from './api'
-import { errorOf } from './AgentChatParts'
-import { ASK_FOCUS, askScope, AskFrame, Choices } from './AgentAskFrame'
-import { AskBox, AskHead, AskWhy } from './AgentAskParts'
+import { agentChatsApi, api, type Chat, type ChatItem, type ResearchListItem, type ResearchSummary } from './api'
+import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
+import { AskHead, AskWhy } from './AgentAskParts'
 import { cardFigurePreview } from './cardImageReference'
+import { Changed, ChangeBox, useProposal } from './ChangeBox'
 import { PROJECT_COLOR_LABEL, projectColor } from './format'
 import { t } from './i18n'
 import { applyInfo, INFO_LABEL, movedText, readInfo, type InfoStore } from './infoCard'
-import { forgetKept } from './keptEdit'
 import { CardLabel } from './parts/Card'
 import { Tag } from './parts/Tag'
 import { ProjectEditDialog } from './ProjectEditDialog'
@@ -58,14 +56,13 @@ function value(p: InfoPatch, f: InfoField): ReactNode {
   }
 }
 
-/** 내용 상자의 한 줄. 설명은 지금과 바꿈을 위아래로 두고 목록 · 수식 · 링크를 그린다 */
-function Row({ it, f }: { it: InfoCardItem; f: InfoField }) {
-  const intro = (text: string | undefined) => text ? <ProjectIntro rid={it.rid} text={text} /> : none()
+/** 한쪽: 이름은 늘, 설명(목록 · 수식 · 링크를 그린다)과 나머지 칸은 바꿀 때만 */
+function Pane({ it, v }: { it: InfoCardItem; v: InfoPatch }) {
+  const rows = infoFieldsOf(it.next).filter((f) => f !== 'title' && f !== 'question')
   return <>
-    <dt>{INFO_LABEL[f]}</dt>
-    {f === 'question'
-      ? <dd className="ac-info-text"><span className="muted">{t('지금:', 'Now:')}</span><div className="muted ac-info-now">{intro(it.now.question)}</div><span>{t('바꿈:', 'New:')}</span><div>{intro(it.next.question)}</div></dd>
-      : <dd className="ac-info-value"><span className="muted">{value(it.now, f)}</span><span className="muted">→</span>{value(it.next, f)}</dd>}
+    <Changed name="title" short className="ac-change-name">{v.title ?? it.project}</Changed>
+    {it.next.question !== undefined && <Changed name="question" className="ac-change-text">{v.question ? <ProjectIntro rid={it.rid} text={v.question} /> : <span className="muted">{t('설명 없음', 'No description')}</span>}</Changed>}
+    {rows.length > 0 && <dl className="pp-fields ac-change-fields">{rows.map((f) => <Fragment key={f}><dt>{INFO_LABEL[f]}</dt><dd><Changed name={f} short className="ac-info-value">{value(v, f)}</Changed></dd></Fragment>)}</dl>}
   </>
 }
 
@@ -73,9 +70,7 @@ function Row({ it, f }: { it: InfoCardItem; f: InfoField }) {
 interface Editing { summary: ResearchSummary; listed: ResearchListItem; all: ResearchListItem[]; note?: string }
 
 export function InfoCard({ chat, it, onError, dock, pager }: { chat: Chat; it: InfoCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
-  const client = useQueryClient()
-  const [busy, setBusy] = useState(false)
-  const [warn, setWarn] = useState('')
+  const { client, busy, warn, setWarn, run, tell } = useProposal(chat, it.id, (answer, edited) => agentChatsApi.infoCard(chat.id, it.id, answer, edited), onError)
   const [editing, setEditing] = useState<Editing | null>(null)
   const saved = useRef(false)
   // 수정 창이 rapi가 바뀔 때마다 다시 읽으므로 한 번만 만든다
@@ -86,17 +81,6 @@ export function InfoCard({ chat, it, onError, dock, pager }: { chat: Chat; it: I
     rapi,
     listed: async () => (await list()).researches.find((r) => r.id === it.rid),
     setProfile: (patch) => api.setProfile(it.rid, patch),
-  }
-  const tell = async (answer: 'changed' | 'drop', edited = false) => {
-    client.setQueryData(qk.agentChat(chat.id), await agentChatsApi.infoCard(chat.id, it.id, answer, edited))
-    forgetKept(askScope(chat.id, it.id))
-  }
-  const run = (work: () => Promise<void>) => {
-    setBusy(true); setWarn('')
-    void work().catch((e: unknown) => {
-      if (e instanceof ConflictError) setWarn(t('저장하는 사이 다른 곳에서 research.yaml이 바뀌어 쓰지 않았습니다. 다시 눌러 주세요', 'Not saved: research.yaml changed elsewhere meanwhile. Press again'))
-      else onError(errorOf(e))
-    }).finally(() => setBusy(false))
   }
   const change = () => run(async () => {
     try {
@@ -129,11 +113,9 @@ export function InfoCard({ chat, it, onError, dock, pager }: { chat: Chat; it: I
     </>} />
   }
   return (
-    <AskFrame dock={dock} kind="permit" done={false} ui="프로젝트 정보 카드" className="ac-fbcard ac-infocard"top={<AskHead kind="offer" q={ASKS()} pager={pager} />}>
+    <AskFrame dock={dock} kind="permit" done={false} ui="프로젝트 정보 카드" className="ac-fbcard ac-infocard" top={<AskHead kind="offer" q={ASKS()} pager={pager} />}>
       <AskWhy>{it.why}</AskWhy>
-      <AskBox label={`${t('홈', 'Home')} › ${it.project}`} ui="바꿀 프로젝트 정보">
-        <dl className="pp-fields">{infoFieldsOf(it.next).map((f) => <Row key={f} it={it} f={f} />)}</dl>
-      </AskBox>
+      <ChangeBox label={`${t('홈', 'Home')} › ${it.project}`} ui="바꿀 프로젝트 정보" before={<Pane it={it} v={it.now} />} after={<Pane it={it} v={it.next} />} />
       {warn && <p className="error-text ac-info-warn" role="alert" data-ui="프로젝트 정보 카드 알림">{warn}</p>}
       <Choices busy={busy}
         choices={[

@@ -4,6 +4,7 @@ import { api, type ProjectInfo, type RepoTree, type ResearchApi } from './api'
 import { FileTree, meaningOf } from './FileTree'
 import { flash } from './flash'
 import { openAppLabel, t } from './i18n'
+import { fileSize } from './fileSize'
 import { takeRepoWant, useRepoPage, useRepoWant, useSideShown } from './noteScreen'
 import { RepoBrief, RepoDetails, useRepoState } from './ProjectInfoPage'
 import { useProjectInfo } from './projectQueries'
@@ -22,8 +23,6 @@ import { PaneHead } from './parts/PageHead'
  * 그 아래는 VS Code처럼 연 파일이 탭으로 쌓인다. 폴더 나무는 왼쪽 사이드바의 「파일」 보기 한 곳에만 있다(FileTree.tsx, 사이드바를 접으면 본문 왼쪽).
  * 읽기만 한다(고치기 · 옮기기 · 지우기 없음). "탭으로 열기"는 작업 화면의 읽기 전용 파일 탭으로 연다.
  */
-
-const kb = (size: number) => (size < 1024 ? `${size} B` : size < 1024 * 1024 ? `${(size / 1024).toFixed(1)} KB` : `${(size / 1024 / 1024).toFixed(1)} MB`)
 
 /** 처음 고를 파일: README, 없으면 research.yaml */
 const firstPick = (files: RepoTree['files']) =>
@@ -113,7 +112,7 @@ function PreviewFile({ rid, path, size, sources }: { rid: string; path: string; 
   return (
     <section className="fv-preview file-tab" data-ui="파일 미리 보기">
       <div className="fv-head" data-ui="미리 보기 머리줄">
-        <span className="crumb fv-path" title={path}><b>{path}</b>{size !== undefined && <span className="muted"> · {kb(size)}</span>}</span>
+        <span className="crumb fv-path" title={path}><b>{path}</b>{size !== undefined && <span className="muted"> · {fileSize(size)}</span>}</span>
         <span className="sp" />
         {target && <Button sm onClick={() => go(target.to!)}>{t(`${target.label}에서 보기`, `View in ${target.label}`)}</Button>}
         <Button sm onClick={() => go({ page: 'file', rid, path })}>{t('탭으로 열기', 'Open in a tab')}</Button>

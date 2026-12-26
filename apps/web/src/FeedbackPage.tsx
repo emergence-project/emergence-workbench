@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, FEEDBACK_EVENT, records, type FeedbackItem } from './api'
 import { uiShown } from './uiNames'
 import { Icon } from './icons'
-import { FeedbackFocus, FocusMissing, useFeedbackFocus, useFocusOpen } from './feedbackFocus'
+import { FeedbackFocus, FocusMissing, showFeedbackAt, useFeedbackFocus, useFeedbackMoves, useFocusOpen } from './feedbackFocus'
 import { feedbackSummary, feedbackWhen } from './feedbackFormat'
 import { FeedbackMore, InstantToggle, IssueButton } from './FeedbackSend'
 import { railCount } from './feedbackBuckets'
@@ -66,14 +66,17 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
   const pick = picked ?? (entries ? firstPick(entries) : 'all')
   useEffect(() => { if (entries && !picked) setPicked(firstPick(entries)) }, [entries, picked])
   const [hiddenTypes, setHiddenTypes] = useState<ReadonlySet<string>>(new Set())
-  const [open, setOpen] = useState<string | null>(null)
+  const [open, showOpen] = useState<string | null>(null)
+  const keyAt = (k: string | null) => (k ? entries?.find((e) => keyOf(e) === k)?.key : undefined)
+  /** 펼치고 접을 때마다 주소도 그 항목으로 (에이전트에게 가는 「지금 화면」이 이 주소다) */
+  const setOpen = (k: string | null) => { showOpen(k); showFeedbackAt({ key: keyAt(k) }) }
   // 가운데 갈래 (12/2 시안): 사용자 피드백 | 에이전트 제안. 에이전트 제안(플러그인 proposals)이 꺼져 있으면 갈래 단추가 없다
   const { on: proposalsOn, raised, Page: ProposalsPage } = usePluginFeedbackBranch()
   const [branch, setBranch] = useState<'user' | 'agent'>(proposals !== undefined ? 'agent' : 'user')
   useEffect(() => { if (proposals !== undefined) setBranch('agent') }, [proposals])
   const branches = proposalsOn
     ? <Segmented small className="fbp-branch" role="radiogroup" data-ui="피드백 갈래">
-      <button type="button" role="radio" aria-checked={branch === 'user'} className={branch === 'user' ? 'on' : ''} onClick={() => setBranch('user')}>{t('사용자 피드백', 'User feedback')}</button>
+      <button type="button" role="radio" aria-checked={branch === 'user'} className={branch === 'user' ? 'on' : ''} onClick={() => { setBranch('user'); showFeedbackAt({ key: keyAt(open) }) }}>{t('사용자 피드백', 'User feedback')}</button>
       <button type="button" role="radio" aria-checked={branch === 'agent'} className={branch === 'agent' ? 'on' : ''} onClick={() => setBranch('agent')}>{raised > 0 && <span className="turn-dot" role="img" aria-label={t('올라온 제안이 있음', 'Raised proposals')} />}{t('에이전트 제안', 'Agent proposals')}</button>
     </Segmented>
     : <div className="fbp-branch" />
@@ -84,7 +87,15 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
   }, [client])
 
   // 주소가 가리키는 항목(#/feedback/<키>): 유형 거르기를 풀고 그 항목이 든 차례를 고른다
-  const missing = useFeedbackFocus(focus, entries, (item) => { setHiddenTypes(new Set()); setPicked(inTurn(item, 'all') ? 'all' : 'done') })
+  const reveal = (item: FeedbackItem) => { setHiddenTypes(new Set()); setPicked(inTurn(item, 'all') ? 'all' : 'done') }
+  const missing = useFeedbackFocus(focus, entries, reveal)
+  useFeedbackMoves((at) => {
+    if (at.proposals) return setBranch('agent')
+    setBranch('user')
+    const item = at.key ? entries?.find((e) => e.key === at.key) : undefined
+    if (item) reveal(item)
+    if (item || !at.key) showOpen(item ? keyOf(item) : null)
+  })
 
   const list = useMemo(() => entries ?? [], [entries])
   const counts = useMemo((): Record<TurnPick, number> => {
@@ -252,6 +263,14 @@ export function FeedbackRailCount() {
   ].filter(Boolean).join('\n')
   if (!turn) return <span className="rail-count dot" data-ui="등록할 피드백 표시" role="img" aria-label={why} title={why} />
   return <span {...countBadge(n!.ask || n!.confirm, !n!.ask)} data-ui="내 차례 수" title={`${t('피드백', 'Feedback')}\n${why}`} />
+}
+
+/** 앱 문서 왼쪽 목록의 「피드백」 줄에 붙는 수 (명세 142). 레일과 같은 자료를 같은 함수로 센다. 다시 받는 일은 늘 떠 있는 레일이 맡아 여기서는 읽기만 한다 */
+export function FeedbackTurnCount() {
+  const all = useQuery({ queryKey: qk.feedbackAll, queryFn: () => api.feedbackAll() })
+  const n = all.data ? railCount(all.data.entries) : null
+  if (!n || !(n.ask + n.confirm)) return null
+  return <span {...countBadge(n.ask || n.confirm, !n.ask)} title={t(`확인 필요 — 결정 ${n.ask} · 확인 ${n.confirm}`, `Needs review: decide ${n.ask} · confirm ${n.confirm}`)} />
 }
 
 /**

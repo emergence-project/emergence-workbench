@@ -50,11 +50,17 @@ export function todosOf(input: Record<string, unknown>): Todo[] {
   return list.slice(0, 30).map((x) => ({ text: clip(str(x.content), 200), state: TODO_STATE[str(x.status)] ?? 'pending' }))
 }
 
-/** 앱 고치기 대화: 고치기 도구를 거치지 않고(명령 · 스크립트) 바뀐 파일을 작업 폴더의 git diff에서 찾아 고친 줄로 보인다 */
-export async function commandEdits(c: { items: ChatItem[]; changed: string[]; diffSeen?: Record<string, string> }, app: AppWork, repo: string, touched: Set<string>): Promise<void> {
+/**
+ * 앱 고치기 대화: 고치기 도구를 거치지 않고(명령 · 스크립트) 바뀐 파일을 작업 폴더의 git diff에서 찾아 고친 줄로 보인다.
+ * 고치기 도구로 고친 파일은 이미 줄이 있으니 뺀다. 그 목록은 메모리(edited)에만 두지 않고 지난 차례 끝 줄 뒤의 고친 줄에서도 읽는다:
+ * 앱이 다시 켜져 끊긴 차례를 이어 가면 메모리의 목록이 비어, 앞서 고친 파일이 모두 「명령으로 고침」으로 한 번 더 적혔다 (12/26 피드백)
+ */
+export async function commandEdits(c: { items: ChatItem[]; changed: string[]; diffSeen?: Record<string, string> }, app: AppWork, repo: string, edited: ReadonlySet<string>): Promise<void> {
   if (!app.diff) return
   let files: FileDiff[]
   try { files = await app.diff(repo) } catch { return }
+  const turn = c.items.slice(c.items.map((x) => x.kind).lastIndexOf('result') + 1)
+  const touched = new Set([...edited, ...turn.flatMap((x) => (x.kind === 'edit' && x.via !== 'command' ? [x.file] : []))])
   const seen = c.diffSeen ?? {}
   const next: Record<string, string> = {}
   for (const f of files) {

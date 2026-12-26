@@ -102,7 +102,7 @@ export function PartsFigure() {
           </div>, t('목록 화면 맨 위: 찾기 입력란 · 무엇과 수 · 표와 카드 · 정렬. 표는 머리를 누르고, 카드는 「정렬」 상자 하나', 'Top of a list screen: search, what and how many, table or cards, sort. Tables sort by header click, cards by one Sort box'))}
           {row(t('여러 줄 입력란', 'Multi-line input box'), 'ListArea', <div className="parts-wide"><ListArea rows={3} value={listText} onText={setListText} aria-label={t('여러 줄 입력란', 'Multi-line input box')} /></div>,
             t('여러 줄 글은 모두 이것으로. 줄 맨 앞 「- 」는 「• 」로 보이고 Enter는 다음 •, Tab은 들여쓰기', 'All multi-line text uses this. A leading "- " shows as "• ", Enter starts the next •, Tab indents'))}
-          {row(t('보내는 입력란', 'Send box'), 'ComposeBox', <div className="parts-wide"><ComposeBox rows={1} value={say} onChange={setSay} placeholder={t('답 · 덧붙일 말', 'Reply · anything to add')} send={{ onSend: () => setSay(''), disabled: !say.trim() }} /></div>,
+          {row(t('보내는 입력란', 'Send box'), 'ComposeBox', <div className="parts-wide"><ComposeBox value={say} onChange={setSay} placeholder={t('답 · 덧붙일 말', 'Reply · anything to add')} send={{ onSend: () => setSay(''), disabled: !say.trim() }} /></div>,
             t('글을 적어 보내는 곳: 피드백 답 · 수정 검토의 묻기 · 제안. 에이전트 대화의 입력란과 같은 상자, ⌘↵로 보낸다', 'Where you write and send: feedback replies, questions in edit review, proposals. Same box as the agent chat input, ⌘↵ sends'))}
           {row(t('찾기 입력란', 'Search input box'), 'FindBox', <div className="parts-wide"><FindBox slash={false} value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('이름 · 다른 이름', 'Name · alias')} aria-label={t('찾기', 'Search')} /></div>,
             t('목록 · 첫 화면 맨 위 가운데. 결과는 쓰는 화면이 정한다', 'Top center of lists and home pages. The screen decides what the results are'))}

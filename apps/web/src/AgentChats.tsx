@@ -21,12 +21,15 @@ import { KidChanges, WorkSheetButton, WorkTab } from './AgentSidePanes'
 import { chatLog, isAgentStep, ProcLine, type Step } from './WorkLog'
 import { ChatWorking } from './ChatWorking'
 import { chatFold } from './talkFold'
-import { OlderToggle } from './OlderToggle'
-import { useMarkSeen } from './agentSeen'
+import { OlderToggle, PastHead } from './OlderToggle'
+import { useChatPlace } from './chatPlace'
+import { usePastItems } from './usePastItems'
+import { todosNow, useMarkSeen } from './agentSeen'
+import { Overwritten } from './AgentOverwritten'
 import { Changes } from './AgentChanges'
 import { openRecordComposer } from './RecordContext'
 import { useRecords } from './projectQueries'
-import { AGENT_PANEL_OPEN, agentPanelKey } from './agentPanelOpen'
+import { agentPanelKey, NEW_CHAT_PICK, usePanelOpen, usePanelShows } from './agentPanelOpen'
 import { ForeignBar } from './AgentForeign'
 import { PermTable } from './AgentPermTable'
 import { AppFixHint, ProjectPick, RecentChats, rememberOtherApps } from './AgentProjectPick'
@@ -44,6 +47,7 @@ export { isLive, stateName, waitLine, USER_WAIT, ChatStateMark, Delta, costName,
 import { isLive, useChatList, useChat, useProjects, rank, ChatLine, askNotify, useBulkChats } from './AgentChatParts'
 import { TodoBar, ItemView, ChatHead, QueuedBar } from './AgentChatItems'
 import { AnswerView } from './AgentAnswer'
+import { TurnEdits } from './AgentTurnEdits'
 import { appFilesRid } from './appFiles'
 import { RepoPathContext } from './repoPaths'
 import { ChatViewContext } from './PictureChat'
@@ -102,9 +106,6 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   const [fail, setFail] = useState<string | null>(null)
   const [fill, setFill] = useState<Fill>()
   const listRef = useRef<HTMLOListElement>(null)
-  // 맨 아래를 보고 있을 때만 새 줄을 따라 내려간다. 위로 올려 읽는 중이면 「최신으로」를 보인다
-  const atEnd = useRef(true)
-  const [behind, setBehind] = useState(false)
   // 줄 선 까닭: 업데이트 기다림이 새 차례를 붙들고 있는지 (입력란 안내 글)
   const holding = useUpdateHolding()
   const prefs = useAgentPrefs()
@@ -115,35 +116,28 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   const changed = chat?.updated
   useMarkSeen(id, changed)
   const [unfolded, setUnfolded] = useState(false)
-  useEffect(() => { setOver({}); atEnd.current = true; setBehind(false); setUnfolded(false) }, [id])
-  useEffect(() => { const el = listRef.current; if (!el) return; if (atEnd.current) el.scrollTop = el.scrollHeight; else setBehind(true) }, [changed, id])
+  const { items, past, togglePast, pastError } = usePastItems(id, chat)
+  useEffect(() => { setOver({}); setUnfolded(false) }, [id])
   useEffect(() => { if (fillIn) setFill(fillIn) }, [fillIn?.n]) // eslint-disable-line react-hooks/exhaustive-deps
-  // 처음 한 번: 그 그림 링크가 있던 줄을 가운데에 (그 뒤로는 보통 대화처럼)
-  const aimed = useRef(false)
-  useEffect(() => {
-    const el = listRef.current
-    if (!at || aimed.current || !el) return
-    const hit = [...el.querySelectorAll<HTMLElement>('[data-pic]')].filter((x) => x.dataset.pic === at).pop()?.closest('li')
-    if (!hit) return
-    aimed.current = true
-    hit.classList.add('ac-aimed')
-    hit.scrollIntoView({ block: 'center' })
-    atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
-  }, [at, changed])
-  const onScroll = () => { const el = listRef.current; if (!el) return; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; if (atEnd.current) setBehind(false) }
-  const toEnd = () => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; atEnd.current = true; setBehind(false) }, room = useComposerRoom(chat?.rid === CENTRAL_RID)
+  const room = useComposerRoom(chat?.rid === CENTRAL_RID)
   // 줄들은 대화 내용이 바뀔 때만 다시 그린다. 쓰는 중인 글(agent-draft)은 몇 번이고 오는데, 그때마다 긴 대화의 모든 줄(마크다운 · 수식)을 다시 그리면 화면이 무거워진다
   const act = useRef<{ rewind(point: string): void; changes?(): void }>({ rewind: () => undefined })
   const view = useMemo(() => {
-    if (!chat) return null
-    const { blocks, log } = chatLog(chat.items)
+    if (!chat || !items) return null
+    const { blocks, log } = chatLog(items, chat.rid === APP_RID)
     const onChanges = onPane ? () => act.current.changes?.() : undefined
     return { ...chatFold(blocks), lines: blocks.map((b, i) => b.kind === 'proc' ? <ProcLine key={i} from={b.from} to={b.to} log={log} />
-      : b.kind === 'answer' ? <AnswerView key={i} chat={chat} b={b} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} /> : <Fragment key={i}>
+      : b.kind === 'answer' ? <AnswerView key={i} chat={chat} b={b} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} onChanges={onChanges} /> : b.kind === 'edits' ? <li key={i}><TurnEdits chatId={chat.id} edits={b.edits} onChanges={onChanges} /></li> : <Fragment key={i}>
         <ItemView chat={chat} it={b.item} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} docked={!chat.machine} onError={setFail} onChanges={onChanges} onRewind={(p) => act.current.rewind(p)} onPass={(text) => setFill({ text, n: Date.now() })} />
         {b.item.kind === 'user' && b.item.task && <HandedCard rid={chat.rid} task={b.item.task} />}
       </Fragment>) }
-  }, [id, chat?.items, chat?.state, chat?.updated, chat?.rid, chat?.machine, !!onPane]) // eslint-disable-line react-hooks/exhaustive-deps -- 쓰는 중인 글(draft)만 바뀐 chat은 줄을 다시 그리지 않는다
+  }, [id, items, chat?.state, chat?.updated, chat?.rid, chat?.machine, !!onPane]) // eslint-disable-line react-hooks/exhaustive-deps -- 쓰는 중인 글(draft)만 바뀐 chat은 줄을 다시 그리지 않는다
+  // 열면 마지막으로 보던 자리에서 (chatPlace.ts). at이 있으면 그 그림 링크가 있던 줄을 가운데에
+  const { behind, onScroll, toEnd } = useChatPlace(listRef, { id, lines: view, changed, aim: at ? (el) => {
+    const hit = [...el.querySelectorAll<HTMLElement>('[data-pic]')].filter((x) => x.dataset.pic === at).pop()?.closest('li')
+    hit?.classList.add('ac-aimed')
+    return hit
+  } : undefined })
   if (!chat) return <EmptyBox center>{error ? (error as Error).message : t('불러오는 중…', 'Loading…')}</EmptyBox>
   const live = isLive(chat.state)
   const settings: Settings = { ...(chatIsolated(chat, prefs) && { isolated: true }), trust: trustOf(chat), model: chat.model, effort: chat.effort, agent: chat.agent, account: chat.account ?? 'default', accountBy: chat.accountBy ?? (chat.account ? 'pick' : 'kind'), accountRole: accountRoleOf(chat), ...(chat.rid !== APP_RID && autoCustom(chat) && !over.trust && { custom: true }), ...over }
@@ -211,16 +205,16 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
       {head && <ChatHead chat={chat} pane={pane} onPane={onPane} tools={tools} onBack={onBack} onDeleted={onDeleted} onSaved={onSaved} onError={setFail} />}{head && chat.rid === CENTRAL_RID && <RoomStrip />}{head && <DebateStrip chat={chat} />}
       {chat.record && <RecordBanner rid={chat.rid} record={chat.record} />}
       <ol ref={listRef} className="ac-items" data-ui="대화 줄들" role="log" onScroll={onScroll}>
-        {!!chat.trimmed && !(fold && !unfolded && view?.older) && <li className="ac-note muted">{t(`오래된 앞 줄 ${chat.trimmed}개는 지웠습니다 (대화는 마지막 400줄만 둡니다)`, `${chat.trimmed} older lines were removed (a conversation keeps its last 400)`)}</li>}
+        {!(fold && !unfolded && view?.older) && <PastHead chat={chat} open={past} error={pastError} onToggle={togglePast} />}
         {fold && !!view?.older && <OlderToggle n={view.older} open={unfolded} onToggle={() => setUnfolded((v) => !v)} />}
         {fold && !unfolded ? view?.lines.slice(view.start) : view?.lines}
         {!!chat.draft && <li className="ac-text ac-draft" data-ui="쓰는 중인 글"><MemoText text={chat.draft} /></li>}
         {!!chat.tasks && chat.state !== 'running' && <li className="ac-note muted" data-ui="뒤에서 도는 명령" aria-live="polite"><StatusDot s="in-progress" name={t(`백그라운드 명령 ${chat.tasks}개가 도는 중 · 끝나면 이어서 합니다`, `${chat.tasks} background command${chat.tasks > 1 ? 's' : ''} running · continues when done`)} label /></li>}
         {canResume && <li className="ac-note"><Button sm data-ui="이어 하기" onClick={() => void resume()}>{t('이어 하기', 'Continue')}</Button><span className="muted ac-hint">{t('같은 대화에서 멈춘 곳부터', 'From where it stopped, in the same conversation')}</span></li>}
-      </ol><ChatQuoteMenu list={listRef} onQuote={(a) => setFill({ attach: [a], n: Date.now() })} onClaim={keepClaim} />
+      </ol><ChatQuoteMenu list={listRef} chat={chat} onQuote={(a) => setFill({ attach: [a], n: Date.now() })} onClaim={keepClaim} />
       {chat.machine ? <>{working}<ForeignBar chat={chat} /></> : chat.rid === CENTRAL_RID && chat.archived ? <OldCentralBar /> : chat.oldMain ? <OldCentralBar main={chat} /> : <div className="ac-compose">
         {behind && <Button sm className="ac-latest" data-ui="최신으로" onClick={toEnd}>{Icon.down}{t('최신으로', 'Latest')}</Button>}
-        {showTodos && <TodoBar todos={chat.todos} />}
+        {showTodos && <TodoBar todos={todosNow(chat)} />}
         <AskDock chat={chat} onError={setFail} />
         <QueuedBar chat={chat} onEdit={(f) => setFill({ ...f, n: Date.now() })} onError={setFail} />
         {(chat.rid === CENTRAL_RID || chat.main) && <LongBand chat={chat} />}
@@ -246,8 +240,8 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   const [pick, setPick] = useState(() => store.get<string>('rw-agent-project', ''))
   useEffect(() => {
     const on = (e: Event) => setPick((e as CustomEvent<string>).detail)
-    window.addEventListener(PICK_EVENT, on)
-    return () => window.removeEventListener(PICK_EVENT, on)
+    window.addEventListener(NEW_CHAT_PICK, on)
+    return () => window.removeEventListener(NEW_CHAT_PICK, on)
   }, [])
   const rid = fixed ?? (projects?.some((p) => p.id === pick) || (appOk && pick === APP_RID) ? pick : projects?.[0]?.id ?? '')
   const app = rid === APP_RID
@@ -310,7 +304,8 @@ export function WorkColumn({ id, onSaved, tab = 'info', tabs }: { id: string; on
       {tab === 'log' ? <VerdictLog />
         : tab === 'work' ? <WorkTab chat={chat} onSaved={onSaved} />
           : tab === 'changes' ? (central ? <KidChanges chat={chat} /> : <>
-            {hasEdits && !chat.machine ? <Changes chat={chat} onSaved={onSaved} /> : <span className="muted ac-hint">{t('아직 변경사항이 없습니다', 'Nothing has changed yet')}</span>}
+            {hasEdits && !chat.machine && <Changes key={chat.id} chat={chat} onSaved={onSaved} />}
+            <Overwritten key={`copies-${chat.id}`} chat={chat} none={hasEdits && !chat.machine ? undefined : <span className="muted ac-hint">{t('아직 변경사항이 없습니다', 'Nothing has changed yet')}</span>} />
             {/* 검토는 고친 것을 읽는 일이라 변경사항 칸 안 (11/30, 예전 「검토」 칸) */}
             {canReview && <section data-ui="변경사항 검토"><h3>{t('검토', 'Review')}</h3><ReviewPane chat={chat} onError={onSaved} /></section>}
           </>)
@@ -318,7 +313,7 @@ export function WorkColumn({ id, onSaved, tab = 'info', tabs }: { id: string; on
       {/* 기본정보부터 중요한 것 순 (11/30 시안 chat-screen 1절 안 C · 댓글): 기본정보 → 참가와 권한 → 사용 중인 파일 → 하위 에이전트 → 모델 · 컨텍스트.
           참가와 권한은 대화 종류마다: 중앙은 방 사람과 권한 · 초대, 토론은 참가 에이전트와 토론 설정 (3절 안 C) */}
       <ChatBasic chat={chat} />
-      {central ? <RoomManage /> : debate ? <DebatePanel chat={chat} /> : <>
+      {central ? <RoomManage chat={chat} /> : debate ? <DebatePanel chat={chat} /> : <>
       {/* 권한은 이름 한 줄만, 토글은 「상세 보기」로 펼쳐서 (10/28 21:19 수정 요청) */}
       <section data-ui="이 대화의 허락">
         <h3>{t('이 대화의 권한', 'Permissions here')}</h3>
@@ -379,14 +374,6 @@ export function AgentPage({ id, onSaved, side }: { id?: string; onSaved(m: strin
   )
 }
 
-/** 새 대화를 이 프로젝트(또는 워크벤치)에서 연다: 새 대화 화면이 이미 열려 있어도 고른 것을 바꾼다 */
-const PICK_EVENT = 'rw-agent-pick'
-export function newChatIn(rid: string): void {
-  store.set('rw-agent-project', rid)
-  window.dispatchEvent(new CustomEvent(PICK_EVENT, { detail: rid }))
-  go({ page: 'agent' })
-}
-
 // ---------- 오른쪽 사이드바의 에이전트 탭 패널 ----------
 
 /** 지금 프로젝트의 대화. 머리줄(11/28): 대화가 열린 곳의 표시(12/1) · 「에이전트 대화」와 나란히 · 넓게 보기, 대화를 열면 맨 왼쪽에 목록으로 가는 뒤로(12/26). 연 대화는 그 아래 둘째 줄(제목, 묶음과 상태 · 시각)에 보이고 프로젝트마다 기억한다 */
@@ -408,15 +395,12 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
   const [open, setOpenState] = useState<string | null>(() => (start ? start.chat : store.get<string | null>(key, null, str)))
   const setOpen = (v: string | null) => { setOpenState(v); if (!start) store.set(key, v) }
   // 기록 · 수정 검토의 「대화 보기」가 이 패널에서 대화를 연다 (agentPanelOpen.ts)
-  useEffect(() => {
-    const take = (e: Event) => { const d = (e as CustomEvent<{ rid: string; id: string }>).detail; if (d.rid === rid) setOpenState(d.id) }
-    window.addEventListener(AGENT_PANEL_OPEN, take)
-    return () => window.removeEventListener(AGENT_PANEL_OPEN, take)
-  }, [rid])
+  usePanelOpen(rid, setOpenState)
   // 이 프로젝트를 함께 보는 대화(scope.also)도 목록에 (명세 59): 그런 줄에는 「함께 봄」
   const list = useChatList(rid, true).data?.chats, centralRow = useChatList().data?.chats.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)
   const known = open && (list?.some((c) => c.id === open) || open === centralRow?.id)
   const current = open && (known || !list) ? open : null
+  usePanelShows(rid, current)
   const auto: Attach | undefined = note && !(start?.knows && current === start.chat) ? docAttach(note) : undefined
   const sorted = [...(list ?? [])].filter((c) => !c.archived || c.id === current).sort((a, b) => rank(a) - rank(b) || b.updated.localeCompare(a.updated))
   // 보관한 대화는 목록 아래 접은 묶음에서 열고 되살린다 (명세 59)
@@ -470,7 +454,7 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
 /** 에이전트 칸 목록 아래의 「보관한 대화」 (명세 59): 처음은 접고, 펼치면 줄을 눌러 열고 「복원」으로 목록에 돌려놓는다 (보관함 화면과 같은 말) */
 function ArchivedChats({ list, rid, onOpen }: { list: ChatRow[]; rid: string; onOpen(id: string): void }) {
   const [open, setOpen] = useState(false)
-  const { busy, archive } = useBulkChats()
+  const { busy, restore } = useBulkChats()
   if (!list.length) return null
   return (
     <div className="ac-archived" data-ui="보관한 대화">
@@ -479,7 +463,7 @@ function ArchivedChats({ list, rid, onOpen }: { list: ChatRow[]; rid: string; on
         <div key={c.id} className="ac-line-wrap">
           <ChatLine c={c} on={false} withRid={rid} onOpen={() => onOpen(c.id)} />
           <span className="ac-line-actions hover-actions" data-ui="보관한 대화 복원">
-            <Button sm disabled={busy} onClick={() => void archive([c.id], false)}>{t('복원', 'Restore')}</Button>
+            <Button sm disabled={busy} onClick={() => void restore([c.id])}>{t('복원', 'Restore')}</Button>
           </span>
         </div>
       ))}</div>}

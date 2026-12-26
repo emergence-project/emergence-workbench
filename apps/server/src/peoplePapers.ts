@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { isAuthorOf, nameKey, type Person } from '@rw/core'
+import { isAuthorOf, nameKey, oldPersonId, type Person } from '@rw/core'
 import type { NewPaper, S2Author } from '@rw/core/contract/network'
 import { paperFetch } from './paperAdd.js'
 import { writeAtomic } from './fsutil.js'
@@ -155,6 +155,22 @@ export function movePerson(configDir: string, from: string, to: string): void {
   if (old) cache[from] = old
   else delete cache[from]
   writePeoplePapers(configDir, cache)
+}
+/**
+ * 12/26 전의 id로 저장한 사진 · 새 논문을 지금 id로 옮긴다. 옛 id를 쓰는 사람이 하나일 때만 옮긴다: 둘이면 누구의 것인지 모른다.
+ * 이 컴퓨터에서 한 번만 하고 표시를 남긴다: 켤 때마다 하면 뺀 사람의 사진이 나중에 더한 사람에게 붙는다 ("A"를 빼고 "李 A"를 더한 뒤 다시 켤 때)
+ */
+export function moveOldIds(configDir: string, people: { id: string; name: string }[]): void {
+  const done = path.join(configDir, 'people', '.ids-moved')
+  if (fs.existsSync(done)) return
+  const ids = new Set(people.map((p) => p.id)), cache = readPeoplePapers(configDir)
+  for (const p of people) {
+    const old = oldPersonId(p.name)
+    if (old === p.id || ids.has(old) || people.some((x) => x !== p && oldPersonId(x.name) === old)) continue
+    if (photoStamp(configDir, p.id) === undefined && !cache[p.id] && (photoStamp(configDir, old) !== undefined || cache[old])) movePerson(configDir, old, p.id)
+  }
+  fs.mkdirSync(path.dirname(done), { recursive: true })
+  fs.writeFileSync(done, '')
 }
 export function photoStamp(configDir: string, id: string): number | undefined {
   try { return Math.round(fs.statSync(photoFile(configDir, id)).mtimeMs) } catch { return undefined }

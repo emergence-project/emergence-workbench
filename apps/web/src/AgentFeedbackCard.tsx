@@ -10,6 +10,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
+import { roomName } from '@rw/core'
 import { agentChatsApi, type Chat, type ChatItem } from './api'
 import { useCmdEnter } from './cmdEnter'
 import { shown, t } from './i18n'
@@ -123,8 +124,8 @@ export function FeedbackCard({ chat, it, onError, dock, pager }: { chat: Chat; i
   return (
     <AskFrame dock={dock} kind="permit" done={false} ui="피드백 카드" className="ac-fbcard"
       top={<AskHead kind="offer" q={t('피드백으로 올릴까요?', 'File as feedback?')} pager={pager}
-        // 에이전트가 답 전에 글을 고쳤으면 (feedback_revise, 12/14)
-        src={it.revised && t('에이전트가 고침', 'Revised by the agent')} />}>
+        // 방 참가자가 제안했으면 그 이름 (12/26), 에이전트가 답 전에 글을 고쳤으면 그것도 (feedback_revise, 12/14)
+        src={[it.by && t(`${roomName(it.by)}가 제안`, `Suggested by ${roomName(it.by)}`), it.revised && t('에이전트가 고침', 'Revised by the agent')].filter(Boolean).join(' · ')} />}>
       {/* 내용 상자: 올라갈 피드백을 기록 카드 모양 그대로 (종류 · 유형 · 위치 / 본문) */}
       <Card wide className="ac-preview" data-ui="올릴 피드백"
         top={<><CardLabel icon={Icon.feedback}>{t('피드백', 'Feedback')}</CardLabel><Tag>{shown(it.fb.kind)}</Tag><span className="kcard-m">{it.fb.target}</span></>}>

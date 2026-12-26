@@ -26,7 +26,8 @@ import { useClaimToNote } from './ClaimToNote'
 import { ClaimCard, ClaimStateTag } from './TaskClaim'
 import { ReviewDialog } from './ProofReview'
 import { OngoingChecks, RunCheckButton, RunCheckDialog, RunCheckMenu } from './RunCheck'
-import { openHandOver } from './TaskHandOver'
+import { openRight } from './noteScreen'
+import { holderGone, taskMain } from './taskHolder'
 import { NextStart } from './TaskStart'
 import { useApplyTask, useTaskMarks, useTaskRuns, useZone, type Zone } from './taskDocData'
 import { CLOSED_NAME, claimState, statusFace, turnReasons } from './taskFacts'
@@ -82,7 +83,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
     try {
       const r = await api.sendOpinions(t.id)
       void apply(r.task)
-      onSaved(r.delivery === 'none' ? tr('의견을 맡은 대화에 보냈습니다', 'Comments sent to the conversation') : r.delivery === 'waiting' ? tr('대화의 차례가 끝나면 보냅니다', 'They go out when the conversation finishes its turn') : tr('의견을 보내지 못했습니다', 'The comments were not sent'))
+      onSaved(r.delivery === 'none' ? tr('의견을 보냈습니다', 'Comments sent to the conversation') : r.delivery === 'waiting' ? tr('대화의 차례가 끝나면 보냅니다', 'They go out when the conversation finishes its turn') : tr('의견을 보내지 못했습니다', 'The comments were not sent'))
     } catch (e) { await failed(e) } finally { setBusy(false) }
   }
   /** 요청 하나: 되면 고친 작업을 바로 보이고 한 줄로 알린다 */
@@ -105,11 +106,13 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
   const waiting = v2.claims.filter((c) => c.verdict === 'send-back' && !c.sentAt)
   // 맡은 대화를 멈추거나 이어 가거나 보관하면 못 보낸 의견의 전달 상태가 달라진다: 작업 파일은 그대로라 여기서 다시 받는다
   const list = useChatList(rid), row = list.data?.chats.find((c) => c.id === v2.chat)
-  const chatNow = waiting.length ? `${row?.state}/${row?.archived}` : ''
+  // 맡은 대화가 없으면 주 대화가 받는다 (12/26): 주 대화의 상태도 함께 본다
+  const main = taskMain(list.data?.chats, rid)
+  const chatNow = waiting.length ? [row?.state, row?.archived, main?.id, main?.state].join('/') : ''
   const chatSeen = useRef(chatNow)
   useEffect(() => { if (chatSeen.current !== chatNow) { chatSeen.current = chatNow; if (chatNow) void refetch() } }, [chatNow, refetch])
   const sent = v2.claims.filter((c) => c.verdict === 'send-back')
-  // 담당 넘기기는 둘뿐이다 (명세 108 C6): 보관한 대화를 복원하거나, 새 대화에 맡기거나. 대화가 지워졌으면 복원은 없다
+  // 맡은 대화가 없으면 (12/26): 보관한 대화를 복원하거나, 주 대화에 말한다(주 대화가 직접 하거나 하위 대화에 넘긴다). 대화가 지워졌으면 복원은 없다
   const reviveChat = async () => {
     if (busy || !row) return
     setBusy(true)
@@ -118,8 +121,9 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
     else onSaved(tr('맡은 대화를 복원했습니다', 'Conversation restored'))
   }
   const revive = canWrite && row?.archived && !row.machine && <Button sm disabled={busy} data-ui="대화 복원" onClick={() => void reviveChat()}>{tr('대화 복원', 'Restore conversation')}</Button>
-  const handOver = canWrite && <Button sm disabled={busy} data-ui="새 대화에 맡기기" onClick={() => openHandOver(rid, t.id)}>{tr('새 대화에 맡기기', 'Hand to a new conversation')}</Button>
-  const gone = !!v2.chat && list.isSuccess && (!row || (!!row.archived && !row.machine))
+  // 주 대화를 아직 열지 않았으면 에이전트 칸의 대화 목록이 보인다: 여는 것은 사용자가 한다
+  const tellMain = <Button sm data-ui="주 대화에 말하기" onClick={() => { if (main) openChatInSidebar(rid, main.id); else openRight('agent') }}>{tr('주 대화에 말하기', 'Tell the main conversation')}</Button>
+  const gone = !!v2.chat && list.isSuccess && holderGone(v2.chat, row)
   // 독립 검산 (명세 110): 닫은 작업에서는 열지 않는다
   const onCheck = canWrite && !closed && rid !== LIBRARY_RID ? setCheckId : undefined
   const checked = checkId ? runs.data?.runs.find((r) => r.id === checkId) : undefined
@@ -145,13 +149,13 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
               {!canWrite && <Card><Line>{tr('이 저장소는 작업 형식 2로 쓰기를 켜지 않아 읽기만 합니다.', 'This repository has not turned on writing task format 2, so this is read-only.')}</Line></Card>}
               {closed && <Card data-ui="닫은 작업"><Line end={canWrite && <Button sm disabled={busy} data-ui="다시 열기" onClick={() => void act(() => api.reopen(t.id), tr('다시 열었습니다', 'Reopened'))}>{tr('다시 열기', 'Reopen')}</Button>}>
                 {tr(`사용자가 닫은 작업입니다 (${[CLOSED_NAME[closed.kind], shortStamp(closed.at), closed.note].filter(Boolean).join(' · ')}). 판정과 주장은 그대로 남습니다.`, `You closed this task (${[CLOSED_NAME[closed.kind], shortStamp(closed.at), closed.note].filter(Boolean).join(' · ')}). Verdicts and claims stay.`)}</Line></Card>}
-              {!closed && waiting.length > 0 && (delivery === 'no-chat' || delivery === 'stopped' || delivery === 'unsent') && <Card data-ui="전달 못 한 의견"><Line end={delivery === 'unsent' ? canWrite && <Button sm disabled={busy} data-ui="의견 다시 보내기" onClick={() => void resend()}>{tr('다시 보내기', 'Send again')}</Button> : delivery === 'no-chat' && v2.chat && <span className="td-acts">{revive}{handOver}</span>}>
+              {!closed && waiting.length > 0 && (delivery === 'no-chat' || delivery === 'stopped' || delivery === 'unsent') && <Card data-ui="전달 못 한 의견"><Line end={delivery === 'unsent' ? canWrite && <Button sm disabled={busy} data-ui="의견 다시 보내기" onClick={() => void resend()}>{tr('다시 보내기', 'Send again')}</Button> : delivery === 'no-chat' && <span className="td-acts">{revive}{tellMain}</span>}>
                 <span className="g blocked" aria-hidden />{delivery === 'no-chat'
-                  ? tr(`보낼 의견 ${waiting.length}건을 받을 대화가 없습니다. 의견은 저장해 두었습니다. 새 대화를 자동으로 열지 않습니다.`, `No conversation can receive your ${waiting.length} comment(s). They are saved. No new conversation opens on its own.`)
-                  : delivery === 'stopped' ? tr(`맡은 대화를 멈춰 두어 의견 ${waiting.length}건을 보내지 않았습니다. 의견은 저장해 두었습니다. 대화를 이어 간 뒤에 보낼 수 있습니다.`, `You stopped the conversation, so ${waiting.length} comment(s) were not sent. They are saved. You can send them after you continue the conversation.`)
-                  : tr(`의견 ${waiting.length}건을 아직 맡은 대화에 보내지 못했습니다. 의견은 저장해 두었습니다.`, `${waiting.length} comment(s) have not reached the conversation yet. They are saved.`)}</Line></Card>}
-              {!closed && gone && !waiting.length && <Card data-ui="맡은 대화 없음"><Line end={<span className="td-acts">{revive}{handOver}</span>}>{row ? tr('맡은 대화를 보관했습니다.', 'The conversation that held this task is archived.') : tr('맡은 대화가 이 컴퓨터에 없습니다.', 'The conversation that held this task is not on this computer.')}</Line></Card>}
-              {!closed && !v2.chat && <Card data-ui="맡은 대화 없음"><Line end={handOver}>{tr('맡은 대화 없음. 차례는 같은 규칙으로 계산합니다.', 'No conversation holds this task. Turns follow the same rules.')}</Line></Card>}
+                  ? tr(`보낼 의견 ${waiting.length}건을 받을 대화가 없습니다. 의견은 저장해 두었습니다. 프로젝트의 주 대화를 한 번 열면 받을 수 있습니다.`, `No conversation can receive your ${waiting.length} comment(s). They are saved. The main conversation of the project can receive them once you have opened it.`)
+                  : delivery === 'stopped' ? tr(`대화를 멈춰 두어 의견 ${waiting.length}건을 보내지 않았습니다. 의견은 저장해 두었습니다. 대화를 이어 간 뒤에 보낼 수 있습니다.`, `You stopped the conversation, so ${waiting.length} comment(s) were not sent. They are saved. You can send them after you continue the conversation.`)
+                  : tr(`의견 ${waiting.length}건을 아직 대화에 보내지 못했습니다. 의견은 저장해 두었습니다.`, `${waiting.length} comment(s) have not reached the conversation yet. They are saved.`)}</Line></Card>}
+              {!closed && gone && !(waiting.length > 0 && delivery === 'no-chat') && <Card data-ui="맡은 대화 없음"><Line end={<span className="td-acts">{revive}{tellMain}</span>}>{row ? tr('맡은 대화를 보관했습니다.', 'The conversation that held this task is archived.') : tr('맡은 대화가 이 컴퓨터에 없습니다.', 'The conversation that held this task is not on this computer.')}</Line></Card>}
+              {!closed && !v2.chat && !(waiting.length > 0 && delivery === 'no-chat') && <Card data-ui="맡은 대화 없음"><Line end={tellMain}>{tr('맡은 대화가 없습니다. 확인과 판정은 그대로 할 수 있습니다.', 'No conversation holds this task. You can still confirm the plan and judge claims.')}</Line></Card>}
             </header>
 
             {!s && <Card data-ui="절 오류">
@@ -197,8 +201,8 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
               {sent.length > 0 && <EvidenceList data-ui="보낸 의견 목록">{sent.map((c) => <EvidenceRow key={c.id}><Tag line>{tr(`${c.id} 의견 보내기`, `Comment on ${c.id}`)}</Tag><span>{c.reason}</span>
                 <span className="muted">{c.sentAt ? tr(`전달 ${shortStamp(c.sentAt)}`, `delivered ${shortStamp(c.sentAt)}`) : delivery === 'waiting' ? tr('보내는 중', 'sending') : delivery === 'no-chat' ? tr('전달 못 함 (받을 대화 없음)', 'not delivered (no conversation)') : tr('전달 못 함', 'not delivered')}</span></EvidenceRow>)}</EvidenceList>}
               <div className="td-line">
-                <span className="muted">{tr('2–4절은 에이전트가 씁니다. 고칠 것은 ', 'The agent writes sections 2–4. To change them, use ')}{v2.chat
-                  ? <TextButton type="button" onClick={() => openChatInSidebar(rid, v2.chat ?? '')}>{tr('맡은 에이전트와 대화 ›', 'the conversation with the agent ›')}</TextButton> : tr('맡은 대화에서 고칩니다.', 'the conversation that holds the task.')}</span>
+                <span className="muted">{tr('2–4절은 에이전트가 씁니다. 고칠 것은 ', 'The agent writes sections 2–4. To change them, use ')}{v2.chat && !gone
+                  ? <TextButton type="button" onClick={() => openChatInSidebar(rid, v2.chat ?? '')}>{tr('맡은 에이전트와 대화 ›', 'the conversation with the agent ›')}</TextButton> : tr('주 대화에 말합니다.', 'the main conversation.')}</span>
                 <span className="sp" />
                 {canWrite && !closed && <span className="td-acts" data-ui="작업 닫기">
                   {status.top !== 'done' && <Button sm disabled={busy} onClick={() => void close('done', tr('이대로 끝낼까요?', 'Finish as is?'), tr('이대로 끝냄', 'Finish as is'))}>{tr('이대로 끝냄', 'Finish as is')}</Button>}

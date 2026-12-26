@@ -1,7 +1,7 @@
 // 명세 138 C7: 옛 설정을 옮긴 뒤 어느 대화도 전보다 넓게 시작하지 않는다. 옛 값의 조합을 모두 견준다.
 // 「전」은 이 PR 전의 kindStart를 그대로 옮겨 둔 oldStart다 (고치지 않는다). 「뒤」는 같은 설정 파일을 지금 코드로 읽은 값이다.
 import { describe, expect, it } from 'vitest'
-import { CONV_KINDS, KIND_RIDS, type ConvKind } from './agent-kinds.js'
+import { CHAT_ENVS, CONV_KINDS, KIND_RIDS, type ConvKind } from './agent-kinds.js'
 import { AGENT_TRUSTS, agentSettingsAtInstall, cardFree, DEFAULT_AGENT_SETTINGS, droppedPicks, kindEnv, kindIsolated, kindStart, narrowest, narrowStarts, normalizeAgentSettings, outsideCap, permOf, trustChoices, trustOfPerm, type AgentSettings, type AgentTrust, type StartPerm } from './agent-settings.js'
 import { presetAuto, type ChatAutoValues } from './chat-auto.js'
 
@@ -88,9 +88,9 @@ describe('옛 시작 권한을 옮긴다 (명세 138 C7)', () => {
   })
 })
 
-describe('새 설치의 처음 권한 (12/26 사용자 결정): 격리되면 맡기기, 아니면 묻기', () => {
+describe('새 설치의 처음 권한 (12/26 사용자 결정): 격리되면 자동, 아니면 묻기', () => {
   const fresh = agentSettingsAtInstall({ start: 'isolation' }, true), app = KIND_RIDS.app
-  it('격리되어 도는 대화만 맡기기. 아니거나 모르면 묻기', () => {
+  it('격리되어 도는 대화만 자동. 아니거나 모르면 묻기', () => {
     for (const kind of ['project', 'sub', 'record', 'app', 'feedback'] as const) {
       const rid = ridOf(kind, kind === 'app' || kind === 'feedback')
       expect(kindStart(fresh, kind, 'claude-code', rid, true).trust, kind).toBe('auto')
@@ -125,7 +125,7 @@ describe('새 설치의 처음 권한 (12/26 사용자 결정): 격리되면 맡
       expect(kindStart(DEFAULT_AGENT_SETTINGS, 'project', 'claude-code', 'p', iso).trust).toBe('auto')
     }
   })
-  it('격리가 없는 환경에서는 「묻지 않게 바꾸기」가 보이고, 누르면 맡기기다', () => {
+  it('격리가 없는 환경에서는 「묻지 않게 바꾸기」가 보이고, 누르면 자동이다', () => {
     const iso = { ready: true, kinds: { project: 'on', sub: 'follow', record: 'on', app: 'off', feedback: 'off' } } as const
     expect(narrowStarts(fresh, iso).project).toEqual([])
     expect(narrowStarts(fresh, iso).app.map((x) => x.trust)).toEqual(['ask', 'ask', 'ask'])
@@ -178,7 +178,7 @@ describe('「묻지 않게 바꾸기」 (명세 138 「옛 설정을 옮긴다�
       app: [{ kind: 'app', trust: 'read' }, { kind: 'sub', trust: 'ask' }, { kind: 'feedback', trust: 'ask' }],
     })
   })
-  it('누른 환경만 「맡기기」로 시작한다. 다른 환경은 옛 값 그대로다', () => {
+  it('누른 환경만 「자동」으로 시작한다. 다른 환경은 옛 값 그대로다', () => {
     const f = normalizeAgentSettings({ free: { project: true } }, s)
     expect(narrowStarts(f).project).toEqual([])
     expect(narrowStarts(f).app).toHaveLength(3)
@@ -213,7 +213,7 @@ describe('「묻지 않게 바꾸기」 (명세 138 「옛 설정을 옮긴다�
 })
 
 describe('대화에서 고르는 권한 (명세 138 Q2)', () => {
-  it('격리된 대화는 셋: 맡기기 · 계획 먼저 · 읽기만', () => {
+  it('격리된 대화는 셋: 자동 · 계획 먼저 · 읽기만', () => {
     expect(trustChoices({ isolated: true, claude: true })).toEqual(['auto', 'plan', 'read'])
   })
   it('격리가 없거나 모르는 대화에는 묻기가 함께 보인다', () => {
@@ -244,7 +244,7 @@ describe('허락 카드의 한 줄이 푸는 범위 (main과 같게: 종류마�
     const fresh = agentSettingsAtInstall({}, true)
     expect(cardFree(fresh, 'project', 'p')).toBe('free')
     expect(cardFree(fresh, 'record', 'p')).toBe('free')
-    // 새 설치의 앱 개발은 이미 맡기기로 시작한다: 줄이 없다
+    // 새 설치의 앱 개발은 이미 자동으로 시작한다: 줄이 없다
     expect(cardFree(fresh, 'app', app)).toBeUndefined()
   })
   it('그 환경에 종류마다 따로 고른 좁은 값이 있으면 카드에서 풀지 않고 설정으로 보낸다', () => {
@@ -256,7 +256,7 @@ describe('허락 카드의 한 줄이 푸는 범위 (main과 같게: 종류마�
     const rec = normalizeAgentSettings({ kinds: { base: { trust: 'ask' }, record: { trust: 'read' } } })
     expect(cardFree(rec, 'project', 'p')).toBe('settings')
   })
-  it('이 대화의 종류가 이미 맡기기로 시작하면 줄이 없다 (같은 환경의 다른 종류만 좁을 때)', () => {
+  it('이 대화의 종류가 이미 자동으로 시작하면 줄이 없다 (같은 환경의 다른 종류만 좁을 때)', () => {
     const s = normalizeAgentSettings({ kinds: { base: { trust: 'auto' }, record: { trust: 'read' } } })
     expect(cardFree(s, 'project', 'p')).toBeUndefined()
     expect(cardFree(s, 'sub', 'p')).toBeUndefined()
@@ -277,5 +277,26 @@ describe('허락 카드의 한 줄이 푸는 범위 (main과 같게: 종류마�
         for (const k of ['project', 'sub', 'record'] as const) expect(s.kinds[k].trust === undefined || s.kinds[k].trust === 'auto').toBe(true)
       }
     }
+  })
+})
+
+describe('터미널 출력 읽기를 환경마다 (명세 138)', () => {
+  const off = (raw: unknown) => normalizeAgentSettings(raw).terminalOff ?? []
+  it('옛 스위치 하나를 옮긴다: 껐으면 모든 환경이 꺼지고, 읽지 못하는 값도 끈다', () => {
+    expect(off({})).toEqual([])
+    for (const terminalRead of ['off', false, null, 'x', 1]) expect(off({ terminalRead }), String(terminalRead)).toEqual(CHAT_ENVS)
+    for (const terminalOff of [null, 'project', { project: true }, ['later']]) expect(off({ terminalOff }), JSON.stringify(terminalOff)).toEqual(CHAT_ENVS)
+    expect(off({ terminalOff: ['app'], terminalRead: 'off' })).toEqual(['app'])
+  })
+  it('환경 하나씩 바꾼다. 앞 버전이 읽는 값은 하나라도 껐으면 꺼짐이고, 저장한 뒤 다시 읽어도 같다', () => {
+    const one = normalizeAgentSettings({ terminalOff: { central: true } }, DEFAULT_AGENT_SETTINGS)
+    expect([one.terminalOff, one.terminalRead]).toEqual([['central'], 'off'])
+    expect(normalizeAgentSettings(JSON.parse(JSON.stringify(one)))).toEqual(one)
+    expect(normalizeAgentSettings({ review: 'off' }, one).terminalOff).toEqual(['central'])
+    const none = normalizeAgentSettings({ terminalOff: { central: false } }, one)
+    expect([none.terminalOff, none.terminalRead]).toEqual([undefined, undefined])
+    // 앞 버전 화면의 스위치 하나
+    expect(normalizeAgentSettings({ terminalRead: 'off' }, one).terminalOff).toEqual(CHAT_ENVS)
+    expect(normalizeAgentSettings({ terminalRead: 'on' }, one).terminalOff).toBeUndefined()
   })
 })

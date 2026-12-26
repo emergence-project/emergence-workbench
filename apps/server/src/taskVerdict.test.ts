@@ -473,6 +473,23 @@ describe('C7 · 의견 전달', () => {
     expect(prompts.length).toBe(n)
     expect(await chatCount()).toBe(count)
   })
+  it('맡은 대화가 없거나 보관되었으면 연 주 대화가 의견을 받는다. 아직 열지 않은 주 대화는 깨우지 않는다 (12/26)', async () => {
+    const main = (await app.inject({ method: 'POST', url: '/api/agent-chats/main', payload: { rid: RID } })).json().chat.id as string
+    const early = await two(); expect((await both(early)).delivery).toBe('no-chat')
+    await quiet()
+    await app.inject({ method: 'POST', url: `/api/agent-chats/${main}/open-main`, payload: {} })
+    await vi.waitFor(async () => expect((await chatOf(main)).state).toBe('idle'))
+    // 앞서 못 보낸 의견은 저절로 가지 않고 「다시 보내기」로 간다
+    expect((await marks(early)).delivery).toBe('unsent')
+    const chat = await openChat(); const id = await two(chat)
+    await app.inject({ method: 'POST', url: `/api/agent-chats/${chat}/archive`, payload: { archived: true } })
+    expect((await both(id)).delivery).toBe('waiting')
+    await vi.waitFor(() => expect(sentAt(id).every(Boolean)).toBe(true), { timeout: 5000 })
+    await vi.waitFor(() => expect(prompts.some((p) => p.includes('첫 의견') && p.includes(`taskId ${id}`))).toBe(true))
+    expect((await read(id)).v2!.chat).toBe(chat)
+    // 뒤 시험은 주 대화가 없는 데서 시작한다
+    await app.inject({ method: 'POST', url: `/api/agent-chats/${main}/archive`, payload: { archived: true } })
+  })
   it('에이전트가 읽지 않은 의견이 있는 주장을 고치면 409로 의견을 건네고, 읽고 다시 보내면 받는다. 의견은 어느 쪽으로도 사라지지 않는다', async () => {
     const id = await two(); const old = (await read(id)).v2!.reportHash
     await both(id)
@@ -515,7 +532,7 @@ describe('C7 · 의견 전달', () => {
     const rows = (await app.inject({ method: 'GET', url: '/api/agent-chats' })).json().chats
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const tried = vi.fn(() => { throw new Error('no') })
-    new TaskOpinions(() => ({ list: () => rows, send: tried, stoppedByUser: () => false }), () => new Workbench(at('workbench')), WAIT).send(RID, id)
+    new TaskOpinions(() => ({ listAll: () => rows, send: tried, stoppedByUser: () => false }), () => new Workbench(at('workbench')), WAIT).send(RID, id)
     expect(tried).toHaveBeenCalledTimes(1); expect(warn).toHaveBeenCalledTimes(1)
     expect(sentAt(id)).toEqual([undefined, undefined])
   })

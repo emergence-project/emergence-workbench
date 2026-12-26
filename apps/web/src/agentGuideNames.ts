@@ -3,7 +3,7 @@
  * 글의 제목은 여기에 적지 않는다. 글에서 읽는다 (C20)
  */
 import { AGENT_ENVS, type AgentEnv, type AgentEnvironments, type AgentHook, type BriefGroup, type BriefWhen } from '@rw/core/contract/agentEnvironments'
-import { ABOUT_INDEX } from './about/pages'
+import { ABOUT_INDEX } from './about/aboutIndex'
 import { lang, t } from './i18n'
 import type { Route } from './router'
 

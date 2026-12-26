@@ -148,7 +148,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     if (req.headers['x-rw-agent'] !== undefined && (body.per !== undefined || body.kinds !== undefined || body.free !== undefined || body.start !== undefined)) throw new WorkbenchError(403, t('시작 권한 · 에이전트 권한은 사용자가 설정 화면에서 바꿉니다. 에이전트 도구로는 바꾸지 못합니다', 'Starting and agent permissions are changed by the user in Settings. An agent tool cannot change them'))
     // 개발 기간 보고 규칙(12/12)도 사용자가 설정 › 관리자 · 개발자에서만 켜고 끈다: 에이전트가 자기가 받는 지침을 끄지 못하게
     // 터미널 읽기(12/14)도: 에이전트가 사용자가 끈 터미널 읽기를 스스로 켜지 못하게
-    if (req.headers['x-rw-agent'] !== undefined && body.terminalRead !== undefined) throw new WorkbenchError(403, t('터미널 출력 읽기는 사용자가 설정 › 에이전트에서 켜고 끕니다. 에이전트 도구로는 바꾸지 못합니다', 'Reading the terminal is turned on or off by the user in Settings › Agents. An agent tool cannot change it'))
+    if (req.headers['x-rw-agent'] !== undefined && (body.terminalRead !== undefined || body.terminalOff !== undefined)) throw new WorkbenchError(403, t('터미널 출력 읽기는 사용자가 설정 › 에이전트 › 환경에서 켜고 끕니다. 에이전트 도구로는 바꾸지 못합니다', 'Reading the terminal is turned on or off by the user in Settings › Agents › Environments. An agent tool cannot change it'))
     if (req.headers['x-rw-agent'] !== undefined && body.devReport !== undefined) throw new WorkbenchError(403, t('개발 기간 보고 규칙은 사용자가 설정 › 관리자 · 개발자에서 켜고 끕니다. 에이전트 도구로는 바꾸지 못합니다', 'The development-period report rule is turned on or off by the user in Settings › Admin and developer. An agent tool cannot change it'))
     if (req.headers['x-rw-agent'] !== undefined && body.mergeSeen !== undefined) throw new WorkbenchError(403, t('바뀐 설정의 안내는 사용자가 화면에서 닫습니다. 에이전트 도구로는 닫지 못합니다', 'The notice about changed settings is closed by the user on the screen. An agent tool cannot close it'))
     const cfg = req.headers[DEVICE_KEY_HEADER] !== undefined ? null : remoteServer(opts)
@@ -224,7 +224,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       swapped(r)
       if (r.restarting) rlog.event(`다시 시작 — 사용자가 업데이트를 누름 (${short(r.status.running)} → ${short(r.status.head)})`)
       // 다시 시작할 것이 준비됐을 때만 기다린다 (빌드가 준비되지 않았는데 기다리면 끝나지 않는다)
-      if (!busy || r.status.head === r.status.running || !r.status.prepared || !repo.steps.canRestart()) return r
+      if (!busy || !r.status.prepared || !repo.steps.canRestart()) return r
       restartAfterAgents()
       return { ...r, message: t(`새 버전을 받아 두었습니다. 일하는 에이전트 대화(뒤에서 도는 계산 포함) ${busy}개가 끝나면 다시 시작합니다`, `The new version is ready. It restarts when ${busy === 1 ? 'the running agent conversation finishes' : `the ${busy} running agent conversations finish`} (including background runs)`) }
     } catch (e) {
@@ -280,7 +280,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
   /** 미리 빌드한 새 버전이 없을 때의 이유. 받았는데 화면 빌드가 아직이면 「새 버전 없음」이 아니다 (11/20 피드백 23:23: 대기 중 표시와 모순처럼 읽혔다) */
   function notReady(s: AppStatus): string {
     if (s.behind > 0) return t('새 버전을 아직 받지 않았습니다', 'The new version has not been pulled yet')
-    if (s.head !== s.running) return t('새 버전을 받았지만 화면 빌드가 아직 준비되지 않았습니다', 'The new version is pulled but its build is not ready yet')
+    if (s.head !== s.running || s.unfinished) return t('새 버전을 받았지만 화면 빌드가 아직 준비되지 않았습니다', 'The new version is pulled but its build is not ready yet')
     return t('다시 시작할 새 버전이 없습니다', 'No new version to restart into')
   }
   /**

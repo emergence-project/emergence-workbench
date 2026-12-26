@@ -60,13 +60,20 @@ import { readingAt, readingBox } from './recordMarks'
 
 // 색인과 기호 모음은 사이드바와 본문이 함께 쓰므로 한 번만 읽는다 (라이브러리가 바뀌면 info가 새로 온다)
 let indexCache: { info: LibraryInfo | null; p: Promise<KnowledgeInfo> } | null = null
+export function loadKnowledge(info: LibraryInfo | null): Promise<KnowledgeInfo> {
+  if (indexCache?.info === info) return indexCache.p
+  const mine = { info, p: knowledgeApi.index() }
+  indexCache = mine
+  // 읽지 못한 답은 기억하지 않는다: 다음에 여는 화면이 다시 읽는다
+  mine.p.catch(() => { if (indexCache === mine) indexCache = null })
+  return mine.p
+}
 export function useKnowledge(info: LibraryInfo | null): { data: KnowledgeInfo | null; error: string | null } {
   const [data, setData] = useState<KnowledgeInfo | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
-    if (!indexCache || indexCache.info !== info) indexCache = { info, p: knowledgeApi.index() }
     let live = true
-    indexCache.p.then((d) => { if (live) { setData(d); setError(null) } }).catch((e: Error) => { if (live) setError(e.message) })
+    loadKnowledge(info).then((d) => { if (live) { setData(d); setError(null) } }).catch((e: Error) => { if (live) setError(e.message) })
     return () => { live = false }
   }, [info])
   return { data, error }

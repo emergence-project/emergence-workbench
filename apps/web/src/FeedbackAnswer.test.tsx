@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { FeedbackItem } from './api'
-import { ApproveButton } from './FeedbackAnswer'
+import { ApproveButton, JudgeButton } from './FeedbackAnswer'
 
 const item = (status: object): FeedbackItem =>
   ({ key: 'k', date: '2026-12-23', time: '10:00', target: '피드백', n: 1, text: '', kind: '수정', status: { state: '반영', note: '', ...status } }) as unknown as FeedbackItem
@@ -23,5 +23,24 @@ describe('ApproveButton', () => {
     expect(renderToStaticMarkup(<ApproveButton e={e} />)).toBe('')
     expect(renderToStaticMarkup(<ApproveButton e={e} inline />)).toBe('')
     expect(renderToStaticMarkup(<ApproveButton e={e} onOpinion={() => undefined} />)).toBe('')
+  })
+})
+
+// 일부 반영에서 통과한 것만 승인 (12/26 사용자 결정): 두 버튼이 무엇에 하는지 수로 말한다
+describe('JudgeButton on a partly done result', () => {
+  const draw = (e: FeedbackItem) => renderToStaticMarkup(<JudgeButton e={e} verdict="진행" />)
+  it('offers to approve what passed and to go ahead with what is left', () => {
+    const html = draw(item({ done_when: [met, left] }))
+    expect(html).toContain('통과한 1개 승인')
+    expect(html).toContain('남은 1개 진행')
+  })
+  it('has nothing to approve before any condition passes or once they are approved', () => {
+    expect(draw(item({ done_when: [left] }))).not.toContain('통과한 조건 승인')
+    const after = { ...item({ done_when: [met, left] }), review: { verdict: '승인', at: '2026-12-23T11:00', approved: [met.text] } } as FeedbackItem
+    expect(draw(after)).not.toContain('통과한 조건 승인')
+    expect(draw(after)).toContain('남은 1개 진행')
+  })
+  it('leaves an ordinary go-ahead alone', () => {
+    expect(draw(item({ state: '확인 필요' }))).toContain('이대로 진행')
   })
 })

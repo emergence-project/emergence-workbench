@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { agentTurnReasons, agentTurns, feedbackRests, localDate, localTime } from '@rw/core'
 import { APP_RID, type AgentFeedbackAnswerBody, type AgentFeedbackTaken, type Chat, type FeedbackAnswerBody, type FeedbackAnswered } from '@rw/core/contract/agentChats'
+import { RECHECK_MS } from './agentCi.js'
 import { LIVE, handedAt, lastTouched, type Stored } from './agentChats.js'
 import type { AgentChatsDeps, SendBody } from './agentChatsBase.js'
 import { SharedChats } from './agentShare.js'
@@ -82,8 +83,23 @@ export class FeedbackChats extends SharedChats {
     this.riskHeld(c, risk)
   }
 
+  /** GitHub을 마지막으로 확인한 때와 그때의 모습 (대화 → 값). 저장하지 않는다: 앱을 다시 켜면 바로 확인한다 */
+  private ghAsked = new Map<string, { at: number; sig: string }>()
+
   /**
-   * 피드백 대화 돌보기 (1분마다, 설정 › 에이전트 "앱 피드백"):
+   * 이번 차례에 그 대화의 PR을 GitHub에서 확인하나 (12/26): 검사가 도는 PR은 1분마다, 나머지는 RECHECK_MS(10분)마다.
+   * 새로 올림 · 검사가 끝남 · 사용자의 승인 · 합치기 설정 · 보류 · 차례가 끝남처럼 앱이 아는 것이 바뀌면(sig) 10분을 기다리지 않는다
+   */
+  private asksGithub(c: Stored, sig: string): boolean {
+    const last = this.ghAsked.get(c.id), at = Date.now()
+    // 보관한 대화의 「도는 중」은 더 고쳐지지 않는 옛 값이다 (agentChatsAppPr.ts tickCi)
+    if ((c.ci !== 'pending' || c.archived) && last?.sig === sig && at - last.at < RECHECK_MS) return false
+    this.ghAsked.set(c.id, { at, sig })
+    return true
+  }
+
+  /**
+   * 피드백 대화 돌보기 (1분마다. GitHub은 asksGithub이 정한 때만, 설정 › 에이전트 "앱 피드백"):
    * 1. 맡은 대화의 PR이 CI 빨강이면 실패 기록을 그 대화에 다시 보내 고치게 한다 (두 번까지).
    * 2. CI 초록이면 설정대로 합친다: green = 바로, approved = 사용자가 그 답을 승인한 뒤, never = 합치지 않음.
    *    사용자가 손으로 합친 PR도 합친 것으로 본다 (prMerged).
@@ -102,6 +118,7 @@ export class FeedbackChats extends SharedChats {
     // 일하는 중인 대화도 합쳤는지는 본다 (12/25 피드백 「파일 잠금」): 전에는 빼서, PR을 합친 뒤 그 대화가 일하는 동안 merged가 적히지 않아
     // 고친 파일을 계속 잡았다(claimedBy). 합침을 적는 것 말고는(반영됨 · 보관 · CI · 합치기) 차례가 끝난 뒤에 한다
     const watched = (x: Stored) => (LIVE.has(x.state) ? !!x.pr && !x.merged : true) && (!!x.feedback || x.scope.kind === 'app' && !!x.pr && !x.archived && !x.closed)
+    for (const id of [...this.ghAsked.keys()]) if (!this.chats.has(id)) this.ghAsked.delete(id)
     for (const c of [...this.chats.values()].filter(watched)) {
       try {
         const live = LIVE.has(c.state)
@@ -114,7 +131,8 @@ export class FeedbackChats extends SharedChats {
         const w = this.workOf(c) ?? app
         // 보관한 대화는 바뀐 때를 그대로 둔다: 같은 항목의 새 대화보다 앞서면 다음 맡기기가 옛 대화로 이어진다 (handOff는 가장 최근에 바뀐 대화를 고른다)
         const save = () => (c.archived ? this.write(c) : this.touch(c))
-        if ((!c.feedback || c.pr) && !c.merged && c.worktree && c.branch && w.prMerged) {
+        const ask = this.asksGithub(c, [c.pr?.number, c.ci, c.ciSince, approved, s.merge, this.held(c.id), live, c.archived].join('|'))
+        if (ask && (!c.feedback || c.pr) && !c.merged && c.worktree && c.branch && w.prMerged) {
           const m = await w.prMerged(c.worktree, c.branch, c.pr?.number)
           if (m) { c.merged = m.sha || 'merged'; save() }
         }
@@ -127,9 +145,10 @@ export class FeedbackChats extends SharedChats {
           continue
         }
         if (c.feedback && !c.pr && approved && es.every((e) => e?.status?.state !== '반영')) { this.closeDone(c); continue }
-        if (!c.feedback || !c.pr || !c.worktree || !c.branch) continue
+        if (!ask || !c.feedback || !c.pr || !c.worktree || !c.branch) continue
         const ck = await app.checks(c.worktree, c.branch)
-        if (!ck.done) continue
+        // GitHub에서 다시 돌린 검사처럼 앱이 아직 모르는 도는 검사도 1분 뒤에 다시 본다
+        if (!ck.done) { if (ck.checks.length) this.ghAsked.delete(c.id); continue }
         // main과 부딪혀 시험 CI가 시작하지 않았다 (12/25, app_checks의 conflict): CI 실패로 세지 않고 main을 받아 풀라고 한 번 보낸다
         if (ck.conflict) { this.conflictNote(c, ck.checks); continue }
         if (!ck.ok) {
@@ -144,7 +163,7 @@ export class FeedbackChats extends SharedChats {
         // 고위험 영역을 고친 PR은 저절로 합치지 않는다 (12/1 피드백: 허락 판정을 고친 PR이 검토 · 브리핑 없이 합쳐졌다). 그 대화와 중앙에 한 번 알리고
         // 독립 검토 · 사용자 승인을 기다린다: 합치는 것은 사용자가 허락 카드에서 허락한 app_merge뿐이다 (읽지 못하면 관문이 merge 안에서 다시 막는다)
         const risk = await app.risk?.(c.worktree, c.branch)
-        if (risk) { this.riskWaits(c, risk); continue }
+        if (risk) { if (unreadOnly(risk)) this.ghAsked.delete(c.id); this.riskWaits(c, risk); continue }
         this.riskMiss.delete(c.id)
         if (app.conflicted && (await app.conflicted(c.worktree, c.branch))) { this.conflictNote(c, ck.checks); continue }
         const m = await app.merge(c.worktree, c.branch)
@@ -152,7 +171,7 @@ export class FeedbackChats extends SharedChats {
         // 보관하며 압축한 대화면 먼저 푼다 (must): 빈 줄 목록에 적으면 다음에 풀 때 이 줄이 덮여 사라진다
         this.must(c.id).items.push({ kind: 'text', at: now(), text: t(`PR을 합쳤습니다(#${m.number}). 앱이 새 버전을 받아 쓰지 않는 틈에 다시 시작합니다.`, `Merged PR #${m.number}. The app picks up the new version and restarts when idle.`) })
         this.touch(c)
-      } catch { /* gh · git 오류는 다음 차례에 다시 본다 */ }
+      } catch { this.ghAsked.delete(c.id) /* gh · git 오류는 다음 차례에 다시 본다 */ }
     }
     await this.pickFeedback()
   }

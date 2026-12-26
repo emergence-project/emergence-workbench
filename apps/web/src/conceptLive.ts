@@ -4,7 +4,7 @@ import { type EditorState, Facet, type Range, StateField } from '@codemirror/sta
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import katex from 'katex'
-import { findCites, findMath, findWikiLinks } from './conceptLiveParse'
+import { findCites, findMath, findWikiLinks, spanIndex } from './conceptLiveParse'
 import { notePreview as prepareNotePreview } from './notePreview'
 import { CITE, renderObsidian, type RenderOptions } from './ObsidianMarkdown'
 import { findOutputMentions, outputChipHtml } from './outputMention'
@@ -20,11 +20,6 @@ export const macrosFacet = Facet.define<Record<string, string> | undefined, Reco
 /** title: 본문 첫 줄의 노트 제목 (개념노트). 절 번호를 세지 않아 \\ref가 읽기와 같은 번호가 된다 */
 type NotePreviewOptions = { options: RenderOptions; asset?(name: string): string; title?: string } | undefined
 export const notePreviewFacet = Facet.define<NotePreviewOptions, NotePreviewOptions>({ combine: (v) => v[v.length - 1] })
-
-/** Markdown의 _·* 해석이 수식 안에서 시작하거나 끝나면 글의 강조가 아니다. */
-export function overlapsMath(from: number, to: number, math: { from: number; to: number }[]): boolean {
-  return math.some((m) => from < m.to && to > m.from)
-}
 
 /** 인용 · 블록(> …) 안의 여러 줄 수식에서 줄 앞의 인용 표시를 뺀다. before는 수식이 시작하는 줄의 앞 글 */
 export function unquoted(tex: string, before: string): string {
@@ -123,7 +118,8 @@ function build(state: EditorState): DecorationSet {
   const preview = note ? prepareNotePreview(text, code, note.title) : undefined
   const options = note && noteRenderOptions(text, note.options)
   const math = preview?.math ?? findMath(text, code)
-  const inMath = (p: number) => math.some((m) => p >= m.from && p < m.to)
+  // Markdown의 _ · * 해석이 수식 안에서 시작하거나 끝나면 글의 강조가 아니다
+  const codeAt = spanIndex(code.map(([from, to]) => ({ from, to }))), mathAt = spanIndex(math)
 
   const out: Range<Decoration>[] = []
   // 블록은 커서가 안에 없을 때 통째로 그린다. 그 안의 수식 · 그림은 블록 그림이 맡는다
@@ -137,13 +133,17 @@ function build(state: EditorState): DecorationSet {
     const block = lineOf(span.from).from === span.from && lineOf(span.to).to === span.to
     out.push((html ? Decoration.replace({ widget: new HtmlWidget(html, block), block }) : block ? hideLine : hide).range(span.from, span.to))
   }
+  let coveredAt = spanIndex(covered)
+  /** 자리를 더한다 (더하면 찾는 표도 새로 만든다) */
+  const cover = (more: { from: number; to: number }[]) => { if (more.length) { covered.push(...more); coveredAt = spanIndex(covered) } }
+  const drawn = (from: number, to: number) => mathAt.overlaps(from, to) || coveredAt.overlaps(from, to)
   for (const b of cards) if (covered.includes(b)) replace(b, b.html)
   if (preview && options) {
     for (const c of preview.comments) if (covered.includes(c)) replace(c, '')
     for (const f of preview.figures) if (covered.includes(f)) replace(f, renderNoteFigure(f, options, note?.asset, true))
     for (const f of preview.footnotes) if (covered.includes(f)) replace(f, renderNoteFootnote(f.content, f.n - 1, options))
-    for (const r of preview.references) if (!overlapsMath(r.from, r.to, [...math, ...covered])) replace(r, noteInline(r.label, options))
-    for (const l of preview.labels) if (!overlapsMath(l.from, l.to, [...math, ...covered])) replace(l, '')
+    for (const r of preview.references) if (!drawn(r.from, r.to)) replace(r, noteInline(r.label, options))
+    for (const l of preview.labels) if (!drawn(l.from, l.to)) replace(l, '')
     // 그림만 있는 문단 외의 Markdown 그림과 Obsidian 그림도 간결하게 보여 준다.
     const images: { from: number; to: number; html: string }[] = []
     tree.iterate({ enter: (n) => {
@@ -155,22 +155,24 @@ function build(state: EditorState): DecorationSet {
     for (const m of text.matchAll(/!\[\[[^\]\n]+\]\]/g)) {
       images.push({ from: m.index, to: m.index + m[0].length, html: noteInline(m[0], options).replace(/<canvas[^>]*aria-label="([^"]*)"[^>]*><\/canvas>/g, '<span class="md-fig-missing">$1</span>') })
     }
-    for (const img of images) if (!overlapsMath(img.from, img.to, [...math, ...covered, ...code.map(([from, to]) => ({ from, to }))])) {
-      covered.push(img)
+    for (const img of images) if (!drawn(img.from, img.to) && !codeAt.overlaps(img.from, img.to)) {
+      cover([img])
       replace(img, img.html)
     }
   }
   // 작업물 경로는 읽기 화면처럼 이름 칩으로 (커서가 있는 줄은 원문)
   if (options?.output) {
+    const chips: { from: number; to: number }[] = []
     for (const m of findOutputMentions(text, options.output, [...blocks, ...[...math, ...covered].map((r) => [r.from, r.to] as const)])) {
       if (lineTouched(m.from)) continue
-      covered.push(m)
+      chips.push(m)
       out.push(Decoration.replace({ widget: new OutputWidget(outputChipHtml(m, m.label && noteInline(m.label, { ...options, output: undefined }))) }).range(m.from, m.to))
     }
+    cover(chips)
   }
   const macros = state.facet(macrosFacet)
   for (const m of math) {
-    if (overlapsMath(m.from, m.to, covered)) continue
+    if (coveredAt.overlaps(m.from, m.to)) continue
     if (touches(m.from, m.to)) { out.push(Decoration.mark({ class: 'cm-math-src' }).range(m.from, m.to)); continue }
     // 줄 전체를 차지하는 $$…$$만 블록으로 그린다 (글 사이의 $$는 줄 안에)
     const whole = m.block && lineOf(m.from).from === m.from && lineOf(m.to).to === m.to
@@ -180,9 +182,9 @@ function build(state: EditorState): DecorationSet {
   // 2) Markdown 표시
   tree.iterate({
     enter: (n) => {
-      if (overlapsMath(n.from, n.to, covered) && covered.some((r) => n.from >= r.from && n.to <= r.to)) return false
+      if (coveredAt.overlaps(n.from, n.to) && coveredAt.holds(n.from, n.to)) return false
       if (n.name === 'Emphasis' || n.name === 'StrongEmphasis') {
-        if (overlapsMath(n.from, n.to, [...math, ...covered])) return false
+        if (drawn(n.from, n.to)) return false
         out.push(Decoration.mark({ class: n.name === 'Emphasis' ? 'cm-emphasis' : 'cm-strong' }).range(n.from, n.to))
       }
       const h = /^ATXHeading(\d)$/.exec(n.name)
@@ -201,7 +203,7 @@ function build(state: EditorState): DecorationSet {
         out.push(hide.range(n.from, to))
         return
       }
-      if (inMath(n.from)) return math.some((m) => n.from >= m.from && n.to <= m.to) ? false : undefined
+      if (mathAt.at(n.from)) return mathAt.holds(n.from, n.to) ? false : undefined
       switch (n.name) {
         case 'HeaderMark': {
           if (lineTouched(n.from)) return
@@ -232,17 +234,17 @@ function build(state: EditorState): DecorationSet {
 
   // 3) [[링크]]와 [@인용]
   for (const l of findWikiLinks(text)) {
-    if (overlapsMath(l.from, l.to, [...math, ...covered]) || code.some(([a, b]) => l.from >= a && l.from < b)) continue
+    if (drawn(l.from, l.to) || codeAt.at(l.from)) continue
     out.push(touches(l.from, l.to) ? Decoration.mark({ class: 'cm-wikilink' }).range(l.from, l.to) : Decoration.replace({ widget: new LabelWidget(l.label, 'cm-wikilink') }).range(l.from, l.to))
   }
   if (options) {
     for (const c of text.matchAll(new RegExp(CITE))) {
       const span = { from: c.index, to: c.index + c[0].length }
-      if (overlapsMath(span.from, span.to, [...math, ...covered]) || code.some(([a, b]) => span.from >= a && span.from < b)) continue
+      if (drawn(span.from, span.to) || codeAt.at(span.from)) continue
       replace(span, noteInline(c[0], options))
     }
   } else {
-    for (const c of findCites(text)) if (!inMath(c.from)) out.push(Decoration.mark({ class: 'cm-cite' }).range(c.from, c.to))
+    for (const c of findCites(text)) if (!mathAt.at(c.from)) out.push(Decoration.mark({ class: 'cm-cite' }).range(c.from, c.to))
   }
 
   return Decoration.set(out, true)

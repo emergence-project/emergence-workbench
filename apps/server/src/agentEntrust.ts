@@ -3,9 +3,9 @@
  * 여는 것은 맡기기(agentTake.ts takeSpec), 한도에서 잇는 것은 agentNextChats.ts, 검토는 agentCentralReview.ts의 것을 그대로 쓴다. 허락 카드에는 답하지 않는다
  */
 import { pendingAlarm } from './agentAlarm.js'
-import { lastError } from './agentBoard.js'
+import { ArchiveLaterChats } from './agentArchiveLater.js'
+import { lastError } from './agentLastError.js'
 import { LIVE, waitCard, type Stored } from './agentChatsBase.js'
-import { ConfirmChats } from './agentConfirmCard.js'
 import { lineOf, pendingWait } from './agentJobs.js'
 import { GO_FRESH_MS } from './agentLimits.js'
 import { APP_MERGE, MCP } from './agentPolicy.js'
@@ -20,9 +20,9 @@ const READ_MS = GO_FRESH_MS - 3 * 60_000
 /** 검토의 다음 물음 앞에서 그 계정을 새로 읽기를 기다리는 시간 */
 const SIDE_MS = 60_000
 
-export abstract class EntrustedChats extends ConfirmChats {
+export abstract class EntrustedChats extends ArchiveLaterChats {
   /** 독립 검토의 물음마다 앞에서 돈을 다시 본다: 찾기와 확인 사이에 몇 분이 지난다. 검토의 코드는 고위험 파일이라 물음의 길에서 막는다 */
-  constructor(...[deps, ledger]: ConstructorParameters<typeof ConfirmChats>) {
+  constructor(...[deps, ledger]: ConstructorParameters<typeof ArchiveLaterChats>) {
     const runner = new Proxy(deps.runner, {
       get: (r, k, self) => {
         const side = r.side

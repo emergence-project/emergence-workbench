@@ -85,7 +85,7 @@ function ChatArea({ chat, projects, topics }: { chat: Chat; projects?: { id: str
     : chat.rid === LIBRARY_RID ? t('개념노트를 고칩니다 · 연구 프로젝트는 읽기만', 'Edits concept notes · research projects are read-only')
       : s.kind === 'all' ? t('이 프로젝트 밖은 고칠 때마다 묻습니다', 'Asks each time before changing outside this project')
         : s.kind === 'project' ? t('다른 프로젝트와 개념노트는 읽기만', 'Other projects and concept notes are read-only')
-          : t('이 범위 밖은 읽기만 (다른 프로젝트 · 개념노트 포함)', 'Read-only outside this scope (other projects and concept notes too)')
+          : t('노트는 이 범위만, 코드는 이 프로젝트 안에서 · 다른 프로젝트와 개념노트는 읽기만', 'Notes only in this scope, code inside this project · other projects and concept notes are read-only')
   return <><dt>{t('담당 영역', 'Works in')}</dt><dd data-ui="대화 담당 영역"><span className="ac-info-area">{where}</span><span className="muted ac-info-sub">{rest}</span></dd></>
 }
 
@@ -115,7 +115,10 @@ export function ChatUsage({ chat }: { chat: Chat }) {
   useTakeSection(CONTEXT_SECTION, () => ref.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
   const billed = !!useChatAccount(chat)?.spend
   const results = chat.items.filter((i): i is Extract<ChatItem, { kind: 'result' }> => i.kind === 'result')
-  const cost = costOf(results)
+  // 오래된 줄이 잘린 대화(trimmed)는 남은 첫 차례 앞의 누적값부터 (서버 mcpCentralRead.ts와 같은 셈)
+  const [first] = results
+  const before = chat.trimmed && first?.cost !== undefined && first.spent !== undefined ? Math.max(0, first.cost - first.spent) : 0
+  const cost = before + costOf(results)
   const secs = results.reduce((s, r) => s + (r.seconds ?? 0), 0)
   const tokens = results.reduce((s, r) => s + (r.tokens ? r.tokens.in + r.tokens.out : 0), 0)
   return (

@@ -198,8 +198,8 @@ export function checkChanges(wb: Workbench, opts: { base?: string; levels?: Chec
     const skipped = [...work].filter(([key]) => !pointed.some((f) => inNote(f, key)))
     if (skipped.length) {
       const names = skipped.map(([key]) => key.replace(/^workbench\//, '')).slice(0, 3).join(', ') + (skipped.length > 3 ? ' …' : '')
-      add('attempt-skipped', skipped[0]![1], `진행 중인 흐름이 있는데, 바꾼 노트 ${skipped.length}개를 가리키는 시도가 없습니다 (${names}). 흐름의 시도로 한 일이면 보고의 파일에 그 노트를 적으세요(pnpm agent:problem … report --file). 사용자가 직접 시킨 일이면 그대로 둡니다.`,
-        `A flow is open, but no attempt points to the ${skipped.length} changed note(s) (${names}). If this was work on an attempt, list the note in the report's files (pnpm agent:problem … report --file). Leave it if the user asked for the edit directly.`)
+      add('attempt-skipped', skipped[0]![1], `진행 중인 흐름이 있는데, 바꾼 노트 ${skipped.length}개를 가리키는 시도가 없습니다 (${names}). 흐름은 이제 읽기만 하므로 시도에 더 적지 않습니다. 흐름의 질문에 답하는 일이면 작업의 보고에 적으세요. 사용자가 직접 시킨 일이면 그대로 둡니다.`,
+        `A flow is open, but no attempt points to the ${skipped.length} changed note(s) (${names}). Flows are read-only now, so do not add to an attempt. If this was work on the flow's question, put it in a task report. Leave it if the user asked for the edit directly.`)
     }
   }
 
