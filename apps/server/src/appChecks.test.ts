@@ -28,7 +28,7 @@ const PROTECTED = { name: 'protected', state: 'SUCCESS', link: 'https://github.c
 describe('app_checks', () => {
   it('main과 부딪혀 시험 검사(check)가 없으면 통과가 아니고 conflict로 알린다. 대화의 CI 줄도 실패와 그 까닭', async () => {
     const r = await work(fakeGh({ rows: [PROTECTED], mergeable: 'CONFLICTING' }).gh).checks(DIR, 'claude/x')
-    expect(r).toMatchObject({ pr: 7, done: true, ok: false, conflict: true, log: expect.stringContaining('git merge origin/main') })
+    expect(r).toMatchObject({ pr: 7, done: true, ok: false, conflict: true, log: expect.stringContaining('Call app_sync to merge main') })
     const c = { pr: { number: 7, url: 'u' } } as Stored
     expect(setCi(c, r)).toBe(true)
     expect(checksOf(c)).toMatchObject({ state: 'failed', failed: [{ name: expect.stringMatching(/main/) }] })

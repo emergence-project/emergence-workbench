@@ -18,7 +18,7 @@ import { registerCentralTidyTools } from './mcpCentralTidy.js'
 import { AppSynced, CentralHelped } from '@rw/core/contract/agentChats'
 import { HELP_FAILED, helpReply, REQUEST } from './centralHelp.js'
 import { cleanTitle, TITLE_RULE, TITLE_TOOL } from './agentChatTitle.js'
-import { submittedText } from './appSubmitText.js'
+import { mergedText, submittedText } from './appSubmitText.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
@@ -70,14 +70,14 @@ export function registerChatTools(server: McpServer, o: {
     }, async ({ wait }) => call(`/api/agent-chats/${chat}/app/checks${wait ? `?wait=${wait}` : ''}`))
     server.registerTool('app_sync', {
       title: 'Bring main and packages',
-      description: 'Bring the latest main of the app repository into this clone (origin/main) and install the packages that main\'s lockfile names, at the point your branch left main. It does not merge: run git merge origin/main yourself, then call app_sync again if pnpm-lock.yaml changed. It never installs packages you added to package.json; adding a dependency is the user\'s decision.',
+      description: 'Bring the latest main of the app repository into this clone, merge it into your branch and install the packages that main\'s lockfile names. Commit your changes first: with uncommitted changes it brings origin/main but does not merge. Do not run git merge yourself: your shell cannot write some files that main changes (.claude/, .agents/skills/). On a conflict it leaves the merge open with conflict markers and names the files: resolve them, run git add and git commit, then call app_sync again for the packages. It never installs packages you added to package.json; adding a dependency is the user\'s decision.',
       inputSchema: {},
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     }, async () => {
       const r = await post(`/api/agent-chats/${chat}/app/sync`, {})
       if (!r.ok) return r.error
       const b = AppSynced.parse(r.body)
-      return text(`origin/main is up to date; your branch left main at ${b.base.slice(0, 7)}. Packages: ${b.installed ? 'installed' : 'already in place'}.${b.changed.length ? ` Your branch changes ${b.changed.join(', ')}: packages it adds are not installed here.` : ''}`)
+      return text(`origin/main is up to date. ${mergedText(b.merge)} Your folder has main up to ${b.base.slice(0, 7)}. Packages: ${b.installed ? 'installed' : 'already in place'}.${b.changed.length ? ` Your branch changes ${b.changed.join(', ')}: packages it adds are not installed here.` : ''}`)
     })
     if (get) registerGhRead(server, get, 'app')
     // 시안 카드 (11/30 사용자 결정 「시안 승인은 사용자만」, agentMockupAsk.ts): 카드를 열고 사용자가 답할 때까지 짧게 거듭 묻는다
