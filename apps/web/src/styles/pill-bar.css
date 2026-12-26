@@ -17,7 +17,6 @@
 
 /* 댓글 칸: 고른 곳 옆에 뜬다 */
 .menu.view-comment { width: min(320px, calc(100vw - 2 * var(--sp-2))); display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); }
-.view-comment textarea { width: 100%; box-sizing: border-box; padding: var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); resize: vertical; font-size: var(--fs-sm); }
 /* 메뉴 안의 버튼은 한 줄을 채운다: 여기서는 부품의 크기 그대로 */
 .menu.view-comment button { flex: none; width: auto; justify-content: center; }
 .menu.view-comment .btn { padding: 0 var(--sp-3); }
@@ -25,7 +24,6 @@
 .view-comment-list { display: flex; flex-direction: column; gap: var(--sp-1); max-height: 180px; margin: 0; padding: 0 0 var(--sp-2); overflow: auto; border-bottom: 1px solid var(--line); list-style: none; font-size: var(--fs-sm); }
 .view-comment-list li { display: flex; align-items: flex-start; gap: var(--sp-2); }
 .view-comment-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.view-comment-foot { display: flex; align-items: center; gap: var(--sp-2); }
-.view-comment-foot > .muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); }
 /* 고른 글의 자리 (입력 칸으로 옮겨 가도 남는다) */
+.view-comment-to { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 ::highlight(view-comment) { background: color-mix(in srgb, var(--accent-plum) 18%, transparent); }

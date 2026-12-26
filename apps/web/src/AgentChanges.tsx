@@ -5,7 +5,7 @@ import { plural, t } from './i18n'
 import { qk } from './queries'
 import { Delta } from './AgentChatParts'
 import { useUnsent } from './unsent'
-import { ListArea } from './parts/ListArea'
+import { ComposeBox } from './parts/Conversation'
 import { Button, TextButton } from './parts/Button'
 import { go } from './router'
 
@@ -95,9 +95,7 @@ export function Changes({ chat, onSaved }: { chat: Chat; onSaved(m: string): voi
                     {p.new && <div className="ac-diff-new"><span aria-hidden>+ </span>{p.new}</div>}
                   </button>
                   {notes[k]?.trim() && open !== k && <div className="ac-diff-note"><b>{t('나', 'Me')}</b> · {notes[k]}</div>}
-                  {open === k && <ListArea className="ac-diff-input" rows={2} autoFocus value={notes[k] ?? ''} placeholder={t('이 고침에 코멘트', 'Comment on this change')} aria-label={t('코멘트', 'Comment')}
-                    onText={(v) => setNotes({ ...notes, [k]: v })}
-                    onKeyDown={(ev) => { if (ev.key === 'Escape') { ev.preventDefault(); setOpen(null) } }} />}
+                  {open === k && <ComposeBox focus value={notes[k] ?? ''} placeholder={t('이 고침에 코멘트', 'Comment on this change')} onChange={(v) => setNotes({ ...notes, [k]: v })} onCancel={() => setOpen(null)} />}
                 </div>
               )
             }))}

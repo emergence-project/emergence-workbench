@@ -26,7 +26,7 @@ import { openChatInSidebar } from './agentPanelOpen'
 import { InlineEdits } from './InlineEdits'
 import { Card, CardActions, CardAct, CardLabel, CardThread, CardTurn, type CardKind } from './parts/Card'
 import { AgentTag, UserTag } from './parts/NameTag'
-import { RecordReply, RecordThread, replyLabel, unsentReplies } from './RecordThread'
+import { RecordReply, RecordThread, unsentReplies } from './RecordThread'
 import { draftMap } from './unsent'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { Empty } from './parts/Empty'
@@ -182,6 +182,8 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
   const done = c.state === '끝냄'
   // 답하기 입력란은 상단줄 오른쪽 ↩로 연다 (11/28: 내 차례 카드도 접어 둔다). 적던 답이 있으면 열어 둔다
   const [replying, setReplying] = useState(() => unsentReplies.has(`${rid}:${c.id}`))
+  // 펼친 카드는 댓글 끝에 입력란이 늘 있다 (12/26 사용자 「댓글을 이어서 작성하고 싶으면?」). 상단줄 ↩는 접힌 목록에만
+  const writing = onFold ? !onPick && !edit : replying
   // 고친 곳 (10/28 사용자 정정): 수정 검토 화면으로 가지 않고 기록 아래에 펼쳐 그 자리에서 고쳐 승인한다
   const [editsOpen, setEditsOpen] = useState(false)
   // 내가 쓴 질문 · 지시에 아직 답이 없으면 덧붙일 대화가 없어 글을 고친다 (10/19 피드백 10:36)
@@ -307,14 +309,11 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {/* 주고받은 글과 답하기 입력란은 카드 상자 바깥에 (12/26 사용자 「ㄴ로 달리는 댓글은 카드 바깥이 낫지 않아?」): 상자는 내가 남긴 것, 그 아래는 받은 답 */}
     {/* 답이 달린 메모도 답을 보인다 (12/14 피드백 15:09): 답이 있으면 지우기 · 고치기가 잠기는데, 답이 안 보이면 왜 잠겼는지 알 수 없다 */}
     {(talk || said.length > 0) && <RecordThread answers={said} open={open} onOpen={setOpen} full={!!onFold} fresh={talk && hasNewAnswer(c)} chat={live ? chat : undefined} waiting={asking_} />}
-    {canReply && replying && onReply && <RecordReply focus={!unsentReplies.has(`${rid}:${c.id}`)} keep={`${rid}:${c.id}`} busy={busy} asked={Boolean(c.by)} onReply={async (text) => { const ok = await onReply(text); if (ok) setReplying(false); return ok }}
-      onCancel={() => setReplying(false)} />}
+    {canReply && writing && onReply && <RecordReply keep={`${rid}:${c.id}`} busy={busy} asked={Boolean(c.by)} onReply={async (text) => { const ok = await onReply(text); if (ok) setReplying(false); return ok }}
+      onCancel={onFold ? undefined : () => setReplying(false)} />}
     {!!todoTalk?.records.length && <TodoTalk records={todoTalk.records} busy={busy} actions={todoTalk} />}
-    {canAsk && replying && <RecordReply focus={!unsentReplies.has(`${rid}:${c.id}`)} keep={`${rid}:${c.id}`} busy={busy} asked={false} label={todoTalk.records.length ? undefined : t('이 할 일에 대해 에이전트에게 묻기', 'Ask the agent about this to-do')}
-      onReply={async (text) => { const last = todoTalk.records.at(-1), ok = await todoTalk.send(last?.kind === '지시' && last.state !== '끝냄' ? '지시' : '질문', text); if (ok) setReplying(false); return ok }} onCancel={() => setReplying(false)} />}
-    {/* 펼친 카드는 댓글 끝에 바로 이어 쓰는 한 줄이 있다 (12/26 사용자 「댓글을 이어서 작성하고 싶으면?」): 누르면 그 자리에서 입력란이 열린다. 상단줄 ↩는 접힌 목록에만 */}
-    {onFold && !onPick && !edit && (canReply || canAsk) && !replying && <button type="button" className="record-reply-line" data-ui="답하기" disabled={busy} onClick={() => setReplying(true)}>
-      {canAsk && !todoTalk.records.length ? t('이 할 일에 대해 에이전트에게 묻기', 'Ask the agent about this to-do') : replyLabel(Boolean(c.by))}</button>}
+    {canAsk && writing && <RecordReply keep={`${rid}:${c.id}`} busy={busy} asked={false} label={todoTalk.records.length ? undefined : t('이 할 일에 대해 에이전트에게 묻기', 'Ask the agent about this to-do')}
+      onReply={async (text) => { const last = todoTalk.records.at(-1), ok = await todoTalk.send(last?.kind === '지시' && last.state !== '끝냄' ? '지시' : '질문', text); if (ok) setReplying(false); return ok }} onCancel={onFold ? undefined : () => setReplying(false)} />}
   </div></RepoPathContext.Provider>
 }
 

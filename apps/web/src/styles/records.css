@@ -48,10 +48,7 @@
 .record-unit > .kcard-thread .name-tag { color: var(--text); font-weight: var(--fw-medium); }
 .record-unit > .kcard-thread .kcard-thread-head > .turn-dot { order: 1; }
 .record-unit > .kcard-thread .kcard-thread-head > .record-actions { order: 2; }
-.record-unit > .kcard-thread:has(+ :is(.record-reply, .record-reply-line)) { margin-bottom: var(--sp-1); }
-/* 이어 쓰는 한 줄: 누르면 같은 자리에서 입력란이 열린다 */
-.record-reply-line { margin: 0 var(--sp-1) var(--sp-2) calc(var(--sp-3) + var(--sp-4)); padding: var(--sp-1) var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); color: var(--text-3); font-size: var(--fs-sm); text-align: left; cursor: text; }
-.record-reply-line:hover { border-color: var(--text-3); }
+.record-unit > .kcard-thread:has(+ .record-reply) { margin-bottom: var(--sp-1); }
 .record-col > .a { align-self: flex-start; padding: var(--sp-1); }
 .record-col-h { display: flex; align-items: center; gap: var(--sp-1); margin: 0; padding-left: var(--sp-1); font-size: var(--fs-sm); font-weight: var(--fw-strong); }
 .record-col-h .n { color: var(--text-3); font-weight: var(--fw-normal); font-variant-numeric: tabular-nums; }

@@ -7,7 +7,7 @@ import { forgetKept, useKept } from './keptEdit'
 import { t } from './i18n'
 import { qk } from './queries'
 import { errorOf } from './AgentChatParts'
-import { ListArea } from './parts/ListArea'
+import { ComposeBox } from './parts/Conversation'
 import { cardClass } from './parts/Card'
 import { Button } from './parts/Button'
 
@@ -42,12 +42,8 @@ export function Choices({ choices, say, busy }: { choices: Choice[]; say?: { lab
   return (
     <div ref={group} tabIndex={-1} className="ac-answers" role="group" onKeyDown={onKey}>
       {say && saying && (
-        <div className="ac-say-box" onCompositionEnd={sayKey.onCompositionEnd} onKeyDown={(e) => { // 칸 전체에서: 단추로 옮겨 간 뒤에도 (11/19 피드백 09:04). 한글을 친 직후의 ⌘↵는 조합이 끝난 뒤에 보낸다
-          if (!sayKey.onKeyDown(e) && !e.nativeEvent.isComposing && e.key === 'Escape') { e.preventDefault(); setSaying(false) }
-        }}>
-          <ListArea rows={2} autoFocus value={note} placeholder={say.placeholder} aria-label={say.placeholder} onText={setNote} />
-          <div className="ac-card-row"><span className="sp" /><Button onClick={() => setSaying(false)}>{t('취소', 'Cancel')}</Button><Button primary data-ui="다르게 말하기 보내기" data-tip="⌘↵" disabled={busy} onClick={() => say.send(note.trim())}>{t('보내기', 'Send')}</Button></div>
-        </div>
+        <ComposeBox focus value={note} onChange={setNote} placeholder={say.placeholder} onCancel={() => setSaying(false)}
+          send={{ onSend: () => say.send(note.trim()), disabled: !!busy, ui: '다르게 말하기 보내기' }} />
       )}
       {!saying && (
         <div className="ac-card-row ac-answer-row">

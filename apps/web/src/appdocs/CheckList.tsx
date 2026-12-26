@@ -4,7 +4,7 @@ import { appDocsApi, type AppDocCheck, type AppDocWriteBody } from '../api'
 import { flash } from '../flash'
 import { t } from '../i18n'
 import { Button, TextButton } from '../parts/Button'
-import { ListArea } from '../parts/ListArea'
+import { ComposeBox } from '../parts/Conversation'
 import { Tag } from '../parts/Tag'
 import { go, href } from '../router'
 import { Fold, Sec } from './docParts'
@@ -60,14 +60,13 @@ function Line({ model, path, c, can, here }: { model: DocsModel; path: string; c
     {c.claimed && !picked && <div className="ad-line-sub" data-ui="세지 않는 확인">{stuck ? t('누른 「확인함」의 PR이 막혀 아직 세지 않습니다. 위에서 막힌 것을 풀거나 다시 누릅니다', 'The pull request with your check is blocked, so it does not count yet. Fix it above or press again') : t('글에 「확인함」이 적혀 있지만 이 앱에서 누른 기록이 없어 세지 않습니다', 'The text says it is checked, but there is no record of the button in this app, so it does not count')}</div>}
     {picked && <div className="ad-line-sub" data-ui="고른 것">{c.confirmed ? `${t('확인함', 'Checked')} · ${c.confirmed}` : `${t('아님', 'Not right')}: ${c.rejected}`}</div>}
     {no && <>
-      <ListArea className="cr-edit" data-ui="아님 이유" aria-label={t('무엇이 다른지', 'What is different')} placeholder={t('무엇이 다른지 한 줄', 'What is different, in one line')} rows={2} value={words} onText={setWords} onSend={() => void reject()} autoFocus />
+      <ComposeBox focus fieldUi="아님 이유" value={words} onChange={setWords} placeholder={t('무엇이 다른지 한 줄', 'What is different, in one line')} onCancel={() => setNo(false)} send={{ onSend: () => void reject(), disabled: busy || !words.trim(), ui: '아님 보내기' }} />
       <PublicNote />
     </>}
     <div className="ad-btns">
       {c.how?.to && <Button sm data-ui="해 볼 화면" href={c.how.to}>{t('화면 열기', 'Open the screen')}</Button>}
       {can && (picked ? <Button sm data-ui="다시 고르기" disabled={busy} onClick={() => void mark({ op: 'repick', ...pick }, t('고르기 전으로 되돌렸습니다', 'Your choice was taken back'))}>{t('다시 고르기', 'Choose again')}</Button>
-        : no ? <><Button sm data-ui="아님 취소" onClick={() => setNo(false)}>{t('취소', 'Cancel')}</Button><Button sm primary data-ui="아님 보내기" disabled={busy || !words.trim()} onClick={() => void reject()}>{t('보내기', 'Send')}</Button></>
-        : <><Button sm data-ui="아님" disabled={busy} onClick={() => setNo(true)}>{t('아님', 'Not right')}</Button><Button sm data-ui="확인함" disabled={busy} onClick={() => void mark({ op: 'confirm', ...pick }, t('확인함으로 적었습니다', 'Written as checked'))}>{t('확인함', 'Checked')}</Button></>)}
+        : !no && <><Button sm data-ui="아님" disabled={busy} onClick={() => setNo(true)}>{t('아님', 'Not right')}</Button><Button sm data-ui="확인함" disabled={busy} onClick={() => void mark({ op: 'confirm', ...pick }, t('확인함으로 적었습니다', 'Written as checked'))}>{t('확인함', 'Checked')}</Button></>)}
     </div>
   </li>
 }

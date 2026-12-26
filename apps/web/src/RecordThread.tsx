@@ -4,17 +4,16 @@ import { agentChatsApi, type ChatRow, type CommentEntry } from './api'
 import { AgentLogo } from './agentLogos'
 import { openChatInSidebar } from './agentPanelOpen'
 import { CardThread } from './parts/Card'
+import { ComposeBox } from './parts/Conversation'
 import { Clamp } from './parts/Clamp'
-import { useCmdEnter } from './cmdEnter'
 import { t } from './i18n'
 import { Icon } from './icons'
-import { ListArea } from './parts/ListArea'
 import { MemoText } from './memo'
 import { agentFace, AgentTag, UserTag } from './parts/NameTag'
 import { workedFor } from './recordChat'
 import { answerWhen, USER_ANSWER_BY } from './recordsPanelHelpers'
 import { draftMap } from './unsent'
-import { Button, IconButton, TextButton } from './parts/Button'
+import { IconButton, TextButton } from './parts/Button'
 
 type Answer = CommentEntry['answers'][number]
 /** 앱이 대화 사이에 적은 한 줄(기다림 안내 등): 답으로 세지 않는다 */
@@ -103,20 +102,15 @@ export function AnswerBody({ answer }: { answer: Answer }) {
 /** 적던 답: 다른 화면을 보고 와도 남는다 (보내면 지움, 앱을 다시 열면 없음). 키는 `<프로젝트>:<기록 id>` */
 export const unsentReplies = draftMap<string>()
 
-/** 답하기 입력란과 그것을 여는 한 줄의 이름 */
-export const replyLabel = (asked: boolean) => asked ? t('에이전트에게 답하기', 'Answer the agent') : t('이어서 묻거나 덧붙이기', 'Ask more or add to it')
+/** 답하기 입력란의 안내 글 */
+const replyLabel = (asked: boolean) => asked ? t('에이전트에게 답하기', 'Answer the agent') : t('이어서 묻거나 덧붙이기', 'Ask more or add to it')
 
 /** 질문 · 지시 아래 답하기 (10/15, 10/21 "이어 쓰기"에서 이름 바꿈). 에이전트가 물은 것이면 답이 되어 답함, 내가 쓴 것이면 다시 에이전트 차례 */
-export function RecordReply({ keep, busy, asked, label: named, focus = false, onReply, onCancel }: { /** 한 줄을 눌러 열었다: 바로 적는다 */ focus?: boolean; keep: string; busy: boolean; asked: boolean; /** 처음 묻는 자리(할 일)의 이름 */ label?: string; onReply(text: string): Promise<boolean>; onCancel?(): void }) {
+export function RecordReply({ keep, busy, asked, label: named, onReply, onCancel }: { keep: string; busy: boolean; asked: boolean; /** 처음 묻는 자리(할 일)의 이름 */ label?: string; onReply(text: string): Promise<boolean>; /** ↩로 연 입력란(접힌 목록)만: 바로 적고, 닫을 수 있다 */ onCancel?(): void }) {
   const [text, setText] = useState(() => unsentReplies.get(keep) ?? '')
   useEffect(() => { if (text) unsentReplies.set(keep, text); else unsentReplies.delete(keep) }, [keep, text])
   // 보내면 이 칸이 먼저 사라져(답하기 접힘 · 내 차례 풀림) setText가 닿지 않는다: 적던 글을 여기서 지운다
   const send = async () => { if (text.trim() && !busy && await onReply(text.trim())) { unsentReplies.delete(keep); setText('') } }
-  const sendKey = useCmdEnter(() => void send())
-  const label = named ?? replyLabel(asked)
-  return <div className="ac-composer ac-composer-sm fbp-compose record-reply" data-ui="이어 쓰기" onKeyDown={sendKey.onKeyDown} onCompositionEnd={sendKey.onCompositionEnd}>
-    <div className="ac-input"><ListArea rows={2} autoFocus={focus} value={text} disabled={busy} aria-label={label} placeholder={label} onText={setText} /></div>
-    {/* 카드 안 단추는 채우지 않은 모양 (12/1) */}
-    <div className="fbp-compose-row"><span className="sp" />{onCancel && <Button sm disabled={busy} onClick={onCancel}>{t('취소', 'Cancel')}</Button>}<Button sm data-tip={t('답하기 (⌘↵)', 'Reply (⌘↵)')} disabled={busy || !text.trim()} onClick={() => void send()}>{t('답하기', 'Reply')}</Button></div>
-  </div>
+  return <div className="record-reply"><ComposeBox ui="이어 쓰기" value={text} onChange={setText} disabled={busy} placeholder={named ?? replyLabel(asked)} focus={!!onCancel} onCancel={onCancel}
+    send={{ onSend: () => void send(), disabled: busy || !text.trim(), tip: t('답하기 (⌘↵)', 'Reply (⌘↵)') }} /></div>
 }
