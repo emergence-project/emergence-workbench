@@ -67,6 +67,32 @@ describe.skipIf(process.platform === 'win32')('격리 설정', () => {
     expect(s.filesystem.denyWrite).not.toContain(own)
   })
 
+  // 12/27 피드백: 처음에 .git이 없던 작업 폴더에서 에이전트가 .git 파일을 꾸미면 다음 차례에 다른 저장소의 objects · refs · logs가 열렸다
+  it('꾸민 .git 파일: 본체가 이 작업 폴더를 되가리키지 않으면 다른 저장소의 git 폴더를 열지 않고 통째로 막는다', () => {
+    const root = path.join(tmp, 'forged'), other = path.join(root, 'other'), theirs = path.join(root, 'theirs'), g = path.join(other, '.git')
+    fs.mkdirSync(other, { recursive: true }); git(other, 'init', '-q'); git(other, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'a'); git(other, 'worktree', 'add', '-q', theirs)
+    const mine = (name: string, dotGit: (cwd: string) => string) => { const cwd = path.join(root, name); fs.mkdirSync(cwd); fs.writeFileSync(path.join(cwd, '.git'), `gitdir: ${dotGit(cwd)}\n`); return cwd }
+    const fake = (dir: string, cwd: string, common: string) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'commondir'), common); fs.writeFileSync(path.join(dir, 'gitdir'), path.join(cwd, '.git')); return dir }
+    const closed = (cwd: string) => { const f = sandboxFor(base({ cwd }))!.filesystem; expect(f.allowWrite, cwd).toEqual([]); return f.denyWrite }
+    // 보고의 꼴: 작업 폴더 안의 가짜 git 폴더가 다른 저장소를 본체라고 적는다 (gitdir까지 꾸며도 본체 안에 있지 않다)
+    expect(closed(mine('inside', (c) => fake(path.join(c, 'fake'), c, g)))).toContain(g)
+    // 다른 저장소의 진짜 worktree 칸을 가리킨다: 그 칸은 theirs를 되가리킨다. 없는 칸도 같다
+    expect(closed(mine('stolen', () => path.join(g, 'worktrees/theirs')))).toEqual(expect.arrayContaining([g, path.join(g, 'worktrees/theirs')]))
+    expect(closed(mine('missing', () => path.join(g, 'worktrees/none')))).toContain(g)
+    // 본체까지 꾸미고 objects를 다른 저장소로 잇는다: 작업 폴더 안에서도, 밖(임시 폴더)에서도
+    const body = (dir: string, cwd: string) => { const w = fake(path.join(dir, 'worktrees/x'), cwd, '../..'); fs.symlinkSync(path.join(g, 'objects'), path.join(dir, 'objects')); return w }
+    closed(mine('body-in', (c) => body(path.join(c, 'body'), c)))
+    closed(mine('body-out', (c) => body(path.join(root, 'body'), c)))
+    // .git이 다른 worktree의 .git 파일로 건 링크
+    const link = path.join(root, 'link'); fs.mkdirSync(link); fs.symlinkSync(path.join(theirs, '.git'), path.join(link, '.git'))
+    expect(closed(link)).toContain(g)
+    // 진짜 worktree는 그대로 열린다. 상대 경로로 적은 것도
+    const own = path.join(g, 'worktrees/theirs'), opened = [own, ...['objects', 'refs', 'logs'].map((d) => path.join(g, d))]
+    expect(sandboxFor(base({ cwd: theirs }))!.filesystem.allowWrite).toEqual(opened)
+    fs.writeFileSync(path.join(theirs, '.git'), `gitdir: ${path.relative(theirs, own)}\n`); fs.writeFileSync(path.join(own, 'gitdir'), `${path.relative(own, path.join(theirs, '.git'))}\n`)
+    expect(sandboxFor(base({ cwd: theirs }))!.filesystem.allowWrite).toEqual(opened)
+  })
+
   it('훅 폴더는 git 이 푼 값으로 (core.hooksPath · 뒤에 적은 값 · 주석), husky 의 .husky/_ 는 그 위 폴더까지', async () => {
     const repo = path.join(tmp, 'hp')
     fs.mkdirSync(repo); git(repo, 'init', '-q')

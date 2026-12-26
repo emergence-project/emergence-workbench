@@ -148,6 +148,23 @@ export function gitDirsOf(cwd: string): { gitDir?: string; commonDir?: string } 
 const real = (p: string) => { try { return fs.realpathSync.native(p) } catch { return path.resolve(p) } }
 const ls = (d: string) => { try { return fs.readdirSync(d) } catch { return [] } }
 
+/**
+ * cwd가 정말 그 본체의 worktree면 두 git 폴더의 실제 경로, 아니면 undefined. cwd의 .git 파일은 에이전트가 꾸밀 수 있어 그 말만 믿지 않는다 (12/27 피드백):
+ * 제 git 폴더가 본체의 worktrees/ 바로 아래에 있고, 거기 적힌 gitdir이 이 작업 폴더의 .git을 되가리켜야 한다.
+ * 작업 폴더 안에 꾸민 본체와, 다른 저장소로 건너가는 objects · refs · logs 링크도 받지 않는다
+ */
+function worktreeDirs(cwd: string, dirs: { gitDir?: string; commonDir?: string }): { gitDir: string; commonDir: string } | undefined {
+  if (!dirs.gitDir || !dirs.commonDir || !gitNotDir(cwd, 'file')) return undefined
+  const at = real(cwd), gitDir = real(dirs.gitDir), commonDir = real(dirs.commonDir)
+  if (path.dirname(gitDir) !== path.join(commonDir, 'worktrees') || isUnder(commonDir, at)) return undefined
+  if (['objects', 'refs', 'logs'].some((d) => fs.lstatSync(path.join(commonDir, d), { throwIfNoEntry: false })?.isSymbolicLink())) return undefined
+  try {
+    // 상대 경로(worktree.useRelativePaths)는 제 git 폴더에서 푼다. .git 자체는 풀지 않는다: 다른 worktree의 .git으로 건 링크를 제 것으로 보지 않게
+    const back = path.resolve(gitDir, fs.readFileSync(path.join(gitDir, 'gitdir'), 'utf8').trim())
+    return path.basename(back) === '.git' && real(path.dirname(back)) === at ? { gitDir, commonDir } : undefined
+  } catch { return undefined }
+}
+
 /** .git이 폴더가 아닌가 (worktree · 하위 저장소의 자리 파일, 링크): 바꿔 놓으면 git이 다른 저장소의 설정을 읽는다 */
 const gitNotDir = (d: string, only?: 'file'): boolean => { const st = fs.lstatSync(path.join(d, '.git'), { throwIfNoEntry: false }); return !!st && (only ? st.isFile() : !st.isDirectory()) }
 /** git이 프로그램 이름 · 다른 폴더를 읽는 자리: 고치면 격리 밖에서 도는 git이 그것을 돌린다 */
@@ -211,13 +228,18 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
   if (env.RW_AGENT_SANDBOX === '0' || (o.app && !(o.appBox && isClone(o.cwd)))) return undefined
   const home = o.home ?? os.homedir()
   const cwd = real(o.cwd), configDir = real(o.configDir)
-  const { gitDir, commonDir } = gitDirsOf(cwd)
-  const worktree = !!gitDir && !!commonDir && gitDir !== commonDir
+  const written = gitDirsOf(cwd), tree = worktreeDirs(cwd, written), worktree = !!tree
+  const { gitDir, commonDir } = tree ?? written
+  // worktree라고 적혔는데 본체가 되가리키지 않으면 그 폴더들을 통째로 막는다: 라이브러리(CLI)도 .git 파일을 보고 본체를 열 수 있다. 작업 폴더를 품은 폴더는 뺀다 (작업 폴더까지 막힌다)
+  const inTrees = !!gitDir && path.basename(path.dirname(gitDir)) === 'worktrees'
+  const strange = !worktree && gitDir && commonDir && (gitDir !== commonDir || inTrees)
+    ? [gitDir, commonDir, ...(inTrees ? [path.dirname(path.dirname(gitDir))] : [])].flatMap((d) => [d, real(d)]).filter((d) => !isUnder(cwd, d)) : []
   // worktree: 커밋은 제 git 폴더와 본체의 objects · refs · logs 에 쓴다 (본체의 index · HEAD · 다른 worktree 는 열지 않는다)
   // Lean 꾸러미 폴더 (12/23 명세 125, agentCache.ts): 쓰는 연구 대화에만 연다. 안의 KEEP을 막아, 폴더 자체를 옮기거나 링크로 바꿔 놓지 못하게 한다
   const lean = o.leanDir && !o.app && !o.readOnly ? o.leanDir : undefined
   const allowWrite = [...(o.readOnly || !worktree ? [] : [gitDir!, ...['objects', 'refs', 'logs'].map((d) => path.join(commonDir!, d))]), ...(lean ? [lean] : [])]
   const git = commonDir ? [
+    ...strange,
     ...GIT_KEPT.map((d) => path.join(commonDir, d)),
     // 다른 worktree 의 자리 파일 (그 worktree 에서 돌 git 을 다른 설정으로 돌릴 수 있다)
     ...ls(path.join(commonDir, 'worktrees')).map((w) => path.join(commonDir, 'worktrees', w)).filter((w) => w !== gitDir),
