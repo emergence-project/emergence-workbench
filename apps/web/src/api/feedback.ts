@@ -37,8 +37,8 @@ export const feedbackCalls = {
   feedbackAll: () => req('/api/feedback/all').then((r) => json<FeedbackAll>(r)),
   /** 이 피드백이 기다리는 PR의 지금 (명세 145) */
   feedbackWait: (key: string) => req(`/api/feedback/wait?key=${enc(key)}`).then((r) => json<FeedbackWait>(r)),
-  /** 그 PR을 만든 대화에 합치기 준비 맡기기 (같은 커밋에는 한 번만) */
-  prepareFeedbackWait: (key: string) => req('/api/feedback/wait/prepare', send('POST', { key } satisfies FeedbackWaitBody)).then((r) => json<FeedbackWait>(r)),
+  /** 그 PR을 만든 대화에 합치기 요청 (같은 커밋에는 한 번만) */
+  requestFeedbackMerge: (key: string) => req('/api/feedback/wait/request', send('POST', { key } satisfies FeedbackWaitBody)).then((r) => json<FeedbackWait>(r)),
   /** 에이전트의 맡음 풀기 (11/9) */
   releaseFeedbackClaim: (key: string) =>
     req('/api/feedback/claim', send('DELETE', { key } satisfies FeedbackClaimBody)).then((r) => json<FeedbackOk>(r)).then((r) => { feedbackChanged(); return r }),

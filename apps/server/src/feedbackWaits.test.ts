@@ -1,4 +1,4 @@
-// 다른 PR을 기다리는 피드백 (명세 145): 받기 · 깨우기 · 합치기 준비 맡기기
+// 다른 PR을 기다리는 피드백 (명세 145): 받기 · 깨우기 · 합치기 요청
 import { DEFAULT_AGENT_SETTINGS, agentTurns, feedbackBucket, type AgentSettings } from '@rw/core'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -95,29 +95,29 @@ describe('다른 PR을 기다리는 피드백', () => {
   it('맡은 대화가 있으면 그 대화를, 없으면 PR만 돌려준다 (C4)', async () => {
     await waiter()
     expect(await chats.feedbackWait(NEW)).toEqual({ number: 234, title: '캐시', url: pr.url, state: 'open', ci: 'passed', risk: true, sent: false })
-    await expect(chats.prepareWait(NEW)).rejects.toThrow(/이 컴퓨터에 없습니다/)
+    await expect(chats.requestMerge(NEW)).rejects.toThrow(/이 컴퓨터에 없습니다/)
     const id = await maker()
     expect((await chats.feedbackWait(NEW)).chat).toEqual({ id, title: chats.get(id).title })
     await expect(chats.feedbackWait('2026-10-04 10:15 사이드바 › 목차')).rejects.toThrow(/기다리는 피드백이 아닙니다/)
   })
 
-  it('합치기 준비는 같은 커밋에 한 번만 가고, 앱을 다시 켜도 같다. 합치지는 않는다 (C5, C6)', async () => {
+  it('합치기 요청은 같은 커밋에 한 번만 가고, 앱을 다시 켜도 같다. 합치지는 않는다 (C5, C6)', async () => {
     await waiter()
     const id = await maker()
     told = []
-    const [a, b] = await Promise.all([chats.prepareWait(NEW), chats.prepareWait(NEW)])
+    const [a, b] = await Promise.all([chats.requestMerge(NEW), chats.requestMerge(NEW)])
     expect([a.sent, b.sent]).toEqual([true, true])
     await idle(id)
     expect(told).toHaveLength(1)
     expect(told[0]).toContain('허락이 아닙니다')
     chats.stopAll(); chats = boot()
-    expect((await chats.prepareWait(NEW)).sent).toBe(true)
+    expect((await chats.requestMerge(NEW)).sent).toBe(true)
     await idle(id)
     expect(told).toHaveLength(1)
     // 새 커밋을 올리면 다시 맡길 수 있다
     pr = { ...pr, head: 'bbb' }
     expect((await chats.feedbackWait(NEW)).sent).toBe(false)
-    await chats.prepareWait(NEW)
+    await chats.requestMerge(NEW)
     await idle(id)
     expect(told).toHaveLength(2)
     expect(merges).toBe(0)

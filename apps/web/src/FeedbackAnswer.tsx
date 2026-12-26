@@ -58,8 +58,9 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
  * 승인은 결과를 알린 답에만 (확인 전인 중앙 대화의 글 · 대화에서 함께 끝낸 처리는 빼고, 12/1).
  * 일부 반영이면 버튼이 무엇에 하는지 수로 말한다 (12/26): 「통과한 2개 승인」은 그 조건만 승인하고, 「남은 1개 진행」은 나머지를 시킨다.
  * stale: 보던 판보다 새 판이 있으면 그 판을 보기 전에는 누르지 못한다. note: 진행과 함께 적을 말 (크게 본 시안의 이름)
+ * hold: 맡은 대화가 일하는 중이면 그 까닭 (goHold). 진행만 막는다: 확인 · 닫기와 통과한 조건 승인은 에이전트에게 일을 시키지 않는다 (12/26)
  */
-export function JudgeButton({ e, verdict, stale, note }: { e: FeedbackItem; verdict: '진행' | '승인' | null; stale?: boolean; note?: string }) {
+export function JudgeButton({ e, verdict, stale, hold, note }: { e: FeedbackItem; verdict: '진행' | '승인' | null; stale?: boolean; hold?: string; note?: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   if (!verdict || (verdict === '승인' && (!answerable(e) || centralUnconfirmed(e) || confirmedInChat(e)))) return null
@@ -76,8 +77,8 @@ export function JudgeButton({ e, verdict, stale, note }: { e: FeedbackItem; verd
     {error && <span className="error-text">{error}</span>}
     {passed > 0 && <Button type="button" data-ui="통과한 조건 승인" disabled={busy || stale} title={old ?? t('통과한 조건만 승인합니다. 남은 조건은 이 피드백에 남습니다', 'Approve only the conditions that passed. The rest stay on this feedback')}
       onClick={() => run(api.approveFeedbackPart(e.key))}>{approvePartName(passed)}</Button>}
-    <Button type="button" primary data-ui={go ? '이대로 진행' : '처리 승인'} disabled={busy || stale} onClick={send}
-      title={old ?? (go ? t('이 보고서대로 만들게 합니다', 'Have it built as this report says') : t('이 처리를 그대로 끝냅니다', 'Accept this handling as is'))}>{part ? restName(part.total - part.met) : go ? t('이대로 진행', 'Go ahead') : t('확인 · 닫기', 'Confirm · close')}</Button>
+    <Button type="button" primary data-ui={go ? '이대로 진행' : '처리 승인'} disabled={busy || stale || (go && !!hold)} onClick={send}
+      title={old ?? (go ? hold ??t('이 보고서대로 만들게 합니다', 'Have it built as this report says') : t('이 처리를 그대로 끝냅니다', 'Accept this handling as is'))}>{part ? restName(part.total - part.met) : go ? t('이대로 진행', 'Go ahead') : t('확인 · 닫기', 'Confirm · close')}</Button>
   </>
 }
 

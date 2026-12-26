@@ -134,7 +134,7 @@ export const FeedbackWait = z.object({
   ci: z.enum(['passed', 'failed', 'pending', 'none']), risk: z.boolean(),
   chat: z.object({ id: z.string(), title: z.string() }).strict().optional(), sent: z.boolean(),
 }).strict()
-/** POST /feedback/wait/prepare: 그 PR을 만든 대화에 합칠 준비를 맡긴다 (사용자가 화면에서만) */
+/** POST /feedback/wait/request: 그 PR을 만든 대화에 합칠 준비를 맡긴다 (사용자가 화면에서만) */
 export const FeedbackWaitBody = z.object({ key: z.string().min(1) }).strict()
 
 /** 승인·반려 한 번. approved = 일부 반영에서 승인한 완료 조건의 글 (12/26): 이 칸이 있는 승인은 그 조건만 승인하고 항목은 닫지 않는다 */

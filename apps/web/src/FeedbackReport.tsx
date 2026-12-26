@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { api, type FeedbackItem, type FeedbackPickableKind } from './api'
 import { askConfirm } from './askText'
 import { isLive } from './AgentChats'
-import { AgentLine, useFeedbackAuto } from './FeedbackAgentLine'
+import { AgentLine, goHold, useFeedbackAuto, useFeedbackChat } from './FeedbackAgentLine'
 import { ClaimLine, Compose, JudgeButton } from './FeedbackAnswer'
 import { OwnTalk, TalkChatHead, useFeedbackTalkChat } from './FeedbackChat'
 import { FeedbackTalk, FIELD_NAME, handlingName, InApp, whenOf } from './FeedbackConversation'
@@ -12,7 +12,7 @@ import { BeforeAfter, HandlingPictures } from './FeedbackViewer'
 import { feedbackWhen } from './feedbackFormat'
 import { ChatNow, Clash, EdField, editFieldName, LegacyNote, MineMark, NewVersion, Row, SpecRows, WorkInfo } from './FeedbackSpecRows'
 import { draftChanged, draftEdit, draftOf, editProblem, isLegacy, reportView, versionOf, type EditField, type ReportDraft } from './feedbackSpec'
-import { useFeedbackWait, WaitFoot, WaitLead, WaitRow } from './FeedbackWait'
+import { canAsk, useFeedbackWait, WaitFoot, WaitLead, WaitRow } from './FeedbackWait'
 import { useCmdEnter } from './cmdEnter'
 import { draftMap } from './unsent'
 import { APP_STAGE, confirmOnly, GATE_STAGES, LEAD_ASK, PASSED_TIP, passedLabel, primaryOf, STAGES, stageDone, stageOf, waitName, type RowState } from './feedbackRowState'
@@ -36,8 +36,8 @@ const STAGE_NAME: Record<typeof STAGES[number], string> = {
   보고서: t('보고서', 'Report'), '진행 승인': t('진행 승인', 'Approve to build'), '만드는 중': t('만드는 중', 'Building'), '앱에 반영': t('앱에 반영', 'In the app'), '반영 확인': t('반영 확인', 'Check result'),
 }
 /** 단계 줄: 지난 단계 ✓, 지금 굵게(사용자 차례면 주황 ●), 두 승인 자리는 점선 밑줄 */
-function StageLine({ e, row }: { e: FeedbackItem; row: RowState }) {
-  const stage = stageOf(e, row)
+function StageLine({ e, row, asks }: { e: FeedbackItem; row: RowState; /** 다른 PR을 기다릴 때: 합치기를 요청할 수 있나 */ asks: boolean }) {
+  const stage = stageOf(e, row, asks)
   if (!stage) return null
   const pale = confirmOnly(row)
   const part = partlyDone(e)
@@ -99,12 +99,14 @@ const talkHint = (row: RowState): string => ({
 
 /** 행동 줄: 왼쪽 안내, 오른쪽 의견 보내기(아래 입력란으로) + 주 버튼. 자동 처리를 켰으면(talks) 말은 아래 대화에서 하므로 의견 보내기를 쓸 수 없다 */
 function Foot({ e, row, onReply, stale, talks }: { e: FeedbackItem; row: RowState; onReply(): void; stale?: boolean; talks: boolean }) {
+  const verdict = primaryOf(row, talks)
+  const hold = goHold(useFeedbackChat(e).chat?.state)
   return (
     <div className="fbp-foot">
-      <span className="muted fbp-foot-hint">{talks ? talkHint(row) : footHint(row)}</span>
+      <span className="muted fbp-foot-hint">{(verdict === '진행' && hold) || (talks ? talkHint(row) : footHint(row))}</span>
       <span className="sp" />
       <Button type="button" data-ui="의견 남기기" disabled={talks} title={talks ? t('자동 처리를 켜서 아래 대화에 바로 말합니다', 'Auto handling is on: talk in the conversation below') : undefined} onClick={onReply}>{t('의견 보내기', 'Send a reply')}</Button>
-      <JudgeButton e={e} verdict={primaryOf(row, talks)} stale={stale} />
+      <JudgeButton e={e} verdict={verdict} stale={stale} hold={hold} />
     </div>
   )
 }
@@ -204,13 +206,13 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
           <IconButton type="button" className="fbp-foldback" data-ui="접기" data-tip={t('접기', 'Collapse')} aria-label={t('접기', 'Collapse')} onClick={onFold}>{Icon.fold}</IconButton>
         </div>
         {stale && <NewVersion n={versionOf(e.status)} at={cur} onShow={() => setSeen(cur)} />}
-        <StageLine e={e} row={row} />
+        <StageLine e={e} row={row} asks={canAsk(wait)} />
         {draft
           ? <h3 className="fbp-rep-title"><EdTitle draft={draft} setDraft={setDraft} />{conflicts.has('title') && <Clash />}</h3>
           : <h3 className="fbp-rep-title">{view.title}{view.mine.has('title') && <MineMark />}</h3>}
         {editing
           ? <p className="fbp-edit-hint" data-ui="고치는 중 안내">{t('고치는 중 · 밑줄 친 곳을 눌러 고칩니다. 흐린 칸은 고칠 수 없습니다.', 'Editing · Click an underlined part to edit it. Dimmed parts cannot be edited.')}</p>
-          : row.waits ? <WaitLead n={row.waits} /> : <Lead e={e} row={row} />}
+          : row.waits ? <WaitLead n={row.waits} wait={wait} /> : <Lead e={e} row={row} />}
         <dl className="fbp-rep-table" data-ui="처리 요약">
           <Row name={t('원문', 'Original')} ui="피드백 원문" locked={editing}><Original e={e} /></Row>
           {st?.cause && <Row name={FIELD_NAME.cause} locked={editing}><MemoText text={st.cause} /></Row>}
@@ -246,7 +248,7 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
               <Button type="button" primary className="tip-end" data-ui="보고서 저장" disabled={saving} data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} onClick={save}>{t('저장', 'Save')}</Button>
             </div>
           )
-          : row.waits ? <WaitFoot wait={wait} onReply={reply} talks={auto.on} /> : <Foot e={e} row={row} onReply={reply} stale={stale} talks={auto.on} />}
+          : row.waits ? <WaitFoot wait={wait} /> : <Foot e={e} row={row} onReply={reply} stale={stale} talks={auto.on} />}
         <div className="fbp-rep-foot">
           <Earlier e={vis} />
           <ChatNow chat={talk.chat} live={talk.live} />

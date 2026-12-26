@@ -18,6 +18,17 @@ export const ImageIn = z.object({ type: z.enum(IMAGE_TYPES), data: z.string().ma
 export const CHAT_TEXT_MAX = 20000
 /** 한 번에 붙이는 그림 수 */
 export const CHAT_IMAGES_MAX = 4
+/** 그림을 붙인 말의 몸 한도: 그림 4장(ImageIn)과 글이 다 들어가게. 앱의 기본 한도(5MB)는 base64로 바꾼 그림 한 장도 넘는다 */
+export const CHAT_BODY_MAX = 30 * 1024 * 1024
+/** 입력란에 올리는 파일 하나의 크기와 한 번에 붙이는 수 (12/26) */
+export const CHAT_FILE_MAX = 50 * 1024 * 1024
+export const CHAT_FILES_MAX = 10
+/** PUT /agent-chats/files?name=&chat=&here=: 보내기 전에 올린 파일 하나. ref를 첨부(kind upload)에 적어 보낸다 */
+export const ChatFileUp = z.object({ ref: z.string(), name: z.string(), bytes: z.number().int() }).strict()
+export type ChatFileUp = z.infer<typeof ChatFileUp>
+/** GET /agent-chats/files?ref=&chat=&here=: 전에 올린 파일을 다시 쓸 수 있는가 (보내지 못해 다시 보낼 때) */
+export const ChatFileHave = z.object({ have: z.boolean() }).strict()
+export type ChatFileHave = z.infer<typeof ChatFileHave>
 const message = {
   /** 첨부(attach · images)가 있으면 비워도 된다 (12/24 피드백 「첨부만으로는 보내지지 않음」, hasContent) */
   text: z.string().trim().max(CHAT_TEXT_MAX),

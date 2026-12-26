@@ -53,9 +53,9 @@ export async function checkWait(prs: WaitPrs | undefined, number: number, own?: 
   if (pr.state === 'closed') throw new WorkbenchError(409, t(`PR #${number}은 합쳐지지 않고 닫혔습니다. 기다릴 PR이 아닙니다`, `PR #${number} was closed without merging, so there is nothing to wait for`))
 }
 
-/** 「합치기 준비 맡기기」가 그 PR을 만든 대화에 보내는 글. 허락이 아니다: 합치기의 관문과 허락 카드는 그대로다 */
-export const prepareText = (number: number): string => t(
-  `다른 피드백이 PR #${number}이 합쳐지기를 기다리고 있습니다. 합칠 준비를 해 주세요.\n\n1. main과 부딪히면 main을 받아 풀고 다시 올립니다.\n2. 고위험 영역을 고쳤는데 지금 커밋의 독립 검토가 없으면 검토를 받고, 심각한 지적을 고칩니다.\n3. 검사가 통과하면 app_merge를 부릅니다.\n\n이 글은 합쳐도 된다는 허락이 아닙니다. 허락이 필요한 PR은 app_merge가 여는 허락 카드에서 사용자가 정합니다. 합칠 수 없으면 까닭을 이 대화에 적어 주세요.`,
+/** 「합치기 요청」이 그 PR을 만든 대화에 보내는 글. 허락이 아니다: 합치기의 관문과 허락 카드는 그대로다 */
+export const mergeAskText = (number: number): string => t(
+  `다른 피드백이 PR #${number}이 합쳐지기를 기다리고 있습니다. 합칠 준비를 해 주세요.\n\n1. main과 부딪히면 main을 받아 풀고 다시 올립니다.\n2. 고위험 PR인데 지금 커밋의 독립 검토가 없으면 검토를 받고, 심각한 지적을 고칩니다.\n3. 검사가 통과하면 app_merge를 부릅니다.\n\n이 글은 합쳐도 된다는 허락이 아닙니다. 허락이 필요한 PR은 app_merge가 여는 허락 카드에서 사용자가 정합니다. 합칠 수 없으면 까닭을 이 대화에 적어 주세요.`,
   `Another feedback item is waiting for PR #${number} to merge. Please get it ready to merge.\n\n1. If it conflicts with main, take main, resolve and submit again.\n2. If it touches a high-risk area and this commit has no independent review yet, get one and fix the serious findings.\n3. Once the checks pass, call app_merge.\n\nThis message is not permission to merge. For a PR that needs permission, the user decides on the card app_merge opens. If it cannot be merged, write why in this conversation.`)
-/** 준비를 맡긴 표시: 같은 PR의 같은 커밋에는 한 번만 (대화에 저장해 앱을 다시 켜도 남는다) */
-export const prepMark = (pr: Pick<WaitPr, 'number' | 'head'>): string => `${pr.number}:${pr.head}`
+/** 합치기를 요청한 표시: 같은 PR의 같은 커밋에는 한 번만 (대화에 저장해 앱을 다시 켜도 남는다) */
+export const askMark = (pr: Pick<WaitPr, 'number' | 'head'>): string => `${pr.number}:${pr.head}`

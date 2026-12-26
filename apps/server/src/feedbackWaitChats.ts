@@ -1,5 +1,5 @@
 /**
- * 다른 PR을 기다리는 피드백의 대화 (명세 145): 그 PR이 끝나면 기다림을 풀고 깨우기, 화면의 「기다리는 PR」, 합치기 준비 맡기기.
+ * 다른 PR을 기다리는 피드백의 대화 (명세 145): 그 PR이 끝나면 기다림을 풀고 깨우기, 화면의 「기다리는 PR」, 합치기 요청.
  * agentFeedbackTick.ts(FeedbackChats)가 잇고, 1분마다의 돌보기에서 tickWaits를 부른다. PR 읽기와 보내는 글은 feedbackWaits.ts.
  * 여기서는 합치지 않고 허락도 적지 않는다: 합치기의 관문은 agentFeedbackTick.ts · agentCentralReview.ts 그대로다
  */
@@ -12,7 +12,7 @@ import type { AgentChatsDeps } from './agentChatsBase.js'
 import { SharedChats } from './agentShare.js'
 import { endFeedbackWait, listAllFeedback, type FeedbackListItem } from './feedback.js'
 import { keysOf } from './feedbackGroups.js'
-import { prepMark, prepareText, waitOf, type WaitPr, type WaitPrs } from './feedbackWaits.js'
+import { askMark, mergeAskText, waitOf, type WaitPr, type WaitPrs } from './feedbackWaits.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -93,21 +93,21 @@ export abstract class FeedbackWaitChats extends SharedChats {
     const { head, ...pr } = p
     // 고위험인지 읽지 못하면 허락이 필요하다고 본다 (highRisk.ts와 같은 쪽)
     const risk = await this.waitPrs!.risky(pr.number).catch(() => true)
-    return { ...pr, risk, ...(owner && { chat: { id: owner.id, title: owner.title } }), sent: !!owner && owner.prepSent === prepMark(p) }
+    return { ...pr, risk, ...(owner && { chat: { id: owner.id, title: owner.title } }), sent: !!owner && owner.mergeAsked === askMark(p) }
   }
 
-  /** 「합치기 준비 맡기기」: 그 PR을 만든 대화에 정해진 글을 보낸다. 같은 커밋에는 한 번만, 합치기의 관문과 허락은 그대로 (feedbackWaits.ts prepareText) */
-  async prepareWait(key: string): Promise<FeedbackWait> {
+  /** 「합치기 요청」: 그 PR을 만든 대화에 정해진 글을 보낸다. 같은 커밋에는 한 번만, 합치기의 관문과 허락은 그대로 (feedbackWaits.ts mergeAskText) */
+  async requestMerge(key: string): Promise<FeedbackWait> {
     const { pr, owner } = await this.waitNow(key)
     if (pr.state !== 'open') throw new WorkbenchError(409, t(`PR #${pr.number}은 이미 합쳐졌거나 닫혔습니다`, `PR #${pr.number} is already merged or closed`))
     if (!owner) throw new WorkbenchError(409, t(`PR #${pr.number}을 만든 대화가 이 컴퓨터에 없습니다`, `The conversation that made PR #${pr.number} is not on this computer`))
-    const sig = prepMark(pr)
-    if (owner.prepSent !== sig) {
+    const sig = askMark(pr)
+    if (owner.mergeAsked !== sig) {
       // 표시를 먼저 적는다: 두 번 눌러도, 보내는 사이 앱이 꺼져도 두 번 가지 않게. 보내지 못했으면 되돌린다
-      const before = owner.prepSent
-      owner.prepSent = sig
-      try { this.send(owner.id, { text: prepareText(pr.number), app: true }) } catch (err) {
-        if (before) owner.prepSent = before; else delete owner.prepSent
+      const before = owner.mergeAsked
+      owner.mergeAsked = sig
+      try { this.send(owner.id, { text: mergeAskText(pr.number), app: true }) } catch (err) {
+        if (before) owner.mergeAsked = before; else delete owner.mergeAsked
         throw err
       }
       this.write(owner)

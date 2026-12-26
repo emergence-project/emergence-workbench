@@ -92,9 +92,9 @@ export interface Stage {
  * 반영 = 반영 확인(앱에 반영은 지난 단계), 끝남 = 모두 지남.
  * 사실을 묻고 답한 항목(질문 유형, 답변 · 거절 · 나중에)은 만들지 않으니 단계 줄이 없다(null).
  */
-export function stageOf(e: FeedbackItem, row: RowState): Stage | null {
-  // 다른 PR을 기다림 (명세 145): 만들기 앞에 멈춰 있다. 진행 승인 자리에 「#n을 기다림」을 주황으로 보인다 (12/23 시안). 여기서 할 수 있는 일(합치기 준비 맡기기)이 있다
-  if (row.state === '기다림') return { now: 1, mine: true }
+export function stageOf(e: FeedbackItem, row: RowState, asks = false): Stage | null {
+  // 다른 PR을 기다림 (명세 145): 만들기 앞에 멈춰 있다. 진행 승인 자리에 「#n을 기다림」을 보인다. 합치기를 요청할 수 있는 동안만 주황이고, 요청한 뒤에는 꺼진다 (12/26)
+  if (row.state === '기다림') return { now: 1, mine: asks }
   const made = e.status?.state === '반영'
   if (!made && (typeKey(e) === '질문' || ['답변', '거절', '나중에'].includes(e.status?.state ?? ''))) return null
   if (row.state === '답 확인' || row.state === '답 필요') return row.state === '답 필요' ? { now: 0, mine: true } : null

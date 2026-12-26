@@ -5,7 +5,7 @@ import type { ChatItem } from './api/agentChats'
 const isFeedbackPrompt = (text: string): boolean => /^[^\n]+\n\n- key: \d{4}-\d\d-\d\d /.test(text)
 
 /**
- * 앱이 맡은 대화에 보내는 알림 (서버 agentFeedbackTick.ts · feedbackWaits.ts): CI 실패 기록 · main과 부딪힘 · 합치기 준비 맡기기. 지시문처럼 auto 없는 user 줄로 오지만 사용자의 말이 아니다.
+ * 앱이 맡은 대화에 보내는 알림 (서버 agentFeedbackTick.ts · feedbackWaits.ts): CI 실패 기록 · main과 부딪힘 · 합치기 요청. 지시문처럼 auto 없는 user 줄로 오지만 사용자의 말이 아니다.
  * 머리말이 서버의 글과 맞는지는 feedbackChatPart.test.ts가 서버 파일을 읽어 견준다
  */
 const APP_NOTICE = [/^CI가 실패했습니다 \(\d+\/\d+\)\./, /^CI failed \(\d+\/\d+\)\./, /^PR이 main과 부딪혀 합치지 못했습니다\./, /^The PR conflicts with main, so it was not merged\./, /^다른 피드백이 PR #\d+이 합쳐지기를 기다리고 있습니다\./, /^Another feedback item is waiting for PR #\d+ to merge\./]

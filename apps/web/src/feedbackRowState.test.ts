@@ -27,7 +27,9 @@ describe('피드백 상태 이름 (12/2 시안 2절: 내가 할 일)', () => {
     expect(row).toEqual({ state: '기다림', mine: false, waits: 1478 })
     expect(waitName(row.waits!)).toBe('#1478을 기다림')
     expect(primaryOf(row)).toBeNull()
-    expect(stageOf(e(), row)).toEqual({ now: 1, mine: true })
+    // 단계의 주황은 합치기를 요청할 수 있는 동안만
+    expect(stageOf(e(), row, true)).toEqual({ now: 1, mine: true })
+    expect(stageOf(e(), row)).toEqual({ now: 1, mine: false })
     expect(rowState(e({ comments: [{ at: '2026-10-31T11:30', note: '바로 해 줘' }] }), undefined, NOW).state).toBe('에이전트 차례')
     expect(rowState(e({ review: { verdict: '중단', at: '2026-10-31T11:30' } }), undefined, NOW).state).toBe('끝남')
   })
