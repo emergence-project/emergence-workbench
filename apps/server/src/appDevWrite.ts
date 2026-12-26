@@ -40,31 +40,36 @@ export function judgeAppDev(ctx: AppDevCtx, at: { file: string; all: string[] } 
 /** 올릴 파일 가운데 목록 밖의 것. pr = 이 대화의 PR 번호: 소개 이력의 조각은 앱이 적는 그 번호의 것 하나만 안으로 본다 (다른 PR의 조각이나 다른 확장자는 밖) */
 export const outsideDocs = (files: readonly string[], pr?: number): string[] => files.filter((f) => !under(APP_DEV_PLACES, f) && (pr === undefined || f !== `${ABOUT_PIECES}${pr}.json`))
 
+/** 이 브랜치의 열린 PR 번호를 읽는 것 (없으면 undefined). 소개 이력의 조각이 바뀌었을 때만 묻고, 읽지 못하면 올리지 않는다 */
+type OpenPr = () => Promise<number | undefined>
+
 /**
  * app_submit 바로 앞: 올릴 것(커밋할 것과 이미 커밋한 것)이 모두 명세와 문서인지 본다. 아니거나 읽지 못하면 던진다(올리지 않는다).
  * base = 브랜치가 갈라져 나온 main의 커밋을 앱 저장소에서 확인한 것 (AppWork.sync): 작업 사본의 git은 에이전트가 고칠 수 있어 그 사본의 origin/main을 믿지 않는다.
  * 올리기와 똑같이 git add -A 한 인덱스를 base와 견준다. 옮긴 파일은 옛 이름과 새 이름을 모두 본다(--no-renames)
  * 돌려주는 것 = 견준 base: 커밋한 뒤 푸시 바로 앞에서 checkAppDevCommit이 같은 base로 그 커밋을 다시 본다
  */
-export async function checkAppDevSubmit(dir: string, base: (() => Promise<{ base: string }>) | undefined, pr?: number): Promise<string> {
-  return readable(async () => {
+export async function checkAppDevSubmit(dir: string, base: (() => Promise<{ base: string }>) | undefined, openPr?: OpenPr): Promise<string> {
+  const { from, files } = await readable(async () => {
     if (!base) throw new Error('no base')
     const from = (await base()).base
     await git(dir, ['add', '-A'])
     return { from, files: await changed(dir, ['--cached', from]) }
-  }).then(({ from, files }) => { refuseOutside(files, pr); return from })
+  })
+  await refuseOutside(files, openPr)
+  return from
 }
 
 /**
  * 푸시 바로 앞마다: 올릴 커밋 자체를 base와 견준다. 앞의 검사와 커밋 사이에 뒤에서 도는 명령이 바꾼 파일도 여기서 막힌다 (appWorktree.ts submit의 checked).
  * 돌려주는 것 = 지나간 커밋의 해시. 이것을 푸시하므로 검사 뒤에 HEAD가 움직여도 검사받지 않은 커밋은 나가지 않는다
  */
-export async function checkAppDevCommit(dir: string, base: string, pr?: number): Promise<string> {
+export async function checkAppDevCommit(dir: string, base: string, openPr?: OpenPr): Promise<string> {
   const { commit, files } = await readable(async () => {
     const commit = (await git(dir, ['rev-parse', 'HEAD'])).trim()
     return { commit, files: await changed(dir, [base, commit]) }
   })
-  refuseOutside(files, pr)
+  await refuseOutside(files, openPr)
   return commit
 }
 
@@ -75,7 +80,8 @@ const readable = <T>(read: () => Promise<T>): Promise<T> => read().catch(() => {
   throw new WorkbenchError(409, t('바뀐 파일을 읽지 못해 올리지 않았습니다. 잠시 뒤 다시 app_submit 하세요', 'The changed files could not be read, so nothing was pushed. Call app_submit again in a moment'))
 })
 
-function refuseOutside(files: readonly string[], pr?: number): void {
+async function refuseOutside(files: readonly string[], openPr?: OpenPr): Promise<void> {
+  const pr = files.some((f) => f.startsWith(ABOUT_PIECES)) ? await readable(async () => openPr?.()) : undefined
   const bad = outsideDocs(files, pr)
   if (!bad.length) return
   const shown = bad.slice(0, 20).join('\n') + (bad.length > 20 ? `\n… +${bad.length - 20}` : '')

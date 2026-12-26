@@ -53,7 +53,7 @@ describe('쓰기 도구 (C1)', () => {
 })
 
 describe('올리기 (C2)', () => {
-  const check = () => checkAppDevSubmit(dir, async () => ({ base }), 9)
+  const check = () => checkAppDevSubmit(dir, async () => ({ base }), async () => 9)
 
   it('소개 이력의 폴더에서는 이 PR의 조각만 지나간다: 코드 · 다른 PR의 조각을 더하거나 고치거나 지운 것은 막는다', async () => {
     const at = 'apps/web/src/about/prs/'
@@ -114,7 +114,7 @@ describe('올리기 (C2)', () => {
     const submit = async (between: () => void, check = checkAppDevCommit) => {
       const from = await checkAppDevSubmit(work.dir, () => w.sync!(work.dir))
       between()
-      return w.submit(work.dir, work.branch, { title: '명세', body: '', checked: (pr) => check(work.dir, from, pr) })
+      return w.submit(work.dir, work.branch, { title: '명세', body: '', checked: (pr) => check(work.dir, from, async () => pr) })
     }
     beforeEach(async () => {
       tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-appdev-push-'))
@@ -154,6 +154,54 @@ describe('올리기 (C2)', () => {
       }).catch(() => undefined) // 둘째 푸시는 그 커밋 위라 막힌다
       expect(moved).toBe(true)
       expect(onBranch()).toEqual(['docs/about/agents/x.md'])
+    })
+    // 첫 푸시로 PR은 열렸는데 소개 이력의 둘째 푸시가 실패하면 대화에 PR 번호가 적히지 않는다. 조각은 이미 커밋되어 있다
+    describe('둘째 푸시가 실패한 뒤 다시 부르기', () => {
+      const PIECES = 'apps/web/src/about/prs/'
+      const hook = () => path.join(origin, 'hooks', 'pre-receive')
+      const failSecond = () => { opened = () => { put(origin, 'hooks/pre-receive', '#!/bin/sh\nexit 1\n'); fs.chmodSync(hook(), 0o755) } }
+      const withChat = async (use: (chats: CentralChats, c: Stored) => Promise<void>, main = true) => {
+        const home = path.join(tmp, 'chats')
+        const runner: AgentRunner = async function* () { yield { type: 'result', ok: true } }
+        const chats = new CentralChats({ dir: home, runner, app: w, limit: 8, project: (rid) => ({ repo: home, title: rid }), readable: () => [], extraDirs: () => [], notify: () => undefined, settings: () => DEFAULT_AGENT_SETTINGS })
+        try {
+          const { id } = chats.create({ rid: APP_RID, text: '고쳐', scope: { kind: 'app' } })
+          await vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
+          const c = (chats as unknown as { chats: Map<string, Stored> }).chats.get(id)!
+          if (main) c.main = true
+          work = { dir: c.worktree!, branch: c.branch! }
+          put(work.dir, 'docs/about/agents/x.md', 'y\n')
+          await use(chats, c)
+        } finally { chats.stopAll() }
+      }
+      const again = async (chats: CentralChats, c: Stored) => {
+        failSecond()
+        await expect(chats.appSubmit(c.id, { title: '명세', body: '' })).rejects.toThrow()
+        expect(onBranch()).toEqual(['docs/about/agents/x.md'])
+        fs.rmSync(hook())
+        await chats.appSubmit(c.id, { title: '명세', body: '' })
+        expect(c.pr?.number).toBe(5)
+        expect(onBranch()).toEqual([`${PIECES}5.json`, 'docs/about/agents/x.md'])
+      }
+
+      it('이어진다', () => withChat(again))
+      it('이전 PR의 번호가 남아 있어도 이어진다', () => withChat(async (chats, c) => { c.pr = { number: 3, url: 'old' }; await again(chats, c) }))
+      it('하위 대화도 전처럼 이어진다', () => withChat(again, false))
+      it('다른 번호의 조각은 이전 PR의 것이어도 거절한다', () => withChat(async (chats, c) => {
+        c.pr = { number: 3, url: 'old' }
+        put(work.dir, `${PIECES}3.json`, '[]\n')
+        await expect(chats.appSubmit(c.id, { title: '명세', body: '' })).rejects.toMatchObject({ status: 400, message: expect.stringContaining(`${PIECES}3.json`) })
+        fs.rmSync(path.join(work.dir, `${PIECES}3.json`))
+        await again(chats, c)
+        put(work.dir, `${PIECES}3.json`, '[]\n')
+        await expect(chats.appSubmit(c.id, { title: '명세', body: '' })).rejects.toMatchObject({ status: 400 })
+      }))
+      it('PR 번호를 묻지 못하면 올리지 않고 다시 부르라고 한다', () => withChat(async (chats, c) => {
+        put(work.dir, `${PIECES}5.json`, '[]\n')
+        vi.spyOn(w, 'checks').mockRejectedValue(new Error('offline'))
+        await expect(chats.appSubmit(c.id, { title: '명세', body: '' })).rejects.toMatchObject({ status: 409 })
+        expect(pushedYet()).toBe(false)
+      }))
     })
     it('커밋을 읽지 못하면 푸시하지 않는다', async () => {
       await expect(checkAppDevCommit(work.dir, '0'.repeat(40))).rejects.toMatchObject({ status: 409 })

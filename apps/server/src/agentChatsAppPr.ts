@@ -22,8 +22,10 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
     const { c, w } = this.appOf(id)
     const dir = c.worktree!
     // 앱 개발 주 대화는 명세와 문서만 (명세 148): 올리기 앞에서 한 번, 커밋한 뒤 푸시 바로 앞에서 그 커밋을 한 번 더 본다
-    const base = isAppMain(c) ? await checkAppDevSubmit(dir, w.sync && (() => w.sync!(dir)), c.pr?.number) : undefined
-    const checked = base === undefined ? undefined : (pr = c.pr?.number) => checkAppDevCommit(dir, base, pr)
+    // PR 번호는 c.pr이 아니라 GitHub의 열린 PR에서 읽는다: PR을 연 뒤 소개 이력의 푸시가 실패하면 c.pr은 비었거나 이전 PR의 것이다
+    const open = async () => (await w.checks(dir, c.branch!)).pr
+    const base = isAppMain(c) ? await checkAppDevSubmit(dir, w.sync && (() => w.sync!(dir)), open) : undefined
+    const checked = base === undefined ? undefined : (pr?: number) => checkAppDevCommit(dir, base, pr === undefined ? open : async () => pr)
     const pr = await w.submit(dir, c.branch!, { title: b.title, body: specBody(c, b.body), ...(checked && { checked }), ...((c.agent ?? 'claude-code') !== 'claude-code' && !c.isolated && { unboxed: true }) })
     c.pr = { number: pr.number, url: pr.url }; startCi(c, now()); newPrRound(c)
     this.touch(c)
