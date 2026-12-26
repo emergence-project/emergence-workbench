@@ -12,6 +12,8 @@ export const sectionsSum = (text) => sha256(approvedParts(text).join('\0'))
 export { DOC_PR }
 /** 사용자의 저장을 적은 줄: PR의 설명에 적고, 합친 커밋의 글에 남는다 (appDocsJob.ts bodyOf). 저장소의 글에 있는 `고침:` 줄은 에이전트도 적을 수 있어 근거로 쓰지 않는다 */
 export const savedLine = (p, text) => `사용자가 저장한 칸: \`${p}\` · \`${sectionsSum(text)}\``
+/** 사용자가 앱에서 「승인」을 누른 것을 적은 줄: 저장한 칸과 같은 길로 남는다. sum = 누른 때의 sectionsSum. 글의 승인 줄은 에이전트도 적을 수 있어, 누른 것인지는 이 줄로만 안다 */
+export const approvedLine = (p, sum) => `사용자가 승인한 칸: \`${p}\` · \`${sum}\``
 /** 이 날부터는 커밋을 적지 않은 승인(대화의 말)도 견준다. 앞선 승인은 그대로 둔다: 견주면 옛 명세가 한꺼번에 승인을 기다린다 */
 export const COMPARED_FROM = '2026-12-25'
 
@@ -57,6 +59,22 @@ export function approvedTexts({ main, read, blobAt }) {
     }
     return (wrote && changedAfterApproval(was, text).length ? await savedAfter(wrote, file) : null) ?? was
   }
+}
+
+/**
+ * main의 지금 다섯 칸이 사용자가 앱에서 승인한 그대로인가. main에서 그 글을 바꾼 커밋을 지금부터 거슬러, 앱의 커밋에 적은 승인의 기록까지 간다.
+ * 그 사이의 글이 모두 승인한 글이고 다섯 칸이 같아야 한다: 취소했거나, 바꿨다 되돌렸거나, 이름을 바꿨거나, 하나라도 읽지 못하면 아니다. 사용자의 저장은 그 앞의 글로 잇는다
+ */
+export async function pressedApproval({ main, read, blobAt }, file) {
+  let sum = null
+  for (const one of (await read(['log', '--first-parent', '--format=%x01%H%x00%B', main, '--', file])).split('\x01').slice(1)) {
+    const [sha = '', message = ''] = one.split('\0'), text = await blobAt(sha, file)
+    if (text === null || !specApproval(text).approved || (sum ??= sectionsSum(text)) !== sectionsSum(text)) return false
+    const lines = message.startsWith(DOC_PR) ? message.split(/\r?\n/) : []
+    if (lines.includes(approvedLine(file, sum))) return true
+    if (lines.includes(savedLine(file, text))) sum = null
+  }
+  return false
 }
 
 /** 상태를 정할 때 함께 보는 지난 글 둘: 승인한 때의 글과, 해시를 적지 않은 옛 견줌 줄에서 견준 때의 글. readSpecDoc에 그대로 넘긴다 */

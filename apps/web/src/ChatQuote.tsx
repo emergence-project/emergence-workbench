@@ -5,6 +5,8 @@ import { APP_RID, CENTRAL_RID, DEBATE_RID, tasksApi, type Attach, type Chat } fr
 import { flash } from './flash'
 import { t } from './i18n'
 import { Icon } from './icons'
+import { AttachBox, PickActions } from './PickBox'
+import { placeOfPick, type Place } from './pickedRange'
 import { useTaskScan } from './projectQueries'
 import { qk } from './queries'
 import { RecordMenu } from './RecordMenus'
@@ -30,12 +32,14 @@ function readPick(list: HTMLElement): Picked | null {
 
 /**
  * 대화의 답 일부를 다음 질문에 붙이기 (11/19 "대화에 대한 질문에 컨텍스트 추가").
- * 대화 줄에서 글을 끌어 고르면 그 끝에 「답글」이 뜨고, 누르면 입력란 위에 「고른 글」 칩으로 붙는다.
+ * 대화 줄에서 글을 끌어 고르면 그 끝에 「대화에 첨부」가 뜨고, 노트에서 고른 글과 같은 칸(PickBox.tsx)에서 할 말을 적어 붙인다 (12/26).
+ * 받을 대화는 이 대화가 처음이고 바꿀 수 있다. 말을 받을 수 없는 대화(보관 · 다른 컴퓨터)에서 고르면 다른 대화나 새 대화가 받는다.
  * 에이전트의 답이면 「주장으로 남기기」도 뜬다(onClaim, 명세 108 C7): 고른 문장을 이 대화의 작업에 주장으로 더한다.
  * 보내면 에이전트는 그 글을 인용(>)으로 받는다(서버 promptOf, 노트에서 고른 글과 같은 칩). 칩은 ×로 뺀다
  */
-export function ChatQuoteMenu({ list, onQuote, onClaim }: { list: RefObject<HTMLElement | null>; onQuote(a: Attach): void; onClaim?(at: string, statement: string): void }) {
+export function ChatQuoteMenu({ list, chat, onQuote, onClaim }: { list: RefObject<HTMLElement | null>; chat: Pick<Chat, 'id' | 'rid' | 'title'>; onQuote(a: Attach): void; onClaim?(at: string, statement: string): void }) {
   const [pick, setPick] = useState<Picked | null>(null)
+  const [open, setOpen] = useState<{ pick: Picked; place: Place } | null>(null)
   useEffect(() => {
     const el = list.current
     if (!el) return
@@ -46,23 +50,18 @@ export function ChatQuoteMenu({ list, onQuote, onClaim }: { list: RefObject<HTML
     el.addEventListener('keyup', onKey)
     return () => { clearTimeout(timer); el.removeEventListener('mouseup', read); el.removeEventListener('keyup', onKey) }
   }, [list])
+  // 다른 대화에 붙이면 어느 대화의 글인지 이름과 번호를 함께
+  const from = (mine: boolean) => (to?: string) => to === chat.id
+    ? mine ? t('이 대화의 내 지시', 'my earlier message in this conversation') : t('이 대화의 앞 답', 'an earlier answer in this conversation')
+    : mine ? t(`대화 「${chat.title}」(${chat.id})의 내 지시`, `my message in the conversation "${chat.title}" (${chat.id})`) : t(`대화 「${chat.title}」(${chat.id})의 답`, `an answer in the conversation "${chat.title}" (${chat.id})`)
+  if (open) return <AttachBox rid={chat.rid} here={chat.id} place={open.place} quote={open.pick.text} source={from(open.pick.mine)} onAttach={onQuote} onClose={() => setOpen(null)} />
   if (!pick) return null
   const done = () => { setPick(null); window.getSelection()?.removeAllRanges() }
   const at = pick.at
-  const add = () => {
-    onQuote({
-      kind: 'selection',
-      ref: pick.mine ? t('이 대화의 내 지시', 'my earlier message in this conversation') : t('이 대화의 앞 답', 'an earlier answer in this conversation'),
-      label: pick.text.replace(/\s+/g, ' ').slice(0, 40),
-      text: pick.text,
-    })
-    done()
-  }
+  const add = () => { setOpen({ pick, place: placeOfPick(pick) }); done() }
   return (
     <RecordMenu anchor={pick} owner={list.current} onClose={() => setPick(null)} onDefault={add}>
-      <button data-ui="답글" title={t('고른 글을 인용해 이어서 묻습니다', 'Quote the selected text in your next message')} onClick={add}>
-        <span className="ico">{Icon.ask}</span> {t('답글', 'Reply')}
-      </button>
+      <PickActions onAttach={add} />
       {onClaim && at && <button data-ui="주장으로 남기기" title={t('고른 문장을 이 대화의 작업에 주장으로 더합니다. 노트에는 쓰지 않습니다', 'Add the selected sentence to this conversation\'s task as a claim. Notes are not changed')} onClick={() => { onClaim(at, pick.text); done() }}>
         <span className="ico">{Icon.check}</span> {t('주장으로 남기기', 'Keep as a claim')}
       </button>}

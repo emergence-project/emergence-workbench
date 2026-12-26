@@ -48,6 +48,13 @@ describe('record composer across tab changes', () => {
   it('ignores stored drafts that are empty or malformed', () => {
     expect(parseRecordDraft({ text: '  ' })).toBeUndefined()
     expect(parseRecordDraft('old')).toBeUndefined()
-    expect(parseRecordDraft({ text: 'a', kind: '질문', color: 'red', attachment: { line: 'x' } })).toEqual({ text: 'a', kind: '메모', color: 'yellow', attachment: {} })
+    expect(parseRecordDraft({ text: 'a', kind: '지시', color: 'red', attachment: { line: 'x' } })).toEqual({ text: 'a', kind: '메모', color: 'yellow', attachment: {} })
+    expect(parseRecordDraft({ text: 'a', kind: '질문' })?.kind).toBe('질문')
+  })
+  it('does not keep or save a draft that only calls an agent', () => {
+    const store = createRecordDraftStore()
+    store.write('a', { text: '@codex ', kind: '질문', color: 'yellow', attachment: {} })
+    expect(store.holds()).toBe(false)
+    expect(store.begin('a', 'yellow')).toBeNull()
   })
 })

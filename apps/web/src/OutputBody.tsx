@@ -15,6 +15,9 @@ import { t } from './i18n'
 import { WebPage } from './WebPage'
 import { MarkLayer } from './MarkLayer'
 import type { Anchor } from './menuPlace'
+import { AttachBox, PickActions } from './PickBox'
+import { paintPicked, placeOfPick, type Place } from './pickedRange'
+import { RecordMenu } from './RecordMenus'
 import type { ViewComments } from './ViewComments'
 import { circled } from './pictureMarks'
 import { cellsWhere, markSpot, shownCells, textWhere, type CellRange, type Spot, type ViewComment } from './viewSpots'
@@ -58,11 +61,21 @@ export function OutputBody({ rid, o, v, zoom = 1, pick = NO_PICK, look, ask, mor
   if (o.missing && !v) return <Empty center>{t('파일이 작업물 폴더에 없습니다. 지웠거나 이름을 바꿨을 수 있습니다', 'The file is not in the output folder. It may have been deleted or renamed')}</Empty>
   if (view === 'none') return <NoPreview rid={rid} o={o} why={t('이 형식은 앱에서 미리 보지 못합니다.', 'The app cannot preview this format.')} />
   if (view === 'image') return <Picture src={file} name={o.name} wide={o.ext === 'svg'} zoom={zoom} pick={pick} backdrop={look?.backdrop} />
-  if (view === 'pdf') return <PdfView url={file} highlight={NO_BOXES} onPick={() => undefined} remember={`output:${rid}/${o.id}`} ask={ask} more={more} />
+  if (view === 'pdf') return <OutputPdf rid={rid} o={o} url={file} ask={ask} more={more} />
   if (size > READ_MAX) return <NoPreview rid={rid} o={o} why={t(`파일이 커서(${bytes(size)}) 앱에서 미리 보지 않습니다.`, `The file is too large (${bytes(size)}) to preview in the app.`)} />
   if (view === 'html') return <WebPage key={look?.round} src={outputsApi(rid).frameUrl(o.id, stampOf(o), v)} title={o.name} zoom={zoom} />
   if (view === 'tikz') return <TikzBody rid={rid} o={o} v={v} zoom={zoom} pick={pick} />
   return <TextBody rid={rid} o={o} v={v} view={view} zoom={zoom} pick={pick} look={look} />
+}
+
+/** PDF 작업물: 글을 고르면 다른 작업물의 글처럼 「대화에 첨부」 */
+function OutputPdf({ rid, o, url, ask, more }: { rid: string; o: OutputRow; url: string; ask?: ViewComments; more?: MoreItem[] }) {
+  const [open, setOpen] = useState<{ text: string; page: number; place: Place } | null>(null)
+  return <>
+    <PdfView url={url} highlight={NO_BOXES} onPick={() => undefined} remember={`output:${rid}/${o.id}`} ask={ask} more={more}
+      selectionMenu={(sel, clear) => <PickActions onAttach={(button) => { const r = button.getBoundingClientRect(); setOpen({ text: sel.text, page: sel.page, place: placeOfPick({ x: r.left, y: r.top }) }); clear() }} />} />
+    {open && <AttachBox rid={rid} place={open.place} quote={open.text} source={`${o.folder}${o.name} p. ${open.page}`} onClose={() => setOpen(null)} />}
+  </>
 }
 
 function NoPreview({ rid, o, why }: { rid: string; o: OutputRow; why: string }) {
@@ -101,16 +114,9 @@ function TextBody({ rid, o, v, view, zoom, pick, look }: { rid: string; o: Outpu
   if (q.data === undefined) return <Empty center>{t('불러오는 중…', 'Loading…')}</Empty>
   if (view === 'table') return <TableSheet text={q.data} ext={o.ext} zoom={zoom} pick={pick} view={look && { sort: look.sort, q: look.find?.q }} onFound={look?.onFound} />
   const path = `${o.folder}${o.name}`
-  return <TextPick source={q.data} zoom={zoom} pick={pick} look={look} kind={o.ext === 'md' || o.ext === 'tex' ? o.ext : null}><RepoFileBody rid={rid} data={{ asked: path, path, status: 'here', kind: view, text: q.data.slice(0, TEXT_MAX), ...(q.data.length > TEXT_MAX && { truncated: true }) }} /></TextPick>
+  return <TextPick rid={rid} path={path} source={q.data} zoom={zoom} pick={pick} look={look} kind={o.ext === 'md' || o.ext === 'tex' ? o.ext : null}><RepoFileBody rid={rid} data={{ asked: path, path, status: 'here', kind: view, text: q.data.slice(0, TEXT_MAX), ...(q.data.length > TEXT_MAX && { truncated: true }) }} /></TextPick>
 }
 
-const HIGHLIGHT = 'view-comment'
-/** 고른 글의 자리를 칠해 둔다: 입력 칸으로 옮겨 가면 브라우저의 고름 표시가 사라진다 */
-function paint(range: Range | null) {
-  if (typeof CSS === 'undefined' || !('highlights' in CSS) || typeof Highlight === 'undefined') return
-  if (range) CSS.highlights.set(HIGHLIGHT, new Highlight(range))
-  else CSS.highlights.delete(HIGHLIGHT)
-}
 /** 칸 안에서 지금 고른 글 (없으면 null) */
 function pickedText(box: Element | null, source: string): { spot: Spot; at: Anchor; range: Range } | null {
   const s = window.getSelection()
@@ -121,8 +127,33 @@ function pickedText(box: Element | null, source: string): { spot: Spot; at: Anch
   return { spot: { where: textWhere(source, text) }, at: { left, right, top, bottom }, range: range.cloneRange() }
 }
 
+/** 댓글을 켜지 않고 고른 글: 「대화에 첨부」 하나가 뜬다 (12/26 사용자 결정). where = 에이전트가 받는 자리 */
+function TextAttach({ box, rid, where, on }: { box: RefObject<HTMLElement | null>; rid: string; where: string; on: boolean }) {
+  const [got, setGot] = useState<{ text: string; at: Anchor } | null>(null)
+  const [open, setOpen] = useState<{ text: string; place: Place } | null>(null)
+  useEffect(() => {
+    if (!on) return setGot(null)
+    let timer = 0
+    const read = () => {
+      const p = pickedText(box.current, '')
+      setGot(p && { text: window.getSelection()!.toString().trim(), at: p.at })
+    }
+    const up = (e: Event) => { if (!(e.target instanceof Element && e.target.closest('.record-menu, .popover'))) { window.clearTimeout(timer); timer = window.setTimeout(read, 0) } }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Shift' || e.key.startsWith('Arrow')) up(e) }
+    document.addEventListener('mouseup', up)
+    document.addEventListener('keyup', key)
+    return () => { window.clearTimeout(timer); document.removeEventListener('mouseup', up); document.removeEventListener('keyup', key) }
+  }, [on, box])
+  return <>
+    {got && <RecordMenu anchor={{ x: got.at.left, y: got.at.bottom }} owner={box.current} onClose={() => setGot(null)}>
+      <PickActions onAttach={() => { setOpen({ text: got.text, place: placeOfPick({ x: got.at.left, y: got.at.bottom }) }); setGot(null); window.getSelection()?.removeAllRanges() }} />
+    </RecordMenu>}
+    {open && <AttachBox rid={rid} place={open.place} quote={open.text} source={where} onClose={() => setOpen(null)} />}
+  </>
+}
+
 /** 글: 켜 둔 동안 고른 글에 댓글을 단다. 손가락으로 고르면 고르기를 멈춘 뒤에 연다 (양 끝을 옮길 틈) */
-function TextPick({ source, zoom, pick, look, kind, children }: { source: string; zoom: number; pick: BodyPick; look?: OutputLook; /** 목차를 읽는 법 */ kind: 'md' | 'tex' | null; children: ReactNode }) {
+function TextPick({ rid, path, source, zoom, pick, look, kind, children }: { rid: string; path: string; source: string; zoom: number; pick: BodyPick; look?: OutputLook; /** 목차를 읽는 법 */ kind: 'md' | 'tex' | null; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const { on, place } = pick
   useTextFind(box, source, look?.find, look?.onFound)
@@ -132,7 +163,7 @@ function TextPick({ source, zoom, pick, look, kind, children }: { source: string
   useEffect(() => {
     if (!on) return
     let wait = 0
-    const read = () => { const got = pickedText(box.current, source); if (got) { paint(got.range); placeRef.current(got.spot, got.at) } }
+    const read = () => { const got = pickedText(box.current, source); if (got) { paintPicked(got.range); placeRef.current(got.spot, got.at) } }
     const up = (e: globalThis.PointerEvent) => { if (e.pointerType !== 'touch') window.setTimeout(read, 0) }
     const change = () => { window.clearTimeout(wait); if (matchMedia('(pointer: coarse)').matches) wait = window.setTimeout(read, 900) }
     read() // 먼저 고르고 댓글을 켠 때
@@ -144,10 +175,10 @@ function TextPick({ source, zoom, pick, look, kind, children }: { source: string
   useEffect(() => {
     if (!shown) return
     const got = pickedText(box.current, source)
-    if (got) paint(got.range)
-    return () => paint(null)
+    if (got) paintPicked(got.range)
+    return () => paintPicked(null)
   }, [shown]) // eslint-disable-line react-hooks/exhaustive-deps -- 댓글 칸이 열리고 닫힐 때만 칠하고 지운다
-  return <div className="ob-scroll" ref={box} data-ui="작업물 글"><div style={{ zoom }}>{children}</div></div>
+  return <div className="ob-scroll" ref={box} data-ui="작업물 글"><div style={{ zoom }}>{children}</div><TextAttach box={box} rid={rid} where={path} on={!on && !shown} /></div>
 }
 
 /** 표: 머리 행과 첫 열은 붙어 있고, 아래 얇은 줄에 줄 · 열 수를 적는다. 끝(TABLE_ROWS · TABLE_COLS)을 넘은 것은 뺀 수도 */
