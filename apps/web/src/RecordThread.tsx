@@ -7,11 +7,12 @@ import { CardThread } from './parts/Card'
 import { Clamp } from './parts/Clamp'
 import { useCmdEnter } from './cmdEnter'
 import { t } from './i18n'
+import { Icon } from './icons'
 import { ListArea } from './parts/ListArea'
 import { MemoText } from './memo'
 import { agentFace, AgentTag, UserTag } from './parts/NameTag'
 import { workedFor } from './recordChat'
-import { answerConclusion, USER_ANSWER_BY } from './recordsPanelHelpers'
+import { answerWhen, USER_ANSWER_BY } from './recordsPanelHelpers'
 import { draftMap } from './unsent'
 import { Button, IconButton, TextButton } from './parts/Button'
 
@@ -38,8 +39,6 @@ export function RecordThread({ answers, open, onOpen, chat, waiting, fresh = fal
   const said = answers.filter((a) => a.by !== APP_BY)
   if (!answers.length && !chat && !waiting) return null
   const shown = open || full
-  // 접힌 줄에도 결론은 보인다 (12/26 「결론 한 줄, 과정은 접기」)
-  const end = said.filter((a) => a.by !== USER_ANSWER_BY).at(-1)
   const mine = said.filter((a) => a.by === USER_ANSWER_BY).length
   const tip = [said.length - mine > 0 && t(`에이전트 ${said.length - mine}`, `Agent ${said.length - mine}`), mine > 0 && t(`나 ${mine}`, `Me ${mine}`)].filter(Boolean).join(' · ')
   const count = t(`답변 ${said.length}`, `${said.length} ${said.length === 1 ? 'answer' : 'answers'}`)
@@ -47,11 +46,10 @@ export function RecordThread({ answers, open, onOpen, chat, waiting, fresh = fal
   const fold = <TextButton data-ui="대화 접기" aria-expanded onClick={() => onOpen(false)}>{t('접기', 'Fold')} ‹</TextButton>
   return <CardThread data-ui="기록 대화">
     {said.length > 0 && !shown && <button type="button" className="kcard-thread-line" data-ui="대화 접기" aria-expanded={false} data-tip={`${fresh ? `${t('새 답', 'New answer')} · ` : ''}${tip} · ${t('펼치기', 'Expand')}`} onClick={() => onOpen(true)}>
-      {fresh && dot}{end && <>{agentFace(end.by).kind && <span className="name-tag"><AgentLogo agent={agentFace(end.by).kind!} /></span>}<span className="record-tile-end">{answerConclusion(end.body)}</span></>}
-      <span className="record-thread-n">{fresh ? <b>{count}</b> : count} ›</span></button>}
+      {fresh && dot}{Icon.comment}{fresh ? <b>{count}</b> : count} ›</button>}
     {shown && answers.map((a, i) => a.by === APP_BY ? <div key={i} className="kcard-thread-line is-wait">{a.body}</div>
       : <div key={i} className="kcard-thread-say" data-ui={a.by === USER_ANSWER_BY ? '사용자 글' : '에이전트 글'}>
-        <div className="kcard-thread-head">{fresh && a === said.at(-1) && dot}{a.by === USER_ANSWER_BY ? <UserTag /> : <AgentTag by={a.by} />}<span className="kcard-when">{a.at}</span>{a === said[0] && !full && fold}</div>
+        <div className="kcard-thread-head">{fresh && a === said.at(-1) && dot}{a.by === USER_ANSWER_BY ? <UserTag /> : <AgentTag by={a.by} />}<span className="kcard-when" title={a.at}>{answerWhen(a.at)}</span>{a === said[0] && !full && fold}</div>
         {/* 긴 답은 12줄까지 보이고 「더 보기 ▾」 (12/14 피드백 14:50) */}
         {full && said.length === 1 ? <AnswerBody answer={a} /> : <Clamp lines={12} ui="답 더 보기"><AnswerBody answer={a} /></Clamp>}
       </div>)}

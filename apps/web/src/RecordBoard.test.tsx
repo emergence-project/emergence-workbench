@@ -43,17 +43,17 @@ describe('메모 · 할 일 · 질문 화면 (명세 108 C4)', () => {
     expect(h.match(/data-ui="기록이 달린 곳 열기"/g)).toHaveLength(2)
     expect(h).toContain('title="가 열기"')
   })
-  it('에이전트의 답은 결론 한 문장만, 내 답은 결론으로 세지 않는다', () => {
+  it('달린 답은 말풍선과 수만 보이고, 말풍선의 설명이 에이전트의 마지막 결론이다', () => {
     const answers = [{ by: 'claude', at: '2026-10-11 09:00', body: '**결론부터 적은 첫 문장입니다.** 풀어 쓴 과정입니다.' }, { by: '사용자', at: '2026-10-11 10:00', body: '이어서 묻는 글' }]
     const h = html({ list: [file('project', '연구', [ask('c-20261011-0900', { answers })])] })
-    expect(h).toContain('결론부터 적은 첫 문장입니다.</span>')
+    expect(h).toMatch(/data-ui="답 펼치기" data-tip="결론부터 적은 첫 문장입니다."/)
     expect(h).not.toContain('풀어 쓴 과정')
     expect(h).not.toContain('이어서 묻는 글')
-    expect(h).toContain('답변 2')
+    expect(h).toContain('aria-label="답변 2 펼치기"')
   })
   it('할 일은 그 할 일에 대해 물은 질문의 답을 보인다', () => {
     const list = [file('project', '연구', [entry('c-20261001-0900', { kind: '할 일', state: '대기' }), ask('c-20261002-0900', { todo: 'c-20261001-0900', state: '답함', answers: [{ by: 'claude', at: '2026-10-02 09:00', body: '그림 두 장이면 충분합니다.' }] })])]
-    expect(html({ list })).toContain('그림 두 장이면 충분합니다.</span>')
+    expect(html({ list })).toContain('data-tip="그림 두 장이면 충분합니다."')
   })
   it('할 일에 대해 물은 것에 새 답이 오면 그 할 일 카드가 내 차례이고, 따로 카드를 두지 않는다. 에이전트가 먼저 물은 것은 따로 둔다', () => {
     const todo = entry('c-20261001-0900', { kind: '할 일', state: '대기' }), mine = ask('c-20261002-0900', { todo: todo.id, state: '답함', answers: [{ by: 'claude', at: '2026-10-02 09:00', body: '두 장이면 충분합니다.' }] })
@@ -64,7 +64,7 @@ describe('메모 · 할 일 · 질문 화면 (명세 108 C4)', () => {
     const asked = html({ list: [file('project', '연구', [todo, ask('c-20261003-0900', { todo: todo.id, by: 'claude' })])] })
     expect(asked.match(/data-ui="작은 기록 카드"/g)).toHaveLength(2)
   })
-  it('오른쪽 사이드바도 같은 작은 카드다: 종류 아이콘 · 결론 한 문장 · 문서 안의 자리', () => {
+  it('오른쪽 사이드바도 같은 작은 카드다: 종류 아이콘 · 말풍선과 답 수 · 문서 안의 자리', () => {
     const h = html({ wide: false, list: [file('note-a', '노트 가', [ask('c-20261002-0900', { line: 12, quote: '고른 글', state: '답함', answers: [{ by: 'claude', at: '2026-10-02 09:00', body: '두 장이면 충분합니다. 과정은 길다.' }] })])] })
     expect(h.match(/data-ui="작은 기록 카드"/g)).toHaveLength(1)
     expect(h).not.toContain('data-ui="기록 줄"')

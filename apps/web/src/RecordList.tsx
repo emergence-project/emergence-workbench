@@ -13,7 +13,7 @@ import { askConfirm } from './askText'
 import { Clamp } from './parts/Clamp'
 import { ListArea } from './parts/ListArea'
 import { go } from './router'
-import { filterByStatus, filterRecords, hasNewAnswer, isAgentAskTurn, isTalkKind, recordDue, recordKind, recordWhen, rebaseRecordEdit, sortRecords, todoParts, todoTalks, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
+import { answerWhen, filterByStatus, filterRecords, hasNewAnswer, isAgentAskTurn, isTalkKind, recordDue, recordKind, recordWhen, rebaseRecordEdit, sortRecords, todoParts, todoTalks, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
 import { kindLabel, recordTitleLabel, stateLabel } from './recordLabels'
 import { t } from './i18n'
 import { uiShown } from './uiNames'
@@ -329,7 +329,7 @@ function talkWaits(records: CommentEntry[]): boolean {
 /** 할 일에 대해 주고받은 글 (10/19). 질문 카드의 딸린 답과 같은 「ㄴ」자 선이다 (12/26 사용자 「댓글 방식을 유사하게」, 말풍선을 바꿈) */
 function TodoTalk({ records, busy, actions }: { records: CommentEntry[]; busy: boolean; actions: TodoTalkActions }) {
   const say = (key: string, mine: boolean, by: string, when: string, text: string, r: CommentEntry, end?: ReactNode) => <div key={key} className="kcard-thread-say" data-ui={mine ? '사용자 글' : '에이전트 글'}>
-    <div className="kcard-thread-head">{!mine && r.answers.at(-1)?.body === text && hasNewAnswer(r) && <span className="turn-dot" role="img" aria-label={t('새 답', 'New answer')} />}{mine ? <UserTag /> : <AgentTag by={by} />}<span className="kcard-when">{when}</span>{end}</div>
+    <div className="kcard-thread-head">{!mine && r.answers.at(-1)?.body === text && hasNewAnswer(r) && <span className="turn-dot" role="img" aria-label={t('새 답', 'New answer')} />}{mine ? <UserTag /> : <AgentTag by={by} />}<span className="kcard-when" title={when}>{answerWhen(when)}</span>{end}</div>
     <MemoText text={text} />
   </div>
   return <CardThread data-ui="할 일 대화">

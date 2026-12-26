@@ -37,6 +37,8 @@ export function recordWhen(id: string, now = new Date()): { label: string; title
   const time = `${m[4]}:${m[5]}`
   return { label: day === localDate(now) ? time : monthDay(day), title: `${day} ${time}` }
 }
+/** 답의 시각(YYYY-MM-DD HH:MM)을 「10/12 11:40」으로. 전체는 툴팁에 (12/26) */
+export const answerWhen = (at: string) => /^\d{4}-\d{2}-\d{2}/.test(at) ? `${monthDay(at)}${at.slice(10)}` : at
 
 /**
  * 오른쪽 사이드바 기록의 필터 메뉴 (11/28 결정 「둘째 줄」): 종류마다 체크(메모 · 할 일 · 질문). 예전 지시는 질문과 함께 거른다.

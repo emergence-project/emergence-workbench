@@ -2,9 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { useSlot } from './Comments'
-import { AgentLogo } from './agentLogos'
-import { cardClass, CardThread } from './parts/Card'
-import { agentFace } from './parts/NameTag'
+import { cardClass } from './parts/Card'
 import { IconButton, TextButton } from './parts/Button'
 import { lineParts, TodoDue } from './RecordLine'
 import { RecordPlaceChip } from './RecordPlaceChip'
@@ -25,7 +23,7 @@ export function RecordTile({ rid, r, byPlace = false, mark = false, spot, workin
   useEffect(() => { if (active) onOpen() }, [active]) // eslint-disable-line react-hooks/exhaustive-deps
   const kind = recordKind(c), turn = turnsIn(r) > 0, { title, rest } = lineParts(c), when = recordWhen(c.id)
   const last = lastConclusion(file.comments, c)
-  return <div className="record-unit"><div className={cardClass({ link: true, className: `record-tile${picked ? ' on' : ''}` })} data-ui="작은 기록 카드" data-ui-item={c.id}>
+  return <div className={cardClass({ link: true, className: `record-tile${picked ? ' on' : ''}` })} data-ui="작은 기록 카드" data-ui-item={c.id}>
     <div className="record-tile-top">
       {onPick && <input type="checkbox" className="record-pick" data-ui="기록 선택" aria-label={t(`${title} 선택`, `Select ${title}`)} checked={picked ?? false} onChange={onPick} />}
       {mark && <span className="record-item-kind" title={kindLabel(kind)} role="img" aria-label={kindLabel(kind)}>{RECORD_KIND_ICON[kind] ?? Icon.memo}</span>}
@@ -42,15 +40,10 @@ export function RecordTile({ rid, r, byPlace = false, mark = false, spot, workin
       {c.pinned && <span>{t('고정됨', 'Pinned')}</span>}
       {!byPlace && file.target !== 'project' && <RecordPlaceChip file={file} onOpen={onGo} />}
       {spot && (byPlace || file.target === 'project') && <TextButton sm data-ui="그 자리로 가기" data-tip={t('그 자리로 가기', 'Go to the spot')} onClick={onGo}>{spot}</TextButton>}
-      {!!last && last.count > 1 && <span>{t(`답변 ${last.count}`, `${last.count} answers`)}</span>}
+      {/* 달린 답 (12/26 사용자 「일반적으로는 접어두고 말풍선으로」): 말풍선과 수만. 누르면 카드 상자 바깥에 「ㄴ」로 펼치고, 가리키면 마지막 답의 결론이 보인다 */}
+      {(working || last) && <TextButton sm muted className="record-tile-say tip-end tip-wrap" disabled={!!onPick} data-ui="답 펼치기" data-tip={working ? t('에이전트가 답을 쓰는 중', 'The agent is answering') : last!.text} aria-label={working ? t('답변 중', 'Answering') : t(`답변 ${last!.count} 펼치기`, `Show ${last!.count} answers`)} onClick={onOpen}>{Icon.comment}{working ? t('답변 중…', 'Answering…') : last!.count}</TextButton>}
       <span className="record-tile-when" title={when.title}>{when.label}</span>
     </div>
-  </div>
-    {/* 에이전트의 답 (12/26 사용자 「결론 한 줄, 과정은 접기」): 결론만 보이고, 주고받은 글은 카드를 펼치면 다 보인다. 답은 카드 상자 바깥에 둔다 */}
-    {(working || last) && <CardThread data-ui="답 결론">
-      <button type="button" disabled={!!onPick} onClick={onOpen} className={`kcard-thread-line record-tile-say${working ? ' is-wait' : ''}`}><span className="name-tag">{agentFace(last?.by ?? 'claude-code').kind && <AgentLogo agent={agentFace(last?.by ?? 'claude-code').kind!} />}</span>
-        <span className="record-tile-end">{working ? t('답변 중…', 'Answering…') : last!.text}</span></button>
-    </CardThread>}
   </div>
 }
 
