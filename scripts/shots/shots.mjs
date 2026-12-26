@@ -624,6 +624,22 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: withAsks(body.chat) } : body })
       })
     }
+    if (name === 'agent-guide-card' && done) {
+      // 지침 제안 카드 (명세 126): 끝난 대화에 답할 제안 하나가 있는 것처럼 대화 응답만 바꾼다
+      await page.goto('about:blank')
+      const en = options.lang === 'en'
+      const parts = en
+        ? [{ old: '- Save figures as PNG.', new: '- Save figures as PDF (vector).\n- Write the script name in the caption.' }]
+        : [{ old: '- 그림은 PNG로 저장한다.', new: '- 그림은 PDF(벡터)로 저장한다.\n- 캡션에 그림을 만든 스크립트를 적는다.' }]
+      const card = { kind: 'guide', at: new Date().toISOString(), id: 'shot-guide-1', guide: { file: 'workbench/rules/writing-style.md', hash: 'shot', edits: parts, parts, locked: true, why: en ? 'Small letters in the figures blur in print.' : '그림의 작은 글자가 인쇄하면 흐려집니다.' } }
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, card] } } : body })
+      })
+    }
     if (name === 'agent-ask-question' && done) {
       // 질문 카드 (피드백 12/23 17:00): 끝난 대화에 질문 셋인 카드 하나와, 하나를 건너뛰고 답한 카드 하나가 있는 것처럼 대화 응답만 바꾼다
       await page.goto('about:blank')
@@ -1326,7 +1342,7 @@ try {
       await page.goto('about:blank')
     }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
-    if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name === 'agent-guide-card' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name.startsWith('agent-central-info') || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
