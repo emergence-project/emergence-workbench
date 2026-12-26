@@ -583,9 +583,10 @@ describe('MCP 입구 (읽기)', () => {
     }) as typeof fetch
     const c = await connect(fake)
     const all = JSON.parse(textOf(await c.callTool({ name: 'search_library', arguments: { query: 'discharging rules' } }))) as { id: string; hits?: unknown[] }[]
-    expect(all.map((i) => i.id)).toEqual(['euler-characteristic', 'exampleDischargingRules2022', 'fct'])
+    // 개념노트가 먼저: 논문이 많아도 50개에서 밀려나지 않는다
+    expect(all.map((i) => i.id)).toEqual(['euler-characteristic', 'fct', 'exampleDischargingRules2022'])
     expect(all[0]!.hits).toEqual(body[0]!.hits)
-    expect(all[2]).toEqual({ kind: 'concept', ...body[1] })
+    expect(all[1]).toEqual({ kind: 'concept', ...body[1] })
     urls.length = 0
     const papers = JSON.parse(textOf(await c.callTool({ name: 'search_library', arguments: { query: 'discharging 2022', kind: 'paper' } }))) as { id: string }[]
     expect(papers.map((i) => i.id)).toEqual(['exampleDischargingRules2022'])
