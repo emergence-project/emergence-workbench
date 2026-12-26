@@ -133,7 +133,7 @@ function AccountTable({ onSaved }: { onSaved(message: string): void }) {
   const kept = ordered(rows.map((r) => r.id), saved)
   const order = drag?.over ? moveId(kept, drag.from, drag.over) : kept
   const keep = (ids: string[]) => { const next = merged(ids, saved); setSaved(next); saveAccountOrder(next) }
-  const visible = order.map((id) => rows.find((r) => r.id === id)).filter((r) => !!r && show(r.dev)) as typeof rows
+  const visible = order.flatMap((id) => { const r = rows.find((x) => x.id === id); return r && show(r.dev) ? [r] : [] })
   const linkAt = visible.find((r) => r.account)?.id
   const grip = (id: string, name: string) => visible.length < 2 ? undefined : (
     <button className="ag-grip" draggable data-ui="계정 순서" data-tip={t('끌거나 ↑ ↓ 키로 순서 바꾸기', 'Drag, or press ↑ ↓, to reorder')} aria-label={t(`「${name}」 순서 바꾸기 (↑ ↓ 키)`, `Reorder "${name}" (↑ ↓ keys)`)}
