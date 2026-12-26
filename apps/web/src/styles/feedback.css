@@ -162,6 +162,7 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbp-wait-pr { display: block; }
 .fbp-wait-pr b { font-weight: var(--fw-strong); }
 .fbp-wait-facts { display: block; margin-top: 2px; color: var(--text-3); }
+.fbp-wait-facts .fbp-spot { white-space: normal; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--line-strong); }
 /* 이전 판 */
 .fbp-earlier { padding-top: var(--sp-2); border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--text-3); }
 .fbp-earlier > summary { cursor: pointer; }
