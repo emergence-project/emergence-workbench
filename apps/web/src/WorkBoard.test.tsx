@@ -35,7 +35,7 @@ describe('작업 현황의 내 차례와 답할 카드', () => {
   })
 
   it('「오늘 완료」와 수 사이를 띄운다', () => {
-    const done = (rid: 'sample', key: string): BoardRow => ({ key, id: key, title: key, stage: '합쳐짐', mark: 'merged', group: 'done', rank: 0, at })
+    const done = (key: string): BoardRow => ({ key, id: key, rid: 'sample', title: key, stage: '합쳐짐', mark: 'merged', group: 'done', rank: 0, at })
     const html = renderToStaticMarkup(<KidsSection chat="c1" rows={[done('a'), done('b'), done('c')]} />)
     expect(html).toContain('오늘 완료 3 ›')
     expect(html).not.toContain('오늘 완료3')
