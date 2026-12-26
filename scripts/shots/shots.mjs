@@ -589,6 +589,12 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: busy(body.chat) } : body })
       })
     }
+    if (name === 'agent-central-other') {
+      // 다른 컴퓨터의 중앙 대화 (12/27 피드백): 예제에는 다른 컴퓨터가 없어 대화 하나의 응답만 만들어 준다. 왼쪽 목록에는 그 줄이 없다
+      const en = options.lang === 'en', id = 'shot-other-central', at = '2026-12-26T09:00:00.000Z'
+      const items = [{ kind: 'user', at, text: en ? 'What is left today?' : '오늘 남은 일이 뭐야?' }, { kind: 'text', at, text: en ? 'One note is left to read again.' : '다시 읽을 노트가 하나 남았습니다.' }]
+      const row = { id, rid: '_central',title: en ? 'Central' : '중앙', agent: 'claude-code', scope: { kind: 'project' }, write: 'notes', state: 'idle', mode: 'edit', model: 'default', effort: 'medium', claims: [], changed: [], added: 0, removed: 0, archived: true, machine: en ? 'MacBook' : '맥북', created: at, updated: at }
+      await page.route(/\/api\/agent-chats\/shot-other-central$/, (route) => route.fulfill({ json: { chat: { ...row, items, always: [], todos: [] } } }))    }
     if (name === 'agent-background' && done) {
       // 끝난 대화에 백그라운드 명령 2개가 도는 것처럼: 목록과 대화 응답의 tasks만 바꾼다
       const withTasks = (c) => (c.id === done ? { ...c, tasks: 2 } : c)
@@ -1145,7 +1151,7 @@ try {
     // 대화 화면: 왼쪽 목록은 대화보다 늦게 와서, 연 대화의 줄이 빠진 채 찍히곤 했다 (11/8)
     // 고르는 중(agent-pick-several · agent-archive-pick)에는 연 줄 표시 대신 고른 줄이 보이기를 기다린다
     if (name === 'agent-pick-several' || name === 'agent-archive-pick') await page.locator('[data-ui="대화 줄"].picked').filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 고른 대화 줄 없음`))
-    else if (hash.startsWith('#/agent/')) await page.locator('[data-ui="대화 줄"].on, [data-ui="중앙 대화 줄"].on, [data-ui="작업물 받은편지함 줄"].on, [data-ui="대화 목록 줄"].on, [data-ui="저장소"].on').filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 왼쪽 목록에 연 대화 줄 없음`))
+    else if (hash.startsWith('#/agent/') && name !== 'agent-central-other') await page.locator('[data-ui="대화 줄"].on, [data-ui="중앙 대화 줄"].on, [data-ui="작업물 받은편지함 줄"].on, [data-ui="대화 목록 줄"].on, [data-ui="저장소"].on').filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 왼쪽 목록에 연 대화 줄 없음`))
     // 대화는 줄 아래에 열려 첫 화면 밖이라, 그 바뀐 곳부터 보이게 내린다
     // 상태별 모양 (12/5): 밝게 판의 머리부터
     if (name === 'about-parts-states') await page.locator('[data-ui="상태별 모양"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 상태별 모양까지 내리지 못함`))
