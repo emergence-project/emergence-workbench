@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, type FeedbackItem } from './api'
 import { ComposeBox } from './parts/Conversation'
 import { asksUser, feedbackBucket, stateOf } from './feedbackBuckets'
-import { approvableLines, centralUnconfirmed, confirmedInChat, isCentralAsk, partlyDone } from '@rw/core'
+import { approvableLines, centralUnconfirmed, confirmedInChat, isCentralAsk, partlyDone, waitingFor } from '@rw/core'
 import { t } from './i18n'
 import { useFeedbackAuto } from './FeedbackAgentLine'
 import { approvePartName, restName } from './feedbackRowState'
@@ -96,7 +96,9 @@ export function JudgeButton({ e, verdict, stale, note }: { e: FeedbackItem; verd
 type Opinion = '코멘트' | '반려' | '진행' | '중단' | '논의'
 const NEEDS_TEXT: Opinion[] = ['반려', '논의', '코멘트']
 /** 이 항목에 고를 수 있는 의견 종류 (까닭은 아래 Compose) */
-const opinions = (e: FeedbackItem): Opinion[] => !answerable(e) ? ['코멘트'] : isCentralAsk(e.status) && !e.review ? ['진행', '논의', '중단'] : asksUser(e) || centralUnconfirmed(e) ? ['진행', '코멘트', '논의', '중단'] : ['진행', '코멘트', '논의', '반려']
+const kinds = (e: FeedbackItem): Opinion[] => !answerable(e) ? ['코멘트'] : isCentralAsk(e.status) && !e.review ? ['진행', '논의', '중단'] : asksUser(e) || centralUnconfirmed(e) ? ['진행', '코멘트', '논의', '중단'] : ['진행', '코멘트', '논의', '반려']
+/** 다른 PR을 기다리는 동안에는 「진행」을 두지 않는다 (명세 145): 진행해도 그 PR은 나아가지 않는다 */
+const opinions = (e: FeedbackItem): Opinion[] => waitingFor(e) ? kinds(e).filter((k) => k !== '진행') : kinds(e)
 /** 폰 카드의 「질문」 단추가 고를 종류. 질문을 받지 않는 항목(중앙 대화가 남긴 글)은 논의 (12/22) */
 export const askOpinion = (e: FeedbackItem): Opinion => opinions(e).includes('코멘트') ? '코멘트' : '논의'
 /** 보내지 않은 답: 항목의 열쇠, 크게 본 그림 옆에서 적은 것은 열쇠 다음 줄에 무엇을 보고 적었는지 */

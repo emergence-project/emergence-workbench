@@ -188,6 +188,10 @@ const SpecArgs = {
   verify: z.string().trim().min(1).max(1000).optional(),
 }
 const specSent = (b: { done_when?: unknown; scope?: unknown; target?: unknown; verify?: unknown }) => !!(b.done_when || b.scope || b.target || b.verify)
+/** 남은 일이 다른 PR을 기다림 (명세 145): 새 처리(state)와 함께, 물음(ask) 없이. 열려 있는 PR인지는 서버가 본다 */
+const WaitArg = { waits_pr: z.number().int().positive().optional() }
+const waitOk = (b: { waits_pr?: number | undefined; state?: string | undefined; ask?: string | undefined }) => !b.waits_pr || (!!b.state && !b.ask)
+const WAIT_NEEDS = { message: 'waits_pr goes with a new handling (state and note) and without ask: a question to the user is not waiting for a PR' }
 export const FeedbackAnswerBody = z.object({
   /** 묶어 맡긴 대화에서 어느 항목의 기록인지 (하나만 맡았으면 없어도 됨) */
   key: z.string().optional(),
@@ -206,8 +210,9 @@ export const FeedbackAnswerBody = z.object({
   dropMockups: MockupNames.optional(),
   verdict: z.enum(FEEDBACK_VERDICTS).optional(),
   verdictNote: z.string().trim().max(4000).optional(),
+  ...WaitArg,
   ...SpecArgs,
-}).strict().refine((b) => b.state ? !!b.note : !!b.replies?.length || !!b.mockups?.length || !!b.dropMockups?.length || !!b.verdict || specSent(b), { message: 'state needs note; without state send replies, mockups, dropMockups, verdict or spec fields (done_when, scope, target, verify)' })
+}).strict().refine(waitOk, WAIT_NEEDS).refine((b) => b.state ? !!b.note : !!b.replies?.length || !!b.mockups?.length || !!b.dropMockups?.length || !!b.verdict || specSent(b), { message: 'state needs note; without state send replies, mockups, dropMockups, verdict or spec fields (done_when, scope, target, verify)' })
 export const FeedbackAnswered = z.object({ key: z.string(), state: z.string().optional(), verdict: z.string().optional(), pictures: z.array(z.string()).optional(), replies: z.number() }).strict()
 /**
  * 앱 밖 에이전트(pnpm mcp로 붙은 터미널 세션 등)의 피드백 처리 (12/1 사용자 결정 「자주 쓰는 피드백 일은 셸 명령 대신 MCP 도구로」).
@@ -237,8 +242,9 @@ export const AgentFeedbackAnswerBody = z.object({
   /** 고친 PR 번호: state 반영이면 commit "#n"으로 적는다 */
   pr: z.number().int().positive().optional(),
   replies: z.array(z.object({ to: z.string().min(1), note: z.string().trim().min(1).max(4000) }).strict()).max(20).optional(),
+  ...WaitArg,
   ...SpecArgs,
-}).strict().refine((b) => b.state ? !!b.note : !!b.replies?.length || specSent(b), { message: 'state needs note; without state send replies or spec fields (done_when, scope, target, verify)' })
+}).strict().refine(waitOk, WAIT_NEEDS).refine((b) => b.state ? !!b.note : !!b.replies?.length || specSent(b), { message: 'state needs note; without state send replies or spec fields (done_when, scope, target, verify)' })
 export type AgentFeedbackTakeBody = z.infer<typeof AgentFeedbackTakeBody>
 export type AgentFeedbackTaken = z.infer<typeof AgentFeedbackTaken>
 export type AgentFeedbackReleaseBody = z.infer<typeof AgentFeedbackReleaseBody>

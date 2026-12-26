@@ -18,6 +18,9 @@ code:
   - apps/web/src/FeedbackSince.tsx
   - apps/web/src/feedbackSpec.ts
   - apps/server/src/feedbackSpec.ts
+  - apps/web/src/FeedbackWait.tsx
+  - apps/server/src/feedbackWaits.ts
+  - apps/server/src/feedbackWaitChats.ts
 ---
 <!-- ko -->
 - 보고서는 작업 명세입니다(12/2). 받은 에이전트가 보고서만 보고 모호함 없이 일할 수 있게 에이전트가 적습니다. 칸은 원문 · 이유 · 완료 조건 · 건드릴 영역 · 정한 것 · 변경 · 정할 것 · 결과 · 작업 정보이고, 빈 칸은 그리지 않습니다.
@@ -30,6 +33,10 @@ code:
 - 완료 조건 · 건드릴 영역이 없는 옛 기록은 있는 칸만 보입니다. 결과 단계나 끝남이 아니면, 진행할 때 대화가 먼저 빈 칸을 채워 다음 판을 만든 뒤 일한다고 알립니다.
 - 펼쳐 둔 동안 새 판이 오면 「새 판이 있습니다」 한 줄이 뜨고, 사용자가 누를 때 바뀝니다. 그 전에는 보던 판 그대로이고 승인할 수 없습니다.
   - 자동 처리를 켰으면 사용자가 고칠 점을 대화에 말하고, 에이전트가 보고서를 새 판으로 고칩니다. 「의견 보내기」는 쓸 수 없고, 「이대로 진행」은 진행 승인과 답이 필요한 보고서에 늘 있습니다(12/23).
+- 다른 대화의 PR을 기다리는 피드백은 누구의 차례도 아닙니다(12/26). 표와 단계 줄에 「#n을 기다림」이 서고, 「이대로 진행」은 없습니다.
+  - 보고서의 「기다리는 PR」 줄은 그 PR의 제목 · 맡은 대화 · 검사 결과 · 내 허락이 필요한지를 보입니다. 「맡은 대화 열기」는 그 PR을 만든 대화를 엽니다. 이 컴퓨터의 대화가 만든 PR이 아니면 「PR 열기」입니다.
+  - 「합치기 준비 맡기기」는 맡은 대화에 부딪힘 풀기 · 독립 검토 · 합치기 요청을 부탁합니다. 같은 커밋에는 한 번만 보내고, 이것만으로는 합쳐지지 않습니다. 고위험 PR은 전처럼 허락 카드에서 사용자가 허락해야 합쳐집니다.
+  - 그 PR이 합쳐지거나 닫히면 앱이 기다리던 대화를 한 번 깨워 이어서 하게 합니다. 기다리는 동안 코멘트를 보내면 에이전트 차례가 됩니다.
 - 보고서는 맡은 대화와 같은 상황을 말합니다(12/23). 대화에서 진행 상황이 바뀌면(멈춤 · 다시 시작 · PR · 합침 · 막힌 까닭) 에이전트가 그 차례를 끝내기 전에 보고서를 새 판으로 고칩니다.
   - 보고서를 쓴 뒤 사용자가 말하고 에이전트가 답했으면 「보고서 이후」 줄이 섭니다. 에이전트의 마지막 글 첫 줄과 시각을 보이고, 새 판이 오면 사라집니다.
 - 사용자가 대화에서 이미 결과를 보고 끝낸 처리는 승인 대신 「대화에서 확인함 · 시각」이 붙습니다(12/1).
@@ -65,6 +72,10 @@ code:
   - 출처: #961
 - **카드로 올린 글은 단계 줄에서 「글 확인」으로 보이고, 원문 고치기 입력란은 목록이 다 보이게 한다.** (2026-12-02)
   - 출처: #988
+- **다른 PR을 기다리는 피드백은 진행 승인 대신 「#n을 기다림」으로 보이고, 그 PR이 끝나면 앱이 대화를 깨운다.** (2026-12-26)
+  - 까닭: 「이대로 진행」은 기다리는 PR을 나아가게 하지 못해 같은 물음과 진행이 되풀이됐다.
+  - 다시 볼 때: PR 둘 이상을 함께 기다리는 피드백이 자주 생길 때.
+  - 출처: #1779, 명세 145
 
 <!-- en -->
 - The report is a work spec (12/2). The agent writes it so that an agent that gets only the report can work without guessing. Its rows are Original, Reason, Done condition, Areas, Decided, Changes, To decide, Result and Work info, and empty rows are not drawn.
@@ -77,6 +88,10 @@ code:
 - An old record without Done condition or Areas shows only the rows it has. Unless it is at the result stage or done, it says the conversation first fills in the empty rows as the next version and then works.
 - If a new version comes in while the item is open, a line "A new version is here" appears, and it switches only when the user clicks it. Until then they keep their version and cannot approve.
   - With auto handling on, the user says what to change in the conversation and the agent writes a new version of the report. "Send a reply" cannot be used, and "Go ahead" is always on reports that wait for a go-ahead or an answer (12/23).
+- Feedback that waits for another conversation's pull request is nobody's turn (12/26). The table and the stage line show "Waiting for #n", and there is no "Go ahead".
+  - The "Waiting for" row of the report shows the pull request's title, the conversation that made it, its checks and whether it needs the user's permission. "Open its conversation" opens the conversation that made it. If no conversation on this computer made it, the button is "Open the pull request".
+  - "Ask to get it ready" asks that conversation to resolve conflicts, get an independent review and ask to merge. It is sent once per commit and does not merge anything by itself. A high-risk pull request still merges only after the user allows it on the permission card.
+  - When the pull request is merged or closed, the app wakes the waiting conversation once to carry on. A comment sent while it waits makes it the agent's turn.
 - The report tells the same situation as the conversation that handles the item (12/23). When the progress changes in the conversation (stopped, started again, pull request, merged, why it is blocked), the agent writes a new version of the report before it ends that turn.
   - When the user said something after the report was written and the agent replied, a "Since the report" row appears. It shows the first line of the agent's latest message and its time, and it goes away when a new version comes in.
 - Handling the user already saw and closed in a conversation gets "Confirmed in chat · time" instead of an approval (12/1).
@@ -112,3 +127,7 @@ code:
   - Source: #961
 - **Text filed from a card shows as "Text confirmed" on the stage line, and the edit box of the original shows the whole list.** (2026-12-02)
   - Source: #988
+- **Feedback that waits for another pull request shows "Waiting for #n" instead of an approval, and the app wakes its conversation when that pull request ends.** (2026-12-26)
+  - Why: "Go ahead" could not move the awaited pull request, so the same question and answer repeated.
+  - Revisit when: feedback often waits for two or more pull requests at once.
+  - Source: #1779, spec 145

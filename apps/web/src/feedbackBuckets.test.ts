@@ -4,7 +4,7 @@ import { feedbackBucket, railCount, stateOf, type FeedbackBucket } from './feedb
 
 const NOW = new Date('2026-10-07T12:00').getTime()
 const REJECTED_AT = '2026-10-06T14:00'
-const BUCKETS: FeedbackBucket[] = ['확인 필요', '대기', '완료']
+const BUCKETS: FeedbackBucket[] = ['확인 필요', '대기', '기다림', '완료']
 const entry = (key: string, overrides: Partial<FeedbackItem> = {}): FeedbackItem => ({
   key, date: '2026-10-06', time: '10:29', kind: '디자인', target: '피드백 › 머리줄', text: key, n: 1,
   ...overrides,
@@ -24,10 +24,12 @@ describe('feedbackBucket', () => {
       entry('오래된 답변', { date: '2026-09-20', status: { state: '답변' } }),
       entry('오래된 반려를 다시 처리함', { date: '2026-09-20', status: { state: '반영', rework: REJECTED_AT }, review: { verdict: '반려', at: REJECTED_AT } }),
       entry('처리 기록에서 승인함', { status: { state: '승인' } }),
+      entry('다른 PR을 기다림', { status: { state: '확인 필요', waits_pr: 12 } }),
     ]
     const expected: Record<FeedbackBucket, string[]> = {
       '확인 필요': ['답을 기다리는 보류', '최근 반영', '최근 답변', '오래된 반려를 다시 처리함'],
       '대기': ['새 피드백', '반려 후 처리 전', '묻지 않은 보류'],
+      '기다림': ['다른 PR을 기다림'],
       '완료': ['오래된 반영', '사용자 승인', '오래된 답변', '처리 기록에서 승인함'],
     }
     const groups = BUCKETS.map((bucket) => entries.filter((e) => feedbackBucket(e, NOW) === bucket))

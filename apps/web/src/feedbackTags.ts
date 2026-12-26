@@ -33,7 +33,7 @@ export const TAG_NOTES: Record<string, { name: string; note: string; who: TagWho
 
 /** 필터 · 묶기 · 상태의 화면 이름 (값은 한국어 그대로 저장한다). 피드백 화면 · 맥 알림이 쓴다 */
 const LABEL: Record<string, string> = {
-  '확인 필요': t('확인 필요', 'Needs review'), '대기': t('대기', 'Waiting'), '완료': t('완료', 'Done'), '전체': t('전체', 'All'),
+  '확인 필요': t('확인 필요', 'Needs review'), '대기': t('대기', 'Waiting'), '기다림': t('기다림', 'Waiting for a PR'), '완료': t('완료', 'Done'), '전체': t('전체', 'All'),
   '시각': t('시각', 'Time'), '화면': t('화면', 'Screen'), '테마': t('테마', 'Theme'), '종류': t('종류', 'Kind'),
   '반영': t('반영', 'Applied'), '답변': t('답변', 'Answered'), '보류': t('보류', 'On hold'), '승인': t('승인', 'Approved'),
   '거절': t('거절', 'Declined'), '동의': t('동의', 'Agreed'), '나중에': t('나중에', 'Later'),

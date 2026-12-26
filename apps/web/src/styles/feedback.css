@@ -158,6 +158,10 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbp-foot { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-1); }
 .fbp-foot .sp { flex: 1; }
 .fbp-foot-hint { font-size: var(--fs-xs); min-width: 0; }
+/* 기다리는 PR (명세 145): 제목 줄 아래 흐린 한 줄에 맡은 대화 · 검사 · 허락 */
+.fbp-wait-pr { display: block; }
+.fbp-wait-pr b { font-weight: var(--fw-strong); }
+.fbp-wait-facts { display: block; margin-top: 2px; color: var(--text-3); }
 /* 이전 판 */
 .fbp-earlier { padding-top: var(--sp-2); border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--text-3); }
 .fbp-earlier > summary { cursor: pointer; }

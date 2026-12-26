@@ -10,7 +10,7 @@ import { APP_RID, type AgentFeedbackAnswerBody, type AgentFeedbackTaken, type Ch
 import { RECHECK_MS } from './agentCi.js'
 import { LIVE, handedAt, lastTouched, type Stored } from './agentChats.js'
 import type { AgentChatsDeps, SendBody } from './agentChatsBase.js'
-import { SharedChats } from './agentShare.js'
+import { FeedbackWaitChats, mark } from './feedbackWaitChats.js'
 import { feedbackAgainPrompt } from './agentPrompts.js'
 import { answerMockups, listAllFeedback, setFeedbackReview, writeFeedbackAnswer, type FeedbackListItem } from './feedback.js'
 import { MOCKUP_FILE, dropMockups } from './feedbackMockups.js'
@@ -18,6 +18,7 @@ import { handOffPlan, keysOf } from './feedbackGroups.js'
 import { unconfirmedAnswerError, withVerdict } from './feedbackGate.js'
 import { feedbackVerdictError } from './feedbackVerdict.js'
 import { claimedElsewhere, readClaims, releaseClaims, writeClaim } from './feedbackClaims.js'
+import { checkWait } from './feedbackWaits.js'
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -35,9 +36,7 @@ export function resultPr(c: Pick<Stored, 'pr' | 'merged' | 'lastMerged'>): { num
   return c.lastMerged && { number: c.lastMerged.pr.number, merged: c.lastMerged.sha || 'merged' }
 }
 
-const mark = (e: FeedbackListItem): string => `${lastTouched(e)}|${e.comments?.length ?? 0}|${e.review?.at ?? ''}`
-
-export class FeedbackChats extends SharedChats {
+export class FeedbackChats extends FeedbackWaitChats {
   /** 피드백 그림 창에서 붙인 그림 (12/23): 화면은 피드백 폴더 기준 경로만 알므로, 에이전트가 읽을 수 있게 그 폴더째로 바꾼다 */
   override send(id: string, m: SendBody, prompt?: string): Chat {
     const dir = this.deps.feedback?.dir
@@ -173,6 +172,7 @@ export class FeedbackChats extends SharedChats {
         this.touch(c)
       } catch { this.ghAsked.delete(c.id) /* gh · git 오류는 다음 차례에 다시 본다 */ }
     }
+    await this.tickWaits()
     await this.pickFeedback()
   }
 
@@ -183,9 +183,6 @@ export class FeedbackChats extends SharedChats {
     c.ciSeen = sig
     this.send(c.id, { text: t('PR이 main과 부딪혀 합치지 못했습니다. `git fetch origin main && git merge origin/main`으로 받아 풀고, 확인한 뒤 다시 올려 주세요.', 'The PR conflicts with main, so it was not merged. Run `git fetch origin main && git merge origin/main`, resolve, check and submit again.'), app: true })
   }
-
-  /** 저절로 맡긴 항목 → 그때의 글 표시 (마지막 손댄 분 · 코멘트 수: 같은 분에 단 새 코멘트는 다르게) */
-  private picked = new Map<string, string>()
 
   /**
    * 저절로 맡기기(instant): 도는 대화가 한도보다 적으면 에이전트 차례를 맡긴다: 사용자가 가장 최근에 손댄 항목부터 (방금 남긴 코멘트에 바로 답하게, 11/20).
@@ -340,6 +337,8 @@ export class FeedbackChats extends SharedChats {
     // state와 함께 온 app(✓)은 시안 복사 · 그림 · 판정을 쓰기 전에 거절한다 (12/2 재검토)
     const appBad = appWithStateError(b)
     if (appBad) throw new WorkbenchError(400, appBad)
+    // 다른 PR을 기다린다고 적으면 열려 있는 PR인지 먼저 본다 (명세 145). 읽는 동안 바뀐 것이 있을 수 있어 문지기를 다시 부른다
+    if (b.waits_pr) { await checkWait(this.waitPrs, b.waits_pr, c.pr?.number); check() }
     // 명세만 보내며 새 app(✓)을 달면: 이 대화의 PR이 지금 처리의 결과이고, 합쳐져 지금 도는 앱에 들어 있음을 앱이 확인한 때만 받는다 (12/2 검토)
     const appChecked = !b.state && freshAppMarks(e.status?.done_when, b.done_when) ? await this.appHasPr(c, e.status?.commit) : false
     let pictures: string[] | undefined
@@ -372,6 +371,7 @@ export class FeedbackChats extends SharedChats {
       ...(b.miss && { miss: b.miss }),
       ...(b.lesson && { lesson: b.lesson }),
       ...(b.state === '반영' && done && { commit: `#${done.number}` }),
+      ...(b.waits_pr && { waits_pr: b.waits_pr }),
       ...(pictures && { pictures }),
       ...mockups,
       ...pickSpec(b),
@@ -468,6 +468,7 @@ export class FeedbackChats extends SharedChats {
     // 명세만 보내며 새 app(✓)을 달면: 그 처리의 PR(commit "#n")이 합쳐져 지금 도는 앱에 들어 있음을 앱이 확인한 때만 받는다 (12/2 사용자 결정 「바깥에서도 ✓」)
     const e0 = listAllFeedback(fb.dir).find((x) => x.key === b.key)
     if (!e0) throw new WorkbenchError(404, t('그 피드백을 찾지 못했습니다', 'That feedback was not found'))
+    if (b.waits_pr) await checkWait(this.waitPrs, b.waits_pr, b.pr)
     const fresh = !b.state && freshAppMarks(e0.status?.done_when, b.done_when)
     // 새 ✓는 app: true로만 받는다 (앱이 지금 시각을 적는다): 있던 것과 다른 시각 글은 앞당겨 적는 것이라 거절 (12/2 검토)
     if (fresh && (b.done_when ?? []).some((d) => typeof d.app === 'string' && !(e0.status?.done_when ?? []).some((o) => o.text === d.text.trim() && o.app === d.app))) throw new WorkbenchError(400, t('새 app(✓)은 true로 보내세요 (앱이 지금 시각을 적습니다). 있던 ✓는 그 시각 그대로 보냅니다', 'Send a new app (✓) as true (the app writes the current time). Send an existing ✓ with its time unchanged'))
@@ -490,6 +491,7 @@ export class FeedbackChats extends SharedChats {
       ...(b.miss && { miss: b.miss }),
       ...(b.lesson && { lesson: b.lesson }),
       ...(b.state === '반영' && b.pr && { commit: `#${b.pr}` }),
+      ...(b.waits_pr && { waits_pr: b.waits_pr }),
       ...(b.replies && { replies: b.replies }),
       ...pickSpec(b),
       ...(appChecked && { appChecked }),

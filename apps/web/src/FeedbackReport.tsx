@@ -12,9 +12,10 @@ import { BeforeAfter, HandlingPictures } from './FeedbackViewer'
 import { feedbackWhen } from './feedbackFormat'
 import { ChatNow, Clash, EdField, editFieldName, LegacyNote, MineMark, NewVersion, Row, SpecRows, WorkInfo } from './FeedbackSpecRows'
 import { draftChanged, draftEdit, draftOf, editProblem, isLegacy, reportView, versionOf, type EditField, type ReportDraft } from './feedbackSpec'
+import { useFeedbackWait, WaitFoot, WaitLead, WaitRow } from './FeedbackWait'
 import { useCmdEnter } from './cmdEnter'
 import { draftMap } from './unsent'
-import { APP_STAGE, confirmOnly, GATE_STAGES, LEAD_ASK, PASSED_TIP, passedLabel, primaryOf, STAGES, stageDone, stageOf, type RowState } from './feedbackRowState'
+import { APP_STAGE, confirmOnly, GATE_STAGES, LEAD_ASK, PASSED_TIP, passedLabel, primaryOf, STAGES, stageDone, stageOf, waitName, type RowState } from './feedbackRowState'
 import { jumpToFeedbackTarget } from './feedbackJump'
 import { feedbackKindName as kindName } from './feedbackTags'
 import { plural, shown, t } from './i18n'
@@ -44,7 +45,7 @@ function StageLine({ e, row }: { e: FeedbackItem; row: RowState }) {
     <ol className="fbp-stages" data-ui="단계 줄" aria-label={t('단계', 'Stages')}>
       {STAGES.map((s, i) => (
         <li key={s} title={i === APP_STAGE && i < stage.now && !stageDone(e, stage, i) ? t('변경사항이 아직 이 앱에 들어 있지 않거나 알 수 없습니다', 'The fix is not in this app yet, or it is not known') : undefined}
-          className={`${stageDone(e, stage, i) ? 'st-done' : i === stage.now ? `st-now${stage.mine ? (pale ? ' st-mine st-pale' : ' st-mine') : ''}` : ''}${GATE_STAGES.includes(i) ? ' st-gate' : ''}`} aria-current={i === stage.now ? 'step' : undefined}>{i === stage.now && stage.mine && <span className={pale ? 'turn-dot pale' : 'turn-dot'} />}{i === stage.now && row.state === '일부 반영' && part ? <span title={PASSED_TIP}>{`${t('일부 반영', 'Partly done')} · ${passedLabel(part)}`}</span> : STAGE_NAME[s]}</li>
+          className={`${stageDone(e, stage, i) ? 'st-done' : i === stage.now ? `st-now${stage.mine ? (pale ? ' st-mine st-pale' : ' st-mine') : ''}` : ''}${GATE_STAGES.includes(i) ? ' st-gate' : ''}`} aria-current={i === stage.now ? 'step' : undefined}>{i === stage.now && stage.mine && <span className={pale ? 'turn-dot pale' : 'turn-dot'} />}{i === stage.now && row.state === '일부 반영' && part ? <span title={PASSED_TIP}>{`${t('일부 반영', 'Partly done')} · ${passedLabel(part)}`}</span> : i === stage.now && row.waits ? waitName(row.waits) : STAGE_NAME[s]}</li>
       ))}
     </ol>
   )
@@ -79,6 +80,7 @@ const footHint = (row: RowState): string => ({
   '답 필요': t('아래 입력란에 답을 적어 보냅니다.', 'Write your answer in the box below.'),
   '만드는 중': t('에이전트가 만드는 중입니다.', 'The agent is building it.'),
   '에이전트 차례': t('에이전트 차례입니다.', 'It is the agent\'s turn.'),
+  기다림: '', // 기다림의 행동 줄은 WaitFoot
   끝남: t('끝난 피드백입니다. 다시 열려면 의견을 보냅니다.', 'This is done. Send a reply to reopen it.'),
 }[row.state])
 
@@ -91,6 +93,7 @@ const talkHint = (row: RowState): string => ({
   '답 필요': t('아래 대화에서 답하거나, 이대로 진행합니다.', 'Answer in the conversation below, or go ahead as is.'),
   '만드는 중': footHint(row),
   '에이전트 차례': footHint(row),
+  기다림: footHint(row),
   끝남: t('끝난 피드백입니다. 다시 열려면 아래 대화에 말합니다.', 'This is done. Say so in the conversation below to reopen it.'),
 }[row.state])
 
@@ -184,6 +187,7 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
   }
   const ask = st?.ask && !isCentralAsk(st) ? st.ask : undefined
   const n = versionOf(st)
+  const wait = useFeedbackWait(e.key, row.waits)
   const editing = !!draft
   return (
     <article ref={box} className={`fbp-entry${row.mine ? ' mine' : ''}`} data-ui="피드백 항목" data-ui-item={`${e.time} ${e.target}`} data-fb-key={e.key}>
@@ -206,12 +210,13 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
           : <h3 className="fbp-rep-title">{view.title}{view.mine.has('title') && <MineMark />}</h3>}
         {editing
           ? <p className="fbp-edit-hint" data-ui="고치는 중 안내">{t('고치는 중 · 밑줄 친 곳을 눌러 고칩니다. 흐린 칸은 고칠 수 없습니다.', 'Editing · Click an underlined part to edit it. Dimmed parts cannot be edited.')}</p>
-          : <Lead e={e} row={row} />}
+          : row.waits ? <WaitLead n={row.waits} /> : <Lead e={e} row={row} />}
         <dl className="fbp-rep-table" data-ui="처리 요약">
           <Row name={t('원문', 'Original')} ui="피드백 원문" locked={editing}><Original e={e} /></Row>
           {st?.cause && <Row name={FIELD_NAME.cause} locked={editing}><MemoText text={st.cause} /></Row>}
           <SpecRows e={vis} view={view} draft={draft} setDraft={setDraft} conflicts={conflicts} />
           {st?.note && <Row name={handlingName(st.state)} locked={editing}><MemoText text={st.note} /></Row>}
+          {row.waits && <Row name={t('기다리는 PR', 'Waiting for')} ui="기다리는 PR" locked={editing}><WaitRow n={row.waits} wait={wait} /></Row>}
           {ask && <Row name={t('정할 것', 'To decide')} ui="물음" locked={editing}><MemoText text={ask} /></Row>}
           {isCentralAsk(st) && <Row name={t('정할 것', 'To decide')} ui="물음">{t(st!.ask!, CENTRAL_ASK_EN)}</Row>}
           {st?.commit && <Row name={t('결과', 'Result')} locked={editing}><span className="mono">{st.version ?? st.commit}</span><InApp e={e} /></Row>}
@@ -230,7 +235,7 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
             ))}
           </details>
         )}
-        <ClaimLine e={e} />
+        {!row.waits && <ClaimLine e={e} />}
         {editing
           ? (
             <div className="fbp-edit-bar" data-ui="보고서 수정 줄">
@@ -241,7 +246,7 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
               <Button type="button" primary className="tip-end" data-ui="보고서 저장" disabled={saving} data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} onClick={save}>{t('저장', 'Save')}</Button>
             </div>
           )
-          : <Foot e={e} row={row} onReply={reply} stale={stale} talks={auto.on} />}
+          : row.waits ? <WaitFoot wait={wait} onReply={reply} talks={auto.on} /> : <Foot e={e} row={row} onReply={reply} stale={stale} talks={auto.on} />}
         <div className="fbp-rep-foot">
           <Earlier e={vis} />
           <ChatNow chat={talk.chat} live={talk.live} />
