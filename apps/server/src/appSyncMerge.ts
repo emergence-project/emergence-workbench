@@ -17,10 +17,11 @@ import { readIn, removeIn, writeIn } from './gitBox.js'
 /**
  * - merged: 병합해 커밋했다 · already: 이미 main을 품고 있다
  * - conflict: files가 충돌했다. 에이전트가 풀고 커밋한다
+ * - open: 앞의 병합이 아직 열려 있다. files는 풀지 않은 파일
  * - dirty: 커밋하지 않은 고침이 있어 병합하지 않았다 · manual: 옛 worktree라 병합하지 않는다
  * - guarded: 보호하는 파일이 main과 다르게 합쳐지거나(files) 링크 · 하위 저장소라(links) 병합하지 않았다
  */
-export interface Merged { state: 'merged' | 'already' | 'conflict' | 'dirty' | 'guarded' | 'manual'; files: string[]; links?: string[] }
+export interface Merged { state: 'merged' | 'already' | 'conflict' | 'open' | 'dirty' | 'guarded' | 'manual'; files: string[]; links?: string[] }
 
 /** 격리 안의 셸이 쓰지 못하는 자리 (agentSandbox.ts와 Claude Code가 스스로 막는 곳). 넓게 잡아도 main의 글은 그대로 들어온다. 맥의 파일 이름은 대소문자를 가리지 않는다 */
 const GUARDED = /^(?:\.claude|\.agents\/skills|\.codex|\.gemini|\.vscode|\.idea)(?:\/|$)|(?:^|\/)(?:\.mcp\.json|\.gitmodules|\.gitconfig|\.ripgreprc|\.(?:bash|zsh)rc|\.(?:bash_|z)?profile)$/iu
@@ -66,6 +67,10 @@ export async function mergeMain(root: string, dir: string): Promise<Merged> {
     await git(root, ['-c', 'protocol.version=2', 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head', ...sendBoxed(dir), dir, `${head}:${mine}`], { timeout: GIT_TIMEOUT.clone })
     const holds = (a: string, b: string) => git(root, ['merge-base', '--is-ancestor', a, b]).then(() => true, () => false)
     if (await holds(main, head)) return { state: 'already', files: [] }
+    if (await git(dir, ['rev-parse', '--verify', '--quiet', 'MERGE_HEAD']).catch(() => '')) {
+      const left = (await git(dir, ['ls-files', '--unmerged', '-z'])).split('\0').filter(Boolean)
+      return { state: 'open', files: [...new Set(left.map((s) => s.slice(s.indexOf('\t') + 1)))] }
+    }
     if (!(await clean(dir))) return { state: 'dirty', files: [] }
 
     const { tree, stages } = await mergeTree(root, head)
@@ -75,7 +80,7 @@ export async function mergeMain(root: string, dir: string): Promise<Merged> {
     await git(root, ['update-ref', made, to])
     const changes = await changesOf(root, head, to), guarded = changes.filter((c) => GUARDED.test(c.path))
     const ours = new Set((await changesOf(root, main, to)).map((c) => c.path))
-    const links = guarded.filter((c) => c.was === LINK || c.now === LINK || c.now === SUB).map((c) => c.path)
+    const links = guarded.filter((c) => [c.was, c.now].some((m) => m === LINK || m === SUB)).map((c) => c.path)
     const differ = [...new Set([...guarded.map((c) => c.path).filter((f) => ours.has(f)), ...conflicts.filter((f) => GUARDED.test(f))])].filter((f) => !links.includes(f))
     if (differ.length || links.length) return { state: 'guarded', files: differ, ...(links.length && { links }) }
 

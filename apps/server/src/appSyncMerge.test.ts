@@ -76,8 +76,15 @@ describe.each([['격리 없이', false], ['격리에 든 작업 폴더', true]] 
       expect(read('a.txt')).toMatch(/<{7}[\s\S]*mine[\s\S]*={7}[\s\S]*theirs[\s\S]*>{7}/)
       expect(read(SET)).toBe('{"v":2}\n')
       expect(g(dir, 'status', '--porcelain')).toContain('UU a.txt')
-      // 열린 병합 위에 다시 병합하지 않는다
-      expect((await mergeMain(root, dir)).state).toBe('dirty')
+      // 열린 병합 위에 다시 병합하지 않고, 풀지 않은 파일을 먼저 풀라고 한다
+      const again = await mergeMain(root, dir)
+      expect(again).toEqual({ state: 'open', files: ['a.txt'] })
+      expect(mergedText(again)).toMatch(/a\.txt[\s\S]*resolve[\s\S]*git add/i)
+      // 표시를 남긴 채 git add만 했을 수도 있다: 커밋하기 전에 표시를 보라고 한다
+      g(dir, 'add', '-A')
+      const added = await mergeMain(root, dir)
+      expect(added).toEqual({ state: 'open', files: [] })
+      expect(mergedText(added)).toContain('conflict markers')
       put(dir, { 'a.txt': '1\nboth\n3\n' }); g(dir, 'add', '-A'); g(dir, 'commit', '-q', '--no-edit')
       expect(g(dir, 'log', '-1', '--format=%P').split(' ')).toHaveLength(2)
       expect((await mergeMain(root, dir)).state).toBe('already')
@@ -131,6 +138,18 @@ describe.each([['격리 없이', false], ['격리에 든 작업 폴더', true]] 
       expect(mergedText(r)).toContain('link')
       expect(mergedText(r)).not.toContain('differ from main')
       expect([read(SET), g(dir, 'status', '--porcelain')]).toEqual(['{"v":1}\n', ''])
+    })
+
+    it.each([['지우면', null], ['일반 파일로 바꾸면', 'x\n']] as const)('main이 보호하는 자리의 하위 저장소를 %s 쓰지 않고 알린다', async (_n, text) => {
+      const AT = '.claude/sub'
+      g(root, 'update-index', '--add', '--cacheinfo', `160000,${g(root, 'rev-parse', 'HEAD')},${AT}`); g(root, 'commit', '-qm', 'sub')
+      g(root, 'push', '-q', 'origin', 'HEAD:main'); g(root, 'fetch', '-q'); g(dir, 'fetch', '-q', root, '+refs/remotes/origin/main:refs/remotes/origin/main')
+      g(dir, 'merge', '-q', '--ff-only', 'refs/remotes/origin/main')
+      main(text === null ? {} : { [AT]: text })
+      const head = g(dir, 'rev-parse', 'HEAD'), r = await mergeMain(root, dir)
+      expect(r).toEqual({ state: 'guarded', files: [], links: [AT] })
+      expect(mergedText(r)).toContain('submodule')
+      expect([g(dir, 'rev-parse', 'HEAD'), g(dir, 'status', '--porcelain'), refs()]).toEqual([head, '', ''])
     })
 
     it('작업 폴더의 객체를 바꿔 놓아도 설정에는 앱 저장소의 글을 쓴다', async () => {

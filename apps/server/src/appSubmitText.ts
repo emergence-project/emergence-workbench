@@ -11,7 +11,10 @@ export function mergedText({ state, files, links = [] }: AppSynced['merge']): st
     case 'merged': return 'main is merged into your branch and committed.'
     case 'already': return 'Your branch already contains main.'
     case 'conflict': return `main conflicts with your branch in: ${list}. The merge is open in your folder with conflict markers: resolve these files, run git add -A and git commit --no-edit, then call app_sync again for the packages.`
-    case 'dirty': return 'main was NOT merged, because the folder has uncommitted changes or an open merge. Commit them (git add -A, git commit), then call app_sync again.'
+    case 'open': return files.length
+      ? `Nothing was merged now, because an earlier merge is still open with unresolved conflicts in: ${list}. Do not commit yet: first resolve these files and remove the conflict markers, then run git add -A and git commit --no-edit, and call app_sync again.`
+      : 'Nothing was merged now, because an earlier merge is still open. No file is marked as unresolved: check that no conflict markers (<<<<<<<) are left in the files, then run git add -A and git commit --no-edit, and call app_sync again.'
+    case 'dirty': return 'main was NOT merged, because the folder has uncommitted changes. Commit them (git add -A, git commit), then call app_sync again.'
     case 'guarded': return ['main was NOT merged and nothing in your folder changed.',
       ...(files.length ? [`These protected files differ from main after the merge, and the app writes them only as they are in main: ${list}.`] : []),
       ...(links.length ? [`These protected paths are, or were, a symbolic link or a submodule, which the app does not write: ${links.join(', ')}.`] : []),

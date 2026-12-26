@@ -91,7 +91,7 @@ describe('작업 폴더 (실제 git)', () => {
     // 브랜치가 정말 바꾼 것(충돌한 것도)만, 한 번씩
     expect(await syncClone(root, dir, install)).toEqual({ base: main, installed: true, changed: ['apps/web/package.json'], merge: { state: 'conflict', files: ['README.md', 'apps/web/package.json'] } })
     // 풀기 전에 다시 불러도 같다
-    expect(await syncClone(root, dir, install)).toEqual({ base: main, installed: false, changed: ['apps/web/package.json'], merge: { state: 'dirty', files: [] } })
+    expect(await syncClone(root, dir, install)).toEqual({ base: main, installed: false, changed: ['apps/web/package.json'], merge: { state: 'open', files: ['README.md', 'apps/web/package.json'] } })
     fs.writeFileSync(path.join(dir, 'README.md'), 'both\n'); fs.writeFileSync(path.join(dir, 'apps/web/package.json'), '{"name":"theirs"}\n')
     g(dir, 'add', '-A'); g(dir, 'commit', '-q', '--no-edit')
     expect(await syncClone(root, dir, install)).toEqual({ base: main, installed: false, changed: [], merge: { state: 'already', files: [] } })
