@@ -135,3 +135,5 @@
 /* 점과 오른쪽 상태는 제목 줄에 맞춘다 */
 .ad-unit { align-items: flex-start; }
 .ad-unit > .g { margin-top: .5em; }
+/* 「속성」과 「기본정보」의 값이 같은 자리에서 시작한다 (가장 긴 이름 「맡은 에이전트」의 폭) */
+.ad-info { --doc-name: 72px; }

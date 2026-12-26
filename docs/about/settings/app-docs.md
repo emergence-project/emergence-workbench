@@ -93,7 +93,7 @@ code:
   - 명세가 다른 글과 부딪히면 에이전트가 앱 문서를 근거로 정하고 그 명세의 「판단」 칸에 적습니다. 화면은 「에이전트가 정한 것」으로 부딪힌 것 · 판단 · 근거 글의 링크를 보입니다. 링크가 없으면 없다고 적습니다.
   - 「다르게 정하기」로 바꾸면 사용자의 말이 그 판단 아래에 적히고, 맡은 대화가 한 번 받습니다. 맡은 앱 안 대화가 없으면 알림은 가지 않습니다. 아직 합치지 않은 판단은 그 대화에서 말합니다. 화면에서 정한 기록이 없는 「바꿈」 줄은 사용자의 말로 보이지 않고 기록이 없다고 적습니다. 기록은 사용자가 화면에서 저장하거나 되돌린 때만 만듭니다. 사용자가 거둔 말을 에이전트가 똑같이 다시 적어도 사용자의 말로 보이지 않습니다. 에이전트가 낸 글이 「바꿈」 줄을 더하거나 옮기거나 지우면 승인되지 않습니다. 앱에서 정한 말이 나중에 글에서 빠지면 어느 판단인지 알립니다.
   - 에이전트가 정하지 못한 것은 「정할 것」으로 제목 바로 아래에 보이고, 그 자리에서 선택지를 골라 답합니다. 맡은 대화가 아직 합치지 않은 물음도 문서 홈과 개발 현황에 한 번 보입니다.
-- **고치기**는 글 머리의 연필로 합니다. 글마다 길이 셋 가운데 하나이고, 정보의 「내가 고칠 때」에 보입니다.
+- **고치기**는 글 머리의 연필로 합니다. 글마다 길이 셋 가운데 하나이고, 연필의 툴팁에 보입니다. 연필이 없는 글은 「잠금」 스위치의 툴팁이 까닭을 말합니다.
   - 직접: 목표와 결정 기록입니다. 노트와 같은 편집기가 읽던 자리에서 열립니다.
   - 말로 먼저: 명세 · 기준 · 에이전트 지침과 만 자가 넘는 글입니다. 바꿀 것을 말로 적으면 에이전트가 파일을 바꾸지 않고 고친 글과 여파를 보이고, 사용자가 「승인」을 눌러야 들어갑니다. 직접 고칠 수도 있습니다. 지침에 관한 소개 글 넷도 이 길입니다. 바꿀 것을 적는 화면에는 그 글을 받는 에이전트의 환경이 이름으로 보입니다. 그 글을 가리키는 파일도 이름으로 보이고(30개까지, 넘으면 수), 누르면 그 파일이 열립니다.
   - 읽기만: 완료한 명세 · 앱 소개 · 작업 기록과 앱이 모아 만드는 글입니다. 연필이 없습니다.
@@ -134,7 +134,7 @@ code:
   - 맡은 이가 없는 승인한 명세에는 「에이전트에게 맡기기」가 있고, 사흘 멈춘 명세에만 「이어받기」가 있습니다. 명세에 조각이 적혀 있으면 PR이 없는 조각을 맡기고, 그런 조각이 둘 이상이면 고릅니다(처음 것이 기본). 다른 조각에 열린 PR이 있어도 남은 조각은 맡길 수 있습니다. 조각을 적지 않은 PR이 있으면 명세 전체를 맡은 것으로 봅니다. 누가 맡았는지 모르면(GitHub에 닿지 않을 때) 둘 다 보이지 않습니다.
   - 글 옆의 「에이전트 대화」는 맡은 대화를 엽니다. 맡은 대화가 없으면 이 글을 붙인 새 대화의 입력란을 엽니다. 앱 밖이 맡았으면 그렇다고 알리고 PR로 잇습니다. 폰에서는 글 머리의 「대화」가 같은 일을 합니다.
 - **자물쇠**는 에이전트가 사용자의 승인을 받아야 고칠 수 있는 글입니다. 잠긴 글 목록(`.agents/rules/development.md`)에서 읽고, 목록을 읽지 못하면 모두 잠긴 것으로 보입니다.
-- **「잠금」 스위치**는 글의 「정보」에 있고, 글 하나를 잠그거나 풉니다. 앱 소개의 글에도 있습니다.
+- **「잠금」 스위치**는 글의 「정보」에 있고, 글 하나를 잠그거나 풉니다. 앱 소개의 글에도 있습니다. 앱 문서에서는 스위치에 마우스를 올리면 에이전트가 승인을 받고 고치는지, 묻지 않고 고치는지 보입니다.
   - 누르면 앱이 잠긴 글 목록에 그 글을 넣거나 빼는 PR을 엽니다. 목록은 한 줄만 바뀝니다. 목록에서 만드는 Claude Code 설정(`.claude/settings.json`)도 함께 맞춥니다.
   - 잠그는 PR은 검사가 통과하면 자동으로 합쳐집니다. 푸는 PR은 앱이 합치지 않습니다. 사용자가 GitHub에서 직접 합칩니다.
   - 합쳐질 때까지 스위치는 그대로이고 「바뀌는 중」이 보입니다. 풀기가 GitHub의 합치기를 기다리는 동안에는 글을 열 때마다 그 PR을 한 번 봅니다. 막히면 이유와 「다시 시도」가 보입니다. 다시 시도하면 앞의 PR을 닫고 지금의 목록에서 새로 엽니다.
@@ -242,7 +242,7 @@ code:
   - When a spec conflicts with another document, an agent decides from the app documents and writes it in the 판단 section of that spec. The screen shows what conflicted, the decision and links to the documents it rests on under Decided by agents. A missing link is shown as missing.
   - Decide differently writes the user's words under that decision, and the conversation in charge gets them once. With no conversation in the app in charge, no one is told. A decision that is not merged yet is changed in its conversation. A 바꿈 line with no record from this screen is not shown as the user's words; the screen says there is no record. A record is made only when the user saves or undoes on the screen. Words the user took back are not shown as the user's when an agent writes them again. Text from an agent that adds, moves or removes a 바꿈 line cannot be approved. When words decided in the app later go missing from the document, the screen names the decision.
   - What agents could not decide shows as To decide right under the title, and the user answers there by picking an option. A question a conversation has not merged yet also shows once on Docs home and in Development status.
-- **Editing** starts from the pencil in the document header. Each document has one of three ways, shown in the info panel.
+- **Editing** starts from the pencil in the document header. Each document has one of three ways, shown in the tooltip of the pencil. For a document with no pencil, the tooltip of the Lock switch says why.
   - Direct: goals and decisions. The same editor as notes opens where the user was reading.
   - Words first: specs, standards, agent guides and documents over ten thousand characters. The user writes what to change, and an agent shows the rewritten text and its impact without changing files. It goes in only when the user presses Approve. Direct editing is also possible. The four About documents on the guides use this way too. The screen for writing the change names the agent environments that receive the document. It also names the files that mention the document (up to 30, then a number), and a click opens the file.
   - Read only: finished specs, the About, work notes and texts the app gathers. They have no pencil.
@@ -283,7 +283,7 @@ code:
   - An approved spec that nobody holds has "Give to an agent". Only a spec stalled for three days has "Take over". When the spec lists parts, the button gives a part that has no pull request, and the user picks when two or more are left (the first is the default). Parts that are left can be given while another part has an open pull request. A pull request that names no part counts as holding the whole spec. When the app does not know who holds it (GitHub cannot be reached), neither shows.
   - "Agent conversation" beside a document opens the conversation that holds it. With none, it opens the input of a new conversation with the document attached. When an agent outside the app holds it, the panel says so and links to the PR. On the phone, Chat in the document header does the same.
 - **A lock** marks a document an agent may edit only with the user's approval. It is read from the locked list (`.agents/rules/development.md`). If the list cannot be read, everything shows as locked.
-- **The Lock switch** is in the Info of a document and locks or unlocks that one document. Documents of About this app have it too.
+- **The Lock switch** is in the Info of a document and locks or unlocks that one document. Documents of About this app have it too. In App docs, hovering over the switch shows whether agents need approval to edit the document.
   - Pressing it opens a pull request that adds the document to the locked list or removes it. One line of the list changes. The Claude Code settings made from the list (`.claude/settings.json`) are updated with it.
   - A pull request that locks is merged by itself when the checks pass. The app does not merge a pull request that unlocks. The user merges it on GitHub.
   - Until the merge the switch stays as it is and shows Changing. While an unlock waits for the merge on GitHub, opening the document checks the pull request once. When it is blocked, the reason and Try again are shown. Try again closes the earlier pull request and opens a new one from the list as it is now.
