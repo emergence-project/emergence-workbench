@@ -5,9 +5,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { runTikz } from './figures.js'
-import { runLatexmk } from './latex.js'
 import { tmp, useSampleApp } from './testkit.js'
-import { texBox, texProfile, withOutside } from './texBox.js'
+import { judgeCompile, runLatexmk } from './latex.js'
+import { bibOutside, texBox, texProfile, texTemp, withOutside } from './texBox.js'
 
 useSampleApp()
 
@@ -40,9 +40,29 @@ describe('띄우는 법', () => {
     const run = await texBox('sh', ['-c', 'true'], [tmp])
     expect([run.file, run.args[0], ...run.args.slice(3)]).toEqual(['/usr/bin/sandbox-exec', '-p', '-c', 'true'])
     expect(run.args[1]).toContain(`(subpath "${fs.realpathSync(tmp)}")`)
+    // 격리 규칙은 홈이나 홈을 품은 폴더를 열지 않는다 (환경 변수에 적혀 있어도). 그 안의 폴더는 연다
+    const home = fs.realpathSync(os.homedir()), mine = path.join(home, 'my-tex')
+    vi.stubEnv('TEXINPUTS', `${home}//:${path.dirname(home)}:${mine}//`)
+    const opened = line((await texBox('sh', [], [tmp])).args[1] ?? '', '(allow file-read-data')
+    expect(opened).toContain(`(subpath "${mine}")`)
+    for (const d of [home, path.dirname(home)]) expect(opened).not.toContain(`(subpath "${d}")`)
     vi.stubEnv('SANDBOX_RUNTIME', '1')
     expect((await texBox('sh', [], [tmp])).file).toBe('sh')
   })
+})
+
+it('임시 폴더: 한 시간 넘은 것만 지우고, biber가 풀어 둔 것은 둔다', () => {
+  const dir = texTemp(path.join(tmp, 'conf'))
+  for (const d of ['old', 'new', 'par-user']) fs.mkdirSync(path.join(dir, d, 'in'), { recursive: true })
+  const past = new Date(Date.now() - 2 * 3_600_000)
+  for (const d of ['old', 'par-user']) fs.utimesSync(path.join(dir, d), past, past)
+  texTemp(path.join(tmp, 'conf'))
+  expect(fs.readdirSync(dir).sort()).toEqual(['new', 'par-user'])
+})
+
+it('격리를 띄우지 못한 종료 코드면 무엇이 실패했는지 말한다', () => {
+  expect(judgeCompile({ hasPdf: true, fresh: false, exitCode: 71, problems: [] }).problems[0]!.message).toContain('sandbox-exec')
+  expect(judgeCompile({ hasPdf: false, fresh: false, exitCode: 12, problems: [] }).problems[0]!.message).not.toContain('sandbox-exec')
 })
 
 describe('막힌 까닭', () => {
@@ -57,6 +77,15 @@ describe('막힌 까닭', () => {
     fs.symlinkSync(path.join(work, '../../else'), path.join(work, 'link'))
     expect(withOutside(said('link/data'), work, roots, true)).toContain('밖의 파일')
     for (const name of ['../a.tex', 'physics.sty', '/usr/local/none.tex']) expect(withOutside(said(name), work, roots, true)).toBe(said(name))
+    // 참고문헌: bibtex와 biber의 기록에서, 지금도 부르는 밖의 것만
+    const job = path.join(work, 'main')
+    fs.writeFileSync(`${job}.aux`, '\\bibdata{../../else/a,../in}')
+    fs.writeFileSync(`${job}.bcf`, '<bcf:datasource>../../else/b.bib</bcf:datasource>')
+    fs.writeFileSync(`${job}.blg`, "I couldn't open database file ../../else/a.bib\n---line 3 of file main.aux\nI couldn't open database file ../in.bib\nI couldn't open database file ../../else/gone.bib\n[0] Utils.pm:1> ERROR - Cannot find '../../else/b.bib'!\n")
+    const bibs = bibOutside(job, work, roots, true)
+    expect(bibs.map((m) => /`([^']+)'/.exec(m)?.[1])).toEqual(['../../else/a.bib', '../../else/b.bib'])
+    expect(bibs[0]).toContain('밖의 파일은 읽지 않습니다')
+    expect(bibOutside(job, work, roots, false)).toEqual([])
     expect(withOutside(said('../../else/a.tex'), work, roots, false)).toBe(said('../../else/a.tex'))
   })
 })

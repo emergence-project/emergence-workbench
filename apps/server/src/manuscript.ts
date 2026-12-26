@@ -14,7 +14,7 @@ import { readNoteMeta, type NoteMeta } from './noteMeta.js'
 import { assertRealInside, isMarkdownNote, WorkbenchError, type NoteKind, type SaveResult, type Workbench } from './workbench.js'
 import { withBlocks } from './noteBlocks.js'
 import { t } from './i18n.js'
-import { withOutside } from './texBox.js'
+import { bibOutside, boxFailed, boxFailedText, withOutside } from './texBox.js'
 import { addHighlightQuads, noteRecordMarks, XDVIPDFMX_PLAIN, type RecordScope } from './pdfRecords.js'
 import type { ManuscriptPart } from '@rw/core/contract/research'
 import { NOTE_ASSET } from '@rw/core/contract/notes'
@@ -489,17 +489,19 @@ async function doCompile(wb: Workbench, key: string, readOptions: () => Manuscri
     // 빌드 폴더를 앞에 두어 감싸는 main의 \input{setting}이 빌드 폴더의 setting.tex를 찾는다
     const code = await spawnLatexmk(args, dir, readable, { BIBINPUTS: `${dir}${path.delimiter}`, TEXINPUTS: target === path.basename(main) ? `${dir}${path.delimiter}` : `${out}${path.delimiter}${dir}${path.delimiter}` }, COMPILE_TIMEOUT_MS)
     const logFile = path.join(out, `${base}.log`)
-    const log = fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : ''
+    // 격리를 띄우지 못했으면 남아 있는 로그는 지난 컴파일의 것이다
+    const log = !boxFailed(code) && fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : ''
     const problems = parseLatexErrors(log, dir).map((p) => {
       const abs = path.isAbsolute(p.file) ? p.file : path.resolve(dir, p.file)
       return { ...p, message: withOutside(p.message, dir, readable), file: isInside(repo, abs) ? path.relative(repo, abs) : p.file, inBlock: false }
     })
+    if (!boxFailed(code)) problems.push(...bibOutside(path.join(out, base), dir, readable).map((message) => ({ file: path.relative(repo, main), line: 0, message, inBlock: false })))
     const pdf = path.join(out, `${base}.pdf`)
     if (quads && isCompletePdf(pdf)) addHighlightQuads(pdf)
     const hasPdf = isCompletePdf(pdf)
     if (!hasPdf && fs.existsSync(pdf)) problems.unshift({ file: path.relative(repo, main), line: 0, message: t('PDF가 끝까지 만들어지지 않았습니다 (그림 파일을 찾지 못했을 수 있음). 아래 오류를 먼저 고치세요.', 'The PDF was not finished (a figure file may be missing). Fix the errors below first.'), inBlock: false })
     const ok = code === 0 && hasPdf && problems.length === 0
-    if (!ok && problems.length === 0) problems.push({ file: path.relative(repo, main), line: 0, message: code === -1 ? noLatexmk() : code === COMPILE_STOPPED ? compileStopped(COMPILE_TIMEOUT_MS) : t('PDF를 새로 만들지 못했습니다. 로그를 확인하세요.', 'Could not make a new PDF. Check the log.'), inBlock: false })
+    if (!ok && problems.length === 0) problems.push({ file: path.relative(repo, main), line: 0, message: code === -1 ? noLatexmk() : boxFailed(code) ? boxFailedText() : code === COMPILE_STOPPED ? compileStopped(COMPILE_TIMEOUT_MS) : t('PDF를 새로 만들지 못했습니다. 로그를 확인하세요.', 'Could not make a new PDF. Check the log.'), inBlock: false })
     result = { ok, durationMs: Date.now() - started, hasPdf, problems, logTail: log.split('\n').slice(-40).join('\n'), ...(explicit.marks.length && { records: { added: explicit.marks.length, failed: false } }) }
     const at = new Date().toISOString()
     // 오류가 있어도 이번에 끝까지 만든 PDF는 그대로 보여 준다 (10/5 사용자 "오류가 나면 오류가 나는대로 보여줘").

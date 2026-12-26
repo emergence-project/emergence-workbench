@@ -4,7 +4,7 @@ import path from 'node:path'
 import { buildLibraryNoteMainTex, buildSettingTex, parseLatexErrors, type LatexTemplate } from '@rw/core'
 import { placeTemplateFiles } from './latexFiles.js'
 import { t } from './i18n.js'
-import { texBox, withOutside } from './texBox.js'
+import { bibOutside, boxFailed, boxFailedText, texBox, withOutside } from './texBox.js'
 import type { CompileResult } from '@rw/core/contract/research'
 
 export type Engine = 'xelatex' | 'lualatex' | 'pdflatex'
@@ -38,12 +38,16 @@ export function compileLibraryNote(library: string, preambles: string[], note: s
       exitCode = await runLatexmk(buildDir, args, true, [library])
       log = readLog()
     }
+    const work = [buildDir, library]
+    // 격리를 띄우지 못했으면 남아 있는 로그는 지난 컴파일의 것이다
+    if (boxFailed(exitCode)) log = ''
     const problems = parseLatexErrors(log, buildDir).map((p) => ({
       ...p,
       file: p.file.startsWith(library + path.sep) ? path.relative(library, p.file) : p.file,
-      message: withOutside(p.message, buildDir, [buildDir, library]),
+      message: withOutside(p.message, buildDir, work),
       inBlock: p.file === note,
     }))
+    if (!boxFailed(exitCode)) for (const message of bibOutside(path.join(buildDir, 'main'), buildDir, work)) problems.push({ file: path.relative(library, note), line: 0, message, inBlock: false })
     const pdf = path.join(buildDir, 'main.pdf')
     const hasPdf = isCompletePdf(pdf)
     const fresh = hasPdf && fs.statSync(pdf).mtimeMs >= started - 1000
@@ -76,7 +80,7 @@ export const compileStopped = (ms: number): string => {
 export function judgeCompile(r: { hasPdf: boolean; fresh: boolean; exitCode: number; problems: CompileResult['problems'] }): { ok: boolean; problems: CompileResult['problems'] } {
   const upToDate = r.hasPdf && !r.fresh && r.exitCode === 0
   if (r.fresh || upToDate || r.problems.length > 0) return { ok: r.problems.length === 0, problems: r.problems }
-  const message = r.exitCode === -1 ? noLatexmk() : r.exitCode === COMPILE_STOPPED ? compileStopped(COMPILE_TIMEOUT_MS) : t('PDF를 새로 만들지 못했습니다. 로그를 확인하세요.', 'Could not build a new PDF. Check the log.')
+  const message = r.exitCode === -1 ? noLatexmk() : boxFailed(r.exitCode) ? boxFailedText() : r.exitCode === COMPILE_STOPPED ? compileStopped(COMPILE_TIMEOUT_MS) : t('PDF를 새로 만들지 못했습니다. 로그를 확인하세요.', 'Could not build a new PDF. Check the log.')
   return { ok: false, problems: [{ file: 'main.tex', line: 0, message, inBlock: false }] }
 }
 

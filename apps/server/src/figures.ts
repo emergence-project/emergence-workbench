@@ -18,7 +18,7 @@ import { ConflictError, WorkbenchError, assertRealInside } from './workbench.js'
 import { t as tl } from './i18n.js'
 import { listLibraryPreambles } from './library.js'
 import type { Engine } from './latex.js'
-import { texBox, withOutside } from './texBox.js'
+import { boxFailed, boxFailedText, texBox, withOutside } from './texBox.js'
 
 /**
  * 그림 라이브러리 (형식: docs/repo-format.md §8).
@@ -500,7 +500,7 @@ export function tikzSvg(configDir: string, abs: string, setup: TikzSetup): Promi
       } catch (e) {
         const log = fs.existsSync(path.join(dir, 'fig.log')) ? fs.readFileSync(path.join(dir, 'fig.log'), 'utf8') : String((e as Error).message)
         const said = /^! .*$/m.exec(log)?.[0]
-        const err = said ? withOutside(said, dir, [dir, ...(setup.readable ?? [])]) : ((e as NodeJS.ErrnoException).code === 'ENOENT' ? tl(`TeX(${tex.cmd} · dvisvgm)가 없음`, `TeX (${tex.cmd} · dvisvgm) is not installed`) : log.split('\n').slice(-6).join('\n'))
+        const err = said ? withOutside(said, dir, [dir, ...(setup.readable ?? [])]) : boxFailed((e as NodeJS.ErrnoException).code) ? boxFailedText() : ((e as NodeJS.ErrnoException).code === 'ENOENT' ? tl(`TeX(${tex.cmd} · dvisvgm)가 없음`, `TeX (${tex.cmd} · dvisvgm) is not installed`) : log.split('\n').slice(-6).join('\n'))
         try { writeAtomic(failMark(cache), err) } catch { /* 표시만 못 남김 */ }
         throw new WorkbenchError(422, tl(`tikz 그림을 그리지 못했습니다: ${err}`, `Could not draw the tikz figure: ${err}`))
       }

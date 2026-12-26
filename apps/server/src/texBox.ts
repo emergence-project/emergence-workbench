@@ -19,8 +19,8 @@ const boxed = (): boolean => process.platform === 'darwin' && process.env.SANDBO
 const closed = (): string[] => [...wallRoots(), '/private/var/tmp']
 const under = (ps: string[]) => [...new Set(ps)].map((p) => `(subpath "${p.replace(/[\\"]/g, '\\$&')}")`).join(' ')
 
-let app: { configDir: string; tools: () => Promise<string[]> } | undefined
-/** 앱 설정 폴더와, 대화의 격리도 여는 홈의 도구 폴더(envFolders.ts의 toolFolders). buildApp이 정한다 */
+let app: { configDir: string; tools: () => Promise<string[]>; refused: (dir: string) => boolean } | undefined
+/** 앱 설정 폴더, 대화의 격리도 여는 홈의 도구 폴더(envFolders.ts의 toolFolders), 열기에는 너무 넓은 폴더인지(같은 파일의 refusal). buildApp이 정한다 */
 export function useTexBox(o: typeof app): void { app = o }
 
 /** 격리 규칙 글. work = 컴파일하는 폴더와 프로젝트 · 라이브러리 (링크를 풀어 연다: 에이전트가 링크로 바꿀 수 있는 자리는 넘기지 않는다), tex = TeX가 쓰는 폴더 */
@@ -51,31 +51,65 @@ async function texFolders(): Promise<string[]> {
   const env = ['TEXINPUTS', 'BIBINPUTS', 'BSTINPUTS', 'OSFONTDIR'].flatMap((k) => dirsIn(process.env[k] ?? ''))
   // dvisvgm이 글자 모양을 담아 두는 곳
   const cache = ['.dvisvgm', '.cache/dvisvgm'].map((d) => path.join(os.homedir(), d))
-  return [...dirsIn(trees), ...dirsIn(home).flatMap(linkedIn), ...env, ...cache]
+  // 홈에 바로 깐 TeX의 뿌리나 환경 변수의 값이 홈을 품으면 제한이 풀린다: 그런 곳은 열지 않는다
+  return [...dirsIn(trees), ...dirsIn(home).flatMap(linkedIn), ...env, ...cache].filter((d) => !app?.refused(realAt(d)))
 }
 
 /** PATH에서 찾은 자리. 없으면 undefined: 격리로 감싸지 않아 부르는 쪽이 「TeX가 없음」(ENOENT)을 그대로 본다 */
 const found = (cmd: string): string | undefined => (process.env.PATH ?? '').split(path.delimiter).map((d) => path.join(d, cmd)).find((f) => { try { fs.accessSync(f, fs.constants.X_OK); return true } catch { return false } })
 
+/**
+ * TeX의 임시 폴더. 시간 한도로 멈춘 컴파일은 제 임시 파일을 지우지 못하므로, 다음 컴파일이 한 시간 넘은 것을 지운다 (컴파일의 한도는 5분이다).
+ * 컴파일마다 새 폴더를 만들지 않는 까닭: biber는 자신을 par-*에 풀어 두고 다시 쓴다. 매번 지우면 매번 다시 푼다
+ */
+export function texTemp(configDir: string, now = Date.now()): string {
+  const dir = path.join(configDir, 'tex-tmp')
+  fs.mkdirSync(dir, { recursive: true })
+  for (const name of fs.readdirSync(dir)) {
+    const f = path.join(dir, name)
+    try { if (!name.startsWith('par-') && now - fs.lstatSync(f).mtimeMs > 3_600_000) fs.rmSync(f, { recursive: true, force: true }) } catch { /* 다른 컴파일이 먼저 지움 */ }
+  }
+  return dir
+}
+
 /** TeX 명령 하나를 어떻게 띄울지. work = 읽어도 되는 폴더 (컴파일하는 폴더 포함) */
 export async function texBox(cmd: string, args: string[], work: string[]): Promise<{ file: string; args: string[]; env: NodeJS.ProcessEnv }> {
   const file = boxed() ? found(cmd) : undefined
   if (!file) return { file: cmd, args, env: process.env }
-  // 임시 폴더도 닫으므로 TeX의 임시 파일은 앱 설정 폴더 아래에 (biber는 여기에 푼 것을 다음에도 쓴다)
-  const temp = app ? path.join(app.configDir, 'tex-tmp') : fs.mkdtempSync(path.join(os.tmpdir(), 'rw-tex-'))
-  fs.mkdirSync(temp, { recursive: true })
+  // 임시 폴더도 닫으므로 TeX의 임시 파일은 앱 설정 폴더 아래에
+  const temp = app ? texTemp(app.configDir) : fs.mkdtempSync(path.join(os.tmpdir(), 'rw-tex-'))
   const tex = [...await texFolders(), ...(await app?.tools() ?? [])]
   return { file: '/usr/bin/sandbox-exec', args: ['-p', texProfile([...work, temp], tex, app?.configDir), file, ...args], env: { ...process.env, TMPDIR: temp } }
 }
 
-/** TeX가 찾지 못했다는 파일이 허락된 폴더 밖이면 그 까닭을 오류 뒤에 붙인다. 밖의 파일이 있는지는 말하지 않는다 */
-export function withOutside(message: string, cwd: string, work: string[], on = boxed()): string {
-  if (!on) return message
-  const name = /[Ff]ile [`'"]([^`'"]+)['"]/.exec(message)?.[1]
-  if (!name) return message
+/** 격리를 띄우지 못했을 때 sandbox-exec의 종료 코드: 규칙을 읽지 못함(65) · 걸거나 명령을 띄우지 못함(71). latexmk와 TeX는 이 값을 쓰지 않는다 */
+export const boxFailed = (code: unknown): boolean => code === 65 || code === 71
+export const boxFailedText = (): string => t('TeX가 읽는 폴더를 제한하는 맥의 격리(sandbox-exec)를 시작하지 못해 컴파일하지 않았습니다. 앱을 다시 시작해 보세요.', 'Did not compile: the macOS sandbox (sandbox-exec) that limits the folders TeX reads could not start. Try restarting the app.')
+
+/** 문서가 부른 이름(cwd 기준)이 허락된 폴더 밖인가 */
+function outside(name: string, cwd: string, work: string[]): boolean {
   const at = path.resolve(cwd, name), roots = work.map(realAt)
   // 폴더가 링크일 수도, 확장자를 뺀 이름의 파일이 링크일 수도 있다
-  const places = ['', '.tex', '.pdf', '.png', '.jpg', '.eps'].map((ext) => { const f = at + ext; return fs.existsSync(f) ? realAt(f) : path.join(realAt(path.dirname(f)), path.basename(f)) })
-  if (!places.some((f) => closed().some((c) => isInside(c, f)) && !roots.some((r) => isInside(r, f)))) return message
-  return `${message} ${t('(프로젝트와 라이브러리 폴더 밖의 파일은 읽지 않습니다. 프로젝트 안에 복사해 쓰세요)', '(Files outside the project and library folders are not read. Copy it into the project)')}`
+  const places = ['', '.tex', '.pdf', '.png', '.jpg', '.eps', '.bib'].map((ext) => { const f = at + ext; return fs.existsSync(f) ? realAt(f) : path.join(realAt(path.dirname(f)), path.basename(f)) })
+  return places.some((f) => closed().some((c) => isInside(c, f)) && !roots.some((r) => isInside(r, f)))
+}
+const why = () => t('(프로젝트와 라이브러리 폴더 밖의 파일은 읽지 않습니다. 프로젝트 안에 복사해 쓰세요)', '(Files outside the project and library folders are not read. Copy it into the project)')
+
+/** TeX가 찾지 못했다는 파일이 허락된 폴더 밖이면 그 까닭을 오류 뒤에 붙인다. 밖의 파일이 있는지는 말하지 않는다 */
+export function withOutside(message: string, cwd: string, work: string[], on = boxed()): string {
+  const name = on ? /[Ff]ile [`'"]([^`'"]+)['"]/.exec(message)?.[1] : undefined
+  return name && outside(name, cwd, work) ? `${message} ${why()}` : message
+}
+
+/**
+ * bibtex · biber가 열지 못한 참고문헌 가운데 허락된 폴더 밖의 것 (오류 글). TeX의 로그에는 나오지 않아 제 기록(<job>.blg)에서 읽는다.
+ * 지난 기록이 남아 있을 수 있어, 문서가 지금도 부르는 이름(<job>.aux · .bcf)만 본다. job = 확장자를 뺀 경로
+ */
+export function bibOutside(job: string, cwd: string, work: string[], on = boxed()): string[] {
+  const read = (ext: string) => { try { return fs.readFileSync(job + ext, 'utf8') } catch { return '' } }
+  if (!on) return []
+  const calls = read('.aux') + read('.bcf')
+  const names = [...read('.blg').matchAll(/I couldn't open database file (.+)$|Cannot find '([^']+)'/gm)].map((m) => (m[1] ?? m[2] ?? '').trim())
+  return [...new Set(names)].filter((n) => n && calls.includes(n.replace(/\.bib$/, '')) && outside(n, cwd, work))
+    .map((n) => `${t(`참고문헌 파일 \`${n}'을 읽지 못했습니다.`, `Could not read the bibliography file \`${n}'.`)} ${why()}`)
 }

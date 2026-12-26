@@ -8,7 +8,7 @@ import { maskTexComments, tikzPoints, type TikzPoint } from '@rw/core'
 import type { OutputDrawing } from '@rw/core/contract/outputs'
 import { runTikz, tikzDocument, withTikzSlot, type TikzSetup } from './figures.js'
 import { t } from './i18n.js'
-import { withOutside } from './texBox.js'
+import { boxFailed, boxFailedText, withOutside } from './texBox.js'
 import { WorkbenchError } from './workbench.js'
 
 /** 자리를 rwpos.txt에 적는 명령. 값은 그림 안 좌표(pt)이고, 그림 원점의 쪽 자리만 쪽을 내보낼 때 적는다 (돌린 그림에서도 맞게) */
@@ -94,7 +94,7 @@ async function compile(doc: string, setup: TikzSetup, ahead = 0): Promise<{ pdf:
     const log = read('fig.log'), code = e instanceof Error && 'code' in e ? e.code : undefined
     const said = /^! .*$/m.exec(log)?.[0], line = said && withOutside(said, dir, [dir, ...(setup.readable ?? [])]), near = /^l\.(\d+) (.*)$/m.exec(log), at = Number(near?.[1]) - ahead
     // 앱이 붙인 앞부분에서 난 오류(standalone 없음 등)는 원본의 줄이 아니다: 「원본 -5번째 줄」이 보였다 (12/26)
-    const why = line ? [line, near && at > 0 && t(`원본 ${at}번째 줄: ${near[2]}`, `source line ${at}: ${near[2]}`)].filter(Boolean).join(' · ') : code === 'ENOENT' ? t(`TeX(${setup.engine})가 없음`, `TeX (${setup.engine}) is not installed`) : log.split('\n').slice(-6).join('\n') || String(e)
+    const why = line ? [line, near && at > 0 && t(`원본 ${at}번째 줄: ${near[2]}`, `source line ${at}: ${near[2]}`)].filter(Boolean).join(' · ') : boxFailed(code) ? boxFailedText() : code === 'ENOENT' ? t(`TeX(${setup.engine})가 없음`, `TeX (${setup.engine}) is not installed`) : log.split('\n').slice(-6).join('\n') || String(e)
     throw new WorkbenchError(422, t(`tikz 그림을 그리지 못했습니다: ${why}`, `Could not draw the tikz figure: ${why}`))
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 }
