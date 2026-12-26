@@ -212,6 +212,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
             this.push(c, { kind: 'blocked', at: now(), tool: APP_MERGE, reason: t('PR을 읽지 못해 합치지 않았습니다 (잠시 뒤 다시)', 'Could not read the pull request, so nothing was merged (try again in a moment)'), ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }) })
             return { allow: false, message: 'The app could not read this pull request from GitHub (gh failed), so it cannot tell whether it touches a high-risk area. Nothing was merged. Wait a moment and call app_merge again; if it keeps failing, tell the user.' }
           }
+          if (abort.signal.aborted || session.stopping || this.closing) return { allow: false, message: 'The turn was stopped.' } // PR을 읽는 동안 멈췄다
         }
         ctx.mergeRisk = () => risk
         const v = judge(ctx, tool, input)
@@ -282,7 +283,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
           else if (v.turnOn) c.auto = { ...autoOf({ write: c.write, mode: ctx.mode, ...(c.auto && { auto: c.auto }) }), [v.turnOn]: true }
           else c.alwaysKeys = [...(c.alwaysKeys ?? []), { key: v.key, label: v.label }]
         }
-        if (c.state === 'waiting') c.state = 'running'
+        this.answered(c)
         if (a !== 'deny') {
           if (v.plan !== undefined) {
             ctx.planOk = true
@@ -317,8 +318,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         if (this.closing) return { allow: false, message: 'The app is restarting. Ask again in words after it is back.' }
         const it = c.items.find((x) => x.kind === 'ask' && x.id === id)
         if (it && it.kind === 'ask' && !it.answer) { it.answer = got.answer; if (abort.signal.aborted) it.expired = true }
-        if (c.state === 'waiting') c.state = 'running'
-        this.touch(c)
+        this.answered(c); this.touch(c)
         if (got.answer === 'deny' || !got.answers) return { allow: false, message: closedMessage(got.note) }
         return { allow: true, input: { ...input, answers: toolAnswers(questions, got.answers) } }
       }

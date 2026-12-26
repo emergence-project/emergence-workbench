@@ -378,6 +378,11 @@ export abstract class AgentChatsBase {
     this.next()
   }
 
+  /** 카드 하나에 답이 왔다: 나란히 연 다른 카드가 아직 답을 기다리면 대화도 기다리는 채로 둔다 */
+  protected answered(c: Stored): void {
+    if (c.state === 'waiting' && !c.items.some((it) => it.kind === 'ask' && !it.answer && this.asks.has(it.id))) c.state = 'running'
+  }
+
   /** 에이전트가 닫힌 뒤: 앱이 닫히며 끊은 것이면 돌던 차례는 다시 켤 때 이어 가게 적어 두고, 쉬던 대화는 쉬던 그대로 둔다 (멈춤은 사용자 · 한도의 것) */
   protected end(c: Stored, s: Session, signal: AbortSignal, ended: 'idle' | 'stopped' | 'error'): void {
     if (signal.reason !== CLOSING || s.stopping) { this.finish(c, ended); return }
