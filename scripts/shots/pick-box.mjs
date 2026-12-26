@@ -105,6 +105,63 @@ await caseOf('pick-concept', async (page) => {
   await page.screenshot({ path: `${out}/pick-concept.png` })
 })
 
+/** 노트의 문단에서 from 글의 처음부터 to 글의 끝까지 고르고 마우스를 뗀 것처럼 알린다. to가 null이면 문단을 세 번 누른다 */
+async function pickRange(page, text, to) {
+  const para = page.locator('.note-ask p', { hasText: text }).filter({ visible: true }).first()
+  await para.waitFor()
+  await page.waitForTimeout(500)
+  if (to === null) { await para.click({ clickCount: 3, position: { x: 30, y: 10 } }); return }
+  await para.evaluate((p, end) => {
+    const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT)
+    let last = null, at = 0
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const i = (n.textContent ?? '').lastIndexOf(end)
+      if (i >= 0) { last = n; at = i + end.length }
+    }
+    if (!last) throw new Error(`No text ${end} in the paragraph`)
+    getSelection()?.setBaseAndExtent(p, 0, last, at)
+    p.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+  }, to)
+}
+
+// 인용 번호까지 고르거나 문단을 세 번 눌러도(고른 범위가 다음 문단 · 수식의 처음에 닿는다) 메뉴가 뜨고, 남긴 기록은 원문의 그 자리를 가리킨다 (12/26 22:16)
+await caseOf('pick-ends', async (page, posted) => {
+  const menu = page.locator('[data-ui="고른 글 메뉴"]')
+  /** @type {[string, string | null, RegExp][]} */
+  const cases = [
+    ['차수 5인 꼭짓점', '[1]', /^차수 5인[\s\S]*다시 적는다 \[@doe2004structure\]$/],
+    ['삼각분할에서 차수의', null, /^이고, 삼각분할에서[\s\S]*갈라진다\.$/],
+    ['다시 칠한 색칠은', null, /^다시 칠한 색칠은[\s\S]*쓸 수 있다 \[@lorem1988sufficiency\]\./],
+  ]
+  for (const [text, to, quote] of cases) {
+    await page.goto('about:blank')
+    await page.goto(new URL(NOTE, base).href)
+    await pickRange(page, text, to)
+    await menu.waitFor().catch(() => { throw new Error(`No menu for ${text} → ${to ?? 'triple click'}`) })
+    if (to) await page.screenshot({ path: `${out}/pick-ends.png` })
+    await page.locator('[data-ui="기록 남기기"]').click()
+    await page.locator('[data-ui="고른 글 기록 칸"] textarea').fill('확인')
+    await page.locator('[data-ui="고른 글 기록 칸"] textarea').press('Meta+Enter')
+    await page.getByText('기록에 남김').waitFor()
+    const sent = posted.at(-1)
+    assert.match(sent.quote, quote)
+    assert(sent.line > 0, 'The record lost its place in the note')
+  }
+  // 원문에서 자리를 찾지 못하는 글(인용 번호만)은 줄 없이 보이는 글만 가리키고, 색은 칠하지 못한다
+  await page.locator('.note-ask .ob-cite', { hasText: '[1]' }).filter({ visible: true }).first().evaluate((cite) => {
+    getSelection()?.selectAllChildren(cite)
+    cite.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+  })
+  await menu.waitFor()
+  assert(await menu.locator('button[disabled]').count() > 0, 'A highlight without a place in the note is offered')
+  await page.locator('[data-ui="기록 남기기"]').click()
+  await page.locator('[data-ui="고른 글 기록 칸"] textarea').fill('번호만')
+  await page.locator('[data-ui="고른 글 기록 칸"] textarea').press('Meta+Enter')
+  for (let i = 0; i < 50 && posted.length <= cases.length; i++) await page.waitForTimeout(100)
+  assert.equal(posted.at(-1).quote, '[1]')
+  assert.equal(posted.at(-1).line, undefined)
+})
+
 await caseOf('pick-record', async (page, posted) => {
   await page.goto(new URL(NOTE, base).href)
   // 오른쪽에 에이전트를 펼쳐 둔다: 기록을 남겨도 그대로여야 한다
