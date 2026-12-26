@@ -13,6 +13,8 @@ import type { RunRecord, TaskMarks, TaskRuns } from '@rw/core/contract/tasks'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner, RunInput } from './agentChats.js'
 import { buildApp } from './app.js'
+import { wallFor, wallsHere } from './envFolders.js'
+import { isInside } from './fsutil.js'
 import { fixture } from './testkit.js'
 
 type Make = (appChat?: string, central?: boolean, chat?: string) => McpServer
@@ -171,7 +173,12 @@ describe('독립 검산 (명세 110)', () => {
     const before = shot()
     const { chat, dir, prompt } = await opened(first)
     expect(shot()).toEqual(before)
-    if (process.platform !== 'win32') expect(dir).toMatch(/^\/tmp\/claude\/rw-check-/) // 격리가 쓰기를 여는 자리
+    // 검산 대화가 읽고 쓰는 자리: 벽이 서면 벽이 여는 폴더 안, 아니면 격리가 쓰기를 여는 /tmp/claude
+    if (wallsHere()) {
+      const wall = wallFor({ cwd: repo, configDir: path.join(tmp, 'config'), folders: { read: [], write: [], files: [] }, tools: [], readOnly: false })!
+      for (const open of [wall.dirs, wall.opened]) expect(open.some((d) => isInside(d, fs.realpathSync(dir))), dir).toBe(true)
+      expect(dir).toMatch(/^\/tmp\//) // 명령 판정이 임시 폴더로 보는 꼴
+    } else if (process.platform !== 'win32') expect(dir).toMatch(/^\/tmp\/claude\/rw-check-/)
     expect(fs.readFileSync(path.join(dir, 'run.py'), 'utf8')).toBe('print(0.23)\n')
     expect(fs.readFileSync(path.join(dir, '한글 폴더/입력.csv'), 'utf8')).toBe('1\n')
     expect(fs.existsSync(path.join(dir, 'workbench/tasks'))).toBe(false)

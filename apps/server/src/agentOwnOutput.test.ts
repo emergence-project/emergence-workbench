@@ -44,6 +44,7 @@ describe.skipIf(process.platform === 'win32')('대화 자신의 도구 출력', 
     for (const ctx of [ctxOf(), research]) {
       expect(judge(ctx, 'Read', { file_path: f })).toEqual({ kind: 'allow' })
       expect(judge(ctx, 'Grep', { pattern: 'foo', path: out })).toEqual({ kind: 'allow' })
+      expect(judge(ctx, 'Grep', { pattern: 'foo', path: path.join(acct, 'projects', slug, `${SID}.jsonl`) })).toEqual({ kind: 'allow' })
       expect(judge(ctx, 'Grep', { pattern: 'foo', path: f })).toEqual({ kind: 'allow' })
       for (const pattern of ['*.txt', '**/*.txt', 'toolu_0?.txt', 'a b/*.json']) expect(judge(ctx, 'Glob', { pattern, path: out }), pattern).toEqual({ kind: 'allow' })
       // own 이 없으면(옛 판정) 비밀로 묻는다
@@ -74,7 +75,7 @@ describe.skipIf(process.platform === 'win32')('대화 자신의 도구 출력', 
   it('읽기 도구도 다른 세션의 기록 · 로그인 파일 · 벗어나는 경로와 무늬는 그대로 비밀이다', () => {
     const reads = [
       path.join(otherOut, 'toolu_02.txt'), path.join(acct, '.credentials.json'), path.join(acct, '.claude.json'), path.join(acct, 'projects', slug, `${OTHER}.jsonl`),
-      path.join(acct, 'projects', slug, `${SID}.jsonl`), path.join(out, 'link.txt'),
+      path.join(acct, 'projects', slug, `${SID}.jsonl.bak`), path.join(acct, 'projects', slug, `${SID}.jsonl`, 'x'), path.join(acct, 'projects', slug), path.join(out, 'link.txt'),
       `${out}/../../${OTHER}/tool-results/toolu_02.txt`, `${out}/../../../../.credentials.json`, `${out}/./toolu_01.txt`, `${out}/x..y`,
       `${acct}/projects/../projects/${slug}/${SID}/tool-results/x`, `${acct}//projects/${slug}/${SID}/tool-results/x`,
     ]
@@ -95,8 +96,9 @@ describe.skipIf(process.platform === 'win32')('대화 자신의 도구 출력', 
     expect(isOwnOutput(f, undefined)).toBe(false)
     expect(isOwnOutput(f, { configDir: acct, session: OTHER })).toBe(false)
     expect(isOwnOutput(f, { configDir: acct, session: '../x' })).toBe(false)
-    expect(isOwnOutput(path.join(acct, 'projects', slug, SID), own)).toBe(false)
-    expect(isOwnOutput(path.join(acct, 'projects', slug, SID, 'tool-results2', 'a'), own)).toBe(false)
+    // 12/26 피드백: 세션 폴더(하위 에이전트의 기록)와 요약이 가리키는 기록 파일도 이 대화의 것이다
+    for (const p of [SID, `${SID}/subagents/a.jsonl`, `${SID}.jsonl`]) expect(isOwnOutput(path.join(acct, 'projects', slug, p), own), p).toBe(true)
+    for (const p of [`${SID}x`, `${SID}.json`, `${SID}.jsonl.bak`, `${OTHER}.jsonl`]) expect(isOwnOutput(path.join(acct, 'projects', slug, p), own), p).toBe(false)
     expect(isOwnOutput(`${out}/./toolu_01.txt`, own)).toBe(false)
     expect(isOwnOutput(`${acct}/projects/*/${SID}/tool-results/x`, own)).toBe(false)
     expect(isOwnOutput(path.join(out, 'link.txt'), own)).toBe(false)

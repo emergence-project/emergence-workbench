@@ -288,12 +288,14 @@ export async function sandboxForRun(input: Pick<RunInput, 'cwd' | 'extraDirs' | 
 /**
  * Claude Code 자신이 읽지 못할 곳 (disallowedTools의 Read 규칙). Claude Code는 지시 · 스킬 글의 `@경로`를 도구도 물음도 없이 격리 밖에서 읽어 넣는다
  * (12/22 시험): 에이전트가 쓴 글이 스킬이나 다른 차례의 지시로 들어가면 앱의 읽기 판정(canUseTool)을 거치지 않는다. 링크로 가리켜도 이 규칙이 막는다.
- * 앱 열쇠는 모든 대화에서, 격리에 든 앱 고치기 대화는 격리가 막는 곳 모두를. 거절 안에 다시 연 곳(작업 폴더 · 이 대화의 세션 폴더)이 있으면 그 곁의 것을 하나씩 적는다
+ * 앱 열쇠는 모든 대화에서, 격리에 든 앱 고치기 대화는 격리가 막는 곳 모두를. 거절 안에 다시 연 곳(작업 폴더 · 이 대화의 세션 폴더)이 있으면 그 곁의 것을 하나씩 적는다.
+ * own: 이 대화의 기록 파일(<세션>.jsonl)은 적지 않는다 (12/26 피드백). 이어 연 대화에서는 그 파일이 이미 있어 세션 폴더의 곁으로 함께 막혔다. 셸에는 열지 않는다
  */
-export function readRules(configDir: string, plan?: SandboxPlan, home = os.homedir()): string[] {
+export function readRules(configDir: string, plan?: SandboxPlan, home = os.homedir(), own?: { cwd: string; session: string; account?: string | undefined }): string[] {
   // 환경의 벽(명세 138)이 통째로 닫은 곳은 넣지 않는다: 연 폴더의 곁을 하나씩 적으면 규칙이 끝없이 는다. 그쪽은 Claude Code의 읽기 벽이 맡는다 (agentRunner.ts)
   const roots = wallRoots(home)
-  const open = (plan?.filesystem.allowRead ?? []).map(real)
+  const logs = own && SESSION_ID.test(own.session) ? sessionDirs(claudeDirOf(home, process.env, own.account), own.cwd, own.session).map((d) => `${d}.jsonl`).filter((p) => real(p) === p) : [] // 링크면 빼지 않는다: 가리키는 곳까지 읽힌다
+  const open = [...(plan?.filesystem.allowRead ?? []).map(real), ...logs]
   const closed = (d: string): string[] => open.some((o) => isUnder(d, o)) ? [] : open.some((o) => isUnder(o, d)) ? ls(d).flatMap((n) => closed(path.join(d, n))) : [d]
   const all = [path.join(real(configDir), 'app-key'), ...(plan?.filesystem.denyRead ?? []).filter((d) => !roots.includes(d) && !d.includes('*')).map(real).flatMap(closed)]
   return [...new Set(all)].flatMap((p) => [`Read(/${p})`, `Read(/${p}/**)`])

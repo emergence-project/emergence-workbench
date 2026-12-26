@@ -6,6 +6,7 @@
 import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk'
 import os from 'node:os'
 import path from 'node:path'
+import type { OwnOutputs } from './agentOwnOutput.js'
 import { placer } from './agentPlaces.js'
 import { againSay, folderSay, ledgerFolder, programOf, routeFor, type BlockedKind } from './envBlocked.js'
 import { lockedGuides } from './guideLocks.js'
@@ -24,7 +25,7 @@ function target(input: unknown, cwd: string): string | undefined {
 const commandOf = (input: unknown): string => { const v: unknown = input && typeof input === 'object' ? Reflect.get(input, 'command') : undefined; return typeof v === 'string' ? v : '' }
 
 /** 벽이 선 대화의 훅. 막힌 명령은 실패한 답만 보고(성공한 명령의 출력은 막힘으로 읽지 않는다), 막힌 읽기는 부르기 전에 자리를 본다 (Claude Code가 막은 읽기에는 끝난 뒤의 훅이 오지 않는다) */
-export function wallHooks(cwd: string, open: string[], o: { kind: BlockedKind; onBlocked?: (program: string, place: string) => void } = { kind: 'project' }): { before: HookCallbackMatcher; after: HookCallbackMatcher } {
+export function wallHooks(cwd: string, open: string[], o: { kind: BlockedKind; onBlocked?: (program: string, place: string) => void; /** 벽 밖이지만 읽히는 이 대화의 도구 출력과 기록 (agentOwnOutput.ts): 막혔다고 알리지 않는다 */ own?: OwnOutputs } = { kind: 'project' }): { before: HookCallbackMatcher; after: HookCallbackMatcher } {
   const inside = placer([cwd, ...open]), inWork = placer([cwd]), times = new Map<string, number>()
   // 같은 자리가 되풀이해 막히면 멈추라고 하고, 환경의 장부에도 센다
   const told = (program: string, place: string, log: string | undefined, say: string): string => {
@@ -36,7 +37,7 @@ export function wallHooks(cwd: string, open: string[], o: { kind: BlockedKind; o
   const before: HookCallback = async (h) => {
     if (h.hook_event_name !== 'PreToolUse') return {}
     const at = target(h.tool_input, cwd)
-    return at && !inside(at) ? { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: told(h.tool_name, at, ledgerFolder(at, inside), folderSay(at, { inWork, inOpen: inside })) } } : {}
+    return at && !inside(at) && !o.own?.path(at, '') ? { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: told(h.tool_name, at, ledgerFolder(at, inside), folderSay(at, { inWork, inOpen: inside })) } } : {}
   }
   const after: HookCallback = async (h) => {
     if (h.hook_event_name !== 'PostToolUseFailure') return {}
