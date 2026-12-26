@@ -3,6 +3,7 @@ import path from 'node:path'
 import { readYaml, writeYaml } from './yamlFile.js'
 import { manuscriptInfo } from './manuscript.js'
 import { NOTE_DIRS, WorkbenchError, type Workbench } from './workbench.js'
+import { REMOVING } from './wipe.js'
 import { t } from './i18n.js'
 import { TRASH_DAYS, type TrashedNote } from '@rw/core/contract/research'
 export type { TrashedNote }
@@ -63,6 +64,8 @@ export function listTrashIn(root: string, now = new Date()): TrashedNote[] {
     const at = typeof y.at === 'string' && !Number.isNaN(Date.parse(y.at)) ? y.at : fs.statSync(dir).mtime.toISOString()
     const until = new Date(Date.parse(at) + TRASH_DAYS * DAY)
     if (until.getTime() <= now.getTime()) { fs.rmSync(dir, { recursive: true, force: true }); continue }
+    // 저장 공간 정리가 떼어 두고 다 지우지 못한 것 (appTrash.ts)은 되살릴 노트가 아니다
+    if (e.name.startsWith(REMOVING)) continue
     // 본문을 옮기지 못하고 기록만 남은 폴더(12/26에 고친 버그)는 되살릴 것이 없다
     if (fs.readdirSync(dir).every((f) => f === INFO)) continue
     out.push({ id: e.name, name: typeof y.name === 'string' ? y.name : e.name, from: typeof y.from === 'string' ? y.from : '', at, until: until.toISOString() })

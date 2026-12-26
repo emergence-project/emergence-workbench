@@ -2,7 +2,8 @@
 // 세는 코드는 글(COUNT)로 둔다: 내려받는 앱은 서버를 한 파일로 묶어, 옆에 둔 파일을 스레드로 띄우지 못한다 (scripts/bundle-app.mjs).
 import { Worker } from 'node:worker_threads'
 
-export interface Size { files: number; bytes: number }
+/** newest = 가장 나중에 고친 파일의 때 (ms, 파일이 없으면 0). 정리 목록이 그 사이 바뀌었는지 견준다 */
+export interface Size { files: number; bytes: number; newest: number }
 export interface Counting {
   /** 다 세면 끝난다. 멈추면(stop) 그대로 끝나고, 스레드가 죽으면 실패한다 */
   done: Promise<void>
@@ -17,17 +18,17 @@ const COUNT = `
 const fs = require('node:fs'), path = require('node:path')
 const { parentPort, workerData } = require('node:worker_threads')
 for (const [key, targets] of workerData) {
-  let files = 0, bytes = 0
+  let files = 0, bytes = 0, newest = 0
   const left = [...targets]
   while (left.length) {
     const at = left.pop()
     try {
       const st = fs.lstatSync(at)
-      if (st.isFile()) { files++; bytes += st.size }
+      if (st.isFile()) { files++; bytes += st.size; newest = Math.max(newest, st.mtimeMs) }
       else if (st.isDirectory()) for (const name of fs.readdirSync(at)) left.push(path.join(at, name))
     } catch {}
   }
-  parentPort.postMessage([key, { files, bytes }])
+  parentPort.postMessage([key, { files, bytes, newest }])
 }
 `
 

@@ -4,6 +4,7 @@ import path from 'node:path'
 import { buildLibraryNoteMainTex, buildSettingTex, parseLatexErrors, type LatexTemplate } from '@rw/core'
 import { placeTemplateFiles } from './latexFiles.js'
 import { t } from './i18n.js'
+import { holdWhile } from './inUse.js'
 import { bibOutside, boxFailed, boxFailedText, texBox, withOutside } from './texBox.js'
 import type { CompileResult } from '@rw/core/contract/research'
 
@@ -55,7 +56,7 @@ export function compileLibraryNote(library: string, preambles: string[], note: s
     return { ok: outcome.ok, durationMs: Date.now() - started, hasPdf, problems: outcome.problems, logTail: log.split('\n').slice(-40).join('\n') }
   })
   queues.set(buildDir, next)
-  return next
+  return holdWhile(buildDir, next)
 }
 
 /** latexmk를 띄우지 못했을 때의 글: 대개 TeX가 없는 컴퓨터라서, 무엇을 깔고 어디서 확인하는지까지 적는다 */

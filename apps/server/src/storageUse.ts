@@ -1,4 +1,4 @@
-// 앱이 쌓은 것의 개수와 크기 (명세 93의 읽기 조각). 읽기만 한다: 지우기 · 옮기기는 여기 없다.
+// 앱이 쌓은 것의 개수와 크기 (명세 93의 읽기 조각). 읽기만 한다: 지우기 · 옮기기는 storageTidy.ts에 있다.
 // 노트 · 원고 · 개념노트 · 그림 · 일지 · 맡긴 일은 세지 않는다(정리 대상이 아니다).
 // 앱이 새 폴더에 파일을 쌓게 하면 여기에 묶음을 더한다 (12/26: 가장 큰 폴더들이 이 목록에 없어 화면에 보이지 않았다).
 import fsp from 'node:fs/promises'
@@ -22,7 +22,7 @@ export interface StoragePlaces {
   home?: string | undefined
 }
 
-const names = async (dir: string) => fsp.readdir(dir, { withFileTypes: true }).catch(() => [])
+export const names = async (dir: string) => fsp.readdir(dir, { withFileTypes: true }).catch(() => [])
 
 /** 에이전트 대화의 파일을 둘로 가른다. 보관하며 원문을 압축한 대화(agentTidy.ts)는 압축 파일이 있는 대화의 두 파일이다 */
 async function chatFiles(dir: string): Promise<{ packed: string[]; open: string[] }> {
@@ -33,7 +33,7 @@ async function chatFiles(dir: string): Promise<{ packed: string[]; open: string[
 }
 
 /** git 밖 작업물(폴더에 .gitignore)의 옛 판. 가장 새 판의 사본은 지금 판이라 세지 않는다 */
-async function oldVersions(wb: string): Promise<string[]> {
+export async function oldVersions(wb: string): Promise<string[]> {
   const root = path.join(wb, OUTPUTS_DIR), out: string[] = []
   for (const e of await names(root)) {
     if (!e.isDirectory() || !(await names(path.join(root, e.name))).some((x) => x.name === '.gitignore')) continue
@@ -45,7 +45,7 @@ async function oldVersions(wb: string): Promise<string[]> {
 }
 
 /** 지금 라이브러리가 아닌 개념 색인 (sqlite와 그 -wal · -shm) */
-async function oldIndexes({ configDir, libraryPath }: StoragePlaces): Promise<string[]> {
+export async function oldIndexes({ configDir, libraryPath }: Pick<StoragePlaces, 'configDir' | 'libraryPath'>): Promise<string[]> {
   const now = libraryPath && path.basename(ConceptIndex.fileFor(configDir, libraryPath))
   const dir = path.join(configDir, 'index')
   return (await names(dir)).filter((e) => /^concepts-[0-9a-f]+\.sqlite/.test(e.name) && !(now && e.name.startsWith(now))).map((e) => path.join(dir, e.name))
@@ -68,6 +68,7 @@ async function targetsOf(at: StoragePlaces): Promise<Record<StorageKind, string[
     'note-trash': at.workbenches.map((w) => path.join(w, '.trash')),
     'moved-records': at.workbenches.map((w) => path.join(w, COMMENTS_DIR, MIGRATED_DIR)),
     'broken-edits': (await names(edits)).filter((e) => e.name.includes('.broken-')).map((e) => path.join(edits, e.name)),
+    'app-trash': inConfig('trash'),
     'open-chats': chats.open,
     'chat-uploads': inConfig('agent-uploads'),
     'chat-mockups': inConfig('agent-mockups'),
@@ -97,9 +98,13 @@ export class StorageMeter {
     let timer: NodeJS.Timeout | undefined
     await Promise.race([run.end, new Promise<void>((r) => { timer = setTimeout(r, WAIT_MS) })])
     clearTimeout(timer)
+    if (run.failed && this.run !== run && !this.closed) return this.use(places) // 정리하며 잊은 셈이다 (forget)
     if (run.failed) { if (this.run === run) this.run = undefined; throw run.failed }
     return run.rows.map((r) => ({ ...r }))
   }
+
+  /** 정리한 뒤: 다음에 물으면 새로 센다. 세는 중이던 것은 그만둔다 */
+  forget(): void { this.run?.counting?.stop(); this.run = undefined }
 
   /** 서버를 닫을 때 */
   close(): void { this.closed = true; this.run?.counting?.stop() }
@@ -110,7 +115,7 @@ export class StorageMeter {
     run.end = (async () => {
       const targets = await targetsOf(at)
       if (this.closed) return
-      run.counting = countFolders(StorageKind.options.map((k): [StorageKind, string[]] => [k, targets[k]]), (kind, size) => Object.assign(rows.find((r) => r.kind === kind)!, size, { counted: true }))
+      run.counting = countFolders(StorageKind.options.map((k): [StorageKind, string[]] => [k, targets[k]]), (kind, { files, bytes }) => Object.assign(rows.find((r) => r.kind === kind)!, { files, bytes, counted: true }))
       await run.counting.done
       if (!this.closed && rows.some((r) => !r.counted)) throw new Error('storage count stopped early')
     })().catch((e: unknown) => { run.failed = e instanceof Error ? e : new Error(String(e)) }).then(() => { run.endedAt = this.now() })
