@@ -45,7 +45,9 @@ export function researchLines(o: Brief, p: SharedParts): BriefLine[] {
   // 격리가 걸린 프로젝트 대화는 폴더 안의 코드와 자료를 쓰기 도구로 고친다 (명세 136 바꿀 것 3, 판정은 agentResearchWrite.ts)
   const fileWrites = boxed && isProjectChat(o.rid) && process.env.RW_AGENT_SANDBOX !== '0'
   // 고른 프로젝트만 고치고, 그 밖의 프로젝트 · 개념노트 · 앱 버그는 중앙 대화에 넘긴다 (11/19 사용자 결정)
-  const outside = `Everything outside it is read-only${o.rid === LIBRARY_RID ? '' : ', concept notes too'}: read there only when the work needs it. For a change there, or a bug in the app, call ${p.helpTool} once and go on with your work. If it is refused, tell the user.`
+  // 주제나 노트로 좁힌 대화: 노트는 그 범위만, 코드와 자료는 이 프로젝트 저장소 어디나 (12/26 사용자). 판정은 전부터 그랬고(agentResearchWrite.ts는 범위를 보지 않는다) 이 줄이 막고 있었다
+  const narrow = (o.scope.kind === 'topic' || o.scope.kind === 'note') && o.write !== 'read'
+  const outside = `${narrow ? 'Edit notes only there; code and data may be changed anywhere in this repository. Other projects and concept notes are read-only' : `Everything outside it is read-only${o.rid === LIBRARY_RID ? '' : ', concept notes too'}`}: read there only when the work needs it. For a change there, or a bug in the app, call ${p.helpTool} once and go on with your work. If it is refused, tell the user.`
   return [
     ...L('scope', `You are working inside Emergence Workbench on the project "${o.title}" (project id ${o.rid}). The current folder is its repository.`,
       `Scope: ${p.scope}. ${o.scope.kind === 'all' ? 'Read any project when the work needs it. Changing another project or a concept note asks the user each time; change only what the work needs there.' : outside}`,

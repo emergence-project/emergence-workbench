@@ -1,5 +1,10 @@
 import { expect, test } from 'vitest'
-import { answerModel, roomOf } from './CentralRoom'
+import { answerModel, answerPerm, roomOf } from './CentralRoom'
+
+test('an answer shows the permission it was asked with, read from the answer itself', () => {
+  expect(answerPerm({ fold: true })).toBe('read')
+  expect(answerPerm({})).toBe('talk')
+})
 
 test('an older server sends a room without a log: the screen fills it in', () => {
   const old = JSON.parse('{"host":"claude-code","members":[],"rules":{"hostInvite":true,"defaultPerm":"talk","callMax":2},"asking":[]}')

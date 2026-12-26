@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChatRow } from './api'
-import { isUnseenIn, myTurn, seenWith, toAnswer, todosNow, type Seen } from './agentSeen'
+import { isUnseenIn, isWatching, myTurn, putOnScreen, seenWith, toAnswer, todosNow, type Seen } from './agentSeen'
+import { newlyAsks } from './chatSound'
 
 const base: Seen = { since: '2026-11-16T00:00:00Z', ids: {} }
 const chat = (o: Partial<{ id: string; state: 'idle' | 'running' | 'waiting' | 'queued' | 'stopped' | 'error'; archived: boolean; updated: string; tasks: number; unopened: boolean }> = {}) =>
@@ -52,5 +53,31 @@ describe('끝난 대화의 할 일 (12/26)', () => {
     expect(states({ state: 'running', todos })).toEqual(['completed', 'in_progress'])
     expect(states({ state: 'stopped', wait: 'ask', todos } as never)).toEqual(['completed', 'in_progress'])
     expect(states({ state: 'idle', tasks: 1, todos })).toEqual(['completed', 'in_progress'])
+  })
+})
+
+describe('보고 있는 대화는 소리를 내지 않는다', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+  const look = (visibilityState: string, focus: boolean) => vi.stubGlobal('document', { visibilityState, hasFocus: () => focus })
+  const fresh = () => newlyAsks(new Map([['a', false], ['b', false]]), new Map([['a', true], ['b', true]]), isWatching)
+  it('앱 창을 보고 있고 그 대화가 화면에 떠 있을 때만 뺀다', () => {
+    const off = putOnScreen('a')
+    look('visible', true)
+    expect(fresh()).toEqual(['b'])
+    look('visible', false) // 다른 앱이 앞
+    expect(fresh()).toEqual(['a', 'b'])
+    look('hidden', true) // 다른 탭 · 최소화
+    expect(fresh()).toEqual(['a', 'b'])
+    look('visible', true)
+    off() // 다른 화면으로 옮김
+    expect(fresh()).toEqual(['a', 'b'])
+  })
+  it('두 곳에 떠 있으면 한 곳을 닫아도 보고 있는 것이다', () => {
+    look('visible', true)
+    const one = putOnScreen('a'), two = putOnScreen('a')
+    one()
+    expect(isWatching('a')).toBe(true)
+    two()
+    expect(isWatching('a')).toBe(false)
   })
 })

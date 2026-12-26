@@ -97,14 +97,19 @@ describe('PDF 코멘트 파일', () => {
     expect(pendingQuestions(root, '지시')).toEqual([expect.objectContaining({ target: 'project', body: '그림 2를 다시 그려 줘' })])
   })
 
-  it('읽은 뒤 바뀐 파일은 다시 쓰지 않고, 답이 달린 코멘트는 지우지 않는다', () => {
+  it('읽은 뒤 바뀐 파일은 다시 쓰지 않고, 답이 달린 코멘트는 답도 지운다고 할 때만 지운다', () => {
     addComment(root, 'paper-x', { kind: '질문', title: '논문 x', page: 1, text: '질문' }, at)
     const old = readComments(root, 'paper-x').hash
     fs.appendFileSync(path.join(root, 'comments/paper-x.md'), '\n### 답 · claude · 2026-10-01 17:00\n답\n- 상태: 답함\n')
     const before = file('paper-x')
     expect(() => updateComment(root, 'paper-x', 'c-20261001-1612', { state: '끝냄' }, old)).toThrow(/바뀌었음/)
-    expect(() => deleteComment(root, 'paper-x', 'c-20261001-1612', readComments(root, 'paper-x').hash)).toThrow(/지우지 않습니다/)
+    expect(() => deleteComment(root, 'paper-x', 'c-20261001-1612', readComments(root, 'paper-x').hash)).toThrow(/확인한 뒤에/)
     expect(file('paper-x')).toBe(before)
+    // 묻는 사이 답이 붙은 옛 해시로는 답도 지운다고 해도 지우지 않는다
+    expect(() => deleteComment(root, 'paper-x', 'c-20261001-1612', old, true)).toThrow(/바뀌었음/)
+    expect(file('paper-x')).toBe(before)
+    expect(deleteComment(root, 'paper-x', 'c-20261001-1612', readComments(root, 'paper-x').hash, true).comments).toEqual([])
+    expect(file('paper-x')).not.toContain('### 답 · claude')
   })
 
   it('답이 없는 코멘트는 지우고 나머지는 바이트 그대로 둔다', () => {
@@ -600,6 +605,19 @@ describe('기록 API', () => {
     const deleted = await app.inject({ method: 'DELETE', url: `${url}/${entry.id}?baseHash=${changed.json().hash}` })
     expect(deleted.statusCode).toBe(200)
     expect(deleted.json().highlights).toEqual([])
+  })
+
+  it('답이 달린 기록은 answers=true로 보낼 때만 지운다 (12/26)', async () => {
+    const url = `${R}/comments/note-api-answered`
+    const added = await app.inject({ method: 'POST', url, payload: { kind: '질문', title: '노트', text: '왜?' } })
+    const id = added.json().entry.id
+    const replied = await app.inject({ method: 'POST', url: `${url}/${id}/reply`, payload: { text: '이어서' } })
+    expect(replied.statusCode).toBe(200)
+    const q = `${url}/${id}?baseHash=${replied.json().hash}`
+    expect((await app.inject({ method: 'DELETE', url: q })).statusCode).toBe(409)
+    const deleted = await app.inject({ method: 'DELETE', url: `${q}&answers=true` })
+    expect(deleted.statusCode).toBe(200)
+    expect(deleted.json().comments).toEqual([])
   })
 })
 

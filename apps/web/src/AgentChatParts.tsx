@@ -12,7 +12,7 @@ import type { TaskListRow } from './taskList'
 import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { store } from './store'
-import { asksMe, fixesMe, inBackground, isUnseen, myTurn, shownState, toAnswer, useSeen } from './agentSeen'
+import { asksMe, fixesMe, inBackground, isUnseen, isWatching, myTurn, shownState, toAnswer, useSeen } from './agentSeen'
 import { flash } from './flash'
 import { appInView } from './bannerQueue'
 import { armSound, claimSound, newlyAsks, soundForUser, soundPlan } from './chatSound'
@@ -254,7 +254,7 @@ export function useAgentNotify(): void {
     const asked = askedBefore.current
     const asks = new Map(countedChats(list).map((c) => [c.id, toAnswer(c)]))
     askedBefore.current = asks
-    const fresh = new Set(asked ? newlyAsks(asked, asks) : [])
+    const fresh = new Set(asked ? newlyAsks(asked, asks, isWatching) : [])
     const canShow = !!before && notifyOn() && notifyPermission() === 'granted' && !appInView()
     const news = canShow ? list.flatMap((c) => { const why = notifyWhy(before.get(c.id), c); return why ? [{ c, why }] : [] }) : []
     const sound = soundPlan(fresh, news.map(({ c }) => c.id))
