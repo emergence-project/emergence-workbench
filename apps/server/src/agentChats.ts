@@ -34,6 +34,7 @@ import { CC_COMMAND, promptFor, promptOf } from './agentPrompts.js'
 import { answerMockup, cancelMockupDelivery, closeMockups, deliverAfterCommand, takeMockupAnswers, undeliverDropped } from './agentMockupAsk.js'
 import { relayPrompt } from './agentRelay.js'
 export { editOf, fileEditOf, partsOfPatch, todosOf } from './agentItems.js'
+import { olderFile } from './agentChatOlder.js'
 import { packFile } from './agentTidy.js'
 export { handedAt, IDLE_MS, INTERRUPT_MS, LIVE, lastTouched, TASKS_MS, rowOf, type AgentChatsDeps, type Stored } from './agentChatsBase.js'
 export { inList } from './agentChatsList.js'
@@ -389,7 +390,7 @@ export class AgentChats extends AgentChatsResume {
     this.aborts.get(id)?.abort()
     cancelMockupDelivery(c)
     this.chats.delete(id)
-    for (const f of [this.fileOf(id), packFile(this.deps.dir, id)]) fs.rmSync(f, { force: true })
+    for (const f of [this.fileOf(id), packFile(this.deps.dir, id), olderFile(this.deps.dir, id)]) fs.rmSync(f, { force: true })
     this.deps.uploads?.remove(id)
     const w = this.workOf(c)
     if (c.worktree && w) void w.dispose(c.worktree, c.branch).catch((e: Error) => console.warn(`지운 대화의 작업 폴더를 치우지 못함: ${c.worktree}`, e.message))
