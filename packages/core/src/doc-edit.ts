@@ -2,7 +2,7 @@
  * 앱 문서에서 사용자가 고치고 승인하고 답할 때 글을 바꾸는 함수 (명세 133 PR 5). 글을 받아 글을 돌려준다: 파일 · git · 네트워크를 쓰지 않는다.
  * 건드리지 않은 줄은 바이트까지 그대로다. 줄 끝(CRLF)도 그 글의 것을 따른다. 서버(appDocsWrite.ts)와 화면이 함께 쓴다.
  */
-import { APPROVED_SECTIONS, changedAfterApproval, specApproval, specFrontMatter, unfenced, type SpecDoc } from './spec-doc.mjs'
+import { APPROVED_SECTIONS, changedAfterApproval, specApproval, specFrontMatter, specSection, unfenced, type SpecDoc } from './spec-doc.mjs'
 import { readTodo, TODO_FILE } from './dev-status.mjs'
 import { foldPath, protectedPaths } from './chat-protected.js'
 import { askRulesFor, denyWritePaths, FIXED_PROTECTED, okProtectedPath, protectedGroups } from './protected-edit.js'
@@ -144,6 +144,20 @@ const firstIn = (seen: string[], at: number) => seen.findIndex((l, i) => i > at 
 export const approvalWords = (day: string, commit: string, sum?: string) => `${day} 앱에서 「승인」 단추를 누름 · 글 \`${commit.slice(0, 12)}\`${sum ? ` · 칸 \`${sum.slice(0, 12)}\`` : ''}.`
 /** 앱의 「승인」 단추로 한 승인인가: on = 승인한 날짜 (specApproval) */
 export const pressedInApp = (text: string, on: string | null): boolean => on !== null && text.includes(`${on} 앱에서 「승인」 단추를 누름`)
+/** 「건드릴 영역」의 「고위험:」 줄에 전체 경로로 적은 파일. 줄에 파일과 쉼표 · 가운뎃점 말고 다른 말이 있으면 그 줄은 세지 않는다: 고친다는 뜻인지 앱이 풀이하지 않는다. 다른 줄에 딸린 줄(들여쓴 줄)도, 화면에서 가려질 수 있는 HTML이 든 글도 세지 않는다 */
+export function writtenFiles(text: string): string[] {
+  const { body } = specFrontMatter(text), area = specSection(body, '건드릴 영역') ?? ''
+  if (body.includes('<!--') || /<[a-z/]/i.test(area)) return []
+  return area.split('\n').flatMap((l) => {
+    const list = /^ ?(?:[-*]\s+)?고위험:((?:[\s,·]*`[^`\s*]+`)+)\s*\.?\s*$/.exec(l)?.[1] ?? ''
+    return [...list.matchAll(/`([^`]+)`/g)].map((m) => m[1]!).filter((p) => !p.endsWith('/'))
+  })
+}
+/**
+ * 앱에서 한 번 더 승인하면 달라지는 명세인가: 대화에서 말로 승인했고, 고위험 파일을 적었다. 카드 없이 합칠 때 앱은 앱에서 누른 승인만 센다 (12/26 사용자 결정)
+ */
+export const approvableAgain = (spec: SpecDoc, text: string): boolean =>
+  spec.kind === 'spec' && spec.approved && !spec.archived && spec.state !== '완료' && !pressedInApp(text, spec.approvedOn) && writtenFiles(text).length > 0
 /** 「승인」 칸의 첫 줄에 승인을 적는다. 앞의 승인과 사용자의 말은 그 아래에 남긴다. 칸이 없으면 글 끝에 만든다 */
 export function approveDoc(text: string, words: string): string {
   return edit(text, (seen, raw) => {

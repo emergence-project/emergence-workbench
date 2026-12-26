@@ -5,7 +5,7 @@
  * - 하나라도 아니거나 읽지 못하면 전처럼 카드로 묻는다. PR의 글과 에이전트의 말은 근거로 쓰지 않는다.
  * - 검토의 결과는 서버의 메모리에만 있다 (agentCentralReview.ts). 적는 길이 없고, 앱을 다시 켜면 사라져 묻는다.
  */
-import { APPROVED_SECTIONS, approvedParts, isProtected, specFrontMatter, specSection } from '@rw/core'
+import { APPROVED_SECTIONS, approvedParts, isProtected, writtenFiles } from '@rw/core'
 import type { AppDocs } from '@rw/core/contract/appDocs'
 import { z } from 'zod'
 import { pressedApproval, sectionsSum } from './appDocsApproval.js'
@@ -92,16 +92,6 @@ export function findingsOf(answer: string, key: string): { found: string[]; seve
   const said = /^판정 · (\S+) · 심각 (\d{1,3})$/.exec(lines.at(-1) ?? ''), n = marks.filter((x) => x === '심각').length, rest = lines.length - 1
   const whole = found.length === rest || (!found.length && rest === 1 && lines[0] === '없음')
   return { found: found.slice(0, FOUND_MAX), severe: said?.[1] === key && Number(said[2]) === n && whole && marks.every(Boolean) && found.length < FOUND_MAX ? n : null }
-}
-
-/** 「건드릴 영역」의 「고위험:」 줄에 전체 경로로 적은 파일. 줄에 파일과 쉼표 · 가운뎃점 말고 다른 말이 있으면 그 줄은 세지 않는다: 고친다는 뜻인지 앱이 풀이하지 않는다. 다른 줄에 딸린 줄(들여쓴 줄)도, 화면에서 가려질 수 있는 HTML이 든 글도 세지 않는다 */
-export function writtenFiles(text: string): string[] {
-  const { body } = specFrontMatter(text), area = specSection(body, '건드릴 영역') ?? ''
-  if (body.includes('<!--') || /<[a-z/]/i.test(area)) return []
-  return area.split('\n').flatMap((l) => {
-    const list = /^ ?(?:[-*]\s+)?고위험:((?:[\s,·]*`[^`\s*]+`)+)\s*\.?\s*$/.exec(l)?.[1] ?? ''
-    return [...list.matchAll(/`([^`]+)`/g)].map((m) => m[1]!).filter((p) => !p.endsWith('/'))
-  })
 }
 
 const Pr = z.object({

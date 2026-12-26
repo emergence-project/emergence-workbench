@@ -1,7 +1,7 @@
 // 앱 문서에서 고치고 승인하고 답할 때의 글 (명세 133 PR 5)
 import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { addTodo, answerSpec, answerTodo, applyPatches, approvalWords, approveDoc, approveIdea, cancelDoc, compareDoc, docHunks, docTabOf, docWay, doneTodo, hasChange, ideaApproved, lockOf, LOCKED_ONE_BY_ONE, lockSettings, mergeDoc, newPrivate, privateIn, readPatches, savedByUser, sectionAt, setFront, setLocked, withBody } from './doc-edit.js'
+import { addTodo, answerSpec, approvableAgain, answerTodo, applyPatches, approvalWords, approveDoc, approveIdea, cancelDoc, compareDoc, docHunks, docTabOf, docWay, doneTodo, hasChange, ideaApproved, lockOf, LOCKED_ONE_BY_ONE, lockSettings, mergeDoc, newPrivate, privateIn, readPatches, savedByUser, sectionAt, setFront, setLocked, withBody } from './doc-edit.js'
 import { approvalCommit, approvalMarks, comparedSum, changedAfterApproval, readSpecDoc, specApproval, type SpecPr } from './spec-doc.mjs'
 import { PROTECTED_LIST_FILE, protectedPaths } from './chat-protected.js'
 import { askRules, FIXED_PROTECTED } from './protected-edit.js'
@@ -252,5 +252,16 @@ describe('글마다의 잠금', () => {
     // 이미 목록과 어긋난 설정은 맞추지 않는다
     const drop = (key: 'ask' | 'denyWrite') => { const o = JSON.parse(json); const at = key === 'ask' ? o.permissions : o.sandbox.filesystem; at[key] = at[key].slice(1); return JSON.stringify(o, null, 2) }
     for (const key of ['ask', 'denyWrite'] as const) expect(() => lockSettings(drop(key), list, next), key).toThrow('이미 달라')
+  })
+})
+
+describe('앱에서 한 번 더 승인하는 명세', () => {
+  const doc = (ok: string, area = '고위험: `a/x.ts`') => `---\ngoal: 없음\n---\n# 5 보기\n\n**목표.** 하나.\n\n**건드릴 영역.** ${area}\n\n**완료 조건.**\n- [ ] C1. 하나(시험).\n\n**승인.** ${ok}\n`
+  const again = (text: string, path = '.agents/specs/5-a.md') => approvableAgain(readSpecDoc(text, { file: path }), text)
+  it('말로 승인했고 고위험 파일을 적었을 때만이다', () => {
+    expect(again(doc('2026-12-20 사용자: 「승인」'))).toBe(true)
+    expect(again(doc('2026-12-20 사용자: 「승인」', '없음'))).toBe(false)
+    expect(again(doc('승인 전.'))).toBe(false)
+    expect(again(doc(approvalWords('2026-12-20', 'a'.repeat(40))))).toBe(false)
   })
 })
