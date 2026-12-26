@@ -11,6 +11,7 @@
  * 서버로 정한 컴퓨터를 따로 보지 않는다: 서버가 꺼져도 다른 컴퓨터가 이어받는다.
  */
 import { CLAIM_TTL_MS, isLiveClaim, readClaims, releaseClaims, writeClaim, type ClaimDeps } from './feedbackClaims.js'
+import { publishFeedback } from './feedbackPublish.js'
 
 /** 적어 올린 뒤 이만큼 지나야 남은 쪽을 믿는다: 함께 적은 다른 컴퓨터의 올리기가 끝날 사이 */
 export const SETTLE_MS = 30_000
@@ -26,7 +27,9 @@ export interface OneComputer {
   release(key: string): Promise<void>
 }
 
-export function oneComputer(d: ClaimDeps, now: () => number = Date.now): OneComputer {
+/** publish를 주지 않으면 피드백 폴더를 올린다 (맡음의 파일이 거기 있다) */
+export function oneComputer(deps: Omit<ClaimDeps, 'publish'> & Partial<Pick<ClaimDeps, 'publish'>>, now: () => number = Date.now): OneComputer {
+  const d: ClaimDeps = { publish: () => publishFeedback(deps.dir), ...deps }
   /** 이 앱이 켜진 뒤 적어 올린 맡음. 여기 없는 이 컴퓨터의 맡음은 올라갔는지 모른다 (올리기 전에 앱이 멈췄을 수 있다) */
   const sent = new Set<string>()
   const live = (key: string) => { const c = readClaims(d.dir)[key]; return isLiveClaim(c, 0, now()) ? c : undefined }

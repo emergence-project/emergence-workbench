@@ -651,6 +651,7 @@
           "apps/server/src/agentPrompts.ts",
           "apps/server/src/app.ts",
           "apps/server/src/mcpChats.ts",
+          "apps/server/src/oneComputer.ts",
           "apps/server/src/personalRepo.ts",
           "apps/server/src/plugins/proposals/routes.ts",
           "apps/server/src/plugins/proposals/store.ts",

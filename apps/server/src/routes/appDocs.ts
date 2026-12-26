@@ -13,7 +13,6 @@ import { appFile } from '../agentPaths.js'
 import { parseBody, replies } from '../contract.js'
 import { devStatus, searchDocs, statusChats } from '../devStatus.js'
 import { machineName } from '../backup.js'
-import { publishFeedback } from '../feedbackPublish.js'
 import { git } from '../git.js'
 import { guideDocs } from '../agentEnvironments.js'
 import { t } from '../i18n.js'
@@ -46,7 +45,7 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
   }) : undefined
   // 저절로 여는 확인과 견줌은 한 컴퓨터만. 개인 저장소가 없으면 이 컴퓨터만 쓰는 것으로 본다 (피드백 맡기와 같다, routes/agentChats.ts)
   const { feedbackDir, feedbackSync } = opts
-  const claims = feedbackDir && opts.feedbackPublish && feedbackSync ? oneComputer({ dir: feedbackDir, machine: machineName(), pull: feedbackSync, publish: () => publishFeedback(feedbackDir) }) : undefined
+  const claims = feedbackDir && opts.feedbackPublish && feedbackSync ? oneComputer({ dir: feedbackDir, machine: machineName(), pull: feedbackSync }) : undefined
   const checker = writer && appDocsChecker({ docs, writer, configDir: opts.configDir, chats: () => ctx.agentChats, accounts: () => ctx.agentChats?.doneCheck, ...(claims && { claims }) })
   if (writer && checker) repeat(app, { first: 20_000, every: 60_000, run: () => docsRound(writer, checker, (m) => console.warn(m)), onError: (e) => console.warn(`앱 문서: ${e instanceof Error ? e.message : String(e)}`) })
   /** 쓰는 길은 화면의 사용자만: 에이전트의 요청은 거절한다 */
