@@ -19,7 +19,7 @@ code: [apps/web/src/appPassword.tsx, apps/server/src/appPassword.ts, apps/server
   - 여러 기기로 쓰기가 꺼진 컴퓨터(새 설치의 기본, 12/2)에서는 쪽 이름이 **에이전트 계정**, 첫 절이 **이 컴퓨터의 계정**입니다. 같은 표에 기기 고르기 · 다른 기기의 계정 줄 · 다른 기기에 더하기가 없습니다.
 - 맨 위의 **앱 비밀번호**(12/26)는 로그인 · 키 · 돈이 드는 설정을 바꿀 때 넣습니다. 서버가 그 요청마다 확인하고 그 일 하나만 합니다.
   - 묻는 일: AI 키 넣기 · 바꾸기 · 지우기, Claude · Codex 계정 추가 · 로그인 · 제거와 콘솔의 월 한도, 터미널에서 로그인, ChatGPT로 연결, GitHub · 구글 로그인과 로그아웃, 구글 클라이언트, 비공개 달력 주소 추가 · 제거, 서버 정하기, 다른 기기의 로그인 · 로그아웃 · 계정 제거, 이어서 할 계정과 「여기까지 쓰기」. 기본 계정 · 중앙이 쓸 계정 · 질문에 답할 AI는 쓴 만큼 돈을 낼 수 있는 것을 고를 때만 묻습니다.
-  - 계정 이름 보기, 로그인 취소, 로그인 도중의 코드 넣기에는 묻지 않습니다.
+  - 계정 이름 보기, 로그인 취소, 로그인 도중의 코드 넣기, 대화에서 계정 고르기에는 묻지 않습니다(12/26).
   - 다른 기기의 일은 누른 컴퓨터가 제 비밀번호로 확인하고 넘깁니다. 비밀번호는 넘기지 않습니다.
   - 정하지 않았으면 그 일을 누를 때 정하는 창이 먼저 뜹니다. 여덟 자 이상으로, 앱이 도는 컴퓨터의 화면에서만 정합니다. 바꾸기는 지금 비밀번호를 넣고 합니다.
   - 비밀번호는 컴퓨터마다 따로입니다. 앱은 비밀번호 대신 확인용 값(소금을 친 scrypt 해시)만 이 컴퓨터의 설정 폴더(`secrets/app-password.json`)에 둡니다.
@@ -92,7 +92,7 @@ code: [apps/web/src/appPassword.tsx, apps/server/src/appPassword.ts, apps/server
 <!-- en -->
 - The **App password** at the top (12/26) is entered to change sign-ins, keys and settings that cost money. The server checks it with each request and does only that one thing.
   - It is asked for adding, changing or removing an AI key; adding, signing in to or removing a Claude or Codex account and a Console monthly limit; Sign in in terminal; Connect ChatGPT; signing in to or out of GitHub and Google; the Google client; adding or removing a secret calendar address; setting the server; signing in, signing out or removing an account on another device; and the accounts to continue on with "Use up to". The default account, the account for Central and the AI for questions ask only when the choice may be billed by usage.
-  - Viewing account names, cancelling a sign-in and entering the code during a sign-in do not ask.
+  - Viewing account names, cancelling a sign-in, entering the code during a sign-in and choosing an account in a conversation do not ask (12/26).
   - For work on another device, the computer where it was pressed checks its own password and passes the work on. The password is not passed on.
   - If no password is set, pressing one of those opens the dialog to set it first. It needs at least eight characters and can be set only on the screen of the computer the app runs on. Changing it asks for the current password.
   - Each computer has its own password. The app keeps no password, only a value to check it with (a salted scrypt hash), in this computer's settings folder (`secrets/app-password.json`).

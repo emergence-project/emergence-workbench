@@ -79,15 +79,17 @@ function AccountTable({ onSaved }: { onSaved(message: string): void }) {
   const multi = useMultiDevice()
   const devices = useDevices(multi)
   const add = useMutation({
-    mutationFn: async ({ kind, name, type, limit, device, password }: { kind: AccountKind; name: string; type?: 'subscription' | 'console'; limit?: number; device?: string; password: string }) => {
-      if (!device) return ACCOUNT_API[kind].add(password, name, type, limit)
-      client.setQueryData(qk.devices, await accountJob(device, { op: 'add', kind, name, ...(type && { type }) }, password))
-      void client.invalidateQueries({ queryKey: accountKey(kind, false) })
-      onSaved(t('그 기기에 계정 추가를 걸었습니다. 받으면 표의 그 줄에 로그인 주소가 보입니다', 'Asked that device to add the account. Its sign-in link shows in the table once it takes it'))
-      return null
-    },
+    mutationFn: (sent: Promise<ClaudeAccounts | null>) => sent,
     onSuccess: (v) => { setErr(null); setAdding(false); if (v) client.setQueryData(accountKey(v.kind, remote), v) },
   })
+  // 비밀번호는 여기서 보내고 끝낸다: mutation에는 답만 맡긴다 (react-query는 받은 값을 한동안 갖고 있는다)
+  const sendAdd = async (kind: AccountKind, name: string, type: 'subscription' | 'console' | undefined, limit: number | undefined, device: string | undefined, password: string) => {
+    if (!device) return ACCOUNT_API[kind].add(password, name, type, limit)
+    client.setQueryData(qk.devices, await accountJob(device, { op: 'add', kind, name, ...(type && { type }) }, password))
+    void client.invalidateQueries({ queryKey: accountKey(kind, false) })
+    onSaved(t('그 기기에 계정 추가를 걸었습니다. 받으면 표의 그 줄에 로그인 주소가 보입니다', 'Asked that device to add the account. Its sign-in link shows in the table once it takes it'))
+    return null
+  }
   // 앱 비밀번호가 없으면 정하는 창이 먼저 뜬다 (명세 140)
   const openAdd = () => { setErr(null); passwordReady().then((ok) => { if (ok) setAdding(true) }, (e: Error) => setErr(e.message)) }
   const cli = { claude: !!here.claude?.cli, codex: !!here.codex?.cli }
@@ -196,7 +198,7 @@ function AccountTable({ onSaved }: { onSaved(message: string): void }) {
         </td></tr></tfoot>
       </table>
     </div>
-    {adding && <AddAccountDialog cli={cli} busy={add.isPending} {...(multi && a.at && { at: a.at })} onClose={() => setAdding(false)} onAdd={(kind, name, type, limit, device, password) => add.mutateAsync({ kind, name, type, limit, device, password })} />}
+    {adding && <AddAccountDialog cli={cli} busy={add.isPending} {...(multi && a.at && { at: a.at })} onClose={() => setAdding(false)} onAdd={(...a) => add.mutateAsync(sendAdd(...a))} />}
   </>)
 }
 

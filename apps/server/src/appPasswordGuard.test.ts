@@ -45,7 +45,7 @@ const call = (route: string, headers: Record<string, string>, extra: object = {}
 const why = (r: { json(): { password?: { why: string } } }) => r.json().password?.why
 
 /** 계정 · 키 · 로그인 · 돈 · 접속의 라우트로 볼 낱말. 이 낱말이 든 고치는 라우트는 표나 NOT_ASKED에 있어야 한다 */
-const ACCOUNT_WORDS = /account|password|login|logout|sign-?(in|out)|oauth|auth\b|credential|secret|token|\bkeys?\b|billing|payment|\bpay\b|limit|spend|credit|google|codex|claude|gemini|openai|anthropic|devices?\b|calendar|phone|chat-place|mcp|acp|\/setup\/(agents|personal)/i
+const ACCOUNT_WORDS = /account|password|login|logout|sign-?(in|out)|oauth|auth\b|credential|secret|token|\bkeys?\b|billing|payment|\bpay\b|limit|spend|credit|google|codex|claude|gemini|openai|anthropic|devices?\b|calendar|phone|chat-place|mcp|acp|\/setup\/(agents|personal)|agent-chats(\/+settings)?$|agent-central\/(messages|move)$|specs\/take$|\/tasks$|hand-over|tasks\/+next$|runs\/+check$|task-converts$|tasks\/+review$|verification\/promote|meaning\/start/i
 /** 주소의 이름 붙은 자리(:key 등)는 낱말로 보지 않는다 */
 const about = (route: string) => ACCOUNT_WORDS.test(route.replace(/:\w+/g, ''))
 
@@ -61,6 +61,24 @@ describe('앱 비밀번호를 묻는 일의 표', () => {
     expect(rows.filter((r) => r in NOT_ASKED)).toEqual([])
     // 표의 라우트는 모두 이 낱말로 잡힌다: 비슷한 라우트를 더하면 여기서 떨어진다
     expect(rows.filter((r) => !about(r))).toEqual([])
+  })
+
+  it('대화에서 계정을 고르는 라우트는 코드에서 찾아 모두 목록에 있고, 사용자의 화면에 비밀번호를 묻지 않는다 (C2)', async () => {
+    const files = ['routes', 'plugins'].flatMap((d) => fs.readdirSync(path.join(import.meta.dirname, d), { recursive: true, encoding: 'utf8' }).filter((f) => /\.ts$/.test(f) && !/\.test\.ts$/.test(f)).map((f) => path.join(import.meta.dirname, d, f)))
+    // claudeAccounts.ts는 pickOk · startOk를 만드는 곳이다
+    const found = files.filter((f) => path.basename(f) !== 'claudeAccounts.ts').flatMap((f) => {
+      let last = ''
+      return fs.readFileSync(f, 'utf8').split('\n').flatMap((line) => {
+        const m = /\bapp\.(post|put|patch|delete)\b[^(]*\(\s*['`]([^'`]+)/.exec(line)
+        if (m) last = `${m[1]!.toUpperCase()} ${m[2]}`
+        return /\b(pickOk|startOk)\(/.test(line) && !/export function/.test(line) ? [last] : []
+      })
+    })
+    expect(found.length).toBeGreaterThanOrEqual(13)
+    expect(found.filter((r) => !(NOT_ASKED[r] ?? '').startsWith('2026-12-26 사용자'))).toEqual([])
+    expect(found.filter((r) => !about(r))).toEqual([])
+    await asUser(app)
+    for (const r of found) expect(why(await call(r, SCREEN)), r).toBeUndefined()
   })
 
   it.each(rows)('%s: 비밀번호가 없거나 틀리면 하지 않는다 (C1 · C3)', async (route) => {

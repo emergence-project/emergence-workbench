@@ -65,8 +65,24 @@ export const PASSWORD_ROUTES: Readonly<Record<string, Guarded>> = {
   'POST /api/devices/:name/account-jobs': { when: (b) => b.op !== 'code' },
 }
 
+const IN_CHAT = '2026-12-26 사용자: 대화에서 고를 때는 비밀번호를 묻지 않는다'
 /** 계정 · 키 · 로그인과 닿지만 묻지 않는 라우트와 그 까닭. 새 라우트는 위의 표나 여기 가운데 한 곳에 적는다 (appPasswordGuard.test.ts) */
 export const NOT_ASKED: Readonly<Record<string, string>> = {
+  // 대화를 시작하거나 대화 안에서 계정을 고르는 곳. 에이전트가 돈이 드는 계정을 고르면 거절한다 (routes/claudeAccounts.ts pickOk · startOk)
+  'POST /api/agent-chats': IN_CHAT,
+  'POST /api/agent-chats/:id/settings': IN_CHAT,
+  'POST /api/agent-central/messages': IN_CHAT,
+  'POST /api/agent-work/specs/take': IN_CHAT,
+  'POST /api/researches/:rid/tasks': IN_CHAT,
+  'POST /api/researches/:rid/tasks/:id/hand-over': IN_CHAT,
+  'POST /api/researches/:rid/tasks/:id/next': IN_CHAT,
+  'POST /api/researches/:rid/tasks/:id/runs/:run/check': IN_CHAT,
+  'POST /api/researches/:rid/task-converts': IN_CHAT,
+  'POST /api/researches/:rid/tasks/:id/review': IN_CHAT,
+  'POST /api/researches/:rid/verification/promote': IN_CHAT,
+  'POST /api/researches/:rid/verification/meaning/start': IN_CHAT,
+  'POST /api/researches/:rid/verification/hand-over': IN_CHAT,
+  'POST /api/agent-central/move': '한도를 기다리는 대화를 사용자가 정해 둔 다음 계정으로 옮긴다. 돈이 드는지는 서버가 다시 본다',
   'POST /api/app-password': '비밀번호를 처음 정하는 곳. 앱이 도는 컴퓨터의 화면에서만',
   'PUT /api/app-password': '지금 비밀번호를 함께 받아 확인한다',
   'POST /api/app-password/forget': '잊었을 때의 길. 저장한 로그인과 키를 먼저 지우고, 앱이 도는 컴퓨터의 화면에서만',
