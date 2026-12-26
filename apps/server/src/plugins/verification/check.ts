@@ -16,6 +16,7 @@ import { LeanReport, type CheckStatus, type LeanItem } from '@rw/core/contract/v
 import type { LentPlace } from '../../agentLent.js'
 import { writeAtomic } from '../../fsutil.js'
 import { t } from '../../i18n.js'
+import { hold } from '../../inUse.js'
 import { WorkbenchError } from '../../workbench.js'
 import { newJob, runBoxed, tail, type Job } from './boxedRun.js'
 import { boxBlocked, elanHome, macBox, type Box } from './checkBox.js'
@@ -63,6 +64,8 @@ function saved(at: CheckAt): (Saved & { trusted: boolean }) | undefined {
 export interface CheckAt { rid: string; repo: string; configDir: string }
 /** 도는 검사나 받기 (앱에 하나) */
 let running: { rid: string; at: string; what: 'check' | 'library' | 'remove'; job: Job } | undefined
+/** 도는 동안 저장 공간 정리가 라이브러리와 작업 폴더를 지우지 않게 */
+const holdPlace = (at: CheckAt) => hold(path.join(at.configDir, 'verification'))
 
 const staleOf = (repo: string, s: Saved, setup: CheckSetup | undefined) => { try { return !setup || s.print !== setup.print || leanHash(repo, setup.lean) !== s.code } catch { return true } }
 
@@ -179,9 +182,11 @@ export async function fetchLibrary(at: CheckAt, o: RunOptions = {}): Promise<voi
   if (!lib) throw new WorkbenchError(409, t('받을 라이브러리가 없습니다', 'There is no library to download'))
   const job = newJob()
   running = { rid: at.rid, at: new Date().toISOString(), what: 'library', job }
+  const free = holdPlace(at)
   let error: string | undefined
   try { await getLibrary(at, lib, job, { box: o.box ?? macBox, on: o.on, limit: o.limit }) } catch (e) { error = e instanceof Error ? e.message : String(e) } finally {
     running = undefined
+    free()
     note(at.configDir, at.rid, { libraryError: error })
   }
 }
@@ -191,7 +196,8 @@ export async function removeLibrary(at: CheckAt): Promise<void> {
   const read = readCheck(at.repo), lib = read.config === 'ready' ? libraryOf(at.repo, read.setup) : undefined
   if (!lib) return
   running = { rid: at.rid, at: new Date().toISOString(), what: 'remove', job: newJob() }
-  try { await dropLibrary(at.configDir, lib.key) } finally { running = undefined }
+  const free = holdPlace(at)
+  try { await dropLibrary(at.configDir, lib.key) } finally { running = undefined; free() }
 }
 
 export async function runCheck(at: CheckAt, o: RunOptions = {}): Promise<void> {
@@ -202,6 +208,7 @@ export async function runCheck(at: CheckAt, o: RunOptions = {}): Promise<void> {
   const base = fs.realpathSync(folder), kept = path.join(base, 'lake')
   const started = now(), job = newJob()
   running = { rid: at.rid, at: started.toISOString(), what: 'check', job }
+  const free = holdPlace(at)
   let error: string | undefined, putBack = () => {}
   try {
     // 검사마다 새 이름의 폴더에서 돌린다: 앞 검사가 남긴 프로세스의 격리는 옛 이름만 연다. 앱이 도중에 꺼져 남은 것도 치운다
@@ -238,6 +245,7 @@ export async function runCheck(at: CheckAt, o: RunOptions = {}): Promise<void> {
   } finally {
     running = undefined
     try { putBack() } catch { /* 다음 검사가 치우고 다시 짓는다 */ }
+    free()
     note(at.configDir, at.rid, { last: { at: started.toISOString(), seconds: Math.round((now().getTime() - started.getTime()) / 1000), ...(error !== undefined && { error }) } })
   }
 }

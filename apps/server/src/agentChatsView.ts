@@ -1,10 +1,13 @@
 /** 대화를 바꾸지 않고 읽는 것 (agentChats.ts에서 나눔): 목록 · 하나 · 앱 밖에서 이어 보기 · 일하는 대화 · 다시 시작이 기다릴 대화 */
 import fs from 'node:fs'
-import type { Chat, ChatRow, WorkState } from '@rw/core/contract/agentChats'
+import { CENTRAL_RID, type Chat, type ChatRow, type WorkState } from '@rw/core/contract/agentChats'
 import { accountEnv } from './claudeAccounts.js'
 import { inList } from './agentChatsList.js'
+import { olderFile } from './agentChatOlder.js'
+import { packFile } from './agentTidy.js'
 import { interruptedCommands } from './agentInterrupted.js'
-import { LIVE, rowOf, wireOf } from './agentChatsBase.js'
+import { readJsonKeepingCorrupt } from './fsutil.js'
+import { LIVE, rowOf, wireOf, type Stored } from './agentChatsBase.js'
 import { AgentChatsRun } from './agentChatsRun.js'
 
 export abstract class AgentChatsView extends AgentChatsRun {
@@ -25,6 +28,37 @@ export abstract class AgentChatsView extends AgentChatsRun {
 
   work(): WorkState {
     return { chats: [...this.chats.values()].filter((c) => LIVE.has(c.state)).map((c) => ({ id: c.id, rid: c.rid, title: c.title, state: c.state, scope: c.scope, claims: c.claims })) }
+  }
+
+  // ---------- 저장 공간 정리 (명세 93, storageTidy.ts) ----------
+
+  /** 앱 휴지통으로 보내도 되는 대화인가: 보관하며 압축했고, 도는 일 · 작업 폴더 · 열린 PR · 저장하지 못한 것이 없다 */
+  private canLetGo(c: Stored): boolean {
+    return !!c.archived && !!c.packed && !c.main && c.rid !== CENTRAL_RID && !LIVE.has(c.state) && !(c.tasks ?? 0) && !this.sessions.has(c.id) && !this.queue.some((q) => q.id === c.id) && !c.worktree && !(c.pr && !c.merged) && !c.unsaved
+  }
+  /** 휴지통으로 보내도 되는 대화와 그 파일들 */
+  shelved(): { id: string; title: string; files: string[] }[] {
+    return [...this.chats.values()].filter((c) => this.canLetGo(c)).map((c) => ({ id: c.id, title: c.title, files: [this.fileOf(c.id), packFile(this.deps.dir, c.id), olderFile(this.deps.dir, c.id)].filter((f) => fs.existsSync(f)) }))
+  }
+  /** 목록에서 뺀다 (파일은 부르는 쪽이 옮긴다). 돌려준 함수는 다시 넣는다. 그 사이 쓰게 된 대화면 없음 */
+  letGo(id: string): (() => void) | undefined {
+    const c = this.chats.get(id)
+    if (!c || !this.canLetGo(c)) return undefined
+    this.chats.delete(id)
+    return () => { if (!this.chats.has(id)) this.chats.set(id, c) }
+  }
+  /** 되살린 파일의 대화를 목록에 다시 넣는다. 보관하며 압축한 대화의 파일만 받는다 */
+  takeBack(id: string): boolean {
+    if (this.chats.has(id)) return false
+    const c = readJsonKeepingCorrupt<Stored>(this.fileOf(id))
+    if (!c || c.id !== id || !c.archived || !c.packed) return false
+    this.chats.set(id, c)
+    this.deps.notify(rowOf(c))
+    return true
+  }
+  /** 에이전트가 열려 있거나 도는 대화들의 작업 폴더 (그 꾸러미는 쓰는 중이다) */
+  busyFolders(): string[] {
+    return [...new Set([...this.chats.values()].filter((c) => LIVE.has(c.state) || (c.tasks ?? 0) > 0 || this.sessions.has(c.id)).map((c) => this.cwdOf(c)))]
   }
 
   /**

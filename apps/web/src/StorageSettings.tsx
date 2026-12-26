@@ -18,6 +18,7 @@ const NAME: Record<StorageKind, { name: string; desc: string }> = {
   'note-trash': { name: t('노트 휴지통', 'Note trash'), desc: t('지운 지 15일이 지나면 비웁니다.', 'Emptied 15 days after a note is deleted.') },
   'moved-records': { name: t('옮기고 남은 옛 기록 파일', 'Old record files left after a move'), desc: t('새 형식으로 옮긴 뒤 남겨 둔 원본입니다.', 'Originals kept after moving to the new format.') },
   'broken-edits': { name: t('읽지 못한 수정 기록', 'Unreadable edit records'), desc: t('깨져서 옆에 치워 둔 파일입니다.', 'Broken files that were set aside.') },
+  'app-trash': { name: t('앱 휴지통', 'App trash'), desc: t('정리하며 옮겨 둔 것입니다. 15일이 지나면 비웁니다.', 'Things moved here when tidying. Emptied after 15 days.') },
   'open-chats': { name: t('에이전트 대화', 'Agent conversations'), desc: t('보관하지 않은 대화입니다.', 'Conversations that are not archived.') },
   'chat-mockups': { name: t('남겨 둔 시안 그림', 'Kept mockup pictures'), desc: t('작업 폴더를 치울 때 옮겨 둔 시안입니다.', 'Mockups moved here when a work folder was cleared.') },
   'server-log': { name: t('서버 기록 파일', 'Server log'), desc: t('앱 서버가 남긴 기록입니다.', 'What the app server has logged.') },
