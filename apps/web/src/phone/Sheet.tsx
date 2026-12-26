@@ -4,7 +4,10 @@ import { Icon } from '../icons'
 import { IconButton } from '../parts/Button'
 
 /** 열린 시트 하나가 이력에 두는 자리의 이름 */
-const marked = (): unknown => (history.state as { sheet?: unknown } | null)?.sheet
+const marked = (): unknown => {
+  const state: { sheet?: unknown } | null = history.state
+  return state?.sheet
+}
 let opened = 0
 
 /**
