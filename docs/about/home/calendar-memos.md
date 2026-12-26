@@ -10,12 +10,14 @@ goal:
   ko: 사용자는 어느 프로젝트에도 속하지 않는 생각을 홈에 적어 두고, 할 일이 되면 피드백 제안으로 옮긴다.
   en: The user jots down thoughts that belong to no project on Home, and moves them to a feedback suggestion when they become to-dos.
 summary:
-  ko: 어디에도 속하지 않는 앱 메모의 한 목록입니다. 홈의 위젯 「달력 메모」에 있고, 할 일이 되면 피드백 제안으로 옮깁니다. 메모는 개인 저장소로 맥 사이에 함께 보입니다.
-  en: The one list of loose app memos that belong nowhere. It is the Home widget "Memos", and a memo that becomes a to-do moves to a feedback suggestion. Memos show on every Mac through the personal repository.
-code: [apps/web/src/DayMemos.tsx, apps/server/src/routes/memos.ts, apps/server/src/looseMemos.ts, apps/web/src/api/memos.ts]
+  ko: 어디에도 속하지 않는 앱 메모의 한 목록입니다. 홈의 위젯 「달력 메모」에 있고, 누르면 메모 페이지에서 크게 읽고 고칩니다. 할 일이 되면 피드백 제안으로 옮깁니다. 메모는 개인 저장소로 맥 사이에 함께 보입니다.
+  en: The one list of loose app memos that belong nowhere. It is the Home widget "Memos", and clicking a memo opens it on the memos page to read and edit. A memo that becomes a to-do moves to a feedback suggestion. Memos show on every Mac through the personal repository.
+code: [apps/web/src/DayMemos.tsx, apps/web/src/MemoPage.tsx, apps/web/src/useMemos.ts, apps/web/src/memoTitle.ts, apps/server/src/routes/memos.ts, apps/server/src/looseMemos.ts, apps/web/src/api/memos.ts]
 ---
 <!-- ko -->
-- 어디에도 속하지 않는 메모의 한 목록은 홈의 위젯 「달력 메모」입니다. 기본 배치에서 한 일 달력 오른쪽에 있고, 배치 고치기로 옮기거나 뺄 수 있습니다. 그날 목록의 메모 줄은 이 위젯이 있을 때 그 줄로 갑니다.
+- 어디에도 속하지 않는 메모의 한 목록은 홈의 위젯 「달력 메모」입니다. 기본 배치에서 한 일 달력 오른쪽에 있고, 배치 고치기로 옮기거나 뺄 수 있습니다.
+- 위젯이나 달력의 그날 목록에서 메모를 누르면 메모 페이지(`#/memos/<메모>`)가 열립니다. 왼쪽은 메모 목록, 오른쪽은 고른 메모의 글 전체입니다. 「수정」을 누르면 그 자리가 넓은 입력란이 됩니다. 좁은 화면에서는 목록과 메모를 한 번에 하나씩 보입니다.
+- 메모 페이지의 목록은 제목과 태그만 보입니다. 제목은 글의 첫 줄이고, 태그는 글에 적은 `#말`입니다. 둘 다 글에서 읽으므로 따로 저장하지 않습니다. `#123` 같은 번호는 태그가 아닙니다.
 - 프로젝트에 속한 메모는 그 프로젝트의 기록에 있으니, 여기에는 잡다한 앱 메모만 둡니다.
 - 「＋ 메모 적기」를 눌러야 입력란이 열립니다(⌘↵ 저장, 내용 없이 Esc는 닫기). 적던 글은 홈을 떠났다 와도 남습니다.
 - 메모마다 수정 · 피드백 제안으로 옮기기 · 끝냄 · 삭제가 있습니다. 끝낸 메모는 「끝냄 n」에 모이고 거기서 다시 열 수 있습니다. 삭제는 되돌릴 수 없어 한 번 묻습니다. 그 메모만 지우고, 지우기 전 글은 개인 저장소의 git 이력에만 남습니다.
@@ -44,9 +46,15 @@ code: [apps/web/src/DayMemos.tsx, apps/server/src/routes/memos.ts, apps/server/s
   - 출처: #923
 - **달력 메모를 홈 위젯으로 바꾼다. 그 전에는 달력 아래 네 칸 전체에 있었다.** (2026-12-06)
   - 출처: #1065
+- **메모를 누르면 창이 아니라 메모 페이지에서 읽고 고친다.** (2026-12-26)
+  - 까닭: 긴 메모를 읽기 좋고, 여러 메모를 이어서 볼 수 있다.
+  - 다시 볼 때: 홈을 떠나지 않고 메모를 고치고 싶다는 말이 나올 때.
+  - 출처: 사용자 결정 (12/26)
 
 <!-- en -->
-- The one list of memos that belong nowhere is the Home widget "Memos". The default layout puts it to the right of the activity calendar, and Edit layout can move or remove it. A memo row in a day's list jumps to its row when this widget is shown.
+- The one list of memos that belong nowhere is the Home widget "Memos". The default layout puts it to the right of the activity calendar, and Edit layout can move or remove it.
+- Clicking a memo in the widget or in a day's list of the calendar opens the memos page (`#/memos/<memo>`). The list is on the left and the full text of the picked memo is on the right. "Edit" turns that place into a wide input. On a narrow screen the list and the memo show one at a time.
+- The list on the memos page shows only titles and tags. The title is the first line of the text, and a tag is a `#word` written in the text. Both are read from the text, so nothing extra is saved. A number such as `#123` is not a tag.
 - A project's memos already live in that project's records, so this list holds only loose app memos.
 - The input opens only when the user presses "＋ Write a memo" (⌘↵ saves; Esc closes it when empty). What the user was writing stays even if they leave Home.
 - Each memo has Edit · Move to a feedback suggestion · Mark done · Delete. Done memos gather in "Done n", where the user can reopen them. Delete cannot be undone, so it asks once. Only that memo goes; its text stays only in the git history of the user's personal repository.
@@ -75,3 +83,7 @@ code: [apps/web/src/DayMemos.tsx, apps/server/src/routes/memos.ts, apps/server/s
   - Source: #923
 - **Calendar memos become a Home widget. Before, they spanned all four columns under the calendar.** (2026-12-06)
   - Source: #1065
+- **Clicking a memo opens the memos page to read and edit it, not a dialog.** (2026-12-26)
+  - Why: a long memo is easier to read, and the user can go through several memos in a row.
+  - Revisit when: someone wants to edit a memo without leaving Home.
+  - Source: user decision (12/26)

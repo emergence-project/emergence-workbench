@@ -4,10 +4,10 @@
 .day-memos .day-list-h .btn svg { width: 14px; height: 14px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } /* 선 아이콘은 선 모양을 줘야 보인다 (12/12 22:43: ＋가 빈칸으로 보였다) */
 .memo-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--sp-2); align-items: center; padding: 2px 0 2px var(--sp-2); border-radius: var(--r-sm); font-size: var(--fs-sm); }
 .memo-row:hover { background: var(--bg-hover); }
-.day-memo-text { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; padding: var(--sp-1) 0; }
+/* 여백은 누르는 줄에: 자르는 글 상자에 두면 넷째 줄 윗부분이 여백에 비쳤다 (12/26) */
+.memo-open { min-width: 0; padding: var(--sp-1) 0; text-align: left; font: inherit; color: inherit; }
+.day-memo-text { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .memo-row.done .day-memo-text { color: var(--text-3); }
-.memo-row.flash-on { animation: memo-flash 1.6s ease-out; }
-@keyframes memo-flash { from { background: var(--hl-bg); } to { background: transparent; } }
 .memo-edit { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-1) var(--sp-2) var(--sp-2); }
 .memo-edit textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--fs-sm); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-2); resize: vertical; }
 .memo-edit textarea:focus { border-color: var(--line-strong); outline: none; }
@@ -17,3 +17,18 @@
 .memo-done { margin: var(--sp-1) 0 0; }
 .memo-done > summary { cursor: pointer; padding: var(--sp-1) var(--sp-2); color: var(--text-3); font-size: var(--fs-xs); }
 .memo-done > summary:hover { color: var(--text); }
+
+/* 메모 페이지 (MemoPage.tsx, 12/26): 왼쪽 목록은 제목과 태그, 오른쪽은 글 전체 */
+.stage.memo-page { grid-template-columns: 300px minmax(0, 1fr); }
+.memo-page-list { padding: var(--sp-2); }
+.memo-page-note { padding: var(--sp-4); }
+.memo-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-2); align-items: baseline; width: 100%; padding: var(--sp-2); border-radius: var(--r-sm); text-align: left; font-size: var(--fs-sm); }
+.memo-pick:hover, .memo-pick.on { background: var(--bg-hover); }
+.memo-pick-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.memo-pick.on .memo-pick-title { font-weight: var(--fw-medium); }
+.memo-pick.done .memo-pick-title { color: var(--text-3); }
+.memo-pick-tags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--sp-1); min-width: 0; }
+.memo-pick-tags .tag { margin-right: 0; }
+.memo-page-text { font-size: var(--fs-md); }
+.memo-page-edit { padding: 0; }
+.memo-page-edit textarea { font-size: var(--fs-md); line-height: 1.7; padding: var(--sp-3); min-height: 320px; resize: none; }
