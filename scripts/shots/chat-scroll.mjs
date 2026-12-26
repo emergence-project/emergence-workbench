@@ -86,6 +86,35 @@ await caseOf('chat-reopens-where-read', async (page) => {
   assert((await where(page)).left < 2, 'A conversation read to the end did not reopen at the end')
 })
 
+// 맥 앱 창의 WebKit은 판에 따라 보던 줄을 스스로 지키지 않는다 (overflow-anchor 없음). 크롬에서 그 기능을 끄고 본다
+await caseOf('chat-keeps-line-without-anchoring', async (page) => {
+  await page.addInitScript(() => {
+    const real = CSS.supports.bind(CSS)
+    CSS.supports = (/** @type {string} */ name, /** @type {string | undefined} */ value = undefined) => (name === 'overflow-anchor' ? false : value === undefined ? real(name) : real(name, value))
+    addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '* { overflow-anchor: none !important }'; document.head.append(s) })
+  })
+  await open(page)
+  assert((await where(page)).left < 2, 'Without anchoring, a conversation did not open at the end')
+  await page.locator(LIST).hover()
+  await page.mouse.wheel(0, -5000)
+  await settle(page)
+  const read = await where(page)
+  assert(read.left > 1000, 'The wheel did not scroll the conversation')
+  for (const px of [150, 60]) {
+    await page.evaluate(({ list, px }) => { const s = document.createElement('style'); s.textContent = `${list} > li[data-at] { padding-bottom: ${px}px }`; document.head.append(s) }, { list: LIST, px })
+    await settle(page)
+    const now = await where(page)
+    assert.deepEqual([now.line, now.off], [read.line, read.off], `Without anchoring, another line came up when the lines above became ${px}px longer`)
+  }
+  await page.mouse.wheel(0, -700)
+  await settle(page)
+  assert((await where(page)).left > read.left, 'Holding the line stopped the user from scrolling')
+  await leave(page); await back(page)
+  await page.locator('[data-ui="최신으로"]').click()
+  await settle(page)
+  assert((await where(page)).left < 2, 'Without anchoring, Latest did not go to the end')
+})
+
 /** 위로 올려 읽던 대화로 만든다: 다시 열면 「최신으로」가 보인다 */
 async function readUp(page) {
   await open(page)
