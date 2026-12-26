@@ -301,6 +301,14 @@ describe('승인', () => {
 })
 
 describe('답과 할 일', () => {
+  it('새 양식에서 「정할 것」이 두 번 나오면 그 칸에 답을 적고, 번호가 겹치면 까닭을 말하고 적지 않는다 (명세 146 PR 2)', async () => {
+    const two = (id: string) => `---\narea: 가\n---\n# 200 보기\n\n## 1. 목표\n\n글.\n\n## 4. 정할 것\n\n- Q1. 하나?\n\n## 11. 참고\n\n글\n\n## 4. 정할 것\n\n- ${id}. 둘?\n`
+    f.mainChanged(SPEC, two('Q1')); f.g(f.root, 'fetch', '-q', 'origin')
+    await expect(a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가' })).rejects.toThrow('같은 번호의 물음이 둘')
+    f.mainChanged(SPEC, two('Q2')); f.g(f.root, 'fetch', '-q', 'origin')
+    await a.writer.do({ op: 'answer', path: SPEC, id: 'Q2', words: '나' }); await settle(); await settle()
+    expect(f.onMain(SPEC)).toMatch(/- Q2\. 둘\?\n {2}- 답: 2026-12-25 · 나/)
+  })
   it('명세의 물음에 답하면 답 줄이 한 번 적히고, 새 대화 하나에 한 번 전해진다', async () => {
     const asks = async () => (await a.docs.now(SPEC))!.doc!.spec!.questions.filter((q) => !q.answer).length
     expect(await asks()).toBe(1)

@@ -6,8 +6,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { specLinkOf } from './contract/agentWork.js'
-import { branchAgent, changedAfterApproval, linkSpecPrs, readSpecDoc, specApproval, okKey, type SpecPr } from './spec-doc.mjs'
+import { branchAgent, changedAfterApproval, readSpecDoc, specApproval, okKey, type SpecPr } from './spec-doc.mjs'
 import { realFrom } from './spec-evidence.mjs'
+import { linkSpecPrs } from './spec-progress.mjs'
 
 const file = '.agents/specs/200-sample.md'
 const doc = (o: { front?: string; conditions?: string; approval?: string; extra?: string } = {}) => `---

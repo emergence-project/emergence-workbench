@@ -115,7 +115,7 @@ code:
   - 앞에 저장한 것이 바뀐 main에 맞지 않으면 새로 누른 것을 적지 않고, 앞의 글을 돌려줍니다. 얹지 못한 줄은 고치다 만 글에 남습니다.
   - 합친 뒤 7일 동안 「되돌리기」가 있습니다. 되돌리면 앞의 글과 같아집니다. 잠긴 글을 합치면 알림 종에 소식이 하나 옵니다.
   - GitHub에 닿지 못하면 이 컴퓨터에 두었다가 연결된 뒤 한 번만 보냅니다.
-- **승인**은 변경 · 정할 것 · 위험 · 확인할 것이 모두 있는 글에서 단추로 합니다. 명세는 쓰지 않은 에이전트가 자세한 글과 견준 뒤에만 단추가 나옵니다. 앱은 건드리는 고위험 · 잠긴 파일을 그 자리에 적습니다.
+- **승인**은 「승인할 내용」의 여섯 칸이 모두 있고 스무 줄 안인 글에서 단추로 합니다(옛 양식의 명세는 변경 · 정할 것 · 위험 · 확인할 것의 네 칸과 열 줄). 명세는 쓰지 않은 에이전트가 완료 조건 · 하지 않을 것을 비롯한 자세한 글과 견준 뒤에만 단추가 나옵니다. 앱은 건드리는 고위험 · 잠긴 파일을 그 자리에 적습니다.
   - 견줌이 실패하면 앱이 쉬었다가 두 번까지 다시 하고, 그 뒤에는 「다시 시도」로 합니다. 결과가 글에 들어가지 못했으면 다시 묻지 않고 적기만 다시 합니다. 견준 뒤 글이 바뀌었거나 견준 글을 알 수 없으면 다시 견줍니다.
   - 초안을 쓰는 대화에는 견준 결과를 넣어 달라고 전합니다. 같은 줄이 그 대화의 글이나 main에 이미 있으면 전하지 않습니다. 대화가 일을 멈춘 동안에는 다시 전하지 않고, 줄을 넣지 않은 채 차례를 마쳤으면 쉬었다가 두 번까지 다시 전합니다.
   - 바뀌는 곳은 원문 그대로 보입니다. 링크의 주소 · 들여쓰기 · 빈 줄이 바뀐 것도 보입니다.
@@ -291,7 +291,7 @@ code:
   - When an earlier save no longer fits the changed main, the app does not write the new action and gives the earlier text back. Lines that could not be placed stay in the unfinished edit.
   - Undo is there for 7 days after merging and makes the text the same as before. Merging a locked document leaves one news item on the notice bell.
   - When GitHub cannot be reached, the change stays on this computer and is sent once after the connection returns.
-- **Approving** is a button on a document that has the change, the decisions, the risk and what to check. For a spec, the button appears only after an agent that did not write it has compared it with the detailed text. The app lists the high-risk and locked files it touches there.
+- **Approving** is a button on a document that has all six parts of "What you approve" within twenty lines (a spec in the older form: the change, the decisions, the risk and what to check, within ten). For a spec, the button appears only after an agent that did not write it has compared it with the detailed text, including the conditions and what is not done. The app lists the high-risk and locked files it touches there.
   - When a comparison fails, the app waits and tries again up to twice. After that the user presses Try again. When the result did not get into the document, the app writes it again without asking again. A document that changed after the comparison, or whose compared text is unknown, is compared again.
   - Changes are shown as raw text, so a changed link address, indentation or empty line is visible.
   - When one of the five sections ("What you approve", goal, done conditions, exclusions, areas touched) changes after approval, the document waits for approval again and shows what changed. A change the user made on the screen is recorded as approved. It counts only when the merge of the pull request the app opened shows it. A `고침:` line written by an agent does not count.

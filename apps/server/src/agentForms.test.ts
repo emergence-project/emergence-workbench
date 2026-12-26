@@ -28,8 +28,8 @@ const IN_APP = GUIDE_KINDS.filter((k) => k !== 'outside')
 const heads = (md: string) => readForms(md).map((f) => f.name)
 /** 「확인할 것」은 화면 위젯의 이름이면서 칸 이름이다 (12/25 사용자 결정). 사전은 같은 이름을 두 번 두지 않아 화면 항목 하나가 둘을 맡는다 */
 const isField = (n: { name: string; kind?: string | undefined }) => n.kind === 'field' || n.name === '확인할 것'
-/** 칸 이름 열여섯 밖의 칸: 뜻이 같은 이름이 없는 것만 */
-const EXTRA = ['과정', '사용자 의견', '불편했던 점']
+/** 칸 이름 열아홉 밖의 칸: 뜻이 같은 이름이 없는 것만. 「승인」은 용어이고, 명세의 열두째 칸이 그 말을 제목으로 쓴다 */
+const EXTRA = ['과정', '사용자 의견', '불편했던 점', '승인']
 
 describe('양식의 정본', () => {
   it('말할 때 다섯, 글로 남길 때 여섯 (명세 133 PR 6c)', () => {
@@ -52,9 +52,9 @@ describe('양식의 정본', () => {
     for (const p of protectedPaths(read(PROTECTED_LIST_FILE)).filter((x) => x.startsWith(FORMS_DIR))) expect(fs.existsSync(appFile(p)), p).toBe(true)
   })
 
-  it('칸은 모아 둔 이름 열여섯만 쓰고, 이름 사전의 칸 이름과 같다', () => {
+  it('칸은 모아 둔 이름 열아홉만 쓰고, 이름 사전의 칸 이름과 같다', () => {
     const names = fieldNames(formsText())
-    expect(names).toHaveLength(16)
+    expect(names).toHaveLength(19)
     const known = [...names, ...EXTRA]
     for (const f of readForms(formsText())) expect(f.fields.map((x) => x.name).filter((n) => !known.includes(n)), f.name).toEqual([])
     expect(readNames(appFile(''))!.names.filter(isField).map((n) => n.name)).toEqual(names)
