@@ -152,7 +152,7 @@ export function WorkSection({ chat, work, onPick }: { chat: string; work: WorkBo
       </h3>
       {why && work.stale > 0 && <StaleWhy work={work} />}
       {fold.shown.map((r, i) => <WorkLine key={r.id} step={steps[i]} r={r} chat={chat} onPick={onPick} move={move} order={r.stage === 'todo' && fold.shown.filter((x) => x.stage === 'todo').length > 1} readonly={ro} />)}
-      {fold.rest.length > 0 && <TextButton sm muted className={open[0]?.stage !== 'doing' ? 'cb-more' : rest ? 'cb-more under' : 'cb-more under to-here'} data-ui="작업 목록 나머지" aria-expanded={rest} onClick={() => setRest(!rest)}>{t(`나머지 ${fold.rest.length}개`, `${fold.rest.length} more`)} {rest ? '⌄' : '›'}</TextButton>}
+      {fold.rest.length > 0 && <TextButton sm muted className={['cb-more', open[0]?.stage === 'doing' && 'under', !rest && 'to-here'].filter(Boolean).join(' ')} data-ui="작업 목록 나머지" aria-expanded={rest} onClick={() => setRest(!rest)}>{t(`나머지 ${fold.rest.length}개`, `${fold.rest.length} more`)} {rest ? '⌄' : '›'}</TextButton>}
       {work.loose.slice(hidden).map((s) => <LooseLine key={s.at} s={s} chat={chat} onPick={onPick} readonly={ro} />)}
       {work.loose.length > LOOSE_SHOWN && <TextButton sm muted className="cb-more" data-ui="작업 설명 정리 전 더 보기" aria-expanded={older} onClick={() => setOlder(!older)}>{t(`정리 전 ${work.loose.length - LOOSE_SHOWN}개 더`, `${work.loose.length - LOOSE_SHOWN} more not sorted`)} {older ? '⌄' : '›'}</TextButton>}
       {done.length > 0 && <TextButton sm muted className="cb-more" data-ui="작업 설명 완료한 요청" aria-expanded={more} onClick={() => setMore(!more)}>{t(`완료한 요청 ${done.length}`, `Finished requests ${done.length}`)} {more ? '⌄' : '›'}</TextButton>}

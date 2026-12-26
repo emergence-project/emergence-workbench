@@ -67,12 +67,14 @@ describe('작업 목록 절', () => {
     expect(workFold([row('w1', { stage: 'doing' })])).toMatchObject({ shown: [{ id: 'w1' }], rest: [] })
   })
 
-  it('진행 중인 작업은 직선으로 잇고, 시작 전 작업은 들여 쓴다. 진행 중이 없으면 선도 없다', () => {
+  it('점을 직선으로 잇고, 시작 전 작업은 들여 쓴다. 「ㄴ」자로 들어오는 것은 첫 시작 전 작업뿐이다', () => {
     const at = (...x: ('doing' | 'todo')[]) => x.map((stage) => ({ stage }))
-    expect(workSteps(at('doing', 'doing', 'todo'), true)).toEqual(['down', 'down', 'under down'])
+    expect(workSteps(at('doing', 'doing', 'todo'), true)).toEqual(['down', 'down', 'under turn down'])
     expect(workSteps(at('doing', 'doing'), false)).toEqual(['down', ''])
-    expect(workSteps(at('doing', 'todo', 'todo'), false)).toEqual(['down', 'under down', 'under'])
-    expect(workSteps(at('todo'), true)).toEqual([''])
+    expect(workSteps(at('doing', 'todo', 'todo'), false)).toEqual(['down', 'under turn down', 'under'])
+    // 진행 중인 작업이 없으면 들이지 않고 점만 잇는다
+    expect(workSteps(at('todo', 'todo'), false)).toEqual(['down', ''])
+    expect(workSteps(at('todo'), true)).toEqual(['down'])
   })
 
   it('작업이 둘 이상이면 줄을 끌어 차례를 정한다. 다른 컴퓨터의 대화는 읽기만 한다', () => {

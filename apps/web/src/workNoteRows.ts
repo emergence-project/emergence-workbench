@@ -85,11 +85,15 @@ export function looseAttach(s: WorkSaid): Attach {
 }
 
 /**
- * 줄마다 점에서 이어지는 선의 class (12/26 사용자 「진행 중인 것은 직선으로 잇고, 진행 예정인 것은 들여쓰기로 "ㄴ"자로」).
- * down = 다음 줄로 내려가는 직선, under = 들여 쓰고 「ㄴ」자로 들어오는 시작 전 작업. 진행 중인 작업이 없으면 들일 곳이 없어 선도 없다.
- * more = 뒤에 접힌 나머지가 있다
+ * 줄마다 점에서 이어지는 선의 class (12/26 사용자 「진행 중인 것은 직선으로 잇고, 진행 예정인 것은 들여쓰기로 "ㄴ"자로」 · 「"ㄴ"자는 한번만 쓰고, 예정 작업끼리는 다시 선으로」).
+ * down = 다음 점으로 내려가는 직선, under = 들여 쓴 시작 전 작업, turn = 진행 중인 선에서 「ㄴ」자로 들어오는 첫 시작 전 작업.
+ * 시작한 작업은 앞줄로 나온다. 진행 중인 작업이 없으면 들이지 않고 점만 잇는다. more = 뒤에 접힌 나머지가 있다
  */
 export function workSteps(shown: readonly { stage: WorkRow['stage'] }[], more: boolean): string[] {
-  if (shown[0]?.stage !== 'doing') return shown.map(() => '')
-  return shown.map((r, i) => [r.stage === 'todo' && 'under', (i < shown.length - 1 || (more && r.stage === 'todo')) && 'down'].filter(Boolean).join(' '))
+  const run = shown[0]?.stage === 'doing'
+  return shown.map((r, i) => [
+    run && r.stage === 'todo' && 'under',
+    r.stage === 'todo' && shown[i - 1]?.stage === 'doing' && 'turn',
+    (i < shown.length - 1 || (more && r.stage === 'todo')) && 'down',
+  ].filter(Boolean).join(' '))
 }
