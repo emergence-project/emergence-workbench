@@ -24,7 +24,7 @@ const NAME: Record<StorageKind, { name: string; desc: string }> = {
   accounts: { name: t('계정별 대화 원문', 'Conversation files of each account'), desc: t('계정 폴더 전체의 크기입니다. 파일 내용은 읽지 않습니다.', 'The size of the whole account folders. The files are not read.') },
   'verification-work': { name: t('기계 검증의 작업 폴더', 'Work folder of machine verification'), desc: t('받은 Lean 라이브러리와 검사용 사본입니다.', 'Downloaded Lean libraries and copies made for checks.') },
   'agent-packages': { name: t('에이전트가 받은 꾸러미', 'Packages agents downloaded'), desc: t('Lean(Mathlib) · 파이썬 꾸러미입니다. 필요하면 다시 받습니다.', 'Lean (Mathlib) and Python packages. Downloaded again when needed.') },
-  'chat-worktrees': { name: t('앱 고치기 대화의 작업 폴더', 'Work folders of app-fixing conversations'), desc: t('대부분 꾸러미(node_modules)입니다. 올리지 않은 고침이 있을 수 있습니다.', 'Mostly packages (node_modules). May hold changes that are not pushed.') },
+  'chat-worktrees': { name: t('앱 수정 대화의 작업 폴더', 'Work folders of app-fixing conversations'), desc: t('대부분 꾸러미(node_modules)입니다. 올리지 않은 수정이 있을 수 있습니다.', 'Mostly packages (node_modules). May hold changes that are not pushed.') },
 }
 
 const sum = (rows: StorageRow[]) => fileSize(rows.reduce((n, r) => n + r.bytes, 0))

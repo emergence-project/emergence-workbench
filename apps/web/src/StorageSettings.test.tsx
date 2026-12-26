@@ -22,7 +22,7 @@ describe('저장 공간 화면', () => {
   it('세는 동안 센 묶음의 크기와 지금까지의 합을 보이고, 세는 줄을 위에 둔다', () => {
     const s = text([row('open-chats', 'kept', 30), row('chat-worktrees', 'kept', null), row('figure-cache', 'cache', 2)])
     expect(s).toContain('지금까지 32.0 MB'); expect(s).toContain('다시 만들지 못하는 것 세는 중…'); expect(s).toContain('앱이 다시 만들 수 있는 것 2.0 MB')
-    expect(s.indexOf('앱 고치기 대화의 작업 폴더')).toBeLessThan(s.indexOf('보관하지 않은 대화'))
+    expect(s.indexOf('앱 수정 대화의 작업 폴더')).toBeLessThan(s.indexOf('보관하지 않은 대화'))
   })
   it('계정 폴더가 없으면 그 묶음을 보이지 않는다', () => {
     expect(text([row('accounts', 'account', 0)])).not.toContain('로그인 정보')
