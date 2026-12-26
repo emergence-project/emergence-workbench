@@ -38,8 +38,8 @@ export function pagesText(key: string, pages: readonly string[], from = 1, to = 
 }
 
 const LIGATURES: Record<string, string> = { ﬀ: 'ff', ﬁ: 'fi', ﬂ: 'fl', ﬃ: 'ffi', ﬄ: 'ffl', ﬅ: 'st', ﬆ: 'st' }
-/** 붙은 글자를 풀고 한글 · 악센트의 적는 꼴을 맞춘다. NFKC는 쓰지 않는다: 10²을 102와 같게 만든다 */
-const plain = (s: string) => s.normalize('NFC').replace(/[ﬀ-ﬆ]/g, (c) => LIGATURES[c]!)
+/** 붙은 글자를 풀고, 줄 가운데의 보이지 않는 하이픈을 떼고, 한글 · 악센트의 적는 꼴을 맞춘다. NFKC는 쓰지 않는다: 10²을 102와 같게 만든다 */
+const plain = (s: string) => s.normalize('NFC').replace(/\u00AD(?![ \t]*\r?\n)/g, '').replace(/[ﬀ-ﬆ]/g, (c) => LIGATURES[c]!)
 
 // 구절을 견주는 규칙. 같게 보는 것은 줄바꿈과 빈칸 · 줄 끝에서 나뉜 낱말 · 붙은 글자뿐이다. 대소문자 · 부호 · 숫자가 다르면 찾지 못한다.
 // 한 글자씩 견준다: 구절 전체를 정규식 하나로 만들면 긴 한국어 구절에서 「Stack overflow」로 멈춘다
@@ -51,9 +51,13 @@ const HYPHEN = /[-‐\u00AD]\s*/y
 /** 구절의 조각: 나뉜 낱말의 하이픈(PDF의 글에서 옮기면 「exam-↵ple」이 그대로 들어온다) · 빈칸 · 한 글자 */
 const TOKEN = /(?<=\p{L}\p{L})[-‐\u00AD]\s+(?=\p{Ll}{2})|\s+|[^]/gu
 const HANGUL = /\p{Script=Hangul}/u
-/** 구절의 양 끝이 낱말이나 수의 가운데이면 맞다고 하지 않는다: 「un-↵stable」의 stable, 「−0.53」의 0.53, 「1/2」의 1. 한글 낱말 뒤에는 조사가 붙으므로 그 끝은 보지 않는다 */
-const CUT_START = { letter: /(?:\p{L}|[\p{L}\p{N}][-‐–\u00AD](?:[ \t]*\r?\n\s*)?)$/u, number: /(?:\p{N}[.,/]?|[-‐–−])$/u }
-const CUT_END = { letter: /^(?:[-‐–\u00AD](?:[ \t]*\r?\n\s*)?)?(?!\p{Script=Hangul})\p{L}/u, number: /^[.,/‐–−-]?\p{N}/u }
+/**
+ * 구절의 양 끝이 낱말이나 수의 가운데이면 맞다고 하지 않는다: 「un-↵stable」의 stable, 「can’t」의 can, 「− 0.53」의 0.53, 「1/2」의 1.
+ * 진짜 뺄셈 앞에서 잘린 구절도 함께 걸리지만, 에이전트가 낱말째로 더 길게 옮기면 찾는다. 한글 낱말 뒤에는 조사가 붙으므로 그 끝은 보지 않는다
+ */
+const CUT_START = { letter: /(?:[\p{L}\p{M}−]|[\p{L}\p{N}](?:['’]|[-‐‑–\u00AD](?:[ \t]*\r?\n\s*)?))$/u, number: /(?:\p{N}[.,:]?|(?!\p{Script=Hangul})\p{L}|[-‐‑–−/]\s*)$/u }
+const CUT_END = { letter: /^(?:\p{M}|(?:['’]|[-‐‑–\u00AD](?:[ \t]*\r?\n\s*)?)?(?!\p{Script=Hangul})\p{L})/u, number: /^(?:[.,:]?\p{N}|\s*[-‐‑–−/]\s*\p{N})/u }
+const NEAR = 40
 const kindOf = (c: string) => (/\p{N}/u.test(c) ? 'number' as const : /\p{L}/u.test(c) ? 'letter' as const : undefined)
 
 function phraseSpans(text: string, phrase: string): { start: number; end: number }[] {
@@ -77,9 +81,10 @@ function phraseSpans(text: string, phrase: string): { start: number; end: number
     }
     return at
   }
-  const first = kindOf(toks[0]!), last = kindOf(toks.at(-1)!), endsHangul = HANGUL.test(toks.at(-1)!)
-  const cut = (start: number, end: number) => (first && CUT_START[first].test(text.slice(Math.max(0, start - 20), start)))
-    || (last && !endsHangul && CUT_END[last].test(text.slice(end, end + 20)))
+  // 「.53」도 수의 가운데다
+  const first = kindOf(/^[.,]\p{N}/u.test(phrase) ? toks[1]! : toks[0]!), last = kindOf(toks.at(-1)!), endsHangul = HANGUL.test(toks.at(-1)!)
+  const cut = (start: number, end: number) => (first && CUT_START[first].test(text.slice(Math.max(0, start - NEAR), start)))
+    || (last && !endsHangul && CUT_END[last].test(text.slice(end, end + NEAR)))
   const spans: { start: number; end: number }[] = []
   for (let at = text.indexOf(toks[0]!); at >= 0;) {
     const end = endFrom(at), ok = end !== undefined && !cut(at, end)
@@ -91,8 +96,8 @@ function phraseSpans(text: string, phrase: string): { start: number; end: number
 
 /** 구절이 있는 자리들. 쪽을 넘는 구절은 두 쪽의 글이 바로 이어질 때만 찾는다(사이에 머리글 · 쪽 번호가 있으면 찾지 못한다) */
 export function findInPages(key: string, pages: readonly string[], find: string, from = 1, to = pages.length): PaperText {
-  // 하이픈 뒤의 줄바꿈은 나뉜 낱말이 아니면 떼어 본다 (「non-↵Abelian」)
-  const phrase = plain(find).trim().replace(/([-‐–—])[ \t]*\r?\n\s*(?!\s|\p{Ll}{2})/gu, '$1')
+  // 낱말에 붙은 하이픈 뒤의 줄바꿈은 나뉜 낱말이 아니면 떼어 본다 (「non-↵Abelian」 · 「X-↵ray」)
+  const phrase = plain(find).trim().replace(/(?<=\S)([-‐–—])[ \t]*\r?\n\s*(?!\s)(?!(?<=\p{L}\p{L}[-‐]\s+)\p{Ll}{2})/gu, '$1')
   if (!phrase) throw new WorkbenchError(400, t('찾을 구절이 비어 있습니다', 'The phrase to find is empty'))
   if (phrase.length > FIND_MAX) throw new WorkbenchError(400, t(`찾을 구절은 ${FIND_MAX}자까지입니다`, `The phrase to find can have at most ${FIND_MAX} characters`))
   const [a, b] = range(key, pages, from, to)

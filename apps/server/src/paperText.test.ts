@@ -87,11 +87,16 @@ describe('paper text', () => {
       for (const [page, q] of [
         ['This is an un-\nstable phase.', 'stable phase'], ['a non-linear response', 'linear response'], ['the magnet-\nization here', 'the magnet'],
         ['the spin-1/2 chain', 'spin-1'], ['with S = 1/2 moments', 'S = 1'], ['gap is −0.53 meV', '0.53 meV'], ['errors below 10−9.', 'errors below 10'],
+        ['gap is −\n0.53 meV', '0.53 meV'], ['gap is − 0.53 meV', '0.53 meV'], ['S = 1/\n2 moments', 'S = 1'], ['about 10−\n3 of it', 'about 10'], ['is 0.53 meV', '.53 meV'],
+        ['We can’t exclude it', 'We can'], ['E = −J cos k', 'J cos k'], ['non‑stable phase', 'stable phase'], ['J2 = 0.5', '2 = 0.5'], ['ratio 1:2', 'ratio 1'],
       ] as const) expect([q, find([page], q).total]).toEqual([q, 0])
       expect(find(['This is un-', 'stable phase.'], 'stable phase').total).toBe(0)
       // 낱말째로 옮기면 찾는다
       expect(find(['an un-\nstable phase, spin-1/2 chain'], 'unstable phase, spin-1/2 chain').total).toBe(1)
-      expect(find(['a non-Abelian phase'], 'non-\nAbelian phase').total).toBe(1)
+      for (const [page, q] of [
+        ['a non-Abelian phase', 'non-\nAbelian phase'], ['the X-ray data', 'the X-\nray data'], ['in order – The gap', 'order –\nThe gap'], ['the mag\u00ADnetic order', 'the magnetic order'],
+        ['Size: 12 sites, 0.5, 2 K', '12 sites, 0.5'], ['약10개의 자리', '10개의 자리'], ['about 12 meV.', 'about 12'],
+      ] as const) expect([q, find([page], q).total]).toEqual([q, 1])
     })
 
     it('긴 한국어 구절도 찾는다', () => {
