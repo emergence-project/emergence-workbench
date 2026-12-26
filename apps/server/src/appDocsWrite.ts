@@ -9,17 +9,17 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { addTodo, approvalWords, approveDoc, approveIdea, cancelDoc, changedAfterApproval, compareDoc, comparedSum, doneTodo, hasChange,
+import { addTodo, approveIdea, cancelDoc, changedAfterApproval, compareDoc, comparedSum, doneTodo, hasChange,
   mergeDoc, newPrivate, oneLineWords, PROTECTED_LIST_FILE, readTodo, reviewSpec, sameCompared, sameSpec, TODO_FILE, withBody, type Reviewed, type Tried,
 } from '@rw/core'
 import { APP_RID } from '@rw/core/contract/agentChats'
 import type { AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { z } from 'zod'
-import { alreadyMerged, answerStep, approvedFile, approvedText, approveTell, bodyOf, byApp, byComment, cancelText, canUndo, chatOnBranch, closePr, commentNote, commentTold, commentWait, postComment, digest, directStep, dropText, editable, front, handText, hasDir, holderIn, isDue, Job, judgedBy, judgedOn, keepIn, keepOf, lockAgain, lockFiles, lockHead, lockJob, LOOK_GAP, mainText, messageOf, mineOf, missing, newJob, notFitting, notPublic, notPutYet, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, readStore, sameHead, SETTINGS_FILE, sinceOf, specOf, stale, STOP, stoppedWhy, strayFiles, taken, tellSpoken, tellText, titleOf, todosIn, wasPushed, wireOf, words, writeOut, type Did, type DocChat, type DocChats, type Note } from './appDocsJob.js'
+import { alreadyMerged, answerStep, approvedFile, bodyOf, byApp, byComment, cancelText, canUndo, chatOnBranch, closePr, commentNote, commentTold, commentWait, postComment, digest, directStep, dropText, editable, front, handText, hasDir, holderIn, isDue, Job, judgedBy, judgedOn, keepIn, keepOf, lockAgain, lockFiles, lockHead, lockJob, LOOK_GAP, mainText, messageOf, mineOf, missing, newJob, notFitting, notPublic, notPutYet, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, readStore, sameHead, SETTINGS_FILE, sinceOf, specOf, stale, STOP, stoppedWhy, strayFiles, taken, tellSpoken, tellText, titleOf, todosIn, wasPushed, wireOf, words, writeOut, type Did, type DocChat, type DocChats, type Note } from './appDocsJob.js'
 import { isMark, marksOn, markStep, reviewStep } from './appDocsMarks.js'
 import { chatId, LIVE } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow, PendingDocs } from './appDocs.js'
-import { sectionsSum, sha256 } from './appDocsApproval.js'
+import { approvedOn, approveStep, sectionsSum, sha256, toldStep } from './appDocsApproval.js'
 import { appBranch, type AppWork } from './appWorktree.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
@@ -148,6 +148,7 @@ export function appDocsWriter(d: WriteDeps) {
       // 앞의 저장 뒤 다섯 칸이 사용자의 저장 말고 다른 것으로 바뀌었으면, 이 글은 더는 사용자의 저장만이 아니다
       const own = !other && (!!s.saved?.includes(f.path) || (j.saved.includes(f.path) && !changedAfterApproval(f.before, f.after).length))
       j.saved = [...j.saved.filter((p) => p !== f.path), ...(own ? [f.path] : [])]
+      approvedOn(j, f, s.did, f.path === cur.path, own)
       j.files[f.path] = { before: (was && under.get(f.path)) ?? was?.before ?? f.before, after: f.after }
     }
     const was = { state: j.state, chat: j.chat }
@@ -160,7 +161,9 @@ export function appDocsWriter(d: WriteDeps) {
     j.lines.push(s.line)
     if (s.permit && (locked || s.did === 'words')) j.permits.push(s.permit)
     j.error = null
+    if (s.did === 'approve' || s.did === 'cancel') delete store.told?.[cur.path]
     if (told) {
+      if (s.did === 'approve') (store.told ??= {})[cur.path] = sectionsSum(next)
       // 맡은 대화가 바뀌었으면 새 대화는 앞의 것을 모른다: 앞에 한 일까지 전한다
       const moved = was.state === 'told' && was.chat !== told
       if (moved) j.notes = []
@@ -250,15 +253,8 @@ export function appDocsWriter(d: WriteDeps) {
     }
     if (!spec) throw new WorkbenchError(400, t('승인하는 글이 아닙니다', 'This doc is not one to approve'))
     if (b.op === 'approve') {
-      if (spec.state !== '승인 기다림') throw new WorkbenchError(409, t('승인을 기다리는 글이 아닙니다', 'This doc is not waiting for approval'))
-      if (!cur.commit) throw new WorkbenchError(409, t('아직 커밋하지 않은 초안입니다. 에이전트가 커밋한 뒤 다시 누르세요', 'This draft is not committed yet. Press again after the agent commits it'))
-      // 승인 줄에는 승인한 글의 커밋을 적는다: 아직 합치지 않은 고침이 다섯 칸에 있으면 그 글의 커밋이 없다
-      if (changedAfterApproval(cur.raw, cur.text).length) throw new WorkbenchError(409, t('고친 글을 합친 뒤에 승인할 수 있습니다', 'You can approve it after the edit is merged'))
-      return put(cur, approveDoc(cur.text, approvalWords(day, cur.commit, sectionsSum(cur.text))), {
-        tell: approveTell(cur.commit),
-        did: 'approve', line: `${day} 앱에서 「승인」 단추를 누름`, permit: `${day} 사용자가 앱에서 「승인」 단추를 누름`,
-        notes: [{ open: false, merged: true, text: approvedText(cur.path) }],
-      })
+      const { text, step } = approveStep(cur, spec, day)
+      return put(cur, text, step)
     }
     const text = cancelDoc(cur.text, day)
     if (text === null) throw new WorkbenchError(409, t('승인한 글이 아닙니다', 'This doc is not approved'))
@@ -456,6 +452,7 @@ export function appDocsWriter(d: WriteDeps) {
   // ---------- 멈춘 일 ----------
   /** 일을 잊는다. PR이 열려 있으면 닫지 않은 채 잊지 않는다: 닫지 못하면 버리지 않는다. 맡긴 대화의 PR은 닫지 않는다: 브랜치를 지우면 그 대화의 커밋이 사라진다 */
   async function letGo(j: Job): Promise<void> {
+    if (j.did.includes('approve')) delete store.told?.[j.path]
     if (!j.chat && await wasPushed(j)) {
       if ((await d.work.checks(j.dir, j.branch)).pr !== undefined) await closePr(j)
       else if (await d.work.prMerged?.(j.dir, j.branch, j.pr?.number)) { await finish(j); throw alreadyMerged() }
@@ -559,8 +556,13 @@ export function appDocsWriter(d: WriteDeps) {
       const pr = (await d.work.openPrs()).find((x) => x.branch === branch)
       return cancelled.find((p) => pr?.link && sameSpec(pr.link.spec, p)) ?? null
     },
-    /** 대화에서 말로 한 승인을 맡은 대화에 한 번 알린다 (appDocsJob.ts tellSpoken). main을 볼 때마다 부른다 */
-    spoken: () => tellSpoken(store, save, d.chats?.(), d.docs, holderOf),
+    /** 대화에서 말로 한 승인을 맡은 대화에 한 번 알리고(appDocsJob.ts tellSpoken), 초안에 한 승인을 기록한다. main을 볼 때마다 부른다 */
+    spoken: () => tellSpoken(store, save, d.chats?.(), d.docs, holderOf).finally(() => queue(async () => {
+      for (const [p, sum] of Object.entries(store.told ?? {})) {
+        const cur = await d.docs.now(p), got = cur && toldStep(cur, sum, today())
+        if (got) await put(cur, got.text, got.step)
+      }
+    })),
     /** 시험: 보내는 일이 끝날 때까지 */
     idle: async () => { await turn; while (running) await running },
   }
