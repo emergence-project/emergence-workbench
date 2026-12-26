@@ -195,14 +195,41 @@ describe('Markdown 그림 원본 모으기', () => {
     fs.symlinkSync(path.join(repo, 'embeds-pictures/b.svg'), path.join(notes, 'mine.svg'))
     for (const name of ['../../embeds-other/a.svg', 'linked.svg', 'folder/a.svg']) for (const parent of [true, false]) {
       const r = resolve(`![그림](${name})\n\n![[${name}]]`, [notes], parent, parent)
-      expect([name, r.files, r.inputs, r.figure(name), r.image(name, '1cm')]).toEqual([name, [], [], undefined, undefined])
+      const box = `\\fbox{\\texttt{${name}}}`
+      expect([name, r.files, r.inputs, r.outside, r.figure(name), r.image(name, '1cm')]).toEqual([name, [], [], [name], box, box])
     }
     // 프로젝트 안이면 노트 폴더 밖의 것도, 링크로 둔 것도 그대로 쓴다
     for (const name of ['../embeds-pictures/b.svg', 'mine.svg']) expect(resolve(`![[${name}]]`, [notes], true, true).figure(name)).toContain('figure-library-svg/note/')
     // 프로젝트의 그림 폴더가 통째로 밖을 가리키는 링크여도 같다
     fs.renameSync(own, `${own}-kept`)
     fs.symlinkSync(other, own)
-    try { expect(resolve('![[a.svg]]', [notes]).files).toEqual([]) } finally { fs.unlinkSync(own); fs.renameSync(`${own}-kept`, own) }
+    try { expect(resolve('![[a.svg]]', [notes])).toMatchObject({ files: [], outside: ['a.svg'] }) } finally { fs.unlinkSync(own); fs.renameSync(`${own}-kept`, own) }
+  })
+
+  it.each(['png', 'jpg', 'pdf'])('프로젝트 밖의 %s는 이름 상자로 두고, 없는 파일과 안쪽 그림은 전과 같다', (ext) => {
+    const { shared, notes, resolve } = setup(`inside-${ext}`)
+    const other = path.join(tmp, `embeds-other-${ext}`)
+    fs.mkdirSync(other)
+    fs.writeFileSync(path.join(other, `a.${ext}`), 'outside')
+    fs.writeFileSync(path.join(notes, `in.${ext}`), 'inside')
+    fs.symlinkSync(path.join(other, `a.${ext}`), path.join(notes, `linked.${ext}`))
+    const up = `../../embeds-other-${ext}/a`
+    // 확장자를 뺀 이름도 TeX가 찾아 읽으므로 같다
+    for (const name of [`${up}.${ext}`, up, path.join(other, `a.${ext}`), `linked.${ext}`, 'linked']) {
+      const text = `![캡션](${name})\n\n글 ![](${name}) 글\n\n![[${name}]]\n`
+      const r = resolve(text, [notes], true, true)
+      const tex = markdownToLatex(text, r)
+      expect(tex).not.toContain('\\includegraphics')
+      expect(tex.match(/\\fbox\{\\texttt\{/g)).toHaveLength(3)
+      expect([r.files, r.inputs, r.outside]).toEqual([[], [], [name]])
+    }
+    const kept = '![](in)\n\n![](gone.png)\n\n![](../../embeds-gone/a.png)\n'
+    const r = resolve(kept, [notes], true, true)
+    expect(r.outside).toEqual([])
+    expect(markdownToLatex(kept, r)).toBe(markdownToLatex(kept))
+    // 같은 이름의 라이브러리 그림이 있으면 그것을 쓴다
+    fs.writeFileSync(path.join(shared, `linked.${ext}`), 'library')
+    expect(resolve('![[linked]]', [notes], true, true)).toMatchObject({ outside: [], files: [{ name: `figure-library/library/linked.${ext}` }] })
   })
 
   it('빌드 하위 폴더나 파일의 심볼릭 링크를 따라 밖에 쓰지 않는다', () => {
