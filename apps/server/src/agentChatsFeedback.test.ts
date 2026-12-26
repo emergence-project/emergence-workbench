@@ -14,7 +14,7 @@ import { FeedbackAnswerBody } from '@rw/core/contract/agentChats'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
 import { addFeedbackComment, appendFeedback, listAllFeedback, writeFeedbackAnswer } from './feedback.js'
 import { readClaims } from './feedbackClaims.js'
-import type { PrOnGithub } from './feedbackFixedBy.js'
+import type { PrOnGithub } from './commitsInApp.js'
 import { writeFeedbackCloud } from './feedbackCloud.js'
 
 const FIX = path.resolve(import.meta.dirname, '../../../fixtures/sandbox-feedback')

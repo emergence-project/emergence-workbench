@@ -2,26 +2,9 @@
  * 피드백 처리의 결과로 적는 PR (12/26 피드백 「완료 조건」, agentFeedbackTick.ts가 쓴다).
  * 다른 대화의 PR이 이미 고쳤다고 적을 때(fixedByPr)와, 완료 조건에 app(✓)을 달 때(prInAppOrThrow) 그 번호를 확인한다.
  */
-import { z } from 'zod'
+import type { PrOnGithub } from './commitsInApp.js'
 import { t } from './i18n.js'
-import type { RepoGh } from './repoStatus.js'
 import { WorkbenchError } from './workbench.js'
-
-/** GitHub에서 읽은 PR 하나. none = 그 번호의 PR이 없다 */
-export type PrOnGithub = { state: 'OPEN' | 'CLOSED' | 'MERGED'; base: string; sha?: string } | 'none'
-const View = z.object({ state: z.enum(['OPEN', 'CLOSED', 'MERGED']), baseRefName: z.string(), mergeCommit: z.object({ oid: z.string() }).nullish() })
-
-/** 앱 저장소의 PR 하나를 번호로 읽는다. 읽지 못하면(연결 · 로그인) 던진다: 「없음」과 섞지 않는다 */
-export const prReader = (gh: RepoGh, root: string) => async (pr: number): Promise<PrOnGithub> => {
-  try {
-    const v = View.parse(JSON.parse(await gh(root, ['pr', 'view', String(pr), '--json', 'state,baseRefName,mergeCommit'])))
-    return { state: v.state, base: v.baseRefName, ...(v.mergeCommit && { sha: v.mergeCommit.oid }) }
-  } catch (e) {
-    const err: unknown = e && typeof e === 'object' ? Reflect.get(e, 'stderr') : undefined
-    if (/Could not resolve to a PullRequest/i.test(`${typeof err === 'string' ? err : ''}\n${e instanceof Error ? e.message : ''}`)) return 'none'
-    throw e
-  }
-}
 
 export interface FixedByDeps {
   inApp?: (sha: string) => Promise<boolean | undefined>

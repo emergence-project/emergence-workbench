@@ -1,6 +1,7 @@
 // 피드백 처리의 결과로 적는 PR (feedbackFixedBy.ts): 끝내 ✓를 달 수 없을 번호는 적지 않는다 (12/26 독립 검토)
 import { describe, expect, it, vi } from 'vitest'
-import { fixedByPr, prInAppOrThrow, prReader, type PrOnGithub } from './feedbackFixedBy.js'
+import { prReader, type PrOnGithub } from './commitsInApp.js'
+import { fixedByPr, prInAppOrThrow } from './feedbackFixedBy.js'
 
 const merged: PrOnGithub = { state: 'MERGED', base: 'main', sha: 'abc1234' }
 /** GitHub의 답 하나로 묻는다. 도는 앱에는 없는 PR */

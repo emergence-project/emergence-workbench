@@ -1,4 +1,22 @@
+import { z } from 'zod'
 import { git } from './git.js'
+import type { RepoGh } from './repoStatus.js'
+
+/** GitHub에서 읽은 PR 하나. none = 그 번호의 PR이 없다 */
+export type PrOnGithub = { state: 'OPEN' | 'CLOSED' | 'MERGED'; base: string; sha?: string } | 'none'
+const View = z.object({ state: z.enum(['OPEN', 'CLOSED', 'MERGED']), baseRefName: z.string(), mergeCommit: z.object({ oid: z.string() }).nullish() })
+
+/** 앱 저장소의 PR 하나를 번호로 읽는다 (12/26). 읽지 못하면(연결 · 로그인) 던진다: 「없음」과 섞지 않는다 */
+export const prReader = (gh: RepoGh, root: string) => async (pr: number): Promise<PrOnGithub> => {
+  try {
+    const v = View.parse(JSON.parse(await gh(root, ['pr', 'view', String(pr), '--json', 'state,baseRefName,mergeCommit'])))
+    return { state: v.state, base: v.baseRefName, ...(v.mergeCommit && { sha: v.mergeCommit.oid }) }
+  } catch (e) {
+    const err: unknown = e && typeof e === 'object' ? Reflect.get(e, 'stderr') : undefined
+    if (/Could not resolve to a PullRequest/i.test(`${typeof err === 'string' ? err : ''}\n${e instanceof Error ? e.message : ''}`)) return 'none'
+    throw e
+  }
+}
 
 /**
  * 피드백의 반영 커밋이 지금 돌고 있는 앱에 들어 있는가 (10/4 피드백 "반영했는지 안 했는지 어떻게 봐?").
