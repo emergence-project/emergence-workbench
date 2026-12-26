@@ -1,9 +1,11 @@
 /**
  * 명세(.agents/specs/) · 목표(.agents/goals/) 글 한 장을 읽는 함수 (명세 133). 앱 문서 화면, 서버, `pnpm agent:dev-status`가 이 파일 하나를 쓴다.
- * 스크립트는 설치 없이 node만으로 돌아야 해서 .ts가 아니라 .mjs로 두고 아무것도 import하지 않는다. 타입은 spec-doc.d.mts.
+ * 스크립트는 설치 없이 node만으로 돌아야 해서 .ts가 아니라 .mjs로 두고 spec-words.mjs(화면에 보일 말)만 import한다. 타입은 spec-doc.d.mts.
  * 글만 받는다: 파일 · git · 네트워크를 읽지 않는다. PR에서 정하는 값(진행 중, 맡은 에이전트)은 PR 목록을 인자로 받는다.
  * 글의 꼴은 .agents/specs/README.md에 있다.
  */
+import { areaNames, branchAgent, firstSentence, plain, readTry } from './spec-words.mjs'
+export { branchAgent }
 
 export const SPEC_STATES = ['작성 중', '승인 기다림', '승인함', '진행 중', '확인 기다림', '완료']
 /** 머리말 status에 적는 말. 나머지 넷은 본문과 PR에서 읽는다 */
@@ -19,10 +21,16 @@ export const BRIEF_COUNT = 6
 /** 승인할 내용의 줄 수: 옛 「내가 읽을 것」과 새 양식의 여섯 칸 */
 const BRIEF_LINES = 10, REPORT_LINES = 20
 const PART_HEAD = new RegExp(`^(?:\\*\\*|#{2,6}[ \\t]+(?:\\d+\\.[ \\t]*)?)(?:내가 읽을 것|${REPORT_PARTS.join('|')})(?=[.*(#\\s]|$)`)
-/** 정한 번호와 이름의 제목 (「## 3. 변경」)이면 그 번호, 아니면 0 */
-const partNumber = (l) => { const m = /^## (\d+)\.[ \t]+(.+?)[ \t]*$/.exec(l); return m && REPORT_PARTS[m[1] - 1] === m[2] ? Number(m[1]) : 0 }
-/** 맨 먼저 나오는 칸의 머리가 정한 번호와 이름의 제목이면 새 양식이다: 뒤에 다른 양식의 머리를 더해도 양식은 바뀌지 않는다. 주석은 화면에 보이지 않아 보지 않는다. lines = unfenced(본문) */
-export const isReport = (lines) => partNumber(lines.join('\n').replace(/<!--[\s\S]*?-->/g, '').split('\n').find((l) => PART_HEAD.test(l)) ?? '') > 0
+/** 정한 번호와 이름의 제목 (「## 3. 변경」, 뒤에 괄호 말이 있어도 된다)이면 그 번호, 아니면 0 */
+const partNumber = (l) => { const m = /^## (\d+)\.[ \t]+(.+?)(?:[ \t]*\([^)]*\))?[ \t]*$/.exec(l); return m && REPORT_PARTS[m[1] - 1] === m[2] ? Number(m[1]) : 0 }
+/**
+ * 새 양식인가: 「## 1. 목표」가 있고 그 앞에 옛 양식의 「내가 읽을 것」이 없다. 앞에 적은 「**참고** …」 같은 줄이나 뒤에 더한 다른 양식의 머리는 양식을 바꾸지 않는다.
+ * 「## 1. 목표」가 없으면 맨 먼저 나오는 칸의 머리가 정한 번호와 이름의 제목일 때다. 주석은 화면에 보이지 않아 보지 않는다. lines = unfenced(본문)
+ */
+export function isReport(lines) {
+  const heads = lines.join('\n').replace(/<!--[\s\S]*?-->/g, '').split('\n').filter((l) => PART_HEAD.test(l)), one = heads.findIndex((l) => partNumber(l) === 1)
+  return one < 0 ? partNumber(heads[0] ?? '') > 0 : !heads.slice(0, one).some((l) => /^[*#\d.\s]+내가 읽을 것/.test(l))
+}
 /** 새 양식에서 그 칸의 [제목 줄, 끝)들. 이름을 두 번 적었으면 모두 준다: 화면이 둘 다 그 칸에 보인다. name은 여럿이어도 된다 */
 export function reportRanges(lines, name) {
   const heads = lines.flatMap((l, i) => { const m = /^##[ \t]+(?:\d+\.[ \t]*)?(.+?)\.?[ \t]*#*$/.exec(l); return m ? [{ i, name: m[1].replace(/[ \t]*\([^)]*\)$/, '').trim() }] : [] })
@@ -60,12 +68,6 @@ export function specFrontMatter(text) {
   return { fields, body: text.slice(m[0].length) }
 }
 
-/** 머리말 area: 이름 하나나 `[이름, 이름]`(셋까지). 첫째가 주된 영역이다. 있는 이름인지와 수는 여기서 보지 않는다: 이름의 정본은 docs/about/index.yaml이고 시험(specFiles.test.ts)이 맞춘다 */
-function areaNames(v) {
-  const list = /^\[(.*)\]$/.exec(v ?? '')?.[1].split(',') ?? [v ?? '']
-  return [...new Set(list.map((x) => x.trim().replace(/^(["'])(.*)\1$/, '$2').trim()).filter(Boolean))]
-}
-
 /** 코드 울타리 안의 줄은 빈 줄로: 예시로 적은 「승인」 · 조건이 진짜로 읽히지 않게 */
 export function unfenced(body) {
   let fence = null
@@ -76,8 +78,6 @@ export function unfenced(body) {
     return l
   })
 }
-
-const plain = (s) => s.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]*)`/g, '$1').replace(/\s+/g, ' ').trim()
 
 /** 글 끝의 이력 줄은 어느 칸의 글도 아니다 */
 const HISTORY = /^(?:끝|고침|옮김):/
@@ -156,10 +156,18 @@ export function specCompare(text) {
   const m = compareLines(text).map((l) => /^[-*\s]*견줌:[ \t]*(\d{4}-\d{2}-\d{2})[ \t]*·[ \t]*`?([0-9a-f]{7,64})`?[ \t]*·[ \t]*(?:글[ \t]+`([0-9a-f]{14})`[ \t]*·[ \t]*)?(.+?)[ \t]*$/.exec(l)).filter(Boolean).at(-1)
   return m ? { date: m[1], commit: m[2], sum: m[3] ?? null, ok: /^맞음(?:[\s.·(]|$)/.test(m[4]), text: m[4] } : null
 }
-/** 견준 글: 「승인」 칸 · 답 · 근거처럼 뒤에 적히는 줄은 뺀다 */
+/** 답 · 근거 · 확인이 뒤에 적히지 않는 승인받는 칸: 여기서 `확인:` 같은 줄은 그냥 글이다 */
+const SOLID = [...REPORT_PARTS.slice(0, BRIEF_COUNT), '하지 않을 것', '건드릴 영역'].filter((n) => n !== '정할 것')
+/** 견준 글: 「승인」 칸 · 답 · 근거처럼 뒤에 적히는 줄은 뺀다. 새 양식은 「승인」 칸 아래에 적은 다른 칸도 넣는다: 승인하는 글이 모두 견준 글이어야 한다 */
 function comparedPart(text) {
-  const body = specFrontMatter(text).body, cut = body.search(new RegExp(approvalHead(unfenced(body)).source, 'm'))
-  return (cut < 0 ? body : body.slice(0, cut)).split('\n').filter((l) => l.trim() && !MARK.test(l)).map((l) => l.replace(/\[[ xX]\][ \t]*/, '').trim()).join('\n')
+  const body = specFrontMatter(text).body, seen = unfenced(body), head = approvalHead(seen)
+  const words = (lines) => lines.map((l) => l.replace(/\[[ xX]\][ \t]*/, '').trim()).join('\n')
+  if (isReport(seen)) {
+    const at = seen.findIndex((l) => head.test(l)), next = seen.findIndex((l, i) => i > at && /^##[ \t]+\S/.test(l)), end = next < 0 ? seen.length : next, solid = reportRanges(seen, SOLID)
+    return words(body.split(/\r?\n/).filter((l, i) => l.trim() && (at < 0 || i < at || i >= end) && (!MARK.test(l) || solid.some(([a, b]) => i > a && i < b))))
+  }
+  const cut = body.search(new RegExp(head.source, 'm'))
+  return words((cut < 0 ? body : body.slice(0, cut)).split('\n').filter((l) => l.trim() && !MARK.test(l)))
 }
 export const sameCompared = (a, b) => comparedPart(a) === comparedPart(b)
 /** 견준 글의 해시 (cyrb53). 글이 바뀌었는지만 본다: 이 파일은 아무것도 import하지 않아 암호 해시를 쓰지 않는다 */
@@ -265,12 +273,6 @@ export function specHistory(files, commits) {
       } }
     },
   }
-}
-
-/** 「해 보기: 무엇을 하면 어떻게 되는지 · 화면 `#/settings`」: 화면은 이 앱의 주소만 읽는다 */
-function readTry(words, draft) {
-  const to = /`?(#\/[^\s`)\]]+)`?/.exec(words)
-  return { text: plain(to ? words.replace(to[0], '').replace(/(?:^|[ \t]*·)[ \t]*화면:?[ \t]*(?=·|$)/, '').trim() : words), to: to?.[1] ?? null, draft }
 }
 
 /**
@@ -394,7 +396,9 @@ function withoutQuestions(lines) {
 function briefGaps(body, brief) {
   const count = (lines) => lines.filter((l) => l.trim()).length
   if (isReport(unfenced(body))) {
-    const parts = REPORT_PARTS.slice(0, BRIEF_COUNT).map((n) => [n, specSection(body, n)])
+    // 화면에 보이는 글만 센다: 주석(닫지 않았으면 끝까지)은 빼고, 글자나 숫자가 하나는 있어야 한다. 백틱 안의 `<!--`는 주석이 아니다
+    const seen = unfenced(body).join('\n').replace(/`[^`\n]*`/g, (x) => x.replace(/<!--/g, '')).replace(/<!--[\s\S]*?(?:-->|$)/g, '')
+    const parts = REPORT_PARTS.slice(0, BRIEF_COUNT).map((n) => { const v = specSection(seen, n) ?? ''; return [n, /[\p{L}\p{N}]/u.test(v) ? v : ''] })
     const long = parts.reduce((k, [n, v]) => k + count((v ?? '').split('\n').filter((l) => n !== '정할 것' || !/^\s+(?:[-*][ \t]+)?(?:배경|선택|답):/.test(l))), 0) > REPORT_LINES
     return [...parts.filter(([, v]) => !v).map(([n]) => n), ...(long ? ['long'] : [])]
   }
@@ -405,8 +409,8 @@ function briefGaps(body, brief) {
 /** 「정할 것」의 물음. 번호 줄이 없으면 「승인할 내용」의 그 칸이 물음 하나다 */
 function readQuestions(section, brief) {
   const out = questionLines(section ?? ''), given = /^\s*[-*][ \t]+답:[ \t]*(.+)$/m.exec(brief?.decide ?? '')?.[1].trim() ?? null
-  const asked = brief?.decide?.replace(/^\s*[-*][ \t]+답:.*$/gm, '').trim()
-  if (!out.length && asked && !NONE.test(asked)) out.push({ id: null, text: plain(asked), answer: given, background: null, options: [] })
+  const asked = brief?.decide?.replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*[-*][ \t]+답:.*$/gm, '').trim()
+  if (!out.length && asked && !NONE.test(asked.replace(/^[-*][ \t]+/, ''))) out.push({ id: null, text: plain(asked), answer: given, background: null, options: [] })
   return out
 }
 
@@ -423,22 +427,8 @@ export function firstHeading(body) {
   return h ? plain(h) : null
 }
 
-/** 첫 문장 (한 줄 설명이 없는 글에) */
-function firstSentence(section) {
-  const p = plain((section ?? '').split(/\n\s*\n/)[0]?.replace(/^[-*][ \t]+/, '').split(/\n[-*][ \t]/)[0] ?? '')
-  return (/^.*?[.?!](?=\s|$)/.exec(p)?.[0] ?? p) || null
-}
-
 /** 상위 목표의 파일 이름(.md 없이). 「없음」이면 null */
 export const goalId = (v) => { const s = (v ?? '').trim(); return !s || NONE.test(s) ? null : s.replace(/^.*\//, '').replace(/\.md$/, '') }
-
-/** 브랜치 이름에서 맡은 에이전트: 앱 고치기 대화(claude/app-<id 뒤 8자>)인지, 앱 밖의 어느 에이전트인지 */
-export function branchAgent(branch) {
-  const app = /^claude\/app-([\w-]+)$/.exec(branch)
-  if (app) return { where: 'app', chat: app[1], name: null }
-  const who = /^(claude|codex|gemini|agy)\//i.exec(branch)?.[1].toLowerCase()
-  return { where: 'outside', chat: null, name: who ? { claude: 'Claude', codex: 'Codex', gemini: 'Gemini', agy: 'Antigravity' }[who] : null }
-}
 
 const isSpecFile = (f) => /^\.agents\/specs\/(?!README\.md$).+\.md$/.test(f)
 /** archive로 옮겨도 같은 명세다 */
@@ -484,14 +474,19 @@ export function changedAfterApproval(approvedText, text) {
   const a = approvedParts(approvedText), b = approvedParts(text)
   return APPROVED_SECTIONS.filter((_, i) => a[i] !== b[i])
 }
+/** 새 양식의 칸에서 화면에는 보이지만 specSection이나 MARK가 거르는 글: 제목의 괄호 말, 코드 울타리의 줄, `끝:` · `옮김:` 줄, SOLID 칸의 `확인:` 같은 줄. 승인한 글에 넣는다 (`고침:` 줄은 앱만 적고 approvalMarks가 본다) */
+function alsoShown(body, n) {
+  const raw = body.split(/\r?\n/), seen = unfenced(body)
+  return reportRanges(seen, n).flatMap(([a, b]) => [/\([^)]*\)(?=\.?[ \t]*#*$)/.exec(seen[a])?.[0] ?? '', ...raw.slice(a + 1, b).filter((l, i) => l.trim() && (!seen[a + 1 + i] || /^(?:끝|옮김):/.test(l) || (SOLID.includes(n) && MARK.test(l))))]).filter(Boolean).map((l) => `보임 ${l}`)
+}
 /** 새 양식의 「승인할 내용」: 목표 말고 다섯 칸. 번호 있는 물음은 뺀다: 옛 명세처럼 승인한 뒤 물음을 더해도 승인한 글이 바뀐 것이 아니다 */
-const reportBrief = (body) => REPORT_PARTS.slice(1, BRIEF_COUNT).flatMap((n) => { const l = (specSection(body, n) ?? '').split('\n'); return [`[${n}]`, ...(n === '정할 것' ? withoutQuestions(l) : l)] }).join('\n')
+const reportBrief = (body) => REPORT_PARTS.slice(1, BRIEF_COUNT).flatMap((n) => { const l = (specSection(body, n) ?? '').split('\n'); return [`[${n}]`, ...(n === '정할 것' ? withoutQuestions(l) : l), ...alsoShown(body, n)] }).join('\n')
 /** 다섯 칸의 글 (APPROVED_SECTIONS의 차례). 옛 명세의 첫 칸은 「내가 읽을 것」이다. 이 글의 해시가 승인 줄에 적혀 있다: 읽는 법을 바꾸면 승인한 명세가 승인을 잃는다.
  * 새 양식의 첫 칸은 빈칸으로 시작한다: 글의 줄은 앞 빈칸을 떼므로 옛 양식으로 바꿔 쓴 글과 같을 수 없다. 옛 글에 정한 번호의 1–6번 제목이 섞였으면 화면에 보이는 그 칸도 넣는다 */
 export function approvedParts(text) {
   const { body } = specFrontMatter(text), lines = unfenced(body), report = isReport(lines), mixed = lines.some((l) => partNumber(l) && partNumber(l) <= BRIEF_COUNT)
   const first = report ? reportBrief(body) : [specSection(body, '내가 읽을 것') ?? '', ...(mixed ? reportRanges(lines, REPORT_PARTS.slice(0, BRIEF_COUNT)).map(([a, b]) => lines.slice(a, b).join('\n')) : [])].join('\n')
-  return APPROVED_SECTIONS.map((n, i) => (report && !i ? ' 열두 칸\n' : '') + (i ? specSection(body, n) ?? '' : first).split('\n').filter((l) => !MARK.test(l)).map((l) => l.replace(/^([-*][ \t]+)\[[ xX]\][ \t]*/, '$1').trim()).filter(Boolean).join('\n'))
+  return APPROVED_SECTIONS.map((n, i) => (report && !i ? ' 열두 칸\n' : '') + (i ? [specSection(body, n) ?? '', ...(report ? alsoShown(body, n) : [])].join('\n') : first).split('\n').filter((l) => !MARK.test(l)).map((l) => l.replace(/^([-*][ \t]+)\[[ xX]\][ \t]*/, '$1').trim()).filter(Boolean).join('\n'))
 }
 
 /**

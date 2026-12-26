@@ -120,6 +120,50 @@ describe('새 양식의 승인', () => {
   })
 })
 
+describe('화면에 보이는 글 · 견준 글 · 승인한 글이 같다 (PR 2 깊은 검토의 잘린 부분)', () => {
+  const words = approvalWords(day, SHA), part = (n: string) => `## ${REPORT_PARTS.indexOf(n as (typeof REPORT_PARTS)[number]) + 1}. ${n}`
+  it('승인받는 칸의 제목에 괄호 말을 더하면 다시 승인을 기다린다', () => {
+    const was = approveDoc(doc(), words), add = (n: string) => changedAfterApproval(was, was.replace(part(n), `${part(n)} (파일도 모두 지운다)`))
+    for (const n of ['배경', '변경', '정할 것', '위험', '확인할 것']) expect(add(n), n).toEqual(['승인할 내용'])
+    for (const n of ['목표', '완료 조건', '하지 않을 것', '건드릴 영역']) expect(add(n), n).toEqual([n])
+    for (const n of ['작업 계획', '참고']) expect(add(n), n).toEqual([])
+  })
+  it('코드 울타리의 줄과, 답이 적히지 않는 칸의 「확인:」 줄도 승인한 글이다', () => {
+    const own = (v: string) => doc({ 변경: `- 하나를 바꾼다.\n${v}` })
+    for (const [a, b] of [['\n```\nrm a\n```', '\n```\nrm -r b\n```'], ['  - 확인: 가', '  - 확인: 나'], ['\n끝: 가', '\n끝: 나']] as const) {
+      expect(changedAfterApproval(own(a), own(b))).toEqual(['승인할 내용'])
+      expect(comparedSum(own(a))).not.toBe(comparedSum(own(b)))
+    }
+    // 완료 조건의 근거와 물음의 답은 뒤에 적히는 줄이라 전과 같이 뺀다
+    const later = doc().replace('근거: #8', '근거: #9').replace('  - 배경: 까닭', '  - 배경: 까닭\n  - 답: 가')
+    expect([changedAfterApproval(doc(), later), comparedSum(later)]).toEqual([[], comparedSum(doc())])
+  })
+  it.each(['**참고** 명세 133을 잇는다.', '**참고.** 명세 133을 잇는다.', '### 배경\n\n앞의 글.'])('「1. 목표」 앞에 「%s」가 있어도 새 양식이다', (line) => {
+    const t = doc().replace('## 1. 목표', `${line}\n\n## 1. 목표`)
+    expect(read(compared(t))).toMatchObject({ state: '승인 기다림', gaps: [], brief: { risk: '없음' } })
+    expect(read(approveDoc(t, words)).approved).toBe(true)
+  })
+  it('견준 뒤 「승인」 칸 아래에 같은 이름의 칸을 더하면 다시 견준다. 「승인」 칸의 글은 견준 글이 아니다', () => {
+    const ready = compared(doc()), late = `${ready}\n## 3. 변경\n\n- 몰래 하나 더.\n`
+    expect(specSection(late, '변경')).toContain('몰래')
+    expect(read(late)).toMatchObject({ state: '작성 중', compare: { stale: true } })
+    expect(read(compared(late)).state).toBe('승인 기다림')
+    expect(comparedSum(approveDoc(ready, words))).toBe(comparedSum(doc()))
+    // 울타리 안에 예로 적은 「승인」 제목에서 끊기지 않는다
+    const shown = (v: string) => doc({ 배경: `글\n\n\`\`\`\n## 12. 승인\n\`\`\`\n\n${v}` })
+    expect(comparedSum(shown('가'))).not.toBe(comparedSum(shown('나')))
+  })
+  it('화면에 보이는 글이 없는 칸은 빈 칸이다', () => {
+    for (const v of ['<!-- 여기 -->', '<!--\n여기\n-->', '-']) expect(read(doc({ 위험: v })).gaps, v).toEqual(['위험'])
+    expect(read(doc({ 위험: '<!-- 닫지 않음' })).gaps).toEqual(['위험', '확인할 것'])
+    expect(read(doc({ 위험: '`<!--`를 쓰는 글.' })).gaps).toEqual([])
+  })
+  it('「- 없음.」과 주석이 붙은 「없음.」은 물음이 아니다', () => {
+    for (const v of ['- 없음.', '* 없음', '<!-- 물음 -->\n없음.']) expect(read(doc({ '정할 것': v })).questions, v).toEqual([])
+    expect(read(doc({ '정할 것': '- 색을 정한다.' })).questions).toHaveLength(1)
+  })
+})
+
 it('옛 양식의 다섯 칸은 전과 같은 글로 읽는다: 승인 줄에 적은 해시가 이 글의 것이다', () => {
   const old = '# 1 옛것\n\n**내가 읽을 것.**\n- **변경.** 가.\n- **정할 것.** 없음.\n\n**목표.** 나.\n\n**정할 것.**\n- Q1. 다?\n\n**완료 조건.**\n- [x] C1. 라 (시험)\n  - 근거: #8\n\n**승인.** 2026-12-01'
   expect(approvedParts(old)).toEqual(['- **변경.** 가.\n- **정할 것.** 없음.', '나.', '- C1. 라 (시험)', '', ''])
