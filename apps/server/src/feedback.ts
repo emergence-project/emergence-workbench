@@ -526,13 +526,17 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
 
 /**
  * 기다리던 PR이 합쳐지거나 닫혔다 (명세 145): 기다림을 지우고 waited_pr을 적어 에이전트 차례로 돌린다. 처리의 다른 칸은 그대로 둔다.
- * 지금 파일이 그 PR을 기다리고 있을 때만 적는다 (읽는 사이 새 처리를 적었으면 false)
+ * 지금 파일이 그 PR을 기다리고 있을 때만 적는다 (읽는 사이 새 처리를 적었으면 false).
+ * ended = PR이 끝난 때. 알아챈 때를 적으면 두 컴퓨터가 저마다 다른 값을 적어 status.yaml이 부딪힌다 (12/27).
+ * 처리를 적는 사이 PR이 끝났으면 처리한 때를 적는다: 처리보다 앞선 때는 이미 이어서 처리한 것으로 읽힌다 (feedback-buckets.ts waitOver)
  */
-export function endFeedbackWait(dir: string, key: string, number: number, state: 'merged' | 'closed', now = new Date()): boolean {
-  if (readFeedbackStatus(dir).get(key)?.waits_pr !== number) return false
+export function endFeedbackWait(dir: string, key: string, number: number, state: 'merged' | 'closed', ended = new Date()): boolean {
+  const st = readFeedbackStatus(dir).get(key)
+  if (st?.waits_pr !== number) return false
+  const at = stamp(ended), handled = st.handled_at ?? ''
   return editYamlFile(dir, STATUS_FILE, (doc) => {
     doc.deleteIn([key, 'waits_pr'])
-    doc.setIn([key, 'waited_pr'], doc.createNode({ number, state, at: stamp(now) }))
+    doc.setIn([key, 'waited_pr'], doc.createNode({ number, state, at: handled > at ? handled : at }))
     return true
   })
 }
