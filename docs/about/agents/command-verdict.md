@@ -70,6 +70,7 @@ code:
   - `printf`는 서식이 글자 그대로여야 합니다. 글자 자리(`%s`)에는 무엇이든 되고, 수 자리(`%d`)에는 수나 수만 내놓는 치환(`$(wc -l < f)`)만 됩니다. 변수를 바꾸는 `printf -v`와, 변수 · 치환이 든 서식에 인자를 붙인 줄(`printf "$f: %s" a`)은 뺍니다.
   - `test` · `[`는 연산자가 글자 그대로여야 합니다. 비교(`-eq`)는 전과 같습니다.
   - `${#x}`는 늘 수이지만, `${ }` 안의 고침은 전부터 모두 막습니다. 이 규칙은 그대로 두었습니다. `${x:-0}`은 x의 값을 몰라 막습니다.
+  - 반복문(`for f in …`)의 변수는 소문자로 시작하는 이름이나 한 글자 대문자만 됩니다. `PATH`나 zsh의 `path`처럼 셸이나 다른 프로그램이 쓰는 이름은 뒤 명령을 바꿀 수 있어 막습니다.
 - 판정은 명령 글을 읽는 것이라 모든 꼴을 막지는 못합니다(무늬로 링크를 가리키기 · 줄 안에서 `cd`로 옮긴 뒤의 상대 경로 · 함께 읽는 폴더에 쓰기 등). 그것은 [OS 격리](#/about/promises/command-sandbox)로 막을 일입니다.
 ### 목적
 - 읽기만 하는 명령까지 묻느라 에이전트가 멈추지 않게 하고, 무엇을 할지 모르는 명령은 사용자에게 묻습니다.
@@ -144,6 +145,7 @@ code:
   - The format of `printf` must be literal. A text slot (`%s`) takes anything. A number slot (`%d`) takes only a number or a substitution that gives only a number (`$(wc -l < f)`). `printf -v`, which changes a variable, is out. So is a format with a variable or substitution followed by arguments (`printf "$f: %s" a`).
   - The operators of `test` and `[` must be literal. Comparisons (`-eq`) are as before.
   - `${#x}` is always a number, but the app has always blocked every modifier inside `${ }`, and that rule stays. `${x:-0}` is blocked because the value of x is unknown.
+  - The variable of a loop (`for f in …`) must be a name that starts with a lowercase letter, or one capital letter. Names that the shell or another program uses, such as `PATH` or zsh's `path`, are blocked because they can change the commands that follow.
 - The check reads command text, so it cannot stop every form (pointing at a link with a pattern, relative paths after a `cd` inside the line, writing to a folder that is also read, and so on). Those are for [OS isolation](#/about/promises/command-sandbox) to stop.
 ### Purpose
 - Keep agents from stalling on cards for commands that only read, and ask the user about commands whose effect is unknown.

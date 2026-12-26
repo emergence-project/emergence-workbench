@@ -61,6 +61,30 @@ describe('셸 내장 명령이 따옴표 안의 글을 식으로 계산하는 �
       `echo 'path[${T}]'; echo "$=path[_]"`, `echo 'path[${T}]'; echo "$path[1][_]"`,
     ], 'no')
   })
+  it('재검토 1: 개수 세기의 옵션은 따옴표를 벗긴 값으로 본다', () => {
+    verdicts([
+      `printf '%d' "$(grep -c '-r' x)"`, `printf '%d' "$(grep -c "-H" x f)"`, `printf '%d' "$(grep '-r' -c x)"`, `printf '%d' "$(grep -c ''-r x)"`, `printf '%d' "$(git rev-list --count --left-right a...b)"`, `printf '%d' "$(stat -f %z '-L')"`,
+      `for o in {-r,x}; do printf '%d' "$(grep -c $o d)"; done`, `echo '-r'; printf '%d' "$(grep -c $_ d)"`,
+    ], 'no')
+    verdicts([`printf '%d' "$(grep -c '^a|b' "$f")"`, `printf '%d' "$(grep -ic "a b" f)"`, `printf '%d' "$(cat f | grep -c x)"`, `printf '%d' "$(git rev-list --count HEAD)"`], 'ok')
+  })
+  it('재검토 2: 따옴표 없는 치환은 한 낱말만 내는 꼴만', () => {
+    verdicts(['--show-toplevel', '--git-dir', '--show-prefix', '--abbrev-ref --all', 'a..b', 'HEAD^@', 'HEAD^!', 'HEAD^-'].map((x) => `[ $(git rev-parse ${x}) = /x ]`), 'no')
+    verdicts(['[ $(git rev-parse HEAD) = a ]', '[ $(git rev-parse --abbrev-ref HEAD) = main ]', '[ $(git rev-parse --short HEAD~1) = a ]', '[ "$(git rev-parse --show-toplevel)" = /x ]'], 'ok')
+  })
+  it('재검토 3: 낱말마다 그 낱말의 치환만 본다', () => {
+    verdicts([
+      `printf '%s %d\\n' "$(basename a/b)" "$(wc -l < f)"`, `echo "$(date)"; printf '%d' "$(wc -l < f)"`, `[ "$(cat a)" = b ] && [ $(ls | wc -l) -gt 3 ]`, `for f in *.md; do printf '%5d %s\\n' "$(grep -c x "$f")" "$(basename "$f")"; done`,
+    ], 'ok')
+    verdicts([
+      `printf '%d %s\\n' "$(basename a/b)" "$(wc -l < f)"`, `echo "$(ls | wc -l)"; printf '%d' "$(cat f)"`, `echo SUBST "$(ls | wc -l)"; printf '%d' "$(cat f)"`, `printf '%s%d' SUB''ST "$(cat f)"`, `echo SUBST; printf '%d %d' "$(ls | wc -l)" "$(cat f)"`,
+      `[ $(ls | wc -l) -gt 3 -a $(cat f) = a ]`,
+    ], 'no')
+  })
+  it('재검토 4: 반복 변수의 이름은 셸이나 다른 프로그램이 쓰지 않는 것만 (PATH 를 바꾸면 뒤 명령이 다른 프로그램이다)', () => {
+    verdicts(['PATH', 'path', 'cdpath', 'fpath', 'module_path', 'IFS', 'HOME', 'ZDOTDIR', 'GIT_EXTERNAL_DIFF', 'DYLD_INSERT_LIBRARIES', 'https_proxy', 'npm_config_registry', 'argv', 'options', '_'].map((n) => `for ${n} in /tmp/x; do ls; done`), 'no')
+    verdicts(['f', 'file', 'i', 'pr', 'file2', 'my_file', 'file_path','fileName', 'N'].map((n) => `for ${n} in a b; do ls; done`), 'ok')
+  })
   it('${#x} · ${x:-0} 은 전부터 막던 펼침이라 수 자리에서도 그대로다', () => {
     verdicts(['printf \'%d\\n\' "${#x}"', 'printf \'%d\\n\' "${x:-0}"', 'echo "${#x}"'], 'no')
   })
