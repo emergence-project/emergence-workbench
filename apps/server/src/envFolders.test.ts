@@ -4,7 +4,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { envOf } from '@rw/core'
-import { bansOf, MORE, chatFoldersOf, checkFolder, foldersLost, gitFiles, hooksOf, foldersAt, holdsWall, ownTempPath, refusal, sameAccess, scanCopies, tooWide, toolFolders, wallBrief, wallFor, wallForRun, walls, type ChatFolders } from './envFolders.js'
+import { bansOf, MORE, chatFoldersOf, checkFolder, foldersLost, gitFiles, hooksOf, foldersAt, holdsWall, ownTemp, ownTempPath, refusal, sameAccess, scanCopies, tooWide, toolFolders, wallBrief, wallFor, wallForRun, walls, type ChatFolders } from './envFolders.js'
 import type { AddedFolder } from './envFolderParts.js'
 import { KEEP } from './agentCache.js'
 import { setAppBox } from './appBox.js'
@@ -375,6 +375,9 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
     expect(ownTempPath(a)).toBe(ownTempPath(a)); expect(ownTempPath(a)).not.toBe(ownTempPath(b))
     // 44 = Claude Code가 자식 명령의 $TMPDIR로 넘기는 가장 긴 <폴더>/claude-<번호> (바이트)
     for (const n of [501, 1001]) for (const s of [a, 'codex-c-20261226-140000-abcdef']) expect(Buffer.byteLength(`${ownTempPath(s, n)}/claude-${n}`), `${n} ${s}`).toBeLessThanOrEqual(44)
+    // 폴더를 만드는 쪽도 그 자리를 쓴다 (디스크에는 만들지 않는다: 격리 안에서는 그 자리에 쓰지 못한다)
+    const at = Object.assign(fs.lstatSync(tmp), { uid: process.getuid?.() }), made = vi.spyOn(fs, 'mkdirSync').mockReturnValue(undefined), seen = vi.spyOn(fs, 'lstatSync').mockReturnValue(at)
+    try { expect(ownTemp(a)).toBe(ownTempPath(a)); expect(made.mock.calls.map(([d]) => d)).toEqual([path.dirname(ownTempPath(a)), ownTempPath(a)]) } finally { made.mockRestore(); seen.mockRestore() }
   })
 
   it.runIf(process.platform === 'darwin')('이 대화의 임시 폴더를 만들지 못하면 벽을 넓히지 않고 까닭과 함께 열지 않는다', async () => {

@@ -281,7 +281,7 @@ export function wallFor(o: { cwd: string; configDir: string; folders: ChatFolder
 /**
  * 이 대화의 임시 폴더 자리. 이름은 세션 id를 줄인 10글자다: Claude Code는 <이 폴더>/claude-<사용자 번호>가 44바이트를 넘으면
  * 알리지 않고 $TMPDIR을 모두 함께 쓰는 /tmp/claude-<사용자 번호>로 되돌린다 (소켓 경로의 한도, 2.1.291에서 읽음).
- * 세션 id를 그대로 쓰던 때는 66바이트라 대화들이 같은 이름의 파일을 서로 덮어썼다. 사용자 번호가 다섯 자리부터면 이 이름으로도 넘는다
+ * 세션 id를 그대로 쓰던 때는 67바이트라 대화들이 같은 이름의 파일을 서로 덮어썼다. 사용자 번호가 다섯 자리부터면 이 이름으로도 넘는다
  */
 export const ownTempPath = (session: string, uid?: number) => path.join(ownTemps(uid), crypto.createHash('sha256').update(session).digest('hex').slice(0, 10))
 
