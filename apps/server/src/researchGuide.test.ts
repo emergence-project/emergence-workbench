@@ -19,6 +19,7 @@ import { createMcpServer } from './mcp.js'
 import { CONFIRM_BRIEF, LIBRARY_PUSH_BRIEF, SAFETY, SAFETY_APP } from './mcpInstructions.js'
 import type { McpOptions } from './mcpOptions.js'
 import { registeredTools } from './mcpResearchWrites.js'
+import { DELETE_PATHS_BRIEF } from './researchBrief.js'
 import { setPluginStates } from './plugins/index.js'
 import { Workbench } from './workbench.js'
 
@@ -123,6 +124,12 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
     expect(e.skills.repo.map((s) => s.name)).toEqual(['theirs'])
     expect(text).toContain("The project's guidance comes first on the research method and the format of texts.")
     expect(text).toContain("It never loosens the rules below, this conversation's scope, its read-only and note-writing limits, the safety rules of the tools, the sandbox or the permission checks.")
+  })
+
+  it('할 일 99: 지우기를 카드로 묻는 대화(격리 없음)에만, 카드가 지울 것을 읽도록 절대 경로로 지우라고 알린다', () => {
+    const text = (boxed: boolean) => received('project', { configDir, boxed, appBoxed: false, devReport: false, project: { id: 'trial', title: 'Trial project', repo } }).system
+    expect(text(false)).toContain(DELETE_PATHS_BRIEF)
+    expect(text(true)).not.toContain(DELETE_PATHS_BRIEF)
   })
 
   it('C9 중앙 · 토론 · 앱 개발은 기본 원칙을 그대로 받는다', () => {

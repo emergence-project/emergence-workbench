@@ -17,7 +17,8 @@ import { Icon } from './icons'
 import { useAgentEdits, useTopicsOverview } from './projectQueries'
 import { LOOSE_NOTES_LABEL } from './noteKinds'
 import { qk } from './queries'
-import { go, type Route } from './router'
+import { go } from './router'
+import { routeOfTarget } from './suggestionView'
 import { BundleHead, keptLine, useBundles } from './EditBundles'
 import { agentName, localStamp, shortStamp } from './taskView'
 import { AgentTag } from './parts/NameTag'
@@ -438,10 +439,6 @@ const when = (iso: string) => shortStamp(localStamp(Date.parse(iso)))
 const isMarkdown = (tg: EditTarget) => tg.kind === 'concept' || tg.file.endsWith('.md')
 // 연구노트는 그 프로젝트의 화면에서만 보이므로 프로젝트 이름 없이 파일만 (10/14)
 const whereOf = (tg: EditTarget) => (tg.kind === 'concept' ? t('개념노트', 'Concept note') : tg.file)
-export function routeOfTarget(tg: EditTarget): Route {
-  if (tg.kind === 'concept') return { page: 'library', topic: tg.id }
-  return { page: 'part', rid: tg.rid, file: tg.file }
-}
 const openTargetOf = (tg: EditTarget) => go(routeOfTarget(tg))
 
 /** 바뀐 글에서 찾기용 한 조각: 수식 · 꾸밈 기호를 빼고 앞의 낱말 몇 개 */

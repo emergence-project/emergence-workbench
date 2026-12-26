@@ -6,12 +6,13 @@ import { href } from './router'
  * 글 입력란의 @ · [[ 참조 (12/23 사용자 결정 「기본 설정으로」): 노트 · 개념노트 · 문헌 · 파일을 이름으로 찾아 넣는다.
  * 여기는 글을 읽고 만드는 것만, 찾기와 메뉴는 RefMenu.tsx.
  */
-export type RefKind = 'note' | 'concept' | 'paper' | 'file'
-/** key = 노트 · 파일의 저장소 경로, 개념노트 id, 문헌의 bib 키. link = 개념노트의 [[이름]]에 쓸 이름 */
+/** agent = 기록 입력란에서 @로 부르는 에이전트 */
+export type RefKind = 'agent' | 'note' | 'concept' | 'paper' | 'file'
+/** key = 노트 · 파일의 저장소 경로, 개념노트 id, 문헌의 bib 키, 에이전트를 부르는 이름. link = 개념노트의 [[이름]]에 쓸 이름 */
 export interface RefItem { kind: RefKind; key: string; title: string; meta?: string; link?: string }
 export interface RefAt { start: number; end: number; query: string }
 
-export const refKindName = (k: RefKind): string => ({ note: t('노트', 'Note'), concept: t('개념노트', 'Concept note'), paper: t('문헌', 'Paper'), file: t('파일', 'File') })[k]
+export const refKindName = (k: RefKind): string => ({ agent: t('에이전트', 'Agent'), note: t('노트', 'Note'), concept: t('개념노트', 'Concept note'), paper: t('문헌', 'Paper'), file: t('파일', 'File') })[k]
 
 /** 커서 앞의 @낱말 · [[이름. 메일 주소의 @(앞이 띄어 있지 않음)는 아니다. 닫는 ]]가 바로 뒤에 있으면 함께 바꾼다 */
 export function refAt(text: string, caret: number): RefAt | null {
@@ -20,6 +21,15 @@ export function refAt(text: string, caret: number): RefAt | null {
   if (wiki) return { start: wiki.index, end: caret + (text.startsWith(']]', caret) ? 2 : 0), query: wiki[1]!.trim() }
   const at = /(?:^|\s)@([^\s@]*)$/.exec(before)
   return at ? { start: caret - at[1]!.length - 1, end: caret, query: at[1]! } : null
+}
+
+/**
+ * 기록 입력란에서 @ 뒤에 맞는 에이전트 (12/26: @는 에이전트를 부르는 글자이기도 한데 목록에는 노트만 떴다). [[ 는 참조만 찾는다.
+ * 이름을 다 적었으면 고를 것이 없다: Enter는 줄을 바꾼다
+ */
+export function agentRefs(typed: string): RefItem[] {
+  const q = /^@(.*)$/.exec(typed)?.[1]?.toLowerCase()
+  return q === undefined ? [] : ['Claude', 'Codex', 'Gemini'].filter((n) => n.toLowerCase().startsWith(q) && n.length > q.length).map((n) => ({ kind: 'agent', key: n.toLowerCase(), title: `@${n}` }))
 }
 
 const label = (s: string) => s.replace(/\[/g, '(').replace(/\]/g, ')').replace(/\s+/g, ' ').trim()
@@ -31,6 +41,7 @@ export const linkPath = (path: string): string => path.replace(/%/g, '%25').repl
 
 /** The link to put in the text. A path with blanks or brackets is escaped in the address only. A path that cannot open as a link (a top-level file, no folder) goes in as code */
 export function refLink(x: RefItem, rid?: string): string {
+  if (x.kind === 'agent') return `@${x.key} `
   if (x.kind === 'concept') return `[${label(x.title)}](${address(href(rid ? { page: 'concept', rid, id: x.key } : { page: 'library', topic: x.key }))})`
   if (x.kind === 'paper') return `[${label(x.title)}](${address(href({ page: 'shelf', open: x.key }))})`
   const to = linkPath(x.key)

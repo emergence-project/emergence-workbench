@@ -8,7 +8,7 @@ import { parseBody, replies } from '../contract.js'
 import { repeat } from '../scheduler.js'
 import { listMaterials, parseBib, type BibEntry } from '../materials.js'
 import { listRecords } from '../comments.js'
-import { freshCount, markPapers, movePerson, photoFile, photoStamp, readPeoplePapers, refreshPersonPapers, searchS2Authors } from '../peoplePapers.js'
+import { freshCount, markPapers, moveOldIds, movePerson, photoFile, photoStamp, readPeoplePapers, refreshPersonPapers, searchS2Authors } from '../peoplePapers.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
@@ -72,6 +72,8 @@ export function registerNetwork(app: FastifyInstance, ctx: RouteContext): void {
     }
     return out
   }
+  // 새 판으로 처음 켤 때 한 번만 옮긴다 (moveOldIds가 표시를 남긴다)
+  try { moveOldIds(configDir, people()) } catch { /* 사진 자리를 못 옮겨도 앱은 켜진다 */ }
   const viewOf = (id: string): PersonView => {
     const view = people().find((p) => p.id === id)
     if (!view) throw new WorkbenchError(404, t(`없는 사람: ${id}`, `No such person: ${id}`))
