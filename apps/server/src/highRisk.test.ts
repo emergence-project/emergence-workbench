@@ -48,6 +48,10 @@ describe('고위험 영역 목록', () => {
   const enSection = md.slice(md.indexOf('**High-risk areas the user approves'), md.indexOf('**Merging a high-risk PR'))
   const enPaths = enSection.split('\n').filter((l) => l.startsWith('  - ')).flatMap((l) => [...l.matchAll(/`([^`]+)`/g)].map((m) => m[1]!))
 
+  it('앱 개발 주 대화의 쓰기 목록과 그 시험도 고위험이다 (명세 148)', () => {
+    for (const f of ['apps/server/src/appDevWrite.ts', 'apps/server/src/appDevWrite.test.ts']) expect(riskAreaOf(f)?.key, f).toBe('split')
+  })
+
   it('합치기 코드에서 나눈 맡기 코드와 그 시험도 관문의 파일이다 (명세 133 PR 4)', () => {
     for (const f of ['apps/server/src/appTake.ts', 'apps/server/src/appTake.test.ts']) expect(riskAreaOf(f)?.key, f).toBe('gate')
     // 카드 없이 합치는 판단과 검토의 모델 (12/26)

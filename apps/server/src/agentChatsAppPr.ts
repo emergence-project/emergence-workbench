@@ -1,7 +1,8 @@
 /** 앱 고치기 대화의 PR 올리기와 CI 보기 (agentChats.ts에서 나눔). 에이전트의 app_submit · app_checks가 부른다. 합치기(app_merge)는 agentCentralReview.ts에 있다 */
-import type { AppChecks, AppSubmitBody, AppSubmitted, AppSynced } from '@rw/core/contract/agentChats'
+import { CENTRAL_RID, type AppChecks, type AppSubmitBody, type AppSubmitted, type AppSynced } from '@rw/core/contract/agentChats'
 import { SPEC_PATH, specLinkOf, withSpecLine } from '@rw/core/contract/agentWork'
 import { specHeld } from './agentWork.js'
+import { checkAppDevCommit, checkAppDevSubmit, isAppMain, mainBase } from './appDevWrite.js'
 import { newPrRound, notStarted, type AppWork } from './appWorktree.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -19,7 +20,14 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
   /** 앱 고치기 대화: 바뀐 것을 커밋해 올리고 PR을 연다 (에이전트의 app_submit. 허락 판정은 judge가 이미 했다) */
   async appSubmit(id: string, b: AppSubmitBody): Promise<AppSubmitted> {
     const { c, w } = this.appOf(id)
-    const pr = await w.submit(c.worktree!, c.branch!, { title: b.title, body: specBody(c, b.body), ...((c.agent ?? 'claude-code') !== 'claude-code' && !c.isolated && { unboxed: true }) })
+    const dir = c.worktree!
+    // 앱 개발 주 대화는 명세와 문서만 (명세 148): 올리기 앞에서 한 번, 커밋한 뒤 푸시 바로 앞에서 그 커밋을 한 번 더 본다
+    // PR 번호는 c.pr이 아니라 GitHub의 열린 PR에서 읽는다: PR을 연 뒤 소개 이력의 푸시가 실패하면 c.pr은 비었거나 이전 PR의 것이다
+    const open = async () => (await w.checks(dir, c.branch!)).pr
+    const root = isAppMain(c) ? this.deps.project(CENTRAL_RID).appRoot : undefined
+    const base = isAppMain(c) ? await checkAppDevSubmit(dir, root ? () => mainBase(root, dir) : undefined, open) : undefined
+    const checked = base === undefined ? undefined : (pr?: number) => checkAppDevCommit(dir, base, pr === undefined ? open : async () => pr)
+    const pr = await w.submit(dir, c.branch!, { title: b.title, body: specBody(c, b.body), ...(checked && { checked }), ...((c.agent ?? 'claude-code') !== 'claude-code' && !c.isolated && { unboxed: true }) })
     c.pr = { number: pr.number, url: pr.url }; startCi(c, now()); newPrRound(c)
     this.touch(c)
     return pr

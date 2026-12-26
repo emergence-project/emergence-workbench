@@ -11,6 +11,7 @@ import { appTreeGit } from './agentAppTree.js'
 import { judgeAdded, judgeLent, lentRead, writePaths, type LentCtx } from './agentLent.js'
 import { protectedAsk, type ProtectedCtx } from './protectedList.js'
 import { judgeResearchWrite } from './agentResearchWrite.js'
+import { judgeAppDev, type AppDevCtx } from './appDevWrite.js'
 import { sharedDeny, withSharedNote } from './appSharedFile.js'
 import { appCallAsk, appCallMark, appCallOf, centralBoxed, loopbackFirst } from './agentLoopback.js'
 import { outsideRead, placer, readRoots, wallDenied, wallGlob, writePlace } from './agentPlaces.js'
@@ -50,7 +51,7 @@ export const APP_MERGE = 'app_merge'
 /** 맡은 피드백의 처리 기록 (앱이 status.yaml에 적는다) */
 export const FEEDBACK_ANSWER = 'feedback_answer'
 
-export interface PolicyCtx extends ProtectedCtx, LentCtx, NetCtx {
+export interface PolicyCtx extends ProtectedCtx, LentCtx, NetCtx, AppDevCtx {
   rid: string
   write: ChatWrite
   mode: ChatMode
@@ -232,10 +233,9 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
   const readOnly: Verdict = { kind: 'deny', reason: t('읽기만 하는 대화라 고치지 않습니다', 'This conversation is read-only'), message: 'This conversation is read-only: do not change files. Tell the user what you would change instead.' }
   const notYet: Verdict = { kind: 'deny', reason: t('계획을 승인하기 전이라 고치지 않습니다', 'Not changed before the plan is approved'), message: `Plan first: do not change anything yet. Call ${PLAN_TOOL} with the plan; the user approves it in the app, then you can make the changes.` }
   if ((FILE_WRITE_TOOLS as readonly string[]).includes(tool)) {
-    if (ctx.write === 'read') return readOnly
-    if (gated) return notYet
+    if (ctx.write === 'read' || gated) return ctx.write === 'read' ? readOnly : notYet
     // 적힌 글자가 아니라 실제로 써질 자리로 본다 (할 일 103): 링크 · 대소문자 · 하위 .git
-    const at = writePlace(ctx.repo, writePaths(input))
+    const at = writePlace(ctx.repo, writePaths(input)), docs = judgeAppDev(ctx, at, pathOf(input)); if (docs) return docs // 명세 148
     if (!at) {
       const p = pathOf(input), lent = judgeLent(ctx, writePaths(input)) ?? judgeAdded(ctx, writePaths(input)); if (lent) return lent
       return { kind: 'deny', reason: t(`작업 폴더 밖이거나 git 내부라 고치지 않습니다: ${p}`, `Outside the work folder or inside git's own folder: ${p}`), message: `${p} is outside this conversation's work folder (${ctx.repo}) once links are followed, or inside a .git folder. Change files only inside the work folder, and never git's own files.` }

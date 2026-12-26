@@ -23,9 +23,9 @@ export function workflowRefused(e: unknown, appLogin: boolean): WorkbenchError |
   return new WorkbenchError(403, `${t('GitHub가 올리기를 거절했습니다: 이 컴퓨터의 GitHub 로그인에 CI 파일(.github/workflows/)을 고치는 workflow 권한이 없습니다.', 'GitHub refused the push: the GitHub sign-in on this computer lacks the workflow permission, which changing CI files (.github/workflows/) needs.')} ${todo} ${t('커밋은 작업 폴더에 남아 있습니다. 그 뒤 app_submit을 다시 부르세요.', 'The commit is kept in the work folder. Call app_submit again after that.')}`)
 }
 
-/** 작업 폴더의 커밋을 그 대화의 브랜치로 올린다 */
-export const pushWork = async (dir: string, branch: string): Promise<string> =>
-  git(dir, ['push', ...await rewoundLease(dir, branch), 'origin', `HEAD:refs/heads/${branch}`])
+/** 작업 폴더의 커밋을 그 대화의 브랜치로 올린다. commit = 올릴 커밋 (검사한 커밋만 올릴 때) */
+export const pushWork = async (dir: string, branch: string, commit = 'HEAD'): Promise<string> =>
+  git(dir, ['push', ...await rewoundLease(dir, branch), 'origin', `${commit}:refs/heads/${branch}`])
     .catch((e: unknown) => { throw workflowRefused(e, !!appGithubToken()) ?? e })
 
 /** 따로 둔 색인 파일로 git을 부른다 (작업 폴더의 색인은 건드리지 않는다) */
