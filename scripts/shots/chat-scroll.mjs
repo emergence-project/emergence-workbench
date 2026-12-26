@@ -18,8 +18,10 @@ const registry = await (await api.get('/api/researches')).json()
 assert.equal(registry.sandbox, true, 'Requires a sandbox server')
 const id = (await (await api.post('/api/agent-chats', { data: { rid: registry.researches[0].id, text: '스크롤 사례', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
 const at = (i) => new Date(Date.UTC(2026, 9, 4, 1, i)).toISOString()
+/** 답 41은 화면보다 길다: 한 줄(li) 안에서도 읽던 문단을 지키는지 본다 */
+const body = (i) => (i === 41 ? Array.from({ length: 40 }, (_, k) => `문단 ${k} ${'긴 글 '.repeat(60)}`).join('\n\n') : '긴 글 '.repeat(80))
 const items = Array.from({ length: 80 }, (_, i) => (i % 2
-  ? { kind: 'text', at: at(i), text: `답 ${i}\n\n$$\\sum_{n=1}^{${i}} x_n$$\n\n${'긴 글 '.repeat(80)}` }
+  ? { kind: 'text', at: at(i), text: `답 ${i}\n\n$$\\sum_{n=1}^{${i}} x_n$$\n\n${body(i)}` }
   : { kind: 'user', at: at(i), text: `물음 ${i}` }))
 const chatUrl = new URL(`#/agent/${encodeURIComponent(id)}`, base).href
 const LIST = '[data-ui="대화 줄들"]'
@@ -86,33 +88,45 @@ await caseOf('chat-reopens-where-read', async (page) => {
   assert((await where(page)).left < 2, 'A conversation read to the end did not reopen at the end')
 })
 
-// 맥 앱 창의 WebKit은 판에 따라 보던 줄을 스스로 지키지 않는다 (overflow-anchor 없음). 크롬에서 그 기능을 끄고 본다
-await caseOf('chat-keeps-line-without-anchoring', async (page) => {
-  await page.addInitScript(() => {
-    const real = CSS.supports.bind(CSS)
-    CSS.supports = (/** @type {string} */ name, /** @type {string | undefined} */ value = undefined) => (name === 'overflow-anchor' ? false : value === undefined ? real(name) : real(name, value))
-    addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '* { overflow-anchor: none !important }'; document.head.append(s) })
-  })
+// 맥 앱 창의 WebKit은 overflow-anchor가 있다고 답하면서 스크롤한 뒤에는 보던 줄을 지키지 않는다 (12/27).
+// 그래서 앱이 그 기능을 끄고 스스로 지킨다. 꺼져 있어야 크롬에서 도는 이 검사가 맥 앱 창과 같은 길을 본다
+await caseOf('chat-keeps-line-after-scroll', async (page) => {
   await open(page)
-  assert((await where(page)).left < 2, 'Without anchoring, a conversation did not open at the end')
+  assert.equal(await page.locator(LIST).evaluate((el) => getComputedStyle(el).getPropertyValue('overflow-anchor')), 'none', 'The browser holds the line, so this check does not see what the Mac app window does')
   await page.locator(LIST).hover()
   await page.mouse.wheel(0, -5000)
   await settle(page)
   const read = await where(page)
   assert(read.left > 1000, 'The wheel did not scroll the conversation')
-  for (const px of [150, 60]) {
+  // 260 → 0: 크게 짧아지면 브라우저가 스크롤을 맨 아래로 당긴다. 사용자가 내린 것으로 읽으면 안 된다
+  for (const px of [150, 60, 260, 0]) {
     await page.evaluate(({ list, px }) => { const s = document.createElement('style'); s.textContent = `${list} > li[data-at] { padding-bottom: ${px}px }`; document.head.append(s) }, { list: LIST, px })
     await settle(page)
     const now = await where(page)
-    assert.deepEqual([now.line, now.off], [read.line, read.off], `Without anchoring, another line came up when the lines above became ${px}px longer`)
+    assert.deepEqual([now.line, now.off], [read.line, read.off], `Another line came up when the lines above became ${px}px longer`)
   }
+  // 화면보다 긴 답을 읽는 중에 그 답의 앞 문단이 길어진다
+  const paragraph = (/** @type {'go' | 'grow' | 'look'} */ act) => page.locator(LIST).evaluate((el, act) => {
+    const all = [...el.querySelectorAll('p')].filter((p) => p.textContent.startsWith('문단 '))
+    const top = () => Math.round(all[20].getBoundingClientRect().top - el.getBoundingClientRect().top)
+    if (act === 'go') el.scrollTop += top() + 10
+    if (act === 'grow') all[2].style.paddingBottom = '300px'
+    return top()
+  }, act)
+  await paragraph('go')
+  await settle(page)
+  assert.equal(await paragraph('look'), -10, 'The long answer did not come up')
+  await paragraph('grow')
+  await settle(page)
+  assert.equal(await paragraph('look'), -10, 'The paragraph being read moved when the same answer grew above it')
+  const before = await where(page)
   await page.mouse.wheel(0, -700)
   await settle(page)
-  assert((await where(page)).left > read.left, 'Holding the line stopped the user from scrolling')
+  assert((await where(page)).left > before.left, 'Holding the line stopped the user from scrolling')
   await leave(page); await back(page)
   await page.locator('[data-ui="최신으로"]').click()
   await settle(page)
-  assert((await where(page)).left < 2, 'Without anchoring, Latest did not go to the end')
+  assert((await where(page)).left < 2, 'After the line was held, Latest did not go to the end')
 })
 
 /** 위로 올려 읽던 대화로 만든다: 다시 열면 「최신으로」가 보인다 */
