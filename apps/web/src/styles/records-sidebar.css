@@ -109,11 +109,16 @@ input.record-pick { flex: none; margin: 0 var(--sp-1) 0 0; }
 .kcard-thread-head > .record-actions { display: inline-flex; align-items: center; flex: none; margin-left: auto; }
 .record-stop-sq { display: block; width: 9px; height: 9px; border-radius: 2px; background: currentColor; }
 
-/* 입력란의 「할 일」 칩 (11/21 안 A3): 종류 줄 대신 켜고 끄는 버튼 하나. 켜면 선택 표시 */
-/* 부품 예외: 꺼진 칩은 글자를 옅게 */
-.record-todo-chip { flex: none; white-space: nowrap; color: var(--text-2); }
-/* 부품 예외: 켜진 칩은 글자도 굵게 (바탕 · 테두리는 Button on) */
-.record-todo-chip.on { font-weight: var(--fw-medium); }
+/* 부를 에이전트 알약 (12/26 사용자 결정): 입력란 글의 첫 줄 맨 앞에 놓이고 글은 그 폭만큼만 들여 쓴다. 남은 기록에서도 같은 모양 */
+.record-agent-pill { position: absolute; z-index: 1; top: 2px; left: 0; display: flex; padding-right: var(--sp-1); }
+.record-agent-pill .ac-pop-btn.pill { height: calc(1.5 * var(--fs-sm)); padding: 0 var(--sp-2) 0 var(--sp-1); }
+.record-called { display: inline-flex; align-items: center; gap: var(--sp-1); height: calc(1.5 * var(--fs-sm)); margin-right: var(--sp-1); padding: 0 var(--sp-2) 0 var(--sp-1); border: 1px solid var(--line-strong); border-radius: var(--r-pill); color: var(--text); font-size: var(--fs-xs); font-weight: var(--fw-normal); vertical-align: middle; white-space: nowrap; }
+.record-called .ag-logo, .record-agent-pill .ag-logo { flex: none; width: 12px; height: 12px; }
+.record-called-row { display: flex; align-items: flex-start; }
+.record-called-row > .record-called { flex: none; }
+/* 고른 글 아래에 뜬 칸 (PickBox.tsx): 상자 · 여백은 띄움 층의 것 */
+.record-composer.is-pick { max-height: none; padding: 0; border-top: 0; overflow: visible; }
+.record-composer.is-pick .ac-input textarea { min-height: 0; }
 /* 완료한 기록 접기 (11/21 안 A3): 목록 맨 아래 한 줄, 누르면 펼친다 */
 .record-done-fold > summary { cursor: pointer; padding: var(--sp-1) var(--sp-1); color: var(--text-3); font-size: var(--fs-xs); user-select: none; }
 .record-done-fold > summary .n { font-variant-numeric: tabular-nums; }

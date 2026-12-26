@@ -1,9 +1,10 @@
 /* 위젯 격자 (parts/WidgetGrid.tsx, 12/5): 가로 4칸 · 줄 높이 96px · 간격 16px 고정. 좁으면 2칸, 폰 폭이면 1칸 (@rw/core GRID_FOLD_PX와 같은 폭).
    보기에서는 틀이 없어 위젯 안의 모양이 그대로 보이고, 배치 고치기에서만 점선 틀 · 고치기 줄 · 모서리가 생긴다 */
 .wg { position: relative; min-width: 0; container-type: inline-size; }
-/* 머리 줄은 본문 위 여백에 띄워, 보기의 위젯 자리를 밀지 않는다 */
-.wg-bar { position: absolute; right: 0; bottom: 100%; margin-bottom: var(--sp-1); display: flex; align-items: center; gap: var(--sp-2); z-index: 3; }
-.wg-state { font-size: var(--fs-xs); color: var(--text-3); }
+/* 고치는 동안의 띠 (12/26 시안): 위젯 위 제 줄을 차지하고, 화면을 내려도 위에 남는다. 폭은 위젯의 점선 틀(4px 밖)과 맞춘다 */
+.wg-bar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: var(--sp-2); margin: 0 calc(-1 * var(--sp-1)) var(--sp-4); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4); background: var(--bg-sunken); border-radius: var(--r-lg); font-size: var(--fs-sm); }
+.wg-state { flex: none; }
+.wg-hint { flex: 1; min-width: 0; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wg-grid { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 96px; gap: 16px; } /* 디자인 예외: 격자는 고정 (12/5 결정, @rw/core GRID_GAP_PX와 같아야 끌기 계산이 맞음) */
 .wg-grid[data-cols="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); } /* 넓은 본문 (12/6, @rw/core GRID_WIDE_PX): 칸 폭을 늘리지 않고 한 칸 더 */
 .wg-grid[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }

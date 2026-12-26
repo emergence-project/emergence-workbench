@@ -87,6 +87,8 @@ export function AppFileText({ rid, text, label, none }: { rid: string; text: str
 export function AttachChip({ a }: { a: Attach }) {
   const rid = useAppFiles()
   const chip = <Tag title={a.text ?? a.ref}>{ATTACH_NAME[a.kind]} · {a.label}</Tag>
+  // 고른 글에 적은 말 (12/26): 보낸 말의 하나라 이름만 두지 않고 글로 보인다
+  if (a.note) return <div className="ac-attach-note" data-ui="첨부에 적은 말">{chip}<div>{a.note}</div></div>
   if (!rid || a.kind !== 'file') return chip
   const mock = MOCKUP.exec(a.ref)?.[1]
   // 맨 위 폴더의 파일(README.md)은 /가 없어도 첨부는 경로다

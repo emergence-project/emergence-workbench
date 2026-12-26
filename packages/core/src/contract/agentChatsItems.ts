@@ -104,6 +104,8 @@ export const Attach = z.object({
   ref: z.string().max(400),
   label: z.string().max(200),
   text: z.string().max(4000).optional(),
+  /** 고른 글에 딸린 사용자의 말 (12/26 「대화에 첨부」): 고른 글과 한 덩어리로 간다 */
+  note: z.string().max(4000).optional(),
   /** 사용자가 고르지 않고 앱이 붙인 지금 보는 문서: 에이전트에게 필요할 때만 읽으라고 알린다 (12/25) */
   onScreen: z.boolean().optional(),
 }).strict()

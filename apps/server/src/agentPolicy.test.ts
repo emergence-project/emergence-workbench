@@ -92,7 +92,7 @@ describe('자동 모드', () => {
   })
   it('읽기 도구는 어디든 읽되 비밀이 든 곳은 한 번 묻는다', () => {
     expect(judge(app, 'Read', { file_path: '/etc/hosts' }).kind).toBe('allow')
-    for (const f of ['/Users/x/.ssh/config', '/Users/x/.config/research-workspace/personal/_settings/a.json', '/Users/x/.config/research-workspace/personal/_chats/c.json', '/w/wt/.env']) {
+    for (const f of ['/Users/x/.ssh/config', '/Users/x/.config/research-workspace/personal/_settings/a.json', '/Users/x/.config/research-workspace/personal/_chats/c.json', '/Users/x/.config/research-workspace/backup/_settings/a.yaml', '/Users/x/.config/research-workspace/backup/_chats/c.json', '/w/wt/.env']) {
       const v = judge(app, 'Read', { file_path: f })
       expect(v.kind === 'ask' && v.once, f).toBe(true)
     }

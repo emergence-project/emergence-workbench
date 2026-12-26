@@ -370,9 +370,10 @@ describe('환경 변수를 통째로 찍는 명령 · 계정 로그인 폴더 (1
   it('더한 Claude · Codex 계정의 로그인 폴더와 비밀 폴더는 비밀이다 (앱 API 의 계정 목록 길은 아니다)', () => {
     for (const c of ['cat ~/.config/research-workspace/claude-accounts/a1b2c3d/.claude.json', 'ls ~/.config/research-workspace/claude-accounts', 'grep -r token ~/.config/research-workspace/secrets/',
       '/Users/x/.config/research-workspace/codex-accounts/a1/config.toml', 'ls ~/.config/research-workspace/secrets | wc -l', 'ls ~/.config/research-workspace/claude-accounts | head',
-      'cd ~/.config/research-workspace/secrets && cat *', 'find ~/.config/research-workspace/claude-accounts -type f', 'ls ~/.config/research-workspace/secrets 2>/dev/null', 'cd ~/.config/research-workspace/personal/_chats && ls'])
+      'cd ~/.config/research-workspace/secrets && cat *', 'find ~/.config/research-workspace/claude-accounts -type f', 'ls ~/.config/research-workspace/secrets 2>/dev/null', 'cd ~/.config/research-workspace/personal/_chats && ls',
+      ...['_settings', '_settings/mac1/config.yaml', '_chats/mac1/a.json'].flatMap((x) => [`cat ~/.config/research-workspace/backup/${x}`, `/Users/x/.config/research-workspace/backup/${x}`]), 'cd ~/.config/research-workspace/backup/_settings && ls'])
       expect(touchesSecret(c), c).toBe(true)
-    for (const c of ['curl -s localhost:5174/api/claude-accounts', 'grep -rn claude-accounts apps/server/src', 'cat apps/server/src/secretStore.ts', 'ls ~/.config/research-workspace/secrets-backup', 'cat ~/.config/research-workspace/claude-accounts.json'])
+    for (const c of ['curl -s localhost:5174/api/claude-accounts', 'grep -rn claude-accounts apps/server/src', 'cat apps/server/src/secretStore.ts', 'ls ~/.config/research-workspace/secrets-backup', 'ls ~/.config/research-workspace/backup/rules', 'ls ~/.config/research-workspace/backup/_settings-note', 'cat backup/_settings/a.yaml', 'cat ~/.config/research-workspace/claude-accounts.json'])
       expect(touchesSecret(c), c).toBe(false)
   })
 })
