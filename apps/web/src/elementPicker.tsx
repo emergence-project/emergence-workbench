@@ -107,7 +107,8 @@ const caretAt = (p: { x: number; y: number }) => document.caretRangeFromPoint?.(
 /** 끄는 점을 시작한 스크롤 칸 안으로 묶는다: 목록 밖(입력란 · 옆 칸)으로 나가면 끝점이 그 칸의 글자로 튀어 사이의 글이 모두 골라졌다 (12/26 반려) */
 function insideScroller(from: Element | null, p: { x: number; y: number }): { x: number; y: number } {
   let box = from
-  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+  // 옆으로만 구르는 칸(코드 · 넓은 표)도 overflowY가 auto로 읽힌다: 위아래로 구를 것이 있는 칸만 (12/27: 코드에서 시작한 끌기가 코드 밖으로 나가지 못했다)
+  while (box && !(/auto|scroll/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight + 1)) box = box.parentElement
   if (!box) return p
   const r = box.getBoundingClientRect()
   return { x: Math.min(Math.max(p.x, r.left + 2), r.left + box.clientWidth - 2), y: Math.min(Math.max(p.y, r.top + 2), r.top + box.clientHeight - 2) }
