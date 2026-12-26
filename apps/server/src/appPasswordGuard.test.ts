@@ -74,7 +74,7 @@ describe('앱 비밀번호를 묻는 일의 표', () => {
         return /\b(pickOk|startOk)\(/.test(line) && !/export function/.test(line) ? [last] : []
       })
     })
-    expect(found.length).toBeGreaterThanOrEqual(13)
+    expect(found.length).toBeGreaterThanOrEqual(12)
     expect(found.filter((r) => !(NOT_ASKED[r] ?? '').startsWith('2026-12-26 사용자'))).toEqual([])
     expect(found.filter((r) => !about(r))).toEqual([])
     await asUser(app)

@@ -74,7 +74,6 @@ export const NOT_ASKED: Readonly<Record<string, string>> = {
   'POST /api/agent-central/messages': IN_CHAT,
   'POST /api/agent-work/specs/take': IN_CHAT,
   'POST /api/researches/:rid/tasks': IN_CHAT,
-  'POST /api/researches/:rid/tasks/:id/hand-over': IN_CHAT,
   'POST /api/researches/:rid/tasks/:id/next': IN_CHAT,
   'POST /api/researches/:rid/tasks/:id/runs/:run/check': IN_CHAT,
   'POST /api/researches/:rid/task-converts': IN_CHAT,
