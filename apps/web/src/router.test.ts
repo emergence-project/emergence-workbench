@@ -315,3 +315,11 @@ it('첫 화면을 그리는 사이에 바뀐 주소도 듣기 시작할 때 따�
     expect(onRoute).toHaveBeenCalledExactlyOnceWith({ page: 'feedback' })
   } finally { vi.unstubAllGlobals() }
 })
+
+it('폰 프로젝트의 네 칸은 저마다 주소가 있다 (12/26: 대화 칸을 더함)', () => {
+  for (const view of ['records', 'tasks', 'chats'] as const) {
+    expect(parseRoute(`#/projects/p/${view}`)).toEqual({ page: 'projects', project: 'p', view })
+    expect(href({ page: 'projects', project: 'p', view })).toBe(`#/projects/p/${view}`)
+  }
+  expect(parseRoute('#/projects/p')).toEqual({ page: 'projects', project: 'p' })
+})

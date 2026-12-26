@@ -35,7 +35,8 @@ import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { canEditRecord, deleteHint } from './recordLocks'
 import { RecordTask } from './TaskStart'
-import { TodoDue } from './RecordLine'
+import { CalledAgent, TodoDue } from './RecordLine'
+import { firstLineTitle, leadAgent } from './recordAgent'
 import { RecordPlaceChip } from './RecordPlaceChip'
 import { RECORD_KIND_ICON } from './recordKindIcon'
 import { Banner } from './parts/Banner'
@@ -300,7 +301,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
         <Button sm disabled={busy} onClick={closeEdit}>{t('취소', 'Cancel')}</Button>
         <Button sm disabled={busy || conflict || !edit.text.trim()} onClick={() => void save()}>{Icon.check}{t('저장', 'Save')}</Button>
       </div>
-    </SendBox> : <div className={`kcard-text record-body${c.by ? ' is-asked' : ''}`}>{kind === '할 일' ? <TodoText text={recordDue(c) ? stripDue(c.body) : c.body} full={!!onFold} /> : <MemoText text={c.body} />}</div>}
+    </SendBox> : <div className={`kcard-text record-body${c.by ? ' is-asked' : ''}`}>{kind === '할 일' ? <TodoText text={recordDue(c) ? stripDue(c.body) : c.body} full={!!onFold} /> : c.by ? <MemoText text={c.body} /> : <SaidText text={c.body} full={!!onFold} />}</div>}
     {talk && !journal && !edit && <RecordTask rid={rid} target={file.target} record={c} live={live} />}
     {editsOpen && chat && <InlineEdits rid={rid} files={chat.changed} cards={false} />}
     {kind === '할 일' && !journal && !edit && <RecordTask rid={rid} target={file.target} record={c} live={live} />}
@@ -348,9 +349,20 @@ function TodoTalk({ records, busy, actions }: { records: CommentEntry[]; busy: b
 
 /** 할 일의 글: 첫 줄이 제목(굵게), 둘째 줄부터 본문 (12/25 사용자 결정 「제목 칸을 따로 두지 않고 첫 줄을 제목으로」) */
 function TodoText({ text, full }: { text: string; /** 펼친 카드: 이미 눌러 펼쳤으므로 본문을 다시 접지 않는다 (12/26) */ full: boolean }) {
-  const { title, rest } = todoParts(text)
+  return <TitledText {...todoParts(text)} full={full} ui="할 일 더 보기" />
+}
+
+/** 첫 줄 제목과 그 아래 접힌 글: 할 일 · 메모 · 질문이 같이 쓴다 (12/26) */
+function TitledText({ title, rest, full, ui, lead }: { title: string; rest: string; full: boolean; ui: string; lead?: ReactNode }) {
   return <>
-    <span className="record-todo-title">{title}</span>
-    {rest && <div className="record-todo-rest">{full ? <MemoText text={rest} /> : <Clamp lines={3} slack={2} ui="할 일 더 보기"><MemoText text={rest} /></Clamp>}</div>}
+    <span className="record-todo-title">{lead}{title}</span>
+    {rest && <div className="record-todo-rest">{full ? <MemoText text={rest} /> : <Clamp lines={3} slack={2} ui={ui}><MemoText text={rest} /></Clamp>}</div>}
   </>
+}
+
+/** 메모 · 질문의 글 (12/26 사용자 결정): 부른 에이전트는 맨 앞의 알약, 줄을 바꿔 쓴 글은 첫 줄이 제목. 한 줄이면 글 그대로 */
+function SaidText({ text, full }: { text: string; full: boolean }) {
+  const call = leadAgent(text), body = call?.rest ?? text, parts = firstLineTitle(body)
+  const lead = call && <CalledAgent agent={call.agent} />
+  return parts ? <TitledText {...parts} full={full} ui="기록 글 더 보기" lead={lead} /> : lead ? <div className="record-called-row">{lead}<MemoText text={body.trim()} /></div> : <MemoText text={text} />
 }

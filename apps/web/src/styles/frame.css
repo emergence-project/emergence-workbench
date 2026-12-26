@@ -1,6 +1,7 @@
 /* 오른쪽 레일 (RightRail.tsx, 11/28): 열린 것의 면을 고르는 좁은 띠. 왼쪽 레일과 같은 단추, 폭만 좁다 */
 .rail-r { border-right: 0; border-left: 1px solid var(--line); padding: var(--sp-2) 0; }
 .rail-r-cell { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); }
+.rail-r-end { margin-top: auto; } /* 배치 고치기: 레일 맨 아래 (12/26) */
 .rail-r .rail-btn { width: 32px; height: 32px; }
 .rail-r .rail-btn.on { color: var(--text); }
 /* 수정 검토 칸에 기다리는 것이 없으면 흐리게 (12/1) */
