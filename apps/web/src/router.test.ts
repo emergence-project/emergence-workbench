@@ -102,7 +102,7 @@ describe('router', () => {
     expect(parseRoute('#/latex')).toEqual({ page: 'settings', part: 'latex' })
     expect(parseRoute('#/repos')).toEqual({ page: 'settings', part: 'repos' })
     // 설정 › 에이전트는 하위 쪽 넷 (12/1): 하위가 없는 옛 주소 · 모르는 하위는 계정으로
-    expect(parseRoute('#/settings/agents')).toEqual({ page: 'settings', part: 'agents', sub: 'accounts' })
+    expect(parseRoute('#/settings/agents')).toEqual({ page: 'settings', part: 'agents' })
     expect(parseRoute('#/settings/rules')).toEqual({ page: 'settings', part: 'agents', sub: 'rules' })
     expect(parseRoute('#/settings/agents/nope')).toEqual({ page: 'settings', part: 'agents', sub: 'accounts' })
     // 환경의 목록과 환경 하나 (명세 138). 모르는 이름은 목록으로

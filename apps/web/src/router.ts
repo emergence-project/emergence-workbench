@@ -206,7 +206,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'settings' && parts[1] === 'agents' && parts[2] === 'guides') return { page: 'docs', view: 'guides' }
   // 환경 하나 (명세 138): #/settings/agents/environments/<central · project · app>. 모르는 이름은 목록으로
   if (parts[0] === 'settings' && parts[1] === 'agents' && parts[2] === 'environments') return { page: 'settings', part: 'agents', sub: 'environments', ...(CHAT_ENVS.some((x) => x === parts[3]) && { item: parts[3] }) }
-  if (parts[0] === 'settings' && parts[1] === 'agents') return { page: 'settings', part: 'agents', sub: AGENT_SUBS.find((x) => x === parts[2]) ?? OLD_AGENT_SUB[parts[2] ?? ''] ?? 'accounts' }
+  if (parts[0] === 'settings' && parts[1] === 'agents') return { page: 'settings', part: 'agents', ...(parts[2] && { sub: AGENT_SUBS.find((x) => x === parts[2]) ?? OLD_AGENT_SUB[parts[2]] ?? 'accounts' }) }
   if (parts[0] === 'account' || (parts[0] === 'settings' && parts[1] === 'google')) return parts[0] === 'account' && (parts[1] === 'calendar' || parts[1] === 'elsewhere') ? { page: 'account', part: parts[1] } : { page: 'account' }
   if (parts[0] === 'settings') return parts[1] ? { page: 'settings', part: parts[1], ...(Number(parts[2]) > 0 && { pr: Number(parts[2]) }), ...(parts[1] === 'features' && parts[2] && { item: parts[2] }) } : { page: 'settings' }
   if (parts[0] === 'latex') return { page: 'settings', part: 'latex' }

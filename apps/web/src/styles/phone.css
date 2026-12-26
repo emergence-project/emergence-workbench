@@ -56,6 +56,11 @@
   .fbp-table .fbp-row > :nth-child(1) { grid-area: 2 / 2; }
   .fbp-table .fbp-row > :nth-child(7) { grid-area: 1 / 3 / 3 / 4; }
 
+  /* 카드 아래 줄이 두 줄이 되면 「·」가 줄 앞에 남는다: 폰은 간격으로만 가른다 */
+  .ph-turns .kcard-bot { column-gap: var(--sp-2); }
+  .ph-turns .kcard-bot > * + *::before { content: none; }
+  /* 글자만 있는 작은 단추 */
+  [data-ui="판단할 작업"], .ag-cell-link { min-height: 36px; }
   /* 없는 개념노트의 빈 머리줄 */
   .cn-missing > .pane > .note-toolbar { display: none; }
   .about-with-side .page-body, [data-ui="소개"] .page-body { padding: var(--sp-4) var(--sp-4) 48px; }
@@ -136,6 +141,7 @@ button.ph-line:active { background: var(--bg-hover); }
 .ph-acts { flex: none; display: grid; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--line); background: var(--bg); }
 .ph-acts-row { display: flex; gap: var(--sp-2); }
 .ph-acts { --input-h: var(--input-h-xl); --input-h-sm: var(--input-h-xl); }
+.ph-acts-row { --fs-xs: var(--fs-md); --fs-sm: var(--fs-md); }
 .ph-acts-row > * { flex: 1; }
 .ph-acts-row > .btn { justify-content: center; }
 .ph-acts > p { margin: 0; font-size: var(--fs-xs); line-height: 1.45; color: var(--text-2); }
@@ -146,7 +152,7 @@ button.ph-line:active { background: var(--bg-hover); }
 .ph-feedback > .stage { flex: 1; min-height: 0; }
 /* 설정의 첫 화면: 맥의 왼쪽 목록을 한 화면으로. 고른 줄 표시와 제목은 폰에서 뜻이 없다. 에이전트는 하위 줄만 */
 .ph-settings { overflow-y: auto; padding: var(--sp-2) var(--sp-3) var(--sp-5); }
-.ph-settings .side-tabs, .ph-settings [role='tablist'] { display: none; }
+.ph-settings .side-head { display: none; }
 .ph-settings .nav { min-height: 48px; font-size: var(--fs-md); border-radius: 0; border-bottom: 1px solid var(--line); }
 .ph-settings .nav.on { background: none; font-weight: inherit; }
 .ph-settings.is-agents .set-side > :not(:has([aria-expanded='true'])), .ph-settings.is-agents .set-side-group > .nav { display: none; }
