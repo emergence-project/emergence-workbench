@@ -12,6 +12,7 @@ import { envOf, type ChatEnv } from '@rw/core'
 import { realAt, type AddedFolder } from './envFolderParts.js'
 import { commitInBox } from './codexCommit.js'
 import { openNet, type OpenNet } from './envNet.js'
+import { lockedGuides } from './guideLocks.js'
 import { readProtectedList } from './protectedList.js'
 import { WorkbenchError } from './workbench.js'
 import { foldersLost, holdsWall, sameAccess, wallBrief, type ChatFolders, type Wall } from './envFolders.js'
@@ -33,7 +34,7 @@ export abstract class AgentChatsFolders extends AgentChatsBase {
   protected foldersOf(c: Stored): (ChatFolders & { lent: boolean }) | undefined {
     const f = this.deps.folders?.(c, { mine: this.ownFolders([c]), all: this.ownFolders() }), app = this.workOf(c)
     if (!f) return undefined
-    return { ...f, files: [...new Set([...f.files, ...this.feedbackPlaces(c).map(realAt)])], lent: !!app && !app.profile?.id && !!this.deps.lent?.().length, ...(app && !app.profile?.id && { kept: readProtectedList() }) }
+    return { ...f, files: [...new Set([...f.files, ...this.feedbackPlaces(c).map(realAt)])], lent: !!app && !app.profile?.id && !!this.deps.lent?.().length, ...(!app && { locked: lockedGuides(this.cwdOf(c)) }), ...(app && !app.profile?.id && { kept: readProtectedList() }) }
   }
   /** 「이 대화만」 허락한 폴더 (agentEnvAsk.ts) */
   ownFolders(of: Iterable<Stored> = this.chats.values()): AddedFolder[] { return [...of].flatMap((c) => c.archived ? [] : c.own?.folders ?? []) }

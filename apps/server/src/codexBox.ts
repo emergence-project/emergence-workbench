@@ -20,6 +20,7 @@ import { within } from './agentPlaces.js'
 import { gitDirsOf, sandboxForRun } from './agentSandbox.js'
 import type { OpenNet } from './envNet.js'
 import { innerGits } from './codexInner.js'
+import { lockedNames } from './guideLocks.js'
 import { codexProfile, pinned, toml } from './codexProfile.js'
 import { realAt } from './envFolderParts.js'
 import { holdsWall, ownTemp, wallBrief, wallForRun, walls, type Wall } from './envFolders.js'
@@ -142,7 +143,7 @@ export async function codexBoxFor(input: BoxInput, configDir: string, bin: strin
     const args = codexBoxArgs(profile, (plan.credentials?.envVars ?? []).map((v) => v.name), { TMPDIR: wall.temp, TMPPREFIX: path.join(wall.temp, 'zsh'), ...(lean && cacheEnv(lean)), ...(input.appChat && appEnv(input.appChat, input.cwd)) }, net.search)
     if (!await codexBoxed({ bin, args, env, cwd, readOnly, app, listed: app || (net.sites !== '*' && net.sites.length > 0), wall, configDir: realAt(configDir), ...(say && { say }) })) return { why: 'check' }
     // 앱이 대신 커밋하는 git도 대화들이 함께 쓰는 임시 폴더를 읽지 않는다 (codexCommit.ts)
-    return { box: { env: { CODEX_PATH: SHIM, RW_CODEX_NODE: process.execPath, RW_CODEX_BOX: JSON.stringify({ bin, name: CODEX_PROFILE, args }) }, wall: { ...wall, closed: [...wall.closed, realAt(codexHome)], opened: wall.opened.filter((p) => p !== shared) }, brief: codexBoxBrief({ app, readOnly, pinned: pinned(profile), kept, net, ask: !input.noAsk, folders: wallBrief(app, readOnly, input.folders, [], !input.noAsk) }) } }
+    return { box: { env: { CODEX_PATH: SHIM, RW_CODEX_NODE: process.execPath, RW_CODEX_BOX: JSON.stringify({ bin, name: CODEX_PROFILE, args }) }, wall: { ...wall, closed: [...wall.closed, realAt(codexHome)], opened: wall.opened.filter((p) => p !== shared) }, brief: codexBoxBrief({ app, readOnly, pinned: pinned(profile), kept: [...kept, ...(app ? [] : lockedNames(cwd))], net, ask: !input.noAsk, folders: wallBrief(app, readOnly, input.folders, [], !input.noAsk) }) } }
   } catch { return { why: 'check' } }
 }
 

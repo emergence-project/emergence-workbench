@@ -28,7 +28,7 @@ import { WorkbenchError } from './workbench.js'
 import { inAppCopy, isAppRepo } from './workFolder.js'
 
 /** 대화 하나의 폴더 (작업 폴더는 빼고). files = 파일 도구로만 읽는 곳 (셸은 전처럼 막힌다). more = 읽지만 지침에 경로를 적지 않는 곳 (이 대화와 상관없는 프로젝트 · 앱 코드). lowered = 「읽기와 수정」으로 추가했지만 「읽기」로 낮춘 것과 그 까닭. roots = 다른 대화가 뿌리로 쓰는 폴더 모두 (등록한 프로젝트 · 라이브러리 · 환경마다 추가한 폴더): 이 대화가 읽지 않아도 옮기거나 바꿔 놓지 못하게 한다 */
-export interface ChatFolders { read: string[]; write: string[]; files: string[]; more?: string[]; roots?: string[]; lowered?: { path: string; why: string }[]; /** 앱 고치기의 보호 경로 (protectedList.ts): 격리된 Codex는 읽기만 한다. null = 목록을 읽지 못함 */ kept?: readonly string[] | null }
+export interface ChatFolders { read: string[]; write: string[]; files: string[]; more?: string[]; roots?: string[]; lowered?: { path: string; why: string }[]; /** 잠긴 지침 (guideLocks.ts): 잠그거나 풀면 열어 둔 에이전트를 다시 연다 */ locked?: readonly string[]; /** 앱 고치기의 보호 경로 (protectedList.ts): 격리된 Codex는 읽기만 한다. null = 목록을 읽지 못함 */ kept?: readonly string[] | null }
 
 
 const real = realAt
@@ -165,8 +165,8 @@ export function foldersAt(f: ChatFolders, at: string): ChatFolders {
   const why = t('안의 「읽기」 폴더에 이 대화의 작업 폴더가 있어, 이 대화에서는 「읽기」로만 씁니다', "A Read folder inside it holds this conversation's work folder, so it is read only in this conversation")
   return { ...f, read: [...f.read, ...out], write: f.write.filter((w) => !out.includes(w)), lowered: [...(f.lowered ?? []), ...out.map((p) => ({ path: p, why }))] }
 }
-/** 열어 둔 에이전트를 다시 열어야 할 만큼 달라졌는가: 읽고 쓰는 폴더만 견준다 (스킬 폴더나 다른 환경의 폴더가 바뀐 것으로는 다시 열지 않는다) */
-export const sameAccess = (a: ChatFolders, b: ChatFolders): boolean => JSON.stringify([a.read, a.write, a.more ?? []]) === JSON.stringify([b.read, b.write, b.more ?? []])
+/** 열어 둔 에이전트를 다시 열어야 할 만큼 달라졌는가: 읽고 쓰는 폴더와 잠긴 지침만 견준다 (스킬 폴더나 다른 환경의 폴더가 바뀐 것으로는 다시 열지 않는다) */
+export const sameAccess = (a: ChatFolders, b: ChatFolders): boolean => JSON.stringify([a.read, a.write, a.more ?? [], a.locked ?? []]) === JSON.stringify([b.read, b.write, b.more ?? [], b.locked ?? []])
 /** 작업 폴더가 벽이 통째로 닫는 곳과 같거나 그것을 품는가 (홈에서 연 프로젝트): 그 안을 열면 벽이 남지 않는다 */
 export const holdsWall = (cwd: string): boolean => wallRoots().some((r) => within(r, real(cwd)))
 
