@@ -2,7 +2,7 @@
 import type { AppChecks, AppSubmitBody, AppSubmitted, AppSynced } from '@rw/core/contract/agentChats'
 import { SPEC_PATH, specLinkOf, withSpecLine } from '@rw/core/contract/agentWork'
 import { specHeld } from './agentWork.js'
-import { checkAppDevSubmit, isAppMain } from './appDevWrite.js'
+import { checkAppDevCommit, checkAppDevSubmit, isAppMain } from './appDevWrite.js'
 import { newPrRound, notStarted, type AppWork } from './appWorktree.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -20,8 +20,11 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
   /** 앱 고치기 대화: 바뀐 것을 커밋해 올리고 PR을 연다 (에이전트의 app_submit. 허락 판정은 judge가 이미 했다) */
   async appSubmit(id: string, b: AppSubmitBody): Promise<AppSubmitted> {
     const { c, w } = this.appOf(id)
-    if (isAppMain(c)) await checkAppDevSubmit(c.worktree!, w.sync && (() => w.sync!(c.worktree!))) // 명세와 문서만 (명세 148)
-    const pr = await w.submit(c.worktree!, c.branch!, { title: b.title, body: specBody(c, b.body), ...((c.agent ?? 'claude-code') !== 'claude-code' && !c.isolated && { unboxed: true }) })
+    const dir = c.worktree!
+    // 앱 개발 주 대화는 명세와 문서만 (명세 148): 올리기 앞에서 한 번, 커밋한 뒤 푸시 바로 앞에서 그 커밋을 한 번 더 본다
+    const base = isAppMain(c) ? await checkAppDevSubmit(dir, w.sync && (() => w.sync!(dir)), c.pr?.number) : undefined
+    const check = base === undefined ? undefined : (commit: string, pr?: number) => checkAppDevCommit(dir, base, commit, pr ?? c.pr?.number)
+    const pr = await w.submit(dir, c.branch!, { title: b.title, body: specBody(c, b.body), ...(check && { check }),...((c.agent ?? 'claude-code') !== 'claude-code' && !c.isolated && { unboxed: true }) })
     c.pr = { number: pr.number, url: pr.url }; startCi(c, now()); newPrRound(c)
     this.touch(c)
     return pr

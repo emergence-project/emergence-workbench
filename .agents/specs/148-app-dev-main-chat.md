@@ -11,7 +11,7 @@ summary: "앱 개발을 맡는 주 대화를 중앙과 나란히 두어, 중앙�
 - **변경.** 앱 개발 하위 대화의 변화는 이 주 대화만 깨운다. 내가 확인할 것은 전처럼 중앙의 「내 차례」에도 모인다. 지금 열린 대화는 옮기지 않는다.
 - **변경.** 급한 고장은 전처럼 중앙이 바로 연다. 피드백 대화는 이 주 대화가 연다. 앱 저장소가 없는 사용자에게는 보이지 않는다.
 - **정할 것.** 없음. 근거로 고른 것은 아래 「에이전트가 고른 것」에 있다.
-- **위험.** 주 대화가 허락에 대신 답하는 권한이 생긴다. 사용자만 답할 카드에 답하는 것은 서버가 거절하게 한다. 고위험 파일 여덟을 고치고 둘을 더하며, PR마다 독립 검토 뒤에 내가 합치기를 허락한다.
+- **위험.** 주 대화가 허락에 대신 답하는 권한이 생긴다. 사용자만 답할 카드에 답하는 것은 서버가 거절하게 한다. 고위험 파일 아홉을 고치고 둘을 더하며, PR마다 독립 검토 뒤에 내가 합치기를 허락한다.
 - **위험.** 주 대화가 고친 코드는 앱에 들어가지 못한다. 고치기 도구는 명세와 문서 밖의 파일을 거절하고, 올리기(`app_submit`)도 그런 파일이 있으면 막는다. 다만 셸 명령으로 자기 작업 사본의 코드를 고치는 것까지는 막지 않는다.
 - **위험.** 잠긴 글 둘을 고친다: 목표 `.agents/goals/2026-12-16-conversation-structure.md`와 소개 `docs/about/agents/central-rules.md`. 새 문장은 맨 아래 「잠긴 글의 새 문장」에 있다.
 - **확인할 것.** 「Emergence」에 작은 고치기 하나를 부탁한다. 하위 대화가 열리고, 시안이나 물음이 중앙의 「내 차례」에 보이는지 본다.
@@ -20,7 +20,7 @@ summary: "앱 개발을 맡는 주 대화를 중앙과 나란히 두어, 중앙�
 
 **목표.** 중앙의 맥락에 앱 개발의 자세한 내용이 섞이지 않게 한다.
 
-**배경.** 중앙은 앱 전체를 관리하면서 앱 개발의 하위 대화도 모두 맡는다. 하위 대화의 보고와 허락이 프로젝트 일과 한 맥락에 쌓인다. 2026-12-26에 사용자가 앱 개발 주 대화를 두기로 했다.
+**배경.** 중앙은 앱 전체를 관리하면서 앱 개발의 하위 대화도 모두 맡는다. 하위 대화의 보고와 허락이 프로젝트 일과 한 맥락에 쌓인다. 2026-12-26에 사용자가 앱 개발 주 대화를 두기로 했다. 이 명세는 2026-12-02 결정 「앱 개발 전담 에이전트는 따로 두지 않는다」를 바꾼다.
 
 대화 체계의 정본은 [명세 111](111-chat-two-layers.md)이다. 이 글은 111과 다른 것만 적는다. 111의 「주 대화가 사용자 대신 답하지 않는다」는 앱 개발 주 대화에만 예외를 둔다. 프로젝트 주 대화는 그대로다.
 
@@ -29,7 +29,7 @@ summary: "앱 개발을 맡는 주 대화를 중앙과 나란히 두어, 중앙�
 - PR 1: 주 대화의 쓰기 제한
   - 앱 개발 주 대화가 고칠 수 있는 곳은 `.agents/specs/`, `.agents/notes/`, `.agents/todo.md`, `docs/about/`이다. 커밋하지 않는 `mockups/`에도 쓴다. 잠긴 글은 이 안에 있어도 전처럼 허락이 필요하다.
   - 첫째 겹: 허락 판정이 목록 밖의 파일을 고치는 도구를 거절하고, 하위 대화를 열라고 알린다.
-  - 둘째 겹: `app_submit`이 브랜치 전체에서 바뀐 파일을 읽는다. 목록 밖의 파일이 있거나 목록을 읽지 못하면 올리지 않는다. 옮긴 파일은 옛 이름과 새 이름을 모두 본다. 앱이 스스로 적는 `apps/web/src/about/prs/`는 막지 않는다.
+  - 둘째 겹: `app_submit`이 브랜치 전체에서 바뀐 파일을 읽는다. 목록 밖의 파일이 있거나 목록을 읽지 못하면 올리지 않는다. 옮긴 파일은 옛 이름과 새 이름을 모두 본다. 커밋한 뒤 푸시 바로 앞에서 그 커밋을 한 번 더 보고, 본 커밋만 올린다. 앱이 스스로 적는 소개 이력의 조각은 이 PR 번호의 것(`apps/web/src/about/prs/<번호>.json`)만 막지 않는다.
   - 셸로 자기 작업 사본의 코드를 고칠 수는 있다. 그러나 밖으로 나가는 길은 `app_submit` 하나라 main에 닿지 않는다.
   - 목록은 새 파일 한 곳에 두고, 그 파일을 고위험 목록에 더한다. 이 PR만으로는 주 대화가 생기지 않는다.
 - PR 2: 주 대화 만들기와 깨우기
@@ -93,8 +93,8 @@ summary: "앱 개발을 맡는 주 대화를 중앙과 나란히 두어, 중앙�
 
 **건드릴 영역.**
 
-- 고위험: `apps/server/src/agentPolicy.ts`, `apps/server/src/highRisk.ts`, `apps/server/src/highRisk.test.ts`, `apps/server/src/agentChatsRun.ts`, `apps/server/src/agentFeedbackTick.ts`, `apps/server/src/agentCentralReview.ts`, `apps/server/src/appWorktreeTidy.ts`, `apps/server/src/agentTidy.ts`, `apps/server/src/appDevWrite.ts`, `apps/server/src/appDevWrite.test.ts`
-- 위의 마지막 둘은 쓰기 목록을 두는 새 파일과 그 시험이다.
+- 고위험: `apps/server/src/agentPolicy.ts`, `apps/server/src/highRisk.ts`, `apps/server/src/highRisk.test.ts`, `apps/server/src/agentChatsRun.ts`, `apps/server/src/agentFeedbackTick.ts`, `apps/server/src/agentCentralReview.ts`, `apps/server/src/appWorktreeTidy.ts`, `apps/server/src/agentTidy.ts`, `apps/server/src/appWorktree.ts`, `apps/server/src/appDevWrite.ts`, `apps/server/src/appDevWrite.test.ts`
+- 위의 마지막 둘은 쓰기 목록을 두는 새 파일과 그 시험이다. `appWorktree.ts`는 푸시 바로 앞에서 커밋을 다시 검사하는 자리만 고친다.
 - 서버: `apps/server/src/agentMainChat.ts`, `apps/server/src/agentTalk.ts`, `apps/server/src/agentCentral.ts`, `apps/server/src/agentCentralBase.ts`, `apps/server/src/agentCentralOpen.ts`, `apps/server/src/agentChatsAppPr.ts`, `apps/server/src/agentBoard.ts`, `apps/server/src/agentPrompts.ts`, `apps/server/src/centralRules.ts`, `apps/server/src/centralBrief.ts`, `apps/server/src/centralHelp.ts`, `apps/server/src/mcpChats.ts`, `apps/server/src/routes/agentCentral.ts`
 - 화면: `packages/core/src/contract/agentBoard.ts`, `apps/web/src/centralBoard.ts`, `apps/web/src/AgentChatList.tsx`, `apps/web/src/CentralChat.tsx`, `apps/web/src/AgentSide.tsx`
 - 소개: `docs/about/agents/`의 해당 절과 `docs/about/building/pull-requests.md`

@@ -9,8 +9,8 @@ import { CentralChats } from './agentCentral.js'
 import type { Stored } from './agentChatsBase.js'
 import { judge, type AgentRunner, type PolicyCtx } from './agentChats.js'
 import { DEFAULT_AGENT_SETTINGS } from '@rw/core'
-import { checkAppDevSubmit, isAppMain, outsideDocs } from './appDevWrite.js'
-import { sampleAppWork } from './appWorktree.js'
+import { checkAppDevCommit, checkAppDevSubmit, isAppMain, outsideDocs } from './appDevWrite.js'
+import { appWorktrees, sampleAppWork, type AppWork } from './appWorktree.js'
 
 const g = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).toString().trim()
 const put = (dir: string, f: string, text: string) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), text) }
@@ -53,11 +53,29 @@ describe('쓰기 도구 (C1)', () => {
 })
 
 describe('올리기 (C2)', () => {
-  const check = () => checkAppDevSubmit(dir, async () => ({ base }))
+  const check = () => checkAppDevSubmit(dir, async () => ({ base }), 9)
 
+  it('소개 이력의 폴더에서는 이 PR의 조각만 지나간다: 코드 · 다른 PR의 조각을 더하거나 고치거나 지운 것은 막는다', async () => {
+    const at = 'apps/web/src/about/prs/'
+    put(dir, `${at}8.json`, '["a/b"]\n'); g(dir, 'add', '-A'); g(dir, 'commit', '-qm', 'other piece')
+    base = g(dir, 'rev-parse', 'HEAD')
+    put(dir, `${at}9.json`, '[]\n')
+    await expect(check()).resolves.toBe(base)
+    // PR을 열기 전에는 번호가 없다: 조각도 아직 없어야 한다
+    await expect(checkAppDevSubmit(dir, async () => ({ base }))).rejects.toThrow(`${at}9.json`)
+    for (const f of ['9.ts', '9.json.ts', '9/a.json', '7.json', '8.json']) {
+      put(dir, at + f, 'x\n')
+      await expect(check(), f).rejects.toThrow(at + f)
+      if (f === '8.json') g(dir, 'checkout', base, '--', at + f)
+      else fs.rmSync(path.join(dir, at + f.split('/')[0]!), { recursive: true })
+      await expect(check(), f).resolves.toBe(base)
+    }
+    fs.rmSync(path.join(dir, `${at}8.json`))
+    await expect(check()).rejects.toThrow(`${at}8.json`)
+  })
   it('명세와 소개만 바꾸면 지나간다. 앱이 적은 소개 이력 조각도 막지 않는다', async () => {
     put(dir, '.agents/specs/148-한글.md', 'a\n'); put(dir, 'docs/about/x.md', 'y\n'); put(dir, 'apps/web/src/about/prs/9.json', '[]\n'); put(dir, 'mockups/a.png', 'x')
-    await expect(check()).resolves.toBeUndefined()
+    await expect(check()).resolves.toBe(base)
     expect(outsideDocs(['mockups/a.png'])).toEqual(['mockups/a.png'])
   })
   it('커밋하지 않은 코드 · 새 파일 · 이미 커밋한 코드를 모두 막는다', async () => {
@@ -67,7 +85,7 @@ describe('올리기 (C2)', () => {
     await expect(check()).rejects.toThrow('apps/server/src/a.ts')
     // 되돌리면 올라간다
     put(dir, 'apps/server/src/a.ts', 'export const a = 1\n')
-    await expect(check()).resolves.toBeUndefined()
+    await expect(check()).resolves.toBe(base)
     put(dir, 'tool.sh', 'x\n')
     await expect(check()).rejects.toThrow('tool.sh')
   })
@@ -87,12 +105,67 @@ describe('올리기 (C2)', () => {
     await expect(checkAppDevSubmit(dir, async () => ({ base: '0'.repeat(40) }))).rejects.toMatchObject({ status: 409 })
   })
 
+  describe('검사와 푸시 사이 (실제 git과 원격)', () => {
+    const CODE = 'apps/server/src/a.ts'
+    let tmp: string, origin: string, w: AppWork, work: { dir: string; branch: string }, opened: () => void
+    const onBranch = () => g(origin, 'diff', '--name-only', `main...${work.branch}`).split('\n')
+    const pushedYet = () => g(origin, 'branch', '--list', work.branch) !== ''
+    /** app_submit이 하는 차례 그대로: 앞의 검사 → between(뒤에서 도는 명령) → 올리기 */
+    const submit = async (between: () => void, check = checkAppDevCommit) => {
+      const from = await checkAppDevSubmit(work.dir, () => w.sync!(work.dir))
+      between()
+      return w.submit(work.dir, work.branch, { title: '명세', body: '', check: (commit, pr) => check(work.dir, from, commit, pr) })
+    }
+    beforeEach(async () => {
+      tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-appdev-push-'))
+      origin = path.join(tmp, 'origin.git'); opened = () => undefined
+      const root = path.join(tmp, 'app')
+      g(tmp, 'clone', '-q', '--bare', '-b', 'main', dir, origin); g(tmp, 'clone', '-q', origin, root)
+      g(root, 'config', 'user.name', 't'); g(root, 'config', 'user.email', 't@t')
+      let prs: { number: number; state: string; headRefOid: string; url: string; isCrossRepository: boolean }[] = []
+      w = appWorktrees(root, path.join(tmp, 'config', 'agent-worktrees'), undefined, { name: 'x', checks: [], about: true }, async (_d, args) => {
+        if (args[1] === 'create') { prs = [{ number: 5, state: 'OPEN', headRefOid: '', url: 'u', isCrossRepository: false }]; opened() }
+        return JSON.stringify(prs)
+      })
+      work = await w.prepare('2026-12-26-aaaaaaaa')
+      put(work.dir, 'docs/about/agents/x.md', 'y\n')
+    })
+    afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }))
+
+    it('그대로면 문서와 이 PR의 조각만 올라간다', async () => {
+      await submit(() => undefined)
+      expect(onBranch()).toEqual(['apps/web/src/about/prs/5.json', 'docs/about/agents/x.md'])
+    })
+    it('앞의 검사 뒤에 바뀐 코드는 커밋에 들어가도 푸시하지 않는다', async () => {
+      await expect(submit(() => put(work.dir, CODE, 'export const a = 5\n'))).rejects.toMatchObject({ status: 400, message: expect.stringContaining(CODE) })
+      expect(pushedYet()).toBe(false)
+    })
+    it('PR을 여는 사이 인덱스에 든 코드는 둘째 푸시(소개 이력)에서 막힌다', async () => {
+      opened = () => { put(work.dir, CODE, 'export const a = 6\n'); g(work.dir, 'add', '-A') }
+      await expect(submit(() => undefined)).rejects.toThrow(CODE)
+      expect(onBranch()).toEqual(['docs/about/agents/x.md'])
+    })
+    it('검사한 뒤에 HEAD가 움직이면 검사한 커밋만 올라간다', async () => {
+      let moved = false
+      await submit(() => undefined, async (...a) => {
+        await checkAppDevCommit(...a)
+        if (moved) return
+        moved = true; put(work.dir, CODE, 'export const a = 7\n'); g(work.dir, 'commit', '-qam', 'late')
+      }).catch(() => undefined) // 둘째 푸시는 그 커밋 위라 막힌다
+      expect(moved).toBe(true)
+      expect(onBranch()).toEqual(['docs/about/agents/x.md'])
+    })
+    it('커밋을 읽지 못하면 푸시하지 않는다', async () => {
+      await expect(checkAppDevCommit(work.dir, '0'.repeat(40), 'HEAD')).rejects.toMatchObject({ status: 409 })
+    })
+  })
+
   it('app_submit은 주 대화에서만 이 검사를 거치고, 막히면 올리기를 부르지 않는다', async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-appdev-chats-'))
     const got: boolean[] = []
     const runner: AgentRunner = async function* (input) { got.push((await input.canUseTool('Write', { file_path: path.join(dir, 'apps/server/src/a.ts') })).allow); yield { type: 'text', text: '끝' }; yield { type: 'result', ok: true } }
-    const sample = sampleAppWork(path.join(home, 'wt')), pushed: string[] = []
-    const app = { ...sample, async prepare() { return { dir, branch: 'claude/app-x' } }, async sync() { return { base, installed: false, changed: [] } }, async submit(...a: Parameters<typeof sample.submit>) { pushed.push(a[2].title); return sample.submit(...a) } }
+    const sample = sampleAppWork(path.join(home, 'wt')), pushed: string[] = [], checks: boolean[] = []
+    const app = { ...sample, async prepare() { return { dir, branch: 'claude/app-x' } }, async sync() { return { base, installed: false, changed: [] } }, async submit(...a: Parameters<typeof sample.submit>) { pushed.push(a[2].title); checks.push(!!a[2].check); return sample.submit(...a) } }
     const chats = new CentralChats({ dir: home, runner, app, limit: 8, project: (rid) => ({ repo: home, title: rid }), readable: () => [], extraDirs: () => [], notify: () => undefined, settings: () => DEFAULT_AGENT_SETTINGS })
     try {
       const { id } = chats.create({ rid: APP_RID, text: '고쳐', scope: { kind: 'app' } })
@@ -106,6 +179,7 @@ describe('올리기 (C2)', () => {
       put(dir, 'apps/server/src/a.ts', 'export const a = 1\n'); put(dir, '.agents/specs/1-a.md', 'a\n')
       await chats.appSubmit(id, { title: '명세', body: 'b' })
       expect(pushed).toEqual(['하위', '명세'])
+      expect(checks).toEqual([false, true]) // 푸시 바로 앞의 재검사도 주 대화에만
       // 실제로 도는 대화의 판정도 주 대화인지를 받는다: 주 대화가 된 뒤의 차례는 코드 고치기를 거절한다
       await chats.send(id, { text: '이어서' })
       await vi.waitFor(() => expect(got).toEqual([true, false]))
