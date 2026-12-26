@@ -154,6 +154,39 @@ describe('변경사항', () => {
     commit('실행 기록', 'Kim', at(20 * DAY))
   })
 
+  it('노트와 흐름의 동작도 본 파일이 정한다: 그림이나 시도가 생기거나 지워져도 「고침」이고, 본 파일이 생기면 「새로」다', async () => {
+    const put = (f: string, text = 'x\n') => { fs.mkdirSync(path.dirname(path.join(repo, f)), { recursive: true }); fs.writeFileSync(path.join(repo, f), text) }
+    for (const n of ['pic-a', 'pic-b']) put(`workbench/notes/${n}/note.md`, '# 노트\n')
+    put('workbench/notes/pic-b/old.png', '새 그림과 다른 내용: 같으면 git이 이름 바꾸기로 읽는다\n')
+    put('workbench/problems/pic-q/problem.yaml', 'format: 1\nquestion: 물음\nstate: draft\nby: user\n')
+    commit('그림 노트', 'Kim', at(20 * DAY))
+    put('workbench/notes/pic-a/new.png')
+    fs.rmSync(path.join(repo, 'workbench/notes/pic-b/old.png'))
+    put('workbench/problems/pic-q/a1.yaml')
+    put('workbench/notes/pic-c/note.md', '# 새 노트\n')
+    const rows = async () => (await since(DAY)).filter((i) => i.id.startsWith('pic-')).map((i) => [i.id, i.action]).sort()
+    const want = [['pic-a', 'edited'], ['pic-b', 'edited'], ['pic-c', 'created'], ['pic-q', 'edited']]
+    expect(await rows()).toEqual(want)
+    commit('그림', 'Kim', at(3_600_000))
+    expect(await rows()).toEqual(want)
+    fs.rmSync(path.join(repo, 'workbench/problems/pic-q'), { recursive: true })
+    expect((await rows()).at(-1)).toEqual(['pic-q', 'deleted'])
+    for (const n of ['pic-a', 'pic-b', 'pic-c']) fs.rmSync(path.join(repo, 'workbench/notes', n), { recursive: true })
+    commit('치움', 'Kim', at(20 * DAY))
+  })
+
+  it('폴더를 통째로 지운 것도 커밋하기 전에 보인다', async () => {
+    fs.mkdirSync(path.join(repo, 'data/old/deep'), { recursive: true })
+    for (const f of ['data/keep.csv', 'data/old/deep/run.csv']) fs.writeFileSync(path.join(repo, f), '1\n')
+    commit('자료', 'Kim', at(20 * DAY))
+    fs.rmSync(path.join(repo, 'data/old'), { recursive: true })
+    const rows = async () => (await since(DAY)).filter((i) => i.id.startsWith('data/')).map((i) => [i.id, i.action, i.uncommitted])
+    expect(await rows()).toEqual([['data/old/deep/run.csv', 'deleted', true]])
+    fs.rmSync(path.join(repo, 'data'), { recursive: true })
+    expect((await rows()).sort()).toEqual([['data/keep.csv', 'deleted', true], ['data/old/deep/run.csv', 'deleted', true]])
+    commit('자료 지움', 'Kim', at(20 * DAY))
+  })
+
   it('커밋하지 않은 이름 바꾸기는 파일 시각이 커밋보다 앞서도 새 이름 한 줄이고, 옛 이름으로 새로 만든 파일은 따로다', async () => {
     const old = path.join(repo, '초안 가.md'), moved = path.join(repo, '초안 나.md')
     fs.writeFileSync(old, '초안의 글이 여기에 있다\n')
