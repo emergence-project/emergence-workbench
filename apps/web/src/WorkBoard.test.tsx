@@ -10,7 +10,7 @@ const at = '2026-12-23T12:00:00'
 const item = (kind: string, id: string, more: object = {}) => ({ kind, at, id, ...more }) as unknown as ChatItem
 const chatOf = (items: ChatItem[]) => ({ id: 'c1', rid: 'p', title: '대화', state: 'idle', items, always: [], todos: [] }) as unknown as Chat
 /** The kinds of card the dock shows above the input */
-const KINDS = ['ask', 'feedback', 'project', 'send', 'turns', 'confirm', 'info', 'topic', 'env', 'account'] as const
+const KINDS = ['ask', 'feedback', 'project', 'send', 'turns', 'confirm', 'info', 'guide', 'topic', 'env', 'account'] as const
 
 describe('작업 현황의 내 차례와 답할 카드', () => {
   it.each(KINDS)('답하지 않은 %s 카드 하나만 있어도 내 차례다', (kind) => {

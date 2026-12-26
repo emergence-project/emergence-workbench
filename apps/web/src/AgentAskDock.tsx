@@ -1,6 +1,6 @@
 /**
  * 입력란 위 답할 카드 (11/30 사용자 결정, 시안 chat-screen 2절 안 A):
- * 허락 · 계획 · 시안 · 피드백 카드(12/1) · 프로젝트 제안 카드(12/14) · 프로젝트로 보내기 카드(12/15) · 대화끼리 차례 카드(명세 111) · 확정 카드(명세 95) · 프로젝트 정보 카드(12/23) · 주제 카드(12/26) · 폴더 · 사이트 카드(명세 138) · 돈이 드는 계정 카드(명세 140)는 대화 흐름 속이 아니라 입력란 바로 위에 모아 하나씩 보이고, 여러 개면 「‹ 1 / 3 ›」으로 넘긴다.
+ * 허락 · 계획 · 시안 · 피드백 카드(12/1) · 프로젝트 제안 카드(12/14) · 프로젝트로 보내기 카드(12/15) · 대화끼리 차례 카드(명세 111) · 확정 카드(명세 95) · 프로젝트 정보 카드(12/23) · 지침 제안 카드(명세 126) · 주제 카드(12/26) · 폴더 · 사이트 카드(명세 138) · 돈이 드는 계정 카드(명세 140)는 대화 흐름 속이 아니라 입력란 바로 위에 모아 하나씩 보이고, 여러 개면 「‹ 1 / 3 ›」으로 넘긴다.
  * 답은 그대로 번호 답(1 · 2 · 3 키). 흐름 속 그 자리에는 한 줄(AgentChatItems.tsx AskSpot)만 남고, 누르면 이 카드가 그 카드로 넘어간다.
  */
 import { useEffect, useState } from 'react'
@@ -13,6 +13,7 @@ import { askPending, ASK_FOCUS } from './AgentAskFrame'
 import { ConfirmCard, confirmCardPending, type ConfirmCardItem } from './AgentConfirmCard'
 import { EnvCard, envCardPending, type EnvCardItem } from './AgentEnvCard'
 import { FeedbackCard, feedbackCardPending, pruneFeedbackDrafts, type FeedbackCardItem } from './AgentFeedbackCard'
+import { GuideCard, guideCardPending, type GuideCardItem } from './AgentGuideCard'
 import { InfoCard, infoCardPending, type InfoCardItem } from './AgentInfoCard'
 import { ProjectCard, projectCardPending, type ProjectCardItem } from './AgentProjectCard'
 import { QuestionCard } from './AgentQuestionCard'
@@ -21,9 +22,9 @@ import { TurnsCard, turnsCardPending, type TurnsCardItem } from './AgentTalk'
 import { TopicCard, topicCardPending, type TopicCardItem } from './AgentTopicCard'
 import { CardPager } from './parts/Card'
 
-export type DockItem = TopicCardItem | Ask | FeedbackCardItem | ProjectCardItem | SendCardItem | TurnsCardItem | ConfirmCardItem | InfoCardItem | EnvCardItem | AccountCardItem
+export type DockItem = TopicCardItem | Ask | FeedbackCardItem | ProjectCardItem | SendCardItem | TurnsCardItem | ConfirmCardItem | InfoCardItem | GuideCardItem | EnvCardItem | AccountCardItem
 /** A card the user answers above the input. The one test for it: the work status 「내 차례」 (WorkBoard.tsx) counts with this too, so a new card kind is added here only */
-export const dockPending = (x: ChatItem): x is DockItem => topicCardPending(x) || confirmCardPending(x) || infoCardPending(x) || envCardPending(x) || accountCardPending(x) || askPending(x) || feedbackCardPending(x) || projectCardPending(x) || sendCardPending(x) || turnsCardPending(x)
+export const dockPending = (x: ChatItem): x is DockItem => topicCardPending(x) || confirmCardPending(x) || infoCardPending(x) || guideCardPending(x) || envCardPending(x) || accountCardPending(x) || askPending(x) || feedbackCardPending(x) || projectCardPending(x) || sendCardPending(x) || turnsCardPending(x)
 
 export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): void }) {
   const pending = chat.items.filter(dockPending)
@@ -51,6 +52,7 @@ export function AskDock({ chat, onError }: { chat: Chat; onError(m: string): voi
         : it.kind === 'turns' ? <TurnsCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.kind === 'confirm' ? <ConfirmCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.kind === 'info' ? <InfoCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
+        : it.kind === 'guide' ? <GuideCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.kind === 'topic' ? <TopicCard key={it.id} chat={chat} it={it} onError={onError} dock pager={pager} />
         : it.kind === 'env' ? <EnvCard key={it.id} chat={chat} it={it} dock pager={pager} />
         : it.kind === 'account' ? <AccountCard key={it.id} chat={chat} it={it} dock pager={pager} />

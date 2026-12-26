@@ -71,8 +71,8 @@ export abstract class AgentChatsBase {
   /** 앱이 닫히는 중 (stopAll): 기다리던 카드를 거절로 닫지 않고 남긴다 (다시 켜진 뒤 그대로 띄움, 11/28) */
   protected closing = false
 
-  /** 새 대화 id: 이 컴퓨터 시간대의 날짜. 시간대가 UTC이고 TZ도 없으면 (클라우드) 앱이 cloud.yaml에 적은 시간대를 쓴다 */
-  protected newChatId(d = new Date()): string {
+  /** 새 대화 id: 이 컴퓨터 시간대의 날짜. 시간대가 UTC이고 TZ도 없으면 (클라우드) 앱이 cloud.yaml에 적은 시간대를 쓴다. 대화를 열기 전에 id가 필요한 곳도 부른다 (runCheck.ts) */
+  newChatId(d = new Date()): string {
     const fb = this.deps.feedback?.dir
     const tz = fb && !process.env.TZ && d.getTimezoneOffset() === 0 ? feedbackCloudTimezone(fb) : undefined
     return chatId(d, tz)
@@ -215,7 +215,7 @@ export abstract class AgentChatsBase {
     if (c.items.length > MAX_ITEMS) {
       // 답 없는 피드백 · 프로젝트 제안 카드는 잘라 내지 않는다 (12/1 검토: 사용자가 답하기 전에 카드가 사라졌다). 카드는 대화마다 몇 개뿐이다(agentFeedbackCard.ts OPEN_CARDS_MAX)
       const cut = c.items.splice(0, c.items.length - MAX_ITEMS)
-      const kept = cut.filter((it) => (it.kind === 'feedback' || it.kind === 'project' || it.kind === 'send' || it.kind === 'turns' || it.kind === 'confirm' || it.kind === 'info' || it.kind === 'topic' || it.kind === 'env' || it.kind === 'account') && !it.answer || it.kind === 'confirm' && !it.told && (it.answer === 'confirm' || it.answer === 'pr')) // 확정하는 중이거나 결과를 아직 전하지 않은 카드도
+      const kept = cut.filter((it) => (it.kind === 'feedback' || it.kind === 'project' || it.kind === 'send' || it.kind === 'turns' || it.kind === 'confirm' || it.kind === 'info' || it.kind === 'topic' || it.kind === 'env' || it.kind === 'account' || it.kind === 'guide') && !it.answer || it.kind === 'confirm' && !it.told && (it.answer === 'confirm' || it.answer === 'pr')) // 확정하는 중이거나 결과를 아직 전하지 않은 카드도
       if (kept.length) c.items.unshift(...kept)
       if (cut.length > kept.length) c.trimmed = (c.trimmed ?? 0) + cut.length - kept.length
     }

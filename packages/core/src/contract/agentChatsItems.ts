@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import { TalkFrom, TalkLine, TurnsCard } from './agentTalk.js'
 import { ConfirmCard } from './agentConfirm.js'
+import { GuideCard } from './agentGuideCard.js'
 import { InfoCard } from './projectInfoCard.js'
 import { TopicCard } from './topicCard.js'
 import { EnvCard } from './envAsk.js'
@@ -220,6 +221,8 @@ export const ChatItem = z.discriminatedUnion('kind', [
   TurnsCard,
   /** 확정 카드 「확정할까요?」 (명세 95, contract/agentConfirm.ts) */
   ConfirmCard,
+  /** 지침 제안 카드 「지침을 바꿀까요?」 (명세 126, contract/agentGuideCard.ts) */
+  GuideCard,
   /** 프로젝트 정보 제안 카드 「프로젝트 정보를 바꿀까요?」 (12/23, contract/projectInfoCard.ts) */
   InfoCard,
   /** 주제 제안 카드 「주제를 바꿀까요?」 (12/26, contract/topicCard.ts) */
