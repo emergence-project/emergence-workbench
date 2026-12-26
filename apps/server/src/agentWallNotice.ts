@@ -8,6 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { placer } from './agentPlaces.js'
 import { againSay, folderSay, ledgerFolder, programOf, routeFor, type BlockedKind } from './envBlocked.js'
+import { lockedGuides } from './guideLocks.js'
 import { t } from './i18n.js'
 
 /** 사용자가 대화에서 보는 한 줄 (명령 결과의 끝) */
@@ -39,7 +40,7 @@ export function wallHooks(cwd: string, open: string[], o: { kind: BlockedKind; o
   }
   const after: HookCallback = async (h) => {
     if (h.hook_event_name !== 'PostToolUseFailure') return {}
-    const command = commandOf(h.tool_input), route = routeFor({ kind: o.kind, command, text: h.error, inWork, inOpen: inside })
+    const command = commandOf(h.tool_input), route = routeFor({ kind: o.kind, command, text: h.error, inWork, inOpen: inside, ...(o.kind !== 'app' && { locked: lockedGuides(cwd) }) })
     if (!route) return {}
     return { hookSpecificOutput: { hookEventName: h.hook_event_name, additionalContext: told(programOf(command), route.place, route.log, route.say) } }
   }

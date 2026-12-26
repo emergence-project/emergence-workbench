@@ -113,6 +113,8 @@ export interface Session {
   stopTask?: (id: string) => Promise<void>
   /** 환경의 벽(명세 138)을 세운 대화가 연 때의 폴더. 바뀌면 다음 지시 전에 닫고 다시 열고, 폴더를 뺐으면(stale) 하던 차례와 뒤에서 도는 명령이 끝난 뒤 닫는다 */
   folders?: ChatFolders & { lent: boolean }; stale?: true
+  /** 열 때 잠겨 있던 지침 (agentChatsFolders.ts locksOf). 격리는 열 때의 목록으로 막으니, 바뀌면 다음 지시 전에 닫고 다시 연다 */
+  locked?: string
   /** 격리된 Codex 대화를 열 때의 네트워크 (envNet.ts openNet의 글). 바뀌면 다음 지시 전에 닫고 다시 연다 */
   codexNet?: string
   /** 그 대화의 벽: 앱이 대신 커밋하는 git도 이만큼만 읽는다 (codexCommit.ts) */

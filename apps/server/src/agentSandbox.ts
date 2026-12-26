@@ -32,6 +32,7 @@ import { KEEP } from './agentCache.js'
 import { appBoxOn } from './appBox.js'
 import { isClone } from './appClone.js'
 import { isInside } from './fsutil.js'
+import { lockedGuides } from './guideLocks.js'
 import { t } from './i18n.js'
 import { git } from './git.js'
 import { wallRoots } from './envFolderParts.js'
@@ -248,6 +249,9 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
     const g = gitDirsOf(d)
     return [...othersGit(d, [cwd, ...(worktree ? [path.dirname(commonDir!)] : [])]), ...(!g.commonDir ? [path.join(d, foldCase('.git'))] : gitNotDir(d) ? [path.join(d, '.git'), path.join(d, foldCase('.git')), g.gitDir!, ...(g.commonDir === commonDir ? [] : [g.commonDir])] : GIT_KEPT.flatMap((k) => [path.join(g.commonDir!, k), path.join(g.commonDir!, foldCase(k))]))]
   })
+  // 잠긴 지침 (명세 126 C6, guideLocks.ts): 지금 잠긴 것만. 맥에서는 대소문자를 모두 막는 꼴도 (anyCase와 같은 까닭). 그 위 폴더를 옮기는 것도 격리가 막는다
+  const locked = o.app ? [] : [cwd, ...(wall?.write ?? [])].flatMap((d) => lockedGuides(d).flatMap((f) => [f, ...(process.platform === 'darwin' && isUnder(f, d) ? [path.join(d, foldCase(path.relative(d, f).toLowerCase()))] : [])]))
+  denyWrite.push(...locked.filter((f) => !denyWrite.includes(f)))
   return {
     enabled: true,
     // 격리를 띄울 수 있다고 보면 못 띄울 때 명령을 격리 없이 돌리지 않고 실패하게 한다(12/2 검토): 앱이 그 대화의 명령을 묻지 않으므로(boxedBash).

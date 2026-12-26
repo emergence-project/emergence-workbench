@@ -6,21 +6,18 @@ import { frontMatter } from '@rw/core'
 import type { GuideDoc, GuideFile } from '@rw/core/contract/research'
 import { splitFrontmatter } from './conceptNotes.js'
 import { hashOf, writeAtomic } from './fsutil.js'
+import { isLocked, TOP_GUIDES } from './guideLocks.js'
 import { t } from './i18n.js'
 import { listRules } from './projectFolders.js'
 import { assertRealInside, ConflictError, WorkbenchError, type Workbench } from './workbench.js'
-
-const TOP_FILES: readonly string[] = ['AGENTS.md', 'CLAUDE.md']
 
 /** 지침 파일의 실제 자리 (CLAUDE.md가 AGENTS.md를 가리키는 링크면 그 파일). 저장소 밖이면 던진다 */
 const realOf = (wb: Workbench, file: string): string =>
   assertRealInside(wb.repo, path.join(wb.repo, file), t(`지침 파일이 저장소에 없음: ${file}`, `Guidance file not in the repository: ${file}`))
 
-const isLocked = (raw: string): boolean => splitFrontmatter(raw).fm.locked === true
-
 /** 지금 있는 지침 파일: 맨 위 둘, 그다음 workbench/rules/ (이름순). 읽지 못하는 것은 뺀다 */
 export function listGuides(wb: Workbench): GuideFile[] {
-  const files = [...TOP_FILES.map((file) => ({ file, title: file })), ...listRules(wb).map(({ file, title }) => ({ file, title }))]
+  const files = [...TOP_GUIDES.map((file) => ({ file, title: file })), ...listRules(wb).map(({ file, title }) => ({ file, title }))]
   return files.flatMap((f) => {
     try { return [{ ...f, locked: isLocked(fs.readFileSync(realOf(wb, f.file), 'utf8')) }] } catch { return [] }
   })
