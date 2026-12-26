@@ -29,3 +29,31 @@ describe('오른쪽 기록 칸의 할 일 카드 (12/25 피드백 13:39)', () =>
     expect(html('할 일', { rid: LIBRARY_RID })).not.toContain('is-link')
   })
 })
+
+describe('기록 화면의 칸에서 펼친 카드 (12/26)', () => {
+  const long = Array.from({ length: 20 }, (_, i) => `줄 ${i}`).join('\n')
+  const opened = (more: Partial<CommentEntry>, byPlace = false, fold = true) => {
+    const c = { ...record('질문'), body: '묻는 글', ...more }, file: RecordFile = { target: 'note-a', title: '노트 가', source: 'workbench/notes/a/note.md', hash: 'h', comments: [c] }
+    return renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>
+      <RecordList rid="sample" file={file} filter="전체" work showSource onGo={() => undefined} onFold={fold ? () => undefined : undefined} byPlace={byPlace} />
+    </QueryClientProvider>)
+  }
+  const answer = { by: 'claude', at: '2026-10-01 09:00', body: long }
+  it('노트는 링크 칩으로, 노트별 칸에서는 칸 머리가 이름이라 적지 않는다', () => {
+    expect(opened({})).toContain('data-ui="기록이 달린 곳 열기"')
+    expect(opened({}, true)).not.toContain('data-ui="기록이 달린 곳 열기"')
+  })
+  it('할 일의 글과 하나뿐인 답은 「더 보기」 없이 끝까지', () => {
+    expect(opened({ kind: '할 일', body: `제목\n${long}` })).not.toContain('할 일 더 보기')
+    const h = opened({ state: '답함', answers: [answer] })
+    expect(h).toContain('줄 19')
+    expect(h).not.toContain('답 더 보기')
+    expect(h).not.toContain('답변 1')
+  })
+  it('접는 카드가 아니면 답은 예전처럼 접혀 있다', () => {
+    expect(opened({ state: '답함', answers: [answer] }, false, false)).not.toContain('줄 19')
+  })
+  it('할 일에 붙은 전환 기록은 답으로 그리지 않는다', () => {
+    expect(opened({ kind: '할 일', answers: [{ by: '앱', at: '2026-10-01 09:00', body: '작업으로 전환했습니다: workbench/tasks/x.md' }] })).not.toContain('전환했습니다')
+  })
+})

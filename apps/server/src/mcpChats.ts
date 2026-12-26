@@ -147,7 +147,7 @@ export function registerChatTools(server: McpServer, o: {
     const chat = opts.chat
     server.registerTool('central_help', {
       title: 'Ask the central conversation',
-      description: 'Ask the central conversation to mediate when the work needs something this conversation cannot do: a change in a project it may not change or in a concept note (those are read-only here), or a bug in the app itself. Say what should change, where and why, in a few lines. Call it once per request. If there is no central conversation, the app opens one with your request. The reply says whether the central conversation got it, whether it is idle (woken in a few seconds), working or waiting for the user, and what is ahead of your request. The central conversation opens the conversation that owns the work or asks the user; it answers in this conversation only if this is one of its sub-conversations. Do not send the same request again and do not wait for an answer: keep doing the rest of your own work.',
+      description: 'Ask the central conversation to mediate when the work needs something this conversation cannot do: a change in a project it may not change or in a concept note (those are read-only here), or a bug in the app itself. Say what should change, where and why, in a few lines. Call it once per request. If there is no central conversation, the app opens one with your request. The reply says whether the central conversation got it, whether it is idle (woken in a few seconds), working or waiting for the user, and what is ahead of your request. The central conversation opens the conversation that owns the work or asks the user; when an answer is enough, it answers in this conversation. Also use it, once, when a message from the central conversation asks this conversation for a result and this is not one of its sub-conversations. Do not send the same request again and do not wait for an answer: keep doing the rest of your own work.',
       inputSchema: { text: z.string().max(4000).describe('What should change, where and why') },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     }, async ({ text: s }) => {
@@ -296,9 +296,9 @@ export function registerChatTools(server: McpServer, o: {
       return text(b.kid ? `Opened: ${kidLine(b.kid)}` : `Held (#${b.held ?? 0}): ${APP_HELD}`)
     })
     server.registerTool('chat_send', {
-      title: 'Send to sub-conversation',
-      description: 'Send a message to one of your sub-conversations (change direction, add what the user said, ask for a report). A working one reads it in its current turn. It arrives marked as relayed by you (「중앙이 전함」), not as the user\'s own words, and never counts as the user\'s answer to a plan or mockup card.',
-      inputSchema: { id: z.string().describe('Sub-conversation id from chat_list'), text: z.string(), request: z.string().optional().describe(REQUEST) },
+      title: 'Send to a conversation',
+      description: 'Send a message to any conversation on this computer that is not archived, yours or not (change direction, add what the user said, ask for a report). Send only when it is needed. A working one reads it in its current turn; a stopped or idle one goes on with it. It arrives marked as relayed by you (「중앙이 전함」), not as the user\'s own words, and never counts as the user\'s answer to a card or approval of a merge. One you did not open does not become your sub-conversation and does not wake you when its turn ends: ask in the message for a result when you need one.',
+      inputSchema: { id: z.string().describe('Conversation id (chat_list; all: true for ones you did not open)'), text: z.string(), request: z.string().optional().describe(REQUEST) },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     }, async (a) => kidCall('/api/agent-central/send', a, 'Sent'))
     server.registerTool('memo_write', {

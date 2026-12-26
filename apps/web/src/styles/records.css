@@ -17,3 +17,100 @@
 .md-note-editing > .note-ask { display: flex; flex: 1; min-height: 0; flex-direction: column; }
 /* 에이전트가 사용자에게 물은 곳 (10/15): 사용자 차례 주황 */
 .record-highlight.turn { background: color-mix(in srgb, var(--s-blocked) 22%, transparent); box-shadow: inset 0 -2px 0 var(--s-blocked); }
+/* ── 넓은 기록 화면 (12/26 사용자 「화면 전체를 가독성 좋고 조작이 편하게」): 한 줄 목록, 누르면 그 자리에서 카드 ── */
+/* 가운데 구역이 없으니 왼쪽이 남는 폭을 다 쓴다: 고른 필터의 이름이 잘리지 않게 */
+.pane-head.record-head { grid-template-columns: minmax(0, 1fr) auto; }
+.record-head .lib-head-right { grid-column: 2; }
+.record-head .lib-head-left > .btn svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.record-head .lib-head-left { display: flex; align-items: center; gap: var(--sp-2); overflow-x: auto; }
+.record-head .segmented, .record-head .lib-head-left > .btn { flex: none; }
+/* 좁은 창에서도 「모든 노트」는 다 보인다 */
+.record-head .ac-pop-btn.pill .ac-pick-name { min-width: min(5em, max-content); }
+.record-head .ac-pop { flex: none; max-width: 50%; }
+.record-head .n { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.record-head .n.turn { color: var(--s-blocked); font-weight: var(--fw-strong); }
+/* 종류별 세 칸 (12/26): 옅은 바탕의 칸 안에 작은 카드. 가운데가 좁으면 위아래로 */
+.record-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
+.record-cols.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.record-cols.n1 { grid-template-columns: minmax(0, 1fr); }
+@container (max-width: 760px) { .record-cols, .record-cols.n2 { grid-template-columns: minmax(0, 1fr); } }
+.record-col, .record-col-rest { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.record-col-rest[hidden] { display: none; }
+.record-col { padding: var(--sp-2); border-radius: var(--r-lg); background: var(--bg-sunken); }
+.record-col :is(.record-tile, .record-row) { background: var(--bg); }
+/* 기록 하나: 카드 상자와 그 바깥 아래에 「ㄴ」로 달린 답 (12/26). 선은 상자 밑에서 바로 시작한다 */
+.record-unit { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); min-width: 0; }
+.record-unit > .kcard-thread { margin: 0 var(--sp-1) var(--sp-2) var(--sp-3); }
+.record-unit > .kcard-thread > :first-child::before { top: calc(-1 * var(--sp-1)); height: calc(9px + var(--sp-1)); }
+.record-unit > .kcard-thread > .kcard-thread-say:first-child::before { height: calc(18px + var(--sp-1)); }
+.record-unit > .record-reply { margin: 0 var(--sp-1) var(--sp-2) calc(var(--sp-3) + var(--sp-4)); }
+/* 댓글 하나 = 말풍선 하나 (12/26 「대화도 조금만 더 이쁘게」): 이름 줄과 글을 옅은 상자에. 종류 칸(회색) 안에서는 흰 바탕, 흰 바탕에서는 회색 */
+.record-unit > .kcard-thread > .kcard-thread-say { padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--bg-sunken); color: var(--text); }
+.record-col .record-unit > .kcard-thread > .kcard-thread-say { background: var(--bg); }
+.record-unit > .kcard-thread > .kcard-thread-say::before { height: 18px; }
+.record-unit > .kcard-thread .kcard-thread-head { gap: 0 var(--sp-1); margin-bottom: 2px; }
+.record-unit > .kcard-thread .name-tag { color: var(--text); font-weight: var(--fw-medium); }
+.record-unit > .kcard-thread .kcard-thread-head > .turn-dot { order: 1; }
+.record-unit > .kcard-thread .kcard-thread-head > .record-actions { order: 2; }
+.record-unit > .kcard-thread:has(+ .record-reply) { margin-bottom: var(--sp-1); }
+.record-col > .a { align-self: flex-start; padding: var(--sp-1); }
+.record-col-h { display: flex; align-items: center; gap: var(--sp-1); margin: 0; padding-left: var(--sp-1); font-size: var(--fs-sm); font-weight: var(--fw-strong); }
+.record-col-h .n { color: var(--text-3); font-weight: var(--fw-normal); font-variant-numeric: tabular-nums; }
+.record-col-h > .icon-btn { margin-left: auto; }
+.record-col-none { margin: 0; padding: var(--sp-1); color: var(--text-3); font-size: var(--fs-xs); }
+.kcard.record-tile { position: relative; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3); }
+.kcard.record-tile.on { background: var(--bg-hover); }
+.record-tile-top { display: flex; align-items: flex-start; gap: var(--sp-2); }
+.record-tile-text { flex: 1; min-width: 0; text-align: left; font-size: var(--fs-sm); }
+/* 카드 어디를 눌러도 펼친다. 체크 상자와 완료는 그 위에 */
+.record-tile-text::after { content: ''; position: absolute; inset: 0; }
+.record-tile .record-pick, .record-tile .icon-btn { position: relative; z-index: 1; }
+.record-tile-text > * { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.record-tile-text > b { font-weight: var(--fw-medium); }
+.record-tile-text > span { color: var(--text-3); }
+.record-tile-m { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; white-space: nowrap; color: var(--text-3); font-size: var(--fs-xs); }
+.record-tile-m > * { flex: none; }
+.record-tile-m > .tag { margin: 0; }
+.record-tile-m > .record-place-chip { flex: 0 1 auto; }
+.record-tile-m > .record-tile-when { margin-left: auto; }
+.record-tile-say { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; }
+:is(.record-tile-say, .kcard-thread-line) > svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.record-tile-m > .record-tile-say + .record-tile-when { margin-left: 0; }
+.record-tile-m > .a { position: relative; z-index: 1; }
+.record-tile-top > .record-item-kind { flex: none; margin-top: 2px; }
+.record-tile-quote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; margin: 0; }
+.record-pick-place > .ac-pick-name { flex: 1; min-width: 0; }
+.record-pick-place > .turn-dot { flex: none; align-self: center; }
+.record-tile-m > .turn { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--s-blocked); font-weight: var(--fw-strong); }
+.record-tile-m > .turn::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.record-place-chip { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.record-tile-m > .record-place-chip { position: relative; z-index: 1; }
+/* 칸에서 펼친 카드의 하단줄도 작은 카드처럼 점 없이 띄운다: 좁은 칸에서 줄이 바뀌면 점이 줄 머리에 남는다 */
+:is(.record-cols, .record-flat) .record-row > .kcard-bot { gap: 0 var(--sp-2); }
+:is(.record-cols, .record-flat) .record-row > .kcard-bot > * + *::before { content: none; }
+.records-list.wide > .record-flat { gap: var(--sp-3); }
+.records-list.wide .record-done-fold[open] > summary { margin-bottom: 0; }
+.record-items { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.record-items > .record-unit { margin: var(--sp-2) 0; }
+.record-item { position: relative; display: flex; align-items: center; gap: var(--sp-2); min-height: 40px; padding: 0 var(--sp-1); border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
+.record-item:hover, .record-item.on { background: var(--bg-hover); }
+.record-item > * { flex: none; }
+.record-item-kind { display: inline-flex; width: 16px; height: 16px; color: var(--text-3); }
+.record-item-kind svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.record-item > .record-item-text { flex: 1; min-width: 0; padding: var(--sp-2) 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; color: var(--text); font-size: inherit; cursor: pointer; }
+/* 줄 어디를 눌러도 펼친다. 체크 상자와 완료는 그 위에 */
+.record-item-text::after { content: ''; position: absolute; inset: 0; }
+.record-item > .record-pick, .record-item > .icon-btn { position: relative; z-index: 1; }
+.record-item-text > b { font-weight: var(--fw-medium); }
+.record-item-text > span { margin-left: var(--sp-2); color: var(--text-3); }
+.record-item.done .record-item-text > b { font-weight: var(--fw-normal); color: var(--text-3); }
+.record-item-m { color: var(--text-3); font-size: var(--fs-xs); white-space: nowrap; }
+.record-item > .record-item-place { flex: 0 1 auto; min-width: 0; max-width: 30%; overflow: hidden; text-overflow: ellipsis; }
+.record-item-when { min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+.record-item > .tag { margin: 0; }
+.record-fold svg { transform: rotate(180deg); }
+/* 쓰지 않는 입력란은 한 줄 */
+.record-composer.is-small .ac-input textarea { min-height: var(--input-h); }
+.record-composer-actions[hidden] { display: none; }
+/* 접힘 표시를 가운데로 돌린다: 글자 한가운데가 아니면 펼칠 때 위로 뜬다 */
+.records-list.wide .record-done-fold > summary::before { width: 16px; margin-right: var(--sp-2); text-align: center; transform-origin: 50% 58%; }

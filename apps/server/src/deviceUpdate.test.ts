@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
+import { recordReady } from './appupdate.js'
 import { machineName } from './backup.js'
 import type { DeviceRecord } from './devices.js'
 import { DeviceHub, LIVE_MS, SERVER_FILE, UPDATE_HOLD_MS, beatFromOther, markUpdate, readServerConfig, replyFromServer, writeServerConfig } from './deviceServer.js'
@@ -199,6 +200,7 @@ describe('API: 지금 업데이트', () => {
     g('commit', '--quiet', '--allow-empty', '-m', '첫 업데이트 (#1)')
     const first = g('rev-parse', 'HEAD')
     g('push', '--quiet', '-u', 'origin', 'main')
+    await recordReady(root, first)
     // 서버 코드가 바뀐 새 버전을 이미 받아 두었다 (화면만 바뀐 것이 아니라 다시 시작이 필요하다)
     fs.mkdirSync(path.join(root, 'apps/server/src'), { recursive: true })
     fs.writeFileSync(path.join(root, 'apps/server/src/x.ts'), 'export const x = 1\n')

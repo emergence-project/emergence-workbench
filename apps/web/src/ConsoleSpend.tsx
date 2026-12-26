@@ -19,7 +19,7 @@ export const spendPct = (s: Spend | undefined): number | undefined => (s?.limit 
 /** 콘솔 계정이 적은 한도의 80%를 넘었나 (레일 계정 단추의 회색 점) */
 export const spendHigh = (a: ClaudeAccountRow): boolean => (spendPct(a.spend) ?? 0) > HIGH
 /** 12.40 · 500: 정수면 소수점 없이 */
-const usd = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2))
+export const usd = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2))
 
 /** 이번 달 추정 $12.40 / $500 막대. onLimit이 있으면 연필로 월 한도를 고친다 (더한 콘솔 계정만) */
 export function SpendBar({ s, onLimit }: { s: Spend; /** 저장했으면 true (취소하면 false: 고치던 칸이 남는다) */ onLimit?(limit: number | null): Promise<boolean> }) {

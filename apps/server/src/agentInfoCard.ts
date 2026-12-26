@@ -95,7 +95,7 @@ export abstract class InfoChats extends EntrustedChats {
     return wireOf(c)
   }
 
-  /** 답을 다음 말로 전하는 카드들. 주제 카드(agentTopicCard.ts)와 설정 카드(agentFeedbackCardChats.ts)가 제 카드를 더한다 */
+  /** 답을 다음 말로 전하는 카드들. 주제 카드(agentTopicCard.ts) · 계정 카드(agentAccountCard.ts) · 설정 카드(agentFeedbackCardChats.ts)가 제 카드를 더한다 */
   protected answered(c: Stored): Answered[] { return cardsOf(c).map((card) => ({ card, note: () => infoNote(card) })) }
 
   /** 아직 전하지 않은 답을 다음 말 앞에 붙인다 */

@@ -496,7 +496,7 @@ function Pane({ i, two, visible, pane, focused, isFocus, titleOf, uiTitleOf, kin
               <div key={key} role="tab" aria-selected={on} className={`ws-tab${on ? ' on' : ''}`} data-ui="탭 하나" data-ui-item={uiTitleOf(tab)} title={full} draggable
                 onDragStart={(e) => { e.dataTransfer.setData('text/x-rw-tab', key); e.dataTransfer.effectAllowed = 'move' }}
                 onClick={() => onActivate(tab)} onAuxClick={(e) => { if (e.button === 1) onClose(tab) }}>
-                <i aria-hidden>{ICON[tab.k]}</i>{kindOf(tab) && <span className="nk-tag">{kindOf(tab)}</span>}<span>{tab.k === 'mspdf' ? titleOf(tab).replace(/^(원고 PDF|Manuscript PDF) · /, 'PDF · ') : titleOf(tab)}</span>{dir && <span className="tab-dir">{dir}</span>}
+                <i aria-hidden>{ICON[tab.k]}</i>{kindOf(tab) && <span className="nk-tag">{kindOf(tab)}</span>}<span className={dir && 'tab-name'}>{tab.k === 'mspdf' ? titleOf(tab).replace(/^(원고 PDF|Manuscript PDF) · /, 'PDF · ') : titleOf(tab)}</span>{dir && <span className="tab-dir">{dir}</span>}
                 <button className="x" aria-label={t(`탭 닫기: ${full}`, `Close tab: ${full}`)} onClick={(e) => { e.stopPropagation(); onClose(tab) }}>×</button>
               </div>
             )

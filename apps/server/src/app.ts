@@ -103,7 +103,7 @@ import { appWorktrees, otherApps, type AppWork } from './appWorktree.js'
 import { otherAppsIn } from './otherAppsConfig.js'
 import { registerCommonRules } from './routes/commonRules.js'
 import { allowedRequest, extraHosts, fileResponseHeaders, oddPath } from './hostGuard.js'
-import { phoneRequestOk, samplePhone, tailscalePhone, type Phone } from './phone.js'
+import { phoneRequestOk, readPhoneUntilReady, samplePhone, tailscalePhone, type Phone } from './phone.js'
 import { registerPhone } from './routes/phone.js'
 import { registerMultiDevice } from './routes/multiDevice.js'
 import { Google } from './google.js'
@@ -542,8 +542,9 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   const seePhone = (st: { on: boolean; host: string | null; login: string | null }) => { setAppHosts(st.host ? [st.host] : []); phoneSeen = st.on ? { host: st.host, login: st.login } : { host: null, login: null } }
   registerPhone(app, phone, seePhone)
   registerMultiDevice(app, ctx, () => phoneSeen.host !== null)
-  // serve 설정은 tailscaled가 기억하므로, 시작할 때 한 번 읽어 폰에서 오는 요청을 받을 준비를 한다
-  if (opts.port) void phone.status(opts.port).then(seePhone).catch(() => {})
+  // serve 설정은 tailscaled가 기억하므로, 시작할 때 읽어 폰에서 오는 요청을 받을 준비를 한다 (Tailscale이 늦게 켜지면 준비될 때까지 다시 읽는다)
+  const port = opts.port
+  if (port) { const stop = readPhoneUntilReady(() => phone.status(port), seePhone, () => phoneSeen); app.addHook('onClose', async () => stop()) }
   registerLatexSetup(app, ctx)
   registerTex(app, ctx)
   registerNetwork(app, ctx)

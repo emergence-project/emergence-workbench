@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { WorkBoard, WorkRow } from './api'
 import { Detail, StaleWhy, WorkSection } from './WorkNote'
-import { freshness, LOOSE_SHOWN, looseAttach, movedOrder, staleFoot, staleLines, steppedOrder, workAttach, workFold, workGroups, workShown } from './workNoteRows'
+import { dropAt, freshness, LOOSE_SHOWN, looseAttach, movedOrder, staleFoot, staleLines, steppedOrder, workAttach, workFold, workSteps, workGroups, workShown } from './workNoteRows'
 
 const at = '2026-12-24T00:00:00.000Z', now = Date.parse(at) + 3 * 60_000
 const row = (id: string, more: Partial<WorkRow> = {}): WorkRow => ({ id, title: `작업 ${id}`, stage: 'todo', said: [], ...more })
@@ -47,7 +47,7 @@ describe('작업 목록 절', () => {
     const rows = [row('w1'), row('w2', { stage: 'doing' }), row('w3'), row('w4', { stage: 'doing' }), row('w5'), row('w6', { stage: 'done' })]
     const { open } = workGroups(board({ rows }))
     const fold = workFold(open)
-    expect(fold.shown.map((r) => r.id)).toEqual(['w1', 'w2', 'w4'])
+    expect(fold.shown.map((r) => r.id)).toEqual(['w2', 'w4', 'w1'])
     expect(fold.rest.map((r) => r.id)).toEqual(['w3', 'w5'])
     const out = html(board({ rows }))
     expect(out.match(/data-ui="작업 설명 줄"/g)).toHaveLength(3)
@@ -67,13 +67,38 @@ describe('작업 목록 절', () => {
     expect(workFold([row('w1', { stage: 'doing' })])).toMatchObject({ shown: [{ id: 'w1' }], rest: [] })
   })
 
+  it('점을 직선으로 잇고, 시작 전 작업은 들여 쓴다. 「ㄴ」자로 들어오는 것은 첫 시작 전 작업뿐이다', () => {
+    const at = (...x: ('doing' | 'todo')[]) => x.map((stage) => ({ stage }))
+    expect(workSteps(at('doing', 'doing', 'todo'), true)).toEqual(['down', 'down', 'under turn down'])
+    expect(workSteps(at('doing', 'doing'), false)).toEqual(['down', ''])
+    expect(workSteps(at('doing', 'todo', 'todo'), false)).toEqual(['down', 'under turn down', 'under'])
+    // 진행 중인 작업이 없으면 들이지 않고 점만 잇는다
+    expect(workSteps(at('todo', 'todo'), false)).toEqual(['down', ''])
+    expect(workSteps(at('todo'), true)).toEqual(['down'])
+  })
+
   it('작업이 둘 이상이면 줄을 끌어 차례를 정한다. 다른 컴퓨터의 대화는 읽기만 한다', () => {
     const rows = [row('w1'), row('w2')]
     expect(html(board({ rows }))).toContain('draggable="true"')
     expect(html(board({ rows, readonly: true }))).not.toContain('draggable')
-    // 다른 컴퓨터의 대화에는 입력란이 없다: 물어보기 버튼도 없다
-    expect(html(board({ rows, loose: [{ at, text: '말' }] }))).toContain('data-ui="작업 현황 물어보기"')
-    expect(html(board({ rows, loose: [{ at, text: '말' }], readonly: true }))).not.toContain('작업 현황 물어보기')
+    // 시작 전 줄은 「시작 전」 글자 대신 ↑ · ↓ (12/26 사용자 결정). 하나뿐이거나 읽기만 하는 대화에는 없다
+    expect(html(board({ rows }))).toMatch(/data-ui="작업 설명 위로"/)
+    expect(html(board({ rows }))).not.toContain('시작 전</span>')
+    expect(html(board({ rows: [row('w0', { stage: 'doing' }), row('w1')] }))).not.toContain('작업 설명 위로')
+    expect(html(board({ rows, readonly: true }))).not.toContain('작업 설명 위로')
+    expect(html(board({ rows, readonly: true }))).toContain('시작 전</span>')
+    expect(html(board({ rows }))).toContain('aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"')
+    // 놓을 자리: 아래로 끌면 그 줄 뒤, 위로 끌면 그 줄 앞. 다른 단계로는 놓지 못한다
+    const all = [row('w0', { stage: 'doing' }), ...rows]
+    expect(dropAt(all, 'w1', 'w2')).toEqual({ id: 'w2', side: 'after' })
+    expect(dropAt(all, 'w2', 'w1')).toEqual({ id: 'w1', side: 'before' })
+    expect(dropAt(all, 'w1', 'w0')).toBeUndefined()
+    expect(dropAt(all, 'w1', 'w1')).toBeUndefined()
+    // 물어보기는 펼친 줄에만 있다 (12/26). 입력란이 없는 다른 컴퓨터의 대화는 onAsk를 받지 않아 단추도 없다
+    expect(html(board({ rows }))).not.toContain('작업 현황 물어보기')
+    const pick = (to: () => void) => to
+    expect(renderToStaticMarkup(<Detail r={row('w1')} pick={pick} onAsk={() => {}} />)).toContain('data-ui="작업 현황 물어보기"')
+    expect(renderToStaticMarkup(<Detail r={row('w1')} pick={pick} />)).not.toContain('작업 현황 물어보기')
   })
 
   it('펼친 줄: 내 말(원문) · 변경 · 완료 조건 · 건드릴 영역 · 위치와 링크. 원본이 있는 줄에는 변경이 없다', () => {
@@ -86,10 +111,6 @@ describe('작업 목록 절', () => {
     expect(linked).not.toContain('변경')
     // 주소를 모르는 PR은 글자만
     expect(renderToStaticMarkup(<Detail pick={pick} r={row('w3', { pr: { number: 9 } })} />)).not.toContain('href')
-    // 차례를 옮길 수 있는 줄에만 「위로 · 아래로」
-    const moved = renderToStaticMarkup(<Detail pick={pick} r={row('w1')} move={{ from: null, drag: () => {}, drop: () => {}, step: () => {}, can: (_id, by) => by === 1 }} />)
-    expect(moved).toContain('data-ui="작업 설명 아래로"')
-    expect(moved).not.toContain('data-ui="작업 설명 위로"')
   })
 
   it('까닭 목록의 끝줄은 실제와 같다: 설명을 쓴 적이 없는 대화에는 앱이 알리지 않는다고 말한다', () => {
@@ -122,9 +143,12 @@ describe('작업 목록 절', () => {
 
   it('차례: 아직 하는 작업 사이에서만 옮기고 끝난 작업은 뒤에 둔다', () => {
     const w = board({ rows: [row('w1'), row('w2', { stage: 'doing' }), row('w3'), row('w4', { stage: 'done' })] })
-    expect(movedOrder(w, 'w3', 'w1')).toEqual(['w3', 'w1', 'w2', 'w4'])
+    // 진행 중이 늘 위다. 위 · 아래로는 같은 단계 안에서만 (12/26)
+    expect(movedOrder(w, 'w3', 'w1')).toEqual(['w2', 'w3', 'w1', 'w4'])
     expect(movedOrder(w, 'w1', 'w3')).toEqual(['w2', 'w3', 'w1', 'w4'])
-    expect(steppedOrder(w, 'w2', -1)).toEqual(['w2', 'w1', 'w3', 'w4'])
+    expect(steppedOrder(w, 'w3', -1)).toEqual(['w2', 'w3', 'w1', 'w4'])
+    expect(steppedOrder(w, 'w2', -1)).toBeUndefined()
+    expect(steppedOrder(w, 'w2', 1)).toBeUndefined()
     expect(steppedOrder(w, 'w1', -1)).toBeUndefined()
     expect(steppedOrder(w, 'w3', 1)).toBeUndefined()
     expect(steppedOrder(w, 'w4', -1)).toBeUndefined()

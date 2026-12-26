@@ -149,6 +149,8 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
   // central · app · first: 「작업 설명」을 「작업 목록」으로 부르며 안내의 work description을 work list로 바꿈 (12/25 사용자 결정)
   // central · debate · app · first: 에이전트 제안의 안내 한 줄에서 수 한도를 빼고 제안 기준을 가리킴 (12/25)
   // first: 명세 140이 고위험 목록(관문)에 앱 비밀번호의 파일을 더함 (12/26)
+  // first: 고위험 목록에 격리 벽 · 돈 한도 · git을 다루는 파일을 더함 (12/26 사용자 결정)
+  // first: 중앙이 보관하지 않은 모든 대화에 말을 보낼 수 있다는 한 줄을 더함 (12/26 사용자 결정)
   // first: 명세 139가 고위험 목록에 설정 제안 카드의 파일을, 중앙의 안내에 setting_propose 한 줄을 더함 (12/26)
   it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
     const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
@@ -161,7 +163,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       first: hash([centralBrief(true, true), centralBrief(false, false)]),
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
-      central: '13772de59baca8f9', debate: '711b11530af7c336', app: '8a87eb392389442a', first: '309045a1b3f734f5',
+      central: '13772de59baca8f9', debate: '711b11530af7c336', app: '8a87eb392389442a', first: '6c86b2078bed38ca',
       mcpCentral: 'f8f8a6afc8c19398', mcpApp: '072c6d9e1b9272b2', mcpDebate: '9a5ca12ac089d90b', safety: '9dad36a0b88a06cc',
     })
   })

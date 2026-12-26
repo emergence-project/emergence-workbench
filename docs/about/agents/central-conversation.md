@@ -55,6 +55,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, s
   - 계정 추가 · 로그인 · 제거, 이어서 할 계정, 앱 비밀번호가 드는 계정은 「설정 열기」만 있습니다.
   - 지금 카드로 바꾸는 설정은 Claude 기본 계정, Codex 기본 계정, 중앙이 쓸 계정 셋입니다. 나머지 설정은 중앙이 설정 화면의 자리를 알려 줍니다.
   - 카드에는 사용자만 답합니다. 에이전트의 요청, `chat_answer`, 다른 대화의 말은 답이 되지 않습니다.
+- **공통 규칙은 카드로 제안**(12/23): 중앙은 공통 규칙을 고치지 않고 「지침 제안」 카드(`guide_propose`)를 엽니다. 사용자가 「승인」을 눌러야 들어갑니다. 한 프로젝트의 지침은 그 프로젝트의 대화가 제안합니다([규칙](#/about/project)).
 - **중앙의 명령**: 중앙은 파일을 고치지 못합니다. OS 격리가 걸린 중앙의 명령은 묻지 않고 돌되 `gh`와 `git fetch`는 거절합니다([명령의 OS 격리](#/about/promises/command-sandbox)). 격리가 없는 컴퓨터에서는 상태를 보는 명령(git fetch 포함)만 묻지 않고 돌립니다.
   - 격리가 없는 컴퓨터에서 git · gh 쓰기(커밋 · 브랜치 · 푸시 · PR 열기 · 합치기)는 어느 저장소에서든 허락 카드로 묻고(12/1 「중앙은 읽고 나누고 전하기만」), 합쳐진 작업 사본 치우기와 main 받기는 앱이 확인하고 대신 하는 정리 도구로 합니다([중앙이 하는 것과 남기는 것](#/about/agents/central-rules)).
   - 읽기 명령은 for 반복문 안 · find -exec 안에서도, JSON을 읽는 `python3 -I -c`(읽기 모드로만 열고 파일 이름은 인자로)도 묻지 않습니다(11/20). 중앙의 명령 판정은 맡기는 정도와 상관없이 같습니다.
@@ -62,14 +63,14 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, s
 - **작업 현황**(11/19): 중앙 대화의 「작업 현황」 패널은 **내 차례** · **작업 목록** · **관리하는 대화** 세 절입니다(12/23, 작업 목록은 12/24. 12/25 「작업 설명」에서 이름을 바꿈). 프로젝트의 주 대화와 보통 대화도 연 대화가 있으면 같은 절을 씁니다([작업 현황과 변경사항 패널](#/about/agents/changes-pane)).
   - 내 차례에는 사용자를 기다리는 것만 보입니다: 허락(줄 아래에서 바로 답함), 계획 · 시안 카드와 에이전트의 물음(「시안 고르기 ›」처럼 그 대화로 감), 중앙 자신의 답할 카드. 배지의 수는 줄 수와 같고, 여기 보인 대화는 아래에 다시 적지 않습니다. 없으면 절을 숨깁니다.
   - 작업 목록은 중앙이 직접 하거나 아직 맡기지 않은 일입니다. 진행 중인 작업과 다음 시작 전 작업 하나만 보이고 나머지는 「나머지 n개 ›」에 접습니다([작업 현황과 변경사항 패널](#/about/agents/changes-pane)). 중앙이 하위 대화에 맡긴 작업은 여기서 빠지고 관리하는 대화의 줄로 보입니다.
-  - 관리하는 대화는 중앙이 연 대화와 앱이 연 피드백 대화입니다. 같은 피드백은 한 줄만 보입니다(답을 기다리는 대화 → 일하는 대화 → 중앙이 맡긴 대화 → 멈춘 대화 → 최근 대화). 차례는 멈춤 → 진행 중 → 검사 중 → 시작 전이고, 오늘 끝난 것은 「오늘 완료 n ›」으로 접습니다.
+  - 관리하는 대화는 중앙이 연 대화와 앱이 연 피드백 대화입니다. 같은 피드백은 한 줄만 보입니다(답을 기다리는 대화 → 일하는 대화 → 중앙이 맡긴 대화 → 멈춘 대화 → 최근 대화). 차례는 멈춤 → 진행 중 → 검사 중 → 시작 전이고, 셋까지 보이며 나머지는 「나머지 n개 ›」에 접습니다. 멈춘 것은 셋이 넘어도 모두 보입니다(12/26). 오늘 끝난 것은 「오늘 완료 n ›」으로 접습니다. 줄 앞에는 프로젝트 · 라이브러리 · 앱 개발의 상자 아이콘이 있습니다.
   - 줄마다 이름 · 요청 한 줄 · 지금 하는 일 한 줄과, 오른쪽에 단계와 마지막으로 움직인 때가 있습니다. 글은 모델을 부르지 않고 대화에 이미 있는 것에서 고릅니다: 기다리는 카드 → 다른 에이전트에 넘김 → 사용량 한도(저절로 이어 갈 때) → 오류 → PR 검사 → 마지막 지시 뒤의 마지막 글 → 진행 중인 할 일.
   - 진행 중 20분 · 검사 30분 · 합칠 준비 10분 동안 그대로면 단계가 「정체」가 되고 멈춤과 함께 맨 위로 갑니다. 중앙이 답할 허락이 10분 밀리면 내 차례로 올립니다.
   - 관리하는 대화의 줄을 누르면 PR · 피드백 보고서 · 작업 노트 · 대화 열기 링크가 펼쳐집니다. 대화에서 보고 · 시안을 보고 직접 말해도 되고, 하위 대화의 기본정보 「중앙의 하위 대화 ›」로 돌아옵니다.
-  - 줄 오른쪽의 물어보기(에이전트 기호)는 그 일을 맡은 대화의 입력란에 그 줄을 첨부로 붙입니다. 보내지는 않습니다.
+  - 펼친 줄의 「물어보기 ›」는 그 일을 맡은 대화의 입력란에 그 줄을 첨부로 붙입니다. 보내지는 않습니다.
   - 화면에 줄을 더해도 중앙 에이전트에게 주는 목록과 중앙을 깨우는 일은 바뀌지 않습니다.
 - **앱 고치기의 자리**(11/19): 앱 고치기 대화는 개수가 아니라 남은 메모리로 엽니다(남은 메모리 25% · 6GB 이상, 최소 1개 · 최대 6개). 모자라면 중앙 대화에 「기다리게 두었습니다 (몇 개 일함 · 남은 메모리 %)」로 남기고, 메모리가 풀리거나(1분마다 확인) 하나가 끝나면 앱이 엽니다. 메모리를 기다리는 앱 고치기의 여는 순서는 중앙이 바꿀 수 있습니다(`chat_priority`, 「자동: 순서 · …」).
-- **다른 계정으로 옮기기**(12/25, 명세 137): 대화가 사용량 한도에 걸렸고 「이어서 할 계정」에 쓸 수 있는 계정이 있으면 앱이 중앙을 깨웁니다. 중앙은 `chat_move`로 그 대화를 옮깁니다. 옮길 수 있는 계정은 앱이 정하므로, 쓴 만큼 돈을 내는 계정으로는 옮기지 못합니다. 자세한 것은 [대화가 도는 계정](#/about/agents/chat-accounts)에 있습니다.
+- **다른 계정으로 옮기기**(12/25, 명세 137): 대화가 사용량 한도에 걸렸고 「이어서 할 계정」에 쓸 수 있는 계정이 있으면 앱이 중앙을 깨웁니다. 중앙은 `chat_move`로 그 대화를 옮깁니다. 옮길 수 있는 계정은 앱이 정하므로, 쓴 만큼 돈을 내는 계정으로는 옮기지 못합니다. 중앙의 계정이 막혔으면 앱이 직접 옮깁니다(12/26). 자세한 것은 [대화가 도는 계정](#/about/agents/chat-accounts)에 있습니다.
 - **급한 앱 고치기**: 앱 버그나 앱이 멈춘 때만 중앙은 급한 앱 고치기(`chat_open` urgent)를 메모리 · 줄과 상관없이 바로 엽니다(한 번에 하나, 11/19).
 - 중앙은 하위 대화의 원문 대신 상태와 마지막 글 한 줄만 읽어 토큰을 아낍니다. 끝난 하위 대화는 중앙이 세 줄 요약을 남기고 닫고, 닫은 대화는 보관함에 들어갑니다.
 - **저절로 깨어남**(11/18): 하위 대화의 차례가 끝나거나(끝 · 오류 · 멈춤), 중앙이 답할 수 있는 허락을 기다리거나, 앱 고치기 PR의 CI가 실패하거나 합쳐지면 중앙이 저절로 깨어납니다.
@@ -79,10 +80,14 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, s
   - 다른 대화의 중재 요청(`central_help`)을 읽은 차례를 맡기거나 닫거나 답하지 않고 끝내면, 요청한 대화에 「중앙이 요청을 읽음 · 중앙 · 시각 · 아직 맡기지 않음」이 한 번 남습니다(12/23). 나중에 맡으면 맡음 줄이 이어집니다. 중앙의 차례가 실패하거나 멈추면 읽음으로 치지 않습니다. 요청을 맡은 대화를 중앙이 결과를 적어 닫지 않고 보관하면(사용자가 직접 보관할 때) 「요청을 맡은 대화를 보관함 · 맡은 대화 · 시각」이 남습니다. 이 줄들은 대화를 깨우지 않습니다. 읽음 줄은 중앙의 기억에 기대지 않으려고 앱이 차례 끝을 보고 남깁니다. 그래서 중앙이 `request`를 빠뜨리고 맡긴 요청에도 「아직 맡기지 않음」이 남습니다.
 - **허락 대신 답하기**: 크리티컬하지 않은 허락(일상적인 확인)은 중앙이 대신 답하고 중앙 대화에 「자동: …」 기록을 남깁니다. 중앙이 열지 않은 피드백 대화의 허락 기다림도 중앙을 깨우고, 중앙이 같은 기준으로 답합니다(11/23). 계획 · 시안 카드는 사용자만 답합니다(11/30).
   - 크리티컬한 것(squash가 아닌 PR 합치기 · main에 바로 푸시 · 앱 다시 시작 · 지우기 · 덮어쓰기 · 외부로 내보내기(네트워크 · 시스템 프로그램, 11/30) · git 내부 · 연구 노트 · 개념 노트 변경 확정 · 돈 · 계정)은 앱이 막아 사용자에게 남기고, 중앙은 「지금 확인할 것: …」 한 줄로 알립니다.
-  - 사용자가 말하기 전까지 한 하위 대화에 자동으로 보내는 것은 두 번까지입니다.
+- **어느 대화에나 보내기**(12/26): 중앙은 필요할 때 이 컴퓨터의 보관하지 않은 모든 대화에 말을 보냅니다(`chat_send`). 중앙이 열지 않은 앱 고치기 · 피드백 · 프로젝트 대화도 됩니다. 쉬거나 멈춘 대화는 그 말로 이어 갑니다. 보관한 대화와 토론 대화는 까닭을 밝히고 거절합니다. 전에는 중앙이 열지 않은 대화에 보낼 수 없어 사용자가 글을 손으로 옮겨야 했습니다.
+  - 받는 대화에는 「중앙이 전함」으로 보입니다. 사용자의 말이나 승인이 아니어서 허락 · 계획 · 시안 · 질문 카드의 답이 되지 않고, 고위험 PR의 합치기도 승인하지 않습니다.
+  - 말을 받은 대화는 중앙의 하위 대화가 되지 않습니다. 중앙의 상태 목록에 실리지 않고, 차례가 끝나도 중앙을 깨우지 않습니다. 중앙이 결과를 물었을 때만 그 대화가 `central_help`로 한 번 답합니다.
+  - 사용자가 말하기 전까지 한 대화에 자동으로 보내는 것은 두 번까지입니다.
 - **비정상 종료**(11/20): 사용자가 멈추지 않았는데 에이전트 프로세스가 끝나면(예: 「Claude Code process exited with code 1」) 하위 대화든 사용자가 연 대화든 중앙이 깨어납니다. 알림에는 대화 이름 · 주소, 오류와 stderr 끝, 마지막 지시와 마지막 도구 호출 다섯, 그 대화에서 몇 번째인지와 이전 시각이 실립니다. 이력은 대화 기록에 남아 앱을 다시 켜도 셉니다. 관리하는 대화면 작업 현황에 「비정상 종료 n번째」로 멈춤 맨 위에 보이고, 다시 지시하면 진행 중으로 돌아갑니다. 중앙이 맡기지 않은 대화는 작업 현황이 아니라 대화 목록에 보입니다(12/23).
 - **하위 대화의 보고**(11/19): 중앙이 연 하위 대화는 차례마다 끝에 `## 보고` 절을 남깁니다: 결론 · 변경 · 위치(PR · 파일 · 피드백 기록) · 미확인 · 남은 일 · 불편했던 점(12/2, 일하며 앱에서 막힌 것. 에이전트 제안이 켜져 있으면 그것을 보고로도 보냅니다). 중앙은 이 보고를 2,000자까지 그대로 받아 각 대화가 한 일을 몇 줄로 전합니다.
   - 보고 없이 쉬며 끝나면 앱이 한 줄로 한 번 다시 부탁하고(11/30, 중앙의 자동 횟수 밖), 그래도 없으면 작업 현황 줄에 「보고 없음」이 붙습니다.
+  - 아직 읽지 않은 지시가 있으면 그 지시의 차례가 끝난 뒤에 부탁합니다. 뒤에서 하위 에이전트가 돌면 부탁과 중앙 깨우기를 미룹니다. 하위 에이전트가 끝나고 3분 안에 대화가 스스로 이어 가지 않으면 그때 부탁합니다. 셸 명령은 기다리지 않습니다. 기다리는 동안 앱이 다시 켜지면 부탁하지 않고 중앙을 깨웁니다(12/26).
   - 하위 대화는 작업 폴더 · 앱 서버 주소 · 계정을 알고 시작합니다(11/30).
 ### 목적
 - 사용자가 대화마다 따로 지시하고 지켜보지 않아도, 한 곳에 말하면 일이 맞는 대화로 나뉘고 진행과 내 차례가 한 곳에 모입니다.
@@ -100,7 +105,8 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, s
 ### 지킬 것
 - 중앙은 파일을 고치지 않습니다. 임시 폴더 밖 쓰기, 강제 푸시 · reset --hard · main 지우기, 앱 폴더의 작업 트리 · 브랜치를 바꾸는 git은 허락 카드로도 풀지 않습니다.
 - 크리티컬한 허락과 계획 · 시안 카드는 사용자만 답합니다.
-- 사용자가 말하기 전까지 한 하위 대화에 자동으로 보내는 것은 두 번까지입니다.
+- 사용자가 말하기 전까지 한 대화에 자동으로 보내는 것은 두 번까지입니다.
+- 중앙이 말을 보냈다고 그 대화가 하위 대화가 되지 않습니다. 중앙의 토큰을 늘리지 않으려는 것입니다.
 - 보내지 않은 깨움은 다시 시작해도 잃지 않습니다.
 - 중앙은 맥에 하나이고, 줄을 서지 않습니다.
 ### 결정
@@ -136,7 +142,6 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, s
 - **보내지 않은 깨움을 중앙 대화 파일에 남긴다.** (2026-12-05)
   - 까닭: 다시 켜면 사라져, 「다시 보내지 말라」는 답을 받은 중재 요청이 없어질 수 있었다.
   - 출처: #1055
-
 <!-- en -->
 - **Central** (11/16): "Central" at the top of the agent list is one conversation per Mac. Its row shows the handed-off work in Your turn as "n to decide · n stopped" (to decide = waits for the user's answer, such as permission, plan or mockup; stopped = error, stopped, turn ended or stalled; a zero side is hidden, 11/24).
 - Central starts with the same input box as a new conversation (11/20), with the model (Opus by default; the credit account is in that menu) and effort. Central does not edit files, so it has no permission picker, and images go in after it opens.
@@ -150,6 +155,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, s
   - Adding, signing in and removing accounts, the accounts to continue on, and an account that needs the app password have only "Open settings".
   - For now three settings change on a card: the Claude default account, the Codex default account and the account for Central. For the rest, central tells the user where the setting is.
   - Only the user answers the card. A request from an agent, `chat_answer` or a message from another conversation is not an answer.
+- **Common rules are proposed by card** (12/23): Central does not edit the common rules; it opens a "Guidance proposal" card (`guide_propose`), and the text goes in only when the user presses Approve. Guidance of one project is proposed by a conversation of that project ([Rules](#/about/project)).
 - **Central's commands**: Central cannot edit files. Inside OS isolation its commands run without asking, but `gh` and `git fetch` are refused ([OS isolation for commands](#/about/promises/command-sandbox)). On a computer without isolation, only commands that look at state (git fetch included) run without asking.
   - On a computer without isolation, git and gh writes (commit, branch, push, open a pull request, merge) ask with a permission card in any repository (12/1 "Central reads, hands out and passes on"), and removing merged work copies and pulling main go through tidy tools that the app checks and runs ([What Central does and leaves](#/about/agents/central-rules)).
   - Read commands also run without asking inside for loops and find -exec, and so does `python3 -I -c` that reads JSON (opening files read-only, file names as arguments, 11/20). Central judges commands the same whatever permission is chosen.
@@ -157,14 +163,14 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, s
 - **Work status** (11/19): the central conversation's Work status panel has three sections, **Your turn**, **Work list** and **Managed conversations** (12/23; Work list 12/24, renamed from Work description on 12/25). A project's main conversation and an ordinary conversation use the same sections when they opened conversations ([Work status and Changes panels](#/about/agents/changes-pane)).
   - Your turn holds only what waits for the user: a permission (answered right below its row), a plan or mockup card or an agent's question ("Choose mockup ›" and so on opens that conversation), and Central's own cards to answer. The badge equals the number of rows, and a conversation shown here is not repeated below. The section hides when it is empty.
   - Work list holds what Central does itself or has not handed over yet. The items in progress and the next item not started show; the rest fold under "n more ›" ([Work status and Changes panels](#/about/agents/changes-pane)). Work that Central handed to a sub-conversation leaves this list and shows as a row under Managed conversations.
-  - Managed conversations are those Central opened and the feedback conversations the app opened, with one row per feedback item (a conversation that waits for an answer → one that works → one Central handed over → one that has stopped → the most recent). The order is stopped → working → in checks → not started; what finished today folds under "Done today n ›".
+  - Managed conversations are those Central opened and the feedback conversations the app opened, with one row per feedback item (a conversation that waits for an answer → one that works → one Central handed over → one that has stopped → the most recent). The order is stopped → working → in checks → not started. Up to three rows show and the rest fold under "n more ›"; stopped ones always show (12/26). The box icon of the project, the library or app development is in front of each row. What finished today folds under "Done today n ›".
   - Each row has the title, one line for the request, one line for what it does now, and on the right its stage and when it last moved. The app picks this text from the conversation without calling a model: a waiting card → handed over to another agent → the usage limit (with the time it continues by itself) → an error → the pull request checks → the last message since the last instruction → the to-do in progress.
   - A row unchanged for 20 minutes working, 30 minutes in checks or 10 minutes ready to merge turns "Stalled" and moves to the top with the stopped ones. A permission Central should answer moves to Your turn after 10 minutes.
   - Clicking a managed row opens links to the pull request, the feedback report, the task note and the conversation. The user can look at its report or mockups there and talk to it directly; "Central sub-conversation ›" in a sub-conversation's basics comes back.
-  - Ask (the agent icon at the right of a row) attaches that row to the input of the conversation that owns the work. It does not send anything.
+  - "Ask ›" in an opened row attaches that row to the input of the conversation that owns the work. It does not send anything.
   - Rows added on the screen change neither the list the central agent receives nor what wakes it.
 - **Room for app fixes** (11/19): app fixes open by free memory, not by a fixed count (while at least 25% and 6 GB stay free, at least one and at most six). Otherwise Central's conversation says "Held (how many work · free memory %)", and the app opens it when memory frees (checked every minute) or one ends. Central can reorder app fixes waiting for memory (`chat_priority`, 「자동: 순서 · …」).
-- **Moving to another account** (12/25, spec 137): when a conversation hits a usage limit and an account under Accounts to continue on can be used, the app wakes Central. Central moves the conversation with `chat_move`. The app decides which accounts are allowed, so Central cannot move work to an account billed by usage. Details are in [Which account a conversation runs on](#/about/agents/chat-accounts).
+- **Moving to another account** (12/25, spec 137): when a conversation hits a usage limit and an account under Accounts to continue on can be used, the app wakes Central. Central moves the conversation with `chat_move`. The app decides which accounts are allowed, so Central cannot move work to an account billed by usage. When Central is blocked, the app moves the conversation itself (12/26). Details are in [Which account a conversation runs on](#/about/agents/chat-accounts).
 - **Urgent app fix**: only for an app bug or a stuck app, Central opens an urgent app fix (`chat_open` urgent) at once whatever the memory and queue (one at a time, 11/19).
 - Central reads only each sub-conversation's state and last line instead of its whole log, to save tokens. When a sub-conversation ends, Central closes it with a three-line summary, and the closed conversation goes to the archive.
 - **Waking by itself** (11/18): Central wakes when a sub-conversation's turn ends (done, error or stopped), when it waits for a permission Central can answer, or when an app fix's pull request fails CI or is merged.
@@ -174,7 +180,10 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, s
   - When Central ends the turn that read another conversation's request (`central_help`) without handing it over, closing it or answering, "Central read the request · Central · time · not handed over yet" stays once in the conversation that asked (12/23). The line that it was taken follows later. A turn of Central that fails or is stopped does not count as read. When the conversation that took the request is archived without Central closing it with a result (the user archives it), "The conversation that took the request was archived · the conversation · time" stays. These lines do not wake the conversation. The app leaves the "read" line from the end of the turn, so that it does not depend on what Central remembers. A request that Central handed over without `request` therefore also shows "not handed over yet".
 - **Answering permissions**: Central answers non-critical permissions (routine checks) itself and leaves an "Automatic: …" line in its conversation. A permission wait in a feedback conversation Central did not open also wakes Central, and Central answers it by the same rule (11/23). Plan and mockup cards are the user's alone (11/30).
   - Critical ones (merging a pull request other than by squash, pushing straight to main, restarting the app, deleting or overwriting, sending outside (network or system programs, 11/30), git internals, confirming changes to research or concept notes, money or accounts) the app refuses and leaves to the user, and Central says so in one line, "지금 확인할 것: …".
-  - Until the user speaks, Central sends at most two automatic messages to one sub-conversation.
+- **Sending to any conversation** (12/26): when it is needed, Central sends a message to any conversation on this computer that is not archived (`chat_send`), also an app fix, feedback or project conversation it did not open. An idle or stopped conversation goes on with it. An archived conversation and a debate are refused with the reason. Before, a message could not reach a conversation Central did not open, so the user had to carry the text by hand.
+  - The receiving conversation shows it under "Relayed by Central". It is not the user's words or approval: it answers no permission, plan, mockup or question card, and does not approve the merge of a high-risk pull request.
+  - The conversation does not become a sub-conversation. It is not in Central's status, and Central does not wake when its turn ends. Only when Central asked for a result does it answer once with `central_help`.
+  - Until the user speaks, Central sends at most two automatic messages to one conversation.
 - **Crash** (11/20): when an agent process ends without the user stopping it (for example "Claude Code process exited with code 1"), Central wakes, for a sub-conversation or a conversation the user opened. The notice carries the conversation's name and address, the error with the end of stderr, the last instruction and last five tool calls, and how many times that conversation crashed and when the last time was. The history stays in the conversation record, so it survives a restart. A managed conversation shows "Crashed n times" at the top of Work status with the stopped ones, and goes back to working when it is instructed again. A conversation Central did not hand off shows in the conversation list, not in Work status (12/23).
 - **Sub-conversation reports** (11/19): a sub-conversation Central opened ends each turn with a `## 보고` section: the conclusion, what changed, where (PR, files, feedback record), what is not checked, what is left and what got in its way (12/2, 불편했던 점: what blocked it in the app; with Agent proposals on it also sends that as a report). Central gets that report as it is, up to 2,000 characters, and tells the user in a few lines what each one did.
   - Ending idle without one, it gets one request from the app (11/30, outside Central's automatic count); still none, and its Work status row gets "No report".
@@ -195,7 +204,8 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, s
 ### Keep
 - Central does not edit files. Writing outside temp folders, force push, reset --hard, deleting main and git that changes the app folder's work tree or branch are never unlocked by a permission card.
 - Only the user answers critical permissions and plan and mockup cards.
-- Until the user speaks, Central sends at most two automatic messages to one sub-conversation.
+- Until the user speaks, Central sends at most two automatic messages to one conversation.
+- A message from Central does not make a conversation its sub-conversation, so that Central uses no more tokens.
 - Wake-ups not yet sent survive a restart.
 - There is one Central per Mac, and it never queues.
 ### Decisions

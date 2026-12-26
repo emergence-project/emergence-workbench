@@ -10,6 +10,7 @@ import { CHAT_ENVS, type ChatEnv } from '@rw/core'
 import { EnvBlocked } from '@rw/core/contract/envFolders'
 import { siteOf } from './envNet.js'
 import { writeAtomic } from './fsutil.js'
+import { lockedSay } from './guideLocks.js'
 
 /** 운영체제의 격리가 막은 글 (셸 · 파이썬 · 노드가 모두 이 말을 쓴다) */
 export const shellRefused = (text: string): boolean => /operation not permitted/i.test(text)
@@ -73,7 +74,7 @@ export function programOf(command: string): string {
 }
 
 const STOP = 'Do not retry or look for another way.'
-export interface BlockedStep { kind: BlockedKind; command: string; text: string; inWork: (p: string) => boolean; inOpen: (p: string) => boolean }
+export interface BlockedStep { kind: BlockedKind; command: string; text: string; inWork: (p: string) => boolean; inOpen: (p: string) => boolean; /** 지금 잠긴 지침 (guideLocks.ts) */ locked?: readonly string[] }
 /** 막힌 명령 하나의 자리와 길 하나. 격리가 막은 답이 아니면 없다. place = 이 대화에서 되풀이를 세는 자리, log = 장부에 적을 자리 (없으면 적지 않는다) */
 export function routeFor(o: BlockedStep): { place: string; log?: string | undefined; say: string } | undefined {
   if (trustRefused(o.text)) return { place: '', say: TRUST_SAY } // 자리가 아니라 되풀이를 세지 않는다
@@ -83,6 +84,10 @@ export function routeFor(o: BlockedStep): { place: string; log?: string | undefi
   const at = placeIn(o.text), host = shellRefused(o.text) ? undefined : hostIn(o.text) ?? hostIn(o.command)
   const tool = APP_TOOLS[o.kind].find(([re]) => re.test(o.command))?.[1]
   const place = at ?? host ?? ''
+  // 잠긴 지침: 셸의 오류는 상대 경로만 적을 때가 많다. 오류 줄에 그 파일이 적혔을 때만 본다
+  const words = shellRefused(o.text) ? (o.text.split(/\\n|\n/).find(shellRefused) ?? '').toLowerCase().split(/[\s'"`:]+/).map((x) => x.replace(/^(?:\.\/)+/, '')) : []
+  const guide = o.locked?.find((f) => f.toLowerCase() === (shellRefused(o.text) ? at?.toLowerCase() : '') || words.some((x) => /\w/.test(x) && (f.toLowerCase() === x || f.toLowerCase().endsWith(`/${x}`))))
+  if (guide) return { place: guide, say: `The isolation refused this write. ${lockedSay(path.basename(guide))}` }
   // 라이브러리 대화와 한 가지만 시킨 대화는 project지만 confirm_ask가 없다 (12/26 피드백)
   if (tool) return { place: tool, log: tool, say: `The isolation refused this command. The app does this work itself: use the tool ${tool}. If this conversation does not have that tool, tell the user what is left to do. ${STOP}` }
   if (!refused) return undefined

@@ -227,7 +227,9 @@ export abstract class TalkChats extends AskedChats {
     }
     const posts = LIVE.has(c.state) || CC_COMMAND.test(m.text.trim()) || m.text.trim() === '/usage' ? [] : l.posts(id)
     if (!posts.length) return super.send(id, m, prompt)
-    return this.withPosts(c, posts, () => super.send(id, m, `${posts.map(talkPrompt).join('\n\n')}\n\n[The user writes:]\n${prompt ?? promptOf(m.text, m.attach)}`))
+    // 중앙이 전한 말에 「사용자가 씀」을 붙이지 않는다: 누가 한 말인지는 그 말의 머리가 밝힌다 (agentConfirmCard.ts와 같은 글)
+    const next = body.relayed ? '[End of the automatic message. The next message starts here:]' : '[The user writes:]'
+    return this.withPosts(c, posts, () => super.send(id, m, `${posts.map(talkPrompt).join('\n\n')}\n\n${next}\n${prompt ?? promptOf(m.text, m.attach)}`))
   }
 
   /** 모아 둔 말을 꺼내 말풍선으로 보이고 보낸다. 보내지 못하면 되돌린다 */

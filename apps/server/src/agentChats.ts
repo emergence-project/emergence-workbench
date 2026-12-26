@@ -148,9 +148,9 @@ export class AgentChats extends AgentChatsResume {
     return wireOf(c)
   }
 
-  /** 중앙의 말을 하위 대화에 (chat_send, 11/30 agentRelay.ts): 「[중앙이 전함]」을 붙여 넘기고 그 줄에 표시한다 */
-  relay(id: string, text: string): Chat {
-    return this.send(id, { text, relayed: true }, relayPrompt(promptOf(text, undefined, { files: this.must(id).rid === APP_RID })))
+  /** 중앙의 말을 다른 대화에 (chat_send, 11/30 agentRelay.ts): 「[중앙이 전함]」을 붙여 넘기고 그 줄에 표시한다. kid = 중앙이 연 하위 대화 */
+  relay(id: string, text: string, kid = true): Chat {
+    return this.send(id, { text, relayed: true }, relayPrompt(promptOf(text, undefined, { files: this.must(id).rid === APP_RID }), kid))
   }
 
   /** 읽기만 · 모드 · 모델 · 생각 깊이 · 계정 (다음 차례부터) */
@@ -433,6 +433,7 @@ export class AgentChats extends AgentChatsResume {
   /** 테스트 · 끄기: 도는 차례를 모두 멈춘다 */
   stopAll(): void {
     this.closing = true
+    this.saveUnsaved() // 저장하지 못한 대화는 닫기 전에 한 번 더
     this.queue.length = 0
     for (const a of this.aborts.values()) a.abort(CLOSING)
   }

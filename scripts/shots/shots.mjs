@@ -342,6 +342,14 @@ try {
       // 앞 화면(home-calendar)이 받아 둔 목록이 남지 않게 새로 연다
       await page.goto('about:blank')
     }
+    if (name === 'memos-page') {
+      const text = options.lang === 'en'
+        ? 'Topics for the group meeting #seminar #talk\n\n- Decide the order of talks for next week\n- Book the room: Tuesday afternoon is taken, so ask about Thursday morning\n- Show the new coloring proof from the winter school in ten minutes\n\nReuse the last slides. Two figures need to be redrawn.'
+        : '그룹 미팅에서 이야기할 것 #세미나 #발표\n\n- 다음 주 발표 순서를 정한다\n- 세미나실 예약: 화요일 오후는 이미 찼다. 목요일 오전을 물어본다\n- 겨울 학교에서 들은 색칠 문제의 새 증명을 10분 안에 소개한다\n\n발표 자료는 지난번 것을 고쳐 쓴다. 그림 두 장은 새로 그려야 한다.'
+      const res = await fetch(`${base}api/memos`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) })
+      if (!res.ok) problems.push(`${name}: 예제 메모를 넣지 못함 (${res.status})`)
+      await page.goto('about:blank')
+    }
     if (hash.includes('{chat}') && !chat) {
       // 허락을 기다리는 대화 하나 (예제 실행기가 "계산"을 보면 명령을 묻는다)
       const res = await fetch(`${base}api/agent-chats`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-lang': options.lang }, body: JSON.stringify({ rid, text: options.lang === 'en' ? 'Rerun the check computation in the Kempe note' : '켐페 노트의 확인 계산을 다시 돌려 줘', scope: { kind: 'project' }, mode: 'plan' }) })
@@ -616,6 +624,22 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: withAsks(body.chat) } : body })
       })
     }
+    if (name === 'agent-guide-card' && done) {
+      // 지침 제안 카드 (명세 126): 끝난 대화에 답할 제안 하나가 있는 것처럼 대화 응답만 바꾼다
+      await page.goto('about:blank')
+      const en = options.lang === 'en'
+      const parts = en
+        ? [{ old: '- Save figures as PNG.', new: '- Save figures as PDF (vector).\n- Write the script name in the caption.' }]
+        : [{ old: '- 그림은 PNG로 저장한다.', new: '- 그림은 PDF(벡터)로 저장한다.\n- 캡션에 그림을 만든 스크립트를 적는다.' }]
+      const card = { kind: 'guide', at: new Date().toISOString(), id: 'shot-guide-1', guide: { file: 'workbench/rules/writing-style.md', hash: 'shot', edits: parts, parts, locked: true, why: en ? 'Small letters in the figures blur in print.' : '그림의 작은 글자가 인쇄하면 흐려집니다.' } }
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, card] } } : body })
+      })
+    }
     if (name === 'agent-ask-question' && done) {
       // 질문 카드 (피드백 12/23 17:00): 끝난 대화에 질문 셋인 카드 하나와, 하나를 건너뛰고 답한 카드 하나가 있는 것처럼 대화 응답만 바꾼다
       await page.goto('about:blank')
@@ -776,6 +800,32 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
       })
     }
+    if (name.startsWith('agent-account-card') && done) {
+      // 돈이 드는 계정으로 바꾸자는 카드 (명세 140): 위와 같이 대화 응답만 바꾼다. extra = 이번 달 추정이 없는 계정, pick = 사용자가 다른 계정을 고름, done = 누른 뒤의 네 줄(기다림 · 답 셋)
+      await page.goto('about:blank')
+      const at = new Date().toISOString(), en = options.lang === 'en'
+      const card = {
+        kind: 'account', at, id: 'shot-account-1', from: { id: 'default', name: en ? 'This computer' : '이 컴퓨터', plan: 'Claude Max' },
+        to: { id: 'a00001', name: en ? 'Console' : '콘솔', cost: en ? 'This is a Console account billed by usage' : '쓴 만큼 돈을 내는 콘솔 계정입니다', usd: 12.4 },
+        why: en ? 'The check stopped at the subscription limit. I want to finish it on the Console account.' : '구독 한도에 걸려 검산이 멈췄습니다. 콘솔 계정으로 이어서 끝내려 합니다.',
+      }
+      const extra = { ...card, id: 'shot-account-2', to: { id: 'a00002', name: 'Claude Pro', cost: en ? 'Extra usage is on, so going over the limit costs money' : '추가 사용량이 켜져 있어 한도를 넘으면 돈이 듭니다' } }
+      const cards = name === 'agent-account-card' || name === 'agent-account-card-pick' ? [card] : name === 'agent-account-card-extra' ? [extra]
+        : [{ ...card, id: 'shot-account-0', later: { id: card.to.id, name: card.to.name } }, { ...card, answer: 'switched', answeredAt: at }, { ...extra, answer: 'refused', note: en ? 'Wait until the limit resets.' : '한도가 풀릴 때까지 기다리세요.', answeredAt: at }, { ...extra, id: 'shot-account-3', answer: 'withdrawn', answeredAt: at }]
+      // 고를 수 있는 계정: 카드의 셋과 이름을 맞춘다
+      await page.route(/\/api\/claude-accounts(\?|$)/, async (route) => {
+        const res = await route.fetch(), body = await res.json().catch(() => null)
+        const accounts = [{ ...card.from, limits: { five: { used: 100 }, week: { used: 71 } }, login: true }, { ...card.to, usd: undefined, spend: { month: at.slice(0, 7), usd: 12.4, limit: 50 }, login: true }, { ...extra.to, limits: { five: { used: 22 }, week: { used: 64 } }, login: true }, { id: 'a00003', name: en ? 'Lab' : '연구실', plan: 'Claude Max', limits: { five: { used: 8 }, week: { used: 31 } }, login: true }]
+        return route.fulfill({ response: res, json: body?.accounts ? { ...body, accounts } : body })
+      })
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
+      })
+    }
     if (name.includes('agent-feedback-card') && central) {
       // 피드백 카드 (12/1): 중앙이 feedback_add로 남기려는 글이 카드로 떠 있는 것처럼(done은 올린 것 하나 · 올리지 않은 것 하나) 중앙 대화 응답만 바꾼다
       await page.goto('about:blank') // 앞 화면과 같은 주소라 새 문서로 열어야 대화를 다시 받는다 (고치던 글도 비운다)
@@ -841,7 +891,7 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...more] } } : body })
       })
     }
-    if (name === 'agent-central-info') {
+    if (name.startsWith('agent-central-info')) {
       // 참가자의 모델 알약 (12/26): 예제에는 Codex가 없어 모델 목록만 실제와 같은 꼴로 준다
       await page.goto('about:blank')
       await page.route(/\/api\/agent-chats\/models\?agent=codex/, (route) => route.fulfill({ json: { models: [{ value: 'default', name: '기본 모델', desc: '', resolved: 'gpt-6.3-astra[high]' }, ...['low', 'medium', 'high'].map((d) => ({ value: `gpt-6.3-astra[${d}]`, name: `GPT-6.3 Astra (${d})`, desc: '' }))] } }))
@@ -917,6 +967,15 @@ try {
         const rows = body.rows.map(({ revisit: _, ...r }) => (review && r.entry.id === 'debate-chat' ? { ...r, revisit: { at, due: true } } : r))
         return route.fulfill({ response: res, json: { ...body, rows, answerable: true } })
       })
+    }
+    if (name.startsWith('settings-storage')) {
+      // 저장 공간 (12/26): 예제 모드에는 쌓인 것이 거의 없어 지어낸 크기를 넣는다. -counting은 파일이 많은 묶음을 아직 세는 때
+      const MB = 1024 * 1024, late = name.endsWith('-counting') ? ['agent-packages', 'verification-work', 'chat-worktrees'] : []
+      const rows = /** @type {[string, string, number, number][]} */ ([['agent-packages', 'cache', 98_204, 6042], ['verification-work', 'cache', 5120, 310], ['chat-worktrees', 'kept', 279_540, 7680], ['open-chats', 'kept', 312, 186], ['chat-mockups', 'kept', 140, 58.3],
+        ['archived-chats', 'kept', 84, 21.4], ['server-log', 'kept', 1, 12.7], ['note-trash', 'kept', 6, 1.2], ['accounts', 'account', 1930, 702]])
+        .map(([kind, group, files, mb]) => (late.includes(kind) ? { kind, group, counted: false, files: 0, bytes: 0 } : { kind, group, counted: true, files, bytes: Math.round(mb * MB) }))
+      await page.goto('about:blank')
+      await page.route(`${base}api/storage`, (route) => route.fulfill({ json: { rows } }))
     }
     if (name === 'notice-update-blocked' || name === 'settings-update-blocked') {
       // 막힌 자동 업데이트 (12/1 막힘 알림): 받을 것이 있는데 고친 파일이 이틀 넘게 막고 있는 상태를 가로채 보인다
@@ -995,6 +1054,7 @@ try {
     if (name.includes('knowledge-map')) await page.waitForTimeout(1200)
     // 답한 피드백 카드의 접힌 줄은 대화 끝에 있다: 둘 다 보이게 끝까지 내린다
     if (name === 'agent-feedback-card-done') await page.locator('[data-ui="피드백 카드"]').last().scrollIntoViewIfNeeded().catch(() => {})
+    if (name === 'agent-account-card-pick') await page.locator('[data-ui="바꿀 계정 줄"][data-id="a00003"]').click({ timeout: 10_000 }).catch(() => problems.push(`${name}: 다른 계정을 고르지 못함`))
     // 다른 기기 · GitHub에 로그인 (명세 140): 앱 비밀번호를 넣어야 시작한다
     if (name === 'settings-device-account-login' || name === 'settings-github-login') await page.locator('[data-ui="앱 비밀번호 칸"] input').fill('sample-only', { timeout: 10_000 }).then(() => page.keyboard.press('Enter')).catch(() => problems.push(`${name}: 앱 비밀번호를 넣지 못함`))
     if (name === 'note-select') await page.locator('.note-ask p').filter({ visible: true }).first().click({ clickCount: 3, timeout: 10_000 }).catch(() => problems.push(`${name}: 본문 글을 고르지 못함`))
@@ -1192,6 +1252,11 @@ try {
     const drawn = name.startsWith('app-link-page') ? '[data-ui="앱 연결 안내 쪽"] h1 + p' : '#root *'
     if (!(await page.locator(drawn).count())) problems.push(`${name}: 빈 화면`)
     await page.mouse.move(0, 0)
+    // 권한 알약에 마우스를 올린 모습 (12/26): 되는 일과 안 되는 일이 툴팁으로 보인다
+    if (name === 'agent-central-info-tip') {
+      await page.locator('[data-ui="방 관리 사람"][data-ui-item="Codex"] [data-ui="방 사람 권한"]').hover({ timeout: 10_000 }).catch(() => problems.push(`${name}: 권한 알약에 마우스를 올리지 못함`))
+      await page.locator('.tip-layer').filter({ visible: true }).waitFor({ timeout: 5_000 }).catch(() => problems.push(`${name}: 툴팁이 뜨지 않음`))
+    }
     await page.screenshot({ path: path.join(out, `${name}.png`) })
     // 칸보다 긴 내용 (12/6 사용자 결정 「더 보기로 통일」): 접힌 위젯은 내리지 않고, 잘린 것이 있으면 머리줄에 「더 보기」가 있다.
     // 찍은 뒤에 본다(펴면 화면이 내려가 그림이 바뀐다). 첫 「더 보기」를 눌러 펴면 그 위젯만 칸 안에서 내리고(끝에서 페이지로 넘기지 않음) 머리줄은 내리는 상자 밖이다. 다시 눌러 접는다
@@ -1304,10 +1369,10 @@ try {
       await page.goto('about:blank')
     }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
-    if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-setting-') || name.startsWith('agent-env-')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name === 'agent-guide-card' || name.startsWith('agent-setting-') || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
-    if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-central-info' || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name.startsWith('agent-central-info') || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'repos' || name === 'agent-repo') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }

@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom'
 import type { InfoCard as InfoCardItem, InfoPatch } from '@rw/core/contract/projectInfoCard'
 import { infoFieldsOf, infoLeft, infoMoved, type InfoField } from '@rw/core/contract/projectInfoValues'
 import { agentChatsApi, api, type Chat, type ChatItem, type ResearchListItem, type ResearchSummary } from './api'
-import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
+import { AskFrame, Choices, SpotLine } from './AgentAskFrame'
 import { AskHead, AskWhy } from './AgentAskParts'
 import { cardFigurePreview } from './cardImageReference'
 import { Changed, ChangeBox, useProposal } from './ChangeBox'
@@ -30,18 +30,7 @@ const ASKS = () => t('프로젝트 정보를 바꿀까요?', 'Change the project
 const none = () => t('없음', 'None')
 const names = (it: InfoCardItem) => infoFieldsOf(it.next).map((f) => INFO_LABEL[f]).join(' · ')
 
-/** 흐름 속 답할 카드의 자리: 한 줄, 누르면 입력란 위 카드로 */
-export function InfoCardSpot({ it }: { it: InfoCardItem }) {
-  return (
-    <li className="ac-ask-spot" data-ui="답할 카드 자리">
-      <button className="ac-bar-line" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: it.id }))}>
-        <span className="turn-dot" aria-hidden />
-        <span className="ac-bar-text">{ASKS()} · {it.project} · {names(it)}</span>
-        <span className="muted">{t('아래 카드에서 답하기 ↓', 'Answer in the card below ↓')}</span>
-      </button>
-    </li>
-  )
-}
+export const InfoCardSpot = ({ it }: { it: InfoCardItem }) => <SpotLine id={it.id}>{ASKS()} · {it.project} · {names(it)}</SpotLine>
 
 /** 짧은 칸의 값 */
 function value(p: InfoPatch, f: InfoField): ReactNode {

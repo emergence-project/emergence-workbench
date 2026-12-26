@@ -9,7 +9,7 @@ import { FOLLOW_DEFAULT, isScreenOnly, settingOf, type SettingSource, type Setti
 import type { SettingCard as SettingCardItem } from '@rw/core/contract/agentSettingCard'
 import { agentChatsApi, type Chat, type ChatItem } from './api'
 import { json, req, send } from './api/http'
-import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
+import { AskFrame, Choices, SpotLine } from './AgentAskFrame'
 import { AskHead, AskWhy } from './AgentAskParts'
 import { useCardRun } from './ChangeBox'
 import { ACCOUNT_API, ACCOUNT_KEY, Limits } from './ClaudeAccountsSettings'
@@ -26,18 +26,7 @@ const say = (w: SettingWords) => t(w.ko, w.en)
 const asks = (screen: boolean) => screen ? t('설정 화면을 열까요?', 'Open the settings screen?') : t('설정을 변경할까요?', 'Change this setting?')
 const KIND_OF = { 'claude-accounts': 'claude', 'codex-accounts': 'codex' } as const satisfies Record<SettingSource, string>
 
-/** 흐름 속 답할 카드의 자리: 한 줄, 누르면 입력란 위 카드로 */
-export function SettingCardSpot({ it }: { it: SettingCardItem }) {
-  return (
-    <li className="ac-ask-spot" data-ui="답할 카드 자리">
-      <button className="ac-bar-line" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: it.id }))}>
-        <span className="turn-dot" aria-hidden />
-        <span className="ac-bar-text">{asks(!!it.screen)} · {say(it.name)}{it.next && ` · ${say(it.next.label)}`}</span>
-        <span className="muted">{t('아래 카드에서 답하기 ↓', 'Answer in the card below ↓')}</span>
-      </button>
-    </li>
-  )
-}
+export const SettingCardSpot = ({ it }: { it: SettingCardItem }) => <SpotLine id={it.id}>{asks(!!it.screen)} · {say(it.name)}{it.next && ` · ${say(it.next.label)}`}</SpotLine>
 
 function Warn({ children }: { children: ReactNode }) {
   return <span className="ac-set-warn" data-ui="설정 카드 경고"><span aria-hidden="true">⚠</span><span>{children}</span></span>

@@ -224,7 +224,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       swapped(r)
       if (r.restarting) rlog.event(`다시 시작 — 사용자가 업데이트를 누름 (${short(r.status.running)} → ${short(r.status.head)})`)
       // 다시 시작할 것이 준비됐을 때만 기다린다 (빌드가 준비되지 않았는데 기다리면 끝나지 않는다)
-      if (!busy || r.status.head === r.status.running || !r.status.prepared || !repo.steps.canRestart()) return r
+      if (!busy || !r.status.prepared || !repo.steps.canRestart()) return r
       restartAfterAgents()
       return { ...r, message: t(`새 버전을 받아 두었습니다. 일하는 에이전트 대화(뒤에서 도는 계산 포함) ${busy}개가 끝나면 다시 시작합니다`, `The new version is ready. It restarts when ${busy === 1 ? 'the running agent conversation finishes' : `the ${busy} running agent conversations finish`} (including background runs)`) }
     } catch (e) {
@@ -280,7 +280,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
   /** 미리 빌드한 새 버전이 없을 때의 이유. 받았는데 화면 빌드가 아직이면 「새 버전 없음」이 아니다 (11/20 피드백 23:23: 대기 중 표시와 모순처럼 읽혔다) */
   function notReady(s: AppStatus): string {
     if (s.behind > 0) return t('새 버전을 아직 받지 않았습니다', 'The new version has not been pulled yet')
-    if (s.head !== s.running) return t('새 버전을 받았지만 화면 빌드가 아직 준비되지 않았습니다', 'The new version is pulled but its build is not ready yet')
+    if (s.head !== s.running || s.unfinished) return t('새 버전을 받았지만 화면 빌드가 아직 준비되지 않았습니다', 'The new version is pulled but its build is not ready yet')
     return t('다시 시작할 새 버전이 없습니다', 'No new version to restart into')
   }
   /**

@@ -30,9 +30,11 @@ import { FreshDialog, freshBlocked, freshTip } from './CentralFresh'
 import { ARCHIVE_LATER, errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions, useProjects } from './AgentChatParts'
 import { ChatMark } from './PlaceMark'
 import { ConfirmCard, ConfirmCardSpot, confirmCardPending } from './AgentConfirmCard'
+import { AccountCard, AccountCardSpot, accountCardPending } from './AgentAccountCard'
 import { EnvCard, EnvCardSpot, envCardPending } from './AgentEnvCard'
 import { InfoCard, InfoCardSpot, infoCardPending } from './AgentInfoCard'
 import { FeedbackCard,FeedbackCardSpot, feedbackCardPending } from './AgentFeedbackCard'
+import { GuideCard, GuideCardSpot, guideCardPending } from './AgentGuideCard'
 import { ProjectCard, ProjectCardSpot, projectCardPending } from './AgentProjectCard'
 import { SendCard, SendCardSpot, sendCardPending } from './AgentSendCard'
 import { SettingCard, SettingCardSpot, settingCardPending } from './AgentSettingCard'
@@ -42,7 +44,7 @@ import { Tag } from './parts/Tag'
 import { WorkLink } from './specLink'
 import { QuestionCard } from './AgentQuestionCard'
 import { Button, IconButton, TextButton } from './parts/Button'
-import { type Ask, askPending, ASK_FOCUS } from './AgentAskFrame'
+import { type Ask, askPending, SpotLine } from './AgentAskFrame'
 import { DOES_NAME, AskCard, PlanCard, hm, MockupCard } from './AgentAskCards'
 
 /** 자동 허용 칸 이름 (권한 좁힘 줄) */
@@ -51,17 +53,9 @@ const AUTO_NAME: Record<'read' | 'run' | 'web', string> = { read: t('읽기', 'R
 // ---------- 대화 줄들 ----------
 // 생각 · 도구 묶음은 대화에 「과정 n」 한 줄로 접어 두고, 누르면 그 자리에서 펼친다 (WorkLog.tsx, 11/20)
 
-/** 흐름 속 답할 카드의 자리: 한 줄, 누르면 입력란 위 카드로 */
+/** 허락 · 계획 · 시안 · 질문 카드의 자리 */
 function AskSpot({ it }: { it: Ask }) {
-  return (
-    <li className="ac-ask-spot" data-ui="답할 카드 자리">
-      <button className="ac-bar-line" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: it.id }))}>
-        <span className="turn-dot" aria-hidden />
-        <span className="ac-bar-text">{it.questions ? t('질문', 'Question') : it.mockup ? t('시안', 'Mockup') : it.plan !== undefined ? t('계획', 'Plan') : t('허락이 필요합니다', 'Approval needed')}{it.does && ` · ${DOES_NAME[it.does]}`}{it.plan === undefined && !it.mockup && !it.questions && ` · ${it.tool}`}</span>
-        <span className="muted">{t('아래 카드에서 답하기 ↓', 'Answer in the card below ↓')}</span>
-      </button>
-    </li>
-  )
+  return <SpotLine id={it.id}>{it.questions ? t('질문', 'Question') : it.mockup ? t('시안', 'Mockup') : it.plan !== undefined ? t('계획', 'Plan') : t('허락이 필요합니다', 'Approval needed')}{it.does && ` · ${DOES_NAME[it.does]}`}{it.plan === undefined && !it.mockup && !it.questions && ` · ${it.tool}`}</SpotLine>
 }
 
 function TodoMark({ s }: { s: Todo['state'] }) {
@@ -166,7 +160,9 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'turns': return docked && turnsCardPending(it) ? <TurnsCardSpot it={it} /> : <TurnsCard chat={chat} it={it} onError={onError} />
     case 'confirm': return docked && confirmCardPending(it) ? <ConfirmCardSpot it={it} /> : <ConfirmCard chat={chat} it={it} onError={onError} />
     case 'env': return docked && envCardPending(it) ? <EnvCardSpot it={it} /> : <EnvCard chat={chat} it={it} />
+    case 'account': return docked && accountCardPending(it) ? <AccountCardSpot it={it} /> : <AccountCard chat={chat} it={it} />
     case 'info': return docked && infoCardPending(it) ? <InfoCardSpot it={it} /> : <InfoCard chat={chat} it={it} onError={onError} />
+    case 'guide': return docked && guideCardPending(it) ? <GuideCardSpot it={it} /> : <GuideCard chat={chat} it={it} onError={onError} />
     case 'topic': return docked && topicCardPending(it) ? <TopicCardSpot it={it} /> : <TopicCard chat={chat} it={it} onError={onError} />
     case 'setting': return docked && settingCardPending(it) ? <SettingCardSpot it={it} /> : <SettingCard chat={chat} it={it} onError={onError} />
     case 'todos': return null

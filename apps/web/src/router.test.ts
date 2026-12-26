@@ -24,6 +24,8 @@ const ROUTES: Route[] = [
   { page: 'settings', part: 'agents', sub: 'tools' },
   { page: 'settings', part: 'agents', sub: 'rules' },
   { page: 'about', part: 'symbols', anchor: 'tags' },
+  { page: 'memos' },
+  { page: 'memos', id: 'm-20261201-091005-ab12cd' },
   { page: 'network' },
   { page: 'network', person: 'Ada Example' },
   { page: 'feedback' },

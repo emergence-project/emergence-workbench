@@ -14,7 +14,7 @@ import { MemoText } from './memo'
 import { qk } from './queries'
 import { href } from './router'
 import { errorOf, useChatList } from './AgentChatParts'
-import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
+import { AskFrame, Choices, SpotLine } from './AgentAskFrame'
 import { AskBox, AskHead, AskWhy } from './AgentAskParts'
 import { ProjectMain } from './ProjectRowMain'
 import { CardActions, CardLabel } from './parts/Card'
@@ -30,18 +30,7 @@ export const sendCardPending = (it: ChatItem): it is SendCardItem => it.kind ===
 
 const useProjectList = () => useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches
 
-/** 흐름 속 답할 카드의 자리: 한 줄, 누르면 입력란 위 카드로 (ProjectCardSpot과 같은 꼴) */
-export function SendCardSpot({ it }: { it: SendCardItem }) {
-  return (
-    <li className="ac-ask-spot" data-ui="답할 카드 자리">
-      <button className="ac-bar-line" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: it.id }))}>
-        <span className="turn-dot" aria-hidden />
-        <span className="ac-bar-text">{t('프로젝트로 보낼까요?', 'Send to the project?')} · {it.send.title}</span>
-        <span className="muted">{t('아래 카드에서 답하기 ↓', 'Answer in the card below ↓')}</span>
-      </button>
-    </li>
-  )
-}
+export const SendCardSpot = ({ it }: { it: SendCardItem }) => <SpotLine id={it.id}>{t('프로젝트로 보낼까요?', 'Send to the project?')} · {it.send.title}</SpotLine>
 
 /** 받을 대화로 고를 수 있는 것: 그 프로젝트의 이 컴퓨터 열린 대화 (보관 · 다른 컴퓨터 대화는 뺀다) */
 const useReceivers = (rid: string) => (useChatList(rid).data?.chats ?? []).filter((c) => c.rid === rid && !c.archived && !c.machine).sort((a, b) => Number(!!b.main) - Number(!!a.main))

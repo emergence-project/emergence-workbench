@@ -132,7 +132,7 @@ describe('에이전트 입력란', () => {
     expect(log.map((e) => [e.n, e.kind])).toEqual([[1, 'think'], [2, 'steps'], [3, 'think'], [4, 'steps']])
     expect(log[1]).toMatchObject({ until: at(5) })
     expect(log[3]).toMatchObject({ until: at(9) })
-    expect(blocks.map((b) => (b.kind === 'proc' ? `${b.from}-${b.to}` : b.item.kind))).toEqual(['user', '1-4', 'text'])
+    expect(blocks.map((b) => (b.kind === 'proc' ? `${b.from}-${b.to}` : b.kind === 'edits' ? b.kind : b.item.kind))).toEqual(['user', '1-4', 'text'])
     expect(procName(1, 4)).toBe('과정 1–4')
     expect(procSummary(log)).toBe('8초 동안 일함 · 읽기 3번')
   })
@@ -164,6 +164,19 @@ describe('에이전트 입력란', () => {
     expect(procSummary(log.slice(0, 3))).toBe('5초 동안 일함 · 도구 3번 · 중간 보고 1')
     // 아직 도는 차례의 글은 말풍선 없이 지금처럼
     expect(blocks[5]).toMatchObject({ kind: 'one', item: { kind: 'text', text: '도는 중' } })
+  })
+  it('앱 고치기 대화: 끝난 차례의 고친 파일은 답 아래 하나로 모으고(같은 파일은 합침), 도는 차례와 연구 대화는 줄 그대로 (12/26)', () => {
+    const at = '2026-12-26T02:00:00Z'
+    const step = { kind: 'step' as const, at, tool: 'Bash', summary: 'b' }
+    const edit = (file: string, added: number, via?: 'command') => ({ kind: 'edit' as const, at, file, parts: [], added, removed: 1, ...(via && { via }) })
+    const result = { kind: 'result' as const, at, ok: true }
+    const user = { kind: 'user' as const, at, text: '고쳐 줘' }
+    const items = [user, step, edit('a.ts', 1), step, edit('b.ts', 2), { kind: 'text' as const, at, text: '고쳤습니다' }, edit('a.ts', 4, 'command'), result, user, step, edit('c.ts', 1), result, user, edit('d.ts', 1)]
+    const { blocks } = chatLog(items, true)
+    expect(blocks.map((b) => (b.kind === 'one' ? b.item.kind : b.kind))).toEqual(['user', 'proc', 'answer', 'user', 'proc', 'result', 'edits', 'user', 'edit'])
+    expect(blocks[2]).toMatchObject({ edits: [{ file: 'a.ts', added: 5, removed: 2 }, { file: 'b.ts', added: 2, removed: 1 }] })
+    expect(blocks[6]).toEqual({ kind: 'edits', edits: [{ file: 'c.ts', added: 1, removed: 1 }] })
+    expect(chatLog(items).blocks.filter((b) => b.kind === 'one' && b.item.kind === 'edit')).toHaveLength(5)
   })
 })
 

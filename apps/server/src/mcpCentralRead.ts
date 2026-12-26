@@ -61,11 +61,13 @@ function itemLine(i: ChatItem, last: boolean): string | undefined {
     case 'feedback': return `feedback card ${i.id} (user only) ${i.answer ? (i.answer === 'filed' ? `filed, key ${i.key ?? '?'}` : 'not filed') : 'WAITING'}: ${i.fb.kind} · ${flat(i.fb.target, 80)} · ${flat(i.fb.text, 200)}`
     case 'talk': return `${i.what} to ${i.to.id}${i.state ? ` (${i.state})` : ''}: ${flat(i.text, 300)}`
     case 'turns': return `turns card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.blocked.length} not sent`
+    case 'guide': return `guidance card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.guide.file}${i.guide.why ? ` · ${flat(i.guide.why, 200)}` : ''}`
     case 'confirm': return `confirm card ${i.id} (user only) ${i.answer ?? 'WAITING'}${i.state ? ` ${i.state}` : ''}: ${i.repo.slug} ${i.branch} → ${i.base}${i.pr ? ` · PR #${i.pr.number}` : ''}${i.why ? ` · ${flat(i.why, 200)}` : ''}`
     case 'info': return `project info card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} · ${Object.keys(i.next).join(', ')} · ${flat(i.why, 200)}`
     case 'topic': return `topic card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} › ${flat(i.now.title, 80)} (${i.topic}) · ${Object.keys(i.next).join(', ')} · ${flat(i.why, 200)}`
     case 'setting': return `settings card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.setting}${i.next ? ` → ${flat(i.next.label.en, 80)}` : ''}${i.screen ? ' (opens the settings screen)' : ''} · ${flat(i.why, 200)}`
     case 'env': return `folder or site request card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.want} ${flat(i.place, 200)} · ${flat(i.why, 200)}`
+    case 'account': return `paid account card ${i.id} (user only) ${i.answer ?? (i.later ? 'approved, changes when the turn ends' : 'WAITING')}: ${flat(i.from.name, 80)} → ${flat((i.picked ?? i.later ?? i.to).name, 80)} · ${flat(i.why, 200)}${i.note ? ` — note: ${flat(i.note, 200)}` : ''}`
     case 'todos': return `todos ${i.todos.filter((x) => x.state === 'completed').length}/${i.todos.length}`
     case 'edit': return `edit ${i.file} +${i.added} −${i.removed}${i.via ? ' (by command)' : ''}`
     case 'blocked': return `blocked ${i.tool}: ${flat(i.reason, 200)}`

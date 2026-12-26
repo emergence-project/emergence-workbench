@@ -13,6 +13,10 @@ export const SCREEN_GAP_MS = 60 * 60_000
 /** 이만큼 보류한 보고는 저절로 여는 검수의 까닭이 되지 않는다 */
 export const HOLD_MAX = 2
 
+/** 사용자가 그 뒤로 이 대화에 글을 썼나. 중앙이나 다른 대화가 전한 말(relayed)은 사용자의 글이 아니다 */
+export const userWrote = (items: readonly { kind: string; at: string; relayed?: boolean | undefined }[], since: number): boolean =>
+  items.some((it) => it.kind === 'user' && !it.relayed && Date.parse(it.at) > since)
+
 export interface ScreenRun { id: string; state: string; created: string; live: boolean }
 
 /** 지금 검수 대화를 열지와 그 까닭. manual = 「지금 검수」 */

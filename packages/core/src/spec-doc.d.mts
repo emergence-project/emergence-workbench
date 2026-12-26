@@ -14,6 +14,8 @@ export interface SpecPr {
   title?: string
   /** 열린 PR은 설명(`명세:` 줄을 읽는다), 합친 PR은 커밋의 글에서 명세를 말하는 줄 (specLines) */
   body?: string
+  /** 한 일: 설명의 「변경」 칸 앞 세 줄 (prDid) */
+  did?: string[]
   /** 이 PR이 가리키는 명세 파일 (linkSpecPrs가 채운다) */
   specs?: string[]
   /** 설명의 `명세:` 줄이 가리키는 명세 (linkSpecPrs가 채운다) */

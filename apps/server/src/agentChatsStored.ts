@@ -56,6 +56,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   ciSeen?: string
   /** 앱 고치기 대화: 마지막으로 본 작업 폴더의 바뀐 줄 수 (파일 → "더한/뺀"). 명령으로 고친 파일을 찾으려고 */
   diffSeen?: Record<string, string>
+  /** 디스크에 쓰지 못했다 (처음 실패한 때와 까닭, agentChatsBase.ts write). 메모리에만 두고 파일에는 적지 않는다 */ unsaved?: { at: string; why: string }
   /** 되돌릴 자리: 차례를 시작한 내 지시(point)마다 그 앞 대화의 끝과 작업 폴더 */
   points?: Record<string, Point>
   /** 주 에이전트의 마지막 메시지 (다음 지시의 되돌릴 자리) */
@@ -81,6 +82,8 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   retired?: string
   /** 중앙 대화: 아직 보내지 않은 깨우기 (하위 대화 id → 까닭들, agentCentral.ts). 앱이 다시 켜져도 중재 요청 · 차례 끝 알림이 사라지지 않게 파일에 둔다 (12/5) */
   wakes?: Record<string, Wake[]>
+  /** 중앙의 하위 대화: 하위 에이전트가 도는 채 보고 없이 차례가 끝나, 보고 부탁과 중앙 깨우기를 미뤄 둠 (agentKidReport.ts ReportLater) */
+  reportLater?: true
   ci?: ChatChecks['state'] // PR 검사 (올리면 pending. 중앙의 하위 대화는 tickCentral, 그 밖은 tickCi가 1분마다 고친다. agentCi.ts)
   /** 마지막으로 올린 시각 · 떨어진 검사 (화면에는 checksOf로) */
   ciSince?: string; ciFailed?: ChatChecks['failed']
@@ -110,6 +113,8 @@ export interface Session {
   stopTask?: (id: string) => Promise<void>
   /** 환경의 벽(명세 138)을 세운 대화가 연 때의 폴더. 바뀌면 다음 지시 전에 닫고 다시 열고, 폴더를 뺐으면(stale) 하던 차례와 뒤에서 도는 명령이 끝난 뒤 닫는다 */
   folders?: ChatFolders & { lent: boolean }; stale?: true
+  /** 열 때 잠겨 있던 지침 (agentChatsFolders.ts locksOf). 격리는 열 때의 목록으로 막으니, 바뀌면 다음 지시 전에 닫고 다시 연다 */
+  locked?: string
   /** 격리된 Codex 대화를 열 때의 네트워크 (envNet.ts openNet의 글). 바뀌면 다음 지시 전에 닫고 다시 연다 */
   codexNet?: string
   /** 그 대화의 벽: 앱이 대신 커밋하는 git도 이만큼만 읽는다 (codexCommit.ts) */
@@ -127,6 +132,8 @@ export const INTERRUPT_MS = 15_000
 export const IDLE_MS = 10 * 60_000
 /** 쓰는 중인 글을 화면에 보내는 간격 */
 export const DRAFT_MS = 300
+/** 저장하지 못한 대화를 다시 쓰는 간격 */
+export const SAVE_RETRY_MS = 5_000
 /** app_checks가 기다리는 동안 CI를 다시 보는 간격 */
 export const CHECK_EVERY_MS = 20_000
 export const TASKS_MS = 60 * 60_000

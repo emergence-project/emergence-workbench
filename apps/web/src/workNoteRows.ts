@@ -15,7 +15,8 @@ export const WORK_STAGE: Record<WorkRow['stage'], { name: () => string; mark: Bo
 
 /** 아직 하는 작업과 끝난 작업 (끝난 것은 「완료한 요청 n ›」에 접는다) */
 export function workGroups(w: WorkBoard): { open: WorkRow[]; done: WorkRow[] } {
-  return { open: w.rows.filter((r) => r.stage !== 'done'), done: w.rows.filter((r) => r.stage === 'done') }
+  // 진행 중인 작업을 위로: 차례가 시작한 것 → 다음에 할 것으로 읽히게. 같은 단계 안에서는 사용자가 정한 차례 그대로다 (12/26)
+  return { open: [...w.rows.filter((r) => r.stage === 'doing'), ...w.rows.filter((r) => r.stage === 'todo')], done: w.rows.filter((r) => r.stage === 'done') }
 }
 
 /**
@@ -63,9 +64,15 @@ export function movedOrder(w: WorkBoard, from: string, to: string): string[] {
   const { open, done } = workGroups(w)
   return [...moveId(open.map((r) => r.id), from, to), ...done.map((r) => r.id)]
 }
-/** 한 칸 위 · 아래로 (끌 수 없는 화면과 키보드에서). 옮길 곳이 없으면 undefined */
+/** 끌어 온 작업을 그 줄에 놓으면 앞과 뒤 어디로 가는가. 같은 단계 안에서만 옮기고, 아니면 undefined (놓을 수 없다) */
+export function dropAt(open: readonly WorkRow[], from: string, to: string): { id: string; side: 'before' | 'after' } | undefined {
+  const a = open.findIndex((r) => r.id === from), b = open.findIndex((r) => r.id === to)
+  return a < 0 || b < 0 || a === b || open[a]!.stage !== open[b]!.stage ? undefined : { id: to, side: a < b ? 'after' : 'before' }
+}
+/** 한 칸 위 · 아래로 (키보드 ⌥↑ · ⌥↓). 옮길 곳이 없으면 undefined */
 export function steppedOrder(w: WorkBoard, id: string, by: -1 | 1): string[] | undefined {
-  const ids = workGroups(w).open.map((r) => r.id), to = ids[ids.indexOf(id) + by]
+  // 같은 단계 안에서만: 시작 전 작업은 진행 중 작업 위로 가지 않는다
+  const open = workGroups(w).open, stage = open.find((r) => r.id === id)?.stage, ids = open.filter((r) => r.stage === stage).map((r) => r.id), to = ids[ids.indexOf(id) + by]
   return ids.includes(id) && to ? movedOrder(w, id, to) : undefined
 }
 
@@ -80,4 +87,18 @@ export function workAttach(r: WorkRow): Attach {
 /** 정리 전인 말에 대해 물어보기 */
 export function looseAttach(s: WorkSaid): Attach {
   return { kind: 'selection', ref: t('작업 현황', 'Work status'), label: t(`정리 전 · ${clip(s.text.split('\n')[0] ?? '', 60)}`, `Not sorted · ${clip(s.text.split('\n')[0] ?? '', 60)}`).slice(0, 200), text: t(`아직 작업으로 정리하지 않은 내 말:\n${s.text}`, `My message that is not sorted into a work item yet:\n${s.text}`).slice(0, 4000) }
+}
+
+/**
+ * 줄마다 점에서 이어지는 선의 class (12/26 사용자 「진행 중인 것은 직선으로 잇고, 진행 예정인 것은 들여쓰기로 "ㄴ"자로」 · 「"ㄴ"자는 한번만 쓰고, 예정 작업끼리는 다시 선으로」).
+ * down = 다음 점으로 내려가는 직선, under = 들여 쓴 시작 전 작업, turn = 진행 중인 선에서 「ㄴ」자로 들어오는 첫 시작 전 작업.
+ * 시작한 작업은 앞줄로 나온다. 진행 중인 작업이 없으면 들이지 않고 점만 잇는다. more = 뒤에 접힌 나머지가 있다
+ */
+export function workSteps(shown: readonly { stage: WorkRow['stage'] }[], more: boolean): string[] {
+  const run = shown[0]?.stage === 'doing'
+  return shown.map((r, i) => [
+    run && r.stage === 'todo' && 'under',
+    r.stage === 'todo' && shown[i - 1]?.stage === 'doing' && 'turn',
+    (i < shown.length - 1 || (more && r.stage === 'todo')) && 'down',
+  ].filter(Boolean).join(' '))
 }

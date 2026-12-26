@@ -120,9 +120,44 @@ describe('대화를 서버에서', () => {
     }
     await app.inject({ method: 'POST', url: '/api/agent-chats/s1/setting-card', payload: { card: 'c1', answer: 'changed' }, headers: { 'x-rw-screen': '1' } })
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1/setting-card')
+    // 돈이 드는 계정 카드의 답 (명세 140): 화면의 표시가 있는 요청만 넘긴다. 표시 없는 요청도 여기서 멈춘다
+    const q = calls.length, screen = { 'x-rw-screen': '1' }, card = (headers: Record<string, string>) => app.inject({ method: 'POST', url: '/api/agent-chats/s1/account-card', payload: { card: 'c1', answer: 'switch' }, headers })
+    for (const h of [{}, { 'x-rw-agent': 'claude-code' }, { ...screen, 'x-rw-agent': 'claude-code' }] as Record<string, string>[]) expect((await card(h)).statusCode).toBe(403)
+    expect(calls).toHaveLength(q)
+    await card(screen)
+    expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1/account-card')
     // 서버에서 도는 대화의 것은 전처럼 넘긴다
     await app.inject({ method: 'POST', url: '/api/agent-central/help', payload: { chat: 's1', text: '도와 주세요' } })
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-central/help')
+    await app.close()
+  })
+
+  it('사용자만 하는 길은 에이전트의 요청이면 하나도 서버로 넘기지 않는다: 라우트가 거절하는 길을 코드에서 모아 견준다', async () => {
+    // 넘기면 에이전트의 표시가 떨어져 서버가 화면의 요청으로 본다. 새 카드의 길을 SCREEN_ONLY에 빠뜨리면 여기서 걸린다 (12/26 피드백 14:05)
+    const routes = path.join(import.meta.dirname, 'routes')
+    const guarded = fs.readdirSync(routes).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts')).flatMap((f) =>
+      fs.readFileSync(path.join(routes, f), 'utf8').split(/\n\s*(?=app\.(?:get|post|put|patch|delete)\b)/).slice(1).flatMap((part) => {
+        const m = /^app\.(post|put|patch|delete)\b[^'\n]*'([^']+)'/.exec(part)
+        return m && isChatPath(m[2]!) && /\b(?:userOnly|screenOnly)\(req|x-rw-agent'\] !== undefined\) throw/.test(part) ? [{ method: m[1]!.toUpperCase() as 'POST', url: m[2]!.replace(/:\w+/g, 's1') }] : []
+      }))
+    // 모으기가 헛돌지 않는지: 쓰는 꼴이 다른 길을 하나씩
+    expect(guarded.map((g) => g.url)).toEqual(expect.arrayContaining(['/api/agent-chats/s1/env-card', '/api/agent-chats/s1/feedback-card', '/api/agent-chats/s1/account-card', '/api/agent-chats/s1/work-order', '/api/agent-chats/main', '/api/agent-work/specs/take']))
+
+    const dir = mk()
+    const backup = path.join(dir, 'backup')
+    writeServerConfig(backup, { machine: 'studio', url: 'https://studio.example.ts.net' })
+    const calls: string[] = []
+    const fake: typeof fetch = async (input) => { calls.push(new URL(String(input)).pathname); return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }) }
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { fetch: fake, socket: noSocket } })
+    for (const g of guarded) await app.inject({ ...g, payload: {}, headers: { 'x-rw-agent': 'claude-code' } })
+    expect(calls).toEqual([])
+    // 화면의 누름은 전처럼 모두 넘긴다
+    for (const g of guarded) await app.inject({ ...g, payload: {}, headers: { 'x-rw-screen': '1' } })
+    expect(calls).toEqual(guarded.map((g) => g.url))
+    // 읽기는 막지 않는다 (같은 주소의 GET: 주 대화 새로 시작의 요약 초안)
+    await app.inject({ method: 'GET', url: '/api/agent-chats/s1/main-fresh', headers: { 'x-rw-agent': 'claude-code' } })
+    expect(calls.at(-1)).toBe('/api/agent-chats/s1/main-fresh')
+    expect(calls).toHaveLength(guarded.length + 1)
     await app.close()
   })
 

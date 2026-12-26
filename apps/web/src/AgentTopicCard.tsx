@@ -9,7 +9,7 @@ import type { TopicCard as TopicCardItem } from '@rw/core/contract/topicCard'
 import { topicFieldsOf, topicLeft, topicMoved, topicValues, type TopicValues } from '@rw/core/contract/topicCardValues'
 import type { TopicsOverview } from '@rw/core/contract/notes'
 import { agentChatsApi, notesApi, type Chat, type ChatItem } from './api'
-import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
+import { AskFrame, Choices, SpotLine } from './AgentAskFrame'
 import { AskHead, AskWhy } from './AgentAskParts'
 import { Changed, ChangeBox, useProposal } from './ChangeBox'
 import { useConceptMacros } from './conceptMacros'
@@ -28,18 +28,7 @@ export const topicCardPending = (it: ChatItem): it is TopicCardItem => it.kind =
 const ASKS = () => t('주제를 바꿀까요?', 'Change this topic?')
 const GONE = () => t('이 주제가 지워져 바꿀 수 없습니다', 'This topic was deleted, so it cannot be changed')
 
-/** 흐름 속 답할 카드의 자리: 한 줄, 누르면 입력란 위 카드로 */
-export function TopicCardSpot({ it }: { it: TopicCardItem }) {
-  return (
-    <li className="ac-ask-spot" data-ui="답할 카드 자리">
-      <button className="ac-bar-line" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: it.id }))}>
-        <span className="turn-dot" aria-hidden />
-        <span className="ac-bar-text">{ASKS()} · {it.now.title} · {topicNames(it)}</span>
-        <span className="muted">{t('아래 카드에서 답하기 ↓', 'Answer in the card below ↓')}</span>
-      </button>
-    </li>
-  )
-}
+export const TopicCardSpot = ({ it }: { it: TopicCardItem }) => <SpotLine id={it.id}>{ASKS()} · {it.now.title} · {topicNames(it)}</SpotLine>
 
 /** 한쪽: 이름은 늘, 설명은 바꿀 때만. 그리지 못하는 수식도 빼지 않는다: 저장될 글을 그대로 보인다 */
 function Pane({ v, text }: { v: TopicValues; text: boolean }) {

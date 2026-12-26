@@ -1,6 +1,7 @@
 // 사용자 차례인 대화가 무엇을 기다리는지 한 줄 (11/30 화면 결정 5 C): 대화 목록 줄 아래 옅은 한 줄에 기다리는 카드의 첫 줄을 그대로 보인다.
 // 상태 이름은 「사용자 대기」 하나이고(11/30 사용자 결정), 무엇을 기다리는지는 이 줄(화면이 「허락: · 계획: · 질문:」 머리를 붙임)이 보인다
 import type { ChatItem, ChatRow } from '@rw/core/contract/agentChats'
+import { COMMON_GUIDE } from '@rw/core/contract/agentGuideCard'
 
 /** 목록 줄에는 한 줄만 보이므로 길게 보내지 않는다 (화면이 말줄임) */
 export const WAITING_MAX = 160
@@ -51,7 +52,9 @@ export function feedbackCardWaiting(items: readonly ChatItem[]): ChatRow['waitin
     if (it.kind === 'topic' && !it.answer) return { kind: 'question', text: cut(oneLine(`주제를 바꿀까요? · ${it.project} › ${it.now.title} · ${it.why}`)) }
     if (it.kind === 'setting' && !it.answer) return { kind: 'question', text: cut(oneLine(`${it.screen ? '설정 화면을 열까요?' : '설정을 변경할까요?'} · ${it.name.ko} · ${it.why}`)) }
     if (it.kind === 'env' && !it.answer) return { kind: 'question', text: cut(oneLine(`${it.want === 'site' ? '이 사이트에 접속해도 될까요?' : it.want === 'read' ? '이 폴더를 읽어도 될까요?' : '이 폴더를 읽고 수정해도 될까요?'} · ${it.place} · ${it.why}`)) }
+    if (it.kind === 'account' && !it.answer && !it.later) return { kind: 'question', text: cut(oneLine(`이 대화를 돈 드는 계정으로 바꿀까요? · ${it.to.name} · ${it.why}`)) }
     if (it.kind === 'send' && !it.answer) return { kind: 'question', text: cut(oneLine(`프로젝트로 보낼까요? · ${it.send.title} · ${firstLine(it.send.text)}`)) }
+    if (it.kind === 'guide' && !it.answer) return { kind: 'question', text: cut(oneLine(`지침을 바꿀까요? · ${it.guide.file === COMMON_GUIDE ? '공통 규칙' : it.guide.file}`)) }
     if (it.kind !== 'feedback' || it.answer) continue
     return { kind: 'question', text: cut(oneLine(`피드백으로 올릴까요? · ${it.fb.target} · ${firstLine(it.fb.text)}`)) }
   }

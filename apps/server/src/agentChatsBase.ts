@@ -29,7 +29,7 @@ import { interruptedCommands } from './agentInterrupted.js'
 import { lastError, needsLogin } from './agentLastError.js'
 import { relayPrompt } from './agentRelay.js'
 import { openCards, keptPlan, expirePermissionCards, heavyRestored, type AskItem } from './agentChatCards.js'
-import { askedRow, chatId, DRAFT_MS, IDLE_MS, LIVE, MAX_ITEMS, MAX_TEXT, now, RESTART_RESUMES, TASKS_MS, type AgentChatsDeps, type Answer, type Session, type Stored } from './agentChatsStored.js'
+import { askedRow, chatId, DRAFT_MS, IDLE_MS, LIVE, MAX_ITEMS, MAX_TEXT, now, RESTART_RESUMES, SAVE_RETRY_MS, TASKS_MS, type AgentChatsDeps, type Answer, type Session, type Stored } from './agentChatsStored.js'
 import { readJsonKeepingCorrupt, writeAtomic } from './fsutil.js'
 export { openCards, keptPlan }
 export * from './agentChatsStored.js'
@@ -89,6 +89,7 @@ export abstract class AgentChatsBase {
         delete c.tasks
         delete c.compacting
         delete c.draft
+        delete c.unsaved
         c.jobs = endJobs(c.jobs, now()) // 앱이 다시 켜지면 돌던 백그라운드 일은 함께 끝났다
         for (const it of c.items) if ((it.kind === 'side' && it.answer === undefined || (it.kind === 'review' || it.kind === 'member') && it.text === undefined) && !it.error) it.error = t('앱이 다시 켜져 답하지 못했습니다', 'Not answered because the app restarted')
         // 줄 선 대화는 저장해 둔 차례로 다시 줄을 선다 (예전엔 "이어서"만 받아 사용자의 새 지시를 잃고 "이미 답했다"고 끝났다, 11/19)
@@ -117,8 +118,10 @@ export abstract class AgentChatsBase {
             ? t('앱이 다시 켜져 멈췄습니다. 같은 대화로 저절로 이어 갑니다', 'Stopped because the app restarted. Continuing the same conversation by itself')
             : kept ? t('앱이 다시 켜져 멈췄습니다. 위 카드에 답하면 같은 대화로 이어 갑니다', 'Stopped because the app restarted. Answer the card above to continue the same conversation')
               : t('앱이 다시 켜져 멈췄습니다. 이어서 지시하면 다시 시작합니다', 'Stopped because the app restarted. Send a message to continue') })
+          this.chats.set(c.id, c) // 쓰기 전에 목록에: 쓰지 못해도 대화가 사라지지 않는다 (12/26)
           this.write(c)
-        } else if (!c.archived && this.keepAsks(c)) this.write(c) // 도는 차례 없이 닫힌 대화의 남은 카드
+        } else if (!c.archived && this.keepAsks(c)) { this.chats.set(c.id, c); this.write(c) } // 도는 차례 없이 닫힌 대화의 남은 카드
+        reopenAccountCards(c, t('앱이 다시 켜져 계정을 바꾸지 않았습니다. 바꾸려면 다시 누르세요', 'Not changed: the app restarted. Press the button again to change the account'))
         this.chats.set(c.id, c)
       } catch { /* 형식이 맞지 않는 대화는 건너뛴다 */ }
     }
@@ -203,15 +206,46 @@ export abstract class AgentChatsBase {
     return path.join(this.deps.dir, `${id}.json`)
   }
 
-  protected write(c: Stored): void {
+  /**
+   * 대화 파일에 쓴다. 쓰지 못하면(권한 오류 · 디스크 참) 던지지 않는다 (12/26 피드백 「대화 저장」: 도는 차례에서 던져 서버가 꺼졌다):
+   * 대화는 메모리에 그대로 있고, 화면에 알리고(unsaved, wireOf), 쓸 수 있게 될 때까지 다시 쓴다.
+   * strict = 저장되지 않으면 하던 일을 되돌려야 하는 곳 (agentHandOver.ts)
+   */
+  protected write(c: Stored, strict = false): void {
     if (c.items.length > MAX_ITEMS) {
       // 답 없는 피드백 · 프로젝트 제안 카드는 잘라 내지 않는다 (12/1 검토: 사용자가 답하기 전에 카드가 사라졌다). 카드는 대화마다 몇 개뿐이다(agentFeedbackCard.ts OPEN_CARDS_MAX)
       const cut = c.items.splice(0, c.items.length - MAX_ITEMS)
-      const kept = cut.filter((it) => (it.kind === 'feedback' || it.kind === 'project' || it.kind === 'send' || it.kind === 'turns' || it.kind === 'confirm' || it.kind === 'info' || it.kind === 'topic' || it.kind === 'setting' || it.kind === 'env') && !it.answer || it.kind === 'confirm' && !it.told && (it.answer === 'confirm' || it.answer === 'pr')) // 확정하는 중이거나 결과를 아직 전하지 않은 카드도
+      const kept = cut.filter((it) => (it.kind === 'feedback' || it.kind === 'project' || it.kind === 'send' || it.kind === 'turns' || it.kind === 'confirm' || it.kind === 'info' || it.kind === 'topic' || it.kind === 'env' || it.kind === 'account' || it.kind === 'guide' || it.kind === 'setting') && !it.answer || it.kind === 'confirm' && !it.told && (it.answer === 'confirm' || it.answer === 'pr')) // 확정하는 중이거나 결과를 아직 전하지 않은 카드도
       if (kept.length) c.items.unshift(...kept)
       if (cut.length > kept.length) c.trimmed = (c.trimmed ?? 0) + cut.length - kept.length
     }
-    writeAtomic(this.fileOf(c.id), JSON.stringify({ ...c, draft: undefined }, null, 1))
+    const file = this.fileOf(c.id), text = JSON.stringify({ ...c, draft: undefined, unsaved: undefined }, null, 1)
+    try { writeAtomic(file, text) } catch (e) {
+      const why = e instanceof Error ? e.message : String(e)
+      if (!c.unsaved) console.warn(`[chat] ${c.id}: could not save, will retry: ${why}`)
+      c.unsaved = { at: c.unsaved?.at ?? now(), why }
+      this.retryLater()
+      if (strict) throw e
+      return
+    }
+    delete c.unsaved
+  }
+
+  /** 저장하지 못한 대화를 다시 쓴다. 다 저장될 때까지 SAVE_RETRY_MS마다 */
+  private saveTimer?: NodeJS.Timeout
+  private retryLater(): void {
+    if (this.closing) return
+    this.saveTimer ??= setTimeout(() => {
+      this.saveTimer = undefined
+      if (!this.closing) this.saveUnsaved()
+    }, SAVE_RETRY_MS).unref()
+  }
+  protected saveUnsaved(): void {
+    for (const c of [...this.chats.values()]) {
+      if (!c.unsaved) continue
+      this.write(c)
+      if (!c.unsaved) { console.warn(`[chat] ${c.id}: saved again`); this.deps.notify(rowOf(c)) }
+    }
   }
 
   /** 쓰는 중인 글: 0.3초에 한 번만 화면에 보낸다 */
@@ -337,7 +371,7 @@ export abstract class AgentChatsBase {
       const c = this.chats.get(q.id)
       if (c && !this.unlimited(c) && !this.canStart(false)) continue
       this.queue.splice(this.queue.indexOf(q), 1)
-      if (c) { delete c.turn; void this.run(c, q.prompt, q.images); n++ }
+      if (c) { delete c.turn; this.launch(c, q.prompt, q.images); n++ }
     }
     for (; this.queue.length && this.canStart(); n++) this.next()
     return n
@@ -362,7 +396,24 @@ export abstract class AgentChatsBase {
       this.drain()
       return
     }
-    void this.run(c, prompt, images)
+    this.launch(c, prompt, images)
+  }
+
+  /** 차례를 띄운다. run 안에서 잡지 못한 오류로 서버가 꺼지지 않게, 그 대화만 오류로 끝낸다 (12/26) */
+  private launch(c: Stored, prompt: string, images?: ImageIn[]): void {
+    const turn = this.run(c, prompt, images), mine = this.aborts.get(c.id)
+    turn.catch((e: unknown) => {
+      console.error(`[chat] ${c.id}: turn failed`, e)
+      const latest = this.aborts.get(c.id)
+      // 이미 끝났거나, 줄 섰거나, 다음 차례가 도는 중이면 그대로 둔다
+      if (!LIVE.has(c.state) || (latest && latest !== mine) || this.queue.some((q) => q.id === c.id)) return
+      const s = this.sessions.get(c.id)
+      if (s) this.close(s)
+      this.sessions.delete(c.id); this.aborts.delete(c.id)
+      delete c.live
+      c.items.push({ kind: 'error', at: now(), text: clip(e instanceof Error ? e.message : String(e), MAX_TEXT) })
+      this.finish(c, 'error')
+    }).catch((e: unknown) => console.error(`[chat] ${c.id}: could not close the failed turn`, e))
   }
 
   protected finish(c: Stored, state: 'idle' | 'stopped' | 'error'): void {
@@ -401,7 +452,7 @@ export abstract class AgentChatsBase {
     const next = this.queue.shift()
     if (next) {
       const n = this.chats.get(next.id)
-      if (n) { delete n.turn; void this.run(n, next.prompt, next.images) }
+      if (n) { delete n.turn; this.launch(n, next.prompt, next.images) }
     }
   }
 
@@ -468,8 +519,18 @@ export const ownLabels = (c: Pick<Stored, 'own'>): { label: string; place: strin
   ...(c.own?.folders ?? []).map((f) => ({ place: f.path, label: `${f.access === 'read' ? t('폴더 읽기', 'Read folder') : t('폴더 읽기와 수정', 'Read and edit folder')} · ${f.path}` })),
   ...(c.own?.sites ?? []).map((s) => ({ place: s, label: t(`사이트 · ${s}`, `Site · ${s}`) })),
 ]
+/** 물러나 읽기만 하는 대화의 답하지 않은 계정 카드를 닫는다 (agentAccountCard.ts): 꺼낼 수 없어 답할 길이 없다. 저장은 부르는 쪽이 */
+export function closeAccountCards(c: Stored): void {
+  c.items = c.items.map((it) => it.kind === 'account' && !it.answer ? { ...it, answer: 'withdrawn', answeredAt: now() } : it)
+}
+/** 차례가 끝나면 바꾸기로 한 계정 카드를 다시 연다 (앱이 다시 켜짐 · 보관): 한참 뒤의 차례 끝에 사용자 모르게 바뀌지 않게 한다 */
+export function reopenAccountCards(c: Stored, why: string): void {
+  if (!c.packed) for (const it of c.items) if (it.kind === 'account' && !it.answer && it.later) { delete it.later; it.fail = why }
+}
 export const wireOf = (c: Stored): Chat => {
   const jobs = jobsWire(c.jobs, c.items, !!c.live), checks = checksOf(c)
-  return { ...rowOf(c), items: c.items.map((i) => wireItem(i, c.askMeta)), always: [...(c.alwaysKeys ?? []).map((a) => a.label), ...ownLabels(c).map((x) => x.label)], todos: c.todos.map((x) => ({ ...x })), ...(c.trimmed && { trimmed: c.trimmed }), ...(jobs && { jobs }), ...(checks && { checks }) }
+  // 저장하지 못하는 동안에만 보이는 줄: 대화 글에 넣지 않아 끊긴 명령 찾기 · 마지막 오류 읽기를 흐리지 않고, 저장되면 사라진다
+  const unsaved: ChatItem[] = c.unsaved ? [{ kind: 'error', at: c.unsaved.at, text: t(`이 대화를 디스크에 저장하지 못했습니다. 대화는 이어지고, 앱이 저장을 다시 시도합니다. 저장되기 전에 앱이 꺼지면 그 뒤의 내용을 잃습니다 (${c.unsaved.why})`, `Could not save this conversation to disk. It goes on, and the app keeps trying to save it. If the app closes before that, what came after is lost (${c.unsaved.why})`) }] : []
+  return { ...rowOf(c), items: [...c.items.map((i) => wireItem(i, c.askMeta)), ...unsaved], always: [...(c.alwaysKeys ?? []).map((a) => a.label), ...ownLabels(c).map((x) => x.label)], todos: c.todos.map((x) => ({ ...x })), ...(c.trimmed && { trimmed: c.trimmed }), ...(jobs && { jobs }), ...(checks && { checks }) }
 }
 

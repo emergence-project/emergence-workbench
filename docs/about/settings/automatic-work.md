@@ -36,6 +36,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/
   - **소리**(처음에는 끔)를 켜면 대화가 새로 사용자를 기다릴 때(허락 · 계획 승인, 에이전트가 묻고 끝냄) 소리가 납니다. 답을 마친 것 · 오류 · 피드백의 알림은 소리 없이 뜨고, 소리를 끄면 모든 알림이 소리 없이 뜹니다.
     - 앱 창을 보고 있지 않으면 맥 알림(윈도우 · 리눅스는 그 OS의 알림)의 기본 알림음입니다. 실제로 나는지와 어떤 소리인지는 그 컴퓨터의 알림 설정을 따릅니다.
     - 앱 창을 보고 있거나 대화 알림을 껐거나 알림이 막혀 OS 알림이 뜨지 않으면 앱이 짧은 두 음을 냅니다.
+    - 사용자가 지금 보고 있는 대화(앱 창이 앞에 있고 그 대화가 화면에 열려 있음)는 소리를 내지 않습니다.
   - 여러 대화가 3초 안에 함께 기다리거나 앱 창이 여럿이어도 한 번만 납니다. 켜는 때 앱의 두 음을 한 번 들려줍니다. 브라우저는 앱을 연 뒤 한 번 누르기 전에는 앱의 두 음을 막습니다.
 ### 목적
 - 질문 · 지시 · 피드백을 사용자가 하나하나 맡기면 손이 많이 가고, 저절로 맡기면 사용량과 합치기를 사용자가 다스려야 합니다.
@@ -85,6 +86,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/
   - **Sound** (off at first) makes a sound when a conversation newly waits for the user (approval, a plan, or the agent asked and stopped). Notifications for finished replies, errors and feedback appear silently, and with Sound off every notification is silent.
     - When the user is not looking at the app window, it is the default sound of the Mac notification (on Windows and Linux, of that OS's notification). Whether it plays and which sound it is follow that computer's notification settings.
     - When no OS notification appears (the user is looking at the app window, Conversation alerts is off, or notifications are blocked), the app plays two short tones.
+    - The conversation the user is looking at (the app window is in front and that conversation is open on screen) makes no sound.
   - Several conversations waiting within 3 seconds, or several app windows, make one sound. Turning it on plays the app's two tones once. The browser blocks the app's tones until the user clicks or types once after opening the app.
 ### Purpose
 - Handing over every question, instruction and feedback item by hand is a lot of work, and handing them over on their own means the user has to keep usage and merging in check.

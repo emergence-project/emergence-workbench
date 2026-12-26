@@ -37,18 +37,19 @@ export function relayed(v: unknown): WorkbenchEvent | null {
 /** 넘길 때 함께 보내는 머리 */
 const PASS_HEADERS = ['content-type', 'x-rw-lang', 'accept']
 /**
- * 사용자가 화면에서 눌러야만 하는 길 (피드백 카드 12/1 · 확정 카드 · 프로젝트 정보 카드 12/23 · 주제 카드 12/26에 답하기, routes/agentCentral.ts · 명세 맡기기, routes/appSpecs.ts): 그 라우트는 MCP 입구의 표시(x-rw-agent)가 붙은 요청을 거절한다.
- * 넘길 때는 그 표시가 떨어지므로(PASS_HEADERS) 서버는 화면의 요청으로 본다: 표시가 붙어 온 요청은 넘기지 않고 여기서 거절한다
- * 설정 카드(명세 139)는 화면의 머리까지 있어야 넘긴다 (SETTING_CARD): 받는 서버는 기기 열쇠만 보고 사용자의 답으로 믿는다
+ * 사용자가 화면에서 눌러야만 하는 길 (카드의 답 · 차례 카드, routes/agentCentral.ts · 작업의 차례, routes/agentBoard.ts · 주 대화 만들기 · 열기 · 새로 시작, routes/agentChats.ts · 명세 맡기기, routes/appSpecs.ts): 그 라우트는 MCP 입구의 표시(x-rw-agent)가 붙은 요청을 거절한다.
+ * 넘길 때는 그 표시가 떨어지므로(PASS_HEADERS) 서버는 화면의 요청으로 본다: 표시가 붙어 온 요청은 넘기지 않고 여기서 거절한다.
+ * 카드의 길(…-card)은 이름으로 모두 막는다. 그런 라우트를 더하고 여기에 빠뜨리면 chatPlace.test.ts가 알린다 (12/26 피드백 14:05: 폴더 요청 카드 등 여덟 길이 빠져 있었다)
  */
-const SETTING_CARD = /^\/api\/agent-chats\/[^/]+\/setting-card$/
-const SCREEN_ONLY =/^\/api\/(?:agent-chats\/[^/]+\/(?:feedback|confirm|info|topic|setting)-card|agent-work\/specs\/take)$/
+const SCREEN_ONLY = /^\/api\/(?:agent-chats\/(?:main|[^/]+\/(?:[a-z]+-card|turns|work-order|open-main|main-fresh))|agent-work\/specs\/take)$/
 
 /**
  * 대화의 계정을 지정할 수 있는 길. 돈이 들 수 있는 계정은 사용자만 고르는데(12/25), 서버의 계정이 그런지는 여기서 모르고 서버는 넘긴 요청의 표시를 보지 못한다:
  * 화면의 요청이 아니면 계정을 지정한 채로 넘기지 않는다
  */
 const PICKS = /^\/api\/(?:agent-chats(?:\/[^/]+\/settings)?|agent-central\/messages|agent-work\/specs\/take)$/
+/** 돈이 드는 계정 카드(명세 140)와 설정 제안 카드(명세 139)의 답: 받는 서버는 기기 열쇠만 보고 사용자의 답으로 믿으니 화면의 요청만 넘긴다. 표시 없는 요청도 여기서 거절한다 */
+const SCREEN_CARD = /^\/api\/agent-chats\/[^/]+\/(?:account|setting)-card$/
 const picks = (b: unknown): boolean => !!b && typeof b === 'object' && (('account' in b && b.account !== undefined) || ('start' in b && picks(b.start)))
 
 export const isChatPath = (url: string): boolean => {
@@ -141,7 +142,7 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
 
   app.addHook('preHandler', async (req: FastifyRequest, reply: FastifyReply) => {
     if (!isChatPath(req.url)) return
-    if (req.headers['x-rw-agent'] !== undefined && SCREEN_ONLY.test(req.url.split('?')[0] ?? '')) return reply.status(403).send({ error: t('사용자가 화면에서 직접 누르는 일입니다. 에이전트 도구로는 하지 못합니다', 'Only the user does this, on the screen. An agent tool cannot') })
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers['x-rw-agent'] !== undefined && SCREEN_ONLY.test(req.url.split('?')[0] ?? '')) return reply.status(403).send({ error: t('사용자가 화면에서 직접 누르는 일입니다. 에이전트 도구로는 하지 못합니다', 'Only the user does this, on the screen. An agent tool cannot') })
     // 서버에 온 요청(다른 컴퓨터가 넘긴 것)은 다시 넘기지 않는다
     if (req.headers[DEVICE_KEY_HEADER] !== undefined) return
     const cfg = remote()
@@ -162,8 +163,8 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     if (req.method === 'POST' && pathOnly === '/api/agent-central/feedback/add' && localChatIn(req.body, local)) return
     // 새 대화에서 「이 맥」을 고른 것
     if (req.method === 'POST' && pathOnly === '/api/agent-chats' && req.body && typeof req.body === 'object' && 'here' in req.body && req.body.here === true) return
+    if (SCREEN_CARD.test(pathOnly) && !fromScreen(req)) return reply.status(403).send({ error: t('이 카드는 사용자가 그 대화의 카드에서 직접 답합니다', 'Only the user answers this card, on the card in that conversation') })
     if (PICKS.test(pathOnly) && picks(req.body) && !fromScreen(req)) return reply.status(403).send({ error: t('대화의 계정은 사용자가 화면에서만 고릅니다', 'Only you can pick the account of a conversation, on the screen') })
-    if (SETTING_CARD.test(pathOnly) && !fromScreen(req)) return reply.status(403).send({ error: t('설정 카드는 사용자가 그 대화의 카드에서 직접 답합니다', 'Only the user answers a settings card, on the card in that conversation') })
     // 버전이 달라 읽기만: 고치는 요청은 서버에 보내지 않고 어느 쪽을 업데이트할지 알린다
     const g = req.method === 'GET' || req.method === 'HEAD' ? null : gap()
     if (g) return reply.status(409).send({ error: readOnlyNote(g, 'here', cfg.label ?? cfg.machine) })

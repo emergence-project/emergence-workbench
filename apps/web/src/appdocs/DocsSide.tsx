@@ -43,8 +43,9 @@ export function placeOfRoute(model: DocsModel, route: Route): Place | undefined 
   return { tab: route.view, ...(route.id && { row: route.id }) }
 }
 
-/** 앱 문서의 왼쪽 목록 (명세 133): 문서 보기(탭과 하위 줄)와 모든 파일 보기. 소개의 글을 연 동안에도 같은 목록이다 */
-export function DocsSide({ route }: { route: Route }) {
+/** 앱 문서의 왼쪽 목록 (명세 133): 문서 보기(탭과 하위 줄)와 모든 파일 보기. 소개의 글과 피드백을 연 동안에도 같은 목록이다.
+ *  feedbackCount는 「피드백」 줄의 수다. 피드백은 떼어 낼 수 있는 확장이라 여기서 그 파일을 부르지 않고 globalPages가 넣어 준다 */
+export function DocsSide({ route, feedbackCount }: { route: Route; feedbackCount?: ReactNode }) {
   const { query, model } = useDocs()
   const at = placeOfRoute(model, route)
   const nav = useRef<HTMLElement>(null)
@@ -52,6 +53,7 @@ export function DocsSide({ route }: { route: Route }) {
     const id = requestAnimationFrame(() => nav.current?.querySelector('.nav.on')?.scrollIntoView({ block: 'nearest' }))
     return () => cancelAnimationFrame(id)
   }, [at?.tab, at?.row])
+  const onFeedback = route.page === 'feedback'
   const file = route.page === 'docs' && route.view === 'doc' ? route.id ?? null : null
   const tabs = model.tabs.filter((x) => x.id !== HOME_TAB && x.id !== STATUS_TAB), locked = tabs.filter((x) => x.locked), open = tabs.filter((x) => !x.locked)
   const row = (id: string) => <TabRow key={id} id={id} model={model} at={at} />
@@ -60,7 +62,14 @@ export function DocsSide({ route }: { route: Route }) {
       {...(model.admin && { filesView: t('모든 파일', 'All files'), files: <AllFiles model={model} current={file} /> })}>
       <nav ref={nav} className="project-nav ad-side" data-ui="앱 문서 목록" aria-label={t('앱 문서 목록', 'App docs list')}>
         {query.isPending ? <p className="muted fv-pad">{t('읽는 중…', 'Reading…')}</p> : <>
-          {model.admin && <div className="side-quick">{row(HOME_TAB)}{row(STATUS_TAB)}</div>}
+          <div className="side-quick">
+            {model.admin && row(HOME_TAB)}
+            {/* 피드백 (명세 142): 레일의 피드백 단추와 같은 화면. 관리자 앱이 아니어도 있다. 이 수는 문서 홈의 수에 더하지 않는다 */}
+            <button className={`nav side-row${onFeedback ? ' on' : ''}`} aria-current={onFeedback ? 'page' : undefined} data-ui="앱 문서 피드백" title={t('피드백', 'Feedback')} onClick={() => go({ page: 'feedback' })}>
+              <span className="q-ico" aria-hidden>{Icon.feedback}</span><span className="label">{t('피드백', 'Feedback')}</span>{feedbackCount}
+            </button>
+            {model.admin && row(STATUS_TAB)}
+          </div>
           {locked.length > 0 && <>
             <div className="side-label" title={t('내가 승인해야 바뀝니다', 'Changes only when you approve')}>{t('잠긴 글', 'Locked')} <LockMark /></div>
             <div className="side-quick">{locked.map((x) => row(x.id))}</div>

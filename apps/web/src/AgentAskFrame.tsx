@@ -2,12 +2,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, type AskAnswer, type Chat, type ChatItem, type ChatMode } from './api'
-import { useCmdEnter } from './cmdEnter'
 import { forgetKept, useKept } from './keptEdit'
 import { t } from './i18n'
 import { qk } from './queries'
 import { errorOf } from './AgentChatParts'
-import { ListArea } from './parts/ListArea'
+import { ComposeBox } from './parts/Conversation'
 import { cardClass } from './parts/Card'
 import { Button } from './parts/Button'
 
@@ -29,7 +28,6 @@ export function Choices({ choices, say, busy }: { choices: Choice[]; say?: { lab
     if (!a || a === document.body) group.current?.focus({ preventScroll: true })
   }, [])
   const all: Choice[] = [...choices, ...(say ? [{ label: say.label, ui: '다르게 말하기', run: () => setSaying(true), left: true }] : [])]
-  const sayKey = useCmdEnter(() => say?.send(note.trim()))
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (saying || e.metaKey || e.ctrlKey || e.altKey) return
     const n = Number(e.key)
@@ -42,12 +40,8 @@ export function Choices({ choices, say, busy }: { choices: Choice[]; say?: { lab
   return (
     <div ref={group} tabIndex={-1} className="ac-answers" role="group" onKeyDown={onKey}>
       {say && saying && (
-        <div className="ac-say-box" onCompositionEnd={sayKey.onCompositionEnd} onKeyDown={(e) => { // 칸 전체에서: 단추로 옮겨 간 뒤에도 (11/19 피드백 09:04). 한글을 친 직후의 ⌘↵는 조합이 끝난 뒤에 보낸다
-          if (!sayKey.onKeyDown(e) && !e.nativeEvent.isComposing && e.key === 'Escape') { e.preventDefault(); setSaying(false) }
-        }}>
-          <ListArea rows={2} autoFocus value={note} placeholder={say.placeholder} aria-label={say.placeholder} onText={setNote} />
-          <div className="ac-card-row"><span className="sp" /><Button onClick={() => setSaying(false)}>{t('취소', 'Cancel')}</Button><Button primary data-ui="다르게 말하기 보내기" data-tip="⌘↵" disabled={busy} onClick={() => say.send(note.trim())}>{t('보내기', 'Send')}</Button></div>
-        </div>
+        <ComposeBox focus value={note} onChange={setNote} placeholder={say.placeholder} onCancel={() => setSaying(false)}
+          send={{ onSend: () => say.send(note.trim()), disabled: !!busy, ui: '다르게 말하기 보내기' }} />
       )}
       {!saying && (
         <div className="ac-card-row ac-answer-row">
@@ -80,6 +74,19 @@ export type Ask = Extract<ChatItem, { kind: 'ask' }>
 export const askPending = (it: ChatItem): it is Ask => it.kind === 'ask' && !it.answer && !it.expired
 /** 흐름 속 그 자리 줄을 누르면 입력란 위 카드를 그 카드로 넘긴다 */
 export const ASK_FOCUS = 'rw-ask-focus'
+
+/** 흐름 속 답할 카드의 자리: 한 줄(children), 누르면 입력란 위 카드로. 답할 카드가 모두 함께 쓴다 */
+export function SpotLine({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <li className="ac-ask-spot" data-ui="답할 카드 자리">
+      <button className="ac-bar-line" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: id }))}>
+        <span className="turn-dot" aria-hidden />
+        <span className="ac-bar-text">{children}</span>
+        <span className="muted">{t('아래 카드에서 답하기 ↓', 'Answer in the card below ↓')}</span>
+      </button>
+    </li>
+  )
+}
 
 /** 카드 자리: 대화 줄(li) 또는 입력란 위 답할 카드(div, AgentAskDock.tsx). pager는 상단줄 끝 자리의 「‹ 1 / 3 ›」 */
 export interface CardProps { chat: Chat; it: Ask; onError(m: string): void; dock?: boolean; pager?: ReactNode }

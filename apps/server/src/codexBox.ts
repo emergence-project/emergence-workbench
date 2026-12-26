@@ -17,9 +17,11 @@ import type { Unboxed } from '@rw/core/contract/agentChats'
 import type { RunInput } from './agentRun.js'
 import { appEnv } from './appWorktree.js'
 import { within } from './agentPlaces.js'
+import { CLOSED_TOP } from './agentResearchWrite.js'
 import { gitDirsOf, sandboxForRun } from './agentSandbox.js'
 import type { OpenNet } from './envNet.js'
 import { innerGits } from './codexInner.js'
+import { lockedNames } from './guideLocks.js'
 import { codexProfile, pinned, toml } from './codexProfile.js'
 import { realAt } from './envFolderParts.js'
 import { holdsWall, ownTemp, wallBrief, wallForRun, walls, type Wall } from './envFolders.js'
@@ -142,7 +144,7 @@ export async function codexBoxFor(input: BoxInput, configDir: string, bin: strin
     const args = codexBoxArgs(profile, (plan.credentials?.envVars ?? []).map((v) => v.name), { TMPDIR: wall.temp, TMPPREFIX: path.join(wall.temp, 'zsh'), ...(lean && cacheEnv(lean)), ...(input.appChat && appEnv(input.appChat, input.cwd)) }, net.search)
     if (!await codexBoxed({ bin, args, env, cwd, readOnly, app, listed: app || (net.sites !== '*' && net.sites.length > 0), wall, configDir: realAt(configDir), ...(say && { say }) })) return { why: 'check' }
     // 앱이 대신 커밋하는 git도 대화들이 함께 쓰는 임시 폴더를 읽지 않는다 (codexCommit.ts)
-    return { box: { env: { CODEX_PATH: SHIM, RW_CODEX_NODE: process.execPath, RW_CODEX_BOX: JSON.stringify({ bin, name: CODEX_PROFILE, args }) }, wall: { ...wall, closed: [...wall.closed, realAt(codexHome)], opened: wall.opened.filter((p) => p !== shared) }, brief: codexBoxBrief({ app, readOnly, pinned: pinned(profile), kept, net, ask: !input.noAsk, folders: wallBrief(app, readOnly, input.folders, [], !input.noAsk) }) } }
+    return { box: { env: { CODEX_PATH: SHIM, RW_CODEX_NODE: process.execPath, RW_CODEX_BOX: JSON.stringify({ bin, name: CODEX_PROFILE, args }) }, wall: { ...wall, closed: [...wall.closed, realAt(codexHome)], opened: wall.opened.filter((p) => p !== shared) }, brief: codexBoxBrief({ app, readOnly, pinned: pinned(profile), kept: [...kept, ...(app ? [] : lockedNames(cwd))], net, ask: !input.noAsk, folders: wallBrief(app, readOnly, input.folders, [], !input.noAsk) }) } }
   } catch { return { why: 'check' } }
 }
 
@@ -155,5 +157,5 @@ export function codexBoxBrief(o: { app: boolean; readOnly: boolean; pinned: bool
     : sites.length ? `only ${here && `${here} and `}these sites: ${shown}. For another site: ${more}`
     : `${here ? `only ${here}` : 'off'}. To open a site: ${o.ask ? `if Web is off in this conversation, tell the user to turn it on; otherwise ${more}` : more}`
   const commit = o.app ? 'app_submit commits and opens the pull request' : o.readOnly ? 'this conversation does not commit' : 'commit with the workbench MCP tool commit_files'
-  return `This conversation runs in an OS sandbox, and this replaces what is said above about commands asking the user: commands and file edits inside it run without asking, and anything outside it is refused without asking. ${o.readOnly ? 'Write only to $TMPDIR.' : 'Write to the work folder and $TMPDIR.'} ${o.readOnly ? '' : !o.pinned ? 'The .git of a repository inside it is closed, and a folder that holds one cannot be renamed or deleted; other folders can. ' : 'Folders there cannot be renamed or deleted in this sandbox, not even ones you made (files can, and anything in $TMPDIR can): put build output and other throwaway folders in $TMPDIR, and tell the user when a folder has to be moved or removed. '}.git is read only: ${commit}.${o.app ? '' : ' workbench/ is read only: use the workbench MCP tools.'}${kept.length ? ` These paths are protected and read only here: ${kept.join(', ')}. If the work needs a change there, tell the user what to change.` : ''} Network from commands: ${network}.${search ? '' : ' Web search is off here.'} ${o.folders} If something is refused, do not retry it another way: go on without it, or tell the user what is needed.`
+  return `This conversation runs in an OS sandbox, and this replaces what is said above about commands asking the user: commands and file edits inside it run without asking, and anything outside it is refused without asking. ${o.readOnly ? 'Write only to $TMPDIR.' : 'Write to the work folder and $TMPDIR.'} ${o.readOnly ? '' : !o.pinned ? 'The .git of a repository inside it is closed, and a folder that holds one cannot be renamed or deleted; other folders can. ' : 'Folders there cannot be renamed or deleted in this sandbox, not even ones you made (files can, and anything in $TMPDIR can): put build output and other throwaway folders in $TMPDIR, and tell the user when a folder has to be moved or removed. '}.git is read only: ${commit}.${o.app ? '' : ` ${CLOSED_TOP.map((d) => `${d}/`).join(', ')} at the top of the work folder are read only: change notes, records and tasks with the workbench MCP tools, and tell the user what to change in the others.`}${kept.length ? ` These paths are protected and read only here: ${kept.join(', ')}. If the work needs a change there, tell the user what to change.` : ''} Network from commands: ${network}.${search ? '' : ' Web search is off here.'} ${o.folders} If something is refused, do not retry it another way: go on without it, or tell the user what is needed.`
 }

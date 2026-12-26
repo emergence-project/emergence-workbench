@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useConceptRender } from './conceptRender'
+import { useEditRender } from './editRender'
 import { onlySpacing, paintDiff } from './diffPaint'
 import { ObsidianMarkdown, type RenderOptions } from './ObsidianMarkdown'
 import { claimLinks, splitNoteFixes } from '@rw/core'
@@ -188,7 +189,7 @@ function ReviewOf({ k, raw, version, stamp, view, onChanged, onSaved }: { k: str
   // 바뀐 곳에서 묻기 (10/14): 그 노트의 기록 가운데 바뀐 곳에서 물은 것, 대화를 연 바뀐 곳
   const [records, setRecords] = useState<CommentEntry[]>([])
   const [talking, setTalking] = useState<string | null>(null)
-  const render = useConceptRender(rv?.target.kind === 'note' ? rv.target.rid : undefined)
+  const render = useEditRender(rv?.target, useConceptRender(rv?.target.kind === 'note' ? rv.target.rid : undefined))
   const rid = rv?.target.kind === 'note' ? rv.target.rid : undefined
   const recordTarget = rv?.record?.target
   const load = useCallback(() => { agentEditsApi.review(k).then((r) => setRv(r.review)).catch((e: Error) => onSaved(e.message)) }, [k, onSaved])

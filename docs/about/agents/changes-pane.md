@@ -32,7 +32,7 @@ code:
   - 작업 현황은 보통 대화가 내 차례(답할 카드) · 작업 목록 · 할 일 · 승인한 계획 · 관리하는 대화 · [백그라운드 일](#/about/agents/background-work), 중앙이 [내 차례 · 작업 목록 · 관리하는 대화](#/about/agents/central-conversation), 토론이 단계와 판정입니다. 관리하는 대화는 그 대화가 연 대화이고, 프로젝트의 주 대화는 제가 연 대화를 여기서 봅니다(12/23). 없는 절은 숨깁니다. 폰처럼 패널을 둘 자리가 없는 폭에서는 대화 머리의 단추가 작업 현황을 시트로 엽니다(12/24).
   - **작업 목록**(12/24, 명세 127. 12/25 「작업 설명」에서 이름을 바꿈): 그 대화가 직접 하는 일의 목록입니다. 에이전트가 도구 `work_note`로 적고, 앱은 요약을 만들려고 모델을 따로 부르지 않습니다.
     - 진행 중인 작업은 모두 보이고, 시작 전 작업은 사용자가 정한 차례의 첫 하나만 보입니다. 나머지 시작 전 작업은 「나머지 n개 ›」에 접고, 펼치면 끝나지 않은 작업이 모두 차례대로 보입니다(12/25). 머리줄의 수는 끝나지 않은 작업 모두입니다.
-    - 줄마다 제목 · 단계(시작 전 · 진행 중 · 완료) · 요청 요약 · 지금 하는 일이 있습니다. 줄을 누르면 그 작업이 나온 내 말(원문과 시각) · 바꿀 것 · 완료 조건 · 건드릴 영역 · 둔 곳이 펼쳐집니다. 요약이 맞는지는 사용자가 내 말과 견주어 봅니다. 앱은 뜻을 판정하지 않습니다.
+    - 줄마다 제목 · 단계(진행 중 · 완료, 시작 전은 속이 빈 점) · 요청 요약 · 지금 하는 일이 있습니다. 줄을 누르면 그 작업이 나온 내 말(원문과 시각) · 바꿀 것 · 완료 조건 · 건드릴 영역 · 둔 곳이 펼쳐집니다. 요약이 맞는지는 사용자가 내 말과 견주어 봅니다. 앱은 뜻을 판정하지 않습니다.
     - 원본은 하나입니다. 명세 · 작업 노트 · 피드백 · PR · 할 일이 있는 작업은 요약과 링크만 두고, 바꿀 것 · 완료 조건 · 건드릴 영역은 그 원본에 둡니다. 명세 · 할 일 · 피드백에서 시작한 대화는 앱이 첫 작업에 그 링크를 채웁니다. 명세 링크는 앱 문서에서 그 글을 엽니다.
     - 머리줄은 최신 검사 넷의 결과입니다. 하나라도 걸리면 「반영 전 n ›」(누르면 까닭), 없으면 「최신 · n분 전 확인」입니다. 앱은 화면을 읽을 때 검사합니다.
       1. 어느 작업에도 들지 않은 내 말. 원문 그대로 「정리 전」 줄로도 보입니다. 「응」 같은 말은 에이전트가 「작업 아님」으로 적습니다.
@@ -45,8 +45,9 @@ code:
     - 이 기능 전에 한 말은 세지 않습니다. 대화마다 이 기능을 처음 쓴 때부터 셉니다.
     - 걸린 것은 앱이 다음에 보내는 말 뒤에 짧은 목록으로 붙입니다. 이것 때문에 대화를 깨우지 않습니다. 도는 차례에 섞이거나 줄 서는 말에는 붙이지 않습니다.
     - 에이전트가 `work_note`를 한 번도 부르지 않은 대화에는 이 목록을 붙이지 않고, 화면의 「반영 전 n」으로만 보입니다. 펼친 까닭의 끝줄이 그렇게 말합니다(「앱이 자동으로 알리지 않으니, 정리해 달라고 직접 말해 주세요」). 이 기능 전에 세션을 연 대화는 여는 안내를 받지 못했으므로, 앱이 그 안내를 다음 말 뒤에 한 번 붙입니다.
-    - 차례는 사용자가 정합니다: 줄을 끌거나, 펼친 줄의 「위로」 · 「아래로」. 에이전트는 그 차례를 바꾸지 못하고 다음 말에서 한 번 읽습니다. 끝난 작업은 「완료한 요청 n ›」으로 접습니다.
-    - 줄 오른쪽의 물어보기는 그 작업이나 그 말을 이 대화의 입력란에 붙입니다. 보내지는 않습니다.
+    - 차례는 사용자가 정합니다: 시작 전 작업의 오른쪽 ↑ · ↓를 누르거나 제목을 끌어 옮깁니다(키보드는 ⌥↑ · ⌥↓). 진행 중인 작업 위로는 가지 않습니다. 에이전트는 그 차례를 바꾸지 못하고 다음 말에서 한 번 읽습니다. 끝난 작업은 「완료한 요청 n ›」으로 접습니다.
+    - 진행 중인 작업은 점끼리 선으로 이어지고, 시작 전 작업은 한 칸 들여 「ㄴ」자 선으로 갈라집니다(12/26). 시작하면 앞으로 나옵니다.
+    - 줄을 펼치면 보이는 「물어보기 ›」는 그 작업이나 그 말을 이 대화의 입력란에 붙입니다. 보내지는 않습니다.
     - 작업 목록은 대화 파일의 글 목록 밖에 있어 글이 400개를 넘어 잘려도 남습니다. 한 작업에 잇는 내 말은 마지막 30개만 두고, 뺀 말은 정리된 것으로 남깁니다. 다른 버전의 앱이 적어 읽지 못하는 목록은 덮어쓰지 않습니다.
     - 다른 컴퓨터에도 함께 갑니다. 원래 컴퓨터가 올릴 때 계산한 줄과 걸린 수를 그대로 보이고, 받는 컴퓨터는 다시 세지 않습니다. 다른 컴퓨터의 대화는 읽기만 합니다: 차례를 바꾸지 못하고 물어보기도 없습니다.
     - 앱이 일 하나만 시킨 대화(검산 · 검수 등) · 시안 대화 · 토론방에는 없습니다.
@@ -97,13 +98,18 @@ code:
   - 다시 볼 때: 다음에 할 일을 둘 이상 늘 보고 싶어 하면
   - 출처: 12/25 사용자 결정
 
+- **작업 목록의 점을 선으로 잇고 시작 전 작업은 들여 쓰며, 그 자리에서 ↑ · ↓로 차례를 바꾼다. 관리하는 대화는 셋까지 보이고 나머지를 접으며, 줄 앞에 대상의 상자 아이콘을 둔다.** (2026-12-26)
+  - 까닭: 함께 진행하는 것과 다음에 할 것을 글자 없이 나눠 본다. 관리하는 대화가 많으면 목록이 길어진다. 물어보기는 줄마다 두지 않고 펼친 줄에 둔다.
+  - 다시 볼 때: 접힌 대화 때문에 사용자가 진행을 놓치면
+  - 출처: 12/26 사용자 결정
+
 <!-- en -->
 - Editing a note leaves one line in the conversation (file · +n −n), and the edits gather in that conversation's Changes panel. In a conversation inside a project, "Review edits ›" on a note-edit line opens the changes in place for review.
 - **The same three panels** (11/30): every conversation has This conversation, Work status and Changes; only the contents differ by kind of conversation.
   - Work status holds, for an ordinary conversation, Your turn (cards to answer), the work list, to-dos, the approved plan, managed conversations and [Background work](#/about/agents/background-work); for Central, [Your turn, the work list and Managed conversations](#/about/agents/central-conversation); for a debate, the steps and verdicts. Managed conversations are those this conversation opened, so a project's main conversation follows the ones it opened here (12/23). A section with nothing in it hides. Where there is no room for the panel, as on a phone, a button in the conversation header opens Work status as a sheet (12/24).
   - **Work list** (12/24, spec 127; renamed from Work description on 12/25): the list of what this conversation does itself. The agent writes it with the `work_note` tool, and the app calls no model to make a summary.
     - Every item in progress shows, and of the items not started only the first in the user's order. The other items not started fold under "n more ›"; opening it shows every unfinished item in order (12/25). The count in the header covers every unfinished item.
-    - Each row has a title, a stage (Not started, Working, Done), a summary of the request and what it does now. Clicking a row opens the messages it came from (the user's own words and the time), what changes, the done condition, the areas it touches and where the work is. The user compares the summary with their own words; the app does not judge the meaning.
+    - Each row has a title, a stage (Working or Done; work that has not started shows a hollow dot), a summary of the request and what it does now. Clicking a row opens the messages it came from (the user's own words and the time), what changes, the done condition, the areas it touches and where the work is. The user compares the summary with their own words; the app does not judge the meaning.
     - There is one source. A work item with a spec, task note, feedback item, pull request or to-do keeps only the summary and the links; what changes, the done condition and the areas stay in that source. When a conversation starts from a spec, a to-do or a feedback item, the app fills that link in the first work item. A spec link opens the document in App docs.
     - The header shows the result of four freshness checks: "n not reflected ›" when any of them finds something (click for the reasons), otherwise "Up to date · checked n min ago". The app checks when the screen is read.
       1. A message of the user that is in no work item. It also shows as a "Not sorted" row in the user's own words. The agent marks a message such as "yes" as not work.
@@ -116,8 +122,9 @@ code:
     - Messages from before this feature are not counted. Each conversation counts from when it first used the feature.
     - The app appends what the checks found as a short list after the next message it sends. It does not wake a conversation for it. A message that joins a running turn or waits in the queue gets no list.
     - A conversation whose agent never called `work_note` gets no list; it shows only as "n not reflected" on the screen, and the last line of the opened reasons says so ("The app does not remind it, so ask it to sort these yourself"). A conversation whose session was opened before this feature did not get the opening guide, so the app appends that guide once after the next message.
-    - The user sets the order: drag a row, or use "Move up" and "Move down" in an opened row. The agent cannot change that order and reads it once with the next message. Finished work folds under "Finished requests n ›".
-    - Ask at the right of a row attaches that work item or that message to this conversation's input. It does not send anything.
+    - The user sets the order: press ↑ · ↓ at the right of work that has not started, or drag its title (keyboard: ⌥↑ · ⌥↓). It does not go above work in progress. The agent cannot change that order and reads it once with the next message. Finished work folds under "Finished requests n ›".
+    - A line joins the dots of work in progress, and work that has not started is indented on a branch (12/26). When it starts, it moves out to the front.
+    - "Ask ›" in an opened row attaches that work item or that message to this conversation's input. It does not send anything.
     - The list is kept in the conversation file outside the item list, so it survives the cut at 400 items. A work item keeps the last 30 messages linked to it; an older one is dropped and stays sorted. A list that another version of the app wrote and this one cannot read is not overwritten.
     - It goes to the other computer. The rows and the count are the ones the original computer worked out when it uploaded; the receiving computer does not count again. A conversation from another computer is read-only: its order cannot be changed and it has no Ask.
     - Conversations the app opened for one job (checks, screening and the like), mockup conversations and debate rooms do not have it.
@@ -167,3 +174,8 @@ code:
   - Why: user decision (12/25). Finished items still fold under "Finished requests n ›". The open state is not remembered (as with "n more not sorted ›").
   - Revisit when: the user wants to see more than one next item at all times
   - Source: 12/25 user decision
+
+- **A line joins the dots of the work list, work not started is indented, and ↑ · ↓ on the row change the order. Managed conversations show up to three rows and fold the rest, with the box icon of their place in front.** (2026-12-26)
+  - Why: the user tells work that runs side by side from what comes next without reading words. Many managed conversations made the list long. Ask is in the opened row, not on every row.
+  - Revisit when: the user misses progress because a conversation is folded
+  - Source: 12/26 user decision
