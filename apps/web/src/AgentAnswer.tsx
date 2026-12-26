@@ -7,8 +7,9 @@ import { ChatOutputs } from './OutputChatCards'
 import { HostWho, type hostWhoAt } from './CentralRoom'
 import { CopyButton } from './AgentChatParts'
 import { resultLine, resultTip } from './AgentChatItems'
+import { TurnEdits } from './AgentTurnEdits'
 
-export function AnswerView({ chat, b, who }: { chat: Chat; b: Extract<Block, { kind: 'answer' }>; who?: ReturnType<typeof hostWhoAt> }) {
+export function AnswerView({ chat, b, who, onChanges }: { chat: Chat; b: Extract<Block, { kind: 'answer' }>; who?: ReturnType<typeof hostWhoAt>; onChanges?(): void }) {
   const text = answerText(b)
   return (
     <li className="ac-answer" data-ui="에이전트 답" data-at={b.item.at} title={new Date(b.item.at).toLocaleString()}>
@@ -18,6 +19,7 @@ export function AnswerView({ chat, b, who }: { chat: Chat; b: Extract<Block, { k
         <CopyButton text={text} labeled />
         {b.result && <span className="ac-answer-end" data-ui="차례 끝" title={resultTip(b.result)}>{resultLine(b.result, true)}</span>}
       </div>
+      {b.edits && <TurnEdits chatId={chat.id} edits={b.edits} onChanges={onChanges} />}
     </li>
   )
 }
