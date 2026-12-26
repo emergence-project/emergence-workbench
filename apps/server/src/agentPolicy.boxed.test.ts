@@ -89,11 +89,13 @@ describe('격리가 걸린 앱 고치기 대화 (명세 58)', () => {
   it('폴더 안의 명령과 이 컴퓨터의 포트로 가는 curl은 어느 단계든 묻지 않는다', () => {
     for (const ctx of boxed) for (const c of ['python3 run.py', 'pnpm test', 'rm -rf build', 'node -e "1"', 'git commit -m x', 'git rebase origin/main', 'curl -s http://127.0.0.1:8200/']) expect(bash(ctx, c).kind, `${ctx.mode} ${c}`).toBe('allow')
   })
-  it('앱 서비스 · 격리 스위치와 금지 목록은 여전히 거절한다', () => {
-    for (const ctx of boxed) for (const c of ['pnpm service:restart', 'pnpm app:box off', 'launchctl list', ...NEVER]) expect(bash(ctx, c).kind, `${ctx.mode} ${c}`).toBe('deny')
+  // git worktree는 로그인 없이 도는 로컬 명령이라 격리가 로그인 정보를 가리는 것으로는 막히지 않는다
+  const WORKTREE = ['git worktree add ../x', 'git worktree remove --force ../x', 'git worktree prune', 'git worktree move ../x ../y', 'git worktree list', 'git -C . worktree remove ../x', 'git -c a.b=c --no-pager worktree prune', 'ls && git worktree add ../x']
+  it('git worktree · 앱 서비스 · 격리 스위치와 금지 목록은 여전히 거절한다', () => {
+    for (const ctx of boxed) for (const c of [...WORKTREE, 'pnpm service:restart', 'pnpm app:box off', 'launchctl list', ...NEVER]) expect(bash(ctx, c).kind, `${ctx.mode} ${c}`).toBe('deny')
   })
   // 12/26: 낱말만 보면 올리지 않는 명령까지 거절했다. 올리기는 격리가 막는다 (로그인 정보를 읽지 못해 실패)
-  const PUSH_WORDS = ['grep -rn "git push" docs', 'rg "gh pr merge" .agents', 'git log --grep="git push"', 'git commit -m "docs: git push fails in the sandbox"', 'echo "gh pr create"', `python3 - <<'E'\nprint("git push origin x")\nE`, 'git push origin x', 'gh pr merge 1', 'git worktree list']
+  const PUSH_WORDS = ['grep -rn "git push" docs', 'rg "gh pr merge" .agents', 'git log --grep="git push"', 'git commit -m "docs: git push fails in the sandbox"', 'echo "gh pr create"', `python3 - <<'E'\nprint("git push origin x")\nE`, 'git push origin x', 'git -C . push origin x', 'gh pr merge 1']
   it('올리기 · PR 낱말이 든 명령은 거절하지 않는다', () => {
     for (const ctx of [...boxed, { ...appOf('plan', { planOk: true }), ...walled }]) for (const c of PUSH_WORDS) expect(bash(ctx, c).kind, `${ctx.mode} ${c}`).toBe('allow')
   })
