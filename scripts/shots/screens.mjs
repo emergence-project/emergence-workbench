@@ -580,7 +580,7 @@ export const DEFAULT_SCREENS = [
   ['settings-agent-list', '#/settings/agents/permissions', '대화 에이전트 묶음'],
   // 자동 검토 줄: 검토자 ▾ + 스위치. 예제 맥에는 Codex · Gemini가 없어 「검토할 다른 에이전트가 없어 나에게 묻습니다」
   ['settings-agent-auto-review', '#/settings/agents/permissions', '자동 검토'],
-  // 앱이 정하는 값 (12/2): 동시 실행 수 「자동 (지금 3)」 · 자동 압축 기준 167k(처음 값)
+  // 앱이 정하는 값 (12/2): 동시 실행 수 「자동 (최대 3)」 · 자동 압축 기준 167k(처음 값)
   ['settings-agent-limits', '#/settings/agents/permissions', '앱이 정하는 값'],
   ['settings-alerts', '#/settings/alerts', '알림 묶음'],
   // 에이전트 자세히 (11/9): Codex 줄을 눌러 들어간 모양 (계정 · 상한. 12/1부터 자동 허용 스위치 · 하는 일 없음)
@@ -758,7 +758,14 @@ export const DEFAULT_SCREENS = [
 /** @type {[string, string, string, (string | string[])?][]} */
 export const PHONE_SCREENS = [
   // 폰으로 #/를 처음 열면 내 차례로 간다 (10/31). 그래서 폰 화면의 맨 앞에 둔다. 넷째 칸이 있으면 그것을 눌러 연 뒤 찍는다
-  ['phone-turns', '#/', '내 차례'],
+  ['phone-home', '#/', '홈의 답할 것'],
+  ['phone-make', '#/', '새로 만들기 시트', '[data-ui="새로 만들기"]'],
+  ['phone-manage', '#/manage', '관리 앱 수정'],
+  ['phone-shelves', '#/shelves', '라이브러리 자료'],
+  ['phone-study', '#/library/study', '책 · 강의 줄'],
+  ['phone-settings', '#/settings', '폰 설정 목록'],
+  ['phone-more', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '메모 남기기', '[data-ui="폰 더 보기"]'],
+  ['phone-turns', '#/turns', '내 차례'],
   ['phone-sheet', '#/turns', '답 시트', '[data-ui="내 차례 카드"] .kcard-body'],
   ['phone-projects', '#/projects', '폰 프로젝트 카드'],
   ['phone-topics', '#/projects/{rid}', '폰 주제'],
@@ -775,7 +782,9 @@ export const PHONE_SCREENS = [
   ['phone-agent-handed', '#/agent/{done}', '대화에 보낸 말'],
   ['phone-project', '#/r/{rid}', '작업 화면'],
   ['phone-note', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '노트 본문'],
-  ['phone-feedback', '#/feedback', '피드백 표'],
+  ['phone-feedback', '#/feedback', '피드백 표', '[data-ui="폰 피드백 보기"] button:last-child'],
+  ['phone-feedback-turns', '#/feedback', '폰 피드백 보기', '[data-ui="폰 피드백 보기"] button:first-child'],
+  ['phone-feedback-new', '#/feedback', '새 피드백 시트', '[data-ui="새 피드백"]'],
   // 저장소 쪽의 긴 파일 (12/15 피드백 21:43): 글은 아래 탭 위에서 끝나고 칸 안에서 스크롤한다
   ['phone-files', '#/r/{rid}/repo', '파일 미리 보기'],
   ['phone-knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],
@@ -784,11 +793,11 @@ export const PHONE_SCREENS = [
   // 논문을 고른 정보 칸 (11/30 정보 칸 한 양식): 폰은 오른쪽 칸이 본문 아래에 온다
   ['phone-papers-picked', '#/papers/list', '논문 정보', '[data-ui="논문 카드"][data-ui-item="readerGraph2010"], [data-ui="논문 줄"][data-ui-item="readerGraph2010"]'],
   // 소개 절과 상단바 단추로 연 정보 칸의 기본정보 (11/30): 폰은 오른쪽 칸이 본문 아래에 온다
-  ['phone-about', '#/about/common/edits', '소개 정보', '[data-ui="맥락 칸 켜고 끄기"]'],
+  ['phone-about', '#/about/common/edits', '소개 정보', ['[data-ui="폰 더 보기"]', '[data-ui="맥락 칸 켜고 끄기"]']],
   // 맡긴 일 보고서 (11/30 8c): 본문 맨 위 상자는 판단에 쓰는 세 줄(맡긴 일 · 완료 조건 · 검증)만. 폰에는 오른쪽 레일이 없다
   ['phone-task-report', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '다음 지시'],
   // 노트의 정보 칸 (11/30 문서 정보 칸 한 양식): 기본정보와 노트만의 절이 폰 폭에서도 한 줄씩
-  ['phone-note-info', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 정보', '[data-ui="맥락 칸 켜고 끄기"]'],
+  ['phone-note-info', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 정보', ['[data-ui="폰 더 보기"]', '[data-ui="맥락 칸 켜고 끄기"]']],
   // 권한과 자동화 범위 (폰): 대화의 권한 글과 늘 묻는 것
   ['phone-agent-permissions', '#/settings/agents/permissions', '늘 묻는 것'],
   // 폰에서는 격리를 켜지 못하고 이유를 본다 (명세 134)
@@ -815,7 +824,7 @@ export const PHONE_SCREENS = [
   ['phone-docs-ask', '#/docs/ask/23%23Q1', '선택지'],
   ['phone-docs-specs', '#/docs/specs', '명세 상자'],
   ['phone-docs-forms', '#/docs/guides/forms', '지침 묶음'],
-  ['phone-docs-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '글의 새 대화', '[data-ui="글의 대화"]'],
+  ['phone-docs-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '글의 새 대화', ['[data-ui="폰 더 보기"]', '[data-ui="글의 대화"]']],
   ['phone-chat-work', '#/agent/{done}', '작업 현황 시트', '[data-ui="작업 현황 시트 버튼"]'],
   ['phone-docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '자세한 내용'],
   ['phone-docs-spec-parts', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '자세한 내용', '[data-ui="명세의 칸"][data-ui-item="완료 조건"] [data-ui="칸 펼치기"]'],
@@ -823,12 +832,12 @@ export const PHONE_SCREENS = [
   ['phone-docs-spec-course', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '다르게 정할 말', ['[data-ui="에이전트의 판단"] summary', '[data-ui="다르게 정하기"]']],
   // 폰에서는 승인과 말로 맡기기까지 한다 (명세 133 PR 5)
   ['phone-docs-approve', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '승인'],
-  ['phone-docs-words', '#/docs/doc/AGENTS.md', '무엇을 바꿀까요', '[data-ui="고치기"]'],
+  ['phone-docs-words', '#/docs/doc/AGENTS.md', '무엇을 바꿀까요', ['[data-ui="폰 더 보기"]', '[data-ui="고치기"]']],
   // 메모 페이지: 폰에서는 목록과 메모가 한 번에 하나씩
   ['phone-memos', '#/memos', '메모 목록'],
   ['phone-memos-open', '#/memos', '메모 본문', '[data-ui="메모 줄"]'],
   // 메모 시트는 주소만 바꿔서는 닫히지 않아 뒤 화면을 덮는다: 맨 끝에 둔다
-  ['phone-memo', '#/projects/{rid}', '폰 메모 시트', '[data-ui="폰 메모 버튼"]'],
+  ['phone-memo', '#/projects/{rid}', '폰 메모 시트', ['[data-ui="폰 더 보기"]', '[data-ui="메모 남기기"]']],
 ]
 
 // --sample subjects: a separate subjects-library fixture in the sample folder, preserving the default L2b shots.
