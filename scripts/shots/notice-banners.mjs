@@ -6,7 +6,7 @@ import { chromium, request } from 'playwright-core'
 // 앱 안 새 알림 배너 (11/30 화면 결정 3 D, NoticeBanners.tsx): 새 답할 것이 생기면 알림 종 아래에 배너가 뜨고, 약 5초 뒤 사라지고(가리키면 멈춤),
 // 사라져도 종 목록에 남고, 누르면 그곳으로 간다. 다른 앱일 때 뜨지 않는 것은 단위 시험(bannerQueue.test.ts)이 본다.
 // 새 답할 것은 화면이 받는 「답을 기다리는 에이전트 기록」(/api/record-turns)에 끼워 넣고 서버 알림(tasks)을 흉내 내어 만든다. 쓰기 요청은 모두 막는다.
-// 종의 긴 수(99+)가 옆 단추에 덮이지 않는 것도 본다 (12/7).
+// 종의 긴 수(99+)가 옆 단추에 덮이지 않는 것도 본다 (12/7). 라이브러리가 갈라졌다는 줄도 본다 (12/26).
 // pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/notice-banners.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/notice-banners.mjs <loopback-sandbox-url> [output-directory]')
 const base = new URL(process.argv[2])
@@ -121,6 +121,29 @@ await caseOf('bell-count-clear-of-neighbor', async (page) => {
   assert(n.x > bell.x + bell.width / 2 && n.x < bell.x + bell.width, `The count left edge ${n.x} is not on the bell's right half (${bell.x}–${bell.x + bell.width})`)
   assert(n.y < bell.y + bell.height / 2, 'The count is not on the bell top')
   assert(n.x + n.width <= next.x, `The count (right ${n.x + n.width}) runs under the feedback button (left ${next.x})`)
+})
+
+// 라이브러리가 GitHub와 갈라지면 종에 한 줄이 있고, 누르면 설정 › 라이브러리 관리로 가고, 「합치기」가 끝나면 그 줄이 없어진다 (12/26).
+// 예제 라이브러리는 GitHub에 이어져 있지 않아 저장소 답을 가로챈다. 진짜 합치기는 서버 시험(libraryGitStart.test.ts)이 본다
+await caseOf('library-diverged-line', async (page) => {
+  const line = '라이브러리가 GitHub와 갈라져 자동 받기가 멈춤'
+  let diverged = true
+  const answer = () => ({ repo: { state: 'ok', branch: 'main', upstream: 'origin/main', remote: { name: 'origin', shown: 'github.com/example/library', web: null }, last: null, dirty: 0, untracked: 0, ahead: diverged ? 12 : 0, behind: diverged ? 7 : 0, fetchedAt: Date.now() }, ...(diverged && { diverged }) })
+  await page.route(`${base.origin}/api/library/repo`, (route) => route.fulfill({ json: answer() }))
+  await page.route(`${base.origin}/api/library/repo/merge`, (route) => { diverged = false; return route.fulfill({ json: answer() }) })
+  await page.goto(`${base.href}#/`)
+  const bell = page.locator('[data-ui="알림 종"]'), list = page.locator('[data-ui="알림 목록"]')
+  await bell.click()
+  await list.getByText(line).waitFor()
+  await page.screenshot({ path: `${out}/library-diverged-line.png` })
+  await list.getByText(line).click()
+  await page.waitForURL((u) => u.hash === '#/settings/library')
+  await page.locator('[data-ui="라이브러리 갈라짐"]').waitFor()
+  await page.locator('[data-ui="합치기"]').click()
+  await page.locator('[data-ui="라이브러리 갈라짐"]').waitFor({ state: 'detached' })
+  await bell.click()
+  await list.waitFor()
+  await list.getByText(line).waitFor({ state: 'detached' })
 })
 
 await browser.close()

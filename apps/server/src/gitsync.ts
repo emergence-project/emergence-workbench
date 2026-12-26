@@ -276,7 +276,9 @@ async function mergeDivergedUnlocked(root: string): Promise<RepoSync> {
   if (!(s.ahead > 0 && s.behind > 0)) return syncNowUnlocked(root)
   const base = (await git(root, 'merge-base', 'HEAD', '@{upstream}')).trim()
   const changed = async (from: string, to: string) => new Set(listFiles(await git(root, 'diff', '--name-only', '--no-renames', '-z', from, to)))
-  const [mine, theirs, differ] = await Promise.all([changed(base, 'HEAD'), changed(base, '@{upstream}'), changed('HEAD', '@{upstream}')])
+  // 그쪽 커밋이 한 번이라도 건드린 파일. 처음과 끝만 견주면, 같은 내용의 커밋이 양쪽에 생긴 뒤 한쪽이 지우거나 되돌린 것이 「안 바꿈」으로 보여 합치기가 되살린다 (12/26 독립 검토)
+  const touchedBy = async (to: string) => new Set([...await changed(base, to), ...listFiles(await git(root, 'log', '-c', '--format=', '--name-only', '--no-renames', '-z', `${base}..${to}`))])
+  const [mine, theirs, differ] = await Promise.all([touchedBy('HEAD'), touchedBy('@{upstream}'), changed('HEAD', '@{upstream}')])
   const shared = [...mine].filter((p) => theirs.has(p))
   const both = shared.filter((p) => differ.has(p)).sort()
   if (both.length) {

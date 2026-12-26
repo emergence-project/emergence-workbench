@@ -297,6 +297,35 @@ describe('sync button', () => {
     expect(snapshot(mine)).toEqual(before)
   })
 
+  it('does not bring back what one side deleted or undid after both sides held the same content', async () => {
+    const { mine, remote, incoming } = syncRepo(tmp, 'sync-undone', { 'a.md': 'x\n', 'b.md': 'x\n', 'c.md': 'x\n' })
+    const commit = (files: Record<string, string>) => {
+      for (const [f, text] of Object.entries(files)) fs.writeFileSync(path.join(mine, f), text)
+      g(mine, 'add', '-A'); g(mine, 'commit', '-qm', 'Here')
+    }
+    const refused = async (file: string) => {
+      const before = snapshot(mine), there = g(remote, 'rev-parse', 'main')
+      await expect(mergeDiverged(mine)).rejects.toThrow(`같은 파일을 고쳐 합치지 않았습니다: ${file}`)
+      expect(snapshot(mine)).toEqual(before)
+      expect(g(remote, 'rev-parse', 'main')).toBe(there)
+    }
+    // the same edit on both sides (c.md stays the same, so the sides do share a file), then GitHub puts a.md back
+    commit({ 'a.md': 'y\n', 'c.md': 'y\n' })
+    incoming({ 'a.md': 'y\n', 'c.md': 'y\n' })
+    incoming({ 'a.md': 'x\n' })
+    await refused('a.md')
+    // agreeing on a.md settles it; now this computer undoes b.md, which GitHub still has
+    commit({ 'a.md': 'x\n', 'b.md': 'y\n' })
+    incoming({ 'b.md': 'y\n' })
+    commit({ 'b.md': 'x\n' })
+    await refused('b.md')
+    // a new note on both sides, deleted here: it is not brought back
+    commit({ 'b.md': 'y\n', 'new.md': 'n\n' })
+    incoming({ 'new.md': 'n\n' })
+    fs.rmSync(path.join(mine, 'new.md')); g(mine, 'commit', '-qam', 'Delete')
+    await refused('new.md')
+  })
+
   it('switches back to main only when nothing would be lost', async () => {
     const { mine } = syncRepo(tmp, 'to-main', { 'a.md': 'a\n' })
     g(mine, 'switch', '-qc', 'claude/work')

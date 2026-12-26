@@ -57,8 +57,9 @@ export function useNoticeCounts(): Omit<Notice, 'key'>[] {
     { kind: 'check', need: true, place: LIBRARY_RID, n: knowledge, text: t(`점검할 개념노트 ${knowledge}개`, `${plural(knowledge, 'concept note')} to check`), open: () => go({ page: 'library' }) },
     { kind: 'check', need: true, place: FIGURES, n: broken, text: t(`그림으로 못 바꾼 tikz ${broken}개`, `${plural(broken, 'tikz source')} failed to render`), open: () => go({ page: 'figures' }) },
     { kind: 'repo', need: true, n: repos, text: t(`GitHub와 다른 프로젝트 ${repos}개`, `${plural(repos, 'project')} out of sync with GitHub`), open: () => go({ page: 'settings', part: 'repos' }) },
-    // 라이브러리가 GitHub와 갈라져 저절로 받기가 멈춤 (12/26): 「합치기」는 설정 › 라이브러리 관리의 Git 줄에 있다
-    { kind: 'repo', need: true, place: LIBRARY_RID, n: libraryDiverged, text: t('라이브러리가 GitHub와 갈라져 자동 받기가 멈춤', 'The library and GitHub have diverged, so automatic pulls stopped'), open: () => go({ page: 'settings', part: 'library' }) },
+    // 라이브러리가 GitHub와 갈라져 저절로 받기가 멈춤 (12/26): 「합치기」는 설정 › 라이브러리 관리의 Git 줄에 있다.
+    // 시각이 없어 답할 것이 많으면 「n개 더 보기」 뒤로 숨으므로, 막힌 자동 업데이트처럼 맨 위에 고정한다
+    { kind: 'repo', need: true, pin: true, place: LIBRARY_RID, n: libraryDiverged, text: t('라이브러리가 GitHub와 갈라져 자동 받기가 멈춤', 'The library and GitHub have diverged, so automatic pulls stopped'), open: () => go({ page: 'settings', part: 'library' }) },
     // 결정을 기다리는 규칙 · 실험 (소개 › 실험, 11/27): 답은 그 표에서 한다
     ...asks.map((r) => ({ kind: 'about' as const, need: true, place: APP_RID, text: t(`결정할 ${r.entry.kind === 'experiment' ? '실험' : '규칙'}: ${r.entry.rule}`, `${r.entry.kind === 'experiment' ? 'Experiment' : 'Rule'} to decide: ${ruleShown(r.entry).rule}`), open: () => go({ page: 'about', part: askPart(r) }) })),
     // 대화가 남긴 물음은 그 대화의 알림(NoticeBell.tsx의 chat)으로 이미 있다: 두 번 세지 않는다
