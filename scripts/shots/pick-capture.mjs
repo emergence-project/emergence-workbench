@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { chromium, request } from 'playwright-core'
+import { chromiumLaunch } from './boxed.mjs'
+
+// 화면 고르기로 붙인 그림이 고른 자리를 담는지 (12/26 피드백 「내가 선택한 영역과 다른 곳이 캡쳐되는 것 같다」, screenCapture.ts):
+// 화면을 내려 둔 채 한 곳을 골라 붙이고, 붙은 그림을 브라우저가 찍은 같은 자리와 견준다. 위아래로 밀어 가장 잘 맞는 자리가 0이어야 한다.
+// pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/pick-capture.mjs <url> [그림 폴더]
+assert(process.argv[2], 'Usage: node scripts/shots/pick-capture.mjs <loopback-sandbox-url> [output-directory]')
+const base = new URL(process.argv[2])
+assert(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname))
+const out = path.resolve(process.argv[3] ?? 'shots/pick-capture')
+await fs.mkdir(out, { recursive: true })
+const api = await request.newContext({ baseURL: base.href })
+const registry = await (await api.get('/api/researches')).json()
+assert.equal(registry.sandbox, true, 'Requires a sandbox server')
+const rid = registry.researches[0].id
+const id = (await (await api.post('/api/agent-chats', { data: { rid, text: '그림 사례', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
+const at = (i) => new Date(Date.UTC(2026, 9, 4, 1, i)).toISOString()
+const items = Array.from({ length: 60 }, (_, i) => (i % 2
+  ? { kind: 'text', at: at(i), text: `## 답 ${i}\n\n첫 문단 ${i}: ${'긴 글 '.repeat(20 + (i % 7) * 12)}\n\n- 항목 가 ${i}\n- 항목 나 ${i}\n\n$$\\sum_{n=1}^{${i}} x_n$$\n\n| 이름 | 값 |\n|---|---|\n| 줄 ${i} | ${i * 7} |\n\n끝 문단 ${i}` }
+  : { kind: 'user', at: at(i), text: `물음 ${i}` }))
+/** 그림이 이만큼(px)까지 밀린 것은 글꼴을 옮기며 생기는 차이로 본다 */
+const SLACK = 4
+const CHIP = '[data-ui="첨부 칩"] .ac-tile-open'
+let failed = false
+
+async function caseOf(name, run) {
+  if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
+  // 격리 안의 브라우저는 창을 하나만 열 수 있어 사례마다 새로 띄운다 (boxed.mjs)
+  const browser = await chromium.launch(chromiumLaunch([]))
+  const page = await (await browser.newContext({ viewport: { width: 1400, height: 860 }, reducedMotion: 'reduce' })).newPage()
+  page.setDefaultTimeout(20000)
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.route((u) => u.pathname === `/api/agent-chats/${encodeURIComponent(id)}`, async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const res = await route.fetch(), body = await res.json()
+    return route.fulfill({ response: res, json: { ...body, chat: { ...body.chat, state: 'idle', items } } })
+  })
+  try { await run(page, name); assert.deepEqual(errors, []); console.log(`PASS ${name}`) }
+  catch (e) { failed = true; await page.screenshot({ path: `${out}/${name}.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
+  finally { await browser.close().catch(() => {}) }
+}
+
+/** 칸을 가운데쯤으로 내리고, 화면 가운데에 온 글 한 덩이의 자리를 돌려준다 */
+async function scrollTo(page, inside, part) {
+  // 열린 화면이 제자리를 되찾으며 칸을 다시 옮기기도 해, 글이 보일 때까지 몇 번 내린다
+  for (let i = 0; i < 5; i++) { const p = await scrollOnce(page, inside, part); if (p) return p }
+  throw new Error('No text is on screen after the scroll')
+}
+async function scrollOnce(page, inside, part) {
+  await page.locator(inside).filter({ visible: true }).first().waitFor()
+  await page.waitForTimeout(800)
+  // 글 · 수식이 다 그려져 내릴 만큼 길어질 때까지 기다린다
+  const spot = await (await page.waitForFunction(({ inside, part }) => {
+    let box = [...document.querySelectorAll(inside)].find((e) => e.checkVisibility())
+    while (box && !(box.scrollHeight > box.clientHeight + 200 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
+    if (!box) return null
+    box.scrollTop = (box.scrollHeight - box.clientHeight) * part
+    return { top: box.scrollTop }
+  }, { inside, part })).jsonValue()
+  assert(spot?.top > 300, `Nothing to scroll here (${JSON.stringify(spot)})`)
+  await page.waitForTimeout(500)
+  const p = await page.evaluate((inside) => {
+    const mid = innerHeight / 2
+    const seen = [...document.querySelectorAll(inside)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 40 && r.height > 8 && r.top > 120 && r.bottom < innerHeight - 200)
+    const r = seen.sort((a, b) => Math.abs(a.top - mid) - Math.abs(b.top - mid))[0]
+    return r && { x: r.left + Math.min(30, r.width / 2), y: r.top + Math.min(10, r.height / 2) }
+  }, inside)
+  return p
+}
+
+/** 한 프로세스로 도는 격리 안의 브라우저는 가끔 화면 찍기에서 멈춘다: 짧게 끊어 다시 찍는다 */
+async function screenshot(page) {
+  for (let i = 0; i < 3; i++) { const png = await page.screenshot({ timeout: 4000 }).catch(() => null); if (png) return png }
+  return page.screenshot()
+}
+
+/** 그 자리를 골라 붙이고, 붙은 그림과 화면이 위아래로 몇 px 어긋나는지 잰다 */
+async function check(page, name, spot) {
+  await page.mouse.move(2, 2)
+  // 격리 안의 브라우저는 앞서 그린 화면을 찍어 주기도 해 여러 장 찍고, 하나와 맞으면 된다
+  const pngs = []
+  for (let i = 0; i < 3; i++) { pngs.push(await screenshot(page)); await page.waitForTimeout(200) }
+  const before = await page.locator(CHIP).count()
+  await page.locator('[data-ui="화면 고르기"]').filter({ visible: true }).last().click()
+  await page.mouse.move(spot.x, spot.y)
+  const box = page.locator('.fb-box').first()
+  await box.waitFor()
+  const b = await box.boundingBox(), r = { x: b.x + 2, y: b.y + 2, width: b.width - 4, height: b.height - 4 } // 상자는 부위보다 2px 크다
+  await page.mouse.click(spot.x, spot.y)
+  await page.locator('[data-ui="보낼 곳 메뉴"] [role="menuitem"]').first().click()
+  // 저절로 붙은 노트의 칩이 앞에 있을 수 있어, 하나 더 붙은 칩을 연다
+  await page.waitForFunction(([sel, n]) => document.querySelectorAll(sel).length > n, [CHIP, before])
+  await page.locator(CHIP).last().click()
+  const thumb = page.locator('[data-ui="첨부 펼침"] img').filter({ visible: true }).first()
+  await thumb.waitFor()
+  const shot = await thumb.evaluate((el) => el.src)
+  const compare = (png) => page.evaluate(async ({ shot, real, r }) => {
+    const load = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i }
+    const [a, b] = [await load(shot), await load(real)]
+    // cropShot(screenCapture.ts)과 같은 자리: 둘레 40px, 폭 800까지
+    const x = Math.max(0, Math.floor(r.x - 40)), y = Math.max(0, Math.floor(r.y - 40)), w = Math.min(innerWidth, Math.ceil(r.x + r.width + 40)) - x, h = Math.min(innerHeight, Math.ceil(r.y + r.height + 40)) - y
+    const rows = (img, sy, sh, sx, sw) => {
+      const c = document.createElement('canvas'); c.width = w; c.height = Math.round(sh === null ? h : sh)
+      const g = c.getContext('2d'); if (!g) return []
+      g.drawImage(img, sx, sy, sw, sh === null ? img.height : sh, 0, 0, w, c.height)
+      const d = g.getImageData(0, 0, w, c.height).data
+      return Array.from({ length: c.height }, (_, j) => { let s = 0; for (let i = 0; i < w; i++) s += d[(j * w + i) * 4 + 1] ?? 0; return s / w })
+    }
+    const mine = rows(a, 0, null, 0, a.width), all = rows(b, 0, innerHeight, x, w)
+    const diff = (k) => { let s = 0, n = 0; for (let j = 0; j < mine.length; j++) { const p = mine[j], q = all[y + j + k]; if (p !== undefined && q !== undefined) { s += Math.abs(p - q); n++ } } return n > mine.length * 0.7 ? s / n : Infinity }
+    let best = 0
+    for (let k = -300; k <= 300; k++) if (diff(k) < diff(best) - 0.01) best = k
+    return { best, at0: diff(0), atBest: diff(best), size: [a.width, a.height], want: [w, h], spread: Math.max(...mine) - Math.min(...mine) }
+  }, { shot, real: `data:image/png;base64,${png.toString('base64')}`, r })
+  const all = []
+  for (const png of pngs) all.push({ png, ...await compare(png) })
+  const { png, ...got } = all.sort((a, b) => a.at0 - b.at0)[0]
+  await fs.writeFile(`${out}/${name}-attached.jpg`, Buffer.from(shot.split(',')[1], 'base64'))
+  await fs.writeFile(`${out}/${name}-screen.png`, png)
+  if (process.env.RW_TEST_LOG) console.log(name, JSON.stringify(got))
+  assert(got.spread > 3, `The attached picture is empty (${JSON.stringify(got)})`)
+  assert(Math.abs(got.best) <= SLACK && got.at0 < 3, `The attached picture shows another place (${JSON.stringify(got)})`)
+}
+
+await caseOf('pick-capture-chat', async (page, name) => {
+  await page.goto(new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
+  await page.locator('[data-ui="대화 줄들"] > li').nth(50).waitFor({ state: 'attached' })
+  await check(page, name, await scrollTo(page, '[data-ui="대화 줄들"] li p', 0.5))
+})
+
+await caseOf('pick-capture-note', async (page, name) => {
+  await page.goto(new URL(`#/r/${rid}/w/${encodeURIComponent('workbench/notes/kempe-recoloring/note.md')}`, base).href)
+  await page.locator('.note-ask p').filter({ visible: true }).first().waitFor()
+  await page.locator('[data-ui="오른쪽 레일"] button[data-mode="agent"]').click()
+  await check(page, name, await scrollTo(page, '.note-ask p', 0.8))
+})
+
+process.exit(failed ? 1 : 0)

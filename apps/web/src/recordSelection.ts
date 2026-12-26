@@ -18,16 +18,13 @@ export function useRecordSelection(box: RefObject<HTMLElement | null>, source: s
       clearTimeout(timer)
       timer = setTimeout(() => {
         const s = window.getSelection()
-        if (!s || !box.current || !box.current.contains(s.anchorNode) || !box.current.contains(s.focusNode)) { report.current(null); return }
-        const element = s.anchorNode instanceof Element ? s.anchorNode : s.anchorNode?.parentElement
-        if (element?.closest('.cn-edit')) return
+        if (!s?.rangeCount || !box.current) { report.current(null); return }
+        // 고른 범위의 처음이 든 글: 마지막 문단을 세 번 누르면 끝은 노트 밖의 다음 칸에 닿는다
+        const start = s.getRangeAt(0).startContainer
+        const element = start instanceof Element ? start : start.parentElement
+        if (box.current.contains(start) && element?.closest('.cn-edit')) return
         const root = element?.closest<HTMLElement>('.ob-md, .tk-rep-concl')
-        if (!root || !box.current.contains(root)) { report.current(null); return }
-        const got = readRecordSelection(root, s, source, contentOffset)
-        // 보고서의 결론 문장은 본문 파일의 줄이 아니라 줄 번호(0 = 없음) 없이 그 글만 가리킨다
-        const quote = got || !root.matches('.tk-rep-concl') || !root.contains(s.focusNode) ? '' : s.toString().trim()
-        const at = quote && s.getRangeAt(0).getBoundingClientRect()
-        report.current(got ?? (at ? { quote, line: 0, prefix: '', suffix: '', x: at.left, y: at.bottom } : null))
+        report.current(root && box.current.contains(root) ? readRecordSelection(root, s, source, contentOffset) : null)
       }, 0)
     }
     document.addEventListener('mouseup', onUp)
