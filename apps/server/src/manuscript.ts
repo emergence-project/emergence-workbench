@@ -14,7 +14,7 @@ import { readNoteMeta, type NoteMeta } from './noteMeta.js'
 import { assertRealInside, isMarkdownNote, WorkbenchError, type NoteKind, type SaveResult, type Workbench } from './workbench.js'
 import { withBlocks } from './noteBlocks.js'
 import { t } from './i18n.js'
-import { bibOutside, boxFailed, boxFailedText, withOutside } from './texBox.js'
+import { bibOutside, boxFailed, boxFailedText, leftOut, withOutside } from './texBox.js'
 import { addHighlightQuads, noteRecordMarks, XDVIPDFMX_PLAIN, type RecordScope } from './pdfRecords.js'
 import type { ManuscriptPart } from '@rw/core/contract/research'
 import { NOTE_ASSET } from '@rw/core/contract/notes'
@@ -495,7 +495,7 @@ async function doCompile(wb: Workbench, key: string, readOptions: () => Manuscri
       const abs = path.isAbsolute(p.file) ? p.file : path.resolve(dir, p.file)
       return { ...p, message: withOutside(p.message, dir, readable), file: isInside(repo, abs) ? path.relative(repo, abs) : p.file, inBlock: false }
     })
-    if (!boxFailed(code)) problems.push(...bibOutside(path.join(out, base), dir, readable).map((message) => ({ file: path.relative(repo, main), line: 0, message, inBlock: false })))
+    if (!boxFailed(code)) problems.push(...[...bibOutside(path.join(out, base), dir, readable), ...leftOut(explicit.figures?.outside)].map((message) => ({ file: path.relative(repo, main), line: 0, message, inBlock: false })))
     const pdf = path.join(out, `${base}.pdf`)
     if (quads && isCompletePdf(pdf)) addHighlightQuads(pdf)
     const hasPdf = isCompletePdf(pdf)

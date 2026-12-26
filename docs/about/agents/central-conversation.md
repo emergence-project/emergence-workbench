@@ -56,7 +56,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close]
   - 펼친 줄의 「물어보기 ›」는 그 일을 맡은 대화의 입력란에 그 줄을 첨부로 붙입니다. 보내지는 않습니다.
   - 화면에 줄을 더해도 중앙 에이전트에게 주는 목록과 중앙을 깨우는 일은 바뀌지 않습니다.
 - **앱 고치기의 자리**(11/19): 앱 고치기 대화는 개수가 아니라 남은 메모리로 엽니다(남은 메모리 25% · 6GB 이상, 최소 1개 · 최대 6개). 모자라면 중앙 대화에 「기다리게 두었습니다 (몇 개 일함 · 남은 메모리 %)」로 남기고, 메모리가 풀리거나(1분마다 확인) 하나가 끝나면 앱이 엽니다. 메모리를 기다리는 앱 고치기의 여는 순서는 중앙이 바꿀 수 있습니다(`chat_priority`, 「자동: 순서 · …」).
-- **다른 계정으로 옮기기**(12/25, 명세 137): 대화가 사용량 한도에 걸렸고 「이어서 할 계정」에 쓸 수 있는 계정이 있으면 앱이 중앙을 깨웁니다. 중앙은 `chat_move`로 그 대화를 옮깁니다. 옮길 수 있는 계정은 앱이 정하므로, 쓴 만큼 돈을 내는 계정으로는 옮기지 못합니다. 자세한 것은 [대화가 도는 계정](#/about/agents/chat-accounts)에 있습니다.
+- **다른 계정으로 옮기기**(12/25, 명세 137): 대화가 사용량 한도에 걸렸고 「이어서 할 계정」에 쓸 수 있는 계정이 있으면 앱이 중앙을 깨웁니다. 중앙은 `chat_move`로 그 대화를 옮깁니다. 옮길 수 있는 계정은 앱이 정하므로, 쓴 만큼 돈을 내는 계정으로는 옮기지 못합니다. 중앙의 계정이 막혔으면 앱이 직접 옮깁니다(12/26). 자세한 것은 [대화가 도는 계정](#/about/agents/chat-accounts)에 있습니다.
 - **급한 앱 고치기**: 앱 버그나 앱이 멈춘 때만 중앙은 급한 앱 고치기(`chat_open` urgent)를 메모리 · 줄과 상관없이 바로 엽니다(한 번에 하나, 11/19).
 - 중앙은 하위 대화의 원문 대신 상태와 마지막 글 한 줄만 읽어 토큰을 아낍니다. 끝난 하위 대화는 중앙이 세 줄 요약을 남기고 닫고, 닫은 대화는 보관함에 들어갑니다.
 - **저절로 깨어남**(11/18): 하위 대화의 차례가 끝나거나(끝 · 오류 · 멈춤), 중앙이 답할 수 있는 허락을 기다리거나, 앱 고치기 PR의 CI가 실패하거나 합쳐지면 중앙이 저절로 깨어납니다.
@@ -70,6 +70,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close]
 - **비정상 종료**(11/20): 사용자가 멈추지 않았는데 에이전트 프로세스가 끝나면(예: 「Claude Code process exited with code 1」) 하위 대화든 사용자가 연 대화든 중앙이 깨어납니다. 알림에는 대화 이름 · 주소, 오류와 stderr 끝, 마지막 지시와 마지막 도구 호출 다섯, 그 대화에서 몇 번째인지와 이전 시각이 실립니다. 이력은 대화 기록에 남아 앱을 다시 켜도 셉니다. 관리하는 대화면 작업 현황에 「비정상 종료 n번째」로 멈춤 맨 위에 보이고, 다시 지시하면 진행 중으로 돌아갑니다. 중앙이 맡기지 않은 대화는 작업 현황이 아니라 대화 목록에 보입니다(12/23).
 - **하위 대화의 보고**(11/19): 중앙이 연 하위 대화는 차례마다 끝에 `## 보고` 절을 남깁니다: 결론 · 변경 · 위치(PR · 파일 · 피드백 기록) · 미확인 · 남은 일 · 불편했던 점(12/2, 일하며 앱에서 막힌 것. 에이전트 제안이 켜져 있으면 그것을 보고로도 보냅니다). 중앙은 이 보고를 2,000자까지 그대로 받아 각 대화가 한 일을 몇 줄로 전합니다.
   - 보고 없이 쉬며 끝나면 앱이 한 줄로 한 번 다시 부탁하고(11/30, 중앙의 자동 횟수 밖), 그래도 없으면 작업 현황 줄에 「보고 없음」이 붙습니다.
+  - 아직 읽지 않은 지시가 있으면 그 지시의 차례가 끝난 뒤에 부탁합니다. 뒤에서 하위 에이전트가 돌면 부탁과 중앙 깨우기를 미룹니다. 하위 에이전트가 끝나고 3분 안에 대화가 스스로 이어 가지 않으면 그때 부탁합니다. 셸 명령은 기다리지 않습니다. 기다리는 동안 앱이 다시 켜지면 부탁하지 않고 중앙을 깨웁니다(12/26).
   - 하위 대화는 작업 폴더 · 앱 서버 주소 · 계정을 알고 시작합니다(11/30).
 ### 목적
 - 사용자가 대화마다 따로 지시하고 지켜보지 않아도, 한 곳에 말하면 일이 맞는 대화로 나뉘고 진행과 내 차례가 한 곳에 모입니다.
@@ -145,7 +146,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close]
   - "Ask ›" in an opened row attaches that row to the input of the conversation that owns the work. It does not send anything.
   - Rows added on the screen change neither the list the central agent receives nor what wakes it.
 - **Room for app fixes** (11/19): app fixes open by free memory, not by a fixed count (while at least 25% and 6 GB stay free, at least one and at most six). Otherwise Central's conversation says "Held (how many work · free memory %)", and the app opens it when memory frees (checked every minute) or one ends. Central can reorder app fixes waiting for memory (`chat_priority`, 「자동: 순서 · …」).
-- **Moving to another account** (12/25, spec 137): when a conversation hits a usage limit and an account under Accounts to continue on can be used, the app wakes Central. Central moves the conversation with `chat_move`. The app decides which accounts are allowed, so Central cannot move work to an account billed by usage. Details are in [Which account a conversation runs on](#/about/agents/chat-accounts).
+- **Moving to another account** (12/25, spec 137): when a conversation hits a usage limit and an account under Accounts to continue on can be used, the app wakes Central. Central moves the conversation with `chat_move`. The app decides which accounts are allowed, so Central cannot move work to an account billed by usage. When Central is blocked, the app moves the conversation itself (12/26). Details are in [Which account a conversation runs on](#/about/agents/chat-accounts).
 - **Urgent app fix**: only for an app bug or a stuck app, Central opens an urgent app fix (`chat_open` urgent) at once whatever the memory and queue (one at a time, 11/19).
 - Central reads only each sub-conversation's state and last line instead of its whole log, to save tokens. When a sub-conversation ends, Central closes it with a three-line summary, and the closed conversation goes to the archive.
 - **Waking by itself** (11/18): Central wakes when a sub-conversation's turn ends (done, error or stopped), when it waits for a permission Central can answer, or when an app fix's pull request fails CI or is merged.

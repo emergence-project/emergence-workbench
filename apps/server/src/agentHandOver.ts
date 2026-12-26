@@ -15,7 +15,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { andAuto, autoOf, convKindOf, type ChatAutoValues } from '@rw/core'
-import { APP_RID, type Chat, type ChatItem, type ChatMode } from '@rw/core/contract/agentChats'
+import { APP_RID, CENTRAL_RID, type Chat, type ChatItem, type ChatMode } from '@rw/core/contract/agentChats'
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
 import { codexFolderPaid } from './agentAccounts.js'
 import { wordsOf } from './agentAnchor.js'
@@ -123,7 +123,7 @@ export abstract class HandChats extends NextChats {
   /** 같은 에이전트의 계정에 다른 에이전트의 계정을 사용자가 정한 차례대로 더한다. 앞 대화의 계정은 목록에 없어도 맨 뒤에 (돌아갈 곳). 남긴 일이 있거나 이은 차례가 오류로 멈췄으면 돌아갈 계정만 */
   protected override candidates(c: Stored): (AccountKey & { upTo: number })[] {
     const own = super.candidates(c), cur = this.accountKey(c)
-    if (!cur) return own
+    if (!cur || c.rid === CENTRAL_RID) return own // 중앙은 정한 계정이 먼저다 (agentNextChats.ts)
     const kind: NextKind = cur.kind === 'claude' ? 'codex' : 'claude', leaving = !!c.giveBack || !!c.leaveCards && !!c.left?.length
     const listed = this.next_.list(), at = (a: AccountKey) => { const i = listed.findIndex((x) => keyOfAccount(x) === keyOfAccount(a)); return i < 0 ? listed.length : i }
     const before = c.handedFrom ? this.chats.get(c.handedFrom) : undefined, home = before && this.accountKey(before)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inTemp, neverBypass, neverBypassBoxed, writesFiles } from './chat-bypass.js'
+import { inTemp, neverBypass, neverBypassBoxed, treeGits, writesFiles } from './chat-bypass.js'
 import { withRealTemp } from './chat-shell.js'
 
 describe('중앙 대화의 우회: 허락해도 돌리지 않는 명령', () => {
@@ -236,5 +236,28 @@ describe('임시 폴더 안의 workbench/', () => {
   it('임시 폴더에 있는 링크가 밖을 가리키면 막는다', () => {
     expect(withRealTemp((p) => !p.includes('/l/'), () => neverBypass(`touch ${T}/l/workbench/a`))).toBe('workbench-write')
     expect(withRealTemp((p) => !p.includes('/l/'), () => neverBypass(`touch ${T}/d/workbench/a`))).toBeUndefined()
+  })
+})
+
+describe('감싸 돌리는 명령이 여러 겹인 줄 (안정성 검토 #15)', () => {
+  const nests: [string, (inner: string) => string][] = [
+    ['xargs', (x) => `${'xargs --max-args xargs '.repeat(30)}${x}`], ['find', (x) => `find /tmp/a ${'-exec find /tmp/a '.repeat(30)}-exec ${x} \\;`],
+    ['mixed', (x) => `${'xargs --max-args find /tmp/a -exec '.repeat(30)}${x}`], ['sudo', (x) => `${'sudo xargs --max-args env '.repeat(15)}${x}`],
+  ]
+  it('같은 안쪽을 두 번 판정하지 않고, 안쪽의 금지 꼴과 쓰기를 그대로 찾는다', () => {
+    const t0 = Date.now()
+    for (const [name, nest] of nests) {
+      expect(neverBypass(nest('ls a')), name).toBeUndefined()
+      expect(neverBypass(nest('git push --force')), name).toBe('force-push')
+      expect(neverBypass(nest('touch workbench/a')), name).toBe('workbench-write')
+      expect(writesFiles(nest('ls /tmp/a')), name).toBe(false)
+      expect(writesFiles(nest('touch src/a.ts')), name).toBe(true)
+      expect(treeGits(nest('git checkout main')).gits.map((g) => g.sub), name).toEqual(['checkout'])
+    }
+    expect(Date.now() - t0).toBeLessThan(3000)
+  })
+  it('같은 명령이 되풀이돼도, 적는 한도가 차면 폴더를 모른다고 본다', () => {
+    expect(treeGits('cd /a; cd /b; cd /c; git pull; git pull').lost).toBe(false)
+    expect(treeGits('cd /a; cd /b; cd /c; cd /d; cd /a; git pull').lost).toBe(true)
   })
 })
