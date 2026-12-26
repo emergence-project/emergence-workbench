@@ -1,7 +1,7 @@
 // 명세의 새 양식(열두 칸, 명세 146): 승인 · 견줌 · 답 · 완료의 확인이 옛 양식과 같게 된다
 import { describe, expect, it } from 'vitest'
 import { confirmCondition } from './doc-check.js'
-import { answerSpec, approvalWords, approveDoc, cancelDoc, compareDoc } from './doc-edit.js'
+import { answerSpec, approvableAgain, approvalWords, approveDoc, cancelDoc, compareDoc } from './doc-edit.js'
 import { approvalCommit, approvalMarks, approvedParts, changedAfterApproval, comparedSum, readSpecDoc, REPORT_PARTS, specSection } from './spec-doc.mjs'
 import { specJudgments, writtenUnits } from './spec-progress.mjs'
 
@@ -53,6 +53,13 @@ describe('새 양식의 승인', () => {
     expect(read(ok, ready)).toMatchObject({ approved: true, approvedOn: day, changedSections: [] })
     expect(approvalMarks(ok)).not.toBe(approvalMarks(ready))
     expect(read(cancelDoc(ok, day)!).approved).toBe(false)
+  })
+  it('대화에서 말로 승인한 명세는 앱에서 한 번 더 승인하고, 처음 승인한 날은 그대로다', () => {
+    const said = compared(doc({ '건드릴 영역': '- 고위험: `a/x.ts`', 승인: '2026-12-20 사용자: 「승인」' }))
+    expect(approvableAgain(read(said), said)).toBe(true)
+    const next = approveDoc(said, approvalWords(day, SHA, undefined, '2026-12-20'))
+    expect(read(next, next)).toMatchObject({ approved: true, approvedOn: '2026-12-20', changedSections: [] })
+    expect(approvableAgain(read(next), next)).toBe(false)
   })
   it('다른 칸의 굵은 「승인」은 승인이 아니다', () => expect(read(doc({ 배경: `글\n\n**승인.** ${day} 사용자` })).approved).toBe(false))
   it('승인한 뒤 1–6 · 8 · 9 · 10번이 바뀌면 다시 승인을 기다린다. 7 · 11번과 새 물음은 그대로다', () => {

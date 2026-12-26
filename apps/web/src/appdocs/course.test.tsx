@@ -14,6 +14,7 @@ import { DocView } from './DocView'
 import { docsModel } from './model'
 import { CALM, PLAIN } from './sample.fixture'
 import { answerPlace } from './Ask'
+import { conditionTitle } from './SpecParts'
 import { docTurns } from './turns'
 
 vi.mock('react', async (load) => ({ ...await load<typeof import('react')>(), useSyncExternalStore: (_: unknown, now: () => unknown) => now() }))
@@ -41,23 +42,47 @@ const view = (list: AppDocs, claims: SpecClaim[] = [], body = text()) => {
 }
 const states = (html: string) => [...html.matchAll(/data-ui="진행 줄" data-ui-item="([^"]*)"/g)].map((m) => m[1])
 const count = (html: string) => /data-ui="합친 수"[^>]*>([^<]*)</.exec(html)?.[1]
+const parts = (html: string) => [...html.matchAll(/data-ui="명세의 칸" data-ui-item="([^"]*)"/g)].map((m) => m[1])
 
 describe('진행 (C16)', () => {
-  it('제목 옆의 합친 수는 합친 PR의 수이고, 「승인할 내용」 · 글보다 위에 선다', () => {
-    const html = view(listOf(), [claim('running')])
+  it('승인한 명세는 작업 계획 · 완료 조건 · 확인할 것이 펼쳐 보이고, 나머지는 「승인한 내용」에 한 줄씩 접힌다', () => {
+    const html = view(listOf()), [now = '', past = ''] = html.slice(html.indexOf('data-ui="지금 어디까지"')).split('data-ui="승인한 내용"')
+    expect(parts(now)).toEqual(['작업 계획', '완료 조건', '확인할 것'])
+    expect(now).toMatch(/data-ui="끝난 조건 수">0\/1</)
+    expect(now).toMatch(/data-ui="완료 조건 줄" data-ui-item="C1">.*C1\. 하나<.*시험 · 아직 근거 없음</)
+    expect(parts(past).slice(0, 5)).toEqual(['목표', '배경', '변경', '정할 것', '위험']); expect(parts(past)).toContain('승인')
+    expect(past).toContain(' · 12/20'); expect(past).toContain('적혀 있지 않음')
+    expect(past).toContain('aria-expanded="false"'); expect(past).not.toContain('class="ad-part-text"')
+    // 진행은 한 번만 보인다
+    expect(html.match(/data-ui="진행"/g)).toHaveLength(1)
+    expect(html).not.toContain('data-ui="승인할 내용"')
+  })
+  it('승인한 뒤 승인받은 칸이 바뀌었으면 다시 읽고 승인하도록 「승인할 내용」을 펼치고, 진행은 그 위에 둔다', () => {
+    const list = listOf(), doc = list.docs[0]!, html = view({ ...list, docs: [{ ...doc, spec: { ...doc.spec!, state: '승인 기다림', changedSections: ['목표'] } }] })
+    expect(html).not.toContain('data-ui="지금 어디까지"')
     expect(count(html)).toBe('1/3')
+    expect(html.indexOf('data-ui="진행"')).toBeLessThan(html.indexOf('data-ui="승인할 내용"'))
+    expect(html.indexOf('data-ui="진행"')).toBeGreaterThan(0)
+  })
+  it('조건 끝의 확인하는 방법만 떼고, 다른 말이 섞인 괄호는 남긴다', () => {
+    expect(conditionTitle('열린다 (시험 · 그림).')).toBe('열린다')
+    expect(conditionTitle('열린다(사용자 확인)')).toBe('열린다')
+    expect(conditionTitle('열린다 (시험, 둘째 PR)')).toBe('열린다 (시험, 둘째 PR)')
+  })
+  it('작업 계획의 합친 수는 합친 PR의 수이고, 줄이 단위마다 하나다', () => {
+    const html = view(listOf(), [claim('running')])
+    expect(count(html)).toBe('PR 1/3 합침')
     expect(states(html)).toEqual(['merged', 'open', 'wait'])
     // 명세에 더 적은 글이 없는 기다리는 줄도 펼쳐서 묻는다
     expect(html.match(/data-ui="진행 줄 펼치기"/g)).toHaveLength(3)
     expect(html).toContain('https://github.com/a/b/pull/11')
-    expect(html.indexOf('data-ui="진행"')).toBeLessThan(html.indexOf('data-ui="승인할 내용"'))
   })
-  it('「승인할 내용」 여섯 칸은 펼치고 없는 칸은 그렇다고 적는다. 「자세한 내용」은 접힌 한 줄이다', () => {
-    const html = view(listOf()), [brief = '', detail = ''] = html.slice(html.indexOf('data-ui="승인할 내용"')).split('data-ui="자세한 내용"')
-    const items = (s: string) => [...s.matchAll(/data-ui="명세의 칸" data-ui-item="([^"]*)"/g)].map((m) => m[1])
-    expect(items(brief)).toEqual(['목표', '배경', '변경', '정할 것', '위험', '확인할 것'])
+  it('승인하기 전에는 「승인할 내용」 여섯 칸을 펼치고 없는 칸은 그렇다고 적는다. 「자세한 내용」은 접힌 한 줄이다', () => {
+    const body = text().replace(/\*\*승인\.\*\*.*\n/, ''), html = view(listOf(body), [], body), [brief = '', detail = ''] = html.slice(html.indexOf('data-ui="승인할 내용"')).split('data-ui="자세한 내용"')
+    expect(html).not.toContain('data-ui="지금 어디까지"')
+    expect(parts(brief)).toEqual(['목표', '배경', '변경', '정할 것', '위험', '확인할 것'])
     expect(brief).toContain('적혀 있지 않음')
-    expect(items(detail).length).toBeGreaterThan(0)
+    expect(parts(detail).length).toBeGreaterThan(0)
     expect(detail).toContain('aria-expanded="false"'); expect(detail).not.toContain('class="ad-part-text"')
   })
   it('맡은 대화가 기다리거나 그 단위의 물음에 답하지 않았으면 「내 답을 기다림」이다', () => {

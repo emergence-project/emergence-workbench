@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { approvableAgain, type DocWayWhy, type SpecCondition, type SpecDoc } from '@rw/core'
+import { approvableAgain, type DocWayWhy, type SpecDoc } from '@rw/core'
 import { GuideDecisions } from '../AgentEnvironments'
 import { InfoOrAgent } from '../AgentSide'
 import { APP_RID, appDocsApi, type AppDocFile, type ChatRow, type SpecClaim } from '../api'
@@ -26,7 +26,7 @@ import { go, href } from '../router'
 import { AreaTags, ConditionBar, DocCrumb, LockMark, repoFor, sourceName, SourceLink, StateTags, StatusBand, UnreadBar, useChats } from './docParts'
 import { AgentLine, AgentLines, claimsOn, useDocTalk, freeUnits, TakeButton, useAppChats, useDocAgent, useSpecClaims } from './claims'
 import { CheckList, DoneCheck, evidenceLinks, Uncounted } from './CheckList'
-import { Course } from './Course'
+import type { CourseProps } from './Course'
 import { LockSteps, LockSwitch } from './LockSwitch'
 import { canReopen, Reopen } from './Reopen'
 import { DocEdit } from './DocEdit'
@@ -35,7 +35,7 @@ import { DocWords } from './DocWords'
 import { doneAsking, editAsked, takeBack, useDrafts } from './drafts'
 import { FrontForm } from './FrontForm'
 import { OneFile } from './OneFile'
-import { SpecParts } from './SpecParts'
+import { conditionDot, SpecParts } from './SpecParts'
 import { GUIDES_TAB, type DocsModel, type SpecRow } from './model'
 import { cutQuotes, docText, linkedPath, specReport, withoutRepeats } from './text'
 import { againNote, ApproveButton, approvalFacts, Changes, ChangedBar, DraftBar, useSend, WordsBar, WriteBar, type Compare } from './write'
@@ -123,7 +123,7 @@ export function DocView({ model, path, from, at, rightOpen, onSaved }: { model: 
             : file.isPending ? <article className="page-body"><Reading /></article>
             : file.isError ? <article className="page-body"><EmptyBox data-ui="읽지 못함"><p>{t('글을 읽지 못했습니다', 'Could not read the doc')}: {file.error.message}</p><TextButton onClick={() => void file.refetch()}>{t('다시 시도', 'Try again')}</TextButton></EmptyBox></article>
             : text && tab && model.raw(tab.id)?.file === path ? <OneFile model={model} tab={tab} title={title} body={text.body} opts={opts} />
-            : text ? <Body model={model} path={path} title={title} body={text.body} from={from} at={at} row={row} risk={model.risk(path, from)} held={held} chats={chats} act={/* 폰의 머리줄에는 자리가 없어 속성 줄 끝에 둔다 */ phone && !from && talks && <EntrustButton model={model} row={row} />} course={course && row?.spec && <Course opts={opts} model={model} path={path} spec={row.spec} course={course} held={held} repo={repoFor(model, held, chats)} file={{ text: text0, hash }} onCompare={show} />} />
+            : text ? <Body model={model} path={path} title={title} body={text.body} from={from} at={at} row={row} risk={model.risk(path, from)} held={held} chats={chats} act={/* 폰의 머리줄에는 자리가 없어 속성 줄 끝에 둔다 */ phone && !from && talks && <EntrustButton model={model} row={row} />} course={course && row?.spec ? { opts, model, path, spec: row.spec, course, held, repo: repoFor(model, held, chats), file: { text: text0, hash }, onCompare: show } : null} />
             : file.data.text === null ? <article className="page-body"><Empty>{t('글이 아니거나 너무 큰 파일이라 미리 보지 않습니다', 'Not text, or too large to preview')}</Empty></article>
             : <CodeView path={path} text={file.data.text} />}
         </div>
@@ -145,12 +145,10 @@ const COND = /^(?:\[[ xX]\]\s*)?(C\d+[a-z]?)[.:]/
 export function conditionItem(spec: SpecDoc | null | undefined): RenderOptions['item'] {
   const list = new Map((spec?.conditions.list ?? []).map((c) => [c.id, c]))
   if (!spec || !list.size) return undefined
-  const dot = (c: SpecCondition): [string, string] => c.done ? ['solved', t('확인함', 'Checked')] : c.rejected ? ['blocked', t('사용자가 「아님」으로 답함', 'You answered no')]
-    : c.checked || c.evidence ? ['in-progress', t('근거는 있고 확인이 남음', 'Has evidence, still to be checked')] : ['none', t('확인 전', 'Not checked')]
   return (text) => {
     const id = COND.exec(text)?.[1], c = id ? list.get(id) : undefined
     if (!c) return undefined
-    const [cls, name] = dot(c)
+    const [cls, name] = conditionDot(c)
     return {
       cut: /^\[[ xX]\]\s*/.exec(text)?.[0].length ?? 0,
       before: `<span class="ad-cond g ${cls}" role="img" aria-label="${esc(name)}" title="${esc(name)}"></span>`,
@@ -159,7 +157,7 @@ export function conditionItem(spec: SpecDoc | null | undefined): RenderOptions['
   }
 }
 
-function Body({ model, path, from, at, title, body, row, risk, held, chats, act, course }: { act: ReactNode; course: ReactNode; from: string | undefined; at: string | undefined; risk: string[]; held: SpecClaim[]; model: DocsModel; path: string; title: string; body: string; row: SpecRow | undefined; chats: ChatRow[] | undefined }) {
+function Body({ model, path, from, at, title, body, row, risk, held, chats, act, course }: { act: ReactNode; course: CourseProps | null; from: string | undefined; at: string | undefined; risk: string[]; held: SpecClaim[]; model: DocsModel; path: string; title: string; body: string; row: SpecRow | undefined; chats: ChatRow[] | undefined }) {
   const spec = row?.spec, opts = useMemo<RenderOptions>(() => ({ href: docLinks(model, path), image: () => undefined, item: conditionItem(spec) }), [model, path, spec])
   const repo = repoFor(model, held, chats)
   const linked = useMemo(() => (spec ? evidenceLinks(withoutRepeats(body), model, repo) : body), [spec, body, model, repo])
@@ -177,8 +175,7 @@ function Body({ model, path, from, at, title, body, row, risk, held, chats, act,
       <DoneCheck model={model} path={path} row={row} from={from} />
       {spec && !from && <Uncounted model={model} path={path} spec={spec} />}
       {row && canReopen(model, row, from) && <Reopen path={path} row={row} />}
-      {course}
-      {report && spec ? <SpecParts key={path} report={report} spec={spec} risk={risk} opts={opts} facts={!spec.archived && <OwnFacts spec={spec} risk={risk} recheck={<Recheck model={model} path={path} from={from} row={row} />} />} /> : <>{folds && <p><QuoteFold on={quotes} set={setQuotes} /></p>}<ObsidianMarkdown text={folds && !quotes ? plain : linked} options={opts} /></>}
+      {report && spec ? <SpecParts key={path} report={report} spec={spec} risk={risk} opts={opts} course={course} facts={!spec.archived && <OwnFacts spec={spec} risk={risk} recheck={<Recheck model={model} path={path} from={from} row={row} />} />} /> : <>{folds && <p><QuoteFold on={quotes} set={setQuotes} /></p>}<ObsidianMarkdown text={folds && !quotes ? plain : linked} options={opts} /></>}
       {about && <GuideDecisions about={about} />}
     </article>
   )

@@ -83,15 +83,16 @@ code:
   - 정렬에서 「맡은 에이전트」를 고르면 에이전트마다 한 묶음으로 보이고, 맡은 이가 없는 명세는 끝에 모입니다.
   - 상태는 글에 적힌 승인과 완료 조건에서 셉니다. 근거와 확인이 적힌 조건만 끝난 것으로 셉니다. main의 글에서는 근거가 진짜여야 합니다: 적은 PR이 모두 이 저장소의 main에 합쳐졌고(제목 끝의 「(#번호)」), 적은 그림과 파일이 모두 저장소에 있어야 합니다. PR의 주소는 이 저장소의 `/pull/번호`일 때만 셉니다. 다른 저장소의 주소와 폴더만 적은 것은 근거로 세지 않습니다. GitHub가 아니라 받아 둔 main에서 읽으므로, 연결이 없어도 완료가 되돌아가지 않습니다. 아직 합치지 않은 초안은 근거의 꼴만 봅니다. `pnpm agent:dev-status`와 같은 함수(`readSpecDoc`)를 씁니다.
   - 합치지 않은 초안은 열린 PR과 이 컴퓨터의 작업 폴더에서 찾습니다. 다른 계정이 연 PR은 제목만 보입니다.
-- **명세 한 장**은 보고서처럼 열두 칸으로 보입니다. 번호와 차례는 모든 명세에서 같습니다. 제목 아래에 한 줄 설명이 있습니다.
-  - 「승인할 내용」은 펼쳐 보입니다: 1 목표 · 2 배경 · 3 변경 · 4 정할 것 · 5 위험 · 6 확인할 것. 적지 않은 칸은 「적혀 있지 않음」이라고 보입니다.
+- **명세 한 장**은 보고서처럼 열두 칸으로 보입니다. 번호와 이름은 모든 명세에서 같습니다. 제목 아래에 한 줄 설명이 있습니다. 승인하기 전과 뒤에 펼쳐 두는 칸이 다릅니다.
+  - 승인하기 전에는 「승인할 내용」을 펼쳐 보입니다: 1 목표 · 2 배경 · 3 변경 · 4 정할 것 · 5 위험 · 6 확인할 것. 적지 않은 칸은 「적혀 있지 않음」이라고 보입니다.
   - 「자세한 내용」은 칸마다 한 줄이고 누르면 펼칩니다: 7 작업 계획 · 8 완료 조건 · 9 하지 않을 것 · 10 건드릴 영역 · 11 참고 · 12 승인. 없는 칸은 보이지 않습니다.
   - 옛 이름으로 쓴 명세도 파일을 고치지 않고 같은 칸으로 보입니다. 「내가 읽을 것」의 네 칸은 3–6번이고, 자세한 「변경」과 「바꿀 것」은 7번입니다. 정한 이름이 아닌 칸은 11번에 제목 그대로 모입니다.
 - **글 한 장**도 같은 틀에서 봅니다. 비전 글에서는 사용자의 말 원문을 접어 두고 「내 말 원문 보기」로 폅니다. 정보 패널은 상태 · 영역 · 상위 목표 · 맡은 에이전트와 파일 · 고친 때를 보입니다.
   - 글 머리줄은 왼쪽에 위치와 제목, 오른쪽에 행동(연필 · 「진행 승인」 등)을 둡니다. 명세의 단추는 「진행 승인」이고, 툴팁이 「이대로 만들어도 됨」과 만든 뒤에 누를 「확인함」을 알립니다. 목표의 단추는 「승인」입니다. 따로 「묻기」 단추를 두지 않고, 글에 묻는 일은 오른쪽 레일의 에이전트 칸이 합니다(연 글이 붙습니다).
   - 상태가 있는 글(명세 · 목표)은 머리줄 바로 아래 한 줄 띠에 왼쪽에 지금 상태, 오른쪽에 완료 조건이 있으면 「완료 조건 n/m」을 보입니다. 단위(PR)의 진행 수와 설명 글은 띠에 두지 않고, 닫지 않습니다. 상태가 없는 글에는 띠가 없습니다.
-- **승인한 명세**는 제목 아래, 「승인할 내용」 위에 구현의 진행을 보입니다.
-  - 「진행」은 단위(PR)마다 기다림 · 구현 중 · 내 답을 기다림 · 합침을 보이고, 제목 옆에 `1/6`처럼 합친 수를 적습니다. 수는 PR에서 세고 글에 적지 않습니다. 명세 목록과 문서 홈에는 보이지 않습니다.
+- **승인한 명세**는 어디까지 됐는지를 먼저 보입니다. 맨 위 「지금 어디까지」에 7 작업 계획 · 8 완료 조건 · 6 확인할 것을 펼치고, 나머지 칸은 그 아래 「승인한 내용」에 승인한 날짜와 함께 한 줄씩 접습니다. 승인한 뒤 승인받은 칸이 바뀌었으면 다시 읽고 승인하도록 승인하기 전의 모양으로 보이고, 진행은 「승인할 내용」 위에 둡니다.
+  - 「완료 조건」은 조건마다 한 줄이고, 오른쪽에 확인하는 방법과 근거의 수를 보입니다. 앱이 줄로 보인 두 칸(7 · 8)은 「명세에 적은 글 보기」로 원문과 근거의 링크를 폅니다.
+  - 「작업 계획」(다시 승인할 명세에서는 「진행」)은 단위(PR)마다 기다림 · 구현 중 · 내 답을 기다림 · 합침을 보이고, 제목 줄에 `PR 1/6 합침`처럼 합친 수를 적습니다. 수는 PR에서 세고 글에 적지 않습니다. 명세 목록과 문서 홈에는 보이지 않습니다.
   - 「진행」의 줄을 누르면 그 PR이 한 일을 세 줄까지 보입니다. 앱이 PR 설명의 「변경」에서 읽고, 요약을 새로 만들지 않습니다. 아직 PR이 없는 줄은 명세가 그 단위에 적은 할 일을 보이고, 적은 것이 없으면 그렇다고 말합니다.
   - 펼친 줄에서 물을 수 있습니다. 그 PR을 만든 대화가 있으면 그 대화를 열고, 없으면 PR의 주소와 한 일을 붙인 앱 개발 대화를 새로 엽니다. 보내기 전까지 아무것도 보내지 않습니다.
   - 맡은 브랜치가 승인받은 칸을 바꾸면, 합치기 전에도 「진행」 옆에 「PR #41이 완료 조건을 바꿈」처럼 보입니다. 물음이나 판단만 바꾼 것은 보이지 않습니다. 브랜치가 갈라진 때의 글을 읽지 못하면 「PR #41이 바꾼 칸을 확인하지 못함」으로 보입니다.
@@ -260,15 +261,16 @@ code:
   - Sorting by agent shows one group per agent, with the specs nobody holds at the end.
   - The status is counted from the approval and the done conditions written in the document. Only a condition with evidence and a check counts as done. In a doc on main the evidence must be real: every pull request it cites is merged into main of this repository (the "(#number)" at the end of the title), and every picture and file it cites is in the repository. The address of a pull request counts only when it is a `/pull/number` of this repository. An address of another repository and a folder alone do not count as evidence. This is read from the fetched main, not from GitHub, so a finished spec does not go back when there is no connection. A draft that is not merged yet is checked by the form of its evidence only. The same function (`readSpecDoc`) serves `pnpm agent:dev-status`.
   - Unmerged drafts come from open PRs and the work folders on this computer. A PR opened by another account shows its title only.
-- **A spec** reads like a report with twelve parts. The numbers and the order are the same in every spec. A one-line summary stands under the title.
-  - "What you approve" is open: 1 goal, 2 background, 3 change, 4 to decide, 5 risk, 6 to check. A part that was not written says so.
+- **A spec** reads like a report with twelve parts. The numbers and the names are the same in every spec. A one-line summary stands under the title. Which parts are open differs before and after approval.
+  - Before approval, "What you approve" is open: 1 goal, 2 background, 3 change, 4 to decide, 5 risk, 6 to check. A part that was not written says so.
   - "Details" shows one line per part, and a click opens it: 7 work plan, 8 done when, 9 not doing, 10 areas touched, 11 notes, 12 approval. Missing parts are left out.
   - Specs written with the old names show the same parts, and their files do not change. Parts with other names gather in 11 under their own titles.
 - **Any document.** In the vision document the user's own words are folded, and Show my words opens them. The info panel shows status, areas, goal, agent, file and last change.
   - The document header holds the place and title on the left and the actions (the pencil, Approve to build and so on) on the right. On a spec the button is Approve to build; its tooltip says that it means "OK to build as written" and that Checked comes after it is built. On a goal the button is Approve. There is no separate Ask button: asking about the document is done in the agent pane on the right rail, which attaches the open document.
   - A document with a status (specs and goals) shows a one-line band right under the header: the current status on the left and, when it has conditions, "Conditions n/m" on the right. The band holds no progress count of the parts (pull requests) and no explanation, and it cannot be closed. A document without a status has no band.
-- **An approved spec** shows how its work is going under the title, above "What you approve".
-  - Progress shows each unit (pull request) as waiting, in progress, waiting for your answer or merged, with the merged count beside the heading, such as `1/6`. The count comes from pull requests and is not written in the document. The spec list and Docs home do not show it.
+- **An approved spec** shows first how far the work is. "Where it stands" at the top opens 7 work plan, 8 done when and 6 to check. The other parts are folded to one line each under "What you approved", with the date of approval. When an approved part changed after approval, the spec looks as it did before approval, so that the user reads and approves it again, and the progress stands above "What you approve".
+  - Done when shows one line per condition, with how it is checked and the number of evidence items on the right. For the two parts the app shows as lines (7 and 8), Show the written text opens the original text and the evidence links.
+  - Work plan (Progress, on a spec to approve again) shows each unit (pull request) as waiting, in progress, waiting for your answer or merged, with the merged count on the heading line, such as `1/6 PRs merged`. The count comes from pull requests and is not written in the document. The spec list and Docs home do not show it.
   - Clicking a Progress row shows up to three lines of what that pull request did. The app reads them from the "변경" part of the pull request text and does not write a new summary. A row with no pull request yet shows the work the spec lists for that unit, or says that the spec has nothing more.
   - The user can ask from an opened row. If a conversation made the pull request, the app opens it. If not, the app opens a new app development conversation with the address of the pull request and what it did attached. Nothing is sent until the user sends it.
   - When the branch working on the spec changes an approved section, Progress says so before it is merged, such as "PR #41 changes 완료 조건". A change to a question or decision alone is not shown. When the text the branch started from cannot be read, it says that the change could not be checked.

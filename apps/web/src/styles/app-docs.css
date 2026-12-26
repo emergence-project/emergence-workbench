@@ -145,7 +145,11 @@
 .ad-parts-name > :nth-child(1) { margin-left: auto; }
 .ad-part { margin: var(--sp-5) 0 0; }
 .ad-part > h2, .ad-part-title { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-title); }
-.ad-part-n { display: inline-block; width: 28px; font-weight: var(--fw-normal); color: var(--text-3); font-variant-numeric: tabular-nums; }
+/* 승인한 뒤의 칸: 제목 줄 오른쪽 끝에 합친 수와 끝난 조건의 수, 줄 아래에 원문 */
+.ad-part > h2:has(> .ad-part-side) { display: flex; flex-wrap: wrap; align-items: baseline; }
+.ad-part-side { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); margin-left: auto; font-size: var(--fs-sm); font-weight: var(--fw-normal); }
+.ad-part-orig { margin: var(--sp-2) 0 0; }
+.ad-part-n {display: inline-block; width: 28px; font-weight: var(--fw-normal); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .ad-part-text { margin: var(--sp-1) 0 0 28px; min-width: 0; }
 .ad-part-text > p { margin: 0; }
 .ad-part-text > .ob-md > :first-child { margin-top: 0; }

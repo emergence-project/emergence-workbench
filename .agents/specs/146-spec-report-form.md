@@ -21,6 +21,7 @@ summary: "모든 명세를 목표와 배경부터 시작하는 열두 칸의 보
 - 화면: 옛 명세도 파일을 고치지 않고 열두 칸으로 보인다. 1–6번은 펼치고 7–12번은 한 줄씩 접는다.
 - 양식: 새 명세는 `## 1. 목표`부터 `## 12. 승인`까지 적는다.
 - 앱: 새 양식으로 쓴 명세도 승인 · 견줌 · 물음의 답 · 완료의 확인이 된다. 견줄 때 완료 조건과 하지 않을 것도 본다.
+- 승인한 뒤의 화면: 작업 계획 · 완료 조건 · 확인할 것을 맨 위 「지금 어디까지」에 펼치고, 나머지 칸은 「승인한 내용」에 한 줄씩 접는다.
 
 ## 4. 정할 것
 
@@ -38,6 +39,7 @@ summary: "모든 명세를 목표와 배경부터 시작하는 열두 칸의 보
 
 - PR 1: #1744 화면. 명세 한 장을 열두 칸으로 나눠 보인다.
 - PR 2: 양식과 읽는 규칙. 잠긴 글 셋, 앱이 명세를 읽고 고치는 함수, 견주는 대화에 주는 말을 새 칸에 맞춘다.
+- PR 3: 승인한 뒤의 화면. 「진행」을 7번 칸 안으로 옮겨 한 번만 보인다. 7번과 8번은 앱이 줄로 보이고, 원문은 누르면 편다. 승인한 뒤 승인받은 칸이 바뀌면 승인하기 전의 모양으로 돌아간다. PR 2와 한 PR로 올린다.
 
 ## 8. 완료 조건
 
@@ -48,6 +50,8 @@ summary: "모든 명세를 목표와 배경부터 시작하는 열두 칸의 보
 - C5. 새 양식의 1–6번 가운데 빈 칸이 있으면 승인을 청할 수 없다 (시험)
 - C6. 명세 화면에서 찾는 것이 어디 있는지 제목만 보고 안다 (사용자 확인)
   - 해 보기: 앱 문서에서 명세 하나를 열어 완료 조건과 위험을 찾는다 · 화면 `#/docs/specs`
+- C7. 승인한 명세는 작업 계획 · 완료 조건 · 확인할 것이 펼쳐 보이고, 나머지는 「승인한 내용」에 한 줄씩 접힌다. 진행은 한 번만 보인다 (시험 · 그림)
+- C8. 승인하기 전의 명세와, 승인한 뒤 승인받은 칸이 바뀐 명세는 1–6번이 펼쳐 보인다 (시험)
 
 ## 9. 하지 않을 것
 
@@ -58,7 +62,7 @@ summary: "모든 명세를 목표와 배경부터 시작하는 열두 칸의 보
 
 - 고위험: `packages/core/src/spec-doc.mjs`, `packages/core/src/spec-doc.d.mts`, `packages/core/src/spec-progress.mjs`, `packages/core/src/spec-progress.d.mts`, `packages/core/src/doc-edit.ts`, `packages/core/src/doc-check.ts`, `apps/server/src/appDocsCheck.ts`, `apps/server/src/appDocsJob.ts`
 - 잠긴 글: `.agents/forms/spec.md`, `.agents/forms/field-names.md`, `.agents/specs/README.md`
-- 화면과 설명: `apps/web/src/appdocs/`, `docs/about/settings/app-docs.md`, `packages/core/src/forms.ts`, `docs/names.yaml`, `scripts/dev-status-gather.mjs`
+- 화면과 설명: `apps/web/src/appdocs/`, `apps/web/src/styles/app-docs.css`, `apps/web/src/uiNames.en.json`, `docs/about/settings/app-docs.md`, `packages/core/src/forms.ts`, `docs/names.yaml`, `scripts/dev-status-gather.mjs`
 
 ## 11. 참고
 
@@ -68,7 +72,8 @@ summary: "모든 명세를 목표와 배경부터 시작하는 열두 칸의 보
 
 승인 전.
 
-이 명세의 1–6번 칸을 보고 한 승인은 아직 없다. 지금까지 사용자가 한 말은 다음 둘이다.
+이 명세의 1–6번 칸을 보고 한 승인은 아직 없다. 지금까지 사용자가 한 말은 다음 셋이다.
 
 - 「그렇게 변경해..」: 피드백 보고서의 시안과 잠긴 글에 넣을 글을 보고 한 말.
 - 「추천대로 진행하자.」: 명세 규칙에서 고칠 두 줄의 앞뒤 글을 보고 한 말.
+- 「시안 spec-after-approval로 진행」: 승인한 뒤의 화면 시안을 보고 한 말.
