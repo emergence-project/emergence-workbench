@@ -59,7 +59,7 @@ export function rawParts(source: string): { line: number; cls: string }[] {
 type Look = { component: string; base: string[]; props: RegExp; inner?: string }
 export const LOOKS: Look[] = [
   { component: 'TextButton', base: ['a'], props: /^(font|font-size|font-weight|color|text-decoration(-line|-color)?)$/ },
-  { component: 'Button', base: ['btn'], props: /^(font|font-size|font-weight|color|background(-color)?|border(-color|-width|-style)?|border-radius|height|min-height|box-shadow)$/ },
+  { component: 'Button', base: ['btn'], props: /^(font|font-size|font-weight|color|background(-color)?|border(-color|-width|-style)?|border-radius|height|min-height|box-shadow|text-decoration(-line|-color)?)$/ },
   { component: 'IconButton', base: ['icon-btn'], props: /^(color|background(-color)?|border(-color)?|border-radius|width|height|font-size)$/ },
   { component: 'Select', base: ['rs-select', 'mini-select'], props: /^(font|font-size|font-weight|color|background(-color)?|border(-color|-width|-style)?|border-radius|height)$/ },
   { component: 'Segmented', base: ['segmented'], inner: 'button', props: /^(font-size|font-weight|color|background(-color)?|border-radius|box-shadow|height)$/ },
