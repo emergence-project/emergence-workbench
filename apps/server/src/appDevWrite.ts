@@ -106,6 +106,6 @@ async function refuseOutside(files: readonly string[], openPr?: OpenPr): Promise
   const shown = bad.slice(0, 20).join('\n') + (bad.length > 20 ? `\n… +${bad.length - 20}` : '')
   throw new WorkbenchError(400, t(
     `앱 개발 주 대화는 명세와 문서만 올립니다. 아래 파일을 main의 모습으로 되돌리고, 코드는 하위 대화에 맡기세요\n\n${shown}`,
-    `The app development main conversation submits only specs and documents. Put these files back as they are on main, and hand the code to a sub-conversation\n\n${shown}`,
+    `The app development main conversation submits only specs and documents. Restore these files to their version on main, and hand the code to a sub-conversation\n\n${shown}`,
   ))
 }
