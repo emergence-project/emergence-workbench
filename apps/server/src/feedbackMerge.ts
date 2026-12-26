@@ -29,7 +29,10 @@ const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 /** 견줄 때 쓰는 글: 칸의 차례만 다른 값은 같은 글이 된다 (목록의 차례는 뜻이 있어 그대로) */
 const keyOf = (v: unknown) => JSON.stringify(v, (_k, x: unknown) => (isMap(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x))
 const same = (a: unknown, b: unknown) => keyOf(a) === keyOf(b)
-/** 적은 때의 차례 (뒤가 나중이면 음수). 시간대 · 초 표기가 섞여도 실제 때로 견준다. 읽지 못하는 때는 읽히는 것보다 앞, 둘 다 못 읽으면 글자 차례 */
+/**
+ * 적은 때의 차례 (뒤가 나중이면 음수). 시간대가 적힌 값끼리는 실제 때로 견준다. 읽지 못하는 때는 읽히는 것보다 앞, 둘 다 못 읽으면 글자 차례.
+ * 앱이 적는 at · edited에는 시간대가 없다(분 단위 지역 시각): 그 값끼리는 글자 그대로 견주는 것과 같아, 시간대가 다른 두 컴퓨터의 앞뒤는 가리지 못한다
+ */
 function byTime(a: string, b: string): number {
   const [x, y] = [Date.parse(a), Date.parse(b)]
   if (Number.isNaN(x) && Number.isNaN(y)) return a < b ? -1 : a > b ? 1 : 0

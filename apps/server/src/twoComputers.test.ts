@@ -129,7 +129,7 @@ describe('피드백 YAML 합치기', () => {
     expect(YAML.parse(status('', 'k:\n  replies: [{ at: "1", text: a }]\n', 'k:\n  replies: [{ text: a, at: "1" }, { at: "2", text: b }]\n')!).k.replies).toHaveLength(2)
     expect(YAML.parse(status('k: { a: 1, b: 2 }\n', 'x: 1\n', 'k: { b: 2, a: 1 }\n')!)).toEqual({ x: 1 })
   })
-  it('나중 판정은 글자 차례가 아니라 실제 때로 고른다 (+09:00과 Z, 초가 있고 없음)', () => {
+  it('시간대가 적힌 판정은 글자 차례가 아니라 실제 때로 고른다 (+09:00과 Z). 시간대가 없으면 글자 그대로와 같다', () => {
     const m = feedbackMergeFor('feedback/reviews.yaml')!
     const at = (verdict: string, when: string) => `k:\n  verdict: ${verdict}\n  at: "${when}"\n`
     // 09:00+09:00 = 00:00Z 라서 01:00Z가 나중이다. 어느 컴퓨터에서 합쳐도 같다
@@ -137,7 +137,8 @@ describe('피드백 YAML 합치기', () => {
       const k = YAML.parse(m('', at(o.endsWith('Z') ? '나중' : '먼저', o), at(th.endsWith('Z') ? '나중' : '먼저', th))!).k
       expect(k).toEqual({ verdict: '나중', at: '2026-11-23T01:00Z', history: [{ verdict: '먼저', at: '2026-11-23T09:00+09:00' }] })
     }
-    // history도 실제 때 차례로
+    expect(YAML.parse(m('', at('먼저', '2026-11-23T08:59'), at('나중', '2026-11-23T09:00'))!).k.verdict).toBe('나중')
+    // history도 시간대가 적혔으면 실제 때 차례로
     const h = YAML.parse(m('', `${at('지금', '2026-11-24T00:00Z')}  history: [{ verdict: b, at: "2026-11-23T01:00Z" }]\n`, at('앞', '2026-11-23T09:00+09:00'))!).k.history
     expect(h.map((x: { verdict: string }) => x.verdict)).toEqual(['앞', 'b'])
     // 때를 읽지 못하는 판정은 읽히는 것에 진다. 둘 다 못 읽으면 전처럼 글자 차례
