@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { agentChatsApi, type Chat, type ChatItem } from './api'
 import { dockPending } from './AgentAskDock'
-import { useChatList } from './AgentChatParts'
+import { ChatLineMark, useChatList, useProjects } from './AgentChatParts'
 import { ASK_FOCUS } from './AgentAskFrame'
 import { BoardAsk } from './CentralBoardAsk'
 import { kidsShown, boardCounts, boardKey, boardRows, rowAttach, STALL_MIN, type BoardRow } from './centralBoard'
@@ -55,9 +55,9 @@ function RowLinks({ r, pick, onPick, onAsk }: { r: BoardRow; pick(to: () => void
   )
 }
 
-/** 줄 하나. 내 차례의 줄은 누르면 그 대화로 가고, 관리하는 대화의 줄은 누르면 링크를 펼친다 */
+/** 줄 하나. 맨 앞은 대화 목록과 같은 대상 표지와 모서리 점(12/26). 내 차례의 줄은 누르면 그 대화로 가고, 관리하는 대화의 줄은 누르면 링크를 펼친다 */
 function Row({ r, chat, onPick }: { r: BoardRow; chat: string; onPick?(): void }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(false), projects = useProjects()
   const pick = (to: () => void) => () => { to(); onPick?.() }
   const turn = r.group === 'turn', goes = turn && !!r.id
   const show = pick(() => go({ page: 'agent', id: r.id! }))
@@ -67,7 +67,7 @@ function Row({ r, chat, onPick }: { r: BoardRow; chat: string; onPick?(): void }
   return (
     <div className="cb-item" data-ui="작업 현황 줄" data-ui-item={r.title}>
       <div className="cb-row">
-        <span className={`cb-mark ${r.mark}`} role="img" aria-label={r.stage} />
+        <ChatLineMark rid={r.rid} projects={projects} dot={<span className={`cb-mark ${r.mark}`} role="img" aria-label={r.stage} />} />
         <button className="cb-title" data-ui="작업 현황 줄 열기" title={[r.title, r.brief].filter(Boolean).join('\n')} {...(!goes && { 'aria-expanded': open })} onClick={goes ? show : () => setOpen(!open)}>{r.title}</button>
         {turn && !r.ask
           ? <span className="cb-stage turn"><TextButton inherit onClick={show}>{r.stage}</TextButton></span>

@@ -64,7 +64,12 @@ export function movedOrder(w: WorkBoard, from: string, to: string): string[] {
   const { open, done } = workGroups(w)
   return [...moveId(open.map((r) => r.id), from, to), ...done.map((r) => r.id)]
 }
-/** 한 칸 위 · 아래로 (끌 수 없는 화면과 키보드에서). 옮길 곳이 없으면 undefined */
+/** 끌어 온 작업을 그 줄에 놓으면 앞과 뒤 어디로 가는가. 같은 단계 안에서만 옮기고, 아니면 undefined (놓을 수 없다) */
+export function dropAt(open: readonly WorkRow[], from: string, to: string): { id: string; side: 'before' | 'after' } | undefined {
+  const a = open.findIndex((r) => r.id === from), b = open.findIndex((r) => r.id === to)
+  return a < 0 || b < 0 || a === b || open[a]!.stage !== open[b]!.stage ? undefined : { id: to, side: a < b ? 'after' : 'before' }
+}
+/** 한 칸 위 · 아래로 (키보드 ⌥↑ · ⌥↓). 옮길 곳이 없으면 undefined */
 export function steppedOrder(w: WorkBoard, id: string, by: -1 | 1): string[] | undefined {
   // 같은 단계 안에서만: 시작 전 작업은 진행 중 작업 위로 가지 않는다
   const open = workGroups(w).open, stage = open.find((r) => r.id === id)?.stage, ids = open.filter((r) => r.stage === stage).map((r) => r.id), to = ids[ids.indexOf(id) + by]

@@ -1,6 +1,6 @@
 // 작업 현황의 줄 (11/19 피드백 "뭐가 남아있고, 뭐가 정체되어 있는지", 12/23 명세 127):
 // 내 차례(사용자를 기다리는 것만) → 관리하는 대화(멈춤 → 진행 중 → 검사 중 → 시작 전) → 오늘 완료. 서버가 준 것(BoardKid)을 단계로 옮기기만 한다
-import type { Attach, BoardKid, ChatBoard } from './api'
+import { APP_RID, type Attach, type BoardKid, type ChatBoard } from './api'
 import { t } from './i18n'
 import { qk } from './queries'
 
@@ -14,6 +14,8 @@ export type BoardRow = {
   key: string
   /** 대화 id (자리 기다림은 없음) */
   id?: string
+  /** 그 대화의 대상: 줄 앞의 상자 표지 (12/26 사용자 결정, PlaceMark.tsx ChatMark) */
+  rid: string
   title: string
   /** 요청 요약과 지금 하는 일 */
   brief?: string
@@ -44,7 +46,7 @@ const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.g
 
 function kidRow(k: BoardKid, now: number): BoardRow | undefined {
   const base = {
-    key: k.id, id: k.id, title: k.title, at: k.updated, ...(k.brief && { brief: k.brief }), ...(k.now && { now: k.now }), ...(k.noReport && { noReport: true }),
+    key: k.id, id: k.id, rid: k.rid, title: k.title, at: k.updated, ...(k.brief && { brief: k.brief }), ...(k.now && { now: k.now }), ...(k.noReport && { noReport: true }),
     ...(k.pr && { pr: k.pr }), ...(k.feedback && { feedback: k.feedback }), ...(k.task && { task: { rid: k.rid, id: k.task } }),
   }
   const row = (rank: number, mark: BoardMark, stage: string): BoardRow => ({ ...base, group: 'kids', rank, mark, stage })
@@ -84,7 +86,7 @@ const GROUPS: BoardGroup[] = ['turn', 'kids', 'done']
 export function boardRows(b: ChatBoard, now = Date.now()): BoardRow[] {
   const rows = b.kids.map((k) => kidRow(k, now)).filter((r): r is BoardRow => !!r)
   ;(b.held ?? []).forEach((h, i) => rows.push({
-    key: `held:${i}`, title: h.title, ...(h.brief && { brief: h.brief }), now: t(`자리가 나면 시작합니다 (순서 ${i + 1})`, `Starts when there is room (#${i + 1} in line)`),
+    key: `held:${i}`, rid: APP_RID, title: h.title, ...(h.brief && { brief: h.brief }), now: t(`자리가 나면 시작합니다 (순서 ${i + 1})`, `Starts when there is room (#${i + 1} in line)`),
     stage: t('시작 전', 'Not started'), mark: 'held', group: 'kids', rank: 3, ...(h.at && { at: h.at }),
   }))
   // 내 차례와 관리하는 대화는 오래된 것이 위, 끝난 것은 최근 것이 위
