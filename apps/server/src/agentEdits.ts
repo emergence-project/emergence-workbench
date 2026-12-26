@@ -189,17 +189,25 @@ export function pendingAgentBlocks(text: string, p?: Pick<PendingEdit, 'base' | 
   return agent
 }
 
+/** 보낸 정보 칸을 다듬는다. 받을 수 없는 값이면 400: 작은 고침(agentSmallFix.ts)도 쓰기 전에 부른다. 그것만 쓰고 거절하지 않게 */
+export function wantedInfo(io: TargetIo, head: string, info: WriteRequest['info']): Partial<ConceptInfo> | undefined {
+  if (!info) return undefined
+  const now = parseInfo(head)
+  if (!now) throw new WorkbenchError(400, t('정보는 개념노트에서만 고칩니다', 'Info can be changed only on a concept note'))
+  const wanted = cleanInfo(info, now)
+  if (wanted.subjects && changedFields(now, { ...now, subjects: wanted.subjects }).length) validateSubjects(io.lib, wanted.subjects)
+  return wanted
+}
+
 export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteRequest): WriteResult {
   const key = targetKey(req.target)
   const st = readTarget(io, req.target, true, !req.approved)
   if (st.hash !== req.baseHash) throw new ConflictError(t('다른 곳에서 파일이 바뀌어 쓰지 않았음. 다시 읽어 주세요', 'Not written: the file was changed elsewhere. Read it again'), st.hash)
   if (!Array.isArray(req.edits) || !(req.edits.length || req.info)) throw new WorkbenchError(400, t('edits가 필요함', 'edits are required'))
   const { head, body } = splitInfo(st.text)
-  if (req.info && !head) throw new WorkbenchError(400, t('정보는 개념노트에서만 고칩니다', 'Info can be changed only on a concept note'))
+  const wanted = wantedInfo(io, head, req.info)
   // 바꾸기는 본문에서만 찾는다: 정보 조각은 파일에 없는 글이다
   const nextBody = applyEdits(body, req.edits)
-  const wanted = req.info && cleanInfo(req.info, parseInfo(head) ?? undefined)
-  if (wanted?.subjects && changedFields(parseInfo(head)!, { ...parseInfo(head)!, subjects: wanted.subjects }).length) validateSubjects(io.lib, wanted.subjects)
   const now = new Date().toISOString()
   /** 확인한 노트 · 잠긴 노트: 모두 제안으로 (명세 136 5) */
   const settled = (st.confirmed || st.locked) && !req.approved
