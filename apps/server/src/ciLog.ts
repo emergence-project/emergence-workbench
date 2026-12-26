@@ -15,6 +15,17 @@ const LINE_MAX = 400
 const clipLine = (l: string) => (l.length > LINE_MAX ? `${l.slice(0, LINE_MAX)}…` : l)
 
 /**
+ * 시간 초과로 끝난 작업을 알리는 줄 (12/26 피드백). 그런 작업은 --log-failed가 비어 있고, 까닭은 gh run view의 ANNOTATIONS에만 있다:
+ *   X The job has exceeded the maximum execution time of 15m0s
+ *   shots: .github#1
+ */
+export function timedOut(summary: string): string {
+  return [...summary.matchAll(/The job has exceeded the maximum execution time of (\S+)\s*\n\s*(.+?): \.github#\d+/g)]
+    .map((m) => `Timed out: ${m[2]} was stopped at its time limit (${m[1]}). GitHub stopped the job; this alone does not show that a test failed. The cause may be a slow runner, a step that hangs, or a change that made the job slower.`)
+    .join('\n')
+}
+
+/**
  * 기록이 max 글자를 넘으면 실패한 줄과 앞뒤 AROUND 줄을 앞에(자리의 2/3까지), 끝부분을 뒤에 싣는다. 넘지 않으면 그대로.
  * 실패한 줄을 찾지 못하면 전처럼 끝부분만
  */
@@ -43,4 +54,13 @@ export function failedFirst(log: string, max = 12_000): string {
   const tailHead = '\nEnd of the log:\n'
   const rest = Math.max(0, max - used - tailHead.length)
   return `${head}${out.join('')}${tailHead}${log.slice(-rest)}`
+}
+
+/** 실패한 실행 하나의 까닭: 시간 초과로 끝난 작업의 줄을 앞에, 실패한 단계의 기록을 뒤에 싣는다 */
+export async function failedRun(gh: (args: string[]) => Promise<string>, run: string): Promise<string> {
+  const [log, summary] = await Promise.all([
+    gh(['run', 'view', run, '--log-failed']).catch((e: Error) => e.message),
+    gh(['run', 'view', run]).catch(() => ''),
+  ])
+  return [timedOut(summary), failedFirst(log)].filter(Boolean).join('\n\n')
 }

@@ -7,14 +7,14 @@ import type { Stored } from './agentChatsStored.js'
 import { appWorktrees, THIS_APP, type AppProfile } from './appWorktree.js'
 
 /** 가짜 gh: PR #7 하나, 검사 줄과 합칠 수 있는지 */
-function fakeGh(o: { rows: { name: string; state: string; link?: string }[]; mergeable?: string; log?: string }) {
+function fakeGh(o: { rows: { name: string; state: string; link?: string }[]; mergeable?: string; log?: string; summary?: string }) {
   const calls: string[][] = []
   const gh = async (_dir: string, args: string[]): Promise<string> => {
     calls.push(args)
     if (args[0] === 'pr' && args[1] === 'list') return JSON.stringify([{ number: 7, url: 'u', isCrossRepository: false }])
     if (args[0] === 'pr' && args[1] === 'checks') return JSON.stringify(o.rows)
     if (args[0] === 'pr' && args[1] === 'view' && args.includes('mergeable')) return JSON.stringify({ mergeable: o.mergeable ?? 'MERGEABLE' })
-    if (args[0] === 'run' && args[1] === 'view') return o.log ?? ''
+    if (args[0] === 'run' && args[1] === 'view') return (args.includes('--log-failed') ? o.log : o.summary) ?? ''
     throw new Error(`unexpected gh ${args.join(' ')}`)
   }
   return { gh, calls }
@@ -52,5 +52,18 @@ describe('app_checks', () => {
     expect(r.log).toContain('FAIL  src/a.test.ts > keeps the title')
     expect(r.log!.endsWith('실패: 패키지 테스트')).toBe(true)
     expect(f.calls).toContainEqual(['run', 'view', '51309218939', '--log-failed'])
+    expect(r.log).not.toContain('Timed out')
+  })
+
+  it('시간 초과로 끝난 검사는 실패 기록이 비어 있어도 검사 이름과 까닭을 알린다 (12/26 피드백)', async () => {
+    const summary = 'JOBS\n✓ check in 10m21s (ID 2)\nX shots in 15m6s (ID 1)\n\nANNOTATIONS\nX The job has exceeded the maximum execution time of 15m0s\nshots: .github#1\n\n! Node.js 20 is deprecated.\ncheck: .github#2\n'
+    const rows = [PROTECTED, { name: 'check', state: 'SUCCESS' }, { name: 'shots', state: 'CANCELLED', link: 'https://github.com/o/r/actions/runs/5/job/1' }]
+    const r = await work(fakeGh({ rows, summary }).gh).checks(DIR, 'claude/x')
+    expect(r).toMatchObject({ done: true, ok: false })
+    expect(r.log).toMatch(/^Timed out: shots .*15m0s/)
+    expect(r.log).not.toContain('check')
+    // 다른 작업이 시험에서도 실패했으면 그 기록도 함께
+    const both = await work(fakeGh({ rows, summary, log: 'check\tTest\t FAIL  a.test.ts' }).gh).checks(DIR, 'claude/x')
+    expect(both.log).toMatch(/^Timed out: shots[^]*FAIL {2}a\.test\.ts$/)
   })
 })
