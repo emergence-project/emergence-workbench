@@ -32,7 +32,7 @@ const TRUST_SAY = 'The sandbox does not let programs ask the macOS certificate s
 export type BlockedKind = ChatEnv
 /** 앱의 도구가 맡는 일 (명령 → 도구). 대화 종류마다 있는 도구만 */
 const APP_TOOLS: Record<BlockedKind, readonly (readonly [RegExp, string])[]> = {
-  app: [[/\bgh\s+pr\s+merge\b/, 'app_merge'], [/\bgh\s+(pr\s+checks|run)\b/, 'app_checks'], [/\bgit\s+push\b|\bgh\s+pr\s+create\b/, 'app_submit'], [/\bgit\s+(fetch|pull)\b/, 'app_sync']],
+  app: [[/\bgh\s+pr\s+merge\b/, 'app_merge'], [/\bgh\s+(pr\s+checks|run)\b/, 'app_checks'], [/\bgit\s+push\b|\bgh\s+pr\s+create\b/, 'app_submit'], [/\bgit\s+(fetch|pull)\b/, 'app_sync'], [/\bgh\s/, 'gh_read']],
   central: [[/\bgit\s+(fetch|pull)\b/, 'repos_pull'], [/\bgh\s/, 'gh_read']],
   project: [[/\bgit\s+push\b|\bgh\s+pr\b/, 'confirm_ask']],
 }

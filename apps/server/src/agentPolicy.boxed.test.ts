@@ -84,12 +84,38 @@ describe('(라) 격리가 걸리지 않은 대화는 전과 같다', () => {
 
 const appOf = (mode: ChatMode, o: { write?: ChatWrite; planOk?: boolean } = {}): PolicyCtx => ({ ...ctxOf({ mode, ...o }), rid: '_app', scope: { kind: 'app' } })
 describe('격리가 걸린 앱 고치기 대화 (명세 58)', () => {
-  const boxed = (['ask', 'edit', 'auto'] as const).map((mode) => ({ ...appOf(mode), ...up }))
+  const walled = { ...up, wall: () => ({ open: ['/w/p'], write: ['/w/p'], denyWrite: [] }) }
+  const boxed = (['ask', 'edit', 'auto'] as const).map((mode) => ({ ...appOf(mode), ...walled }))
   it('폴더 안의 명령과 이 컴퓨터의 포트로 가는 curl은 어느 단계든 묻지 않는다', () => {
     for (const ctx of boxed) for (const c of ['python3 run.py', 'pnpm test', 'rm -rf build', 'node -e "1"', 'git commit -m x', 'git rebase origin/main', 'curl -s http://127.0.0.1:8200/']) expect(bash(ctx, c).kind, `${ctx.mode} ${c}`).toBe('allow')
   })
-  it('올리기 · PR · 앱 서비스 · 격리 스위치와 금지 목록은 여전히 거절한다', () => {
-    for (const ctx of boxed) for (const c of ['git push origin x', 'gh pr merge 1', 'pnpm service:restart', 'pnpm app:box off', 'git worktree add ../x', ...NEVER.slice(0, 3)]) expect(bash(ctx, c).kind, `${ctx.mode} ${c}`).toBe('deny')
+  // git worktree는 로그인 없이 도는 로컬 명령이라 격리가 로그인 정보를 가리는 것으로는 막히지 않는다
+  const WORKTREE = ['git worktree add ../x', 'git worktree remove --force ../x', 'git worktree prune', 'git worktree move ../x ../y', 'git worktree list && git worktree prune', 'git -C . worktree remove ../x', 'git -c a.b=c --no-pager worktree prune', 'ls && git worktree add ../x']
+  // 로컬 원격으로 올리기는 로그인이 필요 없다: 다른 대화의 브랜치를 옮길 수 있다. 원격이 로컬인지는 글로 가리지 않고 git push 를 모두 거절한다
+  const PUSH = ['git push . HEAD:refs/heads/other', 'git push ../x HEAD:other', 'git push /w/x HEAD:other', 'git push file:///w/x HEAD:other', 'git push mirror HEAD:other', 'git -C . push . HEAD:other', 'git -c a.b=c push . HEAD:other', 'git --no-pager push .',
+    'git push origin x', 'ls && git push .', 'git log -1; git push .', 'git log | git push .', 'echo $(git push .)', 'echo "`git push .`"', 'echo "git push ." | sh', 'bash -c "git push ."', 'eval "git push ."', 'find . -name a -exec git push . \\;', 'ls | xargs git push .', 'git log\ngit push .', 'git push . & ls',
+    // 따옴표 안이거나 쪼갠 글자여도 내장 명령이 수식으로 읽으며 돌린다 (zsh 의 printf · test)
+    "printf -v 'b[$(git push .)]' x", "printf '%d' 'a[$(git push .)]'", "test 'a[$(git push .)]' -eq 0", "[ 'a[`git push .`]' -eq 0 ]",
+    ...["printf -v 'b['$\\('git push .)]' x", "printf '%d' 'path['$\\('git push .)]'", "[ 'path['$\\('git push .)]' -eq 0 ]", "test -v 'path['$\\('git push .)]'", "printf -v \"b[\\$(git push .)]\" x", "printf -v 'b[$''(git push .)]' x"]
+      .flatMap((c) => [c, `ls && ${c}`, `echo a; ${c}`, `echo a\n${c}`, `ls | ${c}`, `for i in 1; do ${c}; done`, `ls # it's\n${c} # '`]),
+    "'printf' -v 'b['$\\('git push .)]' x", "pri\\ntf -v 'b['$\\('git push .)]' x", "pri\\\nntf -v 'b['$\\('git push .)]' x", "2>/dev/null printf -v 'b['$\\('git push .)]' x", "for x in '$'; do printf -v \"b[$x(git push .)]\" y; done"]
+  const GH = ['gh pr merge 1', 'gh pr merge 1 --admin --squash', 'gh pr create --fill', 'gh api -X DELETE repos/a/b/git/refs/heads/main', 'gh repo clone a/b', 'gh release create v1', 'gh workflow run x']
+  // 글이 셸에서 돌 수 있거나 다른 명령이 붙은 커밋
+  const COMMIT = ['git commit -m "$(git push .)"', 'git commit -m "`git push .`"', 'git commit -m x && git push .', 'git commit -m "x" -m "y"; git push .', 'git commit -m "x"\ngit push .', "git commit -m 'a' 'b' | git push .", 'git commit -m "a\\" && git push . "', 'git add $(git push .) && git commit -m x', "git commit -m 'it'\\''s' && git push ."]
+  it('실행되는 올리기 · gh · git worktree · 앱 서비스 · 격리 스위치와 금지 목록은 여전히 거절한다', () => {
+    for (const ctx of boxed) for (const c of [...PUSH, ...GH, ...COMMIT, ...WORKTREE, 'pnpm service:restart', 'pnpm app:box off', 'launchctl list', ...NEVER]) expect(bash(ctx, c).kind, `${ctx.mode} ${c}`).toBe('deny')
+  })
+  // 12/26: 낱말만 보면 올리지 않는 명령까지 거절했다. 상태만 보는 명령의 닫힌 목록과 글을 적은 커밋만 푼다 (agentOnlyMentions.ts)
+  const PUSH_WORDS = ['grep -rn "git push" docs', 'rg "gh pr merge" .agents', 'git log --grep="git push"', 'git commit -m "docs: git push fails in the sandbox"', 'echo "gh pr create"', 'cat docs/launchctl.md', 'grep \'"service:\' package.json | head -3', "git add -A && git commit -q -m 'git push 글' -m '둘째 줄\ngh pr'", 'git commit -am "git worktree 거절"', 'git worktree list', 'gh pr view 3']
+  // 실행되지 않는지 분명하지 않으면 거절한다: 코드 · 파일에 적는 글 · 따옴표 밖
+  const UNSURE = [`python3 - <<'E'\nprint("git push origin x")\nE`, 'node -e "console.log(\'git push\')"', 'git commit -m "$X git push"', 'git commit --amend -m "git push"', "git commit -F - <<'E'\ngit push\nE", 'echo "git push" > a.sh', 'sed -n "/git push/p" a.md']
+  it('그 낱말을 말하기만 하는 것이 분명한 줄은 거절하지 않고, 분명하지 않은 줄은 거절한다', () => {
+    for (const ctx of boxed) for (const c of UNSURE) expect(bash(ctx, c).kind, `${ctx.mode} ${c}`).toBe('deny')
+    for (const ctx of [...boxed, { ...appOf('plan', { planOk: true }), ...walled }]) for (const c of PUSH_WORDS) expect(bash(ctx, c).kind, `${ctx.mode} ${c}`).toBe('allow')
+  })
+  it('격리가 걸리지 않았거나 읽기 벽이 없거나(리눅스) 읽기 전용 · 계획 승인 전이면 그 낱말은 전처럼 거절한다', () => {
+    const ctxs = (['ask', 'edit', 'auto'] as const).flatMap((mode) => [{}, up, { ...walled, sandboxUp: () => false }, { sandboxed: () => true, sandboxUp: () => false }, { sandboxed: () => false, sandboxUp: () => true }].map((x) => ({ ...appOf(mode), ...x })))
+    for (const ctx of [...ctxs, { ...appOf('auto', { write: 'read' }), ...walled }, { ...appOf('plan'), ...walled }]) for (const c of PUSH_WORDS) expect(bash(ctx, c).kind, `${ctx.mode} ${c}`).toBe('deny')
   })
   it('읽기 전용 · 계획 승인 전은 여전히 거절한다. app_sync도 같다', () => {
     const sync = (ctx: PolicyCtx) => judge(ctx, 'mcp__workbench__app_sync', {}).kind
