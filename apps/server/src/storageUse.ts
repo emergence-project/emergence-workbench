@@ -69,6 +69,7 @@ async function targetsOf(at: StoragePlaces): Promise<Record<StorageKind, string[
     'moved-records': at.workbenches.map((w) => path.join(w, COMMENTS_DIR, MIGRATED_DIR)),
     'broken-edits': (await names(edits)).filter((e) => e.name.includes('.broken-')).map((e) => path.join(edits, e.name)),
     'open-chats': chats.open,
+    'chat-uploads': inConfig('agent-uploads'),
     'chat-mockups': inConfig('agent-mockups'),
     'server-log': at.home ? [path.join(at.home, SERVICE_LOG)] : [],
     accounts: inConfig('claude-accounts', 'codex-accounts'),

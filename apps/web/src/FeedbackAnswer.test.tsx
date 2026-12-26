@@ -40,6 +40,12 @@ describe('JudgeButton on a partly done result', () => {
     expect(draw(after)).not.toContain('통과한 조건 승인')
     expect(draw(after)).toContain('남은 1개 진행')
   })
+  // 맡은 대화가 일하는 중 (12/26 피드백 21:49): 일을 시키는 버튼만 막는다
+  it('holds only the go-ahead while the conversation works', () => {
+    const buttons = (html: string) => Object.fromEntries([...html.matchAll(/<button[^>]*data-ui="([^"]+)"[^>]*>/g)].map(([tag, ui]) => [ui, tag.includes(' disabled=""')]))
+    expect(buttons(renderToStaticMarkup(<JudgeButton e={item({ done_when: [met, left] })} verdict="진행" hold="일하는 중" />))).toEqual({ '통과한 조건 승인': false, '이대로 진행': true })
+    expect(buttons(renderToStaticMarkup(<JudgeButton e={item({ done_when: [met] })} verdict="승인" hold="일하는 중" />))).toEqual({ '처리 승인': false })
+  })
   it('leaves an ordinary go-ahead alone', () => {
     expect(draw(item({ state: '확인 필요' }))).toContain('이대로 진행')
   })

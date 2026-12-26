@@ -83,7 +83,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   id: string
   auto?: Attach
   head?: boolean
-  /** 피드백 화면(자동 처리를 켠 항목, 12/25): 마지막 두 글만 보이고 앞은 「이전 n개 ›」로 접는다. 답할 카드 · 입력란은 접지 않는다 */
+  /** 피드백 화면(자동 처리를 켠 항목, 12/25): 마지막 두 글과 내 마지막 말부터의 답만 보이고 나머지는 「이전 n개 ›」로 접는다(chatFold). 답할 카드 · 입력란은 접지 않는다 */
   fold?: boolean
   /** 그림 + 대화(PictureChat): 바깥에서 붙일 것(모은 댓글) · 보낸 뒤 · 처음 맞출 줄(data-pic 값) */
   fillIn?: Fill
@@ -193,7 +193,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   const placeholder = chat.state === 'waiting' ? t('위 카드에 답하거나 이어서 쓰기', 'Answer the card above, or keep writing')
     : chat.state === 'queued' ? (holding ? t('업데이트 기다림이 끝나면 시작합니다 · 이어서 쓰기', 'Starts once the update wait is over · keep writing') : t('앞 대화가 끝나면 시작합니다 · 이어서 쓰기', 'Starts when a running conversation finishes · keep writing'))
       : live ? t('보내면 다음 차례에 읽습니다', 'Sent now, read next turn')
-        : chat.rid === APP_RID ? t('이어서 쓰기 · 그림 붙여넣기', 'Continue · paste images') : t('이어서 쓰기 · / 명령 · @ 붙이기', 'Continue · / commands · @ attach')
+        : chat.rid === APP_RID ? t('이어서 쓰기 · 파일 붙여넣기', 'Continue · paste files') : t('이어서 쓰기 · / 명령 · @ 붙이기', 'Continue · / commands · @ attach')
   const showTodos = chat.todos.length > 0 && (live || chat.todos.some((x) => x.state !== 'completed'))
   const openChanges = onChanges ?? (onPane ? () => { if (!pane) onPane() } : undefined)
   const working = chat.state === 'running' && <ChatWorking key={chat.id} chat={chat} />
@@ -207,7 +207,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
       <ol ref={listRef} className="ac-items" data-ui="대화 줄들" role="log" onScroll={onScroll}>
         {!(fold && !unfolded && view?.older) && <PastHead chat={chat} open={past} error={pastError} onToggle={togglePast} />}
         {fold && !!view?.older && <OlderToggle n={view.older} open={unfolded} onToggle={() => setUnfolded((v) => !v)} />}
-        {fold && !unfolded ? view?.lines.slice(view.start) : view?.lines}
+        {fold && !unfolded ? view?.shown.map((i) => view.lines[i]) : view?.lines}
         {!!chat.draft && <li className="ac-text ac-draft" data-ui="쓰는 중인 글"><MemoText text={chat.draft} /></li>}
         {!!chat.tasks && chat.state !== 'running' && <li className="ac-note muted" data-ui="뒤에서 도는 명령" aria-live="polite"><StatusDot s="in-progress" name={t(`백그라운드 명령 ${chat.tasks}개가 도는 중 · 끝나면 이어서 합니다`, `${chat.tasks} background command${chat.tasks > 1 ? 's' : ''} running · continues when done`)} label /></li>}
         {canResume && <li className="ac-note"><Button sm data-ui="이어 하기" onClick={() => void resume()}>{t('이어 하기', 'Continue')}</Button><span className="muted ac-hint">{t('같은 대화에서 멈춘 곳부터', 'From where it stopped, in the same conversation')}</span></li>}
@@ -219,7 +219,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
         <QueuedBar chat={chat} onEdit={(f) => setFill({ ...f, n: Date.now() })} onError={setFail} />
         {(chat.rid === CENTRAL_RID || chat.main) && <LongBand chat={chat} />}
         {working}
-        <Composer rid={chat.rid} keep={chat.id} auto={auto} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
+        <Composer rid={chat.rid} keep={chat.id} upTo={{ chat: chat.id }} auto={auto} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
           placeholder={placeholder} fail={fail} fill={fill} room={debateComposer(chat) ?? room} />
         <div className="muted ac-keys">{/* 토론 입력란에는 권한 단추가 없다 */!chat.debate && t('⇧⇥ 권한 · ', '⇧⇥ permissions · ')}{t('⌘↵ 보내기', '⌘↵ send')}{live && t(' · Esc 멈추기', ' · Esc stop')}</div>
       </div>}
@@ -271,8 +271,8 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   const lead = <>{before}{!fixed && <ProjectPick picked={rid ? [rid, ...more] : []} projects={projects ?? []} appOk={appOk} apps={apps} appTarget={target} onAppTarget={(id) => { setAppPick(id); store.set('rw-agent-app', id) }} onPick={([r = '', ...rest]) => { setPick(r); store.set('rw-agent-project', r); setAlso(rest); store.set('rw-agent-also', rest) }} />}</>
   return (
     <div className="ac-new" data-ui="새 대화">
-      {rid && <Composer key={rid} rid={rid} keep={`new:${rid}`} lead={lead} auto={note && docAttach(note)} settings={{ ...settings, ...acc.shown }} onSettings={acc.onSettings} onSubmit={start} place={<ChatPlaceChip h={here} />}
-        placeholder={app ? t('고칠 것을 쓰세요 · 그림 붙여넣기', 'What should change in the app? · paste images') : t('맡길 일을 쓰세요 · / 명령 · @ 노트 붙이기 · 그림 붙여넣기', 'What should the agent do? · / commands · @ attach · paste images')} />}
+      {rid && <Composer key={rid} rid={rid} keep={`new:${rid}`} lead={lead} auto={note && docAttach(note)} settings={{ ...settings, ...acc.shown }} onSettings={acc.onSettings} onSubmit={start} upTo={{ here: here.here }} place={<ChatPlaceChip h={here} />}
+        placeholder={app ? t('고칠 것을 쓰세요 · 파일 붙여넣기', 'What should change in the app? · paste files') : t('맡길 일을 쓰세요 · / 명령 · @ 노트 붙이기 · 파일 붙여넣기', 'What should the agent do? · / commands · @ attach · paste files')} />}
       {app && <AppFixHint name={target && (apps.find((a) => a.id === target)?.name ?? target)} />}
     </div>
   )

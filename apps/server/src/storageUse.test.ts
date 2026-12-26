@@ -31,9 +31,9 @@ describe('빠졌던 묶음 (12/26)', () => {
     put(path.join(configDir, 'agent-chats/a.older.jsonl'), 3); put(path.join(configDir, 'agent-chats/b.older.jsonl'), 5)
     put(path.join(configDir, 'claude-accounts/a1/projects/s.jsonl'), 60); put(path.join(configDir, 'codex-accounts/a2/sessions/s.jsonl'), 6)
     put(path.join(configDir, 'verification/library/k/packages/f'), 70); put(path.join(configDir, 'verification/work/w/lake/f'), 7); put(path.join(configDir, 'verification/checks.json'), 1000)
-    put(path.join(configDir, 'agent-mockups/c1/m.png'), 80)
+    put(path.join(configDir, 'agent-mockups/c1/m.png'), 80); put(path.join(configDir, 'agent-uploads/c1/0123456789abcdef/a.pdf'), 90)
     expect(await use()).toMatchObject({
-      'chat-worktrees': [2, 101], 'agent-packages': [1, 40], 'open-chats': [2, 55], 'archived-chats': [3, 37], accounts: [2, 66], 'verification-work': [2, 77], 'chat-mockups': [1, 80],
+      'chat-worktrees': [2, 101], 'agent-packages': [1, 40], 'open-chats': [2, 55], 'archived-chats': [3, 37], accounts: [2, 66], 'verification-work': [2, 77], 'chat-mockups': [1, 80], 'chat-uploads': [1, 90],
     })
   })
   it('서버 기록 파일을 센다', async () => {

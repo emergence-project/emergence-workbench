@@ -164,6 +164,8 @@ export const DEFAULT_SCREENS = [
   // 에이전트 제안 (12/2): 가운데 갈래 「에이전트 제안」, 올림 칩에서 맨 위 보고를 펼친 보고서와 대화, 그리고 거름 칩에서 고른 거른 것(줄마다 까닭 · 복원) (fixtures/sandbox-feedback/reports · screening)
   ['feedback-proposals', '#/feedback', '에이전트 보고서', ['[data-ui="피드백 갈래"] [role="radio"]:nth-child(2)', '[data-ui="제안 줄"]']],
   ['feedback-proposals-dropped', '#/feedback', '복원', ['[data-ui="피드백 갈래"] [role="radio"]:nth-child(2)', '제안 검수', '[data-ui="제안 검수 고르기"] [role="menuitemradio"]:nth-child(4)']],
+  // 좁은 폭의 제안 표 (12/26): 「분야」 · 「유형」을 접고 「내용」은 남는다. 창 폭과 접은 칸 검사는 shots.mjs
+  ['feedback-proposals-narrow', '#/feedback', '복원', ['[data-ui="피드백 갈래"] [role="radio"]:nth-child(2)', '제안 검수', '[data-ui="제안 검수 고르기"] [role="menuitemradio"]:nth-child(4)']],
   // 에이전트 대화 (10/21): 예제 실행기(agentSample.ts)가 계획 승인을 묻는 대화(계획 먼저)를 찍기 전에 만든다 (shots.mjs, {chat}). 오른쪽 사이드바 자리의 패널은 상단바 반짝이
   ['agent', '#/agent/{chat}', '계획 카드'],
   // 오른쪽 사이드바 세 칸 (11/30 「구조 통일」): 보통 대화의 작업 현황 (할 일 단계 · 답할 카드)
@@ -263,12 +265,14 @@ export const DEFAULT_SCREENS = [
   // 에이전트 고르기 (10/30 Codex · Gemini): 새 대화의 모델 메뉴 맨 위 에이전트 줄 (예제 맥에는 Codex · Gemini가 없어 「설치 안 됨」)
   ['agent-pick', '#/r/{rid}', '모델 고르기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '모델 고르기']],
   ['agent-panel-place', '#/r/{rid}', '대화 도는 곳 고르기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '대화 도는 곳 고르기']],
-  // 입력란 ＋ 메뉴 (12/2 Claude 데스크톱처럼 단순하게: 그림 · 노트 · 파일 · 명령 · 지금 화면 · 고른 글 추가): 고른 글이 없어 「고른 글 추가」는 흐리다
+  // 입력란 ＋ 메뉴 (12/2 Claude 데스크톱처럼 단순하게, 12/26 시안 A 세 묶음): 파일 · 그림과 노트 · 프로젝트 파일 ─ 지금 화면 ─ 명령 · 스킬
   ['agent-attach', '#/r/{rid}', '붙이기 버튼 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '붙이기 버튼']],
   // 그림 파일을 끌고 들어온 입력란 (12/2): 놓을 곳 표시. shots.mjs가 끌기 사건을 보낸다
-  ['agent-drop', '#/agent', '그림 놓을 곳'],
+  ['agent-drop', '#/agent', '파일 놓을 곳'],
   // 그림 첨부 카드 (12/2 피드백 「그림 첨부가 너무 작다」): 입력란에 그림을 놓은 뒤의 정사각 작은 그림 · 오른쪽 위 ×
   ['agent-image-chip', '#/agent', '[data-ui="첨부 칩"] img'],
+  // 이 컴퓨터의 파일 첨부 (12/26): 종류 · 크기와 이름이 보이는 타일 둘
+  ['agent-file-chip', '#/agent', '[data-ui="첨부 칩"] .ac-tile-kind'],
   // 화면 요소 하나 = 칩 하나(작은 그림 + 이름), 칩을 누르면 위에 그림 · 경로 · 전문 (11/30 시안 1절 안 B)
   // 화면 고르기(입력란의 핀 아이콘) → 고른 자리 옆 보낼 곳 메뉴 (11/30 시안 2절 안 A)
   ['agent-pick-send', '#/r/{rid}', '보낼 곳 메뉴', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '화면 고르기', '!주제 카드']],
@@ -349,6 +353,8 @@ export const DEFAULT_SCREENS = [
   ['knowledge-agent', '#/library', '에이전트 사이드바', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   // 피드백 맡기기 (2단계 나): 수정 요청이 온 항목을 앱 고치기 대화에 맡겨 처리한 뒤, 그 항목의 진행 줄 (shots.mjs가 맡기고 처리 기록을 적는다)
   ['feedback-agent', '#/feedback', '에이전트 진행', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 10:15"]']],
+  // 맡은 대화가 일하는 동안의 보고서 (12/26): 「이대로 진행」은 흐리고 왼쪽 안내가 까닭을 말한다. 아래 대화 입력란은 그대로
+  ['feedback-working', '#/feedback', '이대로 진행', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]']],
   // 앱 문서 (12/24 명세 133 PR 2a): 문서 홈 · 탭마다의 첫 화면 · 글 한 장 · 모든 파일. 글은 지어낸 예제다 (scripts/shots/app-docs.mjs)
   ['docs-home', '#/docs', '승인할 글'],
   // 개발 현황 · 할 일 · 물음 한 장 (PR 2b)

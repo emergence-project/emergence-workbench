@@ -25,6 +25,7 @@ code:
 ---
 <!-- ko -->
 - 사용자는 기록 패널에 메모, 할 일, 질문을 남깁니다. 종류는 입력란 아랫줄에서 고르고, 처음은 메모입니다. `@claude`를 적으면 알약이 되고 에이전트가 답하는 질문이 됩니다. 노트의 글을 골라 「기록」을 누르면 그 글 바로 아래에서 같은 칸으로 적습니다(12/26).
+- 고른 글의 끝이 인용 번호나 수식이면 원문의 그 인용이나 수식 전체를 담습니다. 원문에서 자리를 찾지 못해도 메뉴는 뜹니다. 그때 기록과 첨부는 보이는 글만 담고, 색은 칠하지 못합니다(12/26).
 - 노트를 고치게 하려면 에이전트 패널의 입력란에서 지시합니다(11/21).
 - 기록이 남는 곳은 사용자가 보는 화면이 정합니다. 노트를 열지 않았으면 기록은 프로젝트에 남고, 주제 화면에서는 그 주제에 남습니다. 입력란 아래의 「남길 곳」이 그곳을 보입니다. 노트를 열지 않았으면 기록 패널은 프로젝트의 노트 기록도 함께 보입니다.
 - 「가리키기」를 누르고 화면 한 곳을 누르면 앱이 그 부위의 이름과 글을 기록에 붙입니다. Esc는 취소합니다.
@@ -53,6 +54,7 @@ code:
 
 <!-- en -->
 - In the Records panel the user leaves memos, to-dos and questions. The row below the input sets the kind, and it starts as a memo. `@claude` turns into a pill and makes the record a question that an agent answers. When the user selects text in the note and presses "Record", the same box opens right below that text (12/26).
+- If the selection ends in a citation number or a formula, the record holds the whole citation or formula from the source. The menu also opens when the app cannot find the place in the source. Then the record or attachment holds only the visible text, and the text cannot be highlighted (12/26).
 - To make an agent edit the note, give the instruction in the input of the Agent panel (11/21).
 - The screen the user sees decides where a record goes. If no note is open, the record goes to the project; on a topic screen, it goes to that topic. "Saved to" below the input shows that place. If no note is open, the Records panel also shows the note records of the project.
 - When the user clicks "Point" and then clicks a place on the screen, the app attaches the name and the text of that part to the record. Esc cancels.
