@@ -10,6 +10,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { LIBRARY_RID, conceptBaseName, conceptFileOf, conceptRecordTarget, noteRecordTarget } from '@rw/core'
 import { recordRows } from './recordRows.js'
+import { fold } from './recordSearch.js'
 import { registerTaskTools } from './mcpTasks.js'
 import { AppVersionReply } from '@rw/core/contract/app'
 import { registerChatTools } from './mcpChats.js'
@@ -409,28 +410,31 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
 
   server.registerTool('search_library', {
     title: 'Search library',
-    description: 'Find concept notes and papers in the shared library by name, alias, author, year or arXiv id. Concept notes are also found by their text: those come with hits (body line number, the heading it falls under, the line), so you can read just that part of read_concept.',
+    description: 'Find concept notes and papers (references.bib and literature notes) in the shared library by name, alias, bib key, author, year, arXiv id or DOI. Concept notes come first. [] means nothing matches; a list that cannot be read is an error. Concept notes are also found by their text: those come with hits (body line number, the heading it falls under, the line), so you can read just that part of read_concept.',
     inputSchema: {
       query: z.string().min(1).describe('Words to find; every word must match'),
       kind: z.enum(['concept', 'paper']).optional().describe('Only concept notes or only papers'),
     },
     annotations: ro,
   }, async ({ query, kind }) => {
-    const r = await get(base, f, '/api/search/catalog')
+    // 논문은 references.bib에서도 찾는다. 목록 하나라도 읽지 못하면 오류로 답한다: 빈 목록은 「없음」으로 읽힌다 (12/26 피드백)
+    const r = await get(base, f, `/api/search/catalog${kind === 'concept' ? '' : '?papers=1'}`)
     if (!r.ok) return r.error
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-    const items: (Partial<SearchItem> & { hits?: Hit[] })[] = (r.body as { items: SearchItem[] }).items
-      .filter((i) => (kind ? i.kind === kind : i.kind === 'concept' || i.kind === 'paper'))
-      .filter((i) => { const hay = `${i.id} ${i.title} ${i.also ?? ''}`.toLowerCase(); return words.every((w) => hay.includes(w)) })
-      .map((i) => pick(i, ['kind', 'id', 'title', 'also']))
+    const words = fold(query).split(/\s+/).filter(Boolean)
+    const found = (r.body as { items: SearchItem[] }).items
+      .filter((i) => { const hay = fold(`${i.id} ${i.title} ${i.also ?? ''}`); return words.every((w) => hay.includes(w)) })
+    const of = (k: string): (Partial<SearchItem> & { hits?: Hit[] })[] => (kind && kind !== k ? [] : found.filter((i) => i.kind === k).map((i) => pick(i, ['kind', 'id', 'title', 'also'])))
+    const concepts = of('concept')
     // 개념노트는 본문으로도 찾는다. 이름으로 찾은 노트에는 맞은 줄을 붙이고, 본문으로만 찾은 노트는 뒤에 더한다
     if (kind !== 'paper') {
       const body = await get(base, f, `/api/concepts/search?q=${enc(query)}&limit=30`)
-      if (body.ok) for (const b of (body.body as { items: { id: string; title: string; hits: Hit[] }[] }).items ?? []) {
-        const have = items.find((i) => i.kind === 'concept' && i.id === b.id)
-        if (have) { if (b.hits?.length) have.hits = b.hits } else items.push({ kind: 'concept', id: b.id, title: b.title, ...(b.hits?.length ? { hits: b.hits } : {}) })
+      if (!body.ok) return body.error
+      for (const b of (body.body as { items: { id: string; title: string; hits: Hit[] }[] }).items ?? []) {
+        const have = concepts.find((i) => i.id === b.id)
+        if (have) { if (b.hits?.length) have.hits = b.hits } else concepts.push({ kind: 'concept', id: b.id, title: b.title, ...(b.hits?.length ? { hits: b.hits } : {}) })
       }
     }
+    const items = [...concepts, ...of('paper')] // 개념노트 먼저: 논문이 많아도 50개에서 밀려나지 않게
     const more = items.length > 50 ? `\n… at least ${items.length - 50} more (add words to query, or pass kind, to narrow)` : ''
     return text(JSON.stringify(items.slice(0, 50), null, 1) + more) // 본문 찾기도 30개까지라 「적어도」다
   })

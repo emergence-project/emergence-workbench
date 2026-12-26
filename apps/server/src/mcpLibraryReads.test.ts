@@ -9,6 +9,7 @@ import { bodyHash } from './conceptNotes.js'
 import { createMcpServer } from './mcp.js'
 import { isResearchWrite } from './mcpToolKinds.js'
 import { REFRESH_MS } from './readCache.js'
+import { withLibraryPapers } from './search.js'
 import { app, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
@@ -128,6 +129,54 @@ describe('library_check', () => {
 
   it('the Knowledge home request stays as it was without detail', async () => {
     expect((await app.inject({ url: '/api/concepts/brief' })).json()).not.toHaveProperty('detail')
+  })
+})
+
+// 가짜 목록이 아니라 실제 라이브러리 폴더에서 찾는다 (12/26 피드백: 논문을 하나도 찾지 못함)
+describe('search_library', () => {
+  const ids = async (query: string, kind?: string) => {
+    const r = await call('search_library', { query, ...(kind && { kind }) })
+    expect(r.error, r.text).toBe(false)
+    return (JSON.parse(r.text) as { id: string }[]).map((i) => i.id)
+  }
+  beforeEach(() => {
+    note('apple', { title: 'Apple' }, `# Apple\n\n${LONG} Grown in 2001.\n`)
+    fs.writeFileSync(path.join(lib, 'references.bib'), [
+      '@book{fruitBook2001,\n  title = {A Book of {Fruit}},\n  author = {Doe, Jane},\n  year = {2001}\n}',
+      '@article{peelSample2022,\n  title = {Peeling},\n  author = {S{\\"o}mple, Bea},\n  year = {2022},\n  eprint = {0000.00001},\n  doi = {10.0000/peel}\n}', ''].join('\n'))
+    fs.mkdirSync(path.join(lib, 'papers'))
+    fs.writeFileSync(path.join(lib, 'papers', 'peelSample2022.md'), '---\ntitle: On peeling\n---\n# On peeling\n')
+    fs.writeFileSync(path.join(lib, 'papers', 'onlyNote2020.md'), '---\ntitle: Only a note\nauthors: Roe, Max\nyear: "2020"\n---\n# Only a note\n')
+  })
+
+  it('finds references.bib papers by key, title, author, year, arXiv id and DOI, and Markdown literature notes', async () => {
+    const before = snapshot()
+    for (const q of ['peelSample2022', 'peeling', 'Bea Sömple', 'somple', '2022', '0000.00001', '10.0000/peel', 'on peeling']) expect(await ids(q, 'paper'), q).toEqual(['peelSample2022'])
+    expect(await ids('0000.00001')).toEqual(['peelSample2022'])
+    expect(await ids('book of fruit jane')).toEqual(['fruitBook2001'])
+    expect(await ids('roe 2020', 'paper')).toEqual(['onlyNote2020'])
+    expect(await ids('2001')).toEqual(['apple', 'fruitBook2001'])
+    expect(await ids('2001', 'concept')).toEqual(['apple'])
+    expect(await ids('no-such-paper')).toEqual([])
+    expect(snapshot()).toEqual(before)
+  })
+
+  it('answers with an error, not an empty list, when the paper list cannot be read', async () => {
+    const bib = path.join(lib, 'references.bib')
+    fs.rmSync(bib)
+    fs.symlinkSync(path.join(lib, 'gone.bib'), bib)
+    const dangling = await call('search_library', { query: 'peeling', kind: 'paper' })
+    expect(dangling.error).toBe(true)
+    expect(dangling.text).toContain('references.bib')
+    fs.rmSync(bib)
+    fs.mkdirSync(bib)
+    expect((await call('search_library', { query: 'peeling' })).error).toBe(true)
+    expect(() => withLibraryPapers([], undefined)).toThrow()
+  })
+
+  it('the search dialog lists Markdown literature notes but not the paper library', async () => {
+    const { items } = (await app.inject({ url: '/api/search/catalog' })).json() as { items: { kind: string; id: string }[] }
+    expect(items.filter((i) => i.kind === 'paper').map((i) => i.id).sort()).toEqual(['onlyNote2020', 'peelSample2022'])
   })
 })
 

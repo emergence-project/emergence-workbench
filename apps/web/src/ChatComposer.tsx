@@ -4,7 +4,7 @@ import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, t
 import { useCmdEnter } from './cmdEnter'
 import { bulletsToMarkdown, markdownToBullets, trustChoices } from '@rw/core'
 import { CHAT_IMAGES_MAX, CHAT_TEXT_MAX } from '@rw/core/contract/agentChats'
-import { onListKey } from './listInput'
+import { onListKey, onListPaste } from './listInput'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { isAppFiles } from './appFiles'
@@ -15,7 +15,7 @@ import { useDismiss } from './useDismiss'
 import { ATTACH_NAME, AttachTile, attachKey, chatInbox, ChipPeek, ImageCard, useInbox } from './ChatChips'
 import { ElementPicker, elementAttach, PICK_TO_FEEDBACK, PickSendMenu, type Picked, type PickToFeedback } from './elementPicker'
 import { captureScreen, cropShot } from './screenCapture'
-import { placeOf, screenLine } from './screenView'
+import { placeOf, readableHash, screenLine } from './screenView'
 import { lastRecordSelection } from './RecordContext'
 import type { ComposerRoom } from './CentralRoom'
 import { AgentLogo } from './agentLogos'
@@ -307,13 +307,11 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     addPictures(read)
     return true
   }
-  const onPaste = (e: ClipboardEvent) => {
+  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const files = [...e.clipboardData.files]
     if (files.some((f) => f.type.startsWith('image/'))) { e.preventDefault(); void addImages(files); return }
-    // 복사한 앱 안 링크는 이름만이 아니라 [이름](#/…)로 (12/23, chatPaste.ts). insertText라 ⌘Z로 되돌린다
-    const plain = e.clipboardData.getData('text/plain')
-    const value = pastedText(plain, linksIn(e.clipboardData.getData('text/html')), (r) => ROUTE_NAME[r.page])
-    if (value !== plain && document.execCommand('insertText', false, value)) e.preventDefault()
+    // 복사한 앱 안 링크는 이름만이 아니라 [이름](#/…)로 (12/23, chatPaste.ts), 「- 」 목록은 친 글처럼 「• 」로 (12/26)
+    onListPaste(e, pastedText(e.clipboardData.getData('text/plain'), linksIn(e.clipboardData.getData('text/html')), (r) => ROUTE_NAME[r.page]))
   }
   // 끌어 놓기 (12/2): 입력란이 든 대화 칸 어디에 놓아도 붙이기 · 붙여넣기와 같은 길(addImages)로 (chatDrop.ts)
   const dropping = useFileDrop(root, (files) => {
@@ -421,7 +419,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
               {item(Icon.image, t('그림 추가', 'Add images'), () => file.current?.click())}
               {item(Icon.pdf, research ? t('노트 · 파일 추가', 'Add notes or files') : filesRid ? t('파일 추가', 'Add files') : t('커넥터 추가', 'Add a connector'), () => startToken('@'), '@')}
               {item(Icon.command, t('명령 고르기', 'Pick a command'), () => startToken('/'), '/')}
-              {item(Icon.screen, t('지금 화면 추가', 'Add current screen'), () => addAttach({ kind: 'screen', ref: (location.hash || '#/').slice(0, 400), label: (placeOf(document.title).at(-1) ?? t('첫 화면', 'Start')).slice(0, 200), text: screenLine() }))}
+              {item(Icon.screen, t('지금 화면 추가', 'Add current screen'), () => addAttach({ kind: 'screen', ref: readableHash(), label: (placeOf(document.title).at(-1) ?? t('첫 화면', 'Start')).slice(0, 200), text: screenLine() }))}
               {item(Icon.quote, t('고른 글 추가', 'Add selected text'), () => { if (sel) addAttach({ kind: 'selection', ref: where!.slice(0, 400), label: sel.quote.replace(/\s+/g, ' ').slice(0, 40), text: sel.quote.slice(0, 4000) }) },
                 undefined, sel ? undefined : t('화면에서 글을 고르면 추가할 수 있습니다', 'Select some text on a screen first'), sel ? `「${sel.quote.replace(/\s+/g, ' ').slice(0, 60)}」` : undefined)}
             </>

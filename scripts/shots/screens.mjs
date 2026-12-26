@@ -138,7 +138,7 @@ export const DEFAULT_SCREENS = [
   // 피드백 모드로 고침 대화를 누른 모습 (11/23 15:21): 위치가 「작업 화면 › 패널 › …」(예전에는 사이드바로 보였다)
   ['feedback-mode-pane', '#/r/{rid}/edits', '[data-feedback-ui].fb-pop', ['묻기 버튼', '[data-feedback-ui].fb-toggle', '![data-ui="고침 대화"]', '[data-ui="보낼 곳 메뉴"] [role="menuitem"]']],
   // 피드백 (12/2 「이대로 만들기」): 처음은 차례 칩 「내 차례」. 맨 위 내 차례 항목을 펼쳐 보고서와 대화를 찍는다 (fixtures/sandbox-feedback).
-  // 같은 주소의 다음 화면들은 앞 화면의 차례 칩 · 펼친 줄을 이어받으니, 다른 차례의 줄을 누를 때는 칩에서 그 차례를 먼저 고른다 (모두 1 · 내 차례 2 · 에이전트 차례 3 · 끝남 4)
+  // 같은 주소의 다음 화면들은 앞 화면의 차례 칩을 이어받으니(펼친 줄은 접힌다, 12/26), 다른 차례의 줄을 누를 때는 칩에서 그 차례를 먼저 고른다 (모두 1 · 내 차례 2 · 에이전트 차례 3 · 끝남 4)
   ['feedback', '#/feedback', '주고받은 기록', ['[data-ui="피드백 줄"]:not([data-ui-item^="2026-11-30 09:12"])']],
   // 중앙 대화가 사용자의 말로 남긴 항목 (11/30): 「중앙 대화가 남김」 태그와 앱이 묻는 확인 물음, 진행 · 논의 · 중단 입력란
   ['feedback-central', '#/feedback', '물음', ['[data-ui="피드백 줄"][data-ui-item^="2026-11-30 09:12"]']],
@@ -147,8 +147,7 @@ export const DEFAULT_SCREENS = [
   // 전후 그림 크게 보기 (10/13): 그림이 있는 항목을 펼쳐 전 그림을 누른 모습. 11/23부터 시안과 한 창: 위 줄에 전 · 후 · 시안, 오른쪽에 대화와 답 칸
   ['feedback-gallery', '#/feedback', '전후 그림', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 09:30"]', '[data-ui="전후 그림"] button']],
   // 고친 이력을 편 모습 (11/30 피드백 「외부 링크도 정상작동하게」): 지난 처리 글의 주소(https://…)가 링크로 보인다.
-  // 앞 화면(feedback-gallery)이 펼쳐 둔 항목에서 크게 보기만 닫고(shots.mjs의 Escape) 이어 간다: 줄을 다시 누르면 접힌다
-  ['feedback-revised', '#/feedback', '고친 이력', '[data-ui="고친 이력"] > summary'],
+  ['feedback-revised', '#/feedback', '고친 이력', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 09:30"]', '[data-ui="고친 이력"] > summary']],
   // 보고서 = 작업 명세 (12/2 PR1b): 완료 조건 · 범위 · 작업 정보를 쓴 진행 승인 보고서를 연필로 고치는 모습(같은 표에서 밑줄 친 칸)
   ['feedback-spec-edit', '#/feedback', '고치는 중 안내', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 16:00"]', '보고서 수정']],
   // 만드는 중: 완료 조건 일부가 「PR에서 통과」, 사용자가 고친 값(「내가 고침」)과 대화의 「수정 · 보고서를 고침」 변경사항

@@ -16,7 +16,7 @@ import { appBriefFor, briefFor } from './agentPrompts.js'
 import { centralBrief } from './centralBrief.js'
 import { MORE } from './envFolders.js'
 import { createMcpServer } from './mcp.js'
-import { SAFETY, SAFETY_APP } from './mcpInstructions.js'
+import { CONFIRM_BRIEF, LIBRARY_PUSH_BRIEF, SAFETY, SAFETY_APP } from './mcpInstructions.js'
 import type { McpOptions } from './mcpOptions.js'
 import { registeredTools } from './mcpResearchWrites.js'
 import { DELETE_PATHS_BRIEF } from './researchBrief.js'
@@ -35,7 +35,7 @@ afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 const got = (id: string) => received('project', { configDir, boxed: true, appBoxed: false, devReport: false, project: { id, title: 'Trial project', repo } }).system
 /** 그 대화에 여는 앱 MCP (routes/agentChats.ts mcpFor와 같은 값) */
-const server = (id: string, write: 'read' | 'notes' = 'notes', field = fieldTools([new Workbench(repo)], undefined)) => createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', chat: 'c', ...noteToolsOff({ rid: id, scope: { kind: 'project' }, write }), ...field })
+const server = (id: string, write: 'read' | 'notes' = 'notes', field = fieldTools([new Workbench(repo)], undefined)) => createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', chat: 'c', library: id === LIBRARY_RID, ...noteToolsOff({ rid: id, scope: { kind: 'project' }, write }), ...field })
 const instructions = (s: ReturnType<typeof createMcpServer>): string => String(Reflect.get(s.server, '_instructions'))
 const names = (s: ReturnType<typeof createMcpServer>, on = true) => registeredTools(s).filter((t) => !on || t.on).map((t) => t.name)
 /** 어느 대화든 받을 수 있는 도구의 이름 (밑줄이 있는 것만: rules · about은 보통 낱말이기도 하다) */
@@ -85,6 +85,16 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
     expect(named(instructions(s)).filter((n) => !have.includes(n)), '도구 안내').toEqual([])
     // 노트를 쓰는 순서는 그 도구를 받는 대화에만 적는다
     expect(instructions(s).includes('edit_note with baseHash')).toBe(have.includes('edit_note'))
+  })
+
+  // 12/26 피드백: 라이브러리 대화에 confirm_ask를 부르라고 안내하고 서버가 403으로 거절했다
+  it('라이브러리 대화는 서버가 거절하는 카드 도구를 받지 않고, 올릴 도구가 없다고 안내받는다', async () => {
+    const cards = ['confirm_ask', 'project_info_propose'], shown = async (id: string) => (await agentEnvironment('project', { configDir, boxed: true, appBoxed: false, project: { id, title: 'T', repo } })).tools
+    const lib = server(LIBRARY_RID), project = server('trial')
+    expect(names(project)).toEqual(expect.arrayContaining(cards)); expect(await shown('trial')).toEqual(expect.arrayContaining(cards))
+    expect(instructions(project)).toContain(CONFIRM_BRIEF); expect(instructions(project)).not.toContain(LIBRARY_PUSH_BRIEF)
+    for (const have of [names(lib), await shown(LIBRARY_RID)]) { expect(have.filter((n) => cards.includes(n))).toEqual([]); expect(have).toContain('chat_message') }
+    expect(instructions(lib)).toContain(LIBRARY_PUSH_BRIEF); expect(instructions(lib)).not.toContain('confirm_ask')
   })
 
   it('C3 특정 유형 도구의 안내는 쓰는 프로젝트의 대화에만 있다', () => {
