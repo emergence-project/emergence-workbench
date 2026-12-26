@@ -1,5 +1,6 @@
 import { CHAT_FILE_MAX, CHAT_FILES_MAX } from '@rw/core/contract/agentChats'
 import { agentChatsApi, type Attach } from './api'
+import type { UploadTo } from './api/agentChats'
 import { imageType } from './chatDrop'
 import { fileSize } from './fileSize'
 import { t } from './i18n'
@@ -47,11 +48,19 @@ export async function fileAttaches(files: File[], had: number): Promise<{ add: A
   return { add, ...(why.length && { fail: why.join(' / ') }) }
 }
 
-/** 올릴 곳: 이어 쓰는 대화의 id, 또는 새 대화를 이 컴퓨터에서 여는가 */
-export interface UploadTo { chat?: string; here?: boolean }
+/** 이미 올렸거나 올리는 중인 파일의 ref. 보내지 못해 첨부가 입력란에 남으면 다음에 이것을 다시 쓴다 */
+const sent = new WeakMap<Attach, Promise<string>>()
 
-/** 보내기 직전: 아직 올리지 않은 파일을 올리고 ref를 서버가 준 것으로 바꾼다 */
+/**
+ * 보내기 직전: 아직 올리지 않은 파일을 올리고 ref를 서버가 준 것으로 바꾼다.
+ * 전에 올린 파일은 지금 받을 컴퓨터에 그대로 있을 때만 다시 쓴다: 그사이 받을 컴퓨터가 바뀌었거나 서버가 지웠으면 새로 올린다
+ */
 export const uploadFiles = (attach: Attach[], to: UploadTo = {}): Promise<Attach[]> => Promise.all(attach.map(async (a) => {
   const f = held.get(a)
-  return f ? { ...a, ref: (await agentChatsApi.upload(f, to)).ref } : a
+  if (!f) return a
+  const before = await sent.get(a)?.catch(() => undefined)
+  if (before && await agentChatsApi.uploaded(before, to).catch(() => false)) return { ...a, ref: before }
+  const up = agentChatsApi.upload(f, to).then((r) => r.ref)
+  sent.set(a, up)
+  return { ...a, ref: await up }
 }))

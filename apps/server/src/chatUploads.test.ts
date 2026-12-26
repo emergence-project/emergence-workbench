@@ -29,6 +29,43 @@ describe('ChatUploads', () => {
     expect(up.take(CHAT, got.m).m).toEqual(got.m)
   })
 
+  it('이름에 $가 있어도 글의 경로가 실제 파일과 같다', () => {
+    for (const name of ['cost$$.pdf', 'a$&b.csv', "x$`y$'z.txt", '$1.csv']) {
+      const f = up.add(name, Buffer.from(name)), got = up.take(CHAT, { attach: [attach(f.ref, name)] }, `앞\n- ${f.ref}\n뒤`)
+      const at = got.prompt?.split('\n')[1]?.slice(2) ?? ''
+      expect(at).toBe(got.m.attach?.[0]?.ref)
+      expect(fs.readFileSync(at, 'utf8')).toBe(name)
+    }
+  })
+
+  it('다시 보낼 때: 아직 보내지 않은 파일과 그 대화의 것만 다시 쓴다', () => {
+    const f = up.add('a.pdf', Buffer.from('x'))
+    expect([up.has(f.ref), up.has(f.ref, CHAT)]).toEqual([true, true])
+    // 그 대화에는 붙었는데 전송이 실패했다: 같은 ref로 다시 보낸다
+    const { m } = up.take(CHAT, { attach: [attach(f.ref)] })
+    expect([up.has(f.ref, CHAT), up.has(f.ref), up.has(f.ref, '2026-12-26-other000')]).toEqual([true, false, false])
+    expect(up.take(CHAT, { attach: [attach(f.ref)] }).m).toEqual(m)
+    for (const ref of ['', 'upload:0123456789abcdef/none.pdf', '/etc/passwd', m.attach?.[0]?.ref ?? '']) expect(up.has(ref, CHAT)).toBe(false)
+  })
+
+  it('보내지 않고 하루가 지난 것만 지운다: 다시 쓸 수 있다고 답한 파일, 보낸 파일, 앱이 만들지 않은 것은 둔다', () => {
+    const age = (ref: string, ms: number) => { const d = path.join(dir, 'new', ref.split(/[:/]/)[1] ?? ''), t = new Date(Date.now() - ms); fs.utimesSync(d, t, t); return d }
+    const hour = 60 * 60_000
+    up.sweep() // 아직 폴더가 없다
+    const kept = up.add('sent.pdf', Buffer.from('x'))
+    age(kept.ref, 48 * hour)
+    const sent = up.take(CHAT, { attach: [attach(kept.ref)] }).m.attach?.[0]?.ref ?? ''
+    const [fresh, late, old] = ['fresh', 'late', 'old'].map((n) => up.add(`${n}.pdf`, Buffer.from('x')).ref) as [string, string, string]
+    const dirs = [age(fresh, 22 * hour), age(late, 23.5 * hour), age(old, 25 * hour)]
+    const other = path.join(dir, 'new', 'notes'); fs.mkdirSync(other); fs.utimesSync(other, 0, 0)
+    // 곧 지울 것은 다시 쓰지 않는다: 있다고 답한 뒤 보내기까지 적어도 한 시간은 남는다
+    expect([fresh, late, old].map((r) => up.has(r))).toEqual([true, false, false])
+    up.add('next.pdf', Buffer.from('x')) // 올릴 때 치운다
+    expect([...dirs, other].map((d) => fs.existsSync(d))).toEqual([true, true, false, true])
+    expect(fs.existsSync(sent) && fs.readdirSync(path.join(dir, CHAT)).length === 1).toBe(true)
+    expect(() => up.take(CHAT, { attach: [attach(late)] })).not.toThrow()
+  })
+
   it('비워진 사본은 원본에서 다시 만들고, 사본을 둘 수 없으면 원본을 읽는다', () => {
     const { m } = up.take(CHAT, { attach: [attach(up.add('a.csv', Buffer.from('1,2')).ref)] })
     fs.rmSync(path.join(tmp, 'temp'), { recursive: true })

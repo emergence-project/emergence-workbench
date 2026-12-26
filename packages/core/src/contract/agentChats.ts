@@ -26,6 +26,9 @@ export const CHAT_FILES_MAX = 10
 /** PUT /agent-chats/files?name=&chat=&here=: 보내기 전에 올린 파일 하나. ref를 첨부(kind upload)에 적어 보낸다 */
 export const ChatFileUp = z.object({ ref: z.string(), name: z.string(), bytes: z.number().int() }).strict()
 export type ChatFileUp = z.infer<typeof ChatFileUp>
+/** GET /agent-chats/files?ref=&chat=&here=: 전에 올린 파일을 다시 쓸 수 있는가 (보내지 못해 다시 보낼 때) */
+export const ChatFileHave = z.object({ have: z.boolean() }).strict()
+export type ChatFileHave = z.infer<typeof ChatFileHave>
 const message = {
   /** 첨부(attach · images)가 있으면 비워도 된다 (12/24 피드백 「첨부만으로는 보내지지 않음」, hasContent) */
   text: z.string().trim().max(CHAT_TEXT_MAX),

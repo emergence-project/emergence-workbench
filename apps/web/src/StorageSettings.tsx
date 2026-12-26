@@ -19,7 +19,7 @@ const NAME: Record<StorageKind, { name: string; desc: string }> = {
   'moved-records': { name: t('옮기고 남은 옛 기록 파일', 'Old record files left after a move'), desc: t('새 형식으로 옮긴 뒤 남겨 둔 원본입니다.', 'Originals kept after moving to the new format.') },
   'broken-edits': { name: t('읽지 못한 수정 기록', 'Unreadable edit records'), desc: t('깨져서 옆에 치워 둔 파일입니다.', 'Broken files that were set aside.') },
   'open-chats': { name: t('에이전트 대화', 'Agent conversations'), desc: t('보관하지 않은 대화입니다.', 'Conversations that are not archived.') },
-  'chat-uploads': { name: t('대화에 올린 파일', 'Files attached to conversations'), desc: t('입력란에서 붙인 파일입니다. 대화를 지우면 함께 지웁니다.', 'Files attached in the message box. Deleted together with the conversation.') },
+  'chat-uploads': { name: t('대화에 올린 파일', 'Files attached to conversations'), desc: t('입력란에서 붙인 파일입니다. 대화를 지우면 함께 지웁니다. 올렸지만 보내지 못한 파일은 하루가 지나면 지웁니다.', 'Files attached in the message box. Deleted together with the conversation. Files that were uploaded but never sent are deleted after a day.') },
   'chat-mockups': { name: t('남겨 둔 시안 그림', 'Kept mockup pictures'), desc: t('작업 폴더를 치울 때 옮겨 둔 시안입니다.', 'Mockups moved here when a work folder was cleared.') },
   'server-log': { name: t('서버 기록 파일', 'Server log'), desc: t('앱 서버가 남긴 기록입니다.', 'What the app server has logged.') },
   accounts: { name: t('계정별 대화 원문', 'Conversation files of each account'), desc: t('계정 폴더 전체의 크기입니다. 파일 내용은 읽지 않습니다.', 'The size of the whole account folders. The files are not read.') },

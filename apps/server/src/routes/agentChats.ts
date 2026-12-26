@@ -333,6 +333,9 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const device = fromDevice(ctx.opts)
   /** 입력란에 올린 파일 하나 (12/26, chatUploads.ts). 보내기 직전에 올리고, 돌려준 ref를 첨부로 보낸다. chat · here는 어느 컴퓨터가 받을지 정한다 (chatPlace.ts) */
   app.put<{ Querystring: { name?: string; chat?: string; here?: string }; Body: Buffer }>('/api/agent-chats/files', { bodyLimit: C.CHAT_FILE_MAX, ...replies(C.ChatFileUp) }, async (req): Promise<C.ChatFileUp> => uploads.add(req.query.name ?? '', Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0)))
+  /** 보내지 못해 다시 보낼 때: 전에 올린 파일(ref)을 다시 쓸 수 있는가. 올릴 때와 같은 컴퓨터가 답한다 */
+  app.get<{ Querystring: { ref?: string; chat?: string; here?: string } }>('/api/agent-chats/files', replies(C.ChatFileHave), async (req): Promise<C.ChatFileHave> => ({ have: uploads.has(req.query.ref ?? '', req.query.chat) }))
+  uploads.sweep()
   app.post('/api/agent-chats', { bodyLimit: C.CHAT_BODY_MAX, ...replies(C.ChatOne) }, async (req): Promise<C.ChatOne> => {
     const b = parseBody(C.NewChatBody, req.body)
     // 고른 계정이 이 컴퓨터(대화가 도는 곳)에 없으면 조용히 바꾸지 않고 알린다 (12/1)
