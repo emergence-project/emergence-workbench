@@ -140,6 +140,7 @@ async function appStatus(page) {
 }
 async function searchPage(page, handler) {
   await page.route(`${base.origin}/api/search/catalog`, (route) => route.fulfill({ json: { items: [], library: true } }))
+  await page.route(`${base.origin}/api/search/papers?*`, (route) => route.fulfill({ json: { items: [], total: 0 } }))
   await page.route(`${base.origin}/api/concepts/list?*`, handler)
   await page.goto(base.href)
   await page.locator('[data-ui="검색 버튼"]').click()
