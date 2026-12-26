@@ -21,21 +21,28 @@ import { recordLine } from '../workRecords'
 import { SendBackRow, sendJudgment, TaskCard } from '../WorkTasks'
 import { qk } from '../queries'
 import { ApproveConfirmAll, approveEach } from '../TurnGroup'
-import { TurnsMemo } from './PhoneMemo'
+import { usePhone } from '../phoneLayout'
+import { MakeSheet } from './MakeSheet'
+import { useScreenBar } from './screen'
 import { Sheet } from './Sheet'
-import { isConfirm, TURN_GROUPS, useTurns, type TurnItem } from './turns'
+import { feedbackTurns, isConfirm, researchTurns, TURN_GROUPS, turnSum, useTurns, type TurnItem } from './turns'
 import { Empty } from '../parts/Empty'
 import { Tag } from '../parts/Tag'
 import { Button, TextButton } from '../parts/Button'
 import { Banner } from '../parts/Banner'
 
 /**
- * 폰의 첫 화면 「내 차례」 (10/31 사용자 결정 "안 A · 내 차례 먼저", 시안 https://claude.ai/artifact/M7D5NatDAN9agDCJTmPpop ①②).
+ * 폰의 답할 것 (12/26 사용자 승인): 홈의 맨 위(scope research, max장까지) · 「답할 것 n」 화면(#/turns) · 관리 › 피드백(scope feedback)이 이 목록 하나를 쓴다.
+ * 맥 폭의 #/turns는 앱의 일까지 모두 보인다.
  * 모든 프로젝트에서 나를 기다리는 것을 종류마다 묶어 카드로. 결과를 알린 피드백은 카드의 승인 · 진행 · 중단을 바로 누르고,
  * 글이 필요한 답(질문 · 반려)과 기록 · 맡긴 일은 카드를 눌러 아래에서 올라오는 시트에서 한다. 시트 안은 맥 화면과 같은 부품이다.
  */
-export function PhoneTurns({ onSaved }: { onSaved(m: string): void }) {
-  const { items, count, loading, failed } = useTurns()
+export function PhoneTurns({ scope: given, max, onSaved }: { scope?: 'research' | 'feedback'; /** 홈: 이만큼의 카드만 보이고 나머지는 「모두 n ›」 */ max?: number; onSaved(m: string): void }) {
+  const phone = usePhone(), { items: all, loading, failed } = useTurns()
+  const scope = given ?? (phone ? 'research' : undefined), [memo, setMemo] = useState(false)
+  const items = scope === 'research' ? researchTurns(all) : scope === 'feedback' ? feedbackTurns(all) : all
+  const count = turnSum(items)
+  useScreenBar(phone && scope === 'research' && !max ? { title: count ? t(`답할 것 ${count}`, `${count} to answer`) : t('답할 것', 'To answer') } : null)
   const projects = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches
   const [open, setOpen] = useState<string | null>(null)
   // 카드의 「질문」 단추로 연 시트: 의견 종류를 질문으로 골라 둔다
@@ -54,21 +61,38 @@ export function PhoneTurns({ onSaved }: { onSaved(m: string): void }) {
     setError(null); setBusy(key)
     send().catch((e: Error) => setError(e.message)).finally(() => setBusy(null))
   }
+  const cards = TURN_GROUPS.flatMap((g) => decide.filter((x) => x.kind === g))
+  const card = (x: TurnItem) => x.kind === 'notice' ? <NoticeCard key={x.key} notice={x.notice} projects={projects} /> : <TurnCard key={x.key} x={x} onOpen={(ask) => { setAsking(!!ask); setOpen(x.key) }} busy={busy === x.key} act={(send) => act(x.key, send)} onSaved={onSaved} />
+  const alerts = <>
+    {error && <Banner danger>{error}</Banner>}
+    {failed.length > 0 && <Banner danger>{t(`${failed.join(' · ')}${eulReul(failed[failed.length - 1]!)} 읽지 못해 그 차례가 빠져 있습니다. 잠시 뒤 다시 열어 보세요.`, `Could not read ${failed.join(', ')}, so those turns are missing. Open this again in a moment.`)}</Banner>}
+  </>
+  const answering = sheet && <TurnSheet x={sheet} ask={asking} onClose={() => setOpen(null)} onSaved={onSaved} />
+  // 홈의 맨 위: 카드 몇 장과 「모두 n ›」. 확인만 줄은 「모두」 안에서 본다
+  if (max) return (
+    <section className="ph-lines" data-ui="홈의 답할 것">
+      <div className="ph-lines-head"><h2>{t('답할 것', 'To answer')}</h2>{items.length > 0 && <button type="button" className="ph-all" data-ui="답할 것 모두" onClick={() => go({ page: 'turns' })}>{count ? t(`모두 ${count}`, `All ${count}`) : t(`확인 ${confirm.length}`, `Confirm ${confirm.length}`)} ›</button>}</div>
+      {alerts}
+      {cards.slice(0, max).map(card)}
+      {!cards.length && <p className="ph-none">{loading ? t('불러오는 중…', 'Loading…') : t('지금 답할 것이 없습니다', 'Nothing to answer right now')}</p>}
+      {answering}
+    </section>
+  )
   return (
     <main className="stage full ph-turns" data-ui="내 차례">
       <h1 className="sr-only">{t('내 차례', 'Your turn')}</h1>
-      {/* 수 줄 (11/30): 왼쪽 수, 오른쪽 끝 「확인만 모두 승인」(맥 목록 둘째 줄의 행동과 같다)과 ＋ 메모 */}
-      <div className="ph-head">{items.length > 0 && <span className="muted">{confirm.length ? t(`결정 ${count} · 확인 ${confirm.length}`, `Decide ${count} · Confirm ${confirm.length}`) : t(`${count}개`, `${count}`)}</span>}
-        <span className="sp" /><ApproveConfirmAll count={confirm.length} onApprove={async () => { await approveEach(confirm, approve); onSaved(t('모두 승인했습니다', 'Approved all')) }} /><TurnsMemo /></div>
-      {error && <Banner danger>{error}</Banner>}
-      {failed.length > 0 && <Banner danger>{t(`${failed.join(' · ')}${eulReul(failed[failed.length - 1]!)} 읽지 못해 그 차례가 빠져 있습니다. 잠시 뒤 다시 열어 보세요.`, `Could not read ${failed.join(', ')}, so those turns are missing. Open this again in a moment.`)}</Banner>}
-      {/* 묶음 머리 없이 한 목록 (11/30 사용자 결정, 맥과 같다. 11/23~11/29는 결정 필요 · 확인만 두 머리, 그 전에는 종류마다 머리 셋): 결정 필요 카드가 종류 차례로, 그 아래 확인만 줄 */}
+      {/* 수 줄 (11/30): 왼쪽 수, 오른쪽 끝 「확인만 모두 승인」. 폰은 수가 머리줄의 이름이나 보기 단추에 있어 확인만 있을 때만 (12/26) */}
+      {(!phone || confirm.length > 0) && <div className="ph-head">{items.length > 0 && <span className="muted">{confirm.length ? t(`결정 ${count} · 확인 ${confirm.length}`, `Decide ${count} · Confirm ${confirm.length}`) : t(`${count}개`, `${count}`)}</span>}
+        <span className="sp" /><ApproveConfirmAll count={confirm.length} onApprove={async () => { await approveEach(confirm, approve); onSaved(t('모두 승인했습니다', 'Approved all')) }} />{!phone && <Button data-ui="폰 메모 버튼" onClick={() => setMemo(true)}>{t('＋ 메모', '＋ Memo')}</Button>}</div>}
+      {alerts}
+      {/* 묶음 머리 없이 한 목록 (11/30 사용자 결정, 맥과 같다): 결정 필요 카드가 종류 차례로, 그 아래 확인만 줄 */}
       {items.length > 0 && <section className="ph-group" data-ui="내 차례 묶음">
-        {TURN_GROUPS.flatMap((g) => decide.filter((x) => x.kind === g)).map((x) => x.kind === 'notice' ? <NoticeCard key={x.key} notice={x.notice} projects={projects} /> : <TurnCard key={x.key} x={x} onOpen={(ask) => { setAsking(!!ask); setOpen(x.key) }} busy={busy === x.key} act={(send) => act(x.key, send)} onSaved={onSaved} />)}
+        {cards.map(card)}
         {confirm.map((x) => <ConfirmLine key={x.key} x={x} onOpen={() => { setAsking(false); setOpen(x.key) }} busy={busy === x.key} onApprove={() => act(x.key, () => approve(x))} />)}
       </section>}
       {!items.length && <Empty className="ph-empty">{loading ? t('불러오는 중…', 'Loading…') : t('지금 내 차례인 것이 없습니다. 피드백의 답, 에이전트의 질문, 작업의 결과, 흐름의 방향 보고가 오면 여기에 보입니다.', 'Nothing is waiting for you. Feedback answers, agent questions, task results and flow direction reports show up here.')}</Empty>}
-      {sheet && <TurnSheet x={sheet} ask={asking} onClose={() => setOpen(null)} onSaved={onSaved} />}
+      {answering}
+      {memo && <MakeSheet first="메모" onClose={() => setMemo(false)} />}
     </main>
   )
 }

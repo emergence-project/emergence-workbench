@@ -104,6 +104,7 @@ code:
 - **고치기**는 글 머리의 연필로 합니다. 글마다 길이 셋 가운데 하나이고, 연필의 툴팁에 보입니다. 연필이 없는 글은 「잠금」 스위치의 툴팁이 까닭을 말합니다.
   - 직접: 목표와 결정 기록입니다. 노트와 같은 편집기가 읽던 자리에서 열립니다.
   - 말로 먼저: 명세 · 기준 · 에이전트 지침과 만 자가 넘는 글입니다. 바꿀 것을 말로 적으면 에이전트가 파일을 바꾸지 않고 고친 글과 여파를 보이고, 사용자가 「승인」을 눌러야 들어갑니다. 직접 고칠 수도 있습니다. 지침에 관한 소개 글 넷도 이 길입니다. 바꿀 것을 적는 화면에는 그 글을 받는 에이전트의 환경이 이름으로 보입니다. 그 글을 가리키는 파일도 이름으로 보이고(30개까지, 넘으면 수), 누르면 그 파일이 열립니다.
+  - 명세를 직접 고치면 읽는 화면과 같은 열두 칸이 보입니다. 칸 제목 옆의 연필을 누르면 그 칸만 그 자리에서 편집기가 됩니다. 고친 글은 파일의 그 칸에만 들어가고, 적혀 있지 않던 칸은 그 명세의 양식대로 더해집니다. 「승인」 칸은 단추가 적는 기록이라 연필이 없습니다. 파일 그대로의 글은 머리줄의 「전체 글」에서 고칩니다.
   - 읽기만: 완료한 명세 · 앱 소개 · 작업 기록과 앱이 모아 만드는 글입니다. 연필이 없습니다.
   - 잠긴 글을 직접 고치면 저장하기 전에 「여파 물어보기」를 권합니다. 묻지 않고도 저장됩니다.
   - 폰에서는 원문을 고치지 않고 모두 말로 맡깁니다.
@@ -116,11 +117,13 @@ code:
   - GitHub에 닿지 못하면 이 컴퓨터에 두었다가 연결된 뒤 한 번만 보냅니다.
 - **승인**은 변경 · 정할 것 · 위험 · 확인할 것이 모두 있는 글에서 단추로 합니다. 명세는 쓰지 않은 에이전트가 자세한 글과 견준 뒤에만 단추가 나옵니다. 앱은 건드리는 고위험 · 잠긴 파일을 그 자리에 적습니다.
   - 견줌이 실패하면 앱이 쉬었다가 두 번까지 다시 하고, 그 뒤에는 「다시 시도」로 합니다. 결과가 글에 들어가지 못했으면 다시 묻지 않고 적기만 다시 합니다. 견준 뒤 글이 바뀌었거나 견준 글을 알 수 없으면 다시 견줍니다.
+  - 초안을 쓰는 대화에는 견준 결과를 넣어 달라고 전합니다. 같은 줄이 그 대화의 글이나 main에 이미 있으면 전하지 않습니다. 대화가 일을 멈춘 동안에는 다시 전하지 않고, 줄을 넣지 않은 채 차례를 마쳤으면 쉬었다가 두 번까지 다시 전합니다.
   - 바뀌는 곳은 원문 그대로 보입니다. 링크의 주소 · 들여쓰기 · 빈 줄이 바뀐 것도 보입니다.
   - 승인한 뒤 다섯 칸(승인할 내용 · 목표 · 완료 조건 · 하지 않을 것 · 건드릴 영역)이 바뀌면 다시 「승인 기다림」이 되고 바뀐 곳을 보입니다. 사용자가 화면에서 고친 것은 승인으로 적습니다. 앱이 연 PR을 합친 기록이 있을 때만 그렇게 세고, 에이전트가 적은 `고침:` 줄은 세지 않습니다.
   - 이미 바뀐 칸이 있거나 저장한 글에 다른 사람의 고침이 섞이면, 저장은 들어가지만 승인이 아닙니다. 「진행 승인」을 따로 누릅니다.
   - 대화에서 말로 한 승인은 2026-12-25부터 그 승인 줄이 main에 들어온 글과 견줍니다. 그 앞의 승인은 견주지 않습니다.
   - 맡은 대화에는 승인이 main에 들어간 뒤에 알립니다. 대화에서 말로 한 승인도 그 승인 줄이 main에 들어오면, 그 명세를 맡아 기다리던 대화에 한 번 알립니다.
+  - 사용자가 「승인」을 누른 것은 앱이 연 PR에 칸의 해시와 함께 기록합니다. 대화의 초안에 한 승인은 그 대화의 PR이 합쳐진 뒤, 누른 때와 칸이 같으면 앱이 PR을 따로 열어 기록합니다. [카드 없이 합치기](#/about/agents/central-rules)는 이 기록만 봅니다.
   - 「승인 취소」는 정보의 속성에 있습니다. 취소한 명세의 PR은 앱이 합치지 않습니다.
   - 앱 밖 에이전트가 낸 초안은 단추로 승인하지 않고 그 에이전트에게 말합니다.
 - **완료의 확인**은 명세의 맨 위 「확인할 것」에서 합니다. 「사용자 확인」을 붙인 조건이 여기와 내 차례에 함께 나옵니다.
@@ -294,6 +297,7 @@ code:
   - When a section had already changed, or someone else's change is mixed into the saved text, the save goes in but is not an approval. The user presses Approve to build separately.
   - From 2026-12-25 an approval given in a conversation is compared with the text at the main commit that brought in the approval line. Earlier approvals are not compared.
   - The conversation in charge is told after the approval is on main. An approval given in a conversation is also told once to the conversation that holds the spec and waits, when its approval line reaches main.
+  - A press of Approve is recorded, with a hash of the sections, in the pull request the app opens. For an approval of a draft in a conversation, the app opens a pull request for the record after that conversation's pull request is merged, if the sections are the same as at the press. [Merging without a card](#/about/agents/central-rules) reads only this record.
   - Cancel approval is in the properties of the info panel. The app does not merge pull requests of a cancelled spec.
   - A draft from an agent outside the app is not approved by button. The user tells that agent.
 - **Checking completion** is done under To check at the top of a spec. Conditions marked 「사용자 확인」 (user check) appear there and in the user's turn.

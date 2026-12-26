@@ -22,6 +22,7 @@ import { chatLog, isAgentStep, ProcLine, type Step } from './WorkLog'
 import { ChatWorking } from './ChatWorking'
 import { chatFold } from './talkFold'
 import { OlderToggle, PastHead } from './OlderToggle'
+import { useChatPlace } from './chatPlace'
 import { usePastItems } from './usePastItems'
 import { todosNow, useMarkSeen } from './agentSeen'
 import { Overwritten } from './AgentOverwritten'
@@ -33,6 +34,7 @@ import { ForeignBar } from './AgentForeign'
 import { PermTable } from './AgentPermTable'
 import { AppFixHint, ProjectPick, RecentChats, rememberOtherApps } from './AgentProjectPick'
 import { ChatPlaceChip, useChatHere } from './ChatHere'
+import { queuedHint } from './queuedHint'
 import { accountRoleOf, chatIsolated, useAgentPrefs, useChatSettings, useNewChatAccount } from './AgentPick'
 import { isClaude } from './agentKind'
 import { isReviewCommand, ReviewPane, useReviewers } from './AgentReview'
@@ -82,7 +84,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   id: string
   auto?: Attach
   head?: boolean
-  /** 피드백 화면(자동 처리를 켠 항목, 12/25): 마지막 두 글만 보이고 앞은 「이전 n개 ›」로 접는다. 답할 카드 · 입력란은 접지 않는다 */
+  /** 피드백 화면(자동 처리를 켠 항목, 12/25): 마지막 두 글과 내 마지막 말부터의 답만 보이고 나머지는 「이전 n개 ›」로 접는다(chatFold). 답할 카드 · 입력란은 접지 않는다 */
   fold?: boolean
   /** 그림 + 대화(PictureChat): 바깥에서 붙일 것(모은 댓글) · 보낸 뒤 · 처음 맞출 줄(data-pic 값) */
   fillIn?: Fill
@@ -105,9 +107,6 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   const [fail, setFail] = useState<string | null>(null)
   const [fill, setFill] = useState<Fill>()
   const listRef = useRef<HTMLOListElement>(null)
-  // 맨 아래를 보고 있을 때만 새 줄을 따라 내려간다. 위로 올려 읽는 중이면 「최신으로」를 보인다
-  const atEnd = useRef(true)
-  const [behind, setBehind] = useState(false)
   // 줄 선 까닭: 업데이트 기다림이 새 차례를 붙들고 있는지 (입력란 안내 글)
   const holding = useUpdateHolding()
   const prefs = useAgentPrefs()
@@ -119,23 +118,9 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   useMarkSeen(id, changed)
   const [unfolded, setUnfolded] = useState(false)
   const { items, past, togglePast, pastError } = usePastItems(id, chat)
-  useEffect(() => { setOver({}); atEnd.current = true; setBehind(false); setUnfolded(false) }, [id])
-  useEffect(() => { const el = listRef.current; if (!el) return; if (atEnd.current) el.scrollTop = el.scrollHeight; else setBehind(true) }, [changed, id])
+  useEffect(() => { setOver({}); setUnfolded(false) }, [id])
   useEffect(() => { if (fillIn) setFill(fillIn) }, [fillIn?.n]) // eslint-disable-line react-hooks/exhaustive-deps
-  // 처음 한 번: 그 그림 링크가 있던 줄을 가운데에 (그 뒤로는 보통 대화처럼)
-  const aimed = useRef(false)
-  useEffect(() => {
-    const el = listRef.current
-    if (!at || aimed.current || !el) return
-    const hit = [...el.querySelectorAll<HTMLElement>('[data-pic]')].filter((x) => x.dataset.pic === at).pop()?.closest('li')
-    if (!hit) return
-    aimed.current = true
-    hit.classList.add('ac-aimed')
-    hit.scrollIntoView({ block: 'center' })
-    atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
-  }, [at, changed])
-  const onScroll = () => { const el = listRef.current; if (!el) return; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; if (atEnd.current) setBehind(false) }
-  const toEnd = () => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; atEnd.current = true; setBehind(false) }, room = useComposerRoom(chat?.rid === CENTRAL_RID)
+  const room = useComposerRoom(chat?.rid === CENTRAL_RID)
   // 줄들은 대화 내용이 바뀔 때만 다시 그린다. 쓰는 중인 글(agent-draft)은 몇 번이고 오는데, 그때마다 긴 대화의 모든 줄(마크다운 · 수식)을 다시 그리면 화면이 무거워진다
   const act = useRef<{ rewind(point: string): void; changes?(): void }>({ rewind: () => undefined })
   const view = useMemo(() => {
@@ -148,6 +133,12 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
         {b.item.kind === 'user' && b.item.task && <HandedCard rid={chat.rid} task={b.item.task} />}
       </Fragment>) }
   }, [id, items, chat?.state, chat?.updated, chat?.rid, chat?.machine, !!onPane]) // eslint-disable-line react-hooks/exhaustive-deps -- 쓰는 중인 글(draft)만 바뀐 chat은 줄을 다시 그리지 않는다
+  // 열면 마지막으로 보던 자리에서 (chatPlace.ts). at이 있으면 그 그림 링크가 있던 줄을 가운데에
+  const { behind, onScroll, toEnd } = useChatPlace(listRef, { id, lines: view, changed, aim: at ? (el) => {
+    const hit = [...el.querySelectorAll<HTMLElement>('[data-pic]')].filter((x) => x.dataset.pic === at).pop()?.closest('li')
+    hit?.classList.add('ac-aimed')
+    return hit
+  } : undefined })
   if (!chat) return <EmptyBox center>{error ? (error as Error).message : t('불러오는 중…', 'Loading…')}</EmptyBox>
   const live = isLive(chat.state)
   const settings: Settings = { ...(chatIsolated(chat, prefs) && { isolated: true }), trust: trustOf(chat), model: chat.model, effort: chat.effort, agent: chat.agent, account: chat.account ?? 'default', accountBy: chat.accountBy ?? (chat.account ? 'pick' : 'kind'), accountRole: accountRoleOf(chat), ...(chat.rid !== APP_RID && autoCustom(chat) && !over.trust && { custom: true }), ...over }
@@ -201,9 +192,9 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   // 다시 켠 뒤 남은 허락 · 계획 카드가 있으면 그 카드에 답해서 잇는다 (11/28)
   const canResume = (chat.state === 'error' || chat.state === 'stopped') && !chat.wait
   const placeholder = chat.state === 'waiting' ? t('위 카드에 답하거나 이어서 쓰기', 'Answer the card above, or keep writing')
-    : chat.state === 'queued' ? (holding ? t('업데이트 기다림이 끝나면 시작합니다 · 이어서 쓰기', 'Starts once the update wait is over · keep writing') : t('앞 대화가 끝나면 시작합니다 · 이어서 쓰기', 'Starts when a running conversation finishes · keep writing'))
+    : chat.state === 'queued' ? (holding ? t('업데이트 기다림이 끝나면 시작합니다 · 이어서 쓰기', 'Starts once the update wait is over · keep writing') : queuedHint(chat.queueWhy))
       : live ? t('보내면 다음 차례에 읽습니다', 'Sent now, read next turn')
-        : chat.rid === APP_RID ? t('이어서 쓰기 · 그림 붙여넣기', 'Continue · paste images') : t('이어서 쓰기 · / 명령 · @ 붙이기', 'Continue · / commands · @ attach')
+        : chat.rid === APP_RID ? t('이어서 쓰기 · 파일 붙여넣기', 'Continue · paste files') : t('이어서 쓰기 · / 명령 · @ 붙이기', 'Continue · / commands · @ attach')
   const showTodos = chat.todos.length > 0 && (live || chat.todos.some((x) => x.state !== 'completed'))
   const openChanges = onChanges ?? (onPane ? () => { if (!pane) onPane() } : undefined)
   const working = chat.state === 'running' && <ChatWorking key={chat.id} chat={chat} />
@@ -217,7 +208,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
       <ol ref={listRef} className="ac-items" data-ui="대화 줄들" role="log" onScroll={onScroll}>
         {!(fold && !unfolded && view?.older) && <PastHead chat={chat} open={past} error={pastError} onToggle={togglePast} />}
         {fold && !!view?.older && <OlderToggle n={view.older} open={unfolded} onToggle={() => setUnfolded((v) => !v)} />}
-        {fold && !unfolded ? view?.lines.slice(view.start) : view?.lines}
+        {fold && !unfolded ? view?.shown.map((i) => view.lines[i]) : view?.lines}
         {!!chat.draft && <li className="ac-text ac-draft" data-ui="쓰는 중인 글"><MemoText text={chat.draft} /></li>}
         {!!chat.tasks && chat.state !== 'running' && <li className="ac-note muted" data-ui="뒤에서 도는 명령" aria-live="polite"><StatusDot s="in-progress" name={t(`백그라운드 명령 ${chat.tasks}개가 도는 중 · 끝나면 이어서 합니다`, `${chat.tasks} background command${chat.tasks > 1 ? 's' : ''} running · continues when done`)} label /></li>}
         {canResume && <li className="ac-note"><Button sm data-ui="이어 하기" onClick={() => void resume()}>{t('이어 하기', 'Continue')}</Button><span className="muted ac-hint">{t('같은 대화에서 멈춘 곳부터', 'From where it stopped, in the same conversation')}</span></li>}
@@ -229,7 +220,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
         <QueuedBar chat={chat} onEdit={(f) => setFill({ ...f, n: Date.now() })} onError={setFail} />
         {(chat.rid === CENTRAL_RID || chat.main) && <LongBand chat={chat} />}
         {working}
-        <Composer rid={chat.rid} keep={chat.id} auto={auto} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
+        <Composer rid={chat.rid} keep={chat.id} upTo={{ chat: chat.id }} auto={auto} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
           placeholder={placeholder} fail={fail} fill={fill} room={debateComposer(chat) ?? room} />
         <div className="muted ac-keys">{/* 토론 입력란에는 권한 단추가 없다 */!chat.debate && t('⇧⇥ 권한 · ', '⇧⇥ permissions · ')}{t('⌘↵ 보내기', '⌘↵ send')}{live && t(' · Esc 멈추기', ' · Esc stop')}</div>
       </div>}
@@ -281,8 +272,8 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   const lead = <>{before}{!fixed && <ProjectPick picked={rid ? [rid, ...more] : []} projects={projects ?? []} appOk={appOk} apps={apps} appTarget={target} onAppTarget={(id) => { setAppPick(id); store.set('rw-agent-app', id) }} onPick={([r = '', ...rest]) => { setPick(r); store.set('rw-agent-project', r); setAlso(rest); store.set('rw-agent-also', rest) }} />}</>
   return (
     <div className="ac-new" data-ui="새 대화">
-      {rid && <Composer key={rid} rid={rid} keep={`new:${rid}`} lead={lead} auto={note && docAttach(note)} settings={{ ...settings, ...acc.shown }} onSettings={acc.onSettings} onSubmit={start} place={<ChatPlaceChip h={here} />}
-        placeholder={app ? t('고칠 것을 쓰세요 · 그림 붙여넣기', 'What should change in the app? · paste images') : t('맡길 일을 쓰세요 · / 명령 · @ 노트 붙이기 · 그림 붙여넣기', 'What should the agent do? · / commands · @ attach · paste images')} />}
+      {rid && <Composer key={rid} rid={rid} keep={`new:${rid}`} lead={lead} auto={note && docAttach(note)} settings={{ ...settings, ...acc.shown }} onSettings={acc.onSettings} onSubmit={start} upTo={{ here: here.here }} place={<ChatPlaceChip h={here} />}
+        placeholder={app ? t('고칠 것을 쓰세요 · 파일 붙여넣기', 'What should change in the app? · paste files') : t('맡길 일을 쓰세요 · / 명령 · @ 노트 붙이기 · 파일 붙여넣기', 'What should the agent do? · / commands · @ attach · paste files')} />}
       {app && <AppFixHint name={target && (apps.find((a) => a.id === target)?.name ?? target)} />}
     </div>
   )

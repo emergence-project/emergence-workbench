@@ -3,6 +3,7 @@ import { type AskMeta } from './agentAskRestore.js'
 import crypto from 'node:crypto'
 import type { AskAnswer, CentralOpenBody, Chat, ChatMode, ChatRow, ImageIn } from '@rw/core/contract/agentChats'
 import type { ChatChecks } from '@rw/core/contract/agentCi'
+import type { Room } from './appMemory.js'
 import type { AppWork, Snap } from './appWorktree.js'
 import type { AgentSettings } from '@rw/core'
 import type { AccountBook } from './claudeAccounts.js'
@@ -15,7 +16,7 @@ import type { Wake } from './agentCentralWake.js'
 import type { ChatFolders, Wall } from './envFolders.js'
 import type { AddedFolder } from './envFolderParts.js'
 
-export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs' | 'asked' | 'handedTo'> & import('./agentHandOver.js').HandFields & import('./highRisk.js').RiskMarks & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
+export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs' | 'asked' | 'handedTo'> & import('./agentHandOver.js').HandFields & import('./highRisk.js').RiskMarks & import('./reviewerModel.js').MadeBy & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
   /** 잘린 앞줄을 저장하기 시작했을 때의 trimmed (agentChatOlder.ts): 그 앞의 줄은 저장하지 않아 되살리지 못한다 */ olderFrom?: number
   /** 백그라운드 일 (하위 에이전트 · 뒤에서 도는 명령, agentJobs.ts). 화면에는 jobsWire로 */
   jobs?: StoredJob[]
@@ -166,12 +167,14 @@ export interface OwnFolders { mine: AddedFolder[]; all: AddedFolder[] }
 
 export interface AgentChatsDeps extends OtherRunners {
   dir: string
+  /** 입력란에 올린 파일 (12/26, chatUploads.ts) */
+  uploads?: import('./chatUploads.js').ChatUploads
   /** Claude 대화의 실행기 (Codex · Gemini · 사용자가 더한 것은 OtherRunners) */
   runner: AgentRunner
-  /** 동시에 도는 대화 수의 상한 (맥이면 컴퓨터 크기로, appMemory.ts의 chatCap) */
+  /** 지금 동시에 돌 수 있는 수 (실제 앱은 여유가 있으면 안전 상한, 없으면 지금 도는 수: 저절로 맡는 일이 줄만 늘리지 않게) */
   limit: number
-  /** 상한 안에서 하나 더 시작해도 되는가 (남은 메모리, chatRoom. live = 일하는 수, fresh = 그 가운데 막 시작한 수). 없으면 상한까지 */
-  room?: (live: number, fresh: number) => boolean
+  /** 그 안에서 하나 더 시작해도 되는가, 아니면 그 까닭 (메모리 · CPU, appMemory.ts chatRoom. live = 일하는 수, fresh = 그 가운데 막 시작한 수). 없으면 limit까지 */
+  room?: (live: number, fresh: number) => Room
   /** 프로젝트의 저장소와 이름. appRoot = 도는 앱의 저장소 폴더 (중앙 대화에만, 앱 저장소가 있는 컴퓨터에서만: 판정이 그 폴더를 바꾸는 git 을 막는다) */
   project: (rid: string) => { repo: string; title: string; appRoot?: string; state?: import('@rw/core/contract/research').ProjectState }
   /** 묻지 않고 읽는 폴더 (공용 라이브러리 · 등록한 다른 프로젝트) */
@@ -190,6 +193,8 @@ export interface AgentChatsDeps extends OtherRunners {
   notify: (chat: ChatRow) => void
   /** 쓰는 중인 글을 화면에 (대화 파일은 쓰지 않는다) */
   draft?: (chat: Pick<ChatRow, 'id' | 'rid'>, text: string) => void
+  /** 고위험 PR을 카드 없이 합쳐도 되는지 앱이 스스로 읽는 것 (specMerge.ts). 없으면 늘 묻는다 */
+  mergeFacts?: import('./specMerge.js').MergeFacts
   /** 앱 고치기 대화의 작업 폴더와 PR (앱 저장소가 있는 맥에서만) */
   app?: AppWork
   /** 앱 고치기 대화가 고칠 수 있는 다른 앱 (id → 작업 폴더와 PR, 11/20. 12/8부터 설정 파일 other-apps.yaml에 적은 것, appWorktree.ts otherApps) */

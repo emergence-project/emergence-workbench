@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium, request } from 'playwright-core'
+import { caseBrowser } from './boxed.mjs'
 
 // 대화 답 속의 앱 안 링크 (12/23 피드백 「앱 안 링크가 작동을 안 해. 복사 첨부도 안 돼」):
 // 프로젝트의 오른쪽 사이드바 대화에서 [작업물](#/r/<연구>/outputs)을 누르면 작업물 화면이 보이는지 — 주소가 이미 그 화면인데 대화 탭이 가린 때도.
@@ -20,7 +21,7 @@ assert.equal(registry.sandbox, true, 'Requires a sandbox server')
 const rid = registry.researches[0].id
 const outputs = `#/r/${encodeURIComponent(rid)}/outputs`
 const id = (await (await api.post('/api/agent-chats', { data: { rid, text: '링크 사례', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+const browser = await caseBrowser(chromium)
 let failed = false
 
 async function caseOf(name, run, layout) {

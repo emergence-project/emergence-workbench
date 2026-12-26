@@ -12,7 +12,7 @@ import { agentAsks, feedbackRests, hasPath, kindVia } from '@rw/core'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { otherRunnerOf } from './agentOthers.js'
-import { FRESH_MS } from './appMemory.js'
+import { FRESH_MS, type Room } from './appMemory.js'
 import { DEFAULT_ACCOUNT, type AccountRole } from '@rw/core/contract/claudeAccounts'
 import { accountOf, roleOf, syncAccount } from './claudeAccounts.js'
 import type { AgentRunner } from './agentRun.js'
@@ -32,6 +32,7 @@ import { relayPrompt } from './agentRelay.js'
 import { openCards, keptPlan, expirePermissionCards, heavyRestored, type AskItem } from './agentChatCards.js'
 import { askedRow, chatId, DRAFT_MS, IDLE_MS, LIVE, MAX_ITEMS, MAX_TEXT, now, RESTART_RESUMES, SAVE_RETRY_MS, TASKS_MS, type AgentChatsDeps, type Answer, type Session, type Stored } from './agentChatsStored.js'
 import { readJsonKeepingCorrupt, writeAtomic } from './fsutil.js'
+import type { Cleared, MergeRisk } from './highRisk.js'
 export { openCards, keptPlan }
 export * from './agentChatsStored.js'
 export { lastTouched }
@@ -138,6 +139,9 @@ export abstract class AgentChatsBase {
   /** 마지막으로 받은 Claude 모델 목록 (새 대화의 종류 노력을 그 모델에 맞출 때, agentStartTrust.ts fitKindEffort) */
   protected claudeModels?: ModelChoice[]
   protected effortsFor = (model: string) => (this.claudeModels ? this.claudeModels.find((x) => x.value === model)?.efforts ?? (this.claudeModels.some((x) => x.value === model) ? [] : undefined) : undefined)
+
+  /** 고위험 PR을 카드 없이 합쳐도 되나. 검토를 하는 쪽(agentCentralReview.ts)이 답한다. 모르면 undefined: 묻는다 */
+  protected specMerge(_c: Stored, _risk: MergeRisk): Promise<Cleared | undefined> { return Promise.resolve(undefined) }
 
   /** 그 대화의 실행기 */
   protected runnerFor(c: Stored): AgentRunner { return this.otherRunner(c.agent) ?? this.deps.runner }
@@ -361,21 +365,31 @@ export abstract class AgentChatsBase {
     return [...this.chats.values()].filter((c) => (c.state === 'running' || c.state === 'waiting') && !this.unlimited(c) && !feedbackRests(c))
   }
 
-  /** 차례를 시작한 때 (막 시작한 대화는 메모리를 덜 쓴 것으로 보고 appMemory.ts의 PER_CHAT_GB를 미리 뺀다) */
+  /** 차례를 시작한 때 (막 시작한 대화는 아직 덜 쓴 것으로 보고 appMemory.ts의 PER_CHAT_GB · CHAT_CPUS를 미리 뺀다) */
   protected readonly startedAt = new Map<string, number>()
 
   /** 다시 시작 기다림에 줄 세우나 (12/1 「중앙 대화가 막힌다」): 중앙 · 급한 대화와 사용자가 입력란에서 보낸 말(typed)은 기다리는 동안에도 바로 시작한다.
    * 그 차례도 다시 시작이 기다리지만 기다림은 처음부터 20분까지다(restartHold.ts). 다시 시작을 건 뒤(closing)에는 모두 줄 선다 (곧 끊길 차례) */
   protected holdsBack(c: Stored, typed = false): boolean { const h = this.deps.holding?.(); return !!h && (h === 'closing' || !(typed || this.unlimited(c))) }
 
-  /** 하나 더 시작해도 되는가: 상한(limit) 안에서 남은 메모리(room). hold = 다시 시작을 기다리는 동안에는 아니다 */
-  protected canStart(hold = true): boolean {
-    if (hold && this.deps.holding?.()) return false
+  /** 지금 일하는 수와 그 가운데 막 시작한 수 (여유를 볼 때, appMemory.ts chatRoom) */
+  loadNow(): { live: number; fresh: number } {
     const live = this.counted()
-    return live.length < this.deps.limit && (!this.deps.room || this.deps.room(live.length, live.filter((c) => Date.now() - (this.startedAt.get(c.id) ?? 0) < FRESH_MS).length))
+    return { live: live.length, fresh: live.filter((c) => Date.now() - (this.startedAt.get(c.id) ?? 0) < FRESH_MS).length }
   }
 
-  /** 줄 선 대화를 자리가 나는 만큼 시작한다 (메모리가 풀리면 routes/agentChats.ts가 몇 초마다 부른다). 시작한 수 */
+  /** 하나 더 시작할 자리가 있나, 없으면 그 까닭 */
+  protected roomNow(): Room {
+    const { live, fresh } = this.loadNow()
+    return this.deps.room ? this.deps.room(live, fresh) : live < this.deps.limit ? { ok: true } : { ok: false, why: 'limit' }
+  }
+
+  /** 하나 더 시작해도 되는가. hold = 다시 시작을 기다리는 동안에는 아니다 */
+  protected canStart(hold = true): boolean {
+    return !(hold && this.deps.holding?.()) && this.roomNow().ok
+  }
+
+  /** 줄 선 대화를 자리가 나는 만큼 시작한다 (여유가 돌아오면 routes/agentChats.ts가 몇 초마다 부른다). 시작한 수 */
   drain(): number {
     let n = 0, h = this.deps.holding?.()
     // 다시 시작을 걸어 줄 선 중앙 · 급한 대화는 자리와 상관없이, 기다리는 중에 사용자가 입력란에서 보낸 차례는 자리가 나는 만큼 시작한다

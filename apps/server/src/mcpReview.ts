@@ -13,10 +13,10 @@ const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: fal
 export function registerReviewTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>): void {
   server.registerTool('chat_review', {
     title: 'Deep review of an app pull request',
-    description: 'Start a deep review of one app-fix conversation\'s changes by a fresh reviewer that sees only the diff and the intent ledger (not its report, not your view). Two steps (find, then confirm); only confirmed findings come back to you as a wake, and a clean review stays silent. Costly: use it only when the user asks, when you suspect something, for risky areas (permissions, deleting, merge rules, sync, settings), or when open conversations change the same files. hold: true keeps its pull request from being merged (app_merge and auto-merge) until the review ends or you lift it with pr_hold.',
+    description: 'Start a deep review of one app-fix conversation\'s changes by a fresh reviewer that sees only the diff and the intent ledger (not its report, not your view). Two steps (find, then confirm); only confirmed findings come back to you as a wake, and a clean review stays silent (except high-risk work of a spec: then you are woken to have it merged). The reviewer is a different model from the author when one is available. Costly: use it only when the user asks, when you suspect something, for risky areas (permissions, deleting, merge rules, sync, settings), or when open conversations change the same files. hold: true keeps its pull request from being merged (app_merge and auto-merge) until the review ends or you lift it with pr_hold.',
     inputSchema: {
       id: z.string().describe('The app-fix conversation id'),
-      focus: z.string().max(1000).optional().describe('What to look at closely (your suspicion, the overlapping files)'),
+      focus: z.string().max(1000).optional().describe('What to look at closely (your suspicion, the overlapping files). A review with focus does not count for merging a high-risk pull request without a card'),
       hold: z.boolean().optional().describe('Hold its merge while the review runs'),
     },
     annotations: write,

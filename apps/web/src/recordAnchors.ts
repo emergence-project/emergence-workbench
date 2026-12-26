@@ -57,7 +57,9 @@ export function projectRecordSource(source: string, offset = 0): RecordProjectio
   const hide = (from: number, to: number) => hidden.fill(1, from, to)
   const tree = markdownLanguage.parser.parse(body)
   tree.iterate({ enter: (node) => {
-    if (['EmphasisMark', 'CodeMark', 'LinkMark', 'CodeInfo', 'TableDelimiter'].includes(node.name)) hide(node.from, node.to)
+    // Brackets with no address, such as the citation [@key], are not a link: the reader sees brackets there too
+    if (node.name === 'LinkMark' && node.node.parent?.name === 'Link' && !node.node.parent.getChild('URL') && !node.node.parent.getChild('LinkLabel')) return
+    if (['EmphasisMark','CodeMark', 'LinkMark', 'CodeInfo', 'TableDelimiter'].includes(node.name)) hide(node.from, node.to)
     if (['HeaderMark', 'QuoteMark', 'ListMark'].includes(node.name)) {
       let end = node.to
       while (body[end] === ' ' || body[end] === '\t') end++
@@ -103,6 +105,28 @@ function commonStart(a: string, b: string): number {
   return i
 }
 
+/** How far to step over text that only one of the two strings has (a reference number, a formula) */
+const STEP = 80
+
+/**
+ * The found piece of `origin` closest to `at`, going toward `limit`, and whether text had to be stepped over to reach it.
+ * A piece needs two letters: a bare number such as "[1]" or "(2)" can stand for something else in the other string.
+ */
+function nearestPiece(origin: string, at: number, limit: number, target: string): { found: RecordRange; stepped: boolean } | null {
+  const dir = limit > at ? 1 : -1
+  for (let step = 0; step < Math.min(STEP, Math.abs(limit - at)); step++) {
+    const start = at + dir * step
+    for (let size = Math.min(32, Math.abs(limit - start)); size >= 3; size--) {
+      const from = dir > 0 ? start : start - size
+      const piece = origin.slice(from, from + size)
+      if (piece.trim().length < 3 || !/\p{L}\s*\p{L}/u.test(piece)) continue
+      const found = matchRecordText(origin, { from, to: from + size }, target, false)
+      if (found) return { found, stepped: step > 0 }
+    }
+  }
+  return null
+}
+
 /** Match a range in two visible strings; surrounding text and occurrence order disambiguate repeats. */
 export function matchRecordText(origin: string, range: RecordRange, target: string, endpoints = true): RecordRange | null {
   let { from, to } = range
@@ -115,13 +139,16 @@ export function matchRecordText(origin: string, range: RecordRange, target: stri
     // Numbered references and rendered equations can differ inside a selected sentence.
     // Require identifiable text at BOTH ends; never guess from one shared word alone.
     if (!endpoints || quote.length < 8) return null
-    let first: RecordRange | null = null, last: RecordRange | null = null
-    for (let size = Math.min(32, Math.floor(quote.length / 2)); size >= 3; size--) {
-      if (!first && quote.slice(0, size).trim().length >= 3) first = matchRecordText(origin, { from, to: from + size }, target, false)
-      if (!last && quote.slice(-size).trim().length >= 3) last = matchRecordText(origin, { from: to - size, to }, target, false)
-      if (first && last) break
-    }
-    return first && last && first.to <= last.from ? { from: first.from, to: last.to } : null
+    const first = nearestPiece(origin, from, to, target), last = nearestPiece(origin, to, from, target)
+    if (!first || !last || first.found.from >= last.found.to) return null
+    // An end inside such a reference or equation takes all of it: up to the nearest text found outside the range.
+    const before = first.stepped ? nearestPiece(origin, from, 0, target) : null
+    const after = last.stepped ? nearestPiece(origin, to, origin.length, target) : null
+    let start = before && before.found.to <= first.found.from ? before.found.to : first.found.from
+    let end = after && after.found.from >= last.found.to ? after.found.from : last.found.to
+    while (/\s/.test(target[start]!)) start++
+    while (/\s/.test(target[end - 1]!)) end--
+    return { from: start, to: end }
   }
   const before = origin.slice(Math.max(0, from - 64), from)
   const after = origin.slice(to, to + 64)

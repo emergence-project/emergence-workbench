@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { WorkBoard, WorkRow } from './api'
-import { Detail, StaleWhy, WorkSection } from './WorkNote'
+import { Detail, Said, StaleWhy, WorkSection } from './WorkNote'
 import { dropAt, freshness, LOOSE_SHOWN, looseAttach, movedOrder, restLabel, staleFoot, staleLines, steppedOrder, workAttach, workFold, workSteps, workGroups, workShown } from './workNoteRows'
 
 const at = '2026-12-24T00:00:00.000Z', now = Date.parse(at) + 3 * 60_000
@@ -107,13 +107,25 @@ describe('작업 목록 절', () => {
   it('펼친 줄: 내 말(원문) · 변경 · 완료 조건 · 건드릴 영역 · 위치와 링크. 원본이 있는 줄에는 변경이 없다', () => {
     const pick = (to: () => void) => to
     const own = renderToStaticMarkup(<Detail pick={pick} r={row('w1', { said: [{ at, text: '표를 <고쳐> 줘' }, { at: '2026-12-24T00:01:00.000Z', text: '열도 맞춰 줘' }], change: '표의 열', done: '시험 통과', areas: 'a.ts', place: 'claude/table' })} />)
-    for (const x of ['내 말', '표를 &lt;고쳐&gt; 줘', '열도 맞춰 줘', '변경', '표의 열', '완료 조건', '시험 통과', '건드릴 영역', 'a.ts', '위치', 'claude/table']) expect(own).toContain(x)
-    expect(own.match(/data-ui="작업 설명 내 말"/g)).toHaveLength(2)
+    for (const x of ['내 말', '2개 보기 ›', '변경', '표의 열', '완료 조건', '시험 통과', '건드릴 영역', 'a.ts', '위치', 'claude/table']) expect(own).toContain(x)
+    expect(own).not.toContain('열도 맞춰 줘')
     const linked = renderToStaticMarkup(<Detail pick={pick} r={row('w2', { sourced: true, spec: '.agents/specs/127.md', pr: { number: 7, url: 'https://github.com/o/r/pull/7' }, feedback: 'f1', task: { rid: 'chiral', id: 't1' } })} />)
     for (const x of ['.agents/specs/127.md', 'PR #7 ›', 'href="https://github.com/o/r/pull/7"', '피드백 보고서 ›', '작업 노트 ›']) expect(linked).toContain(x)
     expect(linked).not.toContain('변경')
     // 주소를 모르는 PR은 글자만
     expect(renderToStaticMarkup(<Detail pick={pick} r={row('w3', { pr: { number: 9 } })} />)).not.toContain('href')
+  })
+
+  it('내 말은 「n개 보기 ›」로 접고, 펼치면 원문을 모두 보인다. 글 없이 첨부만 보낸 말은 보이지도 세지도 않는다 (12/26 사용자 결정)', () => {
+    const said = [{ at, text: '표를 <고쳐> 줘' }, { at: '2026-12-24T00:01:00.000Z', text: '열도 맞춰 줘' }, { at: '2026-12-24T00:02:00.000Z', text: ' ' }]
+    const shut = renderToStaticMarkup(<Said said={said} />), open = renderToStaticMarkup(<Said said={said} opened />)
+    expect(shut).toContain('aria-expanded="false"')
+    expect(shut).toContain('2개 보기 ›')
+    expect(shut).not.toContain('<q>')
+    for (const x of ['aria-expanded="true"', '접기', '표를 &lt;고쳐&gt; 줘', '열도 맞춰 줘']) expect(open).toContain(x)
+    expect(open.match(/data-ui="작업 설명 내 말"/g)).toHaveLength(2)
+    expect(renderToStaticMarkup(<Said said={said.slice(2)} />)).toBe('')
+    expect(workAttach(row('w1', { said })).text?.match(/내 말: /g)).toHaveLength(2)
   })
 
   it('까닭 목록의 끝줄은 실제와 같다: 설명을 쓴 적이 없는 대화에는 앱이 알리지 않는다고 말한다', () => {

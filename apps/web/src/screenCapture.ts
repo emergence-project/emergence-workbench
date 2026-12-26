@@ -1,8 +1,9 @@
 /**
  * 화면 그림 (피드백 모드의 코멘트, 대화에 붙이는 화면 요소). 에이전트는 글만으로는 사용자 화면을 볼 수 없어서 함께 남긴다.
- * 피드백 모드와 고르기 막대처럼 앱 위에 잠시 뜬 창(OWN_UI)은 빼고 찍는다
+ * 피드백 모드와 고르기 막대처럼 앱 위에 잠시 뜬 창(OWN_UI)은 빼고 찍는다.
+ * 말풍선(.tip-layer, tipPlace.ts)도 뺀다: body에 따로 떠서, 가리킨 「등록」 단추의 말풍선이 뒤 화면의 글을 덮고 찍혔다 (12/26)
  */
-const OWN_UI = '[data-feedback-ui], [data-picker-ui]'
+const OWN_UI = '[data-feedback-ui], [data-picker-ui], .tip-layer'
 
 /**
  * 코멘트를 남기는 순간의 화면 그림 (JPEG). 에이전트는 글만으로는 사용자 화면을 볼 수 없어서 함께 남긴다.
@@ -29,8 +30,7 @@ function inlineSvgPaint(): () => void {
 
 /**
  * 찍는 시간은 복사하는 요소 수에 비례한다. 화면 밖까지 노트 전체를 복사하면 수식이 많은 노트(요소 수만 개)에서 등록이 수십 초
- * 멈췄다 (10/21 09:27). 화면에 보이는 요소만 복사한다. 열어 둔 다른 탭도 숨긴 채 남아 있어 함께 뺀다.
- * html-to-image는 스크롤 위치를 옮기지 않아, 위로 지나간 요소를 빼면 그림이 사용자가 보던 자리에 더 가깝다
+ * 멈췄다 (10/21 09:27). 화면에 보이는 요소만 복사한다(keepOnScreen). 열어 둔 다른 탭도 숨긴 채 남아 있어 함께 뺀다
  */
 function onScreen(el: Element): boolean {
   const r = el.getBoundingClientRect()
@@ -40,6 +40,79 @@ function onScreen(el: Element): boolean {
   // 위아래로 조금 넉넉히: 반쯤 보이는 줄의 수식 첨자처럼 부모 상자 밖으로 나온 조각을 남긴다
   const m = 120
   return r.bottom >= -m && r.top <= innerHeight + m && r.right >= 0 && r.left <= innerWidth
+}
+
+/** 화면 밖이면 통째로 빼도 되는 요소. 글줄 안 요소와 표의 뼈대는 빼면 줄바꿈 · 줄과 열이 달라져 남긴다. 덩이는 빠져도 alignClone이 나머지를 제자리에 둔다 */
+const DROPPABLE = /^(block|flex|grid|list-item|flow-root|table|-webkit-box)$/
+
+/** 그림에 넣을 요소를 고르고(filter), 고른 요소가 화면에서 있던 자리를 적어 둔다(boxes) */
+function keepOnScreen(): { filter(n: Node): boolean; boxes: Map<Element, DOMRect> } {
+  const boxes = new Map<Element, DOMRect>()
+  const filter = (n: Node) => {
+    // 화면 밖 표 칸은 상자만 남긴다 (긴 표)
+    const parent = n.parentElement
+    if (parent && getComputedStyle(parent).display === 'table-cell' && !onScreen(parent)) return false
+    if (!(n instanceof Element)) return true
+    if (n.matches(OWN_UI)) return false
+    const { display } = getComputedStyle(n)
+    if (display === 'none' || (DROPPABLE.test(display) && !onScreen(n))) return false
+    boxes.set(n, n.getBoundingClientRect())
+    return true
+  }
+  return { filter, boxes }
+}
+
+/**
+ * 복제한 화면의 부위를 화면에서 있던 자리로 옮긴다. html-to-image의 복제는 스크롤이 0이고, 화면 밖 요소를 빼면 아래 요소가 올라오고,
+ * 붙은 여백(margin collapse)도 풀려, 내려 둔 칸에서는 고른 곳과 다른 곳이 찍혔다 (11/30 · 12/26 피드백). 예전에는 찍는 동안 실제 화면의
+ * 스크롤을 0으로 바꿔 맞췄는데, 빠진 요소만큼 두 번 올라가고 대화 목록처럼 스크롤에 반응하는 화면은 비어 찍혔다. 그래서 실제 화면은
+ * 건드리지 않고, 복제를 보이지 않는 틀(iframe)에 펼쳐 자리를 재고 어긋난 만큼 translate로 옮긴다
+ */
+function alignClone(orig: Element, clone: HTMLElement, boxes: Map<Element, DOMRect>): boolean {
+  const moves: [HTMLElement, number, number][] = []
+  const walk = (o: Element, c: HTMLElement, ax: number, ay: number) => {
+    // canvas · video · iframe은 다른 요소로 복제된다
+    const same = o.localName === c.localName, cs = getComputedStyle(o), was = boxes.get(o)
+    if (cs.display.startsWith('inline-')) return // 글줄 안의 상자(수식 등)는 줄을 따라간다
+    if (was && !/^(inline|contents|table-.+)$/.test(cs.display)) {
+      const now = c.getBoundingClientRect(), dx = was.left - now.left - ax, dy = was.top - now.top - ay
+      if (Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5) { moves.push([c, dx, dy]); ax += dx; ay += dy }
+    }
+    // 크기를 바꾸거나 돌린 요소 안에서는 화면의 거리와 translate의 거리가 다르다
+    if (!same || o instanceof SVGElement || !/^(none|matrix\(1, 0, 0, 1,.*)$/.test(cs.transform)) return
+    if (/auto|scroll/.test(cs.overflow)) c.style.overflow = 'hidden' // 스크롤 막대는 맨 위 자리로 그려진다
+    // html-to-image는 자식을 차례대로 붙인다. 덧붙이는 style(글꼴 · 가짜 요소)만 건너뛴다
+    const kids = [...o.children].filter((k) => boxes.has(k)), copies = c.querySelectorAll<HTMLElement>(':scope > :not(style)')
+    kids.forEach((k, i) => { const d = copies[i]; if (d) walk(k, d, ax, ay) })
+  }
+  walk(orig, clone, 0, 0)
+  for (const [el, dx, dy] of moves) {
+    const [x = '0px', y = '0px'] = el.style.translate && el.style.translate !== 'none' ? el.style.translate.split(' ') : []
+    el.style.translate = `calc(${x} + ${dx}px) calc(${y} + ${dy}px)`
+  }
+  return moves.length > 0
+}
+
+/** html-to-image가 만든 SVG 그림을 펼쳐 자리를 맞춘 뒤 다시 SVG 그림으로 */
+async function alignSvg(url: string, boxes: Map<Element, DOMRect>): Promise<string> {
+  const svg = new DOMParser().parseFromString(decodeURIComponent(url.slice(url.indexOf(',') + 1)), 'image/svg+xml').documentElement
+  const body = svg.querySelector<HTMLElement>('foreignObject > *')
+  if (!body) return url
+  const frame = document.createElement('iframe')
+  frame.setAttribute('aria-hidden', 'true')
+  frame.style.cssText = `position:fixed;left:0;top:0;width:${innerWidth}px;height:${innerHeight}px;border:0;visibility:hidden;pointer-events:none`
+  document.documentElement.append(frame)
+  try {
+    const doc = frame.contentDocument!
+    doc.open(); doc.write('<!doctype html><html style="overflow:hidden"><body style="margin:0"></body></html>'); doc.close()
+    const place = body.parentElement!, clone = doc.adoptNode(body)
+    doc.body.append(clone)
+    await doc.fonts.ready
+    // 옮긴 요소가 안의 fixed 요소의 기준이 되기도 해, 더 옮길 것이 없을 때까지 (많아야 세 번)
+    for (let i = 0; i < 3 && alignClone(document.body, clone, boxes); i++);
+    place.append(svg.ownerDocument.adoptNode(clone))
+  } finally { frame.remove() }
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`
 }
 
 /**
@@ -95,59 +168,52 @@ function swapSelects(): () => void {
   return () => { for (const [sel, span, style] of swapped) { span.remove(); if (style === null) sel.removeAttribute('style'); else sel.setAttribute('style', style) } }
 }
 
-/**
- * 안쪽 칸의 스크롤 위치를 그림에 옮긴다 (11/30 피드백 「화면 요소를 골라 붙인 그림이 고른 곳이 아닌 위쪽을 찍음」).
- * html-to-image는 DOM을 복제해 그리는데 복제한 칸은 스크롤이 0이라, 내려 둔 칸은 맨 위가 찍혔다(고른 자리 좌표와 어긋남).
- * 찍는 동안만 칸의 스크롤을 0으로 두고 그 자식들을 스크롤만큼 translate로 올려 화면 모양을 같게 두면 복제에도 그대로 옮겨진다. 다 찍으면 되돌린다.
- * sticky · fixed 자식은 스크롤과 함께 움직이지 않으니 옮기지 않는다. 안쪽 칸부터 바깥 칸 차례로 되돌린다
- */
-export function freezeScroll(root: ParentNode = document): () => void {
-  const undo: (() => void)[] = []
-  for (const el of root.querySelectorAll<HTMLElement>('*')) {
-    const top = el.scrollTop, left = el.scrollLeft
-    if ((!top && !left) || el.closest(OWN_UI)) continue
-    const kids = [...el.children].filter((k): k is HTMLElement => k instanceof HTMLElement && !/^(sticky|fixed)$/.test(getComputedStyle(k).position))
-    const was = kids.map((k) => k.style.getPropertyValue('translate'))
-    el.scrollTop = 0
-    el.scrollLeft = 0
-    for (const k of kids) k.style.setProperty('translate', `${-left}px ${-top}px`)
-    undo.push(() => {
-      kids.forEach((k, i) => { if (was[i]) k.style.setProperty('translate', was[i]!); else k.style.removeProperty('translate') })
-      el.scrollTop = top
-      el.scrollLeft = left
-    })
-  }
-  return () => { for (const u of undo.reverse()) u() }
-}
-
 export const loadCapture = () => import('html-to-image')
 /** 글꼴을 그림에 넣는 CSS(수백 KB)는 한 번만 만든다 */
 let fontCss: Promise<string> | null = null
 
-export async function captureScreen(): Promise<string | null> {
+/** onStart: 화면을 복사하기 바로 앞에 부른다 (고른 부위의 자리를 그때 다시 잰다) */
+export async function captureScreen(onStart?: () => void): Promise<string | null> {
   let restore: (() => void) | null = null
   try {
-    const { toJpeg, getFontEmbedCSS } = await loadCapture()
+    const { toSvg, getFontEmbedCSS } = await loadCapture()
     fontCss ??= getFontEmbedCSS(document.body).catch((e) => { fontCss = null; throw e })
     const fontEmbedCSS = await fontCss
-    const scroll = freezeScroll()
+    onStart?.()
     const paint = inlineSvgPaint()
     const selects = swapSelects()
-    restore = () => { selects(); paint(); scroll() }
-    return await toJpeg(document.body, {
-      quality: 0.8, pixelRatio: 1, width: innerWidth, height: innerHeight, fontEmbedCSS, includeStyleProperties: STYLE_PROPS,
+    restore = () => { selects(); paint() }
+    const { filter, boxes } = keepOnScreen()
+    const width = innerWidth, height = innerHeight
+    boxes.set(document.body, document.body.getBoundingClientRect())
+    const svg = await toSvg(document.body, {
+      width, height, fontEmbedCSS, includeStyleProperties: STYLE_PROPS,
       // 그림 주소는 ?path=…로만 다르다(/api/feedback/picture 등). 빼면 html-to-image가 물음표 뒤를 버린 주소로 캐시해 다른 그림을 다시 쓴다 (10/13 09:59 그림)
       includeQueryParams: true,
-      filter: (n) => !(n instanceof Element) || (!n.matches(OWN_UI) && onScreen(n)),
+      filter,
     })
+    const img = new Image()
+    img.src = await alignSvg(svg, boxes)
+    await img.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = width; canvas.height = height
+    canvas.getContext('2d')?.drawImage(img, 0, 0, width, height)
+    return canvas.toDataURL('image/jpeg', 0.8)
   } catch { return null } finally { restore?.() }
+}
+
+/** 고른 부위 둘레의 그림. 고른 뒤 화면이 움직였을 수 있어(답이 이어지는 대화 등) 자리는 찍는 순간에 다시 잰다 */
+export async function capturePart(measure: () => DOMRect) {
+  let rect: DOMRect | null = null
+  const shot = await captureScreen(() => { rect = measure() })
+  return shot && rect ? cropShot(shot, rect) : null
 }
 
 /**
  * 화면 그림에서 한 부위(rect, 화면 좌표) 둘레만 잘라 낸다. 그림은 pixelRatio 1이라 화면 좌표가 그대로 그림 좌표다.
  * 둘레를 조금 넉넉히 남겨 부위가 화면 어디에 있는지 보이게 한다
  */
-export async function cropShot(url: string, rect: { left: number; top: number; width: number; height: number }, margin = 40, maxWidth = 800): Promise<{ type: 'image/jpeg'; data: string } | null> {
+async function cropShot(url: string, rect: { left: number; top: number; width: number; height: number }, margin = 40, maxWidth = 800): Promise<{ type: 'image/jpeg'; data: string } | null> {
   try {
     const img = new Image()
     img.src = url

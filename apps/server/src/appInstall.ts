@@ -8,6 +8,7 @@ import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { mergeMain, type Merged } from './appSyncMerge.js'
 import { isInside } from './fsutil.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { moveIn } from './gitBox.js'
@@ -26,21 +27,27 @@ export interface Synced {
   installed: boolean
   /** 꾸러미 목록이 main과 다른 파일: 앱이 깔지 않은 것이 있다 */
   changed: string[]
+  /** main을 브랜치에 병합한 결과 (appSyncMerge.ts) */
+  merge: Merged
 }
 
-/** clone의 origin/main을 앱 저장소의 것으로 맞추고, 브랜치가 갈라진 main 커밋의 꾸러미를 깐다. 앱 저장소의 main은 부르는 쪽이 받아 둔다 */
+/** clone의 origin/main을 앱 저장소의 것으로 맞춰 브랜치에 병합하고(12/26), 브랜치가 갈라진 main 커밋의 꾸러미를 깐다. 앱 저장소의 main은 부르는 쪽이 받아 둔다 */
 export async function syncClone(root: string, dir: string, install: Install = pnpmInstall): Promise<Synced> {
   await git(dir, ['fetch', '--quiet', '--no-tags', '--no-recurse-submodules', '--no-write-fetch-head', root, '+refs/remotes/origin/main:refs/remotes/origin/main'], { timeout: GIT_TIMEOUT.clone })
-  const base = (await git(dir, ['merge-base', 'HEAD', 'refs/remotes/origin/main'])).trim()
+  const merge = await mergeMain(root, dir)
+  // 충돌로 병합이 열려 있으면 HEAD는 옛것이지만 폴더에는 main이 들어와 있다: 병합하는 커밋까지 품은 것으로 보고 견준다
+  const open = (await git(dir, ['rev-parse', '--verify', '--quiet', 'MERGE_HEAD']).catch(() => '')).trim()
+  const base = (await git(dir, ['merge-base', 'refs/remotes/origin/main', 'HEAD', ...(open ? [open] : [])])).trim()
   // clone의 git은 에이전트가 고칠 수 있다: 앱 저장소의 main에 있는 커밋인지 앱 저장소에서 확인한다
   if (!/^[0-9a-f]{40,64}$/.test(base)) throw new Error('no common commit with main')
   await git(root, ['merge-base', '--is-ancestor', base, 'refs/remotes/origin/main'])
   const files = (await git(root, ['ls-tree', '-r', '--name-only', '-z', base])).split('\0').filter((f) => MANIFEST.test(f))
   const text = new Map<string, string>()
   for (const f of files) text.set(f, await git(root, ['cat-file', 'blob', `${base}:${f}`]))
-  const changed = files.length ? (await git(dir, ['diff', '--name-only', '--no-ext-diff', '-z', base, '--', ...files])).split('\0').filter(Boolean) : []
+  // 충돌한 파일은 git diff가 두 번 적는다
+  const changed = files.length ? [...new Set((await git(dir, ['diff', '--name-only', '--no-ext-diff', '-z', base, '--', ...files])).split('\0').filter(Boolean))] : []
   const lock = text.has('pnpm-lock.yaml') ? (await git(root, ['rev-parse', `${base}:pnpm-lock.yaml`])).trim() : ''
-  if (!lock || !text.has('package.json') || installedLock(dir) === lock) return { base, installed: false, changed }
+  if (!lock || !text.has('package.json') || installedLock(dir) === lock) return { base, installed: false, changed, merge }
   const stage = path.join(path.dirname(dir), `.install-${path.basename(dir)}-${randomBytes(4).toString('hex')}`)
   try {
     for (const [f, t] of text) { fs.mkdirSync(path.join(stage, path.dirname(f)), { recursive: true }); fs.writeFileSync(path.join(stage, f), `${t}\n`) }
@@ -57,7 +64,7 @@ export async function syncClone(root: string, dir: string, install: Install = pn
       await moveIn(dir, stage, path.join(stage, d, 'node_modules'), to)
     }
   } finally { fs.rmSync(stage, { recursive: true, force: true }) }
-  return { base, installed: true, changed }
+  return { base, installed: true, changed, merge }
 }
 
 function installedLock(dir: string): string {

@@ -10,8 +10,8 @@ goal:
   ko: 사용자는 대화를 몇 개든 맡기고, 컴퓨터가 감당할 만큼만 함께 돌고 나머지는 차례대로 저절로 시작하는 것을 본다.
   en: The user hands off any number of conversations and sees only as many run at once as the computer can handle, with the rest starting by themselves in turn.
 summary:
-  ko: 함께 도는 대화 수는 이 컴퓨터의 크기와 남은 메모리로 정하고, 넘는 대화는 「대기」로 줄을 섰다가 자리가 나면 저절로 시작합니다. 중앙과 중앙이 급히 연 앱 고치기는 줄을 서지 않습니다.
-  en: How many conversations run at once is set by this computer's size and free memory; the rest wait in the queue and start by themselves when room frees. Central and the urgent app fix it opens do not queue.
+  ko: 이 컴퓨터의 메모리와 CPU에 여유가 있으면 새 대화를 시작하고, 모자라면 「대기」로 줄을 세웠다가 여유가 돌아오면 저절로 시작합니다. 사용자가 수를 고르면 그 수까지만 돕니다. 중앙과 중앙이 급히 연 앱 고치기는 줄을 서지 않습니다.
+  en: A new conversation starts while this computer has free memory and CPU. Otherwise it waits in the queue and starts by itself when there is room. If the user picks a number, at most that many run. Central and the urgent app fix it opens do not queue.
 code:
   - apps/server/src/agentChatsBase.ts
   - apps/server/src/agentChatsStored.ts
@@ -20,16 +20,19 @@ code:
   - apps/server/src/threadShare.ts
 ---
 <!-- ko -->
-- 동시에 도는 대화 수는 이 컴퓨터의 크기와 남은 메모리로 정합니다(11/19): 메모리 5GB · 코어 2개마다 하나까지(16GB 맥북 3 · 32GB 맥미니 6 · 큰 맥 스튜디오 8)이고, 3개를 넘으면 메모리가 넉넉할 때만 더 엽니다.
-- 설정 › 에이전트 › 권한과 자동화 범위 › 앱이 정하는 값의 「동시 실행 수」는 처음 값 「자동 (지금 N)」이 이 상한이고, 낮추기만 됩니다(12/2).
-- 상한을 넘는 대화는 「대기」로 순서대로 기다리다, 메모리가 풀리거나 하나가 끝나면 저절로 시작합니다.
+- 새 대화는 이 컴퓨터에 여유가 있을 때 시작합니다(11/19 메모리, 12/26 CPU). 여유는 남은 메모리가 전체의 25% · 6GB 이상이고 최근 1분의 CPU 사용이 80% 이하인 것입니다. 3개까지는 여유와 상관없이 늘 돕니다. 도는 대화는 멈추지 않습니다.
+- 막 시작한 대화는 아직 덜 쓰므로, 3분 동안 하나마다 메모리 3GB와 코어 2개를 미리 뺍니다. 그래서 한꺼번에 몰리지 않습니다(쉬는 18코어 맥에서 3분에 8개, 12코어 5개, 8코어 3개).
+- 이 컴퓨터의 상한은 코어 하나 · 메모리 3GB마다 대화 하나입니다(16GB · 8코어 5, 32GB · 12코어 10, 64GB · 18코어 18, 가장 커도 32). 대화가 코어보다 많으면 저마다 스레드 하나만 써도 서로 기다리기 때문입니다.
+- 설정 › 에이전트 › 권한과 자동화 범위 › 앱이 정하는 값의 「동시 실행 수」는 처음 값이 「자동 (최대 N)」입니다. 수를 고르면 CPU를 보지 않고 그 수까지 돕니다(12/2). 메모리가 모자랄 때는 고른 수에 못 미쳐도 줄을 세웁니다.
+- 넘치는 대화는 「대기」로 순서대로 기다리다, 여유가 돌아오거나 하나가 끝나면 저절로 시작합니다(15초마다 확인). 입력란과 작업 현황이 기다리는 까닭(메모리 · CPU · 고른 수 · 이 컴퓨터의 상한)을 적습니다(12/26).
 - 중앙 대화와 그것이 급히 연 앱 고치기는 줄을 서지 않고 그 수에도 들지 않습니다(11/19). 중앙이 여는 앱 고치기의 자리는 [중앙 대화](#/about/agents/central-conversation)에 있습니다.
-- 대화의 셸은 계산 스레드 수의 처음 값(`OMP_NUM_THREADS` · `VECLIB_MAXIMUM_THREADS`)을 받습니다(12/23). 값은 코어 수를 동시 실행 수로 나눈 것입니다(18코어 · 8개면 2). 사용자가 이 컴퓨터의 환경에 정한 값이 있으면 그 값을 둡니다. 에이전트는 코어가 비었을 때 명령마다 올릴 수 있습니다. 이 값을 읽지 않는 계산(multiprocessing · Julia 스레드 · JAX)은 나뉘지 않습니다.
+- 대화의 셸은 계산 스레드 수의 처음 값(`OMP_NUM_THREADS` · `VECLIB_MAXIMUM_THREADS`)을 받습니다(12/23). 「자동」이면 새 대화의 몫으로 본 코어 2개이고(코어가 6개보다 적으면 1), 수를 골랐으면 코어 수를 그 수로 나눈 것입니다(18코어 · 8개면 2). 사용자가 이 컴퓨터의 환경에 정한 값이 있으면 그 값을 둡니다. 에이전트는 코어가 비었을 때 명령마다 올릴 수 있습니다. 이 값을 읽지 않는 계산(multiprocessing · Julia 스레드 · JAX)은 나뉘지 않습니다.
+- 대화가 돌리는 이 앱의 시험도 일꾼 수를 나눕니다(12/26). 셸이 같은 몫을 `RW_TEST_SHARE`로 받고, 시험은 시작할 때 CPU를 재서 몫과 쉬는 코어의 절반 가운데 큰 쪽만큼 일꾼을 띄웁니다(`scripts/test-workers.ts`). CI와 사용자가 터미널에서 직접 돌리는 시험은 그대로입니다.
 - 피드백 대화 하나는 피드백 하나를 맡습니다(12/2). 설정 › 고급 › 여러 기기로 쓰기에서 서버 컴퓨터를 정했으면 피드백 대화는 서버에서만 열리고, 다른 컴퓨터에서 맡긴 것도 서버로 넘어갑니다(11/20).
 ### 목적
 - 대화를 많이 맡겨도 컴퓨터가 느려지거나 멈추지 않게 합니다.
 ### 의도
-- 고정된 수가 아니라 그 컴퓨터의 크기와 남은 메모리만큼 돌리고, 넘는 일은 버리지 않고 줄을 세워 저절로 시작합니다.
+- 고정된 수가 아니라 그 컴퓨터의 남은 메모리와 CPU만큼 돌리고, 넘는 일은 버리지 않고 줄을 세워 저절로 시작합니다.
 ### 종결 조건
 - 사용자는 대화 대기를 실제 연구에 쓴다.
 - 사용자는 대화를 여럿 맡겨도 컴퓨터가 느려지지 않는 것을 본다.
@@ -39,7 +42,9 @@ code:
 ### 중단 조건
 - 사용자가 줄을 세우지 않고 모든 대화를 바로 돌리는 편이 낫다고 판단할 때.
 ### 지킬 것
-- 「동시 실행 수」 설정은 상한을 낮추기만 합니다. 컴퓨터 크기로 정한 상한을 넘지 않습니다.
+- 사용자가 고른 「동시 실행 수」를 넘겨 돌리지 않습니다. 「자동」도 고른 수도 이 컴퓨터의 상한을 넘지 않습니다.
+- 여유가 모자라도 도는 대화를 멈추지 않습니다. 새로 시작하는 것만 막습니다.
+- 줄 선 까닭은 실제로 막은 것을 적습니다. 메모리나 CPU를 기다리는 대화에 앞 대화가 끝나야 한다고 적지 않습니다.
 - 중앙은 줄을 서지 않습니다. 줄 선 대화는 받은 지시를 잃지 않습니다.
 ### 결정
 - **중앙 대화는 줄을 서지 않고, 급한 앱 고치기는 한 자리를 따로 갖는다.** (2026-11-19)
@@ -48,18 +53,25 @@ code:
   - 출처: #491
 - **설정 › 권한과 자동화 범위에서 동시 실행 수를 고른다.** (2026-12-02)
   - 출처: #946
+- **대화 수가 아니라 메모리와 CPU의 여유로 새 대화를 시작하고, 8개보다 많이 돌거나 고를 수 있게 한다(사용자 「앱 개수보다 메모리나 cpu 기준으로 하자」 · 「상한 올리는 것 가능하게 하자」, 시안 승인).** (2026-12-26)
+  - 까닭: 메모리가 88% 남아도 8개에서 줄을 섰고, CPU가 가득 차도 새 대화를 시작했다. CPU는 loadavg가 아니라 실제 사용률로 잰다: loadavg는 윈도우에서 늘 0이고, 기다리는 스레드까지 세어 늦게 내려간다. 버린 안: 여유가 없으면 도는 대화를 멈추기(GNU parallel의 --memfree처럼). 하던 일을 잃는다.
+  - 다시 볼 때: 여유가 있는데도 자주 줄을 서거나, 여럿이 돌 때 컴퓨터가 다시 느려질 때.
+  - 출처: 사용자 결정 12/26
 
 <!-- en -->
-- How many conversations run at once is set by this computer's size and free memory (11/19): one per 5 GB of memory and 2 cores (3 on a 16 GB MacBook, 6 on a 32 GB Mac mini, 8 on a large Mac Studio), and above 3 more open only while memory is plentiful.
-- "Conversations at once" in Settings › Agents › Permissions and automation › Values the app sets starts at "Auto (now N)", which is this limit, and can only be lowered (12/2).
-- Conversations over the limit wait in order as "Queued" and start by themselves when memory frees or one ends.
+- A new conversation starts while this computer has room (memory 11/19, CPU 12/26). Room means that at least 25% and 6 GB of memory are free and the CPU was at most 80% busy over the last minute. Up to 3 always run, whatever the room. Running conversations are never stopped.
+- A conversation that just started does not use its full share yet, so for 3 minutes the app sets aside 3 GB of memory and 2 cores for each one. This keeps many from starting in a burst (in 3 minutes, 8 on an idle 18-core Mac, 5 on 12 cores, 3 on 8 cores).
+- This computer's maximum is one conversation per core and per 3 GB of memory (5 for 16 GB and 8 cores, 10 for 32 GB and 12 cores, 18 for 64 GB and 18 cores, never more than 32). With more conversations than cores, they wait for each other even with one thread each.
+- "Conversations at once" in Settings › Agents › Permissions and automation › Values the app sets starts at "Automatic (up to N)". If the user picks a number, that many run whatever the CPU load (12/2). When memory is short, conversations queue even below the picked number.
+- The rest wait in order as "Queued" and start by themselves when there is room or one ends (checked every 15 seconds). The input box and Work status say what they wait for: memory, CPU, the picked number or this computer's maximum (12/26).
 - The central conversation and the urgent app fix it opens never queue and do not count toward the number (11/19). The room for app fixes Central opens is in [Central conversation](#/about/agents/central-conversation).
-- A conversation's shell gets a starting number of compute threads (`OMP_NUM_THREADS`, `VECLIB_MAXIMUM_THREADS`) (12/23). It is the number of cores divided by the number of conversations at once (2 for 18 cores and 8 conversations). A value the user set in this computer's environment stays. The agent can raise it for one command when cores are idle. Computations that do not read these values (multiprocessing, Julia threads, JAX) are not shared out.
+- A conversation's shell gets a starting number of compute threads (`OMP_NUM_THREADS`, `VECLIB_MAXIMUM_THREADS`) (12/23). With Automatic it is 2, the cores set aside for a new conversation (1 with fewer than 6 cores). With a picked number it is the number of cores divided by that number (2 for 18 cores and 8 conversations). A value the user set in this computer's environment stays. The agent can raise it for one command when cores are idle. Computations that do not read these values (multiprocessing, Julia threads, JAX) are not shared out.
+- The app's own tests that a conversation runs also share out their workers (12/26). The shell gets the same share as `RW_TEST_SHARE`. When the tests start, they measure the CPU and use the larger of that share and half of the idle cores (`scripts/test-workers.ts`). CI and the tests the user runs in a terminal do not change.
 - One feedback conversation handles one feedback item (12/2). When a server computer is set in Settings › Advanced › Using several devices, feedback conversations open only on the server, and items handed off on other Macs go to the server (11/20).
 ### Purpose
 - Keep the computer from slowing down or stalling when many conversations are handed off.
 ### Intent
-- Run as many as the computer's size and free memory allow, not a fixed count, and queue the rest instead of dropping them, starting them by themselves.
+- Run as many as the computer's free memory and CPU allow, not a fixed count, and queue the rest instead of dropping them, starting them by themselves.
 ### Done when
 - The user actually uses the conversation queue in their research.
 - The user hands off several conversations and see the computer stay responsive.
@@ -69,7 +81,9 @@ code:
 ### Stop when
 - The user decides it is better to run every conversation at once without a queue.
 ### Keep
-- The "Conversations at once" setting only lowers the limit. It never goes above the limit set by the computer's size.
+- Never run more than the "Conversations at once" the user picked. Neither Automatic nor a picked number goes above this computer's maximum.
+- Never stop a running conversation because room is short. Only new starts are held.
+- The reason shown for a queued conversation is what actually holds it. One that waits for memory or CPU never says that another conversation must end first.
 - Central never queues. A queued conversation never loses the message it was given.
 ### Decisions
 - **The central conversation does not queue, and the urgent app fix has a slot of its own.** (2026-11-19)
@@ -78,3 +92,7 @@ code:
   - Source: #491
 - **The user sets the number of conversations at once in Settings › Permissions and automation.** (2026-12-02)
   - Source: #946
+- **New conversations start by free memory and CPU, not by a count, and more than 8 can run or be picked (user "let's go by memory or CPU rather than the number of apps", "let's make it possible to raise the limit", mockup approved).** (2026-12-26)
+  - Why: conversations queued at 8 with 88% of memory free, and new ones started while the CPU was full. The CPU is measured by real use, not by loadavg: loadavg is always 0 on Windows, counts waiting threads and comes down late. Rejected: stopping running conversations when room is short (like --memfree in GNU parallel), because their work would be lost.
+  - Revisit when: conversations often queue although there is room, or the computer gets slow again with several running.
+  - Source: user decision 12/26

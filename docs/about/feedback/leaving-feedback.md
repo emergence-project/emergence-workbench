@@ -33,7 +33,7 @@ code:
 - 등록하기 전에 유형(수정 · 질문 · 제안)을 꼭 고릅니다. 고르지 않으면 등록되지 않습니다. 「부위 없이 적기」로 연 창은 제안이 골라진 채로 열립니다.
 - 부위 이름은 화면에서 부르는 이름을 따릅니다. 가운데 작업 화면은 한 패널이면 「패널」, 둘로 나누면 「왼쪽 패널」 · 「오른쪽 패널」입니다(11/23).
 - 입력란에서 줄 맨 앞의 `-` · `*` 뒤에 빈칸을 치면 글머리 •로 보이고, 줄을 바꾸면 •가 이어집니다. 저장은 `- `로 됩니다.
-- 항목마다 그 순간의 화면 그림이 개인 저장소의 `feedback/pictures/`에 함께 남아, 에이전트가 같은 화면을 봅니다. 그림은 등록할 때 찍어서, 쓰는 동안 화면이 멈추지 않습니다. 고르기 상자도 화면에 보이던 이름 그대로 찍힙니다(11/5).
+- 항목마다 그 순간의 화면 그림이 개인 저장소의 `feedback/pictures/`에 함께 남아, 에이전트가 같은 화면을 봅니다. 그림은 등록할 때 찍어서, 쓰는 동안 화면이 멈추지 않습니다. 고르기 상자도 화면에 보이던 이름 그대로 찍힙니다(11/5). 내려 둔 화면도 보이던 자리 그대로 찍히고, 찍는 동안 화면은 움직이지 않습니다(12/26). 피드백 창과 단추의 말풍선은 그림에서 뺍니다(12/26).
 - 등록한 피드백은 마지막 항목 뒤 설정 › 동기화의 올리기 간격(처음 30초)이 지나면 개인 저장소로 저절로 올라갑니다. 올리기가 수동이면 「피드백 등록」을 누를 때만 올라갑니다.
 - 등록하지 않고 창을 닫거나 다른 화면으로 가도, 적던 글은 이 브라우저에 남습니다. 다시 피드백 모드를 켜면 이어 쓰거나 버립니다.
   - 이어 쓰면 처음 화면으로 돌아가 같은 부위의 창이 열리고, 등록하면 적던 글이 지워집니다. 같은 부위를 다시 눌러도 빈 창 대신 적던 글이 열립니다(11/21).
@@ -91,7 +91,7 @@ code:
 - A yellow box and name show on the part under the mouse. When the part is larger than a quarter of the screen (screens such as Feedback and Settings, where the whole screen is one part), the box goes on one chunk of text inside it (a row, cell, heading, button, link or picture) and the name is followed by that text. The name stays the part's name, and the text is kept as "Pointed text" (12/13).
 - Dragging over text picks just that text as "Pointed text" (12/13). Feedback mode blocks presses, so the browser cannot select text; the app selects the text between where the press started and ended.
 - In the input, a `-` or `*` at the start of a line followed by a space shows as a bullet •, and a new line continues the •. It is saved as `- `.
-- Each item saves a picture of the screen at that moment in `feedback/pictures/` of the user's personal repository, so agents see the same screen. The picture is taken when the user submits, so the screen never stalls while they type. Select boxes show the same name as on screen (11/5).
+- Each item saves a picture of the screen at that moment in `feedback/pictures/` of the user's personal repository, so agents see the same screen. The picture is taken when the user submits, so the screen never stalls while they type. Select boxes show the same name as on screen (11/5). A scrolled screen is pictured exactly where the user left it, and the screen does not move while the picture is taken (12/26).
 - Submitted feedback goes up to the user's personal repository on its own once the push interval in Settings › Sync has passed after the last item (30 seconds at first). When pushing is manual, it goes up only when the user presses "Register feedback".
 - If the user closes the box or goes to another screen without submitting, their draft stays in this browser. When they turn on feedback mode again, they continue it or discard it.
   - Continue takes the user back to the first screen and opens the box on the same part; submitting clears the draft. Clicking the same part again also opens the draft instead of an empty box (11/21).
