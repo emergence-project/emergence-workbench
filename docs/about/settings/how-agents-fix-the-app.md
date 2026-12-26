@@ -100,7 +100,7 @@ was: [agents/how-agents-fix-the-app]
 - **격리 밖 대화의 셸이 이 앱 서버를 부르는 명령은 `curl`처럼 사용자에게 묻는다. 한 줄 코드는 네트워크 · 다른 프로그램을 부르는 낱말이 보일 때만 묻는다(사용자 결정 「좁게」).** (2026-12-01)
   - 출처: #922
 - **에이전트가 읽기 도구로 자기 도구 출력을 읽을 때는 「돈 · 계정」으로 묻지 않는다.** (2026-12-02)
-  - 까닭: 더한 계정의 폴더를 통째로 비밀로 봐서 제 출력을 읽어도 물었다.
+  - 까닭: 더한 계정의 폴더를 통째로 비밀로 봐서 제 출력을 읽어도 물었다. 이 대화의 세션 폴더와 기록 파일도 같다(12/26).
 - **보호 경로를 고치기 도구로 고치는 일은 어느 권한에서든 한 번씩 묻는다.** (2026-12-04)
 
 <!-- en -->
@@ -187,5 +187,5 @@ was: [agents/how-agents-fix-the-app]
 - **A shell command of a conversation outside isolation that calls this app's server is asked about like `curl`. One-line code is asked about only when it shows a word for the network or for running another program (user decision "narrow").** (2026-12-01)
   - Source: #922
 - **When an agent reads its own tool output with read tools, it is not asked about as "money · accounts".** (2026-12-02)
-  - Why: the whole folder of an added account counted as secret, so reading its own output was asked about.
+  - Why: the whole folder of an added account counted as secret, so reading its own output was asked about. The same goes for this conversation's session folder and record file (12/26).
 - **Editing a protected path with the edit tools is asked about once in every permission level.** (2026-12-04)
