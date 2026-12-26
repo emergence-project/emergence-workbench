@@ -26,6 +26,8 @@ export const DEFAULT_SCREENS = [
   // 홈 「추천 논문」 위젯 (12/14 시안 1-A · 2-A): 줄마다 논문 아이콘(논문 첫 화면으로), 관심 분야 칩 옆에 프로젝트 칩
   ['home-recommend', '#/', '홈 추천 논문 위젯'],
   ['search', '#/', '검색 창', '검색 버튼'],
+  // 저자의 이름으로 라이브러리의 논문 찾기 (12/26): shots.mjs가 찾을 말을 적는다
+  ['search-papers', '#/', '검색 창', '검색 버튼'],
   ['project', '#/r/{rid}', '최근 손댄 노트'],
   // 왼쪽 목차 (12/8 시안 「프로젝트 목차」 안 3): 프로젝트 정보 · 에이전트 · 기록 | 문서 | 자료 | 확장. 프로젝트 정보를 누르면 하위 줄을 펼친다
   ['project-toc', '#/r/{rid}', '프로젝트 목차'],
@@ -618,6 +620,8 @@ export const DEFAULT_SCREENS = [
   // 정보 칸 한 양식 (11/30 결정 8d–8f): 기본정보 · 서지 · 연결. 연필을 켜면 분류 · 프로젝트 고르기와 빈 칸의 「없음 ＋」 (다크는 --theme dark로)
   ['paper-info-edit', '#/papers/list', '논문 정보', ['[data-ui="논문 카드"][data-ui-item="doeStructurePlanar2004"]', '[data-ui="논문 정보"] [data-ui="정보 고치기"]']],
   ['settings-papers', '#/settings/library', 'PDF 폴더 줄'],
+  // 라이브러리가 GitHub와 갈라짐 (12/26): Git 줄의 안내와 「합치기」 (shots.mjs가 그 답을 가로챈다)
+  ['settings-library-diverged', '#/settings/library', '라이브러리 갈라짐'],
   // 논문 하나 열기 (3단계): 하이라이트 두 색, 고른 글에 단 질문, 오른쪽 코멘트 칸. 칠한 곳을 누른 메뉴(색 · 지우기)
   // 연 논문 (11/29 「논문 정리를 기록으로」): 오른쪽 레일의 기록 칸에 11/28 기록 카드 (쪽은 카드의 「어디」), 정보는 레일의 ⓘ
   ['paper-open', '#/papers/open/doeStructurePlanar2004', '작은 기록 카드', '[data-ui="오른쪽 레일"] button[data-mode="records"]'],

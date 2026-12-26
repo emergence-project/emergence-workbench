@@ -2,17 +2,21 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { personId } from '@rw/core'
-import type { SearchItem } from '@rw/core/contract/search'
+import type { LibraryPaperHit, LibraryPaperSearch, SearchItem } from '@rw/core/contract/search'
 import { t } from './i18n.js'
 import { listLibraryNotes, type LibraryNote } from './libraryNotes.js'
 import { allManuscripts } from './manuscript.js'
-import { detex, LIBRARY_BIB, libraryBibEntries } from './papers.js'
+import type { BibEntry } from './materials.js'
+import { detex, lastNames, LIBRARY_BIB, libraryBibEntries } from './papers.js'
+import { fold } from './recordSearch.js'
 import type { Registry } from './registry.js'
 import { listStatements } from './statements.js'
 import { readTopics } from './topics.js'
 import { WorkbenchError } from './workbench.js'
 
 export type { SearchItem } from '@rw/core/contract/search'
+
+const noteItem = (n: LibraryNote): SearchItem => ({ kind: n.kind === 'paper' ? 'paper' : 'concept', id: n.id, title: n.title || n.id, also: [n.id, n.authors, n.year, n.eprint].filter(Boolean).join(' ') })
 
 /** 검색 창을 열 때 한 번 받는 목록. 프로젝트 하나를 읽지 못해도 나머지는 낸다 */
 export function searchCatalog(registry: Registry, notes: LibraryNote[] = listLibraryNotes(registry.libraryPath, undefined, registry.researchPaths())): SearchItem[] {
@@ -46,7 +50,7 @@ export function searchCatalog(registry: Registry, notes: LibraryNote[] = listLib
   }
   for (const n of notes) {
     if (n.format === 'md' && n.kind === 'concept') continue // Markdown 개념노트는 개념노트 색인에서 찾는다. 문헌노트는 Markdown도 여기서
-    out.push({ kind: n.kind === 'paper' ? 'paper' : 'concept', id: n.id, title: n.title || n.id, also: [n.id, n.authors, n.year, n.eprint].filter(Boolean).join(' ') })
+    out.push(noteItem(n))
   }
   const people = new Map<string, SearchItem>()
   for (const a of registry.authors) people.set(personId(a.name), { kind: 'person', id: personId(a.name), title: a.name, also: a.affiliations.join(' ') })
@@ -59,8 +63,23 @@ export function searchCatalog(registry: Registry, notes: LibraryNote[] = listLib
   return out
 }
 
+/** references.bib의 논문들을 목록의 꼴로. bib가 바뀔 때만 다시 만든다(libraryBibEntries의 캐시 값마다 한 번): 만든 줄은 고치지 않는다 */
+interface BibItem { item: SearchItem; entry: BibEntry }
+const bibItems = new WeakMap<BibEntry[], Map<string, BibItem>>()
+function bibItemsOf(lib: string): Map<string, BibItem> {
+  const entries = libraryBibEntries(lib)
+  let map = bibItems.get(entries)
+  if (!map) {
+    map = new Map(entries.map((e) => [e.key, {
+      item: { kind: 'paper', id: e.key, title: detex(e.title ?? e.key), also: [detex(e.author ?? e.editor ?? ''), e.year, e.eprint, e.doi].filter(Boolean).join(' ') }, entry: e,
+    }]))
+    bibItems.set(entries, map)
+  }
+  return map
+}
+
 /**
- * 목록에 references.bib의 논문을 더한다 (MCP search_library, 12/26 피드백). 화면의 전역 검색은 논문 라이브러리를 찾지 않아 부르지 않는다.
+ * 목록에 references.bib의 논문을 더한다 (MCP search_library, 12/26 피드백). 검색 창은 이 목록을 받지 않고 아래 searchPapers로 찾는다.
  * 문헌노트가 있는 논문은 한 줄로 합친다. 논문 목록을 읽지 못하면 오류를 낸다: 빈 목록은 「논문이 없다」로 읽힌다
  */
 export function withLibraryPapers(items: SearchItem[], lib: string | undefined): SearchItem[] {
@@ -69,14 +88,59 @@ export function withLibraryPapers(items: SearchItem[], lib: string | undefined):
   const bib = path.join(lib, LIBRARY_BIB)
   if (!fs.existsSync(bib) && fs.lstatSync(bib, { throwIfNoEntry: false })) throw new WorkbenchError(500, t('references.bib가 가리키는 파일이 없어 논문 목록을 읽지 못했습니다', 'Could not read the paper list: references.bib links to a file that does not exist'))
   const papers = new Map<string, SearchItem>()
-  for (const e of libraryBibEntries(lib)) {
-    papers.set(e.key, { kind: 'paper', id: e.key, title: detex(e.title ?? e.key), also: [detex(e.author ?? e.editor ?? ''), e.year, e.eprint, e.doi].filter(Boolean).join(' ') })
-  }
+  for (const [key, b] of bibItemsOf(lib)) papers.set(key, b.item)
   const rest = items.filter((x) => {
     const p = x.kind === 'paper' && papers.get(x.id)
     if (!p) return true
-    if (x.title !== p.title && x.title !== x.id) p.also = [p.also, x.title].filter(Boolean).join(' ')
+    if (x.title !== p.title && x.title !== x.id) papers.set(x.id, { ...p, also: [p.also, x.title].filter(Boolean).join(' ') })
     return false
   })
   return [...rest, ...papers.values()]
+}
+
+/** 접은 글(fold)은 줄마다 한 번 만든다. bib의 줄은 bib가 바뀔 때까지 같은 것이라 다시 만들지 않는다 */
+const folded = new WeakMap<SearchItem, { title: string; id: string; all: string }>()
+function foldedOf(x: SearchItem) {
+  let f = folded.get(x)
+  if (!f) { f = { title: fold(x.title), id: fold(x.id), all: fold(`${x.title} ${x.id} ${x.also ?? ''}`) }; folded.set(x, f) }
+  return f
+}
+
+/**
+ * 검색 창의 논문 찾기: bib 키 · 제목 · 저자 · 연도 · arXiv · DOI에 찾는 말의 낱말이 모두 든 논문. 합치는 것은 withLibraryPapers가 한다.
+ * 순서: 키가 같거나 제목이 찾는 말로 시작하면 앞, 제목에 낱말이 모두 있으면 그다음 (화면 searchMatch.ts와 같은 규칙).
+ * bib를 읽지 못하면 까닭(error)과 함께 문헌노트에서만 찾는다. 라이브러리가 없으면 빈 답이다
+ */
+export function searchPapers(notes: LibraryNote[], lib: string | undefined, q: string, limit: number): LibraryPaperSearch {
+  const whole = fold(q).trim()
+  const words = whole.split(/\s+/).filter(Boolean)
+  if (!lib || !words.length) return { items: [], total: 0 }
+  const own = new Map(notes.filter((n) => n.kind === 'paper').map((n) => [n.id, n]))
+  let items = [...own.values()].map(noteItem)
+  let bib = new Map<string, BibItem>()
+  let error: string | undefined
+  try {
+    items = withLibraryPapers(items, lib)
+    bib = bibItemsOf(lib)
+  } catch (e) {
+    // 파일 시스템의 오류 글에는 이 컴퓨터의 경로가 들어 있어 부호만 보인다
+    const code = (e as NodeJS.ErrnoException).code
+    error = e instanceof WorkbenchError ? e.message : t(`references.bib를 읽지 못했습니다${code ? ` (${code})` : ''}`, `Could not read references.bib${code ? ` (${code})` : ''}`)
+  }
+  const found: { x: SearchItem; score: number }[] = []
+  for (const x of items) {
+    const f = foldedOf(x)
+    if (!words.every((w) => f.all.includes(w))) continue
+    found.push({ x, score: f.id === whole || f.title.startsWith(whole) ? 0 : words.every((w) => f.title.includes(w)) ? 1 : 2 })
+  }
+  found.sort((a, b) => a.score - b.score) // 같은 점수는 목록의 차례 그대로
+  return {
+    items: found.slice(0, limit).map(({ x }): LibraryPaperHit => {
+      const e = bib.get(x.id)?.entry, n = own.get(x.id)
+      const { year, eprint } = e ?? n ?? {}
+      return { id: x.id, title: x.title, authors: lastNames(e ? e.author ?? e.editor : n?.authors), ...(year && { year }), ...(eprint && { eprint }), ...(!e && { noteOnly: true as const }) }
+    }),
+    total: found.length,
+    ...(error && { error }),
+  }
 }

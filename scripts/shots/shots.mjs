@@ -1002,6 +1002,12 @@ try {
       await page.goto('about:blank')
       await page.route(/\/api\/agent-edits\?scope=library$/, (route) => route.fulfill({ json: { reviews: [], attempts: [], ...conceptSuggestions(options.lang) } }))
     }
+    if (name === 'settings-library-diverged') {
+      // 예제 라이브러리는 GitHub에 이어져 있지 않다: 양쪽에 새 커밋이 있는 답으로 가로챈다
+      await page.goto('about:blank')
+      const repo = { state: 'ok', branch: 'main', upstream: 'origin/main', remote: { name: 'origin', shown: 'github.com/example/library', web: null }, last: null, dirty: 0, untracked: 0, ahead: 12, behind: 7, fetchedAt: Date.now() }
+      await page.route(/\/api\/library\/repo$/, (route) => route.fulfill({ json: { repo, diverged: true } }))
+    }
     if (name === 'agent-unseen') { await page.goto(base); await page.evaluate(() => localStorage.removeItem('rw-agent-seen')); await page.goto('about:blank') }
     if (name === 'agent-recent') { await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-side-agent', 'false')); await page.goto('about:blank') }
     if (name.startsWith('agent-archive') && done) { await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) }); await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"')); await page.goto('about:blank') }
@@ -1086,6 +1092,8 @@ try {
       await page.mouse.move(b.x + 180, b.y + 10, { steps: 6 })
       await page.mouse.up()
     })().catch(() => problems.push(`${name}: 본문 글을 고르지 못함`))
+    // 전체 검색의 「논문」 묶음 (12/26): 예제 라이브러리의 저자 이름
+    if (name === 'search-papers') await page.locator('.sr-input input').fill('doe').then(() => page.locator('.sr-head', { hasText: /논문|Papers/ }).waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: 논문 묶음이 뜨지 않음`))
     // 고른 글의 칸 (12/26): 첨부는 받을 대화와 클립, 기록은 @codex를 끝까지 치면 알약
     if (name === 'note-select-attach') await page.locator('[data-ui="대화에 첨부"]').click({ timeout: 10_000 }).then(() => page.keyboard.type('이 가정이 꼭 필요한지 봐 줘')).catch(() => problems.push(`${name}: 첨부 칸을 열지 못함`))
     if (name === 'note-select-record') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.keyboard.type('@codex 이 가정이 꼭 필요한가? 필요하면 어느 단계에서 쓰이는지 알려 줘')).catch(() => problems.push(`${name}: 기록 칸을 열지 못함`))
