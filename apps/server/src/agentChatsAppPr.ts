@@ -3,6 +3,7 @@ import type { AppChecks, AppSubmitBody, AppSubmitted, AppSynced } from '@rw/core
 import { SPEC_PATH, specLinkOf, withSpecLine } from '@rw/core/contract/agentWork'
 import { specHeld } from './agentWork.js'
 import { newPrRound, notStarted, type AppWork } from './appWorktree.js'
+import { refreshBranchFiles } from './branchFiles.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { CHECK_EVERY_MS, now, rowOf, type Stored } from './agentChatsBase.js'
@@ -22,9 +23,11 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
     const sent = new Set(c.claims)
     const pr = await w.submit(c.worktree!, c.branch!, { title: b.title, body: specBody(c, b.body), ...((c.agent ?? 'claude-code') !== 'claude-code' && !c.isolated && { unboxed: true }) })
     c.pr = { number: pr.number, url: pr.url }; startCi(c, now()); newPrRound(c)
-    // 올린 파일은 「지금 고치는 중」에서 뺀다 (12/27 피드백 「파일 잠금」): 합칠 때까지는 열린 PR(changed)이 잡고, 합치면 같은 차례가 이어져도 풀린다.
+    // 올린 파일은 「지금 고치는 중」에서 뺀다 (12/27 피드백 「파일 잠금」): 합칠 때까지는 열린 PR(branchFiles)이 잡고, 합치면 같은 차례가 이어져도 풀린다.
     // 올린 뒤 다시 고치면 다시 잡는다. 빌린 프로젝트의 파일(`프로젝트:파일`)은 이 PR에 들지 않아 그대로 둔다
     c.claims = c.claims.filter((f) => !sent.has(f) || f.includes(':'))
+    this.touch(c) // PR 번호와 푼 잠금을 먼저 적는다: 아래에서 main을 받는 사이 앱이 꺼져도 남게
+    await refreshBranchFiles(c, { fetch: true })
     this.touch(c)
     return pr
   }
