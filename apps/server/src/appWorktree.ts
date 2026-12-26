@@ -22,7 +22,7 @@ import { syncClone, type Synced } from './appInstall.js'
 import { markPushed, markTheirs, rewoundLease, worktreeRestore, worktreeSnapshot } from './appWorktreeRewind.js'
 import { clean, keepMockups, keptMockups, pushed, REMADE_HERE, restoreMockups, type Gh } from './appWorktreeTidy.js'
 import { localChecks, LOCAL_CHECKS, type LocalCheck } from './appLocalChecks.js'
-import { failedFirst } from './ciLog.js'
+import { failedRun } from './ciLog.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { HIGH_RISK_AREAS, mergeGuard, prRisk, type MergeRisk, type RiskArea } from './highRisk.js'
 import { t } from './i18n.js'
@@ -448,7 +448,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       let log: string | undefined
       const failed = checks.find((c) => done && !OK.has(c.state) && c.link)
       const run = failed?.link?.match(/\/actions\/runs\/(\d+)/)?.[1]
-      if (run) log = failedFirst(await ghRun(at(dir), ['run', 'view', run, '--log-failed']).catch((e: Error) => e.message))
+      if (run) log = await failedRun((args) => ghRun(at(dir), args), run)
       return { pr: pr.number, checks, done, ok, ...(log && { log }) }
     },
     async merge(dir, branch, o) {
