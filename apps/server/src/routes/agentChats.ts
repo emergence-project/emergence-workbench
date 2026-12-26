@@ -67,6 +67,7 @@ import { refuseCommand } from '../agentPrompts.js'
 import { agentGuide, devReportOn } from '../agentGuide.js'
 import { outsideApp } from '../adminApp.js'
 import { chatWorks } from '../feedbackTalking.js'
+import { kidTask } from '../taskStart.js'
 
 /** 화면의 입력란에서 사용자가 직접 보낸 말 (다시 시작 기다림에 줄 서지 않는다, agentChatsBase.ts holdsBack) */
 const typedBody = (m: C.ChatMessageBody): SendBody => ({ ...m, typed: true })
@@ -231,6 +232,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     },
   }, centralMemo())
   ctx.agentChats = chats
+  chats.kidTask = (rid, id) => kidTask(ctx.taskWbOf(rid), rid, id, chats.listAll())
   ctx.chatCap = cap
   ctx.appWorkDir = (id) => chats.appWorkDir(id)
   // 다른 컴퓨터의 대화 (agentShare.ts): 맞추기가 받아 둔 개인 저장소 사본에서 읽는다

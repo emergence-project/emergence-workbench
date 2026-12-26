@@ -104,7 +104,7 @@ export const Attach = z.object({
   onScreen: z.boolean().optional(),
 }).strict()
 
-/** 「새 대화에 맡기기」로 보낸 작업 내용 (첫 지시에만, 서버가 붙인다): 그때 보낸 1절 · 참고 자료 · 전달하지 못했던 의견. 화면은 접힌 카드로 */
+/** 맡길 내용 카드(12/23–12/26)로 보낸 작업 내용 (지난 대화의 첫 지시에만 남아 있다. 새로 붙이지 않는다): 그때 보낸 1절 · 참고 자료 · 전달하지 못했던 의견. 화면은 접힌 카드로 */
 export const HandedTask = z.object({ id: z.string(), title: z.string(), plan: z.string(), references: z.array(z.string()), opinions: z.array(z.object({ id: z.string(), text: z.string() }).strict()).optional() }).strict()
 export type HandedTask = z.infer<typeof HandedTask>
 

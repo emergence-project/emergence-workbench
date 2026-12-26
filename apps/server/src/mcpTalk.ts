@@ -131,8 +131,12 @@ export function registerTalkTools(server: McpServer, post: (url: string, payload
   if (!main) return
   server.registerTool('chat_open', {
     title: 'Open sub-conversation',
-    description: 'Open a new conversation in this project and hand it one piece of work. This is the project\'s main conversation: only it can open conversations, and those it opens cannot open more. Use it for work that stands on its own; do short work here. It sends its result here as a notice when done; a notice does not wake this conversation, so when this turn\'s work must go on with the result, send it an ask with chat_message right after opening. Do not rewrite its task: link to it.',
-    inputSchema: { title: z.string().max(60).describe('Short title the user sees in the conversation list'), task: z.string().max(20000).describe('What to do: the user\'s own words, then the context it needs') },
+    description: 'Open a new conversation in this project and hand it one piece of work. This is the project\'s main conversation: only it can open conversations, and those it opens cannot open more. Use it for work that stands on its own; do short work here. It sends its result here as a notice when done; a notice does not wake this conversation, so when this turn\'s work must go on with the result, send it an ask with chat_message right after opening. Do not rewrite its task: link to it. To hand over an existing format 2 task that no conversation holds (or whose conversation is archived), pass its taskId: the new conversation holds the task and reads the goal, done condition, plan and references from the task file, so do not copy them. It also gets the user\'s comments that were not delivered.',
+    inputSchema: {
+      title: z.string().max(60).optional().describe('Short title the user sees in the conversation list. Required without taskId; with taskId the task title is used when you omit it'),
+      task: z.string().max(20000).optional().describe('What to do: the user\'s own words, then the context it needs. With taskId: only what you add to the task file; omit it when there is nothing to add'),
+      taskId: z.string().optional().describe('Id of an existing task to hand over (list_tasks)'),
+    },
     annotations,
   }, async (a) => {
     const r = await post(`${base}/kids`, a)
