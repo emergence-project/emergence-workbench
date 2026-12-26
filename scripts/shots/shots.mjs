@@ -749,6 +749,32 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
       })
     }
+    if (name.startsWith('agent-account-card') && done) {
+      // 돈이 드는 계정으로 바꾸자는 카드 (명세 140): 위와 같이 대화 응답만 바꾼다. extra = 이번 달 추정이 없는 계정, pick = 사용자가 다른 계정을 고름, done = 누른 뒤의 네 줄(기다림 · 답 셋)
+      await page.goto('about:blank')
+      const at = new Date().toISOString(), en = options.lang === 'en'
+      const card = {
+        kind: 'account', at, id: 'shot-account-1', from: { id: 'default', name: en ? 'This computer' : '이 컴퓨터', plan: 'Claude Max' },
+        to: { id: 'a00001', name: en ? 'Console' : '콘솔', cost: en ? 'This is a Console account billed by usage' : '쓴 만큼 돈을 내는 콘솔 계정입니다', usd: 12.4 },
+        why: en ? 'The check stopped at the subscription limit. I want to finish it on the Console account.' : '구독 한도에 걸려 검산이 멈췄습니다. 콘솔 계정으로 이어서 끝내려 합니다.',
+      }
+      const extra = { ...card, id: 'shot-account-2', to: { id: 'a00002', name: 'Claude Pro', cost: en ? 'Extra usage is on, so going over the limit costs money' : '추가 사용량이 켜져 있어 한도를 넘으면 돈이 듭니다' } }
+      const cards = name === 'agent-account-card' || name === 'agent-account-card-pick' ? [card] : name === 'agent-account-card-extra' ? [extra]
+        : [{ ...card, id: 'shot-account-0', later: { id: card.to.id, name: card.to.name } }, { ...card, answer: 'switched', answeredAt: at }, { ...extra, answer: 'refused', note: en ? 'Wait until the limit resets.' : '한도가 풀릴 때까지 기다리세요.', answeredAt: at }, { ...extra, id: 'shot-account-3', answer: 'withdrawn', answeredAt: at }]
+      // 고를 수 있는 계정: 카드의 셋과 이름을 맞춘다
+      await page.route(/\/api\/claude-accounts(\?|$)/, async (route) => {
+        const res = await route.fetch(), body = await res.json().catch(() => null)
+        const accounts = [{ ...card.from, limits: { five: { used: 100 }, week: { used: 71 } }, login: true }, { ...card.to, usd: undefined, spend: { month: at.slice(0, 7), usd: 12.4, limit: 50 }, login: true }, { ...extra.to, limits: { five: { used: 22 }, week: { used: 64 } }, login: true }, { id: 'a00003', name: en ? 'Lab' : '연구실', plan: 'Claude Max', limits: { five: { used: 8 }, week: { used: 31 } }, login: true }]
+        return route.fulfill({ response: res, json: body?.accounts ? { ...body, accounts } : body })
+      })
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
+      })
+    }
     if (name.includes('agent-feedback-card') && central) {
       // 피드백 카드 (12/1): 중앙이 feedback_add로 남기려는 글이 카드로 떠 있는 것처럼(done은 올린 것 하나 · 올리지 않은 것 하나) 중앙 대화 응답만 바꾼다
       await page.goto('about:blank') // 앞 화면과 같은 주소라 새 문서로 열어야 대화를 다시 받는다 (고치던 글도 비운다)
@@ -968,6 +994,7 @@ try {
     if (name.includes('knowledge-map')) await page.waitForTimeout(1200)
     // 답한 피드백 카드의 접힌 줄은 대화 끝에 있다: 둘 다 보이게 끝까지 내린다
     if (name === 'agent-feedback-card-done') await page.locator('[data-ui="피드백 카드"]').last().scrollIntoViewIfNeeded().catch(() => {})
+    if (name === 'agent-account-card-pick') await page.locator('[data-ui="바꿀 계정 줄"][data-id="a00003"]').click({ timeout: 10_000 }).catch(() => problems.push(`${name}: 다른 계정을 고르지 못함`))
     // 다른 기기 · GitHub에 로그인 (명세 140): 앱 비밀번호를 넣어야 시작한다
     if (name === 'settings-device-account-login' || name === 'settings-github-login') await page.locator('[data-ui="앱 비밀번호 칸"] input').fill('sample-only', { timeout: 10_000 }).then(() => page.keyboard.press('Enter')).catch(() => problems.push(`${name}: 앱 비밀번호를 넣지 못함`))
     if (name === 'note-select') await page.locator('.note-ask p').filter({ visible: true }).first().click({ clickCount: 3, timeout: 10_000 }).catch(() => problems.push(`${name}: 본문 글을 고르지 못함`))
@@ -1277,7 +1304,7 @@ try {
       await page.goto('about:blank')
     }
     if (name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
-    if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-central-info' || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
