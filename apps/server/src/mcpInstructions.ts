@@ -42,6 +42,8 @@ export const SAFETY_APP = safety('manuscripts (LaTeX manuscripts)', 'physics and
 
 /** 올리기 · PR · 합치기를 묻는 법 (명세 95, agentConfirmCard.ts): 프로젝트 대화만 */
 export const CONFIRM_BRIEF = 'To push a branch of this project\'s repository, open a pull request or merge it: do not give the user terminal commands. Commit the work on a branch other than the default one and call confirm_ask; the user answers on the card and the app does the push, the pull request and the merge.'
+/** 지식 라이브러리 대화: 확정 카드를 열지 못하고(agentConfirmCard.ts), 고른 커밋을 올리는 다른 도구도 없다. 없는 길을 알리지 않고 사용자에게 말하게 한다 (12/26 피드백) */
+export const LIBRARY_PUSH_BRIEF = 'This conversation has no tool to push commits of the library repository, open a pull request or merge it on GitHub; do not try git push. When you commit there, tell the user the branch and the commits that are only on this computer; the user decides how to put them on GitHub.'
 
 /**
  * 연결할 때 에이전트에게 주는 안내: 어떤 일에 어떤 도구를 어떤 순서로 (10/15, 도구마다 설명을 따로 찾지 않게).
@@ -60,10 +62,11 @@ interface InstructionOpts {
   studyOff?: boolean
   asked?: boolean
   confirms?: boolean
+  library?: boolean
   /** add_task가 꺼진 연결 (mcpTasks.ts: 대화 id가 정해진 연결): 꺼진 도구 대신 report_task의 next를 안내한다 */
   taskChat?: boolean
 }
-export const instructionsFor = (plugins: readonly ServerPlugin[], { outside, chat, inApp, notesOff, conceptsOff, studyOff, asked, confirms, taskChat }: InstructionOpts = {}): string => (asked ? [ASKED_BRIEF] : [
+export const instructionsFor = (plugins: readonly ServerPlugin[], { outside, chat, inApp, notesOff, conceptsOff, studyOff, asked, confirms, library, taskChat }: InstructionOpts = {}): string => (asked ? [ASKED_BRIEF] : [
   'Read projects, notes, records (and answer questions), delegated tasks and concept notes of Emergence Workbench through its app server.',
   inApp
     ? 'Start: your standing guidance is already in your instructions. overview (every active project: the user\'s turn and your turn) → project_status for the project you work on (a short summary; fetch one section by name when needed) → changes_since for what changed since you last looked (other sessions, the other computer, the user). rules gives the safety rules, a longer rule (part) or another project\'s rules (project).'
@@ -79,7 +82,7 @@ export const instructionsFor = (plugins: readonly ServerPlugin[], { outside, cha
   `Delegated tasks: rules with part: "tasks" (once) → list_tasks → read_task → report_task with kind proposal when end-condition is empty (then stop), or kind result when the work is done. While working, checkpoint_task at milestones (one line: what happened, where, next). ${taskChat ? 'Work that should follow goes in next of report_task: this conversation does not create separate task files.' : 'A to-do, handoff or proposal of new work: add_task.'}`,
   'Format 2 tasks (a repository with task-format: 2, or a task with format: 2): one task per conversation and it is the report. read_task (inside the app without id: this conversation\'s task, with the user\'s opinion in section 5 and the verdict on each claim) → record_run for each calculation, formal check or build → report_task without kind: summary, process, issues as Markdown sections, claims (one judgeable sentence each, with evidence), next, outputs; only the fields you send change. The user judges each claim, confirms the plan and closes the task; you never write those. If the title is Korean, pass slug.',
   'When you finish a piece of work: add_journal with one or two sentences on what you did and the files you touched.',
-  ...(confirms ? [CONFIRM_BRIEF] : []), // 명세 95
+  ...(confirms ? [library ? LIBRARY_PUSH_BRIEF : CONFIRM_BRIEF] : []), // 명세 95
   ...(outside ? [FEEDBACK_INSTRUCTION] : []), ...plugins.flatMap((p) => (p.mcp && (chat || !p.mcp.perChat) ? [p.mcp.instructions] : [])),
   'Find a note: list_notes (status filter). Agent edits waiting for the user: list_edit_reviews.',
   'The user\'s turn (notes to review, task results to judge, agent edits) is for the user; never act on it for them.',
