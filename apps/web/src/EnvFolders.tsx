@@ -1,4 +1,4 @@
-// 설정 › 에이전트 › 환경 (명세 138, 시안 「환경 설정」의 「하나씩 열기」). 네트워크와 막힌 일은 EnvNetwork.tsx. 도구 · 권한은 아직 여기서 정하지 않는다
+// 설정 › 에이전트 › 환경 (명세 138, 시안 「환경 설정」의 「하나씩 열기」). 네트워크와 막힌 일은 EnvNetwork.tsx. 도구는 EnvTools.tsx
 import type { ChatEnv } from '@rw/core'
 import type { AddFolderBody, EnvFoldersView } from '@rw/core/contract/envFolders'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -7,6 +7,7 @@ import { api, pickFolder } from './api'
 import { HERE, pickFolderLabel, t } from './i18n'
 import { ENV_NAMES } from './envNames'
 import { byName, EnvBlockedList, EnvNetwork, homeShort, netCell } from './EnvNetwork'
+import { EnvTools } from './EnvTools'
 import { FolderIcon } from './fileIcons'
 import { Icon } from './icons'
 import { Button, IconButton, TextButton } from './parts/Button'
@@ -183,6 +184,7 @@ export function EnvOne({ e, others, home, onSaved }: { e: Env; others: Env[]; ho
     {error && !adding && !ask && <p className="error-text" role="alert">{error.message}</p>}
     {e.env === 'project' && <p className="set-desc">{t('「읽기와 수정」 폴더는 이 환경의 대화가 셸 명령으로만 수정합니다.', 'Conversations in this environment edit a "Read and edit" folder with shell commands only.')}</p>}
     <EnvNetwork env={e.env} net={e.net} onSaved={onSaved} />
+    <EnvTools env={e.env} />
     <EnvBlockedList blocked={e.blocked} home={home} />
     </div>
     {adding && <AddFolder first={adding} central={e.env === 'central'} busy={add.isPending} error={add.error?.message} onClose={() => { setAdding(undefined); add.reset() }}

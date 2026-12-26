@@ -541,6 +541,7 @@ export const DEFAULT_SCREENS = [
   ['settings-env-long', '#/settings/agents/environments/project', '폴더 찾기'],
   ['settings-env-long-fixed', '#/settings/agents/environments/project', '앱이 정한 폴더', ['[data-ui="앱이 정한 폴더 목록"] > summary']],
   ['settings-env-long-sites', '#/settings/agents/environments/project', '사이트 이름', ['네트워크 줄']],
+  ['settings-env-tools', '#/settings/agents/environments/project', '도구 창', ['도구 줄']],
   ['settings-env-nowalls', '#/settings/agents/environments/app', '격리 없는 환경'],
   // 대화의 계정 (12/1): 모델 단추에 지금 도는 계정, 메뉴의 계정에 「설정을 따름」과 직접 고른 계정
   ['agent-account', '#/agent/{done}', '계정 직접 고르기', ['모델 고르기']],
@@ -769,6 +770,7 @@ export const PHONE_SCREENS = [
   ['phone-env-project', '#/settings/agents/environments/project', '추가한 폴더'],
   ['phone-env-long', '#/settings/agents/environments/project', '폴더 찾기'],
   ['phone-env-long-sites', '#/settings/agents/environments/project', '사이트 이름', '[data-ui="네트워크 줄"]'],
+  ['phone-env-tools', '#/settings/agents/environments/project', '도구 창', '[data-ui="도구 줄"]'],
   // 폰의 키 창 (명세 140): 앱 비밀번호를 새로 정하는 일은 컴퓨터에서만 하므로 링크 대신 글
   ['phone-ai-key-dialog', '#/settings/agents/accounts', '앱 비밀번호 칸', '[data-ui="Gemini API 키 줄"] [data-ui="키 넣기"]'],
   ['phone-next-accounts', '#/settings/agents/accounts', '이어서 할 계정'],

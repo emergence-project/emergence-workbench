@@ -2539,5 +2539,9 @@
   "앱 비밀번호 확인 창": "App password confirmation dialog",
   "앱 비밀번호 정하기 창": "Set app password dialog",
   "앱 비밀번호 바꾸기 창": "Change app password dialog",
-  "앱 비밀번호 잊었을 때 창": "Forgot app password dialog"
+  "앱 비밀번호 잊었을 때 창": "Forgot app password dialog",
+  "도구 목록": "Tool list",
+  "도구 찾기": "Find a tool",
+  "도구 창": "Tools dialog",
+  "환경의 도구": "Environment tool"
 }
