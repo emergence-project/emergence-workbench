@@ -21,6 +21,7 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { boxedServerEnv, isBoxed, launcherEnv, serverArgs } from './boxed.mjs'
 import { sampleDir } from './sample-dir.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -42,9 +43,9 @@ if (await fetch(base).then(() => true, () => false)) {
 if (!process.env.SHOTS_SKIP_BUILD && await run('pnpm', ['--filter', '@rw/web', 'build']) !== 0) process.exit(1)
 const sandbox = sampleDir(root, 'browser')
 fs.rmSync(sandbox, { recursive: true, force: true })
-const server = spawn(path.join(root, 'apps/server/node_modules/.bin/tsx'), ['apps/server/src/server.ts'], {
+const server = spawn(process.execPath, serverArgs(root), {
   cwd: root, stdio: ['ignore', 'inherit', 'inherit'],
-  env: { ...process.env, RW_SANDBOX: '1', RW_SANDBOX_DIR: sandbox, RW_STATIC: '1', RW_PORT: String(port) },
+  env: { ...process.env, ...launcherEnv(root), ...boxedServerEnv(isBoxed()),RW_SANDBOX: '1', RW_SANDBOX_DIR: sandbox, RW_STATIC: '1', RW_PORT: String(port) },
 })
 let code = 1
 try {
