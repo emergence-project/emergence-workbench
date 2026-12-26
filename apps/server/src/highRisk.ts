@@ -53,25 +53,29 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
       'packages/core/src/spec-doc.mjs', 'packages/core/src/spec-doc.d.mts',
       // 다르게 정한 판단이 사용자의 말인지 가리는 곳 (명세 133 PR 7)
       'packages/core/src/spec-progress.mjs', 'packages/core/src/spec-progress.d.mts', 'apps/server/src/appDocsCourse.test.ts'] },
-  // 아래 셋은 12/26 사용자 결정: 느슨해지면 안전이 풀리는 파일만 넣는다. 벽을 받아 쓰기만 하는 실행기(agentRunner.ts 등)와 화면에 보이기만 하는 파일은 뺀다
+  // 아래 셋은 12/26 사용자 결정: 느슨해지면 안전이 풀리는 파일만 넣는다. 벽을 받아 쓰기만 하는 실행기(agentRunner.ts 등), 화면에 보이기만 하는 파일, 여러 일을 함께 맡는 넓은 라우트(routes/agentChats.ts 등)는 뺀다
   { key: 'wall', ko: '격리 벽을 짜고 켜는 코드', en: 'code that builds the isolation wall and turns it on', extra: true,
     paths: [
-      // 켜는 스위치와, 격리 안의 명령이 앱에 일을 시키지 못하게 하는 열쇠 (appBox.ts 머리: 둘은 함께여야 벽이다)
-      'apps/server/src/appBox.ts', 'apps/server/src/appKey.ts',
-      // 열어 줄 폴더 · 로그인 파일 · 사이트
-      'apps/server/src/envFolders.ts', 'apps/server/src/envNet.ts',
+      // 켜는 스위치와, 격리 안의 명령이 앱에 일을 시키지 못하게 하는 열쇠 (appBox.ts 머리: 둘은 함께여야 벽이다). service.sh의 box가 스위치를 켜고 끈다
+      'apps/server/src/appBox.ts', 'apps/server/src/appKey.ts', 'scripts/service.sh',
+      // 이 컴퓨터가 격리를 띄울 수 있나 (sandboxReady): 아니라고 답하면 벽 없이 돈다
+      'apps/server/src/agentIsolation.ts',
+      // 닫는 뿌리(wallRoots)와 열어 줄 폴더 · 로그인 파일 · 사이트. 더하는 것은 사용자만: 화면(라우트)과 에이전트가 청하는 카드
+      'apps/server/src/envFolderParts.ts', 'apps/server/src/envFolders.ts', 'apps/server/src/envNet.ts', 'apps/server/src/routes/envFolders.ts', 'apps/server/src/agentEnvAsk.ts',
       // Codex의 벽: 권한 묶음, 실제로 막히는지 보기, 이음쇠, 격리 안의 저장소 찾기
       'apps/server/src/codexBox.ts', 'apps/server/src/codexProfile.ts', 'apps/server/src/codexInner.ts', 'apps/server/codexbox/',
       // 문서 컴파일과 검사 명령의 벽
       'apps/server/src/texBox.ts', 'apps/server/src/plugins/verification/checkBox.ts'] },
   { key: 'money', ko: '돈이 드는 계정 판정과 돈 한도에서 멈추는 코드', en: 'code that judges paid accounts and stops at money limits', extra: true,
     paths: [
-      // 판정 (paid · costlyPick)과, 에이전트가 그런 계정을 고르면 거절하는 곳
-      'apps/server/src/claudeAccounts.ts', 'apps/server/src/routes/claudeAccounts.ts',
-      // 저절로 이어 가는 길: 계정마다 쓸 만큼 · 돈이 들면 잇지 않음
-      'apps/server/src/nextAccounts.ts', 'apps/server/src/agentNextChats.ts',
-      // 사용자 없이 도는 맡긴 명세: 돈이 들 수 있으면 멈춤
-      'apps/server/src/agentEntrust.ts', 'apps/server/src/entrust.ts',
+      // 판정의 본체 (claudePaid · codexPaid)와 그것이 읽는 추가 사용량 · 크레딧 · 남은 한도
+      'apps/server/src/agentAccounts.ts', 'apps/server/src/agentLimits.ts',
+      // 계정마다 판정을 부르는 곳 (paid · costlyPick), 에이전트가 그런 계정을 고르면 거절하는 곳, 계정을 뺄 때 그런 계정으로 넘어가지 않게 하는 곳
+      'apps/server/src/claudeAccounts.ts', 'apps/server/src/routes/claudeAccounts.ts', 'apps/server/src/accountRemove.ts',
+      // 저절로 이어 가는 길: 계정마다 쓸 만큼(사용자만 정함) · 돈이 들면 잇지 않음
+      'apps/server/src/nextAccounts.ts', 'apps/server/src/routes/nextAccounts.ts', 'apps/server/src/agentNextChats.ts',
+      // 사용자 없이 도는 맡긴 명세: 돈이 들 수 있으면 멈춤 · 시작은 화면의 사용자만
+      'apps/server/src/agentEntrust.ts', 'apps/server/src/entrust.ts', 'apps/server/src/routes/entrust.ts',
       // 사용자가 승인할 때만 돈이 드는 계정으로 바꾸는 카드
       'apps/server/src/agentAccountCard.ts'] },
   { key: 'git', ko: 'git을 격리해 돌리거나 브랜치 · 커밋을 쓰는 코드', en: 'code that runs git in isolation or writes branches and commits', extra: true,
