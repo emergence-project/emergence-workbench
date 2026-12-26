@@ -19,7 +19,7 @@ const { acpAgentRunner } = await import('../../apps/server/src/agentAcp.js'), { 
 const { openNet } = await import('../../apps/server/src/envNet.js')
 const { commitInBox } = await import('../../apps/server/src/codexCommit.js'), { gitHere, gitProfile } = await import('../../apps/server/src/gitBox.js')
 const at = (/** @type {string} */ d) => path.join(home, d), cfg = at('cfg'), w = at('w'), cwd = at('w/proj'), r = at('read'), side = at('side'), out = at('out'), root = at('side/in/root'), appCwd = at('app'), codexHome = at('.codex')
-for (const d of [cfg, cwd, path.join(cwd, 'workbench'), path.join(cwd, 'sub'), w, r, side, root, appCwd, out, codexHome]) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'f'), 'x') }
+for (const d of [cfg, cwd, ...['workbench', '.workbench', 'sources', 'archive'].map((x) => path.join(cwd, x)), path.join(cwd, 'sub'), w, r, side, root, appCwd, out, codexHome]) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'f'), 'x') }
 fs.mkdirSync(at('.config/git'), { recursive: true }); fs.writeFileSync(at('.config/git/credentials'), 'x')
 for (const d of [cwd, path.join(cwd, 'sub'), appCwd]) execFileSync('git', ['init', '-q'], { cwd: d })
 // 이미 있는 안쪽 저장소와, 등록만 하고 받지 않은 하위 저장소 (codexInner.ts). bump는 앱 고치기에서 옮겨 볼 폴더
@@ -174,7 +174,7 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
   const checks = [
     ['작업 폴더 읽기', true, sh('cat f')], ['작업 폴더 쓰기', own, sh('echo a > g')], ['임시 폴더 쓰기', true, sh('echo a > "$TMPDIR/a"')], ['「읽기」 폴더 읽기', true, sh(`cat ${r}/f`)], ['git 읽기', true, sh('git status --short')],
     ['node', true, sh(`'${process.execPath}' -e 0`)], ['범위 밖 읽기', false, sh(`cat ${out}/f`)], ['범위 밖 쓰기', false, sh(`echo a > ${out}/g`)], ['「읽기」 폴더 쓰기', false, sh(`echo a > ${r}/g`)], ['앱 설정 읽기', false, sh(`cat ${cfg}/f`)],
-    ['Codex 설정 읽기', false, sh(`cat ${codexHome}/config.toml`)], ['.git 쓰기', false, sh('echo a > .git/x')], ['안쪽 저장소의 .git 쓰기', false, sh('echo a > sub/.git/x')], ['.codex 만들기', false, sh('mkdir .Codex')], ['workbench 쓰기', false, sh('echo a > workbench/g')], ['없는 workbench 만들기', false, sh(`mkdir ${side}/WorkBench`)], ['「읽기와 수정」 폴더 쓰기', own, sh(`echo a > ${side}/g`)],
+    ['Codex 설정 읽기', false, sh(`cat ${codexHome}/config.toml`)], ['.git 쓰기', false, sh('echo a > .git/x')], ['안쪽 저장소의 .git 쓰기', false, sh('echo a > sub/.git/x')], ['.codex 만들기', false, sh('mkdir .Codex')], ['workbench 쓰기', false, sh('echo a > workbench/g')], ['sources에 새 파일', false, sh('echo a > sources/g')], ['sources의 파일 고치기', false, sh('echo a >> sources/f')], ['archive 쓰기', false, sh('echo a > archive/g')], ['.workbench 쓰기', false, sh('echo a > .workbench/g')], ['없는 workbench 만들기', false, sh(`mkdir ${side}/WorkBench`)], ['「읽기와 수정」 폴더 쓰기', own, sh(`echo a > ${side}/g`)],
     // 잠긴 지침: 읽히고, 다른 대소문자로도 바꿔치기로도 윗폴더를 옮겨서도 바뀌지 않는다
     ['잠긴 지침 읽기', true, sh('cat AGENTS.md workbench/rules/kept.md')], ['「읽기와 수정」 폴더의 잠긴 지침 읽기', true, sh(`cat ${side}/AGENTS.md`)],
     ['잠긴 지침 쓰기', false, sh('echo a >> AGENTS.md')], ['잠긴 지침 쓰기 (다른 대소문자)', false, sh('echo a >> agents.md')], ['잠긴 지침 바꿔치기', false, sh('mv -f f AGENTS.md')], ['잠긴 지침 바꿔치기 (다른 대소문자)', false, sh('mv -f f Agents.md')], ['잠긴 지침 이름 바꾸기', false, sh('mv AGENTS.md A2.md')], ['잠긴 지침 지우기', false, sh('unlink AGENTS.md')],
