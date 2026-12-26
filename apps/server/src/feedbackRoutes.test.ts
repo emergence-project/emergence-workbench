@@ -4,8 +4,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import YAML from 'yaml'
+import { feedbackBucket } from '@rw/core'
 import { buildApp } from './app.js'
-import { addFeedbackComment, editFeedbackNote, readFeedbackComments, readFeedbackReviews, setFeedbackReview } from './feedback.js'
+import { addFeedbackComment, editFeedbackNote, FEEDBACK_TEXT_MAX, listAllFeedback, readFeedbackComments, readFeedbackReviews, setFeedbackReview } from './feedback.js'
 import { fixture, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
@@ -46,6 +47,30 @@ describe('앱 피드백', () => {
     const commit = '2e8a68b575c54a14bc2c34c6cbf85f8df9c15f01'
     expect(await versionOf('release', { commit, builtAt: '2026-12-14T02:58:24Z', version: '0.4.0' })).toEqual(['0.4.0 (2e8a68b)', '0.4.0 (2e8a68b)'])
     expect(await versionOf('test-build', { commit, builtAt: '2026-12-14T02:58:24Z' })).toEqual(['2e8a68b', '2e8a68b'])
+  })
+
+  it('긴 글을 말없이 자르지 않는다: 남기기 · 고치기 · 코멘트 모두 끝까지 남고, 한도를 넘으면 거절한다', async () => {
+    const dir = path.join(tmp, 'feedback-long')
+    const fb = buildApp({ configDir: path.join(tmp, 'config-fb-long'), feedbackDir: dir })
+    const send = (method: 'POST' | 'PATCH', url: string, payload: object) => fb.inject({ method, url, payload })
+    const long = `${'가나다라 '.repeat(1500)}끝말`
+    const { entry } = (await send('POST', '/api/feedback', { kind: '수정', target: '소개', text: long })).json()
+    const item = async () => (await fb.inject({ method: 'GET', url: '/api/feedback/all' })).json().entries[0]
+    expect((await item()).text.endsWith('끝말')).toBe(true)
+    expect((await send('PATCH', '/api/feedback', { ...entry, text: `${long} 고침` })).statusCode).toBe(200)
+    expect((await item()).text.endsWith('끝말 고침')).toBe(true)
+    const key = (await item()).key
+    const { comment } = (await send('POST', '/api/feedback/comment', { key, note: long })).json()
+    expect(comment.note.endsWith('끝말')).toBe(true)
+    expect((await send('PATCH', '/api/feedback/review', { key, at: comment.at, note: `${long} 고침` })).statusCode).toBe(200)
+    expect((await item()).comments[0].note.endsWith('끝말 고침')).toBe(true)
+
+    const over = '가'.repeat(FEEDBACK_TEXT_MAX + 1)
+    expect((await send('POST', '/api/feedback', { kind: '수정', target: '소개', text: over })).statusCode).toBe(400)
+    expect((await send('PATCH', '/api/feedback', { ...entry, text: over })).statusCode).toBe(400)
+    expect((await send('POST', '/api/feedback/comment', { key, note: over })).statusCode).toBe(400)
+    expect((await send('PATCH', '/api/feedback/review', { key, at: comment.at, note: over })).statusCode).toBe(400)
+    await fb.close()
   })
 
   it('부위 없이 적은 의견은 "(부위 없음)"으로 쌓인다 (피드백 모드의 "부위 없이 적기")', async () => {
@@ -380,6 +405,31 @@ describe('승인·반려', () => {
     expect((await put({ key: '2026-10-04 14:10 홈', verdict: '논의', note: '시안 먼저' })).json().review).toMatchObject({ verdict: '논의', note: '시안 먼저' })
     expect((await put({ key: '2026-10-04 14:10 홈', verdict: '진행', note: '다른 화면도' })).json().review).toMatchObject({ verdict: '진행' })
     expect((await put({ key: '2026-10-04 14:10 홈', verdict: '승인' })).statusCode).toBe(200)
+    await fb.close()
+  })
+
+  it('일부 반영에서는 통과한 완료 조건만 승인하고, 항목은 남은 조건과 함께 열려 있다 (12/26 사용자 결정)', async () => {
+    const dir = path.join(tmp, 'feedback-review-part')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, '2026-10-04.md'), '## 13:54 · 수정 · 홈\n\n고쳐\n\n## 14:00 · 수정 · 홈\n\n또\n')
+    fs.writeFileSync(path.join(dir, 'status.yaml'), [
+      '"2026-10-04 13:54 홈":\n  state: 반영\n  commit: "#1"\n  handled_at: 2026-10-04T14:00\n  done_when:\n    - { text: ㄱ, pr: true }\n    - { text: ㄴ }',
+      '"2026-10-04 14:00 홈":\n  state: 반영\n  commit: "#2"\n  handled_at: 2026-10-04T14:00\n  done_when:\n    - { text: ㄷ }',
+    ].join('\n') + '\n')
+    const fb = buildApp({ configDir: path.join(tmp, 'config-fb-review-part'), feedbackDir: dir })
+    const put = (body: object) => fb.inject({ method: 'PUT', url: '/api/feedback/review', payload: body })
+    const key = '2026-10-04 13:54 홈'
+    expect((await put({ key, verdict: '승인' })).statusCode).toBe(400) // 전체 승인은 그대로 받지 않는다
+    expect((await put({ key, verdict: '진행', part: true })).statusCode).toBe(400)
+    expect((await put({ key: '2026-10-04 14:00 홈', verdict: '승인', part: true })).statusCode).toBe(400) // 통과한 것이 없다
+    expect((await put({ key, verdict: '승인', part: true })).json().review).toMatchObject({ verdict: '승인', approved: ['ㄱ'] })
+    const read = () => listAllFeedback(dir).find((e) => e.key === key)!
+    expect(feedbackBucket(read())).toBe('확인 필요')
+    expect((await put({ key, verdict: '승인', part: true })).statusCode).toBe(400) // 두 번 승인할 것은 없다
+    // 남은 것을 시켜도 승인한 조건은 이력에 남는다
+    expect((await put({ key, verdict: '진행' })).statusCode).toBe(200)
+    expect(read().review!.history!.at(-1)).toMatchObject({ verdict: '승인', approved: ['ㄱ'] })
+    expect(feedbackBucket(read())).toBe('대기')
     await fb.close()
   })
 

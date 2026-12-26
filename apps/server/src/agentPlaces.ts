@@ -112,6 +112,20 @@ export function placer(roots: string[], o: { noGit?: boolean } = {}): (abs: stri
   }
 }
 
+/** 견주는 꼴: 맥 · 윈도우의 디스크는 대소문자를 가리지 않는다 (아직 없는 열쇠 폴더의 이름도 견준다) */
+const fold = (p: string) => { const s = p.normalize('NFC'); return process.platform === 'linux' ? s : s.toLowerCase() }
+/** a가 b 안이거나 같은가. 뿌리(/)는 모두를 품는다 (isInside는 뿌리를 품지 않는 것으로 본다) */
+export const within = (a: string, b: string): boolean => b === path.parse(b).root || isInside(fold(b), fold(a))
+
+/** 대화를 연 때의 실제 자리(roots) 가운데 지금도 그 자리인 것 (명세 138): 그사이 다른 곳을 가리키게 된 폴더는 판정의 뿌리로 쓰지 않는다 */
+export const fixedRoots = (roots: string[]): string[] => roots.filter((r) => realPlace(r) === r)
+/** 읽는 도구의 판정이 쓸 뿌리. 벽(open)이 선 대화는 연 때의 자리에 그대로 있는 폴더만: 작업 폴더(repo)도 벽이 연 자리일 때만 */
+export function readRoots(repo: string, readable: string[], open?: string[]): string[] {
+  if (!open) return [repo, ...readable]
+  const roots = fixedRoots([...open, ...readable]), at = realPlace(path.resolve(repo))
+  return at && roots.includes(at) ? [repo, ...roots] : roots
+}
+
 /** 있는 마디까지는 디스크에 적힌 이름(대소문자)으로, 없는 마디부터는 글자 그대로 */
 function onDisk(place: string): string {
   const rest: string[] = []
@@ -168,6 +182,14 @@ export function writePlace(repo: string, paths: string[]): WritePlace | null {
   if (!first || found.some((f) => f.file !== first.file)) return null
   return { file: first.file, all: [...new Set([first.file, ...found.flatMap((f) => f.all)])] }
 }
+
+/** 환경의 벽 (명세 138) 밖을 파일 도구로 읽으려 할 때의 거절: 묻지 않는다. 폴더는 사용자가 설정에서 더한다 */
+export const wallDenied = (abs: string): { kind: 'deny'; reason: string; message: string } => ({
+  kind: 'deny', reason: t(`이 대화의 환경에 없는 폴더라 읽지 않습니다. 설정 › 에이전트 › 환경에서 추가할 수 있습니다: ${abs}`, `Not a folder of this conversation's environment, so it is not read. You can add it in Settings › Agents › Environments: ${abs}`),
+  message: `${abs} is outside the folders this conversation may read (its work folder, the folders of its environment and tool folders). Shell commands cannot read it either. Do not try another way. If you need it, call env_request with the folder and the reason, and go on with other work; the user answers on a card.`,
+})
+/** 벽 안에서 찾는 Glob 무늬가 별표 뒤에서 위 폴더로 나가거나 중괄호 안에 다른 뿌리를 적지 않았는가 */
+export const wallGlob = (pattern: string): boolean => { const wild = pattern.search(/[*?[{]/); return wild < 0 || !/(^|\/|[{,])(\.\.|~)(\/|[},]|$)|[{,]\//.test(pattern.slice(wild)) }
 
 /** 폴더 밖 읽기 카드의 까닭. 앱 고치기 대화는 등록한 프로젝트도 묻고 읽는다: 막은 까닭은 작업 폴더 밖이라서다 (명세 125) */
 export const outsideRead = (app: boolean, abs: string) => app

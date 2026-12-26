@@ -45,7 +45,7 @@ function HandOverBlockDialog({ rid, b, onClose }: { rid: string; b: Verification
     } catch (e) { setError(failText(e)); setBusy(false) }
   }
   return (
-    <Dialog title={t('블록 맡기기', 'Hand over the block')} ui="블록 맡기기 창" onClose={onClose} footer={<>
+    <Dialog title={t('블록 맡기기', 'Hand over the block')} ui="블록 맡기기" onClose={onClose} footer={<>
       {pick}
       <span className="sp" />
       <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>

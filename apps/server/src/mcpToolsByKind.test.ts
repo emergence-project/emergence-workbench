@@ -37,6 +37,11 @@ describe('대화 종류마다 받는 도구', () => {
     expect(await c.callTool({ name: 'add_journal', arguments: { project: 'p', text: 'x' } }).then((r) => !!r.isError, () => true)).toBe(true)
   })
 
+  it('개발 현황은 앱을 고치는 대화만 받고, 묻지 않고 부른다 (명세 133)', async () => {
+    for (const [kind, o] of Object.entries(KINDS)) expect((await toolsOf(o)).names.includes('dev_status'), kind).toBe(kind === '앱 고치기 · 피드백')
+    expect(judge(appCtx, 'mcp__workbench__dev_status', {}).kind).toBe('allow')
+  })
+
   it('연구를 고치는 대화와 앱 밖 입구는 연구 쓰기 도구를 그대로 받고, 판정의 표에도 남는다', async () => {
     for (const o of [KINDS['프로젝트']!, KINDS['앱 밖 개발']!]) expect((await toolsOf(o)).names).toEqual(expect.arrayContaining(['edit_note', 'add_record', 'add_journal']))
     expect(mcpToolKinds().get('edit_note')).toBe('write')

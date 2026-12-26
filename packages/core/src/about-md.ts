@@ -5,8 +5,8 @@
  *
  * ---
  * id: edits                        # 주소 #/about/<쪽>/<id> (없으면 쪽 안 순서)
- * title: { ko: 수정 검토, en: Edit review }
- * summary:                         # 한 줄 요약 (필수): 에이전트가 먼저 받는 글
+ * title: { ko: 수정 검토, en: Edit review }   # 영어가 없으면 title: 수정 검토
+ * summary:                         # 한 줄 요약 (필수): 에이전트가 먼저 받는 글. 영어가 없으면 summary: … 한 줄
  *   ko: …
  *   en: …
  * code: [apps/web/src/AgentEditsPage.tsx, apps/server/src/agentEdits*.ts]   # 구현 파일 glob (기능 절은 필수)
@@ -42,9 +42,10 @@
  *   - 다시 볼 때: …
  *   - 출처: …
  *   결정 줄의 꼴은 아래 ABOUT_DECISION_STRICT_FROM 설명을 본다 (12/12 할 일 17)
- * (카드만) ### 목적 · ### 의도 · ### 종결 조건 · ### 범위 밖 · ### 중단 조건 · ### 구성요소 · ### 끄면 달라지는 것
+ * (카드만) ### 목적 · ### 의도 · ### 완료 조건(옛 이름 종결 조건) · ### 범위 밖 · ### 중단 조건 · ### 구성요소 · ### 끄면 달라지는 것
  * <!-- en -->
- * - 같은 모양의 영어 (결정 아래 줄은 Why · Revisit when · Source · Replaces; ### Keep, ### Decisions, ### Purpose, ### Intent, ### Done when, ### Out of scope, ### Stop when, ### Components, ### When off)
+ * (<!-- en -->부터는 없어도 된다. 없으면 영어 자리에 한국어 글이 들어가고 untranslated가 된다, 명세 133)
+ * - 같은 모양의 영어 (결정 아래 줄은 Why · Revisit when · Source · Replaces; ### Keep, ### Decisions, ### Purpose, ### Intent, ### Done condition (formerly Done when), ### Out of scope, ### Stop when, ### Components, ### When off)
  */
 import { frontMatter } from './front-matter.js'
 
@@ -85,7 +86,7 @@ export interface AboutMdBody {
   decisions: AboutLine[]
   /** decisions[i] 아래 줄 (까닭 · 다시 볼 때 · 출처 · 바꾼 것). decisions와 길이가 같다 */
   decisionNotes: AboutDecisionNote[][]
-  /** 카드의 칸 (12/7 소개 기준, 카드만): 목적 · 의도 · 종결 조건 · 범위 밖 · 중단 조건 · 구성요소(정의) · 끄면 달라지는 것(확장) */
+  /** 카드의 칸 (12/7 소개 기준, 카드만): 목적 · 의도 · 완료 조건 · 범위 밖 · 중단 조건 · 구성요소(정의) · 끄면 달라지는 것(확장) */
   purpose: AboutLine[]
   intent: AboutLine[]
   done: AboutLine[]
@@ -98,7 +99,7 @@ export interface AboutMdBody {
 /** 카드 (12/7 소개 기준): 정의 · 기능 · 확장 */
 export type AboutCard = 'definition' | 'feature' | 'extension'
 export const ABOUT_CARDS: readonly AboutCard[] = ['definition', 'feature', 'extension']
-/** 단계: 본체 · 기본 확장 · 선택 확장 (building/core-and-extensions) */
+/** 단계: 본체 · 기본 확장 · 선택 확장 (ext/core-and-extensions) */
 export type AboutTier = 'core' | 'default' | 'optional'
 export const ABOUT_TIERS: readonly AboutTier[] = ['core', 'default', 'optional']
 /** 기능 카드의 상태: 진행 · 완료 · 중단 */
@@ -118,10 +119,13 @@ const REQUIRED: Record<AboutCard, readonly CardGroup[]> = {
 const OPTIONAL: Record<AboutCard, readonly CardGroup[]> = { definition: [], feature: [], extension: ['keep', 'decisions'] }
 /** 칸의 한국어 이름 (오류 글) */
 export const ABOUT_GROUP_NAMES: Record<CardGroup, { ko: string; en: string }> = {
-  purpose: { ko: '목적', en: 'Purpose' }, intent: { ko: '의도', en: 'Intent' }, done: { ko: '종결 조건', en: 'Done when' },
+  purpose: { ko: '목적', en: 'Purpose' }, intent: { ko: '의도', en: 'Intent' }, done: { ko: '완료 조건', en: 'Done condition' },
   outOfScope: { ko: '범위 밖', en: 'Out of scope' }, stop: { ko: '중단 조건', en: 'Stop when' }, components: { ko: '구성요소', en: 'Components' },
   whenOff: { ko: '끄면 달라지는 것', en: 'When off' }, keep: { ko: '지킬 것', en: 'Keep' }, decisions: { ko: '결정', en: 'Decisions' },
 }
+
+/** 전에 쓴 칸 이름: 지금 글의 제목을 그대로 두고 화면은 지금 이름으로 보인다 (명세 133 PR 6c) */
+const OLD_GROUP_NAMES: Record<string, CardGroup> = { '종결 조건': 'done', 'Done when': 'done' }
 
 /** 절 종류: 기능(파일 · 도구로 찾음) · 규범(어느 파일에나 걸림) · 참조(용어 · 기호) */
 export type AboutKind = 'feature' | 'norm' | 'reference'
@@ -135,6 +139,8 @@ const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 export interface AboutMd {
   id?: string
   kind: AboutKind
+  /** 영어 글이 다 있지 않다: 없는 자리(제목 · 요약 · 본문)에는 한국어 글이 들어 있다. 영어 화면이 「번역 전」을 보인다 (명세 133) */
+  untranslated?: boolean
   /** 이 절이 보이는 에이전트 스킬 이름 */
   skill?: string
   /** 한국어 본문의 정본 파일 (저장소 기준 경로, 예: .agents/rules/working.md) */
@@ -231,7 +237,7 @@ export function aboutInline(s: string): AboutLine {
 }
 
 const GROUPS: Record<string, CardGroup> = Object.fromEntries(
-  Object.entries(ABOUT_GROUP_NAMES).flatMap(([g, n]) => [[n.ko, g], [n.en, g]]),
+  [...Object.entries(ABOUT_GROUP_NAMES).flatMap(([g, n]) => [[n.ko, g], [n.en, g]]), ...Object.entries(OLD_GROUP_NAMES)],
 ) as Record<string, CardGroup>
 
 /** 결정 아래 줄 "까닭: …" (ko · en 이름 모두 읽는다) */
@@ -293,10 +299,19 @@ function body(text: string): AboutMdBody {
 
 const pair = (v: Val | undefined): { ko: string; en: string } | undefined =>
   v && typeof v === 'object' && !Array.isArray(v) ? { ko: String(v.ko ?? ''), en: String(v.en ?? '') } : undefined
+/** 제목 · 요약: 한국어만 적은 한 줄도 받고, 영어가 비면 한국어를 넣는다 */
+const koFirst = (v: Val | undefined): { ko: string; en: string; noEn: boolean } | undefined => {
+  const p = typeof v === 'string' && v ? { ko: v, en: '' } : pair(v)
+  return p && { ko: p.ko, en: p.en || p.ko, noEn: !p.en }
+}
 const list = (v: Val | undefined): Val[] => (Array.isArray(v) ? v : v === undefined || v === '' ? [] : [v])
+
+/** 정본이 영어인 글인가: 에이전트에게는 번역이 아니라 정본을 준다 (about-guide.ts aboutText) */
+export const isEnglishSource = (file: string | undefined): boolean => !!file?.startsWith('.agents/rules/')
 
 /**
  * 머리말 source:가 가리키는 정본 파일(.agents/…)의 본문을 한국어 본문 맨 앞에 넣은 절 글 (12/7 지침 정본 .agents/).
+ * 규칙(.agents/rules/)의 정본은 영어라 영어 본문에 넣고, 한국어 쪽은 절 파일에 적은 번역이다 (결정 D2, 명세 133).
  * 정본 파일의 첫 제목(# …)은 빼고, 머리말의 description은 summary.ko로 넣는다. read는 저장소 기준 경로 → 글(없으면 undefined).
  * 절 파일을 읽는 쪽(화면 md.tsx · 서버 aboutFiles.ts · 검사 스크립트)이 parseAboutMd 앞에 부른다. source가 없으면 그대로
  */
@@ -309,11 +324,16 @@ export function aboutWithSource(text: string, read: (file: string) => string | u
   const sfm = frontMatter(src)
   const raw = sfm?.yaml.match(/^description:[ \t]*(.+)$/m)?.[1]?.trim()
   const desc = raw?.startsWith('"') ? String(JSON.parse(raw)) : raw
-  const body = (sfm ? sfm.body : src).replace(/^\s*# [^\n]*\n/, '').trim()
+  // 절 본문은 「- 」 항목뿐이다: 정본의 작은 제목(## …)은 굵은 항목으로 바꾼다
+  const body = (sfm ? sfm.body : src).replace(/^\s*# [^\n]*\n/, '').replace(/^## +(.+?)[ \t]*$/gm, '- **$1**').trim()
   let yaml = fm.yaml
   if (desc !== undefined) {
     if (/^summary:\n {2}ko:/m.test(yaml)) throw new Error(`source 파일에 description이 있으면 summary.ko를 쓰지 않습니다: ${file}`)
     yaml = yaml.replace(/^summary:[ \t]*$/m, `summary:\n  ko: ${desc}`)
+  }
+  if (isEnglishSource(file)) {
+    if (!/^<!--\s*en\s*-->[ \t]*$/m.test(fm.body)) throw new Error(`영어 정본을 보이는 절에는 <!-- en --> 줄이 있어야 합니다: ${file}`)
+    return `---${fm.eol}${yaml}${fm.eol}---${fm.eol}${fm.body.replace(/^<!--\s*en\s*-->[ \t]*$/m, () => `<!-- en -->\n${body}\n`)}`
   }
   const rest = fm.body.replace(/^\s*<!--\s*ko\s*-->[ \t]*\n/, '')
   return `---${fm.eol}${yaml}${fm.eol}---${fm.eol}<!-- ko -->\n${body}\n\n${rest}`
@@ -323,28 +343,31 @@ export function parseAboutMd(text: string): AboutMd {
   const fm = frontMatter(text)
   if (!fm) throw new Error('소개 절 파일에 머리말(---)이 없습니다')
   const y = aboutYaml(fm.yaml)
-  const title = pair(y.title)
-  if (!title?.ko || !title.en) throw new Error('소개 절 머리말에 title: { ko, en }이 없습니다')
+  const title = koFirst(y.title)
+  if (!title?.ko) throw new Error('소개 절 머리말에 title(한국어 제목)이 없습니다')
+  const summary = koFirst(y.summary)
   const halves = fm.body.split(/^<!--\s*en\s*-->\s*$/m)
-  if (halves.length !== 2) throw new Error('소개 절 본문에 <!-- en --> 줄이 꼭 하나 있어야 합니다')
-  const [ko = '', en = ''] = halves
+  if (halves.length > 2) throw new Error('소개 절 본문의 <!-- en --> 줄은 하나만 둡니다')
+  const [ko = '', en] = halves
   const str = (v: Val | undefined) => (v === undefined ? undefined : String(v))
   const kind = str(y.kind) ?? 'feature'
   if (!isKind(kind)) throw new Error(`소개 절 머리말의 kind는 ${ABOUT_KINDS.join(' · ')} 중 하나입니다: ${kind}`)
   const skill = str(y.skill)
   if (skill !== undefined && !SKILL_NAME.test(skill)) throw new Error(`소개 절 머리말의 skill은 kebab-case 이름입니다: ${skill}`)
-  if (skill !== undefined && !pair(y.summary)?.ko) throw new Error(`skill을 적은 절에는 summary가 있어야 합니다 (스킬 설명): ${skill}`)
-  const bodies = { ko: body(ko), en: body(en) }
+  if (skill !== undefined && !summary?.ko) throw new Error(`skill을 적은 절에는 summary가 있어야 합니다 (스킬 설명): ${skill}`)
+  const bodies = { ko: body(ko), en: body(en ?? ko) }
   checkDecisions(bodies)
-  const card = cardOf(y, bodies)
+  const card = cardOf(y, bodies, en !== undefined)
+  const ask = koFirst(y.ask)
   return {
     ...(str(y.id) && { id: str(y.id) }),
     kind,
     ...(skill !== undefined && { skill }),
     ...(str(y.source) && { source: str(y.source) }),
-    title,
-    ...(pair(y.summary) && { summary: pair(y.summary) }),
-    ...(pair(y.ask) && { ask: pair(y.ask) }),
+    ...((title.noEn || summary?.noEn || koFirst(y.goal)?.noEn || en === undefined) && { untranslated: true }),
+    title: { ko: title.ko, en: title.en },
+    ...(summary && { summary: { ko: summary.ko, en: summary.en } }),
+    ...(ask && { ask: { ko: ask.ko, en: ask.en } }),
     ...(str(y.ui) && { ui: str(y.ui) }),
     ...(str(y.port) && { port: str(y.port) }),
     figure: list(y.figure).map(String),
@@ -397,7 +420,7 @@ function checkDecisions(bodies: { ko: AboutMdBody; en: AboutMdBody }) {
 }
 
 /** 카드 머리말과 본문 칸 (12/7 소개 기준). 카드가 아닌 절은 카드 칸을 쓰지 못한다 */
-function cardOf(y: Record<string, Val>, bodies: { ko: AboutMdBody; en: AboutMdBody }) {
+function cardOf(y: Record<string, Val>, bodies: { ko: AboutMdBody; en: AboutMdBody }, hasEn: boolean) {
   const str = (v: Val | undefined) => (v === undefined || v === '' ? undefined : String(v))
   const card = str(y.card)
   const unmovedRaw = str(y.unmoved)
@@ -427,9 +450,10 @@ function cardOf(y: Record<string, Val>, bodies: { ko: AboutMdBody; en: AboutMdBo
   const status = str(y.status)
   if (card === 'feature' && (status === undefined || !oneOf(ABOUT_STATUSES, status))) throw new Error(`기능 카드에는 status(${ABOUT_STATUSES.join(' · ')})가 있어야 합니다: ${status ?? '없음'}`)
   if (card !== 'feature' && status !== undefined) throw new Error('status는 기능 카드에만 씁니다 (정의는 끝나지 않고 다듬어진다)')
-  const goal = pair(y.goal)
+  const g = koFirst(y.goal)
+  const goal = g && { ko: g.ko, en: g.en }
   // 옮기기 전 카드는 목표를 비워 둔다: 에이전트가 짐작으로 쓰지 않고, 옮길 때 사용자와 정한다 (12/7 검토)
-  if (card === 'feature' && !unmoved && (!goal?.ko || !goal.en)) throw new Error('기능 카드에는 goal: 목표 한 문장(ko · en)이 있어야 합니다')
+  if (card === 'feature' && !unmoved && !goal?.ko) throw new Error('기능 카드에는 goal: 목표 한 문장이 있어야 합니다')
   if (card !== 'feature' && y.goal !== undefined) throw new Error('goal은 기능 카드에만 씁니다')
   const definition = str(y.definition)
   if (card === 'feature' && !definition) throw new Error('기능 카드에는 definition: 속한 정의 · 확장 카드("<쪽>/<절>")가 있어야 합니다')
@@ -451,11 +475,11 @@ function cardOf(y: Record<string, Val>, bodies: { ko: AboutMdBody; en: AboutMdBo
     }
     // 두 언어의 칸은 줄 수가 같다 (항목 · 지킬 것 · 결정과 같은 규칙)
     for (const g of CARD_GROUPS) if (bodies.ko[g].length !== bodies.en[g].length) throw new Error(`「${ABOUT_GROUP_NAMES[g].ko}」 칸의 줄 수가 ko ${bodies.ko[g].length} · en ${bodies.en[g].length}로 다릅니다`)
-    // 종결 조건의 첫 줄은 늘 「사용자가 실제로 쓴다」 (소개 기준). 「실제 연구에 쓴다」처럼 말을 바꿔도 된다
+    // 완료 조건의 첫 줄은 늘 「사용자가 실제로 쓴다」 (소개 기준). 「실제 연구에 쓴다」처럼 말을 바꿔도 된다
     if (card === 'feature') {
       const ko = aboutLineText(bodies.ko.done[0]!)
-      if (!ko.includes('실제') || !ko.includes('쓴다')) throw new Error('종결 조건의 첫 줄은 「사용자가 … 실제로(실제 …에) 쓴다」입니다')
-      if (!/\b(actually|real)\b/i.test(aboutLineText(bodies.en.done[0]!))) throw new Error('Done when의 첫 줄은 "You actually use …"입니다')
+      if (!ko.includes('실제') || !ko.includes('쓴다')) throw new Error('완료 조건의 첫 줄은 「사용자가 … 실제로(실제 …에) 쓴다」입니다')
+      if (hasEn && !/\b(actually|real)\b/i.test(aboutLineText(bodies.en.done[0]!))) throw new Error('Done condition의 첫 줄은 "You actually use …"입니다')
     }
   }
   return {
@@ -514,23 +538,6 @@ export function aboutExtensionsOf(sections: ReadonlyMap<string, AboutMd>, key: s
   return [...sections].filter(([, m]) => m.card === 'extension' && m.attaches.includes(key)).map(([k, md]) => ({ key: k, md }))
 }
 
-/** 번호를 붙인 결정 한 줄 (aboutDecisions) */
-export interface AboutDecision {
-  /** 1부터 */
-  n: number
-  /** 결정이 적힌 절 "<쪽>/<절>" */
-  key: string
-  /** 그 절의 결정 칸 안 차례 (0부터) */
-  index: number
-  /** 결정한 날 YYYY-MM-DD */
-  date: string
-  /** 첫 줄 그대로 (aboutDecisionParts로 문장과 날짜를 나눈다) */
-  ko: AboutLine
-  en: AboutLine
-  /** 아래 줄 (까닭 · 다시 볼 때 · 출처 · 바꾼 것) */
-  notes: { ko: AboutDecisionNote[]; en: AboutDecisionNote[] }
-}
-
 /**
  * 결정 첫 줄을 문장과 날짜로 (12/12). 새 꼴 `**문장** (YYYY-MM-DD)`, 옛 꼴 `YYYY-MM-DD 문장`(아직 새 꼴로 바꾸지 않은 줄), 그 밖(「정한 것이 아직 없습니다」 같은 자리 채움)
  */
@@ -545,23 +552,6 @@ export function aboutDecisionParts(line: AboutLine): { form: 'new' | 'old' | 'ot
     if (m) return { form: 'old', date: m[1]!, text: [first.slice(m[0].length), ...line.slice(1)].filter((x) => x !== '') }
   }
   return { form: 'other', text: line }
-}
-
-/**
- * 모든 .md 절의 결정을 번호를 붙인 한 목록으로 (12/7 앱 소개 개편 8단계). 날짜 · 절 키 · 절 안 차례로 세워 1부터 센다.
- * 날짜가 없는 줄(「정한 것이 아직 없습니다」 같은 자리 채움)은 세지 않는다. 새 결정은 대개 오늘 날짜라 끝에 붙어 번호가 거의 바뀌지 않는다
- */
-export function aboutDecisions(sections: ReadonlyMap<string, AboutMd>): AboutDecision[] {
-  const out: Omit<AboutDecision, 'n'>[] = []
-  for (const [key, m] of sections) {
-    m.ko.decisions.forEach((ko, index) => {
-      const date = aboutDecisionParts(ko).date
-      if (date) out.push({ key, index, date, ko, en: m.en.decisions[index] ?? ko, notes: { ko: m.ko.decisionNotes[index] ?? [], en: m.en.decisionNotes[index] ?? m.ko.decisionNotes[index] ?? [] } })
-    })
-  }
-  return out
-    .sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key) || a.index - b.index)
-    .map((d, i) => ({ n: i + 1, ...d }))
 }
 
 /** 한 줄의 글자만 (검색 · 에이전트에게 건네는 글) */

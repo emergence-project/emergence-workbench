@@ -98,6 +98,90 @@ describe('개념노트 정보의 에이전트 고침', () => {
     expect((await meta()).aliases).toEqual(['final'])
   })
 
+  // 사용자가 에이전트의 값 옆에 자기 값을 더한다 (머리말의 `- a1` 줄 아래에 한 줄)
+  const addMine = () => fs.writeFileSync(file('loss'), text().replace(/^(\s*)- a1$/m, '$1- a1\n$1- mine'))
+  const bundle = async (action: string) => { const v = await review(); return app.inject({ method: 'POST', url: '/api/agent-edits/bundle', payload: { key: 'concept:loss', hash: v.hash, bundle: v.bundles[0].id, action } }) }
+
+  it('사용자가 다시 고친 칸은 다른 칸이 그 뒤에 바뀌어도 되돌리기와 에이전트의 바꾸기에서 지킨다', async () => {
+    await write({ info: { aliases: ['a1'] } })
+    addMine()
+    expect((await meta()).aliases).toEqual(['a1', 'mine'])
+    expect((await decide(0, 'revert')).statusCode).toBe(409)
+    // 에이전트가 다른 칸을 더해 정보 조각의 글이 달라진다
+    expect((await write({ info: { sources: ['key2020'] } })).statusCode).toBe(200)
+    expect((await decide(0, 'revert')).statusCode).toBe(409)
+    expect((await bundle('revert')).json()).toMatchObject({ kept: 1 })
+    expect(await meta()).toEqual({ ...EMPTY, aliases: ['a1', 'mine'], sources: ['key2020'] })
+    // 사용자의 값을 바꾸는 것은 제안으로 남고 파일은 그대로다. 뒤에 더하기만 하는 것은 쓴다
+    const before = text()
+    expect((await write({ info: { aliases: ['other'] } })).json()).toMatchObject({ ok: true, suggested: 1 })
+    expect(text()).toBe(before)
+    expect(await suggestions()).toHaveLength(1)
+    expect((await write({ info: { aliases: ['a1', 'mine', 'more'] } })).json().suggested).toBeUndefined()
+    expect((await decide(0, 'revert')).statusCode).toBe(409)
+    // 승인하면 지금 값이 기준판이 되어 검토가 끝난다
+    expect((await decide(0, 'accept')).json().review).toBeNull()
+    expect((await meta()).aliases).toEqual(['a1', 'mine', 'more'])
+  })
+
+  it('사용자가 그 칸을 에이전트가 고치기 전 값으로 돌리면 보호가 풀린다', async () => {
+    await write({ info: { aliases: ['a1'] } })
+    addMine()
+    await write({ info: { sources: ['key2020'] } })
+    expect((await decide(0, 'revert')).statusCode).toBe(409)
+    fs.writeFileSync(file('loss'), text().replace(/^aliases:\n(\s+- .*\n)+/m, ''))
+    expect((await meta()).aliases).toEqual([])
+    // 이제 그 칸에 사용자의 값이 없으니 에이전트가 바로 쓰고, 「정보」를 되돌릴 수 있다
+    expect((await write({ info: { aliases: ['other'] } })).json().suggested).toBeUndefined()
+    expect((await meta()).aliases).toEqual(['other'])
+    expect((await decide(0, 'revert')).statusCode).toBe(200)
+    expect(await meta()).toEqual(EMPTY)
+  })
+
+  const LONG = 'x'.repeat(320)
+  it.each([
+    ['긴 값', `sources:\n  - ${LONG}`],
+    ['여러 줄 값', 'sources:\n  - |\n    line one\n    line two'],
+    ['되풀이 값과 주석', 'aliases: [A, A]  # 주석'],
+  ])('사용자가 적은 %s이 있는 노트도 본문을 고치고, 머리말은 바이트까지 그대로다', async (_name, extra) => {
+    const head = `title: Loss function\nsubjects: []\n${extra}`
+    put('loss', head)
+    const same = () => expect(text().startsWith(`---\n${head}\n---\n`)).toBe(true)
+    const add = () => write({ edits: [{ old: '# Loss function', new: '# Loss function\n\nNew.', reason: '더함' }] })
+    expect((await add()).statusCode).toBe(200)
+    expect(text()).toContain('\n\nNew.\n')
+    same()
+    // 검토의 되돌리기 · 직접 고치기도 같은 길로 쓴다
+    expect((await decide(0, 'revert')).statusCode).toBe(200)
+    expect(text().endsWith(`---\n${BODY}`)).toBe(true)
+    same()
+    await add()
+    expect((await decide(0, 'edit', { text: 'Mine.' })).statusCode).toBe(200)
+    expect(text()).toContain('\n\nMine.\n')
+    same()
+  })
+
+  it('사용자의 긴 값이 있는 칸에도 에이전트가 값을 더할 수 있고, 에이전트가 보낸 긴 값은 거절한다', async () => {
+    put('loss', `title: Loss function\nsubjects: []\nsources:\n  - ${LONG}`)
+    expect((await write({ info: { sources: [LONG, 'key2020'] } })).statusCode).toBe(200)
+    expect((await meta()).sources).toEqual([LONG, 'key2020'])
+    expect((await write({ info: { sources: [LONG, 'key2020', 'y'.repeat(301)] } })).statusCode).toBe(400)
+    expect((await write({ info: { aliases: ['two\nlines'] } })).statusCode).toBe(400)
+  })
+
+  it('쓰기가 실패한 요청의 제안은 남지 않는다', async () => {
+    // 머리말을 고칠 수 없는 노트(YAML이 깨짐): 본문 제안을 가른 뒤 정보 쓰기가 422로 실패한다
+    put('loss', 'title: "Loss function')
+    const before = text()
+    const r = await write({ edits: [{ old: 'First.', new: 'One.', reason: '고침' }], info: { aliases: ['cost'] } })
+    expect(r.statusCode).toBe(422)
+    expect(text()).toBe(before)
+    expect(await suggestions()).toEqual([])
+    // 쓸 것 없이 제안만 남는 요청은 그대로 제안을 적는다
+    expect((await write({ edits: [{ old: 'First.', new: 'One.', reason: '고침' }] })).json()).toMatchObject({ ok: true, suggested: 1 })
+    expect(await suggestions()).toHaveLength(1)
+  })
+
   it('본문과 함께 고치면 변경사항이 따로 생기고, 정보의 글은 본문 바꾸기에 걸리지 않는다', async () => {
     const r = await write({ edits: [{ old: '# Loss function', new: '# Loss function\n\nNew.', reason: '더함' }], info: { aliases: ['First.'] } })
     expect(r.statusCode).toBe(200)
@@ -106,17 +190,18 @@ describe('개념노트 정보의 에이전트 고침', () => {
     expect((await write({ edits: [{ old: 'First.', new: 'One.', reason: '고침' }] })).json()).toMatchObject({ suggested: 1 })
   })
 
-  it('잠긴 노트는 바뀌지 않고, 확인한 노트는 허락을 받아야 바뀐다', async () => {
+  it('잠긴 노트와 확인한 노트는 바뀌지 않고 제안으로 남는다', async () => {
     put('loss', 'title: Loss function\nlocked: true')
     const locked = text()
-    expect((await write({ info: { aliases: ['cost'] } })).statusCode).toBe(423)
+    expect((await write({ info: { aliases: ['cost'] } })).json()).toMatchObject({ suggested: 1 })
     expect(text()).toBe(locked)
     put('loss', 'title: Loss function')
     await app.inject({ method: 'PATCH', url: '/api/researches/_library/docs/head', payload: { doc: 'loss', patch: { review: 'ok' }, baseHash: (await get('/api/concepts/loss')).hash } })
     expect((await get('/api/concepts/loss')).checked).toBe('ok')
-    expect((await write({ info: { aliases: ['cost'] } })).statusCode).toBe(428)
+    expect((await write({ info: { aliases: ['cost'] } })).json()).toMatchObject({ suggested: 1 })
     expect((await meta()).aliases).toEqual([])
-    expect((await write({ info: { aliases: ['cost'] }, approved: true })).statusCode).toBe(200)
+    const [s] = (await get('/api/agent-edits/suggestions?scope=concept:loss')).suggestions
+    expect((await app.inject({ method: 'POST', url: '/api/agent-edits/suggestions', payload: { id: s.id, take: true } })).statusCode).toBe(200)
     expect((await meta()).aliases).toEqual(['cost'])
   })
 

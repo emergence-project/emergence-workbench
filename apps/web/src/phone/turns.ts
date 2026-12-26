@@ -1,12 +1,13 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { LIBRARY_RID, taskTurn } from '@rw/core'
-import { api, commentsApi, tasksApi, type FeedbackItem, type ResearchListItem, type Task } from '../api'
+import { api, commentsApi, type FeedbackItem, type ResearchListItem, type Task } from '../api'
 import { userTurn } from '../feedbackBuckets'
 import { t } from '../i18n'
 import { needCount, useNotices, type Notice } from '../NoticeBell'
 import { qk } from '../queries'
 import { judgeOrder } from '../taskView'
 import { userTurnRecords, type FlatRecord } from '../workRecords'
+import { scanTasks } from '../projectQueries'
 
 /**
  * 폰의 내 차례 (10/31 사용자 결정 "안 A · 내 차례 먼저", 시안 https://claude.ai/artifact/M7D5NatDAN9agDCJTmPpop):
@@ -26,7 +27,7 @@ export type TurnItem =
   /** 위에 카드가 없는 답할 것: 알림 종의 줄 그대로. 누르면 그 화면으로 간다 */
   | { kind: 'notice'; key: string; at: string; notice: Notice }
 
-/** 확인만 (11/23 결정 필요 · 확인만): 반영이 끝난 피드백과 끝낼 조건을 통과한 맡긴 일. 탭 수 · 알림에 넣지 않는다 */
+/** 확인만 (11/23 결정 필요 · 확인만): 반영이 끝난 피드백과 완료 조건을 통과한 맡긴 일. 탭 수 · 알림에 넣지 않는다 */
 export const isConfirm = (x: TurnItem) => (x.kind === 'feedback' && x.turn === 'confirm') || (x.kind === 'task' && taskTurn(x.task) === 'confirm')
 
 export const TURN_GROUPS = ['feedback', 'record', 'task', 'flow', 'edits', 'library', 'notice'] as const satisfies TurnItem['kind'][]
@@ -48,7 +49,7 @@ export function useTurns(): { items: TurnItem[]; /** 답할 것의 수: 알림 �
   // 수정 검토 · 흐름 결정의 수: 레일 · 홈과 같은 자료 (useProjectIssues)
   const issues = useQuery({ queryKey: qk.researchIssues, queryFn: () => api.researchIssues(), enabled: projects.length > 0 })
   const records = useQueries({ queries: projects.map((r) => ({ queryKey: qk.records(r.id), queryFn: () => commentsApi(r.id).records() })) })
-  const tasks = useQueries({ queries: projects.map((r) => ({ queryKey: qk.tasks(r.id), queryFn: () => tasksApi(r.id).scan() })) })
+  const tasks = useQueries({ queries: projects.map((r) => ({ queryKey: qk.tasks(r.id), queryFn: () => scanTasks(r.id) })) })
   // 라이브러리를 정하지 않은 새 설치에서는 묻지 않는다 (12/2 깨끗한 설치 점검: 404를 「읽지 못함」 오류로 띄웠다)
   const libraryPath = useQuery({ queryKey: qk.library, queryFn: () => api.library() }).data?.path
   const library = useQuery({ queryKey: qk.records(LIBRARY_RID), queryFn: () => commentsApi(LIBRARY_RID).records(), enabled: !!libraryPath })
@@ -75,8 +76,8 @@ export function useTurns(): { items: TurnItem[]; /** 답할 것의 수: 알림 �
     list.isError && t('프로젝트 목록', 'the project list'),
     feedback.isError && t('피드백', 'feedback'),
     records.some((q) => q.isError) && t('기록', 'records'),
-    tasks.some((q) => q.isError) && t('지시', 'instructions'),
-    issues.isError && t('수정 검토 · 흐름', 'edit reviews and flows'),
+    tasks.some((q) => q.isError) && t('작업', 'tasks'),
+    issues.isError && t('수정 검토', 'edit reviews'),
     library.isError && t('지식 라이브러리 기록', 'knowledge library records'),
   ].filter((x): x is string => !!x)
   return { items, count: needCount(notices), loading, projects, failed }

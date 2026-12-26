@@ -268,6 +268,9 @@ try {
   // 라이브러리에 올리기: 승인한 블록과 참조하는 블록을 개념노트로 옮기고, 원래 자리에는 끼워 넣는다
   await page.goto(note('small-planar-colorings'))
   await page.locator('.nb').filter({ hasText: 'Five colors suffice' }).locator('[data-ui="블록 띠 상태"]').click()
+  // 판정의 때는 분까지만 적힌다. 승인과 뜻 점검 사이에 분이 바뀌었으면 「다시 확인」이라, 사용자처럼 다시 승인한다
+  await eventually(async () => /승인|다시 확인/.test(await pane.locator('.vf-title [data-ui="블록 상태"]').innerText()), '올릴 블록의 상태가 보이지 않는다')
+  if ((await pane.locator('.vf-title [data-ui="블록 상태"]').innerText()).includes('다시 확인')) await pane.locator('[data-ui="주장 승인"]').click()
   await shows(pane.locator('.vf-title'), '승인', '올릴 블록의 상태')
   await pane.locator('[data-ui="라이브러리에 올리기"]').click()
   const lift = page.getByRole('dialog')

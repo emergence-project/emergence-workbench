@@ -122,13 +122,25 @@ function LibraryRow({ s, library: l, busy, act }: { s: CheckStatus; library: Non
   return <SetRow ui="Lean 라이브러리" name={t('Lean 라이브러리', 'Lean library')} desc={<>{names} · {size}{l.state === 'ready' && <> · {t('판이 같은 프로젝트와 함께 씀', 'shared by projects on the same versions')}</>}</>}>
     {l.state === 'getting' ? <Button sm disabled={busy} data-ui="라이브러리 받기 멈추기" onClick={() => act('stop')}>{t('멈추기', 'Stop')}</Button>
       : l.state === 'ready' ? <Button sm disabled={busy || !!s.running} data-ui="라이브러리 삭제" onClick={() => void askConfirm({ title: t('Lean 라이브러리 삭제', 'Delete the Lean library'), hint: t('판이 같은 다른 프로젝트도 함께 쓰던 것입니다. 삭제하면 모두 다시 받아야 검사할 수 있습니다.', 'Other projects on the same versions share this copy. After deleting it, all of them have to download it again before checking.'), ok: t('삭제', 'Delete') }).then((yes) => { if (yes) act('library-remove') })}>{t('삭제', 'Delete')}</Button>
-        : <Button sm disabled={busy || s.approval !== 'ok' || !!s.blocked || !!s.running} data-ui="라이브러리 받기" onClick={() => act('library')}>{t('받기', 'Download')}</Button>}
+        : <Button sm disabled={busy || s.approval !== 'ok' || !!s.blocked || !!s.running} data-tip={offText(s, busy, 'library')} data-ui="라이브러리 받기" onClick={() => act('library')}>{t('받기', 'Download')}</Button>}
   </SetRow>
+}
+
+/** 「검사」 · 「받기」가 꺼진 까닭 한 줄. 까닭이 여럿이면 먼저 풀 것부터: 이 컴퓨터 → 허락 → 라이브러리 → 도는 일. 켜져 있으면 없다 */
+export function offText(s: CheckStatus, busy: boolean, what: 'run' | 'library'): string | undefined {
+  if (s.blocked) return t('이 컴퓨터에서는 돌릴 수 없습니다', 'Cannot run on this computer')
+  if (s.approval === 'none') return t('먼저 검사 명령을 허락해야 합니다', 'Give permission for the check command first')
+  if (s.approval === 'changed') return t('명령이나 그 파일이 바뀌어 다시 허락해야 합니다', 'The command or one of its files changed: give permission again')
+  if (what === 'run' && s.library?.state === 'missing') return t('먼저 Lean 라이브러리를 받아야 합니다', 'Download the Lean library first')
+  if (what === 'run' && s.library?.state === 'getting') return t('Lean 라이브러리를 받는 중입니다', 'The Lean library is downloading')
+  if (what === 'library' && s.running) return t('검사가 도는 동안은 받지 못합니다', 'Cannot download while a check is running')
+  if (busy) return t('앞의 요청을 처리하는 중입니다', 'The earlier request is still in progress')
+  return undefined
 }
 
 export function RunButton({ s, busy, act }: { s: CheckStatus; busy: boolean; act(what: 'run' | 'stop'): void }) {
   if (s.running) return <Button sm disabled={busy} data-ui="검사 멈추기" onClick={() => act('stop')}>{t('멈추기', 'Stop')}</Button>
-  return <Button sm disabled={busy || s.approval !== 'ok' || !!s.blocked || (!!s.library && s.library.state !== 'ready')} data-ui="검사하기" onClick={() => act('run')}>{s.last ? t('다시 검사', 'Check again') : t('검사', 'Check')}</Button>
+  return <Button sm disabled={busy || s.approval !== 'ok' || !!s.blocked || (!!s.library && s.library.state !== 'ready')} data-tip={offText(s, busy, 'run')} data-ui="검사하기" onClick={() => act('run')}>{s.last ? t('다시 검사', 'Check again') : t('검사', 'Check')}</Button>
 }
 
 /** 마지막 검사의 오류와 결과의 문제 */

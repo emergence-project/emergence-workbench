@@ -5,21 +5,17 @@
  */
 import type { GuideBranch } from './about-md.js'
 
-/** 갈래마다 받는 앱 지침 파일 (앱 저장소 기준 경로, 이 차례로). 앱을 쓰는 갈래는 기본 원칙만 받는다 */
-/**
- * 앱 안 대화가 받는 지침의 고정 사본 (12/9 사용자 결정 「떼어 두기」): 로컬 개발 지침(AGENTS.md · .agents/)을 다듬는 동안 앱 안 에이전트는 이 사본을 받는다.
- * 앱 밖 개발(outside)은 그 에이전트가 저장소에서 읽는 로컬 지침을 그대로 보인다. 안정되면 다시 하나로 합친다
- */
-export const APP_GUIDE_DIR = 'app-guide'
+/** 앱을 개발하는 에이전트가 받는 규칙. 앱 밖과 앱 안이 같다 (명세 133: 앱 안의 고정 사본을 없앴다) */
+const DEV_FILES = ['AGENTS.md', '.agents/rules/working.md', '.agents/rules/development.md', '.agents/rules/management.md'] as const
 
-export const GUIDE_FILES: Record<GuideBranch, readonly string[]> = {
-  outside: ['AGENTS.md', '.agents/rules/working.md', '.agents/rules/development.md', '.agents/rules/management.md'],
-  inside: ['app-guide/AGENTS.md', 'app-guide/rules/working.md', 'app-guide/rules/development.md', 'app-guide/rules/management.md'],
-  use: ['app-guide/rules/working.md'],
-}
+/** 갈래마다 받는 앱 지침 파일 (앱 저장소 기준 경로, 이 차례로). 앱을 쓰는 갈래는 기본 원칙만 받는다. 다만 연구 대화는 아래 RESEARCH_FILES */
+export const GUIDE_FILES: Record<GuideBranch, readonly string[]> = { outside: DEV_FILES, inside: DEV_FILES, use: ['.agents/rules/working.md'] }
 
-/** 앱 안 대화가 받는 스킬 파일 (앱 저장소 기준, 고정 사본) */
-export const skillPath = (name: string): string => `${APP_GUIDE_DIR}/skills/${name}/SKILL.md`
+/** 프로젝트 · 라이브러리 대화가 기본 원칙 대신 받는 파일 (명세 136): 모든 연구에 맞는 최소한만 */
+export const RESEARCH_FILES: readonly string[] = ['.agents/rules/research-use.md']
+
+/** 스킬 파일 (앱 저장소 기준) */
+export const skillPath = (name: string): string => `.agents/skills/${name}/SKILL.md`
 
 /** 정본 파일 하나 (file = 보이는 이름, text = 머리말을 뺀 본문) */
 export interface GuideFile { file: string; text: string }
@@ -61,22 +57,29 @@ const layer = (files: readonly GuideFile[]) => files.map(layerFile)
 
 /**
  * 앱 안 대화가 받는 지침 (12/4 D1): 앱이 대화를 열 때 프롬프트에 넣는 글이고, 설정 › 에이전트 › 받는 지침이 같은 글을 보인다.
- * 세 층: 앱 지침(app, 정본 파일) · 사용자 원칙(user) · 저장소 규칙(repo, 프로젝트 대화만. 중앙은 undefined). 끝에 받는 스킬을 적는다
+ * 세 층: 앱 지침(app, 정본 파일) · 사용자 원칙(user) · 저장소 규칙(repo, 프로젝트 대화만. 중앙은 undefined). 끝에 받는 스킬을 적는다.
+ * forms = 답과 물음의 양식(.agents/forms/, 모든 앱 안 대화): 층과 따로, 저장소 규칙 뒤에 둔다 (명세 133 C36)
+ * own = 에이전트가 작업 폴더에서 스스로 읽는 글(Codex): 글을 두 번 주지 않고 이름만 적는다 (명세 133 C6)
  */
-export function inAppGuide(o: { branch: GuideBranch; app: readonly GuideFile[]; user: readonly GuideFile[]; repo?: readonly GuideFile[]; skills?: readonly GuideSkill[] }): string {
+export function inAppGuide(o: { branch: GuideBranch; app: readonly GuideFile[]; user: readonly GuideFile[]; repo?: readonly GuideFile[]; forms?: GuideFile; skills?: readonly GuideSkill[]; own?: { app?: readonly string[]; repo?: readonly string[] } }): string {
+  const self = (files: readonly string[] | undefined) => (files?.length ? [`작업 폴더에서 스스로 읽는 글이라 여기에 넣지 않았다: ${files.map((f) => `\`${f}\``).join(' · ')}. 아직 읽지 않은 것은 일을 시작하기 전에 읽고 따른다.`] : [])
+  const ownApp = self(o.own?.app), ownRepo = self(o.own?.repo)
   const parts = [
     HEADINGS[o.branch],
-    `앱이 이 대화를 열 때 넣은 지침이다. 층은 셋이다: 앱 지침(${o.branch === 'outside' ? '.agents/' : `${APP_GUIDE_DIR}/`}) · 사용자 원칙 · 저장소 규칙. 저장소 규칙은 사용자 원칙에 더하거나 더 엄하게만 정한다. 이 대화에서 사용자가 직접 정한 것이 셋보다 앞선다.`,
+    `앱이 이 대화를 열 때 넣은 지침이다. 층은 셋이다: 앱 지침(.agents/) · 사용자 원칙 · 저장소 규칙. 저장소 규칙은 사용자 원칙에 더하거나 더 엄하게만 정한다. 이 대화에서 사용자가 직접 정한 것이 셋보다 앞선다.`,
     '## 앱 지침',
-    ...(o.app.length ? layer(o.app) : ['(이 앱에는 지침 파일이 없다)']),
+    ...ownApp, ...(o.app.length || ownApp.length ? layer(o.app) : ['(이 앱에는 지침 파일이 없다)']),
     '## 사용자 원칙',
-    ...(o.user.length ? o.user.map((u) => `### ${u.file}\n\n${demoteHeadings(u.text.trim(), 3)}`) : ['(아직 없다: 설정 › 공통 규칙)']),
+    // 설정 › 공통 규칙은 앱을 쓰는 에이전트만 받는다. 앱을 개발하는 에이전트의 원칙은 앱 지침(AGENTS.md)에 모두 있다
+    ...(o.user.length ? o.user.map((u) => `### ${u.file}\n\n${demoteHeadings(u.text.trim(), 3)}`) : [o.branch === 'use' ? '(아직 없다: 설정 › 공통 규칙)' : '(없다: 앱을 개발하는 에이전트의 원칙은 앱 지침에 모두 있다)']),
   ]
-  if (o.repo) parts.push('## 저장소 규칙', ...(o.repo.length ? layer(o.repo) : ['(이 저장소에는 AGENTS.md가 없다)']))
+  if (o.repo) parts.push('## 저장소 규칙', ...ownRepo, ...(o.repo.length || ownRepo.length ? layer(o.repo) : ['(이 저장소에는 AGENTS.md가 없다)']))
+  if (o.forms) parts.push(`## 양식\n\n${layerFile(o.forms)}`)
   const more = [
-    o.branch === 'use' ? '- 앱 소개의 다른 절: MCP `about`' : '- 고칠 파일의 소개 절: `pnpm agent:about <파일>`',
+    // 앱을 쓰는 대화는 도구 안내(MCP)에서 `about`을 이미 받는다
+    ...(o.branch === 'use' ? [] : ['- 고칠 파일의 소개 절: `pnpm agent:about <파일>`']),
     ...(o.skills ?? []).map((s) => `- 스킬 \`${s.name}\`: ${s.description}`),
   ]
-  parts.push(`## 더 읽을 것\n\n${more.join('\n')}`)
+  if (more.length) parts.push(`## 더 읽을 것\n\n${more.join('\n')}`)
   return `${parts.join('\n\n')}\n`
 }

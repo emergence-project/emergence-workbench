@@ -5,6 +5,7 @@ import { t } from './i18n.js'
 import { cut, kidReport, lastReport, nudgedLast, stateWord, tail } from './agentCentralDigest.js'
 import { crashesOf, crashLines, lastCrash } from './agentCrash.js'
 import { criticalOf, waitingCard } from './agentKid.js'
+import { pendingWait } from './agentJobs.js'
 
 /** 중앙을 저절로 깨울 때 넘기는 마지막 글 · CI 기록 길이 (11/18) */
 const REPORT_FULL = 4000
@@ -14,7 +15,7 @@ const LOG_TAIL = 3000
  * 깨울 까닭 하나. quiet = 그것만으로는 깨우지 않고 다음 깨우기 · 사용자의 말에 함께 실린다 (12/1 피드백 「중앙 대화」):
  * 차례 중간에 뜬 사용자만 답하는 카드(계획 승인 · 크리티컬 허락)는 중앙이 할 일이 없고, 사용자는 작업 현황의 내 차례에서 본다
  */
-export type Wake = { kind: 'end' | 'ask' | 'ci' | 'merged' | 'help' | 'crash' | 'review' | 'risk'; log?: string; text?: string; quiet?: boolean }
+export type Wake = { kind: 'end' | 'ask' | 'ci' | 'merged' | 'help' | 'crash' | 'review' | 'risk' | 'move'; log?: string; text?: string; quiet?: boolean }
 
 /** 혼자서 중앙을 깨울 까닭이 있는가 (quiet만 있으면 아니다) */
 export const loudWakes = (w: Pick<WakeState, 'events'>): boolean => [...w.events.values()].some((evs) => evs.some((e) => !e.quiet))
@@ -69,13 +70,17 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
         const n = crashesOf(k.items).length
         ko.push(`「${k.title}」 비정상 종료${n > 1 ? ` (${n}번째)` : ''}`)
         lines.push(...crashLines(k.id, k.items, x))
-        if (k.parent !== centralId) lines.push('not your sub-conversation, so chat_send cannot reach it: tell the user, or open an app sub-conversation for an app bug.')
+        if (k.parent !== centralId) lines.push('not your sub-conversation: tell the user, or open an app sub-conversation for an app bug. chat_send it only when it must go on without the user.')
         continue
       }
       if (e.kind === 'help') {
         ko.push(`「${k.title}」 중재 요청`)
         lines.push(`asks you to mediate (outside the projects it may change, or an app bug)${k.parent === centralId ? '' : ' — not your sub-conversation, but chat_send reaches it to answer this request'}: ${cut(e.text ?? '', REPORT_FULL)}`)
         lines.push(`Answer it with chat_send when an answer is enough. Otherwise open a sub-conversation for it (role app for an app bug, role project for another project; check chat_list first) with request: "${k.id}", or tell the user when the user must decide. If you settle or decline it without either, call request_close with id "${k.id}".`)
+      } else if (e.kind === 'move') {
+        if (!pendingWait(k)) continue // 그새 이어 갔다
+        ko.push(`「${k.title}」 한도: 계정 옮기기`)
+        lines.push(`stopped at the usage limit of its account. The user's other accounts with room, in the user's order:\n${e.text ?? ''}`, `Move it now with chat_move (id "${k.id}"; account only to pick another than the first), unless the user said otherwise. The app checks billing and room again and continues the same work there. Do not chat_send it. If you do nothing, it continues on its own account when that limit resets.`)
       } else if (e.kind === 'end') {
         if (k.state === 'waiting' || crashed || waitingCard(k)) continue // 카드를 남기고 끝난 차례는 「기다림」으로 알린다
         ko.push(`「${k.title}」 ${k.state === 'error' ? '실패' : k.state === 'stopped' ? '멈춤' : '차례 끝남'}${missing ? ' · 보고 없음' : ''}`)
@@ -93,14 +98,12 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
         if (plan) lines.push(`plan:\n${cut(a.plan ?? '', REPORT_FULL)}`)
         lines.push(user ? 'only the user answers this card (chat_answer refuses it): tell the user in one "지금 확인할 것" line' : crit ? `critical (${crit.en}): leave it to the user, do not answer it` : 'not critical: answer it yourself with chat_answer, from what the user asked')
       } else if (e.kind === 'review') {
-        const mine = k.parent === centralId
         ko.push(`「${k.title}」 깊은 검토 ${e.log ? '실패' : e.text ? '찾음' : '이상 없음'}`)
         if (e.log) lines.push(`deep review failed: ${cut(e.log, 500)}. The hold is released.`)
-        else if (e.text) lines.push(`deep review confirmed (hold released):\n${e.text}`, `버그/규칙: ${mine ? 'chat_send the fix to it' : 'not your sub-conversation: open an app sub-conversation for the fix or tell the user'}. 의도: ask the user ("지금 확인할 것"), never block it yourself.`)
-        else lines.push(`deep review found nothing; the hold is released. Its app_merge was refused during the hold: ${mine ? 'chat_send it one line to call app_merge again' : 'tell the user it can merge now'}.`)
+        else if (e.text) lines.push(`deep review confirmed (hold released):\n${e.text}`, `버그/규칙: chat_send the fix to it. 의도: ask the user ("지금 확인할 것"), never block it yourself.`)
+        else lines.push('deep review found nothing; the hold is released. Its app_merge was refused during the hold: chat_send it one line to call app_merge again.')
       } else if (e.kind === 'risk') {
         // 고위험 PR은 앱이 저절로 합치지 않는다 (12/1, highRisk.ts): 중앙이 독립 검토와 브리핑을 맡고, 합치기는 사용자가 허락 카드에서 허락한 app_merge만
-        const mine = k.parent === centralId
         if (e.log === 'unread') {
           // 걸린 파일 없이 목록만 읽지 못함 (세 번째 분부터): 고위험이라고 하지 않는다. 읽히면 앱이 전처럼 이어 간다
           ko.push(`「${k.title}」 PR의 바뀐 파일을 읽지 못함: 합치지 않음`)
@@ -108,7 +111,7 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
           continue
         }
         ko.push(`「${k.title}」 고위험 PR: 검토 · 승인 대기`)
-        lines.push(`its pull request touches a high-risk area (${e.text ?? ''}), so the app did not merge it by itself and never will. Follow the "Merging a pull request" row: start chat_review (hold: true), then brief the user in four points ("지금 확인할 것"). After the user approves in their own words, ${mine ? 'chat_send it to call app_merge' : 'tell the user to send it "app_merge를 불러 주세요" (not your sub-conversation, so chat_send cannot reach it)'}: that call opens a card only the user answers, and the app merges only the commit allowed there.`)
+        lines.push(`its pull request touches a high-risk area (${e.text ?? ''}), so the app did not merge it by itself and never will. Follow the "Merging a pull request" row: start chat_review (hold: true), then brief the user in four points ("지금 확인할 것"). After the user approves in their own words, chat_send it to call app_merge: that call opens a card only the user answers, and the app merges only the commit allowed there.`)
       } else if (e.kind === 'ci') {
         ko.push(`「${k.title}」 CI 실패`)
         lines.push(`pull request check failed. Log tail:\n${tail(e.log ?? '', LOG_TAIL)}`)

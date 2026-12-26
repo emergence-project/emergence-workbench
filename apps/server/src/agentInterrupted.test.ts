@@ -90,7 +90,7 @@ describe('끊긴 명령 찾기', () => {
     expect(eventsOf({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id: 'tu1', name: 'Bash', input: { command: 'ls' } }] } }))
       .toEqual([{ type: 'tool', tool: 'Bash', input: { command: 'ls' }, id: 'tu1' }])
     expect(eventsOf({ type: 'user', parent_tool_use_id: 'x', message: { content: [{ type: 'tool_result', tool_use_id: 'tu1', content: 'ok' }, { type: 'text', text: 'hi' }] } }))
-      .toEqual([{ type: 'toolDone', id: 'tu1' }])
+      .toEqual([{ type: 'toolDone', id: 'tu1', text: 'ok' }])
     expect(eventsOf({ type: 'user', message: { content: '이어서' } })).toEqual([])
   })
 

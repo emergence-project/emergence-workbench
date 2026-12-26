@@ -1,5 +1,5 @@
 // 대화가 도는 계정 (12/1 피드백 「대화 종류별 계정이 이미 열린 대화에 적용되지 않고, 화면은 적용된 것처럼 보임」):
-// 직접 고른 계정 → 대화 종류별 계정 → 이 컴퓨터. 고르지 않은 열린 대화는 종류별 계정을 바꾸면 다음 차례부터 따라가고, 도는 차례는 바뀌지 않는다
+// 직접 고른 계정 → 대화 종류별 계정 → 이 컴퓨터. 고르지 않은 열린 대화는 기본 계정을 바꾸면 다음 차례부터 따라가고, 도는 차례는 바뀌지 않는다
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -26,17 +26,18 @@ function setup() {
   }
   const accounts = new ClaudeAccounts(path.join(dir, 'config'), { cli: () => '/usr/bin/true', home: path.join(dir, 'home') })
   const pro = accounts.add('Pro').accounts[1]!.id, team = accounts.add('Team').accounts[2]!.id
+  accounts.setRole('central', pro);
   const deps = { dir, runner, limit: 4, project: (rid: string) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, accounts: { claude: accounts } }
   const envOf = (id: string) => ({ CLAUDE_CONFIG_DIR: accounts.dirOf(id) })
   return { seen, accounts, pro, team, deps, envOf, release: () => release() }
 }
 
 describe('대화가 도는 계정', () => {
-  it('고르지 않은 열린 대화는 종류별 계정을 바꾸면 다음 차례부터 따라가고, 직접 고른 대화는 그대로다', async () => {
+  it('고르지 않은 열린 대화는 기본 계정을 바꾸면 다음 차례부터 따라가고, 직접 고른 대화는 그대로다', async () => {
     const { seen, accounts, pro, team, deps, envOf } = setup()
     const chats = new AgentChats(deps)
     stop = () => chats.stopAll()
-    accounts.setRole('project', pro)
+    accounts.setRole('base', pro)
     const a = chats.create({ rid: 'p', text: '하나' })
     const b = chats.create({ rid: 'p', text: '둘', account: team })
     await vi.waitFor(() => { expect(chats.get(a.id).state).toBe('idle'); expect(chats.get(b.id).state).toBe('idle') })
@@ -46,7 +47,7 @@ describe('대화가 도는 계정', () => {
     expect(chats.pickedAccounts('claude')).toEqual({ project: 1 })
 
     // 설정을 바꾸면 쉬는 대화의 표시가 바로 따라가고(syncAccounts는 계정 라우트가 부른다), 다음 차례가 그 계정으로 돈다
-    accounts.setRole('project', team)
+    accounts.setRole('base', team)
     chats.syncAccounts()
     expect(chats.get(a.id)).toMatchObject({ account: team, accountBy: 'kind' })
     expect(chats.pickedAccounts('claude')).toEqual({})
@@ -55,7 +56,7 @@ describe('대화가 도는 계정', () => {
     expect(seen[2]!.env).toEqual(envOf(team))
 
     // 라우트를 거치지 않고 설정 파일만 바뀌었어도 차례를 여는 때에 맞춘다. 직접 고른 대화는 그대로
-    accounts.setRole('project', pro)
+    accounts.setRole('base', pro)
     chats.send(a.id, { text: '또' })
     await vi.waitFor(() => expect(seen.length).toBe(4))
     chats.send(b.id, { text: '또' })
@@ -63,7 +64,7 @@ describe('대화가 도는 계정', () => {
     expect(seen.slice(3).map((s) => s.env)).toEqual([envOf(pro), envOf(team)])
     expect(chats.get(b.id)).toMatchObject({ account: team, accountBy: 'pick' })
 
-    // 직접 고른 것을 풀면 종류를 따른다
+    // 직접 고른 것을 풀면 기본을 따른다
     chats.settings(b.id, { account: 'kind' })
     expect(chats.get(b.id)).toMatchObject({ account: pro, accountBy: 'kind' })
   })
@@ -72,10 +73,10 @@ describe('대화가 도는 계정', () => {
     const { seen, accounts, pro, team, deps, envOf, release } = setup()
     const chats = new AgentChats(deps)
     stop = () => chats.stopAll()
-    accounts.setRole('project', pro)
+    accounts.setRole('base', pro)
     const a = chats.create({ rid: 'p', text: '기다려' })
     await vi.waitFor(() => expect(seen.length).toBe(1))
-    accounts.setRole('project', team)
+    accounts.setRole('base', team)
     chats.syncAccounts()
     expect(chats.get(a.id)).toMatchObject({ state: 'running', account: pro, accountBy: 'kind' })
     release()
@@ -86,7 +87,7 @@ describe('대화가 도는 계정', () => {
     expect(chats.get(a.id)).toMatchObject({ account: team, accountBy: 'kind' })
   })
 
-  it('지워진 계정을 고른 대화는 대화 종류별 계정으로, 그것도 없으면 이 컴퓨터로 돈다', async () => {
+  it('지워진 계정을 고른 대화는 기본 계정으로, 그것도 없으면 이 컴퓨터로 돈다', async () => {
     const { seen, accounts, pro, team, deps, envOf } = setup()
     const chats = new AgentChats(deps)
     stop = () => chats.stopAll()
@@ -101,7 +102,7 @@ describe('대화가 도는 계정', () => {
     expect(seen[1]!.env).toEqual({})
     // 지워진 계정 폴더에 있던 세션은 잇지 않는다
     expect(seen[1]!.sessionId).toBeUndefined()
-    accounts.setRole('project', pro)
+    accounts.setRole('base', pro)
     chats.send(a.id, { text: '또' })
     await vi.waitFor(() => expect(seen.length).toBe(3))
     expect(seen[2]!.env).toEqual(envOf(pro))
@@ -111,7 +112,7 @@ describe('대화가 도는 계정', () => {
     const { seen, accounts, pro, team, deps, envOf } = setup()
     const chats = new CentralChats(deps)
     stop = () => chats.stopAll()
-    // 처음 더한 계정이 중앙의 계정
+    // 중앙의 계정은 Pro
     const first = chats.talk('안녕')
     await vi.waitFor(() => expect(chats.get(first.id).state).toBe('idle'))
     expect(chats.get(first.id)).toMatchObject({ account: pro, accountBy: 'kind' })

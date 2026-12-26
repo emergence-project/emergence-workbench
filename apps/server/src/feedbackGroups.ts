@@ -21,12 +21,12 @@ export function keysOf(c: { feedback?: string; bundle?: string[] }): string[] {
  * 맡길 피드백 하나의 첫 지시 · 제목 · 그림.
  * busy = 그 키를 맡아 일하는 대화의 이름 (있으면 거절). 에이전트 차례가 아닌 항목 · 모르는 키도 거절
  */
-export function handOffPlan(all: FeedbackListItem[], dir: string, key: string, busy: (key: string) => string | undefined): { text: string; title: string; images: ImageIn[] } {
+export function handOffPlan(all: FeedbackListItem[], dir: string, key: string, busy: (key: string) => string | undefined, talks = false): { text: string; title: string; images: ImageIn[] } {
   const who = busy(key)
   if (who) throw new WorkbenchError(409, t(`이 피드백을 맡은 대화(「${who}」)가 일하는 중입니다`, `A conversation ("${who}") is already working on this feedback`))
   const e = all.find((x) => x.key === key)
   if (!e) throw new WorkbenchError(404, t('그 피드백을 찾지 못했습니다', 'That feedback was not found'))
-  const reasons = agentTurnReasons(e)
+  const reasons = agentTurnReasons(e, undefined, talks)
   if (!reasons.length) throw new WorkbenchError(400, t('에이전트 차례가 아닌 피드백입니다', 'This feedback is not the agent\'s turn'))
   const file = e.picture ? path.join(dir, e.picture) : undefined
   const picture = file && fs.existsSync(file) ? file : undefined

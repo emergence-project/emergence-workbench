@@ -9,7 +9,7 @@ import { isCentralAsk, reworked, sendsBack } from '@rw/core'
  */
 export type ThreadStep =
   | { who: 'Claude'; kind: '처리' | '다시 처리'; note?: string; commit?: string; changes?: ThreadChange[]; at?: string; by?: string; mockups?: string[] }
-  | { who: '나'; kind: FeedbackVerdict | '코멘트'; at: string; note?: string; edited?: string; edit?: FeedbackReportEdit }
+  | { who: '나'; kind: FeedbackVerdict | '코멘트'; at: string; note?: string; edited?: string; edit?: FeedbackReportEdit; approved?: string[] }
   | { who: 'Claude'; kind: '답'; at: string; note: string; by?: string; mockups?: string[] }
   | { who: 'Claude'; kind: '대기' }
 
@@ -23,11 +23,7 @@ const FIELDS = ['understood', 'cause'] as const
 const changesOf = (before: Handling, after: Handling): ThreadChange[] =>
   FIELDS.filter((f) => (before[f] ?? '') !== (after[f] ?? '')).map((f) => ({ field: f, from: before[f] ?? '', to: after[f] ?? '' }))
 
-/**
- * 펼치지 않은 대화에서 처음 보일 자리: 누구의 글이든 마지막 두 글 (12/23 피드백 「마지막 두개 대화를 보이게하자」).
- * 내 마지막 말부터 보이면 에이전트가 일하며 남긴 짧은 글이 모두 펼쳐졌다
- */
-export const talkStart = (count: number): number => Math.max(0, count - 2)
+export { talkStart } from './talkFold'
 
 export function feedbackThread(e: Pick<FeedbackItem, 'status' | 'review'>): ThreadStep[] {
   const st = e.status
@@ -58,8 +54,8 @@ export function feedbackThread(e: Pick<FeedbackItem, 'status' | 'review'>): Thre
  * revised(다시 처리하기 전의 처리들)가 있으면 처리마다 그 글을 보인다: revised[k]는 revised[k].at의 반려가 되돌려 보낸 처리,
  * 지금 칸(understood · cause · note · commit)이 마지막 처리. 다시 처리마다 앞 처리와 달라진 칸을 붙인다.
  */
-type Verdict = { verdict: FeedbackVerdict; at: string; note?: string; edited?: string }
-const mine = (v: Verdict): ThreadStep => ({ who: '나', kind: v.verdict, at: v.at, ...(v.note && { note: v.note }), ...(v.edited && { edited: v.edited }) })
+type Verdict = { verdict: FeedbackVerdict; at: string; note?: string; edited?: string; approved?: string[] }
+const mine = (v: Verdict): ThreadStep => ({ who: '나', kind: v.verdict, at: v.at, ...(v.note && { note: v.note }), ...(v.edited && { edited: v.edited }), ...(v.approved && { approved: v.approved }) })
 const handlingsOf = (st: NonNullable<FeedbackItem['status']>): Handling[] =>
   [...(st.revised ?? []), { understood: st.understood, cause: st.cause, note: st.note, commit: st.commit, handled_at: st.handled_at, by: st.by, mockups: st.mockups }]
 
@@ -90,17 +86,6 @@ function revisedThread(st: NonNullable<FeedbackItem['status']>, verdicts: Verdic
   const last = out.at(-1)
   if (last?.who === '나' && sendsBack(last.kind)) out.push({ who: 'Claude', kind: '대기' })
   return out
-}
-
-/**
- * 긴 대화는 마지막 주고받음(내 코멘트와 그 뒤 Claude의 처리)만 펼친다 (10/8 11:28).
- * 앞에 내 코멘트가 하나도 없으면 접지 않는다. folded는 접을 앞부분의 처리 수
- */
-export function splitThread(steps: ThreadStep[]): { earlier: ThreadStep[]; latest: ThreadStep[]; folded: number } {
-  const lastMe = steps.map((s) => s.who).lastIndexOf('나')
-  if (lastMe < 0 || !steps.slice(0, lastMe).some((s) => s.who === '나')) return { earlier: [], latest: steps, folded: 0 }
-  const earlier = steps.slice(0, lastMe)
-  return { earlier, latest: steps.slice(lastMe), folded: earlier.filter((s) => s.who === 'Claude').length }
 }
 
 /**
@@ -135,41 +120,9 @@ export function feedbackConversation(e: Pick<FeedbackItem, 'status' | 'review' |
   return [...all.map((x) => x.s), ...waiting]
 }
 
-/**
- * 요약 칸의 줄 (이해한 요구 · 원인 · 처리)과 각 글이 마지막으로 바뀐 처리의 시각 (handled_at이 없으면 시각 없음).
- * 처리 뒤에 관리자가 코멘트에 답했으면 그 마지막 답을 「최근 답」 줄로 더한다 (11/10 09:31 수정: 요약은 대화의 마지막 시점 기준)
- */
-export interface SummaryRow { field: 'understood' | 'cause' | 'note' | 'reply'; text: string; at?: string }
-export function summaryRows(st: NonNullable<FeedbackItem['status']>): SummaryRow[] {
-  const hs = handlingsOf(st)
-  const cur = hs.at(-1)!
-  const reply = latestReply(st)
-  return [...rowsOf(hs, cur), ...(reply ? [{ field: 'reply' as const, text: reply.note, at: reply.at }] : [])]
-}
-
 /** 지금 처리보다 뒤에 단 관리자의 마지막 답 (없으면 undefined) */
 export function latestReply(st: NonNullable<FeedbackItem['status']>): { at: string; note: string; mockups?: string[] } | undefined {
   const last = [...(st.replies ?? [])].sort((a, b) => a.at.localeCompare(b.at)).at(-1)
   return last && last.at > (st.handled_at ?? '') ? last : undefined
 }
 
-/** 지금 처리 카드의 시각: 처리와 그 뒤 답 가운데 늦은 것 */
-export const summaryAt = (st: NonNullable<FeedbackItem['status']>): string | undefined => latestReply(st)?.at ?? st.handled_at
-
-function rowsOf(hs: Handling[], cur: Handling): SummaryRow[] {
-  return (['understood', 'cause', 'note'] as const).flatMap((f) => {
-    const text = cur[f]
-    if (!text) return []
-    let k = hs.length - 1
-    while (k > 0 && (hs[k - 1]![f] ?? '') === text) k--
-    const at = hs[k]!.handled_at
-    return [{ field: f, text, ...(at && { at }) }]
-  })
-}
-
-/** 대화 한 걸음의 표 이름 (TAG_NOTES의 키): 대기는 없음 */
-export const tagKey = (s: ThreadStep): string | null => {
-  if (s.kind === '대기') return null
-  if (s.who === 'Claude') return s.kind === '답' ? '답만 함' : 'commit' in s && s.commit ? '앱에 반영됨' : '답만 함'
-  return s.kind
-}

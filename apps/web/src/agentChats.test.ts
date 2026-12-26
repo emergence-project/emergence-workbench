@@ -4,11 +4,12 @@ import { effortsOf, notifyWhy, fitEffort, modelName } from './AgentChats'
 import { answerCount } from './AgentChatParts'
 import { tokensName } from './agentTokens'
 import { answerText, chatLog, procName, procSummary, stepsSummary } from './WorkLog'
+import { trustChoices } from '@rw/core'
 import { nextTrust, sideQuestion } from './ChatComposer'
 import { menuAt } from './parts/CaretMenu'
 import { trustOf } from './chatTrust'
 import { menuPlace } from './menuPlace'
-import { familyName, familyOf, modelFamilies, pickFamily, readyAgent } from './AgentPick'
+import { chatIsolated, familyName, familyOf, modelFamilies, pickFamily, readyAgent } from './AgentPick'
 
 describe('에이전트 입력란', () => {
   it('곁 질문은 /곁 · /btw 뒤의 글, 빈 질문 · 다른 명령은 아니다', () => {
@@ -29,13 +30,31 @@ describe('에이전트 입력란', () => {
     expect(trustOf({ write: 'read', mode: 'edit' })).toBe('read')
     expect(trustOf({ write: 'notes', mode: 'plan' })).toBe('plan')
   })
-  it('⇧⇥는 권한을 메뉴 차례(자동 → 묻기 → 편집 자동 → 계획 → 읽기 전용)로 돌린다', () => {
-    expect(nextTrust('auto')).toBe('ask')
-    expect(nextTrust('ask')).toBe('edit')
-    expect(nextTrust('edit')).toBe('plan')
-    expect(nextTrust('edit', false)).toBe('read')
-    expect(nextTrust('plan')).toBe('read')
-    expect(nextTrust('read')).toBe('auto')
+  it('⇧⇥는 권한을 메뉴 차례로 돌린다: 격리된 대화는 맡기기 → 계획 먼저 → 읽기만, 격리가 없으면 묻기도 (명세 138)', () => {
+    const boxed = trustChoices({ isolated: true, claude: true }), open = trustChoices({ claude: true }), codex = trustChoices({ isolated: true, claude: false })
+    expect(nextTrust('auto', boxed)).toBe('plan')
+    expect(nextTrust('plan', boxed)).toBe('read')
+    expect(nextTrust('read', boxed)).toBe('auto')
+    expect(nextTrust('auto', open)).toBe('ask')
+    expect(nextTrust('ask', open)).toBe('plan')
+    expect(nextTrust('auto', codex)).toBe('read')
+    // 옛 값(편집 자동)으로 도는 대화: 메뉴 끝에 붙어 있고, 다음은 맡기기
+    expect(nextTrust('edit', trustChoices({ isolated: true, claude: true, now: 'edit' }))).toBe('auto')
+  })
+  it('열린 대화의 격리: 세션을 연 적이 있으면 그때 적힌 값, 아직 없으면 새 대화와 같은 판정 (명세 138 PR 3 검토)', () => {
+    const on = { isolation: { ready: true, kinds: { central: 'on', project: 'on', sub: 'on', feedback: 'off', screen: 'off', app: 'off', record: 'on' } } } as unknown as Parameters<typeof chatIsolated>[1]
+    // 만든 직후 · 이 칸이 생기기 전의 대화: 그 종류의 격리가 켜진 Claude 대화는 셋만 보인다
+    expect(chatIsolated({ rid: 'p', agent: 'claude-code' }, on)).toBe(true)
+    expect(chatIsolated({ rid: 'p', agent: 'claude-code', record: { id: 'r' } }, on)).toBe(true)
+    expect(trustChoices({ isolated: chatIsolated({ rid: 'p', agent: 'claude-code' }, on), claude: true })).toEqual(['auto', 'plan', 'read'])
+    // 모르는 쪽은 「묻기」를 보인다: 격리가 꺼진 종류, Codex, 설정을 못 읽음, 서버가 따로 있어 어디서 도는지 모름
+    expect(chatIsolated({ rid: '_app', agent: 'claude-code' }, on)).toBeUndefined()
+    expect(chatIsolated({ rid: 'p', agent: 'codex' }, on)).toBeUndefined()
+    expect(chatIsolated({ rid: 'p', agent: 'claude-code' }, undefined)).toBeUndefined()
+    expect(chatIsolated({ rid: 'p', agent: 'claude-code' }, { ...on!, place: { server: 's' } })).toBeUndefined()
+    // 세션이 적은 값이 이긴다
+    expect(chatIsolated({ rid: 'p', agent: 'claude-code', isolated: false }, on)).toBeUndefined()
+    expect(chatIsolated({ rid: '_app', agent: 'claude-code', isolated: true }, on)).toBe(true)
   })
   it('모델 이름: 기본은 실제 모델을 붙이고, 버전마다 따로, 생각 깊이는 그 모델이 받는 것만', () => {
     const list = [
@@ -113,7 +132,7 @@ describe('에이전트 입력란', () => {
     expect(log.map((e) => [e.n, e.kind])).toEqual([[1, 'think'], [2, 'steps'], [3, 'think'], [4, 'steps']])
     expect(log[1]).toMatchObject({ until: at(5) })
     expect(log[3]).toMatchObject({ until: at(9) })
-    expect(blocks.map((b) => (b.kind === 'proc' ? `${b.from}-${b.to}` : b.item.kind))).toEqual(['user', '1-4', 'text'])
+    expect(blocks.map((b) => (b.kind === 'proc' ? `${b.from}-${b.to}` : b.kind === 'edits' ? b.kind : b.item.kind))).toEqual(['user', '1-4', 'text'])
     expect(procName(1, 4)).toBe('과정 1–4')
     expect(procSummary(log)).toBe('8초 동안 일함 · 읽기 3번')
   })
@@ -145,6 +164,19 @@ describe('에이전트 입력란', () => {
     expect(procSummary(log.slice(0, 3))).toBe('5초 동안 일함 · 도구 3번 · 중간 보고 1')
     // 아직 도는 차례의 글은 말풍선 없이 지금처럼
     expect(blocks[5]).toMatchObject({ kind: 'one', item: { kind: 'text', text: '도는 중' } })
+  })
+  it('앱 고치기 대화: 끝난 차례의 고친 파일은 답 아래 하나로 모으고(같은 파일은 합침), 도는 차례와 연구 대화는 줄 그대로 (12/26)', () => {
+    const at = '2026-12-26T02:00:00Z'
+    const step = { kind: 'step' as const, at, tool: 'Bash', summary: 'b' }
+    const edit = (file: string, added: number, via?: 'command') => ({ kind: 'edit' as const, at, file, parts: [], added, removed: 1, ...(via && { via }) })
+    const result = { kind: 'result' as const, at, ok: true }
+    const user = { kind: 'user' as const, at, text: '고쳐 줘' }
+    const items = [user, step, edit('a.ts', 1), step, edit('b.ts', 2), { kind: 'text' as const, at, text: '고쳤습니다' }, edit('a.ts', 4, 'command'), result, user, step, edit('c.ts', 1), result, user, edit('d.ts', 1)]
+    const { blocks } = chatLog(items, true)
+    expect(blocks.map((b) => (b.kind === 'one' ? b.item.kind : b.kind))).toEqual(['user', 'proc', 'answer', 'user', 'proc', 'result', 'edits', 'user', 'edit'])
+    expect(blocks[2]).toMatchObject({ edits: [{ file: 'a.ts', added: 5, removed: 2 }, { file: 'b.ts', added: 2, removed: 1 }] })
+    expect(blocks[6]).toEqual({ kind: 'edits', edits: [{ file: 'c.ts', added: 1, removed: 1 }] })
+    expect(chatLog(items).blocks.filter((b) => b.kind === 'one' && b.item.kind === 'edit')).toHaveLength(5)
   })
 })
 

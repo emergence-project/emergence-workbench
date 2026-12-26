@@ -1,12 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { appFoldersApi, req, type AppFolders, type AppInfo as Info, type BundledBuild } from './api'
-import { aboutChangesOf } from './aboutContent'
+import { useAbout, type AboutText } from './aboutLazy'
 import { Dialog } from './parts/Dialog'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
-import { href } from './router'
+import { go, href } from './router'
 import { replayTutorial } from './tutorialGuide'
 import { Button, IconButton, TextButton } from './parts/Button'
 
@@ -20,6 +20,8 @@ import { Button, IconButton, TextButton } from './parts/Button'
 export function AppInfo({ update, pr: focus }: { update?: ReactNode; pr?: number }) {
   const row = useRef<HTMLTableRowElement>(null)
   const [info, setInfo] = useState<Info | null | undefined>(undefined)
+  // 소개 글은 이력이 있을 때만 받는다 (설치 파일로 깐 앱에는 이력이 없다)
+  const about = useAbout(!!info?.history.length)
   const [bundled, setBundled] = useState<BundledBuild | null>(null)
   /** 펼친 줄 (커밋) */
   const [open, setOpen] = useState<Set<string>>(new Set())
@@ -40,6 +42,8 @@ export function AppInfo({ update, pr: focus }: { update?: ReactNode; pr?: number
         <dt>{t('지금 버전', 'Current version')}</dt><dd>{info ? <><span data-tip={t(`커밋 ${info.version.commit}`, `Commit ${info.version.commit}`)}>{info.version.pr ? <b>{t('업데이트', 'Update')} {pr(info.version.pr)}</b> : <code>{info.version.commit}</code>}</span> · {info.version.date}{info.branch && <span className="muted"> · {info.branch}</span>}</> : info === null && bundled ? <BundledVersion b={bundled} /> : info === null ? <span className="muted">{t('개발용 예제 모드에서는 버전을 따로 보이지 않습니다', 'The version is not shown in sample mode')}</span> : '…'}</dd>
         {!bundled && <><dt>{t('버전 관리', 'Version control')}</dt><dd><span>{t('', 'The main branch of ')}{info?.remote ? <TextButton href={info.remote} target="_blank" rel="noreferrer">{info.remote.replace(/^https:\/\//, '')}</TextButton> : 'GitHub emergence-workbench'}{t('의 main이 정본입니다. ', ' is the source of truth. ')}<span className="muted">{t('새 버전이 main에 합쳐지면 이 컴퓨터는 아래 업데이트로 받습니다.', 'When a new version is merged into main, this computer gets it with the update below.')}</span></span></dd></>}
         <dt>{t('시작하기', 'First steps')}</dt><dd className="tut-replay"><span className="muted">{t('처음 켰을 때의 세 단계 안내 (로그인 · 폴더 · 첫 질문)', 'The three-step guide shown at first launch (sign-in, folder, first question)')}</span><Button data-ui="시작하기 다시 보기" onClick={() => void replayTutorial()}>{t('다시 보기', 'See again')}</Button></dd>
+        {/* 폰에는 레일이 없어 앱 문서로 들어가는 길이 여기다 (명세 133) */}
+        <dt>{t('앱 문서', 'App docs')}</dt><dd className="tut-replay"><span className="muted">{t('목표 · 명세 · 지침 · 앱 소개', 'Goals, specs, About and guides')}</span><Button data-ui="앱 문서 열기" onClick={() => go({ page: 'docs' })}>{t('열기', 'Open')}</Button></dd>
         {(folders?.app ?? info?.root) && <><dt>{t('앱 폴더', 'App folder')}</dt><dd data-tip={t('이 앱이 도는 폴더입니다. 자동 업데이트가 이 폴더를 바꾸므로 여기서는 고치지 않습니다', 'The folder this app runs from. Automatic updates land here, so nothing is edited in it')}><code>{folders?.app ?? info?.root}</code></dd></>}
         {folders?.app && <WorkFolderRow folders={folders} onEdit={() => setEditWork(true)} />}
         <dt>{t('앱 설정', 'App settings')}</dt><dd><code>~/.config/research-workspace/config.yaml</code></dd>
@@ -50,6 +54,7 @@ export function AppInfo({ update, pr: focus }: { update?: ReactNode; pr?: number
       {info && info.history.length > 0 && (
         <>
           <h3 className="app-info-h" data-toc="3">{t('업데이트 이력', 'Update history')}</h3>
+          {about.failed && <p className="muted">{t('소개를 불러오지 못해 「소개」 칸이 비어 있습니다. 새로 고쳐 주세요.', 'Could not load the About text, so the About column is empty. Reload to try again.')}</p>}
           {/* 줄마다 한 줄 높이, 넘치면 "…". 줄을 누르면 그 아래에 전문 (11/9 09:15 진행) */}
           <table className="app-history" data-ui="버전 이력">
             <colgroup><col className="app-history-pr" /><col /><col className="app-history-about" /><col className="app-history-time" /></colgroup>
@@ -67,14 +72,14 @@ export function AppInfo({ update, pr: focus }: { update?: ReactNode; pr?: number
                       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle() } }}>
                       <td className="muted" data-tip={h.pr ? t(`커밋 ${h.commit}`, `Commit ${h.commit}`) : undefined}>{h.pr ? pr(h.pr) : <code>{h.commit}</code>}</td>
                       <td>{h.title}</td>
-                      <td><AboutCell pr={h.pr} same={h.aboutSame} /></td>
+                      <td><AboutCell about={about} pr={h.pr} same={h.aboutSame} /></td>
                       <td className="muted app-history-num">{h.time}</td>
                     </tr>
                     {shown && (
                       <tr className="app-history-more" data-ui="업데이트 자세히">
                         <td colSpan={4}>
                           <div>{h.title}</div>
-                          <div className="muted">{t('소개', 'About')}: <AboutCell pr={h.pr} same={h.aboutSame} /></div>
+                          <div className="muted">{t('소개', 'About')}: <AboutCell about={about} pr={h.pr} same={h.aboutSame} /></div>
                         </td>
                       </tr>
                     )}
@@ -101,8 +106,9 @@ export function BundledVersion({ b }: { b: BundledBuild }) {
   return <><b>{b.version}</b> · {t('설치 파일로 깐 앱', 'Installed from an installer')} · <span className="muted">{date} · {commit}</span></>
 }
 
-function AboutCell({ pr, same }: { pr?: number; same?: string }) {
-  const refs = pr ? aboutChangesOf(pr) : []
+function AboutCell({ about, pr, same }: { about: { text?: AboutText; failed: boolean }; pr?: number; same?: string }) {
+  if (pr && !about.text && !about.failed) return <span className="muted">{t('읽는 중…', 'Loading…')}</span>
+  const refs = pr && about.text ? about.text.aboutChangesOf(pr) : []
   if (refs.length) return <>{refs.map((x, i) => <span key={i}>{i > 0 && ' · '}<TextButton href={href({ page: 'about', part: x.part, ...(x.anchor && { anchor: x.anchor }) })}>{x.label}</TextButton></span>)}</>
   if (same !== undefined) return <span className="muted" title={same || undefined}>{t('그대로', 'Unchanged')}{same && ` — ${same}`}</span>
   return null
@@ -121,7 +127,7 @@ function WorkFolderRow({ folders, onEdit }: { folders: AppFolders; onEdit(): voi
       <dd data-ui="작업 폴더">
         {w ? <code>{w.path}</code> : <span className="muted">{t('없음', 'None')}</span>}
         {w && !w.ok
-          ? <span data-ui="작업 폴더 까닭"><span className="turn-dot" role="img" aria-label={t('확인 항목', 'To check')} />{' '}{t(`${w.reason ?? ''} · 앱 폴더에서 시작합니다`, `${w.reason ?? ''} · starting in the app folder`)}</span>
+          ? <span data-ui="작업 폴더 까닭"><span className="turn-dot" role="img" aria-label={t('확인할 것', 'To check')} />{' '}{t(`${w.reason ?? ''} · 앱 폴더에서 시작합니다`, `${w.reason ?? ''} · starting in the app folder`)}</span>
           : <span className="muted">{w ? t('중앙 대화와 앱 터미널이 여기서 시작합니다', 'The central conversation and the app terminal start here') : t('중앙 대화와 앱 터미널은 앱 폴더에서 시작합니다', 'The central conversation and the app terminal start in the app folder')}</span>}
         {folders.editable && <IconButton sm data-ui="작업 폴더 수정" data-tip={label} aria-label={label} onClick={onEdit}>{Icon.pencil}</IconButton>}
       </dd>

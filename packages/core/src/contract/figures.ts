@@ -7,6 +7,8 @@ import { z } from 'zod'
 import { OUTPUT_PREVIEWS } from './outputs.js'
 
 export const FIGURE_KINDS = ['tikz', 'svg', 'png', 'jpg', 'pdf'] as const
+/** tikz 원본 옆에 쓰는 SVG 사본의 파일 이름 (x.tikz → x.tikz.svg). 서버가 이 이름으로 쓰고 찾으며, 화면이 노트에 넣는 그림 글과 ![[이름]] 찾기에 쓴다 */
+export const tikzSvgName = (file: string): string => { const dot = file.lastIndexOf('.'); return `${dot > 0 ? file.slice(0, dot) : file}.tikz.svg` }
 /** 공용 그림의 scope (나머지는 프로젝트 id) */
 export const LIBRARY_SCOPE = 'library'
 
@@ -97,6 +99,8 @@ export const FigureMetaBody = z.object({ id: z.string(), name: z.string().option
 export const FigureDeleteBody = z.object({ id: z.string(), baseHash: z.string() })
 /** PUT /figures/source: 그림 원본(tikz · svg)을 앱에서 고친다 (사용자만, 명세 92). baseHash = 읽을 때의 원본 글 hash */
 export const FigureSourceBody = z.object({ id: z.string(), baseHash: z.string(), text: z.string() })
+/** POST /figures/preview: 저장하기 전의 tikz 글을 그린다 (사용자만, 명세 92 PR 4). 답은 작업물 그리기와 같은 OutputDrawing */
+export const FigurePreviewBody = z.object({ text: z.string().max(1024 * 1024) })
 /** reveal: Finder에서 보기 (없으면 맥 기본 앱으로 연다) */
 export const FigureOpenBody = z.object({ id: z.string(), reveal: z.boolean().optional() })
 

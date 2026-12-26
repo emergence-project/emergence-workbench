@@ -12,6 +12,8 @@ export interface McpOptions {
   central?: boolean | undefined
   /** 중앙이 아닌 앱 안 대화의 id (central_help를 더한다, 11/19) */
   chat?: string | undefined
+  /** 토론 대화: 안전 규칙은 중앙과 같은 글을 받는다 (명세 136) */
+  debate?: boolean
   /** 앱이 일 하나만 시켜 연 대화의 그 일 (명세 110) */
   asked?: ChatAsked['kind'] | undefined
   /** 옛 형식 작업을 옮기라고 연 대화 (convert_task를 더한다, 명세 113) */
@@ -20,10 +22,17 @@ export interface McpOptions {
   guided?: boolean
   /** 그 대화가 아직 첫 줄 제목이다 (chat_title을 더한다, 12/2) */
   naming?: boolean
+  /** 앱이 대신 커밋하는 대화 (격리된 Codex, commit_files를 더한다, 명세 138) */
+  commits?: boolean
   /** 프로젝트의 주 대화 (chat_open을 더한다, 명세 111) */
   main?: boolean
-  /** 노트 쓰기 도구를 뺀다 (명세 112) */
+  /** 노트와 개념노트를 쓰는 도구를 뺀다 · 개념노트를 쓰는 도구만 뺀다 (agentNoteTools.ts) */
   notesOff?: boolean
+  conceptsOff?: boolean
+  /** 지식 라이브러리의 대화: 프로젝트 대화만 여는 카드의 도구(confirm_ask · project_info_propose)를 뺀다 */
+  library?: boolean
+  /** 공부 계획이 없어 study_chapter를 뺀다 (agentFieldTools.ts) */
+  studyOff?: boolean
   outside?: boolean
   screen?: boolean
   account?: string

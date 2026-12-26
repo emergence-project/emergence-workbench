@@ -28,9 +28,10 @@ code:
 - 파일 나무는 프로젝트의 왼쪽 사이드바 한 곳에만 있습니다. 사이드바 머리줄의 ⋯에서 「파일」을 고르면 보이고, 다시 고르면 목록으로 돌아갑니다(11/30). 나무를 보는 동안 머리줄에 「파일」이라고 적힙니다(12/23). 사이드바를 접고 저장소 쪽을 열면 나무가 본문 왼쪽에 옵니다.
 - git이 추적하는 파일과 새 파일을 보이고, git이 아닌 폴더는 폴더를 훑어 보입니다. 이름이 길어 잘린 줄은 마우스를 올리면 전체 경로가 보입니다.
 - 프로젝트의 어느 화면에서든 파일 나무를 엽니다. 저장소 쪽을 열면 저장소의 상태와 함께 나무가 보입니다(10/28). 지금 연 파일(노트 · 파일 탭 포함)이 골라져 있고 그 위 폴더는 펼쳐집니다.
-- 파일을 누르면 본문 위에 탭으로 쌓이고, 탭은 프로젝트마다 기억합니다. Markdown은 글로, 코드 · 글 파일은 줄 번호와 문법 색으로, PDF · 그림은 그대로 바로 보입니다. 웹 쪽(html)은 작업물 탭과 같은 가둔 틀에서 보입니다. 스크립트는 돌지만, 쪽이 따로 불러오는 파일(옆의 그림 · 스타일 파일, 바깥 주소)은 보이지 않습니다. 그런 쪽은 기본 앱(브라우저)으로 엽니다.
-- 폴더 옆 말은 앱에서 그것이 무엇인지(앱 기록 · 주제 · 노트 · 흐름 · 기록 · 작업 · 규칙 · 참고문헌 · 자료 등)를 보이고, 주황 점은 커밋 안 한 변경입니다. 파일 이름으로 찾습니다.
+- 파일을 누르면 본문 위에 탭으로 쌓이고, 탭과 보던 탭은 프로젝트마다 기억합니다. Markdown은 글로, 코드 · 글 파일은 줄 번호와 문법 색으로, PDF · 그림은 그대로 바로 보입니다. 웹 쪽(html)은 작업물 탭과 같은 가둔 틀에서 보입니다. 스크립트는 돌지만, 쪽이 따로 불러오는 파일(옆의 그림 · 스타일 파일, 바깥 주소)은 보이지 않습니다. 그런 쪽은 기본 앱(브라우저)으로 엽니다.
+- 폴더 옆 말은 앱에서 그것이 무엇인지(앱 기록 · 주제 · 노트 · 흐름 · 기록 · 작업 · 규칙 · 참고문헌 · 자료 등)를 보이고, 주황 점은 커밋 안 한 변경입니다. 파일 이름으로 찾습니다. 찾은 줄은 이름을 먼저, 폴더를 뒤에 보입니다(12/26).
 - 앱이 아는 파일은 「…에서 보기」로 그 화면에 갑니다.
+- 파일 줄의 ⋯ 메뉴와 나무 모양은 [앱 문서](#/about/settings/app-docs)의 「모든 파일」과 같은 부품입니다.
 - 파일 탭은 읽기 전용입니다. 수정 · 옮기기 · 삭제는 없고, 고치려면 「맥 앱으로 열기」를 씁니다. 지침 파일(`AGENTS.md` · `CLAUDE.md` · `workbench/rules/`)의 탭만 그 자리에서 고치고 잠급니다([규칙](#/about/project/rules)).
 ### 목적
 - 앱이 화면으로 보이지 않는 파일도 저장소에 있고, 그 파일을 앱을 떠나지 않고 찾아 읽고 싶습니다.
@@ -61,9 +62,10 @@ code:
 - The file tree lives in one place only, the project's left sidebar. Choosing Files in the ⋯ menu of the sidebar header shows it, and choosing it again returns to the list (11/30). While the tree shows, the header says "Files" (12/23). With the sidebar folded, the Repository page shows the tree to the left of its body.
 - The tree shows files tracked by git plus new ones, and for a folder that is not a git repository it scans the folder. Hovering a row whose name is cut off shows its full path.
 - The user opens the file tree from any screen of the project. Opening the Repository page shows the tree together with the repository's state (10/28). The file the user has open (including a note or a file tab) is selected and its folders are expanded.
-- Clicking a file stacks it as a tab above the page, and tabs are remembered per project. Markdown shows as text, code and text files with line numbers and syntax colors, and PDFs and images as they are. A web page (html) shows in the same closed frame as in the output tab. Its scripts run, but files it loads separately (pictures or style files beside it, outside addresses) do not show. Open such a page in the default app (the browser).
-- The words next to a folder say what it is in the app (app records, topic, note, flows, records, tasks, rules, references, materials and so on), and an orange dot marks uncommitted changes. The user finds files by name.
+- Clicking a file stacks it as a tab above the page, and the tabs and the tab in view are remembered per project. Markdown shows as text, code and text files with line numbers and syntax colors, and PDFs and images as they are. A web page (html) shows in the same closed frame as in the output tab. Its scripts run, but files it loads separately (pictures or style files beside it, outside addresses) do not show. Open such a page in the default app (the browser).
+- The words next to a folder say what it is in the app (app records, topic, note, flows, records, tasks, rules, references, materials and so on), and an orange dot marks uncommitted changes. The user finds files by name. A found line shows the name first and the folder after it (12/26).
 - For files the app knows, "View in …" goes to that screen.
+- The ⋯ menu of a file row and the tree itself are the same parts as All files in [App docs](#/about/settings/app-docs).
 - File tabs are read only. There is no editing, moving or deleting; use "Open in Mac app" to edit. Only the tab of a guidance file (`AGENTS.md`, `CLAUDE.md`, `workbench/rules/`) can be edited and locked in place ([Rules](#/about/project/rules)).
 ### Purpose
 - The repository also holds files the app has no screen for, and the user wants to find and read them without leaving the app.

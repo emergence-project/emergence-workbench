@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { api, ConflictError, LIMITS, type ProjectColor, type ResearchApi, type ResearchListItem, type ResearchSummary } from './api'
 import { CardEditDialog } from './CardEditDialog'
 import { CardImageField, CardImagePicker } from './CardImagePicker'
-import { ProjectCard } from './HomePage'
+import { ProjectCard } from './HomeProjectCard'
 import { PROJECT_DESCRIPTION_MAX } from '@rw/core'
-import { NoteLinkArea } from './NoteLinkArea'
+import type { InfoPatch } from '@rw/core/contract/projectInfoCard'
+import { ListArea } from './parts/ListArea'
 import { isDialogHostDisplayed } from './dialogVisibility'
 import { autoProjectColor, PROJECT_COLOR_HEX, PROJECT_COLOR_LABEL, projectColor } from './format'
 import { projectTextState, readProjectEditSnapshot } from './projectEdit'
@@ -16,8 +17,10 @@ import { forgetKept, useKept } from './keptEdit'
  * 프로젝트 첫 화면과 정보 화면의 공용 고치기 창: 이름 · 설명 · 시작일 · 카드 그림(research.yaml)과
  * 성격 · 분야 · 진행 상태 · 색(이 컴퓨터의 설정)을 함께 고친다. 카드 그림 · 색 · 시작일은 오른쪽 미리보기 바로 아래에 있다 (10/10 A안). 읽은 값과 해시를 짝지어 바깥 수정을 보호한다.
  */
-export function ProjectEditDialog({ rapi, summary, listed, all, pc, last, onProfile, onChanged, onSaved, onDone }: {
+export function ProjectEditDialog({ rapi, summary, listed, all, pc, last, draft, onProfile, onChanged, onSaved, onDone }: {
   rapi: ResearchApi
+  /** 에이전트가 제안한 값으로 채워 연다 (AgentInfoCard.tsx, 12/23). id = 카드, note = 창에 보일 알림 */
+  draft?: { id: string; values: InfoPatch; note?: string }
   summary: ResearchSummary
   listed: ResearchListItem
   all: ResearchListItem[]
@@ -29,16 +32,18 @@ export function ProjectEditDialog({ rapi, summary, listed, all, pc, last, onProf
   onDone(): void
 }) {
   // Esc · 취소로 닫아도 고치던 칸이 남는다 (keptEdit.ts)
-  const scope = `project:${listed.id}`
+  // 제안으로 연 창의 고침은 카드마다 따로 남긴다: 사용자가 이 창에서 고치던 것과 섞이지 않게
+  const scope = `project:${listed.id}${draft ? `:card:${draft.id}` : ''}`
   const opened = summary.research
-  const [title, setTitle] = useKept(scope, 'title', opened.title)
-  const [question, setQuestion] = useKept(scope, 'question', opened.question)
+  const v = draft?.values
+  const [title, setTitle] = useKept(scope, 'title', v?.title ?? opened.title)
+  const [question, setQuestion] = useKept(scope, 'question', v?.question ?? opened.question)
   const [started, setStarted] = useKept(scope, 'started', opened.started)
-  const [image, setImage] = useKept(scope, 'image', opened.image ?? '')
-  // 파일을 읽은 뒤 견줄 열 때의 값과 칸 설정 함수 (처음 그린 때의 것으로 충분하다)
-  const atOpen = useRef({ opened, setTitle, setQuestion, setStarted, setImage })
+  const [image, setImage] = useKept(scope, 'image', v?.image ?? opened.image ?? '')
+  // 파일을 읽은 뒤 견줄 열 때의 값과 칸 설정 함수, 제안한 값 (처음 그린 때의 것으로 충분하다)
+  const atOpen = useRef({ opened, v, setTitle, setQuestion, setStarted, setImage })
   const [pickingImage, setPickingImage] = useState(false)
-  const [profile, setProfile] = useKept<{ kind: ResearchListItem['kind']; fields: string[]; state: ResearchListItem['state']; rail: boolean; color: ProjectColor | null }>(scope, 'profile', { kind: listed.kind, fields: listed.fields, state: listed.state, rail: listed.rail, color: listed.color ?? null })
+  const [profile, setProfile] = useKept<{ kind: ResearchListItem['kind']; fields: string[]; state: ResearchListItem['state']; rail: boolean; color: ProjectColor | null }>(scope, 'profile', { kind: v?.kind ?? listed.kind, fields: v?.fields ?? listed.fields, state: v?.state ?? listed.state, rail: listed.rail, color: v?.color !== undefined ? v.color : listed.color ?? null })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const base = useRef({ ...summary.research, image: summary.research.image ?? '' })
@@ -56,9 +61,12 @@ export function ProjectEditDialog({ rapi, summary, listed, all, pc, last, onProf
       base.current = { ...research, image: research.image ?? '' }
       // 고치던 칸은 그대로 두고, 파일에서 바뀐 칸만 새 값으로 (되살린 고침이 바깥 수정을 덮지 않게)
       const fresh = (now: string, was: string, set: Dispatch<SetStateAction<string>>) => set((cur) => (cur === was || now !== was ? now : cur))
-      const { opened: was0, setTitle: sT, setQuestion: sQ, setStarted: sS, setImage: sI } = atOpen.current
-      fresh(research.title, was0.title, sT); fresh(research.question, was0.question, sQ)
-      fresh(research.started, was0.started, sS); fresh(research.image ?? '', was0.image ?? '', sI)
+      const { opened: was0, v: put, setTitle: sT, setQuestion: sQ, setStarted: sS, setImage: sI } = atOpen.current
+      // 제안으로 채운 칸은 제안한 값을 그대로 둔다 (다른 곳에서 바뀌었으면 draft.note가 알린다)
+      if (put?.title === undefined) fresh(research.title, was0.title, sT)
+      if (put?.question === undefined) fresh(research.question, was0.question, sQ)
+      if (put?.image === undefined) fresh(research.image ?? '', was0.image ?? '', sI)
+      fresh(research.started, was0.started, sS)
       setBaseHash(hash)
     }).catch((e: Error) => { if (active) setError(e.message) })
     return () => { active = false }
@@ -146,12 +154,14 @@ export function ProjectEditDialog({ rapi, summary, listed, all, pc, last, onProf
           <input ref={nameInput} className="td-in" value={title} aria-label={t('프로젝트 이름', 'Project name')} data-ui="프로젝트 이름" onChange={(e) => setTitle(e.target.value)} />
         </label>
         <label className="td-f grow">
-          <span className="td-lab"><span>{t('설명', 'Description')}</span><span className={`td-n${counts.description > PROJECT_DESCRIPTION_MAX ? ' over' : ''}`}>{counts.description} / {PROJECT_DESCRIPTION_MAX}</span></span>
-          <NoteLinkArea rid={listed.id} className="td-in td-ta" rows={4} value={question} aria-label={t('설명', 'Description')} data-ui="프로젝트 설명" placeholder={t('이 프로젝트의 목표 · 범위 · 지금 단계. ‘- ’로 목록, $…$로 수식, @로 노트 링크. 홈 카드에는 한 줄로 보입니다.', 'The goal, scope and current stage of this project. ‘- ’ for a list, $…$ for math, @ for a note link. The home card shows one line.')}
-            onText={setQuestion} />
+          <span className="td-lab"><span>{t('설명', 'Description')}</span><span className={`td-n${counts.description > PROJECT_DESCRIPTION_MAX ? ' over' : ''}`}>{counts.description.toLocaleString('en')} / {PROJECT_DESCRIPTION_MAX.toLocaleString('en')}</span></span>
+          {/* The @ · [[ menu is ListArea's own (RefMenu.tsx). A second menu drawn here would open beside it and lose the keys to it */}
+          <div className="note-link-area"><ListArea grow rid={listed.id} className="td-in td-ta" rows={4} value={question} aria-label={t('설명', 'Description')} data-ui="프로젝트 설명" placeholder={t('이 프로젝트의 목표 · 범위 · 지금 단계. ‘- ’로 목록, $…$로 수식, @로 노트 링크. 홈 카드에는 한 줄로 보입니다.', 'The goal, scope and current stage of this project. ‘- ’ for a list, $…$ for math, @ for a note link. The home card shows one line.')}
+            onText={setQuestion} /></div>
         </label>
       </fieldset>
       {!baseHash && !error && <p className="td-help" role="status">{t('프로젝트 정보를 읽는 중…', 'Reading project info…')}</p>}
+      {draft?.note && <p className="td-err" role="status" data-ui="제안과 달라진 칸">{draft.note}</p>}
       {error && <p className="td-err" role="alert">{error}</p>}
     </CardEditDialog>
     {pickingImage && <CardImagePicker rid={listed.id} project={title} pc={pc} value={image} onChange={setImage} onClose={() => setPickingImage(false)} />}

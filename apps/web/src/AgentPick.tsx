@@ -2,7 +2,7 @@
 // 대화를 시작할 때 Claude · Codex · Gemini 중 하나를 고르고, 시작한 대화는 그 에이전트로 고정한다 (세션이 에이전트마다 따로라서)
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { accountKindOf, convKindOf, kindStart, kindVia, type ConvKind, type KindChat } from '@rw/core'
+import { accountKindOf, andAuto, convKindOf, kindIsolated, kindStart, kindVia, permOf, type ConvKind, type KindChat } from '@rw/core'
 import type { AgentSettings } from '@rw/core/contract/settings'
 import { agentChatsApi, api, APP_RID, CLAUDE_START_MODEL, type AccountRole, type AgentKind, type ChatEffort, type ChatModel, type ClaudeAccounts, type ModelChoice, type NewChatBody } from './api'
 import { t } from './i18n'
@@ -131,17 +131,34 @@ export const effortsOf = (value: ChatModel, list: ModelChoice[]): ChatEffort[] =
 /** 에이전트를 바꿀 때 함께 바꾸는 것: 모델 · 생각 깊이는 기본으로, 계획은 Claude만 되니 묻기로 */
 export const agentSwitch = (a: AgentKind, trust: Settings['trust']): Partial<Settings> => ({ agent: a, model: a === 'claude-code' ? CLAUDE_START_MODEL : 'default', effort: 'medium', ...(a !== 'claude-code' && trust === 'plan' && { trust: 'ask' as const }) })
 
-/** 새 대화의 처음 값이 쓰는 설정 (대화가 도는 컴퓨터의 값): 에이전트 상한(per)과 대화 종류별 값(kinds) */
-export function useStartKinds(): Pick<AgentSettings, 'per' | 'kinds'> | undefined {
+/** 새 대화의 처음 값이 쓰는 설정 (대화가 도는 컴퓨터의 값): 격리가 없는 대화의 권한(per)과 새 대화의 값(kinds) */
+export function useStartKinds(): Pick<AgentSettings, 'per' | 'kinds' | 'free' | 'start'> | undefined {
   const s = useAgentPrefs()
   const theirs = s?.place?.theirs
-  return theirs ? { per: theirs.per, kinds: theirs.kinds ?? s.kinds } : s
+  return theirs ? { per: theirs.per, kinds: theirs.kinds ?? s.kinds, ...(theirs.kinds ? { ...(theirs.free && { free: theirs.free }), ...(theirs.start && { start: theirs.start }) } : { ...(s.free && { free: s.free }), ...(s.start && { start: s.start }) }) } : s
+}
+/**
+ * 새 대화가 OS 격리 안에서 돌 것을 아는가 (명세 138): 그 종류의 격리가 켜져 있고 띄울 수 있는 Claude 대화만 안다.
+ * 모르면(Codex는 열어 봐야 안다, 「이 맥」에서 도는데 받은 값이 서버의 것) undefined: 입력란은 「묻기」도 보인다
+ */
+export function startIsolated(s: Pick<AgentSettings, 'isolation' | 'place'> | undefined, kind: ConvKind, agent: string, here: boolean): true | undefined {
+  if (!s?.isolation || !isClaude(agent) || (here && !!s.place)) return undefined
+  return s.isolation.ready && !s.isolation.unproven && s.isolation.kinds[kind] === 'on' ? true : undefined
+}
+/**
+ * 열린 대화가 OS 격리 안에서 도는 것을 아는가: 세션을 연 적이 있으면 그때 적힌 값(chat.isolated)이고,
+ * 아직 없으면(만든 직후, 이 칸이 생기기 전에 만든 대화) 새 대화와 같은 판정을 쓴다. 메뉴가 넷으로 보이다가 한 번 돈 뒤 셋으로 줄지 않게.
+ * 어디서 도는지 모르면(서버가 따로 있음) 모르는 것으로 본다: 입력란은 「묻기」도 보인다
+ */
+export function chatIsolated(chat: KindChat & { agent: string; isolated?: boolean }, s: Pick<AgentSettings, 'isolation' | 'place'> | undefined): true | undefined {
+  if (chat.isolated !== undefined) return chat.isolated || undefined
+  return startIsolated(s, convKindOf(chat), chat.agent, true)
 }
 /** 새 대화에서 사용자가 손댄 칸 (12/1): 이것만 보낸다 */
 export type Picked = Partial<Pick<Settings, 'trust' | 'model' | 'effort'>>
 /**
  * 새 대화의 설정 (권한 · 모델 · 생각 깊이 · 에이전트). kind = 이 입력란이 여는 대화 종류 (프로젝트 대화 · 앱 고치기).
- * 보이는 값은 설정 › 대화 종류별 설정의 그 종류 값이고(서버를 쓰면 서버의 값), 입력란에서 바꾼 칸만 직접 고른 것으로 보낸다(body).
+ * 보이는 값은 설정 › 대화 기본 설정의 값이고(서버를 쓰면 서버의 값), 입력란에서 바꾼 칸만 직접 고른 것으로 보낸다(body).
  * 12/1 전에는 설정 값을 입력란에 한 번 심고 늘 보내서 서버가 「직접 고름」을 가를 수 없었고, 모델 · 노력은 이 브라우저의 마지막 값이 셋째 출처였다.
  * 에이전트만 이 브라우저에 기억한다. 기억한 것이 없으면 설정 › 대화 기본 설정의 기본 에이전트(12/12, 명세 85), 그것도 없으면 Claude.
  * first = 기억한 것보다 먼저 볼 에이전트 (작업 머리말의 agent, 명세 108).
@@ -161,18 +178,21 @@ export function useChatSettings(kind: ConvKind, here = false, first?: AgentKind)
   // Codex · Gemini는 「기본 모델」 대신 그 에이전트가 지금 쓰는 모델을 보인다 (11/20). 보내지는 않는다
   const models = useModels(agent)
   const resolved = models.find((m) => m.value === 'default')?.resolved
-  const ks = start && kindStart(start, kind, agent)
+  // 새 설치의 처음 권한은 대화가 도는 컴퓨터의 격리로 정한다 (서버를 쓰는 맥의 「이 맥」 대화는 이 맥의 격리)
+  const iso = here && mine?.place ? mine.place.here : mine?.isolation
+  const ks = start && kindStart(start, kind, agent, kind === 'app' ? APP_RID : undefined, kindIsolated(iso, kind))
   const claude = isClaude(agent)
+  const isolated = startIsolated(mine, kind, agent, here)
   const shown: Settings = {
-    agent,
+    agent, ...(isolated && { isolated }),
     trust: picked.trust ?? ks?.trust ?? (claude ? 'auto' : 'ask'),
     model: picked.model ?? (claude ? ks?.model ?? CLAUDE_START_MODEL : resolved && models.some((m) => m.value === resolved) ? resolved : 'default'),
     effort: picked.effort ?? ks?.effort ?? 'medium',
   }
   const own = agentOf(agent)
   const pref = own === 'claude-code' || own === 'codex' || own === 'gemini' ? per?.[own] : undefined
-  // 자동 허용: 고른 권한이면 그 에이전트 권한과 같을 때 거기서 고친 값(main과 같음), 아니면 종류의 한 벌. 「읽기만」에는 넓히는 자동 허용을 보내지 않는다 (12/1 검토)
-  const auto = picked.trust ? (picked.trust !== 'read' && pref?.auto && picked.trust === pref.trust ? pref.auto : undefined) : ks?.auto
+  // 자동 허용: 고른 권한이면 그 에이전트 권한과 같을 때 거기서 고친 값(기본값보다 좁은 칸만, 명세 138), 아니면 종류의 한 벌. 「읽기만」에는 넓히는 자동 허용을 보내지 않는다 (12/1 검토)
+  const auto = picked.trust ? (picked.trust !== 'read' && pref?.auto && picked.trust === pref.trust ? andAuto(permOf(pref.trust).auto, pref.auto) : undefined) : ks?.auto
   const change = (s: Partial<Settings>) => {
     if (s.agent && s.agent !== agent) return pickAgent(s.agent)
     setPicked((p) => ({ ...p, ...(s.trust && { trust: s.trust }), ...(s.model && { model: s.model }), ...(s.effort && { effort: s.effort }) }))
@@ -189,16 +209,16 @@ export function newChatBody({ picked, shown }: { picked: Picked; shown: Settings
   return { ...(picked.trust && settingsOf(picked.trust)), ...(picked.trust && shown.auto && { auto: shown.auto }), ...(picked.model && { model: shown.model }), ...(picked.effort && { effort: shown.effort }), ...(!isClaude(shown.agent) && { agent: agentOf(shown.agent) }) }
 }
 
-/** 대화의 종류 = 설정 › 대화 종류별 설정의 줄 (서버 claudeAccounts.ts roleOf와 같은 convKindOf) */
+/** 대화의 종류 (서버 claudeAccounts.ts roleOf와 같은 convKindOf) */
 export const accountRoleOf = (c: KindChat): AccountRole => accountKindOf(convKindOf(c))
-/** 그 종류가 쓰는 계정 (고르지 않은 하위 · 기록은 맡은 일 · 프로젝트 대화의 계정, 서버 claudeAccounts.ts kindAccount와 같다) */
+/** 그 대화가 따르는 계정: 기본 계정, 중앙은 고른 계정 (옛 계정을 그대로 쓰는 동안은 그 종류의 것. 고르지 않은 하위 · 기록은 맡은 일 · 프로젝트 대화의 계정, 서버 claudeAccounts.ts kindAccount와 같다) */
 export const kindAccountOf = (book: ClaudeAccounts, role: AccountRole, rid: string): string => {
   const via = book.unset?.includes(role) ? kindVia(role, { rid }) : undefined
   return (via ? book.roles[via] : book.roles[role]) ?? book.base
 }
 
 /**
- * 새 대화의 계정 (11/20 "계정 변경도 할 수 있게"): 고르지 않으면 그 대화 종류의 계정(설정 › 에이전트)을 따르고,
+ * 새 대화의 계정 (11/20 "계정 변경도 할 수 있게"): 고르지 않으면 기본 계정(설정 › 에이전트)을 따르고,
  * 입력란 모델 메뉴의 계정에서 고른 것만 이 새 대화에 보낸다(picked). 「설정을 따름」을 고르면 고른 것을 푼다. 나머지 설정은 change로
  */
 export function useNewChatAccount(agent: string, role: AccountRole, change: (s: Partial<Settings>) => void) {
@@ -212,7 +232,7 @@ export function useNewChatAccount(agent: string, role: AccountRole, change: (s: 
 
 /**
  * 입력란의 계정 (12/1 피드백 「지금 어떤 대화가 어떤 계정으로 도는지는 알아야」): 이 대화가 도는 계정의 이름(name, 모델 단추에 늘 보인다)과
- * 그것이 직접 고른 것인지 대화 종류별 계정을 따른 것인지. 계정이 하나뿐이거나 계정이 없는 에이전트(Gemini)면 undefined
+ * 그것이 직접 고른 것인지 설정을 따른 것인지. 계정이 하나뿐이거나 계정이 없는 에이전트(Gemini)면 undefined
  */
 export function useComposerAccount(settings: Settings, rid: string) {
   const claude = useAgentAccounts('claude').data, codex = useAgentAccounts('codex').data
@@ -221,12 +241,14 @@ export function useComposerAccount(settings: Settings, rid: string) {
   const role = settings.accountRole ?? accountRoleOf({ rid })
   const nameOf = (id: string | undefined) => book.accounts.find((a) => a.id === id)?.name
   const follows = settings.accountBy !== 'pick'
-  const name = nameOf(settings.account), roleName = ROLE[role]()[0]
+  const name = nameOf(settings.account)
+  // 중앙이 쓸 계정을 따로 골랐거나 옛 계정을 그대로 쓰는 동안만 종류의 이름, 아니면 「기본」
+  const roleName = book.unset && (book.unset.includes(role) || !book.old?.held && role !== 'central') ? t('기본', 'Default') : ROLE[role]()[0]
   return {
     name, follows, id: settings.account, 
     // 로그인이 만료된 계정도 지금 도는 계정이면 남긴다: 둘뿐일 때 메뉴가 사라져 다른 계정으로 바꾸지 못하지 않게
     accounts: book.accounts.filter((a) => a.login || a.id === settings.account),
-    /** 「설정을 따름」 줄 아래 흐린 글: 어느 종류의 설정이고 그 계정이 무엇인지 */
+    /** 「설정을 따름」 줄 아래 흐린 글: 어느 설정이고 그 계정이 무엇인지 */
     kind: `${roleName} · ${nameOf(kindAccountOf(book, role, rid)) ?? ''}`,
     tip: name ? (follows ? t(` · 계정: ${name} (${roleName} 설정을 따름)`, ` · account: ${name} (follows the ${roleName} setting)`) : t(` · 계정: ${name} (이 대화에서 직접 고름)`, ` · account: ${name} (picked for this conversation)`)) : '',
   }

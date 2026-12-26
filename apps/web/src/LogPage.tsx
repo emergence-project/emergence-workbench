@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react'
 import { type CommentEntry, type ProjectInfo, type RecordFile, type ResearchSummary } from './api'
 import { reviewStatusLabel } from './reviewStatus'
 import { revealComment } from './Comments'
-import { recordRoute, SIDE_KINDS } from './recordsPanelHelpers'
-import { isRecordPlace, RecordBoard, INSTRUCTION_KIND, useBoardState, type BoardKind, type RecordView } from './RecordBoard'
+import { isDoneRecord, recordRoute, SIDE_KINDS, type SideKind } from './recordsPanelHelpers'
+import { isRecordPlace, pickKey, RecordBoard, INSTRUCTION_KIND, useBoardState, type BoardKind, type RecordView } from './RecordBoard'
 import { RecordComposer } from './RecordsPanel'
+import { requestRecordComposer } from './RecordContext'
 import { go } from './router'
 import { clearRecordPlace, clearTodoFocus, peekRecordPlace, peekTodoFocus, readRecordFilter, RECORD_PLACE_EVENT, TODO_FOCUS_EVENT, WORK_FILTER_EVENT, WORK_FILTER_KEY } from './workRecords'
 import { useProjectInfo, useRecords } from './projectQueries'
@@ -22,11 +23,10 @@ const NO_FILES: RecordFile[] = []
 const WIDE_KINDS: readonly BoardKind[] = [...SIDE_KINDS, INSTRUCTION_KIND]
 /** 다른 화면이 골라서 여는 종류 하나 → 「보기」 값. 전체 · 모르는 값은 모두 */
 const viewOf = (kind: string | null): RecordView => { const found = WIDE_KINDS.find((k) => k === kind); return found ? `kind:${found}` : 'all' }
-const placeView = (): RecordView | null => { const place = peekRecordPlace(); return place ? `place:${place}` : null }
 const forgetKinds = () => store.remove(WORK_FILTER_KEY.records)
 
 /**
- * 메모 · 할 일 · 질문 화면 (명세 108 C4): 왼쪽 목차 「기록」의 하위 줄이 연다. 오른쪽 기록 칸과 같은 기록 카드를 문서별로 묶거나 최근 것부터 한 목록으로 보인다(RecordBoard wide).
+ * 메모 · 할 일 · 질문 화면 (명세 108 C4): 왼쪽 목차 「기록」의 하위 줄이 연다. 질문 · 할 일 · 메모를 세 칸에 나란히 보이고(RecordBoard wide, RecordColumns), 누르면 오른쪽 기록 칸과 같은 기록 카드로 펼친다.
  * 작업(workbench/tasks)은 하위 줄 「작업」의 목록(TaskListPage)에 있다. 작업 일지 영역은 화면에서 뺐고 파일(workbench/log)과 서버 길은 그대로다.
  * 옛 주소(#/…/todo, #/…/log)도 이 화면을 연다.
  */
@@ -35,39 +35,43 @@ export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
   firstPartOf(target: string): string | undefined; onOpenPdf(file: RecordFile): boolean
 }) {
   // 오른쪽 사이드바의 넓게 보기 · 할 일 목록 › · 첫 화면 할 일이 고른 곳이나 종류로 연다 (한 번만 읽고 지운다)
-  const board = useBoardState(() => placeView() ?? viewOf(readRecordFilter()))
-  const { setView, setFolded } = board
+  const board = useBoardState(() => viewOf(readRecordFilter()), peekRecordPlace)
+  const { setView, setPlace, setDoneOpen, setUnfolded } = board
   useEffect(() => { forgetKinds(); clearRecordPlace() }, [])
   useEffect(() => {
     const kinds = (e: Event) => { setView(viewOf((e as CustomEvent<string>).detail)); forgetKinds() }
-    const place = () => { const next = placeView(); if (next) setView(next); clearRecordPlace() }
+    const place = () => { const next = peekRecordPlace(); if (next) { setView('all'); setPlace(next) } clearRecordPlace() }
     window.addEventListener(WORK_FILTER_EVENT, kinds)
     window.addEventListener(RECORD_PLACE_EVENT, place)
     return () => { window.removeEventListener(WORK_FILTER_EVENT, kinds); window.removeEventListener(RECORD_PLACE_EVENT, place) }
-  }, [setView])
+  }, [setView, setPlace])
   // 검색에서 고른 보관 기록 (11/29): 「보관」은 거르지 않을 때만 보이므로 보기를 푼다
   const archivedWant = useArchivedReveal()
-  useEffect(() => { if (archivedWant && archivedWant.rid === rid) setView('all') }, [archivedWant, rid, setView])
+  useEffect(() => { if (archivedWant && archivedWant.rid === rid) { setView('all'); setPlace(null) } }, [archivedWant, rid, setView, setPlace])
   const recordsQuery = useRecords(rid)
   const files = recordsQuery.data?.files ?? NO_FILES
   const recordsLoaded = recordsQuery.isFetched && !recordsQuery.isFetching
   // 빈 상태는 한 번 받은 뒤로 두고, 다시 읽는 동안 깜박이지 않는다 (명세 59)
   const recordsShown = recordsQuery.isFetched
   const recordsError = recordsQuery.error?.message ?? null
-  // 첫 화면 「할 일」 위젯에서 누른 할 일: 그 카드를 골라(테두리) 그 자리로 내려간다
+  // 첫 화면 「할 일」 위젯이나 오른쪽 기록 칸에서 누른 할 일: 그 카드를 골라(테두리) 그 자리로 내려간다
   const [focusTodo, setFocusTodo] = useState<string | null>(() => peekTodoFocus())
   useEffect(() => {
-    const take = () => { const key = peekTodoFocus(); if (key) { setView(viewOf(readRecordFilter())); setFolded(new Set()); forgetKinds(); setFocusTodo(key) } }
+    const take = () => { const key = peekTodoFocus(); if (key) { setPlace(null); setView(viewOf(readRecordFilter())); forgetKinds(); setFocusTodo(key) } }
     window.addEventListener(TODO_FOCUS_EVENT, take)
     return () => window.removeEventListener(TODO_FOCUS_EVENT, take)
-  }, [setView, setFolded])
+  }, [setView, setPlace])
   useEffect(() => {
     if (!focusTodo || !recordsLoaded) return
-    const cut = focusTodo.lastIndexOf('/')
+    const cut = focusTodo.lastIndexOf('/'), target = focusTodo.slice(0, cut), id = focusTodo.slice(cut + 1)
     clearTodoFocus(focusTodo)
     setFocusTodo(null)
-    revealComment(rid, focusTodo.slice(0, cut), focusTodo.slice(cut + 1))
-  }, [focusTodo, recordsLoaded, rid])
+    // 끝낸 할 일은 접힌 「완료」 안에 있으므로 펴고 그 줄을 카드로 보인다
+    const entry = files.find((f) => f.target === target)?.comments.find((c) => c.id === id)
+    if (entry && isDoneRecord(entry)) setDoneOpen(true)
+    if (entry) setUnfolded((v) => new Set(v).add(pickKey(target, id)))
+    revealComment(rid, target, id)
+  }, [focusTodo, recordsLoaded, rid, files, setDoneOpen, setUnfolded])
   const openRecord = (file: RecordFile, entry?: CommentEntry) => {
     if (!(entry?.page && onOpenPdf(file))) {
       const route = recordRoute(rid, file, firstPartOf)
@@ -77,15 +81,15 @@ export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
   }
   const project = useProjectInfo(rid).data ?? null
   const reviews = project?.reviews.filter((r) => awaitsUserReview(r.status)) ?? []
-  // 남길 곳: 「보기」에서 고른 곳, 아니면 이 프로젝트
-  const place = board.view.startsWith('place:') ? board.view.slice(6) : null
-  const placeFile = isRecordPlace(files, place) ? files.find((f) => f.target === place) : undefined
-  const target = placeFile ? { target: placeFile.target, title: placeFile.title, source: placeFile.source } : { target: 'project', title: summary.research.title }
+  // 남길 곳: 머릿줄에서 고른 노트, 아니면 이 프로젝트
+  const into = isRecordPlace(files, board.place) ? files.find((f) => f.target === board.place) : undefined
+  const target = into ? { target: into.target, title: into.title, source: into.source } : { target: 'project', title: summary.research.title }
+  const add = (kind: SideKind) => requestRecordComposer(rid, target, undefined, { kind, text: '' })
   return (
     <div className="ws-doc" data-ui="기록 화면">
       <section className="pane records-panel records-page">
         {/* 안 올린 기록 줄은 머릿줄 아래에: 저장할 때마다 30초쯤 보였다 사라져도 머릿줄은 그 자리에 있다 */}
-        <RecordBoard rid={rid} state={board} files={files} allKinds={WIDE_KINDS} showSource wide onOpen={openRecord} listUi="작업 기록 목록"
+        <RecordBoard rid={rid} state={board} files={files} allKinds={WIDE_KINDS} showSource wide onOpen={openRecord} onAdd={add} listUi="작업 기록 목록"
           between={<PendingRecords rid={rid} />}
           top={reviews.length ? { count: reviews.length, node: <Reviews rid={rid} list={reviews} /> } : null}
           ready={recordsShown && !recordsError}
@@ -99,7 +103,7 @@ export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
               <ProjectTasks t={project.tasks} />
             </details>}
           </>} />
-        <RecordComposer key={`${rid}|${target.target}`} rid={rid} target={target} />
+        <RecordComposer key={`${rid}|${target.target}`} rid={rid} target={target} compact />
       </section>
     </div>
   )

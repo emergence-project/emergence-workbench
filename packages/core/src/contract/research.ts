@@ -99,9 +99,9 @@ export const ProjectIssues = z.object({
   edits: z.record(z.string(), z.number()),
   /** 에이전트가 사용자에게 물은 기록 중 답을 기다리는 것 (10/15) */
   records: z.record(z.string(), z.number()),
-  /** 결정을 기다리는 흐름(workbench/problems/)의 방향 보고 (11/11) */
+  /** 결정을 기다리는 흐름(workbench/problems/)의 방향 보고 (11/11). 흐름이 읽기 전용이 된 뒤(명세 113) 늘 0이다: 옛 화면이 읽으니 한 판 더 두고 지운다 (Parallel Change) */
   problems: z.record(z.string(), z.number()),
-  /** 종결 조건을 통과해 승인만 남은 맡긴 일 (11/23). counts에 넣지 않는다: 레일 · 탭 · 알림은 결정할 것만 센다 */
+  /** 완료 조건을 통과해 승인만 남은 맡긴 일 (11/23). counts에 넣지 않는다: 레일 · 탭 · 알림은 결정할 것만 센다 */
   confirm: z.record(z.string(), z.number()),
   /** 사용자 검토를 기다리는 문서(status in-review 등, 명세 59 덧붙임). 현황 화면 · 기록 칸의 「검토할 문서」와 같은 셈 */
   reviews: z.record(z.string(), z.number()),
@@ -318,8 +318,8 @@ export const ManuscriptInfo = ManuscriptPdfStatus.partial().extend({
 /** GET /manuscript: 메인 노트 하나와 PDF 상태 */
 export const ManuscriptView = ManuscriptInfo.extend(ManuscriptPdfStatus.shape).strict()
 export const ManuscriptList = z.array(ManuscriptInfo)
-/** POST /manuscript/compile */
-export const ManuscriptCompileResult = CompileResult.extend(ManuscriptPdfStatus.shape).strict()
+/** POST /manuscript/compile. template: 노트를 감싼 LaTeX 서식의 id (자기 머리가 있는 원고면 없음) */
+export const ManuscriptCompileResult = CompileResult.extend(ManuscriptPdfStatus.shape).extend({ template: z.string().optional() }).strict()
 export const PartDoc = z.object({ content: z.string(), hash: z.string() }).strict()
 /** 메인 노트로 고를 수 있는 .tex와 지금 research.yaml의 해시 */
 export const MainNoteCandidate = z.object({ path: z.string(), title: z.string() }).strict()
@@ -333,9 +333,17 @@ export const AllBodyOnlyResult = z.object({ notes: z.number(), template: z.strin
 // ---------- 지운 노트 (routes/noteTrash.ts) ----------
 
 /** 15일 보관하는 지운 연구노트·계산 노트. from: 원래 있던 곳 (저장소 기준), at·until: 지운 때와 정말 지워지는 때 (ISO) */
+/** 지운 노트를 휴지통에 두는 날 수 (10/4 「15일 보관 후 삭제」). 서버가 until을 이 값으로 셈하고, 화면의 안내 글이 같은 값을 말한다 */
+export const TRASH_DAYS = 15
 export const TrashedNote = z.object({ id: z.string(), name: z.string(), from: z.string(), at: z.string(), until: z.string() }).strict()
 export const TrashList = z.array(TrashedNote)
 export const RestoredNote = z.object({ path: z.string() }).strict()
+
+/** 프로젝트 대화가 쓰기 도구로 덮어쓰기 전에 남긴 사본 (명세 136, 서버 agentWriteCopies.ts). file: 저장소 기준 경로, at: 남긴 때 (ISO), size: 바이트, chat: 남긴 대화 */
+export const WriteCopy = z.object({ id: z.string(), file: z.string(), at: z.string(), size: z.number(), chat: z.string().optional() }).strict()
+export const WriteCopyList = z.array(WriteCopy)
+/** 되살린 결과. kept: 되살리기 전의 글을 남긴 사본 (git에 없는 글이었을 때) */
+export const RestoredCopy = z.object({ file: z.string(), kept: WriteCopy.optional() }).strict()
 
 // ---------- 자료 (routes/materials.ts) ----------
 
@@ -472,6 +480,9 @@ export type AllBodyOnlyResult = z.infer<typeof AllBodyOnlyResult>
 export type TrashedNote = z.infer<typeof TrashedNote>
 export type TrashList = z.infer<typeof TrashList>
 export type RestoredNote = z.infer<typeof RestoredNote>
+export type WriteCopy = z.infer<typeof WriteCopy>
+export type WriteCopyList = z.infer<typeof WriteCopyList>
+export type RestoredCopy = z.infer<typeof RestoredCopy>
 export type BibEntry = z.infer<typeof BibEntry>
 export type MaterialFile = z.infer<typeof MaterialFile>
 export type MaterialList = z.infer<typeof MaterialList>

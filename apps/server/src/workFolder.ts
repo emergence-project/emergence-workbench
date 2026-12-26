@@ -39,6 +39,13 @@ export function workFolderReason(why: WorkFolderWhy): string {
   return t('앱 폴더이거나 그 안입니다', 'It is the app folder or inside it')
 }
 
+/** 앱 저장소(또는 그 작업 폴더 · 복사본)의 맨 위인가 */
+export const isAppRepo = (dir: string): boolean => ['AGENTS.md', '.agents/rules', 'packages/core/src/guide.ts'].every((f) => fs.existsSync(path.join(dir, f)))
+/** 앱 저장소 · 작업 폴더 · 복사본의 안인가 (위로 올라가며 본다) */
+export function inAppCopy(at: string): boolean {
+  for (let d = at; ; d = path.dirname(d)) { if (isAppRepo(d)) return true; if (d === path.dirname(d)) return false }
+}
+
 /**
  * 중앙 대화 · 앱 터미널이 시작하는 폴더: 쓸 수 있는 작업 폴더, 아니면 앱 폴더.
  * 앱 저장소가 없으면(appRoot 없음) 작업 폴더도 보지 않는다

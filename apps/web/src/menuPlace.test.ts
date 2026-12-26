@@ -27,6 +27,8 @@ describe('menuPlace', () => {
   })
   it('up은 위로 열지만 위에 안 들어가고 아래가 더 넓으면 아래로', () => {
     expect(menuPlace({ left: 500, right: 522, top: 700, bottom: 722 }, { width: 200, height: 300 }, view, { up: true }).bottom).toBe(82)
+    // 위에 들어가도 버튼이 창 위쪽이면 넓은 아래로: 적던 글을 덮지 않는다 (새 대화 화면)
+    expect(menuPlace({ left: 500, right: 522, top: 230, bottom: 252 }, { width: 200, height: 200 }, view, { up: true }).top).toBe(256)
     expect(menuPlace({ left: 500, right: 522, top: 60, bottom: 82 }, { width: 200, height: 300 }, view, { up: true }).top).toBe(86)
   })
   it('어느 쪽에도 다 안 들어가면 넓은 쪽에 열고 그 높이까지만 (안에서 굴림)', () => {

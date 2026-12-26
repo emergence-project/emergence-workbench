@@ -76,6 +76,8 @@ export const qk = {
   /** 변경사항 (프로젝트 정보 › 변경사항 · 홈 카드의 수): 저장소의 거의 모든 파일에서 뽑으므로 현황처럼 그 프로젝트의 알림마다 다시 받는다 */
   changes: (rid: string) => ['project', rid, 'changes'] as const,
   changesCount: (rid: string) => ['project', rid, 'changes', 'count'] as const,
+  /** 에이전트가 덮어쓰기 전의 사본: 변경사항 키 아래에 두어 파일이 바뀌면 함께 */
+  writeCopies: (rid: string) => ['project', rid, 'changes', 'copies'] as const,
   /** 주제 카드와 그 수: 주제 키 아래에 두어 주제를 다시 받을 때 함께 */
   topicsOverview: (rid: string) => ['project', rid, 'topics', 'overview'] as const,
   /** 지운 노트: 노트 키 아래에 두어 노트를 다시 받을 때 함께 */
@@ -108,12 +110,19 @@ export const qk = {
   /** 중앙 대화와 하위 대화 (목록 키 아래라 대화가 바뀌면 함께 다시 받는다) */
   agentCentral: ['agent-chats', 'list', 'central'] as const,
   agentChat: (id: string) => ['agent-chats', 'one', id] as const,
+  /** 긴 대화에서 잘린 앞줄. n(잘린 수)이 늘 때만 다시 받는다 */
+  agentChatOlder: (id: string, n: number) => ['agent-chat-older', id, n] as const,
+  /** 지난 대화의 글에서 찾기. agent-chats 아래가 아니다: 도는 대화의 알림마다 모든 대화를 다시 뒤지지 않게 */
+  agentChatFind: (q: string) => ['agent-chat-find', q] as const,
   /** 대화 작업 폴더의 시안 파일 (11/19). agent-chats 아래라 대화 알림 때 함께 다시 받는다 */
   agentMockups: (dir: string) => ['agent-chats', 'mockups', dir] as const,
   agentWork: ['agent-work'] as const,
   /** 터미널 세션(터미널에서 띄운 Claude Code · Codex)의 상태 (훅, 10/30) */
   agentHooks: ['agent-hooks'] as const,
   agentMcp: ['mcp-servers'] as const,
+  agentEnvironments: ['agent-environments'] as const,
+  /** 설정 › 에이전트 › 환경의 폴더 (EnvFolders.tsx) */
+  envFolders: ['env-folders'] as const,
   /** 고를 수 있는 모델 (맥의 Claude Code에게 묻는다. 대화 알림으로 다시 받지 않게 agent-chats 밖에 둔다) */
   agentModels: (agent = 'claude-code') => ['agent-models', agent] as const,
   /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini, 10/30) */
@@ -122,6 +131,8 @@ export const qk = {
   agentSettings: ['agent-settings'] as const,
   claudeAccounts: ['claude-accounts'] as const,
   codexAccounts: ['codex-accounts'] as const,
+  /** 이어서 할 계정 (NextAccounts.tsx) */
+  nextAccounts: ['next-accounts'] as const,
   centralMemo: ['agent-central-memo'] as const,
   account: ['account'] as const,
   devices: ['devices'] as const,
@@ -136,6 +147,17 @@ export const qk = {
   aboutChecks: ['feedback', 'about'] as const,
   /** 규칙 · 실험 목록과 사용자 답 (소개 › 실험, rules.yaml): 피드백 알림에 같이 다시 받는다 */
   rules: ['feedback', 'rules'] as const,
+  /** 앱 문서 (명세 133, 서버 appDocs.ts) */
+  appDocs: ['app-docs'] as const,
+  appDocsStatus: ['app-docs', 'status'] as const,
+  entrust: ['entrust'] as const,
+  appDocsSearch: (q: string) => ['app-docs', 'search', q] as const,
+  appDocsTree: ['app-docs', 'tree'] as const,
+  appDocReach: (path: string) => ['app-docs', 'reach', path] as const,
+  appDocPr: (number: number) => ['app-doc-pr', number] as const,
+  /** 명세를 맡은 에이전트 (명세 133, 서버 agentTake.ts) */
+  specClaims: ['spec-claims'] as const,
+  appDocFile: (path: string, from?: string) => ['app-docs', 'file', path, from ?? ''] as const,
   /** 이름 사전 (docs/names.yaml, 소개 › 참조 › 이름 사전) */
   names: ['names'] as const,
   /** 피드백 전부: 피드백 화면 · 레일의 수 · 맥 알림 · 폰 내 차례가 요청 하나를 나눠 쓴다 */
@@ -146,6 +168,8 @@ export const qk = {
   researchIssues: ['research-issues'] as const,
   /** 설정 › 기능: 이 컴퓨터의 플러그인 설치 상태 (plugins/index.tsx) */
   plugins: ['plugins'] as const,
+  /** 앱이 쌓은 것의 크기 (설정 › 저장 공간) */
+  storage: ['storage'] as const,
   /** 시작하기의 진행 (Tutorial.tsx · tutorialGuide.tsx) */
   tutorial: ['tutorial'] as const,
   /** 답을 기다리는 에이전트 기록 (알림 종). researchIssues 아래 키라 그 키를 다시 받을 때 함께 받는다 */
@@ -177,6 +201,8 @@ export const qk = {
   texPackages: ['tex', 'packages'] as const,
   /** 설정 › 에이전트 › AI 키 (AgentSettings.tsx) */
   aiKey: ['settings', 'ai-key'] as const,
+  appPassword: ['app-password'] as const,
+  savedLogins: ['app-password', 'saved'] as const,
   codex: ['settings', 'codex'] as const,
   /** GitHub 로그인으로 읽은 저장소 목록 (계정, 홈의 시작 준비, 프로젝트 등록) */
   githubRepos: ['github-repos'] as const,
@@ -199,8 +225,8 @@ export function invalidationKeys(e: WorkbenchEvent): QueryKey[] {
   // 개인 저장소에서 새 처리 기록을 받으면 피드백 화면 · 레일의 수 (11/4: 앱을 다시 시작해야 보였다)
   if (e.type === 'feedback') return [qk.feedback, qk.days]
   if (e.type === 'account') return [qk.account, qk.setup, qk.githubRepos]
-  // 계정 목록의 한도를 뒤에서 채움 (11/30): 설정 › 에이전트 › 에이전트 계정과 기기관리 · 대화 종류별 계정이 다시 받는다
-  if (e.type === 'agent-accounts') return [qk.claudeAccounts, qk.codexAccounts]
+  // 계정 목록의 한도를 뒤에서 채움 (11/30): 설정 › 에이전트 › 에이전트 계정과 기기관리 · 대화 기본 설정이 다시 받는다
+  if (e.type === 'agent-accounts') return [qk.claudeAccounts, qk.codexAccounts, qk.nextAccounts]
   // 앱 업데이트 상태는 AppUpdate.tsx가 따로 다시 확인한다 (App.tsx)
   if (e.type === 'app') return []
   // 플러그인을 설치 · 제거하면 그 기능의 자리(사이드바 줄 · 내 차례 · 홈의 수)가 바뀐다. App.tsx가 invalidatePluginChange로 따로 다시 받는다
@@ -277,4 +303,29 @@ export function batchInvalidation(client: QueryClient, wait = 400) {
     },
     cancel() { clearTimeout(timer); timer = undefined; pending = [] },
   }
+}
+
+/**
+ * Notices that are not a change of files the watcher reports: a conversation changed, a terminal session's state, new feedback records, the GitHub login.
+ * A changed figure or note file sends its own notice, so these do not ask for the figure list again (App.tsx).
+ */
+const NOT_FILE_NOTICES: ReadonlySet<WorkbenchEvent['type']> = new Set(['agent-chat', 'agent-hooks', 'feedback', 'account'])
+export const fileNotice = (e: WorkbenchEvent): boolean => !NOT_FILE_NOTICES.has(e.type)
+
+/** How often a conversation notice may refresh the screens that read by version (App.tsx) */
+export const CHAT_BUMP_MS = 10_000
+
+/**
+ * Runs `run` at most once per `every` ms, and always once after the last call (the first call runs after `wait`).
+ * A working conversation sends a notice per item. Those notices are not file changes, but they are the only quick sign that the agent committed
+ * (changes inside .git send no file notice), so the screens that read by version still refresh, only rarely.
+ */
+export function rareCall(run: () => void, every = CHAT_BUMP_MS, wait = 400) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let last = -Infinity
+  const call = () => {
+    if (timer !== undefined) return
+    timer = setTimeout(() => { timer = undefined; last = Date.now(); run() }, Math.max(wait, last + every - Date.now()))
+  }
+  return Object.assign(call, { cancel() { clearTimeout(timer); timer = undefined } })
 }

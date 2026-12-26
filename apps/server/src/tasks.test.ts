@@ -130,7 +130,7 @@ state: result`
     expect((await post(t.id, 'judge', { verdict: 'nope' })).statusCode).toBe(400)
   })
 
-  it('종결 조건 제안을 승인하면 제안을 end-condition으로 옮기고 진행으로', async () => {
+  it('완료 조건 제안을 승인하면 제안을 end-condition으로 옮기고 진행으로', async () => {
     const t = (await make({ title: 'coloring', task: '대조' })).json().task
     agentWrites(t.id, 'proposal:\n  end-condition: [띠 에너지 1e-8 이내, 바닥 에너지 1e-10 이내]\n  reason: legacy 정밀도')
     fs.writeFileSync(path.join(dir(), `${t.id}.md`), fs.readFileSync(path.join(dir(), `${t.id}.md`), 'utf8').replace('state: working', 'state: proposed'))
@@ -142,7 +142,7 @@ state: result`
     expect(front(t.id).proposal).toBeUndefined()
   })
 
-  it('종결 조건 제안을 고쳐서 승인하면 고친 조건을 쓴다', async () => {
+  it('완료 조건 제안을 고쳐서 승인하면 고친 조건을 쓴다', async () => {
     const t = (await make({ title: 'coloring edit', task: '대조' })).json().task
     agentWrites(t.id, 'proposal:\n  end-condition: [띠 에너지 1e-8 이내]')
     fs.writeFileSync(path.join(dir(), `${t.id}.md`), fs.readFileSync(path.join(dir(), `${t.id}.md`), 'utf8').replace('state: working', 'state: proposed'))
@@ -226,7 +226,7 @@ describe('STATUS.md와 파일 감시', () => {
     const md = await generateStatus(new Workbench(path.join(repo, 'workbench')))
     expect(md).toMatch(/공통 규칙 `.*docs\/agent-delegated-work\.md`/)
     expect(md).toContain('## 맡긴 일 2')
-    expect(md).toContain(`- \`${a.file}\` · 진행 · coloring · claude-code — 종결 조건부터 제안`)
+    expect(md).toContain(`- \`${a.file}\` · 진행 · coloring · claude-code — 완료 조건부터 제안`)
     expect(md).toContain(`- \`${b.file}\` · 진행 · clock · claude-code — 수정 요청: L=48 넣기`)
     expect(md).toContain('  - 사용자 답: 1번 예')
     expect(md).not.toContain(c.file)
@@ -247,7 +247,7 @@ describe('STATUS.md와 파일 감시', () => {
     expect(lines.map((l) => l.split(' · ').slice(1, -1).join(' · '))).toEqual(['진행 · 우선 1 · first', '진행 · plain', '진행 · 우선 2 · normal', '진행 · 우선 3 · later'])
   })
 
-  it('판단을 기다리는 맡긴 일(결과 · 종결 조건 제안)은 왼쪽 띠의 수와 첫 화면 "확인 필요"에 더한다', async () => {
+  it('판단을 기다리는 맡긴 일(결과 · 완료 조건 제안)은 왼쪽 띠의 수와 첫 화면 "확인 필요"에 더한다', async () => {
     const issues = async () => (await app.inject({ method: 'GET', url: '/api/research-issues' })).json()
     const before = await issues()
     expect(before.tasks['sample-research']).toBe(0)
@@ -260,7 +260,7 @@ describe('STATUS.md와 파일 감시', () => {
     const after = await issues()
     expect(after.tasks['sample-research']).toBe(2)
     expect(after.counts['sample-research']).toBe(before.counts['sample-research'] + 2)
-    // 종결 조건을 통과하고 물음이 없는 결과는 확인만: tasks · counts에서 빠지고 confirm으로 센다 (11/23)
+    // 완료 조건을 통과하고 물음이 없는 결과는 확인만: tasks · counts에서 빠지고 confirm으로 센다 (11/23)
     fs.writeFileSync(path.join(dir(), `${a.id}.md`), fs.readFileSync(path.join(dir(), `${a.id}.md`), 'utf8').replace('state: result', 'state: result\nend-check: pass'))
     const passed = await issues()
     expect(passed.tasks['sample-research']).toBe(1)

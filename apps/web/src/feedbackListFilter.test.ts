@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FeedbackItem } from './api'
-import { byTurn, filterFeedback, firstPick, inTurn, sortFeedback, turnRank, typeKey, type SortCol } from './feedbackListFilter'
+import { byTurn, filterFeedback, firstPick, hiddenAgentTurn, inTurn, oneTurn, sortFeedback, turnRank, typeKey, type SortCol } from './feedbackListFilter'
 
 const NOW = new Date('2026-10-31T12:00').getTime()
 const entry = (key: string, time: string, overrides: Partial<FeedbackItem> = {}): FeedbackItem => ({
@@ -33,6 +33,17 @@ describe('피드백 한 목록 (12/2 차례 칩 · 유형 깔때기 · 열 정�
   it('처음 고른 차례는 내 차례가 있으면 내 차례, 없으면 모두', () => {
     expect(firstPick(all, NOW)).toBe('mine')
     expect(firstPick([waiting, done], NOW)).toBe('all')
+  })
+  it('방금 남긴 피드백은 에이전트 차례라, 「내 차례」로 열렸을 때 빠져 있음을 알린다 (12/26 「소개에서 남긴 코멘트가 보이지 않는다」)', () => {
+    const fresh = entry('방금', '11:30')
+    expect(filterFeedback([...all, fresh], firstPick([...all, fresh], NOW), new Set(), NOW)).not.toContain(fresh)
+    expect(hiddenAgentTurn([...all, fresh], 'mine', NOW)).toEqual({ n: 2, latest: fresh })
+    expect(hiddenAgentTurn(all, 'all', NOW)).toBeNull()
+    expect(hiddenAgentTurn([asked, done], 'mine', NOW)).toBeNull()
+  })
+  it('시각 ↓는 차례가 하나뿐인 목록에서만 맞다', () => {
+    expect(oneTurn(filterFeedback(all, 'agent', new Set(), NOW), NOW)).toBe(true)
+    expect(oneTurn(all, NOW)).toBe(false)
   })
   it('유형은 수정 · 질문 · 제안(없으면 없음), 깔때기에서 끈 유형을 뺀다', () => {
     expect(all.map(typeKey)).toEqual(['제안', '수정', '질문', '없음'])

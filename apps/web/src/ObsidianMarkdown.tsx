@@ -18,6 +18,8 @@ import { findOutputMentions, outputChipHtml } from './outputMention'
  * 마크다운 해석 전에 수식·링크를 자리표시로 떼어 두었다가, 해석한 HTML에 되돌려 넣는다 (마크다운이 \ · _ · * 를 망가뜨리지 않게).
  */
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true, typographer: false })
+// 앞에 https://가 없는 말은 링크로 만들지 않는다: 글 속의 파일 이름(`AGENTS.md`)이 웹 주소로 이어졌다 (명세 133). https:// 주소와 메일 주소는 그대로 이어진다
+md.linkify.set({ fuzzyLink: false })
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 const IMAGE = /\.(png|jpe?g|gif|svg|webp)$/i
@@ -36,12 +38,18 @@ export interface RenderOptions {
   image?(src: string): string | undefined
   /** 연구노트: 그림 문단이 아닌 ![설명](경로)(문장 속 그림 · 이름에 빈칸이 있는 그림)의 주소. ![[이름]]은 바꾸지 않는다 */
   picture?(src: string): string | undefined
+  /** picture와 함께: 그림만 있는 문단에 설명을 아래에 달고, 그리지 못하는 PDF는 파일 이름으로 보인다 (수정 검토의 바뀐 문단) */
+  caption?: boolean
   /** 끼워 넣은 블록의 원래 블록 (연구노트, 명세 123). 없으면 null, 아직 읽는 중이면 undefined */
   block?(ref: string): PlacedBlock | null | undefined
   /** 있는 작업물의 이름 (연구노트). 주면 글 속 작업물 경로를 이름 칩으로 그린다 (outputMention.ts) */
   output?(id: string): string | undefined
   /** `…` 하나 전체가 저장소의 파일 경로나 커밋 번호면 그 링크의 HTML (연구노트 읽기 화면, noteRefs.ts). 없으면 코드 글씨 그대로 */
   code?(text: string): string | undefined
+  /** [글](주소)의 주소를 바꾼다 (앱 문서의 글 사이 링크). 없거나 undefined면 적힌 그대로 */
+  href?(href: string): string | undefined
+  /** 목록 항목 하나 (앱 문서의 완료 조건): 항목의 글을 받아 앞뒤에 붙일 HTML과, 앞에서 뺄 글자 수를 준다 */
+  item?(text: string): { before?: string; after?: string; cut?: number } | undefined
   /** 출처 링크 (명세 109)를 누르면 갈 주소. 없으면 링크의 글만 보인다 */
   claimHref?(ref: ClaimRef): string
   /** 출처 링크 뒤에 붙일 주의 태그의 글. 없으면 붙이지 않는다 */
@@ -125,6 +133,8 @@ export function renderObsidian(src: string, opts: RenderOptions = {}): string {
   drawBlocks(tokens)
   drawCode(tokens, opts.code)
   drawClaims(tokens, opts)
+  drawLinks(tokens, opts.href)
+  drawItems(tokens, opts.item)
   let html = md.renderer.render(tokens, md.options, {})
   // 콜아웃: <blockquote><p>[!type] 제목<br> …  또는  <blockquote><p>[!type] 제목</p>
   html = html.replace(/<blockquote>\s*<p>\[!(\w+)\]([+-]?)[ \t]*([^<\n]*)(<br>\n?|<\/p>)/g, (_, type: string, _fold: string, title: string, end: string) =>
@@ -157,11 +167,11 @@ const decoded = (url: string) => { try { return decodeURIComponent(url) } catch 
  * ![설명](경로)를 그린다. markdown-it의 alt는 설명 속 자리표시를 그대로 두어, 되돌린 수식의 HTML이 속성을 깨뜨렸다 (12/15 피드백 21:41).
  * plain: 자리표시를 태그 없는 글로. image를 주면 주소를 그것으로 바꾸고, 그림만 있는 문단은 노트의 그림(figure.md-fig)처럼 설명을 아래에 단다.
  */
-function drawImages(tokens: Token[], { image, picture }: Pick<RenderOptions, 'image' | 'picture'>, plain: (s: string) => string): void {
+function drawImages(tokens: Token[], { image, picture, caption: under }: Pick<RenderOptions, 'image' | 'picture' | 'caption'>, plain: (s: string) => string): void {
   const draw = (img: Token) => {
     const src = String(img.attrGet('src') ?? ''), title = img.attrGet('title')
     const caption = md.renderInline(img.content.replace(/\s*\\label\{[^{}]*\}/g, ''))
-    const url = image && /\.pdf$/i.test(src) ? undefined : image ? image(src) : picture?.(decoded(src)) ?? src
+    const url = (image || under) && /\.pdf$/i.test(src) ? undefined : image ? image(src) : picture?.(decoded(src)) ?? src
     // renderInline이 이미 &lt; · &quot;로 바꾼 글이라 태그만 떼고, 자리표시의 글만 따로 바꾼다
     const alt = caption.replace(/<[^>]*>/g, '').replace(/\u0001\d+\u0001/g, (m) => esc(plain(m)))
     return { caption, html: url === undefined ? missing(decoded(src)) : `<img src="${esc(url)}" alt="${alt}"${title ? ` title="${esc(plain(title))}"` : ''}>` }
@@ -170,7 +180,7 @@ function drawImages(tokens: Token[], { image, picture }: Pick<RenderOptions, 'im
     const kids = tokens[i]!.children
     if (tokens[i]!.type !== 'inline' || !kids) continue
     const only = kids.length === 1 && kids[0]!.type === 'image' && tokens[i - 1]?.type === 'paragraph_open' ? kids[0]! : null
-    if (image && only) {
+    if ((image || under) && only) {
       const { html, caption } = draw(only)
       const content = `<figure class="md-fig">${html}${caption ? `<figcaption>${caption}</figcaption>` : ''}</figure>\n`
       tokens.splice(i - 1, 3, Object.assign(tokens[i - 1]!, { type: 'html_block', tag: '', nesting: 0, content }))
@@ -212,6 +222,27 @@ function drawClaims(tokens: Token[], { claimHref, claimCaution }: Pick<RenderOpt
         ref = undefined
       }
     }
+  }
+}
+
+function drawLinks(tokens: Token[], href: RenderOptions['href']): void {
+  if (href) for (const { children } of tokens) for (const kid of children ?? []) {
+    const to = kid.type === 'link_open' ? href(String(kid.attrGet('href') ?? '')) : undefined
+    if (to !== undefined) kid.attrSet('href', to)
+  }
+}
+
+function drawItems(tokens: Token[], item: RenderOptions['item']): void {
+  if (!item) return
+  for (let i = 0; i < tokens.length; i++) {
+    const inline = tokens[i + 2]
+    if (tokens[i]!.type !== 'list_item_open' || inline?.type !== 'inline') continue
+    const got = item(inline.content), kids = inline.children ?? [], first = kids[0]
+    if (!got) continue
+    const Tok = inline.constructor as new (type: string, tag: string, nesting: number) => Token
+    const html = (content = '') => (content ? [Object.assign(new Tok('html_inline', '', 0), { content })] : [])
+    if (got.cut && first?.type === 'text') first.content = first.content.slice(got.cut)
+    inline.children = [...html(got.before), ...kids, ...html(got.after)]
   }
 }
 

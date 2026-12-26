@@ -15,7 +15,7 @@ const PROFILE: AppProfile = { name: 'x', checks: [], about: false }
 describe('떼어 낸 작업 폴더 (실제 git)', () => {
   let tmp: string, root: string, origin: string, base: string
   let w: AppWork
-  let prs: { number: number; state: string; headRefOid: string; url?: string }[]
+  let prs: { number: number; state: string; headRefOid: string; url?: string; isCrossRepository?: boolean }[]
   const write = (dir: string, text: string, file = 'README.md') => fs.writeFileSync(path.join(dir, file), text)
   const read = (dir: string, file = 'README.md') => fs.readFileSync(path.join(dir, file), 'utf8')
   const commit = (dir: string, text: string) => { write(dir, text); g(dir, 'commit', '-am', text.trim()); return g(dir, 'rev-parse', 'HEAD') }
@@ -27,10 +27,10 @@ describe('떼어 낸 작업 폴더 (실제 git)', () => {
     g(tmp, 'clone', origin, root)
     write(root, 'app\n')
     g(root, 'add', '.'); g(root, 'commit', '-m', 'first'); g(root, 'push', 'origin', 'HEAD:main')
-    g(root, 'branch', 'claude/app-another'); g(root, 'config', 'user.name', 'local name')
+    g(root, 'branch', 'claude/app-another'); g(root, 'config', 'user.name', 'local name'); g(root, 'config', 'user.email', 't@t')
     prs = []
     w = appWorktrees(root, base, undefined, PROFILE, async (_d, args) => {
-      if (args[1] === 'create') prs = [{ number: 5, state: 'OPEN', headRefOid: '', url: 'u' }]
+      if (args[1] === 'create') prs = [{ number: 5, state: 'OPEN', headRefOid: '', url: 'u', isCrossRepository: false }]
       return JSON.stringify(args.includes('open') ? prs.filter((p) => p.state === 'OPEN') : prs)
     })
   })
@@ -126,7 +126,7 @@ describe('떼어 낸 작업 폴더 (실제 git)', () => {
     expect(g(a.dir, 'rev-parse', 'HEAD')).toBe(late)
   })
 
-  it('되돌리다 한 파일을 쓰지 못하면 되돌리기 전 그대로 둔다', async () => {
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('되돌리다 한 파일을 쓰지 못하면 되돌리기 전 그대로 둔다', async () => {
     const a = await w.prepare('2026-12-22-fafafafa')
     fs.mkdirSync(path.join(a.dir, 'z')); fs.writeFileSync(path.join(a.dir, 'z', 'f'), 'old'); write(a.dir, 'old\n')
     const snap = await w.snapshot!(a.dir)
@@ -180,6 +180,24 @@ describe('떼어 낸 작업 폴더 (실제 git)', () => {
     await w.dispose(dir, branch)
     expect(g(root, 'worktree', 'list')).not.toContain(dir)
     expect(g(root, 'rev-parse', branch)).toBe(mine)
+  })
+
+  it('git이 무시하는 시안도 찍어 두고 되돌린다: 지운 것 · 바뀐 것은 돌아오고, 그 뒤에 그린 것은 남는다. 다시 만들 수 있는 무시 파일은 찍지 않는다', async () => {
+    write(root, '/mockups/\ndist/\n', '.gitignore'); g(root, 'add', '.'); g(root, 'commit', '-m', 'ignore'); g(root, 'push', 'origin', 'HEAD:main')
+    const a = await w.prepare('2026-12-25-77777777')
+    const before = await w.snapshot!(a.dir) // 시안을 그리기 전의 자리
+    for (const d of ['mockups', 'dist']) fs.mkdirSync(path.join(a.dir, d))
+    write(a.dir, 'one', 'mockups/1.html'); write(a.dir, 'two', 'mockups/2.html'); write(a.dir, 'built', 'dist/x.js'); write(a.dir, 'kept', 'plain.txt')
+    const snap = await w.snapshot!(a.dir)
+    expect(g(a.dir, 'ls-tree', '-r', '--name-only', snap.tree).split('\n')).toEqual(['.gitignore', 'README.md', 'mockups/1.html', 'mockups/2.html', 'plain.txt'])
+    for (const f of ['mockups/1.html', 'plain.txt', 'README.md']) fs.rmSync(path.join(a.dir, f))
+    write(a.dir, 'changed', 'mockups/2.html'); write(a.dir, 'three', 'mockups/3.html')
+    expect(await w.restore!(a.dir, snap)).toBe(4)
+    expect(['mockups/1.html', 'mockups/2.html', 'mockups/3.html', 'plain.txt', 'README.md'].map((f) => read(a.dir, f))).toEqual(['one', 'two', 'three', 'kept', 'app\n'])
+    // 시안을 찍지 않은 자리로 되돌려도 시안을 지우지 않는다. 시안은 올릴 것에 들지 않는다
+    expect(await w.restore!(a.dir, before)).toBe(1)
+    expect(read(a.dir, 'mockups/1.html')).toBe('one')
+    expect(g(a.dir, 'status', '--porcelain')).toBe('')
   })
 
   it('커밋한 뒤에도 되돌리고, 되돌리기 전의 커밋과 커밋하지 않은 파일을 따로 남긴다', async () => {

@@ -14,28 +14,21 @@ function unreadReason(cmd: string): string {
   return t(`앱이 읽지 못한 곳이 있어, 무엇을 하는지 다 확인하지 못했습니다 (${ko})`, `The app could not read one part, so it could not fully check what it does (${en})`)
 }
 
-/**
- * 명령을 접은 카드에 보일 대상 줄 (12/23): 앱이 읽은 되돌릴 수 없는 일의 대상(it.heavy)이고 에이전트의 글이 아니다.
- * 지우기만이면 「삭제 · notes/a.md」, 다른 일이 섞이면 「대상」에 문장의 글 그대로
- */
-export function askTarget(it: Ask): { name: string; text: string; mono: true } | undefined {
-  if (!it.heavy) return undefined
-  const one = / 삭제$/.test(it.heavy.ko) && !/ (삭제|실행|호출), /.test(it.heavy.ko)
-  return one
-    ? { name: t('삭제', 'Delete'), text: it.heavy.ko.replace(/ 삭제$/, ''), mono: true }
-    : { name: t('대상', 'Target'), text: t(it.heavy.ko, it.heavy.en), mono: true }
-}
-
 /** 삭제 카드는 묻는 말과 칠 문장이 이미 까닭을 말하므로 없다 */
 export function askReason(it: Ask): string | undefined {
   if (it.tool !== 'Bash' || it.does === 'delete') return undefined
   if (unreadAsk(it)) return unreadReason(it.summary)
+  // 까닭 칸(critical)은 누가 답하는지를 가르는 거친 값이다: 서버(agentOutside.ts)는 따옴표 안 · 브랜치 이름 · PR 제목의 낱말로도 이 값을 정한다.
+  // 그래서 「…하는 명령입니다」라고 단정하지 않고, 그런 글이 명령에 있어 묻는다고만 말한다 (git push -u origin fix/login-form 은 계정 일이 아니다).
+  // 밖과 통신(outside) · 작업 폴더 밖(none)은 명령을 풀어 본 결과이고 문장도 단정이 아니라 그대로다
   switch (it.critical) {
-    case 'merge': return t('PR을 합치거나 main에 바로 올리는 명령입니다', 'It merges a pull request or pushes straight to main')
-    case 'restart': return t('앱이나 서비스를 다시 시작하는 명령입니다', 'It restarts the app or a service')
+    case 'merge': return t('PR 합치기나 main에 바로 올리기로 보이는 글이 명령에 있어 사용자에게 묻습니다', 'The command has text that looks like merging a pull request or pushing straight to main, so the app asks you')
+    case 'restart': return t('앱이나 서비스 다시 시작과 관련된 낱말이 명령에 있어 사용자에게 묻습니다', 'The command has a word about restarting the app or a service, so the app asks you')
+    case 'delete': return t('삭제나 덮어쓰기와 관련된 글이 명령에 있어 사용자에게 묻습니다', 'The command has text about deleting or overwriting, so the app asks you')
     case 'outside': return t('이 컴퓨터 밖으로 내보내거나 밖과 통신할 수 있는 명령입니다', 'It may send something outside this computer or connect to the outside')
-    case 'git': return t('git이 실행하는 훅이나 설정을 고치는 명령입니다', 'It changes hooks or settings that git runs')
-    case 'money': return t('계정이나 비밀값을 다루는 명령입니다', 'It handles an account or a secret')
+    case 'git': return t('git이 실행하는 훅이나 설정의 경로가 명령에 있어 사용자에게 묻습니다', 'The command has a path of hooks or settings that git runs, so the app asks you')
+    case 'notes': return t('연구 노트나 개념 노트를 바꾸는 도구의 이름이 명령에 있어 사용자에게 묻습니다', 'The command has the name of a tool that changes research or concept notes, so the app asks you')
+    case 'money': return t('계정이나 비밀값과 관련된 낱말이나 경로가 명령에 있어 사용자에게 묻습니다', 'The command has a word or path about an account or a secret, so the app asks you')
     case 'none': return t('작업 폴더 밖의 파일을 다루는 명령입니다', 'It works with files outside the work folder')
     default: return undefined
   }

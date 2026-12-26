@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef } from 'react'
 import type { FeedbackItem } from './api'
 import { t } from './i18n'
+import { href, parseRoute, type Route } from './router'
 
 /**
  * 피드백 한 항목을 가리키는 주소 #/feedback/<키> (11/19 "그 링크를 앱 안에서 바로 볼 수 있어야"):
@@ -8,8 +9,27 @@ import { t } from './i18n'
  */
 export const FeedbackFocus = createContext<string | undefined>(undefined)
 
-/** 이 항목이 주소가 가리키는 항목인가 */
-export const useIsFocus = (e: Pick<FeedbackItem, 'key'>) => useContext(FeedbackFocus) === e.key
+type FeedbackAt = Extract<Route, { page: 'feedback' }>
+
+/**
+ * 펼친 항목을 주소에 적는다 (12/26). 전에는 줄을 눌러 펼쳐도 주소가 앞에 링크로 연 항목에 머물러, 에이전트에게 가는 「지금 화면」과 붙인 부위가 다른 항목을 가리켰다.
+ * 방문 기록은 늘리지 않고 화면도 다시 고르지 않는다(거르기 · 스크롤은 그대로). 다른 화면으로 옮겨 간 뒤에는 적지 않는다
+ */
+export function showFeedbackAt(at: Omit<FeedbackAt, 'page'>): void {
+  const next = href({ page: 'feedback', ...at })
+  if (parseRoute(location.hash).page === 'feedback' && location.hash !== next) history.replaceState(history.state, '', next)
+}
+
+/** 펼친 것을 주소에만 적으므로, 화면이 아는 주소(focus)는 그대로인데 주소만 바뀌는 이동(레일의 피드백, 앞에 연 항목의 링크)은 여기서 듣는다 */
+export function useFeedbackMoves(onMove: (at: FeedbackAt) => void): void {
+  const last = useRef(onMove)
+  last.current = onMove
+  useEffect(() => {
+    const on = () => { const r = parseRoute(location.hash); if (r.page === 'feedback') last.current(r) }
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
+}
 
 /** 그 항목이 보이게 하고(reveal: 거르기를 풀고 접힌 끝남을 편다) 그 자리로 내린다. 못 찾으면 true */
 export function useFeedbackFocus(focus: string | undefined, entries: FeedbackItem[] | null, reveal: (item: FeedbackItem) => void): boolean {

@@ -6,7 +6,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { ContextBreakdown, ContextPart, ModelChoice } from '@rw/core/contract/agentChats'
-import type { AgentRunner, RunEvent } from './agentChats.js'
+import type { AgentRunner, OneShot, RunEvent } from './agentChats.js'
 import { t } from './i18n.js'
 
 const sampleRun = async function* (input: Parameters<AgentRunner>[0]): AsyncIterable<RunEvent> {
@@ -119,12 +119,14 @@ async function* sampleApp(input: Parameters<AgentRunner>[0]): AsyncIterable<RunE
     // 피드백을 맡은 대화: 처리 기록은 앱이 적는다 (feedback_answer, 예제 화면 그림에서는 shots.mjs가 대신 부른다)
     if (input.prompt.includes('- key: ')) yield { type: 'tool', tool: 'mcp__workbench__feedback_answer', input: { state: '반영' } }
   }
-  yield { type: 'text', text: s.allow ? t('메뉴를 오른쪽 끝에 맞췄습니다. PR #234를 열었고 CI가 모두 통과했습니다.\n\n## 보고\n- 바꾼 것: 메뉴를 오른쪽 끝에 맞춤\n- 위치: `apps/web/src/styles/parts/menu.css`\n- 그대로 둔 것: 내보내기를 받는 서버 코드(routes/project.ts)\n- 시안: mockups/export-menu.svg', 'The menu now aligns to the right edge. Opened PR #234; CI passed.\n\n## Report\n- Changed: the menu aligns to the right edge\n- Where: `apps/web/src/styles/parts/menu.css`\n- Left as is: the server code for the export (routes/project.ts)\n- Mockup: mockups/export-menu.svg') : t('고친 것을 올리지 않았습니다.', 'I did not submit the change.') }
+  // 실제 에이전트처럼 작업 폴더(이름 = 대화 id)째 적는다: 경로 속 id가 대화 링크로 바뀌지 않는지 화면 그림에서 본다 (12/26)
+  const mock = `…/agent-worktrees/${path.basename(input.cwd)}/mockups/export-menu.svg`
+  yield { type: 'text', text: s.allow ? t('메뉴를 오른쪽 끝에 맞췄습니다. PR #234를 열었고 CI가 모두 통과했습니다.\n\n## 보고\n- 변경: 메뉴를 오른쪽 끝에 맞춤\n- 위치: `apps/web/src/styles/parts/menu.css`\n- 그대로 둔 것: 내보내기를 받는 서버 코드(routes/project.ts)\n- 시안: ', 'The menu now aligns to the right edge. Opened PR #234; CI passed.\n\n## Report\n- Changed: the menu aligns to the right edge\n- Where: `apps/web/src/styles/parts/menu.css`\n- Left as is: the server code for the export (routes/project.ts)\n- Mockup: ') + mock : t('고친 것을 올리지 않았습니다.', 'I did not submit the change.') }
   yield { type: 'mark', uuid: crypto.randomUUID() }
   yield { type: 'result', ok: true, cost: 0.61, seconds: 4, tokens: { in: 72_900, out: 3_100 }, context: { used: 44_800, window: 1_000_000, compactAt: 300_000 }, breakdown: sampleBreakdown(44_800) }
 }
 
-/** 예제 시안: 내보내기 메뉴가 머리줄 오른쪽 끝에 맞춰진 모습 (svg 한 장), 그리고 시안 카드(11/30)에서 견줄 안 B: 메뉴를 한 줄로 */
+/** 예제 시안: 내보내기 메뉴가 머리줄 오른쪽 끝에 맞춰진 모습 (svg 한 장), 그리고 시안 카드(11/30)에서 견줄 안 B: 메뉴를 한 줄로 · 안 C: 메뉴를 아래로 (12/25: 그림 셋이 카드에 다 보이는지 찍는다) */
 function sampleMockup(cwd: string) {
   const b = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240" viewBox="0 0 480 240" font-family="-apple-system,sans-serif" font-size="13">
 <rect width="480" height="240" fill="#fff"/><rect x="0" y="0" width="480" height="40" fill="#f4f4f3"/>
@@ -141,6 +143,8 @@ function sampleMockup(cwd: string) {
   fs.mkdirSync(path.join(cwd, 'mockups'), { recursive: true })
   fs.writeFileSync(path.join(cwd, 'mockups', 'export-menu.svg'), svg)
   fs.writeFileSync(path.join(cwd, 'mockups', 'export-menu-b.svg'), b)
+  // 안 C: 안 B의 메뉴 줄을 머리줄 아래 왼쪽으로
+  fs.writeFileSync(path.join(cwd, 'mockups', 'export-menu-c.svg'), b.replace('x="216" y="38"', 'x="16" y="48"').replace(/x="(232|292|390)" y="60"/g, (_, x: string) => `x="${Number(x) - 200}" y="70"`).replace(t('B: 메뉴를 한 줄로', 'B: the menu in one row'), t('C: 메뉴를 아래 왼쪽에', 'C: the menu below, on the left')))
 }
 
 /** 예제의 모델 목록 (맥의 Claude Code가 돌려주는 모양, 2026-10-22) */
@@ -170,5 +174,5 @@ export const sampleAgentRunner: AgentRunner = Object.assign(sampleRun, {
   models: async () => SAMPLE_MODELS,
   side: async (o: { prompt: string }) => debating(o.prompt, false) ?? (judging(o.prompt) ? t('판정: 틀림 — 평면 그래프는 E ≤ 3V − 6이라 (3)도 ≤여야 함\n나머지 단계는 따라감 (예제)', 'Verdict: wrong — a planar graph has E ≤ 3V − 6, so (3) needs ≤\nThe other steps follow (sample)') : o.prompt.includes('three short lines') ? t('켐페 확인 계산을 차수 5까지 다시 돌렸습니다\n결과는 켐페 노트의 확인 절에 있습니다\n남은 일 없음', 'Reran the Kempe check up to degree 5\nThe result is in the check section of the Kempe note\nNothing left') : t('예제 모드라 정해진 답입니다. 맥의 앱에서는 작은 모델이 이 대화의 요약만 보고 답합니다.', 'Sample mode gives a fixed answer. In the app on the Mac, a small model answers from a summary of this conversation.')),
   // 중앙 방 사람의 답 (agentRoom.ts memberPrompt, 11/20)
-  review: async (o: { prompt: string }) => debating(o.prompt, true) ?? (judging(o.prompt) ? t('판정: 맞음 — (2)에서 차수 5인 v를 지우면 변이 5개 줄어 (3)이 나옴\n덧붙임: 평면 그래프 가정을 (3) 앞에 다시 적으면 좋음 (예제)', 'Verdict: right — removing the degree-5 vertex v in (2) drops five edges, which gives (3)\nAlso: restate the planar assumption before (3) (sample)') : o.prompt.includes('member of a group conversation') ? t('파일 이름에 한글이 있을 때만 경로를 인코딩합니다. 영어 이름 그림은 그대로라 괜찮습니다. 시험에 공백이 든 이름도 하나 넣으면 좋겠습니다. (예제)', 'It encodes the path only when the file name has Korean letters; English names stay as they are, which is fine. A test with a space in the name would help. (sample)') : t('고칠 것: 예제 모드라 정해진 검토입니다. 맥의 앱에서는 Codex가 고친 곳을 읽고 씁니다. (예제)\n볼 것: 「Claude에게 넘기기」를 누르면 이 글이 입력란에 들어갑니다.', 'Fix: Sample mode gives a fixed review. In the app on the Mac, Codex reads the changes and writes it. (sample)\nCheck: Press Pass to Claude to put this text in the input.')),
+  review: async (o: OneShot) => { o.onModel?.(o.model ? { model: o.model } : { model: 'gpt-6.3-astra', effort: 'high' }); return debating(o.prompt, true) ?? (judging(o.prompt) ? t('판정: 맞음 — (2)에서 차수 5인 v를 지우면 변이 5개 줄어 (3)이 나옴\n덧붙임: 평면 그래프 가정을 (3) 앞에 다시 적으면 좋음 (예제)', 'Verdict: right — removing the degree-5 vertex v in (2) drops five edges, which gives (3)\nAlso: restate the planar assumption before (3) (sample)') : o.prompt.includes('member of a group conversation') ? t('파일 이름에 한글이 있을 때만 경로를 인코딩합니다. 영어 이름 그림은 그대로라 괜찮습니다. 시험에 공백이 든 이름도 하나 넣으면 좋겠습니다. (예제)', 'It encodes the path only when the file name has Korean letters; English names stay as they are, which is fine. A test with a space in the name would help. (sample)') : t('고칠 것: 예제 모드라 정해진 검토입니다. 맥의 앱에서는 Codex가 고친 곳을 읽고 씁니다. (예제)\n볼 것: 「Claude에게 넘기기」를 누르면 이 글이 입력란에 들어갑니다.', 'Fix: Sample mode gives a fixed review. In the app on the Mac, Codex reads the changes and writes it. (sample)\nCheck: Press Pass to Claude to put this text in the input.')) },
 })

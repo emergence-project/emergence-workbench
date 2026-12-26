@@ -23,6 +23,7 @@ import { libraryDefs } from './libraryLayouts'
 import { inPeriod, ListWidget, periodNote, StatWidget, useFit, type StatRow } from './LibraryWidgets'
 import { subjectTree } from './knowledgeSubjects'
 import { Banner } from './parts/Banner'
+import { LibraryAgent } from './LibraryAgent'
 
 /**
  * 지식 첫 화면 (라이브러리 L1, 설계 결정 2026-10-06 "라이브러리 첫 화면" · "지식 점검 기준"). 12/6부터 위젯 격자(parts/WidgetGrid.tsx, 배치는 설정 ui.layouts.knowledge).
@@ -59,7 +60,7 @@ export function KnowledgeHome({ info, rightOpen = true, layout, onLayout, onChan
   const defs = libraryDefs('knowledge', {
     find: () => <div className="kh-find"><KnowledgeFind /></div>,
     recent: (p) => <RecentNotes brief={brief} opened={opened} period={p.period} amount={p.amount} view={p.view} onChanged={onChanged} onSaved={onSaved} onDrafted={load} />,
-    check: () => <StatWidget ui="점검" rowUi="점검 줄" turn rows={check} title={t('점검', 'Check')} empty={t('지금 확인 항목이 없습니다.', 'Nothing to review right now.')}
+    check: () => <StatWidget ui="점검" rowUi="점검 줄" turn rows={check} title={t('점검', 'Check')} empty={t('지금 확인할 것이 없습니다.', 'Nothing to review right now.')}
       tip={t('연구가 쓰는 노트(프로젝트 노트 · 원고가 링크한 개념노트와 그 노트가 링크한 전제 한 단계)와 에이전트가 쓴 초안 가운데 사용자가 볼 것', 'What you need to look at among notes used by research (concept notes linked from project notes or manuscripts, plus the prerequisites they link one step further) and agent drafts')}
       note={brief ? t(`연구가 쓰는 노트 ${brief.check.used}`, `Notes used by research ${brief.check.used}`) : undefined} />,
     stats: () => <StatWidget ui="통계" rowUi="통계 줄" rows={stats} title={t('통계', 'Stats')} note={brief ? t(`노트 ${brief.total}`, `Notes ${brief.total}`) : undefined} />,
@@ -75,7 +76,7 @@ export function KnowledgeHome({ info, rightOpen = true, layout, onLayout, onChan
           <WidgetGrid defs={defs} layout={layout} onLayout={onLayout} ui="지식 첫 화면 위젯" />
         </div>
         {/* 오른쪽 사이드바: 제목줄 단추 · ⌥⌘\로 여닫는다 (시안 10/6) */}
-        {rightOpen && <InfoOrAgent ui="라이브러리 정보" onSaved={onSaved}>
+        {rightOpen && <InfoOrAgent ui="라이브러리 정보" onSaved={onSaved} agent={<LibraryAgent onSaved={onSaved} />}>
           <KnowledgeStorage info={info} total={brief?.total} />
         </InfoOrAgent>}
       </div>
@@ -155,6 +156,8 @@ const CHECK: BriefRow[] = [
   { key: 'unchecked', label: '확인 전', name: t('확인 전', 'Not reviewed'), tip: t('연구가 쓰는 노트 가운데 아직 "확인함"을 누르지 않은 노트', 'Notes used by research that have not been marked "Reviewed" yet'), of: (b) => b.check.unchecked },
   { key: 'changedAfterCheck', label: '확인 뒤 바뀜', name: t('확인 뒤 바뀜', 'Changed after review'), tip: t('연구가 쓰는 노트 가운데 확인한 뒤 본문이 바뀐 노트. 다시 읽고 "확인함"', 'Notes used by research whose text changed after review. Read again and mark "Reviewed"'), of: (b) => b.check.changedAfterCheck },
   { key: 'draftsToReview', label: '초안 검토', name: t('초안 검토', 'Drafts to review'), tip: t('에이전트가 초안을 다 쓴 개념노트. 읽고 맞으면 "확인함"', 'Concept notes an agent finished drafting. Read and mark "Reviewed" if correct'), of: (b) => b.check.draftsToReview },
+  // 알리기만 한다 (12/25). 라이브러리 README가 제목을 영어로 정하지 않았으면 null이라 0이다
+  { key: 'nonEnglishTitles', label: '영어가 아닌 제목', name: t('영어가 아닌 제목', 'Titles not in English'), tip: t('제목이 영어가 아닌 개념노트. 노트에서 제목을 바꾸면 옛 제목은 별칭으로 남습니다. 라이브러리 README의 개념노트 절이 제목을 영어로 정했을 때만 셉니다', 'Concept notes whose title is not in English. When you change a title in the note, the old title stays as an alias. Counted only when the concept note section of the library README sets English for titles'), of: (b) => b.check.nonEnglishTitles ?? { count: 0, ids: [] } },
 ]
 /** 점검: 이름 규칙에 맞지 않아 색인이 읽지 않은 개념노트 파일 (명세 54 · B). 노트가 아니라 목록 화면이 없으니 그 자리에서 펼친다 */
 function unreadRow(files: string[]): StatRow {
@@ -183,8 +186,8 @@ function sameNameRow(groups: SameName[]): StatRow {
 
 /** 점검의 에이전트 고침 줄 (10/8): 고침 검토 화면(#/review?scope=library)을 연다 */
 const EDIT_ROWS: { key: 'reviews' | 'attempts'; label: string; name: string; tip: string }[] = [
-  { key: 'reviews', label: '고침 검토', name: t('수정 검토', 'Edits to review'), tip: t('에이전트가 고친 개념노트와 내 문단에 대한 제안. 변경사항마다 승인 · 되돌리기 · 수정, 제안은 승인 · 거절', 'Concept notes an agent edited and suggestions on your paragraphs. Approve, revert or edit each change; approve or reject each suggestion') },
-  { key: 'attempts', label: '고치기 요청', name: t('수정 요청', 'Edit requests'), tip: t('확인한 개념노트를 에이전트가 고치려 함. 그 대화에서 허락하면 에이전트가 고칩니다', 'An agent wants to edit a reviewed concept note. It edits once you agree in that conversation') },
+  { key: 'reviews', label: '고침 검토', name: t('수정 검토', 'Edits to review'), tip: t('에이전트가 고친 개념노트와 에이전트의 제안. 변경사항마다 승인 · 되돌리기 · 수정, 제안은 승인 · 거절', 'Concept notes an agent edited and the suggestions agents made. Approve, revert or edit each change; approve or reject each suggestion') },
+  { key: 'attempts', label: '고치기 요청', name: t('수정 요청', 'Edit requests'), tip: t('에이전트가 확인한 개념노트를 고치려 했던 옛 요청. 지금은 제안으로 남습니다', 'Older requests to edit reviewed concept notes. Such edits now stay as suggestions') },
 ]
 /** 통계 (이상 종류, 에이전트가 공유 라이브러리 README 규칙대로 채운다) */
 const STATS: BriefRow[] = [
@@ -216,8 +219,9 @@ export function MakeConcept({ look = 'row', onChanged, onSaved, onDrafted }: { l
     const title = await askText({ title: t('새 개념노트', 'New concept note'), label: t('제목', 'Title'), placeholder: t('예: Euler characteristic', 'e.g. Euler characteristic'), hint: t('교과서 수준으로, 어느 연구에서나 같은 내용만 적습니다.', 'Write at textbook level: only what is the same in every project.'), ok: t('만들기', 'Create') })
     if (!title?.trim()) return
     try {
-      const { id } = await api.createConcept({ title: title.trim() })
-      onChanged()
+      const { id, existed } = await api.createConcept({ title: title.trim() })
+      if (existed) onSaved(t(`"${title.trim()}"${josa(title.trim(), '은')} 이미 있는 개념노트라 그 노트를 열었습니다`, `"${title.trim()}" already exists, so its concept note was opened`))
+      else onChanged()
       openConcept(id)
     } catch (e) { onSaved((e as Error).message) }
   }
@@ -249,9 +253,9 @@ export function MakeConcept({ look = 'row', onChanged, onSaved, onDrafted }: { l
           </> : <>
             <b className="kh-pop-title">{t('에이전트에게 초안 맡기기', 'Delegate a draft to an agent')}</b>
             <input autoFocus className="kh-input" value={term} placeholder={t('모르는 말 (예: Euler characteristic)', 'Unfamiliar term (e.g. Euler characteristic)')} aria-label={t('모르는 말', 'Unfamiliar term')}
-              onChange={(e) => setTerm(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void delegate() } }} />
+              onChange={(e) => setTerm(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void delegate() } }} />
             <input className="kh-input" value={note} placeholder={t('막힌 점 (적지 않아도 됩니다)', 'Where you got stuck (optional)')} aria-label={t('막힌 점', 'Where you got stuck')}
-              onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void delegate() } }} />
+              onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void delegate() } }} />
             <div className="kh-pop-actions">
               <Button onClick={() => setOpen(null)}>{t('취소', 'Cancel')}</Button>
               <Button primary disabled={busy || !term.trim()} onClick={() => void delegate()}>{busy ? t('맡기는 중…', 'Delegating…') : t('맡기기', 'Delegate')}</Button>

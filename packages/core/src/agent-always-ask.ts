@@ -74,7 +74,7 @@ const CENTRAL_NEVER: Record<NeverBypass | 'app-tree', [string, string]> = {
   'app-tree': ['도는 앱 폴더 바꾸기', 'changing the running app\'s folder'],
 }
 /** 앱 고치기 대화가 직접 하지 않고 앱이 맡는 것 (agentPolicy.ts APP_OWNED) */
-const APP_NEVER: [string, string, string, string] = ['직접 푸시 · PR · 앱 서비스', 'pushing, PRs and the app service by hand', '앱이 맡고, 편집 자동 · 자동이면 CI가 초록인 자기 PR을 묻지 않고 합침', 'the app does them; in Auto edit and Auto it merges its own pull request without asking once CI is green']
+const APP_NEVER: [string, string, string, string] = ['직접 푸시 · PR · 앱 서비스', 'pushing, PRs and the app service by hand', '앱이 맡고, 「자동」(전에 고른 편집 자동 포함)이면 CI가 초록인 자기 PR을 묻지 않고 합침', 'the app does them; in Auto (and an earlier Auto edit) it merges its own pull request without asking once CI is green']
 
 export const AGENT_ALWAYS_ASK: readonly AlwaysAskRow[] = [
   ...ASK,

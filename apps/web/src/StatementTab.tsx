@@ -44,7 +44,7 @@ export function StatementTab({ rid, sid, rapi, summary, notes, bus, onChanged }:
 
   const load = useCallback((msg?: string, discard = false) => reread(saver, () => rapi.readStatement(sid), (d) => {
     saver.load(d.content, d.hash)
-    if (loaded) editor.current?.replaceContent(d.content)
+    if (loaded) editor.current?.replaceContent(d.content, !discard)
     else setLoaded({ content: d.content, file: d.file })
     if (msg) setNotice(msg)
   }, { discard }).catch((e: Error) => setNotice(e.message)), [rapi, sid, loaded, saver])

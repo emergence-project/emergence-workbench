@@ -1,4 +1,4 @@
-// 새 대화 요청에 실을 권한 · 모델 · 노력 (12/1 대화 종류별 설정, 검토): 바꾼 칸만. 「이 맥」 대화도 같다(이 맥 서버가 이 맥 값으로 정하고 화면도 그 값을 보인다)
+// 새 대화 요청에 실을 권한 · 모델 · 노력 (12/1 검토): 바꾼 칸만. 「이 맥」 대화도 같다(이 맥 서버가 이 맥 값으로 정하고 화면도 그 값을 보인다)
 import { describe, expect, it } from 'vitest'
 import { newChatBody } from './AgentPick'
 import type { Settings } from './ChatComposer'

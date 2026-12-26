@@ -90,6 +90,84 @@ describe('service.sh 등록', { skip: noZsh }, () => {
   })
 })
 
+/** 격리를 켠 뒤의 다시 시작(box_restart)을 임시 설정 폴더에서 돌린다. codes = 앱이 차례로 답하는 상태(마지막 것이 되풀이됨), kick = kickstart의 끝 코드 */
+function runBox({ codes, kick = 0 }) {
+  const root = tmp()
+  const config = path.join(root, '.config/research-workspace')
+  fs.mkdirSync(config, { recursive: true })
+  const log = path.join(root, 'calls.txt')
+  const script = `
+calls=${JSON.stringify(log)} state=${JSON.stringify(root)}
+echo 0 > "$state/n"
+codes=(${codes.join(' ')})
+launchctl() { echo "launchctl $1 $2" >> "$calls"; return ${kick} }
+sleep() { :; }
+curl() {
+  local n=$(( $(<"$state/n") + 1 )); echo $n > "$state/n"
+  [ $n -gt $#codes ] && n=$#codes
+  print -rn -- "$codes[$n]"
+}
+source ${JSON.stringify(service)}
+print -r -- new > "$BOX"
+set -e
+box_restart
+`
+  const r = spawnSync('/bin/zsh', ['-c', script], { encoding: 'utf8', env: { HOME: root, RW_CONFIG_DIR: config, PATH: '/usr/bin:/bin', LANG: 'ko_KR.UTF-8' } })
+  return { ...r, on: fs.existsSync(path.join(config, 'app-box')), kicks: fs.readFileSync(log, 'utf8').trim().split('\n') }
+}
+
+/** service.sh box <cmd>를 사본으로 돌린다. launchctl · curl · sleep · open-app.sh는 가짜다. other = 설정 폴더가 서비스의 것이 아님 */
+function runBoxCommand(cmd, { arg = '--browser', other = false, chromeFails = false } = {}) {
+  const root = tmp()
+  const scripts = path.join(root, 'app/scripts')
+  const config = path.join(root, other ? 'other' : '.config/research-workspace')
+  const log = path.join(root, 'calls.txt')
+  for (const d of [scripts, config]) fs.mkdirSync(d, { recursive: true })
+  fs.writeFileSync(log, '')
+  fs.copyFileSync(path.join(path.dirname(service), 'common.sh'), path.join(scripts, 'common.sh'))
+  // common.sh가 PATH를 다시 짜므로 가짜는 함수로 넣는다
+  const fake = `launchctl() { echo "launchctl $1" >> ${JSON.stringify(log)}; }\ncurl() { print -rn -- 401; }\nsleep() { :; }\n`
+  fs.writeFileSync(path.join(scripts, 'service.sh'), fs.readFileSync(service, 'utf8').replace('#!/bin/zsh\n', `#!/bin/zsh\n${fake}`))
+  fs.writeFileSync(path.join(scripts, 'open-app.sh'), `echo "open $1" >> ${JSON.stringify(log)}\n[ "$1" = --chrome ] && exit ${chromeFails ? 1 : 0}\nexit 0\n`)
+  if (cmd !== 'on') fs.writeFileSync(path.join(config, 'app-box'), 'new\n')
+  const r = spawnSync('/bin/zsh', [path.join(scripts, 'service.sh'), 'box', cmd, arg], { encoding: 'utf8', env: { HOME: root, RW_CONFIG_DIR: config, PATH: '/usr/bin:/bin', LANG: 'ko_KR.UTF-8' } })
+  return { ...r, on: fs.existsSync(path.join(config, 'app-box')), calls: fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) }
+}
+
+describe('service.sh 격리 켜기', { skip: noZsh }, () => {
+  it('앱이 열쇠를 요구하며(401) 켜질 때까지 기다린다. 옛 앱의 200은 켜진 것으로 보지 않는다', () => {
+    const r = runBox({ codes: ['200', '000', '401'] })
+    assert.equal(r.status, 0, r.stdout + r.stderr)
+    assert.deepEqual([r.on, r.kicks], [true, ['launchctl kickstart -k']])
+  })
+  it('제때 켜지지 않으면 스위치를 지우고 격리 없이 다시 켠 뒤 실패로 끝난다', () => {
+    const r = runBox({ codes: ['000'] })
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.deepEqual([r.on, r.kicks.length], [false, 2])
+    assert.match(r.stdout, /격리를 끄고 다시 켭니다/)
+    assert.match(r.stdout, /다시 이어야 할 수 있습니다/)
+  })
+  it('다시 시작을 걸지 못하면 도는 앱을 그대로 두고 스위치만 지운다', () => {
+    const r = runBox({ codes: ['200'], kick: 3 })
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.deepEqual([r.on, r.kicks.length], [false, 1])
+  })
+  it('서비스의 설정 폴더가 아니면 켜지도 끄지도 않고 서비스를 건드리지 않는다', () => {
+    for (const cmd of ['on', 'apply', 'off']) {
+      const r = runBoxCommand(cmd, { other: true })
+      assert.equal(r.status, 1, r.stdout + r.stderr)
+      assert.match(r.stdout, /설정 폴더가 등록된 서비스의 것과 다릅니다/)
+      assert.deepEqual([r.on, r.calls], [cmd !== 'on', []])
+    }
+  })
+  it('크롬으로 열지 못하면 기본 브라우저로 연다', () => {
+    const r = runBoxCommand('apply', { arg: '--chrome', chromeFails: true })
+    assert.equal(r.status, 0, r.stdout + r.stderr)
+    assert.deepEqual(r.calls, ['launchctl kickstart', 'open --chrome', 'open --browser'])
+    assert.deepEqual(runBoxCommand('apply', { arg: '--chrome' }).calls, ['launchctl kickstart', 'open --chrome'])
+  })
+})
+
 /**
  * 임시 HOME 안에 가짜 앱 폴더를 만들어 install.sh를 돌린다. service.sh · make-app.sh는 가짜 스크립트이고,
  * pnpm · node · open · sleep · uname은 가짜 함수다. serviceExit는 service.sh의 하위 명령마다 끝 코드

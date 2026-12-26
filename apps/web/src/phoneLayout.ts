@@ -4,7 +4,7 @@ import { store } from './store'
 /**
  * 폰 화면 (10/30 사용자 결정 "Tailscale, 읽기와 답·메모"): 폭 600px 아래에서는 레일이 아래 탭 바가 되고(styles/phone.css),
  * 사이드바와 오른쪽 사이드바는 본문을 덮는 한 장이 된다. 그래서 처음에는 닫아 두고, 다른 화면으로 가면 다시 닫는다.
- * 폰 브라우저의 열림 기록은 그 폰에만 남으므로 맥의 열림과 섞이지 않는다.
+ * 폰 폭의 열림은 기억하지 않는다 (useStoredFlag).
  */
 export const PHONE_QUERY = '(max-width: 600px)'
 
@@ -13,17 +13,24 @@ export function phoneStart(): void {
   if (matches() && (!location.hash || location.hash === '#' || location.hash === '#/')) history.replaceState(history.state, '', '#/turns')
 }
 
-const matches = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches
+/** 에이전트 화면의 오른쪽 칸을 숨기는 폭 (styles/agent-chats.css의 .ac-work와 같은 값) */
+const NARROW_QUERY = '(max-width: 900px)'
 
-export function usePhone(): boolean {
-  const [phone, setPhone] = useState(matches)
+const matches = (query = PHONE_QUERY) => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches
+
+export const usePhone = (): boolean => useMedia(PHONE_QUERY)
+/** 대화 옆에 세부 패널을 둘 자리가 없다: 작업 현황은 시트로 연다 (명세 133) */
+export const useNarrow = (): boolean => useMedia(NARROW_QUERY)
+
+function useMedia(query: string): boolean {
+  const [phone, setPhone] = useState(() => matches(query))
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return
-    const q = window.matchMedia(PHONE_QUERY)
+    const q = window.matchMedia(query)
     const on = () => setPhone(q.matches)
     q.addEventListener('change', on)
     return () => q.removeEventListener('change', on)
-  }, [])
+  }, [query])
   return phone
 }
 
@@ -34,11 +41,16 @@ export function usePhoneCloses(phone: boolean, routeKey: string, close: () => vo
   useEffect(() => { if (phone) latest.current() }, [phone, routeKey])
 }
 
-/** 이 브라우저에 기억하는 열림 · 닫힘 (store.ts) */
+/**
+ * 이 브라우저에 기억하는 열림 · 닫힘 (store.ts).
+ * 폰 폭에서는 따로, 기억하지 않고 닫힌 채 시작한다: 맥의 창을 좁혔다 넓혀도 열어 둔 사이드바가 그대로 돌아온다.
+ */
 export function useStoredFlag(key: string, fallback: boolean): [boolean, Dispatch<SetStateAction<boolean>>] {
+  const phone = usePhone()
   const [v, setV] = useState<boolean>(() => store.get(key, fallback))
+  const [onPhone, setOnPhone] = useState(false)
   useEffect(() => store.set(key, v), [key, v])
-  return [v, setV]
+  return phone ? [onPhone, setOnPhone] : [v, setV]
 }
 
 /**

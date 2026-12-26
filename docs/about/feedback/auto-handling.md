@@ -3,7 +3,7 @@ id: auto-handling
 card: feature
 tier: default
 status: done
-definition: layout/feedback
+definition: ext/feedback
 port: feedback
 title: { ko: 에이전트에게 맡기기와 자동 처리, en: Handing to agents and auto handling }
 goal:
@@ -28,6 +28,7 @@ code:
 - 앱 저장소가 있는 맥에서는 에이전트 차례인 항목을 에이전트에게 맡깁니다. 맡기면 그 피드백을 맡은 앱 고치기 대화가 열려, 따로 둔 작업 폴더에서 고치고 시험한 뒤 PR을 엽니다.
   - 대화의 첫 지시에는 피드백 글 · 짚은 부위 · 남길 때 그림이 붙어 갑니다. 처리 기록은 그 대화가 앱을 거쳐 적고, 고친 화면이면 CI가 찍은 그림을 남길 때 그림과 함께 전후로 붙입니다.
   - 맡긴 뒤에는 그 대화의 글이 항목의 대화에 주고받은 글과 함께 시각순으로 보입니다(12/2).
+  - 자동 처리를 켰으면 항목의 화면이 그 대화를 그대로 보이고, 사용자는 종류를 고르지 않고 거기에 말합니다. 아직 대화가 없으면 첫 글이 대화를 엽니다(12/23). 답을 쓰는 중에 대화가 생기면 쓰던 글은 그 대화의 입력란으로 옮겨집니다.
 - 피드백 하나에 대화 하나입니다(12/2). 자동 처리 · 중앙 대화 · 직접 맡기기 모두 항목마다 대화를 하나 열고, 처리 기록이 그 항목의 보고서, 대화가 작업 기록입니다. 같은 항목에 코멘트 · 반려 · 진행이 오면 새 대화를 열지 않고 그 항목의 대화가 이어 받습니다.
   - 대화가 일하지 않고 사용자를 기다리면(허락 · 계획 카드, 또는 차례를 마치고 답을 기다림) 「쉼」이고, 쉬는 대화는 동시에 도는 대화 수에 세지 않습니다. 대화 목록에서 차례를 마친 피드백 대화는 「종료」 대신 「쉼」입니다.
   - 11/19–12/2에는 같은 화면의 수정끼리, 질문 · 제안끼리 한 대화에 묶었습니다. 그때 연 묶음 대화는 그대로 읽히고, 각 항목에는 그 대화에서 그 항목 몫만 보입니다(처리 기록이 대화를 마디로 끊음).
@@ -35,6 +36,7 @@ code:
 - 언제 맡기고 언제 합칠지는 설정 › 에이전트 › 앱 피드백에서 정합니다. 자동 처리는 피드백 화면의 「자동 처리」 스위치로도 켜고 끕니다(11/20).
   - 자동 처리를 켜 두면 피드백 · 코멘트 · 답을 저장하는 순간과 1분마다, 아무도 맡지 않은 대기 항목을 맡깁니다(가장 최근에 손댄 항목부터, 동시에 돌 수 있는 대화 수만큼). 스위치를 켜는 순간에도 쌓인 대기를 바로 맡깁니다.
   - 그 항목을 맡았던 대화가 있으면 새 대화를 열지 않고 그 대화에 이어 맡깁니다. 그 대화에서 진행 · 승인 · 반려 · 중단 · 논의를 말하면 에이전트가 화면에서 고른 것처럼 적습니다(11/20).
+  - 앞서 올린 PR이 이미 합쳐졌으면 새 PR · CI를 처음부터 보되, 합친 PR은 남겨 둡니다. 새 PR 없이 처리 기록을 적으면 고친 뒤 그림 · PR 번호 · 앱 확인(✓)이 그 PR을 씁니다(12/25: 전에는 처리 기록을 적기 전에 합쳐지면 그 칸들을 적을 수 없었습니다).
 - 설정 › 고급 › 여러 기기로 쓰기에서 서버로 정한 컴퓨터가 있으면 피드백을 맡는 것은 그 서버뿐입니다(11/21). 다른 컴퓨터에서 맡겨도 서버가 맡고, 다른 컴퓨터의 설정과 「자동 처리」 스위치는 서버의 값을 보이고 바꿉니다.
   - 서버에 닿지 않으면 그렇다고 보이고 값을 바꿀 수 없으며, 그 컴퓨터가 대신 맡지 않습니다.
   - 서버가 아닌 맥에서 「피드백 돕기」를 켜 두면, 서버의 자리가 찼을 때 서버가 넘치는 항목을 그 컴퓨터에 맡깁니다(한 번에 1–3개, 서버 한 곳이 정함, 11/23). 그 컴퓨터가 3분 넘게 꺼지면 서버가 맡음을 풀고 다시 맡깁니다.
@@ -83,6 +85,7 @@ code:
 - On a Mac with the app repository, an item on the agent's turn is handed to an agent. Handing it off opens an app-fix conversation for that feedback, which fixes and tests it in a separate work folder and opens a pull request.
   - The conversation's first message carries the feedback text, the part the user pointed at and the picture left with it. That conversation writes the handling record through the app, and for a screen fix it attaches the picture CI took next to the one left with the feedback, as before and after.
   - Once handed off, what that conversation writes shows in the item's conversation, in time order with the replies (12/2).
+  - With auto handling on, the item's screen shows that conversation as it is, and the user talks there without picking a kind. When there is no conversation yet, the first message opens one (12/23). When a conversation opens while the user writes a reply, the text moves to that conversation's input.
 - One conversation per feedback item (12/2). Auto handling, the central conversation and a direct hand-off all open one conversation per item; the handling record is that item's report and the conversation is the work log. When a comment, a revise or a go-ahead comes in on the same item, its conversation picks it up instead of a new one.
   - A conversation that is not working and waits for the user (an approval or plan card, or its turn is over and it waits for their answer) is "resting", and resting conversations do not count toward the conversations running at once. In the conversation list, a feedback conversation whose turn is over shows "Idle" instead of "Done".
   - From 11/19 to 12/2, fixes on the same screen, and questions and suggestions, were bundled into one conversation. Those bundled conversations still read as before, and each item shows only its own part of that conversation (the handling records cut the conversation into parts).
@@ -90,6 +93,7 @@ code:
 - Settings › Agents › App feedback decides when to hand off and when to merge. Auto handling can also be turned on and off with the "Auto handling" switch on the Feedback screen (11/20).
   - With auto handling on, items nobody has claimed are handed off the moment the user saves feedback, a comment or an answer, and every minute (the most recently touched item first, as many as conversations can run at once). Waiting items are also handed off right away when the user turns the switch on.
   - If a conversation already took that item, it continues there instead of a new one. When the user says Proceed, Approve, Revise, Stop or Discuss in that conversation, the agent records it as if they had chosen it on the screen (11/20).
+  - If its earlier pull request is already merged, the new pull request and CI start fresh, but the merged one is kept: a handling record written without a new pull request uses it for the after picture, the PR number and the app check (✓) (12/25: before, if it merged before the record was written, those fields could not be filled).
 - When a server computer is set in Settings › Advanced › Use on several devices, only that server takes feedback (11/21). Handing off from another computer hands it to the server, and the settings and the "Auto handling" switch on other Macs show and change the server's value.
   - If the server cannot be reached, that shows, the value cannot be changed, and that computer does not take the feedback instead.
   - If a Mac that is not the server turns on "Help with feedback", the server hands it the items that overflow its own slots (1–3 at a time, decided by the server alone, 11/23). If that computer is off for more than 3 minutes, the server releases its claims and hands them out again.

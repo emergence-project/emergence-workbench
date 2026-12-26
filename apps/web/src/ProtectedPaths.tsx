@@ -1,10 +1,10 @@
 /**
- * 보호 경로 (설정 › 에이전트 › 지침 · 스킬 · 훅, 12/4 D3 · 12/5 할 일 33): 앱 고치기 대화가 고치기 전에 사용자에게 묻는 경로.
+ * 보호 경로 (앱 문서 › 에이전트 지침 › 잠긴 글 목록, 12/4 D3 · 12/5 할 일 33): 앱 고치기 대화가 고치기 전에 사용자에게 묻는 경로.
  * 연필을 누르면 경로(고정 경로 빼고) · 묶음 설명을 그 자리에서 고치고, Finder · 탐색기로 폴더를 고를 수 있다 (12/8).
  * 저장하면 앱이 PR을 열고, 목록은 사용자가 GitHub에서 그 PR을 합친 뒤에 바뀐다 (서버 protectedEdit.ts)
  */
 import { useState } from 'react'
-import { FIXED_PROTECTED } from '@rw/core'
+import { FIXED_PROTECTED, PROTECTED_LIST_FILE } from '@rw/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { protectedEdit, protectedList } from './api/about'
 import { pickFolderLabel, t } from './i18n'
@@ -13,6 +13,7 @@ import { Icon } from './icons'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { Select } from './parts/Select'
 import { SecHead } from './parts/PageHead'
+import { ListArea } from './parts/ListArea'
 
 /** 빼지 못하는 경로 (core protected-edit.ts) */
 const FIXED = new Set<string>(FIXED_PROTECTED)
@@ -41,7 +42,17 @@ function Pending() {
 /** 고칠 묶음: fixed는 처음부터 고정 경로였던 줄 (고쳐 쓴 글이 고정 경로와 같아져도 칸이 사라지지 않게) */
 interface Draft { label: string; paths: { p: string; fixed: boolean }[] }
 
-export function ProtectedPaths() {
+/** 갈래의 짧은 이름 (명세 133 PR 3): 목록의 설명은 에이전트가 읽는 영어 글이라, 화면은 그 갈래에 늘 있는 고정 경로로 알아보고 짧게 보인다. 모르는 갈래는 적힌 글 그대로 */
+const GROUP_NAMES: [string, () => string][] = [
+  ['.agents/rules/', () => t('지침과 원칙', 'Guidance and principles')],
+  ['.agents/goals/', () => t('목표 · 결정 · 관리 글', 'Goals, decisions, upkeep')],
+  ['scripts/ci/', () => t('CI와 검사', 'CI and checks')],
+  ['~/.config/research-workspace/', () => t('이 컴퓨터의 설정과 앱 폴더', 'Settings and app folder on this computer')],
+]
+export const lockGroupName = (g: { ko: string; en: string; paths: readonly string[] }): string => GROUP_NAMES.find(([p]) => g.paths.includes(p))?.[1]() ?? t(g.ko, g.en)
+
+/** page = 「잠긴 글 목록」 화면에 놓을 때: 제목과 설명은 그 화면이 보인다 */
+export function ProtectedPaths({ page }: { page?: boolean }) {
   const qc = useQueryClient()
   const q = useQuery({ queryKey: LIST, queryFn: protectedList })
   const pending = useQuery({ queryKey: EDIT, queryFn: protectedEdit.get })
@@ -68,12 +79,12 @@ export function ProtectedPaths() {
     <Button type="button" data-ui="보호 경로 폴더 고르기" disabled={picking} onClick={() => void pick(then)}>{picking ? t('고르는 중…', 'Choosing…') : label ?? pickFolderLabel()}</Button>
   )
   const same = !!groups && !!draft && JSON.stringify(draft.map((g) => [g.label.trim(), g.paths.map((x) => x.p.trim())])) === JSON.stringify(groups.map((g) => [g.ko, g.paths]))
-  const source = <TextButton data-ui="보호 경로 정본" onClick={() => go({ page: 'about', part: 'principles', anchor: 'development' })}>{t('소개 › 원칙 › 개발 원칙', 'About › Principles › Development principles')}</TextButton>
+  const source = <TextButton data-ui="보호 경로 정본" onClick={() => go({ page: 'docs', view: 'doc', id: PROTECTED_LIST_FILE })}>{PROTECTED_LIST_FILE}</TextButton>
   return (
     <div data-ui="받는 지침 보호 경로">
       <SecHead>
-        <h3 className="set-h3">{t('보호 경로', 'Protected paths')}</h3><span className="sp" />
-        {groups && q.data?.editable && !draft && pending.data?.edit === null && <IconButton data-ui="보호 경로 고치기" title={t('수정', 'Edit')} aria-label={t('보호 경로 수정', 'Edit protected paths')} onClick={() => setDraft(groups.map((g) => ({ label: g.ko, paths: g.paths.map((p) => ({ p, fixed: FIXED.has(p) })) })))}>{Icon.pencil}</IconButton>}
+        {!page && <h3 className="set-h3">{t('잠긴 글 목록', 'Locked texts')}</h3>}<span className="sp" />
+        {groups && q.data?.editable && !draft && pending.data?.edit === null && <IconButton data-ui="보호 경로 고치기" title={t('수정', 'Edit')} aria-label={t('잠긴 글 목록 수정', 'Edit locked texts')} onClick={() => setDraft(groups.map((g) => ({ label: g.ko, paths: g.paths.map((p) => ({ p, fixed: FIXED.has(p) })) })))}>{Icon.pencil}</IconButton>}
         {draft && <>
           <Button onClick={() => { setDraft(null); save.reset(); setPickError(null) }}>{t('취소', 'Cancel')}</Button>
           <Button primary disabled={same || save.isPending || draft.some((g) => !g.label.trim() || g.paths.some((x) => !x.p.trim()))} onClick={() => save.mutate(draft)}>{t('저장', 'Save')}</Button>
@@ -84,15 +95,15 @@ export function ProtectedPaths() {
         : t('앱 고치기 대화는 이 경로를 고치기 전에 사용자에게 묻습니다.', 'App fixes conversations ask the user before changing these paths.')} {t('정본:', 'Source:')} {source}</p>
       <Pending />
       {(save.error ?? pickError) && <p className="error-text">{save.error?.message ?? pickError}</p>}
-      {q.error && <p className="error-text">{t(`보호 경로를 읽지 못했습니다: ${q.error.message}`, `Could not read the protected paths: ${q.error.message}`)}</p>}
+      {q.error && <p className="error-text">{t(`잠긴 글 목록을 읽지 못했습니다: ${q.error.message}`, `Could not read the list of locked texts: ${q.error.message}`)}</p>}
       {q.isLoading && <p className="muted">{t('읽는 중…', 'Loading…')}</p>}
-      {q.data && !q.data.paths && <p className="error-text">{t('보호 목록을 읽지 못해, 앱 고치기 대화가 모든 파일을 고치기 전에 묻습니다', 'The protected list could not be read, so App fixes conversations ask before changing any file')}</p>}
+      {q.data && !q.data.paths && <p className="error-text">{t('잠긴 글 목록을 읽지 못해, 앱 고치기 대화가 모든 파일을 고치기 전에 묻습니다', 'The list of locked texts could not be read, so App fixes conversations ask before changing any file')}</p>}
       {q.data?.paths && <div className="pp-box">
         {(groups ?? [{ ko: '', en: '', paths: q.data.paths }]).map((g, i) => {
           const d = draft?.[i]
           return <div className="pp-row" key={g.ko}>
-            {d ? <input className="input pp-name" data-ui="보호 경로 묶음 설명" aria-label={t('묶음 설명', 'Group description')} value={d.label} maxLength={120} onChange={(e) => setGroup(i, (x) => ({ ...x, label: e.target.value.replace(/[`:\n]/g, '') }))} />
-              : g.ko && <span className="pp-name">{t(g.ko, g.en)}</span>}
+            {g.ko && !(d && lockGroupName(g) === t(g.ko, g.en)) && <span className="pp-name" title={t(g.ko, g.en)}>{lockGroupName(g)}</span>}
+            {d && <ListArea grow rows={1} className="input pp-name" data-ui="보호 경로 묶음 설명" aria-label={t(`${lockGroupName(g)}: 에이전트가 읽는 설명`, `${lockGroupName(g)}: description for agents`)} value={d.label} maxLength={120} onText={(v) => setGroup(i, (x) => ({ ...x, label: v.replace(/[`:\n]/g, '') }))} />}
             <span className="pp-paths">{(d?.paths ?? g.paths.map((p) => ({ p, fixed: true }))).map(({ p, fixed }, n) => <span className="pp-path" key={d ? n : p}>
               {d && !fixed
                 ? <>
@@ -105,7 +116,7 @@ export function ProtectedPaths() {
           </div>
         })}
         {draft && groups && <form className="pp-row pp-add" data-ui="보호 경로 더하기" onSubmit={(e) => { e.preventDefault(); add(path) }}>
-          <Select className="set-pick" aria-label={t('묶음', 'Group')} value={to} onChange={(e) => setTo(Number(e.target.value))}>{draft.map((g, i) => <option key={i} value={i}>{g.label || groups[i]?.ko}</option>)}</Select>
+          <Select className="set-pick" aria-label={t('묶음', 'Group')} value={to} onChange={(e) => setTo(Number(e.target.value))}>{draft.map((g, i) => <option key={i} value={i}>{groups[i] ? lockGroupName(groups[i]) : g.label}</option>)}</Select>
           <input className="input" aria-label={t('경로', 'Path')} placeholder="docs/" value={path} onChange={(e) => setPath(e.target.value)} />
           {pickBtn((p) => add(p))}
           <Button disabled={!path.trim()}>{t('추가', 'Add')}</Button>

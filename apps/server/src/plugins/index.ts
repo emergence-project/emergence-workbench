@@ -54,7 +54,8 @@ export interface ServerPlugin {
   /** API. 늘 등록하고, 제거돼 있으면 앞의 문이 404로 막는다(다시 시작 없이 켜고 끈다) */
   routes?: (app: FastifyInstance, ctx: RouteContext) => void
   /** MCP 도구와 연결할 때 주는 안내 한 줄 */
-  mcp?: { instructions: string; register: (server: McpServer, deps: McpDeps) => void; /** 대화가 정해진 연결에만 안내한다 (conn.id가 있을 때만 도구를 내는 플러그인) */ perChat?: true }
+  mcp?: { instructions: string; register: (server: McpServer, deps: McpDeps) => void; /** 대화가 정해진 연결에만 안내한다 (conn.id가 있을 때만 도구를 내는 플러그인) */ perChat?: true
+    /** 연구 대화에는 이 프로젝트가 쓸 때만 준다 (agentFieldTools.ts, 명세 136). 없으면 늘 준다 */ usedIn?: (wb: Workbench) => boolean }
   /** 에이전트 현황(STATUS.md · project_status · pnpm agent:status)의 절 */
   statusSection?: (wb: Workbench) => string[]
   /** 홈 · 개요의 사용자 차례 수 */
@@ -68,8 +69,8 @@ export interface ServerPlugin {
 
 export type McpConn = NonNullable<McpDeps['conn']>
 /**
- * 연결이 어느 대화인지 (screen = 에이전트 제안을 검수하는 대화, 12/2). 앱 밖 입구는 연결마다 만든 이름: 「대화당 보고 2건」이 그 이름으로 센다.
- * 중앙은 이름 central (12/2 피드백 「중앙 대화」: 중앙에도 보고 도구를 주고 하루 한도로 센다). 대화가 정해지지 않은 연결은 id 없음: 보고 도구를 주지 않는다
+ * 연결이 어느 대화인지 (screen = 에이전트 제안을 검수하는 대화, 12/2). 앱 밖 입구는 연결마다 만든 이름: 보고에 그 이름이 적힌다.
+ * 중앙은 이름 central (12/2 피드백 「중앙 대화」: 중앙에도 보고 도구를 준다). 대화가 정해지지 않은 연결은 id 없음: 보고 도구를 주지 않는다
  */
 export function connOf(o: { appChat?: string; chat?: string; central?: boolean; outside?: boolean; screen?: boolean }, agent: () => string): McpConn {
   const flags = { ...(o.appChat && { appChat: o.appChat }), ...(o.chat && { chat: o.chat }), ...(o.central && { central: true }), ...(o.outside && { outside: true }), ...(o.screen && { screen: true }) }

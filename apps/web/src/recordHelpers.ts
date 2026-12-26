@@ -5,6 +5,11 @@ import { isUserTurnRecord } from './recordsPanelHelpers'
 /** 본문에 칠하는 기록: turn = 사용자 차례(주황)로 칠한다 */
 export type PaintedRecord = NoteHighlight & { turn?: true }
 
+/** 칠의 모양 (읽기 화면과 편집기가 함께 쓴다). 에이전트가 사용자에게 물은 곳은 고른 색이 아니라 사용자 차례 주황이다 (색은 styles/records.css) */
+export function recordMarkLook(h: Pick<PaintedRecord, 'color' | 'turn'>): { className: string; background: string } {
+  return h.turn ? { className: 'record-highlight turn', background: '' } : { className: 'record-highlight', background: `var(--paint-${h.color})` }
+}
+
 /** Prefer the exact quote; an old unquoted anchor still reveals its current source line. */
 export function recordRevealRange(source: string, anchor: { quote?: string; line?: number; prefix?: string; suffix?: string; lost?: true }): RecordRange | null {
   if (anchor.lost) return null

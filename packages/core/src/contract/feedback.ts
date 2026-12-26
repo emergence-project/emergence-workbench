@@ -119,8 +119,8 @@ export const FeedbackStatus = z.object({
   ...specFields,
 }).strict()
 
-/** 승인·반려 한 번 */
-export const FeedbackVerdictEntry = z.object({ verdict: z.enum(FEEDBACK_VERDICTS), at: z.string(), note: z.string().optional(), edited: z.string().optional() }).strict()
+/** 승인·반려 한 번. approved = 일부 반영에서 승인한 완료 조건의 글 (12/26): 이 칸이 있는 승인은 그 조건만 승인하고 항목은 닫지 않는다 */
+export const FeedbackVerdictEntry = z.object({ verdict: z.enum(FEEDBACK_VERDICTS), at: z.string(), note: z.string().optional(), edited: z.string().optional(), approved: z.array(z.string()).optional() }).strict()
 /** 최신 승인·반려와 그 전의 것들(history, 오래된 것부터) */
 export const FeedbackReview = FeedbackVerdictEntry.extend({ history: z.array(FeedbackVerdictEntry).optional() }).strict()
 /**
@@ -160,6 +160,8 @@ export const FeedbackItem = FeedbackEntry.extend({
   inApp: z.boolean().optional(),
   /** 에이전트가 맡아 처리 중 (feedback/handoff.yaml, 11/8). until이 지나면 저절로 풀린다 */
   claim: z.object({ machine: z.string(), at: z.string(), until: z.string() }).strict().optional(),
+  /** 사용자가 맡은 대화에서 답했고 그 대화가 일하는 중 (서버가 목록을 줄 때 붙인다). 그동안은 에이전트 차례다 */
+  talking: z.boolean().optional(),
 }).strict()
 /** DELETE /feedback/claim: 그 항목의 맡음 풀기 */
 export const FeedbackClaimBody = z.object({ key: z.string().min(1) })
@@ -240,7 +242,8 @@ export const NewFeedbackBody = z.object({
 /** 남긴 피드백 고치기(text) · 지우기(text: null) */
 export const EditFeedbackBody = z.object({ date: z.string(), time: z.string(), target: z.string(), n: z.number().optional(), text: z.string().nullable(), kind: z.enum(FEEDBACK_PICKABLE_KINDS).optional() })
 /** 승인·반려·진행·중단·논의 (verdict: null이면 마지막 것을 취소) */
-export const FeedbackReviewBody = z.object({ key: z.string(), verdict: z.enum(FEEDBACK_VERDICTS).nullable(), note: z.string().optional() })
+/** part = 일부 반영에서 통과한 완료 조건만 승인 (승인에만, 12/26). 어느 조건인지는 서버가 처리 기록에서 읽는다 */
+export const FeedbackReviewBody = z.object({ key: z.string(), verdict: z.enum(FEEDBACK_VERDICTS).nullable(), note: z.string().optional(), part: z.literal(true).optional() })
 export const FeedbackCommentBody = z.object({ key: z.string(), note: z.string() })
 /** POST /feedback/report-edit: 보고서 고치기. base(필수) = 고친 값을 견준 판의 처리 시각(handled_at): 그 사이 새 판이 생겼으면 409 */
 export const FeedbackReportEditBody = z.object({ key: z.string(), base: z.string().min(1), edit: FeedbackReportEdit }).strict()

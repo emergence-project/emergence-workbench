@@ -9,32 +9,32 @@ const md = (id: string, code: string, mcp = '') => [
 
 describe('에이전트에게 건네는 소개 (about-guide)', () => {
   const { entries, errors } = aboutEntries([
-    { key: 'project/edits', text: md('edits', 'apps/server/src/agentEdits*.ts', 'edit_note') },
-    { key: 'project/flow', text: md('flow', 'apps/web/src/problem/**') },
-    { key: 'home/broken', text: '---\ntitle: x\n---\n' },
+    { key: 'common/edits', text: md('edits', 'apps/server/src/agentEdits*.ts', 'edit_note') },
+    { key: 'common/flow', text: md('flow', 'apps/web/src/problem/**') },
+    { key: 'home/broken', text: '---\nsummary: x\n---\n' },
   ])
 
   it('틀린 파일은 오류로 따로, 나머지는 키 순서로', () => {
-    expect(entries.map((e) => e.key)).toEqual(['project/edits', 'project/flow'])
+    expect(entries.map((e) => e.key)).toEqual(['common/edits', 'common/flow'])
     expect(errors).toHaveLength(1)
     expect(errors[0]).toMatch(/^home\/broken: /)
   })
 
   it('절 키 · id · 쪽 · 파일 · 도구로 찾는다', () => {
     const keys = (q: Parameters<typeof aboutFind>[1]) => aboutFind(entries, q).map((e) => e.key)
-    expect(keys({ section: 'project/edits' })).toEqual(['project/edits'])
-    expect(keys({ section: 'flow' })).toEqual(['project/flow'])
-    expect(keys({ section: 'project' })).toEqual(['project/edits', 'project/flow'])
-    expect(keys({ file: 'apps/server/src/agentEditsStore.ts' })).toEqual(['project/edits'])
-    expect(keys({ file: './apps/web/src/problem/a/b.tsx' })).toEqual(['project/flow'])
+    expect(keys({ section: 'common/edits' })).toEqual(['common/edits'])
+    expect(keys({ section: 'flow' })).toEqual(['common/flow'])
+    expect(keys({ section: 'common' })).toEqual(['common/edits', 'common/flow'])
+    expect(keys({ file: 'apps/server/src/agentEditsStore.ts' })).toEqual(['common/edits'])
+    expect(keys({ file: './apps/web/src/problem/a/b.tsx' })).toEqual(['common/flow'])
     expect(keys({ file: 'apps/web/src/App.tsx' })).toEqual([])
-    expect(keys({ tool: 'edit_note' })).toEqual(['project/edits'])
+    expect(keys({ tool: 'edit_note' })).toEqual(['common/edits'])
     expect(keys({})).toHaveLength(2)
   })
 
   it('짧은 글은 요약과 지킬 것만, 전문은 동작 · 결정 · 구현 · MCP까지', () => {
     const e = entries[0]!
-    expect(aboutListLine(e)).toBe('- project/edits · 제목 edits — 요약 edits')
+    expect(aboutListLine(e)).toBe('- common/edits · 제목 edits — 요약 edits')
     const short = aboutText(e)
     expect(short).toContain('요약 edits')
     expect(short).toContain('- 깨면 안 되는 것')
@@ -51,8 +51,8 @@ describe('에이전트에게 건네는 소개 (about-guide)', () => {
     const def = (extra: string) => ['---', 'id: d', 'title: { ko: 정의, en: Def }', 'summary: { ko: 요약, en: Summary }', 'code: [apps/web/src/x.tsx]', 'card: definition', 'tier: core', ...(extra ? [extra] : []), '---',
       '### 목적', '- p', '### 의도', '- i', '### 구성요소', '- **노트** n', '### 지킬 것', '- k', '### 결정', '- d', '<!-- en -->', '### Purpose', '- p', '### Intent', '- i', '### Components', '- **Note** n', '### Keep', '- k', '### Decisions', '- d'].join('\n')
     const [draft, done] = aboutEntries([{ key: 'library/a', text: def('') }, { key: 'library/b', text: def('intent: confirmed') }]).entries
-    expect(aboutText(draft!, { full: true })).toContain('### 의도 (초안: 사용자가 아직 확정하지 않음)\n- i')
-    expect(aboutText(draft!, { lang: 'en', full: true })).toContain('### Intent (draft: not yet confirmed by the user)')
+    expect(aboutText(draft!, { full: true })).toContain('### 의도 (초안: 사용자가 아직 승인하지 않음)\n- i')
+    expect(aboutText(draft!, { lang: 'en', full: true })).toContain('### Intent (draft: not yet approved by the user)')
     expect(aboutText(done!, { full: true })).toContain('### 의도\n- i')
   })
 
@@ -60,7 +60,7 @@ describe('에이전트에게 건네는 소개 (about-guide)', () => {
     const norm = ['---', 'kind: norm', 'title: { ko: 작업 원칙, en: Working }', 'summary:', '  ko: 늘 지킨다', '  en: Always', '---', '- 원칙 하나', '<!-- en -->', '- One principle'].join('\n')
     const ref = ['---', 'kind: reference', 'title: { ko: 용어, en: Terms }', 'was: [principles/status-and-turns]', 'summary:', '  ko: 말뜻', '  en: Words', '---', '- 낱말', '<!-- en -->', '- Word'].join('\n')
     const { entries: all, errors: bad } = aboutEntries([
-      { key: 'project/edits', text: md('edits', 'apps/server/src/agentEdits*.ts') },
+      { key: 'common/edits', text: md('edits', 'apps/server/src/agentEdits*.ts') },
       { key: 'principles/working-principles', text: norm },
       { key: 'principles/definitions', text: ref },
     ])
@@ -69,7 +69,7 @@ describe('에이전트에게 건네는 소개 (about-guide)', () => {
     expect(aboutNorms(all).map((e) => e.key)).toEqual(['principles/working-principles'])
     const list = aboutList(all)
     expect(list.indexOf('working-principles')).toBeLessThan(list.indexOf('definitions'))
-    expect(list.indexOf('definitions')).toBeLessThan(list.indexOf('project/edits'))
+    expect(list.indexOf('definitions')).toBeLessThan(list.indexOf('common/edits'))
     expect(aboutText(all.find((e) => e.md.kind === 'norm')!)).toContain('- 원칙 하나')
     expect(aboutEntries([{ key: 'x/y', text: norm.replace('kind: norm', 'kind: rule') }]).errors[0]).toMatch(/kind/)
   })

@@ -10,15 +10,17 @@ import { otherBranch } from '../agentOverview.js'
 import { reportTask2, taskOfChat } from '../taskReport2.js'
 import { writesFormat2 } from '../taskFormat2.js'
 import { readRuns, recordReview, recordRun } from '../taskRuns.js'
-import { convertInChat, startConvert } from '../taskConvert.js'
+import { convertInChat, convertsMany, startConvert } from '../taskConvert.js'
 import { startReview, withOld } from '../proofReview.js'
 import { TaskOpinions } from '../taskOpinions.js'
-import { handOver, keepClaim, startTask } from '../taskStart.js'
+import { holderOf, mainOf } from '../taskHolder.js'
+import { keepClaim, startTask } from '../taskStart.js'
 import { closeTask, confirmEnd, judgeClaim, readMarks, reopenTask, saveOpinion, savePlan } from '../taskVerdict.js'
 import { checkedBody, lostCommits, material, startRunCheck } from '../runCheck.js'
 import { LIBRARY_RID } from '@rw/core'
 import { t } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
+import { startOk } from './claudeAccounts.js'
 import type { RouteContext } from './context.js'
 
 export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
@@ -59,13 +61,8 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   {
     const { rid } = req.params, body = parseBody(C.NewTaskBody, req.body), byAgent = req.headers['x-rw-agent'] !== undefined
     if (body.start || body.record) userOnly(req) // 새 대화에 맡기기와 기록 전환은 사용자만 (명세 108)
+    startOk(req, ctx.agentChats, rid, body.start)
     return { ...(byAgent ? { task: createTask(wbOf(rid), body, new Date(), true) } : startTask(wbOf(rid), rid, body, ctx.agentChats)), rules: RULES_DOC }
-  })
-  /** 새 대화에 맡기기 (명세 108 C6): 맡은 대화가 없거나 보관 · 삭제된 작업만 */
-  app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/hand-over', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
-    userOnly(req)
-    const { rid, id } = req.params
-    return { task: handOver(wbOf(rid), rid, id, parseBody(C.HandOverBody, req.body), ctx.agentChats) }
   })
   /** 주장으로 남기기 (명세 108 C7): 대화의 답에서 고른 문장을 그 대화의 작업에 */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/claims-from-chat', replies(C.ClaimKept), async (req): Promise<C.ClaimKept> => {
@@ -88,7 +85,7 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     const other = await otherBranch(wbOf(rid).repo)
     return other ? { ...done, otherBranch: other } : done
   }
-  /** 에이전트의 보고: 종결 조건 제안(proposed) 또는 결과(result). MCP report_task가 부른다 (10/21) */
+  /** 에이전트의 보고: 완료 조건 제안(proposed) 또는 결과(result). MCP report_task가 부른다 (10/21) */
   app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/report', replies(C.TaskOne), async (req): Promise<C.TaskOne> =>
     withBranch(req.params.rid, { task: reportTask(wbOf(req.params.rid), req.params.id, parseBody(C.ReportBody, req.body)) }))
   /** 지금 상태 한 줄 (10/30): MCP checkpoint_task가 부른다 */
@@ -97,16 +94,23 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   /** 다음 지시: 맡기기 · 빼기 · 되살리기 */
   app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/next', replies(C.TaskNextDone), async (req): Promise<C.TaskNextDone> => {
     userOnly(req)
-    const { rid, id } = req.params, wb = wbOf(rid), now = new Date()
-    return nextTask(wb, id, parseBody(C.NextBody, req.body), now, (input) => startTask(wb, rid, input, ctx.agentChats, now).task)
+    const { rid, id } = req.params, wb = wbOf(rid), now = new Date(), body = parseBody(C.NextBody, req.body)
+    startOk(req, ctx.agentChats, rid, body.edit?.start)
+    return nextTask(wb, id, body, now, (input) => startTask(wb, rid, input, ctx.agentChats, now).task)
   })
   // ---- 형식 2 (명세 106 PR 2). 요청마다 동기로 끝난다: 작업마다 쓰기가 한 줄로 서고, 한 대화에 작업이 하나만 생긴다 ----
+  /** 맡은 대화가 일할 수 없는 작업에 프로젝트의 주 대화가 대신 보고하는가 (12/26) */
+  const standsIn = (rid: string, taskId: string | undefined, chat: string | undefined): boolean => {
+    if (!taskId || !chat || !ctx.agentChats?.isMain(chat)) return false
+    const rows = ctx.agentChats.listAll()
+    return mainOf(rows, rid)?.id === chat && !holderOf(rows, rid, readTask(wbOf(rid), taskId))
+  }
   /** 형식 2 작업의 보고 (MCP report_task의 새 칸). taskId가 없으면 그 대화의 작업을 찾거나 만든다 */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/task-reports', replies(C.Report2Reply), async (req): Promise<C.Report2Reply> =>
   {
-    const { chat } = parseBody(C.Report2Body, req.body)
+    const { rid } = req.params, body = parseBody(C.Report2Body, req.body), { chat } = body
     if (chat && ctx.agentChats?.askedOf(chat)) throw new WorkbenchError(403, t('앱이 검산이나 점검을 시켜 연 대화는 작업 보고를 쓰지 않습니다.', 'A conversation that the app opened for a check does not write task reports: report with the tool for its job.'))
-    return withBranch(req.params.rid, reportTask2(wbOf(req.params.rid), parseBody(C.Report2Body, req.body), agentOf(req)))
+    return withBranch(rid, reportTask2(wbOf(rid), body, agentOf(req), new Date(), convertsMany(rid, body.taskId, chat, ctx.agentChats), standsIn(rid, body.taskId, chat)))
   })
   /** 실행 기록 하나 덧붙이기 (MCP record_run) */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/task-runs', replies(C.RunReply), async (req): Promise<C.RunReply> =>
@@ -132,12 +136,16 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     ownCode(req.params.rid)
     const { rid, id, run } = req.params, wb = wbOf(rid)
     if (!writesFormat2(wb)) throw new WorkbenchError(409, t('이 저장소는 작업 형식 2로 쓰기를 켜지 않았습니다.', 'This repository has not turned on writing task format 2.'))
-    return { chat: await startRunCheck(wb, rid, id, run, parseBody(C.RunCheckBody, req.body), ctx.agentChats) }
+    const body = parseBody(C.RunCheckBody, req.body)
+    startOk(req, ctx.agentChats, rid, body.start)
+    return { chat: await startRunCheck(wb, rid, id, run, body, ctx.agentChats) }
   })
   /** 옛 형식 작업 옮기기를 연다 (명세 113): 새 대화 하나가 고른 작업을 차례로 옮긴다 */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/task-converts', replies(C.RunCheckStarted), async (req): Promise<C.RunCheckStarted> => {
     userOnly(req)
-    return { chat: startConvert(wbOf(req.params.rid), req.params.rid, parseBody(C.ConvertStart, req.body), ctx.agentChats) }
+    const { rid } = req.params, body = parseBody(C.ConvertStart, req.body)
+    startOk(req, ctx.agentChats, rid, body.start)
+    return { chat: startConvert(wbOf(rid), rid, body, ctx.agentChats) }
   })
   /** 작업 하나를 옮긴다 (MCP convert_task). 옮기라고 연 대화만, 고른 작업만 */
   app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/convert', replies(C.ConvertReply), async (req): Promise<C.ConvertReply> => {
@@ -150,7 +158,9 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     ownCode(req.params.rid)
     const { rid, id } = req.params, wb = wbOf(rid)
     if (!writesFormat2(wb)) throw new WorkbenchError(409, t('이 저장소는 작업 형식 2로 쓰기를 켜지 않았습니다.', 'This repository has not turned on writing task format 2.'))
-    return { chat: startReview(wb, rid, id, parseBody(C.ReviewStart, req.body), ctx.agentChats) }
+    const body = parseBody(C.ReviewStart, req.body)
+    startOk(req, ctx.agentChats, rid, body.start)
+    return { chat: startReview(wb, rid, id, body, ctx.agentChats) }
   })
   /** 검토 대화의 보고 (MCP record_review). 그 대화만, 연 때 정한 주장과 글에만 */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/task-reviews', replies(C.RunReply), async (req): Promise<C.RunReply> => {
@@ -211,7 +221,7 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     userOnly(req)
     return { task: saveOpinion(wbOf(req.params.rid), req.params.id, parseBody(C.OpinionBody, req.body)) }
   })
-  /** 끝낼 조건 확인 (주장 없는 작업) */
+  /** 완료 조건 확인 (주장 없는 작업) */
   app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/end-confirm', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
     userOnly(req)
     return { task: confirmEnd(wbOf(req.params.rid), req.params.id, parseBody(C.EndConfirmBody, req.body)) }

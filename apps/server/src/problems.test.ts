@@ -15,7 +15,7 @@ const P = `${R}/problems`
 const CLAUDE = { 'x-rw-agent': 'claude-code' }
 const CODEX = { 'x-rw-agent': 'codex' }
 type Headers = Record<string, string>
-// 앱은 흐름을 읽기만 한다 (명세 113). 쓰는 규칙은 `pnpm agent:problem`이 아직 쓰므로 시험용 쓰기 길로 본다
+// 앱은 흐름을 읽기만 한다 (명세 113). 남은 파일의 뜻을 정한 쓰는 규칙은 시험용 쓰기 길로 본다
 let writer: ReturnType<typeof problemWriter> | undefined
 const call = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object, headers: Headers = {}) => (method === 'GET' ? app : writer ??= problemWriter(repo)).inject({ method, url, headers, ...(payload && { payload }) })
 const ok = async (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object, headers: Headers = {}) => {
@@ -298,7 +298,7 @@ describe('flows: question, claims and attempts (workbench/problems/)', () => {
     fs.rmSync(top, { recursive: true, force: true })
   })
 
-  it('옛 흐름의 지문: 300개를 넘은 폴더 · 읽기 권한 없음은 바뀜으로 세지 않고, 없음과 섞지 않는다 (명세 107)', () => {
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('옛 흐름의 지문: 300개를 넘은 폴더 · 읽기 권한 없음은 바뀜으로 세지 않고, 없음과 섞지 않는다 (명세 107)', () => {
     const top = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-print-'))
     fs.mkdirSync(path.join(top, 'many'))
     for (let i = 0; i < 300; i++) fs.writeFileSync(path.join(top, 'many', `${i}.txt`), 'x')

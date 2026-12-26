@@ -218,10 +218,6 @@ export function setConceptSubjects(lib: string | undefined, id: string, value: u
  * none: 표시 없음 · todo: 검토 예정(review: todo) · ok: 확인함(checked, 지금 본문 해시). 셋 중 하나만 머리말에 남긴다.
  */
 export type ReviewChoice = 'none' | 'todo' | 'ok'
-export function setConceptReview(lib: string | undefined, id: string, choice: ReviewChoice, baseHash: string): ConceptMd {
-  return patchFrontmatter(lib, id, baseHash, (doc, body) => setReview(doc, choice, body))
-}
-
 /** 확인 상태를 머리말 문서에 적는다: 개념노트 머리말과 프로젝트 노트의 note.yaml이 같은 칸(checked · review)을 쓴다 (명세 70) */
 export function setReview(doc: YAML.Document, choice: ReviewChoice, body: string): void {
   if (choice === 'ok') doc.set('checked', doc.createNode({ at: localDate(), hash: bodyHash(body) }))
@@ -240,14 +236,6 @@ export function reviewOf(fm: Record<string, unknown>, body: string): 'none' | 't
   const c = fm.checked
   if (isRecord(c) && typeof c.hash === 'string' && c.hash.trim()) return c.hash.trim() === bodyHash(body) ? 'ok' : 'changed'
   return fm.review === 'todo' ? 'todo' : 'none'
-}
-
-/** 고치기 잠금 켜기·끄기 */
-export function setConceptLocked(lib: string | undefined, id: string, on: boolean, baseHash: string): ConceptMd {
-  return patchFrontmatter(lib, id, baseHash, (doc) => {
-    if (on) doc.set('locked', true)
-    else doc.delete('locked')
-  })
 }
 
 /** 개념노트 제목으로 쓸 글: 앞뒤 빈칸을 뺀다. 비었거나 [[링크]]에 쓸 수 없는 글자(| # [ ])가 있으면 400 */

@@ -7,8 +7,8 @@ export const DEFAULT_ACCOUNT = 'default'
 /** 대화의 계정 고르기에서 「대화 종류의 계정을 따름」 (12/1): 계정 id가 아니라 직접 고른 것을 푸는 값 (계정 id는 default · a + 16진수 6자) */
 export const KIND_ACCOUNT = 'kind'
 /**
- * 계정을 고르는 대화 종류: 중앙 · 피드백 처리 · 앱 고치기 · 프로젝트 대화 · 하위 대화 · 기록 (하위 · 기록은 12/1, agent-kinds.ts convKindOf).
- * 고르지 않은 하위 대화는 맡은 일(앱 고치기 · 프로젝트)의 계정, 기록은 프로젝트 대화의 계정, 그것도 없으면 기본 계정 (kindVia)
+ * 계정을 쓰는 대화 종류: 중앙 · 피드백 처리 · 앱 고치기 · 프로젝트 대화 · 하위 대화 · 기록 (하위 · 기록은 12/1, agent-kinds.ts convKindOf).
+ * 모두 기본 계정을 쓰고, 중앙만 따로 고를 수 있다 (12/26 명세 138, 명세 137 「중앙이 쓸 계정」). 나머지 종류의 값은 12/1에 고른 옛 계정이다 (old)
  */
 export const ACCOUNT_ROLES = ['central', 'feedback', 'app', 'project', 'sub', 'record'] as const
 
@@ -24,6 +24,8 @@ export const ClaudeAccountRow = z.object({
   /** 로그인한 것이 무엇으로 청구되나 (계정 폴더의 .claude.json에서 읽음): console = 콘솔(선불 크레딧 · API 사용량), subscription = Claude 구독. 모르면 없음.
    *  콘솔로 더했는데 subscription이면 콘솔 로그인 화면이 구독 조직으로 이어진 것이다(11/30 맥 시험) */
   billing: z.enum(['console', 'subscription']).optional(),
+  /** 쓴 만큼 돈을 낼 수 있거나 확인하지 못했으면 그 이유 (콘솔 · API 키 · 추가 사용량). 사용자는 고를 수 있고, 앱과 에이전트는 고르지 않는다 */
+  cost: z.string().optional(),
   /** 콘솔 계정의 이번 달 추정 지출(달러, SDK total_cost_usd가 세션마다 늘어난 만큼의 합)과 사용자가 적은 월 한도(달러). 정확한 값은 콘솔 */
   spend: z.object({ month: z.string(), usd: z.number(), limit: z.number().optional() }).strict().optional(),
   /** 5시간 · 이번 주 한도를 얼마 썼나 (%, 다시 차는 시각). 그 에이전트가 남긴 마지막 사용 정보에서, 못 읽으면 없음 (11/20 시안 4절) */
@@ -37,10 +39,12 @@ export const ClaudeAccounts = z.object({
   accounts: z.array(ClaudeAccountRow),
   /** 기본 계정 id (11/16 사용자 "기본으로 설정하는 계정은 별도 설정"): 고르지 않은 대화 종류와 그 밖의 Claude 일(제목 짓기 · 묻기 등)이 쓴다. default = 이 컴퓨터 */
   base: z.string(),
-  /** 대화 종류마다 계정 id (고르지 않았으면 기본 계정을 따른 값) */
+  /** 대화 종류마다 쓰는 계정 id (중앙 밖은 기본 계정, 옛 계정을 그대로 쓰는 동안은 그 계정) */
   roles: z.object({ central: z.string().optional(), feedback: z.string().optional(), app: z.string().optional(), project: z.string().optional(), sub: z.string().optional(), record: z.string().optional() }).strict(),
   /** 고르지 않아 기본 계정(하위 · 기록은 먼저 맡은 일 · 프로젝트 대화)을 따르는 종류 (12/1). roles의 그 칸은 따른 값이다 */
   unset: z.array(z.enum(ACCOUNT_ROLES)).optional(),
+  /** 종류마다 고른 옛 계정이 기본 계정과 달라 알릴 것이 있음 (12/26 명세 138). held = 기본 계정이 돈이 들 수 있어 옛 계정을 그대로 쓴다, 아니면 앱이 기본 계정으로 합쳤다. 사용자가 기본 계정을 고르면 사라진다 */
+  old: z.object({ held: z.boolean(), roles: z.partialRecord(z.enum(ACCOUNT_ROLES), z.string()) }).strict().optional(),
   /** 대화 종류마다, 그 종류의 계정과 다른 계정을 직접 골라 도는 열린(보관하지 않은) 대화 수 (12/1, 0이면 없음) */
   picked: z.object({ central: z.number().optional(), feedback: z.number().optional(), app: z.number().optional(), project: z.number().optional(), sub: z.number().optional(), record: z.number().optional() }).strict().optional(),
   /** Claude Code가 이 컴퓨터에 있나 (없으면 더하지 못함) */
@@ -55,7 +59,8 @@ export const AddAccountBody = z.object({ name: z.string().trim().min(1).max(30),
 /** 콘솔 계정의 월 한도(달러). null = 지움 */
 export const SpendLimitBody = z.object({ limit: z.number().positive().max(1_000_000).nullable() }).strict()
 export const AccountCodeBody = z.object({ code: z.string().trim().min(1).max(2000) }).strict()
-export const AccountRolesBody = z.object({ role: z.enum([...ACCOUNT_ROLES, 'base']), id: z.string().min(1).max(40) }).strict()
+/** 기본 계정 · 중앙이 쓸 계정 */
+export const AccountRolesBody = z.object({ role: z.enum(['base', 'central']), id: z.string().min(1).max(40) }).strict()
 
 export type AccountRole = (typeof ACCOUNT_ROLES)[number]
 export type ClaudeAccountRow = z.infer<typeof ClaudeAccountRow>

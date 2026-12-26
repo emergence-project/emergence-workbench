@@ -150,6 +150,19 @@ describe('지식 라이브러리의 에이전트 규칙 · 현황', () => {
     expect(md).not.toContain(tmp)
   })
 
+  // The status said the library has no tasks, while the task routes accept _library and block hand-offs create tasks there
+  it('현황은 라이브러리의 작업 도구를 알리고, 끝나지 않은 작업을 「지금 할 것」에 센다', async () => {
+    const read = async (): Promise<string> => (await app.inject({ method: 'GET', url: `/api/researches/${LIBRARY_RID}/agent-status?view=summary` })).json().markdown
+    const before = await read()
+    expect(before).not.toMatch(/맡긴 일|작업 · 흐름이 없다/)
+    expect(before).toContain('작업: list_tasks · read_task · report_task (project _library)')
+    expect(before).toContain('진행 중 작업 0 · 사용자가 판단할 작업 0')
+    const made = await app.inject({ method: 'POST', url: `/api/researches/${LIBRARY_RID}/tasks`, payload: { title: 'Tidy planar graph', task: 'Check the definition', endCondition: 'Matches the textbook' } })
+    expect(made.statusCode, made.body).toBe(200)
+    const [, working, judging] = /진행 중 작업 (\d+) · 사용자가 판단할 작업 (\d+)/.exec(await read())!
+    expect(Number(working) + Number(judging)).toBe(1)
+  })
+
   // 12/23 피드백: 라이브러리 대화가 안내대로 add_journal을 부르면 「등록되지 않은 프로젝트」(404)로 거절됐다
   it('add_journal은 _library의 일지를 라이브러리 .workbench/log/에 쓰고, 모르는 프로젝트는 그대로 거절한다', async () => {
     const f = (async (input: string | URL, init?: RequestInit) => {

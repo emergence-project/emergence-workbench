@@ -1,7 +1,7 @@
 ---
 id: review
 kind: norm
-title: { ko: 다시 보는 법, en: How rules are reviewed }
+title: { ko: 규칙을 다시 보는 법, en: How rules are reviewed }
 summary:
   ko: 규칙마다 다시 볼 날을 두고 한 달에 한 번과 모델이 바뀐 주에 다시 봅니다. 효과가 없는 규칙은 에이전트가 풀자고 제안하고 사용자가 정합니다.
   en: Each rule has a review date and is looked at again once a month and in any week the model changes. An agent proposes relaxing a rule with no effect, and the user decides.

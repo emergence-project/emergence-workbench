@@ -16,18 +16,26 @@ export function turnRank(e: FeedbackItem, now = Date.now()): TurnRank {
   if (turn === 'confirm') return 1
   return feedbackBucket(e, now) === '완료' ? 3 : 2
 }
-export const isDone = (e: FeedbackItem, now = Date.now()) => turnRank(e, now) === 3
 export const isMyTurn = (e: FeedbackItem, now = Date.now()) => turnRank(e, now) <= 1
 
 /** 차례 칩의 값: 모두(끝남 빼고) · 내 차례 · 에이전트 차례 · 끝남 */
 export type TurnPick = 'all' | 'mine' | 'agent' | 'done'
-export const TURN_PICKS: TurnPick[] = ['all', 'mine', 'agent', 'done']
 export function inTurn(e: FeedbackItem, pick: TurnPick, now = Date.now()): boolean {
   const r = turnRank(e, now)
   return pick === 'all' ? r < 3 : pick === 'mine' ? r <= 1 : pick === 'agent' ? r === 2 : r === 3
 }
 /** 처음 고른 차례: 내 차례가 있으면 내 차례, 없으면 모두 (시안처럼 답할 것부터 보인다) */
 export const firstPick = (list: readonly FeedbackItem[], now = Date.now()): TurnPick => (list.some((e) => isMyTurn(e, now)) ? 'mine' : 'all')
+
+/**
+ * 「내 차례」만 보일 때 거기 없는 에이전트 차례의 수와 그 가운데 가장 최근 것. 없으면 null.
+ * 방금 남긴 피드백은 에이전트 차례라, 처음 고른 「내 차례」에서는 남긴 글이 어디에도 없는 것처럼 보였다 (12/26)
+ */
+export function hiddenAgentTurn(list: readonly FeedbackItem[], pick: TurnPick, now = Date.now()): { n: number; latest: FeedbackItem } | null {
+  if (pick !== 'mine') return null
+  const rest = byTurn(list.filter((e) => inTurn(e, 'agent', now)), true, now)
+  return rest[0] ? { n: rest.length, latest: rest[0] } : null
+}
 
 /** 유형: 사용자가 고른 수정 · 질문 · 제안. 그 전(10/9 전)의 항목이나 고르지 않은 것은 「없음」 */
 export const TYPE_KEYS = ['수정', '질문', '제안'] as const
@@ -51,6 +59,9 @@ export function byTurn(list: readonly FeedbackItem[], newest: boolean, now = Dat
   const rank = new Map(list.map((e) => [e, turnRank(e, now)]))
   return [...list].sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0) || (newest ? -byTime(a, b) : byTime(a, b)))
 }
+
+/** 정렬하지 않은 목록이 시각 순이기도 한가: 차례가 하나뿐일 때만. 섞여 있으면 차례가 먼저라 「시각 ↓」라고 보이면 틀린다 */
+export const oneTurn = (list: readonly FeedbackItem[], now = Date.now()): boolean => new Set(list.map((e) => turnRank(e, now))).size <= 1
 
 /** 표 머리로 고르는 정렬 열. 값은 그 열에 보이는 글(남긴 이 · 상태 · 유형 · 부위)이다 */
 export type SortCol = 'when' | 'who' | 'state' | 'type' | 'spot'

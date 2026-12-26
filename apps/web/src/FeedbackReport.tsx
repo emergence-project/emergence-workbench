@@ -1,19 +1,20 @@
 // 피드백 표에서 펼친 항목 = 보고서 한 장 + 대화 (12/2 사용자 결정 「이대로 만들기」, 시안 feedback-redesign 3절). 폭과 상관없이 한 칸
-import { CENTRAL_ASK_EN, centralUnconfirmed, confirmedInChat, isCentralAsk } from '@rw/core'
+import { approvableLines, CENTRAL_ASK_EN, centralUnconfirmed, confirmedInChat, isCentralAsk, partlyDone } from '@rw/core'
 import { useRef, useState } from 'react'
 import { api, type FeedbackItem, type FeedbackPickableKind } from './api'
 import { askConfirm } from './askText'
-import { AgentLine } from './FeedbackAgentLine'
-import { ClaimLine, Compose, answerable } from './FeedbackAnswer'
-import { TalkChatHead, useFeedbackTalkChat } from './FeedbackChat'
-import { FeedbackTalk, FIELD_NAME, InApp, whenOf } from './FeedbackConversation'
+import { isLive } from './AgentChats'
+import { AgentLine, useFeedbackAuto } from './FeedbackAgentLine'
+import { ClaimLine, Compose, JudgeButton } from './FeedbackAnswer'
+import { OwnTalk, TalkChatHead, useFeedbackTalkChat } from './FeedbackChat'
+import { FeedbackTalk, FIELD_NAME, handlingName, InApp, whenOf } from './FeedbackConversation'
 import { BeforeAfter, HandlingPictures } from './FeedbackViewer'
 import { feedbackWhen } from './feedbackFormat'
 import { ChatNow, Clash, EdField, editFieldName, LegacyNote, MineMark, NewVersion, Row, SpecRows, WorkInfo } from './FeedbackSpecRows'
 import { draftChanged, draftEdit, draftOf, editProblem, isLegacy, reportView, versionOf, type EditField, type ReportDraft } from './feedbackSpec'
 import { useCmdEnter } from './cmdEnter'
 import { draftMap } from './unsent'
-import { confirmOnly, GATE_STAGES, LEAD_ASK, primaryOf, STAGES, stageOf, type RowState } from './feedbackRowState'
+import { APP_STAGE, confirmOnly, GATE_STAGES, LEAD_ASK, PASSED_TIP, passedLabel, primaryOf, STAGES, stageDone, stageOf, type RowState } from './feedbackRowState'
 import { jumpToFeedbackTarget } from './feedbackJump'
 import { feedbackKindName as kindName } from './feedbackTags'
 import { plural, shown, t } from './i18n'
@@ -38,10 +39,12 @@ function StageLine({ e, row }: { e: FeedbackItem; row: RowState }) {
   const stage = stageOf(e, row)
   if (!stage) return null
   const pale = confirmOnly(row)
+  const part = partlyDone(e)
   return (
     <ol className="fbp-stages" data-ui="단계 줄" aria-label={t('단계', 'Stages')}>
       {STAGES.map((s, i) => (
-        <li key={s} className={`${i < stage.now ? 'st-done' : i === stage.now ? `st-now${stage.mine ? (pale ? ' st-mine st-pale' : ' st-mine') : ''}` : ''}${GATE_STAGES.includes(i) ? ' st-gate' : ''}`} aria-current={i === stage.now ? 'step' : undefined}>{i === stage.now && stage.mine && <span className={pale ? 'turn-dot pale' : 'turn-dot'} />}{STAGE_NAME[s]}</li>
+        <li key={s} title={i === APP_STAGE && i < stage.now && !stageDone(e, stage, i) ? t('변경사항이 아직 이 앱에 들어 있지 않거나 알 수 없습니다', 'The fix is not in this app yet, or it is not known') : undefined}
+          className={`${stageDone(e, stage, i) ? 'st-done' : i === stage.now ? `st-now${stage.mine ? (pale ? ' st-mine st-pale' : ' st-mine') : ''}` : ''}${GATE_STAGES.includes(i) ? ' st-gate' : ''}`} aria-current={i === stage.now ? 'step' : undefined}>{i === stage.now && stage.mine && <span className={pale ? 'turn-dot pale' : 'turn-dot'} />}{i === stage.now && row.state === '일부 반영' && part ? <span title={PASSED_TIP}>{`${t('일부 반영', 'Partly done')} · ${passedLabel(part)}`}</span> : STAGE_NAME[s]}</li>
       ))}
     </ol>
   )
@@ -52,10 +55,17 @@ function Lead({ e, row }: { e: FeedbackItem; row: RowState }) {
   const ask = LEAD_ASK[row.state]
   if (!ask) return null
   const q = ask === 'go' ? t('진행할까요?', 'Go ahead?') : ask === 'check' ? t('확인해 주세요.', 'Please check.') : t('답해 주세요.', 'Please answer.')
-  const say = row.state === '진행 승인' ? t('아직 아무것도 만들지 않았습니다. 이대로 진행하면 만들기 시작합니다.', 'Nothing is built yet. Go ahead and the agent starts building.')
-    : row.state === '반영 확인' ? (e.inApp === false ? t('고친 코드가 아직 이 앱에 없습니다. 업데이트한 뒤 앱에서 확인하세요.', 'The fix is not in this app yet. Update, then check it in the app.') : t('고친 것이 앱에 들어갔습니다. 앱에서 보고 맞으면 닫습니다.', 'The fix is in the app. Check it there and close it if it is right.'))
+  const part = row.state === '일부 반영' ? partlyDone(e) : undefined
+  const left = part ? part.total - part.met : 0
+  const say = part ? (approvableLines(e).length ? t(`완료 조건 ${part.total}개 가운데 ${part.met}개가 통과했습니다. 통과한 것만 승인하면 남은 ${left}개는 이 피드백에 남습니다.`, `${part.met} of ${part.total} done conditions passed. Approve only those and the other ${left} stay on this feedback.`)
+    : part.met ? t(`통과한 ${part.met}개는 승인했습니다. 진행하면 에이전트가 남은 ${left}개를 마저 합니다.`, `You approved the ${part.met} that passed. Go ahead and the agent finishes the other ${left}.`)
+      : t(`완료 조건 ${part.total}개가 남았습니다. 진행하면 에이전트가 마저 합니다.`, `${part.total} done conditions are left. Go ahead and the agent finishes them.`))
+    : row.state === '진행 승인' ?t('아직 아무것도 만들지 않았습니다. 이대로 진행하면 만들기 시작합니다.', 'Nothing is built yet. Go ahead and the agent starts building.')
+    : row.state === '반영 확인' ? (e.inApp === false ? t('고친 코드가 아직 이 앱에 없습니다. 업데이트한 뒤 앱에서 확인하세요.', 'The fix is not in this app yet. Update, then check it in the app.')
+      // 들어 있는지 모르면 들어갔다고 하지 않는다: 단계 줄 「앱에 반영」의 ✓와 같은 규칙 (12/25)
+      : e.inApp === true ? t('변경사항이 앱에 들어갔습니다. 앱에서 보고 맞으면 닫습니다.', 'The fix is in the app. Check it there and close it if it is right.') : t('앱에서 보고 맞으면 닫습니다.', 'Check it in the app and close it if it is right.'))
       : row.state === '답 확인' ? t('답을 읽고 맞으면 닫습니다.', 'Read the answer and close it if it is right.')
-        : isCentralAsk(e.status) ? t('중앙 대화가 남긴 글이 말씀하신 뜻과 맞나요? 맞으면 진행, 아니면 중단으로 알려 주세요.', 'Does the text the central conversation left match what you meant? Proceed if so, or Stop.') : t('아래 열린 물음에 답해 주세요.', 'Answer the open question below.')
+        : isCentralAsk(e.status) ? t('중앙 대화가 남긴 글이 말씀하신 뜻과 맞나요? 맞으면 진행, 아니면 중단으로 알려 주세요.', 'Does the text the central conversation left match what you meant? Proceed if so, or Stop.') : t('아래 「정할 것」에 답해 주세요.', 'Answer “To decide” below.')
   return <p className="fbp-lead" data-ui="첫 줄 물음"><b className={confirmOnly(row) ? 'pale' : undefined}>{q}</b> {say}</p>
 }
 
@@ -63,6 +73,7 @@ function Lead({ e, row }: { e: FeedbackItem; row: RowState }) {
 /** 행동 줄 왼쪽의 한 줄 안내 */
 const footHint = (row: RowState): string => ({
   '진행 승인': t('승인하면 만들기 시작합니다. 고칠 점은 의견으로 보냅니다.', 'Approve to start building. Send changes as a reply.'),
+  '일부 반영': t('필요 없는 조건은 보고서 수정에서 뺍니다.', 'Remove a condition you do not need with Edit report.'),
   '반영 확인': t('맞으면 닫고, 아니면 의견을 보냅니다.', 'Close it if it is right, or send a reply.'),
   '답 확인': t('맞으면 닫고, 아니면 의견을 보냅니다.', 'Close it if it is right, or send a reply.'),
   '답 필요': t('아래 입력란에 답을 적어 보냅니다.', 'Write your answer in the box below.'),
@@ -71,27 +82,26 @@ const footHint = (row: RowState): string => ({
   끝남: t('끝난 피드백입니다. 다시 열려면 의견을 보냅니다.', 'This is done. Send a reply to reopen it.'),
 }[row.state])
 
-/** 행동 줄: 왼쪽 안내, 오른쪽 의견 보내기(아래 입력란으로) + 주 버튼 */
-function Foot({ e, row, onReply, stale }: { e: FeedbackItem; row: RowState; onReply(): void; stale?: boolean }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const primary = primaryOf(row)
-  // 승인은 결과를 알린 답에만 (확인 전인 중앙 대화의 글 · 대화에서 함께 끝낸 처리는 빼고, 12/1)
-  const go = primary === '진행' || (primary === '승인' && answerable(e) && !centralUnconfirmed(e) && !confirmedInChat(e))
-  const send = () => {
-    if (!primary) return
-    setBusy(true)
-    api.reviewFeedback(e.key, primary).then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false))
-  }
+/** 자동 처리를 켰을 때의 안내: 고칠 점은 아래 대화에서 말하고 보고서가 그에 맞춰 새 판이 된다 (12/23) */
+const talkHint = (row: RowState): string => ({
+  '진행 승인': t('고칠 점은 아래 대화에 말하면 보고서가 새로 고쳐집니다.', 'Say what to change in the conversation below and the report is updated.'),
+  '일부 반영': footHint(row),
+  '반영 확인': t('맞으면 닫고, 아니면 아래 대화에 말합니다.', 'Close it if it is right, or say so in the conversation below.'),
+  '답 확인': t('맞으면 닫고, 아니면 아래 대화에 말합니다.', 'Close it if it is right, or say so in the conversation below.'),
+  '답 필요': t('아래 대화에서 답하거나, 이대로 진행합니다.', 'Answer in the conversation below, or go ahead as is.'),
+  '만드는 중': footHint(row),
+  '에이전트 차례': footHint(row),
+  끝남: t('끝난 피드백입니다. 다시 열려면 아래 대화에 말합니다.', 'This is done. Say so in the conversation below to reopen it.'),
+}[row.state])
+
+/** 행동 줄: 왼쪽 안내, 오른쪽 의견 보내기(아래 입력란으로) + 주 버튼. 자동 처리를 켰으면(talks) 말은 아래 대화에서 하므로 의견 보내기를 쓸 수 없다 */
+function Foot({ e, row, onReply, stale, talks }: { e: FeedbackItem; row: RowState; onReply(): void; stale?: boolean; talks: boolean }) {
   return (
     <div className="fbp-foot">
-      <span className="muted fbp-foot-hint">{footHint(row)}</span>
-      {error && <span className="error-text">{error}</span>}
+      <span className="muted fbp-foot-hint">{talks ? talkHint(row) : footHint(row)}</span>
       <span className="sp" />
-      <Button type="button" data-ui="의견 남기기" onClick={onReply}>{t('의견 보내기', 'Send a reply')}</Button>
-      {/* 보던 판보다 새 판이 있으면 그 판을 보기 전에는 승인하지 않는다 (위 새 판 알림의 보기) */}
-      {go && primary === '진행' && <Button type="button" primary data-ui="이대로 진행" disabled={busy || stale} title={stale ? t('새 판을 먼저 보세요', 'See the new version first') : t('이 보고서대로 만들게 합니다', 'Have it built as this report says')} onClick={send}>{t('이대로 진행', 'Go ahead')}</Button>}
-      {go && primary === '승인' && <Button type="button" primary data-ui="처리 승인" disabled={busy || stale} title={stale ? t('새 판을 먼저 보세요', 'See the new version first') : t('이 처리를 그대로 끝냅니다', 'Accept this handling as is')} onClick={send}>{t('확인 · 닫기', 'Confirm · close')}</Button>}
+      <Button type="button" data-ui="의견 남기기" disabled={talks} title={talks ? t('자동 처리를 켜서 아래 대화에 바로 말합니다', 'Auto handling is on: talk in the conversation below') : undefined} onClick={onReply}>{t('의견 보내기', 'Send a reply')}</Button>
+      <JudgeButton e={e} verdict={primaryOf(row, talks)} stale={stale} />
     </div>
   )
 }
@@ -122,12 +132,14 @@ const RESULT_STATES: readonly RowState['state'][] = ['반영 확인', '답 확�
 
 /**
  * 펼친 항목: 보고서 한 장(머리 · 단계 · 제목 · 첫 줄 · 표 · 그림 · 행동 줄 · 이전 판)과 그 아래 대화 · 입력란.
- * 보고서는 작업 명세다 (12/2 PR1b): 완료 조건 · 범위 · 정한 것 · 작업 정보. 펼쳐 둔 동안 새 판이 오면 알림 한 줄을 띄우고 누를 때 바꾼다.
+ * 보고서는 작업 명세다 (12/2 PR1b): 완료 조건 · 건드릴 영역 · 정한 것 · 작업 정보. 펼쳐 둔 동안 새 판이 오면 알림 한 줄을 띄우고 누를 때 바꾼다.
  * 연필로 같은 표에서 고치고, 저장하면 사용자 답의 코멘트(edit)로 남아 에이전트 차례가 된다
  */
 export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowState; onFold(): void }) {
   const box = useRef<HTMLElement>(null)
   const talk = useFeedbackTalkChat(e)
+  // 자동 처리를 켰으면 의견 대신 맡은 대화 (12/23)
+  const auto = useFeedbackAuto(e)
   // 보던 판: 펼친 뒤 처리 시각이 바뀌면 새 판. 보기를 누르기 전에는 보던 판의 처리 기록을 그대로 보인다
   const [seen, setSeen] = useState(e.status?.handled_at)
   const snap = useRef(e.status)
@@ -160,7 +172,7 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
       return
     }
     const bad = editProblem(edit)
-    if (bad) { setConflicts(new Set([bad])); setEditError(bad === 'done_when' ? t('완료 조건을 한 줄 이상 적어 주세요', 'Write at least one done-when line') : t('범위를 한 줄 이상 적어 주세요', 'Write at least one scope line')); return }
+    if (bad) { setConflicts(new Set([bad])); setEditError(bad === 'done_when' ? t('완료 조건을 한 줄 이상 적어 주세요', 'Write at least one done condition') : t('건드릴 영역을 한 줄 이상 적어 주세요', 'Write at least one line under Areas')); return }
     if (!Object.keys(edit).length || !base) { stopEdit(); return }
     setSaving(true)
     api.editFeedbackReport(e.key, base, edit).then(stopEdit, (err: Error) => setEditError(err.message)).finally(() => setSaving(false))
@@ -197,22 +209,22 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
           : <Lead e={e} row={row} />}
         <dl className="fbp-rep-table" data-ui="처리 요약">
           <Row name={t('원문', 'Original')} ui="피드백 원문" locked={editing}><Original e={e} /></Row>
-          {st?.cause && <Row name={t('원인', 'Cause')} locked={editing}><MemoText text={st.cause} /></Row>}
+          {st?.cause && <Row name={FIELD_NAME.cause} locked={editing}><MemoText text={st.cause} /></Row>}
           <SpecRows e={vis} view={view} draft={draft} setDraft={setDraft} conflicts={conflicts} />
-          {st?.note && <Row name={t('처리', 'Handling')} locked={editing}><MemoText text={st.note} /></Row>}
-          {ask && <Row name={t('열린 물음', 'Open question')} ui="물음" locked={editing}><MemoText text={ask} /></Row>}
-          {isCentralAsk(st) && <Row name={t('열린 물음', 'Open question')} ui="물음">{t(st!.ask!, CENTRAL_ASK_EN)}</Row>}
+          {st?.note && <Row name={handlingName(st.state)} locked={editing}><MemoText text={st.note} /></Row>}
+          {ask && <Row name={t('정할 것', 'To decide')} ui="물음" locked={editing}><MemoText text={ask} /></Row>}
+          {isCentralAsk(st) && <Row name={t('정할 것', 'To decide')} ui="물음">{t(st!.ask!, CENTRAL_ASK_EN)}</Row>}
           {st?.commit && <Row name={t('결과', 'Result')} locked={editing}><span className="mono">{st.version ?? st.commit}</span><InApp e={e} /></Row>}
           {st && <WorkInfo st={st} locked={editing} />}
         </dl>
         {isLegacy(st) && !RESULT_STATES.includes(row.state) && <LegacyNote />}
-        {st && <div className="fbp-figs"><HandlingPictures e={vis} /></div>}
+        {st && <div className="fbp-figs"><HandlingPictures e={vis} judge={{ row, stale, n, onNew: () => setSeen(cur) }} /></div>}
         {e.merged && (
           <details className="fbp-merged" data-ui="합친 코멘트">
             <summary>{t(`같은 지적 ${e.merged.length}건을 이 항목으로 합침`, `Merged ${plural(e.merged.length, 'duplicate')} into this item`)} · {e.merged.map((m) => `${m.date.slice(5)} ${m.time}`).join(', ')}</summary>
             {e.merged.map((m) => (
               <div key={`${m.source ?? ''} ${m.date} ${m.time} ${m.n}`} className="fbp-merged-one">
-                <span className="muted">{m.date.slice(5)} {m.time} · {m.source ? `${m.source} · ` : ''}{shown(m.kind)} · {uiShown(m.target)}</span>
+                <span className="muted">{m.date.slice(5)} {m.time} · {m.source ? `${m.source} · ` : ''}{kindName(m.kind)} · {uiShown(m.target)}</span>
                 <MemoText text={m.text} />
               </div>
             ))}
@@ -229,18 +241,23 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
               <Button type="button" primary className="tip-end" data-ui="보고서 저장" disabled={saving} data-tip={t('저장 (⌘↵)', 'Save (⌘↵)')} onClick={save}>{t('저장', 'Save')}</Button>
             </div>
           )
-          : <Foot e={e} row={row} onReply={reply} stale={stale} />}
+          : <Foot e={e} row={row} onReply={reply} stale={stale} talks={auto.on} />}
         <div className="fbp-rep-foot">
           <Earlier e={vis} />
           <ChatNow chat={talk.chat} live={talk.live} />
         </div>
       </section>
       <div className="fbp-talk-head" data-ui={talk.chat ? '에이전트 진행' : '대화 머리'}>
-        <b>{t('대화', 'Conversation')}</b>
-        {talk.chat && <TalkChatHead chat={talk.chat} live={talk.live} bundle={talk.bundle} />}
+        <b>{auto.on ? t('대화', 'Conversation') : t('의견', 'Reply')}</b>
+        {auto.chat ? <TalkChatHead chat={auto.chat} live={isLive(auto.chat.state)} /> : talk.chat && <TalkChatHead chat={talk.chat} live={talk.live} bundle={talk.bundle} />}
+        {auto.off && !talk.chat && <span>{t('자동 처리가 꺼져 있어, 에이전트는 맡긴 뒤에 읽습니다', 'Auto handling is off: the agent reads this after you hand it off')}</span>}
       </div>
-      <FeedbackTalk e={e} chatLines={talk.lines} chatWaiting={talk.live} />
-      <Compose e={e} pill />
+      {auto.chat
+        ? <OwnTalk e={e} chat={auto.chat} />
+        : <>
+          <FeedbackTalk e={e} chatLines={talk.lines} chatWaiting={talk.live} />
+          <Compose e={e} pill />
+        </>}
     </article>
   )
 }
@@ -306,7 +323,7 @@ export function FeedbackText({ e, locked, bubble, onChanged }: { e: Pick<Feedbac
   return (
     <div className="fbp-text">
       <ListArea className="fbp-input" grow autoFocus value={draft} onText={setDraft} onSend={() => { if (draft.trim()) save(draft) }}
-        onKeyDown={(ev) => { if (ev.key === 'Escape') cancel() }} />
+        onKeyDown={(ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); cancel() } }} />
       <span className="fbp-edit on">
         <SegmentedInline small className="fbp-kind" role="radiogroup" aria-label={t('유형', 'Type')} data-ui="피드백 유형 고르기">
           {PICKABLE.map((k) => <button key={k} type="button" role="radio" className={kind === k ? 'on' : ''} aria-checked={kind === k} onClick={() => setKind(k)}>{kindName(k)}</button>)}

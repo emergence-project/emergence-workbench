@@ -13,7 +13,7 @@ export const KID_REPORT_MAX = 2000
 const REPORT_HEAD = /^\s*(#{1,4}\s*|\*\*)(보고|Report)[:：]?(\*\*)?\s*$/
 
 /**
- * 하위 대화가 차례 끝에 남긴 보고 (agentPrompts.ts REPORT_BRIEF의 「## 보고」 절, 11/19 사용자 "하위대화가 요약해서 보고").
+ * 하위 대화가 차례 끝에 남긴 보고 (agentPrompts.ts reportBrief의 「## 보고」 절, 11/19 사용자 "하위대화가 요약해서 보고").
  * 마지막 사용자 말 뒤의 에이전트 글 가운데 가장 늦은 것. 마지막 글만 보면 앱이 덧붙인 글(합침 알림 등)에 가려서 거슬러 찾는다
  */
 export function kidReport(items: ChatItem[]): string | undefined {

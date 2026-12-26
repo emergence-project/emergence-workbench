@@ -4,6 +4,7 @@ import path from 'node:path'
 import YAML from 'yaml'
 import { frontMatter } from '@rw/core'
 import type { WorkbenchDiagnostic } from './agentCheck.js'
+import { stayOut } from './git.js'
 import { t } from './i18n.js'
 import { folderMap, usesStandardLayout } from './projectFolders.js'
 import { userZoneChanges } from './taskChangeCheck.js'
@@ -61,7 +62,7 @@ export function checkLevels(rulesText: string | undefined): CheckLevels {
 
 const git = (cwd: string, args: string[]): string | null => {
   try {
-    return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 })
+    return execFileSync('git', stayOut(args), { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 })
   } catch { return null }
 }
 
@@ -183,7 +184,7 @@ export function checkChanges(wb: Workbench, opts: { base?: string; levels?: Chec
     }
     if (dir && !work.has(dir)) work.set(dir, c.file)
     if (DOC.test(c.file) && c.status !== 'A' && headOf(before)?.status === 'accepted') {
-      add('confirmed-edit', c.file, '사용자가 확정한(accepted) 결정·규칙을 고쳤습니다. 허락받았는지 답에 적으세요.', 'An accepted decision or rule was changed. Say in your reply whether you had permission.')
+      add('confirmed-edit', c.file, '사용자가 승인한(accepted) 결정·규칙을 고쳤습니다. 허락받았는지 답에 적으세요.', 'An accepted decision or rule was changed. Say in your reply whether you had permission.')
     }
   }
 
@@ -197,8 +198,8 @@ export function checkChanges(wb: Workbench, opts: { base?: string; levels?: Chec
     const skipped = [...work].filter(([key]) => !pointed.some((f) => inNote(f, key)))
     if (skipped.length) {
       const names = skipped.map(([key]) => key.replace(/^workbench\//, '')).slice(0, 3).join(', ') + (skipped.length > 3 ? ' …' : '')
-      add('attempt-skipped', skipped[0]![1], `진행 중인 흐름이 있는데, 바꾼 노트 ${skipped.length}개를 가리키는 시도가 없습니다 (${names}). 흐름의 시도로 한 일이면 보고의 파일에 그 노트를 적으세요(pnpm agent:problem … report --file). 사용자가 직접 시킨 일이면 그대로 둡니다.`,
-        `A flow is open, but no attempt points to the ${skipped.length} changed note(s) (${names}). If this was work on an attempt, list the note in the report's files (pnpm agent:problem … report --file). Leave it if the user asked for the edit directly.`)
+      add('attempt-skipped', skipped[0]![1], `진행 중인 흐름이 있는데, 바꾼 노트 ${skipped.length}개를 가리키는 시도가 없습니다 (${names}). 흐름은 이제 읽기만 하므로 시도에 더 적지 않습니다. 흐름의 질문에 답하는 일이면 작업의 보고에 적으세요. 사용자가 직접 시킨 일이면 그대로 둡니다.`,
+        `A flow is open, but no attempt points to the ${skipped.length} changed note(s) (${names}). Flows are read-only now, so do not add to an attempt. If this was work on the flow's question, put it in a task report. Leave it if the user asked for the edit directly.`)
     }
   }
 

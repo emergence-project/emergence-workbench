@@ -4,6 +4,9 @@ import { z } from 'zod'
 import { KidOpened, RequestClosed, TALK_TURNS, TALK_WAIT_MIN, Talked } from '@rw/core/contract/agentTalk'
 import { ALARM_MAX_MIN, ALARM_MIN_MIN, AlarmSet } from '@rw/core/contract/agentAlarm'
 import { ConfirmAsked } from '@rw/core/contract/agentConfirm'
+import { FilesCommitted } from '@rw/core/contract/agentChats'
+import { InfoAsked, InfoPatch } from '@rw/core/contract/projectInfoCard'
+import { TopicAsked, TopicChange } from '@rw/core/contract/topicCard'
 import type { Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
@@ -52,6 +55,24 @@ export function registerWakeTool(server: McpServer, post: (url: string, payload:
   })
 }
 
+/** 격리된 Codex 대화의 커밋 (명세 138, codexCommit.ts): 그 격리는 .git을 읽기만 하게 둔다 */
+function registerCommitTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  server.registerTool('commit_files', {
+    title: 'Commit files',
+    description: 'Commit the files you name, as they are now, to the current branch of this conversation\'s work folder. Use it instead of git commit: your sandbox keeps .git read only. Only the named files go in (a deleted file too), not folders, and not files another conversation is editing; nothing is pushed. Hooks of the repository do not run, so run its checks yourself first. Not for workbench/, which the app commits.',
+    inputSchema: {
+      files: z.array(z.string().min(1).max(1000)).min(1).max(200).describe('Paths from the top of the work folder'),
+      message: z.string().min(1).max(4000).describe('Commit message'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, async (a) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/commit`, a)
+    if (!r.ok) return r.error
+    const got = FilesCommitted.parse(r.body)
+    return text(`Committed ${got.commit}. Hooks did not run and nothing was pushed.${got.others ? ` The app has no record that this conversation edited these files (changes made by shell commands are not recorded). If they are not yours, tell the user: ${got.others.join(', ')}` : ''}`)
+  })
+}
+
 /** 확정을 묻는 카드 (명세 95, agentConfirmCard.ts): 프로젝트의 주 대화와 하위 대화. 카드만 연다 */
 function registerConfirmTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
   server.registerTool('confirm_ask', {
@@ -74,8 +95,48 @@ function registerConfirmTool(server: McpServer, post: (url: string, payload: unk
   })
 }
 
-export function registerTalkTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string, main: boolean): void {
-  registerConfirmTool(server, post, chat)
+/** 이미 있는 주제의 이름과 설명을 바꾸자고 묻는 카드 (12/25 피드백 18:59, agentTopicCard.ts). 카드만 연다 */
+function registerTopicTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  server.registerTool('topic_propose', {
+    title: 'Propose a topic change',
+    description: 'Propose a new name or description for one existing topic of this project, for example when its notes no longer match the description. It only opens a card in this conversation that shows the text before and after; nothing changes until the user presses Change on the card. The user can also edit your values first, or refuse. This is the only way for you to change an existing topic: do not edit workbench/research.yaml for it. The preview, star and done mark of a topic cannot be proposed, and a topic cannot be deleted. Read the topic ids and values now with project_status first. End your turn after the call: the answer comes with the user\'s next message. A new call for the same topic replaces its unanswered card, so send every field you want changed; cards of other topics stay.',
+    inputSchema: {
+      topic: z.string().max(200).describe('Id of the topic'),
+      changes: TopicChange.describe('Only the fields to change, with their whole new value. title: one line, up to 80 characters. description: up to 1000 characters; $…$ is math; empty removes it'),
+      why: z.string().max(300).describe('One sentence the user reads on the card: why change it now. In the language of the conversation'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async (a) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/topic`, a)
+    if (!r.ok) return r.error
+    const b = TopicAsked.parse(r.body)
+    return text(`Card opened${b.replaced ? ', replacing the earlier unanswered one for this topic' : ''} for the topic "${b.title}": ${b.fields.join(', ')}. Nothing is changed yet. Tell the user in one line and end your turn.`)
+  })
+}
+
+/** 프로젝트 정보를 바꾸자고 묻는 카드 (12/23 피드백 09:12, agentInfoCard.ts): 프로젝트의 주 대화와 하위 대화. 카드만 연다 */
+function registerInfoTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  registerTopicTool(server, post, chat)
+  server.registerTool('project_info_propose', {
+    title: 'Propose project info',
+    description: 'Propose a change to this project\'s info, for example when its goal, scope or stage no longer matches the description. It only opens a card in this conversation that shows the changed fields; nothing changes until the user presses Change on the card. The user can also edit your values first, or refuse. This is the only way for you to change project info: do not edit workbench/research.yaml for it. The start date and "Show in the rail" cannot be proposed. Read the values now with project_status first. End your turn after the call: the answer comes with the user\'s next message. A new call replaces the unanswered card, so send every field you want changed.',
+    inputSchema: {
+      changes: InfoPatch.describe('Only the fields to change, with their whole new value. title: up to 80 characters. question: the description, the basic intro of the project, up to 600 characters; lines that start with "- " are a list, $…$ is math, [note name](path in the repository) links a note. kind: research or work. fields: all fields, not only the new ones. state: active, paused or done (done archives the main conversation). image: figure:<figure id>, or empty to remove it. color: null is automatic'),
+      why: z.string().max(300).describe('One sentence the user reads on the card: why change it now. In the language of the conversation'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async (a) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/info`, a)
+    if (!r.ok) return r.error
+    const b = InfoAsked.parse(r.body)
+    return text(`Card opened${b.replaced ? ', replacing the earlier unanswered one' : ''} for "${b.title}": ${b.fields.join(', ')}. Nothing is changed yet. Tell the user in one line and end your turn.`)
+  })
+}
+
+export function registerTalkTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string, main: boolean, commits = false, library = false): void {
+  if (commits) registerCommitTool(server, post, chat)
+  // 라이브러리 대화가 부르면 서버가 늘 거절하는 카드 둘 (agentConfirmCard.ts · agentInfoCard.ts)
+  if (!library) { registerConfirmTool(server, post, chat); registerInfoTool(server, post, chat) }
   const base = `/api/agent-chats/${encodeURIComponent(chat)}`
   const annotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
   server.registerTool('chat_message', {
@@ -91,8 +152,12 @@ export function registerTalkTools(server: McpServer, post: (url: string, payload
   if (!main) return
   server.registerTool('chat_open', {
     title: 'Open sub-conversation',
-    description: 'Open a new conversation in this project and hand it one piece of work. This is the project\'s main conversation: only it can open conversations, and those it opens cannot open more. Use it for work that stands on its own; do short work here. It sends its result here as a notice when done; a notice does not wake this conversation, so when this turn\'s work must go on with the result, send it an ask with chat_message right after opening. Do not rewrite its task: link to it.',
-    inputSchema: { title: z.string().max(60).describe('Short title the user sees in the conversation list'), task: z.string().max(20000).describe('What to do: the user\'s own words, then the context it needs') },
+    description: 'Open a new conversation in this project and hand it one piece of work. This is the project\'s main conversation: only it can open conversations, and those it opens cannot open more. Use it for work that stands on its own; do short work here. It sends its result here as a notice when done; a notice does not wake this conversation, so when this turn\'s work must go on with the result, send it an ask with chat_message right after opening. Do not rewrite its task: link to it. To hand over an existing format 2 task that no conversation holds (or whose conversation is archived), pass its taskId: the new conversation holds the task and reads the goal, done condition, plan and references from the task file, so do not copy them. It also gets the user\'s comments that were not delivered.',
+    inputSchema: {
+      title: z.string().max(60).optional().describe('Short title the user sees in the conversation list. Required without taskId; with taskId the task title is used when you omit it'),
+      task: z.string().max(20000).optional().describe('What to do: the user\'s own words, then the context it needs. With taskId: only what you add to the task file; omit it when there is nothing to add'),
+      taskId: z.string().optional().describe('Id of an existing task to hand over (list_tasks)'),
+    },
     annotations,
   }, async (a) => {
     const r = await post(`${base}/kids`, a)

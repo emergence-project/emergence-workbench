@@ -5,6 +5,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { AgentId, CentralArchived, CentralHeldOrder, DebateOpened, RoomAnswer } from '@rw/core/contract/agentChats'
+import { CentralMoved } from '@rw/core/contract/nextAccounts'
 import type { Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
@@ -15,7 +16,7 @@ const agent = AgentId.describe('claude-code = Claude, codex = Codex, gemini = Ge
 export function registerRoomTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>): void {
   server.registerTool('room_ask', {
     title: 'Ask a room member',
-    description: 'Ask one member of the central room (another agent the user invited, e.g. Codex) a question and get its answer: a second opinion, a review of a plan, a check of your reasoning. It reads only and sees the recent room conversation; its answer also shows in the room. Members with read-only permission give a short folded summary. You may have only as many asks running at once as the room rules allow.',
+    description: 'Ask one member of the central room (another agent the user invited, e.g. Codex) a question and get its answer: a second opinion, a review of a plan, a check of your reasoning. It reads only and sees the recent room conversation; its answer also shows in the room. Members with the summary permission give a short folded summary. Members with the answer-and-suggest permission may also suggest an app improvement: it opens a feedback card that only the user files. You may have only as many asks running at once as the room rules allow.',
     inputSchema: { agent, question: z.string().max(8000).describe('What to ask, with the context it needs') },
     annotations: write,
   }, async (a) => {
@@ -24,8 +25,8 @@ export function registerRoomTools(server: McpServer, post: (url: string, payload
   })
   server.registerTool('room_invite', {
     title: 'Invite to the room',
-    description: 'Invite another agent into the central room when the user\'s work would clearly benefit from it (for example Codex to review). Only read (read-only) or talk permission; the edit permission stays with the user to grant. Give a one-line reason in Korean: the user sees it and can remove the agent. Refused when the room rules do not let you invite.',
-    inputSchema: { agent, perm: z.enum(['read', 'talk']).describe('read = folded summary when called, talk = answers when called'), reason: z.string().max(200).describe('One line in Korean: why this agent helps now') },
+    description: 'Invite another agent into the central room when the user\'s work would clearly benefit from it (for example Codex to review). Only read (summary) or talk (answer and suggest) permission; the edit permission stays with the user to grant. Give a one-line reason in Korean: the user sees it and can remove the agent. Refused when the room rules do not let you invite.',
+    inputSchema: { agent, perm: z.enum(['read', 'talk']).describe('read = folded summary when called, talk = answers when called and may suggest app improvements as cards'), reason: z.string().max(200).describe('One line in Korean: why this agent helps now') },
     annotations: write,
   }, async (a) => { const r = await post('/api/agent-room/host/invite', a); return r.ok ? text('Invited') : r.error })
   server.registerTool('room_remove', {
@@ -45,7 +46,7 @@ export function registerRoomTools(server: McpServer, post: (url: string, payload
   })
 }
 
-/** 중앙이 하위 대화가 아닌 대화를 보관한다 (chat_archive, 11/20 사용자 "대화를 여는 권한도 있으니 닫을 권한도"). 꺼내기(chat_unarchive)와 기다리는 앱 고치기 순서(chat_priority)도. 지우기는 사용자 몫 */
+/** 중앙이 하위 대화가 아닌 대화를 보관한다 (chat_archive, 11/20 사용자 "대화를 여는 권한도 있으니 닫을 권한도"). 꺼내기(chat_unarchive)와 기다리는 앱 고치기 순서(chat_priority) · 한도에 걸린 대화의 계정 옮기기(chat_move)도. 지우기는 사용자 몫 */
 export function registerArchiveTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>): void {
   server.registerTool('chat_archive', {
     title: 'Archive a conversation',
@@ -78,5 +79,16 @@ export function registerArchiveTool(server: McpServer, post: (url: string, paylo
     const r = await post('/api/agent-central/priority', a)
     if (!r.ok) return r.error
     return text(`Waiting order: ${CentralHeldOrder.parse(r.body).held.map((t, i) => `${i + 1}. ${t}`).join(' · ')}`)
+  })
+  server.registerTool('chat_move', {
+    title: 'Move a conversation to another account',
+    description: 'Continue a conversation that stopped at a usage limit on another account of the user. Use it when an automatic wake-up lists the accounts with room. The app checks billing, sign-in and room again, moves the same conversation and continues it. It never uses an account billed by usage. Refused when the conversation already continued.',
+    inputSchema: { id: z.string().describe('Conversation id from the wake-up'), account: z.string().min(1).max(60).optional().describe('Account id from the wake-up; default = the first one, in the order the user set') },
+    annotations: write,
+  }, async (a) => {
+    const r = await post('/api/agent-central/move', a)
+    if (!r.ok) return r.error
+    const b = CentralMoved.parse(r.body)
+    return text(`"${b.title}" continues on ${b.account}`)
   })
 }

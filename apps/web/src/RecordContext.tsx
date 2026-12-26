@@ -44,6 +44,8 @@ export function watchPageSelection() {
       const s = window.getSelection()
       const quote = s?.toString().trim()
       if (!s || !quote) return
+      // 입력칸 안에서 고르면 크롬은 anchorNode로 그 칸의 바깥 요소를 준다. 초점이 있는 칸으로 가린다 (제목 바꾸기의 이름이 「고른 글」로 남던 일, 12/26)
+      if (document.activeElement?.closest('input, textarea, [contenteditable="true"]')) return
       const element = s.anchorNode instanceof Element ? s.anchorNode : s.anchorNode?.parentElement
       if (!element || element.closest('.note-ask, input, textarea, [contenteditable="true"], .cn-edit')) return
       const route = parseRoute(location.hash)
@@ -55,9 +57,13 @@ export function watchPageSelection() {
 }
 /** Keep the quote until a sidebar that was closed has mounted and consumed it. */
 export function openRecordComposer(rid: string, target: RecordDraftTarget, draft?: RecordDraft, fill?: RecordComposerRequest['fill']) {
+  requestRecordComposer(rid, target, draft, fill)
+  openRight('records')
+}
+/** 이미 떠 있는 입력란에 채운다. 오른쪽 칸은 열지 않는다 (넓은 기록 화면의 칸마다 ＋, 12/26) */
+export function requestRecordComposer(rid: string, target: RecordDraftTarget, draft?: RecordDraft, fill?: RecordComposerRequest['fill']) {
   composerRequest = { rid, target, draft: draft ?? selections.get(`${rid}|${target.target}`) ?? {}, nonce: ++requestNonce, ...(fill && { fill }) }
   requestListeners.forEach((listener) => listener())
-  openRight('records')
 }
 export function clearRecordComposerRequest(nonce: number) {
   if (composerRequest?.nonce !== nonce) return

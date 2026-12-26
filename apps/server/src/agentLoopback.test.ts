@@ -54,10 +54,13 @@ describe('명령 판정', () => {
     // 12/1 picked: 대화 종류마다 다른 계정을 직접 골라 도는 열린 대화 수 (수만. 대화 제목 · id는 싣지 않는다)
     // 12/1 place: 서버를 쓰는 맥이 읽은 서버의 목록이면 서버 이름과 닿지 못한 까닭만
     // 12/1 unset: 고르지 않아 기본을 따르는 대화 종류의 이름만
-    expect(Object.keys(ClaudeAccounts.shape).sort()).toEqual(['accounts', 'base', 'cli', 'kind', 'picked', 'place', 'roles', 'unset'])
+    // 12/26 old: 종류마다 고른 옛 계정의 id와, 기본 계정이 돈이 들 수 있어 그대로 쓰는지 (id는 accounts에 이미 있다)
+    expect(Object.keys(ClaudeAccounts.shape).sort()).toEqual(['accounts', 'base', 'cli', 'kind', 'old', 'picked', 'place', 'roles', 'unset'])
     expect(Object.keys(ClaudeAccounts.shape.place.unwrap().shape).sort()).toEqual(['error', 'server'])
+    expect(Object.keys(ClaudeAccounts.shape.old.unwrap().shape).sort()).toEqual(['held', 'roles'])
     // 11/30 콘솔 계정: type(더한 종류) · billing(구독 · 콘솔) · spend(이번 달 추정 달러 · 적은 한도). 키 · 토큰 · 조직 id는 싣지 않는다
-    expect(Object.keys(ClaudeAccountRow.shape).sort()).toEqual(['billing', 'email', 'id', 'limits', 'login', 'name', 'plan', 'signing', 'spend', 'type'])
+    // 12/25 cost: 돈이 들 수 있는 이유의 정해진 말 한 줄
+    expect(Object.keys(ClaudeAccountRow.shape).sort()).toEqual(['billing', 'cost', 'email', 'id', 'limits', 'login', 'name', 'plan', 'signing', 'spend', 'type'])
     // 12/2 userCode: 다른 기기에서 건 Codex 기기 코드 로그인의 한 번 쓰는 코드. 사용자가 로그인 페이지에 넣는 것이고, 읽어도 토큰을 얻지 못한다 (토큰은 그 기기로만 간다)
     expect(Object.keys(ClaudeAccountRow.shape.signing.unwrap().shape).sort()).toEqual(['error', 'url', 'userCode'])
     expect(Object.keys(ClaudeAccountRow.shape.spend.unwrap().shape).sort()).toEqual(['limit', 'month', 'usd'])

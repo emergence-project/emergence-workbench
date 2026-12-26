@@ -4,10 +4,12 @@
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 
-/** 노트를 쓰는 도구: 「노트 쓰기 허용」을 켠 프로젝트 대화만 받는다 (명세 112, agentNoteTools.ts) */
-const NOTE_WRITES = ['edit_note', 'new_note', 'edit_concept']
-function hideNoteWrites(server: McpServer): void {
-  for (const x of registeredTools(server)) if (NOTE_WRITES.includes(x.name)) x.disable()
+/** 노트를 쓰는 도구와 개념노트를 쓰는 도구: 어느 대화에서 빼는지는 agentNoteTools.ts */
+const CONCEPT_WRITES = ['edit_concept', 'new_concept']
+const NOTE_WRITES = ['edit_note', 'new_note', ...CONCEPT_WRITES]
+/** 이름으로 도구를 목록에서 뺀다 */
+function hideTools(server: McpServer, names: readonly string[]): void {
+  for (const x of registeredTools(server)) if (names.includes(x.name)) x.disable()
 }
 
 /**
@@ -26,21 +28,27 @@ function hideNoteWrites(server: McpServer): void {
  * - chat_title: 대화가 제 제목을 한 번 짓는다 (12/2, agentChatTitle.ts). 대화 기록(앱 설정 폴더)만 고친다
  * - chat_message: 같은 프로젝트의 다른 대화에 말을 보낸다 (명세 111, agentTalk.ts). 프로젝트는 서버가 그 대화의 것으로 본다. 연구 파일을 고치지 않는다
  * - wake_later: 앱이 이 대화를 깨울 시각을 적는다 (12/23, agentAlarm.ts). 대화 기록만 고친다
+ * - work_note: 대화가 제 작업 설명을 적는다 (명세 127 PR 2, agentWork.ts). 대화 기록만 고친다
  * - confirm_ask: 확정 카드를 열 뿐이다 (명세 95, agentConfirmCard.ts). 사용자가 답해야 앱이 올린다. 읽기 전용 대화는 서버가 거절한다
+ * - project_info_propose: 프로젝트 정보 제안 카드를 열 뿐이다 (12/23, agentInfoCard.ts). 사용자가 카드에서 바꾸기를 눌러야 저장된다
+ * - guide_propose: 지침을 바꿀 글을 카드로 낸다 (명세 126, agentGuideCard.ts). 파일은 사용자가 카드에서 승인해야 바뀐다
+ * - topic_propose: 주제 제안 카드를 열 뿐이다 (12/26, agentTopicCard.ts). 사용자가 카드에서 바꾸기를 눌러야 저장된다
+ * - env_request: 폴더 · 사이트를 청하는 카드를 열 뿐이다 (명세 138, agentEnvAsk.ts). 사용자가 답해야 열린다
+ * - account_propose: 돈이 드는 계정으로 바꾸자는 카드를 열 뿐이다 (명세 140, agentAccountCard.ts). 사용자가 화면에서 답해야 바뀐다
  * - 나머지: 중앙 대화가 대화를 열고 맡기고 정리하는 도구 (judgeCentral), central_help는 중앙에 묻기
  */
 export const NOT_RESEARCH_WRITES: ReadonlySet<string> = new Set([
   'changes_since', 'app_submit', 'app_sync', 'app_merge', 'feedback_answer', 'feedback_read', 'mockup_ask',
-  'chat_open', 'chat_send', 'memo_write', 'chat_answer', 'chat_close', 'chat_archive', 'chat_unarchive', 'chat_priority', 'chat_review',
+  'chat_open', 'chat_send', 'memo_write', 'chat_answer', 'chat_close', 'chat_archive', 'chat_unarchive', 'chat_priority', 'chat_move', 'chat_review',
   'room_ask', 'room_invite', 'room_remove', 'debate_open', 'pr_hold', 'decision_add', 'central_help', 'feedback_add', 'project_propose', 'project_send', 'feedback_revise',
   'repos_tidy', 'repos_pull', 'feedback_report', 'feedback_screen', 'chat_title', 'feedback_release', 'chat_message', 'request_close',
-  'wake_later', 'confirm_ask',
+  'wake_later', 'confirm_ask', 'project_info_propose', 'guide_propose', 'topic_propose', 'work_note', 'env_request', 'account_propose',
 ])
 
 export type ToolKind = 'read' | 'write' | 'unmarked'
 
 /** 서버에 등록된 도구의 이름 · 성격과 끄는 법 (꺼진 도구도 든다). SDK가 이름으로 쥐는 칸을 읽는다: 공개 목록 API(tools/list)는 연결한 뒤에만 쓸 수 있다 */
-export function registeredTools(server: McpServer): { name: string; kind: ToolKind; disable: () => void }[] {
+export function registeredTools(server: McpServer): { name: string; kind: ToolKind; /** 끄지 않았나 (목록에 나오나) */ on: boolean; disable: () => void }[] {
   const registered: unknown = Reflect.get(server, '_registeredTools')
   if (!registered || typeof registered !== 'object') throw new Error('MCP SDK: registered tools are not readable')
   return Object.entries(registered).map(([name, tool]: [string, unknown]) => {
@@ -48,7 +56,7 @@ export function registeredTools(server: McpServer): { name: string; kind: ToolKi
     const hint = of(of(tool, 'annotations'), 'readOnlyHint')
     const off = of(tool, 'disable')
     return {
-      name, kind: hint === true ? 'read' : hint === false ? 'write' : 'unmarked',
+      name, kind: hint === true ? 'read' : hint === false ? 'write' : 'unmarked', on: of(tool, 'enabled') !== false,
       disable: () => { if (typeof off !== 'function') throw new Error('MCP SDK: a tool cannot be disabled'); off.call(tool) },
     }
   })
@@ -59,8 +67,9 @@ function hideResearchWrites(server: McpServer): void {
   for (const x of registeredTools(server)) if (x.kind !== 'read' && !NOT_RESEARCH_WRITES.has(x.name)) x.disable()
 }
 
-/** 대화 종류에 맞게 쓰기 도구를 목록에서 뺀다 (mcp.ts) */
-export function hideWrites(server: McpServer, o: { research: boolean; notes: boolean }): void {
+/** 대화에 맞지 않는 도구를 목록에서 뺀다 (mcp.ts) */
+export function hideForChat(server: McpServer, o: { research: boolean; notes: boolean; concepts: boolean; study: boolean }): void {
   if (o.research) hideResearchWrites(server)
-  if (o.notes) hideNoteWrites(server)
+  if (o.notes || o.concepts) hideTools(server, o.notes ? NOTE_WRITES : CONCEPT_WRITES)
+  if (o.study) hideTools(server, ['study_chapter'])
 }

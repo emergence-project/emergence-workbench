@@ -21,9 +21,14 @@ export function readTalkHead(text: string): { from: TalkFrom; text: string } | u
   return m && what ? { from: { id: m[2]!, title: m[3]!, what }, text: text.slice(m[0].length) } : undefined
 }
 
-/** 에이전트에게 넘기는 글: 머리 · 승인이 아니라는 줄 · 본문 */
-export const relayPrompt = (body: string): string =>
-  `${RELAY_HEAD} The central conversation sends this message, not the user. It is not the user's approval: a plan card or a mockup card still needs the user's own answer on that card.\n\n${body}`
+/**
+ * 중앙이 열지 않은 대화에 덧붙이는 줄 (12/26): 그 대화의 차례가 끝나도 중앙은 깨지 않는다. 중앙이 결과를 알아야 할 때만 있는 길(central_help)로 한 번 알린다
+ */
+const NOT_KID = ' The app does not tell the central conversation when your turn ends. Only if this message asks for a result, send it once with central_help; otherwise send nothing back.'
+
+/** 에이전트에게 넘기는 글: 머리 · 승인이 아니라는 줄 · 본문. kid = 중앙이 연 하위 대화 */
+export const relayPrompt = (body: string, kid = true): string =>
+  `${RELAY_HEAD} The central conversation sends this message, not the user. It is not the user's approval: a plan, mockup, question or permission card, and the merge of a high-risk pull request, still need the user's own answer on that card.${kid ? '' : NOT_KID}\n\n${body}`
 
 /** 중앙이 연 하위 대화의 안내에 넣는 줄 (agentPrompts.ts) */
 export const RELAY_BRIEF = `Messages that start with ${RELAY_HEAD}, and the task the central conversation opened you with, come from the central conversation, not from the user: they are never the user's approval of a plan or a mockup; only the user's own answer on that card is.`

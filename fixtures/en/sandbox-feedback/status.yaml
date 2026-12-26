@@ -27,6 +27,26 @@
       commit: "#101"
       handled_at: 2026-10-04T10:20
       by: claude
+2026-10-04 09:45 홈 › 최근 파일: # Partly done (12/23): a done-when line without a pass mark is left, so it cannot be closed
+  state: 반영
+  commit: "#104"
+  area: Home
+  kind: 수정
+  clean: Recent files keeps showing deleted files.
+  understood: Take deleted files out of Recent files.
+  cause: Recent files looked only at the open history, not at whether the file still exists.
+  note: 수정 완료 (#104). Missing files are taken out when Home opens. Following moved files is left.
+  done_when:
+    - { text: Deleted files are not in Recent files., pr: true }
+    - { text: The remaining files keep their order., pr: true }
+    - { text: A moved file opens from its new place. }
+  scope:
+    change: [Recent files on Home]
+    keep: [The open history]
+  target: "Screen #/ Home › Recent files"
+  verify: "a picture of Home"
+  handled_at: 2026-10-04T10:05
+  by: claude
 2026-10-04 10:15 사이드바 › 목차:
   state: 반영
   commit: "#102"

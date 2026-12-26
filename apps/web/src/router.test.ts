@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { go, href, isListRoute, parseRoute, registerRouteGuard, subscribeRoute, type Route } from './router'
+import { followRoute, go, href, isListRoute, parseRoute, registerRouteGuard, subscribeRoute, type Route } from './router'
 
 // 주소는 피드백 기록(route)과 북마크에 남는다. 바꾸면 옛 주소가 엉뚱한 화면을 연다.
 const ROUTES: Route[] = [
@@ -7,6 +7,13 @@ const ROUTES: Route[] = [
   { page: 'about' },
   { page: 'about', part: 'notes' },
   { page: 'about', part: 'feedback', anchor: 'tags' },
+  { page: 'docs' },
+  { page: 'docs', view: 'specs' },
+  { page: 'docs', view: 'guides', id: 'rules' },
+  { page: 'docs', view: 'doc', id: '.agents/specs/1-example.md' },
+  { page: 'docs', view: 'doc', id: '.agents/specs/1-example.md', from: 'pr:12' },
+  { page: 'docs', view: 'doc', id: '.agents/specs/1-example.md', at: 'C2' },
+  { page: 'docs', view: 'area', id: '가 · 나', tab: 'goals' },
   { page: 'settings' },
   { page: 'settings', part: 'latex' },
   { page: 'settings', part: 'repos' },
@@ -17,6 +24,8 @@ const ROUTES: Route[] = [
   { page: 'settings', part: 'agents', sub: 'tools' },
   { page: 'settings', part: 'agents', sub: 'rules' },
   { page: 'about', part: 'symbols', anchor: 'tags' },
+  { page: 'memos' },
+  { page: 'memos', id: 'm-20261201-091005-ab12cd' },
   { page: 'network' },
   { page: 'network', person: 'Ada Example' },
   { page: 'feedback' },
@@ -96,6 +105,10 @@ describe('router', () => {
     expect(parseRoute('#/settings/agents')).toEqual({ page: 'settings', part: 'agents', sub: 'accounts' })
     expect(parseRoute('#/settings/rules')).toEqual({ page: 'settings', part: 'agents', sub: 'rules' })
     expect(parseRoute('#/settings/agents/nope')).toEqual({ page: 'settings', part: 'agents', sub: 'accounts' })
+    // 환경의 목록과 환경 하나 (명세 138). 모르는 이름은 목록으로
+    expect(parseRoute('#/settings/agents/environments')).toEqual({ page: 'settings', part: 'agents', sub: 'environments' })
+    for (const item of ['central', 'project', 'app']) expect(parseRoute(href({ page: 'settings', part: 'agents', sub: 'environments', item }))).toEqual({ page: 'settings', part: 'agents', sub: 'environments', item })
+    expect(parseRoute('#/settings/agents/environments/nope')).toEqual({ page: 'settings', part: 'agents', sub: 'environments' })
     // 옛 하위 (12/1 첫 판): 연결 → 도구와 연결, 자동으로 하는 일 → 권한과 자동화 범위
     expect(parseRoute('#/settings/agents/connect')).toEqual({ page: 'settings', part: 'agents', sub: 'tools' })
     expect(parseRoute('#/settings/agents/auto')).toEqual({ page: 'settings', part: 'agents', sub: 'permissions' })
@@ -288,4 +301,17 @@ describe('edit review routes (10/14: one project per screen)', () => {
     expect(parseRoute('#/review?key=note%3Aalpha%3Aa.md')).toEqual({ page: 'edits', rid: 'alpha', key: 'note:alpha:a.md' })
     expect(parseRoute('#/review?scope=library&key=concept%3Ax')).toEqual({ page: 'review', scope: 'library', key: 'concept:x' })
   })
+})
+
+it('첫 화면을 그리는 사이에 바뀐 주소도 듣기 시작할 때 따라간다 (12/26: 시작하자마자 옮긴 주소가 홈에 머물렀다)', () => {
+  vi.stubGlobal('location', { hash: '#/feedback' })
+  vi.stubGlobal('history', { state: null })
+  vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn() })
+  try {
+    const onRoute = vi.fn()
+    followRoute('#/feedback', onRoute)()
+    expect(onRoute).not.toHaveBeenCalled()
+    followRoute('', onRoute)()
+    expect(onRoute).toHaveBeenCalledExactlyOnceWith({ page: 'feedback' })
+  } finally { vi.unstubAllGlobals() }
 })

@@ -2,21 +2,28 @@
  * 피드백 카드를 여는 · 답하는 길 (12/1, 카드의 일 자체는 agentFeedbackCard.ts). 중앙 대화(agentCentral.ts)와 방(agentRoom.ts) 사이의 한 겹이다:
  * agentCentral.ts가 줄 수 한도에 닿아 있어 MockupChats처럼 따로 둔다
  */
+import { CENTRAL_RID } from '@rw/core/contract/agentChats'
+import type { GuideCardAnswerBody, GuideCardAskBody } from '@rw/core/contract/agentGuideCard'
 import type { CentralFreshDraft, Chat, ChatMessageBody, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardReviseBody, FeedbackCardText, ProjectCardAnswerBody, ProjectCardAskBody, SendCardAnswerBody, SendCardAskBody, SendToProjectBody, SendToProjectDone } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
 import { ensureMain, freshMain, freshMainDraft, followState, MAIN_TASK, isOldMain, openMain, setMain, unshelve, yieldMain, type MainHost } from './agentMainChat.js'
-import { rowOf, wireOf } from './agentChatsBase.js'
+import { rowOf, wireOf, type SendBody } from './agentChatsBase.js'
 import { answerFeedbackCard, feedbackCardNote, openFeedbackCard, openFeedbackCards, reviseFeedbackCard, type FeedbackCard } from './agentFeedbackCard.js'
 import { answerProjectCard, firstTask, openProjectCard, openProjectCards, projectCardNote, tidyProject } from './agentProjectCard.js'
 import { answerSendCard, openSendCard, openSendCards, sendCardNote, sendTask, sendText, sendTitle, tidySend } from './agentSendCard.js'
+import { applyGuideEdits, guideCardNote, guideCardOf, guideScope, openGuideCard, openGuideCards, type GuideDoor } from './agentGuideCard.js'
+import { LIVE, promptOf } from './agentChats.js'
+import { CC_COMMAND } from './agentPrompts.js'
 import { t } from './i18n.js'
-import { WorkbenchError } from './workbench.js'
+import { ConflictError, WorkbenchError } from './workbench.js'
 
 export class FeedbackCardChats extends CentralChats {
   // 부모 생성자가 요약을 만들 수 있어 필드 초기값 대신 처음 쓸 때 만든다
   private cardsTold?: Set<string>
   private projectsTold?: Set<string>
   private sendsTold?: Set<string>
+  /** 지금 파일에 넣는 중인 지침 제안 카드 (두 번 누름) */
+  private guidesBusy?: Set<string>
 
   /**
    * feedback_add: 피드백 파일에 쓰지 않고 그 대화에 카드를 연다. 누가 이 길을 부르든 결과는 사용자에게 묻는 카드뿐이다.
@@ -119,6 +126,45 @@ export class FeedbackCardChats extends CentralChats {
     return { kid: kid.id }
   }
 
+  /** guide_propose (명세 126): 지침 제안 카드를 연다. 파일은 그대로다. chat이 없으면 중앙(공통 규칙) */
+  async guideCardAsk(b: GuideCardAskBody, door: GuideDoor): Promise<FeedbackCardAsked> {
+    const c = b.chat ? this.must(b.chat) : this.central()
+    if (!c) throw new WorkbenchError(409, t('중앙 대화가 없습니다', 'There is no central conversation'))
+    guideScope(c.rid, b.file)
+    const { card, opened } = openGuideCard(c, b, await door.read(c.rid, b.file))
+    if (opened) this.touch(c)
+    return { card: card.id, chat: c.id }
+  }
+
+  /** 사용자가 지침 제안 카드에 답한다 (화면의 길만). 승인이면 파일에 넣고, 제안한 뒤 파일이 바뀌었거나 없어졌으면 넣지 않고 그렇게 적는다 */
+  async guideCardAnswer(id: string, b: GuideCardAnswerBody, door: GuideDoor): Promise<Chat> {
+    const c = this.must(id), card = guideCardOf(c, b.card), busy = (this.guidesBusy ??= new Set())
+    if (busy.has(card.id)) throw new WorkbenchError(409, t('이미 넣는 중입니다', 'It is already being written'))
+    busy.add(card.id)
+    try {
+      if (b.answer === 'reject') card.answer = 'rejected'
+      else {
+        const { file, hash, edits } = card.guide
+        guideScope(c.rid, file)
+        try {
+          const doc = await door.read(c.rid, file)
+          if (doc.hash !== hash) card.answer = 'stale'
+          else {
+            const { unpushed } = await door.write(c.rid, file, applyGuideEdits(doc.body, edits).body, hash)
+            card.answer = 'applied'
+            if (unpushed) card.unpushed = true
+          }
+        } catch (e) {
+          if (!(e instanceof ConflictError) && !(e instanceof WorkbenchError && e.status === 404)) throw e
+          card.answer = 'stale'
+        }
+      }
+      card.answeredAt = new Date().toISOString()
+      this.touch(c)
+    } finally { busy.delete(card.id) }
+    return wireOf(c)
+  }
+
   /** 프로젝트의 주 대화 (agentMainChat.ts, 12/15 사용자): 정하기 · 프로젝트를 처음 열 때 만들기 */
   setMain(id: string, main: boolean): Chat { return setMain(this.mainHost, id, main) }
   ensureMain(rid: string): Chat | undefined { return ensureMain(this.mainHost, rid) }
@@ -140,13 +186,20 @@ export class FeedbackCardChats extends CentralChats {
     const c = this.chats.get(id)
     if (c && isOldMain(c)) throw new WorkbenchError(409, t('옛 주 대화는 읽기만 합니다. 지금 주 대화에 말하세요', 'An earlier main conversation is read-only. Talk to the current main conversation'))
     if (c?.unopened) this.openMain(id)
-    return super.send(id, m, prompt)
+    // 답이 난 지침 제안 카드를 다음 말 앞에 한 번 알린다 (중앙은 reviewLine이 알린다). 명령과 일하는 중에 온 말에는 붙이지 않고 다음으로 미룬다
+    if (!c || c.rid === CENTRAL_RID || LIVE.has(c.state) || CC_COMMAND.test(m.text.trim()) || m.text.trim() === '/usage') return super.send(id, m, prompt)
+    const fresh = c.items.filter((it) => it.kind === 'guide' && it.answer && !it.told), note = guideCardNote(fresh)
+    if (!note) return super.send(id, m, prompt)
+    try { return super.send(id, m, `${note}\n\n${prompt ?? promptOf(m.text, m.attach)}`) } catch (e) {
+      for (const it of fresh) if (it.kind === 'guide') delete it.told
+      throw e
+    }
   }
   /** 프로젝트 진행 상태가 바뀐 뒤 (완료면 주 대화 보관, 되돌리면 꺼냄). rid가 없으면 모든 프로젝트 (정리 때) */
   followState(rid?: string): number { return followState(this.mainHost, rid) }
   private readonly mainMaking = new Set<string>()
   private get mainHost(): MainHost {
-    return { chats: this.chats, making: this.mainMaking, must: (id) => this.must(id), touch: (c) => this.touch(c), title: (rid) => this.deps.project(rid).title, state: (rid) => this.deps.project(rid).state ?? 'active', hold: (b) => this.create(b, { hold: true }), make: (b, prompt) => this.create(b, {}, prompt), send: (id, text, prompt) => this.send(id, { text }, prompt), remove: (id) => this.remove(id), archive: (id, archived) => this.archive(id, archived), save: (c) => { this.write(c); this.deps.notify(rowOf(c)) } }
+    return { chats: this.chats, making: this.mainMaking, must: (id) => this.must(id), touch: (c) => this.touch(c), title: (rid) => this.deps.project(rid).title, state: (rid) => this.deps.project(rid).state ?? 'active', hold: (b) => this.create(b, { hold: true }), make: (b, prompt) => this.create(b, {}, prompt), send: (id, text, prompt) => { const m: SendBody = { text, app: true }; return this.send(id, m, prompt) }, remove: (id) => this.remove(id), archive: (id, archived) => this.archive(id, archived), save: (c) => { this.write(c); this.deps.notify(rowOf(c)) } }
   }
 
   /**
@@ -157,7 +210,7 @@ export class FeedbackCardChats extends CentralChats {
     const made = super.freshStart(from, text)
     // 옛 중앙은 보관되며 줄이 압축될 수 있다: must로 풀어 읽는다
     const old = this.chats.has(from) ? this.must(from) : undefined, c = this.chats.get(made.id)
-    const open = old && c && old !== c ? [...openFeedbackCards(old.items), ...openProjectCards(old.items), ...openSendCards(old.items)] : []
+    const open = old && c && old !== c ? [...openFeedbackCards(old.items), ...openProjectCards(old.items), ...openSendCards(old.items), ...openGuideCards(old.items)] : []
     if (!old || !c || !open.length) return made
     old.items = old.items.filter((it) => !open.some((x) => x === it))
     c.items.push(...open)
@@ -168,7 +221,7 @@ export class FeedbackCardChats extends CentralChats {
 
   /** 중앙의 요약 앞에 붙는 줄에 카드 소식을 더한다: 기다리는 카드와, 사용자가 답한 카드를 한 번씩 (중앙이 올라갔는지 모른 채 말하지 않게) */
   protected override reviewLine(): string {
-    const c = this.central()
-    return `${super.reviewLine()}${c ? feedbackCardNote(c.items, (this.cardsTold ??= new Set())) + projectCardNote(c.items, (this.projectsTold ??= new Set())) + sendCardNote(c.items, (this.sendsTold ??= new Set())) : ''}`
+    const c = this.central(), guides = c ? guideCardNote(c.items, true) : ''
+    return `${super.reviewLine()}${guides && `\n${guides}`}${c ?feedbackCardNote(c.items, (this.cardsTold ??= new Set())) + projectCardNote(c.items, (this.projectsTold ??= new Set())) + sendCardNote(c.items, (this.sendsTold ??= new Set())) : ''}`
   }
 }

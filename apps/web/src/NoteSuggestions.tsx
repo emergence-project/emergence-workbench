@@ -5,7 +5,7 @@ import { useConceptRender } from './conceptRender'
 import { useAgentEdits } from './projectQueries'
 import { LIBRARY_SCOPE, SuggestionCard } from './SuggestionReview'
 import { useRightMode } from './noteScreen'
-import { openSuggestionReview, publishReviewOrder, retractReviewOrder, sameReviewTarget, useSuggestionReview, type ReviewTarget } from './suggestionView'
+import { openSuggestionReview, publishReviewOrder, retractReviewOrder, sameReviewTarget, takeSpot, useSuggestionReview, type ReviewTarget } from './suggestionView'
 import { placeKey, shownHas } from './suggestionText'
 import { t } from './i18n'
 import { TagButton } from './parts/Tag'
@@ -39,8 +39,8 @@ export function SuggestionsSection({ list, rid }: { list: EditSuggestion[]; rid?
   if (!list.length) return null
   return (
     <section className="ae-sec" data-ui="내 문단 제안">
-      <h2 className="ae-h">{t('내 문단에 대한 제안', 'Suggestions on your paragraphs')} <span className="rail-count">{list.length}</span></h2>
-      <p className="muted ae-hint">{t('내가 쓴 문단이라 에이전트가 파일을 바꾸지 않았습니다. 승인을 눌러야 노트에 씁니다.', 'You wrote these paragraphs, so the agent did not change the file. Approve writes it into the note.')}</p>
+      <h2 className="ae-h">{t('제안', 'Suggestions')} <span className="rail-count">{list.length}</span></h2>
+      <p className="muted ae-hint">{t('내가 쓴 문단이거나 확인한 노트 · 잠긴 노트라 에이전트가 파일을 바꾸지 않았습니다. 승인을 눌러야 노트에 씁니다.', 'You wrote these paragraphs, or the note is reviewed or locked, so the agent did not change the file. Approve writes it into the note.')}</p>
       {list.map((s) => <SuggestionCard key={s.id} s={s} rid={rid ?? LIBRARY_SCOPE} options={options} where wide />)}
     </section>
   )
@@ -146,6 +146,16 @@ function PlacedSuggestions({ list, doc, body }: { list: EditSuggestion[]; doc: R
     if (!el) return
     el.querySelectorAll<HTMLElement>('[data-ns-id]').forEach((m) => m.classList.toggle('on', m.dataset.nsId === focus))
   }, [focus, placed, body])
+  // 카드에서 「노트에서 이 자리로」를 눌렀다: 그 문단을(못 찾은 제안은 맨 위의 태그를) 가운데로. 문단을 다 끼운 뒤에 간다
+  useEffect(() => {
+    if (!review.spot || !list.length || !hosts.get(list[0]!.id)?.isConnected) return
+    const id = takeSpot(list.map((s) => s.id))
+    const at = id ? body.current?.querySelector<HTMLElement>(`[data-ns-id="${CSS.escape(id)}"]`) ?? hosts.get(id) : undefined
+    if (!at) return
+    at.classList.add('ae-flash')
+    at.scrollIntoView({ block: 'center' })
+    setTimeout(() => at.classList.remove('ae-flash'), 1600)
+  }, [review.spot, placed, hosts, list, body])
   return <>{list.map((s) => {
     const n = order.indexOf(s.id) + 1
     const label = t(`제안 ${n}`, `Suggestion ${n}`)

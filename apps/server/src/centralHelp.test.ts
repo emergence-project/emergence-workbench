@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CENTRAL_BRIEF, CentralChats } from './agentCentral.js'
-import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
+import type { AgentRunner, RunEvent, RunInput, Stored } from './agentChats.js'
 import type { SendBody } from './agentChatsBase.js'
 import { HELP_FAILED, helpReply } from './centralHelp.js'
 
@@ -132,7 +132,6 @@ describe('중앙에 청하기와 중앙 보관 빼기', () => {
     await idle(chats, c.id)
     const other = chats.create({ rid: 'chiral', text: '혼자 하는 일' })
     await idle(chats, other.id)
-    expect(() => chats.sendKid(other.id, '먼저')).toThrow(/하위 대화|sub-conversation/) // 청하지 않은 대화에는 보내지 못한다
     chats.help(other.id, '3절도 고쳐야 함')
     chats.help(other.id, '3절도 고쳐야 함')
     await vi.waitFor(() => expect(centralPrompts().some((x) => x.includes('chat_send reaches it'))).toBe(true))
@@ -201,6 +200,46 @@ describe('중앙에 청하기와 중앙 보관 빼기', () => {
     expect(again.closeRequest({ id: asker.id, result: 'done', text: '끝' })).toMatchObject({ left: false })
     expect(again.get(asker.id).archived).toBe(true)
     again.stopAll()
+  })
+
+  it('맡은 대화가 합쳐진 뒤 앱이 저절로 보관하면 요청한 대화에 「결과 없이 보관」이 아니라 끝남과 결과를 알린다', async () => {
+    const { chats } = make()
+    const c = chats.talk('시작')
+    await idle(chats, c.id)
+    const inner = chats as unknown as { chats: Map<string, Stored>; closeDone(c: Stored): void }
+    const lines = (id: string) => chats.get(id).items.flatMap((i) => (i.kind === 'talk' ? [[i.what, i.text]] : []))
+    const ask = async (text: string) => {
+      const asker = chats.create({ rid: 'chiral', text: '혼자 하는 일' })
+      await idle(chats, asker.id)
+      chats.help(asker.id, text)
+      const { kid } = await chats.openOrHold({ role: 'project', project: 'other', title: text, task: '고쳐', request: asker.id })
+      await idle(chats, kid!.id)
+      return { asker, kid: inner.chats.get(kid!.id)! }
+    }
+
+    // 합쳐지고 앱에 들어간 대화를 주기 점검이 보관한다 (agentFeedbackTick.ts closeDone): 중앙의 chat_close보다 먼저 올 수 있다
+    const a = await ask('3절')
+    a.kid.items.push({ kind: 'text', at: '2026-12-23T03:00:00.000Z', text: '## 보고\n\n- 바꾼 것: 3절의 식을 고쳤다\n- 위치: PR #9' })
+    a.kid.merged = 'abc'
+    inner.closeDone(a.kid)
+    expect(chats.get(a.kid.id).archived).toBe(true)
+    expect(lines(a.asker.id)).toEqual([['taken', ''], ['done', expect.stringContaining('3절의 식을 고쳤다')]])
+    chats.send(a.asker.id, { text: '계속', typed: true } as SendBody)
+    await idle(chats, a.asker.id)
+    const p = seen.filter((s) => !s.central).at(-1)!.prompt
+    expect(p).toContain('It is finished')
+    expect(p).not.toContain('archived without a result')
+
+    // 합쳐진 대화는 사용자가 보관해도 끝난 것이다
+    const b = await ask('4절')
+    b.kid.merged = 'def'
+    chats.archive(b.kid.id, true)
+    expect(lines(b.asker.id).map((l) => l[0])).toEqual(['taken', 'done'])
+
+    // 합쳐지지 않은 대화를 사용자가 보관하면 그대로 「보관함」이다
+    const d = await ask('5절')
+    chats.archive(d.kid.id, true)
+    expect(lines(d.asker.id).map((l) => l[0])).toEqual(['taken', 'archived'])
   })
 
   it('중앙이 읽고 맡기지 않은 요청은 「읽음」 한 줄을 한 번만, 맡은 대화를 사용자가 보관하면 「보관함」 한 줄을 남긴다. 깨우지 않는다 (12/23 진행)', async () => {

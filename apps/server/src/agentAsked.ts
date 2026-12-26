@@ -1,13 +1,13 @@
 /**
  * 앱이 일 하나만 시켜 연 대화 (명세 110): 사용자가 「독립 검산」 · 「증명 검토」나 뜻 점검의 「점검 맡기기」를 누르면 앱이 자료만 담은 첫 말로 새 대화를 열고, 무엇을 시켰는지를 그 대화의 기록(이 컴퓨터)에 적는다.
  * - 보고는 그 대화의 것만, 시킨 대상에만 받는다 (runCheck.ts · proofReview.ts · plugins/verification/meaning.ts).
- * - 쓰기 도구는 보고하는 것만 남긴다: 막는 법은 「노트 쓰기 허용」(명세 112)과 같이 도구 목록에서 빼기다. 원래 대화와 작업의 결론을 보이는 읽기 도구도 뺀다.
+ * - 쓰기 도구는 보고하는 것만 남긴다: 막는 법은 도구 목록에서 빼기다. 원래 대화와 작업의 결론을 보이는 읽기 도구도 뺀다.
  * - 보고를 마치고 쉬는 대화는 한 번 저절로 보관한다. 도는 중 · 확인 예약이나 백그라운드 일이 남음 · 답을 기다림 · 오류 · 검산 불가는 보관하지 않는다.
  */
 import type { ChatAsked } from '@rw/core/contract/agentChats'
 import type { ReviewSeen } from '@rw/core/contract/tasks'
 import { pendingAlarm } from './agentAlarm.js'
-import { ConfirmChats } from './agentConfirmCard.js'
+import { AccountCardChats } from './agentAccountCard.js'
 import { waitCard, type Session, type Stored } from './agentChatsBase.js'
 
 type Of<K extends ChatAsked['kind']> = Extract<ChatAsked, { kind: K }> & { /** 저절로 보관했다: 사용자가 꺼내면 다시 넣지 않는다 */ filed?: true }
@@ -19,7 +19,7 @@ export type AskedMeaning = Of<'meaning'> & { seen: { block: string; lean?: strin
 export type AskedReview = Of<'review'> & { seen: ReviewSeen }
 export type Asked = AskedRun | AskedMeaning | AskedReview
 
-export abstract class AskedChats extends ConfirmChats {
+export abstract class AskedChats extends AccountCardChats {
   /** 옮기라고 고른 옛 형식 작업 (명세 113) */
   convertsOf(id: string): readonly string[] | undefined { return this.chats.get(id)?.converts }
   askedOf(id: string): Asked | undefined { return this.chats.get(id)?.asked }

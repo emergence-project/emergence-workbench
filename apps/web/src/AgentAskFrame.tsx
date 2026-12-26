@@ -2,16 +2,15 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, type AskAnswer, type Chat, type ChatItem, type ChatMode } from './api'
-import { useCmdEnter } from './cmdEnter'
 import { forgetKept, useKept } from './keptEdit'
 import { t } from './i18n'
 import { qk } from './queries'
 import { errorOf } from './AgentChatParts'
-import { ListArea } from './parts/ListArea'
+import { ComposeBox } from './parts/Conversation'
 import { cardClass } from './parts/Card'
 import { Button } from './parts/Button'
 
-interface Choice { label: string; ui: string; run(): void; /** 왼쪽 자리: 고치는 쪽(수정 · 이유 쓰기) */ left?: boolean; /** 아직 못 누름 (무거운 허락의 문장이 맞기 전) */ disabled?: boolean }
+interface Choice { label: string; ui: string; run(): void; /** 왼쪽 자리: 고치는 쪽(수정 · 이유 쓰기) */ left?: boolean; /** 아직 못 누름 (무거운 허락의 문장이 맞기 전) */ disabled?: boolean; /** 지우기 모양(빨강), 번호 키로는 눌리지 않는다: 버튼 한 번으로 허락하는 무거운 카드 (12/25) */ danger?: boolean }
 
 /**
  * 답 단추 줄 (12/15 사용자 결정 「대화 카드 모음」 새 틀): 카드 맨 아래 한 줄, 앱 기본 단추(28px).
@@ -29,25 +28,20 @@ export function Choices({ choices, say, busy }: { choices: Choice[]; say?: { lab
     if (!a || a === document.body) group.current?.focus({ preventScroll: true })
   }, [])
   const all: Choice[] = [...choices, ...(say ? [{ label: say.label, ui: '다르게 말하기', run: () => setSaying(true), left: true }] : [])]
-  const sayKey = useCmdEnter(() => say?.send(note.trim()))
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (saying || e.metaKey || e.ctrlKey || e.altKey) return
     const n = Number(e.key)
-    if (n >= 1 && n <= all.length && !all[n - 1]!.disabled) { e.preventDefault(); all[n - 1]!.run() }
+    if (n >= 1 && n <= all.length && !all[n - 1]!.disabled && !all[n - 1]!.danger) { e.preventDefault(); all[n - 1]!.run() }
   }
   const primary = all.findIndex((c) => !c.left)
   const btn = (c: Choice, i: number) => (
-    <Button key={`${c.ui}${i}`} primary={i === primary} on={saying && c.ui === '다르게 말하기'} data-ui={c.ui} data-tip={String(i + 1)} disabled={busy || c.disabled} onClick={c.run}>{c.label}</Button>
+    <Button key={`${c.ui}${i}`} primary={i === primary && !c.danger} danger={c.danger} on={saying && c.ui === '다르게 말하기'} data-ui={c.ui} {...(!c.danger && { 'data-tip': String(i + 1) })} disabled={busy || c.disabled} onClick={c.run}>{c.label}</Button>
   )
   return (
     <div ref={group} tabIndex={-1} className="ac-answers" role="group" onKeyDown={onKey}>
       {say && saying && (
-        <div className="ac-say-box" onCompositionEnd={sayKey.onCompositionEnd} onKeyDown={(e) => { // 칸 전체에서: 단추로 옮겨 간 뒤에도 (11/19 피드백 09:04). 한글을 친 직후의 ⌘↵는 조합이 끝난 뒤에 보낸다
-          if (!sayKey.onKeyDown(e) && !e.nativeEvent.isComposing && e.key === 'Escape') { e.preventDefault(); setSaying(false) }
-        }}>
-          <ListArea rows={2} autoFocus value={note} placeholder={say.placeholder} aria-label={say.placeholder} onText={setNote} />
-          <div className="ac-card-row"><span className="sp" /><Button onClick={() => setSaying(false)}>{t('취소', 'Cancel')}</Button><Button primary data-ui="다르게 말하기 보내기" data-tip="⌘↵" disabled={busy} onClick={() => say.send(note.trim())}>{t('보내기', 'Send')}</Button></div>
-        </div>
+        <ComposeBox focus value={note} onChange={setNote} placeholder={say.placeholder} onCancel={() => setSaying(false)}
+          send={{ onSend: () => say.send(note.trim()), disabled: !!busy, ui: '다르게 말하기 보내기' }} />
       )}
       {!saying && (
         <div className="ac-card-row ac-answer-row">

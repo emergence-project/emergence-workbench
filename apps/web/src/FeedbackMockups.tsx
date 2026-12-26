@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { ListArea } from './parts/ListArea'
+import { ComposeBox } from './parts/Conversation'
 import { api, type FeedbackItem } from './api'
 import { REPLY } from './feedbackTags'
 import { feedbackConversation } from './feedbackThread'
@@ -99,6 +99,9 @@ export function MockupThread({ e }: { e: FeedbackItem }) {
   )
 }
 
+/** 시안을 보며 누른 진행에 적는 말 */
+export const goWith = (name: string): string => t(`시안 ${name}${josa(name, '로')} 진행`, `Go ahead with mockup ${name}`)
+
 /**
  * 크게 본 시안 옆 대화 아래 (12/18 그림 + 대화 시안 2): 글칸은 늘 열려 있고 ↑로 보내면 「논의」, 아래 「이 시안으로 진행」은 바로 보낸다.
  * 보낸 글 앞에 시안 이름, 끝에 그림에 모은 댓글(marks)이 붙는다
@@ -112,25 +115,15 @@ export function Decide({ e, name, marks }: { e: FeedbackItem; name: string; mark
   const send = (v: '진행' | '논의') => {
     if (v === '논의' && !text.trim() && !marked) return
     setBusy(true)
-    const said = v === '진행' ? t(`시안 ${name}${josa(name, '로')} 진행`, `Go ahead with mockup ${name}`) : `${t('시안', 'Mockup')} ${name}: ${text.trim()}`
+    const said = v === '진행' ? goWith(name) : `${t('시안', 'Mockup')} ${name}: ${text.trim()}`
     api.reviewFeedback(e.key, v, `${said}${v === '진행' && text.trim() ? ` — ${text.trim()}` : ''}${marksSuffix(marks?.marks ?? [])}`)
       .then(() => { setSent(v); setError(null); marks?.clear() }, (err: Error) => setError(err.message)).finally(() => setBusy(false))
   }
   if (sent) return <div className="fbp-mockup-decide muted" role="status">{t(`시안 ${name}에 「${REPLY[sent]}」${eulReul(REPLY[sent] ?? '')} 보냈습니다`, `Sent "${REPLY[sent]}" on mockup ${name}`)}</div>
   return (
     <div className="fbp-mockup-decide" data-ui="시안 결정">
-      {/* 논의 글칸은 에이전트 대화의 작은 입력란과 같은 상자, 보내기는 상자 안 둥근 ↑ (11/30 사용자 결정 안 A) */}
-      <div className="ac-composer ac-composer-sm">
-        <MarkChips kit={marks} />
-        <div className="ac-input">
-          <ListArea rows={2} value={text} placeholder={t('이 시안에서 이야기할 것', 'What to talk over in this mockup')} aria-label={t('이 시안에서 이야기할 것', 'What to talk over in this mockup')}
-            onText={setText} onSend={() => send('논의')} />
-        </div>
-        <div className="fbp-mockup-decide-row">
-          {error && <span className="error-text">{error}</span>}
-          <button type="button" className="ac-send" data-ui="시안 논의" disabled={busy || (!text.trim() && !marked)} data-tip={t('논의 보내기 (⌘↵)', 'Send discussion (⌘↵)')} aria-label={t('논의 보내기', 'Send discussion')} onClick={() => send('논의')}>{Icon.up}</button>
-        </div>
-      </div>
+      <ComposeBox value={text} onChange={setText} placeholder={t('이 시안에서 이야기할 것', 'What to talk over in this mockup')} error={error} chips={<MarkChips kit={marks} />}
+        send={{ onSend: () => send('논의'), disabled: busy || (!text.trim() && !marked), tip: t('논의 보내기 (⌘↵)', 'Send discussion (⌘↵)'), ui: '시안 논의' }} />
       <Button type="button" primary data-ui="시안으로 진행" disabled={busy} title={t('이 시안대로 만들게 합니다', 'Have it built as this mockup shows')} onClick={() => send('진행')}>{t('이 시안으로 진행', 'Go ahead with this mockup')}</Button>
     </div>
   )

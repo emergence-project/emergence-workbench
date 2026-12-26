@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { PROJECT_DESCRIPTION_MAX } from '../char-count.js'
 import { FEEDBACK_MISSES } from '../feedback-lessons.js'
 import { FEEDBACK_VERDICTS } from './feedback.js'
+import { WorkLinks } from './agentWork.js'
 export * from './agentChatsItems.js'
 import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, AgentId, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, ROOM_VERDICTS, DebateSeat, Chat, OtherApp, FeedbackCardText, ProjectCardText, SendCardText } from './agentChatsItems.js'
 // ---------- 요청 ----------
@@ -18,14 +19,19 @@ export const CHAT_TEXT_MAX = 20000
 /** 한 번에 붙이는 그림 수 */
 export const CHAT_IMAGES_MAX = 4
 const message = {
-  text: z.string().trim().min(1).max(CHAT_TEXT_MAX),
+  /** 첨부(attach · images)가 있으면 비워도 된다 (12/24 피드백 「첨부만으로는 보내지지 않음」, hasContent) */
+  text: z.string().trim().max(CHAT_TEXT_MAX),
   attach: z.array(Attach).max(20).optional(),
   images: z.array(ImageIn).max(CHAT_IMAGES_MAX).optional(),
   /** 보낸 기기의 지금 화면 한 줄 (앱 화면 · 프로젝트 · 노트나 파일 · 주소). 서버는 대화마다 마지막 것과 다를 때만 지시에 붙인다 */
   view: z.string().trim().max(400).optional(),
 }
+/** 보낼 것이 있나: 글이나 첨부 하나 (12/24) */
+const hasContent = (b: { text: string; attach?: unknown[]; images?: unknown[] }) => !!b.text || !!b.attach?.length || !!b.images?.length
+const EMPTY = { message: 'text, attach or images', path: ['text'] }
 /** auto: 토글 값(권한 이름을 바꾸면 빠지고 그 이름의 기본값으로, 같이 보내면 그대로 둔다) */
 export const ChatSettings = z.object({ write: z.enum(CHAT_WRITE).optional(), mode: z.enum(CHAT_MODES).optional(), model: ChatModel.optional(), effort: z.enum(CHAT_EFFORTS).optional(), auto: ChatAuto.optional(), account: z.string().min(1).max(40).optional() }).strict()
+export const ChatSource = WorkLinks.pick({ spec: true, feedback: true, todo: true }).refine((x) => Object.values(x).some((v) => v !== undefined), 'empty source')
 export const NewChatBody = z.object({
   rid: z.string().min(1),
   agent: AgentId.optional(),
@@ -34,10 +40,12 @@ export const NewChatBody = z.object({
   scope: ChatScope.optional(),
   /** 서버가 있어도 이 컴퓨터에서 돌린다 (새 대화의 「이 맥」, 11/20) */
   here: z.boolean().optional(),
+  /** 시작한 곳 (명세 133 PR 4): 명세 · 할 일 · 피드백 · 답한 물음의 글. 앱이 첫 말에 출처를 붙이고 첫 작업의 링크를 채운다. 명세를 맡는 것(초안 PR)은 POST /api/agent-work/specs/take */
+  source: ChatSource.optional(),
   ...ChatSettings.shape,
-}).strict()
+}).strict().refine(hasContent, EMPTY)
 /** 이어서 지시. 일하는 중이면 다음 차례에 읽는다 */
-export const ChatMessageBody = z.object(message).strict()
+export const ChatMessageBody = z.object(message).strict().refine(hasContent, EMPTY)
 /** POST /agent-chats/:id/side: 곁 질문 */
 export const SideBody = z.object({ text: z.string().trim().min(1).max(4000) }).strict()
 /** 검토할 에이전트 (11/23 "여러 에이전트에게 동시 검토, 각각 독립 검토"): 고른 에이전트마다 따로 읽고 카드를 하나씩 붙인다. 없으면 Codex */
@@ -98,15 +106,14 @@ export const MockupAskBody = z.object({
 export const MockupAsked = z.object({ ask: z.string() }).strict()
 /** GET /agent-chats/:id/mockup/:ask?wait=초: 답을 기다린다. wait = 아직, answered = 답함(꼭 한 번. go = 진행 · 아니면 바꿔서 다시, choice · option = 고른 안, note = 사용자의 말), sent = 답이 이미 새 말로 감, gone = 답하기 전에 멈추거나 없어짐, closing = 앱이 닫히는 중(다시 묻지 말 것, 답은 다시 켠 뒤 새 말로) */
 export const MockupState = z.object({ state: z.enum(['wait', 'answered', 'sent', 'gone', 'closing']), go: z.boolean().optional(), choice: z.number().optional(), option: z.string().optional(), note: z.string().optional() }).strict()
-/** 도는 동안 보내 기다리는 지시 하나 빼기 (기다리는 것 가운데 몇째) */
-export const UnqueueBody = z.object({ index: z.number().int().min(0) }).strict()
+/** 도는 동안 보내 기다리는 지시 하나 빼기 (기다리는 것 가운데 몇째). at = 사용자가 본 그 지시의 시각: 누르는 사이 앞의 지시가 읽혀 순번이 밀려도 다른 지시를 빼지 않는다 (12/26) */
+export const UnqueueBody = z.object({ index: z.number().int().min(0), at: z.string().optional() }).strict()
 /** POST /agent-chats/:id/unqueue: 뺀 지시의 그림도 돌려준다 (입력란에서 고쳐 다시 보내게) */
 export const Unqueued = z.object({ chat: Chat, images: z.array(ImageIn).optional() }).strict()
-export const ArchiveBody = z.object({ archived: z.boolean() }).strict()
+/** whenDone: 일하는 중이면 멈추지 않고, 일이 끝나면 보관하게 표시한다(archived: true) · 그 표시를 지운다(false) */
+export const ArchiveBody = z.object({ archived: z.boolean(), whenDone: z.boolean().optional() }).strict()
 /** POST /agent-chats/:id/main: 프로젝트의 주 대화로 정하거나 푼다 */
 export const MainBody = z.object({ main: z.boolean() }).strict()
-/** POST /agent-chats/:id/note-tools: 「노트 쓰기 허용」을 켜고 끈다 (사용자만, 다음 차례부터, 명세 112) */
-export const NoteToolsBody = z.object({ on: z.boolean() }).strict()
 /** POST /agent-chats/main: 프로젝트를 처음 열 때 주 대화가 없으면 만든다. 만들었으면 chat */
 export const MainEnsureBody = z.object({ rid: z.string().min(1) }).strict()
 export const MainEnsured = z.object({ chat: Chat.optional() }).strict()
@@ -121,21 +128,29 @@ export type RecordDraft = z.infer<typeof RecordDraft>
 export const RewindBody = z.object({ point: z.string().min(1) }).strict()
 export const Rewound = z.object({ chat: Chat, text: z.string(), attach: z.array(Attach).optional(), files: z.number().optional() }).strict()
 
+// ---------- 격리된 Codex 대화의 커밋 (명세 138, 앱 MCP commit_files) ----------
+export const CommitFilesBody = z.object({ files: z.array(z.string().min(1).max(1000)).min(1).max(200), message: z.string().trim().min(1).max(4000) }).strict()
+export type CommitFilesBody = z.infer<typeof CommitFilesBody>
+/** others = 이 대화가 고친 기록이 없는 파일 (셸 명령으로 고친 것도 여기 든다) */
+export const FilesCommitted = z.object({ commit: z.string(), others: z.array(z.string()).optional() }).strict()
+export type FilesCommitted = z.infer<typeof FilesCommitted>
+
 // ---------- 앱 고치기 대화: 앱이 대신 하는 일 (에이전트는 앱 MCP app_submit · app_checks로 부른다) ----------
 
 /** 바뀐 것을 커밋해 올리고 PR을 연다 (이미 있으면 그 PR에 더한다). title = 한국어 한 줄 */
 export const AppSubmitBody = z.object({ title: z.string().trim().min(1).max(120), body: z.string().max(20000) }).strict()
-/** notes = 올리기 전 검사가 막지 않고 알린 것 (예: 소개 검사가 짚은 소개 절, 11/27) */
-export const AppSubmitted = z.object({ number: z.number(), url: z.string(), created: z.boolean(), notes: z.array(z.string()).optional() }).strict()
+/** notes = 올리기 전 검사가 막지 않고 알린 것 (예: 소개 검사가 짚은 소개 절, 11/27), kept = 이미 있던 PR에 올렸지만 제목과 설명은 바꾸지 못한 까닭 (12/25) */
+export const AppSubmitted = z.object({ number: z.number(), url: z.string(), created: z.boolean(), notes: z.array(z.string()).optional(), kept: z.string().optional() }).strict()
 /** app_sync: 브랜치가 갈라져 나온 main의 커밋, 꾸러미를 새로 깔았는지, 꾸러미 목록이 main과 다른 파일 */
 export const AppSynced = z.object({ base: z.string(), installed: z.boolean(), changed: z.array(z.string()) }).strict()
-/** 그 PR의 CI: done = 모두 끝남, ok = 모두 통과, log = 실패한 기록 끝부분 */
+/** 그 PR의 CI: done = 모두 끝남, ok = 모두 통과, log = 실패한 줄과 기록 끝부분, conflict = main과 부딪혀 시험 CI가 시작하지 않음 (12/25) */
 export const AppChecks = z.object({
   pr: z.number().optional(),
   checks: z.array(z.object({ name: z.string(), state: z.string(), link: z.string().optional() }).strict()),
   done: z.boolean(),
   ok: z.boolean(),
   log: z.string().optional(),
+  conflict: z.literal(true).optional(),
 }).strict()
 /** 자기 PR을 squash로 합친 결과 (app_merge): sha = main에 생긴 커밋 */
 /** inApp = 합친 커밋이 지금 도는 앱에 들어 있나 (11/29: 대개 false. 도는 앱은 다시 시작한 뒤에야 바뀐다), running = 도는 앱의 한 줄 (appVersion.ts) */
@@ -285,10 +300,13 @@ export const CentralKid = z.object({
 }).strict()
 // ---------- 중앙 방 (11/20 사용자 결정, 시안 https://claude.ai/artifact/1e4G2p1cQjgVNSSAZ9RFHr) ----------
 
-/** 방의 권한: read 읽기만(부르면 접힌 요약) · talk 발언(부르면 답함) · edit 수정(하위 대화 · 파일 · PR, 한 명 = 방장) */
+/** 방의 권한: read 요약(부르면 접힌 요약) · talk 답변과 제안(부르면 답하고 앱 개선을 피드백 카드로 제안, 12/26) · edit 수정(하위 대화 · 파일 · PR, 한 명 = 방장) */
 export const ROOM_PERMS = ['read', 'talk', 'edit'] as const
-export const RoomMember = z.object({ agent: AgentId, perm: z.enum(ROOM_PERMS), by: z.enum(['user', 'host']), reason: z.string().optional(), at: z.string() }).strict()
-/** 방 규칙: hostInvite = 방장이 초대해도 됨(읽기만 · 발언까지), defaultPerm = 새로 들어올 때 권한, callMax = 방장이 한 번에 부르는 수.
+/** 사용자 말고 방에 둘 수 있는 수 (§7-3). 서버가 초대를 막고, 화면이 초대 버튼과 「나 빼고 n명까지」 글에 쓴다 */
+export const ROOM_MAX = 4
+/** model · effort = 방에서 부를 때 쓰는 모델 · 노력 (없으면 그 에이전트의 기본, 12/26). 방장의 값은 여기가 아니라 중앙 대화의 설정이다 */
+export const RoomMember = z.object({ agent: AgentId, perm: z.enum(ROOM_PERMS), by: z.enum(['user', 'host']), reason: z.string().optional(), at: z.string(), model: ChatModel.optional(), effort: z.enum(CHAT_EFFORTS).optional() }).strict()
+/** 방 규칙: hostInvite = 방장이 초대해도 됨(read · talk까지), defaultPerm = 새로 들어올 때 권한, callMax = 방장이 한 번에 부르는 수.
  *  @모두는 늘 서로의 답을 가린 채 동시에 답한다(독립). 서로 비판하는 일은 토론 대화가 맡는다 (11/20 「토론 + 정해진 4단계」가 「독립 | 토론」 고르기를 바꿈) */
 export const RoomRules = z.object({ hostInvite: z.boolean(), defaultPerm: z.enum(['read', 'talk']), callMax: z.number().int().min(1).max(3) }).strict()
 /** 토론 대화의 기록에 남는 방식: independent = 중앙의 @모두(비판 없음), debate = 토론 대화 */
@@ -315,7 +333,9 @@ export const DebateOpened = z.object({ id: z.string() }).strict()
 export const DebateSettingsBody = z.object({ rounds: z.number().int().min(0).max(2).optional(), skip: z.boolean().optional(), seats: z.array(DebateSeat).min(2).max(4).optional(), judge: DebateSeat.optional() }).strict()
 export const RoomInviteBody = z.object({ agent: AgentId, perm: z.enum(ROOM_PERMS).optional(), reason: z.string().trim().max(200).optional() }).strict()
 export const RoomPermBody = z.object({ agent: AgentId, perm: z.enum(ROOM_PERMS) }).strict()
-export const RoomAgentBody = z.object({ agent: AgentId }).strict()
+/** POST /agent-room/model: 참가자의 모델 · 노력 (보낸 칸만 바꾼다. model default = 그 에이전트의 기본) */
+export const RoomModelBody = z.object({ agent: AgentId, model: ChatModel.optional(), effort: z.enum(CHAT_EFFORTS).optional() }).strict()
+export const RoomAgentBody =z.object({ agent: AgentId }).strict()
 export const RoomRulesBody = RoomRules.partial().strict()
 /** POST /agent-room/host/ask: 방장이 방 사람 하나에게 묻는다 (room_ask) */
 export const RoomAskBody = z.object({ agent: AgentId, question: z.string().trim().min(1).max(8000) }).strict()
@@ -333,16 +353,13 @@ export type RoomAnswer = z.infer<typeof RoomAnswer>
 
 /**
  * GET /agent-central: 중앙 대화 id (아직 없으면 없음)와 하위 대화.
- * held = 자리를 기다리는 앱 고치기 (at = 맡긴 때), feedback = 사용자가 답할 피드백 가운데 하위 대화가 맡지 않은 것 (작업 현황의 「내 차례」, 11/19)
+ * held = 자리를 기다리는 앱 고치기 (at = 맡긴 때)
  */
 export const CentralState = z.object({
   id: z.string().optional(), kids: z.array(CentralKid), app: z.boolean(),
   /** 이 컴퓨터에서 고칠 수 있는 다른 앱 (chat_open app, 11/20) */
   apps: z.array(OtherApp).optional(),
   held: z.array(z.object({ title: z.string(), at: z.string().optional() }).strict()).optional(),
-  feedback: z.array(z.object({ key: z.string(), target: z.string(), text: z.string(), at: z.string() }).strict()).optional(),
-  /** 중앙의 하위 대화가 아닌 대화 가운데 비정상 종료로 멈춘 것 (작업 현황의 「내 차례」, 11/20). count = 그 대화의 비정상 종료 횟수 */
-  crashed: z.array(z.object({ id: z.string(), rid: z.string(), title: z.string(), at: z.string(), text: z.string(), count: z.number() }).strict()).optional(),
   /** 중앙 방 (11/20) */
   room: RoomState.optional(),
 }).strict()
@@ -351,7 +368,7 @@ export const CentralMessageBody = z.object({
   text: message.text, attach: message.attach, view: message.view,
   /** 중앙을 처음 열 때만: 모델 · 생각 깊이 · 계정 (11/20 시안 5절). 열린 뒤에는 입력란 메뉴로 바꾼다 */
   start: z.object({ model: ChatModel, effort: z.enum(CHAT_EFFORTS), account: z.string().min(1).max(40) }).partial().strict().optional(),
-}).strict()
+}).strict().refine(hasContent, EMPTY)
 /** POST /agent-central/open: 중앙이 하위 대화를 연다. project = 프로젝트 작성, feedback = 피드백 키, task = 맡길 일 (사용자 원문을 그대로 붙인다) */
 export const CentralOpenBody = z.object({
   role: z.enum(CENTRAL_ROLES), title: z.string().trim().min(1).max(60), task: z.string().trim().min(1).max(20000),

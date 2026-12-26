@@ -10,6 +10,7 @@ import { deviceAuthOf } from './claudeAccounts.js'
 import { devicePath, otherDevices, setDeviceJobs, writeDevice, type DeviceRecord } from './devices.js'
 import { DeviceHub, JOB_HOLD_MS, SERVER_FILE, markJob, readServerConfig, replyFromServer } from './deviceServer.js'
 import { samplePhone } from './phone.js'
+import { SCREEN, passedPassword, withPassword } from './testPassword.js'
 
 let tmp = ''
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); if (tmp) fs.rmSync(tmp, { recursive: true, force: true }) })
@@ -71,16 +72,17 @@ describe('API: 계정 일', () => {
     const dir = mk()
     const backup = path.join(dir, 'backup')
     fs.mkdirSync(backup)
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, phone: samplePhone() })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone() })
     try {
-      await app.inject({ method: 'POST', url: '/api/devices/server' })
+      await app.inject({ method: 'POST', headers: SCREEN, url: '/api/devices/server' })
       const secret = readServerConfig([backup])!.secret
       const beat = () => app.inject({ method: 'POST', url: '/api/devices/beat', headers: { 'x-rw-device-key': secret }, payload: rec() })
       await beat()
       const url = '/api/devices/laptop/account-jobs'
       expect((await app.inject({ method: 'POST', url, headers: { 'x-rw-agent': 'claude' }, payload: ADD })).statusCode).toBe(403)
-      expect((await app.inject({ method: 'POST', url, payload: { op: 'code', kind: 'claude', id: 'lab' } })).statusCode).toBe(400)
-      const asked = await app.inject({ method: 'POST', url, payload: ADD })
+      expect((await app.inject({ method: 'POST', url, payload: ADD })).statusCode).toBe(403)
+      expect((await app.inject({ method: 'POST', url, headers: { 'x-rw-screen': '1' }, payload: { op: 'code', kind: 'claude', id: 'lab' } })).statusCode).toBe(400)
+      const asked = await app.inject({ method: 'POST', url, headers: { 'x-rw-screen': '1' }, payload: ADD })
       expect(asked.statusCode).toBe(200)
       expect(asked.json().devices.find((d: { name: string }) => d.name === 'laptop').jobs).toBe(1)
       expect((await beat()).json().jobs).toEqual([ADD])
@@ -104,12 +106,12 @@ describe('API: 계정 일', () => {
       return new Response(JSON.stringify(url.endsWith('/beat') ? reply : { ok: true }), { status: 200 })
     })
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, phone: samplePhone() })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone() })
     const ran: string[] = []
     setDeviceJobs('codex', { busy: () => false, run: (j) => { ran.push(j.op) } })
     setDeviceJobs('claude', { busy: () => false, run: () => { throw new Error('그 기기에 그 계정이 없습니다') } })
     try {
-      expect((await app.inject({ method: 'POST', url: '/api/devices/laptop/account-jobs', payload: ADD })).statusCode).toBe(200)
+      expect((await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'POST', url: '/api/devices/laptop/account-jobs', payload: ADD })).statusCode).toBe(200)
       await vi.advanceTimersByTimeAsync(0)
       expect(calls[0]).toEqual({ url: 'https://far-server.example/api/devices/remote-account', key: 's3cret', body: { name: 'laptop', job: ADD } })
       // 걸린 60초(처음 10초) 타이머를 기다리지 않고 바로 알린다
@@ -123,13 +125,13 @@ describe('API: 계정 일', () => {
   })
 
   it('예제 모드: 맥북의 로그인이 풀린 Codex 계정에 로그인을 걸면 주소와 코드가 보이고, 코드를 넣으면 로그인된다', async () => {
-    const app = buildApp({ sandbox: true, configDir: path.join(mk(), 'config') })
+    const app = buildApp({ sandbox: true, ...withPassword(path.join(mk(), 'config')) })
     try {
       const lab2 = (v: { devices: { name: string; accounts: { id?: string }[] }[] }) => v.devices.find((d) => d.name === 'laptop')!.accounts.find((a) => a.id === 'lab2')
       expect(lab2((await app.inject({ method: 'GET', url: '/api/devices' })).json())).toMatchObject({ off: true })
-      const signing = (await app.inject({ method: 'POST', url: '/api/devices/laptop/account-jobs', payload: { op: 'login', kind: 'codex', id: 'lab2' } })).json()
+      const signing = (await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'POST', url: '/api/devices/laptop/account-jobs', payload: { op: 'login', kind: 'codex', id: 'lab2' } })).json()
       expect(lab2(signing)).toMatchObject({ off: true, signing: { url: 'https://auth.openai.com/codex/device', userCode: 'ABCD-1234' } })
-      const done = (await app.inject({ method: 'POST', url: '/api/devices/laptop/account-jobs', payload: { op: 'code', kind: 'codex', id: 'lab2', code: 'x' } })).json()
+      const done = (await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'POST', url: '/api/devices/laptop/account-jobs', payload: { op: 'code', kind: 'codex', id: 'lab2', code: 'x' } })).json()
       expect(lab2(done)).not.toHaveProperty('signing')
       expect(lab2(done)).not.toHaveProperty('off')
     } finally { await app.close() }

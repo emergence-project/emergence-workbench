@@ -61,11 +61,13 @@ body.feedback-on .toast { bottom: 76px; }
 /* 표 한 장: 시각 · 남긴 이 · 상태 · 유형 · 피드백 · 부위 · › */
 .page-body.fbp-wide { max-width: 1120px; }
 .fbp-table-box { container-type: inline-size; }
+/* 표 위 한 줄: 이 목록에 없는 에이전트 차례의 수 */
+.fbp-rest { margin: 0 0 var(--sp-4); font-size: var(--fs-sm); }
 .fbp-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-sm); }
 .fbp-table col.c-when { width: 104px; } .fbp-table col.c-who { width: 92px; } .fbp-table col.c-state { width: 132px; }
 .fbp-table col.c-kind { width: 56px; } .fbp-table col.c-spot { width: 160px; } .fbp-table col.c-open { width: 40px; }
-/* 에이전트 제안 표: 영어 머리(Importance · Urgency · Screening)와 값은 56px에 들지 않는다. 한국어 폭은 그대로 */
-:lang(en) .fbp-table col.c-type { width: 80px; } :lang(en) .fbp-table col.c-level { width: 96px; } :lang(en) .fbp-table col.c-urgency { width: 84px; } :lang(en) .fbp-table col.c-screen { width: 112px; }
+/* 사용자 피드백 표의 유형(Suggestion)과 에이전트 제안 표: 영어 머리(Importance · Urgency · Screening)와 값은 56px에 들지 않는다. 한국어 폭은 그대로 */
+:lang(en) .fbp-table col.c-kind { width: 88px; } :lang(en) .fbp-table col.c-type { width: 80px; } :lang(en) .fbp-table col.c-level { width: 96px; } :lang(en) .fbp-table col.c-urgency { width: 84px; } :lang(en) .fbp-table col.c-screen { width: 112px; }
 .fbp-table th { text-align: left; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-3); padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--line-strong); white-space: nowrap; }
 /* 부품 예외: 정렬한 열은 진하게 (inherit과 함께면 strong이 진다) */
 .fbp-sort.on { color: var(--text); }
@@ -189,7 +191,7 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbp-newver { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text-2); background: var(--bg-side); border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-3); }
 .fbp-rep-foot { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--line); }
 .fbp-rep-foot .fbp-earlier { padding-top: 0; border-top: 0; flex: 1 1 auto; }
-.fbp-rep-foot:not(:has(> *)) { display: none; }
+.fbp-rep-foot:empty { display: none; }
 .fbp-chat-now { font-size: var(--fs-xs); margin-left: auto; }
 /* 고치기: 상자 없이 같은 표에서. 고칠 칸은 옅은 밑줄, 누른 칸은 옅은 바탕 + 진한 밑줄. 흐린 칸 · 그림 · 행동 줄은 고칠 수 없다 */
 .fbp-ed { display: block; width: 100%; margin: 0; padding: 0 2px; resize: none; overflow: hidden; font: inherit; color: inherit; line-height: inherit; background: transparent; border: 0; border-radius: var(--r-xs); box-shadow: inset 0 -1px 0 var(--line-strong); outline: none; }
@@ -220,6 +222,8 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbp-talk-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin-top: var(--sp-3); font-size: var(--fs-xs); color: var(--text-3); }
 .fbp-talk-head > b { font-weight: var(--fw-strong); }
 .fbp-talk-head .sp { flex: 1; }
+/* 자동 처리를 켠 항목의 대화 (12/23): 여느 에이전트 대화 그대로. 표 안이라 높이만 묶고 줄들이 스스로 스크롤한다 */
+.fbp-own { display: flex; flex-direction: column; max-height: 70vh; min-height: 0; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); }
 .fbt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .fbt-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-bottom: var(--sp-2); }
 .fbt-item.me { align-items: flex-end; }
@@ -261,6 +265,14 @@ body:has(.overlay, .quick) .fb-toggle:not(.on, :hover) { background: var(--bg); 
 .fbp-picture { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
 /* 답 입력란 (Conversation.tsx ComposeBox): 상자는 에이전트 대화의 작은 입력란 .ac-composer.ac-composer-sm (11/30 사용자 결정 안 A).
    여기는 글칸이 글에 맞춰 늘어나는 높이 한도와 아래 줄(종류 고르기 · 오류 · 둥근 ↑) 배치만 */
+.ac-composer.fbp-compose { padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-2); }
+.fbp-compose-line > .icon-btn, .fbp-compose-line > .ac-send { align-self: flex-end; }
+.fbp-compose-line > .icon-btn { margin-bottom: 2px; }
+.fbp-compose:focus-within { border-color: var(--link); }
+.fbp-compose-line { display: flex; align-items: flex-end; gap: var(--sp-1); }
+.fbp-compose-line > .ac-input { flex: 1; min-width: 0; }
+.fbp-compose-line > .ac-input textarea { display: block; }
+.fbp-compose .ac-send { width: 26px; height: 26px; }
 .fbp-compose .ac-input textarea { resize: none; max-height: 50vh; overflow-y: auto; }
 .fbp-compose > .muted { padding: 2px; font-size: var(--fs-sm); }
 .fbp-compose-wrap { display: flex; flex-direction: column; gap: var(--sp-2); }
@@ -291,9 +303,6 @@ body:has(.overlay, .quick) .fb-toggle:not(.on, :hover) { background: var(--bg); 
 .fbp-opinion { align-self: flex-start; }
 /* 피드백 시안 (11/19 FeedbackMockups.tsx): 보고서 · 대화 글 아래 작은 그림. 크게 본 채로 「이 시안으로 진행」 · 「논의」 */
 .fbp-mockup-decide { display: flex; flex-direction: column; gap: var(--sp-1); }
-.fbp-mockup-decide-row { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
-/* 12/18 그림 + 대화: 글칸 아래 줄은 오른쪽 ↑. 그 아래 「이 시안으로 진행」은 칸 폭 */
-.fbp-mockup-decide-row > .ac-send { margin-left: auto; }
 .fbp-mockup-decide > [data-ui="시안으로 진행"] { justify-content: center; }
 /* 크게 본 시안 오른쪽 칸의 주고받은 대화 (11/23 피드백: 크게 보기가 아래 대화를 덮어 논의할 때 이력이 안 보였다) */
 .fbp-mockup-thread { display: flex; flex-direction: column; gap: var(--sp-1); min-height: 0; overflow: auto; margin-bottom: var(--sp-2); }

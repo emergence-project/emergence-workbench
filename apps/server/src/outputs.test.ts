@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { BIG, listOutputs, outputSlug, parseOutput } from './outputs.js'
+import { invalidateProjects } from './projectReadCache.js'
 import { app, R, repo, tmp, useSampleApp } from './testkit.js'
 import { Workbench } from './workbench.js'
 
@@ -11,6 +12,8 @@ useSampleApp()
 
 const AGENT = { 'x-rw-agent': 'claude-code' }
 const list = async () => (await app.inject({ method: 'GET', url: `${R}/outputs` })).json() as { outputs: { id: string; name: string; state: string; stored: string; versions: { n: number; by: string; title?: string; kept: boolean }[]; hash: string; uses: { kind: string; ref: string }[]; outsideGit: boolean; preview: string; text?: string; kind: string }[]; tidy: { ids: string[] } }
+// 목록은 노트를 캐시로 읽는다. 앱에서는 파일 알림이 캐시를 비운다: 시험은 파일을 바로 쓰므로 그 일을 대신 한다
+const noticed = () => invalidateProjects(app.registry)
 const add = (payload: Record<string, unknown>, headers: Record<string, string> = AGENT) => app.inject({ method: 'POST', url: `${R}/outputs`, headers, payload })
 
 describe('작업물', () => {
@@ -59,6 +62,7 @@ describe('작업물', () => {
     const note = path.join(repo, 'workbench/notes/out-use')
     fs.mkdirSync(note, { recursive: true })
     fs.writeFileSync(path.join(note, 'note.md'), `# 근거\n\n[점검](../../outputs/${o.id}/report.md)\n`)
+    noticed()
     const used = (await list()).outputs.find((x) => x.id === o.id)!
     expect(used.state).toBe('used')
     expect(used.stored).toBe('checked')
@@ -74,6 +78,7 @@ describe('작업물', () => {
     expect(both.uses.map((u) => [u.kind, u.ref])).toEqual([['note', 'workbench/notes/out-use/note.md'], ['attempt', 'out-flow/a']])
     fs.rmSync(note, { recursive: true })
     fs.rmSync(flow, { recursive: true })
+    noticed()
     expect((await list()).outputs.find((x) => x.id === o.id)!.state).toBe('checked')
   })
 

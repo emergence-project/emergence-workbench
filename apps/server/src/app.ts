@@ -1,4 +1,4 @@
-import { LIBRARY_RID, setCoreLang } from '@rw/core'
+import { agentTurns, LIBRARY_RID, setCoreLang } from '@rw/core'
 import path from 'node:path'
 import chokidar, { type FSWatcher } from 'chokidar'
 import websocket from '@fastify/websocket'
@@ -13,7 +13,7 @@ import { Registry } from './registry.js'
 import { writeStatusFor } from './agentStatus.js'
 import { migrateJournalTodos } from './todos.js'
 import { watchWorkbench, type WorkbenchEvent } from './watcher.js'
-import { watchLibrary } from './libraryWatch.js'
+import { isPaperRecord, watchLibrary } from './libraryWatch.js'
 import { Workbench, ConflictError, WorkbenchError } from './workbench.js'
 import { LibraryReadIndex } from './libraryReadIndex.js'
 import { migrateLibraryPaperNotes } from './papers.js'
@@ -24,6 +24,9 @@ import { registerApiIndex } from './routes/apiIndex.js'
 import { registerResearches } from './routes/researches.js'
 import { registerSettings } from './routes/settings.js'
 import { registerAppFolders } from './routes/appFolders.js'
+import { registerAppBox } from './routes/appBox.js'
+import { AppPassword, PasswordRefused } from './appPassword.js'
+import { registerAppPassword } from './routes/appPassword.js'
 import { registerAppVersion } from './routes/appVersion.js'
 import { registerCentralRepos } from './routes/centralRepos.js'
 import { registerCentralTidy } from './routes/centralTidy.js'
@@ -34,6 +37,13 @@ import { appendFeedback, feedbackKey, listAllFeedback } from './feedback.js'
 import { outsideApp } from './adminApp.js'
 import type { AppPush } from './appPush.js'
 import { registerAbout } from './routes/about.js'
+import { registerAgentEnvironments } from './routes/agentEnvironments.js'
+import { registerEnvFolders } from './routes/envFolders.js'
+import { bansOf, refusal, toolFolders } from './envFolders.js'
+import { appFile } from './agentPaths.js'
+import { registerAppDocs } from './routes/appDocs.js'
+import { registerAppEntrust } from './routes/entrust.js'
+import { setWorkPlaces } from './devStatus.js'
 import { registerProtectedEdit } from './routes/protectedEdit.js'
 import { registerRules } from './routes/rules.js'
 import { registerNames } from './routes/names.js'
@@ -64,11 +74,14 @@ import { registerMemos } from './routes/memos.js'
 import { MEMO_DIR } from './looseMemos.js'
 import { registerTopics } from './routes/topics.js'
 import { registerBackup } from './routes/backup.js'
+import { registerStorage } from './routes/storage.js'
 import { registerLatexSetup } from './routes/latexSetup.js'
 import { registerTex } from './routes/tex.js'
 import { setUserLatexFilesDir } from './latexFiles.js'
+import { useTexBox } from './texBox.js'
 import { registerNetwork } from './routes/network.js'
 import { registerNoteTrash } from './routes/noteTrash.js'
+import { registerWriteCopies } from './routes/writeCopies.js'
 import { registerDocs } from './routes/docs.js'
 import { registerSearch } from './routes/search.js'
 import { registerLearn } from './routes/learn.js'
@@ -90,7 +103,7 @@ import { appWorktrees, otherApps, type AppWork } from './appWorktree.js'
 import { otherAppsIn } from './otherAppsConfig.js'
 import { registerCommonRules } from './routes/commonRules.js'
 import { allowedRequest, extraHosts, fileResponseHeaders, oddPath } from './hostGuard.js'
-import { phoneRequestOk, samplePhone, tailscalePhone, type Phone } from './phone.js'
+import { phoneRequestOk, readPhoneUntilReady, samplePhone, tailscalePhone, type Phone } from './phone.js'
 import { registerPhone } from './routes/phone.js'
 import { registerMultiDevice } from './routes/multiDevice.js'
 import { Google } from './google.js'
@@ -184,6 +197,8 @@ export interface AppOptions {
   /** 맥에만 있는 workbench/의 백업 (실사용만): 앱이 쓰는 백업 저장소 사본 폴더, GitHub 주소, 저절로 올리는 간격(ms) */
   /** remote가 비어 있으면 설정의 개인 저장소를 맞출 때마다 읽는다 (설치판: 로그인한 뒤에 정한다) */
   backup?: { dir: string; remote: string | null; intervalMs?: number; settings?: string }
+  /** 앱 비밀번호 (기본: 설정 폴더. 테스트에서 해시를 빠르게) */
+  appPassword?: AppPassword
   /** 폰에서 보기 (기본: 이 맥의 Tailscale. 예제 모드는 가짜, 테스트에서 바꿈) */
   phone?: Phone
   /** 대화를 서버로 넘길 때 쓰는 연결 (시험에서 바꾼다, routes/chatPlace.ts) */
@@ -196,6 +211,8 @@ export interface AppOptions {
   key?: string
   /** 열쇠를 요구하는가, 오래 두는가 (기본: 설치판처럼 요구하고, 켤 때마다 바뀐다) */
   keyMode?: KeyMode
+  /** 앱 개발 대화의 격리 켜기 (routes/appBox.ts): 운영체제 · 이 서버가 등록된 서비스인가 · 격리를 띄울 수 있나 · 앱을 다시 시작하는 일 (시험에서 바꾼다) */
+  appBox?: { platform?: NodeJS.Platform; service?: () => boolean; ready?: () => { ready: boolean; why?: string }; start?: (root: string, configDir: string, chrome: boolean, failed: () => void) => void }
   /** 앱 안의 GitHub 로그인 (기본: 이 OS의 보안 저장소와 진짜 GitHub. 예제 모드는 가짜 GitHub, 테스트에서 바꿈) */
   account?: GithubAccount
 }
@@ -207,6 +224,7 @@ export interface AppOptions {
 export const READ_ONLY_REQUESTS = new Set([
   'POST /api/researches/inspect',
   'POST /api/figures/open',
+  'POST /api/app-docs/open',
   'POST /api/researches/:rid/materials/:name/open',
   'POST /api/researches/:rid/notes/reveal',
   'POST /api/researches/:rid/agent-status',
@@ -237,6 +255,8 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   // 설정 › 기능: 이 컴퓨터의 플러그인 설치 상태를 현황 · 검사 · 개요가 읽게 한다
   setPluginStates(registry.plugins, opts.plugins ?? SERVER_PLUGINS)
   setUserLatexFilesDir(opts.configDir)
+  const own = { configDir: opts.configDir, appRoots: [appFile('')] }
+  useTexBox({ configDir: opts.configDir, tools: () => toolFolders(own), refused: (dir) => refusal(dir, bansOf(own)) !== undefined })
   // maxParamLength: 개념노트 id가 라이브러리 안 경로라(명세 86) 한글 경로는 주소에서 글자마다 9자가 된다. 기본 100이면 404가 난다
   const app = Fastify({ logger: false, bodyLimit: 5 * 1024 * 1024, maxParamLength: 4000 }) as unknown as FastifyInstance & { registry: Registry }
   app.decorate('registry', registry)
@@ -362,6 +382,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   app.setErrorHandler((err, _req, reply) => {
     // 409에는 지금 파일의 hash를 붙인다(ConflictError): 라우트마다 감싸지 않아도 화면이 다시 읽고 고를 수 있다
     if (err instanceof ConflictError) return reply.status(409).send({ error: err.message, currentHash: err.currentHash } satisfies ErrorReply)
+    if (err instanceof PasswordRefused) return reply.status(err.status).send({ error: err.message, password: err.password } satisfies ErrorReply)
     if (err instanceof WorkbenchError) return reply.status(err.status).send({ error: err.message } satisfies ErrorReply)
     // 바깥 서버(arXiv 등)에 닿지 못한 것은 서버 버그가 아니다: "fetch failed" 대신 읽을 수 있는 말로
     if (isUnreachable(err)) return reply.status(502).send({ error: unreachableMessage(err) } satisfies ErrorReply)
@@ -429,7 +450,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
     if (!lib) return
     const w = watchLibrary(lib, (part, file) => {
       if (part === 'figures') libraryReads?.invalidateFigures()
-      else if (part === 'papers' || (part === 'records' && file.startsWith('workbench/comments/paper-'))) libraryReads?.invalidatePapers()
+      else if (part === 'papers' || (part === 'records' && isPaperRecord(file))) libraryReads?.invalidatePapers()
       else if (part === 'concepts') libraryReads?.invalidate()
       if (part === 'tasks') broadcast({ type: 'tasks', research: LIBRARY_RID, id: path.basename(file).replace(/\.(md|runs\.jsonl)$/, '') })
       else broadcast({ type: 'library', research: null, part, file })
@@ -449,16 +470,19 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   // 같은 SQLite 연결의 쓰기 트랜잭션이 나눠 돌아갈 때는 색인을 쓰는 요청만 기다린다.
   app.addHook('preHandler', async (req) => {
     if (['/api/concepts/list', '/api/concepts/subjects', '/api/concepts/resolve', '/api/concepts/search', '/api/concepts/rows', '/api/concepts/brief',
-      '/api/concepts/:id/links', '/api/researches/:rid/notes/links'].includes(req.routeOptions.url ?? '')) await conceptIndex()?.ready()
+      '/api/concepts/:id/links', '/api/researches/:rid/notes/links', '/api/concepts/missing', '/api/concepts/relink', '/api/concepts/relink/undo',
+      '/api/agent-edits/write', '/api/agent-edits/new-concept', '/api/researches/:rid/citations/unsummarized'].includes(req.routeOptions.url ?? '')) await conceptIndex()?.ready()
   })
   const clients = () => sockets.windows()
   // 앱 안의 GitHub 로그인 (githubAccount.ts): 저장한 계정이 있으면 켤 때 git에 건다
   const account = opts.account ?? new GithubAccount(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir), opts.sandbox ? sampleGithubFetch() : fetch, () => broadcast({ type: 'account', research: null }))
   if (!opts.account && !opts.sandbox) void account.load().catch((e: unknown) => console.warn(`GitHub 로그인을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`))
-  const ctx: RouteContext = { registry, opts, broadcast, clients, wbOf, taskWbOf, ensureWatch, watchers, repoPath, recordsRoot, conceptIndex, libraryReads, account }
+  const password = opts.appPassword ?? new AppPassword(opts.configDir)
+  const ctx: RouteContext = { registry, opts, broadcast, clients, wbOf, taskWbOf, ensureWatch, watchers, repoPath, recordsRoot, conceptIndex, libraryReads, account, password }
+  registerApiIndex(app, ctx) // 맨 앞: 뒤에 등록되는 경로를 모아 GET /api로 보여 준다
+  registerAppPassword(app, ctx) // 다른 문(preHandler)보다 먼저: 앱 비밀번호를 확인하고 요청 몸에서 뺀다
   // 대화를 서버에서 (3단계): 대화 라우트보다 먼저 걸어, 서버로 정한 컴퓨터가 있으면 대화 요청을 그리로 넘긴다
   registerChatPlace(app, ctx, opts.chatPlace)
-  registerApiIndex(app, ctx) // 맨 앞: 뒤에 등록되는 경로를 모아 GET /api로 보여 준다
   registerAgentFileCommits(app, ctx) // 에이전트가 MCP로 만든 파일을 커밋해 올린다 (훅만, 경로 없음)
   registerResearches(app, ctx)
   registerDeadlines(app, ctx)
@@ -479,12 +503,16 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerSettings(app, ctx)
   registerAppFolders(app, ctx)
   registerAppVersion(app, ctx)
+  registerAppBox(app, ctx)
+  registerEnvFolders(app, ctx)
   registerCentralRepos(app, ctx)
   registerCentralTidy(app, ctx)
   registerSetup(app, ctx)
   registerCommonRules(app, ctx)
   registerFeedback(app, ctx)
   registerAbout(app, ctx)
+  registerAgentEnvironments(app, ctx)
+  setWorkPlaces(() => ({ work: registry.workFolder, chats: path.join(opts.configDir, 'agent-worktrees') }))
   registerRules(app, ctx)
   registerNames(app)
   registerPlugins(app, ctx)
@@ -506,6 +534,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerJournal(app, ctx)
   registerComments(app, ctx)
   registerRecordArchive(app, ctx)
+  registerStorage(app, ctx)
   registerTopics(app, ctx)
   // 계정으로 맞추기(설치판)는 백업(계정 저장소와 맞추기)을 부른다
   const runBackup = registerBackup(app, ctx)
@@ -513,12 +542,14 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   const seePhone = (st: { on: boolean; host: string | null; login: string | null }) => { setAppHosts(st.host ? [st.host] : []); phoneSeen = st.on ? { host: st.host, login: st.login } : { host: null, login: null } }
   registerPhone(app, phone, seePhone)
   registerMultiDevice(app, ctx, () => phoneSeen.host !== null)
-  // serve 설정은 tailscaled가 기억하므로, 시작할 때 한 번 읽어 폰에서 오는 요청을 받을 준비를 한다
-  if (opts.port) void phone.status(opts.port).then(seePhone).catch(() => {})
+  // serve 설정은 tailscaled가 기억하므로, 시작할 때 읽어 폰에서 오는 요청을 받을 준비를 한다 (Tailscale이 늦게 켜지면 준비될 때까지 다시 읽는다)
+  const port = opts.port
+  if (port) { const stop = readPhoneUntilReady(() => phone.status(port), seePhone, () => phoneSeen); app.addHook('onClose', async () => stop()) }
   registerLatexSetup(app, ctx)
   registerTex(app, ctx)
   registerNetwork(app, ctx)
   registerNoteTrash(app, ctx)
+  registerWriteCopies(app, ctx)
   registerDocs(app, ctx)
   registerSearch(app, ctx)
   registerLearn(app, ctx)
@@ -538,7 +569,10 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
     : undefined)
   // 화면 요소 첨부에 소스 파일:줄을 붙일 앱 저장소 (agentUiFiles.ts, 11/30)
   setUiSource(opts.appRepo?.root)
-  const appWork = opts.agentApp ?? (opts.appRepo && !outsideApp(opts) ? appWorktrees(opts.appRepo.root, path.join(opts.configDir, 'agent-worktrees'), opts.personalDir) : undefined)
+  const mainWork = opts.agentApp ?? (opts.appRepo && !outsideApp(opts) ? appWorktrees(opts.appRepo.root, path.join(opts.configDir, 'agent-worktrees'), opts.personalDir) : undefined)
+  // 앱 문서의 고치기 · 승인. 승인을 취소한 명세의 PR을 막는 합치기를 돌려준다: 아래의 대화들은 그것을 쓴다
+  const appWork = registerAppDocs(app, ctx, feedbackDir ? () => listAllFeedback(feedbackDir).filter((e) => agentTurns(e).length).length : undefined, mainWork)
+  registerAppEntrust(app, ctx, mainWork)
   registerProtectedEdit(app, opts.configDir, appWork)
   registerAgentChats(app, ctx, opts.agentRunner, appWork, otherWork)
   registerAgentHooks(app, ctx)

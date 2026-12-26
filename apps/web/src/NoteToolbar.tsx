@@ -24,6 +24,13 @@ export const EDIT_VIEWS: { id: EditView; label: string; tip: string }[] = [
   { id: 'live', label: t('바로 보기', 'Live'), tip: t('커서가 있는 줄만 원문으로 보이고 나머지는 미리보기', 'Only the cursor line shows as source; the rest is preview') },
 ]
 
+/** 고칠 때의 보기 고르기 (노트 머리줄과 앱 문서의 편집기가 함께 쓴다) */
+export function EditViewPick({ view, onView }: { view: EditView; onView(v: EditView): void }) {
+  return <Segmented small className="nt-view" role="radiogroup" aria-label={t('보기', 'View')} data-ui="편집 보기">
+    {EDIT_VIEWS.map((v) => <button key={v.id} className={view === v.id ? 'on' : ''} role="radio" aria-checked={view === v.id} title={v.tip} onClick={() => onView(v.id)}>{v.label}</button>)}
+  </Segmented>
+}
+
 /** "저장됨 · 3분 전". 30초마다 다시 그린다 */
 function useSaveLabel(save: ToolbarSave, at?: number | null) {
   const [, tick] = useState(0)
@@ -77,9 +84,7 @@ export function NoteToolbar({ ui = '노트 도구 줄', title, status, save, sav
     <div className="note-toolbar" data-ui={ui}>
       <div className={`nt-row${hasView ? ' bar3 nt-with-view' : ''}`}>
         <div className="nt-left">{editing && title}{status}</div>
-        {hasView && <Segmented small className="nt-view" role="radiogroup" aria-label={t('보기', 'View')} data-ui="편집 보기">
-            {EDIT_VIEWS.map((v) => <button key={v.id} className={view === v.id ? 'on' : ''} role="radio" aria-checked={view === v.id} title={v.tip} onClick={() => onView(v.id)}>{v.label}</button>)}
-          </Segmented>}
+        {hasView && <EditViewPick view={view} onView={onView} />}
         <div className="nt-right">
           <span className="nt-state" data-ui={saveUi}>
             <span className={`save-state ${save}`} data-ui="저장 상태" title={saveLabel} role="status">
@@ -104,9 +109,10 @@ export function NoteToolbar({ ui = '노트 도구 줄', title, status, save, sav
   )
 }
 
-/** 도구 줄로 옮겨도 이름을 저장하는 경로는 호출하는 화면에 그대로 둔다. */
-export function NoteTitleInput({ title, draft, onDraft }: { title: string; draft?: string; onDraft(v: string): void }) {
-  return <input className="note-title-input" data-ui="노트 이름" aria-label={t('노트 이름', 'Note name')} title={draft ?? title} value={draft ?? title} size={Math.max(1, (draft ?? title).length)} maxLength={120} onChange={(e) => onDraft(e.target.value)} />
+/** 도구 줄로 옮겨도 이름을 저장하는 경로는 호출하는 화면에 그대로 둔다. Enter와 Esc는 눈(「보기로」)과 같다 */
+export function NoteTitleInput({ title, draft, onDraft, onDone }: { title: string; draft?: string; onDraft(v: string): void; onDone?(): void }) {
+  return <input className="note-title-input" data-ui="노트 이름" aria-label={t('노트 이름', 'Note name')} title={draft ?? title} value={draft ?? title} size={Math.max(1, (draft ?? title).length)} maxLength={120} onChange={(e) => onDraft(e.target.value)}
+    onKeyDown={onDone && ((e) => { if ((e.key === 'Enter' || e.key === 'Escape') && !e.nativeEvent.isComposing) { e.preventDefault(); onDone() } })} />
 }
 
 /** 읽는 본문의 큰 제목. 고치는 중 제목은 도구 줄에 둔다. */

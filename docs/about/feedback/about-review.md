@@ -3,7 +3,7 @@ id: about-review
 card: feature
 tier: default
 status: done
-definition: layout/feedback
+definition: ext/feedback
 title: { ko: 소개 확인과 고치기, en: Reviewing and fixing the About }
 goal:
   ko: 사용자는 소개를 고친 업데이트마다 바뀐 문장을 보고 승인하거나 의견을 보내고, 고칠 글을 모아 피드백으로 보낸다.
@@ -26,7 +26,7 @@ code:
 - 확인은 카드마다 받습니다. 「승인」을 누르면 카드가 「확인한 것」으로 옮겨 가고 카드에 승인한 날이 남고, 한 절의 카드가 모두 확인되면 그 절이 확인함이 됩니다. 확인하지 않은 카드가 있는 절에는 「확인 전」이 저절로 붙습니다.
   - 확인 전 표시(절 제목 옆 · 쪽 목록 · 머리줄의 수 · 기본정보)를 누르면 이력이 열려 그 절의 가장 최근 확인 전 카드로 갑니다. 이렇게 연 이력은 기억하지 않아, 다음에 소개를 열면 고른 보기로 열립니다.
   - 에이전트의 물음이 있는 절은 그 절의 가장 최근 확인 전 카드 안에 물음이 한 줄로 보입니다.
-  - 머리줄의 수는 확인 전인 절 수이고, 레일 소개 단추에도 같은 수가 옅게 보입니다. 결정을 기다리는 규칙 · 실험이 있으면 그 수가 대신 주황으로 보입니다. 확인 전인 절은 알림 종의 답할 것에 들지 않습니다. 수는 「승인」을 눌러야 줄고, 의견을 보내도 줄지 않습니다.
+  - 머리줄의 수는 확인 전인 절 수이고, 레일 「앱 문서」 단추에도 같은 수가 옅게 보입니다. 결정을 기다리는 규칙 · 실험이 있으면 그 수가 대신 주황으로 보입니다. 확인 전인 절은 알림 종의 답할 것에 들지 않습니다. 수는 「승인」을 눌러야 줄고, 의견을 보내도 줄지 않습니다.
 - 「의견 보내기」로 적은 글은 피드백으로 남습니다(11/20). 보낸 의견은 카드 아래에 의견마다 한 줄로 남고, 처리 상태와 「내 차례」 표시가 붙으며, 피드백 화면의 그 항목으로 갑니다(11/30). 피드백 기록에서 읽으므로 소개를 새로 열어도 남습니다.
 - 전후 보기: 카드를 누르면 본문이 그 절로 가고, 그 업데이트가 바꾼 문장(그 업데이트 전후 소개 글을 비교해 새로 생긴 문장)에 노란 하이라이트가 붙습니다(11/20). 요약은 전체로 펼쳐집니다.
   - 확인 전 카드면 요약 줄마다 그 문장을 인용한 의견 하나를 피드백으로 남깁니다. 보낸 줄은 사용자 차례가 아니므로 주황이 아니라 진한 회색으로 남습니다(12/2).
@@ -87,7 +87,7 @@ code:
 - Review happens per card. "Approve" moves the card into "Reviewed" and leaves the date the user approved on it, and when every card of a section is reviewed, the section is reviewed. A section with a card not reviewed gets "Not reviewed" on its own.
   - Clicking a not-reviewed mark (beside the section title, in the page list, the count in the header row, or the basic info) opens History at that section's newest card not reviewed. History opened this way is not remembered, so About opens next time in the view the user chose.
   - For a section with an agent's question, the question shows on one line in that section's newest card not reviewed.
-  - The count in the header row is the number of sections not reviewed; the About button on the rail shows the same number as a pale count. When rules or experiments wait for a decision, their number shows in orange instead. Sections not reviewed are not among the bell's things to answer. Only "Approve" lowers the count; sending a comment does not.
+  - The count in the header row is the number of sections not reviewed; the App docs button on the rail shows the same number as a pale count. When rules or experiments wait for a decision, their number shows in orange instead. Sections not reviewed are not among the bell's things to answer. Only "Approve" lowers the count; sending a comment does not.
 - What the user writes with "Send comment" is saved as feedback (11/20). Sent comments stay under the card, one row each, with the handling state and a "Your turn" mark, and lead to that item on the Feedback screen (11/30). They are read from the feedback record, so they stay when the user opens About again.
 - Before and after: clicking a card moves the text to that section and puts a yellow highlight on the sentences that update changed (the sentences new in the About text since before that update, 11/20). The summary opens in full.
   - On a card not reviewed, each summary line can get one comment quoting that sentence, saved as feedback. A sent line is not the user's turn, so it stays dark gray, not orange (12/2).

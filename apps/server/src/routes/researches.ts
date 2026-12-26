@@ -22,24 +22,22 @@ export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: 
 
   /**
    * 왼쪽 띠의 프로젝트 버튼에 붙는 수와 첫 화면의 "확인 필요" 점: 프로젝트마다 확인이 필요한 노트(첫 화면의 tree.issues와 같다, 10/4 18:16 피드백)
-   * + 판단을 기다리는 맡긴 일(결과·종결 조건 제안, 10/7). counts는 둘의 합, notes·tasks는 툴팁에 쓰는 내역.
+   * + 판단을 기다리는 맡긴 일(결과·완료 조건 제안, 10/7). counts는 둘의 합, notes·tasks는 툴팁에 쓰는 내역.
    * + 에이전트 고침(검토를 기다리는 노트와 확인된 노트 쓰기 시도, 10/8). 검토는 기록만 세고 노트 파일을 비교하지 않는다.
    * + 에이전트가 물은 기록 중 답을 기다리는 것(10/15, records).
-   * + 결정을 기다리는 흐름의 방향 보고(11/11, problems)와 확인할 지난 일(12/2, 사이드바 흐름 줄과 같은 flowTurns).
+   * + problems: 흐름이 읽기 전용이 된 뒤(명세 113) 늘 0이다. 옛 화면이 읽는 칸이라 계약에 남겨 두었고, 확장의 userTurns만 채울 수 있다.
    * + 사용자 검토를 기다리는 문서(12/12 명세 59 덧붙임, reviews: 현황 화면 · 기록 칸의 「검토할 문서」와 같은 셈).
-   * 종결 조건을 통과해 승인만 남은 맡긴 일은 confirm으로 따로 세고 counts에 넣지 않는다(11/23 「결정 필요」만 센다).
+   * 완료 조건을 통과해 승인만 남은 맡긴 일은 confirm으로 따로 세고 counts에 넣지 않는다(11/23 「결정 필요」만 센다).
    * 노트 머리 · 작업 파일 머리 · 검토 문서 머리만 보므로 원고·진술은 읽지 않는다. 읽지 못하는 프로젝트는 뺀다.
    */
   app.get('/api/research-issues', replies(C.ProjectIssues), async (): Promise<C.ProjectIssues> => {
     const counts: Record<string, number> = {}
     const tasks: Record<string, number> = {}
-    const edits: Record<string, number> = {}
+    const edits = new AgentEditStore(AgentEditStore.fileFor(registry.configDir, registry.libraryPath)).byProject()
     const records: Record<string, number> = {}
     const problems: Record<string, number> = {}
     const confirm: Record<string, number> = {}
     const reviews: Record<string, number> = {}
-    const stored = new AgentEditStore(AgentEditStore.fileFor(registry.configDir, registry.libraryPath)).read()
-    for (const x of [...stored.pending, ...stored.attempts]) if (x.target.kind === 'note') edits[x.target.rid] = (edits[x.target.rid] ?? 0) + 1
     for (const id of registry.ids()) {
       try {
         const u = userTurnOf(wbOf(id), edits[id] ?? 0)
@@ -58,9 +56,7 @@ export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: 
 
   /** 에이전트용 여러 프로젝트 한눈에 (pnpm agent:status 여러 폴더, MCP overview): 사용자 차례는 위 research-issues와 같은 계산 */
   app.get('/api/agent-overview', replies(C.AgentStatusPreview), async (): Promise<C.AgentStatusPreview> => {
-    const edits: Record<string, number> = {}
-    const stored = new AgentEditStore(AgentEditStore.fileFor(registry.configDir, registry.libraryPath)).read()
-    for (const x of [...stored.pending, ...stored.attempts]) if (x.target.kind === 'note') edits[x.target.rid] = (edits[x.target.rid] ?? 0) + 1
+    const edits = new AgentEditStore(AgentEditStore.fileFor(registry.configDir, registry.libraryPath)).byProject()
     const rows = await Promise.all(registry.list().filter((r) => r.state === 'active').map(async (r) => {
       try { return await overviewRow(wbOf(r.id), edits[r.id] ?? 0) } catch (e) { return { folder: r.path, problem: (e as Error).message } }
     }))
@@ -143,6 +139,7 @@ export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: 
 
   app.delete<{ Params: { rid: string } }>('/api/researches/:rid', replies(C.Ok), async (req): Promise<C.Ok> => {
     registry.unregister(req.params.rid)
+    ctx.agentChats?.foldersChanged() // 열린 격리 대화가 이 폴더를 더 읽지 않게
     await watchers.get(req.params.rid)?.close()
     watchers.delete(req.params.rid)
     return { ok: true as const }

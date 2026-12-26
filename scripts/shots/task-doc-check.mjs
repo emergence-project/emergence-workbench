@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
-import { seedTaskDocs } from './task-docs.mjs'
+import { chromiumLaunch } from './boxed.mjs'
+import { openMain, seedTaskDocs } from './task-docs.mjs'
 
-// 작업 문서(명세 107)에서 누르고 적는 차례를 진짜 서버(예제 모드)에 대고 본다: 1절 확인 · 고치기 · 부딪힘, 판정 넷과 이유, 끝낼 조건 확인, 닫기 · 다시 열기.
+// 작업 문서(명세 107)에서 누르고 적는 차례를 진짜 서버(예제 모드)에 대고 본다: 1절 확인 · 고치기 · 부딪힘, 판정 넷과 이유, 완료 조건 확인, 닫기 · 다시 열기.
 // pnpm test:browser (browser-check.mjs)의 맨 끝에서 돈다: 예제의 형식 2 쓰기를 켜므로 앞 검사의 옛 형식 화면이 바뀌지 않게.
 // 이미 떠 있는 예제 서버에 대고: node scripts/shots/task-doc-check.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/task-doc-check.mjs <loopback-sandbox-url> [output-directory]')
@@ -37,7 +38,7 @@ const seen = (await (await fetch(`${R}/tasks/${mail.task}/marks`)).json()).claim
 await post(`${R}/tasks/${mail.task}/claims/C-01/verdict`, { verdict: 'send-back', reason: '표도 붙여 주세요', seen })
 const gathered = Date.now() + 10_500
 
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+const browser = await chromium.launch(chromiumLaunch([]))
 const checks = []
 async function eventually(fn, message) {
   for (let i = 0; i < 100; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 50)) }
@@ -67,7 +68,24 @@ const card = (page, id) => page.locator(`[data-claim="${id}"]`)
 /** 「이유 한 줄」 창에 적고 누른다 */
 const reason = async (page, text, ok) => { const d = page.getByRole('dialog'); await d.locator('input, textarea').first().fill(text); await d.getByRole('button', { name: ok, exact: true }).click() }
 
-await caseOf('plan-edit', ids.plan, async (page, ui) => {
+// 맡은 대화가 없고 주 대화를 아직 열지 않은 작업: 옆 칸은 프로젝트의 대화 목록이고, 기본 점검은 저절로 시작되지 않는다. 붙은 작업 문서는 뺄 수 있다 (12/26)
+await caseOf('no-chat', ids.end, async (page, ui) => {
+  const panel = ui('에이전트 패널')
+  if (!await panel.isVisible()) await ui('오른쪽 레일').locator('button[data-mode="agent"]').click()
+  await panel.getByText('이 작업을 맡은 대화가 없습니다.').waitFor()
+  assert.equal(await panel.locator('[data-ui="대화 목록으로"]').count(), 0)
+  await page.screenshot({ path: path.join(out, 'no-chat.png') })
+  const chip = panel.locator('[data-ui="새 대화"] [data-ui="첨부 칩"]')
+  await chip.getByRole('button').last().click()
+  await chip.waitFor({ state: 'detached' })
+  // 본문의 단추도 목록에 머문다: 주 대화를 처음 여는 것은 사용자가 한다
+  await ui('작업 문서').locator('[data-ui="주 대화에 말하기"]').click()
+  assert.equal(await panel.locator('[data-ui="대화 목록으로"]').count(), 0)
+  const main = (await (await fetch(`${base.href}api/agent-chats`)).json()).chats.find((c) => c.main && c.rid === rid)
+  assert(main?.unopened, '주 대화가 저절로 시작되었다')
+})
+
+await caseOf('plan-edit',ids.plan, async (page, ui) => {
   const before = (await read(ids.plan)).v2
   assert.equal(before.planBy, 'agent')
   const n = await chats()
@@ -219,49 +237,95 @@ await caseOf('resend', mail.task, async (page, ui) => {
   assert.equal(items.filter((x) => x.kind === 'user' && x.text.includes('표도 붙여 주세요')).length, 1)
 })
 
-// 보관한 대화의 작업을 새 대화에 맡기고, 있던 대화의 보고는 거절된다 (명세 108 C6)
-await caseOf('hand-over', mail.task, async (page, ui) => {
+// 작업 문서 옆에서 프로젝트의 새 대화로 묻는다: 맡은 대화와 주장은 그대로다 (12/26)
+await caseOf('ask-project', mail.task, async (page, ui) => {
+  const before = await read(mail.task), panel = ui('에이전트 패널'), back = panel.locator('[data-ui="대화 목록으로"]')
+  if (!await panel.isVisible()) await ui('오른쪽 레일').locator('button[data-mode="agent"]').click()
+  // 맡은 대화가 먼저 열리고, 머리줄의 첫 단추가 뒤로다
+  await panel.getByText('의견을 받을 대화').first().waitFor()
+  assert.equal(await panel.locator('[data-ui="오른쪽 사이드바 머리줄"] button').first().getAttribute('data-ui'), '대화 목록으로')
+  await back.click()
+  const box = panel.locator('[data-ui="새 대화"]')
+  await box.locator('[data-ui="첨부 칩"]', { hasText: '의견을 다시 보낼 작업' }).waitFor()
+  assert.equal(await back.count(), 0, '목록인데 뒤로가 있다')
+  await page.screenshot({ path: path.join(out, 'ask-project-list.png') })
+  const n = await chats()
+  await box.locator('textarea').fill('C-01의 근거를 설명해 줘')
+  await box.locator('[data-ui="지시 보내기"]').click()
+  await back.waitFor()
+  assert.equal(await chats(), n + 1)
+  await panel.locator('[data-ui="내 지시"]', { hasText: 'C-01의 근거를 설명해 줘' }).waitFor()
+  await page.screenshot({ path: path.join(out, 'ask-project-chat.png') })
+  const after = await read(mail.task)
+  assert.equal(after.v2.chat, before.v2.chat, '묻기만 했는데 맡은 대화가 바뀌었다')
+  assert.deepEqual(after.v2.claims, before.v2.claims)
+  assert.equal(after.hash, before.hash)
+})
+
+// 맡은 대화를 보관한 작업은 주 대화가 받는다: 옆 칸에 주 대화가 열리고, 주 대화가 하위 대화에 넘기면 있던 대화의 보고는 거절된다 (12/26 피드백)
+await caseOf('ask-main', mail.task, async (page, ui) => {
   await archive(true)
   // 앞 사례(resend)가 의견을 이미 보냈으므로, 못 보낸 의견을 다시 남긴다
   const { seen } = (await (await fetch(`${R}/tasks/${mail.task}/marks`)).json()).claims[0]
   await post(`${R}/tasks/${mail.task}/claims/C-01/verdict`, { verdict: 'send-back', reason: '표도 붙여 주세요', seen })
+  const main = await openMain(base.href, rid), panel = ui('에이전트 패널'), back = panel.locator('[data-ui="대화 목록으로"]')
   await page.reload()
   await ui('대화 복원').waitFor()
-  // 본문의 단추가 오른쪽 에이전트 칸에 맡길 내용 카드를 연다 (12/23)
-  const cardBox = page.locator('.ho-card'), menu = ui('붙이기 메뉴'), before = await read(mail.task), n = await chats()
-  const open = () => ui('작업 문서').locator('[data-ui="새 대화에 맡기기"]').click()
-  await open()
-  assert.match(await cardBox.getByLabel('할 말', { exact: true }).inputValue(), /이어서 해 줘\.\nC-01에 남긴 의견부터/)
-  await cardBox.locator('[data-ui="전달 못 한 의견"]').getByText('표도 붙여 주세요').waitFor()
-  // 취소하면 새 대화도 문서도 그대로다
-  await cardBox.getByLabel('목표', { exact: true }).fill('버릴 글')
-  await cardBox.getByRole('button', { name: '취소' }).click()
-  await cardBox.waitFor({ state: 'detached' })
-  assert.equal(await chats(), n)
-  assert.equal((await read(mail.task)).hash, before.hash, '취소했는데 작업 문서가 바뀌었다')
-  await open()
-  // 목록 쓰기: 「- 」는 •로, Enter는 다음 항목, Tab은 들여쓰기. 칸을 떠나면 그려 보인다
-  const goal = cardBox.getByLabel('목표', { exact: true })
+  if (!await panel.isVisible()) await ui('오른쪽 레일').locator('button[data-mode="agent"]').click()
+  const mine = panel.locator('[data-ui="내 지시"]', { hasText: '이 프로젝트의 주 대화입니다' })
+  await mine.first().waitFor()
+  await panel.locator('[data-ui="첨부 칩"]', { hasText: '의견을 다시 보낼 작업' }).waitFor()
+  // 목록으로 나왔다가 본문의 단추를 누르면 다시 주 대화다
+  await back.click()
+  await mine.first().waitFor({ state: 'detached' })
+  await ui('작업 문서').locator('[data-ui="주 대화에 말하기"]').click()
+  await mine.first().waitFor()
+  await page.screenshot({ path: path.join(out, 'ask-main-open.png') })
+  // 주 대화가 하위 대화에 넘긴다 (chat_open의 taskId): 맡은 대화가 바뀌고 못 보낸 의견이 전달된다. 보던 주 대화는 그대로다
+  const kids = `${base.href}api/agent-chats/${main}/kids`
+  const kid = await post(kids, { taskId: mail.task }, 'claude-code')
+  const { v2 } = await read(mail.task)
+  assert.equal(v2.chat, kid.id)
+  assert(v2.claims[0].sentAt, '못 보낸 의견이 전달되지 않았다')
+  // 의견은 한 번만 간다: 모으는 10초가 먼저 지났으면 주 대화가, 아니면 넘겨받은 하위 대화가 받는다
+  const said = await Promise.all([main, kid.id].map(async (id) => (await (await fetch(`${base.href}api/agent-chats/${id}`)).json()).chat.items.filter((x) => x.kind === 'user' && x.text.includes('표도 붙여 주세요')).length))
+  assert.equal(said[0] + said[1], 1)
+  await ui('전달 못 한 의견').waitFor({ state: 'detached' })
+  await ui('작업 문서').locator('[data-ui="주 대화에 말하기"]').waitFor({ state: 'detached' })
+  assert.equal(await mine.count(), 1, '넘기자 보던 주 대화가 바뀌었다')
+  // 다시 열면 맡은 대화가 먼저 열린다
+  await page.reload()
+  await ui('작업 문서').waitFor()
+  if (!await panel.isVisible()) await ui('오른쪽 레일').locator('button[data-mode="agent"]').click()
+  await panel.locator('[data-ui="다른 대화가 전함"]').first().waitFor()
+  await page.screenshot({ path: path.join(out, 'ask-main-kid.png') })
+  await assert.rejects(post(kids, { taskId: mail.task }, 'claude-code'), /409/)
+  await assert.rejects(post(`${R}/task-reports`, { taskId: mail.task, chat: mail.chat, baseHash: v2.reportHash, summary: '늦은 보고' }, 'claude-code'), /409/)
+})
+
+// 작업 추가 창의 글 칸과 참고 자료 칸: 목록 쓰기, @ · [[로 찾아 넣기. 만들면 고친 글이 작업 파일에 그대로 있다 (12/23)
+await caseOf('add-refs', mail.task, async (page, ui) => {
+  await page.goto(`${base.href}#/r/${encodeURIComponent(rid)}/tasks`)
+  await ui('작업 추가').first().click()
+  const cardBox = page.getByRole('dialog'), menu = ui('붙이기 메뉴')
+  await cardBox.getByLabel('제목').fill('참고 자료가 있는 작업')
+  // 목록 쓰기: 「- 」는 •로, Enter는 다음 항목, Tab은 들여쓰기
+  const goal = cardBox.getByLabel('목표')
   await goal.pressSequentially('- `n = 12`까지 본다')
   await goal.press('Enter')
   await goal.pressSequentially('표')
   await goal.press('Tab')
   assert.match(await goal.inputValue(), /^• `n = 12`까지 본다\n\s+• 표$/)
-  const plan = cardBox.getByLabel('계획', { exact: true })
-  await plan.click()
-  await cardBox.locator('.rf-ready li code', { hasText: 'n = 12' }).waitFor()
   // 글 칸의 @ · [[: 고르면 글 속 링크
+  const end = cardBox.getByLabel('완료 조건')
   const note = (await (await fetch(`${R}/notes`)).json()).notes.find((x) => x.format === 'md')
-  await plan.pressSequentially(`먼저 @${note.title.split(' ')[0]}`)
+  await end.pressSequentially(`먼저 @${note.title.split(' ')[0]}`)
   await menu.getByRole('option', { name: note.title }).first().waitFor()
-  await page.screenshot({ path: path.join(out, 'hand-over-menu.png') })
+  await page.screenshot({ path: path.join(out, 'add-menu.png') })
   await menu.getByRole('option', { name: note.title }).first().click()
-  await plan.pressSequentially(' 읽기, [[Planar')
+  await end.pressSequentially(' 읽기, [[Planar')
   await menu.getByRole('option', { name: '개념노트' }).first().click()
-  assert.match(await plan.inputValue(), /^먼저 \[.+\]\(workbench\/.+\) 읽기, \[.+\]\(#\/r\/.+\/c\/.+\)$/)
-  // 그려 보인 칸을 누르면 다시 고친다
-  await cardBox.locator('.rf-ready li', { hasText: '까지 본다' }).click()
-  assert.equal(await goal.evaluate((el) => el === document.activeElement && el instanceof HTMLTextAreaElement && el.selectionStart === el.value.length), true, '칸을 눌렀는데 글 끝에서 고치지 않는다')
+  assert.match(await end.inputValue(), /^먼저 \[.+\]\(workbench\/.+\) 읽기, \[.+\]\(#\/r\/.+\/c\/.+\)$/)
   // 참고 자료: 고르면 칩, 목록에 없는 것은 글로. Esc는 목록만 닫는다
   const refs = cardBox.getByLabel('참고 자료', { exact: true })
   await refs.pressSequentially('[[Planar')
@@ -277,29 +341,17 @@ await caseOf('hand-over', mail.task, async (page, ui) => {
   await refs.press('Enter')
   await cardBox.getByRole('button', { name: '버릴 자료 제거' }).click()
   await refs.pressSequentially('어제 회의')
-  await page.screenshot({ path: path.join(out, 'hand-over-card.png') })
-  await cardBox.getByRole('button', { name: '맡기기', exact: true }).click()
-  await cardBox.waitFor({ state: 'detached' })
-  const after = await read(mail.task), { v2 } = after
-  assert(v2.chat && v2.chat !== mail.chat, '새 대화로 넘어가지 않았다')
-  // 고친 내용은 작업 문서와 새 대화의 첫 말에 같은 글로 있다
-  assert.match(v2.sections.plan, /### 목표\n\n- `n = 12`까지 본다\n\s+- 표\n\n### 계획\n\n먼저 \[/)
+  await page.screenshot({ path: path.join(out, 'add-refs.png') })
+  await cardBox.getByRole('button', { name: '만들고 맡기기' }).click()
+  await ui('작업 문서').getByText('까지 본다').first().waitFor()
+  const after = await read(decodeURIComponent(new URL(page.url()).hash.split('/k/')[1] ?? ''))
+  assert.match(after.v2.sections.plan, /- `n = 12`까지 본다\n\s+- 표\n\n### 완료 조건\n\n먼저 \[/)
   assert.equal(after.references.length, 2)
   assert.match(after.references[0], /^\[@doe\w+\]$/)
   assert.equal(after.references[1], '어제 회의')
-  const first = (await (await fetch(`${base.href}api/agent-chats/${v2.chat}`)).json()).chat.items.find((x) => x.kind === 'user')
-  assert.equal(first.task.plan, v2.sections.plan)
-  assert.deepEqual(first.task.references, after.references)
-  assert.match(first.text, /^지금까지의 결론/)
-  // 같은 칸에 그 대화가 열린다: 할 말은 말풍선, 맡긴 작업은 접힌 카드
-  await ui('에이전트 패널').locator('[data-ui="내 지시"]', { hasText: '지금까지의 결론' }).waitFor()
-  await page.locator('.ho-handed button').first().click()
-  await page.locator('.ho-sent [data-ui="첨부 칩"]', { hasText: '어제 회의' }).waitFor()
-  await page.screenshot({ path: path.join(out, 'hand-over-sent.png') })
   // 문서의 저장소 경로 링크는 파일 탭으로
   await ui('목표 · 끝낼 조건 · 계획').locator('a[href^="workbench/"]').click()
   await page.waitForURL(/#\/r\/[^/]+\/(f|file)/)
-  await assert.rejects(post(`${R}/task-reports`, { taskId: mail.task, chat: mail.chat, baseHash: v2.reportHash, summary: '늦은 보고' }, 'claude-code'), /409/)
 })
 
 // 작업 추가 창에서 만들면 작업과 대화가 생기고 그 작업 문서로 간다 (명세 108 C5)

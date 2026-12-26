@@ -70,10 +70,10 @@ describe('MCP 입구 (읽기)', () => {
     expect(textOf(await c.callTool({ name: 'note_topics', arguments: { project: 'sample-research', file: 'no/such.md', topics: [] } }))).toContain('No note with file')
   })
 
-  it('쓰기 도구는 edit_note · new_note · edit_concept · answer_record · add_record, 맡긴 일 add_task · report_task · checkpoint_task, 일지 add_journal, 작업물 add_output, 변경사항 기준을 옮기는 changes_since뿐이다 (피드백 도구는 앱 밖 입구 outside에만: mcpFeedback.test.ts)', async () => {
+  it('쓰기 도구는 edit_note · new_note · edit_concept · new_concept · answer_record · add_record, 맡긴 일 add_task · report_task · checkpoint_task, 일지 add_journal, 작업물 add_output, 변경사항 기준을 옮기는 changes_since뿐이다 (피드백 도구는 앱 밖 입구 outside에만: mcpFeedback.test.ts)', async () => {
     const { tools } = await (await connect()).listTools()
-    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'add_journal', 'add_output', 'add_record', 'add_task', 'answer_record', 'app_version', 'changes_since', 'checkpoint_task', 'edit_concept', 'edit_note', 'library_check', 'list_edit_reviews', 'list_notes', 'list_outputs', 'list_projects', 'list_records', 'list_tasks', 'new_note', 'new_topic', 'note_topics', 'overview', 'problem_brief', 'problem_exceptions', 'problem_read', 'problems', 'project_status', 'read_concept', 'read_note', 'read_paper_text', 'read_records', 'read_task', 'record_run', 'report_task', 'rules', 'search_library', 'search_text', 'study_chapter'])
-    for (const t of tools) expect(t.annotations?.readOnlyHint).toBe(!['edit_note', 'new_note', 'new_topic', 'note_topics', 'edit_concept', 'answer_record', 'add_record', 'add_output', 'add_task', 'report_task', 'record_run', 'checkpoint_task', 'add_journal', 'changes_since', 'feedback_report'].includes(t.name))
+    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'add_journal', 'add_output', 'add_record', 'add_task', 'answer_record', 'app_version', 'changes_since', 'checkpoint_task', 'edit_concept', 'edit_note', 'library_check', 'list_edit_reviews', 'list_notes', 'list_outputs', 'list_projects', 'list_records', 'list_tasks', 'new_concept', 'new_note', 'new_topic', 'note_topics', 'overview', 'problem_brief', 'problem_exceptions', 'problem_read', 'problems', 'project_status', 'read_concept', 'read_note', 'read_paper_text', 'read_records', 'read_task', 'record_run', 'report_task', 'rules', 'search_library', 'search_text', 'study_chapter'])
+    for (const t of tools) expect(t.annotations?.readOnlyHint).toBe(!['edit_note', 'new_note', 'new_topic', 'note_topics', 'edit_concept', 'new_concept', 'answer_record', 'add_record', 'add_output', 'add_task', 'report_task', 'record_run', 'checkpoint_task', 'add_journal', 'changes_since', 'feedback_report'].includes(t.name))
   })
 
   it('add_output은 그림을 고치기 쉬운 tikz 원본으로 건네라고 알리고, list_outputs는 마지막 판을 누가 만들었는지 보인다 (명세 92 PR 3)', async () => {
@@ -112,6 +112,21 @@ describe('MCP 입구 (읽기)', () => {
     expect(claudeAccount({ CLAUDE_CONFIG_DIR: dir }, '/nowhere')).toBe('abc-123')
     expect(claudeAccount({}, dir)).toBe('abc-123')
     expect(claudeAccount({}, '/nowhere')).toBeUndefined()
+  })
+
+  // 12/25 피드백 「app_submit」: 이미 있는 PR에 올리면 「Updated PR」이라고만 해 제목과 설명도 바뀐 것으로 읽혔다
+  it('app_submit은 이미 있는 PR에 올리면 제목과 설명을 바꿨는지, 못 바꿨으면 그 까닭을 답한다', async () => {
+    let body: Record<string, unknown> = { number: 5, url: 'u', created: false }
+    const f = (async () => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    await createMcpServer({ baseUrl: 'http://127.0.0.1:1', fetch: f, appChat: 'c-1' }).connect(a)
+    const c = new Client({ name: 'test', version: '0' })
+    await c.connect(b)
+    expect(textOf(await c.callTool({ name: 'app_submit', arguments: { title: '고침', body: 'b' } }))).toContain('Pushed to PR #5 and replaced its title and body')
+    body = { number: 5, url: 'u', created: false, kept: 'The title and body could not be updated: HTTP 502' }
+    const out = textOf(await c.callTool({ name: 'app_submit', arguments: { title: '고침', body: 'b' } }))
+    expect(out).toContain('NOT changed')
+    expect(out).toContain('HTTP 502')
   })
 
   it('앱 고치기 대화 안에서만 app_submit · app_checks · app_merge · feedback_answer가 붙고, 그 대화의 앱 API를 부른다', async () => {
@@ -270,21 +285,23 @@ describe('MCP 입구 (읽기)', () => {
     expect((await c.callTool({ name: 'add_record', arguments: { project: rid, kind: '메모', text: 'x' } })).isError).toBe(true)
   })
 
-  it('edit_note는 앱 서버의 에이전트 쓰기로 보내고, 확인된 노트 거절을 그대로 전한다', async () => {
+  it('edit_note는 앱 서버의 에이전트 쓰기로 보내고, 작은 고침 · 제안의 수와 서버의 거절을 전한다', async () => {
     const sent: unknown[] = []
     const fake = (async (input: string | URL, init?: RequestInit) => {
       sent.push({ url: String(input), body: JSON.parse(String(init?.body)) })
       return sent.length === 1
-        ? new Response(JSON.stringify({ ok: true, hash: 'h2', changes: 1 }), { status: 200 })
-        : new Response(JSON.stringify({ error: 'Ask the user ... approved: true' }), { status: 428 })
+        ? new Response(JSON.stringify({ ok: true, hash: 'h2', changes: 1, fixed: 1, suggested: 1 }), { status: 200 })
+        : new Response(JSON.stringify({ error: 'changed elsewhere' }), { status: 409 })
     }) as typeof fetch
     const c = await connect(fake)
-    const ok = await c.callTool({ name: 'edit_note', arguments: { project: 'p1', file: 'workbench/notes/a/note.md', baseHash: 'h1', edits: [{ old: 'a', new: 'b', reason: '오타' }], summary: 'fix' } })
+    const ok = await c.callTool({ name: 'edit_note', arguments: { project: 'p1', file: 'workbench/notes/a/note.md', baseHash: 'h1', edits: [{ old: 'a', new: 'b', reason: '오타', small: true }], summary: 'fix' } })
     expect(textOf(ok)).toContain('New hash: h2')
-    expect(sent[0]).toEqual({ url: 'http://127.0.0.1:1/api/agent-edits/write', body: { target: { kind: 'note', rid: 'p1', file: 'workbench/notes/a/note.md' }, baseHash: 'h1', edits: [{ old: 'a', new: 'b', reason: '오타' }], summary: 'fix', agent: 'test' } })
+    expect(textOf(ok)).toMatch(/1 small fix\(es\) written.*do not mention them.*1 edit\(s\) were NOT written.*once, at the end/)
+    expect(textOf(ok)).toContain('a small fix went beyond one paragraph or 30 changed characters. Do not send them again')
+    expect(sent[0]).toEqual({ url: 'http://127.0.0.1:1/api/agent-edits/write', body: { target: { kind: 'note', rid: 'p1', file: 'workbench/notes/a/note.md' }, baseHash: 'h1', edits: [{ old: 'a', new: 'b', reason: '오타', small: true }], summary: 'fix', agent: 'test' } })
     const refused = await c.callTool({ name: 'edit_concept', arguments: { id: 'x', baseHash: 'h', edits: [{ old: 'a', new: 'b', reason: '오타' }] } })
     expect(refused.isError).toBe(true)
-    expect(textOf(refused)).toContain('428')
+    expect(textOf(refused)).toContain('409')
   })
 
   it('edit_concept의 info는 칸과 이유를 나눠 보내고, 빈 부름과 title과 함께 온 것은 보내지 않는다', async () => {
@@ -297,6 +314,24 @@ describe('MCP 입구 (읽기)', () => {
     expect(sent).toEqual([])
     expect(textOf(await call({ info: { aliases: ['a'], reason: '비어 있음' } }))).toContain('New hash: h2')
     expect(sent[0]!.body).toMatchObject({ target: { kind: 'concept', id: 'x' }, edits: [], info: { aliases: ['a'] }, infoReason: '비어 있음' })
+  })
+
+  it('new_concept는 제목과 쓰는 에이전트를 보내고, 겹친 이름의 거절(409)은 그 노트를 알리는 말 그대로 돌려준다 (12/25)', async () => {
+    const sent: { url: string; body: object }[] = []
+    const c = await connect((async (input: string | URL, init?: RequestInit) => {
+      sent.push({ url: String(input), body: JSON.parse(String(init?.body)) })
+      return sent.length === 1
+        ? new Response(JSON.stringify({ ok: true, id: 'Loss function', hash: 'h1', changes: 4, key: 'concept:Loss function' }), { status: 200 })
+        : new Response(JSON.stringify({ error: 'Not created: "Loss" is already the name of the concept note "Loss function" (id Loss function)' }), { status: 409 })
+    }) as typeof fetch)
+    const ok = await c.callTool({ name: 'new_concept', arguments: { title: 'Loss function' } })
+    expect(textOf(ok)).toContain('Created concept note Loss function (hash h1)')
+    expect(sent[0]).toEqual({ url: 'http://127.0.0.1:1/api/agent-edits/new-concept', body: { title: 'Loss function', agent: 'test' } })
+    const taken = await c.callTool({ name: 'new_concept', arguments: { title: 'Loss' } })
+    expect(taken.isError).toBe(true)
+    expect(textOf(taken)).toContain('id Loss function')
+    expect((await c.callTool({ name: 'new_concept', arguments: { title: '  ' } })).isError).toBe(true)
+    expect(sent).toHaveLength(2)
   })
 
   it('바꾼 곳마다 reason이 없으면 보내지 않는다', async () => {
@@ -347,7 +382,8 @@ describe('MCP 입구 (읽기)', () => {
       }
       expect(doc).toContain('git diff @{upstream}')
       expect(doc).toContain('## 보고')
-      expect(doc).toContain('approved: true')
+      expect(doc).toContain('small: true')
+      expect(doc).not.toContain('approved: true')
       expect(doc).toContain('concept-<id>')
     }
     // 연결할 때의 안내에도 한 줄
@@ -548,9 +584,10 @@ describe('MCP 입구 (읽기)', () => {
     }) as typeof fetch
     const c = await connect(fake)
     const all = JSON.parse(textOf(await c.callTool({ name: 'search_library', arguments: { query: 'discharging rules' } }))) as { id: string; hits?: unknown[] }[]
-    expect(all.map((i) => i.id)).toEqual(['euler-characteristic', 'exampleDischargingRules2022', 'fct'])
+    // 개념노트가 먼저: 논문이 많아도 50개에서 밀려나지 않는다
+    expect(all.map((i) => i.id)).toEqual(['euler-characteristic', 'fct', 'exampleDischargingRules2022'])
     expect(all[0]!.hits).toEqual(body[0]!.hits)
-    expect(all[2]).toEqual({ kind: 'concept', ...body[1] })
+    expect(all[1]).toEqual({ kind: 'concept', ...body[1] })
     urls.length = 0
     const papers = JSON.parse(textOf(await c.callTool({ name: 'search_library', arguments: { query: 'discharging 2022', kind: 'paper' } }))) as { id: string }[]
     expect(papers.map((i) => i.id)).toEqual(['exampleDischargingRules2022'])
@@ -625,7 +662,7 @@ describe('중앙 대화의 피드백 도구 (11/30)', () => {
     // 이 MCP 입구로 온 요청(x-rw-agent)은 카드에 답하지 못한다: 중앙에게는 답하는 도구가 없고, 길을 직접 불러도 거절된다
     expect((await fb.inject({ method: 'POST', url: `/api/agent-chats/${central}/feedback-card`, payload: { card: card.id, answer: 'file' }, headers: { 'x-rw-agent': 'claude-code' } })).statusCode).toBe(403)
     expect(files()).toBe(before)
-    // 에이전트 제안의 보고 · 결과 읽기도 중앙에 (12/2 피드백 「중앙 대화」: 되풀이되는 문제를 보고만, 하루 5건)
+    // 에이전트 제안의 보고 · 결과 읽기도 중앙에 (12/2 피드백 「중앙 대화」: 되풀이되는 문제를 보고만)
     expect((await c.listTools()).tools.map((x) => x.name).filter((n) => /feedback/.test(n)).sort()).toEqual(['feedback_add', 'feedback_read', 'feedback_report', 'feedback_report_results', 'feedback_revise', 'feedback_turns'])
     expect((await c.callTool({ name: 'feedback_add', arguments: { kind: '버그', target: 'x', text: 'y' } })).isError).toBe(true)
     // 판정 표: 연구 쓰기가 아니라 중앙이 부를 수 있다 (고위험 영역: 사용자가 합친다)

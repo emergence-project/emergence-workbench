@@ -20,6 +20,20 @@ export function addUiNames(names: Record<string, string>): void {
   for (const [ko, en] of Object.entries(names)) if (!(ko in EN) && ko !== en) EN[ko] = en
 }
 
+/** The About names come with the About text, which is loaded on demand (aboutLazy.ts): the first Korean name missing from the tables asks for it, once */
+let unknownSeen = false
+let askNames: (() => void) | undefined
+export function onUnknownName(ask: () => void): () => void {
+  askNames = ask
+  if (unknownSeen) ask()
+  return () => { askNames = undefined }
+}
+function enName(name: string): string {
+  const en = EN[name]
+  if (en === undefined && !unknownSeen && /[가-힣]/.test(name)) { unknownSeen = true; askNames?.() }
+  return en ?? name
+}
+
 /**
  * Korean names that changed after the part was named (the screen names in docs/names.yaml, formerly the design-system §5 term table, the same old names
  * check-design.mjs blocks in screen text). The stored data-ui keeps the old name; the screen shows the new one,
@@ -38,11 +52,15 @@ const KO_RENAMED: [RegExp, string][] = [
   [/(이 대화|작업 현황|변경사항|토론 기록|검토|터미널|기록) 칸/g, '$1 패널'], [/위치 칸/g, '위치 경로'], [/할 일 완료 칸/g, '할 일 완료 체크박스'],
   [/(목록에서 제거|적던 글 목록) 칸/g, '$1'], [/작업물 보관 칸/g, '작업물 보관함'], [/프로젝트 고치기 칸/g, '프로젝트 고치기 창'],
   [/맥락 칸/g, '오른쪽 사이드바'], [/왼쪽 칸/g, '왼쪽 패널'], [/오른쪽 칸/g, '오른쪽 패널'], [/작업 칸|지금 칸|다른 칸|옆 칸/g, '패널'], [/다 고침/g, '편집 완료'], [/단추/g, '버튼'],
+  // 명세 133 PR 6c: 뜻이 같은 칸은 한 이름 (.agents/forms/field-names.md)
+  [/끝낼 조건|종결 조건/g, '완료 조건'], [/남은 문제 · 다음 일/g, '미확인 · 남은 일'], [/남은 문제/g, '미확인'], [/다음 지시/g, '남은 일'], [/하지 말 것/g, '하지 않을 것'], [/보호 경로/g, '잠긴 글'],
+  // 12/25 사용자 결정: 사용자가 직접 볼 것은 「확인할 것」 하나로 부른다
+  [/(?<!미)확인 항목/g, '확인할 것'],
 ]
 export const koName = (name: string): string => KO_RENAMED.reduce((s, [re, to]) => s.replace(re, to), name)
 
 /** One part name in the screen language */
-export const uiName = (name: string): string => (lang === 'ko' ? koName(name) : EN[name] ?? name)
+export const uiName = (name: string): string => (lang === 'ko' ? koName(name) : enName(name))
 
 /** A part path ("홈 › 할 일 “Read paper”") in the screen language. Item names (in “ ”) are user text and stay */
 export function uiShown(path: string): string {

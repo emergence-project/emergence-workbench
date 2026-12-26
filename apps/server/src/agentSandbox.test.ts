@@ -44,9 +44,9 @@ describe.skipIf(process.platform === 'win32')('격리 설정', () => {
     for (const d of s.filesystem.denyRead.filter((p) => p.startsWith('/h/') && p !== '/h/.claude')) expect(touchesSecret(d), d).toBe(true)
     expect(s.filesystem.denyRead).toEqual(expect.arrayContaining(['/h/.npmrc', '/h/.pypirc', '/h/.config/gcloud', '/h/.azure', '/h/.cargo/credentials.toml', '/h/.vault-token',
       '/h/.config/op', '/h/.zsh_history', '/h/.bash_history', '/h/.zsh_sessions', '/h/Library/Application Support/Google/Chrome', '/h/Library/Application Support/Firefox',
-      '/h/Library/Safari', '/h/Library/Containers/com.apple.Safari', '/h/Library/Cookies', '/h/.docker/config.json', '/h/.netrc', '/h/.git-credentials', '/h/.kube']))
+      '/h/Library/Safari', '/h/Library/Containers/com.apple.Safari', '/h/Library/Cookies', '/h/.docker/config.json', '/h/.netrc', '/h/.git-credentials', '/h/.config/git/credentials', '/h/.kube']))
     // 보통 일에 쓰는 곳은 열어 둔다: 셸 설정 · git 설정 · 꾸러미 캐시 · 홈 Library 자체
-    for (const p of ['/h/.zshrc', '/h/.gitconfig', '/h/.npm', '/h/Library', '/h/Library/pnpm', '/h/Library/Application Support', '/h/.cargo', '/h/.config']) expect(s.filesystem.denyRead).not.toContain(p)
+    for (const p of ['/h/.zshrc', '/h/.gitconfig', '/h/.config/git', '/h/.config/git/config', '/h/.npm', '/h/Library', '/h/Library/pnpm', '/h/Library/Application Support', '/h/.cargo', '/h/.config']) expect(s.filesystem.denyRead).not.toContain(p)
     expect(s.failIfUnavailable).toBe(false)
     expect(sandboxFor(base({ ready: true }))!.failIfUnavailable).toBe(true)
     // 정하지 않으면 이 컴퓨터의 sandboxReady 와 같다 (boxedBash 를 쓰는 조건과 한 값)
@@ -263,5 +263,23 @@ describe('Claude Code 자신의 읽기 거절 (readRules)', () => {
     for (const p of [`${cfg}/app-key`, `${cfg}/chats/**`, `${cfg}/agent-worktrees/b/**`, `${base}/.ssh/**`]) expect(rules).toContain(`Read(/${p})`)
     expect(rules.some((r) => dir.startsWith(r.slice(6).replace(/(\/\*\*)?\)$/, '')))).toBe(false)
     fs.rmSync(base, { recursive: true, force: true })
+  })
+  // 12/26 피드백: 이어 연 대화는 제 기록 파일이 이미 있어, 세션 폴더의 곁으로 함께 막혔다
+  it('이어 연 대화: 제 기록 파일은 막지 않고, 다른 세션의 기록 · 로그인 파일 · 링크로 바뀐 기록은 막는다. 셸에는 열지 않는다', () => {
+    const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rw-rules-'))), cfg = path.join(base, 'cfg'), acc = path.join(cfg, 'claude-accounts/a1'), cwd = path.join(cfg, 'agent-worktrees/a')
+    const SID = '0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0', OTHER = '11111111-2222-4333-8444-555555555555', dir = path.join(acc, 'projects', projectSlug(cwd)!), log = path.join(dir, `${SID}.jsonl`)
+    try {
+      for (const d of [path.join(cwd, '.git'), path.join(dir, SID), path.join(dir, OTHER)]) fs.mkdirSync(d, { recursive: true })
+      for (const f of [log, path.join(dir, `${OTHER}.jsonl`), path.join(acc, '.credentials.json')]) fs.writeFileSync(f, '')
+      const plan = sandboxFor({ cwd, readable: [], app: true, appBox: true, central: false, readOnly: false, configDir: cfg, accountDir: acc, session: SID, home: base, env: {} })!
+      const rules = (session = SID) => readRules(cfg, plan, base, { cwd, session, account: acc })
+      expect(readRules(cfg, plan, base)).toContain(`Read(/${log})`)
+      expect(rules()).not.toContain(`Read(/${log})`); expect(rules()).not.toContain(`Read(/${path.join(dir, SID)})`)
+      for (const p of [path.join(dir, `${OTHER}.jsonl`), path.join(dir, OTHER), path.join(acc, '.credentials.json')]) expect(rules(), p).toContain(`Read(/${p})`)
+      expect(rules('../x')).toContain(`Read(/${log})`)
+      expect(plan.filesystem.allowRead).not.toContain(log)
+      fs.rmSync(log); fs.symlinkSync(path.join(acc, '.credentials.json'), log)
+      expect(rules()).toContain(`Read(/${acc}/.credentials.json)`); expect(rules()).toContain(`Read(/${log})`)
+    } finally { fs.rmSync(base, { recursive: true, force: true }) }
   })
 })

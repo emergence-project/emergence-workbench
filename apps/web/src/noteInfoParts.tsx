@@ -121,7 +121,7 @@ export function useSummaryField({ doc, written, auto, placeholder, save }: {
     open: true,
     field: <div>
       <SendArea className="rs-desc-input" rows={4} value={list.value} aria-label={t('요약', 'Summary')} placeholder={placeholder}
-        onChange={list.onChange} onSend={send} onKeyDown={(e) => { keys(e); if (!e.defaultPrevented) list.onKeyDown(e) }} />
+        onChange={list.onChange} onPaste={list.onPaste} onSend={send} onKeyDown={(e) => { keys(e); if (!e.defaultPrevented) list.onKeyDown(e) }} />
       <SendBox className="rs-desc-bar" onSend={send} onKeyDown={keys}>
         <span className={`rs-count${ok ? '' : ' over'}`}>{summaryLength(desc)}/{LIMITS.description}</span>
         <span className="sp" />

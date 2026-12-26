@@ -1,8 +1,9 @@
 // 에이전트 실행기의 입출력 (실제는 agentRunner.ts의 Claude Agent SDK, 테스트는 가짜). agentChats.ts에서 옮김 (11/20, 구조 래칫)
-import type { ChatEffort, ChatMode, ChatModel, ChatWrite, ContextBreakdown, ImageIn, ModelChoice } from '@rw/core/contract/agentChats'
+import type { ChatEffort, ChatMode, ChatModel, ChatWrite, ContextBreakdown, ImageIn, ModelChoice, Unboxed } from '@rw/core/contract/agentChats'
 import type { Inbox } from './agentInbox.js'
 import type { Limits } from './agentLimits.js'
 import type { JobPatch } from './agentJobs.js'
+import type { ChatFolders, Wall } from './envFolders.js'
 
 /** note = 허락한 호출이 끝난 뒤 에이전트에게 건넬 말 (Claude 대화만, agentRunner.ts allowedHook) */
 /** input = 도구에 넘길 고친 입력 (질문 카드의 답 answers를 붙인 AskUserQuestion) */
@@ -23,6 +24,16 @@ export interface RunInput {
   skillsRepo?: string
   /** 읽어도 묻지 않는 폴더 (공용 라이브러리) */
   extraDirs: string[]
+  /** 환경의 폴더 (명세 138). 맥의 격리가 걸리면 extraDirs 대신 이것만 읽고, 아니면 쓰지 않는다. lent = 파일 도구로 고칠 연구 프로젝트의 자리가 있다 (agentLent.ts) */
+  folders?: ChatFolders; lent?: boolean
+  /** 격리된 Codex 대화가 열 접속 (envNet.ts openNet). Claude 대화는 접속마다 판정이 본다 */
+  net?: import('./envNet.js').OpenNet
+  /** 폴더 · 사이트를 청하는 도구(env_request)가 없는 대화 (agentAskedTools.ts) */
+  noAsk?: boolean
+  /** 이 세션에 마지막으로 준 격리 안내 (Codex): 다시 이을 때 달라졌으면 실행기가 다음 지시 앞에 알린다 */
+  lastBox?: string
+  /** 쓰는 프로젝트 대화: 격리가 실제로 걸리면 파일 쓰기 도구를 준다 (명세 136, 판정은 agentResearchWrite.ts) */
+  fileWrites?: boolean
   /** 대화를 열 때 주는 짧은 안내 (범위 · 단계 · 다른 대화가 잡은 파일) */
   brief: string
   write: ChatWrite
@@ -54,17 +65,25 @@ export interface RunInput {
   canUseTool: (tool: string, input: Record<string, unknown>, from?: { job?: string; call?: string }) => Promise<ToolDecision>
   /** 실행기가 이 차례의 명령에 OS 격리를 걸었는지 알린다 (agentSandbox.ts). 부르지 않는 실행기(Codex · Gemini의 ACP)의 대화는 격리 밖으로 본다 (판정: agentLoopback appCallOf) */
   /** on = 격리 설정을 넣음, up = 못 띄우면 명령이 실패하게 넘김(failIfUnavailable): 둘 다 참이면 격리 안의 명령을 묻지 않는다 (agentSandbox boxedBash) */
-  onSandbox?: (on: boolean, up?: boolean) => void
+  /** wall = 환경의 폴더로 세운 벽 (명세 138): 파일 도구도 그 안만 읽는다. 세우지 않았으면 없음 */
+  /** shut = 그 격리가 쓰기를 막는 자리 (sandboxFor의 filesystem.denyWrite): 프로젝트 대화의 쓰기 도구가 같은 자리를 막는다. 알리지 않으면 쓰기 도구를 열지 않는다 (agentResearchWrite.ts) */
+  onSandbox?: (on: boolean, up?: boolean, wall?: Wall, shut?: readonly string[]) => void
+  /** 격리가 막은 일 하나 (envBlocked.ts): 프로그램 이름과 자리만 */
+  onBlocked?: (program: string, place: string) => void
+  /** 차례마다 그 차례에 쓴 모델 (ACP 답에 적혀 있을 때만, agentAcp.ts usedModel) */
+  onModel?: OnModel
   signal: AbortSignal
 }
 
 export type RunEvent =
-  | { type: 'session'; id: string }
+  /** box = 격리된 Codex 대화에 준 격리 안내. unboxed = Codex 대화를 격리하지 못한 까닭 */
+  | { type: 'session'; id: string; box?: string; unboxed?: Unboxed }
   | { type: 'text'; text: string; sub?: boolean }
   /** id = 그 도구 호출의 id (실행기가 주면): 결과가 오면 toolDone이 같은 id로 온다 */
   | { type: 'tool'; tool: string; input: Record<string, unknown>; sub?: boolean; id?: string }
   /** 도구 호출 하나의 결과가 돌아옴 (성공 · 실패 · 거절 모두). 앱이 다시 켜질 때 결과 없이 끊긴 명령을 가린다 (agentInterrupted.ts) */
-  | { type: 'toolDone'; id: string }
+  /** text = 결과의 글, failed = 실패나 거절 (실행기가 주면, agentBoxedLog.ts) */
+  | { type: 'toolDone'; id: string; text?: string; failed?: boolean }
   | { type: 'result'; ok: boolean; cost?: number; spent?: number; seconds?: number; error?: string; tokens?: { in: number; out: number }; context?: { used: number; window: number; compactAt?: number }; breakdown?: ContextBreakdown }
   /** 앞 내용을 요약함 (자동 · /compact) */
   | { type: 'compact'; auto: boolean; before: number; after?: number }
@@ -90,4 +109,6 @@ export type Turn = { prompt: string; images?: ImageIn[] }
  * usage = 계정 하나(env의 계정 폴더)의 5시간 · 주간 한도를 Claude Code에게 묻는다 (/usage, 토큰을 쓰지 않음)
  */
 export type AgentRunner = ((input: RunInput) => AsyncIterable<RunEvent>) & { models?: () => Promise<ModelChoice[]>; side?: (o: OneShot) => Promise<string>; review?: (o: OneShot) => Promise<string>; usage?: (env: Record<string, string>) => Promise<Limits | undefined> }
-/** 한 번 묻기: model · effort = 토론 자리의 모델 · 생각 수준 (없으면 실행기의 기본) */ export type OneShot = { prompt: string; cwd: string; model?: string; effort?: ChatEffort }
+/** 한 번 묻기: model · effort = 토론 자리의 모델 · 생각 수준 (없으면 실행기의 기본) */ export type OneShot = { prompt: string; cwd: string; model?: string; effort?: ChatEffort; onModel?: OnModel }
+/** 실행 프로그램이 그 답에 쓴 모델을 알린다 (12/26). 고른 값을 되돌려 보내지 않는다: 프로그램이 알리지 않으면 부르지 않는다 */
+export type OnModel = (used: { model: string; effort?: string }) => void

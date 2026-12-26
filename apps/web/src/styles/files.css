@@ -1,6 +1,6 @@
 /* 프로젝트 정보 › 저장소 (FilesPage.tsx, 10/28 시안 1-2절): 위 줄은 저장소 상태, 아래는 연 파일 탭, 나무는 왼쪽 사이드바 파일 탭 (FileTree.tsx) */
 .ws-doc.files-page { flex-direction: column; }
-.repo-strip { flex-wrap: wrap; row-gap: var(--sp-1); }
+.pane-head.repo-strip { height: auto; min-height: var(--head-h); padding-block: var(--sp-1); flex-wrap: wrap; row-gap: var(--sp-1); } /* 좁은 칸에서 두 줄이 되면 줄도 자란다: 높이가 고정이면 「자세히」가 파일 목록에 가렸다 */
 .repo-brief { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); min-width: 0; font-size: var(--fs-sm); color: var(--text-2); }
 .repo-brief code { font-size: var(--fs-xs); }
 .repo-brief .repo-main { display: inline-flex; margin-left: var(--sp-1); }
@@ -29,6 +29,8 @@
 .fv-chev { width: 12px; flex: none; color: var(--text-3); transition: transform .12s; display: inline-block; text-align: center; }
 .fv-row.open .fv-chev { transform: rotate(90deg); }
 .fv-name { font-family: var(--editor-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fv-name:has(+ .fv-folder) { flex: 0 0 auto; max-width: 75%; }
+.fv-folder { flex: 1 1 0; min-width: 0; padding-left: var(--sp-1); overflow: hidden; direction: rtl; text-align: left; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: var(--fs-xs); }
 .fv-mean { margin-left: auto; padding-left: var(--sp-2); flex: none; color: var(--text-3); font-size: var(--fs-xs); white-space: nowrap; }
 /* 종류 기호 (10/29 08:08): 무채색 선 그림, 글자 높이에 맞춘 16px */
 .fv-ic { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addComment, deleteComment, listComments, listRecords, parseComments, pendingQuestions, readComments, setCommentState, updateComment, type CommentFile } from './comments.js'
+import { addComment, deleteComment, listComments, listRecords, parseComments, pendingQuestions, readComments, updateComment, type CommentFile } from './comments.js'
 import { RESEARCH_TARGET } from '@rw/core'
 import { buildApp } from './app.js'
 import { appendAnswer, type AskRunner } from './ask.js'
@@ -46,6 +46,15 @@ describe('PDF 코멘트 파일', () => {
     expect(readComments(root, 'paper-sample2007')).toMatchObject({ title: '논문 sample2007', source: 'sample2007.pdf' })
   })
 
+  it('기록 파일이 링크면 따라가 저장소 밖 파일에 덧붙이지 않는다 (안정성 검토 #8)', () => {
+    const outside = path.join(repository, 'outside.txt')
+    fs.writeFileSync(outside, '내 파일\n')
+    fs.mkdirSync(path.join(root, 'comments'))
+    fs.symlinkSync(outside, path.join(root, 'comments', 'paper-linked.md'))
+    expect(() => addComment(root, 'paper-linked', { kind: '메모', title: '논문', text: '덧붙이는 글' }, at)).toThrow(/링크/)
+    expect(fs.readFileSync(outside, 'utf8')).toBe('내 파일\n')
+  })
+
   it('덧붙이기만 하므로 그사이 에이전트가 단 답이 남고, 같은 분에 남긴 것은 id가 겹치지 않는다', () => {
     addComment(root, 'manuscript', { kind: '질문', title: '원고', page: 2, text: '첫 질문' }, at)
     fs.appendFileSync(path.join(root, 'comments/manuscript.md'), '\n### 답 · claude · 2026-10-01 16:40\n답입니다.\n- 반영: chapters/a.tex 3행\n- 상태: 답함\n')
@@ -69,7 +78,7 @@ describe('PDF 코멘트 파일', () => {
     addComment(root, 'block-v-clock', { kind: '코멘트', title: '작업노트 결과 v-clock', page: 1, text: '메모' }, at)
     expect(pendingQuestions(root)).toEqual([expect.objectContaining({ target: 'block-v-clock', file: 'workbench/comments/block-v-clock.md', id: 'c-20261001-1612', body: '왜?' })])
     const f = readComments(root, 'block-v-clock')
-    const next = setCommentState(root, 'block-v-clock', 'c-20261001-1612', '끝냄', f.hash)
+    const next = updateComment(root, 'block-v-clock', 'c-20261001-1612', { state: '끝냄' }, f.hash)
     expect(next.comments[0]!.state).toBe('끝냄')
     expect(pendingQuestions(root)).toEqual([])
     expect(listComments(root).map((x) => x.comments.length)).toEqual([2])
@@ -88,14 +97,19 @@ describe('PDF 코멘트 파일', () => {
     expect(pendingQuestions(root, '지시')).toEqual([expect.objectContaining({ target: 'project', body: '그림 2를 다시 그려 줘' })])
   })
 
-  it('읽은 뒤 바뀐 파일은 다시 쓰지 않고, 답이 달린 코멘트는 지우지 않는다', () => {
+  it('읽은 뒤 바뀐 파일은 다시 쓰지 않고, 답이 달린 코멘트는 답도 지운다고 할 때만 지운다', () => {
     addComment(root, 'paper-x', { kind: '질문', title: '논문 x', page: 1, text: '질문' }, at)
     const old = readComments(root, 'paper-x').hash
     fs.appendFileSync(path.join(root, 'comments/paper-x.md'), '\n### 답 · claude · 2026-10-01 17:00\n답\n- 상태: 답함\n')
     const before = file('paper-x')
-    expect(() => setCommentState(root, 'paper-x', 'c-20261001-1612', '끝냄', old)).toThrow(/바뀌었음/)
-    expect(() => deleteComment(root, 'paper-x', 'c-20261001-1612', readComments(root, 'paper-x').hash)).toThrow(/지우지 않습니다/)
+    expect(() => updateComment(root, 'paper-x', 'c-20261001-1612', { state: '끝냄' }, old)).toThrow(/바뀌었음/)
+    expect(() => deleteComment(root, 'paper-x', 'c-20261001-1612', readComments(root, 'paper-x').hash)).toThrow(/확인한 뒤에/)
     expect(file('paper-x')).toBe(before)
+    // 묻는 사이 답이 붙은 옛 해시로는 답도 지운다고 해도 지우지 않는다
+    expect(() => deleteComment(root, 'paper-x', 'c-20261001-1612', old, true)).toThrow(/바뀌었음/)
+    expect(file('paper-x')).toBe(before)
+    expect(deleteComment(root, 'paper-x', 'c-20261001-1612', readComments(root, 'paper-x').hash, true).comments).toEqual([])
+    expect(file('paper-x')).not.toContain('### 답 · claude')
   })
 
   it('답이 없는 코멘트는 지우고 나머지는 바이트 그대로 둔다', () => {
@@ -591,6 +605,19 @@ describe('기록 API', () => {
     const deleted = await app.inject({ method: 'DELETE', url: `${url}/${entry.id}?baseHash=${changed.json().hash}` })
     expect(deleted.statusCode).toBe(200)
     expect(deleted.json().highlights).toEqual([])
+  })
+
+  it('답이 달린 기록은 answers=true로 보낼 때만 지운다 (12/26)', async () => {
+    const url = `${R}/comments/note-api-answered`
+    const added = await app.inject({ method: 'POST', url, payload: { kind: '질문', title: '노트', text: '왜?' } })
+    const id = added.json().entry.id
+    const replied = await app.inject({ method: 'POST', url: `${url}/${id}/reply`, payload: { text: '이어서' } })
+    expect(replied.statusCode).toBe(200)
+    const q = `${url}/${id}?baseHash=${replied.json().hash}`
+    expect((await app.inject({ method: 'DELETE', url: q })).statusCode).toBe(409)
+    const deleted = await app.inject({ method: 'DELETE', url: `${q}&answers=true` })
+    expect(deleted.statusCode).toBe(200)
+    expect(deleted.json().comments).toEqual([])
   })
 })
 

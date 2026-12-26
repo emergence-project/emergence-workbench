@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { currentLang, type Lang } from './i18n.js'
 
 export const REFRESH_MS = 1000
 
@@ -50,6 +51,18 @@ export function fileCache<T>(parse: (text: string, file: string, stat: fs.Stats)
   return Object.assign(read, {
     forget: (keep: (file: string) => boolean) => { for (const file of [...cache.keys()]) if (!keep(file)) cache.delete(file) },
     size: () => cache.size,
+  })
+}
+
+/**
+ * A fileCache per language of the request, for parsed values that carry messages written with t() (a task's diagnostics).
+ * One shared cache would hand a Korean screen the English message that an earlier request left.
+ */
+export function langFileCache<T>(parse: (text: string, file: string, stat: fs.Stats) => T, opts: { settle?: boolean; max?: number } = {}): FileCache<T> {
+  const by: Record<Lang, FileCache<T>> = { ko: fileCache(parse, opts), en: fileCache(parse, opts) }
+  return Object.assign((file: string) => by[currentLang()](file), {
+    forget: (keep: (file: string) => boolean) => { by.ko.forget(keep); by.en.forget(keep) },
+    size: () => by.ko.size() + by.en.size(),
   })
 }
 

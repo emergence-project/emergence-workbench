@@ -40,6 +40,13 @@ describe('블록의 버전 기록', () => {
     expect(html).toMatch(/버전 기록[\s\S]*Theorem · SSA[\s\S]*노트 전체 보기[\s\S]*조건[\s\S]*Let A\.[\s\S]*\+2 −1/)
     expect(side('a.md', { commits: [] })).toContain('이 블록을 고친 커밋이 아직 없습니다')
   })
+  it('에이전트가 작은 실수를 고친 커밋은 이유와 되돌리기를 보이고, 되돌린 것은 단추가 없다', () => {
+    openBlockHistory('p', 'a.md', mark)
+    const card = (fix: object) => side('a.md', { commits: [{ hash: 'b'.repeat(40), short: 'bbbbbbb', at: '2026-12-26T01:00:00Z', subject: 'Claude: 철자', authors: [{ name: 'Claude', agent: true }], path: 'a.md', fix, change: { added: 1, removed: 1, places: [], more: 0 } }] })
+    expect(card({ reasons: ['철자'] })).toMatch(/aria-label="되돌리기"[\s\S]*이유: 철자[\s\S]*\+1 −1/)
+    expect(card({ reasons: ['철자'], reverted: true })).toContain('되돌림')
+    expect(card({ reasons: ['철자'], reverted: true })).not.toContain('aria-label="되돌리기"')
+  })
   it('고른 판의 본문에서 그 블록이 몇째인지 찾는다', () => {
     expect(blockAt('---\ntitle: x\n---\n> [!theorem] Old\n> 2.\n<!-- rw-claim: aa111 -->\n', mark)).toBe(0)
     expect(blockAt('글\n', mark)).toBe(-1)

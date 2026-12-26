@@ -7,10 +7,52 @@
 .set-name { font-weight: var(--fw-strong); font-size: var(--fs-md); }
 .set-desc { color: var(--text-3); font-size: var(--fs-xs); margin-top: 2px; max-width: 380px; }
 .set-row .segmented { flex: none; flex-wrap: wrap; justify-content: flex-end; }
+/* 저장 공간: 맨 위 전체 크기 카드, 숫자는 한 줄로 */
+.storage-all { margin-top: var(--sp-3); }
+.set-size { white-space: nowrap; }
 /* 줄 카드 안의 묶음 머리 (대화 종류별 계정의 Claude · Codex, 11/29 결정 안 A): 머리 아래 줄과는 선을 긋지 않는다 */
 .set-group { display: flex; flex-direction: column; }
 .set-group-h { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4) 0; font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-2); }
 .set-group-h .ag-logo { width: 14px; height: 14px; flex: none; }
+/* 낮은 줄 (SetRow.tsx LowSetRow, 12/25 승인 시안 「폴더와 사이트 목록」): 목록이 길어져도 --set-n줄쯤에서 멈추고 안에서 스크롤한다. 다음 줄이 반쯤 보여 더 있음을 안다 */
+.set-rows.low { overflow: hidden; container-type: inline-size; --set-row: 34px; --set-act: 28px; }
+.set-find { display: flex; gap: var(--sp-2); padding: var(--sp-2); border-bottom: 1px solid var(--line); }
+/* 부품 예외: 낮은 줄 위의 찾기는 옆 「추가」와 높이를 맞춘다 (승인 시안) */
+.set-find-box { flex: 1; min-width: 0; height: var(--input-h); }
+.set-scroll { max-height: calc(var(--set-row) * var(--set-n, 8) + var(--set-row) / 2); overflow-y: auto; overscroll-behavior: contain; }
+.set-low { display: grid; grid-template-columns: 18px minmax(0, 3fr) minmax(0, 5fr) 96px var(--set-act); align-items: center; gap: var(--sp-2); min-height: var(--set-row); padding: 0 var(--sp-2) 0 var(--sp-3); }
+.set-low.bare { grid-template-columns: minmax(0, 1fr) var(--set-act); }
+.set-low + .set-low, .set-fold > .set-low { border-top: 1px solid var(--line); }
+.set-low:hover { background: var(--bg-hover); }
+.set-low-name, .set-low-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-low-name { font-size: var(--fs-md); font-weight: var(--fw-medium); }
+.set-low.bare .set-low-name { font-weight: var(--fw-normal); }
+.set-low-desc { font-size: var(--fs-xs); }
+.set-low-desc:not(.error-text) { color: var(--text-3); }
+/* 문제가 있는 줄은 까닭과 경로를 모두 읽게 줄을 바꾼다. 좁은 화면(아래)은 모든 줄이 그렇다: 터치 화면에는 툴팁이 없다 */
+.set-low-desc.error-text { white-space: normal; overflow-wrap: anywhere; padding-block: var(--sp-1); }
+.set-low-value { font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
+.set-low-pick { width: 96px; }
+.set-low-none { margin: 0; padding: var(--sp-3); font-size: var(--fs-sm); }
+.set-fold > summary { display: flex; align-items: center; min-height: 34px; padding: 0 var(--sp-3); font-size: var(--fs-sm); color: var(--text-2); cursor: pointer; }
+@container (max-width: 560px) {
+  .set-low:not(.bare) { grid-template: "icon name value act" "icon desc value act" / 18px minmax(0, 1fr) auto var(--set-act); gap: 0 var(--sp-2); padding-block: var(--sp-1); min-height: 46px; }
+  /* 접근을 고르는 줄은 고르기를 아래 줄로 내려, 이름 · 경로 · 까닭이 제거 단추까지의 폭을 다 쓴다 */
+  .set-low:not(.bare):has(.set-low-pick) { grid-template: "icon name act" "icon desc act" "icon value act" / 18px minmax(0, 1fr) var(--set-act); }
+  .set-low:has(.set-low-pick) > .set-low-value { padding-top: var(--sp-1); }
+  .set-low:not(.bare) > .fv-ic { grid-area: icon; }
+  .set-low:not(.bare) > .set-low-name { grid-area: name; }
+  .set-low-desc { grid-area: desc; }
+  .set-low-desc, .set-low-name { white-space: normal; overflow-wrap: anywhere; }
+  .set-low-value { grid-area: value; }
+  .set-low:not(.bare) > .set-low-act { grid-area: act; }
+}
+/* 손가락으로 누르는 화면: 제거 단추를 44px로. 누를 자리를 키우는 규칙이 앱에 없어 낮은 줄에만 둔다 (12/25) */
+@media (pointer: coarse) {
+  .set-rows.low { --set-row: 44px; --set-act: 44px; }
+  /* 부품 예외: 낮은 줄의 단추만 */
+  .set-low-act > .icon-btn { width: 44px; height: 44px; }
+}
 .set-rows > * + .set-group-h, .set-rows > .set-group + * { border-top: 1px solid var(--line); }
 .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 2px; }
 .editor-sample { margin: var(--sp-3) 0 0; padding: var(--sp-3) var(--sp-4); background: var(--code-bg); border: 1px solid var(--line); border-radius: var(--r-md); color: var(--text);
@@ -78,24 +120,6 @@
 /* GitHub 로그인 코드 (계정, 11/8): 옮겨 적기 쉽게 크게 */
 .setup-code { font-size: var(--fs-md); font-weight: var(--fw-strong); letter-spacing: .08em; }
 
-/* 받는 지침 (설정 › 에이전트 › 지침 · 스킬 · 훅, 12/4 D1). 글 상자 .guide-text는 프로젝트 정보 › 규칙도 쓴다 */
-.guide-desc { max-width: 560px; }
-.guide-row-name { font-weight: var(--fw-strong); }
-/* 대화 종류마다 받는 것 (12/5): 표의 줄을 누르면 그 아래에 묶음 넷(지침 · 스킬 · 훅 · 도구), 항목마다 오른쪽에 고치는 곳 */
-.ag-guides th:first-child { width: 20%; }
-.ag-guides tbody > tr:not(.ag-extra) { cursor: pointer; }
-.ag-guides tbody > tr:not(.ag-extra):hover, .ag-guides tr.open { background: var(--bg-hover); }
-.ag-guides button.guide-row-name { display: inline-flex; align-items: center; padding: 0; border: 0; background: none; font: inherit; font-weight: var(--fw-strong); color: inherit; cursor: pointer; white-space: nowrap; }
-.ag-guides .tree-chev { width: var(--sp-4); height: auto; }
-.ag-guides tr.open .tree-chev span { transform: rotate(90deg); }
-.guide-detail { padding-left: var(--sp-4); }
-.guide-group { display: flex; gap: var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--line); }
-.guide-group-name { flex: none; width: 5.5em; white-space: nowrap; font-weight: var(--fw-strong); }
-.guide-group ul { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; }
-.guide-group li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--sp-3); }
-.guide-group li > span:first-child { flex: 1 1 200px; min-width: 0; }
-.guide-edit { flex: none; width: 150px; color: var(--text-3); }
-.guide-detail > button.a { margin-top: var(--sp-2); }
 /* 보호 경로 (12/5 할 일 33): 묶음마다 한 줄, 고칠 때는 경로에 ×와 아래에 추가 줄 */
 .pp-box { border: 1px solid var(--line); border-radius: var(--r-md); font-size: var(--fs-sm); }
 .pp-row { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); padding: var(--sp-2) var(--sp-3); }
@@ -110,7 +134,7 @@
 .pp-fixed { color: var(--text-2); }
 .pp-state { align-items: center; margin-bottom: var(--sp-2); }
 .pp-state > code { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
-.guide-pick { display: block; margin: var(--sp-2) 0; font-size: var(--fs-sm); }
+/* 받는 지침 글 상자 (프로젝트 정보 › 규칙, 12/4 D1) */
 .guide-text { margin-top: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); max-height: 60vh; overflow-y: auto; font-size: var(--fs-sm); }
 .guide-text .ob-md h1 { font-size: var(--fs-md); margin-top: 0; }
 .guide-text .ob-md h2 { font-size: var(--fs-sm); }

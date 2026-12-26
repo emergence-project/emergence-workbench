@@ -9,7 +9,8 @@ import { qk } from './queries'
 import { href } from './router'
 import { useMe, usePeople } from './network/people'
 import { SideTabs } from './SectionToc'
-import { Row, SetupAccounts } from './SetupChecklist'
+import { SetupRow as Row } from './parts/SetupRow'
+import { SetupAccounts } from './SetupChecklist'
 import { TextButton } from './parts/Button'
 
 /**

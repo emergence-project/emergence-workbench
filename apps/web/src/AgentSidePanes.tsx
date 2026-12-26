@@ -1,10 +1,11 @@
 /**
  * 오른쪽 사이드바 「작업 현황」 · 「변경사항」 칸의 대화 종류별 내용 (11/30 사용자 결정, 시안 chat-screen 3절 안 C 「구조 통일」).
  * 모든 대화가 같은 세 칸(이 대화 · 작업 현황 · 변경사항)을 쓰고, 칸 안의 내용만 다르다:
- * - 작업 현황: 보통 대화는 승인한 계획 · 할 일 단계 · 백그라운드(하위 에이전트 · 명령) · 답할 카드, 중앙은 하위 대화 현황(CentralBoard), 토론은 단계와 판정
+ * - 작업 현황: 보통 대화는 내 차례 · 할 일 단계 · 승인한 계획 · 관리하는 대화 · 백그라운드(하위 에이전트 · 명령), 중앙은 내 차례와 관리하는 대화(CentralBoard), 토론은 단계와 판정
  * - 변경사항: 보통 대화는 고친 파일과 검토(AgentChats.tsx), 중앙은 하위 대화가 바꾼 것 모음
  */
-import { APP_RID, type Chat, type ChatItem } from './api'
+import { useState } from 'react'
+import { APP_RID, CENTRAL_RID, type Chat, type ChatItem } from './api'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { MemoText } from './memo'
@@ -12,49 +13,50 @@ import { go } from './router'
 import { relativeTime } from './format'
 import { StatusDot } from './parts/StatusDot'
 import { TodoList } from './AgentChatItems'
-import { askPending, ASK_FOCUS } from './AgentAskFrame'
+import { todosNow } from './agentSeen'
+import { BoardError, hasTurn, KidsSection, TurnSection, useBoard } from './WorkBoard'
+import { WorkSection } from './WorkNote'
+import { workShown } from './workNoteRows'
 import { Delta, stateName, useChatList } from './AgentChatParts'
 import { STAGE_NAME } from './Debate'
 import { V_NAME, Who } from './CentralRoom'
 import { JobsSection } from './AgentJobs'
+import { CentralBoard } from './CentralChat'
+import { IconButton } from './parts/Button'
+import { Sheet } from './phone/Sheet'
 import { jobActive } from './backgroundJobs'
-import { TextButton } from './parts/Button'
 
 type Plan = Extract<ChatItem, { kind: 'ask' }>
 
-/** 보통 대화의 작업 현황: 답할 카드 → 할 일 단계(에이전트가 세운 목록, 대기 · 진행 · 끝남) → 백그라운드(하위 에이전트 · 뒤에서 도는 명령, AgentJobs.tsx) → 승인한 계획 */
+/** 보통 대화의 작업 현황 (12/23 차례, 명세 127): 내 차례 → 할 일 단계(에이전트가 세운 목록) → 승인한 계획 → 관리하는 대화 → 백그라운드(하위 에이전트 · 뒤에서 도는 명령, AgentJobs.tsx) */
 export function ChatWorkPane({ chat, onError }: { chat: Chat; onError(m: string): void }) {
   const plan = [...chat.items].reverse().find((i): i is Plan => i.kind === 'ask' && i.plan !== undefined && i.answer === 'allow')
-  const pending = chat.items.filter(askPending)
+  // 다른 컴퓨터의 대화도 받는다: 그 대화의 작업 설명을 읽기만 한다 (관리하는 대화는 서버가 비워 준다)
+  const { rows, work, error } = useBoard(chat.id)
   const done = chat.todos.filter((x) => x.state === 'completed').length
-  const empty = !plan && !chat.todos.length && !chat.tasks && !pending.length && !chat.jobs?.length
+  const empty = !plan && !chat.todos.length && !chat.tasks && !rows.length && !chat.jobs?.length && !hasTurn(chat) && !workShown(work)
   return <>
-    {pending.length > 0 && (
-      <section data-ui="작업 현황 답할 카드">
-        <div className="ac-work-row">
-          <span className="turn-dot" aria-hidden />
-          <span>{t(`답할 카드 ${pending.length}개`, `${pending.length} card${pending.length > 1 ? 's' : ''} to answer`)}</span>
-          <TextButton onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: pending[0]!.id }))}>{t('입력란 위에서 답하기 ↓', 'Answer above the input ↓')}</TextButton>
-        </div>
-      </section>
-    )}
+    <TurnSection chat={chat} rows={rows} />
+    <WorkSection chat={chat.id} work={work} />
     {chat.todos.length > 0 && (
       <section data-ui="작업 현황 할 일">
-        <h3>{t('할 일', 'To-do')} <span className="muted">{done} / {chat.todos.length}</span></h3>
-        <TodoList todos={chat.todos} />
+        <h3 className="cb-h">{t('할 일', 'To-do')} <span className="muted">{done} / {chat.todos.length}</span></h3>
+        <TodoList todos={todosNow(chat)} />
       </section>
     )}
+    {plan && (
+      <section data-ui="작업 현황 계획">
+        <h3 className="cb-h">{t('승인한 계획', 'Approved plan')} <span className="muted">{relativeTime(Date.parse(plan.at))}</span></h3>
+        <div className="ac-work-plan"><MemoText text={plan.plan ?? ''} /></div>
+      </section>
+    )}
+    <KidsSection chat={chat.id} rows={rows} />
+    {error && <BoardError error={error} />}
     <JobsSection chat={chat} onError={onError} />
     {/* 무엇이 도는지 모르는 백그라운드(일 사건을 내지 않는 실행기)만 수로 */}
     {!!chat.tasks && !chat.jobs?.some(jobActive) && (
       <section data-ui="작업 현황 뒤에서 도는 명령">
         <div className="ac-work-row"><StatusDot s="in-progress" name={t(`백그라운드 명령 ${chat.tasks}개가 도는 중 · 끝나면 이어서 합니다`, `${chat.tasks} background command${chat.tasks > 1 ? 's' : ''} running · continues when done`)} label /></div>
-      </section>
-    )}
-    {plan && (
-      <section data-ui="작업 현황 계획">
-        <h3>{t('승인한 계획', 'Approved plan')} <span className="muted">{relativeTime(Date.parse(plan.at))}</span></h3>
-        <div className="ac-work-plan"><MemoText text={plan.plan ?? ''} /></div>
       </section>
     )}
     {empty && <span className="muted ac-hint">{t('아직 계획이나 할 일이 없습니다. 에이전트가 일을 나누면 단계가 여기에 보입니다', 'No plan or to-dos yet. Steps show here once the agent splits up the work')}</span>}
@@ -101,4 +103,19 @@ export function KidChanges({ chat }: { chat: Chat }) {
       ))}
     </section>
   )
+}
+
+/** 작업 현황 칸의 몸: 세부 패널의 칸과, 자리가 없는 폭에서 여는 시트가 함께 쓴다 */
+export function WorkTab({ chat, onSaved }: { chat: Chat; onSaved(m: string): void }) {
+  if (chat.rid === CENTRAL_RID) return <><CentralBoard titled={false} /><JobsSection chat={chat} onError={onSaved} /></>
+  return chat.debate ? <DebateWorkPane chat={chat} /> : <ChatWorkPane chat={chat} onError={onSaved} />
+}
+/** 폰처럼 좁은 폭의 대화 머리 오른쪽 위: 작업 현황을 시트로 연다 (명세 133 C5). 중앙은 머리의 「작업 현황 n 남음」이 이미 연다 */
+export function WorkSheetButton({ chat, onSaved }: { chat: Chat; onSaved(m: string): void }) {
+  const [on, set] = useState(false), name = t('작업 현황', 'Work status')
+  if (chat.rid === CENTRAL_RID) return null
+  return <>
+    <IconButton sm data-ui="작업 현황 시트 버튼" data-tip={name} aria-label={name} aria-haspopup="dialog" onClick={() => set(true)}>{Icon.task}</IconButton>
+    {on && <Sheet head={name} ui="작업 현황 시트" onClose={() => set(false)}><div className="ac-work"><WorkTab chat={chat} onSaved={onSaved} /></div></Sheet>}
+  </>
 }

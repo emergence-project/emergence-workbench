@@ -1,5 +1,6 @@
 // 터미널 (오른쪽 사이드바 › 터미널, terminal.ts): 이 컴퓨터의 화면에서만 셸을 연다. 폰 · 다른 기기에서 온 요청은 막는다
 import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { envOf, readsTerminal } from '@rw/core'
 import * as C from '@rw/core/contract/terminal'
 import type { IPty } from '@lydell/node-pty'
 import { replies } from '../contract.js'
@@ -19,7 +20,7 @@ const remoteReason = () => t('터미널은 이 컴퓨터에서 연 화면에서�
 
 export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void {
   const shells = new Set<IPty>()
-  // 프로젝트(rid, 없으면 '')마다 마지막에 연 터미널의 최근 출력 (12/14 피드백 19:34 2단계): 그 프로젝트의 대화가 terminal_read로 읽는다
+  // 프로젝트(rid)마다 마지막에 연 터미널의 최근 출력 (12/14 피드백 19:34 2단계): 그 프로젝트의 대화만 terminal_read로 읽는다. rid 없이 연 것은 남기지 않는다
   const logs = new Map<string, TermLog>()
   app.addHook('onClose', async () => { for (const p of shells) p.kill() })
 
@@ -37,11 +38,11 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
   app.get<{ Params: { id: string }; Querystring: { lines?: string } }>('/api/agent-chats/:id/terminal-read', replies(C.TerminalRead), async (req): Promise<C.TerminalRead> => {
     const no = (reason: string): C.TerminalRead => ({ ok: false, lines: 0, masked: 0, text: '', reason })
     if (!fromHere(req)) return no(remoteReason())
-    if (ctx.registry.agents.terminalRead === 'off') return no(t('사용자가 설정 › 에이전트에서 터미널 출력 읽기를 껐습니다. 출력이 필요하면 사용자에게 붙여 달라고 하세요', 'The user turned off reading the terminal in Settings › Agents. Ask the user to paste the output if you need it'))
     const chats = ctx.agentChats
     if (!chats) return no(t('에이전트 대화가 꺼져 있습니다', 'Agent conversations are off'))
     const rid = chats.get(req.params.id).rid
-    const log = logs.get(rid) ?? logs.get('')
+    if (!readsTerminal(ctx.registry.agents, envOf(rid))) return no(t('사용자가 설정 › 에이전트 › 환경에서 이 환경의 터미널 출력 읽기를 껐습니다. 출력이 필요하면 사용자에게 붙여 달라고 하세요', 'The user turned off reading the terminal for this environment in Settings › Agents › Environments. Ask the user to paste the output if you need it'))
+    const log = logs.get(rid)
     if (!log) return no(t('이 컴퓨터에서 이 프로젝트의 터미널을 연 적이 없습니다. 다른 컴퓨터에서 연 터미널은 읽지 못합니다', 'No terminal for this project has been opened on this computer. A terminal opened on another computer cannot be read'))
     const raw = log.tail(Math.min(500, Math.max(1, Number(req.query.lines) || 80)))
     const shown = raw.map(maskSecrets)
@@ -69,7 +70,7 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
       }
       shells.add(proc)
       const log = new TermLog()
-      logs.set(req.query.rid ?? '', log)
+      if (req.query.rid) logs.set(req.query.rid, log)
       send({ t: 'start', cwd, shell })
       proc.onData((d) => { log.add(d); send({ t: 'out', d }) })
       proc.onExit(({ exitCode }) => { shells.delete(proc); send({ t: 'exit', code: exitCode }); socket.close() })

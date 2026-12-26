@@ -18,7 +18,7 @@ export const CRITICAL = [
   { key: 'outside', ko: '외부로 내보내기', en: 'sending something outside', re: /\b(curl|wget|scp|rsync|ssh)\b|(?:^|[|;&\n('"`]|\b(?:sudo|env|command|exec|nohup|time|xargs|then|do)\s)\s*(?:sftp|ftp|telnet|nc|ncat|netcat|socat)\b(?![./-])|\/dev\/(tcp|udp)\/|\bnpm\s+publish\b|\bgh\s+(issue|release|gist|api|pr\s+(comment|review|close|edit))\b/i },
   // git 내부(.git의 훅 · 설정)는 git이 실행하는 곳이라 크리티컬 (11/30 사용자 결정 「네트워크만 크리티컬」에서 git 내부는 남김. 그 전에는 「외부로 내보내기」로 묶였다)
   { key: 'git', ko: 'git 내부(훅 · 설정) 고치기', en: 'changing git internals (hooks or settings)', re: /\.git\/(hooks|config|info)\b|\bcore\.hooksPath\b/i },
-  { key: 'notes', ko: '연구 노트 · 개념 노트 변경 확정', en: 'changing research or concept notes', re: /edit_note|new_note|edit_concept|edit_review/i },
+  { key: 'notes', ko: '연구 노트 · 개념 노트 변경 확정', en: 'changing research or concept notes', re: /edit_note|new_note|edit_concept|new_concept|edit_review/i },
   // 낱말 token · 토큰만으로는 잡지 않는다: 「이미지 토큰 비용」 웹 검색이 돈 · 계정으로 잡혔다 (11/23)
   { key: 'money', ko: '돈 · 계정', en: 'money or accounts', re: /billing|payment|subscri|password|credential|secret|api[ _-]?key|(access|auth|api|bearer|refresh|oauth)[ _-]?token|\b(GH|GITHUB|NPM)_TOKEN\b|\blogin\b|keychain|결제|구독|계정|비밀번호|(접근|인증) ?토큰/i },
 ] as const
@@ -58,6 +58,13 @@ export function commandCritical(cmd: string, depth = 0): Critical | undefined {
   for (const text of inner) { const c = commandCritical(text, depth + 1); if (c) return c }
   return undefined
 }
+
+/** 읽기로 보았어도 낱말 목록을 거르지 않고 보는 줄: 여러 줄 · 백틱 · 빈칸으로 여는 ${ (겹쳐 쓴 글) · 환경 변수(env) · 셸이 네트워크를 여는 파일 이름(/dev/tcp · /dev/udp) */
+const NOT_PLAIN_READ = /[\n\r`]|\$\{\s|\benv\b|\/dev\/(tcp|udp)\//i
+/**
+ * 자동 모드가 보는 줄의 크리티컬. readOnly = 판정이 줄 전체를 읽기나 gh 읽기로 보았다: 단순한 한 줄이면 줄에 든 낱말(cat docs/curl.md · gh issue view)로는 묻지 않는다 (명세 132).
+ */
+export const lineCritical = (cmd: string, readOnly: boolean): Critical | undefined => (readOnly && !NOT_PLAIN_READ.test(cmd) ? undefined : commandCritical(cmd))
 
 /** 허락 카드에서 크리티컬 판정이 보는 칸 (저장된 카드 · 판정이 막 만든 물음 둘 다) */
 export interface CardLike { tool: string; summary: string; does?: string | undefined; once?: boolean | undefined; critical?: string | undefined }
@@ -192,7 +199,7 @@ function braces(word: string): string[] {
 }
 /**
  * git 설정으로 적은 강제 올리기 (git -c · --config-env · GIT_CONFIG_KEY_n). rest = 하위 명령 자리부터의 낱말.
- * remote.x.mirror(= --mirror) · remote.x.push=+… (= +ref) · remote.x.receivepack(= --receive-pack) · 별칭(alias.p='push -f', alias.p=push 뒤의 -f). 값을 모르면(undefined) 켠 것으로 본다
+ * remote.x.mirror(= --mirror) · remote.x.push=+… (= +ref) · remote.x.receivepack(= --receive-pack) · 별칭(alias.p='push -f', alias.p=push 뒤의 -f). 모르는 값은 켠 것으로 본다
  */
 function forcedConfig(key: string, value: string | undefined, rest: string[]): boolean {
   if (/^alias\./i.test(key)) { const words = unquoted(value ?? '').split(/\s+/), at = words.indexOf('push'); return at >= 0 && pushForced([...words.slice(at + 1), ...rest]) }
@@ -243,9 +250,13 @@ function sends(prog: string, args: string[]): boolean {
   return args.some((a) => /^(POST|PUT|PATCH|DELETE)$/i.test(a) || /^[\w.-]+(:=|==?|@)/.test(a) || /^--(form|multipart|raw)/.test(a))
 }
 
+/** sendPiece 가 가리는 프로그램 전부 (인터프리터 INTERPRETERS 는 따로 본다). 긴 줄에서 뒤 전부를 읽을 낱말(HEAVY_STARTS)이 이 목록을 그대로 쓴다 */
+const SEND_STARTS = new Set([...SHELLS, ...PMS, ...MAILERS, 'git', 'cargo', 'poetry', 'uv', 'flit', 'hatch', 'gem', 'docker', 'podman', 'twine', 'vsce', 'ovsx', 'aws', 'rsync', 'glab', 'ssh', 'gh', 'curl', 'wget', 'http', 'https', 'xh', 'xhs'])
 /** 남에게 닿는 보내기 · git 기록 지우기 한 조각 (앞말을 뗀 낱말). raw = 따옴표가 남은 조각 글 (변수 · 치환을 본다). 해 보기(--dry-run)도 무겁다(가장 단순하게, 12/9 재검토). cmd = 히어독 본문까지 든 줄 전부 */
 function sendPiece(w: string[], raw: string, depth: number, outside: boolean, cmd: string): Piece | undefined {
   const prog = base(w[0]), args = w.slice(1)
+  // 목록에 없는 프로그램은 읽지 않는다: 아래에 갈래를 더하면 SEND_STARTS 에도 더해야 그 갈래가 돈다 (명세 131 독립 검토)
+  if (!SEND_STARTS.has(prog) && !INTERPRETERS.test(prog)) return undefined
   const VAR = /[$`]/
   if (prog === 'git') {
     const p = positional(args, /^-[Cc]$|^--(git-dir|work-tree|namespace|exec-path|config-env)$/)
@@ -418,6 +429,18 @@ function fedTexts(cmd: string, text: string, segs: string[]): string[] {
 // 뒤의 명령을 돌리는 앞말 가운데 bare 가 떼지 못하는 것: 뒤 낱말 어디서든 무거운 일이 시작되면 그 조각 전부
 const PREFIXES = /^(script|flock|arch|watch|busybox|xargs|command|builtin|exec|timeout|gtimeout|stdbuf|caffeinate|ionice|chrt|taskset|unbuffer|setsid|parallel|chronic|ts)$/
 const LATER = /^(trap|su|watch|parallel|alias)$/
+/** 앞말 뒤에서 낱말마다 뒤 전부를 다시 읽는 자리. 무거운 일을 시작할 수 있는 낱말(heavyStart)에서만 읽고, 이 뒤에서는 그런 낱말도 이만큼까지만 읽는다 (명세 132) */
+const SCAN = 40
+/**
+ * 그 낱말에서 지우기 · 강제 올리기 · 보내기가 시작될 수 있는가 (긴 줄에서 뒤 전부를 읽을 낱말). commandKind 가 지우기로 읽는 프로그램(DELETES · git · find · fd)과
+ * 안의 글을 돌리는 것(셸 · eval · env · 꾸러미 도구), 그리고 sendPiece 가 가리는 프로그램 전부다. sendPiece 는 첫머리에서 이 목록(SEND_STARTS)에 없는 프로그램을 읽지 않으므로,
+ * 갈래를 더하고 목록에 더하지 않으면 짧은 줄에서도 문장이 없어 그 갈래의 시험이 바로 실패한다(긴 줄에서만 조용히 가벼워지지 않는다).
+ * 지우기 쪽은 criticalHeavy.test.ts 가 core 의 프로그램 표를 돌며 짧은 줄에서 문장이면 SCAN 번째 뒤에서도 문장인지 본다. 셸이 펼치는 글이 든 낱말(r{m,x} · $X · 괄호 · 돌리기)은 무엇이 될지 몰라 읽는다. 빈칸 · 글롭 · 한글 · 이름 속 괄호가 든 파일 이름과 A=값은 프로그램 이름이 아니면 읽지 않는다
+ */
+const HEAVY_STARTS = new Set([...DELETES, ...SEND_STARTS, 'find', 'fd', 'fdfind', 'eval', 'env', 'uvx', 'conda'])
+const PLAIN_WORD = /^(?!\()[\w@%+:,./~\s*?[\]#()\u0080-\uffff-]*$/
+const PLAIN_VALUE = /^[\w./-]+=[\w@%+:,./~-]*$/
+const heavyStart = (x: string) => { const b = base(x.replace(/^=/, '')); return !(PLAIN_WORD.test(x) || PLAIN_VALUE.test(x)) || HEAVY_STARTS.has(b) || INTERPRETERS.test(b) }
 const DEPTH = 4
 
 /** 줄의 무거운 조각 전부 (감싼 명령은 안의 글까지, 네 겹까지). del = 지우기도 볼지, send = 보내기 · 강제 올리기도 볼지 */
@@ -455,9 +478,19 @@ function heavyPieces(cmd: string, o0: { del: boolean; send: boolean; outside?: b
     if (/[$`]/.test(w[0]!) || (prog === 'git' && (gitEnv || gitGlobals(w.slice(1)).some((g) => g === '-c' || g.startsWith('--config-env')))) || (proxyEnv && /^(curl|wget|http|https|xh|xhs|git)$/.test(prog))) return unseen(seg)
     // 판정은 앞말 뒤의 지우기를 모를 수 있다: 앞말(· 떼고도 남은 sudo) 뒤에서는 지우기도 본다
     const sudo = /^(sudo|doas)$/.test(prog)
-    const after = PREFIXES.test(prog) || sudo ? w.slice(1).map((x, i) => (/^(sudo|doas)$/.test(base(x)) ? undefined : one(bare(w.slice(i + 1)), true))).filter((p) => p !== undefined) : []
-    if (after.some((p) => !p.unseen)) return run(seg)
-    return piece ?? (after.length || sudo ? unseen(seg) : undefined)
+    if (!PREFIXES.test(prog) && !sudo) return piece
+    // 낱말마다 그 뒤 전부를 다시 읽으면 인자가 수천인 xargs 줄에서 낱말 수의 제곱만큼 걸린다 (명세 131). 지우기 · 보내기를 시작할 수 있는
+    // 낱말(heavyStart)에서만 뒤 전부를 읽는다: 그 밖의 낱말에서는 읽어도 나오는 것이 없어 판정이 같다 (명세 132).
+    // 그런 낱말이 SCAN 번째 뒤에 SCAN 개를 넘으면 서버가 멈추지 않게 가리지 않고 문장을 받는다
+    let unreadAfter = false
+    for (let k = 1, starts = 0; k < w.length; k++) {
+      if (/^(sudo|doas)$/.test(base(w[k])) || !heavyStart(w[k]!)) continue
+      if (k > SCAN && ++starts > SCAN) return run(seg)
+      const p = one(bare(w.slice(k)), true)
+      if (p && !p.unseen) return run(seg)
+      if (p) unreadAfter = true
+    }
+    return piece ?? (unreadAfter || sudo ? unseen(seg) : undefined)
   }
   // 따옴표 속 글을 나중에 돌리는 명령(trap · su -c · watch …): 읽지 못한 · 외부 카드에서만 그 글도 본다
   const later = o.outside ? segs.flatMap((seg) => { const w = bare(shellWords(seg)); return LATER.test(base(w[0])) ? w.slice(1).filter((a) => /\s/.test(a)).map((a) => (base(w[0]) === 'alias' ? a.replace(/^[^\s=]+=/, '') : a)) : [] }) : []
@@ -483,7 +516,7 @@ const sendTool = (tool: string) => mcpParts(tool).some((part) => SEND_TOOL.test(
 /**
  * 묻는 카드의 무게. cmd = Bash 카드의 명령 전문(요약은 잘렸을 수 있다), unread = 읽지 못한 명령 카드.
  * - heavy: 지우기 · 강제 올리기 · 남에게 보내기가 보이면 그 조각들만 「A 삭제, B 실행」으로 이은 대상. 명령 전문은 넣지 않고, 조각은 자르지 않는다. 감싼 명령 안에서 찾은 것도 그 조각이다
- * - unread: 앱이 읽지 못한 부분이 있다 (12/23 사용자 결정: 읽지 못했을 뿐이면 문장 없이 한 번 누른다. 사용자만 답하고 「늘」은 없다)
+ * - unread: 앱이 읽지 못한 부분이 있다 (12/23 사용자 결정: 읽지 못했을 뿐이면 문장 없이 한 번 누른다. 사용자만 답하고 「늘」은 없다). 실행 카드도 같다 (12/24, 명세 132)
  * 읽기 · 웹 보기 · 편집 · 실행 카드는 보내기 조각만 본다(낱말로 보므로 grep "npm publish" · 커밋 글 · README 히어독은 걸리지 않는다). 읽지 못한 명령 카드는 지우기도 본다
  */
 export interface CardWeight { heavy?: HeavyTarget; unread?: true }
@@ -508,18 +541,20 @@ export function weighCard(a: Weighed): CardWeight {
   if (seen.length) return { heavy: target(seen), ...unread }
   // 판정은 지우기라는데 조각을 찾지 못한 줄만 명령 전문이 대상이다
   if (a.does === 'delete') return { heavy: target([run(cmd)]), ...unread }
-  // 읽지 못한 명령 카드와 외부 카드는 사용자만 답하고 「늘」이 없어 문장 없이도 된다(외부 카드는 unreadShape가 그 꼴로 만든다). 그 밖의 카드(실행 · 읽기 · 비밀 …)는
+  // 실행 카드에 읽지 못한 곳이 있으면 「읽지 못한 명령」 카드로 잰다 (명세 132): 지우기도 보고, 보이는 무거운 일이 없으면 문장이 없다
+  if (unread && a.does === 'run' && !a.unread) return weighCard({ ...a, unread: true })
+  // 읽지 못한 명령 카드 · 외부 카드 · 실행 카드는 사용자만 답하고 「늘」이 없어 문장 없이도 된다(unreadShape가 그 꼴로 만든다). 그 밖의 카드(읽기 · 편집 · 비밀 …)는
   // 문장이 중앙의 답과 「늘」을 막던 유일한 막이라 문장을 두되, 명령 전문이 아니라 읽지 못한 조각만 대상으로 한다
   if (unread && !a.unread && a.does !== 'outside') return { heavy: target(pieces), ...unread }
   return { ...unread }
 }
 
 /**
- * 문장 없이 한 번 누르는 외부 카드에 읽지 못한 곳이 있으면 「읽지 못한 명령」 카드의 꼴로 만든다 (12/23 둘째 독립 검토): 카드의 물음 · 까닭(web askReason.ts)과
+ * 문장 없이 한 번 누르는 외부 · 실행 카드에 읽지 못한 곳이 있으면 「읽지 못한 명령」 카드의 꼴로 만든다 (12/23 둘째 독립 검토): 카드의 물음 · 까닭(web askReason.ts)과
  * 중앙의 답을 막는 판정(criticalCard)이 같은 함수(core unreadAsk)로 이 꼴을 본다. 합치기 · 비밀처럼 더 또렷한 까닭이 있는 카드는 그 까닭을 그대로 둔다(그것도 사용자만 답한다)
  */
 export const unreadShape = (a: { does?: string | undefined; critical?: string | undefined }, w: CardWeight): { does: 'run'; once: true; critical: 'outside' } | Record<string, never> =>
-  w.unread && !w.heavy && a.does === 'outside' && (!a.critical || ['none', 'outside', 'delete'].includes(a.critical)) ? { does: 'run', once: true, critical: 'outside' } : {}
+  w.unread && !w.heavy && (a.does === 'outside' || a.does === 'run') && (!a.critical || ['none', 'outside', 'delete'].includes(a.critical)) ? { does: 'run', once: true, critical: 'outside' } : {}
 
 /** 옛 카드의 명령 전문 (물을 때 적어 둔 열쇠에서. 열쇠에 명령이 없으면 undefined) */
 export const keyCommand = (key: string): string | undefined => /^(?:delete|outside|Bash|unread|secret|bypass):([\s\S]*)$/.exec(key)?.[1]

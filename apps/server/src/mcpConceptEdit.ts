@@ -1,26 +1,49 @@
-// 에이전트용 입구(mcp.ts)의 개념노트 쓰기 도구 edit_concept. mcp.ts에서 떼어 냄 (12/23, 구조 래칫).
+// 에이전트용 입구(mcp.ts)의 개념노트 쓰기 도구 edit_concept · new_concept. mcp.ts에서 떼어 냄 (12/23, 구조 래칫).
 // 본문 바꾸기 · 정보 네 칸(머리말, 피드백 12/23 13:01) · 제목 바꾸기. 앞의 둘은 수정 검토를 거친다 (agentEdits.ts)
+// new_concept (12/25): 빈 틀의 새 개념노트. 틀도 수정 검토에 오르고, 내용은 edit_concept로 채운다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
+import { SMALL_CHARS } from './agentSmallFix.js'
 import type { Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
-type Edit = { old: string; new: string; reason: string }
-export type EditArgs = { baseHash: string; edits: unknown; info?: unknown; infoReason?: string | undefined; approved?: boolean | undefined; summary?: string | undefined }
+export type EditArgs = { baseHash: string; edits: unknown; info?: unknown; infoReason?: string | undefined; summary?: string | undefined }
 
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
 const Renamed = z.object({ hash: z.string() })
+const Created = z.object({ id: z.string(), hash: z.string() })
+const Written = z.object({ hash: z.string(), changes: z.number(), suggested: z.number().optional(), fixed: z.number().optional() })
+
+/** edit_note · edit_concept가 함께 쓰는 고침 칸 */
+export const NOTE_EDITS = z.array(z.object({
+  old: z.string().min(1).describe('Exact text to replace; must occur exactly once in the current text'),
+  new: z.string().describe('Replacement text'),
+  reason: z.string().trim().min(1).describe('One line: why this change (shown under the changed paragraph in the review, so the user rarely needs to ask)'),
+  small: z.boolean().optional().describe(`true only for a small, certain fix inside one paragraph that changes at most ${SMALL_CHARS} characters (removed plus added; a longer one becomes a suggestion): a typo, spacing, a broken link or number, or a wrong sign, index or unit that another equation or definition in the same note confirms. It is written at once, also in a paragraph the user wrote, and the version history of the note shows the reason. Leave it out when a conclusion, claim, definition, assumption or condition changes, when you write, delete or move a paragraph, or when you are not sure`),
+})).min(1).describe('Replacements applied in order')
+export const EDIT_SUMMARY = z.string().optional().describe('One line on why you made this whole batch of edits, shown to the user above the review as "Why the agent made these edits". Write it in the language the user reads, as a plain sentence a reader of the screen understands: no session-internal numbering ("note 1", "item 3"). Leave it out when each edit\'s reason already says it.')
+
+/** 고친 뒤 에이전트에게 돌려주는 말: 쓴 것 · 바로 고친 것 · 제안으로 남은 것 */
+export function writtenText(body: unknown): string {
+  const b = Written.parse(body)
+  // 사용자가 쓴 문단은 파일을 바꾸지 않고 제안으로 (11/16 시안 2절 ②)
+  const held = b.suggested ? ` ${b.suggested} edit(s) were NOT written to the file but kept as suggestions the user takes or discards in the app: they touch paragraphs or info values the user wrote, the note is reviewed or locked, or a small fix went beyond one paragraph or ${SMALL_CHARS} changed characters. Do not send them again or work around this. Mention them once, at the end of your answer.` : ''
+  const fixed = b.fixed ? ` ${b.fixed} small fix(es) written; the version history of the note shows them, so do not mention them in your answer.` : ''
+  return `Written. New hash: ${b.hash}.${fixed} ${b.changes} changed paragraph(s) now await the user's review in the app (approve, revert or edit).${held} Do not undo or redo the user's decisions.`
+}
 
 export function registerConceptEdit(server: McpServer, o: {
   post: (url: string, payload: unknown) => Promise<Reply>; write: (target: unknown, a: EditArgs) => Promise<Text>
-  edits: z.ZodType<Edit[], Edit[]>; approved: z.ZodOptional<z.ZodBoolean>; summary: z.ZodOptional<z.ZodString>
   w: { readonly readOnlyHint: false; readonly destructiveHint: false; readonly idempotentHint: false; readonly openWorldHint: false }
+  /** 쓰는 에이전트(클라이언트 이름에서)와 대화 (수정 검토 · 커밋에 남긴다) */
+  agentOf: (clientName: string | undefined) => string; chat?: string | undefined
 }): void {
-  const { post, write, edits, approved, summary, w } = o
+  const { post, write, w, agentOf, chat } = o
+  const who = () => ({ agent: agentOf(server.server.getClientVersion()?.name), chat })
   server.registerTool('edit_concept', {
     title: 'Edit concept note',
-    description: 'Change a concept note: its body by exact text replacement (edits), its info in the front matter (info: subjects, aliases, related, sources), or its name (title). Never edit the front matter in the file: such a change skips the user\'s review. Read it first with read_concept and pass its hash as baseHash; follow the concept-note rules from the rules tool. The user reviews each changed paragraph in the app. Paragraphs the user wrote are not changed: those edits are kept as suggestions the user approves or rejects in the Edit review pane (the result says how many), so rough drafts the user typed stay theirs until they approve your wording. A note the user has checked (checked: ok) is refused on the first attempt (the user is notified); ask the user in the conversation, then send again with approved: true. Locked notes are never changed.',
-    inputSchema: { id: z.string().describe('Concept note id'), baseHash: z.string().describe('hash from read_concept'), edits: edits.optional(), approved, summary,
+    description: 'Change a concept note: its body by exact text replacement (edits), its info in the front matter (info: subjects, aliases, related, sources), or its name (title). Never edit the front matter in the file: such a change skips the user\'s review. Read it first with read_concept and pass its hash as baseHash; follow the concept-note rules from the rules tool. The user reviews each changed paragraph in the app. Paragraphs the user wrote are not changed: those edits are kept as suggestions the user approves or rejects in the Edit review pane (the result says how many), so rough drafts the user typed stay theirs until they approve your wording. Mark a small, certain fix with small: true. In a note the user has checked (checked: ok) and in a locked note nothing is written: every edit is kept as a suggestion.',
+    inputSchema: { id: z.string().describe('Concept note id'), baseHash: z.string().describe('hash from read_concept'), edits: NOTE_EDITS.optional(), summary: EDIT_SUMMARY,
       info: z.object({
         subjects: z.array(z.string()).max(3).optional().describe('1-3 subject ids from subjects.yaml, the main one first; an id outside the tree is refused'),
         aliases: z.array(z.string()).optional().describe('Other names; refused when another note has that name'),
@@ -39,5 +62,17 @@ export function registerConceptEdit(server: McpServer, o: {
     const { reason, ...fields } = info ?? {}
     if (!a.edits && !Object.keys(fields).length) return text('Send edits, info (at least one field) or title.')
     return write({ kind: 'concept', id }, { ...a, edits: a.edits ?? [], ...(info && { info: fields, infoReason: reason }) })
+  })
+
+  server.registerTool('new_concept', {
+    title: 'Create concept note',
+    description: 'Create a new concept note in the shared library: an empty template (Definition, Properties, Examples) whose file name is the title, with empty info. One concept, one note: search_library first; if a note with this title or alias exists, nothing is created and the result names that note (change it with edit_concept instead). Then read_concept the new id and fill it with edit_concept (body and info): the user reviews the template and every change in the app. Follow the concept-note rules from the rules tool (body in English, do not invent content).',
+    inputSchema: { title: z.string().trim().min(1).max(200).describe('The concept name, as the note title and file name (concepts/<title>.md)') },
+    annotations: w,
+  }, async ({ title }) => {
+    const r = await post('/api/agent-edits/new-concept', { title, ...who() })
+    if (!r.ok) return r.error
+    const made = Created.parse(r.body)
+    return text(`Created concept note ${made.id} (hash ${made.hash}). Its template awaits the user's review in the app. Fill it with edit_concept using this hash as baseHash.`)
   })
 }

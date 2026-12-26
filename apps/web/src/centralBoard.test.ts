@@ -1,87 +1,89 @@
 import { describe, expect, it } from 'vitest'
-import type { CentralState } from './api'
-import { boardCounts, boardRows, FEEDBACK_MAX } from './centralBoard'
+import type { BoardKid } from './api'
+import { boardCounts, boardRows, kidsShown, rowAttach } from './centralBoard'
 
-type Kid = CentralState['kids'][number]
-const NOW = Date.parse('2026-11-19T12:00:00')
+const NOW = Date.parse('2026-12-23T12:00:00')
 const ago = (min: number) => new Date(NOW - min * 60_000).toISOString()
-const kid = (id: string, o: Partial<Kid>): Kid => ({ id, rid: 'app', title: id, state: 'running', archived: false, updated: ago(1), ...o })
+const kid = (id: string, o: Partial<BoardKid> = {}): BoardKid => ({ id, rid: 'app', title: id, state: 'running', archived: false, updated: ago(1), ...o })
+const pr = (number: number) => ({ number, url: `https://example.org/${number}` })
 
-describe('중앙의 작업 현황', () => {
-  it('단계마다 묶음: 사용자 결정 · 오류 · 차례 끝남은 내 차례, CI 통과는 합칠 준비, 합쳐진 것은 오늘 것만 끝남', () => {
-    const { rows } = boardRows({
+describe('작업 현황의 줄 (명세 127)', () => {
+  it('내 차례는 사용자를 기다리는 것만, 관리하는 대화는 멈춤 → 진행 중 → 검사 중 → 시작 전, 끝난 것은 오늘 것만', () => {
+    const rows = boardRows({
       kids: [
-        kid('run', {}),
-        kid('crit', { state: 'waiting', wait: 'ask', ask: { id: 'a', critical: '지우기' } }),
-        kid('ask', { state: 'waiting', wait: 'ask', ask: { id: 'b' } }),
-        kid('ci', { state: 'idle', pr: { number: 3, url: '' }, ci: 'pending' }),
-        kid('ok', { state: 'idle', pr: { number: 4, url: '' }, ci: 'passed' }),
-        kid('end', { state: 'idle' }),
-        kid('merged', { state: 'idle', merged: 'abc', pr: { number: 5, url: '' } }),
-        kid('old', { state: 'idle', archived: true, updated: '2026-11-17T10:00:00Z' }),
+        kid('queued', { state: 'queued' }),
+        kid('ci', { state: 'idle', pr: pr(3), ci: 'pending' }),
+        kid('run'),
+        kid('limit', { state: 'error', limited: true, now: '사용량 한도로 멈춤. 13:20에 풀립니다', updated: ago(41) }),
+        kid('crit', { state: 'waiting', wait: 'ask', turn: true, ask: { id: 'a', critical: '지우기' } }),
+        kid('central', { state: 'waiting', wait: 'ask', ask: { id: 'b' } }),
+        kid('merged', { state: 'idle', merged: 'abc', pr: pr(5) }),
+        kid('old', { state: 'idle', archived: true, updated: '2026-12-21T10:00:00' }),
       ],
+      held: [{ title: '대기', at: ago(3) }],
     }, NOW)
-    const g = Object.fromEntries(rows.map((r) => [r.key, r.group]))
-    expect(g).toEqual({ run: 'doing', crit: 'turn', ask: 'doing', ci: 'doing', ok: 'ready', end: 'turn', merged: 'done' })
-    expect(rows.find((r) => r.key === 'ci')!.extras).toContain('PR #3')
+    expect(rows.map((r) => [r.group, r.key])).toEqual([
+      ['turn', 'crit'], ['kids', 'limit'], ['kids', 'run'], ['kids', 'central'], ['kids', 'ci'], ['kids', 'held:0'], ['kids', 'queued'], ['done', 'merged'],
+    ])
+    expect(rows.find((r) => r.key === 'limit')).toMatchObject({ stage: '멈춤', mark: 'error', now: '사용량 한도로 멈춤. 13:20에 풀립니다' })
+    expect(rows.find((r) => r.key === 'ci')).toMatchObject({ stage: '검사 중', mark: 'ci', pr: pr(3) })
   })
 
-  it('오래 그대로인 줄은 정체로 내 차례에 올리고, 사용자 결정은 정체로 치지 않는다', () => {
-    const { rows } = boardRows({
-      kids: [
-        kid('slow', { updated: ago(25) }),
-        kid('ci', { state: 'idle', pr: { number: 3, url: '' }, ci: 'pending', updated: ago(25) }),
-        kid('crit', { state: 'waiting', ask: { id: 'a', critical: '합치기' }, updated: ago(300) }),
-      ],
-    }, NOW)
-    expect(rows.find((r) => r.key === 'slow')).toMatchObject({ group: 'turn', stalled: 25 })
-    expect(rows.find((r) => r.key === 'ci')!.stalled).toBeUndefined()
-    expect(rows.find((r) => r.key === 'crit')!.stalled).toBeUndefined()
-    expect(boardCounts(rows)).toEqual({ left: 3, turn: 2, stalled: 1, decide: 1, stopped: 1 })
+  it('한 대화는 한 줄이고, 내 차례의 수는 그 줄 수와 같다 (C4)', () => {
+    const rows = boardRows({ kids: [
+      kid('ask', { state: 'waiting', wait: 'ask', turn: true, ask: { id: 'a' } }),
+      kid('plan', { state: 'waiting', wait: 'plan', turn: true, ask: { id: 'p' } }),
+      kid('mock', { state: 'idle', wait: 'mockup', turn: true, ask: { id: 'm' } }),
+      kid('asks', { state: 'idle', asks: true, turn: true }),
+      kid('stop', { state: 'stopped' }),
+      kid('run'),
+    ] }, NOW)
+    expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length)
+    expect(boardCounts(rows)).toEqual({ turn: 4, stopped: 1, left: 6 })
+    expect(Object.fromEntries(rows.filter((r) => r.group === 'turn').map((r) => [r.key, r.stage]))).toEqual({ ask: '허락 필요', plan: '계획 보기 ›', mock: '시안 고르기 ›', asks: '답하기 ›' })
   })
 
-  it('피드백은 내 차례에 다섯 개까지, 묶음 안은 오래된 것이 위, 자리 기다림은 진행 중', () => {
-    const feedback = Array.from({ length: FEEDBACK_MAX + 2 }, (_, i) => ({ key: `f${i}`, target: 'x', text: `f${i}`, at: ago(100 - i) }))
-    const { rows, moreFeedback } = boardRows({ kids: [kid('end', { state: 'idle', updated: ago(200) })], feedback, held: [{ title: '대기', at: ago(3) }] }, NOW)
-    expect(moreFeedback).toBe(2)
-    expect(rows.map((r) => r.key)).toEqual(['end', 'fb:f0', 'fb:f1', 'fb:f2', 'fb:f3', 'fb:f4', 'held:0'])
-    expect(boardCounts(rows, moreFeedback)).toEqual({ left: 9, turn: 8, stalled: 0, decide: 7, stopped: 1 })
-  })
-
-  it('계획 · 시안 카드는 사용자만 (11/30): 내 차례에 「계획 기다림 (사용자)」 · 「시안 기다림 (사용자)」, 정체로 치지 않고, 일반 허락만 중앙이 답한다', () => {
-    const { rows } = boardRows({
-      kids: [
-        kid('plan', { state: 'waiting', wait: 'plan', ask: { id: 'p' }, updated: ago(60) }),
-        kid('mock', { state: 'waiting', wait: 'mockup', ask: { id: 'm' }, updated: ago(60) }),
-        kid('ended', { state: 'idle', wait: 'mockup', ask: { id: 'm2' } }),
-        kid('ask', { state: 'waiting', wait: 'ask', ask: { id: 'a' }, updated: ago(1) }),
-      ],
-    }, NOW)
+  it('오래 그대로면 「정체」로 멈춤에 올리고, 사용자를 기다리는 줄은 정체로 치지 않는다. 중앙이 답할 허락이 밀리면 내 차례에서 바로 답한다', () => {
+    const rows = boardRows({ kids: [
+      kid('slow', { updated: ago(25) }),
+      kid('ci', { state: 'idle', pr: pr(3), ci: 'pending', updated: ago(25) }),
+      kid('crit', { state: 'waiting', wait: 'ask', turn: true, ask: { id: 'a', critical: '합치기' }, updated: ago(300) }),
+      kid('late', { state: 'waiting', wait: 'ask', ask: { id: 'b' }, updated: ago(11) }),
+    ] }, NOW)
     const by = Object.fromEntries(rows.map((r) => [r.key, r]))
-    expect(by.plan).toMatchObject({ stage: '계획 기다림 (사용자)', mark: 'user', group: 'turn' })
-    expect(by.mock).toMatchObject({ stage: '시안 기다림 (사용자)', mark: 'user', group: 'turn' })
-    expect(by.ended).toMatchObject({ stage: '시안 기다림 (사용자)', group: 'turn' })
-    expect(by.plan!.stalled).toBeUndefined()
-    expect(by.mock!.stalled).toBeUndefined()
-    expect(by.ask).toMatchObject({ stage: '허락 기다림 (중앙이 답함)', group: 'doing' })
-    expect(boardCounts(rows).decide).toBe(3)
+    expect(by.slow).toMatchObject({ group: 'kids', rank: 0, stage: '정체', stalled: 25 })
+    expect(by.ci!.stalled).toBeUndefined()
+    expect(by.crit!.stalled).toBeUndefined()
+    expect(by.late).toMatchObject({ group: 'turn', ask: 'b', mark: 'user' })
   })
 
-  it('보고 없음(11/30): 다시 부탁해도 보고가 없으면 줄에 표시만 붙고, 사용자 결정(주황)으로 올리지 않는다', () => {
-    const { rows } = boardRows({ kids: [kid('quiet', { state: 'idle', pr: { number: 7, url: '' }, ci: 'passed', noReport: true }), kid('fine', { state: 'idle', pr: { number: 8, url: '' }, ci: 'passed' })] }, NOW)
-    const q = rows.find((r) => r.key === 'quiet')!
-    expect(q).toMatchObject({ noReport: true, group: 'ready', mark: 'ready' })
-    expect(rows.find((r) => r.key === 'fine')!.noReport).toBeUndefined()
-    expect(boardCounts(rows).decide).toBe(0)
+  it('앱이 연 피드백 대화는 쉬면 「오늘 완료」에만, 맡긴 대화는 「차례 끝남」으로 남는다', () => {
+    const rows = boardRows({ kids: [
+      kid('loose', { state: 'idle', loose: true }),
+      kid('past', { state: 'idle', loose: true, updated: '2026-12-22T10:00:00' }),
+      kid('mine', { state: 'idle', noReport: true }),
+    ] }, NOW)
+    expect(rows.map((r) => [r.key, r.group, r.stage])).toEqual([['mine', 'kids', '차례 끝남'], ['loose', 'done', '완료']])
+    expect(rows[0]!.noReport).toBe(true)
   })
 
-  it('비정상 종료: 하위 대화는 「비정상 종료」와 횟수, 하위 대화가 아닌 대화도 내 차례에 그 대화로 가는 줄', () => {
-    const { rows } = boardRows({
-      kids: [kid('k', { state: 'error', crashes: 2 }), kid('e', { state: 'error' })],
-      crashed: [{ id: 'p1', rid: 'proj', title: '다른 대화', at: ago(5), text: 'Claude Code process exited with code 1', count: 1 }],
-    }, NOW)
-    expect(rows.find((r) => r.key === 'k')).toMatchObject({ stage: '비정상 종료', group: 'turn', extras: ['2번째'] })
-    expect(rows.find((r) => r.key === 'e')!.stage).toBe('오류')
-    expect(rows.find((r) => r.key === 'crash:p1')).toMatchObject({ id: 'p1', stage: '비정상 종료', mark: 'error', group: 'turn', extras: [] })
+  it('비정상 종료는 횟수와 함께 멈춤 맨 위', () => {
+    const rows = boardRows({ kids: [kid('k', { state: 'error', crashes: 2 }), kid('e', { state: 'error' })] }, NOW)
+    expect(rows.map((r) => r.stage).sort()).toEqual(['비정상 종료 2번째', '오류'])
+    expect(rows.every((r) => r.rank === 0)).toBe(true)
+  })
+
+  it('물어보기는 그 줄의 이름 · 요청 · 단계 · 지금을 붙인다', () => {
+    const [r] = boardRows({ kids: [kid('칩', { brief: '링크마다 다른 칩', now: '검사 결과를 기다립니다', state: 'idle', pr: pr(212), ci: 'pending' })] }, NOW)
+    expect(rowAttach(r!)).toEqual({ kind: 'selection', ref: '작업 현황', label: '작업 · 칩', text: '칩\n요청: 링크마다 다른 칩\n단계: 검사 중\n지금: 검사 결과를 기다립니다\nPR #212' })
+  })
+})
+
+describe('접힌 관리하는 대화', () => {
+  it('멈춘 것은 모두, 모자라면 하는 중 → 시작 전으로 셋까지. 차례는 그대로다', () => {
+    const rows = (...ks: BoardKid[]) => boardRows({ kids: ks }, NOW).filter((r) => r.group === 'kids')
+    const ids = (r: ReturnType<typeof rows>) => kidsShown(r).map((x) => x.id)
+    expect(ids(rows(kid('q', { state: 'queued' }), kid('a'), kid('b'), kid('s', { state: 'stopped' })))).toEqual(['s', 'a', 'b'])
+    expect(ids(rows(...['1', '2', '3', '4'].map((x) => kid(x, { state: 'stopped' })), kid('a')))).toHaveLength(4)
   })
 })

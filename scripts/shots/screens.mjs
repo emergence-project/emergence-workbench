@@ -12,6 +12,9 @@ export const DEFAULT_SCREENS = [
   ['home-calendar', '#/', '한 일 달력'],
   // 달력 메모 (12/1, 12/6부터 더하는 위젯): 달력 오른쪽에 달력 메모 위젯을 둔 배치를 넣고(shots.mjs), 오늘 쓴 메모 하나를 더해 메모 목록까지 내리고 「메모 적기」로 입력란을 연다
   ['home-memos', '#/', '달력 메모', '메모 적기'],
+  // 메모 페이지 (12/26): 태그가 있는 긴 메모를 더해(shots.mjs) 목록과 글 전체, 수정하는 모습
+  ['memos-page', '#/memos', '메모 본문'],
+  ['memos-page-edit', '#/memos', '메모 본문', '[data-ui="메모 수정"]'],
   ['home-cards', '#/', '프로젝트 카드', '[data-ui="보기 고르기"] button:text-matches("^(카드|Cards)")'],
   // 홈의 격자 위젯 (12/6): 배치 고치기를 켠 모습과 「+ 위젯」 목록, 실제로 더하고 끌고 키보드로 고쳐 본다(shots.mjs)
   ['home-layout', '#/', '위젯 고치기 줄', '배치 고치기'],
@@ -41,7 +44,7 @@ export const DEFAULT_SCREENS = [
   ['project-layout-drag', '#/r/{rid}', '위젯 고치기 줄', '배치 고치기'],
   // 본문이 720px보다 좁으면 2칸으로 접는다 (창 폭을 줄여 찍는다)
   ['project-fold2', '#/r/{rid}', '첫 화면 위젯'],
-  // 넓은 본문 5칸 (12/6): 창 1600이면 본문이 964px 이상이라 소개 · 할 일 / 주제 · 확인 항목 / 노트. 주제 위젯 목록 보기는 4칸에서
+  // 넓은 본문 5칸 (12/6): 창 1600이면 본문이 964px 이상이라 소개 · 할 일 / 주제 · 확인할 것 / 노트. 주제 위젯 목록 보기는 4칸에서
   ['project-wide', '#/r/{rid}', '첫 화면 위젯'],
   ['project-topics-list', '#/r/{rid}', '주제 목록'],
   // 주제 화면 (10/5 시안 3단계): 노트 카드 격자, 주제 고치기 창, 주제 없는 노트("노트들")
@@ -52,7 +55,7 @@ export const DEFAULT_SCREENS = [
   // 메모 · 할 일 · 질문 화면 (명세 108): 왼쪽 목차 「기록」의 하위 줄. 머릿줄(수 · 보기 · 묶기 · 선택), 검토할 문서, 문서별 묶음(완료 접기 줄과 같은 머리), 접힌 완료, 입력란. 옛 주소 todo · log도 같은 화면을 연다
   ['records', '#/r/{rid}/records', '작업 기록 목록'],
   // 묶기를 「최근 것 먼저」로 바꾼 한 목록
-  ['records-newest', '#/r/{rid}/records', '작업 기록 목록', '[data-ui="기록 묶기"]=new'],
+  ['records-turn', '#/r/{rid}/records', '작업 기록 목록', '[data-ui="기록 탭"][data-ui-item="turn"]'],
   // 프로젝트 정보의 네 쪽 (10/16): 개요 · 현황 · 규칙 · 저장소
   ['info', '#/r/{rid}/info', '노트 정보'],
   ['info-status', '#/r/{rid}/status', '최근 기록'],
@@ -138,7 +141,7 @@ export const DEFAULT_SCREENS = [
   // 피드백 모드로 고침 대화를 누른 모습 (11/23 15:21): 위치가 「작업 화면 › 패널 › …」(예전에는 사이드바로 보였다)
   ['feedback-mode-pane', '#/r/{rid}/edits', '[data-feedback-ui].fb-pop', ['묻기 버튼', '[data-feedback-ui].fb-toggle', '![data-ui="고침 대화"]', '[data-ui="보낼 곳 메뉴"] [role="menuitem"]']],
   // 피드백 (12/2 「이대로 만들기」): 처음은 차례 칩 「내 차례」. 맨 위 내 차례 항목을 펼쳐 보고서와 대화를 찍는다 (fixtures/sandbox-feedback).
-  // 같은 주소의 다음 화면들은 앞 화면의 차례 칩 · 펼친 줄을 이어받으니, 다른 차례의 줄을 누를 때는 칩에서 그 차례를 먼저 고른다 (모두 1 · 내 차례 2 · 에이전트 차례 3 · 끝남 4)
+  // 같은 주소의 다음 화면들은 앞 화면의 차례 칩을 이어받으니(펼친 줄은 접힌다, 12/26), 다른 차례의 줄을 누를 때는 칩에서 그 차례를 먼저 고른다 (모두 1 · 내 차례 2 · 에이전트 차례 3 · 끝남 4)
   ['feedback', '#/feedback', '주고받은 기록', ['[data-ui="피드백 줄"]:not([data-ui-item^="2026-11-30 09:12"])']],
   // 중앙 대화가 사용자의 말로 남긴 항목 (11/30): 「중앙 대화가 남김」 태그와 앱이 묻는 확인 물음, 진행 · 논의 · 중단 입력란
   ['feedback-central', '#/feedback', '물음', ['[data-ui="피드백 줄"][data-ui-item^="2026-11-30 09:12"]']],
@@ -147,12 +150,15 @@ export const DEFAULT_SCREENS = [
   // 전후 그림 크게 보기 (10/13): 그림이 있는 항목을 펼쳐 전 그림을 누른 모습. 11/23부터 시안과 한 창: 위 줄에 전 · 후 · 시안, 오른쪽에 대화와 답 칸
   ['feedback-gallery', '#/feedback', '전후 그림', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 09:30"]', '[data-ui="전후 그림"] button']],
   // 고친 이력을 편 모습 (11/30 피드백 「외부 링크도 정상작동하게」): 지난 처리 글의 주소(https://…)가 링크로 보인다.
-  // 앞 화면(feedback-gallery)이 펼쳐 둔 항목에서 크게 보기만 닫고(shots.mjs의 Escape) 이어 간다: 줄을 다시 누르면 접힌다
-  ['feedback-revised', '#/feedback', '고친 이력', '[data-ui="고친 이력"] > summary'],
+  ['feedback-revised', '#/feedback', '고친 이력', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 09:30"]', '[data-ui="고친 이력"] > summary']],
   // 보고서 = 작업 명세 (12/2 PR1b): 완료 조건 · 범위 · 작업 정보를 쓴 진행 승인 보고서를 연필로 고치는 모습(같은 표에서 밑줄 친 칸)
   ['feedback-spec-edit', '#/feedback', '고치는 중 안내', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 16:00"]', '보고서 수정']],
   // 만드는 중: 완료 조건 일부가 「PR에서 통과」, 사용자가 고친 값(「내가 고침」)과 대화의 「수정 · 보고서를 고침」 변경사항
   ['feedback-building', '#/feedback', '완료 조건', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 15:00"]', '[data-ui="보고서를 고친 글"] .kcard-thread-line']],
+  // 일부 반영 (12/23): 완료 조건 셋 가운데 둘만 통과. 상태에 「일부 반영 2/3」, 버튼은 「통과한 2개 승인」과 「남은 1개 진행」 (12/26)
+  ['feedback-partly-done', '#/feedback', '완료 조건', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 09:45"]']],
+  // 통과한 조건만 승인한 뒤 (12/26): 승인한 줄에 ✓와 「승인함」, 나머지에 「남음」, 항목은 열린 채
+  ['feedback-partly-approved', '#/feedback', '완료 조건', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 09:45"]', '[data-ui="통과한 조건 승인"]']],
   // 옛 양식 (완료 조건 · 범위가 없는 처리 기록): 표 아래 점선 상자
   ['feedback-legacy', '#/feedback', '옛 양식', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]']],
   // 에이전트 제안 (12/2): 가운데 갈래 「에이전트 제안」, 올림 칩에서 맨 위 보고를 펼친 보고서와 대화, 그리고 거름 칩에서 고른 거른 것(줄마다 까닭 · 복원) (fixtures/sandbox-feedback/reports · screening)
@@ -162,14 +168,25 @@ export const DEFAULT_SCREENS = [
   ['agent', '#/agent/{chat}', '계획 카드'],
   // 오른쪽 사이드바 세 칸 (11/30 「구조 통일」): 보통 대화의 작업 현황 (할 일 단계 · 답할 카드)
   ['agent-work', '#/agent/{chat}', '작업 현황 할 일', '작업 현황 칸 버튼'],
+  // 작업 현황 「작업 목록」 (12/24 명세 127 PR 2, 12/25 이름을 바꿈): 에이전트가 적은 작업 셋(시작 전 하나는 「나머지 1개 ›」에 접힘), 첫 줄을 펼쳐 내 말 · 완료 조건 · 건드릴 영역
+  ['agent-work-note', '#/agent/{chat}', '작업 설명 자세히', ['작업 현황 칸 버튼', '작업 설명 줄 펼치기']],
+  // 같은 화면을 창 폭 1100px에서 (오른쪽 칸이 300px쯤으로 좁아진다, 명세 127 C8)
+  ['agent-work-note-narrow', '#/agent/{chat}', '작업 설명 자세히', ['작업 현황 칸 버튼', '작업 설명 줄 펼치기']],
   // 작업 현황 「백그라운드 n」 (11/30 안 A): 허락을 기다리는 하위 에이전트(답하기) · 도는 명령(×) · 끝난 하위 에이전트(결과 한 줄). 끝난 대화의 응답에 일 셋과 카드를 넣는다 (shots.mjs)
   ['agent-jobs', '#/agent/{done}', '작업 현황 백그라운드', '작업 현황 칸 버튼'],
   // 앱이 다시 켜지며 끊긴 명령 (11/30 「앱 다시 시작 · 반영 대기」): 끝난 대화의 끝에 결과 없이 끊긴 명령 둘과 멈춤 줄을 넣는다 (shots.mjs)
   ['agent-restarted', '#/agent/{done}', '끊긴 명령'],
+  // 한도에 걸려 다른 에이전트에 넘긴 대화 (명세 137): 넘김 상태 · 이어서 하는 대화 링크 · 묻지 않고 남겨 둔 카드 (shots.mjs)
+  ['agent-handed', '#/agent/{done}', '넘겨받은 대화로', '이 대화 칸 버튼'],
   // 노트를 고치고 끝난 대화와 바뀐 곳 패널 (#232). 오른쪽 사이드바 머리줄의 변경사항 단추를 눌러 연다 (11/23, 11/29 머리줄)
   ['agent-changes', '#/agent/{done}', '바뀐 곳', '변경사항 칸 버튼'],
+  // 덮어쓴 파일 (12/26): 앱이 남긴 사본 둘(write-copies.mjs)과 하나를 복원한 뒤(되돌리기 알림 · 「복원 전」 줄)
+  ['agent-overwritten', '#/agent/{done}', '덮어쓴 파일', '변경사항 칸 버튼'],
+  ['agent-overwritten-restored', '#/agent/{done}', '덮어쓴 파일', ['변경사항 칸 버튼', '[data-ui="덮어쓴 파일 줄"]:nth-of-type(2) [data-ui="덮어쓴 파일 복원"]']],
   // 앱 고치기 대화 (2단계 10/21): 작업 폴더에서 파일 하나를 고치고 PR을 연 대화 (shots.mjs, {appchat})
   ['agent-app', '#/agent/{appchat}', '대화 헤더'],
+  // 끝난 차례의 고친 파일: 답 아래 「ㄴ 변경사항 n ›」을 펼친 모습 (12/26)
+  ['agent-app-edits', '#/agent/{appchat}', '차례의 변경사항', ['[data-ui="차례의 변경사항"] .kcard-thread-line']],
   // 콘솔 계정으로 도는 앱 고치기 대화의 「이 대화」 칸 (11/30): 기본정보의 콘솔 지출 막대 · 「API로 청구됨」
   ['agent-app-console', '#/agent/{appchat}', '콘솔 지출', '이 대화 칸 버튼'],
   // 크게 본 시안 옆의 그 대화 (11/23 피드백 "아티팩트처럼 바로 지시", 12/18 그림 + 대화): 예제 실행기가 남긴 시안을 눌러 연 모습. 오른쪽에 대화 그대로, 그림 위에 알약 막대
@@ -205,12 +222,35 @@ export const DEFAULT_SCREENS = [
   // 백그라운드 명령이 도는 대화 (11/20 피드백 23:34): 끝난 대화에 명령 2개를 붙여(shots.mjs가 응답을 바꾼다) 머리 「작업 중 · 백그라운드 명령 2개」 · 목록 작업 중 묶음 · 끝 줄
   ['agent-background', '#/agent/{done}', '[data-ui="에이전트 대화"]'],
   ['agent-ask-dock', '#/agent/{done}', '답할 카드'],
+  // 지침 제안 카드 (명세 126): 에이전트가 바꾸자는 잠긴 지침의 바뀐 줄 · 거절 · 승인 (shots.mjs가 대화 응답만 바꾼다)
+  ['agent-guide-card', '#/agent/{done}', '지침 제안 카드'],
+  // 질문 카드 (피드백 12/23 17:00): 첫 질문을 고르고 둘째 질문에 직접 쓴 모습. 머리줄의 닫기 ×, 아래의 건너뛰기 · 켜진 보내기. 위에는 하나를 건너뛴 답한 카드 (shots.mjs)
+  ['agent-ask-question', '#/agent/{done}', '답할 카드', ['질문 선택지', '질문 직접 쓰기']],
   // 무거운 허락 카드 (12/9 할 일 31): 되돌릴 수 없는 일(노트 지우기)은 「사용자는 <대상>을 허용합니다」를 쳐서 허락한다. 위에는 친 문장이 남은 답한 카드(강제 올리기) (shots.mjs)
   ['agent-ask-heavy', '#/agent/{done}', '답할 카드'],
   // 확정 카드 (12/23 명세 95): 비공개 저장소(설명 없는 커밋 하나) · 공개 저장소(문장을 쳐야 켜짐) · 답한 뒤의 줄 (shots.mjs)
   ['agent-confirm-card', '#/agent/{done}', '확정할 것'],
   ['agent-confirm-public', '#/agent/{done}', '확정할 것'],
   ['agent-confirm-done', '#/agent/{done}', '확정 카드'],
+  // 프로젝트 정보 제안 카드 (12/23 피드백 09:12, 12/26 변경 전 | 변경 후): 바꿀 칸 · 「수정」이 연 수정 창(제안한 값) · 답한 뒤의 줄 (shots.mjs)
+  ['agent-info-card', '#/agent/{done}', '바꿀 프로젝트 정보'],
+  ['agent-info-edit', '#/agent/{done}', '프로젝트 고치기 칸', ['프로젝트 정보 수정하기 버튼']],
+  ['agent-info-done', '#/agent/{done}', '프로젝트 정보 카드'],
+  // 주제 제안 카드 (12/25 피드백 18:59): 변경 후 · 변경 전 · 설명 1,000자 · 「수정」이 연 주제 수정 창(제안한 값) · 답한 뒤의 줄 (shots.mjs)
+  ['agent-topic-card', '#/agent/{done}', '바꿀 주제'],
+  ['agent-topic-before', '#/agent/{done}', '바꿀 주제', ['변경 전 보기']],
+  ['agent-topic-long', '#/agent/{done}', '바꿀 주제'],
+  ['agent-topic-edit', '#/agent/{done}', '주제 설명', ['주제 수정하기 버튼']],
+  ['agent-topic-done', '#/agent/{done}', '주제 제안 카드'],
+  // 폴더 · 사이트를 청하는 카드 (명세 138): 폴더 · 사이트 · 답한 뒤의 줄 (shots.mjs)
+  ['agent-env-folder', '#/agent/{done}', '청한 폴더나 사이트'],
+  ['agent-env-site', '#/agent/{done}', '청한 폴더나 사이트'],
+  ['agent-env-done', '#/agent/{done}', '폴더 · 사이트 카드'],
+  // 돈이 드는 계정으로 바꾸자는 카드 (명세 140)
+  ['agent-account-card', '#/agent/{done}', '바꿀 계정'],
+  ['agent-account-card-extra', '#/agent/{done}', '바꿀 계정'],
+  ['agent-account-card-pick', '#/agent/{done}', '바꿀 계정'],
+  ['agent-account-card-done', '#/agent/{done}', '돈 드는 계정 카드'],
   // 새 대화의 프로젝트 고르기 (11/8 14:16 제안): 입력란 아래 알약 버튼의 메뉴(찾기 · 여럿 고르는 프로젝트 목록 · 고칠 곳 안내, 11/19)
   ['agent-new', '#/agent', '대화 프로젝트 고르기 항목', ['대화 프로젝트 고르기']],
   // 권한 메뉴 (11/26): Claude의 모드 메뉴와 같은 순서 (자동 · 묻기 · 편집 자동 · 계획, 그다음 읽기 전용. 이름은 12/1 「단계 하나를 고르게」로 바꿈)
@@ -232,11 +272,13 @@ export const DEFAULT_SCREENS = [
   // 화면 요소 하나 = 칩 하나(작은 그림 + 이름), 칩을 누르면 위에 그림 · 경로 · 전문 (11/30 시안 1절 안 B)
   // 화면 고르기(입력란의 핀 아이콘) → 고른 자리 옆 보낼 곳 메뉴 (11/30 시안 2절 안 A)
   ['agent-pick-send', '#/r/{rid}', '보낼 곳 메뉴', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '화면 고르기', '!주제 카드']],
-  ['agent-element-chip', '#/r/{rid}', '[data-ui="첨부 펼침"] img', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '화면 고르기', '!주제 카드', '[data-ui="보낼 곳 메뉴"] [role="menuitem"]', '[data-ui="첨부 칩"] .ac-chip-open']],
+  ['agent-element-chip', '#/r/{rid}', '[data-ui="첨부 펼침"] img', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '화면 고르기', '!주제 카드', '[data-ui="보낼 곳 메뉴"] [role="menuitem"]', '[data-ui="첨부 칩"] .ac-tile-open, [data-ui="첨부 칩"] .ac-thumb-open']],
   // 노트 본문에서 글을 끌어 고른 메뉴 (11/19 「? 질문」): 4색 · 코멘트 · 질문 (shots.mjs가 첫 문단을 세 번 눌러 고른다)
   ['note-select', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '고른 글 질문'],
   // 나란히 (#233): 끝난 대화를 연 패널의 머리줄에서 노트 옆 칸의 탭으로. 작업 화면 아래 자리는 11/28에 없앰
   ['agent-panel-chat', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
+  // 일하는 중인 대화 (12/26 시안 A): 입력란 위의 「작업 중」 줄. 대화를 위로 올린 모습 (shots.mjs가 대화 응답만 바꾼다)
+  ['agent-panel-working', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '작업 중 줄', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   ['agent-panel-answer', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 패널"] [data-ui="에이전트 답"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   // 끝난 대화의 노트 고침 줄에서 「고친 곳 검토」를 편 모습 (12/8 사용자 결정 #925, 12/9 「진행 중 = 보관하지 않은 대화」): 그 노트에 내 문단 제안이 기다리면,
   // 보관하지 않은 대화(쉬는 대화도)는 판단 카드를 그대로 두고, 보관한 대화는 카드 대신 「수정 검토에서 보기 ›」 한 줄 (shots.mjs가 그 노트의 제안 하나를 가로채 넣고, -archived · -open은 그 대화를 잠시 보관한다)
@@ -248,9 +290,9 @@ export const DEFAULT_SCREENS = [
   ['agent-panel-review', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '더 보기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="대화 헤더"] [data-ui="검토 버튼"]']],
   ['agent-beside', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 대화"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="오른쪽 사이드바 머리줄"] [data-ui="더 보기 메뉴"]', '대화 자리']],
   // 중앙 대화 (11/16 "중앙 에이전트"): 처음 말하는 화면, 그리고 하위 대화 둘(앱 고치기 · 프로젝트 작성)을 연 중앙 (shots.mjs, {central})
-  // 에이전트 › 작업물 (12/8, 12/2 시안 F 안 A): 대화 목록 중앙 아래 「작업물 · 기다림 n」 줄과 받은편지함(모든 프로젝트의 기다림 카드를 프로젝트 → 건넨 대화로 묶음, 12/20 시안 A2). 둘째는 카드를 골라 오른쪽 정보 칸(곳 · 판)을 연 모습
+  // 에이전트 › 작업물 (12/8, 12/2 시안 F 안 A): 대화 목록 중앙 아래 「작업물 · 기다림 n」 줄과 받은편지함(모든 프로젝트의 기다림 카드를 프로젝트 → 건넨 대화로 묶음, 12/20 시안 A2). 둘째는 카드 ⋯ 「정보 보기」로 오른쪽 정보 칸(곳 · 판)을 연 모습
   ['agent-outputs', '#/agent/outputs', '[data-ui="작업물 받은편지함"] [data-ui="작업물 카드"]'],
-  ['agent-outputs-info', '#/agent/outputs', '작업물 판', '[data-ui="작업물 받은편지함"] .outputs-grid > [data-ui="작업물 카드"]:nth-child(1)'],
+  ['agent-outputs-info', '#/agent/outputs', '작업물 판', ['[data-ui="작업물 받은편지함"] [data-ui="작업물 카드"] [data-ui="작업물 메뉴"]', '작업물 정보 보기']],
   ['agent-central-start', '#/agent/central', '중앙 시작'],
   ['agent-central', '#/agent/{central}', '작업 현황', '작업 현황 칸 버튼'],
   // 작업 현황에서 하위 대화의 허락에 바로 답하기 (12/1 안 A): 내 차례 줄 아래에 그 대화의 허락 카드(명령 · 네 · 늘 · 아니요). 꼭 매번 묻는 것(푸시)에는 「늘」이 없다.
@@ -261,6 +303,8 @@ export const DEFAULT_SCREENS = [
   ['agent-kid-plan', '#/agent/{kidplan}', '중앙이 전함'],
   // 중앙의 「이 대화」: 기본정보 · 방 사람과 권한(에이전트 관리) · 모델 · 컨텍스트, 그리고 ⋯ 안의 토론 기록
   ['agent-central-info', '#/agent/{central}', '에이전트 관리', '이 대화 칸 버튼'],
+  // 같은 화면에서 Codex의 권한 알약에 마우스를 올린 모습 (12/26, shots.mjs)
+  ['agent-central-info-tip', '#/agent/{central}', '에이전트 관리', '이 대화 칸 버튼'],
   // 중앙 새로 시작 (11/30): 「이 대화」 › 모델 · 컨텍스트의 「새로 시작」을 눌러 연 넘길 요약 창 (찍은 뒤 Esc로 닫는다, shots.mjs)
   ['agent-central-fresh', '#/agent/{central}', '[data-ui="넘길 요약"]:not([disabled])', ['이 대화 칸 버튼', '중앙 새로 시작']],
   // 중앙이 길어졌다는 띠 (11/30): 요약 2번 · 142k / 167k인 것처럼 중앙 응답을 바꾸고(shots.mjs), 띠의 「컨텍스트 보기 ›」로 「이 대화」의 모델 · 컨텍스트를 연 모습
@@ -303,11 +347,85 @@ export const DEFAULT_SCREENS = [
   ['knowledge-agent', '#/library', '에이전트 사이드바', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   // 피드백 맡기기 (2단계 나): 수정 요청이 온 항목을 앱 고치기 대화에 맡겨 처리한 뒤, 그 항목의 진행 줄 (shots.mjs가 맡기고 처리 기록을 적는다)
   ['feedback-agent', '#/feedback', '에이전트 진행', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 10:15"]']],
-  ['about', '#/about', '소개'],
+  // 앱 문서 (12/24 명세 133 PR 2a): 문서 홈 · 탭마다의 첫 화면 · 글 한 장 · 모든 파일. 글은 지어낸 예제다 (scripts/shots/app-docs.mjs)
+  ['docs-home', '#/docs', '승인할 글'],
+  // 개발 현황 · 할 일 · 물음 한 장 (PR 2b)
+  ['docs-status', '#/docs/status', '개발 현황 갈래'],
+  // 맡긴 명세 (명세 137 PR 2): 시작하기 전, 도는 중과 끝난 뒤의 보고. 답은 app-docs.mjs entrustReply
+  ['docs-entrust-start', '#/docs/status', '끝나는 때'],
+  ['docs-entrust-run', '#/docs/status', '맡긴 명세 지금'],
+  ['docs-entrust-wait', '#/docs/status', '맡긴 명세 지금'],
+  ['docs-entrust-check', '#/docs/status', '맡긴 명세의 보고'],
+  ['docs-entrust-report', '#/docs/status', '맡긴 명세의 보고'],
+  ['docs-status-text', '#/docs/status', '받는 글 원문', '[data-ui="에이전트가 받는 글"] button'],
+  ['docs-todo', '#/docs/todo/21', '할 일 글'],
+  ['docs-ask', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '선택지'],
+  ['docs-specs', '#/docs/specs', '명세 상자'],
+  ['docs-specs-agent', '#/docs/specs', '맡은 에이전트 묶음', '[data-ui="정렬"]=agent'],
+  ['docs-goals', '#/docs/goals', '목표 상자', '[data-ui="딸린 명세"]'],
+  ['docs-decisions', '#/docs/decisions', '기능마다 정한 것'],
+  // 에이전트 지침 (명세 133 PR 3): 첫 화면 · 환경 · 원문 전체 · 묶음 · 결정을 이은 글 · 잠긴 글 목록 · 옛 설정 주소와 옛 소개 주소
+  ['docs-guides', '#/docs/guides', '환경 app'],
+  ['agent-guide-env', '#/docs/guides/app', '앱 도구', ['[data-ui="받는 글 묶음 rules"]', '[data-ui="앱이 넣는 글 묶음"]']],
+  ['agent-guide-whole', '#/docs/guides/central', '받는 원문 전체', '[data-ui="원문 전체"]'],
+  ['agent-guide-rules', '#/docs/guides/rules', '지침 묶음'],
+  ['agent-guide-rule', '#/docs/doc/.agents%2Frules%2Fworking.md', '지침의 결정'],
+  ['agent-guide-forms', '#/docs/guides/forms', '지침 묶음'],
+  ['agent-guide-form', '#/docs/doc/.agents%2Fforms%2Fanswer.md', '잠금 스위치'],
+  ['agent-guide-about', '#/about/agents/agent-guides', '결정'],
+  ['agent-guide-locks', '#/docs/guides/locks', '보호 경로 더하기', '[data-ui="보호 경로 고치기"]'],
+  ['agent-guide-old-settings', '#/settings/agents/guides', '환경 app'],
+  ['agent-guide-old-about', '#/about/building/generated-commands', '지침의 결정'],
+  ['docs-standards', '#/docs/standards', '글 상자'],
+  ['docs-notes', '#/docs/notes', '달'],
+  ['docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '자세한 내용'],
+  ['docs-spec-parts', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '자세한 내용', '[data-ui="명세의 칸"][data-ui-item="완료 조건"] [data-ui="칸 펼치기"]'],
+  ['docs-spec-unit','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '자세한 내용', ['진행 줄 펼치기', '[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]']],
+  ['docs-spec-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 항목'],
+  // 완료의 확인 (명세 133 PR 2c): 「아님」의 이유를 적는 칸, 완료한 명세를 다시 여는 조건
+  ['docs-spec-no', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '아님 이유', '[data-ui="아님"]'],
+  ['docs-spec-reopen', '#/docs/doc/.agents%2Fspecs%2Farchive%2F9-first-list.md', '다시 열 조건', '[data-ui="다시 열기"]'],
+  ['docs-path-menu', '#/docs/doc/AGENTS.md', '파일 줄 메뉴 항목', '[data-ui="파일"] [data-ui="파일 줄 메뉴"]'],
+  // 승인한 명세의 진행과 판단 (명세 133 PR 7): 정할 것 · 진행 · 에이전트가 정한 것, 다르게 정하기
+  ['docs-spec-course', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '다르게 정할 말', ['[data-ui="에이전트의 판단"] summary', '[data-ui="다르게 정하기"]']],
+  // 글 옆의 「에이전트 대화」 (명세 133 PR 4): 맡은 앱 안 대화, 맡은 이가 없으면 이 글을 붙인 새 대화, 앱 밖이 맡은 멈춘 명세
+  ['docs-spec-chat', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트 패널', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
+  ['docs-spec-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '새 대화', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
+  ['docs-spec-outside', '#/docs/doc/.agents%2Fspecs%2F15-list-keys.md', '앱 밖이 맡음', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
+  ['docs-about-chat', '#/about/settings/app-docs', '에이전트 패널', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
+  // 오른쪽 칸의 보기는 기억된다: 뒤 화면을 위해 「정보」로 되돌리며 끝낸다
+  ['docs-spec-info', '#/docs/doc/.agents%2Fspecs%2F15-list-keys.md', '속성', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
+  // 고치기와 승인 (명세 133 PR 5): 승인할 명세, 직접 고치기, 속성, 말로 먼저, 잠긴 글을 직접
+  ['docs-approve', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '승인'],
+  ['docs-edit', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '편집 보기', '[data-ui="고치기"]'],
+  ['docs-front', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '글 저장', '[data-ui="속성 고치기"]'],
+  ['docs-words', '#/docs/doc/AGENTS.md', '무엇을 바꿀까요', '[data-ui="고치기"]'],
+  ['docs-edit-locked', '#/docs/doc/.agents%2Frules%2Fworking.md', '여파 물어보기', ['[data-ui="고치기"]', '[data-ui="직접 고치기"]']],
+  ['docs-files', '#/docs/doc/.agents%2Fdecisions.md', '파일 나무', '[data-ui="모든 파일 보기"]'],
+  ['docs-area', '#/docs/area/%EB%85%B8%ED%8A%B8?tab=specs', '영역의 명세', '[data-ui="왼쪽 사이드바 갈래"] .side-head-views [role="tab"]:nth-child(1)'],
+  ['dark-docs-specs', '#/docs/specs', '명세 상자'],
+  // 다른 에이전트가 「확인 못 함」으로 답한 조건 (명세 137)
+  ['docs-check-unsure', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 못 함', '[data-ui="확인 항목"] button'],
+  // 고친 것이 있는 목록은 새로 받아야 해서 다시 연다 (shots.mjs). 바로 뒤의 docs-offline도 다시 열어 목록을 되돌린다
+  ['docs-words-done', '#/docs/doc/AGENTS.md', '바뀌는 곳', '[data-ui="고친 글 보기"]'],
+  ['docs-home-stuck', '#/docs', '막힌 PR'],
+  ['docs-doc-stuck', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '막힌 PR'],
+  ['docs-doc-merged', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '합침'],
+  // 「잠금」 스위치: GitHub에서 합치기를 기다리는 풀기, 막힌 풀기 (켜고 끌 수 있는 글은 agent-guide-form)
+  ['docs-lock-wait-stuck', '#/docs/doc/.agents%2Fforms%2Fanswer.md', '잠금 PR'],
+  ['docs-lock-stuck', '#/docs/doc/.agents%2Fforms%2Fanswer.md', '다시 보내기'],
+  ['docs-offline', '#/docs/specs', '받지 못함'],
+  // 관리자 앱이 아니면 앱 소개만 보인다
+  ['docs-reader', '#/docs', '앱 소개 묶음'],
+  // 에이전트 지침 탭이 없으니 같은 내용을 설명하는 소개의 글로 간다
+  ['docs-reader-guides', '#/docs/guides', '확인 전'],
+  ['about', '#/about', '앱 소개 묶음'],
+  // 소개 쪽 하나의 글들 (옛 소개 목록의 절 자리)
+  ['about-page', '#/docs/about/f-project', '글 상자'],
   // 피드백 대화의 태그 표 (10/14): 태그 설명 줄 끝 ?가 여는 절 (10/15부터 기호와 의미 쪽)
   ['about-tags', '#/about/symbols/tags', '대화 태그'],
   // 소개 › 프로젝트 화면 쪽의 흐름 절 (절 제목 옆 "업데이트 #n")
-  ['about-flow', '#/about/project/flow', '흐름'],
+  ['about-flow', '#/about/ext-features/flow', '흐름'],
   // 부품 견본 (12/5): 공용 컴포넌트의 실제 모양
   ['about-parts', '#/about/design/parts', '부품 견본'],
   // 상태별 모양 (12/5): 가리킬 때 · 누를 때 · 초점 · 못 누름을 밝게 · 어둡게 판에 멈춰 보인다
@@ -316,11 +434,9 @@ export const DEFAULT_SCREENS = [
   ['about-layout', '#/about/f-common/panes', '탭과 패널'],
   // 소개 › 구성과 용어 쪽의 용어 절: 글의 짜임 그림에 흐름 · 맡긴 일, 용어에 흐름 · 주장 · 시도 (11/19, 11/27 정의와 원칙에서 옮김)
   ['about-principles', '#/about/layout/project', '정의'],
-  // 소개 목록은 탭처럼 연 쪽의 절만 펼치고, 목차는 연 절 문서의 이름표 줄 · 지킬 것 · 결정 (12/2 사용자 결정 「소개 목록」). 목차 보기는 기억되므로 다른 절을 연 목록으로 돌린다
-  ['about-toc', '#/about/layout/project', '목차', '[data-ui="왼쪽 사이드바 갈래"] .side-head-views [role="tab"]:nth-child(2)'],
-  ['about-list', '#/about/layout/structure', '소개 목록', '[data-ui="왼쪽 사이드바 갈래"] .side-head-views [role="tab"]:nth-child(1)'],
-  // 기능 쪽 목록의 구성요소 소제목 (12/7 「소제목 방식」): 연 절의 소제목만 펼친다
-  ['about-list-groups', '#/about/f-project/note-edit-review', '소개 소제목', '[data-ui="왼쪽 사이드바 갈래"] .side-head-views [role="tab"]:nth-child(1)'],
+  // 소개의 글을 열면 앱 문서 목록에서 그 쪽의 줄이 켜지고(명세 133), 목차는 연 절 문서의 이름표 줄 · 지킬 것 · 결정 (12/2 사용자 결정 「소개 목록」). 목차 보기는 기억되므로 다른 절을 연 목록으로 돌린다
+  ['about-toc', '#/about/layout/project', '목차', '[data-ui="왼쪽 사이드바 갈래"] .side-head-views [role="tab"]:last-child'],
+  ['about-list', '#/about/layout/structure', '앱 문서 목록', '[data-ui="왼쪽 사이드바 갈래"] .side-head-views [role="tab"]:nth-child(1)'],
   // 피드백 유형과 답 (10/21): 답의 첫 줄에 쓰는 말 표
   ['about-answers', '#/about/feedback/answers', '유형과 답'],
   // 소개 › 단축키와 파일 위치의 「다른 앱에 옮기기」 (11/19): 이식 안내서 docs/ports 목록과 소개 동기화
@@ -333,15 +449,15 @@ export const DEFAULT_SCREENS = [
   // 기능 소개 절의 이식 안내서 줄 (11/19, 11/30부터 정보 칸의 「구현」 절. 오른쪽 칸을 열므로 칸 없이 찍는 소개 그림들 뒤에): 에이전트 대화 절 → docs/ports/agent-chat.md
   ['about-port-link', '#/about/agents/conversations', '이식 안내서', '+맥락 칸 켜고 끄기'],
   // 11/30 정보 칸의 기본정보(「화면 결정 모음」 8a): 기능 절(구현 파일 · MCP)과 참조 절(종류 · 확인만), 다크. 이력은 머리줄 시계를 켜야 보인다
-  ['about-info', '#/about/project/edits', '소개 정보', '+맥락 칸 켜고 끄기'],
+  ['about-info', '#/about/common/edits', '소개 정보', '+맥락 칸 켜고 끄기'],
   ['about-info-ref', '#/about/layout/structure', '소개 정보', '+맥락 칸 켜고 끄기'],
-  ['dark-about-info', '#/about/project/edits', '소개 정보', '+맥락 칸 켜고 끄기'],
+  ['dark-about-info', '#/about/common/edits', '소개 정보', '+맥락 칸 켜고 끄기'],
   // 소개 오른쪽 사이드바 (11/20 시안 2 · 3절, 11/24부터 앱 오른쪽 사이드바의 정보 갈래, 11/29부터 머리줄 「정보」와 보기 단추 이력 · 수정): 상단바 단추로 열고 이력 표의 첫 줄을 누르면 그 절로 가서 바꾼 문장에 하이라이트, 줄 아래 요약.
   // 그다음 「수정」 탭에서 개요 절의 첫 문단을 고른 모습. 사이드바와 탭이 기억되므로 소개 화면 맨 끝
   // 11/20: 카드의 「고칠 점」을 눌러 카드 바로 아래에 고칠 점 칸을 펼친 모습 (요약 줄의 💬는 커밋 본문이 있어야 보여, 얕게 받는 CI에는 없다).
   // 카드는 「전후 보기 ›」로 편다 (12/1 이력 카드. 그 전에는 날짜 글자를 눌렀다: CI에는 제목이 없어 카드 가운데가 「맞아요」라 절 전체가 확인함이 되었다)
-  ['about-check-history', '#/about/principles', '이력 표', ['+맥락 칸 켜고 끄기', '+버전 기록', '[data-ui="이력 표"] [data-ui="전후 보기"]', '[data-ui="이력 표"] [data-ui="고칠 점"]']],
-  ['about-fix', '#/about', '소개 고치기', ['[data-ui="소개 사이드바 갈래"] button:is([aria-label="수정"], [aria-label="Edit"])', '[data-ui="정의"] .about-lead']],
+  ['about-check-history', '#/about/f-agents', '이력 표', ['+맥락 칸 켜고 끄기', '+버전 기록', '[data-ui="이력 표"] [data-ui="전후 보기"]', '[data-ui="이력 표"] [data-ui="고칠 점"]']],
+  ['about-fix', '#/about/intro', '소개 고치기', ['[data-ui="소개 사이드바 갈래"] button:is([aria-label="수정"], [aria-label="Edit"])', '[data-ui="정의"] .about-lead']],
   ['settings', '#/settings', '설정'],
   // 설정 › 화면 › 부품 모양 (12/5): 다섯 줄과 견본
   ['settings-parts-look', '#/settings/screen', '부품 모양'],
@@ -359,6 +475,9 @@ export const DEFAULT_SCREENS = [
   ['settings-account-elsewhere', '#/account/elsewhere', '다른 컴퓨터의 프로젝트'],
   // 계정 › 연결 맨 아래 「에이전트 계정」 줄 (12/1): 계정 수 요약과 설정 › 에이전트 › 계정으로 가는 링크
   ['settings-account-agents', '#/account', '에이전트 계정 줄'],
+  // 설정 › 저장 공간 (12/26): 전체 크기와 세 묶음, 그리고 파일이 많은 묶음을 아직 세는 때 (shots.mjs가 /api/storage를 가로챔)
+  ['settings-storage', '#/settings/storage', '저장 공간 전체 크기'],
+  ['settings-storage-counting', '#/settings/storage', '저장 공간 전체 크기'],
   // 설정 › 기기 관리 (11/20): 이 앱을 쓰는 컴퓨터 목록 (예제는 지어낸 기기 셋)
   ['settings-devices', '#/settings/devices', '기기 목록'],
   // 설정 › 동기화 (12/2 공개 배포 「알림만」): 칸마다 자동 스위치와 간격. 앱 업데이트 줄은 새 설치면 처음에 꺼져 있다(알리기만)
@@ -384,6 +503,8 @@ export const DEFAULT_SCREENS = [
   // 설정 › 에이전트는 하위 쪽 넷 (12/1 시안 「에이전트 설정 탭 넷」): 계정과 기기관리 · 대화 기본 설정 · 권한과 자동화 범위 · 도구와 연결. 옛 주소 #/settings/agents는 계정으로 열린다
   // 계정과 기기관리 › 기기별 계정: 제목 줄의 기기 고르기 + 고른 기기의 표(계정 | 한도 | 역할 | 관리, 12/8), 줄 하나 = 그 기기의 계정 하나 (예제는 server.ts가 Pro · 콘솔 계정을 넣는다)
   ['settings-claude-accounts', '#/settings/agents/accounts', '기기별 계정'],
+  // 이어서 할 계정 (명세 137): 차례 · 여기까지 쓰기 · 넣지 못하는 계정의 이유
+  ['settings-next-accounts', '#/settings/agents/accounts', '이어서 할 계정'],
   // 「＋ 계정 추가」 창: 종류 카드 셋 · 이름 · 안내 상자
   ['settings-account-add', '#/settings/agents/accounts', '계정 추가 창', '계정 추가'],
   // 맡길 에이전트 (12/14 시안 「맡길 에이전트」): 기본 제공 셋과 더한 에이전트의 설치 · 연결, 「＋ 에이전트 추가」 창의 「이 컴퓨터에서 찾음」
@@ -392,7 +513,7 @@ export const DEFAULT_SCREENS = [
   // 다른 기기의 줄 (12/1 「기기별 계정을 모아 보는 한 쪽」): 기기 고르기에서 다른 기기를 고른 표 (12/8)
   ['settings-device-accounts', '#/settings/agents/accounts', '기기별 계정', ['계정 기기 고르기', '[data-ui="계정 기기 고르기 항목"] [data-ui-item="MacBook Pro"]']],
   // 다른 기기 계정 빼기 (12/2): 맥북의 더한 계정 휴지통 → 확인 창 (언제 빠지는지 · 무엇이 남는지)
-  ['settings-device-account-remove', '#/settings/agents/accounts', '확인 창', ['계정 기기 고르기', '[data-ui="계정 기기 고르기 항목"] [data-ui-item="MacBook Pro"]', '다른 기기 계정 제거']],
+  ['settings-device-account-remove', '#/settings/agents/accounts', '앱 비밀번호 확인 창', ['계정 기기 고르기', '[data-ui="계정 기기 고르기 항목"] [data-ui-item="MacBook Pro"]', '다른 기기 계정 제거']],
   // 다른 기기에 로그인하기 (12/2): 맥북의 로그인이 풀린 Codex 계정 「로그인」 → 그 줄 아래 로그인 주소와 한 번 쓰는 코드
   ['settings-device-account-login', '#/settings/agents/accounts', '다른 기기 로그인 단계', ['계정 기기 고르기', '[data-ui="계정 기기 고르기 항목"] [data-ui-item="MacBook Pro"]', '다른 기기 로그인']],
   // 기기 고르기 메뉴 (12/8 「눌렀을 때 펼치는 칸」): 켜짐 점 · 기기 이름 · 가장 높은 한도. 메뉴가 열린 채 남아 같은 쪽의 다음 그림을 가리므로 이 쪽의 맨 끝에 둔다
@@ -400,30 +521,63 @@ export const DEFAULT_SCREENS = [
   // 계정과 기기관리 › API 키 (옛 질문 답변용 키, 부위 이름은 그대로): 맨 위 「질문에 답할 AI」, 키 넣기는 창
   ['settings-ai-keys', '#/settings/agents/accounts', 'AI API 키'],
   ['settings-ai-key-dialog', '#/settings/agents/accounts', 'AI 키 넣기 창', ['[data-ui="Gemini API 키 줄"] [data-ui="키 넣기"]']],
-  // 대화 기본 설정: 정하는 차례 · 대화 종류별 설정 표 하나 (12/1: 줄 = 기본 · 중앙 · 프로젝트 · 하위 · 피드백 · 앱 고치기 · 기록, 칸 = 계정 · 시작 권한 · 모델 · 노력 · 격리 · 직접 고른 대화.
-  // 프로젝트 줄에 「1개 ›」, shots.mjs가 찍기 전에 끝난 대화의 계정을 고른다) · 중앙
-  ['settings-agent-account-roles', '#/settings/agents/conversation', '대화 종류별 설정'],
+  // 앱 비밀번호 (명세 140): 키 창의 비밀번호 칸은 위 그림에, 잊었을 때의 창은 여기서. 예제의 비밀번호는 shots.mjs가 시작할 때 정한다
+  ['settings-app-password-forgot', '#/settings/agents/accounts', '앱 비밀번호 잊었을 때 창', ['[data-ui="Claude API 키 줄"] [data-ui="키 넣기"]', '[data-ui="앱 비밀번호 칸"] .a']],
+  // 대화 기본 설정: 계정 · 모델 · 노력의 기본값 하나 (12/26, 명세 138). 「다른 계정을 직접 고른 대화」에 「1개 ›」, shots.mjs가 찍기 전에 끝난 대화의 계정을 고른다
+  ['settings-agent-account-roles', '#/settings/agents/conversation', '대화 기본값'],
+  // 앱 개발 대화의 격리 (명세 134): 표 아래 한 줄의 「격리 켜기」 · 일하는 대화가 있어 누를 수 없음 · 누르면 묻는 창 · 켠 뒤 「격리됨」. 상태는 shots.mjs가 지어낸 답으로 바꾼다
+  ['settings-app-box', '#/settings/agents/conversation', '격리 켜기'],
+  ['settings-app-box-busy', '#/settings/agents/conversation', '격리 켜기'],
+  ['settings-app-box-confirm', '#/settings/agents/conversation', '확인 창', ['격리 켜기']],
+  ['settings-app-box-confirm-mac', '#/settings/agents/conversation', '확인 창', ['격리 켜기']],
+  ['settings-app-box-on', '#/settings/agents/conversation', '앱 개발 격리'],
+  // 앱 열쇠가 없는 창: 쓰던 브라우저와 맥 앱 창이 끊김 · 열쇠 없이 연 쪽 (저장소의 앱, 설치한 앱). 거절은 app-link.mjs가 지어낸다
+  ['app-link-lost', '#/', '앱 연결 끊김 창'],
+  ['app-link-lost-mac', '#/', '앱 연결 끊김 창'],
+  ['app-link-page', '#/', '앱 연결 안내 쪽'],
+  ['app-link-page-installed', '#/', '앱 연결 안내 쪽'],
+  // 환경의 폴더 (명세 138): 목록 · 환경 하나 · 추가 메뉴 · 추가 창 · 격리가 없을 때. 폴더와 격리는 shots.mjs가 지어낸 답으로 바꾼다
+  ['settings-env-list', '#/settings/agents/environments', '환경 카드'],
+  ['settings-env-list-nowalls', '#/settings/agents/environments', '환경 카드'],
+  ['settings-env-list-long', '#/settings/agents/environments', '환경 카드'],
+  ['settings-env-project', '#/settings/agents/environments/project', '추가한 폴더'],
+  ['settings-env-central', '#/settings/agents/environments/central', '앱이 정한 폴더 목록'],
+  ['settings-env-menu', '#/settings/agents/environments/app', '폴더 추가 항목', ['폴더 추가']],
+  ['settings-env-add', '#/settings/agents/environments/app', '폴더 추가 창', ['폴더 추가', '폴더 고르기']],
+  ['settings-env-network', '#/settings/agents/environments/project', '네트워크 창', ['네트워크 줄']],
+  // 길어진 목록 (12/25 승인 시안): 폴더 24개 · 사이트 24개가 상자 안에서 스크롤한다. 접은 「앱이 정한 폴더」를 편 것도. 어두운 그림은 SHOTS_ONLY와 --theme dark로 찍는다 (CI의 어두운 장면 수는 정해져 있다)
+  ['settings-env-long', '#/settings/agents/environments/project', '폴더 찾기'],
+  ['settings-env-long-fixed', '#/settings/agents/environments/project', '앱이 정한 폴더', ['[data-ui="앱이 정한 폴더 목록"] > summary']],
+  ['settings-env-long-sites', '#/settings/agents/environments/project', '사이트 이름', ['네트워크 줄']],
+  ['settings-env-tools', '#/settings/agents/environments/project', '도구 창', ['도구 줄']],
+  ['settings-env-nowalls', '#/settings/agents/environments/app', '격리 없는 환경'],
   // 대화의 계정 (12/1): 모델 단추에 지금 도는 계정, 메뉴의 계정에 「설정을 따름」과 직접 고른 계정
   ['agent-account', '#/agent/{done}', '계정 직접 고르기', ['모델 고르기']],
+  // 대화 찾기 (12/26): 제목과 대화의 글을 함께, 보관함까지 (찾는 말은 shots.mjs가 넣는다)
+  ['chat-find', '#/agent/chats', '대화 찾기'],
+  // 긴 대화에서 잘린 앞줄 (12/26): 접은 것과 편 것 (chat-older.mjs)
+  ['chat-older', '#/agent/{done}', '이전 주고받음'],
+  ['chat-older-open', '#/agent/{done}', '이전 주고받음', ['이전 주고받음']],
   // 중앙 메모 (11/16): 사용자가 정한 오래 갈 사실, 중앙이 새 대화를 열 때 읽는다 (예제는 설정 폴더의 메모). 아래 줄은 소개 「중앙이 하는 것과 남기는 것」 링크
   ['settings-central-memo', '#/settings/agents/conversation', '중앙 메모'],
-  // 권한과 자동화 범위 (12/1 「단계 하나를 고르게」): 권한 단계 표(읽기만) · 늘 묻는 것 · 에이전트 목록 · 자동으로 하는 일(질문 · 지시 처리, 자동 검토와 검토자, 앱 피드백) · 알림 · 앱이 정하는 값
-  ['settings-agent-permissions', '#/settings/agents/permissions', '권한 단계'],
+  // 권한과 자동화 범위: 대화의 권한(글, 명세 138 PR 3에서 권한 단계 표를 없앰) · 늘 묻는 것 · 에이전트 목록 · 자동으로 하는 일(질문 · 지시 처리, 자동 검토와 검토자, 앱 피드백) · 알림 · 앱이 정하는 값
+  ['settings-agent-permissions', '#/settings/agents/permissions', '대화의 권한'],
+  // 새 대화의 권한 (명세 138 PR 3): 새 대화는 자동으로 시작하고, 옛 값이 좁은 환경에는 「묻지 않게 바꾸기」가 보인다
+  ['settings-start-perm', '#/settings/agents/conversation', '새 대화의 권한'],
   ['settings-agent-always-ask', '#/settings/agents/permissions', '늘 묻는 것'],
   ['settings-agent-list', '#/settings/agents/permissions', '대화 에이전트 묶음'],
   // 자동 검토 줄: 검토자 ▾ + 스위치. 예제 맥에는 Codex · Gemini가 없어 「검토할 다른 에이전트가 없어 나에게 묻습니다」
   ['settings-agent-auto-review', '#/settings/agents/permissions', '자동 검토'],
   // 앱이 정하는 값 (12/2): 동시 실행 수 「자동 (지금 3)」 · 자동 압축 기준 167k(처음 값)
   ['settings-agent-limits', '#/settings/agents/permissions', '앱이 정하는 값'],
+  ['settings-alerts', '#/settings/alerts', '알림 묶음'],
   // 에이전트 자세히 (11/9): Codex 줄을 눌러 들어간 모양 (계정 · 상한. 12/1부터 자동 허용 스위치 · 하는 일 없음)
   ['settings-agent-detail', '#/settings/agents/permissions', '에이전트 자세히', ['[data-ui="대화 에이전트"]:nth-of-type(2)']],
-  // Claude 자세히 (12/1): 시작 권한은 대화 기본 설정의 표로 가는 링크 (Codex · Gemini는 상한). 앞 그림이 연 Codex 자세히에서 목록으로 돌아가 Claude를 연다
-  ['settings-agent-detail-claude', '#/settings/agents/permissions', '새 대화의 시작 권한', ['[data-ui="에이전트 목록으로"]', '[data-ui="대화 에이전트"]:has-text("Claude")']],
+  // Claude 자세히: 계정만 (시작 권한 줄은 명세 138 PR 3에서 없앰, Codex · Gemini는 상한). 앞 그림이 연 Codex 자세히에서 목록으로 돌아가 Claude를 연다
+  ['settings-agent-detail-claude', '#/settings/agents/permissions', '에이전트 계정', ['[data-ui="에이전트 목록으로"]', '[data-ui="대화 에이전트"]:has-text("Claude")']],
   // 에이전트 도구와 연결: 이 앱을 부르는 에이전트(MCP) · 터미널 세션(상태 알리기 스위치 하나 + 최근 세션)
   ['settings-agent-tools', '#/settings/agents/tools', '상태 알리기'],
-  // 지침 · 스킬 · 훅 (12/5 할 일 34): 대화 종류 다섯의 표에서 앱 고치기를 펼친 모양. 프로젝트 정보 › 규칙의 접은 줄도
-  ['settings-agent-guides', '#/settings/agents/guides', '받는 글 전체 보기', ['[data-ui="받는 지침 app"] button']],
-  ['settings-protected-edit', '#/settings/agents/guides', '보호 경로 더하기', ['[data-ui="보호 경로 고치기"]']],
+  // 이 프로젝트의 대화가 받는 지침: 프로젝트 정보 › 규칙의 접은 줄
   ['info-agents-guide', '#/r/sample-research/agents', '받는 지침 글', ['[data-ui="이 프로젝트의 대화가 받는 지침"] > summary']],
   // 대화가 쓰는 도구 (12/2): MCP 서버 표(앱 도구 고정 줄 + 예제 github) · 추가 창
   ['settings-agent-mcp', '#/settings/agents/tools', '대화가 쓰는 도구'],
@@ -454,7 +608,7 @@ export const DEFAULT_SCREENS = [
   ['settings-papers', '#/settings/library', 'PDF 폴더 줄'],
   // 논문 하나 열기 (3단계): 하이라이트 두 색, 고른 글에 단 질문, 오른쪽 코멘트 칸. 칠한 곳을 누른 메뉴(색 · 지우기)
   // 연 논문 (11/29 「논문 정리를 기록으로」): 오른쪽 레일의 기록 칸에 11/28 기록 카드 (쪽은 카드의 「어디」), 정보는 레일의 ⓘ
-  ['paper-open', '#/papers/open/doeStructurePlanar2004', '기록 줄', '[data-ui="오른쪽 레일"] button[data-mode="records"]'],
+  ['paper-open', '#/papers/open/doeStructurePlanar2004', '작은 기록 카드', '[data-ui="오른쪽 레일"] button[data-mode="records"]'],
   ['paper-open-info', '#/papers/open/doeStructurePlanar2004', '[data-ui="논문 열기 오른쪽"] .pl-rs-body', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   ['paper-read', '#/papers/read/0000.10001', 'PDF'],
   ['paper-read-doi', '#/papers/read/10.0000%2Fexample.2026.022', '넣기 전 논문'],
@@ -486,9 +640,9 @@ export const DEFAULT_SCREENS = [
   ['project-agent-chats', '#/r/{rid}/agent/chats', '[data-ui="프로젝트 대화 목록"] [data-ui="대화 줄"]'],
   // 작업물은 작업별 묶음으로 보인다 (명세 114): shots.mjs가 색 바꾸기 그림과 2절 보고를 쓰는 작업 하나를 넣고 outputs-delete 뒤에 뺀다. 둘째 카드가 보고서, 넷째가 그래프 표다
   ['outputs', '#/r/{rid}/outputs', '작업물 작업 묶음'],
-  ['outputs-info', '#/r/{rid}/outputs', '작업물 판', '[data-ui="작업물 화면"] [data-ui="작업물 카드"] >> nth=1'],
+  ['outputs-info', '#/r/{rid}/outputs', '작업물 판', ['[data-ui="작업물 화면"] [data-ui="작업물 카드"] >> nth=1 >> [data-ui="작업물 메뉴"]', '작업물 정보 보기']],
   // 새 판 알림 (명세 114): 아직 보지 않은 새 판이 노트 둘을 바꾼 그림의 카드와 정보 칸. 노트와 표시는 outputs 화면의 작업과 함께 넣고 뺀다 (따로 찍을 때는 SHOTS_ONLY=outputs,outputs-changed,outputs-delete)
-  ['outputs-changed', '#/r/{rid}/outputs', '작업물 바뀐 노트', '[data-ui="작업물 화면"] [data-ui="작업물 카드"]:has-text("바뀜"), [data-ui="작업물 화면"] [data-ui="작업물 카드"]:has-text("changed")'],
+  ['outputs-changed', '#/r/{rid}/outputs', '작업물 바뀐 노트', ['[data-ui="작업물 화면"] [data-ui="작업물 카드"]:has-text("바뀜") [data-ui="작업물 메뉴"], [data-ui="작업물 화면"] [data-ui="작업물 카드"]:has-text("changed") [data-ui="작업물 메뉴"]', '작업물 정보 보기']],
   ['outputs-pick', '#/r/{rid}/outputs', '작업물 여럿 선택', ['작업물 선택', '[data-ui="작업물 화면"] [data-ui="작업물 카드"] >> nth=3', '[data-ui="작업물 화면"] [data-ui="작업물 카드"] >> nth=1']],
   // 삭제 확인 창: 앞 화면(outputs-pick)이 고른 두 개(하나는 쓰임)를 그대로 두고 「삭제」를 누른다 (같은 주소라 고른 것이 남는다)
   ['outputs-delete', '#/r/{rid}/outputs', '작업물 삭제 창', '선택 삭제'],
@@ -513,9 +667,11 @@ export const DEFAULT_SCREENS = [
   // 프로젝트의 오른쪽 사이드바 기록 (10/14 "모두 보기" → 작업 탭). 앞 화면이 기록 갈래를 켜 두었다
   ['project-records', '#/r/{rid}', '모두 보기'],
   // 기록 카드의 ⋯ 메뉴와 여럿 선택 (11/28 기록 칸): 맨 위 카드의 ⋯를 연 모습, 선택을 켜고 카드 하나를 고른 둘째 줄
-  ['project-records-more', '#/r/{rid}', '더 보기 항목', '[data-ui="적기 목록"] [data-ui="더 보기 메뉴"]'],
+  ['project-records-more', '#/r/{rid}', '더 보기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="records"]', '[data-ui="적기 목록"] [data-ui="기록 펼치기"]', '[data-ui="적기 목록"] [data-ui="더 보기 메뉴"]']],
   // 끝난 기록은 한 줄 카드로 (11/28 틀 ③): 접힌 「완료」를 편 모습. 여럿 선택 그림보다 앞에 둔다(선택 중에는 카드로 보인다)
   ['project-records-done', '#/r/{rid}', '한 줄 기록', ['완료한 기록']],
+  // 오른쪽 기록 칸의 할 일을 펼치고 ⋯ 「할 일 목록에서 보기」를 누르면 기록 화면에서 그 할 일이 펼쳐져 골라진다 (12/25 피드백 13:39, 12/26에 카드 누르기가 그 자리 펼치기로 바뀜). 여럿 선택 중에는 누를 수 없어 그 그림보다 앞에 둔다
+  ['project-records-todo', '#/r/{rid}', '[data-ui="작업 기록 목록"] [data-ui="기록 줄"].is-on', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="records"]', '[data-ui="적기 목록"] [data-ui="작은 기록 카드"][data-ui-item="c-20260930-0910"] [data-ui="기록 펼치기"]', '[data-ui="적기 목록"] [data-ui="기록 줄"][data-ui-item="c-20260930-0910"] [data-ui="더 보기 메뉴"]', '할 일 목록에서 보기']],
   ['project-records-pick', '#/r/{rid}', '기록 여럿 선택', ['기록 선택 켜기', '기록 선택']],
   // 프로젝트 정보 › 변경사항 (10/27): 예제를 이때 git 저장소로 만들고 커밋 · 커밋 안 된 고침 · 에이전트가 받은 때를 넣는다(changes.mjs). 다른 화면이 git 없이 찍히게 맨 끝
   // 홈 카드의 "변경사항 N"(내가 변경사항 쪽을 열기 전)과 그 쪽. 카드 보기는 home-cards가 기억해 두었다
@@ -542,7 +698,7 @@ export const DEFAULT_SCREENS = [
   ['task-list-table', '#/r/{rid}/tasks', '작업 줄', ['[data-ui="작업 목록 머리"] .segmented button:first-child', '[data-ui="끝난 작업"] summary']],
   ['task-list-turn', '#/r/{rid}/tasks', '작업 카드', '[data-ui="작업 보기"]=turn'],
   // 접은 모습 (명세 108 C10의 ④ · ⑤): 왼쪽 목차 「기록」을 접으면 부모 줄에 합계, 문서별 묶음 하나를 접은 메모 화면. 왼쪽 목차를 접은 채로 남지만 뒤 화면은 그 줄에 기대지 않는다
-  ['records-folded', '#/r/{rid}/records', '작업 기록 목록', ['[data-ui="기록 묶음"] summary', '[data-ui="기록 블록"]']],
+  ['records-done', '#/r/{rid}/records', '한 줄 기록', '[data-ui="완료한 기록"] > summary'],
   // 프로젝트의 개념노트 탭으로 연 없는 이름 (11/30 결정 2 B): 탭이 늘어 앞 화면의 기억을 바꾸지 않게 맨 끝
   ['concept-tab-missing', '#/r/{rid}/c/Planar%20map%20coloring', '비슷한 노트 줄'],
   // 보고서 정보의 고친 때 (11/30 8e): 예제 연구가 git이 된 뒤(home-changes)라 작업 파일의 마지막 커밋(codex)이 보인다
@@ -564,8 +720,6 @@ export const DEFAULT_SCREENS = [
   ['task-doc-more', '#/r/{rid}/k/{doc:judge}', '주장 카드', '[data-ui="주장 카드"] .tk-more button'],
   ['task-doc-run', '#/r/{rid}/k/{doc:judge}', '주장 카드', '실행 칩'],
   ['task-doc-end', '#/r/{rid}/k/{doc:end}', '끝낼 조건 확인'],
-  // 맡은 대화가 없는 작업을 맡기기 전에 보고 고치는 카드 (12/23 피드백)
-  ['task-doc-hand-over', '#/r/{rid}/k/{doc:end}', '맡길 내용 카드', '새 대화에 맡기기'],
   ['task-doc-closed', '#/r/{rid}/k/{doc:closed}', '닫은 작업'],
   ['task-doc-plan', '#/r/{rid}/k/{doc:plan}', '1절 미확인'],
   ['task-doc-plan-edit', '#/r/{rid}/k/{doc:plan}', '1절 미확인', '[data-ui="목표 · 끝낼 조건 · 계획"] .sec-head .a'],
@@ -575,6 +729,8 @@ export const DEFAULT_SCREENS = [
   // 「작업 추가」 창 (명세 108 C5): 다섯 칸과 아래 줄의 고르기
   ['task-doc-add', '#/r/{rid}/tasks', '[role="dialog"]', '작업 추가'],
   ['task-doc-agent', '#/r/{rid}/k/{doc:judge}', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
+  // 맡은 대화가 없는 작업: 에이전트 칸에 주 대화가 열린다 (12/26 피드백). 주 대화를 처음 여므로(shots.mjs) 작업 문서의 맨 끝
+  ['task-doc-ask-main', '#/r/{rid}/k/{doc:end}', '대화 목록으로', '주 대화에 말하기'],
   // 기계 검증의 모아 보는 화면 (명세 123, 시안-16): 할 일만 · 모두 · 맞는 것 없음. 노트와 작업을 넣고 확장을 켜므로 맨 끝 (verification.mjs)
   ['verification-todo', '#/r/{rid}/verification', '블록 줄'],
   ['verification-all', '#/r/{rid}/verification', '블록 줄', '[data-ui="상태 고르기"]=all'],
@@ -582,12 +738,14 @@ export const DEFAULT_SCREENS = [
   ['verification-detail', '#/r/{rid}/verification', '작업에서 보기', '[data-ui="블록 줄"]'],
   ['verification-pane', '#/r/{rid}/w/workbench%2Fnotes%2Fsmall-planar-colorings%2Fnote.md', '블록 카드', '[data-mode="ext:verification"]'],
   ['verification-empty', '#/r/{rid}/verification', '블록 없음', '[data-ui="종류 고르기"]=definition'],
+  // 기록의 딸린 답을 펼친 모습 (12/23): 「ㄴ」자 선이 첫 답부터 마지막 답까지 이어진다. 펼친 것은 기억되므로 맨 끝
+  ['records-thread', '#/r/{rid}/records', '사용자 글', ['[data-ui="기록 탭"][data-ui-item="all"]', '[data-ui="작은 기록 카드"][data-ui-item="c-20261014-1010"] [data-ui="기록 펼치기"]']],
 ]
 
 // 폰 폭(390)에서 찍는 화면 (10/30, styles/phone.css): 아래 탭 넷 · 패널 하나 · 접힌 표. 옆으로 넘치면 실패
-/** @type {[string, string, string, string?][]} */
+/** @type {[string, string, string, (string | string[])?][]} */
 export const PHONE_SCREENS = [
-  // 폰으로 #/를 열면 내 차례로 간다 (10/31). 넷째 칸이 있으면 그것을 눌러 연 뒤 찍는다
+  // 폰으로 #/를 처음 열면 내 차례로 간다 (10/31). 그래서 폰 화면의 맨 앞에 둔다. 넷째 칸이 있으면 그것을 눌러 연 뒤 찍는다
   ['phone-turns', '#/', '내 차례'],
   ['phone-sheet', '#/turns', '답 시트', '[data-ui="내 차례 카드"] .kcard-body'],
   ['phone-projects', '#/projects', '폰 프로젝트 카드'],
@@ -597,6 +755,8 @@ export const PHONE_SCREENS = [
   ['phone-chats', '#/agent', '폰 대화 목록'],
   ['phone-chat', '#/agent/{done}', '지시 보내기'],
   ['phone-answer', '#/agent/{done}', '에이전트 답'],
+  ['phone-chat-find', '#/agent/chats', '대화 찾기'],
+  ['phone-agent-handed', '#/agent/{done}', '대화에 보낸 말'],
   ['phone-project', '#/r/{rid}', '작업 화면'],
   ['phone-note', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '노트 본문'],
   ['phone-feedback', '#/feedback', '피드백 표'],
@@ -608,13 +768,49 @@ export const PHONE_SCREENS = [
   // 논문을 고른 정보 칸 (11/30 정보 칸 한 양식): 폰은 오른쪽 칸이 본문 아래에 온다
   ['phone-papers-picked', '#/papers/list', '논문 정보', '[data-ui="논문 카드"][data-ui-item="readerGraph2010"], [data-ui="논문 줄"][data-ui-item="readerGraph2010"]'],
   // 소개 절과 상단바 단추로 연 정보 칸의 기본정보 (11/30): 폰은 오른쪽 칸이 본문 아래에 온다
-  ['phone-about', '#/about/project/edits', '소개 정보', '[data-ui="맥락 칸 켜고 끄기"]'],
-  // 맡긴 일 보고서 (11/30 8c): 본문 맨 위 상자는 판단에 쓰는 세 줄(맡긴 일 · 종결 조건 · 검증)만. 폰에는 오른쪽 레일이 없다
+  ['phone-about', '#/about/common/edits', '소개 정보', '[data-ui="맥락 칸 켜고 끄기"]'],
+  // 맡긴 일 보고서 (11/30 8c): 본문 맨 위 상자는 판단에 쓰는 세 줄(맡긴 일 · 완료 조건 · 검증)만. 폰에는 오른쪽 레일이 없다
   ['phone-task-report', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '다음 지시'],
   // 노트의 정보 칸 (11/30 문서 정보 칸 한 양식): 기본정보와 노트만의 절이 폰 폭에서도 한 줄씩
   ['phone-note-info', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 정보', '[data-ui="맥락 칸 켜고 끄기"]'],
-  // 권한과 자동화 범위의 권한 단계 표 (12/1): 폰 폭에서는 줄마다 카드로 접히고 칸 이름을 앞에 붙인다
-  ['phone-agent-permissions', '#/settings/agents/permissions', '권한 단계'],
+  // 권한과 자동화 범위 (폰): 대화의 권한 글과 늘 묻는 것
+  ['phone-agent-permissions', '#/settings/agents/permissions', '늘 묻는 것'],
+  // 폰에서는 격리를 켜지 못하고 이유를 본다 (명세 134)
+  ['phone-app-box', '#/settings/agents/conversation', '앱 개발 격리'],
+  ['phone-app-link-lost', '#/', '앱 연결 끊김 창'],
+  ['phone-app-link-page', '#/', '앱 연결 안내 쪽'],
+  // 환경의 폴더 (명세 138): 폰 폭에서 긴 경로와 범위 고르기
+  ['phone-env-list', '#/settings/agents/environments', '환경 카드'],
+  ['phone-env-project', '#/settings/agents/environments/project', '추가한 폴더'],
+  ['phone-env-long', '#/settings/agents/environments/project', '폴더 찾기'],
+  ['phone-env-long-sites', '#/settings/agents/environments/project', '사이트 이름', '[data-ui="네트워크 줄"]'],
+  ['phone-env-tools', '#/settings/agents/environments/project', '도구 창', '[data-ui="도구 줄"]'],
+  // 폰의 키 창 (명세 140): 앱 비밀번호를 새로 정하는 일은 컴퓨터에서만 하므로 링크 대신 글
+  ['phone-ai-key-dialog', '#/settings/agents/accounts', '앱 비밀번호 칸', '[data-ui="Gemini API 키 줄"] [data-ui="키 넣기"]'],
+  ['phone-next-accounts', '#/settings/agents/accounts', '이어서 할 계정'],
+  // 폰에서 앱 문서로 들어가는 길: 설정 › 앱 기본정보의 줄 (명세 133)
+  ['phone-docs-entry', '#/settings/update', '앱 문서 열기'],
+  ['phone-docs', '#/settings/update', '승인할 글', '[data-ui="앱 문서 열기"]'],
+  ['phone-docs-status', '#/docs/status', '개발 현황 갈래'],
+  ['phone-docs-check-unsure', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 못 함', '[data-ui="확인 항목"] button'],
+  ['phone-docs-entrust-start', '#/docs/status', '끝나는 때'],
+  ['phone-docs-entrust-report', '#/docs/status', '맡긴 명세의 보고'],
+  ['phone-docs-todo', '#/docs/todo/21', '할 일 글'],
+  ['phone-docs-ask', '#/docs/ask/23%23Q1', '선택지'],
+  ['phone-docs-specs', '#/docs/specs', '명세 상자'],
+  ['phone-docs-forms', '#/docs/guides/forms', '지침 묶음'],
+  ['phone-docs-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '글의 새 대화', '[data-ui="글의 대화"]'],
+  ['phone-chat-work', '#/agent/{done}', '작업 현황 시트', '[data-ui="작업 현황 시트 버튼"]'],
+  ['phone-docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '자세한 내용'],
+  ['phone-docs-spec-parts', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '자세한 내용', '[data-ui="명세의 칸"][data-ui-item="완료 조건"] [data-ui="칸 펼치기"]'],
+  ['phone-docs-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '아님 이유', '[data-ui="아님"]'],
+  ['phone-docs-spec-course', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '다르게 정할 말', ['[data-ui="에이전트의 판단"] summary', '[data-ui="다르게 정하기"]']],
+  // 폰에서는 승인과 말로 맡기기까지 한다 (명세 133 PR 5)
+  ['phone-docs-approve', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '승인'],
+  ['phone-docs-words', '#/docs/doc/AGENTS.md', '무엇을 바꿀까요', '[data-ui="고치기"]'],
+  // 메모 페이지: 폰에서는 목록과 메모가 한 번에 하나씩
+  ['phone-memos', '#/memos', '메모 목록'],
+  ['phone-memos-open', '#/memos', '메모 본문', '[data-ui="메모 줄"]'],
   // 메모 시트는 주소만 바꿔서는 닫히지 않아 뒤 화면을 덮는다: 맨 끝에 둔다
   ['phone-memo', '#/projects/{rid}', '폰 메모 시트', '[data-ui="폰 메모 버튼"]'],
 ]

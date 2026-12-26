@@ -22,8 +22,9 @@ export function menuPlace(anchor: Anchor, menu: { width: number; height: number 
   const above = anchor.top - GAP - EDGE
   const fitsBelow = menu.height <= below
   const fitsAbove = menu.height <= above
-  // up(입력란 아래 줄)은 위가 처음, 아니면 아래가 처음. 처음 쪽에 안 들어가면 들어가는 쪽, 둘 다 안 되면 넓은 쪽
-  const openUp = up ? fitsAbove || (!fitsBelow && above >= below) : !fitsBelow && (fitsAbove || above > below)
+  // up(입력란 아래 줄)은 위가 처음, 아니면 아래가 처음. 처음 쪽에 안 들어가면 들어가는 쪽, 둘 다 안 되면 넓은 쪽.
+  // up이라도 버튼이 창 위쪽이고 아래에 다 들어가면 아래로 연다: 새 대화처럼 입력란이 위에 있으면 메뉴가 적던 글과 상단바를 덮는다 (12/26)
+  const openUp = up ? (fitsAbove && !(fitsBelow && below > above)) || (!fitsBelow && above >= below) : !fitsBelow && (fitsAbove || above > below)
   const room = Math.max(0, openUp ? above : below)
   const cap = menu.height > room ? { maxHeight: room } : {}
   return openUp ? { left, bottom: view.height - anchor.top + GAP, ...cap } : { left, top: anchor.bottom + GAP, ...cap }

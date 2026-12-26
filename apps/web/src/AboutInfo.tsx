@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { AboutPart, AboutSection } from './aboutContent'
 import { sectionAnchor } from './about/places'
 import { checkRecord, checkState, lastPr, prsSince, useAboutChecks } from './aboutChecks'
@@ -17,7 +18,7 @@ import { TextButton } from './parts/Button'
  * 그 아래 소개만의 절 「구현」: 구현 파일(목록이라 접힘) · MCP · 이식 안내서. 예전 본문 절 아래의 접힌 「구현」 줄과 이식 안내서 줄을 옮겼다(본문에서 뺌).
  * 빈 칸은 숨긴다: 설치판은 확인 기록(피드백 폴더)과 업데이트 날짜(앱 저장소)가 없어 그 값이 빠진다.
  */
-export function AboutInfo({ part, at, onHistory }: { part: AboutPart; at: number; onHistory(): void }) {
+export function AboutInfo({ part, at, onHistory, lock }: { part: AboutPart; at: number; onHistory(): void; /** 앱 문서의 「잠금」 스위치 (고칠 수 있는 앱만) */ lock?: ReactNode }) {
   const checks = useAboutChecks()
   const sec = at >= 0 ? part.sections?.[at] : undefined
   if (!sec) {
@@ -54,9 +55,10 @@ export function AboutInfo({ part, at, onHistory }: { part: AboutPart; at: number
       {/* 새 양식 절의 의도가 초안인지 (12/7 사용자 결정: 사이드바와 본문 「의도」 제목 옆) */}
       {sec.card?.intentDraft !== undefined && (
         <InfoFacts label={t('새 양식', 'New format')} ui="새 양식 정보" rows={[
-          ['의도', t('의도', 'Intent'), sec.card.intentDraft ? t('초안 · 사용자가 확정하기 전', 'Draft · not yet confirmed by the user') : t('사용자가 확정함', 'Confirmed by the user')],
+          ['의도', t('의도', 'Intent'), sec.card.intentDraft ? t('초안 · 사용자가 승인하기 전', 'Draft · not yet approved by the user') : t('사용자가 승인함', 'Approved by the user')],
         ]} />
       )}
+      <InfoFacts label={t('앱 문서', 'App docs')} ui="소개 글의 잠금" rows={[['잠금', t('잠금', 'Lock'), lock]]} />
       {(sec.code?.length || sec.mcp?.length || sec.port) && (
         <InfoSection label={t('구현', 'Implementation')} count={sec.code?.length} ui="구현">
           {sec.code && sec.code.length > 0 && <ul className="rs-list">{sec.code.map((f) => <li key={f}><code>{f}</code></li>)}</ul>}

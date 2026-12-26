@@ -3,6 +3,7 @@ import type { IncomingMessage } from 'node:http'
 import net from 'node:net'
 import type { Duplex } from 'node:stream'
 import { defineConfig, type Plugin } from 'vite'
+import { parse as parseYaml } from 'yaml'
 
 // 개발(pnpm dev)은 서버 8130·화면 5173, 실사용(pnpm start)은 서버 8131·화면 5174.
 // 둘을 동시에 띄워도 부딪히지 않는다.
@@ -44,8 +45,14 @@ function waitForBackend(port: number, limitMs = 8000): Plugin {
   }
 }
 
+/** 저장소의 .yaml을 값으로 불러온다 (소개의 docs/about/index.yaml, 명세 133). 빌드할 때 JSON이 되어 화면에는 YAML 파서가 실리지 않는다 */
+const yamlData = (): Plugin => ({
+  name: 'rw-yaml-data',
+  transform: (code, id) => id.endsWith('.yaml') ? { code: `export default ${JSON.stringify(parseYaml(code))}`, map: null } : undefined,
+})
+
 export default defineConfig({
-  plugins: [react(), waitForBackend(Number(apiPort))],
+  plugins: [react(), yamlData(), waitForBackend(Number(apiPort))],
   build: {
     rolldownOptions: {
       output: {

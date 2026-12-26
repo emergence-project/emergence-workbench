@@ -1,0 +1,36 @@
+/* 앱 문서 › 에이전트 지침 (AgentEnvironments.tsx, 명세 133 PR 3). 상자는 카드 틀(.kcard), 줄은 .info-list · .info-row를 쓴다 */
+.ag-guide { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
+.ag-docs { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); margin: 0; padding: 0; }
+.ag-docs.is-tight { gap: var(--sp-1); }
+.ag-docs.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ag-docs.is-two .kcard { height: 100%; align-content: start; }
+.ag-docs .kcard-top > .kcard-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-strong); text-align: left; }
+.ag-docs .kcard.is-line .kcard-title { font-weight: var(--fw-normal); }
+.ag-doc-ico { display: inline-flex; color: var(--text-3); }
+.ag-doc-ico svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ag-doc-meta { display: inline-flex; align-items: center; gap: var(--sp-2); margin-left: auto; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ag-doc-sum { margin: 0; font-size: var(--fs-sm); color: var(--text-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.ag-doc-file { font-size: var(--fs-xs); color: var(--text-3); }
+.ag-note { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--text-2); }
+.ag-pick { font-size: var(--fs-sm); }
+/* 테두리 없는 줄 목록 */
+.info-list.ag-plain { padding: 0; border: 0; border-radius: 0; }
+.info-list.ag-plain > li { border-top: 1px solid var(--line); }
+.info-list.ag-plain .info-row { padding-left: 0; padding-right: 0; }
+.ag-fact { flex: 0 1 auto; min-width: 0; font-size: var(--fs-xs); text-align: right; overflow-wrap: anywhere; }
+li.info-row > .info-row-title { flex: 1 0 auto; }
+/* 받은 글 그대로 */
+.ag-lines p + p { border-top: 1px solid var(--line); }
+.ag-lines { font-size: var(--fs-sm); line-height: 1.6; }
+.ag-in { margin: var(--sp-1) 0 0 var(--sp-5); }
+.ag-lines p { margin: 0; padding: var(--sp-2) 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ag-original { margin: var(--sp-1) 0 var(--sp-2); padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); max-height: 60vh; overflow-y: auto; font-size: var(--fs-sm); }
+.ag-original pre { margin: 0; font: inherit; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ag-tools { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); margin: 0; font-size: var(--fs-xs); }
+@media (max-width: 720px) {
+  .ag-docs.is-two { grid-template-columns: minmax(0, 1fr); }
+  .ag-docs .kcard.is-line .kcard-top { flex-wrap: wrap; row-gap: 0; }
+  li.info-row { flex-wrap: wrap; }
+  li.info-row > .info-row-title { flex-basis: 100%; }
+  .ag-fact { text-align: left; }
+}

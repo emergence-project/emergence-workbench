@@ -6,17 +6,20 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Attach, Chat, ChatItem, ChatMode, ChatScope, ChatWrite, ImageIn } from '@rw/core/contract/agentChats'
 import { APP_RID, CENTRAL_RID, DEBATE_RID } from '@rw/core/contract/agentChats'
-import { alwaysAskBrief, hasNoteSwitch, LIBRARY_RID } from '@rw/core'
+import { alwaysAskBrief, LIBRARY_RID } from '@rw/core'
 import { APP_CHECKS, APP_MERGE, APP_SUBMIT, APP_SYNC, clip, EXPLORE_AGENT, FEEDBACK_ANSWER, HELP_TOOL, PLAN_TOOL, scopeDir } from './agentPolicy.js'
 import type { FeedbackListItem } from './feedback.js'
-import { NOTE_TOOLS_BRIEF } from './agentNoteTools.js'
+import { researchLines } from './researchBrief.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { kidRules, MOCKUP_WAIT, RISK_MERGE } from './centralRules.js'
 import { RELAY_BRIEF, relayTag, speaker } from './agentRelay.js'
 import { uiFileOf } from './agentUiFiles.js'
+import { formFields } from './agentForms.js'
 import { installedPlugins } from './plugins/index.js'
 import { sandboxBrief } from './agentSandbox.js'
+import { WORK_BRIEF, WORK_TELL_HEAD } from './agentWorkText.js'
+import { briefText, lines as L, linesWhen, type BriefLine } from './briefLines.js'
 
 // ---------- 안내 (대화를 열 때 한 번, 짧게) ----------
 
@@ -28,22 +31,29 @@ export interface Guided { guide?: string; lang?: 'ko' | 'en' }
 export const GUIDE_AT_END = 'Your standing guidance (app principles from About, the user\'s principles, and the repository rules where they apply) is at the end of these instructions; follow it'
 const writeIn = (lang?: 'ko' | 'en') => `Write to the user in ${lang === 'en' ? 'English' : 'Korean'}`
 const inLang = (lang?: 'ko' | 'en') => (lang === 'en' ? 'English' : 'Korean')
-const withGuide = (lines: string[], guide?: string) => (guide ? `${lines.join('\n')}\n\n${guide.trim()}` : lines.join('\n'))
+/** 줄들 뒤에 받는 지침을 붙인 글 (환경 화면 agentEnvironments.ts도 이것으로 같은 글을 만든다) */
+export const withGuide = (all: readonly BriefLine[], guide?: string) => (guide ? `${briefText(all)}\n\n${guide.trim()}` : briefText(all))
+
+/** 보고의 칸은 양식 「중앙에 보고」가 정한다 (.agents/forms/, 명세 133 C36). 그 글을 읽지 못하면 짧은 기본 줄 하나 */
+const reportFields = (root?: string) => {
+  const fields = formFields('중앙에 보고', root)
+  return fields.length ? fields : [{ name: '결론', what: '한 일의 결과와, 확인하지 못했거나 남은 것을 적는다.' }]
+}
 
 /**
  * 중앙이 연 하위 대화가 차례 끝에 남기는 보고 (11/19 사용자 "하위대화가 너에게 요약해서 보고하는게 좋지 않겠냐").
  * 앱이 마지막 글의 「## 보고」 절을 읽어 중앙의 깨우기 · chat_list에 그대로 싣는다(agentCentralDigest.ts kidReport, KID_REPORT_MAX자까지).
  * 「불편했던 점」 줄 (12/2 피드백 「에이전트 대화 › 보고」): 일을 마칠 때 되돌아보게. 「마주치면 보고」만으로는 허락 오판정을 여러 번 겪어도 보고가 나오지 않았다
  */
-export const REPORT_BRIEF = 'End every turn with a report for the central conversation: a last section headed exactly "## 보고", in Korean, with these lines: "- 바꾼 것:" what changed, on the screen or in behavior (or what you found); "- 위치:" pull request number, main files, feedback record; "- 판단:" the decision or answer in one line (없음 if none); "- 남은 일:" what is left and what the user must do (없음 if nothing); "- 불편했던 점:" what got in your way in the app while you worked, for example a missing tool, a wrong permission card or a wasted step (없음 if nothing). Keep it under 1500 characters; the app hands it to the central conversation as it is.'
+export const reportBrief = (root?: string): string => `End every turn with a report for the central conversation: a last section headed exactly "## 보고", in Korean, with only the lines that apply: ${reportFields(root).map((f) => `"- ${f.name}:" ${f.what}`).join(' ')} Keep it under 1500 characters; the app hands it to the central conversation as it is.`
 
 /**
  * 보고 없이 쉬며 끝난 하위 대화에 앱이 한 번 보내는 부탁 (11/30 사용자 피드백: 보고가 없으면 중앙은 마지막 줄만 본다).
  * 앱이 알아보는 모양(agentCentralDigest.ts REPORT_HEAD) 그대로 쓰게 틀을 준다. 일을 다시 하지 말고 보고만
  */
-export const REPORT_NUDGE = ['[Automatic message from the app, not from the user or the central conversation.] Your turn ended without the report section, so the central conversation saw only your last line.',
-  'Do not redo or continue the work. Reply now with only the report, in Korean, in exactly this form (the heading line alone, then the four lines):',
-  '## 보고', '- 바꾼 것: …', '- 위치: …', '- 판단: …', '- 남은 일: …', '- 불편했던 점: …'].join('\n')
+export const reportNudge = (root?: string): string => ['[Automatic message from the app, not from the user or the central conversation.] Your turn ended without the report section, so the central conversation saw only your last line.',
+  'Do not redo or continue the work. Reply now with only the report, in Korean, in this form (the heading line alone, then the lines that apply):',
+  '## 보고', ...reportFields(root).map((f) => `- ${f.name}: …`)].join('\n')
 
 /**
  * 하위 대화가 도는 자리 (11/30 피드백 「하위 대화」: 서버 주소 · 작업 폴더 · 계정을 몰라 찾느라 차례를 썼다).
@@ -73,53 +83,62 @@ export const TALK_BRIEF = 'Other conversations of this project: chat_list shows 
  */
 export const WAKE_BRIEF = 'For a calculation you expect to run longer than about 20 minutes, do not keep a command waiting for it: background commands have a time limit. Start it in its own session (perl -MPOSIX -e \'POSIX::setsid(); exec @ARGV\' <command> > <log> 2>&1 &, not nohup, which can end when the app restarts) and note its process id, call the workbench MCP tool wake_later with the minutes you expect it to need and what to check, and end your turn. The app wakes this conversation at that time.'
 
-export function appBriefFor(o: { branch: string; write: ChatWrite; mode?: ChatMode; feedback?: boolean; agent?: string; parent?: boolean; other?: { name: string; brief?: string[] }; place?: ChatPlace; screen?: boolean; boxed?: boolean } & Guided): string {
+type AppBrief = { branch: string; write: ChatWrite; mode?: ChatMode; feedback?: boolean; agent?: string; parent?: boolean; other?: { name: string; brief?: string[] }; place?: ChatPlace; screen?: boolean; boxed?: boolean; /** 읽는 폴더의 안내 (envFolders.ts wallBrief). 벽이 서지 않으면 빈 글 */ folders?: string } & Guided
+export function appBriefFor(o: AppBrief): string {
+  return o.other ? otherAppBrief(o, o.other, !o.agent || o.agent === 'claude-code') : withGuide(appBriefLines(o), o.guide)
+}
+
+/** 이 앱을 고치는 대화의 안내 줄 (받는 지침은 withGuide가 뒤에 붙인다) */
+export function appBriefLines(o: Omit<AppBrief, 'other'>): BriefLine[] {
   const claude = !o.agent || o.agent === 'claude-code'
-  if (o.other) return otherAppBrief(o, o.other, claude)
+  // Codex는 AGENTS.md를 스스로 읽으므로 서버가 넣지 않는다 (명세 133, agentGuide.ts guideParts)
+  const selfRead = o.agent === 'codex' ? ' It does not repeat AGENTS.md, which you already have: before changing anything, read the three rule files in .agents/rules/ that it names.' : ''
   const lines = [
-    `You are fixing the Emergence Workbench app itself, from inside the app. The current folder is a separate clone of the app repository on branch ${o.branch}, made from origin/main. The running app and the user's own checkout are elsewhere.`,
+    ...L('scope', `You are fixing the Emergence Workbench app itself, from inside the app. The current folder is a separate clone of the app repository on branch ${o.branch}, made from origin/main. The running app and the user's own checkout are elsewhere.`),
     // 규칙은 그 대화에 필요한 것만 (차례마다 다시 읽는 앞 내용을 줄이려고, 10/22): 피드백 처리 규칙은 피드백을 맡은 대화만.
     // 12/4 D2: 관리자 개인 규칙 파일을 지웠다. rules는 더 읽지 않는다(넘기는 쪽 agentChatsRun.ts의 배선은 D3에서 지운다)
     // 받는 지침은 앱이 끝에 넣는다 (12/4 D1). 없으면(시험 · 옛 배선) 예전처럼 AGENTS.md를 읽게
-    o.feedback
-      ? (o.guide ? `${GUIDE_AT_END}; it includes the feedback handling rules.` : `Read AGENTS.md first. Feedback handling rules: ${FEEDBACK_RULES}.`)
-      : o.guide ? `${GUIDE_AT_END}. It already holds the app guidance (app-guide/ of this folder, a frozen copy of AGENTS.md and .agents/): you need not read them again.` : 'Read AGENTS.md once at the start (not again). The feedback handling rules are for feedback conversations; you do not need them here.',
-    o.write === 'read'
+    ...L('scope', o.feedback
+      ? (o.guide ? `${GUIDE_AT_END}; it includes the feedback handling rules.${selfRead}` : `Read AGENTS.md first. Feedback handling rules: ${FEEDBACK_RULES}.`)
+      : o.guide ? `${GUIDE_AT_END}.${selfRead || ' It already holds AGENTS.md and the rules in .agents/rules/: you need not read them again.'}` : 'Read AGENTS.md once at the start (not again). The feedback handling rules are for feedback conversations; you do not need them here.'),
+    ...L('scope', o.write === 'read'
       ? 'This conversation is read-only: do not change files. Tell the user what you would change.'
     // 파일 글은 Edit · Write 도구로 (12/14 피드백 15:40): python 히어독으로 고치면 코드 속 경로 글(/opt/… 등)을 바깥 접근으로 읽어 자동 모드에서도 무거운 카드가 떴다
-      : 'Edit files directly inside this folder (the user sees each change; files changed by commands show up from git diff at the end of your turn) and run commands here. Change file text with your file-editing tools (Edit and Write), not with python, sed or heredoc scripts: the app judges a script as a command and may stop to ask the user, while a tool edit inside this folder seldom asks. Start with `pnpm install --frozen-lockfile --prefer-offline` if node_modules is missing. Read large files in parts instead of whole.',
-    ...(claude ? [OWN_OUTPUT_BRIEF, `To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`,
-      'This conversation stays open between turns: a long command can run in the background (run_in_background) and you continue when it finishes, even after your turn ends. Never sleep to wait.'] : []),
-    WAKE_BRIEF,
+      : 'Edit files directly inside this folder (the user sees each change; files changed by commands show up from git diff at the end of your turn) and run commands here. Change file text with your file-editing tools (Edit and Write), not with python, sed or heredoc scripts: the app judges a script as a command and may stop to ask the user, while a tool edit inside this folder seldom asks. Start with `pnpm install --frozen-lockfile --prefer-offline` if node_modules is missing. Read large files in parts instead of whole.'),
+    ...(claude ? L('work', OWN_OUTPUT_BRIEF, `To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`,
+      'This conversation stays open between turns: a long command can run in the background (run_in_background) and you continue when it finishes, even after your turn ends. Never sleep to wait.') : []),
+    ...L('work', WAKE_BRIEF),
+    ...(o.screen ? [] : L('work', WORK_BRIEF)),
     // 시안 (11/19): 대화 화면이 mockups/ 경로를 찾아 그림과 새 창 링크로 보인다 (routes/agentMockups.ts, 화면 Mockups.tsx)
-    'Put screen mockups in mockups/ of this folder (not committed) as <name>.png, plus <name>.html with its css and pictures inline if you made one, and write their absolute path (…/agent-worktrees/<this folder>/mockups/<name>.png) in your text and report: the app shows the picture under that text and links the html.',
-    'Check your own work before submitting: `pnpm type-check`, `pnpm test` (or the one test file you touched, e.g. `pnpm --filter @rw/server exec vitest run src/<file>.test.ts`), and for screen changes `pnpm shots` and look at the pictures in shots/ yourself (SHOTS_PORT is already set for this conversation, and SHOTS_SCALE=1 keeps them half size). Every picture you read stays in this conversation and fills its context: open only the screens your change touches, once each, and do not read the same picture again; to compare many screens, hand it to a subagent that returns what it saw. Fix what fails before submitting.',
-    `Do not push, open or merge PRs with git or gh yourself and do not touch the running app service: when the change is ready, call ${APP_SUBMIT} with a one-line Korean PR title and a body that follows the PR template; the app commits, pushes this conversation's own branch and opens or updates its pull request (other open PRs do not block it). GitHub CI then runs again. Call ${APP_CHECKS} with wait (minutes) to wait for the result; if a check fails, read the log, fix and call ${APP_SUBMIT} again. If the app says the branch conflicts with main, run \`git fetch origin main && git merge origin/main\`, resolve, check again and submit.`,
+    ...L('check', 'Put screen mockups in mockups/ of this folder (not committed) as <name>.png, plus <name>.html with its css and pictures inline if you made one, and write their absolute path (…/agent-worktrees/<this folder>/mockups/<name>.png) in your text and report: the app shows the picture under that text and links the html.',
+    'Check your own work before submitting: `pnpm type-check`, `pnpm test` (or the one test file you touched, e.g. `pnpm --filter @rw/server exec vitest run src/<file>.test.ts`), and for screen changes `pnpm shots` and look at the pictures in shots/ yourself (SHOTS_PORT is already set for this conversation, and SHOTS_SCALE=1 keeps them half size). Every picture you read stays in this conversation and fills its context: open only the screens your change touches, once each, and do not read the same picture again; to compare many screens, hand it to a subagent that returns what it saw. Fix what fails before submitting.'),
+    ...L('check', `Do not push, open or merge PRs with git or gh yourself and do not touch the running app service: when the change is ready, call ${APP_SUBMIT} with a one-line Korean PR title and a body that follows the PR template; the app commits, pushes this conversation's own branch and opens or updates its pull request (other open PRs do not block it). GitHub CI then runs again. Call ${APP_CHECKS} with wait (minutes) to wait for the result; if a check fails, read the log, fix and call ${APP_SUBMIT} again. If the app says the branch conflicts with main, run \`git fetch origin main && git merge origin/main\`, resolve, check again and submit.`),
     // 앱 고치기와 연구 작업은 섞지 않는다 (명세 111 C7)
-    'Do not create research tasks or claims from this conversation: it leaves only its pull request link.',
+    ...L('scope', 'Do not create research tasks or claims from this conversation: it leaves only its pull request link.'),
     // 공개 저장소라 (11/19 개인정보 점검)
-    'The app repository is public: PR, commit and issue text and committed files never name real research projects, people, personal emails or local paths. Say "a real repository" or similar instead.',
+    ...L('check', 'The app repository is public: PR, commit and issue text and committed files never name real research projects, people, personal emails or local paths. Say "a real repository" or similar instead.'),
     // 피드백 대화의 PR은 앱이 합치기 설정대로 합친다. 고위험 PR만은 어느 대화든 사용자가 허락 카드에서 허락해야 합쳐진다 (12/1, highRisk.ts)
     ...(o.feedback
-      ? [`The app merges this conversation's pull request by the merge setting once CI is green: do not call ${APP_MERGE}. Except a pull request that touches a high-risk area (About › 「PR과 합치기」, the high-risk list): the app does not merge that one by itself. Say in your report that it is not merged and needs an independent review and a briefing for the user, and call ${APP_MERGE} only after you are told the user approved. ${RISK_MERGE}`]
-      : [`When every check is green, call ${APP_MERGE} to squash-merge your own pull request, unless the user asked to look at it before merging. The app refuses while CI is not green or the branch conflicts with main. For a pull request that touches a high-risk area (About › 「PR과 합치기」, the high-risk list), say so in your report first. ${RISK_MERGE}`]),
+      ? linesWhen('feedback', 'check', `The app merges this conversation's pull request by the merge setting once CI is green: do not call ${APP_MERGE}. Except a pull request that touches a high-risk area (About › 「PR과 합치기」, the high-risk list): the app does not merge that one by itself. Say in your report that it is not merged and needs an independent review and a briefing for the user, and call ${APP_MERGE} only after you are told the user approved. ${RISK_MERGE}`)
+      : L('check', `When every check is green, call ${APP_MERGE} to squash-merge your own pull request, unless the user asked to look at it before merging. The app refuses while CI is not green or the branch conflicts with main. For a pull request that touches a high-risk area (About › 「PR과 합치기」, the high-risk list), say so in your report first. ${RISK_MERGE}`)),
     // 소개가 정본 (11/27, 12/12 고정을 풂 · 명세 26): 고칠 기능의 절을 먼저. 읽은 파일의 절은 훅이 덧붙인다 (agentRunner.ts aboutHook)
-    'The app\'s About pages are its source of truth: before changing a feature, read its section with `pnpm agent:about <file you will change>` (or `pnpm agent:about` for the list). When you read or edit a file, the app adds the summary of the About section that covers it.',
-    `Update tests and docs that the change touches (about sections, uiNames.en.json, design-system.md) as ${o.guide ? 'the guidance' : 'AGENTS.md'} says; app_submit adds the PR number to the about sections you changed.`,
-    'Research projects are read-only here: do not change notes, records, tasks or problems.',
-    ...(!o.screen && proposalsOn() ? [PROPOSAL_BRIEF] : []),
+    ...L('work', 'The app\'s About pages are its source of truth: before changing a feature, read its section with `pnpm agent:about <file you will change>` (or `pnpm agent:about` for the list). When you read or edit a file, the app adds the summary of the About section that covers it.'),
+    ...L('check', `Update tests and docs that the change touches (about sections, uiNames.en.json, design-system.md) as ${o.guide ? 'the guidance' : 'AGENTS.md'} says; app_submit adds the PR number to the about sections you changed.`),
+    ...L('scope', 'Research projects are read-only here: do not change notes, records, tasks or problems.'),
+    ...(!o.screen && proposalsOn() ? L('work', PROPOSAL_BRIEF) : []),
   ]
-  if (o.feedback) lines.push(
+  if (o.feedback) lines.push(...linesWhen('feedback', 'feedback',
     `This conversation handles the app feedback item(s) in the first message (several items come bundled: handle them one by one, and pass key to ${FEEDBACK_ANSWER} for each). Follow the feedback handling rules for its kind: fix only a 수정, answer a 질문 without changing that code, judge a 제안 without building it. Its picture (the screen at the moment the user left it) is attached to the first message, and its spot is the data-ui name: find it with \`grep -rn 'data-ui="<spot>"' apps/web/src\`.`,
     `Do not edit the feedback files. Record the handling with ${FEEDBACK_ANSWER}: state, a note whose first line is one of the fixed answer phrases, understood, cause, and clean (the corrected sentence); ask when the user must decide; miss and lesson when redoing a revision request; replies for unanswered comments. A new handling is the work spec the user approves: also send done_when, scope, target and verify (${FEEDBACK_ANSWER} says how). For a fix, call it after ${APP_CHECKS} shows CI green, with after = the screen picture name from scripts/shots/screens.mjs that shows the change, so the app saves the 전/후 pictures. When you made mockups for the user to choose from, pass their names as mockups (on the handling, or replies[].mockups on a reply) instead of only writing the path: the feedback screen shows them as pictures the user can page through and decide on. When the user asks to take off mockups that will not be used, pass their names as dropMockups (it never touches pictures, the user\'s text, verdicts or comments).`,
-  )
+  ))
   // 중앙이 연 하위 대화 (11/18): 중앙이 끝남 · CI · 합쳐짐에 저절로 깨어 이어 받으므로, 「나중에 하겠다」로 끝내지 않는다
   // 중앙이 연 앱 고치기 · 피드백 대화는 중앙의 표(centralRules.ts)에서 하위 대화 몫도 읽는다 (11/30: 고위험 PR은 사용자가 합침 · 화면은 시안을 보이고 진행을 기다림, 그때는 이 차례에 끝내지 않아도 된다)
-  if (o.parent) lines.push(`The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn, ${MOCKUP_WAIT}. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, REPORT_BRIEF, RELAY_BRIEF, ...kidRules(), ...(o.place ? [placeBrief(o.place)] : []))
-  if (o.boxed) lines.push(appBoxBrief())
-  if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(`Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`)
-  lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps. ${writeIn(o.lang)}, briefly: result first.`)
-  return withGuide(lines, o.guide)
+  if (o.parent) lines.push(...linesWhen('parent', 'parent', `The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn, ${MOCKUP_WAIT}. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, reportBrief(), RELAY_BRIEF, ...kidRules(), ...(o.place ? [placeBrief(o.place)] : [])))
+  if (o.boxed) lines.push(...L('scope', appBoxBrief()))
+  if (o.folders) lines.push(...L('scope', o.folders))
+  if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(...linesWhen('plan', 'work', `Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`))
+  lines.push(...L('work', `${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps. ${writeIn(o.lang)}, briefly: result first.`))
+  return lines
 }
 
 /** 격리 안에서 도는 앱 고치기 대화의 안내 (명세 58). 위 줄들과 다르면 이 줄이 맞다 */
@@ -129,7 +148,7 @@ const appBoxBrief = (other?: boolean): string => `Your commands run inside an OS
  * 다른 앱을 고치는 대화의 안내 (11/20, 퀀텀캐드): 올리기 · CI · 합치기 도구와 막는 명령은 같고,
  * 그 앱의 규칙 파일 · 검사 명령을 따른다. 이 앱의 소개 · 디자인 문서 · 공개 저장소 규칙은 쓰지 않는다
  */
-function otherAppBrief(o: { boxed?: boolean; branch: string; write: ChatWrite; mode?: ChatMode; parent?: boolean; place?: ChatPlace; lang?: 'ko' | 'en' }, app: { name: string; brief?: string[] }, claude: boolean): string {
+function otherAppBrief(o: { boxed?: boolean; folders?: string; branch: string; write: ChatWrite; mode?: ChatMode; parent?: boolean; place?: ChatPlace; lang?: 'ko' | 'en' }, app: { name: string; brief?: string[] }, claude: boolean): string {
   const lines = [
     `You are fixing the ${app.name} app, from inside the Emergence Workbench app. The current folder is a separate clone of the ${app.name} repository on branch ${o.branch}, made from origin/main. The running app and the user's own checkout are elsewhere.`,
     ...(app.brief ?? []),
@@ -140,12 +159,14 @@ function otherAppBrief(o: { boxed?: boolean; branch: string; write: ChatWrite; m
     ...(claude ? [OWN_OUTPUT_BRIEF, `To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`,
       'This conversation stays open between turns: a long command can run in the background (run_in_background) and you continue when it finishes, even after your turn ends. Never sleep to wait.'] : []),
     WAKE_BRIEF,
+    WORK_BRIEF,
     `Do not push, open or merge PRs with git or gh yourself and do not touch the running app: when the change is ready, call ${APP_SUBMIT} with a one-line Korean PR title and a body that follows the repository's PR template; the app runs quick checks, commits, pushes this conversation's own branch and opens or updates its pull request. Call ${APP_CHECKS} with wait (minutes) to wait for CI; if a check fails, read the log, fix and call ${APP_SUBMIT} again. If the app says the branch conflicts with main, run \`git fetch origin main && git merge origin/main\`, resolve, check again and submit.`,
     `When every check is green, call ${APP_MERGE} to squash-merge your own pull request, unless the user asked to look at it before merging. The app refuses while CI is not green or the branch conflicts with main.`,
     'Research projects are read-only here: do not change notes, records, tasks or problems of other repositories.',
   ]
-  if (o.parent) lines.push(`The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, REPORT_BRIEF, RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : []))
+  if (o.parent) lines.push(`The central conversation opened this one and is woken by the app when your turn ends. Do not end a turn promising to continue later: finish the work in this turn. Wait for CI with ${APP_CHECKS} wait. If you must wait for something outside this conversation, say what you wait for in one line and end the turn; the central conversation wakes you.`, reportBrief(), RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : []))
   if (o.boxed) lines.push(appBoxBrief(true))
+  if (o.folders) lines.push(o.folders)
   if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(`Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`)
   lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps. ${writeIn(o.lang)}, briefly: result first.`)
   return lines.join('\n')
@@ -153,9 +174,9 @@ function otherAppBrief(o: { boxed?: boolean; branch: string; write: ChatWrite; m
 
 /**
  * 에이전트 제안 (12/2 사용자 결정 「앱의 에이전트도 동작하다가 개선점을 언제든 제시」, plugins/proposals): 앱이 여는 대화가 일하다 본 앱 문제를
- * 근거와 함께 한 번 보고하고 하던 일을 잇게. 설정 › 기능에서 끄면 빠진다. 검수 대화에는 넣지 않는다
+ * 제안 기준에 맞으면 보고하고 하던 일을 잇게. 설정 › 기능에서 끄면 빠진다. 검수 대화에는 넣지 않는다
  */
-export const PROPOSAL_BRIEF = 'Help the app improve itself: when something in the app gets in your way (a bug, token waste, a work-environment or design problem, or a tool or feature you needed) and you have evidence from your own work, send one feedback_report and continue your work; a feature proposal is welcome when it comes from a problem you met. When your report section names a 불편했던 점 in the app, send it with feedback_report too, unless feedback_report_results shows it is already there. When the user asks you to leave feedback, use feedback_add (a card the user files) instead.'
+export const PROPOSAL_BRIEF = 'Help the app improve itself: when something in the app gets in your way (a bug, token waste, a work-environment or design problem, or a tool or feature you needed), send a feedback_report if it meets the five criteria in the description of that tool, and continue your work. When your report section names a 불편했던 점 in the app, send it with feedback_report too, unless feedback_report_results shows it is already there. When the user asks you to leave feedback, use feedback_add (a card the user files) instead.'
 const proposalsOn = () => installedPlugins().some((p) => p.manifest.id === 'proposals')
 
 /** 제 도구 출력은 읽기 도구로 (12/2, agentOwnOutput.ts): 판정은 읽기 도구만 비밀에서 뺀다 */
@@ -174,45 +195,61 @@ function contextLines(o: { rid: string; scope: ChatScope }): string[] {
 }
 
 /** boxed = 이 컴퓨터가 OS 격리를 띄울 수 있다(agentIsolation sandboxReady): Claude 연구 · 지식 대화의 명령은 격리 안에서 묻지 않고 돈다 (12/2, agentSandbox boxedBash) */
-export function briefFor(o: { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean } & Guided): string {
-  const claude = !o.agent || o.agent === 'claude-code'
-  const boxed = claude && o.rid !== CENTRAL_RID && !!o.boxed
+export type Brief = { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean; /** 읽는 폴더의 안내 (envFolders.ts wallBrief). 벽이 서지 않으면 빈 글 */ folders?: string; /** 앱이 한 가지만 시켜 연 대화: 노트 쓰기를 켤 수 없다 */ asked?: boolean; /** 작업 폴더가 Lean 프로젝트 (agentCache.ts isLeanProject) */ lean?: boolean; /** 파이썬을 쓰는 프로젝트 (agentCache.ts isPythonProject) */ python?: boolean } & Guided
+export const briefFor = (o: Brief): string => withGuide(briefLines(o), o.guide)
+
+/** 중앙 · 토론 · 프로젝트 · 라이브러리 대화의 안내 줄 (받는 지침은 withGuide가 뒤에 붙인다) */
+export const briefLines = (o: Brief): BriefLine[] => [...kindLines(o), ...(o.folders ? L('scope', o.folders) : [])]
+const kindLines = (o: Brief): BriefLine[] => (o.rid === CENTRAL_RID || o.rid === DEBATE_RID ? hubLines(o) : researchLines(o, {
+  claude: claudeOf(o), scope: scopeOf(o), helpTool: HELP_TOOL, writeIn: writeIn(o.lang), ownOutput: OWN_OUTPUT_BRIEF, noSandbox: SANDBOX_BRIEF,
+  proposals: proposalsOn(), context: contextLines(o), plan: planLines(o), parent: parentLines(o), busy: busyLines(o),
+}))
+
+const claudeOf = (o: Brief) => !o.agent || o.agent === 'claude-code'
+function scopeOf(o: Brief): string {
   const also = o.scope.kind === 'project' ? o.scope.also ?? [] : []
-  const scope = o.scope.kind === 'project' ? (also.length ? `the whole project, and also the projects ${also.join(', ')} (pass project to the workbench tools)` : 'the whole project') : o.scope.kind === 'all' ? 'every registered project and the knowledge library (this conversation belongs to this project)' : `${o.scope.kind} ${o.scope.target} (folder ${scopeDir(o.scope)})`
-  // 고른 프로젝트만 고치고, 그 밖의 프로젝트 · 개념노트 · 앱 버그는 중앙 대화에 넘긴다 (11/19 사용자 결정)
+  return o.scope.kind === 'project' ? (also.length ? `the whole project, and also the projects ${also.join(', ')} (pass project to the workbench tools)` : 'the whole project') : o.scope.kind === 'all' ? 'every registered project and the knowledge library (this conversation belongs to this project)' : `${o.scope.kind} ${o.scope.target} (folder ${scopeDir(o.scope)})`
+}
+/** 어떤 때만 붙는 줄 (모든 대화가 같다) */
+const planLines = (o: Brief) => (claudeOf(o) && o.mode === 'plan' && o.write !== 'read' ? linesWhen('plan', 'work', `Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`) : [])
+const parentLines = (o: Brief) => (o.parent ? linesWhen('parent', 'parent', 'The central conversation opened this one and is woken by the app when your turn ends. Finish the work in this turn.', reportBrief(), RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : [])) : [])
+function busyLines(o: Brief): BriefLine[] {
+  const busy = o.others.filter((c) => c.claims.length)
+  return busy.length ? linesWhen('others', 'scope', `Other conversations are changing these files now; do not change them: ${busy.map((c) => `${c.title}: ${c.claims.join(', ')}`).join('; ')}.`) : []
+}
+
+/** 중앙 · 토론 대화의 줄 (명세 136 C9: 줄이기 전의 글 그대로) */
+function hubLines(o: Brief): BriefLine[] {
+  const claude = claudeOf(o)
+  const boxed = claude && o.rid !== CENTRAL_RID && !!o.boxed
   const outside = `You cannot change anything outside the scope (other projects and concept notes are read-only). When the work needs a change there, or you find a bug in the app itself, call the workbench MCP tool ${HELP_TOOL} with what should change, where and why: the central conversation mediates (the app opens one if there is none). Call it once: its reply says where your request stands, so do not send it again; if it is refused, tell the user instead. Then go on with your own work.`
   const lines = [
-    `You are working inside Emergence Workbench on the project "${o.title}" (project id ${o.rid}). The current folder is its repository.`,
-    `Scope: ${scope}. ${o.scope.kind === 'all' ? 'Read any project when the work needs it. Changing another project or a concept note asks the user each time; change only what the work needs there.' : `Read outside the scope only when the work needs it. ${outside}`}`,
-    o.write === 'read'
+    ...L('scope', `You are working inside Emergence Workbench on the project "${o.title}" (project id ${o.rid}). The current folder is its repository.`,
+      `Scope: ${scopeOf(o)}. ${o.scope.kind === 'all' ? 'Read any project when the work needs it. Changing another project or a concept note asks the user each time; change only what the work needs there.' : `Read outside the scope only when the work needs it. ${outside}`}`),
+    ...L('scope', o.write === 'read'
       ? `This conversation is read-only: do not change notes, records or files.${boxed ? '' : ' Commands that change files are blocked; reading and running commands follow the user\'s permission switches (the app may ask).'}`
-      : `Change notes only with the workbench MCP tool edit_note (read_note first, pass its hash as baseHash); the user reviews each changed paragraph. Records: add_record / answer_record. Editing files directly is blocked; prefer edit_note over shell edits so the user can review them.${boxed ? '' : ' Commands follow the user\'s permission switches: deleting and anything outside the project folders (git push, installs, downloads) always asks.'}`,
-    o.guide
+      : `Change notes only with the workbench MCP tool edit_note (read_note first, pass its hash as baseHash); the user reviews each changed paragraph. Records: add_record / answer_record. Editing files directly is blocked; prefer edit_note over shell edits so the user can review them.${boxed ? '' : ' Commands follow the user\'s permission switches: deleting and anything outside the project folders (git push, installs, downloads) always asks.'}`),
+    ...L('work', o.guide
       ? `${GUIDE_AT_END}. Start with the workbench MCP tool project_status; rules gives the safety rules, the longer rules (part) and another project's rules (project). Keep reads short and read more only when needed.`
-      : `Start with the workbench MCP tools: rules (project ${o.rid}) and project_status; keep reads short and read more only when needed.`,
-    // 그 프로젝트의 노트 · 논문 · 개념노트 이름 (명세 87 PR 1, projectContext.ts): 묻지 않아도 무엇이 있는지 안다
-    ...contextLines(o),
-    ...(o.write !== 'read' && hasNoteSwitch(o) ? [NOTE_TOOLS_BRIEF] : []),
-    // 늘 묻는 것 (12/1, 설정 › 권한과 자동화 범위와 같은 자료): 막힐 시도로 토큰을 쓰지 않게 미리 알린다
-    ...(o.write === 'read' || boxed ? [] : [alwaysAskBrief()]),
+      : `Start with the workbench MCP tools: rules (project ${o.rid}) and project_status; keep reads short and read more only when needed.`),
+    ...(o.write === 'read' || boxed ? [] : L('scope', alwaysAskBrief())),
   ]
-  // 격리가 걸린 Claude 연구 · 지식 대화 (12/2, agentSandbox.ts): 묻지 않고 돈다 · 막히면 다시 하지 말 것 · 절대 금지를 한 줄로. 중앙은 제 안내(centralBrief.ts)가 알린다
-  if (boxed) lines.push(sandboxBrief({ readOnly: o.write === 'read' }))
-  else if (claude && o.rid !== CENTRAL_RID && process.env.RW_AGENT_SANDBOX !== '0') lines.push(SANDBOX_BRIEF)
-  if (claude && o.mode === 'plan' && o.write !== 'read') lines.push(`Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`)
-  lines.push(`${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps: the user sees the list live. `)
-  if (claude) lines.push(OWN_OUTPUT_BRIEF, `To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`)
-  if (o.rid !== CENTRAL_RID && o.rid !== DEBATE_RID) lines.push(WAKE_BRIEF)
-  if (o.parent) lines.push('The central conversation opened this one and is woken by the app when your turn ends. Finish the work in this turn.', REPORT_BRIEF, RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : []))
+  // 토론만: 중앙은 제 안내(centralBrief.ts)가 격리를 알린다
+  if (boxed) lines.push(...L('scope', sandboxBrief({ readOnly: o.write === 'read' })))
+  else if (claude && o.rid !== CENTRAL_RID && process.env.RW_AGENT_SANDBOX !== '0') lines.push(...L('scope', SANDBOX_BRIEF))
+  lines.push(...planLines(o))
+  lines.push(...L('work', `${claude ? 'Use TodoWrite' : 'Keep a plan'} for work with three or more steps: the user sees the list live. `))
+  if (claude) lines.push(...L('work', OWN_OUTPUT_BRIEF, `To find something across many files or read several large files, hand it to the ${EXPLORE_AGENT} subagent (Agent tool, subagent_type "${EXPLORE_AGENT}", a small fast model): it returns only what it found, so this conversation stays short.`))
+  if (o.rid !== DEBATE_RID) lines.push(...L('work', WORK_BRIEF)) // 작업 설명 (명세 127 PR 2, agentWork.ts)
+  lines.push(...parentLines(o))
   // 대화끼리 말하기 (명세 111 C7, agentTalk.ts)
-  lines.push(claude ? `${TALK_BRIEF} Collect the claims of your own subagents yourself before you report them.` : TALK_BRIEF)
-  if (proposalsOn()) lines.push(PROPOSAL_BRIEF)
-  const busy = o.others.filter((c) => c.claims.length)
-  if (busy.length) lines.push(`Other conversations are changing these files now; do not change them: ${busy.map((c) => `${c.title}: ${c.claims.join(', ')}`).join('; ')}.`)
+  lines.push(...L('answer', claude ? `${TALK_BRIEF} Collect the claims of your own subagents yourself before you report them.` : TALK_BRIEF))
+  if (proposalsOn()) lines.push(...L('answer', PROPOSAL_BRIEF))
+  lines.push(...busyLines(o))
   // 화면을 글로 안내하지 말고 링크로 (12/14 피드백 14:44): 등록 창은 칸을 채운 채 열린다. 누르는 것은 사용자
-  lines.push(`To send the user to an app screen, write a Markdown link to its in-app address instead of describing the way there, e.g. [기록](#/r/${o.rid}/records). [새 프로젝트 등록](#/register?title=…&parent=…&goal=…) opens the registration form filled in (URL-encode the values; the user checks it and presses the button).`)
-  lines.push(`${writeIn(o.lang)}, briefly: result first. Write math as $…$ inside a sentence and $$…$$ on its own lines; the conversation renders them.`)
-  return withGuide(lines, o.guide)
+  lines.push(...L('answer', `To send the user to an app screen, write a Markdown link to its in-app address instead of describing the way there, e.g. [기록](#/r/${o.rid}/records). [새 프로젝트 등록](#/register?title=…&parent=…&goal=…) opens the registration form filled in (URL-encode the values; the user checks it and presses the button).`))
+  lines.push(...L('answer', `${writeIn(o.lang)}, briefly: result first. Write math as $…$ inside a sentence and $$…$$ on its own lines; the conversation renders them.`))
+  return lines
 }
 
 /** 입력란에서 그대로 Claude Code에 넘기는 명령 (맥락 줄이기 · 맥락 보기) */
@@ -238,6 +275,8 @@ export function refuseCommand(agent: string, text: string): void {
 export function promptOf(text: string, attach?: Attach[], o: { files?: boolean } = {}): string {
   // Claude Code 명령은 그대로 (붙인 것을 더하면 명령의 인자가 된다)
   if (CC_COMMAND.test(text.trim())) return text.trim()
+  // 글 없이 첨부만 보낸 말 (12/24 피드백): 빈 글 대신 그렇다고 알린다
+  if (!text.trim()) text = '(The user sent only the attachments, with no message.)'
   if (!attach?.length) return text
   const how: Record<Attach['kind'], string> = {
     note: 'note (read_note)', topic: 'topic (project_status / list_notes)', file: 'file (Read)', selection: 'selected text', paper: 'paper (library)', record: 'record (read_records)', connector: 'connector (MCP server; its tools are mcp__<name>__*, use them for this)',
@@ -245,11 +284,17 @@ export function promptOf(text: string, attach?: Attach[], o: { files?: boolean }
     screen: 'the screen the user is looking at (answer about it)',
   }
   const quote = (s?: string) => (s ?? '').split('\n').map((l) => `  > ${l}`).join('\n')
-  const lines = attach.map((a) => a.kind === 'selection' || a.kind === 'terminal' ? `- ${how[a.kind]} from ${a.ref}:\n${quote(a.text)}`
+  const lineOf = (a: Attach) => a.kind === 'selection' || a.kind === 'terminal' ? `- ${how[a.kind]} from ${a.ref}:\n${quote(a.text)}`
     : a.kind === 'element' ? elementLines(a, o.files)
     : a.kind === 'screen' ? `- ${how.screen}: ${a.text ?? a.label} (${a.ref})`
-    : `- ${how[a.kind]}: ${a.ref}${a.label && a.label !== a.ref ? ` (${a.label})` : ''}${a.kind === 'file' && a.text ? `\n  marked by the user: ${a.text}` : ''}`)
-  return `${text}\n\nAttached by the user (read these first, nothing else unless needed):\n${lines.join('\n')}`
+    : `- ${how[a.kind]}: ${a.ref}${a.label && a.label !== a.ref ? ` (${a.label})` : ''}${a.kind === 'file' && a.text ? `\n  marked by the user: ${a.text}` : ''}`
+  // 앱이 붙인 지금 보는 문서는 필요할 때만 읽게 따로 알린다 (12/25 피드백). 사용자가 같은 문서를 직접도 붙였으면 직접 붙인 쪽만
+  const picked = attach.filter((a) => !a.onScreen)
+  const open = attach.filter((a) => a.onScreen && !picked.some((p) => p.kind === a.kind && p.ref === a.ref))
+  return [text,
+    ...(picked.length ? [`Attached by the user (read these first, nothing else unless needed):\n${picked.map(lineOf).join('\n')}`] : []),
+    ...(open.length ? [`Open on the user's screen now (added by the app, not picked by the user; read it only when the message needs it):\n${open.map(lineOf).join('\n')}`] : []),
+  ].join('\n\n')
 }
 
 /**
@@ -266,11 +311,13 @@ function elementLines(a: Attach, files?: boolean): string {
 /** 에이전트에게 넘길 글 (prompt가 없으면 promptOf). 보낸 기기의 지금 화면 한 줄은 그 대화에 마지막으로 붙인 것과 다를 때만 뒤에 붙인다
  *  (여러 기기면 마지막으로 말을 보낸 기기의 화면이 된다) */
 /** carry = 다른 컴퓨터에서 이어 온 대화의 앞 대화 (agentShare.ts): 첫 지시 앞에 한 번 붙인다 */
-export function promptFor(c: { rid?: string; view?: string; carry?: string }, m: { text: string; attach?: Attach[]; view?: string }, prompt?: string): string {
+/** workTell = 작업 설명에서 걸린 것의 짧은 목록 (명세 127 PR 2, agentWorkChats.ts가 걸어 둔다): 이 말 뒤에 한 번 붙인다. 이미 붙은 글에는 다시 붙이지 않는다 */
+export function promptFor(c: { rid?: string; view?: string; carry?: string; workTell?: string }, m: { text: string; attach?: Attach[]; view?: string }, prompt?: string): string {
   let base = prompt ?? promptOf(m.text, m.attach, { files: c.rid === APP_RID || c.rid === CENTRAL_RID })
   if (c.carry && !CC_COMMAND.test(base.trim())) { base = `${c.carry}\n\n${base}`; delete c.carry }
   // 명령은 글 그대로(앞뒤 빈칸 없이, turnOf)
   if (CC_COMMAND.test(base.trim())) return base.trim()
+  if (c.workTell) { if (!base.includes(WORK_TELL_HEAD)) base = `${base}\n\n${c.workTell}`; delete c.workTell }
   if (!m.view || m.view === c.view) return base
   c.view = m.view
   return `${base}\n\nUser's screen now: ${m.view}`
@@ -417,7 +464,7 @@ function chatDigest(c: Pick<Chat, 'title' | 'scope' | 'items' | 'todos' | 'chang
   let room = SIDE_CHARS
   for (let i = c.items.length - 1; i >= 0 && room > 0; i--) {
     const it = c.items[i]!
-    const line = it.kind === 'user' ? (it.nudge ? undefined : `${speaker(it)}: ${it.text}`) : it.kind === 'text' && !it.sub ? `Agent: ${it.text}` : it.kind === 'side' && it.answer ? `Side question: ${it.q}\nSide answer: ${it.answer}` : it.kind === 'edit' ? `(changed ${it.file} +${it.added} −${it.removed})` : it.kind === 'result' && it.cost !== undefined ? `(turn cost about $${it.cost.toFixed(2)} at API prices${it.tokens ? `, ${it.tokens.in + it.tokens.out} tokens` : ''})` : undefined
+    const line = it.kind === 'user' ? (it.nudge ? undefined : `${speaker(it)}: ${it.text}`) : it.kind === 'text' && !it.sub ? `Agent: ${it.text}` : it.kind === 'side' && it.answer ? `Side question: ${it.q}\nSide answer: ${it.answer}` : it.kind === 'edit' ? `(changed ${it.file} +${it.added} −${it.removed})` : it.kind === 'result' && it.spent !== undefined ? `(turn cost about $${it.spent.toFixed(2)} at API prices${it.tokens ? `, ${it.tokens.in + it.tokens.out} tokens` : ''})` : undefined
     if (!line) continue
     const cut = clip(line, Math.min(1500, room))
     lines.unshift(cut)

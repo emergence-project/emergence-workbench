@@ -6,11 +6,9 @@
  * 옮겨지지 않아, 끝나거나 기다려도 새 중앙이 깨지 않았다. 대화창 정리 · 컨텍스트 관리는 「새로 시작」(요약을 넘기고 하위 대화를 새 중앙으로 옮김) 하나로 한다.
  * 그 전에 보관한 옛 중앙은 지우지 않고 읽기만 하며, 거기 남은 하위 대화는 지금 중앙으로 옮긴다(앱을 켤 때, 중앙을 새로 열 때).
  */
-import { CENTRAL_RID, type CentralKid, type CentralState, type Chat } from '@rw/core/contract/agentChats'
+import { CENTRAL_RID, type CentralKid, type Chat } from '@rw/core/contract/agentChats'
 import { rowOf, type AgentChatsDeps, type Stored } from './agentChats.js'
-import { oneLine } from './agentCentralDigest.js'
 import { ReviewChats, type LedgerDeps } from './agentCentralReview.js'
-import { crashesOf, lastCrash } from './agentCrash.js'
 import { kidOf } from './agentKid.js'
 import { adoptKids, orphanCentrals } from './centralFresh.js'
 import { t } from './i18n.js'
@@ -53,18 +51,24 @@ export abstract class CentralBaseChats extends ReviewChats {
     return [...this.chats.values()].filter((k) => k.parent === parent).sort((a, b) => b.updated.localeCompare(a.updated)).map(kidOf)
   }
 
-  /** 중앙의 하위 대화가 아닌 대화 가운데 비정상 종료로 멈춘 것 (작업 현황의 「내 차례」, 11/20) */
-  protected crashedOthers(central: string): NonNullable<CentralState['crashed']> {
-    return [...this.chats.values()].filter((k) => k.id !== central && k.parent !== central && !k.archived && k.state === 'error').flatMap((k) => {
-      const x = lastCrash(k.items)
-      return x ? [{ id: k.id, rid: k.rid, title: k.title, at: x.at, text: oneLine(x.text, 160), count: crashesOf(k.items).length }] : []
-    })
-  }
-
   protected kidOfCentral(id: string): Stored {
     const k = this.must(id)
     const c = this.central()
     if (!c || k.parent !== c.id) throw new WorkbenchError(400, t('중앙이 연 하위 대화가 아닙니다', 'Not a sub-conversation of the central conversation'))
+    return k
+  }
+
+  /**
+   * chat_send가 말을 보낼 수 있는 대화 (12/26 사용자 「너가 보낼 수 없는 대화는 있으면 안되는데?」): 이 컴퓨터의, 보관하지 않은 모든 대화.
+   * 보내도 parent는 그대로라 하위 대화가 되지 않는다: 중앙의 상태 목록에 실리지 않고 차례가 끝나도 중앙을 깨우지 않는다.
+   * 토론 대화는 받은 말로 여러 모델의 토론을 처음부터 다시 돌리고 그 말을 사용자의 말로 적으므로 받지 않는다
+   */
+  protected sendable(id: string): Stored {
+    const k = this.must(id)
+    if (k.rid === CENTRAL_RID) throw new WorkbenchError(400, t('중앙 대화 자신에게는 보내지 않습니다', 'The central conversation does not send to itself'))
+    if (k.archived) throw new WorkbenchError(409, t('보관한 대화라 보내지 않았습니다. 이어 갈 일이면 먼저 보관함에서 꺼내세요(chat_unarchive)', 'Not sent: this conversation is archived. If its work must go on, take it out first with chat_unarchive'))
+    if (k.machine) throw new WorkbenchError(409, t('다른 컴퓨터의 대화라 보내지 않았습니다', 'Not sent: this conversation is on another computer'))
+    if (k.debate) throw new WorkbenchError(409, t('토론 대화에는 보내지 않습니다. 더 물을 것은 사용자가 그 대화에 적습니다', 'Not sent: a debate takes further questions only from the user, in that conversation'))
     return k
   }
 

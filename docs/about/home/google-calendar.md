@@ -17,7 +17,7 @@ code: [apps/server/src/calendarFeeds.ts, apps/server/src/ical.ts, apps/web/src/C
 <!-- ko -->
 - 달력은 앱 자기 일정(한 일 · 마감)이 기본입니다. 구글 캘린더 일정은 계정 › 구글 › 구글 캘린더에 달력마다 「iCal 형식의 비공개 주소」를 넣은 사람에게만 무채색으로 겹쳐 보입니다(읽기만).
 - 주소가 없으면 달력에 「구글 캘린더 연결」이 있고, 누르면 주소를 넣는 창이 열립니다. 주소는 구글 캘린더 › 설정 › 내 캘린더의 설정 › 달력 › 캘린더 통합에 있습니다. 학교 · 회사(Workspace) 계정은 관리자가 막았을 수 있습니다.
-- 계정의 구글 캘린더 줄에서 달력마다 주소를 추가 · 이름 수정 · 제거합니다. 이름만 바꿀 수 있고 주소는 그대로입니다. 로그인하지 않아도 되고, 구글 연결 상태를 읽지 못해도 이 줄은 보입니다.
+- 계정의 구글 캘린더 줄에서 달력마다 주소를 추가 · 이름 수정 · 제거합니다. 이름만 바꿀 수 있고 주소는 그대로입니다. 로그인하지 않아도 되고, 구글 연결 상태를 읽지 못해도 이 줄은 보입니다. 추가와 제거에는 [앱 비밀번호](#/about/settings/agent-accounts)를 넣습니다.
 - 주소는 이 컴퓨터의 보안 저장소(맥 키체인)에만 두고, 화면에는 달력 이름과 호스트만 다시 보입니다.
 - 반복 일정(아주 오래전에 시작한 것도) · 종일 일정 · 다른 시간대의 일정은 이 컴퓨터 시각으로 펼쳐 적습니다. 여러 날에 걸친 일정은 시작한 날에 시각과 끝나는 날(~10/29)을 함께 적고, 나머지 날에는 제목만 옅게 잇습니다.
 - 받지 못한 달력이 있으면 달력에 그 이름과 「주소 확인」이 보입니다.
@@ -39,7 +39,7 @@ code: [apps/server/src/calendarFeeds.ts, apps/server/src/ical.ts, apps/web/src/C
 - 주소는 이 컴퓨터의 보안 저장소에만 두고, 화면에는 이름과 호스트만 보입니다.
 - 앱은 구글 캘린더를 읽기만 합니다.
 - 구글 연결 상태를 읽지 못해도 구글 캘린더 줄은 보입니다.
-- 구글 달력 일정은 선택 확장 후보로 적혀 있습니다([본체와 확장](#/about/building/core-and-extensions)). 아직 끌 수 없습니다.
+- 구글 달력 일정은 선택 확장 후보로 적혀 있습니다([본체와 확장](#/about/ext/core-and-extensions)). 아직 끌 수 없습니다.
 ### 결정
 - **여러 날 일정이 되풀이되던 것을 고친다.** (2026-10-27)
   - 출처: #269
@@ -52,7 +52,7 @@ code: [apps/server/src/calendarFeeds.ts, apps/server/src/ical.ts, apps/web/src/C
 <!-- en -->
 - The calendar shows the app's own items (work done, deadlines) by default. Google Calendar events are overlaid in neutral gray (read only) only after the user adds each calendar's "Secret address in iCal format" under Account › Google › Google Calendar.
 - Without an address, the calendar shows "Connect Google Calendar", which opens the window to add one. The address is in Google Calendar › Settings › Settings for my calendars › the calendar › Integrate calendar. For a school or work (Workspace) account an administrator may have turned it off.
-- In the Google Calendar row on the Account page the user adds, renames and removes an address for each calendar. Only the name can change; the address stays. The user does not need to sign in, and the row shows even when the Google connection state cannot be read.
+- In the Google Calendar row on the Account page the user adds, renames and removes an address for each calendar. Only the name can change; the address stays. The user does not need to sign in, and the row shows even when the Google connection state cannot be read. Adding and removing ask for the [app password](#/about/settings/agent-accounts).
 - The address stays only in this computer's secure storage (the Mac keychain); the screen shows only the calendar's name and host again.
 - Repeating events (even ones that started long ago), all-day events and events in other time zones are expanded in this computer's time. An event that spans several days shows its time and end day (~10/29) on its first day, and only its title, faint, on the other days.
 - If a calendar could not be loaded, the calendar shows its name and "Check address".
@@ -74,7 +74,7 @@ code: [apps/server/src/calendarFeeds.ts, apps/server/src/ical.ts, apps/web/src/C
 - The address stays only in this computer's secure storage, and the screen shows only the name and host.
 - The app only reads Google Calendar.
 - The Google Calendar row shows even when the Google connection state cannot be read.
-- Google Calendar events are listed as a candidate optional extension ([Core and extensions](#/about/building/core-and-extensions)). The user cannot turn them off yet.
+- Google Calendar events are listed as a candidate optional extension ([Core and extensions](#/about/ext/core-and-extensions)). The user cannot turn them off yet.
 ### Decisions
 - **Fix events spanning several days that repeated.** (2026-10-27)
   - Source: #269

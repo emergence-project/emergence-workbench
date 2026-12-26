@@ -12,7 +12,7 @@ import { href } from './router'
 import { SetRow } from './parts/SetRow'
 import { Button, IconButton, TextButton } from './parts/Button'
 
-/** 서버의 한도 (agentCentral.ts MEMO_MAX) */
+/** 서버의 한도 (agentTidy.ts MEMO_MAX) */
 const MEMO_MAX = 4000
 
 export function CentralMemoSettings({ onSaved }: { onSaved(m: string): void }) {

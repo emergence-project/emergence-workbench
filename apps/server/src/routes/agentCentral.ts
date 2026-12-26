@@ -1,18 +1,25 @@
 // 중앙 대화 (11/16 "중앙 에이전트"): 화면은 중앙 상태 · 말하기, 중앙 에이전트는 앱 MCP(chat_*)로 하위 대화를 열고 · 보내고 · 닫는다
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
+import { CENTRAL_RID } from '@rw/core/contract/agentChats'
 import * as T from '@rw/core/contract/agentTalk'
 import { AlarmBody, AlarmSet } from '@rw/core/contract/agentAlarm'
 import { ConfirmAnswerBody, ConfirmAskBody, ConfirmAsked } from '@rw/core/contract/agentConfirm'
+import { CentralMoveBody, CentralMoved } from '@rw/core/contract/nextAccounts'
+import { InfoAnswerBody, InfoAskBody, InfoAsked } from '@rw/core/contract/projectInfoCard'
+import { TopicAskBody, TopicAsked } from '@rw/core/contract/topicCard'
+import { AccountAnswerBody, AccountAskBody, AccountAsked } from '@rw/core/contract/accountCard'
+import { EnvAnswerBody, EnvAskBody, EnvAsked } from '@rw/core/contract/envAsk'
 import type { FeedbackCardChats } from '../agentFeedbackCardChats.js'
 import { OpenForBody, SendForBody } from '../centralHelp.js'
 import { parseBody, replies } from '../contract.js'
 import { defaultCloneDir } from '../clone.js'
 import { t } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
+import { pickOk, userOnly as screenOnly, type AccountsRelay } from './claudeAccounts.js'
 import type { RouteContext } from './context.js'
 
-export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardChats, ctx: Pick<RouteContext, 'feedbackWritten' | 'feedbackSaved' | 'feedbackVersion'> & Partial<Pick<RouteContext, 'registry'>>): void {
+export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardChats, ctx: Pick<RouteContext, 'feedbackWritten' | 'feedbackSaved' | 'feedbackVersion'> & Partial<Pick<RouteContext, 'registry'>>, device?: AccountsRelay['device']): void {
   /** 중앙 대화 id와 하위 대화 (화면 · chat_list) */
   app.get('/api/agent-central', replies(C.CentralState), async (): Promise<C.CentralState> => chats.centralState())
 
@@ -78,6 +85,42 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
     return { chat: chats.confirmAnswer(req.params.id, parseBody(ConfirmAnswerBody, req.body)) }
   })
 
+  /** 프로젝트 정보 제안 카드 (12/23, agentInfoCard.ts): project_info_propose는 카드만 연다. 답은 사용자만, 저장은 답하는 화면이 수정 창과 같은 길로 한다 */
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/info', replies(InfoAsked), async (req): Promise<InfoAsked> => {
+    if (!ctx.registry) throw new WorkbenchError(404, t('프로젝트 목록이 없습니다', 'There is no project list'))
+    return chats.infoAsk(req.params.id, parseBody(InfoAskBody, req.body), ctx.registry)
+  })
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/info-card', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    userOnly(req.headers['x-rw-agent'], t('프로젝트 정보 카드의 답', 'Answering a project info card'))
+    return { chat: chats.infoAnswer(req.params.id, parseBody(InfoAnswerBody, req.body)) }
+  })
+
+  /** 주제 제안 카드 (12/25 피드백 18:59, agentTopicCard.ts): topic_propose는 카드만 연다. 답은 사용자만, 저장은 답하는 화면이 주제 수정 창과 같은 길로 한다 */
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/topic', replies(TopicAsked), async (req): Promise<TopicAsked> => {
+    if (!ctx.registry) throw new WorkbenchError(404, t('프로젝트 목록이 없습니다', 'There is no project list'))
+    return chats.topicAsk(req.params.id, parseBody(TopicAskBody, req.body), ctx.registry)
+  })
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/topic-card', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    userOnly(req.headers['x-rw-agent'], t('주제 카드의 답', 'Answering a topic card'))
+    return { chat: chats.topicAnswer(req.params.id, parseBody(InfoAnswerBody, req.body)) }
+  })
+
+  /** 폴더 · 사이트를 청하는 카드 (명세 138, agentEnvAsk.ts): env_request는 카드만 연다. 답은 사용자만 */
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/env-ask', replies(EnvAsked), async (req): Promise<EnvAsked> => chats.envAsk(req.params.id, parseBody(EnvAskBody, req.body)))
+  app.post('/api/agent-central/env-ask', replies(EnvAsked), async (req): Promise<EnvAsked> => chats.envAskCentral(parseBody(EnvAskBody, req.body)))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/env-card', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    userOnly(req.headers['x-rw-agent'], t('폴더 · 사이트 카드의 답', 'Answering a folder or site card'))
+    return { chat: await chats.envAnswer(req.params.id, parseBody(EnvAnswerBody, req.body)) }
+  })
+
+  /** 돈이 드는 계정으로 바꾸자는 카드 (명세 140, agentAccountCard.ts): account_propose는 카드만 연다. 답은 계정을 바꾸는 다른 길처럼 사용자의 화면에서만 */
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/account-ask', replies(AccountAsked), async (req): Promise<AccountAsked> => chats.accountAsk(req.params.id, parseBody(AccountAskBody, req.body)))
+  app.post('/api/agent-central/account-ask', replies(AccountAsked), async (req): Promise<AccountAsked> => chats.accountAskCentral(parseBody(AccountAskBody, req.body)))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/account-card', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    screenOnly(req, { ...(device && { device }) })
+    return { chat: chats.accountAnswer(req.params.id, parseBody(AccountAnswerBody, req.body)) }
+  })
+
   /** 확인 예약 (MCP wake_later, agentAlarm.ts): 그 시각에 앱이 이 대화를 깨운다. 지우기는 백그라운드 줄의 × (jobs/:job/stop) */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/alarm', replies(AlarmSet), async (req): Promise<AlarmSet> => chats.setAlarm(req.params.id, parseBody(AlarmBody, req.body)))
 
@@ -93,7 +136,11 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
   })
 
   /** 사용자가 중앙에게 말하기 (중앙이 없으면 연다) */
-  app.post('/api/agent-central/messages', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.talk(parseBody(C.CentralMessageBody, req.body)) }))
+  app.post('/api/agent-central/messages', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    const b = parseBody(C.CentralMessageBody, req.body)
+    pickOk(req, chats.costlyPick({ rid: CENTRAL_RID }, b.start?.account), device)
+    return { chat: chats.talk(b) }
+  })
 
   /** 중앙 에이전트가 하위 대화를 연다 · 이어 보낸다 · 허락에 답한다 · 닫는다 (chat_open · chat_send · chat_answer · chat_close) */
   app.post('/api/agent-central/open', replies(C.CentralOpened), async (req): Promise<C.CentralOpened> => chats.openOrHold(parseBody(OpenForBody, req.body)))
@@ -121,6 +168,12 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
   })
   /** 자리를 기다리는 앱 고치기의 여는 순서 (chat_priority, 11/20) */
   app.post('/api/agent-central/priority', replies(C.CentralHeldOrder), async (req): Promise<C.CentralHeldOrder> => chats.priority(parseBody(C.CentralPriorityBody, req.body)))
+
+  /** 한도에 걸린 대화를 다른 계정으로 옮긴다 (chat_move, 명세 137 PR 2): 돈 · 자리는 서버가 다시 본다 */
+  app.post('/api/agent-central/move', replies(CentralMoved), async (req) => {
+    const b = parseBody(CentralMoveBody, req.body)
+    return chats.moveChat(b.id, b.account)
+  })
 
   /** 검토 역할 (11/23, agentCentralReview.ts): 의도 장부 (decision_add, 더하기만) · 깊은 검토 (chat_review) · 검토 중 보류 (pr_hold) */
   app.get('/api/agent-central/decisions', replies(C.CentralDecisions), async (): Promise<C.CentralDecisions> => chats.decisions())

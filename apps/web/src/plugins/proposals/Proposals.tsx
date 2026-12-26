@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { levelOf, REPORT_ID } from '@rw/core/plugins/proposals'
 import { CENTRAL_REPORTER, REPORT_KINDS, REPORT_TYPES, type EvidenceKind, type ReportAnswer, type ReportKind, type ReportLevel, type ReportState, type ReportType, type ReportUrgency, type Screened, type ScreenVerdict } from '@rw/core/contract/proposals'
 import { ComposeBox } from '../../parts/Conversation'
+import { showFeedbackAt } from '../../feedbackFocus'
 import { flash } from '../../flash'
 import { t } from '../../i18n'
 import { Icon } from '../../icons'
@@ -50,10 +51,11 @@ export function ProposalsPage({ branches, focus }: { branches: ReactNode; focus?
   const pick = picked ?? (count('올림') ? '올림' : '대기')
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
   const [open, setOpen] = useState<string | null>(focus ?? null)
-  useEffect(() => {
-    const r = focus ? list.find((x) => x.id === focus) : undefined
-    if (r) { setPicked(r.state); setOpen(r.id) }
-  }, [focus, list])
+  const aimed = focus ? list.find((x) => x.id === focus) : undefined
+  // 주소가 바뀌거나 처음 읽었을 때만: 목록을 다시 읽을 때마다 하면 사용자가 그 뒤에 펼친 제안이 닫힌다
+  useEffect(() => { if (aimed) { setPicked(aimed.state); setOpen(aimed.id) } }, [focus, !!aimed]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 펼친 제안을 주소에도 (사용자 피드백 표와 같게, 12/26)
+  useEffect(() => showFeedbackAt({ proposals: true, report: open ?? undefined }), [open])
   const client = useQueryClient()
   const screen = useMutation({
     mutationFn: proposalsApi.screenNow,
@@ -235,7 +237,7 @@ function ReportCard({ r, onFold }: { r: Report; onFold(): void }) {
       </section>
       <div className="fbp-talk-head" data-ui="대화 머리"><b>{t('대화', 'Conversation')}</b></div>
       <Talk r={r} />
-      <ComposeBox value={note} onChange={setNote} rows={1} focus={focus} placeholder={t('의견 · 고칠 점 (다음 검수가 읽습니다)', 'A note or what to change (the next screening reads it)')}
+      <ComposeBox value={note} onChange={setNote} focus={focus} placeholder={t('의견 · 고칠 점 (다음 검수가 읽습니다)', 'A note or what to change (the next screening reads it)')}
         send={{ onSend: sendNote, disabled: a.isPending || !note.trim(), tip: note.trim() ? undefined : t('글을 적어야 보낼 수 있습니다', 'Write a reply to send') }} />
     </article>
   )

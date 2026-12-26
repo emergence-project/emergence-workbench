@@ -29,6 +29,10 @@ describe('josa: 이름 뒤 다른 조사', () => {
     expect(josa('Kempe 사슬', '은')).toBe('은')
     expect(josa('평면 그래프', '과')).toBe('와')
   })
+  it('로마자 뒤 은 · 는: l · m · n · ng으로 끝나면 은, 그 밖은 는', () => {
+    for (const w of ['Kernel', 'Theorem', 'Relation', 'Coloring']) expect(josa(w, '은')).toBe('은')
+    for (const w of ['Graph', 'Lemma', 'Tree']) expect(josa(w, '은')).toBe('는')
+  })
   it('으로 · 로: ㄹ받침과 받침 없는 말 뒤는 로', () => {
     expect(josa('진행', '로')).toBe('으로')
     expect(josa('멈춤', '로')).toBe('으로')

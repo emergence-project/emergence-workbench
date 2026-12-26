@@ -1,4 +1,4 @@
-// 바뀐 것 검사 가운데 흐름 (질문 · 주장 · 시도) (docs/repo-format.md §15 · §16). 앱 · MCP · `pnpm agent:problem`은 이 규칙을 쓸 때 막는다.
+// 바뀐 것 검사 가운데 흐름 (질문 · 주장 · 시도) (docs/repo-format.md §15 · §16). 쓰던 때에는 앱이 쓸 때 막았다. 지금 흐름은 읽기만 한다 (명세 113).
 // 여기서는 파일을 직접 고친 변경에서 같은 규칙을 찾는다: 사용자만 하는 것, 판정 규칙, 일하는 규칙.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -137,7 +137,7 @@ export function problemChecker(repo: string, add: Add) {
         const dir = path.join(repo, 'workbench', PROBLEMS_DIR, pid)
         const used = fs.readdirSync(dir).filter((f) => f.endsWith('.yaml') && f !== PROBLEM_FILE && !f.startsWith('.'))
           .filter((f) => parseAttempt(f.slice(0, -5), fs.readFileSync(path.join(dir, f), 'utf8'))?.worker).length
-        if (used > p.limit) add('problem-work', list[0]!, `시작한 시도가 ${used}개로 한도 ${p.limit}을 넘습니다. 넘겨 시작한 시도는 후보로 되돌리고 방향 보고를 냅니다(direction_report · pnpm agent:problem … direction).`, `${used} attempts were started, over the limit of ${p.limit}. Set the extra attempt back to a candidate and file a direction report (direction_report · pnpm agent:problem … direction).`)
+        if (used > p.limit) add('problem-work', list[0]!, `시작한 시도가 ${used}개로 한도 ${p.limit}을 넘습니다. 흐름은 이제 읽기만 합니다: 흐름 파일의 변경을 되돌리고, 이 일은 작업의 보고에 적으세요(report_task).`, `${used} attempts were started, over the limit of ${p.limit}. Flows are read-only now: undo the change to the flow files and put this work in a task report (report_task).`)
       }
     },
   }

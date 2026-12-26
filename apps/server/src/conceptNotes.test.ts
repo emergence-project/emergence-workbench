@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
-import { createConceptMd, inlineCites, listConceptMd, parseMacros, readConceptMd, setConceptLocked, setConceptReview, splitFrontmatter, unfinishedReasons } from './conceptNotes.js'
+import { createConceptMd, inlineCites, listConceptMd, parseMacros, patchFrontmatter, readConceptMd, setReview, splitFrontmatter, unfinishedReasons, type ReviewChoice } from './conceptNotes.js'
 import { buildKnowledge } from './knowledge.js'
 import { listLibraryNotes } from './libraryNotes.js'
 import { readComments } from './comments.js'
@@ -62,6 +62,9 @@ describe('Markdown 개념노트', () => {
   })
 
   it('확인함·잠금은 머리말만 고치고 본문 바이트는 그대로 둔다', () => {
+    // 문서 머리 고치기(docs.ts patchDocHead)가 하는 두 고침을 그대로: 확인 상태는 setReview, 잠금은 locked 칸
+    const setConceptReview = (l: string, id: string, choice: ReviewChoice, hash: string) => patchFrontmatter(l, id, hash, (doc, body) => setReview(doc, choice, body))
+    const setConceptLocked = (l: string, id: string, on: boolean, hash: string) => patchFrontmatter(l, id, hash, (doc) => { if (on) doc.set('locked', true); else doc.delete('locked') })
     const file = path.join(lib, 'concepts', 'discharging-method.md')
     const before = splitFrontmatter(fs.readFileSync(file, 'utf8')).body
     let n = setConceptReview(lib, 'discharging-method', 'ok', readConceptMd(lib, 'discharging-method').hash)
@@ -85,7 +88,7 @@ describe('Markdown 개념노트', () => {
     const old = readConceptMd(lib, 'graph-coloring').hash
     const file = path.join(lib, 'concepts', 'graph-coloring.md')
     fs.appendFileSync(file, '\nMore.\n')
-    expect(() => setConceptReview(lib, 'graph-coloring', 'ok', old)).toThrow(/바뀌어/)
+    expect(() => patchFrontmatter(lib, 'graph-coloring', old, (doc, body) => setReview(doc, 'ok', body))).toThrow(/바뀌어/)
   })
 
   it('기호 모음: \\newcommand·\\DeclareMathOperator를 KaTeX macros로', () => {
@@ -128,8 +131,11 @@ describe('개념노트 API', () => {
     expect(n.body).toBe('# Kempe recoloring\n\n## Definition\n\n## Properties\n\n1. \n\n**Proof.** ∎\n\n## Examples\n')
     expect(n.unfinished).toEqual(['제목·틀뿐'])
     expect((await app.inject({ url: `/api/concepts/${encodeURIComponent(c.id)}/memo` })).json().exists).toBe(false)
-    // 같은 제목이면 뒤에 2 (옵시디언과 같이)
-    expect((await app.inject({ method: 'POST', url: '/api/library/concepts', payload: { title: 'Kempe recoloring' } })).json().id).toBe('concepts/Kempe recoloring 2')
+    // 같은 이름(대소문자 · 빈칸만 다른 것 포함)이면 또 만들지 않고 그 노트를 준다: 빈 노트가 같은 이름의 링크를 가로채지 않게
+    for (const title of ['Kempe recoloring', '  kempe  Recoloring ']) {
+      expect((await app.inject({ method: 'POST', url: '/api/library/concepts', payload: { title } })).json()).toEqual({ id: c.id, existed: true })
+    }
+    expect(fs.readdirSync(path.join(tmp, 'library/concepts')).filter((f) => /^kempe recoloring/i.test(f))).toEqual(['Kempe recoloring.md'])
   })
 
   it('읽기, 기호 모음, 사용자 확인', async () => {

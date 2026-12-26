@@ -20,7 +20,9 @@ import { setGitBox } from './git.js'
 
 const BIN = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'boxbin')
 const real = (p: string) => { try { return fs.realpathSync.native(p) } catch { return path.resolve(p) } }
-const q = (s: string) => `"${s.replace(/[\\"]/g, '\\$&')}"`
+/** 그 git 스크립트 하나 (적힌 자리와 실제 자리). 에이전트의 명령도 PATH에서 이것을 먼저 만나므로 대화의 벽이 이 파일은 읽게 연다 (envFolders.ts wallFor). 닫혀 있으면 sh · node가 부르는 git이 거기서 멈춘다 */
+export const GIT_WRAPPER = [...new Set([path.join(BIN, 'git'), real(path.join(BIN, 'git'))])]
+const q= (s: string) => `"${s.replace(/[\\"]/g, '\\$&')}"`
 const under = (p: string) => `(subpath ${q(p)})`
 
 /** 제 .git에서 쓰지 못하는 자리 (agentSandbox.ts GIT_KEPT와 같은 까닭). 맥의 파일 이름은 대소문자를 가리지 않는다 */
@@ -29,12 +31,12 @@ const anyCase = (s: string) => s.replace(/[a-z]/g, (c) => `[${c}${c.toUpperCase(
 const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** git이 저절로 하는 일 가운데 작업 폴더의 것을 따라가는 것을 끈다. 서명은 열쇠를 읽어야 해서 하지 않는다 (격리 안의 커밋도 같다) */
-const QUIET = ['core.fsmonitor=false', 'core.hooksPath=/dev/null', 'submodule.recurse=false', 'fetch.recurseSubmodules=false', 'push.recurseSubmodules=no', 'gc.auto=0', 'maintenance.auto=false', 'commit.gpgSign=false']
+export const QUIET = ['core.fsmonitor=false', 'core.hooksPath=/dev/null', 'submodule.recurse=false', 'fetch.recurseSubmodules=false', 'push.recurseSubmodules=no', 'gc.auto=0', 'maintenance.auto=false', 'commit.gpgSign=false']
   .flatMap((c) => ['-c', c])
 
 /** 이 컴퓨터의 git: 맥의 /usr/bin/git은 진짜를 찾아 돌리는 껍데기라 진짜 자리를 쓴다 */
 let found: { git: string; dir: string } | undefined
-function gitHere(): { git: string; dir: string } {
+export function gitHere(): { git: string; dir: string } {
   if (!found) {
     const dir = real(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim())
     found = { dir, git: real(path.join(dir, 'git')) }
@@ -53,14 +55,16 @@ export function netError(e: unknown): Error {
   return new Error(`git could not exchange with the remote repository.\n${lines.length ? lines.join('\n') : 'Its output is not shown, because it may quote files outside the work folder.'}`)
 }
 
-/** 격리 규칙 글. net = GitHub와 주고받는 git. shell = 앱 저장소에서 받는 fetch: git이 보내는 쪽 git을 sh로 띄운다. run = git 말고 돌릴 명령 하나. also = 함께 쓸 폴더 */
-export function gitProfile(dir: string, configDir: string, o: { net?: boolean; shell?: boolean; run?: string; also?: string } = {}): string {
+/** 격리 규칙 글. net = GitHub와 주고받는 git. shell = 앱 저장소에서 받는 fetch: git이 보내는 쪽 git을 sh로 띄운다. run = git 말고 돌릴 명령 하나. also = 함께 쓸 폴더. wall = 대화의 벽: 읽기도 그 대화가 읽는 곳만 (codexCommit.ts) */
+export function gitProfile(dir: string, configDir: string, o: { net?: boolean; shell?: boolean; run?: string; also?: string; wall?: { closed: string[]; opened: string[] } } = {}): string {
   const at = real(dir), git = gitHere(), home = os.homedir()
-  const login = LOGIN.map((p) => path.join(home, p)), secret = homeDenied().filter((p) => !o.net || !login.includes(p))
+  const login = LOGIN.map((p) => path.join(home, p)), secret = homeDenied().filter((p) => !o.net || !login.some((l) => p === l || p.startsWith(l + path.sep)))
   const open = [at, ...(o.also ? [real(o.also)] : [])]
   return ['(version 1)', '(allow default)', '(deny file-write*)',
     `(allow file-write* ${open.map(under).join(' ')} (literal "/dev/null"))`,
     `(deny file-write* (regex ${JSON.stringify(`^${literal(at)}/${anyCase('.git').replace('.', '\\.')}/(${KEPT.map(anyCase).join('|')})(/|$)`).replace(/^"/, '#"').replace(/\\\\/g, '\\')}))`,
+    // 벽: 닫고, 여는 곳을 열고, 그 안의 열쇠 · 앱 설정은 아래 줄이 다시 닫는다. 무늬로 적은 닫는 곳은 통째로 닫는 임시 폴더 안이다
+    ...(o.wall ? [`(deny file-read-data ${o.wall.closed.filter((p) => !p.includes('*')).map(under).join(' ')})`, `(allow file-read-data ${o.wall.opened.map(under).join(' ')})`] : []),
     `(deny file-read-data ${[real(configDir), ...secret].map(under).join(' ')})`,
     `(allow file-read-data ${open.map(under).join(' ')})`,
     ...(o.net ? [] : [

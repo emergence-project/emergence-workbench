@@ -123,7 +123,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       // 대화 종류별 값은 서버의 것만 (옛 서버라 칸이 없으면 그 서버의 에이전트 값에서 옮긴 값: 이 맥 값을 서버 값처럼 보이지 않게). 격리도 대화가 도는 서버의 것
       // per · review도 이 맥 값을 바탕으로 깔지 않고 서버의 것만 (서버가 비운 자동 허용에 이 맥 값이 끼지 않게)
       const fresh = normalizeAgentSettings(raw)
-      const theirs = { per: fresh.per, review: fresh.review, kinds: fresh.kinds, ...(fresh.limits && { limits: fresh.limits }) }
+      const theirs = { per: fresh.per, review: fresh.review, kinds: fresh.kinds, ...(fresh.free && { free: fresh.free }), ...(fresh.start && { start: fresh.start }), ...(fresh.limits && { limits: fresh.limits }) }
       const isolation = isolationFrom(raw) ?? isolationHere()
       // 앱이 정한 동시 실행 수도 대화가 도는 쪽의 것: 맞춘 맥은 서버의 값 (옛 서버라 없으면 이 맥 값)
       const cap = local.sync === 'on' ? capFrom(raw) ?? capHere() : capHere()
@@ -135,9 +135,9 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
         const n = narrowOpen(local)
         if (counted) counted.n += n
       }
-      return { ...registry.agents, ...pickFeedback(got), ...(local.sync === 'on' && theirs), ...cap, isolation, place: { server, theirs } }
+      return { ...registry.agents, ...pickFeedback(got), ...(local.sync === 'on' && theirs), ...cap, isolation, place: { server, theirs, here: isolationHere() } }
     } catch (e) {
-      return { ...local, ...capHere(), isolation: isolationHere(), place: { server, error: unreachable(server, e) } }
+      return { ...local, ...capHere(), isolation: isolationHere(), place: { server, error: unreachable(server, e), here: isolationHere() } }
     }
   }
   app.get('/api/settings/agents', replies(C.AgentSettings), async (req): Promise<C.AgentSettings> =>
@@ -145,11 +145,12 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
   app.put('/api/settings/agents', replies(C.AgentSettings), async (req): Promise<C.AgentSettings> => {
     const body = parseBody(C.AgentSettingsBody, req.body)
     // 에이전트가 자기 시작 권한을 넓히지 못하게 (12/1 검토): MCP 입구가 붙이는 x-rw-agent가 있으면 권한 칸(per · kinds)은 바꾸지 않는다
-    if (req.headers['x-rw-agent'] !== undefined && (body.per !== undefined || body.kinds !== undefined)) throw new WorkbenchError(403, t('시작 권한 · 에이전트 권한은 사용자가 설정 화면에서 바꿉니다. 에이전트 도구로는 바꾸지 못합니다', 'Starting and agent permissions are changed by the user in Settings. An agent tool cannot change them'))
+    if (req.headers['x-rw-agent'] !== undefined && (body.per !== undefined || body.kinds !== undefined || body.free !== undefined || body.start !== undefined)) throw new WorkbenchError(403, t('시작 권한 · 에이전트 권한은 사용자가 설정 화면에서 바꿉니다. 에이전트 도구로는 바꾸지 못합니다', 'Starting and agent permissions are changed by the user in Settings. An agent tool cannot change them'))
     // 개발 기간 보고 규칙(12/12)도 사용자가 설정 › 관리자 · 개발자에서만 켜고 끈다: 에이전트가 자기가 받는 지침을 끄지 못하게
     // 터미널 읽기(12/14)도: 에이전트가 사용자가 끈 터미널 읽기를 스스로 켜지 못하게
-    if (req.headers['x-rw-agent'] !== undefined && body.terminalRead !== undefined) throw new WorkbenchError(403, t('터미널 출력 읽기는 사용자가 설정 › 에이전트에서 켜고 끕니다. 에이전트 도구로는 바꾸지 못합니다', 'Reading the terminal is turned on or off by the user in Settings › Agents. An agent tool cannot change it'))
+    if (req.headers['x-rw-agent'] !== undefined && (body.terminalRead !== undefined || body.terminalOff !== undefined)) throw new WorkbenchError(403, t('터미널 출력 읽기는 사용자가 설정 › 에이전트 › 환경에서 켜고 끕니다. 에이전트 도구로는 바꾸지 못합니다', 'Reading the terminal is turned on or off by the user in Settings › Agents › Environments. An agent tool cannot change it'))
     if (req.headers['x-rw-agent'] !== undefined && body.devReport !== undefined) throw new WorkbenchError(403, t('개발 기간 보고 규칙은 사용자가 설정 › 관리자 · 개발자에서 켜고 끕니다. 에이전트 도구로는 바꾸지 못합니다', 'The development-period report rule is turned on or off by the user in Settings › Admin and developer. An agent tool cannot change it'))
+    if (req.headers['x-rw-agent'] !== undefined && body.mergeSeen !== undefined) throw new WorkbenchError(403, t('바뀐 설정의 안내는 사용자가 화면에서 닫습니다. 에이전트 도구로는 닫지 못합니다', 'The notice about changed settings is closed by the user on the screen. An agent tool cannot close it'))
     const cfg = req.headers[DEVICE_KEY_HEADER] !== undefined ? null : remoteServer(opts)
     if (cfg) {
       const lang = langOf(req.headers['x-rw-lang'])
@@ -223,7 +224,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       swapped(r)
       if (r.restarting) rlog.event(`다시 시작 — 사용자가 업데이트를 누름 (${short(r.status.running)} → ${short(r.status.head)})`)
       // 다시 시작할 것이 준비됐을 때만 기다린다 (빌드가 준비되지 않았는데 기다리면 끝나지 않는다)
-      if (!busy || r.status.head === r.status.running || !r.status.prepared || !repo.steps.canRestart()) return r
+      if (!busy || !r.status.prepared || !repo.steps.canRestart()) return r
       restartAfterAgents()
       return { ...r, message: t(`새 버전을 받아 두었습니다. 일하는 에이전트 대화(뒤에서 도는 계산 포함) ${busy}개가 끝나면 다시 시작합니다`, `The new version is ready. It restarts when ${busy === 1 ? 'the running agent conversation finishes' : `the ${busy} running agent conversations finish`} (including background runs)`) }
     } catch (e) {
@@ -279,7 +280,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
   /** 미리 빌드한 새 버전이 없을 때의 이유. 받았는데 화면 빌드가 아직이면 「새 버전 없음」이 아니다 (11/20 피드백 23:23: 대기 중 표시와 모순처럼 읽혔다) */
   function notReady(s: AppStatus): string {
     if (s.behind > 0) return t('새 버전을 아직 받지 않았습니다', 'The new version has not been pulled yet')
-    if (s.head !== s.running) return t('새 버전을 받았지만 화면 빌드가 아직 준비되지 않았습니다', 'The new version is pulled but its build is not ready yet')
+    if (s.head !== s.running || s.unfinished) return t('새 버전을 받았지만 화면 빌드가 아직 준비되지 않았습니다', 'The new version is pulled but its build is not ready yet')
     return t('다시 시작할 새 버전이 없습니다', 'No new version to restart into')
   }
   /**

@@ -21,7 +21,7 @@ import { remoteServer } from '../../serverRelay.js'
 import { WorkbenchError } from '../../workbench.js'
 import type { RouteContext } from '../../routes/context.js'
 import { addReport, answerReport, listReports, screenReports } from './store.js'
-import { queueText, screenDue, screenPrompt, type ScreenRun } from './screen.js'
+import { queueText, screenDue, screenPrompt, userWrote, type ScreenRun } from './screen.js'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const exec = promisify(execFile)
@@ -37,7 +37,7 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
     return d
   }
   // 검수 대화들 (대화 목록의 screen 줄)
-  // 앱 저장소의 열린 PR (검수 기준 ② 겹침, 12/2): gh를 정해 둔 인자로만, 셸 없이. 읽지 못하면 null
+  // 앱 저장소의 열린 PR (제안 기준 ③ 겹침, 12/2): gh를 정해 둔 인자로만, 셸 없이. 읽지 못하면 null
   let prsCache: { at: number; prs: { number: number; title: string }[] | null } | undefined
   const openPrs = async (): Promise<{ number: number; title: string }[] | null> => {
     const root = ctx.opts.appRepo?.root
@@ -103,8 +103,8 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
   app.post('/api/proposals/reports', replies(C.ReportSaved), async (req): Promise<C.ReportSaved> => {
     const b = parseBody(C.ReportBody, req.body)
     const r = addReport(dir(), b, new Date(), ctx.appWorkDir?.(b.chat), modelOf(b.chat))
-    saved()
-    return r
+    if (!r.same) saved()
+    return { ...r, left: C.NO_LIMIT }
   })
 
   app.get<{ Querystring: { chat?: string } }>('/api/proposals/queue', replies(C.ScreenQueue), async (req): Promise<C.ScreenQueue> => {
@@ -113,17 +113,16 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
     const d = dir()
     const now = Date.now()
     const feedback = listAllFeedback(d).map((e) => ({ key: e.key, text: e.text.replace(/\s+/g, ' ').slice(0, 140), done: feedbackBucket(e, now) === '완료' }))
-    return { text: queueText({ reports: listReports(d), feedback, prs: await openPrs() }) }
+    return { text: queueText({ reports: listReports(d), feedback, prs: await openPrs(), chat }) }
   })
 
   app.post('/api/proposals/screen', replies(C.ScreenSaved), async (req): Promise<C.ScreenSaved> => {
     const b = parseBody(C.ScreenBody, req.body)
     if (!isScreener(b.chat)) throw new WorkbenchError(403, t('판정은 앱이 연 검수 대화만 합니다', 'Only the screening conversation the app opened can judge'))
     const d = dir()
-    // 다시 판정은 사용자가 이 검수 대화에 판정 뒤로 글을 쓴 뒤에만 (12/2 피드백 「검수 대화」). 판정 시각은 이 컴퓨터의 시각(오프셋 없음)이라 Date.parse가 그대로 읽는다
+    // 다시 판정은 사용자가 이 검수 대화에 판정 뒤로 글을 쓴 뒤에만 (12/2 피드백 「검수 대화」). 중앙이 전한 말(relayed)은 사용자의 글이 아니다.판정 시각은 이 컴퓨터의 시각(오프셋 없음)이라 Date.parse가 그대로 읽는다
     const told = (at: string): boolean => {
-      const since = Date.parse(at)
-      try { return ctx.agentChats?.get(b.chat).items.some((it) => it.kind === 'user' && Date.parse(it.at) > since) ?? false } catch { return false }
+      try { return userWrote(ctx.agentChats?.get(b.chat).items ?? [], Date.parse(at)) } catch { return false }
     }
     // 반영이 끝난 피드백에는 합치지 않는다 (같은 12/2 피드백: 닫힌 항목에 합쳐 사용자에게 다시 오지 않았다)
     const now = Date.now()

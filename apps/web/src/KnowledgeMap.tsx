@@ -4,6 +4,7 @@ import { subjectsApi, type KnowledgeTopic } from './api'
 import { Icon } from './icons'
 import { InfoOrAgent } from './AgentSide'
 import { KnowledgeGraph, SHAPE_SVG, fieldHex, useThemeKey, type GraphHandle, type ZoomState } from './KnowledgeGraph'
+import { topicAddress } from './topicOf'
 import { NO_FIELD, NOTE_STATES, PICK_COLORS, sharesColors, STATE_NAME as NOTE_STATE_NAME, STATE_TIP, fieldColors, fieldsBySize, neighborsOf, noteState, swapColor, type NoteState } from './knowledgeLayout'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { OPEN_RIGHT, setRightMode } from './noteScreen'
@@ -14,6 +15,7 @@ import { t as tl } from './i18n'
 import { Segmented } from './parts/Segmented'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { PaneHead } from './parts/PageHead'
+import { LibraryAgent } from './LibraryAgent'
 
 /**
  * 지식 지도 (2026-11-28 "지식 지도 방식 개선", 설계 결정 6개). 보기는 둘뿐:
@@ -149,7 +151,7 @@ export function KnowledgeMap({ topics, focus, rightOpen, onSaved }: { topics: Kn
         <div className="kg-area">{body}</div>
         <Legend fields={fields} hex={hex} states={stateCount} isolated={isolated} folded={folded} onFold={(v) => { setFolded(v); if (v) legendBtn.current?.focus() }} />
       </div>
-      {rightOpen && <InfoOrAgent ui="지식 지도 미리 보기" onSaved={onSaved}>
+      {rightOpen && <InfoOrAgent ui="지식 지도 미리 보기" onSaved={onSaved} agent={<LibraryAgent onSaved={onSaved} />}>
         <Preview t={picked ? byKey.get(picked) : undefined} nb={nb} byKey={byKey}
           focused={!!f && picked === f.key} onPick={pick} onFocus={toFocus} />
       </InfoOrAgent>}
@@ -172,7 +174,7 @@ function MapSearch({ topics, onGo }: { topics: readonly KnowledgeTopic[]; onGo(k
       {Icon.search}
       <input type="search" list="kg-names" value={q} placeholder={tl('개념 찾기', 'Find a concept')} aria-label={tl('개념 찾기', 'Find a concept')}
         onChange={(e) => { setQ(e.target.value); const hit = find(e.target.value, true); const typed = e.nativeEvent instanceof InputEvent && e.nativeEvent.inputType === 'insertText'; if (hit && !typed) goTo(hit) }}
-        onKeyDown={(e) => { if (e.key === 'Enter') goTo(find(q, false)) }} />
+        onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) goTo(find(q, false)) }} />
       <datalist id="kg-names">{titles.map((t) => <option key={t.key} value={t.title} />)}</datalist>
     </label>
   )
@@ -262,7 +264,7 @@ function Preview({ t, nb, byKey, focused, onPick, onFocus }: {
       <p className="kg-pv-st"><ShapeMark state={st} /> {NOTE_STATE_NAME[st]} · {sourceWords(t)}</p>
       <div className="kg-pv-head">
         {/* 앱 안에서 가는 길은 대상 이름 (11/30 사용자 결정: 상자 밖 화살표는 앱 밖으로만) */}
-        <h3 className="kg-pv-title"><TextButton inherit data-ui="개념노트 열기" aria-label={tl(`열기 — ${t.title}`, `Open: ${t.title}`)} onClick={() => go({ page: 'library', topic: t.key })}>{t.title}</TextButton></h3>
+        <h3 className="kg-pv-title"><TextButton inherit data-ui="개념노트 열기" aria-label={tl(`열기 — ${t.title}`, `Open: ${t.title}`)} onClick={() => go({ page: 'library', topic: topicAddress(t) })}>{t.title}</TextButton></h3>
       </div>
       <p className="muted kg-pv-sub">{t.subject || NO_FIELD} · {tl(`연결 ${near.length}`, `${near.length} links`)}</p>
       {t.summary && <div className="kg-pv-sum"><ObsidianMarkdown text={t.summary} /></div>}

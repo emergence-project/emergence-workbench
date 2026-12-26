@@ -3,12 +3,12 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { t } from './i18n'
 import { cutMiddle } from './outputGroups'
 
-/** 묶음의 머리 한 줄: 접기 · 상태 점 · 제목 · 개수(와 상태), 오른쪽에 여는 단추. 좁으면 제목만 …로 줄인다 */
-export function OutputGroupHead({ open, onToggle, mark, title, note, children }: { open: boolean; onToggle(): void; mark?: ReactNode; title: string; note: ReactNode; children?: ReactNode }) {
+/** 묶음의 머리 한 줄: 접기 · 상태 점 · 제목 · 개수(와 상태), 오른쪽에 여는 단추. 좁으면 제목만 …로 줄인다. onToggle이 없으면 펼 것이 없는 묶음이다: 접기 화살표를 숨기고 누르지 못한다 */
+export function OutputGroupHead({ open, onToggle, mark, title, note, children }: { open: boolean; onToggle?: (() => void) | undefined; mark?: ReactNode; title: string; note: ReactNode; children?: ReactNode }) {
   return <div className="ob-chat-head">
-    <button className="outputs-fold-head ob-chat-toggle" aria-expanded={open} onClick={onToggle}>
+    <button className="outputs-fold-head ob-chat-toggle" aria-expanded={onToggle ? open : undefined} disabled={!onToggle} onClick={onToggle}>
       <span className="tree-chev" aria-hidden><span>›</span></span>{mark}<span className="ob-chat-name" title={title}>{title}</span>
-      <span className="c">{note}</span>
+      {note !== '' && <span className="c">{note}</span>}
     </button>
     <span className="ob-sp" />
     {children}
@@ -31,7 +31,8 @@ export function OutputName({ name, tip }: { name: string; tip: string }) {
       if (el.clientWidth === width) return
       width = el.clientWidth
       const max = parseFloat(getComputedStyle(el).lineHeight) * LINES + 1
-      const over = (text: string) => { el.textContent = text; return el.scrollHeight > max }
+      // 이미 그 글이면 다시 써넣지 않는다: 써넣을 때마다 화면 배치를 다시 셈해, 카드 수백 장이면 목록이 늦게 뜬다 (12/26)
+      const over = (text: string) => { if (el.textContent !== text) el.textContent = text; return el.scrollHeight > max }
       if (!width || !over(name)) return
       let lo = 1, hi = [...name].length - 1
       while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (over(cutMiddle(name, mid))) hi = mid - 1; else lo = mid }

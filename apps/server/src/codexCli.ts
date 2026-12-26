@@ -10,9 +10,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import type { OnModel } from './agentRun.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { pdfPages } from './pdfText.js'
+import { isAppRepo } from './workFolder.js'
 
 export const REGISTRY = 'https://registry.npmjs.org/@openai/codex'
 const TIMEOUT_MS = 6 * 60_000
@@ -183,13 +185,25 @@ export async function fileText(file: string): Promise<string> {
   return text.map((p, i) => `[${t(`${i + 1}쪽`, `page ${i + 1}`)}]\n${p}`).join('\n\n').slice(0, MAX)
 }
 
-/** 토론 자리의 모델 · 생각 수준을 codex exec 인자로: 모델 값은 「이름/깊이」(ACP 목록과 같은 꼴)이고, 깊이가 없으면 생각 수준을 쓴다 (max → xhigh) */
+/**
+ * 고른 모델 · 노력을 codex exec 인자로 (토론 자리 · 방 참가자). 모델 값은 ACP 목록과 같은 꼴인 「이름/깊이」나 「이름[깊이]」이고(12/26), 깊이가 없으면 노력을 쓴다.
+ * 모델에 붙은 깊이는 Codex가 그 모델에 있다고 알린 것이라 그대로 넘기고(max · ultra까지), 따로 고른 노력의 max만 xhigh로 바꾼다
+ */
 export function codexPickArgs(o: { model?: string; effort?: string }): string[] {
-  if (!o.model && !o.effort) return []
-  const i = o.model ? o.model.lastIndexOf('/') : -1
-  const base = o.model && i > 0 ? o.model.slice(0, i) : o.model, depth = (o.model && i > 0 ? o.model.slice(i + 1) : '') || o.effort
-  const effort = depth === 'max' ? 'xhigh' : depth
-  return [...(base && base !== 'default' ? ['-m', base] : []), ...(effort && /^(minimal|low|medium|high|xhigh)$/.test(effort) ? ['-c', `model_reasoning_effort="${effort}"`] : [])]
+  const [, base = o.model, depth] = /^(.+)\[(minimal|low|medium|high|xhigh|max|ultra)\]$/.exec(o.model ?? '') ?? /^(.+)\/([^/]+)$/.exec(o.model ?? '') ?? []
+  const effort = depth ?? (o.effort === 'max' ? 'xhigh' : o.effort)
+  return [...(base && base !== 'default' ? ['-m', base] : []), ...(effort && /^(minimal|low|medium|high|xhigh|max|ultra)$/.test(effort) ? ['-c', `model_reasoning_effort="${effort}"`] : [])]
+}
+
+/**
+ * codex exec이 stderr 머리(두 `--------` 줄 사이)에 적는, 이 실행이 쓰는 모델과 노력 (12/26, codex-cli 0.170으로 확인).
+ * 머리 뒤에는 질문 글이 되받아 적히므로 머리만 읽는다. 머리가 없으면 undefined
+ */
+export function codexUsed(err: string): { model: string; effort?: string } | undefined {
+  const head = /^-{8}\r?\n([\s\S]*?)\r?\n-{8}\r?$/m.exec(err)?.[1]
+  const of = (key: string) => (head ? new RegExp(`^${key}: (\\S+)`, 'm').exec(head)?.[1] : undefined)
+  const model = of('model'), effort = of('reasoning effort')
+  return model ? { model, ...(effort && effort !== 'none' && { effort }) } : undefined
 }
 
 /**
@@ -215,15 +229,23 @@ export function accessibleCodexModel(not?: string): string | undefined {
   } catch { return undefined }
 }
 
-/** `codex exec`로 답 하나: 읽기 전용 샌드박스, 마지막 답만 파일로 받는다. pick = 토론 자리의 모델 · 생각 수준 */
+/** Codex가 AGENTS.md에서 읽는 길이의 기본값 (project_doc_max_bytes) */
+const CODEX_DOC_MAX = 32 * 1024
 /**
- * 앱 저장소(그 작업 폴더)에서 도는 Codex가 로컬 개발 지침을 읽지 않게 하는 설정 (12/9 「떼어 두기」, core guide.ts APP_GUIDE_DIR).
- * Codex는 작업 폴더의 AGENTS.md와 .agents/skills를 스스로 읽는다(12/9 codex-cli 0.171로 확인). 앱 안 대화는 고정 사본 app-guide/를 프롬프트로 받으므로 둘을 끈다.
+ * Codex가 그 저장소의 AGENTS.md를 스스로 다 읽나 (명세 133 C6): 그러면 서버는 그 글을 넣지 않는다.
+ * 너무 길어 잘리거나, AGENTS.override.md가 대신 읽히거나, 아래 설정으로 끈 앱 저장소면 아니다: 규칙이 빠지지 않게 서버가 넣는다
+ */
+export function codexReadsRules(repo: string): boolean {
+  try { return fs.statSync(path.join(repo, 'AGENTS.md')).size <= CODEX_DOC_MAX && !fs.existsSync(path.join(repo, 'AGENTS.override.md')) && !isAppRepo(repo) } catch { return false }
+}
+
+/**
+ * 앱 저장소에서 도는, 앱을 고치지 않는 Codex(중앙 · 토론 · 묻기)가 개발 지침을 읽지 않게 하는 설정 (명세 133 C11).
+ * Codex는 작업 폴더의 AGENTS.md와 .agents/skills를 스스로 읽는다(12/25 codex-cli 0.170으로 확인). 앱 고치기 · 피드백 대화는 그대로 읽게 두므로 부르지 않는다(agentAcp.ts launch).
  * 앱 저장소가 아니면 undefined: 연구 저장소의 AGENTS.md · 스킬은 그대로 읽는다
  */
 export function codexAppGuideConfig(cwd: string): { project_doc_max_bytes: number; skills: { config: { path: string; enabled: boolean }[] } } | undefined {
-  const isApp = ['app-guide/AGENTS.md', '.agents/rules', 'packages/core/src/guide.ts'].every((f) => fs.existsSync(path.join(cwd, f)))
-  if (!isApp) return undefined
+  if (!isAppRepo(cwd)) return undefined
   const dir = path.join(cwd, '.agents', 'skills')
   let names: string[] = []
   try { names = fs.readdirSync(dir).filter((n) => fs.existsSync(path.join(dir, n, 'SKILL.md'))).sort() } catch { names = [] }
@@ -238,7 +260,8 @@ export function codexAppGuideArgs(cwd: string): string[] {
   return ['-c', 'project_doc_max_bytes=0', '-c', `skills.config=[${skills}]`]
 }
 
-export async function codexAsk(configDir: string, cwd: string, prompt: string, file?: string, pick: { model?: string; effort?: string; env?: Record<string, string> } = {}): Promise<string> {
+/** `codex exec`로 답 하나: 읽기 전용 샌드박스, 마지막 답만 파일로 받는다. pick = 고른 모델 · 노력, onModel = 답한 실행이 쓴 모델을 알릴 곳 */
+export async function codexAsk(configDir: string, cwd: string, prompt: string, file?: string, pick: { model?: string; effort?: string; env?: Record<string, string>; onModel?: OnModel } = {}): Promise<string> {
   const bin = codexBin(configDir)
   if (!bin) throw new WorkbenchError(503, t('Codex가 없습니다. 설정 › 에이전트 › 계정의 Codex 「이 컴퓨터」 줄에서 ChatGPT로 다시 연결해 주세요', 'Codex is missing. Connect ChatGPT again in the Codex "This computer" row in Settings › Agents › Accounts'))
   if (!process.env.RW_CODEX_BIN && !codexLoggedIn(bin)) throw new WorkbenchError(401, t('ChatGPT 로그인이 필요합니다. 설정 › 에이전트 › 계정의 Codex 「이 컴퓨터」 줄에서 ChatGPT로 연결해 주세요', 'ChatGPT sign-in is needed. Connect ChatGPT in the Codex "This computer" row in Settings › Agents › Accounts'))
@@ -250,18 +273,19 @@ export async function codexAsk(configDir: string, cwd: string, prompt: string, f
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-codex-ask-'))
   const out = path.join(tmp, 'answer.md')
   /** 한 번 돌린다. 답이 없으면 종료 코드와 stderr 끝 */
-  const run = (pickArgs: string[]) => new Promise<{ answer: string } | { code: number | null; err: string }>((resolve, reject) => {
+  const run = (pickArgs: string[]) => new Promise<{ answer: string; used?: ReturnType<typeof codexUsed> } |{ code: number | null; err: string }>((resolve, reject) => {
     fs.rmSync(out, { force: true })
     const p = spawn(bin, ['exec', '--skip-git-repo-check', '--ephemeral', '--sandbox', 'read-only', '--color', 'never', ...pickArgs, ...codexAppGuideArgs(cwd), '--cd', cwd, '--output-last-message', out, '-'], { cwd, env: { ...process.env, ...pick.env }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
-    let err = ''
+    // 머리(모델 · 노력)는 앞에, 오류는 끝에 있다: 앞 8000자와 끝 4000자만 둔다
+    let err = '', head = ''
     p.stdout.resume()
-    p.stderr.on('data', (d: Buffer) => { err = (err + d.toString()).slice(-4000) })
+    p.stderr.on('data', (d: Buffer) => { const s = d.toString(); if (head.length < 8000) head += s.slice(0, 8000 - head.length); err = (err + s).slice(-4000) })
     const timer = setTimeout(() => { p.kill(); reject(new WorkbenchError(504, t(`Codex가 ${TIMEOUT_MS / 60_000}분 안에 답하지 못했습니다`, `Codex did not answer within ${TIMEOUT_MS / 60_000} minutes`))) }, TIMEOUT_MS)
     p.on('error', (e) => { clearTimeout(timer); reject(new WorkbenchError(500, t(`codex를 실행하지 못했습니다: ${e.message}`, `Could not run codex: ${e.message}`))) })
     p.on('close', (code) => {
       clearTimeout(timer)
       const answer = fs.existsSync(out) ? fs.readFileSync(out, 'utf8').trim() : ''
-      resolve(code === 0 && answer ? { answer } : { code, err })
+      resolve(code === 0 && answer ? { answer, used: codexUsed(head) } : { code, err })
     })
     // codex가 입력을 다 읽기 전에 끝나면 쓰기가 EPIPE로 실패한다. 결과는 close에서 판단하므로 여기서는 삼킨다 (CI #406에서 잡힌 처리 안 된 오류)
     p.stdin.on('error', () => {})
@@ -276,7 +300,7 @@ export async function codexAsk(configDir: string, cwd: string, prompt: string, f
       const other = accessibleCodexModel(refused)
       if (other) { r = await run(['-m', other, ...args]); refused = 'answer' in r ? undefined : unsupportedModel(r.err) ?? refused }
     }
-    if ('answer' in r) return r.answer
+    if ('answer' in r) { if (r.used) pick.onModel?.(r.used); return r.answer }
     const { code, err } = r
     if (refused !== undefined) {
       const name = refused ? `(${refused})` : '', en = refused ? ` ${refused}` : ''

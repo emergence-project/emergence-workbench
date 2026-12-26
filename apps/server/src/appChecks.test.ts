@@ -1,0 +1,56 @@
+// app_checks의 판정 (12/25 피드백): main과 부딪혀 시험 CI가 시작하지 않은 PR을 통과로 답했다 · 실패한 기록은 끝부분만 남아 실패한 시험 이름이 잘렸다
+import os from 'node:os'
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { setCi, checksOf } from './agentCi.js'
+import type { Stored } from './agentChatsStored.js'
+import { appWorktrees, THIS_APP, type AppProfile } from './appWorktree.js'
+
+/** 가짜 gh: PR #7 하나, 검사 줄과 합칠 수 있는지 */
+function fakeGh(o: { rows: { name: string; state: string; link?: string }[]; mergeable?: string; log?: string }) {
+  const calls: string[][] = []
+  const gh = async (_dir: string, args: string[]): Promise<string> => {
+    calls.push(args)
+    if (args[0] === 'pr' && args[1] === 'list') return JSON.stringify([{ number: 7, url: 'u', isCrossRepository: false }])
+    if (args[0] === 'pr' && args[1] === 'checks') return JSON.stringify(o.rows)
+    if (args[0] === 'pr' && args[1] === 'view' && args.includes('mergeable')) return JSON.stringify({ mergeable: o.mergeable ?? 'MERGEABLE' })
+    if (args[0] === 'run' && args[1] === 'view') return o.log ?? ''
+    throw new Error(`unexpected gh ${args.join(' ')}`)
+  }
+  return { gh, calls }
+}
+// CI 경로 규칙은 작업 폴더의 git diff를 읽으므로 빼고 본다 (없는 폴더)
+const PROFILE: AppProfile = { ...THIS_APP, ciPaths: undefined }
+const work = (gh: ReturnType<typeof fakeGh>['gh'], profile = PROFILE) => appWorktrees(path.join(os.tmpdir(), 'rw-no-such-root'), path.join(os.tmpdir(), 'rw-no-such-base'), undefined, profile, gh)
+const DIR = path.join(os.tmpdir(), 'rw-no-such-dir')
+const PROTECTED = { name: 'protected', state: 'SUCCESS', link: 'https://github.com/o/r/actions/runs/1/job/1' }
+
+describe('app_checks', () => {
+  it('main과 부딪혀 시험 검사(check)가 없으면 통과가 아니고 conflict로 알린다. 대화의 CI 줄도 실패와 그 까닭', async () => {
+    const r = await work(fakeGh({ rows: [PROTECTED], mergeable: 'CONFLICTING' }).gh).checks(DIR, 'claude/x')
+    expect(r).toMatchObject({ pr: 7, done: true, ok: false, conflict: true, log: expect.stringContaining('git merge origin/main') })
+    const c = { pr: { number: 7, url: 'u' } } as Stored
+    expect(setCi(c, r)).toBe(true)
+    expect(checksOf(c)).toMatchObject({ state: 'failed', failed: [{ name: expect.stringMatching(/main/) }] })
+  })
+
+  it('부딪히지 않았는데 시험 검사가 아직 없으면 끝나지 않은 것으로 본다. 나오면 전처럼', async () => {
+    expect(await work(fakeGh({ rows: [PROTECTED] }).gh).checks(DIR, 'claude/x')).toMatchObject({ done: false, ok: false })
+    expect((await work(fakeGh({ rows: [PROTECTED] }).gh).checks(DIR, 'claude/x')).conflict).toBeUndefined()
+    expect(await work(fakeGh({ rows: [PROTECTED, { name: 'check', state: 'SKIPPED' }, { name: 'shots', state: 'SUCCESS' }] }).gh).checks(DIR, 'claude/x')).toMatchObject({ done: true, ok: true })
+    // 시험 검사를 정하지 않은 앱은 보지 않는다
+    expect(await work(fakeGh({ rows: [PROTECTED] }).gh, { ...PROFILE, testCheck: undefined }).checks(DIR, 'claude/x')).toMatchObject({ done: true, ok: true })
+  })
+
+  it('실패한 검사가 있으면 실패한 기록에서 실패한 줄을 앞에 싣는다', async () => {
+    const log = ['check\tTest\t FAIL  src/a.test.ts > keeps the title', ...Array.from({ length: 3000 }, (_, i) => `check\tTest\tline ${i}`), 'check\tTest\t실패: 패키지 테스트'].join('\n')
+    const f = fakeGh({ rows: [PROTECTED, { name: 'check', state: 'FAILURE', link: 'https://github.com/o/r/actions/runs/51309218939/job/2' }], log })
+    const r = await work(f.gh).checks(DIR, 'claude/x')
+    expect(r).toMatchObject({ done: true, ok: false })
+    expect(r.conflict).toBeUndefined()
+    expect(r.log!.startsWith('Failing lines')).toBe(true)
+    expect(r.log).toContain('FAIL  src/a.test.ts > keeps the title')
+    expect(r.log!.endsWith('실패: 패키지 테스트')).toBe(true)
+    expect(f.calls).toContainEqual(['run', 'view', '51309218939', '--log-failed'])
+  })
+})

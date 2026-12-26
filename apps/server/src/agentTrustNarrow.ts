@@ -145,7 +145,8 @@ export function noteChange(c: TrustChat, prev: AgentSettings, next: AgentSetting
 }
 
 const TRUST: Record<AgentTrust, () => string> = {
-  read: () => t('읽기 전용', 'Read only'), ask: () => t('묻기', 'Ask'), plan: () => t('계획', 'Plan'), edit: () => t('편집 자동', 'Auto edit'), auto: () => t('자동', 'Auto'),
+  // 화면의 이름과 같다 (apps/web/src/ChatComposer.tsx TRUST_NAME, 명세 138 PR 3)
+  read: () => t('읽기만', 'Read only'), ask: () => t('묻기', 'Ask'), plan: () => t('계획 먼저', 'Plan first'), edit: () => t('편집 자동', 'Auto edit'), auto: () => t('자동', 'Auto'),
 }
 const CELL: Record<AutoCell, () => string> = { read: () => t('읽기', 'read'), run: () => t('실행', 'run'), web: () => t('웹 보기', 'web') }
 

@@ -1,31 +1,72 @@
 // MCP 연결 안내와 모든 도구가 지키는 것 (mcp.ts에서 나눔, 12/4 D1: 파일 줄 한도)
-import { NOTE_TOOLS_OFF } from './agentNoteTools.js'
+import { NOTES_READ_ONLY } from './agentNoteTools.js'
 import { ASKED_BRIEF } from './agentAskedTools.js'
 import { FEEDBACK_INSTRUCTION } from './mcpChats.js'
 import { installedPlugins, type ServerPlugin } from './plugins/index.js'
 import { PROOFREAD_INSTRUCTION } from './mcpRuleDocs.js'
 
 /** 모든 도구가 지키는 것. rules 도구가 맡긴 일 규칙과 함께 돌려준다 (도구 이름·설명은 영어, 2026-10-08) */
-export const SAFETY = [
+const safety = (manuscripts: string, results: string, reviewed: string) => [
   '- Work on workbench files through these tools, not by reading or editing the files: project_status instead of workbench/STATUS.md (a fraction of its size), edit_note / edit_concept for notes and concept notes (the user reviews each changed paragraph in the app), add_record / answer_record for records, add_task / report_task for tasks, add_journal for the journal. What no tool covers goes through the app server API (GET /api gives the main routes and GET /api?all=1 every route; send the hash you read as baseHash, and read again after a 409). Edit repository files directly only for what neither covers (code, data, decisions, rules) or when the app server is unreachable: follow docs/repo-format.md and run pnpm --dir <app folder> agent:check <repository> afterwards.',
-  '- A note or concept note the user has reviewed (concept note checked: ok, note status solved) needs the user\'s permission in the conversation. The first attempt is refused and shown to the user; ask, and only after they agree send again with approved: true.',
-  '- Edit manuscripts (LaTeX manuscripts) only when the user asks. Never edit concept notes with locked: true. Do not change bytes outside the part you edit.',
+  reviewed,
+  ...shared(manuscripts, results),
+].join('\n')
+/** 확인한 노트의 고침은 제안으로 남는다 (명세 136 5) */
+const REVIEWED = '- A note or concept note the user has reviewed (concept note checked: ok, note status solved) or locked changes only when the user approves: your edits to it are kept as suggestions.'
+/** 중앙 · 앱 개발 대화의 글은 바꾸지 않는다 (명세 136 C9). 그 대화에는 노트를 쓰는 도구가 없다 */
+const REVIEWED_APP = '- A note or concept note the user has reviewed (concept note checked: ok, note status solved) needs the user\'s permission in the conversation. The first attempt is refused and shown to the user; ask, and only after they agree send again with approved: true.'
+const shared = (manuscripts: string, results: string) => [
+  `- Edit ${manuscripts} only when the user asks. Never edit concept notes with locked: true. Do not change bytes outside the part you edit.`,
   '- The files in each repository are the source of truth. workbench/STATUS.md is a summary the app writes; do not edit it.',
   '- The common research rules (when set up) and each research repository\'s own AGENTS.md / CLAUDE.md come first. A repository may add to the common rules or make them stricter (for example: plan first, or proposal and approval before structural changes).',
-  '- Only the user approves physics and mathematics. A session never approves its own result.',
-].join('\n')
+  `- Only the user approves ${results}. A session never approves its own result.`,
+]
+/**
+ * 연구 대화(프로젝트 · 라이브러리)가 받는 안전 규칙 (명세 136 C3): 그 대화에 켜진 도구만 말하고, 파일 고치기는 여는 줄(researchBrief.ts)과 같게 적는다.
+ * notesOff · conceptsOff = 노트 · 개념노트를 쓰는 도구가 없음(agentNoteTools.ts), asked = 앱이 한 가지만 시켜 연 대화(agentAskedTools.ts)
+ */
+export const researchSafety = (o: { notesOff?: boolean; conceptsOff?: boolean; asked?: boolean } = {}): string => {
+  const notes = !o.notesOff && !o.asked
+  const writes = o.asked ? 'Only the tools for the job in the first message are here: you cannot write notes, records or tasks.'
+    : `${!notes ? 'Use ' : `Use ${o.conceptsOff ? 'edit_note for notes' : 'edit_note / edit_concept for notes and concept notes'} (the user reviews each changed paragraph in the app), `}add_record / answer_record for records, report_task for tasks, add_journal for the journal.`
+  return [
+    `- Work on workbench files through these tools, not by reading or editing the files: project_status instead of workbench/STATUS.md (a fraction of its size). ${writes} Do not write what no tool covers under workbench/ in another way: tell the user. The file editing tools are blocked: change code and data outside workbench/ only with shell commands, as far as your opening instructions allow.`,
+    REVIEWED,
+    ...shared('manuscripts', 'research results'),
+  ].join('\n')
+}
+/** 앱 밖 에이전트가 받는 안전 규칙: 어떤 연구에나 맞는 말로 적는다 (명세 136) */
+export const SAFETY = safety('manuscripts', 'research results', REVIEWED)
+/** 중앙 · 토론과 앱 개발 대화가 받는 안전 규칙: 받는 글을 바꾸지 않는다 (명세 136 C9) */
+export const SAFETY_APP = safety('manuscripts (LaTeX manuscripts)', 'physics and mathematics', REVIEWED_APP)
 
 /** 올리기 · PR · 합치기를 묻는 법 (명세 95, agentConfirmCard.ts): 프로젝트 대화만 */
 export const CONFIRM_BRIEF = 'To push a branch of this project\'s repository, open a pull request or merge it: do not give the user terminal commands. Commit the work on a branch other than the default one and call confirm_ask; the user answers on the card and the app does the push, the pull request and the merge.'
+/** 지식 라이브러리 대화: 확정 카드를 열지 못하고(agentConfirmCard.ts), 고른 커밋을 올리는 다른 도구도 없다. 없는 길을 알리지 않고 사용자에게 말하게 한다 (12/26 피드백) */
+export const LIBRARY_PUSH_BRIEF = 'This conversation has no tool to push commits of the library repository, open a pull request or merge it on GitHub; do not try git push. When you commit there, tell the user the branch and the commits that are only on this computer; the user decides how to put them on GitHub.'
 
 /**
  * 연결할 때 에이전트에게 주는 안내: 어떤 일에 어떤 도구를 어떤 순서로 (10/15, 도구마다 설명을 따로 찾지 않게).
  * 도구를 더하거나 바꾸면 여기의 순서도 고친다 (mcp.test.ts가 여기 적은 이름이 모두 실제 도구인지 본다).
  * 설치된 플러그인(설정 › 기능)의 안내 줄이 가운데에 들어간다. INSTRUCTIONS는 설정을 읽기 전의 기본 설치일 때
  */
-/** chat = 대화가 정해진 연결 (앱 안 대화 id · 중앙 · 앱 밖 입구): 대화마다 세는 플러그인 도구(에이전트 제안의 보고)의 안내는 그때만 */
-/** inApp = 앱 안 대화 (12/4 D1): 받는 지침이 프롬프트 끝에 이미 있어 rules부터 시작하지 않는다 */
-export const instructionsFor = (plugins: readonly ServerPlugin[], outside = false, chat = false, inApp = false, notesOff = false, asked = false, confirms = false): string => (asked ? [ASKED_BRIEF] : [
+interface InstructionOpts {
+  outside?: boolean
+  /** 대화가 정해진 연결 (앱 안 대화 id · 중앙 · 앱 밖 입구): 대화마다 세는 플러그인 도구(에이전트 제안의 보고)의 안내는 그때만 */
+  chat?: boolean
+  /** 앱 안 대화 (12/4 D1): 받는 지침이 프롬프트 끝에 이미 있어 rules부터 시작하지 않는다 */
+  inApp?: boolean
+  /** 노트 · 개념노트를 쓰는 도구가 없다, 공부 계획이 없다 (명세 136: 받지 않은 도구를 말하지 않는다) */
+  notesOff?: boolean
+  conceptsOff?: boolean
+  studyOff?: boolean
+  asked?: boolean
+  confirms?: boolean
+  library?: boolean
+  /** add_task가 꺼진 연결 (mcpTasks.ts: 대화 id가 정해진 연결): 꺼진 도구 대신 report_task의 next를 안내한다 */
+  taskChat?: boolean
+}
+export const instructionsFor = (plugins: readonly ServerPlugin[], { outside, chat, inApp, notesOff, conceptsOff, studyOff, asked, confirms, library, taskChat }: InstructionOpts = {}): string => (asked ? [ASKED_BRIEF] : [
   'Read projects, notes, records (and answer questions), delegated tasks and concept notes of Emergence Workbench through its app server.',
   inApp
     ? 'Start: your standing guidance is already in your instructions. overview (every active project: the user\'s turn and your turn) → project_status for the project you work on (a short summary; fetch one section by name when needed) → changes_since for what changed since you last looked (other sessions, the other computer, the user). rules gives the safety rules, a longer rule (part) or another project\'s rules (project).'
@@ -35,13 +76,13 @@ export const instructionsFor = (plugins: readonly ServerPlugin[], outside = fals
   'Outputs are short on purpose: read a longer rule (rules part) or STATUS section (project_status section) only when the work needs it.',
   'Answer the user\'s questions: list_records with unanswered: true → read_note for the context → answer_record (result first, a few lines).',
   'Ask the user to check something (for example a part of a note you wrote): add_record with kind 질문 and the quoted text; when the user has answered, list_records with replied: true shows it → act on it → answer_record closes it.',
-  'Change a note: read_note (keep the hash) → edit_note with baseHash. Concept note: rules with part: "concepts" (once) → search_library → read_concept → edit_concept. The state of the whole library: library_check. A chapter of a study plan: study_chapter.',
-  PROOFREAD_INSTRUCTION,
-  ...(notesOff ? [NOTE_TOOLS_OFF] : []), // 명세 112
-  'Delegated tasks: rules with part: "tasks" (once) → list_tasks → read_task → report_task with kind proposal when end-condition is empty (then stop), or kind result when the work is done. While working, checkpoint_task at milestones (one line: what happened, where, next). A to-do, handoff or proposal of new work: add_task.',
+  // 없는 도구의 순서는 적지 않는다 (명세 136 C3)
+  `${notesOff ? NOTES_READ_ONLY : `Change a note: read_note (keep the hash) → edit_note with baseHash. ${conceptsOff ? 'Read a concept note (another conversation changes it): search_library → read_concept.' : 'Concept note: rules with part: "concepts" (once) → search_library → read_concept → edit_concept.'} The state of the whole library: library_check.`}${studyOff ? '' : ' A chapter of a study plan: study_chapter.'}`,
+  ...(notesOff ? [] : [conceptsOff ? PROOFREAD_INSTRUCTION.replace('edit_note / edit_concept', 'edit_note') : PROOFREAD_INSTRUCTION]),
+  `Delegated tasks: rules with part: "tasks" (once) → list_tasks → read_task → report_task with kind proposal when end-condition is empty (then stop), or kind result when the work is done. While working, checkpoint_task at milestones (one line: what happened, where, next). ${taskChat ? 'Work that should follow goes in next of report_task: this conversation does not create separate task files.' : 'A to-do, handoff or proposal of new work: add_task.'}`,
   'Format 2 tasks (a repository with task-format: 2, or a task with format: 2): one task per conversation and it is the report. read_task (inside the app without id: this conversation\'s task, with the user\'s opinion in section 5 and the verdict on each claim) → record_run for each calculation, formal check or build → report_task without kind: summary, process, issues as Markdown sections, claims (one judgeable sentence each, with evidence), next, outputs; only the fields you send change. The user judges each claim, confirms the plan and closes the task; you never write those. If the title is Korean, pass slug.',
   'When you finish a piece of work: add_journal with one or two sentences on what you did and the files you touched.',
-  ...(confirms ? [CONFIRM_BRIEF] : []), // 명세 95
+  ...(confirms ? [library ? LIBRARY_PUSH_BRIEF : CONFIRM_BRIEF] : []), // 명세 95
   ...(outside ? [FEEDBACK_INSTRUCTION] : []), ...plugins.flatMap((p) => (p.mcp && (chat || !p.mcp.perChat) ? [p.mcp.instructions] : [])),
   'Find a note: list_notes (status filter). Agent edits waiting for the user: list_edit_reviews.',
   'The user\'s turn (notes to review, task results to judge, agent edits) is for the user; never act on it for them.',

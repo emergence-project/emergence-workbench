@@ -1,5 +1,5 @@
 // 작업물 화면의 순수 계산과 화면끼리 나누는 작은 상태 (12/2 「작업물 · Outputs」, docs/repo-format.md §17)
-import { useSyncExternalStore } from 'react'
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { deleteLock } from '@rw/core'
 import { outputsApi, type OutputGroup, type OutputRow, type OutputState } from './api'
@@ -32,25 +32,44 @@ export function repoFigures(files: readonly { path: string }[]): { count: number
   return { count: groups.reduce((n, g) => n + g.length, 0), first: groups[0]?.[0] ?? null }
 }
 
-/** 작업물을 가운데 탭으로 연다 (카드 두 번 누르기 · ⋯ 「탭으로 열기」 · 대화 안 카드) */
+/** 작업물을 가운데 탭으로 연다 (카드 누르기 · 폰의 ⋯ 「탭으로 열기」 · 대화 안 카드) */
 export const openOutputTab = (rid: string, id: string) => go({ page: 'output', rid, id })
 
+export type Press = { clientX: number; clientY: number; timeStamp: number }
 /**
- * 카드를 누른 뒤 곧바로 같은 자리를 한 번 더 누르면 run (두 번 누르기). dblclick을 쓰지 않는 까닭: 첫 누름이 정보 칸을 열면
- * 카드 격자가 좁아져, 둘째 누름이 다른 카드나 정보 칸에 떨어진다. 그 둘째 누름은 여기서 거두어 다른 것을 누르지 않게 한다
+ * 버릇대로 카드를 두 번 누르면 첫 누름이 탭을 열고, 둘째 누름은 그 자리에 새로 놓인 것(글 속 링크 · 표의 칸)에 떨어진다.
+ * 곧바로 같은 자리를 누른 둘째 누름은 거둔다
  */
-export function onSecondPress(first: { clientX: number; clientY: number; timeStamp: number }, run: () => void) {
-  const { clientX: x, clientY: y, timeStamp: at } = first
+export function dropSecondPress({ clientX: x, clientY: y, timeStamp: at }: Press) {
   const next = (e: MouseEvent) => {
     document.removeEventListener('click', next, true)
     if (e.timeStamp - at > SECOND_PRESS_MS || Math.hypot(e.clientX - x, e.clientY - y) > 6) return
     e.preventDefault()
     e.stopPropagation()
-    run()
   }
   document.addEventListener('click', next, true)
 }
 const SECOND_PRESS_MS = 500
+
+// ---------- 목록으로 돌아왔을 때 보던 그대로 (12/23 피드백: 카드를 누르면 탭으로 옮겨 간다) ----------
+
+/** 화면을 떠났다 돌아와도 남는 상태를 만든다 (앱을 다시 열면 처음부터). 만든 훅은 열쇠(프로젝트 · 묶음)마다 값을 따로 둔다 */
+export function keptState<T>(init: T): (key: string) => [T, (next: (old: T) => T) => void] {
+  const values = new Map<string, T>(), changed = new Set<() => void>()
+  const sub = (f: () => void) => { changed.add(f); return () => { changed.delete(f) } }
+  return function useKept(key) {
+    const get = () => values.get(key) ?? init
+    return [useSyncExternalStore(sub, get, get), (next) => { values.set(key, next(get())); changed.forEach((f) => f()) }]
+  }
+}
+
+const scrolls = new Map<string, number>()
+/** 스크롤 자리를 남긴다. ready: 목록을 다 그렸을 때 (그 전에는 되돌릴 높이가 없다) */
+export function useKeptScroll(key: string, ready: boolean) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => { if (ready && ref.current) ref.current.scrollTop = scrolls.get(key) ?? 0 }, [key, ready])
+  return { ref, onScroll: (e: { currentTarget: HTMLElement }) => { if (ready) scrolls.set(key, e.currentTarget.scrollTop) } }
+}
 
 // ---------- 고른 작업물 (작업물 화면 ↔ 오른쪽 정보 칸) ----------
 
@@ -65,7 +84,7 @@ export function pickOutput(rid: string, id: string | null) {
 const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f) } }
 /** 이 프로젝트에서 고른 작업물 id */
 export function usePickedOutput(rid: string): string | null {
-  const p = useSyncExternalStore(subscribe, () => picked)
+  const p = useSyncExternalStore(subscribe, () => picked, () => picked)
   return p?.rid === rid ? p.id : null
 }
 

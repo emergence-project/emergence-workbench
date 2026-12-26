@@ -33,8 +33,10 @@ export interface StoredJob {
   tool?: string
   /** 이 일이 물은 허락 카드 (답하면 카드가 답을 가진다) */
   ask?: string
-  /** 확인 예약 (agentAlarm.ts): at = 앱이 대화를 깨울 시각, check = 확인할 것, row = 사용자의 말 없이 이어 깨운 수. 에이전트 프로세스와 상관없이 산다 */
-  alarm?: { at: string; check: string; row: number }
+  /** 확인 예약 (agentAlarm.ts): at = 앱이 대화를 깨울 시각, check = 확인할 것, row = 사용자의 말 없이 이어 깨운 수, fails = 깨우는 글을 보내지 못한 수. 에이전트 프로세스와 상관없이 산다 */
+  alarm?: { at: string; check: string; row: number; fails?: number }
+  /** 한도 뒤에 이어 가기 (명세 137, agentNextChats.ts): at = 앱이 저절로 이어 갈 시각, fails = 잇는 글을 보내지 못한 수. 확인 예약과 따로 하나 */
+  limit?: { at: string; fails?: number; /** 추가 사용량을 새로 읽는 동안 기다린다: 이때도 모르면 닫는다 */ asked?: true; /** 중앙의 계정을 새로 읽는 동안 기다린다 */ central?: true; /** 다른 계정으로 옮길지 중앙에 물은 수 */ asks?: number; /** 중앙이 고른 계정 (keyOfAccount) */ to?: string }
 }
 
 /** 사건 하나가 바꿀 것. seen = 살아 있다는 신호만(background_tasks_changed): 모르는 일이면 더하고, 아는 일은 바꾸지 않는다 */
@@ -198,15 +200,21 @@ export function askOnJob(jobs: StoredJob[] | undefined, job: string, ask: string
   return out
 }
 
-/** 에이전트 프로세스가 닫힘 (앱이 닫거나 다시 켜짐): 돌던 일은 멈춘 것으로. 확인 예약은 앱이 지키므로 남는다 */
+/** 에이전트 프로세스가 닫힘 (앱이 닫거나 다시 켜짐): 돌던 일은 멈춘 것으로. 확인 예약 · 한도 뒤 이어 가기는 앱이 지키므로 남는다 */
 export function endJobs(jobs: StoredJob[] | undefined, at: string): StoredJob[] | undefined {
-  const ends = (j: StoredJob) => j.state === 'running' && !j.alarm
+  const ends = (j: StoredJob) => j.state === 'running' && !j.alarm && !j.limit
   if (!jobs?.some(ends)) return jobs
   return jobs.map((j) => (ends(j) ? { ...j, state: 'stopped' as const, ended: at } : j))
 }
 
 /** 대화의 확인 예약을 이것으로 (대화마다 하나: 앞의 것은 끝났든 아니든 바꾼다) */
 export const putAlarm = (jobs: StoredJob[] | undefined, alarm: StoredJob): StoredJob[] => trim([...(jobs ?? []).filter((j) => !j.alarm), alarm])
+
+/** 한도 뒤 이어 가기를 이것으로 (대화마다 하나). 에이전트가 건 확인 예약은 건드리지 않는다 */
+export const putWait = (jobs: StoredJob[] | undefined, wait: StoredJob): StoredJob[] => trim([...(jobs ?? []).filter((j) => !j.limit), wait])
+/** 아직 잇지 않은 한도 뒤 이어 가기 */
+export type WaitJob = StoredJob & { limit: NonNullable<StoredJob['limit']> }
+export const pendingWait = (c: { jobs?: StoredJob[] }): WaitJob | undefined => c.jobs?.find((j): j is WaitJob => !!j.limit && j.state === 'running')
 
 /**
  * 화면에 보낼 모양: 앞에서 도는 명령은 빼고(대화의 보통 단계라서), 답하지 않은 허락 카드를 기다리는 일은 waiting과 그 카드.
@@ -222,7 +230,7 @@ export function jobsWire(jobs: StoredJob[] | undefined, items: ChatItem[], live:
       id: j.id, kind: j.kind, title: j.title, state, started: j.started,
       ...(j.agentType && { agentType: j.agentType }), ...(j.command && { command: j.command }), ...(j.ended && { ended: j.ended }), ...(j.summary && { summary: j.summary }),
       ...(card && { ask: { id: card.id, tool: card.tool, text: lineOf(card.summary, 160) ?? '' } }),
-      ...((live || j.alarm) && j.state === 'running' && { stoppable: true }),
+      ...((live || j.alarm || j.limit) && j.state === 'running' && { stoppable: true }),
     }
   })
 }

@@ -8,7 +8,7 @@
 import { FD_EXEC, GIT_VALUE, GROUP_BUDGET, GROUP_TRIES, VARIANTS_MAX, leading, noteGroupVars, noteVars, wrapped } from './chat-auto.js'
 import { alternatives, evalFlags, expandBraces, expandWords, hasBraces, longOpt, own, prepare, reallyTemp, redirects, segments, splitGroups, substitutions, words } from './chat-shell.js'
 import { readings, reclosed, variants } from './chat-readings.js'
-import { noteCd, noteGh, noteGit, noteLost, treeWatching, watchTree, type TreeSeen } from './chat-tree.js'
+import { noteAgain, noteCd, noteGh, noteGit, noteLost, treeWatching, watchTree, type TreeSeen } from './chat-tree.js'
 
 export type NeverBypass = 'force-push' | 'reset-hard' | 'delete-main' | 'rm-outside-temp' | 'workbench-write'
 
@@ -72,13 +72,20 @@ const TMPDIR_CHANGERS = /(^|[\s;&|(/])(eval|source|\.|trap|autoload|env|export|d
 /** 맨 바깥 판정 한 번이 끝까지 쓰는 것: 그 줄에서 $TMPDIR 를 믿는지. 안쪽 되부름(조각 · 감싼 글 · 값을 넣은 글)은 바깥 것을 그대로 쓴다 */
 /** rmOk: 임시 폴더 밖 rm -rf · find -delete 를 보지 않는다 (OS 격리가 걸린 대화, neverBypassBoxed) */
 /**
- * never · writes: 이 줄에서 이미 판정한 안쪽 글의 답 (명세 127). 한 줄을 여러 가지로 읽으면 같은 안쪽 글이 되풀이되고, 겹칠 때마다 그 수가 곱해진다.
+ * never · writes: 이 줄에서 이미 판정한 안쪽 글의 답 (명세 127(.agents/specs/archive/127-shell-reading-rest.md)). 한 줄을 여러 가지로 읽으면 같은 안쪽 글이 되풀이되고, 겹칠 때마다 그 수가 곱해진다.
  * 작업 트리를 바꾸는 git 을 찾는 중에도 쓴다: 찾은 것은 더하기만 하므로(chat-tree.ts) 같은 글을 다시 읽어도 더 나오는 것이 없다
+ * words · writeWords: 감싼 명령의 낱말도 같다 (안정성 검토 #15): 겹친 감싸기는 같은 안쪽 낱말을 여러 길로 다시 만난다
  */
-let line: { tmpdir: boolean; rmOk?: boolean; cmd: string; copies?: boolean; never: Map<string, NeverBypass | undefined>; writes: Map<string, boolean> } | undefined
+let line: { tmpdir: boolean; rmOk?: boolean; cmd: string; copies?: boolean; never: Map<string, NeverBypass | undefined>; writes: Map<string, boolean>; words: Map<string, NeverBypass | undefined>; writeWords: Map<string, boolean>; plain?: boolean } | undefined
+/** 원래 글과 그 안쪽을, 따옴표를 끝까지 읽은 것(Quotes) 없이 판정한다: 그것은 따로 판정한다 (명세 128) */
+function plainly<T>(on: boolean, run: () => T): T {
+  const before = line!.plain
+  line!.plain = before || on
+  try { return run() } finally { line!.plain = before }
+}
 /** 적어 둔 답이 있으면 그것을, 없으면 판정해 적는다. 한도(readings 의 깊이 등)가 깊이를 따르므로 깊이도 함께 적는다 */
 function once<T>(memo: Map<string, T>, cmd: string, depth: number, run: () => T): T {
-  const key = `${depth}:${cmd}`
+  const key = `${line!.plain ? 'p' : ''}${depth}:${cmd}`
   if (memo.has(key)) return memo.get(key)!
   const v = run()
   memo.set(key, v)
@@ -86,31 +93,35 @@ function once<T>(memo: Map<string, T>, cmd: string, depth: number, run: () => T)
 }
 function outermost<T>(cmd: string, run: () => T, rmOk?: boolean): T {
   if (line) return run()
-  line = { tmpdir: tmpdirKept(cmd), ...(rmOk && { rmOk }), cmd, never: new Map(), writes: new Map() }
+  line = { tmpdir: tmpdirKept(cmd), ...(rmOk && { rmOk }), cmd, never: new Map(), writes: new Map(), words: new Map(), writeWords: new Map() }
   try { return run() } finally { line = undefined }
 }
 
 /** 링크를 만들지 않는 명령. cp 는 따로 본다: 폴더째 베끼면(-R · -a) 그 안의 링크도 온다 */
 const LINKLESS = /^(mkdir|touch|tee|rm|rmdir|echo|printf|cat|ls|head|tail|wc|grep|diff|cmp|test|true|pwd|cd)$/
 const GIT_READ = /^(show|cat-file|log|diff|ls-tree|ls-files|status|rev-parse)$/
+/** 링크가 생겼을 수 있는 뒤에 와도 되는 조각: 파일을 쓰지 않는 아는 읽기와 작업 파일의 형식 검사(읽기만 한다)뿐이다 */
+const readsAfter = ({ w: [prog = '', ...a], out }: { w: string[]; out: string[] }) =>
+  out.every((x) => SINK.test(x)) && (/^(echo|cat|ls|head|tail|wc|grep|diff|cmp|test|true|pwd)$/.test(prog) || (prog === 'pnpm' && a[0] === 'agent:check-tasks'))
 /**
  * 줄 안에서 링크가 새로 생긴 뒤에 쓰는 일이 없는가 (명세 125). 판정은 돌리기 전의 링크만 따라가 볼 수 있어서(reallyTemp),
  * `ln -s <저장소> /tmp/a/l && cp x /tmp/a/l/workbench/` 는 글자로도 실제로도 임시 폴더로 보인다. 아는 명령만 든 줄에서만 그렇다고 본다.
  * - 변수 · 치환 · 묶음 · 히어독 · 주석 · \\ · 뒤에서 돌리기(&) · 뜻이 셸마다 다른 돌려보내기(>| · >&!)가 있으면 아니다.
  *   $TMPDIR 도 아니다: 격리 안의 값이 서버가 아는 값과 달라 링크를 확인할 수 없다 (독립 검토)
- * - 폴더째 베끼는 cp · pnpm · node · git(설정이 프로그램을 돌린다)은 링크를 만들 수 있다: 줄의 마지막일 때만, 함께 도는 파이프 없이
+ * - 폴더째 베끼는 cp · pnpm · node · git(설정이 프로그램을 돌린다)은 링크를 만들 수 있다: 함께 도는 파이프 없이, 그 뒤에 읽기만 할 때만 (readsAfter)
  */
 function noLinks(cmd: string): boolean {
   const plain = cmd.replace(/&&|\|\||\d?>&\d/g, ' ')
   if (/[$`(){}\\#&]|<<|>\s*[|!]/.test(plain)) return false
-  const all = segments(cmd).map((seg) => words(redirects(seg).rest)).filter((w) => w.length)
-  return all.every(([prog = '', ...a], i) => {
-    if (LINKLESS.test(prog)) return true
+  if (/[^\S \t\n]/.test(cmd)) return false // 아는 공백만 받는다
+  const all = segments(cmd).map((seg) => { const r = redirects(seg); return { w: words(r.rest), out: r.out } }).filter((x) => x.w.length || x.out.length)
+  return all.every(({ w: [prog = '', ...a] }, i) => {
+    if (!prog || LINKLESS.test(prog)) return true // (명령 없이 돌려보내기만 있는 조각: 파일을 비울 뿐이다)
     if (prog === 'cp') {
       if (a.some((x) => /^-\w*t|^--t/.test(x))) return false // 받는 폴더를 앞에 적는 꼴: 마지막 낱말이 받는 곳이 아니다
       if (!a.some((x) => /^-(?![finpv]+$)/.test(x))) return true
     } else if (!(prog === 'pnpm' || prog === 'node' || (prog === 'git' && GIT_READ.test(a[0] ?? '')))) return false
-    return i === all.length - 1 && !plain.includes('|')
+    return !plain.includes('|') && all.slice(i + 1).every(readsAfter)
   })
 }
 /** 임시 폴더에 만든 사본의 workbench/ 가 아닌 workbench/ (명세 125). 무늬 · 중괄호 · 빈칸이 든 경로는 어디인지 모른다: 연구 저장소로 본다 */
@@ -192,6 +203,12 @@ const SHELL = /^(sh|bash|zsh|dash|ksh|fish)$/
 
 /** 적힌 낱말로도, 셸이 펼쳐 만들 수 있는 낱말로도 본다: git push {--force,origin,main} · --for${u}ce · rm -rf /tmp/a/{.,}./… */
 function segment(w0: string[], depth: number): NeverBypass | undefined {
+  let again = true
+  const hit = once(line!.words, JSON.stringify(w0), depth, () => { again = false; return segmentOnce(w0, depth) })
+  if (again) noteAgain()
+  return hit
+}
+function segmentOnce(w0: string[], depth: number): NeverBypass | undefined {
   // (기본값만 · 빈 변수만 넣은 묶음은 바깥 두 겹에서만: 겹칠 때마다 묶음 수가 곱해진다)
   for (const w of alternatives(unwrap(w0), depth < 2)) {
     const hit = segmentWords(w, depth)
@@ -285,14 +302,36 @@ function neverUnread(cmd0: string): NeverBypass | undefined {
 }
 function neverAny(cmd0: string, depth: number): NeverBypass | undefined {
   // 히어독으로도, 다른 셸로도 읽어 본다 (본문의 따옴표가 뒤 명령을 가리는 꼴, chat-readings.ts). 원래 글에서 걸리면 그것으로
-  const { cmd, docs, old, zsh, bash, ksh, unread, bodies } = readings(cmd0, depth)
-  const hit = neverCore(cmd, depth)
+  const { cmd, docs, old, zsh, bash, ksh, unread, bodies, quotes } = readings(cmd0, depth)
+  // 줄의 따옴표를 셸마다 끝까지 읽은 것 (명세 128)
+  const q = line!.plain ? undefined : quotes()
+  const hit = plainly(!!q && !q.same, () => {
+    for (const alt of [cmd, ...docs, ...new Set([...old, ...zsh, ...bash, ...ksh, ...bodies()])]) {
+      const other = neverCore(alt, depth)
+      if (other) return other
+    }
+    return undefined
+  })
   if (hit) return hit
-  for (const alt of [...docs, ...new Set([...old, ...zsh, ...bash, ...ksh, ...bodies()])]) {
+  // (다 읽지 못한 줄은 막는 일의 낱말만으로 막는다: 남은 글을 하나씩 판정하기 전에 본다)
+  const lost = q?.unread && !treeWatching() ? neverUnread(cmd) : undefined
+  if (lost) return lost
+  if (q) for (const alt of q.texts) {
     const other = neverCore(alt, depth)
     if (other) return other
   }
-  if (unread) { if (treeWatching()) noteLost(); return neverUnread(cmd) }
+  if (q) for (const part of [...q.inner, ...q.bodies]) {
+    const other = neverBypass(part, depth + 1)
+    if (other) return other
+  }
+  if (unread || q?.unread) { if (treeWatching()) noteLost(); return neverUnread(cmd) }
+  // 셸마다 다르게 읽을 수 있는 자리 뒤: 빈칸마다 명령으로도 본다. 막는 일의 낱말이 없는 글은 볼 것이 없다
+  const maybe = q?.gaps.length ? neverUnread(cmd) : undefined
+  if (maybe && q!.gapsLeft) return maybe
+  if (maybe) for (const gap of q!.gaps) {
+    const other = plainly(true, () => neverCore(gap, depth))
+    if (other) return other
+  }
   return undefined
 }
 
@@ -353,8 +392,11 @@ const keep = (p: string) => SINK.test(p) || inTemp(p)
  */
 export function writesFiles(cmd0: string, depth = 0): boolean {
   return outermost(cmd0, () => once(line!.writes, cmd0, depth, () => {
-    const { cmd, docs, old, zsh, bash, ksh, unread } = readings(cmd0, depth)
-    return unread || [cmd, ...docs, ...new Set([...old, ...zsh, ...bash, ...ksh])].some((alt) => writesCore(alt, depth))
+    const { cmd, docs, old, zsh, bash, ksh, unread, quotes } = readings(cmd0, depth)
+    const q = line!.plain ? undefined : quotes()
+    if (unread || plainly(!!q && !q.same, () => [cmd, ...docs, ...new Set([...old, ...zsh, ...bash, ...ksh])].some((alt) => writesCore(alt, depth)))) return true
+    // (히어독 본문은 명령이 아니다: writesCore 와 같다)
+    return !!q && (q.unread || q.texts.some((alt) => writesCore(alt, depth)) || q.inner.some((part) => writesFiles(part, depth + 1)) || q.gapsLeft || plainly(true, () => q.gaps.some((gap) => writesCore(gap, depth))))
   }))
 }
 
@@ -373,7 +415,8 @@ function writesCore(cmd0: string, depth: number): boolean {
   return false
 }
 
-const writesWords = (w0: string[], depth: number): boolean => alternatives(unwrap(w0), depth === 0).some((w) => writesExpanded(w, depth))
+const writesWords = (w0: string[], depth: number): boolean =>
+  once(line!.writeWords, JSON.stringify(w0), depth, () => alternatives(unwrap(w0), depth === 0).some((w) => writesExpanded(w, depth)))
 
 function writesExpanded(w: string[], depth: number): boolean {
   if (depth > 40) return false

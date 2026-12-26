@@ -1,9 +1,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { aboutCardProblems, aboutDecisionParts, aboutGlobMatch } from '@rw/core'
-import { ABOUT_MD } from './about/md'
-import { ABOUT_PARTS_EN, ABOUT_PARTS_KO, COLOR_ROWS_EN, COLOR_ROWS_KO, SYMBOL_GROUPS_EN, SYMBOL_GROUPS_KO, type AboutPart, withPrFragments } from './aboutContent'
+import { aboutCardProblems, aboutDecisionParts, aboutGlobMatch, parseAboutMd } from '@rw/core'
+import { aboutIndexPages, aboutIndexProblems } from '@rw/core/contract/aboutIndex'
+import { checkRecord } from './aboutChecks'
+import { ABOUT_MD, mdSection } from './about/md'
+import { ABOUT_INDEX, aboutPagesOf } from './about/pages'
+import { aboutPlaceOf } from './about/places'
+import v1Anchors from './about/v1-anchors.json'
+import { ABOUT_PARTS_EN, ABOUT_PARTS_KO, COLOR_ROWS_EN, COLOR_ROWS_KO, SYMBOL_GROUPS_EN, SYMBOL_GROUPS_KO, type AboutPart, aboutRoute, withPrFragments } from './aboutContent'
 
 // 소개 글은 절 파일마다 두 언어(ko · en)가 함께 있다. 영어 쪽 data-ui는 같은 자리의 한국어 제목을 쓰므로(withUi) 모양이 같아야 한다
 const shape = (parts: AboutPart[]) => parts.map((p) => ({
@@ -55,7 +60,7 @@ describe('PR 번호 조각 about/prs/<번호>.json (11/20)', () => {
     expect(withPrFragments(parts, files, {})).toBe(parts)
   })
   /** 쪽 목록(sections)에 넣지 않고 쪽 부품이 직접 그리는 .md 절 (AboutParts.tsx Reference, 12/8 .tsx에서 옮김) */
-  const OWN_SECTIONS = ['reference/porting-guides']
+  const OWN_SECTIONS = aboutIndexPages(ABOUT_INDEX).flatMap((p) => p.drawn ?? [])
   it('있는 조각은 모두 있는 절을 가리키고 그 절에 번호가 붙는다', () => {
     const frags = import.meta.glob<string[]>('./about/prs/*.json', { eager: true, import: 'default' })
     const sections = Object.keys({ ...import.meta.glob('./about/*/*.{tsx,md}'), ...import.meta.glob('../../../docs/about/*/*.md') }).map((f) => f.match(/([^/]+\/[^/]+)\.(?:tsx|md)$/)![1])
@@ -99,7 +104,7 @@ describe('소개 .md 절', () => {
     expect(aboutCardProblems(ABOUT_MD)).toEqual([])
   })
   it('MCP 도구 이름은 서버에 등록된 것이다', () => {
-    const src = ['mcp.ts', 'mcpConceptEdit.ts', 'mcpTasks.ts', 'mcpOutputs.ts', 'mcpProblems.ts', 'mcpChats.ts', 'mcpCentralRead.ts', 'mcpCentralTidy.ts', 'mcpTalk.ts'].map((f) => fs.readFileSync(path.join(root, 'apps/server/src', f), 'utf8')).join('\n')
+    const src = ['mcp.ts', 'mcpConceptEdit.ts', 'mcpTasks.ts', 'mcpOutputs.ts', 'mcpProblems.ts', 'mcpChats.ts', 'mcpCentralRead.ts', 'mcpCentralTidy.ts', 'mcpTalk.ts', 'mcpGuide.ts'].map((f) => fs.readFileSync(path.join(root, 'apps/server/src', f), 'utf8')).join('\n')
     const tools = new Set([...src.matchAll(/registerTool\('([\w-]+)'/g)].map((m) => m[1]))
     for (const [key, m] of ABOUT_MD) for (const t of m.mcp) expect(tools.has(t), `${key}: ${t}`).toBe(true)
   })
@@ -121,8 +126,7 @@ describe('결정 번호 (12/7 8단계)', () => {
     const { renderToStaticMarkup } = await import('react-dom/server')
     const { createElement, Fragment } = await import('react')
     const html_ = (n: unknown) => renderToStaticMarkup(createElement(Fragment, null, n as never))
-    const { mdSection } = await import('./about/md')
-    const { ko: list } = await import('./about/decisions')
+    const list = ABOUT_PARTS_KO.find((x) => x.id === 'decisions')!
     const sec = mdSection('building/about-standard').ko
     const html = sec.decisions!.map((d) => html_(d.text)).join('\n')
     expect(html).toMatch(/href="#\/about\/decisions\/d-2026-\d\d"[^>]*>D\d+</)
@@ -133,5 +137,108 @@ describe('결정 번호 (12/7 8단계)', () => {
     expect(list.sections!.length).toBeGreaterThan(0)
     const first = html_(list.sections![0]!.items[0]!.text)
     expect(first).toMatch(/^<span id="decision-\d+"><b>D\d+<\/b>/)
+  })
+})
+
+describe('쪽 목록을 파일에서 만들기 (명세 133)', () => {
+  const root = path.resolve(__dirname, '../../..')
+  /** 옮긴 절: 옛 키 → 지금 키 */
+  const moved = new Map([...ABOUT_MD].flatMap(([key, m]) => m.was.map((old) => [old, key] as const)))
+
+  it('폴더에 한국어로만 쓴 파일 하나를 넣으면 그 쪽의 끝에 나타난다 (C1)', () => {
+    const now = aboutPagesOf(ABOUT_MD)
+    const after = aboutPagesOf(new Map([...ABOUT_MD, ['network/a-new-note', parseAboutMd('---\ntitle: 새 글\nsummary: 새 글의 요약입니다.\ncode: [a.ts]\n---\n- 본문\n')]]))
+    const titles = (pages: typeof now, id: string) => pages.find((p) => p.ko.id === id)!.ko.sections!.map((s) => s.title)
+    expect(titles(after, 'f-network')).toEqual([...titles(now, 'f-network'), '새 글'])
+    expect(after.filter((p, i) => p.ko.sections?.length !== now[i]!.ko.sections?.length).map((p) => p.ko.id)).toEqual(['f-network'])
+  })
+
+  it('영어가 없으면 영어 화면에 한국어 글과 「번역 전」이 보인다 (C44)', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server')
+    const { createElement, Fragment } = await import('react')
+    const { Section } = await import('./AboutParts')
+    const { ko, en } = mdSection('x/y', new Map([['x/y', parseAboutMd('---\ntitle: 새 글\nsummary: 새 글의 요약입니다.\n---\n- 본문\n')]]))
+    expect(en).toMatchObject({ title: '새 글', summary: '새 글의 요약입니다.', untranslated: true })
+    expect(renderToStaticMarkup(createElement(Fragment, null, en.items[0]!.text))).toBe('본문')
+    expect(ko.untranslated).toBeUndefined()
+    const head = (s: typeof en) => renderToStaticMarkup(createElement(Section, { name: s.title, ui: s.title, untranslated: s.untranslated, children: null }))
+    expect(head(en)).toContain('data-ui="번역 전"')
+    expect(head(ko)).not.toContain('번역 전')
+    expect(mdSection('common/edits').en.untranslated).toBeUndefined()
+  })
+
+  it('모든 절 파일이 꼭 한 쪽에 있고, 적은 절마다 파일이 있다 (C2)', () => {
+    expect(aboutIndexProblems(ABOUT_INDEX, ABOUT_MD.keys())).toEqual([])
+    const shown = ABOUT_PARTS_KO.flatMap((p) => (p.sections ?? []).flatMap((s) => s.key ?? []))
+    expect(new Set(shown).size).toBe(shown.length)
+  })
+
+  it('옮기기 전 주소와 절 키가 옮긴 절을 가리킨다 (C2)', () => {
+    expect(moved.get('project/edits')).toBe('common/edits')
+    for (const [old, key] of moved) {
+      const at = aboutPlaceOf(key)!
+      expect(aboutPlaceOf(old), old).toEqual(at)
+      const [part, anchor] = old.split('/')
+      // 같은 주소가 V1 표에 있으면 그 표가 앞선다
+      if (!(old in v1Anchors)) expect(aboutRoute(part, anchor), old).toEqual({ part: at.part, anchor: at.anchor, moved: true })
+    }
+    for (const [address, key] of Object.entries(v1Anchors)) {
+      const at = aboutPlaceOf(key)
+      expect(at, `${address} → ${key}`).toBeDefined()
+      const [part, anchor] = address.split('/')
+      const to = aboutRoute(part, anchor)
+      if (to.moved) expect(to, address).toEqual({ part: at!.part, anchor: at!.anchor, moved: true })
+    }
+    // 지금 있는 쪽의 주소는 그대로, 모르는 자리는 쪽을 그대로 둔다
+    expect(aboutRoute('f-common', 'edits')).toEqual({ part: 'f-common', anchor: 'edits' })
+    expect(aboutRoute('f-common', 'nowhere')).toEqual({ part: 'f-common', anchor: 'nowhere' })
+  })
+
+  it('옛 키로 적은 확인 기록과 PR 조각이 옮긴 절에 붙는다 (C2)', () => {
+    for (const [old, key] of moved) {
+      const at = aboutPlaceOf(key)!
+      const part = ABOUT_PARTS_KO.find((p) => p.id === at.part)!
+      const sec = part.sections!.find((s) => s.key === key)!
+      expect(checkRecord({ [old]: { checked: 7 } }, part, sec, at.anchor), old).toEqual({ checked: 7 })
+      const [out] = withPrFragments([{ ...part, sections: [{ ...sec, prs: [] }] }], {}, { './about/prs/9.json': [old] })
+      expect(out!.sections![0]!.prs, old).toEqual([9])
+    }
+  })
+
+  const files = (dir: string): string[] => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => {
+    const f = `${dir}/${e.name}`
+    if (e.isDirectory()) return ['node_modules', 'dist', 'target', 'standalone'].includes(e.name) || f === 'scripts/ci' ? [] : files(f)
+    // 시험 자료와, 스킬 rw-pr의 예시를 그대로 보이는 절은 뺀다 (명세 133)
+    return /\.(md|tsx?|mjs|ya?ml|json|sh)$/.test(e.name) && !/\.test\./.test(e.name) && f !== 'docs/about/building/pull-requests.md' ? [f] : []
+  })
+
+  it('옮긴 절의 옛 경로와 옛 주소를 가리키는 곳이 저장소에 없다 (C2)', () => {
+    const old = new RegExp(`about/(${[...moved.keys()].join('|')})(?![\\w-])`)
+    const bad = ['docs', 'apps/server/src', 'apps/web/src', 'packages/core/src', 'scripts'].flatMap(files)
+      .flatMap((f) => { const m = old.exec(fs.readFileSync(path.join(root, f), 'utf8')); return m ? [`${f}: ${m[0]}`] : [] })
+    expect(bad).toEqual([])
+  })
+
+  it('옮긴 사용 안내의 옛 경로를 가리키는 곳이 저장소에 없고, 옛 자리의 한 줄 글은 새 자리를 가리킨다 (C2)', () => {
+    const names = ['agent-mcp', 'install-mac', 'install-windows', 'mac-setup'].flatMap((n) => [`${n}.md`, `${n}.ko.md`])
+    const olds = names.map((n) => `docs/${n}`)
+    const text = new RegExp(`docs/(${names.join('|').replaceAll('.', '\\.')})`)
+    // 옛 명세 · 목표 · 작업 기록 · 스킬과 scripts/ci의 예시 · 시험 자료는 기록이라 뺀다. 릴리스 관문이 적는 안내는 본다
+    const all = [...['docs', 'apps/server/src', 'apps/web/src', 'packages/core/src', 'scripts', 'desktop', '.github', '.agents/reference'].flatMap(files),
+      ...fs.readdirSync(root).filter((f) => f.endsWith('.md')), '.agents/todo.md', 'scripts/ci/release-gate.mjs']
+    const bad = all.flatMap((f) => {
+      const s = fs.readFileSync(path.join(root, f), 'utf8'), m = text.exec(s)
+      // 글의 상대 링크: 그 글의 자리에서 풀어 본다
+      const links = f.endsWith('.md') ? [...s.matchAll(/\]\(([^)\s#]+)/g)].map((x) => path.posix.join(path.posix.dirname(f), x[1]!)).filter((to) => olds.includes(to)) : []
+      return [...(m ? [m[0]] : []), ...links].map((x) => `${f}: ${x}`)
+    })
+    expect(bad).toEqual([])
+    for (const n of names) {
+      const stub = fs.readFileSync(path.join(root, 'docs', n), 'utf8')
+      expect(stub.trim().split('\n'), n).toHaveLength(1)
+      expect(stub, n).toContain(`(guides/${n})`)
+      // 안내 글의 상대 링크는 있는 파일을 가리킨다
+      for (const [, to] of fs.readFileSync(path.join(root, 'docs/guides', n), 'utf8').matchAll(/\]\((?!https?:|#)([^)\s#]+)/g)) expect(fs.existsSync(path.join(root, 'docs/guides', to!)), `${n}: ${to}`).toBe(true)
+    }
   })
 })

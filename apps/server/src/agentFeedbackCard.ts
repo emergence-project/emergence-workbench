@@ -13,7 +13,8 @@
  * - 카드는 허락 카드(ask)가 아니라서 차례 끝 · 멈춤 · 다시 켜짐이 닫지 않는다. 답하기 전에는 대화 목록 · 알림 종에 사용자 차례로 보인다(rowOf의 asks와 question 한 줄: 새 계약 값을 줄에 싣지 않는다).
  */
 import crypto from 'node:crypto'
-import { CENTRAL_RID, type ChatItem, type FeedbackCardAnswerBody, type FeedbackCardText } from '@rw/core/contract/agentChats'
+import { roomName } from '@rw/core'
+import { CENTRAL_RID, type AgentKind, type ChatItem,type FeedbackCardAnswerBody, type FeedbackCardText } from '@rw/core/contract/agentChats'
 import { now, type Stored } from './agentChatsBase.js'
 import { appendFeedback, feedbackKey, setFeedbackReview } from './feedback.js'
 import { t } from './i18n.js'
@@ -41,9 +42,9 @@ const same = (a: FeedbackCardText, b: FeedbackCardText) => a.kind === b.kind && 
 
 /**
  * 카드를 연다 (파일에는 쓰지 않는다). 같은 글의 답하지 않은 카드가 이미 있으면 그 카드를 돌려준다(같은 호출을 되풀이해도 카드가 늘지 않게).
- * 부르는 쪽이 저장한다
+ * 부르는 쪽이 저장한다. by = 제안한 방 참가자 (12/26, agentRoom.ts)
  */
-export function openFeedbackCard(c: Stored, b: FeedbackCardText): { card: FeedbackCard; opened: boolean } {
+export function openFeedbackCard(c: Stored, b: FeedbackCardText, by?: AgentKind): { card: FeedbackCard; opened: boolean } {
   const fb = tidy(b)
   if (!fb.text) throw new WorkbenchError(400, t('내용이 필요함', 'text is required'))
   if (!fb.target) throw new WorkbenchError(400, t('위치가 필요함', 'target is required'))
@@ -52,7 +53,7 @@ export function openFeedbackCard(c: Stored, b: FeedbackCardText): { card: Feedba
   const dup = open.find((x) => same(x.fb, fb))
   if (dup) return { card: dup, opened: false }
   if (open.length >= OPEN_CARDS_MAX) throw new WorkbenchError(409, t(`사용자가 아직 답하지 않은 피드백 카드가 ${open.length}개 있습니다. 답을 기다리세요`, `${open.length} feedback cards still wait for the user's answer. Wait for the user; do not open more`))
-  const card: FeedbackCard = { kind: 'feedback', at: now(), id: crypto.randomBytes(6).toString('hex'), fb }
+  const card: FeedbackCard = { kind: 'feedback', at: now(), id: crypto.randomBytes(6).toString('hex'), fb, ...(by && { by }) }
   c.items.push(card)
   return { card, opened: true }
 }
@@ -115,7 +116,7 @@ export function feedbackCardNote(items: readonly ChatItem[], told: Set<string>, 
   const lines: string[] = []
   for (const it of items) {
     if (!isCard(it)) continue
-    if (!it.answer) { lines.push(`- card ${it.id} "${it.fb.target}": the user has not answered yet; nothing is filed`); continue }
+    if (!it.answer) { lines.push(`- card ${it.id} "${it.fb.target}"${it.by ? ` (suggested by ${roomName(it.by)})` : ''}: the user has not answered yet; nothing is filed`); continue }
     if (told.has(it.id)) continue
     told.add(it.id)
     if (!it.answeredAt || Date.parse(it.answeredAt) < since) continue

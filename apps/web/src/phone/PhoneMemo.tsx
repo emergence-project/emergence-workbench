@@ -29,7 +29,7 @@ const routeProject = (r: Route): string | undefined => ('rid' in r ? r.rid : r.p
  */
 export function PhoneMemo({ route }: { route: Route }) {
   const [open, setOpen] = useState(false)
-  if (!memoFloats(route.page)) return null
+  if (!memoFloats(route)) return null
   return <>
     <button className="ph-fab" data-ui="폰 메모 버튼" aria-label={t('메모 남기기', 'Write a memo')} onClick={() => setOpen(true)}>{Icon.plus}<span>{t('메모', 'Memo')}</span></button>
     {open && <MemoSheet start={routeProject(route)} onClose={() => setOpen(false)} />}
@@ -39,10 +39,10 @@ export function PhoneMemo({ route }: { route: Route }) {
 /**
  * 떠 있는 메모 버튼을 두지 않는 화면.
  * 대화에는 입력란이 있고 설정에는 기록할 곳이 없다. 기록 · 할 일 · 일지는 맨 아래 저장 버튼을 가렸다 (11/29).
- * 차례 · 작업 문서 · 수정 검토 · 흐름은 카드의 승인 단추를 가렸다 (12/22)
+ * 차례 · 작업 문서 · 수정 검토 · 흐름은 카드의 승인 단추를, 앱 문서의 물음 한 장은 「답하기」를 가렸다 (12/22 · 12/25)
  */
-const NO_FLOAT: ReadonlySet<Route['page']> = new Set<Route['page']>(['agent', 'settings', 'records', 'todo', 'log', 'turns', 'task', 'edits', 'review', 'problems'])
-export const memoFloats = (page: Route['page']): boolean => !NO_FLOAT.has(page)
+const NO_FLOAT: ReadonlySet<Route['page']> = new Set<Route['page']>(['agent', 'settings', 'records', 'todo', 'log', 'turns', 'task', 'edits', 'review', 'problems', 'memos'])
+export const memoFloats = (r: Pick<Route, 'page'> & { view?: string }): boolean => !NO_FLOAT.has(r.page) && !(r.page === 'docs' && r.view === 'ask')
 
 /** 「차례」 머리의 ＋ 메모: 떠 있으면 카드의 승인 단추를 가려, 대화 탭의 ＋ 새 대화처럼 머리줄에 둔다 (12/22) */
 export function TurnsMemo() {

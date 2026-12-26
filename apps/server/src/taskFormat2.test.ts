@@ -19,7 +19,7 @@ const wb = () => new Workbench(path.join(repo, 'workbench'))
 beforeEach(() => { fs.rmSync(dir(), { recursive: true, force: true }); fs.mkdirSync(dir(), { recursive: true }) })
 
 const BODY = [
-  '', '## 1. 목표 · 끝낼 조건 · 계획', '', '목표: 지수를 대조한다.', '',
+  '', '## 1. 목표 · 완료 조건 · 계획', '', '목표: 지수를 대조한다.', '',
   '## 2. 결론', '', '지수가 문헌과 같다.', '',
   '## 3. 과정', '', '1. 계산을 돌렸다 (R1).', '',
   '```md', '## 4. 코드 울타리 안의 줄은 절 머리가 아니다', '```', '',
@@ -272,7 +272,7 @@ describe('C1: 다섯 절', () => {
     const scan = scanSections(body)
     if (!scan.ok) throw new Error(scan.error)
     expect(scan.spans.map((s) => s.n)).toEqual([1, 2, 3, 4, 5])
-    expect(body.slice(scan.spans[0]!.start, scan.spans[0]!.end)).toBe('## 1. 목표 · 끝낼 조건 · 계획\r\n\r\n목표: 지수를 대조한다.\r\n\r\n')
+    expect(body.slice(scan.spans[0]!.start, scan.spans[0]!.end)).toBe('## 1. 목표 · 완료 조건 · 계획\r\n\r\n목표: 지수를 대조한다.\r\n\r\n')
     expect(body.slice(scan.spans[4]!.textStart, scan.spans[4]!.end)).toBe('\r\n오차 막대를 넣어 주세요.\r\n')
     expect(scan.spans.map((s) => body.slice(s.start, s.end)).join('')).toBe(body.slice(scan.spans[0]!.start))
   })
@@ -332,5 +332,14 @@ describe('옛 쓰기 길은 형식 2 파일에 쓰지 않는다 (형식 2의 보
     const t = C.TaskCreated.parse(res.json()).task
     expect(t.format).toBeUndefined()
     expect(fs.readFileSync(file(t.id), 'utf8')).toContain('state: working')
+  })
+})
+
+describe('칸 이름을 바꾼 뒤에도 옛 글을 같게 읽는다 (명세 133 C37)', () => {
+  it('절은 번호로 읽는다: 옛 제목 「목표 · 끝낼 조건 · 계획」 「남은 문제 · 다음 일」과 새 제목의 내용이 같다', () => {
+    const now = BODY.replace('## 4. 남은 문제 · 다음 일', '## 4. 미확인 · 남은 일')
+    const old = BODY.replace('목표 · 완료 조건 · 계획', '목표 · 끝낼 조건 · 계획')
+    expect(now).not.toBe(BODY)
+    expect(readSections(old)).toEqual(readSections(now))
   })
 })

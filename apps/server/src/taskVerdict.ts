@@ -1,4 +1,4 @@
-// 사용자가 형식 2 작업에 쓰는 것 (명세 107 PR 1, 설계는 명세 102 절 2 · 3 · 6 · 7): 판정 · 1절 · 5절 · 끝낼 조건 확인 · 닫기 · 다시 열기.
+// 사용자가 형식 2 작업에 쓰는 것 (명세 107 PR 1, 설계는 명세 102 절 2 · 3 · 6 · 7): 판정 · 1절 · 5절 · 완료 조건 확인 · 닫기 · 다시 열기.
 // 에이전트의 요청은 라우트가 403으로 거절한다(routes/tasks.ts). 이 파일은 대화를 부르지 않는다: 저장은 대화를 깨우지 않는다.
 // 판정만 비동기다(근거 파일의 해시). 해시를 다 낸 뒤의 확인과 쓰기는 동기로 한 번에 끝난다.
 import YAML from 'yaml'
@@ -8,7 +8,7 @@ import * as C from '@rw/core/contract/tasks'
 import type { Task, TaskMarks } from '@rw/core/contract/tasks'
 import { t as tl } from './i18n.js'
 import { readSections, scanSections, writesFormat2 } from './taskFormat2.js'
-import { compareMark, filePaths, markOf, planClaims, takePrints, trackedPaths, unmoved } from './taskMarks.js'
+import { compareMark, filePaths, markOf, planClaims, takePrints, trackedPaths, unmoved, type Prints } from './taskMarks.js'
 import { lowerVerdict, readFormat2 } from './taskReport2.js'
 import { readTask, saveTask, stamp } from './tasks.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
@@ -29,7 +29,7 @@ function mine(wb: Workbench, id: string): Task2 {
 /** 머리말을 고치고, text가 있으면 그 절의 글을 바꾼다. 다른 절의 바이트는 그대로다 */
 const edit = (wb: Workbench, t: Task2, change: (doc: YAML.Document) => void, section?: { n: 1 | 5; text: string }): Task => saveTask(wb, t, (content) => editedText(content, change, section))
 
-/** edit가 쓸 글. 「새 대화에 맡기기」는 대화를 열기 전에 이것으로 먼저 검사한다 (taskStart.ts) */
+/** edit가 쓸 글. 하위 대화에 넘기기는 대화를 열기 전에 이것으로 먼저 검사한다 (taskStart.ts) */
 export function editedText(content: string, change: (doc: YAML.Document) => void, section?: { n: 1 | 5; text: string }): string {
   const m = frontMatter(content)
   if (!m) throw new WorkbenchError(409, tl('머리말이 없는 파일입니다.', 'The file has no front matter.'))
@@ -73,7 +73,7 @@ export function saveOpinion(wb: Workbench, id: string, body: z.output<typeof C.O
   return edit(wb, t, () => undefined, { n: 5, text: body.text })
 }
 
-/** 끝낼 조건 확인: 주장이 없고 보고가 있는 작업만. 본 보고와 1절이 그대로일 때만 */
+/** 완료 조건 확인: 주장이 없고 보고가 있는 작업만. 본 보고와 1절이 그대로일 때만 */
 export function confirmEnd(wb: Workbench, id: string, body: z.output<typeof C.EndConfirmBody>, now = new Date()): Task {
   const t = mine(wb, id)
   if (t.v2.closed) throw closed()
@@ -154,10 +154,10 @@ export async function judgeClaim(wb: Workbench, library: string | undefined, id:
   }))
 }
 
-/** 열 때의 비교: 주장마다 지금 지문(판정 요청에 싣는다)과, 승인한 주장은 판정 때와 견준 결과. 파일은 쓰지 않는다 */
-export async function readMarks(wb: Workbench, library: string | undefined, id: string): Promise<Omit<TaskMarks, 'delivery'>> {
+/** 열 때의 비교: 주장마다 지금 지문(판정 요청에 싣는다)과, 승인한 주장은 판정 때와 견준 결과. 파일은 쓰지 않는다. done = the files this request already hashed (taskMarks.ts Prints) */
+export async function readMarks(wb: Workbench, library: string | undefined, id: string, done?: Prints): Promise<Omit<TaskMarks, 'delivery'>> {
   const t = readFormat2(wb, id)
-  const prints = await takePrints(planClaims(wb, id, t.v2.claims, library))
+  const prints = await takePrints(planClaims(wb, id, t.v2.claims, library), false, done)
   const claims = t.v2.claims.flatMap((c, i) => { const p = prints[i]; return p ? [compareMark(wb, c, p)] : [] })
   const results = Object.fromEntries(claims.flatMap((c) => (c.result ? [[c.id, c.result]] : [])))
   return { hash: t.hash, status: taskStatus({ ...t.v2, resultAt: t.resultAt }, results), claims }

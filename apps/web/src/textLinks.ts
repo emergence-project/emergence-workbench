@@ -3,8 +3,12 @@ export type TextPart = { kind: 'text' | 'url'; text: string }
 
 const URL_RE = /https?:\/\/[^\s<>"'`「」『』]+/g
 // 주소 끝에 붙은 문장 부호는 주소가 아니다 (괄호는 짝이 없을 때만 뺀다)
-const TRAIL = /[.,;:!?。、)\]]+$/
+const STOP = /[.,;:!?。、]/
 const STOPS = /[.,;:!?。、]+$/
+const count = (s: string, ch: string): number => s.split(ch).length - 1
+/** A closing bracket at the end belongs to the address only while the address itself opened it: count both, do not just look for one opener */
+const extraClose = (url: string): boolean =>
+  (url.endsWith(')') && count(url, ')') > count(url, '(')) || (url.endsWith(']') && count(url, ']') > count(url, '['))
 const HANGUL_TAIL = /(?<=[A-Za-z0-9_\-)\]])[가-힣]+$/
 
 export function textLinks(text: string): TextPart[] {
@@ -13,13 +17,8 @@ export function textLinks(text: string): TextPart[] {
   for (const m of text.matchAll(URL_RE)) {
     // 영문 · 숫자 · 닫는 괄호 뒤에 바로 붙은 한글(조사 「…를」 「…)입니다.」)은 주소가 아니다. 한글 경로(/wiki/한글)는 그대로 둔다
     let url = m[0].replace(STOPS, '').replace(HANGUL_TAIL, '')
-    const tail = TRAIL.exec(url)?.[0] ?? ''
-    if (tail) {
-      let cut = tail.length
-      // 주소 안에 여는 괄호가 있으면 닫는 괄호 하나는 주소의 것
-      if (tail.startsWith(')') && url.slice(0, -tail.length).includes('(')) cut -= 1
-      url = url.slice(0, url.length - cut)
-    }
+    // Drop trailing punctuation and every closing bracket the address did not open: `(https://doi.org/10.1016/0012-365X(93)90340-Y)` ends at `Y`
+    while (STOP.test(url.at(-1) ?? '') || extraClose(url)) url = url.slice(0, -1)
     if (!/^https?:\/\/[^/]+\.[^/]/.test(url) && !/^https?:\/\/localhost|^https?:\/\/127\./.test(url)) continue
     if (m.index! > at) out.push({ kind: 'text', text: text.slice(at, m.index) })
     out.push({ kind: 'url', text: url })

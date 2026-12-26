@@ -9,7 +9,7 @@ import { agentChatsApi, mockupUrl, type Attach } from './api'
 import { ATTACH_NAME } from './ChatChips'
 import { filePicture, useOpenFromChat } from './chatOpen'
 import { t } from './i18n'
-import { fileChipClass, FileMark, splitLine } from './fileIcons'
+import { fileChipClass, FileMark, LINE_TAIL, splitLine } from './fileIcons'
 import { Tag } from './parts/Tag'
 import type { GalleryPicture } from './PictureGallery'
 import { qk } from './queries'
@@ -27,7 +27,8 @@ export function appFilePath(s: string): string | null {
   return looksLikeRepoPath(path.replace(/^\//, '')) && !/(?:^|\/)mockups\/[^/]+$/.test(path) ? path : null
 }
 
-const BARE_PATH = /(?<![\w./:@~%#?=&-])(?:\.?\/)?(?:[\w.@-]+\/)+[\w.@-]*\.[A-Za-z][A-Za-z0-9]{0,7}(?::\d+(?:-\d+)?)?(?![\w/])/g
+// The line number part is splitLine's own (LINE_TAIL): a second copy here once took `:12` of `a.ts:12:5` and left `:5` as text
+const BARE_PATH = new RegExp(`(?<![\\w./:@~%#?=&-])(?:\\.?\\/)?(?:[\\w.@-]+\\/)+[\\w.@-]*\\.[A-Za-z][A-Za-z0-9]{0,7}(?:${LINE_TAIL})?(?![\\w/])`, 'g')
 /** 감싸지 않은 글을 경로와 나머지로 나눈다 */
 export function splitAppPaths(text: string): { text: string; path?: string }[] {
   const out: { text: string; path?: string }[] = []

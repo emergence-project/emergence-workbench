@@ -3,7 +3,7 @@ id: outside-agents
 card: feature
 tier: default
 status: done
-definition: layout/feedback
+definition: ext/feedback
 port: feedback
 mcp: [feedback_turns, feedback_read, feedback_answer, feedback_release]
 title: { ko: 앱 밖 에이전트의 피드백 처리, en: Feedback handling by agents outside the app }

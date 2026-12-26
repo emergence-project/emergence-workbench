@@ -10,6 +10,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { AskSince } from '@rw/core/contract/agentChats'
+import { cutCommand } from './agentAskFull.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
 
@@ -44,6 +45,12 @@ function stable(v: unknown): string {
 
 export const matchOf = (tool: string, input: Record<string, unknown>): string =>
   crypto.createHash('sha256').update(`${tool}\n${stable(input)}`).digest('hex')
+
+/** 물을 때 적어 둘 것 (agentChatsRun.ts): 판정 v의 열쇠 · 이름 · 토글, 잘린 명령의 전문, 작업 폴더의 상태 */
+export function askMetaOf(match: string, v: { summary: string; key: string; label: string; turnOn?: AskMeta['turnOn'] | undefined; plan?: string | undefined }, input: Record<string, unknown>, base: AskBase | undefined): AskMeta {
+  const cmd = cutCommand(v.summary, v.key, input)
+  return { match, key: v.key, label: v.label, ...(cmd && { cmd }), ...(v.turnOn && { turnOn: v.turnOn }), ...(v.plan !== undefined && { plan: true as const }), ...(base && { base }) }
+}
 
 const quiet = <T>(p: Promise<T>): Promise<T | undefined> => p.catch(() => undefined)
 const opts = { timeout: GIT_TIMEOUT.read }

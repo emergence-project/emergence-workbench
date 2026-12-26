@@ -10,10 +10,12 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { Chat } from '@rw/core/contract/agentChats'
 import type { RunRecord, TaskMarks, TaskRuns } from '@rw/core/contract/tasks'
-import { hasNoteSwitch } from '@rw/core'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner, RunInput } from './agentChats.js'
 import { buildApp } from './app.js'
+import { codexBoxFor, CODEX_TESTED } from './codexBox.js'
+import { wallFor, wallsHere } from './envFolders.js'
+import { isInside } from './fsutil.js'
 import { fixture } from './testkit.js'
 
 type Make = (appChat?: string, central?: boolean, chat?: string) => McpServer
@@ -21,6 +23,18 @@ const got: { make?: Make } = {}
 vi.mock('./agentMcpHttp.js', async (orig) => {
   const real = await orig<typeof import('./agentMcpHttp.js')>()
   return { ...real, registerChatMcp: (app: Parameters<typeof real.registerChatMcp>[0], make: Make) => { got.make = make; return real.registerChatMcp(app, make) } }
+})
+
+/** 벽이 선 맥처럼 돌릴 때만 켠다 (CI는 리눅스): 대화의 임시 폴더는 시험 폴더 안에 만들고, Codex의 벽을 짜는 곳이 청한 이름을 적는다 */
+const mac = vi.hoisted(() => ({ on: false, dir: '', walled: [] as string[] }))
+vi.mock('./envFolders.js', async (orig) => {
+  const real = await orig<typeof import('./envFolders.js')>()
+  const over: Pick<typeof real, 'wallsHere' | 'walls' | 'ownTemp' | 'wallForRun'> = {
+    wallsHere: () => mac.on || real.wallsHere(), walls: (...a) => mac.on || real.walls(...a),
+    ownTemp: (s) => { if (!mac.on) return real.ownTemp(s); const d = path.join(mac.dir, s); fs.mkdirSync(d, { recursive: true }); return d },
+    wallForRun: async (...a) => { if (!mac.on) return real.wallForRun(...a); mac.walled.push(a[2]); return undefined },
+  }
+  return { ...real, ...over }
 })
 
 const RID = 'sample-research', R = `/api/researches/${RID}`, AGENT = { 'x-rw-agent': 'claude-code' }
@@ -33,7 +47,9 @@ async function* turn(input: RunInput, prompt: string) {
   yield { type: 'text' as const, text: '네.' }
   yield { type: 'result' as const, ok: true }
 }
+const briefs = new Map<string, string>()
 const runner: AgentRunner = async function* (input) {
+  briefs.set(input.chat!, input.brief)
   const it = input.inbox![Symbol.asyncIterator]()
   for (let prompt: string | undefined = input.prompt; prompt !== undefined;) { yield* turn(input, prompt); const x = await it.next(); prompt = x.done ? undefined : x.value.prompt }
 }
@@ -122,15 +138,13 @@ describe('독립 검산 (명세 110)', () => {
     expect((await check(first, {}, AGENT)).statusCode).toBe(403)
   })
 
-  it('C2 도구는 record_run · wake_later · chat_title과 읽기만 남고, 노트 쓰기 스위치가 없다', async () => {
+  it('C2 도구는 record_run · wake_later · chat_title과 읽기만 남고', async () => {
     const { chat } = await opened(first), c = await client(chat), tools = (await c.listTools()).tools
     expect(tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name).filter((x) => !['wake_later', 'chat_title'].includes(x))).toEqual(['record_run'])
     expect(tools.map((t) => t.name)).not.toContain('list_tasks')
     expect(c.getInstructions()).not.toContain('report_task')
     const row = await chatOf(chat)
     expect(row.asked).toEqual({ kind: 'run-check', task: taskId, run: first })
-    expect(hasNoteSwitch(row)).toBe(false)
-    expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${chat}/note-tools`, payload: { on: true } })).statusCode).toBeGreaterThanOrEqual(400)
   })
 
   it('C2 다른 대상 · 보고 · 다른 칸의 기록을 거절한다', async () => {
@@ -172,7 +186,12 @@ describe('독립 검산 (명세 110)', () => {
     const before = shot()
     const { chat, dir, prompt } = await opened(first)
     expect(shot()).toEqual(before)
-    if (process.platform !== 'win32') expect(dir).toMatch(/^\/tmp\/claude\/rw-check-/) // 격리가 쓰기를 여는 자리
+    // 검산 대화가 읽고 쓰는 자리: 벽이 서면 벽이 여는 폴더 안, 아니면 격리가 쓰기를 여는 /tmp/claude
+    if (wallsHere()) {
+      const wall = wallFor({ cwd: repo, configDir: path.join(tmp, 'config'), folders: { read: [], write: [], files: [] }, tools: [], readOnly: false })!
+      for (const open of [wall.dirs, wall.opened]) expect(open.some((d) => isInside(d, fs.realpathSync(dir))), dir).toBe(true)
+      expect(dir).toMatch(/^\/tmp\//) // 명령 판정이 임시 폴더로 보는 꼴
+    } else if (process.platform !== 'win32') expect(dir).toMatch(/^\/tmp\/claude\/rw-check-/)
     expect(fs.readFileSync(path.join(dir, 'run.py'), 'utf8')).toBe('print(0.23)\n')
     expect(fs.readFileSync(path.join(dir, '한글 폴더/입력.csv'), 'utf8')).toBe('1\n')
     expect(fs.existsSync(path.join(dir, 'workbench/tasks'))).toBe(false)
@@ -184,6 +203,22 @@ describe('독립 검산 (명세 110)', () => {
     fs.writeFileSync(path.join(dir, 'results/out.csv'), 'eta\n0.99\n')
     await ok(report(chat, { result: 'no-criterion', diff: '0.76' }))
     expect((await seen()).items.filter((i) => i.now !== 'match')).toEqual([])
+  })
+
+  it.skipIf(process.platform === 'win32')('C4 벽이 선 맥의 Codex 대화는 사본을 자기 임시 폴더에 받는다 (12/26)', async () => {
+    mac.on = true; mac.dir = path.join(tmp, 'temps')
+    try {
+      const { chat, dir } = await opened(first, { start: { agent: 'codex' } })
+      expect((await chatOf(chat)).agent).toBe('codex')
+      expect(fs.readFileSync(path.join(dir, 'run.py'), 'utf8')).toBe('print(0.23)\n')
+      // Codex의 벽을 짜는 곳이 같은 이름의 임시 폴더를 연다: 이름이 어긋나면 사본을 읽지 못한다
+      const bin = path.join(tmp, 'codex'); fs.writeFileSync(bin, `#!/bin/sh\necho "codex-cli ${CODEX_TESTED}0"\n`, { mode: 0o755 })
+      await codexBoxFor({ cwd: repo, chat, write: 'notes', mode: 'edit', extraDirs: [], folders: { read: [], write: [], files: [] } }, path.join(tmp, 'config'), bin, process.env)
+      expect(mac.walled).toHaveLength(1)
+      expect(isInside(path.join(fs.realpathSync(mac.dir), mac.walled[0]!), fs.realpathSync(dir)), dir).toBe(true)
+      // Claude 대화의 자리는 그대로 (임시 폴더의 이름이 세션 id라 열기 전에는 모른다)
+      expect(isInside(mac.dir, (await opened(first)).dir)).toBe(false)
+    } finally { mac.on = false }
   })
 
   it('C4 해시가 다르거나 없는 입력은 검산 불가로 적게 알린다', async () => {

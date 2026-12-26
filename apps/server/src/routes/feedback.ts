@@ -4,7 +4,7 @@ import * as C from '@rw/core/contract/feedback'
 import { parseBody, replies } from '../contract.js'
 import fs from 'node:fs'
 import path from 'node:path'
-import { addFeedbackComment, appendFeedback, editFeedback, editFeedbackNote, feedbackAccount, feedbackStatusError, listAllFeedback, listFeedback, publishFeedback, PublishError, setFeedbackReview, unpublishedFeedback } from '../feedback.js'
+import { addFeedbackComment, appendFeedback, editFeedback, editFeedbackNote, feedbackAccount, feedbackStatusError, listAllFeedback, listFeedback, publishFeedback, PublishError, FEEDBACK_TEXT_MAX, setFeedbackReview, unpublishedFeedback } from '../feedback.js'
 import { feedbackVerdictError } from '../feedbackVerdict.js'
 import { WorkbenchError, assertRealInside } from '../workbench.js'
 import { commitChecker, prChecker } from '../commitsInApp.js'
@@ -18,7 +18,8 @@ import { CLAIM_TTL_MS, isLiveClaim, lastTouched, readClaims, releaseClaims } fro
 import { exportFeedback, importFeedback, senderId } from '../feedbackBundle.js'
 import { MOCKUP_FILE, mockupType } from '../feedbackMockups.js'
 import { reportEditNote } from '../feedbackSpec.js'
-import { feedbackBucket } from '@rw/core'
+import { approvableLines, feedbackBucket, handledRef } from '@rw/core'
+import { chatWorks, talkingNow } from '../feedbackTalking.js'
 import { revealInFinder } from '../materials.js'
 import { repoInfo } from '../gitsync.js'
 import os from 'node:os'
@@ -141,8 +142,9 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     const entries = opts.feedbackDir ? listAllFeedback(opts.feedbackDir) : []
     if (inApp) {
       await Promise.all(entries.map(async (e) => {
-        if (!e.status?.commit) return
-        const c = e.status.commit
+        // commit이 없으면 처리 첫 줄의 「(#n)」 (12/25 피드백 13:44: 화면은 그 PR을 보이는데 ✓는 붙지 않았다)
+        const c = handledRef(e.status)
+        if (!c) return
         const prs = [...c.matchAll(/#(\d+)/g)].map((m) => Number(m[1]))
         const v = (await inApp(c)) ?? (prs.length && prInApp ? await allIn(prs, prInApp) : undefined)
         if (v !== undefined) e.inApp = v
@@ -156,6 +158,8 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
         if (isLiveClaim(c, lastTouched(e))) e.claim = { machine: c.machine, at: c.at, until: new Date(Date.parse(c.at) + CLAIM_TTL_MS).toISOString() }
       }
     }
+    const chats = ctx.agentChats, talks = chats?.list().filter(chatWorks).map((c) => chats.get(c.id)) ?? []
+    for (const e of entries) if (talkingNow(e, talks)) e.talking = true
     // 예제 모드는 예제 계정 (githubRepos.ts의 예제 저장소 주인과 같다)
     const user = opts.sandbox ? 'example-user' : opts.feedbackDir ? await (account ??= feedbackAccount(opts.feedbackDir)) : null
     return { enabled: !!opts.feedbackDir, entries, user, statusError: opts.feedbackDir ? feedbackStatusError(opts.feedbackDir) : null }
@@ -215,8 +219,9 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     if (!opts.feedbackDir) throw new WorkbenchError(404, t('피드백 폴더가 설정되지 않았음', 'No feedback folder is set'))
     const b = parseBody(C.FeedbackCommentBody, req.body)
     if (!b.note.trim()) throw new WorkbenchError(400, t('키와 내용이 필요함', 'key and note are required'))
+    notTooLong(b.note)
     if (!listAllFeedback(opts.feedbackDir).some((e) => e.key === b.key)) throw new WorkbenchError(404, t('그 피드백을 찾지 못했습니다', 'That feedback was not found'))
-    const comment = addFeedbackComment(opts.feedbackDir, b.key, b.note.slice(0, 4000))
+    const comment = addFeedbackComment(opts.feedbackDir, b.key, b.note)
     scheduleAutoPublish()
     ctx.feedbackSaved?.()
     return { comment }
@@ -245,7 +250,8 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     if (!opts.feedbackDir) throw new WorkbenchError(404, t('피드백 폴더가 설정되지 않았음', 'No feedback folder is set'))
     const b = parseBody(C.FeedbackNoteBody, req.body)
     if (!b.note.trim()) throw new WorkbenchError(400, t('키 · 시각 · 내용이 필요함', 'key, at and note are required'))
-    if (!editFeedbackNote(opts.feedbackDir, b.key, b.at, b.note.slice(0, 4000))) throw new WorkbenchError(404, t('그 글을 찾지 못했습니다', 'That message was not found'))
+    notTooLong(b.note)
+    if (!editFeedbackNote(opts.feedbackDir, b.key, b.at, b.note)) throw new WorkbenchError(404, t('그 글을 찾지 못했습니다', 'That message was not found'))
     scheduleAutoPublish()
     return { ok: true }
   })
@@ -262,6 +268,7 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     if (!opts.feedbackDir) throw new WorkbenchError(404, t('피드백 폴더가 설정되지 않았음', 'No feedback folder is set'))
     const b = parseBody(C.EditFeedbackBody, req.body)
     if (b.text !== null && !b.text.trim()) throw new WorkbenchError(400, t('내용이 필요함 (지우려면 text: null)', 'text is required (to delete, send text: null)'))
+    if (b.text !== null) notTooLong(b.text)
     if (!editFeedback(opts.feedbackDir, b, b.text, b.kind)) throw new WorkbenchError(404, t('그 피드백을 찾지 못했습니다', 'That feedback was not found'))
     scheduleAutoPublish()
     return { ok: true }
@@ -275,9 +282,9 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     // 이 길은 피드백 화면의 길이다 (에이전트 도구는 /api/agent-chats/:id/feedback/answer로만 판정을 적는다. 앱 밖 입구 /api/agent-feedback/answer는 판정을 받지 않는다). MCP 입구가 붙이는 x-rw-agent가 있으면 화면이 아니다:
     // 뒤에 이 길을 부르는 도구가 생겨도 확인 전 중앙 대화의 글을 대신 확인하지 못하게 (12/1)
     const via = req.headers['x-rw-agent'] === undefined ? 'screen' : 'agent'
-    const bad = b.verdict !== null && feedbackVerdictError(item, b.verdict, b.note, via)
+    const bad = b.verdict !== null && feedbackVerdictError(item, b.verdict, b.note, via, b.part)
     if (bad) throw new WorkbenchError(400, bad)
-    const review = setFeedbackReview(opts.feedbackDir, b.key, b.verdict, b.note)
+    const review = setFeedbackReview(opts.feedbackDir, b.key, b.verdict, b.note, undefined, b.part ? approvableLines(item) : undefined)
     scheduleAutoPublish()
     ctx.feedbackSaved?.()
     return { review }
@@ -286,6 +293,7 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     if (!opts.feedbackDir) throw new WorkbenchError(404, t('피드백 폴더가 설정되지 않았음', 'No feedback folder is set'))
     const b = parseBody(C.NewFeedbackBody, req.body)
     if (!b.text.trim()) throw new WorkbenchError(400, t('내용이 필요함', 'text is required'))
+    notTooLong(b.text)
     const entry = appendFeedback(opts.feedbackDir, { ...b, version: appVersion() })
     scheduleAutoPublish()
     ctx.feedbackSaved?.()
@@ -293,6 +301,11 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
   })
   // 중앙 대화의 feedback_add(POST /api/agent-central/feedback/add)는 이제 여기서 쓰지 않는다 (12/1): 중앙 대화에 카드를 열고, 사용자가 카드에서 올리기를 눌러야 적힌다 (routes/agentCentral.ts)
   ctx.feedbackVersion = appVersion
+}
+
+/** 한도를 넘는 글은 자르지 않고 거절한다: 화면은 적던 글을 그대로 두고 까닭을 보인다 */
+function notTooLong(text: string): void {
+  if (text.trim().length > FEEDBACK_TEXT_MAX) throw new WorkbenchError(400, t(`글이 너무 깁니다 (${text.trim().length}자, 한 번에 ${FEEDBACK_TEXT_MAX}자까지). 나눠서 보내세요`, `The text is too long (${text.trim().length} characters, up to ${FEEDBACK_TEXT_MAX} at once). Send it in parts`))
 }
 
 /** PR 번호가 모두 지금 도는 앱에 들어 있는가 (하나라도 모르면 undefined) */

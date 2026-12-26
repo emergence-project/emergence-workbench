@@ -16,25 +16,29 @@ import { qk } from './queries'
 import { RightSideTabs, useTakeSection, type PaneTab, type SideTab, type useSideColumn } from './WorkAside'
 import { CONTEXT_SECTION } from './CentralFresh'
 import { ChatContext } from './AgentChatContext'
+import { ChatCi } from './AgentChatCi'
 import { secondsName } from './WorkLog'
 import { otherAppName, scopeName } from './AgentProjectPick'
 import { AgentChip, effortsOf, familyName, familyOf, useModels } from './AgentPick'
+import { envName, guideRoute } from './agentGuideNames'
 import { isClaude } from './agentKind'
 import { paneTabIn, paneTabsFor } from './agentPaneTab'
 import { useRoom } from './CentralRoom'
 import { EFFORT_NAME, effortLabel } from './ModelPick'
 import { SpendBar } from './ConsoleSpend'
 import { tokensName } from './agentTokens'
+import { SpecLink } from './specLink'
 import { IconButton, TextButton } from './parts/Button'
 
 /**
  * 「이 대화」 칸 맨 위 「기본정보」 (11/30 시안 chat-screen 1절 안 C: 대화 머리의 둘째 줄을 여기로, 문서 정보 칸과 같은 양식):
- * 담당 영역(12/1 피드백: 에이전트가 고칠 수 있는 곳과 읽기만 하는 곳) · 종류(직접 연 대화 · 기록의 질문 · 지시 · 중앙, 중앙의 하위 대화면 「중앙의 하위 대화 ›」) · 상태 · PR · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더
+ * 담당 영역(12/1 피드백: 에이전트가 고칠 수 있는 곳과 읽기만 하는 곳) · 종류(직접 연 대화 · 기록의 질문 · 지시 · 중앙, 중앙의 하위 대화면 「중앙의 하위 대화 ›」) · 상태 · PR · CI(12/23, AgentChatCi.tsx) · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더
  */
 export function ChatBasic({ chat }: { chat: Chat }) {
   const projects = useProjects()
   const topics = useQuery({ queryKey: qk.topics(chat.rid), queryFn: () => api.research(chat.rid).topics(), enabled: chat.scope.kind === 'topic' }).data
   const account = useChatAccount(chat)
+  const env = chat.rid === CENTRAL_RID ? 'central' : chat.rid === APP_RID ? 'app' : 'project'
   // 바깥 단추(Finder · 터미널)는 이 컴퓨터에서 연 화면 · 이 컴퓨터의 대화만 (터미널 칸과 같은 가림)
   const here = useTerminalAvailable() && !chat.machine
   return (
@@ -43,11 +47,15 @@ export function ChatBasic({ chat }: { chat: Chat }) {
       <dl className="ac-info-list">
         <ChatArea chat={chat} projects={projects} topics={topics} />
         <dt>{t('종류', 'Kind')}</dt><dd>{chat.rid === CENTRAL_RID ? t('중앙', 'Central') : chatGroupName(chat)}
-          {chat.parent && <> · <TextButton data-ui="중앙 작업 현황으로" data-tip={t('중앙의 작업 현황에서 다른 맡긴 일과 함께 보기', 'See it with the other handed-off work in Central')} onClick={() => go({ page: 'agent', id: chat.parent })}>{t('중앙의 하위 대화 ›', 'Central sub-conversation ›')}</TextButton></>}</dd>
-        <dt>{t('상태', 'State')}</dt><dd>{stateName(chat)} · {relativeTime(Date.parse(chat.updated))}{inBackground(chat) && <span data-ui="대화 백그라운드 명령"> · {t(`백그라운드 명령 ${chat.tasks}개`, `${chat.tasks} background command${chat.tasks! > 1 ? 's' : ''}`)}</span>}{chat.archived && <span className="muted"> · {t('보관함', 'Archived')}</span>}</dd>
+          {chat.parent && <> · <TextButton data-ui="중앙 작업 현황으로" data-tip={t('중앙의 작업 현황에서 다른 작업과 함께 보기', 'See it with the other handed-off work in Central')} onClick={() => go({ page: 'agent', id: chat.parent })}>{t('중앙의 하위 대화 ›', 'Central sub-conversation ›')}</TextButton></>}</dd>
+        <dt>{t('상태', 'State')}</dt><dd>{stateName(chat)} · {relativeTime(Date.parse(chat.updated))}{inBackground(chat) && <span data-ui="대화 백그라운드 명령"> · {t(`백그라운드 명령 ${chat.tasks}개`, `${chat.tasks} background command${chat.tasks! > 1 ? 's' : ''}`)}</span>}{chat.archived && <span className="muted"> · {t('보관함', 'Archived')}</span>}{chat.handedTo && <> · <TextButton data-ui="넘겨받은 대화로" onClick={() => go({ page: 'agent', id: chat.handedTo })}>{t('이어서 하는 대화 ›', 'Conversation that continues ›')}</TextButton></>}</dd>
+        {chat.spec && <><dt>{t('맡은 명세', 'Spec')}</dt><dd><SpecLink path={chat.spec} sm={false} /></dd></>}
         {chat.pr && <><dt>PR</dt><dd className="ac-info-out"><TextButton data-ui="대화 PR" href={chat.pr.url} target="_blank" rel="noreferrer">#{chat.pr.number}</TextButton>
           <IconButton sm muted data-ui="PR GitHub에서 열기" data-tip={t('GitHub에서 열기', 'Open on GitHub')} aria-label={t(`GitHub에서 열기 — PR #${chat.pr.number}`, `Open PR #${chat.pr.number} on GitHub`)} href={chat.pr.url} target="_blank" rel="noreferrer">{Icon.external}</IconButton></dd></>}
+        {chat.checks && <ChatCi checks={chat.checks} />}
+        {chat.rid !== DEBATE_RID && <><dt>{t('받는 지침', 'Guidance')}</dt><dd><TextButton data-ui="대화가 받는 지침" data-tip={t('이 대화가 받는 규칙 · 스킬 · 훅', 'Rules, skills and hooks this conversation receives')} onClick={() => go(guideRoute({ kind: 'env', id: env }))}>{envName(env)} ›</TextButton></dd></>}
         <dt>{t('컴퓨터', 'Computer')}</dt><dd>{chat.machine ?? t('이 컴퓨터', 'This computer')}</dd>
+        {chat.isolated !== undefined && <><dt>{t('격리', 'Isolation')}</dt><dd data-ui="대화 격리" data-tip={chat.isolated ? t('명령은 이 환경의 폴더 안에서 묻지 않고 돕니다. 밖은 막습니다', 'Commands run in the folders of this environment without asking. Anything outside is blocked') : t('이 대화의 명령은 격리되지 않아 권한에 따라 묻습니다', 'Commands of this conversation are not isolated and ask as its permissions say')}>{chat.isolated ? t('격리됨', 'Isolated') : t('격리 없음', 'Not isolated')}{!chat.isolated && chat.unboxed && <span className="muted" data-ui="격리하지 못한 이유"> · {unboxedText(chat.unboxed)}</span>}</dd></>}
         {account && <><dt>{t('계정', 'Account')}</dt><dd data-ui="대화 계정" title={[account.email, account.plan].filter(Boolean).join(' · ') || undefined}>{account.name}{account.spend && <span className="muted"> · {t('API 사용량 청구', 'API usage billing')}</span>}</dd></>}
         {account?.spend && <><dt>{t('콘솔 지출', 'Console spend')}</dt><dd><SpendBar s={account.spend} /></dd></>}
         <dt>{t('시작', 'Started')}</dt><dd>{when(chat.created)} <span className="muted">· {t('마지막', 'last')} {when(chat.updated)}</span></dd>
@@ -77,13 +85,21 @@ function ChatArea({ chat, projects, topics }: { chat: Chat; projects?: { id: str
     : chat.rid === LIBRARY_RID ? t('개념노트를 고칩니다 · 연구 프로젝트는 읽기만', 'Edits concept notes · research projects are read-only')
       : s.kind === 'all' ? t('이 프로젝트 밖은 고칠 때마다 묻습니다', 'Asks each time before changing outside this project')
         : s.kind === 'project' ? t('다른 프로젝트와 개념노트는 읽기만', 'Other projects and concept notes are read-only')
-          : t('이 범위 밖은 읽기만 (다른 프로젝트 · 개념노트 포함)', 'Read-only outside this scope (other projects and concept notes too)')
+          : t('노트는 이 범위만, 코드는 이 프로젝트 안에서 · 다른 프로젝트와 개념노트는 읽기만', 'Notes only in this scope, code inside this project · other projects and concept notes are read-only')
   return <><dt>{t('담당 영역', 'Works in')}</dt><dd data-ui="대화 담당 영역"><span className="ac-info-area">{where}</span><span className="muted ac-info-sub">{rest}</span></dd></>
 }
 
 /** 터미널에서 이어 하기는 맥만 (osascript로 터미널 앱을 연다) */
 const onMac = !onWindows && typeof navigator !== 'undefined' && /Mac/.test(navigator.userAgent)
 const outside = (run: () => Promise<unknown>) => { run().catch((e: unknown) => flash(e instanceof Error ? e.message : String(e), undefined, { error: true })) }
+/** Codex 대화를 격리하지 못한 이유 (서버 codexBox.ts) */
+const unboxedText = (why: NonNullable<Chat['unboxed']>): string => ({
+  version: t('시험하지 않은 Codex 버전', 'This Codex version was not tested'),
+  config: t('작업 폴더에 Codex 설정(.codex)이 있음', 'The work folder has Codex settings (.codex)'),
+  login: t('git 설정에 원격 저장소의 로그인이 적혀 있음', 'The git settings hold a sign-in for a remote repository'),
+  mcp: t('Codex 설정의 다른 MCP 서버를 끌 수 없음', 'Other MCP servers in the Codex settings could not be turned off'),
+  check: t('막히는 것을 확인하지 못함', 'The blocking could not be confirmed'),
+})[why]
 const when = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
 
 
@@ -99,7 +115,10 @@ export function ChatUsage({ chat }: { chat: Chat }) {
   useTakeSection(CONTEXT_SECTION, () => ref.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
   const billed = !!useChatAccount(chat)?.spend
   const results = chat.items.filter((i): i is Extract<ChatItem, { kind: 'result' }> => i.kind === 'result')
-  const cost = costOf(results)
+  // 오래된 줄이 잘린 대화(trimmed)는 남은 첫 차례 앞의 누적값부터 (서버 mcpCentralRead.ts와 같은 셈)
+  const [first] = results
+  const before = chat.trimmed && first?.cost !== undefined && first.spent !== undefined ? Math.max(0, first.cost - first.spent) : 0
+  const cost = before + costOf(results)
   const secs = results.reduce((s, r) => s + (r.seconds ?? 0), 0)
   const tokens = results.reduce((s, r) => s + (r.tokens ? r.tokens.in + r.tokens.out : 0), 0)
   return (

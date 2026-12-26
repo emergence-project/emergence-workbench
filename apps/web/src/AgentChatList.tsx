@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { LIBRARY_RID } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type ChatRow } from './api'
 import { ChatLine, newChatIn, useChatList, useProjects } from './AgentChats'
+import { claimsOutside, OutsideLine, useSpecClaims } from './appdocs/claims'
 import { RepoLine } from './ReposPage'
 import { ALL, REPO_PAGE, STATE_GROUP, STATES, stateOf, targetName, useChatTarget, type ListState } from './agentChatGroups'
 import { CHATS_PAGE, ChatsLine } from './AgentChatsPage'
@@ -41,7 +42,9 @@ export function AgentSide({ id, project }: { id?: string; project?: string }) {
   const line = (c: ChatRow) => <ChatLine key={c.id} c={c} on={c.id === id} actions onOpen={() => go({ page: 'agent', id: c.id })} />
 
   /** 접는 묶음 하나: 머리(접기 › · 이름 · 수) */
-  const group = (key: string, name: string, chats: ChatRow[], ui: string) => {
+  const group = (key: string, name: string, chats: ChatRow[], ui: string) => foldable(key, name, ui, chats.length, chats.map(line), chats.filter((c) => c.id === id).map(line))
+  /** rest: 접혀도 보이는 줄 (연 대화) */
+  const foldable = (key: string, name: string, ui: string, n: number, lines: ReactNode, rest?: ReactNode) => {
     const open = !fold.includes(key)
     return (
       <div key={key} className="ac-group" data-ui={ui} data-ui-item={name}>
@@ -49,10 +52,10 @@ export function AgentSide({ id, project }: { id?: string; project?: string }) {
           <button className="ac-group-name" aria-expanded={open} onClick={() => toggle(key)} title={name}>
             <span className="tree-chev" aria-hidden><span>›</span></span>
             <span className="label">{name}</span>
-            <span className="n">{chats.length}</span>
+            <span className="n">{n}</span>
           </button>
         </div>
-        {(open ? chats : chats.filter((c) => c.id === id)).map(line) /* 접혀도 연 대화 줄은 보인다 */}
+        {open ? lines : rest}
       </div>
     )
   }
@@ -69,6 +72,8 @@ export function AgentSide({ id, project }: { id?: string; project?: string }) {
     divider: i === 1 || r === LIBRARY_RID || (i > 1 && targets[i - 1] === APP_RID), ui: '대화 대상', onClick: () => setTarget(r),
   }))
   const states = STATES.filter((s) => byState(s).length)
+  // 앱 밖 에이전트가 맡은 명세 (명세 133): 앱 저장소의 일이라 「전체」와 「앱 수정」에서 보인다. 대화는 여기에 없어 줄은 그 명세로 간다
+  const claims = useSpecClaims(), outside = at === ALL || at === APP_RID ? claimsOutside(claims) : []
 
   return (
     <SideTabs label={t('에이전트', 'Agents')} actions={actions} more={more} moreOn={at !== ALL}>
@@ -83,7 +88,7 @@ export function AgentSide({ id, project }: { id?: string; project?: string }) {
         {/* 목록을 받지 못했으면 빈 묶음("답할 대화가 없습니다") 대신 이유를 보인다 (11/21) */}
         {listQuery.error && !listed ? <EmptyBox>{t(`대화 목록을 불러오지 못했습니다: ${listQuery.error.message}`, `Could not load conversations: ${listQuery.error.message}`)}</EmptyBox>
           /* 빈 묶음은 숨긴다 (11/29 안 A): 대화가 생기면 그 묶음이 나타난다 */
-          : states.length || mains.length ? <>{mains.length > 0 && group('main', t('주 대화', 'Main'), mains, '주 대화 묶음')}{states.map((s) => group(s, STATE_GROUP[s], byState(s), '상태 묶음'))}</> : listed && <EmptyBox>{at === ALL ? t('아직 대화가 없습니다', 'No conversations yet') : t(`${atName}의 대화가 없습니다`, `No conversations in ${atName}`)}</EmptyBox>}
+          : states.length || mains.length || outside.length ? <>{mains.length > 0 && group('main', t('주 대화', 'Main'), mains, '주 대화 묶음')}{states.map((s) => group(s, STATE_GROUP[s], byState(s), '상태 묶음'))}{outside.length > 0 && foldable('outside', t('앱 밖', 'Outside the app'), '앱 밖 묶음', outside.length, outside.map((c) => <OutsideLine key={`${c.pr}${c.spec}`} claim={c} />))}</> : listed && <EmptyBox>{at === ALL ? t('아직 대화가 없습니다', 'No conversations yet') : t(`${atName}의 대화가 없습니다`, `No conversations in ${atName}`)}</EmptyBox>}
       </div>
     </SideTabs>
   )

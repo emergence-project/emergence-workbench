@@ -7,6 +7,7 @@ import { buildApp } from './app.js'
 import { deviceAdded, removeDeviceAccountNow, removeDeviceAccounts, setDeviceRemove, type DeviceRecord } from './devices.js'
 import { DeviceHub, SERVER_FILE, markRemove, readServerConfig, replyFromServer } from './deviceServer.js'
 import { samplePhone } from './phone.js'
+import { SCREEN, passedPassword, withPassword } from './testPassword.js'
 
 let tmp = ''
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); if (tmp) fs.rmSync(tmp, { recursive: true, force: true }) })
@@ -93,16 +94,17 @@ describe('API: 계정 빼기', () => {
     const dir = mk()
     const backup = path.join(dir, 'backup')
     fs.mkdirSync(backup)
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, phone: samplePhone() })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone() })
     try {
-      await app.inject({ method: 'POST', url: '/api/devices/server' })
+      await app.inject({ method: 'POST', headers: SCREEN, url: '/api/devices/server' })
       const secret = readServerConfig([backup])!.secret
       const beat = (r = rec()) => app.inject({ method: 'POST', url: '/api/devices/beat', headers: { 'x-rw-device-key': secret }, payload: r })
       expect((await beat()).json().remove).toBeUndefined()
       const url = '/api/devices/laptop/accounts/claude/lab'
       expect((await app.inject({ method: 'DELETE', url, headers: { 'x-rw-agent': 'claude' } })).statusCode).toBe(403)
-      expect((await app.inject({ method: 'DELETE', url: '/api/devices/laptop/accounts/github/me' })).statusCode).toBe(400)
-      const asked = await app.inject({ method: 'DELETE', url })
+      expect((await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'DELETE', url: '/api/devices/laptop/accounts/github/me' })).statusCode).toBe(400)
+      expect((await app.inject({ method: 'DELETE', url })).statusCode).toBe(403)
+      const asked = await app.inject({ method: 'DELETE', url, headers: { 'x-rw-screen': '1' } })
       expect(asked.statusCode).toBe(200)
       expect(asked.json().devices.find((d: { name: string }) => d.name === 'laptop').removing).toEqual([REF])
       expect((await beat()).json().remove).toEqual([REF])
@@ -128,15 +130,15 @@ describe('API: 계정 빼기', () => {
       return new Response(JSON.stringify(url.endsWith('/beat') ? { devices: [], logout: false, remove: [REF] } : { ok: true }), { status: 200 })
     })
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, phone: samplePhone() })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone() })
     const removed: string[] = []
     setDeviceRemove('claude', { ids: () => ['lab'], remove: (id) => removed.push(id) })
     setDeviceRemove('codex', { ids: () => [], remove: () => {} })
     try {
-      expect((await app.inject({ method: 'DELETE', url: '/api/devices/laptop/accounts/claude/lab' })).statusCode).toBe(200)
+      expect((await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'DELETE', url: '/api/devices/laptop/accounts/claude/lab' })).statusCode).toBe(200)
       expect(calls).toEqual([{ url: 'https://far-server.example/api/devices/remote-remove', key: 's3cret', body: { name: 'laptop', ...REF } }])
       status = 404
-      const old = await app.inject({ method: 'DELETE', url: '/api/devices/laptop/accounts/claude/lab' })
+      const old = await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'DELETE', url: '/api/devices/laptop/accounts/claude/lab' })
       expect(old.statusCode).toBe(502)
       expect(old.json().error).toContain('옛 버전')
       status = 200
@@ -148,12 +150,12 @@ describe('API: 계정 빼기', () => {
   })
 
   it('예제 모드: 맥북의 더한 계정을 빼 볼 수 있고, 기본 로그인에는 번호가 없다', async () => {
-    const app = buildApp({ sandbox: true, configDir: path.join(mk(), 'config') })
+    const app = buildApp({ sandbox: true, ...withPassword(path.join(mk(), 'config')) })
     try {
       const before = (await app.inject({ method: 'GET', url: '/api/devices' })).json()
       const laptop = before.devices.find((d: { name: string }) => d.name === 'laptop')
       expect(laptop.accounts.filter((a: { kind: string }) => a.kind === 'claude')).toEqual([expect.not.objectContaining({ id: expect.anything() }), expect.objectContaining({ id: 'lab' })])
-      const after = (await app.inject({ method: 'DELETE', url: '/api/devices/laptop/accounts/claude/lab' })).json()
+      const after = (await app.inject({ headers: { 'x-rw-screen': '1' }, method: 'DELETE', url: '/api/devices/laptop/accounts/claude/lab' })).json()
       expect(after.devices.find((d: { name: string }) => d.name === 'laptop').removing).toEqual([REF])
     } finally { await app.close() }
   })

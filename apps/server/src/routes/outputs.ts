@@ -30,7 +30,7 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
   /** svg의 레전드 · 글을 끄는 가둔 틀 (늘 같은 쪽, svg는 화면이 넣는다: svgFrame.ts) */
   app.get('/api/outputs/svg-frame', async (_req, reply) => reply.header('content-security-policy', SVG_FRAME_CSP).header('referrer-policy', 'no-referrer').header('cache-control', 'no-cache').type('text/html; charset=utf-8').send(SVG_FRAME))
   /** 프로젝트의 작업물 (최근 판부터) · 모든 판 크기 · 정리해도 될 것 */
-  app.get<{ Params: { rid: string } }>('/api/researches/:rid/outputs', replies(C.OutputList), async (req): Promise<C.OutputList> => listOutputs(wbOf(req.params.rid), undefined, lib(req.params.rid)))
+  app.get<{ Params: { rid: string } }>('/api/researches/:rid/outputs', replies(C.OutputList), async (req): Promise<C.OutputList> => listOutputs(wbOf(req.params.rid), undefined, lib(req.params.rid), false))
   /** 작업물 하나 */
   app.get<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid', replies(C.OutputOne), async (req): Promise<C.OutputOne> => ({ output: readOutput(wbOf(req.params.rid), req.params.oid, lib(req.params.rid)) }))
   /**
@@ -66,7 +66,7 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
     if (b.text !== undefined && agentOf(req) !== null) throw new WorkbenchError(403, t('저장하기 전의 글은 사용자의 화면에서만 그립니다', 'Only the user\'s screen draws unsaved text'))
     const file = outputFile(wbOf(req.params.rid), req.params.oid, b.v)
     if (!/\.tikz$/i.test(file)) throw new WorkbenchError(400, t('tikz 작업물만 이렇게 그립니다', 'Only tikz outputs are drawn this way'))
-    return outputDrawing(b.text ?? await fs.promises.readFile(file, 'utf8'), tikzSetupOf(ctx.registry))
+    return outputDrawing(b.text ?? await fs.promises.readFile(file, 'utf8'), tikzSetupOf(ctx.registry, wbOf(req.params.rid).repo))
   })
   /** 삭제 (사용자가 확인 창에서 누를 때만, 근거로 쓰이면 거절): { baseHash } */
   app.delete<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid', replies(C.OutputOk), async (req): Promise<C.OutputOk> => {

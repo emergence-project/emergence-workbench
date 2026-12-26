@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, CentralChats, criticalOf } from './agentCentral.js'
-import { REPORT_NUDGE } from './agentPrompts.js'
+import { reportNudge } from './agentPrompts.js'
 import { judge, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput } from './agentChats.js'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
 import type { Mem } from './appMemory.js'
@@ -23,6 +23,8 @@ describe('중앙을 저절로 깨우기', () => {
   let release: (() => void) | undefined
   // 앱의 보고 부탁에 어떻게 답할지 (시험마다 바꾼다)
   const nudge = { hold: false, report: false }
+  // [helper] · [taken] 대화가 열린 채 받은 지시
+  const helperGot: string[] = []
   // [web] = 웹 읽기 허락을 기다림, [plan] = 계획 승인을 기다림(계획 모드일 때), [odd] = 모르는 도구 허락을 기다림(자동 모드도 묻는다), [rm] = 지우기 허락을 기다림, [hold] = release까지 일하는 중
   const fake: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
     seen.push(input)
@@ -42,10 +44,43 @@ describe('중앙을 저절로 깨우기', () => {
     } else if (input.prompt.startsWith('[crash]')) {
       yield { type: 'tool', tool: 'Read', input: { file_path: 'notes/a.md' } }
       throw new Error('Claude Code process exited with code 1. stderr: boom')
-    } else if (input.prompt.startsWith(REPORT_NUDGE.slice(0, 40))) {
+    } else if (input.prompt.startsWith(reportNudge().slice(0, 40))) {
       // 앱의 보고 부탁 (11/30): hold면 release까지 일하는 중, report면 보고 절로 답한다
       if (nudge.hold) await new Promise<void>((r) => { release = r })
       yield { type: 'text', text: nudge.report ? '## 보고\n- 바꾼 것: 2절\n- 위치: notes/2절\n- 판단: 없음\n- 남은 일: 없음' : '정리했습니다' }
+    } else if (input.prompt.includes('[helper]')) {
+      // 하위 에이전트를 뒤에서 돌리고 차례를 끝냄 (12/26). release 뒤 끝나고, [goes]면 스스로 이어서 보고한다. 그 뒤의 지시는 inbox로 받는다
+      yield { type: 'job', id: 'h1', patch: { kind: 'agent', title: '조사', bg: true, state: 'running' } }
+      yield { type: 'tasks', count: 1 }
+      yield { type: 'text', text: '하위 에이전트를 기다립니다' }
+      yield { type: 'result', ok: true }
+      await new Promise<void>((r) => { release = r; input.signal.addEventListener('abort', () => r(), { once: true }) })
+      if (input.signal.aborted) return
+      yield { type: 'job', id: 'h1', patch: { state: 'done' } }
+      yield { type: 'tasks', count: 0 }
+      if (input.prompt.includes('[goes]')) {
+        yield { type: 'text', text: '## 보고\n- 결론: 조사 끝' }
+        yield { type: 'result', ok: true }
+      }
+      for await (const x of input.inbox!) { helperGot.push(x.prompt); yield { type: 'text', text: '정리했습니다' }; yield { type: 'result', ok: true } }
+      return
+    } else if (input.prompt.includes('[taken]')) {
+      // 일하는 중에 받은 지시를 실행기가 가져갔지만(inbox는 빔) 에이전트는 아직 읽지 않은 채 차례가 끝남 (12/26)
+      const taken: { prompt: string }[] = []
+      input.control?.({ interrupt: async () => true, unread: () => [...taken] })
+      const it = input.inbox![Symbol.asyncIterator]()
+      const first = await it.next()
+      if (first.done) return
+      taken.push(first.value)
+      yield { type: 'text', text: '앞 일을 했습니다' }
+      yield { type: 'result', ok: true }
+      await new Promise((r) => setTimeout(r, 20))
+      taken.length = 0
+      helperGot.push(first.value.prompt)
+      yield { type: 'text', text: '이어서 했습니다' }
+      yield { type: 'result', ok: true }
+      for (let x = await it.next(); !x.done; x = await it.next()) { helperGot.push(x.value.prompt); yield { type: 'text', text: '정리했습니다' }; yield { type: 'result', ok: true } }
+      return
     } else {
       if (input.prompt.includes('[hold]')) await new Promise<void>((r) => { release = r })
       if (input.signal.aborted) return // 멈춤: Claude Code처럼 결과 없이 끝난다
@@ -65,7 +100,7 @@ describe('중앙을 저절로 깨우기', () => {
     return { chats, c }
   }
   const centralPrompts = () => seen.filter((s) => s.central).map((s) => s.prompt)
-  afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); seen.length = 0; release = undefined; nudge.hold = false; nudge.report = false })
+  afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); seen.length = 0; helperGot.length = 0; release = undefined; nudge.hold = false; nudge.report = false })
 
   it('중앙은 chat_answer를 쓸 수 있다', () => {
     expect(judge(ctx, 'mcp__workbench__chat_answer', {}).kind).toBe('allow')
@@ -173,11 +208,11 @@ describe('중앙을 저절로 깨우기', () => {
     expect(chats.get(kid.id).items.filter((i) => i.kind === 'error' && i.crash)).toHaveLength(2)
     expect(chats.get(c.id).items.some((i) => i.kind === 'user' && i.auto && i.text.includes('「2절」 비정상 종료 (2번째)'))).toBe(true)
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
-    // 하위 대화가 아닌 대화: 작업 현황의 내 차례 줄과 알림
-    const other = chats.create({ rid: 'chiral', text: '[crash] 혼자' })
+    // 하위 대화가 아닌 대화: 알림
+    chats.create({ rid: 'chiral', text: '[crash] 혼자' })
     await vi.waitFor(() => expect(centralPrompts()).toHaveLength(4))
     expect(centralPrompts()[3]).toContain('not your sub-conversation')
-    expect(chats.centralState().crashed).toEqual([expect.objectContaining({ id: other.id, count: 1 })])
+    expect(chats.centralState()).not.toHaveProperty('crashed')
     chats.stopAll()
   })
 
@@ -352,8 +387,8 @@ describe('중앙을 저절로 깨우기', () => {
     const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '2절', task: '다듬어' })
     await vi.waitFor(() => expect(centralPrompts()).toHaveLength(2))
     expect(nudges(chats, kid.id)).toEqual([expect.objectContaining({ text: '보고가 없어 앱이 한 번 다시 부탁했어요', auto: true })])
-    expect(kidPrompts().filter((p) => p === REPORT_NUDGE)).toHaveLength(1)
-    expect(REPORT_NUDGE).toMatch(/^## 보고$/m)
+    expect(kidPrompts().filter((p) => p === reportNudge())).toHaveLength(1)
+    expect(reportNudge()).toMatch(/^## 보고$/m)
     expect(chats.centralState().kids[0]).toMatchObject({ noReport: true, report: '정리했습니다' })
     const p = centralPrompts()[1]!
     expect(p).toContain('report missing: no report section, also after the app asked it once.')
@@ -399,12 +434,70 @@ describe('중앙을 저절로 깨우기', () => {
     await vi.waitFor(() => expect(nudges(chats, kid.id)).toHaveLength(1))
     await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('idle'))
     const mine = kidPrompts()
-    expect(mine.filter((p) => p.includes(REPORT_NUDGE))).toEqual([REPORT_NUDGE])
+    expect(mine.filter((p) => p.includes(reportNudge()))).toEqual([reportNudge()])
     expect(mine.some((p) => p.includes('3절도') && !p.includes('## 보고'))).toBe(true)
     // 부탁은 「3절도」 차례 뒤에 온다
     const items = chats.get(kid.id).items.filter((i) => i.kind === 'user').map((i) => i.text)
     expect(items.indexOf('보고가 없어 앱이 한 번 다시 부탁했어요')).toBeGreaterThan(items.indexOf('3절도'))
     chats.stopAll()
+  })
+
+  it('실행기가 가져갔지만 아직 읽지 않은 지시가 있으면 그 차례가 먼저이고, 부탁은 그 뒤에 (12/26 피드백)', async () => {
+    const { chats } = await make(5)
+    const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '조사', task: '[taken] 조사해' })
+    await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('running'))
+    chats.sendKid(kid.id, '이어서 조사하라')
+    await vi.waitFor(() => expect(helperGot).toHaveLength(2))
+    expect(helperGot[0]).toContain('이어서 조사하라')
+    expect(helperGot[1]).toBe(reportNudge())
+    const texts = chats.get(kid.id).items.flatMap((i) => (i.kind === 'text' || i.kind === 'user' && i.nudge ? [i.text] : []))
+    expect(texts.indexOf('보고가 없어 앱이 한 번 다시 부탁했어요')).toBeGreaterThan(texts.indexOf('이어서 했습니다'))
+    chats.stopAll()
+  })
+
+  it('하위 에이전트가 도는 채 차례를 끝내면 부탁하지도 중앙을 깨우지도 않고, 이어 간 차례의 보고로 한 번 깨운다 (12/26 피드백)', async () => {
+    const { chats } = await make(5)
+    chats.reportWaitMs = 40
+    const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '조사', task: '[helper] [goes] 조사해' })
+    await vi.waitFor(() => { expect(release).toBeDefined(); expect(chats.get(kid.id).state).toBe('idle') })
+    await new Promise((r) => setTimeout(r, 100))
+    expect(nudges(chats, kid.id)).toEqual([])
+    expect(centralPrompts()).toHaveLength(1)
+    release!()
+    await vi.waitFor(() => expect(centralPrompts()).toHaveLength(2))
+    expect(centralPrompts()[1]).toContain('결론: 조사 끝')
+    await new Promise((r) => setTimeout(r, 100))
+    expect(nudges(chats, kid.id)).toEqual([])
+    expect(centralPrompts()).toHaveLength(2)
+    chats.stopAll()
+  })
+
+  it('하위 에이전트가 끝났는데 이어 가지 않으면 잠시 뒤 한 번 부탁한다', async () => {
+    const { chats } = await make(5)
+    chats.reportWaitMs = 40
+    const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '조사', task: '[helper] 조사해' })
+    await vi.waitFor(() => { expect(release).toBeDefined(); expect(chats.get(kid.id).state).toBe('idle') })
+    release!()
+    await vi.waitFor(() => expect(helperGot).toEqual([reportNudge()]))
+    await vi.waitFor(() => expect(centralPrompts()).toHaveLength(2))
+    expect(nudges(chats, kid.id)).toHaveLength(1)
+    chats.stopAll()
+  })
+
+  it('하위 에이전트를 기다리다 앱이 다시 켜지면 보고를 부탁하지 않고 중앙을 깨운다', async () => {
+    const { chats } = await make(5)
+    const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '조사', task: '[helper] 조사해' })
+    await vi.waitFor(() => { expect(release).toBeDefined(); expect(chats.get(kid.id).state).toBe('idle') })
+    chats.stopAll()
+    const dir = dirs.at(-1)!
+    const again = new CentralChats({ dir, runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app: sampleAppWork(path.join(os.tmpdir(), 'rw-wake-wt')) })
+    again.wakeMs = 5
+    const before = centralPrompts().length
+    again.resumeRestarted()
+    await vi.waitFor(() => expect(centralPrompts()).toHaveLength(before + 1))
+    expect(centralPrompts().at(-1)).toContain('하위 에이전트를 기다립니다')
+    expect(nudges(again, kid.id)).toEqual([])
+    again.stopAll()
   })
 
   it('부탁한 차례가 앱이 다시 켜져 끊기면: 끊긴 동안은 「보고 없음」이 아니고, 이어 간 말은 부탁 글이 아닌 마지막 지시를 싣고, 이어 간 차례는 다시 부탁하지 않는다', async () => {
@@ -431,7 +524,7 @@ describe('중앙을 저절로 깨우기', () => {
     expect(nudges(again, kid.id)).toHaveLength(1)
     expect(again.get(kid.id).items.filter((i) => i.kind === 'user' && i.resumed)).toHaveLength(1)
     await new Promise((r) => setTimeout(r, 30))
-    expect(kidPrompts().filter((p) => p === REPORT_NUDGE)).toHaveLength(1)
+    expect(kidPrompts().filter((p) => p === reportNudge())).toHaveLength(1)
     expect(again.centralState().kids.find((k) => k.id === kid.id)!.noReport).toBe(true)
     await vi.waitFor(() => expect(again.get(c.id).state).toBe('idle'))
     again.stopAll()
@@ -455,7 +548,7 @@ describe('중앙을 저절로 깨우기', () => {
     })
     await new Promise((r) => setTimeout(r, 30))
     for (const id of [done.id, crash.id, waits.id, stops.id, alone.id]) expect(nudges(chats, id)).toEqual([])
-    expect(kidPrompts()).not.toContain(REPORT_NUDGE)
+    expect(kidPrompts()).not.toContain(reportNudge())
     // 기다리던 대화도 답을 받아 보고 없이 쉬며 끝나면 그때 한 번 부탁한다
     const ask = chats.get(waits.id).items.find((i) => i.kind === 'ask' && !i.answer)
     chats.answer(waits.id, ask?.kind === 'ask' ? ask.id : '', 'deny')
@@ -509,6 +602,30 @@ describe('중앙을 저절로 깨우기', () => {
     expect(chats.centralState().kids.find((k) => k.id === kid.id)?.ci).toBeUndefined()
     expect(asked.length).toBeGreaterThan(0)
     expect(asked.every((n) => n === chats.get(kid.id).pr?.number)).toBe(true)
+    chats.stopAll()
+  })
+
+  // 12/25 피드백 「파일 잠금」: 일하는 중인 하위 대화는 합침을 보지 않아, 합친 뒤에도 그 PR이 고친 파일을 계속 잡았다
+  it('일하는 중인 하위 대화의 PR이 합쳐져도 merged를 적고, 중앙에 알리는 것은 차례가 끝난 뒤에', async () => {
+    let merged = false
+    const base = sampleAppWork(path.join(os.tmpdir(), 'rw-wake-wt2'))
+    const app: AppWork = { ...base, async prMerged(_d, _b, number) { return merged ? { number: number ?? 234, sha: 'abd' } : undefined } }
+    const { chats, c } = await make(60_000, app)
+    const kid = await chats.openKid({ role: 'app', title: '버튼', task: '고쳐' })
+    await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('idle'))
+    await chats.appSubmit(kid.id, { title: '버튼 고침', body: 'b' })
+    chats.talk('알겠어')
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    const stored = (chats as unknown as { chats: Map<string, { state: string; merged?: string }> }).chats.get(kid.id)!
+    stored.state = 'running'
+    merged = true
+    await chats.tickCentral()
+    expect(stored.merged).toBe('abd')
+    expect(chats.flushWakes()).toBe(false)
+    stored.state = 'idle'
+    await chats.tickCentral()
+    expect(chats.flushWakes()).toBe(true)
+    expect(centralPrompts().at(-1)).toContain('its pull request was merged')
     chats.stopAll()
   })
 

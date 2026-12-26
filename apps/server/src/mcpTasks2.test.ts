@@ -163,6 +163,35 @@ describe('C8 · read_task와 도구 목록', () => {
     }
   })
 
+  // The guide named add_task on a connection where mcpTasks.ts turns it off: the agent called a tool that is not in its list
+  it('연결 안내가 적은 작업 도구는 그 연결에서 켜져 있다: 앱 안 연구 대화는 add_task 대신 report_task의 next를 안내받는다', async () => {
+    const TASK_TOOLS = ['add_task', 'report_task', 'record_run', 'checkpoint_task', 'read_task', 'list_tasks']
+    for (const opts of [{}, { outside: true }, { chat: 'c-1' }] satisfies Parameters<typeof createMcpServer>[0][]) {
+      const c = await connect(opts)
+      const names = new Set((await c.listTools()).tools.map((t) => t.name))
+      const guide = c.getInstructions() ?? ''
+      const named = TASK_TOOLS.filter((n) => new RegExp(`\\b${n}\\b`).test(guide))
+      expect(named.length, JSON.stringify(opts)).toBeGreaterThan(3)
+      for (const n of named) expect(names, `${JSON.stringify(opts)} ${n}`).toContain(n)
+    }
+    const chat = (await connect({ chat: 'c-1' })).getInstructions() ?? ''
+    expect(chat).toContain('next of report_task')
+    expect((await connect({})).getInstructions()).toContain('new work: add_task')
+  })
+
+  // An agent-made format 2 task waits for the user to confirm section 1, but its legacy state is "result": the reply said the new task was already reported
+  it('형식 2 저장소의 add_task 답은 새 작업을 result로 말하지 않고, 사용자가 1절을 확인한다고 알린다', async () => {
+    const c = await connect({ outside: true })
+    const added = await call(c, 'add_task', { title: 'Handoff', task: 'Check eq 3' })
+    expect(added.isError, added.text).toBe(false)
+    expect(added.text).toMatch(/^Added task \S+ \(workbench\/tasks\/.+\.md, format 2: the user confirms section 1 first\)\. Hash: /)
+    expect(added.text).not.toContain('result')
+    const id = /Added task (\S+) /.exec(added.text)![1]!
+    expect(JSON.parse((await call(c, 'read_task', { id })).text)).toMatchObject({ format: 2, v2: { status: { top: 'confirm' } } })
+    const tools = (await c.listTools()).tools
+    expect(tools.find((t) => t.name === 'add_task')!.description).toContain('no kind proposal')
+  })
+
   it('도구 표시를 나눈다: 보고는 덮어씀(destructive), 실행 기록은 덧붙임. 둘 다 연구 쓰기다', async () => {
     const { tools } = await (await connect({ chat: 'c-1' })).listTools()
     const hints = (name: string) => tools.find((t) => t.name === name)!.annotations

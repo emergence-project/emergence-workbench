@@ -6,18 +6,19 @@
 import { Popover } from './parts/Popover'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { LIBRARY_RID, conceptOfRecord, userTurn } from '@rw/core'
+import { LIBRARY_RID, userTurn } from '@rw/core'
 import type { RecordTidy, RecordTurn } from '@rw/core/contract/comments'
 import type { RuleRow } from '@rw/core/contract/rules'
 import { api, APP_RID, CENTRAL_RID, type ChatRow, type FeedbackItem, type ProjectIssues } from './api'
 import { useChatList, stateName, waitLine } from './AgentChats'
-import { asksMe, isUnseen, useSeen } from './agentSeen'
+import { isUnseen, toAnswer, useSeen } from './agentSeen'
 import { feedbackSummary } from './feedbackFormat'
 import { projectColor, countBadge } from './format'
 import { plural, t } from './i18n'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { go } from './router'
+import { openRecord } from './openRecord'
 import { NOTICE_ERRORS as ERRORS, readNoticeErrors } from './flash'
 import { NoticeBanners } from './NoticeBanners'
 import { APP_SELF, FIGURES, NETWORK, PAPERS, useNoticeCounts } from './noticeCounts'
@@ -31,7 +32,7 @@ import { Tag } from './parts/Tag'
 import { IconButton, TextButton } from './parts/Button'
 
 /** 종류 = 처리하러 가는 화면. 질문 · 지시는 기록, 대화는 에이전트 대화 */
-type Kind = 'question' | 'order' | 'task' | 'edit' | 'flow' | 'chat' | 'feedback' | 'update' | 'error' | 'check' | 'repo' | 'about' | 'person' | 'answer' | 'archive' | 'experiment' | 'rule' | 'elsewhere'
+type Kind = 'question' | 'order' | 'task' | 'edit' | 'flow' | 'chat' | 'feedback' | 'update' | 'error' | 'check' | 'repo' | 'about' | 'doc' | 'person' | 'answer' | 'archive' | 'experiment' | 'rule' | 'elsewhere'
 export interface Notice {
   key: string; kind: Kind; text: string
   /** 수로만 아는 알림 가운데 무엇인지로 가르는 것: 수가 같아도 이것이 다르면 새 알림이다 (다른 컴퓨터의 새 프로젝트) */
@@ -46,6 +47,8 @@ export interface Notice {
   n?: number
   /** 같은 대화 · 같은 피드백 항목: 잇달아 온 배너를 한 장으로 겹친다 (bannerQueue.ts) */
   group?: string
+  /** 대화의 알림이면 그 대화 id: 화면에 떠 있는 대화는 배너로 알리지 않는다 */
+  chat?: string
   open?(): void
   /** 읽은 것으로 할 때 함께 할 일: 그 화면이 따로 기억하는 「본 것」에도 적는다 (네트워킹의 본 추천) */
   read?(): void
@@ -62,7 +65,7 @@ export interface Notice {
 const KIND_NAME: Record<Kind, string> = {
   question: t('질문', 'Question'), order: t('지시', 'Instruction'), task: t('작업 결과', 'Task result'), edit: t('수정 검토', 'Edit review'), flow: t('흐름', 'Flow'),
   chat: t('대화', 'Conversation'), feedback: t('피드백', 'Feedback'), update: t('업데이트', 'Update'), error: t('오류', 'Error'),
-  check: t('점검', 'Check'), repo: t('저장소', 'Repository'), about: t('소개', 'About'), person: t('추천', 'Suggestion'), answer: t('답', 'Answer'), archive: t('보관', 'Archive'),
+  check: t('점검', 'Check'), repo: t('저장소', 'Repository'), about: t('소개', 'About'), doc: t('앱 문서', 'App docs'), person: t('추천', 'Suggestion'), answer: t('답', 'Answer'), archive: t('보관', 'Archive'),
   experiment: t('실험', 'Experiment'), rule: t('규칙', 'Rule'), elsewhere: t('다른 컴퓨터', 'Other computer'),
 }
 /** 프로젝트가 아닌 곳의 기호: 레일의 그 화면 아이콘 */
@@ -124,9 +127,8 @@ export function noticesOf({ chats = [], feedback = [], errors = [], records = []
     act: { icon: Icon.update, tip: t('지금 다시 켜기 — 일하는 대화는 다시 켜진 뒤 이어 감', 'Restart now — working conversations resume after the restart'), disabled: update.busy, run: () => void restartFromNotice() },
   })
   for (const r of records) {
-    const concept = r.rid === LIBRARY_RID ? conceptOfRecord(r.target, r.source) : null
     need.push({ key: `record:${r.rid}:${r.target}:${r.id}`, kind: r.kind === '지시' ? 'order' : 'question', need: true, at: recordAt(r.id), place: r.rid, text: oneLine(r.body),
-      open: () => go(r.rid === LIBRARY_RID ? (concept ? { page: 'library', topic: concept } : { page: 'library' }) : { page: 'records', rid: r.rid }) })
+      open: () => openRecord({ rid: r.rid, target: r.target, id: r.id, source: r.source }) })
   }
   const counted: [Kind, Record<string, number> | undefined, (n: number) => string, (rid: string) => void][] = [
     ['task', issues?.tasks, (n) => t(`판단을 기다리는 작업 ${n}개`, `${plural(n, 'task')} awaiting your decision`), (rid) => go({ page: 'tasks', rid })],
@@ -142,8 +144,8 @@ export function noticesOf({ chats = [], feedback = [], errors = [], records = []
     const place = c.rid === CENTRAL_RID ? undefined : c.rid
     if (c.shipped && c.pr) news.push({ key: `shipped:${c.id}`, kind: 'update', need: false, at: c.updated, place: APP_RID, text: `#${c.pr.number} ${c.title}`, open: () => go({ page: 'feedback', ...(c.feedback && { key: c.feedback }) }) })
     else if (c.archived) continue
-    else if (c.state === 'waiting' || c.wait || asksMe(c)) need.push({ key: `agent:${c.id}:${c.updated}`, kind: 'chat', need: true, at: c.updated, place, group: `agent:${c.id}`, text: `${t(`「${c.title}」`, `"${c.title}"`)} ${[stateName(c), waitLine(c.waiting)].filter(Boolean).join(' · ')}`, open: () => go({ page: 'agent', id: c.id }) })
-    else if (c.state === 'error' || unseen(c)) news.push({ key: `agent:${c.id}:${c.updated}`, kind: 'chat', need: false, at: c.updated, place, text: `${t(`「${c.title}」`, `"${c.title}"`)} ${c.state === 'idle' ? t('종료 · 아직 열어 보지 않음', 'Done · not opened yet') : stateName(c)}`, open: () => go({ page: 'agent', id: c.id }) })
+    else if (toAnswer(c)) need.push({ key: `agent:${c.id}:${c.updated}`, kind: 'chat', need: true, at: c.updated, place, group: `agent:${c.id}`, chat: c.id, text: `${t(`「${c.title}」`, `"${c.title}"`)} ${[stateName(c), waitLine(c.waiting)].filter(Boolean).join(' · ')}`, open: () => go({ page: 'agent', id: c.id }) })
+    else if (unseen(c)) news.push({ key: `agent:${c.id}:${c.updated}`, kind: 'chat', need: false, at: c.updated, place, text: `${t(`「${c.title}」`, `"${c.title}"`)} ${c.state === 'idle' ? t('종료 · 아직 열어 보지 않음', 'Done · not opened yet') : t('오류로 멈춤 · 아직 열어 보지 않음', 'Stopped with an error · not opened yet')}`, open: () => go({ page: 'agent', id: c.id }) })
   }
   for (const e of feedback) {
     // 결정을 묻는 답만 답할 것. 결과를 알린 답(확인만)은 소식: 종의 수가 레일 · 피드백 화면의 「결정」 수와 같다 (11/23 결정 필요 · 확인만)

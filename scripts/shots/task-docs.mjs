@@ -13,6 +13,16 @@ export function endTaskDocs(repo) {
   fs.writeFileSync(yaml, fs.readFileSync(yaml, 'utf8').replace(/\n?^task-format: 2\n/m, ''))
 }
 
+/** 프로젝트의 주 대화를 처음 열어 기본 점검을 마친다. 맡은 대화가 없는 작업은 연 주 대화가 받는다 (12/26). 주 대화의 id */
+export async function openMain(base, rid) {
+  const call = async (url, body) => (await fetch(`${base}api/agent-chats${url}`, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json()
+  await call('/main', { rid })
+  const { id } = (await call('')).chats.find((c) => c.main && c.rid === rid)
+  await call(`/${id}/open-main`, {})
+  for (let i = 0; i < 100 && (await call(`/${id}`)).chat.state !== 'idle'; i++) await new Promise((r) => setTimeout(r, 100))
+  return id
+}
+
 /** 만든 작업의 id: { judge, recheck, end, closed, plan, replaced } */
 export async function seedTaskDocs(base, rid, repo) {
   const git = (...args) => execFileSync('git', ['-C', repo, ...args], { env: { ...process.env, ...WHO }, stdio: 'pipe' })

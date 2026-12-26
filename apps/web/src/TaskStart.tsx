@@ -25,7 +25,7 @@ import { draftMap } from './unsent'
 
 /**
  * 사용자가 작업을 만들어 새 대화에 맡기는 창과 단추 (명세 108 PR 2, 형식 2를 켠 저장소만).
- * 「작업 추가」 · 4절 「새 작업으로 ›」 · 기록의 「작업으로 전환 ›」이 같은 창(TaskStartDialog)이고, 있는 작업은 「새 대화에 맡기기」 카드(TaskHandOver.tsx)다.
+ * 「작업 추가」 · 4절 「새 작업으로 ›」 · 기록의 「작업으로 전환 ›」이 같은 창(TaskStartDialog)이고, 있는 작업은 주 대화가 하위 대화에 넘긴다(서버 taskStart.ts kidTask).
  */
 
 /** 맡기는 창들이 함께 쓰는 고르기 (블록 맡기기 plugins/verification/HandOver.tsx도). first = 작업 머리말의 agent. 대화는 작업 파일이 있는 이 컴퓨터에서 열리니 이 컴퓨터의 설정을 보인다 */
@@ -34,7 +34,7 @@ export function useStart(rid: string, first?: string): { pick: ReactNode; start:
   const acc = useNewChatAccount(settings.agent, 'project', change)
   return {
     pick: <ModelPick settings={{ ...settings, ...acc.shown }} rid={rid} onSettings={acc.onSettings} />,
-    // 고른 칸만 보낸다: 나머지는 서버가 대화 종류별 설정에서 정한다 (새 대화와 같다)
+    // 고른 칸만 보낸다: 나머지는 서버가 대화 기본 설정에서 정한다 (새 대화와 같다)
     start: { agent: agentOf(settings.agent), ...(picked.model && { model: picked.model }), ...(picked.effort && { effort: picked.effort }), ...(acc.picked && { account: acc.picked }) },
   }
 }
@@ -93,7 +93,7 @@ export function TaskStartDialog({ rid, from, onClose }: { rid: string; from?: St
         <label className="field"><span>{t('주제', 'Topic')} <em>{t('선택', 'Optional')}</em></span>
           <Select value={f.topic} onChange={(e) => set({ topic: e.target.value })}><option value="">{t('없음', 'None')}</option>{topics.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</Select></label>
         <label className="field"><span>{t('목표', 'Goal')}</span><ListArea rows={3} value={f.task} onText={(task) => set({ task })} /></label>
-        <label className="field"><span>{t('끝낼 조건', 'End condition')} <em>{t('선택', 'Optional')}</em></span><ListArea rows={2} value={f.end} placeholder={t('비우면 에이전트가 제안하고 내가 확인합니다', 'Leave empty: the agent proposes one and you confirm it')} onText={(end) => set({ end })} /></label>
+        <label className="field"><span>{t('완료 조건', 'Done condition')} <em>{t('선택', 'Optional')}</em></span><ListArea rows={2} value={f.end} placeholder={t('비우면 에이전트가 제안하고 내가 확인합니다', 'Leave empty: the agent proposes one and you confirm it')} onText={(end) => set({ end })} /></label>
         <div className="field"><span>{t('참고 자료', 'References')} <em>{t('선택 · 에이전트가 먼저 읽을 노트 · 논문 · 폴더', 'Optional · notes, papers, or folders the agent reads first')}</em></span><RefsField rid={rid} label={t('참고 자료', 'References')} value={f.refs} onChange={(refs) => set({ refs })} /></div>
       </SendBox>
     </Dialog>
@@ -113,18 +113,18 @@ export function NextStart({ rid, task, index, next, canStart }: { rid: string; t
 }
 
 /**
- * 내가 쓴 질문 · 지시 기록의 작업 줄 (C8): 전환 전에는 「작업으로 전환 ›」, 뒤에는 그 작업의 링크와 자동 처리를 멈춘 표시.
+ * 내가 쓴 질문 · 지시와 할 일(12/26, 피드백 12/25 13:39) 기록의 작업 줄 (C8): 전환 전에는 「작업으로 전환 ›」, 뒤에는 그 작업의 링크와 자동 처리를 멈춘 표시.
  * 전환한 작업 파일이 지워졌으면 다시 전환할 수 있다. 대화가 일하는 중(live)이면 전환하지 않는다
  */
 export function RecordTask({ rid, target, record: c, live }: { rid: string; target: string; record: CommentEntry; live: boolean }) {
-  const mine = !c.by && (c.kind === '질문' || c.kind === '지시') && rid !== LIBRARY_RID
+  const mine = !c.by && (c.kind === '질문' || c.kind === '지시' || c.kind === '할 일') && rid !== LIBRARY_RID
   const scan = useTaskScan(rid, mine).data
   const [open, setOpen] = useState(false)
   if (!mine || !scan) return null
   const id = convertedTask(c), task = id ? scan.tasks.find((x) => x.id === id) : undefined
   if (task) return <div className="td-line" data-ui="전환한 작업">
     <TextButton type="button" onClick={() => go({ page: 'task', rid, task: task.id })}>{t(`작업 「${task.title}」 ›`, `Task "${task.title}" ›`)}</TextButton>
-    {endsConverted(c) && <span className="muted">{t('전환함 · 자동 처리 멈춤', 'Turned into a task · automatic handling stopped')}</span>}
+    {c.kind !== '할 일' && endsConverted(c) && <span className="muted">{t('전환함 · 자동 처리 멈춤', 'Turned into a task · automatic handling stopped')}</span>}
   </div>
   if (!scan.format2 || c.state === '끝냄' || live) return null
   return <div className="td-line">

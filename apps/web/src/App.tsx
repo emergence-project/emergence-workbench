@@ -7,23 +7,27 @@ import { AGENT_OPEN, CENTRAL_PAGE, useAgentNotify } from './AgentChats'
 import { AppUpdateRail, appUpdateEvent } from './AppUpdate'
 import { AgentSideBody, useTerminalAvailable } from './AgentSide'
 import { FeedbackMode } from './FeedbackMode'
-import { AskTextHost } from './askText'
+import { AppPasswordHost } from './appPassword'
+import { AskTextHost, useCloseOnNavigate } from './askText'
 import { TutorialHost } from './tutorialGuide'
 import { GLOBAL_PAGES, globalPageOf, PhoneTabs } from './globalPages'
 import { RegisterDialog } from './RegisterDialog'
 import { setProjectColors } from './format'
 import { HomePage } from './HomePage'
 import { taskTitles } from './taskView'
+import { useAbout, useAboutNames } from './aboutLazy'
 import { prefetchLazyPages } from './lazyPages'
 import { NOTE_KIND_LABEL } from './NewNote'
 import { MaterialsNav } from './Materials'
 import { commentsChanged, manuscriptTarget, OPEN_CONTEXT } from './Comments'
+import { libraryRecordOf } from './commentStore'
 import { figuresMaybeChanged } from './figureEmbed'
 import { QuickMemo } from './memo'
 import { OPEN_RIGHT, rightHiddenNow, setRightMode, useRightMode, type RightMode } from './noteScreen'
 import { RightRail } from './RightRail'
 import { recordPdfTab, recordRoute } from './recordsPanelHelpers'
 import { useFormat2Task } from './taskSide'
+import { useTaskScan } from './projectQueries'
 import { CHATS_PAGE, OUTPUTS_PAGE, REPO_PAGE } from './agentChatGroups'
 import { TopBar } from './TopBar'
 import { crumbsOf, msKeyOfPdfTab, tabTitle } from './appCrumbs'
@@ -38,7 +42,8 @@ import { setFeedbackNote } from './feedbackNote'
 import type { ProfilePatch } from './ProjectProfileFields'
 import { go, type Route } from './router'
 import { useProjectData } from './projectData'
-import { batchInvalidation, invalidationKeys, qk, slowInvalidationKeys } from './queries'
+import { useLibraryMain } from './projectMain'
+import { batchInvalidation, fileNotice, invalidationKeys, qk, rareCall, slowInvalidationKeys } from './queries'
 import { recordWrites } from './useRecordActions'
 import { noteOfRoute, ResearchNav } from './Sidebar'
 import { usePhone, usePhoneCloses, useGlobalRight, useLeftSide, useStoredFlag } from './phoneLayout'
@@ -53,7 +58,8 @@ import type { AutoDoc } from './ChatChips'
 import { useOutputs } from './outputsView'
 import { useProjectRemove } from './projectRemove'
 import { usePublishFailureFlash } from './RecordsPublish'
-import { homeShown, isSection, manuscriptPdfTab, retargetNoteTabs, showBeside, tabKey, useLayout, useWorkspaceDragging, Workspace, type Tab, type TabRenderContext, type WorkspaceOpenRequest } from './Workspace'
+import { homeShown, isSection, manuscriptPdfTab, retargetNoteTabs, showBeside, tabKey, useWorkspaceDragging, Workspace, type Tab, type TabRenderContext, type WorkspaceOpenRequest } from './Workspace'
+import { useLayout } from './workspaceLayout'
 import { t } from './i18n'
 import { CrashScreen } from './CrashScreen'
 import { usePickToFeedback } from './elementPicker'
@@ -82,6 +88,7 @@ export function App() {
   // 다른 화면으로 가면(뒤로 가기 포함) 검색 창을 닫는다
   useEffect(() => setSearch(false), [route])
   const [dialog, setDialog] = useState<'register' | null>(null)
+  useCloseOnNavigate(dialog !== null, () => setDialog(null))
   const [ui, setUi] = useState<UiSettings>(cachedUi)
   const pageH1 = usePageH1(route)
   const [error, setError] = useState<string | null>(null)
@@ -122,6 +129,8 @@ export function App() {
   useProjectRemove(loadResearches, route) // 목록에서 제거: 프로젝트 정보 아래 칸 (projectRemove.tsx)
   // 따로 받는 화면은 첫 화면이 뜬 뒤 한가할 때 미리 받아 둔다 (lazyPages.tsx)
   useEffect(() => { prefetchLazyPages() }, [])
+  const about = useAbout(route.page === 'about' && !!route.part)
+  useAboutNames()
 
   // 요약은 화면 캐시에 프로젝트마다 둔다 (키에 프로젝트가 들어 있어 늦게 온 앞 프로젝트의 요약이 새 화면에 들어가지 않는다)
   const client = useQueryClient()
@@ -145,12 +154,16 @@ export function App() {
     changeTimer.current = window.setTimeout(() => setVersion((v) => v + 1), 400)
   }, [])
   useEffect(() => () => window.clearTimeout(changeTimer.current), [])
+  // 대화 알림은 파일 변경이 아니다: version은 드물게(10초에 한 번, 마지막 알림 뒤 한 번은 꼭) 올린다 (queries.ts rareCall)
+  const chatChanged = useMemo(() => rareCall(() => setVersion((v) => v + 1)), [])
+  useEffect(() => () => chatChanged.cancel(), [chatChanged])
   const homeTimer = useRef<number | undefined>(undefined)
   const bumpHome = useCallback(() => {
     window.clearTimeout(homeTimer.current)
     homeTimer.current = window.setTimeout(() => setVersion((v) => v + 1), 400)
   }, [])
   const { library, libraryChanged, manuscripts, topics, notes, notesOf, notesChanged } = useProjectData(rid)
+  useLibraryMain(route.page, !!library?.path) // 지식 · 논문 화면을 열면 지식 주 대화를 만들어 둔다 (12/25, projectMain.ts)
   // 주제를 바꿔 옮겨 간 노트(10/13 주제 폴더)를 옛 경로로 연 탭·주소는 지금 경로로 바꾼다
   const routeFile = route.page === 'part' && route.rid === rid ? route.file : null
   useEffect(() => {
@@ -184,18 +197,19 @@ export function App() {
     if (e.type === 'agent-draft') { client.setQueryData<Chat>(qk.agentChat(e.id), (c) => (c?.state === 'running' ? { ...c, draft: e.text } : c)); return }
     if (appUpdateEvent(e)) return // 앱 업데이트 알림(화면을 바꿔 끼움 · 다시 시작 대기)은 AppUpdate.tsx가 다룬다
     if (e.type === 'plugins') { invalidatePluginChange(client); return } // 설정 › 기능 설치 · 제거 (plugins/index.tsx)
-    figuresMaybeChanged()
+    if (fileNotice(e)) figuresMaybeChanged() // 대화 · 터미널 세션 · 피드백 · 로그인 알림은 그림 파일을 바꾸지 않는다
     // 화면 캐시: 알림이 바꾸는 자료만 (어느 프로젝트의 것이든. 홈의 프로젝트별 자료도 이것으로 새로워진다)
     invalidation.add(invalidationKeys(e)); slowInvalidation.add(slowInvalidationKeys(e))
     // 공용 라이브러리(개념노트·그림·논문)는 어느 프로젝트의 것도 아니다: 지금 화면을 잠깐 모았다가 다시 읽는다
     if (e.type === 'library') {
       // 개념노트 · 논문 기록 파일(.workbench/comments/concept-<id>.md · paper-<키>.md)이 바뀌면 열린 기록 패널 · 본문 · PDF 칠도 다시 읽는다
-      const record = e.part === 'records' && /^workbench\/comments\/((?:concept|paper)-[^/]+)\.md$/.exec(e.file)
-      if (record) commentsChanged(LIBRARY_RID, record[1]!)
+      const record = e.part === 'records' && libraryRecordOf(e.file)
+      if (record) commentsChanged(LIBRARY_RID, record)
       bumpHome(); return
     }
     if (e.type === 'comments') commentsChanged(e.research, e.target)
-    if (e.research === rid) changedSoon()
+    // 대화가 도는 동안 항목마다 오는 알림으로 화면 전체를 다시 그리고 저장소 상태(git)를 다시 읽지 않게, 대화 알림은 드문 길로
+    if (e.research === rid) { if (e.type === 'agent-chat') chatChanged(); else changedSoon() }
     if (e.type === 'research') void loadResearches()
   }
   // 다시 붙었을 때(서버 재시작·잠자기 뒤): 끊긴 동안 바뀐 것을 한 번 다시 읽는다
@@ -225,11 +239,13 @@ export function App() {
   const rightAble = (!!rid && !globalPage) || globalRightAble || agentSideAble
   // 열린 것에 정보가 없으면(주제 · 프로젝트 첫 화면 · PDF 등) 정보 칸 버튼을 보이지 않는다 (11/28 틀 「빈 칸을 열어 두지 않는다」)
   const focusPane = layout.panes[layout.split ? layout.focus : 0], focusTab = homeShown(layout, route.page) ? undefined : focusPane?.tabs.find((x) => tabKey(x) === focusPane.active)
+  // 작업 탭의 이름은 작업 목록에서 온다 (taskTitles). 목록이 오면 탭 줄을 다시 그린다: 폰은 사이드바가 목록을 읽지 않는다 (12/26)
+  void useTaskScan(rid ?? '', !!rid && layout.panes.some((p) => p.tabs.some((x) => x.k === 'task'))).data
   const docTask = useFormat2Task(rid, focusTab?.k === 'task' ? focusTab.task : undefined)
   // 맡긴 일 보고서도 정보 칸이 있다 (11/30 8c, TaskInfo.tsx). 작업물 화면은 고른 작업물의 정보 (12/2 「작업물 · Outputs」)
   const outputsHere = homeShown(layout, route.page) && route.page === 'outputs'
   const infoHere = outputsHere || focusTab?.k === 'output' || (focusTab?.k === 'part' ? notes.some((n) => n.file === focusTab.file) : focusTab?.k === 'task' || (focusTab?.k === 'concept' && library?.notes.find((n) => n.kind === 'concept' && n.id === focusTab.id)?.format === 'md'))
-  const rightFallback: RightMode[] = agentSideAble ? ['agent'] : globalPage ? ['info', 'agent'] : infoHere ? ['agent', 'info', 'records'] : ['agent', 'records']
+  const rightFallback: RightMode[] = agentSideAble ? ['agent'] : globalPage ? ['info', 'agent'] : infoHere ? ['agent', 'info', 'records'] : route.page === 'records' ? ['agent'] : ['agent', 'records']
   const pickRight = (m: RightMode, on: boolean) => {
     if (on) { toggleRight(); return }
     setRightMode(m)
@@ -251,7 +267,7 @@ export function App() {
   /** 지금 연 노트 (연구노트 · 계산 노트) */
   const openNote = noteOfRoute(route, notes)
   setFeedbackNote(openNote && current ? `${current.title} › ${openNote.title} (${openNote.file})` : undefined)
-  const crumbs = crumbsOf({ current, rid, route, openNote, topics, library, msOfFile, summary, titles: taskTitles })
+  const crumbs = crumbsOf({ current, rid, route, openNote, topics, library, msOfFile, summary, titles: taskTitles, about: about.text })
   // 창 제목은 수식을 그릴 수 없으니 $ 표시만 뺀다
   const place = [...crumbs.map((c) => c.label), ...(openNote ? [openNote.title] : [])].map((s) => s.replace(/\$([^$]+)\$/g, '$1'))
 
@@ -399,6 +415,7 @@ export function App() {
       {feedback && <FeedbackMode onClose={closeFeedback} onSaved={flash} initial={feedbackAt} />}
       {search && <SearchOverlay rid={rid} onClose={closeSearch} />}
       <AskTextHost />
+      <AppPasswordHost />
       <TutorialHost />
       <Toast toast={toast} onClose={closeToast} />
       {(dialog === 'register' || regDraft) && (

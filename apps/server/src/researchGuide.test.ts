@@ -1,0 +1,192 @@
+// 프로젝트 · 라이브러리 대화가 받는 앱의 글 (명세 136 C2 · C3 · C4 · C9). 대화를 열 때 쓰는 함수가 만든 글을 그대로 잰다
+import { createHash } from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest'
+import { LIBRARY_RID, withInstallDefaults } from '@rw/core'
+import { CENTRAL_RID, DEBATE_RID } from '@rw/core/contract/agentChats'
+import { agentEnvironment, received } from './agentEnvironments.js'
+import { fieldTools } from './agentFieldTools.js'
+import { agentGuide } from './agentGuide.js'
+import { noteToolsOff } from './agentNoteTools.js'
+import { appBriefFor, briefFor } from './agentPrompts.js'
+import { centralBrief } from './centralBrief.js'
+import { MORE } from './envFolders.js'
+import { createMcpServer } from './mcp.js'
+import { CONFIRM_BRIEF, LIBRARY_PUSH_BRIEF, SAFETY, SAFETY_APP } from './mcpInstructions.js'
+import type { McpOptions } from './mcpOptions.js'
+import { registeredTools } from './mcpResearchWrites.js'
+import { DELETE_PATHS_BRIEF } from './researchBrief.js'
+import { setPluginStates } from './plugins/index.js'
+import { Workbench } from './workbench.js'
+
+const RULES = '.agents/rules/research-use.md'
+const IDS = [['trial'], [LIBRARY_RID]] as const
+let tmp: string, configDir: string, repo: string
+beforeEach(() => {
+  tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-research-guide-'))
+  configDir = path.join(tmp, 'config'); repo = path.join(tmp, 'repo')
+  fs.mkdirSync(repo)
+})
+afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }))
+
+const got = (id: string) => received('project', { configDir, boxed: true, appBoxed: false, devReport: false, project: { id, title: 'Trial project', repo } }).system
+/** 그 대화에 여는 앱 MCP (routes/agentChats.ts mcpFor와 같은 값) */
+const server = (id: string, write: 'read' | 'notes' = 'notes', field = fieldTools([new Workbench(repo)], undefined)) => createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', chat: 'c', library: id === LIBRARY_RID, ...noteToolsOff({ rid: id, scope: { kind: 'project' }, write }), ...field })
+const instructions = (s: ReturnType<typeof createMcpServer>): string => String(Reflect.get(s.server, '_instructions'))
+const names = (s: ReturnType<typeof createMcpServer>, on = true) => registeredTools(s).filter((t) => !on || t.on).map((t) => t.name)
+/** 어느 대화든 받을 수 있는 도구의 이름 (밑줄이 있는 것만: rules · about은 보통 낱말이기도 하다) */
+const everyTool = () => new Set([{ chat: 'c', main: true, naming: true, converts: true }, { central: true, groupRoom: true }, { appChat: 'c', chat: 'c', screen: true }, { outside: true }]
+  .flatMap((o) => names(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', ...o }), false)).filter((n) => n.includes('_')))
+const named = (text: string) => { const all = everyTool(); return [...new Set(text.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? [])].filter((w) => all.has(w)) }
+
+/** 그 연결에서 도구 rules를 인자 없이 부른 답 */
+const rulesOf = async (o: Partial<McpOptions>): Promise<string> => {
+  const fetch = (async () => new Response(JSON.stringify({ rules: null, files: [] }), { headers: { 'content-type': 'application/json' } })) as unknown as typeof globalThis.fetch
+  const [a, b] = InMemoryTransport.createLinkedPair()
+  await createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', fetch, ...o }).connect(a)
+  const c = new Client({ name: 'claude-code', version: '0' })
+  await c.connect(b)
+  return (await c.callTool({ name: 'rules', arguments: {} }) as { content: { text: string }[] }).content[0]!.text
+}
+
+describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
+  it.each(IDS)('C2 5,000자를 넘지 않는다: %s', (id) => {
+    // 프로젝트의 제목과 id는 앱의 글이 아니라서 빼고 잰다: 길이가 그 이름에 따라 달라지지 않는다
+    const own = received('project', { configDir, boxed: true, appBoxed: false, devReport: false, project: { id: id === LIBRARY_RID ? id : 'pqzid', title: 'QZTITLE', repo } }).system.replaceAll('QZTITLE', '').replaceAll('pqzid', '')
+    expect(own).toContain('##### 물음') // 답 · 물음 양식도 넣어서 잰다
+    expect([...own].length).toBeLessThanOrEqual(5000)
+  })
+
+  it.each(IDS)('격리된 대화에는 다른 프로젝트 · 앱 코드를 경로 목록 없이 한 문장으로만 알린다: %s', (id) => {
+    const folders = () => ({ read: [], write: [], files: [], more: ['/other'] })
+    const own = received('project', { configDir, boxed: true, appBoxed: false, devReport: false, folders, project: { id: id === LIBRARY_RID ? id : 'pqzid', title: 'QZTITLE', repo } }).system.replaceAll('QZTITLE', '').replaceAll('pqzid', '')
+    expect(own).toContain(MORE); expect(own).not.toContain('/other')
+    expect(MORE.length).toBeLessThan(170)
+  })
+
+  it.each(IDS)('C3 앱이 정하는 넷이 있고, 앱 개발의 PR 규칙은 없다: %s', (id) => {
+    const text = got(id)
+    expect(text).toContain(`(${RULES})`)
+    for (const x of ['Every claim has evidence', 'Only the user confirms', 'Manuscripts and raw data are protected', 'Stop and ask']) expect(text, x).toContain(x)
+    // 멈추고 묻는 다섯과 git으로 되돌릴 수 없는 일의 목록이 빠지지 않는다
+    for (const x of ['only five things', 'the goal or the done conditions', 'work git cannot undo', 'money, accounts or passwords', 'work outside the request', 'did not finish as agreed', 'format of stored data',
+      'erasing git history (deleting unpushed work or an unmerged branch, force-pushing)', 'not in git', 'a push to a public repository', 'making private content public',
+      'even if no permission card appears or the card takes one press']) expect(text, x).toContain(x)
+    expect(text).not.toMatch(/working\.md|pull request|CI is green|high-risk|\bmerg|「?사용자는 <대상>/i)
+  })
+
+  it.each([['trial', 'notes'], ['trial', 'read'], [LIBRARY_RID, 'notes']] as const)('C3 받지 않은 도구를 말하지 않는다: %s, %s', (id, write) => {
+    const s = server(id, write), have = names(s)
+    expect(named(got(id)).filter((n) => !have.includes(n)), '받는 글').toEqual([])
+    expect(named(instructions(s)).filter((n) => !have.includes(n)), '도구 안내').toEqual([])
+    // 노트를 쓰는 순서는 그 도구를 받는 대화에만 적는다
+    expect(instructions(s).includes('edit_note with baseHash')).toBe(have.includes('edit_note'))
+  })
+
+  // 12/26 피드백: 라이브러리 대화에 confirm_ask를 부르라고 안내하고 서버가 403으로 거절했다
+  it('라이브러리 대화는 서버가 거절하는 카드 도구를 받지 않고, 올릴 도구가 없다고 안내받는다', async () => {
+    const cards = ['confirm_ask', 'project_info_propose'], shown = async (id: string) => (await agentEnvironment('project', { configDir, boxed: true, appBoxed: false, project: { id, title: 'T', repo } })).tools
+    const lib = server(LIBRARY_RID), project = server('trial')
+    expect(names(project)).toEqual(expect.arrayContaining(cards)); expect(await shown('trial')).toEqual(expect.arrayContaining(cards))
+    expect(instructions(project)).toContain(CONFIRM_BRIEF); expect(instructions(project)).not.toContain(LIBRARY_PUSH_BRIEF)
+    for (const have of [names(lib), await shown(LIBRARY_RID)]) { expect(have.filter((n) => cards.includes(n))).toEqual([]); expect(have).toContain('chat_message') }
+    expect(instructions(lib)).toContain(LIBRARY_PUSH_BRIEF); expect(instructions(lib)).not.toContain('confirm_ask')
+  })
+
+  it('C3 특정 유형 도구의 안내는 쓰는 프로젝트의 대화에만 있다', () => {
+    setPluginStates({ flow: { installed: true, at: '' }, verification: { installed: true, at: '' } })
+    onTestFinished(() => setPluginStates(withInstallDefaults({}, false)))
+    const domain = /verification_|Lean|problem_|study_chapter/
+    for (const [id] of IDS) expect(instructions(server(id)), id).not.toMatch(domain)
+    fs.writeFileSync(path.join(repo, 'lean-toolchain'), 'x')
+    const lib = path.join(tmp, 'lib')
+    fs.mkdirSync(path.join(lib, 'study'), { recursive: true })
+    expect(fieldTools([], lib).studyOff).toBe(true)
+    fs.writeFileSync(path.join(lib, 'study', 'fruit.yaml'), 'title: Fruit\nchapters: []\n')
+    const s = server('trial', 'notes', fieldTools([new Workbench(repo)], lib))
+    expect(instructions(s)).toContain('verification_find')
+    expect(instructions(s)).toContain('study_chapter')
+    expect(instructions(s)).not.toContain('problem_')
+    expect(names(s)).toEqual(expect.arrayContaining(['verification_check', 'study_chapter']))
+  })
+
+  it('C4 프로젝트의 AGENTS.md와 저장소 스킬이 들어가고, 프로젝트가 앞선다는 줄과 느슨해지지 않는 것의 줄이 함께 있다', async () => {
+    fs.writeFileSync(path.join(repo, 'AGENTS.md'), '# This repository\n\n- REPO-RULE\n')
+    fs.mkdirSync(path.join(repo, '.claude/skills/theirs'), { recursive: true })
+    fs.writeFileSync(path.join(repo, '.claude/skills/theirs/SKILL.md'), '---\nname: theirs\ndescription: d\n---\nbody\n')
+    const e = await agentEnvironment('project', { configDir, boxed: true, appBoxed: false, project: { id: 'trial', title: 'T', repo } })
+    const text = e.texts[0]!.text
+    expect(text).toContain('REPO-RULE')
+    expect(e.skills.repo.map((s) => s.name)).toEqual(['theirs'])
+    expect(text).toContain("The project's guidance comes first on the research method and the format of texts.")
+    expect(text).toContain("It never loosens the rules below, this conversation's scope, its read-only and note-writing limits, the safety rules of the tools, the sandbox or the permission checks.")
+  })
+
+  it('할 일 99: 지우기를 카드로 묻는 대화(격리 없음)에만, 카드가 지울 것을 읽도록 절대 경로로 지우라고 알린다', () => {
+    const text = (boxed: boolean) => received('project', { configDir, boxed, appBoxed: false, devReport: false, project: { id: 'trial', title: 'Trial project', repo } }).system
+    expect(text(false)).toContain(DELETE_PATHS_BRIEF)
+    expect(text(true)).not.toContain(DELETE_PATHS_BRIEF)
+  })
+
+  it('C9 중앙 · 토론 · 앱 개발은 기본 원칙을 그대로 받는다', () => {
+    for (const kind of ['central', 'app', 'feedback', 'outside'] as const) {
+      expect(agentGuide({ kind, configDir }), kind).toContain('(.agents/rules/working.md)')
+      expect(agentGuide({ kind, configDir }), kind).not.toContain('research-use.md')
+    }
+    for (const rid of [CENTRAL_RID, DEBATE_RID]) expect(briefFor({ rid, title: 'T', scope: { kind: 'all' }, write: 'read', others: [], guide: 'G' })).toContain('app principles from About')
+    for (const o of [{ central: true }, { appChat: 'c', chat: 'c' }]) expect(instructions(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', ...o }))).toContain('edit_note with baseHash')
+  })
+
+  // 줄이기 전(d730074f)의 코드에서 뽑은 해시. 중앙 · 토론 · 앱 개발의 글을 뜻하고 바꿨으면 새 값으로 고친다
+  // first: #1598이 고위험 목록에 앱 문서 파일을 더해 중앙의 첫 안내가 바뀜 (12/25)
+  // first: 명세 133 PR 7이 중앙의 첫 안내에 「판단」 한 줄을, 고위험 목록에 파일을 더함 (12/25)
+  // first: #1622가 고위험 목록(관문)에 appLocalChecks.ts를 더함 (12/25)
+  // debate · first: 명세 138 PR 2가 격리 안내의 막혔을 때 한 문장을 바꿈 (12/25)
+  // central · app · first: 「작업 설명」을 「작업 목록」으로 부르며 안내의 work description을 work list로 바꿈 (12/25 사용자 결정)
+  // central · debate · app · first: 에이전트 제안의 안내 한 줄에서 수 한도를 빼고 제안 기준을 가리킴 (12/25)
+  // first: 명세 140이 고위험 목록(관문)에 앱 비밀번호의 파일을 더함 (12/26)
+  // first: 고위험 목록에 격리 벽 · 돈 한도 · git을 다루는 파일을 더함 (12/26 사용자 결정)
+  // first: 중앙이 보관하지 않은 모든 대화에 말을 보낼 수 있다는 한 줄을 더함 (12/26 사용자 결정)
+  it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
+    const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
+    const each = [true, false].flatMap((boxed) => (['read', 'notes'] as const).map((write) => ({ boxed, write, guide: 'G' })))
+    const hub = (rid: string) => hash(each.map((o) => briefFor({ ...o, rid, title: 'T', scope: { kind: 'all' }, others: [] })))
+    const mcp = (o: object) => hash([instructions(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', plugins: [], ...o }))])
+    expect({
+      central: hub(CENTRAL_RID), debate: hub(DEBATE_RID),
+      app: hash(each.flatMap((o) => [false, true].map((feedback) => appBriefFor({ ...o, feedback, branch: 'claude/app-x' })))),
+      first: hash([centralBrief(true, true), centralBrief(false, false)]),
+      mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
+    }).toEqual({
+      central: '13772de59baca8f9', debate: '711b11530af7c336', app: '8a87eb392389442a', first: '4713155b1746b614',
+      mcpCentral: 'f8f8a6afc8c19398', mcpApp: '072c6d9e1b9272b2', mcpDebate: '9a5ca12ac089d90b', safety: '9dad36a0b88a06cc',
+    })
+  })
+
+  const none = { notesOff: true }
+  it.each([['노트 끔', none], ['노트만', { conceptsOff: true }], ['노트와 개념노트', { notesOff: false }], ['한 가지만 시킨 대화', { ...none, asked: 'run-check' as const }]])('C3 rules의 안전 규칙은 켜진 도구만 말하고 여는 줄과 맞는다: %s', async (_, o) => {
+    const opts = { chat: 'c', ...o }
+    const text = await rulesOf(opts), have = names(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', ...opts }))
+    expect(named(text).filter((n) => !have.includes(n))).toEqual([])
+    expect(text).not.toContain('Edit repository files directly')
+    for (const x of ['The file editing tools are blocked', 'Only the user approves research results', 'Edit manuscripts only when the user asks', 'locked: true', 'changes only when the user approves']) expect(text, x).toContain(x)
+    expect(text).not.toContain('approved: true')
+  })
+
+  it('C9 중앙 · 토론 · 앱 개발의 rules는 전의 안전 규칙을, 앱 밖은 넓힌 안전 규칙을 준다', async () => {
+    for (const o of [{ central: true }, { chat: 'c', debate: true }, { appChat: 'c', chat: 'c' }]) expect(await rulesOf(o)).toContain(SAFETY_APP)
+    expect(await rulesOf({ outside: true })).toContain(SAFETY)
+  })
+
+  it('안전 규칙은 모든 연구에 맞는 말로 적는다. 중앙과 앱 개발 대화는 전의 글을 받는다', () => {
+    expect(SAFETY).toContain('Only the user approves research results')
+    expect(SAFETY).toContain('Edit manuscripts only when the user asks')
+    expect(SAFETY).not.toMatch(/LaTeX|physics/)
+    expect(SAFETY_APP).toContain('Only the user approves physics and mathematics')
+    expect(SAFETY_APP).toContain('Edit manuscripts (LaTeX manuscripts) only when the user asks')
+  })
+})

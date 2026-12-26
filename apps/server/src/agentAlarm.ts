@@ -5,17 +5,21 @@
  *   화면에는 작업 현황 「백그라운드」의 한 줄로 보이고 ×가 예약을 지운다.
  * - 일하는 중 · 카드의 답을 기다리는 중 · 사용자가 멈춘 대화는 깨우지 않고, 풀린 뒤에 깨운다. 보관하면 예약을 지운다.
  * - 사용자의 말 없이 ALARM_ROW번까지만 이어 깨운다 (끝나지 않는 계산을 끝없이 확인하지 않게)
+ * - 깨우는 글을 보내지 못하면 그 줄에 까닭을 적고 다시 해 본다. ALARM_FAILS번 못 보내면 예약을 실패로 닫는다 (끝없이 다시 보내지 않게)
  */
 import type { Chat } from '@rw/core/contract/agentChats'
 import type { AlarmBody, AlarmSet } from '@rw/core/contract/agentAlarm'
 import { LIVE, now, waitCard, wireOf, type SendBody, type Stored } from './agentChatsBase.js'
-import { CentralOpenChats } from './agentCentralOpen.js'
-import { lineOf, putAlarm, type StoredJob } from './agentJobs.js'
+import { HandChats } from './agentHandOver.js'
+import { clockOf } from './agentLimitTime.js'
+import { lineOf, pendingWait, putAlarm, type StoredJob } from './agentJobs.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
 /** 사용자의 말 없이 이어서 깨우는 수 */
 export const ALARM_ROW = 20
+/** 깨우는 글을 보내지 못했을 때 다시 해 보는 수. 다 쓰면 예약을 실패로 닫고 그 줄에 까닭을 남긴다 */
+export const ALARM_FAILS = 5
 /** 시계를 다시 보는 간격: 컴퓨터가 잠들었다 깨도, 일하던 대화가 쉬게 되어도 이 안에 알아챈다 */
 const LOOK_MS = 30_000
 
@@ -23,17 +27,14 @@ type AlarmJob = StoredJob & { alarm: NonNullable<StoredJob['alarm']> }
 const alarmOf = (c: Stored): AlarmJob | undefined => c.jobs?.find((j): j is AlarmJob => !!j.alarm)
 export const pendingAlarm = (c: Stored): AlarmJob | undefined => { const j = alarmOf(c); return j?.state === 'running' ? j : undefined }
 
-const two = (n: number) => String(n).padStart(2, '0')
-/** 이 컴퓨터의 시각. 오늘이 아니면 날짜도 */
-export function clockOf(at: Date, from = new Date()): string {
-  const time = `${two(at.getHours())}:${two(at.getMinutes())}`
-  return at.toDateString() === from.toDateString() ? time : `${at.getMonth() + 1}/${at.getDate()} ${time}`
-}
+export { clockOf }
 
 const alarmPrompt = (j: AlarmJob) => `[Automatic message from the app, not from the user: the time you set with wake_later at ${j.started} has passed.] Check now: ${j.alarm.check}\nIf it is still running, estimate the time left from its progress, call wake_later again and end your turn in one line. If it finished or failed, continue the work with the result.`
 
-export abstract class AlarmChats extends CentralOpenChats {
+export abstract class AlarmChats extends HandChats {
   private alarmTimer?: ReturnType<typeof setTimeout>
+  /** 앱이 이 대화를 깨우면 안 되나 (맡긴 조각의 돈, agentEntrust.ts). 글 = 예약을 닫을 이유, null = 확인하는 동안 기다린다 */
+  protected alarmBar(_c: Stored): string | null | undefined { return undefined }
 
   setAlarm(id: string, b: AlarmBody): AlarmSet {
     const c = this.must(id), row = alarmOf(c)?.alarm.row ?? 0, replaced = !!pendingAlarm(c)
@@ -46,9 +47,9 @@ export abstract class AlarmChats extends CentralOpenChats {
     return { at: at.toISOString(), replaced }
   }
 
-  /** 아직 울리지 않은 예약을 닫는다 (done 깨움 · stopped 지움) */
+  /** 아직 울리지 않은 예약을 닫는다 (done 깨움 · stopped 지움). 줄의 글은 확인할 것으로 되돌린다: 깨우지 못한 시도가 적은 까닭이 깨운 줄 · 지운 줄에 남지 않게 */
   private closeAlarm(c: Stored, j: AlarmJob, state: 'done' | 'stopped', row = j.alarm.row): void {
-    c.jobs = putAlarm(c.jobs, { ...j, state, ended: now(), alarm: { ...j.alarm, row } })
+    c.jobs = putAlarm(c.jobs, { ...j, state, ended: now(), summary: lineOf(j.alarm.check), alarm: { ...j.alarm, row } })
   }
 
   /** 백그라운드 줄의 ×: 예약 줄이면 예약을 지운다 */
@@ -70,13 +71,19 @@ export abstract class AlarmChats extends CentralOpenChats {
     this.alarmTimer.unref?.()
   }
 
-  /** 지난 예약의 대화를 깨운다. 지금 깨우지 못하는 대화의 예약은 그대로 두고 다음에 다시 본다 */
+  /** 지난 예약의 대화를 깨운다. 지금 깨우지 못하는 대화(일하는 중 · 한도를 기다림 · 카드 · 멈춤)의 예약은 그대로 두고 다음에 다시 본다 */
   ringAlarms(at = Date.now()): void {
     if (this.closing) return
     for (const c of [...this.chats.values()]) {
       const j = pendingAlarm(c)
-      if (!j || Date.parse(j.alarm.at) > at || c.archived || c.machine || LIVE.has(c.state) || waitCard(c) || this.stoppedByUser(c.id)) continue
-      const was = c.jobs
+      if (!j || Date.parse(j.alarm.at) > at || c.archived || c.machine || LIVE.has(c.state) || pendingWait(c) || waitCard(c) || this.stoppedByUser(c.id)) continue
+      const was = c.jobs, bar = this.alarmBar(c)
+      if (bar === null) continue
+      if (bar) {
+        c.jobs = putAlarm(was, { ...j, state: 'failed', ended: now(), summary: t(`돈이 들 수 있어 깨우지 않고 예약을 닫음: ${bar}`, `Not woken, because it could cost money, so the check was closed: ${bar}`) })
+        this.touch(c)
+        continue
+      }
       this.closeAlarm(c, j, 'done', j.alarm.row + 1)
       try {
         // 다른 대화의 알림을 앞에 붙이는 길(agentTalk.ts send)은 거치지 않는다: 그 길은 이 글을 사용자의 말로 적는다
@@ -84,7 +91,15 @@ export abstract class AlarmChats extends CentralOpenChats {
         const it = [...c.items].reverse().find((x) => x.kind === 'user')
         if (it?.kind === 'user') { it.auto = true; delete it.point } // 되돌리기는 사용자 말에만
         this.touch(c)
-      } catch { c.jobs = was }
+      } catch (e) {
+        // The wake-up could not be sent. It was retried every LOOK_MS for ever and the reason was dropped (the row only kept its past time).
+        // Now the row says why, and after ALARM_FAILS tries the reservation closes as failed with that reason
+        const fails = (j.alarm.fails ?? 0) + 1, why = lineOf(e instanceof Error ? e.message : String(e), 160) ?? ''
+        c.jobs = fails >= ALARM_FAILS
+          ? putAlarm(was, { ...j, state: 'failed', ended: now(), summary: t(`대화를 깨우지 못해 예약을 닫음 (${fails}번 시도): ${why}`, `Could not wake the conversation, so the check was closed (${fails} tries): ${why}`), alarm: { ...j.alarm, fails } })
+          : putAlarm(was, { ...j, summary: t(`대화를 깨우지 못해 다시 시도함 (${fails}/${ALARM_FAILS}): ${why}`, `Could not wake the conversation, trying again (${fails}/${ALARM_FAILS}): ${why}`), alarm: { ...j.alarm, fails } })
+        this.touch(c)
+      }
     }
     this.armAlarm()
   }

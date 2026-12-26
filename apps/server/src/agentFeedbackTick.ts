@@ -7,12 +7,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { agentTurnReasons, agentTurns, feedbackRests, localDate, localTime } from '@rw/core'
 import { APP_RID, type AgentFeedbackAnswerBody, type AgentFeedbackTaken, type Chat, type FeedbackAnswerBody, type FeedbackAnswered } from '@rw/core/contract/agentChats'
+import { RECHECK_MS } from './agentCi.js'
 import { LIVE, handedAt, lastTouched, type Stored } from './agentChats.js'
-import type { AgentChatsDeps } from './agentChatsBase.js'
+import type { AgentChatsDeps, SendBody } from './agentChatsBase.js'
 import { SharedChats } from './agentShare.js'
 import { feedbackAgainPrompt } from './agentPrompts.js'
 import { answerMockups, listAllFeedback, setFeedbackReview, writeFeedbackAnswer, type FeedbackListItem } from './feedback.js'
-import { dropMockups } from './feedbackMockups.js'
+import { MOCKUP_FILE, dropMockups } from './feedbackMockups.js'
 import { handOffPlan, keysOf } from './feedbackGroups.js'
 import { unconfirmedAnswerError, withVerdict } from './feedbackGate.js'
 import { feedbackVerdictError } from './feedbackVerdict.js'
@@ -22,13 +23,29 @@ import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { appWithStateError, freshAppMarks, pickSpec } from './feedbackSpec.js'
 
+/** 화면이 아는 피드백 그림 경로 (feedback/ 기준) */
+const FEEDBACK_PICTURE = new RegExp(`^pictures/${MOCKUP_FILE}$`, 'u')
 const now = () => new Date().toISOString()
 /** 바뀐 파일 목록을 읽지 못했을 때 알리기 전에 조용히 다시 읽는 횟수 (1분마다 한 번) */
 const UNREAD_RETRIES = 2
 
+/** 처리 기록이 결과로 적는 PR (12/25): 지금 연 PR(합쳤으면 그 커밋과), 없으면 다시 맡기 전에 합친 PR. merged = 합친 커밋 ('merged' = 커밋을 모름) */
+export function resultPr(c: Pick<Stored, 'pr' | 'merged' | 'lastMerged'>): { number: number; merged?: string } | undefined {
+  if (c.pr) return { number: c.pr.number, ...(c.merged && { merged: c.merged }) }
+  return c.lastMerged && { number: c.lastMerged.pr.number, merged: c.lastMerged.sha || 'merged' }
+}
+
 const mark = (e: FeedbackListItem): string => `${lastTouched(e)}|${e.comments?.length ?? 0}|${e.review?.at ?? ''}`
 
 export class FeedbackChats extends SharedChats {
+  /** 피드백 그림 창에서 붙인 그림 (12/23): 화면은 피드백 폴더 기준 경로만 알므로, 에이전트가 읽을 수 있게 그 폴더째로 바꾼다 */
+  override send(id: string, m: SendBody, prompt?: string): Chat {
+    const dir = this.deps.feedback?.dir
+    // 피드백을 맡은 대화에서만 (명세 131): 다른 대화의 pictures/는 그 저장소의 폴더다
+    if (!dir || !m.attach?.some((a) => FEEDBACK_PICTURE.test(a.ref)) || !keysOf(this.must(id)).length) return super.send(id, m, prompt)
+    return super.send(id, { ...m, attach: m.attach.map((a) => (a.kind === 'file' && FEEDBACK_PICTURE.test(a.ref) ? { ...a, ref: path.join(dir, a.ref) } : a)) }, prompt)
+  }
+
   /** 중앙이 깊은 검토 동안 보류한 PR이면 그 까닭 (agentCentralReview.ts): 저절로 합치지 않는다 */
   protected held(_id: string): string | undefined { return undefined }
 
@@ -66,8 +83,23 @@ export class FeedbackChats extends SharedChats {
     this.riskHeld(c, risk)
   }
 
+  /** GitHub을 마지막으로 확인한 때와 그때의 모습 (대화 → 값). 저장하지 않는다: 앱을 다시 켜면 바로 확인한다 */
+  private ghAsked = new Map<string, { at: number; sig: string }>()
+
   /**
-   * 피드백 대화 돌보기 (1분마다, 설정 › 에이전트 "앱 피드백"):
+   * 이번 차례에 그 대화의 PR을 GitHub에서 확인하나 (12/26): 검사가 도는 PR은 1분마다, 나머지는 RECHECK_MS(10분)마다.
+   * 새로 올림 · 검사가 끝남 · 사용자의 승인 · 합치기 설정 · 보류 · 차례가 끝남처럼 앱이 아는 것이 바뀌면(sig) 10분을 기다리지 않는다
+   */
+  private asksGithub(c: Stored, sig: string): boolean {
+    const last = this.ghAsked.get(c.id), at = Date.now()
+    // 보관한 대화의 「도는 중」은 더 고쳐지지 않는 옛 값이다 (agentChatsAppPr.ts tickCi)
+    if ((c.ci !== 'pending' || c.archived) && last?.sig === sig && at - last.at < RECHECK_MS) return false
+    this.ghAsked.set(c.id, { at, sig })
+    return true
+  }
+
+  /**
+   * 피드백 대화 돌보기 (1분마다. GitHub은 asksGithub이 정한 때만, 설정 › 에이전트 "앱 피드백"):
    * 1. 맡은 대화의 PR이 CI 빨강이면 실패 기록을 그 대화에 다시 보내 고치게 한다 (두 번까지).
    * 2. CI 초록이면 설정대로 합친다: green = 바로, approved = 사용자가 그 답을 승인한 뒤, never = 합치지 않음.
    *    사용자가 손으로 합친 PR도 합친 것으로 본다 (prMerged).
@@ -83,9 +115,13 @@ export class FeedbackChats extends SharedChats {
     const s = this.deps.settings?.()
     if (!app || !fb || !s) return
     const items = new Map(listAllFeedback(fb.dir).map((e) => [e.key, e]))
-    const watched = (x: Stored) => !LIVE.has(x.state) && (!!x.feedback || x.scope.kind === 'app' && !!x.pr && !x.archived && !x.closed)
+    // 일하는 중인 대화도 합쳤는지는 본다 (12/25 피드백 「파일 잠금」): 전에는 빼서, PR을 합친 뒤 그 대화가 일하는 동안 merged가 적히지 않아
+    // 고친 파일을 계속 잡았다(claimedBy). 합침을 적는 것 말고는(반영됨 · 보관 · CI · 합치기) 차례가 끝난 뒤에 한다
+    const watched = (x: Stored) => (LIVE.has(x.state) ? !!x.pr && !x.merged : true) && (!!x.feedback || x.scope.kind === 'app' && !!x.pr && !x.archived && !x.closed)
+    for (const id of [...this.ghAsked.keys()]) if (!this.chats.has(id)) this.ghAsked.delete(id)
     for (const c of [...this.chats.values()].filter(watched)) {
       try {
+        const live = LIVE.has(c.state)
         // 옛 묶음 대화(11/19 ~ 12/2)는 모든 항목을 승인해야 승인으로 본다
         const es = keysOf(c).map((k) => items.get(k))
         const approved = es.length > 0 && es.every((e) => !!e?.review && e.review.verdict === '승인' && (!e.status?.handled_at || e.review.at > e.status.handled_at))
@@ -95,10 +131,12 @@ export class FeedbackChats extends SharedChats {
         const w = this.workOf(c) ?? app
         // 보관한 대화는 바뀐 때를 그대로 둔다: 같은 항목의 새 대화보다 앞서면 다음 맡기기가 옛 대화로 이어진다 (handOff는 가장 최근에 바뀐 대화를 고른다)
         const save = () => (c.archived ? this.write(c) : this.touch(c))
-        if ((!c.feedback || c.pr) && !c.merged && c.worktree && c.branch && w.prMerged) {
+        const ask = this.asksGithub(c, [c.pr?.number, c.ci, c.ciSince, approved, s.merge, this.held(c.id), live, c.archived].join('|'))
+        if (ask && (!c.feedback || c.pr) && !c.merged && c.worktree && c.branch && w.prMerged) {
           const m = await w.prMerged(c.worktree, c.branch, c.pr?.number)
           if (m) { c.merged = m.sha || 'merged'; save() }
         }
+        if (live) continue
         if (c.merged) {
           // 다른 앱(11/20)은 이 앱이 다시 켜지는 것과 상관없다: 합치면 끝
           if (!c.shipped && c.scope.app) { c.shipped = true; save() }
@@ -107,39 +145,43 @@ export class FeedbackChats extends SharedChats {
           continue
         }
         if (c.feedback && !c.pr && approved && es.every((e) => e?.status?.state !== '반영')) { this.closeDone(c); continue }
-        if (!c.feedback || !c.pr || !c.worktree || !c.branch) continue
+        if (!ask || !c.feedback || !c.pr || !c.worktree || !c.branch) continue
         const ck = await app.checks(c.worktree, c.branch)
-        if (!ck.done) continue
+        // GitHub에서 다시 돌린 검사처럼 앱이 아직 모르는 도는 검사도 1분 뒤에 다시 본다
+        if (!ck.done) { if (ck.checks.length) this.ghAsked.delete(c.id); continue }
+        // main과 부딪혀 시험 CI가 시작하지 않았다 (12/25, app_checks의 conflict): CI 실패로 세지 않고 main을 받아 풀라고 한 번 보낸다
+        if (ck.conflict) { this.conflictNote(c, ck.checks); continue }
         if (!ck.ok) {
           const sig = ck.checks.map((x) => `${x.name}:${x.state}:${x.link ?? ''}`).join('|')
           if (sig === c.ciSeen || (c.ciRetries ?? 0) >= 2) continue
           c.ciSeen = sig
           c.ciRetries = (c.ciRetries ?? 0) + 1
-          this.send(c.id, { text: t(`CI가 실패했습니다 (${c.ciRetries}/2). 아래 기록을 읽고 고친 뒤 다시 올려 주세요.\n\n${ck.log ?? ''}`.trim(), `CI failed (${c.ciRetries}/2). Read the log below, fix it and submit again.\n\n${ck.log ?? ''}`.trim()) })
+          this.send(c.id, { text: t(`CI가 실패했습니다 (${c.ciRetries}/2). 아래 기록을 읽고 고친 뒤 다시 올려 주세요.\n\n${ck.log ?? ''}`.trim(), `CI failed (${c.ciRetries}/2). Read the log below, fix it and submit again.\n\n${ck.log ?? ''}`.trim()), app: true })
           continue
         }
         if (s.merge === 'never' || (s.merge === 'approved' && !approved) || this.held(c.id)) continue
         // 고위험 영역을 고친 PR은 저절로 합치지 않는다 (12/1 피드백: 허락 판정을 고친 PR이 검토 · 브리핑 없이 합쳐졌다). 그 대화와 중앙에 한 번 알리고
         // 독립 검토 · 사용자 승인을 기다린다: 합치는 것은 사용자가 허락 카드에서 허락한 app_merge뿐이다 (읽지 못하면 관문이 merge 안에서 다시 막는다)
         const risk = await app.risk?.(c.worktree, c.branch)
-        if (risk) { this.riskWaits(c, risk); continue }
+        if (risk) { if (unreadOnly(risk)) this.ghAsked.delete(c.id); this.riskWaits(c, risk); continue }
         this.riskMiss.delete(c.id)
-        if (app.conflicted && (await app.conflicted(c.worktree, c.branch))) {
-          const sig = `conflict:${ck.checks.map((x) => x.link ?? x.name).join('|')}`
-          if (sig !== c.ciSeen) {
-            c.ciSeen = sig
-            this.send(c.id, { text: t('PR이 main과 부딪혀 합치지 못했습니다. `git fetch origin main && git merge origin/main`으로 받아 풀고, 확인한 뒤 다시 올려 주세요.', 'The PR conflicts with main, so it was not merged. Run `git fetch origin main && git merge origin/main`, resolve, check and submit again.') })
-          }
-          continue
-        }
+        if (app.conflicted && (await app.conflicted(c.worktree, c.branch))) { this.conflictNote(c, ck.checks); continue }
         const m = await app.merge(c.worktree, c.branch)
         c.merged = m.sha || 'merged'
         // 보관하며 압축한 대화면 먼저 푼다 (must): 빈 줄 목록에 적으면 다음에 풀 때 이 줄이 덮여 사라진다
         this.must(c.id).items.push({ kind: 'text', at: now(), text: t(`PR을 합쳤습니다(#${m.number}). 앱이 새 버전을 받아 쓰지 않는 틈에 다시 시작합니다.`, `Merged PR #${m.number}. The app picks up the new version and restarts when idle.`) })
         this.touch(c)
-      } catch { /* gh · git 오류는 다음 차례에 다시 본다 */ }
+      } catch { this.ghAsked.delete(c.id) /* gh · git 오류는 다음 차례에 다시 본다 */ }
     }
     await this.pickFeedback()
+  }
+
+  /** PR이 main과 부딪혔다: 같은 검사 줄에는 한 번만, main을 받아 풀라고 그 대화에 보낸다 */
+  private conflictNote(c: Stored, checks: { name: string; link?: string }[]): void {
+    const sig = `conflict:${checks.map((x) => x.link ?? x.name).join('|')}`
+    if (sig === c.ciSeen) return
+    c.ciSeen = sig
+    this.send(c.id, { text: t('PR이 main과 부딪혀 합치지 못했습니다. `git fetch origin main && git merge origin/main`으로 받아 풀고, 확인한 뒤 다시 올려 주세요.', 'The PR conflicts with main, so it was not merged. Run `git fetch origin main && git merge origin/main`, resolve, check and submit again.'), app: true })
   }
 
   /** 저절로 맡긴 항목 → 그때의 글 표시 (마지막 손댄 분 · 코멘트 수: 같은 분에 단 새 코멘트는 다르게) */
@@ -239,6 +281,9 @@ export class FeedbackChats extends SharedChats {
     if (!this.deps.app || !fb) throw new WorkbenchError(404, t(`${HERE.ko}에서는 피드백을 에이전트에게 맡길 수 없습니다 (앱 저장소 · 피드백 폴더가 필요)`, `Feedback cannot be handed to an agent on ${HERE.en} (needs the app repository and a feedback folder)`))
     // assigned = 서버가 피드백 돕기로 이 맥에 맡긴 것: 이 맥의 맡기기 설정(서버로 보냄)과 상관없다
     if (!assigned && this.deps.settings?.().feedback === 'off') throw new WorkbenchError(409, t('설정 › 에이전트에서 피드백 맡기기를 껐습니다', 'Handing feedback to the agent is off in Settings › Agents'))
+    // 자동 처리를 켜면 화면에 종류 고르기가 없다 (12/23): 코멘트를 종류 없는 말로 알린다.
+    // 서버가 돕는 맥에 맡기는 것은 자동 처리(pickOne)뿐이라, assigned면 이 맥의 설정과 상관없이 종류 없는 말이다
+    const talks = assigned || this.deps.settings?.().feedback === 'instant'
     const busyOf = (k: string) => [...this.chats.values()].find((c) => keysOf(c).includes(k) && LIVE.has(c.state) && !feedbackRests(c))?.title
     // 앞서 이 항목을 맡은 대화가 있으면 그 대화에 이어 맡긴다: 맥락을 그대로 두고, 대화 목록에 항목마다 한 줄 (11/20)
     const earlier = [...this.chats.values()].filter((c) => keysOf(c).includes(key)).sort((a, b) => b.updated.localeCompare(a.updated))[0]
@@ -247,20 +292,24 @@ export class FeedbackChats extends SharedChats {
       if (busy) throw new WorkbenchError(409, t(`이 피드백을 맡은 대화(「${busy}」)가 일하는 중입니다`, `A conversation ("${busy}") is already working on this feedback`))
       const e = listAllFeedback(fb.dir).find((x) => x.key === key)
       if (!e) throw new WorkbenchError(404, t('그 피드백을 찾지 못했습니다', 'That feedback was not found'))
-      const reasons = agentTurnReasons(e)
+      const reasons = agentTurnReasons(e, undefined, talks)
       if (!reasons.length) throw new WorkbenchError(400, t('에이전트 차례가 아닌 피드백입니다', 'This feedback is not the agent\'s turn'))
       const merged = earlier.merged ? { ...(earlier.pr && { pr: earlier.pr.number }), ...(earlier.branch && { branch: earlier.branch }) } : undefined
-      // 합친 PR은 끝난 일: 새 PR · CI를 처음부터 본다
-      if (merged) { delete earlier.merged; delete earlier.shipped; delete earlier.pr; delete earlier.ciSeen; delete earlier.ciRetries }
+      // 합친 PR은 끝난 일: 새 PR · CI를 처음부터 본다. 합친 PR은 lastMerged로 남긴다: 새 PR 없이 처리 기록을 적으면 그 PR이 결과다 (12/25)
+      if (merged) {
+        if (earlier.pr) earlier.lastMerged = { pr: { ...earlier.pr }, sha: earlier.merged === 'merged' ? '' : earlier.merged! }
+        delete earlier.merged; delete earlier.shipped; delete earlier.pr; delete earlier.ciSeen; delete earlier.ciRetries
+      }
       earlier.archived = false
       delete earlier.closed
       earlier.handed = now()
       if (parent) earlier.parent = parent
-      return this.send(earlier.id, { text: feedbackAgainPrompt(e, reasons, merged) })
+      return this.send(earlier.id, { text: feedbackAgainPrompt(e, reasons, merged), app: true })
     }
-    const p = handOffPlan(listAllFeedback(fb.dir), fb.dir, key, busyOf)
+    const p = handOffPlan(listAllFeedback(fb.dir), fb.dir, key, busyOf, talks)
     // 모델 · 노력 · 시작 권한은 설정 › 대화 종류별 설정의 「피드백 처리」 줄 (12/1, 처음 값 Opus. 그 전에는 여기에 Opus로 박혀 있었다)
-    return this.create({ rid: APP_RID, text: p.text, title: p.title, ...(p.images.length && { images: p.images }) }, { feedback: key, ...(parent && { parent }) })
+    // 시작한 곳을 첫 말과 작업 설명의 링크에 붙인다 (명세 133 「대화와 잇기」)
+    return this.create({ rid: APP_RID, text: p.text, title: p.title, ...(p.images.length && { images: p.images }), source: { feedback: key } }, { feedback: key, ...(parent && { parent }) })
   }
 
   /**
@@ -294,8 +343,10 @@ export class FeedbackChats extends SharedChats {
     // 명세만 보내며 새 app(✓)을 달면: 이 대화의 PR이 지금 처리의 결과이고, 합쳐져 지금 도는 앱에 들어 있음을 앱이 확인한 때만 받는다 (12/2 검토)
     const appChecked = !b.state && freshAppMarks(e.status?.done_when, b.done_when) ? await this.appHasPr(c, e.status?.commit) : false
     let pictures: string[] | undefined
+    // 이 처리의 PR: 새로 연 PR, 없으면 다시 맡기 전에 합친 PR (12/25)
+    const done = resultPr(c)
     if (b.after) {
-      if (!this.deps.app || !c.worktree || !c.branch || !c.pr) throw new WorkbenchError(409, t('PR을 연 뒤에 고친 뒤 그림을 받을 수 있습니다', 'Open the PR before asking for the after picture'))
+      if (!this.deps.app || !c.worktree || !c.branch || !done) throw new WorkbenchError(409, t('PR을 연 뒤에 고친 뒤 그림을 받을 수 있습니다', 'Open the PR before asking for the after picture'))
       const png = await this.deps.app.shot(c.worktree, c.branch, b.after)
       // 그림을 기다리는 동안 사용자가 화면에서 확인(진행)을 되돌렸을 수 있다 (12/1 검토): 다시 읽어 본 뒤에 적는다. 이 뒤로는 기다림이 없다
       check()
@@ -320,7 +371,7 @@ export class FeedbackChats extends SharedChats {
       ...(b.ask && { ask: b.ask }),
       ...(b.miss && { miss: b.miss }),
       ...(b.lesson && { lesson: b.lesson }),
-      ...(b.state === '반영' && c.pr && { commit: `#${c.pr.number}` }),
+      ...(b.state === '반영' && done && { commit: `#${done.number}` }),
       ...(pictures && { pictures }),
       ...mockups,
       ...pickSpec(b),
@@ -333,10 +384,10 @@ export class FeedbackChats extends SharedChats {
 
   /** 완료 조건의 app(✓) 앞에: 이 대화의 PR이 지금 처리의 결과(commit "#n")이고 합친 커밋이 지금 도는 앱에 들어 있는가. 아니면 까닭과 함께 던진다 */
   private async appHasPr(c: Stored, commit: string | undefined): Promise<true> {
-    const pr = c.pr?.number
+    const r = resultPr(c), pr = r?.number
     if (!pr || commit !== `#${pr}`) throw new WorkbenchError(409, t(`지금 처리의 결과(${commit ?? '없음'})가 이 대화의 PR이 아니라 app(✓)을 받지 않습니다`, `The result of this handling (${commit ?? 'none'}) is not this conversation's PR, so app (✓) is not taken`))
-    if (!c.merged) throw new WorkbenchError(409, t(`PR #${pr}이 아직 합쳐지지 않아 app(✓)을 받지 않습니다`, `PR #${pr} is not merged yet, so app (✓) is not taken`))
-    const v = this.deps.inApp ? await this.deps.inApp(c.merged) : undefined
+    if (!r.merged) throw new WorkbenchError(409, t(`PR #${pr}이 아직 합쳐지지 않아 app(✓)을 받지 않습니다`, `PR #${pr} is not merged yet, so app (✓) is not taken`))
+    const v = this.deps.inApp ? await this.deps.inApp(r.merged) : undefined
     if (v === true) return true
     throw new WorkbenchError(409, v === false
       ? t(`지금 도는 앱에 PR #${pr}이 아직 없습니다. 앱이 업데이트된 뒤 앱에서 확인하고 다시 보내세요`, `The running app does not contain PR #${pr} yet. After the app updates, check it in the app and send again`)

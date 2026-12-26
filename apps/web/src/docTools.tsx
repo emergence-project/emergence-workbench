@@ -18,7 +18,7 @@ const labelsOf = (body: string) => parseNoteBlocks(body).flatMap((b) => b.label 
  * 잠금(연필을 누르면 고치는 동안만 풀림) · 이름 바꾸기 · Finder에서 보기 · 지우기(링크한 노트 수를 먼저 보이고, 되돌리기).
  * 서버의 한 경로(/api/researches/:rid/docs/*)를 부른다. stamp가 바뀌면(노트 파일 · 머리말이 바뀜) 다시 읽는다.
  */
-export function useDocTools({ rid, doc, stamp, onSaved, onChanged, onGone }: {
+export function useDocTools({ rid, doc, stamp, onSaved, onChanged, beforeRemove, onGone, onBack }: {
   rid: string
   /** 개념노트 id 또는 노트 본문 파일. 없으면(아직 읽는 중) 아무것도 하지 않는다 */
   doc: string | null | undefined
@@ -26,8 +26,12 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, onGone }: {
   stamp?: string
   onSaved(msg: string, action?: FlashAction): void
   onChanged?(): void
+  /** 지우기 전에: 고치던 글을 저장하고 고치기를 마친다. 되돌리면 그 글이 있게. 저장하지 못했으면 false (지우지 않는다) */
+  beforeRemove?(): Promise<boolean>
   /** 지운 뒤 (화면을 닫거나 목록으로) */
   onGone?(): void
+  /** 지운 것을 되돌린 뒤 (그 노트를 다시 연다) */
+  onBack?(doc: string): void
 }) {
   const [d, setD] = useState<NoteDoc | null>(null)
   const [busy, setBusy] = useState(false)
@@ -80,7 +84,7 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, onGone }: {
     if (!n?.locked) return true
     if (!await head({ locked: false }, n)) return false
     relock.current = true
-    onSaved(t('고치는 동안 잠금을 풀었습니다. 편집 완료 때 다시 잠급니다', 'Unlocked while you edit. It locks again when you click Done'))
+    onSaved(t('고치는 동안 잠금을 풀었습니다. 다 고치면 다시 잠급니다', 'Unlocked while you edit. It locks again when you click Done'))
     return true
   }
   /** 편집 완료 뒤: 잠시 푼 노트를 다시 잠근다 (저장 결과가 오기 전일 수 있어 다시 읽고 잠근다) */
@@ -112,7 +116,10 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, onGone }: {
   const rename = async (draft: string | null): Promise<NoteDoc | null> => {
     const name = draft?.replace(/\s+/g, ' ').trim()
     if (!d || !name || name === d.title) return null
-    const next = await head({ title: name })
+    // 개념노트는 이름과 본문이 한 파일이라, 방금 저장한 본문 때문에 화면이 가진 hash가 옛것일 수 있다: 다시 읽고 바꾼다.
+    // 그사이 다른 곳에서 이름을 바꿨으면 화면이 가진 것으로 보내 충돌로 알린다
+    const now = await reload()
+    const next = await head({ title: name }, now?.title === d.title ? now : d)
     if (next) onSaved(t(`이름을 "${name}"${josa(name, '로')} 바꿨습니다`, `Renamed to "${name}"`))
     return next
   }
@@ -128,12 +135,15 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, onGone }: {
       ok: t('삭제', 'Delete'),
     })
     if (!ok) return
+    if (beforeRemove && !(await beforeRemove())) return onSaved(NOT_DELETED())
+    // 고치는 동안만 푼 잠금은 다시 걸고 지운다: 되돌리면 잠긴 채로 돌아오게
+    await relockNote()
     try {
       const trashed = await api.trash(d.doc)
-      onChanged?.(); onGone?.()
+      onGone?.(); onChanged?.()
       onSaved(t(`"${d.title}"${eulReul(d.title)} 지웠습니다`, `Deleted "${d.title}"`), {
         label: t('되돌리기', 'Undo'),
-        run: () => void api.restore(trashed.id).then(() => { onChanged?.(); onSaved(t('되살렸습니다', 'Restored')) }, (e: Error) => onSaved(e.message)),
+        run: () => void api.restore(trashed.id).then((back) => { onChanged?.(); onBack?.(back.doc); onSaved(t('되살렸습니다', 'Restored')) }, (e: Error) => onSaved(e.message)),
       })
     } catch (e) { onSaved((e as Error).message) }
   }
@@ -152,6 +162,8 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, onGone }: {
 
   return { doc: d, busy, reload, beginEdit, endEdit, rename, setLocked, setReview, setSummary, menu, lockTag }
 }
+
+export const NOT_DELETED = () => t('저장하지 못한 글이 있어 지우지 않았습니다. 저장 상태를 확인해 주세요.', 'Not deleted: some text is not saved. Check the save status.')
 
 /** ⋯ 메뉴의 「파일 다시 읽기」: 두 노트 화면이 같은 항목을 쓴다 (명세 70 ④). onClick은 저장하지 않은 고침을 버리고 다시 읽는다 */
 export function reloadMenuItem(onClick: () => void): ToolbarItem {

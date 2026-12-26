@@ -67,7 +67,11 @@
 .kcard-quote { margin: 0 0 var(--sp-1); padding-left: var(--sp-2); border-left: 2px solid var(--card-quote-line); color: var(--text-3); font-size: var(--fs-sm); white-space: pre-wrap; max-height: 4.5em; overflow: auto; }
 .kcard[data-kind="ask"] .kcard-text.is-asked { font-weight: var(--card-ask-fw); }
 .kcard[data-kind="memo"] .kcard-text { color: var(--card-memo-c); font-size: var(--card-memo-fs); line-height: 1.6; }
-.kcard[data-kind="todo"] .kcard-text { font-weight: var(--card-todo-fw); }
+/* 할 일의 종류 이름은 옅게: 굵은 제목과 다투지 않는다 */
+.kcard[data-kind="todo"] .kcard-name { font-weight: var(--t-meta-fw); color: var(--t-meta-c); }
+/* 할 일: 첫 줄이 제목(굵게), 둘째 줄부터 본문(보통 굵기 · 옅게) (12/25 사용자 결정) */
+.kcard[data-kind="todo"] .kcard-text .record-todo-title { display: block; font-weight: var(--card-todo-fw); }
+.kcard[data-kind="todo"] .kcard-text .record-todo-rest { display: block; margin-top: var(--sp-1); color: var(--text-2); }
 .kcard[data-kind="task"] .kcard-title { font-weight: var(--fw-strong); }
 .kcard-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px var(--sp-3); margin: var(--sp-1) 0 0; font-size: var(--fs-sm); }
 .kcard-kv > div { display: contents; }
@@ -100,9 +104,12 @@
 .kcard-more { display: inline-block; margin-top: 2px; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
 button.kcard-more:hover { color: var(--text); }
 .kcard-num { font-family: "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
-/* 딸린 답: 글 바로 밑 「ㄴ」자 선. 접으면 한 줄(「답변 n ›」), 펼치면 같은 선 아래로 답이 이어진다 */
-.kcard-thread { position: relative; display: grid; gap: var(--sp-2); margin: var(--sp-2) 0 0 var(--sp-1); padding-left: var(--sp-4); font-size: var(--fs-sm); color: var(--text-2); }
-.kcard-thread::before { content: ''; position: absolute; left: 0; top: 0; width: 10px; height: 9px; border-left: 1.5px solid var(--card-thread-line); border-bottom: 1.5px solid var(--card-thread-line); border-bottom-left-radius: var(--r-xs); }
+/* 딸린 답: 글 바로 밑 「ㄴ」자 선. 접으면 한 줄(「답변 n ›」), 펼치면 선이 마지막 답까지 이어지고 답마다 가지가 붙는다 (12/23 피드백 18:16 시안 B).
+ * 가지(::before)는 이름 줄이 있는 답 · 한 줄 · 묶음 머리에, 다음 답까지 잇는 선(::after)은 마지막이 아닌 답 · 한 줄에 그린다. 머리 하나 아래의 목록(변경사항)은 가지가 하나다 */
+.kcard-thread { display: grid; gap: var(--sp-2); margin: var(--sp-2) 0 0 var(--sp-1); padding-left: var(--sp-4); font-size: var(--fs-sm); color: var(--text-2); }
+.kcard-thread > * { position: relative; }
+.kcard-thread > :is(.kcard-thread-line, .kcard-thread-head, .kcard-thread-say:has(> .kcard-thread-head))::before { content: ''; position: absolute; left: calc(-1 * var(--sp-4)); top: 0; box-sizing: border-box; width: 10px; height: 9px; border-left: 1.5px solid var(--card-thread-line); border-bottom: 1.5px solid var(--card-thread-line); border-bottom-left-radius: var(--r-sm); }
+.kcard-thread > :is(.kcard-thread-line, .kcard-thread-say:has(> .kcard-thread-head)):not(:last-child)::after { content: ''; position: absolute; left: calc(-1 * var(--sp-4)); top: 0; bottom: calc(-1 * var(--sp-2)); border-left: 1.5px solid var(--card-thread-line); }
 .kcard-thread-line { display: inline-flex; align-items: center; gap: var(--sp-1); justify-self: start; min-height: 1.55em; font-size: inherit; color: var(--text-2); }
 button.kcard-thread-line:hover { color: var(--text); }
 .kcard-thread-line.is-wait { color: var(--text-3); }

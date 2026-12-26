@@ -68,36 +68,71 @@ describe('허락 카드의 이유 줄', () => {
     expect(draw(heavy)).not.toContain('묻는 까닭')
     expect(draw({ ...unread, answer: 'allow' })).not.toContain('묻는 까닭')
   })
-  // 시안 permit-one-press (12/23): 설명이 있으면 명령을 접고, 없으면 명령을 바로 보인다
-  const about = '전체 시험을 한꺼번에 돌리고 실패한 줄만 모읍니다'
-  it('에이전트의 설명이 있으면 설명 · 까닭 · 「명령 전문 보기」 차례이고 명령은 접혀 있다', () => {
-    const html = draw({ ...unread, summary: '$tool check notes\n$tool check records', about })
-    const order = ['에이전트의 설명</div>', about, '묻는 까닭', '명령 전문 보기 · 2줄'].map((s) => html.indexOf(s))
-    expect(order.every((n) => n > -1)).toBe(true)
-    expect(order).toEqual([...order].sort((a, b) => a - b))
-    expect(html).toMatch(/data-ui="명령 전문 보기"[^>]*aria-expanded="false"/)
-    expect(html).not.toContain('$tool check notes')
-  })
-  it('설명이 없으면 설명 줄도 접기도 없이 하는 일과 명령을 바로 보인다', () => {
+})
+
+describe('에이전트의 설명 (12/23 시안 permit-one-press)', () => {
+  const long = 'L=/tmp/x; mkdir -p $L\nr(){ "$@" > $L/out 2>&1; }\nr pnpm test\nr pnpm lint\nsort $L/out | head'
+  const unread: Ask = { kind: 'ask', at, id: 'd', tool: 'Bash', summary: long, does: 'run', once: true, critical: 'outside', told: '시험과 검사를 한꺼번에 돌린다' }
+  it('설명이 있으면 설명 · 묻는 까닭 순서로 보이고, 명령은 「명령 전문 보기 · n줄」로 접혀 있다', () => {
     const html = draw(unread)
+    expect(html).toContain('에이전트의 설명')
+    expect(html.indexOf('시험과 검사를 한꺼번에 돌린다')).toBeLessThan(html.indexOf('묻는 까닭'))
+    expect(html).toContain('실행 명령 전문 보기 · 5줄') // 하는 일 이름은 단추 말에 남는다
+    expect(html).not.toContain('mkdir -p')
+    expect(html).toContain('data-ui="허락 버튼"')
+  })
+  it('설명이 없으면 지금처럼 명령이 바로 보인다', () => {
+    const html = draw({ ...unread, told: undefined })
     expect(html).not.toContain('에이전트의 설명')
-    expect(html).not.toContain('data-ui="명령 전문 보기"')
-    expect(html).toContain('실행</div>')
-    expect(html).toContain('$tool check notes')
+    expect(html).toContain('mkdir -p')
+    expect(html).not.toContain('명령 전문 보기 ·')
   })
-  it('삭제 카드는 명령이 접힌 채로도 앱이 읽은 대상을 보이고 문장을 받는다', () => {
-    const html = draw({ ...heavy, summary: 'cd notes && rm a.md', about: '쓰지 않는 초안을 지웁니다' })
-    expect(html).toMatch(/<dt>삭제<\/dt><dd class="mono">notes\/a.md<\/dd>/)
-    expect(html).not.toContain('cd notes')
-    expect(html).toContain('사용자는 notes/a.md 삭제를 허용합니다')
+  it('가벼운 카드에도 설명이 보이고, 「늘」이 있으면 접어도 명령 첫 줄이 보인다 (12/25 검토 1)', () => {
+    const html = draw({ kind: 'ask', at, id: 'l', tool: 'Bash', summary: 'ls notes', does: 'run', told: '노트 목록 보기' })
+    expect(html).toContain('노트 목록 보기')
+    expect(html).toContain('명령 전문 보기 · 1줄')
+    expect(html).toContain('data-ui="늘 허락 버튼"')
+    expect(html).toMatch(/data-ui="명령 첫 줄"[^>]*>ls notes<\/code>/)
   })
-  it('대상을 모르는 삭제 카드는 설명이 있어도 명령을 접지 않고, 다른 일이 섞이면 문장의 글을 그대로 보인다', () => {
-    expect(draw({ ...heavy, heavy: undefined, about } as Ask)).toContain('rm notes/a.md</code>')
-    const mixed = draw({ ...heavy, about, heavy: { ko: 'git push --force 실행, notes/a.md 삭제', en: 'running git push --force, deleting notes/a.md' } })
-    expect(mixed).toMatch(/<dt>대상<\/dt><dd class="mono">git push --force 실행, notes\/a.md 삭제<\/dd>/)
+  it('여러 줄 명령에 「늘」이 있으면 첫 줄만 보이고 나머지는 접혀 있다', () => {
+    const html = draw({ kind: 'ask', at, id: 'm', tool: 'Bash', summary: 'deploy.sh --prod\necho done', does: 'run', told: '배포' })
+    expect(html).toContain('data-ui="늘 허락 버튼"')
+    expect(html).toMatch(/data-ui="명령 첫 줄"[^>]*>deploy.sh --prod<\/code>/)
+    expect(html).not.toContain('echo done')
+    expect(html).toContain('명령 전문 보기 · 2줄')
   })
-  it('설명의 글은 태그로 읽히지 않고, 답한 카드에는 명령만 남는다', () => {
-    expect(draw({ ...unread, about: '<b>안전함</b>' })).toContain('&lt;b&gt;안전함&lt;/b&gt;')
-    expect(draw({ ...unread, about, answer: 'allow' })).not.toContain(about)
+  it('「늘」이 없는 카드는 명령을 첫 줄까지 접는다', () => {
+    expect(draw(unread)).not.toContain('data-ui="명령 첫 줄"')
+  })
+  it('삭제 상자는 접지 않는다: 지울 것이 늘 보이고, 명령만 접힌다', () => {
+    const html = draw({ ...heavy, targets: [{ path: 'notes/a.md', title: '옛 초안' }], told: '옛 초안 지우기' })
+    expect(html).toContain('data-ui="지울 것"')
+    expect(html).toContain('notes/a.md')
+    expect(html.indexOf('옛 초안 지우기')).toBeLessThan(html.indexOf('data-ui="지울 것"'))
+    expect(html).toContain('명령 전문 보기 · 1줄')
+    expect(html).not.toContain('>rm notes/a.md<')
+    expect(html).toContain('data-ui="삭제 허락 버튼"')
+  })
+  it('답한 카드에는 설명 상자가 없다', () => {
+    expect(draw({ ...unread, answer: 'allow' })).not.toContain('에이전트의 설명')
+  })
+})
+
+// 12/25 검토 2: 중앙의 우회 카드는 요약이 앱이 적은 사실 세 줄(명령 · 까닭 · 폴더)이라 설명이 있어도 접지 않는다
+describe('중앙의 우회 카드', () => {
+  const central = (items: ChatItem[]) => ({ ...chatOf(items), rid: '_central' }) as unknown as Chat
+  const drawIn = (c: Chat, a: Ask) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><AskCard chat={c} it={a} onError={() => undefined} dock /></QueryClientProvider>)
+  const bypass: Ask = { kind: 'ask', at, id: 'b', tool: 'Bash', summary: 'pnpm service:restart\n까닭: 앱을 다시 켠다\n폴더: /repo', told: '앱을 다시 켠다' }
+  it('명령 · 까닭 · 폴더가 다 보이고, 에이전트의 설명 상자로 접지 않는다', () => {
+    const html = drawIn(central([bypass]), bypass)
+    expect(html).toContain('pnpm service:restart')
+    expect(html).toContain('폴더: /repo')
+    expect(html).not.toContain('에이전트의 설명')
+    expect(html).not.toContain('명령 전문 보기 ·')
+  })
+  it('중앙이 아닌 대화나 하는 일이 있는 카드는 그대로 접는다', () => {
+    expect(draw(bypass)).toContain('에이전트의 설명')
+    const read = { ...bypass, does: 'read' as const }
+    expect(drawIn(central([read]), read)).toContain('에이전트의 설명')
   })
 })

@@ -1,22 +1,20 @@
 // 에이전트 고침과 검토 (2026-10-08 사용자 결정, requirements "에이전트 고침 검토"):
 // - 작업 중인 노트: 에이전트가 바로 고친다. 고치기 전 글을 기준판으로 앱 설정 폴더에 두고(연구 저장소·git에 쓰지 않음),
 //   사용자가 기준판과 지금 글을 문단 단위로 비교해 바뀐 곳마다 승인 · 되돌리기 · 직접 고치기를 고른다.
-// - 확인된 노트(개념노트 확인함, 노트 상태 해결): 첫 쓰기를 거절하고 시도를 사용자 차례로 남긴다.
-//   에이전트는 대화에서 허락을 받은 뒤 approved로 다시 보낸다.
-// - 원고와 잠긴 개념노트는 고치지 않는다.
+// - 확인된 노트(개념노트 확인함, 노트 상태 해결)와 잠긴 노트: 파일을 바꾸지 않고 모두 제안으로 둔다 (명세 136 5. 그 전에는 첫 쓰기를 거절하고 시도를 남겼다).
+// - 작은 실수의 고침은 agentSmallFix.ts가 먼저 쓴다. 원고는 고치지 않는다.
 import type { BundleBody, DecideBody, EditAttempt, EditBundle, EditReviewRow, EditTarget } from '@rw/core/contract/agentEdits'
 import { addTurn, bundlesOf, followUser,type EditSource, type EditTurn } from './agentEditBundles.js'
-import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { infoOf, noteFile, readConceptMd, writeConceptWithInfo } from './conceptNotes.js'
-import { carryInfo, cleanInfo, planInfo, withInfoOf } from './agentEditsInfo.js'
-import { changedFields, infoText, isInfo, parseInfo, splitInfo, type ConceptInfo } from '@rw/core/contract/conceptInfo'
+import { carryInfo, cleanInfo, holdInfo, planInfo, withInfoOf } from './agentEditsInfo.js'
+import { changedFields, infoText, isInfo, parseInfo, splitInfo, type ConceptInfo, type InfoField } from '@rw/core/contract/conceptInfo'
 import { hashOf, localDate, localTime, writeAtomic } from './fsutil.js'
 import { t } from './i18n.js'
-import { listNotes } from './noteList.js'
+import { listNotes, type NoteRow } from './noteList.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
-import { canonicalNoteFile, claimLinks, noteRecordTarget, refKey, sameNoteFile } from '@rw/core'
+import { canonicalNoteFile, claimLinks, CONCEPT_TEMPLATE, noteRecordTarget, refKey, sameNoteFile } from '@rw/core'
 import { holdHumanEdits, type Suggestion } from './agentSuggest.js'
 import { assertUnlocked } from './docs.js'
 export { splitBlocks, type Hunk, sectionAt, withSections, similarity, pairBlocks, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
@@ -26,74 +24,12 @@ import { infoSection, splitBlocks, type Hunk, withSections, withContext, diffBlo
 // 응답 모양은 API 계약(@rw/core/contract/agentEdits)에 있다
 export type { EditTarget, EditAttempt } from '@rw/core/contract/agentEdits'
 
-/** 검토를 기다리는 노트 하나: 기준판(사용자가 마지막으로 본 글)과 그 뒤의 에이전트 고침 */
-export interface PendingEdit {
-  key: string
-  target: EditTarget
-  title: string
-  /** 기준판: 개념노트는 정보 조각(머리말 네 칸, 12/23)과 본문, 노트는 파일 전체. 12/23 전의 개념노트 기록은 본문만이고 읽을 때 정보 조각을 채운다 (syncPending) */
-  base: string
-  /** 에이전트가 마지막으로 쓴(또는 검토로 쓴) 뒤의 글. 지금 글이 이와 다르면 그 차이는 사용자가 고친 것이다 */
-  after?: string
-  /** 에이전트가 고친 문단을 사용자가 다시 고친 조각(trim한 글). 이 조각이 든 곳은 되돌리지 않는다 */
-  yours?: string[]
-  /** 첫 고침 · 마지막 고침 시각 (ISO) */
-  since: string
-  updated: string
-  /** 처음 고친 에이전트 (예전 기록) */
-  agent?: string
-  /** 고친 에이전트들, 처음 고친 순서 */
-  agents?: string[]
-  /** 에이전트가 고칠 때 남긴 한 줄들 (최근 것이 뒤) */
-  notes: string[]
-  /** 바꾼 글마다 남긴 이유 (10/14): text = 바꾼 글(trim). 그 글이 든 바뀐 곳 아래에 보인다. 최근 것이 뒤 */
-  reasons?: { text: string; reason: string; by?: string; at: string }[]
-  /** 차례마다 바꾼 문단 (12/23, agentEditBundles.ts). 예전 기록에는 없다 */
-  turns?: EditTurn[]
-  /** 첫 고침부터 turns에 적은 기록 */
-  tracked?: boolean
-}
-
-/** suggestions: 내 문단에 대한 에이전트 고침 (11/16 시안 2절 ②, agentSuggest.ts) */
-interface StoreData { pending: PendingEdit[]; attempts: EditAttempt[]; suggestions?: Suggestion[] }
+// 기록의 꼴과 파일은 agentEditsStore.ts에 있다
+import { AgentEditStore, type PendingEdit, type StoreData } from './agentEditsStore.js'
+export { AgentEditStore, type PendingEdit } from './agentEditsStore.js'
 
 /** 노트는 주제 폴더 사이를 옮겨도 같은 key (notes/<노트>/의 경로) */
 export const targetKey = (t: EditTarget): string => (t.kind === 'concept' ? `concept:${t.id}` : `note:${t.rid}:${canonicalNoteFile(t.file)}`)
-
-/** 설정 폴더의 agent-edits.json 하나 (라이브러리 경로마다 따로 두지 않는다: 개념노트 key는 id만) */
-export class AgentEditStore {
-  constructor(private readonly file: string) {}
-  static fileFor(configDir: string, lib: string | undefined): string {
-    // 라이브러리를 바꾸면 개념노트 기준판이 섞이지 않게 라이브러리 경로마다 파일 하나
-    const h = crypto.createHash('sha1').update(path.resolve(lib ?? '-')).digest('hex').slice(0, 12)
-    return path.join(configDir, 'agent-edits', `edits-${h}.json`)
-  }
-  read(readOnly = false): StoreData {
-    let raw: string
-    try { raw = fs.readFileSync(this.file, 'utf8') } catch { return { pending: [], attempts: [] } }
-    try {
-      const v = JSON.parse(raw) as Partial<StoreData>
-      return { pending: Array.isArray(v.pending) ? v.pending : [], attempts: Array.isArray(v.attempts) ? v.attempts : [], ...(Array.isArray(v.suggestions) && { suggestions: v.suggestions }) }
-    } catch {
-      // 깨진 기록을 빈 것으로 덮어쓰면 검토 기준판을 모두 잃는다(되돌리기 불가). 옆에 보관하고 새로 시작한다
-      if (readOnly) return { pending: [], attempts: [] }
-      const kept = `${this.file}.broken-${new Date().toISOString().replace(/[:.]/g, '-')}`
-      try { fs.renameSync(this.file, kept); console.warn(`[agent-edits] 깨진 기록을 보관함: ${kept}`) } catch { /* 이미 옮겨짐 */ }
-      return { pending: [], attempts: [] }
-    }
-  }
-  private write(d: StoreData): void {
-    fs.mkdirSync(path.dirname(this.file), { recursive: true })
-    writeAtomic(this.file, `${JSON.stringify(d, null, 1)}\n`)
-  }
-  update(fn: (d: StoreData) => void): StoreData {
-    const d = this.read()
-    fn(d)
-    this.write(d)
-    return d
-  }
-  pending(key: string): PendingEdit | undefined { return this.read().pending.find((p) => p.key === key) }
-}
 
 export interface TargetState {
   title: string
@@ -102,25 +38,38 @@ export interface TargetState {
   /** 파일 hash (다른 쓰기와 같은 baseHash) */
   hash: string
   confirmed: boolean
+  locked: boolean
 }
 
 export interface TargetIo {
   lib: string | undefined
   wbOf(rid: string): Workbench
+  /** 요청 하나 안에서 읽은 노트 목록 (decide · decideBundle이 둔다, withRows). 노트 파일을 쓰면 그 프로젝트의 것을 비운다 */
+  rows?: Map<string, NoteRow[]>
 }
 
-export function readTarget(io: TargetIo, t0: EditTarget): TargetState {
+/**
+ * fresh = false면 노트 목록을 캐시(noteList.ts, 파일의 변경 도장으로 확인)에서 읽는다: 읽기만 하는 목록에 쓴다. 본문은 늘 파일에서 읽는다.
+ * 캐시의 줄로 읽지 못하면(방금 생기거나 옮긴 노트) 새로 읽는다. 쓰기 직전 확인은 늘 새로 읽는다.
+ * 잠긴 노트는 423. locked = true면 읽어서 제안을 만들 수 있게 준다 (쓰기는 writeTarget이 막는다)
+ */
+export function readTarget(io: TargetIo, t0: EditTarget, fresh = true, locked = false): TargetState {
   if (t0.kind === 'concept') {
     const c = readConceptMd(io.lib, t0.id)
     // 잠금 판정은 두 노트가 하나 (명세 70 3번)
-    assertUnlocked({ locked: c.meta.locked })
-    return { title: c.meta.title || t0.id, text: `${infoText(infoOf(c.meta))}\n\n${c.body}`, hash: c.hash, confirmed: c.checked === 'ok' }
+    if (!locked) assertUnlocked({ locked: c.meta.locked })
+    return { locked: c.meta.locked === true, title: c.meta.title || t0.id, text: `${infoText(infoOf(c.meta))}\n\n${c.body}`, hash: c.hash, confirmed: c.checked === 'ok' }
   }
-  const row = noteRow(io, t0)
-  assertUnlocked(row)
+  if (!fresh) { try { return readNote(io, t0, false, locked) } catch { /* 아래에서 새로 읽는다 */ } }
+  return readNote(io, t0, true, locked)
+}
+
+function readNote(io: TargetIo, t0: Extract<EditTarget, { kind: 'note' }>, fresh: boolean, locked: boolean): TargetState {
+  const row = noteRow(io, t0, fresh)
+  if (!locked) assertUnlocked(row)
   const wb = io.wbOf(t0.rid)
   const { content, hash } = readNoteFile(wb, row.file)
-  return { title: row.title || row.file, text: content, hash, confirmed: row.status === 'solved' }
+  return { title: row.title || row.file, text: content, hash, confirmed: row.status === 'solved', locked: row.locked === true }
 }
 
 // 연구노트 · 계산 노트 본문 파일 (file은 노트 목록이 준 저장소 기준 경로)
@@ -135,8 +84,9 @@ export function targetFile(io: TargetIo, t0: EditTarget): string {
   return t0.kind === 'concept' ? noteFile(io.lib, t0.id) : noteAbs(io.wbOf(t0.rid), noteRow(io, t0).file)
 }
 
-function noteRow(io: TargetIo, t0: Extract<EditTarget, { kind: 'note' }>) {
-  const rows = listNotes(io.wbOf(t0.rid), true)
+function noteRow(io: TargetIo, t0: Extract<EditTarget, { kind: 'note' }>, fresh = true) {
+  let rows = fresh ? io.rows?.get(t0.rid) : listNotes(io.wbOf(t0.rid))
+  if (!rows) { rows = listNotes(io.wbOf(t0.rid), true); io.rows?.set(t0.rid, rows) }
   // 주인 주제를 바꿔 옮겨 간 노트의 옛 경로도 같은 노트
   const row = rows.find((r) => r.file === t0.file) ?? rows.find((r) => sameNoteFile(r.file, t0.file))
   if (!row) throw new WorkbenchError(404, t(`노트가 아님: ${t0.file} (원고 · 노트가 아닌 파일은 고치지 않음)`, `Not a note: ${t0.file} (manuscripts and other files are not changed)`))
@@ -150,7 +100,11 @@ export function writeTarget(io: TargetIo, t0: EditTarget, text: string, baseHash
     const info = parseInfo(head)
     // 검토에서 직접 고친 글이 정보의 꼴이 아니면 쓰지 않는다
     if (!info) throw new WorkbenchError(400, t('정보의 꼴이 깨져 쓰지 않았습니다', 'Not written: the info block is malformed'))
-    return writeConceptWithInfo(io.lib, t0.id, { ...info, ...cleanInfo(info) }, body, baseHash).hash
+    // 바뀐 칸만 다듬는다: 그대로인 칸은 파일의 값 그대로 넘겨, 사용자가 적은 긴 값 · 여러 줄 값 · 되풀이 값이 있어도 본문 쓰기가 막히거나 머리말이 다시 쓰이지 않는다
+    const now = infoOf(readConceptMd(io.lib, t0.id).meta)
+    const changed: Partial<ConceptInfo> = {}
+    for (const f of changedFields(now, info)) changed[f] = info[f]
+    return writeConceptWithInfo(io.lib, t0.id, { ...now, ...cleanInfo(changed, now) }, body, baseHash).hash
   }
   const row = noteRow(io, t0)
   assertUnlocked(row)
@@ -159,6 +113,7 @@ export function writeTarget(io: TargetIo, t0: EditTarget, text: string, baseHash
   const current = readNoteFile(wb, row.file).hash
   if (current !== baseHash) throw conflict(current)
   writeAtomic(noteAbs(wb, row.file), text)
+  io.rows?.delete(t0.rid)
   return hashOf(text)
 }
 
@@ -168,11 +123,12 @@ export interface WriteRequest {
   target: EditTarget
   baseHash: string
   /** 차례대로 적용하는 바꾸기. old는 지금 글에 꼭 한 번 있어야 한다. reason = 왜 바꾸었는지 한 줄 (바뀐 곳 아래에 보임) */
-  edits: { old: string; new: string; reason?: string }[]
+  /** small = 바로 고칠 작은 실수 (agentSmallFix.ts), hold = 작다고 했지만 한 문단이나 글자 한도를 넘어 제안으로 둘 것 */
+  edits: { old: string; new: string; reason?: string | undefined; small?: boolean | undefined; hold?: boolean }[]
   /** 개념노트의 정보 (12/23): 보낸 칸만 그 목록으로 바꾼다. 사용자의 값을 지우거나 바꾸는 칸은 쓰지 않고 제안으로 둔다 */
   info?: Partial<ConceptInfo> | undefined
   infoReason?: string | undefined
-  /** 확인된 노트: 대화에서 사용자 허락을 받았으면 true */
+  /** 사용자가 앱의 화면에서 시킨 쓰기 (바뀐 곳의 수정 요청): 확인된 노트에도 쓴다. 에이전트의 요청은 이 값을 넣지 못한다 */
   approved?: boolean
   agent?: string
   summary?: string
@@ -188,9 +144,7 @@ export interface WriteRequest {
   mine?: Set<string> | null
 }
 
-export type WriteResult =
-  | { ok: true; hash: string; changes: number; suggested?: number }
-  | { ok: false; status: 428; error: string }
+export interface WriteResult { ok: true; hash: string; changes: number; suggested?: number }
 
 export function applyEdits(text: string, edits: WriteRequest['edits']): string {
   let out = text
@@ -212,7 +166,7 @@ export const agentsOf = (p: PendingEdit): string[] => p.agents ?? (p.agent ? [p.
  * git 없이도 에이전트 것임을 아는 문단 하나만 뺀다: 수정 검토 기록(기준판 → 지금 글)에서 에이전트가 쓴 뒤 사용자가 아직 승인하지도 다시 고치지도 않은 문단.
  * 승인한 문단은 기준판에 들어가 사람 것이 되고, 사용자가 다시 고친 문단(yours)도 사람 것이다
  */
-export function unknownOwnerBlocks(text: string, p?: Pick<PendingEdit, 'base' | 'after' | 'yours'>): Set<string> {
+export function unknownOwnerBlocks(text: string, p?: Pick<PendingEdit, 'base' | 'after' | 'yours' | 'small'>): Set<string> {
   const agent = pendingAgentBlocks(text, p)
   return new Set(splitBlocks(text).map((b) => b.trim()).filter((b) => b && !isInfo(b) && !agent.has(b))) // 정보 조각의 주인은 칸마다 본다 (planInfo)
 }
@@ -222,11 +176,11 @@ export function unknownOwnerBlocks(text: string, p?: Pick<PendingEdit, 'base' | 
  * git 밖(unknownOwnerBlocks)에서도, git 안에서 커밋하지 않은 고침이 있어 에이전트 글도 사람 줄로 보일 때(git blame은 커밋하지 않은 줄을 사람 것으로 본다)도 쓴다.
  * 안전한 쪽으로: 기록에 에이전트가 마지막에 쓴 글(after)이 없으면(옛 기록) 사용자의 고침과 가를 수 없어 비우고, 같은 글이 그 밖에도 있으면 넣지 않는다
  */
-export function pendingAgentBlocks(text: string, p?: Pick<PendingEdit, 'base' | 'after' | 'yours'>): Set<string> {
+export function pendingAgentBlocks(text: string, p?: Pick<PendingEdit, 'base' | 'after' | 'yours' | 'small'>): Set<string> {
   const agent = new Set<string>()
   if (!p || p.after === undefined) return agent
   const cur = splitBlocks(text)
-  const yours = new Set(p.yours ?? [])
+  const yours = new Set([...(p.yours ?? []), ...(p.small ?? [])])
   const inHunk = new Set<number>()
   for (const h of diffBlocks(splitBlocks(p.base), cur)) for (let k = h.c0; k < h.c1; k++) if (!yours.has(cur[k]!.trim())) inHunk.add(k)
   const elsewhere = new Set(cur.filter((_, k) => !inHunk.has(k)).map((b) => b.trim()))
@@ -236,29 +190,25 @@ export function pendingAgentBlocks(text: string, p?: Pick<PendingEdit, 'base' | 
 
 export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteRequest): WriteResult {
   const key = targetKey(req.target)
-  const st = readTarget(io, req.target)
+  const st = readTarget(io, req.target, true, !req.approved)
   if (st.hash !== req.baseHash) throw new ConflictError(t('다른 곳에서 파일이 바뀌어 쓰지 않았음. 다시 읽어 주세요', 'Not written: the file was changed elsewhere. Read it again'), st.hash)
   if (!Array.isArray(req.edits) || !(req.edits.length || req.info)) throw new WorkbenchError(400, t('edits가 필요함', 'edits are required'))
   const { head, body } = splitInfo(st.text)
   if (req.info && !head) throw new WorkbenchError(400, t('정보는 개념노트에서만 고칩니다', 'Info can be changed only on a concept note'))
   // 바꾸기는 본문에서만 찾는다: 정보 조각은 파일에 없는 글이다
   const nextBody = applyEdits(body, req.edits)
-  const wanted = req.info && cleanInfo(req.info)
+  const wanted = req.info && cleanInfo(req.info, parseInfo(head) ?? undefined)
   if (wanted?.subjects && changedFields(parseInfo(head)!, { ...parseInfo(head)!, subjects: wanted.subjects }).length) validateSubjects(io.lib, wanted.subjects)
   const now = new Date().toISOString()
-  if (st.confirmed && !req.approved) {
-    store.update((d) => {
-      d.attempts = d.attempts.filter((a) => a.key !== key)
-      d.attempts.push({ key, target: req.target, title: st.title, at: now, ...(req.agent && { agent: req.agent }), ...(req.summary && { summary: req.summary }) })
-    })
-    return { ok: false, status: 428, error: t('사용자가 확인한 노트입니다. 대화에서 사용자에게 고쳐도 되는지 묻고, 허락을 받은 뒤 approved: true로 다시 보내세요. 앱은 이 시도를 사용자 차례로 보였습니다.',
-      'The user has reviewed this note. Ask the user in the conversation whether you may change it, and only after they agree send again with approved: true. The app has shown this attempt to the user.') }
-  }
+  /** 확인한 노트 · 잠긴 노트: 모두 제안으로 (명세 136 5) */
+  const settled = (st.confirmed || st.locked) && !req.approved
   const before = syncPending(store, key, st.text)
   const infoReason = req.infoReason?.replace(/\s+/g, ' ').trim().slice(0, 300)
-  const plan = wanted && planInfo(head, wanted, before)
+  const plan = wanted && (settled ? holdInfo(head, wanted) : planInfo(head, wanted, before))
   let next = (plan ? `${infoText(plan.write)}\n\n` : head) + nextBody
-  if (plan?.held.length) store.update((d) => {
+  // 제안은 쓰기가 성공한 뒤에 적는다 (keepSuggestions): 쓰기가 409 · 400 · 423으로 실패한 요청의 제안이 사용자 카드로 남지 않게
+  const suggest: ((d: StoreData) => void)[] = []
+  if (plan?.held.length) suggest.push((d) => {
     // 칸마다 제안 하나. 같은 칸에 다시 온 제안은 앞의 것을 갈음하되 id는 그대로 둔다
     const at = infoText(plan.write)
     for (const [k, h] of plan.held.entries()) {
@@ -271,11 +221,13 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
   // git이 사람 것으로 본 문단에서도 수정 검토가 기다리는 에이전트 문단은 뺀다: 커밋하지 않은 고침이 있는 파일에서 에이전트가 자기 글을 다시 고치는 것까지 제안이 되지 않게 (12/1)
   const agentOwn = req.mine ? pendingAgentBlocks(st.text, before) : undefined
   const mine = req.mine === null ? unknownOwnerBlocks(st.text, before) : req.mine && agentOwn?.size ? new Set([...req.mine].filter((b) => !agentOwn.has(b))) : req.mine
-  const hold = mine?.size ? holdHumanEdits(st.text, next, mine) : null
+  const forced = req.edits.some((e) => e.hold) ? heldBlocks(body, req.edits) : new Set<string>()
+  const hold = settled ? holdHumanEdits(st.text, next, null)
+    : mine?.size || forced?.size !== 0 ? holdHumanEdits(st.text, next, forced && new Set([...(mine ?? []), ...forced])) : null
   if (hold?.held.length) {
     next = hold.applied
     const reasonOf = (after: string) => req.edits.find((e) => e.reason?.trim() && after && (after.includes(e.new.trim()) || e.new.includes(after)))?.reason?.replace(/\s+/g, ' ').trim().slice(0, 300)
-    store.update((d) => {
+    suggest.push((d) => {
       // 같은 문단에 다시 온 제안은 앞의 것을 갈음하되 id는 그대로 둔다 (12/1: 의견을 받은 대화가 같은 도구로 다시 써도 같은 카드가 새 글로 바뀐다)
       const same = (x: Suggestion) => x.key === key && hold.held.some((h) => h.before === x.before)
       const was = (d.suggestions ?? []).filter(same)
@@ -285,18 +237,44 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
   }
   const heldCount = (hold?.held.length ?? 0) + (plan?.held.length ?? 0)
   const suggested = heldCount ? { suggested: heldCount } : {}
-  if (next === st.text) return { ok: true, hash: st.hash, changes: before ? diffBlocks(splitBlocks(before.base), splitBlocks(st.text)).length : 0, ...suggested }
+  const keepSuggestions = () => { if (suggest.length) store.update((d) => { for (const add of suggest) add(d) }) }
+  if (next === st.text) { keepSuggestions(); return { ok: true, hash: st.hash, changes: before ? diffBlocks(splitBlocks(before.base), splitBlocks(st.text)).length : 0, ...suggested } }
   const hash = writeTarget(io, req.target, next, st.hash)
+  keepSuggestions()
   const reasons = req.edits.filter((e) => typeof e.reason === 'string' && e.reason.trim() && e.new.trim())
     .map((e) => ({ text: e.new.trim(), reason: e.reason!.replace(/\s+/g, ' ').trim().slice(0, 300), ...(req.agent && { by: req.agent }), at: now }))
   if (plan && infoReason && infoText(plan.write) !== head.trim()) reasons.push({ text: infoText(plan.write), reason: infoReason, ...(req.agent && { by: req.agent }), at: now })
-  store.update((d) => { d.attempts = d.attempts.filter((a) => a.key !== key) })
   const changes = keepForReview(store, { key, target: req.target, title: st.title, before: st.text, after: next, now, agent: req.agent, summary: req.summary, reasons, source: { chat: req.chat, turn: req.turn } })
   return { ok: true, hash, changes, ...suggested }
 }
 
+/** 작다고 했지만 한 문단이나 글자 한도를 넘은 고침이 건드린 문단과 새로 넣은 문단. 자리를 가릴 수 없으면 null: 이 쓰기를 모두 제안으로 */
+function heldBlocks(body: string, edits: WriteRequest['edits']): Set<string> | null {
+  const out = new Set<string>()
+  for (const e of edits) {
+    if (!e.hold) continue
+    let next: string
+    try { next = applyEdits(body, [e]) } catch { return null }
+    for (const h of diffBlocks(splitBlocks(body), splitBlocks(next))) out.add(h.base || h.current)
+  }
+  return out
+}
+
+/**
+ * 에이전트가 만든 새 개념노트 (new_concept, 12/25 피드백 「MCP edit_concept」): 틀의 절을 뺀 글(정보와 제목 줄)을 기준판으로 두어,
+ * 수정 검토에 에이전트가 더한 틀의 절과 그 까닭(「새 개념노트를 만들었습니다」)이 보인다. 되돌리면 제목 줄만 남고 파일은 그대로다.
+ * 그 뒤 edit_concept로 채운 본문은 같은 검토에 이어 붙는다. 남은 바뀐 곳의 수를 돌려준다
+ */
+export function keepCreatedConcept(io: TargetIo, store: AgentEditStore, id: string, w: { agent?: string | undefined; chat?: string | undefined; turn?: string | undefined }): number {
+  const target: EditTarget = { kind: 'concept', id }
+  const st = readTarget(io, target)
+  const before = st.text.endsWith(CONCEPT_TEMPLATE) ? st.text.slice(0, st.text.length - CONCEPT_TEMPLATE.length).trimEnd() : st.text
+  const summary = t('에이전트가 새 개념노트를 빈 틀로 만들었습니다', 'The agent created this concept note from the empty template')
+  return keepForReview(store, { key: targetKey(target), target, title: st.title, before, after: st.text, now: new Date().toISOString(), agent: w.agent, summary, source: { chat: w.chat, turn: w.turn } })
+}
+
 /** 쓴 글을 수정 검토에 올린다: 처음이면 쓰기 전 글이 기준판이 된다. 남은 바뀐 곳의 수를 돌려준다 (0이면 검토를 닫는다) */
-function keepForReview(store: AgentEditStore, w: { key: string; target: EditTarget; title: string; before: string; after: string; now: string; agent?: string | undefined; summary?: string | undefined; reasons?: NonNullable<PendingEdit['reasons']>; source?: EditSource }): number {
+export function keepForReview(store: AgentEditStore, w: { /** 바로 고친 작은 실수가 든 사용자의 문단 */ small?: string[]; key: string; target: EditTarget; title: string; before: string; after: string; now: string; agent?: string | undefined; summary?: string | undefined; reasons?: NonNullable<PendingEdit['reasons']>; source?: EditSource }): number {
   const { key, title, now, agent, summary, reasons = [] } = w
   const turn = { ...w.source, before: w.before, after: w.after, at: now, note: summary }
   let changes = 0
@@ -314,6 +292,7 @@ function keepForReview(store: AgentEditStore, w: { key: string; target: EditTarg
       p = { key, target: w.target, title, base: w.before, after: w.after, since: now, updated: now, ...(agent && { agents: [agent] }), notes: summary ? [summary] : [], ...(reasons.length && { reasons }), turns: addTurn(undefined, turn), tracked: true }
       d.pending.push(p)
     }
+    if (w.small?.length) p.small = [...new Set([...(p.small ?? []), ...w.small])]
     changes = diffBlocks(splitBlocks(p.base), splitBlocks(w.after)).length
     if (!changes) d.pending = d.pending.filter((x) => x.key !== key)
   })
@@ -343,14 +322,14 @@ export function userWrite(io: TargetIo, store: AgentEditStore, target: EditTarge
  * 되돌리기가 사용자의 글을 지우지 않는다. 에이전트가 고친 문단을 사용자가 다시 고쳤으면 기준판으로 옮기지 못하므로(어느 쪽 글인지 섞임)
  * 그 조각을 yours로 남겨 되돌리기를 막는다. 바뀐 것이 없으면 null
  */
-export function carryUserEdits(p: Pick<PendingEdit, 'base' | 'after' | 'yours'>, current: string): { base: string; yours: string[] } | null {
+export function carryUserEdits(p: Pick<PendingEdit, 'base' | 'after' | 'yours' | 'yoursInfo'>, current: string): { base: string; yours: string[]; yoursInfo?: InfoField[] } | null {
   if (p.after === undefined || p.after === current) return null
   // 정보 조각은 칸마다 옮긴다: 사용자가 한 칸을 고쳐도 에이전트가 고친 다른 칸은 그대로 되돌릴 수 있게
   if (isInfo(p.base) && isInfo(p.after) && isInfo(current)) {
     const [b, a, c] = [splitInfo(p.base), splitInfo(p.after), splitInfo(current)]
-    const head = carryInfo(b.head, a.head, c.head)
+    const head = carryInfo(b.head, a.head, c.head, p.yoursInfo)
     const rest = carryUserEdits({ base: b.body, after: a.body, yours: p.yours }, c.body) ?? { base: b.body, yours: p.yours ?? [] }
-    return { base: `${head.base}\n\n${rest.base}`, yours: [...new Set([...rest.yours, ...(head.yours ? [c.head.trim()] : [])])] }
+    return { base: `${head.base}\n\n${rest.base}`, yours: [...new Set([...rest.yours, ...(head.broken ? [c.head.trim()] : [])])], yoursInfo: head.fields }
   }
   const base = splitBlocks(p.base), after = splitBlocks(p.after), cur = splitBlocks(current)
   const agent = diffBlocks(base, after)
@@ -369,7 +348,7 @@ export function carryUserEdits(p: Pick<PendingEdit, 'base' | 'after' | 'yours'>,
 }
 
 /** 지금 글에 맞춰 기준판을 옮기고 그 기록을 돌려준다 */
-function syncPending(store: AgentEditStore, key: string, current: string): PendingEdit | undefined {
+export function syncPending(store: AgentEditStore, key: string, current: string): PendingEdit | undefined {
   const found = store.pending(key)
   if (!found) return undefined
   const p = withInfoOf(found, current)
@@ -377,8 +356,17 @@ function syncPending(store: AgentEditStore, key: string, current: string): Pendi
   const carried = carryUserEdits(p, current)
   if (!carried) return p
   const { turns } = followed(p, current)
-  store.update((d) => { const x = d.pending.find((y) => y.key === key); if (x) { x.base = carried.base; x.after = current; x.yours = carried.yours; if (turns) x.turns = turns } })
+  store.update((d) => { const x = d.pending.find((y) => y.key === key); if (x) { x.base = carried.base; x.after = current; x.yours = carried.yours; if (carried.yoursInfo?.length) x.yoursInfo = carried.yoursInfo; else delete x.yoursInfo; if (turns) x.turns = turns } })
   return store.pending(key)
+}
+
+/** 정보 조각이 든 바뀐 곳 */
+const infoHunk = (h: Hunk, base: string[], cur: string[]): boolean => [...base.slice(h.b0, h.b1), ...cur.slice(h.c0, h.c1)].some((b) => isInfo(b))
+
+/** 사용자가 다시 고친 글이 든 곳: 그 문단(yours)이 있거나, 정보 조각인데 사용자가 다시 고친 칸(yoursInfo)이 남아 있다. 되돌리지 않는다 */
+function hasYours(p: Pick<PendingEdit, 'yours' | 'yoursInfo'>, h: Hunk, base: string[], cur: string[]): boolean {
+  const yours = new Set(p.yours ?? [])
+  return cur.slice(h.c0, h.c1).some((b) => yours.has(b.trim())) || (!!p.yoursInfo?.length && infoHunk(h, base, cur))
 }
 
 /** 사용자가 그 뒤에 고친 문단을 제 차례에 이어 적은 기록 (묶음을 나눌 때 쓴다). 저장하지 않는다 */
@@ -442,11 +430,15 @@ export function recordOf(io: TargetIo, t0: EditTarget): { target: string; title:
 
 export type DecideRequest = DecideBody
 
+/** 요청 하나 안에서 노트 목록을 쓰기 전에 한 번, 쓴 뒤에 한 번만 읽게 한다 (예전에는 정하기 한 번에 모든 노트 파일을 다섯 번 읽었다) */
+const withRows = (io: TargetIo): TargetIo => ({ lib: io.lib, wbOf: (rid) => io.wbOf(rid), rows: io.rows ?? new Map() })
+
 /**
  * 바뀐 곳 하나를 정한다. 승인: 기준판에 지금 글을 받아들인다(파일은 그대로). 되돌리기: 파일의 그 부분을 기준판 글로 되돌린다.
  * 직접 고치기: 파일의 그 부분을 사용자가 쓴 글로 바꾸고 그 글을 승인한다. hash가 지금 파일과 다르면 409.
  */
-export function decide(io: TargetIo, store: AgentEditStore, req: DecideRequest): ReviewView | null {
+export function decide(io0: TargetIo, store: AgentEditStore, req: DecideRequest): ReviewView | null {
+  const io = withRows(io0)
   const found = store.pending(req.key)
   if (!found) throw new WorkbenchError(404, t('검토할 고침이 없음', 'Nothing to review'))
   const st = readTarget(io, found.target)
@@ -459,8 +451,7 @@ export function decide(io: TargetIo, store: AgentEditStore, req: DecideRequest):
   let written = st.text
   if (req.action === 'accept') nextBase = joinBlocks([...base.slice(0, h.b0), ...cur.slice(h.c0, h.c1), ...base.slice(h.b1)])
   else if (req.action === 'revert') {
-    const yours = new Set(p.yours ?? [])
-    if (cur.slice(h.c0, h.c1).some((b) => yours.has(b.trim()))) throw new WorkbenchError(409, t('에이전트가 고친 뒤 직접 고친 글이 섞여 있어 되돌리지 않았습니다. 직접 고치기로 정해 주세요', 'Not reverted: this part also has your own edits made after the agent. Use Edit instead'))
+    if (hasYours(p, h, base, cur)) throw new WorkbenchError(409, t('에이전트가 고친 뒤 직접 고친 글이 섞여 있어 되돌리지 않았습니다. 직접 고치기로 정해 주세요', 'Not reverted: this part also has your own edits made after the agent. Use Edit instead'))
     written = joinBlocks([...cur.slice(0, h.c0), ...base.slice(h.b0, h.b1), ...cur.slice(h.c1)])
     writeTarget(io, p.target, written, st.hash)
     logRevert(io, p, h)
@@ -472,7 +463,9 @@ export function decide(io: TargetIo, store: AgentEditStore, req: DecideRequest):
     writeTarget(io, p.target, written, st.hash)
     nextBase = joinBlocks([...base.slice(0, h.b0), ...rep, ...base.slice(h.b1)])
   } else throw new WorkbenchError(400, t('action은 accept · revert · edit', 'action must be accept, revert or edit'))
-  store.update((d) => { const x = d.pending.find((y) => y.key === req.key); if (x) { x.base = nextBase; x.after = written } })
+  // 정보 조각을 승인하거나 직접 고쳐 정하면 사용자가 그 값을 받아들인 것이라 칸의 보호를 푼다
+  const settled = req.action !== 'revert' && infoHunk(h, base, cur)
+  store.update((d) => { const x = d.pending.find((y) => y.key === req.key); if (x) { x.base = nextBase; x.after = written; if (settled) delete x.yoursInfo } })
   return reviewOf(io, store, req.key)
 }
 
@@ -492,7 +485,8 @@ function logRevert(io: TargetIo, p: PendingEdit, h: Hunk, count = 1): void {
  * 묶음 하나를 한 번에 정한다 (12/23). 승인: 그 묶음의 곳을 모두 기준판에 받아들인다(파일은 그대로). 되돌리기: 그 묶음의 곳만 기준판 글로 한 번에 쓴다.
  * 사용자가 다시 고친 곳은 되돌리지 않고 남기며, 그 수를 kept로 돌려준다. hash가 지금 파일과 다르면 409
  */
-export function decideBundle(io: TargetIo, store: AgentEditStore, req: BundleBody): { review: ReviewView | null; kept: number } {
+export function decideBundle(io0: TargetIo, store: AgentEditStore, req: BundleBody): { review: ReviewView | null; kept: number } {
+  const io = withRows(io0)
   const found = store.pending(req.key)
   if (!found) throw new WorkbenchError(404, t('검토할 고침이 없음', 'Nothing to review'))
   const st = readTarget(io, found.target)
@@ -508,10 +502,10 @@ export function decideBundle(io: TargetIo, store: AgentEditStore, req: BundleBod
     // 뒤에서부터 바꿔 앞쪽 자리가 밀리지 않게 한다
     const next = [...base]
     for (const h of [...mine].reverse()) next.splice(h.b0, h.b1 - h.b0, ...cur.slice(h.c0, h.c1))
-    store.update((d) => { const x = d.pending.find((y) => y.key === req.key); if (x) { x.base = joinBlocks(next); x.after = st.text } })
+    const settled = mine.some((h) => infoHunk(h, base, cur))
+    store.update((d) => { const x = d.pending.find((y) => y.key === req.key); if (x) { x.base = joinBlocks(next); x.after = st.text; if (settled) delete x.yoursInfo } })
   } else {
-    const yours = new Set(p.yours ?? [])
-    const back = mine.filter((h) => !cur.slice(h.c0, h.c1).some((b) => yours.has(b.trim())))
+    const back = mine.filter((h) => !hasYours(p, h, base, cur))
     kept = mine.length - back.length
     if (back.length) {
       const next = [...cur]
@@ -529,11 +523,13 @@ export function decideBundle(io: TargetIo, store: AgentEditStore, req: BundleBod
 export function listEdits(io: TargetIo, store: AgentEditStore, scope?: string, readOnly = false): { reviews: EditReviewRow[]; attempts: EditAttempt[]; suggestions: Suggestion[] } {
   const inScope = (t0: EditTarget) => !scope || (scope === 'library' ? t0.kind === 'concept' : t0.kind === 'note' && t0.rid === scope)
   const reviews: EditReviewRow[] = []
-  for (const p of store.read(readOnly).pending.filter((x) => inScope(x.target))) {
+  const first = store.read(readOnly)
+  for (const p of first.pending.filter((x) => inScope(x.target))) {
     let v: ReviewView | null = null
     try {
       if (readOnly) {
-        const st = readTarget(io, p.target)
+        // 읽기만 하는 목록은 노트 목록을 캐시에서 읽는다: 기다리는 노트마다 프로젝트의 모든 노트 파일을 다시 읽지 않게
+        const st = readTarget(io, p.target, false)
         const q = withInfoOf(p, st.text)
         const base = carryUserEdits(q, st.text)?.base ?? q.base
         const hunks = diffBlocks(splitBlocks(base), splitBlocks(st.text))
@@ -544,5 +540,7 @@ export function listEdits(io: TargetIo, store: AgentEditStore, scope?: string, r
     const sources = v.target.kind === 'note' ? [...new Map(v.hunks.flatMap((h) => claimLinks(h.current)).map(({ task, claim, mark }) => [refKey({ task, claim, mark }), { task, claim, mark }])).values()] : []
     reviews.push({ key: v.key, target: v.target, title: v.title, since: v.since, updated: v.updated, agents: v.agents, changes: v.hunks.length, bundles: v.bundles.length, ...(sources.length && { sources }) })
   }
-  return { reviews: reviews.sort((a, b) => a.since.localeCompare(b.since)), attempts: store.read(readOnly).attempts.filter((a) => inScope(a.target)).sort((a, b) => a.at.localeCompare(b.at)), suggestions: (store.read(readOnly).suggestions ?? []).filter((x) => inScope(x.target)).sort((a, b) => a.at.localeCompare(b.at)) }
+  // 읽기만 하는 목록은 기록을 한 번만 읽는다. 아니면 reviewOf가 기록을 고쳤을 수 있어 끝에 한 번 더 읽는다
+  const d = readOnly ? first : store.read()
+  return { reviews: reviews.sort((a, b) => a.since.localeCompare(b.since)), attempts: d.attempts.filter((a) => inScope(a.target)).sort((a, b) => a.at.localeCompare(b.at)), suggestions: (d.suggestions ?? []).filter((x) => inScope(x.target)).sort((a, b) => a.at.localeCompare(b.at)) }
 }

@@ -1,6 +1,6 @@
 // ---------- 소개 절 확인 기록 (피드백 폴더 about.yaml, 서버 routes/about.ts) ----------
 import { json, req, send } from './http'
-import type { AboutChanges, AboutCheckBody, AboutChecks, AgentGuide, AgentGuideSkills, ProtectedEdit, ProtectedList, ProtectedPicked } from '@rw/core/contract/about'
+import type { AboutChanges, AboutCheckBody, AboutChecks, AgentGuide, ProtectedEdit, ProtectedList, ProtectedPicked } from '@rw/core/contract/about'
 
 export type { AboutChanges, AboutCheck, AboutChecks, AgentGuide } from '@rw/core/contract/about'
 
@@ -12,9 +12,6 @@ export const aboutChanges = (pr: number) => req(`/api/about/changes?pr=${pr}`).t
 export const protectedList = () => req('/api/agent-guide/protected').then((r) => json<ProtectedList>(r))
 export const agentGuide = (kind: AgentGuide['kind'], project?: string) =>
   req(`/api/agent-guide?kind=${kind}${project ? `&project=${encodeURIComponent(project)}` : ''}`).then((r) => json<AgentGuide>(r))
-/** 그 종류의 대화가 받는 스킬 (설정 › 에이전트 › 지침 · 스킬 · 훅) */
-export const agentGuideSkills = (kind: AgentGuide['kind'], project?: string) =>
-  req(`/api/agent-guide/skills?kind=${kind}${project ? `&project=${encodeURIComponent(project)}` : ''}`).then((r) => json<AgentGuideSkills>(r))
 
 /** 보호 경로를 설정에서 고친다 (서버 routes/protectedEdit.ts). 쓰는 길은 화면의 머리가 있어야 한다 */
 const EDIT = '/api/agent-guide/protected'

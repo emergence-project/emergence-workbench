@@ -21,7 +21,8 @@ import { z } from 'zod'
 import type { CentralPull, CentralTidy, TidyResult, TidyRow, TidyStop, TidyWhy } from '@rw/core/contract/centralTidy'
 import { appFolderTouch, fold } from './agentAppTree.js'
 import { isInside } from './fsutil.js'
-import { git, GIT_TIMEOUT } from './git.js'
+import { REGENERABLE } from './appWorktreeTidy.js'
+import { git, GIT_TIMEOUT, gitlinksIn } from './git.js'
 import type { RepoGh } from './repoStatus.js'
 import { workFolderOf } from './workFolder.js'
 
@@ -53,11 +54,7 @@ const scan = (dir: string, args: string[]) => git(dir, args, { timeout: GIT_TIME
 const real = (p: string): string | undefined => { try { return fs.realpathSync(p) } catch { return undefined } }
 /** 두 폴더가 닿는가: 같거나 한쪽이 다른 쪽 안. 대소문자 · 자모 합침을 가리지 않는 파일 시스템(맥 · 윈도우)에서는 접어서 본다 (agentAppTree.ts 의 fold) */
 const touch = (a: string, b: string) => isInside(fold(a), fold(b)) || isInside(fold(b), fold(a))
-/**
- * 무시된 것 가운데 다시 만들 수 있다고 알려진 이름 (마지막 마디로 본다): 의존성과 빌드 산출물뿐인 좁은 목록이다.
- * 여기 없는 무시된 파일(.env.local · .sandbox/ · shots/ · mockups/ · *.log …)이 하나라도 있으면 지우지 않는다
- */
-const REGENERABLE = /^(node_modules|dist|dist-next|dist-old|\.build|\.vite|\.turbo|\.DS_Store|[^/]+\.tsbuildinfo)$/
+// REGENERABLE에 없는 무시된 파일(.env.local · .sandbox/ · shots/ · mockups/ · *.log …)이 하나라도 있으면 지우지 않는다
 const lastName = (p: string) => p.replace(/\/+$/, '').split('/').pop() ?? ''
 /** 이름 몇 개만 (더 있으면 끝에 수를 적는다: 판정은 줄이기 전의 목록으로 한다) */
 const some = (names: string[], n = 8) => (names.length > n ? [...names.slice(0, n), `… +${names.length - n} more`] : names)
@@ -170,7 +167,9 @@ async function inspect(d: TidyDeps, r: Root, w: Listed, all: readonly Listed[]):
   if (other.length) { why.push('ignored-files'); row.ignoredOther = some(other) }
   if (holdsGit(regen.map((x) => path.join(at, x)))) why.push('holds-git')
   const flags = await scan(at, ['ls-files', '-v'])
-  if (flags === undefined || /^[a-zS] /m.test(flags)) why.push('hidden-changes')
+  // status는 하위 저장소 안의 고침을 보지 않는다 (git.ts stayOut): 받아 둔 하위 저장소가 있으면 지우지 않는다
+  const listed = await scan(at, ['ls-files', '-s', '-z'])
+  if (flags === undefined || /^[a-zS] /m.test(flags) || listed === undefined || gitlinksIn(listed).some((p) => fs.existsSync(path.join(at, p, '.git')))) why.push('hidden-changes')
   // 올라갔고 합쳐졌는가
   if (!r.base) why.push('no-default')
   else if (await read(at, ['merge-base', '--is-ancestor', head, r.base]).then(() => true, () => false)) row.how = 'in-default'

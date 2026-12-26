@@ -18,9 +18,13 @@ export type ResultItem = Extract<ChatItem, { kind: 'result' }>
  * notes = 그 줄 뒤에 온 중간 보고 (끝난 차례에서 마지막 도구 앞의 에이전트 글, 12/2 시안 E 「말풍선 하나」)
  */
 export type LogEntry = { n: number; at: string; notes?: TextItem[] } & ({ kind: 'steps'; items: Step[]; until?: string } | { kind: 'think'; item: Think } | { kind: 'note' })
-/** 대화 본문의 줄: 과정(로그 from..to 번), 끝난 차례의 답 말풍선(마지막 도구 뒤의 글 모두 + 차례 끝 줄), 그 밖의 한 줄 */
+export type EditItem = Extract<ChatItem, { kind: 'edit' }>
+/** 한 차례에 고친 파일 하나 (여러 번 고쳤으면 합친 것) */
+export type TurnEdit = { file: string; added: number; removed: number }
+/** 대화 본문의 줄: 과정(로그 from..to 번), 끝난 차례의 답 말풍선(마지막 도구 뒤의 글 모두 + 차례 끝 줄 + 고친 파일), 답 없이 끝난 차례의 고친 파일, 그 밖의 한 줄 */
 export type Block = { kind: 'proc'; from: number; to: number }
-  | { kind: 'answer'; item: TextItem; texts: TextItem[]; result?: ResultItem }
+  | { kind: 'answer'; item: TextItem; texts: TextItem[]; result?: ResultItem; edits?: TurnEdit[] }
+  | { kind: 'edits'; edits: TurnEdit[] }
   | { kind: 'one'; item: Exclude<ChatItem, { kind: 'step' | 'think' }> }
 
 /**
@@ -47,15 +51,32 @@ function textRoles(items: ChatItem[]): Map<ChatItem, 'note' | 'answer'> {
   return roles
 }
 
-/** 대화 줄을 본문(blocks)과 작업 로그(log)로 나눈다. 할 일 줄 · 기다리는 지시는 입력란 위에 따로 보이므로 둘 다에서 뺀다 */
-export function chatLog(items: ChatItem[]): { blocks: Block[]; log: LogEntry[] } {
+/** 고친 줄을 파일마다 하나로 (처음 고친 차례대로, +n −n은 합) */
+function byFile(edits: EditItem[]): TurnEdit[] {
+  const files = new Map<string, TurnEdit>()
+  for (const e of edits) {
+    const f = files.get(e.file)
+    if (f) { f.added += e.added; f.removed += e.removed } else files.set(e.file, { file: e.file, added: e.added, removed: e.removed })
+  }
+  return [...files.values()]
+}
+
+/**
+ * 대화 줄을 본문(blocks)과 작업 로그(log)로 나눈다. 할 일 줄 · 기다리는 지시는 입력란 위에 따로 보이므로 둘 다에서 뺀다.
+ * foldEdits(앱 고치기 대화, 12/26 사용자 결정): 끝난 차례의 고친 파일 줄을 본문에서 빼어 그 차례의 답 아래 「ㄴ 변경사항 n」 하나로 모은다.
+ * 도는 차례의 줄은 그대로 둔다. 연구 대화의 노트 고침 줄은 그 자리에서 검토하는 줄이라 모으지 않는다
+ */
+export function chatLog(items: ChatItem[], foldEdits = false): { blocks: Block[]; log: LogEntry[] } {
   const blocks: Block[] = []
   const log: LogEntry[] = []
   const roles = textRoles(items)
+  const lastResult = foldEdits ? items.map((x) => x.kind).lastIndexOf('result') : -1
+  let edits: EditItem[] = []
   let answer: Extract<Block, { kind: 'answer' }> | null = null
   const close = (at: string) => { const last = log[log.length - 1]; if (last?.kind === 'steps' && !last.until) last.until = at }
-  for (const it of items) {
+  for (const [i, it] of items.entries()) {
     if (it.kind === 'todos' || (it.kind === 'user' && it.queued)) continue
+    if (it.kind === 'edit' && i < lastResult) { edits.push(it); continue }
     const lastBlock = blocks[blocks.length - 1], lastLog = log[log.length - 1]
     const role = roles.get(it)
     if (it.kind === 'step' || it.kind === 'think' || role === 'note') {
@@ -79,9 +100,12 @@ export function chatLog(items: ChatItem[]): { blocks: Block[]; log: LogEntry[] }
       continue
     }
     // 차례 끝 줄은 그 차례의 답 말풍선 아래 한 줄로 합친다 (답이 없는 차례는 지금처럼 따로)
-    if (it.kind === 'result' && answer) { answer.result = it; answer = null; continue }
+    const turnEdits = it.kind === 'result' && edits.length ? byFile(edits) : undefined
+    if (it.kind === 'result') edits = []
+    if (it.kind === 'result' && answer) { answer.result = it; if (turnEdits) answer.edits = turnEdits; answer = null; continue }
     if (it.kind === 'result' || (it.kind === 'user' && !it.auto)) answer = null
     blocks.push({ kind: 'one', item: it })
+    if (turnEdits) blocks.push({ kind: 'edits', edits: turnEdits })
   }
   return { blocks, log }
 }
@@ -90,7 +114,7 @@ export function chatLog(items: ChatItem[]): { blocks: Block[]; log: LogEntry[] }
 export const answerText = (b: Extract<Block, { kind: 'answer' }>) => b.texts.map((x) => x.text.trim()).join('\n\n')
 
 export const isAgentStep = (s: Step) => s.tool === 'Task' || s.tool === 'Agent'
-const isReadStep = (s: Step) => /^(Read|Grep|Glob|LS|NotebookRead)$|^(read|list|search|get)_/.test(s.tool)
+export const isReadStep = (s: Step) => /^(Read|Grep|Glob|LS|NotebookRead)$|^(read|list|search|get)_/.test(s.tool)
 
 export const secondsName = (s: number) => (s < 60 ? t(`${s}초`, `${s}s`) : t(`${Math.round(s / 60)}분`, `${Math.round(s / 60)} min`))
 
@@ -127,13 +151,18 @@ export const procName = (from: number, to: number) => t(`과정 ${from}${to > fr
 
 function StepLine({ s }: { s: Step }) {
   const agent = isAgentStep(s)
-  return (
+  const [open, setOpen] = useState(false)
+  // 격리 안에서 묻지 않고 돈 명령: 전체 글과 결과 (명세 134)
+  const log = [s.command, s.output].filter(Boolean).join('\n\n')
+  const line = (
     <div className={`ac-step${s.sub ? ' sub' : ''}`} data-ui="도구 줄">
       <span className="ac-tool mono">{agent ? t('하위 에이전트', 'Subagent') : s.tool}</span>
       <span className="ac-sum" title={s.summary}>{s.summary}</span>
       {s.outside && <Tag data-ui="범위 밖 태그" title={t('이 대화의 범위 밖을 읽었습니다', 'Read outside this conversation\'s scope')}>{t('범위 밖', 'Outside scope')}</Tag>}
+      {log && <TextButton sm className="ac-step-more" data-ui="명령 기록 펼치기" aria-expanded={open} onClick={() => setOpen(!open)}>{s.failed ? t('실패', 'Failed') : t('결과', 'Result')} {open ? '▾' : '›'}</TextButton>}
     </div>
   )
+  return open ? <>{line}<pre className="ac-step-log mono">{log}</pre></> : line
 }
 
 const clock = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}` }
@@ -175,20 +204,17 @@ export function LogLine({ e, open, onToggle, hit, onBack }: { e: LogEntry; open:
 
 /**
  * 대화 본문의 「과정 n–m · 요약 ›」 한 줄. 누르면 그 자리에서 로그 줄을 펼친다 (11/20 16:05 진행: 세부 패널의 작업 로그를 없애고
- * 보통 에이전트처럼 대화 안에 접어 둔다). 도는 중인 마지막 과정은 지금 쓰는 도구를 옅게 붙인다
+ * 보통 에이전트처럼 대화 안에 접어 둔다). 지금 쓰는 도구는 입력란 위의 「작업 중」 줄이 보인다 (ChatWorking.tsx)
  */
-export function ProcLine({ from, to, log, live }: { from: number; to: number; log: LogEntry[]; live?: boolean }) {
+export function ProcLine({ from, to, log }: { from: number; to: number; log: LogEntry[] }) {
   const [inline, setInline] = useState(false)
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set())
   const entries = log.slice(from - 1, to)
-  const last = entries[entries.length - 1]
-  const now = live && last?.kind === 'steps' ? last.items[last.items.length - 1] : undefined
   return (
     <li className="ac-proc" data-from={from} data-to={to}>
       <TextButton sm muted className="ac-proc-toggle" data-ui="과정 표시" aria-expanded={inline} onClick={() => setInline(!inline)}>
         {procName(from, to)} · {procSummary(entries)} {inline ? '▾' : '›'}
       </TextButton>
-      {now && !inline && <span className="ac-proc-now"><span className="ac-tool mono">{isAgentStep(now) ? t('하위 에이전트', 'Subagent') : now.tool}</span><span className="ac-sum" title={now.summary}>{now.summary}</span></span>}
       {inline && <ol className="ac-log-list inline">{entries.map((e) => <LogLine key={e.n} e={e} open={open.has(e.n)} onToggle={() => setOpen((o) => { const s = new Set(o); if (s.has(e.n)) s.delete(e.n); else s.add(e.n); return s })} />)}</ol>}
     </li>
   )

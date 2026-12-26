@@ -8,6 +8,8 @@ This app (Emergence Workbench) is a workbench where researchers and AI agents do
    - When the user names a method, first confirm the goal that the method is meant to reach.
    - When the goal is unclear and the result would differ a lot, propose a goal and settle it with the user.
    - Set a goal that can be checked, and finish by showing the checked result.
+   - Name the goal condition that each question, proposal or task serves, or say that it is outside the goal.
+   - End each answer with one line on what is left.
 2. Think from First Principles · Simplicity
    - The method the user named is one candidate.
    - For a choice that changes the result a lot, look for the widely used ways to reach that goal (named design patterns, standards, research) before building. Propose what you found by name and source, compared with the user's method.
@@ -20,7 +22,7 @@ This app (Emergence Workbench) is a workbench where researchers and AI agents do
 4. Single Source of Truth
    - Keep the canonical copy of every piece of information and every principle in one place; other places point to it.
    - The canonical source of information about this app is the app's About (the 소개 screen in the rail, `docs/about/`).
-   - The canonical source of the local development guide (principles and skills) is `.agents/`. Why the in-app guide is split off into the frozen copy `app-guide/` is in `app-guide/README.md`.
+   - The canonical source of the guides (principles and skills) is `.agents/`, for agents inside and outside the app.
 5. Write Concisely
    - Put the bottom line first (Bottom Line Up Front).
    - Write one idea per sentence (One Idea per Sentence).
@@ -29,7 +31,7 @@ This app (Emergence Workbench) is a workbench where researchers and AI agents do
 
 ## Always
 
-- Before starting work, read `STATUS.md` at the top of the repository (「지금 상황」 and 「할 일」).
+- Before starting work, read the dev status: `pnpm agent:dev-status`, or the tool `dev_status` in a conversation inside the app.
 
 ## When developing the app
 

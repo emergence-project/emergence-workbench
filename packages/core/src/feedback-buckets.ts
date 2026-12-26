@@ -1,4 +1,4 @@
-import type { FeedbackItem, FeedbackState, FeedbackStatus, FeedbackVerdict, FeedbackVerdictEntry } from './contract/feedback.js'
+import type { FeedbackDoneWhen, FeedbackItem, FeedbackState, FeedbackStatus, FeedbackVerdict, FeedbackVerdictEntry } from './contract/feedback.js'
 
 /**
  * 피드백 항목이 누구 차례인지 (피드백 화면 · 왼쪽 띠 · pnpm agent:feedback이 같은 규칙을 쓴다).
@@ -65,7 +65,7 @@ const answeredBack = (e: Pick<FeedbackItem, 'status' | 'review'>) =>
   !!e.review && !!e.status && (e.status.rework === e.review.at || (!!e.status.handled_at && e.status.handled_at > e.review.at))
 /** 다시 처리해서 사용자가 새 답을 승인·반려할 차례: 최신이 반려(진행)이고 에이전트가 그것을 다시 처리했다 (answeredBack) */
 export const reworked = (e: Pick<FeedbackItem, 'status' | 'review'>) =>
-  !!e.review && sendsBack(e.review.verdict) && answeredBack(e)
+  !!e.review && (sendsBack(e.review.verdict) || !!e.review.approved) && answeredBack(e)
 
 /**
  * 반려한 처리는 에이전트가 다시 처리할 때(answeredBack)까지 대기로 본다.
@@ -84,19 +84,68 @@ export const asksUser = (e: Pick<FeedbackItem, 'status'>) => {
   const st = e.status
   return !!st && (st.state === '확인 필요' || st.state === '동의' || ((st.state === '보류' || st.state === '답변') && !!st.ask))
 }
-/** 사용자가 승인 · 중단했거나 에이전트가 승인으로 기록한 항목은 끝난 것으로 본다(승인). */
+/** 일부 반영에서 통과한 조건만 승인한 것(review.approved, 12/26)은 항목을 닫지 않는다: 남은 조건이 있는 일부 반영 그대로다. 사용자가 승인 · 중단했거나 에이전트가 승인으로 기록한 항목은 끝난 것으로 본다(승인). */
 export const stateOf = (item: FeedbackItem): FeedbackState | '대기' => {
   const e = view(item)
-  return reopened(e) ? '대기' : (e.review?.verdict === '승인' || e.review?.verdict === '중단') && e.status ? '승인' : e.status?.state ?? '대기'
+  return reopened(e) ? '대기' : ((e.review?.verdict === '승인' && !e.review.approved) || e.review?.verdict === '중단') && e.status ? '승인' : e.status?.state ?? '대기'
 }
 
 const CONFIRM_DAYS = 7
 const recent = (e: FeedbackItem, now: number) => now - new Date(`${e.date}T00:00`).getTime() < CONFIRM_DAYS * 86_400_000
-/** 답할 것: 에이전트가 결정을 물은 항목 (확인 필요 · 동의 · 물음이 붙은 보류 · 답변) */
+/**
+ * 완료 조건 한 줄의 표시 (12/25 피드백 13:44 「일부 반영 9/10인데 체크가 하나도 없어」): 일부 반영의 수 · 줄의 ✓ · 단계 줄 「앱에 반영」이 이 한 규칙을 쓴다.
+ * - app: 앱에서 확인함 · approved: 사용자가 승인함 · shipped: PR에서 통과했고 고침이 지금 앱에 들어 있음 (inApp === true)
+ * - pr: PR에서 통과했지만 고침이 아직 앱에 없거나 모름 · none: 아직
+ * ✓는 앞의 셋(doneLineChecked)이다. 일부 반영의 수(partlyDone)는 none이 아닌 줄이라 「PR 통과」로 부른다: PR에서 통과한 줄은 업데이트를 기다릴 뿐 남은 일이 아니다 (12/23)
+ */
+export type DoneLineMark = 'app' | 'approved' | 'shipped' | 'pr' | 'none'
+export function doneLineMark(d: FeedbackDoneWhen, at: { approved?: boolean; inApp?: boolean } = {}): DoneLineMark {
+  if (d.app) return 'app'
+  if (at.approved) return 'approved'
+  if (d.pr) return at.inApp === true ? 'shipped' : 'pr'
+  return 'none'
+}
+export const doneLineChecked = (m: DoneLineMark): boolean => m === 'app' || m === 'approved' || m === 'shipped'
+/**
+ * 처리 기록이 가리키는 고침: commit, 없으면 처리 첫 줄의 「(#n)」을 "#n"으로 (화면의 결론 칸이 PR 번호를 읽는 자리와 같다).
+ * 서버가 「지금 앱에 들어 있나」(inApp)를 이것으로 본다: commit 없이 처리 첫 줄에만 PR을 적은 처리도 ✓가 붙게 (12/25)
+ */
+export function handledRef(st: Pick<FeedbackStatus, 'commit' | 'note'> | undefined): string | undefined {
+  if (!st) return undefined
+  if (st.commit?.trim()) return st.commit
+  const pr = /\(#(\d+)\)/.exec((st.note ?? '').split('\n')[0]!)?.[1]
+  return pr ? `#${pr}` : undefined
+}
+/**
+ * 일부만 된 반영 (12/23 사용자 결정 「완료 조건이 다 체크되지 않았다면 피드백은 완료된 것이 아니다」): 반영으로 적었는데 통과 표시(pr · app)가 없는 완료 조건이 남았다.
+ * 통과한 수와 전체 수를 돌려준다. 다 통과했거나 완료 조건이 없는 처리(옛 양식)는 undefined.
+ * PR에서 통과했지만 아직 앱에 들어가지 않은 줄은 남은 것으로 세지 않는다: 업데이트를 기다릴 뿐 에이전트가 더 할 일이 없다
+ */
+export function partlyDone(e: Pick<FeedbackItem, 'status'>): { met: number; total: number } | undefined {
+  const done = e.status?.state === '반영' ? e.status.done_when ?? [] : []
+  const met = done.filter((d) => doneLineMark(d) !== 'none').length
+  return met < done.length ? { met, total: done.length } : undefined
+}
+/**
+ * 일부 반영에서 사용자가 승인한 완료 조건인가 (12/26). 항목 전체를 승인했으면 모든 조건이 그렇다.
+ * 진행으로 남은 것을 시킨 뒤에도 승인한 조건은 그대로 보인다. 재처리(반려)를 보내면 그 전의 승인은 세지 않는다
+ */
+export function lineApproved(e: Pick<FeedbackItem, 'review'>, text: string): boolean {
+  if (e.review?.verdict === '승인' && !e.review.approved) return true
+  const all = e.review ? [...(e.review.history ?? []), e.review] : []
+  return all.slice(all.map((v) => v.verdict).lastIndexOf('반려') + 1).some((v) => v.approved?.includes(text))
+}
+/** 일부 반영에서 지금 승인할 수 있는 조건: 통과했고 아직 승인하지 않은 줄. 일부 반영이 아니면 빈 목록 */
+export const approvableLines = (e: Pick<FeedbackItem, 'status' | 'review'>): string[] =>
+  partlyDone(e) ? e.status!.done_when!.filter((d) => doneLineMark(d) !== 'none' && !lineApproved(e, d.text)).map((d) => d.text) : []
+/**
+ * 답할 것: 에이전트가 결정을 물은 항목 (확인 필요 · 동의 · 물음이 붙은 보류 · 답변)과 일부만 된 반영 (남은 조건을 이어서 할지, partlyDone).
+ * 일부만 된 반영은 날짜가 지나도 완료가 되지 않는다. 사용자가 이미 승인한 것은 끝난 것 그대로다
+ */
 export const needsAnswer = (item: FeedbackItem) => {
   const e = view(item)
   const st = stateOf(e)
-  return st !== '대기' && st !== '승인' && asksUser(e)
+  return st !== '대기' && st !== '승인' && (asksUser(e) || !!partlyDone(e))
 }
 /** 확인할 것: 최근 반영·거절·답변·나중에 중 미확인 항목, 또는 반려 뒤 다시 처리한 항목. */
 const CONFIRMED_BY_USER = ['반영', '거절', '답변', '나중에']
@@ -114,7 +163,7 @@ export const needsConfirm = (item: FeedbackItem, now = Date.now()) => {
 export const confirmedInChat = (item: Pick<FeedbackItem, 'by' | 'source' | 'status' | 'review'>): boolean => {
   const e = view(item)
   const st = e.status
-  if (!st?.confirmed || !CONFIRMED_BY_USER.includes(st.state) || asksUser(e) || centralUnconfirmed(e)) return false
+  if (!st?.confirmed || !CONFIRMED_BY_USER.includes(st.state) || asksUser(e) || partlyDone(e) || centralUnconfirmed(e)) return false
   if (st.handled_at && st.confirmed < st.handled_at) return false
   return !e.review || (reworked(e) && st.confirmed >= e.review.at)
 }
@@ -126,7 +175,7 @@ export function feedbackBucket(item: FeedbackItem, now = Date.now()): FeedbackBu
   const e = view(item)
   // 코멘트를 남기면 답할 때까지 에이전트 차례 (승인한 항목도 승인은 그대로). 확인 전 중앙 대화의 글은 확인과 함께 읽는다
   if (unansweredComments(e).length && !centralWaiting(e)) return '대기'
-  if (needsAnswer(e) || needsConfirm(e, now)) return '확인 필요'
+  if (needsAnswer(e) || needsConfirm(e, now)) return e.talking ? '대기' : '확인 필요'
   const state = stateOf(e)
   if (state === '대기' || (state === '보류' && !e.status?.ask)) return '대기'
   return '완료'
@@ -165,13 +214,19 @@ export function userTurn(e: FeedbackItem, now = Date.now()): 'answer' | 'confirm
   return needsAnswer(e) ? 'answer' : 'confirm'
 }
 
-/** pnpm agent:feedback이 보이는 까닭 글. 할 일은 docs/feedback/agent.md 절 번호로 가리킨다 */
-export function agentTurnReasons(e: FeedbackItem, now = Date.now()): string[] {
+/**
+ * pnpm agent:feedback이 보이는 까닭 글. 할 일은 docs/feedback/agent.md 절 번호로 가리킨다.
+ * talks: 자동 처리를 켠 앱이 맡길 때 (12/23). 코멘트는 종류를 고르지 않은 말이라 답만 하지 않고 말뜻을 읽는다
+ */
+export function agentTurnReasons(e: FeedbackItem, now = Date.now(), talks = false): string[] {
   return agentTurns(e, now).map((c) => {
     switch (c) {
-      case 'comment': return `답 없는 코멘트 ${unansweredComments(e).length}개 (에이전트 규칙 5: 답만 한다)`
+      case 'comment': return talks ? `종류를 고르지 않은 말 ${unansweredComments(e).length}개 (에이전트 규칙 5 「종류 없는 말」: 말뜻을 읽고, 애매하면 되묻는다)` : `답 없는 코멘트 ${unansweredComments(e).length}개 (에이전트 규칙 5: 답만 한다)`
       case 'edited': return `처리 뒤에 고친 ${e.review!.verdict} 글 (${e.review!.edited}) — 다시 읽고 처리`
-      case 'proceed': return `진행 (${e.review!.at}) — 물은 대로, 적은 글이 있으면 그대로 처리 (에이전트 규칙 4)`
+      case 'proceed': {
+        const part = partlyDone(e)
+        return `진행 (${e.review!.at}) — ${part ? `일부 반영(완료 조건 ${part.met}/${part.total}): 통과 표시가 없는 조건을 마저 하고, ` : '물은 대로, '}적은 글이 있으면 그대로 처리 (에이전트 규칙 4)`
+      }
       case 'discuss': return `논의 (${e.review!.at}) — 고치지 말고 시안 · 물음으로 답 (에이전트 규칙 4)`
       case 'rework': return `수정 요청 (${e.review!.at}) — 다시 처리 (에이전트 규칙 4) · revised에 miss와 lesson`
       case 'new': return `새 항목${e.kind ? ` · ${e.kind}` : ''}${fromCentral(e) ? ` · 중앙 대화가 남긴 글을 사용자가 진행으로 확인${e.review?.note ? ` (덧붙인 말: ${e.review.note})` : ''}` : ''}`

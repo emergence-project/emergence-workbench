@@ -4,6 +4,7 @@
  * 바꿀 수 있는 문법(파일로 돌려보내기 · 히어독 · 백그라운드 · 환경 변수 앞말 · 다른 명령을 돌리는 프로그램)은 막는다.
  * ok = 묻지 않고, sensitive = 비밀이 든 곳(~/.ssh · .env …)을 보니 한 번 묻고, no = 막는다
  */
+import { sureEnd } from './chat-sure.js'
 import { bare, joinLines, longOpt, own, segments, substitutions, unmask, words } from './chat-shell.js'
 import { gitOutside } from './chat-place.js'
 import { printsEnvironment } from './chat-envdump.js'
@@ -398,8 +399,8 @@ const cdIntoTokenDir = (words: string[], text: string) =>
  * 아래 SECRET(읽기 도구 · 격리 밖 명령이 한 번 묻는다)이 함께 쓴다. 12/2 공개 전 보안 검토: 꾸러미 · 클라우드 토큰, 셸 기록, 브라우저 쿠키를 더했다
  */
 export const HOME_SECRETS: readonly string[] = [
-  '.ssh', '.gnupg', '.aws', '.config/gh', '.netrc', '.git-credentials', '.docker/config.json', '.kube', '.claude/.credentials.json', '.claude.json', '.claude.json.backup', 'Library/Keychains',
-  '.npmrc', '.pypirc', '.cargo/credentials', '.cargo/credentials.toml', '.config/gcloud', '.azure', '.vault-token', '.config/op',
+  '.ssh', '.gnupg', '.aws', '.config/gh', '.netrc', '.git-credentials', '.config/git/credentials', '.docker/config.json', '.kube', '.claude/.credentials.json', '.claude.json', '.claude.json.backup', 'Library/Keychains',
+  '.npmrc', '.pypirc', '.cargo/credentials', '.cargo/credentials.toml', '.gem/credentials', '.local/share/gem/credentials', '.config/gcloud', '.azure', '.vault-token', '.config/op',
   '.zsh_history', '.bash_history', '.zsh_sessions', '.python_history', '.local/share/fish/fish_history',
   'Library/Application Support/Google/Chrome', 'Library/Application Support/Google/Chrome Canary', 'Library/Application Support/BraveSoftware',
   'Library/Application Support/Microsoft Edge', 'Library/Application Support/Arc', 'Library/Application Support/Firefox',
@@ -474,7 +475,11 @@ export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth
   const programs = o.fetch ? FETCH_PROGRAMS : PROGRAMS
   let worst: StateOnly = SECRET_VAR.test(cmd) ? 'sensitive' : 'ok'
   // $'…' · $"…" (따옴표 안의 \\' 를 다르게 읽는 문법)은 해석하지 않고 막는다
-  if (/\$['"]/.test(cmd) || PARAM_ODD.test(cmd)) return 'no'
+  // 펼침 안의 따옴표도 그렇다: 짝을 셸마다 다르게 읽어 뒤의 명령이 따옴표 안으로 보인다 (명세 128)
+  if (/\$['"]|\$\{[^}]*["'\\]/.test(cmd) || PARAM_ODD.test(cmd)) return 'no'
+  // 셸마다 다르게 읽을 수 있는 자리가 있으면 상태만 보는 명령이라고 하지 않는다 (명세 128)
+  // (joinLines 가 \\ 로 끝나는 주석을 다음 줄과 이으니, 받은 글 그대로도 본다)
+  if (sureEnd(raw) < raw.length || sureEnd(cmd) < cmd.length) return 'no'
   const loopVars = new Set<string>()
   // $( … ) · ` … `: 안쪽도 같은 목록으로 보고, 자리표 낱말로 바꾼다 (겹친 것은 안쪽부터, 다 풀지 못하면 막는다)
   const { inner: inners, flat, left } = substitutions(cmd)

@@ -3,10 +3,10 @@
 import os from 'node:os'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { TerminalRead } from '@rw/core/contract/terminal'
 import { FEEDBACK_MISSES, PROJECT_DESCRIPTION_MAX } from '@rw/core'
 import { FEEDBACK_PICKABLE_KINDS, FEEDBACK_VERDICTS } from '@rw/core/contract/feedback'
 import type { Text } from './mcp.js'
+import { registerTerminalRead } from './mcpTerminal.js'
 import { mergedNote } from './appVersion.js'
 import { registerArchiveTool, registerRoomTools } from './mcpRoom.js'
 import { groupRoomNow, installedPlugins, type ServerPlugin } from './plugins/index.js'
@@ -18,6 +18,7 @@ import { registerCentralTidyTools } from './mcpCentralTidy.js'
 import { AppSynced, CentralHelped } from '@rw/core/contract/agentChats'
 import { HELP_FAILED, helpReply, REQUEST } from './centralHelp.js'
 import { cleanTitle, TITLE_RULE, TITLE_TOOL } from './agentChatTitle.js'
+import { submittedText } from './appSubmitText.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
@@ -27,7 +28,7 @@ const Kid = z.object({ kid: z.object({ id: z.string(), title: z.string(), state:
 /** 이 대화가 무엇인지(opts)에 따라 도구를 더한다. post · call은 mcp.ts가 앱 서버로 보낸다 */
 export function registerChatTools(server: McpServer, o: {
   /** groupRoom = 단체방 · 토론 도구를 낸다(없으면 이 컴퓨터의 설정), plugins = 켜진 플러그인 (12/2: 꺼진 실험은 도구 · 설명 어디에도 보이지 않게) */
-  opts: { appChat?: string; chat?: string; central?: boolean; naming?: boolean; main?: boolean; outside?: boolean; groupRoom?: boolean; plugins?: readonly ServerPlugin[] }
+  opts: { appChat?: string; chat?: string; central?: boolean; naming?: boolean; main?: boolean; commits?: boolean; library?: boolean; outside?: boolean; groupRoom?: boolean; plugins?: readonly ServerPlugin[] }
   post: (url: string, payload: unknown) => Promise<Reply>
   get?: (url: string) => Promise<Reply>
   call: (url: string, shape?: (body: never) => unknown) => Promise<Text>
@@ -47,9 +48,7 @@ export function registerChatTools(server: McpServer, o: {
     }, async (a) => {
       const r = await post(`/api/agent-chats/${chat}/app/submit`, a)
       if (!r.ok) return r.error
-      const b = z.object({ number: z.number(), url: z.string(), created: z.boolean(), notes: z.array(z.string()).optional() }).parse(r.body)
-      const notes = b.notes?.length ? `\n\nThe checks did not block, but ask you to look:\n${b.notes.map((n) => `- ${n}`).join('\n')}\nIf one applies, fix it and call app_submit again; otherwise carry on.` : ''
-      return text(`${b.created ? 'Opened' : 'Updated'} PR #${b.number}: ${b.url}. CI runs now (about 3 minutes); call app_checks to read the result.${notes}`)
+      return text(submittedText(r.body))
     })
     server.registerTool('app_merge', {
       title: 'Merge own PR',
@@ -132,38 +131,6 @@ export function registerChatTools(server: McpServer, o: {
     })
     // 12/2 (12/1 21:57 피드백 「허락 카드」 ①): 앱 고치기 · 피드백 대화도 다른 대화를 셸(curl) 없이 읽는다. 연구 프로젝트 대화는 같은 프로젝트만 (아래 registerProjectChatTools)
     if (get) {
-      // 프로젝트 제안 카드 (12/14 피드백 14:38, agentProjectCard.ts): 아무것도 만들지 않고 카드를 연다. 사용자가 「만들기」를 눌러야 만든다
-    server.registerTool('project_propose', {
-      title: 'Propose a new project',
-      description: 'Propose a new project to the user on a card in this conversation, instead of telling them where to click and what to type. The card shows the title, the folder it will be made in and the goal; the user answers it (make it · edit and make · do not make). Only the user\'s press makes it, the same way as Register project › Start new on Home (a folder named after the title, a git repository and workbench/). After it is made the app opens a conversation in that project with your proposal, and your next turn tells you what the user chose. No end condition: research projects are not given one (user 12/15).',
-      inputSchema: {
-        title: z.string().trim().min(1).max(120).describe('Project title the user sees'),
-        parent: z.string().optional().describe('Absolute folder to make it in (~ allowed). Leave out for the usual folder of this computer\'s projects'),
-        goal: z.string().max(PROJECT_DESCRIPTION_MAX).optional().describe('The project goal, in the user\'s language (the project description)'),
-      },
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    }, async (a) => {
-      const r = await post('/api/agent-central/project/add', a)
-      if (!r.ok) return r.error
-      const e = z.object({ card: z.string() }).parse(r.body)
-      return text(`Card ${e.card} is open for the user ("${a.title}"). Nothing is made yet. Do not ask again in text and do not make the project another way. Tell the user in one short line that the card waits for their answer.`)
-    })
-    // 프로젝트로 보내기 카드 (12/15 사용자 결정, agentSendCard.ts): 아무것도 보내지 않고 카드를 연다. 사용자가 「보내기」를 눌러야 보낸다
-    server.registerTool('project_send', {
-      title: 'Hand something over to a project',
-      description: 'When something in this conversation belongs to another registered project, offer to hand it over on a card instead of recording it here yourself. The card shows the project and the text; only the user\'s press sends it. Sending opens a new conversation in that project with the text as its first instruction, and that conversation records it (memo, to-do, decision) if it should be kept. Your next turn tells you what the user chose.',
-      inputSchema: {
-        project: z.string().trim().min(1).describe('Id of the registered project to send to'),
-        text: z.string().trim().min(1).max(4000).describe('What to hand over, written so the project conversation can act on it without this conversation'),
-        why: z.string().max(200).optional().describe('One line on why it belongs to that project, in the user\'s language'),
-      },
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    }, async (a) => {
-      const r = await post('/api/agent-central/send/add', a)
-      if (!r.ok) return r.error
-      const e = z.object({ card: z.string() }).parse(r.body)
-      return text(`Card ${e.card} is open for the user. Nothing is sent yet. Do not record it here and do not send it another way. Tell the user in one short line that the card waits for their answer.`)
-    })
     server.registerTool('chat_list', {
         title: 'Every conversation',
         description: 'Every conversation on this computer and synced from other computers (app, feedback, central and project conversations), newest first, one line each: id, project (_app = an app conversation, _central = central), title, state, pull request, how long ago; a long list is cut and its last line says how to see the rest. Read one with chat_read. Use these instead of calling the app API with curl.',
@@ -179,7 +146,7 @@ export function registerChatTools(server: McpServer, o: {
     const chat = opts.chat
     server.registerTool('central_help', {
       title: 'Ask the central conversation',
-      description: 'Ask the central conversation to mediate when the work needs something this conversation cannot do: a change in a project it may not change or in a concept note (those are read-only here), or a bug in the app itself. Say what should change, where and why, in a few lines. Call it once per request. If there is no central conversation, the app opens one with your request. The reply says whether the central conversation got it, whether it is idle (woken in a few seconds), working or waiting for the user, and what is ahead of your request. The central conversation opens the conversation that owns the work or asks the user; it answers in this conversation only if this is one of its sub-conversations. Do not send the same request again and do not wait for an answer: keep doing the rest of your own work.',
+      description: 'Ask the central conversation to mediate when the work needs something this conversation cannot do: a change in a project it may not change or in a concept note (those are read-only here), or a bug in the app itself. Say what should change, where and why, in a few lines. Call it once per request. If there is no central conversation, the app opens one with your request. The reply says whether the central conversation got it, whether it is idle (woken in a few seconds), working or waiting for the user, and what is ahead of your request. The central conversation opens the conversation that owns the work or asks the user; when an answer is enough, it answers in this conversation. Also use it, once, when a message from the central conversation asks this conversation for a result and this is not one of its sub-conversations. Do not send the same request again and do not wait for an answer: keep doing the rest of your own work.',
       inputSchema: { text: z.string().max(4000).describe('What should change, where and why') },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     }, async ({ text: s }) => {
@@ -188,26 +155,12 @@ export function registerChatTools(server: McpServer, o: {
       return r.ok ? text(helpReply(CentralHelped.parse(r.body))) : { ...r.error, content: [...r.error.content, { type: 'text', text: HELP_FAILED }] }
     })
     // 같은 프로젝트의 지난 대화 읽기 (명세 87 PR 2). 앱 고치기 · 피드백 대화는 위에서 모든 대화를 읽는다
-    if (!opts.appChat) { if (get) registerProjectChatTools(server, get, ro, chat); registerTalkTools(server, post, chat, !!opts.main) }
+    if (!opts.appChat) { if (get) registerProjectChatTools(server, get, ro, chat); registerTalkTools(server, post, chat, !!opts.main, opts.commits, opts.library) }
     registerWakeTool(server, post, chat)
   }
 
-  // 터미널 읽기 (12/14 피드백 19:34 2단계 안 A): 앱 안 대화(중앙 빼고)가 그 프로젝트의 터미널 최근 출력을 묻지 않고 읽는다.
-  // 열쇠 · 토큰 · 이메일 꼴은 서버가 가려서 주고, 대화에 「터미널 출력 n줄 읽음 · 가린 줄 m」이 남는다 (routes/terminal.ts)
-  if ((opts.chat || opts.appChat) && !opts.central && get) {
-    const chat = encodeURIComponent((opts.appChat ?? opts.chat)!)
-    server.registerTool('terminal_read', {
-      title: 'Read the terminal',
-      description: 'Read the latest output of the terminal the user opened for this conversation\'s project in the app (right sidebar › 터미널) on this computer, for example the result of a git push the user ran there. Use it instead of asking the user to paste terminal output. Keys, tokens and emails come masked; the conversation shows a line saying how many lines you read and how many were masked. A terminal opened on another computer cannot be read: then say so and ask the user to paste the output.',
-      inputSchema: { lines: z.number().int().min(1).max(500).optional().describe('How many of the last lines (default 80)') },
-      annotations: ro,
-    }, async ({ lines }) => {
-      const r = await get(`/api/agent-chats/${chat}/terminal-read${lines ? `?lines=${lines}` : ''}`)
-      if (!r.ok) return r.error
-      const b = TerminalRead.parse(r.body)
-      return text(b.ok ? `Last ${b.lines} terminal lines${b.masked ? ` (${b.masked} masked)` : ''}:\n${b.text}` : `Not read: ${b.reason ?? ''}`)
-    })
-  }
+  // 터미널 읽기 (12/14 피드백 19:34 2단계 안 A, 12/24 피드백 09:35 ① 중앙도): mcpTerminal.ts
+  if ((opts.chat || opts.appChat || opts.central) && get) registerTerminalRead(server, get, ro, opts.central ? undefined : (opts.appChat ?? opts.chat))
 
   // 대화 제목 (12/2, agentChatTitle.ts): 아직 첫 줄 제목인 대화에만. 첫 답을 마칠 때 한 번 짓는다 (안내는 TITLE_BRIEF)
   if (opts.chat && !opts.central && opts.naming) {
@@ -286,6 +239,40 @@ export function registerChatTools(server: McpServer, o: {
       },
       annotations: ro,
     }, async ({ all, ...find }) => (all && get ? allChats(get, find) : call('/api/agent-central', (b: { kids: unknown[]; apps?: unknown[] }) => (b.apps?.length ? { kids: b.kids, apps: b.apps } : b.kids))))
+    // 12/25 피드백 13:21 「에이전트 › 중앙」: #1313 · #1317이 「중앙만」이라 해 놓고 앱 고치기 대화의 블록에 넣어, 중앙은 두 카드를 열지 못했다.
+    // 카드는 늘 중앙 대화에 열리므로(agentFeedbackCardChats.ts projectCardAsk · sendCardAsk) 중앙에만 준다
+    // 프로젝트 제안 카드 (12/14 피드백 14:38, agentProjectCard.ts): 아무것도 만들지 않고 카드를 연다. 사용자가 「만들기」를 눌러야 만든다
+    server.registerTool('project_propose', {
+      title: 'Propose a new project',
+      description: 'Propose a new project to the user on a card in this conversation, instead of telling them where to click and what to type. The card shows the title, the folder it will be made in and the goal; the user answers it (make it · edit and make · do not make). Only the user\'s press makes it, the same way as Register project › Start new on Home (a folder named after the title, a git repository and workbench/). After it is made the app opens a conversation in that project with your proposal, and your next turn tells you what the user chose. No done condition: research projects are not given one (user 12/15).',
+      inputSchema: {
+        title: z.string().trim().min(1).max(120).describe('Project title the user sees'),
+        parent: z.string().optional().describe('Absolute folder to make it in (~ allowed). Leave out for the usual folder of this computer\'s projects'),
+        goal: z.string().max(PROJECT_DESCRIPTION_MAX).optional().describe('The project goal, in the user\'s language (the project description)'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    }, async (a) => {
+      const r = await post('/api/agent-central/project/add', a)
+      if (!r.ok) return r.error
+      const e = z.object({ card: z.string() }).parse(r.body)
+      return text(`Card ${e.card} is open for the user ("${a.title}"). Nothing is made yet. Do not ask again in text and do not make the project another way. Tell the user in one short line that the card waits for their answer.`)
+    })
+    // 프로젝트로 보내기 카드 (12/15 사용자 결정, agentSendCard.ts): 아무것도 보내지 않고 카드를 연다. 사용자가 「보내기」를 눌러야 보낸다
+    server.registerTool('project_send', {
+      title: 'Hand something over to a project',
+      description: 'When something in this conversation belongs to another registered project, offer to hand it over on a card instead of recording it here yourself. The card shows the project and the text; only the user\'s press sends it. Sending opens a new conversation in that project with the text as its first instruction, and that conversation records it (memo, to-do, decision) if it should be kept. Your next turn tells you what the user chose.',
+      inputSchema: {
+        project: z.string().trim().min(1).describe('Id of the registered project to send to'),
+        text: z.string().trim().min(1).max(4000).describe('What to hand over, written so the project conversation can act on it without this conversation'),
+        why: z.string().max(200).optional().describe('One line on why it belongs to that project, in the user\'s language'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    }, async (a) => {
+      const r = await post('/api/agent-central/send/add', a)
+      if (!r.ok) return r.error
+      const e = z.object({ card: z.string() }).parse(r.body)
+      return text(`Card ${e.card} is open for the user. Nothing is sent yet. Do not record it here and do not send it another way. Tell the user in one short line that the card waits for their answer.`)
+    })
     server.registerTool('chat_open', {
       title: 'Open sub-conversation',
       description: 'Hand work to a new sub-conversation. role app = fix or build in the app repository (own work folder and pull request; pass app = an id from chat_list apps, e.g. qcad, to fix that other app instead of this one; opened while memory is free, otherwise held and opened by the app when memory frees; urgent: true opens one at once for an app bug or a stuck app). role project = write or edit in one research project (pass project; edits go to the user\'s edit review). role feedback = handle app feedback (pass feedback = one key: one sub-conversation per feedback item; refused if another computer or the cloud routine claimed it). task = the user\'s words verbatim plus the context needed. For role app pass files = the repository files you expect it to change: the app refuses when an open conversation or a pull request merged in the last 3 days changed them (ask the user, then call again with overlapOk: true), and adds the About sections and ledger entries for them to its first message. It starts working right away.',
@@ -307,9 +294,9 @@ export function registerChatTools(server: McpServer, o: {
       return text(b.kid ? `Opened: ${kidLine(b.kid)}` : `Held (#${b.held ?? 0}): ${APP_HELD}`)
     })
     server.registerTool('chat_send', {
-      title: 'Send to sub-conversation',
-      description: 'Send a message to one of your sub-conversations (change direction, add what the user said, ask for a report). A working one reads it in its current turn. It arrives marked as relayed by you (「중앙이 전함」), not as the user\'s own words, and never counts as the user\'s answer to a plan or mockup card.',
-      inputSchema: { id: z.string().describe('Sub-conversation id from chat_list'), text: z.string(), request: z.string().optional().describe(REQUEST) },
+      title: 'Send to a conversation',
+      description: 'Send a message to any conversation on this computer that is not archived, yours or not (change direction, add what the user said, ask for a report). Send only when it is needed. A working one reads it in its current turn; a stopped or idle one goes on with it. It arrives marked as relayed by you (「중앙이 전함」), not as the user\'s own words, and never counts as the user\'s answer to a card or approval of a merge. One you did not open does not become your sub-conversation and does not wake you when its turn ends: ask in the message for a result when you need one.',
+      inputSchema: { id: z.string().describe('Conversation id (chat_list; all: true for ones you did not open)'), text: z.string(), request: z.string().optional().describe(REQUEST) },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     }, async (a) => kidCall('/api/agent-central/send', a, 'Sent'))
     server.registerTool('memo_write', {

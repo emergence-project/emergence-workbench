@@ -21,11 +21,17 @@ const LISTS = {
   no_incoming: 'no other concept note links here; project notes not counted',
   file_names: '.md files the app cannot read as a note because of the name',
   unknown_subjects: 'subjects in notes but not in subjects.yaml',
+  non_english_titles: 'only a notice: do not rename a note unless the user asks',
 } as const
-const LIST_NAMES = ['empty', 'no_source', 'broken_links', 'no_incoming', 'file_names', 'unknown_subjects'] as const
+const LIST_NAMES = ['empty', 'no_source', 'broken_links', 'no_incoming', 'file_names', 'unknown_subjects', 'non_english_titles'] as const
 type ListName = (typeof LIST_NAMES)[number]
 /** 갈래마다 보이는 줄 수. 나머지는 수만 적고 list로 전부 받는다 */
 const SHOWN = 10
+/** 점검하지 않은 까닭 */
+const NOT_CHECKED: Partial<Record<ListName, string>> = {
+  unknown_subjects: 'the library has no subjects.yaml',
+  non_english_titles: 'the library README does not set English for titles',
+}
 /** 한 줄에 늘어놓는 이름 수 (끊긴 링크 이름 · 분류마다 노트). list로 받을 때는 전부 */
 const PER_LINE = 5
 
@@ -41,8 +47,9 @@ export function libraryCheckText(b: ConceptBrief, only?: ListName): string {
     no_incoming: d.noIncoming.ids,
     file_names: b.check.unreadFiles,
     unknown_subjects: d.unknownSubjects && d.unknownSubjects.map((s) => `${s.subject}: ${names(s.ids)}`),
+    non_english_titles: b.check.nonEnglishTitles && b.check.nonEnglishTitles.ids,
   }
-  const count = (k: ListName) => { const l = lines[k]; return l ? `${k}: ${l.length} (${LISTS[k]})` : `${k}: not checked (the library has no subjects.yaml)` }
+  const count = (k: ListName) => { const l = lines[k]; return l ? `${k}: ${l.length} (${LISTS[k]})` : `${k}: not checked (${NOT_CHECKED[k]})` }
   if (only) return [count(only), ...(lines[only] ?? [])].join('\n')
   return [
     `Knowledge library: ${b.total} concept notes.`,

@@ -77,8 +77,8 @@ export const LibraryNoteText = z.object({ content: z.string(), hash: z.string() 
 export const LibraryNoteSaved = z.object({ hash: z.string() }).strict()
 /** POST /library/notes/:kind/:id/compile: 컴파일 결과와 인용 경고 */
 export const LibraryCompiled = CompileResult.extend({ warnings: z.array(z.string()) }).strict()
-/** POST /library/concepts */
-export const ConceptCreated = z.object({ id: z.string() }).strict()
+/** POST /library/concepts. existed: 그 이름(제목 · 별칭)의 노트가 이미 있어 만들지 않고 그 노트를 준다 */
+export const ConceptCreated = z.object({ id: z.string(), existed: z.literal(true).optional() }).strict()
 /** POST /library/papers: 이미 있으면 created: false */
 export const LibraryPaperCreated = z.object({ id: z.string(), created: z.boolean() }).strict()
 /** POST /researches/:rid/concepts: 프로젝트 전체가 기대는 개념노트 (research.yaml의 concepts:) */

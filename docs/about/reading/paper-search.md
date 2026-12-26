@@ -22,7 +22,7 @@ code:
 ---
 <!-- ko -->
 - 찾기 입력란은 라이브러리, PDF 폴더, 인터넷에서 논문을 찾습니다. 「/」 키는 커서를 찾기 입력란으로 옮깁니다.
-  - 칩 「라이브러리」 · 「Google Drive」 · 「인터넷」은 찾는 곳을 하나로 좁힙니다. 「Google Drive」는 모든 PDF 폴더에서 찾습니다. 칩 「모두」는 모든 곳에서 찾습니다.
+  - 찾기 입력란 안 왼쪽의 고르기 「찾는 곳」에서 「라이브러리」 · 「Google Drive」 · 「인터넷」을 고르면 찾는 곳을 하나로 좁힙니다. 「Google Drive」는 모든 PDF 폴더에서 찾습니다. 「모두」는 모든 곳에서 찾습니다(12/25).
   - 결과는 라이브러리의 논문, 분류와 프로젝트, PDF 폴더에만 있는 PDF, 인터넷의 논문으로 나뉩니다.
   - 인터넷 결과는 arXiv, Semantic Scholar, Crossref에서 옵니다.
   - 목록 화면에서는 앱이 표의 논문도 바로 거릅니다.
@@ -53,10 +53,14 @@ code:
   - 출처: #374
 - **찾기 입력란에 찾는 곳 칩을 두고, 결과 목록을 입력란 바로 아래에 둔다.** (2026-11-08)
   - 출처: #394
+- **찾는 곳은 찾기 입력란 안 왼쪽의 작은 고르기로 옮기고, 입력란 아래 칩 줄을 없앤다.** (2026-12-25)
+  - 까닭: 사용자가 고른 시안 papers-find A. 선택지가 넷이라 고르기 상자 규칙을 따른다.
+  - 다시 볼 때: 찾는 곳을 자주 바꾸는데 고르기가 번거롭다는 피드백이 올 때.
+  - 출처: #1630
 
 <!-- en -->
 - The search box searches the library, the PDF folders and the internet for papers. The / key moves the cursor to the search box.
-  - The chips "Library", "Google Drive" and "Internet" limit the search to one place. "Google Drive" searches all PDF folders. The chip "All" searches everywhere.
+  - The "Where to search" picker at the left inside the search box limits the search to one place: "Library", "Google Drive" or "Internet". "Google Drive" searches all PDF folders. "All" searches everywhere (12/25).
   - The results are in groups: papers in the library, subjects and projects, PDFs that are only in a PDF folder, and papers on the internet.
   - Internet results come from arXiv, Semantic Scholar and Crossref.
   - On the list screen, the app also filters the papers in the table.
@@ -87,3 +91,7 @@ code:
   - Source: #374
 - **The search box gets chips for where to search, and the results sit right below the box.** (2026-11-08)
   - Source: #394
+- **Where to search moves into a small picker at the left inside the search box, and the chip row below the box goes away.** (2026-12-25)
+  - Why: the user picked mockup papers-find A. With four options it follows the picker rule.
+  - Revisit when: feedback says switching where to search with a picker is a bother.
+  - Source: #1630

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Codex for an isolated conversation (src/codexBox.ts, spec 138). The connector starts CODEX_PATH as one program, so this runs the shim with the app's node.
+exec "$RW_CODEX_NODE" "$(dirname "$0")/shim.mjs" "$@"

@@ -181,9 +181,9 @@ describe('중앙과 하위 대화', () => {
     const closed = chats.closeKid(kid.id, '2 · 3절을 다듬음\n수정 검토에 있음\n남은 일 없음')
     expect(closed).toMatchObject({ archived: true, summary: expect.stringContaining('수정 검토') })
     expect(digestOf(chats.centralState().kids)).toContain('none open')
-    // 중앙이 열지 않은 대화
+    // 중앙이 열지 않은 대화: 말은 보내지만(agentCentralSend.test.ts) 닫지는 않는다
     const other = chats.create({ rid: 'chiral', text: '혼자 연 대화' })
-    expect(() => chats.sendKid(other.id, '이어')).toThrow(/하위 대화|sub-conversation/)
+    expect(() => chats.closeKid(other.id, '끝')).toThrow(/하위 대화|sub-conversation/)
     chats.stopAll()
   })
 
@@ -287,6 +287,7 @@ describe('중앙의 계정과 피드백 수', () => {
     fs.cpSync(FIX, fb, { recursive: true })
     const accounts = new ClaudeAccounts(path.join(dir, 'config'), { cli: () => '/usr/bin/true', home: path.join(dir, 'home') })
     const pro = accounts.add('Pro').accounts[1]!.id
+    accounts.setRole('central', pro)
     const chats = new CentralChats({ dir, runner: fake, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, accounts: { claude: accounts }, feedback: { dir: fb } })
     const waiting = chats.feedbackTurns().items.filter((i) => !i.taken && !i.chat).length
     expect(waiting).toBeGreaterThan(0)
@@ -297,9 +298,8 @@ describe('중앙의 계정과 피드백 수', () => {
     expect(seen[0]!.prompt).toContain(`[Feedback waiting for the agent: ${waiting}.`)
     expect(seen[0]!.prompt).toContain('Feedback is always handled by feedback sub-conversations, never by you')
     expect(chats.centralState().kids).toEqual([])
-    // 작업 현황의 「내 차례」: 사용자가 답할 피드백 (오래된 것부터)
-    const mineFb = chats.centralState().feedback ?? []
-    expect(mineFb.every((f, i) => i === 0 || mineFb[i - 1]!.at <= f.at)).toBe(true)
+    // The central state no longer carries the old 「내 차례」 lists (feedback, crashed): no screen or tool read them
+    expect(Object.keys(chats.centralState()).sort()).toEqual(['app', 'id', 'kids'])
     chats.stopAll()
     fs.rmSync(dir, { recursive: true, force: true })
   })
