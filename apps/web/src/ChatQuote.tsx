@@ -1,11 +1,12 @@
 import { LIBRARY_RID } from '@rw/core'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type RefObject } from 'react'
-import { APP_RID, CENTRAL_RID, DEBATE_RID, tasksApi, type Attach, type Chat } from './api'
+import { api, APP_RID, CENTRAL_RID, DEBATE_RID, tasksApi, type Attach, type Chat } from './api'
 import { flash } from './flash'
 import { t } from './i18n'
 import { Icon } from './icons'
-import { AttachBox, PickActions } from './PickBox'
+import { openRecordEntry } from './openRecord'
+import { AttachBox, PickActions, RecordBox } from './PickBox'
 import { placeOfPick, type Place } from './pickedRange'
 import { useTaskScan } from './projectQueries'
 import { qk } from './queries'
@@ -30,16 +31,29 @@ function readPick(list: HTMLElement): Picked | null {
   return { x: last.right, y: last.bottom, text: text.slice(0, 4000), mine: item.classList.contains('ac-me'), ...(item.dataset.at && { at: item.dataset.at }) }
 }
 
+/** 기록의 끝에 붙이는 대화 링크. 제목의 [ ] · 수식 · 코드 기호는 링크를 깨뜨리므로 뺀다 */
+export const chatLink = (chat: Pick<Chat, 'id' | 'title'>) =>
+  `[${t('대화', 'Conversation')} · ${chat.title.replace(/[[\]\\`$<>*\s]+/g, ' ').trim() || chat.id}](#/agent/${chat.id})`
+
+/** 대화에서 고른 글을 그 프로젝트의 기록으로 남기는 칸. 「보기」는 기록 화면을 연다 (대화 화면의 오른쪽 칸에는 기록이 없다) */
+function ChatRecordBox({ rid, chat, picked, onClose }: { rid: string; chat: Pick<Chat, 'id' | 'title'>; picked: { pick: Picked; place: Place }; onClose(): void }) {
+  const title = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data?.researches.find((r) => r.id === rid)?.title ?? rid
+  return <RecordBox rid={rid} target={{ target: 'project', title }} place={picked.place} draft={{ quote: picked.pick.text }} origin={chatLink(chat)}
+    onView={(id) => openRecordEntry(rid, { target: 'project' }, id)} onClose={onClose} />
+}
+
 /**
- * 대화의 답 일부를 다음 질문에 붙이기 (11/19 "대화에 대한 질문에 컨텍스트 추가").
+ * 대화의 답 일부를 다음 질문에 붙이거나 기록으로 남기기 (11/19 "대화에 대한 질문에 컨텍스트 추가", 12/26 「일반적인 대화에서도」).
+ * 프로젝트의 대화면 「기록」도 뜬다: 고른 글과 적은 말이 이 대화의 링크와 함께 그 프로젝트의 기록에 남는다.
  * 대화 줄에서 글을 끌어 고르면 그 끝에 「대화에 첨부」가 뜨고, 노트에서 고른 글과 같은 칸(PickBox.tsx)에서 할 말을 적어 붙인다 (12/26).
  * 받을 대화는 이 대화가 처음이고 바꿀 수 있다. 말을 받을 수 없는 대화(보관 · 다른 컴퓨터)에서 고르면 다른 대화나 새 대화가 받는다.
  * 에이전트의 답이면 「주장으로 남기기」도 뜬다(onClaim, 명세 108 C7): 고른 문장을 이 대화의 작업에 주장으로 더한다.
  * 보내면 에이전트는 그 글을 인용(>)으로 받는다(서버 promptOf, 노트에서 고른 글과 같은 칩). 칩은 ×로 뺀다
  */
-export function ChatQuoteMenu({ list, chat, onQuote, onClaim }: { list: RefObject<HTMLElement | null>; chat: Pick<Chat, 'id' | 'rid' | 'title'>; onQuote(a: Attach): void; onClaim?(at: string, statement: string): void }) {
+export function ChatQuoteMenu({ list, chat, onQuote, onClaim }: { list: RefObject<HTMLElement | null>; chat: Pick<Chat, 'id' | 'rid' | 'title' | 'machine'>; onQuote(a: Attach): void; onClaim?(at: string, statement: string): void }) {
   const [pick, setPick] = useState<Picked | null>(null)
-  const [open, setOpen] = useState<{ pick: Picked; place: Place } | null>(null)
+  const [open, setOpen] = useState<{ mode: 'attach' | 'record'; pick: Picked; place: Place } | null>(null)
+  const project = chatProject(chat)
   useEffect(() => {
     const el = list.current
     if (!el) return
@@ -54,14 +68,15 @@ export function ChatQuoteMenu({ list, chat, onQuote, onClaim }: { list: RefObjec
   const from = (mine: boolean) => (to?: string) => to === chat.id
     ? mine ? t('이 대화의 내 지시', 'my earlier message in this conversation') : t('이 대화의 앞 답', 'an earlier answer in this conversation')
     : mine ? t(`대화 「${chat.title}」(${chat.id})의 내 지시`, `my message in the conversation "${chat.title}" (${chat.id})`) : t(`대화 「${chat.title}」(${chat.id})의 답`, `an answer in the conversation "${chat.title}" (${chat.id})`)
+  if (open?.mode === 'record' && project) return <ChatRecordBox rid={project} chat={chat} picked={open} onClose={() => setOpen(null)} />
   if (open) return <AttachBox rid={chat.rid} here={chat.id} place={open.place} quote={open.pick.text} source={from(open.pick.mine)} onAttach={onQuote} onClose={() => setOpen(null)} />
   if (!pick) return null
   const done = () => { setPick(null); window.getSelection()?.removeAllRanges() }
   const at = pick.at
-  const add = () => { setOpen({ pick, place: placeOfPick(pick) }); done() }
+  const start = (mode: 'attach' | 'record') => { setOpen({ mode, pick, place: placeOfPick(pick) }); done() }
   return (
-    <RecordMenu anchor={pick} owner={list.current} onClose={() => setPick(null)} onDefault={add}>
-      <PickActions onAttach={add} />
+    <RecordMenu anchor={pick} owner={list.current} onClose={() => setPick(null)} onDefault={() => start('attach')}>
+      <PickActions onAttach={() => start('attach')} onRecord={project ? () => start('record') : undefined} />
       {onClaim && at && <button data-ui="주장으로 남기기" title={t('고른 문장을 이 대화의 작업에 주장으로 더합니다. 노트에는 쓰지 않습니다', 'Add the selected sentence to this conversation\'s task as a claim. Notes are not changed')} onClick={() => { onClaim(at, pick.text); done() }}>
         <span className="ico">{Icon.check}</span> {t('주장으로 남기기', 'Keep as a claim')}
       </button>}
@@ -69,14 +84,14 @@ export function ChatQuoteMenu({ list, chat, onQuote, onClaim }: { list: RefObjec
   )
 }
 
-/** 주장을 받을 프로젝트: 앱 고치기 · 중앙 · 토론 · 라이브러리 대화에는 작업 목록이 없고(물으면 404), 다른 컴퓨터의 대화는 그 컴퓨터에서 남긴다 */
-export const claimProject = (chat: Pick<Chat, 'rid' | 'machine'>): string | undefined =>
+/** 대화에서 고른 글의 주장과 기록을 받을 프로젝트: 앱 고치기 · 중앙 · 토론 · 라이브러리 대화에는 작업 목록도 프로젝트 기록도 없고(물으면 404), 다른 컴퓨터의 대화는 그 컴퓨터에서 남긴다 */
+export const chatProject = (chat: Pick<Chat, 'rid' | 'machine'>): string | undefined =>
   chat.machine || [APP_RID, CENTRAL_RID, DEBATE_RID, LIBRARY_RID].includes(chat.rid) ? undefined : chat.rid
 
 /** 「주장으로 남기기」 (명세 108 C7). 작업 형식 2를 켠 프로젝트의 이 컴퓨터 대화에서만 쓴다: 그 밖에는 undefined라 메뉴에 보이지 않는다 */
 export function useKeepClaim(chat: Chat | undefined) {
   const client = useQueryClient()
-  const rid = chat && claimProject(chat)
+  const rid = chat && chatProject(chat)
   const on = useTaskScan(rid ?? '', !!rid).data?.format2 === true
   if (!on || !rid || !chat) return undefined
   return (at: string, statement: string) => void tasksApi(rid).keepClaim({ chat: chat.id, at, statement }).then(({ task, claim }) => {

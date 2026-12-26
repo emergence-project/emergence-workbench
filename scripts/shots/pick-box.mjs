@@ -114,4 +114,48 @@ await caseOf('pick-record', async (page, posted) => {
   assert.match(posted[0].quote, /바꾸기/)
 })
 
+// 프로젝트의 대화에서 고른 글도 「기록」으로 남는다 (12/26 「일반적인 대화에서도」): 색 없이 그 프로젝트의 기록에, 대화의 링크와 함께. 라이브러리의 대화는 첨부만
+await caseOf('pick-chat', async (page, posted) => {
+  const answerOf = async (body) => {
+    const made = await api.post('/api/agent-chats', { data: { mode: 'edit', ...body } })
+    assert(made.ok(), 'The sandbox conversation was not made')
+    const { id } = (await made.json()).chat
+    for (let i = 0; i < 100; i++) {
+      const { chat } = await (await api.get(`/api/agent-chats/${id}`)).json()
+      const ask = chat.items.find((x) => x.kind === 'ask' && !x.answer)
+      if (ask) await api.post(`/api/agent-chats/${id}/answer`, { data: { ask: ask.id, answer: 'allow' } })
+      if (chat.state === 'idle' || chat.state === 'done') break
+      await page.waitForTimeout(150)
+    }
+    await page.goto(new URL(`#/agent/${id}`, base).href)
+    const answer = page.locator('[data-ui="에이전트 답"] p').filter({ visible: true }).last()
+    await answer.waitFor()
+    await page.waitForTimeout(800)
+    const b = await answer.boundingBox()
+    assert(b, 'The answer is not on screen')
+    await page.mouse.move(b.x + 2, b.y + 10)
+    await page.mouse.down()
+    await page.mouse.move(b.x + 90, b.y + 10, { steps: 6 })
+    await page.mouse.up()
+    await page.locator('[data-ui="고른 글 메뉴"]').waitFor()
+    return id
+  }
+  const names = async () => (await page.locator('[data-ui="고른 글 메뉴"] > button').allInnerTexts()).map((s) => s.trim())
+  await answerOf({ rid: '_library', text: '정의를 확인해 줘', scope: { kind: 'project' } })
+  assert(!(await names()).includes('기록'), 'A conversation outside a project offers a record')
+  const id = await answerOf({ rid, text: '확인 계산을 차수 5까지 돌려 줘', scope: { kind: 'project' } })
+  assert.deepEqual((await names()).slice(0, 2), ['대화에 첨부', '기록'])
+  await page.locator('[data-ui="기록 남기기"]').click()
+  const box = page.locator('[data-ui="고른 글 기록 칸"]'), area = box.locator('textarea')
+  await area.fill('차수 6도 확인')
+  assert.equal(await box.locator('.record-attached button').count(), 0, 'A color is offered for conversation text')
+  await area.press('Meta+Enter')
+  await page.getByText('기록에 남김').waitFor()
+  assert.equal(new URL(page.url()).hash, `#/agent/${id}`, 'Saving moved away from the conversation')
+  assert.equal(posted.length, 1)
+  assert(posted[0].quote, 'The selected text is missing')
+  assert.equal(posted[0].color, undefined)
+  assert(posted[0].text.startsWith('차수 6도 확인\n\n[') && posted[0].text.endsWith(`](#/agent/${id})`), posted[0].text)
+})
+
 process.exit(failed ? 1 : 0)

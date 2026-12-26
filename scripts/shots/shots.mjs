@@ -1059,6 +1059,21 @@ try {
     // 고른 글의 칸 (12/26): 첨부는 받을 대화와 클립, 기록은 @codex를 끝까지 치면 알약
     if (name === 'note-select-attach') await page.locator('[data-ui="대화에 첨부"]').click({ timeout: 10_000 }).then(() => page.keyboard.type('이 가정이 꼭 필요한지 봐 줘')).catch(() => problems.push(`${name}: 첨부 칸을 열지 못함`))
     if (name === 'note-select-record') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.keyboard.type('@codex 이 가정이 꼭 필요한가? 필요하면 어느 단계에서 쓰이는지 알려 줘')).catch(() => problems.push(`${name}: 기록 칸을 열지 못함`))
+    if (name === 'chat-select-record') await (async () => {
+      const answer = page.locator('[data-ui="에이전트 답"] p').filter({ visible: true }).last()
+      await answer.waitFor({ timeout: 10_000 })
+      await page.waitForTimeout(800) // 대화가 끝으로 내려간 뒤에, 카드들 위의 답이 보이게 올린다
+      await answer.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await page.waitForTimeout(300)
+      const b = await answer.boundingBox()
+      if (!b) throw new Error('hidden')
+      await page.mouse.move(b.x + 2, b.y + 10)
+      await page.mouse.down()
+      await page.mouse.move(b.x + Math.min(180, b.width - 4), b.y + 10, { steps: 6 })
+      await page.mouse.up()
+      await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 })
+      await page.keyboard.type('논문에 옮길 때 다시 확인')
+    })().catch(() => problems.push(`${name}: 대화의 글을 기록하지 못함`))
     const uiSel = ui && (/^[[.]/.test(ui) ? ui : `[data-ui="${ui}"]`)
     if (uiSel) await page.locator(uiSel).filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${uiSel} 없음`))
     // 대화 화면: 왼쪽 목록은 대화보다 늦게 와서, 연 대화의 줄이 빠진 채 찍히곤 했다 (11/8)
