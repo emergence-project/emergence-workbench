@@ -3,6 +3,7 @@
 // new_concept (12/25): 빈 틀의 새 개념노트. 틀도 수정 검토에 오르고, 내용은 edit_concept로 채운다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
+import { SMALL_CHARS } from './agentSmallFix.js'
 import type { Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
@@ -18,7 +19,7 @@ export const NOTE_EDITS = z.array(z.object({
   old: z.string().min(1).describe('Exact text to replace; must occur exactly once in the current text'),
   new: z.string().describe('Replacement text'),
   reason: z.string().trim().min(1).describe('One line: why this change (shown under the changed paragraph in the review, so the user rarely needs to ask)'),
-  small: z.boolean().optional().describe('true only for a small, certain fix inside one paragraph: a typo, spacing, a broken link or number, or a wrong sign, index or unit that another equation or definition in the same note confirms. It is written at once, also in a paragraph the user wrote, and the version history of the note shows the reason. Leave it out when a conclusion, claim, definition, assumption or condition changes, when you write, delete or move a paragraph, or when you are not sure'),
+  small: z.boolean().optional().describe(`true only for a small, certain fix inside one paragraph that changes at most ${SMALL_CHARS} characters (removed plus added; a longer one becomes a suggestion): a typo, spacing, a broken link or number, or a wrong sign, index or unit that another equation or definition in the same note confirms. It is written at once, also in a paragraph the user wrote, and the version history of the note shows the reason. Leave it out when a conclusion, claim, definition, assumption or condition changes, when you write, delete or move a paragraph, or when you are not sure`),
 })).min(1).describe('Replacements applied in order')
 export const EDIT_SUMMARY = z.string().optional().describe('One line on why you made this whole batch of edits, shown to the user above the review as "Why the agent made these edits". Write it in the language the user reads, as a plain sentence a reader of the screen understands: no session-internal numbering ("note 1", "item 3"). Leave it out when each edit\'s reason already says it.')
 
@@ -26,7 +27,7 @@ export const EDIT_SUMMARY = z.string().optional().describe('One line on why you 
 export function writtenText(body: unknown): string {
   const b = Written.parse(body)
   // 사용자가 쓴 문단은 파일을 바꾸지 않고 제안으로 (11/16 시안 2절 ②)
-  const held = b.suggested ? ` ${b.suggested} edit(s) were NOT written to the file but kept as suggestions the user takes or discards in the app: they touch paragraphs or info values the user wrote, the note is reviewed or locked, or a small fix went beyond one paragraph. Do not send them again or work around this. Mention them once, at the end of your answer.` : ''
+  const held = b.suggested ? ` ${b.suggested} edit(s) were NOT written to the file but kept as suggestions the user takes or discards in the app: they touch paragraphs or info values the user wrote, the note is reviewed or locked, or a small fix went beyond one paragraph or ${SMALL_CHARS} changed characters. Do not send them again or work around this. Mention them once, at the end of your answer.` : ''
   const fixed = b.fixed ? ` ${b.fixed} small fix(es) written; the version history of the note shows them, so do not mention them in your answer.` : ''
   return `Written. New hash: ${b.hash}.${fixed} ${b.changes} changed paragraph(s) now await the user's review in the app (approve, revert or edit).${held} Do not undo or redo the user's decisions.`
 }

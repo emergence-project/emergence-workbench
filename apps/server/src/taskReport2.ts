@@ -264,15 +264,21 @@ function checkBase(t: Task & { v2: NonNullable<Task['v2']> }, body: Report): Use
   return z.length ? z : undefined
 }
 
-/** 형식 2 작업의 보고. by = 부른 에이전트 이름 (MCP 입구의 x-rw-agent) */
-export function reportTask2(wb: Workbench, body: Report, by: string | undefined, now = new Date()): C.Report2Reply {
+/** 주장을 더하기만 하는 보고인가 */
+const onlyAddsClaims = (b: Report) => !!b.claims?.add?.length && !b.claims.update?.length && [b.plan, b.summary, b.process, b.issues, b.next, b.outputs].every((x) => x === undefined)
+
+/**
+ * 형식 2 작업의 보고. by = 부른 에이전트 이름 (MCP 입구의 x-rw-agent).
+ * converting = 여러 작업을 옮기는 대화의 보고 (taskConvert.ts convertsMany): 멈춘 채로 옮긴 작업에 주장을 더하는 것만 받는다. 멈춤은 그대로다
+ */
+export function reportTask2(wb: Workbench, body: Report, by: string | undefined, now = new Date(), converting = false): C.Report2Reply {
   const reply = (id: string, claimIds: string[], userChanged?: UserZone[], read = true) => {
     return { taskId: id, hash: hashWithoutOpinions(readFormat2(wb, id), body.baseHash, read), claimIds, ...(userChanged ? { userChanged } : {}) }
   }
   const existing = body.taskId ? readFormat2(wb, body.taskId) : body.chat ? taskOfChat(wb, body.chat) : undefined
   if (existing) {
     const t = readFormat2(wb, existing.id)
-    if (t.v2.closed) throw closedError()
+    if (t.v2.closed && !(converting && t.v2.closed.kind === 'pause' && onlyAddsClaims(body))) throw closedError()
     // 담당만 쓰기 (명세 102 절 7): 다른 대화가 맡은 작업에는 보고하지 못한다. 실행 기록(record_run)은 막지 않는다
     if (body.chat && t.v2.chat && t.v2.chat !== body.chat) throw notHolder(t.id)
     const userChanged = checkBase(t, body)

@@ -123,7 +123,7 @@ export interface WriteRequest {
   target: EditTarget
   baseHash: string
   /** 차례대로 적용하는 바꾸기. old는 지금 글에 꼭 한 번 있어야 한다. reason = 왜 바꾸었는지 한 줄 (바뀐 곳 아래에 보임) */
-  /** small = 바로 고칠 작은 실수 (agentSmallFix.ts), hold = 작다고 했지만 한 문단을 넘어 제안으로 둘 것 */
+  /** small = 바로 고칠 작은 실수 (agentSmallFix.ts), hold = 작다고 했지만 한 문단이나 글자 한도를 넘어 제안으로 둘 것 */
   edits: { old: string; new: string; reason?: string | undefined; small?: boolean | undefined; hold?: boolean }[]
   /** 개념노트의 정보 (12/23): 보낸 칸만 그 목록으로 바꾼다. 사용자의 값을 지우거나 바꾸는 칸은 쓰지 않고 제안으로 둔다 */
   info?: Partial<ConceptInfo> | undefined
@@ -248,7 +248,7 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
   return { ok: true, hash, changes, ...suggested }
 }
 
-/** 작다고 했지만 한 문단을 넘은 고침이 건드린 문단과 새로 넣은 문단. 자리를 가릴 수 없으면 null: 이 쓰기를 모두 제안으로 */
+/** 작다고 했지만 한 문단이나 글자 한도를 넘은 고침이 건드린 문단과 새로 넣은 문단. 자리를 가릴 수 없으면 null: 이 쓰기를 모두 제안으로 */
 function heldBlocks(body: string, edits: WriteRequest['edits']): Set<string> | null {
   const out = new Set<string>()
   for (const e of edits) {

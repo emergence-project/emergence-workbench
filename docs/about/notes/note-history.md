@@ -46,7 +46,7 @@ code:
 - **노트 이력은 소개 이력과 같은 이력 카드를 쓴다.** (2026-12-01)
   - 출처: #913
 - **작은 실수는 에이전트가 바로 고치고 버전 기록에 이유를 남긴다. 확인한 노트와 잠긴 노트는 늘 제안만 한다.** (2026-12-25)
-  - 까닭: 오타와 분명한 실수까지 하나씩 승인하면 검토할 것이 쌓인다. 작은 실수인지는 에이전트가 고르고, 앱은 한 문단 안의 고침인지와 확인 · 잠금만 본다.
+  - 까닭: 오타와 분명한 실수까지 하나씩 승인하면 검토할 것이 쌓인다. 작은 실수인지는 에이전트가 고르고, 앱은 한 문단 안의 고침인지, 바뀐 글자가 30자까지인지(12/26 사용자 결정)와 확인 · 잠금만 본다.
   - 다시 볼 때: 작은 고침이라며 뜻이 바뀐 것을 버전 기록에서 거듭 되돌릴 때.
   - 출처: 12/25 사용자 「추천대로 승인」 (명세 136 Q1)
 
@@ -77,6 +77,6 @@ code:
 - **The note history uses the same history cards as the About history.** (2026-12-01)
   - Source: #913
 - **An agent fixes a small mistake at once and leaves the reason in the version history. A reviewed or locked note only gets suggestions.** (2026-12-25)
-  - Why: approving typos and clear mistakes one by one piles up reviews. The agent decides what is small; the app checks only that the fix stays inside one paragraph and that the note is not reviewed or locked.
+  - Why: approving typos and clear mistakes one by one piles up reviews. The agent decides what is small; the app checks only that the fix stays inside one paragraph and changes at most 30 characters (user decision, 12/26), and that the note is not reviewed or locked.
   - Revisit when: the user keeps reverting "small" fixes that changed the meaning.
   - Source: the user, 12/25, "approved as recommended" (spec 136 Q1)
