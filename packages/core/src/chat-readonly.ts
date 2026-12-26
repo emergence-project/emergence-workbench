@@ -8,6 +8,7 @@ import { sureEnd } from './chat-sure.js'
 import { bare, joinLines, longOpt, own, segments, substitutions, unmask, words } from './chat-shell.js'
 import { gitOutside } from './chat-place.js'
 import { printsEnvironment } from './chat-envdump.js'
+import { builtinSafe, loopNameSafe, subscriptEvaluates } from './chat-evaluates.js'
 
 export type StateOnly = 'ok' | 'sensitive' | 'no'
 
@@ -483,7 +484,7 @@ export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth
   const loopVars = new Set<string>()
   // $( … ) · ` … `: 안쪽도 같은 목록으로 보고, 자리표 낱말로 바꾼다 (겹친 것은 안쪽부터, 다 풀지 못하면 막는다)
   const { inner: inners, flat, left } = substitutions(cmd)
-  if (left) return 'no'
+  if (left || subscriptEvaluates(flat)) return 'no'
   for (const part of inners) {
     const inner = stateOnlyCommand(part, o, depth + 1)
     if (inner === 'no') return 'no'
@@ -499,10 +500,13 @@ export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth
   for (const seg of segments(flat)) {
     // 규칙은 진짜 글을 본다: 작은따옴표 안을 가린 채로 두면 python -c 'exec(…)' 의 exec( 가 보이지 않는다
     let w = words(seg.replace(HARMLESS_REDIRECT, ' ').replace(/<\s*/g, ' ')).map(unmask)
+    // 내장 명령(경로 없이 적은 printf · test · [)은 따옴표 안의 글을 식으로 계산해 안의 명령을 돌릴 수 있다: 그러지 않는다고 아는 꼴만
+    if (!builtinSafe(seg, HARMLESS_REDIRECT)) return 'no'
     // for 반복문 (11/20): for 이름 in 낱말…; do 명령; done. 낱말은 글자 그대로 적은 것만(-로 시작하거나 $ · $( ) 가 들면
     // 반복 변수가 옵션이 될 수 있어 막는다). do 뒤 명령은 같은 목록으로 본다
     if (w[0] === 'for') {
-      if (!/^[A-Za-z_]\w*$/.test(w[1] ?? '') || w[2] !== 'in' || w.slice(3).some((x) => x.startsWith('-') || /\$|SUBST/.test(x))) return 'no'
+      // 이름은 셸 · 다른 프로그램이 쓰지 않는 것만: for PATH in … 은 뒤 명령을 다른 프로그램으로 바꾼다
+      if (!loopNameSafe(w[1] ?? '') || w[2] !== 'in' || w.slice(3).some((x) => x.startsWith('-') || /\$|SUBST/.test(x))) return 'no'
       if (w.some((x) => SECRET.test(x))) worst = 'sensitive'
       if (w.slice(3).every((x) => SIMPLE_WORD.test(x))) loopVars.add(w[1]!)
       else loopVars.delete(w[1]!)
