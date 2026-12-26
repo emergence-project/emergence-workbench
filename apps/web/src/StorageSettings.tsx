@@ -32,7 +32,7 @@ export function StorageSettings() {
       {full.length === 0 ? <p className="set-desc">{t('쌓인 것이 없습니다.', 'Nothing has built up.')}</p>
         : <div className="set-rows" data-ui={ui}>{full.sort((a, b) => b.bytes - a.bytes).map((r) => (
           <SetRow key={r.kind} ui="저장 공간 줄" item={r.kind} name={NAME[r.kind].name} desc={NAME[r.kind].desc}>
-            <span className="muted">{t(`파일 ${r.files}개`, plural(r.files, 'file'))} · {fileSize(r.bytes)}</span>
+            <span className="muted set-size">{t(`파일 ${r.files}개`, plural(r.files, 'file'))} · {fileSize(r.bytes)}</span>
           </SetRow>
         ))}</div>}
     </>
