@@ -50,12 +50,8 @@ async function oldIndexes({ configDir, libraryPath }: StoragePlaces): Promise<st
   return (await names(dir)).filter((e) => /^concepts-[0-9a-f]+\.sqlite/.test(e.name) && !(now && e.name.startsWith(now))).map((e) => path.join(dir, e.name))
 }
 
-/** 서버의 출력을 적는 파일: 저장소에서 돌리는 앱(scripts/service.sh)과 내려받는 앱(desktop/src-tauri/src/main.rs, tauri.standalone.conf.json의 identifier) */
-function serverLogs(home: string, platform: NodeJS.Platform = process.platform): string[] {
-  const app = 'io.github.emergence-project.workbench'
-  if (platform === 'darwin') return [path.join(home, 'Library/Logs/research-workspace.log'), path.join(home, 'Library/Logs', app, 'server.log')]
-  return platform === 'win32' ? [path.join(home, 'AppData/Local', app, 'logs/server.log')] : []
-}
+/** 맥 서비스의 출력을 적는 파일 (scripts/service.sh). 계속 덧붙는다. 내려받는 앱의 server.log는 켤 때마다 새로 써서 세지 않는다 */
+const SERVICE_LOG = 'Library/Logs/research-workspace.log'
 
 async function targetsOf(at: StoragePlaces): Promise<Record<StorageKind, string[]>> {
   const inConfig = (...rels: string[]) => rels.map((r) => path.join(at.configDir, r))
@@ -73,7 +69,7 @@ async function targetsOf(at: StoragePlaces): Promise<Record<StorageKind, string[
     'broken-edits': (await names(edits)).filter((e) => e.name.includes('.broken-')).map((e) => path.join(edits, e.name)),
     'open-chats': chats.open,
     'chat-mockups': inConfig('agent-mockups'),
-    'server-log': at.home ? serverLogs(at.home) : [],
+    'server-log': at.home ? [path.join(at.home, SERVICE_LOG)] : [],
     accounts: inConfig('claude-accounts', 'codex-accounts'),
     // 검사 결과 기록(verification/checks.json)은 다른 기록처럼 세지 않는다
     'verification-work': inConfig('verification/library', 'verification/work'),

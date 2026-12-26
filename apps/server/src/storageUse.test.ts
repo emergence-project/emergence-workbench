@@ -34,7 +34,7 @@ describe('빠졌던 묶음 (12/26)', () => {
       'chat-worktrees': [2, 101], 'agent-packages': [1, 40], 'open-chats': [1, 50], 'archived-chats': [2, 34], accounts: [2, 66], 'verification-work': [2, 77], 'chat-mockups': [1, 80],
     })
   })
-  it.runIf(process.platform === 'darwin')('서버 기록 파일을 센다', async () => {
+  it('서버 기록 파일을 센다', async () => {
     put(path.join(home, 'Library/Logs/research-workspace.log'), 90)
     expect((await use())['server-log']).toEqual([1, 90])
   })
