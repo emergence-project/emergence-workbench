@@ -18,7 +18,7 @@ import { CLAIM_TTL_MS, isLiveClaim, lastTouched, readClaims, releaseClaims } fro
 import { exportFeedback, importFeedback, senderId } from '../feedbackBundle.js'
 import { MOCKUP_FILE, mockupType } from '../feedbackMockups.js'
 import { reportEditNote } from '../feedbackSpec.js'
-import { feedbackBucket, handledRef } from '@rw/core'
+import { approvableLines, feedbackBucket, handledRef } from '@rw/core'
 import { chatWorks, talkingNow } from '../feedbackTalking.js'
 import { revealInFinder } from '../materials.js'
 import { repoInfo } from '../gitsync.js'
@@ -282,9 +282,9 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     // 이 길은 피드백 화면의 길이다 (에이전트 도구는 /api/agent-chats/:id/feedback/answer로만 판정을 적는다. 앱 밖 입구 /api/agent-feedback/answer는 판정을 받지 않는다). MCP 입구가 붙이는 x-rw-agent가 있으면 화면이 아니다:
     // 뒤에 이 길을 부르는 도구가 생겨도 확인 전 중앙 대화의 글을 대신 확인하지 못하게 (12/1)
     const via = req.headers['x-rw-agent'] === undefined ? 'screen' : 'agent'
-    const bad = b.verdict !== null && feedbackVerdictError(item, b.verdict, b.note, via)
+    const bad = b.verdict !== null && feedbackVerdictError(item, b.verdict, b.note, via, b.part)
     if (bad) throw new WorkbenchError(400, bad)
-    const review = setFeedbackReview(opts.feedbackDir, b.key, b.verdict, b.note)
+    const review = setFeedbackReview(opts.feedbackDir, b.key, b.verdict, b.note, undefined, b.part ? approvableLines(item) : undefined)
     scheduleAutoPublish()
     ctx.feedbackSaved?.()
     return { review }

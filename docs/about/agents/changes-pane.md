@@ -14,6 +14,7 @@ summary:
   en: Every conversation's right sidebar has the same three panels (This conversation, Work status, Changes); only their contents differ by kind of conversation. Changes are folded per file, and the user comments on changed paragraphs of an opened file and send the comments to the agent at once.
 code:
   - apps/web/src/AgentChanges.tsx
+  - apps/web/src/AgentOverwritten.tsx
   - apps/web/src/AgentSidePanes.tsx
   - apps/web/src/agentPaneTab.ts
   - apps/server/src/agentChanges.ts
@@ -55,6 +56,7 @@ code:
   - 중앙은 패널을 따로 기억하고, 처음에는 작업 현황입니다. 「이 대화」 패널은 [그 절](#/about/agents/this-conversation)에 적었습니다.
 - **파일마다 접기**(11/24): 변경사항은 처음에 파일마다 한 줄(파일 · +n −n)로 접혀 있고, 누르면 그 파일만 펼쳐집니다. 파일이 하나여도 같고, 「모두 펼치기」로 한꺼번에 엽니다. 펼친 파일은 그 대화에서 기억하고, 대화 줄의 「변경사항 보기」는 그 파일을 펼쳐 둡니다. 코멘트를 단 파일은 접히지 않습니다.
 - 펼친 파일은 고친 문단마다 − · +를 보이고, 문단을 눌러 코멘트를 달아 「에이전트에게 보내기」로 한꺼번에 보냅니다. 적던 코멘트는 다른 패널이나 대화를 보고 와도 남습니다(12/26). 승인 · 되돌리기는 그 파일의 「수정 검토 ›」에서 합니다.
+- **덮어쓴 파일**(12/26): 프로젝트 대화가 커밋하지 않은 파일을 덮어썼으면 파일마다 「복원」이 보입니다. 누르면 덮어쓰기 전 내용으로 바뀌고, 알림의 「되돌리기」나 목록의 「복원 전」 줄로 다시 돌아갑니다. 지금 내용이 이미 커밋에 있으면 사본을 남기지 않으므로 git으로 되돌립니다. 사본의 규칙은 [맡기는 대화](#/about/agents/agent-conversations)에 있습니다.
 - 패널의 폭은 끌어서 바꾸고, 정한 폭은 다음에도 그대로입니다(11/19).
 ### 목적
 - 대화를 따라 읽지 않고도 그 대화가 무엇을 하고 있고 무엇을 고쳤는지 봅니다.
@@ -132,6 +134,7 @@ code:
   - Central remembers its panel separately and starts on Work status. The This conversation panel is described in [its section](#/about/agents/this-conversation).
 - **Folded per file** (11/24): Changes start folded to one line per file (file · +n −n), and clicking one opens only that file. The same holds with one file, and "Expand all" opens them together. Opened files are remembered per conversation, and "See changes" on a conversation line opens that file. A file with comments stays open.
 - An opened file shows − and + per changed paragraph; click a paragraph to comment, and "Send to agent" sends all comments at once. Comments not sent yet stay when the user looks at another panel or conversation and comes back (12/26). Approve and revert happen in "Edit review ›" for that file.
+- **Overwritten files** (12/26): when a project conversation overwrote a file that was not committed, the panel shows "Restore" for each file. It brings back the text from before the overwrite; "Undo" on the notice or the "before restore" row goes back again. If the current text is already committed the app keeps no copy, so use git to go back. The rules for the copies are in [Conversations started from the app](#/about/agents/agent-conversations).
 - Drag to change the width of the panel; the width stays next time (11/19).
 ### Purpose
 - See what a conversation is doing and what it changed without reading through it.

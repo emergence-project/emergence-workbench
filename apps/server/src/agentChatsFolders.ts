@@ -104,6 +104,10 @@ export abstract class AgentChatsFolders extends AgentChatsBase {
   netNarrowed(env: ChatEnv): void {
     for (const [id, s] of this.sessions) { const c = this.chats.get(id); if (c && envOf(c.rid) === env) { this.narrowedNote(c); this.shut(c, s) } }
   }
+  /** 환경의 MCP 서버가 바뀐 뒤 (agentMcp.ts): 서버는 에이전트를 열 때 붙으므로, 그 환경의 Claude 에이전트를 닫아 다음 지시에 다시 연다. 다른 에이전트에는 붙지 않는다 */
+  toolsChanged(envs: readonly ChatEnv[]): void {
+    for (const [id, s] of this.sessions) { const c = this.chats.get(id); if (c && (!c.agent || c.agent === 'claude-code') && envs.includes(envOf(c.rid))) this.shut(c, s) }
+  }
   /** 「늘 허락한 것」에서 「이 대화만」 허락한 폴더나 사이트를 뺀다 */
   protected dropOwn(c: Stored, label: string): void {
     const gone = ownLabels(c).filter((x) => x.label === label).map((x) => x.place), had = c.own
