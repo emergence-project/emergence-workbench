@@ -13,6 +13,7 @@ summary:
   ko: 오른쪽 사이드바의 기록 패널에 메모 · 할 일 · 질문을 남깁니다. 기록이 남는 곳은 보는 화면이 정하고, 고른 글 · 그림 캡션 · 가리킨 화면 부위에 붙습니다. 노트를 고치게 하는 지시는 에이전트 패널에서 합니다.
   en: In the Records panel of the right sidebar the user leaves memos, to-dos and questions. The screen the user sees decides where a record goes, and it attaches to selected text, a figure caption, or a part of the screen the user points to. Instructions to edit the note go in the Agent panel.
 code:
+  - apps/web/src/RecordComposer.tsx
   - apps/web/src/RecordsPanel.tsx
   - apps/web/src/recordDrafts.ts
   - apps/web/src/RecordPointer.tsx
@@ -23,7 +24,7 @@ code:
   - apps/web/src/recordHelpers.ts
 ---
 <!-- ko -->
-- 사용자는 기록 패널에 메모, 할 일, 질문을 남깁니다. 그냥 쓴 글은 메모입니다. 「할 일」을 켜면 할 일입니다. `@claude`를 적으면 에이전트가 답하는 질문입니다.
+- 사용자는 기록 패널에 메모, 할 일, 질문을 남깁니다. 종류는 입력란 아랫줄에서 고르고, 처음은 메모입니다. `@claude`를 적으면 알약이 되고 에이전트가 답하는 질문이 됩니다. 노트의 글을 골라 「기록」을 누르면 그 글 바로 아래에서 같은 칸으로 적습니다(12/26).
 - 노트를 고치게 하려면 에이전트 패널의 입력란에서 지시합니다(11/21).
 - 기록이 남는 곳은 사용자가 보는 화면이 정합니다. 노트를 열지 않았으면 기록은 프로젝트에 남고, 주제 화면에서는 그 주제에 남습니다. 입력란 아래의 「남길 곳」이 그곳을 보입니다. 노트를 열지 않았으면 기록 패널은 프로젝트의 노트 기록도 함께 보입니다.
 - 「가리키기」를 누르고 화면 한 곳을 누르면 앱이 그 부위의 이름과 글을 기록에 붙입니다. Esc는 취소합니다.
@@ -48,9 +49,10 @@ code:
   - 출처: #438
 - **기록 패널에서 종류 고르는 줄과 「지시」를 뺀다. 지시는 에이전트 입력란에서만 보낸다.** (2026-11-21)
   - 출처: #627
+  - 바꾼 것: 12/26에 종류 줄은 다시 두었다(「기록 남기기」의 결정). 「지시」가 없는 것은 그대로다.
 
 <!-- en -->
-- In the Records panel the user leaves memos, to-dos and questions. Plain text is a memo. When the user turns on "To-do", it is a to-do. When the user writes `@claude`, it is a question that an agent answers.
+- In the Records panel the user leaves memos, to-dos and questions. The row below the input sets the kind, and it starts as a memo. `@claude` turns into a pill and makes the record a question that an agent answers. When the user selects text in the note and presses "Record", the same box opens right below that text (12/26).
 - To make an agent edit the note, give the instruction in the input of the Agent panel (11/21).
 - The screen the user sees decides where a record goes. If no note is open, the record goes to the project; on a topic screen, it goes to that topic. "Saved to" below the input shows that place. If no note is open, the Records panel also shows the note records of the project.
 - When the user clicks "Point" and then clicks a place on the screen, the app attaches the name and the text of that part to the record. Esc cancels.
@@ -75,3 +77,4 @@ code:
   - Source: #438
 - **Remove the kind selector and "Instruction" from the Records panel. Instructions go only through the agent input.** (2026-11-21)
   - Source: #627
+  - Replaces: the kind row came back on 12/26 (see the decision in "Leaving a record"). "Instruction" is still not there.

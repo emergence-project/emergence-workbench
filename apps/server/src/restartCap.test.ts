@@ -393,7 +393,7 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
     } finally { vi.restoreAllMocks(); vi.useRealTimers(); await app.close() }
   }, 30_000)
 
-  it('기다리는 동안: 줄 선 대화를 멈추면 줄에서 빠지고, 다시 켜진 뒤 남은 허락 카드에 화면에서 답하면 그 대화는 줄 서지 않고 바로 이어 간다. 화면이 아닌 답(x-rw-agent)으로 이어 가는 차례는 줄을 선다 (답은 남는다)', async () => {
+  it('기다리는 동안: 줄 선 대화를 멈추면 줄에서 빠지고, 다시 켜진 뒤 남은 허락 카드에 화면에서 답하면 그 대화는 줄 서지 않고 바로 이어 간다. 중앙의 답으로 이어 가는 차례는 줄을 선다 (답은 남는다)', async () => {
     const repo = preparedRepo()
     const calls: string[] = [], seen: string[] = []
     let release!: () => void
@@ -402,17 +402,20 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
     const opts = () => ({ configDir, appRepo: { ...repo, steps: stepsOf(calls, false) }, agentApp: sampleAppWork(path.join(tmp, 'wt')) })
     // 허락 카드를 띄운 채 앱이 닫혔다가 다시 켜진다: 카드가 남는다 (#791)
     const first = buildApp({ ...opts(), agentRunner: runnerOf([], gate) })
+    const central = await openCentral(first)
     const asking = await newChat(first, '허락이 필요한 일', { mode: 'ask' })
     const other = await newChat(first, '허락이 필요한 다른 일', { mode: 'ask' })
     for (const id of [asking, other]) await until(async () => expect((await chatOf(first, id)).state).toBe('waiting'))
     await first.close()
+    // 중앙이 답할 수 있게 중앙이 연 대화로 적어 둔다
+    const file = path.join(configDir, 'agent-chats', `${other}.json`)
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), parent: central }))
     const app = buildApp({ ...opts(), agentRunner: runnerOf(seen, gate) })
     const cardOf = async (id: string) => (await chatOf(app, id)).items.find((it: { kind: string; answer?: string }) => it.kind === 'ask' && !it.answer)
     try {
       const card = await cardOf(asking), otherCard = await cardOf(other)
       expect(card, '남은 카드').toBeTruthy()
       expect(otherCard, '남은 카드').toBeTruthy()
-      await openCentral(app)
       const long = await newChat(app, '오래 걸리는 일')
       await until(async () => expect((await chatOf(app, long)).state).toBe('running'))
       vi.useFakeTimers({ toFake: ['setInterval'] })
@@ -428,9 +431,9 @@ describe('서버 다시 시작: 20분 상한과 줄 세우기', () => {
       expect((await chatOf(app, asking)).items.find((it: { id?: string }) => it.id === card.id).answer).toBe('allow')
       const resumed = () => seen.filter((p) => p.includes('The app restarted while you were waiting for permission')).length
       await until(() => expect(resumed()).toBe(1))
-      // 화면이 아닌 답(MCP가 붙이는 x-rw-agent)으로 이어 가는 차례는 앱이 여는 차례처럼 줄을 선다. 답은 카드에 남는다
-      const byAgent = await app.inject({ method: 'POST', url: `/api/agent-chats/${other}/answer`, headers: { 'x-rw-agent': 'claude-code' }, payload: { ask: otherCard.id, answer: 'allow' } })
-      expect(byAgent.statusCode, byAgent.body).toBe(200)
+      // 중앙의 답(chat_answer)으로 이어 가는 차례는 앱이 여는 차례처럼 줄을 선다. 답은 카드에 남는다
+      const byCentral = await app.inject({ method: 'POST', url: '/api/agent-central/answer', headers: { 'x-rw-agent': 'claude-code' }, payload: { id: other, ask: otherCard.id, answer: 'allow' } })
+      expect(byCentral.statusCode, byCentral.body).toBe(200)
       expect((await chatOf(app, other)).state).toBe('queued')
       expect((await chatOf(app, other)).items.find((it: { id?: string }) => it.id === otherCard.id).answer).toBe('allow')
       expect(resumed()).toBe(1)
