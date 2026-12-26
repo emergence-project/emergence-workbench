@@ -71,8 +71,8 @@ export abstract class AgentChatsBase {
   /** 앱이 닫히는 중 (stopAll): 기다리던 카드를 거절로 닫지 않고 남긴다 (다시 켜진 뒤 그대로 띄움, 11/28) */
   protected closing = false
 
-  /** 새 대화 id: 이 컴퓨터 시간대의 날짜. 시간대가 UTC이고 TZ도 없으면 (클라우드) 앱이 cloud.yaml에 적은 시간대를 쓴다 */
-  protected newChatId(d = new Date()): string {
+  /** 새 대화 id: 이 컴퓨터 시간대의 날짜. 시간대가 UTC이고 TZ도 없으면 (클라우드) 앱이 cloud.yaml에 적은 시간대를 쓴다. 대화를 열기 전에 id가 필요한 곳도 부른다 (runCheck.ts) */
+  newChatId(d = new Date()): string {
     const fb = this.deps.feedback?.dir
     const tz = fb && !process.env.TZ && d.getTimezoneOffset() === 0 ? feedbackCloudTimezone(fb) : undefined
     return chatId(d, tz)
