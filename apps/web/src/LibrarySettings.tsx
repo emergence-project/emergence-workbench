@@ -67,7 +67,7 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
           </SetRow>
           {info?.path && <LibraryGitRow loaded={loaded} repo={repo} gitMissing={gitMissing} stopped={stopped} onStarted={(message) => { onSaved(message); void reloadRepo() }}
             onMerged={(r) => { showRepo(r); onSaved(stopped === 'notPushed' ? t('라이브러리를 GitHub에 올렸습니다', 'Pushed the library to GitHub') : t('라이브러리를 GitHub와 합쳤습니다', 'Merged the library with GitHub')); void queries.invalidateQueries({ queryKey: LIBRARY_REPO_KEY }) }}
-            onMergeFailed={() => void conceptsApi.libraryRepoState().then(showRepo, () => { /* 다시 읽지 못하면 앞의 안내와 단추를 그대로 둔다 */ })} />}
+            onMergeFailed={() => void conceptsApi.libraryRepoState().then((r) => { showRepo(r); queries.setQueryData(LIBRARY_REPO_KEY, r) /* 알림 종도 같은 상태를 말한다 */ }, () => { /* 다시 읽지 못하면 앞의 안내와 단추를 그대로 둔다 */ })} />}
         </div>
       </section>
 

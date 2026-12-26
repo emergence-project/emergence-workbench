@@ -163,6 +163,10 @@ await caseOf('library-diverged-line', async (page) => {
   await page.locator('[data-ui="라이브러리 갈라짐"]').getByText('합친 커밋을 아직 GitHub에 올리지 못해').waitFor()
   assert.equal(await page.locator('[data-ui="합치기"]').count(), 0, 'Merge stayed although the commits are already merged')
   await page.screenshot({ path: `${out}/library-merge-not-pushed.png` })
+  // 새로 고치지 않아도 종이 Git 줄과 같은 상태를 말한다
+  await bell.click()
+  await list.getByText(pushLine).waitFor()
+  assert.equal(await list.getByText(line).count(), 0, 'The bell still says that the library diverged before a reload')
   // 화면을 다시 열어도 안내와 「올리기」가 남고, 종도 올리지 못했다고 말한다
   await page.reload()
   await page.locator('[data-ui="올리기"]').waitFor()
@@ -177,6 +181,21 @@ await caseOf('library-diverged-line', async (page) => {
   await list.waitFor()
   await list.getByText(pushLine).waitFor({ state: 'detached' })
   assert.equal(await list.getByText(line).count(), 0, 'The bell line came back after the push')
+})
+
+// 합치기가 실패했는데 다시 읽은 상태는 갈라짐도 올리지 못함도 아니면(그사이 받을 것이 없어져 올리기만 하다 실패함), 단추는 없어져도 까닭은 남는다 (12/26)
+await caseOf('library-merge-reason', async (page) => {
+  let behind = 7
+  await page.route(`${base.origin}/api/library/repo`, (route) => route.fulfill({ json: { repo: { state: 'ok', branch: 'main', upstream: 'origin/main', remote: { name: 'origin', shown: 'github.com/example/library', web: null }, last: null, dirty: 0, untracked: 0, ahead: 12, behind, fetchedAt: Date.now() }, ...(behind && { diverged: true }) } }))
+  await page.route(`${base.origin}/api/library/repo/merge`, (route) => { behind = 0; return route.fulfill({ status: 409, json: { error: 'GitHub에 올리지 못했습니다' } }) })
+  await page.goto(`${base.href}#/settings/library`)
+  await page.locator('[data-ui="합치기"]').click()
+  const row = page.locator('[data-ui="라이브러리 Git 상태"]')
+  await row.getByText('받을 커밋 0개').waitFor()
+  await page.locator('[data-ui="합치기"]').waitFor({ state: 'detached' })
+  assert.equal(await row.locator('.banner').count(), 1, 'The reason the merge failed is gone, so it looks like it worked')
+  await row.getByText('GitHub에 올리지 못했습니다').waitFor()
+  await page.screenshot({ path: `${out}/library-merge-reason.png` })
 })
 
 await browser.close()

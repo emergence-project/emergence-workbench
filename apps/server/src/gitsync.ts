@@ -290,7 +290,9 @@ async function mergeDivergedUnlocked(root: string): Promise<RepoSync> {
   const touchedBy = async (to: string) => new Set([...await changed(base, to), ...await touchedIn(`${base}..${to}`)])
   const [mine, theirs, differ] = await Promise.all([touchedBy('HEAD'), touchedBy('@{upstream}'), changed('HEAD', '@{upstream}')])
   // 합친 뒤 올리지 못했으면 이 컴퓨터에는 base와 합치기 전의 커밋(before)도 남아 있다. 그때 GitHub도 건드렸고 지금 base와 같은 파일은
-  // 두 쪽이 이미 같다고 본 것이라 이 컴퓨터가 고친 것으로 세지 않는다. 합친 뒤에 건드린 파일과 이 컴퓨터만 건드린 파일은 그대로 센다
+  // 두 쪽이 이미 같다고 본 것이라 이 컴퓨터가 고친 것으로 세지 않는다. 합친 뒤에 건드린 파일과 이 컴퓨터만 건드린 파일은 그대로 센다.
+  // 올리지 못한 합치기가 둘 이상 이어지면 마지막 합치기에서 새로 받은 커밋의 파일만 빼고, 그 앞의 합치기에서 같다고 본 파일은 이 컴퓨터가 고친 것으로 센다:
+  // GitHub가 그 파일을 또 고치면 겹침이 아니어도 거절한다 (아무것도 바꾸지 않는다. 터미널의 git pull --no-rebase와 git push로 푼다)
   const commits = async (...range: string[]) => (await git(root, 'rev-list', ...range)).split('\n').filter(Boolean)
   const after = await commits('--ancestry-path', `${base}..HEAD`)
   const before = (await commits(`${base}..HEAD`)).filter((c) => !after.includes(c))

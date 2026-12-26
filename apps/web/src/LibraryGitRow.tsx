@@ -79,10 +79,11 @@ export function LibraryGitRow({ loaded, repo, gitMissing, stopped, onStarted, on
     </div>
   )
   const push = stopped === 'notPushed'
-  const split = stopped && (
+  // 실패한 뒤 다시 읽은 상태가 멈춤이 아니어도 까닭은 남긴다: 사라지면 된 것처럼 보인다
+  const split = (stopped || mergeError) && (
     <div className="library-git-plan" data-ui="라이브러리 갈라짐">
-      <Banner>{push ? t('합친 커밋을 아직 GitHub에 올리지 못해 자동 받기가 멈췄습니다. 「올리기」를 누르면 올리고 다시 받습니다.', 'The merged commits are not on GitHub yet, so automatic pulls stopped. Press "Push" to push them and resume.')
-        : t('이 컴퓨터와 GitHub에 서로 다른 커밋이 있어 자동 받기가 멈췄습니다. 「합치기」를 누르면 다시 받습니다.', 'This computer and GitHub have different commits, so automatic pulls stopped. Press "Merge" to resume them.')}</Banner>
+      {stopped && <Banner>{push ? t('합친 커밋을 아직 GitHub에 올리지 못해 자동 받기가 멈췄습니다. 「올리기」를 누르면 올리고 다시 받습니다.', 'The merged commits are not on GitHub yet, so automatic pulls stopped. Press "Push" to push them and resume.')
+        : t('이 컴퓨터와 GitHub에 서로 다른 커밋이 있어 자동 받기가 멈췄습니다. 「합치기」를 누르면 다시 받습니다.', 'This computer and GitHub have different commits, so automatic pulls stopped. Press "Merge" to resume them.')}</Banner>}
       {mergeError && <Banner danger>{mergeError}</Banner>}
     </div>
   )
