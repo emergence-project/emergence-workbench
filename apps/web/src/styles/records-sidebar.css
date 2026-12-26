@@ -50,11 +50,11 @@
 .record-quote { margin: 0 0 var(--sp-1); padding-left: var(--sp-2); border-left: 3px solid var(--line-strong); color: var(--text-3); font-size: var(--fs-xs); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 4.5em; overflow: auto; }
 .record-row.done .record-body, .record-row.split .record-body { color: var(--text-3); }
 input.record-pick { flex: none; margin: 0 var(--sp-1) 0 0; }
-.record-composer textarea { display: block; width: 100%; box-sizing: border-box; padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); font: inherit; line-height: 1.5; color: var(--text); background: var(--bg); resize: vertical; }
 .record-composer { flex: none; min-width: 0; border-top: 1px solid var(--line); padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); font-size: var(--fs-sm); max-height: 60%; overflow: auto; }
 .record-composer .segmented { display: flex; flex-wrap: wrap; }
 .record-composer .segmented button { flex: 1; white-space: nowrap; min-width: 0; padding-inline: var(--sp-1); justify-content: center; text-align: center; }
-.record-composer textarea { resize: none; min-height: calc(var(--input-h) * 2); }
+/* 글 칸과 ↑는 댓글 입력란(.fbp-compose)과 같은 값. 여기는 처음 높이 두 줄만 */
+.record-composer .ac-input textarea { display: block; min-height: calc(3em + 4px); }
 /* 고른 글 앞 색 동그라미와 누르면 뜨는 네 색 (10/19) */
 .record-paint-pick { position: relative; flex: none; display: flex; margin-right: var(--sp-2); }
 .record-paint-pick > .record-swatch { width: var(--fs-md); height: var(--fs-md); padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; cursor: pointer; }

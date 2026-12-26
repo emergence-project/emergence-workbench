@@ -263,7 +263,9 @@ body:has(.overlay, .quick) .fb-toggle:not(.on, :hover) { background: var(--bg); 
 .fbp-picture { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
 /* 답 입력란 (Conversation.tsx ComposeBox): 상자는 에이전트 대화의 작은 입력란 .ac-composer.ac-composer-sm (11/30 사용자 결정 안 A).
    여기는 글칸이 글에 맞춰 늘어나는 높이 한도와 아래 줄(종류 고르기 · 오류 · 둥근 ↑) 배치만 */
-.fbp-compose { padding: 3px 3px 3px var(--sp-2); }
+.ac-composer.fbp-compose { padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-2); }
+.fbp-compose-line > .icon-btn, .fbp-compose-line > .ac-send { align-self: flex-end; }
+.fbp-compose-line > .icon-btn { margin-bottom: 2px; }
 .fbp-compose:focus-within { border-color: var(--link); }
 .fbp-compose-line { display: flex; align-items: flex-end; gap: var(--sp-1); }
 .fbp-compose-line > .ac-input { flex: 1; min-width: 0; }

@@ -106,7 +106,7 @@
 .record-item > .tag { margin: 0; }
 .record-fold svg { transform: rotate(180deg); }
 /* 쓰지 않는 입력란은 한 줄 */
-.record-composer.is-small textarea { min-height: var(--input-h); }
+.record-composer.is-small .ac-input textarea { min-height: var(--input-h); }
 .record-composer-actions[hidden] { display: none; }
 /* 접힘 표시를 가운데로 돌린다: 글자 한가운데가 아니면 펼칠 때 위로 뜬다 */
 .records-list.wide .record-done-fold > summary::before { width: 16px; margin-right: var(--sp-2); text-align: center; transform-origin: 50% 58%; }

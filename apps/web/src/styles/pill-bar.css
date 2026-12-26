@@ -21,9 +21,10 @@
 .menu.view-comment button { flex: none; width: auto; justify-content: center; }
 .menu.view-comment .btn { padding: 0 var(--sp-3); }
 .menu.view-comment .icon-btn { padding: 0; }
+.menu.view-comment .ac-send { width: 26px; padding: 0; border-radius: var(--r-pill); }
 .view-comment-list { display: flex; flex-direction: column; gap: var(--sp-1); max-height: 180px; margin: 0; padding: 0 0 var(--sp-2); overflow: auto; border-bottom: 1px solid var(--line); list-style: none; font-size: var(--fs-sm); }
 .view-comment-list li { display: flex; align-items: flex-start; gap: var(--sp-2); }
 .view-comment-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-/* 고른 글의 자리 (입력 칸으로 옮겨 가도 남는다) */
 .view-comment-to { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 고른 글의 자리 (입력 칸으로 옮겨 가도 남는다) */
 ::highlight(view-comment) { background: color-mix(in srgb, var(--accent-plum) 18%, transparent); }
