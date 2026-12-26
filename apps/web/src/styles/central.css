@@ -21,21 +21,27 @@
 .cb-sec.cb-sec > h3, .ac-work h3.cb-h { font-size: var(--t-group-fs); font-weight: var(--t-group-fw); color: var(--t-group-c); }
 .cb-sec.cb-sec > h3 { margin: 0 0 calc(-1 * var(--sp-2)); display: flex; align-items: center; gap: 6px; }
 .cb-item { display: flex; flex-direction: column; min-width: 0; }
-.cb-row { position: relative; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 18px; column-gap: var(--sp-2); row-gap: 2px; align-items: center; min-width: 0; font-size: var(--fs-xs); }
+.cb-row { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; column-gap: var(--sp-2); row-gap: 2px; align-items: center; min-width: 0; font-size: var(--fs-xs); }
 .cb-title { min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-medium); line-height: 1.5; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 줄 어디를 눌러도 이름을 누른 것과 같다. 다른 버튼은 그 위에 */
 button.cb-title { cursor: pointer; }
 button.cb-title::after { content: ''; position: absolute; inset: 0; }
-.cb-stage.turn, .cb-ask-btn, .cb-links { z-index: 1; }
+.cb-stage.turn, .cb-links { z-index: 1; }
 .cb-row:hover > button.cb-title { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 .cb-stage { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
+.cb-move { position: relative; z-index: 1; display: inline-flex; margin: calc(-1 * var(--sp-1)) calc(-1 * var(--sp-1)) calc(-1 * var(--sp-1)) var(--sp-1); vertical-align: middle; }
 .cb-stage.turn { color: var(--s-blocked); font-weight: var(--fw-medium); }
-.cb-ask-btn { justify-self: center; margin: calc(-1 * var(--sp-1)) 0; }
-.cb-brief, .cb-now, .cb-links { grid-column: 2 / 5; }
+.cb-brief, .cb-now, .cb-links { grid-column: 2 / 4; }
 .cb-brief, .cb-now { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.55; }
-.cb-brief { color: var(--text-3); }
-.cb-now { color: var(--text); }
+/* 접힌 줄은 이름만 진하고 설명은 모두 같은 옅기. 펼쳐 둘이 함께 보이면 요청을 더 옅게 (12/26) */
+.cb-brief, .cb-now { color: var(--text-2); }
+.cb-title[aria-expanded='true'] ~ .cb-brief { color: var(--text-3); }
 .cb-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-1) var(--sp-4); margin-top: var(--sp-1); }
+/* 대화 줄의 앞은 대상 표지(18px)와 모서리 점: 대화 목록(.ac-line-mark)과 같다. 작업 목록의 점은 같은 폭의 가운데 */
+.cb-row { --ac-ring: var(--bg-side); }
+.cb-row > .ac-line-mark { align-self: start; margin-top: 1px; }
+.ac-line-mark .ac-line-dot .cb-mark { box-shadow: 0 0 0 2px var(--ac-ring); }
+.ac-line-mark .ac-line-dot .cb-mark:is(.ci, .held) { background: var(--ac-ring); }
 /* 상태 표시: 점 = 그 자리에 있음, 고리 = 남이(CI · 자리) 기다림. 파랑 진행 · 청록 합침 · 주황 사용자 · 노랑 멈춤 · 회색 쉼 */
 .cb-mark { width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; justify-self: center; }
 .cb-mark.run { background: var(--s-progress); }
@@ -46,13 +52,21 @@ button.cb-title::after { content: ''; position: absolute; inset: 0; }
 .cb-mark.error { background: var(--s-caution-dot); }
 .cb-mark.held { border: 2px solid var(--s-stopped); }
 .cb-mark.idle { background: var(--s-stopped); }
-.cb-more { align-self: flex-start; margin-left: calc(10px + var(--sp-2)); }
+.cb-more { align-self: flex-start; margin-left: calc(18px + var(--sp-2)); }
+/* 작업 목록의 차례 (12/25 사용자 「상태 점을 얇은 선으로 이어」, 12/26 「"ㄴ"자는 한번만 쓰고, 예정 작업끼리는 다시 선으로」): 점을 곧게 잇는다. 시작 전 작업은 한 칸 들이고, 첫 줄만 진행 중인 선에서 「ㄴ」자로 들어온다. 시작하면 앞줄로 나온다. 접힌 나머지는 작은 점에서 끝난다 */
+.cb-sec { --cb-at: calc(var(--fs-sm) * .75); --cb-in: 18px; --cb-line: 1.5px solid var(--line-strong); }
+.cb-item.under { padding-left: var(--cb-in); }
+.cb-item.down > .cb-row::before { content: ''; position: absolute; left: 8px; top: calc(var(--cb-at) + 7px); bottom: calc(-1 * var(--sp-4) - var(--cb-at) + 7px); border-left: var(--cb-line); pointer-events: none; }
+.cb-item.turn > .cb-row::after { content: ''; position: absolute; box-sizing: border-box; left: calc(8px - var(--cb-in)); width: 12px; top: calc(var(--cb-at) - 11px); height: 12px; border-left: var(--cb-line); border-bottom: var(--cb-line); border-bottom-left-radius: var(--r-md); pointer-events: none; }
+.cb-more.under { margin-left: calc(var(--cb-in) + 18px + var(--sp-2)); }
+.cb-more.to-here { position: relative; }
+.cb-more.to-here::before { content: ''; position: absolute; left: calc(7px - 18px - var(--sp-2)); top: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--line-strong); }
 /* 「작업 목록」 절 (12/24 명세 127 PR 2, 12/25 이름을 바꿈, WorkNote.tsx): 줄은 위와 같은 틀. 머리줄 오른쪽에 「반영 전 n ›」 또는 「최신 · n분 전 확인」, 펼친 줄은 이름 · 글 두 열 */
 .cb-fresh { margin-left: auto; font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-3); white-space: nowrap; }
 .cb-fresh.stale, .cb-stage.stale { color: var(--text); }
 .cb-fresh.stale::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: var(--sp-1); border-radius: 50%; background: var(--s-caution-dot); vertical-align: middle; }
-.cb-why { margin: 0; padding: 0 0 0 calc(10px + var(--sp-2)); list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); line-height: 1.55; overflow-wrap: anywhere; }
-.cb-detail { grid-column: 2 / 5; position: relative; z-index: 1; display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-1); min-width: 0; }
+.cb-why { margin: 0; padding: 0 0 0 calc(18px + var(--sp-2)); list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-xs); line-height: 1.55; overflow-wrap: anywhere; }
+.cb-detail { grid-column: 2 / 4; position: relative; z-index: 1; display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-1); min-width: 0; }
 .cb-detail > .cb-links { grid-column: auto; margin-top: 0; }
 .cb-facts { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--sp-2); line-height: 1.55; }
 .cb-facts > dt { color: var(--text-3); white-space: nowrap; }
@@ -63,6 +77,12 @@ button.cb-title::after { content: ''; position: absolute; inset: 0; }
 .cb-title.cb-loose.open { display: block; white-space: pre-wrap; }
 .cb-item[draggable='true'] { cursor: grab; }
 .cb-item.lifted { opacity: .25; }
+.cb-item[draggable='true'] button.cb-title { cursor: grab; }
+/* 놓을 자리: 두 줄 사이의 가로선 */
+.cb-item { position: relative; }
+.cb-item:is(.drop-before, .drop-after)::before { content: ''; position: absolute; left: 0; right: 0; height: 2px; border-radius: 1px; background: var(--primary); pointer-events: none; }
+.cb-item.drop-before::before { top: calc(var(--sp-4) / -2 - 1px); }
+.cb-item.drop-after::before { bottom: calc(var(--sp-4) / -2 - 1px); }
 /* 대화 머리의 「작업 현황」 팝오버: 오른쪽 칸이 열려 있으면 칸이 숨는 좁은 화면에서만 */
 .cb-pop-wrap { position: relative; flex: none; }
 .cb-pop { position: absolute; right: 0; top: calc(100% + var(--sp-1)); z-index: var(--z-menu); width: min(360px, 90vw); max-height: 70vh; overflow: auto; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--shadow); display: flex; flex-direction: column; font-size: var(--fs-sm); }
@@ -123,7 +143,7 @@ button.cb-title::after { content: ''; position: absolute; inset: 0; }
 .ac-acct-add .acct-add-limit { flex: 0 1 160px; }
 
 /* 작업 현황의 허락 답하기 (12/1): 내 차례 줄 아래에 그 대화의 허락 카드를 그대로 펼친다 (줄의 글 자리에 맞춰 들여 쓴다). 칸 안이라 떠 있는 그림자는 뺀다 */
-.cb-ask { margin: var(--sp-2) 0 0 calc(10px + var(--sp-2)); min-width: 0; }
+.cb-ask { margin: var(--sp-2) 0 0 calc(18px + var(--sp-2)); min-width: 0; }
 .cb-ask > .ac-card { box-shadow: none; max-height: none; }
 /* 줄이 이미 주황 점과 「허락 필요」를 보인다: 카드의 점 · 제목은 숨기고 하는 일 태그 · 도구만 (12/1 검토). 좁은 칸에서 긴 도구 이름은 말줄임 */
 .cb-ask .kcard-top > .kcard-turn, .cb-ask .kcard-top > .kcard-label { display: none; }

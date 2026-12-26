@@ -87,10 +87,10 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
     if (state === '끝냄') ctx.agentChats?.archiveRecord(req.params.rid, req.params.target, req.params.id)
     return f
   })
-  app.delete<{ Params: { rid: string; target: string; id: string }; Querystring: { baseHash?: string } }>('/api/researches/:rid/comments/:target/:id', replies(C.CommentFile), async (req): Promise<C.CommentFile> => {
+  app.delete<{ Params: { rid: string; target: string; id: string }; Querystring: { baseHash?: string; answers?: string } }>('/api/researches/:rid/comments/:target/:id', replies(C.CommentFile), async (req): Promise<C.CommentFile> => {
     const baseHash = req.query.baseHash
     if (typeof baseHash !== 'string') throw new WorkbenchError(400, t('baseHash가 필요함', 'baseHash is required'))
-    return deleteComment(recordsRoot(req.params.rid), req.params.target, req.params.id, baseHash)
+    return deleteComment(recordsRoot(req.params.rid), req.params.target, req.params.id, baseHash, req.query.answers === 'true')
   })
   /** 라이브러리 논문의 기록(paper-<키>)이면 그 PDF (설정의 PDF 폴더에 있다, 11/29). 키는 기록 파일의 rw-source(<키>.pdf)에서 읽는다 */
   const libraryPdf = (rid: string, f: C.CommentFile): string | undefined => {

@@ -68,6 +68,49 @@ describe.skipIf(process.platform === 'win32')('프로젝트 대화의 파일 쓰
     if (foldsCase) expect(kind('.GIT/config')).toBe('deny')
   })
 
+  describe('주제나 노트로 좁힌 대화 (12/26)', () => {
+    const narrow = [{ kind: 'topic', target: 't' }, { kind: 'note', target: 'workbench/notes/a/note.md' }] as const
+    const files = ['code-space/pkg/run.py', 'code-space/pkg/new.py', 'data-space/out.csv', 'README.md', 'workbench/notes/a/note.md', 'workbench/research.yaml', 'sources/raw/table.csv', 'archive/2026-01-01-old/a.md',
+      '.git/config', '.claude/settings.json', '.mcp.json', 'code-space/note-link.md', 'code-space/hard.md', 'code-space/raw/new.csv', 'away/x', '../out/file', '/etc/hosts', 'data-space/shut.csv', 'docs/held.md']
+    const ways: Partial<PolicyCtx>[] = [{}, { mode: 'auto' }, { mode: 'ask' }, { mode: 'plan' }, { write: 'read' }, { sandboxed: () => false }, { sandboxUp: () => false }, { shut: undefined }]
+    const more: Partial<PolicyCtx> = { claimedBy: (f) => (f === 'docs/held.md' ? '다른 대화' : undefined) }
+
+    it('프로젝트 저장소 안의 코드와 자료를 고친다. 파일 쓰기와 명령의 판정은 프로젝트 전체 대화와 모두 같다', () => {
+      const shut = () => [path.join(repo, 'data-space/shut.csv')]
+      for (const scope of narrow) {
+        for (const f of files.slice(0, 4)) expect(kind(f, { scope }), f).toBe('allow')
+        for (const f of files.slice(4)) expect(kind(f, { scope, ...more, shut }), f).toBe('deny')
+        for (const o of ways) {
+          for (const f of files) for (const tool of FILE_WRITE_TOOLS) expect(write(f, { ...more, shut, ...o, scope }, tool), `${f} · ${JSON.stringify(o)}`).toEqual(write(f, { ...more, shut, ...o }, tool))
+          for (const command of ['cat code-space/pkg/run.py', 'python3 code-space/pkg/run.py', 'touch code-space/pkg/new.py', 'touch ../out/file', 'git push']) expect(judge(ctx({ ...o, scope }), 'Bash', { command }), command).toEqual(judge(ctx(o), 'Bash', { command }))
+        }
+      }
+    })
+
+    it('범위 밖 노트 · 다른 프로젝트 · 개념노트는 전처럼 고치지 못한다', () => {
+      const tool = (name: string, input: object, scope: PolicyCtx['scope']) => judge(ctx({ scope }), `mcp__workbench__${name}`, { ...input }).kind
+      for (const scope of narrow) {
+        expect(tool('edit_note', { file: 'workbench/notes/b/note.md' }, scope)).toBe('deny')
+        expect(tool('edit_note', { project: 'q', file: 'workbench/notes/b/note.md' }, scope)).toBe('deny')
+        expect(tool('add_record', { project: 'q' }, scope)).toBe('deny')
+        expect(tool('edit_concept', { id: 'x' }, scope)).toBe('deny')
+      }
+      expect(tool('edit_note', { file: 'workbench/notes/a/note.md' }, narrow[1])).toBe('allow')
+    })
+
+    it('안내가 판정과 같은 말을 한다: 노트는 그 범위만, 코드와 자료는 저장소 어디나. 읽기 전용이면 그 말이 없다', () => {
+      const o = { rid: 'p', title: 'P', write: 'notes' as const, others: [], boxed: true }, open = 'code and data may be changed anywhere in this repository'
+      for (const scope of narrow) {
+        const b = briefFor({ ...o, scope })
+        expect(b).toContain(open)
+        expect(b).toContain('Other projects and concept notes are read-only')
+        expect(b).not.toContain('Everything outside it is read-only')
+        expect(briefFor({ ...o, scope, write: 'read' })).not.toContain(open)
+      }
+      expect(briefFor({ ...o, scope: { kind: 'project' } })).not.toContain(open)
+    })
+  })
+
   it('읽기 전용 대화는 아무것도 쓰지 못한다', () => {
     for (const f of ['code-space/pkg/run.py', 'README.md', 'workbench/notes/a/note.md']) for (const tool of FILE_WRITE_TOOLS) expect(write(f, { write: 'read' }, tool).kind).toBe('deny')
     expect(writesOpen(ctx({ write: 'read' }))).toBe(false)

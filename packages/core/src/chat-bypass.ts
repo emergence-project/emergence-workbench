@@ -8,7 +8,7 @@
 import { FD_EXEC, GIT_VALUE, GROUP_BUDGET, GROUP_TRIES, VARIANTS_MAX, leading, noteGroupVars, noteVars, wrapped } from './chat-auto.js'
 import { alternatives, evalFlags, expandBraces, expandWords, hasBraces, longOpt, own, prepare, reallyTemp, redirects, segments, splitGroups, substitutions, words } from './chat-shell.js'
 import { readings, reclosed, variants } from './chat-readings.js'
-import { noteCd, noteGh, noteGit, noteLost, treeWatching, watchTree, type TreeSeen } from './chat-tree.js'
+import { noteAgain, noteCd, noteGh, noteGit, noteLost, treeWatching, watchTree, type TreeSeen } from './chat-tree.js'
 
 export type NeverBypass = 'force-push' | 'reset-hard' | 'delete-main' | 'rm-outside-temp' | 'workbench-write'
 
@@ -74,8 +74,9 @@ const TMPDIR_CHANGERS = /(^|[\s;&|(/])(eval|source|\.|trap|autoload|env|export|d
 /**
  * never · writes: 이 줄에서 이미 판정한 안쪽 글의 답 (명세 127(.agents/specs/archive/127-shell-reading-rest.md)). 한 줄을 여러 가지로 읽으면 같은 안쪽 글이 되풀이되고, 겹칠 때마다 그 수가 곱해진다.
  * 작업 트리를 바꾸는 git 을 찾는 중에도 쓴다: 찾은 것은 더하기만 하므로(chat-tree.ts) 같은 글을 다시 읽어도 더 나오는 것이 없다
+ * words · writeWords: 감싼 명령의 낱말도 같다 (안정성 검토 #15): 겹친 감싸기는 같은 안쪽 낱말을 여러 길로 다시 만난다
  */
-let line: { tmpdir: boolean; rmOk?: boolean; cmd: string; copies?: boolean; never: Map<string, NeverBypass | undefined>; writes: Map<string, boolean>; plain?: boolean } | undefined
+let line: { tmpdir: boolean; rmOk?: boolean; cmd: string; copies?: boolean; never: Map<string, NeverBypass | undefined>; writes: Map<string, boolean>; words: Map<string, NeverBypass | undefined>; writeWords: Map<string, boolean>; plain?: boolean } | undefined
 /** 원래 글과 그 안쪽을, 따옴표를 끝까지 읽은 것(Quotes) 없이 판정한다: 그것은 따로 판정한다 (명세 128) */
 function plainly<T>(on: boolean, run: () => T): T {
   const before = line!.plain
@@ -92,7 +93,7 @@ function once<T>(memo: Map<string, T>, cmd: string, depth: number, run: () => T)
 }
 function outermost<T>(cmd: string, run: () => T, rmOk?: boolean): T {
   if (line) return run()
-  line = { tmpdir: tmpdirKept(cmd), ...(rmOk && { rmOk }), cmd, never: new Map(), writes: new Map() }
+  line = { tmpdir: tmpdirKept(cmd), ...(rmOk && { rmOk }), cmd, never: new Map(), writes: new Map(), words: new Map(), writeWords: new Map() }
   try { return run() } finally { line = undefined }
 }
 
@@ -198,6 +199,12 @@ const SHELL = /^(sh|bash|zsh|dash|ksh|fish)$/
 
 /** 적힌 낱말로도, 셸이 펼쳐 만들 수 있는 낱말로도 본다: git push {--force,origin,main} · --for${u}ce · rm -rf /tmp/a/{.,}./… */
 function segment(w0: string[], depth: number): NeverBypass | undefined {
+  let again = true
+  const hit = once(line!.words, JSON.stringify(w0), depth, () => { again = false; return segmentOnce(w0, depth) })
+  if (again) noteAgain()
+  return hit
+}
+function segmentOnce(w0: string[], depth: number): NeverBypass | undefined {
   // (기본값만 · 빈 변수만 넣은 묶음은 바깥 두 겹에서만: 겹칠 때마다 묶음 수가 곱해진다)
   for (const w of alternatives(unwrap(w0), depth < 2)) {
     const hit = segmentWords(w, depth)
@@ -404,7 +411,8 @@ function writesCore(cmd0: string, depth: number): boolean {
   return false
 }
 
-const writesWords = (w0: string[], depth: number): boolean => alternatives(unwrap(w0), depth === 0).some((w) => writesExpanded(w, depth))
+const writesWords = (w0: string[], depth: number): boolean =>
+  once(line!.writeWords, JSON.stringify(w0), depth, () => alternatives(unwrap(w0), depth === 0).some((w) => writesExpanded(w, depth)))
 
 function writesExpanded(w: string[], depth: number): boolean {
   if (depth > 40) return false

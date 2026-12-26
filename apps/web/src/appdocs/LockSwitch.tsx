@@ -13,11 +13,11 @@ import { useSend } from './write'
  * 「정보」의 「잠금」 스위치 (12/25 사용자 결정): 켜고 끄면 앱이 그 글을 잠긴 글 목록에 넣거나 빼는 PR을 연다 (서버 appDocsWrite.ts lock).
  * 스위치는 지금의 잠금을 보인다: PR이 합쳐져 목록이 바뀔 때까지 옮기지 않고 「바뀌는 중」이다. 누를 수 없는 글이면 까닭을 보인다.
  */
-export function LockSwitch({ path, lock }: { path: string; lock: DocLockState }) {
+export function LockSwitch({ path, lock, tip }: { path: string; lock: DocLockState; /** 이 글을 누가 어떻게 고치는지 (12/26: 「정보」의 줄 대신 스위치의 툴팁으로) */ tip?: string }) {
   const { busy, write } = useSend()
   return <InfoActs>
-    <Switch ui="잠금 스위치" on={lock.on} disabled={busy || !!lock.why || !!lock.write} label={t('잠금', 'Lock')} onChange={(on) => void write({ op: 'lock', path, on })} />
-    {lock.write ? <LockSteps lock={lock} /> : <span className="muted">{lockWords(lock)}</span>}
+    <Switch ui="잠금 스위치" on={lock.on} disabled={busy || !!lock.why || !!lock.write} label={t('잠금', 'Lock')} tip={tip} onChange={(on) => void write({ op: 'lock', path, on })} />
+    {lock.write ? <LockSteps lock={lock} /> : <span className={tip ? 'muted tip-wrap' : 'muted'} data-tip={tip}>{lockWords(lock)}</span>}
     {!lock.write && lock.later && <span role="status">{lock.on ? t('목록은 바뀌었고, 앱이 새 버전을 받으면 앱 안 에이전트에게도 잠깁니다', 'The list has changed. Agents in the app follow it after the app gets the new version') : t('목록은 바뀌었고, 앱이 새 버전을 받을 때까지 앱 안 에이전트는 계속 승인을 받습니다', 'The list has changed. Until the app gets the new version, agents in the app still need your approval')}</span>}
   </InfoActs>
 }

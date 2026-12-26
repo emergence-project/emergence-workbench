@@ -6,7 +6,8 @@ import { asking, askKey, useAskTick } from './Comments'
 import { isoDay, recordDay } from './format'
 import { Icon } from './icons'
 import { flash } from './flash'
-import { t } from './i18n'
+import { plural, t } from './i18n'
+import { deleteHint } from './recordLocks'
 import { askConfirm } from './askText'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { RecordList, type RecordPlaceOf } from './RecordList'
@@ -187,10 +188,9 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   const bulkDone = () => runBulk((w, r, hash) => isDoneRecord(r.c) || r.c.state === '끝냄' ? null : w.setState(r.file.target, r.c.id, '끝냄', hash), (n) => t(`${n}개를 완료로 넘겼습니다`, `Moved ${n} to done`))
   const bulkPin = () => runBulk((w, r, hash) => Boolean(r.c.pinned) === !allPinned ? null : w.update(r.file.target, r.c.id, { pinned: !allPinned, baseHash: hash }), (n) => allPinned ? t(`${n}개의 고정을 풀었습니다`, `Unpinned ${n}`) : t(`${n}개를 위에 고정했습니다`, `Pinned ${n}`))
   const bulkDelete = async () => {
-    const deletable = pickedRows.filter((r) => r.c.answers.length === 0)
-    if (!deletable.length) return flash(t('답이 달린 기록은 지울 수 없습니다', 'Records with answers cannot be deleted'))
-    if (!await askConfirm({ title: t(`기록 ${deletable.length}개를 지울까요?`, `Delete ${deletable.length} ${deletable.length === 1 ? 'record' : 'records'}?`), hint: t('되돌릴 수 없습니다. 원문과 다른 기록은 남습니다. 답이 달린 기록은 지우지 않고 남깁니다.', 'This cannot be undone. The source text and other records stay. Records with answers are kept.'), ok: t('삭제', 'Delete') })) return
-    await runBulk((w, r, hash) => r.c.answers.length ? null : w.remove(r.file.target, r.c.id, hash), (n) => t(`${n}개를 지웠습니다`, `Deleted ${n}`))
+    const n = pickedRows.length
+    if (!await askConfirm({ title: t(`기록 ${n}개를 지울까요?`, `Delete ${plural(n, 'record')}?`), hint: deleteHint(pickedRows.map((r) => r.c), t('원문과 다른 기록은 남습니다.', 'The source text and other records stay.')), ok: t('삭제', 'Delete') })) return
+    await runBulk((w, r, hash) => w.remove(r.file.target, r.c.id, hash, r.c.answers.length > 0), (done) => t(`${done}개를 지웠습니다`, `Deleted ${done}`))
   }
   const count = (kind: BoardKind) => everything.open.filter((r) => kindOf(r.c) === kind).length
   const kindItems: MoreItem[] = allKinds.map((kind) => ({ label: kindLabel(kind), checked: kinds.has(kind), note: String(count(kind)), onClick: () => setKinds((current) => { const next = new Set(current); if (!next.delete(kind)) next.add(kind); return next }) }))

@@ -33,7 +33,7 @@ import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
-import { recordLocks } from './recordLocks'
+import { canEditRecord, deleteHint } from './recordLocks'
 import { RecordTask } from './TaskStart'
 import { TodoDue } from './RecordLine'
 import { RecordPlaceChip } from './RecordPlaceChip'
@@ -102,8 +102,8 @@ export function RecordList({ rid, file, filter, status, onGo, items: suppliedIte
       onDelete={async () => {
         // Capture the read hash before the confirmation: an appended answer must cause a conflict.
         const baseHash = file.hash
-        if (await askConfirm({ title: t('이 기록을 지울까요?', 'Delete this record?'), hint: t('되돌릴 수 없습니다. 원문과 다른 기록은 남습니다. 답이 달린 기록은 지울 수 없습니다.', 'This cannot be undone. The source text and other records stay. Records with answers cannot be deleted.'), ok: t('삭제', 'Delete') })) {
-          await act((w) => w.remove(file.target, c.id, baseHash))
+        if (await askConfirm({ title: t('이 기록을 지울까요?', 'Delete this record?'), hint: deleteHint([c], t('원문과 다른 기록은 남습니다.', 'The source text and other records stay.')), ok: t('삭제', 'Delete') })) {
+          await act((w) => w.remove(file.target, c.id, baseHash, c.answers.length > 0))
         }
       }} rid={rid} file={file} work={work} showSource={showSource} place={placeOf?.(c)}
       talk={c.kind === '할 일' && rid !== LIBRARY_RID ? {
@@ -114,8 +114,8 @@ export function RecordList({ rid, file, filter, status, onGo, items: suppliedIte
         onState: (r, state) => act((w) => w.setState(file.target, r.id, state, file.hash)),
         onDelete: async (r) => {
           const baseHash = file.hash
-          if (await askConfirm({ title: t('이 기록을 지울까요?', 'Delete this record?'), hint: t('되돌릴 수 없습니다. 할 일과 다른 기록은 남습니다.', 'This cannot be undone. The to-do and other records stay.'), ok: t('삭제', 'Delete') })) {
-            await act((w) => w.remove(file.target, r.id, baseHash))
+          if (await askConfirm({ title: t('이 기록을 지울까요?', 'Delete this record?'), hint: deleteHint([r], t('할 일과 다른 기록은 남습니다.', 'The to-do and other records stay.')), ok: t('삭제', 'Delete') })) {
+            await act((w) => w.remove(file.target, r.id, baseHash, r.answers.length > 0))
           }
         },
       } : undefined}
@@ -211,11 +211,10 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
   const paths = useMemo(() => rid === LIBRARY_RID ? null : { rid, from: { target: file.target, id: c.id } }, [rid, file.target, c.id])
   const memoOpen = kind === '메모' && !c.unsorted
   // ⋯ 안 (12/1): 상태와 상관없이 언제든 하는 관리. 11/30의 「자주 쓰는 동작은 카드 겉에」를 바꿨다(겉에는 차례를 끝내는 행동만)
-  // 답이 달린 기록 · 완료 기록은 고치지 않고, 답이 달린 기록은 지우지 않는다 (명세 59: 할 수 없는 일은 메뉴에 두지 않는다)
-  const locks = recordLocks(c)
+  // 답이 달린 기록 · 완료 기록은 고치지 않는다 (명세 59: 할 수 없는 일은 메뉴에 두지 않는다)
   const moreItems: MoreItem[] = [
     ...(kind === '할 일' && !work && rid !== LIBRARY_RID ? [{ label: t('할 일 목록에서 보기', 'Show in the to-do list'), ui: '할 일 목록에서 보기', onClick: () => openTodo() }] : []),
-    ...(locks.edit ? [{ label: t('수정', 'Edit'), ui: '기록 수정', onClick: () => setEdit((current) => current ?? { text: c.body, original: c.body, hash }) }] : []),
+    ...(canEditRecord(c) ? [{ label: t('수정', 'Edit'), ui: '기록 수정', onClick: () => setEdit((current) => current ?? { text: c.body, original: c.body, hash }) }] : []),
     ...(onPin ? [{ label: c.pinned ? t('고정 풀기', 'Unpin') : t('위에 고정', 'Pin to top'), ui: '위에 고정', onClick: () => void onPin(!c.pinned) }] : []),
     // 그냥 남긴 메모의 「답 요청」 (11/21 안 A3): 누르면 이 메모가 질문이 되고 에이전트가 읽고 답한다
     ...(kind === '메모' && !c.by && c.src !== 'app' && !done ? [{ label: asking_ ? t('에이전트에게 보내는 중…', 'Sending to the agent…') : t('답 요청', 'Ask for an answer'), ui: '답 요청', disabled: asking_, onClick: onAsk }] : []),
@@ -227,7 +226,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     ...(kindEditable ? editKinds(kind).map((k, i): MoreItem => ({ label: kindLabel(k), checked: k === kind, radio: { group: t('종류 바꾸기', 'Change kind'), ui: '기록 종류 바꾸기' }, divider: i === 0, lead: <span className="record-kind-ico">{RECORD_KIND_ICON[k]}</span>,
       onClick: () => { if (k !== kind) void onEdit(c.body, hash, k) } })) : []),
     ...(memoOpen ? [{ label: done ? t('다시 열기', 'Reopen') : t('완료로 넘기기', 'Move to done'), ui: '메모 완료', divider: true, onClick: () => void onState(done ? '대기' : '끝냄') }] : []),
-    ...(locks.remove ? [{ label: t('삭제', 'Delete'), ui: '기록 삭제', divider: !memoOpen, danger: true, onClick: () => void onDelete() }] : []),
+    { label: t('삭제', 'Delete'), ui: '기록 삭제', divider: !memoOpen, danger: true, onClick: () => void onDelete() },
   ]
   // 오른쪽 기록 칸의 할 일 (12/25 피드백 13:39): 카드를 누르면 기록 화면의 할 일 목록에서 그 할 일을 연다. 붙은 곳으로 가기는 상단줄의 곳 이름이 한다.
   // 지식 라이브러리에는 기록 화면이 없고, 여럿 선택 · 고치는 중에는 화면을 옮기지 않는다
@@ -307,7 +306,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {kind === '할 일' && !journal && !edit && <RecordTask rid={rid} target={file.target} record={c} live={live} />}
   </Card>
     {/* 주고받은 글과 답하기 입력란은 카드 상자 바깥에 (12/26 사용자 「ㄴ로 달리는 댓글은 카드 바깥이 낫지 않아?」): 상자는 내가 남긴 것, 그 아래는 받은 답 */}
-    {/* 답이 달린 메모도 답을 보인다 (12/14 피드백 15:09): 답이 있으면 지우기 · 고치기가 잠기는데, 답이 안 보이면 왜 잠겼는지 알 수 없다 */}
+    {/* 답이 달린 메모도 답을 보인다 (12/14 피드백 15:09): 답이 있으면 고치기가 잠기는데, 답이 안 보이면 왜 잠겼는지 알 수 없다 */}
     {(talk || said.length > 0) && <RecordThread answers={said} open={open} onOpen={setOpen} full={!!onFold} fresh={talk && hasNewAnswer(c)} chat={live ? chat : undefined} waiting={asking_} />}
     {canReply && writing && onReply && <RecordReply keep={`${rid}:${c.id}`} busy={busy} asked={Boolean(c.by)} onReply={async (text) => { const ok = await onReply(text); if (ok) setReplying(false); return ok }}
       onCancel={onFold ? undefined : () => setReplying(false)} />}
@@ -339,7 +338,7 @@ function TodoTalk({ records, busy, actions }: { records: CommentEntry[]; busy: b
       say(r.id, !r.by, r.by ?? '', recordWhen(r.id).label, r.body, r, <span className="record-actions" data-ui="고치기·지우기">
         {r.state !== '끝냄' && !r.answers.length && <IconButton sm muted data-ui="에이전트에게 보내기" data-tip={actions.asking(r) ? t('Claude가 답을 쓰는 중…', 'Claude is writing an answer…') : t('에이전트에게 보내기', 'Send to agent')} aria-label={t('에이전트에게 보내기', 'Send to agent')} disabled={busy || actions.asking(r)} onClick={() => actions.onAsk(r)}>{Icon.spark}</IconButton>}
         <IconButton sm muted data-tip={r.state === '끝냄' ? t('질문 다시 열기', 'Reopen the question') : t('질문 완료', 'Close the question')} aria-label={r.state === '끝냄' ? t('질문 다시 열기', 'Reopen the question') : t('질문 완료', 'Close the question')} disabled={busy} onClick={() => void actions.onState(r, r.state === '끝냄' ? '대기' : '끝냄')}>{r.state === '끝냄' ? Icon.reopen : Icon.check}</IconButton>
-        {r.answers.length === 0 && <IconButton sm muted className="tip-end" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={busy} onClick={() => void actions.onDelete(r)}>{Icon.trash}</IconButton>}
+        <IconButton sm muted className="tip-end" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={busy} onClick={() => void actions.onDelete(r)}>{Icon.trash}</IconButton>
       </span>),
       ...r.answers.map((a, i) => a.by === '앱' ? <div key={`${r.id}-${i}`} className="kcard-thread-line is-wait">{a.body}</div> : say(`${r.id}-${i}`, a.by === USER_ANSWER_BY, a.by, a.at, a.body, r)),
     ])}
