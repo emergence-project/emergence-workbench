@@ -13,7 +13,7 @@ import { AskHead } from './AgentAskParts'
 import { errorOf } from './AgentChatParts'
 import { AgentTaskEdit } from './AgentTaskEdit'
 import { t } from './i18n'
-import { forgetKept } from './keptEdit'
+import { forgetKept, hasKept } from './keptEdit'
 import { MemoText } from './memo'
 import { CardLabel } from './parts/Card'
 import { qk } from './queries'
@@ -23,6 +23,17 @@ import { shownFields, type TaskField } from './taskCardFields'
 
 export type { TaskCardItem }
 export const taskCardPending = (it: ChatItem): it is TaskCardItem => it.kind === 'newtask' && !it.answer
+
+/**
+ * 화면에서 카드를 가리키는 이름. 답을 기다리는 작업 카드는 제목마다 하나이고, 같은 제목의 새 카드가 옛 카드를 대신한다(서버 taskAsk).
+ * 그래서 번호가 아니라 제목으로 이어, 대신해도 열린 「수정」 창과 적던 글이 남는다
+ */
+export const taskCardKey = (it: TaskCardItem) => `newtask:${it.draft.title}`
+/** 새 카드가 대신한 카드면 그 새 카드의 번호 */
+export function taskCardAfter(items: readonly ChatItem[], id: string | null): string | undefined {
+  const old = items.find((x): x is TaskCardItem => x.kind === 'newtask' && x.id === id && x.answer === 'withdrawn')
+  return old && items.filter(taskCardPending).find((x) => x.draft.title === old.draft.title)?.id
+}
 
 const ASKS = () => t('작업을 만들까요?', 'Create this task?')
 
@@ -45,7 +56,7 @@ const doneLabel = (it: TaskCardItem) =>
 
 export function TaskCard({ chat, it, dock, pager }: { chat: Chat; it: TaskCardItem; dock?: boolean; pager?: ReactNode }) {
   const client = useQueryClient()
-  const scope = askScope(chat.id, it.id)
+  const scope = askScope(chat.id, taskCardKey(it))
   const [busy, setBusy] = useState(false)
   const [fail, setFail] = useState('')
   /** 「수정」 창을 열었으면 커서를 둘 칸 */
@@ -94,7 +105,8 @@ export function TaskCard({ chat, it, dock, pager }: { chat: Chat; it: TaskCardIt
       {fail && !editing && <p className="error-text ac-info-warn" role="alert" data-ui="작업 제안 카드 알림">{fail}</p>}
       <Choices busy={busy}
         choices={[
-          { label: t('만들기', 'Create'), ui: '작업 만들기 버튼', run: () => void answer({ card: it.id, answer: 'create' }) },
+          // 고치다 닫은 글이 있으면 버리지 않고 그 글이 담긴 창을 연다
+          { label: t('만들기', 'Create'), ui: '작업 만들기 버튼', run: () => hasKept(scope) ? edit('title') : void answer({ card: it.id, answer: 'create' }) },
           { label: t('수정', 'Edit'), ui: '작업 고치기 버튼', left: true, run: () => edit('title') },
           { label: t('만들지 않기', 'Do not create'), ui: '작업 만들지 않기 버튼', run: () => void answer({ card: it.id, answer: 'drop' }) },
         ]} />

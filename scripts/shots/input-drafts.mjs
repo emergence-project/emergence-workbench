@@ -1683,6 +1683,63 @@ try {
     await page.getByText('고쳐서 작업을 만듦').waitFor()
     assert.match(await page.locator('[data-ui="만든 작업 보기"]').getAttribute('href') ?? '', new RegExp(taskId))
   })
+
+  // 사용자가 고친 글을 잃지 않는다 (PR 1754 검토): 닫은 뒤의 「만들기」, 적는 동안과 닫은 뒤에 같은 제목의 새 카드가 대신할 때
+  await caseOf('task-card-keeps-edited-text', async (page) => {
+    const id = (await (await api.post('/api/agent-chats', { data: { rid, text: '작업 카드 잇기', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
+    const url = `${base.origin}/api/agent-chats/${encodeURIComponent(id)}`
+    const card = (/** @type {string} */ n, /** @type {Record<string, unknown>} */ more, title = '색칠 바꾸기') => ({ kind: 'newtask', at: '2026-12-26T19:15:00', id: n, rid, project: '예제', draft: { title, task: '처음 내용', why: '처음 이유', ...more } })
+    const other = card('other', {}, '그림 다시 그리기'), first = card('first', {})
+    let items = /** @type {Record<string, unknown>[]} */ ([first, other])
+    const sent = []
+    const body = async () => { const b = await (await api.get(`/api/agent-chats/${encodeURIComponent(id)}`)).json(); return { ...b, chat: { ...b.chat, items: [...b.chat.items, ...items] } } }
+    await page.route(url, async (route) => route.fulfill({ json: await body() }))
+    await page.route(`${url}/task-card`, async (route) => {
+      sent.push(route.request().postDataJSON())
+      items = items.map((x) => x.id === sent.at(-1).card ? { ...x, answer: 'created', task: taskId, edited: true } : x)
+      await route.fulfill({ json: await body() })
+    })
+    // 에이전트가 새 카드를 냄: 서버처럼 옛 카드를 거두고 끝에 더한 뒤, 이름을 바꿔 화면이 대화를 다시 읽게 한다
+    const replace = async (/** @type {ReturnType<typeof card>} */ next) => {
+      items = [...items.map((x) => x.answer || x.id === 'other' ? x : { ...x, answer: 'withdrawn' }), next]
+      const read = page.waitForResponse(url)
+      await api.post(`/api/agent-chats/${encodeURIComponent(id)}/title`, { data: { title: `잇기 ${next.id}` } })
+      await read
+    }
+    await page.goto(`${base.href}#/agent/${encodeURIComponent(id)}`)
+    const dialog = page.locator('[data-ui="작업 고쳐서 만들기 창"]'), make = page.locator('[data-ui="작업 만들기 버튼"]'), well = page.locator('[data-ui="제안한 작업"]')
+    const text = (/** @type {string} */ f) => dialog.locator(`[data-field="${f}"] :is(textarea, input)`).first()
+    const cancel = async () => { await dialog.getByRole('button', { name: '취소' }).click(); await dialog.waitFor({ state: 'detached' }) }
+    await page.locator('[data-ui="작업 고치기 버튼"]').click()
+    await text('why').fill('내가 고친 이유')
+    await cancel()
+    await make.click()
+    await dialog.waitFor()
+    assert.equal(await text('why').inputValue(), '내가 고친 이유', 'Create on the card dropped the edited text')
+    assert.deepEqual(sent, [], 'Create on the card made the task without the edited text')
+    // 적는 동안: 창과 커서가 그대로이고, 고친 칸은 남고 손대지 않은 칸은 새 글이다. 새로 생긴 칸도 보인다
+    await text('why').click()
+    await replace(card('second', { task: '둘째 내용', why: '둘째 이유', output: '둘째 결과' }))
+    await eventually(async () => await text('task').inputValue() === '둘째 내용', 'The window did not follow the new card')
+    assert.equal(await text('why').inputValue(), '내가 고친 이유', 'A new card dropped the text being typed')
+    assert.equal(await text('output').inputValue(), '둘째 결과', 'A field of the new card is hidden')
+    assert.equal(await page.evaluate(() => document.activeElement?.closest('[data-field]')?.getAttribute('data-field')), 'why', 'The cursor moved')
+    await cancel()
+    // 닫은 뒤에도 같다
+    await replace(card('third', { task: '셋째 내용', why: '셋째 이유' }))
+    await well.getByText('셋째 내용').waitFor()
+    await make.click()
+    await dialog.waitFor()
+    assert.equal(await text('why').inputValue(), '내가 고친 이유', 'A new card dropped the text of a closed window')
+    await dialog.locator('[data-ui="고친 작업 만들기"]').click()
+    await dialog.waitFor({ state: 'detached' })
+    assert.deepEqual(sent, [{ card: 'third', answer: 'create', draft: { title: '색칠 바꾸기', task: '셋째 내용', why: '내가 고친 이유' } }])
+    // 고치지 않은 카드는 바로 만든다
+    await well.getByText('그림 다시 그리기').waitFor()
+    await make.click()
+    await eventually(async () => sent.length === 2, 'An untouched card did not create the task')
+    assert.deepEqual(sent[1], { card: 'other', answer: 'create' })
+  })
 } finally { await browser.close(); await api.dispose() }
 await fs.writeFile(`${out}/results.json`, JSON.stringify({ base: base.href, checks }, null, 2))
 assert(checks.length, 'No selected test case')

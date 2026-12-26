@@ -1,6 +1,7 @@
 /**
  * 작업 제안 카드의 「수정」 창 (12/26 피드백 19:15): 카드와 같은 칸을 채워서 연다. 「만들기」가 고친 값으로 바로 만들고, 닫으면 카드가 남는다.
- * 카드의 물음에서 열면 커서가 그 칸에 있다. 적던 값은 닫아도 남고 카드에 답하면 지운다 (AgentTaskCard.tsx)
+ * 카드의 물음에서 열면 커서가 그 칸에 있다. 적던 값은 닫아도 남고 카드에 답하면 지운다 (AgentTaskCard.tsx).
+ * 적는 동안 같은 제목의 새 카드가 오면 창은 열린 채 새 카드의 것이 되고, 고친 칸은 그대로 남는다 (carryEdit)
  */
 import { useEffect, useRef, useState } from 'react'
 import type { TaskDraft } from '@rw/core/contract/taskCard'
@@ -13,16 +14,19 @@ import { Dialog } from './parts/Dialog'
 import { ListArea } from './parts/ListArea'
 import { SendBox } from './parts/SendArea'
 import { RefsField } from './RefsField'
-import { draftOf, editOf, editReady, openField, TASK_FIELDS, type TaskField } from './taskCardFields'
+import { carryEdit, draftOf, editOf, editReady, openField, TASK_FIELDS, type TaskField } from './taskCardFields'
 
 const ROWS: Partial<Record<TaskField['key'], number>> = { task: 4 }
 
 export function AgentTaskEdit({ it, scope, focus, busy, fail, onCreate, onClose }: {
   it: TaskCardItem; scope: string; focus: TaskField['key']; busy: boolean; fail: string; onCreate(d: TaskDraft): void; onClose(): void
 }) {
-  const [edit, setEdit] = useKept(scope, 'task', editOf(it.draft))
-  // 처음 보인 칸은 비워도 사라지지 않는다
-  const [shown, setShown] = useState(() => TASK_FIELDS.filter((f) => openField(f, edit, it.asks)).map((f) => f.key))
+  const [edit, setEdit] = useKept(scope, 'task', editOf(it.draft), carryEdit)
+  // 한 번 보인 칸은 비워도 사라지지 않는다
+  const [shown, setShown] = useState<TaskField['key'][]>([])
+  // 적는 동안 새 카드가 대신해 값이나 물음이 생긴 칸도 보인다 (보이지 않는 글로 만들지 않게)
+  const more = TASK_FIELDS.filter((f) => !shown.includes(f.key) && openField(f, edit, it.asks)).map((f) => f.key)
+  if (more.length) setShown([...shown, ...more])
   const [at, setAt] = useState(focus)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {

@@ -21,6 +21,15 @@ export type TaskEdit = Record<TextKey, string> & { refs: RefsValue }
 export const editOf = (d: TaskDraft): TaskEdit => ({
   title: d.title, task: d.task, why: d.why ?? '', end: d.end ?? '', sofar: d.sofar ?? '', limits: d.limits ?? '', output: d.output ?? '', refs: { list: d.refs ?? [], typed: '' },
 })
+/** 같은 제목의 새 카드가 옛 카드를 대신할 때: 사용자가 고친 칸은 그대로, 손대지 않은 칸은 새 카드의 값 */
+export function carryEdit(from: TaskEdit, mine: TaskEdit, next: TaskEdit): TaskEdit {
+  const out = { ...next }
+  for (const { key } of TASK_FIELDS) {
+    if (key === 'refs') { if (JSON.stringify(mine.refs) !== JSON.stringify(from.refs)) out.refs = mine.refs }
+    else if (mine[key] !== from[key]) out[key] = mine[key]
+  }
+  return out
+}
 /** 창의 값을 보낼 값으로: 빈 칸은 보내지 않는다 */
 export function draftOf(e: TaskEdit): TaskDraft {
   const some = (k: 'why' | 'end' | 'sofar' | 'limits' | 'output') => e[k].trim() ? { [k]: e[k].trim() } : {}
