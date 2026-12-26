@@ -3,8 +3,9 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AgentChats, type Stored } from './agentChats.js'
+import { sampleAppWork, type AppWork } from './appWorktree.js'
 
 const root = path.resolve(import.meta.dirname, '../../..')
 const NAMES = 'apps/web/src/uiNames.en.json'
@@ -13,6 +14,10 @@ const OTHERS = ['STATUS.md', 'apps/web/src/App.tsx', 'scripts/shots/shots.mjs']
 
 class Probe extends AgentChats {
   by(self: string, file: string, rid?: string) { return this.claimedBy(self, file, rid) }
+  repr(id: string, number: number) { this.must(id).pr = { number, url: 'u' } }
+  edit(id: string, file: string) { this.must(id).claims.push(file) }
+  merge(id: string) { this.must(id).merged = 'abc' }
+  mergedOf(id: string) { return this.must(id).merged }
   put(id: string, o: Partial<Stored>) {
     this.chats.set(id, { id, rid: '_app', title: id, state: 'idle', scope: { kind: 'app' }, claims: [], changed: [], items: [], ...o } as unknown as Stored)
   }
@@ -87,5 +92,67 @@ describe('앱 고치기 대화의 파일 잠금', () => {
     chats.put('done', { state: 'running', pr: { number: 7, url: 'u' }, merged: 'abc', changed: ['apps/web/src/App.tsx'], claims: ['apps/web/src/Other.tsx'] })
     expect(chats.by('me', 'apps/web/src/App.tsx')).toBeUndefined()
     expect(chats.by('me', 'apps/web/src/Other.tsx')).toBe('done')
+  })
+
+  // 12/27 피드백 「파일 잠금」: 검사가 끝난 PR은 10분마다만 확인해, GitHub에서 합친 뒤에도 그동안 잡았다
+  describe('잠금에 걸린 때 합쳤는지 다시 묻기', () => {
+    const FILE = 'apps/web/src/App.tsx'
+    const withApp = (prMerged: NonNullable<AppWork['prMerged']>) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-shared-'))
+      dirs.push(dir)
+      const app: AppWork = { ...sampleAppWork(path.join(dir, 'wt')), prMerged }
+      const chats = new Probe({ dir, runner: async function* () {}, limit: 1, project: () => ({ repo: dir, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {}, app })
+      chats.put('me', { state: 'running' })
+      chats.put('a', { state: 'running', worktree: path.join(dir, 'a'), branch: 'claude/a', pr: { number: 7, url: 'u' }, ci: 'passed', changed: [FILE] })
+      return chats
+    }
+    afterEach(() => { vi.restoreAllMocks() })
+
+    it('합쳐졌으면 다음에는 풀려 있다 (그 대화가 일하는 중이어도)', async () => {
+      const chats = withApp(async (_d, _b, n) => ({ number: n!, sha: 'abc' }))
+      expect(chats.by('me', FILE)).toBe('a')
+      await vi.waitFor(() => expect(chats.by('me', FILE)).toBeUndefined())
+      expect(chats.mergedOf('a')).toBe('abc')
+    })
+
+    it('합쳐지지 않았거나 GitHub에 닿지 못하면 계속 잡고, 1분에 한 번만 묻는다', async () => {
+      let clock = Date.now(), asked = 0
+      vi.spyOn(Date, 'now').mockImplementation(() => clock)
+      const chats = withApp(async () => { if (++asked === 1) throw new Error('gh down'); return undefined })
+      for (let i = 0; i < 3; i++) { expect(chats.by('me', FILE)).toBe('a'); await Promise.resolve() }
+      expect(asked).toBe(1)
+      clock += 60_000
+      expect(chats.by('me', FILE)).toBe('a')
+      expect(asked).toBe(2)
+      expect(chats.by('me', 'STATUS.md')).toBeUndefined()
+      expect(asked).toBe(2)
+    })
+
+    it('묻는 사이에 새 PR을 열었으면 앞 PR의 합침을 적지 않는다', async () => {
+      let answer: (m: { number: number; sha: string }) => void = () => {}
+      const chats = withApp(() => new Promise((ok) => { answer = ok }))
+      expect(chats.by('me', FILE)).toBe('a')
+      chats.repr('a', 8)
+      answer({ number: 7, sha: 'old' })
+      await new Promise((ok) => setTimeout(ok, 0))
+      expect(chats.mergedOf('a')).toBeUndefined()
+      expect(chats.by('me', FILE)).toBe('a')
+    })
+
+    it('같은 차례에 고치고 올린 파일은 합치면 풀리고, 올린 뒤 다시 고친 파일과 빌린 프로젝트의 파일은 잡는다', async () => {
+      const chats = withApp(async () => undefined)
+      const dir = path.join(dirs.at(-1)!, 'a')
+      fs.mkdirSync(dir, { recursive: true })
+      const AGAIN = 'apps/web/src/Again.tsx'
+      chats.put('a', { state: 'running', worktree: dir, branch: 'claude/a', changed: [FILE, AGAIN], claims: [FILE, AGAIN, 'demo:notes/x.md'] })
+      await chats.appSubmit('a', { title: '고침', body: '' })
+      // 합치기 전에는 열린 PR이 잡는다
+      expect(chats.by('me', FILE)).toBe('a')
+      chats.edit('a', AGAIN)
+      chats.merge('a')
+      expect(chats.by('me', FILE)).toBeUndefined()
+      expect(chats.by('me', AGAIN)).toBe('a')
+      expect(chats.by('me', 'notes/x.md', 'demo')).toBe('a')
+    })
   })
 })

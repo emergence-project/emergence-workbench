@@ -8,6 +8,7 @@ import path from 'node:path'
 import { APP_RID, CENTRAL_RID, startModel } from '@rw/core/contract/agentChats'
 import type { Chat, ChatItem, ChatMessageBody, ChatRow, ImageIn, ModelChoice, Todo } from '@rw/core/contract/agentChats'
 import type { AppWork } from './appWorktree.js'
+import { askMerged } from './appSharedFile.js'
 import { agentAsks, feedbackRests, hasPath, kindVia } from '@rw/core'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -490,6 +491,7 @@ export abstract class AgentChatsBase {
     const by = [...this.chats.values()].find((o) => o.id !== self && (o.rid !== APP_RID || o.scope.app === mine) && (LIVE.has(o.state) && hasPath(o.claims, o.rid === rid ? file : `${rid}:${file}`) || o.rid === rid && o.rid === APP_RID && (LIVE.has(o.state) || !!o.pr) && !o.merged && !o.archived && hasPath(o.changed, file)))
     // 앱 고치기 대화는 저마다 제 작업 폴더에서 고친다: 그 폴더에서 git이 무시하는 파일(mockups/ · shots/ …)은 PR에 들지 않아 잡지 않는다 (12/25). 잡힌 때만 git에 묻는다
     if (by && me?.rid === APP_RID && rid === APP_RID && me.worktree && fs.existsSync(me.worktree) && gitIgnored(me.worktree, file)) return undefined
+    if (by && rid === APP_RID) askMerged(by, this.workOf(by), () => { if (this.chats.get(by.id) === by) this.touch(by) })
     return by?.title
   }
 
