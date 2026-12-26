@@ -53,7 +53,7 @@ code:
   - 앱 밖 에이전트가 연 PR의 초안에 있는 물음에 답하면, 답은 그 PR의 댓글로 한 번 남습니다. 이 컴퓨터의 계정이 이 저장소의 브랜치에서 연 PR만 그렇습니다. GitHub에 닿지 않으면 두었다가 한 번 보냅니다. 달지 못하면 글 위의 알림에 그렇다고 보이고, 다시 보내는 사이를 1분에서 한 시간까지 벌립니다. 같은 물음에 같은 답은 다시 해도 댓글이 한 번만 달립니다. 댓글에는 이 컴퓨터의 경로와 대화의 링크를 넣지 않습니다. 그 에이전트가 글에 답을 적으면 앱의 기록도 없어집니다. PR이 답을 넣지 않고 닫히면 답한 글을 글 위의 알림으로 돌려줍니다. 열린 PR 목록을 읽지 못한 동안에는 닫힌 것으로 보지 않고 둡니다. 그 에이전트가 PR의 글을 고친 뒤에도 다른 물음에 이어서 답할 수 있습니다.
   - 앱 고치기 대화가 묻고 기다리는 물음도 「정할 것」의 맨 위에 한 줄로 보이고, 누르면 그 대화가 열립니다. 알림 종은 그 물음을 대화의 것으로 한 번만 셉니다.
   - 「확인할 것」은 명세마다 한 줄이고 수는 항목을 셉니다.
-  - 「내가 할 일」은 「했음」을 누르면 할 일 파일에서 빠집니다.
+  - 「내가 할 일」은 「했음」을 누르면 할 일 파일에서 빠집니다. 줄을 누르면 할 일 화면에서 그 일 하나가 펴집니다. 할 일 화면에는 따로 모아 두지 않습니다.
   - 저장하지 않고 나간 글은 「고치다 만 글」에 보이고, 차례의 수에는 넣지 않습니다.
   - 옆에는 최근 바뀐 글이, 위에는 찾기 칸이 있습니다. 찾기는 제목 · 파일 이름 · 본문을 봅니다.
   - 제목 아래 설명 줄에 글을 GitHub에서 받은 때를 적습니다. 왼쪽 목록에는 적지 않습니다.
@@ -230,7 +230,7 @@ code:
   - When the user answers a question in the draft of a pull request opened by an agent outside the app, the answer is left once as a comment on that pull request. This applies only to pull requests that this computer's account opened from a branch of this repository. When GitHub cannot be reached, the answer is kept and sent once later. If the comment cannot be posted, the notice above the doc says so, and the app waits longer between tries, from one minute up to one hour. The same answer to the same question is posted only once, even if it is given again. The comment has no path of this computer and no link to a conversation. When that agent writes the answer into the doc, the app's record goes away. If the pull request closes without the answer, the answered text comes back in the notice above the doc. While the list of open pull requests cannot be read, the app does not treat the pull request as closed and keeps the record. After that agent edits the text of the pull request, the user can still answer the other questions.
   - A question that an app repair chat asked and waits on also shows as one row at the top of To decide, and a click opens that chat. The notice bell counts that question once, as the chat's.
   - To check has one row per spec, and the number counts the items.
-  - Done on My to-dos removes the row from the to-do file.
+  - Done on My to-dos removes the row from the to-do file. Pressing a row opens that one to-do on the To-dos screen, which does not list them.
   - A document left without saving shows under Unfinished edits and is not counted in the user's turn.
   - Recently changed documents are beside it, and the search box is above. The search looks at titles, file names and text.
   - The line under the title tells when the documents were received from GitHub. The left list does not show it.
