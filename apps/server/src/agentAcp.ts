@@ -16,7 +16,7 @@ import { Inbox, MCP_NAME, type AgentRunner, type RunEvent, type RunInput, type T
 import { acpCommand, acpEnv, type AcpSpec } from './agentKinds.js'
 import { gitIdentityEnv } from './git.js'
 import { ensureCodexAcp } from './codexAcp.js'
-import { stopChildSurely } from './childStop.js'
+import { ownChild, stopChildSurely } from './childStop.js'
 import { eachLine } from '../codexbox/lines.mjs'
 import { codexAppGuideConfig, codexBin } from './codexCli.js'
 import type { Unboxed } from '@rw/core/contract/agentChats'
@@ -69,12 +69,12 @@ export class AcpConnection {
   }
 
   private line(line: string): void {
-    this.heard = Date.now()
     let m: unknown
     try { m = JSON.parse(line) } catch { return }
     if (!isRec(m)) return
     const id = m.id
     const method = str(m.method)
+    if (method || id !== undefined) this.heard = Date.now() // 프로토콜의 말만 센다 (기록 줄은 답이 아니다)
     if (method && (typeof id === 'number' || typeof id === 'string')) {
       this.onRequest(method, rec(m.params)).then(
         (result) => this.write({ id, result: result ?? null }),
@@ -219,7 +219,7 @@ function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, config
   }
   // 앱을 고치는 Codex는 앱 밖과 같이 작업 폴더의 AGENTS.md · .agents/를 스스로 읽는다. 앱 저장소에서 도는 다른 대화(중앙 등)는 개발 지침을 읽지 않는다 (명세 133, codexCli.ts)
   const guide = spec.id === 'codex' && !appChat ? codexAppGuideConfig(cwd) : undefined
-  return spawn(cmd.file, cmd.args, { cwd, env: acpEnv({ ...gitIdentityEnv(), ...cmd.env, ...env, ...(guide && { CODEX_CONFIG: JSON.stringify(guide) }), ...box?.env }), stdio: ['pipe', 'pipe', 'pipe'], shell: cmd.shell, windowsHide: true })
+  return ownChild(spawn(cmd.file, cmd.args, { cwd, env: acpEnv({ ...gitIdentityEnv(), ...cmd.env, ...env, ...(guide && { CODEX_CONFIG: JSON.stringify(guide) }), ...box?.env }), stdio: ['pipe', 'pipe', 'pipe'], shell: cmd.shell, windowsHide: true }))
 }
 
 /** Codex: codex는 있는데 연결부를 아직 받지 않았으면 받고 띄운다 (codexAcp.ts, 시험의 가짜 에이전트는 건너뜀) */

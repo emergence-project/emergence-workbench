@@ -28,6 +28,7 @@ import { appBoxAsked, freshKeyForBox, setAppBox } from './appBox.js'
 import { useGitBox } from './gitBox.js'
 import { BUSY_RESTART_GAP_MS } from './restartHold.js'
 import { appPush } from './appPush.js'
+import { stopOwned } from './childStop.js'
 import { exitOnSignal, exitWithParent } from './parentLink.js'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -330,7 +331,7 @@ const quit = (why: string): void => {
   console.log(why)
   // 닫히지 않는 요청이 있어도 끝낸다. launchd는 종료 신호 5초쯤 뒤에 강제로 끄므로 그보다 먼저
   setTimeout(() => process.exit(0), 4000).unref()
-  void app.close().finally(() => process.exit(0))
+  void app.close().finally(() => stopOwned(1500)).finally(() => process.exit(0))
 }
 // 서비스 재시작 · 터미널의 Ctrl-C: 대화와 파일 쓰기를 정리하고 끝낸다 (parentLink.ts)
 exitOnSignal(process, () => quit('종료 신호를 받아 서버를 끝냅니다'))

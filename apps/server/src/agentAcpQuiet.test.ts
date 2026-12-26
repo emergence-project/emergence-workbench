@@ -7,10 +7,10 @@ import { acpAgentRunner } from './agentAcp.js'
 import type { RunEvent, RunInput } from './agentChats.js'
 import { ACP_AGENTS } from './agentKinds.js'
 
-/** FAKE_HANG에 적은 요청에는 답하지 않는다. FAKE_CHATTY면 그동안 알림을 보내다 답한다. 종료 신호는 무시한다. 오래 남지 않게 스스로도 끝난다 */
+/** FAKE_HANG에 적은 요청에는 답하지 않는다. FAKE_CHATTY면 그동안 알림을 보내다 답한다. FAKE_LOGS면 프로토콜이 아닌 줄만 보낸다. 종료 신호는 무시한다. 오래 남지 않게 스스로도 끝난다 */
 const FAKE = String.raw`#!/usr/bin/env node
 const fs = require('fs')
-const { FAKE_DIR, FAKE_HANG, FAKE_CHATTY, FAKE_ASK } = process.env
+const { FAKE_DIR, FAKE_HANG, FAKE_CHATTY, FAKE_LOGS, FAKE_ASK } = process.env
 fs.writeFileSync(FAKE_DIR + '/pid', String(process.pid))
 process.on('SIGTERM', () => fs.writeFileSync(FAKE_DIR + '/term', '1'))
 setTimeout(() => process.exit(9), 15000)
@@ -24,6 +24,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', (line) 
   const reply = () => send({ id: m.id, result: results[m.method] ?? {} })
   if (m.method !== FAKE_HANG) return reply()
   if (FAKE_ASK) { send({ id: 900, method: 'session/request_permission', params: { sessionId: 's1', toolCall: { toolCallId: 't', kind: 'execute', rawInput: { command: 'ls' } }, options: [] } }); fs.closeSync(0); return }
+  if (FAKE_LOGS) setInterval(() => process.stdout.write('waiting...\n"text"\n{"level":"info"}\n'), 100)
   if (!FAKE_CHATTY) return
   let n = 0
   const tick = setInterval(() => { send({ method: 'session/update', params: {} }); if (++n === 8) { clearInterval(tick); reply() } }, 100)
@@ -66,6 +67,9 @@ describe('답하지 않는 ACP 에이전트', () => {
   })
   it('말을 하고 있으면 기한을 넘겨도 기다린다', async () => {
     expect((await collect(run({ FAKE_HANG: 'session/load', FAKE_CHATTY: '1' }, { sessionId: 'old' }))).at(-1)).toMatchObject({ type: 'result', ok: true })
+  })
+  it('프로토콜이 아닌 줄은 말로 세지 않는다', async () => {
+    await expect(collect(run({ FAKE_HANG: 'session/new', FAKE_LOGS: '1' }))).rejects.toThrow('안에 답하지 않았습니다')
   })
   it('지시(session/prompt)에는 기한이 없다: 멈출 때까지 기다리고, 멈추면 강제로 끈다', async () => {
     const stop = new AbortController()
