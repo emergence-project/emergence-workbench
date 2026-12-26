@@ -205,6 +205,7 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
   const merged: string[] = []
   let inApp: boolean | undefined
   let prInApp: boolean | undefined
+  let prOnMain: boolean | undefined
   let onGithub: PrOnGithub | undefined
   let conflicted = false
   let userMerged: string | undefined
@@ -235,8 +236,7 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     chats = new CentralChats({
       dir: path.join(tmp, 'chats'), runner, limit: 2,
       project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {},
-      app: work, feedback: { dir: fb }, settings: () => settings, inApp: async (sha) => sha === 'notyet' ? false : inApp, prInApp: async () => prInApp,
-      // 합친 커밋 notyet은 아직 도는 앱에 없다
+      app: work, feedback: { dir: fb }, settings: () => settings, inApp: async () => inApp, prInApp: async () => prInApp, prOnMain: async () => prOnMain,
       prOnGithub: async () => { if (!onGithub) throw new Error('gh down'); return onGithub },
     })
   })
@@ -342,8 +342,15 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
       await expect(say()).rejects.toThrow(/#1704/)
       expect(statusOf(fb)[REWORK]).toEqual(before)
     }
+    onGithub = { state: 'MERGED', base: 'main', sha: 'abc1234' }
+    // main에서 이미 되돌렸거나(도는 앱은 아직 모른다) main을 읽지 못해도 적지 않는다
+    for (const v of [false, undefined]) {
+      prOnMain = v
+      await expect(say()).rejects.toThrow(/#1704/)
+      expect(statusOf(fb)[REWORK]).toEqual(before)
+    }
     // 합쳐졌지만 도는 앱에 없으면 적고, 앱에 들어온 뒤 확인하라고 알린다 (later)
-    onGithub = { state: 'MERGED', base: 'main', sha: 'notyet' }
+    prOnMain = true
     expect(await say()).toMatchObject({ state: '반영', later: 1704 })
     expect(statusOf(fb)[REWORK]).toMatchObject({ state: '반영', commit: '#1704' })
     // 도는 앱에 있으면 GitHub을 읽지 못해도 적고, 기다릴 것이 없다

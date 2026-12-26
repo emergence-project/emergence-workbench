@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { git } from './git.js'
+import { git, GIT_TIMEOUT } from './git.js'
+import { withRepoLock } from './repoLock.js'
 import type { RepoGh } from './repoStatus.js'
 
 /** GitHub에서 읽은 PR 하나. none = 그 번호의 PR이 없다 */
@@ -68,5 +69,14 @@ export function prChecker(root: string, running: string | (() => string), ttlMs 
       }
       return cached.prs.has(pr)
     } catch { return undefined }
+  }
+}
+
+/** PR 번호가 지금 main에 들어 있는가 (12/26): main을 새로 받아 prChecker로 본다. 도는 앱에 아직 없는 되돌림도 보인다. 받지 못하면 undefined */
+export function mainPrChecker(root: string): (pr: number) => Promise<boolean | undefined> {
+  const has = prChecker(root, 'refs/remotes/origin/main', 0)
+  return async (pr) => {
+    try { await withRepoLock(root, () => git(root, ['fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main'], { timeout: GIT_TIMEOUT.remote })) } catch { return undefined }
+    return has(pr)
   }
 }

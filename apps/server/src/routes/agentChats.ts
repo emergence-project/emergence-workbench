@@ -45,7 +45,7 @@ import { fieldTools, keepFor } from '../agentFieldTools.js'
 import { registerChatMcp } from '../agentMcpHttp.js'
 import { parseBody, replies } from '../contract.js'
 import { createMcpServer } from '../mcp.js'
-import { commitChecker, prChecker, prReader } from '../commitsInApp.js'
+import { commitChecker, mainPrChecker, prChecker, prReader } from '../commitsInApp.js'
 import { realGh } from '../repoStatus.js'
 import { repeat } from '../scheduler.js'
 import { chatCap, chatRoom, MemoryGauge } from '../appMemory.js'
@@ -228,7 +228,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     ...(runner ? runner.review && { review: runner.review } : { review: (o: OneShot) => codexAsk(registry.configDir, o.cwd, o.prompt, undefined, { ...o, env: gitBoxEnv(o.cwd) }) }),
     ...(inApp && { inApp }),
     ...(prInApp && { prInApp }),
-    ...(ctx.opts.appRepo && { prOnGithub: prReader(realGh, ctx.opts.appRepo.root) }),
+    ...(ctx.opts.appRepo && { prOnGithub: prReader(realGh, ctx.opts.appRepo.root), prOnMain: mainPrChecker(ctx.opts.appRepo.root) }),
     // 다시 시작을 기다리는 동안 저절로 여는 새 차례는 줄을 선다 (routes/settings.ts가 기다림을 시작 · 끝낸다). 다시 시작을 건 뒤에는 모두
     holding: () => (!ctx.restartHold?.queues() ? false : ctx.restartHold.called ? 'closing' : true),
     recordAnswer: (rid, rec, text, edits) => {

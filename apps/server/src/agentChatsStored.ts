@@ -208,6 +208,7 @@ export interface AgentChatsDeps extends OtherRunners {
   settings?: () => AgentSettings; groupRoom?: () => boolean // groupRoom = 단체방 · 토론 (12/2 새 설치는 꺼짐, 없으면 켜짐)
   inApp?: (sha: string) => Promise<boolean | undefined> // 합친 커밋이 지금 도는 앱에 들어 있는가 (모르면 undefined)
   prInApp?: (pr: number) => Promise<boolean | undefined> // PR 번호(squash 제목 「(#n)」)가 도는 앱에 있는가 (앱 밖 처리의 app(✓) 앞에, 12/2)
+  prOnMain?: (pr: number) => Promise<boolean | undefined> // PR 번호가 최신 main에 있는가 (되돌린 PR을 거르기, 12/26)
   prOnGithub?: (pr: number) => Promise<PrOnGithub> // 앱 저장소의 PR 하나 (다른 대화의 PR을 처리의 결과로 적기 앞에, 12/26). 읽지 못하면 던진다
   /**
    * 새 버전이 준비돼 다시 시작을 기다리는 중인가 (restartHold.ts, 11/29 결정 12. closing = 다시 시작을 건 뒤). 이 동안 새 차례는 시작하지 않고
