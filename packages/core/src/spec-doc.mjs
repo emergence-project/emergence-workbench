@@ -18,8 +18,12 @@ export const REPORT_PARTS = ['목표', '배경', '변경', '정할 것', '위험
 export const BRIEF_COUNT = 6
 /** 승인할 내용의 줄 수: 옛 「내가 읽을 것」과 새 양식의 여섯 칸 */
 const BRIEF_LINES = 10, REPORT_LINES = 20
-/** 정한 번호와 이름의 제목(「## 3. 변경」)이 하나라도 있으면 새 양식이다: 목표를 빠뜨려도 옛 양식으로 읽지 않는다. lines = unfenced(본문) */
-export const isReport = (lines) => lines.some((l) => { const m = /^## (\d+)\.[ \t]+(.+?)[ \t]*$/.exec(l); return !!m && REPORT_PARTS[m[1] - 1] === m[2] })
+/** 정한 번호와 이름의 제목(「## 3. 변경」)이 하나라도 있으면 새 양식이다: 목표를 빠뜨려도 옛 양식으로 읽지 않는다.
+ * 「내가 읽을 것」 칸이 있는 옛 명세에 그런 제목을 더해도 옛 양식이다. 주석은 화면에 보이지 않아 보지 않는다. lines = unfenced(본문) */
+export function isReport(lines) {
+  const seen = lines.join('\n').replace(/<!--[\s\S]*?-->/g, '').split('\n')
+  return !seen.some((l) => /^(?:\*\*|#{2,6}[ \t]+)내가 읽을 것(?:\.|\*\*|[ \t]|$)/.test(l)) && seen.some((l) => { const m = /^## (\d+)\.[ \t]+(.+?)[ \t]*$/.exec(l); return !!m && REPORT_PARTS[m[1] - 1] === m[2] })
+}
 /** 새 양식에서 그 칸의 [제목 줄, 끝)들. 이름을 두 번 적었으면 모두 준다: 화면이 둘 다 그 칸에 보인다 */
 export function reportRanges(lines, name) {
   const heads = lines.flatMap((l, i) => { const m = /^##[ \t]+(?:\d+\.[ \t]*)?(.+?)\.?[ \t]*#*$/.exec(l); return m ? [{ i, name: m[1].replace(/[ \t]*\([^)]*\)$/, '').trim() }] : [] })
@@ -483,10 +487,11 @@ export function changedAfterApproval(approvedText, text) {
 }
 /** 새 양식의 「승인할 내용」: 목표 말고 다섯 칸. 번호 있는 물음은 뺀다: 옛 명세처럼 승인한 뒤 물음을 더해도 승인한 글이 바뀐 것이 아니다 */
 const reportBrief = (body) => REPORT_PARTS.slice(1, BRIEF_COUNT).flatMap((n) => { const l = (specSection(body, n) ?? '').split('\n'); return [`[${n}]`, ...(n === '정할 것' ? withoutQuestions(l) : l)] }).join('\n')
-/** 다섯 칸의 글 (APPROVED_SECTIONS의 차례). 옛 명세의 첫 칸은 「내가 읽을 것」이다. 이 글의 해시가 승인 줄에 적혀 있다: 읽는 법을 바꾸면 승인한 명세가 승인을 잃는다 */
+/** 다섯 칸의 글 (APPROVED_SECTIONS의 차례). 옛 명세의 첫 칸은 「내가 읽을 것」이다. 이 글의 해시가 승인 줄에 적혀 있다: 읽는 법을 바꾸면 승인한 명세가 승인을 잃는다.
+ * 새 양식의 첫 칸은 빈칸으로 시작하는 줄을 앞에 둔다. 글의 줄은 모두 앞 빈칸을 떼므로 옛 양식으로 바꿔 쓴 글은 같은 글이 될 수 없다: 양식을 바꾸면 다시 승인을 기다린다 */
 export function approvedParts(text) {
   const { body } = specFrontMatter(text), report = isReport(unfenced(body))
-  return APPROVED_SECTIONS.map((n, i) => (i ? specSection(body, n) ?? '' : report ? reportBrief(body) : specSection(body, '내가 읽을 것') ?? '').split('\n').filter((l) => !MARK.test(l)).map((l) => l.replace(/^([-*][ \t]+)\[[ xX]\][ \t]*/, '$1').trim()).filter(Boolean).join('\n'))
+  return APPROVED_SECTIONS.map((n, i) => (report && !i ? ' 열두 칸\n' : '') + (i ? specSection(body, n) ?? '' : report ? reportBrief(body) : specSection(body, '내가 읽을 것') ?? '').split('\n').filter((l) => !MARK.test(l)).map((l) => l.replace(/^([-*][ \t]+)\[[ xX]\][ \t]*/, '$1').trim()).filter(Boolean).join('\n'))
 }
 
 /**

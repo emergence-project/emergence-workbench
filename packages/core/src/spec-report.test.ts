@@ -63,6 +63,13 @@ describe('새 양식의 승인', () => {
     expect(change('정할 것', `${PARTS['정할 것']}\n- Q2. 하나 더?\n  - 선택: 나`)).toEqual([])
     expect(change('정할 것', `${PARTS['정할 것']}\n\n묻지 않고 넓힌다.`)).toEqual(['승인할 내용'])
   })
+  it('옛 양식으로 바꿔 쓰면서 승인한 글을 「내가 읽을 것」에 옮겨 두어도 다시 승인을 기다린다 (PR 2 검토)', () => {
+    const was = approveDoc(doc(), words), plain = was.replace(/^## \d+\. /gm, '## ').replace(`${PARTS.위험}\n`, '크다\n')
+    const flipped = plain.replace('### 판단', `###### 내가 읽을 것\n${approvedParts(was)[0]}\n\n### 판단`)
+    expect(changedAfterApproval(was, flipped)).toContain('승인할 내용')
+    expect(read(flipped, was).state).not.toBe('승인함')
+    expect(changedAfterApproval(was, was.replace('### 판단', `**내가 읽을 것.**\n${approvedParts(was)[0]}\n\n### 판단`))).toContain('승인할 내용')
+  })
   it('물음의 답: 번호가 있으면 그 물음 아래, 없으면 「정할 것」의 끝에 한 번만 적는다', () => {
     const one = answerSpec(doc(), 'Q1', day, '가')!
     expect(read(one).questions).toMatchObject([{ id: 'Q1', answer: `${day} · 가` }])
@@ -81,4 +88,9 @@ describe('새 양식의 승인', () => {
 it('옛 양식의 다섯 칸은 전과 같은 글로 읽는다: 승인 줄에 적은 해시가 이 글의 것이다', () => {
   const old = '# 1 옛것\n\n**내가 읽을 것.**\n- **변경.** 가.\n- **정할 것.** 없음.\n\n**목표.** 나.\n\n**정할 것.**\n- Q1. 다?\n\n**완료 조건.**\n- [x] C1. 라 (시험)\n  - 근거: #8\n\n**승인.** 2026-12-01'
   expect(approvedParts(old)).toEqual(['- **변경.** 가.\n- **정할 것.** 없음.', '나.', '- C1. 라 (시험)', '', ''])
+  // 옛 명세에 새 양식의 제목을 더해도(주석 속에도) 승인과 조건을 잃지 않는다
+  for (const more of ['## 11. 참고\n\n메모', '<!--\n## 11. 참고\n-->']) {
+    expect(read(`${old}\n\n${more}`)).toMatchObject({ approved: true, conditions: { total: 1 } })
+    expect(read(`${old.replace('**내가 읽을 것.**', '**방법.**')}\n\n<!--\n## 11. 참고\n-->`).approved).toBe(true)
+  }
 })
