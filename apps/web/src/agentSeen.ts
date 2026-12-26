@@ -5,6 +5,7 @@
  */
 import { useEffect, useSyncExternalStore } from 'react'
 import type { ChatRow, ChatState } from './api/agentChats'
+import { appInView } from './bannerQueue'
 import { obj, store } from './store'
 
 /** 차례는 끝났지만 백그라운드 명령이 돌아 끝나면 저절로 이어 갈 대화: 「종료」가 아니라 「작업 중」으로 보인다 (11/20 피드백). 넓은 대화 머리는 「작업 중」만 보이고 명령 수는 제목 아래 줄에 둔다(긴 상태 글이 제목을 누르지 않게) */
@@ -75,15 +76,19 @@ export const useSeen = () => useSyncExternalStore((f) => { listeners.add(f); ret
 
 /** 지금 화면에 떠 있는 대화 → 뜬 곳 수 (가운데와 오른쪽 칸에 함께 뜰 수 있다) */
 const onScreen = new Map<string, number>()
+/** 화면에 띄운다. 치우는 함수를 돌려준다 */
+export function putOnScreen(id: string): () => void {
+  onScreen.set(id, (onScreen.get(id) ?? 0) + 1)
+  return () => { const n = onScreen.get(id)! - 1; if (n) onScreen.set(id, n); else onScreen.delete(id) }
+}
 /** 이 대화가 지금 화면에 떠 있는가: 그 대화의 카드가 보이므로 새 알림 배너를 띄우지 않는다 */
 export const isOnScreen = (id: string) => onScreen.has(id)
+/** 사용자가 지금 보고 있는 대화인가: 앱 창을 보고 있고 그 대화가 화면에 떠 있음. 새로 기다려도 소리를 내지 않는다 */
+export const isWatching = (id: string) => isOnScreen(id) && appInView()
 
 /** 대화 화면이 떠 있고 창을 보고 있을 때 본 것으로 남긴다 (창을 보지 않으면 다시 볼 때) */
 export function useMarkSeen(id: string, updated: string | undefined) {
-  useEffect(() => {
-    onScreen.set(id, (onScreen.get(id) ?? 0) + 1)
-    return () => { const n = onScreen.get(id)! - 1; if (n) onScreen.set(id, n); else onScreen.delete(id) }
-  }, [id])
+  useEffect(() => putOnScreen(id), [id])
   useEffect(() => {
     if (!updated) return
     const mark = () => markSeen(id, updated)
