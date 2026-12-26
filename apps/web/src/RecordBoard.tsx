@@ -141,7 +141,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   // 한 줄에서 바로 완료 · 다시 열기 (12/26)
   const quick = useRecordActions(rid, { report: 'flash' })
   const close = (r: RecordAt) => void quick.run(r.file.target, (w) => w.setState(r.file.target, r.c.id, isDoneRecord(r.c) ? '대기' : '끝냄', r.file.hash))
-  const card = (r: RecordAt) => <RecordList key={pickKey(r.file.target, r.c.id)} rid={rid} file={r.file} filter="전체" items={[r.c]} work showSource placeOf={placeOf} onGo={(c) => onOpen(r.file, c)} liftTurns onFold={() => unfold(r, false)} />
+  const card = (r: RecordAt, byPlace = false) => <RecordList key={pickKey(r.file.target, r.c.id)} rid={rid} file={r.file} filter="전체" items={[r.c]} work showSource placeOf={placeOf} onGo={(c) => onOpen(r.file, c)} liftTurns onFold={() => unfold(r, false)} byPlace={byPlace} />
   /** 넓은 화면의 완료: 한 줄씩, 펼친 것은 카드로 */
   const lines = (rows: RecordAt[]) => <div className="record-items">{rows.map((r) => {
     const k = pickKey(r.file.target, r.c.id)
@@ -157,7 +157,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   const isOpen = (r: RecordAt) => unfolded.has(pickKey(r.file.target, r.c.id))
   const tile = (r: RecordAt, byPlace = false) => {
     const k = pickKey(r.file.target, r.c.id)
-    if (!pick && unfolded.has(k)) return card(r)
+    if (!pick && unfolded.has(k)) return card(r, byPlace)
     return <RecordTile key={k} rid={rid} r={r} byPlace={byPlace} working={working(r)} busy={quick.busy} picked={picked?.has(k)} onPick={pick ? () => pick.toggle(r.file)(r.c) : undefined} onOpen={() => unfold(r, true)} onDone={() => close(r)} onGo={() => onOpen(r.file, r.c)} />
   }
   /** 노트별 칸 (12/26): 기록이 있는 노트마다 한 칸. 내 차례가 있는 노트, 최근에 기록이 생긴 노트가 앞이고 프로젝트에 남긴 기록은 끝이다 */

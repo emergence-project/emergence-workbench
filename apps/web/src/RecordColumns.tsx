@@ -3,10 +3,10 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import type { RecordFile } from './api'
 import { useSlot } from './Comments'
-import { fileChipClass, FileMark } from './fileIcons'
 import { cardClass } from './parts/Card'
 import { IconButton, TextButton } from './parts/Button'
 import { lineParts, TodoDue } from './RecordLine'
+import { RecordPlaceChip } from './RecordPlaceChip'
 import { RECORD_KIND_ICON } from './recordKindIcon'
 import { kindLabel, recordTitleLabel } from './recordLabels'
 import { isTalkKind, isUserTurnRecord, recordKind, recordWhen, todoTalks, type RecordAt, type SideKind } from './recordsPanelHelpers'
@@ -15,12 +15,6 @@ import { isTalkKind, isUserTurnRecord, recordKind, recordWhen, todoTalks, type R
 const FIRST = 8
 /** 노트별 칸은 칸이 많아 넷까지 */
 const FIRST_PLACE = 4
-
-/** 기록이 달린 노트로 가는 링크 칩 (12/26 사용자 「노트 링크」): 글 속 문서 칩과 같은 부품. 기호가 노트임을 보이므로 이름의 앞말 「노트」는 뺀다 */
-export function RecordPlaceChip({ file, onOpen }: { file: RecordFile; onOpen(): void }) {
-  const path = file.source?.includes('.') ? file.source : 'note.md', name = recordTitleLabel(file.title).replace(/^(노트 |Note: )/, '')
-  return <button type="button" className={`memo-path ${fileChipClass(path)} record-place-chip`} data-ui="기록이 달린 곳 열기" title={t(`${name} 열기`, `Open ${name}`)} onClick={onOpen}><FileMark path={path} />{name}</button>
-}
 
 /** 칸 속 작은 카드 (12/26): 제목 두 줄 · 본문 두 줄 · 곳과 날짜. 누르면 그 자리에서 기록 카드로 펼친다 */
 export function RecordTile({ rid, r, byPlace = false, working, busy, picked, onPick, onOpen, onDone, onGo }: {

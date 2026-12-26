@@ -37,13 +37,14 @@ import { Button, IconButton, TextButton } from './parts/Button'
 import { recordLocks } from './recordLocks'
 import { RecordTask } from './TaskStart'
 import { TodoDue } from './RecordLine'
+import { RecordPlaceChip } from './RecordPlaceChip'
 import { RECORD_KIND_ICON } from './recordKindIcon'
 import { Banner } from './parts/Banner'
 
 /** 붙은 곳의 이름과 툴팁 (주면 줄 번호 대신). 없으면 줄 · 쪽 번호 */
 export type RecordPlaceOf = (c: CommentEntry) => { label: string; tip: string } | undefined
 
-export function RecordList({ rid, file, filter, status, onGo, items: suppliedItems, work = false, showSource = work, placeOf, pick, liftTurns = false, onFold }: {
+export function RecordList({ rid, file, filter, status, onGo, items: suppliedItems, work = false, showSource = work, placeOf, pick, liftTurns = false, onFold, byPlace = false }: {
   rid: string; file: RecordFile; filter: PanelFilter
   /** 오른쪽 사이드바의 상태 고르기 (10/18): 진행 중 | 완료. 주면 그 상태만, 내 차례 먼저 · 최근 것 먼저로 */
   status?: StatusFilter
@@ -58,6 +59,8 @@ export function RecordList({ rid, file, filter, status, onGo, items: suppliedIte
   liftTurns?: boolean
   /** 펼친 카드를 한 줄로 접기 (넓은 기록 화면, 12/26). 있으면 상단줄 끝에 접기 단추가 있고, 카드를 눌러도 접는다 */
   onFold?(c: CommentEntry): void
+  /** 노트별 칸 안의 카드: 칸 머리에 노트 이름이 있어 카드에는 적지 않는다 (12/26) */
+  byPlace?: boolean
 }) {
   const active = useSlot(rid, file.target, false).active
   // 409면 다시 읽고 띄운다. 적던 글은 남는다 (기록 줄의 고치기 칸)
@@ -89,7 +92,7 @@ export function RecordList({ rid, file, filter, status, onGo, items: suppliedIte
     {(error ?? askError) && <Banner danger>{error ?? askError}</Banner>}
     {!items.length && suppliedItems === undefined && <Empty className="records-empty">{kindItems.length && status ? (status === '완료' ? t('완료한 기록이 없습니다.', 'No done records.') : t('진행 중인 기록이 없습니다.', 'No records in progress.'))
       : filter === '전체' ? t('아직 기록이 없습니다. 아래에서 적어 보세요.', 'No records yet. Write one below.') : t(`${filter} 기록이 없습니다.`, `No ${kindLabel(filter).toLowerCase()} records.`)}</Empty>}
-    {items.map((c) => <RecordRow key={c.id} active={active === c.id} c={c} hash={file.hash} busy={busy} onGo={() => onGo(c)} onFold={onFold && (() => onFold(c))} chat={chatOf(c.id)}
+    {items.map((c) => <RecordRow key={c.id} active={active === c.id} c={c} hash={file.hash} busy={busy} onGo={() => onGo(c)} onFold={onFold && (() => onFold(c))} byPlace={byPlace} chat={chatOf(c.id)}
       asking={asking.has(askKey(rid, file.target, c.id))} onAsk={() => void askClaude(rid, file.target, c.id)}
       onState={(state) => act((w) => w.setState(file.target, c.id, state, file.hash))}
       onPin={(pinned) => act((w) => w.update(file.target, c.id, { pinned, baseHash: file.hash }))}
@@ -132,8 +135,8 @@ const unsavedEdits = draftMap<{ edit: RecordEdit; kind: CommentKind }>()
 
 export interface RecordRowProps {
   c: CommentEntry; active: boolean; hash: string; busy: boolean; asking: boolean; onAsk(): void; onGo(): void
-  /** 한 줄로 접기 */
-  onFold?(): void
+  /** 작은 카드로 접기 */
+  onFold?(): void; byPlace?: boolean
   onState(state: '대기' | '끝냄'): Promise<boolean>
   /** 위에 고정 · 풀기 (없으면 메뉴에 두지 않는다: 일지 줄) */
   onPin?(pinned: boolean): Promise<boolean>
@@ -161,7 +164,7 @@ export interface RecordRowProps {
  * 본문줄은 종류마다 다르고 딸린 답은 「ㄴ」자 선(RecordThread.tsx), 하단줄은 쓴 이 · 시각 · 상태 글 · 딸린 것 ›(행동 단추 없음).
  * 좁은 기록 칸과 넓은 기록 화면(work)이 같은 자리이고, 넓으면 주요 행동에 이름이 붙는다
  */
-export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo, onFold, onState, onPin, picked, onPick, onEdit, onDelete, onReply, rid, file, work = false, showSource = work, dateLabel, journal = false, place, talk: todoTalk, todoText, chat }: RecordRowProps) {
+export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo, onFold, byPlace = false, onState, onPin, picked, onPick, onEdit, onDelete, onReply, rid, file, work = false, showSource = work, dateLabel, journal = false, place, talk: todoTalk, todoText, chat }: RecordRowProps) {
   const [talkOpen, setTalkOpen] = useState(false)
   const row = useRef<HTMLElement>(null)
   useEffect(() => { if (active) row.current?.scrollIntoView({ block: 'nearest' }) }, [active])
@@ -198,6 +201,8 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     else unsavedEdits.delete(editKey)
   }, [edit, editKind, kind, editKey])
   const save = async () => { if (edit && !conflict && edit.text.trim() && await onEdit(edit.text, edit.hash, kindEditable ? editKind : undefined)) closeEdit() }
+  // 할 일에는 「작업으로 전환했습니다」 한 줄만 답으로 달린다: 아래 작업 링크가 같은 것을 보이므로 답으로 그리지 않는다
+  const said = kind === '할 일' ? c.answers.filter((a) => a.by !== '앱') : c.answers
   // 딸린 답은 접어 두고 「답변 n ›」 한 줄로 (12/1). 펼친 것은 기록마다 기억한다
   const [open, setOpen] = useRecordOpen(recordOpenKey(rid, file.target, c.id))
   // 글 속 저장소 경로는 링크로, 누르면 파일 탭 (10/19). 지식 라이브러리 기록은 프로젝트 탭이 없어 글 그대로
@@ -229,6 +234,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
   const opensTodo = inTodoList && !onPick && !edit
   const closeLabel = done ? t('다시 열기', 'Reopen') : t('완료', 'Close')
   const goTip = place ? `${t('그 자리로 가기', 'Go to the spot')} · ${place.tip}` : t('그 자리로 가기', 'Go to the spot')
+  const spot = place?.label ?? (c.page ? t(`${c.page}쪽`, `p. ${c.page}`) : t(`${c.line}줄`, `line ${c.line}`))
   const top = <>
     {onPick && <input type="checkbox" className="record-pick" data-ui="기록 선택" aria-label={t('선택', 'Select')} checked={picked ?? false} onChange={onPick} />}
     {/* 내 차례는 주황 점만, 이름은 툴팁 (11/29 「내 차례」 글자를 뺌, 12/1 주황 테두리도 뺌) */}
@@ -240,10 +246,10 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {kind === '할 일' && !edit && <TodoDue c={c} done={done} />}
     {c.unsorted && <Tag>{t('분류 전', 'Unsorted')}</Tag>}
     {c.pinned && <span className="kcard-m kcard-fixed" data-ui="고정 표시">{t('고정됨', 'Pinned')}</span>}
-    {/* 어디 (붙은 곳): 누르면 그 노트 · 화면을 열고 본문의 그 자리로 간다. 프로젝트에 붙은 기록은 갈 곳이 없어 기록 탭에서만 이름을 적는다 */}
-    {showSource && file.target === 'project' && !hasPlace ? work && <span className="kcard-m">{t('이 프로젝트', 'This project')}</span>
+    {/* 어디 (붙은 곳): 누르면 그 노트 · 화면을 열고 본문의 그 자리로 간다. 프로젝트에 붙은 기록은 갈 곳이 없어 기록 탭에서만 이름을 적는다. 칸에서 펼친 카드는 칸이 좁아 하단줄에 작은 카드와 같은 칩으로 둔다 (12/26) */}
+    {onFold ? null : showSource && file.target === 'project' && !hasPlace ? work && <span className="kcard-m">{t('이 프로젝트', 'This project')}</span>
       : (showSource || hasPlace) && <button className="kcard-m record-goto" title={goTip} onClick={onGo}>
-        {[showSource && (file.target === 'project' ? t('이 프로젝트', 'This project') : recordTitleLabel(file.title)), hasPlace && (place?.label ?? (c.page ? t(`${c.page}쪽`, `p. ${c.page}`) : t(`${c.line}줄`, `line ${c.line}`)))].filter(Boolean).join(' · ')}</button>}
+        {[showSource && (file.target === 'project' ? t('이 프로젝트', 'This project') : recordTitleLabel(file.title)), hasPlace && spot].filter(Boolean).join(' · ')}</button>}
     {/* 오른쪽: 차례를 끝내는 행동 둘까지와 ⋯. 여럿 선택 · 고치는 중에는 숨긴다 */}
     {!onPick && !edit && <CardActions data-ui="고치기·지우기">
       {canReply && !replying && <CardAct icon={Icon.reply} label={t('답하기', 'Reply')} data-ui="답하기" disabled={busy} onClick={() => setReplying(true)} />}
@@ -253,6 +259,8 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     </CardActions>}
   </>
   const bottom = <>
+    {onFold && !byPlace && file.target !== 'project' && <RecordPlaceChip file={file} onOpen={onGo} />}
+    {onFold && hasPlace && <TextButton data-ui="그 자리로 가기" title={goTip} onClick={onGo}>{spot}</TextButton>}
     {/* 쓴 이: 에이전트 로고 + 이름, 내가 쓴 질문 · 지시는 사진 + 「나」(메모 · 할 일은 내가 쓴 것이 기본이라 적지 않는다). by = 에이전트, src app = 앱이 저절로, 둘 다 없는 새 기록 = 앱 밖에서 직접 쓴 것(오류) */}
     {c.by ? <span className="record-by" title={t('쓴 에이전트', 'Written by an agent')}><AgentTag by={c.by} /></span>
       : c.noAuthor ? <span className="record-by no-author" title={t('앱이나 MCP를 거치지 않고 파일에 직접 쓴 기록입니다', 'Written straight into the file, not through the app or MCP')}>{t('작성자 없음', 'No author')}</span>
@@ -293,10 +301,10 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
         <Button sm disabled={busy} onClick={closeEdit}>{t('취소', 'Cancel')}</Button>
         <Button sm disabled={busy || conflict || !edit.text.trim()} onClick={() => void save()}>{Icon.check}{t('저장', 'Save')}</Button>
       </div>
-    </SendBox> : <div className={`kcard-text record-body${c.by ? ' is-asked' : ''}`}>{kind === '할 일' ? <TodoText text={recordDue(c) ? stripDue(c.body) : c.body} /> : <MemoText text={c.body} />}</div>}
+    </SendBox> : <div className={`kcard-text record-body${c.by ? ' is-asked' : ''}`}>{kind === '할 일' ? <TodoText text={recordDue(c) ? stripDue(c.body) : c.body} full={!!onFold} /> : <MemoText text={c.body} />}</div>}
     {/* 답이 달린 메모도 답을 보인다 (12/14 피드백 15:09): 답이 있으면 지우기 · 고치기가 잠기는데, 답이 안 보이면 왜 잠겼는지 알 수 없다 */}
-    {(talk || c.answers.length > 0) && <RecordThread answers={c.answers} open={open} onOpen={setOpen} fresh={hasNewAnswer(c)} chat={live ? chat : undefined} waiting={asking_} />}
-    {talk && !journal && !edit && <RecordTask rid={rid} target={file.target} record={c} live={live} />}
+    {(talk || said.length > 0) && <RecordThread answers={said} open={open} onOpen={setOpen} full={!!onFold} fresh={hasNewAnswer(c)} chat={live ? chat : undefined} waiting={asking_} />}
+    {(talk || kind === '할 일') && !journal && !edit && <RecordTask rid={rid} target={file.target} record={c} live={live} />}
     {editsOpen && chat && <InlineEdits rid={rid} files={chat.changed} cards={false} />}
     {canReply && replying && onReply && <RecordReply keep={`${rid}:${c.id}`} busy={busy} asked={Boolean(c.by)} onReply={async (text) => { const ok = await onReply(text); if (ok) setReplying(false); return ok }}
       onCancel={() => setReplying(false)} />}
@@ -357,10 +365,10 @@ function TodoTalk({ records, busy, actions, onSend, onCancel }: { records: Comme
 }
 
 /** 할 일의 글: 첫 줄이 제목(굵게), 둘째 줄부터 본문 (12/25 사용자 결정 「제목 칸을 따로 두지 않고 첫 줄을 제목으로」) */
-function TodoText({ text }: { text: string }) {
+function TodoText({ text, full }: { text: string; /** 펼친 카드: 이미 눌러 펼쳤으므로 본문을 다시 접지 않는다 (12/26) */ full: boolean }) {
   const { title, rest } = todoParts(text)
   return <>
     <span className="record-todo-title">{title}</span>
-    {rest && <div className="record-todo-rest"><Clamp lines={3} slack={2} ui="할 일 더 보기"><MemoText text={rest} /></Clamp></div>}
+    {rest && <div className="record-todo-rest">{full ? <MemoText text={rest} /> : <Clamp lines={3} slack={2} ui="할 일 더 보기"><MemoText text={rest} /></Clamp>}</div>}
   </>
 }

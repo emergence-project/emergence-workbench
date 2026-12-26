@@ -53,6 +53,9 @@
 .record-place-chip { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .record-tile-m > .record-place-chip { position: relative; z-index: 1; }
 .record-tile-kind { display: inline-flex; align-items: center; gap: 2px; }
+/* 칸에서 펼친 카드의 하단줄도 작은 카드처럼 점 없이 띄운다: 좁은 칸에서 줄이 바뀌면 점이 줄 머리에 남는다 */
+.record-cols .record-row > .kcard-bot { gap: 0 var(--sp-2); }
+.record-cols .record-row > .kcard-bot > * + *::before { content: none; }
 /* 노트별: 칸마다 기록 수가 달라 높이를 맞추지 않는다 */
 .record-cols.by-place { align-items: start; }
 .records-list.wide > .record-flat { gap: var(--sp-3); }

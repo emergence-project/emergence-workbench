@@ -70,7 +70,7 @@ export function startTask(wb: Workbench, at: ChatAt, input: NewTask, chats: Agen
   if (!record) return { task: createTask(wb, input, now, false, { open, claim }) }
   const file = readComments(wb.root, record.target)
   const q = file.comments.find((c) => c.id === record.id)
-  if (!q || !isAgentKind(q.kind) || q.by) throw new WorkbenchError(404, tl('작업으로 전환할 질문이나 지시가 없습니다', 'No such question or instruction to convert'))
+  if (!q || !(isAgentKind(q.kind) || q.kind === '할 일') || q.by) throw new WorkbenchError(404, tl('작업으로 전환할 질문이나 지시, 할 일이 없습니다', 'No such question, instruction or to-do to convert'))
   const before = convertedTask(q)
   if (before) try { return { task: readTask(wb, before), already: true } } catch { /* 그 작업 파일을 지웠으면 새로 만든다 */ }
   const row = chats?.recordChat(typeof at === 'string' ? at : at.rid, record.target, record.id)
@@ -78,7 +78,7 @@ export function startTask(wb: Workbench, at: ChatAt, input: NewTask, chats: Agen
   const original = q.body.trim() || q.quote?.trim() || ''
   const quote = { text: original, source: `${quoted(original)}\n\n${sourceRecordText({ target: record.target, id: q.id, title: file.title }, { source: tl('출처', 'Source'), record: tl('기록', 'record') })}` }
   const task = createTask(wb, input, now, false, { open, quote })
-  appendAnswer(wb.root, record.target, record.id, '앱', convertedText(task.id), now, '답함')
+  appendAnswer(wb.root, record.target, record.id, '앱', convertedText(task.id), now, q.kind === '할 일' ? '대기' : '답함') // 할 일은 사용자가 끝낼 때까지 열려 있다
   return { task }
 }
 
