@@ -76,12 +76,15 @@ export function steppedOrder(w: WorkBoard, id: string, by: -1 | 1): string[] | u
   return ids.includes(id) && to ? movedOrder(w, id, to) : undefined
 }
 
+/** 보일 내 말: 글 없이 첨부만 보낸 말은 견주어 볼 글이 없어 뺀다 */
+export const saidWords = (said: WorkSaid[]): WorkSaid[] => said.filter((s) => s.text.trim())
+
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
 
 /** 물어보기: 그 작업을 입력란에 붙일 것 (「고른 글 · 작업 · 제목」 칩, 새 칩 종류를 만들지 않는다). 보내지는 않는다 */
 export function workAttach(r: WorkRow): Attach {
   const lines = [r.brief && t(`요청: ${r.brief}`, `Request: ${r.brief}`), t(`단계: ${WORK_STAGE[r.stage].name()}`, `Stage: ${WORK_STAGE[r.stage].name()}`), r.now && t(`지금: ${r.now}`, `Now: ${r.now}`), r.pr && `PR #${r.pr.number}`,
-    ...r.said.map((s) => t(`내 말: ${s.text}`, `My words: ${s.text}`))]
+    ...saidWords(r.said).map((s) => t(`내 말: ${s.text}`, `My words: ${s.text}`))]
   return { kind: 'selection', ref: t('작업 현황', 'Work status'), label: t(`작업 · ${r.title}`, `Work item · ${r.title}`).slice(0, 200), text: [r.title, ...lines.filter(Boolean)].join('\n').slice(0, 4000) }
 }
 /** 정리 전인 말에 대해 물어보기 */

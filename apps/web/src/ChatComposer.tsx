@@ -14,7 +14,7 @@ import { href } from './router'
 import { useDismiss } from './useDismiss'
 import { ATTACH_NAME, AttachTile, attachKey, chatInbox, ChipPeek, ImageCard, useInbox } from './ChatChips'
 import { ElementPicker, elementAttach, PICK_TO_FEEDBACK, PickSendMenu, type Picked, type PickToFeedback } from './elementPicker'
-import { captureScreen, cropShot } from './screenCapture'
+import { capturePart } from './screenCapture'
 import { placeOf, readableHash, screenLine } from './screenView'
 import { fileAttaches, splitFiles, uploadFiles, type UploadTo } from './chatFiles'
 import type { ComposerRoom } from './CentralRoom'
@@ -249,12 +249,11 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     setPicking(false)
     // 에이전트에게 가는 글은 짧게(elementAttach). 그림은 이 첨부에 딸려 한 칩으로
     const item = elementAttach(p)
-    setAttach((a) => [...a, item])
     box.current?.focus()
-    // 고르기 상자가 지워진 뒤 찍는다
+    // 고르기 상자가 지워진 뒤 찍는다. 칩은 찍은 뒤에 붙인다: 먼저 붙이면 입력란이 커져 고른 자리가 밀린다 (12/26)
     await new Promise((r) => requestAnimationFrame(() => setTimeout(r)))
-    const shot = await captureScreen()
-    const im = shot && await cropShot(shot, p.rect)
+    const im = await capturePart(p.measure)
+    setAttach((a) => [...a, item])
     if (im) addPictures([{ ...im, name: t('화면 요소', 'Screen element'), of: attachKey(item) }])
   }
 
