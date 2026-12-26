@@ -21,7 +21,7 @@ export function ChipPeek({ id, auto, attach, images, onDropImage, onRemove }: {
   return (
     <div className="ac-chip-pop" role="dialog" data-ui="첨부 펼침" aria-label={a ? ATTACH_NAME[a.kind] : t('그림', 'Image')}>
       {im && <img src={`data:${im.type};base64,${im.data}`} alt={im.name} />}
-      {a && <div className="ac-chip-pop-path">{a.kind === 'element' ? uiShown(head ?? a.label) : a.ref}</div>}
+      {a && <div className="ac-chip-pop-path">{a.kind === 'element' ? uiShown(head ?? a.label) : a.kind === 'upload' ? a.label : a.ref}</div>}
       {a && (a.kind === 'element' ? rest.join('\n') : a.text) && <div className="ac-chip-pop-text">{a.kind === 'element' ? rest.join('\n') : a.text}</div>}
       <div className="ac-chip-pop-bar"><span className="sp" />
         {a && im && <TextButton type="button" onClick={() => onDropImage(attachKey(a))}>{t('그림 제거', 'Remove picture')}</TextButton>}
@@ -46,15 +46,15 @@ export function ImageCard({ im, open, onOpen, onRemove }: { im: ImageIn & { name
 
 /** 글 첨부 타일 (12/25 사용자가 고른 시안 attach A): 그림 카드와 같은 높이(--attach-thumb)의 타일 하나에 종류 기호 · 종류 이름, 그 아래 이름 두 줄.
  * 딸린 그림(화면 요소)이 있으면 종류 기호 자리에 작은 그림. × 는 그림 카드처럼 오른쪽 위. 누르면 위에 펼쳐 보기(ChipPeek) */
-export function AttachTile({ kind, label, title, im, open, onOpen, onRemove }: {
-  kind: AttachKind; label: string; title: string; im?: ImageIn; open: boolean; onOpen(): void; onRemove(): void
+export function AttachTile({ kind, head = ATTACH_NAME[kind], label, title, im, open, onOpen, onRemove }: {
+  kind: AttachKind; /** 종류 이름 대신 적을 것: 올린 파일의 종류와 크기 */ head?: string; label: string; title: string; im?: ImageIn; open: boolean; onOpen(): void; onRemove(): void
 }) {
   return (
     <span className={`ac-tile${open ? ' on' : ''}`} data-ui="첨부 칩">
-      <button type="button" className="ac-tile-open" title={title} aria-label={`${ATTACH_NAME[kind]} · ${label}`} aria-expanded={open} onClick={onOpen}>
+      <button type="button" className="ac-tile-open" title={title} aria-label={`${head} · ${label}`} aria-expanded={open} onClick={onOpen}>
         <span className="ac-tile-head">
           {im ? <img className="ac-tile-pic" src={`data:${im.type};base64,${im.data}`} alt="" /> : <span className="ac-tile-ico" aria-hidden>{ATTACH_ICON[kind]}</span>}
-          <span className="ac-tile-kind">{ATTACH_NAME[kind]}</span>
+          <span className="ac-tile-kind">{head}</span>
         </span>
         <span className="ac-tile-name">{label}</span>
       </button>
@@ -102,5 +102,5 @@ export interface AutoDoc { file: string; title: string; kind?: 'file'; /** 글 �
 export const docAttach = (d: AutoDoc): Attach => d.text ? { kind: 'selection', ref: d.file, label: d.title, text: d.text } : ({ kind: d.kind ?? 'note', ref: d.file, label: d.title, onScreen: true })
 
 /** 첨부 종류의 기호 (첨부 타일의 머리) */
-export const ATTACH_ICON: Record<AttachKind, ReactNode> = { note: Icon.memo, topic: Icon.card, file: Icon.clip, selection: Icon.quote, paper: Icon.paper, record: Icon.comment, connector: Icon.link, element: Icon.inspect, terminal: Icon.terminal, screen: Icon.screen }
-export const ATTACH_NAME: Record<AttachKind, string> = { note: t('노트', 'Note'), topic: t('주제', 'Topic'), file: t('파일', 'File'), selection: t('고른 글', 'Selection'), paper: t('문헌', 'Paper'), record: t('기록', 'Record'), connector: t('커넥터', 'Connector'), element: t('화면 요소', 'Screen element'), terminal: t('터미널', 'Terminal'), screen: t('지금 화면', 'Current screen') }
+export const ATTACH_ICON: Record<AttachKind, ReactNode> = { note: Icon.memo, topic: Icon.card, file: Icon.clip, selection: Icon.quote, paper: Icon.paper, record: Icon.comment, connector: Icon.link, element: Icon.inspect, terminal: Icon.terminal, screen: Icon.screen, upload: Icon.clip }
+export const ATTACH_NAME: Record<AttachKind, string> = { note: t('노트', 'Note'), topic: t('주제', 'Topic'), file: t('파일', 'File'), selection: t('고른 글', 'Selection'), paper: t('문헌', 'Paper'), record: t('기록', 'Record'), connector: t('커넥터', 'Connector'), element: t('화면 요소', 'Screen element'), terminal: t('터미널', 'Terminal'), screen: t('지금 화면', 'Current screen'), upload: t('파일', 'File') }

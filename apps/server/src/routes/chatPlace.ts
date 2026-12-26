@@ -72,7 +72,7 @@ function chatIdOf(url: string): string | null {
   if (!m?.[1]) return null
   let id = m[1]
   try { id = decodeURIComponent(id) } catch { /* 풀 수 없는 글자(%)가 든 주소: 이 컴퓨터의 대화일 수 없으니 적힌 그대로 본다 */ }
-  return !['agents', 'models', 'extras', 'host'].includes(id) ? id : null
+  return !['agents', 'models', 'extras', 'host', 'files'].includes(id) ? id : null
 }
 
 /** 서버 목록에 이 컴퓨터의 대화를 「이 맥」으로 더한다. 서버가 개인 저장소로 받은 이 컴퓨터의 대화(읽기만)는 빼서 두 번 보이지 않게 */
@@ -163,6 +163,8 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     if (req.method === 'POST' && pathOnly === '/api/agent-central/feedback/add' && localChatIn(req.body, local)) return
     // 새 대화에서 「이 맥」을 고른 것
     if (req.method === 'POST' && pathOnly === '/api/agent-chats' && req.body && typeof req.body === 'object' && 'here' in req.body && req.body.here === true) return
+    // 올리는 파일(12/26)은 그 대화가 도는 컴퓨터로: 이 컴퓨터의 대화이거나 「이 맥」을 고른 새 대화면 여기서 받는다
+    if (pathOnly === '/api/agent-chats/files') { const q = new URL(req.url, 'http://x').searchParams; if (q.get('here') === '1' || local?.has(q.get('chat') ?? '')) return }
     if ((ACCOUNT_CARD.test(pathOnly) || (PICKS.test(pathOnly) && picks(req.body))) && !fromScreen(req)) return reply.status(403).send({ error: t('대화의 계정은 사용자가 화면에서만 고릅니다', 'Only you can pick the account of a conversation, on the screen') })
     // 버전이 달라 읽기만: 고치는 요청은 서버에 보내지 않고 어느 쪽을 업데이트할지 알린다
     const g = req.method === 'GET' || req.method === 'HEAD' ? null : gap()
