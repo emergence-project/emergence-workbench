@@ -50,9 +50,15 @@ describe('상태 띠', () => {
 })
 
 describe('승인 단추', () => {
-  it('「승인 = 이대로 만들어도 됨」은 단추의 툴팁에 있다', () => {
+  it('명세의 단추는 「진행 승인」이고, 만든 뒤에 누를 것은 툴팁이 알린다', () => {
     const html = draw(<ApproveButton path={S(1)} from={undefined} hash="h" text="" onCompare={() => undefined} />)
     expect(html).toContain('data-ui="승인"')
+    expect(html).toContain('data-tip="이대로 만들어도 됨. 만든 뒤에는 「확인할 것」에서 「확인함」을 누릅니다"')
+    expect(html).toContain('>진행 승인</button>')
+  })
+  it('목표의 단추는 「승인」 그대로다', () => {
+    const html = draw(<ApproveButton path=".agents/goals/2026-12-24-vision.md" from={undefined} hash="h" text="" onCompare={() => undefined} />)
     expect(html).toContain('data-tip="승인 = 이대로 만들어도 됨"')
+    expect(html).toContain('>승인</button>')
   })
 })
