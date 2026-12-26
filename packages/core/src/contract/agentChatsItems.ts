@@ -489,6 +489,10 @@ export const ChatExtras = z.object({
 }).strict()
 /** GET /agent-chats/:id · POST 들의 응답 */
 export const ChatOne = z.object({ chat: Chat }).strict()
+/** GET /agent-chats/find?q=: 글에 그 말이 든 대화와 그 줄 (text = 찾은 말의 앞뒤 한 줄). 화면만 부른다 */
+export const ChatFindQuery = z.object({ q: z.string().trim().min(1).max(200) })
+export const ChatHit = z.object({ id: z.string(), text: z.string() }).strict()
+export const ChatFound = z.object({ hits: z.array(ChatHit) }).strict()
 /** GET /agent-work: 도는 대화와 잡은 파일 (화면 · MCP · STATUS가 같은 것을 본다) */
 /** DELETE /agent-chats/:id */
 export const ChatDeleted = z.object({ ok: z.literal(true) }).strict()
@@ -512,6 +516,8 @@ export type ChatJob = z.infer<typeof ChatJob>
 export type ChatList = z.infer<typeof ChatList>
 export type OtherApp = z.infer<typeof OtherApp>
 export type ChatOne = z.infer<typeof ChatOne>
+export type ChatHit = z.infer<typeof ChatHit>
+export type ChatFound = z.infer<typeof ChatFound>
 export type ChatDeleted = z.infer<typeof ChatDeleted>
 export type WorkState = z.infer<typeof WorkState>
 export type DebateSeat = z.infer<typeof DebateSeat>
