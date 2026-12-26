@@ -259,6 +259,49 @@ for (const [name, end, wheel] of /** @type {[string, number, number][]} */ ([['p
   })
 }
 
+// 옆으로만 구르는 칸(코드 · 넓은 표)에서 시작한 끌기 (12/27): 그 칸을 벗어나 아래 글까지 고른다
+await caseOf('pick-drag-out-of-code', async (page) => {
+  await page.goto(new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
+  const p = await scrollTo(page, '[data-ui="대화 줄들"] li[data-at] ul li', 0.5)
+  const bottom = await page.evaluate(({ x, y }) => {
+    const el = document.elementFromPoint(x, y)?.closest('li')
+    if (!el) return 0
+    el.style.overflowX = 'auto'
+    return el.getBoundingClientRect().bottom
+  }, p)
+  await page.locator('[data-ui="화면 고르기"]').filter({ visible: true }).last().click()
+  await page.mouse.move(p.x, p.y)
+  await page.mouse.down()
+  await page.mouse.move(p.x + 60, p.y + 90, { steps: 6 })
+  const end = await page.evaluate(() => getSelection()?.getRangeAt(0).getBoundingClientRect().bottom ?? 0)
+  await page.mouse.up()
+  assert(bottom && end > bottom + 10, `The selection stops at the block it started in (${end} / ${bottom})`)
+})
+
+// 고르고 바로 보내기 (12/27): 그림을 찍는 동안 보내도 고른 부위와 그림이 그 메시지에 실리고, 입력란에 칩이 남지 않는다
+await caseOf('pick-capture-send', async (page) => {
+  /** @type {any} */
+  let sent
+  await page.route(/\/api\/agent-chats\/[^/]+\/[a-z]+$/, (route) => {
+    const body = route.request().method() === 'POST' ? route.request().postDataJSON() : null
+    if (body?.text === '이 부분 고쳐 줘') sent ??= body
+    return route.fallback()
+  })
+  await page.goto(new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
+  const p = await scrollTo(page, '[data-ui="대화 줄들"] li[data-at] ul li', 0.5)
+  const input = page.locator('.ac-composer textarea').filter({ visible: true }).first()
+  await input.fill('이 부분 고쳐 줘')
+  await page.locator('[data-ui="화면 고르기"]').filter({ visible: true }).last().click()
+  await page.mouse.move(p.x, p.y)
+  await page.mouse.click(p.x, p.y)
+  await page.locator('[data-ui="보낼 곳 메뉴"] [role="menuitem"]').first().click()
+  await input.press('Meta+Enter')
+  for (let i = 0; i < 100 && !sent; i++) await page.waitForTimeout(100)
+  assert(sent, 'The message was not sent')
+  assert.deepEqual([sent.attach?.map((a) => a.kind), sent.images?.length], [['element'], 1])
+  await page.locator(CHIP).first().waitFor({ state: 'detached' })
+})
+
 // 피드백 표 안에 펼친 대화에서 끌기 (반려한 화면): 목록이 아니라 바깥 화면이 내려간다
 await caseOf('pick-capture-feedback', async (page, name) => {
   const res = await api.post('/api/feedback/hand-off', { data: { key: '2026-10-04 10:15 사이드바 › 목차' } })
