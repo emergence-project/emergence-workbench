@@ -26,7 +26,7 @@ import { openChatInSidebar } from './agentPanelOpen'
 import { InlineEdits } from './InlineEdits'
 import { Card, CardActions, CardAct, CardLabel, CardThread, CardTurn, type CardKind } from './parts/Card'
 import { AgentTag, UserTag } from './parts/NameTag'
-import { RecordReply, RecordThread, unsentReplies } from './RecordThread'
+import { RecordReply, RecordThread, replyLabel, unsentReplies } from './RecordThread'
 import { draftMap } from './unsent'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { Empty } from './parts/Empty'
@@ -252,7 +252,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
         {[showSource && (file.target === 'project' ? t('이 프로젝트', 'This project') : recordTitleLabel(file.title)), hasPlace && spot].filter(Boolean).join(' · ')}</button>}
     {/* 오른쪽: 차례를 끝내는 행동 둘까지와 ⋯. 여럿 선택 · 고치는 중에는 숨긴다 */}
     {!onPick && !edit && <CardActions data-ui="고치기·지우기">
-      {(canReply || canAsk) && !replying && <CardAct icon={Icon.reply} label={canAsk ? t('에이전트에게 묻기', 'Ask the agent') : t('답하기', 'Reply')} data-ui="답하기" disabled={busy} onClick={() => setReplying(true)} />}
+      {(canReply || canAsk) && !replying && !onFold && <CardAct icon={Icon.reply} label={canAsk ? t('에이전트에게 묻기', 'Ask the agent') : t('답하기', 'Reply')} data-ui="답하기" disabled={busy} onClick={() => setReplying(true)} />}
       {(talk || kind === '할 일') && <CardAct icon={done ? Icon.reopen : Icon.check} label={closeLabel} data-ui="기록 완료" disabled={busy} onClick={() => void onState(done ? '대기' : '끝냄')} />}
       <MoreMenu small items={moreItems} disabled={busy} />
       {onFold && <IconButton sm data-ui="기록 접기" className="tip-end record-fold" data-tip={t('접기', 'Collapse')} aria-label={t('접기', 'Collapse')} aria-expanded onClick={onFold}>{Icon.caret}</IconButton>}
@@ -307,11 +307,14 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {/* 주고받은 글과 답하기 입력란은 카드 상자 바깥에 (12/26 사용자 「ㄴ로 달리는 댓글은 카드 바깥이 낫지 않아?」): 상자는 내가 남긴 것, 그 아래는 받은 답 */}
     {/* 답이 달린 메모도 답을 보인다 (12/14 피드백 15:09): 답이 있으면 지우기 · 고치기가 잠기는데, 답이 안 보이면 왜 잠겼는지 알 수 없다 */}
     {(talk || said.length > 0) && <RecordThread answers={said} open={open} onOpen={setOpen} full={!!onFold} fresh={talk && hasNewAnswer(c)} chat={live ? chat : undefined} waiting={asking_} />}
-    {canReply && replying && onReply && <RecordReply keep={`${rid}:${c.id}`} busy={busy} asked={Boolean(c.by)} onReply={async (text) => { const ok = await onReply(text); if (ok) setReplying(false); return ok }}
+    {canReply && replying && onReply && <RecordReply focus={!unsentReplies.has(`${rid}:${c.id}`)} keep={`${rid}:${c.id}`} busy={busy} asked={Boolean(c.by)} onReply={async (text) => { const ok = await onReply(text); if (ok) setReplying(false); return ok }}
       onCancel={() => setReplying(false)} />}
     {!!todoTalk?.records.length && <TodoTalk records={todoTalk.records} busy={busy} actions={todoTalk} />}
-    {canAsk && replying && <RecordReply keep={`${rid}:${c.id}`} busy={busy} asked={false} label={todoTalk.records.length ? undefined : t('이 할 일에 대해 에이전트에게 묻기', 'Ask the agent about this to-do')}
+    {canAsk && replying && <RecordReply focus={!unsentReplies.has(`${rid}:${c.id}`)} keep={`${rid}:${c.id}`} busy={busy} asked={false} label={todoTalk.records.length ? undefined : t('이 할 일에 대해 에이전트에게 묻기', 'Ask the agent about this to-do')}
       onReply={async (text) => { const last = todoTalk.records.at(-1), ok = await todoTalk.send(last?.kind === '지시' && last.state !== '끝냄' ? '지시' : '질문', text); if (ok) setReplying(false); return ok }} onCancel={() => setReplying(false)} />}
+    {/* 펼친 카드는 댓글 끝에 바로 이어 쓰는 한 줄이 있다 (12/26 사용자 「댓글을 이어서 작성하고 싶으면?」): 누르면 그 자리에서 입력란이 열린다. 상단줄 ↩는 접힌 목록에만 */}
+    {onFold && !onPick && !edit && (canReply || canAsk) && !replying && <button type="button" className="record-reply-line" data-ui="답하기" disabled={busy} onClick={() => setReplying(true)}>
+      {canAsk && !todoTalk.records.length ? t('이 할 일에 대해 에이전트에게 묻기', 'Ask the agent about this to-do') : replyLabel(Boolean(c.by))}</button>}
   </div></RepoPathContext.Provider>
 }
 

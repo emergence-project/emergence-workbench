@@ -38,7 +38,20 @@
 .record-unit { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); min-width: 0; }
 .record-unit > .kcard-thread { margin: 0 var(--sp-1) var(--sp-2) var(--sp-3); }
 .record-unit > .kcard-thread > :first-child::before { top: calc(-1 * var(--sp-1)); height: calc(9px + var(--sp-1)); }
-.record-unit > .record-reply { margin: 0 0 var(--sp-1) var(--sp-3); }
+.record-unit > .kcard-thread > .kcard-thread-say:first-child::before { height: calc(18px + var(--sp-1)); }
+.record-unit > .record-reply { margin: 0 var(--sp-1) var(--sp-2) calc(var(--sp-3) + var(--sp-4)); }
+/* 댓글 하나 = 말풍선 하나 (12/26 「대화도 조금만 더 이쁘게」): 이름 줄과 글을 옅은 상자에. 종류 칸(회색) 안에서는 흰 바탕, 흰 바탕에서는 회색 */
+.record-unit > .kcard-thread > .kcard-thread-say { padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--bg-sunken); color: var(--text); }
+.record-col .record-unit > .kcard-thread > .kcard-thread-say { background: var(--bg); }
+.record-unit > .kcard-thread > .kcard-thread-say::before { height: 18px; }
+.record-unit > .kcard-thread .kcard-thread-head { gap: 0 var(--sp-1); margin-bottom: 2px; }
+.record-unit > .kcard-thread .name-tag { color: var(--text); font-weight: var(--fw-medium); }
+.record-unit > .kcard-thread .kcard-thread-head > .turn-dot { order: 1; }
+.record-unit > .kcard-thread .kcard-thread-head > .record-actions { order: 2; }
+.record-unit > .kcard-thread:has(+ :is(.record-reply, .record-reply-line)) { margin-bottom: var(--sp-1); }
+/* 이어 쓰는 한 줄: 누르면 같은 자리에서 입력란이 열린다 */
+.record-reply-line { margin: 0 var(--sp-1) var(--sp-2) calc(var(--sp-3) + var(--sp-4)); padding: var(--sp-1) var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); color: var(--text-3); font-size: var(--fs-sm); text-align: left; cursor: text; }
+.record-reply-line:hover { border-color: var(--text-3); }
 .record-col > .a { align-self: flex-start; padding: var(--sp-1); }
 .record-col-h { display: flex; align-items: center; gap: var(--sp-1); margin: 0; padding-left: var(--sp-1); font-size: var(--fs-sm); font-weight: var(--fw-strong); }
 .record-col-h .n { color: var(--text-3); font-weight: var(--fw-normal); font-variant-numeric: tabular-nums; }
