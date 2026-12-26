@@ -27,7 +27,7 @@ code:
 - **그림 + 대화**(12/18, 11/23 시안 지시를 바꿈): 크게 본 시안 옆에 이 대화가 그대로 보입니다. 앞 대화를 처음부터 올려 읽을 수 있고, 시안이 나온 답에 맞춰 열립니다. 입력란에는 그 시안이 붙고, 보내면 이 대화의 보통 지시로 갑니다(일하는 중이면 그 차례에 섞어 읽음). 그림 위 알약 막대의 「댓글」(12/22)을 켜고 그림을 누르면 점, 끌면 영역 옆에 댓글 칸이 열립니다. 「보내기」는 그 말과 위치(그림 대비 % · 픽셀)를 이 대화로 바로 보내고, 「모으기」는 ①②로 옆 입력란에 붙입니다. 막대로 그림을 키우고 줄이기도 합니다. 입력란이 없는 대화(다른 컴퓨터의 대화 등)에는 「댓글」이 없습니다. 같은 부품(`PictureChat`)이 대화 글 속 그림 · pdf 링크도 엽니다(에이전트 답 읽기). 창의 위 줄은 그림 쪽(이름 · 단추)과 대화 쪽(접기 · ×)으로 나뉘고, 두 칸 사이와 위 줄 아래에 경계선이 있습니다(12/23).
 - 앱은 그 대화 작업 폴더의 `mockups/` 안 그림 · html만 내주고, 그 밖을 가리키는 파일은 막습니다.
 - PR을 합치거나 대화를 보관해 작업 폴더를 치운 뒤에도(11/25) 시안은 앱 설정 폴더에 남아 대화에서 그대로 보이고, 대화를 지우면 함께 지웁니다.
-- **시안 카드**(11/30): 화면을 바꾸기 전에는 시안 카드로 사용자에게만 진행을 묻습니다. 중앙은 시안 카드에 답하지 않습니다.
+- **시안 카드**(11/30): 화면을 바꾸기 전에는 시안 카드로 사용자에게만 진행을 묻습니다. 중앙은 시안 카드에 답하지 않습니다. 시안이 둘 이상이면 카드에 「시안 3개」처럼 수를 보이고, 그림을 카드 폭에 맞춰 나란히 줄입니다(12/27).
 ### 목적
 - 화면을 바꾸기 전에 사용자가 시안을 보고 고칠 것을 말하고, 진행을 정합니다.
 ### 의도
@@ -71,7 +71,7 @@ code:
 - **Picture + conversation** (12/18, replaces the 11/23 mockup instruction box): the large mockup shows this conversation beside it as it is. The user can scroll up through the whole conversation, and it opens at the reply that showed the mockup. The mockup is attached to the input, and a sent message goes to this conversation as a normal message (read within the current turn if the agent is working). Turn on "Ask" in the pill bar above the picture (12/22), then click the picture for a point or drag for an area, and an input opens beside it. "Send" sends the words and the position (% and pixels of the picture) to this conversation right away; "Collect" adds them to the input beside the picture, numbered ①②. The bar also zooms the picture. A conversation without an input (one on another computer, for example) has no "Ask". The same part (`PictureChat`) also opens picture and pdf links in conversation text (Reading agent replies). The top row splits into a picture side (name, buttons) and a conversation side (fold, ×), with border lines between the two parts and under the row (12/23).
 - The app serves only pictures and html inside `mockups/` of that conversation's work folder and blocks files that point elsewhere.
 - After the work folder is cleared when the pull request is merged or the conversation is archived (11/25), mockups stay in the app settings folder and still show in the conversation; deleting the conversation deletes them too.
-- **Mockup card** (11/30): before changing a screen, the agent asks the user alone, with a mockup card, whether to go ahead. Central does not answer mockup cards.
+- **Mockup card** (11/30): before changing a screen, the agent asks the user alone, with a mockup card, whether to go ahead. Central does not answer mockup cards. With two or more mockups the card shows how many ("3 mockups") and shrinks the pictures to fit side by side in its width (12/27).
 ### Purpose
 - Before a screen changes, the user sees the mockup, says what to change, and decides whether to go ahead.
 ### Intent

@@ -608,10 +608,13 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 }
 .ac-me.relayed > .ac-copy { right: auto; left: calc(100% + var(--sp-1)); }
 /* 시안 카드 (11/30 「시안 승인은 사용자만」): 계획 카드와 같은 카드. 시안 그림은 작은 그림으로 나란히, 물음과 답이 카드 안에 보이게.
-   카드 폭을 넘으면 다음 줄로 내린다 (12/25: 옆으로 넘기면 셋째 시안이 잘려 더 있는 줄 몰랐다) */
-.ac-mockup-card .ac-mockups { margin-top: 0; }
-.ac-mockup-card .ac-mockup { flex: none; max-width: 240px; }
+   카드 폭을 넘으면 다음 줄로 내린다 (12/25: 옆으로 넘기면 셋째 시안이 잘려 더 있는 줄 몰랐다).
+   그림은 카드 폭에 맞춰 140px까지 줄인다 (12/27: 한 줄에 하나씩 쌓이면 셋째 시안과 답이 카드 아래로 밀렸다). 이름은 자리가 없으면 링크 위 줄에 다 보인다 */
+.ac-mockup-card .ac-mockups { margin-top: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); }
+.ac-mockup-card .ac-mockup { max-width: 240px; }
+.ac-mockup-card .ac-mockup-pic { align-self: flex-start; max-width: 100%; }
 .ac-mockup-card .ac-mockup-pic img { max-height: 120px; }
+.ac-mockup-card .ac-mockup figcaption { flex-wrap: wrap; column-gap: var(--sp-2); row-gap: 0; }
 
 /* 피드백 카드 (12/1): 중앙이 남기려는 피드백을 허락 카드와 같은 카드 틀로. 상단줄에 유형 태그 · 위치, 본문은 회색 상자, 고치기 칸은 같은 카드 안 */
 .ac-fbcard-text { white-space: pre-wrap; overflow-wrap: anywhere; }
