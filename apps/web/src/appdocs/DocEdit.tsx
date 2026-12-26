@@ -86,7 +86,7 @@ export function DocEdit({ model, path, title, file, row, line, opts, onClose }: 
           : same && answer?.state === 'failed' ? <>{t('여파의 답을 받지 못했습니다', 'No answer about the impact')}: {answer.error}</>
           : waiting ? t('에이전트가 이 수정의 여파를 살펴보는 중입니다. 답은 여기에 보입니다.', 'An agent is looking at the impact of this change. The answer appears here.')
           : <>{ask && <>{t('잠긴 글입니다. 저장하기 전에 에이전트에게 여파를 물어보는 것을 권합니다.', 'This doc is locked. Before you save, ask an agent about the impact.')} {reach.data && `${t(`이 글을 받는 에이전트의 환경 ${reach.data.agents}곳 · 이 글을 가리키는 파일 ${reach.data.files}개.`, `Received in ${reach.data.agents} agent environments, mentioned in ${reach.data.files} files.`)} `}</>}
-            {row?.spec?.changedSections.length ? `${noApproval()} ` : spec && `${t('승인한 명세입니다. 내가 읽을 것 · 목표 · 완료 조건 · 하지 않을 것 · 건드릴 영역을 직접 고쳐 저장하면 승인한 것으로 적습니다.', 'This spec is approved. If you change "For me to read", the goal, conditions, exclusions or areas yourself and save, that is recorded as your approval.')} `}
+            {row?.spec?.changedSections.length ? `${noApproval()} ` : spec && `${t('승인한 명세입니다. 승인할 내용 · 목표 · 완료 조건 · 하지 않을 것 · 건드릴 영역을 직접 고쳐 저장하면 승인한 것으로 적습니다.', 'This spec is approved. If you change "What you approve", the goal, conditions, exclusions or areas yourself and save, that is recorded as your approval.')} `}
             {!ask && file.locked && !row?.spec?.changedSections.length && `${t('내가 고쳐 저장하면 승인한 것으로 봅니다.', 'Saving your own edit counts as approval.')} `}
             {how}</>}
       </span>{waiting && answer?.chat && <TextButton onClick={() => go({ page: 'agent', id: answer.chat! })}>{t('대화 보기 ›', 'Open the conversation ›')}</TextButton>}</div>
