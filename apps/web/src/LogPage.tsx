@@ -68,7 +68,8 @@ export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
     setFocusTodo(null)
     // 끝낸 할 일은 접힌 「완료」 안에 있으므로 펴고 그 줄을 카드로 보인다
     const entry = files.find((f) => f.target === target)?.comments.find((c) => c.id === id)
-    if (entry && isDoneRecord(entry)) { setDoneOpen(true); setUnfolded((v) => new Set(v).add(pickKey(target, id))) }
+    if (entry && isDoneRecord(entry)) setDoneOpen(true)
+    if (entry) setUnfolded((v) => new Set(v).add(pickKey(target, id)))
     revealComment(rid, target, id)
   }, [focusTodo, recordsLoaded, rid, files, setDoneOpen, setUnfolded])
   const openRecord = (file: RecordFile, entry?: CommentEntry) => {
@@ -102,7 +103,7 @@ export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
               <ProjectTasks t={project.tasks} />
             </details>}
           </>} />
-        <RecordComposer key={`${rid}|${target.target}`} rid={rid} target={target} />
+        <RecordComposer key={`${rid}|${target.target}`} rid={rid} target={target} compact />
       </section>
     </div>
   )

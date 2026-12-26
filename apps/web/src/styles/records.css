@@ -17,3 +17,41 @@
 .md-note-editing > .note-ask { display: flex; flex: 1; min-height: 0; flex-direction: column; }
 /* 에이전트가 사용자에게 물은 곳 (10/15): 사용자 차례 주황 */
 .record-highlight.turn { background: color-mix(in srgb, var(--s-blocked) 22%, transparent); box-shadow: inset 0 -2px 0 var(--s-blocked); }
+/* ── 넓은 기록 화면 (12/26 사용자 「화면 전체를 가독성 좋고 조작이 편하게」): 한 줄 목록, 누르면 그 자리에서 카드 ── */
+.record-head .lib-head-left { display: flex; align-items: center; gap: var(--sp-2); overflow-x: auto; }
+.record-head .segmented, .record-head .lib-head-left > .btn { flex: none; }
+.record-head .n { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.record-head .n.turn { color: var(--s-blocked); font-weight: var(--fw-strong); }
+/* 좁은 가운데: 탭이 잘리지 않게 내 차례 밖의 수를 뺀다 */
+@container (max-width: 640px) { .record-head .n:not(.turn) { display: none; } .record-head .segmented button { padding-inline: var(--sp-1); } }
+.record-group-h { margin: 0; padding: var(--sp-1); color: var(--text-3); font-size: var(--fs-xs); font-weight: var(--fw-normal); }
+.record-group-h .n { font-variant-numeric: tabular-nums; }
+.records-list.wide > .record-flat { gap: var(--sp-3); }
+.records-list.wide .record-done-fold[open] > summary { margin-bottom: 0; }
+.record-items { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.record-items > .kcard { margin: var(--sp-2) 0; }
+.record-items:has(> .kcard:first-child) { border-top: 0; }
+.record-items > .kcard:first-child { margin-top: 0; }
+.record-items > .kcard + .kcard { margin-top: 0; }
+.record-item { position: relative; display: flex; align-items: center; gap: var(--sp-2); min-height: 40px; padding: 0 var(--sp-1); border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
+.record-item:hover, .record-item.on { background: var(--bg-hover); }
+.record-item > * { flex: none; }
+.record-item-kind { display: inline-flex; width: 16px; height: 16px; color: var(--text-3); }
+.record-item-kind svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.record-item > .record-item-text { flex: 1; min-width: 0; padding: var(--sp-2) 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; color: var(--text); font-size: inherit; cursor: pointer; }
+/* 줄 어디를 눌러도 펼친다. 체크 상자와 완료는 그 위에 */
+.record-item-text::after { content: ''; position: absolute; inset: 0; }
+.record-item > .record-pick, .record-item > .icon-btn { position: relative; z-index: 1; }
+.record-item-text > b { font-weight: var(--fw-medium); }
+.record-item-text > span { margin-left: var(--sp-2); color: var(--text-3); }
+.record-item.done .record-item-text > b { font-weight: var(--fw-normal); color: var(--text-3); }
+.record-item-m { color: var(--text-3); font-size: var(--fs-xs); white-space: nowrap; }
+.record-item > .record-item-place { flex: 0 1 auto; min-width: 0; max-width: 30%; overflow: hidden; text-overflow: ellipsis; }
+.record-item-when { min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+.record-item > .tag { margin: 0; }
+.record-fold svg { transform: rotate(180deg); }
+/* 쓰지 않는 입력란은 한 줄 */
+.record-composer.is-small textarea { min-height: var(--input-h); }
+.record-composer-actions[hidden] { display: none; }
+/* 접힘 표시를 가운데로 돌린다: 글자 한가운데가 아니면 펼칠 때 위로 뜬다 */
+.records-list.wide .record-done-fold > summary::before { width: 16px; margin-right: var(--sp-2); text-align: center; transform-origin: 50% 58%; }

@@ -3,8 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import type { CommentEntry, RecordFile } from './api/comments'
 import { INSTRUCTION_KIND, matchView, RecordBoard, useBoardState, type RecordView } from './RecordBoard'
+import { lineParts } from './RecordLine'
 import { SIDE_KINDS } from './recordsPanelHelpers'
 
+// 넓은 화면은 한 줄 목록이고 내 차례와 펼친 것만 카드다 (12/26)
 // 기록 카드 속(답 · 입력란)은 RecordList가 맡는다: 여기서는 어느 기록이 어느 차례로 놓이는지만 본다
 vi.mock('./RecordList', async (load) => ({ ...await load<object>(), RecordList: ({ items }: { items: CommentEntry[] }) => items.map((c) => <p key={c.id}>{c.body}</p>) }))
 vi.mock('./Comments', async (load) => ({ ...await load<object>(), useAskTick: () => undefined }))
@@ -23,18 +25,24 @@ function Board({ view, group, list = files, wide = true }: { view?: RecordView; 
 const html = (p: Parameters<typeof Board>[0] = {}) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><Board {...p} /></QueryClientProvider>)
 
 describe('메모 · 할 일 · 질문 화면 (명세 108 C4)', () => {
-  it('머릿줄은 목록 페이지 머리 하나: 수 · 내 차례 · 보기 · 묶기', () => {
+  it('머릿줄은 탭 다섯(모두 · 내 차례 · 종류)과 수, 필터 · 묶기 · 선택 아이콘', () => {
     const h = html()
-    expect(h).toContain('메모 · 할 일 · 질문 3')
-    expect(h).toContain('내 차례 1')
-    expect(h).toContain('data-ui="기록 보기"')
-    expect(h).toContain('data-ui="기록 묶기"')
+    for (const x of [['all', '모두', 3], ['turn', '내 차례', 1], ['kind:메모', '메모', 2], ['kind:할 일', '할 일', 0], ['kind:질문', '질문', 1]] as const) expect(h).toMatch(new RegExp(`data-ui-item="${x[0]}">${x[1]} <span class="n[^"]*">${x[2]}</span>`))
+    for (const ui of ['기록 필터', '기록 묶기', '기록 선택 켜기']) expect(h).toContain(`data-ui="${ui}"`)
   })
-  it('문서별 묶음 머리는 「완료」 접기 줄을 그대로 쓰고, 이름 · 수 · 내 차례를 보인다', () => {
+  it('내 차례는 맨 위에 카드로, 나머지는 문서별 묶음 안에 한 줄로', () => {
     const h = html()
     expect(h.match(/class="record-done-fold" data-ui="기록 묶음"/g)).toHaveLength(2)
-    expect(h.indexOf('data-ui-item="연구"')).toBeLessThan(h.indexOf('data-ui-item="노트 가"'))
-    expect(h).toMatch(/노트 가 <span class="n">2<\/span> <span class="rail-count"/)
+    expect(h.indexOf('data-ui="기록 내 차례"')).toBeLessThan(h.indexOf('data-ui-item="이 프로젝트"'))
+    expect(h.indexOf('data-ui-item="이 프로젝트"')).toBeLessThan(h.indexOf('data-ui-item="노트 가"'))
+    expect(h).toContain('<p>글 c-20261011-0900</p>')
+    expect(h.match(/data-ui="한 줄 기록"/g)).toHaveLength(2)
+    expect(h).toMatch(/노트 가 <span class="n">1<\/span>/)
+  })
+  it('내 차례 탭은 내 차례만', () => {
+    const h = html({ view: 'turn' })
+    expect(h).toContain('글 c-20261011-0900')
+    expect(h).not.toContain('data-ui="한 줄 기록"')
   })
   it('최근 것 먼저는 묶음 없이 한 목록', () => {
     const h = html({ group: 'new' })
@@ -44,7 +52,9 @@ describe('메모 · 할 일 · 질문 화면 (명세 108 C4)', () => {
   it('곳을 고르면 그 문서의 기록만 보이고, 머릿줄의 수는 전체 그대로', () => {
     const h = html({ view: 'place:note-a' })
     expect(h).not.toContain('글 c-20261013-0900')
-    expect(h).toContain('메모 · 할 일 · 질문 3')
+    expect(h).toContain('모두 <span class="n">3</span>')
+    // 탭에 없는 거르기는 이름과 ×로 보인다
+    expect(h).toContain('data-ui="필터 풀기"')
   })
   it('고른 것이 없으면 그렇게 말한다', () => {
     expect(html({ view: 'kind:할 일' })).toContain('고른 기록이 없습니다.')
@@ -54,6 +64,13 @@ describe('메모 · 할 일 · 질문 화면 (명세 108 C4)', () => {
     const h = html({ wide: false })
     expect(h).toContain('class="records-second"')
     expect(h).not.toContain('data-ui="기록 묶음"')
+  })
+})
+
+describe('한 줄 기록', () => {
+  it('할 일은 첫 줄이 제목, 마감 글은 빼고 나머지는 이어서', () => {
+    expect(lineParts(entry('c-20261012-0900', { kind: '할 일', body: '10/20까지 — 그림 다시 그리기\n번호를\n맞춘다' }))).toEqual({ title: '그림 다시 그리기', rest: '번호를 맞춘다' })
+    expect(lineParts(entry('c-20261012-0900', { body: '', quote: '고른 글' }))).toEqual({ title: '고른 글', rest: '' })
   })
 })
 

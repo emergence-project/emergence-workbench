@@ -36,12 +36,14 @@ import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { recordLocks } from './recordLocks'
 import { RecordTask } from './TaskStart'
+import { TodoDue } from './RecordLine'
+import { RECORD_KIND_ICON } from './recordKindIcon'
 import { Banner } from './parts/Banner'
 
 /** 붙은 곳의 이름과 툴팁 (주면 줄 번호 대신). 없으면 줄 · 쪽 번호 */
 export type RecordPlaceOf = (c: CommentEntry) => { label: string; tip: string } | undefined
 
-export function RecordList({ rid, file, filter, status, onGo, items: suppliedItems, work = false, showSource = work, placeOf, pick, liftTurns = false }: {
+export function RecordList({ rid, file, filter, status, onGo, items: suppliedItems, work = false, showSource = work, placeOf, pick, liftTurns = false, onFold }: {
   rid: string; file: RecordFile; filter: PanelFilter
   /** 오른쪽 사이드바의 상태 고르기 (10/18): 진행 중 | 완료. 주면 그 상태만, 내 차례 먼저 · 최근 것 먼저로 */
   status?: StatusFilter
@@ -54,6 +56,8 @@ export function RecordList({ rid, file, filter, status, onGo, items: suppliedIte
   pick?: { has(c: CommentEntry): boolean; toggle(c: CommentEntry): void }
   /** 할 일에 딸린 내 차례 질문을 할 일 아래 대화에서 빼고 「에이전트 질문 n · 위에서 답하기」로만 (목록 맨 위에 카드로 따로 두는 RecordBoard, 11/29) */
   liftTurns?: boolean
+  /** 펼친 카드를 한 줄로 접기 (넓은 기록 화면, 12/26). 있으면 상단줄 끝에 접기 단추가 있고, 카드를 눌러도 접는다 */
+  onFold?(c: CommentEntry): void
 }) {
   const active = useSlot(rid, file.target, false).active
   // 409면 다시 읽고 띄운다. 적던 글은 남는다 (기록 줄의 고치기 칸)
@@ -85,7 +89,7 @@ export function RecordList({ rid, file, filter, status, onGo, items: suppliedIte
     {(error ?? askError) && <Banner danger>{error ?? askError}</Banner>}
     {!items.length && suppliedItems === undefined && <Empty className="records-empty">{kindItems.length && status ? (status === '완료' ? t('완료한 기록이 없습니다.', 'No done records.') : t('진행 중인 기록이 없습니다.', 'No records in progress.'))
       : filter === '전체' ? t('아직 기록이 없습니다. 아래에서 적어 보세요.', 'No records yet. Write one below.') : t(`${filter} 기록이 없습니다.`, `No ${kindLabel(filter).toLowerCase()} records.`)}</Empty>}
-    {items.map((c) => <RecordRow key={c.id} active={active === c.id} c={c} hash={file.hash} busy={busy} onGo={() => onGo(c)} chat={chatOf(c.id)}
+    {items.map((c) => <RecordRow key={c.id} active={active === c.id} c={c} hash={file.hash} busy={busy} onGo={() => onGo(c)} onFold={onFold && (() => onFold(c))} chat={chatOf(c.id)}
       asking={asking.has(askKey(rid, file.target, c.id))} onAsk={() => void askClaude(rid, file.target, c.id)}
       onState={(state) => act((w) => w.setState(file.target, c.id, state, file.hash))}
       onPin={(pinned) => act((w) => w.update(file.target, c.id, { pinned, baseHash: file.hash }))}
@@ -120,8 +124,6 @@ export function RecordList({ rid, file, filter, status, onGo, items: suppliedIte
 // 지시로는 바꾸지 않는다 (11/21 안 A: 지시는 에이전트 입력란에서). 예전 지시 기록을 고칠 때만 지시가 보인다
 const EDIT_KINDS = ['메모', '할 일', '질문'] as const satisfies readonly CommentKind[]
 const editKinds = (kind: string): readonly CommentKind[] => kind === '지시' ? [...EDIT_KINDS, '지시'] : EDIT_KINDS
-/** 종류 아이콘 (12/1 「카드 통일」): 질문 물음표 말풍선 · 메모 접힌 종이 · 할 일 목록 · 지시 종이비행기. 접힌 한 줄(RecordBoard)도 같이 쓴다 */
-export const RECORD_KIND_ICON: Record<string, ReactNode> = { 질문: Icon.ask, 지시: Icon.send, '할 일': Icon.todo, 메모: Icon.memo }
 /** 본문줄의 모양: 질문 · 지시는 물음과 딸린 답, 메모는 옅은 글, 할 일은 굵은 한 줄 */
 const CARD_KIND: Record<string, CardKind> = { 질문: 'ask', 지시: 'ask', '할 일': 'todo', 메모: 'memo' }
 
@@ -130,6 +132,8 @@ const unsavedEdits = draftMap<{ edit: RecordEdit; kind: CommentKind }>()
 
 export interface RecordRowProps {
   c: CommentEntry; active: boolean; hash: string; busy: boolean; asking: boolean; onAsk(): void; onGo(): void
+  /** 한 줄로 접기 */
+  onFold?(): void
   onState(state: '대기' | '끝냄'): Promise<boolean>
   /** 위에 고정 · 풀기 (없으면 메뉴에 두지 않는다: 일지 줄) */
   onPin?(pinned: boolean): Promise<boolean>
@@ -157,7 +161,7 @@ export interface RecordRowProps {
  * 본문줄은 종류마다 다르고 딸린 답은 「ㄴ」자 선(RecordThread.tsx), 하단줄은 쓴 이 · 시각 · 상태 글 · 딸린 것 ›(행동 단추 없음).
  * 좁은 기록 칸과 넓은 기록 화면(work)이 같은 자리이고, 넓으면 주요 행동에 이름이 붙는다
  */
-export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo, onState, onPin, picked, onPick, onEdit, onDelete, onReply, rid, file, work = false, showSource = work, dateLabel, journal = false, place, talk: todoTalk, todoText, chat }: RecordRowProps) {
+export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo, onFold, onState, onPin, picked, onPick, onEdit, onDelete, onReply, rid, file, work = false, showSource = work, dateLabel, journal = false, place, talk: todoTalk, todoText, chat }: RecordRowProps) {
   const [talkOpen, setTalkOpen] = useState(false)
   const row = useRef<HTMLElement>(null)
   useEffect(() => { if (active) row.current?.scrollIntoView({ block: 'nearest' }) }, [active])
@@ -245,6 +249,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
       {canReply && !replying && <CardAct icon={Icon.reply} label={t('답하기', 'Reply')} data-ui="답하기" disabled={busy} onClick={() => setReplying(true)} />}
       {(talk || kind === '할 일') && <CardAct icon={done ? Icon.reopen : Icon.check} label={closeLabel} data-ui="기록 완료" disabled={busy} onClick={() => void onState(done ? '대기' : '끝냄')} />}
       <MoreMenu small items={moreItems} disabled={busy} />
+      {onFold && <IconButton sm data-ui="기록 접기" className="tip-end record-fold" data-tip={t('접기', 'Collapse')} aria-label={t('접기', 'Collapse')} aria-expanded onClick={onFold}>{Icon.caret}</IconButton>}
     </CardActions>}
   </>
   const bottom = <>
@@ -270,7 +275,8 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     onClick={(e) => {
       const at = e.target as Element
       if (at.closest('button, input, textarea, a, summary')) return
-      if (!opensTodo) onGo()
+      if (onFold) { if (!at.closest('.todo-talk, .record-thread') && !window.getSelection()?.toString()) onFold() }
+      else if (!opensTodo) onGo()
       // 할 일 아래 대화를 읽거나 글을 끌어 고르는 동안에는 화면을 옮기지 않는다
       else if (!at.closest('.todo-talk') && !window.getSelection()?.toString()) openTodo()
     }}>
@@ -348,14 +354,6 @@ function TodoTalk({ records, busy, actions, onSend, onCancel }: { records: Comme
         </div>
       </div>}
   </div>
-}
-
-/** 할 일의 마감: 글 앞의 「10/20까지 —」를 상단줄의 태그로 (12/26). 지난 마감은 「지남」을 붙인다 */
-function TodoDue({ c, done }: { c: CommentEntry; done: boolean }) {
-  const due = recordDue(c)
-  if (!due) return null
-  const late = !done && due < localDate()
-  return <Tag caution={late} data-ui="할 일 마감">{t(`마감 ${monthDay(due)}`, `Due ${monthDay(due)}`)}{late ? t(' · 지남', ' · overdue') : ''}</Tag>
 }
 
 /** 할 일의 글: 첫 줄이 제목(굵게), 둘째 줄부터 본문 (12/25 사용자 결정 「제목 칸을 따로 두지 않고 첫 줄을 제목으로」) */

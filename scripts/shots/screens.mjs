@@ -52,7 +52,7 @@ export const DEFAULT_SCREENS = [
   // 메모 · 할 일 · 질문 화면 (명세 108): 왼쪽 목차 「기록」의 하위 줄. 머릿줄(수 · 보기 · 묶기 · 선택), 검토할 문서, 문서별 묶음(완료 접기 줄과 같은 머리), 접힌 완료, 입력란. 옛 주소 todo · log도 같은 화면을 연다
   ['records', '#/r/{rid}/records', '작업 기록 목록'],
   // 묶기를 「최근 것 먼저」로 바꾼 한 목록
-  ['records-newest', '#/r/{rid}/records', '작업 기록 목록', '[data-ui="기록 묶기"]=new'],
+  ['records-newest', '#/r/{rid}/records', '작업 기록 목록', ['기록 묶기', '최근 것 먼저']],
   // 프로젝트 정보의 네 쪽 (10/16): 개요 · 현황 · 규칙 · 저장소
   ['info', '#/r/{rid}/info', '노트 정보'],
   ['info-status', '#/r/{rid}/status', '최근 기록'],
@@ -662,7 +662,7 @@ export const DEFAULT_SCREENS = [
   ['task-list-table', '#/r/{rid}/tasks', '작업 줄', ['[data-ui="작업 목록 머리"] .segmented button:first-child', '[data-ui="끝난 작업"] summary']],
   ['task-list-turn', '#/r/{rid}/tasks', '작업 카드', '[data-ui="작업 보기"]=turn'],
   // 접은 모습 (명세 108 C10의 ④ · ⑤): 왼쪽 목차 「기록」을 접으면 부모 줄에 합계, 문서별 묶음 하나를 접은 메모 화면. 왼쪽 목차를 접은 채로 남지만 뒤 화면은 그 줄에 기대지 않는다
-  ['records-folded', '#/r/{rid}/records', '작업 기록 목록', ['[data-ui="기록 묶음"] summary', '[data-ui="기록 블록"]']],
+  ['records-folded', '#/r/{rid}/records', '작업 기록 목록', ['기록 묶기', '문서별 묶기', '[data-ui="기록 묶음"] summary', '[data-ui="기록 블록"]']],
   // 프로젝트의 개념노트 탭으로 연 없는 이름 (11/30 결정 2 B): 탭이 늘어 앞 화면의 기억을 바꾸지 않게 맨 끝
   ['concept-tab-missing', '#/r/{rid}/c/Planar%20map%20coloring', '비슷한 노트 줄'],
   // 보고서 정보의 고친 때 (11/30 8e): 예제 연구가 git이 된 뒤(home-changes)라 작업 파일의 마지막 커밋(codex)이 보인다
@@ -703,7 +703,7 @@ export const DEFAULT_SCREENS = [
   ['verification-pane', '#/r/{rid}/w/workbench%2Fnotes%2Fsmall-planar-colorings%2Fnote.md', '블록 카드', '[data-mode="ext:verification"]'],
   ['verification-empty', '#/r/{rid}/verification', '블록 없음', '[data-ui="종류 고르기"]=definition'],
   // 기록의 딸린 답을 펼친 모습 (12/23): 「ㄴ」자 선이 첫 답부터 마지막 답까지 이어진다. 펼친 것은 기억되므로 맨 끝
-  ['records-thread', '#/r/{rid}/records', '사용자 글', '[data-ui="기록 대화"] button[aria-expanded="false"]'],
+  ['records-thread', '#/r/{rid}/records', '사용자 글', ['[data-ui="한 줄 기록"][data-ui-item="c-20261014-1010"] [data-ui="기록 펼치기"]', '[data-ui="기록 대화"] button[aria-expanded="false"]']],
 ]
 
 // 폰 폭(390)에서 찍는 화면 (10/30, styles/phone.css): 아래 탭 넷 · 패널 하나 · 접힌 표. 옆으로 넘치면 실패
