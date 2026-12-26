@@ -340,12 +340,13 @@ export class FeedbackChats extends SharedChats {
     // state와 함께 온 app(✓)은 시안 복사 · 그림 · 판정을 쓰기 전에 거절한다 (12/2 재검토)
     const appBad = appWithStateError(b)
     if (appBad) throw new WorkbenchError(400, appBad)
+    // 기록에 없는 제 PR이 그 답의 승인으로 합쳐지지 않게 (12/26 독립 검토)
+    if (b.pr && c.pr && !c.merged && b.pr !== c.pr.number) throw new WorkbenchError(409, t(`이 대화의 PR #${c.pr.number}이 아직 합쳐지지 않아 다른 PR을 결과로 적지 않습니다`, `This conversation's own PR #${c.pr.number} is not merged yet, so another PR is not recorded as the result`))
     // 명세만 보내며 새 app(✓)을 달면: 지금 처리의 결과인 PR이 합쳐져 지금 도는 앱에 들어 있음을 앱이 확인한 때만 받는다 (12/2 검토)
     const appChecked = !b.state && freshAppMarks(e.status?.done_when, b.done_when) ? await this.appHasPr(c, e.status?.commit) : false
     let pictures: string[] | undefined
     // 이 처리의 PR: 새로 연 PR, 없으면 다시 맡기 전에 합친 PR (12/25). 다른 대화의 PR이 이미 고쳤으면 보낸 pr이 앞선다 (12/26)
-    const done = resultPr(c)
-    const fixedBy = b.pr ?? done?.number
+    const done = resultPr(c), fixedBy = b.pr ?? done?.number
     if (b.after) {
       if (!this.deps.app || !c.worktree || !c.branch || !done) throw new WorkbenchError(409, t('PR을 연 뒤에 고친 뒤 그림을 받을 수 있습니다', 'Open the PR before asking for the after picture'))
       const png = await this.deps.app.shot(c.worktree, c.branch, b.after)
@@ -502,7 +503,7 @@ export class FeedbackChats extends SharedChats {
   /** 앱 밖 처리와 다른 대화의 PR이 고친 처리의 app(✓) 앞에: 지금 처리의 결과가 PR 번호(#n)이고 그 PR이 합쳐져 지금 도는 앱에 들어 있는가. 아니면 까닭과 함께 던진다 */
   private async outsidePrInApp(commit: string | undefined): Promise<true> {
     const m = /^#(\d+)$/.exec(commit ?? '')
-    if (!m) throw new WorkbenchError(409, t(`지금 처리의 결과(${commit ?? '없음'})가 PR 번호(#n)가 아니라 app(✓)을 받지 않습니다. 고친 PR을 pr로 적어 반영을 다시 보내세요`, `The result of this handling (${commit ?? 'none'}) is not a PR number (#n), so app (✓) is not taken. Record 반영 again with pr = the PR that fixed it`))
+    if (!m) throw new WorkbenchError(409, t(`지금 처리의 결과(${commit ?? '없음'})가 PR 번호(#n)가 아니라 app(✓)을 받지 않습니다. 반영을 pr과 함께 다시 적으세요`, `The result of this handling (${commit ?? 'none'}) is not a PR number (#n), so app (✓) is not taken. Record 반영 again with pr`))
     const v = this.deps.prInApp ? await this.deps.prInApp(Number(m[1])) : undefined
     if (v === true) return true
     throw new WorkbenchError(409, v === false

@@ -322,7 +322,14 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
   it('다른 대화의 PR이 이미 고쳤으면 그 번호를 결과로 적고, 그 PR이 지금 도는 앱에 있을 때만 app(✓)을 받는다 (12/26 피드백 「완료 조건」)', async () => {
     const c = chats.list().find((x) => x.feedback === REWORK && x.merged)!
     const tick = () => chats.feedbackAnswer(c.id, { done_when: [{ text: '목차가 보인다.', pr: true, app: true }] })
-    // 이 대화에 제 PR이 있어도 보낸 번호가 앞선다
+    // 제 PR이 아직 합쳐지지 않았으면 거절하고 아무것도 적지 않는다: 그 답의 승인이 기록에 없는 PR을 합치지 않게
+    const stored = (chats as unknown as { chats: Map<string, { merged?: string }> }).chats.get(c.id)!
+    const sha = stored.merged, before = statusOf(fb)[REWORK]
+    delete stored.merged
+    await expect(chats.feedbackAnswer(c.id, { state: '반영', note: '수정 완료 (#1704)', pr: 1704 })).rejects.toThrow(/#234/)
+    expect(statusOf(fb)[REWORK]).toEqual(before)
+    stored.merged = sha
+    // 제 PR이 합쳐졌으면 보낸 번호가 앞선다
     await chats.feedbackAnswer(c.id, { state: '반영', note: '수정 완료 (#1704)', pr: 1704, done_when: [{ text: '목차가 보인다.', pr: true }] })
     expect(statusOf(fb)[REWORK]).toMatchObject({ state: '반영', commit: '#1704' })
     // 이 대화의 PR이 앱에 있는 것(inApp)으로는 받지 않는다
@@ -340,6 +347,7 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     // pr은 반영과 함께만
     expect(FeedbackAnswerBody.safeParse({ pr: 1704, done_when: [{ text: 'a' }] }).success).toBe(false)
     expect(FeedbackAnswerBody.safeParse({ state: '답변', note: 'x', pr: 1704 }).success).toBe(false)
+    expect(FeedbackAnswerBody.safeParse({ state: '반영', note: 'x', pr: 1704, after: 'sidebar' }).success).toBe(false)
     expect(FeedbackAnswerBody.safeParse({ state: '반영', note: 'x', pr: 1704 }).success).toBe(true)
   })
 
