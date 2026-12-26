@@ -63,13 +63,14 @@ describe('작업 폴더 (실제 git)', () => {
     fs.writeFileSync(path.join(root, 'package.json'), '{"name":"app"}\n'); g(root, 'add', '.'); g(root, 'commit', '-m', 'second'); g(root, 'push', 'origin', 'HEAD:main')
   })
 
-  it('최신 main을 넣고, 브랜치가 갈라진 main의 꾸러미 목록만 따로 만든 폴더에서 깐다', async () => {
+  it('최신 main을 병합하고, 그 main의 꾸러미 목록만 따로 만든 폴더에서 깐다. 커밋하지 않은 고침이 있으면 갈라진 main의 것만 본다', async () => {
+    fs.writeFileSync(path.join(dir, 'new.txt'), 'x')
     const first = await syncClone(root, dir, install)
-    expect(first).toMatchObject({ installed: false }) // 갈라진 커밋에는 package.json이 없다
+    expect(first).toMatchObject({ installed: false, merge: { state: 'dirty' } }) // 갈라진 커밋에는 package.json이 없다
     expect(g(dir, 'rev-parse', 'refs/remotes/origin/main')).toBe(g(root, 'rev-parse', 'HEAD'))
-    g(dir, 'merge', '-q', 'origin/main')
+    fs.rmSync(path.join(dir, 'new.txt'))
     const r = await syncClone(root, dir, install)
-    expect(r).toEqual({ base: g(root, 'rev-parse', 'HEAD'), installed: true, changed: [] })
+    expect(r).toEqual({ base: g(root, 'rev-parse', 'HEAD'), installed: true, changed: [], merge: { state: 'merged', files: [] } })
     expect(installs).toEqual([['apps', 'package.json', 'pnpm-lock.yaml']])
     expect(fs.readFileSync(path.join(dir, 'apps/web/node_modules/mark'), 'utf8')).toBe('1')
     // 잠금 파일이 그대로면 다시 깔지 않는다

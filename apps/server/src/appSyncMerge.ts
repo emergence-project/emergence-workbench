@@ -1,0 +1,117 @@
+/**
+ * app_sync가 main을 작업 폴더의 브랜치에 병합한다 (12/26 피드백 「app_sync」).
+ * 전에는 받기만 하고 병합은 에이전트의 셸이 했다. 격리 안의 셸은 `.claude/` · `.agents/skills/`에 쓰지 못해, main에서 그 파일이 바뀌면 병합이 중간에 실패하고 파일만 남았다.
+ * 앱은 격리 밖에서 돌므로, 이 길로 에이전트가 쓰지 못하는 파일의 글을 바꾸지 못하게 한다:
+ * - 병합은 앱 저장소의 객체로 계산한다 (작업 폴더의 객체 · 설정은 에이전트가 고칠 수 있다). 앱 저장소의 브랜치와 파일은 바꾸지 않고, 잠깐 쓰는 ref만 두었다 지운다.
+ * - 보호하는 파일(GUARDED)은 병합한 결과가 main의 것과 같을 때만, 앱 저장소의 글을 그대로 쓴다. 다르면 아무것도 바꾸지 않고 알린다.
+ * - 나머지 파일은 작업 폴더의 git이 쓴다 (격리에 든 폴더면 gitBox.ts의 좁은 격리 안에서).
+ * 충돌하면 `git merge`가 멈춘 것과 같은 모습(충돌 표시 · MERGE_HEAD)으로 두어 에이전트가 풀고 커밋한다. 쓰다가 실패하면 처음 모습으로 되돌린다.
+ */
+import { randomBytes } from 'node:crypto'
+import path from 'node:path'
+import { isClone } from './appClone.js'
+import { clean } from './appWorktreeTidy.js'
+import { git, gitBuffer, GIT_TIMEOUT, sendBoxed } from './git.js'
+import { readIn, removeIn, writeIn } from './gitBox.js'
+
+/**
+ * - merged: 병합해 커밋했다 · already: 이미 main을 품고 있다
+ * - conflict: files가 충돌했다. 에이전트가 풀고 커밋한다
+ * - dirty: 커밋하지 않은 고침이 있어 병합하지 않았다 · guarded: 보호하는 파일(files)이 main과 다르게 합쳐져 병합하지 않았다 · manual: 옛 worktree라 병합하지 않는다
+ */
+export interface Merged { state: 'merged' | 'already' | 'conflict' | 'dirty' | 'guarded' | 'manual'; files: string[] }
+
+/** 격리 안의 셸이 쓰지 못하는 자리 (agentSandbox.ts와 Claude Code가 스스로 막는 곳). 넓게 잡아도 main의 글은 그대로 들어온다. 맥의 파일 이름은 대소문자를 가리지 않는다 */
+const GUARDED = /^(?:\.claude|\.agents\/skills|\.codex|\.gemini|\.vscode|\.idea)(?:\/|$)|(?:^|\/)(?:\.mcp\.json|\.gitmodules|\.gitconfig|\.ripgreprc|\.(?:bash|zsh)rc|\.(?:bash_|z)?profile)$/iu
+const MAIN = 'refs/remotes/origin/main', TEMP = 'refs/rw-sync'
+const NONE = '000000', FILE = '100644', LINK = '120000', SUB = '160000'
+
+interface Change { path: string; was: string; now: string }
+
+/** 두 커밋 사이에 바뀐 파일과 그 모드 */
+async function changesOf(root: string, from: string, to: string): Promise<Change[]> {
+  const parts = (await git(root, ['diff-tree', '-r', '-z', '--raw', '--no-renames', from, to])).split('\0')
+  const out: Change[] = []
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    const [was = '', now = ''] = parts[i]!.replace(/^:/, '').split(' ')
+    out.push({ path: parts[i + 1]!, was, now })
+  }
+  return out
+}
+
+/** 병합한 tree와, 충돌한 파일의 세 갈래 줄("모드 객체 단계\t경로"). 파일을 바꾸지 않는다 */
+async function mergeTree(root: string, head: string): Promise<{ tree: string; stages: string[] }> {
+  const out = await git(root, ['merge-tree', '--write-tree', '-z', '--no-messages', head, 'origin/main']).catch((e: unknown) => {
+    // 1 = 충돌이 있다: 결과는 그대로 낸다
+    if (e && typeof e === 'object' && Reflect.get(e, 'code') === 1) return String(Reflect.get(e, 'stdout'))
+    throw e
+  })
+  const [tree = '', ...stages] = out.split('\0').filter(Boolean)
+  if (!/^[0-9a-f]{40,64}$/.test(tree)) throw new Error('git merge-tree gave no tree')
+  return { tree, stages }
+}
+
+const checkout = (dir: string, files: string[]) => (files.length ? git(dir, ['checkout-index', '-f', '-z', '--stdin'], { input: files.map((f) => `${f}\0`).join('') }) : undefined)
+
+/** clone의 origin/main은 부르는 쪽(syncClone)이 앱 저장소의 것으로 맞춰 둔다. 앱 저장소의 잠금 안에서 부른다 */
+export async function mergeMain(root: string, dir: string): Promise<Merged> {
+  if (!isClone(dir)) return { state: 'manual', files: [] }
+  const head = await git(dir, ['rev-parse', 'HEAD']), main = await git(root, ['rev-parse', MAIN])
+  if (!/^[0-9a-f]{40,64}$/.test(head)) throw new Error('no commit in the work folder')
+  const id = randomBytes(4).toString('hex'), mine = `${TEMP}/${id}/head`, made = `${TEMP}/${id}/to`
+  try {
+    // 받으면서 git이 객체의 글과 이름이 맞는지 본다. 보내는 쪽은 그 폴더의 격리 안이다
+    await git(root, ['-c', 'protocol.version=2', 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head', ...sendBoxed(dir), dir, `${head}:${mine}`], { timeout: GIT_TIMEOUT.clone })
+    const holds = (a: string, b: string) => git(root, ['merge-base', '--is-ancestor', a, b]).then(() => true, () => false)
+    if (await holds(main, head)) return { state: 'already', files: [] }
+    if (!(await clean(dir))) return { state: 'dirty', files: [] }
+
+    const { tree, stages } = await mergeTree(root, head)
+    const conflicts = [...new Set(stages.map((s) => s.slice(s.indexOf('\t') + 1)))]
+    // 갈라진 뒤 커밋이 없으면 main으로 옮기기만 한다
+    const to = await holds(head, main) ? main : await git(root, ['commit-tree', tree, '-p', head, '-p', main, '-m', 'Merge origin/main'])
+    await git(root, ['update-ref', made, to])
+    const changes = await changesOf(root, head, to), guarded = changes.filter((c) => GUARDED.test(c.path))
+    const ours = new Set((await changesOf(root, main, to)).map((c) => c.path))
+    const blocked = [...new Set([
+      ...guarded.filter((c) => ours.has(c.path) || c.was === LINK || (c.now !== FILE && c.now !== NONE)).map((c) => c.path),
+      ...conflicts.filter((f) => GUARDED.test(f)),
+    ])]
+    if (blocked.length) return { state: 'guarded', files: blocked }
+
+    const texts = new Map<string, Buffer>()
+    for (const c of guarded) if (c.now !== NONE) texts.set(c.path, await gitBuffer(root, ['cat-file', 'blob', `${main}:${c.path}`]))
+    const before = new Map(guarded.map((c) => [c.path, readIn(dir, c.path)]))
+    await git(dir, ['fetch', '--quiet', '--no-tags', '--no-recurse-submodules', '--no-write-fetch-head', root, `+${made}:${TEMP}`], { timeout: GIT_TIMEOUT.clone })
+    // 계산하는 사이 에이전트가 커밋하거나 고쳤으면 덮지 않는다
+    if (await git(dir, ['rev-parse', 'HEAD']) !== head || !(await clean(dir))) return { state: 'dirty', files: [] }
+    const plain = changes.filter((c) => !GUARDED.test(c.path))
+    try {
+      await git(dir, ['read-tree', to])
+      await removeIn(dir, changes.filter((c) => c.now === NONE && c.was !== SUB).map((c) => c.path))
+      await checkout(dir, plain.filter((c) => c.now !== NONE && c.now !== SUB).map((c) => c.path))
+      for (const [f, text] of texts) await writeIn(dir, f, text)
+      if (conflicts.length) {
+        const zero = '0'.repeat(head.length)
+        await git(dir, ['update-index', '-z', '--index-info'], { input: [...conflicts.map((f) => `0 ${zero}\t${f}`), ...stages].map((l) => `${l}\0`).join('') })
+        await writeIn(dir, path.join('.git', 'MERGE_MSG'), 'Merge origin/main\n')
+        await writeIn(dir, path.join('.git', 'MERGE_HEAD'), `${main}\n`)
+      } else {
+        await git(dir, ['update-ref', '-m', 'app_sync: merge origin/main', 'HEAD', to, head])
+      }
+    } catch (e) {
+      await removeIn(dir, [path.join('.git', 'MERGE_HEAD'), path.join('.git', 'MERGE_MSG')])
+      await git(dir, ['read-tree', head])
+      await removeIn(dir, changes.filter((c) => c.was === NONE && c.now !== SUB).map((c) => c.path))
+      await checkout(dir, plain.filter((c) => c.was !== NONE && c.was !== SUB).map((c) => c.path))
+      for (const [f, text] of before) if (text) await writeIn(dir, f, text)
+      throw e
+    }
+    // 새로 만든 색인에는 파일 시각이 없다: 다음 git status가 느리지 않게 채운다
+    await git(dir, ['update-index', '-q', '--refresh']).catch(() => undefined)
+    return { state: conflicts.length ? 'conflict' : 'merged', files: conflicts }
+  } finally {
+    for (const r of [mine, made]) await git(root, ['update-ref', '-d', r]).catch(() => undefined)
+    await git(dir, ['update-ref', '-d', TEMP]).catch(() => undefined)
+  }
+}

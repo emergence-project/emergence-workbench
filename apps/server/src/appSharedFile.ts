@@ -19,5 +19,5 @@ export const sharedDeny = (raw: string, file: string, other = title(raw)): { rea
 /** 보통 판정에 붙이는 알림. 막힌 판정에는 붙이지 않는다 */
 export function withSharedNote(v: Verdict, raw: string, file: string, other = title(raw)): Verdict {
   if (v.kind === 'deny') return v
-  return { ...v, note: `Another app conversation ("${other}") has also changed ${file}, and its pull request was not merged when the app last looked (once a minute). Your edit was made in this conversation's own copy. Keep your change to this file small, and tell the user about the overlap in your report. If the other pull request merges first, call mcp__workbench__app_sync, merge origin/main into your branch and resolve the conflict before you merge yours.` }
+  return { ...v, note: `Another app conversation ("${other}") has also changed ${file}, and its pull request was not merged when the app last looked (once a minute). Your edit was made in this conversation's own copy. Keep your change to this file small, and tell the user about the overlap in your report. If the other pull request merges first, call mcp__workbench__app_sync, which merges main into your branch, and resolve the conflict before you merge yours.` }
 }

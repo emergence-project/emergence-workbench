@@ -95,7 +95,7 @@ export function gitBoxEnv(dir: string, env: NodeJS.ProcessEnv = process.env): Re
 }
 
 /** 작업 폴더의 파일을 바꾸는 명령 하나를 같은 격리 안에서 (rm · mv · tee): 확인한 뒤 링크로 바꿔 놓아도 폴더 밖은 바뀌지 않는다 */
-function change(dir: string, at: string, run: string, args: string[], o: { also?: string; input?: string } = {}): Promise<void> {
+function change(dir: string, at: string, run: string, args: string[], o: { also?: string; input?: string | Buffer } = {}): Promise<void> {
   return new Promise((ok, fail) => {
     const p = execFile('/usr/bin/sandbox-exec', ['-p', gitProfile(dir, at, { run, ...(o.also && { also: o.also }) }), run, ...args], { cwd: '/', timeout: 120_000 }, (e) => (e ? fail(e) : ok()))
     // 명령이 글을 다 읽기 전에 끝나면 EPIPE가 난다. 듣는 곳이 없으면 서버가 꺼진다. 명령의 실패는 위의 콜백이 알린다
@@ -112,7 +112,7 @@ export async function removeIn(dir: string, files: string[]): Promise<void> {
 }
 
 /** 작업 폴더에 파일 하나를 쓴다 */
-export async function writeIn(dir: string, file: string, text: string): Promise<void> {
+export async function writeIn(dir: string, file: string, text: string | Buffer): Promise<void> {
   const to = path.join(dir, file), at = boxed(dir)
   if (!at) { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, text); return }
   await change(dir, at, '/bin/mkdir', ['-p', '--', path.dirname(to)])
