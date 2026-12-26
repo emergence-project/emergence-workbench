@@ -23,6 +23,7 @@ code:
   - packages/core/src/chat-auto.ts
   - packages/core/src/chat-cleanup.ts
   - packages/core/src/chat-envdump.ts
+  - packages/core/src/chat-evaluates.ts
   - packages/core/src/chat-gh.ts
   - packages/core/src/chat-known.ts
   - packages/core/src/chat-loopback.ts
@@ -65,6 +66,7 @@ code:
   - 정해 둔 원격 이름이 아닌 주소와 주고받기(`git fetch https://…` · `git ls-remote …` · `git remote show <주소>`), 원격 주소 정하기(`git remote add` · `set-url`), 이 저장소의 git 설정 쓰기(`git config core.hooksPath …`)는 「외부」입니다. 주소에 읽은 글을 실어 보내거나 git이 돌릴 프로그램을 바꿀 수 있어서입니다(읽기 전용 대화에서는 막습니다).
   - 읽기 전용 대화는 파일이나 git을 고치는 일이 든 줄을 막습니다(12/26). 돌린 명령의 출력은 `/tmp/…`처럼 그대로 적은 임시 폴더의 파일에 받을 수 있습니다. 그 자리를 변수(`$TMPDIR`는 됩니다)나 상대 경로로 적으면 막습니다.
   - 맡긴 일 · 일지 · 흐름 기록 도구도 쓰기로 세어, 읽기 전용 · 계획 승인 전에는 막고 묻기면 묻습니다. 앱 서버의 열쇠는 서버만 쥐고, 앱이 띄우는 git · 에이전트 · 터미널은 물려받지 않습니다.
+- **셸이 다시 계산하는 글**(12/26): zsh의 `printf`(수를 받는 자리 · `-v`)와 `test` · `[`(`-v` · `-t`), 배열의 첨자는 따옴표 안의 글도 식으로 계산하고, 그 안에 적힌 명령을 돌립니다. 중앙 대화가 묻지 않고 돌리는 「상태만 보는 명령」에서 이런 꼴을 뺐습니다. 수 자리에 수만 내놓는지 모르는 치환을 둔 줄(`printf '%d' "$(cat n.txt)"`)과 변수를 바꾸는 `printf -v`도 뺐습니다. 글자 자리(`%s`)와 비교(`-eq`)는 전과 같습니다.
 - 판정은 명령 글을 읽는 것이라 모든 꼴을 막지는 못합니다(무늬로 링크를 가리키기 · 줄 안에서 `cd`로 옮긴 뒤의 상대 경로 · 함께 읽는 폴더에 쓰기 등). 그것은 [OS 격리](#/about/promises/command-sandbox)로 막을 일입니다.
 ### 목적
 - 읽기만 하는 명령까지 묻느라 에이전트가 멈추지 않게 하고, 무엇을 할지 모르는 명령은 사용자에게 묻습니다.
@@ -135,6 +137,7 @@ code:
   - Talking to an address that is not a set remote name (`git fetch https://…`, `git ls-remote …`, `git remote show <address>`), setting a remote address (`git remote add`, `set-url`) and writing this repository's git settings (`git config core.hooksPath …`) count as "outside": they can carry text that was read out in an address or change the program git runs (Read only conversations block them).
   - Read only conversations block a line that changes files or git (12/26). The output of a command can still go to a file in the temporary folder when the path is written out, like `/tmp/…`. A path given through a variable (other than `$TMPDIR`) or as a relative path is blocked.
   - Tools for delegated tasks, the log and flow records count as writing too: blocked in Read only and before a plan is approved, asked in Ask. Only the server holds the app server's key; git, agents and terminals the app starts do not inherit it.
+- **Text the shell evaluates again** (12/26): in zsh, `printf` (number slots and `-v`), `test` and `[` (`-v` and `-t`) and array subscripts evaluate even quoted text as an expression, and run a command written inside it. These forms are no longer "status-only commands", which the central conversation runs without asking. Two more forms are out: a substitution in a number slot that may give more than a number (`printf '%d' "$(cat n.txt)"`), and `printf -v`, which changes a variable. Text slots (`%s`) and comparisons (`-eq`) are as before.
 - The check reads command text, so it cannot stop every form (pointing at a link with a pattern, relative paths after a `cd` inside the line, writing to a folder that is also read, and so on). Those are for [OS isolation](#/about/promises/command-sandbox) to stop.
 ### Purpose
 - Keep agents from stalling on cards for commands that only read, and ask the user about commands whose effect is unknown.

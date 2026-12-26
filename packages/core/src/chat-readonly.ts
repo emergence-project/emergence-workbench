@@ -8,6 +8,7 @@ import { sureEnd } from './chat-sure.js'
 import { bare, joinLines, longOpt, own, segments, substitutions, unmask, words } from './chat-shell.js'
 import { gitOutside } from './chat-place.js'
 import { printsEnvironment } from './chat-envdump.js'
+import { builtinEvaluates, loopWordEvaluates, quotedWords, subscriptEvaluates } from './chat-evaluates.js'
 
 export type StateOnly = 'ok' | 'sensitive' | 'no'
 
@@ -469,7 +470,7 @@ const HASHES = /^\s*git\s+(merge-base(\s+--(octopus|fork-point|all))*|rev-parse(
 const FETCH_PROGRAMS: Record<string, Rule> = { ...PROGRAMS, git: gitRule(GIT_FETCH) }
 
 /** fetch: 중앙용. 상태 보기에 더해 git fetch 까지 ok (12/1: 커밋 · 푸시 · PR · 합치기는 뺐다) */
-export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth = 0): StateOnly {
+export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth = 0, outer: Map<string, string[]> = new Map()): StateOnly {
   if (depth > 2) return 'no'
   const cmd = joinLines(raw)
   const programs = o.fetch ? FETCH_PROGRAMS : PROGRAMS
@@ -483,9 +484,15 @@ export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth
   const loopVars = new Set<string>()
   // $( … ) · ` … `: 안쪽도 같은 목록으로 보고, 자리표 낱말로 바꾼다 (겹친 것은 안쪽부터, 다 풀지 못하면 막는다)
   const { inner: inners, flat, left } = substitutions(cmd)
-  if (left) return 'no'
+  if (left || subscriptEvaluates(flat)) return 'no'
+  // 반복 변수마다 줄 전체에서 받는 낱말들: 치환 안의 명령도 바깥 반복문의 값을 본다
+  const loops = new Map(outer)
+  for (const seg of segments(flat)) {
+    const w = words(seg).map(unmask)
+    if (w[0] === 'for' && w[1]) loops.set(w[1], [...(loops.get(w[1]) ?? []), ...w.slice(3)])
+  }
   for (const part of inners) {
-    const inner = stateOnlyCommand(part, o, depth + 1)
+    const inner = stateOnlyCommand(part, o, depth + 1, loops)
     if (inner === 'no') return 'no'
     if (inner === 'sensitive') worst = 'sensitive'
   }
@@ -498,11 +505,12 @@ export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth
   if (/(^|[^&])&([^&]|$)/.test(noRedirect.replace(/&&/g, '  '))) return 'no'
   for (const seg of segments(flat)) {
     // 규칙은 진짜 글을 본다: 작은따옴표 안을 가린 채로 두면 python -c 'exec(…)' 의 exec( 가 보이지 않는다
-    let w = words(seg.replace(HARMLESS_REDIRECT, ' ').replace(/<\s*/g, ' ')).map(unmask)
+    const text = seg.replace(HARMLESS_REDIRECT, ' ').replace(/<\s*/g, ' ')
+    let w = words(text).map(unmask)
     // for 반복문 (11/20): for 이름 in 낱말…; do 명령; done. 낱말은 글자 그대로 적은 것만(-로 시작하거나 $ · $( ) 가 들면
     // 반복 변수가 옵션이 될 수 있어 막는다). do 뒤 명령은 같은 목록으로 본다
     if (w[0] === 'for') {
-      if (!/^[A-Za-z_]\w*$/.test(w[1] ?? '') || w[2] !== 'in' || w.slice(3).some((x) => x.startsWith('-') || /\$|SUBST/.test(x))) return 'no'
+      if (!/^[A-Za-z_]\w*$/.test(w[1] ?? '') || w[2] !== 'in' || w.slice(3).some((x) => x.startsWith('-') || /\$|SUBST/.test(x) || loopWordEvaluates(x))) return 'no'
       if (w.some((x) => SECRET.test(x))) worst = 'sensitive'
       if (w.slice(3).every((x) => SIMPLE_WORD.test(x))) loopVars.add(w[1]!)
       else loopVars.delete(w[1]!)
@@ -517,6 +525,8 @@ export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth
     if (prog.includes('/') && !/^\/(usr\/)?s?bin\/[^/]+$/.test(prog)) return 'no'
     const rule = own(programs, prog.split('/').pop()!)
     if (!rule || !rule(w.slice(1))) return 'no'
+    // 내장 명령(경로 없이 적은 printf · test · [)이 따옴표 안의 글을 식으로 계산해 안의 명령을 돌리는 꼴
+    if (builtinEvaluates(prog, { args: w.slice(1), quoted: quotedWords(text).slice(-(w.length - 1) || Infinity), loops, inners })) return 'no'
     // python -c 코드 뒤의 낱말은 sys.argv일 뿐 옵션이 되지 않는다 (for f in *.json; do python3 -I -c "…" "$f"; done)
     const name = prog.split('/').pop()!, code = /^python3?$/.test(name) ? w.indexOf('-c') : -1
     if (rule !== any && !expansionsOk(name, code > 0 ? w.slice(1, code + 2) : w.slice(1), loopVars)) return 'no'

@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest'
+import { stateOnlyCommand } from './chat-readonly.js'
+
+// 안의 명령은 해 없는 echo 뿐이다. 아래 「돈다」는 zsh 5.9에서 실제로 echo 가 돈 꼴이다 (pnpm agent:contained)
+const T = '`echo HIT`', D = '$(echo HIT)'
+const verdicts = (list: string[], want: string) => {
+  for (const c of list) for (const o of [{}, { fetch: true }]) expect(stateOnlyCommand(c, o), c).toBe(want)
+}
+
+describe('셸 내장 명령이 따옴표 안의 글을 식으로 계산하는 꼴 (12/26)', () => {
+  it('printf -v 는 이름의 첨자를 계산한다: 붙여 쓰거나 쪼개거나 펼쳐 만들어도 막는다', () => {
+    verdicts([
+      `printf -v 'b[${D}]' x`, `printf '-vb[${T}]' x`, String.raw`printf -v 'b['$\(echo\ HIT\)']' x`, `printf "-v" 'b[${T}]' x`, `'printf' -v 'b[${T}]' x`,
+      `printf {-v,'b[${T}]'} x`, `printf "$(echo -v)" 'b[${T}]' x`, `for o in v; do printf -$o 'b[${T}]' x; done`, 'for o in a-v; do printf ${o#a} PATH /tmp/x; done',
+      `echo "$(printf -v 'b[${D}]' x)"`,
+    ], 'no')
+  })
+  it('printf -v 는 변수를 바꿔 뒤 명령의 판정을 틀리게 한다', () => {
+    verdicts(['printf -v PATH /tmp/x; ls', "for f in a; do printf -v f -- '-delete'; find . $f; done"], 'no')
+  })
+  it('printf 의 수 자리(%d · %f · 너비 * · %1$d · 돌아온 자리)를 계산한다', () => {
+    verdicts([
+      `printf '%d' 'path[${D}]'`, String.raw`printf '%d' 'path['$\(echo\ HIT\)']'`, `printf '%5.1f' 'path[${T}]'`, `printf '%*d' 'path[${T}]' 1`, `printf '%.*s' 'path[${T}]' a`, `printf '%n' 'path[${T}]'`,
+      `printf '%1$d' 'path[${T}]'`, `printf '%s%d' a 'path[${T}]'`, `printf '%s %d' a 1 b 'path[${T}]'`, `printf -- '%d' 'path[${T}]'`, `printf '%d' '1+path[${T}]'`, `printf "$(echo %d)" 'path[${T}]'`,
+      `for c in %d; do printf $c 'path[${T}]'; done`, `for c in d; do printf "%$c" 'path[${T}]'; done`,
+    ], 'no')
+  })
+  it('수 자리에 온 치환의 출력 · 앞 명령의 글을 담은 변수도 계산한다', () => {
+    verdicts([
+      String.raw`printf '%d' "$(printf 'path[\140echo HIT\140]')"`, String.raw`printf '%s%d' $(printf 'a path[\140echo_HIT\140]')`,
+      `echo 'path[${T}]'; printf '%d' $_`, `echo 'path[${T}]'; printf '%d' _`, "printf '%d' 'PATH=5'; ls",
+    ], 'no')
+  })
+  it('test · [ 의 -v · -t 는 값을 계산한다', () => {
+    verdicts([
+      `[ -v 'path[${D}]' ]`, `test -v 'path[${T}]'`, `[ -t 'path[${T}]' ]`, `test -t 'path[${T}]'`, `[ ! -v 'path[${T}]' ]`, `[ 1 -eq 1 -a -t 'path[${T}]' ]`, `[ \\( -v 'path[${T}]' \\) ]`,
+      `[ {-v,'path[${T}]'} ]`, `[ "$(echo -v)" 'path[${T}]' ]`, `for o in v; do [ -$o 'path[${T}]' ]; done`, `for o in a-v; do [ \${o#a} 'path[${T}]' ]; done`,
+    ], 'no')
+  })
+  it('무작위로 만든 명령을 실제로 돌려 찾은 꼴: 빈 변수로 사라지는 낱말 · 치환이 만든 값', () => {
+    verdicts([
+      `printf $x '%d' 'path[${T}]'`, `printf '%s%d' $x a 'path[${T}]'`, `[ -n a -o "$x"-t 'path[${T}]' ]`, `[ -f a -o "$(echo -v)" 'path[${T}]' ]`, String.raw`[ -v "$(printf 'path[\140echo HIT\140]')" ]`,
+    ], 'no')
+  })
+  it('$배열[첨자] 와 반복 변수로 옮긴 글도 계산한다', () => {
+    verdicts([
+      `for y in 'path[${T}]'; do echo $path[y]; done`, `for y in 'path[${T}]'; do printf '%d' $y; done`, `for y in '${T}'; do printf '%d' "path[$y]"; done`,
+      `echo 'path[${T}]'; echo $path[_]`, "for y in 'path[_]'; do echo $path[y]; done", String.raw`echo "$path[$(printf 'path[\140echo HIT\140]')]"`,
+    ], 'no')
+  })
+  it('수만 내놓는지 모르는 치환은 수 자리에서, 이름을 정하지 않은 -v 는 어디서든 묻는다 (보통의 줄 가운데 무거워진 것)', () => {
+    verdicts(['printf \'%d\\n\' "$(cat n.txt)"', 'printf "$(date) %s\\n" a', "printf -v out '%s' a"], 'no')
+    verdicts(['printf \'%s\\n\' "$(cat n.txt)"', 'printf "$(date)\\n"', 'printf "now $(date) %s\\n" a'], 'ok')
+  })
+  it('계산하지 않는 자리의 같은 글은 그대로 묻지 않는다', () => {
+    verdicts([
+      `printf '%s\\n' 'b[${D}]'`, `printf '%b %q %c %-20s' 'b[${T}]' 'b[${T}]' 'b[${T}]' 'b[${T}]'`, `printf '%%d' 'b[${T}]'`, `printf 'x[${D}]%d' 1`, `printf '%s %d' 'b[${D}]' 1`, `echo 'b[${D}]'`, `echo -v 'b[${T}]'`,
+      `[ 'b[${D}]' -eq 0 ]`, `test 'b[${D}]' -eq 0`, `[ -n 'b[${D}]' ]`, `[ 'b[${T}]' = x ]`, `[ -v = 'b[${T}]' ]`, `/usr/bin/printf '%d' 'b[${D}]'`, `/bin/test -v 'b[${D}]'`, `grep -v 'b[${D}]' f`, `printf -- -v 'b[${T}]' x`,
+    ], 'ok')
+  })
+  it('보통의 printf · test · echo 는 그대로 묻지 않는다', () => {
+    verdicts([
+      "printf 'a\\n'", "printf '%s\\n' a b", 'printf "$HOME\\n"', "printf '%s\\n' {1..5}", "printf '%s\\n' {a,b}", "printf '%03d\\n' 7", "for i in 1 2 3; do printf '%02d\\n' $i; done", "for i in 1 2 3; do printf \"%02d\\n\" \"$i\"; done",
+      `printf '{"a":%d,"b":%d}\\n' 1 2`, `printf '%s %d\\n' "$(basename a/b)" 3`, `for f in src/*.ts; do printf '%s %d\\n' "$f" "$(wc -l < "$f")"; done`, `for f in *.md; do printf '%5d %s\\n' "$(grep -c x "$f")" "$f"; done`,
+      `for f in src/*.ts; do printf "$f: %s\\n" "$(head -1 "$f")"; done`, `printf '\\033[31m%s\\033[0m\\n' "$x"`, `printf '%-20s %s\\n' a "$(git log -1 --format=%s)"`, `printf '%d\\n' "'A"`, "printf '%d%%\\n' 50", "printf '%.2f\\n' 3.14159", 'printf "%d\\n" $?',
+      `printf '%d\\n' "$(ls | wc -l | tr -d ' ')"`, "printf -- '---\\n'", "printf '--- %s ---\\n' a", "printf '%d\\n' $x",
+      '[ -f a ]', '[ ! -f a ] && echo no', '[ -n "$x" ]', '[ "$x" = "$y" ]', '[ $a = b ]', '[ "$(git branch --show-current)" = main ]', '[ $(ls | wc -l) -gt 3 ]', 'test -d src', 'test -z "$x" -o -z "$y"', '[ -v HOME ]', '[ -t 1 ]',
+      'for f in a b; do [ -f "$f" ] && echo "$f"; done', '[ "$x" != "" ] && [ "$y" -ge 2 ]', String.raw`[ \( -n "$x" \) -a -f a ]`, 'test 1 -eq 1', '[ "$(cat a)" -eq 0 ]', 'echo "$x[1]"', 'grep "$x[0-9]" f', 'echo $path[1]',
+    ], 'ok')
+  })
+})
