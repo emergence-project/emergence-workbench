@@ -1,11 +1,11 @@
-import { execFile, spawn } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { buildFrontMatter, buildSettingTex, canonicalNoteFile, isBodyOnly, sameNoteFile, latexTitle, markdownToLatex, markRecords, resolveRecordMarks, PDF_RECORDS_PREAMBLE, type RecordMark, MD_PREAMBLE, parseLatexErrors, type Author, parseSynctexEdit, parseSynctexView, type LatexTemplate, type PdfBox, frontMatterLines } from '@rw/core'
 import { hashOf, writeAtomic, isInside } from './fsutil.js'
 import { hasFrontMatter, hasMaketitle, needsBodyOnly, NOTE_MACROS } from './noteBody.js'
-import { COMPILE_STOPPED, compileStopped, isCompletePdf, noLatexmk, type CompileResult, type Engine } from './latex.js'
+import { COMPILE_STOPPED, compileStopped, isCompletePdf, noLatexmk, spawnLatexmk, type CompileResult, type Engine } from './latex.js'
 import { placeTemplateFiles, SHARED_MACROS, templateFilePath } from './latexFiles.js'
 import { beginInputs, fileStamp, finishInputs, inputsChanged, recordedInputs, type PdfState, type ShownPdf, type SuccessfulInputs } from './manuscriptFreshness.js'
 import { bibliographyLines, libraryCitedBib, LIBRARY_CITED_BIB, noteBibFiles } from './noteBib.js'
@@ -14,6 +14,7 @@ import { readNoteMeta, type NoteMeta } from './noteMeta.js'
 import { assertRealInside, isMarkdownNote, WorkbenchError, type NoteKind, type SaveResult, type Workbench } from './workbench.js'
 import { withBlocks } from './noteBlocks.js'
 import { t } from './i18n.js'
+import { withOutside } from './texBox.js'
 import { addHighlightQuads, noteRecordMarks, XDVIPDFMX_PLAIN, type RecordScope } from './pdfRecords.js'
 import type { ManuscriptPart } from '@rw/core/contract/research'
 import { NOTE_ASSET } from '@rw/core/contract/notes'
@@ -482,20 +483,16 @@ async function doCompile(wb: Workbench, key: string, readOptions: () => Manuscri
     // 기록 하이라이트를 넣으면 컴파일 뒤 주석을 손보도록 객체 스트림 없이 만든다 (addHighlightQuads)
     const quads = explicit.marks.length > 0 && engine === 'xelatex'
     const args = ['-norc', ...(lastFailed || sourceChanged ? ['-g'] : []), ...(quads ? ['-e', XDVIPDFMX_PLAIN] : []), `-${engine}`, '-recorder', '-synctex=1', '-interaction=nonstopmode', '-file-line-error', '-f', `-outdir=${out}`, `-jobname=${base}`, target]
-    const code = await new Promise<number>((resolve) => {
-      // 원고 폴더에서 돌려 \input·그림 경로가 원래대로 풀리게 하고, bibtex가 원고 폴더의 .bib를 찾게 한다.
-      // 빌드 폴더를 앞에 두어 감싸는 main의 \input{setting}이 빌드 폴더의 setting.tex를 찾는다
-      const child = spawn('latexmk', args, { cwd: dir, env: { ...process.env, max_print_line: '10000', BIBINPUTS: `${dir}${path.delimiter}`, TEXINPUTS: target === path.basename(main) ? `${dir}${path.delimiter}` : `${out}${path.delimiter}${dir}${path.delimiter}` }, stdio: 'ignore' })
-      let stopped = false
-      const timer = setTimeout(() => { stopped = true; child.kill('SIGKILL') }, COMPILE_TIMEOUT_MS)
-      child.on('close', (c) => { clearTimeout(timer); resolve(stopped ? COMPILE_STOPPED : c ?? -1) })
-      child.on('error', () => { clearTimeout(timer); resolve(-1) })
-    })
+    // 읽어도 되는 곳은 프로젝트와 라이브러리. 빌드 폴더는 프로젝트 안이다
+    const readable = [repo, ...(options.libraryBib ? [path.dirname(options.libraryBib)] : [])]
+    // 원고 폴더에서 돌려 \input·그림 경로가 원래대로 풀리게 하고, bibtex가 원고 폴더의 .bib를 찾게 한다.
+    // 빌드 폴더를 앞에 두어 감싸는 main의 \input{setting}이 빌드 폴더의 setting.tex를 찾는다
+    const code = await spawnLatexmk(args, dir, readable, { BIBINPUTS: `${dir}${path.delimiter}`, TEXINPUTS: target === path.basename(main) ? `${dir}${path.delimiter}` : `${out}${path.delimiter}${dir}${path.delimiter}` }, COMPILE_TIMEOUT_MS)
     const logFile = path.join(out, `${base}.log`)
     const log = fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : ''
     const problems = parseLatexErrors(log, dir).map((p) => {
       const abs = path.isAbsolute(p.file) ? p.file : path.resolve(dir, p.file)
-      return { ...p, file: isInside(repo, abs) ? path.relative(repo, abs) : p.file, inBlock: false }
+      return { ...p, message: withOutside(p.message, dir, readable), file: isInside(repo, abs) ? path.relative(repo, abs) : p.file, inBlock: false }
     })
     const pdf = path.join(out, `${base}.pdf`)
     if (quads && isCompletePdf(pdf)) addHighlightQuads(pdf)
