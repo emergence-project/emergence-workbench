@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { CommentEntry, RecordFile } from './api/comments'
 import { INSTRUCTION_KIND, matchView, RecordBoard, useBoardState, type RecordView } from './RecordBoard'
 import { lineParts } from './RecordLine'
-import { SIDE_KINDS } from './recordsPanelHelpers'
+import { flatRecords, placeGroups, SIDE_KINDS } from './recordsPanelHelpers'
 
 // 넓은 화면은 종류별 세 칸의 작은 카드이고, 펼친 것만 기록 카드다 (12/26)
 // 기록 카드 속(답 · 입력란)은 RecordList가 맡는다: 여기서는 어느 기록이 어느 차례로 놓이는지만 본다
@@ -36,6 +36,15 @@ describe('메모 · 할 일 · 질문 화면 (명세 108 C4)', () => {
     expect(h.match(/data-ui="작은 기록 카드"/g)).toHaveLength(3)
     // 칸 안은 최근 것부터
     expect(h.indexOf('글 c-20261013-0900')).toBeLessThan(h.indexOf('글 c-20261012-0900'))
+  })
+  it('노트에 달린 카드는 그 노트로 가는 링크 칩이 있고, 프로젝트의 카드는 없다', () => {
+    const h = html()
+    expect(h.match(/data-ui="기록이 달린 곳 열기"/g)).toHaveLength(2)
+    expect(h).toContain('title="가 열기"')
+  })
+  it('노트별: 노트마다 한 칸, 내 차례가 있는 노트가 앞, 프로젝트는 끝', () => {
+    const many = [file('project', '연구', [entry('c-20261019-0900')]), file('note-b', '노트 나', [entry('c-20261018-0900')]), file('note-c', '노트 다', [entry('c-20261019-0800')]), ...files.slice(0, 1)]
+    expect(placeGroups(flatRecords(many, new Set(SIDE_KINDS), 'new').open).map((g) => g.file.target)).toEqual(['note-a', 'note-c', 'note-b', 'project'])
   })
   it('내 차례 탭은 내 차례가 있는 칸만', () => {
     const h = html({ view: 'turn' })

@@ -136,6 +136,15 @@ export function recordRoute(rid: string, file: Pick<RecordFile, 'target' | 'sour
   return part ? { page: 'part', rid, file: part } : null
 }
 
+/** 노트별 칸의 묶음과 차례: 내 차례가 있는 곳 → 가장 최근 기록이 새로운 곳, 프로젝트에 남긴 기록은 끝. 묶음 안은 받은 차례 그대로 */
+export function placeGroups(rows: readonly RecordAt[]): { file: RecordFile; rows: RecordAt[] }[] {
+  const by = new Map<string, { file: RecordFile; rows: RecordAt[] }>()
+  for (const r of rows) { const g = by.get(r.file.target); if (g) g.rows.push(r); else by.set(r.file.target, { file: r.file, rows: [r] }) }
+  const rank = (g: { file: RecordFile; rows: RecordAt[] }) => g.file.target === 'project' ? 2 : g.rows.some((r) => isUserTurnRecord(r.c)) ? 0 : 1
+  const latest = (g: { rows: RecordAt[] }) => g.rows.reduce((m, r) => (r.c.id > m ? r.c.id : m), '')
+  return [...by.values()].sort((a, b) => rank(a) - rank(b) || latest(b).localeCompare(latest(a)))
+}
+
 /** PDF 쪽에 붙은 기록은 원문과 주소를 공유하되 결과 PDF 탭에서 보여 준다. */
 export function recordPdfTab(file: Pick<RecordFile, 'target' | 'source'>, manuscriptKeyOf: (target: string) => string | undefined): Tab | null {
   if (file.target === 'manuscript' || file.target.startsWith('manuscript-')) {

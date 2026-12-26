@@ -10,14 +10,15 @@ import { askConfirm } from './askText'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { RecordList, type RecordPlaceOf } from './RecordList'
 import { RecordLine } from './RecordLine'
-import { RecordColumn, RecordTile } from './RecordColumns'
+import { RecordColumn, RecordPlaceColumn, RecordTile } from './RecordColumns'
 import { RecordHead } from './RecordHead'
 import { RECORD_KIND_ICON } from './recordKindIcon'
 import { cardClass, CardLabel } from './parts/Card'
 import { useRecordActions, type RecordWrites } from './useRecordActions'
-import { flatRecords, hasNewAnswer, isDoneRecord, isTalkKind, isUserTurnRecord, recordDue, recordKind, recordRuns, recordWhen, SIDE_KINDS, sideKindOf, wideKindOf, type RecordAt, type SideKind, type SideOrder } from './recordsPanelHelpers'
+import { flatRecords, placeGroups, hasNewAnswer, isDoneRecord, isTalkKind, isUserTurnRecord, recordDue, recordKind, recordRuns, recordWhen, SIDE_KINDS, sideKindOf, wideKindOf, type RecordAt, type SideKind, type SideOrder } from './recordsPanelHelpers'
 import { kindLabel, recordTitleLabel } from './recordLabels'
 import { placesOf } from './workRecords'
+import { store, str } from './store'
 import { qk } from './queries'
 import { liveChat } from './recordChat'
 import { Empty } from './parts/Empty'
@@ -47,6 +48,9 @@ export function matchView({ file, c }: RecordAt, view: RecordView, working: (r: 
   const day = recordDay(c.id)
   return isTalkKind(c.kind) && !isDoneRecord(c) && day !== '' && day < isoDay(new Date(now.getTime() - OLD_DAYS * 86_400_000))
 }
+/** 넓은 화면의 칸을 나누는 기준 (12/26 사용자 「노트별로 모아보기」): 종류별 세 칸 · 노트별 칸. 고른 것을 기억한다 */
+export type RecordGroup = 'kind' | 'place'
+const GROUP_KEY = 'rw-records-group'
 /** 목록 안에서 기록 하나를 가리키는 이름 (여럿 선택 · 펼친 완료 줄) */
 export const pickKey = (target: string, id: string) => `${target}\n${id}`
 
@@ -61,7 +65,9 @@ export function useBoardState(first?: () => RecordView) {
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null)
   // 보기 (넓은 화면만, 머릿줄)
   const [view, setView] = useState<RecordView>(first ?? 'all')
-  return { kinds, setKinds, order, setOrder, doneOpen, setDoneOpen, unfolded, setUnfolded, picked, setPicked, view, setView }
+  const [group, setGroupState] = useState<RecordGroup>(() => store.get(GROUP_KEY, 'kind', str) === 'place' ? 'place' : 'kind')
+  const setGroup = (g: RecordGroup) => { store.set(GROUP_KEY, g); setGroupState(g) }
+  return { group, setGroup, kinds, setKinds, order, setOrder, doneOpen, setDoneOpen, unfolded, setUnfolded, picked, setPicked, view, setView }
 }
 export type BoardState = ReturnType<typeof useBoardState>
 
@@ -80,8 +86,8 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   rid: string; state: BoardState; files: RecordFile[]; allKinds: readonly BoardKind[]; showSource: boolean
   placeOf?: RecordPlaceOf; onOpen(file: RecordFile, c?: CommentEntry): void
   wide?: boolean
-  /** 넓은 화면의 칸마다 ＋: 그 종류로 입력란을 연다 */
-  onAdd?(kind: SideKind): void
+  /** 넓은 화면의 칸마다 ＋: 그 종류로(종류별), 그 노트에(노트별) 입력란을 연다 */
+  onAdd?(kind: SideKind, file?: RecordFile): void
   /** 맨 위 묶음 (검토 대기 문서): 거르지 않을 때만. turns = 그 가운데 내 차례 수 (없으면 count 전부, 명세 59) */
   top?: { node: ReactNode; count: number; turns?: number } | null
   between?: ReactNode; head?: ReactNode
@@ -146,12 +152,17 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   /** 종류별 세 칸 (12/26): 질문 · 할 일 · 메모를 나란히. 칸 안은 내 차례 · 고정 · 최근 것, 할 일은 마감이 이른 것부터. 고르거나 거른 때는 빈 칸을 뺀다 */
   const columns = () => {
     const cols = COLUMNS.map((kind) => ({ kind, rows: kind === '할 일' ? viewed(flatRecords(files, new Set([kind]), 'due', kindOf).open) : flat.open.filter((r) => matchView(r, `kind:${kind}`, working)) })).filter((x) => x.rows.length || view === 'all' || view === `kind:${x.kind}`)
-    return <div className={`record-cols n${cols.length}`} data-ui="기록 세 칸">{cols.map((x) => <RecordColumn key={x.kind} {...x} isOpen={(r) => unfolded.has(pickKey(r.file.target, r.c.id))} onAdd={() => onAdd?.(x.kind)} render={(r) => {
-      const k = pickKey(r.file.target, r.c.id)
-      if (!pick && unfolded.has(k)) return card(r)
-      return <RecordTile key={k} rid={rid} r={r} working={working(r)} busy={quick.busy} picked={picked?.has(k)} onPick={pick ? () => pick.toggle(r.file)(r.c) : undefined} onOpen={() => unfold(r, true)} onDone={() => close(r)} />
-    }} />)}</div>
+    return <div className={`record-cols n${cols.length}`} data-ui="기록 세 칸">{cols.map((x) => <RecordColumn key={x.kind} {...x} isOpen={isOpen} onAdd={() => onAdd?.(x.kind)} render={(r) => tile(r)} />)}</div>
   }
+  const isOpen = (r: RecordAt) => unfolded.has(pickKey(r.file.target, r.c.id))
+  const tile = (r: RecordAt, byPlace = false) => {
+    const k = pickKey(r.file.target, r.c.id)
+    if (!pick && unfolded.has(k)) return card(r)
+    return <RecordTile key={k} rid={rid} r={r} byPlace={byPlace} working={working(r)} busy={quick.busy} picked={picked?.has(k)} onPick={pick ? () => pick.toggle(r.file)(r.c) : undefined} onOpen={() => unfold(r, true)} onDone={() => close(r)} onGo={() => onOpen(r.file, r.c)} />
+  }
+  /** 노트별 칸 (12/26): 기록이 있는 노트마다 한 칸. 내 차례가 있는 노트, 최근에 기록이 생긴 노트가 앞이고 프로젝트에 남긴 기록은 끝이다 */
+  const places = () => <div className="record-cols by-place" data-ui="기록 노트별 칸">{placeGroups(flat.open).map(({ file, rows }) =>
+    <RecordPlaceColumn key={file.target} file={file} rows={rows} isOpen={isOpen} onOpenPlace={() => onOpen(file)} onAdd={() => onAdd?.('메모', file)} render={(r) => tile(r, true)} />)}</div>
   // 여럿을 한꺼번에 (11/28): 화면이 본 판의 hash로 시작해, 쓸 때마다 돌려받은 hash를 이어 쓴다. 그사이 바깥에서 바뀐 파일은 거기서 멈추고 다시 읽는다
   const bulk = useRecordActions(rid, { report: 'flash' })
   const pickedRows = picked ? [...everything.open, ...everything.done].filter((r) => picked.has(pickKey(r.file.target, r.c.id))) : []
@@ -214,7 +225,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
       {/* 내 차례 · 고정 · 나머지를 따로 이어 붙인다: 할 일에 딸린 내 차례 질문이 그 할 일과 한 덩어리가 되면 할 일 아래로 숨는다 */}
       {shownCount > 0 && <div className="record-flat">
         {above?.node}
-        {!wide ? <>{runs(turnRows)}{runs(pinnedRows)}{runs(restRows)}</> : columns()}
+        {!wide ? <>{runs(turnRows)}{runs(pinnedRows)}{runs(restRows)}</> : state.group === 'place' ? places() : columns()}
       </div>}
       {ready && !shownCount && <Empty className="records-empty">{filtered ? t('고른 기록이 없습니다.', 'No records match.') : doneCount ? t('남은 기록이 없습니다.', 'No open records.') : emptyText}</Empty>}
       {/* 완료한 것은 맨 아래에 접어 둔다 (11/21 시안 코멘트) */}

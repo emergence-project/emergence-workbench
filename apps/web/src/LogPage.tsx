@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { type CommentEntry, type ProjectInfo, type RecordFile, type ResearchSummary } from './api'
 import { reviewStatusLabel } from './reviewStatus'
 import { revealComment } from './Comments'
-import { isDoneRecord, recordRoute, SIDE_KINDS } from './recordsPanelHelpers'
+import { isDoneRecord, recordRoute, SIDE_KINDS, type SideKind } from './recordsPanelHelpers'
 import { isRecordPlace, pickKey, RecordBoard, INSTRUCTION_KIND, useBoardState, type BoardKind, type RecordView } from './RecordBoard'
 import { RecordComposer } from './RecordsPanel'
 import { requestRecordComposer } from './RecordContext'
@@ -38,6 +38,7 @@ export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
   // 오른쪽 사이드바의 넓게 보기 · 할 일 목록 › · 첫 화면 할 일이 고른 곳이나 종류로 연다 (한 번만 읽고 지운다)
   const board = useBoardState(() => placeView() ?? viewOf(readRecordFilter()))
   const { setView, setDoneOpen, setUnfolded } = board
+  const [aim, setAim] = useState<string | null>(null)
   useEffect(() => { forgetKinds(); clearRecordPlace() }, [])
   useEffect(() => {
     const kinds = (e: Event) => { setView(viewOf((e as CustomEvent<string>).detail)); forgetKinds() }
@@ -85,12 +86,19 @@ export function WorkPage({ rid, summary, firstPartOf, onOpenPdf }: {
   // 남길 곳: 「보기」에서 고른 곳, 아니면 이 프로젝트
   const place = board.view.startsWith('place:') ? board.view.slice(6) : null
   const placeFile = isRecordPlace(files, place) ? files.find((f) => f.target === place) : undefined
-  const target = placeFile ? { target: placeFile.target, title: placeFile.title, source: placeFile.source } : { target: 'project', title: summary.research.title }
+  // 노트별 칸의 ＋로 고른 노트 (거르지 않을 때)
+  const aimFile = isRecordPlace(files, aim) ? files.find((f) => f.target === aim) : undefined, into = placeFile ?? (place ? undefined : aimFile)
+  const target = into ? { target: into.target, title: into.title, source: into.source } : { target: 'project', title: summary.research.title }
+  const add = (kind: SideKind, file?: RecordFile) => {
+    setAim(file?.target ?? null)
+    const to = file && file.target !== 'project' ? { target: file.target, title: file.title, source: file.source } : placeFile ? target : { target: 'project', title: summary.research.title }
+    requestRecordComposer(rid, to, undefined, { kind, text: '' })
+  }
   return (
     <div className="ws-doc" data-ui="기록 화면">
       <section className="pane records-panel records-page">
         {/* 안 올린 기록 줄은 머릿줄 아래에: 저장할 때마다 30초쯤 보였다 사라져도 머릿줄은 그 자리에 있다 */}
-        <RecordBoard rid={rid} state={board} files={files} allKinds={WIDE_KINDS} showSource wide onOpen={openRecord} onAdd={(kind) => requestRecordComposer(rid, target, undefined, { kind, text: '' })} listUi="작업 기록 목록"
+        <RecordBoard rid={rid} state={board} files={files} allKinds={WIDE_KINDS} showSource wide onOpen={openRecord} onAdd={add} listUi="작업 기록 목록"
           between={<PendingRecords rid={rid} />}
           top={reviews.length ? { count: reviews.length, node: <Reviews rid={rid} list={reviews} /> } : null}
           ready={recordsShown && !recordsError}

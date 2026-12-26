@@ -18,7 +18,7 @@ const MORE: [RecordView, string, string][] = [
 ]
 
 /**
- * 메모 · 할 일 · 질문 화면의 머릿줄 (12/26): 모두 · 내 차례는 수와 함께 탭으로, 나머지 거르기는 오른쪽 기록 칸과 같은 아이콘 메뉴에 둔다. 종류는 아래 세 칸이 보인다.
+ * 메모 · 할 일 · 질문 화면의 머릿줄 (12/26): 모두 · 내 차례는 수와 함께 탭으로, 나머지 거르기는 오른쪽 기록 칸과 같은 아이콘 메뉴에 둔다. 칸을 종류별로 나눌지 노트별로 나눌지는 필터 옆에서 고른다.
  * 메뉴에서 고른 거르기는 탭 옆에 이름과 ×로 보인다
  */
 export function RecordHead({ state, view, total, turns, count, places, doneCount, children }: {
@@ -40,6 +40,9 @@ export function RecordHead({ state, view, total, turns, count, places, doneCount
     </Segmented>
     {named && <Button sm data-ui="필터 풀기" aria-label={t(`${named} 필터 풀기`, `Clear filter: ${named}`)} onClick={all}>{named}{Icon.x}</Button>}
   </>}>
+    <Segmented small role="radiogroup" aria-label={t('묶기', 'Group')} data-ui="기록 묶기">
+      {([['kind', t('종류별', 'By kind')], ['place', t('노트별', 'By note')]] as const).map(([v, label]) => <button key={v} type="button" role="radio" aria-checked={state.group === v} className={state.group === v ? 'on' : ''} data-ui="기록 묶기 고르기" data-ui-item={v} onClick={() => state.setGroup(v)}>{label}</button>)}
+    </Segmented>
     <MoreMenu small icon={Icon.filter} tip={t('필터', 'Filter')} ui="기록 필터" on={!!named} items={items} />
     {children}
   </PageHead>
