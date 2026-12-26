@@ -278,6 +278,15 @@ describe('앱이 저장소와 GitHub에서 읽는 것', () => {
     await press(); await settle()
     expect(await files()).toEqual([FILE])
   }), 60_000)
+  it('한 번 더 한 승인을 되돌리면 다시 묻는다: 말로 한 승인의 글은 남아도 앱의 기록은 세지 않는다', () => app(async ({ f, a, settle, press, files }) => {
+    const said = DRAFT.replace('승인 전.', `${TODAY} 사용자: 「승인」`)
+    f.mainChanged(MAIN_SPEC, said); f.g(f.root, 'fetch', '-q', 'origin')
+    const { write } = await press() as { write: { id: string } }; await settle()
+    expect(await files()).toEqual([FILE])
+    await a.writer.do({ op: 'undo', id: write.id }); await settle()
+    expect(f.onMain(MAIN_SPEC)).toBe(said); expect(await files()).toBeNull()
+    await press(); await settle(); expect(await files()).toEqual([FILE])
+  }), 60_000)
   it('견준 결과가 없거나 틀린 명세는 말로 승인했어도 한 번 더 승인하지 못한다', () => app(async ({ f, press, files }) => {
     for (const said of [null, '누락 있음']) {
       const text = DRAFT.replace('승인 전.', `${TODAY} 사용자: 「승인」`)
