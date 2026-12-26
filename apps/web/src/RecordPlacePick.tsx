@@ -4,11 +4,11 @@ import { Icon } from './icons'
 import { PopButton } from './parts/PopButton'
 import type { RecordPlace } from './workRecords'
 
-/** 앞말 「노트」를 뗀 이름 (RecordPlaceChip과 같게) */
-const nameOf = (p: RecordPlace) => p.title.replace(/^(노트 |Note: )/, '')
-/** 고르기 차례: 내 차례가 있는 곳 → 최근에 기록이 생긴 곳, 다 끝난 곳은 끝 */
+/** 앞말 「노트」를 뗀 이름 (RecordPlaceChip과 같게). 노트를 정하지 않고 프로젝트에 남긴 기록은 「노트 없음」 */
+const nameOf = (p: RecordPlace) => p.target === 'project' ? t('노트 없음', 'No note') : p.title.replace(/^(노트 |Note: )/, '')
+/** 고르기 차례: 「노트 없음」 → 내 차례가 있는 곳 → 최근에 기록이 생긴 곳, 다 끝난 곳은 끝 */
 export const pickOrder = (places: readonly RecordPlace[]): RecordPlace[] =>
-  [...places].sort((a, b) => Number(b.turn > 0) - Number(a.turn > 0) || Number(b.count > 0) - Number(a.count > 0) || b.latest.localeCompare(a.latest))
+  [...places].sort((a, b) => Number(b.target === 'project') - Number(a.target === 'project') || Number(b.turn > 0) - Number(a.turn > 0) || Number(b.count > 0) - Number(a.count > 0) || b.latest.localeCompare(a.latest))
 
 /**
  * 메모 화면에서 노트 고르기 (12/26 사용자 「질문 · 할 일 · 메모 양식을 지킨 채로 노트를 골라보면」): 노트마다 칸을 두면 노트가 많을 때 읽기 어렵다.
