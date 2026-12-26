@@ -21,7 +21,7 @@ import { WorkbenchError } from './workbench.js'
 import { accountEnv, accountNameOf, defaultClaudeDir } from './claudeAccounts.js'
 import type { RunInput, ToolDecision, Turn } from './agentRun.js'
 import { Inbox } from './agentInbox.js'
-import { askBase, matchOf } from './agentAskRestore.js'
+import { askBase, askMetaOf, matchOf } from './agentAskRestore.js'
 import { ownOutputs } from './agentOwnOutput.js'
 import { foldersAt, WallError, walls, type Wall } from './envFolders.js'
 import { AgentChatsFolders, codexEdited, codexSession } from './agentChatsFolders.js'
@@ -255,7 +255,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         // 다시 켜져도 카드를 남기려고 물을 때의 상태를 적어 둔다 (agentAskRestore.ts)
         const base = await askBase(p.repo, c.ci).catch(() => undefined)
         if (off()) return { allow: false, message: 'The turn was stopped.' } // 상태를 적는 동안 멈췄다 (차례가 이미 끝났을 수 있다)
-        c.askMeta = { ...c.askMeta, [id]: { match, key: v.key, label: v.label, ...(v.turnOn && { turnOn: v.turnOn }), ...(v.plan !== undefined && { plan: true as const }), ...(base && { base }) } }
+        c.askMeta = { ...c.askMeta, [id]: askMetaOf(match, v, input, base) }
         const answer = new Promise<Answer>((resolve) => {
           this.asks.set(id, resolve)
           abort.signal.addEventListener('abort', () => resolve({ answer: 'deny' }), { once: true })
