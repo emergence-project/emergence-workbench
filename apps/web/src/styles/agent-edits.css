@@ -107,6 +107,7 @@ img.ae-del, canvas.ae-del { background: none; outline: 3px solid var(--paint-pin
   .ae-hunk > .ae-tg, .ae-hunk > .ae-acts { order: 2; align-items: center; border-left: 0; }
   .ae-hunk > .ae-tg { display: flex; padding: 0 0 0 var(--sp-2); }
   .ae-talk { padding-left: var(--sp-3); }
+  .ae-edit { field-sizing: content; min-height: 5lh; max-height: 60vh; }
 }
 /* 위 표: 검토할 노트 (10/19 결정 "수정 검토 두 표") */
 .ae-notes-wrap { container-type: inline-size; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-sm); }
