@@ -31,6 +31,8 @@ async function caseOf(name, run) {
   const browser = await chromium.launch(chromiumLaunch([]))
   const page = await (await browser.newContext({ viewport: { width: 1200, height: 760 }, reducedMotion: 'reduce' })).newPage()
   page.setDefaultTimeout(10000)
+  // 언어를 미리 정해 둔다: 없으면 앱이 언어를 맞추려고 처음 한 번 새로 고쳐, 검사 도중에 화면이 다시 열린다
+  await page.addInitScript(() => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* about:blank */ } })
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.route((u) => u.pathname === `/api/agent-chats/${encodeURIComponent(id)}`, async (route) => {
@@ -82,6 +84,50 @@ await caseOf('chat-reopens-where-read', async (page) => {
   assert((await where(page)).left < 2, 'Latest did not go to the end')
   await leave(page); await back(page)
   assert((await where(page)).left < 2, 'A conversation read to the end did not reopen at the end')
+})
+
+/** 위로 올려 읽던 대화로 만든다: 다시 열면 「최신으로」가 보인다 */
+async function readUp(page) {
+  await open(page)
+  await page.locator(LIST).evaluate((el) => { el.scrollTop = 0 })
+  await settle(page)
+  await leave(page)
+}
+/** 「최신으로」가 글자 폭이고 대화 칸 가운데에 있는지 (12/26: 입력란 자식의 width: 100%를 받아 칸 폭으로 늘어났다) */
+async function latestFits(page, place, root) {
+  const button = page.locator(`${root} [data-ui="최신으로"]`)
+  await button.waitFor()
+  const b = await button.evaluate((el) => {
+    const r = el.getBoundingClientRect(), box = el.closest('.ac-chat').getBoundingClientRect(), range = document.createRange()
+    range.selectNodeContents(el)
+    return { width: r.width, content: range.getBoundingClientRect().width, off: Math.abs((r.left + r.right) / 2 - (box.left + box.right) / 2) }
+  })
+  assert(b.width - b.content < 40, `${place}: Latest is wider than its text (${Math.round(b.width)}px for ${Math.round(b.content)}px)`)
+  assert(b.off < 2, `${place}: Latest is ${Math.round(b.off)}px off the middle of the conversation`)
+  await page.screenshot({ path: `${out}/latest-${place}.png` }).catch(() => {}) // 보기용 그림이라 못 찍어도 검사는 통과한다
+}
+
+await caseOf('chat-latest-fits-text', async (page) => {
+  await page.setViewportSize({ width: 1000, height: 760 })
+  await readUp(page)
+  await back(page)
+  await latestFits(page, 'page', '.ac-page')
+})
+
+await caseOf('chat-latest-fits-text-side', async (page) => {
+  const rid = registry.researches[0].id
+  await page.setViewportSize({ width: 1440, height: 860 })
+  await page.addInitScript(({ rid, id }) => {
+    localStorage.setItem(`rw-agent-panel-${rid}`, JSON.stringify(id))
+    localStorage.setItem(`rw-ws-${rid}`, JSON.stringify({ panes: [{ tabs: [{ k: 'chat', chat: id }], active: null }, { tabs: [], active: null }], split: false, focus: 0, ctx: true, v: 2 }))
+  }, { rid, id })
+  await readUp(page)
+  await page.goto(new URL(`#/r/${encodeURIComponent(rid)}/records`, base).href)
+  const agent = page.locator('.rail-r [data-mode="agent"]')
+  if (await agent.getAttribute('aria-pressed') !== 'true') await agent.click()
+  await latestFits(page, 'side', '.ac-panel')
+  await page.locator('[role="tab"]', { hasText: '스크롤 사례' }).click()
+  await latestFits(page, 'tab', '.ac-tab')
 })
 
 await caseOf('chat-shown-after-hidden', async (page) => {
