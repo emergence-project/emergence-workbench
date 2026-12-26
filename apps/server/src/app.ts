@@ -116,7 +116,7 @@ import { deviceKeyOk } from './deviceServer.js'
 import { EventSockets, fromOtherServer } from './eventSockets.js'
 import { registerContractGuard } from './sharedContract.js'
 import { registerChatPlace, type ChatPlaceDeps } from './routes/chatPlace.js'
-import { GithubAccount, sampleGithubFetch } from './githubAccount.js'
+import { GithubAccount, githubScope, sampleGithubFetch } from './githubAccount.js'
 import { memorySecretStore, secretStore } from './secretStore.js'
 import { registerAccount } from './routes/account.js'
 import { setUiSource } from './agentUiFiles.js'
@@ -475,7 +475,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   })
   const clients = () => sockets.windows()
   // 앱 안의 GitHub 로그인 (githubAccount.ts): 저장한 계정이 있으면 켤 때 git에 건다
-  const account = opts.account ?? new GithubAccount(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir), opts.sandbox ? sampleGithubFetch() : fetch, () => broadcast({ type: 'account', research: null }))
+  const account = opts.account ?? new GithubAccount(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir), opts.sandbox ? sampleGithubFetch() : fetch, () => broadcast({ type: 'account', research: null }), undefined, githubScope(opts))
   if (!opts.account && !opts.sandbox) void account.load().catch((e: unknown) => console.warn(`GitHub 로그인을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`))
   const password = opts.appPassword ?? new AppPassword(opts.configDir)
   const ctx: RouteContext = { registry, opts, broadcast, clients, wbOf, taskWbOf, ensureWatch, watchers, repoPath, recordsRoot, conceptIndex, libraryReads, account, password }
