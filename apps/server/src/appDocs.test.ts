@@ -183,7 +183,7 @@ describe('합친 PR의 한 일', () => {
   it('읽지 못하면 실패를 알리고, 다음에 다시 읽는다', async () => {
     let down = true
     const r = admin(async () => { if (down) throw new Error('offline'); return body })
-    await expect(r.didOf(2)).rejects.toThrow('offline')
+    await expect(r.didOf(2)).rejects.toMatchObject({ status: 502 })
     down = false
     expect(await r.didOf(2)).toEqual(['목록을 나눠 읽는다.'])
   })

@@ -87,7 +87,7 @@ code:
   - 상태가 있는 글(명세 · 목표)은 머리줄 바로 아래 한 줄 띠에 왼쪽에 지금 상태, 오른쪽에 완료 조건이 있으면 「완료 조건 n/m」을 보입니다. 단위(PR)의 진행 수와 설명 글은 띠에 두지 않고, 닫지 않습니다. 상태가 없는 글에는 띠가 없습니다.
 - **승인한 명세**는 제목 아래, 「내가 읽을 것」 위에 구현의 진행을 보입니다.
   - 「진행」은 단위(PR)마다 기다림 · 구현 중 · 내 답을 기다림 · 합침을 보이고, 제목 옆에 `1/6`처럼 합친 수를 적습니다. 수는 PR에서 세고 글에 적지 않습니다. 명세 목록과 문서 홈에는 보이지 않습니다.
-  - 「진행」의 줄을 누르면 그 PR이 한 일을 세 줄까지 보입니다. 앱이 PR 설명의 「변경」에서 읽고, 요약을 새로 만들지 않습니다. 아직 PR이 없는 줄은 명세가 그 단위에 적은 할 일을 보입니다.
+  - 「진행」의 줄을 누르면 그 PR이 한 일을 세 줄까지 보입니다. 앱이 PR 설명의 「변경」에서 읽고, 요약을 새로 만들지 않습니다. 아직 PR이 없는 줄은 명세가 그 단위에 적은 할 일을 보이고, 적은 것이 없으면 그렇다고 말합니다.
   - 펼친 줄에서 물을 수 있습니다. 그 PR을 만든 대화가 있으면 그 대화를 열고, 없으면 PR의 주소와 한 일을 붙인 앱 개발 대화를 새로 엽니다. 보내기 전까지 아무것도 보내지 않습니다.
   - 맡은 브랜치가 승인받은 칸을 바꾸면, 합치기 전에도 「진행」 옆에 「PR #41이 완료 조건을 바꿈」처럼 보입니다. 물음이나 판단만 바꾼 것은 보이지 않습니다. 브랜치가 갈라진 때의 글을 읽지 못하면 「PR #41이 바꾼 칸을 확인하지 못함」으로 보입니다.
   - 합친 PR은 제목이 그 명세를 말하거나, 그 명세 파일을 고쳤거나, 명세의 단위 줄에 번호가 적혀 있을 때 셉니다. 커밋의 본문만으로는 세지 않고, 제목과 본문이 다른 명세를 말하면 제목을 따릅니다. 그 명세를 말하지 않고 다른 명세를 새로 더한 합친 PR도 세지 않습니다.
@@ -247,7 +247,7 @@ code:
   - A document with a status (specs and goals) shows a one-line band right under the header: the current status on the left and, when it has conditions, "Conditions n/m" on the right. The band holds no progress count of the parts (pull requests) and no explanation, and it cannot be closed. A document without a status has no band.
 - **An approved spec** shows how its work is going under the title, above "For me to read".
   - Progress shows each unit (pull request) as waiting, in progress, waiting for your answer or merged, with the merged count beside the heading, such as `1/6`. The count comes from pull requests and is not written in the document. The spec list and Docs home do not show it.
-  - Clicking a Progress row shows up to three lines of what that pull request did. The app reads them from the "변경" part of the pull request text and does not write a new summary. A row with no pull request yet shows the work the spec lists for that unit.
+  - Clicking a Progress row shows up to three lines of what that pull request did. The app reads them from the "변경" part of the pull request text and does not write a new summary. A row with no pull request yet shows the work the spec lists for that unit, or says that the spec has nothing more.
   - The user can ask from an opened row. If a conversation made the pull request, the app opens it. If not, the app opens a new app development conversation with the address of the pull request and what it did attached. Nothing is sent until the user sends it.
   - When the branch working on the spec changes an approved section, Progress says so before it is merged, such as "PR #41 changes 완료 조건". A change to a question or decision alone is not shown. When the text the branch started from cannot be read, it says that the change could not be checked.
   - A merged pull request counts when its title names the spec, it changed the spec file, or a unit line in the spec has its number. The commit body alone does not count, and when the title and the body name different specs the title decides. A merged pull request that adds another spec without naming this one does not count either.

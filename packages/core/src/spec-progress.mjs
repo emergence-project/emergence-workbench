@@ -41,7 +41,11 @@ export function writtenUnits(text) {
   return [...out.values()]
 }
 
-const DID = /^\s*(?:[-*]\s+)?(?:#+\s*|\*\*)?(?:변경|한 일|After)[.:]?(?:\*\*)?[.:]?(?:\s+(.*))?$/, DID_END = /^(?:#+\s|\s*(?:[-*]\s+)?\*\*[^*]+\*\*|\s*(?:[가-힣 ]{2,14}|How|Before|Checks|Not done|High-risk area):(?:\s|$)|🤖)/
+// 칸의 이름은 제목 · 굵은 글씨 · 쌍점이거나 그 줄에 혼자 있을 때만이다: 「After a merge …」로 시작하는 문장은 칸이 아니다
+const DID_NAME = '(?:변경(?: ?사항)?|한 일|After)'
+const DID = new RegExp(`^\\s*(?:[-*]\\s+)?(?:\\*\\*${DID_NAME}[.:]?\\*\\*[.:]?|${DID_NAME}:|(?:#+\\s*)?${DID_NAME}[.:]?(?=\\s*$))(?:\\s+(.*))?$`)
+// 굵은 글씨로 시작하는 목록 줄(「- **목록**을 …」)은 내용이다: 「**검증.**」 · 「**검증**」처럼 이름만 굵을 때 다음 칸으로 본다
+const DID_END = /^(?:#+\s|\s*(?:[-*]\s+)?\*\*[^*]+(?:[.:]\*\*|\*\*[.:]?\s*$|\*\*[.:]\s)|\s*(?:[가-힣 ]{2,14}|How|Before|Checks|Not done|High-risk area):(?:\s|$)|🤖)/
 /** PR 설명의 「변경」 칸(옛 양식은 After)을 줄로: 앞의 max줄, 한 줄은 160자까지. 그 칸이 없으면 비어 있다 (커밋 말에서 짐작하지 않는다) */
 export function prDid(body, max = 3) {
   const lines = (body ?? '').replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/), at = lines.findIndex((l) => DID.test(l))

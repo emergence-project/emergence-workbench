@@ -94,7 +94,7 @@ function ChangedTag({ pr, changed }: { pr: number; changed: readonly string[] | 
 const DID = { merged: () => t('한 일', 'Done'), open: () => t('하는 일', 'Doing'), turn: () => t('하는 일', 'Doing'), wait: () => t('할 일', 'To do') }
 function Unit({ r, repo, held, doc }: { r: ProgressNow; repo: string | undefined; held: readonly SpecClaim[]; doc: AutoDoc }) {
   const s = STATE[r.state], unit = r.units.map((u) => `PR ${u}`).join(' · '), title = r.name ?? r.title, name = [unit, title].filter(Boolean).join(' · ')
-  const [open, setOpen] = useState(false), [ask, setAsk] = useState(false), opens = r.pr !== null || r.did.length > 0
+  const [open, setOpen] = useState(false), [ask, setAsk] = useState(false)
   // 합친 PR의 설명은 커밋에 다 남지 않는다: 펼칠 때 GitHub에서 읽는다
   const read = useQuery({ queryKey: qk.appDocPr(r.pr ?? 0), queryFn: () => appDocsApi.pr(r.pr ?? 0), staleTime: Infinity, retry: false, enabled: open && r.state === 'merged' && r.did.length === 0 })
   const did = r.did.length > 0 ? r.did : read.data?.did ?? []
@@ -104,12 +104,11 @@ function Unit({ r, repo, held, doc }: { r: ProgressNow; repo: string | undefined
   return <li className="info-row ad-unit" data-ui="진행 줄" data-ui-item={r.state}>
     <span className={`g ${s.dot}`} aria-hidden />
     <span className="now-text">
-      {!opens ? <span className="ad-line-title">{name}</span>
-        : <button className="ad-line-title ad-unit-open" data-ui="진행 줄 펼치기" aria-expanded={open} onClick={() => setOpen(!open)}>{name} <span className="muted" aria-hidden>{open ? '⌄' : '›'}</span></button>}
+      <button className="ad-line-title ad-unit-open" data-ui="진행 줄 펼치기" aria-expanded={open} onClick={() => setOpen(!open)}>{name} <span className="muted" aria-hidden>{open ? '⌄' : '›'}</span></button>
       {open && <span className="ad-unit-more" data-ui="진행 줄 자세히">
         {did.length === 0 && r.name && r.title && <span className="ad-line-sub">{r.title}</span>}
-        {did.length > 0 ? <ul className={did.length > 1 ? 'ad-unit-did' : 'ad-unit-did one'} data-ui="진행 줄의 한 일" aria-label={DID[r.state]()}>{did.map((x) => <li key={x}>{x}</li>)}</ul>
-          : <span className="muted">{read.isLoading ? t('PR 설명을 읽는 중…', 'Reading the pull request…') : read.isError ? t('PR 설명을 읽지 못했습니다. 다시 펼치면 다시 읽습니다.', 'Could not read the pull request. Open the row again to retry.') : t('이 PR은 바꾼 것을 따로 적지 않았습니다.', 'This pull request does not list what it changed.')}</span>}
+        {did.length > 0 ? <ul className={did.length > 1 ? 'ad-unit-did' : 'ad-unit-did one'} data-ui="진행 줄의 한 일" aria-label={DID[r.state]()}>{did.map((x, i) => <li key={i}>{x}</li>)}</ul>
+          : <span className="muted">{r.pr === null ? t('명세에 이 작업의 설명이 더 없습니다.', 'The spec says nothing more about this work.') : read.isLoading ? t('PR 설명을 읽는 중…', 'Reading the pull request…') : read.isError ? t('PR 설명을 읽지 못했습니다. 다시 펼치면 다시 읽습니다.', 'Could not read the pull request. Open the row again to retry.') : t('이 PR은 바꾼 것을 따로 적지 않았습니다.', 'This pull request does not list what it changed.')}</span>}
         {made ? <TextButton sm muted data-ui="만든 대화 열기" onClick={() => go({ page: 'agent', id: made })}>{t('만든 대화에서 묻기 ›', 'Ask in the chat that made it ›')}</TextButton>
           : <TextButton sm muted data-ui="앱 개발 대화로 묻기" onClick={() => setAsk(true)}>{t('앱 개발 대화로 묻기 ›', 'Ask in an app chat ›')}</TextButton>}
       </span>}

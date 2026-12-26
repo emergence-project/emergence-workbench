@@ -47,6 +47,8 @@ describe('진행 (C16)', () => {
     const html = view(listOf(), [claim('running')])
     expect(count(html)).toBe('1/3')
     expect(states(html)).toEqual(['merged', 'open', 'wait'])
+    // 명세에 더 적은 글이 없는 기다리는 줄도 펼쳐서 묻는다
+    expect(html.match(/data-ui="진행 줄 펼치기"/g)).toHaveLength(3)
     expect(html).toContain('https://github.com/a/b/pull/11')
     expect(html.indexOf('data-ui="진행"')).toBeLessThan(html.indexOf('<strong>목표'))
   })
