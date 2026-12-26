@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { memoFloats, memoProject, memoProjects } from './phone/PhoneMemo'
+import type { ChatRow } from './api'
+import { APP_RID, CENTRAL_RID } from './api'
+import type { Notice } from './NoticeBell'
+import { APP_SELF } from './noticeCounts'
+import { memoProject, memoProjects } from './phone/MakeSheet'
+import { chatGroups } from './phone/PhoneChats'
+import { isRoot, routeProject, tabOf, TAB_ROOT, upOf, type TabKey } from './phone/screen'
+import { feedbackTurns, isAppNotice, noticeTurns, researchTurns, turnSum, type TurnItem } from './phone/turns'
+import { href, parseRoute } from './router'
 
 const p = (id: string, state = 'active', available = true) => ({ id, state, available })
 
-describe('폰 ＋ 메모의 프로젝트 (10/31 폰 시안 ①)', () => {
+describe('폰 ＋로 남기는 기록의 프로젝트 (10/31 폰 시안 ①)', () => {
   const list = [p('a'), p('b', 'done'), p('c', 'active', false)]
   it('끝난 프로젝트와 없는 폴더는 고르는 목록에서 뺀다', () => {
     expect(memoProjects(list).map((r) => r.id)).toEqual(['a'])
@@ -13,15 +21,56 @@ describe('폰 ＋ 메모의 프로젝트 (10/31 폰 시안 ①)', () => {
     expect(projects.map((r) => r.id)).toEqual(['a', 'b'])
     expect(memoProject(projects, 'b')).toBe('b')
   })
-  it('승인 · 판정 단추가 있는 화면에는 메모 버튼을 띄우지 않는다 (12/22: 주장 카드의 승인을 가렸다)', () => {
-    for (const page of ['task', 'turns', 'edits', 'review', 'problems', 'records'] as const) expect(memoFloats({ page }), page).toBe(false)
-    for (const page of ['home', 'projects', 'tasks', 'notes'] as const) expect(memoFloats({ page }), page).toBe(true)
-    expect(memoFloats({ page: 'docs', view: 'ask' })).toBe(false)
-    expect(memoFloats({ page: 'docs', view: 'doc' })).toBe(true)
-  })
   it('고른 프로젝트가 목록에 없으면 첫 프로젝트', () => {
     expect(memoProject(memoProjects(list, 'c'), 'c')).toBe('a')
     expect(memoProject(memoProjects(list), undefined)).toBe('a')
     expect(memoProject([], 'a')).toBeUndefined()
+  })
+})
+
+describe('폰의 화면 규칙 (12/26 승인: 탭 다섯 · 머리줄 둘)', () => {
+  it('탭의 첫 화면은 제 탭을 켜고 큰 이름의 머리줄을 쓴다', () => {
+    for (const k of Object.keys(TAB_ROOT) as TabKey[]) { expect(tabOf(TAB_ROOT[k]), k).toBe(k); expect(isRoot(TAB_ROOT[k]), k).toBe(true) }
+  })
+  it('앱의 일은 모두 홈 탭 안이다', () => {
+    for (const page of ['manage', 'settings', 'docs', 'feedback', 'account', 'turns', 'memos'] as const) { expect(tabOf({ page }), page).toBe('home'); expect(isRoot({ page }), page).toBe(false) }
+  })
+  it('링크로 바로 연 화면의 「뒤로」는 한 단계 위로 간다', () => {
+    expect(upOf({ page: 'projects', project: 'a', tid: 'x' })).toEqual({ page: 'projects', project: 'a' })
+    expect(upOf({ page: 'overview', rid: 'a' })).toEqual({ page: 'projects', project: 'a' })
+    expect(upOf({ page: 'agent', id: 'c' })).toEqual({ page: 'agent' })
+    expect(upOf({ page: 'study', book: 'b' })).toEqual({ page: 'study' })
+    expect(upOf({ page: 'shelf', open: 'k' })).toEqual({ page: 'shelves' })
+    expect(upOf({ page: 'settings', part: 'screen' })).toEqual({ page: 'settings' })
+    expect(upOf({ page: 'feedback' })).toEqual({ page: 'manage' })
+    expect(upOf({ page: 'manage' })).toEqual({ page: 'home' })
+  })
+  it('새 주소는 그대로 읽힌다', () => {
+    for (const page of ['manage', 'shelves'] as const) expect(parseRoute(href({ page }))).toEqual({ page })
+  })
+  it('＋로 만드는 것은 지금 보는 프로젝트에 붙는다', () => {
+    expect(routeProject({ page: 'projects', project: 'a' })).toBe('a')
+    expect(routeProject({ page: 'overview', rid: 'b' })).toBe('b')
+    expect(routeProject({ page: 'home' })).toBeUndefined()
+  })
+})
+
+describe('앱의 일은 폰의 앞자리에 오지 않는다 (12/26 「앱을 위한 앱이 되면 안 됨」)', () => {
+  const n = (key: string, kind: Notice['kind'], place?: string, count?: number): Notice => ({ key, kind, need: true, text: key, ...(place && { place }), ...(count && { n: count }) })
+  const list = [n('chat:1', 'chat', 'p1'), n('check:1', 'check', undefined, 3), n('chat:2', 'chat', APP_RID), n('doc:1', 'doc', APP_RID, 2), n('update:1', 'update', APP_SELF), n('feedback:1', 'feedback', APP_RID)]
+  it('피드백 · 앱 문서 · 앱 고치기 대화 · 새 버전을 앱의 일로 가른다', () => {
+    expect(list.filter(isAppNotice).map((x) => x.key)).toEqual(['chat:2', 'doc:1', 'update:1', 'feedback:1'])
+  })
+  it('홈의 수는 연구의 것만, 관리의 피드백은 앱 문서를 뺀 앱의 일만 센다', () => {
+    const items: TurnItem[] = [...noticeTurns(list), { kind: 'feedback', key: 'f', at: '', item: {} as never, turn: 'answer' }]
+    expect(turnSum(researchTurns(items))).toBe(4)
+    expect(feedbackTurns(items).map((x) => x.key)).toEqual(['chat:2', 'update:1', 'f'])
+  })
+  it('에이전트 탭은 답을 기다림 · 일하는 중 · 최근으로 묶고 앱 고치기 · 중앙 · 보관한 대화를 뺀다', () => {
+    const c = (id: string, state: string, more: object = {}) => ({ id, title: id, rid: 'p1', state, archived: false, updated: `2026-12-26T0${id.length}:00:00Z`, ...more }) as ChatRow
+    const g = chatGroups([c('a', 'waiting'), c('bb', 'running'), c('ccc', 'done', { seen: true }), c('x', 'waiting', { rid: APP_RID }), c('y', 'done', { rid: CENTRAL_RID }), c('z', 'done', { archived: true })])
+    expect(g.ask.map((x) => x.id)).toEqual(['a'])
+    expect(g.live.map((x) => x.id)).toEqual(['bb'])
+    expect(g.recent.map((x) => x.id)).toEqual(['ccc'])
   })
 })

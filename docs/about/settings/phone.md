@@ -10,9 +10,9 @@ goal:
   ko: 사용자는 집 밖에서도 폰으로 이 컴퓨터의 앱을 열어, 자기 차례에 답하고 노트를 읽고 에이전트와 대화한다.
   en: Even away from home the user opens this computer's app on their phone, answers Your turn, reads notes and talks with agents.
 summary:
-  ko: 이 컴퓨터의 앱을 폰 · 아이패드 브라우저로 엽니다. Tailscale(내 기기끼리만 이어 주는 사설망)을 쓰므로 바깥 인터넷에는 열리지 않고, 집 밖에서도 됩니다. 폰에서는 읽기, 피드백 답, 기록 메모, 에이전트 대화를 하고, 처음 열면 내 차례가 뜹니다.
-  en: Opens this computer's app in the browser of the user's phone or iPad. It uses Tailscale (a private network that joins only the user's own devices), so it is not open to the outside internet, and it works away from home too. On the phone the user reads, answers feedback, writes record memos and talks with agents, and the first screen is Your turn.
-code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src/routes/phone.ts, apps/server/src/hostGuard.ts, apps/web/src/phone/PhoneTabs.tsx, apps/web/src/phone/PhoneTurns.tsx, apps/web/src/phone/PhoneProjects.tsx, apps/web/src/phone/PhoneChats.tsx, apps/web/src/phone/PhoneMemo.tsx, apps/web/src/api/phone.ts, apps/web/src/phone/Sheet.tsx, apps/web/src/phone/turns.ts, apps/web/src/phoneLayout.ts]
+  ko: 이 컴퓨터의 앱을 폰 · 아이패드 브라우저로 엽니다. Tailscale(내 기기끼리만 이어 주는 사설망)을 쓰므로 바깥 인터넷에는 열리지 않고, 집 밖에서도 됩니다. 폰에서는 읽기, 피드백 답, 기록 메모, 에이전트 대화를 하고, 첫 화면은 답할 것 · 오늘 · 메모 · 소식을 모은 홈입니다.
+  en: Opens this computer's app in the browser of the user's phone or iPad. It uses Tailscale (a private network that joins only the user's own devices), so it is not open to the outside internet, and it works away from home too. On the phone the user reads, answers feedback, writes record memos and talks with agents, and the first screen is a home with what to answer, today, memos and news.
+code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src/routes/phone.ts, apps/server/src/hostGuard.ts, apps/web/src/phone/PhoneTabs.tsx, apps/web/src/phone/PhoneTurns.tsx, apps/web/src/phone/PhoneProjects.tsx, apps/web/src/phone/PhoneChats.tsx, apps/web/src/phone/PhoneHome.tsx, apps/web/src/phone/PhoneBar.tsx, apps/web/src/phone/PhoneManage.tsx, apps/web/src/FeedbackPhone.tsx, apps/web/src/phone/PhoneShelves.tsx, apps/web/src/phone/MakeSheet.tsx, apps/web/src/phone/screen.ts, apps/web/src/phone/lines.tsx, apps/web/src/api/phone.ts, apps/web/src/phone/Sheet.tsx, apps/web/src/phone/turns.ts, apps/web/src/phoneLayout.ts]
 ---
 <!-- ko -->
 - 폰에서 보기는 설정 › 고급 아래에 있고, 여러 기기로 쓰기가 켜져 있을 때만 보입니다.
@@ -21,16 +21,20 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 - QR에는 한 번만, 10분 동안 쓸 수 있는 번호가 들어 있습니다. 폰마다 처음 한 번 QR로 열면 그 폰이 앱의 열쇠를 받아, 그 뒤로는 주소로 열립니다. 다른 폰은 「새 QR 만들기」를 누르고 찍습니다. 열쇠는 [앱으로 열기](#/about/settings/desktop-app)에 있습니다.
 - 맥에 Tailscale이 없거나 꺼져 있으면 그렇다고 알리고 받을 곳을 가리킵니다. 처음 한 번 tailnet에서 HTTPS를 허락해야 하면 그 쪽으로 가는 링크를 보입니다. 맥이 잠자면 폰에서도 열리지 않으니 늘 켜 두는 컴퓨터에서 켭니다.
 - 맥을 켤 때 Tailscale이 앱보다 늦게 켜져도 됩니다. 앱이 Tailscale이 준비될 때까지 다시 확인하고(처음 5초 뒤, 길어도 1분마다), 준비되면 폰에서 열립니다.
-- 폰에서는 읽기, 피드백 답, 기록 메모, 에이전트 대화를 합니다. 폰 폭(600px 아래)에서는 탭 넷(차례 · 프로젝트 · 대화 · 설정)이 있고, 폰으로 처음 열면 **내 차례**가 뜹니다. [앱 문서](#/about/settings/app-docs)는 설정 › 앱 기본정보에서 엽니다.
-- **내 차례**는 모든 프로젝트에서 사용자를 기다리는 것을 카드로 모은 한 목록입니다: 피드백 답 · 에이전트 질문 · 지시 결과 · 수정 검토, 지식 라이브러리의 에이전트 질문 · 지시, 그리고 맨 아래에 알림 종의 나머지 답할 것(허락을 기다리는 대화 · 라이브러리 점검 · 저장소 등). 맨 아래 카드는 누르면 처리하는 화면으로 갑니다. 결정이 필요한 카드가 종류 차례로 놓입니다.
+- 폰에서는 읽기, 답하기, 기록 메모, 에이전트 대화를 합니다. 폰 폭(600px 아래)에서는 아래에 탭 다섯(홈 · 프로젝트 · 에이전트 · 라이브러리 · 공부)이 있습니다.
+- 머리줄은 두 가지입니다. 탭의 첫 화면은 큰 이름 · 검색 · ＋이고, 안쪽 화면은 뒤로 · 이름 · ⋯입니다. **＋**는 메모 · 할 일 · 질문 · 대화를 만들고, **⋯**에는 그 화면의 일(노트 내보내기, 글에 대해 대화하기, 목록, 자세한 내용, 메모 남기기 등)이 있습니다.
+- **홈**은 연구 · 지식 · 공부 · 프로젝트의 것만 모읍니다. 위에서부터 답할 것(카드 둘과 「모두 n」), 오늘(오늘 · 내일의 일정과 마감, 지난 마감), 메모, 소식입니다. 소식은 읽으면 빠집니다.
+- 홈의 ⚙는 **관리**를 엽니다. 설정이 먼저이고, 그 아래 앱 수정(피드백 · [앱 문서](#/about/settings/app-docs) · 개발 현황)가 있습니다. 앱의 일을 기다리는 수는 관리 안에서만 옅게 보입니다. 피드백은 「답할 것 | 모두」로 보고, 새 피드백은 오른쪽 위 ＋로 씁니다.
+- **답할 것**은 모든 프로젝트에서 사용자를 기다리는 것을 카드로 모은 한 목록입니다: 에이전트 질문 · 지시 결과 · 수정 검토, 지식 라이브러리의 에이전트 질문 · 지시, 그리고 맨 아래에 알림 종의 나머지 답할 것(허락을 기다리는 대화 · 라이브러리 점검 · 저장소 등). 맨 아래 카드는 누르면 처리하는 화면으로 갑니다. 피드백 답은 관리 › 피드백에 같은 카드로 있습니다.
   - 글 없이 끝나는 답(승인 · 진행 · 중단)은 카드에서 바로 누릅니다. 보내는 동안 그 카드의 단추는 꺼집니다. 질문 · 재처리와 기록 · 작업은 카드를 눌러 시트에서 답합니다.
   - 결정을 묻는 피드백 답은 **질문 · 중단 · 진행** 셋(피드백 답의 종류 그대로), 작업은 **의견 보내기 · 승인**입니다. 의견 보내기는 카드 안 한 줄 입력란이고, 시트의 작업 카드와 같은 판단입니다. 카드의 다른 곳을 누르면 시트에서 보고서를 읽습니다.
   - 반영이 끝난 피드백과 완료 조건을 통과한 작업은 그 아래 옅은 **확인만** 줄로 하나씩 이어지고, 줄마다 승인합니다. 「확인만 모두 승인」은 확인 창 없이 한꺼번에 승인합니다.
-  - 맨 위 수 줄은 「결정 n · 확인 n」이고, 「차례」 탭의 수는 결정 필요만 셉니다. 이 수는 맥 상단바 알림 종의 답할 것 수와 같습니다([알림 종과 배너](#/about/f-common/notices)).
-- **프로젝트** 탭은 프로젝트 목록(「내 차례」 수와 노트 상태 수) → 프로젝트 안(주제 · 기록 · 작업 · 대화) → 주제의 노트 목록이고, 노트를 누르면 읽기 화면으로 열립니다. 기록은 맥의 오른쪽 기록 칸과 같은 목록이고, 「고쳐서 승인」은 그 자리에서 창을 엽니다. 대화는 주 대화가 맨 위입니다. 폰의 노트 화면에는 수정 · 컴파일이 없고(본문도 눌러서 고쳐지지 않습니다), 코멘트는 남깁니다.
-- 폰 폭에서는 작은 단추(상단바 · 카드의 답하기 · 완료 · 더 보기 · 별 · 「더 보기」 · 할 일 완료 칸)가 보이는 것보다 넓게 눌립니다. 이웃 단추를 덮지 않는 만큼만 넓힙니다.
+  - 「홈」 탭의 수는 결정 필요만 셉니다. 맥 상단바 알림 종의 답할 것 수에서 앱의 일(피드백 · 앱 문서 · 앱 고치기 대화 · 새 버전)을 뺀 수입니다([알림 종과 배너](#/about/f-common/notices)).
+- **프로젝트** 탭은 프로젝트 목록(답할 것 수와 노트 상태 수) → 프로젝트 안(주제 · 기록 · 작업 · 대화) → 주제의 노트 목록이고, 노트를 누르면 읽기 화면으로 열립니다. 기록은 맥의 오른쪽 기록 칸과 같은 목록이고, 「고쳐서 승인」은 그 자리에서 창을 엽니다. 대화는 주 대화가 맨 위입니다. 폰의 노트 화면에는 수정 · 컴파일이 없고(본문도 눌러서 고쳐지지 않습니다), 코멘트는 남깁니다.
+- 폰 폭에서는 단추가 44px, 주된 단추가 48px, 보조 단추가 36px이고, 본문 글자는 16px, 가장 작은 글자는 12px입니다. 글의 「승인」 같은 결정 단추는 아래 탭 바로 위에 고정됩니다.
 - 아래에서 올라온 시트는 바깥 · × · 뒤로 가기 · Esc로 닫힙니다. 카드의 「질문」으로 열면 의견 종류가 질문으로 골라져 있습니다. 자동 처리를 켰으면 종류 없이 대화에 바로 묻습니다(12/23).
-- **대화** 탭은 메신저처럼 대화 목록이 먼저이고, 줄을 누르면 맥과 같은 대화가 이어지며, 새 대화는 시트에서 씁니다.
+- **에이전트** 탭은 답을 기다림 · 일하는 중 · 최근으로 묶은 대화 목록이고, 줄을 누르면 맥과 같은 대화가 이어집니다. 새 대화는 ＋로 시작합니다. 앱 고치기 대화의 답할 것은 관리 › 피드백에 있습니다.
+- **라이브러리** 탭은 지식 · 논문 · 작업물과 이어 보기, **공부** 탭은 책 · 강의 목록입니다.
 - **＋ 메모**는 프로젝트 기록(메모 · 할 일 · 질문)을 남기고, 지금 보는 프로젝트가 먼저 골라져 있습니다(끝난 프로젝트여도). 읽는 화면에서는 오른쪽 아래에 떠 있고, 「차례」에서는 맨 위 수 줄에 있습니다. 저장하지 않고 닫은 메모는 다시 열면 남아 있습니다. 승인 · 판정 단추가 있는 화면(작업 문서 · 수정 검토 · 흐름)과 입력란이 있는 화면(대화 · 기록)에는 띄우지 않습니다.
 ### 목적
 - 연구실 밖에서는 사용자의 판단을 기다리는 일과 에이전트 대화에 닿을 수 없어, 맥 앞에 돌아올 때까지 일이 멈춥니다.
@@ -48,13 +52,11 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 ### 지킬 것
 - 바깥 인터넷에는 열지 않습니다. 서버는 맥 안 주소에서만 받고, Tailscale이 전한 요청 가운데 같은 계정에서 온 것만 받습니다.
 - 폰에서 보기는 여러 기기로 쓰기가 켜져 있을 때만 보입니다.
-- 「차례」 탭의 수는 결정 필요만 셉니다.
+- 「홈」 탭의 수는 연구에서 결정이 필요한 것만 셉니다. 앱 자체의 일은 하단바와 ⚙에 수로 보이지 않습니다.
 - 보내는 동안 카드의 답 단추는 꺼져, 한 번만 보냅니다.
 ### 결정
 - **Tailscale로 이 컴퓨터의 앱을 폰에서 연다.** (2026-10-31)
   - 출처: #337
-- **폰 폭에서는 탭 넷을 두고, 처음 화면은 「내 차례」다. 프로젝트 탭과 노트 읽기(#343), 메신저 모양 대화 목록과 ＋ 메모(#344)를 둔다.** (2026-10-31)
-  - 출처: #342
 - **끝난 프로젝트에도 ＋ 메모를 쓰고, 카드 답은 한 번만 보낸다.** (2026-11-02)
   - 출처: #360
 - **「내 차례」를 결정 필요 · 확인만 두 묶음으로 나누고, 확인만은 그 자리에서 승인한다. 수는 결정 필요만 센다.** (2026-11-23)
@@ -66,10 +68,11 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
   - 출처: #937, 「카드 통일」
 - **폰에서 보기는 여러 기기로 쓰기가 켜져 있을 때만 보인다.** (2026-12-02)
   - 출처: #979
-- **＋ 메모를 승인 · 판정 단추가 있는 화면에 띄우지 않고, 「차례」에서는 수 줄로 옮긴다.** (2026-12-22)
-  - 까닭: 떠 있는 버튼이 주장 카드의 「승인」을 가렸다.
-  - 다시 볼 때: 폰의 승인 단추가 화면 아래에 고정될 때.
-  - 출처: 앱 화면 점검
+- **폰 폭에서는 탭 다섯(홈 · 프로젝트 · 에이전트 · 라이브러리 · 공부)을 두고, 「차례」와 알림 종을 홈으로 합친다. 앱 자체의 일은 홈의 ⚙ 관리에 둔다. 만들기는 ＋, 그 화면의 일은 ⋯ 하나로 모으고 떠 있는 버튼은 두지 않는다.** (2026-12-26)
+  - 까닭: 이 앱은 지식 · 연구 · 공부 · 프로젝트를 위한 앱이라, 앱을 위한 일이 앞자리에 오면 안 된다. 화면마다 단추의 자리와 크기가 달라 누르기 어려웠다.
+  - 다시 볼 때: 관리를 열지 않아 앱 문서의 승인이나 피드백 답을 자주 놓칠 때.
+  - 출처: 사용자가 승인한 폰 화면 시안
+  - 바꾼 것: 탭 넷과 첫 화면 「내 차례」(#342, 2026-10-31), 떠 있는 ＋ 메모(2026-12-22)
 
 <!-- en -->
 - On your phone is under Settings › Advanced and shows only while Use on several devices is on.
@@ -78,16 +81,20 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 - The QR code holds a code that works once, within 10 minutes. Opening it once on each phone gives that phone the app key, and after that the address opens by itself. For another phone, press "Make a new QR code" and scan it. The key is described in [Open as an app](#/about/settings/desktop-app).
 - If the Mac has no Tailscale or it is off, the app says so and points to where to get it. If HTTPS must be allowed once on the tailnet, it shows a link to that page. When the Mac sleeps it does not open on the phone either, so turn it on on a Mac that stays on.
 - Tailscale may start later than the app when the Mac starts. The app checks again until Tailscale is ready (first after 5 seconds, then at most a minute apart), and then it opens on the phone.
-- On the phone the user reads, answers feedback, writes record memos and talks with agents. At phone width (under 600px) there are four tabs (Turn · Projects · Chats · Settings), and the first time the user opens it on a phone, **Your turn** shows. [App docs](#/about/settings/app-docs) opens from Settings › About the app.
-- **Your turn** is one list of cards for what waits for the user in all projects: feedback answers, agent questions, instruction results and edit reviews, agent questions and instructions from the knowledge library, and at the bottom the bell's other things to answer (conversations waiting for permission, library checks, repositories and so on). A card at the bottom opens the screen where the user handles it. Cards that need a decision come in order of kind.
+- On the phone the user reads, answers, writes record memos and talks with agents. At phone width (under 600px) there are five tabs at the bottom (Home · Projects · Agents · Library · Study).
+- There are two kinds of top bar. A tab's first screen has a large name, search and ＋; an inner screen has back, its name and ⋯. **＋** makes a memo, to-do, question or conversation, and **⋯** holds what that screen can do (export a note, talk about a doc, the list, details, write a memo and so on).
+- **Home** gathers only research, knowledge, study and projects. From the top: what to answer (two cards and "All n"), today (events and deadlines of today and tomorrow, and overdue ones), memos and news. News leaves the list once read.
+- ⚙ on Home opens **Manage**. Settings come first, then Improve the app (feedback · [App docs](#/about/settings/app-docs) · dev status). Counts of app work show only inside Manage, faintly. Feedback has "To answer | All", and a new one is written with ＋ at the top right.
+- **To answer** is one list of cards for what waits for the user in all projects: agent questions, instruction results and edit reviews, agent questions and instructions from the knowledge library, and at the bottom the bell's other things to answer (conversations waiting for permission, library checks, repositories and so on). A card at the bottom opens the screen where the user handles it. Feedback answers are the same cards in Manage › Feedback.
   - Answers that need no text (Approve · Proceed · Stop) are pressed right on the card. While one is being sent, that card's buttons are off. Questions, returns, records and tasks are answered in a sheet opened from the card.
   - A feedback answer that asks for a decision has three buttons, **Question · Stop · Proceed** (the kinds of feedback answer as they are), and a task has **Send comment · Approve**. Send comment is a one-line input inside the card and is the same decision as the task card in the sheet. Clicking elsewhere on the card opens the report in the sheet.
   - Feedback that has shipped and tasks that passed their done conditions follow below as faint **Review only** rows, approved one by one. "Approve all review-only" approves them all at once without a confirm dialog.
-  - The count row at the top reads "Decide n · Review n", and the count on the Turn tab counts only what needs a decision. It equals the number of things to answer in the Mac's notice bell ([Notice bell and banners](#/about/f-common/notices)).
-- The **Projects** tab goes project list (Your turn counts and note status counts) → inside a project (topics · records · tasks · conversations) → a topic's note list, and a note opens in the reading view. Records are the same list as the Mac's right records panel, and “Edit and approve” opens its dialog in place. In conversations the main conversation comes first. The phone's note screen has no edit or compile (tapping the text does not edit it either); comments still work.
-- At phone width small buttons (the top bar, Reply · Done · More and the star on cards, "more" links, the to-do check box) respond in a wider area than they look. The area never covers a neighbouring button.
+  - The count on the Home tab counts only what needs a decision. It is the number of things to answer in the Mac's notice bell without the app's own work (feedback · app docs · app-fix conversations · new versions) ([Notice bell and banners](#/about/f-common/notices)).
+- The **Projects** tab goes project list (counts to answer and note status counts) → inside a project (topics · records · tasks · conversations) → a topic's note list, and a note opens in the reading view. Records are the same list as the Mac's right records panel, and “Edit and approve” opens its dialog in place. In conversations the main conversation comes first. The phone's note screen has no edit or compile (tapping the text does not edit it either); comments still work.
+- At phone width buttons are 44px, main buttons 48px and secondary buttons 36px; body text is 16px and the smallest text 12px. Decision buttons such as Approve on a doc stay fixed right above the tabs.
 - A sheet from the bottom closes by tapping outside, ×, going back or Esc. Opened with a card's Question button, the kind of answer starts on Question. With auto handling on, the user asks right in the conversation without a kind (12/23).
-- The **Chats** tab lists conversations first, like a messenger; a row continues the same conversation as on the Mac, and a new conversation is written in a sheet.
+- The **Agents** tab lists conversations as Waiting for you · Working · Recent; a row continues the same conversation as on the Mac, and ＋ starts a new one. What to answer in app-fix conversations is in Manage › Feedback.
+- The **Library** tab has knowledge, papers and outputs with Continue, and the **Study** tab lists books and courses.
 - **＋ Memo** leaves a project record (memo · to-do · question), with the project the user is looking at chosen first (even a finished one). A memo closed without saving is still there when the sheet opens again. It floats at the bottom right on reading screens and sits in the count row on Turn. It does not float on screens with approve or verdict buttons (task document, edit review, Flow) or with their own input (conversations, records).
 ### Purpose
 - Away from the lab the user cannot reach the work waiting for their decision or their agent conversations, so work stops until they are back at the Mac.
@@ -105,13 +112,11 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 ### Keep
 - It is never opened to the outside internet. The server listens only on the Mac's own address and accepts, of the requests Tailscale passes on, only those from the same account.
 - On your phone shows only while Use on several devices is on.
-- The count on the Turn tab counts only what needs a decision.
+- The count on the Home tab counts only decisions in research. The app's own work never shows as a count on the tabs or ⚙.
 - A card's answer buttons are off while sending, so an answer is sent once.
 ### Decisions
 - **This computer's app opens on the phone through Tailscale.** (2026-10-31)
   - Source: #337
-- **At phone width there are four tabs and the first screen is Your turn. The Projects tab with note reading (#343) and a messenger-style chat list with ＋ Memo (#344) are added.** (2026-10-31)
-  - Source: #342
 - **＋ Memo works in finished projects too, and a card answer is sent only once.** (2026-11-02)
   - Source: #360
 - **Your turn splits into needs a decision and review only, and review only is approved in place. The count counts only what needs a decision.** (2026-11-23)
@@ -123,7 +128,8 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
   - Source: #937, "one card design"
 - **On your phone shows only while Use on several devices is on.** (2026-12-02)
   - Source: #979
-- **＋ Memo does not float on screens with approve or verdict buttons, and on Turn it moves to the count row.** (2026-12-22)
-  - Why: the floating button covered "Approve" on a claim card.
-  - Revisit when: approve buttons on the phone get a fixed place at the bottom.
-  - Source: app screen review
+- **At phone width there are five tabs (Home · Projects · Agents · Library · Study), and the Turn tab and the notice bell merge into Home. The app's own work goes to Manage behind ⚙ on Home. Making things is one ＋, a screen's own actions are one ⋯, and no button floats.** (2026-12-26)
+  - Why: this app is for knowledge, research, study and projects, so work on the app itself must not take the front. Buttons differed in place and size from screen to screen and were hard to press.
+  - Revisit when: the user often misses doc approvals or feedback answers because Manage stays closed.
+  - Source: phone screen mockup the user approved
+  - Replaces: four tabs with Your turn first (#342, 2026-10-31), the floating ＋ Memo (2026-12-22)

@@ -19,10 +19,12 @@ import { Empty, EmptyBox } from '../parts/Empty'
 import { PaneHead } from '../parts/PageHead'
 import { Tag } from '../parts/Tag'
 import { usePhone } from '../phoneLayout'
+import { useScreenBar } from '../phone/screen'
+import { PhoneActs } from '../phone/lines'
 import { qk } from '../queries'
 import { go, href } from '../router'
 import { AreaTags, ConditionBar, DocCrumb, LockMark, repoFor, sourceName, SourceLink, StateTags, StatusBand, UnreadBar, useChats } from './docParts'
-import { AgentLine, AgentLines, claimsOn, DocTalkButton, freeUnits, TakeButton, useAppChats, useDocAgent, useSpecClaims } from './claims'
+import { AgentLine, AgentLines, claimsOn, useDocTalk, freeUnits, TakeButton, useAppChats, useDocAgent, useSpecClaims } from './claims'
 import { CheckList, DoneCheck, evidenceLinks, Uncounted } from './CheckList'
 import { Course } from './Course'
 import { LockSteps, LockSwitch } from './LockSwitch'
@@ -85,6 +87,12 @@ export function DocView({ model, path, from, at, rightOpen, onSaved }: { model: 
     if (from) { flash(t('에이전트가 쓰고 있는 초안입니다. 그 대화에서 고쳐 달라고 말해 주세요', 'An agent is writing this draft. Ask for the change in that conversation')); return }
     setLine(lineAt(scroll.current)); setCompare(null); setMode(pencilOpens(way, phone))
   }
+  // 폰: 이 글의 일은 머리줄의 ⋯에, 승인은 하단바 바로 위에 고정한다 (12/26)
+  const talk = useDocTalk(attached, claims, chats), reading = phone && mode === 'read'
+  useScreenBar(reading ? { title, items: [
+    talks && { label: t('이 글에 대해 대화하기', 'Talk about this doc'), ui: '글의 대화', lead: Icon.sparkList, onClick: talk.start },
+    model.editable && canEdit && row?.trusted !== false && text0 !== null && { label: t('고쳐 달라고 말하기', 'Ask for a change'), ui: '고치기', lead: Icon.pencil, onClick: edit },
+  ] } : null)
   if (mode === 'edit' && file.data && text0 !== null && hash !== null && canEdit && !from) return <DocEdit model={model} path={path} title={title} file={{ ...file.data, text: text0, hash }} row={row} line={line} opts={opts} onClose={() => setMode('read')} />
   if (mode === 'words' && canEdit && !from) return <DocWords key={said?.id ?? ''} model={model} path={path} title={title} locked={locked} check={said?.state === 'running' ? undefined : said} phone={phone} onDirect={() => setMode('edit')} onClose={closeWords} onCompare={show} />
   // 앱이 쓰는 대화의 초안과 main의 글만 단추로 승인한다. 앱 밖의 초안은 그 에이전트가 쓰고 있어 앱이 적지 않는다
@@ -96,8 +104,8 @@ export function DocView({ model, path, from, at, rightOpen, onSaved }: { model: 
         <PaneHead className="about-tools" ui="머리줄">
           <DocCrumb model={model} path={path} title={title} known={!!known} />
           {locked && <LockMark />}
-          {talks && <span className="ad-acts" data-ui="글에 하는 일"><TakeButton row={row} claims={claims} units={freeUnits(row && model.course(row.path))} onTaken={onTaken} />{!phone && <EntrustButton model={model} row={row} />}{phone && <DocTalkButton doc={attached} claims={claims} chats={chats} />}</span>}
-          {(approvable || (model.editable && (canEdit || (from && isDoc)))) && <span className={`ad-acts${talks ? ' is-next' : ''}`} data-ui="고치기와 승인">
+          {talks && <span className="ad-acts" data-ui="글에 하는 일"><TakeButton row={row} claims={claims} units={freeUnits(row && model.course(row.path))} onTaken={onTaken} />{!phone && <EntrustButton model={model} row={row} />}</span>}
+          {!phone && (approvable || (model.editable && (canEdit || (from && isDoc)))) && <span className={`ad-acts${talks ? ' is-next' : ''}`} data-ui="고치기와 승인">
             {approvable && <ApproveButton path={path} from={from} hash={hash} text={text0 ?? ''} onCompare={show} />}
             {canEdit && row?.trusted !== false && <IconButton data-ui="고치기" className="tip-wrap tip-end" data-tip={`${t('수정', 'Edit')} · ${from ? t('쓰고 있는 대화에서 말합니다', 'Say it in the conversation that writes it') : wayWords(way)}`} aria-label={t('수정', 'Edit')} disabled={text0 === null} onClick={edit}>{Icon.pencil}</IconButton>}</span>}
         </PaneHead>
@@ -118,7 +126,9 @@ export function DocView({ model, path, from, at, rightOpen, onSaved }: { model: 
             : file.data.text === null ? <article className="page-body"><Empty>{t('글이 아니거나 너무 큰 파일이라 미리 보지 않습니다', 'Not text, or too large to preview')}</Empty></article>
             : <CodeView path={path} text={file.data.text} />}
         </div>
+        {reading && approvable && <PhoneActs note={t('승인 = 이대로 만들어도 됨', 'Approve = OK to build as written')}><ApproveButton path={path} from={from} hash={hash} text={text0 ?? ''} onCompare={show} /></PhoneActs>}
       </section>
+      {talk.sheet}
       {rightOpen && <InfoOrAgent ui="앱 문서 정보" infoClass="about-rs" onSaved={onSaved} agent={agent}>
         <div className="rs-head rs-name"><span className="rs-name-t">{t('정보', 'Info')}</span></div>
         <div className="rs-scroll"><DocFacts model={model} path={path} from={from} file={file.data} row={row} held={held} chats={chats} kind={known ? place.name ?? tab?.name : undefined} locked={locked} way={isDoc ? way : undefined} onCompare={show} /></div>
