@@ -17,7 +17,7 @@ export const shellRefused = (text: string): boolean => /operation not permitted/
 /** 격리의 접속 문이 막은 글 */
 const netRefused = (text: string): boolean => /blocked by (the )?(sandbox )?network|blocked-by-allowlist|CONNECT tunnel failed, response 403|Received HTTP code 403 from proxy/i.test(text)
 /** 격리가 로그인 파일을 가려 git · gh가 로그인하지 못한 글: 앱 도구가 맡는 일일 때만 알린다 */
-const signInRefused = (text: string): boolean => /could not read Username|terminal prompts disabled|Authentication failed for|gh auth login|Permission denied \(publickey/i.test(text)
+const signInRefused = (text: string): boolean => /could not read Username|terminal prompts disabled|Authentication failed for|gh auth login/i.test(text)
 
 /**
  * 맥의 인증서 확인 서비스에 닿지 못한 글 (12/25 명세 136 C7에서 확인). 격리는 그 서비스를 열지 않는다 (열면 격리 밖으로 나가는 길이 된다).
