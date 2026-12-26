@@ -26,7 +26,7 @@ export class GhLimited extends WorkbenchError {
 export function isGhLimit(e: unknown): boolean {
   if (e instanceof GhLimited) return true
   const { stderr, message } = z.object({ stderr: z.string().optional().catch(undefined), message: z.string().optional().catch(undefined) }).catch({}).parse(e)
-  return /API rate limit (?:already )?exceeded|secondary rate limit/i.test(`${stderr ?? ''}\n${message ?? ''}`)
+  return /API rate limit (?:already )?exceeded|secondary rate limit/i.test(stderr?.trim() ? stderr : message ?? '') // message에는 명령의 인자(브랜치 이름)도 들어 있다
 }
 
 const Limit = z.object({ remaining: z.number(), reset: z.number() })
@@ -49,11 +49,12 @@ export async function orRest<T>(gh: Gh, dir: string, first: () => Promise<T>, re
 }
 
 const Repo = z.object({ full_name: z.string() }).nullish()
-const Pulls = z.array(z.object({ number: z.number().int(), html_url: z.string(), head: z.object({ repo: Repo }), base: z.object({ repo: Repo }) }))
+const Pulls = z.array(z.object({ number: z.number().int(), html_url: z.string(), head: z.object({ ref: z.string(), repo: Repo }), base: z.object({ repo: Repo }) }))
 /** 그 브랜치의 열린 PR들 (gh pr list --head와 같은 모양). fork의 저장소가 지워졌으면 다른 저장소의 것으로 본다 */
 export async function restPrs(gh: Gh, dir: string, branch: string): Promise<{ number: number; url: string; isCrossRepository: boolean }[]> {
   const rows = Pulls.parse(JSON.parse(await gh(dir, ['api', `repos/{owner}/{repo}/pulls?state=open&per_page=100&head={owner}%3A${encodeURIComponent(branch)}`])))
-  return rows.map((p) => ({ number: p.number, url: p.html_url, isCrossRepository: !p.head.repo || p.head.repo.full_name !== p.base.repo?.full_name }))
+  // 브랜치 이름을 다시 본다: GitHub이 head 거르기를 무시해도 다른 대화의 PR을 고르지 않게
+  return rows.filter((p) => p.head.ref === branch).map((p) => ({ number: p.number, url: p.html_url, isCrossRepository: !p.head.repo || p.head.repo.full_name !== p.base.repo?.full_name }))
 }
 
 const Pull = z.object({ head: z.object({ sha: z.string().min(1) }), mergeable: z.boolean().nullish() })
@@ -84,16 +85,18 @@ export async function restChecks(gh: Gh, dir: string, number: number): Promise<R
   ])
   const flowOf = new Map(flows.map((f) => [f.suite, `${f.workflow}/${f.event}`]))
   const last = new Map<string, z.infer<typeof Run>>()
-  // 아직 시작하지 않은 것(started_at 없음)은 가장 새것으로 본다
+  // 아직 끝나지 않았고 시작한 때가 없는 것은 가장 새것으로 본다
   const when = (r: z.infer<typeof Run>) => (r.started_at ? Date.parse(r.started_at) : Infinity)
+  const good = (r: z.infer<typeof Run>) => r.status === 'completed' && ['success', 'skipped', 'neutral'].includes(r.conclusion ?? '')
   runs.forEach((r, i) => {
     const flow = r.suite == null ? undefined : flowOf.get(r.suite)
-    const key = flow ? `${flow}/${r.name}` : `#${i}`
+    // 끝났는데 시작한 때가 없으면 차례를 모른다: 합치지 않는다. 같은 때면 통과가 아닌 것을 남긴다 (12/27 독립 검토: 실패를 가리지 않게)
+    const key = flow && (r.started_at || r.status !== 'completed') ? `${flow}/${r.name}` : `#${i}`
     const had = last.get(key)
-    if (!had || when(r) > when(had)) last.set(key, r)
+    if (!had || when(r) > when(had) || (when(r) === when(had) && good(had) && !good(r))) last.set(key, r)
   })
   return [
-    ...[...last.values()].map((r) => ({ name: r.name, state: (r.status === 'completed' ? r.conclusion ?? 'neutral' : r.status).toUpperCase(), ...(r.details_url && { link: r.details_url }) })),
+    ...[...last.values()].map((r) => ({ name: r.name, state: (r.status === 'completed' ? r.conclusion ?? 'pending' : r.status).toUpperCase(), ...(r.details_url && { link: r.details_url }) })),
     ...statuses.map((s) => ({ name: s.context, state: s.state.toUpperCase(), ...(s.target_url && { link: s.target_url }) })),
   ]
 }

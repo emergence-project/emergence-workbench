@@ -41,7 +41,8 @@ const outOf = (e: unknown, k: 'stdout' | 'stderr'): string => { const v: unknown
 async function checksByRest(gh: RepoGh, dir: string, b: CentralGhQuery): Promise<string> {
   const number = b.number ?? (b.branch ? (await restPrs(gh, dir, b.branch)).find((p) => !p.isCrossRepository)?.number : undefined)
   if (number === undefined) return `No open pull request for ${b.branch ?? 'this branch'}.`
-  return (await restChecks(gh, dir, number)).map((c) => [c.name, c.state.toLowerCase(), c.link].filter(Boolean).join('\t')).join('\n') || 'No checks reported yet.'
+  const rows = (await restChecks(gh, dir, number)).map((c) => [c.name, c.state.toLowerCase(), c.link].filter(Boolean).join('\t'))
+  return `Read through REST because the GraphQL rate limit is used up; states are GitHub's own words (success, failure, in_progress, ...).\n${rows.join('\n') || 'No checks reported yet.'}`
 }
 
 export async function centralGh(targets: readonly RepoTarget[], b: CentralGhQuery, gh: RepoGh): Promise<CentralGh> {

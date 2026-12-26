@@ -17,7 +17,7 @@ const jsonl = (rows: object[]) => rows.map((r) => JSON.stringify(r)).join('\n')
 /** 가짜 gh: GraphQL을 쓰는 명령(pr …)은 한도로 실패한다. rest가 false면 REST도 */
 function fakeGh(o: { runs?: object[]; flows?: object[]; statuses?: object[]; mergeable?: boolean | null; pulls?: object[]; rest?: boolean; reset?: number }) {
   const calls: string[][] = []
-  const own = { number: 7, html_url: 'u', head: { repo: { full_name: 'o/r' } }, base: { repo: { full_name: 'o/r' } } }
+  const own = { number: 7, html_url: 'u', head: { ref: 'claude/x', repo: { full_name: 'o/r' } }, base: { repo: { full_name: 'o/r' } } }
   const gh = async (_dir: string, args: string[]): Promise<string> => {
     calls.push(args)
     if (args[0] === 'pr') throw fail(GRAPHQL)
@@ -42,7 +42,7 @@ describe('GitHub 호출 한도', () => {
 
   it('한도 오류만 알아본다', () => {
     for (const s of [GRAPHQL, REST, 'You have exceeded a secondary rate limit.']) expect(isGhLimit(fail(s)), s).toBe(true)
-    for (const e of [fail('no checks reported'), new Error('spawn gh ENOENT'), undefined, 'x']) expect(isGhLimit(e)).toBe(false)
+    for (const e of [fail('no checks reported'), Object.assign(new Error('Command failed: gh pr view fix-secondary rate limit'), { stderr: 'not found' }), new Error('spawn gh ENOENT'), undefined, 'x']) expect(isGhLimit(e)).toBe(false)
   })
 
   it('GraphQL 한도가 차도 app_checks가 REST로 검사를 읽는다', async () => {
@@ -61,12 +61,21 @@ describe('GitHub 호출 한도', () => {
     expect(await checks(fakeGh({ runs: [later, old], flows: flows(5) }).gh)).toMatchObject({ ok: true, checks: [{ state: 'SUCCESS' }] })
     expect(await checks(fakeGh({ runs: [later, old], flows: flows(6) }).gh)).toMatchObject({ done: true, ok: false })
     expect(await checks(fakeGh({ runs: [later, old] }).gh)).toMatchObject({ done: true, ok: false })
+    // 차례를 모르거나 같은 때면 실패를 남긴다. 결과를 모르는 끝난 검사는 통과가 아니다
+    for (const started_at of [null, old.started_at]) for (const runs of [[{ ...later, started_at }, old], [old, { ...later, started_at }]]) {
+      expect(await checks(fakeGh({ runs, flows: flows(5) }).gh)).toMatchObject({ done: true, ok: false })
+    }
+    expect(await checks(fakeGh({ runs: [run('check', { conclusion: null })] }).gh)).toMatchObject({ done: false, ok: false })
+    // 다시 돌기를 기다리는 것은 지난 결과보다 새것이다
+    expect(await checks(fakeGh({ runs: [old, { ...later, status: 'queued', conclusion: null, started_at: null }], flows: flows(5) }).gh)).toMatchObject({ done: false, checks: [{ state: 'QUEUED' }] })
   })
 
   it('main과 부딪힌 것도 REST로 알고, fork의 PR은 이 대화의 것이 아니다', async () => {
     expect(await checks(fakeGh({ runs: [run('protected')], mergeable: false }).gh)).toMatchObject({ ok: false, conflict: true })
-    const fork = { number: 7, html_url: 'u', head: { repo: { full_name: 'x/r' } }, base: { repo: { full_name: 'o/r' } } }
-    expect((await checks(fakeGh({ pulls: [fork, { ...fork, head: { repo: null } }] }).gh)).pr).toBeUndefined()
+    const own = { full_name: 'o/r' }, fork = { number: 7, html_url: 'u', head: { ref: 'claude/x', repo: { full_name: 'x/r' } }, base: { repo: own } }
+    // 다른 브랜치의 PR이 섞여 와도 고르지 않는다
+    const pulls = [fork, { ...fork, head: { ref: 'claude/x', repo: null } }, { ...fork, head: { ref: 'claude/y', repo: own } }]
+    expect((await checks(fakeGh({ pulls }).gh)).pr).toBeUndefined()
   })
 
   it('REST 한도도 찼으면 먼저 풀리는 때를 적은 429. 다른 오류는 그대로 던진다', async () => {
@@ -84,7 +93,7 @@ describe('GitHub 호출 한도', () => {
     execFileSync('git', ['-C', dir, 'remote', 'add', 'origin', 'https://github.com/example/app.git'])
     const f = fakeGh({ runs: [run('check')], reset: new Date(2026, 11, 27, 9, 5).getTime() / 1000 })
     const targets = [{ kind: 'app' as const, dir }]
-    for (const q of [{ number: 7 }, { branch: 'claude/x' }]) expect(await centralGh(targets, { what: 'pr-checks', ...q }, f.gh)).toMatchObject({ ok: true, text: expect.stringMatching(/^check\tsuccess\thttps/) })
+    for (const q of [{ number: 7 }, { branch: 'claude/x' }]) expect(await centralGh(targets, { what: 'pr-checks', ...q }, f.gh)).toMatchObject({ ok: true, text: expect.stringMatching(/^Read through REST.*\ncheck\tsuccess\thttps/) })
     expect(await centralGh(targets, { what: 'pr-list' }, f.gh)).toMatchObject({ ok: false, text: expect.stringContaining('09:05') })
   })
 })
