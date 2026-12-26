@@ -19,7 +19,7 @@ import { writePlace } from './agentPlaces.js'
 import { describePr, dropTaken, openPrs, openTaken, readyToMerge, takenRecord, writeTaken, type OpenAsk, type Opened, type OpenPr } from './appTake.js'
 import { dropClone, handOver, isClone, makeClone, sweepHalves } from './appClone.js'
 import { syncClone, type Synced } from './appInstall.js'
-import { markPushed, markTheirs, rewoundLease, worktreeRestore, worktreeSnapshot } from './appWorktreeRewind.js'
+import { markPushed, markTheirs, pushWork, worktreeRestore, worktreeSnapshot } from './appWorktreeRewind.js'
 import { clean, keepMockups, keptMockups, pushed, REMADE_HERE, restoreMockups, type Gh } from './appWorktreeTidy.js'
 import { localChecks, LOCAL_CHECKS, type LocalCheck } from './appLocalChecks.js'
 import { failedRun } from './ciLog.js'
@@ -376,7 +376,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
         throw new WorkbenchError(400, `${t('올리기 전 검사에서 떨어져 올리지 않았습니다. 고친 뒤 다시 app_submit 하세요', 'Local checks failed, so nothing was pushed. Fix and call app_submit again')}\n\n${failed}`)
       }
       await markTheirs(dir, branch)
-      await git(dir, ['push', ...await rewoundLease(dir, branch), 'origin', `HEAD:refs/heads/${branch}`])
+      await pushWork(dir, branch)
       await markPushed(dir, branch)
       const had = await prOf(dir, branch)
       const pr = had ?? await (async () => {

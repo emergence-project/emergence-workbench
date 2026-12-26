@@ -284,6 +284,22 @@ describe('맡기 · 이어받기 (실제 git)', () => {
     expect(g(origin, 'show', `${tip(c.branch)}:a.md`)).toBe('c')
   })
 
+  // 12/26 피드백: CI 파일을 고친 PR이 workflow 권한이 없어 거절됐는데 git의 글만 돌려주었다
+  it('GitHub가 workflow 권한이 없다고 거절하면 할 일을 알리고, 권한을 얻은 뒤 다시 부르면 남은 커밋이 PR로 올라간다', async () => {
+    const c = await w.prepare('2026-12-24-eeeeeeee')
+    put(c.dir, '.github/workflows/ci.yml', 'name: ci\n')
+    const hook = path.join(origin, 'hooks', 'pre-receive')
+    const refuse = (why: string) => { fs.mkdirSync(path.dirname(hook), { recursive: true }); fs.writeFileSync(hook, `#!/bin/sh\ncat >/dev/null\necho '${why}' >&2\nexit 1\n`, { mode: 0o755 }) }
+    refuse('refusing to allow an OAuth App to create or update workflow `.github/workflows/ci.yml` without `workflow` scope')
+    await expect(w.submit(c.dir, c.branch, { title: 'CI를 고침', body: '' })).rejects.toThrow(/workflow 권한이 없습니다[\s\S]*app_submit을 다시/)
+    refuse('protected branch')
+    await expect(w.submit(c.dir, c.branch, { title: 'CI를 고침', body: '' })).rejects.toThrow(/protected branch/)
+    expect(prs).toEqual([])
+    fs.rmSync(hook)
+    expect(await w.submit(c.dir, c.branch, { title: 'CI를 고침', body: '' })).toMatchObject({ number: 11, created: true })
+    expect(g(origin, 'show', `${tip(c.branch)}:.github/workflows/ci.yml`)).toBe('name: ci')
+  })
+
   it('fork의 같은 이름 브랜치에서 연 PR은 이어받거나 올리거나 합치는 PR로 보지 않는다', async () => {
     outside()
     prs = [{ number: 9, head: OUT, title: 'x', body: '', draft: false, open: true, fork: true }]
