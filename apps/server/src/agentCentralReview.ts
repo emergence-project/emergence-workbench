@@ -16,6 +16,7 @@ import { z } from 'zod'
 import { APP_RID, CentralDecision, type AppMerged, type CentralDecisionBody, type CentralDecisions, type CentralHold, type CentralOpenBody, type CentralReviewBody, type CentralReviewStarted } from '@rw/core/contract/agentChats'
 import { APP_CHECKS, APP_SUBMIT, LIVE, promptOf, type AgentChatsDeps, type Stored } from './agentChats.js'
 import { appFile } from './agentPaths.js'
+import { branchFilesOf } from './branchFiles.js'
 import { openContext, openFiles, openOverlaps, overlapMessage, recentMerged } from './centralOpen.js'
 import { FeedbackChats } from './agentFeedbackTick.js'
 import type { CentralMemoDeps } from './agentTidy.js'
@@ -107,7 +108,7 @@ export function overlapsOf(chats: Iterable<Stored>): string[] {
     if (c.rid !== APP_RID || c.archived || c.merged || !(LIVE.has(c.state) || c.pr)) continue
     const app = by.get(c.scope.app ?? '') ?? new Map<string, Stored[]>()
     by.set(c.scope.app ?? '', app)
-    for (const f of new Set(c.changed)) app.set(f, [...(app.get(f) ?? []), c])
+    for (const f of new Set(branchFilesOf(c))) app.set(f, [...(app.get(f) ?? []), c])
   }
   const lines = new Map<string, string[]>()
   for (const files of by.values()) {

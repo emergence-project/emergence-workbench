@@ -11,6 +11,7 @@ import { RECHECK_MS } from './agentCi.js'
 import { LIVE, handedAt, lastTouched, type Stored } from './agentChats.js'
 import type { AgentChatsDeps, SendBody } from './agentChatsBase.js'
 import { SharedChats } from './agentShare.js'
+import { refreshBranchFiles } from './branchFiles.js'
 import { feedbackAgainPrompt } from './agentPrompts.js'
 import { answerMockups, listAllFeedback, setFeedbackReview, writeFeedbackAnswer, type FeedbackListItem } from './feedback.js'
 import { MOCKUP_FILE, dropMockups } from './feedbackMockups.js'
@@ -299,6 +300,7 @@ export class FeedbackChats extends SharedChats {
       if (merged) {
         if (earlier.pr) earlier.lastMerged = { pr: { ...earlier.pr }, sha: earlier.merged === 'merged' ? '' : earlier.merged! }
         delete earlier.merged; delete earlier.shipped; delete earlier.pr; delete earlier.ciSeen; delete earlier.ciRetries
+        void refreshBranchFiles(earlier, { fetch: true }) // 합친 파일을 뺀다. 올리지 않은 고침은 남는다
       }
       earlier.archived = false
       delete earlier.closed
@@ -549,7 +551,7 @@ export class FeedbackChats extends SharedChats {
         n++
         // 새로 만들 작업 폴더는 그때의 모습부터 다시 찍는다 (되돌릴 자리 · 명령으로 고친 파일 찾기)
         delete c.snap
-        delete c.diffSeen
+        delete c.diffSeen; c.branchFiles = []
         if (this.chats.get(c.id) === c) this.write(c)
       } catch { /* git · gh 오류는 다음 차례에 다시 본다 (그동안 폴더는 그대로) */ }
     }

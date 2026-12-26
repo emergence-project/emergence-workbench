@@ -39,6 +39,7 @@ export { handedAt, IDLE_MS, INTERRUPT_MS, LIVE, lastTouched, TASKS_MS, rowOf, ty
 export { inList } from './agentChatsList.js'
 import { CLOSING, INTERRUPT_MS, LIVE, type SendBody, type Session, type Stored, keyOf, now, rowOf, userItem, wireOf } from './agentChatsBase.js'
 import { answerQuestions } from './agentChatsRun.js'
+import { refreshBranchFiles } from './branchFiles.js'
 import { AgentChatsResume } from './agentChatsResume.js'
 
 /** 앱이 직접 받는 명령: 뒤에 아무 말도 없는 /usage */
@@ -307,6 +308,7 @@ export class AgentChats extends AgentChatsResume {
     if (files !== undefined && app?.diff && c.worktree) {
       const now = await app.diff(c.worktree).catch(() => undefined)
       if (now) c.diffSeen = Object.fromEntries(now.map((f) => [f.file, `${f.added}/${f.removed}`]))
+      await refreshBranchFiles(c)
     }
     if (c.state === 'error' || c.state === 'stopped') c.state = 'idle'
     this.touch(c)
