@@ -116,6 +116,7 @@ export function registerChatTools(server: McpServer, o: {
         miss: z.enum(FEEDBACK_MISSES).optional().describe('When redoing a revision request: why the previous handling was sent back'),
         lesson: z.string().optional().describe('When redoing: one line on what to do differently next time'),
         after: z.string().optional().describe('Screen picture name from scripts/shots/screens.mjs, after CI is green'),
+        pr: z.number().int().positive().optional().describe('Only with 반영, when a pull request of another conversation already fixed this: its number (default: this conversation\'s own pull request). Once that pull request is in the running app, app (✓) marks are taken'),
         mockups: z.array(z.string()).optional().describe('Mockup names in mockups/ of this folder to attach to the handling (e.g. ["nav-tabs"])'),
         replies: z.array(z.object({ to: z.string(), note: z.string(), mockups: z.array(z.string()).optional() })).optional().describe('Answers to unanswered comments, each with optional mockups'), dropMockups: z.array(z.string()).optional().describe('Names of attached mockups to take off this item\'s answers (e.g. ["agent-side-views"]), only when the user asks'),
         verdict: z.enum(FEEDBACK_VERDICTS).optional().describe('The user\'s verdict said in this conversation (never your own judgement)'),

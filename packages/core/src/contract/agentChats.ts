@@ -200,6 +200,8 @@ export const FeedbackAnswerBody = z.object({
   miss: z.enum(FEEDBACK_MISSES).optional(),
   lesson: z.string().trim().max(500).optional(),
   after: z.string().regex(/^[\w-]+$/).max(80).optional(),
+  /** 다른 대화의 PR이 이미 고쳤을 때 그 PR 번호 (12/26): state 반영과 함께만. 이 대화의 PR 대신 commit "#n"으로 적는다 */
+  pr: z.number().int().positive().optional(),
   mockups: MockupNames.optional(),
   replies: z.array(z.object({ to: z.string().min(1), note: z.string().trim().min(1).max(4000), mockups: MockupNames.optional() }).strict()).max(20).optional(),
   /** 쓰지 않게 된 시안을 이 항목의 피드백 답(지금 · revised · replies)에서 뗀다 (11/24). 그림 · 원문 · 판정 · 코멘트는 그대로 */
@@ -208,6 +210,7 @@ export const FeedbackAnswerBody = z.object({
   verdictNote: z.string().trim().max(4000).optional(),
   ...SpecArgs,
 }).strict().refine((b) => b.state ? !!b.note : !!b.replies?.length || !!b.mockups?.length || !!b.dropMockups?.length || !!b.verdict || specSent(b), { message: 'state needs note; without state send replies, mockups, dropMockups, verdict or spec fields (done_when, scope, target, verify)' })
+  .refine((b) => !b.pr || b.state === '반영', { message: 'pr goes only with state 반영' })
 export const FeedbackAnswered = z.object({ key: z.string(), state: z.string().optional(), verdict: z.string().optional(), pictures: z.array(z.string()).optional(), replies: z.number() }).strict()
 /**
  * 앱 밖 에이전트(pnpm mcp로 붙은 터미널 세션 등)의 피드백 처리 (12/1 사용자 결정 「자주 쓰는 피드백 일은 셸 명령 대신 MCP 도구로」).

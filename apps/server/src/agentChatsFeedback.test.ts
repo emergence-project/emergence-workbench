@@ -10,6 +10,7 @@ import { buildApp } from './app.js'
 import { FeedbackChats } from './agentFeedbackTick.js'
 import { DeviceHub } from './deviceServer.js'
 import { DEFAULT_AGENT_SETTINGS, agentTurns, type AgentSettings } from '@rw/core'
+import { FeedbackAnswerBody } from '@rw/core/contract/agentChats'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
 import { addFeedbackComment, appendFeedback, listAllFeedback, writeFeedbackAnswer } from './feedback.js'
 import { readClaims } from './feedbackClaims.js'
@@ -202,6 +203,7 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
   let ci: { done: boolean; ok: boolean; log?: string; link: string; conflict?: true } = { done: false, ok: false, link: 'r1' }
   const merged: string[] = []
   let inApp: boolean | undefined
+  let prInApp: boolean | undefined
   let conflicted = false
   let userMerged: string | undefined
   let settings: AgentSettings = { ...DEFAULT_AGENT_SETTINGS }
@@ -231,7 +233,7 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     chats = new CentralChats({
       dir: path.join(tmp, 'chats'), runner, limit: 2,
       project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {},
-      app: work, feedback: { dir: fb }, settings: () => settings, inApp: async () => inApp,
+      app: work, feedback: { dir: fb }, settings: () => settings, inApp: async () => inApp, prInApp: async () => prInApp,
     })
   })
   afterAll(() => {
@@ -315,6 +317,30 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     inApp = true
     await chats.feedbackAnswer(c.id, { done_when: [{ text: '목차가 보인다.', pr: true, app: true }] })
     expect(listAllFeedback(fb).find((e) => e.key === REWORK)!.status!.done_when).toEqual([{ text: '목차가 보인다.', pr: true, app: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/) }])
+  })
+
+  it('다른 대화의 PR이 이미 고쳤으면 그 번호를 결과로 적고, 그 PR이 지금 도는 앱에 있을 때만 app(✓)을 받는다 (12/26 피드백 「완료 조건」)', async () => {
+    const c = chats.list().find((x) => x.feedback === REWORK && x.merged)!
+    const tick = () => chats.feedbackAnswer(c.id, { done_when: [{ text: '목차가 보인다.', pr: true, app: true }] })
+    // 이 대화에 제 PR이 있어도 보낸 번호가 앞선다
+    await chats.feedbackAnswer(c.id, { state: '반영', note: '수정 완료 (#1704)', pr: 1704, done_when: [{ text: '목차가 보인다.', pr: true }] })
+    expect(statusOf(fb)[REWORK]).toMatchObject({ state: '반영', commit: '#1704' })
+    // 이 대화의 PR이 앱에 있는 것(inApp)으로는 받지 않는다
+    expect(inApp).toBe(true)
+    prInApp = false
+    await expect(tick()).rejects.toThrow(/#1704/)
+    prInApp = undefined
+    await expect(tick()).rejects.toThrow(/app/)
+    prInApp = true
+    await tick()
+    expect(statusOf(fb)[REWORK]!.done_when).toEqual([{ text: '목차가 보인다.', pr: true, app: expect.any(String) }])
+    // 고친 PR이 적히지 않은 처리는 받지 않고, 무엇을 보낼지 말한다
+    await chats.feedbackAnswer(c.id, { state: '답변', note: '답변: 있음', done_when: [{ text: '목차가 보인다.' }] })
+    await expect(tick()).rejects.toThrow(/pr/)
+    // pr은 반영과 함께만
+    expect(FeedbackAnswerBody.safeParse({ pr: 1704, done_when: [{ text: 'a' }] }).success).toBe(false)
+    expect(FeedbackAnswerBody.safeParse({ state: '답변', note: 'x', pr: 1704 }).success).toBe(false)
+    expect(FeedbackAnswerBody.safeParse({ state: '반영', note: 'x', pr: 1704 }).success).toBe(true)
   })
 
   it('앱 고치기 대화는 사용자가 PR을 합치고 앱에 들어오면 저절로 보관하고, 꺼내면 다시 넣지 않는다', async () => {
