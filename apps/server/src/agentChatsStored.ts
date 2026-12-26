@@ -56,6 +56,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   ciSeen?: string
   /** 앱 고치기 대화: 마지막으로 본 작업 폴더의 바뀐 줄 수 (파일 → "더한/뺀"). 명령으로 고친 파일을 찾으려고 */
   diffSeen?: Record<string, string>
+  /** 디스크에 쓰지 못했다 (처음 실패한 때와 까닭, agentChatsBase.ts write). 메모리에만 두고 파일에는 적지 않는다 */ unsaved?: { at: string; why: string }
   /** 되돌릴 자리: 차례를 시작한 내 지시(point)마다 그 앞 대화의 끝과 작업 폴더 */
   points?: Record<string, Point>
   /** 주 에이전트의 마지막 메시지 (다음 지시의 되돌릴 자리) */
@@ -127,6 +128,8 @@ export const INTERRUPT_MS = 15_000
 export const IDLE_MS = 10 * 60_000
 /** 쓰는 중인 글을 화면에 보내는 간격 */
 export const DRAFT_MS = 300
+/** 저장하지 못한 대화를 다시 쓰는 간격 */
+export const SAVE_RETRY_MS = 5_000
 /** app_checks가 기다리는 동안 CI를 다시 보는 간격 */
 export const CHECK_EVERY_MS = 20_000
 export const TASKS_MS = 60 * 60_000

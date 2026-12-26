@@ -25,7 +25,7 @@ export function recordWrites(rid: string) {
     update: (target: string, id: string, change: CommentChange) => api.update(target, id, change).then(show(target)),
     setState: (target: string, id: string, state: CommentState, baseHash: string) => api.update(target, id, { state, baseHash }).then(show(target)),
     reply: (target: string, id: string, text: string) => api.reply(target, id, text).then(show(target)),
-    remove: (target: string, id: string, baseHash: string) => api.remove(target, id, baseHash).then(show(target)),
+    remove: (target: string, id: string, baseHash: string, answers?: boolean) => api.remove(target, id, baseHash, answers).then(show(target)),
     apply: (target: string, id: string, answer: number, baseHash: string) => api.apply(target, id, answer, baseHash).then(show(target)),
     /**
      * 지금 판을 읽어 고친다. change가 null이면 쓰지 않고 null. 그사이 바뀌면(409) 다시 읽어 한 번 더 한다

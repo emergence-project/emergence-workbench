@@ -15,6 +15,7 @@ import { AgentTag } from './parts/NameTag'
 import { openRight } from './noteScreen'
 import type { RenderOptions } from './ObsidianMarkdown'
 import { renderNote } from './noteRender'
+import { editAsset } from './editRender'
 import { qk } from './queries'
 import { href } from './router'
 import { showSuggestionSpot } from './suggestionView'
@@ -64,8 +65,9 @@ export function SuggestionCard({ s, rid, options, n, where, wide, on, noSpot, ca
   const [sent, setSent] = useState<EditSuggestion | null>(null)
   // LaTeX 노트는 수정 검토의 다른 곳처럼 원문 그대로 보인다: 마크다운으로 그리면 명령이 깨진다
   const tex = s.target.kind === 'note' && s.target.file.endsWith('.tex')
-  const text = (md: string) => (tex ? <pre className="ae-text">{md}</pre> : <div className="ob-md ns-text" dangerouslySetInnerHTML={{ __html: renderNote(md, options) }} />)
-  const before = useMemo(() => text(s.before), [s.before, options, tex]) // eslint-disable-line react-hooks/exhaustive-deps -- text는 이 셋만 쓴다
+  const asset = editAsset(s.target)
+  const text = (md: string) => (tex ? <pre className="ae-text">{md}</pre> : <div className="ob-md ns-text" dangerouslySetInnerHTML={{ __html: renderNote(md, options, asset) }} />)
+  const before = useMemo(() => text(s.before), [s.before, options, tex]) // eslint-disable-line react-hooks/exhaustive-deps -- text는 이 셋과 바뀌지 않는 대상만 쓴다
   const after = useMemo(() => text(s.after), [s.after, options, tex]) // eslint-disable-line react-hooks/exhaustive-deps -- 위와 같다
   /** 개념노트의 정보 한 칸을 바꾸자는 제안 (12/23) */
   const info = isInfo(s.before)

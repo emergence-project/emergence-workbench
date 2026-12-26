@@ -45,7 +45,6 @@ code: [apps/server/src/app.ts, apps/server/src/routes/context.ts, apps/server/sr
   - `pnpm agent:status <폴더>`: 지금 상태(할 일 · 맡긴 일 · 질문 · 검토 대기 · 최근 기록). `--section <절>`, `--full`, `--all`
   - `pnpm agent:check <폴더>`: 직접 고친 파일의 형식과 공통 규칙이 막는 변경을 검사(읽기만)
   - `pnpm agent:records <폴더>` · `pnpm agent:answer <폴더> <대상> <id> "<답>"`: 기록 보기와 답하기. `--unanswered` · `--replied` · `--unsorted`
-  - `pnpm agent:problem <폴더> …`: 흐름의 주장과 시도를 읽고 씀
   - `pnpm agent:feedback <피드백 폴더> --me <이름>`: 피드백의 에이전트 차례를 보고 맡음(`--peek`은 보기만)
 - **에이전트가 만든 명령 돌리기.** 실제로 돌려 보는 검증은 [생성한 명령 돌리기](#/about/building/generated-commands)를 따릅니다.
 <!-- en -->
@@ -86,6 +85,5 @@ code: [apps/server/src/app.ts, apps/server/src/routes/context.ts, apps/server/sr
   - `pnpm agent:status <folder>`: the current state (to-dos, delegated tasks, questions, reviews waiting, recent records). `--section <name>`, `--full`, `--all`
   - `pnpm agent:check <folder>`: checks the format of files edited by hand and changes the shared rules block (read-only)
   - `pnpm agent:records <folder>` and `pnpm agent:answer <folder> <target> <id> "<answer>"`: view and answer records. `--unanswered`, `--replied`, `--unsorted`
-  - `pnpm agent:problem <folder> …`: reads and writes a flow's claims and attempts
   - `pnpm agent:feedback <feedback folder> --me <name>`: shows and takes the agent's turn in feedback (`--peek` only looks)
 - **Running commands an agent generated.** Checks that really run them follow [Running generated commands](#/about/building/generated-commands).
