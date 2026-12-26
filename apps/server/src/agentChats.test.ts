@@ -496,7 +496,7 @@ describe('대화 API', () => {
     expect((await app.inject({ method: 'GET', url: `/api/agent-chats/${a.id}` })).statusCode).toBe(404)
   })
 
-  it('앱이 정하는 값 (12/2): 동시 실행 수는 앱이 정한 상한보다 낮추기만, 지우면 다시 자동', async () => {
+  it('앱이 정하는 값 (12/2): 동시 실행 수를 고르면 그 수까지, 이 컴퓨터의 상한은 넘지 않고, 지우면 다시 자동', async () => {
     const s = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { chats: 1 } } })).json()
     expect(s).toMatchObject({ limits: { chats: 1 }, chatCap: 3 })
     expect((await app.inject({ method: 'GET', url: '/api/agent-chats' })).json().limit).toBe(1)
@@ -504,6 +504,7 @@ describe('대화 API', () => {
     await settle(a.id, 'running')
     const b = await create({ text: '요약' })
     await settle(b.id, 'queued')
+    expect((await get(b.id)).queueWhy).toBe('limit')
     // 상한보다 큰 값은 받지만 상한을 넘지 않는다
     await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { chats: 8 } } })
     expect((await app.inject({ method: 'GET', url: '/api/agent-chats' })).json().limit).toBe(3)

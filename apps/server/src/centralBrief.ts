@@ -1,5 +1,5 @@
 /** 중앙 대화의 안내문과 크리티컬한 허락 목록 (agentCentral.ts에서 나눔: 600줄 한도) */
-import { APP_LIVE_CAP, APP_LIVE_MIN, MEM_FREE_GB, MEM_FREE_MIN } from './appMemory.js'
+import { APP_LIVE_MIN, CPU_BUSY_MAX, MEM_FREE_GB, MEM_FREE_MIN, PER_CHAT_GB } from './appMemory.js'
 import { CENTRAL_FOLDER, centralGitGuide, GH_TOOL, PULL_TOOL, TIDY_TOOL } from './centralGuide.js'
 import { sandboxBrief } from './agentSandbox.js'
 import { MOCKUP_GO, rulesBrief } from './centralRules.js'
@@ -47,7 +47,7 @@ export const centralBriefLines = (boxed: boolean, room = true): BriefLine[] => [
   ...CENTRAL_READS),
   ...L('hand', '- Never write code or files yourself, not even through a permission card: writes are refused for you. Hand every change to a sub-conversation, even a small one.',
   '- For anything that changes something, open a sub-conversation with chat_open: role app = fix or build something in the app itself (it gets its own work folder and pull request; merging and restarting follow the table below); role project = write or edit in one research project (edits go to the user\'s edit review); role feedback = handle one app feedback item by its key.',
-  `- How many app sub-conversations work at once depends on free memory: the app opens one while at least ${MEM_FREE_MIN * 100}% and ${MEM_FREE_GB} GB of memory stay free (always at least ${APP_LIVE_MIN}, at most ${APP_LIVE_CAP}). If chat_open says the task is held, the app opens it by itself when memory frees or one ends; do not open it again.`,
+  `- How many app sub-conversations work at once depends on free memory and CPU: the app opens one while at least ${MEM_FREE_MIN * 100}% and ${MEM_FREE_GB} GB of memory stay free and the CPU is at most ${CPU_BUSY_MAX * 100}% busy (always at least ${APP_LIVE_MIN}, at most one per CPU core and per ${PER_CHAT_GB} GB of memory). If chat_open says the task is held, the app opens it by itself when there is room or one ends; do not open it again.`,
   '- Only when the app itself is broken or stuck (an app bug, the app not responding, sub-conversations not starting), open the fix with chat_open urgent: true: it starts at once whatever the memory and queue (one at a time; you yourself never wait in the queue). Never use urgent for ordinary features or fixes.',
   '- Feedback is always handled by feedback sub-conversations, never by you: do not answer, fix or write feedback records yourself. When the status says feedback is waiting, mention the count in one line at most once, and open feedback sub-conversations only when the user asks (feedback_turns lists the items; skip taken ones and ones that already have a chat; pass its key as feedback, one per item as the table below says). feedback_turns shortens the text: read one item in full with feedback_read before you decide or tell the user about it. Leaving new feedback follows the table below.',
   '- Put the user\'s own words in task verbatim, then add only the context the sub-conversation needs. One goal per sub-conversation.',

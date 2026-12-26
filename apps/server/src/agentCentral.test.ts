@@ -8,7 +8,7 @@ import { DEFAULT_AGENT_SETTINGS } from '@rw/core'
 import { CENTRAL_BRIEF, CentralChats, criticalOf } from './agentCentral.js'
 import { digestOf, KID_REPORT_MAX, kidReport, kidSig, lastReport } from './agentCentralDigest.js'
 import { judge, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput } from './agentChats.js'
-import { APP_LIVE_CAP, appRoom, memLine, MEM_FREE_GB, PER_CHAT_GB } from './appMemory.js'
+import { appRoom, memLine, MEM_FREE_GB, PER_CHAT_GB } from './appMemory.js'
 import { sampleAppWork } from './appWorktree.js'
 
 const GB = 1024 ** 3
@@ -197,7 +197,7 @@ describe('중앙과 하위 대화', () => {
     expect(judge({ ...p, write: 'read' }, 'mcp__workbench__edit_note', { file: 'notes/a.md', baseHash: 'h' }).kind).toBe('deny')
   })
 
-  it('앱 고치기를 더 열지는 남은 메모리로 정한다 (최소 1 · 최대 상한)', () => {
+  it('앱 고치기를 더 열지는 남은 메모리와 CPU로 정한다 (최소 1 · 최대 이 컴퓨터의 안전 상한)', () => {
     const big = { free: 0.6, total: 32 * GB }
     expect(appRoom(0, 0, { free: 0.01, total: 32 * GB })).toEqual({ ok: true })
     expect(appRoom(2, 0, big)).toEqual({ ok: true })
@@ -207,11 +207,17 @@ describe('중앙과 하위 대화', () => {
     expect(appRoom(1, 0, { free: (MEM_FREE_GB + 0.5) / 16, total: 16 * GB })).toEqual({ ok: true })
     // 막 연 대화는 아직 덜 쓰니 하나마다 미리 빼 둔다: 60%(19.2GB) − 4 × 3GB < 8GB
     expect(appRoom(4, Math.ceil((0.6 * 32 - 8) / PER_CHAT_GB), big)).toEqual({ ok: false, why: 'memory' })
-    expect(appRoom(APP_LIVE_CAP, 0, { free: 1, total: 128 * GB })).toEqual({ ok: false, why: 'cap' })
+    // 메모리가 넉넉하면 여섯을 넘어도 열고, CPU가 바쁘면 하나까지만 (12/26)
+    const studio = { free: 0.88, total: 64 * GB, cpus: 18, busy: 0.5 }
+    expect(appRoom(6, 0, studio)).toEqual({ ok: true })
+    expect(appRoom(18, 0, studio)).toEqual({ ok: false, why: 'cap' })
+    expect(appRoom(1, 0, { ...studio, busy: 0.95 })).toEqual({ ok: false, why: 'cpu' })
+    expect(appRoom(0, 0, { ...studio, busy: 1 })).toEqual({ ok: true })
     expect(memLine(2, { free: 0.18, total: 32 * GB })).toBe('앱 고치기 2개 일함 · 남은 메모리 18%(5.8GB)')
+    expect(memLine(2, { free: 0.18, total: 32 * GB, busy: 0.92 })).toBe('앱 고치기 2개 일함 · 남은 메모리 18%(5.8GB) · CPU 사용 92%')
   })
 
-  it(`앱 고치기 대화는 메모리가 넉넉해도 ${APP_LIVE_CAP}개까지`, async () => {
+  it('앱 고치기 대화는 메모리가 넉넉해도 CPU에 여유가 없으면 더 열지 않고 까닭을 말한다', async () => {
     let release!: () => void
     const hold = new Promise<void>((r) => { release = r })
     const slow: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
@@ -226,8 +232,9 @@ describe('중앙과 하위 대화', () => {
     const c = chats.talk('셋 다 고쳐')
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
     chats.memory = async () => ({ free: 1, total: 128 * GB })
-    for (let i = 0; i < APP_LIVE_CAP; i++) await chats.openKid({ role: 'app', title: `고침 ${i}`, task: '고쳐' })
-    await expect(chats.openKid({ role: 'app', title: '하나 더', task: '고쳐' })).rejects.toThrow(/상한 6개.*이어 보내|cap 6.*chat_send/)
+    for (let i = 0; i < 2; i++) await chats.openKid({ role: 'app', title: `고침 ${i}`, task: '고쳐' })
+    chats.memory = async () => ({ free: 1, total: 128 * GB, cpus: 18, busy: 0.95 })
+    await expect(chats.openKid({ role: 'app', title: '하나 더', task: '고쳐' })).rejects.toThrow(/CPU 사용 95%.*CPU에 여유.*이어 보내/)
     release()
     chats.stopAll()
   })

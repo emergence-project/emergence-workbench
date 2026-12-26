@@ -32,6 +32,9 @@ export const CHAT_WRITE = ['read', 'notes'] as const
 // 'all' = 모든 프로젝트를 읽고, 다른 프로젝트 · 개념노트를 고칠 때는 한 번씩 묻는다 (10/31). 이제 중앙 대화와 옛 대화만 쓴다:
 // 새 대화는 project에 고른 프로젝트(also)를 더한다 (11/19 사용자 결정 "고른 프로젝트만 고치고 나머지는 읽기만"). topic · note는 옛 대화용
 export const CHAT_SCOPES = ['project', 'all', 'topic', 'note', 'app'] as const
+/** 새 차례를 시작하지 않고 줄 세운 까닭 (서버 appMemory.ts): memory · cpu = 이 컴퓨터의 여유가 모자람, limit = 사용자가 고른 동시 실행 수, cap = 이 컴퓨터의 안전 상한 */
+export const QUEUE_WHYS = ['memory', 'cpu', 'limit', 'cap'] as const
+export type QueueWhy = (typeof QUEUE_WHYS)[number]
 /** 앱 고치기 대화의 rid (연구 프로젝트 id와 겹치지 않는다) */
 export const APP_RID = '_app'
 /** Claude 대화가 처음 쓰는 모델 (11/20 사용자 "기본 모델을 두기보다 대화에서 설정하고 변경하게"). 「기본 모델」은 계정마다 달라 크레딧이 드는 모델로 풀린 적이 있다 */
@@ -413,6 +416,8 @@ export const ChatRow = z.object({
   draft: z.string().optional(),
   /** 줄 선(queued) 대화의 차례: 1 = 다음에 시작 (대화 목록 「대기」 묶음, 11/20 시안 1절) */
   queue: z.number().int().positive().optional(),
+  /** 줄 선 까닭 (12/26). 다시 시작을 기다리는 것이면 없다 */
+  queueWhy: z.enum(QUEUE_WHYS).optional(),
   /** 다른 컴퓨터에서 돌린 대화면 그 컴퓨터 이름 (개인 저장소로 받아 읽기만, 「이 맥에서 이어 하기」로 이 컴퓨터의 새 대화가 된다, 11/20) */
   machine: z.string().optional(),
   /** 서버(설정 › 기기 관리)가 있는 컴퓨터에서, 서버가 아니라 이 컴퓨터에서 도는 대화 (목록의 「이 맥」 태그, 11/20) */

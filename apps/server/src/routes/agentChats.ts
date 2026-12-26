@@ -78,9 +78,9 @@ import { kidTask } from '../taskStart.js'
 /** 화면의 입력란에서 사용자가 직접 보낸 말 (다시 시작 기다림에 줄 서지 않는다, agentChatsBase.ts holdsBack) */
 const typedBody = (m: C.ChatMessageBody): SendBody => ({ ...m, typed: true })
 
-/** 동시에 도는 대화 수: 예제 · 시험 (맥에서는 컴퓨터 크기와 남은 메모리로, appMemory.ts의 chatCap · chatRoom, 11/19) */
+/** 동시에 도는 대화 수: 예제 · 시험 (맥에서는 남은 메모리와 CPU로, appMemory.ts의 chatRoom, 11/19 · 12/26) */
 export const CHAT_LIMIT = 3
-/** 남은 메모리를 다시 재고 줄 선 대화를 시작해 보는 간격 */
+/** 이 컴퓨터의 여유를 다시 재고 줄 선 대화를 시작해 보는 간격 */
 const MEMORY_EVERY = 15_000
 
 /** 앱 MCP가 같은 프로세스에서 앱 API를 부를 때: 네트워크 대신 fastify inject */
@@ -158,14 +158,15 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   // 종류마다 고른 옛 계정을 기본 하나로 (명세 138). 돈이 드는지는 적어 둔 답(agent-limits.json)으로 보므로 그 파일을 정한 뒤에
   accounts.settleKinds(); codexAccounts.settleKinds()
   if (!runner) setSpendFile(path.join(registry.configDir, 'agent-spend.json'))
-  // 실제 맥: 상한은 이 컴퓨터 크기로, 그 안에서는 남은 메모리로 연다 (예제 · 시험은 고정 CHAT_LIMIT)
+  // 실제 맥: 남은 메모리와 CPU로 연다. cap은 이 컴퓨터의 안전 상한, picked는 사용자가 고른 동시 실행 수 (예제 · 시험은 고정 CHAT_LIMIT)
   const gauge = runner ? undefined : new MemoryGauge()
   const cap = runner ? CHAT_LIMIT : chatCap()
+  const picked = () => { const n = registry.agents.limits?.chats; return n && Math.min(n, cap) }
+  const room = (live: number, fresh: number) => chatRoom(live, fresh, gauge?.current, cap, registry.agents.limits?.chats)
   // 앱 고치기 · 중앙 대화의 차례 머리에 도는 앱의 버전 한 줄 (11/29 0½단계, agentVersionHead.ts). 앱 저장소가 있는 컴퓨터에서만.
   // 다른 앱을 고치는 대화는 도는 앱이 그 앱이 아니라 붙이지 않는다
   // 계산 스레드 수의 처음 값도 모든 실행기에 준다 (12/23, threadShare.ts). 예제 · 시험의 가짜 실행기에는 주지 않는다
-  const liveCap = () => Math.min(cap, registry.agents.limits?.chats ?? cap)
-  const shared = (r: AgentRunner): AgentRunner => runner ? r : withThreadShare(r, () => threadEnv(liveCap()))
+  const shared = (r: AgentRunner): AgentRunner => runner ? r : withThreadShare(r, () => threadEnv(picked()))
   const headed = (r: AgentRunner): AgentRunner => !ctx.opts.appRepo ? shared(r) : withVersionHead(shared(r), async (input) => {
     if (input.appChat && chats.get(input.appChat).scope.app) return null
     return (await appVersionOf(app, ctx, input.cwd))?.line ?? null
@@ -181,7 +182,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   useProjectContext((rid) => { try { return projectContextBrief(registry.get(rid)) } catch { return '' } })
   const customRunners = new Map<string, AgentRunner>()
   const working = new Set<string>()
-  const chats = new DebateChats({
+  const chats: DebateChats = new DebateChats({
     dir: path.join(registry.configDir, 'agent-chats'),
     runner: withMcp(headed(runner ?? claudeAgentRunner(mcpFor))),
     ...(!runner && { others: { codex: headed(Object.assign(acpAgentRunner(ACP_AGENTS.codex, chatMcp, registry.configDir), { usage: codexUsageOf(registry.configDir) })), gemini: headed(acpAgentRunner(ACP_AGENTS.gemini, chatMcp, registry.configDir)) } }),
@@ -194,9 +195,9 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
       if (!r) { r = headed(acpAgentRunner(spec, chatMcp, registry.configDir)); customRunners.set(key, r) }
       return r
     } }),
-    // 설정 › 앱이 정하는 값의 동시 실행 수 (12/2): 앱이 정한 상한(cap)보다 낮추기만
-    get limit() { return liveCap() },
-    ...(gauge && { room: (live: number, fresh: number) => { const m = gauge.current; return m ? chatRoom(live, fresh, m, cap).ok : live < CHAT_LIMIT } }),
+    // 여유가 없으면 지금 도는 수: 피드백을 저절로 맡는 일(agentFeedbackTick.ts)이 자리가 없을 때 줄만 늘리지 않게 (12/26)
+    get limit(): number { const { live, fresh } = chats.loadNow(), top = picked() ?? cap; return room(live, fresh).ok ? top : Math.min(top, live) },
+    room,
     project: (rid) => rid === C.CENTRAL_RID || rid === C.DEBATE_RID ? { repo: centralDir(), title: t('중앙', 'Central'), ...(ctx.opts.appRepo && { appRoot: ctx.opts.appRepo.root }) } : ((r) => ({ repo: repoPath(rid), title: rid === LIBRARY_RID ? t('지식 · 문헌 라이브러리', 'Knowledge · literature library') : r?.title ?? rid, ...(r && { state: r.state }) }))(registry.list().find((r) => r.id === rid)),
     readable: () => [...(registry.libraryPath ? [registry.libraryPath] : []), ...registry.list().map((r) => r.path)],
     lent: () => { const at = registry.list().map((r) => ({ rid: r.id, repo: r.path })); const all = [...at.map((x) => x.repo), ...(registry.libraryPath ? [registry.libraryPath] : [])]; return installedPlugins().flatMap((p) => p.lends?.(registry.configDir, at) ?? []).map((l) => ({ ...l, others: all.filter((r) => r !== l.repo) })) },
@@ -282,10 +283,10 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     },
     drop: (keys) => chats.dropFeedback(keys),
   }
-  // 남은 메모리를 재고, 풀렸으면 줄 선 대화를 시작한다 (11/19)
+  // 메모리와 CPU를 재고, 여유가 돌아왔으면 줄 선 대화를 시작한다 (11/19 · 12/26)
   if (gauge) {
     void gauge.refresh()
-    repeat(app, { first: MEMORY_EVERY, every: MEMORY_EVERY, run: async () => { await gauge.refresh(); chats.drain() } })
+    repeat(app, { first: MEMORY_EVERY, every: MEMORY_EVERY, run: async () => { await gauge.refresh(); chats.drain(); chats.tellQueue() } })
   }
   // 중앙 대화 깨우기 (11/18): 하위 대화의 PR이 합쳐졌는지 · CI가 실패했는지 1분마다
   if (appWork) repeat(app, { first: 60_000, every: 60_000, run: () => chats.tickCentral() })
@@ -304,7 +305,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   setLocalChats(app, { has: (id) => { try { chats.get(id); return true } catch { return false } }, list: (rid, also) => chats.list(rid, also), find: (q, stopped) => chats.findSaid(q, { here: true, stopped }) })
   registerAgentChatPast(app, chats)
   // also=1: 이 프로젝트를 함께 보는 대화도 (에이전트 칸, 명세 59)
-  app.get<{ Querystring: { rid?: string; also?: string } }>('/api/agent-chats', replies(C.ChatList), async (req): Promise<C.ChatList> => ({ chats: chats.listAll(req.query.rid || undefined, req.query.also === '1'), limit: chats.limit, app: chats.app, ...(chats.otherApps.length && { apps: chats.otherApps }), handOff: chats.handOffOk, ...(ctx.opts.appPush?.push === false && { locked: ctx.opts.appPush.repo }) }))
+  app.get<{ Querystring: { rid?: string; also?: string } }>('/api/agent-chats', replies(C.ChatList), async (req): Promise<C.ChatList> => ({ chats: chats.listAll(req.query.rid || undefined, req.query.also === '1'), limit: picked() ?? cap, app: chats.app, ...(chats.otherApps.length && { apps: chats.otherApps }), handOff: chats.handOffOk, ...(ctx.opts.appPush?.push === false && { locked: ctx.opts.appPush.repo }) }))
 
   /** 고를 수 있는 모델 (맥의 Claude Code에게 물어 30분 기억, 못 띄우면 빈 목록) */
   // 저장소 스킬은 그 대화가 받는 것과 같은 곳에서 (agentChatsRun.ts skillsRepo): 앱 고치기는 앱 저장소(작업 폴더도 같은 스킬), 중앙 · 토론은 받지 않는다

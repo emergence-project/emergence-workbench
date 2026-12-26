@@ -161,6 +161,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
   // first: 중앙이 보관하지 않은 모든 대화에 말을 보낼 수 있다는 한 줄을 더함 (12/26 사용자 결정)
   // app · first: 승인한 명세의 고위험 PR을 카드 없이 합치는 조건을 안내에 더함 (12/26 사용자 결정)
   // app: 고친 곳의 시험만 이 컴퓨터에서 돌리고 전체 시험은 CI에 맡기게 함 (12/26)
+  // first: 앱 고치기를 더 여는 기준에 CPU를 더하고 최대 6을 컴퓨터마다의 상한으로 바꿈 (12/26 사용자 결정)
   it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
     const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
     const each = [true, false].flatMap((boxed) => (['read', 'notes'] as const).map((write) => ({ boxed, write, guide: 'G' })))
@@ -172,7 +173,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       first: hash([centralBrief(true, true), centralBrief(false, false)]),
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
-      central: '13772de59baca8f9', debate: '711b11530af7c336', app: 'abe7923ab3adc821', first: '1424c39073b38552',
+      central: '13772de59baca8f9', debate: '711b11530af7c336', app: 'abe7923ab3adc821', first: 'f5a54d743fb57b68',
       mcpCentral: 'f8f8a6afc8c19398', mcpApp: '072c6d9e1b9272b2', mcpDebate: '9a5ca12ac089d90b', safety: '9dad36a0b88a06cc',
     })
   })
