@@ -52,21 +52,25 @@ export const LINK_ADDR = String.raw`(?:[^()\s]|\([^()\s]*\))+`
 /** A whole [name](address) link, as regex source. No capture groups */
 export const MD_LINK = String.raw`\[[^\]\n]+\]\(${LINK_ADDR}\)`
 const INLINE = new RegExp(
-  /(\$\$[^$\n]+\$\$)|(\\\[.+?\\\])|(\\\(.+?\\\))|(\$[^$\n]+\$)|((?<!`)(`{2,})(?!`)[^\n]+?(?<!`)\6(?!`)|`[^`\n]+`)|(\*\*[^*\n]+\*\*)/.source + `|(${MD_LINK})`,
+  /(\$\$[^$\n]+\$\$)|(\\\[.+?\\\])|(\\\(.+?\\\))|(\$[^$\n]+\$)|(``[^\n]+?``|`[^`\n]+`)|(\*\*[^*\n]+\*\*)/.source + `|(${MD_LINK})`,
   'g',
 )
 
 export function parseInline(text: string): Inline[] {
   const out: Inline[] = []
   let last = 0
-  for (const m of text.matchAll(INLINE)) {
-    if (m.index! > last) out.push({ kind: 'text', text: text.slice(last, m.index) })
+  const re = new RegExp(INLINE)
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    if (m.index > last) out.push({ kind: 'text', text: text.slice(last, m.index) })
     const tok = m[0]
+    // 백틱 셋 이상으로 연 코드는 같은 수의 백틱에서 닫는다 (안에 `` 가 들 수 있다, codeSpan). 닫지 않았으면 아래의 둘 규칙 그대로
+    const long = m[5] ? /^(`{3,})(?!`)([^\n]+?)(?<!`)\1(?!`)/.exec(text.slice(m.index)) : null
+    if (long) { out.push({ kind: 'code', text: long[2]!.trim() }); last = re.lastIndex = m.index + long[0].length; continue }
     if (m[1] || m[2]) out.push({ kind: 'math', tex: tok.slice(2, -2), display: true })
     else if (m[3]) out.push({ kind: 'math', tex: tok.slice(2, -2) })
     else if (m[4]) out.push({ kind: 'math', tex: tok.slice(1, -1) })
-    else if (m[5]) out.push({ kind: 'code', text: m[6] ? tok.slice(m[6].length, -m[6].length).trim() : tok.slice(1, -1) })
-    else if (m[7]) out.push({ kind: 'bold', text: tok.slice(2, -2) })
+    else if (m[5]) out.push({ kind: 'code', text: tok.startsWith('``') ? tok.slice(2, -2).trim() : tok.slice(1, -1) })
+    else if (m[6]) out.push({ kind: 'bold', text: tok.slice(2, -2) })
     else {
       const cut = tok.indexOf('](')
       const href = tok.slice(cut + 2, -1)
@@ -74,7 +78,7 @@ export function parseInline(text: string): Inline[] {
       // 링크로 받지 않는 주소(컴퓨터의 절대 경로 · 줄 번호가 붙은 경로 · javascript: …)는 주소를 떼고 글만 보인다 (12/14 피드백 14:50)
       else out.push({ kind: 'text', text: tok.slice(1, cut) })
     }
-    last = m.index! + tok.length
+    last = m.index + tok.length
   }
   if (last < text.length) out.push({ kind: 'text', text: text.slice(last) })
   return out
