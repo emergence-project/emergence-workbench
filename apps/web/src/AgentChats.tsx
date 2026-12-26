@@ -22,6 +22,7 @@ import { chatLog, isAgentStep, ProcLine, type Step } from './WorkLog'
 import { ChatWorking } from './ChatWorking'
 import { chatFold } from './talkFold'
 import { OlderToggle, PastHead } from './OlderToggle'
+import { useChatPlace } from './chatPlace'
 import { usePastItems } from './usePastItems'
 import { todosNow, useMarkSeen } from './agentSeen'
 import { Overwritten } from './AgentOverwritten'
@@ -105,9 +106,6 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   const [fail, setFail] = useState<string | null>(null)
   const [fill, setFill] = useState<Fill>()
   const listRef = useRef<HTMLOListElement>(null)
-  // 맨 아래를 보고 있을 때만 새 줄을 따라 내려간다. 위로 올려 읽는 중이면 「최신으로」를 보인다
-  const atEnd = useRef(true)
-  const [behind, setBehind] = useState(false)
   // 줄 선 까닭: 업데이트 기다림이 새 차례를 붙들고 있는지 (입력란 안내 글)
   const holding = useUpdateHolding()
   const prefs = useAgentPrefs()
@@ -119,23 +117,9 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   useMarkSeen(id, changed)
   const [unfolded, setUnfolded] = useState(false)
   const { items, past, togglePast, pastError } = usePastItems(id, chat)
-  useEffect(() => { setOver({}); atEnd.current = true; setBehind(false); setUnfolded(false) }, [id])
-  useEffect(() => { const el = listRef.current; if (!el) return; if (atEnd.current) el.scrollTop = el.scrollHeight; else setBehind(true) }, [changed, id])
+  useEffect(() => { setOver({}); setUnfolded(false) }, [id])
   useEffect(() => { if (fillIn) setFill(fillIn) }, [fillIn?.n]) // eslint-disable-line react-hooks/exhaustive-deps
-  // 처음 한 번: 그 그림 링크가 있던 줄을 가운데에 (그 뒤로는 보통 대화처럼)
-  const aimed = useRef(false)
-  useEffect(() => {
-    const el = listRef.current
-    if (!at || aimed.current || !el) return
-    const hit = [...el.querySelectorAll<HTMLElement>('[data-pic]')].filter((x) => x.dataset.pic === at).pop()?.closest('li')
-    if (!hit) return
-    aimed.current = true
-    hit.classList.add('ac-aimed')
-    hit.scrollIntoView({ block: 'center' })
-    atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
-  }, [at, changed])
-  const onScroll = () => { const el = listRef.current; if (!el) return; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; if (atEnd.current) setBehind(false) }
-  const toEnd = () => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; atEnd.current = true; setBehind(false) }, room = useComposerRoom(chat?.rid === CENTRAL_RID)
+  const room = useComposerRoom(chat?.rid === CENTRAL_RID)
   // 줄들은 대화 내용이 바뀔 때만 다시 그린다. 쓰는 중인 글(agent-draft)은 몇 번이고 오는데, 그때마다 긴 대화의 모든 줄(마크다운 · 수식)을 다시 그리면 화면이 무거워진다
   const act = useRef<{ rewind(point: string): void; changes?(): void }>({ rewind: () => undefined })
   const view = useMemo(() => {
@@ -148,6 +132,12 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
         {b.item.kind === 'user' && b.item.task && <HandedCard rid={chat.rid} task={b.item.task} />}
       </Fragment>) }
   }, [id, items, chat?.state, chat?.updated, chat?.rid, chat?.machine, !!onPane]) // eslint-disable-line react-hooks/exhaustive-deps -- 쓰는 중인 글(draft)만 바뀐 chat은 줄을 다시 그리지 않는다
+  // 열면 마지막으로 보던 자리에서 (chatPlace.ts). at이 있으면 그 그림 링크가 있던 줄을 가운데에
+  const { behind, onScroll, toEnd } = useChatPlace(listRef, { id, lines: view, changed, aim: at ? (el) => {
+    const hit = [...el.querySelectorAll<HTMLElement>('[data-pic]')].filter((x) => x.dataset.pic === at).pop()?.closest('li')
+    hit?.classList.add('ac-aimed')
+    return hit
+  } : undefined })
   if (!chat) return <EmptyBox center>{error ? (error as Error).message : t('불러오는 중…', 'Loading…')}</EmptyBox>
   const live = isLive(chat.state)
   const settings: Settings = { ...(chatIsolated(chat, prefs) && { isolated: true }), trust: trustOf(chat), model: chat.model, effort: chat.effort, agent: chat.agent, account: chat.account ?? 'default', accountBy: chat.accountBy ?? (chat.account ? 'pick' : 'kind'), accountRole: accountRoleOf(chat), ...(chat.rid !== APP_RID && autoCustom(chat) && !over.trust && { custom: true }), ...over }
