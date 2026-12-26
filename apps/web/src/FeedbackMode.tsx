@@ -3,7 +3,7 @@ import { feedbackNote } from './feedbackNote'
 import { useEffect, useRef, useState } from 'react'
 import { api, feedbackChanged, req, type FeedbackKind } from './api'
 import { uiShown } from './uiNames'
-import { captureScreen, cropShot, loadCapture } from './screenCapture'
+import { capturePart, captureScreen, loadCapture } from './screenCapture'
 import { elementAttach, PickHighlight, PickSendMenu, usePickElement, type Picked, type PickToFeedback } from './elementPicker'
 import { sendToAgent } from './ChatChips'
 import { chatTarget, openChats } from './openChats'
@@ -75,8 +75,7 @@ export function FeedbackMode({ onClose, onSaved, initial }: { onClose(): void; o
   const toChat = async (p: Picked) => {
     const rid = chatOf(location.hash)
     if (!rid) return
-    const shot = await captureScreen()
-    const im = shot && await cropShot(shot, p.rect)
+    const im = await capturePart(p.measure)
     sendToAgent(rid, elementAttach(p), im ? { ...im, name: t('화면 요소', 'Screen element') } : undefined)
     onClose()
   }
