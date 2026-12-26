@@ -7,7 +7,7 @@
 import type { ChatAsked } from '@rw/core/contract/agentChats'
 import type { ReviewSeen } from '@rw/core/contract/tasks'
 import { pendingAlarm } from './agentAlarm.js'
-import { EnvAskChats } from './agentEnvAsk.js'
+import { AccountCardChats } from './agentAccountCard.js'
 import { waitCard, type Session, type Stored } from './agentChatsBase.js'
 
 type Of<K extends ChatAsked['kind']> = Extract<ChatAsked, { kind: K }> & { /** 저절로 보관했다: 사용자가 꺼내면 다시 넣지 않는다 */ filed?: true }
@@ -19,7 +19,7 @@ export type AskedMeaning = Of<'meaning'> & { seen: { block: string; lean?: strin
 export type AskedReview = Of<'review'> & { seen: ReviewSeen }
 export type Asked = AskedRun | AskedMeaning | AskedReview
 
-export abstract class AskedChats extends EnvAskChats {
+export abstract class AskedChats extends AccountCardChats {
   /** 옮기라고 고른 옛 형식 작업 (명세 113) */
   convertsOf(id: string): readonly string[] | undefined { return this.chats.get(id)?.converts }
   askedOf(id: string): Asked | undefined { return this.chats.get(id)?.asked }

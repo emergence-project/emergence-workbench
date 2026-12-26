@@ -6,7 +6,7 @@ import { isoDay, monthDay } from '../format'
 import { t } from '../i18n'
 import { Button, TextButton } from '../parts/Button'
 import { ObsidianMarkdown, type RenderOptions } from '../ObsidianMarkdown'
-import { ListArea } from '../parts/ListArea'
+import { ComposeBox } from '../parts/Conversation'
 import { Tag } from '../parts/Tag'
 import { go, href } from '../router'
 import { AskOptions, useAnswer } from './Ask'
@@ -113,9 +113,8 @@ function Judged({ model, path, j, source, file, chat, onCompare }: { model: Docs
       {source && <span className="ad-line-sub">{source.kind === 'chat' ? <TextButton onClick={() => go({ page: 'agent', id: source.name })}>{t('대화에서 말하기 ›', 'Say it in the conversation ›')}</TextButton> : sourceName(source)}</span>}
       {file && !on && <Button sm data-ui="다르게 정하기" onClick={() => setOn(true)}>{t('다르게 정하기', 'Decide differently')}</Button>}
     {file && on && <div className="ad-todo">
-      <ListArea autoFocus className="cr-edit" data-ui="다르게 정할 말" aria-label={t('다르게 정하기', 'Decide differently')} placeholder={t('어떻게 할지 쓰기', 'Write what to do instead')} rows={2} value={words} onText={setWords} onSend={() => void send()} />
+      <ComposeBox focus fieldUi="다르게 정할 말" value={words} onChange={setWords} placeholder={t('어떻게 할지 쓰기', 'Write what to do instead')} onCancel={() => setOn(false)} send={{ onSend: () => void send(), disabled: busy || !words.trim(), ui: '다르게 정하기 저장', tip: t('이대로 정하기 (⌘↵)', 'Decide (⌘↵)') }} />
       <PublicNote>{`${chat ? t('이 명세의 「판단」에 적고 맡은 대화에 알립니다.', 'It is written under this decision in the spec, and the conversation working on it is told.') : t('이 명세의 「판단」에 적습니다. 지금 맡은 앱 안 대화가 없어 알림은 가지 않습니다.', 'It is written under this decision in the spec. No conversation in the app is working on it, so no one is told.')} ${t('공개 저장소에 올라갑니다. 개인적인 내용은 적지 않습니다.', 'This goes to a public repository. Do not write anything private.')}`}</PublicNote>
-      <div className="ad-btns"><Button sm data-ui="다르게 정하기 취소" onClick={() => setOn(false)}>{t('취소', 'Cancel')}</Button><Button sm primary data-ui="다르게 정하기 저장" disabled={busy || !words.trim()} onClick={() => void send()}>{t('이대로 정하기', 'Decide')}</Button></div>
     </div>}
     </div></details>
   </li>

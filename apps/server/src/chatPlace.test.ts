@@ -112,6 +112,12 @@ describe('대화를 서버에서', () => {
       await app.inject({ method: 'POST', url: `/api/agent-chats/s1/${p}`, payload: { card: 'c1', answer: 'changed' } })
       expect(calls.at(-1)!.url).toBe(`https://studio.example.ts.net/api/agent-chats/s1/${p}`)
     }
+    // 돈이 드는 계정 카드의 답 (명세 140): 화면의 표시가 있는 요청만 넘긴다. 표시 없는 요청도 여기서 멈춘다
+    const q = calls.length, screen = { 'x-rw-screen': '1' }, card = (headers: Record<string, string>) => app.inject({ method: 'POST', url: '/api/agent-chats/s1/account-card', payload: { card: 'c1', answer: 'switch' }, headers })
+    for (const h of [{}, { 'x-rw-agent': 'claude-code' }, { ...screen, 'x-rw-agent': 'claude-code' }] as Record<string, string>[]) expect((await card(h)).statusCode).toBe(403)
+    expect(calls).toHaveLength(q)
+    await card(screen)
+    expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1/account-card')
     // 서버에서 도는 대화의 것은 전처럼 넘긴다
     await app.inject({ method: 'POST', url: '/api/agent-central/help', payload: { chat: 's1', text: '도와 주세요' } })
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-central/help')

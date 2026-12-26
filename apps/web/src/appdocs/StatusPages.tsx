@@ -6,6 +6,7 @@ import { lang, t } from '../i18n'
 import { ObsidianMarkdown } from '../ObsidianMarkdown'
 import { Button, TextButton } from '../parts/Button'
 import { ListArea } from '../parts/ListArea'
+import { ComposeBox } from '../parts/Conversation'
 import { Empty, EmptyBox } from '../parts/Empty'
 import { PaneHead } from '../parts/PageHead'
 import { Tag } from '../parts/Tag'
@@ -175,9 +176,9 @@ function Answer({ model, q, next }: { model: DocsModel; q: StatusAsk; next: Stat
   return <>
     {q.options.length > 0 && <Sec ui="선택지" name={t('선택지', 'Options')} n={q.options.length}><AskOptions options={q.options} can={can} busy={busy} onPick={(name) => void send(name)} /></Sec>}
     {can && <Sec ui="답" name={q.options.length > 0 ? t('다르게 답하기', 'Answer in your own words') : t('답', 'Answer')}>
-      <ListArea className="cr-edit" data-ui="답 쓰기" aria-label={t('답', 'Answer')} placeholder={t('답 쓰기', 'Write an answer')} rows={3} value={words} onText={setWords} onSend={() => void send(words)} />
+      <ComposeBox fieldUi="답 쓰기" value={words} onChange={setWords} placeholder={t('답 쓰기', 'Write an answer')} send={{ onSend: () => void send(words), disabled: busy || !words.trim(), ui: '답하기', tip: t('답하기 (⌘↵)', 'Answer (⌘↵)') }} />
       <PublicNote>{t('답은 물음이 있는 글에 적혀 앱 밖 에이전트도 받습니다. 공개 저장소에 올라갑니다. 개인적인 내용은 적지 않습니다.', 'The answer is written in the doc with the question, so agents outside the app get it too. It goes to a public repository. Do not write anything private.')}</PublicNote>
-      <div className="ad-btns">{talks && <DocTalkButton doc={{ file: path, title: q.title, kind: 'file' }} claims={claims} chats={chats} name={t('대화로 답하기', 'Answer in a chat')} />}<Button sm primary data-ui="답하기" disabled={busy || !words.trim()} onClick={() => void send(words)}>{t('답하기', 'Answer')}</Button></div>
+      {talks && <div className="ad-btns"><DocTalkButton doc={{ file: path, title: q.title, kind: 'file' }} claims={claims} chats={chats} name={t('대화로 답하기', 'Answer in a chat')} /></div>}
     </Sec>}
   </>
 }
