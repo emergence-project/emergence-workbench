@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
 import { installedPlugins } from '../plugins/index.js'
-import { groupRoomOn, LIBRARY_RID, type KindChat } from '@rw/core'
+import { groupRoomOn, LIBRARY_RID } from '@rw/core'
 import { projectContextBrief } from '../projectContext.js'
 import { useProjectContext } from '../agentPrompts.js'
 import fs from 'node:fs'
@@ -168,10 +168,10 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   /** 합친 커밋이 지금 도는 앱에 들어 있나 (피드백의 「반영됨」과 app_merge의 답이 함께 쓴다) */
   const inApp = ctx.opts.appRepo ? ((repo) => commitChecker(repo.root, () => repo.running))(ctx.opts.appRepo) : undefined
   const prInApp = ctx.opts.appRepo ? ((repo) => prChecker(repo.root, () => repo.running))(ctx.opts.appRepo) : undefined
-  // 대화가 쓰는 바깥 MCP 서버 (12/2, agentMcp.ts): 서버마다 고른 대화 종류에만 붙인다. 예제 · 시험은 이 컴퓨터의 설정을 보지 않는다
+  // 대화가 쓰는 바깥 MCP 서버 (12/2, agentMcp.ts): 서버마다 고른 환경에만 붙인다. 예제 · 시험은 이 컴퓨터의 설정을 보지 않는다
   const mcpStore = runner ? sampleMcpStore() : claudeMcpStore(registry.configDir, MCP_NAME, claudeCli)
-  const mcpKind = (input: RunInput): KindChat => { const id = input.appChat ?? input.chat; if (input.central || !id) return { rid: C.CENTRAL_RID }; const c = chats.get(id); return { rid: c.rid, feedback: c.feedback, record: c.record, parent: c.parent } }
-  const withMcp = (r: AgentRunner): AgentRunner => Object.assign((input: RunInput) => r({ ...input, connectors: (n: string) => mcpStore.allowed(n, mcpKind(input)) }), { ...r })
+  const ridOf = (input: RunInput): string => { const id = input.appChat ?? input.chat; return input.central || !id ? C.CENTRAL_RID : chats.get(id).rid }
+  const withMcp = (r: AgentRunner): AgentRunner => Object.assign((input: RunInput) => r({ ...input, connectors: (n: string) => mcpStore.allowed(n, ridOf(input)) }), { ...r })
   // 프로젝트 대화가 처음부터 아는 그 프로젝트의 목록 (명세 87 PR 1). 읽지 못하면 넣지 않는다
   useProjectContext((rid) => { try { return projectContextBrief(registry.get(rid)) } catch { return '' } })
   const customRunners = new Map<string, AgentRunner>()
@@ -306,7 +306,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     const repo = !rid || rid === C.CENTRAL_RID || rid === C.DEBATE_RID ? undefined
       : rid === C.APP_RID ? ctx.opts.appRepo?.root
       : (() => { try { return repoPath(rid) } catch { return undefined } })()
-    return chatExtras(MCP_NAME, repo)
+    const x = chatExtras(MCP_NAME, repo)
+    return rid ? { ...x, connectors: x.connectors.filter((s) => mcpStore.allowed(s.name, rid)) } : x
   })
   app.get<{ Querystring: { agent?: string } }>('/api/agent-chats/models', replies(C.ChatModels), async (req): Promise<C.ChatModels> => ({ models: await chats.models(isAcp(req.query.agent) ? req.query.agent : undefined) }))
   /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini): 깔렸는지 · 로그인했는지 · 깔 명령 */
@@ -489,7 +490,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   registerNextAccounts(app, next, relay)
   ctx.password.costly.set('claude', costly).set('codex', codexCostly)
   for (const a of [accounts, codexAccounts]) keepAccounts(ctx.password, a, () => chats.syncAccounts())
-  registerAgentMcp(app, mcpStore, relay)
+  registerAgentMcp(app, mcpStore, (envs) => chats.toolsChanged(envs), relay)
   // 켤 때 한 번: 12/1 전에 만든 대화와 꺼진 사이 바뀐 설정을 계정 규칙에 맞춘다 (시작 권한은 설정을 저장할 때만 좁힌다, agentTrustNarrow.ts)
   chats.syncAccounts()
 
