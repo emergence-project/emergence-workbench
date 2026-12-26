@@ -194,6 +194,8 @@ export const qk = {
   texPackages: ['tex', 'packages'] as const,
   /** 설정 › 에이전트 › AI 키 (AgentSettings.tsx) */
   aiKey: ['settings', 'ai-key'] as const,
+  appPassword: ['app-password'] as const,
+  savedLogins: ['app-password', 'saved'] as const,
   codex: ['settings', 'codex'] as const,
   /** GitHub 로그인으로 읽은 저장소 목록 (계정, 홈의 시작 준비, 프로젝트 등록) */
   githubRepos: ['github-repos'] as const,

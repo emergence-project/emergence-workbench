@@ -31,6 +31,9 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
   { key: 'delete', ko: '파일이나 브랜치를 저절로 지우는 코드', en: 'code that deletes files or branches by itself', paths: ['agentTidy.ts', 'appWorktreeTidy.ts'], also: 'and new code that does so' },
   { key: 'sync', ko: '두 컴퓨터의 파일을 합치는 코드', en: 'code that merges files between two computers', paths: ['feedbackMerge.ts', 'gitsync.ts', 'gitSyncState.ts'] },
   { key: 'secret', ko: '비밀값', en: 'secrets', paths: ['secretStore.ts'] },
+  // 로그인 · 키 · 돈이 드는 계정을 바꾸는 일의 문 (명세 140): 비밀번호 저장과 확인, 묻는 일의 표, 정하기 · 잊었을 때의 라우트와 그 시험
+  { key: 'password', ko: '앱 비밀번호와 그것을 묻는 일의 표 · 그 시험', en: 'the app password, the table of actions that ask for it, and its tests', extra: true,
+    paths: ['apps/server/src/appPassword.ts', 'apps/server/src/appPasswordGuard.ts', 'apps/server/src/routes/appPassword.ts', 'apps/server/src/appPassword.test.ts', 'apps/server/src/appPasswordGuard.test.ts'] },
   { key: 'ci', ko: 'CI와 검사 스크립트', en: 'CI and check scripts', paths: ['.github/', 'scripts/ci/'] },
   // 판정에서 나눈 파일 가운데 소개 목록에 없는 것(「외부」 카드의 까닭). 소개 목록은 사용자가 정한다: 여기서는 더 막기만 한다
   { key: 'split', ko: '판정에서 나눈 파일', en: 'files split from the judging code', extra: true,

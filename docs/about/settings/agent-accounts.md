@@ -12,11 +12,17 @@ goal:
 summary:
   ko: 기기별 계정 표(줄 하나가 한 기기에 로그인한 계정 하나) · API 키 · 맡길 에이전트 절입니다. Claude 구독 · Claude 콘솔 · Codex 계정을 더하고, 콘솔 계정은 이번 달 추정 비용을 월 한도와 견줍니다. 질문에 답할 AI와 그 API 키, ChatGPT로 연결도 여기 있고, /usage는 계정마다 쓴 양을 보입니다.
   en: A table of accounts per device (one row is one account signed in on one device), an API keys section and an agents-to-hand-work-to section. The user adds Claude subscription, Claude Console and Codex accounts, and a Console account compares this month's estimated cost with a monthly limit. AI for questions with its API keys and Connect ChatGPT are here too, and /usage shows each account's usage.
-code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, apps/web/src/AgentAccountRemote.tsx, apps/web/src/AgentAccountRoles.tsx, apps/web/src/NextAccounts.tsx, apps/server/src/nextAccounts.ts, apps/web/src/ClaudeAccountsSettings.tsx, apps/web/src/AiKeySettings.tsx, apps/web/src/AgentUsageCard.tsx, apps/web/src/AcpAgents.tsx, apps/web/src/accountOrder.ts, apps/server/src/claudeAccounts.ts, apps/server/src/routes/claudeAccounts.ts, apps/server/src/aiKey.ts, apps/server/src/agentKinds.ts, apps/server/src/ask.ts, apps/server/src/codexCli.ts]
+code: [apps/web/src/appPassword.tsx, apps/server/src/appPassword.ts, apps/server/src/appPasswordGuard.ts, apps/server/src/routes/appPassword.ts, apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, apps/web/src/AgentAccountRemote.tsx, apps/web/src/AgentAccountRoles.tsx, apps/web/src/NextAccounts.tsx, apps/server/src/nextAccounts.ts, apps/web/src/ClaudeAccountsSettings.tsx, apps/web/src/AiKeySettings.tsx, apps/web/src/AgentUsageCard.tsx, apps/web/src/AcpAgents.tsx, apps/web/src/accountOrder.ts, apps/server/src/claudeAccounts.ts, apps/server/src/routes/claudeAccounts.ts, apps/server/src/aiKey.ts, apps/server/src/agentKinds.ts, apps/server/src/ask.ts, apps/server/src/codexCli.ts]
 ---
 <!-- ko -->
 - 이 쪽은 **기기별 계정** · **API 키** · **맡길 에이전트** 세 절입니다. 맡길 에이전트(12/14)는 대화 · 단체방에서 부를 수 있는 에이전트와 이 컴퓨터의 설치 · 연결을 보이고 ACP 에이전트를 더하고 삭제하는 절입니다([Codex · Gemini 대화](#/about/agents/other-agents)).
   - 여러 기기로 쓰기가 꺼진 컴퓨터(새 설치의 기본, 12/2)에서는 쪽 이름이 **에이전트 계정**, 첫 절이 **이 컴퓨터의 계정**입니다. 같은 표에 기기 고르기 · 다른 기기의 계정 줄 · 다른 기기에 더하기가 없습니다.
+- 맨 위의 **앱 비밀번호**(12/26)는 이 컴퓨터에서 AI 키를 넣고 바꾸고 지울 때, 쓴 만큼 돈을 내는 키를 질문에 답할 AI로 고를 때 넣습니다. 서버가 그 요청마다 확인하고 그 일 하나만 합니다.
+  - 정하지 않았으면 그 일을 누를 때 정하는 창이 먼저 뜹니다. 여덟 자 이상으로, 앱이 도는 컴퓨터의 화면에서만 정합니다. 바꾸기는 지금 비밀번호를 넣고 합니다.
+  - 비밀번호는 컴퓨터마다 따로입니다. 앱은 비밀번호 대신 확인용 값(소금을 친 scrypt 해시)만 이 컴퓨터의 설정 폴더(`secrets/app-password.json`)에 둡니다.
+  - 다섯 번 틀리면 1분을 기다립니다. 더 틀리면 2 · 4 · 8 · 10분으로 늘고 10분을 넘지 않습니다. 앱을 다시 켜도 이어집니다.
+  - 잊었으면 비밀번호 칸의 **잊었을 때**에서 새로 정합니다. 먼저 이 컴퓨터에 저장한 로그인과 키(앱에 더한 Claude · Codex 계정, API 키, 구글 로그인, GitHub 로그인)를 지웁니다. 지울 것은 창에 보입니다. 기기 기본 로그인과 연구 파일은 그대로입니다. 폰과 다른 컴퓨터에서는 하지 못합니다.
+  - 에이전트가 이 일을 부르면 앱은 하지 않고 이 화면의 링크를 돌려줍니다.
 - **기기별 계정**은 표 하나(계정 | 한도 | 역할 | 관리)이고, 줄 하나가 한 기기에 로그인한 계정 하나입니다(12/1, 그 전에는 서버 · 이 컴퓨터 · 다른 기기 · Claude · Codex로 나뉜 절 여럿).
   - 제목 줄 오른쪽의 기기 고르기를 눌러 펼친 메뉴에서 기기 하나를 고르면 그 기기의 계정만 보입니다(12/8). 단추는 고른 기기의 켜짐 점과 이름이고, 메뉴의 줄마다 켜짐 점 · 기기 이름 · 그 기기 계정들의 가장 높은 한도 %가 있으며, 80%를 넘으면 주의 색입니다. 처음은 지금 대화가 도는 기기(서버, 서버가 없으면 이 컴퓨터)이고, 고른 것은 기억하지 않습니다.
   - 표 위 한 줄은 고른 기기의 이름과 그 기기가 무엇인지(지금 대화가 도는 곳 · 역할은 서버에서 고름 · 꺼짐 · 마지막 값)입니다.
@@ -58,6 +64,7 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
 ### 지킬 것
 - 콘솔 계정의 키는 앱이 받거나 저장하지 않습니다. 로그인이 만들고 Claude Code가 그 폴더(맥은 키체인)에 둡니다.
 - API 키는 이 컴퓨터의 `ai-key.json`에만 두고, 화면에는 끝 네 자만 보입니다.
+- 앱 비밀번호는 저장하지 않고 확인용 해시만 이 컴퓨터에 둡니다. 비밀번호와 해시는 저장소 · 기록 · 대화에 남기지 않습니다.
 - 터미널에서 로그인은 명령을 넣기만 하고 Enter는 사용자가 누릅니다.
 - `/usage`는 에이전트에게 보내지 않습니다.
 - 사용량을 뒤에서 채우는 것은 화면이 계정 목록을 열 때만이고, 에이전트 대화가 읽을 때는 채우지 않습니다.
@@ -80,6 +87,12 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
   - 출처: #1216, 사용자 결정
 
 <!-- en -->
+- The **App password** at the top (12/26) is entered to add, change or remove an AI key on this computer, and to choose a key billed by usage as the AI for questions. The server checks it with each request and does only that one thing.
+  - If no password is set, pressing one of those opens the dialog to set it first. It needs at least eight characters and can be set only on the screen of the computer the app runs on. Changing it asks for the current password.
+  - Each computer has its own password. The app keeps no password, only a value to check it with (a salted scrypt hash), in this computer's settings folder (`secrets/app-password.json`).
+  - After five wrong tries you wait 1 minute. Further wrong tries raise the wait to 2, 4, 8 and 10 minutes, never more. The wait continues after the app restarts.
+  - If you forget it, set a new one from **Forgot it** next to the password field. This first removes the sign-ins and keys saved on this computer (the Claude and Codex accounts added to the app, API keys, the Google sign-in and the GitHub sign-in). The dialog lists what is removed. The device's default sign-ins and your research files stay. It cannot be done from a phone or another computer.
+  - When an agent calls one of these, the app does not do it and returns the link to this screen.
 - This page has three sections: **Accounts per device**, **API keys** and **Agents to hand work to**. Agents to hand work to (12/14) shows the agents you can call in conversations and the group room with their install and connection state on this computer, and adds and deletes ACP agents ([Codex and Gemini conversations](#/about/agents/other-agents)).
   - On a computer with Use on several devices off (the default on a new install, 12/2), the page is called **Agent accounts** and its first section **Accounts on This computer**. The same table has no device picker, no rows for other devices and no adding to another device.
 - **Accounts per device** is one table (Account | Limit | Role | Manage), where each row is one account signed in on one device (12/1; before, several sections for the server, this computer, other devices, Claude and Codex).
@@ -123,6 +136,7 @@ code: [apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, app
 ### Keep
 - The app never receives or stores a Console account's key. The sign-in creates it and Claude Code keeps it in that folder (the Keychain on a Mac).
 - API keys stay only in this computer's `ai-key.json`, and the screen shows only the last four characters.
+- The app password is not saved; only a hash to check it with stays on this computer. Neither goes into a repository, a record or a conversation.
 - Sign in in terminal only puts the command in; the user presses Enter.
 - `/usage` is never sent to the agent.
 - Usage is filled in the background only when the screen opens the account list, never when an agent conversation reads it.

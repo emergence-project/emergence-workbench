@@ -1,0 +1,62 @@
+// 앱 비밀번호의 화면 (명세 140): 맨 위 줄의 세 상태, 비밀번호 칸(컴퓨터 · 폰), 지울 것의 이름, 요청에 싣는 자리
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { settingsCalls } from './api/settings'
+import { PasswordError } from './api/http'
+import { PasswordField, PasswordRow, savedLabel, usePasswordInput, waitText } from './appPassword'
+import { qk } from './queries'
+
+const plain = (html: string) => html.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|')
+const row = (v: Parameters<typeof PasswordRow>[0]['v']) => plain(renderToStaticMarkup(<PasswordRow v={v} onOpen={() => {}} />))
+const field = (v: object) => {
+  const client = new QueryClient()
+  client.setQueryData(qk.appPassword, v)
+  const Probe = () => <PasswordField input={usePasswordInput('키는 바꾸지 않았습니다.')} />
+  return renderToStaticMarkup(<QueryClientProvider client={client}><Probe /></QueryClientProvider>)
+}
+afterEach(() => { vi.unstubAllGlobals() })
+
+describe('앱 비밀번호의 화면', () => {
+  it('맨 위 줄은 정하기 전 · 정한 뒤 · 확인할 수 없을 때를 가린다', () => {
+    expect(row({ state: 'none', here: true })).toContain('없음|')
+    expect(row({ state: 'none', here: true })).toContain('비밀번호 정하기')
+    expect(row({ state: 'set', here: true })).toContain('비밀번호 바꾸기')
+    expect(row({ state: 'lost', here: true })).toContain('새로 정하기')
+    // 폰에서는 처음 정하지 못한다
+    expect(row({ state: 'none', here: false })).not.toContain('비밀번호 정하기')
+    expect(row({ state: 'none', here: false })).toContain('앱이 도는 컴퓨터에서 먼저')
+  })
+
+  it('비밀번호 칸은 가린 칸이고, 폰에는 「잊었을 때」 링크 대신 글이 있다', () => {
+    const here = field({ state: 'set', here: true }), phone = field({ state: 'set', here: false })
+    expect(here).toContain('type="password"')
+    expect(here).toContain('잊었을 때')
+    expect(phone).not.toContain('잊었을 때')
+    expect(phone).toContain('잊었으면 컴퓨터에서 새로 정합니다')
+  })
+
+  it('기다리는 동안 칸을 막고 남은 분을 보인다', () => {
+    const until = new Date(Date.now() + 3.5 * 60_000).toISOString()
+    expect(field({ state: 'set', here: true, until })).toMatch(/disabled=""[^>]*>[\s\S]*여러 번 틀렸습니다\. 4분 뒤에 다시 넣을 수 있습니다\./)
+    expect(waitText(new Date(1000).toISOString(), 0)).toContain('1분 뒤')
+  })
+
+  it('지울 것을 갈래마다 한 줄로 적는다', () => {
+    expect(savedLabel({ kind: 'claude', count: 2, names: ['Pro', '콘솔'] })).toEqual({ label: 'Claude 계정 2개', meta: 'Pro · 콘솔' })
+    expect(savedLabel({ kind: 'google', count: 1, names: ['a@example.com'] }).label).toBe('구글 로그인')
+  })
+
+  it('비밀번호는 요청의 몸에만 싣고 주소에는 싣지 않으며, 거절된 까닭을 창이 읽는다', async () => {
+    const seen: { url: string; init: RequestInit }[] = []
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      seen.push({ url, init })
+      return new Response(JSON.stringify({ error: '비밀번호가 틀립니다', password: { why: 'wrong' } }), { status: 403, headers: { 'content-type': 'application/json' } })
+    })
+    const e = await settingsCalls.removeAiKey('claude', 'only-for-tests').catch((x: unknown) => x)
+    expect(e).toBeInstanceOf(PasswordError)
+    expect(e).toMatchObject({ why: 'wrong' })
+    expect(seen[0]?.url).not.toContain('only-for-tests')
+    expect(seen[0]?.init.body).toBe('{"appPassword":"only-for-tests"}')
+  })
+})

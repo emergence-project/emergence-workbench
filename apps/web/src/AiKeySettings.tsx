@@ -6,6 +6,7 @@ import { HintBox, KindCards, type KindCard } from './AgentAccountAdd'
 import { AgentLogo } from './agentLogos'
 import { Dialog } from './parts/Dialog'
 import { t } from './i18n'
+import { askPassword, PasswordField, passwordReady, usePasswordInput } from './appPassword'
 import { Icon } from './icons'
 import { qk } from './queries'
 import { Row } from './SetupChecklist'
@@ -32,26 +33,35 @@ const useAiKey = () => useQuery({ queryKey: qk.aiKey, queryFn: api.aiKey })
 export function AiKeyAccounts({ onSaved }: { onSaved(message: string): void }) {
   const key = useAiKey()
   const [open, setOpen] = useState<KeyProvider | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  // 앱 비밀번호가 없으면 정하는 창이 먼저 뜬다 (명세 140)
+  const openKey = async (p: KeyProvider) => { try { setErr(null); if (await passwordReady()) setOpen(p) } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } }
   return (<>
     <h3 className="set-h3">{t('API 키', 'API keys')}</h3>
     <p className="set-desc">{t('이 키는 논문 · 노트의 질문에 앱이 직접 물을 때 씁니다. Gemini 키는 Gemini 에이전트 대화도 돌립니다. Claude 대화를 API 사용량으로 돌리려면 위 표에 Claude 콘솔 계정을 더합니다.', 'The app uses these keys when it asks directly about questions on papers and notes. The Gemini key also runs Gemini agent conversations. To run Claude conversations on API usage, add a Claude Console account in the table above.')}</p>
     <div className="setup set-rows" data-ui="AI API 키">
       <AiPickRow onSaved={onSaved} />
-      {key.data ? KEY_ORDER.map((p) => <KeyRow key={p} p={p} v={key.data} onOpen={() => setOpen(p)} onSaved={onSaved} />)
+      {key.data ? KEY_ORDER.map((p) => <KeyRow key={p} p={p} v={key.data} onOpen={() => void openKey(p)} onSaved={onSaved} />)
         : <p className="muted setup-row">{key.error?.message ?? t('읽는 중…', 'Reading…')}</p>}
     </div>
-    {open && <KeyDialog first={open} onClose={() => setOpen(null)} onSaved={onSaved} />}
+    {err && <p className="error-text">{err}</p>}
+    {open && <KeyDialog first={open} saved={key.data?.saved} onClose={() => setOpen(null)} onSaved={onSaved} />}
   </>)
 }
 
 function KeyRow({ p, v, onOpen, onSaved }: { p: KeyProvider; v: AiKeyView; onOpen(): void; onSaved(message: string): void }) {
   const client = useQueryClient()
   const [err, setErr] = useState<string | null>(null)
-  const remove = useMutation({
-    mutationFn: () => api.removeAiKey(p),
-    onSuccess: (k) => { client.setQueryData(qk.aiKey, k); onSaved(t(`${AI_NAME[p]} 키를 지웠습니다`, `Removed the ${AI_NAME[p]} key`)) },
-    onError: (e: Error) => setErr(e.message),
-  })
+  const remove = async () => {
+    setErr(null)
+    try {
+      if (await askPassword({
+        title: t(`${AI_NAME[p]} API 키를 지울까요?`, `Remove the ${AI_NAME[p]} API key?`), danger: true, ok: t('제거', 'Remove'), kept: t('키는 그대로입니다.', 'The key is unchanged.'),
+        hint: t('이 컴퓨터에 저장한 키를 지웁니다. 다시 쓰려면 키를 다시 넣습니다.', 'This removes the key saved on this computer. To use it again, add it again.'),
+        run: async (password) => { client.setQueryData(qk.aiKey, await api.removeAiKey(p, password)) },
+      })) onSaved(t(`${AI_NAME[p]} 키를 지웠습니다`, `Removed the ${AI_NAME[p]} key`))
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)) }
+  }
   const hint = v.saved[p]
   const using = v.key?.provider === p
   const edit = t('바꾸기', 'Change')
@@ -60,7 +70,7 @@ function KeyRow({ p, v, onOpen, onSaved }: { p: KeyProvider; v: AiKeyView; onOpe
     <Row ok={!!hint} optional name={`${AI_NAME[p]} API`} sub={hint ? undefined : t('없음', 'None')} ui={KEY_UI[p]}
       action={hint ? <span className="setup-acts">
         <IconButton data-tip={edit} aria-label={edit} onClick={onOpen}>{Icon.pencil}</IconButton>
-        <IconButton data-tip={del} aria-label={del} onClick={() => remove.mutate()}>{Icon.trash}</IconButton>
+        <IconButton data-tip={del} aria-label={del} onClick={() => void remove()}>{Icon.trash}</IconButton>
       </span> : <Button data-ui="키 넣기" onClick={onOpen}>{t('＋ 키 넣기', '＋ Add key')}</Button>}>
       {hint
         ? <>{t(`끝 네 자 …${hint}`, `Ends in …${hint}`)}<span className="muted">{using ? t(' · 질문에 답하는 중', ' · Answering questions') : t(' · 질문에는 안 씀', ' · Not used for questions')}{p === 'gemini' && t(' · Gemini 대화에 씀', ' · Used by Gemini conversations')}</span></>
@@ -73,23 +83,26 @@ function KeyRow({ p, v, onOpen, onSaved }: { p: KeyProvider; v: AiKeyView; onOpe
 }
 
 /** 키 넣기 · 바꾸기 창 (12/1 시안): 종류 카드(Gemini API · Claude API) · 가린 키 칸 · 안내 상자 */
-function KeyDialog({ first, onClose, onSaved }: { first: KeyProvider; onClose(): void; onSaved(message: string): void }) {
+function KeyDialog({ first, saved, onClose, onSaved }: { first: KeyProvider; saved?: AiKeyView['saved']; onClose(): void; onSaved(message: string): void }) {
   const client = useQueryClient()
   const [p, setP] = useState<KeyProvider>(first)
   const [value, setValue] = useState('')
+  const change = !!saved?.[p]
+  const pw = usePasswordInput(change ? t('키는 바꾸지 않았습니다.', 'The key was not changed.') : t('키는 저장하지 않았습니다.', 'The key was not saved.'))
   const save = useMutation({
-    mutationFn: () => api.saveAiKey({ provider: p, key: value.trim() }),
+    mutationFn: () => api.saveAiKey({ provider: p, key: value.trim() }, pw.value),
+    onError: pw.failed,
     onSuccess: (k) => { client.setQueryData(qk.aiKey, k); onClose(); onSaved(t(`${AI_NAME[p]} 키를 저장했습니다`, `Saved the ${AI_NAME[p]} key`)) },
   })
   const cards: KindCard<KeyProvider>[] = [
     { id: 'gemini', logo: 'gemini', name: 'Gemini API', desc: t('Google AI Studio에서 받음', 'From Google AI Studio') },
     { id: 'claude', logo: 'claude-code', name: 'Claude API', desc: t('Anthropic 콘솔에서 받음', 'From the Anthropic Console') },
   ]
-  const ok = !save.isPending && value.trim().length >= 8
+  const ok = !save.isPending && value.trim().length >= 8 && pw.ready
   return (
-    <Dialog title={t('API 키 넣기', 'Add an API key')} ui="AI 키 넣기" onClose={onClose} footer={<>
+    <Dialog title={change ? t('API 키 바꾸기', 'Change an API key') : t('API 키 넣기', 'Add an API key')} ui="AI 키 넣기" onClose={onClose} footer={<>
       <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
-      <Button primary disabled={!ok} onClick={() => save.mutate()}>{t('저장', 'Save')}</Button>
+      <Button primary disabled={!ok} onClick={() => save.mutate()}>{change ? t('키 바꾸기', 'Change key') : t('저장', 'Save')}</Button>
     </>}>
       <p className="set-desc">{p === 'gemini'
         ? t('논문 · 노트에 남긴 질문과 Gemini 에이전트 대화가 이 키로 돕니다.', 'Questions left on papers and notes, and Gemini agent conversations, run on this key.')
@@ -100,7 +113,7 @@ function KeyDialog({ first, onClose, onSaved }: { first: KeyProvider; onClose():
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && ok) save.mutate() }} />
       </label>
       <HintBox>{t('키는 이 컴퓨터에만 두고 화면에는 끝 네 자만 보입니다. 대화(앱 고치기 등)를 API로 돌리려면 키 대신 계정 표에서 「Claude 콘솔」 계정을 더합니다.', 'The key stays on this computer and only its last four characters are shown. To run conversations (app fixes and so on) on the API, add a "Claude Console" account in the account table instead.')}</HintBox>
-      {save.error && <p className="error-text">{save.error.message}</p>}
+      <PasswordField input={pw} onEnter={() => { if (ok) save.mutate() }} />
     </Dialog>
   )
 }
@@ -119,6 +132,18 @@ export function AiPickRow({ onSaved }: { onSaved(message: string): void }) {
     onSuccess: (k) => { setErr(null); client.setQueryData(qk.aiKey, k); onSaved(t(`질문에 ${k.key ? AI_NAME[k.key.provider] : t('이 컴퓨터의 Claude', 'Claude on this computer')}가 답합니다`, `${k.key ? AI_NAME[k.key.provider] : 'Claude on this computer'} now answers questions`)) },
     onError: (e: Error) => setErr(e.message),
   })
+  /** 쓴 만큼 돈을 내는 키를 고를 때만 앱 비밀번호를 묻는다 */
+  const choosePaid = async (p: Provider | null) => {
+    if (p !== 'claude' && p !== 'gemini') { pick.mutate(p); return }
+    setErr(null)
+    try {
+      if (await askPassword({
+        title: t(`질문에 ${AI_NAME[p]} API로 답할까요?`, `Answer questions with the ${AI_NAME[p]} API?`), ok: t('바꾸기', 'Change'), kept: t('질문에 답할 AI는 그대로입니다.', 'The AI for questions is unchanged.'),
+        hint: t('이 키로 물은 만큼 돈을 냅니다.', 'You pay for what is asked with this key.'),
+        run: async (password) => { client.setQueryData(qk.aiKey, await api.useAi(p, password)) },
+      })) onSaved(t(`질문에 ${AI_NAME[p]}가 답합니다`, `${AI_NAME[p]} now answers questions`))
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)) }
+  }
   const v = key.data
   const chatgpt: Provider[] = codex.data?.installed && codex.data.login ? ['chatgpt'] : []
   const choices: Provider[] = [...chatgpt, ...KEY_ORDER.filter((p) => v?.saved[p])]
@@ -127,7 +152,7 @@ export function AiPickRow({ onSaved }: { onSaved(message: string): void }) {
   // 고르기는 줄 오른쪽, 설명은 한 줄 (11/29 결정 안 A. 그 전에는 이름 아래에 고르기와 두 줄 설명)
   const choose = v && choices.length > 0 && <SegmentedInline small role="radiogroup" data-ui="고르기">
     {options.map((p) => (
-      <button key={p ?? 'here'} role="radio" aria-checked={now === p} className={now === p ? 'on' : ''} disabled={pick.isPending} onClick={() => { if (now !== p) pick.mutate(p) }}>
+      <button key={p ?? 'here'} role="radio" aria-checked={now === p} className={now === p ? 'on' : ''} disabled={pick.isPending} onClick={() => { if (now !== p) void choosePaid(p) }}>
         {p ? <AiName p={p} /> : <span className="ag-name"><AgentLogo agent="claude-code" />{t('이 컴퓨터의 Claude', 'Claude on this computer')}</span>}
       </button>
     ))}

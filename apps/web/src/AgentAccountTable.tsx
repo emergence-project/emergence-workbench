@@ -13,6 +13,7 @@ import { AddAccountDialog, type AddTarget } from './AgentAccountAdd'
 import { useAgentKinds } from './AgentPick'
 import { merged, ordered, readAccountOrder, saveAccountOrder } from './accountOrder'
 import { AgentLogo } from './agentLogos'
+import { AppPasswordRow } from './appPassword'
 import { AiKeyAccounts } from './AiKeySettings'
 import { AcpAgents } from './AcpAgents'
 import { askConfirm } from './askText'
@@ -40,6 +41,7 @@ const isAgent = (a: DeviceAccount): a is DeviceAccount & { kind: AccountKind } =
 
 export function AgentAccountsPage({ onSaved }: { onSaved(message: string): void }) {
   return (<>
+    <AppPasswordRow />
     <AccountTable onSaved={onSaved} />
     <NextAccounts onSaved={onSaved} />
     <AiKeyAccounts onSaved={onSaved} />
