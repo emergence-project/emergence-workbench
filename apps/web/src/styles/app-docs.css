@@ -49,6 +49,7 @@
 .ad-doc .ob-md li:has(> .ad-cond) { position: relative; }
 .ad-cond { position: absolute; left: -18px; top: .55em; }
 .ad-doc .ob-md ul:has(> li > .ad-cond) { list-style: none; }
+.ad-approval { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding-block: var(--sp-1); }
 .ad-path { display: flex; align-items: flex-start; gap: var(--sp-1); min-width: 0; }
 .ad-path code { min-width: 0; overflow-wrap: anywhere; }
 .ad-quotes { margin: var(--sp-2) 0; padding-left: var(--sp-5); font-size: var(--fs-sm); color: var(--text-2); }

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import type { DocWayWhy, SpecCondition, SpecDoc } from '@rw/core'
+import { pressedInApp, type DocWayWhy, type SpecCondition, type SpecDoc } from '@rw/core'
 import { GuideDecisions } from '../AgentEnvironments'
 import { InfoOrAgent } from '../AgentSide'
 import { APP_RID, appDocsApi, type AppDocFile, type ChatRow, type SpecClaim } from '../api'
@@ -38,7 +38,7 @@ import { OneFile } from './OneFile'
 import { SpecParts } from './SpecParts'
 import { GUIDES_TAB, type DocsModel, type SpecRow } from './model'
 import { cutQuotes, docText, linkedPath, specReport, withoutRepeats } from './text'
-import { ApproveButton, approvalFacts, Changes, ChangedBar, DraftBar, useSend, WordsBar, WriteBar, type Compare } from './write'
+import { ApproveButton, ApprovalActs, approvalFacts, Changes, ChangedBar, DraftBar, useSend, WordsBar, WriteBar, type Compare } from './write'
 import { checkOn, writeOn } from './writes'
 
 /** 글 속의 상대 링크를 앱 문서의 주소로 바꾼다. 바깥 주소와 쪽 안 자리는 그대로 둔다 */
@@ -227,6 +227,12 @@ function DocFacts({ model, path, from, file, row, held, chats, kind, locked, way
     if (r && r.changed) onCompare({ from: file.text ?? '', to: r.changed.text, note: t('화면을 연 뒤 글이 바뀌어 취소하지 않았습니다. 변경사항을 읽고 다시 누릅니다.', 'The doc changed after you opened it, so the approval was not withdrawn. Read the changes and press again.') })
     else if (r) flash(t('승인을 취소했습니다', 'Approval withdrawn'))
   }
+  // 대화에서 말로 승인한 명세를 앱에서 한 번 더 승인한다 (12/26 사용자 결정): 카드 없이 합칠 때 앱은 여기서 누른 것만 센다
+  const again = async () => {
+    const r = file?.hash && await write({ op: 'approve', path, hash: file.hash })
+    if (r && r.changed) onCompare({ from: file.text ?? '', to: r.changed.text, note: t('화면을 연 뒤 글이 바뀌어 승인하지 않았습니다. 변경사항을 읽고 다시 누릅니다.', 'The doc changed after you opened it, so it was not approved. Read the changes and press again.') })
+    else if (r) flash(t('승인했습니다', 'Approved'))
+  }
   return <div className="note-info about-info ad-info" data-ui="앱 문서 정보">
     {row && s && fields && mayEdit ? <FrontForm key={file.hash} model={model} path={path} file={file} spec={s} onClose={() => setFields(false)} /> : row && s && <InfoFacts label={t('속성', 'Properties')} ui="속성"
       act={mayEdit && <IconButton sm data-ui="속성 고치기" className="tip-end" data-tip={t('속성 수정', 'Edit properties')} aria-label={t('속성 수정', 'Edit properties')} onClick={() => setFields(true)}>{Icon.pencil}</IconButton>} rows={[
@@ -235,7 +241,7 @@ function DocFacts({ model, path, from, file, row, held, chats, kind, locked, way
       ['상위 목표', t('상위 목표', 'Goal'), s.kind === 'spec' && (goal ? <TextButton className={`app-link ${fileChipClass(goal.path)}`} href={href(goal.to)} title={goal.title}><FileMark path={goal.path} />{goal.short}</TextButton> : none)],
       ['맡은 에이전트', t('맡은 에이전트', 'Agent'), held.length ? <AgentLines claims={held} chats={chats} /> : none],
       ['완료 조건', t('완료 조건', 'Conditions'), s.kind === 'spec' && c && (c.countable ? `${c.done}/${c.total}` : c.unnumbered ? <ConditionBar spec={s} /> : none)],
-      ['승인', t('승인', 'Approval'), s.approved && <span>{approvalFacts(file?.text ?? '', s.approvedOn)}{model.editable && !from && !s.archived && s.state !== '완료' && <><br /><TextButton sm className="muted" data-ui="승인 취소" disabled={busy || !file?.hash} onClick={() => void cancel()}>{t('승인 취소', 'Withdraw approval')}</TextButton></>}</span>],
+      ['승인', t('승인', 'Approval'), s.approved && <span>{approvalFacts(file?.text ?? '', s.approvedOn)}{model.editable && !from && !s.archived && s.state !== '완료' && <ApprovalActs again={s.kind === 'spec' && !pressedInApp(file?.text ?? '', s.approvedOn)} disabled={busy || !file?.hash} onAgain={() => void again()} onCancel={() => void cancel()} />}</span>],
       ['PR', 'PR', prs.length > 0 && <span>{prs.map((n, i): ReactNode => <span key={n}>{i > 0 && ' · '}{pr(n)}</span>)}</span>],
     ]} />}
     <InfoFacts label={t('기본정보', 'Basic info')} ui="기본정보" rows={[

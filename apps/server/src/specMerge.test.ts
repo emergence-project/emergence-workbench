@@ -263,14 +263,14 @@ describe('앱이 저장소와 GitHub에서 읽는 것', () => {
     await settle(); expect(await files()).toBeNull()
     await press(); await settle(); expect(await files()).toEqual([FILE])
   }), 60_000)
-  it('말로 승인해 에이전트가 줄을 적은 명세는 묻는다. 「승인」은 이미 승인한 글이라 누르지 못하고, 취소한 뒤 다시 누르면 채워진다', () => app(async ({ f, a, settle, press, files }) => {
+  it('말로 승인해 에이전트가 줄을 적은 명세는 묻고, 앱에서 한 번 더 승인하면 채워진다. 앞의 말은 글에 남고, 앱에서 승인한 뒤에는 또 누르지 못한다', () => app(async ({ f, a, settle, press, files }) => {
     f.mainChanged(MAIN_SPEC, DRAFT.replace('승인 전.', `${TODAY} 사용자: 「승인」`)); f.g(f.root, 'fetch', '-q', 'origin')
     expect((await a.docs.now(MAIN_SPEC))!.doc!.spec!.state).toBe('승인함')
     expect(await files()).toBeNull()
-    await expect(press()).rejects.toThrow('승인을 기다리는')
-    await a.writer.do({ op: 'cancel', path: MAIN_SPEC, hash: await f.hash(a.docs, MAIN_SPEC) }); await settle()
     await press(); await settle()
     expect(await files()).toEqual([FILE])
+    expect(f.onMain(MAIN_SPEC)).toContain('사용자: 「승인」')
+    await expect(press()).rejects.toThrow('승인을 기다리는')
   }), 60_000)
   /** 대화의 작업 폴더에만 있는 초안을 승인한다. 준 것 = 그 대화에 전한 승인 줄 */
   const NEW = '.agents/specs/6-new.md', CHAT = '20261225-1a2b3c4d'

@@ -1,5 +1,5 @@
 /** 명세 · 목표가 아직 승인한 그대로인가 (명세 133 PR 5). 앱을 끈 때도 같은 상태가 나오게 approvedText.mjs 하나를 `pnpm agent:dev-status`와 함께 쓴다 */
-import { approvalCommit, approvalLine, approvalWords, approveDoc, changedAfterApproval, type SpecDoc } from '@rw/core'
+import { approvalCommit, approvalLine, approvalWords, approveDoc, changedAfterApproval, pressedInApp, type SpecDoc } from '@rw/core'
 import type { DocNow } from './appDocs.js'
 import { approvedAsIs, approvedText, approveTell, specOf, type Did, type Job } from './appDocsJob.js'
 import { sectionsSum } from './approvedText.mjs'
@@ -10,7 +10,9 @@ export { approvedLine, approvedTexts, COMPARED_FROM, DOC_PR, pressedApproval, sa
 
 /** 「승인」을 눌러 적을 글과 그 일에 적을 것 */
 export function approveStep(cur: DocNow, spec: SpecDoc, day: string) {
-  if (spec.state !== '승인 기다림') throw new WorkbenchError(409, t('승인을 기다리는 글이 아닙니다', 'This doc is not waiting for approval'))
+  // 대화에서 말로 승인한 명세는 앱에서 한 번 더 승인할 수 있다: 카드 없이 합칠 때 앱은 여기서 누른 것만 센다 (specMerge.ts)
+  const spoken = spec.kind === 'spec' && spec.approved && !spec.archived && spec.state !== '완료' && !pressedInApp(cur.text, spec.approvedOn)
+  if (spec.state !== '승인 기다림' && !spoken) throw new WorkbenchError(409, t('승인을 기다리는 글이 아닙니다', 'This doc is not waiting for approval'))
   if (!cur.commit) throw new WorkbenchError(409, t('아직 커밋하지 않은 초안입니다. 에이전트가 커밋한 뒤 다시 누르세요', 'This draft is not committed yet. Press again after the agent commits it'))
   // 승인 줄에는 승인한 글의 커밋을 적는다: 아직 합치지 않은 고침이 다섯 칸에 있으면 그 글의 커밋이 없다
   if (changedAfterApproval(cur.raw, cur.text).length) throw new WorkbenchError(409, t('고친 글을 합친 뒤에 승인할 수 있습니다', 'You can approve it after the edit is merged'))

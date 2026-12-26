@@ -142,6 +142,8 @@ const firstIn = (seen: string[], at: number) => seen.findIndex((l, i) => i > at 
 
 /** 단추로 한 승인을 적는 말. sum = 그때 다섯 칸의 해시 */
 export const approvalWords = (day: string, commit: string, sum?: string) => `${day} 앱에서 「승인」 단추를 누름 · 글 \`${commit.slice(0, 12)}\`${sum ? ` · 칸 \`${sum.slice(0, 12)}\`` : ''}.`
+/** 앱의 「승인」 단추로 한 승인인가: on = 승인한 날짜 (specApproval) */
+export const pressedInApp = (text: string, on: string | null): boolean => on !== null && text.includes(`${on} 앱에서 「승인」 단추를 누름`)
 /** 「승인」 칸의 첫 줄에 승인을 적는다. 앞의 승인과 사용자의 말은 그 아래에 남긴다. 칸이 없으면 글 끝에 만든다 */
 export function approveDoc(text: string, words: string): string {
   return edit(text, (seen, raw) => {
