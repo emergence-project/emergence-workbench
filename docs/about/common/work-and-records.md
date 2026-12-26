@@ -53,7 +53,7 @@ was: [project/work-and-records]
 - 오른쪽 패널의 할 일을 메모 화면에서 보려면 펼친 카드의 ⋯ 「할 일 목록에서 보기」를 누릅니다. 지식 라이브러리에는 메모 화면이 없어 이 동작이 없습니다.
 - 오른쪽 패널의 정렬은 최근 것 먼저 · 오래된 것 먼저 · 마감 순입니다. 마감 순은 할 일을 마감이 이른 것부터, 마감이 없으면 먼저 적은 것부터 놓습니다. 이 차례는 첫 화면 「할 일」 위젯 · STATUS와 같고, 할 일이 아닌 기록은 그 뒤에 최근 것부터 옵니다.
 - 프로젝트의 기록을 한 목록으로 모아 볼 때는 카드마다 어느 노트인지 적습니다.
-- 「선택」은 여러 기록을 한꺼번에 완료로 넘기고 · 위에 고정하고 · 지웁니다. 답이 달린 기록은 지우지 않고 남깁니다.
+- 「선택」은 여러 기록을 한꺼번에 완료로 넘기고 · 위에 고정하고 · 지웁니다. 답이 달린 기록이 있으면 함께 지워지는 답의 수를 묻는 창에 보입니다.
 - 할 일은 기록 한 곳이 정본입니다. 기록 화면 · 첫 화면 「할 일」 위젯 · 사이드바 수 · 달력 마감 · 에이전트가 읽는 STATUS가 같은 목록을 봅니다. 할 일을 체크하면 작업 일지에 완료로 남습니다.
 - 작업 일지(`workbench/log/`)는 끝낸 할 일 · 상태 변화 · 예전 일지의 메모를 담습니다. 파일은 그대로 쌓이고, 프로젝트 화면에는 일지 영역을 두지 않습니다. 홈의 달력 · 프로젝트 정보의 「최근 기록」 · 찾기에서 일지 줄을 누르면 그날의 일지 파일을 읽기 화면으로 엽니다.
 - `research.yaml`에 프로젝트 작업 목록이 있으면 앱은 그 목록을 읽기만 합니다.
@@ -74,7 +74,7 @@ was: [project/work-and-records]
 - 메모 화면과 오른쪽 기록 패널은 같은 차례와 같은 카드를 씁니다.
 - 하위 줄 둘의 내 차례 수를 더하면 「기록」을 접었을 때의 수입니다. 남은 할 일 · 확인만은 이 수에 넣지 않습니다.
 - 할 일의 정본은 기록 한 곳입니다.
-- 답이 달린 기록은 여럿 선택해 지워도 지우지 않습니다.
+- 답이 달린 기록은 답도 함께 지워진다는 것을 사용자가 확인한 뒤에만 지웁니다. 확인하는 사이 새 답이 붙으면 지우지 않습니다.
 ### 결정
 - **할 일은 기록 한 곳을 정본으로 두고, 모든 화면과 STATUS가 같은 목록을 본다.** (2026-10-16)
 - **따로 있던 작업 탭을 왼쪽 사이드바 「기록」에 합친다.** (2026-10-21)
@@ -96,6 +96,10 @@ was: [project/work-and-records]
   - 까닭: 한 줄 목록과 문서별 묶음은 한눈에 들어오지 않았다. 노트마다 칸을 두면 노트가 많을 때 읽기 어렵다.
   - 다시 볼 때: 사용자가 종류를 가리지 않고 한 목록으로 보고 싶어 할 때.
   - 출처: 사용자 결정 「질문 · 할 일 · 메모 양식을 지킨 채로 노트를 골라보면」
+- **답이 달린 기록도 한 번 확인한 뒤 지울 수 있게 한다. 답이 달리면 지우지 못하던 것을 바꿨다.** (2026-12-26)
+  - 까닭: 에이전트가 답한 기록은 필요 없어져도 정리할 길이 없었다. 답을 모르고 잃지 않도록 함께 지워지는 답의 수를 묻는 창에 보인다.
+  - 다시 볼 때: 사용자가 지운 답을 되찾고 싶어 할 때.
+  - 출처: 12/26 사용자 결정
 
 <!-- en -->
 - "Records" in the left sidebar has two sub-lines, "Tasks" and "Memos · to-dos · questions". Entering Records unfolds them, and clicking "Records" again inside folds them. The list of tasks is described in the section "Instructions with a done condition".
@@ -115,7 +119,7 @@ was: [project/work-and-records]
 - To see a to-do of the right panel on the memos screen, open the card and choose ⋯ "See in the to-do list". The knowledge library has no memos screen, so it does not have this action.
 - Sort in the right panel is newest first, oldest first or by deadline. By deadline puts to-dos with the earliest deadline first, then to-dos without one in the order written. This order is the same as the To-do widget on the project home and STATUS. Other records follow, newest first.
 - When project-wide records are shown as one list, each card names its note.
-- "Select" moves several records to done, pins them or deletes them at once. Records with answers are kept, not deleted.
+- "Select" moves several records to done, pins them or deletes them at once. If some have answers, the confirmation shows how many answers go with them.
 - Records are the one source of to-dos. The Records screen, the To-do widget on the project home, the sidebar count, calendar deadlines and the STATUS that agents read show the same list. When the user checks a to-do off, the work journal logs it as done.
 - The work journal (`workbench/log/`) holds finished to-dos, status changes and memos from the old journal. The files keep growing as before, and the project screens have no journal area. A journal line in the home calendar, in "Recent journal" on Project info or in search opens that day's journal file in the reader.
 - If `research.yaml` has a project task list, the app only reads it.
@@ -136,7 +140,7 @@ was: [project/work-and-records]
 - The memos screen and the right Records panel use the same order and the same cards.
 - The your-turn numbers of the two sub-lines add up to the number on "Records" when it is folded. To-dos left and Confirm only are not counted.
 - Records are the one source of to-dos.
-- Records with answers are not deleted, even when the user selects several and deletes.
+- A record with answers is deleted only after the user confirms that its answers go too. If a new answer arrives while the app asks, nothing is deleted.
 ### Decisions
 - **Records are the one source of to-dos, and every screen and STATUS show the same list.** (2026-10-16)
 - **Merge the separate Work tab into "Records" in the left sidebar.** (2026-10-21)
@@ -158,3 +162,7 @@ was: [project/work-and-records]
   - Why: neither the one-line list nor the grouping by document could be read at a glance, and one column for each note is hard to read with many notes.
   - Revisit when: the user wants one list regardless of kind.
   - Source: the user's decision "keep the question, to-do and memo layout and select a note"
+- **The user can delete a record with answers after one confirmation. Before, a record with answers could not be deleted.** (2026-12-26)
+  - Why: there was no way to clear records that an agent had answered. The confirmation shows how many answers go with them, so no answer is lost unnoticed.
+  - Revisit when: the user wants a deleted answer back.
+  - Source: 12/26 user decision

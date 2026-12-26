@@ -63,7 +63,7 @@ interface Backend {
   add(target: string, c: NewComment & { kind: CommentKind; pageHeight?: number }): Promise<string>
   setState(target: string, id: string, state: CommentState, baseHash: string): Promise<CommentFile>
   answer(target: string, id: string): Promise<CommentFile>
-  remove(target: string, id: string, baseHash: string): Promise<CommentFile>
+  remove(target: string, id: string, baseHash: string, answers?: boolean): Promise<CommentFile>
 }
 export function backend(rid: string): Backend {
   const api = commentsApi(rid)
