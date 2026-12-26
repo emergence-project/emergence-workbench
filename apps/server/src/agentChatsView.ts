@@ -1,6 +1,6 @@
 /** 대화를 바꾸지 않고 읽는 것 (agentChats.ts에서 나눔): 목록 · 하나 · 앱 밖에서 이어 보기 · 일하는 대화 · 다시 시작이 기다릴 대화 */
 import fs from 'node:fs'
-import type { Chat, ChatRow, WorkState } from '@rw/core/contract/agentChats'
+import type { Chat, ChatRow, QueueWhy, WorkState } from '@rw/core/contract/agentChats'
 import { accountEnv } from './claudeAccounts.js'
 import { inList } from './agentChatsList.js'
 import { interruptedCommands } from './agentInterrupted.js'
@@ -8,12 +8,30 @@ import { LIVE, rowOf, wireOf } from './agentChatsBase.js'
 import { AgentChatsRun } from './agentChatsRun.js'
 
 export abstract class AgentChatsView extends AgentChatsRun {
+  /** 줄 선 대화들의 까닭 (줄은 하나라 모두 같다). 다시 시작을 기다리는 것이면 없다 */
+  protected queueWhy(): QueueWhy | undefined {
+    const r = this.deps.holding?.() ? undefined : this.roomNow()
+    return r && !r.ok ? r.why : undefined
+  }
+  private toldWhy?: QueueWhy
+  /** 줄 선 까닭이 바뀌었으면(메모리 → CPU) 화면에 알린다. 여유를 다시 잴 때마다 부른다 */
+  tellQueue(): void {
+    const why = this.queueWhy()
+    if (why === this.toldWhy) return
+    this.toldWhy = why
+    for (const q of this.queue) { const c = this.chats.get(q.id); if (c) this.deps.notify(rowOf(c)) }
+  }
+
   /** also: 이 프로젝트를 함께 보는 대화(scope.also)도 넣는다 (에이전트 칸 목록, 명세 59) */
   list(rid?: string, also = false): ChatRow[] {
     const at = new Map(this.queue.map((q, i) => [q.id, i + 1])) // 줄 선 차례 (목록의 「대기 n번째」)
-    return [...this.chats.values()].filter((c) => inList(c, rid, also)).sort((a, b) => b.updated.localeCompare(a.updated)).map((c) => ({ ...rowOf(c), ...(c.state === 'queued' && at.has(c.id) && { queue: at.get(c.id) }) }))
+    const why = at.size ? this.queueWhy() : undefined
+    return [...this.chats.values()].filter((c) => inList(c, rid, also)).sort((a, b) => b.updated.localeCompare(a.updated)).map((c) => ({ ...rowOf(c), ...(c.state === 'queued' && at.has(c.id) && { queue: at.get(c.id), ...(why && { queueWhy: why }) }) }))
   }
-  get(id: string): Chat { return wireOf(this.must(id)) }
+  get(id: string): Chat {
+    const c = this.must(id), why = c.state === 'queued' ? this.queueWhy() : undefined
+    return { ...wireOf(c), ...(why && { queueWhy: why }) }
+  }
 
   /** 앱 밖에서 이어 보기 (11/30 「이 대화」 기본정보의 Finder · 터미널 단추): 작업 폴더, Claude Code 세션, 그 계정의 환경 변수. 이 컴퓨터의 대화만 */
   outsideOf(id: string): { dir: string; session?: string; agent: string; running: boolean; env: Record<string, string> } {

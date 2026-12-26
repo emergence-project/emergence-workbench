@@ -109,13 +109,13 @@ export interface AgentSettings {
 
 /**
  * 앱이 정하는 값 (12/2, 시안 「에이전트 설정 탭 넷」 3절, 결정 8 C 「앱이 정하는 값도 고칠 수 있게」).
- * chats = 동시에 도는 대화 수 (앱이 컴퓨터 크기로 정한 상한보다 낮추기만, 서버 appMemory.ts chatCap).
+ * chats = 사용자가 고른 동시 실행 수 (없으면 자동: 메모리와 CPU에 여유가 있는 만큼, 서버 appMemory.ts chatRoom).
  * compactCentralPct · compactOtherPct = 자동 압축 기준 (모델 컨텍스트 창 전체의 %): 중앙 대화 · 그 밖의 대화 (12/2 사용자 결정 「대화 종류별로 나눔, 퍼센트로」, 시안 i-pct).
  * 12/2 첫 판의 토큰 창 한 값 compact는 읽을 때 두 칸의 %로 옮긴다 (normalizeLimits)
  */
 export interface AgentLimits { chats?: number; compactCentralPct?: number; compactOtherPct?: number }
-/** 동시 실행 수로 고를 수 있는 가장 큰 값 (서버 appMemory.ts CHAT_MAX와 같다) */
-export const CHAT_PICK_MAX = 8
+/** 동시 실행 수로 고를 수 있는 가장 큰 값 (12/26 「상한 올리는 것 가능하게 하자」, 전에는 8). 실제로는 컴퓨터마다의 안전 상한까지만 돈다 (서버 appMemory.ts chatCap) */
+export const CHAT_PICK_MAX = 32
 /** 자동 압축 기준으로 고를 수 있는 % (모델 창 전체 기준). 지금 Claude 모델은 창이 100만이라 10% = 약 10만 토큰 */
 export const COMPACT_PCTS = [10, 15, 20, 30, 50] as const
 /**
