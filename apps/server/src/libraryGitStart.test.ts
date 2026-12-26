@@ -588,6 +588,44 @@ describe('라이브러리 Git 길 (서버)', () => {
     expect((await a.inject({ method: 'POST', url: start, payload: { hash: plan.hash } })).statusCode).toBe(409)
     await a.close()
   })
+  it('GitHub와 갈라지면 알리고, 「합치기」로 같아진다. 동기화 폴더의 라이브러리는 합치지 않는다', async () => {
+    const dir = tmp(), remote = path.join(dir, 'remote.git'), [lib, other] = [path.join(dir, 'library'), path.join(dir, 'other')]
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote])
+    const commit = (at: string, files: Record<string, string>) => {
+      for (const [f, text] of Object.entries(files)) fs.writeFileSync(path.join(at, f), text)
+      gitOut(at, 'add', '-A'); gitOut(at, 'commit', '-qm', 'Sample')
+    }
+    execFileSync('git', ['clone', '-q', remote, lib], { stdio: 'ignore' })
+    commit(lib, { 'papers.yaml': 'a\n', 'note.md': 'a\n' })
+    gitOut(lib, 'push', '-q', '-u', 'origin', 'HEAD:main')
+    execFileSync('git', ['clone', '-q', remote, other])
+    const url = '/api/library/repo'
+    const a = appWith(lib)
+    expect((await a.inject({ method: 'GET', url })).json().diverged).toBeUndefined()
+    // 이 컴퓨터: 올리지 않은 커밋과 기록. GitHub: 같은 기록
+    commit(lib, { 'papers.yaml': 'mine\n' }); commit(lib, { 'note.md': 'same\n' })
+    commit(other, { 'note.md': 'same\n' }); gitOut(other, 'push', '-q'); gitOut(lib, 'fetch', '-q')
+    expect((await a.inject({ method: 'GET', url })).json()).toMatchObject({ diverged: true, repo: { ahead: 2, behind: 1 } })
+    const cfg = path.join(tmp(), 'config'); fs.mkdirSync(cfg)
+    fs.writeFileSync(path.join(cfg, 'config.yaml'), `library: ${lib}\nlibrarySync: folder\n`)
+    const folder = buildApp({ configDir: cfg })
+    expect((await folder.inject({ method: 'GET', url })).json().diverged).toBeUndefined()
+    expect((await folder.inject({ method: 'POST', url: `${url}/merge` })).statusCode).toBe(409)
+    await folder.close()
+    const res = await a.inject({ method: 'POST', url: `${url}/merge` })
+    expect(res.statusCode).toBe(200)
+    expect(res.json().diverged).toBeUndefined()
+    expect(res.json().repo).toMatchObject({ ahead: 0, behind: 0 })
+    gitOut(other, 'pull', '-q', '--ff-only')
+    expect(fs.readFileSync(path.join(other, 'papers.yaml'), 'utf8')).toBe('mine\n')
+    // 같은 파일을 다르게 고치면 까닭과 함께 거절한다
+    commit(lib, { 'note.md': 'mine\n' }); commit(other, { 'note.md': 'theirs\n' }); gitOut(other, 'push', '-q')
+    const no = await a.inject({ method: 'POST', url: `${url}/merge` })
+    expect(no.statusCode).toBe(409)
+    expect(no.json().error).toContain('note.md')
+    expect(fs.readFileSync(path.join(lib, 'note.md'), 'utf8')).toBe('mine\n')
+    await a.close()
+  })
   it('다른 기기 · 프록시를 거친 요청으로는 만들지 않는다', async () => {
     const lib = library()
     const a = appWith(lib)

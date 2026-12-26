@@ -264,7 +264,9 @@ const fileList = (files: string[]) => {
 /**
  * 저장소 줄의 「합치기」 (11/5 00:25 질문 · 진행): 이 컴퓨터와 GitHub 양쪽에 새 커밋이 있을 때.
  * 두 쪽이 서로 다른 파일만 고쳤으면 이 컴퓨터의 커밋을 GitHub 커밋 뒤로 옮기고(rebase) 올린다.
- * 같은 파일을 고쳤거나, 커밋 안 한 변경이 GitHub가 고친 파일에 있으면 아무것도 바꾸지 않고 그 파일을 알린다.
+ * 같은 파일을 다르게 고쳤거나, 커밋 안 한 변경이 GitHub에서 받아 바뀔 파일에 있으면 아무것도 바꾸지 않고 그 파일을 알린다.
+ * 같은 파일을 고쳤어도 지금 내용이 같으면 겹침이 아니다 (12/26: 앱이 기록을 GitHub 위에 따로 얹어 올리면(pathsync.ts 2-b) 같은 내용의 커밋이 양쪽에 생긴다).
+ * 그때는 커밋을 하나씩 옮기면 도중의 판끼리 부딪힐 수 있어, 옮기지 않고 합치기 커밋으로 잇는다.
  * 커밋 안 한 다른 변경은 치우지 않고 그 자리에 둔다(rebaseAside). 합치기 전 HEAD는 BEFORE_MERGE_REF에 남긴다
  */
 async function mergeDivergedUnlocked(root: string): Promise<RepoSync> {
@@ -273,21 +275,22 @@ async function mergeDivergedUnlocked(root: string): Promise<RepoSync> {
   if (s.fetchError) throw new SyncError(t(`GitHub를 확인하지 못했습니다: ${fetchProblem(s.fetchError)}`, `Could not check GitHub: ${fetchProblem(s.fetchError)}`))
   if (!(s.ahead > 0 && s.behind > 0)) return syncNowUnlocked(root)
   const base = (await git(root, 'merge-base', 'HEAD', '@{upstream}')).trim()
-  const changed = async (to: string) => new Set(listFiles(await git(root, 'diff', '--name-only', '--no-renames', '-z', base, to)))
-  const [mine, theirs] = await Promise.all([changed('HEAD'), changed('@{upstream}')])
-  const both = [...mine].filter((p) => theirs.has(p)).sort()
+  const changed = async (from: string, to: string) => new Set(listFiles(await git(root, 'diff', '--name-only', '--no-renames', '-z', from, to)))
+  const [mine, theirs, differ] = await Promise.all([changed(base, 'HEAD'), changed(base, '@{upstream}'), changed('HEAD', '@{upstream}')])
+  const shared = [...mine].filter((p) => theirs.has(p))
+  const both = shared.filter((p) => differ.has(p)).sort()
   if (both.length) {
     const f = fileList(both)
     throw new SyncError(t(`이 컴퓨터와 GitHub가 같은 파일을 고쳐 합치지 않았습니다: ${f.ko}. 어느 쪽을 남길지 정해야 하니 터미널에서 git pull --rebase로 합쳐 주세요`, `Not merged because this computer and GitHub changed the same files: ${f.en}. Choosing which version to keep needs git pull --rebase in a terminal`))
   }
   const [status, untracked] = await Promise.all([git(root, ...syncCommands.status), git(root, ...syncCommands.untracked)])
   const local = new Set([...workingChanges(status).paths, ...listFiles(untracked)])
-  const touched = [...theirs].filter((p) => local.has(p)).sort()
+  const touched = [...theirs].filter((p) => differ.has(p) && local.has(p)).sort()
   if (touched.length) {
     const f = fileList(touched)
     throw new SyncError(t(`커밋 안 한 변경이 GitHub가 고친 파일에 있어 합치지 않았습니다: ${f.ko}. 먼저 커밋해 주세요`, `Not merged because uncommitted changes touch files GitHub changed: ${f.en}. Commit them first`))
   }
-  try { await rebaseAside(root, '@{upstream}', BEFORE_MERGE_REF) } catch (e) {
+  try { await rebaseAside(root, '@{upstream}', BEFORE_MERGE_REF, shared.length > 0) } catch (e) {
     throw new SyncError(t(`합치지 못해 그대로 두었습니다: ${firstLine(e)}`, `Could not merge, so nothing was changed: ${firstLine(e)}`))
   }
   return syncNowUnlocked(root)
@@ -334,13 +337,14 @@ const list = (raw: string) => raw.split('\0').filter(Boolean)
  *    git이 그 파일마다 고친 것이 없는지 다시 보고, 하나라도 있으면 아무것도 쓰지 않고 거절한다.
  *
  * 멈추면 던지고, 그때는 아무것도 바뀌지 않았다. keepOld를 주면 옮기기 전 커밋을 그 ref에 남긴다.
+ * join이면 1에서 rebase 대신 두 쪽을 잇는 합치기 커밋을 만든다 (양쪽에 같은 내용의 커밋이 있을 때). 나머지는 같다.
  */
-export async function rebaseAside(root: string, upstream: string, keepOld?: string): Promise<void> {
+export async function rebaseAside(root: string, upstream: string, keepOld?: string, join = false): Promise<void> {
   const git = (...args: string[]) => gitAt(root, args, { timeout: FAR })
   const branch = await git('symbolic-ref', '--quiet', 'HEAD')
   const old = await git('rev-parse', 'HEAD')
   const up = await git('rev-parse', `${upstream}^{commit}`)
-  const next = await rebaseInTemp(root, old, up)
+  const next = await rebaseInTemp(root, old, up, join)
 
   // 옮긴 결과는 파일마다 이 컴퓨터나 upstream 한쪽이 바꾼 것만 담아야 한다 (rebase는 합치기 커밋에서만 고친 내용을 버린다)
   const base = await git('merge-base', old, up)
@@ -363,8 +367,8 @@ export async function rebaseAside(root: string, upstream: string, keepOld?: stri
   })
 }
 
-/** 임시 작업 폴더에서 old를 up 뒤로 옮긴 커밋. 임시 폴더는 늘 치운다 */
-async function rebaseInTemp(root: string, old: string, up: string): Promise<string> {
+/** 임시 작업 폴더에서 old를 up 뒤로 옮긴 커밋 (join이면 둘을 잇는 합치기 커밋). 임시 폴더는 늘 치운다 */
+async function rebaseInTemp(root: string, old: string, up: string, join: boolean): Promise<string> {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-rebase-'))
   const dir = path.join(tmp, 'tree')
   // 큰 파일(LFS)은 내려받지 않고 가리키는 글만 꺼낸다: 커밋을 옮기는 데는 그것이면 된다
@@ -372,7 +376,9 @@ async function rebaseInTemp(root: string, old: string, up: string): Promise<stri
   try {
     // 새 작업 폴더를 꺼낼 때 도는 훅(post-checkout의 설치 등)은 부르지 않는다. rebase의 훅은 전처럼 돈다
     await gitAt(root, ['-c', `core.hooksPath=${path.join(tmp, 'no-hooks')}`, 'worktree', 'add', '--quiet', '--detach', dir, old], o)
-    await gitAt(dir, ['-c', 'rebase.updateRefs=false', 'rebase', '--quiet', '--no-autostash', up], o)
+    // 이름 바꾸기를 짐작하지 않는다: 겹침은 경로마다 보았으니 합치기도 경로마다 한다
+    if (join) await gitAt(dir, ['-c', 'merge.renames=false', '-c', 'merge.directoryRenames=false', 'merge', '--quiet', '--no-ff', '--no-edit', '--no-autostash', '-m', 'Merge GitHub changes from the research workspace app', up], o)
+    else await gitAt(dir, ['-c', 'rebase.updateRefs=false', 'rebase', '--quiet', '--no-autostash', up], o)
     return await gitAt(dir, ['rev-parse', 'HEAD'])
   } finally {
     await gitAt(root, ['worktree', 'remove', '--force', dir]).catch(() => undefined)

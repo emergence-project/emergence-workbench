@@ -268,6 +268,35 @@ describe('sync button', () => {
     expect(g(mine, 'rev-parse', BEFORE_MERGE_REF)).toBe(old)
   })
 
+  it('merges when both sides hold the same content for the shared files (records pushed on top of GitHub)', async () => {
+    const { mine, remote, incoming } = syncRepo(tmp, 'sync-twins', { 'rec.md': '1\n', 'only.md': 'a\n', 'theirs.md': 'a\n', 'old/x.md': 'x\n' })
+    // this computer: an unpushed commit, a moved folder, then the record in two steps
+    fs.writeFileSync(path.join(mine, 'only.md'), 'mine\n')
+    fs.renameSync(path.join(mine, 'old'), path.join(mine, 'new'))
+    g(mine, 'add', '-A'); g(mine, 'commit', '-qm', 'Unpushed')
+    for (const text of ['1\n2\n', '1\n2 changed\n3\n']) { fs.writeFileSync(path.join(mine, 'rec.md'), text); g(mine, 'commit', '-qam', 'Record') }
+    // GitHub: the same record as one commit, a file of its own, and a new file in the folder moved here
+    incoming({ 'rec.md': '1\n2 changed\n3\n', 'theirs.md': 'theirs\n', 'old/y.md': 'y\n' })
+    const read = (f: string) => fs.readFileSync(path.join(mine, f), 'utf8')
+    // the shared file is written again but not committed: merging does not need to change it, so it stays
+    fs.writeFileSync(path.join(mine, 'rec.md'), 'typing\n')
+    const old = g(mine, 'rev-parse', 'HEAD')
+    expect(await mergeDiverged(mine)).toMatchObject({ ahead: 0, behind: 0, dirty: 1 })
+    expect([read('rec.md'), read('only.md'), read('theirs.md'), read('new/x.md'), read('old/y.md')]).toEqual(['typing\n', 'mine\n', 'theirs\n', 'x\n', 'y\n'])
+    expect(fs.existsSync(path.join(mine, 'old/x.md'))).toBe(false)
+    expect(g(mine, 'show', 'HEAD:rec.md')).toBe('1\n2 changed\n3')
+    expect(execFileSync('git', ['-C', remote, 'rev-parse', 'main'], { encoding: 'utf8' }).trim()).toBe(g(mine, 'rev-parse', 'HEAD'))
+    expect(g(mine, 'rev-parse', BEFORE_MERGE_REF)).toBe(old)
+
+    // one shared file is the same, another differs: nothing changes
+    for (const f of ['rec.md', 'only.md']) fs.writeFileSync(path.join(mine, f), 'again\n')
+    g(mine, 'commit', '-qam', 'Again')
+    incoming({ 'rec.md': 'again\n', 'only.md': 'other\n' })
+    const before = snapshot(mine)
+    await expect(mergeDiverged(mine)).rejects.toThrow('같은 파일을 고쳐 합치지 않았습니다: only.md')
+    expect(snapshot(mine)).toEqual(before)
+  })
+
   it('switches back to main only when nothing would be lost', async () => {
     const { mine } = syncRepo(tmp, 'to-main', { 'a.md': 'a\n' })
     g(mine, 'switch', '-qc', 'claude/work')

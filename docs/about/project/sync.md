@@ -29,7 +29,8 @@ code:
 - 설정 › 저장소는 모든 프로젝트의 저장소를 한 표로 보입니다. 프로젝트마다 브랜치, GitHub와 같은지(받을 수 · 올릴 수), 커밋 안 한 변경, 언제 확인했는지를 보입니다. 긴 브랜치 이름은 …로 줄이고, 마우스를 올리면 전체를 보입니다. GitHub와 다른 프로젝트가 있으면 알림 종에 그 수가 뜹니다. 옛 주소 `#/repos`도 여기로 엽니다. 동기화하기는 이 표와 에이전트 › 저장소의 줄에만 있습니다.
 - 동기화하기는 그때 GitHub를 확인하고(git fetch), GitHub에 새 커밋이 있으면 받고, 이 컴퓨터에만 있는 커밋이 있으면 올립니다.
   - 받기는 빨리 감기만 합니다. 커밋 안 한 변경이 새 커밋과 같은 파일을 고쳤으면 받지 않습니다.
-  - 양쪽에 새 커밋이 다 있으면 동기화하기 대신 「합치기」를 합니다(11/5). 두 쪽이 서로 다른 파일만 고쳤으면 이 컴퓨터의 커밋을 GitHub 커밋 뒤로 옮겨(rebase) 올립니다. 같은 파일을 고쳤거나 커밋 안 한 변경이 GitHub가 고친 파일에 있으면 아무것도 바꾸지 않고 그 파일을 알립니다.
+  - 양쪽에 새 커밋이 다 있으면 동기화하기 대신 「합치기」를 합니다(11/5). 두 쪽이 서로 다른 파일만 고쳤으면 이 컴퓨터의 커밋을 GitHub 커밋 뒤로 옮겨(rebase) 올립니다. 같은 파일을 고쳤어도 지금 내용이 같으면 합치기 커밋으로 이어 올립니다(12/26). 같은 파일을 다르게 고쳤거나 커밋 안 한 변경이 받아서 바뀔 파일에 있으면 아무것도 바꾸지 않고 그 파일을 알립니다.
+  - 라이브러리의 「합치기」는 설정 › 라이브러리 관리의 Git 줄에 있고 조건은 같습니다([라이브러리 관리](#/about/settings/library-admin), 12/26).
   - 합치기 전 상태는 `refs/workbench/before-merge`에 남아 터미널에서 되돌릴 수 있습니다.
   - 커밋 안 한 변경은 커밋하지 않고 그대로 둡니다. 합치는 동안에도 치우지 않아, 그 사이에 쓴 글도 남습니다. 합치기가 그런 글을 덮게 되면 아무것도 바꾸지 않고 까닭을 알립니다.
 - 홈의 돌아가는 화살표는 받기만 합니다. 앱도 같은 조건으로 자동으로 받습니다. 간격은 처음 10분이고, 설정 › 동기화의 「연구 저장소 · 라이브러리 받기」에서 바꾸거나 수동으로 끕니다. 자동으로 받는 것은 진행 중인 프로젝트뿐이고, 멈춤 · 완료인 프로젝트는 버튼으로만 받습니다.
@@ -53,10 +54,10 @@ code:
 ### 중단 조건
 - 같은 파일이 걸린 합치기를 앱이 대신 풀어야 한다는 요청이 생기면, 원고를 잃지 않는다는 원칙과 함께 다시 정합니다.
 ### 지킬 것
-- 받기는 빨리 감기만 합니다. 같은 파일이 걸리면 아무것도 바꾸지 않고 알립니다.
+- 받기는 빨리 감기만 합니다. 양쪽이 같은 파일을 다르게 고쳤으면 아무것도 바꾸지 않고 알립니다.
 - 커밋 안 한 변경은 커밋하지 않습니다.
 - 합치기 전 상태를 `refs/workbench/before-merge`에 남깁니다.
-- 동기화하기는 저장소 표의 줄(에이전트 › 저장소, 설정 › 저장소)에만 둡니다.
+- 프로젝트의 동기화하기는 저장소 표의 줄(에이전트 › 저장소, 설정 › 저장소)에만 둡니다. 라이브러리의 「합치기」만 라이브러리 관리의 Git 줄에 둡니다.
 ### 결정
 - **저장소 쪽에서 버튼 하나로 동기화하고 main 브랜치로 돌린다.** (2026-10-28)
   - 출처: #282
@@ -78,7 +79,8 @@ code:
 - Settings › Repositories shows the repositories of all projects in one table. For each project it shows the branch, whether it matches GitHub (commits to pull and to push), uncommitted changes, and when it was checked. A long branch name is shortened with …, and hovering shows all of it. When a project differs from GitHub, the bell shows that count. The old address `#/repos` opens here too. Sync is only on the rows of this table and of Agents › Repository.
 - Sync checks GitHub right then (git fetch), pulls new commits from GitHub, and pushes commits that are only on this computer.
   - Pulling only fast-forwards. It does not pull when uncommitted changes touch the same files as the new commits.
-  - When both sides have new commits, "Merge" takes the place of Sync (11/5). If the two sides changed different files, it moves this computer's commits after the GitHub commits (rebase) and pushes. If they changed the same files, or uncommitted changes touch files GitHub changed, nothing changes and those files are listed.
+  - When both sides have new commits, "Merge" takes the place of Sync (11/5). If the two sides changed different files, it moves this computer's commits after the GitHub commits (rebase) and pushes. If they changed the same files but the contents are now the same, it joins the two sides with a merge commit and pushes (12/26). If they changed the same file differently, or uncommitted changes touch files that the merge would change, nothing changes and those files are listed.
+  - "Merge" for the library is on the Git row of Settings › Library settings, under the same conditions ([Library settings](#/about/settings/library-admin), 12/26).
   - The state before merging stays in `refs/workbench/before-merge`, so a terminal can undo it.
   - Uncommitted changes are never committed; they stay as they are. Merging does not move them aside either, so text written meanwhile is kept. If merging would overwrite such text, nothing changes and the reason is shown.
 - The circular arrow on Home only pulls. The app also pulls on its own under the same conditions. The interval starts at 10 minutes; change it or set it to manual under "Pull research repositories and the library" in Settings › Sync. Only active projects pull on their own; paused or finished projects pull only with the button.
@@ -102,10 +104,10 @@ code:
 ### Stop when
 - If the user asks the app to resolve merges that touch the same files, decide again together with the principle that the user's writing is never lost.
 ### Keep
-- Pulling only fast-forwards. When the same files are involved, nothing changes and the app tells the user.
+- Pulling only fast-forwards. When both sides changed the same file differently, nothing changes and the app tells the user.
 - Uncommitted changes are never committed.
 - Keep the state before merging in `refs/workbench/before-merge`.
-- Sync stays only on the rows of the repository tables (Agents › Repository and Settings › Repositories).
+- Sync for projects stays only on the rows of the repository tables (Agents › Repository and Settings › Repositories). Only "Merge" for the library is on the Git row of Library settings.
 ### Decisions
 - **Sync and switching back to main with one button on the Repository page.** (2026-10-28)
   - Source: #282

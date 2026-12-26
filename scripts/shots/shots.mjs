@@ -942,6 +942,12 @@ try {
       await page.goto('about:blank')
       await page.route(/\/api\/agent-edits\?scope=library$/, (route) => route.fulfill({ json: { reviews: [], attempts: [], ...conceptSuggestions(options.lang) } }))
     }
+    if (name === 'settings-library-diverged') {
+      // 예제 라이브러리는 GitHub에 이어져 있지 않다: 양쪽에 새 커밋이 있는 답으로 가로챈다
+      await page.goto('about:blank')
+      const repo = { state: 'ok', branch: 'main', upstream: 'origin/main', remote: { name: 'origin', shown: 'github.com/example/library', web: null }, last: null, dirty: 0, untracked: 0, ahead: 12, behind: 7, fetchedAt: Date.now() }
+      await page.route(/\/api\/library\/repo$/, (route) => route.fulfill({ json: { repo, diverged: true } }))
+    }
     if (name === 'agent-unseen') { await page.goto(base); await page.evaluate(() => localStorage.removeItem('rw-agent-seen')); await page.goto('about:blank') }
     if (name === 'agent-recent') { await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-side-agent', 'false')); await page.goto('about:blank') }
     if (name.startsWith('agent-archive') && done) { await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) }); await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"')); await page.goto('about:blank') }
