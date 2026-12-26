@@ -53,9 +53,26 @@ describe('답 속 링크', () => {
     expect(marks(html)).toBe(0)
   })
 
+  it('굵은 글 속 링크 · 코드 · 수식도 굵은 글 밖과 같게 그린다 (12/27 피드백 01:02)', () => {
+    const app = view('**볼 수 있습니다: [인수인계 글 열기](#/docs/doc/.agents/notes/a.md).**')
+    expect(hrefs(app)).toEqual(hrefs(view('[인수인계 글 열기](#/docs/doc/.agents/notes/a.md)')))
+    expect(hrefs(app)).toHaveLength(1)
+    expect(plain(app).replace(/\u2060/g, '')).toBe('볼 수 있습니다: 인수인계 글 열기.')
+    expect(app).toMatch(/<strong>.*<a .*<\/strong>/)
+    expect(hrefs(view(`**고침: [PR](${PR})**`))).toEqual([PR])
+    expect(hrefs(view(`**고침: ${PR}**`))).toEqual([PR])
+    const rich = view('**파일 `*.ts` 와 $T^*$**')
+    expect(rich).toMatch(/<strong>.*<code.*class="katex".*<\/strong>/)
+    expect(plain(rich)).not.toContain('**')
+  })
+
+  it('웹 링크 이름의 굵은 글 속 번호는 안쪽 링크가 되지 않는다', () => {
+    expect(hrefs(view('[**고침 #1468**](https://example.com/a)'))).toEqual(['https://example.com/a'])
+  })
+
   it('이름 속 굵은 글 · 코드 · 수식은 그대로 그린다', () => {
     const html = view(`[**굵게** \`code\` $x$](${PR})`)
-    expect(html).toContain('<strong>굵게</strong>')
+    expect(html).toMatch(/<strong>(<span>)?굵게(<\/span>)?<\/strong>/)
     expect(html).toContain('<code class="memo-code">code</code>')
     expect(html).toContain('class="katex"')
     expect(hrefs(html)).toEqual([PR])

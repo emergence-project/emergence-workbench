@@ -15,6 +15,7 @@
 
 export type Inline =
   | { kind: 'text'; text: string }
+  /** text는 원문 그대로다: 안의 링크 · 코드 · 수식은 그리는 쪽이 parseInline으로 다시 읽는다 (링크 이름과 같다, 12/27 피드백 01:02) */
   | { kind: 'bold'; text: string }
   | { kind: 'code'; text: string }
   | { kind: 'math'; tex: string; display?: boolean }
@@ -51,8 +52,12 @@ const LINK_HREF = /^(#\/\S*|https?:\/\/\S+|[^:\s]+)$/
 export const LINK_ADDR = String.raw`(?:[^()\s]|\([^()\s]*\))+`
 /** A whole [name](address) link, as regex source. No capture groups */
 export const MD_LINK = String.raw`\[[^\]\n]+\]\(${LINK_ADDR}\)`
+/** Code or math inside bold: a * in it does not end the bold (`*.ts`, $T^*$). Math stops at **, so the $ of **$5** and **$6** do not pair up */
+const BOLD_SPAN = /`[^`\n]+`|\$(?:(?!\*\*)[^$\n])+\$|\\\((?:(?!\\\)|\*\*)[^\n])+\\\)/.source
+// The two choices never match at the same place (the lookahead), so an unclosed ** cannot make the regex blow up
+const BOLD = String.raw`\*\*(?:${BOLD_SPAN}|(?!${BOLD_SPAN})[^*\n])+\*\*`
 const INLINE = new RegExp(
-  /(\$\$[^$\n]+\$\$)|(\\\[.+?\\\])|(\\\(.+?\\\))|(\$[^$\n]+\$)|(``[^\n]+?``|`[^`\n]+`)|(\*\*[^*\n]+\*\*)/.source + `|(${MD_LINK})`,
+  /(\$\$[^$\n]+\$\$)|(\\\[.+?\\\])|(\\\(.+?\\\))|(\$[^$\n]+\$)|(``[^\n]+?``|`[^`\n]+`)/.source + `|(${BOLD})|(${MD_LINK})`,
   'g',
 )
 
