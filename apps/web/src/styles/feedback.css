@@ -93,9 +93,9 @@ body.feedback-on .toast { bottom: 76px; }
 /* 부품 예외: 이동할 곳이 없으면 같은 클래스의 span이 된다 */
 .fbp-spot { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); text-align: left; }
 /* 부품 예외: 고친 곳 이름은 늘 옅은 밑줄 */
-button.fbp-spot { text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--line-strong); }
+button.fbp-spot, a.fbp-spot { text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--line-strong); }
 /* 부품 예외: 위의 늘 밑줄 링크 */
-button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor; }
+button.fbp-spot:hover, a.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor; }
 .fbp-empty { padding: var(--sp-6) 0; text-align: center; color: var(--text-3); font-size: var(--fs-sm); }
 .fbp-table .fbp-empty-row > td { border-bottom: 0; }
 /* 좁은 폭: 피드백 열이 한 글자씩 끊기지 않게 덜 중요한 열부터 접는다 (펼치면 다 보인다). 폭 0으로 접어 펼친 줄(colspan 7)이 빈 열에 폭을 나눠 주지 않게 */
@@ -162,7 +162,7 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbp-wait-pr { display: block; }
 .fbp-wait-pr b { font-weight: var(--fw-strong); }
 .fbp-wait-facts { display: block; margin-top: 2px; color: var(--text-3); }
-.fbp-wait-facts .fbp-spot { white-space: normal; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--line-strong); }
+.fbp-wait-facts .fbp-spot { white-space: normal; }
 /* 이전 판 */
 .fbp-earlier { padding-top: var(--sp-2); border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--text-3); }
 .fbp-earlier > summary { cursor: pointer; }
