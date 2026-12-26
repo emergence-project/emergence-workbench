@@ -87,6 +87,37 @@ await caseOf('pick-attach', async (page) => {
   await page.waitForFunction(() => document.querySelectorAll('[data-ui="에이전트 패널"] .ac-tile.has-note').length === 2)
 })
 
+await caseOf('pick-on-other-pages', async (page) => {
+  // 자기 메뉴가 없는 화면(소개)의 글도 고르면 「대화에 첨부」가 뜨고, 누르기 전에는 아무것도 붙지 않는다 (12/26, PagePick.tsx). 예제에는 대화가 없어 받을 대화를 하나 만든다
+  const made = await api.post('/api/agent-chats', { data: { rid, text: '고른 글을 받을 대화', scope: { kind: 'project' }, mode: 'edit' } })
+  assert(made.ok(), 'The sandbox conversation was not made')
+  // 소개의 글 한 장은 앱 고치기 대화의 칸, 피드백은 모든 곳의 대화가 보이는 칸이다: 둘 다 붙인 것이 그 화면의 입력란에 보여야 한다
+  // dy: 첫 줄 글자의 높이
+  for (const [hash, text, dy] of [['#/about/agents/chat-input', page.locator('[data-ui="소개"] li', { hasText: '입력란 하나에서 다 합니다' }), 10], ['#/feedback', page.locator('.fbp-cell-text'), 21]]) {
+    await page.goto(new URL(hash, base).href)
+    await text.first().waitFor()
+    await text.first().scrollIntoViewIfNeeded()
+    await page.waitForTimeout(500)
+    const b = await text.first().boundingBox()
+    assert(b, `The text is not on screen: ${hash}`)
+    await page.mouse.move(b.x + 14, b.y + dy)
+    await page.mouse.down()
+    await page.mouse.move(b.x + 120, b.y + dy, { steps: 6 })
+    await page.mouse.up()
+    const menu = page.locator('[data-ui="고른 글 메뉴"]')
+    await menu.waitFor()
+    assert.deepEqual((await menu.locator('button').allInnerTexts()).map((s) => s.trim()), ['대화에 첨부'])
+    assert.equal(await page.locator('.ac-tile.has-note').count(), 0, 'Something was attached before the button was pressed')
+    await menu.locator('button').click()
+    await page.locator('[data-ui="고른 글 첨부 칸"] textarea').fill('이 말이 무슨 뜻인가?')
+    await page.locator('[data-ui="첨부하기"]').click()
+    const tile = page.locator('[data-ui="에이전트 패널"] .ac-tile.has-note').filter({ visible: true })
+    await tile.waitFor()
+    assert.match(await tile.innerText(), /무슨 뜻인가/)
+    await page.screenshot({ path: `${out}/pick-on-other-pages${hash.replace(/[#/]+/g, '-')}.png` })
+  }
+})
+
 await caseOf('pick-record', async (page, posted) => {
   await page.goto(new URL(NOTE, base).href)
   // 오른쪽에 에이전트를 펼쳐 둔다: 기록을 남겨도 그대로여야 한다
