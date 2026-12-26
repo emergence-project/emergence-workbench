@@ -108,6 +108,33 @@ summary: "앱 개발을 맡는 주 대화를 중앙과 나란히 두어, 중앙�
 - 깨우기의 장부를 둘로 나눌 때 `agentCentral.ts`를 나눠야 하는지는 고쳐 봐야 안다.
 - 2026-12-02 결정 「앱 개발 전담 에이전트는 따로 두지 않는다」는 저장소의 결정 기록에서 찾지 못했다. 의도 장부에 있으면 중앙이 「바꾸기」로 맞춘다.
 
+**이어받을 때.** PR 1(#1767)은 쓰기 제한만 만들었다. 주 대화는 아직 생기지 않는다. PR 2와 PR 3은 시작하지 않았다(2026-12-26).
+
+- 시작하기 전
+  - #1767이 합쳐진 main에서 새 브랜치로 시작한다. 위의 「겹침」에 적은 PR이 합쳐졌는지 다시 본다.
+  - PR 2와 PR 3은 고위험 파일을 고친다. PR마다 독립 검토를 받고 사용자가 합치기를 허락한다.
+  - 「건드릴 영역」에 없는 고위험 파일을 고쳐야 하면 먼저 사용자에게 묻는다. `appWorktree.ts`는 푸시 앞 재검사 자리만 허락받았다.
+- PR 1이 만든 것
+  - 앱 개발 주 대화는 `rid`가 `APP_RID`이고 `main`이 참인 대화다. `appDevWrite.ts`의 `isAppMain`이 가린다. PR 2가 이 두 값으로 대화를 만들면 쓰기 제한이 바로 걸린다.
+  - 올리기 검사는 `AppWork`의 `sync`가 준 main의 커밋과 견준다. 예제 모드의 `sampleAppWork`에는 `sync`가 없어, 거기서 주 대화가 올리면 409로 거절된다.
+- PR 2에서 고칠 자리
+  - 만들기: `agentMainChat.ts`의 `setMain`과 `ensureMain`이 앱 대화를 거절한다.
+  - 말하기: `agentTalk.ts`의 `talker`가 앱 대화의 `chat_message`를 403으로 막는다.
+  - 깨우기: `agentCentral.ts`의 장부는 중앙 하나를 전제로 한다. 부모가 앱 개발 주 대화인 하위 대화의 장부를 따로 둔다.
+  - 부모: `agentCentralOpen.ts`와 `agentFeedbackTick.ts`가 앱 대화를 만들며 부모를 정한다.
+  - 도구: `mcpChats.ts`에서 부른 대화를 서버가 확인하게 한다.
+  - 안내: `agentPrompts.ts`의 「The central conversation opened this one」은 부모가 중앙일 때만 맞다. 세 곳에 있다.
+  - 치우기: `agentFeedbackTick.ts`의 `closeDone`, `agentTidy.ts`, `appWorktreeTidy.ts`에서 이 대화를 뺀다.
+  - 화면: `agentBoard.ts`와 `centralBoard.ts`에 「Emergence」 한 줄을 둔다. 쉬는 주 대화를 멈춘 일로 세지 않는다.
+  - 확인할 조건은 C3, C4, C5, C8, C9, C10이다.
+- PR 3에서 고칠 자리
+  - 허락: `agentCentral.ts`에 있는 `chat_answer`의 판정을 중앙과 함께 쓴다. 도구는 `mcpChats.ts`에 있다.
+  - 검토: `agentCentralReview.ts`의 독립 검토를 주 대화도 부르게 한다.
+  - 몫 나누기: `agentCentralOpen.ts`에서 급하지 않은 앱 고치기와 피드백 대화를 거절한다. 규칙 표는 `centralRules.ts`다.
+  - 잠긴 글 둘은 여기서 고친다. 새 문장이 PR 3의 동작까지 말하기 때문이다. PR 설명에 `허락:` 줄을 적는다.
+  - 확인할 조건은 C6, C7, C11이다. C12는 합친 뒤 사용자가 확인한다.
+- 줄 한도: `agentPolicy.ts`, `agentChatsRun.ts`, `appWorktree.ts`는 구조 래칫의 600줄에 거의 닿았다. 새 판정은 다른 파일에 두고 부르기만 한다.
+
 **다시 볼 때.** 한 달 뒤나, 중앙이 앱 개발의 자세한 내용을 다시 읽게 될 때. 중앙의 맥락이 실제로 줄었는지 본다.
 
 ## 잠긴 글의 새 문장
