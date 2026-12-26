@@ -30,14 +30,16 @@ export const PASSWORD_ROUTES: Readonly<Record<string, Guarded>> = {
   'DELETE /api/settings/ai-key/:provider': {},
   // 쓴 만큼 돈을 내는 키를 고를 때만. 요금제 안에서 답하는 것(ChatGPT · 이 컴퓨터의 Claude)으로 바꾸는 데는 묻지 않는다
   'PUT /api/settings/ai-key/use': { when: (b) => b.provider !== 'chatgpt' && b.provider !== null },
-  // Claude · Codex 계정: 더하기 · 로그인 · 제거 · 콘솔의 월 한도 · 기본 계정
+  // Claude · Codex 계정: 더하기 · 로그인 · 로그아웃 · 제거 · 콘솔의 월 한도 · 기본 계정
   'POST /api/claude-accounts': {},
   'POST /api/claude-accounts/:id/login': {},
+  'POST /api/claude-accounts/:id/logout': {},
   'POST /api/claude-accounts/:id/limit': {},
   'DELETE /api/claude-accounts/:id': {},
   'POST /api/claude-accounts/roles': role('claude'),
   'POST /api/codex-accounts': {},
   'POST /api/codex-accounts/:id/login': {},
+  'POST /api/codex-accounts/:id/logout': {},
   'POST /api/codex-accounts/:id/limit': {},
   'DELETE /api/codex-accounts/:id': {},
   'POST /api/codex-accounts/roles': role('codex'),
@@ -93,6 +95,8 @@ export const NOT_ASKED: Readonly<Record<string, string>> = {
   'DELETE /api/devices/:name/logout': '걸어 둔 로그아웃의 취소',
   'POST /api/claude-accounts/:id/code': '비밀번호를 넣고 시작한 로그인의 마지막 걸음',
   'POST /api/codex-accounts/:id/code': '비밀번호를 넣고 시작한 로그인의 마지막 걸음',
+  'PATCH /api/claude-accounts/:id': '화면에 보이는 이름만 바꾼다. 로그인은 그대로',
+  'PATCH /api/codex-accounts/:id': '화면에 보이는 이름만 바꾼다. 로그인은 그대로',
   'POST /api/settings/codex/install': '프로그램을 받기만 한다. 로그인은 따로 묻는다',
   'POST /api/account/sync': '이미 로그인한 계정과 맞추기만 한다',
   'PATCH /api/google/calendars/:id': '화면에 보이는 이름만 바꾼다. 주소는 그대로',

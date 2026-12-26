@@ -17,6 +17,10 @@ const accountsApi = (kind: AccountKind) => {
     /** 콘솔 계정의 월 한도 (달러, null = 지움) */
     setLimit: (id: string, limit: number | null, password: string) => req(`${base}/${enc(id)}/limit`, sendSecured('POST', { limit }, password)).then((r) => json<ClaudeAccounts>(r)),
     login: (id: string, password: string) => req(`${base}/${enc(id)}/login`, sendSecured('POST', {}, password)).then((r) => json<ClaudeAccounts>(r)),
+    /** 로그아웃만 (줄은 남는다) */
+    logout: (id: string, password: string) => req(`${base}/${enc(id)}/logout`, sendSecured('POST', {}, password)).then((r) => json<ClaudeAccounts>(r)),
+    /** 보이는 이름만. 기기 기본 로그인은 비우면 이메일 앞부분으로 */
+    rename: (id: string, name: string) => req(`${base}/${enc(id)}`, send('PATCH', { name })).then((r) => json<ClaudeAccounts>(r)),
     code: (id: string, code: string) => req(`${base}/${enc(id)}/code`, send('POST', { code })).then((r) => json<ClaudeAccounts>(r)),
     /** 쓴 만큼 돈을 낼 수 있는 계정이면 서버가 비밀번호를 묻는다 */
     setRole: (role: AccountRole | 'base', id: string, password?: string) => req(`${base}/roles`, password === undefined ? send('POST', { role, id }) : sendSecured('POST', { role, id }, password)).then((r) => json<ClaudeAccounts>(r)),

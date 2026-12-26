@@ -15,6 +15,7 @@ summary:
 code:
   - apps/server/src/claudeAccounts.ts
   - apps/server/src/accountRemove.ts
+  - apps/server/src/accountSessions.ts
   - apps/server/src/routes/claudeAccounts.ts
   - apps/web/src/ClaudeAccountsSettings.tsx
   - apps/web/src/AgentAccountTable.tsx

@@ -6,7 +6,13 @@ import Fastify from 'fastify'
 import { removeHere } from './accountRemove.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { saveClaudeLimits, setLimitsFile } from './agentLimits.js'
-import { accountEnv, accountOf, ClaudeAccounts, loginUrl, moveCodexSession, moveSession, startAccount, switchAccount, syncAccount } from './claudeAccounts.js'
+import { moveCodexSession, moveSession } from './accountSessions.js'
+import { setClaudeBaseDir } from './ask.js'
+import { accountEnv, accountOf, ClaudeAccounts, startAccount, switchAccount, syncAccount } from './claudeAccounts.js'
+import { codexLoggedIn } from './codexCli.js'
+import { DeviceHub } from './deviceServer.js'
+import { deviceAccounts } from './devices.js'
+import { loginUrl } from './loginOutput.js'
 import { registerClaudeAccounts, SCREEN_HEADER } from './routes/claudeAccounts.js'
 
 /** 계정 규칙이 보는 대화의 칸 */
@@ -457,6 +463,81 @@ describe('Claude 계정', () => {
     expect(() => a.remove('default')).toThrow()
   })
 
+  const signIn = (file: string, email: string) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify({ oauthAccount: { emailAddress: email } })) }
+
+  it('이름 수정 (12/26 피드백): 더한 계정은 이름만 바뀌고, 기기 기본 로그인에 붙인 이름은 그 이메일로 로그인한 동안만 보인다', () => {
+    const a = make()
+    const id = a.add('Pro').accounts[1]!.id
+    expect(a.rename(id, ' 연구용 ').accounts[1]).toMatchObject({ id, name: '연구용' })
+    expect(() => a.rename(id, ' ')).toThrow()
+    expect(() => a.rename('a000000', 'x')).toThrow()
+    // 로그인 전에는 붙일 계정이 없다
+    expect(() => a.rename('default', '내 계정')).toThrow()
+    const home = path.join(tmp, 'home', '.claude.json')
+    signIn(home, 'one@example.com')
+    const before = a.state().accounts[0]!
+    expect(before.named).toBeUndefined()
+    expect(a.rename('default', '내 계정').accounts[0]).toMatchObject({ name: '내 계정', named: true, email: 'one@example.com' })
+    // 다른 계정으로 로그인하면 옛 이름이 붙지 않는다
+    signIn(home, 'two@example.com')
+    expect(a.state().accounts[0]).toMatchObject({ name: before.name, email: 'two@example.com' })
+    expect(a.state().accounts[0]!.named).toBeUndefined()
+    signIn(home, 'one@example.com')
+    expect(a.rename('default', '').accounts[0]).toEqual(before)
+  })
+
+  it('기본 로그인에 붙인 이름은 기기 알림에 싣지 않는다: 실으면 걸어 둔 기기 로그아웃이 끝나지 않는다 (12/26 독립 검토)', async () => {
+    const a = make()
+    signIn(path.join(tmp, 'home', '.claude.json'), 'one@example.com')
+    a.rename('default', '내 계정')
+    const app = Fastify()
+    registerClaudeAccounts(app, a, false)
+    const beat = () => ({ name: 'mac-b', os: 'x', seen: '', accounts: deviceAccounts().filter((x) => x.kind === 'claude') })
+    expect(beat().accounts).toHaveLength(1)
+    expect(beat().accounts[0]).not.toHaveProperty('name')
+    const hub = new DeviceHub()
+    hub.beat(beat())
+    hub.requestLogout('mac-b')
+    expect(hub.beat(beat()).logout).toBe(true)
+    expect(hub.beat(beat()).logout).toBe(false)
+    await app.close()
+  })
+
+  it('로그아웃 (12/26 피드백): 더한 계정은 줄과 폴더가 남고, 기기 기본 로그인에는 폴더를 못 박지 않는다', async () => {
+    vi.stubEnv('CLAUDE_CONFIG_DIR', undefined)
+    make()
+    const log = path.join(tmp, 'log'), cli = path.join(tmp, 'claude'), home = path.join(tmp, 'home')
+    // 로그인이 든 파일을 지우고 받은 폴더를 적는 가짜 claude
+    fs.writeFileSync(cli, `#!/bin/sh\n[ "$2" = logout ] || exit 0\necho "\${CLAUDE_CONFIG_DIR-none}" >> "${log}"\nrm -f "\${CLAUDE_CONFIG_DIR-${home}}/.claude.json"\n`, { mode: 0o755 })
+    const a = new ClaudeAccounts(path.join(tmp, 'config'), { cli: () => cli, home, global: true })
+    try {
+      const id = a.add('Pro').accounts[1]!.id, dir = a.dirOf(id)!
+      signIn(path.join(dir, '.claude.json'), 'p@example.com')
+      signIn(path.join(home, '.claude.json'), 'one@example.com')
+      // 더한 계정이 기본 계정이어도 기기 기본 로그인을 로그아웃하면 그것만 빠진다
+      a.setRole('base', id)
+      expect((await a.logout('default')).accounts.map((x) => x.login)).toEqual([false, true])
+      const s = await a.logout(id)
+      expect(s.accounts.map((x) => [x.name, x.login])).toEqual([[expect.any(String), false], ['Pro', false]])
+      expect(s.base).toBe(id)
+      expect(fs.existsSync(dir)).toBe(true)
+      expect(fs.readFileSync(log, 'utf8').trim().split('\n')).toEqual(['none', dir])
+      await expect(a.logout('a000000')).rejects.toThrow()
+    } finally { setClaudeBaseDir(() => undefined) }
+  })
+
+  it('로그아웃 명령이 끝나도 로그인이 남아 있으면 못 했다고 알리고, 예제 모드에서는 하지 않는다', async () => {
+    const a = make()
+    signIn(path.join(tmp, 'home', '.claude.json'), 'one@example.com')
+    await expect(a.logout('default')).rejects.toThrow(/로그아웃하지 못했습니다/)
+    const app = Fastify()
+    const logout = vi.spyOn(a, 'logout')
+    registerClaudeAccounts(app, a, true)
+    expect((await app.inject({ method: 'POST', url: '/api/claude-accounts/default/logout', headers: { [SCREEN_HEADER]: '1' } })).statusCode).toBeGreaterThanOrEqual(400)
+    expect(logout).not.toHaveBeenCalled()
+    await app.close()
+  })
+
   it('대화의 계정을 바꾸면 세션 파일을 옮겨 잇고, 일하는 중에는 막는다', () => {
     const a = make()
     const id = a.add('Pro').accounts[1]!.id
@@ -520,5 +601,55 @@ describe('Codex 계정 (11/20 시안 4절)', () => {
     expect(c).toEqual({ rid: 'r', agent: 'codex', state: 'idle', sessionId: 's9', accountBy: 'pick' })
     expect(fs.existsSync(path.join(tmp, 'home', '.codex', 'sessions', '2026', '11', '20', 'rollout-2026-11-20T01-00-00-s9.jsonl'))).toBe(true)
     expect(moveCodexSession(dir, path.join(tmp, 'x'), 'nope')).toBe(false)
+  })
+
+  /**
+   * 가짜 codex: 받은 CODEX_HOME을 적고, 그 폴더의 로그인(auth.json · 키체인 대신 keyring)만 지운다. `login status`는 keyring이 있으면 로그인됨.
+   * CODEX_HOME을 임시 폴더로 못 박아 이 컴퓨터의 진짜 ~/.codex를 보지 않는다
+   */
+  const signedIn = () => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-acct-'))
+    const log = path.join(tmp, 'log'), cli = path.join(tmp, 'codex'), main = path.join(tmp, 'home', '.codex')
+    vi.stubEnv('CODEX_HOME', main)
+    fs.writeFileSync(cli, `#!/bin/sh\n[ "$1 $2" = "login status" ] && { [ -f "$CODEX_HOME/keyring" ]; exit $?; }\n[ "$1" = logout ] || exit 0\necho "\${CODEX_HOME-none}" >> "${log}"\nrm -f "$CODEX_HOME/auth.json" "$CODEX_HOME/keyring"\n`, { mode: 0o755 })
+    const a = new ClaudeAccounts(path.join(tmp, 'config'), { cli: () => cli, home: path.join(tmp, 'home'), kind: 'codex' })
+    const signIn = (dir: string, email: string) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'auth.json'), JSON.stringify({ tokens: { id_token: jwt({ email }) } })) }
+    const app = Fastify()
+    registerClaudeAccounts(app, a, false)
+    const logout = (id: string) => app.inject({ method: 'POST', url: `/api/codex-accounts/${id}/logout`, headers: { [SCREEN_HEADER]: '1' } })
+    return { a, app, cli, main, signIn, logout, homes: () => fs.readFileSync(log, 'utf8').trim().split('\n') }
+  }
+
+  it('로그아웃: 고른 계정의 폴더를 CODEX_HOME으로 넘기고, 이 컴퓨터의 기본 로그인은 남는다', async () => {
+    const { a, app, main, signIn, logout, homes } = signedIn()
+    const id = a.add('Plus').accounts[1]!.id, dir = a.dirOf(id)!
+    signIn(main, 'one@example.com')
+    signIn(dir, 'c@example.com')
+    const r = await logout(id)
+    expect(r.statusCode).toBe(200)
+    expect(r.json<{ accounts: { login: boolean }[] }>().accounts.map((x) => x.login)).toEqual([true, false])
+    expect(homes()).toEqual([dir])
+    expect(fs.existsSync(path.join(main, 'auth.json'))).toBe(true)
+    // 기본 로그인을 로그아웃하면 더한 계정은 남는다
+    signIn(dir, 'c@example.com')
+    expect((await logout('default')).json<{ accounts: { login: boolean }[] }>().accounts.map((x) => x.login)).toEqual([false, true])
+    expect(homes()).toEqual([dir, main])
+    await app.close()
+  })
+
+  it('로그아웃: 5초 동안 기억한 「로그인됨」을 버려 바로 로그아웃으로 보인다', async () => {
+    const { app, cli, main, logout } = signedIn()
+    // auth.json이 없고 키체인에 둔 로그인만 `codex login status`로 묻고 기억한다
+    fs.mkdirSync(main, { recursive: true })
+    const key = path.join(main, 'keyring')
+    fs.writeFileSync(key, '')
+    expect(codexLoggedIn(cli)).toBe(true)
+    // 기억이 정말 쓰이는지 먼저 본다: 로그인이 사라져도 5초 동안은 그대로 답한다
+    fs.rmSync(key)
+    expect(codexLoggedIn(cli)).toBe(true)
+    fs.writeFileSync(key, '')
+    expect((await logout('default')).statusCode).toBe(200)
+    expect(codexLoggedIn(cli)).toBe(false)
+    await app.close()
   })
 })

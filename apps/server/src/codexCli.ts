@@ -56,6 +56,8 @@ export function codexBin(configDir: string): string | undefined {
 
 /** ChatGPT로 로그인했나: CODEX_HOME(기본 ~/.codex)의 auth.json, 없으면 `codex login status`(키체인에 둔 경우). 5초 동안 기억한다 */
 let loginSeen: { bin: string; at: number; ok: boolean } | null = null
+/** 로그아웃한 뒤: 5초 동안 기억한 답을 버린다 */
+export function forgetCodexLogin(): void { loginSeen = null }
 export function codexLoggedIn(bin?: string): boolean {
   if (fs.existsSync(path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'auth.json'))) return true
   if (!bin) return false
