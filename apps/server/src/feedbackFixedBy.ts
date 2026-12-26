@@ -38,7 +38,7 @@ export async function fixedByPr(d: FixedByDeps, pr: number): Promise<'app' | 'la
 /** 완료 조건의 app(✓) 앞에: 지금 처리의 결과(commit)가 PR 번호(#n)이고 그 PR이 지금 도는 앱에 들어 있는가. 아니면 까닭과 함께 던진다 */
 export async function prInAppOrThrow(d: FixedByDeps, commit: string | undefined): Promise<true> {
   const m = /^#(\d+)$/.exec(commit ?? '')
-  if (!m) return refuse(`지금 처리의 결과(${commit ?? '없음'})가 PR 번호(#n)가 아니라 app(✓)을 받지 않습니다. 반영을 pr과 함께 다시 적으세요`, `The result of this handling (${commit ?? 'none'}) is not a PR number (#n), so app (✓) is not taken. Record 반영 again with pr`)
+  if (!m) return refuse(`지금 처리의 결과(${commit ?? '없음'})가 PR 번호(#n)가 아니라 app(✓)을 받지 않습니다. 이 대화에서 고쳤으면 PR을 올린 뒤 반영을 다시 적고, 다른 대화의 합쳐진 PR이 고쳤으면 그 번호를 pr로 함께 적으세요`, `The result of this handling (${commit ?? 'none'}) is not a PR number (#n), so app (✓) is not taken. If this conversation fixed it, open its pull request and record 반영 again; if a merged pull request of another conversation fixed it, record 반영 with that number as pr`)
   const v = await d.prInApp?.(Number(m[1]))
   if (v === true) return true
   return v === false

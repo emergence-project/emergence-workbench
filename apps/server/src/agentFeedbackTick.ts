@@ -160,7 +160,9 @@ export class FeedbackChats extends FeedbackWaitChats {
           this.send(c.id, { text: t(`CI가 실패했습니다 (${c.ciRetries}/2). 아래 기록을 읽고 고친 뒤 다시 올려 주세요.\n\n${ck.log ?? ''}`.trim(), `CI failed (${c.ciRetries}/2). Read the log below, fix it and submit again.\n\n${ck.log ?? ''}`.trim()), app: true })
           continue
         }
-        if (s.merge === 'never' || (s.merge === 'approved' && !approved) || this.held(c.id)) continue
+        // 승인한 처리가 다른 PR을 결과로 적었으면(그 뒤에 연 PR 등) 이 PR의 승인이 아니다 (12/27 독립 검토)
+        const other = es.some((e) => e?.status?.commit && e.status.commit !== `#${c.pr!.number}`)
+        if (s.merge === 'never' || (s.merge === 'approved' && (!approved || other)) || this.held(c.id)) continue
         // 고위험 영역을 고친 PR은 저절로 합치지 않는다 (12/1 피드백: 허락 판정을 고친 PR이 검토 · 브리핑 없이 합쳐졌다). 그 대화와 중앙에 한 번 알리고
         // 독립 검토 · 사용자 승인을 기다린다: 합치는 것은 사용자가 허락 카드에서 허락한 app_merge뿐이다 (읽지 못하면 관문이 merge 안에서 다시 막는다)
         const risk = await app.risk?.(c.worktree, c.branch)
@@ -333,16 +335,17 @@ export class FeedbackChats extends FeedbackWaitChats {
       // 처리의 문지기를 판정을 적기 전에 본다 (12/1): 판정을 적은 뒤의 항목으로 본다. 전에는 판정만 적히고 처리는 막혀 반쪽이 남았다
       const held = unconfirmedAnswerError(b.verdict ? withVerdict(e, b.verdict, b.verdictNote, new Date()) : e, b, Date.now())
       if (held) throw new WorkbenchError(400, held)
+      // 기록에 없는 제 PR이 그 답의 승인으로 합쳐지지 않게 (12/26 독립 검토). GitHub을 기다리는 사이에 연 PR도 본다
+      if (b.pr && c.pr && !c.merged && b.pr !== c.pr.number) throw new WorkbenchError(409, t(`이 대화의 PR #${c.pr.number}이 아직 합쳐지지 않아 다른 PR을 결과로 적지 않습니다`, `This conversation's own PR #${c.pr.number} is not merged yet, so another PR is not recorded as the result`))
       return e
     }
+    check()
     // state와 함께 온 app(✓)은 시안 복사 · 그림 · 판정을 쓰기 전에 거절한다 (12/2 재검토)
     const appBad = appWithStateError(b)
     if (appBad) throw new WorkbenchError(400, appBad)
     // 다른 PR을 기다린다고 적으면 열려 있는 PR인지 먼저 본다 (명세 145)
     if (b.waits_pr) await checkWait(this.waitPrs, b.waits_pr, c.pr?.number)
-    // 기록에 없는 제 PR이 그 답의 승인으로 합쳐지지 않게 (12/26 독립 검토)
-    if (b.pr && c.pr && !c.merged && b.pr !== c.pr.number) throw new WorkbenchError(409, t(`이 대화의 PR #${c.pr.number}이 아직 합쳐지지 않아 다른 PR을 결과로 적지 않습니다`, `This conversation's own PR #${c.pr.number} is not merged yet, so another PR is not recorded as the result`))
-    // 다른 대화의 PR은 합쳐졌는지 확인하고 적는다 (feedbackFixedBy.ts). 항목은 GitHub을 기다린 뒤에 읽는다: 그동안 바뀐 것이 있을 수 있다
+    // 다른 대화의 PR은 합쳐졌는지 확인하고 적는다 (feedbackFixedBy.ts). GitHub을 기다리는 동안 바뀐 것이 있을 수 있어 문지기를 다시 부른다
     const later = b.pr && b.pr !== resultPr(c)?.number && await fixedByPr(this.deps, b.pr) === 'later' ? b.pr : undefined
     const e = check()
     // 명세만 보내며 새 app(✓)을 달면: 지금 처리의 결과인 PR이 합쳐져 지금 도는 앱에 들어 있음을 앱이 확인한 때만 받는다 (12/2 검토)
