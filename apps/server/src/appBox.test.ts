@@ -9,6 +9,7 @@ import { syncClone } from './appInstall.js'
 import { isolationHere } from './agentIsolation.js'
 import { sandboxFor, type SandboxInput } from './agentSandbox.js'
 import { appEnv, appWorktrees, type AppProfile } from './appWorktree.js'
+import { setFallbackIdentity } from './git.js'
 
 const mac = process.platform === 'darwin'
 const g = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).toString().trim()
@@ -50,7 +51,10 @@ describe('작업 폴더 (실제 git)', () => {
   }
   const PROFILE: AppProfile = { name: 'x', about: false, checks: [{ name: 'evil', needs: 'package.json', cmd: 'node', args: ['-e', 'require("fs").writeFileSync("ran", "x")'] }] }
   const work = () => appWorktrees(root, path.join(tmp, 'config', 'agent-worktrees'), undefined, PROFILE, async (_d, args) => (args[1] === 'list' ? '[{"number":5,"url":"u","isCrossRepository":false}]' : '[]'))
+  afterEach(() => setFallbackIdentity(null))
   beforeEach(async () => {
+    // CI에는 git 이름이 없다: 앱이 병합 커밋을 만들 이름
+    setFallbackIdentity({ name: 't', email: 't@example.invalid' })
     installs = []
     const origin = path.join(tmp, 'origin.git')
     root = path.join(tmp, 'app')
