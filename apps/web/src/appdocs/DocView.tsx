@@ -7,7 +7,7 @@ import { APP_RID, appDocsApi, type AppDocFile, type ChatRow, type SpecClaim } fr
 import { openChatInSidebar } from '../agentPanelOpen'
 import { CodeView } from '../CodeView'
 import { InfoFacts } from '../DocInfo'
-import { FileIcon } from '../fileIcons'
+import { fileChipClass, FileIcon, FileMark } from '../fileIcons'
 import { Icon } from '../icons'
 import { flash } from '../flash'
 import { EntrustButton } from './Entrust'
@@ -229,7 +229,7 @@ function DocFacts({ model, path, from, file, row, held, chats, kind, locked, way
       act={mayEdit && <IconButton sm data-ui="속성 고치기" className="tip-end" data-tip={t('속성 수정', 'Edit properties')} aria-label={t('속성 수정', 'Edit properties')} onClick={() => setFields(true)}>{Icon.pencil}</IconButton>} rows={[
       ['상태', t('상태', 'Status'), (row.state || s.end) && <StateTags row={row} />],
       ['영역', t('영역', 'Areas'), row.area.length > 0 ? <AreaTags model={model} area={row.area} tab={s.kind === 'goal' ? 'goals' : 'specs'} /> : none],
-      ['상위 목표', t('상위 목표', 'Goal'), s.kind === 'spec' && (goal ? <TextButton href={href(goal.to)} title={goal.title}>{goal.short} ›</TextButton> : none)],
+      ['상위 목표', t('상위 목표', 'Goal'), s.kind === 'spec' && (goal ? <TextButton className={`app-link ${fileChipClass(goal.path)}`} href={href(goal.to)} title={goal.title}><FileMark path={goal.path} />{goal.short}</TextButton> : none)],
       ['맡은 에이전트', t('맡은 에이전트', 'Agent'), held.length ? <AgentLines claims={held} chats={chats} /> : none],
       ['완료 조건', t('완료 조건', 'Conditions'), s.kind === 'spec' && c && (c.countable ? `${c.done}/${c.total}` : c.unnumbered ? <ConditionBar spec={s} /> : none)],
       ['승인', t('승인', 'Approval'), s.approved && <span>{approvalFacts(file?.text ?? '', s.approvedOn)}{model.editable && !from && !s.archived && s.state !== '완료' && <><br /><TextButton sm className="muted" data-ui="승인 취소" disabled={busy || !file?.hash} onClick={() => void cancel()}>{t('승인 취소', 'Withdraw approval')}</TextButton></>}</span>],
