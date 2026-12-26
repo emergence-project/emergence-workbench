@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest'
 import { autoOf } from '@rw/core'
 import { AgentChats, type AgentRunner } from './agentChats.js'
 
-type Mode = 'ask' | 'edit' | 'auto'
+type Mode = 'ask' | 'plan' | 'edit' | 'auto'
 /** 차례 하나를 연 채로 두고, 시험이 도구를 하나씩 부른다 */
 async function open(mode: Mode) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-web-'))
@@ -65,6 +65,28 @@ it('내부 네트워크의 다른 기기는 「자동」으로 바꾼 뒤에도 
   expect(await h.call(...h.net('192.168.77.2'), 'allow')).toEqual({ asked: true, allow: true })
   expect(await h.call(...h.net('192.168.77.2'))).toEqual({ asked: true, allow: false })
   expect(await h.call(...h.net('localhost'))).toEqual({ asked: false, allow: false })
+  await h.done()
+})
+
+it('페이지 읽기도 이 컴퓨터 · 내부 네트워크는 매번 묻는다: 「자동」으로 연 대화, 접속 카드의 「늘」 뒤', async () => {
+  const auto = await open('auto'), edit = await open('edit')
+  expect(await edit.call(...edit.net('github.com'), 'always')).toEqual({ asked: true, allow: true })
+  for (const h of [auto, edit]) {
+    expect(await h.call('WebFetch', { url: 'https://arxiv.org/abs/1' })).toEqual(passed)
+    for (const url of ['http://192.168.77.2/', 'http://printer.local./', 'http://localhost:5174/', 'http://2130706433/', 'http://[::1]/', 'http://router/']) {
+      expect(await h.call('WebFetch', { url }, 'allow'), url).toEqual({ asked: true, allow: true })
+      expect(await h.call('WebFetch', { url }), url).toEqual({ asked: true, allow: false })
+    }
+    expect(h.asks().at(-1)).toMatchObject({ does: 'outside', once: true })
+    await h.done()
+  }
+})
+
+it('계획 먼저로 연 차례도 「자동」으로 바꾸면 공개 사이트를 바로 묻지 않는다', async () => {
+  const h = await open('plan')
+  expect((await h.call(...h.net('arxiv.org'))).asked).toBe(true)
+  h.chats.settings(h.id, { mode: 'auto' })
+  expect(await h.call(...h.net('arxiv.org'))).toEqual(passed)
   await h.done()
 })
 

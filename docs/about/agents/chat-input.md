@@ -63,7 +63,7 @@ code:
 ### 지킬 것
 - 커넥터 도구는 쓸 때마다 허락 카드로 묻습니다. 허락은 앱이 정합니다.
 - 대화 패널 밖에 놓은 파일은 아무 일도 하지 않습니다.
-- 대화 중에 바꾼 모델 · 노력 · 권한은 도는 차례를 바꾸지 않고 다음 차례부터 먹습니다. 다만 Claude 대화의 「웹 보기」와 권한을 좁힌 것은 도는 차례에도 바로 듣습니다(12/27 사용자 결정, [권한과 허락 카드](#/about/agents/permission-cards)).
+- 대화 중에 바꾼 모델 · 노력 · 권한은 도는 차례를 바꾸지 않고 다음 차례부터 먹습니다. 다만 「자동 허용」 토글과 권한을 좁힌 것, 「자동」으로 바꿔 켜진 「웹 보기」는 도는 차례에도 바로 듣습니다(12/27 사용자 결정, 격리된 Codex 대화의 접속은 다음 지시부터, [권한과 허락 카드](#/about/agents/permission-cards)).
 - 기본 모델을 두지 않습니다.
 - 입력란에 올린 파일은 연구 저장소와 참고 자료에 넣지 않습니다.
 ### 결정
@@ -137,7 +137,7 @@ code:
 ### Keep
 - Each use of a connector tool asks with a permission card. The app decides permissions.
 - A file dropped outside a conversation panel does nothing.
-- Model, effort or permission changed during a conversation never changes the running turn; it applies from the next turn. In a Claude conversation, however, the Web switch and a narrowed permission apply to the running turn at once (user decision 12/27, [Permissions and cards](#/about/agents/permission-cards)).
+- Model, effort or permission changed during a conversation never changes the running turn; it applies from the next turn. However, the "Allow automatically" toggles, a narrowed permission, and Web turned on by switching to Auto apply to the running turn at once (user decision 12/27; the connections of an isolated Codex conversation change from the next instruction, [Permissions and cards](#/about/agents/permission-cards)).
 - There is no default model.
 - Files uploaded in the input box never go into the research repository or the references.
 ### Decisions
