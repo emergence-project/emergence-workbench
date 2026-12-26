@@ -1014,7 +1014,19 @@ try {
     if (name === 'agent-account-card-pick') await page.locator('[data-ui="바꿀 계정 줄"][data-id="a00003"]').click({ timeout: 10_000 }).catch(() => problems.push(`${name}: 다른 계정을 고르지 못함`))
     // 다른 기기 · GitHub에 로그인 (명세 140): 앱 비밀번호를 넣어야 시작한다
     if (name === 'settings-device-account-login' || name === 'settings-github-login') await page.locator('[data-ui="앱 비밀번호 칸"] input').fill('sample-only', { timeout: 10_000 }).then(() => page.keyboard.press('Enter')).catch(() => problems.push(`${name}: 앱 비밀번호를 넣지 못함`))
-    if (name === 'note-select') await page.locator('.note-ask p').filter({ visible: true }).first().click({ clickCount: 3, timeout: 10_000 }).catch(() => problems.push(`${name}: 본문 글을 고르지 못함`))
+    // 세 번 누르기는 다음 수식 · 인용까지 골라 원문 자리를 찾지 못하는 문단이 있다: 한 줄을 끌어 고른다
+    // 앞 그림에서 골라 둔 글 위를 다시 끌면 고르기가 아니라 글 옮기기가 되므로 먼저 비운다
+    if (name.startsWith('note-select')) await page.locator('.note-ask p', { hasText: '차수의 합은' }).filter({ visible: true }).first().boundingBox({ timeout: 10_000 }).then(async (b) => {
+      await page.keyboard.press('Escape')
+      await page.evaluate(() => getSelection()?.removeAllRanges())
+      await page.mouse.move(b.x + 2, b.y + b.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(b.x + 180, b.y + b.height / 2, { steps: 6 })
+      await page.mouse.up()
+    }).catch(() => problems.push(`${name}: 본문 글을 고르지 못함`))
+    // 고른 글의 칸 (12/26): 첨부는 받을 대화와 클립, 기록은 @codex를 끝까지 치면 알약
+    if (name === 'note-select-attach') await page.locator('[data-ui="대화에 첨부"]').click({ timeout: 10_000 }).then(() => page.keyboard.type('이 가정이 꼭 필요한지 봐 줘')).catch(() => problems.push(`${name}: 첨부 칸을 열지 못함`))
+    if (name === 'note-select-record') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.keyboard.type('@codex 이 가정이 꼭 필요한가? 필요하면 어느 단계에서 쓰이는지 알려 줘')).catch(() => problems.push(`${name}: 기록 칸을 열지 못함`))
     const uiSel = ui && (/^[[.]/.test(ui) ? ui : `[data-ui="${ui}"]`)
     if (uiSel) await page.locator(uiSel).filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${uiSel} 없음`))
     // 대화 화면: 왼쪽 목록은 대화보다 늦게 와서, 연 대화의 줄이 빠진 채 찍히곤 했다 (11/8)

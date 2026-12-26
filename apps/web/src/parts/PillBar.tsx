@@ -12,7 +12,7 @@ export interface PillComment { on: boolean; count: number; tip: string; onToggle
 export interface PillZoom { label: string; canOut: boolean; canIn: boolean; onStep(d: 1 | -1): void; onFit(): void; fitTip?: string }
 
 /** 셋째 자리의 단추. 고른 글을 쓰는 단추라 누를 때 고름을 풀지 않는다 */
-export function PillButton({ children, ui, tip, on, strong, disabled, onClick }: { children: ReactNode; ui: string; tip: string; /** 둘 가운데 하나인 단추(보기/편집)의 지금 것 */ on?: boolean; /** 지금 할 일 (저장) */ strong?: boolean; disabled?: boolean; onClick(): void }) {
+export function PillButton({ children, ui, tip, on, strong, disabled, onClick }: { children: ReactNode; ui: string; tip: string; /** 둘 가운데 하나인 단추(보기/편집)의 지금 것 */ on?: boolean; /** 지금 할 일 (저장) */ strong?: boolean; disabled?: boolean; onClick(e: { currentTarget: Element }): void }) {
   return <button type="button" className={cx('pill-btn', on && 'on', strong && 'strong')} aria-pressed={on} data-ui={ui} title={tip} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>{children}</button>
 }
 

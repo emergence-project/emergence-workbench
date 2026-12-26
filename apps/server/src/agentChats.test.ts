@@ -52,6 +52,10 @@ describe('모드', () => {
     const p = promptOf('봐 줘', [{ kind: 'note', ref: 'workbench/notes/a/note.md', label: 'A' }, { kind: 'selection', ref: 'workbench/notes/a/note.md', label: '고른 글', text: '첫 줄\n둘째 줄' }])
     expect(p).toContain('note (read_note): workbench/notes/a/note.md (A)')
     expect(p).toContain('  > 둘째 줄')
+    // 고른 글에 적은 말 (12/26): 그 인용 바로 아래에 짝지어, 덩어리마다 하나씩
+    const two = promptOf('', [{ kind: 'selection', ref: 'a.md:3', label: '가', text: '가', note: '왜 그럴까?' }, { kind: 'selection', ref: 'a.md:9', label: '나', text: '나', note: '근거는?' }])
+    expect(two).toMatch(/ {2}> 가\n {2}the user says about this text: 왜 그럴까\?[\s\S]* {2}> 나\n {2}the user says about this text: 근거는\?/)
+    expect(two).toMatch(/^\(The user wrote no separate message\. What the user says is in the notes on the attachments\.\)/)
     // 앱이 붙인 지금 보는 문서 (12/25 피드백): 필요할 때만 읽기로 따로, 직접 붙인 것은 먼저 읽기로
     const open = { kind: 'note' as const, ref: 'a.md', label: 'A', onScreen: true }
     const seen = promptOf('봐 줘', [open])

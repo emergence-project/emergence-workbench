@@ -3,7 +3,7 @@ import type { RecordSelection } from './RecordContext'
 import { readRecordSelection } from './recordMarks'
 
 /**
- * Watch text selections inside `box` (read view, `.ob-md`) and report them as source anchors.
+ * Watch text selections inside `box` (read view, `.ob-md`, and the conclusion line of a task report) and report them as source anchors.
  * The editor (`.cn-edit`) and the record menus report their own selections, so they are skipped.
  * Shared by research-note records (Comments.tsx) and concept-note memos (ConceptRecords.tsx).
  */
@@ -21,8 +21,13 @@ export function useRecordSelection(box: RefObject<HTMLElement | null>, source: s
         if (!s || !box.current || !box.current.contains(s.anchorNode) || !box.current.contains(s.focusNode)) { report.current(null); return }
         const element = s.anchorNode instanceof Element ? s.anchorNode : s.anchorNode?.parentElement
         if (element?.closest('.cn-edit')) return
-        const root = element?.closest<HTMLElement>('.ob-md')
-        report.current(root && box.current.contains(root) ? readRecordSelection(root, s, source, contentOffset) : null)
+        const root = element?.closest<HTMLElement>('.ob-md, .tk-rep-concl')
+        if (!root || !box.current.contains(root)) { report.current(null); return }
+        const got = readRecordSelection(root, s, source, contentOffset)
+        // 보고서의 결론 문장은 본문 파일의 줄이 아니라 줄 번호(0 = 없음) 없이 그 글만 가리킨다
+        const quote = got || !root.matches('.tk-rep-concl') || !root.contains(s.focusNode) ? '' : s.toString().trim()
+        const at = quote && s.getRangeAt(0).getBoundingClientRect()
+        report.current(got ?? (at ? { quote, line: 0, prefix: '', suffix: '', x: at.left, y: at.bottom } : null))
       }, 0)
     }
     document.addEventListener('mouseup', onUp)
