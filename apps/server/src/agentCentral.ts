@@ -30,7 +30,7 @@ import { AUTO_SEND_MAX, centralBrief } from './centralBrief.js'
 import { sandboxReady } from './agentIsolation.js'
 export { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, type Critical } from './centralBrief.js'
 import { digestOf, kidReport, kidSig } from './agentCentralDigest.js'
-import { setCi } from './agentCi.js'
+import { RECHECK_MS } from './agentCi.js'
 import { lastCrash } from './agentCrash.js'
 import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
 import { keepWakes, loudWakes, restoreWakes, wakeTextOf, wakesOf, type Wake, type WakeState } from './agentCentralWake.js'
@@ -409,15 +409,16 @@ export class CentralChats extends TalkChats {
         const live = LIVE.has(k.state)
         // 일하는 중에도 합쳤는지는 본다 (12/25 피드백 「파일 잠금」: 합친 뒤 고친 파일을 계속 잡았다). 중앙에 알리는 것은 차례가 끝난 뒤에
         if (!k.merged && k.pr && k.worktree && k.branch && app.prMerged) {
+          // CI 줄을 거둔 PR(합치지 않고 닫음)은 다시 열어 합칠 때만 바뀐다: 드물게 묻는다
+          if (!k.ci) { if (Date.now() - (this.ciAsked.get(k.id) ?? 0) < RECHECK_MS) continue; this.ciAsked.set(k.id, Date.now()) }
           const m = await app.prMerged(k.worktree, k.branch, k.pr.number)
           if (m) { k.merged = m.sha || 'merged'; this.touch(k) }
         }
         if (k.merged) { if (!live) this.note(k.id, { kind: 'merged' }, `merged:${k.id}`); continue }
-        if (!k.pr || !k.worktree || !k.branch) continue
-        const ck = await app.checks(k.worktree, k.branch)
-        if (setCi(k, ck)) this.touch(k)
-        // 피드백 대화의 CI는 tickFeedback이 그 대화에 바로 다시 보낸다. 일하는 중이면 끝난 뒤에 본다
-        if (k.feedback || live || k.ci !== 'failed') continue
+        if (!k.ci || !k.pr || !k.worktree || !k.branch) continue
+        const ck = await this.followCi(k, app)
+        // 피드백 대화의 CI는 tickFeedback이 그 대화에 바로 다시 보낸다. 일하는 중이면 끝난 뒤에 본다. 적지 않은 결과(열린 PR 없음)로는 알리지 않는다
+        if (k.feedback || live || k.ci !== 'failed' || !ck.done) continue
         const sig = ck.checks.map((x) => `${x.name}:${x.state}:${x.link ?? ''}`).join('|')
         if (sig === k.ciSeen) continue
         k.ciSeen = sig

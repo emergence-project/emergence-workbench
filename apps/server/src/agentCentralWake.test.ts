@@ -8,7 +8,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, CentralChats, criticalOf } from './agentCentral.js'
 import { reportNudge } from './agentPrompts.js'
 import { judge, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput } from './agentChats.js'
-import { sampleAppWork, type AppWork } from './appWorktree.js'
+import { sampleAppWork, type AppChecks, type AppWork } from './appWorktree.js'
+import { NO_PR_MS, RECHECK_MS } from './agentCi.js'
 import type { Mem } from './appMemory.js'
 
 const GB = 1024 ** 3
@@ -602,6 +603,51 @@ describe('중앙을 저절로 깨우기', () => {
     expect(chats.centralState().kids.find((k) => k.id === kid.id)?.ci).toBeUndefined()
     expect(asked.length).toBeGreaterThan(0)
     expect(asked.every((n) => n === chats.get(kid.id).pr?.number)).toBe(true)
+    chats.stopAll()
+  })
+
+  // 12/27 피드백 「CI」: 닫힌 PR의 끝난 CI가 「도는 중」으로 되돌아가 시간이 끝없이 늘었다
+  it('하위 대화의 PR을 합치지 않고 닫으면 CI 줄을 거두고, CI를 더 묻지 않고, 중앙을 깨우지 않는다. 다시 열어 합치면 알아챈다', async () => {
+    const FAILED: AppChecks = { pr: 234, checks: [{ name: 'check', state: 'FAILURE' }], done: true, ok: false }
+    let now: AppChecks = FAILED, asked = 0, mergeAsked = 0, merged = false
+    const app: AppWork = {
+      ...sampleAppWork(path.join(os.tmpdir(), 'rw-wake-wt3')),
+      async checks() { asked++; return now },
+      async prMerged(_d, _b, number) { mergeAsked++; return merged ? { number: number ?? 234, sha: 'abe' } : undefined },
+    }
+    const { chats, c } = await make(60_000, app)
+    const kid = await chats.openKid({ role: 'app', title: '닫힘', task: '고쳐' })
+    await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('idle'))
+    await chats.appSubmit(kid.id, { title: '고침', body: 'b' })
+    await chats.tickCentral()
+    chats.talk('알겠어')
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    chats.flushWakes()
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    const inner = chats as unknown as { chats: Map<string, { ci?: string; ciSince?: string }>; ciAsked: Map<string, number> }
+    const stored = inner.chats.get(kid.id)!
+    expect(stored.ci).toBe('failed')
+    // 막 올린 PR은 목록에 늦게 나올 수 있다: 끝난 결과를 「도는 중」으로 되돌리지 않고 기다린다
+    now = { checks: [], done: false, ok: false }
+    await chats.tickCentral()
+    expect(stored.ci).toBe('failed')
+    expect(chats.flushWakes()).toBe(false)
+    // 이미 「도는 중」으로 잘못 적힌 대화도 거둔다
+    stored.ci = 'pending'
+    stored.ciSince = new Date(Date.now() - NO_PR_MS - 1000).toISOString()
+    await chats.tickCentral()
+    expect(stored.ci).toBeUndefined()
+    const n = asked
+    await chats.tickCentral()
+    const m = mergeAsked
+    await chats.tickCentral()
+    expect(asked).toBe(n)
+    expect(mergeAsked).toBe(m)
+    expect(chats.flushWakes()).toBe(false)
+    merged = true
+    inner.ciAsked.set(kid.id, Date.now() - RECHECK_MS - 1000)
+    await chats.tickCentral()
+    expect(chats.centralState().kids.find((k) => k.id === kid.id)).toMatchObject({ merged: 'abe' })
     chats.stopAll()
   })
 
