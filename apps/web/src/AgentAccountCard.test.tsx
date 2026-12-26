@@ -14,13 +14,28 @@ const text = (html: string) => html.replace(/<[^>]*>/g, '')
 describe('돈이 드는 계정 카드', () => {
   it('제목 · 에이전트의 설명 · 바꿀 계정과 단추 둘을 보인다 (9)', () => {
     const html = draw(card())
-    for (const x of ['이 대화를 돈 드는 계정으로 바꿀까요?', '계정 바꾸기', '에이전트의 설명', '검산이 멈췄습니다.', '바꿀 계정', 'Claude Max (지금) → Claude 콘솔 · 이번 달 추정 12.40달러 · 이 대화에서만', '거절 · 이유 쓰기', '이 계정으로 바꾸기']) expect(text(html)).toContain(x)
+    for (const x of ['이 대화를 돈 드는 계정으로 바꿀까요?', '계정 바꾸기', '에이전트의 설명', '검산이 멈췄습니다.', '바꿀 계정', 'Claude Max (지금) →Claude 콘솔', '이번 달 추정 12.40달러 · 이 대화에서만', '거절 · 이유 쓰기', '이 계정으로 바꾸기']) expect(text(html)).toContain(x)
     expect(html.match(/<button/g)).toHaveLength(2)
     expect(accountCardPending(card())).toBe(true)
   })
   it('이번 달 추정이 없는 계정은 돈이 드는 이유를 대신 보인다 (9)', () => {
     const { usd: _, ...to } = TO
-    expect(text(draw(card({ to: { ...to, cost: '추가 사용량이 켜져 있어 한도를 넘으면 돈이 듭니다' } })))).toContain('→ Claude 콘솔 · 추가 사용량이 켜져 있어 한도를 넘으면 돈이 듭니다 · 이 대화에서만')
+    expect(text(draw(card({ to: { ...to, cost: '추가 사용량이 켜져 있어 한도를 넘으면 돈이 듭니다' } })))).toContain('→Claude 콘솔추가 사용량이 켜져 있어 한도를 넘으면 돈이 듭니다 · 이 대화에서만')
+  })
+  it('요금제가 이름과 다르면 함께 보이고, 기다렸다가 바꾸지 못한 까닭을 보인다', () => {
+    const html = text(draw(card({ from: { id: 'default', name: '이 컴퓨터', plan: 'Claude Max' }, fail: '로그아웃되어 바꾸지 않았습니다' })))
+    expect(html).toContain('이 컴퓨터 · Claude Max (지금) →'); expect(html).toContain('로그아웃되어 바꾸지 않았습니다')
+  })
+  it('제안한 계정이 골라져 있고 로그인한 다른 계정도 고를 수 있다. 지금 계정과 로그아웃된 계정은 없다', () => {
+    const client = new QueryClient(), row = (id: string, name: string, login = true) => ({ id, name, login })
+    client.setQueryData(['claude-accounts'], { kind: 'claude', accounts: [row('default', 'Claude Max'), row('a1', 'Claude 콘솔'), row('a2', '둘째'), row('a3', '나간 계정', false)], base: 'default', roles: {}, cli: true })
+    const html = renderToStaticMarkup(<QueryClientProvider client={client}><AccountCard chat={chat} it={card()} dock /></QueryClientProvider>)
+    expect([...html.matchAll(/<option[^>]*>([^<]*)/g)].map((m) => m[1])).toEqual(['Claude 콘솔 (제안)', '둘째'])
+    expect(html).toMatch(/<option value="a1" selected/)
+  })
+  it('일하는 중에 누른 카드는 접혀 취소만 보이고 답할 카드로 세지 않는다', () => {
+    const it_ = card({ later: { id: 'a2', name: '둘째' } }), html = draw(it_)
+    expect(text(html)).toContain('차례가 끝나면 바꿈Claude Max → 둘째취소'); expect(html.match(/<button/g)).toHaveLength(1); expect(accountCardPending(it_)).toBe(false)
   })
   it('에이전트의 글은 꾸밈없이 글자 그대로 보인다 (5)', () => {
     const html = draw(card({ why: '**굵게** [링크](https://example.org) <b>표시</b>' }))

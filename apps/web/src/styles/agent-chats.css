@@ -566,7 +566,9 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 /* 에이전트의 설명 상자 (12/23 시안 permit-one-press): 설명 한 문장 · 묻는 까닭 · 접힌 명령을 한 상자에 */
 .ac-told { font-size: var(--fs-sm); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
 /* 돈 드는 계정 카드의 「지금 계정 → 바꿀 계정」 한 줄 (명세 140) */
-.ac-acct { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ac-acct { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ac-acct .mini-select { max-width: 100%; }
+.ac-acct-cost { margin-top: var(--sp-1); font-size: var(--fs-xs); }
 .ac-well .ac-told ~ * { margin-top: var(--sp-1); }
 .ac-well .ac-told ~ .ac-ask-more { display: block; }
 /* 흐름 속 그 자리: 한 줄 */

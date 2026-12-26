@@ -177,14 +177,14 @@ describe('돈이 드는 계정으로 바꾸자는 카드', () => {
     expect(second.to.usd).toBeUndefined(); expect(second.to.cost).toContain('추가 사용량이 켜져')
   })
 
-  it('카드가 뜬 뒤 없어진 계정 · 로그아웃된 계정 · 달라진 지금 계정이면 바꾸지 않고 까닭을 알린다. 일하는 중에도 바꾸지 않는다 (6)', async () => {
+  it('카드가 뜬 뒤 없어진 계정 · 로그아웃된 계정 · 달라진 지금 계정이면 바꾸지 않고 까닭을 알린다 (6)', async () => {
     const id = await chat(), { card } = await ask(id)
     const refused = async (why: string) => { const r = await answer(id, card, 'switch'); expect([r.code, r.body.error]).toEqual([409, expect.stringContaining(why)]); expect((await cards(id))[0]!.answer).toBeUndefined() }
     const file = path.join(dirOf(console_), '.claude.json'), saved = fs.readFileSync(file, 'utf8')
     fs.writeFileSync(file, '{}'); await refused('로그아웃'); fs.writeFileSync(file, saved)
     expect((await call(`/api/agent-chats/${id}/settings`, USER, { account: extra })).code).toBe(200); await refused('바뀌어'); expect((await chatOf(id)).account).toBe(extra)
     expect((await call(`/api/agent-chats/${id}/settings`, USER, { account: 'default' })).code).toBe(200)
-    await call(`/api/agent-chats/${id}/messages`, USER, { text: '[hold]' }); await vi.waitFor(() => expect(free).toBeDefined()); await refused('일하는 중'); free!(); await state(id, 'idle')
+    await call(`/api/agent-chats/${id}/messages`, USER, { text: '[hold]' }); await vi.waitFor(() => expect(free).toBeDefined()); free!(); await state(id, 'idle')
     expect((await app.inject({ method: 'DELETE', url: `/api/claude-accounts/${console_}`, headers: USER })).statusCode).toBe(200); await refused('없어져')
     expect((await chatOf(id)).account).toBeUndefined()
     // 그래도 거절은 된다
@@ -216,5 +216,45 @@ describe('돈이 드는 계정으로 바꾸자는 카드', () => {
     const next = await call('/api/agent-central/fresh', USER, { from: old, text: '이어서' }); expect(next.code, JSON.stringify(next.body)).toBe(200)
     expect((await cards(old)).map((x) => x.answer)).toEqual(['withdrawn'])
     expect((await call('/api/agent-central/account-ask', TOOL, { account: console_, why: '이유', chat: old })).code).toBe(409)
+  })
+
+  const reply = (id: string, body: object, headers: Record<string, string> = USER) => call(`/api/agent-chats/${id}/account-card`, headers, body)
+  const hold = async (id: string) => { free = undefined; await call(`/api/agent-chats/${id}/messages`, USER, { text: '[hold]' }); await vi.waitFor(() => expect(free).toBeDefined()) }
+
+  it('사용자는 카드에서 제안과 다른 계정을 고른다. 로그아웃된 계정 · 지금 계정 · 없는 계정은 안 된다', async () => {
+    const plain = await add('구독', SUB), out = await add('빈', {}), id = await chat(), { card } = await ask(id)
+    for (const [account, why] of [[out, '로그아웃'], ['default', '이미'], ['a999999', '없어져']] as const) { const r = await reply(id, { card, answer: 'switch', account }); expect([r.code, r.body.error]).toEqual([409, expect.stringContaining(why)]) }
+    for (const h of AGENTS) expect((await reply(id, { card, answer: 'switch', account: plain }, h)).code).toBe(403)
+    expect((await reply(id, { card, answer: 'switch', account: plain })).code).toBe(200)
+    expect((await chatOf(id)).account).toBe(plain); expect((await cards(id))[0]).toMatchObject({ answer: 'switched', to: { id: console_ }, picked: { id: plain } })
+    await vi.waitFor(() => expect(seen).toHaveLength(2)); expect(seen[1]!.prompt).toContain('runs on "구독", not the proposed "콘솔"')
+  })
+
+  it('일하는 중에 누르면 차례가 끝난 뒤 저절로 바뀌고 이어서 일한다', async () => {
+    const id = await chat(), { card } = await ask(id)
+    await hold(id); expect((await reply(id, { card, answer: 'switch' })).code).toBe(200)
+    expect((await cards(id))[0]).toMatchObject({ later: { id: console_ } }); expect((await chatOf(id)).account).toBeUndefined()
+    const again = await ask(id); expect(again.card).toBeUndefined(); expect(again.say).toContain('already approved')
+    const n = seen.length; free!(); await vi.waitFor(async () => expect((await chatOf(id)).account).toBe(console_)); await vi.waitFor(() => expect(seen).toHaveLength(n + 1)); await state(id, 'idle')
+    expect(seen.at(-1)!.prompt).toContain('approved the account card'); expect((await cards(id))[0]).toMatchObject({ answer: 'switched' }); expect((await cards(id))[0]!.later).toBeUndefined()
+  })
+
+  it('기다리는 동안 거두면 바뀌지 않는다. 그사이 로그아웃되면 바꾸지 않고 까닭을 적어 카드를 다시 연다', async () => {
+    const id = await chat(), { card } = await ask(id)
+    expect((await reply(id, { card, answer: 'cancel' })).code).toBe(409)
+    await hold(id); await reply(id, { card, answer: 'switch' })
+    expect((await reply(id, { card, answer: 'cancel' }, TOOL)).code).toBe(403)
+    expect((await reply(id, { card, answer: 'cancel' })).code).toBe(200); free!(); await state(id, 'idle')
+    expect((await chatOf(id)).account).toBeUndefined(); expect((await cards(id))[0]!.answer).toBeUndefined()
+    await hold(id); await reply(id, { card, answer: 'switch' }); fs.writeFileSync(path.join(dirOf(console_), '.claude.json'), '{}'); free!(); await state(id, 'idle')
+    await vi.waitFor(async () => expect((await cards(id))[0]!.fail).toContain('로그아웃')); expect((await cards(id))[0]!.later).toBeUndefined(); expect((await chatOf(id)).account).toBeUndefined()
+  })
+
+  it('기다리는 동안 사용자가 대화를 멈추면 계정만 바꾸고 다시 일하게 하지 않는다. 다음 말에 한 번 알린다', async () => {
+    const id = await chat(), { card } = await ask(id)
+    await hold(id); await reply(id, { card, answer: 'switch' }); const n = seen.length
+    expect((await call(`/api/agent-chats/${id}/stop`, USER, {})).code).toBe(200)
+    await vi.waitFor(async () => expect((await chatOf(id)).account).toBe(console_)); await state(id, 'stopped'); expect(seen).toHaveLength(n)
+    await call(`/api/agent-chats/${id}/messages`, USER, { text: '이어서' }); await vi.waitFor(() => expect(seen).toHaveLength(n + 1)); expect(seen.at(-1)!.prompt).toContain('approved the account card')
   })
 })

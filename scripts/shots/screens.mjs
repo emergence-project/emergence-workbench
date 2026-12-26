@@ -239,6 +239,7 @@ export const DEFAULT_SCREENS = [
   // 돈이 드는 계정으로 바꾸자는 카드 (명세 140)
   ['agent-account-card', '#/agent/{done}', '바꿀 계정'],
   ['agent-account-card-extra', '#/agent/{done}', '바꿀 계정'],
+  ['agent-account-card-pick', '#/agent/{done}', '바꿀 계정'],
   ['agent-account-card-done', '#/agent/{done}', '돈 드는 계정 카드'],
   // 새 대화의 프로젝트 고르기 (11/8 14:16 제안): 입력란 아래 알약 버튼의 메뉴(찾기 · 여럿 고르는 프로젝트 목록 · 고칠 곳 안내, 11/19)
   ['agent-new', '#/agent', '대화 프로젝트 고르기 항목', ['대화 프로젝트 고르기']],

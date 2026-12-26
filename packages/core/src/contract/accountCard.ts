@@ -14,18 +14,22 @@ export type AccountAskBody = z.infer<typeof AccountAskBody>
 export const AccountAsked = z.object({ card: z.string().optional(), say: z.string() }).strict()
 export type AccountAsked = z.infer<typeof AccountAsked>
 
+const CardAccount = z.object({ id: z.string(), name: z.string(), plan: z.string().optional() }).strict()
+
 /**
  * 카드. why만 에이전트의 글이고 나머지는 서버가 정한다. cost = 돈이 드는 이유, usd = 이번 달 추정(달러, 콘솔 계정만).
+ * plan = 요금제 (이름과 다를 때). later = 일하는 중에 눌러, 이 차례가 끝나면 바꿀 계정. picked = 제안과 다른 계정을 사용자가 골라 바꾼 것. fail = 기다렸다가 바꾸지 못한 까닭 (카드는 다시 열린다)
  * answer: switched 바꿈 · refused 거절 · withdrawn 새 제안이나 일을 이은 대화 때문에 닫음. 없으면 기다리는 중. told = 거절을 대화에 전했다
  */
 export const AccountCard = z.object({
   kind: z.literal('account'), at: z.string(), id: z.string(), why: z.string(),
-  from: z.object({ id: z.string(), name: z.string() }).strict(),
-  to: z.object({ id: z.string(), name: z.string(), cost: z.string(), usd: z.number().optional() }).strict(),
+  from: CardAccount,
+  to: z.object({ id: z.string(), name: z.string(), plan: z.string().optional(), cost: z.string(), usd: z.number().optional() }).strict(),
   answer: z.enum(['switched', 'refused', 'withdrawn']).optional(), note: z.string().optional(), answeredAt: z.string().optional(), told: z.literal(true).optional(),
+  later: CardAccount.optional(), picked: CardAccount.optional(), fail: z.string().optional(),
 }).strict()
 export type AccountCard = z.infer<typeof AccountCard>
 
-/** POST /api/agent-chats/:id/account-card: 카드의 답 (사용자의 화면만). note = 거절 이유 */
-export const AccountAnswerBody = z.object({ card: z.string().min(1), answer: z.enum(['switch', 'refuse']), note: z.string().trim().max(2000).optional() }).strict()
+/** POST /api/agent-chats/:id/account-card: 카드의 답 (사용자의 화면만). note = 거절 이유. account = 제안과 다른 계정으로 바꿀 때 그 id. cancel = 차례가 끝나면 바꾸기로 한 것을 거둔다 */
+export const AccountAnswerBody = z.object({ card: z.string().min(1), answer: z.enum(['switch', 'refuse', 'cancel']), account: z.string().min(1).max(100).optional(), note: z.string().trim().max(2000).optional() }).strict()
 export type AccountAnswerBody = z.infer<typeof AccountAnswerBody>

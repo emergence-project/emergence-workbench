@@ -101,7 +101,7 @@ export abstract class InfoChats extends EntrustedChats {
   /** 아직 전하지 않은 답을 다음 말 앞에 붙인다 */
   override send(id: string, m: SendBody, prompt?: string): Chat {
     const c = this.must(id)
-    const notes = CC_COMMAND.test(m.text.trim()) || m.text.trim() === '/usage' ? [] : this.answered(c).filter(({ card: x }) => !x.told && (x.answer === 'changed' || x.answer === 'dropped' || x.answer === 'refused'))
+    const notes = CC_COMMAND.test(m.text.trim()) || m.text.trim() === '/usage' ? [] : this.answered(c).filter(({ card: x }) => !x.told && (x.answer === 'changed' || x.answer === 'dropped' || x.answer === 'refused' || x.answer === 'switched'))
     if (!notes.length) return super.send(id, m, prompt)
     for (const x of notes) x.card.told = true
     const next = prompt === undefined && !m.relayed ? '[The user writes:]' : '[End of the automatic message. The next message starts here:]'
