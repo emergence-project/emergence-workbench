@@ -50,6 +50,8 @@ export const Icon = {
   panelLeft: <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M5.5 5H9v14H5.5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="currentColor" /></svg>,
   panelRight: <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M18.5 5H15v14h3.5a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z" fill="currentColor" /></svg>,
   split: <svg viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="14" rx="1.6" /><rect x="13" y="5" width="8" height="14" rx="1.6" /></svg>,
+  /** 배치 고치기: 크기가 다른 위젯 네 칸 (첫 화면의 위젯 격자, 12/26). 두 칸 `split`과 달리 크기가 어긋난다 */
+  layout: <svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="7" height="9" rx="1.4" /><rect x="13.5" y="4" width="7" height="5" rx="1.4" /><rect x="3.5" y="16" width="7" height="4" rx="1.4" /><rect x="13.5" y="12" width="7" height="8" rx="1.4" /></svg>,
   /** 메모: 접힌 귀퉁이 종이 (연필은 고치기만) */
   memo: <svg viewBox="0 0 24 24"><path d="M5 4.5h14v9.5l-5.5 5.5H5z" /><path d="M13.5 19.5V14H19M8.5 9h7M8.5 12h4" /></svg>,
   /** 가리키기: 점선 네모와 화살표 (화면 부위 고르기, 10/16). 핀은 피드백만 */

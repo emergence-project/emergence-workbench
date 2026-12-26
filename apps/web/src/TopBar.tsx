@@ -6,6 +6,7 @@ import { useRightHidden } from './noteScreen'
 import { ServerLink } from './ServerLink'
 import { IconButton } from './parts/Button'
 import { cx } from './parts/cx'
+import { PAGE_TOOLS } from './parts/pageTools'
 
 /** 위치 표시의 한 칸: 누르면 그 화면으로 (to가 없으면 글자만) */
 export interface Crumb { label: string; to?: Route; title?: string }
@@ -52,6 +53,8 @@ export function TopBar({ crumbs, heading, home, leftToggle, sideOpen, onSide, ri
       <div className="tb-right">
         {/* 서버 연결 표시 (11/30 저장 · 서버 1단계): 서버가 다른 컴퓨터일 때만, 오른쪽 묶음 맨 앞 */}
         <ServerLink />
+        {/* 지금 화면의 도구 자리 (12/26): 위젯 격자가 있는 화면이 「배치 고치기」를 여기에 그린다 (parts/WidgetGrid.tsx). 맨 앞이라 다른 단추의 자리가 밀리지 않는다 */}
+        <span className="tb-page" id={PAGE_TOOLS} />
         {/* 전역 검색은 제목줄에 (10/4 19:33 피드백). 오른쪽 묶음의 맨 왼쪽 (11/28) */}
         <IconButton on={search} data-ui="검색 버튼" data-tip={t('검색 (/)', 'Search (/)')} aria-label={t('검색 — 모든 프로젝트와 라이브러리', 'Search all projects and the library')} aria-pressed={search} onClick={onSearch}>{Icon.search}</IconButton>
         <NoticeBell />
