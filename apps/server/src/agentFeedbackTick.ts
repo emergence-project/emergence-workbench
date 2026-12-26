@@ -181,7 +181,7 @@ export class FeedbackChats extends SharedChats {
     const sig = `conflict:${checks.map((x) => x.link ?? x.name).join('|')}`
     if (sig === c.ciSeen) return
     c.ciSeen = sig
-    this.send(c.id, { text: t('PR이 main과 부딪혀 합치지 못했습니다. `git fetch origin main && git merge origin/main`으로 받아 풀고, 확인한 뒤 다시 올려 주세요.', 'The PR conflicts with main, so it was not merged. Run `git fetch origin main && git merge origin/main`, resolve, check and submit again.'), app: true })
+    this.send(c.id, { text: t('PR이 main과 부딪혀 합치지 못했습니다. `app_sync`로 main을 병합해 충돌을 풀고 커밋한 뒤, 확인하고 다시 올려 주세요.', 'The PR conflicts with main, so it was not merged. Call `app_sync` to merge main, resolve and commit the conflicts, check and submit again.'), app: true })
   }
 
   /** 저절로 맡긴 항목 → 그때의 글 표시 (마지막 손댄 분 · 코멘트 수: 같은 분에 단 새 코멘트는 다르게) */

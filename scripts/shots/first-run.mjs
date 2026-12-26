@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { chromium, request } from 'playwright-core'
+import { caseBrowser } from './boxed.mjs'
 
 // 시작하기 (12/2 공개 배포 준비, Tutorial.tsx · tutorialGuide.tsx): 시작하기 쪽에서 세 단계를 실제 화면으로 따라가 「준비됐습니다」까지 간다.
 //   ① Claude 로그인: 이 맥의 로그인 상태(/api/agent-chats/agents)를 가로채 처음에는 로그인 안 됨 → 설정의 로그인 자리 + 안내 카드 → 로그인됨으로 바꾸면 저절로 돌아온다
@@ -19,7 +20,7 @@ const out = path.resolve(process.argv[3] ?? 'shots/first-run')
 await fs.mkdir(out, { recursive: true })
 const api = await request.newContext({ baseURL: base.href })
 assert.equal((await (await api.get('/api/researches')).json()).sandbox, true, 'Requires a sandbox server')
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+const browser = await caseBrowser(chromium)
 let failed = false
 const temps = []
 

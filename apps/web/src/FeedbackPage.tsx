@@ -206,7 +206,7 @@ function FeedbackTable({ list, above, open, setOpen, empty }: { list: FeedbackIt
     const text = feedbackSummary(e.status?.clean ?? e.text)
     const isOpen = open === k
     return [
-      <tr key={k} className={`fbp-row${isOpen ? ' on' : ''}${r.mine ? '' : ' fbp-row-quiet'}`} data-ui="피드백 줄" data-ui-item={`${e.date} ${e.time} ${e.target}`} data-fb-key={e.key} onClick={() => setOpen(isOpen ? null : k)}>
+      <tr key={k} className={`fbp-row${isOpen ? ' on' : ''}${r.mine ? '' : ' fbp-row-quiet'}`} data-ui="피드백 줄" data-ui-item={`${e.date} ${e.time} ${e.target}`} data-fb-key={e.key} onClick={() => { if (!window.getSelection()?.toString()) setOpen(isOpen ? null : k) /* 글을 끌어 고르는 동안에는 펼치지 않는다 */ }}>
         <td className="mono fbp-when">{feedbackWhen(e.date, e.time)}</td>
         <td className="fbp-cell fbp-who">{whoOf(e)}</td>
         <td className="fbp-cell-state"><StateCell row={r} /></td>

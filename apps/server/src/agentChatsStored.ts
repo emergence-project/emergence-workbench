@@ -167,6 +167,8 @@ export interface OwnFolders { mine: AddedFolder[]; all: AddedFolder[] }
 
 export interface AgentChatsDeps extends OtherRunners {
   dir: string
+  /** 입력란에 올린 파일 (12/26, chatUploads.ts) */
+  uploads?: import('./chatUploads.js').ChatUploads
   /** Claude 대화의 실행기 (Codex · Gemini · 사용자가 더한 것은 OtherRunners) */
   runner: AgentRunner
   /** 지금 동시에 돌 수 있는 수 (실제 앱은 여유가 있으면 안전 상한, 없으면 지금 도는 수: 저절로 맡는 일이 줄만 늘리지 않게) */

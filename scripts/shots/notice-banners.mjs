@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium, request } from 'playwright-core'
+import { caseBrowser } from './boxed.mjs'
 
 // 앱 안 새 알림 배너 (11/30 화면 결정 3 D, NoticeBanners.tsx): 새 답할 것이 생기면 알림 종 아래에 배너가 뜨고, 약 5초 뒤 사라지고(가리키면 멈춤),
 // 사라져도 종 목록에 남고, 누르면 그곳으로 간다. 다른 앱일 때 뜨지 않는 것은 단위 시험(bannerQueue.test.ts)이 본다.
@@ -18,7 +19,7 @@ const api = await request.newContext({ baseURL: base.href })
 const registry = await (await api.get('/api/researches')).json()
 assert.equal(registry.sandbox, true, 'Requires a sandbox server')
 const rid = registry.researches[0].id
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+const browser = await caseBrowser(chromium)
 const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 /** 앱을 연 뒤 이만큼은 늦게 온 자료로 보고 띄우지 않는다 (bannerQueue.ts BANNER_WARMUP + 여유) */
 const WARMUP_MS = 11_000
