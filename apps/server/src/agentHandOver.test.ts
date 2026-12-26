@@ -200,6 +200,24 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
     expect(wait(s)).toBeUndefined()
   })
 
+  it('중앙이 막히면 앱이 목록의 Codex로 직접 넘기고, 오류로 멈춘 일은 앞 에이전트의 계정이 목록에 있을 때만 직접 돌려준다', async () => {
+    const book = new ClaudeAccounts(path.join(dir, 'config'), { cli: () => '/usr/bin/true', home: path.join(dir, 'home') }), central = book.dirOf(book.forRole('central')!)!
+    saveClaudeLimits(central, { at: new Date().toISOString(), week: { used: 100, resetsAt: new Date(Date.now() + 9 * HOUR).toISOString() }, extra: 'off' })
+    const asks = vi.spyOn(Agreeing.prototype as unknown as { askMove: () => void }, 'askMove')
+    for (const listed of [true, false]) {
+      claude = []; codex = []
+      const { chats, next } = make(); next.set(listed ? [...CODEX, { kind: 'claude', id: 'default', upTo: 80 }] : CODEX)
+      onCodex = async () => 'stream disconnected before completion'
+      const c = await limited(chats), r = await heir(chats, c)
+      expect([codex.length, r.giveBack]).toEqual([1, true])
+      for (let n = 0; n < 4; n++) { chats.tickLimits(Date.now() + 2 * HOUR + (n + 1) * 60_000); await new Promise((f) => setTimeout(f, 20)) }
+      if (listed) { await vi.waitFor(() => expect(claude).toHaveLength(2)); expect(claude[1]!.cwd).toBe(codex[0]!.cwd) }
+      else { expect(claude).toHaveLength(1); expect(wait(r)).toBeTruthy(); expect(r.worktree).toBeTruthy() }
+    }
+    expect(asks).not.toHaveBeenCalled()
+    asks.mockRestore()
+  })
+
   // 세션이 없는 대화는 저절로 이어 가지 않는다 (agentChatsBase.ts): 「이어 하기」나 다음 말에 붙는다
   it.each([['세션이 없어 「이어 하기」를 누르면', false], ['세션이 있어 저절로 이어 가면', true]])('넘긴 첫 차례가 끝나기 전에 앱이 꺼진 뒤 %s 넘겨받은 내용을 다시 붙인다', async (_, session) => {
     const { chats, next } = make(); next.set(CODEX)

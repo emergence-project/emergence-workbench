@@ -5,7 +5,8 @@
  * - 다른 계정으로 옮기는 것은 중앙 대화가 정한다 (PR 2, 12/25 사용자): 앱은 옮길 수 있는 계정을 알리고(askMove), 중앙이 chat_move로 고르면(moveChat) 돈 · 자리를 다시 보고 옮긴다.
  *   중앙이 막혔으면(centralCan) 앱이 같은 규칙으로 바로 옮긴다 (12/26 사용자). 중앙이 멀쩡한데 옮기지 않으면 앱도 옮기지 않고 지금 계정을 기다린다.
  *   옮길지는 ring 한 곳에서 정하고 바로 옮기므로 둘이 함께 옮기지 않는다: 옮긴 뒤의 chat_move는 409다.
- *   중앙 대화 자신도 앱이 옮긴다: 사용자가 정한 중앙의 계정으로 돌아갈 수 있으면 그것 먼저, 그다음 목록의 차례.
+ *   앱이 직접 옮길 때는 목록의 계정으로만 간다. 목록에 없는 앞 계정으로 되돌리는 것은 중앙이 고를 때만이다.
+ *   중앙 대화 자신도 앱이 옮긴다: 몇 번을 옮겼어도 설정의 「중앙이 쓸 계정」이 먼저, 그다음 목록의 차례.
  * - 같은 계정에는 하나를 먼저 보내 본다(Circuit Breaker). 잘 돌면 NEXT_GAP_MS마다 하나씩, 다시 걸리면 나머지는 새로 풀리는 때로 미룬다.
  * - 맡긴 일(앱이 맡긴 명세 · 피드백)은 계정에 정한 값(「여기까지 쓰기」)을 넘으면 하던 차례에서 정리하게 한 뒤 옮긴다. 사용자가 직접 연 대화와 직접 친 말로 연 차례는 한도에 걸렸을 때만.
  * - 진척(새 커밋 · 고친 파일) 없이 잇달아 STUCK_MAX번 다시 걸리면 닫고 사용자 차례로 남긴다. 풀리는 때를 모르면 말을 보내지 않고 남은 한도만 다시 본다.
@@ -72,20 +73,25 @@ export abstract class NextChats extends TakeChats {
     const list = this.next_.list()
     return list.length ? list.find((x) => keyOfAccount(x) === keyOfAccount(a))?.upTo ?? NEXT_UP_TO : NEXT_MAX
   }
-  /** 저절로 옮기기 전의 계정 (사용자가 그 뒤 계정을 바꾸지 않았으면) */
+  /** 돌아갈 계정: 저절로 옮기기 전의 계정 (사용자가 그 뒤 계정을 바꾸지 않았으면). 중앙은 설정의 「중앙이 쓸 계정」 */
   private home(c: Stored): AccountKey[] {
     const cur = this.accountKey(c)
+    if (cur && c.rid === CENTRAL_RID) return [{ kind: cur.kind, id: this.deps.accounts?.[cur.kind]?.forRole('central') ?? DEFAULT_ACCOUNT }]
     return cur && c.movedFrom?.to === cur.id ? [{ kind: cur.kind, id: c.movedFrom.id }] : []
   }
   /** 목록 말고 이 대화가 갈 수 있는 계정: 지금 계정과 옮기기 전의 계정 */
   protected around(c: Stored): AccountKey[] { const cur = this.accountKey(c); return cur ? [cur, ...this.home(c)] : [] }
-  /** 이 대화를 이을 수 있는 계정의 차례: 지금 계정, 그다음 목록, 옮기기 전의 계정. 다른 에이전트의 계정은 agentHandOver.ts가 더한다 */
+  /** 이 대화를 이을 수 있는 계정의 차례: 지금 계정, 그다음 목록, 옮기기 전의 계정 (중앙은 정한 계정이 목록보다 먼저). 다른 에이전트의 계정은 agentHandOver.ts가 더한다 */
   protected candidates(c: Stored): (AccountKey & { upTo: number })[] {
     const cur = this.accountKey(c), list = this.next_.list()
     if (!cur) return []
     const home = this.home(c).map((h) => ({ ...h, upTo: this.upToOf(c, h) })), not = (xs: readonly AccountKey[]) => (a: AccountKey) => !xs.some((x) => keyOfAccount(x) === keyOfAccount(a))
-    const more = c.rid === CENTRAL_RID ? [...home, ...list.filter(not(home))] : [...list, ...home.filter(not(list))]
-    return [...(this.next_.whyOwn(cur) ? [] : [{ ...cur, upTo: this.upToOf(c, cur) }]), ...more.filter((a) => keyOfAccount(a) !== keyOfAccount(cur) && a.kind === cur.kind && !this.next_.why(a, GO_FRESH_MS))]
+    const central = c.rid === CENTRAL_RID, own = this.next_.whyOwn(cur) ? [] : [{ ...cur, upTo: this.upToOf(c, cur) }]
+    const ok = (xs: readonly (AccountKey & { upTo: number })[]) => xs.filter((a) => keyOfAccount(a) !== keyOfAccount(cur) && a.kind === cur.kind && !this.next_.why(a, GO_FRESH_MS))
+    if (!central) return [...own, ...ok([...list, ...home.filter(not(list))])]
+    // 앱이 옮긴 중앙은 정한 계정이 지금 계정보다도 먼저다. 사용자가 이 대화에서 직접 고른 계정이면 그 계정이 먼저다
+    const rest = ok(list.filter(not(home)))
+    return c.movedFrom?.to === cur.id ? [...ok(home), ...own, ...rest] : [...own, ...ok(home), ...rest]
   }
   /** 이어 가기 줄에 함께 보일 까닭 (agentHandOver.ts: 남긴 일, 다른 에이전트로 넘기지 못하는 이유) */
   protected waitNote(_c: Stored): string | undefined { return undefined }
@@ -102,7 +108,7 @@ export abstract class NextChats extends TakeChats {
     const key = this.centralKey()
     if (!key || !this.next_.room(key, NEXT_MAX, at) || this.next_.signedOut(key) || this.centralBroke(!!j.limit.asks)) return 'no'
     if (!this.next_.whyOwn(key)) return 'yes'
-    if (j.limit.asked || !this.next_.unread(key)) return 'no'
+    if (j.limit.central || !this.next_.unread(key)) return 'no'
     this.next_.askSoon([key])
     return 'read'
   }
@@ -182,13 +188,13 @@ export abstract class NextChats extends TakeChats {
   }
 
   /** look = 그때 이어 가는 것이 아니라 남은 한도를 다시 본다. asked = 추가 사용량을 새로 읽는 동안 */
-  protected setWait(c: Stored, at: number, more: Partial<StoredJob> & { fails?: number; look?: boolean; asked?: boolean; asks?: number; to?: string } = {}): void {
-    const { fails, look, asked, asks = pendingWait(c)?.limit.asks, to, ...rest } = more, old = pendingWait(c), soon = at <= Date.now()
+  protected setWait(c: Stored, at: number, more: Partial<StoredJob> & { fails?: number; look?: boolean; asked?: boolean; central?: boolean; asks?: number; to?: string } = {}): void {
+    const { fails, look, asked, central, asks = pendingWait(c)?.limit.asks, to, ...rest } = more, old = pendingWait(c), soon = at <= Date.now()
     const clock = clockOf(new Date(at))
     c.jobs = putWait(c.jobs, {
       id: old?.id ?? `limit-${Date.now().toString(36)}`, kind: 'other', state: 'running', started: old?.started ?? now(),
       title: soon ? t('곧 저절로 이어 감', 'Continues by itself soon') : look ? t(`${clock}에 남은 한도를 다시 봄`, `Checks the remaining limit again at ${clock}`) : t(`${clock}에 저절로 이어 감`, `Continues by itself at ${clock}`), ...rest,
-      limit: { at: new Date(at).toISOString(), ...(fails && { fails }), ...(asked && { asked: true }), ...(asks && { asks }), ...(to && { to }) },
+      limit: { at: new Date(at).toISOString(), ...(fails && { fails }), ...(asked && { asked: true }), ...(central && { central: true }), ...(asks && { asks }), ...(to && { to }) },
     })
   }
   protected closeWait(c: Stored, state: 'done' | 'stopped' | 'failed', summary?: string): void {
@@ -238,7 +244,8 @@ export abstract class NextChats extends TakeChats {
   private ring(c: Stored, j: WaitJob, at: number): void {
     if (c.archived || c.merged || c.machine || LIVE.has(c.state) || this.stoppedByUser(c.id)) { this.closeWait(c, 'stopped'); this.touch(c); return }
     if (Date.parse(j.limit.at) > at || waitCard(c)) return
-    const first = this.choose(c, at), sent = first && !this.same(c, first) ? this.movable(c, at).find((a) => keyOfAccount(a) === j.limit.to) : undefined, to = sent ?? first
+    const first = this.choose(c, at), sent = first && !this.same(c, first) ? this.movable(c, at).find((a) => keyOfAccount(a) === j.limit.to) : undefined
+    let to = sent ?? first
     if (!to) {
       const asked = !!j.limit.asked || !this.next_.stale(this.around(c))
       if (!asked || !this.refuse(c, at)) this.waitFor(c, at, asked)
@@ -248,8 +255,16 @@ export abstract class NextChats extends TakeChats {
     const lost = j.limit.to && !sent ? this.lost(c, j.limit.to) : undefined
     if (!sent && !this.same(c, to) && c.rid !== CENTRAL_RID) {
       const can = this.centralCan(j, at)
-      if (can === 'read') { this.setWait(c, at + ASK_MS, { asked: true, look: true }); this.touch(c); return }
+      if (can === 'read') { this.setWait(c, at + ASK_MS, { central: true, look: true, ...(j.limit.to && { to: j.limit.to }) }); this.touch(c); return }
       if (can === 'yes') { this.askCentral(c, j, at, lost); return }
+      // 중앙이 막혔다: 사용자가 목록에 적은 계정으로만 직접 옮기고, 없으면 기다린다
+      to = this.movable(c, at).find((a) => this.next_.list().some((x) => keyOfAccount(x) === keyOfAccount(a)))
+      if (!to) {
+        const summary = [this.waitNote(c), this.dropped(c)].filter(Boolean).join(' · ')
+        this.setWait(c, Math.min(this.freeAt(c, at), at + UNKNOWN_MS), { look: true, ...(summary && { summary }) })
+        this.touch(c)
+        return
+      }
     }
     if (!this.clear(to, at) || !this.ready(c, to)) return
     const was = this.woke.get(keyOfAccount(to))

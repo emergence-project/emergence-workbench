@@ -9,7 +9,7 @@ import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { saveClaudeLimits, setLimitsFile, type ExtraUsage } from './agentLimits.js'
 import { MOVE_ASKS, UNKNOWN_MS } from './agentNextChats.js'
 import { ClaudeAccounts } from './claudeAccounts.js'
-import { NextAccounts } from './nextAccounts.js'
+import { keyOfAccount, NextAccounts } from './nextAccounts.js'
 
 const HOUR = 3_600_000, LIMIT = "You've hit your 5-hour limit · resets in 2h"
 const SUB = { oauthAccount: { emailAddress: 'a@example.com', organizationType: 'claude_max', billingType: 'stripe_subscription' } }
@@ -182,6 +182,76 @@ describe('중앙이 계정을 옮긴다', () => {
         chats.send(c, { text: '하나 더' })
         await moved(c, own)
       } finally { vi.useRealTimers() }
+    })
+
+    it('중앙은 두 번 옮겨진 뒤에도 「중앙이 쓸 계정」이 풀리면 그 계정으로 먼저 돌아간다', async () => {
+      const last = third(); next.set([{ kind: 'claude', id: two, upTo: 80 }, { kind: 'claude', id: last, upTo: 80 }])
+      const c = await central(), only = (id: string) => { answer = (i) => (i.env?.CLAUDE_CONFIG_DIR === book.dirOf(id) ? LIMIT : undefined) }
+      only(own); chats.send(c, { text: '하나' }); await moved(c, two)
+      only(two); chats.send(c, { text: '둘' }); await moved(c, last)
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * HOUR + 60_000 })
+      try {
+        for (const id of [own, two, last]) extra(book.dirOf(id)!, 'off')
+        only(last); chats.send(c, { text: '셋' })
+        await moved(c, own)
+      } finally { vi.useRealTimers() }
+    })
+
+    it('앱이 직접 옮길 때는 목록에 없는 앞 계정으로 되돌리지 않고 기다린다. 중앙이 풀리면 중앙은 그 계정을 고를 수 있다', async () => {
+      await central(); full(own)
+      const id = hit(); await moved(id, two)
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * HOUR + 60_000 })
+      try {
+        for (const at of [path.join(dir, 'home', '.claude'), book.dirOf(two)!]) extra(at, 'off')
+        full(own)
+        answer = (i) => (i.env?.CLAUDE_CONFIG_DIR === book.dirOf(two) ? LIMIT : undefined)
+        chats.send(id, { text: '하나 더' })
+        await vi.waitFor(() => expect(wait(id)?.title).toContain('남은 한도를 다시 봄'))
+        expect(chats.get(id)).toMatchObject({ state: 'error', account: two })
+        expect(asked()).toHaveLength(0)
+        saveClaudeLimits(book.dirOf(own)!, { at: new Date().toISOString(), week: { used: 1, resetsAt: new Date(Date.now() + 5 * HOUR).toISOString() }, extra: 'off' })
+        chats.tickLimits(Date.now() + UNKNOWN_MS + 1000)
+        await vi.waitFor(() => expect(asked()).toHaveLength(1))
+        chats.moveChat(id, 'default')
+        await vi.waitFor(() => expect(chats.get(id)).toMatchObject({ state: 'idle' }))
+        expect(chats.get(id).account ?? 'default').toBe('default')
+      } finally { vi.useRealTimers() }
+    })
+
+    const old = (at: string) => saveClaudeLimits(at, { at: new Date(Date.now() - 11 * 60_000).toISOString(), extra: 'off' })
+    const limitOf = (id: string) => Reflect.get(chats, 'chats').get(id).jobs.find((j: { limit?: object }) => j.limit).limit
+
+    it('대화의 계정을 새로 읽는 중이었어도 중앙의 계정은 따로 읽어 본 뒤에 정한다', async () => {
+      await central()
+      old(book.dirOf(own)!); old(book.dirOf(two)!)
+      const id = await limited()
+      expect(limitOf(id)).toMatchObject({ asked: true })
+      extra(book.dirOf(two)!, 'off')
+      const t = Date.now() + 2 * 60_000
+      chats.tickLimits(t)
+      expect(chats.get(id).state).toBe('error')
+      expect(limitOf(id)).toMatchObject({ central: true })
+      extra(book.dirOf(own)!, 'off')
+      chats.tickLimits(t + 2 * 60_000)
+      await vi.waitFor(() => expect(asked()).toHaveLength(1))
+      expect(chats.get(id).state).toBe('error')
+    })
+
+    it('중앙의 계정을 새로 읽는 동안에도 중앙이 고른 계정을 잊지 않는다', async () => {
+      const last = third(); next.set([{ kind: 'claude', id: two, upTo: 80 }, { kind: 'claude', id: last, upTo: 80 }])
+      await central()
+      const id = await limited()
+      await vi.waitFor(() => expect(asked()).toHaveLength(1)); await idle(chats.centralState().id!)
+      // 고른 계정이 잠깐 돈이 들 수 있게 보이고, 중앙의 값도 오래됐다
+      const key = keyOfAccount({ kind: 'claude', id: last }); limitOf(id).to = key; limitOf(id).at = new Date().toISOString()
+      extra(book.dirOf(last)!, 'on'); old(book.dirOf(own)!)
+      const t = Date.now()
+      chats.tickLimits(t)
+      expect(limitOf(id)).toMatchObject({ central: true, to: key })
+      extra(book.dirOf(last)!, 'off')
+      chats.tickLimits(t + 2 * 60_000)
+      await moved(id, last)
+      expect(asked()).toHaveLength(1)
     })
 
     it('중앙이 쓸 계정을 바꾸면 옮긴 중앙도 그 계정을 따른다. 돈이 들 수 있는 계정으로는 중앙도 옮기지 않는다', async () => {
