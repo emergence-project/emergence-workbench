@@ -373,8 +373,9 @@ export const DEFAULT_SCREENS = [
   ['agent-guide-old-about', '#/about/building/generated-commands', '지침의 결정'],
   ['docs-standards', '#/docs/standards', '글 상자'],
   ['docs-notes', '#/docs/notes', '달'],
-  ['docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트가 읽을 것'],
-  ['docs-spec-unit', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트가 읽을 것', ['진행 줄 펼치기', '[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]']],
+  ['docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '자세한 내용'],
+  ['docs-spec-parts', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '자세한 내용', '[data-ui="명세의 칸"][data-ui-item="완료 조건"] [data-ui="칸 펼치기"]'],
+  ['docs-spec-unit','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '자세한 내용', ['진행 줄 펼치기', '[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]']],
   ['docs-spec-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 항목'],
   // 완료의 확인 (명세 133 PR 2c): 「아님」의 이유를 적는 칸, 완료한 명세를 다시 여는 조건
   ['docs-spec-no', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '아님 이유', '[data-ui="아님"]'],
@@ -787,7 +788,8 @@ export const PHONE_SCREENS = [
   ['phone-docs-forms', '#/docs/guides/forms', '지침 묶음'],
   ['phone-docs-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '글의 새 대화', '[data-ui="글의 대화"]'],
   ['phone-chat-work', '#/agent/{done}', '작업 현황 시트', '[data-ui="작업 현황 시트 버튼"]'],
-  ['phone-docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트가 읽을 것'],
+  ['phone-docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '자세한 내용'],
+  ['phone-docs-spec-parts', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '자세한 내용', '[data-ui="명세의 칸"][data-ui-item="완료 조건"] [data-ui="칸 펼치기"]'],
   ['phone-docs-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '아님 이유', '[data-ui="아님"]'],
   ['phone-docs-spec-course', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '다르게 정할 말', ['[data-ui="에이전트의 판단"] summary', '[data-ui="다르게 정하기"]']],
   // 폰에서는 승인과 말로 맡기기까지 한다 (명세 133 PR 5)
