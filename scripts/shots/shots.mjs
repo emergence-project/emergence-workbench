@@ -279,6 +279,8 @@ try {
     if (name.startsWith('docs-reader') || name.startsWith('docs-offline') || /^docs-(.*-(done|stuck|merged|unsure)|entrust-.*|status-text)$/.test(name) || name === 'docs-home' || name === 'about') await page.goto('about:blank')
     // 앞 화면(노트 고치기)과 주소가 같아 편집기가 남지 않게 새로 연다
     if (name === 'figure-zoom') await page.goto('about:blank')
+    // 앞 그림에서 고른 글 · 열린 칸이 남지 않게 새로 연다 (고른 글 위를 다시 끌면 글 옮기기가 된다)
+    if (name.startsWith('note-select')) await page.goto('about:blank')
     // 앞 화면(project-edit)의 프로젝트 고치기 창이 「배치 고치기」를 가리지 않게
     if (name === 'project-layout' || name === 'project-layout-drag') await page.goto('about:blank')
     if (name === 'project-fold2') { await page.setViewportSize({ width: 1000, height: options.viewport.height }); await page.goto('about:blank') }
@@ -1036,16 +1038,24 @@ try {
     // 다른 기기 · GitHub에 로그인 (명세 140): 앱 비밀번호를 넣어야 시작한다
     if (name === 'settings-device-account-login' || name === 'settings-github-login') await page.locator('[data-ui="앱 비밀번호 칸"] input').fill('sample-only', { timeout: 10_000 }).then(() => page.keyboard.press('Enter')).catch(() => problems.push(`${name}: 앱 비밀번호를 넣지 못함`))
     // 세 번 누르기는 다음 수식 · 인용까지 골라 원문 자리를 찾지 못하는 문단이 있다: 한 줄을 끌어 고른다
-    // 앞 그림에서 골라 둔 글 위를 다시 끌면 고르기가 아니라 글 옮기기가 되므로 먼저 비운다
-    if (name.startsWith('note-select')) await page.locator('.note-ask p', { hasText: '차수의 합은' }).filter({ visible: true }).first().boundingBox({ timeout: 10_000 }).then(async (b) => {
+    // 수식 · 옆 패널이 늦게 와 본문이 다시 놓이므로, 화면에 보이게 내리고 자리가 멈춘 뒤에 끈다
+    if (name.startsWith('note-select')) await (async () => {
+      const para = page.locator('.note-ask p', { hasText: /차수의 합은|degree sum/ }).filter({ visible: true }).first()
+      await para.waitFor({ timeout: 10_000 })
+      let b = null
+      for (let i = 0, still = 0; i < 40 && still < 3; i++) {
+        await page.waitForTimeout(150)
+        await para.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+        const now = await para.boundingBox()
+        still = b && now && b.x === now.x && b.y === now.y && b.width === now.width ? still + 1 : 0
+        b = now
+      }
       if (!b) throw new Error('hidden')
-      await page.keyboard.press('Escape')
-      await page.evaluate(() => getSelection()?.removeAllRanges())
-      await page.mouse.move(b.x + 2, b.y + b.height / 2)
+      await page.mouse.move(b.x + 2, b.y + 10)
       await page.mouse.down()
-      await page.mouse.move(b.x + 180, b.y + b.height / 2, { steps: 6 })
+      await page.mouse.move(b.x + 180, b.y + 10, { steps: 6 })
       await page.mouse.up()
-    }).catch(() => problems.push(`${name}: 본문 글을 고르지 못함`))
+    })().catch(() => problems.push(`${name}: 본문 글을 고르지 못함`))
     // 고른 글의 칸 (12/26): 첨부는 받을 대화와 클립, 기록은 @codex를 끝까지 치면 알약
     if (name === 'note-select-attach') await page.locator('[data-ui="대화에 첨부"]').click({ timeout: 10_000 }).then(() => page.keyboard.type('이 가정이 꼭 필요한지 봐 줘')).catch(() => problems.push(`${name}: 첨부 칸을 열지 못함`))
     if (name === 'note-select-record') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.keyboard.type('@codex 이 가정이 꼭 필요한가? 필요하면 어느 단계에서 쓰이는지 알려 줘')).catch(() => problems.push(`${name}: 기록 칸을 열지 못함`))
