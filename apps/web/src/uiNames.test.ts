@@ -10,7 +10,7 @@ const files = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: tr
   .flatMap((d) => (d.isDirectory() ? files(path.join(dir, d.name)) : /\.tsx$/.test(d.name) ? [path.join(dir, d.name)] : []))
 
 /** 붙는 말 없이 data-ui가 되는 ui 속성을 받는 부품 (받은 이름을 그대로 넘긴다) */
-const PASSES_UI = ['MoreMenu', 'AskFrame', 'LinkGroup', 'PopButton']
+const PASSES_UI = ['MoreMenu', 'AskFrame', 'LinkGroup', 'PopButton', 'TitledText', 'Clamp']
 
 /**
  * 화면 코드 한 파일에서 ui 속성 · 객체의 ui 칸으로 넘겨 data-ui가 되는 이름들.

@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { usePaperFetcher } from './paperAdd.js'
-import { freshCount, markPapers, readPeoplePapers, refreshPersonPapers, useS2Wait } from './peoplePapers.js'
+import { freshCount, markPapers, movePerson, photoFile, readPeoplePapers, refreshPersonPapers, useS2Wait } from './peoplePapers.js'
 useS2Wait(async () => undefined)
 
 const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-people-'))
@@ -13,6 +13,20 @@ afterEach(() => usePaperFetcher(async () => new Response('', { status: 599 })))
 const now = Date.parse('2026-10-19T00:00:00Z')
 const entry = (id: string, date: string, authors: string[], title = `Paper ${id}`) =>
   `<entry><id>http://arxiv.org/abs/${id}v1</id><published>${date}T10:00:00Z</published><title>${title}</title>${authors.map((a) => `<author><name>${a}</name></author>`).join('')}</entry>`
+
+describe('이름을 고친 사람의 사진 · 새 논문', () => {
+  it('사진도 새 논문도 없던 사람이 뺀 사람의 이름을 받아도, 뺀 사람의 것이 보이지도 지워지지도 않는다', async () => {
+    const d = fs.mkdtempSync(path.join(dir, 'move-'))
+    fs.mkdirSync(path.join(d, 'people'))
+    fs.writeFileSync(photoFile(d, 'gone'), 'photo')
+    usePaperFetcher(async () => new Response(`<feed>${entry('2610.00001', '2026-10-10', ['Ada E. Example'])}</feed>`))
+    const gone = await refreshPersonPapers(d, 'gone', { name: 'Ada E. Example' }, { now })
+    movePerson(d, 'kept', 'gone')
+    expect(fs.existsSync(photoFile(d, 'gone'))).toBe(false)
+    expect(fs.readFileSync(photoFile(d, 'kept'), 'utf8')).toBe('photo')
+    expect(readPeoplePapers(d)).toEqual({ kept: gone })
+  })
+})
 
 describe('사람 페이지의 새 논문', () => {
   it('arXiv: 이름 첫 글자까지 맞는 저자의 최근 90일 논문만, 처음 찾은 것은 본 것으로', async () => {

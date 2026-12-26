@@ -49,7 +49,15 @@ export function parseBib(text: string, source = ''): BibEntry[] {
         }
         value = text.slice(start + 1, i - 1)
       } else if (text[i] === '"') {
-        const end = text.indexOf('"', i + 1)
+        // 중괄호 안의 따옴표({\"o})는 값의 끝이 아니다. 짝이 맞지 않는 중괄호면(필드의 } 를 넘어감) 첫 따옴표에서 끝낸다
+        let end = -1
+        for (let k = i + 1, d = 0; k < text.length && d >= 0; k++) {
+          if (text[k] === '{') d++
+          else if (text[k] === '}') d--
+          else if (text[k] === '"' && d === 0) { end = k; break }
+          else if (text[k] === '@' && text[k - 1] === '\n') break
+        }
+        if (end < 0) end = text.indexOf('"', i + 1)
         value = text.slice(i + 1, end < 0 ? text.length : end)
         i = end < 0 ? text.length : end + 1
       } else {

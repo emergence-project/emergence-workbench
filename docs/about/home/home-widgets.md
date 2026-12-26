@@ -63,7 +63,7 @@ code: [apps/web/src/HomeWidgets.tsx, apps/web/src/HomePage.tsx, apps/web/src/hom
 - What the user can add with "+ Widget":
   - **Memos** 1 × 3 — the list of memos that belong nowhere ([Calendar memos](#/about/home/calendar-memos)).
   - **To answer** 1 × 3 — questions and instructions waiting for the user's answer in the records of every active project. A row opens the place that holds the record (a note, a topic or the Records screen) and shows that record, and See all opens Your turn.
-  - **Recent notes** 3 × 3 — the notes of every active project, newest edit first. The user chooses a period (Today · This week · This month · All) and an amount (Fit to size · 6 · 12). See all opens the notes of the project with the newest note.
+  - **Recent notes** 3 × 3 — the notes of every active project, newest edit first. The user chooses a period (Today · This week · This month · All) and an amount (Fit to size · 6 · 12). No screen gathers notes across projects, so there is no See all (12/8). A row opens that note.
   - **Recommended papers** 2 × 4 — the same widget as Recommended papers on the papers home ([Recommended papers](#/about/reading/paper-recommend)). Home does not add papers: each row has a papers icon instead of "＋ Add", which opens the papers home, where the user adds it (12/14).
 - When content is longer than its cell, every Home widget shows only the rows or cards that fit. "Show n more ▾" expands it so only the part under the heading scrolls inside the cell; reaching the end does not scroll the page, and "Collapse ▴" goes back. To answer and Recent notes show only the rows that fit.
   - In the Projects widget the filters, the table header, "＋ Register project" and the legend stay put when expanded; only the project rows or cards scroll.

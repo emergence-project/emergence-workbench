@@ -143,15 +143,15 @@ export const photoFile = (configDir: string, id: string) => path.join(configDir,
 export function movePerson(configDir: string, from: string, to: string): void {
   const [a, b] = [photoFile(configDir, from), photoFile(configDir, to)]
   if (a === b) return
-  if (fs.existsSync(a)) {
-    const aside = `${b}.old`, had = fs.existsSync(b)
-    if (had) fs.renameSync(b, aside)
-    fs.renameSync(a, b)
-    if (had) fs.renameSync(aside, a)
-  }
+  // 옮길 것이 없어도 새 id에 남은 것은 비켜 놓는다: 그대로 두면 뺀 사람의 사진이 이 사람에게 보인다
+  const aside = `${b}.old`, had = fs.existsSync(b)
+  if (had) fs.renameSync(b, aside)
+  if (fs.existsSync(a)) fs.renameSync(a, b)
+  if (had) fs.renameSync(aside, a)
   const cache = readPeoplePapers(configDir), mine = cache[from], old = cache[to]
-  if (!mine) return
-  cache[to] = mine
+  if (!mine && !old) return
+  if (mine) cache[to] = mine
+  else delete cache[to]
   if (old) cache[from] = old
   else delete cache[from]
   writePeoplePapers(configDir, cache)
