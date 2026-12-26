@@ -206,9 +206,9 @@ function ProjectPick({ value, onPick }: { value?: string; onPick(id: string): vo
 }
 
 function EnvBody({ e, onOpen }: { e: AgentEnvironment; onOpen: Open }) {
-  const inApp = e.id !== 'outside', kind = e.id
+  const kind = e.id, inApp = kind !== 'outside'
   const mcp = useQuery({ queryKey: qk.agentMcp, queryFn: agentMcpApi.list, enabled: inApp })
-  const servers = inApp ? mcp.data?.servers.filter((s) => s.use === 'all' || s.use === kind).map((s) => s.name) ?? [] : []
+  const servers = inApp ? mcp.data?.servers.filter((s) => s.envs?.includes(kind)).map((s) => s.name) ?? [] : []
   // 스킬은 한 번만 보인다: 앱을 개발하는 두 환경은 글 파일의 자리에 있다
   const dev = e.id === 'app' || e.id === 'outside'
   const names = (xs: { name: string }[]) => xs.map((s) => s.name).join(' · ')

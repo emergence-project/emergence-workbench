@@ -74,6 +74,11 @@ const envFoldersShot = (en, walls) => ({ home: '/Users/me', envs: [
   ] },
   { env: 'app', walls, folders: [], net: ALL_SITES, blocked: [] },
 ] })
+/** 환경의 도구 (명세 138): MCP 서버가 많을 때 */
+const envToolsShot = () => ({ canEdit: true, servers: ['airtable', 'arxiv', 'asana', 'calendar', 'crossref', 'figma', 'github', 'jupyter', 'notion', 'oeis', 'sagemath', 'zotero'].map((name, i) => {
+  const url = i % 3 === 1, envs = ['arxiv', 'crossref', 'zotero'].includes(name) ? ['project', 'app'] : name === 'github' ? ['app'] : []
+  return { name, type: url ? 'http' : 'stdio', where: url ? `mcp.${name}.org` : i % 2 ? 'uvx' : 'npx', keys: [], use: envs.length === 2 ? 'all' : envs[0] ?? 'off', envs }
+}) })
 /** 길어진 목록 (명세 138, 12/25 승인 시안): 폴더 24개와 사이트 24개 */
 const envLongShot = (en) => {
   const view = envFoldersShot(en, true)
@@ -899,6 +904,7 @@ try {
     if (name.includes('settings-env-')) {
       await page.goto('about:blank')
       await page.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: /-env-(list-)?long/.test(name) ? envLongShot(options.lang === 'en') : envFoldersShot(options.lang === 'en', !name.endsWith('-nowalls')) }))
+      if (name === 'settings-env-tools') await page.route(/\/api\/mcp-servers$/, (route) => route.fulfill({ json: envToolsShot() }))
     }
     // 그림 화면의 TeX 묻는 줄 (12/14 시안): TeX 상태와 그림 목록의 못 그린 tikz 표시를 지어낸 답으로 (예제 컴퓨터의 TeX와 상관없이 같은 그림)
     if (name === 'figures-tex-ask' || name === 'figure-tex-ask') {
@@ -1398,6 +1404,7 @@ try {
       if (name === 'phone-ai-key-dialog') await phone.route(/\/api\/app-password$/, (route) => route.fulfill({ json: { state: 'set', here: false } }))
       if (name === 'phone-next-accounts') { await phone.unroute(/\/api\/app-password$/); await phone.goto('about:blank') }
       if (name.startsWith('phone-env-')) { await phone.unroute(/\/api\/settings\/env-folders$/); await phone.goto('about:blank'); await phone.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: name.startsWith('phone-env-long') ? envLongShot(options.lang === 'en') : envFoldersShot(options.lang === 'en', true) })) }
+      if (name === 'phone-env-tools') await phone.route(/\/api\/mcp-servers$/, (route) => route.fulfill({ json: envToolsShot() }))
       if (name === 'phone-agent-handed' && done) await showHanded(phone, done)
       const at = name.startsWith('phone-app-link-') ? await seedAppLink(phone, name, { base, lang: options.lang, root }) : base
       await phone.goto(at + hash.replace('{rid}', encodeURIComponent(rid)).replace('{done}', encodeURIComponent(done)))
