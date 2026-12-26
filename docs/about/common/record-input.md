@@ -25,7 +25,8 @@ was: [project/record-input]
 - 종류는 누가 움직이는지로 나눕니다. 메모는 아무도 하지 않고, 할 일은 사용자가 하고, 질문은 에이전트가 답하고, 지시는 에이전트가 하고 나서 답합니다(수정 · 검산 · 찾기 · 그리기처럼 답 하나로 끝나는 부탁).
 - 입력란에 쓰면 메모이고, 「할 일」을 켜면 할 일입니다. 글에 @claude(또는 @codex · @gemini)를 적으면 그 에이전트에게 가는 질문이 됩니다. 이름 없이 @만 쓰면 Claude입니다.
 - 입력란에 @를 치면 목록이 뜹니다. 맨 위가 부를 에이전트이고, 그 아래가 글에 링크로 넣을 노트 · 개념노트 · 문헌 · 파일입니다. 「할 일」을 켰거나 `[[`를 치면 링크로 넣을 것만 보입니다.
-- 메모 · 할 일은 「저장」, 에이전트에게 가는 것은 「보내기」이고, 둘 다 ⌘↵로도 됩니다. ⌘↵는 한글을 친 직후에도 됩니다.
+- 오른쪽의 둥근 ↑나 ⌘↵로 저장합니다. 에이전트를 불렀으면 보내기입니다. ⌘↵는 한글을 친 직후에도 됩니다.
+- 댓글과 답을 적는 입력란은 앱 어디서나 같은 모양입니다. 한 줄에서 시작해 쓰는 만큼 늘어나고, 오른쪽의 둥근 ↑나 ⌘↵로 보냅니다. 눌러서 연 입력란에는 닫는 ×가 있고 Esc로도 닫힙니다. 기록의 댓글 · 피드백의 의견 · 앱 소개 이력의 의견 · 앱 문서의 답 · 작업물과 그림의 댓글 · 대화의 「다르게 말하기」가 이 모양입니다. 여러 개를 한 번에 보내는 곳은 아래 버튼으로 보냅니다.
 - 글 앞에 "10/20까지 —"처럼 날짜를 쓰면 마감이 됩니다.
 - 입력란은 이 프로젝트에 남깁니다. 필터에서 곳을 골랐으면 그곳에 남깁니다. 할 일 · 메모 · 질문 · 지시는 모두 기록(`workbench/comments/`)에 남습니다.
 - 할 일 카드마다 붙은 곳(노트 · 주제)이 적힙니다. 빠른 메모(M 키)의 할 일도 기록에 남습니다.
@@ -55,13 +56,18 @@ was: [project/record-input]
   - 출처: #627
 - **메모에 @claude처럼 적으면 그 에이전트가 답한다.** (2026-11-21)
   - 출처: #629
+- **댓글과 답을 적는 입력란을 앱 전체에서 한 모양으로 맞춘다.** (2026-12-26)
+  - 까닭: 자리마다 상자와 버튼이 달라 같은 일을 다르게 해야 했다.
+  - 다시 볼 때: 댓글이 아닌 긴 글을 이 입력란에 자주 적게 될 때.
+  - 출처: 사용자 결정
 
 <!-- en -->
 - A project holds two kinds of things: records and flows. Records are memos, to-dos, questions and instructions. A flow is question › claims › attempts.
 - Kinds differ by who acts. Nobody acts on a memo, the user does a to-do, an agent answers a question, and an agent does an instruction and then answers (a request closed by one answer, such as fixing, checking, finding or drawing).
 - What the user writes in the input is a memo, and "To-do" makes it a to-do. Write @claude (or @codex, @gemini) in the text and it becomes a question to that agent. A bare @ means Claude.
 - Typing @ in the input opens a list. The agents to call come first, then the notes, concept notes, papers and files to put in the text as a link. With "To-do" on, or after `[[`, the list has only the things to link.
-- Memos and to-dos use "Save", and what goes to an agent uses "Send". Both also work with ⌘↵. ⌘↵ works even right after the user types Korean.
+- The round ↑ on the right or ⌘↵ saves the record. When the text calls an agent, it sends it. ⌘↵ works even right after the user types Korean.
+- Every input for a comment or an answer has the same shape across the app. It starts as one line, grows with the text, and sends with the round ↑ on the right or ⌘↵. An input the user opened has an × to close it, and Esc closes it too. This covers comments on records, comments on feedback and on the history of this About, answers in the app docs, comments on outputs and pictures, and "Say something else" in a conversation. Places that send several at once use the button below.
 - Start the text with a date such as "10/20까지 —" (by 10/20) to set a deadline.
 - The input saves to this project, or to the place selected in the filter. To-dos, memos, questions and instructions all go in the records (`workbench/comments/`).
 - Each to-do card names where it belongs (a note, a topic). To-dos from the quick memo (M key) also go in the records.
@@ -91,3 +97,7 @@ was: [project/record-input]
   - Source: #627
 - **Write @claude in a memo and that agent answers.** (2026-11-21)
   - Source: #629
+- **Every input for a comment or an answer has one shape across the app.** (2026-12-26)
+  - Why: the box and the buttons differed from place to place for the same action.
+  - Revisit when: users often write long texts, not comments, in this input.
+  - Source: the user's decision

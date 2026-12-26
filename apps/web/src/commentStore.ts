@@ -116,7 +116,8 @@ export function useSlot(rid: string, target: string, read = true): Slot {
     listeners.set(key, set)
     return () => { set.delete(f) }
   }, [key])
-  const slot = useSyncExternalStore(subscribe, () => slots.get(key) ?? EMPTY)
+  const get = () => slots.get(key) ?? EMPTY
+  const slot = useSyncExternalStore(subscribe, get, get)
   useEffect(() => { if (read) void load(rid, target) }, [rid, target, read])
   return slot
 }

@@ -121,6 +121,7 @@ export abstract class AgentChatsBase {
           this.chats.set(c.id, c) // 쓰기 전에 목록에: 쓰지 못해도 대화가 사라지지 않는다 (12/26)
           this.write(c)
         } else if (!c.archived && this.keepAsks(c)) { this.chats.set(c.id, c); this.write(c) } // 도는 차례 없이 닫힌 대화의 남은 카드
+        reopenAccountCards(c, t('앱이 다시 켜져 계정을 바꾸지 않았습니다. 바꾸려면 다시 누르세요', 'Not changed: the app restarted. Press the button again to change the account'))
         this.chats.set(c.id, c)
       } catch { /* 형식이 맞지 않는 대화는 건너뛴다 */ }
     }
@@ -214,7 +215,7 @@ export abstract class AgentChatsBase {
     if (c.items.length > MAX_ITEMS) {
       // 답 없는 피드백 · 프로젝트 제안 카드는 잘라 내지 않는다 (12/1 검토: 사용자가 답하기 전에 카드가 사라졌다). 카드는 대화마다 몇 개뿐이다(agentFeedbackCard.ts OPEN_CARDS_MAX)
       const cut = c.items.splice(0, c.items.length - MAX_ITEMS)
-      const kept = cut.filter((it) => (it.kind === 'feedback' || it.kind === 'project' || it.kind === 'send' || it.kind === 'turns' || it.kind === 'confirm' || it.kind === 'info' || it.kind === 'topic' || it.kind === 'env') && !it.answer || it.kind === 'confirm' && !it.told && (it.answer === 'confirm' || it.answer === 'pr')) // 확정하는 중이거나 결과를 아직 전하지 않은 카드도
+      const kept = cut.filter((it) => (it.kind === 'feedback' || it.kind === 'project' || it.kind === 'send' || it.kind === 'turns' || it.kind === 'confirm' || it.kind === 'info' || it.kind === 'topic' || it.kind === 'env' || it.kind === 'account') && !it.answer || it.kind === 'confirm' && !it.told && (it.answer === 'confirm' || it.answer === 'pr')) // 확정하는 중이거나 결과를 아직 전하지 않은 카드도
       if (kept.length) c.items.unshift(...kept)
       if (cut.length > kept.length) c.trimmed = (c.trimmed ?? 0) + cut.length - kept.length
     }
@@ -518,6 +519,14 @@ export const ownLabels = (c: Pick<Stored, 'own'>): { label: string; place: strin
   ...(c.own?.folders ?? []).map((f) => ({ place: f.path, label: `${f.access === 'read' ? t('폴더 읽기', 'Read folder') : t('폴더 읽기와 수정', 'Read and edit folder')} · ${f.path}` })),
   ...(c.own?.sites ?? []).map((s) => ({ place: s, label: t(`사이트 · ${s}`, `Site · ${s}`) })),
 ]
+/** 물러나 읽기만 하는 대화의 답하지 않은 계정 카드를 닫는다 (agentAccountCard.ts): 꺼낼 수 없어 답할 길이 없다. 저장은 부르는 쪽이 */
+export function closeAccountCards(c: Stored): void {
+  c.items = c.items.map((it) => it.kind === 'account' && !it.answer ? { ...it, answer: 'withdrawn', answeredAt: now() } : it)
+}
+/** 차례가 끝나면 바꾸기로 한 계정 카드를 다시 연다 (앱이 다시 켜짐 · 보관): 한참 뒤의 차례 끝에 사용자 모르게 바뀌지 않게 한다 */
+export function reopenAccountCards(c: Stored, why: string): void {
+  if (!c.packed) for (const it of c.items) if (it.kind === 'account' && !it.answer && it.later) { delete it.later; it.fail = why }
+}
 export const wireOf = (c: Stored): Chat => {
   const jobs = jobsWire(c.jobs, c.items, !!c.live), checks = checksOf(c)
   // 저장하지 못하는 동안에만 보이는 줄: 대화 글에 넣지 않아 끊긴 명령 찾기 · 마지막 오류 읽기를 흐리지 않고, 저장되면 사라진다

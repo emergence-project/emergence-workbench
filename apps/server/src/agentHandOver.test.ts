@@ -142,9 +142,9 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
     expect([r.alwaysKeys, r.riskOk, c.riskOk]).toEqual([undefined, undefined, undefined])
     const own = { folders: [{ path: '/far', access: 'read' as const }], sites: ['example.org'] }
     const m = make(); m.next.set(CODEX)
-    const w = await limited(m.chats, { more: { own, refused: [{ want: 'read', place: '/no' }], items: [{ kind: 'env', at: '', id: 'k', want: 'read', place: '/far/b', why: 'x' }] } }), to = await heir(m.chats, w)
+    const w = await limited(m.chats, { more: { own, refused: [{ want: 'read', place: '/no' }], items: [{ kind: 'env', at: '', id: 'k', want: 'read', place: '/far/b', why: 'x' }, { kind: 'account', at: '', id: 'm', why: 'x', from: { id: 'default', name: 'a' }, to: { id: 'b', name: 'b', cost: 'c' } }] } }), to = await heir(m.chats, w)
     // 「이 대화만」 허락한 것은 옮기지 않고 거절은 옮긴다. 답하지 않은 폴더 카드는 닫는다 (명세 138)
-    expect(to.own).toBeUndefined(); expect(to.refused).toEqual([{ want: 'read', place: '/no' }]); expect(w.items.find((x) => x.kind === 'env')).toMatchObject({ answer: 'withdrawn' })
+    expect(to.own).toBeUndefined(); expect(to.refused).toEqual([{ want: 'read', place: '/no' }]); for (const k of ['env', 'account']) expect(w.items.find((x) => x.kind === k), k).toMatchObject({ answer: 'withdrawn' })
     const strict = make({ settings: codexLimit('edit') }); strict.next.set(CODEX)
     const d = await limited(strict.chats), s = await heir(strict.chats, d)
     expect(d.mode).toBe('auto')
