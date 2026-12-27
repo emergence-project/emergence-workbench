@@ -285,6 +285,8 @@ export const DEFAULT_SCREENS = [
   // 노트 본문에서 글을 끌어 고른 메뉴 (12/26): 4색 · 대화에 첨부 · 기록 (shots.mjs가 본문 한 줄을 끌어 고른다). 이어서 두 단추가 여는 칸
   ['note-select', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '기록 남기기'],
   ['note-select-attach', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '고른 글 첨부 칸'],
+  // 기록 칸에서 @를 친 목록 (12/27): 에이전트 | 글에 넣을 링크
+  ['note-select-at', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '붙이기 메뉴'],
   ['note-select-record', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '부를 에이전트'],
   // 프로젝트의 대화에서 고른 글의 「기록」 칸 (12/26): 색 동그라미가 없다 (shots.mjs가 마지막 답을 끌어 고른다)
   ['chat-select-record', '#/agent/{done}', '고른 글 기록 칸'],

@@ -30,7 +30,7 @@ was: [project/record-input]
   - 알약을 지운 질문은 질문으로 남고, 에이전트에게 바로 가지 않습니다. 할 일이나 메모로 바꾸면 알약이 빠집니다.
   - 남은 기록의 카드에서도 부른 에이전트가 알약으로 보입니다. 파일에는 `@codex …`로 적힙니다.
 - 제목 칸은 없습니다. 줄을 바꿔 쓰면 카드에서 첫 줄이 제목처럼 굵고 나머지는 접힙니다. 한 줄이면 그대로 보입니다(12/26).
-- 입력란에 @를 치면 목록이 뜹니다. 맨 위가 부를 에이전트이고, 그 아래가 글에 링크로 넣을 노트 · 개념노트 · 문헌 · 파일입니다. 종류가 할 일이거나 `[[`를 치면 링크로 넣을 것만 보입니다.
+- 입력란에 @를 치면 목록이 두 묶음으로 뜹니다. 위가 「에이전트」이고, 아래가 노트 · 개념노트 · 문헌 · 파일을 링크로 넣는 「글에 넣을 링크」입니다(12/27). 종류가 할 일이거나 `[[`를 치면 링크로 넣을 것만 보입니다.
 - 오른쪽의 둥근 ↑나 ⌘↵로 저장합니다. 에이전트를 불렀으면 보내기입니다. ⌘↵는 한글을 친 직후에도 됩니다.
 - 댓글과 답을 적는 입력란은 앱 어디서나 같은 모양입니다. 한 줄에서 시작해 쓰는 만큼 늘어나고, 오른쪽의 둥근 ↑나 ⌘↵로 보냅니다. 눌러서 연 입력란에는 닫는 ×가 있고 Esc로도 닫힙니다. 기록의 댓글 · 피드백의 의견 · 앱 소개 이력의 의견 · 앱 문서의 답 · 작업물과 그림의 댓글 · 대화의 「다르게 말하기」가 이 모양입니다. 여러 개를 한 번에 보내는 곳은 아래 버튼으로 보냅니다.
 - 글 앞에 "10/20까지 —"처럼 날짜를 쓰면 마감이 됩니다.
@@ -83,7 +83,7 @@ was: [project/record-input]
   - A question without a pill stays a question and does not go to an agent right away. Changing to a to-do or a memo removes the pill.
   - The card of a saved record also shows the called agent as a pill. The file keeps `@codex …`.
 - There is no title field. When the text has more than one line, the card shows the first line in bold like a title and folds the rest. One line stays as it is (12/26).
-- Typing @ in the input opens a list. The agents to call come first, then the notes, concept notes, papers and files to put in the text as a link. When the kind is a to-do, or after `[[`, the list has only the things to link.
+- Typing @ in the input opens a list in two groups: "Agent" on top, then "Links for the text" with notes, concept notes, papers and files (12/27). When the kind is a to-do, or after `[[`, the list has only the things to link.
 - The round ↑ on the right or ⌘↵ saves the record. When the text calls an agent, it sends it. ⌘↵ works even right after the user types Korean.
 - Every input for a comment or an answer has the same shape across the app. It starts as one line, grows with the text, and sends with the round ↑ on the right or ⌘↵. An input the user opened has an × to close it, and Esc closes it too. This covers comments on records, comments on feedback and on the history of this About, answers in the app docs, comments on outputs and pictures, and "Say something else" in a conversation. Places that send several at once use the button below.
 - Start the text with a date such as "10/20까지 —" (by 10/20) to set a deadline.
