@@ -33,7 +33,7 @@ was: [project/record-cards]
 - 에이전트가 물은 질문은 상단줄의 차례 점만 씁니다. 에이전트가 노트를 쓰다가 확인을 부탁하면 질문(MCP `record_add`)이 남고, 이것은 사용자의 차례라 기록 줄과 노트 본문의 그 자리가 주황입니다. 「답하기」로 답하면 답함이 됩니다.
 - 고른 글이 붙은 진행 중 기록은 노트 본문에 하이라이트로 늘 칠해지고, 완료하면 칠이 사라집니다. 기록을 고르면 그 칠에 테두리가 둘러집니다.
 - 기록이 달린 곳의 이름(이 프로젝트 · 노트 · 주제)을 누르면 그 화면으로 갑니다.
-- 펼친 질문 · 할 일의 맨 아래에는 입력란이 늘 있습니다. 더 묻거나 덧붙이면 다시 에이전트 차례가 됩니다. 적던 답이 있는 카드는 다른 화면에 다녀와도 펼쳐져 있습니다.
+- 펼친 질문 · 할 일의 맨 아래에는 입력란이 늘 있습니다. 답이 길어 끝이 보이지 않는 동안에는 입력란이 목록 아래쪽에 붙어 보입니다(12/28). 더 묻거나 덧붙이면 다시 에이전트 차례가 됩니다. 적던 답이 있는 카드는 다른 화면에 다녀와도 펼쳐져 있습니다.
 - 사용자가 쓴 질문 · 지시에 아직 답이 없으면 답하기 대신 「수정」으로 글을 고칩니다. 고치는 중에는 종류(메모 · 할 일 · 질문)도 바꿀 수 있고, 다른 곳에서 같은 기록을 고쳤으면 충돌 안내가 나옵니다.
 - 「종류 바꾸기」는 글은 두고 종류만 바꿉니다. 사용자가 쓰고 아직 답이 없는 기록만 바꿀 수 있고, 「분류 전」 기록은 종류를 고르면 분류가 끝납니다.
 - 고치는 중에 인용을 떼거나 그림 · 파일을 붙이고 떼는 것은 아직 없습니다. 기록 파일에 붙인 것을 적는 자리가 없습니다.
@@ -82,7 +82,7 @@ was: [project/record-cards]
 - A question an agent asked uses only the turn dot on the top row. When an agent writing a note wants the user to check something, it leaves a question (MCP `record_add`). That is the user's turn, so the record row and its place in the note body are orange. Answer with "Reply" and it becomes answered.
 - An open record with selected text keeps that text painted in the note like a highlighter. The paint goes when the record is done. Choosing the record outlines the paint.
 - Click the name of the place a record is attached to (this project, a note, a topic) to go to that screen.
-- An open question or to-do always has an input at the bottom. Asking more or adding to it makes it the agent's turn again. A card with a draft stays open when the user comes back from another screen.
+- An open question or to-do always has an input at the bottom. While the end of a long answer is out of view, the input stays visible at the bottom of the list (12/28). Asking more or adding to it makes it the agent's turn again. A card with a draft stays open when the user comes back from another screen.
 - While the user's own question or instruction has no answer yet, change its text with "Edit" instead of replying. While the user edits, the user can also change the kind (memo · to-do · question). If the same record was changed elsewhere, a conflict notice appears.
 - "Change kind" keeps the text and changes only the kind. It works only on records the user wrote that have no answer yet. Picking a kind for an "Unsorted" record sorts it.
 - Detaching the quote and attaching or removing pictures and files while the user edits are not there yet. The record file has no place for attachments.
