@@ -376,6 +376,18 @@ describe('답과 할 일', () => {
     f.mainChanged(SPEC, await f.text(a.docs, SPEC)); f.g(f.root, 'fetch', '-q', 'origin'); await settle()
     expect((await a.docs.list()).writes).toEqual([])
   })
+  it('할 일 하나의 물음 여럿에 한 번에 답하면 그 할 일에만 모두 적히고 한 번만 전해진다', async () => {
+    f.mainChanged(TODO, '# 할 일\n\n## 다음\n\n- **2 표를 고친다.** 글\n  - Q1. 어느 표인가요?\n  - Q2. 언제 할까요?\n  - Q3. 누가 하나요?\n- **3 이름을 바꾼다.**\n  - Q1. 무슨 이름인가요?\n'); f.g(f.root, 'fetch', '-q', 'origin')
+    const todo = (await a.docs.list()).todo.asks[0]!.id.split('#')[0]!
+    await expect(a.writer.do({ op: 'answers', path: TODO, todo, answers: [{ id: 'Q1', words: '첫 표' }, { id: 'Q9', words: '없음' }] })).rejects.toThrow('그새 바뀌어')
+    await a.writer.do({ op: 'answers', path: TODO, todo, answers: [{ id: 'Q1', words: '첫 표' }, { id: 'Q2', words: '내일' }] })
+    expect((await a.docs.list()).todo.asks.map((x) => x.id.split('#')[1])).toEqual(['Q3', 'Q1'])
+    await settle(); await settle()
+    expect(f.onMain(TODO)).toMatch(/Q1\. 어느 표인가요\?\n +- 답: 2026-12-25 · 첫 표\n +- Q2\. 언제 할까요\?\n +- 답: 2026-12-25 · 내일\n +- Q3\. 누가 하나요\?\n- \*\*3 /)
+    expect(f.onMain(TODO).match(/- 답: /g)).toHaveLength(2)
+    expect(opened()).toBe(1); expect(f.made).toHaveLength(1)
+    for (const s of ['물음 2개에 답했습니다', '물음: 어느 표인가요?\n답: 첫 표', '물음: 언제 할까요?\n답: 내일', '아직 답하지 않은 물음: 1']) expect(f.made[0]!.text).toContain(s)
+  })
   it('할 일을 더하는 같은 요청이 두 번 와도 한 줄이다', async () => {
     await Promise.all([a.writer.do({ op: 'add', words: '새 일.' }), a.writer.do({ op: 'add', words: '새 일.' })]); await settle(); await settle()
     await a.writer.do({ op: 'add', words: '새  일' }); await settle()

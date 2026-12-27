@@ -24,11 +24,12 @@ import { useSend } from './write'
  */
 export type BoardAsk = Pick<StatusAsk, 'id' | 'title' | 'background' | 'options' | 'multi' | 'from' | 'to'>
 
-/** 물음의 번호와 그 물음이 든 글: 「<글>#Q1」이거나 「<할 일>#Q1」 */
-export function answerPlace(q: Pick<StatusAsk, 'id' | 'to' | 'from'>): { path: string; from?: string; id: string; todo?: string } | null {
-  const at = q.id.lastIndexOf('#'), id = q.id.slice(at + 1), from = q.from ?? (q.to.kind === 'doc' ? q.to.from : undefined)
-  if (q.to.kind === 'doc') return { path: q.to.path, ...(from && { from }), id }
-  return q.to.kind === 'todo' ? { path: TODO_FILE, id, todo: q.to.id } : null
+/** 물음의 번호와 그 물음이 든 글: 「<글>#Q1」이거나 「<할 일>#Q1」. 물음은 늘 답을 적을 글이 있다 (dev-status.d.mts AskTo): 대화 · 피드백의 물음은 여기 오지 않고 그 대화 · 피드백으로 간다 */
+export function answerPlace(q: Pick<StatusAsk, 'id' | 'to' | 'from'>): { path: string; from?: string; id: string; todo?: string } {
+  const id = q.id.slice(q.id.lastIndexOf('#') + 1)
+  if (q.to.kind === 'todo') return { path: TODO_FILE, id, todo: q.to.id }
+  const from = q.from ?? q.to.from
+  return { path: q.to.path, ...(from && { from }), id }
 }
 
 /** 고른 것. own = 직접 쓴 글 (다른 선택지를 골라도 지우지 않는다) */
@@ -36,7 +37,7 @@ export interface Picked { names: string[]; ownOn: boolean; own: string }
 const NOTHING: Picked = { names: [], ownOn: false, own: '' }
 /** 저장하지 않은 것: 대화에 물어보고 돌아와도 남는다 (화면을 새로 열면 없어진다) */
 const kept = draftMap<Picked>()
-const placeKey = (q: Pick<BoardAsk, 'id' | 'to' | 'from'>) => `${q.id.slice(0, q.id.lastIndexOf('#'))}\n${answerPlace(q)?.from ?? ''}\n`
+const placeKey = (q: Pick<BoardAsk, 'id' | 'to' | 'from'>) => `${q.id.slice(0, q.id.lastIndexOf('#'))}\n${answerPlace(q).from ?? ''}\n`
 /** 고른 것의 자리: 다른 초안의 같은 번호나, 그새 글이 바뀐 물음에 옮겨 붙지 않게 초안과 물음의 글까지 넣는다 */
 export const pickKey = (q: Pick<BoardAsk, 'id' | 'to' | 'from' | 'title'>) => `${placeKey(q)}${q.id.slice(q.id.lastIndexOf('#') + 1)}\n${q.title}`
 
@@ -54,12 +55,25 @@ export const saidOf = (q: Pick<BoardAsk, 'options'>, p: Picked): string =>
 export function answerGroups(asks: readonly BoardAsk[], said: (q: BoardAsk) => string) {
   const out = new Map<string, { ids: string[]; body: { path: string; from?: string; todo?: string; answers: { id: string; words: string }[] } }>()
   for (const q of asks) {
-    const at = answerPlace(q), words = said(q)
-    if (!at || !words) continue
-    const { id, ...place } = at, key = JSON.stringify(place), g = out.get(key) ?? { ids: [], body: { ...place, answers: [] } }
+    const words = said(q)
+    if (!words) continue
+    const { id, ...place } = answerPlace(q), key = JSON.stringify(place), g = out.get(key) ?? { ids: [], body: { ...place, answers: [] } }
     g.ids.push(q.id); g.body.answers.push({ id, words }); out.set(key, g)
   }
   return [...out.values()]
+}
+/**
+ * 자리마다 한 요청씩 보내고, 실패하면 멈춘다 (실패는 write가 알린다). saved = 저장한 물음의 수, gone = 지울 고른 것의 자리,
+ * failed = 저장하지 못한 답의 수, left = 남은 물음. 적지 못한 것이 앞이다: 주소에 남은 물음은 이미 답해 없어졌을 수 있다
+ */
+export async function saveAnswers(asks: readonly BoardAsk[], said: (q: BoardAsk) => string, write: (b: { op: 'answers' } & ReturnType<typeof answerGroups>[number]['body']) => Promise<unknown>) {
+  const done = new Set<string>()
+  for (const g of answerGroups(asks, said)) {
+    if (!await write({ op: 'answers', ...g.body })) break
+    for (const id of g.ids) done.add(id)
+  }
+  const left = asks.filter((q) => !done.has(q.id)), failed = left.filter((q) => said(q))
+  return { saved: done.size, gone: new Set(asks.filter((q) => done.has(q.id)).map(pickKey)), failed: failed.length, left: [...failed, ...left.filter((q) => !failed.includes(q))] }
 }
 
 /** 맡은 대화가 받는 질문. 답으로 읽히지 않게 결정이 아니라고 적는다 */
@@ -104,20 +118,15 @@ export function AskBoard({ model, file, title, asks, opened, opts, onSaved }: { 
   useEffect(() => { if (opened) setOpen(opened) }, [opened])
   const picked = asks.filter((q) => said(q))
   const save = async () => {
-    const done = new Set<string>()
-    for (const g of answerGroups(picked, said)) {
-      if (!await write({ op: 'answers', ...g.body })) break
-      for (const id of g.ids) done.add(id)
-    }
-    if (!done.size) return
-    const gone = new Set(asks.filter((q) => done.has(q.id)).map(pickKey)), left = asks.filter((q) => !done.has(q.id)), failed = picked.filter((q) => !done.has(q.id))
+    const { saved, gone, failed, left } = await saveAnswers(asks, said, write)
+    // 하나도 저장하지 못했으면 write가 이미 까닭을 알렸다: 고른 것을 그대로 둔다
+    if (!saved) return
     for (const key of gone) kept.delete(key)
     setPicks((all) => Object.fromEntries(Object.entries(all).filter(([key]) => !gone.has(key))))
-    setOpen((failed[0] ?? left[0])?.id ?? null)
-    if (failed.length) flash(t(`결정 ${done.size}개는 저장했고 ${failed.length}개는 저장하지 못했습니다`, `${done.size} saved, ${failed.length} not saved`), undefined, { error: true })
-    else flash(t(`결정 ${done.size}개를 저장했습니다`, done.size === 1 ? 'Decision saved' : `${done.size} decisions saved`))
-    // 적지 못한 것이 있으면 그 물음을 먼저 보인다: 주소에 남은 물음은 이미 답해 없어졌을 수 있다
-    onSaved?.([...failed, ...left.filter((q) => !failed.includes(q))])
+    setOpen(left[0]?.id ?? null)
+    if (failed) flash(t(`결정 ${saved}개는 저장했고 ${failed}개는 저장하지 못했습니다`, `${saved} saved, ${failed} not saved`), undefined, { error: true })
+    else flash(t(`결정 ${saved}개를 저장했습니다`, saved === 1 ? 'Decision saved' : `${saved} decisions saved`))
+    onSaved?.(left)
   }
   const word = (q: BoardAsk) => words[pickKey(q)] ?? '', setWord = (q: BoardAsk, x: string) => setWords((all) => ({ ...all, [pickKey(q)]: x }))
   const ask = async (q: BoardAsk) => {
@@ -166,4 +175,4 @@ export function SpecAsks({ model, path, from, asks, opts }: { model: DocsModel; 
 }
 
 /** 물음이 든 글: 같은 글(할 일이면 같은 할 일)의 물음을 한 화면에 모은다 */
-export const askDoc = (q: Pick<StatusAsk, 'to'>) => (q.to.kind === 'doc' ? q.to.path : q.to.kind === 'todo' ? `${TODO_FILE}#${q.to.id}` : '')
+export const askDoc = (q: Pick<StatusAsk, 'to'>) => (q.to.kind === 'doc' ? q.to.path : `${TODO_FILE}#${q.to.id}`)

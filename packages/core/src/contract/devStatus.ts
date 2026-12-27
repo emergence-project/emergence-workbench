@@ -4,10 +4,14 @@ import type { DevStatus } from '../dev-status.mjs'
 
 const nullable = z.string().nullable()
 const Words = z.object({ ko: z.string(), en: z.string() }).strict()
+const ToDoc = z.object({ kind: z.literal('doc'), path: z.string(), from: z.string().optional() }).strict()
+const ToTodo = z.object({ kind: z.literal('todo'), id: z.string() }).strict()
+/** 물음의 답을 적을 글 (dev-status.d.mts AskTo) */
+const AskTo = z.discriminatedUnion('kind', [ToDoc, ToTodo])
 const To = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('doc'), path: z.string(), from: z.string().optional() }).strict(),
+  ToDoc,
   z.object({ kind: z.literal('pr'), url: z.string() }).strict(),
-  z.object({ kind: z.literal('todo'), id: z.string() }).strict(),
+  ToTodo,
   z.object({ kind: z.literal('ask'), id: z.string() }).strict(),
   z.object({ kind: z.literal('feedback') }).strict(),
   z.object({ kind: z.literal('chat'), id: z.string() }).strict(),
@@ -27,7 +31,7 @@ const Status: z.ZodType<DevStatus> = z.object({
   }).strict()),
   later: z.number().int(),
   todos: z.object({ mine: z.array(Todo), next: z.array(Todo), later: z.array(Todo) }).strict(),
-  questions: z.array(z.object({ id: z.string(), title: z.string(), background: nullable, options: z.array(AskOption), multi: z.boolean().optional(), source: Words, to: To, from: z.string().optional() }).strict()),
+  questions: z.array(z.object({ id: z.string(), title: z.string(), background: nullable, options: z.array(AskOption), multi: z.boolean().optional(), source: Words, to: AskTo, from: z.string().optional() }).strict()),
   unread: z.array(z.string()),
 }).strict()
 

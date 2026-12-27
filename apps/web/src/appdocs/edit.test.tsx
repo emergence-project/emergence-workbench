@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { docHunks, readSpecDoc, splitFront, TODO_FILE, withBody } from '@rw/core'
 import { AppDocWrite as AppDocWriteShape } from '@rw/core/contract/appDocs'
+import { DevStatusReply as DevStatusReplyShape } from '@rw/core/contract/devStatus'
 import type { AppDocCheck, AppDocFile, AppDocs, AppDocWrite, DevStatusReply } from '../api'
 import { ABOUT_INDEX } from '../about/pages'
 import { needCount, noticesOf } from '../NoticeBell'
@@ -19,7 +20,7 @@ import { askEdit, discardDraft, docDraft, docDrafts, doneAsking, dropDraft, edit
 import { docsModel } from './model'
 import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
 import { openAt, SpecEdit } from './SpecEdit'
-import { answerGroups, answerPlace, AskBoard, pickKey, press, questionText, saidOf, type BoardAsk, type Picked } from './AskBoard'
+import { answerGroups, answerPlace, AskBoard, pickKey, press, questionText, saidOf, saveAnswers, type BoardAsk, type Picked } from './AskBoard'
 import { AskPage, TodoPage } from './StatusPages'
 import { posOf } from './text'
 import { docTurns, turnCount } from './turns'
@@ -403,6 +404,23 @@ describe('답 · 할 일 (C15 · C43 · C49)', () => {
       { ids: [ask.id, three.id], body: { path: SPEC, answers: [{ id: 'Q1', words: '가' }, { id: 'Q2', words: '제목 · 상태' }] } },
       { ids: [branch.id], body: { path: SPEC, from: 'chat:c', answers: [{ id: 'Q3', words: '나' }] } },
     ])
+  })
+  it('자리 하나를 저장하지 못하면 저장한 것만 지우고, 저장하지 못한 물음을 고르지 않은 물음보다 앞에 남긴다', async () => {
+    const blank: BoardAsk = { ...ask, id: `${SPEC}#Q4`, title: '고르지 않음' }, branch: BoardAsk = { ...ask, id: `${SPEC}@chat:c#Q3`, from: 'chat:c' }, last: BoardAsk = { ...branch, id: `${SPEC}@pr:31#Q5`, from: 'pr:31' }
+    const asks = [blank, ask, three, branch, last], said = (q: BoardAsk) => (q === blank ? '' : '가')
+    const saveWith = async (ok: boolean[]) => { const write = vi.fn(async () => ok.shift()); return { write, r: await saveAnswers(asks, said, write) } }
+    // 둘째 자리에서 실패: 셋째 자리는 보내지 않는다
+    const part = await saveWith([true, false, true])
+    expect(part.write).toHaveBeenCalledTimes(2)
+    expect(part.r).toEqual({ saved: 2, gone: new Set([ask, three].map(pickKey)), failed: 2, left: [branch, last, blank] })
+    // 첫 자리에서 실패: 아무것도 지우지 않는다
+    expect((await saveWith([false])).r).toEqual({ saved: 0, gone: new Set(), failed: 4, left: [ask, three, branch, last, blank] })
+    // 모두 저장: 고르지 않은 물음만 남는다
+    expect((await saveWith([true, true, true])).r).toEqual({ saved: 4, gone: new Set([ask, three, branch, last].map(pickKey)), failed: 0, left: [blank] })
+  })
+  it('대화 · 피드백의 물음은 답을 적을 글이 없어 물음의 화면에 오지 않는다', () => {
+    const reply = (to: unknown) => DevStatusReplyShape.safeParse({ status: { at: '', mainAt: null, version: null, prs: { at: null, error: null }, chats: true, sections: [], questions: [{ ...ask, to }], todos: { mine: [], next: [], later: [] }, unread: [], later: 0 }, text: '', recent: [] }).success
+    expect([ask.to, { kind: 'todo', id: '1' }, { kind: 'chat', id: 'c' }, { kind: 'feedback' }].map(reply)).toEqual([true, true, false, false])
   })
   it('고른 것은 다른 초안의 같은 번호나 글이 바뀐 물음에 옮겨 붙지 않는다', () => {
     const keys = [ask, { ...ask, from: 'chat:c' }, { ...ask, title: '다른 물음' }, { ...ask, id: `${SPEC}#Q2` }].map(pickKey)
