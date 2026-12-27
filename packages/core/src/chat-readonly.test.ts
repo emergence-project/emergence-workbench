@@ -277,6 +277,8 @@ describe('묻지 않고 지나가던 꼴 (11/24 검토)', () => {
       'find f.txt -exec sort -t + -o out.txt {} \\;',
       'find . -maxdepth 0 -exec git log -S + --output=victim.txt \\;',
       'git grep -lOrm TODO',
+      // 줄 수(-5)가 섞인 묶음의 -O 도 프로그램을 돌린다 (12/28)
+      'git grep -5Osh x', 'git grep -n5Osh x', 'git grep -5nOsh x', 'git -C sub grep -5Osh x', 'find . -exec git grep -5Osh x \\;',
       'tree -ao out.txt',
       'ps -axE',
       'echo x >&2file',
@@ -289,7 +291,7 @@ describe('묻지 않고 지나가던 꼴 (11/24 검토)', () => {
       "echo '$(date)'",
       'echo x >&2',
       'ls 2>&1',
-      'git grep -n TODO',
+      'git grep -n TODO', 'git grep -5 TODO', 'git grep -n5 TODO',
       'tree -a',
       'ps -ax',
     ]) expect(stateOnlyCommand(c), c).toBe('ok')

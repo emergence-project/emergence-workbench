@@ -6,7 +6,7 @@
  * 인라인 코드(python3 -c · node -e · 코드를 받는 히어독)의 안은 읽지 않는다: 설계 2절의 한계
  */
 import { DELETES, EDITS, GIT_DELETE, GIT_EDIT, GIT_OUTSIDE, GIT_READ, leading, noteGroupVars, noteVars, OUTSIDE, READS, variants, wrapped, xargsInner } from './chat-auto.js'
-import { evalFlags, qualifierRuns, qualifiers, redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
+import { evalFlags, grepOpens, qualifierRuns, qualifiers, redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
 import { hashesOnly, knownValue, markQuotedSubst, unknownVarArg } from './chat-vars.js'
 
 /** 읽지 못한 까닭. prog = 모르는 프로그램(이름은 name), 그 밖은 「읽지 못한 명령」으로 한 번 묻는다 */
@@ -217,7 +217,7 @@ function gitWhy(args: string[]): string | undefined {
   const longs = rest.filter((a) => a.startsWith('--')).map((a) => a.replace(/=.*/s, ''))
   const danger = ['--open-files-in-pager', '--ext-diff', '--textconv', '--exec', '--upload-pack', '--receive-pack', '--extcmd', '--tool', '--config-env', '--exec-path', '--run', '--command', '--strategy', '--sequence-editor', '--editor']
   if (longs.some((l) => l.length >= 3 && danger.some((d) => d.startsWith(l)))) return `git ${sub}`
-  if (sub === 'grep' && rest.some((a) => /^-[a-zA-Z]*O/.test(a))) return 'git grep -O'
+  if (sub === 'grep' && rest.some(grepOpens)) return 'git grep -O'
   if (sub === 'rebase' && rest.some((a) => /^-[a-zA-Z]*x/.test(a))) return 'git rebase -x'
   if (/^(merge|pull|rebase)$/.test(sub) && rest.some((a) => /^-[a-zA-Z]*s/.test(a))) return `git ${sub} -s`
   return undefined

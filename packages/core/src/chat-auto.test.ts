@@ -386,7 +386,7 @@ describe('읽기로 보이던 쓰기 · 실행 (11/20 보안 검토)', () => {
     expect(k('rg --pre cat x')).toBe('run')
     for (const c of ['GIT_PAGER="rm x" git log', 'LESSOPEN="|rm %s" less f', 'PATH=. ls', 'env GIT_EXTERNAL_DIFF=rm git diff', 'sort --compress-program=rm a']) expect(k(c), c).toBe('run')
     for (const c of ['LC_ALL=C sort a', 'TZ=UTC date', 'NO_COLOR=1 git diff']) expect(k(c), c).toBe('read')
-    for (const c of ['git grep -Orm x', 'git grep --open-files-in-pager=rm x', 'git log -p --ext-diff']) expect(k(c), c).toBe('run')
+    for (const c of ['git grep -Orm x', 'git grep -5Orm x', 'git grep -n5Orm x', 'git grep --open-files-in-pager=rm x', 'git log -p --ext-diff']) expect(k(c), c).toBe('run')
     expect(k('git grep -n foo')).toBe('read')
     expect(k('rg -n foo src')).toBe('read')
     expect(k('cat $HOME/.ssh/id_rsa')).toBe('outside')

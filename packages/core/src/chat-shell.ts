@@ -452,6 +452,9 @@ export const longOpt = (...names: string[]) => (x: string) => {
   return k.length >= 3 && k.startsWith('--') && names.some((n) => n.startsWith(k))
 }
 
+/** git grep 의 -O<프로그램>이 든 짧은 옵션 묶음: 지정한 프로그램을 돌린다. 줄 수(-5)도 묶음에 섞이므로 숫자도 본다 (-5Osh · -n5Osh, 12/28) */
+export const grepOpens = (x: string) => /^-[a-zA-Z0-9]*O/.test(x)
+
 /** 중괄호 안의 글이 펼쳐지는 꼴이면 그 낱말들: a,b,c · 1..3 · a..c. 아니면 null ({} · ${x} 의 x 등) */
 function braceAlts(body: string): string[] | null {
   if (body.includes(',')) return body.split(',')
