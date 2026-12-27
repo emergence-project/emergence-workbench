@@ -39,6 +39,12 @@ const GOAL_ONLY = /^(?:\*\*)?상위 목표(?:\*\*)?:(?:\*\*)?\s*(?:\[[^\]]*\]\([
 const STATE_ONLY = /^(?:\*\*)?상태(?:\*\*)?:(?:\*\*)?\s*(?:(?:초안|작성 중|승인 전|승인 기다림|승인함|진행 중|확인 기다림|완료)\s*[.·,]?\s*)+$/
 export const withoutRepeats = (body: string) => mapLines(body, (l) => (GOAL_ONLY.test(l) || STATE_ONLY.test(l) ? null : l)).trim()
 
+/** 답할 물음을 카드로 따로 보인 「정할 것」에 남는 글: 그 번호의 줄과 그 아래 들여 쓴 줄을 뺀다 */
+export function withoutQuestions(text: string, ids: readonly (string | null)[]): string {
+  let gone = false
+  return mapLines(text, (l) => { if (/^\S/.test(l)) gone = ids.includes(/^[-*][ \t]+(?:\*\*)?(Q\d+)\./.exec(l)?.[1] ?? ''); return gone ? null : l }).trim()
+}
+
 /** 명세의 열두 칸 가운데 하나 (이름과 차례의 정본은 core의 REPORT_PARTS) */
 export type ReportName = (typeof REPORT_PARTS)[number]
 /** extra = 「참고」에 모은 칸의 제목들 */
