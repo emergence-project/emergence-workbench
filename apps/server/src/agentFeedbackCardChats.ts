@@ -2,7 +2,7 @@
  * 피드백 카드를 여는 · 답하는 길 (12/1, 카드의 일 자체는 agentFeedbackCard.ts). 중앙 대화(agentCentral.ts)와 방(agentRoom.ts) 사이의 한 겹이다:
  * agentCentral.ts가 줄 수 한도에 닿아 있어 MockupChats처럼 따로 둔다
  */
-import { CENTRAL_RID } from '@rw/core/contract/agentChats'
+import { APP_RID, CENTRAL_RID } from '@rw/core/contract/agentChats'
 import type { GuideCardAnswerBody, GuideCardAskBody } from '@rw/core/contract/agentGuideCard'
 import type { CentralFreshDraft, Chat, ChatMessageBody, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardReviseBody, FeedbackCardText, ProjectCardAnswerBody, ProjectCardAskBody, SendCardAnswerBody, SendCardAskBody, SendToProjectBody, SendToProjectDone } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
@@ -130,8 +130,10 @@ export class FeedbackCardChats extends CentralChats {
   async guideCardAsk(b: GuideCardAskBody, door: GuideDoor): Promise<FeedbackCardAsked> {
     const c = b.chat ? this.must(b.chat) : this.central()
     if (!c) throw new WorkbenchError(409, t('중앙 대화가 없습니다', 'There is no central conversation'))
-    guideScope(c.rid, b.file)
-    const { card, opened } = openGuideCard(c, b, await door.read(c.rid, b.file))
+    guideScope(c.rid, b.file, !!c.scope.app)
+    const doc = await door.read(c.rid, b.file)
+    await door.check?.(c.rid, b.file, applyGuideEdits(doc.body, b.edits).body, doc.hash)
+    const { card, opened } = openGuideCard(c, b, doc)
     if (opened) this.touch(c)
     return { card: card.id, chat: c.id }
   }
@@ -145,7 +147,7 @@ export class FeedbackCardChats extends CentralChats {
       if (b.answer === 'reject') card.answer = 'rejected'
       else {
         const { file, hash, edits } = card.guide
-        guideScope(c.rid, file)
+        guideScope(c.rid, file, !!c.scope.app)
         try {
           const doc = await door.read(c.rid, file)
           if (doc.hash !== hash) card.answer = 'stale'
@@ -188,7 +190,7 @@ export class FeedbackCardChats extends CentralChats {
     if (c?.unopened) this.openMain(id)
     // 답이 난 지침 제안 카드를 다음 말 앞에 한 번 알린다 (중앙은 reviewLine이 알린다). 명령과 일하는 중에 온 말에는 붙이지 않고 다음으로 미룬다
     if (!c || c.rid === CENTRAL_RID || LIVE.has(c.state) || CC_COMMAND.test(m.text.trim()) || m.text.trim() === '/usage') return super.send(id, m, prompt)
-    const fresh = c.items.filter((it) => it.kind === 'guide' && it.answer && !it.told), note = guideCardNote(fresh)
+    const fresh = c.items.filter((it) => it.kind === 'guide' && it.answer && !it.told), note = guideCardNote(fresh, { app: c.rid === APP_RID })
     if (!note) return super.send(id, m, prompt)
     try { return super.send(id, m, `${note}\n\n${prompt ?? promptOf(m.text, m.attach)}`) } catch (e) {
       for (const it of fresh) if (it.kind === 'guide') delete it.told
@@ -221,7 +223,7 @@ export class FeedbackCardChats extends CentralChats {
 
   /** 중앙의 요약 앞에 붙는 줄에 카드 소식을 더한다: 기다리는 카드와, 사용자가 답한 카드를 한 번씩 (중앙이 올라갔는지 모른 채 말하지 않게) */
   protected override reviewLine(): string {
-    const c = this.central(), guides = c ? guideCardNote(c.items, true) : ''
+    const c = this.central(), guides = c ? guideCardNote(c.items, { waiting: true }) : ''
     return `${super.reviewLine()}${guides && `\n${guides}`}${c ?feedbackCardNote(c.items, (this.cardsTold ??= new Set())) + projectCardNote(c.items, (this.projectsTold ??= new Set())) + sendCardNote(c.items, (this.sendsTold ??= new Set())) : ''}`
   }
 }

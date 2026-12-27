@@ -1,6 +1,7 @@
 import type { LibraryReadIndex } from '../libraryReadIndex.js'
 import type { FSWatcher } from 'chokidar'
 import type { FeedbackCardChats } from '../agentFeedbackCardChats.js'
+import type { GuideDoor } from '../agentGuideCard.js'
 import type { AppOptions } from '../app.js'
 import type { AppPassword } from '../appPassword.js'
 import type { ConceptIndex } from '../conceptIndex.js'
@@ -53,6 +54,8 @@ export interface RouteContext {
   chatChanged?: (chat: { id: string }) => void
   /** 이 앱을 고치는 앱 고치기 대화의 작업 사본 폴더 (registerAgentChats가 채운다. 버전 알림 routes/appVersion.ts가 읽는다) */
   appWorkDir?: (chat: string) => string | undefined
+  /** 앱 고치기 대화의 제안 카드가 앱 문서를 읽고 넣는 길 (registerAppDocs가 채운다. PR을 열지 않는 앱에는 없다, routes/agentGuideCard.ts) */
+  appDocDoor?: GuideDoor
   /** 서버 쪽 기기 알림 (deviceServer.ts). 기기 관리(routes/devices.ts)와 피드백 돕기의 맡기기(routes/agentChats.ts)가 함께 쓴다: hubOf로 */
   deviceHub?: DeviceHub
   /** 기기 관리가 보이는 서버와 기기 목록 (routes/devices.ts가 채운다. 읽기만 하는 routes/settingsNow.ts가 함께 쓴다) */

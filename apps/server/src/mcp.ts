@@ -134,7 +134,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     return r.ok ? json(shape(r.body as never)) : r.error
   }
   const server = new McpServer({ name: 'emergence-workbench', version: '0.1.0' }, {
-    instructions: instructionsFor(plugins, { ...opts, asked: !!opts.asked, chat: !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp, confirms: !!opts.chat && !opts.appChat && !opts.central && !opts.asked, taskChat: !!opts.chat }),
+    instructions: instructionsFor(plugins, { ...opts, asked: !!opts.asked, chat: !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp, confirms: !!opts.chat && !opts.appChat && !opts.central && !opts.asked, taskChat: !!opts.chat, appDocs: !!opts.appChat && !opts.screen }),
   })
   const ro = { readOnlyHint: true, openWorldHint: false } as const
   const project = z.string().describe('Project id (from list_projects)')

@@ -110,6 +110,7 @@ code:
   - 한 곳만: 글을 고르면 바로 아래에 메뉴가 나옵니다. 「수정」은 그 자리를 편집기로 열고, 「대화에 첨부」는 고른 글을 대화에 붙입니다. 빈 칸은 「쓰기」로 엽니다. 고친 글은 파일의 그 자리에만 들어갑니다. 「승인」 칸은 단추가 적는 기록이라 한 곳만 고칠 수 없습니다.
   - 전체: 연필은 글 전체의 편집기를 열고, 사이드바의 「에이전트 대화」는 글 전체를 두고 묻거나 요청합니다. 고치는 중이면 아직 저장하지 않은 줄이 대화에 붙습니다. 승인하기 전의 명세에는 빈 칸과 줄 수가 보입니다.
   - 내가 고친 것은 「저장」하면 들어갑니다. 그 전에는 사이드바 「수정 검토」에 보입니다. 에이전트가 고친 것은 「승인」해야 들어갑니다.
+  - 글만 바꿔 달라고 하면 에이전트는 그 대화에 「제안」 카드를 엽니다(`guide_propose`). 카드에서 바뀐 줄을 보고 「승인」하면 저장과 같은 길로 들어갑니다. 「거절」하거나 그새 글이 바뀌었으면 아무것도 바뀌지 않습니다. 명세의 「승인」 칸은 카드로 바꾸지 못합니다. 코드와 함께 바뀌는 글은 카드 없이 그 PR에 들어갑니다.
   - 완료한 명세 · 앱 소개 · 작업 기록과 앱이 모아 만드는 글은 고치지 않고 묻기만 합니다. 까닭은 「잠금」 스위치의 툴팁에 있습니다. 지침에 관한 소개 글 넷은 고칠 수 있습니다.
   - 폰에서는 직접 고치지 않고 묻거나 요청합니다. 바꿀 것을 말로 적으면 에이전트가 파일을 바꾸지 않고 고친 글과 여파를 보입니다. 그 글을 받는 에이전트의 환경과 그 글을 가리키는 파일도 이름으로 보입니다.
 - **저장**하면 앱이 그 글만 바꾼 PR을 엽니다. 검사가 통과하면 저절로 합칩니다. 고위험 영역의 글은 저절로 합치지 않고 「합치기 전 브리핑」으로 사용자의 차례가 됩니다. 「잠금」 스위치로 잠그는 PR만 예외입니다.
@@ -290,6 +291,7 @@ code:
   - One place: select text and a menu opens right below it. Edit opens that place in an editor, and Attach to a conversation attaches the selected text to a conversation. An empty part opens with Write. The change goes only into that place of the file. The Approval part is a record written by the buttons, so it cannot be edited as one place.
   - The whole document: the pencil opens an editor for the whole text, and Agent chat in the sidebar is for asking about it or requesting a change. While the user is editing, the lines not saved yet are attached to the conversation. A spec that is not approved yet shows its empty parts and its line count.
   - What the user edits goes in with Save. Until then it shows in Edit review in the sidebar. What an agent edits goes in only when the user presses Approve.
+  - When the user asks to change only the text, the agent opens a Proposal card in that conversation (`guide_propose`). The card shows the changed lines, and Approve puts them in the same way as Save. Nothing changes when the user declines or when the document changed in the meantime. The card cannot change the Approval part of a spec. Text that changes together with code goes in with that pull request, without a card.
   - Finished specs, the About, work notes and texts the app gathers are only for asking, not for editing. The tooltip of the Lock switch says why. The four About documents on the guides can be edited.
   - On the phone the user asks or requests and does not edit directly. The user writes what to change, and an agent shows the rewritten text and its impact without changing files. The screen also names the agent environments that receive the document and the files that mention it.
 - **Saving** opens a pull request that changes only that document. It is merged by itself when the checks pass. A document in a high-risk area is not merged by itself. It becomes the user's turn as a briefing before merging. Only a pull request that locks with the Lock switch is an exception.
