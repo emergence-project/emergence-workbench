@@ -124,7 +124,11 @@ export const OutputPatchBody = z.object({
   baseHash: z.string(),
   state: z.enum(OUTPUT_STORED).optional(),
   description: z.string().max(500).optional(),
+  /** 파일 이름 바꾸기 (12/28): 사용자가 앱에서 만든 작업물만. 확장자는 그대로여야 한다 */
+  name: z.string().max(120).optional(),
 })
+/** POST /researches/:rid/outputs/slides (사용자만, 12/28): 새 HTML 슬라이드. from = 사본을 만들 슬라이드 작업물 */
+export const OutputSlidesBody = z.object({ from: z.string().max(80).optional() })
 /** 앱 안 편집기로 고치는 글 작업물의 확장자 (명세 92). html은 화면이 슬라이드(OutputRow.slides)일 때만 고친다 (12/27) */
 export const OUTPUT_TEXT_EDIT = ['md', 'txt', 'tex', 'tikz', 'svg', 'csv', 'tsv', 'html', 'htm'] as const
 /** PUT /researches/:rid/outputs/:oid/text: 지금 판을 앱에서 고쳐 「나」의 새 판으로 (사용자만, 명세 92) */
@@ -148,6 +152,8 @@ export const OutputAddBody = z.object({
   path: z.string().min(1),
   /** 작업물의 파일 이름 (없으면 원래 이름) */
   name: z.string().max(120).optional(),
+  /** 새 판을 붙일 작업물 (폴더 이름): 사용자가 앱에서 만든 것이나 이 대화가 건넨 것. 파일 이름은 그 작업물의 것을 쓴다 (12/28) */
+  output: z.string().max(80).optional(),
   description: z.string().max(500).optional(),
   kind: z.enum(OUTPUT_KINDS).optional(),
   /** 이 판의 한 줄 */
@@ -170,6 +176,7 @@ export type OutputInbox = z.infer<typeof OutputInbox>
 export type OutputOne = z.infer<typeof OutputOne>
 export type OutputOk = z.infer<typeof OutputOk>
 export type OutputPatchBody = z.input<typeof OutputPatchBody>
+export type OutputSlidesBody = z.input<typeof OutputSlidesBody>
 export type OutputTextBody = z.input<typeof OutputTextBody>
 export type OutputDrawBody = z.input<typeof OutputDrawBody>
 export type OutputDrawing = z.infer<typeof OutputDrawing>

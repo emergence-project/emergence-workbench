@@ -9,7 +9,7 @@ import { Icon } from './icons'
 import { t } from './i18n'
 import { go } from './router'
 import { useOutputCommentTo } from './outputComments'
-import { canEditText, takeWantedEdit, useOutputEdit, useWantsEdit } from './outputEdit'
+import { askOutputName, canEditText, canRename, takeWantedEdit, useNaming, useOutputEdit, useWantsEdit } from './outputEdit'
 import { OutputEditButtons, OutputEditor } from './OutputEditor'
 import { SlideTools, type SlideNow } from './SlideEditor'
 import { OutputToNote,putInOpenNote } from './OutputToNote'
@@ -41,7 +41,8 @@ export function OutputTab({ rid, id, focused }: { rid: string; id: string; focus
 export function OutputSheet({ rid, o, focused }: { rid: string; o: OutputRow; focused: boolean }) {
   const a = useOutputActions(rid)
   const asking = useAskingDelete()
-  const n = o.versions.at(-1)?.n ?? 1
+  const naming = useNaming(rid, o.id) && canRename(o)
+  const n =o.versions.at(-1)?.n ?? 1
   const all = useOutputs(rid).data?.outputs
   const order = all ? outputOrder(rid, all, o.id) : [], at = order.indexOf(o.id)
   const to = (d: number) => order[(at + d + order.length) % order.length]
@@ -49,7 +50,7 @@ export function OutputSheet({ rid, o, focused }: { rid: string; o: OutputRow; fo
   return <div className="ws-doc output-tab" data-ui="작업물 탭" data-ui-item={o.name}>
     <PaneHead ui="작업물 탭 머리줄">
       {o.state === 'waiting' && <CardTurn tip={t('기다림: 아직 보지 않음', 'Waiting: not looked at yet')} />}
-      <b className="output-name" title={o.name}>{o.name}</b>
+      {naming ? <OutputNameInput name={o.name} onDone={(name) => { askOutputName(rid, null); if (name && name !== o.name) void a.rename(o, name) }} /> : <b className="output-name" title={o.name}>{o.name}</b>}
       {/* 거꾸로 놓은 줄이라 좁으면 상태 태그가 먼저 가려진다: 기다림은 앞의 점도 알린다 */}
       <span className="output-tags">
         {viewOf(o.ext) === 'html' && !o.missing && <Tag line title={t('가둔 틀에서 그립니다. 바깥 주소의 그림 · 글꼴 · 자료는 불러오지 않고, 앱의 자료도 읽지 못합니다', 'Drawn in a closed frame: pictures, fonts and data from outside are not loaded, and the page cannot read the app')}>{t('바깥 연결 막음', 'Outside blocked')}</Tag>}
@@ -68,6 +69,17 @@ export function OutputSheet({ rid, o, focused }: { rid: string; o: OutputRow; fo
     <OutputView key={o.id} rid={rid} o={o} focused={focused} step={step} />
     {focused && asking?.includes(o.id) && <OutputDeleteDialog list={[o]} onDone={() => askDelete(null)} onDelete={a.remove} />}
   </div>
+}
+
+/** 이름 칸 (12/28 시안 A): 새 슬라이드는 이 칸이 골라진 채 열린다. 확장자는 적지 않고 그대로 붙는다. Enter나 다른 곳을 누르면 정하고, Esc면 그대로 둔다 */
+function OutputNameInput({ name, onDone }: { name: string; onDone(name: string | null): void }) {
+  const dot = name.lastIndexOf('.'), base = dot > 0 ? name.slice(0, dot) : name, ext = name.slice(base.length)
+  const [value, setValue] = useState(base)
+  const input = useRef<HTMLInputElement>(null), done = useRef(false)
+  const end = (v: string | null) => { if (done.current) return; done.current = true; onDone(v?.trim() ? `${v.trim()}${ext}` : null) }
+  useEffect(() => { input.current?.focus(); input.current?.select() }, [])
+  return <input ref={input} className="output-name-input" data-ui="작업물 이름" aria-label={t('작업물 이름', 'Output name')} maxLength={100} value={value} onChange={(e) => setValue(e.target.value)} onBlur={() => end(value)}
+    onKeyDown={(e) => { if (e.nativeEvent.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); end(value) } else if (e.key === 'Escape') { e.preventDefault(); end(null) } }} />
 }
 
 /** 키보드 ← →로 앞뒤 작업물. 글을 쓰는 중 · 메뉴와 탭 줄 안 · 창이 떠 있을 때는 그쪽의 키다 */
@@ -102,7 +114,7 @@ function OutputView({ rid, o, focused, step }: { rid: string; o: OutputRow; focu
   const c = useViewComments({ keep: `output:${rid}/${o.id}`, file: { ref: `${o.folder}${o.name}`, name: o.name, v: v ?? last }, to: useOutputCommentTo(rid, o), whole: viewOf(o.ext) === 'html' })
   const view = viewOf(o.ext), look = canLook(o)
   const l = useOutputLook(rid, o, { v, on: look && !e.on, focused })
-  const more = outputBarMenu(o, a, { v, top: l.items, onVersion: (x) => void e.stop().then((ok) => { if (ok) { c.off(); setSeen(x) } }), onNote: () => { if (!putInOpenNote(rid, o)) setToNote(true) } })
+  const more = outputBarMenu(o, a, { v, top: l.items, onRename: () => askOutputName(rid, o.id), onVersion: (x) => void e.stop().then((ok) => { if (ok) { c.off(); setSeen(x) } }), onNote: () => { if (!putInOpenNote(rid, o)) setToNote(true) } })
   const bar = view !== 'pdf' || o.missing
   // 정보 칸의 「수정」: 앞 판을 보고 있었으면 지금 판으로 돌아와 고친다
   const wants = useWantsEdit(rid, o.id)

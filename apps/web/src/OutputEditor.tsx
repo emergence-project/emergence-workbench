@@ -18,7 +18,7 @@ import { PillButton } from './parts/PillBar'
 export function OutputEditButtons({ o, e, onStart }: { o: OutputRow; e: OutputEdit; /** 수정을 켜기 전에 (댓글 끄기) */ onStart(): void }) {
   return <>
     <PillButton ui="작업물 보기" on={!e.on} tip={t('보기만 합니다. 손으로 고쳐지지 않습니다', 'Look only: nothing changes by hand')} onClick={() => void e.stop()}>{t('보기', 'View')}</PillButton>
-    <PillButton ui="작업물 편집" on={e.on} tip={o.slides ? t('글을 눌러 고칩니다. 상자와 그림은 대화에서 에이전트에게 말하세요', 'Click a text to edit it. For boxes and pictures, ask an agent in a chat') : t('내용을 고칩니다. 저장하면 「나」의 새 버전이 됩니다', 'Change the content. Saving makes a new version by you')} disabled={e.busy && !e.on} onClick={() => { onStart(); e.start() }}>{t('수정', 'Edit')}</PillButton>
+    <PillButton ui="작업물 편집" on={e.on} tip={o.slides ? t('글을 눌러 고치고, 상자의 테두리를 끌어 옮깁니다', 'Click a text to edit it, and drag the border of a box to move it') : t('내용을 고칩니다. 저장하면 「나」의 새 버전이 됩니다', 'Change the content. Saving makes a new version by you')} disabled={e.busy && !e.on} onClick={() => { onStart(); e.start() }}>{t('수정', 'Edit')}</PillButton>
     {e.on && <PillButton ui="작업물 저장" strong tip={o.slides ? t('「나」의 새 버전으로 저장', 'Save as a new version by you') : t('「나」의 새 버전으로 저장 (⌘S)', 'Save as a new version by you (⌘S)')} disabled={!e.dirty || e.busy || e.stale} onClick={() => void e.save()}>{e.busy ? t('저장 중…', 'Saving…') : t('저장', 'Save')}</PillButton>}
   </>
 }
