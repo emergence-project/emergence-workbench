@@ -58,7 +58,7 @@ export const failedIn = (failed: TurnFailed, scope: TurnScope): string[] => (sco
 /** 빈 목록의 글: 그 범위에 오는 것만 말한다 (12/28). 흐름은 읽기 전용이라 차례로 오지 않는다 (명세 113) */
 export const emptyTurns = (scope: TurnScope): string =>
   scope === 'research' ? t('지금 답할 것이 없습니다. 에이전트의 질문, 작업의 결과, 수정 검토가 오면 여기에 보입니다. 피드백의 답은 관리 › 피드백에 있습니다.', 'Nothing to answer right now. Agent questions, task results and edit reviews show up here. Feedback answers are in Manage › Feedback.')
-    : scope === 'feedback' ? t('지금 답할 것이 없습니다. 피드백의 답, 에이전트 제안, 앱 고치기 대화의 질문이 오면 여기에 보입니다.', 'Nothing to answer right now. Feedback answers, agent proposals and questions from app-fix conversations show up here.')
+    : scope === 'feedback' ? t('지금 답할 것이 없습니다. 피드백의 답, 에이전트 제안, 앱 개발 대화의 질문이 오면 여기에 보입니다.', 'Nothing to answer right now. Feedback answers, agent proposals and questions from app-fix conversations show up here.')
       : t('지금 내 차례인 것이 없습니다. 피드백의 답, 에이전트의 질문, 작업의 결과, 수정 검토가 오면 여기에 보입니다.', 'Nothing is waiting for you. Feedback answers, agent questions, task results and edit reviews show up here.')
 
 export function useTurns(): { items: TurnItem[]; /** 답할 것의 수: 알림 종의 수와 같은 셈 */ count: number; loading: boolean; projects: ResearchListItem[]; failed: TurnFailed } {
