@@ -23,6 +23,7 @@ import { checkReplies, replies } from './contract.js'
 import { registerApiIndex } from './routes/apiIndex.js'
 import { registerResearches } from './routes/researches.js'
 import { registerSettings } from './routes/settings.js'
+import { registerSettingsNow } from './routes/settingsNow.js'
 import { registerAppFolders } from './routes/appFolders.js'
 import { registerAppBox } from './routes/appBox.js'
 import { AppPassword, PasswordRefused } from './appPassword.js'
@@ -501,6 +502,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
     },
   } : undefined)
   registerSettings(app, ctx)
+  registerSettingsNow(app, ctx)
   registerAppFolders(app, ctx)
   registerAppVersion(app, ctx)
   registerAppBox(app, ctx)

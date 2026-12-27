@@ -342,9 +342,9 @@ function AddWidget({ hidden, cols, onAdd }: { hidden: readonly WidgetDef[]; cols
  * 누르면 펼쳐 위젯 안에서 내리고(머리줄은 고정, 끝에서 페이지로 넘기지 않음) 「접기 ▴」로 돌아간다. 펼칠 상자에는 fitClass(open)를 단다.
  * more가 0인데 잘린 것이 있으면(항목이 아닌 칸이 넘침) 수 없이 「더 보기 ▾」
  */
-export function MoreToggle({ more, open, cut = more > 0, onToggle, ui = '더 보기', noun }: { more: number; open: boolean; cut?: boolean; onToggle(): void; ui?: string; noun?: string }) {
+export function MoreToggle({ more, open, cut = more > 0, onToggle, ui = '더 보기', noun, unit = '개' }: { more: number; open: boolean; cut?: boolean; onToggle(): void; ui?: string; noun?: string; /** 세는 말 (논문은 「편」) */ unit?: string }) {
   if (!open && !cut) return null
-  const label = open ? t('접기 ▴', 'Collapse ▴') : more > 0 ? t(`${noun ? `${noun} ` : ''}${more}개 더 보기 ▾`, `Show ${more} more ▾`) : t('더 보기 ▾', 'Show more ▾')
+  const label = open ? t('접기 ▴', 'Collapse ▴') : more > 0 ? t(`${noun ? `${noun} ` : ''}${more}${unit} 더 보기 ▾`, `Show ${more} more ▾`) : t('더 보기 ▾', 'Show more ▾')
   return <TextButton sm muted className="wg-more" aria-expanded={open} data-ui={ui} onClick={onToggle}>{label}</TextButton>
 }
 

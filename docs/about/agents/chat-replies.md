@@ -18,6 +18,8 @@ code:
   - apps/web/src/AgentAskFrame.tsx
   - apps/web/src/AgentAnswer.tsx
   - apps/web/src/ChatWorking.tsx
+  - apps/web/src/ToolName.tsx
+  - packages/core/src/tool-names.ts
   - apps/web/src/AppLinkText.tsx
   - apps/web/src/appLinks.ts
   - apps/web/src/repoPaths.tsx
@@ -36,6 +38,7 @@ code:
 - **한 차례에 답 하나**(12/2): 한 차례가 끝나면 마지막 도구 뒤의 글을 모두 카드 하나에 묶습니다. 카드에는 늘 「복사」(카드의 원문 Markdown, 폰에서도)와 「이번 차례 끝 · 시간 · 컨텍스트」가 따릅니다. 그 앞 도구 사이에 쓴 짧은 글은 「과정」 줄 안에 「중간 보고」로 접히고, 과정 요약에 「중간 보고 n」이 붙습니다. 아직 도는 차례의 글은 쓰는 대로 보이다가 차례가 끝나면 묶입니다.
 - **중앙이 전한 말**(11/30): 중앙이 하위 대화에 보낸 말은 사용자의 지시와 같은 모양에 「중앙이 전함 · 시각」을 달아, 사용자가 한 말과 구별됩니다.
 - **과정**(11/20): 에이전트가 생각하고 도구를 쓴 과정은 「과정 3–5 · 12초 동안 일함 · 읽기 3번 ›」 한 줄로 접혀 있습니다. 펼치면 그 자리에서 시각과 함께 한 줄씩 보이고, 줄을 다시 누르면 도구 내용이나 생각이 보입니다.
+- **도구 이름**(12/27): 과정, 「작업 중」 줄, 허락 카드, 백그라운드 일에는 도구가 하는 일이 화면의 말로 보입니다(「노트 읽기」, 「저장소 상태 보기」, 「명령」). 가리키면 코드 이름이 보입니다. 다른 MCP 서버의 도구는 코드 이름으로 보입니다. 과정 요약의 「읽기 n번」은 읽기만 하는 도구를 모두 셉니다.
 - **「작업 중」 줄**(12/26): 에이전트가 일하는 동안 입력란 바로 위에 「작업 중 · 지금 하는 일 · 걸린 시간」 한 줄이 있습니다. 대화를 위로 올려 읽어도 보입니다. 하는 일은 지금 도는 도구와 그 요약, 「답 쓰는 중」, 「생각하는 중」, 「앞 내용을 압축하는 중」 가운데 하나입니다. 1분 넘게 바뀐 것이 없으면 「마지막 변화 3분 전」이 붙습니다. 오래 걸리는 명령은 도는 동안 소식이 없으므로 이 글은 고장이라는 뜻이 아닙니다. 점은 천천히 깜박이고, 컴퓨터에서 움직임 줄이기를 켜면 깜박이지 않습니다.
 - **그리기**: 수식은 그려서 보입니다. 글 안의 `$…$` · `\(…\)`는 그 자리에, `$$…$$` · `\[…\]`는 가운데 한 줄로 그립니다(여러 줄도, 10/28). 마크다운 표는 표로 그리고, 넓으면 폭 안에 맞춰 칸 안에서 줄을 바꿉니다(12/2. 칸이 7개를 넘는 표만 옆으로 넘김). `> `로 시작한 줄은 인용으로 보입니다(12/2). 번호 목록은 하위 항목이나 빈 줄이 끼어도 이어서 1, 2, 3으로 셉니다(11/19). `# ` · `## ` · `### `로 시작한 줄은 굵은 제목으로, 백틱으로 감싼 글은 코드로 보입니다(11/19). 메모 · 코멘트도 같습니다.
 - **링크**: `[이름](#/…)` 링크는 새 창이 아니라 앱 안에서 그 화면으로 가고, 가리키면 갈 곳이 보입니다. 주소가 이미 그 화면인데 대화나 PDF 탭이 가리고 있어도, 누르면 그 화면이 다시 보입니다(12/23). 작업물 · 파일 링크와 저장소 경로(`workbench/…md`)는 대화를 옆에 둔 채 엽니다(12/22). 그 프로젝트의 오른쪽 사이드바에서 누르면 가운데 탭으로, 에이전트 화면 · 홈 · 다른 프로젝트 · 폰에서 누르면 크게 봅니다. 크게 본 창의 왼쪽은 그것, 오른쪽은 이 대화입니다. 같은 답의 것은 ← →로 넘기고, Esc · ×로 보던 자리에 돌아옵니다. 위 줄 「탭으로 열기」는 프로젝트의 가운데 탭으로 옮기고 이 대화를 오른쪽 사이드바에 둡니다. 기다림인 작업물이면 그 왼쪽의 체크 단추로 확인함으로 표시합니다. 에이전트는 화면 가는 길을 글로 적지 않고 이 링크로 답합니다. `#/register?title=…&parent=…&goal=…`는 제목 · 만들 곳 · 목표가 채워진 등록 창을 열고, 만들기는 사용자가 누릅니다(12/14 피드백 14:44).
@@ -68,8 +71,6 @@ code:
 ### 결정
 - **생각 · 도구 줄을 대화에서 「과정 n」 한 줄로 접는다.** (2026-11-20)
   - 출처: #531
-- **중앙 답의 대화 id · 피드백 키 · PR 번호를 앱 안 링크로 한다.** (2026-11-20)
-  - 출처: #490
 - **피드백 항목 옆에 맡은 에이전트 대화를 붙인다.** (2026-11-23)
   - 출처: #663
 - **중앙이 전한 말은 사용자의 지시와 같은 모양에 「중앙이 전함」을 단다.** (2026-11-30)
@@ -98,11 +99,16 @@ code:
   - 까닭: 글과 점이 차례가 끝날 때까지 그대로라 일이 나아가는지 멈췄는지 알 수 없었고, 위로 올려 읽으면 보이지 않았다.
   - 다시 볼 때: 입력란 위의 줄이 많아 대화 칸이 좁다는 말이 나올 때.
   - 출처: 피드백 12/25 18:58 (12/26 시안에서 A를 고름)
+- **대화에는 도구의 코드 이름 대신 하는 일의 이름을 보인다. 코드 이름은 가리킬 때만 보인다.** (2026-12-27)
+  - 까닭: 코드 이름만으로는 무엇을 하는지 알기 어려웠다. 「대화 목록에 뜰때도 쉽게 알 수 있도록 도구 이름이 직관적이고 정돈 되면 좋겠어」
+  - 다시 볼 때: 이름만으로 어느 도구인지 알기 어렵다는 말이 나올 때.
+  - 출처: 사용자 결정(12/27 시안 카드에서 A를 고름)
 
 <!-- en -->
 - **One answer per turn** (12/2): when a turn ends, all text after the last tool is gathered in one card. The card always has Copy (the card's Markdown source, on a phone too) and "End of this turn · time · context". Short text written between earlier tools folds into the Process line as "Interim notes", and the process summary gets "Interim notes n". Text of a turn still running shows as it is written and is gathered when the turn ends.
 - **Messages passed on by Central** (11/30): a message Central sent to a sub-conversation looks like the user's own message and carries "Passed on by Central · time", so it is told apart from what the user said.
 - **Process** (11/20): the agent's thinking and tool steps fold into one line, "Process 3–5 · worked 12 s · read 3 times ›". Opened, it shows one line per step with the time, and clicking a line again shows the tool content or the thinking.
+- **Tool names** (12/27): the process, the working line, permission cards and background work show what a tool does in the words of the screen ("Read note", "View repository status", "Command"). Hovering shows the code name. Tools of other MCP servers show their code name. "n reads" in the process summary counts every tool that only reads.
 - **Working line** (12/26): while the agent works, one line right above the input shows "Working · what it does now · time taken". It stays in view when you scroll up. What it does now is the running tool with its summary, "Writing the answer", "Thinking" or "Compacting earlier messages". After a minute with no change, "last change 3 min ago" is added. A long command sends no news while it runs, so this does not mean a fault. The dot pulses slowly, and stays still when the computer asks for reduced motion.
 - **Drawing**: math is drawn. `$…$` and `\(…\)` are drawn in place, `$$…$$` and `\[…\]` on a centered line of their own (multi-line too, 10/28). Markdown tables are drawn as tables; a wide table fits the width and wraps inside cells (12/2; only tables with more than 7 columns scroll sideways). Lines starting with `> ` show as quotes (12/2). Numbered lists keep counting 1, 2, 3 across sub-items and blank lines (11/19). Lines starting with `# `, `## ` or `### ` show as bold headings and text in backticks as code (11/19). Memos and comments work the same.
 - **Links**: a `[name](#/…)` link goes to that page inside the app, not a new window, and hovering shows where it goes. When the address is already that page but a conversation or PDF tab covers it, pressing the link shows the page again (12/23). Links to outputs and files, and repository paths (`workbench/…md`), open with the conversation beside them (12/22). From the right sidebar of that project they open as a tab in the center; from the agent page, home, another project or a phone they open large. The large view has the item on the left and this conversation on the right. ← → page through the items of the same reply, and Esc or × returns to where the user was. "Open in a tab" in the top row moves the item to a tab in the project and puts this conversation in the right sidebar. For a waiting output, the check button to its left marks it checked. Agents answer with these links instead of describing the way to a page. `#/register?title=…&parent=…&goal=…` opens the registration form with title, location and goal filled in; the user presses Create (12/14 feedback 14:44).
@@ -135,8 +141,6 @@ code:
 ### Decisions
 - **Thinking and tool lines fold into one "Process n" line in the conversation.** (2026-11-20)
   - Source: #531
-- **Conversation ids, feedback keys and PR numbers in Central's answers become in-app links.** (2026-11-20)
-  - Source: #490
 - **The agent conversation that handled a feedback item is shown next to it.** (2026-11-23)
   - Source: #663
 - **A message passed on by Central looks like the user's message and carries "Passed on by Central".** (2026-11-30)
@@ -165,3 +169,7 @@ code:
   - Why: the text and the dot stayed the same until the turn ended, so the user could not tell progress from a stall, and scrolling up hid the line.
   - Revisit when: someone finds that the lines above the input leave too little room for the conversation.
   - Source: feedback 12/25 18:58 (picked A from the mockups, 12/26)
+- **A conversation shows what a tool does instead of its code name. The code name shows only on hover.** (2026-12-27)
+  - Why: the code name alone did not tell what the tool does. "I want the tool names to be intuitive and tidy, so they are easy to understand in the conversation too"
+  - Revisit when: someone finds it hard to tell which tool a name stands for.
+  - Source: user decision (picked A on the mockup card, 12/27)

@@ -14,13 +14,13 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 const text = (s: string) => ({ content: [{ type: 'text' as const, text: s }] })
 
 /** 연결 안내 한 줄 (대화가 정해진 연결) */
-export const PROPOSALS_INSTRUCTIONS = 'Help the app improve itself: when something in the app gets in your way, or you need a tool or feature that it does not have, send a feedback_report if the problem meets the five criteria in the description of that tool, and continue your work. Read feedback_report_results first to see whether it was already reported and what the screening decided.'
+export const PROPOSALS_INSTRUCTIONS = 'Help the app improve itself: when something in the app gets in your way, or you need a tool or feature that it does not have, send a feedback_report if the problem meets the five criteria in the description of that tool, and continue your work. Search feedback_report_results with query first to see whether it was already reported and what the screening decided.'
 
 export const REPORT_DESCRIPTION = [
   'Report one problem in the app, or one tool or feature that you needed, so that the app improves itself through its agents. A screening conversation checks the report later with the same criteria. The user sees it only if the screening raises it.',
   'Criteria. Send a report only when all five are true. The number of reports has no limit.',
   ...PROPOSAL_CRITERIA.map((c) => `${c.n}. ${c.en}`),
-  'For criterion 3, read feedback_report_results before you send.',
+  'For criterion 3, search feedback_report_results with query before you send.',
   'Do not use this tool for feedback that the user asks you to leave. For that, use feedback_add: it opens a card in the conversation and the user files it.',
   'Design problems include: a color, font size, weight or radius that is not a variable in apps/web/src/tokens.css; a value that exists for light but not for dark (or the reverse); a part, symbol, button name or term that does not match .agents/design/design-system.md, or two that conflict (for example two symbols for one action); overlap or clipping. A line that scripts/ci/check-design.mjs reports is a tool record. A problem that the check does not find (for example text that overlaps in dark mode) is the most useful to report; give a picture from pnpm shots when you can.',
   'The app adds the conversation, the agent and the model. After you send it, continue your work. Do not wait for an answer.',
@@ -59,18 +59,20 @@ export function registerProposalTools(server: McpServer, deps: McpDeps): void {
   // 보고한 쪽(과 다음 대화)이 검수 결과를 본다 (12/2 피드백 「에이전트 제안」 #3). 읽기만
   if (!conn.screen) server.registerTool('feedback_report_results', {
     title: 'Results of app problem reports',
-    description: 'The app problem reports sent so far (feedback_report), newest first, and what happened to each: waiting, held, raised to the user, dropped or merged by the screening with its reasons and criterion, accepted or rejected by the user, and the user\'s notes. Read it before you send a report, so you do not send the same problem twice and you learn which reports were useful. mine: true shows only the reports of this conversation.',
+    description: 'The app problem reports sent so far (feedback_report) and what happened to each. Before you send a report, search all reports with query, so you do not send the same problem twice. The list is short: id, state, screening verdict with criterion or merge target, and the problem in one sentence. Without query it shows the newest reports. Give id to read one report in full: evidence, the reasons of the screening and the user\'s notes. mine: true shows only the reports of this conversation.',
     inputSchema: {
+      query: z.string().max(200).optional().describe('Words to find in all reports, separated by spaces: a tool, file, screen name or error. One matching word is enough; reports that match more words come first'),
+      id: z.string().max(60).optional().describe('One report id (r-...), to read that report in full. The other fields are then ignored'),
       mine: z.boolean().optional().describe('Only the reports of this conversation'),
       max: z.number().int().min(1).max(50).optional().describe('How many reports (default 20)'),
     },
     annotations: deps.ro,
-  }, async ({ mine, max }) => {
+  }, async ({ mine, max, query, id }) => {
     const r = await deps.read('/api/proposals/reports')
     if (!r.ok) return r.error
     const b = Reports.safeParse(r.body)
     if (!b.success) return text('The app server answered in a shape this entrance does not know (the entrance and the running app are different versions).')
-    return text(resultsText(b.data.reports, { chat: conn.id!, ...(mine && { mine }), ...(max && { max }) }))
+    return text(resultsText(b.data.reports, { chat: conn.id!, ...(mine && { mine }), ...(max && { max }), ...(query && { query }), ...(id && { id: id.trim() }) }))
   })
   if (!conn.screen) return
   server.registerTool('feedback_reports', {
