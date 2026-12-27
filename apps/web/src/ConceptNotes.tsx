@@ -385,6 +385,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
     saver.load(n.body, n.hash)
     adopt(n)
     setNotice(t('파일을 다시 읽었습니다. 이 화면에서 저장하지 않은 고침은 버렸습니다.', 'Reloaded the file. Unsaved edits on this screen were discarded.'))
+    void tools.endEdit() // 편집기를 닫으므로 편집 완료처럼 잠시 푼 잠금을 다시 건다
   }, { discard: true }).catch((e: Error) => setNotice(e.message))
   const restoreDraft = async (d: Draft) => {
     if (busy || tools.busy || !await tools.beginEdit()) return

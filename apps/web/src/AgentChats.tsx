@@ -11,12 +11,12 @@ import { qk } from './queries'
 import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { store, str, strings } from './store'
-import { showChangesNext, useSideColumn, WorkAside, type PaneTab } from './WorkAside'
+import { PANE_NAME, showChangesNext, SideName, useSideColumn, WorkAside, type PaneTab } from './WorkAside'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { useUpdateHolding } from './AppUpdate'
 import { openRight } from './noteScreen'
 import { useTerminalAvailable } from './TerminalPane'
-import { ChatBasic, ChatSideTabs, ChatUsage, usePaneTab } from './AgentChatInfo'
+import { ChatBasic, ChatUsage, ChatViewRail, usePaneTab } from './AgentChatInfo'
 import { KidChanges, WorkSheetButton, WorkTab } from './AgentSidePanes'
 import { chatLog, isAgentStep, ProcLine, type Step } from './WorkLog'
 import { ChatWorking } from './ChatWorking'
@@ -80,10 +80,12 @@ export { AGENT_OPEN, sendToAgent } from './ChatChips'
 export { CENTRAL_PAGE } from './CentralChat'
 
 /** 대화 하나: 머리, 주고받은 줄, 입력란 위의 할 일 · 다음에 보냄, 입력란 (auto = 지금 보는 노트) */
-export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges, tools, onBack, onDeleted, onSaved, fillIn, onSent, at }: {
+export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges, tools, onBack, onDeleted, onSaved, fillIn, onSent, at, shown }: {
   id: string
   auto?: Attach
   head?: boolean
+  /** 화면에 보이는가 (없으면 보인다): 뒤에 있는 탭의 대화는 false */
+  shown?: boolean
   /** 피드백 화면(자동 처리를 켠 항목, 12/25): 마지막 두 글과 내 마지막 말부터의 답만 보이고 나머지는 「이전 n개 ›」로 접는다(chatFold). 답할 카드 · 입력란은 접지 않는다 */
   fold?: boolean
   /** 그림 + 대화(PictureChat): 바깥에서 붙일 것(모은 댓글) · 보낸 뒤 · 처음 맞출 줄(data-pic 값) */
@@ -94,7 +96,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   onPane?(): void
   /** 사이드바를 열고 변경사항 칸으로 (대화 줄의 고친 곳에서) */
   onChanges?(): void
-  /** 머리 오른쪽 아이콘 단추 (에이전트 화면의 세부 패널 · 터미널) */
+  /** 머리 오른쪽 아이콘 단추 (좁은 폭의 작업 현황 시트, 사이드바 패널의 넓게 보기) */
   tools?: ReactNode
   onBack?(): void
   onDeleted(): void
@@ -115,7 +117,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   const saving = useRef({ chain: Promise.resolve(), n: 0 })
   // 대화는 마지막 400줄만 두어 줄 수가 그대로일 수 있다: 바뀐 시각으로 본다
   const changed = chat?.updated
-  useMarkSeen(id, changed)
+  useMarkSeen(id, changed, shown)
   const [unfolded, setUnfolded] = useState(false)
   const { items, past, togglePast, pastError } = usePastItems(id, chat)
   useEffect(() => { setOver({}); setUnfolded(false) }, [id])
@@ -356,14 +358,14 @@ export function WorkColumn({ id, onSaved, tab = 'info', tabs }: { id: string; on
 export function AgentPage({ id, onSaved, side }: { id?: string; onSaved(m: string): void; side?: { open: boolean; onOpen(): void } }) {
   const chatPage = !!id && id !== CENTRAL_PAGE, chat = useChat(id ?? '', chatPage).data, col = useSideColumn(chatPage, chat?.rid) // 오른쪽 칸: 세부 패널 · 터미널
   const narrow = useNarrow() // 세부 패널을 둘 자리가 없는 폭: 오른쪽 위 버튼이 작업 현황을 시트로 연다 (명세 133 C5)
-  const paneTab = usePaneTab(chat, col.tab).tab // 머리줄과 같은 칸 (기억한 칸이 이 대화에 없으면 「이 대화」)
+  const paneTab = usePaneTab(chat, col.tab).tab // 레일과 같은 칸 (기억한 칸이 이 대화에 없으면 「이 대화」)
   return (
     <main className="stage full" data-ui="에이전트">
       <section className="pane">
         {id === CENTRAL_PAGE ? <CentralStart /> : id
           ? <div className="ac-page">
-            <ChatView key={id} id={id} pane={col.work} onPane={col.togglePane} onChanges={() => col.show('changes')} tools={narrow ? chat && <WorkSheetButton chat={chat} onSaved={onSaved} /> : col.tools} onDeleted={() => go({ page: 'agent' })} onSaved={onSaved} />
-            {col.work && /* 칸도 대화마다 새로(쓰던 코멘트 초안이 다른 대화로 넘어가지 않게). 키가 위 대화 칸과 같으면 앞 대화가 화면에 남는다 */ <WorkColumn key={`work:${id}`} id={id} onSaved={onSaved} tab={paneTab ?? 'info'} tabs={<ChatSideTabs id={id} col={col} />} />}{col.terminal(chat ? <ChatSideTabs id={id} col={col} /> : undefined) /* 대화를 받는 동안은 머리줄이 없어 터미널 줄이 「터미널」을 적는다 */}
+            <ChatView key={id} id={id} pane={col.work} onPane={col.togglePane} onChanges={() => col.show('changes')} tools={narrow && chat && <WorkSheetButton chat={chat} onSaved={onSaved} />} onDeleted={() => go({ page: 'agent' })} onSaved={onSaved} />
+            {col.work && /* 칸도 대화마다 새로(쓰던 코멘트 초안이 다른 대화로 넘어가지 않게). 키가 위 대화 칸과 같으면 앞 대화가 화면에 남는다 */ <WorkColumn key={`work:${id}`} id={id} onSaved={onSaved} tab={paneTab ?? 'info'} tabs={<SideName name={PANE_NAME[paneTab ?? 'info']} />} />}{col.terminal}<ChatViewRail chat={chat} col={col} />
           </div>
           : <div className="scroll"><div className="page-body ac-start">
             <h1 className="ac-h">{t('새 대화', 'New conversation')}</h1>
@@ -523,6 +525,6 @@ export function PanelChat({ id, auto, onBack, onDeleted, onSaved, tools, recordT
 }
 
 /** 노트 옆 패널의 대화 탭: 머리 · 대화 · 입력란 (지금 보는 노트가 저절로 붙는다) */
-export function ChatTab({ id, auto, onSaved }: { id: string; auto?: Attach; onSaved(m: string): void }) {
-  return <div className="ac-tab"><ChatView id={id} auto={auto} onDeleted={() => onSaved(t('대화를 지웠습니다. 탭을 닫으세요', 'Conversation deleted. Close the tab'))} onSaved={onSaved} /></div>
+export function ChatTab({ id, auto, shown, onSaved }: { id: string; auto?: Attach; shown?: boolean; onSaved(m: string): void }) {
+  return <div className="ac-tab"><ChatView id={id} auto={auto} shown={shown} onDeleted={() => onSaved(t('대화를 지웠습니다. 탭을 닫으세요', 'Conversation deleted. Close the tab'))} onSaved={onSaved} /></div>
 }

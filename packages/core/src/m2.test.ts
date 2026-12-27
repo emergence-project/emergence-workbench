@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appendJournalEntry, parseBlock, parseInline, parseJournal, parseMemo, setTodoDone, memoTableCells, editJournalEntry, updateBlockMeta, type MemoBlock, type MetaPatch } from './index.js'
+import { appendJournalEntry, codeSpan, parseBlock, parseInline, parseJournal, parseMemo, setTodoDone, memoTableCells, editJournalEntry, updateBlockMeta, type MemoBlock, type MetaPatch } from './index.js'
 
 const sample = [
   '% ---',
@@ -247,6 +247,12 @@ describe('메모 마크다운', () => {
     expect(parseMemo('#1 이슈\n####### 일곱').map((b) => b.kind)).toEqual(['para'])
     expect(parseInline('`` a`b `` 와 `c`')).toEqual([{ kind: 'code', text: 'a`b' }, { kind: 'text', text: ' 와 ' }, { kind: 'code', text: 'c' }])
   })
+  it('codeSpan: 명령은 $ · 백틱 · 링크 모양이 들어 있어도 원문 그대로 코드 하나로 읽힌다 (12/27 피드백 01:44)', () => {
+    for (const cmd of ['ls -a', 'cat ${TMPDIR:-/tmp}/x "$f/tc"', 'echo `date`', '`pwd`', 'printf "``a``" `b`', "cat <<'E' ```sh ls ``` E", 'echo **a** [b](#/c) \\(x\\)'])
+      expect(parseInline(`앞 ${codeSpan(cmd)} → 허락`)).toEqual([{ kind: 'text', text: '앞 ' }, { kind: 'code', text: cmd }, { kind: 'text', text: ' → 허락' }])
+    expect(codeSpan('a \\\n  b\n')).toBe('`a \\ b`')
+    expect(codeSpan(' \n')).toBe('')
+  })
   it('인용: 이어진 > 줄을 한 덩어리로 읽고 안은 다시 읽는다 (12/2 피드백)', () => {
     expect(parseMemo('앞\n> 차수 5인 꼭짓점\n> - 목록\n뒤')).toEqual([
       { kind: 'para', lines: [[{ kind: 'text', text: '앞' }]] },
@@ -254,6 +260,19 @@ describe('메모 마크다운', () => {
       { kind: 'para', lines: [[{ kind: 'text', text: '뒤' }]] },
     ])
     expect(parseMemo('```\n> 코드 안\n```')).toEqual([{ kind: 'pre', lang: '', text: '> 코드 안' }])
+  })
+  it('굵은 글 안의 코드 · 수식에 든 *는 굵은 글을 끊지 않는다 (12/27 피드백 01:02)', () => {
+    for (const inside of ['파일 `*.ts` 모두', '온도 $T^*$ 값', '온도 \\(T^*\\) 값', '`a*b` 와 $x*y$'])
+      expect(parseInline(`앞 **${inside}** 뒤`)).toEqual([{ kind: 'text', text: '앞 ' }, { kind: 'bold', text: inside }, { kind: 'text', text: ' 뒤' }])
+    // Two bold parts on one line stay two, also with code, money or an unpaired mark in them
+    for (const [a, b] of [['`a`', '`b`'], ['$5', '$6'], ['$x$', '$y$'], ['a \\(', 'b \\)']])
+      expect(parseInline(`**${a}** 와 **${b}**`)).toEqual([{ kind: 'bold', text: a }, { kind: 'text', text: ' 와 ' }, { kind: 'bold', text: b }])
+    expect(parseInline('2 * 3 * 4')).toEqual([{ kind: 'text', text: '2 * 3 * 4' }])
+  })
+  it('닫지 않은 굵은 글이 길어도 읽기가 멈추지 않는다', () => {
+    const start = performance.now()
+    parseInline('**' + '`a` $x$ \\(y\\) '.repeat(400))
+    expect(performance.now() - start).toBeLessThan(1000)
   })
   it('링크: [이름](#/…) · 웹 주소 · 상대 경로만, 그 밖은 글 그대로 (12/2 피드백)', () => {
     expect(parseInline('정리표: [이동표](#/r/demo/task/x) 끝')).toEqual([{ kind: 'text', text: '정리표: ' }, { kind: 'link', text: '이동표', href: '#/r/demo/task/x' }, { kind: 'text', text: ' 끝' }])

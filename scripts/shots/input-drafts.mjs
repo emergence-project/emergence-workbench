@@ -772,8 +772,7 @@ try {
     const sent = await catchWrites(page)
     const answers = () => sent.filter((w) => w.path.endsWith('/answer'))
     await page.goto(new URL(`#/agent/${b.central}`, base).href)
-    const pane = page.locator('[data-ui="작업 현황 칸 버튼"]')
-    if (await pane.getAttribute('aria-pressed') !== 'true') await pane.click()
+    // 중앙은 처음에 작업 현황을 편다. 칸 버튼은 누르지 않는다: 대화를 받기 전에는 꺼져 보여서, 그것을 보고 누르는 사이에 대화가 오면 누름이 펴진 칸을 닫는다 (12/27 CI)
     await page.locator('[data-ui="작업 현황"]').first().waitFor()
     const cards = page.locator('[data-ui="작업 현황 허락 답하기"]')
     const keys = async (...ks) => { for (const k of ks) await page.keyboard.press(k); await delay(200) }

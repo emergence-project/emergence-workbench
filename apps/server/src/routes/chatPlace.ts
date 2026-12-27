@@ -64,7 +64,9 @@ export interface LocalChats { has(id: string): boolean; list(rid?: string, also?
 const locals = new WeakMap<FastifyInstance, LocalChats>()
 export function setLocalChats(app: FastifyInstance, l: LocalChats): void { locals.set(app, l) }
 
-/** 요청 몸의 chat이 이 컴퓨터의 대화인가 (central_help · feedback_add가 보내는 대화 id) */
+/** 카드를 여는 길 가운데 대화 id를 주소가 아니라 몸(chat)에 싣는 것 (feedback_add · guide_propose): 이 컴퓨터의 대화면 넘기지 않는다 */
+const CARD_ADDS = ['/api/agent-central/feedback/add', '/api/agent-central/guide/add']
+/** 요청 몸의 chat이 이 컴퓨터의 대화인가 (central_help · CARD_ADDS가 보내는 대화 id) */
 const localChatIn = (body: unknown, local: LocalChats | undefined): boolean =>
   !!body && typeof body === 'object' && 'chat' in body && typeof body.chat === 'string' && !!local?.has(body.chat)
 
@@ -164,8 +166,8 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
       return reply.status(409).send({ error: t(`이 대화는 이 컴퓨터에서 돌고 중앙은 서버(${name})에서 돌아, 중앙에 청할 수 없습니다. 사용자에게 직접 말하세요`, `This conversation runs on this computer and Central runs on the server (${name}), so Central cannot be asked. Tell the user instead`) })
     }
     // 이 컴퓨터에서 도는 대화의 피드백 카드(feedback_add, 12/2): 카드는 그 대화에 열리니 이 컴퓨터에서 연다.
-    // 전에는 서버로 넘겨 서버가 이 대화를 몰라 「No such conversation」(404)이 돌아왔다 (12/2 피드백 「검수 대화 #2」: 「지금 검수」로 이 컴퓨터에 열린 검수 대화)
-    if (req.method === 'POST' && pathOnly === '/api/agent-central/feedback/add' && localChatIn(req.body, local)) return
+    // 전에는 서버로 넘겨 서버가 이 대화를 몰라 「No such conversation」(404)이 돌아왔다 (12/2 피드백 「검수 대화 #2」: 「지금 검수」로 이 컴퓨터에 열린 검수 대화). 지침 제안 카드(guide_propose)도 같다 (12/27)
+    if (req.method === 'POST' && CARD_ADDS.includes(pathOnly) && localChatIn(req.body, local)) return
     // 새 대화에서 「이 맥」을 고른 것
     if (req.method === 'POST' && pathOnly === '/api/agent-chats' && req.body && typeof req.body === 'object' && 'here' in req.body && req.body.here === true) return
     // 올리는 파일(12/26)은 그 대화가 도는 컴퓨터로: 이 컴퓨터의 대화이거나 「이 맥」을 고른 새 대화면 여기서 받는다

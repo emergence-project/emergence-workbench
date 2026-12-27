@@ -12,6 +12,7 @@
  *   중앙은 일상 일(CI 고치기 · 닫기 · 크리티컬하지 않은 허락)은 스스로 하고, CRITICAL만 사용자에게 「지금 확인할 것」으로 남긴다.
  *   아직 보내지 않은 깨우기는 중앙 대화 파일(wakes)에 두어, 앱이 다시 켜지면 되살려 보낸다 (12/5: 전에는 사라져 중재 요청을 잃었다).
  */
+import { codeSpan } from '@rw/core'
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
 import { APP_RID, CENTRAL_RID, type CentralAnswerBody, type CentralMemo, type CentralKid, type CentralState, type CentralFreshDraft, type CentralHelped, type Chat, type CentralMessageBody, type ChatMessageBody } from '@rw/core/contract/agentChats'
 import type { RequestCloseBody, RequestClosed } from '@rw/core/contract/agentTalk'
@@ -30,8 +31,10 @@ import { AUTO_SEND_MAX, centralBrief } from './centralBrief.js'
 import { sandboxReady } from './agentIsolation.js'
 export { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, type Critical } from './centralBrief.js'
 import { digestOf, kidReport, kidSig } from './agentCentralDigest.js'
-import { setCi } from './agentCi.js'
+import { RECHECK_MS } from './agentCi.js'
 import { lastCrash } from './agentCrash.js'
+import { clip } from './agentPolicy.js'
+import { unseenNames } from './specMerge.js'
 import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
 import { keepWakes, loudWakes, restoreWakes, wakeTextOf, wakesOf, type Wake, type WakeState } from './agentCentralWake.js'
 import { compactions, freshDraft } from './centralFresh.js'
@@ -340,9 +343,9 @@ export class CentralChats extends TalkChats {
   }
 
   /** 깊은 검토가 끝났다 (agentCentralReview.ts): 확인된 것 · 보류로 거절한 합치기 · 실패만 중앙을 깨운다 */
-  protected override reviewed(c: Stored, found: string[], error?: string): void {
-    if (this.takesReview(c, found, error)) return // 맡긴 명세의 조각 (agentEntrust.ts)
-    this.note(c.id, { kind: 'review', text: found.join('\n'), ...(error && { log: error }) }, `review:${c.id}:${this.w().seen.size}`)
+  protected override reviewed(c: Stored, found: string[], error?: string, unseen: readonly string[] = []): void {
+    if (this.takesReview(c, found, error, unseen)) return // 맡긴 명세의 조각 (agentEntrust.ts)
+    this.note(c.id, { kind: 'review', text: found.join('\n'), ...(error && { log: error }), ...(unseen.length && { unseen: unseenNames(unseen) }) }, `review:${c.id}:${this.w().seen.size}`)
   }
 
   /** 고위험 PR을 앱이 저절로 합치지 않았다 (agentFeedbackTick.ts, 12/1): 중앙이 독립 검토와 브리핑을 시작하게 깨운다 */
@@ -409,15 +412,16 @@ export class CentralChats extends TalkChats {
         const live = LIVE.has(k.state)
         // 일하는 중에도 합쳤는지는 본다 (12/25 피드백 「파일 잠금」: 합친 뒤 고친 파일을 계속 잡았다). 중앙에 알리는 것은 차례가 끝난 뒤에
         if (!k.merged && k.pr && k.worktree && k.branch && app.prMerged) {
+          // CI 줄을 거둔 PR(합치지 않고 닫음)은 다시 열어 합칠 때만 바뀐다: 드물게 묻는다
+          if (!k.ci) { if (Date.now() - (this.ciAsked.get(k.id) ?? 0) < RECHECK_MS) continue; this.ciAsked.set(k.id, Date.now()) }
           const m = await app.prMerged(k.worktree, k.branch, k.pr.number)
           if (m) { k.merged = m.sha || 'merged'; this.touch(k) }
         }
         if (k.merged) { if (!live) this.note(k.id, { kind: 'merged' }, `merged:${k.id}`); continue }
-        if (!k.pr || !k.worktree || !k.branch) continue
-        const ck = await app.checks(k.worktree, k.branch)
-        if (setCi(k, ck)) this.touch(k)
-        // 피드백 대화의 CI는 tickFeedback이 그 대화에 바로 다시 보낸다. 일하는 중이면 끝난 뒤에 본다
-        if (k.feedback || live || k.ci !== 'failed') continue
+        if (!k.ci || !k.pr || !k.worktree || !k.branch) continue
+        const ck = await this.followCi(k, app)
+        // 피드백 대화의 CI는 tickFeedback이 그 대화에 바로 다시 보낸다. 일하는 중이면 끝난 뒤에 본다. 적지 않은 결과(열린 PR 없음)로는 알리지 않는다
+        if (k.feedback || live || k.ci !== 'failed' || !ck.done) continue
         const sig = ck.checks.map((x) => `${x.name}:${x.state}:${x.link ?? ''}`).join('|')
         if (sig === k.ciSeen) continue
         k.ciSeen = sig
@@ -467,7 +471,8 @@ export class CentralChats extends TalkChats {
     this.touch(k)
     // 중앙 대화에도 무엇에 어떻게 답했는지 기록으로 남긴다
     const c = this.central()!
-    const what = a.summary.slice(0, 120)
+    // 명령은 원문 그대로 코드로: 글로 두면 $…$가 수식으로, 대화 번호가 링크로 바뀌어 무엇을 허락했는지 읽을 수 없다 (12/27 피드백 01:44)
+    const what = codeSpan(clip(a.summary, 120))
     const yes = b.answer === 'allow'
     c.items.push({ kind: 'text', at: new Date().toISOString(), text: t(`자동: 「${k.title}」의 ${what} → ${yes ? '허락' : '거절'}`, `Automatic: ${yes ? 'allowed' : 'declined'} ${what} in "${k.title}"`) })
     this.touch(c)

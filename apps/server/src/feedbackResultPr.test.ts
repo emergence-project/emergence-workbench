@@ -57,6 +57,7 @@ describe('결과 PR 고르기 (resultPr)', () => {
 
 describe('피드백 대화가 상관없는 둘째 PR을 연 뒤의 처리 기록', () => {
   let tmp: string, fb: string, chats: FeedbackChats, next = 10
+  const merged: string[] = []
   const runner: AgentRunner = async function* (): AsyncIterable<RunEvent> { yield { type: 'result', ok: true } as RunEvent }
   const status = () => (YAML.parse(fs.readFileSync(path.join(fb, 'status.yaml'), 'utf8')) as Record<string, Record<string, unknown>>)[NEW]!
   const idle = (id: string) => vi.waitFor(() => expect(chats.get(id).state).not.toBe('running'))
@@ -69,8 +70,14 @@ describe('피드백 대화가 상관없는 둘째 PR을 연 뒤의 처리 기록
     chats = new FeedbackChats({
       dir: path.join(tmp, 'chats'), runner, limit: 1,
       project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {},
-      app: { ...base, async submit(...a) { return { ...(await base.submit(...a)), ...pr(next) } } },
-      feedback: { dir: fb }, settings: () => ({ ...DEFAULT_AGENT_SETTINGS, feedback: 'manual' }),    })
+      app: {
+        ...base,
+        async submit(...a) { return { ...(await base.submit(...a)), ...pr(next) } },
+        async merge(_dir, branch) { merged.push(branch); return { number: next, sha: 'bbb' } },
+      },
+      feedback: { dir: fb }, settings: () => ({ ...DEFAULT_AGENT_SETTINGS, feedback: 'manual', merge: 'approved' }),
+      prInApp: async (n) => n === 10,
+    })
   })
   afterAll(() => { chats.stopAll(); fs.rmSync(tmp, { recursive: true, force: true }) })
 
@@ -97,6 +104,16 @@ describe('피드백 대화가 상관없는 둘째 PR을 연 뒤의 처리 기록
     expect(status().commit).toBeUndefined()
     await chats.feedbackAnswer(id, { state: '반영', note: '수정 완료', done_when: done })
     expect(status().commit).toBe('#10')
+
+    // 앞서 합친 PR에 ✓를 단다: 지금 PR이 아니므로 번호로 확인한다 (feedbackFixedBy.ts)
+    await chats.feedbackAnswer(id, { done_when: [{ ...done[0]!, app: true }] })
+    expect(status().done_when).toEqual([{ ...done[0]!, app: expect.any(String) }])
+
+    // 「승인한 뒤」 합치기: 지킨 번호(#10)의 승인은 상관없는 #20의 승인이 아니다. 합치지 않고 한 번 알린다
+    setFeedbackReview(fb, NEW, '승인', undefined, new Date(Date.now() + 120_000))
+    await chats.tickFeedback()
+    expect(merged).toEqual([])
+    expect(chats.get(id).items.at(-1)).toMatchObject({ kind: 'text', text: expect.stringMatching(/#10.*#20/) })
 
     // 정말 새 PR로 다시 고쳤으면 첫 줄이 밝힌다
     await chats.feedbackAnswer(id, { state: '반영', note: '수정 완료 (#20)', done_when: done })

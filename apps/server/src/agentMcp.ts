@@ -69,12 +69,12 @@ export function serverRow(name: string, c: Raw, envs: readonly ChatEnv[]): Agent
   return { name, type, where, keys: [...names(c.env), ...names(c.headers)], use: START.every((e) => envs.includes(e)) ? 'all' : useFromEnvs(envs), envs: [...envs] }
 }
 
-/** 명령 줄을 낱말로 (따옴표 안의 빈칸은 한 낱말). 셸을 거치지 않고 Claude Code에 인자로 넘긴다 */
+/**
+ * 명령 줄을 낱말로. 따옴표 안의 빈칸은 한 낱말이고, 낱말 가운데에서 연 따옴표도 그렇다(--dir="/My Folder", 12/27: 전에는 두 낱말로 잘렸다).
+ * 짝이 없는 따옴표와 역슬래시(Windows 경로)는 글자 그대로. 셸을 거치지 않고 Claude Code에 인자로 넘긴다
+ */
 export function splitCommand(line: string): string[] {
-  const out: string[] = []
-  const re = /"([^"]*)"|'([^']*)'|(\S+)/g
-  for (let m = re.exec(line); m; m = re.exec(line)) out.push(m[1] ?? m[2] ?? m[3] ?? '')
-  return out
+  return (line.match(/(?:"[^"]*"|'[^']*'|\S)+/g) ?? []).map((w) => w.replace(/"([^"]*)"|'([^']*)'/g, (_, a?: string, b?: string) => a ?? b ?? ''))
 }
 
 /** `claude mcp add`에 넘길 인자 */

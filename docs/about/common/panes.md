@@ -18,6 +18,7 @@ code:
   - apps/web/src/workspaceLayout.ts
   - apps/web/src/RightSidebar.tsx
   - apps/web/src/RightRail.tsx
+  - apps/web/src/chatRail.tsx
   - apps/web/src/sideWidth.tsx
   - apps/web/src/SectionToc.tsx
   - apps/web/src/pageToc.tsx
@@ -37,6 +38,7 @@ code:
 - 사이드바나 링크로 무엇을 열면 지금 탭이 그 화면으로 바뀝니다(브라우저처럼). ⌘/Ctrl+클릭하면 새 탭으로 열립니다.
 - 오른쪽 레일은 가운데에 열린 것의 면(에이전트 대화 · 정보 · 기록 · 수정 검토)을 골라 오른쪽 사이드바만 바꿉니다. 켜진 패널을 다시 고르면 사이드바가 닫힙니다.
   - 화면에 없는 패널은 고를 수 없습니다. 지식 · 논문 · 작업물 · 앱 문서의 글은 정보와 에이전트 대화, 그 밖의 화면은 에이전트 대화만 있습니다. 수정 검토는 노트 · 개념노트를 열었을 때만 있습니다.
+  - 대화를 연 에이전트 화면의 레일은 그 대화의 패널을 고릅니다. 구분선 위는 이 대화(정보), 아래는 작업 현황 · 변경사항 · 터미널입니다. 중앙 대화에서 단체방이나 토론을 켜면 토론 기록도 아래에 있습니다(12/27).
   - 위젯이 있는 첫 화면(홈 · 프로젝트 · 지식 · 논문 · 작업물)에서는 레일 맨 아래에 「배치 고치기」가 있습니다. 이 단추만 사이드바가 아니라 가운데의 위젯 배치를 고칩니다. 다시 누르면 끝납니다.
 - 두 사이드바 모두 폭을 끌어 바꾸고(200–480px), 처음 폭으로 되돌릴 수 있습니다. 폭은 이 컴퓨터에 기억합니다. 오른쪽 사이드바(정보 · 기록 · 에이전트 패널)의 폭은 하나라, 한 화면에서 바꾸면 다른 화면의 오른쪽 사이드바도 그 폭입니다.
 - 어느 화면의 왼쪽 사이드바든 목록과 목차 두 보기를 둡니다. 목차는 가운데 화면의 제목들(노트나 작업 보고서는 그 절, 앱 소개는 지금 쪽의 절, 그 밖의 화면은 구역 제목)이고, 지금 읽는 절을 스크롤을 따라 표시합니다. 앱 문서에는 「모든 파일」 보기가 하나 더 있습니다. 고른 보기는 다른 노트를 열어도 그대로입니다.
@@ -75,6 +77,10 @@ code:
   - 까닭: 다섯 첫 화면에서 자리가 같고, 화면을 내려도 보인다.
   - 다시 볼 때: 가운데를 바꾸는 단추를 레일에 하나 더 두고 싶어질 때.
   - 출처: 피드백 2026-12-26 01:42, 사용자 승인 시안
+- **대화를 연 에이전트 화면에도 같은 자리에 오른쪽 레일을 둔다.** (2026-12-27)
+  - 까닭: 이 화면에만 레일이 없어서, 패널을 고르는 자리가 화면마다 달랐다.
+  - 다시 볼 때: 레일 폭만큼 좁아진 대화가 불편할 때.
+  - 출처: 피드백 2026-12-26 23:06, 사용자 승인 시안
 
 <!-- en -->
 - The middle can split in two: the **main pane** (the chosen screen) and the **side pane** (a PDF or paper to view alongside). The layout is remembered per project.
@@ -88,6 +94,7 @@ code:
 - When the user opens something from a sidebar or a link, the current tab changes to it (like a browser). ⌘/Ctrl+click opens it in a new tab.
 - The right rail picks a view of what is open in the middle (agent conversation, Info, Records, Edit review) and changes only the right sidebar. Picking the lit panel again closes the sidebar.
   - The user cannot pick a panel the screen does not have. Knowledge, Papers, Outputs and the documents in App docs have Info and the agent conversation; other screens have only the agent conversation. Edit review is there only when a note or a concept note is open.
+  - On the agent screen with a conversation open, the rail picks that conversation's panels. This conversation (info) is above the divider; Work status, Changes and Terminal are below it. When a group room or a debate is on in Central, the debate log is below it too (12/27).
   - On the home screens with widgets (Home, project, Knowledge, Papers, Outputs), "Edit layout" is at the bottom of the rail. It is the only button that edits the widget layout in the middle instead of the sidebar. Click it again to finish.
 - The user can drag both sidebars to change their width (200–480px) and reset them to the first width. The width is remembered on this computer. The right sidebar (Info, Records and Agent panels) has one width, so a change on one screen changes the right sidebar on the other screens too.
 - Every left sidebar has two views, list and Contents. Contents is the headings of the middle screen (the sections of a note or a task report, the sections of the current About page, the area headings of other screens), and it marks the section the user reads as they scroll. App docs has one more view, All files. The chosen view stays when the user opens another note.
@@ -126,3 +133,7 @@ code:
   - Why: it has the same place on all five home screens and stays visible when the user scrolls.
   - Revisit when: another button that changes the middle is wanted on the rail.
   - Source: feedback 2026-12-26 01:42, mockup approved by the user
+- **The agent screen with a conversation open has the right rail in the same place too.** (2026-12-27)
+  - Why: only this screen had no rail, so the place to pick a panel differed between screens.
+  - Revisit when: the conversation, narrower by the width of the rail, becomes uncomfortable.
+  - Source: feedback 2026-12-26 23:06, mockup approved by the user

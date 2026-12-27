@@ -7,7 +7,6 @@
 .agent-side > .rs-col:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .agent-side > .ac-panel { flex: 1; min-height: 0; }
 .kh-side-agent > .rs-col { flex: 1; min-height: 0; }
-.term-title { flex: none; font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text); }
 .term-empty { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1); padding: var(--sp-4); text-align: center; font-size: var(--fs-sm); }
 .term-empty .muted { font-size: var(--fs-xs); }
 .term-empty .btn { margin-top: var(--sp-2); }

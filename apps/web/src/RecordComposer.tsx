@@ -101,7 +101,8 @@ export function RecordComposer({ rid, target, compact = false, pick, origin, onS
     if (pick || busy || !request || request.rid !== rid || request.target.target !== target.target) return
     const next = attachRecordDraft(draft, request.draft, defaultColor)
     const fill = request.fill, text = fill?.text || next.text
-    setDraft(fill ? { ...next, ...(fill.kind === '질문' ? chooseKind({ text, kind: '메모' }, '질문', lastAgent()) : { text, kind: fill.kind }) } : next)
+    // 어느 종류의 ＋든 종류 버튼과 같은 길로: 앞서 누른 「질문 ＋」의 부르기가 메모 · 할 일에 남지 않게
+    setDraft(fill ? { ...next, ...chooseKind({ text, kind: '메모' }, fill.kind, lastAgent()) } : next)
     clearRecordComposerRequest(request.nonce)
     area.current?.focus()
   }, [request, rid, target.target, busy]) // eslint-disable-line react-hooks/exhaustive-deps

@@ -210,7 +210,7 @@ describe('허락 규칙', () => {
     expect(judge(ctx(), 'Bash', { command: 'git push origin main' })).toMatchObject({ kind: 'ask', does: 'outside', once: true })
     expect(judge(ctx(), 'Bash', { command: 'cat /etc/hosts' })).toMatchObject({ does: 'outside' })
     expect(judge(ctx(), 'Bash', { command: 'cat /r/lib/concepts/a.md' }).kind).toBe('allow')
-    expect(judge(ctx(), 'WebFetch', { url: 'https://x' })).toMatchObject({ kind: 'ask', key: 'WebFetch', does: 'web', turnOn: 'web' })
+    expect(judge(ctx(), 'WebFetch', { url: 'https://example.org' })).toMatchObject({ kind: 'ask', key: 'WebFetch', does: 'web', turnOn: 'web' })
     expect(judge(ctx({ auto: () => ({ read: true, run: false, web: true }) }), 'WebSearch', { query: 'x' }).kind).toBe('allow')
     expect(judge(ctx(), 'TodoWrite', {}).kind).toBe('allow')
     expect(judge(ctx(), 'Task', { description: 'look' }).kind).toBe('allow')
@@ -517,7 +517,7 @@ describe('대화 API', () => {
   it('자동 압축 기준 (12/2): 프로젝트 대화는 「그 밖의 대화」의 %를 모델 창(처음은 100만)에 곱해 넘긴다', async () => {
     const c = await create({ text: '요약' })
     await settle(c.id)
-    expect(seen.at(-1)!.compactWindow).toBe(333_000)
+    expect(seen.at(-1)!.compactWindow).toBe(433_000)
     await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { limits: { compactOtherPct: 50, compactCentralPct: 10 } } })
     const d = await create({ text: '요약' })
     await settle(d.id)

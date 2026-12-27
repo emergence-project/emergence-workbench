@@ -51,18 +51,18 @@ export abstract class FeedbackWaitChats extends SharedChats {
       if (last?.sig === sig && at - last.at < RECHECK_MS) continue
       this.waitAsked.set(n, { at, sig })
       try {
-        const { state } = await prs.read(n)
+        const { state, ended } = await prs.read(n)
         if (state === 'open') continue
-        for (const key of keys) if (!this.endWait(fb, key, n, state)) this.waitAsked.delete(n)
+        for (const key of keys) if (!this.endWait(fb, key, n, state, ended)) this.waitAsked.delete(n)
       } catch { this.waitAsked.delete(n) /* gh 오류는 다음 차례에 다시 본다 */ }
     }
   }
 
   /** 기다림 하나를 풀고 그 항목을 맡았던 대화를 깨운다. 그 대화가 일하는 중이라 미뤘으면 false */
-  private endWait(fb: NonNullable<AgentChatsDeps['feedback']>, key: string, n: number, state: 'merged' | 'closed'): boolean {
+  private endWait(fb: NonNullable<AgentChatsDeps['feedback']>, key: string, n: number, state: 'merged' | 'closed', ended?: string): boolean {
     const mine = [...this.chats.values()].filter((c) => keysOf(c).includes(key))
     if (mine.some((c) => LIVE.has(c.state) && !feedbackRests(c))) return false
-    if (!endFeedbackWait(fb.dir, key, n, state)) return true
+    if (!endFeedbackWait(fb.dir, key, n, state, ended ? new Date(ended) : undefined)) return true
     fb.written?.()
     // 맡았던 대화가 이 컴퓨터에 없으면 여느 에이전트 차례처럼 저절로 맡기기(pickFeedback)가 잇는다
     const e = mine.length ? listAllFeedback(fb.dir).find((x) => x.key === key) : undefined
@@ -90,7 +90,7 @@ export abstract class FeedbackWaitChats extends SharedChats {
   }
 
   private async waitView(p: WaitPr, owner?: Stored): Promise<FeedbackWait> {
-    const { head, ...pr } = p
+    const { head, ended, ...pr } = p
     // 고위험인지 읽지 못하면 허락이 필요하다고 본다 (highRisk.ts와 같은 쪽)
     const risk = await this.waitPrs!.risky(pr.number).catch(() => true)
     return { ...pr, risk, ...(owner && { chat: { id: owner.id, title: owner.title } }), sent: !!owner && owner.mergeAsked === askMark(p) }

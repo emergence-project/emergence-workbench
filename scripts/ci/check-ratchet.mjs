@@ -1,5 +1,6 @@
 // 구조 래칫 (2026-10-30, 오르카에서 가져옴): 나빠지는 숫자가 늘지 못하게 한다. 한 번에 다 고치지 않아도 더 나빠지지는 않는다.
 // - 줄 수: 소스 파일(테스트 빼고)이 LINE_LIMIT줄을 넘으면 기준 파일에 적힌 줄 수까지만 된다. 기준에 없는 파일은 LINE_LIMIT까지.
+//   LINE_NOTICE를 넘으면 막지 않고 알리기만 한다(12/26 사용자 결정: 나란히 고친 PR 둘이 합쳐져 한 줄 넘은 것으로 CI가 실패해, 한 줄을 줄이고 다시 돌려야 했다).
 //   줄 수는 LINE_WIDTH자마다 한 줄로 센다(11/27: 기준에 닿은 파일이 한 줄을 900자 넘게 늘려 버텼다. 긴 줄로는 줄 수를 피하지 못하게).
 // - 타입 단언: `as T`(as const 빼고)와 @ts-ignore · @ts-expect-error의 저장소 전체 수가 기준의 합을 넘지 못한다.
 //   파일마다 세면 파일을 나눌 때 옮긴 단언이 새 파일의 '기준 0'에 걸려 실패했다(11/26 실패 3건, 11/27 규칙 점검 ratchet-casts).
@@ -11,7 +12,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const LINE_LIMIT = 600
+/** 이 줄 수를 넘으면 나눌지 보라고 알린다 */
+export const LINE_NOTICE = 600
+/** 이 줄 수를 넘으면 실패한다 */
+export const LINE_LIMIT = 650
 /** 이 글자 수마다 한 줄로 센다 (그보다 긴 줄은 여러 줄) */
 export const LINE_WIDTH = 160
 const BASELINE = 'scripts/ci/ratchet.json'
@@ -48,6 +52,7 @@ export function compare(now, base) {
   const problems = []
   const lower = []
   const over = []
+  const near = []
   for (const [f, m] of Object.entries(now)) {
     const maxLines = Math.max(LINE_LIMIT, base.lines[f] ?? 0)
     if (m.lines > maxLines) {
@@ -55,6 +60,7 @@ export function compare(now, base) {
         ? `${f}: ${m.lines}줄 (기준 ${base.lines[f]}줄, ${LINE_WIDTH}자마다 한 줄로 셈). 늘리지 말고 나누세요.`
         : `${f}: ${m.lines}줄 (한도 ${LINE_LIMIT}줄, ${LINE_WIDTH}자마다 한 줄로 셈). 새로 큰 파일을 만들지 말고 나누세요.`)
     } else if (base.lines[f] && m.lines < base.lines[f]) lower.push(`${f} 줄 수 ${base.lines[f]} → ${m.lines}`)
+    if (m.lines > LINE_NOTICE && m.lines <= LINE_LIMIT) near.push(`${f}: ${m.lines}줄`)
     const maxCasts = base.casts[f] ?? 0
     if (m.casts > maxCasts) over.push(`${f}: 타입 단언 ${m.casts}개 (기준 ${maxCasts}개)`)
     else if (maxCasts && m.casts < maxCasts) lower.push(`${f} 타입 단언 ${maxCasts} → ${m.casts}`)
@@ -63,7 +69,7 @@ export function compare(now, base) {
   const baseTotal = Object.values(base.casts).reduce((n, c) => n + c, 0)
   if (total > baseTotal) problems.push(`타입 단언이 저장소 전체 ${baseTotal}개에서 ${total}개로 늘었습니다. 타입을 좁히거나(zod · 타입 가드) 단언을 늘리지 마세요:\n${over.map((o) => `    ${o}`).join('\n')}`)
   else if (over.length) lower.push(`단언을 옮긴 파일(전체 ${total}/${baseTotal}개라 통과): ${over.join(' · ')}`)
-  return { problems, lower }
+  return { problems, lower, near }
 }
 
 /**
@@ -105,7 +111,8 @@ function main() {
     if (problems.length) { console.error(`아직 넘은 것이 있습니다:\n${problems.map((p) => `  - ${p}`).join('\n')}`); process.exit(1) }
     return
   }
-  const { problems, lower } = compare(now, base)
+  const { problems, lower, near } = compare(now, base)
+  if (near.length) console.log(`${LINE_NOTICE}줄을 넘은 파일이 있습니다. 막지는 않습니다(${LINE_LIMIT}줄을 넘으면 실패). 나눌지 보세요:\n${near.map((n) => `  - ${n}`).join('\n')}`)
   if (lower.length) console.log(`줄어든 것이 있습니다. node scripts/ci/check-ratchet.mjs --update로 기준을 낮추세요:\n${lower.map((l) => `  - ${l}`).join('\n')}`)
   if (problems.length) {
     console.error(`구조 래칫을 넘었습니다 (${BASELINE}):\n${problems.map((p) => `  - ${p}`).join('\n')}`)

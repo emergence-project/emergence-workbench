@@ -178,8 +178,11 @@ export function waitingFor(item: FeedbackItem): number | undefined {
   const e = view(item)
   return e.status?.waits_pr && !['승인', '대기'].includes(stateOf(e)) && !unansweredComments(e).length ? e.status.waits_pr : undefined
 }
-/** 기다리던 PR이 합쳐지거나 닫혀 에이전트가 이어서 할 차례 (새 처리를 적으면 사라진다) */
-const waitOver = (e: FeedbackItem) => !!e.status?.waited_pr && !['승인', '대기'].includes(stateOf(e))
+/**
+ * 기다리던 PR이 합쳐지거나 닫혀 에이전트가 이어서 할 차례 (새 처리를 적으면 사라진다).
+ * PR이 끝난 뒤에 적은 처리가 있으면 끝난 기다림은 남아 있어도 보지 않는다: 한 컴퓨터가 기다림을 끝내는 사이 다른 컴퓨터가 새 처리를 적으면, 칸마다 합친 파일에 둘 다 남는다 (12/27)
+ */
+const waitOver = (e: FeedbackItem) => !!e.status?.waited_pr && !(e.status.handled_at && e.status.handled_at > e.status.waited_pr.at) && !['승인', '대기'].includes(stateOf(e))
 
 /** 다음에 할 사람에 따라 모든 항목을 겹치지 않는 네 상태로 나눈다. 확인 필요 = 사용자 차례, 대기 = 에이전트 차례, 기다림 = 다른 PR을 기다림(누구의 차례도 아님) */
 export function feedbackBucket(item: FeedbackItem, now = Date.now()): FeedbackBucket {

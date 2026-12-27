@@ -10,6 +10,7 @@ import { fileCache } from './readCache.js'
 import { readMockups, readReplies, readRevisions } from './feedbackMockups.js'
 import { appWithStateError, carrySpec, freshAppMarks, hasSpec, newVersionAt, readReportEdit, readSpec, specToWrite, type SpecIn } from './feedbackSpec.js'
 import { unconfirmedAnswerError } from './feedbackGate.js'
+import { sameReport } from './feedbackSameReport.js'
 import { agentTurns, asksUser, stamp as coreStamp, withCentralAsk } from '@rw/core'
 import { FEEDBACK_KINDS, FEEDBACK_STATES, FEEDBACK_VERDICTS, FeedbackStatus as FeedbackStatusShape, type FeedbackComment, type FeedbackEntry, type FeedbackItem as FeedbackListItem, type FeedbackKind, type FeedbackMiss, type FeedbackPickableKind, type FeedbackReview, type FeedbackState, type FeedbackStatus, type FeedbackVerdict, type FeedbackVerdictEntry } from '@rw/core/contract/feedback'
 export { publishFeedback, unpublishedFeedback, changedEntries, PublishError, feedbackAccount, adoptLocalFeedback } from './feedbackPublish.js'
@@ -387,6 +388,7 @@ export function readFeedbackStatus(dir: string): Map<string, FeedbackStatus> {
 /**
  * 모든 날짜의 피드백과 처리 기록. 최근 것부터. n은 같은 날 같은 키(분·부위) 중 몇 번째인지 (고치기·지우기에 씀).
  * 처리 기록에 merged_into가 있고 그 대표 항목이 있으면, 목록에서 빼고 대표 항목의 merged에 붙인다.
+ * 같은 에이전트 제안(보고 id)을 두 번 받아 생긴 항목도 적힌 것 없이 처음 항목에 붙인다(sameReport, 12/27)
  */
 export function listAllFeedback(dir: string): FeedbackListItem[] {
   if (!fs.existsSync(dir)) return []
@@ -417,9 +419,12 @@ export function listAllFeedback(dir: string): FeedbackListItem[] {
   // 맥 피드백과 미리보기 댓글을 섞어 최근 것부터 (같은 시각이면 파일에 적힌 뒤의 것이 먼저)
   all.reverse().sort((a, b) => `${b.item.date} ${b.item.time}`.localeCompare(`${a.item.date} ${a.item.time}`))
   const byKey = new Map(all.map((x) => [x.key, x.item]))
+  const again = sameReport(all.map((x) => x.item))
   const out: FeedbackListItem[] = []
   for (const { item } of all) {
-    const rep = item.status?.merged_into ? byKey.get(item.status.merged_into) : undefined
+    const first = again.get(item)
+    const into = first ? first.status?.merged_into ?? first.key : item.status?.merged_into
+    const rep = into ? byKey.get(into) ?? first : undefined
     if (!rep || rep === item) { out.push(item); continue }
     const { date, time, kind, target, text, n, picture, source } = item
     rep.merged = [...(rep.merged ?? []), { date, time, kind, target, text, n, ...(picture && { picture }), ...(source && { source }) }]
@@ -526,13 +531,17 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
 
 /**
  * 기다리던 PR이 합쳐지거나 닫혔다 (명세 145): 기다림을 지우고 waited_pr을 적어 에이전트 차례로 돌린다. 처리의 다른 칸은 그대로 둔다.
- * 지금 파일이 그 PR을 기다리고 있을 때만 적는다 (읽는 사이 새 처리를 적었으면 false)
+ * 지금 파일이 그 PR을 기다리고 있을 때만 적는다 (읽는 사이 새 처리를 적었으면 false).
+ * ended = PR이 끝난 때. 알아챈 때를 적으면 두 컴퓨터가 저마다 다른 값을 적어 status.yaml이 부딪힌다 (12/27).
+ * 처리를 적는 사이 PR이 끝났으면 처리한 때를 적는다: 처리보다 앞선 때는 이미 이어서 처리한 것으로 읽힌다 (feedback-buckets.ts waitOver)
  */
-export function endFeedbackWait(dir: string, key: string, number: number, state: 'merged' | 'closed', now = new Date()): boolean {
-  if (readFeedbackStatus(dir).get(key)?.waits_pr !== number) return false
+export function endFeedbackWait(dir: string, key: string, number: number, state: 'merged' | 'closed', ended = new Date()): boolean {
+  const st = readFeedbackStatus(dir).get(key)
+  if (st?.waits_pr !== number) return false
+  const at = stamp(ended), handled = st.handled_at ?? ''
   return editYamlFile(dir, STATUS_FILE, (doc) => {
     doc.deleteIn([key, 'waits_pr'])
-    doc.setIn([key, 'waited_pr'], doc.createNode({ number, state, at: stamp(now) }))
+    doc.setIn([key, 'waited_pr'], doc.createNode({ number, state, at: handled > at ? handled : at }))
     return true
   })
 }

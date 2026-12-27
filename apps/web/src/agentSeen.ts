@@ -86,14 +86,17 @@ export const isOnScreen = (id: string) => onScreen.has(id)
 /** 사용자가 지금 보고 있는 대화인가: 앱 창을 보고 있고 그 대화가 화면에 떠 있음. 새로 기다려도 소리를 내지 않는다 */
 export const isWatching = (id: string) => isOnScreen(id) && appInView()
 
-/** 대화 화면이 떠 있고 창을 보고 있을 때 본 것으로 남긴다 (창을 보지 않으면 다시 볼 때) */
-export function useMarkSeen(id: string, updated: string | undefined) {
-  useEffect(() => putOnScreen(id), [id])
+/**
+ * 대화 화면이 떠 있고 창을 보고 있을 때 본 것으로 남긴다 (창을 보지 않으면 다시 볼 때).
+ * shown = 화면에 보이는가: 작업 화면은 뒤에 있는 탭도 그려 두므로(Workspace.tsx), 그런 대화는 떠 있는 것도 본 것도 아니다 (12/27)
+ */
+export function useMarkSeen(id: string, updated: string | undefined, shown = true) {
+  useEffect(() => (shown ? putOnScreen(id) : undefined), [id, shown])
   useEffect(() => {
-    if (!updated) return
+    if (!updated || !shown) return
     const mark = () => markSeen(id, updated)
     if (document.hasFocus()) { mark(); return }
     window.addEventListener('focus', mark, { once: true })
     return () => window.removeEventListener('focus', mark)
-  }, [id, updated])
+  }, [id, updated, shown])
 }
