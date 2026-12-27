@@ -124,6 +124,8 @@ export function researchApi(rid: string) {
     openMaterial: (name: string) => req(`${base}/materials/${enc(name)}/open`, { method: 'POST' }).then((r) => json<Ok>(r)),
     /** 기록 글 속 저장소 경로 찾기 (옮긴 곳 · 지운 파일까지, body면 글 파일의 내용도) */
     repoFile: (path: string, body = false) => req(`${base}/file?path=${enc(path)}${body ? '&body=1' : ''}`).then((r) => json<RepoFile>(r)),
+    /** 파일 탭에서 고친 글 저장. 읽은 뒤 바뀌었으면 ConflictError */
+    saveRepoFile: (path: string, text: string, baseHash: string) => req(`${base}/file`, send('PUT', { path, text, baseHash })).then((r) => json<RepoFile>(r)),
     /** 노트에 적힌 커밋 번호 가운데 GitHub에서 열리는 것 */
     repoCommits: (shas: string[]) => req(`${base}/commits?sha=${shas.map(enc).join(',')}`).then((r) => json<RepoCommits>(r)),
     /** 프로젝트 정보 › 파일: 저장소 파일 목록과 커밋 안 한 변경 */
