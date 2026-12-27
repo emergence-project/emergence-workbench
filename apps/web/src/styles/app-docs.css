@@ -112,7 +112,7 @@
 .ad-pick > input { flex: none; margin: 0; accent-color: var(--text); transform: translateY(1px); }
 .ad-pick-text { flex: 1; min-width: 0; }
 .ad-pick-sub { display: block; color: var(--text-2); overflow-wrap: anywhere; }
-.ad-pick-text > .ad-pick-facts { grid-template-columns: max-content minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); margin: var(--sp-2) 0 0; }
+.ad-pick-text > .ad-pick-facts { grid-template-columns: max-content minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); margin: var(--sp-2) 0 0; padding: 0; border: 0; background: none; }
 .ad-pick-facts > dd { margin: 0; }
 .ad-board-bar { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) 0; border-top: 1px solid var(--line); background: var(--bg); }
 .ad-board-bar > .now-text { flex: 1; min-width: 0; }
