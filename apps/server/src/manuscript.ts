@@ -187,13 +187,13 @@ export function allManuscripts(wb: Workbench): ManuscriptInfo[] {
  * 어느 메인 노트에 속한 파일만 (main.tex와 \input한 장·부록). 그 밖은 거절.
  * 주인 주제를 바꿔 노트 폴더가 옮겨 간 뒤의 옛 경로(열어 둔 화면)는 지금 자리의 같은 파일로 읽고 쓴다
  */
-function partOf(wb: Workbench, file: string): { abs: string; key: string } {
+function partOf(wb: Workbench, file: string): { abs: string; key: string; movedTo?: string } {
   const all = allManuscripts(wb)
   const exact = all.find((info) => file === info.main || info.parts.some((p) => p.file === file))
   if (exact) return { abs: path.join(wb.repo, file), key: exact.key }
   for (const info of all) {
     const now = [info.main, ...info.parts.map((p) => p.file)].find((f) => sameNoteFile(f, file))
-    if (now) return { abs: path.join(wb.repo, now), key: info.key }
+    if (now) return { abs: path.join(wb.repo, now), key: info.key, movedTo: now.split(path.sep).join('/') }
   }
   throw new WorkbenchError(400, notPart(file))
 }
@@ -219,10 +219,11 @@ export function noteAsset(wb: Workbench, file: string, name: string, outputs?: s
   return real
 }
 
-export function readPart(wb: Workbench, file: string): { content: string; hash: string } {
+export function readPart(wb: Workbench, file: string): { content: string; hash: string; movedTo?: string } {
+  const { abs, movedTo } = partOf(wb, file)
   // 링크를 따라간 실제 파일도 연구 저장소 안이어야 한다 (보안 검토 L1)
-  const content = fs.readFileSync(assertRealInside(wb.repo, partFile(wb, file), notPart(file)), 'utf8')
-  return { content, hash: hashOf(content) }
+  const content = fs.readFileSync(assertRealInside(wb.repo, abs, notPart(file)), 'utf8')
+  return { content, hash: hashOf(content), ...(movedTo && { movedTo }) }
 }
 
 export function writePart(wb: Workbench, file: string, content: string, baseHash: string): SaveResult {
