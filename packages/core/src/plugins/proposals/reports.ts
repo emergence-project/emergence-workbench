@@ -15,8 +15,6 @@ import { foldText } from '../../find-text.js'
 export const REPORT_DIR = 'reports'
 export const SCREEN_DIR = 'screening'
 export const ANSWER_DIR = 'report-answers'
-/** 검수 한 번에 올릴 수 있는 수 */
-export const RAISE_MAX = 5
 /** 정기 검수 시각, 그리고 기다리지 않고 검수하는 대기 수 */
 export const SCREEN_AT = '22:00'
 export const SCREEN_WAITING = 8

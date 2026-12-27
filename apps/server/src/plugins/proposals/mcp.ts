@@ -8,7 +8,7 @@
 import { z } from 'zod'
 import { EVIDENCE_KINDS, REPORT_KINDS, REPORT_LEVELS, REPORT_TYPES, REPORT_URGENCIES, Reports, SCREEN_BATCH, SCREEN_VERDICTS } from '@rw/core/contract/proposals'
 import { ACCEPT_MAX, AcceptAsked } from '@rw/core/contract/acceptCard'
-import { PROPOSAL_CRITERIA, RAISE_MAX, resultsText } from '@rw/core/plugins/proposals'
+import { PROPOSAL_CRITERIA, resultsText } from '@rw/core/plugins/proposals'
 import type { McpDeps } from '../index.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 
@@ -91,10 +91,10 @@ export function registerProposalTools(server: McpServer, deps: McpDeps): void {
     title: 'Screen reports',
     description: [
       'Record your verdict on one or more reports. Give one item for each report.',
-      `올림 (raise): the user sees it. At most ${RAISE_MAX} in this screening.`,
+      '올림 (raise): the user sees it. Raise every report that meets the criteria. The number has no limit.',
       '합침 (merge): the same problem is already reported. Give into: the report id or the feedback key. Do not merge into a feedback item that is already done: the app refuses it.',
       '거름 (drop): the report fails a criterion. Give criterion: the number (1-5).',
-      '보류 (hold): you could not check the evidence. The next screening checks it again.',
+      '보류 (hold): you could not check the evidence. The next screening checks it again. Do not hold a report because of the number of raised reports.',
       'reasons: one to five lines, one fact each. They show as a numbered list in the 검수 row of the report. Give type, importance and urgency only when you change them.',
       'If one item is wrong, the app records nothing. Then fix the item and call again.',
       'If the user says in this conversation that one of your verdicts is wrong, check it again and call feedback_screen for that report with the new verdict. This works only for verdicts of this conversation, only after the user wrote here, and not after the user accepted, rejected or restored the report.',
@@ -125,7 +125,7 @@ export function registerProposalTools(server: McpServer, deps: McpDeps): void {
       'Open one card that asks the user to accept reports as feedback. Use it only when the user says in this conversation that they want to accept reports.',
       'Put all the reports the user named in one call. The card lists them, and the user can leave some out.',
       'This tool accepts nothing. Only the user answers the card; you cannot. The answer comes with the next message.',
-      `A raised (올림) or waiting (대기, 보류) report can be accepted. The limit of ${RAISE_MAX} raised reports does not count here. A dropped report cannot: judge it again first.`,
+      'A raised (올림) or waiting (대기, 보류) report can be accepted. A dropped report cannot: judge it again first.',
       'A new card replaces the open one.',
     ].join('\n'),
     inputSchema: { ids: z.array(z.string().min(1).max(60)).min(1).max(ACCEPT_MAX).describe('Report ids (r-...) that the user wants to accept') },
