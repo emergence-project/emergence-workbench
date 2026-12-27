@@ -45,6 +45,9 @@ code:
   - 서버를 정하지 않았으면 맥마다 제 값으로 맡고, 여러 맥에서 켜 두면 먼저 맡은 컴퓨터만 맡습니다(맡은 컴퓨터를 개인 저장소에 적어 올립니다).
 - 맥이 꺼져 있어도 claude.ai의 정기 작업이 에이전트 차례인 피드백을 답하고 고칩니다(밤에 한 번, 낮에는 요청할 때만). 설정 › 에이전트 › 앱 피드백의 「클라우드에서 처리」로 켜고 끄며, 그 값은 개인 저장소의 `feedback/cloud.yaml`에 적혀 두 컴퓨터와 정기 작업이 함께 읽습니다. 켜 두어도 맥의 자동 처리는 돌고, 먼저 맡은 쪽만 그 항목을 맡습니다(11/20).
 - 정기 작업이나 대화가 처리를 시작하면 그 항목을 맡았다고 `feedback/handoff.yaml`에 적어 올리고, 다른 곳은 그 항목을 건너뜁니다. 맡은 항목에는 누가 언제 맡았는지와 저절로 풀리는 때가 보입니다. 맡은 쪽이 끝내지 못하고 사라져도 세 시간 뒤 풀리고, 기다리지 않으려면 바로 풉니다(11/9).
+  - 한 컴퓨터가 맡은 항목은 다른 컴퓨터의 에이전트가 맡지 않습니다(12/27 사용자 결정 「한 컴퓨터가 맡으면 다른 컴퓨터의 에이전트는 맡으면 안되」).
+  - 두 곳이 거의 동시에 적으면 먼저 올린 쪽이 맡습니다. 대화가 일하는 동안에는 맡음이 저절로 늘어나, 세 시간이 넘게 걸려도 다른 곳이 맡지 않습니다(12/27).
+  - 일하는 중에 새 코멘트가 와도 맡은 곳이 이어 합니다. 앱의 대화는 답을 적은 뒤에도 맡음이 풀릴 때까지(최대 세 시간) 그 항목을 지키고(사용자 결정), 정기 작업 · 앱 밖 에이전트 · 돕는 맥의 맡음은 답을 적은 뒤 사용자가 다시 손대면 끝납니다(12/27).
 ### 목적
 - 쌓인 피드백을 사용자가 하나하나 맡기지 않아도 에이전트가 처리하고, 여러 곳이 같은 항목을 두 번 고치지 않습니다.
 ### 의도
@@ -103,6 +106,9 @@ code:
   - Without a server, each Mac uses its own value, and with it on in several Macs only the computer that claims an item first takes it (the claiming computer is written to the personal repository).
 - Even with the Macs off, a scheduled task on claude.ai answers and fixes feedback on the agent's turn (once a night; during the day only when the user asks). Turn it on or off with "Handle in the cloud" in Settings › Agents › App feedback; the value is written to `feedback/cloud.yaml` in the personal repository, which both computers and the task read. Auto handling on the Macs keeps running while it is on, and whichever side claims an item first takes it (11/20).
 - When the scheduled task or a conversation starts handling, it writes to `feedback/handoff.yaml` that it took the item and pushes it, and others skip that item. A taken item shows who took it, when, and when the claim lapses. If the taker vanishes before finishing, the claim lapses after three hours; to not wait, the user releases it at once (11/9).
+  - An item one computer has claimed is not taken by an agent on another computer (12/27 user decision: "once one computer takes it, agents on other computers must not").
+  - When two places write a claim at almost the same time, the one that pushed first has it. While a conversation works, its claim is extended on its own, so no other place takes the item even when the work goes past three hours (12/27).
+  - A new comment during the work does not free the item: whoever claimed it carries on. A conversation in the app keeps the item until the claim lapses (three hours at most), also after it has answered (user decision). A claim by the scheduled task, an agent outside the app or a helping Mac ends when the user touches the item again after the answer (12/27).
 ### Purpose
 - Agents handle piled-up feedback without the user handing off each item, and several places never fix the same item twice.
 ### Intent

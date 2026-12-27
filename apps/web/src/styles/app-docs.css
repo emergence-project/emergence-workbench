@@ -97,11 +97,31 @@
 .ad-next { margin: var(--sp-5) 0 0; }
 @media (max-width: 760px) { .ad-home { grid-template-columns: minmax(0, 1fr); } }
 
+/* 정할 것 (AskBoard.tsx): 줄마다 물음 하나, 펼친 물음의 선택지, 맨 아래에 붙는 저장 줄 */
+.ad-board-open { display: grid; gap: var(--sp-3); }
+.ad-board-why { color: var(--text-2); }
+.ad-board-why > .ob-md > :first-child { margin-top: 0; }
+.ad-board-why > .ob-md > :last-child { margin-bottom: 0; }
+.ad-board-now { flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
+.ad-picks:not(.is-side) { border: 1px solid var(--card-line); border-radius: var(--r-lg); overflow: hidden; }
+.ad-picks.is-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+.ad-picks.is-side > [data-ui="직접 쓰기"] { grid-column: 1 / -1; }
+.ad-picks > .ad-pick { display: flex; flex-direction: row; align-items: baseline; gap: var(--sp-2); margin: 0; }
+.ad-picks:not(.is-side) > .ad-pick { padding: var(--sp-3) var(--card-pad-x); }
+.ad-picks:not(.is-side) > .ad-pick + .ad-pick { border-top: 1px solid var(--line); }
+.ad-pick.on { background: var(--bg-hover); }
+.ad-pick:has(> input) { cursor: pointer; }
+.ad-pick > input { flex: none; margin: 0; accent-color: var(--text); transform: translateY(1px); }
+.ad-pick-text { flex: 1; min-width: 0; }
+.ad-pick-sub { display: block; color: var(--text-2); overflow-wrap: anywhere; }
+.ad-pick-text > .ad-pick-facts { grid-template-columns: max-content minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); margin: var(--sp-2) 0 0; padding: 0; border: 0; background: none; }
+.ad-pick-facts > dd { margin: 0; }
+.ad-board-bar { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) 0; border-top: 1px solid var(--line); background: var(--bg); }
+.ad-board-bar > .now-text { flex: 1; min-width: 0; }
+.ad-board-bar .ad-line-title, .ad-board-bar .ad-line-sub { display: block; }
+@media (max-width: 760px) { .ad-picks.is-side { grid-template-columns: minmax(0, 1fr); } }
+
 /* 진행과 판단 (명세 133 PR 7) */
-.ad-ask { padding: var(--sp-3) 0; }
-.ad-ask > .ad-sum { display: block; margin: var(--sp-1) 0 0; }
-.ad-ask > .info-list { margin: var(--sp-2) 0 0; }
-.ad-ask-more { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin: var(--sp-2) 0 0; }
 .ad-judged > .info-row { align-items: flex-start; }
 .ad-judged-more { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); padding: 0 0 var(--sp-3) var(--sp-5); }
 .ad-judged-more > .ad-todo { align-self: stretch; padding: 0; }

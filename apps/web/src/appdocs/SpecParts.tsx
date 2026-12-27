@@ -4,7 +4,7 @@ import { monthDay } from '../format'
 import { t } from '../i18n'
 import { ObsidianMarkdown, type RenderOptions } from '../ObsidianMarkdown'
 import { TextButton } from '../parts/Button'
-import { SpecAsk } from './Ask'
+import { SpecAsks } from './AskBoard'
 import { CourseAsks, CourseJudged, courseRows, CourseTop, ProgressMarks, ProgressRows, type CourseProps } from './Course'
 import { Fold } from './docParts'
 import type { DocsModel } from './model'
@@ -15,8 +15,8 @@ export const PART_NAMES: Record<ReportName, string> = {
   '작업 계획': t('작업 계획', 'Work plan'), '완료 조건': t('완료 조건', 'Done when'), '하지 않을 것': t('하지 않을 것', 'Not doing'), '건드릴 영역': t('건드릴 영역', 'Areas touched'), 참고: t('참고', 'Notes'), 승인: t('승인', 'Approval'),
 }
 type Part = SpecReport['parts'][number]
-/** 물음의 답이 갈 곳: 이 글이나 그 초안, 맡은 대화 */
-export interface AnswerAt { model: DocsModel; path: string; from: string | undefined; chat: string | undefined }
+/** 물음의 답이 갈 곳: 이 글이나 그 초안 */
+export interface AnswerAt { model: DocsModel; path: string; from: string | undefined }
 interface PartsProps { answer: AnswerAt; report: SpecReport; spec: SpecDoc; risk: string[]; opts: RenderOptions; /** 승인한 명세의 진행 (Course.tsx) */ course: CourseProps | null; /** 앱이 적는 것: 고위험 파일 · 견준 결과 */ facts: ReactNode; /** 「앱에서 승인」을 누를 수 있다: 누르기 전에 읽을 칸을 펼친다 */ again: boolean; /** 그 번호의 빈 칸을 연다. 고칠 수 없는 글이면 없다 */ onWrite: ((n: number) => void) | undefined }
 
 /** 더 승인할 것이 없는 명세: 읽을 것이 「승인할 내용」에서 진행으로 바뀐다. 승인한 뒤 글이 바뀌었거나 앱에서 한 번 더 승인할 명세는 읽고 승인해야 하므로 아니다 */
@@ -80,7 +80,7 @@ function Decide({ part, asks, answer, opts }: { part: Part; asks: ReturnType<typ
   const rest = withoutQuestions(part.text ?? '', asks.map((x) => x.q.id))
   return <OpenPart part={part} n={asks.length}>
     {rest && <ObsidianMarkdown text={rest} options={opts} />}
-    <ul className="info-list ag-plain ad-lines">{asks.map(({ id, q }) => <SpecAsk key={id} {...answer} id={id} q={q} opts={opts} />)}</ul>
+    <SpecAsks {...answer} asks={asks} opts={opts} />
   </OpenPart>
 }
 

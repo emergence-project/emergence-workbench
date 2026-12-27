@@ -144,6 +144,8 @@ export abstract class AgentChatsBase {
 
   /** 고위험 PR을 카드 없이 합쳐도 되나. 검토를 하는 쪽(agentCentralReview.ts)이 답한다. 모르면 undefined: 묻는다 */
   protected specMerge(_c: Stored, _risk: MergeRisk): Promise<Cleared | undefined> { return Promise.resolve(undefined) }
+  /** 앱 저장소의 PR을 읽고 닫는 곳 (prClose.ts, 길이 정한다). 없으면 pr_close는 닫지 않는다 */
+  closePrs?: import('./prClose.js').ClosePrs
 
   /** 그 대화의 실행기 */
   protected runnerFor(c: Stored): AgentRunner { return this.otherRunner(c.agent) ?? this.deps.runner }

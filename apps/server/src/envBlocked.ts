@@ -32,8 +32,8 @@ const TRUST_SAY = 'The sandbox does not let programs ask the macOS certificate s
 export type BlockedKind = ChatEnv
 /** 앱의 도구가 맡는 일 (실제로 돈 git · gh 조각 → 도구). 대화 종류마다 있는 도구만 */
 const APP_TOOLS: Record<BlockedKind, readonly (readonly [RegExp, string])[]> = {
-  app: [[/^gh pr merge\b/, 'app_merge'], [/^gh (pr checks|run)\b/, 'app_checks'], [/^git push\b|^gh pr create\b/, 'app_submit'], [/^git (fetch|pull)\b/, 'app_sync'], [/^gh /, 'gh_read']],
-  central: [[/^git (fetch|pull)\b/, 'repos_pull'], [/^gh /, 'gh_read']],
+  app: [[/^gh pr merge\b/, 'app_merge'], [/^gh pr close\b/, 'pr_close'], [/^gh (pr checks|run)\b/, 'app_checks'], [/^git push\b|^gh pr create\b/, 'app_submit'], [/^git (fetch|pull)\b/, 'app_sync'], [/^gh /, 'gh_read']],
+  central: [[/^git (fetch|pull)\b/, 'repos_pull'], [/^gh pr close\b/, 'pr_close'], [/^gh /, 'gh_read']],
   project: [[/^git push\b|^gh pr\b/, 'confirm_ask']],
 }
 /** 줄에서 git · gh 를 돌리는 조각만: 찾는 말이나 커밋 글에 든 낱말로 엉뚱한 도구를 권하지 않는다 (12/27 검토) */
