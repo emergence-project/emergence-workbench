@@ -343,6 +343,24 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
       expect(g(top, 'for-each-ref')).toBe(was)
       for (const cwd of [tree, path.join(top, 'sub')]) { fs.writeFileSync(path.join(cwd, 'a'), 'a'); await commitInBox(cwd, cfg, ['a'], 'good', open); expect(g(cwd, 'log', '-1', '--format=%s')).toBe('good') }
     })
+    it('작업 폴더 밖의 본체에는 커밋이 쓰는 자리만 쓴다: 본체로 꾸민 폴더 안의 다른 저장소, 훅 · 설정에는 쓰지 못한다', () => {
+      const own = '/r/top/.git/worktrees/w', common = '/r/top/.git'
+      const writes = (body: { gitDir: string; commonDir: string }) => {
+        const rules = gitProfile(proj, cfg, { body }).split('\n').filter((l) => /^\((allow|deny) file-write\*/.test(l))
+        // 격리처럼 뒤의 줄이 이긴다
+        return (p: string) => rules.reduce((on, l) => {
+          const hit = l === '(deny file-write*)' || [...l.matchAll(/\(subpath "([^"]+)"\)/g)].some((m) => p === m[1] || p.startsWith(`${m[1]}/`)) || [...l.matchAll(/\(regex #"([^"]+)"\)/g)].some((m) => new RegExp(m[1]!).test(p))
+          return hit ? l.startsWith('(allow') : on
+        }, true)
+      }
+      const tree = writes({ gitDir: own, commonDir: common })
+      for (const p of [`${common}/objects/ab/c`, `${common}/refs/heads/w.lock`, `${common}/logs/refs/heads/w`, `${common}/packed-refs.lock`, `${own}/index.lock`, `${own}/next-index-1.lock`, `${own}/HEAD`, `${own}/COMMIT_EDITMSG`, `${own}/logs/HEAD`]) expect(tree(p), p).toBe(true)
+      for (const p of [`${common}/HEAD`, `${common}/index`, `${common}/config`, `${common}/Hooks/pre-commit`, `${common}/worktrees/x/HEAD`, `${own}/commondir`, `${own}/gitdir`, `${own}/config.worktree`, '/r/top/a']) expect(tree(p), p).toBe(false)
+      const sub = writes({ gitDir: '/r/top/.git/modules/s', commonDir: '/r/top/.git/modules/s' })
+      expect([sub('/r/top/.git/modules/s/index.lock'), sub('/r/top/.git/modules/s/objects/a'), sub('/r/top/.git/modules/s/config'), sub('/r/top/.git/index')]).toEqual([true, true, false, false])
+      const fake = writes({ gitDir: '/r/side/in', commonDir: '/r/side/in' })
+      for (const p of ['/r/side/in/theirs/.git/refs/heads/main', '/r/side/in/logs/theirs/.git/HEAD', '/r/side/in/objects/x/.GIT/index', '/r/side/in/theirs/a']) expect(fake(p), p).toBe(false)
+    })
     it.runIf(canBox)('커밋이 실패하면 앱이 올린 것만 되돌리고, 전부터 올라 있던 것은 그대로 둔다', async () => {
       const repo = mk(home, 'commit3'), g = (...a: string[]) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8' }).trim(), put = (f: string, s: string) => fs.writeFileSync(path.join(repo, f), s)
       g('init', '-q'); named(repo); mk(repo, 'sub')

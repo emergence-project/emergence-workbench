@@ -29,7 +29,7 @@ export async function commitInBox(repo: string, configDir: string, files: string
   if (bad.length) throw new WorkbenchError(400, t(`커밋할 수 없는 경로입니다: ${bad.join(', ')}`, `These paths cannot be committed: ${bad.join(', ')}`))
   if (!files.length) throw new WorkbenchError(400, t('커밋할 파일을 적으세요', 'Name the files to commit'))
   // 꾸민 .git 파일이 가리키는 다른 저장소에 커밋하지 않게: git을 부르기 전에, 밖의 git 폴더가 이 폴더를 되가리키는지 본다
-  const { commonDir, foreign } = ownGitDirs(repo), also = commonDir && !isInside(fs.realpathSync.native(repo), commonDir) ? commonDir : undefined
+  const { gitDir, commonDir, foreign } = ownGitDirs(repo), body = gitDir && commonDir && !isInside(fs.realpathSync.native(repo), commonDir) ? { gitDir, commonDir } : undefined
   if (foreign) throw new WorkbenchError(409, t('작업 폴더의 .git이 가리키는 git 폴더에 이 작업 폴더의 기록이 없어 커밋하지 않았습니다. worktree를 옮겼으면 git worktree repair를, git 폴더를 따로 두었으면 그 설정의 core.worktree에 이 작업 폴더를 적으세요', 'Nothing was committed: the git folder that .git points to has no record of this work folder. If the worktree was moved, run git worktree repair; if the git folder is kept elsewhere, set core.worktree in its config to this work folder'))
   const top = await git(repo, ['rev-parse', '--show-toplevel']).catch(() => '')
   if (!top) throw new WorkbenchError(409, t('git 저장소가 아닙니다', 'This is not a git repository'))
@@ -43,7 +43,7 @@ export async function commitInBox(repo: string, configDir: string, files: string
   const taken = paths.flatMap((p) => { const by = held(p); return by === undefined ? [] : [`${p} (${by})`] })
   if (taken.length) throw new WorkbenchError(409, t(`다른 대화가 고치는 중인 파일이라 커밋하지 않았습니다: ${taken.join(', ')}`, `Nothing was committed: another conversation is editing these files: ${taken.join(', ')}`))
   // 이 서버가 이미 격리 안이면(에이전트가 돌리는 시험) 겹쳐 띄울 수 없다. 자식도 그 안이다
-  const wrap = process.platform === 'darwin' && process.env.SANDBOX_RUNTIME !== '1' ? { file: '/usr/bin/sandbox-exec', args: ['-p', gitProfile(repo, configDir, { wall, ...(also && { also }) }), gitHere().git] } : { file: gitHere().git, args: [] }
+  const wrap = process.platform === 'darwin' && process.env.SANDBOX_RUNTIME !== '1' ? { file: '/usr/bin/sandbox-exec', args: ['-p', gitProfile(repo, configDir, { wall, ...(body && { body }) }), gitHere().git] } : { file: gitHere().git, args: [] }
   const who = agentAuthor('codex')
   const run = (args: string[], input = '') => new Promise<void>((ok, no) => {
     execFile(wrap.file, [...wrap.args, ...QUIET, '-C', repo, ...args], { cwd: '/', timeout: 120_000, env: { ...process.env, ...gitIdentityEnv(), GIT_LITERAL_PATHSPECS: '1' } }, (e, _out, err) => (e ? no(new WorkbenchError(409, `${t('커밋하지 못했습니다', 'Could not commit')}: ${(err || e.message).trim().slice(-500)}`)) : ok())).stdin?.on('error', () => undefined).end(input)

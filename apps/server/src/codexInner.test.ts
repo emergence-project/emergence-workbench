@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { sandboxFor } from './agentSandbox.js'
+import { ownGitDirs, sandboxFor } from './agentSandbox.js'
 import { innerGits, type InnerGits } from './codexInner.js'
 import { accessAt, codexProfile, pinned } from './codexProfile.js'
 import { wallFor } from './envFolders.js'
@@ -119,7 +119,15 @@ describe.skipIf(process.platform === 'win32')('찾은 저장소로 만든 벽', 
     const theirs = path.join(repo(side, 'in/theirs'), '.git'), cwd = mk(home, 'work/forged'); fs.writeFileSync(path.join(cwd, '.git'), `gitdir: ${theirs}\n`)
     const plan = sandboxFor({ cwd, configDir: path.join(home, 'cfg'), readOnly: false, readable: [], app: false, central: false, home, env: {}, ready: true })!
     const wall = { closed: [], opened: [cwd, side], allowWrite: [side], denyWrite: [], dirs: [], open: [], write: [side], rules: [] }
-    expect(accessAt(codexProfile(plan, wall, { cwd, readOnly: false, app: false, sites: [], inner: (await innerGits([cwd, side]))! })!.filesystem, theirs)).toBe('deny')
+    const seen = async () => accessAt(codexProfile(plan, wall, { cwd, readOnly: false, app: false, sites: [], inner: (await innerGits([cwd, side]))! })!.filesystem, theirs)
+    expect(await seen()).toBe('deny')
+    // 다른 저장소를 품은 폴더를 본체로 꾸며 되가리키게 해도 같다
+    fs.writeFileSync(path.join(side, 'in/HEAD'), 'ref: refs/heads/main\n'); fs.writeFileSync(path.join(side, 'in/config'), `[core]\n\tworktree = ${cwd}\n`); fs.writeFileSync(path.join(cwd, '.git'), `gitdir: ${path.join(side, 'in')}\n`)
+    expect(ownGitDirs(cwd).commonDir).toBe(path.join(side, 'in')); expect(await seen()).toBe('deny')
+    // 격리의 쓰기 금지도 곁의 저장소를 빼 주지 않는다
+    const body = mk(side, 'in/theirs/x/worktrees/w'); fs.writeFileSync(path.join(body, 'gitdir'), path.join(cwd, '.git')); fs.writeFileSync(path.join(body, 'commondir'), '../..'); fs.writeFileSync(path.join(cwd, '.git'), `gitdir: ${body}\n`)
+    expect(ownGitDirs(cwd).gitDir).toBe(body)
+    expect(sandboxFor({ cwd, configDir: path.join(home, 'cfg'), readOnly: false, readable: [], app: false, central: false, home, env: {}, ready: true, wall })!.filesystem.denyWrite).toContain(`${side}/*/**/${any}`)
     // 무늬 글자가 든 경로는 하나씩 적을 수 없다: 무늬로 막는다
     expect(of(false, { ...found, deny: [path.join(proj, 'a[b]/.git')] })).toEqual(of(false))
   })

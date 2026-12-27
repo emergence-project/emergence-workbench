@@ -180,6 +180,7 @@ function pointedBack(cwd: string, dirs: { gitDir?: string; commonDir?: string })
 /**
  * 작업 폴더 밖까지 열어도 되는 이 폴더의 git 폴더들 (실제 경로, 12/27 피드백). 작업 폴더의 .git은 에이전트가 꾸밀 수 있으므로, 밖의 것은 거기 적힌 기록이 이 폴더를 되가리킬 때만 제 것으로 본다:
  * worktree는 본체의 worktrees/<이름>/gitdir, 하위 저장소는 제 git 폴더의 core.worktree. .git이 없으면 빈 값, 되가리키지 않으면 foreign.
+ * 되가리킴은 에이전트가 쓸 수 있는 폴더에서는 본체째 꾸밀 수 있다. 그래서 그 폴더를 통째로 믿지 않는다: 그 안의 다른 `.git`은 부르는 쪽이 막은 채 둔다 (codexProfile.ts · gitBox.ts gitProfile의 body).
  * 따로 둔 git 폴더(--separate-git-dir)에는 git이 되가리킴을 적지 않아 foreign이다: core.worktree를 적으면 하위 저장소와 같게 본다
  */
 export function ownGitDirs(cwd: string): { gitDir?: string; commonDir?: string; foreign?: true } {
@@ -195,6 +196,7 @@ export function ownGitDirs(cwd: string): { gitDir?: string; commonDir?: string; 
 /** 이 git 폴더의 core.worktree가 그 폴더인가. 파일만 읽는다 (include는 따르지 않는다) */
 const worksAt = (gitDir: string, at: string): boolean => ['config.worktree', 'config'].some((f) => {
   try {
+    if (!fs.statSync(path.join(gitDir, f)).isFile()) return false // 파이프면 git이 끝나지 않고 서버를 세운다
     const to = execFileSync('git', ['config', '--file', path.join(gitDir, f), '--no-includes', '--get', 'core.worktree'], { cwd: '/', encoding: 'utf8', timeout: 5_000, stdio: ['ignore', 'pipe', 'ignore'] }).replace(/\n$/, '')
     return !!to && real(path.resolve(gitDir, to)) === at
   } catch { return false }
@@ -308,7 +310,8 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
   // 추가한 「읽기와 수정」 폴더: 작업 폴더처럼 git의 훅 · 설정은 쓰지 못한다. .git이 폴더가 아니면 그것과 가리키는 git 폴더를 통째로, 다른 저장소의 .git도 막는다
   const kept = (wall?.write ?? []).flatMap((d) => {
     const g = gitDirsOf(d)
-    return [...othersGit(d, [cwd, ...(worktree ? [path.dirname(commonDir!)] : [])]), ...(!g.commonDir ? [path.join(d, foldCase('.git'))] : gitNotDir(d) ? [path.join(d, '.git'), path.join(d, foldCase('.git')), g.gitDir!, ...(g.commonDir === commonDir ? [] : [g.commonDir])] : GIT_KEPT.flatMap((k) => [path.join(g.commonDir!, k), path.join(g.commonDir!, foldCase(k))]))]
+    // 본체의 이름이 .git일 때만 뺀다: 무늬는 그 이름만 막으므로 다른 이름의 본체는 뺄 것이 없고, 꾸민 본체가 곁의 저장소를 빼 주지도 못한다
+    return [...othersGit(d, [cwd, ...(worktree && path.basename(commonDir!) === '.git' ? [path.dirname(commonDir!)] : [])]), ...(!g.commonDir ? [path.join(d, foldCase('.git'))] : gitNotDir(d) ? [path.join(d, '.git'), path.join(d, foldCase('.git')), g.gitDir!, ...(g.commonDir === commonDir ? [] : [g.commonDir])] : GIT_KEPT.flatMap((k) => [path.join(g.commonDir!, k), path.join(g.commonDir!, foldCase(k))]))]
   })
   // 잠긴 지침 (명세 126 C6, guideLocks.ts): 지금 잠긴 것만. 맥에서는 대소문자를 모두 막는 꼴도 (anyCase와 같은 까닭). 그 위 폴더를 옮기는 것도 격리가 막는다
   const locked = o.app ? [] : [cwd, ...(wall?.write ?? [])].flatMap((d) => lockedGuides(d).flatMap((f) => [f, ...(process.platform === 'darwin' && isUnder(f, d) ? [path.join(d, foldCase(path.relative(d, f).toLowerCase()))] : [])]))
