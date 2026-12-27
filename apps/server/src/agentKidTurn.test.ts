@@ -118,14 +118,14 @@ describe('차례를 시작한 쪽에 따라 중앙을 깨우기', () => {
   it('오류로 멈춘 차례는 깨운다', async () => {
     const { chats, typed } = await make()
     await typed('[fail]', 'error')
-    expect(wakes()).toHaveLength(3)
+    await vi.waitFor(() => expect(wakes()).toHaveLength(3))
     chats.stopAll()
   })
 
   it('보고에 남은 일이 적힌 차례는 깨운다', async () => {
     const { chats, typed } = await make()
     await typed('[todo]')
-    expect(wakes()).toHaveLength(3)
+    await vi.waitFor(() => expect(wakes()).toHaveLength(3))
     expect(wakes()[2]).toContain('다른 대화에 알리기')
     chats.stopAll()
   })
@@ -135,14 +135,14 @@ describe('차례를 시작한 쪽에 따라 중앙을 깨우기', () => {
     await typed('이건 왜 그래?')
     expect(wakes()).toHaveLength(2)
     await typed('[commit]')
-    expect(wakes()).toHaveLength(3)
+    await vi.waitFor(() => expect(wakes()).toHaveLength(3))
     chats.stopAll()
   })
 
   it('프로젝트 대화: 명령으로 커밋한 차례는 깨운다', async () => {
     const { chats, typed } = await make()
     await typed('[bash-commit]')
-    expect(wakes()).toHaveLength(3)
+    await vi.waitFor(() => expect(wakes()).toHaveLength(3))
     chats.stopAll()
   })
 
@@ -156,7 +156,8 @@ describe('차례를 시작한 쪽에 따라 중앙을 깨우기', () => {
   it('보고를 다시 부탁한 차례는 원래 시작한 쪽을 따른다', async () => {
     const { chats, kid, typed } = await make()
     await typed('[bare]')
-    expect(chats.get(kid.id).items.filter((i) => i.kind === 'user' && i.nudge)).toHaveLength(1)
+    await vi.waitFor(() => { expect(chats.get(kid.id).items.filter((i) => i.kind === 'user' && i.nudge)).toHaveLength(1); expect(chats.get(kid.id).state).toBe('idle') })
+    await rest()
     expect(wakes()).toHaveLength(2)
     chats.sendKid(kid.id, '[bare]')
     await vi.waitFor(() => expect(wakes()).toHaveLength(3))
