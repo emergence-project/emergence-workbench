@@ -235,7 +235,7 @@ export class AgentChats extends AgentChatsResume {
     if (c.askMeta) { const { [it.id]: _, ...rest } = c.askMeta; c.askMeta = Object.keys(rest).length ? rest : undefined }
     const plan = it.plan !== undefined
     // 바뀐 것이 있으면 「늘」은 받지 않고 한 번으로 (카드도 그때 「늘」을 숨긴다)
-    const answer: AskAnswer = a === 'always' && (it.once || plan || !it.since || !nothingChanged(it.since)) ? 'allow' : a
+    const answer: AskAnswer = a === 'always' && ((it.once && !it.untilMerge) || plan || !it.since || !nothingChanged(it.since)) ? 'allow' : a
     it.answer = answer
     if (answer !== 'deny' && more.typed) it.typed = more.typed
     if (answer === 'deny' && more.note) it.note = clip(more.note, 2000)
@@ -244,7 +244,7 @@ export class AgentChats extends AgentChatsResume {
       if (meta.turnOn) keepOn(c, [meta.turnOn])
       if (meta.turnOn === 'edit') c.mode = 'edit'
       else if (meta.turnOn) c.auto = { ...autoOf({ write: c.write, mode: c.mode, ...(c.auto && { auto: c.auto }) }), [meta.turnOn]: true }
-      else c.alwaysKeys = [...(c.alwaysKeys ?? []), { key: meta.key, label: meta.label }]
+      else c.alwaysKeys = [...(c.alwaysKeys ?? []), { key: meta.key, label: meta.label, ...(it.untilMerge && { untold: true as const }) }]
     }
     if (answer !== 'deny' && plan) {
       if (more.mode) pickPerm(c, { mode: more.mode }) // 승인 때 고른 단계는 직접 고른 것

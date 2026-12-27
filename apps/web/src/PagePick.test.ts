@@ -6,7 +6,7 @@ import { pagePickRid, readPagePick } from './PagePick'
 afterEach(() => vi.unstubAllGlobals())
 
 /** inside: 그 요소를 둘러싼 것의 선택자 */
-class FakeElement { constructor(private inside: string) {} closest(q: string) { return q.split(', ').includes(this.inside) ? this : null } }
+class FakeElement { private inside: string[]; constructor(...inside: string[]) { this.inside = inside } closest(q: string) { return q.split(', ').some((x) => this.inside.includes(x)) ? this : null } }
 
 function screen(start: FakeElement, { end = start, active = new FakeElement('body'), feedback = false } = {}) {
   vi.stubGlobal('HTMLElement', FakeElement)
@@ -32,6 +32,15 @@ it('자기 메뉴가 있는 곳 · 입력칸 · 피드백 모드에서는 띄우
   screen(new FakeElement('body'), { active: new FakeElement('input') })
   expect(readPagePick()).toBeNull()
   screen(new FakeElement('body'), { feedback: true })
+  expect(readPagePick()).toBeNull()
+})
+
+it('앱 문서의 편집기에서 고른 글도 대화에 붙일 수 있다 (12/27 통일안). 다른 편집기는 그대로다', () => {
+  const inEditor = new FakeElement('.cn-edit', '[contenteditable="true"]', '[data-ui="앱 문서 글"]')
+  screen(inEditor, { active: inEditor })
+  expect(readPagePick()).toMatchObject({ text: '고른 말' })
+  const note = new FakeElement('.cn-edit', '[contenteditable="true"]')
+  screen(note, { active: note })
   expect(readPagePick()).toBeNull()
 })
 

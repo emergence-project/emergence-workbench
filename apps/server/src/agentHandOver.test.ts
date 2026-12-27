@@ -382,6 +382,15 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
     expect([c.handedTo, r.worktree, r.pr, r.handedTo?.id]).toEqual([undefined, undefined, undefined, c.id])
   })
 
+  it('PR을 합칠 때까지 준 보호 경로 허락은 일을 넘길 때 끝난다: 이은 대화가 합친 뒤 돌려받아도 남지 않는다 (12/27)', async () => {
+    const { chats, next } = make(); next.set(CODEX)
+    const c = await limited(chats, { more: { alwaysKeys: [{ key: 'protected:goals/a.md', label: 'a' }, { key: 'run:curl', label: 'curl' }] } }), r = await heir(chats, c)
+    expect(c.alwaysKeys).toEqual([{ key: 'run:curl', label: 'curl' }])
+    r.alwaysKeys = [{ key: 'protected:goals/b.md', label: 'b' }]
+    chats.remove(r.id)
+    expect(c.alwaysKeys).toEqual([{ key: 'run:curl', label: 'curl' }])
+  })
+
   it('이은 대화를 지우면 작업 폴더를 버리지 않고 앞 대화에 돌려준다', async () => {
     const { chats, next } = make(); next.set(CODEX)
     const c = await limited(chats), r = await heir(chats, c), at = r.worktree

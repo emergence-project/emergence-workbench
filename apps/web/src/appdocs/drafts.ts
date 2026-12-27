@@ -10,8 +10,6 @@ import { obj, store } from '../store'
  */
 export interface DocDraft {
   path: string; title: string; base: string; body: string; at: number
-  /** 여파를 물은 때의 본문과 그 물음의 id: 그 뒤 또 고치면 답은 지난 글의 것이다 */
-  asked?: { id: string; body: string }
   /** 바뀐 main의 글에 얹지 못한 내 줄: 저장하거나 버릴 때까지 남긴다 */
   missed?: DocHunk[]
 }
@@ -19,9 +17,9 @@ const KEY = 'rw-doc-draft:', CHANGED = 'rw:doc-drafts'
 const read = (v: unknown): DocDraft | undefined => {
   const o = obj(v)
   if (typeof o?.path !== 'string' || typeof o.title !== 'string' || typeof o.base !== 'string' || typeof o.body !== 'string' || typeof o.at !== 'number') return undefined
-  const a = obj(o.asked), lines = (x: unknown) => (Array.isArray(x) ? x.filter((l) => typeof l === 'string') : [])
+  const lines = (x: unknown) => (Array.isArray(x) ? x.filter((l) => typeof l === 'string') : [])
   const missed = (Array.isArray(o.missed) ? o.missed : []).flatMap((x) => { const h = obj(x); return typeof h?.at === 'number' && typeof h.to === 'number' ? [{ at: h.at, to: h.to, del: lines(h.del), add: lines(h.add) }] : [] })
-  return { path: o.path, title: o.title, base: o.base, body: o.body, at: o.at, ...(typeof a?.id === 'string' && typeof a.body === 'string' && { asked: { id: a.id, body: a.body } }), ...(missed.length && { missed }) }
+  return { path: o.path, title: o.title, base: o.base, body: o.body, at: o.at, ...(missed.length && { missed }) }
 }
 export const docDraft = (path: string): DocDraft | null => store.get<DocDraft | null>(KEY + path, null, read)
 export const docDrafts = (): DocDraft[] => store.keys(KEY).flatMap((k) => docDraft(k.slice(KEY.length)) ?? []).sort((a, b) => b.at - a.at)
@@ -67,7 +65,7 @@ export function useDrafts(): DocDraft[] {
 }
 
 // ---------- 다른 화면에서 편집기를 연다 ----------
-export interface EditAsk { path: string; how: 'edit' | 'words'; /** 이 글이 있는 줄에서 연다 */ line?: string; /** 닫으면 온 화면(소개의 글)으로 돌아간다 */ back?: boolean }
+export interface EditAsk { path: string; how: 'edit' | 'words'; /** 이 글이 있는 줄에서 연다 */ line?: string; /** 글 전체가 아니라 그 줄이 든 절만 연다 */ only?: boolean; /** 닫으면 온 화면(소개의 글)으로 돌아간다 */ back?: boolean }
 let asked: EditAsk | null = null
 /** 글로 가기 바로 앞에 부른다: 그 글이 열리며 한 번 읽는다 */
 export const askEdit = (a: EditAsk) => { asked = a }
