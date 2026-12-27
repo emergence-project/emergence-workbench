@@ -122,7 +122,7 @@ describe('고위험 영역 목록', () => {
     expect(highRiskFiles(['.agents/rules/development.md', '.agents/rules/working.md'])).toEqual(['.agents/rules/development.md'])
   })
   it('저장 공간을 정리하며 지우는 코드와 그 문은 고위험이다 (명세 93)', () => {
-    const files = ['storageUnits', 'storageTidy', 'appTrash', 'wipe', 'realBelow', 'inUse', 'routes/storage', 'storageTidy.test', 'appTrash.test', 'storageTidyRemake.test'].map((n) => `apps/server/src/${n}.ts`)
+    const files = ['storageUnits', 'storageTidy', 'appTrash', 'wipe', 'realBelow', 'inUse', 'chatShelf', 'routes/storage', 'storageTidy.test', 'appTrash.test', 'storageTidyRemake.test', 'storageTidyCheck.test', 'chatShelf.test'].map((n) => `apps/server/src/${n}.ts`)
     for (const f of files) expect(riskAreaOf(f)?.key, f).toBe('tidy')
   })
   it('이번 사례(#932: agentPolicy.ts · chat-auto.ts · chat-cleanup.ts)는 고위험으로 판별된다', () => {

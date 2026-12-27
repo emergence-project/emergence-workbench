@@ -26,7 +26,7 @@ import { readYaml } from './yamlFile.js'
 /** 정리가 에이전트 대화에 묻는 것 (agentChatsView.ts) */
 export interface TidyChats {
   shelved(): { id: string; title: string; files: string[] }[]
-  letGo(id: string): (() => void) | undefined
+  unlist(id: string): (() => void) | undefined
   takeBack(id: string): boolean
   busyFolders(): string[]
 }

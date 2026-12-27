@@ -45,6 +45,12 @@ const tidy = async (kind: TidyKind, seen?: TidyGroup): Promise<TidyDone> => {
   return res.json<TidyDone>()
 }
 const trash = async () => (await app.inject('/api/storage/trash')).json<AppTrash>().items
+/** 노트 휴지통의 목록 (routes/noteTrash.ts) */
+const noteTrash = async () => {
+  const res = await app.inject(`/api/researches/${app.registry.list()[0]!.id}/notes/trash`)
+  expect(res.statusCode, res.body).toBe(200)
+  return res.json<unknown>()
+}
 const rows = async () => { for (;;) { const r = (await app.inject('/api/storage')).json<{ rows: StorageRow[] }>().rows; if (r.every((x) => x.counted)) return r } }
 
 /** 묶음마다 하나씩 만든다 */
@@ -74,7 +80,7 @@ const fillKeep = () => { for (const f of KEEP()) put(f, `keep ${path.basename(f)
 
 const pack = (id: string, over: object = {}) => {
   const dir = path.join(config, 'agent-chats')
-  put(path.join(dir, `${id}.json`), JSON.stringify({ id, rid: 'repo', title: `대화 ${id}`, agent: 'claude-code', scope: { kind: 'project' }, write: 'read', state: 'idle', mode: 'edit', model: 'default', effort: 'medium', claims: [], items: [], created: '2026-11-01T00:00:00.000Z', updated: '2026-11-01T00:00:00.000Z', changed: [], todos: [], archived: true, packed: 1, ...over }))
+  put(path.join(dir, `${id}.json`), JSON.stringify({ id, rid: 'repo', title: `대화 ${id}`, agent: 'claude-code', scope: { kind: 'project' }, write: 'read', state: 'idle', mode: 'edit', model: 'default', effort: 'medium', claims: [], items: [], created: '2026-11-01T00:00:00.000Z', updated: '2026-11-01T00:00:00.000Z', changed: [], todos: [], archived: true, packed: 1, packedConfirm: false, ...over }))
   put(path.join(dir, `${id}.older.jsonl`), 'older')
   fs.writeFileSync(path.join(dir, `${id}.items.json.gz`), zlib.gzipSync(JSON.stringify([{ kind: 'text', at: '2026-11-01T00:00:00.000Z', text: '보관한 말' }])))
   return ['.json', '.older.jsonl', '.items.json.gz'].map((e) => path.join(dir, `${id}${e}`))
@@ -196,7 +202,7 @@ describe('쓰는 중인 것 (C4)', () => {
     for (const d of [mine, other]) { put(path.join(at, d, 'packages/mathlib/f'), 'ff'); put(path.join(at, d, '.keep'), 'keep') }
     const pins = path.join(config, 'lean-repos.json'); put(pins, JSON.stringify({ [repo]: { id: 'x', dir: mine }, [path.join(tmp, 'gone')]: { id: 'y', dir: other } }))
     let busy = [repo]
-    const places: TidyPlaces = { configDir: config, home: path.join(tmp, 'home'), workbenches: [], records: [], registry: app.registry, chats: { shelved: () => [], letGo: () => undefined, takeBack: () => false, busyFolders: () => busy } }
+    const places: TidyPlaces = { configDir: config, home: path.join(tmp, 'home'), workbenches: [], records: [], registry: app.registry, chats: { shelved: () => [], unlist: () => undefined, takeBack: () => false, busyFolders: () => busy } }
     const t = new StorageTidy(() => places, { configDir: config }), items = async () => (await t.list('agent-packages'))[0]!
     expect((await items()).items.map((i) => i.name)).toEqual(['gone'])
     fs.writeFileSync(pins, '{'); expect((await items()).items).toEqual([])
@@ -245,10 +251,23 @@ describe('앱 휴지통 (C3)', () => {
     // 노트를 지운 때가 오래전이다
     const info = path.join(config, 'trash', item!.id, 'files/0/trash.yaml')
     fs.writeFileSync(info, fs.readFileSync(info, 'utf8').replace('2026-12-20', '2020-01-01'))
-    await post('trash/restore', { id: item!.id })
-    const id = app.registry.list()[0]!.id
-    expect((await app.inject(`/api/researches/${id}/trash`)).statusCode).toBeLessThan(500)
+    expect((await post('trash/restore', { id: item!.id })).statusCode).toBe(200)
+    // 이 목록을 읽을 때 15일이 지난 노트를 정말 지운다
+    expect(await noteTrash()).toMatchObject([{ id: 'n-20261220T000000', name: '지운 노트', from: 'workbench/notes/n' }])
+    expect(fs.readFileSync(path.join(dir, 'note.md'), 'utf8')).toBe('지운 글')
     expect(fs.readFileSync(path.join(dir, 'trash.yaml'), 'utf8')).toMatch(/name: 지운 노트[\s\S]*at: 20(2[6-9]|[3-9])/)
+  })
+  it.each([['문법이 깨진 기록', 'name: "지운 노트\nfrom: [workbench/notes/n\n'], ['칸이 없는 기록', '- 지운 노트\n'], ['빈 기록', '']])('노트의 지운 기록을 읽지 못하면 그 글을 그대로 두고, 되살리자마자 비워지지도 않는다: %s', async (_name, broken) => {
+    fill()
+    const dir = path.join(wb, '.trash/n-20261220T000000'), old = new Date('2020-01-01T00:00:00Z')
+    await tidy('note-trash')
+    const [item] = await trash(), kept = path.join(config, 'trash', item!.id, 'files/0')
+    // 기록을 읽지 못하는 노트는 폴더의 시각으로 15일을 센다. 그 시각도 오래전이다
+    fs.writeFileSync(path.join(kept, 'trash.yaml'), broken); fs.utimesSync(kept, old, old)
+    expect((await post('trash/restore', { id: item!.id })).statusCode).toBe(200)
+    expect(await noteTrash()).toMatchObject([{ id: 'n-20261220T000000' }])
+    expect(fs.readFileSync(path.join(dir, 'trash.yaml'), 'utf8')).toBe(broken)
+    expect(fs.readFileSync(path.join(dir, 'note.md'), 'utf8')).toBe('지운 글')
   })
   it('원래 자리에 다른 파일이 있으면 되살리지 않고 알린다. 둘 다 그대로다', async () => {
     fill()

@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 설정 › 저장 공간은 앱이 쌓은 캐시 · 작업 폴더 · 대화 · 작업물의 이전 판 등의 개수와 크기, 그리고 전체 크기를 보입니다. 다시 만들 수 있는 것, 다시 만들지 못하는 것, 로그인 정보가 있어 지우지 않는 것으로 나눕니다. 정리하기와 앱 휴지통은 서버에만 있고, 화면의 단추는 아직 없습니다.
   en: Settings › Storage shows the number and size of the caches, work folders, conversations, earlier output versions and other files the app has built up, and their total. It separates what the app can make again, what it cannot, and account folders that are never deleted. Tidying and the app trash exist only in the server so far; the screen has no buttons for them yet.
-code: [apps/server/src/storageUse.ts, apps/server/src/folderSizes.ts, apps/server/src/storageUnits.ts, apps/server/src/storageTidy.ts, apps/server/src/appTrash.ts, apps/server/src/inUse.ts, apps/server/src/realBelow.ts, apps/server/src/wipe.ts, apps/server/src/routes/storage.ts, packages/core/src/contract/storage.ts, apps/web/src/StorageSettings.tsx, apps/web/src/api/storage.ts]
+code: [apps/server/src/storageUse.ts, apps/server/src/folderSizes.ts, apps/server/src/storageUnits.ts, apps/server/src/storageTidy.ts, apps/server/src/appTrash.ts, apps/server/src/inUse.ts, apps/server/src/chatShelf.ts, apps/server/src/realBelow.ts, apps/server/src/wipe.ts, apps/server/src/routes/storage.ts, packages/core/src/contract/storage.ts, apps/web/src/StorageSettings.tsx, apps/web/src/api/storage.ts]
 ---
 <!-- ko -->
 - 화면을 열 때 서버가 폴더를 훑어 셉니다. 세는 동안 아무 파일도 고치거나 지우지 않습니다.
@@ -27,6 +27,7 @@ code: [apps/server/src/storageUse.ts, apps/server/src/folderSizes.ts, apps/serve
   - 다시 만들지 못하는 것 가운데 압축한 대화 · 작업물의 이전 판 · 노트 휴지통 · 옛 기록 파일 · 읽지 못한 수정 기록은 앱 휴지통(`~/.config/research-workspace/trash/`)에 15일 둡니다.
   - 마지막 글에서 90일이 지난 완료 기록은 `comments/archive/`로 옮기기만 합니다.
 - 정리할 목록에는 쓰는 중인 것(컴파일 · 검사 중인 폴더, 열린 색인, 열린 대화의 꾸러미, 근거로 쓰이는 작업물)과 git에 오른 파일이 든 것이 없습니다. 쓰는 중인지 앱이 알 수 없는 것도 없습니다.
+- 압축한 대화도 남은 일이 있으면 목록에 없습니다: 작업 폴더, 합치지 않은 PR, 클라우드에서 기다리는 결과, 도는 확정 카드, 저장하지 못한 것.
 - 작업 폴더 · 열린 대화 · 대화에 올린 파일 · 시안 그림 · 서버 기록 파일 · 계정 폴더는 크기만 보이고 정리하지 않습니다.
 - 목록을 본 뒤 바뀐 것이 있으면 아무것도 정리하지 않고 알립니다. 지우기 바로 전에도 쓰는 중인지 다시 봅니다.
 - 앱 휴지통에서 되살리면 원래 자리로 돌아갑니다. 그 자리에 다른 파일이 있으면 되살리지 않고 알립니다. 15일이 지난 것은 휴지통 목록을 읽을 때 비웁니다.
@@ -71,6 +72,7 @@ code: [apps/server/src/storageUse.ts, apps/server/src/folderSizes.ts, apps/serve
   - Of what cannot be made again, compressed conversations, earlier output versions, the note trash, old record files and unreadable edit records go to the app trash (`~/.config/research-workspace/trash/`) for 15 days.
   - Done records whose last message is more than 90 days old only move to `comments/archive/`.
 - The list to tidy leaves out what is in use (folders being compiled or checked, open indexes, packages of open conversations, outputs used as evidence) and anything that holds a file tracked by git. It also leaves out what the app cannot tell is in use or not.
+- A compressed conversation is also left out while something remains: a work folder, an unmerged pull request, a result awaited from the cloud, a running confirm card, or anything that could not be saved.
 - Work folders, open conversations, files attached to conversations, mockup pictures, the server log and account folders show their size only and are not tidied.
 - If something changed after the list was read, nothing is tidied and the app says so. Just before deleting, it checks again whether the item is in use.
 - Restoring from the app trash puts things back in their original place. If another file is there, nothing is restored and the app says so. Items older than 15 days are emptied when the trash list is read.

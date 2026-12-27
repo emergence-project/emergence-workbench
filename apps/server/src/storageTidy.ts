@@ -99,7 +99,7 @@ export class StorageTidy {
   /** 앱 휴지통으로. 대화는 목록에서 먼저 빼고, 옮기지 못하면 다시 넣는다 */
   private async shelve(at: TidyPlaces, kind: TidyKind, u: Unit): Promise<void> {
     if (!safeNow(at, kind, u)) throw new Error(busyNow())
-    const undo = u.chat === undefined ? () => {} : at.chats?.letGo(u.chat)
+    const undo = u.chat === undefined ? () => {} : at.chats?.unlist(u.chat)
     if (!undo) throw new Error(busyNow())
     try { await this.trash.put({ kind, name: u.name, place: u.place, paths: u.paths }) } catch (e) { undo(); throw e }
   }
@@ -132,10 +132,12 @@ export class StorageTidy {
   }
 }
 
+/** 노트 휴지통의 15일을 지금부터 다시 센다. 읽지 못한 기록은 손대지 않는다: 그런 폴더는 폴더의 시각으로 세니(noteTrash.ts listTrashIn) 그 시각만 지금으로 바꾼다 */
 function restart(dir: string): void {
-  const file = path.join(dir, 'trash.yaml')
+  const file = path.join(dir, 'trash.yaml'), now = new Date()
   if (!fs.lstatSync(dir).isDirectory()) return
   let was: unknown
   try { was = readYaml(file) } catch { was = undefined }
-  writeYaml(file, { ...(was && typeof was === 'object' ? was : {}), at: new Date().toISOString() })
+  if (was && typeof was === 'object' && !Array.isArray(was)) writeYaml(file, { ...was, at: now.toISOString() })
+  else fs.utimesSync(dir, now, now)
 }
