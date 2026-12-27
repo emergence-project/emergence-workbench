@@ -166,6 +166,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
   // first: 맡긴 일도 작업 목록에 두고 맡은 대화를 잇게 함 (12/27 사용자 결정, 명세 127)
   // first: 중앙이 지금 켜진 설정을 사용자에게 묻지 않고 settings_read로 읽는다는 한 문장을 더함 (12/27 사용자 「설정 읽기 도구 만들어」)
   // first: 중앙의 PR 닫기 도구(pr_close) 한 줄과 고위험 목록의 prClose.ts를 더함 (12/27 사용자 결정)
+  // mcpApp: 앱 문서의 글만 바꿀 때는 카드로 제안한다는 한 줄(DOC_BRIEF)을 더함 (12/27 사용자가 고른 통일안)
   // 모두: 도구의 코드 이름을 「대상_동작」으로 맞춤 (12/27 사용자 결정, packages/core/src/tool-names.ts OLD_TOOL_NAMES)
   it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
     const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
@@ -179,7 +180,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
       central: '227b8bb9a19c9a71', debate: 'ff428c34d0e7e730', app: 'd4afc45d2bea3f47', first: 'c7d3ab30cded8876',
-      mcpCentral: 'ede11b67e6aa475a', mcpApp: 'e41d22bbc8494b8e', mcpDebate: '14dafb74de091d61', safety: '50c139ba83e0f622',
+      mcpCentral: 'ede11b67e6aa475a', mcpApp: 'b9ec818f0ac34559', mcpDebate: '14dafb74de091d61', safety: '50c139ba83e0f622',
     })
   })
 
