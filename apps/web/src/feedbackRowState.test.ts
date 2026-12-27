@@ -51,6 +51,10 @@ describe('피드백 상태 이름 (12/2 시안 2절: 내가 할 일)', () => {
     // 고침이 앱에 없을 때만 통과한 것을 먼저 승인해 합치게 한다
     expect(passedFirst(fixed([], false))).toEqual(['ㄱ'])
     expect(passedFirst(fixed([], true))).toEqual([])
+    // 승인하면 사라지고, 그 뒤 다시 처리하면(새 PR) 다시 나온다
+    const said = (at: string) => ({ ...fixed([], false), review: { verdict: '승인' as const, at, approved: ['ㄱ'] } })
+    expect(passedFirst(said('2026-10-31T11:30'))).toEqual([])
+    expect(passedFirst(said('2026-10-31T10:30'))).toEqual(['ㄱ'])
   })
   it('수 · ✓ · 단계 줄 「앱에 반영」이 한 규칙 (12/25 피드백 13:44 「일부 반영 9/10인데 체크가 하나도 없어」)', () => {
     const done = [...Array.from({ length: 9 }, (_, i) => ({ text: `조건 ${i}`, pr: true as const })), { text: '남은 조건' }]

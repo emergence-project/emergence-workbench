@@ -100,10 +100,12 @@ const recent = (e: FeedbackItem, now: number) => now - new Date(`${e.date}T00:00
  */
 export type DoneLineMark = 'app' | 'approved' | 'shipped' | 'pr' | 'user' | 'none'
 export function doneLineMark(d: FeedbackDoneWhen, at: { approved?: boolean; inApp?: boolean } = {}): DoneLineMark {
+  // 「내가 확인」은 사용자의 승인으로만 된다: 에이전트가 그 줄에 pr · app을 달아도 확인한 것이 되지 않는다 (12/28 독립 검토)
+  if (d.user) return at.approved ? 'approved' : 'user'
   if (d.app) return 'app'
   if (at.approved) return 'approved'
   if (d.pr) return at.inApp === true ? 'shipped' : 'pr'
-  return d.user ? 'user' : 'none'
+  return 'none'
 }
 export const doneLineChecked = (m: DoneLineMark): boolean => m === 'app' || m === 'approved' || m === 'shipped'
 /**
@@ -144,10 +146,15 @@ export function lineApproved(e: Pick<FeedbackItem, 'review'>, text: string): boo
 }
 /**
  * 항목을 닫지 않고 지금 승인할 수 있는 조건: 통과했고 아직 승인하지 않은 줄. 일부 반영이거나 「내가 확인」 조건이 남았을 때만, 아니면 빈 목록.
- * 「내가 확인」만 남은 항목은 고침이 앱에 없으면 볼 수 없으므로, PR을 먼저 합치는 길이 된다 (12/28)
+ * 「내가 확인」만 남은 항목은 고침이 앱에 없으면 볼 수 없으므로, PR을 먼저 합치는 길이 된다 (12/28).
+ * 그때는 이 처리 뒤에 한 승인만 센다: 다시 처리해 새 PR이 생기면 지난 승인으로는 합쳐지지 않는다
  */
-export const approvableLines = (e: Pick<FeedbackItem, 'status' | 'review'>): string[] =>
-  partlyDone(e) || userChecks(e).length ? e.status!.done_when!.filter((d) => !['none', 'user'].includes(doneLineMark(d)) && !lineApproved(e, d.text)).map((d) => d.text) : []
+export function approvableLines(e: Pick<FeedbackItem, 'status' | 'review'>): string[] {
+  const part = !!partlyDone(e)
+  if (!part && !userChecks(e).length) return []
+  const now = e.review && !(e.status!.handled_at && e.status!.handled_at > e.review.at) ? e.review.approved : undefined
+  return e.status!.done_when!.filter((d) => !['none', 'user'].includes(doneLineMark(d)) && !(part ? lineApproved(e, d.text) : now?.includes(d.text))).map((d) => d.text)
+}
 /**
  * 답할 것: 에이전트가 결정을 물은 항목 (확인 필요 · 동의 · 물음이 붙은 보류 · 답변)과 일부만 된 반영 (남은 조건을 이어서 할지, partlyDone).
  * 일부만 된 반영은 날짜가 지나도 완료가 되지 않는다. 사용자가 이미 승인한 것은 끝난 것 그대로다
