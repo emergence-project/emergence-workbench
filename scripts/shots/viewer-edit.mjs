@@ -65,7 +65,7 @@ await caseOf('viewer-output-edit', async (page) => {
   await view.locator('[data-ui="작업물 편집"]').click()
   const editor = view.locator('.cm-content')
   await editor.click()
-  await page.keyboard.press('Meta+ArrowUp')
+  await page.keyboard.press('ControlOrMeta+Home')
   await page.keyboard.type('크게 보기에서 고침 ')
   await page.screenshot({ path: `${out}/output.png` })
   await assertFills(view.locator('.text-edit'))
@@ -103,7 +103,7 @@ await caseOf('viewer-file-edit', async (page) => {
   const write = async (text) => { const r = await api.put(url, { data: { path: FILE, text, baseHash: (await read()).hash } }); assert(r.ok(), 'The outside write failed') }
   const { text: start } = await read()
   const view = page.locator('[data-ui="그림 크게 보기"]'), editor = view.locator('[data-ui="파일 고치는 칸"] .cm-content'), save = view.locator('[data-ui="파일 글 저장"]')
-  const type = async (text) => { await editor.click(); await page.keyboard.press('Meta+ArrowUp'); await page.keyboard.type(text) }
+  const type = async (text) => { await editor.click(); await page.keyboard.press('ControlOrMeta+Home'); await page.keyboard.type(text) }
   try {
     await openFile(page, FILE, rid)
     await view.locator('[data-ui="파일 글 수정"]').click()
