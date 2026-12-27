@@ -29,7 +29,7 @@ export function useLatexSetup() {
 export const addedOf = (people: PersonView[]) => people.filter((p) => p.added)
   .map((p) => ({
     name: p.name, ...(p.aliases.length && { aliases: p.aliases }), ...(p.note && { note: p.note }), ...(p.tags.length && { tags: p.tags }), ...(p.star && { star: true }),
-    ...(!p.author && p.affiliations.length && { affiliations: p.affiliations }), ...(!p.author && p.email && { email: p.email }), ...(!p.author && p.emails.length && { emails: p.emails }), ...(p.homepage && { homepage: p.homepage }), ...(p.s2 && { s2: p.s2 }),
+    ...(!p.author && p.affiliations.length && { affiliations: p.affiliations }), ...(!p.author && p.email && { email: p.email }), ...(!p.author && p.emails.length && { emails: p.emails }), ...(p.homepage && { homepage: p.homepage }), ...(p.s2 && { s2: p.s2 }), ...(p.excluded?.length && { excluded: p.excluded }),
   }))
 
 /** 이 사람 줄을 더한 사람 목록에 넣어 고친다 (저자도 이름표·다른 이름은 여기에 저장한다) */
