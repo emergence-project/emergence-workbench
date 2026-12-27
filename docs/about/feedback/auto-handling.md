@@ -19,6 +19,7 @@ code:
   - apps/server/src/feedbackGroups.ts
   - apps/server/src/feedbackResultPr.ts
   - apps/server/src/serverRelay.ts
+  - apps/server/src/freshFetch.ts
   - apps/web/src/FeedbackAgentLine.tsx
   - apps/web/src/FeedbackChat.tsx
   - apps/web/src/feedbackChatPart.ts
@@ -41,6 +42,7 @@ code:
   - 앱은 어느 PR이 그 피드백을 고쳤는지 짐작하지 않습니다. 적을 수 있는 번호(이 대화의 PR과 그 항목에 이미 적힌 번호)가 둘 이상이면, 에이전트가 「반영」 답의 첫 줄에 「수정 완료 (#PR)」로 번호를 적어야 합니다. 번호가 없으면 앱은 아무것도 적지 않고, 적을 수 있는 번호를 모두 알려 다시 보내게 합니다. 하나뿐이면 번호가 없어도 됩니다(12/27).
 - 설정 › 고급 › 여러 기기로 쓰기에서 서버로 정한 컴퓨터가 있으면 피드백을 맡는 것은 그 서버뿐입니다(11/21). 다른 컴퓨터에서 맡겨도 서버가 맡고, 다른 컴퓨터의 설정과 「자동 처리」 스위치는 서버의 값을 보이고 바꿉니다.
   - 서버에 닿지 않으면 그렇다고 보이고 값을 바꿀 수 없으며, 그 컴퓨터가 대신 맡지 않습니다.
+  - 서버의 설정은 물을 때마다 새 연결로 묻습니다. 그래서 노트북이 잠든 동안 끊긴 연결에 걸리지 않습니다. 바로 닿지 못한 읽기는 1.5초 뒤 한 번 더 하고, 바꾸는 요청은 되풀이하지 않습니다. 그래도 실패하면 까닭이 그 컴퓨터의 앱 이력 「오류」에 남습니다(12/28).
   - 서버가 아닌 맥에서 「피드백 돕기」를 켜 두면, 서버의 자리가 찼을 때 서버가 넘치는 항목을 그 컴퓨터에 맡깁니다(한 번에 1–3개, 서버 한 곳이 정함, 11/23). 그 컴퓨터가 3분 넘게 꺼지면 서버가 맡음을 풀고 다시 맡깁니다.
   - 서버를 정하지 않았으면 맥마다 제 값으로 맡고, 여러 맥에서 켜 두면 먼저 맡은 컴퓨터만 맡습니다(맡은 컴퓨터를 개인 저장소에 적어 올립니다).
 - 맥이 꺼져 있어도 claude.ai의 정기 작업이 에이전트 차례인 피드백을 답하고 고칩니다(밤에 한 번, 낮에는 요청할 때만). 설정 › 에이전트 › 앱 피드백의 「클라우드에서 처리」로 켜고 끄며, 그 값은 개인 저장소의 `feedback/cloud.yaml`에 적혀 두 컴퓨터와 정기 작업이 함께 읽습니다. 켜 두어도 맥의 자동 처리는 돌고, 먼저 맡은 쪽만 그 항목을 맡습니다(11/20).
@@ -102,6 +104,7 @@ code:
   - The app does not guess which pull request fixed the feedback. When more than one number can be recorded (the conversation's pull requests and the number already recorded for the item), the agent must name one in the first line of a 반영 answer, "수정 완료 (#PR)". Without a number the app records nothing and lists every number that can be recorded, so the agent sends the answer again. When there is only one, the number may be left out (12/27).
 - When a server computer is set in Settings › Advanced › Use on several devices, only that server takes feedback (11/21). Handing off from another computer hands it to the server, and the settings and the "Auto handling" switch on other Macs show and change the server's value.
   - If the server cannot be reached, that shows, the value cannot be changed, and that computer does not take the feedback instead.
+  - Each request for the server's settings uses a new connection, so it does not hang on one that broke while a laptop slept. A read that fails to connect is tried once more after 1.5 seconds; a request that changes something is never repeated. If it still fails, the reason is kept in that computer's app history under errors (12/28).
   - If a Mac that is not the server turns on "Help with feedback", the server hands it the items that overflow its own slots (1–3 at a time, decided by the server alone, 11/23). If that computer is off for more than 3 minutes, the server releases its claims and hands them out again.
   - Without a server, each Mac uses its own value, and with it on in several Macs only the computer that claims an item first takes it (the claiming computer is written to the personal repository).
 - Even with the Macs off, a scheduled task on claude.ai answers and fixes feedback on the agent's turn (once a night; during the day only when the user asks). Turn it on or off with "Handle in the cloud" in Settings › Agents › App feedback; the value is written to `feedback/cloud.yaml` in the personal repository, which both computers and the task read. Auto handling on the Macs keeps running while it is on, and whichever side claims an item first takes it (11/20).
