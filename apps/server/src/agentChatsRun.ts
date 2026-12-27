@@ -30,7 +30,7 @@ import { RISK_KEY } from './highRisk.js'
 import { unreadShape, weighCard } from './critical.js'
 import { appBriefFor, briefFor, CC_COMMAND, reviewPrompt, turnOf } from './agentPrompts.js'
 import { nameByAgent, needsTitle, TITLE_BRIEF } from './agentChatTitle.js'
-import { applyNarrow, keepOn, lowerMode, narrowNote, noteChange } from './agentTrustNarrow.js'
+import { applyNarrow, keepOn, lowerMode, narrowNote, noteChange, pickPerm } from './agentTrustNarrow.js'
 import { boxedCommand, boxedResult, trimBoxed } from './agentBoxedLog.js'
 import { commandEdits, editOf, fileEditOf, todosOf } from './agentItems.js'
 import { splitFixMark } from './recordFix.js'
@@ -299,7 +299,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
             ctx.planOk = true
             c.planOk = true
             // 승인하며 고른 맡기는 정도로 이어 간다 (수동 = 노트도 하나씩 묻기, 고치기 바로)
-            if (got.mode) { ctx.mode = got.mode; c.mode = got.mode; c.modeBy = 'pick' } // 승인 때 고른 단계는 그 대화에서 직접 고른 것 (설정을 좁혀도 따라가지 않음)
+            if (got.mode) { ctx.mode = got.mode; pickPerm(c, { mode: got.mode }) } // 승인 때 고른 단계는 그 대화에서 직접 고른 것 (설정을 좁혀도 따라가지 않음)
           }
           ran(a === 'always' ? 'always' : 'once')
           // 고위험 PR: 사용자가 허락한 그 끝 커밋만 합친다 (appWorktree.ts merge의 관문이 이 값을 본다). 중앙의 답은 크리티컬이라 여기 오지 않지만 한 번 더 가린다

@@ -90,14 +90,24 @@ describe.each([['격리 없이', false], ['격리에 든 작업 폴더', true]] 
       expect((await mergeMain(root, dir)).state).toBe('already')
     })
 
-    it('커밋하지 않은 고침이 있으면 아무것도 바꾸지 않는다', async () => {
+    it('커밋하지 않은 고침이 있으면 아무것도 바꾸지 않고, 걸린 이름만 알린다 (무시하는 파일은 뺀다)', async () => {
+      main({ '.gitignore': '/shots/\n' })
+      expect((await mergeMain(root, dir)).state).toBe('merged')
       main({ [SET]: '{"v":2}\n' })
-      put(dir, { 'a.txt': 'editing\n' })
-      expect((await mergeMain(root, dir)).state).toBe('dirty')
+      put(dir, { 'a.txt': 'editing\n', '새 글.txt': 'new\n', 'shots/a.png': 'x', '.claude/.cc-writes/a': 'x' })
+      const r = await mergeMain(root, dir)
+      expect(r).toEqual({ state: 'dirty', files: [], edited: ['a.txt', '새 글.txt'] })
+      expect(mergedText(r)).toMatch(/uncommitted changes: a\.txt, 새 글\.txt\. Commit/)
       expect([read('a.txt'), read(SET)]).toEqual(['editing\n', '{"v":1}\n'])
-      g(dir, 'checkout', '-q', '--', 'a.txt')
+      g(dir, 'checkout', '-q', '--', 'a.txt'); fs.rmSync(path.join(dir, '새 글.txt'))
       put(dir, { 'sub/new.txt': 'new\n' })
-      expect((await mergeMain(root, dir)).state).toBe('dirty')
+      expect(await mergeMain(root, dir)).toEqual({ state: 'dirty', files: [], edited: ['sub/'] })
+    })
+
+    it('걸린 이름이 많으면 열 개와 나머지 수만 적고, 이름이 없으면 git status를 보라고 한다', () => {
+      const edited = Array.from({ length: 12 }, (_, i) => `f${i}`)
+      expect(mergedText({ state: 'dirty', files: [], edited })).toMatch(/f9 and 2 more/)
+      expect(mergedText({ state: 'dirty', files: [], edited: [] })).toMatch(/branch changed[\s\S]*git status/)
     })
 
     it('git이 무시하는 파일과 Claude Code의 임시 폴더는 고침이 아니다: 병합하고 그대로 둔다', async () => {

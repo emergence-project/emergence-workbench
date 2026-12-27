@@ -55,10 +55,12 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
    * (전에는 합친 PR을 지워, 처리 기록을 적기 전에 합쳐지면 고친 뒤 그림 · PR 번호 · 앱 확인을 적을 수 없었다)
    */
   lastMerged?: { pr: { number: number; url: string }; sha: string }
+  /** 피드백 대화: lastMerged보다 앞의 PR (오래된 것부터, feedbackResultPr.ts). 새 PR을 올려 물러난 PR은 합침을 알아채기 전이라도 lastMerged와 여기에 남는다 (sha 빈 글) */ olderMerged?: { pr: { number: number; url: string }; sha: string }[]
   /** 피드백 대화: CI가 빨개 실패 기록을 다시 보낸 횟수와 마지막으로 본 실패 (같은 실패를 두 번 보내지 않게) */
   ciRetries?: number
   ciSeen?: string
   /** 이 대화의 PR에 「합치기 요청」 글을 보낸 표시 "PR:커밋" (명세 145, feedbackWaits.ts askMark): 같은 커밋에 두 번 보내지 않게 */ mergeAsked?: string
+  /** 피드백 대화: 다른 PR을 기다린다(waits_pr)고 처리 기록에 적은 차례 (core turnStart). 그 차례의 글은 끝말로 「사용자 대기」가 되지 않는다. 새 말이 오면 저절로 풀린다 (12/27) */ prWait?: string
   /** 앱 고치기 대화: 마지막으로 본 작업 폴더의 바뀐 줄 수 (파일 → "더한/뺀"). 명령으로 고친 파일을 찾으려고 */
   diffSeen?: Record<string, string>
   /** 앱 고치기 대화: 지금 브랜치에서 아직 합치지 않은 고친 파일 (branchFiles.ts). 겹침 · 파일 잠금이 본다. 없으면 changed로 본다 */

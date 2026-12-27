@@ -18,6 +18,8 @@ code:
   - apps/web/src/pdfNav.ts
   - apps/web/src/PaperRead.tsx
   - apps/web/src/PaperInfo.tsx
+  - apps/web/src/PaperAbstract.tsx
+  - apps/web/src/abstractPeek.ts
   - apps/web/src/PapersPage.tsx
   - apps/server/src/papers.ts
   - apps/web/src/pdfjs.ts
@@ -30,7 +32,9 @@ code:
 - 사용자는 ⌘F로 PDF의 글을 찾습니다. Enter는 다음 결과로 가고, ⇧Enter는 이전 결과로 갑니다.
 - 사용자가 인용, 식, 그림 번호의 링크를 누르면 앱이 그 자리로 갑니다. 「돌아가기」는 앞에서 보던 자리로 갑니다.
 - 사용자가 논문을 다시 열면 앱이 마지막에 읽던 쪽과 비율로 엽니다. 이 브라우저가 쪽과 비율을 기억합니다.
-- 정보 패널은 기본정보, 서지, 연결을 보입니다. 앱은 값이 없는 줄을 숨깁니다.
+- 정보 패널은 초록, 기본정보, 서지, 연결을 보입니다. 앱은 값이 없는 줄을 숨깁니다.
+  - 초록은 여섯 줄까지 보이고 「더 보기」로 폅니다. 앱은 사용자가 논문을 고른 채 0.5초가 지나면 그 논문의 arXiv 번호나 DOI를 arXiv나 Crossref로 보내 초록을 받습니다. 앱은 초록을 파일로 저장하지 않습니다. 초록이 없으면 이 절을 숨깁니다.
+  - 논문 목록에서는 초록 아래의 「본문 보기」가 PDF를 엽니다. PDF가 없고 arXiv 번호가 있으면 「받아서 보기」가 PDF를 받고 바로 엽니다. 둘 다 없으면 버튼이 없습니다.
   - 기본정보는 이름, 종류, 파일, 「고친 때」입니다. 파일은 `references.bib`의 키입니다.
   - 「고친 때」는 그 논문의 `references.bib` 항목이나 `papers.yaml` 항목을 마지막으로 수정한 커밋의 날짜와 작성자입니다. 커밋하지 않은 변경사항이 있으면 앱이 「올리기 전 고침 있음」을 보입니다.
   - 서지는 저자, 연도, 출처, arXiv, DOI, PDF입니다.
@@ -63,6 +67,10 @@ code:
   - 까닭: 정보 칸을 닫아도 외부 페이지로 한 번에 간다.
   - 다시 볼 때: 좁은 화면에서 제목이 너무 잘린다는 말이 나올 때.
   - 출처: 피드백 12/23 00:59 (12/23 시안 카드에서 A를 고름)
+- **고른 논문의 정보 패널 맨 위에 초록과 「본문 보기」를 둔다.** (2026-12-27)
+  - 까닭: 본문을 열기 전에 초록으로 무슨 논문인지 알고, 버튼 한 번으로 연다.
+  - 다시 볼 때: 고른 논문의 번호를 arXiv나 Crossref로 보내는 것이 불편하다는 말이 나올 때.
+  - 출처: 피드백 12/27 00:21, 명세 153
 
 <!-- en -->
 - When the user opens a paper, the app shows the PDF and the right sidebar. The right sidebar shows the info, the records and the agent conversation.
@@ -71,7 +79,9 @@ code:
 - Press ⌘F to find text in the PDF. Enter goes to the next result. ⇧Enter goes to the previous result.
 - Click the link of a citation, an equation or a figure number to go to that place. "Back" returns the user to the place where they were.
 - When the user opens a paper again, the app opens it at the last page and ratio. This browser remembers them.
-- The Info panel shows Basic info, Citation and Connections. The app hides lines that have no value.
+- The Info panel shows Abstract, Basic info, Citation and Connections. The app hides lines that have no value.
+  - The abstract shows up to six lines, and "Show more" opens the rest. When a paper stays selected for half a second, the app sends its arXiv number or DOI to arXiv or Crossref to get the abstract. The app does not save the abstract to a file. When there is no abstract, the app hides this section.
+  - In the list of papers, "Read paper" under the abstract opens the PDF. When there is no PDF but there is an arXiv number, "Download and read" downloads the PDF and opens it. When there is neither, there is no button.
   - Basic info is the name, kind, file and last change. The file is the key in `references.bib`.
   - The last change is the date and author of the last commit that edited the entry of the paper in `references.bib` or `papers.yaml`. If there are changes that are not committed, the app shows "Changes not yet committed".
   - Citation is the authors, year, venue, arXiv, DOI and PDF.
@@ -104,3 +114,7 @@ code:
   - Why: the user gets to the outside page in one click, also when the Info panel is closed.
   - Revisit when: someone finds that the title is cut too short on a narrow screen.
   - Source: feedback 12/23 00:59 (picked A on the mockup card, 12/23)
+- **The abstract and "Read paper" are at the top of the Info panel of a selected paper.** (2026-12-27)
+  - Why: the user learns from the abstract what the paper is before opening it, and opens it with one button.
+  - Revisit when: someone objects to sending the number of a selected paper to arXiv or Crossref.
+  - Source: feedback 12/27 00:21, spec 153

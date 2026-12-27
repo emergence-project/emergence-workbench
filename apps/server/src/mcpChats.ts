@@ -15,6 +15,7 @@ import { mockupAnswerText } from './agentMockupText.js'
 import { allChats, CHAT_FIND, registerCentralReadTools, registerGhRead, registerChatReadTool, registerProjectChatTools } from './mcpCentralRead.js'
 import { registerRequestClose, registerTalkTools, registerWakeTool } from './mcpTalk.js'
 import { registerCentralTidyTools } from './mcpCentralTidy.js'
+import { registerSettingsRead } from './mcpSettingsNow.js'
 import { AppSynced, CentralHelped } from '@rw/core/contract/agentChats'
 import { HELP_FAILED, helpReply, REQUEST } from './centralHelp.js'
 import { cleanTitle, TITLE_RULE, TITLE_TOOL } from './agentChatTitle.js'
@@ -108,7 +109,7 @@ export function registerChatTools(server: McpServer, o: {
       inputSchema: {
         key: z.string().optional().describe('Which feedback item, when this conversation handles several (required then)'),
         state: z.enum(['반영', '거절', '확인 필요', '답변', '동의', '나중에', '보류']).optional().describe('Handling state'),
-        note: z.string().optional().describe('The answer the user reads; first line is the fixed phrase (수정 완료 (#PR) · 확인 필요 · 답변: 있음/없음/일부 · 의견에 동의 (크기) · 나중에 · 거절)'),
+        note: z.string().optional().describe('The answer the user reads; first line is the fixed phrase (수정 완료 (#PR) · 확인 필요 · 답변: 있음/없음/일부 · 의견에 동의 (크기) · 나중에 · 거절). With state 반영, put the number of the pull request that fixed this feedback in 수정 완료 (#PR): when more than one number can be recorded (the pull requests of this conversation and the number already recorded for the item), an answer without it is refused'),
         understood: z.string().optional().describe('The request as understood'),
         cause: z.string().optional().describe('Cause'),
         clean: z.string().optional().describe('The feedback text, grammatically corrected'),
@@ -329,7 +330,7 @@ export function registerChatTools(server: McpServer, o: {
     if (room) registerRoomTools(server, post)
     registerArchiveTool(server, post); registerReviewTools(server, post); registerRequestClose(server, post)
     // 12/1: 대화 내용 · 저장소 상태를 셸(curl · git 반복문) 없이 읽는다. 중앙에게만 (다른 대화가 다른 프로젝트의 대화를 읽지 않게)
-    if (get) registerCentralReadTools(server, get, ro)
+    if (get) { registerCentralReadTools(server, get, ro); registerSettingsRead(server, get, ro) }
     // 12/1: 합쳐진 작업 사본 치우기 · main 받기는 서버가 확인하고 대신 한다 (중앙의 셸에서는 git 쓰기를 뺐다)
     registerCentralTidyTools(server, post)
   }

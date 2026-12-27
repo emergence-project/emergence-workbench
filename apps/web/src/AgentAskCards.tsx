@@ -11,6 +11,7 @@ import { AutoDefaultLine } from './AgentAskAutoDefault'
 import { AskBox, AskHead, AskWhy, FolderLine } from './AgentAskParts'
 import { unreadAsk } from '@rw/core'
 import { askReason } from './askReason'
+import { ToolName } from './ToolName'
 import { TRUST_NAME } from './ChatComposer'
 import { CopyButton } from './AgentChatParts'
 import { CardActions, CardLabel } from './parts/Card'
@@ -65,10 +66,10 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
       top={done ? <>
         <CardLabel>{answeredName(it)}</CardLabel>
         {it.does && <Tag>{DOES_NAME[it.does]}</Tag>}
-        <span className="kcard-m kcard-fixed ac-tool mono">{it.tool}</span>
+        <ToolName tool={it.tool} className="kcard-m kcard-fixed ac-tool" />
         {/* 답한 뒤 접힌 한 줄: 명령은 덧붙임 자리에 말줄임으로 (전문은 툴팁) */}
         <code className="kcard-m ac-ask-sum one" title={it.summary}>{it.summary}</code>
-      </> : <AskHead kind="permit" pager={pager} src={it.tool} mono
+      </> : <AskHead kind="permit" pager={pager} src={<ToolName tool={it.tool} className="" />}
         q={it.heavy ? t('되돌릴 수 없는 일을 해도 될까요?', 'Allow something that cannot be undone?') : unreadAsk(it) ? t('앱이 다 읽지 못한 명령을 실행해도 될까요?', 'Run a command the app could not fully read?') : it.tool === 'Bash' ? t('명령을 실행해도 될까요?', 'Run this command?') : t('이 일을 해도 될까요?', 'Allow this?')} />}>
       {/* 에이전트의 설명 (12/23 시안 permit-one-press): 에이전트가 명령에 적은 한 문장을 맨 위에, 묻는 까닭은 그 아래, 명령은 접어 둔다.
           설명은 에이전트가 적은 말이라 참고로만. 묻는 까닭과 칠 문장은 앱이 정한다. 설명이 없으면 이유 줄 · 명령 상자를 그대로 보인다 */}

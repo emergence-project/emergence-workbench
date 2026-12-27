@@ -132,11 +132,12 @@ const unsentKit = draftMap<{ attach: Attach[]; images: Picture[] }>()
 const FILL_DRAFT = 'rw:chat-fill-draft'
 /**
  * 다른 대화의 입력란에 글을 넣는다 (검토 카드의 받을 대화 고르기, 12/1). keep = 그 입력란의 이름(대화 id).
- * 그 대화에 보내지 않은 글이 있으면 지우지 않고 뒤에 붙이고, 입력란이 떠 있으면 바로 보인다. 보내지는 않는다
+ * 그 대화에 보내지 않은 글이 있으면 지우지 않고 뒤에 붙이고, 입력란이 떠 있으면 바로 보인다. 보내지는 않는다.
+ * 같은 글이 이미 끝에 있으면 다시 붙이지 않는다 (같은 단추를 두 번 누름)
  */
 export function fillDraft(keep: string, text: string) {
-  const had = unsent.get(keep)?.trim()
-  unsent.set(keep, `${had ? `${had}\n\n` : ''}${markdownToBullets(text)}`)
+  const had = unsent.get(keep)?.trim(), more = markdownToBullets(text)
+  if (!had?.endsWith(more.trim())) unsent.set(keep, `${had ? `${had}\n\n` : ''}${more}`)
   window.dispatchEvent(new CustomEvent(FILL_DRAFT, { detail: keep }))
 }
 

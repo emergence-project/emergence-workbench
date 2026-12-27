@@ -313,6 +313,16 @@ names:
       ko: [이해한 요구(칸 이름으로)]
       en: ["understood request (as a field name)"]
     source: 명세 133 PR 6c
+  - name: 배경
+    en: background
+    kind: field
+    meaning:
+      ko: 지금 어떻고 무엇이 문제라 이 일을 하는가.
+      en: How things are now, and the problem that makes the work needed.
+    avoid:
+      ko: [문제(칸 이름으로)]
+      en: ["context (as a field name)"]
+    source: 명세 146 PR 2
   - name: 이유
     en: reason
     kind: field
@@ -333,6 +343,16 @@ names:
       ko: [바꾼 것(칸 이름으로), 바꿀 것(칸 이름으로), 고친 것(칸 이름으로), 처리(칸 이름으로)]
       en: ["to change (as a field name)", "handling (as a field name)", "after (as a field name)"]
     source: 명세 133 PR 6c
+  - name: 작업 계획
+    en: work plan
+    kind: field
+    meaning:
+      ko: 나눈 PR의 차례와 그 방법.
+      en: The PRs the work is split into, in order, and how each is done.
+    avoid:
+      ko: [나눌 PR(칸 이름으로)]
+      en: ["PRs to split into (as a field name)"]
+    source: 명세 146 PR 2
   - name: 완료 조건
     en: done condition
     kind: field
@@ -423,6 +443,16 @@ names:
       ko: [범위(칸 이름으로)]
       en: ["scope (as a field name)"]
     source: 명세 133 PR 6c
+  - name: 참고
+    en: references
+    kind: field
+    meaning:
+      ko: 판단과 그 근거, 조사한 글, 다른 칸에 들지 않는 것.
+      en: Judgments and their grounds, sources that were read, and what fits no other field.
+    avoid:
+      ko: [조사(칸 이름으로)]
+      en: ["research (as a field name)"]
+    source: 명세 146 PR 2
   - name: 에이전트가 정한 것
     en: decided by the agent
     kind: field

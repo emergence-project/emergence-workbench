@@ -1,4 +1,5 @@
 import { tr } from './i18n.js'
+import { AUTHOR_LIMITS } from './profileLimits.js'
 /**
  * 노트가 함께 쓰는 LaTeX 서식과 저자·소속 (앱 설정 파일 config.yaml의 `latexTemplates:`, `authors:`).
  * 내보낼 때(main.tex·setting.tex를 만들 때) 이 값을 기계적으로 넣는다. 노트 본문은 바꾸지 않는다.
@@ -58,8 +59,7 @@ export const DEFAULT_AUTHORS: Author[] = [
 ]
 
 const MAX_TEXT = 4000
-const MAX_LINE = 400
-const MAX_AUTHORS = 30
+const MAX_LINE = AUTHOR_LIMITS.line
 const oneLine = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, MAX_LINE) : '')
 const block = (v: unknown) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').slice(0, MAX_TEXT) : '')
 
@@ -79,14 +79,14 @@ export function normalizeLatexSetup(raw: unknown, base: LatexSetup = DEFAULT_LAT
 export function normalizeAuthors(raw: unknown, base: Author[] = DEFAULT_AUTHORS): Author[] {
   if (!Array.isArray(raw)) return base
   const out: Author[] = []
-  for (const r of raw.slice(0, MAX_AUTHORS)) {
+  for (const r of raw.slice(0, AUTHOR_LIMITS.list)) {
     if (!r || typeof r !== 'object') continue
     const a = r as Record<string, unknown>
     const name = oneLine(a.name)
     if (!name) continue
     const email = oneLine(a.email)
-    const emails = Array.isArray(a.emails) ? [...new Set(a.emails.map(oneLine).filter((e) => e && e !== email))].slice(0, 5) : []
-    const affiliations = Array.isArray(a.affiliations) ? a.affiliations.map(oneLine).filter(Boolean).slice(0, 10) : []
+    const emails = Array.isArray(a.emails) ? [...new Set(a.emails.map(oneLine).filter((e) => e && e !== email))].slice(0, AUTHOR_LIMITS.emails) : []
+    const affiliations = Array.isArray(a.affiliations) ? a.affiliations.map(oneLine).filter(Boolean).slice(0, AUTHOR_LIMITS.affiliations) : []
     out.push({ name, ...(email && { email }), ...(email && emails.length && { emails }), ...(a.corresponding === true && { corresponding: true }), affiliations })
   }
   return out
