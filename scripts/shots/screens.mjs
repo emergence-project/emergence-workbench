@@ -629,6 +629,8 @@ export const DEFAULT_SCREENS = [
   ['person-edit', '#/network/ada-e-example', '사람 고치기 창', '저자 정보 고치기'],
   // 논문 라이브러리 (10/5; 10/6 L2 첫 화면): 첫 화면(최근 더한 논문 · 점검 · 통계 · 라이브러리 정보), 목록(표), 카드 보기(PDF가 이 맥에 있으면 첫 쪽이 표지), 카드를 고른 모습(오른쪽 칸), PDF 폴더 설정
   ['papers', '#/papers', '추천 논문 줄'],
+  // 찾기에 DOI 주소를 붙여 넣으면 라이브러리의 그 논문이 나온다 (12/27): shots.mjs가 주소를 적는다
+  ['papers-find-doi', '#/papers', '논문 찾기'],
   ['papers-list', '#/papers/list', '논문 줄'],
   ['papers-cards', '#/papers/list', '논문 카드', '[data-ui="보기 전환"] button:text-matches("^(카드|Cards)")'],
   ['papers-picked', '#/papers/list', '논문 정보', '[data-ui="논문 카드"][data-ui-item="readerGraph2010"]'],

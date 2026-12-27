@@ -1139,6 +1139,12 @@ try {
     })().catch(() => problems.push(`${name}: 본문 글을 고르지 못함`))
     // 전체 검색의 「논문」 묶음 (12/26): 예제 라이브러리의 저자 이름
     if (name === 'search-papers') await page.locator('.sr-input input').fill('doe').then(() => page.locator('.sr-head', { hasText: /논문|Papers/ }).waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: 논문 묶음이 뜨지 않음`))
+    // 논문 첫 화면의 찾기에 붙여 넣은 DOI 주소 (12/27): 전역 검색처럼 라이브러리의 그 논문이 나온다
+    if (name === 'papers-find-doi') await (async () => {
+      await page.locator('[data-ui="논문 찾기"] input').fill('https://doi.org/10.0000/example.2004.001', { timeout: 10_000 })
+      await page.locator('[data-ui="찾기 결과"] .pf-title', { hasText: 'Structure of Planar Graphs' }).waitFor({ timeout: 10_000 })
+      await page.locator('.pf-wait', { hasText: /찾는 중|Searching/ }).waitFor({ state: 'detached', timeout: 10_000 })
+    })().catch(() => problems.push(`${name}: DOI로 라이브러리의 논문을 찾지 못함`))
     // 고른 글의 칸 (12/26): 첨부는 받을 대화와 클립, 기록은 @codex를 끝까지 치면 알약
     if (name === 'note-select-attach') await page.locator('[data-ui="대화에 첨부"]').click({ timeout: 10_000 }).then(() => page.keyboard.type('이 가정이 꼭 필요한지 봐 줘')).catch(() => problems.push(`${name}: 첨부 칸을 열지 못함`))
     if (name === 'note-select-record') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.keyboard.type('@codex 이 가정이 꼭 필요한가? 필요하면 어느 단계에서 쓰이는지 알려 줘')).catch(() => problems.push(`${name}: 기록 칸을 열지 못함`))

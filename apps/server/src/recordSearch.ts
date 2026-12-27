@@ -2,6 +2,7 @@
 // 정본은 기록 파일(workbench/comments/<대상>.md, 보관은 comments/archive/)이고, 찾는 글은 그 파일의 캐시(commentsRead.ts)에서
 // 메모리에 만든다. 파일이 바뀌면 그 파일만 다시 만들고, 저장소에는 아무것도 쓰지 않는다(앱을 다시 켜면 처음부터 다시 만든다).
 import path from 'node:path'
+import { foldText } from '@rw/core'
 import type { CommentEntry, CommentFile } from '@rw/core/contract/comments'
 import type { RecordHit, RecordSearch } from '@rw/core/contract/search'
 import { COMMENTS_DIR, cachedRecordFile, recordFileNames } from './commentsRead.js'
@@ -10,8 +11,8 @@ import { ARCHIVE_DIR } from './recordArchive.js'
 /** 찾을 곳 하나: 프로젝트(이름과 함께) 또는 지식 라이브러리(project 없음) */
 export interface RecordPlace { rid: string; project?: string; root: string }
 
-/** 대소문자 · 악센트를 가리지 않는다 (화면 searchMatch.ts의 fold와 같은 규칙) */
-export const fold = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
+/** 대소문자 · 악센트를 가리지 않는다 (화면의 찾기와 함께 쓰는 @rw/core의 규칙) */
+export const fold = foldText
 
 /** 기록 하나의 찾는 글. 접은 글(fold)은 파일 캐시 값마다 한 번 만든다 */
 interface Doc { entry: CommentEntry; body: string; quote: string; answers: string[] }

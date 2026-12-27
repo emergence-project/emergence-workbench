@@ -3,7 +3,7 @@ import { PaperTitle } from './PaperTitle'
 import { papersApi, type PaperProject, type PaperRow, type PaperSearch } from './api'
 import { t } from './i18n'
 import { PAPERS_CHANGED } from './PaperInfo'
-import { matchPaper, showPaper } from './paperPick'
+import { hasWords, matchPaper, showPaper } from './paperPick'
 import { go } from './router'
 import { useSubjects } from './SubjectPicker'
 import { readPaper } from './PaperRead'
@@ -29,7 +29,6 @@ const WAIT = 450
 const SOURCE: Record<PaperSearch['web'][number]['source'], string> = { arxiv: 'arXiv', s2: 'Semantic Scholar', crossref: 'Crossref' }
 /** 저자 둘까지, 그 뒤는 "외" (논문 첫 화면도 쓴다) */
 export const shortAuthors = (authors: string[]) => (authors.length > 2 ? `${authors.slice(0, 2).join(', ')}${t(' 외', ' et al.')}` : authors.join(', '))
-const has = (name: string, q: string) => q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => name.toLowerCase().includes(w))
 
 export function PaperFind({ value, onChange, papers, projects, onSaved }: {
   value: string; onChange(q: string): void
@@ -77,8 +76,8 @@ export function PaperFind({ value, onChange, papers, projects, onSaved }: {
   }
 
   const lib = papers && local ? papers.filter((p) => matchPaper(p, q)) : []
-  const subjects = tree?.enabled && local ? tree.items.filter((s) => has(s.name, q)).slice(0, EACH) : []
-  const projs = local ? projects.filter((p) => has(p.title, q)).slice(0, EACH) : []
+  const subjects = tree?.enabled && local ? tree.items.filter((s) => hasWords(s.name, q)).slice(0, EACH) : []
+  const projs = local ? projects.filter((p) => hasWords(p.title, q)).slice(0, EACH) : []
   const now = found?.q === q ? found.r : null
   const drive = scope === 'all' || scope === 'drive' ? now?.drive ?? [] : []
   const web = scope === 'all' || scope === 'web' ? now?.web ?? [] : []
