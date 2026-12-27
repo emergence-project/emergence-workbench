@@ -391,6 +391,8 @@ export const DEFAULT_SCREENS = [
   ['docs-entrust-check', '#/docs/status', '맡긴 명세의 보고'],
   ['docs-entrust-report', '#/docs/status', '맡긴 명세의 보고'],
   ['docs-status-text', '#/docs/status', '받는 글 원문', '[data-ui="에이전트가 받는 글"] button'],
+  // 앱 이력 (12/27): 앱이 적은 오류의 표와 줄을 눌러 본 글. 답은 app-docs.mjs historyReply
+  ['docs-history', '#/docs/history', '앱 오류의 글', '[data-ui="앱 오류 줄"]'],
   ['docs-todo', '#/docs/todo/21', '할 일 글'],
   ['docs-ask', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '선택지'],
   // 선택지 줄을 누르면 펴지기만 한다: 물어보기와 답하기는 그 안의 단추 (피드백 2026-12-27 14:08)
@@ -657,7 +659,10 @@ export const DEFAULT_SCREENS = [
   // 정보 칸 한 양식 (11/30 결정 8d–8f): 기본정보 · 서지 · 연결. 연필을 켜면 분류 · 프로젝트 고르기와 빈 칸의 「없음 ＋」 (다크는 --theme dark로)
   // 고른 논문의 초록과 「받아서 보기」 (명세 153). 초록은 shots.mjs가 흉내 낸다
   ['papers-abstract', '#/papers/list', '초록 더 보기', '[data-ui="논문 카드"][data-ui-item="ipsumListColoringPlanar2015"] .kcard-title'],
+  // 초록을 모두 편 것과, 「본문 보기」 한 번으로 PDF가 열린 것 (명세 153 C1 · C4)
+  ['papers-abstract-open', '#/papers/list', '초록 더 보기', '[data-ui="초록 더 보기"]'],
   ['paper-info-edit', '#/papers/list', '논문 정보', ['[data-ui="논문 카드"][data-ui-item="doeStructurePlanar2004"] .kcard-title', '[data-ui="논문 정보"] [data-ui="정보 고치기"]']],
+  ['papers-read', '#/papers/list', 'PDF', ['[data-ui="논문 카드"][data-ui-item="readerGraph2010"] .kcard-title', '[data-ui="본문 보기"]']],
   ['settings-papers', '#/settings/library', 'PDF 폴더 줄'],
   // 라이브러리가 GitHub와 갈라짐 (12/26): Git 줄의 안내와 「합치기」 (shots.mjs가 그 답을 가로챈다)
   ['settings-library-diverged', '#/settings/library', '라이브러리 갈라짐'],
@@ -907,6 +912,8 @@ export const SUBJECT_SCREENS = [
   // 카드 보기 (명세 153): 전체는 가장 위 분야로, 한 분야는 하위 분야로 묶는다. 고른 논문의 초록과 본문 버튼도
   ['subjects-papers-cards', '#/papers/list', '논문 분야 묶음', '[data-ui="보기 전환"] button:text-matches("^(카드|Cards)")'],
   ['subjects-papers-cards-field', '#/papers/subject%3Amath', '논문 정보', '[data-ui="논문 카드"] .kcard-title'],
+  // 폰 폭: 분야 칩과 분류 칩이 옆으로 넘치지 않는다 (명세 153 C9, shots.mjs가 폭을 바꾸고 잰다)
+  ['subjects-papers-cards-phone', '#/papers/list', '논문 분야 묶음'],
   ['subjects-papers-home', '#/papers', '관심 분야'],
   ['subjects-paper-picker', '#/papers/list', '분류 고르기 메뉴', ['[data-ui="논문 줄"][data-ui-item="readerGraph2010"]', '[data-ui="논문 정보"] [data-ui="정보 고치기"]', '분류 더하기']],
 ]

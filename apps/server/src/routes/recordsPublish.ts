@@ -130,7 +130,7 @@ export function registerRecordsPublish(app: FastifyInstance, ctx: RouteContext):
       const rids = [...ctx.registry.list().filter((r) => r.available && r.state === 'active').map((r) => r.id), ...(ctx.registry.libraryPath ? [LIBRARY_RID] : [])]
       try { for (const rid of rids) if (!recordTimers.has(rid)) await publishPending(rid) } finally { sweeping = false }
     }
-    repeat(app, { first: 60_000, every: RECORDS_RETRY_MS, run: sweep })
+    repeat(app, { name: '기록 올리기', first: 60_000, every: RECORDS_RETRY_MS, run: sweep })
   }
   app.addHook('onResponse', async (req, reply) => {
     const url = req.routeOptions.url ?? ''
