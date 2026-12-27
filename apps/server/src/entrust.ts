@@ -19,6 +19,7 @@ import { endWhy, judgedSince } from './entrustReport.js'
 import { firstText, fixPrompt, goPrompt, leavePrompt, mergePrompt, shortText } from './entrustText.js'
 import { writeAtomic } from './fsutil.js'
 import { t } from './i18n.js'
+import { unseenNames } from './specMerge.js'
 import { WorkbenchError } from './workbench.js'
 
 const MIN = 60_000, HOUR = 60 * MIN
@@ -414,7 +415,7 @@ export class Entrust {
   /** 고위험 조각: 독립 검토를 하고, 지적은 고치게 하고, 합치기는 사용자에게 남긴다 */
   private async risky(run: Run, d: Doing, l: UnitLook, chats: EntrustChats, waited: (state: string) => number): Promise<void> {
     const head = l.head ?? '', r = d.review, same = r?.head === head, got = same ? chats.reviewed(d.chat) : undefined
-    const miss = got?.unseen?.length ? got.unseen.slice(0, 3).join(', ') + (got.unseen.length > 3 ? ' …' : '') : ''
+    const miss = unseenNames(got?.unseen ?? [], 3)
     const merge = (ko: string, en: string) => this.leave(run, d, 'merge', t(`고위험 파일을 고쳐 합치기는 사용자가 함 · ${ko}${miss && ` · 검토자가 전부 보지 못한 파일: ${miss}`}`, `It changes high-risk files, so you merge it · ${en}${miss && ` · files the reviewer did not see in full: ${miss}`}`))
     if (got?.running) { if (waited('review') >= LIMITS.rest) merge('독립 검토가 끝나지 않음', 'the independent review did not finish'); return }
     delete d.since

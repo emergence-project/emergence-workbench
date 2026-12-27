@@ -128,7 +128,7 @@ export function findPrompt(diff: string, ledger: string, o: { focus?: string | u
     verdictAsk(o.key),
     ...(o.focus ? [`Look especially at: ${o.focus}`] : []),
     ledger || '[Intent ledger: empty]',
-    ...specBlock(o.spec), ...unseenBlock(o.unseen), codeBlock(diff, o.key),
+    ...specBlock(o.spec), ...unseenBlock(o.unseen, o.key),codeBlock(diff, o.key),
   ].join('\n\n')
 }
 
@@ -140,7 +140,7 @@ export function confirmPrompt(diff: string, ledger: string, found: string[], o: 
     verdictAsk(o.key),
     '[Candidates]', found.join('\n'),
     ledger || '[Intent ledger: empty]',
-    ...specBlock(o.spec), ...unseenBlock(o.unseen), codeBlock(diff, o.key),
+    ...specBlock(o.spec), ...unseenBlock(o.unseen, o.key),codeBlock(diff, o.key),
   ].join('\n\n')
 }
 

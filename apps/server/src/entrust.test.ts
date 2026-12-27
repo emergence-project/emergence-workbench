@@ -485,7 +485,7 @@ describe('합치기', () => {
     expect(said[0]![1]).toContain('src/a.ts:3 틀림')
     set('c1', { head: 'b' }); await minutes(1)
     reviews.set('c1', { running: false, found: [], unseen: ['big.ts'] }); await minutes(1)
-    expect((await run()).left).toMatchObject([{ kind: 'merge', pr: 7, why: expect.stringContaining('지적 없음 · 검토자가 전부 보지 못한 파일: big.ts') }])
+    expect((await run()).left).toMatchObject([{ kind: 'merge', pr: 7, why: expect.stringContaining('지적 없음 · 검토자가 전부 보지 못한 파일: "big.ts"') }])
     expect(opened()).toEqual(['1 PR 1', '2 PR 1'])
   })
 
