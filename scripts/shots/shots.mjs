@@ -298,6 +298,14 @@ try {
       await page.route(/\/api\/concepts\/asset\?/, (route) => route.fulfill({ status: 404, json: { error: 'no file' } }))
       await page.route(/\/api\/concepts\/planar-graph$/, async (route) => { const response = await route.fetch(); const json = await response.json(); await route.fulfill({ response, json: { ...json, body: `![[two-level.svg|500]]\n\n${json.body}` } }) })
     }
+    if (name === 'note-figure-repo') {
+      await page.goto('about:blank')
+      await page.route(/\/manuscript\/part\?file=/, async (route) => {
+        if (route.request().method() !== 'GET') return route.continue()
+        const response = await route.fetch(), json = await response.json()
+        await route.fulfill({ response, json: { ...json, content: `![${options.lang === 'en' ? 'A figure in another folder' : '다른 폴더의 그림'}](../../figures/project.svg)\n\n${json.content}` } })
+      })
+    }
     // 앞 그림에서 고른 글 · 열린 칸이 남지 않게 새로 연다 (고른 글 위를 다시 끌면 글 옮기기가 된다)
     if (name.startsWith('note-select')) await page.goto('about:blank')
     // 앞 화면(project-edit)의 프로젝트 고치기 창이 「배치 고치기」를 가리지 않게
@@ -868,6 +876,26 @@ try {
         const accounts = [{ ...card.from, limits: { five: { used: 100 }, week: { used: 71 } }, login: true }, { ...card.to, usd: undefined, spend: { month: at.slice(0, 7), usd: 12.4, limit: 50 }, login: true }, { ...extra.to, limits: { five: { used: 22 }, week: { used: 64 } }, login: true }, { id: 'a00003', name: en ? 'Lab' : '연구실', plan: 'Claude Max', limits: { five: { used: 8 }, week: { used: 31 } }, login: true }]
         return route.fulfill({ response: res, json: body?.accounts ? { ...body, accounts } : body })
       })
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
+      })
+    }
+    if (name.startsWith('agent-accept-card') && done) {
+      // 받기 카드 (12/27): 위와 같이 대화 응답만 바꾼다. done = 일부를 받은 줄 · 받지 않은 줄
+      await page.goto('about:blank')
+      const at = new Date().toISOString(), en = options.lang === 'en'
+      const reports = [
+        { id: 'r-20261227-100000-aaaaaa', type: '수정', kind: '버그', importance: '높음', what: en ? 'The notice about a failed save shows twice.' : '저장 실패 알림이 두 번 뜬다.' },
+        { id: 'r-20261227-100500-bbbbbb', type: '제안', kind: '도구 · 기능 필요', importance: '중간', what: en ? 'An agent cannot mark a done condition that only the user can check, so the task looks unfinished.' : '에이전트가 확인할 수 없는 완료 조건에 「사용자가 확인」 표시를 둘 수 없어, 끝난 작업이 끝나지 않은 것으로 보인다.' },
+        { id: 'r-20261227-101000-cccccc', type: '질문', kind: '작업 환경', importance: '낮음', what: en ? 'Should /usage show the Codex account too?' : '/usage에 Codex 계정도 보일까?' },
+      ]
+      const card = { kind: 'accept', at, id: 'shot-accept-1', reports }
+      const cards = name === 'agent-accept-card' ? [card]
+        : [{ ...card, answer: 'accepted', answeredAt: at, done: reports.slice(0, 2).map((r) => ({ id: r.id, key: `2026-12-27 10:20 ${r.id}` })), failed: [{ id: 'r-20261227-101000-cccccc', why: en ? 'Cannot accept a report that is Dropped' : '거름 상태의 보고에는 받음을 할 수 없습니다' }] }, { ...card, id: 'shot-accept-2', answer: 'dropped', answeredAt: at }]
       await page.route(/\/api\/agent-chats\//, async (route) => {
         const url = new URL(route.request().url())
         if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
@@ -1561,11 +1589,11 @@ try {
       await page.goto('about:blank')
     }
     if (name.startsWith('chat-older') || name === 'agent-app-stopped' || name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
-    if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-question' || name === 'agent-guide-card' || name === 'agent-guide-doc' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-question' || name === 'agent-guide-card' || name === 'agent-guide-doc' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card') || name.startsWith('agent-accept-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-central-auto' || name.startsWith('agent-central-info') || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
-    if (name === 'repos' || name === 'agent-repo' || name === 'concept-figure-missing') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'repos' || name === 'agent-repo' || name === 'concept-figure-missing' || name === 'note-figure-repo') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name.startsWith('latex-tex-') || name.startsWith('settings-app-box') || name.startsWith('app-link-') || name.includes('settings-env-') || name === 'settings-account-tex') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }

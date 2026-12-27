@@ -103,6 +103,7 @@ const ACTS: Names = {
   concept_edit: ['개념노트 고치기', 'Edit concept note'],
   note_edit: ['노트 고치기', 'Edit note'],
   env_request: ['폴더 · 사이트 청하기', 'Request folder or site'],
+  feedback_accept: ['받을 보고 묻기', 'Ask to accept reports'],
   feedback_add: ['피드백 남기기', 'Leave feedback'],
   feedback_answer: ['피드백 처리 적기', 'Record feedback handling'],
   feedback_release: ['피드백 맡기 풀기', 'Release feedback'],

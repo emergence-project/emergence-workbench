@@ -67,7 +67,8 @@ function itemLine(i: ChatItem, last: boolean): string | undefined {
     case 'topic': return `topic card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} › ${flat(i.now.title, 80)} (${i.topic}) · ${Object.keys(i.next).join(', ')} · ${flat(i.why, 200)}`
     case 'env': return `folder or site request card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.want} ${flat(i.place, 200)} · ${flat(i.why, 200)}`
     case 'account': return `paid account card ${i.id} (user only) ${i.answer ?? (i.later ? 'approved, changes when the turn ends' : 'WAITING')}: ${flat(i.from.name, 80)} → ${flat((i.picked ?? i.later ?? i.to).name, 80)} · ${flat(i.why, 200)}${i.note ? ` — note: ${flat(i.note, 200)}` : ''}`
-    case 'todos': return `todos ${i.todos.filter((x) => x.state === 'completed').length}/${i.todos.length}`
+    case 'accept': return `accept card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.reports.length} reports${i.done ? `, ${i.done.length} accepted` : ''} · ${i.reports.map((r) => r.id).join(', ')}`
+    case 'todos': return `todos${i.todos.filter((x) => x.state === 'completed').length}/${i.todos.length}`
     case 'edit': return `edit ${i.file} +${i.added} −${i.removed}${i.via ? ' (by command)' : ''}`
     case 'blocked': return `blocked ${i.tool}: ${flat(i.reason, 200)}`
     case 'bypass': return `ran with permission (${i.how}): ${flat(i.command, 200)}`

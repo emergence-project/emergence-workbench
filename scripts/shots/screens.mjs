@@ -277,6 +277,9 @@ export const DEFAULT_SCREENS = [
   ['agent-account-card-extra', '#/agent/{done}', '바꿀 계정'],
   ['agent-account-card-pick', '#/agent/{done}', '바꿀 계정'],
   ['agent-account-card-done', '#/agent/{done}', '돈 드는 계정 카드'],
+  // 검수 대화의 받기 카드 (12/27): 묻는 카드 · 답한 뒤의 줄
+  ['agent-accept-card', '#/agent/{done}', '받을 보고'],
+  ['agent-accept-card-done', '#/agent/{done}', '받기 카드'],
   // 새 대화의 프로젝트 고르기 (11/8 14:16 제안): 입력란 아래 알약 버튼의 메뉴(찾기 · 여럿 고르는 프로젝트 목록 · 고칠 곳 안내, 11/19)
   ['agent-new', '#/agent', '대화 프로젝트 고르기 항목', ['대화 프로젝트 고르기']],
   // 권한 메뉴 (11/26): Claude의 모드 메뉴와 같은 순서 (자동 · 묻기 · 편집 자동 · 계획, 그다음 읽기 전용. 이름은 12/1 「단계 하나를 고르게」로 바꿈)
@@ -787,6 +790,8 @@ export const DEFAULT_SCREENS = [
   ['concept-tab-missing', '#/r/{rid}/c/Planar%20map%20coloring', '비슷한 노트 줄'],
   // 그림 파일이 아직 오지 않은 개념노트 (12/27): 글과 그림 응답은 shots.mjs가 끼운다
   ['concept-figure-missing', '#/library/t/planar-graph', '개념노트'],
+  // 노트 폴더 밖, 저장소 안의 그림을 부른 노트 (12/27): 글만 shots.mjs가 끼우고 그림은 예제 서버가 내준다
+  ['note-figure-repo', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '노트 본문'],
   // 보고서 정보의 고친 때 (11/30 8e): 예제 연구가 git이 된 뒤(home-changes)라 작업 파일의 마지막 커밋(codex)이 보인다
   ['task-report-changed', '#/r/{rid}/k/2026-10-07-five-color-check', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
   // 그림 정보의 고친 때 (11/30 8e): 예제 연구가 git이 된 뒤(home-changes)라 프로젝트 그림의 마지막 커밋(쓴 날짜 · 누가)이 보인다

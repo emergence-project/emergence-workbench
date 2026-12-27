@@ -6,6 +6,7 @@ import { GuideCard } from './agentGuideCard.js'
 import { InfoCard } from './projectInfoCard.js'
 import { TopicCard } from './topicCard.js'
 import { EnvCard } from './envAsk.js'
+import { AcceptCard } from './acceptCard.js'
 import { AccountCard } from './accountCard.js'
 import { ChatChecks } from './agentCi.js'
 import { ACCOUNT_ROLES, ClaudeAccountRow } from './claudeAccounts.js'
@@ -235,6 +236,8 @@ export const ChatItem = z.discriminatedUnion('kind', [
   EnvCard,
   /** 돈이 드는 계정으로 바꾸자는 카드 (명세 140, contract/accountCard.ts) */
   AccountCard,
+  /** 받기 카드 「피드백으로 받을까요?」 (12/27, contract/acceptCard.ts) */
+  AcceptCard,
   /** 할 일 목록 (한 차례에 하나, 바뀌면 그 자리에서 고친다) */
   z.object({ kind: z.literal('todos'), at: z.string(), todos: z.array(Todo) }).strict(),
   /**

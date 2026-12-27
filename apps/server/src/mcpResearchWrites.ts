@@ -26,6 +26,7 @@ function hideTools(server: McpServer, names: readonly string[]): void {
  *   (앱 밖 입구의 고치는 표시가 표를 write로 바꿔도 앱 안 대화의 판정이 전과 같게)
  * - feedback_release: 앱 밖 에이전트가 handoff.yaml의 제 맡음을 푼다 (12/8 #926, pnpm agent:feedback --release와 같다). 연구 파일을 고치지 않는다
  * - feedback_report · feedback_screen: 에이전트 제안의 보고 · 검수 판정 (12/2, plugins/proposals). 피드백 폴더의 보고 · 검수 파일에만 덧붙인다: 연구 파일을 고치지 않는다
+ * - feedback_accept: 검수 대화가 받기 카드를 열 뿐이다 (12/27, agentAcceptCard.ts). 사용자가 카드에서 받기를 눌러야 피드백이 된다
  * - repo_tidy · repo_pull: 중앙 대화의 정리 도구 (합쳐진 작업 사본 치우기 · main 받기, 12/1). 서버가 확인하고 대신 한다(centralTidy.ts): 연구 파일을 고치지 않는다
  * - chat_title: 대화가 제 제목을 한 번 짓는다 (12/2, agentChatTitle.ts). 대화 기록(앱 설정 폴더)만 고친다
  * - chat_message: 같은 프로젝트의 다른 대화에 말을 보낸다 (명세 111, agentTalk.ts). 프로젝트는 서버가 그 대화의 것으로 본다. 연구 파일을 고치지 않는다
@@ -44,7 +45,7 @@ export const NOT_RESEARCH_WRITES: ReadonlySet<string> = new Set([
   'changes_since', 'app_submit', 'app_sync', 'app_merge', 'feedback_answer', 'feedback_read', 'mockup_ask',
   'chat_open', 'chat_send', 'memo_write', 'chat_answer', 'chat_close', 'chat_archive', 'chat_unarchive', 'chat_priority', 'chat_move', 'chat_review',
   'room_ask', 'room_invite', 'room_remove', 'debate_open', 'pr_hold', 'decision_add', 'central_help', 'feedback_add', 'project_propose', 'project_send', 'feedback_revise',
-  'repo_tidy', 'repo_pull', 'feedback_report', 'feedback_screen', 'chat_title', 'feedback_release', 'chat_message', 'request_close',
+  'repo_tidy', 'repo_pull', 'feedback_report', 'feedback_screen', 'feedback_accept', 'chat_title', 'feedback_release', 'chat_message', 'request_close',
   'wake_later', 'confirm_ask', 'project_info_propose', 'guide_propose', 'topic_propose', 'work_note', 'env_request', 'account_propose', 'pr_close',
 ])
 
