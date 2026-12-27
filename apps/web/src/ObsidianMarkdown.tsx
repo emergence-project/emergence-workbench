@@ -47,8 +47,8 @@ export interface RenderOptions {
   output?(id: string): string | undefined
   /** `…` 하나 전체가 저장소의 파일 경로나 커밋 번호면 그 링크의 HTML (연구노트 읽기 화면, noteRefs.ts). 없으면 코드 글씨 그대로 */
   code?(text: string): string | undefined
-  /** [글](주소)의 주소를 바꾼다 (앱 문서의 글 사이 링크). 없거나 undefined면 적힌 그대로 */
-  href?(href: string): string | undefined
+  /** [글](주소)의 주소를 바꾼다 (앱 문서의 글 사이 링크, 연구노트의 상대 경로 noteLinks.ts). 없거나 undefined면 적힌 그대로. doc = 끼워 넣은 블록이면 그 블록이 있는 노트 */
+  href?(href: string, doc?: string): string | undefined
   /** 목록 항목 하나 (앱 문서의 완료 조건): 항목의 글을 받아 앞뒤에 붙일 HTML과, 앞에서 뺄 글자 수를 준다 */
   item?(text: string): { before?: string; after?: string; cut?: number } | undefined
   /** 출처 링크 (명세 109)를 누르면 갈 주소. 없으면 링크의 글만 보인다 */
@@ -153,8 +153,9 @@ function embedHtml(ref: string, n: number, opts: RenderOptions): string | null {
   if (b === undefined) return null
   const at = `data-embed="${n}" data-ref="${esc(ref)}"`
   if (!b) return `<section class="nb nb-gone" ${at}><div class="nb-body">${t('블록을 찾을 수 없음', 'Block not found')} <span class="muted">${esc(blockRefNote(ref))}</span></div></section>`
-  // 식 이름은 원래 노트의 것이라 여기서는 뺀다
-  const html = renderObsidian(blockMarkdown(b).replace(/\\label\{[^{}]*\}/g, ''), { ...opts, block: undefined })
+  // 식 이름은 원래 노트의 것이라 여기서는 뺀다. 링크의 경로는 원래 노트의 폴더에서 센다
+  const link = opts.href
+  const html = renderObsidian(blockMarkdown(b).replace(/\\label\{[^{}]*\}/g, ''), { ...opts, block: undefined, ...(link && { href: (to: string) => link(to, b.doc) }) })
   return html.trim().replace(' data-n="0"', () => ` ${at}`).replace('</header>', () => `<span class="nb-from" role="link" tabindex="0" title="${esc(b.note)}">${esc(b.note)}</span></header>`)
 }
 /** 인용 번호를 셀 글: 끼워 넣은 블록의 인용도 그 자리에서 센다 */
@@ -228,6 +229,7 @@ function drawClaims(tokens: Token[], { claimHref, claimCaution }: Pick<RenderOpt
 
 function drawLinks(tokens: Token[], href: RenderOptions['href']): void {
   if (href) for (const { children } of tokens) for (const kid of children ?? []) {
+    // 주소 하나만 넘긴다: 둘째 자리(doc)는 끼워 넣은 블록만 쓴다
     const to = kid.type === 'link_open' ? href(String(kid.attrGet('href') ?? '')) : undefined
     if (to !== undefined) kid.attrSet('href', to)
   }
