@@ -58,7 +58,7 @@ function ChangedWords({ x, draw, inBody }: { x: ReviewItem; draw: Draw; inBody: 
 
 /** 이미 들어간 고침에서 주고받은 말: 그 노트의 기록 가운데 이 바뀐 곳에서 물은 것과 답 (10/14) */
 function useEditTalk(x: ReviewItem): { says: Say[]; waiting: boolean; can: boolean } {
-  const rv = x.edit?.rv, rid = rv?.target.kind === 'note' ? rv.target.rid : '', target = rv?.record?.target ?? ''
+  const { rid = '', target = '' } = x.edit?.rv.record ?? {}
   // 기록 파일이 아직 없으면(404) 물은 것이 없다
   const records = useQuery({ queryKey: qk.editTalk(rid, target), queryFn: () => commentsApi(rid).read(target).then((f) => f.comments.filter((c) => c.edit), () => []), enabled: !!rid && !!target }).data
   return useMemo(() => {
