@@ -163,7 +163,7 @@ function AppFeedback({ s, save }: { s: Settings; save(patch: AgentSettingsBody):
           {FEEDBACK_MINUTES.map((m) => <option key={m} value={m}>{t(`${m}분`, `${m} min`)}</option>)}
         </Select>
       </SetRow>
-      {proposals && <SetRow ui="에이전트 제안 검수" name={t('에이전트 제안 검수', 'Agent proposal screening')} desc={t('앱이 하루에 저절로 여는 최대 횟수입니다. 「지금 검수」는 세지 않습니다.', 'The most the app opens by itself in a day. "Screen now" does not count.')}>
+      {proposals && <SetRow ui="에이전트 제안 검수" name={t('에이전트 제안 검수', 'Agent proposal screening')} desc={t('앱이 하루에 자동으로 여는 최대 횟수입니다. 「지금 검수」는 세지 않습니다.', 'The most the app opens by itself in a day. "Screen now" does not count.')}>
         <Select className="set-select" value={s.screens} aria-label={t('에이전트 제안 검수', 'Agent proposal screening')} disabled={away} onChange={(e) => save({ screens: Number(e.target.value) })}>
           {SCREENS_PER_DAY.map((n) => <option key={n} value={n}>{n ? t(`하루 ${n}번`, `${n} a day`) : t('끔', 'Off')}</option>)}
         </Select>
