@@ -52,7 +52,11 @@ async function caseOf(name, link, hash, screen) {
     assert.equal(at.hash, project + hash)
     console.log(`PASS ${name}`)
   } catch (e) { failed = true; await page.screenshot({ path: `${out}/${name}.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
-  finally { await context.close().catch(() => {}) }
+  finally {
+    // 서버 답을 기다리는 가로채기(route.fetch)가 남은 채 닫으면, 처리기의 오류가 검사 전체를 멈춘다
+    await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {})
+    await context.close().catch(() => {})
+  }
 }
 
 /** 정보 칸의 세 보기(정보 · 링크 · 인용한 논문)가 같은 왼쪽 여백에서 시작하는지 (12/28: 링크 · 인용 보기의 글이 사이드바 끝에 붙었다). 여백이 두 번 겹쳐도 어긋난다 */
