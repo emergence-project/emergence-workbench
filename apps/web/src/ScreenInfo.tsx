@@ -3,6 +3,7 @@
 import { BasicInfo, InfoFacts } from './DocInfo'
 import { t } from './i18n'
 import { TextButton } from './parts/Button'
+import { RAIL_INFO } from './railButtons'
 import type { Route } from './router'
 
 /** 화면마다 [요약, 소개 절의 키]. 자세한 설명의 정본은 소개다: 여기에는 한 문장만 적는다 */
@@ -58,6 +59,14 @@ export const SCREENS: Record<Route['page'], [summary: string, about: string]> = 
   part: [t('이 프로젝트의 노트나 원고의 한 부분입니다.', 'A note or a part of a manuscript of this project.'), 'notes/note-screen'],
   topic: [t('한 주제에 모은 노트와 기록입니다.', 'The notes and records of one topic.'), 'notes/topic-screen'],
   task: [t('에이전트에게 맡긴 작업 하나입니다.', 'One task handed to an agent.'), 'common/work-and-records'],
+}
+
+/** 머리줄 「정보」까지 둔 한 칸 (머리줄이 없는 사이드바에서) */
+export function ScreenInfoPane(props: Parameters<typeof ScreenInfo>[0]) {
+  return <>
+    <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{RAIL_INFO}</span></div>
+    <div className="rs-scroll"><ScreenInfo {...props} /></div>
+  </>
 }
 
 /** name은 상단바 · 탭에 보이는 그 화면의 이름 */

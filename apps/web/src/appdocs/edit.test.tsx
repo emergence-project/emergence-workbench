@@ -11,6 +11,7 @@ import { ABOUT_INDEX } from '../about/pages'
 import { needCount, noticesOf } from '../NoticeBell'
 import { useNoticeCounts } from '../noticeCounts'
 import { qk } from '../queries'
+import { setRightMode } from '../rightSide'
 import { withoutOwn } from './claims'
 import { placeDraft, unsavedWords } from './DocEdit'
 import { DocsHome } from './DocsHome'
@@ -48,6 +49,7 @@ beforeEach(() => {
   kept.clear(); doneAsking()
   vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k), key: (i: number) => [...kept.keys()][i] ?? null, get length() { return kept.size } })
   client = new QueryClient()
+  setRightMode('info')
 })
 const draw = (node: ReactNode) => renderToStaticMarkup(<QueryClientProvider client={client}>{node}</QueryClientProvider>)
 const view = (path: string, list = listOf(), o: Partial<AppDocFile> = {}) => {
@@ -95,7 +97,7 @@ describe('연필 (C32 · C18 · C24)', () => {
   })
   it('편집기의 단추는 어느 글이든 「취소」와 「저장」뿐이고, 내가 고친 곳은 사이드바의 「수정 검토」에 보인다', () => {
     keepDraft({ path: RULE, title: '지침', base: TEXT[RULE]!, body: '# 지침\n\n고친 줄.\n', at: 1 })
-    askEdit({ path: RULE, how: 'edit' })
+    askEdit({ path: RULE, how: 'edit' }); setRightMode('review') // 화면에서는 편집기가 열리며 이 칸으로 옮긴다 (DocEdit의 effect)
     const html = view(RULE), [pane, side] = html.split('data-ui="수정 검토"')
     const shown = [.../data-ui="글에 하는 일">.*?<\/header>|data-ui="글에 하는 일">.*$/s.exec(pane!)![0].matchAll(/<button[^>]*data-ui="([^"]+)"/g)].map((m) => m[1])
     expect(shown.slice(0, 2)).toEqual(['고치기 취소', '글 저장'])
@@ -107,7 +109,7 @@ describe('연필 (C32 · C18 · C24)', () => {
     expect(pane).not.toContain('data-ui="변경사항"')
   })
   it('고친 것이 없으면 저장하지 못한다', () => {
-    askEdit({ path: GOAL, how: 'edit' })
+    askEdit({ path: GOAL, how: 'edit' }); setRightMode('review')
     const html = view(GOAL)
     expect(button(html, '글 저장')).toMatch(/disabled/)
     expect(html).toContain('편집 보기')

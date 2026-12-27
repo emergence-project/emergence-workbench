@@ -2,7 +2,6 @@
 // 그 전에는 프로젝트(배치의 ctx) · 지식 · 소개 · 그 밖 · 대화가 저마다 다른 키로 기억하고, 처음에 열려 있는 화면과 닫혀 있는 화면이 섞여 있었다.
 // 지금 화면의 종류는 주소에서 바로 읽는다: 화면을 옮긴 뒤 곧바로 부른 openRight도 옮긴 화면의 것을 연다
 import { useSyncExternalStore } from 'react'
-import { CHATS_PAGE, REPO_PAGE } from './agentChatGroups'
 import { phoneNow, usePhone } from './phoneLayout'
 import { parseRoute, type Route } from './router'
 import { obj, store } from './store'
@@ -23,12 +22,14 @@ const PLACES = ['project', 'chat', 'agent', 'library', 'docs', 'app'] as const
 export type RightPlace = (typeof PLACES)[number]
 const LIBRARY_PAGES = new Set<Route['page']>(['library', 'kmap', 'study', 'shelf', 'figures', 'shelves', 'review'])
 
+/** 에이전트 화면에서 대화 id 자리에 두는 쪽: CENTRAL_PAGE · OUTPUTS_PAGE · CHATS_PAGE · REPO_PAGE (서로 부르지 않게 글자로 적고 rightSide.test.ts가 견준다) */
+export const AGENT_SUBPAGES = ['central', 'outputs', 'chats', 'repo']
 /** 대화 하나를 연 에이전트 화면 (새 대화 · 중앙 시작 · 작업물 · 대화 목록 · 저장소는 아니다) */
-export const isChatRoute = (r: Route): boolean =>
-  r.page === 'agent' && !!r.id && !['central', 'outputs', CHATS_PAGE, REPO_PAGE].includes(r.id)
+export const isChatRoute = (r: Route): boolean => r.page === 'agent' && !!r.id && !AGENT_SUBPAGES.includes(r.id)
 
 export function rightPlaceOf(r: Route): RightPlace {
-  if (r.page === 'agent') return isChatRoute(r) ? 'chat' : 'agent'
+  // 작업물 받은편지함은 라이브러리의 작업물 화면처럼 고른 것의 정보를 본다
+  if (r.page === 'agent') return isChatRoute(r) ? 'chat' : r.id === 'outputs' ? 'library' : 'agent'
   if ('rid' in r) return 'project'
   if (LIBRARY_PAGES.has(r.page)) return 'library'
   return r.page === 'docs' || r.page === 'about' ? 'docs' : 'app'

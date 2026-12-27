@@ -1584,7 +1584,7 @@ try {
     if (name === 'about-fix') await page.evaluate(() => localStorage.removeItem('rw-about-side-tab'))
     // 노트 버전 기록도 기억된다: 뒤 화면이 정보 칸을 찍게 끈다
     if (name === 'note-history' || name === 'note-blocks-history') await page.evaluate(() => localStorage.removeItem('rw-note-history'))
-    if (name === 'agent-side') { await page.evaluate(() => { localStorage.removeItem('rw-agent-side'); localStorage.removeItem('rw-agent-panel-all') }); await page.goto('about:blank') }
+    if (name === 'agent-side') { await page.evaluate(() => { localStorage.removeItem('rw-right-side'); localStorage.removeItem('rw-agent-panel-all') }); await page.goto('about:blank') }
     console.log(`찍음 ${name}`)
   }
   // 폰 (10/30, styles/phone.css): 폭 390의 따로 연 창에서 찍는다. 폰은 사이드바를 닫아 기억하므로 위 화면들과 저장소를 나누지 않는다

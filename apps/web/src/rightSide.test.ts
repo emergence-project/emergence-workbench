@@ -59,6 +59,12 @@ describe('오른쪽 사이드바의 상태', () => {
     expect(s.rightOpenNow()).toBe(true)
     expect(saved.has(s.RIGHT_KEY)).toBe(false)
   })
+  it('대화가 아닌 에이전트 쪽의 주소 이름은 그 화면들의 것과 같다', async () => {
+    const s = await load(), { CHATS_PAGE, OUTPUTS_PAGE, REPO_PAGE } = await import('./agentChatGroups'), { CENTRAL_PAGE } = await import('./CentralChat')
+    expect(s.AGENT_SUBPAGES).toEqual([CENTRAL_PAGE, OUTPUTS_PAGE, CHATS_PAGE, REPO_PAGE])
+    expect(s.rightPlaceOf({ page: 'agent', id: OUTPUTS_PAGE })).toBe('library')
+    expect(s.rightPlaceOf({ page: 'agent', id: 'c1' })).toBe('chat')
+  })
   it('꼴이 틀린 값은 버린다', async () => {
     const s = await load()
     expect(s.readSides({ project: { open: 'x', mode: 'terminal' }, nowhere: { open: true }, app: 3 })).toEqual({ project: { open: false, mode: 'info', last: 'info' } })

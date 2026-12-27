@@ -114,4 +114,52 @@ if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === name) {
     console.error(`FAIL ${name}: ${e.stack ?? e}`)
   } finally { await browser.close() }
 }
+
+// 모든 화면의 레일이 같은지 (12/27): 처음에는 닫혀 있고, 맨 위 두 단추는 에이전트 · 정보이고, 켜진 단추를 다시 누르면 닫힌다.
+// 열림과 칸은 화면 종류마다 따로, 새로 읽어도 기억한다. 노트에 검토할 것이 없어도 「수정 검토」는 흐려지지 않는다
+const everywhere = 'rail-same-everywhere'
+if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === everywhere) {
+  const rid = (await (await api.get('/api/researches')).json()).researches[0].id
+  const chat = (await (await api.post('/api/agent-chats', { data: { rid, text: '안녕', scope: { kind: 'project' } } })).json()).chat.id
+  const browser = await chromium.launch(chromiumLaunch([]))
+  const page = await (await browser.newContext({ viewport: { width: 1200, height: 800 }, reducedMotion: 'reduce' })).newPage()
+  try {
+    page.setDefaultTimeout(10000)
+    await page.addInitScript(() => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* ignore */ } })
+    const buttons = page.locator('[data-ui="오른쪽 레일"] .rail-btn[data-mode]')
+    const mode = (m) => page.locator(`[data-ui="오른쪽 레일"] [data-mode="${m}"]`)
+    const pressed = () => buttons.evaluateAll((els) => els.filter((el) => el.getAttribute('aria-pressed') === 'true').map((el) => el.dataset.mode))
+    const go = async (hash) => { await page.goto(new URL(hash, base).href); await mode('agent').waitFor() }
+    const lit = async (want, why) => {
+      await page.waitForFunction((w) => [...document.querySelectorAll('[data-ui="오른쪽 레일"] [data-mode][aria-pressed="true"]')].map((el) => el.dataset.mode).join() === w, want.join())
+        .catch(async () => assert.deepEqual(await pressed(), want, why))
+    }
+    const screens = ['#/settings', '#/library', '#/about', `#/r/${encodeURIComponent(rid)}`, `#/agent/${encodeURIComponent(chat)}`]
+    for (const hash of screens) {
+      await go(hash)
+      await lit([], `${hash} starts with the sidebar open`)
+      assert.deepEqual((await buttons.evaluateAll((els) => els.map((el) => el.dataset.mode))).slice(0, 2), ['agent', 'info'], `${hash} has other buttons on top`)
+      for (const m of ['agent', 'info']) {
+        await mode(m).click()
+        await lit([m], `${m} does not open on ${hash}`)
+        await mode(m).click()
+        await lit([], `Pressing ${m} again does not close the sidebar on ${hash}`)
+      }
+    }
+    // 설정에서 정보를 열어도 대화는 닫힌 그대로, 새로 읽어도 설정은 정보가 열려 있다
+    await go('#/settings')
+    await mode('info').click()
+    await page.locator('[data-ui="화면 정보"]').waitFor()
+    await go(`#/agent/${encodeURIComponent(chat)}`)
+    await lit([], 'Opening the sidebar in Settings opened it in a conversation')
+    await go('#/settings')
+    await page.reload()
+    await lit(['info'], 'The open sidebar was forgotten after a reload')
+    console.log(`PASS ${everywhere}`)
+  } catch (e) {
+    process.exitCode = 1
+    await page.screenshot({ path: path.join(out, `${everywhere}.png`) }).catch(() => {})
+    console.error(`FAIL ${everywhere}: ${e.stack ?? e}`)
+  } finally { await browser.close() }
+}
 await api.dispose()

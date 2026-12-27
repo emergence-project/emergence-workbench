@@ -381,7 +381,8 @@ try {
     const first = await edited('켐페 확인 계산을 차수 5까지 돌려 줘'), second = await edited('켐페 확인 계산을 차수 6까지 돌려 줘')
     const open = async (id) => { await page.goto(`${base.href}#/agent/${encodeURIComponent(id)}`); await page.locator('[data-ui="바뀐 곳"]').waitFor() }
     await page.goto(base.href)
-    await page.evaluate(() => { localStorage.setItem('rw-agent-pane', 'true'); localStorage.setItem('rw-agent-pane-tab', '"changes"') })
+    await page.evaluate(() => { localStorage.setItem('rw-right-side', '{"chat":{"open":true,"mode":"info"}}'); localStorage.setItem('rw-agent-pane-tab', '"changes"') })
+    await page.goto('about:blank') // 열림은 앱을 열 때 읽으므로 새로 연다
     // 둘째 대화를 먼저 열어 받아 둔다: 받아 둔 대화로 옮길 때 칸이 그대로 이어져 초안이 넘어갔다
     await open(second)
     await open(first)

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { AgentPage, CENTRAL_PAGE, stateName, useChatList, waitLine } from '../AgentChats'
+import { GlobalAgentPanel } from '../AgentSide'
 import { stateOf } from '../agentChatGroups'
 import { toAnswer } from '../agentSeen'
 import { api, APP_RID, CENTRAL_RID, type ChatRow } from '../api'
@@ -20,7 +21,7 @@ import { PhoneGroup, PhoneLine } from './lines'
  * 맥 폭에서는 예전 그대로(사이드바 목록 + 본문 새 대화).
  */
 export function AgentScreen({ id, onSaved, side }: { id?: string; onSaved(m: string): void; side?: { open: boolean; onOpen(): void } }) {
-  return usePhone() && !id ? <PhoneChats /> : <AgentPage id={id} onSaved={onSaved} side={side} />
+  return usePhone() && !id ? <PhoneChats /> : <AgentPage id={id} onSaved={onSaved} side={side} agent={<GlobalAgentPanel except={id} onSaved={onSaved} />} />
 }
 
 /** 최근에 보일 수. 나머지는 「모두 ›」 */
