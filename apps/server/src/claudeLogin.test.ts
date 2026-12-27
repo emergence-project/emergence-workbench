@@ -91,9 +91,11 @@ describe('Claude 로그인 만료', () => {
   })
   // 12/27 피드백 「이 컴퓨터」: 기본 폴더로 못 박거나 빈 값을 넘기면 Claude Code가 로그인을 다른 곳에서 찾는다
   it('더한 계정이 기본이어도 「이 컴퓨터」 대화는 CLAUDE_CONFIG_DIR 없이 띄우고, 만료를 기본 계정의 것으로 적지 않는다', async () => {
-    accounts.setRole('base', id)
-    setClaudeBaseDir(() => accounts.dirOf(accounts.base()))
+    // 서버가 받은 폴더가 있으면 그것이 이 컴퓨터 계정이라 그대로 넘어간다: 없는 환경으로 본다
+    vi.stubEnv('CLAUDE_CONFIG_DIR', undefined)
     try {
+      accounts.setRole('base', id)
+      setClaudeBaseDir(() => accounts.dirOf(accounts.base()))
       sdk.messages = failed
       const out = await runIn(accounts.env(undefined))
       expect(sdk.env).toBeDefined()
@@ -102,9 +104,9 @@ describe('Claude 로그인 만료', () => {
       expect(row().login).toBe(true)
       await runIn(accounts.env(id))
       expect(sdk.env?.CLAUDE_CONFIG_DIR).toBe(accounts.dirOf(id))
-    } finally { setClaudeBaseDir(() => undefined) }
+    } finally { setClaudeBaseDir(() => undefined); vi.unstubAllEnvs() }
   })
-  it('로그인과 상관없는 오류는 그대로 둔다',async () => {
+  it('로그인과 상관없는 오류는 그대로 둔다', async () => {
     for (const e of ['Not logged in · Please run /login', 'Failed to authenticate: OAuth session expired and could not be refreshed', 'Please run /login · API Error: 401 x', RAW]) expect(isLoginExpired(e), e).toBe(true)
     for (const e of ['Failed to authenticate. API Error: 403 forbidden', 'Your organization has disabled Claude subscription access for Claude Code', 'Invalid API key · Fix external API key', 'Claude Code process exited with code 1', 'Network error']) expect(isLoginExpired(e), e).toBe(false)
     // 에이전트가 로그인 얘기를 쓴 답은 가리지 않는다
