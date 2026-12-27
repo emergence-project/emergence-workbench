@@ -226,7 +226,7 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
   describe('이음쇠', () => {
     it('연결부가 싣는 옛 샌드박스 값을 빼고 묶음의 이름을 싣는다', () => {
       const got = shim.toCodex({ id: 1, method: 'thread/start', params: { cwd: '/w', environments: [], unknown: 1, sandbox: 'danger-full-access', approvalPolicy: 'never', config: { skills: { config: [] }, mcp_servers: { a: {}, workbench: { url: 'u' } }, projects: { '/r': { trust_level: 'trusted' } }, features: { x: true, cwd_relative_turn_diffs: false }, hooks: {}, sandbox_mode: 'x', 'permissions.a': 1, default_permissions: 'b' } } }, 'n', '/here', ['user.one'])
-      expect(got).toEqual({ opens: true, send: { id: 1, method: 'thread/start', params: { cwd: '/w', config: { skills: { config: [] }, mcp_servers: { 'user.one': { enabled: false }, workbench: { url: 'u' } }, features: { cwd_relative_turn_diffs: false }, projects: { '/w': { trust_level: 'untrusted' }, '/r': { trust_level: 'untrusted' }, '/here': { trust_level: 'untrusted' } } }, permissions: 'n', approvalPolicy: shim.APPROVAL, approvalsReviewer: 'user' } } })
+      expect(got).toEqual({ opens: true, send: { id: 1, method: 'thread/start', params: { cwd: '/w', config: { skills: { config: [] }, mcp_servers: { 'user.one': { enabled: false }, workbench: { url: 'u' } }, 'features.cwd_relative_turn_diffs': false, projects: { '/w': { trust_level: 'untrusted' }, '/r': { trust_level: 'untrusted' }, '/here': { trust_level: 'untrusted' } } }, permissions: 'n', approvalPolicy: shim.APPROVAL, approvalsReviewer: 'user' } } })
       expect(shim.toCodex({ id: 2, method: 'turn/start', params: { threadId: 't', sandboxPolicy: { type: 'dangerFullAccess' }, runtimeWorkspaceRoots: ['/'] } }, 'n').send!.params).toEqual({ threadId: 't', permissions: 'n', approvalPolicy: shim.APPROVAL, approvalsReviewer: 'user' })
       for (const method of ['model/list', 'initialized', 'thread/compact/start']) expect(shim.toCodex({ id: 3, method }, 'n'), method).toEqual({})
       expect(shim.toCodex({ id: 3, result: {} }, 'n')).toEqual({})
@@ -296,6 +296,22 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
         expect(await ask({ id: 6, method: 'thread/start', params: { cwd: '/stray' } })).toMatchObject({ id: 6, error: { message: `${UNBOXED}${MCP_LEFT}` } }) // 끈 서버가 그래도 뜨면 멈춘다
         expect(await end).toBe(1)
       } finally { p.kill() }
+    })
+    it('대화를 연 답을 넘긴 뒤에 다른 MCP 서버가 떠도 끝내고, 앱이 까닭을 가를 글을 남긴다', async () => {
+      const codex = path.join(tmp, 'late.mjs')
+      fs.writeFileSync(codex, `#!${process.execPath}
+import readline from 'node:readline'
+readline.createInterface({ input: process.stdin }).on('line', (l) => { const m = JSON.parse(l); if (m.method === 'config/read') return console.log(JSON.stringify({ id: m.id, result: { config: {} } })); console.log(JSON.stringify({ id: m.id, result: { activePermissionProfile: { id: m.params.permissions } } })); console.log(JSON.stringify({ method: 'mcpServer/startupStatus/updated', params: { name: 'other\\nlogin required', status: 'starting' } })) })
+`, { mode: 0o755 })
+      const p = spawn(new URL('../codexbox/codex', import.meta.url).pathname, ['app-server'], { env: { ...process.env, RW_CODEX_NODE: process.execPath, RW_CODEX_BOX: JSON.stringify({ bin: codex, name: 'n', args: [] }) }, stdio: ['pipe', 'pipe', 'pipe'] })
+      let out = '', err = ''
+      p.stdout.on('data', (d) => { out += d }); p.stderr.on('data', (d) => { err += d })
+      const end = new Promise((ok) => p.on('close', ok))
+      p.stdin.write(`${JSON.stringify({ id: 1, method: 'thread/start', params: { cwd: '/w' } })}\n`)
+      expect(await end).toBe(1)
+      expect(JSON.parse(out)).toMatchObject({ id: 1, result: { activePermissionProfile: { id: 'n' } } })
+      expect(unboxedWhy(err)).toBe('mcp')
+      expect(err).toContain('"other_login_required"') // 이름의 줄바꿈 · 띄어쓰기는 앱이 오류의 까닭을 가르는 글에 섞이지 않는다
     })
   })
 
