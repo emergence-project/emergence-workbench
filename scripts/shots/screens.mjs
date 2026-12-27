@@ -366,6 +366,8 @@ export const DEFAULT_SCREENS = [
   ['feedback-agent', '#/feedback', '에이전트 진행', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 10:15"]']],
   // 다른 PR을 기다리는 피드백 (명세 145): 앞 화면의 대화가 연 PR을 다른 항목이 기다린다 (shots.mjs가 처리 기록을 적는다)
   ['feedback-wait', '#/feedback', '합치기 요청', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 13:05"]']],
+  // 차례 메뉴의 「기다림」 줄 (12/27): 앞 화면이 적은 기다리는 항목이 있을 때만 보인다
+  ['feedback-wait-turn', '#/feedback', '피드백 차례 고르기', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '피드백 차례']],
   // 맡은 대화가 일하는 동안의 보고서 (12/26): 「이대로 진행」은 흐리고 왼쪽 안내가 까닭을 말한다. 아래 대화 입력란은 그대로
   ['feedback-working', '#/feedback', '이대로 진행', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]']],
   // 앱 문서 (12/24 명세 133 PR 2a): 문서 홈 · 탭마다의 첫 화면 · 글 한 장 · 모든 파일. 글은 지어낸 예제다 (scripts/shots/app-docs.mjs)
