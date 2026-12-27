@@ -57,9 +57,4 @@ export function resetTime(error: string, now = Date.now()): number | undefined {
   return at < now - JUST_PASSED ? wallTime(today.y, today.mo, today.d + 1, h, mi, tz) : at
 }
 
-const two = (n: number) => String(n).padStart(2, '0')
-/** 이 컴퓨터의 시각. 오늘이 아니면 날짜도 */
-export function clockOf(at: Date, from = new Date()): string {
-  const time = `${two(at.getHours())}:${two(at.getMinutes())}`
-  return at.toDateString() === from.toDateString() ? time : `${at.getMonth() + 1}/${at.getDate()} ${time}`
-}
+export { clockOf } from './clockText.js'
