@@ -229,7 +229,7 @@ export function askPrompt(f: Omit<CommentFile, 'highlights'>, id: string, ctx: A
 
 /**
  * 기록의 질문 · 지시가 연 에이전트 대화의 첫 지시 (10/28 시안 QHNCb6oYYUN4FtFLkqh2bJ). 기록에는 결과만 남고 풀어 쓴 대화는 에이전트 탭에 있으므로,
- * 마지막 글을 앱이 기록의 답으로 옮긴다는 것과 그 글의 모양(결론 몇 줄)을 알린다. 지시의 노트 고침은 edit_note로 해서 수정 검토로 간다.
+ * 마지막 글을 앱이 기록의 답으로 옮긴다는 것과 그 글의 모양(결론 몇 줄)을 알린다. 지시의 노트 고침은 note_edit로 해서 수정 검토로 간다.
  */
 export function recordChatPrompt(f: Omit<CommentFile, 'highlights'>, id: string, file?: string): string {
   const q = f.comments.find((c) => c.id === id)!
@@ -247,11 +247,11 @@ export function recordChatPrompt(f: Omit<CommentFile, 'highlights'>, id: string,
     q.body || t('(고른 글을 설명해 주세요)', '(Explain the selected text)'),
     '',
     t('지침:', 'Instructions:'),
-    t('- 앱이 이 대화의 마지막 글을 그 기록의 답으로 옮깁니다. 마지막 글은 결론부터 몇 줄로 쓰고(근거는 쪽·식·절, 파일:줄), 풀어 쓴 설명은 그 앞의 글에 둡니다. answer_record로 이 기록에 따로 답하지 않습니다.', '- The app copies the last message of this conversation into the record as the answer. Write it conclusion first, in a few lines (grounds as page, equation, section or file:line); keep longer explanations in earlier messages. Do not answer this record yourself with answer_record.'),
+    t('- 앱이 이 대화의 마지막 글을 그 기록의 답으로 옮깁니다. 마지막 글은 결론부터 몇 줄로 쓰고(근거는 쪽·식·절, 파일:줄), 풀어 쓴 설명은 그 앞의 글에 둡니다. record_answer로 이 기록에 따로 답하지 않습니다.', '- The app copies the last message of this conversation into the record as the answer. Write it conclusion first, in a few lines (grounds as page, equation, section or file:line); keep longer explanations in earlier messages. Do not answer this record yourself with record_answer.'),
     q.kind === '지시' && f.target.startsWith('concept-')
-      ? t('- 개념노트를 고치는 일이면 rules(part: "concepts")를 한 번 읽고 read_concept → edit_concept로 고칩니다(연구자가 수정 검토에서 문단마다 봅니다).', '- To change the concept note, read rules (part: "concepts") once, then read_concept → edit_concept (the researcher reviews each paragraph in change review).')
+      ? t('- 개념노트를 고치는 일이면 rules(part: "concepts")를 한 번 읽고 concept_read → concept_edit로 고칩니다(연구자가 수정 검토에서 문단마다 봅니다).', '- To change the concept note, read rules (part: "concepts") once, then concept_read → concept_edit (the researcher reviews each paragraph in change review).')
       : q.kind === '지시'
-      ? t('- 노트를 고치는 일이면 edit_note로 고칩니다(연구자가 수정 검토에서 문단마다 봅니다). 완료 조건과 보고가 필요한 큰 일이면 시작하지 말고 맡긴 일로 옮기자고 적습니다.', '- To change a note, use edit_note (the researcher reviews each paragraph in change review). If it is a large job that needs a done condition and a report, do not start it; suggest making it a delegated task.')
+      ? t('- 노트를 고치는 일이면 note_edit로 고칩니다(연구자가 수정 검토에서 문단마다 봅니다). 완료 조건과 보고가 필요한 큰 일이면 시작하지 말고 맡긴 일로 옮기자고 적습니다.', '- To change a note, use note_edit (the researcher reviews each paragraph in change review). If it is a large job that needs a done condition and a report, do not start it; suggest making it a delegated task.')
       : t('- 질문에는 답만 합니다. 파일과 노트는 고치지 않습니다.', '- Answer only; do not change files or notes.'),
     q.kind === '질문' ? fixMarkRule() : null,
     t('- 모르면 모른다고 하고, 논문 · 노트에 없는 추론은 추론이라고 밝힙니다.', '- If you do not know, say so; mark reasoning that is not in the paper or note as your own inference.'),
@@ -276,7 +276,7 @@ export function appendAnswer(root: string, target: string, id: string, by: strin
 }
 
 /**
- * 에이전트가 쓴 답을 질문 · 지시 아래에 덧붙인다 (MCP answer_record · pnpm agent:answer). 덧붙이기라 hash 없이 쓰기 바로 전에 다시 읽는다.
+ * 에이전트가 쓴 답을 질문 · 지시 아래에 덧붙인다 (MCP record_answer · pnpm agent:answer). 덧붙이기라 hash 없이 쓰기 바로 전에 다시 읽는다.
  * 사용자가 쓴 기록은 답함. 에이전트가 물은 질문(by)은 사용자가 답한 뒤(답함) 반영하고 답하면 끝냄, 사용자가 아직 답하지 않았으면 대기 그대로 (10/16).
  */
 export function agentAnswer(root: string, target: string, id: string, by: string, body: string, now = new Date()): CommentFile {

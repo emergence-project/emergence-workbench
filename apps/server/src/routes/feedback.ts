@@ -165,7 +165,7 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     const user = opts.sandbox ? 'example-user' : opts.feedbackDir ? await (account ??= feedbackAccount(opts.feedbackDir)) : null
     return { enabled: !!opts.feedbackDir, entries, user, statusError: opts.feedbackDir ? feedbackStatusError(opts.feedbackDir) : null }
   })
-  /** 한 항목 전문 (11/30, MCP feedback_read): feedback_turns는 글을 줄여 보이므로 처리 · 판단 전에 원문 · 처리 기록 · 답 · 코멘트를 잘림 없이 읽는다 */
+  /** 한 항목 전문 (11/30, MCP feedback_read): feedback_list는 글을 줄여 보이므로 처리 · 판단 전에 원문 · 처리 기록 · 답 · 코멘트를 잘림 없이 읽는다 */
   app.get<{ Querystring: { key?: string } }>('/api/feedback/item', replies(C.FeedbackOne), async (req): Promise<C.FeedbackOne> => {
     if (!opts.feedbackDir) throw new WorkbenchError(404, t('피드백 폴더가 설정되지 않았음', 'No feedback folder is set'))
     const key = req.query.key?.trim()

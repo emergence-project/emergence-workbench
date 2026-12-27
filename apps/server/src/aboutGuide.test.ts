@@ -41,7 +41,7 @@ describe('에이전트에게 건네는 소개 (11/27 aboutGuide)', () => {
     const list = (await app.inject({ method: 'GET', url: '/api/about/guide' })).json()
     expect(list.text).toMatch(/^- common\/edits · 수정 검토 — /m)
     expect(list.text.indexOf('principles/working-principles')).toBeLessThan(list.text.indexOf('common/edits'))
-    const byTool = (await app.inject({ method: 'GET', url: '/api/about/guide?tool=edit_note&lang=en' })).json()
+    const byTool = (await app.inject({ method: 'GET', url: '/api/about/guide?tool=note_edit&lang=en' })).json()
     expect(byTool.keys).toEqual(['common/edits'])
     expect(byTool.text).toContain('## Edit review (common/edits)')
     // 옮긴 절은 옛 키로도 찾는다 (명세 133, 머리말 was)

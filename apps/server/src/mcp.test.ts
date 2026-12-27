@@ -37,30 +37,30 @@ describe('MCP 입구 (읽기)', () => {
     expect(agentOf(undefined)).toBe('mcp')
   })
 
-  it('new_note는 프로젝트에 빈 노트를 만들고 그 경로를 돌려준다 (친구도 에이전트에게 노트 만들기를 맡긴다, 11/8)', async () => {
+  it('note_new는 프로젝트에 빈 노트를 만들고 그 경로를 돌려준다 (친구도 에이전트에게 노트 만들기를 맡긴다, 11/8)', async () => {
     const f = (async (input: string | URL, init?: RequestInit) => {
       const u = new URL(String(input))
       const res = await app.inject({ method: init?.method === 'POST' ? 'POST' : 'GET', url: u.pathname + u.search, ...(init?.body !== undefined && { payload: String(init.body), headers: { 'content-type': 'application/json' } }) })
       return new Response(res.body, { status: res.statusCode, headers: { 'content-type': 'application/json' } })
     }) as typeof fetch
-    const out = textOf(await (await connect(f)).callTool({ name: 'new_note', arguments: { project: 'sample-research', name: '친구의 첫 노트' } }))
+    const out = textOf(await (await connect(f)).callTool({ name: 'note_new', arguments: { project: 'sample-research', name: '친구의 첫 노트' } }))
     expect(out).toMatch(/^Created: /)
     const made: { path: string; kind: string } = JSON.parse(out.slice('Created: '.length))
     expect(made.kind).toBe('note')
     expect(fs.existsSync(path.join(repo, made.path))).toBe(true)
   })
 
-  it('new_topic으로 주제를 만들고, new_note topics와 note_topics로 노트를 그 주제에 넣는다 (12/14 피드백 14:38 「하위 항목은 프로젝트 에이전트가」)', async () => {
+  it('topic_new로 주제를 만들고, note_new topics와 note_topics로 노트를 그 주제에 넣는다 (12/14 피드백 14:38 「하위 항목은 프로젝트 에이전트가」)', async () => {
     const f = (async (input: string | URL, init?: RequestInit) => {
       const u = new URL(String(input))
       const res = await app.inject({ method: (init?.method ?? 'GET') as 'GET', url: u.pathname + u.search, ...(init?.body !== undefined && { payload: String(init.body), headers: { 'content-type': 'application/json' } }) })
       return new Response(res.body, { status: res.statusCode, headers: { 'content-type': 'application/json' } })
     }) as typeof fetch
     const c = await connect(f)
-    const made = textOf(await c.callTool({ name: 'new_topic', arguments: { project: 'sample-research', title: '새 주제', description: '한 줄' } }))
+    const made = textOf(await c.callTool({ name: 'topic_new', arguments: { project: 'sample-research', title: '새 주제', description: '한 줄' } }))
     expect(made).toMatch(/^Created topic: /)
     const topic: { id: string } = JSON.parse(made.slice('Created topic: '.length))
-    const note = textOf(await c.callTool({ name: 'new_note', arguments: { project: 'sample-research', name: '주제 안 노트', topics: [topic.id] } }))
+    const note = textOf(await c.callTool({ name: 'note_new', arguments: { project: 'sample-research', name: '주제 안 노트', topics: [topic.id] } }))
     expect(note).toContain(`in topics ${topic.id}`)
     const file = (JSON.parse(note.slice('Created: '.length, note.indexOf(' in topics'))) as { path: string }).path
     const topicsOf = async () => ((await app.inject({ url: '/api/researches/sample-research/notes' })).json() as { notes: { file: string; topics: string[] }[] }).notes.find((n) => n.file === file)?.topics
@@ -70,20 +70,20 @@ describe('MCP 입구 (읽기)', () => {
     expect(textOf(await c.callTool({ name: 'note_topics', arguments: { project: 'sample-research', file: 'no/such.md', topics: [] } }))).toContain('No note with file')
   })
 
-  it('쓰기 도구는 edit_note · new_note · edit_concept · new_concept · answer_record · add_record, 맡긴 일 add_task · report_task · checkpoint_task, 일지 add_journal, 작업물 add_output, 변경사항 기준을 옮기는 changes_since뿐이다 (피드백 도구는 앱 밖 입구 outside에만: mcpFeedback.test.ts)', async () => {
+  it('쓰기 도구는 note_edit · note_new · concept_edit · concept_new · record_answer · record_add, 맡긴 일 task_add · task_report · task_checkpoint, 일지 journal_add, 작업물 output_add, 변경사항 기준을 옮기는 changes_since뿐이다 (피드백 도구는 앱 밖 입구 outside에만: mcpFeedback.test.ts)', async () => {
     const { tools } = await (await connect()).listTools()
-    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'add_journal', 'add_output', 'add_record', 'add_task', 'answer_record', 'app_version', 'changes_since', 'checkpoint_task', 'edit_concept', 'edit_note', 'library_check', 'list_edit_reviews', 'list_notes', 'list_outputs', 'list_projects', 'list_records', 'list_tasks', 'new_concept', 'new_note', 'new_topic', 'note_topics', 'overview', 'problem_brief', 'problem_exceptions', 'problem_read', 'problems', 'project_status', 'read_concept', 'read_note', 'read_paper_text', 'read_records', 'read_task', 'record_run', 'report_task', 'rules', 'search_library', 'search_text', 'study_chapter'])
-    for (const t of tools) expect(t.annotations?.readOnlyHint).toBe(!['edit_note', 'new_note', 'new_topic', 'note_topics', 'edit_concept', 'new_concept', 'answer_record', 'add_record', 'add_output', 'add_task', 'report_task', 'record_run', 'checkpoint_task', 'add_journal', 'changes_since', 'feedback_report'].includes(t.name))
+    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'app_version', 'changes_since', 'concept_edit', 'concept_new', 'concept_read', 'edit_review_list', 'journal_add', 'library_check', 'library_search', 'note_edit', 'note_list', 'note_new', 'note_read', 'note_search', 'note_topics', 'output_add', 'output_list', 'overview', 'paper_read', 'problem_brief', 'problem_exceptions', 'problem_read', 'problems', 'project_list', 'project_status', 'record_add', 'record_answer', 'record_list', 'record_read', 'rules', 'study_chapter', 'task_add', 'task_checkpoint', 'task_list', 'task_read', 'task_report', 'task_run_add', 'topic_new'])
+    for (const t of tools) expect(t.annotations?.readOnlyHint).toBe(!['note_edit', 'note_new', 'topic_new', 'note_topics', 'concept_edit', 'concept_new', 'record_answer', 'record_add', 'output_add', 'task_add', 'task_report', 'task_run_add', 'task_checkpoint', 'journal_add', 'changes_since', 'feedback_report'].includes(t.name))
   })
 
-  it('add_output은 그림을 고치기 쉬운 tikz 원본으로 건네라고 알리고, list_outputs는 마지막 판을 누가 만들었는지 보인다 (명세 92 PR 3)', async () => {
+  it('output_add는 그림을 고치기 쉬운 tikz 원본으로 건네라고 알리고, output_list는 마지막 판을 누가 만들었는지 보인다 (명세 92 PR 3)', async () => {
     const { tools } = await (await connect()).listTools()
-    const add = tools.find((t) => t.name === 'add_output')!.description!
+    const add = tools.find((t) => t.name === 'output_add')!.description!
     for (const s of ['tikz source (a .tikz file)', '\\tikzset', '\\colorlet', '\\def', 'one tikzpicture per file and no \\documentclass', 'lastBy me']) expect(add).toContain(s)
-    expect(tools.find((t) => t.name === 'list_outputs')!.description).toContain('lastBy')
+    expect(tools.find((t) => t.name === 'output_list')!.description).toContain('lastBy')
     const body = { outputs: [{ id: 'o', folder: 'f/', name: 'g.tikz', versions: [{ n: 1, by: 'c1' }, { n: 2, by: 'me' }], uses: [] }] }
     const c = await connect((async () => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })) as typeof fetch)
-    const out = JSON.parse(textOf(await c.callTool({ name: 'list_outputs', arguments: { project: 'p' } }))) as { outputs: { versions: number; lastBy: string }[] }
+    const out = JSON.parse(textOf(await c.callTool({ name: 'output_list', arguments: { project: 'p' } }))) as { outputs: { versions: number; lastBy: string }[] }
     expect(out.outputs[0]).toMatchObject({ versions: 2, lastBy: 'me' })
   })
 
@@ -142,7 +142,7 @@ describe('MCP 입구 (읽기)', () => {
     const names = (await c.listTools()).tools.map((t) => t.name)
     expect(names).toContain('app_submit')
     expect(names).toContain('app_checks')
-    expect(names).toEqual(expect.arrayContaining(['app_sync', 'gh_read']))
+    expect(names).toEqual(expect.arrayContaining(['app_sync', 'github_read']))
     expect(textOf(await c.callTool({ name: 'app_submit', arguments: { title: '고침', body: 'b' } }))).toContain('Opened PR #5')
     await c.callTool({ name: 'app_checks', arguments: {} })
     expect(names).toContain('app_merge')
@@ -150,7 +150,7 @@ describe('MCP 입구 (읽기)', () => {
     expect(names).toContain('feedback_answer')
     // 피드백 대화도 한 항목을 잘림 없이 읽고(12/1), 차례 목록을 본다(12/8 #926). 맡기 · 풀기는 앱 밖 에이전트에게만 (mcpFeedback.test.ts)
     expect(names).toContain('feedback_read')
-    expect(names).toContain('feedback_turns')
+    expect(names).toContain('feedback_list')
     expect(names).not.toContain('feedback_release')
     await c.callTool({ name: 'feedback_answer', arguments: { state: '답변', note: '답변: 있음' } })
     expect(urls).toEqual(['POST /api/agent-chats/c-1/app/submit', 'GET /api/agent-chats/c-1/app/checks', 'POST /api/agent-chats/c-1/app/merge', 'POST /api/agent-chats/c-1/feedback/answer'])
@@ -223,27 +223,27 @@ describe('MCP 입구 (읽기)', () => {
     expect(issues.counts[rid]).toBeGreaterThanOrEqual(0)
   })
 
-  it('list_records는 프로젝트의 모든 기록을 종류 · 상태 · 대상으로 거른다', async () => {
+  it('record_list는 프로젝트의 모든 기록을 종류 · 상태 · 대상으로 거른다', async () => {
     await app.inject({ method: 'POST', url: `${R}/comments/project`, payload: { kind: '질문', title: '프로젝트', text: '답을 기다리는 질문', part: '흐름 화면 › 시도 나무', partText: '시도 A' } })
     await app.inject({ method: 'POST', url: `${R}/comments/project`, payload: { kind: '메모', title: '프로젝트', text: '그냥 메모' } })
     await app.inject({ method: 'POST', url: `${R}/comments/topic-kempe`, payload: { kind: '메모', title: '주제 Kempe', text: '주제 메모' } })
     const c = await connect()
     const rid = R.split('/').pop()!
-    const all = JSON.parse(textOf(await c.callTool({ name: 'list_records', arguments: { project: rid } }))).records as { target: string; kind: string; body: string }[]
+    const all = JSON.parse(textOf(await c.callTool({ name: 'record_list', arguments: { project: rid } }))).records as { target: string; kind: string; body: string }[]
     expect(all.map((r) => r.body)).toEqual(expect.arrayContaining(['답을 기다리는 질문', '그냥 메모', '주제 메모']))
-    const waiting = JSON.parse(textOf(await c.callTool({ name: 'list_records', arguments: { project: rid, unanswered: true } }))).records
+    const waiting = JSON.parse(textOf(await c.callTool({ name: 'record_list', arguments: { project: rid, unanswered: true } }))).records
     expect(waiting).toEqual([expect.objectContaining({ target: 'project', kind: '질문', state: '대기', part: '흐름 화면 › 시도 나무', partText: '시도 A', body: '답을 기다리는 질문' })])
-    const topics = JSON.parse(textOf(await c.callTool({ name: 'list_records', arguments: { project: rid, target: 'topic-' } }))).records
+    const topics = JSON.parse(textOf(await c.callTool({ name: 'record_list', arguments: { project: rid, target: 'topic-' } }))).records
     expect(topics.map((r: { body: string }) => r.body)).toEqual(['주제 메모'])
   })
 
-  it('answer_record는 연결한 에이전트 이름으로 답을 보낸다', async () => {
+  it('record_answer는 연결한 에이전트 이름으로 답을 보낸다', async () => {
     const sent: unknown[] = []
     const fake = (async (input: string | URL, init?: RequestInit) => {
       sent.push({ url: String(input), body: JSON.parse(String(init?.body)) })
       return new Response(JSON.stringify({ hash: 'h3' }), { status: 200 })
     }) as typeof fetch
-    const r = await (await connect(fake)).callTool({ name: 'answer_record', arguments: { project: 'p1', target: 'topic-a b', id: 'c-1', answer: '식 (3) 때문입니다.' } })
+    const r = await (await connect(fake)).callTool({ name: 'record_answer', arguments: { project: 'p1', target: 'topic-a b', id: 'c-1', answer: '식 (3) 때문입니다.' } })
     expect(textOf(r)).toContain('h3')
     expect(sent).toEqual([{ url: 'http://127.0.0.1:1/api/researches/p1/comments/topic-a%20b/c-1/answers', body: { by: 'test', body: '식 (3) 때문입니다.' } }])
   })
@@ -256,7 +256,7 @@ describe('MCP 입구 (읽기)', () => {
     expect(recordAuthor('a'.repeat(40))).toHaveLength(20)
   })
 
-  it('add_record는 노트 파일의 기록 대상에 에이전트 이름으로 질문을 남기고, 그 질문은 사용자 차례다', async () => {
+  it('record_add는 노트 파일의 기록 대상에 에이전트 이름으로 질문을 남기고, 그 질문은 사용자 차례다', async () => {
     const full = (async (input: string | URL, init?: RequestInit) => {
       const u = new URL(String(input))
       const res = await app.inject({ method: (init?.method ?? 'GET') as 'GET' | 'POST', url: u.pathname + u.search, ...(init?.body && { payload: JSON.parse(String(init.body)) }) })
@@ -272,20 +272,20 @@ describe('MCP 입구 (읽기)', () => {
     const note = notes.find((n) => n.id === 'mcp-record')!
     const body = (await app.inject({ method: 'GET', url: `${R}/manuscript/part?file=${encodeURIComponent(note.file)}` })).json().content as string
     const quote = body.split('\n').find((l) => l.trim().length > 12 && !l.startsWith('%') && !l.startsWith('\\'))!.trim().slice(0, 12)
-    const r = await c.callTool({ name: 'add_record', arguments: { project: rid, file: note.file, kind: '질문', text: '이 식이 맞는지 봐 주세요', quote } })
+    const r = await c.callTool({ name: 'record_add', arguments: { project: rid, file: note.file, kind: '질문', text: '이 식이 맞는지 봐 주세요', quote } })
     expect(r.isError, textOf(r)).toBeFalsy()
     expect(textOf(r)).toContain('user\'s turn')
-    const records = JSON.parse(textOf(await c.callTool({ name: 'list_records', arguments: { project: rid, kind: '질문' } }))).records as { by?: string; body: string; quote?: string }[]
+    const records = JSON.parse(textOf(await c.callTool({ name: 'record_list', arguments: { project: rid, kind: '질문' } }))).records as { by?: string; body: string; quote?: string }[]
     expect(records).toEqual(expect.arrayContaining([expect.objectContaining({ by: 'test', body: '이 식이 맞는지 봐 주세요', quote })]))
-    const waiting = JSON.parse(textOf(await c.callTool({ name: 'list_records', arguments: { project: rid, unanswered: true } }))).records as { body: string }[]
+    const waiting = JSON.parse(textOf(await c.callTool({ name: 'record_list', arguments: { project: rid, unanswered: true } }))).records as { body: string }[]
     expect(waiting.map((x) => x.body)).not.toContain('이 식이 맞는지 봐 주세요')
     const issues = (await app.inject({ method: 'GET', url: '/api/research-issues' })).json()
     expect(issues.records[rid]).toBeGreaterThanOrEqual(1)
-    expect((await c.callTool({ name: 'add_record', arguments: { project: rid, target: 'note-x', kind: '메모', text: 'x' } })).isError).toBe(true)
-    expect((await c.callTool({ name: 'add_record', arguments: { project: rid, kind: '메모', text: 'x' } })).isError).toBe(true)
+    expect((await c.callTool({ name: 'record_add', arguments: { project: rid, target: 'note-x', kind: '메모', text: 'x' } })).isError).toBe(true)
+    expect((await c.callTool({ name: 'record_add', arguments: { project: rid, kind: '메모', text: 'x' } })).isError).toBe(true)
   })
 
-  it('edit_note는 앱 서버의 에이전트 쓰기로 보내고, 작은 고침 · 제안의 수와 서버의 거절을 전한다', async () => {
+  it('note_edit는 앱 서버의 에이전트 쓰기로 보내고, 작은 고침 · 제안의 수와 서버의 거절을 전한다', async () => {
     const sent: unknown[] = []
     const fake = (async (input: string | URL, init?: RequestInit) => {
       sent.push({ url: String(input), body: JSON.parse(String(init?.body)) })
@@ -294,20 +294,20 @@ describe('MCP 입구 (읽기)', () => {
         : new Response(JSON.stringify({ error: 'changed elsewhere' }), { status: 409 })
     }) as typeof fetch
     const c = await connect(fake)
-    const ok = await c.callTool({ name: 'edit_note', arguments: { project: 'p1', file: 'workbench/notes/a/note.md', baseHash: 'h1', edits: [{ old: 'a', new: 'b', reason: '오타', small: true }], summary: 'fix' } })
+    const ok = await c.callTool({ name: 'note_edit', arguments: { project: 'p1', file: 'workbench/notes/a/note.md', baseHash: 'h1', edits: [{ old: 'a', new: 'b', reason: '오타', small: true }], summary: 'fix' } })
     expect(textOf(ok)).toContain('New hash: h2')
     expect(textOf(ok)).toMatch(/1 small fix\(es\) written.*do not mention them.*1 edit\(s\) were NOT written.*once, at the end/)
     expect(textOf(ok)).toContain('a small fix went beyond one paragraph or the small fixes in one paragraph changed more than 30 characters in total. Do not send them again')
     expect(sent[0]).toEqual({ url: 'http://127.0.0.1:1/api/agent-edits/write', body: { target: { kind: 'note', rid: 'p1', file: 'workbench/notes/a/note.md' }, baseHash: 'h1', edits: [{ old: 'a', new: 'b', reason: '오타', small: true }], summary: 'fix', agent: 'test' } })
-    const refused = await c.callTool({ name: 'edit_concept', arguments: { id: 'x', baseHash: 'h', edits: [{ old: 'a', new: 'b', reason: '오타' }] } })
+    const refused = await c.callTool({ name: 'concept_edit', arguments: { id: 'x', baseHash: 'h', edits: [{ old: 'a', new: 'b', reason: '오타' }] } })
     expect(refused.isError).toBe(true)
     expect(textOf(refused)).toContain('409')
   })
 
-  it('edit_concept의 info는 칸과 이유를 나눠 보내고, 빈 부름과 title과 함께 온 것은 보내지 않는다', async () => {
+  it('concept_edit의 info는 칸과 이유를 나눠 보내고, 빈 부름과 title과 함께 온 것은 보내지 않는다', async () => {
     const sent: { body: object }[] = []
     const c = await connect((async (_: string | URL, init?: RequestInit) => { sent.push({ body: JSON.parse(String(init?.body)) }); return new Response(JSON.stringify({ ok: true, hash: 'h2', changes: 1 }), { status: 200 }) }) as typeof fetch)
-    const call = (more: object) => c.callTool({ name: 'edit_concept', arguments: { id: 'x', baseHash: 'h1', ...more } })
+    const call = (more: object) => c.callTool({ name: 'concept_edit', arguments: { id: 'x', baseHash: 'h1', ...more } })
     await call({ info: { reason: '이유만' } })
     await call({ title: 'New', info: { aliases: ['a'], reason: '함께' } })
     expect((await call({ info: { aliases: ['a'] } })).isError).toBe(true)
@@ -316,7 +316,7 @@ describe('MCP 입구 (읽기)', () => {
     expect(sent[0]!.body).toMatchObject({ target: { kind: 'concept', id: 'x' }, edits: [], info: { aliases: ['a'] }, infoReason: '비어 있음' })
   })
 
-  it('new_concept는 제목과 쓰는 에이전트를 보내고, 겹친 이름의 거절(409)은 그 노트를 알리는 말 그대로 돌려준다 (12/25)', async () => {
+  it('concept_new는 제목과 쓰는 에이전트를 보내고, 겹친 이름의 거절(409)은 그 노트를 알리는 말 그대로 돌려준다 (12/25)', async () => {
     const sent: { url: string; body: object }[] = []
     const c = await connect((async (input: string | URL, init?: RequestInit) => {
       sent.push({ url: String(input), body: JSON.parse(String(init?.body)) })
@@ -324,13 +324,13 @@ describe('MCP 입구 (읽기)', () => {
         ? new Response(JSON.stringify({ ok: true, id: 'Loss function', hash: 'h1', changes: 4, key: 'concept:Loss function' }), { status: 200 })
         : new Response(JSON.stringify({ error: 'Not created: "Loss" is already the name of the concept note "Loss function" (id Loss function)' }), { status: 409 })
     }) as typeof fetch)
-    const ok = await c.callTool({ name: 'new_concept', arguments: { title: 'Loss function' } })
+    const ok = await c.callTool({ name: 'concept_new', arguments: { title: 'Loss function' } })
     expect(textOf(ok)).toContain('Created concept note Loss function (hash h1)')
     expect(sent[0]).toEqual({ url: 'http://127.0.0.1:1/api/agent-edits/new-concept', body: { title: 'Loss function', agent: 'test' } })
-    const taken = await c.callTool({ name: 'new_concept', arguments: { title: 'Loss' } })
+    const taken = await c.callTool({ name: 'concept_new', arguments: { title: 'Loss' } })
     expect(taken.isError).toBe(true)
     expect(textOf(taken)).toContain('id Loss function')
-    expect((await c.callTool({ name: 'new_concept', arguments: { title: '  ' } })).isError).toBe(true)
+    expect((await c.callTool({ name: 'concept_new', arguments: { title: '  ' } })).isError).toBe(true)
     expect(sent).toHaveLength(2)
   })
 
@@ -338,7 +338,7 @@ describe('MCP 입구 (읽기)', () => {
     const sent: unknown[] = []
     const c = await connect((async () => { sent.push(1); return new Response('{}') }) as typeof fetch)
     for (const edit of [{ old: 'a', new: 'b' }, { old: 'a', new: 'b', reason: '  ' }]) {
-      const r = await c.callTool({ name: 'edit_note', arguments: { project: 'p', file: 'workbench/notes/a/note.md', baseHash: 'h', edits: [edit] } })
+      const r = await c.callTool({ name: 'note_edit', arguments: { project: 'p', file: 'workbench/notes/a/note.md', baseHash: 'h', edits: [edit] } })
       expect(r.isError).toBe(true)
       expect(textOf(r)).toContain('reason')
     }
@@ -354,7 +354,7 @@ describe('MCP 입구 (읽기)', () => {
     expect(textOf(await c.callTool({ name: 'rules', arguments: { part: 'tasks' } }))).toContain('# 맡긴 일의 규칙')
     expect(t).toContain('baseHash')
     expect(t).toContain('project_status instead of workbench/STATUS.md')
-    expect(t).toContain('add_task / report_task')
+    expect(t).toContain('task_add / task_report')
     expect(t).toContain('docs/repo-format.md')
     expect(t).toContain('agent:check')
     expect(t).toContain('only when the user asks')
@@ -376,7 +376,7 @@ describe('MCP 입구 (읽기)', () => {
     // 두 판 모두: 고침은 앱 도구로 · 판단은 질문 기록으로 · 끝에 보고 · 하지 않을 것. 적은 도구는 모두 실제 도구
     const tools = new Set((await c.listTools()).tools.map((x) => x.name))
     for (const doc of [ko, en]) {
-      for (const name of ['read_note', 'read_concept', 'read_records', 'search_library', 'edit_note', 'edit_concept', 'add_record']) {
+      for (const name of ['note_read', 'concept_read', 'record_read', 'library_search', 'note_edit', 'concept_edit', 'record_add']) {
         expect(doc).toContain(`\`${name}\``)
         expect(tools.has(name)).toBe(true)
       }
@@ -386,13 +386,13 @@ describe('MCP 입구 (읽기)', () => {
       expect(doc).not.toContain('approved: true')
       expect(doc).toContain('concept-<id>')
       // 근거 검사 (명세 144 C3): 견주는 도구와 그 칸 · 연결을 적는 꼴 · 논문을 받지 않음
-      for (const s of ['`read_paper_text`', '`find`', 'p. 3]`', '\\cite[p.~3]{', '#claim=C-05&mark=']) expect(doc).toContain(s)
+      for (const s of ['`paper_read`', '`find`', 'p. 3]`', '\\cite[p.~3]{', '#claim=C-05&mark=']) expect(doc).toContain(s)
     }
     expect(ko).toMatch(/## 5\. 근거 검사[^]*스무 곳[^]*\*\*맞음\.\*\*[^]*\*\*다름\.\*\*[^]*\*\*확인 못 함\.\*\*/)
     expect(en).toMatch(/## 5\. Source check[^]*twenty[^]*\*\*Agrees\.\*\*[^]*\*\*Differs\.\*\*[^]*\*\*Could not check\.\*\*/)
     // 지침에 적은 도구 꼴의 이름(밑줄이 든 소문자)은 하나도 빠짐없이 실제 도구다
     for (const doc of [ko, en]) for (const [, name] of doc.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)) expect(tools).toContain(name)
-    const paperTool = (await c.listTools()).tools.find((x) => x.name === 'read_paper_text')!
+    const paperTool = (await c.listTools()).tools.find((x) => x.name === 'paper_read')!
     expect(Object.keys(paperTool.inputSchema.properties ?? {})).toContain('find')
     // 연결할 때의 안내에도 한 줄
     expect(INSTRUCTIONS).toContain('part: "proofread"')
@@ -452,7 +452,7 @@ describe('MCP 입구 (읽기)', () => {
 
   it('프로젝트 목록 → 요약 → 노트 → 본문과 hash', async () => {
     const c = await connect()
-    const projects = JSON.parse(textOf(await c.callTool({ name: 'list_projects', arguments: {} }))) as { id: string }[]
+    const projects = JSON.parse(textOf(await c.callTool({ name: 'project_list', arguments: {} }))) as { id: string }[]
     expect(projects.map((p) => p.id)).toContain('sample-research')
 
     // 기본은 짧은 요약, section은 그 절만, full은 전부 (10/15)
@@ -469,19 +469,19 @@ describe('MCP 입구 (읽기)', () => {
     expect(missing.isError).toBe(true)
     expect(textOf(missing)).toContain('노트')
 
-    const notes = JSON.parse(textOf(await c.callTool({ name: 'list_notes', arguments: { project: 'sample-research' } }))) as { file: string; status: string }[]
+    const notes = JSON.parse(textOf(await c.callTool({ name: 'note_list', arguments: { project: 'sample-research' } }))) as { file: string; status: string }[]
     expect(notes.length).toBeGreaterThan(0)
     const note = notes[0]!
-    const read = textOf(await c.callTool({ name: 'read_note', arguments: { project: 'sample-research', file: note.file } }))
+    const read = textOf(await c.callTool({ name: 'note_read', arguments: { project: 'sample-research', file: note.file } }))
     const part = (await app.inject({ method: 'GET', url: `${R}/manuscript/part?file=${encodeURIComponent(note.file)}` })).json() as { content: string; hash: string }
     expect(part.hash).toBeTruthy()
     expect(read).toBe(`file: ${note.file}\nhash: ${part.hash}\n\n${part.content}`)
 
-    const only = JSON.parse(textOf(await c.callTool({ name: 'list_notes', arguments: { project: 'sample-research', status: note.status } }))) as { status: string }[]
+    const only = JSON.parse(textOf(await c.callTool({ name: 'note_list', arguments: { project: 'sample-research', status: note.status } }))) as { status: string }[]
     expect(only.every((n) => n.status === note.status)).toBe(true)
   })
 
-  it('list_notes의 target은 STATUS와 같은 slug이고 main.tex에는 없다', async () => {
+  it('note_list의 target은 STATUS와 같은 slug이고 main.tex에는 없다', async () => {
     const rows = [
       { id: '한..글', type: 'note', file: 'workbench/notes/한..글/note.md', status: 'solved' },
       { id: 'calc name', type: 'calc', file: 'workbench/calc/calc name/note.md', status: 'in-progress' },
@@ -489,11 +489,11 @@ describe('MCP 입구 (읽기)', () => {
     ]
     const fake = (async () => new Response(JSON.stringify({ notes: rows }), { status: 200 })) as typeof fetch
     const c = await connect(fake)
-    const list = JSON.parse(textOf(await c.callTool({ name: 'list_notes', arguments: { project: 'p' } })))
+    const list = JSON.parse(textOf(await c.callTool({ name: 'note_list', arguments: { project: 'p' } })))
     expect(list.map((n: { target?: string }) => n.target)).toEqual(['note-___', 'calc-calc_name', undefined])
   })
 
-  it('list_edit_reviews는 선택한 프로젝트 또는 전체 대기 목록을 읽는다', async () => {
+  it('edit_review_list는 선택한 프로젝트 또는 전체 대기 목록을 읽는다', async () => {
     const urls: string[] = []
     const body = { reviews: [{ key: 'note:p:f', changes: 1, agents: ['codex'] }], attempts: [{ key: 'note:p:g', agent: 'claude-code' }] }
     const fake = (async (input: string | URL) => {
@@ -501,7 +501,7 @@ describe('MCP 입구 (읽기)', () => {
       return new Response(JSON.stringify(body), { status: 200 })
     }) as typeof fetch
     const c = await connect(fake)
-    for (const args of [{}, { project: 'p / q' }]) expect(JSON.parse(textOf(await c.callTool({ name: 'list_edit_reviews', arguments: args })))).toEqual(body)
+    for (const args of [{}, { project: 'p / q' }]) expect(JSON.parse(textOf(await c.callTool({ name: 'edit_review_list', arguments: args })))).toEqual(body)
     expect(urls).toEqual(['http://127.0.0.1:1/api/agent-edits', 'http://127.0.0.1:1/api/agent-edits?scope=p%20%2F%20q'])
   })
 
@@ -510,13 +510,13 @@ describe('MCP 입구 (읽기)', () => {
     expect(made.statusCode).toBe(200)
     const id = made.json().task.id as string
     const c = await connect()
-    const list = JSON.parse(textOf(await c.callTool({ name: 'list_tasks', arguments: { project: 'sample-research' } }))) as { tasks: { id: string; state: string }[] }
+    const list = JSON.parse(textOf(await c.callTool({ name: 'task_list', arguments: { project: 'sample-research' } }))) as { tasks: { id: string; state: string }[] }
     expect(list.tasks.find((t) => t.id === id)?.state).toBe('working')
-    const task = JSON.parse(textOf(await c.callTool({ name: 'read_task', arguments: { project: 'sample-research', id } }))) as { endCondition: string }
+    const task = JSON.parse(textOf(await c.callTool({ name: 'task_read', arguments: { project: 'sample-research', id } }))) as { endCondition: string }
     expect(task.endCondition).toBe('식 3이 식 2와 같음')
   })
 
-  it('맡긴 일: add_task로 만들고, report_task로 제안 → 결과를 쓰며 done은 쓰지 못한다 (10/21)', async () => {
+  it('맡긴 일: task_add로 만들고, task_report로 제안 → 결과를 쓰며 done은 쓰지 못한다 (10/21)', async () => {
     const full = (async (input: string | URL, init?: RequestInit) => {
       const u = new URL(String(input))
       const res = await app.inject({ method: (init?.method ?? 'GET') as 'GET' | 'POST', url: u.pathname + u.search, ...(init?.body && { payload: JSON.parse(String(init.body)) }) })
@@ -524,24 +524,24 @@ describe('MCP 입구 (읽기)', () => {
     }) as typeof fetch
     const c = await connect(full)
     const rid = 'sample-research'
-    expect(textOf(await c.callTool({ name: 'add_task', arguments: { project: rid, title: 'MCP 검산', task: '식 3을 확인' } }))).toMatch(/Added task \S+ \(workbench\/tasks\/.+\.md, working\)/)
-    const id = (JSON.parse(textOf(await c.callTool({ name: 'list_tasks', arguments: { project: rid } }))) as { tasks: { id: string; title: string }[] }).tasks.find((t) => t.title === 'MCP 검산')!.id
-    const read = async () => JSON.parse(textOf(await c.callTool({ name: 'read_task', arguments: { project: rid, id } }))) as { hash: string; state: string; proposal?: unknown; conclusion?: string; asks: unknown[]; issues: unknown[]; body: string }
-    const missing = await c.callTool({ name: 'report_task', arguments: { project: rid, id, baseHash: (await read()).hash, kind: 'result', conclusion: '같다' } })
+    expect(textOf(await c.callTool({ name: 'task_add', arguments: { project: rid, title: 'MCP 검산', task: '식 3을 확인' } }))).toMatch(/Added task \S+ \(workbench\/tasks\/.+\.md, working\)/)
+    const id = (JSON.parse(textOf(await c.callTool({ name: 'task_list', arguments: { project: rid } }))) as { tasks: { id: string; title: string }[] }).tasks.find((t) => t.title === 'MCP 검산')!.id
+    const read = async () => JSON.parse(textOf(await c.callTool({ name: 'task_read', arguments: { project: rid, id } }))) as { hash: string; state: string; proposal?: unknown; conclusion?: string; asks: unknown[]; issues: unknown[]; body: string }
+    const missing = await c.callTool({ name: 'task_report', arguments: { project: rid, id, baseHash: (await read()).hash, kind: 'result', conclusion: '같다' } })
     expect(missing.isError).toBe(true)
-    expect(textOf(await c.callTool({ name: 'report_task', arguments: { project: rid, id, baseHash: (await read()).hash, kind: 'proposal', endCondition: ['식 3이 식 2와 같음, 부호까지'], reason: '비어 있어서' } }))).toContain('proposed')
+    expect(textOf(await c.callTool({ name: 'task_report', arguments: { project: rid, id, baseHash: (await read()).hash, kind: 'proposal', endCondition: ['식 3이 식 2와 같음, 부호까지'], reason: '비어 있어서' } }))).toContain('proposed')
     expect((await read()).proposal).toEqual({ endCondition: ['식 3이 식 2와 같음, 부호까지'], reason: '비어 있어서' })
-    const notWorking = await c.callTool({ name: 'report_task', arguments: { project: rid, id, baseHash: (await read()).hash, kind: 'proposal', endCondition: ['다시'] } })
+    const notWorking = await c.callTool({ name: 'task_report', arguments: { project: rid, id, baseHash: (await read()).hash, kind: 'proposal', endCondition: ['다시'] } })
     expect(textOf(notWorking)).toContain('409')
     const t0 = await read()
     expect((await app.inject({ method: 'POST', url: `${R}/tasks/${id}/judge`, payload: { verdict: 'approve', baseHash: t0.hash } })).statusCode).toBe(200)
     // 일하는 도중 지금 상태 한 줄 (10/30): 덮어쓰고, STATUS에 보이고, 결과를 보고하면 지운다
-    expect(textOf(await c.callTool({ name: 'checkpoint_task', arguments: { project: rid, id, baseHash: (await read()).hash, text: '식 2 전개 끝남,\n  다음 식 3' } }))).toContain('Checkpoint saved')
-    expect(textOf(await c.callTool({ name: 'checkpoint_task', arguments: { project: rid, id, baseHash: (await read()).hash, text: '식 3 전개 중 · 부호 확인' } }))).toContain('Checkpoint saved')
+    expect(textOf(await c.callTool({ name: 'task_checkpoint', arguments: { project: rid, id, baseHash: (await read()).hash, text: '식 2 전개 끝남,\n  다음 식 3' } }))).toContain('Checkpoint saved')
+    expect(textOf(await c.callTool({ name: 'task_checkpoint', arguments: { project: rid, id, baseHash: (await read()).hash, text: '식 3 전개 중 · 부호 확인' } }))).toContain('Checkpoint saved')
     expect(await read()).toMatchObject({ checkpoint: '식 3 전개 중 · 부호 확인', checkpointAt: expect.stringMatching(/^\d{4}-\d\d-\d\d \d\d:\d\d$/) })
-    expect(textOf(await c.callTool({ name: 'checkpoint_task', arguments: { project: rid, id, baseHash: 'old', text: 'x' } }))).toContain('409')
+    expect(textOf(await c.callTool({ name: 'task_checkpoint', arguments: { project: rid, id, baseHash: 'old', text: 'x' } }))).toContain('409')
     expect(textOf(await c.callTool({ name: 'project_status', arguments: { project: rid, section: '맡긴 일' } }))).toContain('지금: 식 3 전개 중 · 부호 확인')
-    expect(textOf(await c.callTool({ name: 'report_task', arguments: {
+    expect(textOf(await c.callTool({ name: 'task_report', arguments: {
       project: rid, id, baseHash: (await read()).hash, kind: 'result', conclusion: '식 3은 식 2와 같다: 부호, 계수 모두.', endCheck: 'pass',
       summary: '두 식이 같다.', evidence: '전개해 비교했다.', ask: ['노트에 반영할까요?', { q: '어디에?', options: ['결론 절', '부록'] }],
       issues: [{ text: 'L=48: 아직', impact: '결론과 따로' }], outputs: ['data/a.csv'], checkMachine: 'pytest 3 passed',
@@ -550,31 +550,31 @@ describe('MCP 입구 (읽기)', () => {
     expect(t1).toMatchObject({ state: 'result', conclusion: '식 3은 식 2와 같다: 부호, 계수 모두.', asks: [{ q: '노트에 반영할까요?', options: [] }, { q: '어디에?', options: ['결론 절', '부록'] }], issues: [{ text: 'L=48: 아직', impact: '결론과 따로' }] })
     expect(t1.body).toMatch(/## 요약과 결론\n\n두 식이 같다\.\n\n## 근거\n\n전개해 비교했다\.\n/)
     expect(t1).not.toHaveProperty('checkpoint')
-    expect(textOf(await c.callTool({ name: 'checkpoint_task', arguments: { project: rid, id, baseHash: t1.hash, text: '더' } }))).toContain('409')
+    expect(textOf(await c.callTool({ name: 'task_checkpoint', arguments: { project: rid, id, baseHash: t1.hash, text: '더' } }))).toContain('409')
     expect((await app.inject({ method: 'GET', url: `${R}/tasks` })).json().diagnostics).toEqual([])
   })
 
-  it('add_journal은 오늘 일지에 메모 한 줄을 더한다', async () => {
+  it('journal_add는 오늘 일지에 메모 한 줄을 더한다', async () => {
     const full = (async (input: string | URL, init?: RequestInit) => {
       const u = new URL(String(input))
       const res = await app.inject({ method: (init?.method ?? 'GET') as 'GET' | 'POST', url: u.pathname + u.search, ...(init?.body && { payload: JSON.parse(String(init.body)) }) })
       return new Response(res.body, { status: res.statusCode, headers: { 'content-type': 'application/json' } })
     }) as typeof fetch
-    expect(textOf(await (await connect(full)).callTool({ name: 'add_journal', arguments: { project: 'sample-research', text: 'MCP로 남긴 일지' } }))).toContain('Added to the journal')
+    expect(textOf(await (await connect(full)).callTool({ name: 'journal_add', arguments: { project: 'sample-research', text: 'MCP로 남긴 일지' } }))).toContain('Added to the journal')
     const entries = (await app.inject({ method: 'GET', url: `${R}/journal?days=1` })).json().entries as { kind: string; text: string }[]
     expect(entries.some((e) => e.kind === 'memo' && e.text === 'MCP로 남긴 일지')).toBe(true)
   })
 
   it('기록 읽기와 없는 프로젝트는 오류로', async () => {
     const c = await connect()
-    const rec = await c.callTool({ name: 'read_records', arguments: { project: 'sample-research', target: 'project' } })
+    const rec = await c.callTool({ name: 'record_read', arguments: { project: 'sample-research', target: 'project' } })
     expect(rec.isError).toBeFalsy()
     const bad = await c.callTool({ name: 'project_status', arguments: { project: 'nope' } })
     expect(bad.isError).toBe(true)
     expect(textOf(bad)).toContain('404')
   })
 
-  it('search_library는 개념노트·논문만, 낱말이 모두 든 것만', async () => {
+  it('library_search는 개념노트·논문만, 낱말이 모두 든 것만', async () => {
     const items = [
       { kind: 'concept', id: 'euler-characteristic', title: 'Euler characteristic', also: 'discharging rules' },
       { kind: 'paper', id: 'exampleDischargingRules2022', title: 'Discharging rules for planar graphs of minimum degree five', also: 'Example 2022' },
@@ -591,44 +591,44 @@ describe('MCP 입구 (읽기)', () => {
       return new Response(JSON.stringify({ items: String(input).includes('/api/concepts/search') ? body : items }), { status: 200 })
     }) as typeof fetch
     const c = await connect(fake)
-    const all = JSON.parse(textOf(await c.callTool({ name: 'search_library', arguments: { query: 'discharging rules' } }))) as { id: string; hits?: unknown[] }[]
+    const all = JSON.parse(textOf(await c.callTool({ name: 'library_search', arguments: { query: 'discharging rules' } }))) as { id: string; hits?: unknown[] }[]
     // 개념노트가 먼저: 논문이 많아도 50개에서 밀려나지 않는다
     expect(all.map((i) => i.id)).toEqual(['euler-characteristic', 'fct', 'exampleDischargingRules2022'])
     expect(all[0]!.hits).toEqual(body[0]!.hits)
     expect(all[1]).toEqual({ kind: 'concept', ...body[1] })
     urls.length = 0
-    const papers = JSON.parse(textOf(await c.callTool({ name: 'search_library', arguments: { query: 'discharging 2022', kind: 'paper' } }))) as { id: string }[]
+    const papers = JSON.parse(textOf(await c.callTool({ name: 'library_search', arguments: { query: 'discharging 2022', kind: 'paper' } }))) as { id: string }[]
     expect(papers.map((i) => i.id)).toEqual(['exampleDischargingRules2022'])
     // 논문만 찾을 때는 본문 찾기를 부르지 않는다
     expect(urls.some((u) => u.includes('/api/concepts/search'))).toBe(false)
   })
 
-  it('search_library는 50개에서 자르면 빠진 수와 좁히는 길을 끝줄에 알린다', async () => {
+  it('library_search는 50개에서 자르면 빠진 수와 좁히는 길을 끝줄에 알린다', async () => {
     const items = Array.from({ length: 53 }, (_, n) => ({ kind: 'paper', id: `p${n}`, title: `Planar graph ${n}` }))
     const c = await connect((async () => new Response(JSON.stringify({ items }), { status: 200 })) as typeof fetch)
-    const out = textOf(await c.callTool({ name: 'search_library', arguments: { query: 'planar', kind: 'paper' } }))
+    const out = textOf(await c.callTool({ name: 'library_search', arguments: { query: 'planar', kind: 'paper' } }))
     expect(out).toMatch(/\]\n… at least 3 more \(add words to query, or pass kind, to narrow\)$/)
     expect(JSON.parse(out.slice(0, out.lastIndexOf('\n')))).toHaveLength(50)
   })
 
-  it('search_text는 모든 프로젝트의 노트 본문 줄을 파일 · 줄 번호와 앞뒤 줄로 돌려준다 (명세 87 PR 3)', async () => {
+  it('note_search는 모든 프로젝트의 노트 본문 줄을 파일 · 줄 번호와 앞뒤 줄로 돌려준다 (명세 87 PR 3)', async () => {
     const c = await connect()
-    const hit = textOf(await c.callTool({ name: 'search_text', arguments: { query: '아직 확인하지' } }))
+    const hit = textOf(await c.callTool({ name: 'note_search', arguments: { query: '아직 확인하지' } }))
     expect(hit).toContain('1 matching line(s).')
     expect(hit).toContain('(sample-research) · workbench/notes/kempe-chains/main.tex:22')
     expect(hit).toContain('> 식 \\eqref{eq:recolor}의')
-    expect(textOf(await c.callTool({ name: 'search_text', arguments: { query: 'nothing-like-this' } }))).toBe('No line matches "nothing-like-this".')
+    expect(textOf(await c.callTool({ name: 'note_search', arguments: { query: 'nothing-like-this' } }))).toBe('No line matches "nothing-like-this".')
   })
 
   it('앱 서버가 꺼지면 GET·POST 모두 직접 수정의 형식·검사·허락을 알린다', async () => {
     const down = (async () => { throw new TypeError('fetch failed') }) as typeof fetch
-    const r = await (await connect(down)).callTool({ name: 'list_projects', arguments: {} })
+    const r = await (await connect(down)).callTool({ name: 'project_list', arguments: {} })
     expect(r.isError).toBe(true)
     expect(textOf(r)).toContain('Tell the user')
     expect(textOf(r)).toContain('docs/repo-format.md')
     expect(textOf(r)).toContain('agent:check')
     expect(textOf(r)).toContain('still need permission')
-    const post = await (await connect(down)).callTool({ name: 'edit_note', arguments: { project: 'p', file: 'workbench/notes/a/note.md', baseHash: 'h', edits: [{ old: 'a', new: 'b', reason: '오타' }] } })
+    const post = await (await connect(down)).callTool({ name: 'note_edit', arguments: { project: 'p', file: 'workbench/notes/a/note.md', baseHash: 'h', edits: [{ old: 'a', new: 'b', reason: '오타' }] } })
     expect(post.isError).toBe(true)
     expect(textOf(post)).toBe(textOf(r))
   })
@@ -671,7 +671,7 @@ describe('중앙 대화의 피드백 도구 (11/30)', () => {
     expect((await fb.inject({ method: 'POST', url: `/api/agent-chats/${central}/feedback-card`, payload: { card: card.id, answer: 'file' }, headers: { 'x-rw-agent': 'claude-code' } })).statusCode).toBe(403)
     expect(files()).toBe(before)
     // 에이전트 제안의 보고 · 결과 읽기도 중앙에 (12/2 피드백 「중앙 대화」: 되풀이되는 문제를 보고만)
-    expect((await c.listTools()).tools.map((x) => x.name).filter((n) => /feedback/.test(n)).sort()).toEqual(['feedback_add', 'feedback_read', 'feedback_report', 'feedback_report_results', 'feedback_revise', 'feedback_turns'])
+    expect((await c.listTools()).tools.map((x) => x.name).filter((n) => /feedback/.test(n)).sort()).toEqual(['feedback_add', 'feedback_list', 'feedback_read', 'feedback_report', 'feedback_report_results', 'feedback_revise'])
     expect((await c.callTool({ name: 'feedback_add', arguments: { kind: '버그', target: 'x', text: 'y' } })).isError).toBe(true)
     // 판정 표: 연구 쓰기가 아니라 중앙이 부를 수 있다 (고위험 영역: 사용자가 합친다)
     expect(isResearchWrite('feedback_add')).toBe(false)

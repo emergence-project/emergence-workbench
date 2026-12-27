@@ -6,7 +6,7 @@ import crypto from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
 import { CENTRAL_RID, type ChatMode, type ChatScope, type ChatWrite } from '@rw/core/contract/agentChats'
-import { autoOf, commandKind, heredocBodiesRemoved, holdsEdit, LIBRARY_RID, neverBypass, writesFiles, runProgram, runPrograms, stateOnlyCommand, touchesSecret, unreadLabel, unreadWhy, varOnlyOutside, type ChatAutoValues, type ChatKind } from '@rw/core'
+import { autoOf, commandKind, currentTool, heredocBodiesRemoved, holdsEdit, LIBRARY_RID, neverBypass, writesFiles, runProgram, runPrograms, stateOnlyCommand, touchesSecret, unreadLabel, unreadWhy, varOnlyOutside, type ChatAutoValues, type ChatKind } from '@rw/core'
 import { appTreeGit } from './agentAppTree.js'
 import { judgeAdded, judgeLent, lentRead, writePaths, type LentCtx } from './agentLent.js'
 import { protectedAsk, type ProtectedCtx } from './protectedList.js'
@@ -42,7 +42,7 @@ export const READ_TOOLS = new Set(['Read', 'Glob', 'Grep', 'LS', 'NotebookRead']
 /** 묻지 않고 두는 것: 스킬 읽기(스킬이 시키는 명령 · 고치기는 같은 규칙을 거친다) · 할 일 목록 · 서브에이전트(그 도구 호출도 같은 규칙을 거친다) · 도구 찾기 · 셸 결과 보기 */
 export const FREE_TOOLS = new Set(['Skill', 'TodoWrite', 'Task', 'Agent', 'ToolSearch', 'BashOutput', 'KillBash', 'KillShell', 'EnterPlanMode'])
 export { PLAN_TOOL } // 「계획」 권한에서 계획을 보이는 도구: 계획 승인 카드가 된다 (planNotice.ts로 옮김, 카드 없이 지나간 계획의 알림과 함께)
-/** 파일을 바로 쓰는 도구: 앱 고치기 대화와 격리가 걸린 프로젝트 대화만 쓴다 (agentResearchWrite.ts). 노트는 edit_note로 */
+/** 파일을 바로 쓰는 도구: 앱 고치기 대화와 격리가 걸린 프로젝트 대화만 쓴다 (agentResearchWrite.ts). 노트는 note_edit로 */
 export const FILE_WRITE_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'] as const
 /** 앱 고치기 대화만 쓰는 앱 MCP 도구: 커밋해 PR 열기 · CI 결과 · 최신 main과 꾸러미 받기 (appInstall.ts) */
 export const APP_SUBMIT = 'app_submit'
@@ -140,7 +140,8 @@ function canChange(ctx: Pick<PolicyCtx, 'rid' | 'scope'>, project: string): bool
 /** 범위 밖 일 · 앱 버그를 중앙 대화에 넘기는 도구 (mcp.ts) */
 export const HELP_TOOL = 'central_help'
 
-export function describeStep(ctx: Pick<PolicyCtx, 'rid' | 'scope' | 'repo'>, tool: string, input: Record<string, unknown>): { tool: string; summary: string; outside?: boolean } {
+export function describeStep(ctx: Pick<PolicyCtx, 'rid' | 'scope' | 'repo'>, called: string, input: Record<string, unknown>): { tool: string; summary: string; outside?: boolean } {
+  const tool = currentTool(called)
   if (tool.startsWith(MCP)) {
     const name = tool.slice(MCP.length)
     const project = str(input.project)
@@ -183,7 +184,7 @@ export const APP_OWNED = /\bgit(?:\s+(?:-[Cc]\s+\S+|-(?![Cc](?:\s|$))-?[A-Za-z0-
  * 비밀이 든 곳을 보면 한 번 묻는다. git fetch 도 묻지 않는다. git · gh로 커밋 · 브랜치 · 푸시 · PR 만들기 · 합치기는 11/19 "중앙은 깃 편집 권한"으로
  * 묻지 않았으나 12/1 사용자 결정 「중앙은 읽고 나누고 전하기만」으로 뺐다(`git -C <다른 저장소> push` 가 묻지 않고 돌았다): 이제 다른 모르는 명령처럼 묻는다(우회).
  * 막지 않고 묻는 까닭: 드문 일이고, 하위 대화를 열 수 없을 때 사용자가 보고 허락하는 길 하나는 남긴다. 합쳐진 작업 사본 치우기 · main 받기는
- * 서버가 확인하고 하는 정리 도구(repos_tidy · repos_pull, centralTidy.ts)로, 고칠 일은 하위 대화로 한다. 강제 푸시 · reset --hard · main 지우기 같은 되돌리기 어려운 것과, 도는 앱의 폴더(앱 폴더)의 작업 트리 · 체크아웃한
+ * 서버가 확인하고 하는 정리 도구(repo_tidy · repo_pull, centralTidy.ts)로, 고칠 일은 하위 대화로 한다. 강제 푸시 · reset --hard · main 지우기 같은 되돌리기 어려운 것과, 도는 앱의 폴더(앱 폴더)의 작업 트리 · 체크아웃한
  * 브랜치를 바꾸는 checkout · merge · pull · stash 등(12/1: 중앙이 어느 폴더에 있든, agentAppTree.ts)은 허락으로도 풀지 않는다. 중앙이 띄운 보조 에이전트도 같은 판정을 거친다.
  * 그 밖(웹 등)은 보통 규칙대로. undefined = 보통 규칙으로.
  * 우회 (11/20 "언제나 막기보다 사용자 허락으로 푸는 길"): 목록에 없는 명령은 막지 않고 명령 · 까닭 · 폴더를 보이며 묻는다.
@@ -323,7 +324,9 @@ function judgeNet(ctx: PolicyCtx, raw: string): Verdict {
   return { kind: 'ask', summary: t(`명령이 인터넷에 접속 · ${host}`, `A command connects to the internet · ${host}`), key, label: t(`인터넷 · ${host}`, `Internet · ${host}`), does: 'web', turnOn: 'web' }
 }
 /** 도구 한 번을 허락할지: allow · ask(허락 카드) · deny(막고 이유). 임시 폴더 꼴의 경로는 링크를 따라간 실제 자리로도 본다 (12/1, agentTemp.ts) */
-export function judge(ctx: PolicyCtx, tool: string, input: Record<string, unknown>): Verdict {
+/** 옛 도구 이름은 먼저 지금 이름으로 바꾼다 (12/27): 아래 판정은 지금 이름만 안다. 바꾸지 않으면 옛 이름의 노트 고치기가 범위 · 잡은 파일 판정을 지나친다 */
+export function judge(ctx: PolicyCtx, called: string, input: Record<string, unknown>): Verdict {
+  const tool = currentTool(called)
   return withRealPlaces(() => { const v = judgeTool(ctx, tool, input); return tool === 'Bash' ? unreadUserOnly(ctx, str(input.command), v) : v })
 }
 function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>): Verdict {
@@ -376,11 +379,11 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
     }
     const project = str(input.project)
     const other = !!project && project !== ctx.rid
-    // 지식 라이브러리의 대화(개념노트 기록에서 연 대화)는 개념노트가 제 범위다. 새로 만들기 new_concept(12/25)도 edit_concept와 같다
-    if ((/^(edit|new)_concept$/.test(name) && ctx.rid !== LIBRARY_RID) || (other && !canChange(ctx, project))) {
+    // 지식 라이브러리의 대화(개념노트 기록에서 연 대화)는 개념노트가 제 범위다. 새로 만들기 concept_new(12/25)도 concept_edit와 같다
+    if ((/^concept_(edit|new)$/.test(name) && ctx.rid !== LIBRARY_RID) || (other && !canChange(ctx, project))) {
       // 전체 범위(중앙 대화 · 옛 대화): 이 대화의 프로젝트 밖을 고칠 때마다 묻는다 (고친 것은 여전히 수정 검토를 거친다)
       if (ctx.scope.kind === 'all') {
-        const where = /^(edit|new)_concept$/.test(name) ? t('개념노트', 'Concept note') : project
+        const where = /^concept_(edit|new)$/.test(name) ? t('개념노트', 'Concept note') : project
         const what = describeStep(ctx, tool, input).summary
         return { kind: 'ask', summary: t(`다른 곳 고치기 · ${where} · ${what}`, `Change elsewhere · ${where} · ${what}`), key: `${name}:${project}:${what}`, label: t(`${where} 고치기`, `Change ${where}`), once: true }
       }
@@ -390,7 +393,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
         message: `That is outside the projects this conversation may change (${changeable(ctx).join(', ')}); other projects and concept notes are read-only here. Do not change it. If the work needs it, call ${HELP_TOOL} so the central conversation can hand it to the right conversation, or tell the user what should change and where.`,
       }
     }
-    if (name === 'edit_note') {
+    if (name === 'note_edit') {
       const file = str(input.file)
       if (!other && !inScope(ctx.scope, file)) {
         return {
@@ -409,7 +412,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
       }
       const claim = other ? `${project}:${file}` : file
       const at = other ? `${project} · ${file}` : file
-      if (ctx.mode === 'ask') return { kind: 'ask', summary: t(`노트 고치기: ${at}`, `Edit note: ${at}`), key: `edit_note:${claim}`, label: t(`노트 고치기 · ${at}`, `Edit note · ${at}`), claim }
+      if (ctx.mode === 'ask') return { kind: 'ask', summary: t(`노트 고치기: ${at}`, `Edit note: ${at}`), key: `note_edit:${claim}`, label: t(`노트 고치기 · ${at}`, `Edit note · ${at}`), claim }
       return { kind: 'allow', claim }
     }
     if (ctx.mode === 'ask') return { kind: 'ask', summary: `${name} · ${describeStep(ctx, tool, input).summary}`, key: name, label: name }

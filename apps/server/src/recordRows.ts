@@ -1,5 +1,5 @@
 /**
- * 에이전트가 읽는 기록 목록 (MCP list_records, pnpm agent:records). 화면과 같은 기록 파일에서 같은 계산으로 거른다.
+ * 에이전트가 읽는 기록 목록 (MCP record_list, pnpm agent:records). 화면과 같은 기록 파일에서 같은 계산으로 거른다.
  * 기본은 짧은 줄(본문 · 마지막 답 앞부분, 답 수)이고, full이면 본문과 답을 모두 싣는다 (10/16: 에이전트가 읽는 양 줄이기).
  */
 import { USER_ANSWER_BY } from '@rw/core/contract/comments'
@@ -10,7 +10,7 @@ interface Group { target: string; title: string; comments: Entry[] }
 
 /** 사용자가 남긴, 에이전트가 답하거나 할 차례인 질문 · 지시 */
 export const isUnanswered = (c: Entry) => (c.kind === '질문' || c.kind === '지시') && c.state === '대기' && !c.by
-/** 에이전트가 물은 질문에 사용자가 답한 것: 그 답을 읽고 반영할 차례 (반영한 뒤 answer_record로 끝냄) */
+/** 에이전트가 물은 질문에 사용자가 답한 것: 그 답을 읽고 반영할 차례 (반영한 뒤 record_answer로 끝냄) */
 export const isUserReply = (c: Entry) => !!c.by && c.state === '답함' && c.answers.at(-1)?.by === USER_ANSWER_BY
 
 export interface RecordFilter {

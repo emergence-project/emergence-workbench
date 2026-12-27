@@ -1,4 +1,4 @@
-// 개념노트 정보(분류 · 다른 이름 · 관련 개념 · 출처)의 에이전트 고침과 검토 (12/23, 피드백 「MCP edit_concept」)
+// 개념노트 정보(분류 · 다른 이름 · 관련 개념 · 출처)의 에이전트 고침과 검토 (12/23, 피드백 「MCP concept_edit」)
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'

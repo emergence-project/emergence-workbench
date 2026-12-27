@@ -25,7 +25,7 @@ const sampleRun = async function* (input: Parameters<AgentRunner>[0]): AsyncIter
   if (/계산|돌려|run|compute/i.test(input.prompt)) {
     const todos = (n: number) => ({ todos: [t('노트와 계산 코드 읽기', 'Read the note and the code'), t('옛 계산 기록 찾기', 'Find earlier runs'), t('차수 5로 계산 돌리기', 'Run up to degree 5'), t('결과를 Checks 절과 맞추기', 'Match the result with Checks')].map((content, i) => ({ content, status: i < n ? 'completed' : i === n ? 'in_progress' : 'pending' })) })
     yield { type: 'tool', tool: 'TodoWrite', input: todos(0) }
-    yield { type: 'tool', tool: 'mcp__workbench__read_note', input: { file: 'workbench/notes/kempe-recoloring/note.md' } }
+    yield { type: 'tool', tool: 'mcp__workbench__note_read', input: { file: 'workbench/notes/kempe-recoloring/note.md' } }
     yield { type: 'tool', tool: 'TodoWrite', input: todos(1) }
     yield { type: 'tool', tool: 'Task', input: { description: t('옛 계산 기록 찾기', 'Find earlier runs') } }
     // 하위 에이전트 하나 (작업 현황 「백그라운드」 줄, 11/30): 띄우고 찾고 결과 한 줄로 끝난다
@@ -48,8 +48,8 @@ const sampleRun = async function* (input: Parameters<AgentRunner>[0]): AsyncIter
     if (d.allow) {
       const file = 'workbench/notes/kempe-recoloring/note.md'
       const edits = [{ old: t('확인: 최대 차수 4까지 모든 경우에서 다섯 색이 남는다.', 'Check: five colors remain in every case up to degree 4.'), new: t('확인: 최대 차수 5까지 모든 경우에서 다섯 색이 남는다 (10/21 다시 계산).', 'Check: five colors remain in every case up to degree 5 (rerun 10/21).'), reason: t('차수 5까지 다시 돌린 결과', 'Result of the rerun up to degree 5') }]
-      yield { type: 'tool', tool: 'mcp__workbench__edit_note', input: { file, edits } }
-      await input.canUseTool('mcp__workbench__edit_note', { file, edits })
+      yield { type: 'tool', tool: 'mcp__workbench__note_edit', input: { file, edits } }
+      await input.canUseTool('mcp__workbench__note_edit', { file, edits })
       yield { type: 'tool', tool: 'TodoWrite', input: todos(4) }
     }
     yield { type: 'text', text: d.allow ? t('계산이 끝났습니다. 6개 경우 모두 다섯 색으로 칠해집니다. Checks 절의 한 줄을 고쳤습니다.\n\n| 차수 | 경우 | 결과 |\n|---|--:|---|\n| 4 | 2 | 다섯 색 |\n| 5 | 4 | 다섯 색 |\n\n> 확인: 최대 차수 5까지 모든 경우에서 다섯 색이 남는다.\n\n- 고친 노트: `workbench/notes/kempe-recoloring/note.md`\n- **고친 줄은 [수정 검토](#/review)에서 봅니다. 색은 `*.csv`, 차수는 $d^*$**\n- 참고한 논문: [Discharging Without Tears](https://arxiv.org/abs/0000.10001) · [Structure of Planar Graphs](https://doi.org/10.0000/example.2004.001)\n- 관련 PR: [PR #234](https://github.com/example/sample/pull/234)','Done: all 6 cases are 5-colorable. I updated one line in Checks.\n\n| Degree | Cases | Result |\n|---|--:|---|\n| 4 | 2 | 5 colors |\n| 5 | 4 | 5 colors |\n\n> Check: five colors remain in every case up to degree 5.\n\n- Note changed: `workbench/notes/kempe-recoloring/note.md`\n- **See the changed line in [Edit review](#/review). Colors in `*.csv`, degree $d^*$**\n- Papers used: [Discharging Without Tears](https://arxiv.org/abs/0000.10001) · [Structure of Planar Graphs](https://doi.org/10.0000/example.2004.001)\n- Related PR: [PR #234](https://github.com/example/sample/pull/234)') : t('계산을 돌리지 않았습니다. 노트에 적힌 결과만 확인했습니다.', 'I did not run it; I only checked the result written in the note.') }

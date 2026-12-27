@@ -131,7 +131,7 @@ export const TaskV2 = z.object({
   planConfirmedAt: z.string().optional(),
   endConfirmedAt: z.string().optional(),
   closed: z.object({ kind: z.enum(CLOSED_KINDS), at: z.string(), note: z.string().optional() }).strict().optional(),
-  /** 담당 대화 id. 앱 밖 에이전트 · add_task 인계로 생긴 작업은 없다 */
+  /** 담당 대화 id. 앱 밖 에이전트 · task_add 인계로 생긴 작업은 없다 */
   chat: z.string().optional(),
   /** 절이 없거나 겹치거나 순서가 다르면 없다. 그때 sectionsError가 까닭이고 서버는 본문을 쓰지 않는다 */
   sections: TaskSections.optional(),
@@ -140,7 +140,7 @@ export const TaskV2 = z.object({
   /** 저장하지 않고 읽을 때마다 계산한다 */
   status: TaskStatus,
   /**
-   * 보고(report_task)의 baseHash로 보내는 값. 에이전트 구역(2–4절 · 주장의 에이전트 칸 · next · outputs)과 사용자 구역(1절 · 5절 · 판정)을 따로 해시해 이은 글이다.
+   * 보고(task_report)의 baseHash로 보내는 값. 에이전트 구역(2–4절 · 주장의 에이전트 칸 · next · outputs)과 사용자 구역(1절 · 5절 · 판정)을 따로 해시해 이은 글이다.
    * 서버는 에이전트 구역만 충돌로 보고, 사용자 구역이 달라졌으면 userChanged로 알린다. 파일 전체의 hash와 다르다.
    */
   reportHash: z.string(),
@@ -242,7 +242,7 @@ export const JudgeBody = z.object({
 export const AnswerBody = z.object({ n: ordinal, answer: z.string(), note: z.string().optional(), baseHash })
 export const NextBody = z.object({ i: ordinal, action: z.enum(['start', 'drop', 'restore']), edit: NewTaskBody.partial().optional(), baseHash })
 /**
- * 에이전트의 보고 (10/21, 파일을 직접 고치지 않고 MCP report_task로): 완료 조건 제안(proposal) 또는 결과(result).
+ * 에이전트의 보고 (10/21, 파일을 직접 고치지 않고 MCP task_report로): 완료 조건 제안(proposal) 또는 결과(result).
  * 칸 이름은 docs/agent-delegated-work.md 2.2. 본문 두 절(요약과 결론 · 근거)은 summary · evidence로
  */
 export const ReportBody = z.discriminatedUnion('kind', [
@@ -262,7 +262,7 @@ export const ReportBody = z.discriminatedUnion('kind', [
   }),
 ])
 
-/** POST checkpoint: 지금 상태 한 줄 (MCP checkpoint_task). 첫 줄 = 방금 한 일 · 자리 · 다음 */
+/** POST checkpoint: 지금 상태 한 줄 (MCP task_checkpoint). 첫 줄 = 방금 한 일 · 자리 · 다음 */
 export const CheckpointBody = z.object({ text: z.string().trim().min(1).max(300), baseHash }).strict()
 
 // ---------- 형식 2의 쓰기 (명세 106 PR 2, 명세 102 절 4 · 5) ----------
@@ -290,7 +290,7 @@ const ReportNext = z.object({
 /** 사용자 구역 가운데 그사이 바뀐 것 */
 export const USER_ZONES = ['plan', 'opinion', 'verdicts'] as const
 /**
- * 형식 2 작업의 보고 (MCP report_task의 새 계약). 보낸 칸만 고친다(필드 마스크). 모르는 칸은 거절한다(strict):
+ * 형식 2 작업의 보고 (MCP task_report의 새 계약). 보낸 칸만 고친다(필드 마스크). 모르는 칸은 거절한다(strict):
  * 판정 · 지문 · from · plan-by · 상태 칸은 이 계약에 없어 400이다.
  * taskId가 없으면 chat(앱 안 대화)의 작업을 찾거나 만들고, 둘 다 없으면 새로 만든다. title · slug는 만들 때만 읽는다.
  */
@@ -372,7 +372,7 @@ export const RUN_EXT = /^\S+@[0-9a-f]{40}$/
 export const RUN_RESULT_MAX = 1000
 export const RUN_LEAN_MAX = 16 * 1024
 /**
- * 실행 기록 하나 덧붙이기 (MCP record_run). 에이전트가 넘기는 칸: cmd · result · out · checks, 필요할 때 in · ext · compare · supersedes · lean.
+ * 실행 기록 하나 덧붙이기 (MCP task_run_add). 에이전트가 넘기는 칸: cmd · result · out · checks, 필요할 때 in · ext · compare · supersedes · lean.
  * id · 시각 · 에이전트 · 대화 · 커밋 · dirty · 환경 · 작업물의 판과 sha는 서버가 채운다.
  */
 export const RunBody = z.object({
@@ -440,13 +440,13 @@ export const TaskRuns = z.object({ runs: z.array(RunRecord), duplicates: z.array
 export const RunCheckBody = z.object({ criterion: z.string().trim().max(500).optional(), start: TaskStart }).strict()
 export const RunCheckStarted = z.object({ chat: z.string() }).strict()
 /** 증명 검토를 연다. part를 비우면 3절 전체 */
-/** 옛 형식 작업 옮기기 (명세 113): 화면이 고른 작업과 에이전트를 보내고, 연 대화가 작업마다 convert_task를 부른다 */
+/** 옛 형식 작업 옮기기 (명세 113): 화면이 고른 작업과 에이전트를 보내고, 연 대화가 작업마다 task_convert를 부른다 */
 export const ConvertStart = z.object({ tasks: z.array(z.string()).min(1).max(500), start: TaskStart }).strict()
 export const ConvertBody = z.object({ chat: z.string() }).strict()
 /** archived = 원문의 자리 (저장소 뿌리에서) */
 export const ConvertReply = z.object({ taskId: z.string(), archived: z.string().optional(), task: Task }).strict()
 export const ReviewStart = z.object({ claim: z.string(), part: z.string().optional(), start: TaskStart }).strict()
-/** 검토 대화의 보고 (MCP record_review). 주장과 증명은 앱이 연 때 정했으므로 받지 않는다 */
+/** 검토 대화의 보고 (MCP proof_review_add). 주장과 증명은 앱이 연 때 정했으므로 받지 않는다 */
 export const ReviewBody = z.object({ chat: z.string().min(1), requestId: z.string().trim().min(1), result: z.enum(REVIEW_RESULTS), note: z.string().trim().min(1).max(1000), supersedes: z.string().optional() }).strict()
 
 // ---------- 사용자의 판정 · 확인 · 닫기 (명세 107). 사용자만: 에이전트 이름표가 붙은 요청은 403이다 ----------

@@ -1,4 +1,4 @@
-// 에이전트용 입구(mcp.ts)의 본문 도구 (명세 87): 논문 PDF 본문 읽기(read_paper_text, PR 2)와 모든 프로젝트의 노트 · 원고 · 일지 본문 찾기(search_text, PR 3).
+// 에이전트용 입구(mcp.ts)의 본문 도구 (명세 87): 논문 PDF 본문 읽기(paper_read, PR 2)와 모든 프로젝트의 노트 · 원고 · 일지 본문 찾기(note_search, PR 3).
 // mcp.ts에서 떼어 냄 (12/13, 구조 래칫). 앱 서버 API만 부르고 파일을 직접 읽지 않는다. 모두 읽기 도구다. project_status 요약의 정리 안 한 인용 줄(PR 4)도 여기 둔다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
@@ -19,7 +19,7 @@ export function unsummarizedLine(items: UnsummarizedCite[]): string {
   return `정리하지 않은 인용 ${items.length}개: ${shown}${items.length > 10 ? ' …' : ''} (문헌노트 papers/<키>.md나 개념노트 sources:로 정리)`
 }
 
-/** read_paper_text의 find 답 (명세 144 PR 1): 쪽과 앞뒤 글. 찾은 구절은 >>> <<< 사이에 둔다 */
+/** paper_read의 find 답 (명세 144 PR 1): 쪽과 앞뒤 글. 찾은 구절은 >>> <<< 사이에 둔다 */
 function foundText(b: PaperText, f: NonNullable<PaperText['found']>): string {
   const where = `pages ${b.from}-${b.to} of ${b.pages}`
   const unread = f.noText.length ? `\nNo text could be taken from page(s) ${f.noText.join(', ')}, so they were not searched.` : ''
@@ -33,9 +33,9 @@ export function registerTextReads(server: McpServer, o: { get: (url: string) => 
   // 라이브러리 상태 · 공부 계획의 한 장 (12/20 피드백). mcp.ts가 줄 한도에 닿아 여기서 건다
   registerLibraryReads(server, o)
   // 논문 PDF 본문 (명세 87 PR 2): 문헌노트를 쓰거나 근거를 확인할 때 PDF를 직접 읽는다. 읽기만 한다
-  server.registerTool('read_paper_text', {
+  server.registerTool('paper_read', {
     title: 'Read paper text',
-    description: 'The text of a paper\'s PDF by its bib key, with [page n] marks, at most 60,000 characters per call. Pass from / to for a page range; when the answer stops early, next is the first page to read next. Keys come from search_library or the project bib. A key without a PDF answers why. Pass find to check a quotation instead: the answer gives the pages where that exact phrase is, with the text around it, or "Not found". Only line breaks, words split at a line end and joined letters (ﬁ) are treated as the same; a similar phrase is not a match. Pages are counted from the first page of the PDF.',
+    description: 'The text of a paper\'s PDF by its bib key, with [page n] marks, at most 60,000 characters per call. Pass from / to for a page range; when the answer stops early, next is the first page to read next. Keys come from library_search or the project bib. A key without a PDF answers why. Pass find to check a quotation instead: the answer gives the pages where that exact phrase is, with the text around it, or "Not found". Only line breaks, words split at a line end and joined letters (ﬁ) are treated as the same; a similar phrase is not a match. Pages are counted from the first page of the PDF.',
     inputSchema: {
       key: z.string().describe('Bib key of the paper (in the library references.bib)'),
       from: z.number().int().min(1).optional().describe('First page (default 1)'),
@@ -55,9 +55,9 @@ export function registerTextReads(server: McpServer, o: { get: (url: string) => 
   })
 
   // 본문 찾기 (명세 87 PR 3): 모든 프로젝트의 노트 · 원고 · 일지에서 쓴 것. 중앙 대화는 「X에 대해 모든 프로젝트에서 쓴 것」을 이것으로 답한다
-  server.registerTool('search_text', {
+  server.registerTool('note_search', {
     title: 'Search note text',
-    description: 'Find lines in the text of notes, calculation notes, manuscripts (Markdown and LaTeX) and journals across all projects. Every word must be on the line; case and accents are ignored. Each hit gives the project, file, line number and the lines before and after, so you can read that part of a note with read_note (project = the rid shown). Journal hits come with their lines only.',
+    description: 'Find lines in the text of notes, calculation notes, manuscripts (Markdown and LaTeX) and journals across all projects. Every word must be on the line; case and accents are ignored. Each hit gives the project, file, line number and the lines before and after, so you can read that part of a note with note_read (project = the rid shown). Journal hits come with their lines only.',
     inputSchema: {
       query: z.string().min(1).describe('Words to find on one line'),
       limit: z.number().int().min(1).max(50).optional().describe('How many lines to return (default 20)'),

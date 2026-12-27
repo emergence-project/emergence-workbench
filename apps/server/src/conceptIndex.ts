@@ -271,10 +271,10 @@ export class ConceptIndex {
   }
 
   /**
-   * 본문 찾기 (에이전트 입구 search_library): 모든 낱말이 이름·다른 이름·본문 어딘가에 있는 노트와,
+   * 본문 찾기 (에이전트 입구 library_search): 모든 낱말이 이름·다른 이름·본문 어딘가에 있는 노트와,
    * 낱말이 있는 줄마다 그 줄이 속한 절 제목. 노트 전체를 읽지 않고 필요한 절로 가게 한다.
    */
-  /** hits의 line은 머리말을 뺀 본문의 줄 번호 (read_concept의 body와 같은 기준) */
+  /** hits의 line은 머리말을 뺀 본문의 줄 번호 (concept_read의 body와 같은 기준) */
   searchBody(query: string, opts: { limit?: number; hitsPerNote?: number } = {}): { id: string; title: string; hits: { line: number; heading: string; text: string }[] }[] {
     this.refresh()
     const words = query.toLowerCase().split(/\s+/).filter(Boolean)

@@ -168,7 +168,7 @@ export abstract class CentralOpenChats extends CentralBaseChats {
       return kidOf(this.must(this.create({ rid: APP_RID, text: b.task, title: b.title, ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id }, this.firstPrompt(b, merged)).id))
     }
     if (b.role === 'project') {
-      if (!b.project) throw new WorkbenchError(400, t('프로젝트 작성에는 project(프로젝트 id)가 필요합니다', 'role project needs project (a project id from list_projects)'))
+      if (!b.project) throw new WorkbenchError(400, t('프로젝트 작성에는 project(프로젝트 id)가 필요합니다', 'role project needs project (a project id from project_list)'))
       if (b.project === APP_RID || b.project === CENTRAL_RID) throw new WorkbenchError(400, t('연구 프로젝트 id가 아닙니다', 'Not a research project id'))
       return kidOf(this.must(this.create({ rid: b.project, text: b.task, title: b.title, scope: { kind: 'project' }, write: 'notes' }, { parent: c.id }).id))
     }
@@ -194,7 +194,7 @@ export abstract class CentralOpenChats extends CentralBaseChats {
     return n ? `\n[Feedback waiting for the agent: ${n}. Open feedback sub-conversations only if the user asks]` : ''
   }
 
-  /** 에이전트 차례인 피드백 (feedback_turns): 중앙이 「새 피드백 처리해 줘」에 어느 항목을 맡길지 고른다 */
+  /** 에이전트 차례인 피드백 (feedback_list): 중앙이 「새 피드백 처리해 줘」에 어느 항목을 맡길지 고른다 */
   feedbackTurns(): CentralFeedback {
     const fb = this.deps.feedback
     if (!fb) return { items: [] }

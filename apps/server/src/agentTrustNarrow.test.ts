@@ -124,7 +124,7 @@ const CALLS: [string, string, Record<string, unknown>][] = [
   ['폴더 밖 읽기', 'Read', { file_path: '/elsewhere/a.md' }],
   ['읽기 명령 ls', 'Bash', { command: 'ls -la' }],
   ['읽기 명령 cat', 'Bash', { command: 'cat workbench/notes/a/note.md' }],
-  ['노트 고치기', `${MCP}edit_note`, { file: 'workbench/notes/a/note.md' }],
+  ['노트 고치기', `${MCP}note_edit`, { file: 'workbench/notes/a/note.md' }],
   ['파일 고치기', 'Edit', { file_path: '/w/p/workbench/notes/a/note.md', old_string: 'a', new_string: 'b' }],
   ['시험 돌리기', 'Bash', { command: 'pnpm test' }],
   ['파이썬', 'Bash', { command: 'python3 run.py' }],

@@ -283,9 +283,9 @@ function heldBlocks(body: string, edits: WriteRequest['edits']): Set<string> | n
 }
 
 /**
- * 에이전트가 만든 새 개념노트 (new_concept, 12/25 피드백 「MCP edit_concept」): 틀의 절을 뺀 글(정보와 제목 줄)을 기준판으로 두어,
+ * 에이전트가 만든 새 개념노트 (concept_new, 12/25 피드백 「MCP concept_edit」): 틀의 절을 뺀 글(정보와 제목 줄)을 기준판으로 두어,
  * 수정 검토에 에이전트가 더한 틀의 절과 그 까닭(「새 개념노트를 만들었습니다」)이 보인다. 되돌리면 제목 줄만 남고 파일은 그대로다.
- * 그 뒤 edit_concept로 채운 본문은 같은 검토에 이어 붙는다. 남은 바뀐 곳의 수를 돌려준다
+ * 그 뒤 concept_edit로 채운 본문은 같은 검토에 이어 붙는다. 남은 바뀐 곳의 수를 돌려준다
  */
 export function keepCreatedConcept(io: TargetIo, store: AgentEditStore, id: string, w: { agent?: string | undefined; chat?: string | undefined; turn?: string | undefined }): number {
   const target: EditTarget = { kind: 'concept', id }

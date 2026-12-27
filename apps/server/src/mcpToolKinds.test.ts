@@ -12,12 +12,12 @@ describe('앱 MCP 도구의 성격 표', () => {
   })
 
   it('본체 · 플러그인 · 앱 고치기 · 중앙 도구를 모두 본다', () => {
-    for (const name of ['read_note', 'edit_note', 'add_task', 'app_submit', 'chat_open', 'central_help']) expect(kinds.has(name), name).toBe(true)
+    for (const name of ['note_read', 'note_edit', 'task_add', 'app_submit', 'chat_open', 'central_help']) expect(kinds.has(name), name).toBe(true)
   })
 
   it('읽는 도구는 연구 쓰기가 아니고, 고치는 도구는 연구 쓰기다', () => {
-    for (const name of ['read_note', 'list_records', 'problem_read', 'app_checks', 'chat_list']) expect(isResearchWrite(name), name).toBe(false)
-    for (const name of ['edit_note', 'new_note', 'edit_concept', 'new_concept', 'add_record', 'answer_record', 'add_task', 'add_journal']) expect(isResearchWrite(name), name).toBe(true)
+    for (const name of ['note_read', 'record_list', 'problem_read', 'app_checks', 'chat_list']) expect(isResearchWrite(name), name).toBe(false)
+    for (const name of ['note_edit', 'note_new', 'concept_edit', 'concept_new', 'record_add', 'record_answer', 'task_add', 'journal_add']) expect(isResearchWrite(name), name).toBe(true)
   })
 
   it('표에 없는 이름은 연구 쓰기로 본다 (모르면 막는 쪽)', () => {

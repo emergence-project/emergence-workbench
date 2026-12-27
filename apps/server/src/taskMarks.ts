@@ -183,7 +183,7 @@ function planOne(wb: Workbench, taskId: string, claim: Claim, find: ReturnType<t
     if (e.kind === 'lit') {
       const entry = find.bib(ref)
       parts.push({ kind: 'lit', ref, name: tl(`문헌 ${ref}`, `Reference ${ref}`), hash: litHash(entry), ...(entry ? {} : { why: 'not-found' }) })
-      // 쪽 · 식 번호 · 판은 근거의 note에 적힌다 (report_task의 안내)
+      // 쪽 · 식 번호 · 판은 근거의 note에 적힌다 (task_report의 안내)
       if (e.note?.trim()) note()
       const pdf = entry && find.original(entry.key)
       if (pdf) parts.push({ kind: 'file', path: rel(pdf), name: path.basename(pdf), abs: pdf, extra: true })

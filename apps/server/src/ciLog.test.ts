@@ -1,4 +1,4 @@
-// 실패한 CI 기록 줄이기 (12/25 피드백 「app_checks · gh_read run-log」: 끝부분만 남겨 실패한 시험 이름이 잘렸다)
+// 실패한 CI 기록 줄이기 (12/25 피드백 「app_checks · github_read run-log」: 끝부분만 남겨 실패한 시험 이름이 잘렸다)
 import { describe, expect, it } from 'vitest'
 import { failedFirst } from './ciLog.js'
 
