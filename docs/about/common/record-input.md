@@ -26,7 +26,7 @@ was: [project/record-input]
 - 프로젝트의 것은 기록과 흐름 둘입니다. 기록은 메모 · 할 일 · 질문 · 지시이고, 흐름은 질문 › 주장 › 시도입니다.
 - 종류는 누가 움직이는지로 나눕니다. 메모는 아무도 하지 않고, 할 일은 사용자가 하고, 질문은 에이전트가 답하고, 지시는 에이전트가 하고 나서 답합니다(수정 · 검산 · 찾기 · 그리기처럼 답 하나로 끝나는 부탁).
 - 입력란 아랫줄에서 할 일 · 메모 · 질문을 고릅니다(12/26). 처음은 메모입니다.
-- 글에 @claude(또는 @codex · @gemini)를 적으면 글 맨 앞의 알약이 되고, 그 에이전트에게 가는 질문이 됩니다. 이름 없이 @만 쓰면 Claude입니다. 「질문」을 누르면 마지막에 부른 에이전트의 알약이 붙습니다. 알약을 누르면 다른 에이전트로 바꿉니다.
+- 글에 @claude(또는 @codex · @gemini)를 적으면 글 맨 앞의 알약이 되고, 그 에이전트에게 가는 질문이 됩니다. 이름 없는 @(「10 @ 5 K」)와 @모두는 부르지 않고 글로 남습니다(12/27). 「질문」을 누르면 마지막에 부른 에이전트의 알약이 붙습니다. 알약을 누르면 다른 에이전트로 바꿉니다.
   - 알약을 지운 질문은 질문으로 남고, 에이전트에게 바로 가지 않습니다. 할 일이나 메모로 바꾸면 알약이 빠집니다.
   - 남은 기록의 카드에서도 부른 에이전트가 알약으로 보입니다. 파일에는 `@codex …`로 적힙니다.
 - 제목 칸은 없습니다. 줄을 바꿔 쓰면 카드에서 첫 줄이 제목처럼 굵고 나머지는 접힙니다. 한 줄이면 그대로 보입니다(12/26).
@@ -70,12 +70,16 @@ was: [project/record-input]
   - 까닭: 글만 보고는 무엇으로 남는지, 어느 에이전트에게 가는지 보내기 전에 알기 어려웠다. 제목 칸은 짧은 기록에도 채울 것을 하나 더 만든다. 11/21에 종류 줄을 뺀 결정을 바꾼다.
   - 다시 볼 때: 더한 에이전트(앱에 등록한 다른 에이전트)도 기록에서 부르고 싶을 때.
   - 출처: 피드백 12/26 18:31
+- **기록에서는 이름을 적은 @(@claude · @codex · @gemini)만 에이전트를 부른다. 이름 없는 @와 @모두는 글이다.** (2026-12-27)
+  - 까닭: 입력란은 이름을 적은 @만 알약으로 보이는데 서버는 이름 없는 @도 Claude를 부른 것으로 읽어, 측정값에 @를 쓴 메모가 Claude에게 갔다. 11/21에 정한 「이름 없는 @는 기본 에이전트」를 바꾼다.
+  - 다시 볼 때: 이름을 적지 않고 바로 묻고 싶은 일이 잦을 때.
+  - 출처: 피드백 12/27 11:26
 
 <!-- en -->
 - A project holds two kinds of things: records and flows. Records are memos, to-dos, questions and instructions. A flow is question › claims › attempts.
 - Kinds differ by who acts. Nobody acts on a memo, the user does a to-do, an agent answers a question, and an agent does an instruction and then answers (a request closed by one answer, such as fixing, checking, finding or drawing).
 - The row below the input sets to-do, memo or question (12/26). It starts as a memo.
-- Write @claude (or @codex, @gemini) in the text and it turns into a pill at the start, and the record becomes a question to that agent. A bare @ means Claude. "Question" adds the pill of the agent called last. Press the pill to change the agent.
+- Write @claude (or @codex, @gemini) in the text and it turns into a pill at the start, and the record becomes a question to that agent. A bare @ ("10 @ 5 K") and @all call no one and stay as text (12/27). "Question" adds the pill of the agent called last. Press the pill to change the agent.
   - A question without a pill stays a question and does not go to an agent right away. Changing to a to-do or a memo removes the pill.
   - The card of a saved record also shows the called agent as a pill. The file keeps `@codex …`.
 - There is no title field. When the text has more than one line, the card shows the first line in bold like a title and folds the rest. One line stays as it is (12/26).
@@ -119,3 +123,7 @@ was: [project/record-input]
   - Why: from the text alone it was hard to know before sending what it would be saved as and which agent it would go to. A title field adds one more thing to fill in even for a short record. This changes the 11/21 decision that removed the kind row.
   - Revisit when: the user wants to call agents they added themselves from a record.
   - Source: feedback 12/26 18:31
+- **In records, only an @ with a name (@claude, @codex, @gemini) calls an agent. A bare @ and @all are text.** (2026-12-27)
+  - Why: the input shows a pill only for an @ with a name, but the server read a bare @ as a call to Claude, so a memo with @ in a measured value went to Claude. This changes the 11/21 rule that a bare @ means the default agent.
+  - Revisit when: the user often wants to ask right away without writing a name.
+  - Source: feedback 12/27 11:26
