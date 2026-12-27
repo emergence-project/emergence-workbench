@@ -82,6 +82,16 @@ describe.skipIf(process.platform === 'win32')('격리 설정', () => {
     const body = (dir: string, cwd: string) => { const w = fake(path.join(dir, 'worktrees/x'), cwd, '../..'); fs.symlinkSync(path.join(g, 'objects'), path.join(dir, 'objects')); return w }
     closed(mine('body-in', (c) => body(path.join(c, 'body'), c)))
     closed(mine('body-out', (c) => body(path.join(root, 'body'), c)))
+    // 본체가 작업 폴더 밖에 있어야 한다는 검사만 따로 (링크 없음)
+    closed(mine('body-plain', (c) => fake(path.join(c, 'body/worktrees/x'), c, '../..')))
+    // 본체가 작업 폴더를 품을 때: 작업 폴더는 막지 않고, 본체의 커밋이 쓰는 곳과 훅 · 설정은 막는다
+    const inBare = path.join(bare, 'mine'); fs.mkdirSync(inBare); fs.writeFileSync(path.join(inBare, '.git'), `gitdir: ${path.join(bare, 'worktrees/none')}\n`)
+    const kept = closed(inBare)
+    expect(kept).toEqual(expect.arrayContaining(['objects', 'refs', 'logs', 'HEAD', 'index', 'packed-refs', 'worktrees', 'hooks', 'config'].map((n) => path.join(bare, n))))
+    for (const d of kept) expect(inBare === d || inBare.startsWith(`${d}/`), d).toBe(false)
+    // 같은 자리의 진짜 worktree는 열린다
+    const real = path.join(bare, 'real'); git(bare, 'worktree', 'add', '-q', '-b', 'r', real)
+    expect(sandboxFor(base({ cwd: real }))!.filesystem.allowWrite).toEqual([path.join(bare, 'worktrees/real'), ...['objects', 'refs', 'logs'].map((n) => path.join(bare, n))])
     const link = path.join(root, 'link'); fs.mkdirSync(link); fs.symlinkSync(path.join(theirs, '.git'), path.join(link, '.git'))
     expect(closed(link)).toContain(g)
     // 진짜 worktree는 그대로 열린다. 상대 경로로 적은 것도
