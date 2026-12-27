@@ -23,6 +23,7 @@ code: [apps/web/src/appPassword.tsx, apps/server/src/appPassword.ts, apps/server
   - 다른 기기의 일은 누른 컴퓨터가 제 비밀번호로 확인하고 넘깁니다. 비밀번호는 넘기지 않습니다.
   - 정하지 않았으면 그 일을 누를 때 정하는 창이 먼저 뜹니다. 여덟 자 이상으로, 앱이 도는 컴퓨터의 화면에서만 정합니다. 바꾸기는 지금 비밀번호를 넣고 합니다.
   - 비밀번호는 컴퓨터마다 따로입니다. 앱은 비밀번호 대신 확인용 값(소금을 친 scrypt 해시)만 이 컴퓨터의 설정 폴더(`secrets/app-password.json`)에 둡니다.
+  - 비밀번호 창이 떠 있을 때 다른 일이 비밀번호를 물으면, 앞 창이 끝난 뒤에 그 창이 뜹니다. 확인을 누른 뒤 답이 올 때까지는 취소 · Esc · 바깥 누르기로 닫히지 않습니다(12/27).
   - 다섯 번 틀리면 1분을 기다립니다. 더 틀리면 2 · 4 · 8 · 10분으로 늘고 10분을 넘지 않습니다. 앱을 다시 켜도 이어집니다.
   - 잊었으면 비밀번호 칸의 **잊었을 때**에서 새로 정합니다. 먼저 이 컴퓨터에 저장한 로그인과 키(앱에 더한 Claude · Codex 계정, API 키, 구글 로그인)를 지웁니다. 지울 것은 창에 보입니다. 대화가 넘어갈 기기 기본 로그인에 돈이 들 수 있거나 드는지 확인하지 못했으면 그것도 보입니다. 기기 기본 로그인 · GitHub 로그인 · 비공개 달력 주소 · 연구 파일은 그대로입니다. 폰과 다른 컴퓨터에서는 하지 못합니다.
   - 에이전트가 이 일을 부르면 앱은 하지 않고 이 화면의 링크를 돌려줍니다.
@@ -96,6 +97,7 @@ code: [apps/web/src/appPassword.tsx, apps/server/src/appPassword.ts, apps/server
   - For work on another device, the computer where it was pressed checks its own password and passes the work on. The password is not passed on.
   - If no password is set, pressing one of those opens the dialog to set it first. It needs at least eight characters and can be set only on the screen of the computer the app runs on. Changing it asks for the current password.
   - Each computer has its own password. The app keeps no password, only a value to check it with (a salted scrypt hash), in this computer's settings folder (`secrets/app-password.json`).
+  - If something else asks for the password while a password dialog is open, its dialog opens after the first one ends. From confirming until the answer arrives, Cancel, Esc and clicking outside do not close the dialog (12/27).
   - After five wrong tries you wait 1 minute. Further wrong tries raise the wait to 2, 4, 8 and 10 minutes, never more. The wait continues after the app restarts.
   - If you forget it, set a new one from **Forgot it** next to the password field. This first removes the sign-ins and keys saved on this computer (the Claude and Codex accounts added to the app, API keys and the Google sign-in). The dialog lists what is removed. It also says when the device's default sign-in, which conversations move to, may cost money or could not be checked. The device's default sign-ins, the GitHub sign-in, secret calendar addresses and your research files stay. It cannot be done from a phone or another computer.
   - When an agent calls one of these, the app does not do it and returns the link to this screen.
