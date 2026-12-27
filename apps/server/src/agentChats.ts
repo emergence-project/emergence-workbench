@@ -33,6 +33,7 @@ export * from './agentPrompts.js'
 import { CC_COMMAND, promptFor, promptOf } from './agentPrompts.js'
 import { answerMockup, cancelMockupDelivery, closeMockups, deliverAfterCommand, takeMockupAnswers, undeliverDropped } from './agentMockupAsk.js'
 import { relayPrompt } from './agentRelay.js'
+import { turnFromOf } from './agentKidTurn.js'
 export { editOf, fileEditOf, partsOfPatch, todosOf } from './agentItems.js'
 import { olderFile } from './agentChatOlder.js'
 import { packFile } from './agentTidy.js'
@@ -109,6 +110,8 @@ export class AgentChats extends AgentChatsResume {
     if (prompt === undefined && USAGE_COMMAND.test(m.text.trim()) && this.deps.accounts?.claude) return this.usage(id)
     const c = this.must(id), s = this.sessions.get(id)
     if (this.deps.uploads) ({ m, prompt } = this.deps.uploads.take(id, m, prompt))
+    // 하위 대화의 차례를 누가 시작했나 (12/28): 앱 · 중앙 · 사용자의 말이 모두 지나는 여기서만 적는다
+    if (c.parent) c.turnFrom = turnFromOf(c, m, !!s?.inbox.size || !!s?.unread?.().length)
     // 보관한 대화에 보내면 보관에서 꺼낸다: 꺼내지 않으면 답을 기다려도 「내 차례」 · 알림에 보이지 않는다 (12/22)
     if (c.archived) c.archived = false
     // 쉬던 대화의 새 차례: 계정 규칙을 다시 맞춘다 (설정의 계정이 그사이 바뀌었으면 아래 keyOf가 달라져 에이전트를 다시 연다, 12/1)
@@ -206,7 +209,7 @@ export class AgentChats extends AgentChatsResume {
     if (it && !it.answer && !resolve && it.restored) return this.answerRestored(c, it, a, { ...more, typed })
     if (!it || it.answer || !resolve) throw new WorkbenchError(409, t('이미 답했거나 없는 허락 요청입니다', 'This request was already answered or does not exist'))
     if (more.mode === 'plan') throw new WorkbenchError(400, t('계획을 승인하면 자동 · 편집 자동 · 묻기 가운데 하나로 이어 갑니다', 'After approving a plan, continue with Auto, Auto edit or Ask'))
-    it.answer = a
+    it.answer = a; it.answeredAt = now()
     if (typed) it.typed = typed
     if (a === 'deny' && more.note) it.note = clip(more.note, 2000)
     if (a !== 'deny' && it.plan !== undefined && more.mode) it.mode = more.mode

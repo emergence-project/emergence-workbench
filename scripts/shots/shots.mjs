@@ -27,6 +27,7 @@ import { texPackagesShot, texShot } from './tex.mjs'
 import { showOlder } from './chat-older.mjs'
 import { showStopped } from './chat-stopped.mjs'
 import { showCloud } from './cloud-chat.mjs'
+import { emptyTurnLists } from './turns-empty.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
 const CONCEPT_SUGGESTION_SHOTS = ['knowledge-suggestion-pane', 'knowledge-suggestion-review', 'knowledge-suggestion-check']
@@ -180,6 +181,8 @@ try {
   const expected = (m) => (/\/pdf(\?|$)/.test(m.location().url ?? '') && m.text().includes('404'))
     || expectedRefusal(m)
     || (current === 'concept-figure-missing' && /\/api\/concepts\/asset\?/.test(m.location().url ?? '') && m.text().includes('404'))
+    // 경로만 적힌 주소는 main에서 먼저 찾고, 없으면 초안을 연다
+    || (current === 'docs-spec-draft-link' && /\/api\/app-docs\/file\?/.test(m.location().url ?? '') && m.text().includes('404'))
     || (/\/api\/figures\/file\?id=[^&]*\.tikz/.test(m.location().url ?? '') && m.text().includes('422'))
   const watchErrors = (p) => {
     p.on('pageerror', (e) => problems.push(`${current}: ${e.message}`))
@@ -265,7 +268,8 @@ try {
     wasBlocks = name.startsWith('note-blocks')
     // 같은 명세를 다른 상태로 보인다 (명세 146): 앞뒤로 새로 연다
     if (name.includes('-approve-again') || wasAgain) await page.goto('about:blank')
-    wasAgain = name.includes('-approve-again')
+    // 초안으로 연 명세: 앞에서 받아 둔 옛 목록으로도 열려야 하므로 뒤에만 새로 연다
+    wasAgain = name.includes('-approve-again') || name.includes('-draft-link')
     if (/^task-doc/.test(name)) {
       if (name === 'task-doc-ask-main') try { await openMain(base, rid) } catch (e) { problems.push(`${name}: 주 대화를 열지 못함 (${e.message})`) }
       if (name === 'task-doc-judge') await page.evaluate((id) => localStorage.removeItem(`rw-ws-${id}`), rid).catch(() => {})
@@ -1679,6 +1683,7 @@ try {
       if (name.startsWith('phone-env-')) { await phone.unroute(/\/api\/settings\/env-folders$/); await phone.goto('about:blank'); await phone.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: name.startsWith('phone-env-long') ? envLongShot(options.lang === 'en') : envFoldersShot(options.lang === 'en', true) })) }
       if (name === 'phone-env-tools') await phone.route(/\/api\/mcp-servers$/, (route) => route.fulfill({ json: envToolsShot() }))
       if (name === 'phone-agent-handed' && done) await showHanded(phone, done)
+      const refill = name.endsWith('-turns-empty') ? await emptyTurnLists(phone) : null
       const at = name.startsWith('phone-app-link-') ? await seedAppLink(phone, name, { base, lang: options.lang, root }) : base
       await phone.goto(at + hash.replace('{rid}', encodeURIComponent(rid)).replace('{done}', encodeURIComponent(done)))
       await phone.waitForLoadState('networkidle')
@@ -1694,7 +1699,9 @@ try {
       if (await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) problems.push(`${name}: 화면이 옆으로 넘친다`)
       // 열쇠 없이 연 쪽은 앱의 틀이 아니라 긴 글이라 아래로 내려도 된다
       if (name !== 'phone-app-link-page' && await phone.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)) problems.push(`${name}: 화면이 아래로 넘친다`)
+      if (refill) await phone.locator('.ph-empty').waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 빈 목록의 글이 없음`))
       await phone.screenshot({ path: path.join(out, `${name}.png`) })
+      if (refill) await refill()
       if (name === 'phone-agent-handed' || name.startsWith('phone-app-link-')) { await phone.unrouteAll({ behavior: 'ignoreErrors' }); await phone.goto('about:blank') }
       console.log(`찍음 ${name}`)
     }

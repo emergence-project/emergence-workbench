@@ -49,7 +49,11 @@ async function caseOf(name, run, layout) {
   })
   try { await run(page); assert.deepEqual(errors, [], 'Application threw during the browser regression'); console.log(`PASS ${name}`) }
   catch (e) { failed = true; await page.screenshot({ path: `${out}/${name}.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
-  finally { await context.close().catch(() => {}) }
+  finally {
+    // 서버 답을 기다리는 가로채기(route.fetch)가 남은 채 닫으면, 처리기의 오류가 검사 전체를 멈춘다
+    await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {})
+    await context.close().catch(() => {})
+  }
 }
 
 const link = (page) => page.locator('[data-ui="앱 안 링크"]', { hasText: '작업물' }).last()

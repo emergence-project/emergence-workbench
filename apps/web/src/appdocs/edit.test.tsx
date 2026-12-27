@@ -372,6 +372,29 @@ describe('고친 글이 가는 길 (C8 · C42 · C49)', () => {
   })
 })
 
+describe('경로만 적힌 링크로 연 글 (12/28 피드백)', () => {
+  const src = { kind: 'pr' as const, id: 'pr:7', name: 'claude/x', pr: 7, url: 'https://github.com/a/b/pull/7' }
+  const draftOf = (trusted: boolean) => ({ path: SPEC, title: '초안 명세', trusted, updated: null, spec: trusted ? readSpecDoc(TEXT[SPEC]!, { file: SPEC }) : null, risk: [], sources: [src] })
+  const { [SPEC]: _, ...others } = TEXT
+  const page = (from?: string) => draw(<DocsPage route={{ page: 'docs', view: 'doc', id: SPEC, ...(from && { from }) }} rightOpen={false} onSaved={() => {}} />)
+  const put = (list: AppDocs) => {
+    client.setQueryData(qk.appDocs, list)
+    client.setQueryData(qk.appDocFile(SPEC, src.id), { path: SPEC, from: src.id, text: TEXT[SPEC]!, hash: 'a'.repeat(64), approved: null, size: 1, updated: null, locked: false, fullPath: null } satisfies AppDocFile)
+  }
+  it('main에 없고 초안이 있으면 그 초안을 초안 알림과 함께 연다', () => {
+    put(listOf({ drafts: [draftOf(true)] }, others))
+    expect(page()).toContain('data-ui="초안 알림"')
+    expect(page()).toContain('data-ui="명세의 칸"')
+    expect(page()).toBe(page(src.id))
+  })
+  it('main에 있는 글은 main의 글을 열고, 남이 연 PR의 초안은 열지 않는다', () => {
+    put(listOf({ drafts: [draftOf(true)] }))
+    expect(page()).not.toContain('data-ui="초안 알림"')
+    put(listOf({ drafts: [draftOf(false)] }, others))
+    expect(page()).not.toContain('data-ui="초안 알림"')
+  })
+})
+
 describe('답 · 할 일 (C15 · C43 · C49)', () => {
   const ask = { id: `${SPEC}#Q1`, title: '무엇으로 할까?', background: null, options: [{ name: '가', text: '빠르다' }, { name: '나', text: null }], source: { ko: '명세 1', en: 'spec 1' }, to: { kind: 'doc' as const, path: SPEC } }
   const todo = (id: string) => ({ id, number: null, title: id, body: '', waits: [], questions: [] })

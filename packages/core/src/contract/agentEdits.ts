@@ -64,8 +64,8 @@ export const SuggestionOpinionSent = z.object({ ok: z.literal(true), suggestion:
 export const EditReviewOne = z.object({ review: EditReview.nullable() }).strict()
 /** POST /agent-edits/bundle: 정한 뒤의 검토. kept = 사용자가 다시 고친 글이라 되돌리지 않고 남긴 곳의 수 */
 export const EditBundleDecided = z.object({ review: EditReview.nullable(), kept: z.number() }).strict()
-/** POST /agent-edits/write. suggested = 쓰지 않고 제안으로 둔 곳의 수 (내 문단 11/16, 확인한 노트 · 잠긴 노트 명세 136), replaced = 그 제안이 갈음한 같은 대화의 새 문단 제안의 수 (12/27), fixed = 바로 고친 작은 실수의 수 */
-export const AgentWritten = z.object({ ok: z.literal(true), hash: z.string(), changes: z.number(), suggested: z.number().optional(), replaced: z.number().optional(), fixed: z.number().optional(), key: z.string() }).strict()
+/** POST /agent-edits/write. suggested = 쓰지 않고 제안으로 둔 곳의 수 (내 문단 11/16, 확인한 노트 · 잠긴 노트 명세 136), replaced = 그 제안이 갈음한 같은 대화의 새 문단 제안의 수 (12/27), fixed = 바로 고친 작은 실수의 수, movedTo = 옛 경로로 불렀을 때 노트의 지금 경로 */
+export const AgentWritten = z.object({ ok: z.literal(true), hash: z.string(), changes: z.number(), suggested: z.number().optional(), replaced: z.number().optional(), fixed: z.number().optional(), key: z.string(), movedTo: z.string().optional() }).strict()
 /** POST /agent-edits/new-concept: 에이전트가 만든 새 개념노트 (concept_new, 12/25). changes = 수정 검토에 올린 틀의 바뀐 곳 수 */
 export const AgentConceptCreated = z.object({ ok: z.literal(true), id: z.string(), hash: z.string(), changes: z.number(), key: z.string() }).strict()
 /** POST /agent-edits/discuss: 묻기를 남긴 뒤의 검토와 그 노트의 기록 파일 (답은 나중에 덧붙는다) */

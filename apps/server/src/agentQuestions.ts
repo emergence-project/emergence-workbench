@@ -56,6 +56,7 @@ export function answerQuestions(it: Extract<ChatItem, { kind: 'ask' }>, a: AskAn
   if (it.answer || !resolve) throw new WorkbenchError(409, t('이미 답했거나 닫힌 질문입니다', 'These questions were already answered or closed'))
   if (a !== 'deny' && !(more.answers && answersFit(it.questions ?? [], more.answers))) throw new WorkbenchError(400, t('질문에 답을 하나 이상 골라 주세요', 'Answer at least one question'))
   it.answer = a === 'deny' ? 'deny' : 'allow'
+  it.answeredAt = new Date().toISOString() // 다시 켠 뒤 이어 갈 때 지시보다 나중 답인지 견준다 (agentCardAnswers.ts)
   if (a === 'deny' && more.note) it.note = clip(more.note, 2000)
   if (a !== 'deny') it.picked = more.answers
   asks.delete(it.id)
